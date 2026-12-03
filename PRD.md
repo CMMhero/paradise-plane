@@ -61,6 +61,16 @@ places they hold.
 | Easy-to-remember passwords  | Any 8 or more characters are accepted on sign-up, set, change and reset; no character mix needed |
 | Strictness stays adjustable | God Mode can require Strong or Very strong; nothing below 8 characters is ever accepted          |
 
+## Requirements added in 2.17.0
+
+| Requirement               | Acceptance                                                                                             |
+| ------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Space sign-in for apps    | An internal app signs a person in through `/auth/oidc` (code flow with PKCE) and receives their claims |
+| Member by default         | Every active Space account gets `role: member` unless an override or the app default says otherwise    |
+| Roles managed in God Mode | God Mode > Apps sets admin, member or no access per person and the default per app, all audited        |
+| Revocation                | No access or a deactivated account: no new tokens, and live tokens are deleted at once                 |
+| Who did what              | Tokens carry `sub`, `name`, `email`, `preferred_username` for each app's history log                   |
+
 ## Requirements added in 2.16.0
 
 | Requirement                 | Acceptance                                                                                                     |
@@ -84,6 +94,18 @@ places they hold.
 - PostgreSQL, Redis, RabbitMQ, MinIO, Caddy. Docker Compose.
 - Work rules live in `plane/utils/aturan`. Positions and placement live in
   `plane/db/models/hierarki.py` and `plane/db/penempatan.py`.
+
+## Implementation notes for 2.17.0
+
+- `peran_efektif` in `plane/authentication/oidc/akses.py` is the only place
+  that decides app access. Authorize, code exchange, refresh and `/userinfo`
+  all call it.
+- `AplikasiInternal` holds an app's default role; `AksesAplikasi` rows are
+  per-person overrides. No row means the default, so new accounts need no rows.
+- The sign-in return trip stores the authorize request in the cache behind a
+  one-time `/auth/oidc/lanjut/<token>/` link, because the web `next_path`
+  rejects long or encoded redirect URIs.
+- App integration guide: `paradise/SSO.md`.
 
 ## Implementation notes for 2.16.0
 
