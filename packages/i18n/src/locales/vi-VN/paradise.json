@@ -101,7 +101,12 @@
     "sign_in_title": "Đăng nhập",
     "sign_in_subtitle": "Dùng tài khoản Space Paradise Perkasa của bạn.",
     "sign_up_title": "Tạo tài khoản của bạn",
-    "sign_up_subtitle": "Thiết lập tài khoản Space Paradise Perkasa của bạn."
+    "sign_up_subtitle": "Thiết lập tài khoản Space Paradise Perkasa của bạn.",
+    "app_panel_label": "Ứng dụng bạn đang đăng nhập",
+    "app_eyebrow": "Đăng nhập bằng Space",
+    "app_sign_in_title": "Đăng nhập vào {name}",
+    "app_sign_in_subtitle": "Dùng tài khoản Space Paradise Perkasa của bạn. Sau đó bạn sẽ quay lại {name} ngay.",
+    "app_panel_note": "Một tài khoản Space cho mọi ứng dụng Paradise Perkasa."
   },
   "navigasi_lampiran_ui": {
     "uploading": "Đang đính kèm {name}",

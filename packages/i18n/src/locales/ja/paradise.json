@@ -101,7 +101,12 @@
     "sign_in_title": "サインイン",
     "sign_in_subtitle": "Space Paradise Perkasaのアカウントを使用してください。",
     "sign_up_title": "アカウントを作成",
-    "sign_up_subtitle": "Space Paradise Perkasaのアカウントを設定してください。"
+    "sign_up_subtitle": "Space Paradise Perkasaのアカウントを設定してください。",
+    "app_panel_label": "サインイン先のアプリ",
+    "app_eyebrow": "Space でサインイン",
+    "app_sign_in_title": "{name} にサインイン",
+    "app_sign_in_subtitle": "Space Paradise Perkasa のアカウントを使用してください。サインイン後、そのまま {name} に戻ります。",
+    "app_panel_note": "Paradise Perkasa のすべてのアプリに 1 つの Space アカウントで。"
   },
   "navigasi_lampiran_ui": {
     "uploading": "{name} を添付しています",

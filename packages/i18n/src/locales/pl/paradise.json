@@ -101,7 +101,12 @@
     "sign_in_title": "Zaloguj się",
     "sign_in_subtitle": "Użyj swojego konta Space Paradise Perkasa.",
     "sign_up_title": "Utwórz konto",
-    "sign_up_subtitle": "Skonfiguruj swoje konto Space Paradise Perkasa."
+    "sign_up_subtitle": "Skonfiguruj swoje konto Space Paradise Perkasa.",
+    "app_panel_label": "Aplikacja, do której się logujesz",
+    "app_eyebrow": "Zaloguj się przez Space",
+    "app_sign_in_title": "Zaloguj się do {name}",
+    "app_sign_in_subtitle": "Użyj konta Space Paradise Perkasa. Potem od razu wrócisz do {name}.",
+    "app_panel_note": "Jedno konto Space do wszystkich aplikacji Paradise Perkasa."
   },
   "navigasi_lampiran_ui": {
     "uploading": "Dołączanie {name}",

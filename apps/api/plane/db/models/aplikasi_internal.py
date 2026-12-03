@@ -36,6 +36,8 @@ class AplikasiInternal(TimeAuditModel, UserAuditModel):
     id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False, primary_key=True)
     slug = models.SlugField(max_length=64, unique=True)
     nama = models.CharField(max_length=120)
+    # Satu kalimat di layar masuk Space saat orang masuk ke aplikasi ini.
+    deskripsi = models.CharField(max_length=200, blank=True, default="")
     base_url = models.URLField(max_length=255)
     application = models.OneToOneField(
         "oauth2_provider.Application",
@@ -53,6 +55,11 @@ class AplikasiInternal(TimeAuditModel, UserAuditModel):
 
     def __str__(self):
         return self.nama
+
+    @property
+    def logo_url(self) -> str:
+        # Kontrak SSO.md: setiap aplikasi menyajikan /favicon.svg tanpa login.
+        return f"{self.base_url.rstrip('/')}/favicon.svg"
 
 
 class AksesAplikasi(TimeAuditModel, UserAuditModel):

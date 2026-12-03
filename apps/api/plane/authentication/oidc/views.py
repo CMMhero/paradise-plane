@@ -14,8 +14,9 @@ redirect_uri yang di-encode (plane/utils/path_validator.py).
 
 import secrets
 from functools import lru_cache
-from urllib.parse import urlencode
+from urllib.parse import parse_qs, urlencode
 
+import requests
 from django.conf import settings
 from django.core.cache import cache
 from django.http import HttpResponse, HttpResponseRedirect, JsonResponse
@@ -30,7 +31,7 @@ from oauth2_provider.utils import jwk_from_pem
 
 from plane.authentication.oidc.akses import peran_efektif
 from plane.authentication.utils.host import base_host, user_ip
-from plane.db.models import LoginActivity
+from plane.db.models import AplikasiInternal, LoginActivity
 
 UMUR_LANJUT_DETIK = 15 * 60
 
@@ -182,3 +183,63 @@ class KeluarView(KunciWajibMixin, dot.RPInitiatedLogoutView):
                 session_key=self.request.session.session_key or "",
             )
         return super().do_logout(application, post_logout_redirect_uri, state, token_user)
+
+
+def info_lanjut(request, token):
+    """Aplikasi di balik token lanjut, untuk layar masuk Space (publik, tanpa memakai token).
+
+    Layar masuk memakai ini supaya judul, logo, dan panelnya milik aplikasi yang
+    meminta masuk, bukan Space. Isinya hanya data tampilan yang memang publik di
+    aplikasinya sendiri.
+    """
+    query = cache.get(_kunci_lanjut(token))
+    client_id = (parse_qs(query).get("client_id") or [""])[0] if query else ""
+    internal = (
+        AplikasiInternal.objects.filter(application__client_id=client_id, aktif=True).first() if client_id else None
+    )
+    if internal is None:
+        return JsonResponse({"error": "not_found"}, status=404)
+    return JsonResponse(
+        {
+            "slug": internal.slug,
+            "name": internal.nama,
+            "description": internal.deskripsi,
+            "logo_url": reverse("oauth2_provider:logo", kwargs={"slug": internal.slug}),
+            "base_url": internal.base_url,
+        }
+    )
+
+
+UMUR_LOGO_DETIK = 6 * 60 * 60
+BATAS_LOGO_BYTE = 256 * 1024
+
+
+def logo_aplikasi(request, slug):
+    """Logo aplikasi, diambil Space dari `<base_url>/favicon.svg` lalu disimpan sebentar.
+
+    Peramban orang yang masuk dari luar kantor tidak bisa mencapai aplikasi yang
+    hanya ada di jaringan kantor, tapi Space bisa. Jadi peramban cukup bicara ke
+    Space. SVG dari aplikasi disajikan dengan CSP `sandbox` supaya skrip di
+    dalamnya tidak pernah jalan di origin Space.
+    """
+    internal = AplikasiInternal.objects.filter(slug=slug).first()
+    if internal is None:
+        return HttpResponse(status=404)
+    kunci = f"oidc:logo:{internal.slug}:{internal.base_url}"
+    isi = cache.get(kunci)
+    if isi is None:
+        try:
+            jawab = requests.get(internal.logo_url, timeout=3, allow_redirects=False)
+            ok = jawab.status_code == 200 and len(jawab.content) <= BATAS_LOGO_BYTE and b"<svg" in jawab.content[:2048]
+            isi = jawab.content if ok else b""
+        except requests.RequestException:
+            isi = b""
+        # Kegagalan juga disimpan, lebih singkat, supaya aplikasi yang mati tidak memperlambat layar masuk.
+        cache.set(kunci, isi, UMUR_LOGO_DETIK if isi else 60)
+    if not isi:
+        return HttpResponse(status=404)
+    jawab = HttpResponse(isi, content_type="image/svg+xml")
+    jawab["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'; sandbox"
+    jawab["X-Content-Type-Options"] = "nosniff"
+    jawab["Cache-Control"] = "public, max-age=3600"
+    return jawab

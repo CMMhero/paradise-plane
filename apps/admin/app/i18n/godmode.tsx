@@ -897,6 +897,10 @@ const en = {
     slug_hint:
       "Short, lowercase identifier, for example yard-visualizer. Changing it later can break the app's sign-in.",
     field_base_url: "Base URL",
+    base_url_hint: "The app's logo on the Space sign-in screen comes from this address plus /favicon.svg.",
+    field_description: "Description",
+    description_hint:
+      "One sentence on the Space sign-in screen when people sign in to this app. At most 200 characters.",
     field_redirect_uris: "Redirect URIs",
     redirect_hint: "Where Space may send people after sign-in. One address per line.",
     field_logout_uris: "Post-logout redirect URIs",

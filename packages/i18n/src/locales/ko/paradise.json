@@ -101,7 +101,12 @@
     "sign_in_title": "로그인",
     "sign_in_subtitle": "Space Paradise Perkasa 계정을 사용하세요.",
     "sign_up_title": "계정 만들기",
-    "sign_up_subtitle": "Space Paradise Perkasa 계정을 설정하세요."
+    "sign_up_subtitle": "Space Paradise Perkasa 계정을 설정하세요.",
+    "app_panel_label": "로그인할 앱",
+    "app_eyebrow": "Space로 로그인",
+    "app_sign_in_title": "{name}에 로그인",
+    "app_sign_in_subtitle": "Space Paradise Perkasa 계정을 사용하세요. 로그인하면 바로 {name}(으)로 돌아갑니다.",
+    "app_panel_note": "Paradise Perkasa의 모든 앱을 하나의 Space 계정으로."
   },
   "navigasi_lampiran_ui": {
     "uploading": "{name} 첨부 중",

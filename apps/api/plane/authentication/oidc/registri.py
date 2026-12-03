@@ -34,6 +34,7 @@ class DataAplikasi:
     post_logout_redirect_uris: tuple[str, ...] = ()
     aktif: bool = False
     peran_bawaan: str = PeranBawaan.MEMBER
+    deskripsi: str = ""
 
 
 def _uris(nilai) -> tuple[str, ...]:
@@ -58,6 +59,9 @@ def baca_data(masukan: dict, lama: DataAplikasi | None = None) -> DataAplikasi:
     nama = str(ambil("name", lama.nama if lama else "") or "").strip()
     if not nama or len(nama) > 120:
         raise ValidationError("Name is required (at most 120 characters).")
+    deskripsi = str(ambil("description", lama.deskripsi if lama else "") or "").strip()
+    if len(deskripsi) > 200:
+        raise ValidationError("Description is at most 200 characters.")
     base_url = str(ambil("base_url", lama.base_url if lama else "") or "").strip()
     URLValidator(schemes=["http", "https"])(base_url)
     aktif = ambil("is_active", lama.aktif if lama else False)
@@ -76,6 +80,7 @@ def baca_data(masukan: dict, lama: DataAplikasi | None = None) -> DataAplikasi:
         ),
         aktif=aktif,
         peran_bawaan=peran_bawaan,
+        deskripsi=deskripsi,
     )
     if data.aktif and not data.redirect_uris:
         raise ValidationError("Add at least one redirect URI before turning the app on.")
@@ -92,6 +97,7 @@ def data_dari(aplikasi: AplikasiInternal) -> DataAplikasi:
         post_logout_redirect_uris=tuple(app.post_logout_redirect_uris.split()),
         aktif=aplikasi.aktif,
         peran_bawaan=aplikasi.peran_bawaan,
+        deskripsi=aplikasi.deskripsi,
     )
 
 
@@ -124,6 +130,7 @@ def daftarkan(data: DataAplikasi, oleh=None) -> tuple[AplikasiInternal, str]:
         aplikasi = AplikasiInternal.objects.create(
             slug=data.slug,
             nama=data.nama,
+            deskripsi=data.deskripsi,
             base_url=data.base_url,
             application=app,
             aktif=data.aktif,
@@ -143,6 +150,7 @@ def ubah(aplikasi: AplikasiInternal, data: DataAplikasi, oleh=None) -> None:
     with transaction.atomic():
         app.save()
         aplikasi.slug, aplikasi.nama, aplikasi.base_url = data.slug, data.nama, data.base_url
+        aplikasi.deskripsi = data.deskripsi
         aplikasi.aktif, aplikasi.peran_bawaan = data.aktif, data.peran_bawaan
         aplikasi.updated_by = oleh
         aplikasi.save()

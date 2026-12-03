@@ -30,6 +30,7 @@ const toLines = (text: string): string[] =>
 
 type TForm = {
   name: string;
+  description: string;
   slug: string;
   base_url: string;
   redirect: string;
@@ -40,6 +41,7 @@ type TForm = {
 
 const fromApp = (app: TInternalApp | null): TForm => ({
   name: app?.name ?? "",
+  description: app?.description ?? "",
   slug: app?.slug ?? "",
   base_url: app?.base_url ?? "",
   redirect: (app?.redirect_uris ?? []).join("\n"),
@@ -81,6 +83,7 @@ export function AppForm({ app, onClose, onSaved }: TProps) {
     }
     const payload: TInternalAppCreate = {
       name: form.name.trim(),
+      description: form.description.trim(),
       slug: form.slug.trim(),
       base_url: form.base_url.trim(),
       redirect_uris: toLines(form.redirect),
@@ -133,7 +136,15 @@ export function AppForm({ app, onClose, onSaved }: TProps) {
             <Input className="w-full" value={form.slug} onChange={(e) => set("slug", e.target.value)} />
           </Field>
         </div>
-        <Field label={a.field_base_url}>
+        <Field label={a.field_description} hint={a.description_hint}>
+          <Input
+            className="w-full"
+            maxLength={200}
+            value={form.description}
+            onChange={(e) => set("description", e.target.value)}
+          />
+        </Field>
+        <Field label={a.field_base_url} hint={a.base_url_hint}>
           <Input
             className="w-full"
             type="url"

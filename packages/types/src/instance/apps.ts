@@ -16,6 +16,10 @@ export type TInternalApp = {
   id: string;
   slug: string;
   name: string;
+  /** One sentence shown on the Space sign-in screen for this app. */
+  description: string;
+  /** Space path of the app's logo, fetched by Space from `<base_url>/favicon.svg`. Prefix the API base URL. */
+  logo_url: string;
   base_url: string;
   redirect_uris: string[];
   post_logout_redirect_uris: string[];
@@ -34,6 +38,7 @@ export type TInternalApp = {
 export type TInternalAppCreate = {
   slug: string;
   name: string;
+  description?: string;
   base_url: string;
   redirect_uris: string[];
   post_logout_redirect_uris: string[];

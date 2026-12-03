@@ -101,7 +101,12 @@
     "sign_in_title": "Увійти",
     "sign_in_subtitle": "Скористайтеся своїм обліковим записом Space Paradise Perkasa.",
     "sign_up_title": "Створіть обліковий запис",
-    "sign_up_subtitle": "Налаштуйте свій обліковий запис Space Paradise Perkasa."
+    "sign_up_subtitle": "Налаштуйте свій обліковий запис Space Paradise Perkasa.",
+    "app_panel_label": "Застосунок, у який ви входите",
+    "app_eyebrow": "Увійти через Space",
+    "app_sign_in_title": "Вхід у {name}",
+    "app_sign_in_subtitle": "Використайте свій обліковий запис Space Paradise Perkasa. Після входу ви одразу повернетеся в {name}.",
+    "app_panel_note": "Один обліковий запис Space для всіх застосунків Paradise Perkasa."
   },
   "navigasi_lampiran_ui": {
     "uploading": "Прикріплюється {name}",

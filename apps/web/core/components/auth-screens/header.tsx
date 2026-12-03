@@ -14,6 +14,7 @@ import { cn } from "@plane/utils";
 import { PageHead } from "@/components/core/page-title";
 import { EAuthModes } from "@/helpers/authentication.helper";
 import { useInstance } from "@/hooks/store/use-instance";
+import { useAplikasiMasuk } from "@/hooks/use-aplikasi-masuk";
 
 const authContentMap = {
   [EAuthModes.SIGN_IN]: {
@@ -42,13 +43,15 @@ export const AuthHeader = observer(function AuthHeader({ type, logoClassName }: 
   const { config } = useInstance();
   // derived values
   const enableSignUpConfig = config?.enable_signup ?? false;
+  const { aplikasi } = useAplikasiMasuk();
 
   return (
     <AuthHeaderBase
       pageTitle={t(authContentMap[type].pageTitle)}
       logoClassName={logoClassName}
       additionalAction={
-        enableSignUpConfig && (
+        enableSignUpConfig &&
+        !aplikasi && (
           <div className="flex flex-col items-end text-center text-13 font-medium text-tertiary sm:flex-row sm:items-center sm:gap-2">
             <span className="text-body-sm-regular text-tertiary">{t(authContentMap[type].text)}</span>
             <Link
@@ -73,9 +76,15 @@ type TAuthHeaderBase = {
 
 export function AuthHeaderBase(props: TAuthHeaderBase) {
   const { pageTitle, additionalAction, logoClassName } = props;
+  const { t } = useTranslation();
+  const { aplikasi } = useAplikasiMasuk();
   return (
     <>
-      <PageHead title={pageTitle + " - Space Paradise Perkasa"} />
+      <PageHead
+        title={
+          aplikasi ? t("login_ui.app_sign_in_title", { name: aplikasi.name }) : `${pageTitle} - Space Paradise Perkasa`
+        }
+      />
       <div className="sticky top-0 flex w-full flex-shrink-0 items-center justify-between gap-6">
         <Link
           href="/"
