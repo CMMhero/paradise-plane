@@ -26,12 +26,13 @@
 export const PERSON_NAME_REGEX = /^[\p{L}\s'-]+$/u;
 
 /**
- * Display Name Pattern (for display_name, usernames)
- * Allows: Unicode letters (\p{L}), numbers (\p{N}), underscore, period, hyphen
- * Use case: International usernames like "josé_123", "李明.dev", "müller-2024"
- * Blocks: Spaces and injection-risk characters
+ * Display Name Pattern (for display_name)
+ * Allows: Unicode letters (\p{L}), numbers (\p{N}), underscore, period, hyphen,
+ * and single spaces between words
+ * Use case: "josé_123", "李明.dev", "Budi Santoso"
+ * Blocks: Leading, trailing, or repeated spaces and injection-risk characters
  */
-export const DISPLAY_NAME_REGEX = /^[\p{L}\p{N}_.-]+$/u;
+export const DISPLAY_NAME_REGEX = /^[\p{L}\p{N}_.-]+(?: [\p{L}\p{N}_.-]+)*$/u;
 
 /**
  * Company/Organization Name Pattern (for company_name, workspace names)
@@ -96,11 +97,16 @@ export const validatePersonName = (name: string): boolean | string => {
  * @example
  * validateDisplayName("john_doe") // returns true
  * validateDisplayName("john.doe-123") // returns true
- * validateDisplayName("john doe") // returns error message (spaces not allowed)
+ * validateDisplayName("john doe") // returns true
+ * validateDisplayName(" john  doe ") // returns true, saved as "john doe"
  * validateDisplayName("john<>doe") // returns error message
  */
-export const validateDisplayName = (displayName: string): boolean | string => {
-  if (!displayName || displayName.trim() === "") {
+/** Trims the ends and collapses inner whitespace, so "  Budi   Santoso " saves as "Budi Santoso". */
+export const normalizeDisplayName = (displayName: string): string => displayName.trim().replace(/\s+/g, " ");
+
+export const validateDisplayName = (rawDisplayName: string): boolean | string => {
+  const displayName = normalizeDisplayName(rawDisplayName ?? "");
+  if (displayName === "") {
     return true; // Display name is optional in most cases
   }
 
@@ -113,7 +119,7 @@ export const validateDisplayName = (displayName: string): boolean | string => {
   }
 
   if (!DISPLAY_NAME_REGEX.test(displayName)) {
-    return "Display name can only contain letters, numbers, periods, hyphens, and underscores";
+    return "Display name can only contain letters, numbers, single spaces, periods, hyphens, and underscores";
   }
 
   return true;
