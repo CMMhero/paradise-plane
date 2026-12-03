@@ -6,6 +6,36 @@ Date format: YYYY-MM-DD. Commit references point to this repository.
 
 ---
 
+## 2026-12-03
+
+### Version 2.16.0
+
+- **2.15.3 to 2.16.0, minor.** File upload works the same way on every screen,
+  and comments and work item descriptions accept many more file types. No
+  migration, no new dependency, no operator step. File types blocked under God
+  Mode > Security stay blocked everywhere.
+- **Display names can have spaces.** Profile settings rejected "Budi Santoso"
+  because the check treated the display name like a username. Single spaces
+  between words are allowed now, and extra spaces are cleaned up on save. Chat
+  mentions match people by ID, so they keep working.
+- **One way to attach files.** Comments (new and edited), the create work
+  item dialog, the work item Attachments section, wiki topics, chat and
+  announcements all have the same paperclip button, drag and drop, and paste.
+  The comment paperclip used to pick images only; it now takes any file.
+  Images go inline, other files become work item attachments with a file card
+  in the text.
+- **Several attachments at once.** The work item Attachments section took one
+  file at a time and dropped both when you dragged two. It now uploads each
+  file on its own, and you can paste into it once it has focus.
+- **More file types in comments and descriptions.** The server accepted only
+  images there, so a PDF dropped into an edited comment showed a card and
+  then failed with "Invalid file type". These now take the same list as chat,
+  wiki and pages (PDF, Word, Excel, PowerPoint, CSV, TXT, ZIP, audio, video and
+  more). Avatars, covers and the workspace logo stay images only.
+- **One file type list.** The editor kept a hand-copied list of allowed types
+  that had drifted from the server's. It is now built from the shared table in
+  `@plane/constants`.
+
 ## 2026-11-28
 
 ### Version 2.15.3
