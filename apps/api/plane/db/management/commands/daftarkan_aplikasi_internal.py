@@ -24,12 +24,12 @@ from plane.authentication.oidc.registri import DataAplikasi, daftarkan
 from plane.db.models import AplikasiInternal
 
 APLIKASI = (
-    ("yard-visualizer", "Yard Visualizer", "https://yard-planner.paradiseperkasa.com"),
-    ("sap-material", "SAP Material", "https://sap-automation.paradiseperkasa.com"),
+    ("yard-visualizer", "Yard Planner", "https://yard-planner.paradiseperkasa.com"),
+    ("sap-material", "SAP Automation", "https://sap-automation.paradiseperkasa.com"),
     ("tera", "Tera", "https://tera.paradiseperkasa.com"),
     ("cipl-saipem", "CIPL Saipem", "https://cipl-saipem.paradiseperkasa.com"),
     ("sap-export", "SAP Export", "https://sap-export.paradiseperkasa.com"),
-    ("inquiry", "Inquiry", "https://inquiry.paradiseperkasa.com"),
+    ("inquiry", "Inquiry Stock", "https://inquiry.paradiseperkasa.com"),
 )
 
 

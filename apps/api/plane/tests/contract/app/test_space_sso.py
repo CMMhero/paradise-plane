@@ -21,6 +21,7 @@ import pytest
 from auditlog.models import LogEntry
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
+from django.core.cache import cache
 from django.core.management import call_command
 from django.test import Client
 from django.utils import timezone
@@ -192,6 +193,65 @@ class TestOIDC:
         assert q["redirect_uri"] == [REDIRECT]
         # Sekali pakai.
         assert c.get(next_path).status_code == 400
+
+    def test_layar_masuk_membaca_aplikasi_tanpa_memakai_token(self, aplikasi, budi):
+        aplikasi.deskripsi = "Match inquiries against stock."
+        aplikasi.save()
+        c = Client()
+        _, challenge = _pkce()
+        next_path = parse_qs(urlparse(_authorize(c, aplikasi, challenge)["Location"]).query)["next_path"][0]
+
+        info = c.get(f"{next_path}app/")
+        assert info.status_code == 200
+        assert info.json() == {
+            "slug": "inquiry",
+            "name": "Inquiry",
+            "description": "Match inquiries against stock.",
+            "logo_url": "/auth/oidc/apps/inquiry/logo.svg",
+            "base_url": "https://app.test",
+        }
+        # Membaca info tidak menghabiskan token: masuk lalu lanjut tetap jalan.
+        c.force_login(budi)
+        assert c.get(next_path).status_code == 302
+
+    def test_logo_diambil_space_dan_disajikan_terkurung(self, aplikasi, monkeypatch):
+        cache.clear()
+        dipanggil = []
+
+        class Jawab:
+            status_code = 200
+            content = b'<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'
+
+        def palsu(url, **kw):
+            dipanggil.append(url)
+            return Jawab()
+
+        monkeypatch.setattr("plane.authentication.oidc.views.requests.get", palsu)
+        c = Client()
+        r = c.get("/auth/oidc/apps/inquiry/logo.svg")
+        assert r.status_code == 200 and r["Content-Type"] == "image/svg+xml"
+        assert "sandbox" in r["Content-Security-Policy"]
+        c.get("/auth/oidc/apps/inquiry/logo.svg")
+        assert dipanggil == ["https://app.test/favicon.svg"]
+        assert c.get("/auth/oidc/apps/tidak-ada/logo.svg").status_code == 404
+
+    def test_logo_bukan_svg_jadi_404(self, aplikasi, monkeypatch):
+        cache.clear()
+        class Jawab:
+            status_code = 200
+            content = b"<html>login</html>"
+
+        monkeypatch.setattr("plane.authentication.oidc.views.requests.get", lambda url, **kw: Jawab())
+        assert Client().get("/auth/oidc/apps/inquiry/logo.svg").status_code == 404
+
+    def test_info_aplikasi_token_asing_atau_aplikasi_mati(self, aplikasi):
+        c = Client()
+        assert c.get("/auth/oidc/lanjut/tidak-ada/app/").status_code == 404
+        _, challenge = _pkce()
+        next_path = parse_qs(urlparse(_authorize(c, aplikasi, challenge)["Location"]).query)["next_path"][0]
+        aplikasi.aktif = False
+        aplikasi.save()
+        assert c.get(f"{next_path}app/").status_code == 404
 
     def test_masuk_dengan_password_kembali_ke_authorize(self, aplikasi, budi):
         """Jalur nyata: authorize -> layar masuk -> POST /auth/sign-in/ -> lanjut -> kode."""
@@ -427,8 +487,11 @@ class TestGodModeApps:
         c = _api(admin)
         assert c.post("/api/instances/apps/", {**self.BODY, "slug": "Bad Slug"}, format="json").status_code == 400
         assert c.post("/api/instances/apps/", {**self.BODY, "redirect_uris": []}, format="json").status_code == 400
-        assert c.post("/api/instances/apps/", self.BODY, format="json").status_code == 201
+        assert c.post("/api/instances/apps/", {**self.BODY, "description": "x" * 201}, format="json").status_code == 400
+        dibuat = c.post("/api/instances/apps/", {**self.BODY, "description": "Plans the yard."}, format="json")
+        assert dibuat.status_code == 201
         assert c.post("/api/instances/apps/", self.BODY, format="json").status_code == 400
+        assert [a["description"] for a in c.get("/api/instances/apps/").json()] == ["Plans the yard."]
 
     def test_pengecualian_dan_audit(self, admin, budi, aplikasi):
         c = _api(admin)

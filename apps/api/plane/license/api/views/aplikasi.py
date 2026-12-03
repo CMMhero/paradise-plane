@@ -19,6 +19,7 @@ Setiap perubahan meninggalkan satu entri di Logs > Audit log (`catat_godmode`).
 from auditlog.models import LogEntry
 from django.core.exceptions import ValidationError
 from django.db.models import Case, IntegerField, Value, When
+from django.urls import reverse
 from rest_framework import status
 from rest_framework.response import Response
 
@@ -42,6 +43,8 @@ def _app_json(a: AplikasiInternal) -> dict:
         "id": str(a.id),
         "slug": a.slug,
         "name": a.nama,
+        "description": a.deskripsi,
+        "logo_url": reverse("oauth2_provider:logo", kwargs={"slug": a.slug}),
         "base_url": a.base_url,
         "redirect_uris": list(data.redirect_uris),
         "post_logout_redirect_uris": list(data.post_logout_redirect_uris),
@@ -59,6 +62,7 @@ def _ringkas(data: registri.DataAplikasi) -> dict:
     return {
         "slug": data.slug,
         "name": data.nama,
+        "description": data.deskripsi,
         "base_url": data.base_url,
         "redirect_uris": list(data.redirect_uris),
         "post_logout_redirect_uris": list(data.post_logout_redirect_uris),
