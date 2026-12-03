@@ -1,0 +1,18 @@
+{
+  "version": "2.18.0",
+  "date": "2026-12-03",
+  "entries": [
+    {
+      "type": "Added",
+      "text": "Progress report, a new menu under KPI. Pick a person and a date range, and Claude groups their work items into projects or work streams with a short summary per row. Download it as Excel with Summary, Work Items and Timeline sheets."
+    },
+    {
+      "type": "Added",
+      "text": "You can make a progress report for the same people whose KPI you can open. Each report is private to the person who made it."
+    },
+    {
+      "type": "Changed",
+      "text": "God Mode > Integrations > Artificial intelligence now takes a Claude (Anthropic) API key and model. The editor AI assistant uses Claude too."
+    }
+  ]
+}

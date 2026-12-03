@@ -1,0 +1,10 @@
+{
+  "version": "2.17.0",
+  "date": "2026-12-03",
+  "entries": [
+    {
+      "type": "Added",
+      "text": "Space can now be the sign-in for our internal apps. Every active Space account can open them as a member, and God Mode > Apps lets an admin promote people to admin or remove someone's access. The apps switch over one by one."
+    }
+  ]
+}

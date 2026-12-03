@@ -29,7 +29,7 @@ import { handleCoverImageChange } from "@/helpers/cover-image.helper";
 import { useInstance } from "@/hooks/store/use-instance";
 import { useUser, useUserProfile } from "@/hooks/store/user";
 // utils
-import { validatePersonName, validateDisplayName } from "@plane/utils";
+import { normalizeDisplayName, validatePersonName, validateDisplayName } from "@plane/utils";
 // local imports
 
 type TUserProfileForm = {
@@ -128,7 +128,7 @@ export const GeneralProfileSettingsForm = observer(function GeneralProfileSettin
       first_name: formData.first_name,
       last_name: formData.last_name,
       avatar_url: formData.avatar_url,
-      display_name: formData?.display_name,
+      display_name: normalizeDisplayName(formData.display_name),
     };
 
     try {

@@ -11,7 +11,7 @@ from django.db import migrations, models
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("db", "0187_tingkat_asisten_manager"),
+        ("db", "0188_aplikasi_internal"),
     ]
 
     operations = [

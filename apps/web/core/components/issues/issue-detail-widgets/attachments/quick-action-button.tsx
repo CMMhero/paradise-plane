@@ -4,20 +4,16 @@
  * See the LICENSE file for details.
  */
 
-import React, { useCallback, useState } from "react";
+import React, { useCallback } from "react";
 import { observer } from "mobx-react";
-import type { FileRejection } from "react-dropzone";
 import { useDropzone } from "react-dropzone";
 import { useTranslation } from "@plane/i18n";
 import { PlusIcon } from "@plane/propel/icons";
-// plane imports
-import { TOAST_TYPE, setToast } from "@plane/propel/toast";
 import type { TIssueServiceType } from "@plane/types";
 // hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
-// plane web hooks
-import { useFileSize } from "@/hooks/use-file-size";
 // local imports
+import { useAttachmentIntake } from "../../attachment/use-attachment-intake";
 import { useAttachmentOperations } from "./helper";
 
 type Props = {
@@ -31,13 +27,9 @@ type Props = {
 
 export const IssueAttachmentActionButton = observer(function IssueAttachmentActionButton(props: Props) {
   const { workspaceSlug, projectId, issueId, customButton, disabled = false, issueServiceType } = props;
-  // state
-  const [isLoading, setIsLoading] = useState(false);
   // store hooks
   const { setLastWidgetAction, fetchActivities } = useIssueDetail(issueServiceType);
   const { t } = useTranslation();
-  // file size
-  const { maxFileSize } = useFileSize();
   // operations
   const { operations: attachmentOperations } = useAttachmentOperations(
     workspaceSlug,
@@ -50,46 +42,20 @@ export const IssueAttachmentActionButton = observer(function IssueAttachmentActi
     fetchActivities(workspaceSlug, projectId, issueId);
   }, [fetchActivities, workspaceSlug, projectId, issueId]);
 
-  const onDrop = useCallback(
-    (acceptedFiles: File[], rejectedFiles: FileRejection[]) => {
-      const totalAttachedFiles = acceptedFiles.length + rejectedFiles.length;
-
-      if (rejectedFiles.length === 0) {
-        const currentFile: File = acceptedFiles[0];
-        if (!currentFile || !workspaceSlug) return;
-
-        setIsLoading(true);
-        attachmentOperations
-          .create(currentFile)
-          // the operation already shows a toast with the reason; swallow it here so it is not
-          // reported a second time (and not left as an unhandled rejection)
-          .catch(() => undefined)
-          .finally(() => {
-            handleFetchPropertyActivities();
-            setLastWidgetAction("attachments");
-            setIsLoading(false);
-          });
-        return;
-      }
-
-      setToast({
-        type: TOAST_TYPE.ERROR,
-        title: totalAttachedFiles > 1 ? t("unggah_ui.one_file_only") : t("unggah_ui.failed_generic_title"),
-        message:
-          totalAttachedFiles > 1
-            ? undefined
-            : t("unggah_ui.file_too_large", { size: Math.floor(maxFileSize / 1024 / 1024) }),
-      });
-      return;
+  const { add, isUploading } = useAttachmentIntake({
+    create: attachmentOperations.create,
+    onSettled: () => {
+      handleFetchPropertyActivities();
+      setLastWidgetAction("attachments");
     },
-    [attachmentOperations, maxFileSize, workspaceSlug, handleFetchPropertyActivities, setLastWidgetAction, t]
-  );
+  });
 
   const { getRootProps, getInputProps } = useDropzone({
-    onDrop,
-    maxSize: maxFileSize,
-    multiple: false,
-    disabled: isLoading || disabled,
+    onDrop: (acceptedFiles: File[]) => {
+      if (workspaceSlug) add(acceptedFiles);
+    },
+    multiple: true,
+    disabled: isUploading || disabled,
   });
 
   return (

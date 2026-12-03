@@ -3,16 +3,16 @@
   "date": "2026-12-03",
   "entries": [
     {
-      "type": "Added",
-      "text": "Progress report, a new menu under KPI. Pick a person and a date range, and Claude groups their work items into projects or work streams with a short summary per row. Download it as Excel with Summary, Work Items and Timeline sheets."
-    },
-    {
-      "type": "Added",
-      "text": "You can make a progress report for the same people whose KPI you can open. Each report is private to the person who made it."
+      "type": "Fixed",
+      "text": "Display names can have spaces now, like \"Budi Santoso\". Extra spaces are cleaned up when you save."
     },
     {
       "type": "Changed",
-      "text": "God Mode > Integrations > Artificial intelligence now takes a Claude (Anthropic) API key and model. The editor AI assistant uses Claude too."
+      "text": "Every place you attach files works the same way: comments, the new work item dialog, the Attachments section, wiki topics, chat and announcements all have the paperclip button, drag and drop, and paste."
+    },
+    {
+      "type": "Added",
+      "text": "Comments and work item descriptions accept PDF, Word, Excel, PowerPoint, CSV, TXT, ZIP, audio and video, not just images. The Attachments section takes several files at once."
     }
   ]
 }

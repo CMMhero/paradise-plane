@@ -12,7 +12,6 @@ import useSWR, { mutate } from "swr";
 import {
   ChevronLeft,
   ChevronUp,
-  Paperclip,
   Settings2,
   Upload,
   Pencil,
@@ -58,6 +57,8 @@ import {
   type TRujukanKirim,
 } from "@/services/chat.service";
 // lib
+import { AttachButton } from "@/lib/file-intake/attach-button";
+import { useFileIntake } from "@/lib/file-intake/use-file-intake";
 import { teksTanpaMarkdown } from "@/lib/markdown/pesan";
 // local imports
 import { susunBaris } from "./baris";
@@ -75,7 +76,7 @@ import type { TCalonSebut } from "./pemilih-sebut";
 import { DialogBuatKanal, DialogJelajahKanal } from "./kanal-dialog";
 import { DialogSetelanKanal } from "./kanal-setelan";
 import { ukuranTerbaca } from "./lampiran";
-import { seretBerkas, useUnggahLampiran } from "./unggah-lampiran";
+import { useUnggahLampiran } from "./unggah-lampiran";
 import { DenganKehadiran, StatusKehadiranTeks, TitikKehadiran } from "@/components/chat/titik-kehadiran";
 import { MemberProfileTrigger } from "@/components/member-profile";
 import { usePetaKehadiran } from "@/hooks/use-kehadiran";
@@ -166,8 +167,6 @@ function ChatPage() {
   const setDraf = (teks: string) => kendaliTulisRef.current?.setDraf(teks);
   const [mengirim, setMengirim] = useState(false);
   const [setelanTerbuka, setSetelanTerbuka] = useState(false);
-  /** Berkas sedang diseret di atas percakapan: tampilkan area lepas. */
-  const [diseret, setDiseret] = useState(false);
   const [membalas, setMembalas] = useState<TPesan | null>(null);
   const [menyunting, setMenyunting] = useState<TPesan | null>(null);
   const [lama, setLama] = useState<TPesan[]>([]);
@@ -180,7 +179,6 @@ function ChatPage() {
   const sisaHalamanLompat = useRef(0);
   const [buatTerbuka, setBuatTerbuka] = useState(false);
   const [jelajah, setJelajah] = useState(false);
-  const berkasRef = useRef<HTMLInputElement>(null);
   const akhirRef = useRef<HTMLDivElement>(null);
   /** the message list: its loaded images are the conversation's gallery */
   const daftarPesanRef = useRef<HTMLDivElement>(null);
@@ -539,38 +537,11 @@ function ChatPage() {
     },
   });
 
-  const unggah = async (berkas: FileList | File[] | null) => {
-    // Salin dulu: mengosongkan input juga mengosongkan FileList miliknya, dan tanpa
-    // pengosongan, memilih berkas yang SAMA lagi (reaksi wajar sesudah gagal) tidak memicu apa-apa.
-    const daftarBerkas = berkas ? Array.from(berkas) : null;
-    if (berkasRef.current) berkasRef.current.value = "";
-    await tambahLampiran(daftarBerkas);
-  };
-
   /** Lepas berkas di area percakapan. Hanya aktif saat ada percakapan terbuka. */
-  const aturSeret = {
-    onDragEnter: (e: React.DragEvent) => {
-      if (!seretBerkas(e.dataTransfer)) return;
-      e.preventDefault();
-      setDiseret(true);
-    },
-    onDragOver: (e: React.DragEvent) => {
-      if (!seretBerkas(e.dataTransfer)) return;
-      e.preventDefault();
-      e.dataTransfer.dropEffect = "copy";
-    },
-    onDragLeave: (e: React.DragEvent) => {
-      // Masuk ke anak elemen juga memicu dragleave; hanya keluar sungguhan yang dihitung.
-      if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
-      setDiseret(false);
-    },
-    onDrop: (e: React.DragEvent) => {
-      if (!seretBerkas(e.dataTransfer)) return;
-      e.preventDefault();
-      setDiseret(false);
-      void unggah(e.dataTransfer.files);
-    },
-  };
+  const {
+    rootProps: { onDragEnter, onDragOver, onDragLeave, onDrop },
+    isDragging: diseret,
+  } = useFileIntake({ onFiles: (berkas) => void tambahLampiran(berkas), disabled: !adaPercakapanTerbuka });
 
   const cariIsiPesan = async () => {
     const q = cari.trim();
@@ -1149,10 +1120,13 @@ function ChatPage() {
           "relative flex min-h-0 min-w-0 flex-1 flex-col overflow-clip",
           !adaPercakapanTerbuka && "hidden lg:flex"
         )}
-        {...(adaPercakapanTerbuka ? aturSeret : {})}
+        onDragEnter={onDragEnter}
+        onDragOver={onDragOver}
+        onDragLeave={onDragLeave}
+        onDrop={onDrop}
       >
         {/* Area lepas: muncul hanya saat berkas diseret di atas percakapan. */}
-        {diseret && adaPercakapanTerbuka ? (
+        {diseret ? (
           <div
             aria-hidden
             className="pointer-events-none absolute inset-2 z-20 grid place-items-center rounded-card border-2 border-dashed border-accent-strong bg-surface-1/90"
@@ -1581,20 +1555,9 @@ function ChatPage() {
                   setMenyunting(null);
                   setMembalas(null);
                 }}
-                onTempelBerkas={(berkas) => void unggah(berkas)}
+                onTempelBerkas={(berkas) => void tambahLampiran(berkas)}
                 sebelumTulis={
-                  <>
-                    <input ref={berkasRef} type="file" multiple hidden onChange={(e) => void unggah(e.target.files)} />
-                    <IconButton
-                      type="button"
-                      onClick={() => berkasRef.current?.click()}
-                      disabled={mengunggah}
-                      aria-label={t("chat_ui.attach_file")}
-                      variant="ghost"
-                      size="xl"
-                      icon={Paperclip}
-                    />
-                  </>
+                  <AttachButton onFiles={(berkas) => void tambahLampiran(berkas)} disabled={mengunggah} size="xl" />
                 }
               />
             </div>

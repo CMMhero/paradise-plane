@@ -62,6 +62,25 @@ places they hold.
 | Easy-to-remember passwords  | Any 8 or more characters are accepted on sign-up, set, change and reset; no character mix needed |
 | Strictness stays adjustable | God Mode can require Strong or Very strong; nothing below 8 characters is ever accepted          |
 
+## Requirements added in 2.17.0
+
+| Requirement               | Acceptance                                                                                             |
+| ------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Space sign-in for apps    | An internal app signs a person in through `/auth/oidc` (code flow with PKCE) and receives their claims |
+| Member by default         | Every active Space account gets `role: member` unless an override or the app default says otherwise    |
+| Roles managed in God Mode | God Mode > Apps sets admin, member or no access per person and the default per app, all audited        |
+| Revocation                | No access or a deactivated account: no new tokens, and live tokens are deleted at once                 |
+| Who did what              | Tokens carry `sub`, `name`, `email`, `preferred_username` for each app's history log                   |
+
+## Requirements added in 2.16.0
+
+| Requirement                 | Acceptance                                                                                                     |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Display names with spaces   | "Budi Santoso" saves; leading, trailing and repeated spaces are trimmed and collapsed on save                  |
+| One way to attach           | Comments, create work item, Attachments, wiki, chat and announcements each have a paperclip, drop and paste    |
+| Wide types everywhere       | Comment and description uploads take the same list as chat, wiki and pages; avatar, cover and logo stay images |
+| Several attachments at once | The Attachments section uploads each picked, dropped or pasted file on its own                                 |
+
 ## Requirements added in 2.15.3
 
 | Requirement             | Acceptance                                                                                      |
@@ -77,7 +96,7 @@ places they hold.
 - Work rules live in `plane/utils/aturan`. Positions and placement live in
   `plane/db/models/hierarki.py` and `plane/db/penempatan.py`.
 
-## Implementation notes for 2.16.0
+## Implementation notes for 2.18.0
 
 - Generation runs in Celery (`plane/bgtasks/laporan_progres_task.py`). The row
   is a state machine (queued, processing, completed, failed), and every write
@@ -92,6 +111,32 @@ places they hold.
 - Selection: assigned to the person, not draft, not cancelled or triage, and
   completed, commented on, changed by them, or created in the range (office
   days). Filtered by what the author may see, as on the KPI page.
+
+## Implementation notes for 2.17.0
+
+- `peran_efektif` in `plane/authentication/oidc/akses.py` is the only place
+  that decides app access. Authorize, code exchange, refresh and `/userinfo`
+  all call it.
+- `AplikasiInternal` holds an app's default role; `AksesAplikasi` rows are
+  per-person overrides. No row means the default, so new accounts need no rows.
+- The sign-in return trip stores the authorize request in the cache behind a
+  one-time `/auth/oidc/lanjut/<token>/` link, because the web `next_path`
+  rejects long or encoded redirect URIs.
+- App integration guide: `paradise/SSO.md`.
+
+## Implementation notes for 2.16.0
+
+- Picker, drop and paste go through `useFileIntake` and `AttachButton` in
+  `apps/web/core/lib/file-intake/`. Paste reads files with `berkasDariTempel`,
+  which keeps Excel and Word cell copies as text.
+- Editors take picked files through `editorRef.insertFiles`, which runs the same
+  routing as paste and drop: images inline, other files to the host's
+  `attachFiles` (work item attachments) or a file block.
+- The editor's `ACCEPTED_ATTACHMENT_MIME_TYPES` is built from
+  `EXTENSION_MIME_TYPES` in `@plane/constants`. Add a type there, and on the
+  server in `plane/utils/tipe_unggahan.py`.
+- `allowed_mime_types` in `plane/app/views/asset/v2.py` gives the full list to
+  page, comment, description, chat and wiki entities.
 
 ## Implementation notes for 2.15.3
 

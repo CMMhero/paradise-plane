@@ -19,7 +19,7 @@ built the parts the office needs that it doesn't have.
 None of the following exists in the original base. All of it is from scratch:
 database models, migrations, endpoints, permission rules, and the UI.
 
-**Progress report (2.16.0).** Pick a person and a date range, and Claude
+**Progress report (2.18.0).** Pick a person and a date range, and Claude
 groups their work items into projects or work streams with a short summary per
 row, then the table downloads as Excel. It reads labels, modules and parent
 items when they exist, and the title, description and comments when they don't.
@@ -140,6 +140,18 @@ follow the person's role, and the exact same table appears in God Mode, both for
 a single person and for the staff and leadership defaults. The list of toggles
 is written only once on each side (`preferensi_email.py` and
 `notification-preferences.ts`), so those three screens can't drift apart.
+
+**Sign in with Space.** Internal apps can use Space as their sign-in (OpenID
+Connect at `/auth/oidc`). Every active Space account is a member of each app by
+default; God Mode > Apps promotes admins, removes access, and sets each app's
+default. See `paradise/SSO.md` to connect an app.
+
+**Attaching files.** Comments, the new work item dialog, the Attachments
+section, wiki topics, chat and announcements share one paperclip button, drag and
+drop, and paste. They take PDF, Office files, CSV, TXT, ZIP, images, audio and
+video. In a comment or description, images go inline and other files become
+work item attachments with a card in the text. Types blocked under God Mode >
+Security stay blocked everywhere.
 
 **Inbox cleanup.** Every day at 09:00 WIB, notifications older than 7 days move
 to the Archived filter of the inbox, read or unread. Snoozed ones wait until the

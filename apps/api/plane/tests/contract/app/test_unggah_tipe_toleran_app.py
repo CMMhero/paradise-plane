@@ -20,6 +20,7 @@ from plane.db.models import FileAsset, Issue, Project, ProjectMember
 
 S3_ASSET = "plane.app.views.asset.v2.S3Storage"
 S3_ISSUE_ATTACHMENT = "plane.app.views.issue.attachment.S3Storage"
+XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 PRESIGNED = {"url": "https://minio.example/bucket", "fields": {"key": "k"}}
 
 
@@ -52,9 +53,21 @@ class TestTipeUnggahanToleran:
 
     def test_entitas_gambar_saja_menolak_pdf_bertipe_kosong(self, session_client, workspace):
         with mock.patch(S3_ASSET):
-            res = _meminta(session_client, workspace.slug, "dok.pdf", "", "COMMENT_DESCRIPTION")
+            res = session_client.post(
+                "/api/assets/v2/user-assets/",
+                {"name": "dok.pdf", "type": "", "size": 1024, "entity_type": "USER_AVATAR"},
+                format="json",
+            )
         assert res.status_code == status.HTTP_400_BAD_REQUEST
         assert "Invalid file type" in res.data["error"]
+
+    @pytest.mark.parametrize("entitas", ["COMMENT_DESCRIPTION", "ISSUE_DESCRIPTION", "DRAFT_ISSUE_DESCRIPTION"])
+    def test_komentar_dan_deskripsi_menerima_dokumen(self, session_client, workspace, entitas):
+        with mock.patch(S3_ASSET) as s3:
+            s3.return_value.generate_presigned_post.return_value = PRESIGNED
+            res = _meminta(session_client, workspace.slug, "laporan.xlsx", XLSX, entitas)
+        assert res.status_code == status.HTTP_200_OK, res.data
+        assert s3.return_value.generate_presigned_post.call_args.kwargs["file_type"] == XLSX
 
     def test_tipe_spesifik_tak_dikenal_tetap_ditolak(self, session_client, workspace):
         with mock.patch(S3_ASSET):

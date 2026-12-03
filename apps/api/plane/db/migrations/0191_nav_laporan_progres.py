@@ -31,6 +31,6 @@ def _hapus(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
-    dependencies = [("db", "0189_konfigurasi_claude")]
+    dependencies = [("db", "0190_konfigurasi_claude")]
 
     operations = [migrations.RunPython(_tambah, _hapus)]

@@ -8,9 +8,9 @@ Date format: YYYY-MM-DD. Commit references point to this repository.
 
 ## 2026-12-03
 
-### Version 2.16.0
+### Version 2.18.0
 
-- **2.15.3 to 2.16.0, minor.** A new page with its own model, a new Python
+- **2.17.0 to 2.18.0, minor.** A new page with its own model, a new Python
   dependency (`anthropic`, replacing `openai`), and one operator step.
 - **Operator step.** Paste an Anthropic API key in God Mode > Integrations >
   Artificial intelligence. Until then the page explains that the key is missing
@@ -33,8 +33,57 @@ Date format: YYYY-MM-DD. Commit references point to this repository.
 - **God Mode AI is Claude only.** The model field defaults to
   `claude-opus-5-5`. A saved non-Claude model is rewritten by migration, and the
   editor AI assistant now runs on Claude too.
-- **Migrations.** `0188` adds the report table, `0189` moves the AI settings to
-  Claude, `0190` pins the new menu below KPI for existing accounts.
+- **Migrations.** `0189` adds the report table, `0190` moves the AI settings to
+  Claude, `0191` pins the new menu below KPI for existing accounts.
+
+### Version 2.17.0
+
+- **2.16.0 to 2.17.0, minor.** A new feature with a new dependency
+  (django-oauth-toolkit), new tables, and an operator step. Existing data is
+  not changed.
+- **Sign in to internal apps with Space.** Space is now an OpenID Connect
+  provider at `/auth/oidc`. Apps such as inquiry, tera and cipl-saipem can send
+  people to Space to sign in and get back their id, name, email and role, so
+  their history logs can show who did what. Each app moves over in its own
+  release; until then it keeps its current login.
+- **Roles in God Mode.** God Mode > Apps lists the registered apps. Every active
+  Space account is a member of each app by default. An admin can promote a
+  person to admin, remove one person's access, or set an app's default to no
+  access. Every change goes to the audit log. A role change reaches the apps
+  within an hour; removing access ends the person's tokens at once.
+- **Operator step.** Generate an RSA key (`openssl genrsa 2048`) and set
+  `OIDC_RSA_PRIVATE_KEY` in the API env as one line with literal `\n`. Then run
+  `python manage.py daftarkan_aplikasi_internal` once to register the six apps,
+  switched off. Without the key the `/auth/oidc` routes answer 503 and the rest
+  of Space works as before. Details in `paradise/SSO.md`.
+
+### Version 2.16.0
+
+- **2.15.3 to 2.16.0, minor.** File upload works the same way on every screen,
+  and comments and work item descriptions accept many more file types. No
+  migration, no new dependency, no operator step. File types blocked under God
+  Mode > Security stay blocked everywhere.
+- **Display names can have spaces.** Profile settings rejected "Budi Santoso"
+  because the check treated the display name like a username. Single spaces
+  between words are allowed now, and extra spaces are cleaned up on save. Chat
+  mentions match people by ID, so they keep working.
+- **One way to attach files.** Comments (new and edited), the create work
+  item dialog, the work item Attachments section, wiki topics, chat and
+  announcements all have the same paperclip button, drag and drop, and paste.
+  The comment paperclip used to pick images only; it now takes any file.
+  Images go inline, other files become work item attachments with a file card
+  in the text.
+- **Several attachments at once.** The work item Attachments section took one
+  file at a time and dropped both when you dragged two. It now uploads each
+  file on its own, and you can paste into it once it has focus.
+- **More file types in comments and descriptions.** The server accepted only
+  images there, so a PDF dropped into an edited comment showed a card and
+  then failed with "Invalid file type". These now take the same list as chat,
+  wiki and pages (PDF, Word, Excel, PowerPoint, CSV, TXT, ZIP, audio, video and
+  more). Avatars, covers and the workspace logo stay images only.
+- **One file type list.** The editor kept a hand-copied list of allowed types
+  that had drifted from the server's. It is now built from the shared table in
+  `@plane/constants`.
 
 ## 2026-11-28
 

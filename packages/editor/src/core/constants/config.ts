@@ -4,6 +4,8 @@
  * See the LICENSE file for details.
  */
 
+// plane imports
+import { EXTENSION_MIME_TYPES } from "@plane/constants";
 // types
 import type { TDisplayConfig } from "@/types";
 
@@ -16,63 +18,12 @@ export const DEFAULT_DISPLAY_CONFIG: TDisplayConfig = {
 
 export const ACCEPTED_IMAGE_MIME_TYPES = ["image/jpeg", "image/jpg", "image/png", "image/webp", "image/gif"];
 
-export const ACCEPTED_ATTACHMENT_MIME_TYPES = [
-  "image/jpeg",
-  "image/png",
-  "image/gif",
-  "image/svg+xml",
-  "image/webp",
-  "image/tiff",
-  "image/bmp",
-  "application/pdf",
-  "application/msword",
-  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-  "application/vnd.ms-excel",
-  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-  "application/vnd.ms-powerpoint",
-  "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-  "text/plain",
-  "text/markdown",
-  "application/rtf",
-  // Paradise: the server accepts these too (ATTACHMENT_MIME_TYPES); the editor list had drifted
-  "application/vnd.oasis.opendocument.text",
-  "application/vnd.oasis.opendocument.spreadsheet",
-  "application/vnd.oasis.opendocument.presentation",
-  "application/x-7z-compressed",
-  "application/x-sql",
-  "audio/mpeg",
-  "audio/wav",
-  "audio/ogg",
-  "audio/midi",
-  "audio/x-midi",
-  "audio/aac",
-  "audio/flac",
-  "audio/x-m4a",
-  "video/mp4",
-  "video/mpeg",
-  "video/ogg",
-  "video/webm",
-  "video/quicktime",
-  "video/x-msvideo",
-  "video/x-ms-wmv",
-  // .mkv: diterima supaya rekaman OBS tidak ditolak, tapi peramban tidak bisa
-  // memutarnya, jadi getFilePreviewKind sengaja menjatuhkannya ke kartu unduh.
-  "video/x-matroska",
-  "application/zip",
-  "application/x-rar-compressed",
-  "application/x-tar",
-  "application/gzip",
-  "model/gltf-binary",
-  "model/gltf+json",
-  "application/octet-stream",
-  "font/ttf",
-  "font/otf",
-  "font/woff",
-  "font/woff2",
-  "text/css",
-  "text/javascript",
-  "application/json",
-  "text/xml",
-  "text/csv",
-  "application/xml",
-];
+/**
+ * Paradise: derived from the shared extension table so it cannot drift from the
+ * server list again. The extras are server-accepted types no extension maps to:
+ * `text/xml` and `audio/x-midi` are what some browsers report, and
+ * `application/octet-stream` is what an unknown extension resolves to.
+ */
+export const ACCEPTED_ATTACHMENT_MIME_TYPES: string[] = Array.from(
+  new Set([...Object.values(EXTENSION_MIME_TYPES), "text/xml", "audio/x-midi", "application/octet-stream"])
+);

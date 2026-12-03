@@ -24,7 +24,7 @@ class Migration(migrations.Migration):
     """Data saja. Tidak bisa dibalik secara berarti (penyedia lain sudah dibuang dari kode)."""
 
     dependencies = [
-        ("db", "0188_laporan_progres"),
+        ("db", "0189_laporan_progres"),
         ("license", "0006_instance_is_current_version_deprecated"),
     ]
 
