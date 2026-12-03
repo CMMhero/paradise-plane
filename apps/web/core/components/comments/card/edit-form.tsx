@@ -19,6 +19,8 @@ import { StatusLampiranTempel, useLampiranTempel } from "@/components/issues/att
 type Props = {
   activityOperations: TCommentsOperations;
   comment: TIssueComment;
+  /** The work item the thread belongs to; a just-posted comment in the store has no `issue` yet. */
+  entityId: string;
   isEditing: boolean;
   projectId?: string;
   readOnlyEditorRef: EditorRefApi | null;
@@ -31,6 +33,7 @@ export const CommentCardEditForm = observer(function CommentCardEditForm(props: 
   const {
     activityOperations,
     comment,
+    entityId,
     isEditing,
     projectId,
     readOnlyEditorRef,
@@ -41,7 +44,7 @@ export const CommentCardEditForm = observer(function CommentCardEditForm(props: 
   // refs
   const editorRef = useRef<EditorRefApi>(null);
   // non-image files go to the work item's attachments, the same as in a new comment
-  const lampiran = useLampiranTempel(workspaceSlug, projectId ?? "", comment.issue);
+  const lampiran = useLampiranTempel(workspaceSlug, projectId ?? "", entityId);
   // form info
   const {
     formState: { isSubmitting },
@@ -107,7 +110,7 @@ export const CommentCardEditForm = observer(function CommentCardEditForm(props: 
             const { asset_id } = await activityOperations.duplicateCommentAsset(assetId, comment.id);
             return asset_id;
           }}
-          attachFiles={projectId && comment.issue ? lampiran.attachFiles : undefined}
+          attachFiles={projectId && entityId ? lampiran.attachFiles : undefined}
           projectId={projectId}
           parentClassName="p-2 bg-surface-1"
           displayConfig={{
