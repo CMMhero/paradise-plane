@@ -124,7 +124,8 @@ export const UtilityExtension = (props: Props) => {
               editor,
               fileHandler,
               files,
-              pos: editor.state.selection.from,
+              // after the selection, so a just-inserted card that is still selected stays in place
+              pos: editor.state.selection.to,
             });
           },
         updateAssetsUploadStatus: (updatedStatus) => () => {
