@@ -506,7 +506,8 @@ class TestBerkas:
         diizinkan = tipe_lampiran_diizinkan()
         assert "image/svg+xml" not in diizinkan and "application/pdf" not in diizinkan
         assert set(diizinkan) == set(TIPE_LAMPIRAN) - {"image/svg+xml", "application/pdf", "image/png"}
-        assert allowed_mime_types("COMMENT_DESCRIPTION") == IMAGE_MIME_TYPES
+        assert allowed_mime_types("COMMENT_DESCRIPTION") == diizinkan
+        assert allowed_mime_types("WORKSPACE_LOGO") == IMAGE_MIME_TYPES
 
     def test_endpoint_unggah_menolak_tipe_yang_dicoret(self, session_client, workspace):
         _setel(f.UPLOAD_BLOCKED_FILE_TYPES, "application/pdf")
