@@ -43,21 +43,10 @@ export function InstanceAIForm(props: IInstanceAIForm) {
     {
       key: "LLM_MODEL",
       type: "text",
-      label: "LLM Model",
-      description: (
-        <>
-          Choose an OpenAI engine.{" "}
-          <a
-            href="https://platform.openai.com/docs/models/overview"
-            target="_blank"
-            className="text-accent-primary hover:underline"
-            rel="noreferrer"
-          >
-            Learn more
-          </a>
-        </>
-      ),
-      placeholder: "gpt-4o-mini",
+      label: "Model",
+      description:
+        "Empty means claude-opus-5-5. claude-sonnet-5-5 is faster and cheaper; claude-haiku-5-5 is the cheapest.",
+      placeholder: "claude-opus-5-5",
       error: Boolean(errors.LLM_MODEL),
       required: false,
     },
@@ -67,18 +56,19 @@ export function InstanceAIForm(props: IInstanceAIForm) {
       label: "API key",
       description: (
         <>
-          You will find your API key{" "}
+          Create a key in the{" "}
           <a
-            href="https://platform.openai.com/api-keys"
+            href="https://console.anthropic.com/settings/keys"
             target="_blank"
             className="text-accent-primary hover:underline"
             rel="noreferrer"
           >
-            here.
+            Anthropic Console
           </a>
+          .
         </>
       ),
-      placeholder: "sk-asddassdfasdefqsdfasd23das3dasdcasd",
+      placeholder: "sk-ant-...",
       error: Boolean(errors.LLM_API_KEY),
       required: false,
     },
@@ -109,8 +99,10 @@ export function InstanceAIForm(props: IInstanceAIForm) {
       />
       <div className="space-y-3">
         <div>
-          <div className="pb-1 text-18 font-medium text-primary">OpenAI</div>
-          <div className="text-13 font-regular text-tertiary">If you use ChatGPT, this is for you.</div>
+          <div className="pb-1 text-18 font-medium text-primary">Claude by Anthropic</div>
+          <div className="text-13 font-regular text-tertiary">
+            Powers the progress report and the AI assistant in the editor.
+          </div>
         </div>
         <div className="grid-col grid w-full grid-cols-1 items-center justify-between gap-x-12 gap-y-8 lg:grid-cols-3">
           {aiFormFields.map((field) => (
@@ -135,8 +127,7 @@ export function InstanceAIForm(props: IInstanceAIForm) {
         </Button>
 
         {/* Ajakan "hubungi kami" DIBUANG: tautannya ke formulir kontak penjualan
-            vendor (`plane.so/contact`), yang tidak melayani instance kantor ini.
-            Vendor model AI di sini ditentukan IT sendiri lewat kolom di atas. */}
+            vendor (`plane.so/contact`), yang tidak melayani instance kantor ini. */}
         <div className="relative inline-flex items-center gap-1.5 rounded-card border border-accent-subtle bg-accent-subtle px-4 py-2 text-caption-sm-regular text-accent-secondary">
           <Lightbulb className="size-4" />
           <div>These credentials are shared by every workspace on this instance.</div>
