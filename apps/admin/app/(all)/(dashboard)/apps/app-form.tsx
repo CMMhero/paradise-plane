@@ -10,8 +10,8 @@ import { useState } from "react";
 import { Button } from "@plane/propel/button";
 import { setToast, TOAST_TYPE } from "@plane/propel/toast";
 import { InstanceAppsService } from "@plane/services";
-import type { TInternalApp, TInternalAppCreate, TInternalAppCreated } from "@plane/types";
-import { Input, ToggleSwitch } from "@plane/ui";
+import type { TInternalApp, TInternalAppCreate, TInternalAppCreated, TInternalAppDefaultRole } from "@plane/types";
+import { CustomSelect, Input, ToggleSwitch } from "@plane/ui";
 // local
 import { useGodmodeStrings } from "@/app/i18n/godmode";
 import { EModalWidth, Field, ParadiseModal } from "@/components/common/paradise-ui";
@@ -28,7 +28,15 @@ const toLines = (text: string): string[] =>
     .map((line) => line.trim())
     .filter(Boolean);
 
-type TForm = { name: string; slug: string; base_url: string; redirect: string; logout: string; is_active: boolean };
+type TForm = {
+  name: string;
+  slug: string;
+  base_url: string;
+  redirect: string;
+  logout: string;
+  is_active: boolean;
+  default_role: TInternalAppDefaultRole;
+};
 
 const fromApp = (app: TInternalApp | null): TForm => ({
   name: app?.name ?? "",
@@ -37,6 +45,7 @@ const fromApp = (app: TInternalApp | null): TForm => ({
   redirect: (app?.redirect_uris ?? []).join("\n"),
   logout: (app?.post_logout_redirect_uris ?? []).join("\n"),
   is_active: app?.is_active ?? true,
+  default_role: app?.default_role ?? "member",
 });
 
 type TProps = {
@@ -77,6 +86,7 @@ export function AppForm({ app, onClose, onSaved }: TProps) {
       redirect_uris: toLines(form.redirect),
       post_logout_redirect_uris: toLines(form.logout),
       is_active: form.is_active,
+      default_role: form.default_role,
     };
     setBusy(true);
     setError(null);
@@ -149,6 +159,17 @@ export function AppForm({ app, onClose, onSaved }: TProps) {
             value={form.logout}
             onChange={(e) => set("logout", e.target.value)}
           />
+        </Field>
+        <Field label={a.field_default_role} hint={a.default_role_hint}>
+          <CustomSelect
+            value={form.default_role}
+            label={form.default_role === "member" ? a.default_member : a.default_none}
+            onChange={(v: TInternalAppDefaultRole) => set("default_role", v)}
+            buttonClassName="min-w-40"
+          >
+            <CustomSelect.Option value="member">{a.default_member}</CustomSelect.Option>
+            <CustomSelect.Option value="none">{a.default_none}</CustomSelect.Option>
+          </CustomSelect>
         </Field>
         <div className="flex items-start justify-between gap-4">
           <div className="space-y-0.5">

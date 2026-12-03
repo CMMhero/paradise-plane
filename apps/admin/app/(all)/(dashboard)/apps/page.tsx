@@ -44,8 +44,6 @@ const AppsPage = observer(function AppsPage() {
   const [regen, setRegen] = useState<TInternalApp | null>(null);
   const [regenBusy, setRegenBusy] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
-  // Live count per app, so the row updates without refetching the list.
-  const [counts, setCounts] = useState<Record<string, number>>({});
 
   const handleSaved = async (app: TInternalApp, created?: TInternalAppCreated) => {
     setForm(null);
@@ -113,7 +111,8 @@ const AppsPage = observer(function AppsPage() {
                 description={
                   <>
                     <span className="font-mono">{app.slug}</span> · {app.base_url} ·{" "}
-                    {fill(a.people_count, { n: counts[app.id] ?? app.access_count })}
+                    {app.default_role === "member" ? a.default_everyone_member : a.default_everyone_none} ·{" "}
+                    {fill(a.admin_count, { n: app.admin_count })} · {fill(a.override_count, { n: app.override_count })}
                   </>
                 }
                 actions={
@@ -135,12 +134,7 @@ const AppsPage = observer(function AppsPage() {
                   </>
                 }
               />
-              {openId === app.id && (
-                <AccessPanel
-                  app={app}
-                  onCountChange={(n) => setCounts((c) => (c[app.id] === n ? c : { ...c, [app.id]: n }))}
-                />
-              )}
+              {openId === app.id && <AccessPanel app={app} onChanged={() => void mutate()} />}
             </div>
           ))
         )}

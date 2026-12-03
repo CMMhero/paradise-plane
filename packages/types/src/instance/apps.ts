@@ -5,8 +5,11 @@
  * See the LICENSE file for details.
  */
 
-/** What a person may do inside an app. No row = no access. */
-export type TInternalAppRole = "admin" | "member";
+/** What a person may do inside an app. "none" = no access. */
+export type TInternalAppRole = "admin" | "member" | "none";
+
+/** What every active Space account gets without an override. */
+export type TInternalAppDefaultRole = "member" | "none";
 
 /** An internal app registered in God Mode (`/api/instances/apps/`). */
 export type TInternalApp = {
@@ -17,9 +20,13 @@ export type TInternalApp = {
   redirect_uris: string[];
   post_logout_redirect_uris: string[];
   is_active: boolean;
+  /** Role of every active Space account that has no override, including people who join later. */
+  default_role: TInternalAppDefaultRole;
   client_id: string;
-  /** How many people have a role in this app. */
-  access_count: number;
+  /** People with an explicit admin override. */
+  admin_count: number;
+  /** People with any override (admin, member or none). */
+  override_count: number;
   created_at: string;
   updated_at: string;
 };
@@ -31,6 +38,8 @@ export type TInternalAppCreate = {
   redirect_uris: string[];
   post_logout_redirect_uris: string[];
   is_active: boolean;
+  /** Defaults to "member" on create. */
+  default_role?: TInternalAppDefaultRole;
 };
 
 export type TInternalAppUpdate = Partial<TInternalAppCreate>;
@@ -50,6 +59,7 @@ export type TInternalAppAccessUser = {
   is_active: boolean;
 };
 
+/** One per-person override of the app's default role. */
 export type TInternalAppAccess = {
   id: string;
   role: TInternalAppRole;
@@ -58,4 +68,5 @@ export type TInternalAppAccess = {
   user: TInternalAppAccessUser;
 };
 
+/** Upsert: creates the override or changes its role. */
 export type TInternalAppAccessCreate = { user_id: string; role: TInternalAppRole };

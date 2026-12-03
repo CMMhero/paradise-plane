@@ -26,7 +26,7 @@ const fail = (e: unknown): never => {
 
 /**
  * Typed access to `/api/instances/apps/`: the internal apps that sign in with a
- * Space account, and who may use each one. Errors are thrown as the response
+ * Space account, each one's default role, and the per-person overrides. Errors are thrown as the response
  * body, `{ error: string }` for a rejected value. Apps are deactivated, never deleted.
  */
 export class InstanceAppsService extends APIService {
@@ -66,6 +66,7 @@ export class InstanceAppsService extends APIService {
       .catch(fail);
   }
 
+  /** Upsert: creates the override (201) or changes its role (200). */
   async addAccess(id: string, payload: TInternalAppAccessCreate): Promise<TInternalAppAccess> {
     return this.post(`/api/instances/apps/${id}/access/`, payload)
       .then((r) => r?.data)
@@ -78,6 +79,7 @@ export class InstanceAppsService extends APIService {
       .catch(fail);
   }
 
+  /** "Reset to default": the person falls back to the app's default role. */
   async removeAccess(id: string, accessId: string): Promise<void> {
     return this.delete(`/api/instances/apps/${id}/access/${accessId}/`)
       .then(() => undefined)
