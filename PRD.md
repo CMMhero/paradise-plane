@@ -61,6 +61,15 @@ places they hold.
 | Easy-to-remember passwords  | Any 8 or more characters are accepted on sign-up, set, change and reset; no character mix needed |
 | Strictness stays adjustable | God Mode can require Strong or Very strong; nothing below 8 characters is ever accepted          |
 
+## Requirements added in 2.16.0
+
+| Requirement                 | Acceptance                                                                                                     |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Display names with spaces   | "Budi Santoso" saves; leading, trailing and repeated spaces are trimmed and collapsed on save                  |
+| One way to attach           | Comments, create work item, Attachments, wiki, chat and announcements each have a paperclip, drop and paste    |
+| Wide types everywhere       | Comment and description uploads take the same list as chat, wiki and pages; avatar, cover and logo stay images |
+| Several attachments at once | The Attachments section uploads each picked, dropped or pasted file on its own                                 |
+
 ## Requirements added in 2.15.3
 
 | Requirement             | Acceptance                                                                                      |
@@ -75,6 +84,20 @@ places they hold.
 - PostgreSQL, Redis, RabbitMQ, MinIO, Caddy. Docker Compose.
 - Work rules live in `plane/utils/aturan`. Positions and placement live in
   `plane/db/models/hierarki.py` and `plane/db/penempatan.py`.
+
+## Implementation notes for 2.16.0
+
+- Picker, drop and paste go through `useFileIntake` and `AttachButton` in
+  `apps/web/core/lib/file-intake/`. Paste reads files with `berkasDariTempel`,
+  which keeps Excel and Word cell copies as text.
+- Editors take picked files through `editorRef.insertFiles`, which runs the same
+  routing as paste and drop: images inline, other files to the host's
+  `attachFiles` (work item attachments) or a file block.
+- The editor's `ACCEPTED_ATTACHMENT_MIME_TYPES` is built from
+  `EXTENSION_MIME_TYPES` in `@plane/constants`. Add a type there, and on the
+  server in `plane/utils/tipe_unggahan.py`.
+- `allowed_mime_types` in `plane/app/views/asset/v2.py` gives the full list to
+  page, comment, description, chat and wiki entities.
 
 ## Implementation notes for 2.15.3
 

@@ -6,7 +6,9 @@
 
 import { observer } from "mobx-react";
 // hooks
+import { useFileIntake } from "@/lib/file-intake/use-file-intake";
 import { useAttachmentOperations } from "../issue-detail-widgets/attachments/helper";
+import { useAttachmentIntake } from "./use-attachment-intake";
 // components
 import { IssueAttachmentUpload } from "./attachment-upload";
 import { IssueAttachmentsList } from "./attachments-list";
@@ -23,9 +25,12 @@ export const IssueAttachmentRoot = observer(function IssueAttachmentRoot(props: 
   const { workspaceSlug, projectId, issueId, disabled = false } = props;
   // hooks
   const attachmentHelpers = useAttachmentOperations(workspaceSlug, projectId, issueId);
+  // paste anywhere in the section once it has focus
+  const { add } = useAttachmentIntake({ create: attachmentHelpers.operations.create });
+  const { rootProps } = useFileIntake({ onFiles: add, disabled });
 
   return (
-    <div className="relative space-y-3">
+    <div role="presentation" tabIndex={-1} className="relative space-y-3 outline-none" onPaste={rootProps.onPaste}>
       <h3 className="text-body-sm-medium">Attachments</h3>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
         <IssueAttachmentUpload

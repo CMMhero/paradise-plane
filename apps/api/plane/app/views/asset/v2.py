@@ -38,16 +38,23 @@ IMAGE_MIME_TYPES = ["image/jpeg", "image/png", "image/webp", "image/jpg", "image
 def allowed_mime_types(entity_type):
     """Tipe berkas yang boleh diunggah untuk `entity_type`.
 
-    Kustomisasi Paradise: isi halaman Wiki boleh menerima semua tipe
-    lampiran (pdf/docx/xlsx/mp4/zip dst, lihat tipe_unggahan.TIPE_LAMPIRAN, dikurangi
-    yang dicoret di God Mode, UPLOAD_BLOCKED_FILE_TYPES),
-    bukan cuma gambar. Entity lain tidak berubah.
+    Kustomisasi Paradise: setiap tempat orang menulis atau melampirkan (isi
+    halaman, komentar, deskripsi work item, obrolan, materi Wiki) menerima
+    semua tipe lampiran (pdf/docx/xlsx/mp4/zip dst, lihat
+    tipe_unggahan.TIPE_LAMPIRAN, dikurangi yang dicoret di God Mode,
+    UPLOAD_BLOCKED_FILE_TYPES). Komentar dan deskripsi dulu gambar saja, jadi
+    berkas yang masuk lewat jalur editor tanpa host lampiran (sunting
+    komentar, buat intake, perintah "File") ditolak setelah kartunya muncul.
+    Avatar, sampul, dan logo tetap gambar saja.
 
     Satu fungsi dipakai ketiga endpoint unggah supaya daftarnya tidak bercabang,
     dulu blok yang sama disalin tiga kali dan gampang tertinggal saat diubah.
     """
     if entity_type in (
         FileAsset.EntityTypeContext.PAGE_DESCRIPTION,
+        FileAsset.EntityTypeContext.COMMENT_DESCRIPTION,
+        FileAsset.EntityTypeContext.ISSUE_DESCRIPTION,
+        FileAsset.EntityTypeContext.DRAFT_ISSUE_DESCRIPTION,
         # Lampiran Obrolan: gambar, video, dan dokumen, sama seperti Wiki.
         FileAsset.EntityTypeContext.CHAT_ATTACHMENT,
         # Materi Wiki: justru inti fiturnya, jadi seluruh tipe lampiran.

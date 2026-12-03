@@ -69,6 +69,7 @@ export const EXTENSION_MIME_TYPES: Readonly<Record<string, string>> = {
   mpeg: "video/mpeg",
   mpg: "video/mpeg",
   webm: "video/webm",
+  ogv: "video/ogg",
   mov: "video/quicktime",
   avi: "video/x-msvideo",
   wmv: "video/x-ms-wmv",
