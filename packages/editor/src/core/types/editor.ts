@@ -128,6 +128,8 @@ export type CoreEditorRefApi = {
   getMarkDown: () => string;
   copyMarkdownToClipboard: () => void;
   getSelectedText: () => string | null;
+  /** Paradise: attach-button files, routed like a paste at the cursor (inline images, the rest to the host) */
+  insertFiles: (files: File[]) => void;
   insertText: (contentHTML: string, insertOnNextLine?: boolean) => void;
   isAnyDropbarOpen: () => boolean;
   isEditorReadyToDiscard: () => boolean;

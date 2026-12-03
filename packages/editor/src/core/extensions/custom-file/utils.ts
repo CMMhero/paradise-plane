@@ -6,6 +6,8 @@
  */
 
 import type { Editor } from "@tiptap/core";
+// plane imports
+import { EXTENSION_MIME_TYPES } from "@plane/constants";
 // constants
 import { CORE_EXTENSIONS } from "@/constants/extension";
 // types
@@ -26,29 +28,6 @@ export const getFileComponentMaxFileSize = (editor: Editor): number =>
 /** bentuk pratinjau yang bisa dirender browser tanpa bantuan server */
 export type TFilePreviewKind = "video" | "audio" | "pdf" | "image" | "text" | "none";
 
-const EXTENSION_MIME_FALLBACK: Record<string, string> = {
-  pdf: "application/pdf",
-  mp4: "video/mp4",
-  webm: "video/webm",
-  ogv: "video/ogg",
-  mov: "video/quicktime",
-  mp3: "audio/mpeg",
-  wav: "audio/wav",
-  m4a: "audio/x-m4a",
-  flac: "audio/flac",
-  png: "image/png",
-  jpg: "image/jpeg",
-  jpeg: "image/jpeg",
-  gif: "image/gif",
-  webp: "image/webp",
-  svg: "image/svg+xml",
-  txt: "text/plain",
-  csv: "text/csv",
-  md: "text/markdown",
-  json: "application/json",
-  xml: "text/xml",
-};
-
 /**
  * Node yang dibuat sebelum atribut `type` ada tidak menyimpan MIME-nya, jadi
  * ditebak dari ekstensi. Tanpa ini, lampiran lama selamanya tampil sebagai
@@ -59,7 +38,7 @@ export const resolveFileMimeType = (type: string | null, name: string | null): s
   // meleset dan diam-diam menurunkan berkas yang sebenarnya bisa dipratinjau
   if (type) return type.split(";")[0].trim().toLowerCase();
   const ext = name?.includes(".") ? name.split(".").pop()?.toLowerCase() : undefined;
-  return (ext && EXTENSION_MIME_FALLBACK[ext]) || "";
+  return (ext && EXTENSION_MIME_TYPES[ext]) || "";
 };
 
 /**

@@ -108,7 +108,7 @@ const attachFilesThroughHost = async (editor: Editor, fileHandler: TFileHandler,
   editor.chain().insertContentAt(safePos, buildAttachmentContent(editor, attached)).run();
 };
 
-const handleFiles = (args: {
+export const handleFiles = (args: {
   disabledExtensions?: TExtensions[];
   flaggedExtensions?: TExtensions[];
   editor: Editor;
