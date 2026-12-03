@@ -21,7 +21,8 @@ import { Tooltip } from "@plane/propel/tooltip";
 import { cn } from "@plane/utils";
 import type { ToolbarMenuItem } from "@plane/editor";
 import { TOOLBAR_ITEMS } from "@plane/editor";
-// helpers
+// lib
+import { AttachButton } from "@/lib/file-intake/attach-button";
 
 type Props = {
   accessSpecifier?: EIssueCommentAccessSpecifier;
@@ -177,6 +178,9 @@ export function IssueCommentToolbar(props: Props) {
               })}
             </div>
           ))}
+          <div className="flex items-center px-2.5">
+            <AttachButton size="sm" onFiles={(files) => editorRef?.insertFiles(files)} />
+          </div>
         </div>
         {showSubmitButton && (
           <div className="sticky right-1 bg-surface-2 pl-1">

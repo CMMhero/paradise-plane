@@ -14,6 +14,7 @@ import type { TCommentsOperations, TIssueComment } from "@plane/types";
 import { cn, isCommentEmpty } from "@plane/utils";
 // components
 import { LiteTextEditor } from "@/components/editor/lite-text";
+import { StatusLampiranTempel, useLampiranTempel } from "@/components/issues/attachment/lampiran-tempel";
 
 type Props = {
   activityOperations: TCommentsOperations;
@@ -39,6 +40,8 @@ export const CommentCardEditForm = observer(function CommentCardEditForm(props: 
   } = props;
   // refs
   const editorRef = useRef<EditorRefApi>(null);
+  // non-image files go to the work item's attachments, the same as in a new comment
+  const lampiran = useLampiranTempel(workspaceSlug, projectId ?? "", comment.issue);
   // form info
   const {
     formState: { isSubmitting },
@@ -76,6 +79,7 @@ export const CommentCardEditForm = observer(function CommentCardEditForm(props: 
   return (
     <form className="flex flex-col gap-2">
       <div
+        role="presentation"
         onKeyDown={(e) => {
           if (e.key === "Enter" && !e.shiftKey && !e.ctrlKey && !e.metaKey && !isEmpty) handleSubmit(onEnter)(e);
         }}
@@ -103,12 +107,14 @@ export const CommentCardEditForm = observer(function CommentCardEditForm(props: 
             const { asset_id } = await activityOperations.duplicateCommentAsset(assetId, comment.id);
             return asset_id;
           }}
+          attachFiles={projectId && comment.issue ? lampiran.attachFiles : undefined}
           projectId={projectId}
           parentClassName="p-2 bg-surface-1"
           displayConfig={{
             fontSize: "small-font",
           }}
         />
+        <StatusLampiranTempel {...lampiran.status} />
       </div>
       <div className="flex gap-2 self-end">
         {!isEmpty && (
