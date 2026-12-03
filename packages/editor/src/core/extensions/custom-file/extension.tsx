@@ -115,7 +115,7 @@ export function CustomFileExtension(props: Props) {
               [ECustomFileAttributeNames.ID]: fileId,
             };
 
-            if (commandProps.pos) {
+            if (commandProps.pos !== undefined) {
               return commands.insertContentAt(commandProps.pos, {
                 type: this.name,
                 attrs: attributes,

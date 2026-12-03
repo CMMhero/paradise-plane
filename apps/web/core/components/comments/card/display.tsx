@@ -47,6 +47,7 @@ export const CommentCardDisplay = observer(function CommentCardDisplay(props: TC
     activityOperations,
     comment,
     disabled,
+    entityId,
     projectId,
     readOnlyEditorRef,
     showAccessSpecifier,
@@ -157,6 +158,7 @@ export const CommentCardDisplay = observer(function CommentCardDisplay(props: TC
         <CommentCardEditForm
           activityOperations={activityOperations}
           comment={comment}
+          entityId={entityId}
           isEditing={isEditing}
           readOnlyEditorRef={readOnlyEditorRef.current}
           setIsEditing={setIsEditing}

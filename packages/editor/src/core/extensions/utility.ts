@@ -11,7 +11,7 @@ import { CORE_EXTENSIONS } from "@/constants/extension";
 import { restorePublicImages } from "@/helpers/image-helpers";
 // plugins
 import type { TAdditionalActiveDropbarExtensions } from "@/plane-editor/types/utils";
-import { DropHandlerPlugin } from "@/plugins/drop";
+import { DropHandlerPlugin, handleFiles } from "@/plugins/drop";
 import { FilePlugins } from "@/plugins/file/root";
 import { MarkdownClipboardPlugin } from "@/plugins/markdown-clipboard";
 import type { IEditorProps, TEditorAsset, TFileHandler } from "@/types";
@@ -26,8 +26,10 @@ type TActiveDropbarExtensions =
   | TAdditionalActiveDropbarExtensions;
 
 declare module "@tiptap/core" {
-  interface Commands {
+  interface Commands<ReturnType> {
     [CORE_EXTENSIONS.UTILITY]: {
+      /** Paradise: files from an attach button, routed exactly like a paste at the cursor */
+      insertFiles: (files: File[]) => ReturnType;
       updateAssetsUploadStatus: (updatedStatus: TFileHandler["assetsUploadStatus"]) => () => void;
       updateAssetsList: (
         args:
@@ -112,6 +114,20 @@ export const UtilityExtension = (props: Props) => {
 
     addCommands() {
       return {
+        insertFiles:
+          (files) =>
+          ({ editor }) => {
+            if (!editor.isEditable || files.length === 0) return false;
+            return handleFiles({
+              disabledExtensions,
+              flaggedExtensions,
+              editor,
+              fileHandler,
+              files,
+              // after the selection, so a just-inserted card that is still selected stays in place
+              pos: editor.state.selection.to,
+            });
+          },
         updateAssetsUploadStatus: (updatedStatus) => () => {
           this.storage.assetsUploadStatus = updatedStatus;
         },

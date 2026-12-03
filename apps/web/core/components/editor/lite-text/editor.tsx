@@ -193,14 +193,7 @@ export const LiteTextEditor = React.forwardRef(function LiteTextEditor(
         {/* Lite Toolbar - conditionally rendered */}
         {isLiteVariant && editable && (
           <LiteToolbar
-            executeCommand={(item) => {
-              // TODO: update this while toolbar homogenization
-              // @ts-expect-error type mismatch here
-              editorRef?.executeMenuItemCommand({
-                itemKey: item.itemKey,
-                ...item.extraProps,
-              });
-            }}
+            onAttachFiles={(files) => editorRef?.insertFiles(files)}
             onSubmit={(e) => rest.onEnterKeyPress?.(e)}
             isSubmitting={isSubmitting}
             isEmpty={isEmpty}

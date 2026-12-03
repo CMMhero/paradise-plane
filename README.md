@@ -135,6 +135,13 @@ a single person and for the staff and leadership defaults. The list of toggles
 is written only once on each side (`preferensi_email.py` and
 `notification-preferences.ts`), so those three screens can't drift apart.
 
+**Attaching files.** Comments, the new work item dialog, the Attachments
+section, wiki topics, chat and announcements share one paperclip button, drag and
+drop, and paste. They take PDF, Office files, CSV, TXT, ZIP, images, audio and
+video. In a comment or description, images go inline and other files become
+work item attachments with a card in the text. Types blocked under God Mode >
+Security stay blocked everywhere.
+
 **Inbox cleanup.** Every day at 09:00 WIB, notifications older than 7 days move
 to the Archived filter of the inbox, read or unread. Snoozed ones wait until the
 snooze ends. God Mode > Notifications sets the number of days (0 turns it off)

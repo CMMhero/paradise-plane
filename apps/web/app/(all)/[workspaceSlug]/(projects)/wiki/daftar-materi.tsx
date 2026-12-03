@@ -22,6 +22,8 @@ import { useMember } from "@/hooks/store/use-member";
 import { useKonfirmasi } from "@/hooks/use-konfirmasi";
 import useLocalStorage from "@/hooks/use-local-storage";
 import { useUploadFailureText } from "@/hooks/use-upload-error-reporter";
+// lib
+import { useFileIntake } from "@/lib/file-intake/use-file-intake";
 // services
 import type { TWikiFolder, TWikiMaterialList } from "@/services/wiki.service";
 // local imports
@@ -264,10 +266,22 @@ export function ZonaLepas({ lepas, className, children }: { lepas: TLepas; class
   const [jenis, setJenis] = useState<TJenisSeret>("berkas");
   // Materi yang diseret dari folder ini sendiri bukan sasaran di sini: tidak ada yang berubah.
   const sedangSeret = masuk > 0 && lepas.bolehUnggah;
+  // Tempel berkas masuk ke antrean yang sama dengan tombol unggah dan seret.
+  const {
+    rootProps: { onPaste },
+  } = useFileIntake({
+    onFiles: (files) => {
+      if (lepas.bolehUnggah) lepas.terima(files);
+      else setToast({ type: TOAST_TYPE.ERROR, title: t("wiki_ui.folder.drop_forbidden") });
+    },
+  });
 
   return (
     <div
-      className={cn("relative", className)}
+      className={cn("relative outline-none", className)}
+      // focusable so a click on empty space makes this the paste target
+      tabIndex={-1}
+      onPaste={onPaste}
       onDragEnter={(e) => {
         const j = tangani(e);
         if (!j) return;

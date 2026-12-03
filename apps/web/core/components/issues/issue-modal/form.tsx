@@ -43,6 +43,8 @@ import { useProject } from "@/hooks/store/use-project";
 import { useProjectState } from "@/hooks/store/use-project-state";
 import { useWorkspaceDraftIssues } from "@/hooks/store/workspace-draft";
 import { usePlatformOS } from "@/hooks/use-platform-os";
+import { AttachButton } from "@/lib/file-intake/attach-button";
+import { useFileIntake } from "@/lib/file-intake/use-file-intake";
 import { useProjectIssueProperties } from "@/hooks/use-project-issue-properties";
 // plane web imports
 import { DeDupeButtonRoot } from "@/plane-web/components/de-dupe/de-dupe-button";
@@ -50,8 +52,6 @@ import { DuplicateModalRoot } from "@/plane-web/components/de-dupe/duplicate-mod
 import { IssueTypeSelect, WorkItemTemplateSelect } from "@/plane-web/components/issues/issue-modal";
 import { WorkItemModalAdditionalProperties } from "@/plane-web/components/issues/issue-modal/modal-additional-properties";
 import { useDebouncedDuplicateIssues } from "@/hooks/use-debounced-duplicate-issues";
-
-const adalahBerkas = (e: React.DragEvent) => Array.from(e.dataTransfer?.types ?? []).includes("Files");
 
 export interface IssueFormProps {
   data?: Partial<TIssue>;
@@ -379,31 +379,15 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
 
   // TODO: Remove this after the de-dupe feature is implemented
 
-  // Tempel/seret berkas di mana pun di dialog (judul, area kosong), bukan hanya di
-  // dalam kotak editor. Fokus awal dialog ada di judul: tanpa ini Ctrl+V gambar
-  // tidak melakukan apa-apa, dan berkas yang dilepas di luar kotak editor malah
-  // dibuka peramban. Berkas diteruskan ke editor sebagai peristiwa tempel/lepas
-  // biasa, jadi gambar tetap disisipkan di tempat kursor dan jenis lain masuk
-  // ke antrean lampiran.
-  const teruskanBerkasKeEditor = (e: React.ClipboardEvent | React.DragEvent, files: File[]) => {
-    const target = e.target as HTMLElement;
-    if (files.length === 0 || target.closest(".ProseMirror")) return;
-    const editorDom = formRef.current?.querySelector<HTMLElement>("#issue-modal-editor .ProseMirror, .ProseMirror");
-    if (!editorDom) return;
-    e.preventDefault();
-    try {
-      const dt = new DataTransfer();
-      files.forEach((file) => dt.items.add(file));
-      editorRef.current?.focus("end");
-      editorDom.dispatchEvent(
-        "clipboardData" in e
-          ? new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true })
-          : new DragEvent("drop", { dataTransfer: dt, bubbles: true, cancelable: true })
-      );
-    } catch (error) {
-      console.error("Failed to forward files to the editor:", error);
-    }
+  // Tombol klip, dan berkas yang ditempel atau diseret di mana pun di dialog
+  // (judul, area kosong), semuanya masuk lewat editor deskripsi: gambar
+  // disisipkan, jenis lain masuk antrean lampiran. Tempel dan lepas di dalam
+  // editor sudah ditangani editor sendiri, dan hook mengabaikan peristiwa itu.
+  const lampirkanKeEditor = (files: File[]) => {
+    editorRef.current?.focus("end");
+    editorRef.current?.insertFiles(files);
   };
+  const { rootProps: terimaBerkas } = useFileIntake({ onFiles: lampirkanKeEditor });
 
   const shouldRenderDuplicateModal = isDuplicateModalOpen && duplicateIssues?.length > 0;
 
@@ -416,11 +400,9 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
             ref={formRef}
             onSubmit={handleSubmit((formValues) => handleFormSubmit(formValues))}
             className="flex w-full flex-col"
-            onPasteCapture={(e) => teruskanBerkasKeEditor(e, Array.from(e.clipboardData?.files ?? []))}
-            onDragOver={(e) => {
-              if (adalahBerkas(e)) e.preventDefault();
-            }}
-            onDrop={(e) => teruskanBerkasKeEditor(e, Array.from(e.dataTransfer?.files ?? []))}
+            onPaste={terimaBerkas.onPaste}
+            onDragOver={terimaBerkas.onDragOver}
+            onDrop={terimaBerkas.onDrop}
           >
             <div className="rounded-t-lg bg-surface-1 p-5">
               <h3 className="pb-2 text-h4-medium text-secondary">{modalTitle}</h3>
@@ -555,6 +537,7 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
                   className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2 border-t-[0.5px] border-subtle pt-6 pb-3 max-sm:pt-4"
                   tabIndex={getIndex("create_more")}
                 >
+                  <AttachButton onFiles={lampirkanKeEditor} className="mr-auto" />
                   {!data?.id && (
                     <div
                       className="inline-flex cursor-pointer items-center gap-1.5"
