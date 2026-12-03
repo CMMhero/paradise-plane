@@ -10,6 +10,7 @@ import { KeyRound, Pencil, Users } from "lucide-react";
 import { observer } from "mobx-react";
 import useSWR from "swr";
 // plane imports
+import { API_BASE_URL } from "@plane/constants";
 import { Badge } from "@plane/propel/badge";
 import { Button } from "@plane/propel/button";
 import { setToast, TOAST_TYPE } from "@plane/propel/toast";
@@ -102,6 +103,7 @@ const AppsPage = observer(function AppsPage() {
               <Panel
                 title={
                   <span className="flex flex-wrap items-center gap-2">
+                    <img src={`${API_BASE_URL}${app.logo_url}`} alt="" className="size-5 object-contain" />
                     {app.name}
                     <Badge variant={app.is_active ? "success" : "neutral"} size="sm">
                       {app.is_active ? a.active : a.inactive}
