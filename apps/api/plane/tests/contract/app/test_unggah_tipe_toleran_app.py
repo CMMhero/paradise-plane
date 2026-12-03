@@ -20,6 +20,7 @@ from plane.db.models import FileAsset, Issue, Project, ProjectMember
 
 S3_ASSET = "plane.app.views.asset.v2.S3Storage"
 S3_ISSUE_ATTACHMENT = "plane.app.views.issue.attachment.S3Storage"
+XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 PRESIGNED = {"url": "https://minio.example/bucket", "fields": {"key": "k"}}
 
 
@@ -64,11 +65,9 @@ class TestTipeUnggahanToleran:
     def test_komentar_dan_deskripsi_menerima_dokumen(self, session_client, workspace, entitas):
         with mock.patch(S3_ASSET) as s3:
             s3.return_value.generate_presigned_post.return_value = PRESIGNED
-            res = _meminta(session_client, workspace.slug, "laporan.xlsx", "", entitas)
+            res = _meminta(session_client, workspace.slug, "laporan.xlsx", XLSX, entitas)
         assert res.status_code == status.HTTP_200_OK, res.data
-        assert s3.return_value.generate_presigned_post.call_args.kwargs["file_type"] == (
-            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-        )
+        assert s3.return_value.generate_presigned_post.call_args.kwargs["file_type"] == XLSX
 
     def test_tipe_spesifik_tak_dikenal_tetap_ditolak(self, session_client, workspace):
         with mock.patch(S3_ASSET):
