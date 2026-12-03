@@ -1,0 +1,14 @@
+{
+  "version": "2.18.1",
+  "date": "2026-12-03",
+  "entries": [
+    {
+      "type": "Changed",
+      "text": "Signing in to Tera, Inquiry Stock, CIPL Saipem, SAP Export, SAP Automation or Yard Planner now shows that app's name, logo and description on the Space sign-in screen, not the Task Tracker one."
+    },
+    {
+      "type": "Added",
+      "text": "God Mode > Sign-in & access > Apps has a Description field, and each app shows its logo in the list."
+    }
+  ]
+}

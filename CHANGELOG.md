@@ -8,6 +8,24 @@ Date format: YYYY-MM-DD. Commit references point to this repository.
 
 ## 2026-12-03
 
+### Version 2.18.1
+
+- **2.18.0 to 2.18.1, patch.** A presentation change to the sign-in screen, one
+  new optional field, and an additive migration with a default. No operator
+  step: the migration fills in everything.
+- **Sign-in screen per app.** Signing in to Tera, Inquiry Stock, CIPL Saipem,
+  SAP Export, SAP Automation or Yard Planner no longer shows the Task Tracker
+  screen. The heading, tab title and left panel use that app's name, logo,
+  description and address. The sign-up link is hidden there.
+- **Logos load from anywhere.** Space fetches each app's `/favicon.svg` and
+  serves it itself, so people outside the office see the logo even for
+  office-only apps. A missing logo falls back to the first letter.
+- **Real app names.** The migration renames the seeded names that differed from
+  the apps (Yard Visualizer to Yard Planner, SAP Material to SAP Automation,
+  Inquiry to Inquiry Stock) and fills a one-line description per app. Names or
+  descriptions already edited in God Mode are left alone.
+- **God Mode.** Apps get a Description field and show their logo in the list.
+
 ### Version 2.18.0
 
 - **2.17.0 to 2.18.0, minor.** A new page with its own model, a new Python

@@ -52,6 +52,26 @@ Stamp history entries from these claims, for example:
 { "by": { "id": "<sub>", "name": "<name>", "email": "<email>" } }
 ```
 
+## The sign-in screen
+
+Someone who is not signed in to Space lands on the Space sign-in page. When the
+request comes from an app, that page belongs to the app. The heading reads
+"Sign in to <name>", the browser tab says the same, and the left panel shows the
+app's logo, name, one-line description and address instead of the Task Tracker
+slides. The sign-up link is hidden, because app accounts come from Space admins.
+
+- **Name and description** are set per app in God Mode, Sign-in & access, Apps.
+- **Logo.** Serve your logo as SVG at `<base_url>/favicon.svg`, without sign-in.
+  Space fetches it server-side, keeps it for 6 hours, and serves it from
+  `/auth/oidc/apps/<slug>/logo.svg` with a `sandbox` CSP. The browser only talks
+  to Space, so the logo loads outside the office even when the app itself is
+  office-only. If the fetch fails or the file isn't SVG, the screen shows the
+  first letter of the name.
+- The page learns which app is asking from
+  `GET /auth/oidc/lanjut/<token>/app/`, a public endpoint that returns the
+  app's slug, name, description, logo path and base URL. Reading it doesn't use
+  up the sign-in token.
+
 ## Roles, revocation and the one-hour window
 
 Access lives in Space, not in the app. Space works out a person's role for an
