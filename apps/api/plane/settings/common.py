@@ -121,6 +121,8 @@ INSTALLED_APPS = [
     "corsheaders",
     "django_celery_beat",
     "auditlog",
+    # Paradise: Space sebagai penyedia OpenID Connect untuk aplikasi internal (paradise/SSO.md)
+    "oauth2_provider",
 ]
 
 # Bidang kendali: catatan tentang PELANGGAN (perusahaan, langganan, pemakaian),
@@ -485,6 +487,54 @@ LIVE_URL = urljoin(LIVE_BASE_URL, LIVE_BASE_PATH) if LIVE_BASE_URL else None
 
 # WEB URL
 WEB_URL = os.environ.get("WEB_URL")
+
+# Paradise: Space sebagai penyedia OpenID Connect untuk aplikasi internal
+# (yard-visualizer, inquiry, dst.). Panduan integrasi: paradise/SSO.md.
+#
+# Kunci RSA penanda ID token datang dari env (PEM, `openssl genrsa 2048`). Kalau
+# kosong, endpoint /auth/oidc/ menolak dengan 503 (plane/authentication/oidc/views.py)
+# dan bagian Space lain tetap jalan. `\n` literal diterima supaya PEM muat di satu
+# baris .env.
+OIDC_RSA_PRIVATE_KEY = os.environ.get("OIDC_RSA_PRIVATE_KEY", "").replace("\\n", "\n").strip()
+# Issuer = WEB_URL + /auth/oidc. Caddy sudah meneruskan /auth/* ke api, jadi
+# discovery ada di <issuer>/.well-known/openid-configuration tanpa rute proxy baru.
+OIDC_ISSUER = (os.environ.get("OIDC_ISSUER") or (f"{WEB_URL.rstrip('/')}/auth/oidc" if WEB_URL else "")).rstrip("/")
+# Model bawaan DOT, ditulis tersurat: migrasi yang ber-FK ke Application
+# membaca nama setelan swappable ini langsung dari settings.
+OAUTH2_PROVIDER_APPLICATION_MODEL = "oauth2_provider.Application"
+OAUTH2_PROVIDER = {
+    "OIDC_ENABLED": True,
+    "OIDC_RSA_PRIVATE_KEY": OIDC_RSA_PRIVATE_KEY,
+    "OIDC_ISS_ENDPOINT": OIDC_ISSUER,
+    "OAUTH2_VALIDATOR_CLASS": "plane.authentication.oidc.validator.SpaceOIDCValidator",
+    "SCOPES": {
+        "openid": "Sign in with your Space account",
+        "profile": "Your name, display name and photo",
+        "email": "Your email address",
+    },
+    "DEFAULT_SCOPES": ["openid"],
+    "OIDC_RESPONSE_TYPES_SUPPORTED": ["code"],
+    # Peran dan pencabutan sampai ke setiap aplikasi paling lambat satu jam.
+    "ACCESS_TOKEN_EXPIRE_SECONDS": 3600,
+    "ID_TOKEN_EXPIRE_SECONDS": 3600,
+    "AUTHORIZATION_CODE_EXPIRE_SECONDS": 60,
+    "REFRESH_TOKEN_EXPIRE_SECONDS": 7 * 24 * 3600,
+    "ROTATE_REFRESH_TOKEN": True,
+    "REFRESH_TOKEN_REUSE_PROTECTION": True,
+    "PKCE_REQUIRED": True,
+    "ALLOWED_REDIRECT_URI_SCHEMES": ["http", "https"] if DEBUG else ["https"],
+    "OIDC_RP_INITIATED_LOGOUT_ENABLED": True,
+    "OIDC_RP_INITIATED_LOGOUT_ALWAYS_PROMPT": False,
+    "OIDC_RP_INITIATED_LOGOUT_STRICT_REDIRECT_URIS": True,
+    # RFC 9700: tanpa implicit/password grant, PKCE S256 saja, token disimpan ter-hash.
+    "COMPLIANT_BCP_RFC9700_IMPLICIT_GRANT": True,
+    "COMPLIANT_BCP_RFC9700_PASSWORD_GRANT": True,
+    "COMPLIANT_BCP_RFC9700_PKCE_METHOD": True,
+    "COMPLIANT_BCP_RFC9700_ACCESS_TOKEN_TRANSPORT": True,
+    "COMPLIANT_BCP_RFC9700_AUTHZ_RESPONSE_ISS": True,
+    "COMPLIANT_BCP_RFC9700_TOKEN_STORAGE": True,
+}
+
 
 # Paradise (KEP-83): HARD_DELETE_AFTER_DAYS bukan setelan Django lagi. Env-nya
 # hanya benih TRASH_RETENTION_DAYS (plane/utils/saklar_instance.py), yang diatur
