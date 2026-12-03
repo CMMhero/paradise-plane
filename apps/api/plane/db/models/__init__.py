@@ -105,6 +105,13 @@ from .chat import (
 )
 from .login_activity import LoginActivity, AMBANG_AKTIF_MENIT, RETENSI_HARI
 from .permintaan_lintas_divisi import PermintaanLintasDivisi
+from .laporan_progres import (
+    LaporanProgres,
+    STATUS_ANTRE as STATUS_LAPORAN_ANTRE,
+    STATUS_DIPROSES as STATUS_LAPORAN_DIPROSES,
+    STATUS_GAGAL as STATUS_LAPORAN_GAGAL,
+    STATUS_SELESAI as STATUS_LAPORAN_SELESAI,
+)
 from .persetujuan_penugasan import (
     PersetujuanPenugasan,
     STATUS_CHOICES as STATUS_PERSETUJUAN_CHOICES,
