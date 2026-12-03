@@ -76,6 +76,10 @@ export const settingsStrings = {
     access_methods: tab("Methods", "Choose how people sign up and sign in, and who may create workspaces."),
     access_providers: tab("Providers", "Sign in with an outside account. Each provider needs its own credentials."),
     access_sessions: tab("Sessions & invites", "How long a sign-in lasts and how long an invitation stays valid."),
+    access_apps: tab(
+      "Apps",
+      "Internal apps that sign in with a Space account, and who may use each one. Everyone without a role is denied."
+    ),
     people_accounts: tab(
       "Accounts",
       "Create, deactivate, and manage accounts. Self sign-up is off, so accounts are only created here."

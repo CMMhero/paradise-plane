@@ -40,6 +40,7 @@ export default [
     route("access/providers/github", `${D}/authentication/github/page.tsx`),
     route("access/providers/gitlab", `${D}/authentication/gitlab/page.tsx`),
     route("access/providers/gitea", `${D}/authentication/gitea/page.tsx`),
+    route("access/apps", `${D}/apps/page.tsx`),
     // People: Accounts + Organization + New member defaults.
     route("people", `${D}/members/page.tsx`),
     route("people/organization", `${D}/organisasi/page.tsx`),
