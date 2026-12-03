@@ -2,8 +2,9 @@
 
 Space is an OpenID Connect provider for our internal apps (yard-visualizer,
 sap-material, tera, cipl-saipem, sap-export, inquiry). People sign in to an app
-with their Space account. Who may use which app, and as admin or member, is set
-in Space God Mode. Each app stamps the Space user on its own history log.
+with their Space account. Every active Space account is a member of each app by
+default; admins, and anyone who should be kept out, are set per app in Space God
+Mode. Each app stamps the Space user on its own history log.
 
 This page is for the developer wiring an app to Space, and for the admin who
 registers it.
@@ -53,15 +54,26 @@ Stamp history entries from these claims, for example:
 
 ## Roles, revocation and the one-hour window
 
-Access lives in Space, not in the app. A person with no row for the app in God
-Mode has no access. That is the default for everyone.
+Access lives in Space, not in the app. Space works out a person's role for an
+app like this:
 
-Space checks access every time a token is issued or used: at the authorize
+1. Space account deactivated, or app turned off: no access.
+2. The person has an override for this app in God Mode: that role (`admin`,
+   `member`, or no access).
+3. Otherwise the app's default role. It is `member` unless an admin set it to
+   no access.
+
+So everyone who joins Space later can use the apps as a member with nobody
+doing anything, and deactivating someone's Space account shuts them out of
+every app at once.
+
+Space checks this every time a token is issued or used: at the authorize
 screen, at the code exchange, at every refresh and at every `/userinfo` call.
 
 - Access tokens and ID tokens live **1 hour**. A role change reaches the app on
   the next refresh, so within an hour.
-- Removing someone in God Mode also deletes their live tokens for that app, so
+- Setting someone to no access in God Mode (or switching the app's default to
+  no access) also deletes the live tokens of everyone who lost access, so
   `/userinfo` and refresh fail at once.
 - Turning an app off in God Mode deletes every live token of that app.
 - Refresh tokens rotate on each use and die 7 days after the last access token.
@@ -73,7 +85,7 @@ revoked person gets logged out of the app.
 
 ## No access
 
-A signed-in Space user without access never gets a code. Space shows a plain
+A signed-in Space user whose role works out to no access never gets a code. Space shows a plain
 page: "You don't have access to <app>. Ask your admin." The app's callback is not
 called. An inactive app behaves the same way for everyone.
 
@@ -147,19 +159,23 @@ expired or was replayed): end the app session.
 God Mode > Sign-in & access > Apps (`/god-mode/access/apps/`).
 
 1. **Register app**: name, slug, base URL, redirect URIs (exact match, `https`
-   only), post-logout URIs, active. The client id and client secret show once.
+   only), post-logout URIs, default role (member or no access), active. The client id and client secret show once.
    Copy the secret into the app's server config right away; Space only keeps a
    hash.
-2. **People**: search Space members, add them as `admin` or `member`, change or
-   remove them. Removing someone ends their app tokens at once.
+2. **People**: the list shows only overrides (admins first, then people with no
+   access, then explicit members), not every Space account. Search a member to
+   **Make admin**, **Remove access**, or **Reset to default**. Removing access
+   ends their app tokens at once.
 3. **Regenerate secret** if the secret leaks or is lost. The old one stops
    working immediately, so update the app at the same time.
 
 An app cannot be turned on without at least one redirect URI. Every change
-(app created or edited, secret regenerated, access added, changed or removed)
+(app created or edited, default role changed, secret regenerated, override
+added, changed or reset)
 appears in Logs > Audit log.
 
-The six apps are pre-registered as **inactive** with no access by
+The six apps are pre-registered as **inactive**, default role `member`, no
+overrides, by
 `python manage.py daftarkan_aplikasi_internal` (safe to rerun; existing apps are
 left alone). Their secrets are never printed: regenerate one in God Mode when
 wiring the app.
