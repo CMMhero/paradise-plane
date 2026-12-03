@@ -116,7 +116,11 @@ export const AuthenticationWrapper = observer(function AuthenticationWrapper(pro
   const redirectRoute = isBlocking || pageType === EPageTypes.PUBLIC ? undefined : getRedirectRoute();
 
   useEffect(() => {
-    if (redirectRoute) router.replace(redirectRoute);
+    if (!redirectRoute) return;
+    // `/auth/...` is served by the API, not this app's router: the Space SSO
+    // return trip (`/auth/oidc/lanjut/<token>/`) must be a full page load.
+    if (redirectRoute.startsWith("/auth/")) window.location.replace(redirectRoute);
+    else router.replace(redirectRoute);
   }, [redirectRoute, router]);
 
   if (isBlocking || redirectRoute)

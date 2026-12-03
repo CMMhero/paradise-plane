@@ -62,6 +62,10 @@ DILEWATI = {
     "db.Integration": "katalog integrasi, sama di tiap instance",
     "db.KalenderGoogle": "token OAuth Google, terikat aplikasi OAuth instance asal",
     "db.AcaraKalender": "pemetaan acara ke kalender Google instance asal",
+    # SSO aplikasi internal (paradise/SSO.md): klien OIDC dan rahasianya milik
+    # instance, bukan workspace; instance tujuan mendaftarkan aplikasinya sendiri.
+    "db.AplikasiInternal": "klien SSO aplikasi internal, milik instance asal",
+    "db.AksesAplikasi": "pengecualian peran SSO per orang, ikut klien instance asal",
     # Milik lapisan lain, bukan milik workspace.
     "license.Instance": "identitas instance itu sendiri",
     "license.InstanceAdmin": "admin instance, bukan anggota workspace",
@@ -92,7 +96,8 @@ DILEWATI = {
 }
 
 # App bawaan Django yang tidak pernah relevan.
-APP_DILEWATI = {"admin", "auth", "contenttypes", "sessions", "token_blacklist"}
+# `oauth2_provider`: klien, kode, dan token OIDC Space, keadaan autentikasi instance asal.
+APP_DILEWATI = {"admin", "auth", "contenttypes", "sessions", "token_blacklist", "oauth2_provider"}
 
 # Model yang MEMANG milik workspace tapi tidak punya FK langsung ke sana. Nilai
 # petanya adalah jalur lookup dari model itu ke workspace.

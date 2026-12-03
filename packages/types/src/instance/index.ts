@@ -5,6 +5,7 @@
  */
 
 export * from "./ai";
+export * from "./apps";
 export * from "./auth";
 export * from "./auth-ee";
 export * from "./base";

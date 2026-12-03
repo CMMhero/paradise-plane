@@ -25,6 +25,7 @@ export const MENU_TABS: Record<TMenuId, { id: TTabId; href: string }[]> = {
     { id: "access_methods", href: "/access/" },
     { id: "access_providers", href: "/access/providers/" },
     { id: "access_sessions", href: "/access/sessions/" },
+    { id: "access_apps", href: "/access/apps/" },
   ],
   people: [
     { id: "people_accounts", href: "/people/" },

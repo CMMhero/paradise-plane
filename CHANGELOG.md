@@ -8,6 +8,27 @@ Date format: YYYY-MM-DD. Commit references point to this repository.
 
 ## 2026-12-03
 
+### Version 2.17.0
+
+- **2.16.0 to 2.17.0, minor.** A new feature with a new dependency
+  (django-oauth-toolkit), new tables, and an operator step. Existing data is
+  not changed.
+- **Sign in to internal apps with Space.** Space is now an OpenID Connect
+  provider at `/auth/oidc`. Apps such as inquiry, tera and cipl-saipem can send
+  people to Space to sign in and get back their id, name, email and role, so
+  their history logs can show who did what. Each app moves over in its own
+  release; until then it keeps its current login.
+- **Roles in God Mode.** God Mode > Apps lists the registered apps. Every active
+  Space account is a member of each app by default. An admin can promote a
+  person to admin, remove one person's access, or set an app's default to no
+  access. Every change goes to the audit log. A role change reaches the apps
+  within an hour; removing access ends the person's tokens at once.
+- **Operator step.** Generate an RSA key (`openssl genrsa 2048`) and set
+  `OIDC_RSA_PRIVATE_KEY` in the API env as one line with literal `\n`. Then run
+  `python manage.py daftarkan_aplikasi_internal` once to register the six apps,
+  switched off. Without the key the `/auth/oidc` routes answer 503 and the rest
+  of Space works as before. Details in `paradise/SSO.md`.
+
 ### Version 2.16.0
 
 - **2.15.3 to 2.16.0, minor.** File upload works the same way on every screen,

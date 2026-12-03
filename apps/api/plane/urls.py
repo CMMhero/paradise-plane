@@ -20,6 +20,8 @@ urlpatterns = [
     path("api/public/", include("plane.space.urls")),
     path("api/instances/", include("plane.license.urls")),
     path("api/v1/", include("plane.api.urls")),
+    # Paradise: Space sebagai penyedia OIDC untuk aplikasi internal (paradise/SSO.md).
+    path("auth/oidc/", include("plane.authentication.oidc.urls")),
     path("auth/", include("plane.authentication.urls")),
     path("", include("plane.web.urls")),
 ]

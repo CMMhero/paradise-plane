@@ -135,6 +135,11 @@ a single person and for the staff and leadership defaults. The list of toggles
 is written only once on each side (`preferensi_email.py` and
 `notification-preferences.ts`), so those three screens can't drift apart.
 
+**Sign in with Space.** Internal apps can use Space as their sign-in (OpenID
+Connect at `/auth/oidc`). Every active Space account is a member of each app by
+default; God Mode > Apps promotes admins, removes access, and sets each app's
+default. See `paradise/SSO.md` to connect an app.
+
 **Attaching files.** Comments, the new work item dialog, the Attachments
 section, wiki topics, chat and announcements share one paperclip button, drag and
 drop, and paste. They take PDF, Office files, CSV, TXT, ZIP, images, audio and

@@ -37,6 +37,8 @@ JENIS_LABEL: dict[str, str] = {
     "hierarchy": "Organization hierarchy",
     "division_members": "Division members",
     "trash": "Trash",
+    "internal_app": "Internal app",
+    "app_access": "App access",
 }
 
 LABEL_CADANGAN = "System setting"

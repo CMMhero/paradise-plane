@@ -37,6 +37,11 @@ from plane.license.api.views.setelan import InstanceSettingsEndpoint
 from plane.license.api.views.aturan import InstanceRulesEndpoint, InstanceRulesResetEndpoint
 from plane.license.api.views.email_preview import InstanceEmailPreviewEndpoint, InstanceEmailPreviewSendEndpoint
 from plane.license.api.views.divisi import InstanceDivisiAnggotaEndpoint
+from plane.license.api.views.aplikasi import (
+    InstanceAppAccessEndpoint,
+    InstanceAppSecretEndpoint,
+    InstanceAppsEndpoint,
+)
 from plane.license.api.views.organisasi import (
     InstanceCabangEndpoint,
     InstanceDepartemenDariProjectEndpoint,
@@ -70,6 +75,16 @@ urlpatterns = [
     # Registri aturan (plane/utils/aturan). Aturan berisiko tinggi HANYA lewat sini.
     path("rules/", InstanceRulesEndpoint.as_view(), name="instance-rules"),
     path("rules/reset/", InstanceRulesResetEndpoint.as_view(), name="instance-rules-reset"),
+    # Paradise: aplikasi internal yang login lewat akun Space (SSO, paradise/SSO.md).
+    path("apps/", InstanceAppsEndpoint.as_view(), name="instance-apps"),
+    path("apps/<uuid:pk>/", InstanceAppsEndpoint.as_view(), name="instance-app"),
+    path("apps/<uuid:pk>/secret/", InstanceAppSecretEndpoint.as_view(), name="instance-app-secret"),
+    path("apps/<uuid:pk>/access/", InstanceAppAccessEndpoint.as_view(), name="instance-app-access"),
+    path(
+        "apps/<uuid:pk>/access/<uuid:akses_id>/",
+        InstanceAppAccessEndpoint.as_view(),
+        name="instance-app-access-detail",
+    ),
     path(
         "configurations/disable-email-feature/",
         DisableEmailFeatureEndpoint.as_view(),
