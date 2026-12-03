@@ -13,8 +13,10 @@ import { LogoSpinner } from "@/components/common/logo-spinner";
 import { WorkspaceLogo } from "@/components/workspace/logo";
 // helpers
 import { EAuthModes, EAuthSteps } from "@/helpers/authentication.helper";
+import { useAplikasiMasuk } from "@/hooks/use-aplikasi-masuk";
 // services
 import { WorkspaceService } from "@/services/workspace.service";
+import { AppLogo } from "@/components/auth-screens/app-showcase";
 
 type TAuthHeader = {
   workspaceSlug: string | undefined;
@@ -36,6 +38,7 @@ export const AuthHeader = observer(function AuthHeader(props: TAuthHeader) {
   const { workspaceSlug, invitationId, invitationEmail, authMode } = props;
   // plane imports
   const { t } = useTranslation();
+  const { aplikasi } = useAplikasiMasuk();
 
   const { data: invitation, isLoading } = useSWR(
     workspaceSlug && invitationId ? `WORKSPACE_INVITATION_${workspaceSlug}_${invitationId}` : null,
@@ -65,6 +68,13 @@ export const AuthHeader = observer(function AuthHeader(props: TAuthHeader) {
       };
     }
 
+    if (aplikasi && mode === EAuthModes.SIGN_IN) {
+      return {
+        header: t("login_ui.app_sign_in_title", { name: aplikasi.name }),
+        subHeader: t("login_ui.app_sign_in_subtitle", { name: aplikasi.name }),
+      };
+    }
+
     return { header: t(TITLE_KEYS[mode].header), subHeader: t(TITLE_KEYS[mode].subHeader) };
   };
 
@@ -77,21 +87,36 @@ export const AuthHeader = observer(function AuthHeader(props: TAuthHeader) {
       </div>
     );
 
-  return <AuthHeaderBase subHeader={subHeader} header={header} />;
+  return (
+    <AuthHeaderBase
+      subHeader={subHeader}
+      header={header}
+      eyebrow={
+        aplikasi ? (
+          <span className="inline-flex items-center gap-2">
+            <AppLogo aplikasi={aplikasi} className="size-5 text-11" />
+            {t("login_ui.app_eyebrow")}
+          </span>
+        ) : undefined
+      }
+    />
+  );
 });
 
 type TAuthHeaderBase = {
   header: React.ReactNode;
   subHeader: string;
+  /** Paradise: replaces the "Internal task tracker" label, e.g. for an SSO app. */
+  eyebrow?: React.ReactNode;
 };
 
 // Paradise: small "Internal task tracker" label, a large heading, then a plain
 // line under it (was two equal-weight headings).
-export function AuthHeaderBase({ header, subHeader }: TAuthHeaderBase) {
+export function AuthHeaderBase({ header, subHeader, eyebrow }: TAuthHeaderBase) {
   const { t } = useTranslation();
   return (
     <div className="flex flex-col">
-      <span className="text-13 font-medium text-accent-primary">{t("login_ui.eyebrow")}</span>
+      <span className="text-13 font-medium text-accent-primary">{eyebrow ?? t("login_ui.eyebrow")}</span>
       <h1 className="mt-2 text-32 leading-tight font-semibold tracking-tight text-primary">{header}</h1>
       <p className="mt-2 text-14 text-secondary">{subHeader}</p>
     </div>

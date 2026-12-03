@@ -101,7 +101,12 @@
     "sign_in_title": "Autentificare",
     "sign_in_subtitle": "Folosiți contul dvs. Space Paradise Perkasa.",
     "sign_up_title": "Creați-vă contul",
-    "sign_up_subtitle": "Configurați-vă contul Space Paradise Perkasa."
+    "sign_up_subtitle": "Configurați-vă contul Space Paradise Perkasa.",
+    "app_panel_label": "Aplicația în care vă autentificați",
+    "app_eyebrow": "Autentificare cu Space",
+    "app_sign_in_title": "Autentificați-vă în {name}",
+    "app_sign_in_subtitle": "Folosiți contul Space Paradise Perkasa. Reveniți imediat în {name}.",
+    "app_panel_note": "Un singur cont Space pentru toate aplicațiile Paradise Perkasa."
   },
   "navigasi_lampiran_ui": {
     "uploading": "Se atașează {name}",

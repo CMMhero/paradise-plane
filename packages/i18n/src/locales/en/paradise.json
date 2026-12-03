@@ -101,7 +101,12 @@
     "sign_in_title": "Sign in",
     "sign_in_subtitle": "Use your Space Paradise Perkasa account.",
     "sign_up_title": "Create your account",
-    "sign_up_subtitle": "Set up your Space Paradise Perkasa account."
+    "sign_up_subtitle": "Set up your Space Paradise Perkasa account.",
+    "app_panel_label": "App you're signing in to",
+    "app_eyebrow": "Sign in with Space",
+    "app_sign_in_title": "Sign in to {name}",
+    "app_sign_in_subtitle": "Use your Space Paradise Perkasa account. You'll go straight back to {name}.",
+    "app_panel_note": "One Space account for every Paradise Perkasa app."
   },
   "navigasi_lampiran_ui": {
     "uploading": "Attaching {name}",

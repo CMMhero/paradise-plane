@@ -101,7 +101,12 @@
     "sign_in_title": "登录",
     "sign_in_subtitle": "请使用你的 Space Paradise Perkasa 账号。",
     "sign_up_title": "创建你的账号",
-    "sign_up_subtitle": "设置你的 Space Paradise Perkasa 账号。"
+    "sign_up_subtitle": "设置你的 Space Paradise Perkasa 账号。",
+    "app_panel_label": "你正在登录的应用",
+    "app_eyebrow": "使用 Space 登录",
+    "app_sign_in_title": "登录 {name}",
+    "app_sign_in_subtitle": "使用你的 Space Paradise Perkasa 账号。登录后会直接回到 {name}。",
+    "app_panel_note": "一个 Space 账号，用于 Paradise Perkasa 的所有应用。"
   },
   "navigasi_lampiran_ui": {
     "uploading": "正在附加 {name}",

@@ -101,7 +101,12 @@
     "sign_in_title": "Masuk",
     "sign_in_subtitle": "Gunakan akun Space Paradise Perkasa Anda.",
     "sign_up_title": "Buat akun Anda",
-    "sign_up_subtitle": "Siapkan akun Space Paradise Perkasa Anda."
+    "sign_up_subtitle": "Siapkan akun Space Paradise Perkasa Anda.",
+    "app_panel_label": "Aplikasi yang Anda masuki",
+    "app_eyebrow": "Masuk dengan Space",
+    "app_sign_in_title": "Masuk ke {name}",
+    "app_sign_in_subtitle": "Pakai akun Space Paradise Perkasa Anda. Setelah itu Anda langsung kembali ke {name}.",
+    "app_panel_note": "Satu akun Space untuk semua aplikasi Paradise Perkasa."
   },
   "navigasi_lampiran_ui": {
     "uploading": "Melampirkan {name}",

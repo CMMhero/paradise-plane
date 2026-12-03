@@ -101,7 +101,12 @@
     "sign_in_title": "Anmelden",
     "sign_in_subtitle": "Verwenden Sie Ihr Space-Paradise-Perkasa-Konto.",
     "sign_up_title": "Konto erstellen",
-    "sign_up_subtitle": "Richten Sie Ihr Space-Paradise-Perkasa-Konto ein."
+    "sign_up_subtitle": "Richten Sie Ihr Space-Paradise-Perkasa-Konto ein.",
+    "app_panel_label": "App, bei der Sie sich anmelden",
+    "app_eyebrow": "Mit Space anmelden",
+    "app_sign_in_title": "Bei {name} anmelden",
+    "app_sign_in_subtitle": "Verwenden Sie Ihr Space-Paradise-Perkasa-Konto. Danach geht es direkt zurück zu {name}.",
+    "app_panel_note": "Ein Space-Konto für alle Apps von Paradise Perkasa."
   },
   "navigasi_lampiran_ui": {
     "uploading": "{name} wird angehängt",

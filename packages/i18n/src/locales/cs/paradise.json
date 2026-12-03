@@ -101,7 +101,12 @@
     "sign_in_title": "Přihlásit se",
     "sign_in_subtitle": "Použijte svůj účet Space Paradise Perkasa.",
     "sign_up_title": "Vytvořte si účet",
-    "sign_up_subtitle": "Nastavte si účet Space Paradise Perkasa."
+    "sign_up_subtitle": "Nastavte si účet Space Paradise Perkasa.",
+    "app_panel_label": "Aplikace, do které se přihlašujete",
+    "app_eyebrow": "Přihlásit se přes Space",
+    "app_sign_in_title": "Přihlásit se do {name}",
+    "app_sign_in_subtitle": "Použijte svůj účet Space Paradise Perkasa. Hned potom se vrátíte do {name}.",
+    "app_panel_note": "Jeden účet Space pro všechny aplikace Paradise Perkasa."
   },
   "navigasi_lampiran_ui": {
     "uploading": "Přikládání {name}",

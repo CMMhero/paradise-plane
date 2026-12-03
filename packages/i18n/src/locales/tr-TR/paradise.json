@@ -101,7 +101,12 @@
     "sign_in_title": "Giriş yap",
     "sign_in_subtitle": "Space Paradise Perkasa hesabınızı kullanın.",
     "sign_up_title": "Hesabınızı oluşturun",
-    "sign_up_subtitle": "Space Paradise Perkasa hesabınızı kurun."
+    "sign_up_subtitle": "Space Paradise Perkasa hesabınızı kurun.",
+    "app_panel_label": "Giriş yaptığınız uygulama",
+    "app_eyebrow": "Space ile giriş yap",
+    "app_sign_in_title": "{name} uygulamasına giriş yap",
+    "app_sign_in_subtitle": "Space Paradise Perkasa hesabınızı kullanın. Ardından doğrudan {name} uygulamasına dönersiniz.",
+    "app_panel_note": "Tüm Paradise Perkasa uygulamaları için tek Space hesabı."
   },
   "navigasi_lampiran_ui": {
     "uploading": "{name} ekleniyor",
