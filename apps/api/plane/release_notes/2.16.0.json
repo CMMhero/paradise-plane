@@ -1,0 +1,18 @@
+{
+  "version": "2.16.0",
+  "date": "2026-12-03",
+  "entries": [
+    {
+      "type": "Fixed",
+      "text": "Display names can have spaces now, like \"Budi Santoso\". Extra spaces are cleaned up when you save."
+    },
+    {
+      "type": "Changed",
+      "text": "Every place you attach files works the same way: comments, the new work item dialog, the Attachments section, wiki topics, chat and announcements all have the paperclip button, drag and drop, and paste."
+    },
+    {
+      "type": "Added",
+      "text": "Comments and work item descriptions accept PDF, Word, Excel, PowerPoint, CSV, TXT, ZIP, audio and video, not just images. The Attachments section takes several files at once."
+    }
+  ]
+}
