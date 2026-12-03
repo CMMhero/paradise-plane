@@ -18,7 +18,7 @@ import { DaftarSebut, ID_DAFTAR_SEBUT, idOpsiSebut, useSebutan } from "./pemilih
 import type { TCalonSebut } from "./pemilih-sebut";
 import type { TRujukanKirim } from "@/services/chat.service";
 import { sambungTip } from "@/hooks/editor/placeholder-rujukan";
-import { berkasDariTempel } from "./unggah-lampiran";
+import { berkasDariTempel } from "@/lib/file-intake/berkas-masuk";
 
 const TINGGI_TULIS_MAKS = 160;
 

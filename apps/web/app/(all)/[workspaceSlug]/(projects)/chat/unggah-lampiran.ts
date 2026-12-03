@@ -24,7 +24,6 @@ import { pilahBerkas, type TPenolakan } from "./berkas-lampiran";
 
 const fileService = new FileService();
 
-export { BATAS_LAMPIRAN, berkasDariTempel, seretBerkas } from "./berkas-lampiran";
 export type { TPenolakan } from "./berkas-lampiran";
 
 export type TLampiranSiap = { id: string; nama: string; ukuran: number };

@@ -18,7 +18,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { KeyboardEvent, RefObject } from "react";
 import { observer } from "mobx-react";
-import { Paperclip, X } from "lucide-react";
+import { X } from "lucide-react";
 // plane imports
 import { FileTypeIcon } from "@plane/propel/file-type";
 import { TOOLBAR_ITEMS } from "@plane/editor";
@@ -33,12 +33,14 @@ import { LiteTextEditor } from "@/components/editor/lite-text";
 import { useWorkspace } from "@/hooks/store/use-workspace";
 import { useUploadFailureText } from "@/hooks/use-upload-error-reporter";
 // lib
+import { AttachButton } from "@/lib/file-intake/attach-button";
+import { useFileIntake } from "@/lib/file-intake/use-file-intake";
 import { htmlPenyunting, setaraMarkdown } from "@/lib/markdown/penyunting";
 // services
 import type { TRujukanKirim } from "@/services/chat.service";
 // local imports
 import { ukuranTerbaca } from "../chat/lampiran";
-import { berkasDariTempel, seretBerkas, useUnggahLampiran } from "../chat/unggah-lampiran";
+import { useUnggahLampiran } from "../chat/unggah-lampiran";
 
 /** #kanal dan #work item yang dirujuk, supaya server bisa menyamarkan nama kanal privat. */
 type TRujukan = Pick<TRujukanKirim, "kanal" | "tugas">;
@@ -194,7 +196,6 @@ const EditorPengumuman = observer(function EditorPengumuman(props: TEditorProps)
 export const PenyuntingPengumuman = observer(function PenyuntingPengumuman({ slug, onTerbit }: Props) {
   const { t } = useTranslation();
   const editorRef = useRef<EditorRefApi>(null);
-  const berkasRef = useRef<HTMLInputElement>(null);
   const [kosong, setKosong] = useState(true);
   const [mengirim, setMengirim] = useState(false);
   const describeUploadFailure = useUploadFailureText();
@@ -244,12 +245,8 @@ export const PenyuntingPengumuman = observer(function PenyuntingPengumuman({ slu
     }
   };
 
-  const pilihBerkas = (berkas: FileList | null) => {
-    // Salin dulu: mengosongkan input juga mengosongkan FileList miliknya.
-    const daftar = berkas ? Array.from(berkas) : null;
-    if (berkasRef.current) berkasRef.current.value = "";
-    void tambah(daftar);
-  };
+  const lampirkan = (berkas: File[]) => void tambah(berkas);
+  const { rootProps: terimaBerkas } = useFileIntake({ onFiles: lampirkan });
 
   return (
     <div
@@ -257,24 +254,9 @@ export const PenyuntingPengumuman = observer(function PenyuntingPengumuman({ slu
       // Tempel dan seret berkas = lampiran, termasuk gambar. Fase tangkap supaya
       // penyunting tidak memasangnya sebaris.
       role="presentation"
-      onPasteCapture={(e) => {
-        const berkas = berkasDariTempel(e.clipboardData);
-        if (berkas.length === 0) return;
-        e.preventDefault();
-        e.stopPropagation();
-        void tambah(berkas);
-      }}
-      onDragOverCapture={(e) => {
-        if (!seretBerkas(e.dataTransfer)) return;
-        e.preventDefault();
-        e.dataTransfer.dropEffect = "copy";
-      }}
-      onDropCapture={(e) => {
-        if (!seretBerkas(e.dataTransfer)) return;
-        e.preventDefault();
-        e.stopPropagation();
-        void tambah(e.dataTransfer.files);
-      }}
+      onPasteCapture={terimaBerkas.onPaste}
+      onDragOverCapture={terimaBerkas.onDragOver}
+      onDropCapture={terimaBerkas.onDrop}
       onKeyDown={saatCtrlEnter(() => void terbitkan())}
     >
       <EditorPengumuman
@@ -331,17 +313,7 @@ export const PenyuntingPengumuman = observer(function PenyuntingPengumuman({ slu
       ) : null}
 
       <div className="flex items-center justify-between gap-2">
-        <input ref={berkasRef} type="file" multiple hidden onChange={(e) => pilihBerkas(e.target.files)} />
-        <Button
-          type="button"
-          variant="ghost"
-          size="base"
-          onClick={() => berkasRef.current?.click()}
-          disabled={mengunggah}
-          prependIcon={<Paperclip className="size-3.5" />}
-        >
-          {t("chat_ui.attach_file")}
-        </Button>
+        <AttachButton onFiles={lampirkan} disabled={mengunggah} />
         <Button
           variant="primary"
           size="base"
