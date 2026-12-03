@@ -28,7 +28,7 @@ from oauth2_provider import views as dot
 from oauth2_provider.models import get_application_model
 from oauth2_provider.utils import jwk_from_pem
 
-from plane.authentication.oidc.akses import akses_aktif
+from plane.authentication.oidc.akses import peran_efektif
 from plane.authentication.utils.host import base_host, user_ip
 from plane.db.models import LoginActivity
 
@@ -94,7 +94,7 @@ class OtorisasiView(dot.AuthorizationView):
                 if client_id
                 else None
             )
-            if application is not None and akses_aktif(request.user, application) is None:
+            if application is not None and peran_efektif(request.user, application) is None:
                 internal = getattr(application, "aplikasi_internal", None)
                 nama = internal.nama if internal else application.name
                 return _halaman(

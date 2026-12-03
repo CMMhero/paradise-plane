@@ -140,4 +140,4 @@ from .sticky import Sticky
 
 from .description import Description, DescriptionVersion
 
-from .aplikasi_internal import AksesAplikasi, AplikasiInternal, PeranAplikasi
+from .aplikasi_internal import AksesAplikasi, AplikasiInternal, PeranAplikasi, PeranBawaan

@@ -32,6 +32,12 @@ class Migration(migrations.Migration):
                 ("base_url", models.URLField(max_length=255)),
                 ("aktif", models.BooleanField(default=False)),
                 (
+                    "peran_bawaan",
+                    models.CharField(
+                        choices=[("member", "Member"), ("none", "No access")], default="member", max_length=16
+                    ),
+                ),
+                (
                     "application",
                     models.OneToOneField(
                         on_delete=django.db.models.deletion.CASCADE,
@@ -78,7 +84,12 @@ class Migration(migrations.Migration):
                         default=uuid.uuid4, editable=False, primary_key=True, serialize=False, unique=True
                     ),
                 ),
-                ("peran", models.CharField(choices=[("admin", "Admin"), ("member", "Member")], max_length=16)),
+                (
+                    "peran",
+                    models.CharField(
+                        choices=[("admin", "Admin"), ("member", "Member"), ("none", "No access")], max_length=16
+                    ),
+                ),
                 (
                     "created_by",
                     models.ForeignKey(
@@ -115,8 +126,8 @@ class Migration(migrations.Migration):
                 ),
             ],
             options={
-                "verbose_name": "App access",
-                "verbose_name_plural": "App access",
+                "verbose_name": "App access override",
+                "verbose_name_plural": "App access overrides",
                 "db_table": "akses_aplikasi",
                 "constraints": [
                     models.UniqueConstraint(fields=("user", "aplikasi"), name="akses_aplikasi_unik_per_user")

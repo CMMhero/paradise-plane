@@ -5,10 +5,12 @@
 
 """Aplikasi internal yang login lewat akun Space, dan siapa yang boleh masuk.
 
-`AplikasiInternal` membungkus satu klien OIDC django-oauth-toolkit (`Application`).
-`AksesAplikasi` adalah izin per orang per aplikasi. Tidak ada baris = tidak ada
-akses; itu bawaan untuk semua orang. Keduanya dihapus KERAS (bukan soft delete):
-baris yang "terhapus" tapi masih ada di tabel justru membuka celah aturan akses.
+`AplikasiInternal` membungkus satu klien OIDC django-oauth-toolkit (`Application`)
+dan membawa `peran_bawaan`: peran setiap akun Space aktif yang tidak punya
+pengecualian, termasuk orang yang baru bergabung nanti. `AksesAplikasi` adalah
+PENGECUALIAN per orang (admin, member, atau none = tanpa akses). Tidak ada baris =
+peran bawaan aplikasi. Keduanya dihapus KERAS (bukan soft delete): baris yang
+"terhapus" tapi masih ada di tabel justru mengaburkan aturan akses.
 Jejak siapa mengubah apa ada di audit God Mode.
 """
 
@@ -22,6 +24,12 @@ from ..mixins import TimeAuditModel, UserAuditModel
 class PeranAplikasi(models.TextChoices):
     ADMIN = "admin", "Admin"
     MEMBER = "member", "Member"
+    NONE = "none", "No access"
+
+
+class PeranBawaan(models.TextChoices):
+    MEMBER = "member", "Member"
+    NONE = "none", "No access"
 
 
 class AplikasiInternal(TimeAuditModel, UserAuditModel):
@@ -35,6 +43,7 @@ class AplikasiInternal(TimeAuditModel, UserAuditModel):
         on_delete=models.CASCADE,
     )
     aktif = models.BooleanField(default=False)
+    peran_bawaan = models.CharField(max_length=16, choices=PeranBawaan.choices, default=PeranBawaan.MEMBER)
 
     class Meta:
         db_table = "aplikasi_internal"
@@ -54,8 +63,8 @@ class AksesAplikasi(TimeAuditModel, UserAuditModel):
 
     class Meta:
         db_table = "akses_aplikasi"
-        verbose_name = "App access"
-        verbose_name_plural = "App access"
+        verbose_name = "App access override"
+        verbose_name_plural = "App access overrides"
         constraints = [models.UniqueConstraint(fields=("user", "aplikasi"), name="akses_aplikasi_unik_per_user")]
 
     def __str__(self):

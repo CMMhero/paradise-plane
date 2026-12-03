@@ -20,7 +20,7 @@ from oauth2_provider.generators import generate_client_secret
 from oauth2_provider.models import get_application_model
 
 from plane.authentication.oidc.akses import cabut_token
-from plane.db.models import AplikasiInternal
+from plane.db.models import AksesAplikasi, AplikasiInternal, PeranAplikasi, PeranBawaan
 
 Application = get_application_model()
 
@@ -33,6 +33,7 @@ class DataAplikasi:
     redirect_uris: tuple[str, ...] = ()
     post_logout_redirect_uris: tuple[str, ...] = ()
     aktif: bool = False
+    peran_bawaan: str = PeranBawaan.MEMBER
 
 
 def _uris(nilai) -> tuple[str, ...]:
@@ -62,6 +63,9 @@ def baca_data(masukan: dict, lama: DataAplikasi | None = None) -> DataAplikasi:
     aktif = ambil("is_active", lama.aktif if lama else False)
     if not isinstance(aktif, bool):
         raise ValidationError("is_active must be true or false.")
+    peran_bawaan = ambil("default_role", lama.peran_bawaan if lama else PeranBawaan.MEMBER)
+    if peran_bawaan not in PeranBawaan.values:
+        raise ValidationError("default_role must be member or none.")
     data = DataAplikasi(
         slug=slug,
         nama=nama,
@@ -71,6 +75,7 @@ def baca_data(masukan: dict, lama: DataAplikasi | None = None) -> DataAplikasi:
             ambil("post_logout_redirect_uris", lama.post_logout_redirect_uris if lama else ())
         ),
         aktif=aktif,
+        peran_bawaan=peran_bawaan,
     )
     if data.aktif and not data.redirect_uris:
         raise ValidationError("Add at least one redirect URI before turning the app on.")
@@ -86,6 +91,7 @@ def data_dari(aplikasi: AplikasiInternal) -> DataAplikasi:
         redirect_uris=tuple(app.redirect_uris.split()),
         post_logout_redirect_uris=tuple(app.post_logout_redirect_uris.split()),
         aktif=aplikasi.aktif,
+        peran_bawaan=aplikasi.peran_bawaan,
     )
 
 
@@ -121,6 +127,7 @@ def daftarkan(data: DataAplikasi, oleh=None) -> tuple[AplikasiInternal, str]:
             base_url=data.base_url,
             application=app,
             aktif=data.aktif,
+            peran_bawaan=data.peran_bawaan,
             created_by=oleh,
         )
     return aplikasi, rahasia
@@ -130,20 +137,21 @@ def ubah(aplikasi: AplikasiInternal, data: DataAplikasi, oleh=None) -> None:
     if AplikasiInternal.objects.filter(slug=data.slug).exclude(pk=aplikasi.pk).exists():
         raise ValidationError(f"An app with slug '{data.slug}' already exists.")
     dimatikan = aplikasi.aktif and not data.aktif
+    bawaan_dicabut = aplikasi.peran_bawaan != PeranBawaan.NONE and data.peran_bawaan == PeranBawaan.NONE
     app = aplikasi.application
     _terapkan(app, data)
     with transaction.atomic():
         app.save()
-        aplikasi.slug, aplikasi.nama, aplikasi.base_url, aplikasi.aktif = (
-            data.slug,
-            data.nama,
-            data.base_url,
-            data.aktif,
-        )
+        aplikasi.slug, aplikasi.nama, aplikasi.base_url = data.slug, data.nama, data.base_url
+        aplikasi.aktif, aplikasi.peran_bawaan = data.aktif, data.peran_bawaan
         aplikasi.updated_by = oleh
         aplikasi.save()
         if dimatikan:
             cabut_token(app)
+        elif bawaan_dicabut:
+            # Yang tetap masuk hanya orang dengan pengecualian admin/member.
+            tetap = AksesAplikasi.objects.filter(aplikasi=aplikasi).exclude(peran=PeranAplikasi.NONE)
+            cabut_token(app, kecuali_user_ids=list(tetap.values_list("user_id", flat=True)))
 
 
 def ganti_rahasia(aplikasi: AplikasiInternal) -> str:

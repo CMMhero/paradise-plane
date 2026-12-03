@@ -5,9 +5,10 @@
 
 """`python manage.py daftarkan_aplikasi_internal [--dry-run]`
 
-Mendaftarkan enam aplikasi internal sebagai klien OIDC Space: MATI dan tanpa
-satu orang pun yang punya akses. Menghidupkannya, mengisi redirect URI, dan
-memberi akses adalah tindakan God Mode > Sign-in & access > Apps.
+Mendaftarkan enam aplikasi internal sebagai klien OIDC Space: MATI, peran bawaan
+`member`, tanpa pengecualian. Begitu dihidupkan, setiap akun Space aktif masuk
+sebagai member. Menghidupkannya, mengisi redirect URI, dan menunjuk admin adalah
+tindakan God Mode > Sign-in & access > Apps.
 
 Idempoten: slug yang sudah ada dilewati apa adanya (tidak ditimpa), jadi aman
 dijalankan ulang. Rahasia klien TIDAK dicetak; ambil yang baru lewat tombol
@@ -33,7 +34,7 @@ APLIKASI = (
 
 
 class Command(BaseCommand):
-    help = "Register the six internal apps as inactive Space SSO clients (idempotent)."
+    help = "Register the six internal apps as inactive Space SSO clients, default role member (idempotent)."
 
     def add_arguments(self, parser):
         parser.add_argument("--dry-run", action="store_true")
@@ -46,4 +47,5 @@ class Command(BaseCommand):
                 continue
             if not dry_run:
                 daftarkan(DataAplikasi(slug=slug, nama=nama, base_url=base_url, aktif=False))
-            self.stdout.write(f"{'would add' if dry_run else 'added  '} {slug} -> {base_url} (inactive, no access)")
+            aksi = "would add" if dry_run else "added  "
+            self.stdout.write(f"{aksi} {slug} -> {base_url} (inactive, default role member)")

@@ -9,7 +9,7 @@ from urllib.parse import urljoin
 from django.conf import settings
 from oauth2_provider.oauth2_validators import OAuth2Validator
 
-from plane.authentication.oidc.akses import akses_aktif
+from plane.authentication.oidc.akses import peran_efektif
 
 # Klaim yang dibaca aplikasi untuk mencap riwayatnya. `role` ikut scope
 # `openid`, jadi selalu ada tanpa scope tambahan.
@@ -28,13 +28,12 @@ class SpaceOIDCValidator(OAuth2Validator):
 
     def get_additional_claims(self, request):
         user = request.user
-        akses = akses_aktif(user, request.client)
         klaim = {
             "email": user.email,
             "email_verified": bool(user.is_email_verified),
             "name": user.full_name or user.display_name,
             "preferred_username": user.display_name,
-            "role": akses.peran if akses else None,
+            "role": peran_efektif(user, request.client),
         }
         foto = _foto(user)
         if foto:
@@ -50,17 +49,17 @@ class SpaceOIDCValidator(OAuth2Validator):
     def validate_code(self, client_id, code, client, request, *args, **kwargs):
         if not super().validate_code(client_id, code, client, request, *args, **kwargs):
             return False
-        return akses_aktif(request.user, client) is not None
+        return peran_efektif(request.user, client) is not None
 
     def validate_refresh_token(self, refresh_token, client, request, *args, **kwargs):
         if not super().validate_refresh_token(refresh_token, client, request, *args, **kwargs):
             return False
-        return akses_aktif(request.user, client) is not None
+        return peran_efektif(request.user, client) is not None
 
     def validate_bearer_token(self, token, scopes, request):
         if not super().validate_bearer_token(token, scopes, request):
             return False
-        if akses_aktif(request.user, request.client) is None:
+        if peran_efektif(request.user, request.client) is None:
             request.oauth2_error = OrderedDict(
                 [("error", "invalid_token"), ("error_description", "No access to this app.")]
             )

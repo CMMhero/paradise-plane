@@ -10,14 +10,15 @@
 - GET/PATCH apps/<id>/ : lihat dan ubah (nama, slug, base URL, URI, aktif).
 - POST apps/<id>/secret/ : rahasia baru, juga hanya sekali tampil.
 - GET/POST apps/<id>/access/ dan PATCH/DELETE apps/<id>/access/<akses_id>/ :
-  siapa yang boleh masuk dan perannya. Tidak ada baris = tidak ada akses.
+  pengecualian per orang (admin / member / none). Tanpa baris, orang itu ikut
+  `default_role` aplikasi. POST = buat atau ubah; DELETE = kembali ke bawaan.
 
 Setiap perubahan meninggalkan satu entri di Logs > Audit log (`catat_godmode`).
 """
 
 from auditlog.models import LogEntry
 from django.core.exceptions import ValidationError
-from django.db.models import Count
+from django.db.models import Case, IntegerField, Value, When
 from rest_framework import status
 from rest_framework.response import Response
 
@@ -34,8 +35,9 @@ def _galat(err: ValidationError) -> Response:
     return Response({"error": " ".join(err.messages)}, status=status.HTTP_400_BAD_REQUEST)
 
 
-def _app_json(a: AplikasiInternal, jumlah_akses: int | None = None) -> dict:
+def _app_json(a: AplikasiInternal) -> dict:
     data = registri.data_dari(a)
+    peran = list(a.akses.values_list("peran", flat=True))
     return {
         "id": str(a.id),
         "slug": a.slug,
@@ -45,7 +47,9 @@ def _app_json(a: AplikasiInternal, jumlah_akses: int | None = None) -> dict:
         "post_logout_redirect_uris": list(data.post_logout_redirect_uris),
         "is_active": a.aktif,
         "client_id": a.application.client_id,
-        "access_count": jumlah_akses if jumlah_akses is not None else a.akses.count(),
+        "default_role": a.peran_bawaan,
+        "admin_count": peran.count(PeranAplikasi.ADMIN),
+        "override_count": len(peran),
         "created_at": a.created_at,
         "updated_at": a.updated_at,
     }
@@ -59,6 +63,7 @@ def _ringkas(data: registri.DataAplikasi) -> dict:
         "redirect_uris": list(data.redirect_uris),
         "post_logout_redirect_uris": list(data.post_logout_redirect_uris),
         "is_active": data.aktif,
+        "default_role": data.peran_bawaan,
     }
 
 
@@ -106,8 +111,8 @@ class InstanceAppsEndpoint(BaseAPIView):
         if pk is not None:
             a = _ambil_app(pk)
             return Response(_app_json(a)) if a else _tidak_ada()
-        qs = AplikasiInternal.objects.select_related("application").annotate(jumlah=Count("akses"))
-        return Response([_app_json(a, a.jumlah) for a in qs])
+        qs = AplikasiInternal.objects.select_related("application")
+        return Response([_app_json(a) for a in qs])
 
     def post(self, request):
         try:
@@ -125,7 +130,7 @@ class InstanceAppsEndpoint(BaseAPIView):
             detail=f"Registered app {a.slug}",
             extra={"slug": a.slug},
         )
-        return Response({**_app_json(a, 0), "client_secret": rahasia}, status=status.HTTP_201_CREATED)
+        return Response({**_app_json(a), "client_secret": rahasia}, status=status.HTTP_201_CREATED)
 
     def patch(self, request, pk):
         a = _ambil_app(pk)
@@ -170,8 +175,54 @@ class InstanceAppSecretEndpoint(BaseAPIView):
         return Response({"client_secret": rahasia})
 
 
+URUTAN_PERAN = Case(
+    When(peran=PeranAplikasi.ADMIN, then=Value(0)),
+    When(peran=PeranAplikasi.NONE, then=Value(1)),
+    default=Value(2),
+    output_field=IntegerField(),
+)
+
+
 def _peran(nilai):
     return nilai if nilai in PeranAplikasi.values else None
+
+
+def _salah_peran() -> Response:
+    return Response({"error": "Role must be admin, member or none."}, status=status.HTTP_400_BAD_REQUEST)
+
+
+def _bisa_masuk(peran: str | None, a: AplikasiInternal) -> bool:
+    return (peran or a.peran_bawaan) != PeranAplikasi.NONE
+
+
+def _catat(request, a, user, row_id, lama, baru, aksi):
+    ket = {None: "default"}
+    catat_godmode(
+        request,
+        kind="app_access",
+        label=f"App access: {a.nama} / {user.email}",
+        action=aksi,
+        changes={"role": [lama, baru]},
+        object_pk=str(row_id),
+        detail=f"{user.email} on {a.slug}: {ket.get(lama, lama)} -> {ket.get(baru, baru)}",
+        extra={"slug": a.slug, "user_id": str(user.id)},
+    )
+
+
+def _setel(request, a: AplikasiInternal, user, peran: str) -> tuple[AksesAplikasi, bool]:
+    """Buat atau ubah pengecualian satu orang; diaudit; token dicabut kalau aksesnya hilang."""
+    row = AksesAplikasi.objects.filter(user=user, aplikasi=a).first()
+    lama = row.peran if row else None
+    if row is None:
+        row = AksesAplikasi.objects.create(user=user, aplikasi=a, peran=peran, created_by=request.user)
+        _catat(request, a, user, row.id, None, peran, LogEntry.Action.CREATE)
+    elif lama != peran:
+        row.peran, row.updated_by = peran, request.user
+        row.save()
+        _catat(request, a, user, row.id, lama, peran, LogEntry.Action.UPDATE)
+    if _bisa_masuk(lama, a) and not _bisa_masuk(peran, a):
+        cabut_token(a.application, user=user)
+    return row, lama is None
 
 
 class InstanceAppAccessEndpoint(BaseAPIView):
@@ -179,7 +230,11 @@ class InstanceAppAccessEndpoint(BaseAPIView):
         a = _ambil_app(pk)
         if a is None:
             return _tidak_ada()
-        rows = list(a.akses.select_related("user", "user__avatar_asset").order_by("user__first_name", "user__email"))
+        rows = list(
+            a.akses.select_related("user", "user__avatar_asset").order_by(
+                URUTAN_PERAN, "user__first_name", "user__email"
+            )
+        )
         dep = _departemen([r.user_id for r in rows])
         return Response([_akses_json(r, dep) for r in rows])
 
@@ -189,67 +244,47 @@ class InstanceAppAccessEndpoint(BaseAPIView):
             return _tidak_ada()
         peran = _peran(request.data.get("role"))
         if peran is None:
-            return Response({"error": "Role must be admin or member."}, status=status.HTTP_400_BAD_REQUEST)
+            return _salah_peran()
         user = User.objects.filter(pk=request.data.get("user_id"), is_bot=False).first()
         if user is None:
             return Response({"error": "Unknown person."}, status=status.HTTP_400_BAD_REQUEST)
         if not user.is_active:
-            return Response({"error": "This account is deactivated."}, status=status.HTTP_400_BAD_REQUEST)
-        if AksesAplikasi.objects.filter(user=user, aplikasi=a).exists():
-            return Response({"error": "This person already has access."}, status=status.HTTP_400_BAD_REQUEST)
-        row = AksesAplikasi.objects.create(user=user, aplikasi=a, peran=peran, created_by=request.user)
-        catat_godmode(
-            request,
-            kind="app_access",
-            label=f"App access: {a.nama} / {user.email}",
-            action=LogEntry.Action.CREATE,
-            changes={"role": [None, peran]},
-            object_pk=str(row.id),
-            detail=f"Gave {user.email} {peran} access to {a.slug}",
-            extra={"slug": a.slug, "user_id": str(user.id)},
+            return Response(
+                {"error": "This account is deactivated, so it has no access to any app."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        row, baru = _setel(request, a, user, peran)
+        return Response(
+            _akses_json(row, _departemen([user.id])),
+            status=status.HTTP_201_CREATED if baru else status.HTTP_200_OK,
         )
-        return Response(_akses_json(row, _departemen([user.id])), status=status.HTTP_201_CREATED)
 
     def patch(self, request, pk, akses_id):
-        row = AksesAplikasi.objects.select_related("user", "aplikasi").filter(pk=akses_id, aplikasi_id=pk).first()
-        if row is None:
-            return Response({"error": "Access not found."}, status=status.HTTP_404_NOT_FOUND)
-        peran = _peran(request.data.get("role"))
-        if peran is None:
-            return Response({"error": "Role must be admin or member."}, status=status.HTTP_400_BAD_REQUEST)
-        lama = row.peran
-        if lama != peran:
-            row.peran, row.updated_by = peran, request.user
-            row.save()
-            catat_godmode(
-                request,
-                kind="app_access",
-                label=f"App access: {row.aplikasi.nama} / {row.user.email}",
-                changes={"role": [lama, peran]},
-                object_pk=str(row.id),
-                detail=f"Changed {row.user.email} on {row.aplikasi.slug}: {lama} -> {peran}",
-                extra={"slug": row.aplikasi.slug, "user_id": str(row.user_id)},
-            )
-        return Response(_akses_json(row, _departemen([row.user_id])))
-
-    def delete(self, request, pk, akses_id):
         row = (
             AksesAplikasi.objects.select_related("user", "aplikasi__application")
             .filter(pk=akses_id, aplikasi_id=pk)
             .first()
         )
         if row is None:
-            return Response({"error": "Access not found."}, status=status.HTTP_404_NOT_FOUND)
-        catat_godmode(
-            request,
-            kind="app_access",
-            label=f"App access: {row.aplikasi.nama} / {row.user.email}",
-            action=LogEntry.Action.DELETE,
-            changes={"role": [row.peran, None]},
-            object_pk=str(row.id),
-            detail=f"Removed {row.user.email} from {row.aplikasi.slug}",
-            extra={"slug": row.aplikasi.slug, "user_id": str(row.user_id)},
+            return Response({"error": "Override not found."}, status=status.HTTP_404_NOT_FOUND)
+        peran = _peran(request.data.get("role"))
+        if peran is None:
+            return _salah_peran()
+        row, _ = _setel(request, row.aplikasi, row.user, peran)
+        return Response(_akses_json(row, _departemen([row.user_id])))
+
+    def delete(self, request, pk, akses_id):
+        """Kembali ke peran bawaan aplikasi."""
+        row = (
+            AksesAplikasi.objects.select_related("user", "aplikasi__application")
+            .filter(pk=akses_id, aplikasi_id=pk)
+            .first()
         )
+        if row is None:
+            return Response({"error": "Override not found."}, status=status.HTTP_404_NOT_FOUND)
+        a, user, lama = row.aplikasi, row.user, row.peran
+        _catat(request, a, user, row.id, lama, None, LogEntry.Action.DELETE)
         row.delete()
-        cabut_token(row.aplikasi.application, user=row.user)
+        if _bisa_masuk(lama, a) and not _bisa_masuk(None, a):
+            cabut_token(a.application, user=user)
         return Response(status=status.HTTP_204_NO_CONTENT)

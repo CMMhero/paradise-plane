@@ -5,9 +5,10 @@
 """Kontrak OIDC /auth/oidc/ dan God Mode /api/instances/apps/.
 
 Yang dijaga: discovery, alur kode + PKCE sampai /userinfo membawa peran,
-"tanpa baris = tanpa akses" di setiap titik (authorize, tukar kode, refresh,
-userinfo), aplikasi mati ditolak, kunci kosong gagal tertutup, dan God Mode
-hanya untuk instance admin, rahasia tampil sekali, setiap ubahan diaudit.
+peran bawaan aplikasi untuk akun tanpa pengecualian, pengecualian admin/none,
+penolakan di setiap titik (authorize, tukar kode, refresh, userinfo),
+aplikasi mati ditolak, kunci kosong gagal tertutup, dan God Mode hanya untuk
+instance admin, rahasia tampil sekali, setiap ubahan diaudit.
 """
 
 import base64
@@ -219,13 +220,34 @@ class TestOIDC:
         kode = c.get(c.get(next_path)["Location"])
         assert kode.status_code == 302 and kode["Location"].startswith(f"{REDIRECT}?code=")
 
-    def test_tanpa_akses_ditolak_di_authorize(self, aplikasi, budi):
+    def test_pengecualian_none_ditolak_di_authorize(self, aplikasi, budi):
+        AksesAplikasi.objects.create(user=budi, aplikasi=aplikasi, peran="none")
         c = Client()
         c.force_login(budi)
         r = _authorize(c, aplikasi, _pkce()[1])
         assert r.status_code == 403
         assert b"You don&#x27;t have access to Inquiry" in r.content
         assert "code=" not in r.get("Location", "")
+
+    def test_bawaan_none_tanpa_baris_ditolak(self, aplikasi, budi):
+        AplikasiInternal.objects.filter(pk=aplikasi.pk).update(peran_bawaan="none")
+        c = Client()
+        c.force_login(budi)
+        assert _authorize(c, aplikasi, _pkce()[1]).status_code == 403
+
+    def test_bawaan_none_tapi_admin_tetap_masuk(self, aplikasi, budi):
+        AplikasiInternal.objects.filter(pk=aplikasi.pk).update(peran_bawaan="none")
+        AksesAplikasi.objects.create(user=budi, aplikasi=aplikasi, peran="admin")
+        assert _klaim_id_token(_masuk_dan_tukar(aplikasi, budi)["id_token"])["role"] == "admin"
+
+    def test_akun_baru_tanpa_baris_jadi_member(self, aplikasi):
+        """Orang yang bergabung belakangan masuk sebagai member tanpa ada yang menulis apa pun."""
+        baru = _user("baru@paradise.test", "Orang", "Baru")
+        token = _masuk_dan_tukar(aplikasi, baru)
+        assert _klaim_id_token(token["id_token"])["role"] == "member"
+        info = Client().get("/auth/oidc/userinfo/", HTTP_AUTHORIZATION=f"Bearer {token['access_token']}")
+        assert info.json()["role"] == "member"
+        assert not AksesAplikasi.objects.exists()
 
     def test_aplikasi_mati_ditolak(self, aplikasi, budi):
         AksesAplikasi.objects.create(user=budi, aplikasi=aplikasi, peran="member")
@@ -234,8 +256,8 @@ class TestOIDC:
         c.force_login(budi)
         assert _authorize(c, aplikasi, _pkce()[1]).status_code == 403
 
-    def test_akun_nonaktif_ditolak(self, aplikasi, budi):
-        AksesAplikasi.objects.create(user=budi, aplikasi=aplikasi, peran="member")
+    def test_akun_nonaktif_ditolak_walau_admin(self, aplikasi, budi):
+        AksesAplikasi.objects.create(user=budi, aplikasi=aplikasi, peran="admin")
         token = _masuk_dan_tukar(aplikasi, budi)
         User.objects.filter(pk=budi.pk).update(is_active=False)
         r = Client().post(
@@ -284,11 +306,10 @@ class TestOIDC:
         assert _klaim_id_token(r.json()["id_token"])["role"] == "member"
 
     def test_akses_dicabut_refresh_dan_userinfo_ditolak(self, aplikasi, budi):
-        akses = AksesAplikasi.objects.create(user=budi, aplikasi=aplikasi, peran="member")
         token = _masuk_dan_tukar(aplikasi, budi)
-        # Baris dihapus langsung (bukan lewat God Mode) supaya yang diuji aturannya,
+        # Diubah langsung (bukan lewat God Mode) supaya yang diuji aturannya,
         # bukan pembersihan token di endpoint God Mode.
-        akses.delete()
+        AksesAplikasi.objects.create(user=budi, aplikasi=aplikasi, peran="none")
         r = Client().post(
             "/auth/oidc/token/",
             {"grant_type": "refresh_token", "refresh_token": token["refresh_token"]},
@@ -304,7 +325,7 @@ class TestOIDC:
         c.force_login(budi)
         verifier, challenge = _pkce()
         code = parse_qs(urlparse(_authorize(c, aplikasi, challenge)["Location"]).query)["code"][0]
-        akses.delete()
+        AksesAplikasi.objects.filter(pk=akses.pk).update(peran="none")
         r = Client().post(
             "/auth/oidc/token/",
             {"grant_type": "authorization_code", "code": code, "redirect_uri": REDIRECT, "code_verifier": verifier},
@@ -409,49 +430,56 @@ class TestGodModeApps:
         assert c.post("/api/instances/apps/", self.BODY, format="json").status_code == 201
         assert c.post("/api/instances/apps/", self.BODY, format="json").status_code == 400
 
-    def test_akses_dan_audit(self, admin, budi, aplikasi):
+    def test_pengecualian_dan_audit(self, admin, budi, aplikasi):
         c = _api(admin)
+        sari = _user("sari@paradise.test", "Sari", "Dewi")
         awal = LogEntry.objects.count()
-        r = c.post(
-            f"/api/instances/apps/{aplikasi.id}/access/", {"user_id": str(budi.id), "role": "member"}, format="json"
-        )
+        url = f"/api/instances/apps/{aplikasi.id}/access/"
+        r = c.post(url, {"user_id": str(budi.id), "role": "admin"}, format="json")
         assert r.status_code == 201, r.content
         akses_id = r.json()["id"]
         assert r.json()["user"]["email"] == "budi@paradise.test"
-        assert (
-            c.post(
-                f"/api/instances/apps/{aplikasi.id}/access/", {"user_id": str(budi.id), "role": "admin"}, format="json"
-            ).status_code
-            == 400
-        )
-        r = c.patch(f"/api/instances/apps/{aplikasi.id}/access/{akses_id}/", {"role": "admin"}, format="json")
+        # POST lagi = ubah, bukan baris kedua.
+        r = c.post(url, {"user_id": str(budi.id), "role": "member"}, format="json")
+        assert r.status_code == 200 and r.json()["id"] == akses_id and r.json()["role"] == "member"
+        r = c.patch(f"{url}{akses_id}/", {"role": "admin"}, format="json")
         assert r.status_code == 200 and r.json()["role"] == "admin"
-        daftar = c.get(f"/api/instances/apps/{aplikasi.id}/access/").json()
-        assert [d["role"] for d in daftar] == ["admin"]
+        c.post(url, {"user_id": str(sari.id), "role": "none"}, format="json")
+        assert [d["role"] for d in c.get(url).json()] == ["admin", "none"]
+        app = c.get(f"/api/instances/apps/{aplikasi.id}/").json()
+        assert (app["default_role"], app["admin_count"], app["override_count"]) == ("member", 1, 2)
 
+        # Cabut lewat God Mode (none) juga mematikan token yang sudah beredar.
         token = _masuk_dan_tukar(aplikasi, budi)
-        assert c.delete(f"/api/instances/apps/{aplikasi.id}/access/{akses_id}/").status_code == 204
-        assert not AksesAplikasi.objects.filter(pk=akses_id).exists()
-        # Pencabutan lewat God Mode juga mematikan token yang sudah beredar.
+        assert c.post(url, {"user_id": str(budi.id), "role": "none"}, format="json").status_code == 200
         info = Client().get("/auth/oidc/userinfo/", HTTP_AUTHORIZATION=f"Bearer {token['access_token']}")
         assert info.status_code == 401
         assert not AccessToken.objects.filter(user=budi).exists()
+        # Reset ke bawaan: kembali member.
+        assert c.delete(f"{url}{akses_id}/").status_code == 204
+        assert not AksesAplikasi.objects.filter(pk=akses_id).exists()
+        assert _klaim_id_token(_masuk_dan_tukar(aplikasi, budi)["id_token"])["role"] == "member"
 
+        # Bawaan jadi none: token orang tanpa pengecualian ikut dicabut.
+        r = c.patch(f"/api/instances/apps/{aplikasi.id}/", {"default_role": "none"}, format="json")
+        assert r.status_code == 200 and r.json()["default_role"] == "none"
+        assert not AccessToken.objects.filter(user=budi).exists()
         r = c.patch(f"/api/instances/apps/{aplikasi.id}/", {"is_active": False, "name": "Inquiry 2"}, format="json")
         assert r.status_code == 200 and r.json()["is_active"] is False
         c.post(f"/api/instances/apps/{aplikasi.id}/secret/")
 
-        entri = list(LogEntry.objects.order_by("timestamp")[awal:])
-        jenis = [(e.additional_data["kind"], e.action) for e in entri]
-        assert jenis == [
-            ("app_access", LogEntry.Action.CREATE),
-            ("app_access", LogEntry.Action.UPDATE),
-            ("app_access", LogEntry.Action.DELETE),
-            ("internal_app", LogEntry.Action.UPDATE),
-            ("internal_app", LogEntry.Action.UPDATE),
+        entri = list(LogEntry.objects.filter(additional_data__has_key="kind").order_by("timestamp")[awal:])
+        assert [(e.additional_data["kind"], e.action, e.changes) for e in entri] == [
+            ("app_access", LogEntry.Action.CREATE, {"role": [None, "admin"]}),
+            ("app_access", LogEntry.Action.UPDATE, {"role": ["admin", "member"]}),
+            ("app_access", LogEntry.Action.UPDATE, {"role": ["member", "admin"]}),
+            ("app_access", LogEntry.Action.CREATE, {"role": [None, "none"]}),
+            ("app_access", LogEntry.Action.UPDATE, {"role": ["admin", "none"]}),
+            ("app_access", LogEntry.Action.DELETE, {"role": ["none", None]}),
+            ("internal_app", LogEntry.Action.UPDATE, {"default_role": ["member", "none"]}),
+            ("internal_app", LogEntry.Action.UPDATE, {"name": ["Inquiry", "Inquiry 2"], "is_active": [True, False]}),
+            ("internal_app", LogEntry.Action.UPDATE, {"client_secret": ["(old)", "(regenerated)"]}),
         ]
-        assert entri[1].changes == {"role": ["member", "admin"]}
-        assert entri[3].changes == {"name": ["Inquiry", "Inquiry 2"], "is_active": [True, False]}
         assert all(e.actor_id == admin.id for e in entri)
 
     def test_buat_tercatat(self, admin):
@@ -476,5 +504,6 @@ def test_benih_enam_aplikasi_mati_dan_idempoten():
         ["yard-visualizer", "sap-material", "tera", "cipl-saipem", "sap-export", "inquiry"]
     )
     assert not any(a.aktif for a in apps)
+    assert {a.peran_bawaan for a in apps} == {"member"}
     assert not AksesAplikasi.objects.exists()
     assert AplikasiInternal.objects.get(slug="yard-visualizer").base_url == "https://yard-planner.paradiseperkasa.com"
