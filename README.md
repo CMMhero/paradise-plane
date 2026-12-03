@@ -19,6 +19,12 @@ built the parts the office needs that it doesn't have.
 None of the following exists in the original base. All of it is from scratch:
 database models, migrations, endpoints, permission rules, and the UI.
 
+**Progress report (2.18.0).** Pick a person and a date range, and Claude
+groups their work items into projects or work streams with a short summary per
+row, then the table downloads as Excel. It reads labels, modules and parent
+items when they exist, and the title, description and comments when they don't.
+The Anthropic key goes in God Mode > Integrations > Artificial intelligence.
+
 **Time tracking.** People log hours directly on the work item. Everyone can
 delete only their own entries, and project admins can see all of them.
 

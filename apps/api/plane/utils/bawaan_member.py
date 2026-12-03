@@ -155,6 +155,7 @@ NAV_WORKSPACE = (
     "analytics",
     "dashboard_divisi",
     "kinerja",
+    "laporan_progres",
     "initiatives",
     "persetujuan",
     "tugas_lintas_divisi",

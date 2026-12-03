@@ -138,7 +138,10 @@ export const settingsStrings = {
       "Google",
       "Sign in with Google and the Google Calendar sync, with their credentials, on one page."
     ),
-    integrations_ai: tab("Artificial intelligence", "Credentials for the AI features every workspace uses."),
+    integrations_ai: tab(
+      "Artificial intelligence",
+      "The Claude API key and model behind the progress report and the editor's AI assistant."
+    ),
     integrations_image: tab("Image library", "Let people search and pick images from third-party libraries."),
     logs_activity: tab("Activity", "Who is using the app right now and how often people sign in and out."),
     logs_audit: tab("Audit log", "Who changed what in God Mode and in the app."),

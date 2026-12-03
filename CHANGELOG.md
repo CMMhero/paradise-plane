@@ -8,6 +8,34 @@ Date format: YYYY-MM-DD. Commit references point to this repository.
 
 ## 2026-12-03
 
+### Version 2.18.0
+
+- **2.17.0 to 2.18.0, minor.** A new page with its own model, a new Python
+  dependency (`anthropic`, replacing `openai`), and one operator step.
+- **Operator step.** Paste an Anthropic API key in God Mode > Integrations >
+  Artificial intelligence. Until then the page explains that the key is missing
+  and offers no Generate button. `/api/instances/` caches the "configured" flag
+  for up to 2 hours after saving.
+- **Progress report.** A new menu under KPI. Pick a person and a date range
+  (this week, last week, or custom) and Claude groups that person's work items
+  into projects or work streams, with one short summary per row. It uses labels,
+  modules, the parent item and the project when they exist, and reads titles,
+  descriptions, comments and attachment names when they don't. Small one-off
+  requests collapse into one group such as Support.
+- **Excel.** The report downloads as an xlsx with the Ringkasan, Work Items and
+  Timeline sheets, in the layout of the manual progress updates.
+- **Who sees what.** You can report on the same people whose KPI you can open.
+  A report holds only work items its author may see, and stays private to the
+  author.
+- **Nothing is lost.** Every work item in the range appears in exactly one row.
+  Items Claude leaves out go to an "Other" group. More than 400 items asks for a
+  shorter range instead of cutting the list.
+- **God Mode AI is Claude only.** The model field defaults to
+  `claude-opus-5-5`. A saved non-Claude model is rewritten by migration, and the
+  editor AI assistant now runs on Claude too.
+- **Migrations.** `0189` adds the report table, `0190` moves the AI settings to
+  Claude, `0191` pins the new menu below KPI for existing accounts.
+
 ### Version 2.17.0
 
 - **2.16.0 to 2.17.0, minor.** A new feature with a new dependency

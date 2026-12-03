@@ -10,6 +10,7 @@ import {
   ArrowLeftRight,
   BookText,
   CalendarDays,
+  FileSpreadsheet,
   Gauge,
   LayoutDashboard,
   Link2,
@@ -45,6 +46,7 @@ export type TPowerKParadiseNavigationCommandKeys =
 /** Ikon perintah menu Paradise; sama dengan ikon sidebar-nya (helper.tsx). */
 const IKON_MENU: Record<TParadiseNavKey, TPowerKCommandConfig["icon"]> = {
   kinerja: Gauge,
+  laporan_progres: FileSpreadsheet,
   initiatives: Target,
   persetujuan: Stamp,
   tugas_lintas_divisi: ArrowLeftRight,

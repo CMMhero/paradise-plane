@@ -37,21 +37,27 @@ from pathlib import Path
 # apa yang akhirnya ada di registry.
 _SKRIP = """
 import json
+import sys
 import django
 
 django.setup()
 
 from plane.celery import app
 
+DARI_VIEW = set(json.loads(sys.argv[1]))
 app.loader.import_default_modules()
 dijadwalkan = {entri["task"] for entri in app.conf.beat_schedule.values()}
-print(json.dumps(sorted(dijadwalkan - set(app.tasks))))
+print(json.dumps(sorted((dijadwalkan | DARI_VIEW) - set(app.tasks))))
 """
+
+# Task yang tidak dijadwalkan beat tapi diantrekan view. Proses web mengimpornya
+# lewat view-nya, worker tidak: tanpa CELERY_IMPORTS ia sama butanya.
+_DARI_VIEW = ["plane.bgtasks.laporan_progres_task.buat_laporan_progres"]
 
 
 def test_semua_task_terjadwal_benar_benar_terdaftar():
     hasil = subprocess.run(
-        [sys.executable, "-c", _SKRIP],
+        [sys.executable, "-c", _SKRIP, json.dumps(_DARI_VIEW)],
         cwd=Path(__file__).resolve().parents[4],  # apps/api
         capture_output=True,
         text=True,
@@ -61,7 +67,7 @@ def test_semua_task_terjadwal_benar_benar_terdaftar():
     hilang = json.loads(hasil.stdout.strip().splitlines()[-1])
 
     assert not hilang, (
-        "Task ini dijadwalkan di beat tapi TIDAK terdaftar, jadi worker akan "
+        "Task ini dijadwalkan di beat (atau diantrekan view) tapi TIDAK terdaftar, jadi worker akan "
         "membuangnya diam-diam sebagai 'Received unregistered task'. Tambahkan "
         "modulnya ke CELERY_IMPORTS di plane/settings/common.py: " + ", ".join(hilang)
     )

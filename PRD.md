@@ -29,6 +29,7 @@ places they hold.
 - Personal and project settings managed from God Mode.
 - Company wiki with per-folder edit control and nested pages.
 - Division dashboard, KPI pages, audit logs, initiatives.
+- Progress report per person, grouped by Claude, exported to Excel.
 - Work approvals by position level, with God Mode work rules.
 - Notifications per person (inbox and email), twice-daily digest.
 - Chat with system channels for announcements and the changelog.
@@ -94,6 +95,22 @@ places they hold.
 - PostgreSQL, Redis, RabbitMQ, MinIO, Caddy. Docker Compose.
 - Work rules live in `plane/utils/aturan`. Positions and placement live in
   `plane/db/models/hierarki.py` and `plane/db/penempatan.py`.
+
+## Implementation notes for 2.18.0
+
+- Generation runs in Celery (`plane/bgtasks/laporan_progres_task.py`). The row
+  is a state machine (queued, processing, completed, failed), and every write
+  checks `percobaan`, so a stale or doubled run never overwrites a newer one.
+  A run stuck for 15 minutes can be started again.
+- Claude config and client live in one place, `plane/utils/claude.py`.
+  Structured output with a JSON schema; server-side refusal fallback on models
+  that accept it.
+- `plane/utils/laporan_progres_susun.py` is pure: it merges Claude's grouping
+  with the source items and guarantees each item lands in exactly one row.
+  The xlsx writer is `plane/utils/laporan_progres_xlsx.py`.
+- Selection: assigned to the person, not draft, not cancelled or triage, and
+  completed, commented on, changed by them, or created in the range (office
+  days). Filtered by what the author may see, as on the KPI page.
 
 ## Implementation notes for 2.17.0
 

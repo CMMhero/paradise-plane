@@ -87,6 +87,11 @@ export const coreRoutes: RouteConfigEntry[] = [
           route(":workspaceSlug/kinerja/dasbor", "./(all)/[workspaceSlug]/(projects)/dashboard-divisi/page.tsx"),
         ]),
 
+        // Laporan progres mingguan (Paradise): rangkuman Claude per orang dan rentang.
+        layout("./(all)/[workspaceSlug]/(projects)/laporan-progres/layout.tsx", [
+          route(":workspaceSlug/laporan-progres", "./(all)/[workspaceSlug]/(projects)/laporan-progres/page.tsx"),
+        ]),
+
         // Initiatives (Paradise). Selalu terdaftar; dinyalakan/dimatikan Super Admin
         // di God Mode > Features dan dijaga ParadiseModuleGate di layout workspace.
         layout("./(all)/[workspaceSlug]/(projects)/initiatives/layout.tsx", [

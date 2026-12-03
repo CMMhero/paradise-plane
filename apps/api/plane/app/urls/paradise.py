@@ -17,6 +17,11 @@ from plane.app.views.issue.cross_division import (
 from plane.app.views.penempatan_saya import PenempatanSayaEndpoint
 from plane.app.views.workspace.boleh_buat_project import BolehBuatProjectEndpoint
 from plane.app.views.workspace.izin_saya import IzinSayaEndpoint
+from plane.app.views.workspace.laporan_progres import (
+    LaporanProgresDetailEndpoint,
+    LaporanProgresEndpoint,
+    LaporanProgresXlsxEndpoint,
+)
 from plane.app.views.workspace.perhatian import PerhatianEndpoint
 from plane.app.views.workspace.persetujuan import AntreanPersetujuanWorkspaceEndpoint
 from plane.app.views.chat_kelola import ChatKelolaRuangEndpoint, ChatKeluarkanAnggotaEndpoint
@@ -273,6 +278,17 @@ urlpatterns = [
     ),
     path("workspaces/<str:slug>/kinerja/", KinerjaEndpoint.as_view(), name="kinerja"),
     path("workspaces/<str:slug>/kinerja/lingkup/", KinerjaLingkupEndpoint.as_view(), name="kinerja-lingkup"),
+    path("workspaces/<str:slug>/laporan-progres/", LaporanProgresEndpoint.as_view(), name="laporan-progres"),
+    path(
+        "workspaces/<str:slug>/laporan-progres/<uuid:pk>/",
+        LaporanProgresDetailEndpoint.as_view(),
+        name="laporan-progres-detail",
+    ),
+    path(
+        "workspaces/<str:slug>/laporan-progres/<uuid:pk>/xlsx/",
+        LaporanProgresXlsxEndpoint.as_view(),
+        name="laporan-progres-xlsx",
+    ),
     # Permintaan tugas lintas divisi. "tujuan" dan "ringkasan" ditaruh sebelum
     # "permintaan" (yang tidak punya segmen variabel) supaya niatnya terbaca;
     # tidak akan bentrok karena ketiganya literal.
