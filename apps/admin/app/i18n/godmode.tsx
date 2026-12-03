@@ -664,6 +664,7 @@ const en = {
       analytics: "Analytics",
       dashboard_divisi: "Division dashboard",
       kinerja: "KPI",
+      laporan_progres: "Progress report",
       initiatives: "Initiatives",
       persetujuan: "Approvals",
       tugas_lintas_divisi: "Department requests",

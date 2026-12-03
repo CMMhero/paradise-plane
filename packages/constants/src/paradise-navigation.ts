@@ -78,6 +78,15 @@ export const PARADISE_NAV_ITEMS = [
     access: ANGGOTA,
     palette: { id: "nav_kinerja", titleKey: "kinerja.go_to" },
   },
+  // Laporan progres mingguan yang dirangkum Claude; mengikuti sakelar modul KPI.
+  {
+    key: "laporan_progres",
+    module: "dashboards",
+    labelTranslationKey: "laporan_progres.nav",
+    href: "/laporan-progres/",
+    access: ANGGOTA,
+    palette: { id: "nav_laporan_progres", titleKey: "laporan_progres.go_to" },
+  },
   {
     key: "initiatives",
     module: "initiatives",
@@ -166,6 +175,7 @@ export const PARADISE_NAV_PREFERENCE_KEYS = {
     "analytics",
     "dashboard_divisi",
     "kinerja",
+    "laporan_progres",
     "initiatives",
     "persetujuan",
     "tugas_lintas_divisi",

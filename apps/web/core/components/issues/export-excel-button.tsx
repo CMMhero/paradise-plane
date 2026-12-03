@@ -15,6 +15,8 @@ import { Button } from "@plane/propel/button";
 import { setToast, TOAST_TYPE } from "@plane/propel/toast";
 import { EIssuesStoreType } from "@plane/types";
 import { cn } from "@plane/utils";
+// lib
+import { saveFile } from "@/lib/save-file";
 // hooks
 import { useIssues } from "@/hooks/store/use-issues";
 import { useUserPermissions } from "@/hooks/store/user";
@@ -52,17 +54,6 @@ const getExportPath = (workspaceSlug: string, target: TWorkItemExportTarget): st
     case EIssuesStoreType.PROFILE:
       return `${workspace}/user-issues/${target.entityId}/export-xlsx/`;
   }
-};
-
-const saveFile = (file: Blob, fileName: string) => {
-  const url = URL.createObjectURL(file);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = fileName;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  URL.revokeObjectURL(url);
 };
 
 type Props = {

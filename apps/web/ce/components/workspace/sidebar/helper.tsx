@@ -7,6 +7,7 @@
 import {
   ArrowLeftRight,
   BookText,
+  FileSpreadsheet,
   Gauge,
   LayoutDashboard,
   Link2,
@@ -49,6 +50,7 @@ const NAV_ICON_HUE: Record<string, TTintHue> = {
   wiki: "crimson",
   dashboard_divisi: "emerald",
   kinerja: "orange",
+  laporan_progres: "emerald",
   initiatives: "pink",
   persetujuan: "orange",
   tugas_lintas_divisi: "purple",
@@ -90,6 +92,8 @@ export const getSidebarNavigationItemIcon = (key: string, extraClassName: string
       return <LayoutDashboard className={cn("size-4 flex-shrink-0", className)} />;
     case "kinerja":
       return <Gauge className={cn("size-4 flex-shrink-0", className)} />;
+    case "laporan_progres":
+      return <FileSpreadsheet className={cn("size-4 flex-shrink-0", className)} />;
     case "initiatives":
       return <Target className={cn("size-4 flex-shrink-0", className)} />;
     case "persetujuan":

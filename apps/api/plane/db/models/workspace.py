@@ -441,6 +441,7 @@ class WorkspaceUserPreference(BaseModel):
         CHAT = "chat", "Chat"
         WIKI = "wiki", "Wiki"
         KINERJA = "kinerja", "KPI"
+        LAPORAN_PROGRES = "laporan_progres", "Progress report"
         # Tanpa barisnya, sakelar Pengumuman di "Customize navigation" selalu
         # tampil mati dan mencentangnya tidak tersimpan.
         PENGUMUMAN = "pengumuman", "Announcements"
