@@ -114,15 +114,28 @@ to the authorize step afterwards, then on to the app.
 
 ## Logout
 
-Send the browser to the logout endpoint:
+Our apps sign out of **themselves only**. The app deletes its own session
+cookie and sets a browser-session cookie `space_signed_out=1` (`Path=/`,
+`HttpOnly`, `SameSite=Lax`, no expiry). The Space session stays alive, so the
+person is still signed in to Space and to every other app.
+
+Signing in is automatic while Space is signed in: an app with no session and no
+`space_signed_out` cookie sends the browser straight to its `/api/auth/login`,
+and Space answers without a prompt. When the cookie is set, the app shows a
+"You're signed out" screen with a Sign in with Space button instead, so signing
+out does not bounce the person straight back in. A successful callback deletes
+the cookie. Closing the browser drops it too.
+
+The end-session endpoint below still works, for an app that ever needs to end
+the Space session as well:
 
 ```
 https://space.paradiseperkasa.com/auth/oidc/logout/?id_token_hint=<id_token>&post_logout_redirect_uri=<registered uri>&state=<optional>
 ```
 
-This ends the Space session (the person is signed out of Space too) and
-redirects to `post_logout_redirect_uri`, which must be registered for the app.
-Always send `id_token_hint`; without it Space asks the person to confirm.
+It signs the person out of Space too and redirects to
+`post_logout_redirect_uri`, which must be registered for the app. Always send
+`id_token_hint`; without it Space asks the person to confirm.
 
 ## Example: the whole flow in Python
 
