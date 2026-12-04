@@ -128,9 +128,12 @@ class OtorisasiView(dot.AuthorizationView):
         (supaya authorize tidak jadi open redirect); orangnya melihat halaman.
         """
         client_id = self.request.GET.get("client_id")
-        redirect_uri = self.request.GET.get("redirect_uri", "")
+        diminta = self.request.GET.get("redirect_uri", "")
         application = get_application_model().objects.filter(client_id=client_id).first() if client_id else None
-        if application is None or redirect_uri not in application.redirect_uris.split():
+        # Alamat tujuan diambil dari daftar TERDAFTAR, bukan dari permintaan.
+        terdaftar = application.redirect_uris.split() if application else []
+        redirect_uri = next((u for u in terdaftar if u == diminta), None)
+        if redirect_uri is None:
             return _halaman(
                 self.request,
                 "This sign-in request is not valid",
