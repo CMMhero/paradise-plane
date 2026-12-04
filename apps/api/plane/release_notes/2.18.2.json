@@ -1,0 +1,10 @@
+{
+  "version": "2.18.2",
+  "date": "2026-12-04",
+  "entries": [
+    {
+      "type": "Changed",
+      "text": "Dark mode backgrounds have a softer tint in every colour scheme, closer to grey and easier on the eyes."
+    }
+  ]
+}

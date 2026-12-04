@@ -6,6 +6,19 @@ Date format: YYYY-MM-DD. Commit references point to this repository.
 
 ---
 
+## 2026-12-04
+
+### Version 2.18.2
+
+- **2.18.1 to 2.18.2, patch.** A colour tweak and a docs note. No operator step.
+- **Calmer dark mode.** The tint in dark-mode backgrounds is roughly halved in
+  every colour scheme. Surfaces still lean warm (or purple, blue, green per
+  scheme), but read closer to grey. Light mode and the neutral scheme are
+  unchanged, and lightness is untouched, so contrast stays the same.
+- **SSO guide.** `paradise/SSO.md` now says how our apps sign out: of the app
+  only, with the Space session kept, plus the `space_signed_out` cookie that
+  stops the automatic sign-in right after a sign-out.
+
 ## 2026-12-03
 
 ### Version 2.18.1
