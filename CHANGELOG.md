@@ -8,6 +8,38 @@ Date format: YYYY-MM-DD. Commit references point to this repository.
 
 ## 2026-12-04
 
+### Version 2.19.0
+
+- **2.18.2 to 2.19.0, minor.** The SSO role model changes: roles are no longer
+  a fixed admin/member pair but a list each app defines for itself, and a
+  migration reshapes the app records. Old apps keep working exactly as before.
+  No operator step for the upgrade. PM Asset arrives inactive; turn it on when
+  its roles are imported (below).
+- **Roles per app.** God Mode > Sign-in & access > Apps has a **Roles** button
+  per app. Each role is a key (sent to the app in the `role` claim) and a label.
+  Add, relabel, reorder and delete roles there. Keys are fixed once saved. A
+  role can't be deleted while it is the default or anyone has it, and God Mode
+  says how many people still do. The default role and the per-person picker
+  list the app's own roles plus No access.
+- **Same claims for the six live apps.** Migration `0193_aplikasi_daftar_peran`
+  gives every existing app the roles Admin and Member, so inquiry, tera,
+  cipl-saipem, sap-export, sap-material and yard-visualizer keep receiving the
+  same `role` values. A role key that is no longer in an app's list is never
+  sent: the person gets no access instead of the default.
+- **Role changes reach apps at once.** Changing someone's role, or the app's
+  default role, now also ends the live tokens of the people whose role changed,
+  not only of people who lost access. The app signs them in again silently and
+  reads the new role.
+- **Import roles from CSV.** Access > **Import CSV** takes `email,role` lines
+  (header optional, comma or semicolon). A preview lists who changes, who
+  already has the role, unknown emails and unknown roles before anything is
+  written. Every change is audited per person.
+- **PM Asset registered.** Migration `0194_aplikasi_pm_asset` adds pm-asset
+  (`https://pm.paradiseperkasa.com`), inactive, roles Superadmin, Admin, PIC
+  and User, default User. **Operator, when PM Asset is ready:** import its
+  roles from CSV, regenerate its secret for the app's config, then switch it on
+  in Edit. The seed command `daftarkan_aplikasi_internal` registers it too.
+
 ### Version 2.18.2
 
 - **2.18.1 to 2.18.2, patch.** A colour tweak and a docs note. No operator step.
