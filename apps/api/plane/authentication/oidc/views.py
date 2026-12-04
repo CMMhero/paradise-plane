@@ -88,6 +88,13 @@ class OtorisasiView(dot.AuthorizationView):
         tolak = _tanpa_kunci()
         if tolak is not None:
             return tolak
+        # `prompt=none` (masuk diam-diam) dijawab di sini, bukan oleh DOT: DOT
+        # 3.4.1 meneruskannya ke validator oauthlib yang tidak punya
+        # validate_silent_login, jadi authorize meledak 500 untuk tamu MAUPUN
+        # orang yang sudah masuk.
+        diam = "none" in request.GET.get("prompt", "").split()
+        if diam and not request.user.is_authenticated:
+            return self._galat_ke_aplikasi("login_required")
         if request.user.is_authenticated:
             client_id = request.GET.get("client_id") or request.POST.get("client_id")
             application = (
@@ -96,6 +103,8 @@ class OtorisasiView(dot.AuthorizationView):
                 else None
             )
             if application is not None and peran_efektif(request.user, application) is None:
+                if diam:
+                    return self._galat_ke_aplikasi("access_denied")
                 internal = getattr(application, "aplikasi_internal", None)
                 nama = internal.nama if internal else application.name
                 return _halaman(
@@ -104,7 +113,39 @@ class OtorisasiView(dot.AuthorizationView):
                     f"Your Space account ({request.user.email}) is not allowed into {nama}. Ask your admin.",
                     status=403,
                 )
+            if diam:
+                # Sudah masuk dan boleh: Space memang tidak pernah bertanya,
+                # jadi lanjutkan sebagai authorize biasa tanpa `prompt`.
+                query = request.GET.copy()
+                query.pop("prompt", None)
+                return HttpResponseRedirect(f"{reverse('oauth2_provider:authorize')}?{query.urlencode()}")
         return super().dispatch(request, *args, **kwargs)
+
+    def _galat_ke_aplikasi(self, galat: str) -> HttpResponse:
+        """Galat OIDC (Core 3.1.2.6) ke redirect_uri yang TERDAFTAR untuk client ini.
+
+        client_id atau redirect_uri yang tidak cocok tidak pernah dialihkan
+        (supaya authorize tidak jadi open redirect); orangnya melihat halaman.
+        """
+        client_id = self.request.GET.get("client_id")
+        diminta = self.request.GET.get("redirect_uri", "")
+        application = get_application_model().objects.filter(client_id=client_id).first() if client_id else None
+        # Alamat tujuan diambil dari daftar TERDAFTAR, bukan dari permintaan.
+        terdaftar = application.redirect_uris.split() if application else []
+        redirect_uri = next((u for u in terdaftar if u == diminta), None)
+        if redirect_uri is None:
+            return _halaman(
+                self.request,
+                "This sign-in request is not valid",
+                "Go back to the app and sign in again.",
+                status=400,
+            )
+        params = {"error": galat}
+        state = self.request.GET.get("state")
+        if state:
+            params["state"] = state
+        pemisah = "&" if "?" in redirect_uri else "?"
+        return HttpResponseRedirect(f"{redirect_uri}{pemisah}{urlencode(params)}")
 
     def _ke_layar_masuk(self, query: dict) -> HttpResponseRedirect:
         token = secrets.token_urlsafe(18)
@@ -114,8 +155,6 @@ class OtorisasiView(dot.AuthorizationView):
         return HttpResponseRedirect(f"{masuk}/?{urlencode({'next_path': lanjut})}")
 
     def handle_no_permission(self):
-        if "none" in self.request.GET.get("prompt", "").split():
-            return super().handle_no_permission()
         query = self.request.GET.copy()
         query.pop("prompt", None)
         return self._ke_layar_masuk(query)
