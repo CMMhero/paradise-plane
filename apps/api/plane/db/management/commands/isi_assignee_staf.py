@@ -25,7 +25,10 @@ class Command(BaseCommand):
         parser.add_argument(
             "--hanya-terbuka",
             action="store_true",
-            help="Skip completed and cancelled work items (they are filled by default and that shifts KPI and workload numbers).",
+            help=(
+                "Skip completed and cancelled work items "
+                "(they are filled by default and that shifts KPI and workload numbers)."
+            ),
         )
         parser.add_argument("--dry-run", action="store_true", help="Count only (the default). Wins over --apply.")
 

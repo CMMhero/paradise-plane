@@ -51,22 +51,24 @@
   --skema-h: var(--aksen-h);
   --skema-h-gelap: var(--aksen-h);
   --skema-c: 0.016;
-  --skema-c-gelap: 0.02;
+  /* Rona gelap dipangkas kira-kira separuh (4 Des 2026, permintaan user):
+     latar gelap terasa terlalu berwarna. Tetap hangat, tapi lebih tenang. */
+  --skema-c-gelap: 0.011;
 }
 
 :root[data-skema="senja"] {
   --skema-c: 0.014;
-  --skema-c-gelap: 0.024;
+  --skema-c-gelap: 0.013;
 }
 
 :root[data-skema="sumi"] {
   --skema-c: 0.014;
-  --skema-c-gelap: 0.024;
+  --skema-c-gelap: 0.013;
 }
 
 :root[data-skema="hutan"] {
   --skema-c: 0.015;
-  --skema-c-gelap: 0.02;
+  --skema-c-gelap: 0.011;
 }
 
 :root:not([data-theme*="contrast"]):not([data-skema="netral"]) {
