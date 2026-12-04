@@ -6,10 +6,13 @@
 """Aplikasi internal yang login lewat akun Space, dan siapa yang boleh masuk.
 
 `AplikasiInternal` membungkus satu klien OIDC django-oauth-toolkit (`Application`)
-dan membawa `peran_bawaan`: peran setiap akun Space aktif yang tidak punya
-pengecualian, termasuk orang yang baru bergabung nanti. `AksesAplikasi` adalah
-PENGECUALIAN per orang (admin, member, atau none = tanpa akses). Tidak ada baris =
-peran bawaan aplikasi. Keduanya dihapus KERAS (bukan soft delete): baris yang
+dan membawa katalog perannya sendiri (`daftar_peran`, berurutan, mis. superadmin,
+admin, pic, user) plus `peran_bawaan`: peran setiap akun Space aktif yang tidak
+punya pengecualian, termasuk orang yang baru bergabung nanti. `AksesAplikasi`
+adalah PENGECUALIAN per orang (salah satu kunci katalog, atau none = tanpa
+akses). Tidak ada baris = peran bawaan aplikasi. Kunci peran itulah yang dikirim
+ke aplikasi sebagai klaim `role`; validasinya ada di
+plane/authentication/oidc/peran.py, bukan di choices kolom. Keduanya dihapus KERAS (bukan soft delete): baris yang
 "terhapus" tapi masih ada di tabel justru mengaburkan aturan akses.
 Jejak siapa mengubah apa ada di audit God Mode.
 """
@@ -21,15 +24,14 @@ from django.db import models
 from ..mixins import TimeAuditModel, UserAuditModel
 
 
-class PeranAplikasi(models.TextChoices):
-    ADMIN = "admin", "Admin"
-    MEMBER = "member", "Member"
-    NONE = "none", "No access"
+# Peran bawaan yang selalu ada: tanpa akses. Bukan bagian katalog dan tidak bisa
+# dipakai sebagai kunci peran.
+TANPA_AKSES = "none"
 
 
-class PeranBawaan(models.TextChoices):
-    MEMBER = "member", "Member"
-    NONE = "none", "No access"
+def katalog_awal() -> list[dict]:
+    """Katalog aplikasi baru (dan semua aplikasi sebelum 2.19.0)."""
+    return [{"key": "admin", "label": "Admin"}, {"key": "member", "label": "Member"}]
 
 
 class AplikasiInternal(TimeAuditModel, UserAuditModel):
@@ -45,7 +47,12 @@ class AplikasiInternal(TimeAuditModel, UserAuditModel):
         on_delete=models.CASCADE,
     )
     aktif = models.BooleanField(default=False)
-    peran_bawaan = models.CharField(max_length=16, choices=PeranBawaan.choices, default=PeranBawaan.MEMBER)
+    # Katalog peran berurutan: [{"key": "admin", "label": "Admin"}, ...]. JSON,
+    # bukan tabel anak: selalu dibaca dan ditulis utuh, urutannya bagian data,
+    # dan acuannya (peran_bawaan, AksesAplikasi.peran) cukup kunci string.
+    daftar_peran = models.JSONField(default=katalog_awal)
+    # Salah satu kunci `daftar_peran`, atau "none".
+    peran_bawaan = models.CharField(max_length=32, default="member")
 
     class Meta:
         db_table = "aplikasi_internal"
@@ -57,6 +64,10 @@ class AplikasiInternal(TimeAuditModel, UserAuditModel):
         return self.nama
 
     @property
+    def kunci_peran(self) -> list[str]:
+        return [p["key"] for p in self.daftar_peran or []]
+
+    @property
     def logo_url(self) -> str:
         # Kontrak SSO.md: setiap aplikasi menyajikan /favicon.svg tanpa login.
         return f"{self.base_url.rstrip('/')}/favicon.svg"
@@ -66,7 +77,8 @@ class AksesAplikasi(TimeAuditModel, UserAuditModel):
     id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False, primary_key=True)
     user = models.ForeignKey("db.User", related_name="akses_aplikasi", on_delete=models.CASCADE)
     aplikasi = models.ForeignKey(AplikasiInternal, related_name="akses", on_delete=models.CASCADE)
-    peran = models.CharField(max_length=16, choices=PeranAplikasi.choices)
+    # Salah satu kunci `aplikasi.daftar_peran`, atau "none". Dicek saat ditulis.
+    peran = models.CharField(max_length=32)
 
     class Meta:
         db_table = "akses_aplikasi"

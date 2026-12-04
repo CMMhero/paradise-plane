@@ -19,8 +19,9 @@ from django.utils.text import slugify
 from oauth2_provider.generators import generate_client_secret
 from oauth2_provider.models import get_application_model
 
-from plane.authentication.oidc.akses import cabut_token
-from plane.db.models import AksesAplikasi, AplikasiInternal, PeranAplikasi, PeranBawaan
+from plane.authentication.oidc.akses import cabut_token, peran_dari
+from plane.authentication.oidc.peran import baca_katalog, pesan_peran_salah, peran_sah
+from plane.db.models import TANPA_AKSES, AksesAplikasi, AplikasiInternal, katalog_awal
 
 Application = get_application_model()
 
@@ -33,8 +34,15 @@ class DataAplikasi:
     redirect_uris: tuple[str, ...] = ()
     post_logout_redirect_uris: tuple[str, ...] = ()
     aktif: bool = False
-    peran_bawaan: str = PeranBawaan.MEMBER
+    peran_bawaan: str = "member"
     deskripsi: str = ""
+    # ((kunci, label), ...) berurutan. Hanya dipakai saat mendaftarkan; sesudahnya
+    # katalog diubah lewat peran.ganti_katalog (ada pemeriksaan pemakaian).
+    daftar_peran: tuple[tuple[str, str], ...] = tuple((p["key"], p["label"]) for p in katalog_awal())
+
+    @property
+    def katalog(self) -> list[dict]:
+        return [{"key": k, "label": label} for k, label in self.daftar_peran]
 
 
 def _uris(nilai) -> tuple[str, ...]:
@@ -67,9 +75,16 @@ def baca_data(masukan: dict, lama: DataAplikasi | None = None) -> DataAplikasi:
     aktif = ambil("is_active", lama.aktif if lama else False)
     if not isinstance(aktif, bool):
         raise ValidationError("is_active must be true or false.")
-    peran_bawaan = ambil("default_role", lama.peran_bawaan if lama else PeranBawaan.MEMBER)
-    if peran_bawaan not in PeranBawaan.values:
-        raise ValidationError("default_role must be member or none.")
+    if lama is None:
+        katalog = baca_katalog(masukan["roles"]) if "roles" in masukan else katalog_awal()
+    elif "roles" in masukan:
+        raise ValidationError("Change an app's roles on its Roles screen (PUT .../roles/).")
+    else:
+        katalog = lama.katalog
+    kunci = [p["key"] for p in katalog]
+    peran_bawaan = ambil("default_role", lama.peran_bawaan if lama else ("member" if "member" in kunci else kunci[0]))
+    if peran_bawaan != TANPA_AKSES and peran_bawaan not in kunci:
+        raise ValidationError(f"default_role must be one of this app's roles ({', '.join(kunci)}) or none.")
     data = DataAplikasi(
         slug=slug,
         nama=nama,
@@ -81,6 +96,7 @@ def baca_data(masukan: dict, lama: DataAplikasi | None = None) -> DataAplikasi:
         aktif=aktif,
         peran_bawaan=peran_bawaan,
         deskripsi=deskripsi,
+        daftar_peran=tuple((p["key"], p["label"]) for p in katalog),
     )
     if data.aktif and not data.redirect_uris:
         raise ValidationError("Add at least one redirect URI before turning the app on.")
@@ -98,6 +114,7 @@ def data_dari(aplikasi: AplikasiInternal) -> DataAplikasi:
         aktif=aplikasi.aktif,
         peran_bawaan=aplikasi.peran_bawaan,
         deskripsi=aplikasi.deskripsi,
+        daftar_peran=tuple((p["key"], p["label"]) for p in aplikasi.daftar_peran or []),
     )
 
 
@@ -135,31 +152,47 @@ def daftarkan(data: DataAplikasi, oleh=None) -> tuple[AplikasiInternal, str]:
             application=app,
             aktif=data.aktif,
             peran_bawaan=data.peran_bawaan,
+            daftar_peran=data.katalog,
             created_by=oleh,
         )
     return aplikasi, rahasia
 
 
 def ubah(aplikasi: AplikasiInternal, data: DataAplikasi, oleh=None) -> None:
+    """Simpan data aplikasi. Katalog peran tidak diubah di sini (lihat peran.ganti_katalog).
+
+    Token dicabut seketika untuk setiap orang yang peran efektifnya berubah:
+    semua orang kalau aplikasi dimatikan; semua orang tanpa pengecualian kalau
+    peran bawaan berganti (ke none atau ke peran lain), supaya aplikasi tidak
+    memakai peran lama sampai satu jam lagi.
+    """
     if AplikasiInternal.objects.filter(slug=data.slug).exclude(pk=aplikasi.pk).exists():
         raise ValidationError(f"An app with slug '{data.slug}' already exists.")
-    dimatikan = aplikasi.aktif and not data.aktif
-    bawaan_dicabut = aplikasi.peran_bawaan != PeranBawaan.NONE and data.peran_bawaan == PeranBawaan.NONE
     app = aplikasi.application
     _terapkan(app, data)
     with transaction.atomic():
+        # Kunci baris: katalog yang disunting bersamaan tidak boleh menghapus
+        # kunci yang sedang dijadikan peran bawaan.
+        terkini = AplikasiInternal.objects.select_for_update().get(pk=aplikasi.pk)
+        if not peran_sah(terkini, data.peran_bawaan):
+            raise ValidationError(pesan_peran_salah(terkini))
+        dimatikan = aplikasi.aktif and not data.aktif
+        bawaan_berubah = peran_dari(terkini, None) != peran_dari(
+            AplikasiInternal(daftar_peran=terkini.daftar_peran, peran_bawaan=data.peran_bawaan), None
+        )
         app.save()
         aplikasi.slug, aplikasi.nama, aplikasi.base_url = data.slug, data.nama, data.base_url
         aplikasi.deskripsi = data.deskripsi
         aplikasi.aktif, aplikasi.peran_bawaan = data.aktif, data.peran_bawaan
+        aplikasi.daftar_peran = terkini.daftar_peran
         aplikasi.updated_by = oleh
         aplikasi.save()
         if dimatikan:
             cabut_token(app)
-        elif bawaan_dicabut:
-            # Yang tetap masuk hanya orang dengan pengecualian admin/member.
-            tetap = AksesAplikasi.objects.filter(aplikasi=aplikasi).exclude(peran=PeranAplikasi.NONE)
-            cabut_token(app, kecuali_user_ids=list(tetap.values_list("user_id", flat=True)))
+        elif bawaan_berubah:
+            # Orang dengan pengecualian tidak terpengaruh peran bawaan.
+            pengecualian = AksesAplikasi.objects.filter(aplikasi=aplikasi).values_list("user_id", flat=True)
+            cabut_token(app, kecuali_user_ids=list(pengecualian))
 
 
 def ganti_rahasia(aplikasi: AplikasiInternal) -> str:

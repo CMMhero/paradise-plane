@@ -510,7 +510,11 @@ class TestGodModeApps:
         c.post(url, {"user_id": str(sari.id), "role": "none"}, format="json")
         assert [d["role"] for d in c.get(url).json()] == ["admin", "none"]
         app = c.get(f"/api/instances/apps/{aplikasi.id}/").json()
-        assert (app["default_role"], app["admin_count"], app["override_count"]) == ("member", 1, 2)
+        assert (app["default_role"], app["role_counts"], app["override_count"]) == (
+            "member",
+            {"admin": 1, "none": 1},
+            2,
+        )
 
         # Cabut lewat God Mode (none) juga mematikan token yang sudah beredar.
         token = _masuk_dan_tukar(aplikasi, budi)
@@ -568,5 +572,6 @@ def test_benih_enam_aplikasi_mati_dan_idempoten():
     )
     assert not any(a.aktif for a in apps)
     assert {a.peran_bawaan for a in apps} == {"member"}
+    assert all(a.kunci_peran == ["admin", "member"] for a in apps)
     assert not AksesAplikasi.objects.exists()
     assert AplikasiInternal.objects.get(slug="yard-visualizer").base_url == "https://yard-planner.paradiseperkasa.com"
