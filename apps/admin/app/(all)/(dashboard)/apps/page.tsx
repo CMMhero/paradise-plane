@@ -6,7 +6,7 @@
  */
 
 import { useState } from "react";
-import { KeyRound, Pencil, Users } from "lucide-react";
+import { KeyRound, Pencil, ShieldCheck, Users } from "lucide-react";
 import { observer } from "mobx-react";
 import useSWR from "swr";
 // plane imports
@@ -25,6 +25,8 @@ import { Panel } from "@/components/common/paradise-ui";
 import { MenuTabs } from "@/components/common/section-tabs";
 import { AccessPanel } from "./access-panel";
 import { AppForm } from "./app-form";
+import { NO_ACCESS, roleLabel } from "./roles";
+import { RolesDialog } from "./roles-dialog";
 import { SecretDialog } from "./secret-dialog";
 
 const appsService = new InstanceAppsService();
@@ -45,6 +47,14 @@ const AppsPage = observer(function AppsPage() {
   const [regen, setRegen] = useState<TInternalApp | null>(null);
   const [regenBusy, setRegenBusy] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [rolesFor, setRolesFor] = useState<TInternalApp | null>(null);
+
+  /** "2 Superadmin, 1 No access": overrides per role, in catalogue order. */
+  const overrideSummary = (app: TInternalApp): string =>
+    [...app.roles.map((r) => r.key), NO_ACCESS]
+      .filter((key) => (app.role_counts[key] ?? 0) > 0)
+      .map((key) => `${app.role_counts[key]} ${roleLabel(app.roles, key, a.role_none)}`)
+      .join(", ");
 
   const handleSaved = async (app: TInternalApp, created?: TInternalAppCreated) => {
     setForm(null);
@@ -113,8 +123,11 @@ const AppsPage = observer(function AppsPage() {
                 description={
                   <>
                     <span className="font-mono">{app.slug}</span> · {app.base_url} ·{" "}
-                    {app.default_role === "member" ? a.default_everyone_member : a.default_everyone_none} ·{" "}
-                    {fill(a.admin_count, { n: app.admin_count })} · {fill(a.override_count, { n: app.override_count })}
+                    {fill(a.default_everyone, { role: roleLabel(app.roles, app.default_role, a.role_none) })} ·{" "}
+                    {fill(a.role_count, { n: app.roles.length })} ·{" "}
+                    {app.override_count > 0
+                      ? fill(a.override_summary, { n: app.override_count, list: overrideSummary(app) })
+                      : fill(a.override_count, { n: 0 })}
                   </>
                 }
                 actions={
@@ -126,6 +139,14 @@ const AppsPage = observer(function AppsPage() {
                       onClick={() => setOpenId(openId === app.id ? null : app.id)}
                     >
                       {openId === app.id ? a.hide_people : a.people}
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="base"
+                      prependIcon={<ShieldCheck />}
+                      onClick={() => setRolesFor(app)}
+                    >
+                      {a.roles}
                     </Button>
                     <Button variant="secondary" size="base" prependIcon={<Pencil />} onClick={() => setForm({ app })}>
                       {a.edit}
@@ -147,6 +168,16 @@ const AppsPage = observer(function AppsPage() {
           app={form.app}
           onClose={() => setForm(null)}
           onSaved={(app, created) => void handleSaved(app, created)}
+        />
+      )}
+      {rolesFor && (
+        <RolesDialog
+          app={rolesFor}
+          onClose={() => setRolesFor(null)}
+          onSaved={() => {
+            setRolesFor(null);
+            void mutate();
+          }}
         />
       )}
       <SecretDialog appName={secret?.appName ?? ""} secret={secret?.secret ?? null} onClose={() => setSecret(null)} />
