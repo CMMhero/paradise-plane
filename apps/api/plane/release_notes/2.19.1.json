@@ -1,0 +1,10 @@
+{
+  "version": "2.19.1",
+  "date": "2026-12-04",
+  "entries": [
+    {
+      "type": "Fixed",
+      "text": "Apps that sign you in automatically while you're signed in to Space no longer hit an error page; if you're signed out of Space, they just show their own sign-in screen."
+    }
+  ]
+}

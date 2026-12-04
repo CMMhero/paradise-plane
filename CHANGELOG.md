@@ -8,6 +8,17 @@ Date format: YYYY-MM-DD. Commit references point to this repository.
 
 ## 2026-12-04
 
+### Version 2.19.1
+
+- **2.19.0 to 2.19.1, patch.** A bug fix in the sign-in endpoint. No operator step.
+- **Silent sign-in works.** An app that asks Space to sign someone in without
+  showing anything (`prompt=none`) used to get an error page (HTTP 500), for
+  people signed in to Space and for people who were not. Space now answers the
+  way OpenID Connect expects: signed in with access, the app gets a code;
+  signed in without access, the app gets `error=access_denied`; not signed in,
+  the app gets `error=login_required`. Errors only ever go to a callback address
+  registered for that app. PM Asset is the first app to use this.
+
 ### Version 2.19.0
 
 - **2.18.2 to 2.19.0, minor.** The SSO role model changes: roles are no longer
