@@ -42,6 +42,7 @@ from plane.tests.contract.app.test_space_sso import (  # noqa: F401  (fixture py
 )
 
 M0193 = importlib.import_module("plane.db.migrations.0193_aplikasi_daftar_peran")
+M0194 = importlib.import_module("plane.db.migrations.0194_aplikasi_pm_asset")
 
 KATALOG_PM = (("superadmin", "Superadmin"), ("admin", "Admin"), ("pic", "PIC"), ("user", "User"))
 
@@ -169,6 +170,42 @@ class TestMigrasi:
         assert _klaim(aplikasi, budi) == "admin"
         assert _klaim(aplikasi, eko) == "member"
         assert _klaim(aplikasi, dewi) == "member"
+
+    def test_0194_pm_asset(self, budi):
+        M0194._daftarkan(django_apps, None)
+        M0194._daftarkan(django_apps, None)  # idempoten
+        pm = AplikasiInternal.objects.select_related("application").get(slug="pm-asset")
+        assert (pm.nama, pm.aktif, pm.peran_bawaan) == ("PM Asset", False, "user")
+        assert pm.daftar_peran == [{"key": k, "label": label} for k, label in KATALOG_PM]
+        assert pm.base_url == "https://pm.paradiseperkasa.com"
+        app = pm.application
+        assert app.redirect_uris == "https://pm.paradiseperkasa.com/api/auth/callback"
+        assert app.post_logout_redirect_uris == "https://pm.paradiseperkasa.com/"
+        assert (app.client_type, app.authorization_grant_type, app.algorithm) == (
+            "confidential",
+            "authorization-code",
+            "RS256",
+        )
+        assert app.skip_authorization and app.hash_client_secret
+        identify_hasher(app.client_secret)  # tersimpan ter-hash, polosnya tidak pernah ada
+        assert peran_efektif(budi, app) is None  # mati
+
+        # Jalur operator: aktifkan, ambil rahasia baru, lalu klaim memakai kunci PM Asset.
+        AplikasiInternal.objects.filter(pk=pm.pk).update(aktif=True)
+        app.redirect_uris = REDIRECT
+        app.save()
+        pm.rahasia = registri.ganti_rahasia(pm)
+        assert _klaim(pm, budi) == "user"
+        AksesAplikasi.objects.create(user=budi, aplikasi=pm, peran="pic")
+        assert _klaim(pm, budi) == "pic"
+
+        # Mundur tidak menghapus aplikasi yang sudah dipakai.
+        M0194._hapus(django_apps, None)
+        assert AplikasiInternal.objects.filter(slug="pm-asset").exists()
+        AksesAplikasi.objects.all().delete()
+        AplikasiInternal.objects.filter(pk=pm.pk).update(aktif=False)
+        M0194._hapus(django_apps, None)
+        assert not AplikasiInternal.objects.filter(slug="pm-asset").exists()
 
 
 @pytest.mark.django_db

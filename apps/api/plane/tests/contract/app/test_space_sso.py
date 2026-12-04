@@ -563,15 +563,19 @@ class TestGodModeApps:
 
 
 @pytest.mark.django_db
-def test_benih_enam_aplikasi_mati_dan_idempoten():
+def test_benih_aplikasi_mati_dan_idempoten():
     call_command("daftarkan_aplikasi_internal")
     call_command("daftarkan_aplikasi_internal")
     apps = AplikasiInternal.objects.all()
     assert sorted(a.slug for a in apps) == sorted(
-        ["yard-visualizer", "sap-material", "tera", "cipl-saipem", "sap-export", "inquiry"]
+        ["yard-visualizer", "sap-material", "tera", "cipl-saipem", "sap-export", "inquiry", "pm-asset"]
     )
     assert not any(a.aktif for a in apps)
-    assert {a.peran_bawaan for a in apps} == {"member"}
-    assert all(a.kunci_peran == ["admin", "member"] for a in apps)
+    lama = [a for a in apps if a.slug != "pm-asset"]
+    assert {a.peran_bawaan for a in lama} == {"member"}
+    assert all(a.kunci_peran == ["admin", "member"] for a in lama)
     assert not AksesAplikasi.objects.exists()
     assert AplikasiInternal.objects.get(slug="yard-visualizer").base_url == "https://yard-planner.paradiseperkasa.com"
+    pm = AplikasiInternal.objects.get(slug="pm-asset")
+    assert (pm.kunci_peran, pm.peran_bawaan) == (["superadmin", "admin", "pic", "user"], "user")
+    assert pm.application.redirect_uris == "https://pm.paradiseperkasa.com/api/auth/callback"
