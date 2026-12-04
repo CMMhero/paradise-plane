@@ -39,6 +39,8 @@ from plane.license.api.views.email_preview import InstanceEmailPreviewEndpoint, 
 from plane.license.api.views.divisi import InstanceDivisiAnggotaEndpoint
 from plane.license.api.views.aplikasi import (
     InstanceAppAccessEndpoint,
+    InstanceAppAccessImportEndpoint,
+    InstanceAppRolesEndpoint,
     InstanceAppSecretEndpoint,
     InstanceAppsEndpoint,
 )
@@ -79,7 +81,13 @@ urlpatterns = [
     path("apps/", InstanceAppsEndpoint.as_view(), name="instance-apps"),
     path("apps/<uuid:pk>/", InstanceAppsEndpoint.as_view(), name="instance-app"),
     path("apps/<uuid:pk>/secret/", InstanceAppSecretEndpoint.as_view(), name="instance-app-secret"),
+    path("apps/<uuid:pk>/roles/", InstanceAppRolesEndpoint.as_view(), name="instance-app-roles"),
     path("apps/<uuid:pk>/access/", InstanceAppAccessEndpoint.as_view(), name="instance-app-access"),
+    path(
+        "apps/<uuid:pk>/access/import/",
+        InstanceAppAccessImportEndpoint.as_view(),
+        name="instance-app-access-import",
+    ),
     path(
         "apps/<uuid:pk>/access/<uuid:akses_id>/",
         InstanceAppAccessEndpoint.as_view(),

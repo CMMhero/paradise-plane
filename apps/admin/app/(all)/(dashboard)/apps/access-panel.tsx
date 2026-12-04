@@ -6,26 +6,27 @@
  */
 
 import { useState } from "react";
+import { FileUp } from "lucide-react";
 import useSWR from "swr";
 // plane imports
 import { Badge } from "@plane/propel/badge";
 import { Button } from "@plane/propel/button";
 import { setToast, TOAST_TYPE } from "@plane/propel/toast";
 import { InstanceAppsService, InstanceMemberService } from "@plane/services";
-import type { TInternalApp, TInternalAppAccess, TInternalAppDefaultRole, TInternalAppRole } from "@plane/types";
+import type { TInternalApp, TInternalAppAccess, TInternalAppRole, TInternalAppRoleDef } from "@plane/types";
 import { AlertModalCore, CustomSelect, Input, Loader } from "@plane/ui";
 // local
 import { useGodmodeStrings } from "@/app/i18n/godmode";
 import { useDebounced } from "@/components/common/data-view";
 import { Panel, PersonCell } from "@/components/common/paradise-ui";
 import { StateBox } from "@/components/common/paradise";
+import { ImportDialog } from "./import-dialog";
+import { NO_ACCESS, roleChoices, roleLabel } from "./roles";
 
 const appsService = new InstanceAppsService();
 const memberService = new InstanceMemberService();
 
 const errorMessage = (err: unknown, fallback: string) => (err as { error?: string })?.error ?? fallback;
-
-const SECTIONS: TInternalAppRole[] = ["admin", "none", "member"];
 
 type TPerson = { id: string; name: string; email: string };
 type TConfirm = TPerson | null;
@@ -36,20 +37,20 @@ const toPerson = (row: TInternalAppAccess): TPerson => ({
   email: row.user.email,
 });
 
-/** Buttons for one person. Shows only the actions that change something. */
+/** Role picker plus the buttons that change something for one person. */
 function RoleActions({
+  roles,
   effective,
   hasOverride,
-  allowMember,
   busy,
   onSet,
   onRemove,
   onReset,
 }: {
+  /** The app's own roles. "No access" goes through `onRemove`, which asks first. */
+  roles: TInternalAppRoleDef[];
   effective: TInternalAppRole;
   hasOverride: boolean;
-  /** List rows offer an explicit "Make member"; search results do not. */
-  allowMember: boolean;
   busy: boolean;
   onSet: (role: TInternalAppRole) => void;
   onRemove: () => void;
@@ -58,18 +59,22 @@ function RoleActions({
   const { s } = useGodmodeStrings();
   const a = s.apps;
   return (
-    <div className="flex flex-wrap justify-end gap-1.5">
-      {effective !== "admin" && (
-        <Button variant="secondary" size="sm" disabled={busy} onClick={() => onSet("admin")}>
-          {a.make_admin}
-        </Button>
-      )}
-      {allowMember && (!hasOverride || effective !== "member") && (
-        <Button variant="secondary" size="sm" disabled={busy} onClick={() => onSet("member")}>
-          {a.make_member}
-        </Button>
-      )}
-      {effective !== "none" && (
+    <div className="flex flex-wrap items-center justify-end gap-1.5">
+      <CustomSelect
+        value={effective}
+        label={effective === NO_ACCESS ? a.set_role : roleLabel(roles, effective, a.role_none)}
+        onChange={(v: TInternalAppRole) => v !== effective && onSet(v)}
+        disabled={busy}
+        buttonClassName="min-w-32"
+        placement="bottom-end"
+      >
+        {roles.map((r) => (
+          <CustomSelect.Option key={r.key} value={r.key}>
+            {r.label}
+          </CustomSelect.Option>
+        ))}
+      </CustomSelect>
+      {effective !== NO_ACCESS && (
         <Button variant="error-outline" size="sm" disabled={busy} onClick={onRemove}>
           {a.remove}
         </Button>
@@ -94,22 +99,25 @@ export function AccessPanel({ app, onChanged }: { app: TInternalApp; onChanged: 
   const [confirm, setConfirm] = useState<TConfirm>(null);
   const [busy, setBusy] = useState(false);
   const [defaultBusy, setDefaultBusy] = useState(false);
+  const [importing, setImporting] = useState(false);
 
   const rows = data ?? [];
   const byUser = new Map(rows.map((r) => [r.user.id, r]));
-  const roleLabel: Record<TInternalAppRole, string> = { admin: a.role_admin, member: a.role_member, none: a.role_none };
-  const sectionLabel: Record<TInternalAppRole, string> = {
-    admin: a.section_admin,
-    none: a.section_none,
-    member: a.section_member,
-  };
+  const labelOf = (role: TInternalAppRole) => roleLabel(app.roles, role, a.role_none);
+  // Catalogue order, then keys no longer in the catalogue (they grant nothing), then no access.
+  const known = new Set([...app.roles.map((r) => r.key), NO_ACCESS]);
+  const sections = [
+    ...app.roles.map((r) => r.key),
+    ...new Set(rows.map((r) => r.role).filter((k) => !known.has(k))),
+    NO_ACCESS,
+  ];
 
   const refresh = async () => {
     await mutate();
     onChanged();
   };
 
-  const saveDefault = async (role: TInternalAppDefaultRole) => {
+  const saveDefault = async (role: TInternalAppRole) => {
     if (role === app.default_role) return;
     setDefaultBusy(true);
     try {
@@ -154,22 +162,35 @@ export function AccessPanel({ app, onChanged }: { app: TInternalApp; onChanged: 
   };
 
   return (
-    <Panel title={fill(a.access_title, { name: app.name })} description={a.access_hint} flush>
+    <Panel
+      title={fill(a.access_title, { name: app.name })}
+      description={a.access_hint}
+      flush
+      actions={
+        <Button variant="secondary" size="base" prependIcon={<FileUp />} onClick={() => setImporting(true)}>
+          {a.import_open}
+        </Button>
+      }
+    >
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-subtle p-4">
         <span className="text-12 font-medium text-secondary">{a.default_label}</span>
         <CustomSelect
           value={app.default_role}
-          label={app.default_role === "member" ? a.default_member : a.default_none}
-          onChange={(v: TInternalAppDefaultRole) => void saveDefault(v)}
+          label={labelOf(app.default_role)}
+          onChange={(v: TInternalAppRole) => void saveDefault(v)}
           disabled={defaultBusy}
           buttonClassName="min-w-40"
         >
-          <CustomSelect.Option value="member">{a.default_member}</CustomSelect.Option>
-          <CustomSelect.Option value="none">{a.default_none}</CustomSelect.Option>
+          {roleChoices(app, a.default_none).map((r) => (
+            <CustomSelect.Option key={r.key} value={r.key}>
+              {r.label}
+            </CustomSelect.Option>
+          ))}
         </CustomSelect>
       </div>
       <div className="border-b border-subtle p-4">
         <FindMember
+          roles={app.roles}
           defaultRole={app.default_role}
           byUser={byUser}
           busy={busy}
@@ -190,7 +211,11 @@ export function AccessPanel({ app, onChanged }: { app: TInternalApp; onChanged: 
         </div>
       ) : rows.length === 0 ? (
         <div className="p-4">
-          <StateBox>{app.default_role === "member" ? a.access_empty_member : a.access_empty_none}</StateBox>
+          <StateBox>
+            {app.default_role === NO_ACCESS
+              ? a.access_empty_none
+              : fill(a.access_empty_role, { role: labelOf(app.default_role) })}
+          </StateBox>
         </div>
       ) : (
         <div className="overflow-x-auto">
@@ -203,14 +228,14 @@ export function AccessPanel({ app, onChanged }: { app: TInternalApp; onChanged: 
                 <th className="px-4 py-2 text-right font-medium">{a.col_actions}</th>
               </tr>
             </thead>
-            {SECTIONS.map((role) => {
+            {sections.map((role) => {
               const group = rows.filter((r) => r.role === role);
               if (group.length === 0) return null;
               return (
                 <tbody key={role}>
                   <tr className="border-b border-subtle bg-layer-1">
                     <th colSpan={4} className="px-4 py-1.5 text-left text-11 font-medium text-tertiary">
-                      {sectionLabel[role]} ({group.length})
+                      {role === NO_ACCESS ? a.section_none : labelOf(role)} ({group.length})
                     </th>
                   </tr>
                   {group.map((row) => {
@@ -233,12 +258,12 @@ export function AccessPanel({ app, onChanged }: { app: TInternalApp; onChanged: 
                           />
                         </td>
                         <td className="px-4 py-2 text-secondary">{row.user.department || a.no_department}</td>
-                        <td className="px-4 py-2">{roleLabel[row.role]}</td>
+                        <td className="px-4 py-2">{labelOf(row.role)}</td>
                         <td className="px-4 py-2">
                           <RoleActions
+                            roles={app.roles}
                             effective={row.role}
                             hasOverride
-                            allowMember
                             busy={busy}
                             onSet={(r) => void setRole(person, r)}
                             onRemove={() => setConfirm(person)}
@@ -263,14 +288,16 @@ export function AccessPanel({ app, onChanged }: { app: TInternalApp; onChanged: 
         primaryButtonText={{ default: a.remove_yes, loading: a.remove_busy }}
         secondaryButtonText={a.cancel}
         handleClose={() => setConfirm(null)}
-        handleSubmit={() => confirm && void setRole(confirm, "none")}
+        handleSubmit={() => confirm && void setRole(confirm, NO_ACCESS)}
       />
+      {importing && <ImportDialog app={app} onClose={() => setImporting(false)} onApplied={() => void refresh()} />}
     </Panel>
   );
 }
 
 /** Debounced Space member search. Each result shows the effective role and the actions that apply. */
 function FindMember({
+  roles,
   defaultRole,
   byUser,
   busy,
@@ -278,7 +305,8 @@ function FindMember({
   onRemove,
   onReset,
 }: {
-  defaultRole: TInternalAppDefaultRole;
+  roles: TInternalAppRoleDef[];
+  defaultRole: TInternalAppRole;
   byUser: Map<string, TInternalAppAccess>;
   busy: boolean;
   onSet: (person: TPerson, role: TInternalAppRole) => void;
@@ -295,8 +323,6 @@ function FindMember({
     () => memberService.list({ search: query, per_page: 20, sort: "name" }),
     { revalidateOnFocus: false }
   );
-
-  const roleLabel: Record<TInternalAppRole, string> = { admin: a.role_admin, member: a.role_member, none: a.role_none };
 
   return (
     <div className="space-y-2">
@@ -330,13 +356,13 @@ function FindMember({
                   {m.is_active ? (
                     <div className="flex flex-wrap items-center gap-3">
                       <span className="text-11 text-tertiary">
-                        {fill(a.effective, { role: roleLabel[effective] })} ·{" "}
+                        {fill(a.effective, { role: roleLabel(roles, effective, a.role_none) })} ·{" "}
                         {override ? a.effective_override : a.effective_default}
                       </span>
                       <RoleActions
+                        roles={roles}
                         effective={effective}
                         hasOverride={!!override}
-                        allowMember={false}
                         busy={busy}
                         onSet={(r) => onSet(person, r)}
                         onRemove={() => onRemove(person)}

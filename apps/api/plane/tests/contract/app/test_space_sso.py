@@ -510,7 +510,11 @@ class TestGodModeApps:
         c.post(url, {"user_id": str(sari.id), "role": "none"}, format="json")
         assert [d["role"] for d in c.get(url).json()] == ["admin", "none"]
         app = c.get(f"/api/instances/apps/{aplikasi.id}/").json()
-        assert (app["default_role"], app["admin_count"], app["override_count"]) == ("member", 1, 2)
+        assert (app["default_role"], app["role_counts"], app["override_count"]) == (
+            "member",
+            {"admin": 1, "none": 1},
+            2,
+        )
 
         # Cabut lewat God Mode (none) juga mematikan token yang sudah beredar.
         token = _masuk_dan_tukar(aplikasi, budi)
@@ -559,14 +563,19 @@ class TestGodModeApps:
 
 
 @pytest.mark.django_db
-def test_benih_enam_aplikasi_mati_dan_idempoten():
+def test_benih_aplikasi_mati_dan_idempoten():
     call_command("daftarkan_aplikasi_internal")
     call_command("daftarkan_aplikasi_internal")
     apps = AplikasiInternal.objects.all()
     assert sorted(a.slug for a in apps) == sorted(
-        ["yard-visualizer", "sap-material", "tera", "cipl-saipem", "sap-export", "inquiry"]
+        ["yard-visualizer", "sap-material", "tera", "cipl-saipem", "sap-export", "inquiry", "pm-asset"]
     )
     assert not any(a.aktif for a in apps)
-    assert {a.peran_bawaan for a in apps} == {"member"}
+    lama = [a for a in apps if a.slug != "pm-asset"]
+    assert {a.peran_bawaan for a in lama} == {"member"}
+    assert all(a.kunci_peran == ["admin", "member"] for a in lama)
     assert not AksesAplikasi.objects.exists()
     assert AplikasiInternal.objects.get(slug="yard-visualizer").base_url == "https://yard-planner.paradiseperkasa.com"
+    pm = AplikasiInternal.objects.get(slug="pm-asset")
+    assert (pm.kunci_peran, pm.peran_bawaan) == (["superadmin", "admin", "pic", "user"], "user")
+    assert pm.application.redirect_uris == "https://pm.paradiseperkasa.com/api/auth/callback"

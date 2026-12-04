@@ -14,6 +14,9 @@ import type {
   TInternalAppCreate,
   TInternalAppCreated,
   TInternalAppRole,
+  TInternalAppRoleDef,
+  TInternalAppRoleImport,
+  TInternalAppRoleImportReport,
   TInternalAppSecret,
   TInternalAppUpdate,
 } from "@plane/types";
@@ -56,6 +59,23 @@ export class InstanceAppsService extends APIService {
   /** Issues a new secret. The old one stops working at once. */
   async regenerateSecret(id: string): Promise<TInternalAppSecret> {
     return this.post(`/api/instances/apps/${id}/secret/`, {})
+      .then((r) => r?.data)
+      .catch(fail);
+  }
+
+  /**
+   * Replaces the role catalogue: add, relabel, reorder and delete in one call. Deleting a
+   * role that is the default or used by an override is refused with `{ error }`.
+   */
+  async replaceRoles(id: string, roles: TInternalAppRoleDef[]): Promise<TInternalApp> {
+    return this.put(`/api/instances/apps/${id}/roles/`, { roles })
+      .then((r) => r?.data)
+      .catch(fail);
+  }
+
+  /** CSV `email,role` import. Preview with `apply: false`, then send the same text with `apply: true`. */
+  async importRoles(id: string, payload: TInternalAppRoleImport): Promise<TInternalAppRoleImportReport> {
+    return this.post(`/api/instances/apps/${id}/access/import/`, payload)
       .then((r) => r?.data)
       .catch(fail);
   }

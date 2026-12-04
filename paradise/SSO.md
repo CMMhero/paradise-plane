@@ -1,10 +1,11 @@
 # Sign in with Space (SSO for internal apps)
 
 Space is an OpenID Connect provider for our internal apps (yard-visualizer,
-sap-material, tera, cipl-saipem, sap-export, inquiry). People sign in to an app
-with their Space account. Every active Space account is a member of each app by
-default; admins, and anyone who should be kept out, are set per app in Space God
-Mode. Each app stamps the Space user on its own history log.
+sap-material, tera, cipl-saipem, sap-export, inquiry, and pm-asset). People sign
+in to an app with their Space account. Each app has its own list of roles,
+defined in Space God Mode. Every active Space account gets the app's default
+role; anyone who needs a different role, or should be kept out, gets a per-app
+override. Each app stamps the Space user on its own history log.
 
 This page is for the developer wiring an app to Space, and for the admin who
 registers it.
@@ -44,7 +45,13 @@ Both the ID token and `/userinfo` carry:
 | `name`                    | Full name (falls back to the display name).                           |
 | `preferred_username`      | Space display name.                                                   |
 | `picture`                 | Avatar URL, only when the person has one.                             |
-| `role`                    | This app's role: `admin` or `member`.                                 |
+| `role`                    | This app's role: one of the app's own role keys (see below).          |
+
+The `role` value is a key from the app's role catalogue in God Mode, for
+example `admin` or `member` for the six original apps, or `superadmin`, `admin`,
+`pic` or `user` for pm-asset. Treat any value your app doesn't know as the
+lowest role it has, and never as a higher one: a role key can be added in God
+Mode before the app learns about it.
 
 Stamp history entries from these claims, for example:
 
@@ -78,23 +85,46 @@ Access lives in Space, not in the app. Space works out a person's role for an
 app like this:
 
 1. Space account deactivated, or app turned off: no access.
-2. The person has an override for this app in God Mode: that role (`admin`,
-   `member`, or no access).
-3. Otherwise the app's default role. It is `member` unless an admin set it to
-   no access.
+2. The person has an override for this app in God Mode: that role (one of the
+   app's keys, or no access).
+3. Otherwise the app's default role (one of the app's keys, or no access).
+4. A key that is not in the app's catalogue any more is never sent. The person
+   gets no access, and does not fall back to the default. God Mode refuses to
+   delete a role while it is in use, so this only happens if someone edits the
+   database by hand.
 
-So everyone who joins Space later can use the apps as a member with nobody
-doing anything, and deactivating someone's Space account shuts them out of
-every app at once.
+So everyone who joins Space later can use the apps with the default role with
+nobody doing anything, and deactivating someone's Space account shuts them out
+of every app at once.
+
+### Role catalogue
+
+Each app defines its own roles in God Mode: an ordered list of a **key** and a
+**label**, for example `superadmin` "Superadmin", `pic` "PIC". The key is what
+the app receives in the `role` claim. Rules:
+
+- Keys are 1 to 32 characters: lowercase letters, digits, `_` and `-`, starting
+  with a letter. They are unique per app.
+- `none` is reserved. It is the built-in "No access" and is never a role key.
+- A key can't be renamed once saved, because apps check it. The label can
+  change any time.
+- A role can't be deleted while it is the app's default role or anyone has it
+  as an override. God Mode says which and how many people.
+- The order is only for display. Put the most powerful role first.
+
+Apps registered before 2.19.0 have two roles, `admin` "Admin" and `member`
+"Member", so the claims they receive did not change.
 
 Space checks this every time a token is issued or used: at the authorize
 screen, at the code exchange, at every refresh and at every `/userinfo` call.
 
 - Access tokens and ID tokens live **1 hour**. A role change reaches the app on
   the next refresh, so within an hour.
-- Setting someone to no access in God Mode (or switching the app's default to
-  no access) also deletes the live tokens of everyone who lost access, so
-  `/userinfo` and refresh fail at once.
+- Changing someone's role in God Mode, setting them to no access, or changing
+  the app's default role also deletes the live tokens of everyone whose role
+  changed, so `/userinfo` and refresh fail at once. The app drops its session,
+  signs the person in again (silently, while Space is signed in) and gets the
+  new role. People whose role did not change keep their tokens.
 - Turning an app off in God Mode deletes every live token of that app.
 - Refresh tokens rotate on each use and die 7 days after the last access token.
   Replaying an old refresh token revokes the whole chain.
@@ -192,26 +222,78 @@ expired or was replayed): end the app session.
 God Mode > Sign-in & access > Apps (`/god-mode/access/apps/`).
 
 1. **Register app**: name, slug, base URL, redirect URIs (exact match, `https`
-   only), post-logout URIs, default role (member or no access), active. The client id and client secret show once.
-   Copy the secret into the app's server config right away; Space only keeps a
-   hash.
-2. **People**: the list shows only overrides (admins first, then people with no
-   access, then explicit members), not every Space account. Search a member to
-   **Make admin**, **Remove access**, or **Reset to default**. Removing access
-   ends their app tokens at once.
-3. **Regenerate secret** if the secret leaks or is lost. The old one stops
+   only), post-logout URIs, default role, active. A new app starts with the
+   roles Admin and Member. The client id and client secret show once. Copy the
+   secret into the app's server config right away; Space only keeps a hash.
+2. **Roles**: add, relabel, reorder and delete the app's roles. New rows take a
+   key; saved keys are read-only. Saving replaces the whole list in one go
+   (`PUT /api/instances/apps/<id>/roles/` with `{"roles": [{"key", "label"}]}`).
+3. **Access**: pick the default role (any role, or No access). The list shows
+   only overrides, grouped by role in catalogue order with No access last, not
+   every Space account. Search a member to **Set role**, **Remove access** or
+   **Reset to default**.
+4. **Import CSV** (in Access): set many overrides at once, see below.
+5. **Regenerate secret** if the secret leaks or is lost. The old one stops
    working immediately, so update the app at the same time.
 
 An app cannot be turned on without at least one redirect URI. Every change
-(app created or edited, default role changed, secret regenerated, override
-added, changed or reset)
-appears in Logs > Audit log.
+(app created or edited, roles changed, default role changed, secret
+regenerated, override added, changed or reset, CSV import) appears in Logs >
+Audit log.
 
-The six apps are pre-registered as **inactive**, default role `member`, no
-overrides, by
+### Importing roles from CSV
+
+God Mode > Apps > Access > **Import CSV** takes a file or pasted text with one
+person per line:
+
+```csv
+email,role
+budi@paradiseperkasa.com,superadmin
+sari@paradiseperkasa.com;PIC
+```
+
+- The header line is optional. Commas or semicolons both work (picked from the
+  first line). Spaces around values are ignored.
+- Emails match active Space accounts, ignoring case. Roles match the app's keys
+  (not labels), ignoring case. `none` sets No access.
+- **Preview** first. It shows who changes from what to what, how many already
+  have that role, and lists unknown emails (no active account), unknown roles,
+  emails listed twice (the last line wins) and broken lines. Nothing is written
+  until you click **Apply**.
+- Apply recomputes the preview against current data and writes each change
+  through the same path as the Set role button: one audit entry per person
+  (marked "CSV import"), plus one summary entry. Changed people lose their live
+  tokens like any other role change.
+- A line that asks for the role the person already has writes nothing, even
+  when that role comes from the default. Rerunning the same file changes
+  nothing.
+
+The API behind it is `POST /api/instances/apps/<id>/access/import/` with
+`{"csv": "<text>", "apply": false}` for the preview and `"apply": true` to
+write. The file can be at most 1 MB and 5000 rows.
+
+### Pre-registered apps
+
+The six original apps are registered **inactive**, default role `member`, roles
+Admin and Member, no overrides, by
 `python manage.py daftarkan_aplikasi_internal` (safe to rerun; existing apps are
 left alone). Their secrets are never printed: regenerate one in God Mode when
 wiring the app.
+
+**pm-asset** (PM Asset, `https://pm.paradiseperkasa.com`) is registered by
+migration `0194_aplikasi_pm_asset` (and by the same command), so deploying
+2.19.0 is enough. It comes in **inactive** with:
+
+| Setting         | Value                                              |
+| --------------- | -------------------------------------------------- |
+| Roles, in order | `superadmin`, `admin`, `pic` "PIC", `user`         |
+| Default role    | `user`                                             |
+| Redirect URI    | `https://pm.paradiseperkasa.com/api/auth/callback` |
+| Post-logout URI | `https://pm.paradiseperkasa.com/`                  |
+
+Its secret is random and never shown. To switch it on: import the roles from
+CSV, click **Regenerate secret** and put the secret in the app's config, then
+turn the app on in **Edit**.
 
 ## Operator setup
 

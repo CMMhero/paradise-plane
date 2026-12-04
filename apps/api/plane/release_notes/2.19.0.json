@@ -1,0 +1,22 @@
+{
+  "version": "2.19.0",
+  "date": "2026-12-04",
+  "entries": [
+    {
+      "type": "Added",
+      "text": "Each internal app that signs in with Space now has its own roles, such as Superadmin, PIC or Supervisor. Admins define them per app in God Mode and give people any of them."
+    },
+    {
+      "type": "Added",
+      "text": "Admins can set app roles for many people at once by importing a CSV of emails and roles, with a preview before anything changes."
+    },
+    {
+      "type": "Added",
+      "text": "PM Asset, for building maintenance and assets, can now sign in with your Space account once it is switched on."
+    },
+    {
+      "type": "Changed",
+      "text": "When your role in an app changes, the app picks up the new role right away instead of within the hour."
+    }
+  ]
+}

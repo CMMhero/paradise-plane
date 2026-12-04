@@ -13,17 +13,33 @@ tempat lain; panggil `peran_efektif`.
 from django.db import transaction
 from oauth2_provider.models import get_access_token_model, get_id_token_model, get_refresh_token_model
 
-from plane.db.models import AksesAplikasi, AplikasiInternal, PeranAplikasi
+from plane.db.models import TANPA_AKSES, AksesAplikasi, AplikasiInternal
+
+
+def peran_dari(aplikasi: AplikasiInternal, pengecualian: str | None) -> str | None:
+    """Kunci peran yang berlaku dari pengecualian (None = tidak ada baris) dan bawaan.
+
+    Hanya kunci yang ADA di katalog aplikasi saat ini yang pernah keluar. Kunci
+    yang sudah hilang dari katalog (data lama, suntingan langsung ke DB) gagal
+    tertutup: None, bukan jatuh ke peran bawaan. Pengecualian yang menunjuk
+    kunci hilang juga tidak jatuh ke bawaan, karena orang itu sengaja dibedakan
+    dari bawaan. God Mode menolak menghapus kunci yang masih dipakai, jadi
+    keadaan ini hanya muncul dari luar jalur resmi.
+    """
+    peran = pengecualian if pengecualian is not None else aplikasi.peran_bawaan
+    if peran == TANPA_AKSES or peran not in aplikasi.kunci_peran:
+        return None
+    return peran
 
 
 def peran_efektif(user, application) -> str | None:
-    """Peran orang ini di aplikasi ini (`admin` / `member`), atau None = tidak boleh masuk.
+    """Peran orang ini di aplikasi ini (salah satu kunci katalognya), atau None = tidak boleh masuk.
 
     Urutannya: akun nonaktif atau aplikasi mati/tidak terdaftar -> None. Selain
     itu pengecualian per orang (`AksesAplikasi`) kalau ada, kalau tidak peran
-    bawaan aplikasi. Peran `none` -> None. Akun baru otomatis ikut peran bawaan
-    tanpa ada yang perlu menulis baris; menonaktifkan akun Space memutus semua
-    aplikasi karena syarat pertama.
+    bawaan aplikasi (`peran_dari`). Peran `none` atau kunci di luar katalog ->
+    None. Akun baru otomatis ikut peran bawaan tanpa ada yang perlu menulis
+    baris; menonaktifkan akun Space memutus semua aplikasi karena syarat pertama.
     """
     if user is None or application is None:
         return None
@@ -32,11 +48,8 @@ def peran_efektif(user, application) -> str | None:
     aplikasi = AplikasiInternal.objects.filter(application=application, aktif=True).first()
     if aplikasi is None:
         return None
-    peran = (
-        AksesAplikasi.objects.filter(user=user, aplikasi=aplikasi).values_list("peran", flat=True).first()
-        or aplikasi.peran_bawaan
-    )
-    return None if peran == PeranAplikasi.NONE else peran
+    pengecualian = AksesAplikasi.objects.filter(user=user, aplikasi=aplikasi).values_list("peran", flat=True).first()
+    return peran_dari(aplikasi, pengecualian)
 
 
 def cabut_token(application, user=None, kecuali_user_ids=()) -> None:

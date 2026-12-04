@@ -9,23 +9,38 @@
   `client_secret` SEKALI; sesudah itu tidak pernah lagi.
 - GET/PATCH apps/<id>/ : lihat dan ubah (nama, slug, base URL, URI, aktif).
 - POST apps/<id>/secret/ : rahasia baru, juga hanya sekali tampil.
+- PUT apps/<id>/roles/ : katalog peran aplikasi (urutan, kunci, label).
+  PUT mengganti seluruh daftar; menghapus kunci yang masih jadi peran bawaan
+  atau dipakai pengecualian ditolak dengan jumlah orangnya.
 - GET/POST apps/<id>/access/ dan PATCH/DELETE apps/<id>/access/<akses_id>/ :
-  pengecualian per orang (admin / member / none). Tanpa baris, orang itu ikut
-  `default_role` aplikasi. POST = buat atau ubah; DELETE = kembali ke bawaan.
+  pengecualian per orang (salah satu kunci katalog, atau none). Tanpa baris,
+  orang itu ikut `default_role` aplikasi. POST = buat atau ubah; DELETE =
+  kembali ke bawaan.
+- POST apps/<id>/access/import/ : CSV `email,role`. `apply=false` = pratinjau,
+  `apply=true` = tulis lewat jalur yang sama dengan POST access.
 
 Setiap perubahan meninggalkan satu entri di Logs > Audit log (`catat_godmode`).
 """
 
 from auditlog.models import LogEntry
 from django.core.exceptions import ValidationError
-from django.db.models import Case, IntegerField, Value, When
+from django.db import transaction
+from django.db.models import Case, Count, IntegerField, Value, When
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.response import Response
 
 from plane.authentication.oidc import registri
-from plane.authentication.oidc.akses import cabut_token
-from plane.db.models import AksesAplikasi, AplikasiInternal, Departemen, PeranAplikasi, User
+from plane.authentication.oidc import impor_peran
+from plane.authentication.oidc.akses import cabut_token, peran_dari
+from plane.authentication.oidc.peran import (
+    baca_katalog,
+    ganti_katalog,
+    peran_sah,
+    pesan_peran_salah,
+    ringkas_perubahan,
+)
+from plane.db.models import TANPA_AKSES, AksesAplikasi, AplikasiInternal, Departemen, User
 from plane.license.api.views.base import BaseAPIView
 from plane.license.api.views.member import _workspace_utama
 from plane.license.audit_godmode import catat_godmode
@@ -38,7 +53,7 @@ def _galat(err: ValidationError) -> Response:
 
 def _app_json(a: AplikasiInternal) -> dict:
     data = registri.data_dari(a)
-    peran = list(a.akses.values_list("peran", flat=True))
+    jumlah = dict(a.akses.values("peran").annotate(n=Count("id")).values_list("peran", "n"))
     return {
         "id": str(a.id),
         "slug": a.slug,
@@ -51,8 +66,10 @@ def _app_json(a: AplikasiInternal) -> dict:
         "is_active": a.aktif,
         "client_id": a.application.client_id,
         "default_role": a.peran_bawaan,
-        "admin_count": peran.count(PeranAplikasi.ADMIN),
-        "override_count": len(peran),
+        "roles": list(a.daftar_peran or []),
+        # Pengecualian per kunci peran (termasuk "none").
+        "role_counts": jumlah,
+        "override_count": sum(jumlah.values()),
         "created_at": a.created_at,
         "updated_at": a.updated_at,
     }
@@ -68,6 +85,7 @@ def _ringkas(data: registri.DataAplikasi) -> dict:
         "post_logout_redirect_uris": list(data.post_logout_redirect_uris),
         "is_active": data.aktif,
         "default_role": data.peran_bawaan,
+        "roles": data.katalog,
     }
 
 
@@ -179,27 +197,26 @@ class InstanceAppSecretEndpoint(BaseAPIView):
         return Response({"client_secret": rahasia})
 
 
-URUTAN_PERAN = Case(
-    When(peran=PeranAplikasi.ADMIN, then=Value(0)),
-    When(peran=PeranAplikasi.NONE, then=Value(1)),
-    default=Value(2),
-    output_field=IntegerField(),
-)
+def _urutan_peran(a: AplikasiInternal):
+    """Urutan katalog, lalu kunci di luar katalog, lalu tanpa akses paling bawah."""
+    return Case(
+        *[When(peran=k, then=Value(i)) for i, k in enumerate(a.kunci_peran)],
+        When(peran=TANPA_AKSES, then=Value(len(a.kunci_peran) + 1)),
+        default=Value(len(a.kunci_peran)),
+        output_field=IntegerField(),
+    )
 
 
-def _peran(nilai):
-    return nilai if nilai in PeranAplikasi.values else None
+def _peran(a: AplikasiInternal, nilai):
+    nilai = str(nilai or "").strip().lower()
+    return nilai if peran_sah(a, nilai) else None
 
 
-def _salah_peran() -> Response:
-    return Response({"error": "Role must be admin, member or none."}, status=status.HTTP_400_BAD_REQUEST)
+def _salah_peran(a: AplikasiInternal) -> Response:
+    return Response({"error": pesan_peran_salah(a)}, status=status.HTTP_400_BAD_REQUEST)
 
 
-def _bisa_masuk(peran: str | None, a: AplikasiInternal) -> bool:
-    return (peran or a.peran_bawaan) != PeranAplikasi.NONE
-
-
-def _catat(request, a, user, row_id, lama, baru, aksi):
+def _catat(request, a, user, row_id, lama, baru, aksi, sumber=""):
     ket = {None: "default"}
     catat_godmode(
         request,
@@ -208,25 +225,57 @@ def _catat(request, a, user, row_id, lama, baru, aksi):
         action=aksi,
         changes={"role": [lama, baru]},
         object_pk=str(row_id),
-        detail=f"{user.email} on {a.slug}: {ket.get(lama, lama)} -> {ket.get(baru, baru)}",
+        detail=f"{user.email} on {a.slug}: {ket.get(lama, lama)} -> {ket.get(baru, baru)}{sumber}",
         extra={"slug": a.slug, "user_id": str(user.id)},
     )
 
 
-def _setel(request, a: AplikasiInternal, user, peran: str) -> tuple[AksesAplikasi, bool]:
-    """Buat atau ubah pengecualian satu orang; diaudit; token dicabut kalau aksesnya hilang."""
-    row = AksesAplikasi.objects.filter(user=user, aplikasi=a).first()
-    lama = row.peran if row else None
-    if row is None:
-        row = AksesAplikasi.objects.create(user=user, aplikasi=a, peran=peran, created_by=request.user)
-        _catat(request, a, user, row.id, None, peran, LogEntry.Action.CREATE)
-    elif lama != peran:
-        row.peran, row.updated_by = peran, request.user
-        row.save()
-        _catat(request, a, user, row.id, lama, peran, LogEntry.Action.UPDATE)
-    if _bisa_masuk(lama, a) and not _bisa_masuk(peran, a):
-        cabut_token(a.application, user=user)
+def _setel(request, a: AplikasiInternal, user, peran: str, sumber: str = "") -> tuple[AksesAplikasi, bool]:
+    """Buat atau ubah pengecualian satu orang; diaudit; token dicabut kalau peran efektifnya berubah.
+
+    Baris aplikasi dikunci dan kuncinya dicek ulang supaya tidak menulis kunci
+    yang baru saja dihapus dari katalog. ValidationError kalau kunci tidak sah.
+    """
+    with transaction.atomic():
+        a = AplikasiInternal.objects.select_for_update().select_related("application").get(pk=a.pk)
+        if not peran_sah(a, peran):
+            raise ValidationError(pesan_peran_salah(a))
+        row = AksesAplikasi.objects.filter(user=user, aplikasi=a).first()
+        lama = row.peran if row else None
+        if row is None:
+            row = AksesAplikasi.objects.create(user=user, aplikasi=a, peran=peran, created_by=request.user)
+            _catat(request, a, user, row.id, None, peran, LogEntry.Action.CREATE, sumber)
+        elif lama != peran:
+            row.peran, row.updated_by = peran, request.user
+            row.save()
+            _catat(request, a, user, row.id, lama, peran, LogEntry.Action.UPDATE, sumber)
+        if peran_dari(a, lama) != peran_dari(a, peran):
+            # Kehilangan akses atau berganti peran: token yang beredar dihapus,
+            # jadi aplikasi membaca peran baru saat orang itu masuk lagi.
+            cabut_token(a.application, user=user)
     return row, lama is None
+
+
+class InstanceAppRolesEndpoint(BaseAPIView):
+    def put(self, request, pk):
+        a = _ambil_app(pk)
+        if a is None:
+            return _tidak_ada()
+        try:
+            lama, baru = ganti_katalog(a, baca_katalog(request.data.get("roles")), oleh=request.user)
+        except ValidationError as err:
+            return _galat(err)
+        if lama != baru:
+            catat_godmode(
+                request,
+                kind="internal_app",
+                label=f"App: {a.nama}",
+                changes={"roles": [lama, baru]},
+                object_pk=str(a.id),
+                detail=f"Changed the roles of {a.slug}: {ringkas_perubahan(lama, baru)}",
+                extra={"slug": a.slug},
+            )
+        return Response(_app_json(_ambil_app(pk)))
 
 
 class InstanceAppAccessEndpoint(BaseAPIView):
@@ -236,7 +285,7 @@ class InstanceAppAccessEndpoint(BaseAPIView):
             return _tidak_ada()
         rows = list(
             a.akses.select_related("user", "user__avatar_asset").order_by(
-                URUTAN_PERAN, "user__first_name", "user__email"
+                _urutan_peran(a), "user__first_name", "user__email"
             )
         )
         dep = _departemen([r.user_id for r in rows])
@@ -246,9 +295,9 @@ class InstanceAppAccessEndpoint(BaseAPIView):
         a = _ambil_app(pk)
         if a is None:
             return _tidak_ada()
-        peran = _peran(request.data.get("role"))
+        peran = _peran(a, request.data.get("role"))
         if peran is None:
-            return _salah_peran()
+            return _salah_peran(a)
         user = User.objects.filter(pk=request.data.get("user_id"), is_bot=False).first()
         if user is None:
             return Response({"error": "Unknown person."}, status=status.HTTP_400_BAD_REQUEST)
@@ -257,7 +306,10 @@ class InstanceAppAccessEndpoint(BaseAPIView):
                 {"error": "This account is deactivated, so it has no access to any app."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        row, baru = _setel(request, a, user, peran)
+        try:
+            row, baru = _setel(request, a, user, peran)
+        except ValidationError as err:
+            return _galat(err)
         return Response(
             _akses_json(row, _departemen([user.id])),
             status=status.HTTP_201_CREATED if baru else status.HTTP_200_OK,
@@ -271,10 +323,13 @@ class InstanceAppAccessEndpoint(BaseAPIView):
         )
         if row is None:
             return Response({"error": "Override not found."}, status=status.HTTP_404_NOT_FOUND)
-        peran = _peran(request.data.get("role"))
+        peran = _peran(row.aplikasi, request.data.get("role"))
         if peran is None:
-            return _salah_peran()
-        row, _ = _setel(request, row.aplikasi, row.user, peran)
+            return _salah_peran(row.aplikasi)
+        try:
+            row, _ = _setel(request, row.aplikasi, row.user, peran)
+        except ValidationError as err:
+            return _galat(err)
         return Response(_akses_json(row, _departemen([row.user_id])))
 
     def delete(self, request, pk, akses_id):
@@ -289,6 +344,38 @@ class InstanceAppAccessEndpoint(BaseAPIView):
         a, user, lama = row.aplikasi, row.user, row.peran
         _catat(request, a, user, row.id, lama, None, LogEntry.Action.DELETE)
         row.delete()
-        if _bisa_masuk(lama, a) and not _bisa_masuk(None, a):
+        if peran_dari(a, lama) != peran_dari(a, None):
             cabut_token(a.application, user=user)
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class InstanceAppAccessImportEndpoint(BaseAPIView):
+    """CSV `email,role` -> pengecualian. Pratinjau dulu (`apply` false), lalu konfirmasi."""
+
+    def post(self, request, pk):
+        a = _ambil_app(pk)
+        if a is None:
+            return _tidak_ada()
+        terapkan = request.data.get("apply") is True
+        try:
+            rencana = impor_peran.rencanakan(a, request.data.get("csv"))
+            if terapkan and rencana.ubah:
+                with transaction.atomic():
+                    for user, _lama, peran in rencana.ubah:
+                        _setel(request, a, user, peran, sumber=" (CSV import)")
+                    catat_godmode(
+                        request,
+                        kind="internal_app",
+                        label=f"App: {a.nama}",
+                        changes={"role_import": [None, {"set": len(rencana.ubah), "unchanged": rencana.tetap}]},
+                        object_pk=str(a.id),
+                        detail=(
+                            f"Imported roles for {a.slug} from CSV: {len(rencana.ubah)} set, "
+                            f"{rencana.tetap} unchanged, {len(rencana.email_asing)} unknown emails, "
+                            f"{len(rencana.peran_asing)} unknown roles"
+                        ),
+                        extra={"slug": a.slug},
+                    )
+        except ValidationError as err:
+            return _galat(err)
+        return Response(impor_peran.laporan(a, rencana, terapkan))

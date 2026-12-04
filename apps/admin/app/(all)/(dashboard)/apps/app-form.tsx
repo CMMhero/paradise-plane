@@ -10,12 +10,13 @@ import { useState } from "react";
 import { Button } from "@plane/propel/button";
 import { setToast, TOAST_TYPE } from "@plane/propel/toast";
 import { InstanceAppsService } from "@plane/services";
-import type { TInternalApp, TInternalAppCreate, TInternalAppCreated, TInternalAppDefaultRole } from "@plane/types";
+import type { TInternalApp, TInternalAppCreate, TInternalAppCreated, TInternalAppRole } from "@plane/types";
 import { CustomSelect, Input, ToggleSwitch } from "@plane/ui";
 // local
 import { useGodmodeStrings } from "@/app/i18n/godmode";
 import { EModalWidth, Field, ParadiseModal } from "@/components/common/paradise-ui";
 import { CopyButton } from "./copy-button";
+import { roleChoices, roleLabel, STARTER_ROLES } from "./roles";
 
 const appsService = new InstanceAppsService();
 
@@ -36,7 +37,7 @@ type TForm = {
   redirect: string;
   logout: string;
   is_active: boolean;
-  default_role: TInternalAppDefaultRole;
+  default_role: TInternalAppRole;
 };
 
 const fromApp = (app: TInternalApp | null): TForm => ({
@@ -65,6 +66,8 @@ export function AppForm({ app, onClose, onSaved }: TProps) {
   const [form, setForm] = useState<TForm>(() => fromApp(app));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // A new app starts with Admin + Member; roles are edited afterwards on the Roles screen.
+  const roles = app?.roles ?? STARTER_ROLES;
   const set = <K extends keyof TForm>(key: K, value: TForm[K]) => setForm((f) => ({ ...f, [key]: value }));
 
   const validate = (): string | null => {
@@ -174,12 +177,15 @@ export function AppForm({ app, onClose, onSaved }: TProps) {
         <Field label={a.field_default_role} hint={a.default_role_hint}>
           <CustomSelect
             value={form.default_role}
-            label={form.default_role === "member" ? a.default_member : a.default_none}
-            onChange={(v: TInternalAppDefaultRole) => set("default_role", v)}
+            label={roleLabel(roles, form.default_role, a.default_none)}
+            onChange={(v: TInternalAppRole) => set("default_role", v)}
             buttonClassName="min-w-40"
           >
-            <CustomSelect.Option value="member">{a.default_member}</CustomSelect.Option>
-            <CustomSelect.Option value="none">{a.default_none}</CustomSelect.Option>
+            {roleChoices({ roles }, a.default_none).map((r) => (
+              <CustomSelect.Option key={r.key} value={r.key}>
+                {r.label}
+              </CustomSelect.Option>
+            ))}
           </CustomSelect>
         </Field>
         <div className="flex items-start justify-between gap-4">
