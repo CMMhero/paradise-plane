@@ -280,6 +280,40 @@ class TestOIDC:
         kode = c.get(c.get(next_path)["Location"])
         assert kode.status_code == 302 and kode["Location"].startswith(f"{REDIRECT}?code=")
 
+    def test_prompt_none_tamu_kembali_dengan_login_required(self, aplikasi):
+        r = _authorize(Client(), aplikasi, _pkce()[1], prompt="none")
+        assert r.status_code == 302
+        loc = urlparse(r["Location"])
+        assert f"{loc.scheme}://{loc.netloc}{loc.path}" == REDIRECT
+        assert parse_qs(loc.query) == {"error": ["login_required"], "state": ["s-123"]}
+
+    def test_prompt_none_redirect_asing_tidak_dialihkan(self, aplikasi):
+        r = _authorize(Client(), aplikasi, _pkce()[1], prompt="none", redirect_uri="https://jahat.test/cb")
+        assert r.status_code == 400
+        assert "jahat.test" not in r.get("Location", "")
+        asing = {"client_id": "tidak-ada", "redirect_uri": REDIRECT, "prompt": "none"}
+        r = Client().get("/auth/oidc/authorize/", asing)
+        assert r.status_code == 400
+
+    def test_prompt_none_sudah_masuk_mendapat_kode(self, aplikasi, budi):
+        c = Client()
+        c.force_login(budi)
+        r = _authorize(c, aplikasi, _pkce()[1], prompt="none")
+        assert r.status_code == 302
+        assert "prompt" not in r["Location"]
+        r = c.get(r["Location"])
+        assert r.status_code == 302
+        q = parse_qs(urlparse(r["Location"]).query)
+        assert r["Location"].startswith(REDIRECT) and "code" in q and q["state"] == ["s-123"]
+
+    def test_prompt_none_tanpa_akses_kembali_dengan_access_denied(self, aplikasi, budi):
+        AplikasiInternal.objects.filter(pk=aplikasi.pk).update(aktif=False)
+        c = Client()
+        c.force_login(budi)
+        r = _authorize(c, aplikasi, _pkce()[1], prompt="none")
+        assert r.status_code == 302
+        assert parse_qs(urlparse(r["Location"]).query) == {"error": ["access_denied"], "state": ["s-123"]}
+
     def test_pengecualian_none_ditolak_di_authorize(self, aplikasi, budi):
         AksesAplikasi.objects.create(user=budi, aplikasi=aplikasi, peran="none")
         c = Client()
