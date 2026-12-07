@@ -28,6 +28,7 @@ import type { TPersetujuanPenugasan } from "@/services/persetujuan.service";
 // local imports
 import { ApprovalDecisionButtons, usePutuskanPersetujuan } from "./approval-actions";
 import { ApprovalStatusChip } from "./approval-card-badge";
+import { ApprovalCreator } from "./approval-creator";
 
 type TStatusBarisProps = { baris: TPersetujuanPenugasan };
 
@@ -117,6 +118,7 @@ export const ApprovalQueueRow = observer(function ApprovalQueueRow(props: TAppro
               </Tooltip>
             )}
             <StatusBaris baris={baris} />
+            <ApprovalCreator userId={baris.tugas.created_by} className="hidden max-w-48 xl:flex" />
             <Tooltip
               tooltipContent={t("issue.approval.queue.row_submitted", {
                 name: namaPemohon,

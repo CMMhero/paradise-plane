@@ -12,6 +12,8 @@ import { useTranslation } from "@plane/i18n";
 import { Button } from "@plane/propel/button";
 import { TOAST_TYPE, setToast } from "@plane/propel/toast";
 import { cn, generateWorkItemLink, renderFormattedDate } from "@plane/utils";
+// components
+import { ApprovalCreator } from "@/components/issues/approval-creator";
 // hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 // services
@@ -111,6 +113,7 @@ export const AttentionCard = observer(function AttentionCard(props: TCardProps) 
         )}
       </div>
       {alasan && <p className="text-12 text-secondary">{alasan}</p>}
+      {groupKey === "decide" && <ApprovalCreator userId={item.created_by} />}
       {groupKey === "mentioned" && item.snippet && (
         <p className="line-clamp-2 rounded-card bg-layer-2 px-2 py-1 text-12 text-secondary">{item.snippet}</p>
       )}

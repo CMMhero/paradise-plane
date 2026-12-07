@@ -228,6 +228,7 @@ def _serial(baris, peran, boleh_memutuskan, penyetuju=None):
             # setujui (Done) / tolak (In Progress), supaya papan memindahkan kartu
             # tanpa muat ulang (KEP-55).
             "state_id": str(baris.issue.state_id) if baris.issue_id and baris.issue.state_id else None,
+            "created_by": str(baris.issue.created_by_id) if baris.issue_id and baris.issue.created_by_id else None,
         },
         "pemohon": {
             "id": str(baris.pemohon_id),
