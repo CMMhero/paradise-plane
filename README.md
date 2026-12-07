@@ -25,6 +25,13 @@ row, then the table downloads as Excel. It reads labels, modules and parent
 items when they exist, and the title, description and comments when they don't.
 The Anthropic key goes in God Mode > Integrations > Artificial intelligence.
 
+**Create with AI.** The "Create with AI" button in the project work items header
+and in the new work item dialog takes a request or a pasted list and proposes up
+to 25 work items with state, priority, labels, assignees, dates, modules, parent
+and estimate filled in where it can. Every proposal is editable before you save
+it as a draft or create it. The AI only suggests people you are allowed to
+assign, and creation goes through the normal rules and approvals.
+
 **Time tracking.** People log hours directly on the work item. Everyone can
 delete only their own entries, and project admins can see all of them.
 

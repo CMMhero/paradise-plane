@@ -244,7 +244,7 @@ export function KotakTulis({
             aria-controls={idDaftarAktif}
             aria-autocomplete="list"
             aria-activedescendant={idOpsiAktif}
-            className="block min-h-9 w-full resize-none rounded-field border border-subtle bg-transparent px-3 py-2 text-13 text-primary outline-none placeholder:text-placeholder focus:border-accent-strong"
+            className="block min-h-9 w-full resize-none rounded-overlay border border-subtle bg-layer-1 px-3.5 py-2 text-13 text-primary outline-none placeholder:text-placeholder focus:border-accent-strong"
           />
         </div>
         <IconButton

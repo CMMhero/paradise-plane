@@ -27,6 +27,8 @@ import {
   getTabIndex,
 } from "@plane/utils";
 // components
+import { AIWorkItemsButton, AIWorkItemsModal } from "@/components/issues/ai-work-items";
+import { getCurrentForAI } from "@/components/issues/ai-work-items/helpers";
 import {
   BerkasTertunda,
   IssueDefaultProperties,
@@ -111,6 +113,7 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
   // states
   const [gptAssistantModal, setGptAssistantModal] = useState(false);
   const [isMoving, setIsMoving] = useState<boolean>(false);
+  const [isAIModalOpen, setIsAIModalOpen] = useState(false);
 
   // refs
   const editorRef = useRef<EditorRefApi>(null);
@@ -423,6 +426,9 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
                       renderChevron
                     />
                   )}
+                  {projectId && !data?.id && !data?.sourceIssueId && !isDraft && (
+                    <AIWorkItemsButton size="sm" onClick={() => setIsAIModalOpen(true)} />
+                  )}
                   {projectId && !data?.id && !data?.sourceIssueId && (
                     <WorkItemTemplateSelect
                       projectId={projectId}
@@ -604,6 +610,16 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
             </div>
           </form>
         </div>
+        {/* Di luar <form>: tempel/seret berkas dan submit formulir tidak menjalar ke modal AI. */}
+        {projectId && !data?.id && (
+          <AIWorkItemsModal
+            isOpen={isAIModalOpen}
+            onClose={() => setIsAIModalOpen(false)}
+            projectId={projectId}
+            current={isAIModalOpen ? getCurrentForAI(getValues()) : undefined}
+            onFinished={onClose}
+          />
+        )}
         {shouldRenderDuplicateModal && (
           <div
             ref={modalContainerRef}

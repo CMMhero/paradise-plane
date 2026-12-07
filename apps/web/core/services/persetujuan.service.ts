@@ -37,6 +37,8 @@ export type TPersetujuanPenugasan = {
      * mengirimnya, jadi `undefined` = ambil ulang tugasnya.
      */
     state_id?: string | null;
+    /** Id pembuat tugas. Server lama tidak mengirimnya. */
+    created_by?: string | null;
   };
   pemohon: {
     id: string;
@@ -80,6 +82,8 @@ type TBarisAntreanDasar = {
     state: { id: string; name: string; group: TStateGroups | "triage"; color: string } | null;
     assignee_ids: string[];
     target_date: string | null;
+    /** Id pembuat tugas. */
+    created_by: string | null;
   };
   pemohon: { id: string; nama: string | null } | null;
   diminta_pada: string;

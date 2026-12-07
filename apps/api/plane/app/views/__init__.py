@@ -211,6 +211,7 @@ from .search.base import GlobalSearchEndpoint, SearchEndpoint
 from .search.issue import IssueSearchEndpoint
 
 
+from .external.ai_work_items import AIWorkItemsEndpoint
 from .external.base import (
     GPTIntegrationEndpoint,
     UnsplashEndpoint,

@@ -85,6 +85,8 @@ export type TDaftarPenulisKanal = {
 export type TPercakapan = TRuang & {
   isi: string;
   dari_saya: boolean;
+  /** Pengirim pesan terakhir; kosong untuk pesan sistem atau ruang tanpa pesan. */
+  pengirim?: string | null;
   created_at: string;
 };
 

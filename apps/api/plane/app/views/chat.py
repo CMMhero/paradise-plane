@@ -454,6 +454,8 @@ class ChatConversationsEndpoint(BaseAPIView):
             baris = _bentuk_ruang(ruang, request.user.id, belum.get(ruang.id, 0), boleh_tulis=hak_tulis(ruang))
             baris["isi"] = samarkan(pesan.isi, pesan.muatan, request.user.id, boleh=privat)[0] if pesan else ""
             baris["dari_saya"] = bool(pesan and pesan.pengirim_id == request.user.id)
+            # Pengirim pesan terakhir, untuk awalan "Nama:" di pratinjau kanal.
+            baris["pengirim"] = str(pesan.pengirim_id) if pesan and pesan.pengirim_id else None
             baris["created_at"] = pesan.created_at if pesan else ruang.created_at
             hasil.append(baris)
 

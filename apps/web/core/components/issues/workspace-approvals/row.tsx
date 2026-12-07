@@ -24,6 +24,7 @@ import { renderFormattedDate } from "@plane/utils";
 // components
 import { ListItem } from "@/components/core/list";
 import { ButtonAvatars } from "@/components/dropdowns/member/avatar";
+import { ApprovalCreator } from "../approval-creator";
 // hooks
 import { usePlatformOS } from "@/hooks/use-platform-os";
 // services
@@ -187,6 +188,7 @@ export const WorkspaceApprovalRow = observer(function WorkspaceApprovalRow(props
                 {t("persetujuan_p29.due", { date: renderFormattedDate(tugas.target_date) ?? "-" })}
               </span>
             )}
+            <ApprovalCreator userId={tugas.created_by} className="hidden max-w-48 xl:flex" />
             {tugas.assignee_ids.length > 0 && <ButtonAvatars showTooltip={false} userIds={tugas.assignee_ids} />}
             <span className="hidden max-w-56 truncate text-12 text-tertiary lg:inline" title={diminta}>
               {diminta}

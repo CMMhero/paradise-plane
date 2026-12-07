@@ -13,7 +13,7 @@ export default function GlobalIssuesLayout() {
   return (
     <>
       <AppHeader header={<GlobalIssuesHeader />} mobileHeader={<WorkspaceViewsMobileHeader />} />
-      <ContentWrapper>
+      <ContentWrapper className="overflow-clip">
         <Outlet />
       </ContentWrapper>
     </>

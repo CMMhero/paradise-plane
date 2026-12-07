@@ -14,7 +14,7 @@ export default function ProjectArchiveIssuesLayout() {
   return (
     <>
       <AppHeader header={<ProjectArchivesHeader activeTab="issues" />} />
-      <ContentWrapper>
+      <ContentWrapper className="overflow-clip">
         <Outlet />
       </ContentWrapper>
     </>

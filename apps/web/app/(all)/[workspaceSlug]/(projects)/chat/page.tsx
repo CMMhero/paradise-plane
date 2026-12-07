@@ -15,12 +15,9 @@ import {
   Settings2,
   Upload,
   Pencil,
-  Search,
   X,
   Hash,
   Lock,
-  Plus,
-  Compass,
   Phone,
   Video,
   ArrowDown,
@@ -32,10 +29,9 @@ import { Button } from "@plane/propel/button";
 import { IconButton } from "@plane/propel/icon-button";
 import { ImageGallery } from "@plane/propel/image-gallery";
 import { TOAST_TYPE, setToast } from "@plane/propel/toast";
-import { Avatar, Input } from "@plane/ui";
-import { cn, getFileURL, getNumberCount, renderFormattedDate, renderFormattedTime } from "@plane/utils";
+import { Avatar } from "@plane/ui";
+import { cn, getFileURL } from "@plane/utils";
 // components
-import { CountChip } from "@/components/common/count-chip";
 import { segarkanPengumuman } from "@/components/pengumuman/cache";
 import { PageShell } from "@/components/common/page-shell";
 import { PageHead } from "@/components/core/page-title";
@@ -43,7 +39,6 @@ import { PageHead } from "@/components/core/page-title";
 import { useMember } from "@/hooks/store/use-member";
 import { useKonfirmasi } from "@/hooks/use-konfirmasi";
 import { useParadiseLimits } from "@/hooks/use-paradise-limits";
-import { SaklarSuara } from "@/components/notifikasi/saklar-suara";
 import { useSuaraNotifikasi } from "@/hooks/use-suara-notifikasi";
 import { useUser } from "@/hooks/store/user";
 import { useInstance } from "@/hooks/store/use-instance";
@@ -63,7 +58,7 @@ import { teksTanpaMarkdown } from "@/lib/markdown/pesan";
 // local imports
 import { susunBaris } from "./baris";
 import { batasHapusRuang } from "./batas-hapus";
-import { KerangkaDaftar } from "./kerangka-daftar";
+import { DaftarPercakapan } from "./daftar-percakapan";
 import { urutkanDaftar } from "./urutan-daftar";
 import { BilahSematan } from "./bilah-sematan";
 import { useObrolanLangsung } from "./langsung";
@@ -113,17 +108,6 @@ const JARAK_TOMBOL_TERBARU_PX = 160;
 const LAMA_SOROT_MS = 1600;
 
 type TBarisDaftar = { id: string; terakhir: TPercakapan | undefined };
-
-/** Jam untuk pesan hari ini, tanggal untuk yang lebih lama.
- *
- * Bukan calculateTimeAgo: hasilnya berbahasa Inggris di UI berbahasa Indonesia,
- * dan "less than a minute ago" cukup panjang untuk mendesak nama orang sampai
- * terpotong jadi "Um...". */
-const waktuRingkas = (waktu: string): string => {
-  const tanggal = new Date(waktu);
-  const hariIni = new Date().toDateString() === tanggal.toDateString();
-  return (hariIni ? renderFormattedTime(waktu) : renderFormattedDate(waktu, "dd MMM")) ?? "";
-};
 
 /** Pembungkus yang identitasnya tetap tapi selalu memanggil `fn` terbaru, supaya
  * props `memo` seperti penangan gelembung tidak berubah tiap render halaman. */
@@ -748,20 +732,16 @@ function ChatPage() {
   // Kanal sistem yang hanya dibaca (Announcements) tidak
   // bisa ditelepon; kanal divisi/departemen bisa, karena isinya orang sungguhan.
   const kanalTanpaPanggilan = !!kanalAktif?.sistem && !/^(divisi|departemen):/.test(kanalAktif.kunci_sistem ?? "");
-  const kanalDiikuti = (() => {
-    const diikuti = (daftarKanal ?? []).filter((r) => r.ikut);
-    const peta = new Map(diikuti.map((r) => [r.id, r]));
-    return urutkanDaftar(
-      diikuti.map((r) => ({
-        id: r.id,
-        belumDibaca: r.belum_dibaca > 0,
-        online: false,
-        terakhir: r.pesan_terakhir_pada,
-        nama: r.nama ?? "",
-      })),
-      beku
-    ).flatMap((b) => peta.get(b.id) ?? []);
-  })();
+  /** Tandai satu baris daftar terbaca tanpa membukanya (aksi saat disorot). */
+  const tandaiBacaBaris = async (ruangId: string) => {
+    if (!slug) return;
+    try {
+      await chatService.tandaiTerbaca(slug, ruangId);
+      segarkanLencana();
+    } catch {
+      setToast({ type: TOAST_TYPE.ERROR, title: t("chat_ui.try_again_shortly") });
+    }
+  };
   const kanalBelumDiikuti = (daftarKanal ?? []).filter((r) => !r.ikut);
   // Daftar digambar sekali, setelah kanal dan percakapan sama-sama tiba (kerangka-daftar.tsx).
   // Galat juga dihitung selesai, supaya kegagalan tidak menyisakan kerangka selamanya.
@@ -866,249 +846,38 @@ function ChatPage() {
           dan panel obrolan berpindah mode pada titik yang sama persis. */}
       <aside
         className={cn(
-          "flex w-full shrink-0 flex-col border-r border-subtle lg:w-80",
+          "flex w-full shrink-0 flex-col border-r border-subtle lg:w-96",
           adaPercakapanTerbuka && "hidden lg:flex"
         )}
       >
-        <div className="flex items-center gap-2 border-b border-subtle p-3">
-          <div className="flex flex-1 items-center gap-2 search-field border border-subtle px-2.5 py-1.5 focus-within:border-accent-strong">
-            <Search className="size-3.5 shrink-0 text-tertiary" />
-            <Input
-              type="text"
-              mode="true-transparent"
-              value={cari}
-              onChange={(e) => {
-                setCari(e.target.value);
-                // Mengetik ulang membatalkan hasil lama, kalau tidak daftar
-                // hasil bertahan padahal kata kuncinya sudah berubah.
-                if (hasilCari) setHasilCari(null);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") void cariIsiPesan();
-                if (e.key === "Escape") {
-                  setCari("");
-                  setHasilCari(null);
-                }
-              }}
-              placeholder={t("chat_ui.search_placeholder")}
-              aria-label={t("chat_ui.search_label")}
-              className="w-full p-0 text-primary placeholder:text-placeholder"
-            />
-            {cari.trim().length >= 3 ? (
-              <button
-                type="button"
-                onClick={() => void cariIsiPesan()}
-                disabled={mencari}
-                aria-label={t("chat_ui.search_messages")}
-                title={t("chat_ui.search_messages")}
-                className="shrink-0 rounded-button px-1.5 py-0.5 text-12 font-medium text-accent-primary hover:bg-layer-1 disabled:opacity-50"
-              >
-                {mencari ? "…" : t("chat_ui.search_content_short")}
-              </button>
-            ) : null}
-          </div>
-          <SaklarSuara />
-        </div>
-        <div className="flex-1 overflow-y-auto">
-          {/* Kanal ditaruh di ATAS daftar orang. Kanal jumlahnya sedikit dan
-              dibuka berulang kali; daftar orang panjang dan sebagian besar
-              tidak pernah disentuh. */}
-          {!hasilCari && daftarSiap ? (
-            <div className="border-b border-subtle pb-1">
-              <div className="flex items-center justify-between px-3 pt-2.5 pb-1">
-                <p className="text-12 font-semibold text-tertiary">{t("chat_ui.channels")}</p>
-                <div className="flex items-center gap-0.5 sentuh:gap-5">
-                  <IconButton
-                    type="button"
-                    onClick={() => setJelajah(true)}
-                    title={t("chat_ui.browse_channels")}
-                    aria-label={t("chat_ui.browse_channels")}
-                    data-sentuh-lega
-                    variant="ghost"
-                    size="sm"
-                    icon={Compass}
-                  />
-                  <IconButton
-                    type="button"
-                    onClick={() => setBuatTerbuka(true)}
-                    title={t("chat_ui.create_channel")}
-                    aria-label={t("chat_ui.create_channel")}
-                    data-sentuh-lega
-                    variant="ghost"
-                    size="sm"
-                    icon={Plus}
-                  />
-                </div>
-              </div>
-              {kanalDiikuti.length === 0 ? (
-                <p className="px-3 pb-1.5 text-12 text-tertiary">{t("chat_ui.no_channels_joined")}</p>
-              ) : (
-                kanalDiikuti.map((r) => {
-                  const adaBaru = r.belum_dibaca > 0;
-                  return (
-                    <button
-                      key={r.id}
-                      type="button"
-                      onClick={() => setSearchParams({ ruang: r.id })}
-                      className={`flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-layer-1 sentuh:min-h-11 ${
-                        r.id === ruangParam ? "bg-layer-1-selected" : ""
-                      }`}
-                    >
-                      {r.tipe === "privat" ? (
-                        <Lock className="size-3.5 shrink-0 text-tertiary" />
-                      ) : (
-                        <Hash className="size-3.5 shrink-0 text-tertiary" />
-                      )}
-                      <span
-                        className={`min-w-0 flex-1 truncate text-13 text-primary ${
-                          adaBaru ? "font-semibold" : "font-regular"
-                        }`}
-                      >
-                        {r.nama}
-                      </span>
-                      {r.sistem ? (
-                        <span className="shrink-0 rounded-control bg-layer-3 px-1.5 py-px text-11 font-medium text-tertiary">
-                          {/* Kanal divisi/departemen diberi label unitnya, bukan "System":
-                              isinya obrolan orang, cuma anggotanya yang diatur God Mode. */}
-                          {r.kunci_sistem?.startsWith("cabang:")
-                            ? t("cabang.org_branch")
-                            : r.kunci_sistem?.startsWith("divisi:")
-                              ? t("chatkartu_ui.org_division")
-                              : r.kunci_sistem?.startsWith("departemen:")
-                                ? t("chatkartu_ui.org_department")
-                                : t("chatkartu_ui.system_badge")}
-                        </span>
-                      ) : null}
-                      {adaBaru ? (
-                        <CountChip variant="unread" count={getNumberCount(r.belum_dibaca)} className="shrink-0" />
-                      ) : null}
-                    </button>
-                  );
-                })
-              )}
-            </div>
-          ) : null}
-          {hasilCari ? (
-            <div>
-              <div className="flex items-center justify-between px-3 py-2">
-                <p className="text-12 font-medium text-secondary">
-                  {hasilCari.length > 0 ? t("chat_ui.messages_found", { count: hasilCari.length }) : ""}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setHasilCari(null)}
-                  className="text-12 text-tertiary hover:text-primary"
-                >
-                  {t("close")}
-                </button>
-              </div>
-              {hasilCari.length === 0 ? (
-                <EmptyStateCompact
-                  assetKey="search"
-                  title={t("chat_ui.no_matching_messages")}
-                  assetClassName="size-16"
-                  rootClassName="px-page-x py-8"
-                />
-              ) : null}
-              {hasilCari.map((h) => {
-                // Pesan kanal tidak punya lawan bicara. Judulnya diambil dari
-                // nama kanal, dan membukanya lewat id ruang.
-                const anggota = h.lawan_bicara ? getWorkspaceMemberDetails(h.lawan_bicara)?.member : undefined;
-                const kanal = (daftarKanal ?? []).find((r) => r.id === h.ruang);
-                const judul = anggota?.display_name ?? kanal?.nama ?? t("chat_ui.conversation");
-                return (
-                  <button
-                    key={h.id}
-                    type="button"
-                    onClick={() => {
-                      setSearchParams(h.lawan_bicara ? { dengan: h.lawan_bicara } : { ruang: h.ruang });
-                      setHasilCari(null);
-                      setCari("");
-                    }}
-                    className="flex w-full flex-col items-start gap-0.5 px-3 py-2 text-left hover:bg-layer-1"
-                  >
-                    <span className="flex w-full items-center justify-between gap-2 text-12">
-                      <span className="truncate font-medium text-primary">{judul}</span>
-                      <span className="shrink-0 text-tertiary">{waktuRingkas(h.created_at)}</span>
-                    </span>
-                    <span className="line-clamp-2 text-12 text-secondary">
-                      {h.dari_saya ? t("chat_ui.you_prefix") : ""}
-                      {teksTanpaMarkdown(h.isi)}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          ) : !daftarSiap ? (
-            <KerangkaDaftar />
-          ) : daftar.length === 0 ? (
-            // Kosong tanpa kata kunci berarti memang belum ada anggota lain,
-            // bukan hasil pencarian. "Tidak ada yang cocok" di situ menyesatkan.
-            <EmptyStateCompact
-              assetKey={cari.trim() ? "search" : "members"}
-              title={cari.trim() ? t("chat_ui.no_matching_people") : t("chat_ui.no_teammates")}
-              assetClassName="size-16"
-              rootClassName="px-page-x py-8"
-            />
-          ) : (
-            daftar.map(({ id, terakhir }) => {
-              const anggota = getWorkspaceMemberDetails(id)?.member;
-              const terpilih = id === dengan;
-              const adaBaru = (terakhir?.belum_dibaca ?? 0) > 0;
-              const diriSendiri = id === currentUser?.id;
-              const nama = anggota?.display_name ?? t("chat_ui.member");
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => setSearchParams({ dengan: id })}
-                  className={`flex w-full items-center gap-2.5 px-3 py-2.5 text-left hover:bg-layer-1 ${
-                    terpilih ? "bg-layer-1-selected" : ""
-                  }`}
-                >
-                  <DenganKehadiran userId={id}>
-                    <Avatar
-                      name={anggota?.display_name}
-                      src={getFileURL(anggota?.avatar_url ?? "")}
-                      size={32}
-                      shape="circle"
-                    />
-                  </DenganKehadiran>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-2">
-                      {/* Belum dibaca ditandai tebal, bukan cuma lencana. Angka
-                          saja mudah terlewat saat menyapu daftar dengan mata. */}
-                      <p className={`truncate text-13 text-primary ${adaBaru ? "font-semibold" : "font-medium"}`}>
-                        {diriSendiri ? `${nama} (${t("chat_ui.you")})` : nama}
-                      </p>
-                      {terakhir ? (
-                        <span className={`shrink-0 text-12 ${adaBaru ? "text-accent-primary" : "text-tertiary"}`}>
-                          {waktuRingkas(terakhir.created_at)}
-                        </span>
-                      ) : null}
-                    </div>
-                    <div className="mt-0.5 flex items-center justify-between gap-2">
-                      <p className={`truncate text-12 ${adaBaru ? "font-medium text-secondary" : "text-tertiary"}`}>
-                        {terakhir
-                          ? `${terakhir.dari_saya && !diriSendiri ? t("chat_ui.you_prefix") : ""}${teksTanpaMarkdown(terakhir.isi) || t("chat_ui.sent_attachment")}`
-                          : diriSendiri
-                            ? t("chat_ui.notes_to_self")
-                            : t("chat_ui.no_messages")}
-                      </p>
-                      {adaBaru ? (
-                        <CountChip
-                          variant="unread"
-                          count={getNumberCount(terakhir?.belum_dibaca ?? 0)}
-                          className="shrink-0"
-                        />
-                      ) : null}
-                    </div>
-                  </div>
-                </button>
-              );
-            })
-          )}
-        </div>
+        <DaftarPercakapan
+          cari={cari}
+          onCari={(nilai) => {
+            setCari(nilai);
+            // Mengetik ulang membatalkan hasil lama, kalau tidak daftar
+            // hasil bertahan padahal kata kuncinya sudah berubah.
+            if (hasilCari) setHasilCari(null);
+          }}
+          onCariIsi={() => void cariIsiPesan()}
+          onBersihkanCari={() => {
+            setCari("");
+            setHasilCari(null);
+          }}
+          mencari={mencari}
+          hasilCari={hasilCari}
+          siap={daftarSiap}
+          percakapan={percakapan ?? []}
+          daftarKanal={daftarKanal ?? []}
+          orang={daftar}
+          dengan={dengan}
+          ruangAktif={ruangParam}
+          meId={currentUser?.id}
+          onBukaDM={(id) => setSearchParams({ dengan: id })}
+          onBukaKanal={(id) => setSearchParams({ ruang: id })}
+          onBuatKanal={() => setBuatTerbuka(true)}
+          onJelajah={() => setJelajah(true)}
+          onTandaiBaca={(ruangId) => void tandaiBacaBaris(ruangId)}
+        />
       </aside>
 
       {/* Percakapan */}
@@ -1153,7 +922,7 @@ function ChatPage() {
           />
         ) : (
           <>
-            <div className="flex items-center gap-2.5 border-b border-subtle px-4 py-2.5">
+            <div className="sticky top-0 z-10 flex items-center gap-3 border-b border-subtle bg-surface-1 px-3 py-2.5 sm:px-4">
               {/* Satu-satunya jalan kembali ke daftar di layar sempit, karena di
                   situ daftarnya memang tidak terlihat. Disembunyikan sejak lg,
                   di mana kedua panel tampil berdampingan dan tombol ini justru
@@ -1168,17 +937,15 @@ function ChatPage() {
               </button>
               {adalahKanal ? (
                 <>
-                  {kanalAktif?.tipe === "privat" ? (
-                    <Lock className="size-4 text-tertiary" />
-                  ) : (
-                    <Hash className="size-4 text-tertiary" />
-                  )}
-                  <p className="min-w-0 truncate text-13 font-medium text-primary">
-                    {kanalAktif?.nama ?? t("chat_ui.channel")}
-                  </p>
-                  {kanalAktif?.topik ? (
-                    <p className="hidden min-w-0 truncate text-12 text-tertiary sm:block">{kanalAktif.topik}</p>
-                  ) : null}
+                  <span className="grid size-10 shrink-0 place-items-center rounded-full bg-layer-3 text-secondary">
+                    {kanalAktif?.tipe === "privat" ? <Lock className="size-4" /> : <Hash className="size-4" />}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate text-14 font-semibold text-primary">
+                      {kanalAktif?.nama ?? t("chat_ui.channel")}
+                    </p>
+                    {kanalAktif?.topik ? <p className="truncate text-12 text-tertiary">{kanalAktif.topik}</p> : null}
+                  </div>
                   {/* Panggilan kanal = konferensi. Tidak berdering ke satu orang;
                       undangannya disiarkan ke anggota yang sedang membuka kanal
                       ini, lalu mereka memutuskan sendiri mau gabung atau tidak.
@@ -1229,13 +996,13 @@ function ChatPage() {
                       <Avatar
                         name={lawanBicara?.display_name}
                         src={getFileURL(lawanBicara?.avatar_url ?? "")}
-                        size={32}
+                        size={40}
                         shape="circle"
                       />
                     </DenganKehadiran>
                   </MemberProfileTrigger>
                   <div className="min-w-0">
-                    <p className="truncate text-13 font-medium text-primary">
+                    <p className="truncate text-14 font-semibold text-primary">
                       <MemberProfileTrigger userId={dengan}>
                         <span className="truncate hover:underline">
                           {lawanBicara?.display_name ?? t("chat_ui.member")}
@@ -1454,7 +1221,7 @@ function ChatPage() {
               </p>
             ) : null}
             <div
-              className={`flex flex-col gap-2 border-t border-subtle p-3 ${kanalAktif?.boleh_kirim === false ? "hidden" : ""}`}
+              className={`flex flex-col gap-2 border-t border-subtle p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] ${kanalAktif?.boleh_kirim === false ? "hidden" : ""}`}
             >
               {membalas && !menyunting ? (
                 <KutipanBalasan

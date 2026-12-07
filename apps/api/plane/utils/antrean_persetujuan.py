@@ -74,6 +74,7 @@ def _item(jenis, id_, issue, pemohon, diminta_pada, peta, assignees, **tambahan)
             ),
             "assignee_ids": assignees.get(issue.id, []),
             "target_date": issue.target_date,
+            "created_by": str(issue.created_by_id) if issue.created_by_id else None,
         },
         "pemohon": {"id": str(pemohon.id), "nama": pemohon.display_name} if pemohon else None,
         "diminta_pada": diminta_pada,

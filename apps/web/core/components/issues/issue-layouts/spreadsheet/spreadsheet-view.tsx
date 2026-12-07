@@ -83,7 +83,7 @@ export const SpreadsheetView = observer(function SpreadsheetView(props: Props) {
 
   if (!issueIds || issueIds.length === 0) return <></>;
   return (
-    <div className="relative flex h-full w-full flex-col overflow-x-hidden bg-layer-1 whitespace-nowrap text-secondary">
+    <div className="relative flex h-full min-h-0 w-full flex-col overflow-hidden bg-layer-1 whitespace-nowrap text-secondary">
       <div ref={portalRef} className="spreadsheet-menu-portal" />
       <MultipleSelectGroup
         containerRef={containerRef}
@@ -94,7 +94,10 @@ export const SpreadsheetView = observer(function SpreadsheetView(props: Props) {
       >
         {(helpers) => (
           <>
-            <div ref={containerRef} className="vertical-scrollbar horizontal-scrollbar scrollbar-lg h-full w-full">
+            <div
+              ref={containerRef}
+              className="vertical-scrollbar horizontal-scrollbar scrollbar-lg min-h-0 w-full flex-1"
+            >
               <SpreadsheetTable
                 displayProperties={displayProperties}
                 displayFilters={displayFilters}
@@ -113,18 +116,18 @@ export const SpreadsheetView = observer(function SpreadsheetView(props: Props) {
                 isEpic={isEpic}
               />
             </div>
-            <div className="border-t border-subtle">
-              <div className="sticky bottom-0 left-0 z-5">
-                {enableQuickCreateIssue && !disableIssueCreation && (
+            {enableQuickCreateIssue && !disableIssueCreation && (
+              <div className="flex-shrink-0 border-t border-subtle">
+                <div className="sticky bottom-0 left-0 z-5">
                   <QuickAddIssueRoot
                     layout={EIssueLayoutTypes.SPREADSHEET}
                     QuickAddButton={SpreadsheetAddIssueButton}
                     quickAddCallback={quickAddCallback}
                     isEpic={isEpic}
                   />
-                )}
+                </div>
               </div>
-            </div>
+            )}
             <IssueBulkOperationsRoot selectionHelpers={helpers} />
           </>
         )}
