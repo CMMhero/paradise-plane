@@ -5,6 +5,7 @@
  */
 
 import type { ReactNode } from "react";
+import { useState } from "react";
 import { observer } from "mobx-react";
 import { useParams } from "next/navigation";
 // icons
@@ -29,6 +30,7 @@ import { BreadcrumbLink } from "@/components/common/breadcrumb-link";
 import { CountChip } from "@/components/common/count-chip";
 // constants
 import { HeaderFilters } from "@/components/issues/filters";
+import { AIWorkItemsButton, AIWorkItemsModal } from "@/components/issues/ai-work-items";
 // helpers
 // hooks
 import { useCommandPalette } from "@/hooks/store/use-command-palette";
@@ -66,6 +68,7 @@ export const IssuesHeader = observer(function IssuesHeader(props: TIssuesHeaderP
   const { toggleCreateIssueModal } = useCommandPalette();
   const { allowPermissions } = useUserPermissions();
   const { isMobile } = usePlatformOS();
+  const [isAIModalOpen, setIsAIModalOpen] = useState(false);
 
   const SPACE_APP_URL = (SPACE_BASE_URL.trim() === "" ? window.location.origin : SPACE_BASE_URL) + SPACE_BASE_PATH;
   const publishedURL = `${SPACE_APP_URL}/issues/${currentProjectDetails?.anchor}`;
@@ -129,6 +132,16 @@ export const IssuesHeader = observer(function IssuesHeader(props: TIssuesHeaderP
             canUserCreateIssue={canUserCreateIssue}
           />
         </div>
+        {canUserCreateIssue && projectId && (
+          <>
+            <AIWorkItemsButton iconOnlyOnMobile onClick={() => setIsAIModalOpen(true)} />
+            <AIWorkItemsModal
+              isOpen={isAIModalOpen}
+              onClose={() => setIsAIModalOpen(false)}
+              projectId={projectId.toString()}
+            />
+          </>
+        )}
         {canUserCreateIssue && (
           <Button
             variant="primary"

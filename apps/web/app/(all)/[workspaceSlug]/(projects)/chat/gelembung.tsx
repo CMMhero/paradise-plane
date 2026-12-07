@@ -391,15 +391,23 @@ export const Gelembung = memo(function Gelembung(props: Props) {
     </>
   );
 
-  // Semua gelembung, termasuk kartu (panggilan, tugas, rilis) dan pesan yang
-  // dihapus, memakai SATU radius kecil yang sama: `rounded-item`. Keputusan user
-  // 5 Nov, tanpa pengecualian awal/akhir kelompok.
-  const kelasGelembung = cn("relative block rounded-item px-3 py-1.5 text-left", gaya);
+  // Gaya Messenger: sudut besar, dan di sisi pengirim sudut bawah dikecilkan
+  // sebagai "ekor" pada pesan terakhir tiap kelompok. Pesan di tengah kelompok
+  // merapatkan sudut sisi pengirimnya supaya deret pesan terbaca satu blok.
+  const kelasGelembung = cn(
+    "relative block rounded-overlay px-3 py-1.5 text-left",
+    dariSaya
+      ? cn("rounded-br-sm", !awalKelompok && "rounded-tr-sm")
+      : cn("rounded-bl-sm", !awalKelompok && "rounded-tl-sm"),
+    gaya
+  );
   const kelasTombolMelayang =
     "flex size-6 items-center justify-center rounded-button text-secondary hover:bg-layer-transparent-hover";
 
   return (
-    <div className={cn("group flex max-w-[68%] min-w-0 flex-col", dariSaya ? "items-end" : "items-start")}>
+    <div
+      className={cn("group flex max-w-[85%] min-w-0 flex-col sm:max-w-[68%]", dariSaya ? "items-end" : "items-start")}
+    >
       <div className="relative max-w-full">
         {dihapus ? (
           <div className={kelasGelembung}>{isiGelembung}</div>

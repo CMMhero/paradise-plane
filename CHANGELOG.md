@@ -6,6 +6,25 @@ Date format: YYYY-MM-DD. Commit references point to this repository.
 
 ---
 
+## 2026-12-07
+
+### Version 2.20.0
+
+- **2.19.1 to 2.20.0, minor.** A substantial new feature (AI work item
+  creation) plus two interface reworks (chat, mobile navigation). No migration
+  and no operator step; the AI button needs the LLM key already set in God Mode.
+- **Create with AI.** `POST .../projects/<id>/ai-work-items/` turns a prompt or
+  a pasted list into up to 25 proposed work items. The server only keeps ids that
+  exist in the project, and creation still goes through the normal create path, so
+  approval and hierarchy rules apply. Items can be edited, saved as drafts, or created.
+- **Chat.** Messenger style conversation list with last-message preview, unread
+  badge, filter chips and a New message menu; rounded bubbles and composer.
+- **Bottom navigation** below the drawer breakpoint (under 1024px).
+- **Approvals show the work item creator** on the Home card, the department
+  queue and the workspace Approvals page.
+- **Scroll fixes.** The page wrapper and the table were both scroll owners on
+  work item pages; the table is now the only one.
+
 ## 2026-12-04
 
 ### Version 2.19.1

@@ -1,0 +1,26 @@
+{
+  "version": "2.20.0",
+  "date": "2026-12-07",
+  "entries": [
+    {
+      "type": "New",
+      "text": "Create with AI: describe the work or paste a list and the AI drafts several work items with title, description, priority, state, assignees, labels, dates, modules and parent filled in. Review and edit each one, then save them as drafts or create them."
+    },
+    {
+      "type": "Improved",
+      "text": "Chat looks and works like a modern messenger: a conversation list with message previews, unread badges and filters, a quick New message menu, and rounder message bubbles."
+    },
+    {
+      "type": "New",
+      "text": "On phones and narrow screens there is now a bottom navigation bar for Home, Your work, Chat, Approvals or Notifications, and More."
+    },
+    {
+      "type": "Improved",
+      "text": "Approvals now show who created the work item, on the Home card, the department queue and the Approvals page."
+    },
+    {
+      "type": "Fixed",
+      "text": "Work item tables in Views, project work items, modules and archives no longer show two scrollbars or an empty gap under the table, and assignee names are no longer cut off."
+    }
+  ]
+}

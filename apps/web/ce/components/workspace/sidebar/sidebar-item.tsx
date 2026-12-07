@@ -27,7 +27,7 @@ type Props = {
 export const useNavPersetujuanTerlihat = (workspaceSlug: string | undefined) =>
   useAntreanWorkspace(workspaceSlug).data?.boleh_memutuskan ?? false;
 
-function PersetujuanBadge({ workspaceSlug }: { workspaceSlug: string }) {
+export function PersetujuanBadge({ workspaceSlug }: { workspaceSlug: string }) {
   const jumlah = useAntreanWorkspace(workspaceSlug).data?.jumlah ?? 0;
   if (jumlah <= 0) return null;
   return (

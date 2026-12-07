@@ -111,7 +111,8 @@ export const SpreadsheetTable = observer(function SpreadsheetTable(props: Props)
   const displayPropertiesCount = getDisplayPropertiesCount(displayProperties, ignoreFieldsForCounting);
 
   return (
-    <table className="w-full overflow-y-auto bg-surface-1" onKeyDown={handleKeyBoardNavigation}>
+    // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- navigasi papan tombol antar sel
+    <table className="w-full bg-surface-1" onKeyDown={handleKeyBoardNavigation}>
       <SpreadsheetHeader
         displayProperties={displayProperties}
         displayFilters={displayFilters}
@@ -145,6 +146,7 @@ export const SpreadsheetTable = observer(function SpreadsheetTable(props: Props)
       {canLoadMoreIssues && (
         <tfoot ref={setIntersectionElement}>
           {Array.from({ length: 3 }).map((_, index) => (
+            // oxlint-disable-next-line react/no-array-index-key -- kerangka pemuatan statis
             <SpreadsheetIssueRowLoader key={index} columnCount={displayPropertiesCount} />
           ))}
         </tfoot>

@@ -15,7 +15,7 @@ export default function ProjectModuleIssuesLayout() {
   return (
     <>
       <AppHeader header={<ModuleIssuesHeader />} mobileHeader={<ModuleIssuesMobileHeader />} />
-      <ContentWrapper>
+      <ContentWrapper className="overflow-clip">
         <Outlet />
       </ContentWrapper>
     </>

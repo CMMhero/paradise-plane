@@ -15,7 +15,7 @@ export default function ProjectIssuesLayout() {
     <>
       {/* Paradise: alat HP ikut di dalam baris header (lihat ./header.tsx), bukan mobileHeader terpisah. */}
       <AppHeader header={<ProjectIssuesHeader />} />
-      <ContentWrapper>
+      <ContentWrapper className="overflow-clip">
         <Outlet />
       </ContentWrapper>
     </>

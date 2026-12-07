@@ -89,6 +89,7 @@ export const MemberDropdownBase = observer(function MemberDropdownBase(props: TM
     if (!multiple) handleClose();
   };
 
+  // oxlint-disable-next-line no-shadow -- parameter fungsi sengaja memakai nama prop
   const getDisplayName = (value: string | string[] | null, showUserDetails: boolean, placeholder: string = "") => {
     if (Array.isArray(value)) {
       if (value.length > 0) {
@@ -174,7 +175,10 @@ export const MemberDropdownBase = observer(function MemberDropdownBase(props: TM
           ref={setReferenceElement}
           type="button"
           // min-w-6: sasaran sentuh 24px di samping avatar (WCAG 2.5.8)
-          className="clickable flex h-full min-w-6 cursor-pointer items-center justify-center gap-1.5 self-stretch outline-none"
+          className={cn(
+            "clickable flex h-full min-w-6 cursor-pointer items-center gap-1.5 self-stretch outline-none",
+            hasText ? "min-w-0 justify-start" : "justify-center"
+          )}
           onClick={handleOnClick}
           tabIndex={tabIndex}
           aria-label={hasText ? undefined : placeholder}
@@ -230,6 +234,7 @@ export const MemberDropdownBase = observer(function MemberDropdownBase(props: TM
   );
 
   return (
+    // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- ComboDropDown mengelola peran dan fokus sendiri
     <ComboDropDown
       as="div"
       ref={dropdownRef}

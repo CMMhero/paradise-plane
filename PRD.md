@@ -30,6 +30,8 @@ places they hold.
 - Company wiki with per-folder edit control and nested pages.
 - Division dashboard, KPI pages, audit logs, initiatives.
 - Progress report per person, grouped by Claude, exported to Excel.
+- Create work items with AI: type a request or paste a list, review and edit up
+  to 25 proposed items, then save them as drafts or create them.
 - Work approvals by position level, with God Mode work rules.
 - Notifications per person (inbox and email), twice-daily digest.
 - Chat with system channels for announcements and the changelog.
@@ -108,6 +110,14 @@ places they hold.
 - `plane/utils/laporan_progres_susun.py` is pure: it merges Claude's grouping
   with the source items and guarantees each item lands in exactly one row.
   The xlsx writer is `plane/utils/laporan_progres_xlsx.py`.
+- AI work item creation (`POST .../projects/<id>/ai-work-items/`) only proposes.
+  `plane/utils/ai_work_items.py` is pure: it builds the prompt from the project's
+  real options (states, labels, modules, assignable members from
+  `bisa-ditugaskan`, visible parent candidates) and drops any id, date or HTML
+  the model invents. Nothing is written by that endpoint; the web saves each
+  reviewed row through the normal project store or the draft store, so approval,
+  ownership and hierarchy rules still apply. Rate limit 10 per minute per user.
+  Cycles were removed (KEP-53), so no cycle field.
 - Selection: assigned to the person, not draft, not cancelled or triage, and
   completed, commented on, changed by them, or created in the range (office
   days). Filtered by what the author may see, as on the KPI page.

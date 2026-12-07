@@ -14,7 +14,7 @@ export default function ProjectViewIssuesLayout() {
   return (
     <>
       <AppHeader header={<ProjectViewIssuesHeader />} />
-      <ContentWrapper>
+      <ContentWrapper className="overflow-clip">
         <Outlet />
       </ContentWrapper>
     </>
