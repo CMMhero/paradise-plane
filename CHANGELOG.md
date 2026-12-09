@@ -10,11 +10,16 @@ Date format: YYYY-MM-DD. Commit references point to this repository.
 
 ### Version 2.20.1
 
-- **2.20.0 to 2.20.1, patch.** Bug fix, no migration, no operator step.
+- **2.20.0 to 2.20.1, patch.** Bug fix plus a default change. The migration only alters a column default; no operator step.
 - **Department names accept special characters.** Names like `R&D` or
   `Sales - Retail` were refused because the project created for a department
   reuses its name, and the project name check rejected `&` and `-`. Only the
   project identifier (built from the department code) keeps that restriction.
+- **Indonesian is the default language.** New accounts start in Bahasa
+  Indonesia (`Profile.language` default `id`, migration `0195`, God Mode factory
+  default, and the signed-out web fallback). Email notifications follow the
+  recipient's language, so they arrive in Indonesian too. Existing accounts keep
+  the language they already have; the migration only changes the default.
 
 ## 2026-12-07
 

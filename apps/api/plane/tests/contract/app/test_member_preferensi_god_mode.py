@@ -67,7 +67,7 @@ class TestMemberPreferensiGodMode:
     def test_super_admin_membaca_bawaan(self, super_admin, staf):
         response = _get(super_admin, staf.id)
         assert response.status_code == status.HTTP_200_OK, getattr(response, "data", None)
-        assert response.data["profile"]["language"] == "en"
+        assert response.data["profile"]["language"] == "id"
         assert response.data["notifications"]["approval"] is True
         # Bawaan staf: ringkasan harian hidup, pengingat per tugas mati (KEP-43).
         assert response.data["notifications"]["daily_digest"] is True
