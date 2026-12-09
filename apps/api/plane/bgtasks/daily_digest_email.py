@@ -50,6 +50,7 @@ from plane.utils.email_merek import (
     tanggal,
     terjemah_data,
     tombol,
+    ubin_angka,
     url_preferensi,
 )
 
@@ -103,6 +104,7 @@ T = {
         "judul_sore": "Ringkasan akhir hari",
         "judul_pagi": "Ringkasan tugas",
         "sapaan": "Halo {nama},",
+        "ubin_hari_ini": "Hari ini",
         "tugas_anda": "Tugas Anda",
         "diberikan": "Tugas yang Anda berikan",
         "tim_baris": "{nama}: {selesai}{lewat} terlambat, {hari} hari ini, {depan} {label}",
@@ -149,6 +151,7 @@ T = {
         "judul_sore": "End-of-day summary",
         "judul_pagi": "Task summary",
         "sapaan": "Hi {nama},",
+        "ubin_hari_ini": "Today",
         "tugas_anda": "Your tasks",
         "diberikan": "Tasks you assigned",
         "tim_baris": "{nama}: {selesai}{lewat} overdue, {hari} today, {depan} {label}",
@@ -477,6 +480,41 @@ def _subjek(ringkasan, label, s, nyala):
     return subjek
 
 
+def pratajuk_rekap(ringkasan, hari_ini, bahasa="id"):
+    """Rangkuman angka satu baris (teks pratinjau kotak masuk), dulu subjek email."""
+    s = _t(bahasa)
+    return _subjek(
+        ringkasan, label_untuk(ringkasan, hari_ini, bahasa), s, lambda kunci: ringkasan.bagian.get(kunci, True)
+    )
+
+
+def nama_penerima(penerima) -> str:
+    return (getattr(penerima, "display_name", "") or getattr(penerima, "first_name", "") or "").strip()
+
+
+def subjek_rekap(penerima) -> str:
+    """Subjek tetap (permintaan user 2026-12-09): "Space – Rekap Harian – Nama".
+
+    Angka ringkasannya pindah ke pratajuk (teks pratinjau di kotak masuk).
+    """
+    nama = nama_penerima(penerima)
+    return f"Space \u2013 Rekap Harian \u2013 {nama}" if nama else "Space \u2013 Rekap Harian"
+
+
+def _ubin_pribadi(k, label, s, nyala, sore):
+    ubin = []
+    if nyala("digest_terlambat"):
+        ubin.append((s["terlambat"], len(k.lewat), MERAH, ""))
+    if nyala("digest_hari_ini"):
+        ubin.append((s["ubin_hari_ini"], len(k.hari), JINGGA, ""))
+    if nyala("digest_depan"):
+        judul = label.depan_pendek if sore else s["depan_tim"].format(d=label.depan_pendek)
+        ubin.append((judul, len(k.depan), GELAP, ""))
+    if sore and nyala("digest_hari_ini"):
+        ubin.append((s["selesai_hari_ini"], len(k.selesai), HIJAU, ""))
+    return ubin_angka(ubin) if ubin and any(u[1] for u in ubin) else ""
+
+
 def susun_email(penerima, ringkasan, hari_ini, bahasa="id"):
     """(subjek, teks, html) untuk satu penerima."""
     s = _t(bahasa)
@@ -486,7 +524,8 @@ def susun_email(penerima, ringkasan, hari_ini, bahasa="id"):
     def nyala(kunci):
         return ringkasan.bagian.get(kunci, True)
 
-    subjek = _subjek(ringkasan, label, s, nyala)
+    pratajuk = _subjek(ringkasan, label, s, nyala)
+    subjek = subjek_rekap(penerima)
     sapaan = s["sapaan"].format(nama=penerima.display_name or penerima.first_name or "").replace(" ,", ",")
     cakupan = terjemah_data(ringkasan.cakupan, bahasa)
     peran = terjemah_data(ringkasan.peran, bahasa) + (f" · {cakupan}" if cakupan else "")
@@ -519,6 +558,7 @@ def susun_email(penerima, ringkasan, hari_ini, bahasa="id"):
     isi = (
         judul_html(f"{judul}, {tgl}")
         + sapaan_html(sapaan, peran)
+        + _ubin_pribadi(k, label, s, nyala, ringkasan.sore)
         + (
             _kelompok_html(s["tugas_anda"], k, hari_ini, label, bahasa=bahasa, batas=ringkasan.batas_baris)
             or judul_bagian(s["tugas_anda"]) + paragraf(kosong, WARNA["teks_2"], UKURAN["isi_2"], jarak=RUANG["blok"])
@@ -533,7 +573,7 @@ def susun_email(penerima, ringkasan, hari_ini, bahasa="id"):
         isi,
         bahasa=bahasa,
         judul=subjek,
-        pratajuk=subjek,
+        pratajuk=pratajuk,
         alasan=s["alasan"],
         url_preferensi=url_preferensi(slug),
         email_penerima=getattr(penerima, "email", ""),

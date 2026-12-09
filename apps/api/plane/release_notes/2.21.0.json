@@ -1,0 +1,26 @@
+{
+  "version": "2.21.0",
+  "date": "2026-12-09",
+  "entries": [
+    {
+      "type": "Changed",
+      "text": "The daily recap email now has the subject \"Space – Rekap Harian – (your name)\", opens with a row of counts, and is always in Bahasa Indonesia."
+    },
+    {
+      "type": "Added",
+      "text": "A new email each morning lists your tasks due in the next 7 days, with priority and due date. It is only sent when you have something due."
+    },
+    {
+      "type": "Added",
+      "text": "Supervisors and managers get an evening email listing the tasks created today in the projects they oversee."
+    },
+    {
+      "type": "Fixed",
+      "text": "Department names can now contain characters such as & and -."
+    },
+    {
+      "type": "Changed",
+      "text": "New accounts start in Bahasa Indonesia by default."
+    }
+  ]
+}

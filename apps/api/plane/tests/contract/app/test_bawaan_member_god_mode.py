@@ -159,10 +159,10 @@ class TestBawaanDiterapkan:
     @pytest.mark.django_db
     def test_akun_baru_memakai_bawaan_akun_lama_tidak(self, super_admin):
         lama = _buat_user("lama")
-        Profile.objects.create(user=lama)
+        Profile.objects.create(user=lama, language="en")
         _ubah(
             super_admin,
-            {"profile": {"language": "id", "timezone": "Asia/Makassar", "theme": "dark", "start_of_the_week": 1}},
+            {"profile": {"language": "fr", "timezone": "Asia/Makassar", "theme": "dark", "start_of_the_week": 1}},
         )
 
         baru = _buat_user("baru")
@@ -170,7 +170,7 @@ class TestBawaanDiterapkan:
         baru.refresh_from_db()
         profil.refresh_from_db()
         assert baru.user_timezone == "Asia/Makassar"
-        assert profil.language == "id"
+        assert profil.language == "fr"
         assert profil.start_of_the_week == 1
         assert profil.theme == {
             "theme": "dark",

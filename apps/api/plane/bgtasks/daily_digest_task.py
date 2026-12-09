@@ -50,7 +50,7 @@ from plane.bgtasks.daily_digest_email import (
     susun_email,
 )
 from plane.bgtasks.deadline_reminder_task import GRUP_SELESAI, hari_ini_kantor
-from plane.utils.email_merek import bahasa_penerima, buat_pesan
+from plane.utils.email_merek import buat_pesan
 from plane.db.models import (
     TINGKAT_ASISTEN_MANAGER,
     TINGKAT_DIREKTUR,
@@ -349,7 +349,7 @@ def _kirim(sore, tanggal=None):
                 if not ringkasan:
                     kosong += 1
                     continue
-                subjek, teks, html = susun_email(orang, ringkasan, hari_ini, bahasa=bahasa_penerima(orang))
+                subjek, teks, html = susun_email(orang, ringkasan, hari_ini, bahasa="id")
                 buat_pesan(
                     ke=orang.email, subjek=subjek, html=html, teks=teks, koneksi=koneksi, dari=efrom
                 ).send(fail_silently=False)

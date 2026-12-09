@@ -374,6 +374,7 @@ CELERY_IMPORTS = (
     "plane.bgtasks.notifikasi_retensi",
     "plane.bgtasks.deadline_reminder_task",
     "plane.bgtasks.daily_digest_task",
+    "plane.bgtasks.pengingat_tugas_task",
     "plane.bgtasks.direktur_digest_task",
     "plane.bgtasks.jadwal_kantor",
     "plane.bgtasks.google_calendar_sync",

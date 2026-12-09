@@ -195,7 +195,7 @@ def aturan_tampilan() -> dict:
 
 PABRIK = {
     "profile": {
-        "language": "en",
+        "language": "id",
         "timezone": "Asia/Jakarta",
         "theme": "system",
         "start_of_the_week": 0,

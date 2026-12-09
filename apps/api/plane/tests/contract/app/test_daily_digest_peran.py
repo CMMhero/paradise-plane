@@ -283,7 +283,7 @@ class TestEdisiSore:
             hasil = daily_digest_task.kirim_ringkasan_sore()
         ke = {m.to[0]: m for m in mail.outbox if m.to[0].endswith("@uji.id")}
         assert hasil["gagal"] == 0
-        assert ke[dunia.staf.email].subject.startswith("[Ringkasan sore]")
+        assert ke[dunia.staf.email].subject.startswith("Space \u2013 Rekap Harian \u2013 ")
         assert "SELESAI HARI INI (1)" in ke[dunia.staf.email].body
 
     @pytest.mark.django_db
@@ -298,3 +298,39 @@ class TestEdisiSore:
 def _kemarin_siang():
     """12.00 WIB kemarin, untuk completed_at yang jelas di luar "hari ini"."""
     return datetime.combine(HARI_INI, time(12), tzinfo=zona_kantor()) - timedelta(days=1)
+
+
+@pytest.mark.contract
+class TestPengingatTambahan:
+    """ITDEV-1: Task Harus Selesai 7 Hari Kedepan (semua) dan Task Terbuat Hari Ini (atasan)."""
+
+    @pytest.mark.django_db
+    def test_tenggat_7_hari_per_karyawan(self, dunia, settings):
+        from plane.bgtasks import pengingat_tugas_task
+
+        settings.EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
+        with mock.patch.object(pengingat_tugas_task, "_koneksi", return_value=(None, "noreply@uji.id")):
+            hasil = pengingat_tugas_task.kirim_tenggat_7_hari(HARI_INI.isoformat())
+        ke = {m.to[0]: m for m in mail.outbox if m.to[0].endswith("@uji.id")}
+        assert hasil["gagal"] == 0
+        assert ke[dunia.staf.email].subject.startswith("Space \u2013 Task Harus Selesai 7 Hari Kedepan \u2013 ")
+        assert "GDG-1" in ke[dunia.staf.email].body  # terlambat, miliknya
+        assert dunia.t_jauh.name not in ke[dunia.staf.email].body  # 20 hari lagi, di luar jendela
+        assert dunia.t_gdg.name in ke[dunia.staf2.email].body and dunia.t_staf.name not in ke[dunia.staf2.email].body
+        assert dunia.mgr.email not in ke  # tidak punya tugas sendiri: tidak dikirimi email kosong
+
+    @pytest.mark.django_db
+    def test_task_terbuat_hari_ini_hanya_atasan(self, dunia, settings):
+        from plane.bgtasks import pengingat_tugas_task
+        from plane.bgtasks.deadline_reminder_task import hari_ini_kantor
+
+        settings.EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
+        with mock.patch.object(pengingat_tugas_task, "_koneksi", return_value=(None, "noreply@uji.id")):
+            hasil = pengingat_tugas_task.kirim_task_terbuat_hari_ini(hari_ini_kantor().isoformat())
+        ke = {m.to[0]: m for m in mail.outbox if m.to[0].endswith("@uji.id")}
+        assert hasil["gagal"] == 0
+        assert dunia.staf.email not in ke and dunia.staf2.email not in ke  # staf bukan atasan
+        assert ke[dunia.sup.email].subject.startswith("Space \u2013 Task Terbuat Hari Ini \u2013 ")
+        # Supervisor GDG melihat project departemennya, bukan REK (divisi lain).
+        assert dunia.t_gdg.name in ke[dunia.sup.email].body
+        assert dunia.t_rek.name not in ke[dunia.sup.email].body
