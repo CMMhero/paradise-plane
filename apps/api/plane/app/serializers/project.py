@@ -42,9 +42,8 @@ class ProjectSerializer(BaseSerializer):
         project_id = self.instance.id if self.instance else None
         workspace_id = self.context["workspace_id"]
 
-        if re.match(Project.FORBIDDEN_IDENTIFIER_CHARS_PATTERN, name):
-            raise serializers.ValidationError(detail="PROJECT_NAME_CANNOT_CONTAIN_SPECIAL_CHARACTERS")
-
+        # Nama bebas karakter khusus (mis. "R&D", "Sales - Retail"): nama project
+        # mengikuti nama departemen. Hanya identifier yang dibatasi.
         project = Project.objects.filter(name=name, workspace_id=workspace_id)
 
         if project_id:

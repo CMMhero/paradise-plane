@@ -6,6 +6,16 @@ Date format: YYYY-MM-DD. Commit references point to this repository.
 
 ---
 
+## 2026-12-09
+
+### Version 2.20.1
+
+- **2.20.0 to 2.20.1, patch.** Bug fix, no migration, no operator step.
+- **Department names accept special characters.** Names like `R&D` or
+  `Sales - Retail` were refused because the project created for a department
+  reuses its name, and the project name check rejected `&` and `-`. Only the
+  project identifier (built from the department code) keeps that restriction.
+
 ## 2026-12-07
 
 ### Version 2.20.0
