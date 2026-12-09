@@ -93,6 +93,15 @@ SLOT = (
         "plane.bgtasks.direktur_digest_task.kirim_ringkasan_direktur",
         DIGEST_WEEKDAYS,
     ),
+    Slot(
+        "tenggat-7-hari", DIGEST_MORNING_TIME, "plane.bgtasks.pengingat_tugas_task.kirim_tenggat_7_hari", DIGEST_WEEKDAYS
+    ),
+    Slot(
+        "task-terbuat-hari-ini",
+        DIGEST_EVENING_TIME,
+        "plane.bgtasks.pengingat_tugas_task.kirim_task_terbuat_hari_ini",
+        DIGEST_WEEKDAYS,
+    ),
 )
 SLOT_PER_NAMA = {s.nama: s for s in SLOT}
 

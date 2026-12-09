@@ -9,6 +9,7 @@ from types import SimpleNamespace
 import pytest
 
 from plane.bgtasks.daily_digest_email import (
+    pratajuk_rekap,
     BATAS_BARIS,
     BATAS_BARIS_TIM,
     GrupTim,
@@ -56,6 +57,7 @@ class TestSusunEmailStaf:
     def test_subjek_menyebut_ketiga_hitungan(self):
         r = Ringkasan(peran="Staf", sendiri=Kelompok([_tugas(0)], [_tugas(2, 2), _tugas(3, 3)], [_tugas(-1, 4)]))
         subjek, teks, _ = susun_email(_orang(), r, HARI_INI)
+        subjek = pratajuk_rekap(r, HARI_INI)
         assert "1 hari ini" in subjek and "2 7 hari ke depan" in subjek and "1 terlambat" in subjek
         assert "tim:" not in subjek
         assert "TERLAMBAT (1)" in teks and "FIN-4" in teks and "Staf" in teks
@@ -99,6 +101,7 @@ class TestSusunEmailPimpinan:
 
     def test_bagian_tim_berisi_rekap_dan_rincian(self):
         subjek, teks, html = susun_email(_orang(), self._ringkasan(), HARI_INI)
+        subjek = pratajuk_rekap(self._ringkasan(), HARI_INI)
         assert "tim: 1 terlambat" in subjek
         assert "Manager · Divisi Operasional" in teks
         assert "Operasional: 1 terlambat, 1 hari ini, 0 7 hari ke depan" in teks
@@ -126,6 +129,7 @@ class TestBagianPilihan:
             bagian={"digest_hari_ini": False, "digest_depan": False},
         )
         subjek, teks, _ = susun_email(_orang(), r, HARI_INI)
+        subjek = pratajuk_rekap(r, HARI_INI)
         assert "1 terlambat" in subjek
         assert "hari ini" not in subjek and "7 hari ke depan" not in subjek
         assert "TERLAMBAT (1)" in teks
@@ -160,6 +164,7 @@ class TestEdisiSore:
             sendiri=Kelompok(hari=[_tugas(0, 2)], depan=[_tugas(1, 3)], selesai=[_beres(1)]),
         )
         subjek, teks, html = susun_email(_orang(), r, HARI_INI)
+        subjek = pratajuk_rekap(r, HARI_INI)
         assert subjek.startswith("[Ringkasan sore]")
         assert "1 selesai hari ini" in subjek and "1 belum selesai" in subjek and "1 besok" in subjek
         assert "SELESAI HARI INI (1)" in teks and "(26 Okt 2026, selesai)" in teks
@@ -170,11 +175,13 @@ class TestEdisiSore:
         jumat = HARI_INI + timedelta(days=4)
         r = Ringkasan(peran="Staf", sore=True, hari_ke_depan=3, sendiri=Kelompok(lewat=[_tugas(-1)]))
         subjek, teks, _ = susun_email(_orang(), r, jumat)
+        subjek = pratajuk_rekap(r, jumat)
         assert "0 s.d. Senin" in subjek
 
     def test_pagi_tetap_berawalan_pagi(self):
         r = Ringkasan(peran="Staf", sendiri=Kelompok(hari=[_tugas(0)]))
         subjek, teks, _ = susun_email(_orang(), r, HARI_INI)
+        subjek = pratajuk_rekap(r, HARI_INI)
         assert subjek.startswith("[Ringkasan pagi]") and "SELESAI HARI INI" not in teks
 
     def test_tim_sore_punya_kolom_selesai(self):
@@ -187,3 +194,17 @@ class TestEdisiSore:
         _, teks, html = susun_email(_orang(), r, HARI_INI)
         assert "Gudang: 1 selesai hari ini, 1 terlambat, 0 hari ini, 0 besok" in teks
         assert ">Selesai</th>" in html and ">Besok</th>" in html
+
+
+@pytest.mark.unit
+class TestSubjekRekapHarian:
+    def test_subjek_tetap_memuat_nama_penerima(self):
+        r = Ringkasan(peran="Staf", sendiri=Kelompok(hari=[_tugas(0)]))
+        subjek, _, html = susun_email(SimpleNamespace(display_name="Fran", first_name="", email="f@x.id"), r, HARI_INI)
+        assert subjek == "Space \u2013 Rekap Harian \u2013 Fran"
+        assert "1 hari ini" in html  # angka pindah ke pratinjau, tidak hilang
+
+    def test_selalu_ada_ubin_angka_terlambat(self):
+        r = Ringkasan(peran="Staf", sendiri=Kelompok(lewat=[_tugas(-1, 4)]))
+        _, _, html = susun_email(_orang(), r, HARI_INI)
+        assert "Terlambat" in html

@@ -8,18 +8,37 @@ Date format: YYYY-MM-DD. Commit references point to this repository.
 
 ## 2026-12-09
 
-### Version 2.20.1
+### Version 2.21.0
 
-- **2.20.0 to 2.20.1, patch.** Bug fix plus a default change. The migration only alters a column default; no operator step.
+- **2.20.0 to 2.21.0, minor.** Two new scheduled emails and a redesigned daily
+  recap, on top of a bug fix and a default change. No operator step: the
+  migration (`0195`) only changes a column default, and the new emails ride the
+  existing God Mode times and switches.
+- **Rekap Harian.** The morning and evening digests now share one subject,
+  `Space – Rekap Harian – (Nama)`, always in Bahasa Indonesia. A row of
+  count tiles (terlambat, hari ini, ke depan, selesai hari ini) opens the email;
+  the old one-line counts moved to the inbox preview text. Content and the God
+  Mode section switches are unchanged.
+- **New: Task Harus Selesai 7 Hari Kedepan.** One email per employee with the
+  tasks assigned to them that are due in the next 7 days, plus anything already
+  late, with priority and due date. Subject
+  `Space – Task Harus Selesai 7 Hari Kedepan – (Nama)`. Sent at the morning
+  digest time on the digest weekdays, follows the `daily_digest` switch, and is
+  skipped when the person has nothing in the window.
+- **New: Task Terbuat Hari Ini (atasan).** For people who get a team section in
+  the recap (supervisor and up, God Mode `DIGEST_TEAM_MIN_LEVEL`): the tasks
+  created today in the projects they oversee, grouped by project, with creator,
+  assignees and priority. Subject `Space – Task Terbuat Hari Ini – (Nama)`.
+  Sent at the evening digest time, follows `daily_digest_sore`. Private tasks
+  follow the same rule as the team section.
 - **Department names accept special characters.** Names like `R&D` or
   `Sales - Retail` were refused because the project created for a department
   reuses its name, and the project name check rejected `&` and `-`. Only the
   project identifier (built from the department code) keeps that restriction.
 - **Indonesian is the default language.** New accounts start in Bahasa
   Indonesia (`Profile.language` default `id`, migration `0195`, God Mode factory
-  default, and the signed-out web fallback). Email notifications follow the
-  recipient's language, so they arrive in Indonesian too. Existing accounts keep
-  the language they already have; the migration only changes the default.
+  default, and the signed-out web fallback). Existing accounts keep the language
+  they already have.
 
 ## 2026-12-07
 

@@ -69,6 +69,7 @@ class TestJatuhTempo:
             "pengingat-tenggat",
             "ringkasan-pagi",
             "ringkasan-direktur",
+            "tenggat-7-hari",
         ]
         # 10:30 UTC = 17:30 WIB: sore.
         assert "ringkasan-sore" in _nama(jadwal_kantor.slot_jatuh_tempo(_utc(RABU, 10, 30))[1])
@@ -123,14 +124,14 @@ class TestSekaliSehari:
     def test_detak_pertama_tanpa_bukti_crontab_lama_menyusulkan(self, db, antrean):
         # Tabel penanda kosong dan tidak ada penanda dari crontab lama: tidak ada
         # bukti yang sudah terkirim, jadi semua slot yang lewat dikirim.
-        assert _detak(_utc(RABU, 2, 0))["diantrekan"] == ["pengingat-tenggat", "ringkasan-pagi", "ringkasan-direktur"]
+        assert _detak(_utc(RABU, 2, 0))["diantrekan"] == ["pengingat-tenggat", "ringkasan-pagi", "ringkasan-direktur", "tenggat-7-hari"]
 
     def test_penanda_crontab_lama_melewati_ringkasan_saja(self, db, antrean):
         # Deploy 09:00 WIB; crontab lama sudah mengirim pagi + direktur.
         jadwal_kantor.tandai_sudah_dikirim(RABU, ["ringkasan-pagi", "ringkasan-direktur"], "uji")
         # Pengingat tenggat tetap jalan: task-nya mencatat per penerima.
-        assert _detak(_utc(RABU, 2, 0))["diantrekan"] == ["pengingat-tenggat"]
-        assert _detak(_utc(RABU, 10, 30))["diantrekan"] == ["ringkasan-sore"]
+        assert _detak(_utc(RABU, 2, 0))["diantrekan"] == ["pengingat-tenggat", "tenggat-7-hari"]
+        assert _detak(_utc(RABU, 10, 30))["diantrekan"] == ["ringkasan-sore", "task-terbuat-hari-ini"]
 
     def test_tandai_mengabaikan_slot_asing_dan_yang_sudah_ada(self, db):
         jadwal_kantor.klaim("ringkasan-pagi", RABU)
@@ -363,4 +364,4 @@ class TestEntriBeatBasi:
         penanda = JadwalTerlaksana.objects.get(tanggal=RABU)
         assert penanda.slot == "ringkasan-pagi" and penanda.selesai_at is not None
         # Detak 09:00 WIB: pagi dilewati, direktur (crontab lama belum jalan) dan pengingat dikirim.
-        assert _detak(_utc(RABU, 2, 0))["diantrekan"] == ["pengingat-tenggat", "ringkasan-direktur"]
+        assert _detak(_utc(RABU, 2, 0))["diantrekan"] == ["pengingat-tenggat", "ringkasan-direktur", "tenggat-7-hari"]
