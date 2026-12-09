@@ -148,7 +148,11 @@ def susun_tenggat(penerima, kelompok: Kelompok, hari_ini, slug=""):
         + _daftar("Akan jatuh tempo", kelompok.depan, hari_ini, GELAP)
     )
     teks = [_salam(penerima), "", f"Tugas harus selesai {HARI_DEPAN} hari ke depan, {tgl}.", ""]
-    for judul, daftar in (("TERLAMBAT", kelompok.lewat), ("HARI INI", kelompok.hari), ("AKAN JATUH TEMPO", kelompok.depan)):
+    for judul, daftar in (
+        ("TERLAMBAT", kelompok.lewat),
+        ("HARI INI", kelompok.hari),
+        ("AKAN JATUH TEMPO", kelompok.depan),
+    ):
         if daftar:
             teks.append(f"{judul} ({len(daftar)})")
             teks += [
@@ -234,7 +238,9 @@ def susun_terbuat(penerima, per_project, nama, hari_ini, slug=""):
         + judul_bagian("Per project")
         + bagian
     )
-    html = _kerangka(subjek, pratajuk, penerima, slug, isi, "Anda menerima email ini karena Anda mengawasi project ini.")
+    html = _kerangka(
+        subjek, pratajuk, penerima, slug, isi, "Anda menerima email ini karena Anda mengawasi project ini."
+    )
     return subjek, "\n".join(teks), html
 
 
@@ -261,9 +267,9 @@ def _kirim_terbuat(tanggal_iso=None):
             continue
         assignee = defaultdict(set)
         nama = defaultdict(list)
-        for ia in IssueAssignee.objects.filter(issue_id__in=[i.id for i in tugas], assignee__is_active=True).select_related(
-            "assignee"
-        ):
+        for ia in IssueAssignee.objects.filter(
+            issue_id__in=[i.id for i in tugas], assignee__is_active=True
+        ).select_related("assignee"):
             assignee[ia.issue_id].add(ia.assignee_id)
             nama[ia.issue_id].append(ia.assignee.display_name or ia.assignee.first_name or ia.assignee.email)
         for orang, _ in penerima:

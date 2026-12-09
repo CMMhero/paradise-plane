@@ -45,7 +45,9 @@ class TestTenggat7Hari:
         assert "Prioritas Tinggi" in html
 
     def test_tanpa_nama_subjek_tetap_rapi(self):
-        subjek, _, _ = susun_tenggat(SimpleNamespace(display_name="", first_name=""), Kelompok(hari=[_tugas(0)]), HARI_INI)
+        subjek, _, _ = susun_tenggat(
+            SimpleNamespace(display_name="", first_name=""), Kelompok(hari=[_tugas(0)]), HARI_INI
+        )
         assert subjek == "Space – Task Harus Selesai 7 Hari Kedepan"
 
 
@@ -53,9 +55,7 @@ class TestTenggat7Hari:
 class TestTerbuatHariIni:
     def test_dikelompokkan_per_project_dengan_pembuat_dan_pic(self):
         a, b = _tugas(3, 1, "urgent"), _tugas(4, 2, "none")
-        subjek, teks, html = susun_terbuat(
-            _orang(), [("IT Dev", [a, b])], {a.id: ["Rina", "Joko"]}, HARI_INI, "ws"
-        )
+        subjek, teks, html = susun_terbuat(_orang(), [("IT Dev", [a, b])], {a.id: ["Rina", "Joko"]}, HARI_INI, "ws")
         assert subjek == "Space – Task Terbuat Hari Ini – Fran"
         assert "IT Dev (2)" in teks and "Rina, Joko" in teks
         assert "dibuat Marvel" in html and "belum ada penanggung jawab" in html

@@ -508,7 +508,8 @@ def _ubin_pribadi(k, label, s, nyala, sore):
     if nyala("digest_hari_ini"):
         ubin.append((s["ubin_hari_ini"], len(k.hari), JINGGA, ""))
     if nyala("digest_depan"):
-        ubin.append((label.depan_pendek if sore else s["depan_tim"].format(d=label.depan_pendek), len(k.depan), GELAP, ""))
+        judul = label.depan_pendek if sore else s["depan_tim"].format(d=label.depan_pendek)
+        ubin.append((judul, len(k.depan), GELAP, ""))
     if sore and nyala("digest_hari_ini"):
         ubin.append((s["selesai_hari_ini"], len(k.selesai), HIJAU, ""))
     return ubin_angka(ubin) if ubin and any(u[1] for u in ubin) else ""
