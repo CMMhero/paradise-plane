@@ -59,6 +59,7 @@ from plane.utils.setelan_instance import (
 
 logger = logging.getLogger("plane")
 
+
 @dataclass(frozen=True)
 class Slot:
     nama: str
@@ -94,7 +95,10 @@ SLOT = (
         DIGEST_WEEKDAYS,
     ),
     Slot(
-        "tenggat-7-hari", DIGEST_MORNING_TIME, "plane.bgtasks.pengingat_tugas_task.kirim_tenggat_7_hari", DIGEST_WEEKDAYS
+        "tenggat-7-hari",
+        DIGEST_MORNING_TIME,
+        "plane.bgtasks.pengingat_tugas_task.kirim_tenggat_7_hari",
+        DIGEST_WEEKDAYS,
     ),
     Slot(
         "task-terbuat-hari-ini",
@@ -145,10 +149,7 @@ def tandai_sudah_dikirim(tanggal: date, slot_nama: list[str], alasan: str) -> li
         return []
     sekarang = timezone.now()
     JadwalTerlaksana.objects.bulk_create(
-        [
-            JadwalTerlaksana(slot=n, tanggal=tanggal, selesai_at=sekarang, hasil={"dilewati": alasan})
-            for n in dikenal
-        ],
+        [JadwalTerlaksana(slot=n, tanggal=tanggal, selesai_at=sekarang, hasil={"dilewati": alasan}) for n in dikenal],
         ignore_conflicts=True,
     )
     logger.info("Jadwal kantor %s: ditandai tanpa dikirim %s (%s)", tanggal, dikenal, alasan)
