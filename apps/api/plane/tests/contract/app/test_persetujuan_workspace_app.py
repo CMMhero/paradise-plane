@@ -316,7 +316,8 @@ class TestAngkaDirekturHanyaBuatanAtasan:
         data = _klien(org.direktur).get(URL_PERHATIAN.format(slug=org.ws.slug)).json()
 
         tim = next(g for g in data["groups"] if g["key"] == "team_overdue")
-        assert [i["name"] for i in tim["items"]] == ["Buatan supervisor"]
+        # Direktur hanya melihat tugas buatannya sendiri atau yang dikerjakan manager ke atas.
+        assert [i["name"] for i in tim["items"]] == []
 
     @pytest.mark.django_db
     def test_perhatian_supervisor_angka_penuh(self, org, terlambat):

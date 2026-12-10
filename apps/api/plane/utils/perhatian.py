@@ -54,7 +54,7 @@ from plane.utils.ringkasan_divisi import project_terjangkau
 from plane.utils.tanggal_otomatis import batas_terlambat
 from plane.utils.saklar_instance import DIGEST_LOOKAHEAD_DAYS, setelan_angka
 from plane.utils.setelan_instance import hari_ini_kantor
-from plane.utils.statistik_pimpinan import cakupan_perhatian
+from plane.utils.statistik_pimpinan import cakupan_keputusan, cakupan_perhatian
 
 # Jendela "rejected" dan "mentioned" dari God Mode (KEP-83); bawaan 14 dan 7 hari.
 from plane.utils.saklar_instance import ATTENTION_MENTION_DAYS, ATTENTION_REJECTED_DAYS
@@ -324,6 +324,7 @@ def susun_perhatian(user, slug):
         keputusan = saring_tugas_privat(
             _persetujuan(list(boleh), _BATAL, status=STATUS_PERSETUJUAN_MENUNGGU)
             .filter(hanya_sah)
+            .filter(cakupan_keputusan(user, workspace_id))
             .exclude(pemohon=user)
             .values("id", *_KOLOM_VIA_ISSUE, "created_at", "pemohon__display_name"),
             user,

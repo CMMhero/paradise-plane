@@ -279,16 +279,24 @@ class TestDirekturHanyaTugasManager:
         assert respon.status_code == status.HTTP_200_OK, getattr(respon, "data", None)
 
     @pytest.mark.django_db
-    def test_widget_perhatian_direktur_memilah_menurut_pembuat(self, org, monkeypatch):
+    def test_widget_perhatian_direktur_hanya_buatan_sendiri_atau_untuk_manager(self, org, monkeypatch):
         from plane.utils.perhatian import susun_perhatian  # noqa: PLC0415
 
         monkeypatch.setenv(FLAG_GERBANG, "1")
         _, baris_staf = _ajukan(org)
         _, baris_manager = _ajukan_tugas_manager(org)
+        tugas_direktur = _tugas(org, org.direktur, "Tugas direktur", assignee=org.staf)
+        _klien(org.staf).patch(
+            URL_ISSUE_DETAIL.format(slug=org.ws.slug, project_id=org.p1.id, issue_id=tugas_direktur.id),
+            {"state": str(org.states["completed"].id)},
+            format="json",
+        )
         hasil = susun_perhatian(org.direktur, org.ws.slug)
         grup = {g["key"]: g for g in hasil["groups"]}
         ids = {i["id"] for i in grup["decide"]["items"]} if "decide" in grup else set()
-        assert str(baris_manager.issue_id) in ids
+        assert str(tugas_direktur.id) in ids
+        # Buatan manager untuk staf dan buatan staf tidak lagi masuk daftar direktur.
+        assert str(baris_manager.issue_id) not in ids
         assert str(baris_staf.issue_id) not in ids
 
 
