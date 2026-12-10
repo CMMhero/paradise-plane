@@ -6,6 +6,32 @@ Date format: YYYY-MM-DD. Commit references point to this repository.
 
 ---
 
+## 2026-12-10
+
+### Version 2.22.0
+
+- **2.21.0 to 2.22.0, minor.** Director and secretary lists change who sees
+  what, a data migration (`0196`) removes subscriptions on finished work items,
+  and Your work gains a new section. Operator step: none; the migration runs
+  with the normal deploy.
+- **Pin department.** The sidebar's department list endpoint did not send
+  `is_favorite` and the menu item was commented out upstream. The endpoint now
+  returns it and the "Add to favorites" item is back.
+- **Director home lists.** "Needs attention" shows approvals and team overdue
+  items only when the director created the work item or it is assigned to
+  someone at manager level or above (God Mode `ATTENTION_ORG_MIN_CREATOR_LEVEL`,
+  never below Assistant Manager). Manager-created work for staff is hidden.
+- **Secretary approvals.** The home "decide" group and the Approvals page show
+  only requests on work items the secretary created. Approval authority is
+  unchanged; this only filters the display.
+- **Subscriptions.** Done or cancelled work items drop all subscribers after the
+  completion notice is built, and no longer re-subscribe commenters. Migration
+  `0196` clears existing ones.
+- **Your work.** The profile overview adds a "Created work items" workload row
+  for levels above staff (`created_state_distribution` in `user-stats`).
+
+---
+
 ## 2026-12-09
 
 ### Version 2.21.0

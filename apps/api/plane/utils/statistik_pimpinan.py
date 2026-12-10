@@ -21,7 +21,15 @@ Tugas tanpa pembuat (`created_by = NULL`) adalah permintaan lintas departemen
 
 from django.db.models import Exists, OuterRef, Q
 
-from plane.db.models import TINGKAT_MEMBER, TINGKAT_SUPERVISOR, JabatanOrganisasi, PermintaanLintasDivisi
+from plane.db.models import (
+    TINGKAT_DIREKTUR,
+    TINGKAT_MEMBER,
+    TINGKAT_SEKRETARIS,
+    TINGKAT_SUPERVISOR,
+    IssueAssignee,
+    JabatanOrganisasi,
+    PermintaanLintasDivisi,
+)
 from plane.db.models.hierarki import menjangkau_seluruh_organisasi
 from plane.utils import aturan
 from plane.utils.aturan.area_visibilitas import ATTENTION_ORG_MIN_CREATOR_LEVEL, ORG_VIEW_LEADER_CREATED_ONLY
@@ -66,16 +74,50 @@ def cakupan_angka(user, workspace_id):
     return q_dibuat_pimpinan() if hanya_buatan_pimpinan(user, workspace_id) else Q()
 
 
+def q_ditugaskan_pimpinan(minimum, issue_ref="pk"):
+    """Q atas Issue (atau baris yang menunjuk Issue lewat `issue_ref`): ada penerima tugas berjenjang `minimum`+."""
+    penerima = IssueAssignee.objects.filter(issue_id=OuterRef(issue_ref)).filter(
+        _berjenjang_pimpinan("assignee_id", minimum)
+    )
+    return Q(Exists(penerima))
+
+
+def _min_perhatian_direktur():
+    return max(aturan.get_int(ATTENTION_ORG_MIN_CREATOR_LEVEL), TINGKAT_SUPERVISOR + 1)
+
+
 def cakupan_perhatian(user, workspace_id):
     """Q untuk kelompok "team_overdue" di widget Needs attention.
 
-    Jangkauan seluruh organisasi (sekretaris, direktur) hanya melihat tugas buatan
-    jenjang `ATTENTION_ORG_MIN_CREATOR_LEVEL` ke atas (bawaan manager, jadi
-    tugas buatan supervisor dilewati). Bukan jangkauan itu: tidak disaring.
+    Direktur hanya melihat tugas yang ia buat sendiri atau yang dikerjakan manager
+    ke atas (`ATTENTION_ORG_MIN_CREATOR_LEVEL`, bawaan manager). Tugas buatan manager
+    untuk staf atau supervisor tidak muncul. Sekretaris (jangkauan sama) hanya melihat
+    tugas buatan jenjang itu ke atas. Bukan jangkauan organisasi: tidak disaring.
     Aturan ini berdiri sendiri dari ORG_VIEW_LEADER_CREATED_ONLY, yang tetap
     mengatur angka di dashboard dan laporan.
     """
-    if not menjangkau_seluruh_organisasi(tingkat_anggota(user.id, workspace_id)):
+    tingkat = tingkat_anggota(user.id, workspace_id)
+    if not menjangkau_seluruh_organisasi(tingkat):
         return Q()
+    if tingkat >= TINGKAT_DIREKTUR:
+        return Q(created_by=user) | q_ditugaskan_pimpinan(_min_perhatian_direktur())
     minimum = aturan.get_int(ATTENTION_ORG_MIN_CREATOR_LEVEL)
     return Q() if minimum <= TINGKAT_MEMBER else q_dibuat_pimpinan(minimum)
+
+
+def cakupan_keputusan(user, workspace_id):
+    """Q atas `PersetujuanPenugasan`: pengajuan mana yang ditampilkan di daftar persetujuan `user`.
+
+    Sekretaris hanya melihat pengajuan atas tugas yang ia buat sendiri. Direktur
+    hanya melihat tugas buatannya atau yang dikerjakan manager ke atas. Jenjang
+    lain tidak disaring (wewenangnya sudah dibatasi `pengajuan_boleh_diputuskan`).
+    Ini hanya saringan tampilan; wewenang memutuskan tidak berubah.
+    """
+    tingkat = tingkat_anggota(user.id, workspace_id)
+    if tingkat is None:
+        return Q()
+    if tingkat >= TINGKAT_DIREKTUR:
+        return Q(issue__created_by=user) | q_ditugaskan_pimpinan(_min_perhatian_direktur(), "issue_id")
+    if tingkat >= TINGKAT_SEKRETARIS:
+        return Q(issue__created_by=user)
+    return Q()

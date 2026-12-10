@@ -34,6 +34,7 @@ from plane.db.models import (
 )
 from plane.db.superadmin import is_super_admin
 from plane.utils.hierarki import divisi_diawasi, pengajuan_boleh_diputuskan
+from plane.utils.statistik_pimpinan import cakupan_keputusan
 from plane.utils.ringkasan_divisi import _peta_departemen, project_terjangkau
 
 JENIS_SELESAI = "selesai"
@@ -92,6 +93,7 @@ def _pengajuan_selesai(user, workspace_id, project_ids):
             issue__archived_at__isnull=True,
             issue__is_draft=False,
         )
+        .filter(cakupan_keputusan(user, workspace_id))
         .exclude(pemohon=user)
         .exclude(issue__state__group="cancelled")
         .select_related("issue", "issue__project", "issue__state", "pemohon")

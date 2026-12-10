@@ -77,6 +77,7 @@
     },
     "stats": {
       "workload": "作業負荷",
+      "created_workload": "Created work items",
       "overview": "概要",
       "created": "作成した作業項目",
       "assigned": "割り当てられた作業項目",

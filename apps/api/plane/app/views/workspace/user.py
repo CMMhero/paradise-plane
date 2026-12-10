@@ -28,7 +28,9 @@ from django.utils import timezone
 from rest_framework import status
 from rest_framework.response import Response
 
+from plane.db.models.hierarki import TINGKAT_MEMBER
 from plane.utils.akses_privat import saring_tugas_privat
+from plane.utils.hierarki import tingkat_anggota
 from plane.utils.daftar_tugas import DaftarTugas
 from plane.utils.ekspor_tugas import unduh_xlsx
 from plane.app.permissions import ROLE, WorkspaceEntityPermission, WorkspaceViewerPermission, allow_permission
@@ -435,6 +437,24 @@ class WorkspaceUserProfileStatsEndpoint(BaseAPIView):
             .order_by("state_group")
         )
 
+        # Rincian tugas yang DIBUAT hanya untuk jenjang di atas staf (leader dan seterusnya).
+        created_state_distribution = None
+        workspace_id = Workspace.objects.values_list("id", flat=True).get(slug=slug)
+        if (tingkat_anggota(user_id, workspace_id) or TINGKAT_MEMBER) > TINGKAT_MEMBER:
+            created_state_distribution = list(
+                Issue.issue_objects.filter(
+                    workspace__slug=slug,
+                    project__project_projectmember__member=request.user,
+                    project__project_projectmember__is_active=True,
+                    created_by_id=user_id,
+                )
+                .filter(**filters)
+                .annotate(state_group=F("state__group"))
+                .values("state_group")
+                .annotate(state_count=Count("state_group"))
+                .order_by("state_group")
+            )
+
         priority_order = ["urgent", "high", "medium", "low", "none"]
 
         priority_distribution = (
@@ -532,6 +552,7 @@ class WorkspaceUserProfileStatsEndpoint(BaseAPIView):
         return Response(
             {
                 "state_distribution": state_distribution,
+                "created_state_distribution": created_state_distribution,
                 "priority_distribution": priority_distribution,
                 "created_issues": created_issues,
                 "assigned_issues": assigned_issues_count,

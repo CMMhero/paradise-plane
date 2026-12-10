@@ -77,6 +77,7 @@
     },
     "stats": {
       "workload": "Obciążenie",
+      "created_workload": "Created work items",
       "overview": "Przegląd",
       "created": "Utworzone elementy",
       "assigned": "Przypisane elementy",

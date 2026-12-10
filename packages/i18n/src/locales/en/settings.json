@@ -77,6 +77,7 @@
     },
     "stats": {
       "workload": "Workload",
+      "created_workload": "Created work items",
       "overview": "Overview",
       "created": "Work items created",
       "assigned": "Work items assigned",

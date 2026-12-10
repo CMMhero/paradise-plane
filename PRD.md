@@ -38,6 +38,14 @@ places they hold.
 - Announcements page with a Markdown editor.
 - One email design with a preview page in God Mode.
 
+## Requirements added in 2.22.0
+
+- Pinning a department (sidebar menu, "Add to favorites") works again.
+- Director home lists show only work the director created or work assigned to manager level and above.
+- Secretary approval lists show only requests on work items the secretary created.
+- Done or cancelled work items hold no subscribers.
+- Your work shows a created-work-items summary for levels above staff.
+
 ## Requirements added in 2.15.0
 
 | Requirement                     | Acceptance                                                                                               |

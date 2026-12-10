@@ -201,6 +201,7 @@ export interface IUserProfileData {
   pending_issues: number;
   priority_distribution: IUserPriorityDistribution[];
   state_distribution: IUserStateDistribution[];
+  created_state_distribution?: IUserStateDistribution[] | null;
   subscribed_issues: number;
 }
 
