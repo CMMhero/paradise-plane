@@ -444,7 +444,7 @@ def notifications(
             if penonton is not None:
                 issue_subscribers = [uid for uid in issue_subscribers if str(uid) in penonton]
 
-            if subscriber:
+            if subscriber and issue.state and issue.state.group not in ("completed", "cancelled"):
                 # add the user to issue subscriber
                 try:
                     _ = IssueSubscriber.objects.get_or_create(
@@ -690,6 +690,11 @@ def notifications(
                 batch_size=100,
                 ignore_conflicts=True,
             )
+
+            # Tugas yang sudah selesai atau batal tidak perlu lagi diikuti. Dilepas di sini,
+            # sesudah kabar "selesai" disusun, supaya penonton masih menerimanya sekali.
+            if issue.state and issue.state.group in ("completed", "cancelled"):
+                IssueSubscriber.objects.filter(issue_id=issue_id).delete()
 
             last_activity = IssueActivity.objects.filter(issue_id=issue_id).order_by("-created_at").first()
 
