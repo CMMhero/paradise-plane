@@ -77,6 +77,7 @@
     },
     "stats": {
       "workload": "작업량",
+      "created_workload": "Created work items",
       "overview": "개요",
       "created": "생성된 작업 항목",
       "assigned": "할당된 작업 항목",

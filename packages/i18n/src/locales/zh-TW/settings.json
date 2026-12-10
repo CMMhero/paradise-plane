@@ -77,6 +77,7 @@
     },
     "stats": {
       "workload": "工作量",
+      "created_workload": "Created work items",
       "overview": "概覽",
       "created": "已建立的工作事項",
       "assigned": "已指派的工作事項",

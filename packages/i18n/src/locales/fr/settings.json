@@ -77,6 +77,7 @@
     },
     "stats": {
       "workload": "Charge de travail",
+      "created_workload": "Created work items",
       "overview": "Vue d’ensemble",
       "created": "Éléments de travail créés",
       "assigned": "Éléments de travail assignés",

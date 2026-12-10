@@ -77,6 +77,7 @@
     },
     "stats": {
       "workload": "Beban kerja",
+      "created_workload": "Item kerja yang saya buat",
       "overview": "Ikhtisar",
       "created": "Item kerja yang dibuat",
       "assigned": "Item kerja yang ditugaskan",

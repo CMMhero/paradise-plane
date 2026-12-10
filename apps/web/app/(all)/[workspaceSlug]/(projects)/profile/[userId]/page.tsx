@@ -24,6 +24,14 @@ import { UserService } from "@/services/user.service";
 import type { Route } from "./+types/page";
 const userService = new UserService();
 
+const fillGroups = (source: IUserStateDistribution[] | undefined): IUserStateDistribution[] =>
+  Object.keys(GROUP_CHOICES).map((key) => {
+    const group = source?.find((g) => g.state_group === key);
+
+    if (group) return group;
+    else return { state_group: key as TStateGroups, state_count: 0 };
+  });
+
 export default function ProfileOverviewPage({ params }: Route.ComponentProps) {
   const { workspaceSlug, userId } = params;
 
@@ -32,12 +40,11 @@ export default function ProfileOverviewPage({ params }: Route.ComponentProps) {
     userService.getUserProfileData(workspaceSlug, userId)
   );
 
-  const stateDistribution: IUserStateDistribution[] = Object.keys(GROUP_CHOICES).map((key) => {
-    const group = userProfile?.state_distribution.find((g) => g.state_group === key);
-
-    if (group) return group;
-    else return { state_group: key as TStateGroups, state_count: 0 };
-  });
+  const stateDistribution = fillGroups(userProfile?.state_distribution);
+  // Hanya ada untuk jenjang di atas staf; staf tidak melihat bagian ini.
+  const createdDistribution = userProfile?.created_state_distribution
+    ? fillGroups(userProfile.created_state_distribution)
+    : null;
 
   return (
     <>
@@ -45,6 +52,9 @@ export default function ProfileOverviewPage({ params }: Route.ComponentProps) {
       <ContentWrapper className="space-y-7">
         <ProfileStats userProfile={userProfile} />
         <ProfileWorkload stateDistribution={stateDistribution} />
+        {createdDistribution && (
+          <ProfileWorkload stateDistribution={createdDistribution} title={t("profile.stats.created_workload")} />
+        )}
         <div className="grid grid-cols-1 items-stretch gap-5 xl:grid-cols-2">
           <ProfilePriorityDistribution userProfile={userProfile} />
           <ProfileStateDistribution stateDistribution={stateDistribution} userProfile={userProfile} />
