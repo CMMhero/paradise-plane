@@ -1,0 +1,26 @@
+{
+  "version": "2.22.0",
+  "date": "2026-12-10",
+  "entries": [
+    {
+      "type": "Fixed",
+      "text": "You can pin a department to your favorites again from the sidebar menu next to its name."
+    },
+    {
+      "type": "Changed",
+      "text": "On the home page, the directors approval and overdue lists now show only work items they created or that are assigned to managers and above."
+    },
+    {
+      "type": "Fixed",
+      "text": "The secretary approval list now shows only work items the secretary created."
+    },
+    {
+      "type": "Changed",
+      "text": "Work items that are done or cancelled are no longer subscribed, so they stop piling up in your subscribed list."
+    },
+    {
+      "type": "Added",
+      "text": "Your work now also shows a summary of the work items you created, for leaders, supervisors and above."
+    }
+  ]
+}
