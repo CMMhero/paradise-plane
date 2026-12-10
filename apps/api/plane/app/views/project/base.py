@@ -171,11 +171,22 @@ class ProjectViewSet(BaseViewSet):
             )
             .annotate(inbox_view=F("intake_view"))
             .annotate(sort_order=Subquery(sort_order))
+            .annotate(
+                is_favorite=Exists(
+                    UserFavorite.objects.filter(
+                        user=self.request.user,
+                        entity_identifier=OuterRef("pk"),
+                        entity_type="project",
+                        project_id=OuterRef("pk"),
+                    )
+                )
+            )
             .distinct()
         ).values(
             "id",
             "name",
             "identifier",
+            "is_favorite",
             "sort_order",
             "logo_props",
             "member_role",

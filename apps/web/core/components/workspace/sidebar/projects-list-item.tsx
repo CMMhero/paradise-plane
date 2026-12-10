@@ -14,7 +14,7 @@ import { observer } from "mobx-react";
 import { useParams, useRouter } from "next/navigation";
 import { createRoot } from "react-dom/client";
 import scrollIntoView from "smooth-scroll-into-view-if-needed";
-import { Settings, Share2, LogOut, MoreHorizontal } from "lucide-react";
+import { Settings, Share2, LogOut, MoreHorizontal, Star } from "lucide-react";
 import { Disclosure, Transition } from "@headlessui/react";
 // plane imports
 import { EUserPermissions, EUserPermissionsLevel, MEMBER_TRACKER_ELEMENTS } from "@plane/constants";
@@ -23,6 +23,7 @@ import { useTranslation } from "@plane/i18n";
 import { Logo } from "@plane/propel/emoji-icon-picker";
 import { LinkIcon, ArchiveIcon, ChevronRightIcon } from "@plane/propel/icons";
 import { IconButton } from "@plane/propel/icon-button";
+import { setPromiseToast } from "@plane/propel/toast";
 import { Tooltip } from "@plane/propel/tooltip";
 import { CustomMenu, DropIndicator, DragHandle, ControlLink } from "@plane/ui";
 import { cn } from "@plane/utils";
@@ -75,7 +76,7 @@ export const SidebarProjectsListItem = observer(function SidebarProjectsListItem
   // store hooks
   const { t } = useTranslation();
   const { isModuleEnabled } = useParadiseModules();
-  const { getPartialProjectById } = useProject();
+  const { getPartialProjectById, addProjectToFavorites, removeProjectFromFavorites } = useProject();
   const { isMobile } = usePlatformOS();
   const { allowPermissions } = useUserPermissions();
   const { getIsProjectListOpen, toggleProjectListOpen } = useCommandPalette();
@@ -133,6 +134,26 @@ export const SidebarProjectsListItem = observer(function SidebarProjectsListItem
     workspaceSlug.toString(),
     project?.id
   );
+
+  const handleAddToFavorites = () => {
+    if (!project) return;
+    const promise = addProjectToFavorites(workspaceSlug.toString(), project.id);
+    setPromiseToast(promise, {
+      loading: "Adding department to favorites...",
+      success: { title: "Success!", message: () => "Department added to favorites." },
+      error: { title: "Error!", message: () => "Couldn't add the department to favorites. Please try again." },
+    });
+  };
+
+  const handleRemoveFromFavorites = () => {
+    if (!project) return;
+    const promise = removeProjectFromFavorites(workspaceSlug.toString(), project.id);
+    setPromiseToast(promise, {
+      loading: "Removing department from favorites...",
+      success: { title: "Success!", message: () => "Department removed from favorites." },
+      error: { title: "Error!", message: () => "Couldn't remove the department from favorites. Please try again." },
+    });
+  };
 
   const handleLeaveProject = () => {
     setLeaveProjectModal(true);
@@ -384,21 +405,20 @@ export const SidebarProjectsListItem = observer(function SidebarProjectsListItem
                   closeOnSelect
                   onMenuClose={() => setIsMenuActive(false)}
                 >
-                  {/* TODO: Removed is_favorite logic due to the optimization in projects API */}
-                  {/* {isAuthorized && (
+                  {isAuthorized && (
                     <CustomMenu.MenuItem
                       onClick={project.is_favorite ? handleRemoveFromFavorites : handleAddToFavorites}
                     >
                       <span className="flex items-center justify-start gap-2">
                         <Star
-                          className={cn("h-3.5 w-3.5 ", {
+                          className={cn("h-3.5 w-3.5", {
                             "fill-label-yellow-icon stroke-label-yellow-icon": project.is_favorite,
                           })}
                         />
                         <span>{project.is_favorite ? t("remove_from_favorites") : t("add_to_favorites")}</span>
                       </span>
                     </CustomMenu.MenuItem>
-                  )} */}
+                  )}
 
                   {/* publish project settings */}
                   {isAdmin && (
