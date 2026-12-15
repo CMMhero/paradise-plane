@@ -60,6 +60,17 @@ of letters, numbers or symbols. To be stricter, set God Mode > Security >
 guessable passwords. The default, Length only, accepts easy ones such as
 `12345678`.
 
+**Default password.** God Mode > People > Defaults > Default password sets the
+password new accounts start with (the New account form is prefilled with it).
+Changing it also switches every member still on the old default to the new one
+and signs them out. Members who chose their own password are never touched.
+
+**Sign in as.** A Super Admin can open Members > a member > View as to see the
+app exactly as that member sees it. It opens in a new tab, is read-only (every
+write is refused), ends after 2 hours, is recorded in the audit log, and does
+not count as the member being active. The banner's Exit button returns to God
+Mode.
+
 **Design system (KEP-64).** Every color, radius, font, and motion value is a
 token in `packages/tailwind-config/paradise-tampilan.css`. Components use token
 classes and component props (`variant`, `size`) and don't write their own
