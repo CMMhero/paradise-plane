@@ -26,9 +26,11 @@ from plane.license.api.views import (
     InstanceMemberSessionEndpoint,
 )
 from plane.license.api.views.member import InstanceMemberPreferenceEndpoint
+from plane.license.api.views.masuk_sebagai import InstanceMemberImpersonateEndpoint
 from plane.license.api.views.member_profile import InstanceMemberProfileEndpoint
 from plane.license.api.views.bawaan_member import (
     InstanceMemberDefaultsApplyEndpoint,
+    InstanceDefaultPasswordEndpoint,
     InstanceMemberDefaultsEndpoint,
     InstanceProjectDefaultsEndpoint,
 )
@@ -150,6 +152,12 @@ urlpatterns = [
         "members/defaults/apply/",
         InstanceMemberDefaultsApplyEndpoint.as_view(),
         name="instance-member-defaults-apply",
+    ),
+    path("members/default-password/", InstanceDefaultPasswordEndpoint.as_view(), name="instance-default-password"),
+    path(
+        "members/<uuid:pk>/impersonate/",
+        InstanceMemberImpersonateEndpoint.as_view(),
+        name="instance-member-impersonate",
     ),
     # Paradise: bawaan project baru (visibilitas, zona waktu, arsip/tutup otomatis).
     path("projects/defaults/", InstanceProjectDefaultsEndpoint.as_view(), name="instance-project-defaults"),

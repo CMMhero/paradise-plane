@@ -1,0 +1,14 @@
+{
+  "version": "2.23.0",
+  "date": "2026-12-15",
+  "entries": [
+    {
+      "type": "Added",
+      "text": "Super Admins can now open the app as a member, read-only, to see exactly what that person sees when helping with a question."
+    },
+    {
+      "type": "Changed",
+      "text": "New accounts now start with a default password that Super Admins can change in God Mode."
+    }
+  ]
+}

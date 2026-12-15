@@ -10,6 +10,8 @@ from rest_framework.response import Response
 # Module imports
 from plane.license.audit_godmode import catat_godmode
 from plane.license.api.views.base import BaseAPIView
+from plane.db.models import Session
+from plane.utils import password_bawaan
 from plane.utils.cache import invalidate_cache
 from plane.utils.bawaan_member import (
     BAGIAN_MASSAL,
@@ -105,3 +107,43 @@ class InstanceProjectDefaultsEndpoint(BaseAPIView):
             detail="New-project defaults updated",
         )
         return self._balas(bawaan)
+
+
+class InstanceDefaultPasswordEndpoint(BaseAPIView):
+    """Password bawaan akun baru dan akun yang belum pernah menggantinya. Hanya Super Admin.
+
+    `GET` membalas teks bawaan dan berapa akun aktif yang masih memakainya.
+    `PATCH {"password": "..."}` mengganti bawaan DAN password semua akun yang masih
+    memakai bawaan lama, lalu mengakhiri sesi mereka (aturan yang sama dengan reset
+    password dari editor member). Akun yang sudah memilih password sendiri tidak tersentuh.
+    """
+
+    def get(self, request):
+        return Response(password_bawaan.hitung(), status=status.HTTP_200_OK)
+
+    def patch(self, request):
+        baru = request.data.get("password") if isinstance(request.data, dict) else None
+        if not isinstance(baru, str) or len(baru) < password_bawaan.PANJANG_MIN:
+            return Response(
+                {"error": f"Password must be at least {password_bawaan.PANJANG_MIN} characters."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        lama, _ = password_bawaan.baca()
+        if baru == lama:
+            return Response({**password_bawaan.hitung(), "updated": 0}, status=status.HTTP_200_OK)
+
+        jumlah, ids = password_bawaan.ganti(baru)
+        # Sesi lama harus ikut mati, kalau tidak password baru tidak berarti apa-apa.
+        # Session.user_id adalah CharField (jebakan D2), cocokkan sebagai string.
+        sesi = Session.objects.filter(user_id__in=ids).delete()[0] if ids else 0
+        catat_godmode(
+            request,
+            kind="default_password",
+            label="Default password",
+            changes={"accounts_updated": ["", str(jumlah)]},
+            detail=f"Default password changed; {jumlah} account(s) still on it were updated, {sesi} session(s) ended",
+        )
+        return Response(
+            {**password_bawaan.hitung(), "updated": jumlah, "sessions_ended": sesi},
+            status=status.HTTP_200_OK,
+        )

@@ -79,6 +79,8 @@ class UserEndpoint(BaseViewSet):
     @method_decorator(vary_on_cookie)
     def retrieve(self, request):
         serialized_data = UserMeSerializer(request.user).data
+        # Paradise: sesi "Sign in as" dari God Mode, supaya web menampilkan banner.
+        serialized_data["is_impersonated"] = bool(request.session.get("impersonated_by"))
         return Response(serialized_data, status=status.HTTP_200_OK)
 
     @method_decorator(cache_control(private=True, max_age=12))

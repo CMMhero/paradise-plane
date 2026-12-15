@@ -30,6 +30,8 @@ JENIS_LABEL: dict[str, str] = {
     "project_defaults": "Project defaults",
     "super_admin": "Super Admin",
     "account": "Account",
+    "account_impersonation": "Account sign-in as",
+    "default_password": "Default password",
     "account_preferences": "Account preferences",
     "email_config": "Email configuration",
     "account_session": "Account session",

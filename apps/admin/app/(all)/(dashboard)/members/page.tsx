@@ -386,13 +386,25 @@ function ModalAkunBaru({
   onDibuat: () => Promise<unknown>;
 }) {
   const { s } = useGodmodeStrings();
-  const [form, setForm] = useState({ email: "", display_name: "", password: "" });
+  // password null = belum diketik: memakai password bawaan God Mode (diturunkan saat render, bukan lewat efek).
+  const [form, setForm] = useState<{ email: string; display_name: string; password: string | null }>({
+    email: "",
+    display_name: "",
+    password: null,
+  });
   const [sibuk, setSibuk] = useState(false);
-  const pendek = form.password.length > 0 && form.password.length < 8;
-  const siap = form.email.trim() && form.display_name.trim() && form.password.length >= 8 && !sibuk;
+  // Password bawaan dari God Mode: mengisi kolom sekali per pembukaan modal, tetap bisa diubah.
+  const { data: bawaan } = useSWR(isOpen ? "INSTANCE_DEFAULT_PASSWORD" : null, () => memberService.passwordBawaan(), {
+    revalidateOnFocus: false,
+  });
+  const password = form.password ?? bawaan?.password ?? "";
+  const pendek = password.length > 0 && password.length < 8;
+  const siap = form.email.trim() && form.display_name.trim() && password.length >= 8 && !sibuk;
+
+  const adalahBawaan = Boolean(bawaan?.password) && password === bawaan?.password;
 
   const tutup = () => {
-    setForm({ email: "", display_name: "", password: "" });
+    setForm({ email: "", display_name: "", password: null });
     onClose();
   };
 
@@ -400,7 +412,7 @@ function ModalAkunBaru({
     if (!siap) return;
     setSibuk(true);
     try {
-      await memberService.create(form);
+      await memberService.create({ ...form, password });
       await onDibuat();
       tutup();
       setToast({
@@ -461,15 +473,15 @@ function ModalAkunBaru({
         </Field>
         <Field
           label={s.members.field_password}
-          hint={s.members.field_password_hint}
+          hint={adalahBawaan ? s.members.field_password_default_hint : s.members.field_password_hint}
           error={pendek ? s.editor.password_too_short : undefined}
         >
           <Input
             className="w-full"
-            type="password"
+            type={adalahBawaan ? "text" : "password"}
             autoComplete="new-password"
             hasError={pendek}
-            value={form.password}
+            value={password}
             onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
           />
         </Field>

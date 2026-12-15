@@ -145,6 +145,8 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    # Paradise: sesi "lihat sebagai member" hanya-baca (God Mode > Members).
+    "plane.middleware.masuk_sebagai.ImpersonationReadOnlyMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "crum.CurrentRequestUserMiddleware",
     # Audit trail: menangkap aktor + IP per request. Harus setelah Authentication.

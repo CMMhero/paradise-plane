@@ -52,6 +52,8 @@ export interface IUser extends IUserLite {
   username: string;
   last_login_medium: TLoginMediums;
   theme: IUserTheme;
+  /** Paradise: sesi ini dibuka Super Admin lewat "Sign in as" (hanya-baca). */
+  is_impersonated?: boolean;
 }
 
 export interface IUserAccount {

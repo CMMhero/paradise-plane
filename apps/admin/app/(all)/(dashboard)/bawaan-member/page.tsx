@@ -25,6 +25,7 @@ import { godmodeStrings, useGodmodeStrings } from "@/app/i18n/godmode";
 import { MenuTabs } from "@/components/common/section-tabs";
 import { BidangProfil } from "../members/bidang-profil";
 import { BidangNavigasi, BidangTataLetak } from "../members/bidang-tampilan";
+import { PasswordBawaan } from "./password";
 import { TerapkanKeSemua } from "./terapkan";
 import type { Route } from "./+types/page";
 
@@ -217,6 +218,7 @@ function BawaanMemberPage(_props: Route.ComponentProps) {
             {berubah && <span className="text-11 text-warning-primary">{t.unsaved}</span>}
           </div>
 
+          <PasswordBawaan />
           <TerapkanKeSemua isDirty={berubah} />
         </div>
       )}
