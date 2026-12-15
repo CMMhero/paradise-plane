@@ -27,6 +27,7 @@ places they hold.
 
 - Time logging on work items.
 - Personal and project settings managed from God Mode.
+- God Mode default password for new and never-changed accounts, and a read-only "View as member" session for Super Admins.
 - Company wiki with per-folder edit control and nested pages.
 - Division dashboard, KPI pages, audit logs, initiatives.
 - Progress report per person, grouped by Claude, exported to Excel.

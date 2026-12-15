@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # See the LICENSE file for details.
 
+from plane.authentication.views.app.masuk_sebagai import ImpersonateEnterEndpoint, ImpersonateExitEndpoint
 from django.urls import path
 
 from .views import (
@@ -52,6 +53,9 @@ urlpatterns = [
     path("sign-up/", SignUpAuthEndpoint.as_view(), name="sign-up"),
     path("spaces/sign-in/", SignInAuthSpaceEndpoint.as_view(), name="space-sign-in"),
     path("spaces/sign-up/", SignUpAuthSpaceEndpoint.as_view(), name="space-sign-up"),
+    # Paradise: Super Admin melihat aplikasi sebagai member (hanya-baca)
+    path("impersonate/", ImpersonateEnterEndpoint.as_view(), name="impersonate"),
+    path("impersonate/exit/", ImpersonateExitEndpoint.as_view(), name="impersonate-exit"),
     # signout
     path("sign-out/", SignOutAuthEndpoint.as_view(), name="sign-out"),
     path("spaces/sign-out/", SignOutAuthSpaceEndpoint.as_view(), name="space-sign-out"),

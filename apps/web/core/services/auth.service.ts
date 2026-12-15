@@ -60,25 +60,33 @@ export class AuthService extends APIService {
   }
 
   async signOut(baseUrl: string): Promise<any> {
-    await this.requestCSRFToken().then((data) => {
-      const csrfToken = data?.csrf_token;
+    return this.postForm(`${baseUrl}/auth/sign-out/`);
+  }
 
-      if (!csrfToken) throw Error("CSRF token not found");
+  /** Paradise: akhiri sesi "lihat sebagai member" dari God Mode dan kembali ke God Mode. */
+  async exitImpersonation(baseUrl: string): Promise<any> {
+    return this.postForm(`${baseUrl}/auth/impersonate/exit/`);
+  }
 
-      const form = document.createElement("form");
-      const element1 = document.createElement("input");
+  private async postForm(action: string): Promise<any> {
+    const data = await this.requestCSRFToken();
+    const csrfToken = data?.csrf_token;
 
-      form.method = "POST";
-      form.action = `${baseUrl}/auth/sign-out/`;
+    if (!csrfToken) throw Error("CSRF token not found");
 
-      element1.value = csrfToken;
-      element1.name = "csrfmiddlewaretoken";
-      element1.type = "hidden";
-      form.appendChild(element1);
+    const form = document.createElement("form");
+    const element1 = document.createElement("input");
 
-      document.body.appendChild(form);
+    form.method = "POST";
+    form.action = action;
 
-      form.submit();
-    });
+    element1.value = csrfToken;
+    element1.name = "csrfmiddlewaretoken";
+    element1.type = "hidden";
+    form.appendChild(element1);
+
+    document.body.appendChild(form);
+
+    form.submit();
   }
 }

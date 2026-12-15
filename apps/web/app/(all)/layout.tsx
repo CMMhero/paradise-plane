@@ -6,6 +6,7 @@
 
 import { Outlet } from "react-router";
 import type { Route } from "./+types/layout";
+import { ImpersonationBanner } from "@/components/common/impersonation-banner";
 import { PreloadResources } from "./layout.preload";
 
 export const meta: Route.MetaFunction = () => [
@@ -17,6 +18,7 @@ export default function AppLayout() {
   return (
     <>
       <PreloadResources />
+      <ImpersonationBanner />
       <Outlet />
     </>
   );

@@ -35,6 +35,7 @@ from plane.utils.bawaan_member import (
     periksa_profil,
     periksa_work_items,
 )
+from plane.utils import password_bawaan
 from plane.utils.preferensi_member import baca_tampilan, ubah_navigasi, ubah_tata_letak
 from plane.utils.preferensi_email import SAKLAR_NOTIFIKASI, dikunci, saklar_efektif, terapkan_perubahan
 from plane.db.models.workspace import ROLE_CHOICES
@@ -292,7 +293,8 @@ class InstanceMemberEndpoint(BaseAPIView):
         """Buat akun baru. Satu-satunya jalan masuk selama signup mati."""
         email = (request.data.get("email") or "").strip().lower()
         nama = (request.data.get("display_name") or "").strip()
-        password = request.data.get("password") or ""
+        # Kosong = password bawaan dari God Mode (Default password).
+        password = request.data.get("password") or password_bawaan.baca()[0]
 
         if not email or "@" not in email:
             return Response({"error": "Invalid email."}, status=status.HTTP_400_BAD_REQUEST)
@@ -325,7 +327,9 @@ class InstanceMemberEndpoint(BaseAPIView):
                 last_name=belakang,
                 is_password_autoset=False,
             )
-            u.set_password(password)
+            # Sama dengan bawaan = ikut hash bersama, supaya ikut berganti saat
+            # password bawaan diubah (plane/utils/password_bawaan.py).
+            password_bawaan.kenakan(u, password)
             u.save()
             # Dibuat sekarang, bukan saat login pertama: bawaan yang berlaku adalah
             # yang ada ketika akun dibuat, dan editor member langsung menampilkannya.
@@ -523,7 +527,7 @@ class InstanceMemberEndpoint(BaseAPIView):
                     {"error": f"Password must be at least {_PANJANG_PASSWORD_MIN} characters."},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
-            u.set_password(password)
+            password_bawaan.kenakan(u, password)
             # `is_password_autoset=True` berarti "password belum pernah dipilih
             # sendiri" dan memicu alur ganti-password paksa. Admin yang mengeset
             # password bukan itu, nilainya harus False.

@@ -55,6 +55,9 @@ class LastActiveMiddleware:
         user = getattr(request, "user", None)
         if user is None or not user.is_authenticated:
             return
+        # Sesi pinjaman Super Admin ("Sign in as") bukan keaktifan member.
+        if getattr(request, "session", None) is not None and request.session.get("impersonated_by"):
+            return
 
         sekarang = timezone.now()
         sebelumnya = getattr(user, "last_active", None)

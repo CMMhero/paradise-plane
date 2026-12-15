@@ -19,7 +19,7 @@
  */
 
 import { useEffect, useState } from "react";
-import { Building2, KeyRound, Settings2, ShieldAlert, ShieldCheck, Trash2, UserRound } from "lucide-react";
+import { Building2, Eye, KeyRound, Settings2, ShieldAlert, ShieldCheck, Trash2, UserRound } from "lucide-react";
 // plane imports
 import { Badge } from "@plane/propel/badge";
 import { Button } from "@plane/propel/button";
@@ -144,6 +144,31 @@ export function MemberEditor({
   const [cabang, setCabang] = useState(cabangAwal);
   const direkturCabang = Number(tingkat) === TINGKAT_CABANG;
   const [sibuk, setSibuk] = useState(false);
+  const [membukaSebagai, setMembukaSebagai] = useState(false);
+
+  // Tab dibuka SEKARANG (di dalam klik) lalu diarahkan sesudah tautannya jadi;
+  // window.open setelah await diblokir peramban sebagai pop-up.
+  const handleLihatSebagai = async () => {
+    const tab = window.open("", "_blank");
+    if (!tab) {
+      setToast({ type: TOAST_TYPE.ERROR, title: s.editor.view_as_failed, message: s.editor.view_as_popup });
+      return;
+    }
+    setMembukaSebagai(true);
+    try {
+      const { url } = await memberService.masukSebagai(member.id);
+      tab.location.href = url;
+    } catch (err) {
+      tab.close();
+      setToast({
+        type: TOAST_TYPE.ERROR,
+        title: s.editor.view_as_failed,
+        message: (err as { error?: string })?.error ?? s.editor.view_as_failed,
+      });
+    } finally {
+      setMembukaSebagai(false);
+    }
+  };
   const [frasa, setFrasa] = useState("");
   const [sibukGrant, setSibukGrant] = useState(false);
   const pref = useMemberPreferences(member.id);
@@ -302,6 +327,20 @@ export function MemberEditor({
       }
       footer={
         <>
+          {member.is_active && (
+            <Button
+              variant="secondary"
+              size="base"
+              className="mr-auto"
+              prependIcon={<Eye />}
+              title={s.editor.view_as_hint}
+              loading={membukaSebagai}
+              disabled={sibuk}
+              onClick={() => void handleLihatSebagai()}
+            >
+              {s.editor.view_as}
+            </Button>
+          )}
           <Button variant="secondary" size="base" disabled={sibuk} onClick={onTutup}>
             {s.editor.cancel}
           </Button>

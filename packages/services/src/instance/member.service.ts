@@ -218,6 +218,8 @@ export type TMemberDefaults = {
 };
 
 /** Bagian yang bisa diterapkan ke member LAMA sekaligus. */
+export type TDefaultPassword = { password: string; count: number; total: number };
+
 export type TMemberDefaultsSection = "navigasi" | "work_items" | "tampilan";
 
 /** Setelan project baru. Cermin `PABRIK` di plane/utils/bawaan_project.py. */
@@ -372,6 +374,33 @@ export class InstanceMemberService extends APIService {
   /** Samakan member LAMA dengan bawaan sekarang (hanya navigasi & tata letak). */
   async terapkanBawaan(sections: TMemberDefaultsSection[]): Promise<{ updated: Record<string, number> }> {
     return this.post("/api/instances/members/defaults/apply/", { sections })
+      .then((r) => r?.data)
+      .catch((e) => {
+        throw e?.response?.data ?? e;
+      });
+  }
+
+  /** Password bawaan akun + berapa akun aktif yang masih memakainya. */
+  async passwordBawaan(): Promise<TDefaultPassword> {
+    return this.get("/api/instances/members/default-password/")
+      .then((r) => r?.data)
+      .catch((e) => {
+        throw e?.response?.data ?? e;
+      });
+  }
+
+  /** Ganti password bawaan; semua akun yang MASIH memakainya ikut berganti dan sesinya berakhir. */
+  async ubahPasswordBawaan(password: string): Promise<TDefaultPassword & { updated: number; sessions_ended?: number }> {
+    return this.patch("/api/instances/members/default-password/", { password })
+      .then((r) => r?.data)
+      .catch((e) => {
+        throw e?.response?.data ?? e;
+      });
+  }
+
+  /** Tautan sekali pakai (60 detik) untuk membuka aplikasi sebagai member, hanya-baca. */
+  async masukSebagai(id: string): Promise<{ url: string }> {
+    return this.post(`/api/instances/members/${id}/impersonate/`, {})
       .then((r) => r?.data)
       .catch((e) => {
         throw e?.response?.data ?? e;
