@@ -6,6 +6,29 @@ Date format: YYYY-MM-DD. Commit references point to this repository.
 
 ---
 
+## 2026-12-15
+
+### Version 2.23.0
+
+- **2.22.0 to 2.23.0, minor.** Two new God Mode features: a default password
+  that can be changed for everyone still on it, and a read-only "View as"
+  session for Super Admins. Migration `0197` rewrites the stored hash of every
+  account still on `P@ssw0rd` to one shared hash (password unchanged). Operator
+  step: none; the migration runs with the normal deploy and takes about 0.3
+  seconds per account.
+- **Default password.** People > Defaults > Default password shows the current
+  default and how many active members still use it. Changing it switches all of
+  them to the new one and ends their sessions; members who chose their own
+  password are never touched. The New account form is prefilled with it, and a
+  blank password also uses it. Stored encrypted in `PARADISE_DEFAULT_PASSWORD`,
+  with one shared hash in `PARADISE_DEFAULT_PASSWORD_HASH`.
+- **View as.** Members > member > View as opens the app as that member in a new
+  tab through a one-time 60 second token. The session is read-only (every write
+  returns 403), lasts 2 hours, is audit-logged, and does not update the
+  member's last active or login time. A bottom banner has an Exit button.
+
+---
+
 ## 2026-12-10
 
 ### Version 2.22.0
