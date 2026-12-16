@@ -12,6 +12,7 @@ from rest_framework.response import Response
 # Module imports
 from .base import BaseAPIView
 from plane.utils.akses_privat import saring_tugas_privat
+from plane.utils.induk_divisi import project_satu_divisi
 from plane.db.models import Issue, ProjectMember, IssueRelation
 from plane.utils.issue_search import search_issues
 
@@ -128,7 +129,10 @@ class IssueSearchEndpoint(BaseAPIView):
             self.request.user,
         )
 
-        if workspace_search == "false":
+        if workspace_search == "false" and "true" in (parent, sub_issue):
+            # Induk dan sub-item boleh dari departemen lain yang satu divisi.
+            issues = issues.filter(project_id__in=project_satu_divisi(project_id))
+        elif workspace_search == "false":
             issues = self.filter_issues_by_project(project_id, issues)
 
         if query:

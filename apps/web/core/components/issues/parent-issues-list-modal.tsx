@@ -124,7 +124,7 @@ export function ParentIssuesListModal({
                 {searchTerm}
                 {'"'}
               </span>{" "}
-              in department:
+              in division:
             </h5>
           )}
 

@@ -49,7 +49,7 @@ from plane.app.serializers import (
 )
 from plane.bgtasks.issue_activities_task import issue_activity
 from plane.utils.sinyal_data import siarkan_tugas
-from plane.utils.kunci_selesai import galat_induk_selesai, galat_tugas_selesai
+from plane.utils.kunci_selesai import galat_tugas_selesai
 from plane.utils.akses_privat import boleh_lihat_tugas, galat_ubah_privat, saring_tugas_privat
 from plane.utils.daftar_tugas import DaftarTugas
 from plane.utils.ekspor_tugas import unduh_xlsx
@@ -727,11 +727,8 @@ class IssueViewSet(BaseViewSet):
         if not issue:
             return Response({"error": "Issue not found"}, status=status.HTTP_404_NOT_FOUND)
 
-        # P29: tugas selesai terkunci, kecuali pembukaan kembali yang sah. Induk
-        # yang selesai juga tidak boleh kehilangan sub-item lewat PATCH anaknya.
-        galat_selesai = galat_tugas_selesai(issue, request.user, request.data) or (
-            galat_induk_selesai([issue.parent_id]) if "parent_id" in request.data else None
-        )
+        # P29: tugas selesai terkunci, kecuali pembukaan kembali atau tautan induk.
+        galat_selesai = galat_tugas_selesai(issue, request.user, request.data)
         if galat_selesai:
             return Response({"error": galat_selesai}, status=status.HTTP_403_FORBIDDEN)
 

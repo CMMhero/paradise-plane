@@ -216,6 +216,13 @@ class SubIssuesEndpoint(BaseAPIView):
         # Scope to workspace to prevent cross-tenant IDOR
         sub_issues = Issue.issue_objects.filter(id__in=sub_issue_ids, workspace__slug=slug)
 
+        from plane.utils.induk_divisi import galat_tautan_induk  # noqa: PLC0415
+
+        for project_anak in {s.project_id for s in sub_issues}:
+            galat = galat_tautan_induk(project_anak, parent_issue.project_id, request.user)
+            if galat:
+                return Response({"error": galat}, status=status.HTTP_400_BAD_REQUEST)
+
         for sub_issue in sub_issues:
             sub_issue.parent = parent_issue
 

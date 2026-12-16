@@ -87,7 +87,7 @@ from plane.settings.storage import S3Storage
 from plane.utils.tipe_unggahan import tipe_lampiran_diizinkan
 from plane.utils.path_validator import sanitize_filename
 from plane.utils.plan_limits import batas_ukuran_unggahan
-from plane.utils.kunci_selesai import galat_induk_selesai, galat_tugas_selesai
+from plane.utils.kunci_selesai import galat_tugas_selesai
 from plane.utils.task_access import (
     bisa_ganti_tenggat,
     bisa_hapus_tugas,
@@ -819,10 +819,8 @@ class IssueDetailAPIEndpoint(BaseAPIView):
         """
         issue = Issue.objects.get(workspace__slug=slug, project_id=project_id, pk=pk)
 
-        # P29: tugas selesai terkunci untuk API token juga, kecuali pembukaan kembali yang sah.
-        galat_selesai = galat_tugas_selesai(issue, request.user, request.data) or (
-            galat_induk_selesai([issue.parent_id]) if "parent" in request.data else None
-        )
+        # P29: tugas selesai terkunci untuk API token juga, kecuali pembukaan kembali atau tautan induk.
+        galat_selesai = galat_tugas_selesai(issue, request.user, request.data)
         if galat_selesai:
             return Response({"error": galat_selesai}, status=status.HTTP_403_FORBIDDEN)
 

@@ -27,6 +27,9 @@ Aturan:
   Tanpa itu, staf yang memasang sub-item milik atasannya ke tugas induk diam-diam
   menugaskan atasannya ke induk itu. Naiknya tetap terjadi saat atasan sendiri
   yang memicunya.
+* Induk boleh di project lain yang satu divisi (`induk_divisi.py`). Hanya orang
+  yang anggota aktif project induk yang naik, dan induk yang selesai terkunci
+  (P29) dilewati: tautan ke tugas selesai tidak mengubah isinya.
 
 Dipanggil sesudah assignee, induk, atau module sebuah tugas berubah (serializer
 buat/ubah tugas, tambah sub-work item, tambah tugas ke module). Idempoten dan
@@ -64,10 +67,11 @@ def naikkan_assignee(issue_id, actor):
     dihitung Staf). Mengembalikan (jumlah assignee induk ditambah, jumlah anggota
     module ditambah).
     """
-    from plane.db.models import IssueAssignee, ModuleIssue, ModuleMember  # noqa: PLC0415
+    from plane.db.models import Issue, IssueAssignee, ModuleIssue, ModuleMember, ProjectMember  # noqa: PLC0415
     from plane.utils import aturan  # noqa: PLC0415
     from plane.utils.atasan import atasan_di_antara  # noqa: PLC0415
     from plane.utils.aturan.area_tugas import BUBBLE_SUBITEM_ASSIGNEES  # noqa: PLC0415
+    from plane.utils.kunci_selesai import tugas_terkunci  # noqa: PLC0415
 
     if not aturan.get_bool(BUBBLE_SUBITEM_ASSIGNEES):
         return 0, 0
@@ -78,11 +82,23 @@ def naikkan_assignee(issue_id, actor):
     if not asal:
         return 0, 0
 
+    terkunci = {
+        i.id
+        for i in Issue.objects.filter(id__in=[b[0] for b in rantai[1:]]).select_related("state")
+        if tugas_terkunci(i)
+    }
     ditambah_induk = 0
     for induk_id, _, project_id, workspace_id, pembuat_id in rantai[1:]:
+        if induk_id in terkunci:
+            continue
         ada = set(IssueAssignee.objects.filter(issue_id=induk_id).values_list("assignee_id", flat=True))
         baru = asal - ada
         baru -= atasan_di_antara(actor, workspace_id, project_id, baru)
+        baru &= set(
+            ProjectMember.objects.filter(project_id=project_id, member_id__in=baru, is_active=True).values_list(
+                "member_id", flat=True
+            )
+        )
         if not baru:
             continue
         try:
@@ -115,6 +131,11 @@ def naikkan_assignee(issue_id, actor):
     for module_id, (project_id, workspace_id) in module_ke_proj.items():
         ada = set(ModuleMember.objects.filter(module_id=module_id).values_list("member_id", flat=True))
         baru = asal - ada
+        baru &= set(
+            ProjectMember.objects.filter(project_id=project_id, member_id__in=baru, is_active=True).values_list(
+                "member_id", flat=True
+            )
+        )
         if not baru:
             continue
         try:

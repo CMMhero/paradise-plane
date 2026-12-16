@@ -5,8 +5,11 @@
 
 """Tugas di status `completed` tidak bisa diubah oleh siapa pun, admin dan Super Admin termasuk.
 
-Satu-satunya perubahan yang boleh adalah membuka kembali: memindahkan status keluar
-dari selesai, tanpa perubahan lain di permintaan yang sama. Yang boleh membuka
+Perubahan yang boleh: membuka kembali (memindahkan status keluar dari selesai, tanpa
+perubahan lain di permintaan yang sama) dan menautkan induk/sub-item. Tautan induk
+bukan isi tugas: keputusan user 2026-12-15, tugas baru boleh merujuk tugas yang sudah
+selesai sebagai induknya alih-alih menduplikasinya, dan tugas selesai boleh dipasang
+atau dilepas sebagai sub-item. Yang boleh membuka
 kembali: Super Admin, admin workspace, dan atasan (REOPEN_MIN_LEVEL ke atas, bawaan
 Supervisor) yang semua assignee-nya bawahannya. Leader tidak: ia tidak menyetujui,
 jadi ia juga tidak membatalkan hasil persetujuan.
@@ -34,6 +37,8 @@ PESAN_TAK_BOLEH_BUKA = (
 # Kunci yang boleh ikut terkirim bersama pembukaan kembali: urutan kartu saat
 # diseret antarkolom papan, bukan isi tugas.
 _KUNCI_BUKA = frozenset({"state_id", "state", "sort_order"})
+# Isi PATCH yang hanya menautkan atau melepas induk, sah selama tugasnya selesai.
+KUNCI_INDUK = frozenset({"parent_id", "parent"})
 
 
 def tugas_selesai(issue):
@@ -91,15 +96,17 @@ def _status_tujuan(issue, perubahan):
 
 
 def galat_tugas_selesai(issue, actor, perubahan=None):
-    """Pesan galat kalau `issue` selesai dan permintaan ini bukan pembukaan kembali yang sah.
+    """Pesan galat kalau `issue` selesai dan permintaan ini bukan pembukaan kembali atau tautan induk.
 
     `perubahan` = isi PATCH. None = penulisan apa pun selain status (komentar,
-    tautan, lampiran, sub-item, ...), yang selalu ditolak selama tugasnya selesai.
+    tautan, lampiran, ...), yang selalu ditolak selama tugasnya selesai.
     """
     if not tugas_terkunci(issue):
         return None
     if not hasattr(perubahan, "get"):
         return PESAN_TERKUNCI
+    if perubahan.keys() and set(perubahan.keys()) <= KUNCI_INDUK:
+        return None
     tujuan = _status_tujuan(issue, perubahan)
     if tujuan is None or str(tujuan) == str(issue.state_id):
         return PESAN_TERKUNCI
@@ -113,14 +120,4 @@ def galat_tugas_selesai(issue, actor, perubahan=None):
         return PESAN_BUKA_SAJA
     if not boleh_buka_kembali(actor, issue):
         return PESAN_TAK_BOLEH_BUKA
-    return None
-
-
-def galat_induk_selesai(induk_ids):
-    """Sub-item tidak bisa ditambahkan ke, atau dilepas dari, tugas yang selesai."""
-    from plane.db.models import Issue  # noqa: PLC0415
-
-    ids = [i for i in induk_ids if i]
-    if ids and any(tugas_terkunci(i) for i in Issue.objects.filter(id__in=ids).select_related("state")):
-        return PESAN_TERKUNCI
     return None

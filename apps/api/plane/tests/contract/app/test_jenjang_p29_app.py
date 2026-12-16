@@ -358,7 +358,7 @@ class TestSelesaiTerkunci:
         komentar = _klien(p29.staf).post(_url(URL_KOMENTAR, p29, tugas), {"comment_html": "<p>x</p>"}, format="json")
         assert komentar.status_code == status.HTTP_403_FORBIDDEN
 
-    def test_pintu_samping_tanggal_dan_sub_item(self, p29):
+    def test_pintu_samping_tanggal_terkunci_tautan_induk_tidak(self, p29):
         tugas, _ = _selesai(p29)
         klien = _klien(p29.sa)
         tanggal = klien.post(
@@ -367,12 +367,11 @@ class TestSelesaiTerkunci:
         assert tanggal.status_code == status.HTTP_403_FORBIDDEN
         anak = _tugas(p29, p29.sup1, [p29.staf], nama="Anak")
         sub = klien.post(_url(URL_SUB, p29, tugas), {"sub_issue_ids": [str(anak.id)]}, format="json")
-        assert sub.status_code == status.HTTP_403_FORBIDDEN
+        assert sub.status_code == status.HTTP_200_OK, getattr(sub, "data", None)
         baru = klien.post(_url(URL_ISSUES, p29), {"name": "Anak baru", "parent_id": str(tugas.id)}, format="json")
-        assert baru.status_code == status.HTTP_403_FORBIDDEN
-        Issue.objects.filter(pk=anak.pk).update(parent=tugas)
+        assert baru.status_code == status.HTTP_201_CREATED, getattr(baru, "data", None)
         lepas = _patch(klien, p29, anak, {"parent_id": None})
-        assert lepas.status_code == status.HTTP_403_FORBIDDEN
+        assert lepas.status_code == status.HTTP_200_OK, getattr(lepas, "data", None)
 
     def test_api_token_ikut_terkunci(self, p29):
         tugas, _ = _selesai(p29)
