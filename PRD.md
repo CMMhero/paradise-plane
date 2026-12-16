@@ -39,6 +39,18 @@ places they hold.
 - Announcements page with a Markdown editor.
 - One email design with a preview page in God Mode.
 
+## Requirements added in 2.24.0
+
+- A finished (locked) work item can be a parent or a sub-item. New work can
+  point at the finished item it follows on from instead of duplicating it. The
+  finished item's own fields stay locked.
+- A parent and its sub-item can sit in different departments of the same
+  division. The person linking them must be an active member of both. Linking
+  across divisions is refused.
+- The parent picker and "add existing sub-item" search the whole division.
+- Assignees bubbling up from a sub-item (KEP-98) skip finished parents and
+  people who are not members of the parent's department.
+
 ## Requirements added in 2.22.0
 
 - Pinning a department (sidebar menu, "Add to favorites") works again.
