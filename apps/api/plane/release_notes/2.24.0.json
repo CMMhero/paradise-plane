@@ -1,0 +1,14 @@
+{
+  "version": "2.24.0",
+  "date": "2026-12-16",
+  "entries": [
+    {
+      "type": "Changed",
+      "text": "A finished work item can now be picked as a parent or added as a sub-item, so new work can point at it instead of duplicating it. Its own fields stay locked."
+    },
+    {
+      "type": "Added",
+      "text": "A parent and its sub-item can now be in different departments of the same division, as long as you are a member of both."
+    }
+  ]
+}
