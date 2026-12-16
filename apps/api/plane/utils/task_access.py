@@ -346,9 +346,6 @@ _JALUR_BEBAS = (
 )
 # Kunci body yang membawa id tugas lain yang ikut disentuh.
 _KUNCI_ISI = ("issues", "issue_ids", "sub_issue_ids", "related_issue")
-# Induk yang dituju body (buat atau pindahkan sub-item): hanya kunci selesai (P29)
-# yang diperiksa di sana, bukan hak ubah induk.
-_KUNCI_INDUK = ("parent_id", "parent")
 
 
 def _uuid_saja(nilai):
@@ -408,8 +405,12 @@ def _induk_tambah_anak(request, kwargs):
     return _uuid_saja(kwargs.get("issue_id"))
 
 
-def galat_ubah_tugas_ids(issue_ids, actor):
-    """Pesan galat pertama kalau actor tak boleh mengubah salah satu tugas, atau None."""
+def galat_ubah_tugas_ids(issue_ids, actor, hanya_tautan_induk=False):
+    """Pesan galat pertama kalau actor tak boleh mengubah salah satu tugas, atau None.
+
+    `hanya_tautan_induk`: request ini hanya memasang induk/sub-item, yang sah
+    walau tugasnya selesai (`KUNCI_INDUK`).
+    """
     from plane.utils.hierarki import galat_ubah_tugas, gerbang_aktif  # noqa: PLC0415
 
     if not issue_ids:
@@ -420,7 +421,7 @@ def galat_ubah_tugas_ids(issue_ids, actor):
     # Tugas yang tidak ada dibiarkan: endpoint-nya sendiri yang menjawab 404.
     issues = list(Issue.objects.filter(id__in=issue_ids).select_related("state"))
     # Tugas selesai terkunci untuk semua orang, katup mati maupun Super Admin (P29).
-    if any(tugas_terkunci(issue) for issue in issues):
+    if not hanya_tautan_induk and any(tugas_terkunci(issue) for issue in issues):
         return PESAN_TERKUNCI
     if not gerbang_aktif():
         return None
@@ -429,7 +430,8 @@ def galat_ubah_tugas_ids(issue_ids, actor):
     if is_super_admin(actor):
         return None
     for issue in issues:
-        galat = galat_ubah_tugas(issue.project_id, issue, actor=actor)
+        # Kunci selesai sudah dinilai di atas.
+        galat = galat_ubah_tugas(issue.project_id, issue, actor=actor, kunci_selesai=False)
         if galat:
             return galat
     return None
@@ -475,17 +477,7 @@ class KepemilikanTugasMixin:
             return
         from rest_framework.exceptions import PermissionDenied  # noqa: PLC0415
 
-        from plane.utils.kunci_selesai import galat_induk_selesai  # noqa: PLC0415
-
-        data = getattr(request, "data", None)
         induk = _induk_tambah_anak(request, kwargs)
-        if hasattr(data, "get"):
-            induk_body = [i for k in _KUNCI_INDUK if k in data for i in _uuid_saja(data.get(k))]
-        else:
-            induk_body = []
-        galat = galat_induk_selesai([*induk, *induk_body])
-        if galat:
-            raise PermissionDenied({"error": galat})
         ids = tugas_disentuh_request(request, kwargs)
         if not ids:
             return
@@ -496,7 +488,8 @@ class KepemilikanTugasMixin:
             ids = [i for i in ids if i not in induk]
             if not ids:
                 return
-        galat = galat_ubah_tugas_ids(ids, actor)
+        # Menambah anak hanya menautkan induk, jadi tugas selesai di sana tidak terkunci.
+        galat = galat_ubah_tugas_ids(ids, actor, hanya_tautan_induk=bool(induk))
         if galat:
             # Kunci `error`, sama dengan galat 403 lain di app ini (toast klien membacanya).
             raise PermissionDenied({"error": galat})

@@ -223,7 +223,7 @@ export function ExistingIssuesListModal(props: Props) {
                 {searchTerm}
                 {'"'}
               </span>{" "}
-              in department:
+              {searchParams.sub_issue && !isWorkspaceLevel ? "in division:" : "in department:"}
             </h5>
           )}
 

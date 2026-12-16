@@ -241,7 +241,8 @@ ATURAN = (
         label="Finished work items are locked",
         help=(
             "When on, nobody can change a finished work item, admins included, until someone allowed to reopen it "
-            "moves it out of Done. When off, finished work items follow the normal edit rules."
+            "moves it out of Done. Linking it as a parent or sub-item is still allowed. When off, finished work items "
+            "follow the normal edit rules."
         ),
         risk=TINGGI,
         web=True,

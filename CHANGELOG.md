@@ -6,6 +6,29 @@ Date format: YYYY-MM-DD. Commit references point to this repository.
 
 ---
 
+## 2026-12-16
+
+### Version 2.24.0
+
+- **2.23.0 to 2.24.0, minor.** Who can link work items changes in two ways:
+  the finished-item lock no longer covers parent links, and parents can come
+  from another department in the same division. Operator step: none, no
+  migration.
+- **Link to finished work.** A finished work item can be picked as a parent,
+  can get new sub-items, and can be added to or removed from another parent.
+  Before, all three failed with "Tugas ini sudah selesai dan dikunci". Its
+  title, description, dates and every other field stay locked.
+- **Parents across departments.** A work item in IT SAP can be the parent of
+  one in IT Development, because both are in the IT division. The person
+  linking must be an active member of both departments. Different divisions
+  are refused. The parent picker and "add existing sub-item" search every
+  department of the division you belong to.
+- **Assignees bubbling up (KEP-98).** A sub-item's assignees are no longer
+  added to a finished parent, nor to a parent in a department they are not a
+  member of.
+
+---
+
 ## 2026-12-15
 
 ### Version 2.23.0
