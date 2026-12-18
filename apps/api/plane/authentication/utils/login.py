@@ -22,6 +22,10 @@ _DETIK_SEHARI = 86400
 # beberapa menit sesudahnya (plane/authentication/masuk/sesi.py). Masuk lewat QR
 # tidak membuktikan apa-apa tentang komputer itu sendiri (`terverifikasi=False`).
 KUNCI_TERVERIFIKASI = "masuk_terverifikasi_pada"
+# Sesi yang dibuat tanpa bukti dari komputer itu sendiri (masuk lewat QR). Selama
+# sesi itu tidak baru terverifikasi, ia tidak boleh memasang kata sandi pertama:
+# sandi itu bisa dipakai masuk di tempat lain dan menjadi "baru terverifikasi".
+KUNCI_TANPA_BUKTI = "masuk_tanpa_bukti"
 
 
 def umur_sesi_detik():
@@ -44,7 +48,13 @@ def umur_sesi_detik():
     return hari * _DETIK_SEHARI
 
 
-def user_login(request, user, is_app=False, is_admin=False, is_space=False, terverifikasi=True):
+def user_login(request, user, is_app=False, is_admin=False, is_space=False, terverifikasi: bool | None = True):
+    """`terverifikasi`: True = masuk ini membuktikan pemiliknya (cap waktu baru);
+    False = tidak (QR); None = tidak membuktikan apa pun, pertahankan keadaan sesi
+    sebelumnya (masuk ulang sesudah sandi diganti tanpa sandi lama). Django
+    mengosongkan sesi saat hash sandi berubah, jadi keadaan lama dibaca dulu."""
+    cap_lama = request.session.get(KUNCI_TERVERIFIKASI)
+    tanpa_bukti_lama = request.session.get(KUNCI_TANPA_BUKTI, False)
     login(request=request, user=user)
 
     # If is admin cookie set the custom age
@@ -65,10 +75,21 @@ def user_login(request, user, is_app=False, is_admin=False, is_space=False, terv
         "domain": base_host(request=request, is_app=is_app, is_admin=is_admin, is_space=is_space),
     }
     request.session["device_info"] = device_info
-    if terverifikasi:
+    if terverifikasi is None:
+        if cap_lama:
+            request.session[KUNCI_TERVERIFIKASI] = cap_lama
+        else:
+            request.session.pop(KUNCI_TERVERIFIKASI, None)
+        if tanpa_bukti_lama:
+            request.session[KUNCI_TANPA_BUKTI] = True
+        else:
+            request.session.pop(KUNCI_TANPA_BUKTI, None)
+    elif terverifikasi:
         request.session[KUNCI_TERVERIFIKASI] = int(time.time())
+        request.session.pop(KUNCI_TANPA_BUKTI, None)
     else:
         request.session.pop(KUNCI_TERVERIFIKASI, None)
+        request.session[KUNCI_TANPA_BUKTI] = True
     request.session.save()
 
     # Jejak login. Dicatat SESUDAH session.save() supaya session_key

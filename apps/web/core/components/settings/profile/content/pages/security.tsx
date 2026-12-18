@@ -8,6 +8,7 @@ import { useState } from "react";
 import { observer } from "mobx-react";
 import { Controller, useForm } from "react-hook-form";
 import { Eye, EyeOff } from "lucide-react";
+import useSWR from "swr";
 // plane imports
 import { E_PASSWORD_STRENGTH } from "@plane/constants";
 import { useTranslation } from "@plane/i18n";
@@ -16,13 +17,16 @@ import { TOAST_TYPE, setToast } from "@plane/propel/toast";
 import { Input, PasswordStrengthIndicator } from "@plane/ui";
 import { getPasswordStrength } from "@plane/utils";
 // components
+import { DialogKonfirmasi } from "@/components/account/masuk/dialog-konfirmasi";
 import { ProfileSettingsHeading } from "@/components/settings/profile/heading";
 // helpers
 import { authErrorHandler, EAuthenticationErrorCodes, passwordErrors } from "@/helpers/authentication.helper";
 // hooks
 import { useUser } from "@/hooks/store/user";
 // services
+import { namaGalat } from "@/lib/masuk";
 import { AuthService } from "@/services/auth.service";
+import { masukService } from "@/services/masuk.service";
 // Paradise: passkey, aplikasi autentikator, kode pemulihan (paradise/MASUK.md)
 import { CaraMasukSettings } from "./cara-masuk";
 
@@ -53,6 +57,11 @@ export const SecurityProfileSettings = observer(function SecurityProfileSettings
   const [showPassword, setShowPassword] = useState(defaultShowPassword);
   const [isPasswordInputFocused, setIsPasswordInputFocused] = useState(false);
   const [isRetryPasswordInputFocused, setIsRetryPasswordInputFocused] = useState(false);
+  // Paradise: sesi hasil QR harus konfirmasi ulang sebelum memasang sandi pertama (MASUK.md).
+  const [menungguKonfirmasi, setMenungguKonfirmasi] = useState<FormValues | null>(null);
+  const { data: metodeMasuk } = useSWR(menungguKonfirmasi ? "masuk-metode-saya" : null, () => masukService.methods(), {
+    revalidateOnFocus: false,
+  });
 
   // use form
   const {
@@ -95,6 +104,10 @@ export const SecurityProfileSettings = observer(function SecurityProfileSettings
         message: t("auth.common.password.toast.change_password.success.message"),
       });
     } catch (error: unknown) {
+      if (namaGalat(error) === "VERIFICATION_REQUIRED") {
+        setMenungguKonfirmasi(formData);
+        return;
+      }
       const err = error as Error & { error_code?: string };
       const code = err.error_code?.toString();
       const errorInfo = code ? authErrorHandler(code as EAuthenticationErrorCodes) : undefined;
@@ -277,6 +290,16 @@ export const SecurityProfileSettings = observer(function SecurityProfileSettings
           </div>
         </form>
       </div>
+      <DialogKonfirmasi
+        isOpen={!!menungguKonfirmasi && !!metodeMasuk}
+        metode={metodeMasuk}
+        onClose={() => setMenungguKonfirmasi(null)}
+        onTerverifikasi={() => {
+          const isian = menungguKonfirmasi;
+          setMenungguKonfirmasi(null);
+          if (isian) void handleChangePassword(isian);
+        }}
+      />
     </div>
   );
 });

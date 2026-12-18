@@ -25,7 +25,7 @@ from plane.authentication.adapter.error import AUTHENTICATION_ERROR_CODES, Authe
 from plane.authentication.masuk.metode import Metode
 from plane.authentication.utils.akun import akun_boleh_masuk
 from plane.authentication.utils.host import base_host
-from plane.authentication.utils.login import KUNCI_TERVERIFIKASI, user_login
+from plane.authentication.utils.login import KUNCI_TANPA_BUKTI, KUNCI_TERVERIFIKASI, user_login
 from plane.authentication.utils.redirection_path import get_redirection_path
 from plane.authentication.utils.user_auth_workflow import post_user_auth_workflow
 from plane.utils.path_validator import get_safe_redirect_url
@@ -70,6 +70,15 @@ def berlaku_sampai(request) -> int:
 
 def baru_terverifikasi(request) -> bool:
     return berlaku_sampai(request) >= time.time()
+
+
+def boleh_pasang_sandi_pertama(request) -> bool:
+    """Kata sandi pertama (tanpa sandi lama) adalah cara masuk baru. Sesi yang masuk
+    lewat QR harus konfirmasi ulang dulu, kalau tidak satu persetujuan QR bisa
+    dirantai menjadi sandi, lalu sesi "baru terverifikasi" di peramban lain.
+    Sesi yang masuk dengan bukti sendiri (kode email, OAuth) tetap boleh, supaya
+    orang baru bisa memasang sandi kapan pun."""
+    return not request.session.get(KUNCI_TANPA_BUKTI) or baru_terverifikasi(request)
 
 
 def tujuan(request, user, next_path: str | None) -> str:
