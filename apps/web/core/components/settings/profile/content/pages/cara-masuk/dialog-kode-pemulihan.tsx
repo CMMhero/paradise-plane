@@ -13,15 +13,16 @@ import { EModalPosition, EModalWidth, ModalCore } from "@plane/ui";
 import { teksKodePemulihan } from "@/lib/masuk";
 
 type Props = {
-  kode: string[] | null;
+  kode: string[];
+  buka: boolean;
   email: string;
   onClose: () => void;
 };
 
-export function DialogKodePemulihan({ kode, email, onClose }: Props) {
+export function DialogKodePemulihan({ kode, buka, email, onClose }: Props) {
   const { t } = useTranslation();
   const [tersalin, setTersalin] = useState(false);
-  const teks = () => teksKodePemulihan(kode ?? [], email, new Date().toISOString().slice(0, 10));
+  const teks = () => teksKodePemulihan(kode, email, new Date().toISOString().slice(0, 10));
 
   const salin = async () => {
     await navigator.clipboard.writeText(teks());
@@ -39,14 +40,14 @@ export function DialogKodePemulihan({ kode, email, onClose }: Props) {
 
   return (
     // Tidak tertutup oleh klik di luar atau Escape: kodenya tidak bisa dilihat lagi sesudah ini.
-    <ModalCore isOpen={!!kode} position={EModalPosition.CENTER} width={EModalWidth.MD}>
+    <ModalCore isOpen={buka} position={EModalPosition.CENTER} width={EModalWidth.MD}>
       <div className="space-y-4 p-5">
         <div className="space-y-1">
           <h3 className="text-16 font-medium text-primary">{t("masuk_ui.settings.codes_title")}</h3>
           <p className="text-13 text-tertiary">{t("masuk_ui.settings.codes_body")}</p>
         </div>
         <ul className="grid grid-cols-2 gap-x-6 gap-y-1.5 rounded-lg bg-layer-1 p-4 font-mono text-14 text-primary tabular-nums">
-          {kode?.map((k) => (
+          {kode.map((k) => (
             <li key={k}>{k}</li>
           ))}
         </ul>

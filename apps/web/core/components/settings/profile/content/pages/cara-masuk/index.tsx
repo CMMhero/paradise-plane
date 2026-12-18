@@ -60,7 +60,8 @@ export const CaraMasukSettings = observer(function CaraMasukSettings() {
   // Aksi yang menunggu konfirmasi ulang. "passkey": peramban (terutama Safari) hanya membuat
   // passkey dari klik yang baru, jadi sesudah konfirmasi orangnya menekan tombolnya lagi.
   const [tertunda, setTertunda] = useState<(() => Promise<void>) | "passkey" | null>(null);
-  const [kodeBaru, setKodeBaru] = useState<string[] | null>(null);
+  // Kode tetap tersimpan sesudah dialog ditutup supaya isinya tidak kosong selama animasi tutup.
+  const [kodeBaru, setKodeBaru] = useState<{ kode: string[]; buka: boolean }>({ kode: [], buka: false });
   const [pemasangan, setPemasangan] = useState<TPemasanganAutentikator | null>(null);
   const [konfirmasi, setKonfirmasi] = useState<TKonfirmasiHapus | null>(null);
   const [sibuk, setSibuk] = useState<string | null>(null);
@@ -74,7 +75,8 @@ export const CaraMasukSettings = observer(function CaraMasukSettings() {
 
   const terima = (hasil: TSignInMethods | TSignInMethodsChange) => {
     void mutate(hasil, false);
-    if ("new_recovery_codes" in hasil && hasil.new_recovery_codes) setKodeBaru(hasil.new_recovery_codes);
+    if ("new_recovery_codes" in hasil && hasil.new_recovery_codes)
+      setKodeBaru({ kode: hasil.new_recovery_codes, buka: true });
   };
 
   /** Jalankan aksi; kalau server minta konfirmasi ulang, buka dialognya lalu ulangi aksi yang sama. */
@@ -255,7 +257,13 @@ export const CaraMasukSettings = observer(function CaraMasukSettings() {
           terima(hasil);
         }}
       />
-      <DialogKodePemulihan kode={kodeBaru} email={user?.email ?? ""} onClose={() => setKodeBaru(null)} />
+      <DialogKodePemulihan
+        key={kodeBaru.kode[0] ?? "kosong"}
+        kode={kodeBaru.kode}
+        buka={kodeBaru.buka}
+        email={user?.email ?? ""}
+        onClose={() => setKodeBaru((k) => ({ ...k, buka: false }))}
+      />
       <AlertModalCore
         isOpen={!!konfirmasi}
         variant={konfirmasi?.jenis === "pemulihan" ? "primary" : "danger"}
