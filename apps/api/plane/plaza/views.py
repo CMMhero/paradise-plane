@@ -56,7 +56,7 @@ from plane.db.models import (
 )
 from plane.db.models.project import ROLE
 from plane.plaza.autentikasi import PlazaAuthentication, konfigurasi_plaza
-from plane.utils.hierarki import calon_penyetuju, peta_tingkat, saring_penyetuju
+from plane.utils.hierarki import calon_penyetuju, divisi_diawasi, peta_tingkat, saring_penyetuju
 
 GRUP_TERBUKA = ("backlog", "unstarted", "started")
 # Kode jenjang yang dibaca Plaza: stabil dan berbahasa Inggris, lepas dari angka
@@ -144,11 +144,25 @@ def _pemimpin_departemen(project_departemen):
     Plaza selalu orang yang memang bisa menyetujui. Departemen tanpa project tidak
     punya penyetuju.
     """
+    # Satu request, satu hitungan: `divisi_diawasi` (~5 kueri) per orang dan penyetuju per
+    # project. Tanpa ini tiap departemen menghitung ulang semua calonnya (~3.000 kueri).
+    diawasi = {}
+    per_project = {}
+
+    def awasi(user_id, workspace_id):
+        kunci = (user_id, workspace_id)
+        if kunci not in diawasi:
+            diawasi[kunci] = divisi_diawasi(user_id, workspace_id)
+        return diawasi[kunci]
+
     hasil = {}
     for dep_id, (project_id, workspace_id) in project_departemen.items():
-        peta = peta_tingkat(workspace_id, project_id)
-        calon = calon_penyetuju(workspace_id, project_id, peta=peta)
-        hasil[dep_id] = set(saring_penyetuju(calon, peta, pemohon_id=None))
+        kunci = (workspace_id, project_id)
+        if kunci not in per_project:
+            peta = peta_tingkat(workspace_id, project_id)
+            calon = calon_penyetuju(workspace_id, project_id, peta=peta, diawasi=awasi)
+            per_project[kunci] = frozenset(saring_penyetuju(calon, peta, pemohon_id=None))
+        hasil[dep_id] = per_project[kunci]
     return hasil
 
 
@@ -173,6 +187,10 @@ def _organisasi(user_ids):
         ).values_list("departemen_id", "project_id", "workspace_id")
     }
     pemimpin = _pemimpin_departemen(project_departemen)
+    lead_of = {}
+    for dep_id, ids in pemimpin.items():
+        for uid in ids:
+            lead_of.setdefault(uid, []).append(str(dep_id))
     hasil = {}
     for b in baris:
         orang = hasil.setdefault(
@@ -181,7 +199,7 @@ def _organisasi(user_ids):
                 "level": JENJANG_PLAZA.get(b.tingkat),
                 "division": None,
                 "departments": [],
-                "lead_of": sorted(str(d) for d, ids in pemimpin.items() if b.member_id in ids),
+                "lead_of": sorted(lead_of.get(b.member_id, ())),
             },
         )
         dep = b.departemen if b.departemen and b.departemen.deleted_at is None else None

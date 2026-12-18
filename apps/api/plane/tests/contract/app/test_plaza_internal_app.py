@@ -14,6 +14,8 @@ from uuid import UUID, uuid4
 
 import pytest
 from django.core.cache import cache
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from rest_framework.test import APIClient, APIRequestFactory, force_authenticate
 
@@ -52,6 +54,7 @@ from plane.plaza.autentikasi import tanda_tangan
 from plane.utils.saklar_instance import HIERARKI_GERBANG_TUGAS
 
 BASE = "/api/internal/plaza"
+BATAS_KUERI_USERS = 70
 # Vektor uji bersama Space <-> Plaza: angka yang sama ada di tes klien Plaza
 # (apps/server/tests/space-client.test.ts) dan di paradise/PLAZA.md. Dihitung dari
 # spesifikasi dengan hmac/openssl, bukan dari kode ini.
@@ -372,6 +375,24 @@ class TestUsers:
             "polos": [],
         }
         assert orang["polos"]["departments"] == []
+
+    def test_biaya_kueri_tidak_tumbuh_per_orang_atau_departemen(self, plaza, org):
+        """Dulu ~3.000 kueri per panggilan: `divisi_diawasi` per calon, per departemen, per orang.
+        Sekarang dibagi dalam satu request. Batasnya sengaja longgar sedikit di atas hasil ukur."""
+        for i in range(8):
+            dep = Departemen.objects.create(workspace=org.ws, divisi=org.ops, kode=f"D{i}", nama=f"Dept {i}")
+            proyek = Project.objects.create(
+                name=f"Proyek {i}", identifier=f"PX{i}", workspace=org.ws, created_by=org.manager
+            )
+            DepartemenProject.objects.create(workspace=org.ws, departemen=dep, project=proyek)
+            for j, tingkat in enumerate((TINGKAT_SUPERVISOR, TINGKAT_LEADER, TINGKAT_MEMBER, TINGKAT_MEMBER)):
+                JabatanOrganisasi.objects.create(
+                    workspace=org.ws, member=_user(f"p{i}{j}", org.ws), tingkat=tingkat, departemen=dep
+                )
+        with CaptureQueriesContext(connection) as ctx:
+            r = _kirim("GET", f"{BASE}/users/")
+        assert r.status_code == 200
+        assert len(ctx) <= BATAS_KUERI_USERS, f"{len(ctx)} kueri"
 
     def test_nonaktif_ditandai_bot_tidak_ada(self, plaza, org):
         mati = _user("mati", org.ws, is_active=False)
