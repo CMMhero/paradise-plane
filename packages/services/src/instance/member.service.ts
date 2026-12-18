@@ -455,4 +455,13 @@ export class InstanceMemberService extends APIService {
         throw e?.response?.data ?? e;
       });
   }
+
+  /** Buka kunci kode salah saja: cara masuk dan sesi orang itu tetap (paradise/MASUK.md). */
+  async bukaKunciCaraMasuk(id: string): Promise<TSignInMethodsInventory & { unlocked: boolean }> {
+    return this.post(`/api/instances/members/${id}/sign-in-methods/unlock/`, {})
+      .then((r) => r?.data)
+      .catch((e) => {
+        throw e?.response?.data ?? e;
+      });
+  }
 }

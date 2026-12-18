@@ -10,13 +10,16 @@ POST {"methods": ["passkey", "totp", "recovery"] | ["all"], "end_sessions": true
      hapus cara masuk itu (mis. ponsel hilang), batalkan persetujuan QR yang belum
      ditukar, kosongkan hitungan kode salah, audit, dan email ke member.
      `end_sessions` (bawaan true) juga memutus semua sesinya, termasuk di ponsel yang hilang.
+
+`.../sign-in-methods/unlock/` POST hanya mengosongkan hitungan kode salah (kunci
+24 jam karena tebakan dari banyak alamat). Cara masuk dan sesi tetap.
 """
 
 from auditlog.models import LogEntry
 from rest_framework import status
 from rest_framework.response import Response
 
-from plane.authentication.masuk import metode, pemulihan
+from plane.authentication.masuk import batas, metode, pemulihan
 from plane.bgtasks.metode_masuk_email import beri_tahu
 from plane.db.models import Session, User
 from plane.license.api.views.base import BaseAPIView
@@ -78,3 +81,21 @@ class InstanceMemberSignInMethodsEndpoint(BaseAPIView):
         if any(terhapus.values()):
             beri_tahu(user, "direset", [k for k in kunci if terhapus.get(k)])
         return Response({"removed": terhapus, "sessions_ended": sesi, **metode.inventaris(user)})
+
+
+class InstanceMemberSignInUnlockEndpoint(BaseAPIView):
+    def post(self, request, pk):
+        user = User.objects.filter(pk=pk).first()
+        if user is None:
+            return Response({"error": "Member not found."}, status=status.HTTP_404_NOT_FOUND)
+        batas.bersihkan(user.email)
+        catat_godmode(
+            request,
+            kind="sign_in_method",
+            label=f"Sign-in lockout cleared: {user.email}",
+            action=LogEntry.Action.UPDATE,
+            object_pk=str(user.id),
+            detail=f"Cleared wrong-code counters for {user.email}; methods and sessions kept",
+            extra={"unlocked": True},
+        )
+        return Response({"unlocked": True, **metode.inventaris(user)})

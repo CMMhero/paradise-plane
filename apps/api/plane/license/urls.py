@@ -27,7 +27,10 @@ from plane.license.api.views import (
 )
 from plane.license.api.views.member import InstanceMemberPreferenceEndpoint
 from plane.license.api.views.masuk_sebagai import InstanceMemberImpersonateEndpoint
-from plane.license.api.views.metode_masuk import InstanceMemberSignInMethodsEndpoint
+from plane.license.api.views.metode_masuk import (
+    InstanceMemberSignInMethodsEndpoint,
+    InstanceMemberSignInUnlockEndpoint,
+)
 from plane.license.api.views.member_profile import InstanceMemberProfileEndpoint
 from plane.license.api.views.bawaan_member import (
     InstanceMemberDefaultsApplyEndpoint,
@@ -165,6 +168,11 @@ urlpatterns = [
         "members/<uuid:pk>/sign-in-methods/",
         InstanceMemberSignInMethodsEndpoint.as_view(),
         name="instance-member-sign-in-methods",
+    ),
+    path(
+        "members/<uuid:pk>/sign-in-methods/unlock/",
+        InstanceMemberSignInUnlockEndpoint.as_view(),
+        name="instance-member-sign-in-unlock",
     ),
     # Paradise: bawaan project baru (visibilitas, zona waktu, arsip/tutup otomatis).
     path("projects/defaults/", InstanceProjectDefaultsEndpoint.as_view(), name="instance-project-defaults"),

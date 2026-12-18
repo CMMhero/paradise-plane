@@ -32,6 +32,7 @@ export function CaraMasukPanel({ member }: { member: TInstanceMember }) {
   const { data, mutate } = useSWR(kunciSwr, () => memberService.caraMasuk(member.id), { revalidateOnFocus: false });
   const [sasaran, setSasaran] = useState<TSasaran | null>(null);
   const [sibuk, setSibuk] = useState(false);
+  const [membuka, setMembuka] = useState(false);
 
   const apa: Record<TSasaran, string> = {
     all: m.reset_what_all,
@@ -62,6 +63,23 @@ export function CaraMasukPanel({ member }: { member: TInstanceMember }) {
     }
   };
 
+  const bukaKunci = async () => {
+    setMembuka(true);
+    try {
+      const hasil = await memberService.bukaKunciCaraMasuk(member.id);
+      await mutate(hasil, false);
+      setToast({
+        type: TOAST_TYPE.SUCCESS,
+        title: m.unlock_done,
+        message: fill(m.unlock_done_body, { name: member.display_name }),
+      });
+    } catch (e) {
+      setToast({ type: TOAST_TYPE.ERROR, title: m.unlock_failed, message: (e as { error?: string })?.error });
+    } finally {
+      setMembuka(false);
+    }
+  };
+
   const tombol = (kunci: TSasaran) => (
     <Button variant="ghost" size="sm" onClick={() => setSasaran(kunci)}>
       {m.reset_one}
@@ -74,11 +92,16 @@ export function CaraMasukPanel({ member }: { member: TInstanceMember }) {
       title={m.panel_title}
       description={m.panel_note}
       actions={
-        !kosong && (
-          <Button variant="secondary" size="base" onClick={() => setSasaran("all")}>
-            {m.reset_all}
+        <div className="flex items-center gap-2">
+          <Button variant="ghost" size="base" loading={membuka} onClick={() => void bukaKunci()}>
+            {m.unlock}
           </Button>
-        )
+          {!kosong && (
+            <Button variant="secondary" size="base" onClick={() => setSasaran("all")}>
+              {m.reset_all}
+            </Button>
+          )}
+        </div>
       }
     >
       {kosong ? (

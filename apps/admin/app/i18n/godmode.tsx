@@ -1131,6 +1131,10 @@ const en = {
     reset_done: "Sign-in methods reset",
     reset_done_body: "{n} session(s) ended. {name} was emailed.",
     reset_failed: "Could not reset sign-in methods",
+    unlock: "Unlock codes",
+    unlock_done: "Code lockout cleared",
+    unlock_done_body: "{name} can try authenticator and recovery codes again. Methods and sessions were kept.",
+    unlock_failed: "Could not clear the code lockout",
   },
 };
 
