@@ -1742,5 +1742,37 @@
     "empty": "No members yet",
     "manage": "Manage members",
     "menu_item": "Members"
+  },
+  "plaza": {
+    "title": "Plaza",
+    "retry": "Tentar novamente",
+    "nav": {
+      "home": "Início",
+      "arena": "Arena",
+      "xp": "XP",
+      "leaderboard": "Ranking",
+      "games": "Jogos",
+      "focus": "Foco",
+      "notes": "Notas",
+      "pesan-bareng": "Pesan Bareng",
+      "lobby": "Lobby",
+      "radio": "Rádio",
+      "standby": "Standby",
+      "profile": "Perfil"
+    },
+    "unavailable": {
+      "not_configured": {
+        "title": "O Plaza não está configurado",
+        "description": "Um administrador ativa o Plaza em God Mode > Integrations > Paradise Plaza."
+      },
+      "no_access": {
+        "title": "O Plaza está desativado para sua conta",
+        "description": "Fale com um administrador se você acha que deveria ter acesso."
+      },
+      "error": {
+        "title": "Não foi possível carregar o Plaza",
+        "description": "Algo deu errado ao entrar no Plaza. Tente novamente em instantes."
+      }
+    }
   }
 }

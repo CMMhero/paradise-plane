@@ -1742,5 +1742,37 @@
     "empty": "No members yet",
     "manage": "Manage members",
     "menu_item": "Members"
+  },
+  "plaza": {
+    "title": "Plaza",
+    "retry": "重試",
+    "nav": {
+      "home": "首頁",
+      "arena": "競技場",
+      "xp": "XP",
+      "leaderboard": "排行榜",
+      "games": "遊戲",
+      "focus": "專注",
+      "notes": "筆記",
+      "pesan-bareng": "Pesan Bareng",
+      "lobby": "大廳",
+      "radio": "電台",
+      "standby": "待機",
+      "profile": "個人檔案"
+    },
+    "unavailable": {
+      "not_configured": {
+        "title": "Plaza 尚未設定",
+        "description": "管理員可在 God Mode > Integrations > Paradise Plaza 開啟 Plaza。"
+      },
+      "no_access": {
+        "title": "你的帳號已關閉 Plaza",
+        "description": "如果你認為應該可以存取，請聯絡管理員。"
+      },
+      "error": {
+        "title": "無法載入 Plaza",
+        "description": "登入 Plaza 時發生錯誤，請稍後再試。"
+      }
+    }
   }
 }

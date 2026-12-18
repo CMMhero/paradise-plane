@@ -42,8 +42,13 @@ export default defineConfig(() => ({
       "next/link": path.resolve(__dirname, "app/compat/next/link.tsx"),
       "next/navigation": path.resolve(__dirname, "app/compat/next/navigation.ts"),
       "next/script": path.resolve(__dirname, "app/compat/next/script.tsx"),
+      // Plaza's area list alone, for the sidebar and header. Importing `plazaNav` from
+      // "@plaza/ui" pulled all of Plaza into the sidebar's chunk; this keeps the
+      // rest behind the lazy import in the Plaza route (paradise/PLAZA.md).
+      "@plaza/ui/nav": path.resolve(__dirname, "../../packages/plaza-ui/src/data/nav.ts"),
     },
-    dedupe: ["react", "react-dom", "@headlessui/react"],
+    // react-router: PlazaApp (packages/plaza-ui) merender <Routes> di dalam router Space.
+    dedupe: ["react", "react-dom", "react-router", "@headlessui/react"],
   },
   server: {
     host: "0.0.0.0",

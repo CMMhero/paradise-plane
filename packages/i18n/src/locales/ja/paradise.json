@@ -1742,5 +1742,37 @@
     "empty": "No members yet",
     "manage": "Manage members",
     "menu_item": "Members"
+  },
+  "plaza": {
+    "title": "Plaza",
+    "retry": "再試行",
+    "nav": {
+      "home": "ホーム",
+      "arena": "アリーナ",
+      "xp": "XP",
+      "leaderboard": "ランキング",
+      "games": "ゲーム",
+      "focus": "集中",
+      "notes": "メモ",
+      "pesan-bareng": "Pesan Bareng",
+      "lobby": "ロビー",
+      "radio": "ラジオ",
+      "standby": "スタンバイ",
+      "profile": "プロフィール"
+    },
+    "unavailable": {
+      "not_configured": {
+        "title": "Plaza は設定されていません",
+        "description": "管理者が God Mode > Integrations > Paradise Plaza で Plaza を有効にします。"
+      },
+      "no_access": {
+        "title": "このアカウントでは Plaza がオフです",
+        "description": "アクセスできるはずだと思う場合は管理者に確認してください。"
+      },
+      "error": {
+        "title": "Plaza を読み込めませんでした",
+        "description": "Plaza へのサインイン中に問題が発生しました。しばらくしてからもう一度お試しください。"
+      }
+    }
   }
 }

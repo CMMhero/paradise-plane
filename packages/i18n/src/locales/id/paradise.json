@@ -1742,5 +1742,37 @@
     "empty": "Belum ada anggota",
     "manage": "Kelola anggota",
     "menu_item": "Anggota"
+  },
+  "plaza": {
+    "title": "Plaza",
+    "retry": "Coba lagi",
+    "nav": {
+      "home": "Beranda",
+      "arena": "Arena",
+      "xp": "XP",
+      "leaderboard": "Papan peringkat",
+      "games": "Permainan",
+      "focus": "Fokus",
+      "notes": "Catatan",
+      "pesan-bareng": "Pesan Bareng",
+      "lobby": "Lobi",
+      "radio": "Radio",
+      "standby": "Standby",
+      "profile": "Profil"
+    },
+    "unavailable": {
+      "not_configured": {
+        "title": "Plaza belum dipasang",
+        "description": "Admin menyalakan Plaza di God Mode > Integrations > Paradise Plaza."
+      },
+      "no_access": {
+        "title": "Plaza dimatikan untuk akun Anda",
+        "description": "Tanyakan ke admin bila menurut Anda seharusnya bisa membukanya."
+      },
+      "error": {
+        "title": "Plaza gagal dimuat",
+        "description": "Ada masalah saat memasukkan Anda ke Plaza. Coba lagi sebentar lagi."
+      }
+    }
   }
 }

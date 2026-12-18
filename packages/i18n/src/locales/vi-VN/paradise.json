@@ -1742,5 +1742,37 @@
     "empty": "No members yet",
     "manage": "Manage members",
     "menu_item": "Members"
+  },
+  "plaza": {
+    "title": "Plaza",
+    "retry": "Thử lại",
+    "nav": {
+      "home": "Trang chủ",
+      "arena": "Đấu trường",
+      "xp": "XP",
+      "leaderboard": "Bảng xếp hạng",
+      "games": "Trò chơi",
+      "focus": "Tập trung",
+      "notes": "Ghi chú",
+      "pesan-bareng": "Pesan Bareng",
+      "lobby": "Sảnh",
+      "radio": "Radio",
+      "standby": "Chờ",
+      "profile": "Hồ sơ"
+    },
+    "unavailable": {
+      "not_configured": {
+        "title": "Plaza chưa được thiết lập",
+        "description": "Quản trị viên bật Plaza trong God Mode > Integrations > Paradise Plaza."
+      },
+      "no_access": {
+        "title": "Plaza đã tắt cho tài khoản của bạn",
+        "description": "Hãy hỏi quản trị viên nếu bạn nghĩ mình cần được truy cập."
+      },
+      "error": {
+        "title": "Không tải được Plaza",
+        "description": "Đã xảy ra lỗi khi đăng nhập vào Plaza. Hãy thử lại sau giây lát."
+      }
+    }
   }
 }

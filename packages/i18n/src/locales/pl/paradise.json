@@ -1742,5 +1742,37 @@
     "empty": "No members yet",
     "manage": "Manage members",
     "menu_item": "Members"
+  },
+  "plaza": {
+    "title": "Plaza",
+    "retry": "Spróbuj ponownie",
+    "nav": {
+      "home": "Start",
+      "arena": "Arena",
+      "xp": "XP",
+      "leaderboard": "Ranking",
+      "games": "Gry",
+      "focus": "Skupienie",
+      "notes": "Notatki",
+      "pesan-bareng": "Pesan Bareng",
+      "lobby": "Lobby",
+      "radio": "Radio",
+      "standby": "Standby",
+      "profile": "Profil"
+    },
+    "unavailable": {
+      "not_configured": {
+        "title": "Plaza nie jest skonfigurowana",
+        "description": "Administrator włącza Plazę w God Mode > Integrations > Paradise Plaza."
+      },
+      "no_access": {
+        "title": "Plaza jest wyłączona dla Twojego konta",
+        "description": "Zapytaj administratora, jeśli uważasz, że powinieneś mieć dostęp."
+      },
+      "error": {
+        "title": "Nie udało się wczytać Plazy",
+        "description": "Coś poszło nie tak podczas logowania do Plazy. Spróbuj ponownie za chwilę."
+      }
+    }
   }
 }

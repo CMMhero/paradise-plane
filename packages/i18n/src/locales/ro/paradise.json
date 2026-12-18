@@ -1742,5 +1742,37 @@
     "empty": "No members yet",
     "manage": "Manage members",
     "menu_item": "Members"
+  },
+  "plaza": {
+    "title": "Plaza",
+    "retry": "Încearcă din nou",
+    "nav": {
+      "home": "Acasă",
+      "arena": "Arena",
+      "xp": "XP",
+      "leaderboard": "Clasament",
+      "games": "Jocuri",
+      "focus": "Concentrare",
+      "notes": "Notițe",
+      "pesan-bareng": "Pesan Bareng",
+      "lobby": "Lobby",
+      "radio": "Radio",
+      "standby": "Standby",
+      "profile": "Profil"
+    },
+    "unavailable": {
+      "not_configured": {
+        "title": "Plaza nu este configurată",
+        "description": "Un administrator pornește Plaza din God Mode > Integrations > Paradise Plaza."
+      },
+      "no_access": {
+        "title": "Plaza este dezactivată pentru contul tău",
+        "description": "Întreabă un administrator dacă crezi că ar trebui să ai acces."
+      },
+      "error": {
+        "title": "Plaza nu s-a putut încărca",
+        "description": "Ceva nu a mers la conectarea în Plaza. Încearcă din nou peste puțin timp."
+      }
+    }
   }
 }

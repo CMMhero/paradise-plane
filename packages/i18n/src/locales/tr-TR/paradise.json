@@ -1742,5 +1742,37 @@
     "empty": "No members yet",
     "manage": "Manage members",
     "menu_item": "Members"
+  },
+  "plaza": {
+    "title": "Plaza",
+    "retry": "Tekrar dene",
+    "nav": {
+      "home": "Ana sayfa",
+      "arena": "Arena",
+      "xp": "XP",
+      "leaderboard": "Lider tablosu",
+      "games": "Oyunlar",
+      "focus": "Odak",
+      "notes": "Notlar",
+      "pesan-bareng": "Pesan Bareng",
+      "lobby": "Lobi",
+      "radio": "Radyo",
+      "standby": "Bekleme",
+      "profile": "Profil"
+    },
+    "unavailable": {
+      "not_configured": {
+        "title": "Plaza kurulmamış",
+        "description": "Bir yönetici Plaza'yı God Mode > Integrations > Paradise Plaza'dan açar."
+      },
+      "no_access": {
+        "title": "Plaza hesabınız için kapalı",
+        "description": "Erişiminiz olması gerektiğini düşünüyorsanız bir yöneticiye sorun."
+      },
+      "error": {
+        "title": "Plaza yüklenemedi",
+        "description": "Plaza'ya giriş yapılırken bir sorun oluştu. Birazdan tekrar deneyin."
+      }
+    }
   }
 }

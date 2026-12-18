@@ -1742,5 +1742,37 @@
     "empty": "No members yet",
     "manage": "Manage members",
     "menu_item": "Members"
+  },
+  "plaza": {
+    "title": "Plaza",
+    "retry": "Skúsiť znova",
+    "nav": {
+      "home": "Domov",
+      "arena": "Aréna",
+      "xp": "XP",
+      "leaderboard": "Rebríček",
+      "games": "Hry",
+      "focus": "Sústredenie",
+      "notes": "Poznámky",
+      "pesan-bareng": "Pesan Bareng",
+      "lobby": "Lobby",
+      "radio": "Rádio",
+      "standby": "Standby",
+      "profile": "Profil"
+    },
+    "unavailable": {
+      "not_configured": {
+        "title": "Plaza nie je nastavená",
+        "description": "Správca zapne Plazu v God Mode > Integrations > Paradise Plaza."
+      },
+      "no_access": {
+        "title": "Plaza je pre váš účet vypnutá",
+        "description": "Ak si myslíte, že by ste mali mať prístup, obráťte sa na správcu."
+      },
+      "error": {
+        "title": "Plazu sa nepodarilo načítať",
+        "description": "Pri prihlasovaní do Plazy sa niečo pokazilo. Skúste to o chvíľu znova."
+      }
+    }
   }
 }

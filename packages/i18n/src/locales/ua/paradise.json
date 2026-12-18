@@ -1742,5 +1742,37 @@
     "empty": "No members yet",
     "manage": "Manage members",
     "menu_item": "Members"
+  },
+  "plaza": {
+    "title": "Plaza",
+    "retry": "Спробувати ще раз",
+    "nav": {
+      "home": "Головна",
+      "arena": "Арена",
+      "xp": "XP",
+      "leaderboard": "Рейтинг",
+      "games": "Ігри",
+      "focus": "Фокус",
+      "notes": "Нотатки",
+      "pesan-bareng": "Pesan Bareng",
+      "lobby": "Лобі",
+      "radio": "Радіо",
+      "standby": "Очікування",
+      "profile": "Профіль"
+    },
+    "unavailable": {
+      "not_configured": {
+        "title": "Plaza не налаштована",
+        "description": "Адміністратор вмикає Plaza в God Mode > Integrations > Paradise Plaza."
+      },
+      "no_access": {
+        "title": "Plaza вимкнена для вашого облікового запису",
+        "description": "Зверніться до адміністратора, якщо вважаєте, що доступ має бути."
+      },
+      "error": {
+        "title": "Не вдалося завантажити Plaza",
+        "description": "Не вдалося увійти в Plaza. Спробуйте ще раз трохи згодом."
+      }
+    }
   }
 }
