@@ -597,6 +597,38 @@ class TestGodModeApps:
 
 
 @pytest.mark.django_db
+def test_benih_memindahkan_uri_plaza_lama():
+    lama = "https://plaza.paradiseperkasa.com"
+    baru = "https://space.paradiseperkasa.com/plaza"
+    plaza, _ = daftarkan(
+        DataAplikasi(
+            slug="plaza",
+            nama="Paradise Plaza",
+            base_url=lama,
+            redirect_uris=(f"{lama}/api/auth/callback", "https://dev.test/plaza/callback"),
+            post_logout_redirect_uris=(f"{lama}/",),
+        )
+    )
+
+    call_command("daftarkan_aplikasi_internal", "--dry-run")
+    plaza.refresh_from_db()
+    plaza.application.refresh_from_db()
+    assert plaza.base_url == lama
+    assert plaza.application.redirect_uris.split()[0] == f"{lama}/api/auth/callback"
+
+    call_command("daftarkan_aplikasi_internal")
+    plaza.refresh_from_db()
+    plaza.application.refresh_from_db()
+    assert plaza.base_url == baru
+    assert plaza.application.redirect_uris == f"{baru}/api/auth/callback https://dev.test/plaza/callback"
+    assert plaza.application.post_logout_redirect_uris == f"{baru}/"
+
+    call_command("daftarkan_aplikasi_internal")
+    plaza.application.refresh_from_db()
+    assert plaza.application.redirect_uris == f"{baru}/api/auth/callback https://dev.test/plaza/callback"
+
+
+@pytest.mark.django_db
 def test_benih_aplikasi_mati_dan_idempoten():
     call_command("daftarkan_aplikasi_internal")
     call_command("daftarkan_aplikasi_internal")

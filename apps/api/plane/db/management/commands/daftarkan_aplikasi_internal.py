@@ -28,6 +28,16 @@ from django.core.management.base import BaseCommand
 from plane.authentication.oidc.registri import DataAplikasi, daftarkan
 from plane.db.models import AplikasiInternal
 
+# Plaza pindah dari subdomainnya sendiri ke /plaza/ di host Space (2.25.0).
+# Pendaftaran lama yang masih membawa URI subdomain dipindahkan; URI lain yang
+# ditambahkan orang di God Mode dibiarkan.
+PLAZA_LAMA = "https://plaza.paradiseperkasa.com"
+PLAZA_BARU = "https://space.paradiseperkasa.com/plaza"
+URI_PINDAH = {
+    f"{PLAZA_LAMA}/api/auth/callback": f"{PLAZA_BARU}/api/auth/callback",
+    f"{PLAZA_LAMA}/": f"{PLAZA_BARU}/",
+}
+
 APLIKASI = (
     DataAplikasi("yard-visualizer", "Yard Planner", "https://yard-planner.paradiseperkasa.com"),
     DataAplikasi("sap-material", "SAP Automation", "https://sap-automation.paradiseperkasa.com"),
@@ -51,12 +61,31 @@ APLIKASI = (
     DataAplikasi(
         slug="plaza",
         nama="Paradise Plaza",
-        base_url="https://space.paradiseperkasa.com/plaza",
-        redirect_uris=("https://space.paradiseperkasa.com/plaza/api/auth/callback",),
-        post_logout_redirect_uris=("https://space.paradiseperkasa.com/plaza/",),
+        base_url=PLAZA_BARU,
+        redirect_uris=(f"{PLAZA_BARU}/api/auth/callback",),
+        post_logout_redirect_uris=(f"{PLAZA_BARU}/",),
         deskripsi="Focus timer, streaks, badges and daily games for the Space team.",
     ),
 )
+
+
+def pindahkan_uri_plaza(aplikasi: AplikasiInternal, simpan: bool) -> bool:
+    """Ganti URI subdomain Plaza lama dengan URI /plaza. True kalau ada yang berubah."""
+    app = aplikasi.application
+    berubah = False
+    for kolom in ("redirect_uris", "post_logout_redirect_uris"):
+        lama = getattr(app, kolom).split()
+        baru = [URI_PINDAH.get(uri, uri) for uri in lama]
+        if baru != lama:
+            setattr(app, kolom, " ".join(baru))
+            berubah = True
+    base_berubah = aplikasi.base_url.rstrip("/") == PLAZA_LAMA
+    if simpan and berubah:
+        app.save(update_fields=["redirect_uris", "post_logout_redirect_uris"])
+    if simpan and base_berubah:
+        aplikasi.base_url = PLAZA_BARU
+        aplikasi.save(update_fields=["base_url"])
+    return berubah or base_berubah
 
 
 class Command(BaseCommand):
@@ -69,6 +98,12 @@ class Command(BaseCommand):
         ada = set(AplikasiInternal.objects.values_list("slug", flat=True))
         for data in APLIKASI:
             if data.slug in ada:
+                if data.slug == "plaza" and pindahkan_uri_plaza(
+                    AplikasiInternal.objects.select_related("application").get(slug="plaza"), simpan=not dry_run
+                ):
+                    aksi = "would move" if dry_run else "moved  "
+                    self.stdout.write(f"{aksi} plaza URIs from {PLAZA_LAMA} to {PLAZA_BARU}")
+                    continue
                 self.stdout.write(f"skip    {data.slug} (already registered)")
                 continue
             if not dry_run:
