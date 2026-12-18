@@ -229,8 +229,14 @@ class TestMemberPreferensiGodMode:
             "start_of_the_week",
             # KEP-64: preferensi tampilan.
             "skema",
+            "rona",
             "font",
             "gerak",
+            "kepadatan",
+            "ukuran_teks",
+            "sudut",
+            "pola",
+            "halaman_awal",
             # Suara pemberitahuan.
             "volume_suara",
             "suara_bisu",

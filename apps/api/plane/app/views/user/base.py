@@ -428,7 +428,14 @@ class ProfileEndpoint(BaseAPIView):
 
     def patch(self, request):
         profile = Profile.objects.get(user=request.user)
-        serializer = ProfileSerializer(profile, data=request.data, partial=True)
+        data = request.data
+        if "theme" in data:
+            # Kustomisasi Paradise: preferensi tampilan (KEP-64) yang tak dikenal
+            # dibuang, jadi terbaca sebagai bawaan pabrik, bukan tersimpan mentah.
+            from plane.utils.bawaan_member import bersihkan_tema
+
+            data = {**data, "theme": bersihkan_tema(data["theme"])}
+        serializer = ProfileSerializer(profile, data=data, partial=True)
         if serializer.is_valid():
             serializer.save()
             return Response(serializer.data, status=status.HTTP_200_OK)

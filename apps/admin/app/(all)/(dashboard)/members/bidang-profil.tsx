@@ -9,9 +9,10 @@
  * (preferensi.tsx) dan bawaan member baru (bawaan-member/page.tsx).
  */
 
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 // plane imports
 import { InstanceMemberService, type TMemberPreferences, type TMemberTheme, type TZonaWaktu } from "@plane/services";
+import { KUNCI_PILIHAN, TAMPILAN } from "@plane/types";
 import { CustomSearchSelect, CustomSelect, ToggleSwitch } from "@plane/ui";
 // components
 import { Field } from "@/components/common/paradise-ui";
@@ -153,46 +154,27 @@ export function BidangProfil({ profile, onProfil }: Props) {
           ))}
         </CustomSelect>
       </Field>
-      {/* KEP-64: preferensi tampilan. Pilihan pertama tiap baris = bawaan pabrik. */}
-      <PilihGaya
-        label={t.scheme}
-        value={profile.skema}
-        opsi={[
-          ["bara", t.scheme_bara],
-          ["senja", t.scheme_senja],
-          ["sumi", t.scheme_sumi],
-          ["hutan", t.scheme_hutan],
-          ["netral", t.scheme_netral],
-        ]}
-        onUbah={(skema) => onProfil({ skema })}
-      />
-      <PilihGaya
-        label={t.font}
-        value={profile.font}
-        opsi={[
-          ["jakarta", "Plus Jakarta Sans"],
-          ["inter", "Inter"],
-          ["geist", "Geist"],
-          ["figtree", "Figtree"],
-          ["bricolage", "Bricolage Grotesque"],
-          ["archivo", "Archivo"],
-          ["sora", "Sora"],
-          ["shantell", "Shantell Sans"],
-          ["jetbrains", "JetBrains Mono"],
-          ["serif", "Source Serif 4"],
-          ["sistem", t.font_system],
-        ]}
-        onUbah={(font) => onProfil({ font })}
-      />
-      <PilihGaya
-        label={t.motion}
-        value={profile.gerak}
-        opsi={[
-          ["halus", t.motion_smooth],
-          ["kurangi", t.motion_reduce],
-        ]}
-        onUbah={(gerak) => onProfil({ gerak })}
-      />
+      {/* KEP-64: satu baris per kunci registri tampilan (`TAMPILAN` di @plane/types). */}
+      {KUNCI_PILIHAN.map((kunci) => (
+        <Fragment key={kunci}>
+          <PilihGaya
+            label={t.gaya[kunci].judul}
+            value={profile[kunci] ?? TAMPILAN[kunci].pabrik}
+            opsi={(TAMPILAN[kunci].nilai as readonly string[]).map((v) => [
+              v,
+              (t.gaya[kunci].nilai as Record<string, string>)[v],
+            ])}
+            onUbah={(v) => onProfil({ [kunci]: v })}
+          />
+          {kunci === "skema" && profile.skema === "kustom" && (
+            <PilihRona
+              label={t.hue}
+              rona={profile.rona ?? TAMPILAN.rona.pabrik}
+              onUbah={(rona) => onProfil({ rona })}
+            />
+          )}
+        </Fragment>
+      ))}
       {/* Suara pemberitahuan: volume 0..100 dan bisu. Orangnya bisa mengubah
           sendiri di Profile > Preferences. */}
       <Field label={`${t.sound_volume} (${profile.volume_suara ?? 80}%)`}>
@@ -220,7 +202,26 @@ export function BidangProfil({ profile, onProfil }: Props) {
   );
 }
 
-/** Satu pilihan tampilan (skema, font, gerak): select daftar nilai. */
+/** Hue aksen skema "kustom" (0..359). */
+function PilihRona({ label, rona, onUbah }: { label: string; rona: number; onUbah: (rona: number) => void }) {
+  return (
+    <Field label={`${label} (${rona}°)`}>
+      <input
+        type="range"
+        min={TAMPILAN.rona.min}
+        max={TAMPILAN.rona.max}
+        step={1}
+        value={rona}
+        onChange={(e) => onUbah(Number(e.target.value))}
+        aria-label={label}
+        className="h-9 w-full cursor-pointer"
+        style={{ accentColor: `oklch(0.55 0.15 ${rona})` }}
+      />
+    </Field>
+  );
+}
+
+/** Satu pilihan tampilan dari registri: select daftar nilai. */
 function PilihGaya<T extends string>({
   label,
   value,
@@ -229,7 +230,7 @@ function PilihGaya<T extends string>({
 }: {
   label: string;
   value: T;
-  opsi: [T, string][];
+  opsi: (readonly [T, string])[];
   onUbah: (v: T) => void;
 }) {
   const terpilih = opsi.find(([v]) => v === value) ?? opsi[0];

@@ -26,10 +26,9 @@ from plane.db.models import (
     WorkspaceMember,
 )
 from plane.utils.bawaan_member import (
-    GAYA_PABRIK,
-    GAYA_SAH,
     KUNCI_TEMA_PARADISE,
     baca_bawaan,
+    gaya_efektif,
     suara_efektif,
     periksa_navigasi,
     periksa_profil,
@@ -663,10 +662,7 @@ def _bentuk_preferensi(u, profil, notif):
             "theme": tema.get("theme") or "system",
             "start_of_the_week": profil.start_of_the_week,
             # Nilai efektif: kosong = pabrik, sama dengan cara apps/web membacanya.
-            **{
-                kunci: tema.get(kunci) if tema.get(kunci) in GAYA_SAH[kunci] else GAYA_PABRIK[kunci]
-                for kunci in GAYA_SAH
-            },
+            **gaya_efektif(tema),
             **suara_efektif(tema),
         },
         "notifications": {**saklar_efektif(notif), "ikut_bawaan_jabatan": notif.ikut_bawaan_jabatan},

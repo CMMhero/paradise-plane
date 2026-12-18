@@ -14,6 +14,7 @@
  */
 
 import type { TNavItemKey } from "@plane/services";
+import type { TKunciPilihan, TTampilan } from "@plane/types";
 import { settingsStrings } from "./godmode-settings";
 
 /**
@@ -237,17 +238,43 @@ const en = {
       theme_custom: "Custom (set by the user themselves)",
       week_start: "Week starts on",
       days: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
-      scheme: "Color scheme",
-      scheme_bara: "Ember",
-      scheme_senja: "Dusk",
-      scheme_sumi: "Ink",
-      scheme_hutan: "Forest",
-      scheme_netral: "Neutral",
-      font: "Font",
-      font_system: "System font",
-      motion: "Animation",
-      motion_smooth: "Smooth",
-      motion_reduce: "Reduce",
+      hue: "Accent hue",
+      /** Label tiap kunci registri tampilan (`TAMPILAN` di @plane/types) dan nilainya. */
+      gaya: {
+        skema: {
+          judul: "Color scheme",
+          nilai: {
+            bara: "Ember",
+            senja: "Dusk",
+            sumi: "Ink",
+            hutan: "Forest",
+            netral: "Neutral",
+            kustom: "Own color",
+          },
+        },
+        font: {
+          judul: "Font",
+          nilai: {
+            jakarta: "Plus Jakarta Sans",
+            inter: "Inter",
+            geist: "Geist",
+            figtree: "Figtree",
+            bricolage: "Bricolage Grotesque",
+            archivo: "Archivo",
+            sora: "Sora",
+            shantell: "Shantell Sans",
+            jetbrains: "JetBrains Mono",
+            serif: "Source Serif 4",
+            sistem: "System font",
+          },
+        },
+        gerak: { judul: "Animation", nilai: { halus: "Smooth", kurangi: "Reduce" } },
+        kepadatan: { judul: "Density", nilai: { lega: "Roomy", bawaan: "Default", rapat: "Compact" } },
+        ukuran_teks: { judul: "Text size", nilai: { s: "Small", m: "Default", l: "Large", xl: "Extra large" } },
+        sudut: { judul: "Corners", nilai: { tajam: "Sharp", lembut: "Soft", bulat: "Round" } },
+        pola: { judul: "Background pattern", nilai: { polos: "Plain", titik: "Dots", cetak_biru: "Blueprint" } },
+        halaman_awal: { judul: "Start page", nilai: { home: "Home", your_work: "Your work", inbox: "Inbox" } },
+      } satisfies { [K in TKunciPilihan]: { judul: string; nilai: Record<TTampilan[K], string> } },
       sound_volume: "Notification sound volume",
       sound_mute: "Mute notification sounds",
       notif_view: "Notification view",
@@ -678,7 +705,8 @@ const en = {
   },
   tampilan: {
     pinned: "Pinned in the sidebar",
-    pinned_note: "Unpinned menus stay reachable from the More menu.",
+    pinned_note:
+      "Unpinned Workspace menus are hidden from the sidebar. People can show them again under Customize navigation.",
     group_personal: "Personal",
     group_workspace: "Workspace",
     items: {

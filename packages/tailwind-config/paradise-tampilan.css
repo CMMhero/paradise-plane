@@ -17,6 +17,12 @@
  *   data-skema   -> skema warna (kosong = bara/Ember)
  *   data-font    -> font antarmuka (kosong = Plus Jakarta Sans)
  *   data-gerak="kurangi" -> transisi dan animasi dipangkas
+ *   data-kepadatan   -> jarak baris daftar, tabel, dan sidebar (kosong = bawaan)
+ *   data-ukuran-teks -> ukuran huruf akar aplikasi (kosong = m, 16px)
+ *   data-sudut       -> pengali radius (kosong = lembut)
+ *   data-pola        -> pola latar kanvas (kosong = polos)
+ *   style --rona/--rona-l -> hue dan lightness aksen skema "kustom"
+ * Daftar nilai dan bawaannya: registri `TAMPILAN` di packages/types/src/tampilan.ts.
  *
  * Tema kontras tinggi dan tema kustom sengaja TIDAK ikut rona hangat: kontras
  * tinggi meminta pemisahan maksimal, tema kustom menulis `--neutral-*`
@@ -42,7 +48,8 @@
      senja  slate keunguan, aksen ungu + magenta
      sumi   kertas washi / tinta biru tua, aksen indigo + teal
      hutan  hijau sage, aksen hijau + emas
-     netral abu bawaan Plane tanpa rona, aksen biru + amber */
+     netral abu bawaan Plane tanpa rona, aksen biru + amber
+     kustom hue pilihan orangnya sendiri (lihat 2c) */
 :root {
   /* Rona latar IKUT hue aksen (bukan hue sendiri), jadi permukaan putih/hitam
      tidak lagi terlihat polos: terang dan gelap sama-sama bernuansa aksen.
@@ -284,6 +291,31 @@
   --highlight: oklch(0.8 0.12 88);
 }
 
+/* ==========================================================================
+   2c. Aksen kustom (skema "kustom")
+   ==========================================================================
+
+   Hue dipilih orangnya (0..359) dan ditulis store-wrapper sebagai `--rona`.
+   Lightness TIDAK tetap: hue biru-hijau terlihat jauh lebih terang daripada
+   merah pada L yang sama, jadi `--rona-l` diambil dari tabel per pita 30
+   derajat (`TERANG_RONA` di apps/web/core/lib/tampilan.ts) supaya teks putih
+   di atas tombol utama tetap >= 4,5:1. Fallback di bawah = hue pabrik 210 dan
+   pitanya (0,52); tests/tampilan.test.ts mencocokkan keduanya. */
+:root[data-skema="kustom"] {
+  --aksen-h: var(--rona, 210);
+  --aksen-c: 0.15;
+  --aksen-l: var(--rona-l, 0.52);
+  --aksen-l-gelap: 0.68;
+  --skema-c: 0.014;
+  --skema-c-gelap: 0.012;
+  /* Aksen kedua: hue berseberangan sepertiga lingkaran, tetap lembut. */
+  --highlight: oklch(0.72 0.13 calc(var(--aksen-h) + 120));
+}
+
+:root[data-skema="kustom"][data-theme="dark"] {
+  --highlight: oklch(0.8 0.12 calc(var(--aksen-h) + 120));
+}
+
 /* ---------- Preferensi per orang ---------- */
 
 /* Sama dengan blok prefers-reduced-motion di paradise.css: dipangkas, bukan
@@ -295,6 +327,86 @@
   animation-iteration-count: 1 !important;
   transition-duration: 0.01ms !important;
   scroll-behavior: auto !important;
+}
+
+/* Kepadatan: satu pengali untuk tinggi dan padding baris. Komponen memakai
+   token peran (`h-baris`, `min-h-baris`, `py-baris-y`, `min-h-daftar`,
+   `py-daftar-y`, `py-menu-y`, lihat bagian 3), bukan angka, jadi baris work
+   item, tabel spreadsheet, daftar umum, dan menu sidebar ikut bersama. */
+:root {
+  --kepadatan: 1;
+  --sudut: 1;
+}
+
+:root[data-kepadatan="rapat"] {
+  --kepadatan: 0.75;
+}
+
+:root[data-kepadatan="lega"] {
+  --kepadatan: 1.25;
+}
+
+/* Ukuran teks: font-size akar. Teks dan jarak Tailwind memakai rem, jadi
+   seluruh aplikasi membesar bersama. Atribut ini hanya ditulis apps/web;
+   God Mode (apps/admin) tidak pernah membacanya. */
+:root[data-ukuran-teks="s"] {
+  font-size: 93.75%;
+}
+
+:root[data-ukuran-teks="l"] {
+  font-size: 106.25%;
+}
+
+:root[data-ukuran-teks="xl"] {
+  font-size: 112.5%;
+}
+
+/* Sudut: pengali untuk token radius peran (bagian 3) dan skala radius
+   bawaan Tailwind (rounded-sm..3xl). rounded-full tidak ikut, jadi foto
+   profil tetap bulat. */
+:root[data-sudut="tajam"] {
+  --sudut: 0.35;
+}
+
+:root[data-sudut="bulat"] {
+  --sudut: 1.75;
+}
+
+:root[data-sudut] {
+  --radius-xs: calc(0.125rem * var(--sudut));
+  --radius-sm: calc(0.25rem * var(--sudut));
+  --radius-md: calc(0.375rem * var(--sudut));
+  --radius-lg: calc(0.5rem * var(--sudut));
+  --radius-xl: calc(0.75rem * var(--sudut));
+  --radius-2xl: calc(1rem * var(--sudut));
+  --radius-3xl: calc(1.5rem * var(--sudut));
+}
+
+/* Pola kanvas: latar di sekitar panel isi (`bg-canvas`). Garis dari tangga
+   neutral, jadi otomatis lembut di terang dan gelap; cetak biru memakai
+   aksen dengan kisi halus 16px dan kisi utama 80px. Diam, tanpa animasi. */
+:root {
+  --pola-titik: color-mix(in oklch, var(--neutral-900) 30%, transparent);
+  --pola-kisi: color-mix(in oklch, var(--brand-default) 16%, transparent);
+  --pola-kisi-halus: color-mix(in oklch, var(--brand-default) 7%, transparent);
+}
+
+:root[data-pola="titik"] .bg-canvas {
+  background-image: radial-gradient(circle at 1px 1px, var(--pola-titik) 1px, transparent 0);
+  background-size: 16px 16px;
+}
+
+:root[data-pola="cetak_biru"] .bg-canvas {
+  background-image:
+    linear-gradient(var(--pola-kisi) 1px, transparent 1px),
+    linear-gradient(90deg, var(--pola-kisi) 1px, transparent 1px),
+    linear-gradient(var(--pola-kisi-halus) 1px, transparent 1px),
+    linear-gradient(90deg, var(--pola-kisi-halus) 1px, transparent 1px);
+  background-size:
+    80px 80px,
+    80px 80px,
+    16px 16px,
+    16px 16px;
 }
 
 /* ==========================================================================
@@ -328,13 +440,24 @@
        overlay  modal, dialog
      Putaran 5: dropdown dinilai terlalu bulat, jadi pemicu dan panelnya
      punya token sendiri yang lebih kecil dari tombol dan modal. */
-  --radius-control: 0.375rem;
-  --radius-button: 0.375rem;
-  --radius-item: 0.5rem;
-  --radius-field: 0.375rem;
-  --radius-card: 0.75rem;
-  --radius-popover: 0.75rem;
-  --radius-overlay: 1rem;
+  --radius-control: calc(0.375rem * var(--sudut));
+  --radius-button: calc(0.375rem * var(--sudut));
+  --radius-item: calc(0.5rem * var(--sudut));
+  --radius-field: calc(0.375rem * var(--sudut));
+  --radius-card: calc(0.75rem * var(--sudut));
+  --radius-popover: calc(0.75rem * var(--sudut));
+  --radius-overlay: calc(1rem * var(--sudut));
+
+  /* Jarak baris berperan, dikali `--kepadatan` (Profile > Preferences):
+       baris    tinggi baris tabel spreadsheet dan tinggi minimum baris work item
+       baris-y  padding atas-bawah baris work item (mode List)
+       daftar   tinggi minimum baris daftar umum (ListItem: views, project, ...)
+       menu-y   padding atas-bawah item menu dan departemen di sidebar */
+  --spacing-baris: calc(2.75rem * var(--kepadatan));
+  --spacing-baris-y: calc(0.75rem * var(--kepadatan));
+  --spacing-daftar: calc(3.25rem * var(--kepadatan));
+  --spacing-daftar-y: calc(1rem * var(--kepadatan));
+  --spacing-menu-y: calc(0.375rem * var(--kepadatan));
 
   --ease-smooth: var(--gerak-ease);
   --default-transition-duration: var(--gerak-cepat);

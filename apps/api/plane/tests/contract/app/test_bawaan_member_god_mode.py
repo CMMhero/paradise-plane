@@ -119,6 +119,11 @@ class TestEndpointBawaanMember:
             {"profile": {"gerak": None}},
             {"profile": {"skema": "pelangi"}},
             {"profile": {"font": "Comic Sans"}},
+            {"profile": {"kepadatan": "super"}},
+            {"profile": {"rona": 360}},
+            {"profile": {"rona": True}},
+            {"profile": {"rona": "120"}},
+            {"profile": {"halaman_awal": "wiki"}},
             {"email": {"komisaris": {}}},
             {"email": {"staf": {"spam": True}}},
             {"email": {"staf": {"comment": "ya"}}},
@@ -175,8 +180,14 @@ class TestBawaanDiterapkan:
         assert profil.theme == {
             "theme": "dark",
             "skema": "bara",
+            "rona": 210,
             "font": "jakarta",
             "gerak": "halus",
+            "kepadatan": "bawaan",
+            "ukuran_teks": "m",
+            "sudut": "lembut",
+            "pola": "polos",
+            "halaman_awal": "home",
             "volume_suara": 80,
             "suara_bisu": False,
         }
@@ -187,19 +198,52 @@ class TestBawaanDiterapkan:
 
     @pytest.mark.django_db
     def test_akun_baru_memakai_bawaan_tampilan(self, super_admin):
-        """KEP-64: bawaan skema/font/gerak dari God Mode ikut ke akun baru."""
-        response = _ubah(super_admin, {"profile": {"skema": "sumi", "font": "inter", "gerak": "kurangi"}})
+        """KEP-64: setiap kunci tampilan dari God Mode ikut ke akun baru."""
+        response = _ubah(
+            super_admin,
+            {
+                "profile": {
+                    "skema": "kustom",
+                    "rona": 15,
+                    "font": "inter",
+                    "gerak": "kurangi",
+                    "kepadatan": "rapat",
+                    "ukuran_teks": "l",
+                    "sudut": "tajam",
+                    "pola": "cetak_biru",
+                    "halaman_awal": "inbox",
+                }
+            },
+        )
         assert response.status_code == status.HTTP_200_OK, response.data
         profil = Profile.objects.create(user=_buat_user("tampilan"))
         profil.refresh_from_db()
         assert profil.theme == {
             "theme": "system",
-            "skema": "sumi",
+            "skema": "kustom",
+            "rona": 15,
             "font": "inter",
             "gerak": "kurangi",
+            "kepadatan": "rapat",
+            "ukuran_teks": "l",
+            "sudut": "tajam",
+            "pola": "cetak_biru",
+            "halaman_awal": "inbox",
             "volume_suara": 80,
             "suara_bisu": False,
         }
+
+    @pytest.mark.django_db
+    def test_bawaan_tampilan_tersimpan_tak_sah_jatuh_ke_pabrik(self, super_admin):
+        """Baris yang disunting tangan atau pilihan yang dicabut tidak sampai ke akun baru."""
+        InstanceConfiguration.objects.create(
+            key=KUNCI,
+            value=json.dumps({"profile": {"kepadatan": "super", "rona": 999, "pola": "titik"}}),
+            category="PARADISE",
+        )
+        profil = Profile.objects.create(user=_buat_user("rusak"))
+        profil.refresh_from_db()
+        assert (profil.theme["kepadatan"], profil.theme["rona"], profil.theme["pola"]) == ("bawaan", 210, "titik")
 
     @pytest.mark.django_db
     def test_nilai_yang_diberikan_pemanggil_menang(self, super_admin):
