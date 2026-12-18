@@ -15,6 +15,7 @@ import threading
 from urllib.parse import urlparse
 
 import pytest
+from auditlog.models import LogEntry
 from django.test import Client, RequestFactory
 
 from plane.authentication.masuk import autentikator, batas, pemulihan
@@ -427,3 +428,198 @@ class TestSesiTidakTersisa:
         c = _masuk_terverifikasi(budi)
         _nonaktifkan("god_mode_nonaktif", budi, instance)
         assert not Session.objects.filter(user_id=str(budi.id)).exists() and _belum_masuk(c)
+
+
+# ---------------------------------------------------------------- tinjauan ulang (802eeed405)
+
+
+def _tanpa_sandi(email="nina@paradise.test") -> User:
+    """Akun kode email atau OAuth: belum pernah memasang kata sandi."""
+    u = User.objects.create(email=email, username=email.split("@")[0], is_password_autoset=True)
+    u.set_password("acak-tidak-dikenal-0123456789")
+    u.save()
+    Profile.objects.create(user=u, is_onboarded=True, language="en")
+    return u
+
+
+def _ponsel_tanpa_sandi(user) -> Client:
+    """Ponsel yang baru membuktikan diri dengan kode email (orangnya tidak punya kata sandi)."""
+    c = Client(HTTP_USER_AGENT="Mozilla/5.0 (Linux; Android 14) Mobile")
+    c.force_login(user)
+    _kode_email(user)
+    r = _json(c, "/api/users/me/sign-in-methods/verify/", {"method": "email_code", "code": "abcd-efgh-ijkl"})
+    assert r.status_code == 200, r.content
+    return c
+
+
+def _kode_email(user):
+    _saklar("ENABLE_MAGIC_LINK_LOGIN", "1")
+    redis_instance().set(
+        f"magic_{user.email}", json.dumps({"current_attempt": 0, "email": user.email, "token": "abcd-efgh-ijkl"})
+    )
+
+
+def _komputer_qr(user) -> Client:
+    desktop = _anonim(HTTP_USER_AGENT="pytest")
+    qr = _qr(desktop)
+    r = _json(_ponsel_tanpa_sandi(user), f"/auth/qr/{qr['token']}/approve/", {"number": qr["number"]})
+    assert r.json() == {"status": "approved"}
+    assert _json(desktop, f"/auth/qr/{qr['token']}/redeem/").status_code == 200
+    return desktop
+
+
+def _berlaku_sampai(client) -> int:
+    return client.get("/api/users/me/sign-in-methods/").json()["verified_until"]
+
+
+SANDI_BARU = "Sandi-Baru-Yang-Panjang-456!"
+
+
+@pytest.mark.contract
+class TestSandiPertamaTidakMerantaiQr:
+    """Sesi hasil QR tidak bisa memasang kata sandi pertama lalu menjadi "baru terverifikasi"."""
+
+    @pytest.mark.parametrize(
+        "jalur,isian",
+        [("/auth/set-password/", {"password": SANDI_BARU}), ("/auth/change-password/", {"new_password": SANDI_BARU})],
+    )
+    def test_sesi_qr_ditolak_memasang_sandi_pertama(self, jalur, isian, db, instance):
+        nina = _tanpa_sandi()
+        desktop = _komputer_qr(nina)
+        r = desktop.post(jalur, isian)
+        assert r.status_code == 403 and r.json()["error_message"] == "VERIFICATION_REQUIRED"
+        nina.refresh_from_db()
+        assert nina.is_password_autoset and not nina.check_password(SANDI_BARU)
+        # Rantainya putus: tetap tidak bisa menambah passkey atau menyetujui QR lain.
+        assert _berlaku_sampai(desktop) == 0
+        assert _json(desktop, "/api/users/me/sign-in-methods/passkeys/options/").status_code == 403
+        lain = _anonim()
+        qr2 = _qr(lain)
+        r = _json(desktop, f"/auth/qr/{qr2['token']}/approve/", {"number": qr2["number"]})
+        assert r.status_code == 403 and r.json()["error_message"] == "VERIFICATION_REQUIRED"
+
+    def test_sesi_qr_sesudah_konfirmasi_boleh_tanpa_memperpanjang(self, db, instance):
+        nina = _tanpa_sandi()
+        desktop = _komputer_qr(nina)
+        _kode_email(nina)
+        r = _json(desktop, "/api/users/me/sign-in-methods/verify/", {"method": "email_code", "code": "abcd-efgh-ijkl"})
+        assert r.status_code == 200
+        sampai = r.json()["verified_until"]
+        r = desktop.post("/auth/set-password/", {"password": SANDI_BARU})
+        assert r.status_code == 200, r.content
+        # Masih masuk, dan cap verifikasinya cap lama (memasang sandi bukan bukti).
+        assert desktop.get("/api/users/me/").status_code == 200
+        assert _berlaku_sampai(desktop) == sampai
+
+    def test_pengguna_kode_email_tetap_bisa_memasang_sandi(self, db, instance):
+        """Orang baru (masuk dengan kode email) memasang sandi pertama kapan pun, tanpa konfirmasi ulang."""
+        nina = _tanpa_sandi()
+        _kode_email(nina)
+        c = _anonim(HTTP_USER_AGENT="pytest")
+        r = c.post("/auth/magic-sign-in/", {"email": nina.email, "code": "abcd-efgh-ijkl"})
+        assert r.status_code == 302 and "error_code" not in r["Location"]
+        sampai = _berlaku_sampai(c)
+        assert sampai > 0
+        r = c.post("/auth/set-password/", {"password": SANDI_BARU})
+        assert r.status_code == 200, r.content
+        nina.refresh_from_db()
+        assert not nina.is_password_autoset and nina.check_password(SANDI_BARU)
+        assert _berlaku_sampai(c) == sampai
+
+    def test_sesi_lama_tanpa_cap_tidak_menjadi_segar(self, db, instance):
+        nina = _tanpa_sandi()
+        c = Client(HTTP_USER_AGENT="pytest")
+        c.force_login(nina)
+        assert c.post("/auth/set-password/", {"password": SANDI_BARU}).status_code == 200
+        assert _berlaku_sampai(c) == 0
+        assert _json(c, "/api/users/me/sign-in-methods/passkeys/options/").status_code == 403
+
+    def test_ganti_sandi_dengan_sandi_lama_tetap_membuktikan(self, budi):
+        c = Client(HTTP_USER_AGENT="pytest")
+        c.force_login(budi)
+        assert _berlaku_sampai(c) == 0
+        r = c.post("/auth/change-password/", {"old_password": SANDI, "new_password": SANDI_BARU})
+        assert r.status_code == 200, r.content
+        assert _berlaku_sampai(c) > 0
+
+
+@pytest.mark.unit
+class TestJaringanBatas:
+    def test_ipv6_per_64_ipv4_per_alamat(self):
+        assert batas.jaringan("2a00:1450:4001:81a::1") == batas.jaringan("2a00:1450:4001:81a:ffff::9")
+        assert batas.jaringan("2a00:1450:4001:81a::1") != batas.jaringan("2a00:1450:4001:81b::1")
+        assert batas.jaringan("203.0.113.9") == "203.0.113.9"
+        assert batas.jaringan("203.0.113.9") != batas.jaringan("203.0.113.10")
+        assert batas.jaringan("::ffff:203.0.113.9") == "203.0.113.9"
+        assert batas.jaringan("") == ""
+
+
+@pytest.mark.contract
+class TestKunciIpv6DanBukaKunci:
+    def _coba(self, email, kode, ip):
+        return _json(Client(REMOTE_ADDR=ip), "/auth/code-sign-in/", {"method": "totp", "email": email, "code": kode})
+
+    def test_satu_64_dihitung_satu_alamat(self, budi, monkeypatch):
+        TestAutentikator()._daftar(_masuk_terverifikasi(budi), monkeypatch, T0)
+        for i in range(5):
+            assert self._coba(budi.email, "000000", f"2a00:1450:4001:81a::{i + 1}").status_code == 400
+        assert self._coba(budi.email, "000000", "2a00:1450:4001:81a::99").status_code == 429
+        assert self._coba(budi.email, "000000", "2a00:1450:4001:81b::1").status_code == 400
+
+    def test_god_mode_buka_kunci_tanpa_menghapus_atau_mengakhiri_sesi(self, budi, instance, monkeypatch):
+        c = _masuk_terverifikasi(budi)
+        perangkat, _ = _daftar_passkey(c)
+        totp, _ = TestAutentikator()._daftar(c, monkeypatch, T0)
+        plafon = batas.PER_EMAIL[0][1]
+        for i in range(plafon):
+            self._coba(budi.email, "000000", f"198.51.{i // 4}.{i % 4 + 1}")
+        monkeypatch.setattr(autentikator, "_sekarang", lambda: T0 + 31)
+        assert self._coba(budi.email, totp.at(T0 + 31), "203.0.113.200").status_code == 429
+
+        god = _god_mode(instance)
+        r = god.post(f"/api/instances/members/{budi.id}/sign-in-methods/unlock/", {}, format="json")
+        assert r.status_code == 200 and r.json()["unlocked"] is True
+        assert self._coba(budi.email, totp.at(T0 + 31), "203.0.113.200").status_code == 200
+        # Cara masuk dan sesi tetap; tercatat di audit.
+        assert KunciSandi.objects.filter(user=budi).exists() and Autentikator.objects.filter(user=budi).exists()
+        assert c.get("/api/users/me/").status_code == 200
+        assert Session.objects.filter(user_id=str(budi.id)).exists()
+        assert LogEntry.objects.filter(
+            additional_data__kind="sign_in_method", object_repr=f"Sign-in lockout cleared: {budi.email}"
+        ).exists()
+
+    def test_buka_kunci_member_tidak_ada(self, db, instance):
+        import uuid
+
+        god = _god_mode(instance)
+        r = god.post(f"/api/instances/members/{uuid.uuid4()}/sign-in-methods/unlock/", {}, format="json")
+        assert r.status_code == 404
+
+
+@pytest.mark.contract
+class TestNonaktifkanDiriSendiri:
+    def test_mencabut_cara_masuk(self, budi, monkeypatch):
+        _semua_cara(budi, monkeypatch)
+        c = _masuk_terverifikasi(budi)
+        r = c.delete("/api/users/me/")
+        assert r.status_code == 204, r.content
+        assert not KunciSandi.objects.filter(user=budi).exists()
+        assert not Autentikator.objects.filter(user=budi).exists()
+        assert not KodePemulihan.objects.filter(user=budi).exists()
+        assert User.objects.get(pk=budi.pk).is_active is False
+
+
+@pytest.mark.contract
+class TestSimpanDataMasukTidakMenghidupkan:
+    def test_salinan_basi_tidak_mengembalikan_is_active(self, budi):
+        from plane.authentication.masuk.sesi import _AdapterTanpaSandi
+
+        salinan = User.objects.get(pk=budi.pk)
+        assert salinan.is_active
+        # Dinonaktifkan di antara pembacaan dan penyimpanan oleh adapter.
+        User.objects.filter(pk=budi.pk).update(is_active=False)
+        permintaan = RequestFactory().get("/", REMOTE_ADDR="203.0.113.9", HTTP_USER_AGENT="pytest")
+        _AdapterTanpaSandi(permintaan, "passkey", salinan).save_user_data(salinan)
+        segar = User.objects.get(pk=budi.pk)
+        assert segar.is_active is False
+        assert segar.last_login_medium == "passkey" and segar.last_login_ip == "203.0.113.9"
