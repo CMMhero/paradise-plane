@@ -11,6 +11,8 @@ import { Button } from "@plane/propel/button";
 import { TrashIcon } from "@plane/propel/icons";
 import { TOAST_TYPE, setToast } from "@plane/propel/toast";
 import { EModalPosition, EModalWidth, ModalCore } from "@plane/ui";
+// components
+import { useKonfirmasiUlang } from "@/components/account/masuk/konfirmasi-ulang";
 // hooks
 import { useUser } from "@/hooks/store/user";
 import { useAppRouter } from "@/hooks/use-app-router";
@@ -29,6 +31,8 @@ export function DeactivateAccountModal(props: Props) {
 
   // states
   const [isDeactivating, setIsDeactivating] = useState(false);
+  // Paradise: menonaktifkan akun butuh bukti 10 menit terakhir (paradise/MASUK.md).
+  const konfirmasi = useKonfirmasiUlang();
 
   const handleClose = () => {
     setIsDeactivating(false);
@@ -51,6 +55,7 @@ export function DeactivateAccountModal(props: Props) {
         return;
       })
       .catch((err: any) => {
+        if (konfirmasi.tanganiGalat(err, handleDeleteAccount)) return;
         setToast({
           type: TOAST_TYPE.ERROR,
           title: "Error!",
@@ -88,6 +93,7 @@ export function DeactivateAccountModal(props: Props) {
           {isDeactivating ? t("deactivating") : t("confirm")}
         </Button>
       </div>
+      {konfirmasi.dialog}
     </ModalCore>
   );
 }

@@ -13,6 +13,8 @@ import { Button } from "@plane/propel/button";
 import { TOAST_TYPE, setToast } from "@plane/propel/toast";
 import { Input, EModalPosition, EModalWidth, ModalCore } from "@plane/ui";
 import { cn } from "@plane/utils";
+// components
+import { useKonfirmasiUlang } from "@/components/account/masuk/konfirmasi-ulang";
 // helpers
 import { authErrorHandler } from "@/helpers/authentication.helper";
 import type { EAuthenticationErrorCodes } from "@/helpers/authentication.helper";
@@ -40,6 +42,8 @@ export const ChangeEmailModal = observer(function ChangeEmailModal(props: Props)
   const { signOut } = useUser();
   const { t } = useTranslation();
   const changeEmailT = (path: string) => t(`account_settings.profile.change_email_modal.${path}`);
+  // Paradise: mengganti email butuh bukti 10 menit terakhir (paradise/MASUK.md).
+  const konfirmasi = useKonfirmasiUlang();
   // form info
   const {
     handleSubmit,
@@ -83,6 +87,7 @@ export const ChangeEmailModal = observer(function ChangeEmailModal(props: Props)
         await handleSignOut();
         handleClose();
       } catch (error: unknown) {
+        if (konfirmasi.tanganiGalat(error, () => onSubmit(formData))) return;
         const errorMessage =
           (error as { error?: string; message?: string })?.error ||
           (error as { error?: string; message?: string })?.message ||
@@ -113,6 +118,7 @@ export const ChangeEmailModal = observer(function ChangeEmailModal(props: Props)
       // Move to verification code step
       setCurrentStep("UNIQUE_CODE");
     } catch (error: unknown) {
+      if (konfirmasi.tanganiGalat(error, () => onSubmit(formData))) return;
       // Extract error code and message from backend response
       const err = error as { error_code?: number | string; error_message?: string };
       const errorCode = err?.error_code?.toString();
@@ -189,7 +195,6 @@ export const ChangeEmailModal = observer(function ChangeEmailModal(props: Props)
                   placeholder={changeEmailT("form.code.placeholder")}
                   className={cn({ "border-danger-strong": errors.code })}
                   autoComplete="off"
-                  autoFocus
                 />
               )}
             />
@@ -213,6 +218,7 @@ export const ChangeEmailModal = observer(function ChangeEmailModal(props: Props)
           </Button>
         </div>
       </form>
+      {konfirmasi.dialog}
     </ModalCore>
   );
 });
