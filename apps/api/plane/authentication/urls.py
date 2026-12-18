@@ -5,6 +5,8 @@
 from plane.authentication.views.app.masuk_sebagai import ImpersonateEnterEndpoint, ImpersonateExitEndpoint
 from django.urls import path
 
+from plane.authentication.masuk.urls import urlpatterns as masuk_tanpa_sandi
+
 from .views import (
     CSRFTokenEndpoint,
     ForgotPasswordEndpoint,
@@ -155,3 +157,6 @@ urlpatterns = [
         name="space-gitea-callback",
     ),
 ]
+
+# Paradise: passkey, kode autentikator/pemulihan, dan QR (paradise/MASUK.md).
+urlpatterns += masuk_tanpa_sandi

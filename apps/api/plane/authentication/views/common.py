@@ -3,6 +3,7 @@
 # See the LICENSE file for details.
 
 # Django imports
+from django.http import JsonResponse
 from django.shortcuts import render
 
 # Third party imports
@@ -37,6 +38,9 @@ class CSRFTokenEndpoint(APIView):
 
 def csrf_failure(request, reason=""):
     """Custom CSRF failure view"""
+    # Paradise: panggilan fetch JSON (passkey, kode, QR) mendapat 403 JSON, bukan halaman HTML 200.
+    if request.content_type == "application/json":
+        return JsonResponse({"error": "CSRF verification failed. Reload the page and try again."}, status=403)
     return render(
         request,
         "csrf_failure.html",

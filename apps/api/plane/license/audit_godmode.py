@@ -41,6 +41,8 @@ JENIS_LABEL: dict[str, str] = {
     "trash": "Trash",
     "internal_app": "Internal app",
     "app_access": "App access",
+    "sign_in_method": "Sign-in method",
+    "sign_in_approval": "QR sign-in",
 }
 
 LABEL_CADANGAN = "System setting"

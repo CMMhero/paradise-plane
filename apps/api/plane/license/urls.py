@@ -27,6 +27,7 @@ from plane.license.api.views import (
 )
 from plane.license.api.views.member import InstanceMemberPreferenceEndpoint
 from plane.license.api.views.masuk_sebagai import InstanceMemberImpersonateEndpoint
+from plane.license.api.views.metode_masuk import InstanceMemberSignInMethodsEndpoint
 from plane.license.api.views.member_profile import InstanceMemberProfileEndpoint
 from plane.license.api.views.bawaan_member import (
     InstanceMemberDefaultsApplyEndpoint,
@@ -158,6 +159,12 @@ urlpatterns = [
         "members/<uuid:pk>/impersonate/",
         InstanceMemberImpersonateEndpoint.as_view(),
         name="instance-member-impersonate",
+    ),
+    # Paradise: cara masuk tanpa kata sandi milik member (lihat + atur ulang, paradise/MASUK.md).
+    path(
+        "members/<uuid:pk>/sign-in-methods/",
+        InstanceMemberSignInMethodsEndpoint.as_view(),
+        name="instance-member-sign-in-methods",
     ),
     # Paradise: bawaan project baru (visibilitas, zona waktu, arsip/tutup otomatis).
     path("projects/defaults/", InstanceProjectDefaultsEndpoint.as_view(), name="instance-project-defaults"),

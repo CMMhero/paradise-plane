@@ -132,6 +132,71 @@ TEKS = {
             "abaikan": "If you didn't make this change, contact the IT team right away.",
         },
     },
+    # Paradise: cara masuk tanpa kata sandi (plane/bgtasks/metode_masuk_email.py).
+    "metode_ditambah": {
+        "id": {
+            "subjek": "Cara masuk baru di akun {merek} Anda",
+            "judul": "Cara masuk ditambahkan",
+            "intro": "{metode} ditambahkan ke akun Anda. Mulai sekarang Anda bisa memakainya untuk masuk ke {merek}.",
+            "abaikan": (
+                "Kalau bukan Anda yang menambahkannya, hapus di Pengaturan > Keamanan lalu segera hubungi tim IT."
+            ),
+        },
+        "en": {
+            "subjek": "New sign-in method on your {merek} account",
+            "judul": "Sign-in method added",
+            "intro": "{metode} was added to your account. From now on you can use it to sign in to {merek}.",
+            "abaikan": "If you didn't add it, remove it in Settings > Security and contact the IT team right away.",
+        },
+    },
+    "metode_dihapus": {
+        "id": {
+            "subjek": "Cara masuk dihapus dari akun {merek} Anda",
+            "judul": "Cara masuk dihapus",
+            "intro": "{metode} dihapus dari akun Anda dan tidak bisa dipakai lagi untuk masuk ke {merek}.",
+            "abaikan": "Kalau bukan Anda yang menghapusnya, segera hubungi tim IT.",
+        },
+        "en": {
+            "subjek": "A sign-in method was removed from your {merek} account",
+            "judul": "Sign-in method removed",
+            "intro": "{metode} was removed from your account and can no longer be used to sign in to {merek}.",
+            "abaikan": "If you didn't remove it, contact the IT team right away.",
+        },
+    },
+    "metode_direset": {
+        "id": {
+            "subjek": "Admin mengatur ulang cara masuk {merek} Anda",
+            "judul": "Cara masuk diatur ulang",
+            "intro": (
+                "Admin menghapus {metode} dari akun Anda. Masuk dengan kata sandi atau kode email, lalu tambahkan "
+                "lagi di Pengaturan > Keamanan."
+            ),
+            "abaikan": "Kalau Anda tidak memintanya, segera hubungi tim IT.",
+        },
+        "en": {
+            "subjek": "An admin reset your {merek} sign-in methods",
+            "judul": "Sign-in methods reset",
+            "intro": (
+                "An admin removed {metode} from your account. Sign in with your password or an email code, then "
+                "add them again in Settings > Security."
+            ),
+            "abaikan": "If you didn't ask for this, contact the IT team right away.",
+        },
+    },
+    "pemulihan_dipakai": {
+        "id": {
+            "subjek": "Kode pemulihan dipakai untuk masuk ke {merek}",
+            "judul": "Kode pemulihan dipakai",
+            "intro": "Seseorang masuk ke akun Anda dengan kode pemulihan. Sisa kode: {sisa}.",
+            "abaikan": "Kalau itu bukan Anda, segera hubungi tim IT.",
+        },
+        "en": {
+            "subjek": "A recovery code was used to sign in to {merek}",
+            "judul": "Recovery code used",
+            "intro": "Someone signed in to your account with a recovery code. Codes left: {sisa}.",
+            "abaikan": "If that wasn't you, contact the IT team right away.",
+        },
+    },
     "aktivasi": {
         "id": {
             "subjek": "Akun {merek} Anda aktif kembali",

@@ -22,6 +22,11 @@ urlpatterns = [
     path("api/internal/plaza/", include("plane.plaza.urls")),
     # Paradise: token Bearer untuk Plaza di dalam Space, dari sesi web (Contract 4).
     path("api/plaza/token/", PlazaTokenEndpoint.as_view(), name="plaza-token"),
+    # Paradise: kelola cara masuk sendiri (Pengaturan > Keamanan, paradise/MASUK.md).
+    path(
+        "api/users/me/sign-in-methods/",
+        include(("plane.authentication.masuk.urls_akun", "masuk_akun"), namespace="masuk_akun"),
+    ),
     path("api/", include("plane.app.urls")),
     path("api/public/", include("plane.space.urls")),
     path("api/instances/", include("plane.license.urls")),

@@ -60,8 +60,13 @@ The office's extra features use the open-source libraries below. Copyright and
 license belong to their respective authors. The license text is distributed with
 the package (`pip`) and must not be removed.
 
-| Library                                                                  | Feature                                       | License |
-| ------------------------------------------------------------------------ | --------------------------------------------- | ------- |
-| [django-auditlog](https://github.com/jazzband/django-auditlog)           | Audit trail (who changed what)                | MIT     |
-| [markdown-it-py](https://github.com/executablebooks/markdown-it-py)      | Markdown in announcement and chat text/emails | MIT     |
-| [mdurl](https://github.com/executablebooks/mdurl) (needed by the parser) | URL handling for markdown-it-py               | MIT     |
+| Library                                                                  | Feature                                       | License    |
+| ------------------------------------------------------------------------ | --------------------------------------------- | ---------- |
+| [django-auditlog](https://github.com/jazzband/django-auditlog)           | Audit trail (who changed what)                | MIT        |
+| [markdown-it-py](https://github.com/executablebooks/markdown-it-py)      | Markdown in announcement and chat text/emails | MIT        |
+| [mdurl](https://github.com/executablebooks/mdurl) (needed by the parser) | URL handling for markdown-it-py               | MIT        |
+| [py_webauthn](https://github.com/duo-labs/py_webauthn) (`webauthn`)      | Passkey sign-in (server)                      | BSD-3      |
+| [pyOpenSSL](https://github.com/pyca/pyopenssl) (needed by `webauthn`)    | Passkey attestation certificates              | Apache-2.0 |
+| [PyOTP](https://github.com/pyauth/pyotp)                                 | Authenticator app codes (TOTP)                | MIT        |
+| [@simplewebauthn/browser](https://github.com/MasterKale/SimpleWebAuthn)  | Passkey sign-in (browser)                     | MIT        |
+| [uqr](https://github.com/unjs/uqr)                                       | QR codes for phone sign-in and authenticator  | MIT        |

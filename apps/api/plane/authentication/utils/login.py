@@ -2,6 +2,9 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # See the LICENSE file for details.
 
+# Python imports
+import time
+
 # Django imports
 from django.contrib.auth import login
 from django.conf import settings
@@ -13,6 +16,11 @@ from plane.db.models import LoginActivity
 
 
 _DETIK_SEHARI = 86400
+
+# Paradise: kapan sesi ini terakhir membuktikan pemiliknya (masuk, atau konfirmasi
+# ulang di pengaturan). Pengaturan cara masuk hanya terbuka beberapa menit sesudahnya
+# (plane/authentication/masuk/sesi.py).
+KUNCI_TERVERIFIKASI = "masuk_terverifikasi_pada"
 
 
 def umur_sesi_detik():
@@ -56,6 +64,7 @@ def user_login(request, user, is_app=False, is_admin=False, is_space=False):
         "domain": base_host(request=request, is_app=is_app, is_admin=is_admin, is_space=is_space),
     }
     request.session["device_info"] = device_info
+    request.session[KUNCI_TERVERIFIKASI] = int(time.time())
     request.session.save()
 
     # Jejak login. Dicatat SESUDAH session.save() supaya session_key

@@ -1,0 +1,79 @@
+# Copyright (c) 2023-present Plane Software, Inc. and contributors
+# Kustomisasi Paradise Task Tracker: satu pintu keluar untuk semua cara masuk baru
+# SPDX-License-Identifier: AGPL-3.0-only
+# See the LICENSE file for details.
+
+"""Semua cara masuk baru berakhir di `selesaikan_masuk`: sesi Django biasa plus
+`next_path` yang diperiksa `get_safe_redirect_url`, persis seperti masuk dengan
+kata sandi. Karena itu setiap aplikasi OIDC (`next_path=/auth/oidc/lanjut/...`)
+ikut jalan tanpa kode khusus.
+
+"Baru saja masuk" (`baru_terverifikasi`) membuka pengaturan cara masuk: menambah,
+mengganti nama, atau menghapus passkey dan autentikator. Waktunya dicap
+`user_login` di setiap masuk, dan oleh konfirmasi ulang di pengaturan.
+"""
+
+import time
+
+from plane.authentication.adapter.credential import CredentialAdapter
+from plane.authentication.utils.host import base_host
+from plane.authentication.utils.login import KUNCI_TERVERIFIKASI, user_login
+from plane.authentication.utils.redirection_path import get_redirection_path
+from plane.authentication.utils.user_auth_workflow import post_user_auth_workflow
+from plane.utils.path_validator import get_safe_redirect_url
+
+UMUR_VERIFIKASI_DETIK = 10 * 60
+
+
+class _AdapterTanpaSandi(CredentialAdapter):
+    """Lewat jalur adapter yang sama dengan masuk lain: akun nonaktif dan bot ditolak,
+    jejak login terakhir dicatat, undangan workspace diproses."""
+
+    def __init__(self, request, medium: str, user):
+        super().__init__(request=request, provider=medium, callback=post_user_auth_workflow)
+        self._user = user
+
+    def set_user_data(self):
+        super().set_user_data(
+            {
+                "email": self._user.email,
+                "user": {
+                    "avatar": "",
+                    "first_name": "",
+                    "last_name": "",
+                    "provider_id": "",
+                    "is_password_autoset": self._user.is_password_autoset,
+                },
+            }
+        )
+
+
+def tandai_terverifikasi(request) -> int:
+    sekarang = int(time.time())
+    request.session[KUNCI_TERVERIFIKASI] = sekarang
+    return sekarang + UMUR_VERIFIKASI_DETIK
+
+
+def berlaku_sampai(request) -> int:
+    """Detik epoch saat verifikasi terakhir habis (0 = tidak pernah)."""
+    cap = request.session.get(KUNCI_TERVERIFIKASI) or 0
+    return int(cap) + UMUR_VERIFIKASI_DETIK if cap else 0
+
+
+def baru_terverifikasi(request) -> bool:
+    return berlaku_sampai(request) >= time.time()
+
+
+def tujuan(request, user, next_path: str | None) -> str:
+    """URL sesudah masuk: `next_path` yang lolos pemeriksaan, atau halaman bawaan orang itu."""
+    jalur = next_path or str(get_redirection_path(user=user))
+    return get_safe_redirect_url(base_url=base_host(request=request, is_app=True), next_path=jalur, params={})
+
+
+def selesaikan_masuk(request, user, medium: str, next_path: str | None) -> str:
+    """Masukkan `user` ke sesi ini dan kembalikan URL tujuan. Melempar AuthenticationException."""
+    # Adapter menyimpan User-Agent ke kolom NOT NULL; klien tanpa header itu tidak boleh membuatnya 500.
+    request.META.setdefault("HTTP_USER_AGENT", "")
+    user = _AdapterTanpaSandi(request, medium, user).authenticate()
+    user_login(request=request, user=user, is_app=True)
+    return tujuan(request, user, next_path)

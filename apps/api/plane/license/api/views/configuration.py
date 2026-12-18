@@ -101,6 +101,21 @@ class InstanceConfigurationEndpoint(BaseAPIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        # Paradise: RP ID dan origin passkey diperiksa berpasangan. Pasangan yang salah
+        # (alamat IP, http, domain lain) membuat semua passkey gagal dipakai.
+        from plane.authentication.masuk.pihak import PASSKEY_ORIGIN, PASSKEY_RP_ID, PihakTidakSah, lengkapi
+
+        if PASSKEY_RP_ID in request.data or PASSKEY_ORIGIN in request.data:
+            baris = InstanceConfiguration.objects.filter(key__in=[PASSKEY_RP_ID, PASSKEY_ORIGIN])
+            sekarang = dict(baris.values_list("key", "value"))
+            rp_id = str(request.data.get(PASSKEY_RP_ID, sekarang.get(PASSKEY_RP_ID, "")) or "").strip()
+            origin = str(request.data.get(PASSKEY_ORIGIN, sekarang.get(PASSKEY_ORIGIN, "")) or "").strip()
+            if rp_id or origin:
+                try:
+                    lengkapi(rp_id, origin)
+                except PihakTidakSah as e:
+                    return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
         # Kunci yang dikenal tapi barisnya belum ada (instance lama yang belum
         # menjalankan `configure_instance` sesudah kunci itu ditambahkan) dibuat
         # dulu. Tanpa ini PATCH membalas 200 tanpa menulis apa pun.
