@@ -18,7 +18,8 @@
     "check:types": "turbo run check:types",
     "prepare": "husky",
     "doctor": "npx react-doctor@latest",
-    "version:bump": "node scripts/bump-version.mjs"
+    "version:bump": "node scripts/bump-version.mjs",
+    "plaza:sync": "node paradise/bin/plaza-sync.mjs"
   },
   "devDependencies": {
     "@shadcn/lint": "catalog:",
