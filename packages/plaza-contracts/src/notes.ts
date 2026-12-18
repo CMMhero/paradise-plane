@@ -68,7 +68,7 @@ export const UpcomingReminders = z.array(UpcomingReminder);
 
 export const Notification = z.object({
   id: z.uuid(),
-  kind: z.enum(["reminder", "focus", "worklog"]),
+  kind: z.enum(["reminder", "focus", "worklog", "profile", "order", "event"]),
   title: z.string(),
   body: z.string().nullable(),
   /** A path inside Plaza the notification opens. */

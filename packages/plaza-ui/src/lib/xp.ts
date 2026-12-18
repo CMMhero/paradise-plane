@@ -37,6 +37,8 @@ function estimateText(estimate: NonNullable<XpReason["estimate"]>): string {
 export function describeGrant(event: Pick<XpEvent, "kind" | "reason">): string {
   const { reason } = event;
   if (event.kind === "capped") return "Over the 400 XP daily cap, kept for the record";
+  if (event.kind === "event_bonus" && reason.event)
+    return `${reason.event.title}: ${reason.event.multiplier_pct / 100}× bonus on this item`;
   if (reason.review === "lead_confirmed") return `Lead confirmed size ${SIZE[reason.weight]}`;
   if (reason.review === "lead_lowered") return `Lead lowered the size to ${SIZE[reason.weight]}`;
   if (reason.review === "ai_reassessed") return `AI checked it later: size ${SIZE[reason.weight]}`;

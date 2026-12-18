@@ -4,9 +4,15 @@ import { Outlet, Route, Routes } from "react-router";
 import { BadgeToaster } from "./components/achievements/badge-toaster";
 import { TooltipProvider } from "./components/ui/tooltip";
 import { NAV } from "./data/nav";
+import { EventPage, EventsPage } from "./features/events";
 import { FocusChip, FocusPage } from "./features/focus";
+import { LobbyPage } from "./features/lobby";
 import { NotesPage } from "./features/notes";
 import { NotificationBell } from "./features/notifications";
+import { PesanBarengOrderPage, PesanBarengPage } from "./features/pesan-bareng";
+import { PersonProfilePage, ProfileAuditPage, ProfileEditorPage } from "./features/profiles";
+import { RadioChip, RadioPage } from "./features/radio";
+import { RealtimeProvider } from "./lib/realtime-context";
 import { createApiClient, DEFAULT_API_BASE, setApiClient, type GetToken } from "./lib/api-client";
 import { GamesPage } from "./pages/games/games-page";
 import { KataPipaPage } from "./pages/games/kata-pipa-page";
@@ -15,6 +21,7 @@ import { LeaderboardPage } from "./pages/leaderboard";
 import { SambungPipaPage } from "./pages/games/sambung-pipa-page";
 import { NotFoundPage } from "./pages/not-found-page";
 import { OfficeCalendarPage } from "./pages/office-calendar/office-calendar-page";
+import { SapDailyPage, SapLabPage, SapPracticePage } from "./pages/sap-lab";
 import { PlaceholderPage } from "./pages/placeholder-page";
 import { ProfilePage } from "./pages/profile/profile-page";
 import { XpPage } from "./pages/xp-page";
@@ -45,17 +52,22 @@ export type PlazaAppProps = {
 /** Built pages by nav path. Areas not listed here still show their placeholder. */
 const PAGES: Partial<Record<string, ReactNode>> = {
   "/": <HomePage />,
+  "/events": <EventsPage />,
   "/focus": <FocusPage />,
   "/games": <GamesPage />,
   "/leaderboard": <LeaderboardPage />,
+  "/lobby": <LobbyPage />,
   "/notes": <NotesPage />,
+  "/sap-lab": <SapLabPage />,
+  "/pesan-bareng": <PesanBarengPage />,
   "/profile": <ProfilePage />,
+  "/radio": <RadioPage />,
   "/xp": <XpPage />,
   "/standby/devices": <StandbyDevicesPage />,
 };
 
 /**
- * The page frame inside the host's own layout: the running focus timer, the notification bell and
+ * The page frame inside the host's own layout: the running focus timer, the radio chip while music plays, the notification bell and
  * the Standby button above the page, and toasts for newly earned badges. The timer chip stays
  * mounted on every Plaza page, so it also fades ambient sound out at a break.
  */
@@ -64,6 +76,7 @@ function PlazaFrame() {
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-4 py-6 sm:px-6">
       <div className="flex items-center justify-end gap-1">
         <StandbyLauncher />
+        <RadioChip />
         <FocusChip />
         <NotificationBell />
       </div>
@@ -93,7 +106,9 @@ export function PlazaRoot({
   return (
     <QueryClientProvider client={queries}>
       <PlazaLocationProvider value={{ ...location, serverBase: serverBaseOf(client.apiBase) }}>
-        <TooltipProvider>{children}</TooltipProvider>
+        <RealtimeProvider>
+          <TooltipProvider>{children}</TooltipProvider>
+        </RealtimeProvider>
       </PlazaLocationProvider>
     </QueryClientProvider>
   );
@@ -123,10 +138,17 @@ export function PlazaApp({ basePath, getToken, workspaceSlug, apiBase, theme }: 
                 />
               ),
             )}
+            <Route path="events/:id" element={<EventPage />} />
             <Route path="games/kata-pipa" element={<KataPipaPage />} />
             <Route path="games/sambung-pipa" element={<SambungPipaPage />} />
+            <Route path="sap-lab/daily" element={<SapDailyPage />} />
+            <Route path="sap-lab/practice/:track" element={<SapPracticePage />} />
             <Route path="standby/pair" element={<PairPage />} />
+            <Route path="pesan-bareng/:id" element={<PesanBarengOrderPage />} />
             <Route path="office-calendar" element={<OfficeCalendarPage />} />
+            <Route path="profile/edit" element={<ProfileEditorPage />} />
+            <Route path="profile/audit" element={<ProfileAuditPage />} />
+            <Route path="profile/:key" element={<PersonProfilePage />} />
             <Route path="*" element={<NotFoundPage />} />
           </Route>
         </Routes>

@@ -1,9 +1,16 @@
-import { MAX_PINNED, type Achievement, type AchievementsMe, type PinnedBadge } from "@plaza/contracts";
+import {
+  MAX_PINNED,
+  type Achievement,
+  type AchievementsMe,
+  type EarnedBadge,
+  type PinnedBadge,
+} from "@plaza/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Lock, Pin, PinOff } from "lucide-react";
 import { Button } from "../ui/button";
 import { cn } from "../../lib/utils";
 import { ACHIEVEMENTS_KEY, fetchAchievements, putPinned, TIER_LABEL } from "../../lib/streaks-api";
+import { earnedOn, groupAchievements, togglePin } from "./badge-groups";
 
 const percent = (share: number) => (share < 0.01 && share > 0 ? "<1%" : `${Math.round(share * 100)}%`);
 
@@ -129,6 +136,90 @@ function Pinned({ data }: { data: AchievementsMe }) {
   );
 }
 
+function PinPicker({
+  data,
+  pinnedCodes,
+  saving,
+  onToggle,
+}: {
+  data: AchievementsMe;
+  pinnedCodes: readonly string[];
+  saving: boolean;
+  onToggle: (code: string) => void;
+}) {
+  if (data.held.length === 0) return null;
+  const full = pinnedCodes.length >= MAX_PINNED;
+  return (
+    <section className="rounded-xl border bg-layer-1 p-5" aria-labelledby="picker-heading">
+      <h2 id="picker-heading" className="text-14 font-semibold">
+        Choose your pins
+      </h2>
+      <p className="mt-1 text-14 text-secondary">
+        Pick up to {MAX_PINNED} from everything you hold: achievements, weekly crowns and event badges.{" "}
+        {pinnedCodes.length} of {MAX_PINNED} pinned.
+      </p>
+      <ul className="mt-3 flex flex-wrap gap-2">
+        {data.held.map((badge) => {
+          const pinned = pinnedCodes.includes(badge.code);
+          return (
+            <li key={badge.code}>
+              <button
+                type="button"
+                aria-pressed={pinned}
+                disabled={saving || (!pinned && full)}
+                onClick={() => onToggle(badge.code)}
+                title={!pinned && full ? `You can pin ${MAX_PINNED}` : undefined}
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-14 font-medium disabled:opacity-50",
+                  pinned ? "border-accent-strong bg-accent-primary/10 text-accent-primary" : "bg-surface-1",
+                )}
+              >
+                <span aria-hidden>{badge.emoji}</span>
+                {badge.name}
+                <span className="text-12 text-secondary">{TIER_LABEL(badge.tier)}</span>
+                {pinned ? <PinOff className="size-3.5" aria-hidden /> : <Pin className="size-3.5" aria-hidden />}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+function EarnedList({ title, id, badges }: { title: string; id: string; badges: readonly EarnedBadge[] }) {
+  if (badges.length === 0) return null;
+  return (
+    <section aria-labelledby={id} className="flex flex-col gap-3">
+      <h2 id={id} className="text-14 font-semibold">
+        {title}
+      </h2>
+      <ul className="grid gap-3 sm:grid-cols-2">
+        {badges.map((badge) => (
+          <li
+            key={`${badge.code}:${badge.tier}:${badge.name}:${badge.awarded_at}`}
+            className="flex items-center gap-3 rounded-xl border bg-layer-1 p-4"
+          >
+            <span
+              className="grid size-11 shrink-0 place-items-center rounded-xl bg-accent-primary/10 text-24"
+              aria-hidden
+            >
+              {badge.emoji}
+            </span>
+            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <h3 className="font-semibold">{badge.name}</h3>
+              <p className="text-14 text-secondary">
+                <span className="font-medium text-accent-primary">{TIER_LABEL(badge.tier)}</span> · earned{" "}
+                {earnedOn(badge)}
+              </p>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export function AchievementList() {
   const client = useQueryClient();
   const query = useQuery({ queryKey: ACHIEVEMENTS_KEY, queryFn: fetchAchievements });
@@ -147,30 +238,34 @@ export function AchievementList() {
 
   const data = query.data;
   const pinnedCodes = data.pinned.map((badge) => badge.code);
-  const toggle = (code: string) =>
-    pin.mutate(pinnedCodes.includes(code) ? pinnedCodes.filter((pinned) => pinned !== code) : [...pinnedCodes, code]);
+  const toggle = (code: string) => pin.mutate(togglePin(pinnedCodes, code, MAX_PINNED));
 
   return (
     <>
       <Pinned data={data} />
+      <PinPicker data={data} pinnedCodes={pinnedCodes} saving={pin.isPending} onToggle={toggle} />
       {pin.isError && <p className="text-14 text-danger-primary">That pin did not save. Try again.</p>}
-      <section aria-labelledby="badges-heading" className="flex flex-col gap-3">
-        <h2 id="badges-heading" className="text-14 font-semibold">
-          Achievements
-        </h2>
-        <ul className="grid gap-3 sm:grid-cols-2">
-          {data.achievements.map((achievement) => (
-            <AchievementCard
-              key={achievement.code}
-              achievement={achievement}
-              pinned={pinnedCodes.includes(achievement.code)}
-              canPin={pinnedCodes.length < MAX_PINNED}
-              saving={pin.isPending}
-              onTogglePin={() => toggle(achievement.code)}
-            />
-          ))}
-        </ul>
-      </section>
+      {groupAchievements(data.achievements).map((section) => (
+        <section key={section.group} aria-labelledby={`group-${section.group}`} className="flex flex-col gap-3">
+          <h2 id={`group-${section.group}`} className="text-14 font-semibold">
+            {section.title}
+          </h2>
+          <ul className="grid gap-3 sm:grid-cols-2">
+            {section.achievements.map((achievement) => (
+              <AchievementCard
+                key={achievement.code}
+                achievement={achievement}
+                pinned={pinnedCodes.includes(achievement.code)}
+                canPin={pinnedCodes.length < MAX_PINNED}
+                saving={pin.isPending}
+                onTogglePin={() => toggle(achievement.code)}
+              />
+            ))}
+          </ul>
+        </section>
+      ))}
+      <EarnedList title="Leaderboard crowns" id="group-crowns" badges={data.crowns} />
+      <EarnedList title="Events" id="group-events" badges={data.registered} />
     </>
   );
 }

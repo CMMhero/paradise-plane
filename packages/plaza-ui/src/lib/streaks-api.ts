@@ -44,4 +44,4 @@ export const fetchLeave = () => request("GET", "/streaks/leave", LeaveBook);
 export const addLeave = (leave: LeaveInput) => request("POST", "/streaks/leave", LeaveBook, leave);
 export const deleteLeave = (id: number) => request("DELETE", `/streaks/leave/${id}`, LeaveBook);
 
-export const TIER_LABEL = (tier: number) => `SCH ${tier}`;
+export { TIER_LABEL } from "@plaza/contracts";

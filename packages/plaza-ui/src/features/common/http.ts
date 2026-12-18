@@ -14,7 +14,7 @@ export class ApiError extends Error {
   }
 }
 
-type Init = { method?: "POST" | "PUT" | "DELETE"; body?: unknown };
+type Init = { method?: "POST" | "PUT" | "PATCH" | "DELETE"; body?: unknown };
 
 /**
  * Fetch JSON from the Plaza API (`path` under the API base, such as `/notes`) and parse it with the

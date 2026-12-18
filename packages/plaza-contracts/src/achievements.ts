@@ -17,8 +17,13 @@ export const AchievementTier = z.object({
 });
 export type AchievementTier = z.infer<typeof AchievementTier>;
 
+/** Where an achievement sits on the page. Crowns and event badges have their own sections. */
+export const AchievementGroup = z.enum(["work", "games", "sap-lab"]);
+export type AchievementGroup = z.infer<typeof AchievementGroup>;
+
 export const Achievement = z.object({
   code: z.string(),
+  group: AchievementGroup.default("work"),
   name: z.string(),
   emoji: z.string(),
   description: z.string(),
@@ -42,10 +47,19 @@ export const AchievementsMe = z.object({
   pinned_is_default: z.boolean(),
   /** Badges earned since the person last saw a toast for them. */
   unseen: z.array(EarnedBadge),
+  /** Badges registered at run time (an event's own badge) that the person holds, newest first. */
+  registered: z.array(EarnedBadge).default([]),
+  /** Every weekly crown held (person podium and winning division), newest week first. Tier follows the place: 1st 160, 2nd 80, 3rd 40; a division crown is 160. */
+  crowns: z.array(EarnedBadge).default([]),
+  /**
+   * Everything the person can pin: one entry per code at the highest tier held, across the catalog,
+   * crowns (`crown_week`, `crown_division_week`) and event badges, in the order a profile page shows them.
+   */
+  held: z.array(PinnedBadge).default([]),
 });
 export type AchievementsMe = z.infer<typeof AchievementsMe>;
 
-/** `PUT /api/achievements/me/pinned`. Codes of held achievements; the highest tier held shows. `[]` pins nothing. */
+/** `PUT /api/achievements/me/pinned`. Codes of any held badge (achievement, crown or event); the highest tier held shows. `[]` pins nothing. */
 export const PutPinnedBadges = z.object({
   codes: z
     .array(z.string())

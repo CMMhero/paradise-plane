@@ -83,6 +83,74 @@ describe("PlazaApp under React 18", () => {
     await unmount();
   });
 
+  test("routes the profile pages: a colleague by handle, the editor and the audit log", async () => {
+    requests.length = 0;
+    const person = await render("/acme/plaza/profile/rina.w");
+    expect(
+      requests.some((r) => r.url === "/plaza/api/profiles/rina.w" && r.authorization === "Bearer space-token"),
+    ).toBe(true);
+    expect(person.container.querySelector("h1")?.textContent).toBe("Profile not available");
+    await person.unmount();
+
+    requests.length = 0;
+    const editor = await render("/acme/plaza/profile/edit");
+    expect(editor.container.querySelector("h1")?.textContent).toBe("Edit your page");
+    expect(requests.some((r) => r.url === "/plaza/api/profiles/me")).toBe(true);
+    expect(requests.some((r) => r.url === "/plaza/api/profiles/edit")).toBe(false);
+    await editor.unmount();
+
+    const audit = await render("/acme/plaza/profile/audit");
+    expect(audit.container.querySelector("h1")?.textContent).toBe("Profile audit log");
+    await audit.unmount();
+  });
+
+  test("routes Events: the list and an event page, calling the API with the Space token", async () => {
+    requests.length = 0;
+    const list = await render("/acme/plaza/events");
+    expect(list.container.querySelector("h1")?.textContent).toBe("Events");
+    expect(requests.some((r) => r.url === "/plaza/api/events" && r.authorization === "Bearer space-token")).toBe(true);
+    await list.unmount();
+
+    requests.length = 0;
+    const page = await render("/acme/plaza/events/0b0f6c1e-5f43-4a3f-9a4e-2f6f0f1d9c11");
+    expect(requests.some((r) => r.url === "/plaza/api/events/0b0f6c1e-5f43-4a3f-9a4e-2f6f0f1d9c11")).toBe(true);
+    await page.unmount();
+  });
+
+  test("routes SAP Lab: the home page and a practice track, calling the API with the Space token", async () => {
+    requests.length = 0;
+    const home = await render("/acme/plaza/sap-lab");
+    expect(home.container.querySelector("h1")?.textContent).toBe("SAP Lab");
+    expect(requests.some((r) => r.url === "/plaza/api/sap-lab/daily" && r.authorization === "Bearer space-token")).toBe(
+      true,
+    );
+    await home.unmount();
+
+    requests.length = 0;
+    const practice = await render("/acme/plaza/sap-lab/practice/stock");
+    expect(practice.container.querySelector("h1")?.textContent).toBe("Stock availability");
+    expect(requests.some((r) => r.url === "/plaza/api/sap-lab/practice/stock/next")).toBe(true);
+    await practice.unmount();
+  });
+
+  test("routes Pesan Bareng: the list page and an order page, calling the API with the Space token", async () => {
+    requests.length = 0;
+    const list = await render("/acme/plaza/pesan-bareng");
+    expect(list.container.querySelector("h1")?.textContent).toBe("Pesan Bareng");
+    expect(
+      requests.some((r) => r.url === "/plaza/api/pesan-bareng?view=open" && r.authorization === "Bearer space-token"),
+    ).toBe(true);
+    await list.unmount();
+
+    requests.length = 0;
+    const order = await render("/acme/plaza/pesan-bareng/6f1c0d8e-0000-4000-8000-000000000001");
+    expect(requests.some((r) => r.url === "/plaza/api/pesan-bareng/6f1c0d8e-0000-4000-8000-000000000001")).toBe(true);
+    expect(
+      [...order.container.querySelectorAll("a")].some((a) => a.getAttribute("href") === "/acme/plaza/pesan-bareng"),
+    ).toBe(true);
+    await order.unmount();
+  });
+
   test("links stay under the mount", async () => {
     const { container, unmount } = await render("/acme/plaza/nowhere");
     const home = [...container.querySelectorAll("a")].find((a) => a.textContent === "Back to Home");

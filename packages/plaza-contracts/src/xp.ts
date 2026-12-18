@@ -31,7 +31,7 @@ export const WeightBasis = z.enum([
 ]);
 export type WeightBasis = z.infer<typeof WeightBasis>;
 
-export const XpEventKind = z.enum(["issue", "weight_review", "capped"]);
+export const XpEventKind = z.enum(["issue", "weight_review", "event_bonus", "capped"]);
 export type XpEventKind = z.infer<typeof XpEventKind>;
 
 /** Why a ledger row has the amount it has. Snapshotted when the row is written. */
@@ -48,6 +48,8 @@ export const XpReason = z.object({
   guard: z.enum(["quick_close", "daily_cap"]).nullable(),
   /** Set on `weight_review` rows. `lead_lowered` rows are negative. */
   review: z.enum(["lead_confirmed", "lead_lowered", "ai_reassessed"]).nullable(),
+  /** Set on `event_bonus` rows: the sprint that paid the extra and its multiplier in percent. */
+  event: z.object({ id: z.string(), title: z.string(), multiplier_pct: z.int() }).nullish(),
 });
 export type XpReason = z.infer<typeof XpReason>;
 
