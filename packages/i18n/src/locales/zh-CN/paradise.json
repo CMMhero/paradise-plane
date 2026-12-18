@@ -1162,6 +1162,35 @@
     "motion_desc": "Reduce shortens transitions and animations to near-instant.",
     "motion_smooth": "Smooth",
     "motion_reduce": "Reduce",
+    "scheme_kustom": "Your own color",
+    "hue": "Accent hue",
+    "hue_desc": "Pick any accent color. We adjust its lightness so button labels and accent text stay easy to read.",
+    "density": "Density",
+    "density_desc": "Row spacing in lists, tables, and the sidebar.",
+    "density_lega": "Roomy",
+    "density_bawaan": "Default",
+    "density_rapat": "Compact",
+    "text_size": "Text size",
+    "text_size_desc": "Scales text and spacing across the app.",
+    "text_size_s": "Small",
+    "text_size_m": "Default",
+    "text_size_l": "Large",
+    "text_size_xl": "Extra large",
+    "corners": "Corners",
+    "corners_desc": "How rounded buttons, cards, and menus are.",
+    "corners_tajam": "Sharp",
+    "corners_lembut": "Soft",
+    "corners_bulat": "Round",
+    "pattern": "Background pattern",
+    "pattern_desc": "A quiet pattern on the canvas around your pages.",
+    "pattern_polos": "Plain",
+    "pattern_titik": "Dots",
+    "pattern_cetak_biru": "Blueprint",
+    "start_page": "Start page",
+    "start_page_desc": "What opens when you land on the workspace.",
+    "sidebar": "Sidebar",
+    "sidebar_desc": "Reorder or hide the menus in this workspace's sidebar.",
+    "sidebar_no_workspace": "Open a workspace first to arrange its sidebar.",
     "saved": "Appearance updated",
     "failed": "Failed to update appearance"
   },
@@ -1630,6 +1659,7 @@
       "generic": "The AI request failed. Try again.",
       "llm_not_configured": "AI is not set up. Ask a Super Admin to add the API key in God Mode.",
       "prompt_required": "Write what you want to create.",
+      "title_required": "Write a title first, then fill the rest with AI.",
       "prompt_too_long": "The request is too long. Shorten it or split it into two requests.",
       "llm_auth": "The AI provider rejected the configured key or model. Ask a Super Admin to check it.",
       "llm_rate_limited": "The AI usage limit is reached. Try again in a minute.",
@@ -1638,6 +1668,26 @@
       "llm_truncated": "The AI answer was cut off. Try a shorter list.",
       "llm_invalid": "The AI answer could not be read. Try again.",
       "no_items": "The AI found no work items in this request. Describe the work in more detail."
+    },
+    "fill": {
+      "action": "Fill with AI",
+      "filling": "Filling",
+      "hint": "Fill the empty fields from the title and description",
+      "needs_title": "Write a title first",
+      "toast_title": "Filled with AI",
+      "toast_filled": "Added {fields}. Check them before saving.",
+      "nothing": "The AI found nothing clear to fill. Add detail to the title or description.",
+      "undo": "Undo",
+      "fields": {
+        "priority": "priority",
+        "label_ids": "{count, plural, one {a label} other {# labels}}",
+        "module_ids": "{count, plural, one {a module} other {# modules}}",
+        "assignee_ids": "{count, plural, one {an assignee} other {# assignees}}",
+        "estimate_point": "estimate",
+        "start_date": "start date",
+        "target_date": "due date",
+        "description_html": "description"
+      }
     }
   },
   "laporan_progres": {
@@ -1682,5 +1732,55 @@
     "total": "Total",
     "status_done": "Done",
     "status_in_progress": "In progress"
+  },
+  "project_members_ui": {
+    "trigger": "Members of this department: {count}",
+    "title": "Members",
+    "count": "{count, plural, one {# member} other {# members}}",
+    "search": "Search members",
+    "no_match": "No members match",
+    "empty": "No members yet",
+    "manage": "Manage members",
+    "menu_item": "Members"
+  },
+  "plaza": {
+    "title": "Plaza",
+    "retry": "重试",
+    "nav": {
+      "home": "首页",
+      "arena": "竞技场",
+      "xp": "XP",
+      "leaderboard": "排行榜",
+      "games": "游戏",
+      "events": "活动",
+      "sap-lab": "SAP Lab",
+      "focus": "专注",
+      "notes": "笔记",
+      "pesan-bareng": "Pesan Bareng",
+      "lobby": "大厅",
+      "radio": "电台",
+      "standby": "待机",
+      "profile": "个人资料"
+    },
+    "unavailable": {
+      "not_configured": {
+        "title": "Plaza 尚未设置",
+        "description": "管理员可在 God Mode > Integrations > Paradise Plaza 中开启 Plaza。"
+      },
+      "no_access": {
+        "title": "你的账号已关闭 Plaza",
+        "description": "如果你认为应当有权访问，请联系管理员。"
+      },
+      "error": {
+        "title": "无法加载 Plaza",
+        "description": "登录 Plaza 时出错，请稍后重试。"
+      }
+    },
+    "card": {
+      "streak": "连续天数：{count}",
+      "flange_class": "等级 {class}",
+      "view_profile": "查看个人资料",
+      "public_page": "公开页面"
+    }
   }
 }

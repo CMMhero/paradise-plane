@@ -28,6 +28,7 @@ import {
 } from "@plane/utils";
 // components
 import { AIWorkItemsButton, AIWorkItemsModal } from "@/components/issues/ai-work-items";
+import { AIFillButton } from "@/components/issues/ai-work-items/fill-button";
 import { getCurrentForAI } from "@/components/issues/ai-work-items/helpers";
 import {
   BerkasTertunda,
@@ -111,7 +112,6 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
   } = props;
 
   // states
-  const [gptAssistantModal, setGptAssistantModal] = useState(false);
   const [isMoving, setIsMoving] = useState<boolean>(false);
   const [isAIModalOpen, setIsAIModalOpen] = useState(false);
 
@@ -262,7 +262,6 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
 
     await onSubmit(submitData, is_draft_issue)
       .then(() => {
-        setGptAssistantModal(false);
         if (isCreateMoreToggleEnabled && workItemTemplateId) {
           handleTemplateChange({
             workspaceSlug: workspaceSlug?.toString(),
@@ -488,20 +487,16 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
                 <IssueDescriptionEditor
                   control={control}
                   isDraft={isDraft}
-                  issueName={watch("name")}
                   issueId={data?.id}
                   descriptionHtmlData={data?.description_html}
                   editorRef={editorRef}
                   submitBtnRef={submitBtnRef}
-                  gptAssistantModal={gptAssistantModal}
                   workspaceSlug={workspaceSlug?.toString()}
                   projectId={projectId}
                   handleFormChange={handleFormChange}
                   handleDescriptionHTMLDataChange={(description_html) =>
                     setValue<"description_html">("description_html", description_html)
                   }
-                  setGptAssistantModal={setGptAssistantModal}
-                  handleGptAssistantClose={() => reset(getValues())}
                   onAssetUpload={onAssetUpload}
                   onAttachFiles={lampiranTertunda?.tambah}
                   onClose={onClose}
@@ -536,7 +531,16 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
                   isDraft={isDraft}
                   handleFormChange={handleFormChange}
                   setSelectedParentIssue={setSelectedParentIssue}
-                />
+                >
+                  {projectId && (
+                    <AIFillButton
+                      projectId={projectId}
+                      editorRef={editorRef}
+                      onChange={handleFormChange}
+                      tabIndex={getIndex("ai_fill")}
+                    />
+                  )}
+                </IssueDefaultProperties>
               </div>
               {showActionButtons && (
                 <div

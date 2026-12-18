@@ -59,4 +59,29 @@ paradise_config_variables = [
         "category": "GOOGLE_CALENDAR",
         "is_encrypted": True,
     },
+    # Paradise Plaza (paradise/PLAZA.md): kunci HMAC untuk /api/internal/plaza/.
+    {
+        "key": "PLAZA_ENABLED",
+        "value": os.environ.get("PLAZA_ENABLED", "0"),
+        "category": "PLAZA",
+        "is_encrypted": False,
+    },
+    {
+        "key": "PLAZA_KEY_ID",
+        "value": os.environ.get("PLAZA_KEY_ID", "plaza"),
+        "category": "PLAZA",
+        "is_encrypted": False,
+    },
+    {
+        "key": "PLAZA_SECRET",
+        "value": os.environ.get("PLAZA_SECRET", ""),
+        "category": "PLAZA",
+        "is_encrypted": True,
+    },
+    {
+        "key": "PLAZA_BASE_URL",
+        "value": os.environ.get("PLAZA_BASE_URL", "https://space.paradiseperkasa.com/plaza"),
+        "category": "PLAZA",
+        "is_encrypted": False,
+    },
 ]

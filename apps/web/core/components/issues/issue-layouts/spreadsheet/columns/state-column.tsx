@@ -27,7 +27,7 @@ export const SpreadsheetStateColumn = observer(function SpreadsheetStateColumn(p
   const kunciSelesai = useKunciSelesai(workspaceSlug?.toString(), issue.project_id, issue);
 
   return (
-    <div className="h-11 border-b-[0.5px] border-subtle">
+    <div className="h-baris border-b-[0.5px] border-subtle">
       <StateDropdown
         projectId={issue.project_id ?? undefined}
         value={issue.state_id}

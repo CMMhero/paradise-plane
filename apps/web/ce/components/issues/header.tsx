@@ -31,6 +31,7 @@ import { CountChip } from "@/components/common/count-chip";
 // constants
 import { HeaderFilters } from "@/components/issues/filters";
 import { AIWorkItemsButton, AIWorkItemsModal } from "@/components/issues/ai-work-items";
+import { ProjectMembersButton } from "@/components/project/members-popover";
 // helpers
 // hooks
 import { useCommandPalette } from "@/hooks/store/use-command-palette";
@@ -124,6 +125,13 @@ export const IssuesHeader = observer(function IssuesHeader(props: TIssuesHeaderP
         )}
       </Header.LeftItem>
       <Header.RightItem>
+        {workspaceSlug && projectId && (
+          <ProjectMembersButton
+            workspaceSlug={workspaceSlug.toString()}
+            projectId={projectId.toString()}
+            className="max-md:hidden"
+          />
+        )}
         <div className="hidden gap-2 md:flex">
           <HeaderFilters
             projectId={projectId}

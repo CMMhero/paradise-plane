@@ -13,9 +13,15 @@ from drf_spectacular.views import (
     SpectacularSwaggerView,
 )
 
+from plane.plaza.token import PlazaTokenEndpoint
+
 handler404 = "plane.app.views.error_404.custom_404_view"
 
 urlpatterns = [
+    # Paradise: API internal server-ke-server untuk Paradise Plaza (paradise/PLAZA.md).
+    path("api/internal/plaza/", include("plane.plaza.urls")),
+    # Paradise: token Bearer untuk Plaza di dalam Space, dari sesi web (Contract 4).
+    path("api/plaza/token/", PlazaTokenEndpoint.as_view(), name="plaza-token"),
     path("api/", include("plane.app.urls")),
     path("api/public/", include("plane.space.urls")),
     path("api/instances/", include("plane.license.urls")),

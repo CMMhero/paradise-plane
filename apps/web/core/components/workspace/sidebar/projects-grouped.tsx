@@ -29,6 +29,7 @@ type Props = {
 type TGrup = {
   id: string;
   nama: string;
+  emoji?: string;
   projectIds: string[];
 };
 
@@ -40,7 +41,7 @@ function susunGrup(struktur: TStrukturOrganisasi, joinedProjectIds: string[], na
       const milikDivisi = new Set(divisi.departemen.flatMap((dep) => dep.project_ids));
       const projectIds = joinedProjectIds.filter((pid) => milikDivisi.has(pid) && !terpakai.has(pid));
       projectIds.forEach((pid) => terpakai.add(pid));
-      return { id: divisi.id, nama: divisi.nama, projectIds };
+      return { id: divisi.id, nama: divisi.nama, emoji: divisi.emoji, projectIds };
     })
     .filter((divisi) => divisi.projectIds.length > 0);
 
@@ -79,6 +80,11 @@ export const SidebarProjectsGrouped = observer(function SidebarProjectsGrouped({
               className="flex w-full items-center gap-1 rounded-item px-2 py-1.5 text-left text-caption-md-medium text-tertiary hover:bg-layer-transparent-hover sentuh:min-h-10 sentuh:py-2.5"
             >
               <ChevronRightIcon className={cn("size-3 flex-shrink-0 transition-transform", { "rotate-90": terbuka })} />
+              {divisi.emoji && (
+                <span className="shrink-0" aria-hidden>
+                  {divisi.emoji}
+                </span>
+              )}
               <span className="truncate">{divisi.nama}</span>
             </button>
             {terbuka && (

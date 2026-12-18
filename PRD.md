@@ -39,6 +39,77 @@ places they hold.
 - Announcements page with a Markdown editor.
 - One email design with a preview page in God Mode.
 
+## Requirements added in 2.25.0
+
+- Fill with AI in the work item dialog fills only empty fields from the title
+  and description, never the title, state, department or parent, and can be
+  undone in one step. Ask AI and "I'm feeling lucky" are removed.
+- A department's members are reachable from the work items header and the
+  sidebar menu without opening settings.
+- New divisions and departments get an emoji from their name or code.
+  Divisions store it in `Divisi.emoji`. Existing empty icons are backfilled,
+  chosen icons are kept.
+- God Mode edits a member's full name and display name separately.
+- Each person can choose an accent hue, density, text size, corner style,
+  canvas pattern and start page in Profile > Preferences, next to the existing
+  color scheme, font and motion. All of them live in `Profile.theme` (no
+  schema change). The factory default of each writes nothing to the page, so
+  an untouched account looks exactly as before. Button labels and accent text
+  (links, accent text on the canvas, surfaces and layers) must stay at 4.5:1 or
+  better for every hue, light and dark; the web test measures this from the real
+  CSS tokens. The hue is a whole number from 0 to 359 in the web and the API
+  alike (`210.0` counts); both tests read `apps/api/plane/tests/data/rona_kasus.json`.
+- One registry (`TAMPILAN` in `packages/types/src/tampilan.ts`) holds every
+  appearance key, its allowed values, default and page attribute. The API
+  mirrors it in `GAYA_SAH`/`GAYA_PABRIK` (`plane/utils/bawaan_member.py`) and a
+  web test fails when the two drift. God Mode sets the office default for
+  every key. The server drops unknown values on save.
+- Workspace sidebar menus can be hidden per person in Customize navigation.
+  Existing sidebars keep every menu on deploy (migration `0199`).
+- Paradise Plaza, a separate service, reads people and work items and logs
+  focus time through `/api/internal/plaza/` (Contract 2 in
+  `paradise/PLAZA.md`). Requests are signed with HMAC-SHA256 over method, path
+  with query, timestamp and body hash, accepted within 300 seconds and only
+  once. People are identified by the OIDC `sub` (`str(User.id)`). The key is
+  set in God Mode > Integrations > Paradise Plaza; while it is off, the routes
+  answer 404. Work logs from Plaza go through the Log time validation and are
+  idempotent on person, item and start time.
+- Plaza lives inside Space, not on its own domain. The proxy routes `/plaza/*`
+  and `/@<handle>` to the Plaza server named in `PLAZA_UPSTREAM`, path
+  unchanged, and answers 404 on both while the variable is empty. The Plaza UI
+  is a workspace package (`packages/plaza-ui`, with its schemas in
+  `packages/plaza-contracts`) copied from the Plaza repo by
+  `pnpm plaza:sync <ref>`, which drops `devDependencies` and `scripts` and
+  records the commit in `PLAZA_REF`, so Space
+  builds never need the Plaza repo.
+- Staff sign in to Plaza with their Space session (Contract 4).
+  `GET /api/plaza/token/` returns a 10-minute RS256 JWT signed with the OIDC
+  key (same `kid`, verifiable through the published JWKS) with `iss`,
+  `aud: plaza`, `sub`, `role`, `iat`, `exp` and `jti`. Only active workspace
+  members get one. A "View as" session gets the viewed member's `sub` plus
+  `view_as: true`, and Plaza refuses writes for it. The role comes from the
+  Plaza app's role assignment in God Mode; unknown roles become `member` and
+  `none` is refused. The endpoint is 404 while the Plaza integration is off,
+  never cached, and limited to 30 tokens a minute per account.
+- Plaza is part of Space's UI, not a separate app. Space web mounts
+  `PlazaApp` from `@plaza/ui` on `/:workspaceSlug/plaza/*`, lazy-loaded, inside
+  Space's own header and content area. The sidebar shows a foldable Plaza
+  group built from `plazaNav`, because Plaza pages have no navigation of their
+  own. One token source per tab (`apps/web/core/lib/plaza-token.ts`) reuses a
+  token until 60 seconds before it expires, measured on the server's
+  `iat`/`exp` so a wrong browser clock cannot cause a token per request, and
+  shares one request between callers. When the token endpoint answers 404 or
+  403 `no_access`/`inactive_member`, the sidebar group is hidden and the page
+  shows an empty state that says why; any other failure keeps the group and
+  offers a retry.
+- The member profile card shows the person's Plaza standing (Contract 3): up
+  to three pinned badges, streak, flange class, a View profile link into
+  Plaza and a Public page link when published. It reads
+  `GET /plaza/api/public/users/<Space user id>/card` when the card opens,
+  caches per person for 60 seconds, and hides without a message when Plaza is
+  unavailable to the viewer or the card 404s or fails
+  (`apps/web/core/lib/plaza-card.ts`).
+
 ## Requirements added in 2.24.0
 
 - A finished (locked) work item can be a parent or a sub-item. New work can

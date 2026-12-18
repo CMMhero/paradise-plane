@@ -6,6 +6,120 @@ Date format: YYYY-MM-DD. Commit references point to this repository.
 
 ---
 
+## 2026-12-18
+
+### Version 2.25.0
+
+- **2.24.0 to 2.25.0, minor.** A new Fill with AI action, the old "AI" and
+  "I'm feeling lucky" buttons removed with their endpoints, a new division
+  field with migration `0198`, a change to how God Mode saves names, and
+  seven new appearance settings with migration `0199`. Operator step: none
+  for the release itself; the Plaza steps below wait until Plaza goes live.
+  Both migrations run with the normal deploy: `0198` only fills empty values,
+  `0199` only marks Workspace menus as shown. The Caddyfile changes, so this
+  deploy recreates the proxy (about a second of refused connections).
+- **Fill with AI.** The new work item dialog has a Fill with AI chip at the
+  end of the properties row. It reads the title and description and fills only
+  the fields you left empty: priority, labels, modules, estimate, dates and a
+  short description. It assigns people only when the text names them, and
+  never touches the title, state, department or parent. A toast lists what
+  changed and has Undo for 12 seconds.
+- **Removed: "AI" (Ask AI) and "I'm feeling lucky".** Both buttons under the
+  description are gone, along with the `ai-assistant/` endpoints behind them.
+  Fill with AI covers the description and Create with AI stays.
+- **Department members in one click.** The work items header has a members
+  button (avatars and a count). It opens the member list with roles and a
+  search box, plus a Manage members link for admins. The sidebar department
+  menu has the same list under "Members".
+- **Emoji for new divisions and departments.** A division or department
+  created in God Mode gets an emoji picked from its name or code, such as
+  💰 Finance, 💻 IT, 🚚 Logistik or 🏭 Plant, and 🏢 when nothing matches.
+  Divisions have a new `emoji` field, shown in the sidebar and on the
+  organization board. Migration `0198` fills existing divisions and department
+  icons that were empty and never overwrites an icon someone chose.
+- **Full name in God Mode.** The member editor has separate Full name and
+  Display name fields. Before, the single Name field overwrote both.
+- **Make the app yours.** Profile > Preferences has seven new appearance
+  settings, each saved to your account: your own accent color (any hue, with
+  lightness picked per 30-degree hue band so button labels and accent text
+  stay at 4.5:1 or better in light and dark), density (roomy, default,
+  compact), text size (small to extra large), corners (sharp, soft, round), a background pattern on the
+  canvas (plain, dots, blueprint), and a start page (Home, Your work or Inbox)
+  used when you land on the workspace. Clicking Home in the sidebar still
+  opens Home. Compact fits 20 table rows where default fits 15 on a 1280x800
+  screen. Every change shows right away. God Mode sets the office default for
+  each one under People > New member defaults, and can set them per person.
+  The server drops unknown values, so they read as the factory default.
+- **Hide sidebar menus again.** Customize navigation (also reachable from the
+  Sidebar row in Preferences) has a checkbox per Workspace menu. Unchecked
+  menus disappear from your sidebar. Migration `0199` marks every existing
+  Workspace menu as shown first, so nobody's sidebar changes on deploy. The
+  God Mode "Pinned in the sidebar" defaults now mean shown or hidden for new
+  accounts. Because that switch did nothing before this release, `0199` also
+  turns any Workspace menu saved as unpinned in the God Mode defaults back to
+  pinned, so new members and "Apply to all" cannot hide a menu by accident.
+  Unpinning one after the release is deliberate and is respected.
+- **Paradise Plaza connection.** Space now has a signed internal API for
+  Paradise Plaza, the separate focus timer and gamification service, under
+  `/api/internal/plaza/`. Plaza can list people with their division and
+  departments, read a work item (estimate, logged time, approval state), list
+  someone's open work items, and log focus time as that person. Each request
+  is signed with HMAC-SHA256 and a signature works once. The key lives in God
+  Mode > Integrations > Paradise Plaza, which is off until you turn it on;
+  while off, the routes answer 404. Plaza is also in
+  `daftarkan_aplikasi_internal` as an inactive Sign in with Space app. Operator
+  steps, all optional until Plaza goes live: run
+  `python manage.py daftarkan_aplikasi_internal`, generate the key in God Mode,
+  and add the Plaza webhook (see `paradise/PLAZA.md`). Migration `0200` adds
+  `Issue.completed_by`, who moved a work item to Done (for approved items the
+  staff member who submitted it). Items finished before the migration keep it
+  empty.
+- **Plaza inside Space.** Plaza is used at `space.paradiseperkasa.com/plaza/`,
+  not on a subdomain of its own. Space web gets a 10-minute sign-in token from
+  the new `GET /api/plaza/token/`, signed with the existing OIDC key so Plaza
+  checks it against the JWKS Space already publishes. It carries the person's
+  Plaza role from God Mode and marks "View as" sessions so Plaza can stay
+  read-only for them. Only Space's own pages can get one; cross-origin
+  requests are refused. The proxy forwards `/plaza/*` and `/@<handle>` to the
+  Plaza server without Space's cookies and answers 404 there until
+  `PLAZA_UPSTREAM` is set.
+  `pnpm plaza:sync <ref>` copies the Plaza UI package into
+  `packages/plaza-ui` and its contracts into `packages/plaza-contracts`. The Plaza app registration and the webhook URL moved to
+  the `/plaza/` path. When Plaza goes live, the operator attaches the Plaza
+  container to Space's compose network as `plaza`, sets
+  `PLAZA_UPSTREAM=plaza:3000` in `.env` and recreates the proxy once with
+  `docker compose -f docker-compose.yml -f docker-compose.ghcr.yml up -d --no-deps proxy`.
+  Plaza's own env needs `SPACE_PLAZA_PATH=/paradise/plaza`
+  (`paradise/PLAZA.md`, steps 4 and 5).
+- **Plaza badges on profile cards.** The profile card that opens from a
+  person's avatar or name now shows their pinned Plaza badges (up to three),
+  streak and flange class, with a View profile link into Plaza and a Public
+  page link when they published one. It loads when the card opens and stays
+  hidden when Plaza is off, unavailable to you, or doesn't know the person.
+  No operator step.
+- **Plaza in the sidebar.** Plaza opens inside Space at
+  `/<workspace>/plaza/`, with Space's header, sidebar and theme around it.
+  The sidebar has a Plaza group under Workspace with every Plaza area (Home,
+  Arena, XP, Leaderboard, Games, Focus, Notes, Pesan Bareng, Lobby, Radio,
+  Standby, Profile). It starts folded and opens by itself on a Plaza page.
+  Plaza's code loads only when someone opens one of its pages. The group is
+  hidden when Plaza is not set up (the token endpoint answers 404) or is off
+  for that person, and the page shows why instead. A token is reused until
+  about a minute before it expires. Operator step: none; with Plaza not set up
+  nobody sees a change.
+- **Plaza copy updated to `ae25b57`** (`packages/plaza-ui/PLAZA_REF`). It brings
+  profiles, Pesan Bareng, the lobby (realtime hub at `/plaza/ws`), SAP Lab,
+  events, the badges UI and radio. The sidebar group gains Events and SAP Lab,
+  with icons and labels in all 19 locales. Plaza's chunk is still lazy: only the
+  11 KB area list loads with the sidebar. The proxy already passes WebSockets
+  and unbuffered streams, so the Caddyfile is unchanged. Operator step when
+  Plaza goes live: set `PUBLIC_URL=https://space.paradiseperkasa.com` (the
+  realtime hub rejects other origins), `SAP_LAB_SECRET`, and for radio
+  `COMPOSE_PROFILES=radio`, `RADIO_WORKER_URL` and `RADIO_WORKER_SECRET`;
+  `paradise/PLAZA.md` step 6 lists every variable.
+
+---
+
 ## 2026-12-16
 
 ### Version 2.24.0

@@ -33,8 +33,10 @@ import { cn } from "@plane/utils";
 // hooks
 import { useUser, useUserPermissions } from "@/hooks/store/user";
 import { useParadiseModules } from "@/hooks/use-paradise-module";
+import { usePlazaCard } from "@/hooks/use-plaza-card";
 import { UserService } from "@/services/user.service";
 // local
+import { PlazaCardSection } from "./plaza-card-section";
 import { useMemberProfile } from "./use-member-profile";
 
 const TINGKAT_DIKENAL = new Set<number>([
@@ -80,6 +82,8 @@ export const MemberProfileDetails = observer(function MemberProfileDetails({
     OPSI_STATUS_SUPER_ADMIN
   );
   const { profile, error, isLoading } = useMemberProfile(workspaceSlug, userId);
+  // Mulai mengambil kartu Plaza bersamaan dengan profil; kuncinya sama dengan PlazaCardSection, jadi tetap satu request.
+  usePlazaCard(userId);
   const isSelf = currentUser?.id === userId;
   const { isModuleEnabled } = useParadiseModules();
   const isChatEnabled = isModuleEnabled("chat");
@@ -140,6 +144,7 @@ export const MemberProfileDetails = observer(function MemberProfileDetails({
           </Link>
         ) : null}
       </div>
+      <PlazaCardSection workspaceSlug={workspaceSlug} userId={userId} onNavigate={onNavigate} />
     </div>
   );
 });

@@ -27,6 +27,11 @@ export type TAIWorkItemProposal = {
   target_date: string | null;
 };
 
+/** Usulan mode isi untuk SATU formulir: bidang usulan tanpa judul (judul milik pengguna). */
+export type TAIFillSuggestion = Omit<TAIWorkItemProposal, "name">;
+
+export type TAIFillResponse = { suggestion: TAIFillSuggestion; model: string };
+
 export type TAIWorkItemParentOption = { id: string; ref: string; name: string };
 
 export type TAIWorkItemsResponse = {
@@ -48,6 +53,7 @@ export type TAIWorkItemsCurrent = Partial<
 export type TAIWorkItemsErrorCode =
   | "llm_not_configured"
   | "prompt_required"
+  | "title_required"
   | "prompt_too_long"
   | "llm_auth"
   | "llm_rate_limited"
@@ -65,6 +71,14 @@ export class AIWorkItemsError extends Error {
   }
 }
 
+const toAIWorkItemsError = (error: { response?: { status?: number; data?: Record<string, string> } }) => {
+  const body = error?.response?.data;
+  // 429 dari throttle DRF membawa `detail`, bukan `code`.
+  const code =
+    (body?.code as TAIWorkItemsErrorCode | undefined) ?? (error?.response?.status === 429 ? "llm_rate_limited" : null);
+  return new AIWorkItemsError(code, body?.error ?? body?.detail ?? "");
+};
+
 export class AIWorkItemsService extends APIService {
   constructor() {
     super(API_BASE_URL);
@@ -78,11 +92,16 @@ export class AIWorkItemsService extends APIService {
     return this.post(`/api/workspaces/${workspaceSlug}/projects/${projectId}/ai-work-items/`, data)
       .then((response) => response?.data as TAIWorkItemsResponse)
       .catch((error) => {
-        const body = error?.response?.data;
-        // 429 dari throttle DRF membawa `detail`, bukan `code`.
-        const code: TAIWorkItemsErrorCode | null =
-          body?.code ?? (error?.response?.status === 429 ? "llm_rate_limited" : null);
-        throw new AIWorkItemsError(code, body?.error ?? body?.detail ?? "");
+        throw toAIWorkItemsError(error);
+      });
+  }
+
+  /** Satu usulan untuk formulir yang sedang diisi; judul dan deskripsinya menjadi permintaan. */
+  async fill(workspaceSlug: string, projectId: string, current: TAIWorkItemsCurrent): Promise<TAIFillResponse> {
+    return this.post(`/api/workspaces/${workspaceSlug}/projects/${projectId}/ai-work-items/`, { mode: "fill", current })
+      .then((response) => response?.data as TAIFillResponse)
+      .catch((error) => {
+        throw toAIWorkItemsError(error);
       });
   }
 }

@@ -24,7 +24,7 @@ type Props = {
 
 export const SpreadsheetApprovalColumn = observer(function SpreadsheetApprovalColumn({ issue }: Props) {
   return (
-    <div className="flex h-11 w-full items-center border-b-[0.5px] border-subtle px-page-x group-[.selected-issue-row]:bg-accent-primary/5">
+    <div className="flex h-baris w-full items-center border-b-[0.5px] border-subtle px-page-x group-[.selected-issue-row]:bg-accent-primary/5">
       {issue.approval_status ? (
         <ApprovalCardBadge issue={issue} />
       ) : (

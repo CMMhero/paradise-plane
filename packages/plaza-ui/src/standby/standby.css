@@ -1,0 +1,367 @@
+/*
+ * The standby display. Always dark: it's a screen on a desk, not a page. Sizes use `--u`, a
+ * container unit scaled by the column count, so text keeps the same size relative to its tile on
+ * a 4-column TV and a 2-column phone.
+ */
+.sb-root {
+  --s-bg: #0c0a0a;
+  --s-tile: #171313;
+  --s-line: #2a2323;
+  --s-fg: #f6eeee;
+  --s-fg2: #a89c9c;
+  --s-red: #fa3231;
+  --s-amber: #f0b24a;
+  --s-blue: #5aaef0;
+  --s-green: #5cc98b;
+  background: var(--s-bg);
+  color: var(--s-fg);
+  font-family: var(--font-teks, ui-sans-serif, system-ui, sans-serif);
+}
+
+.sb-board {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  container-type: size;
+  overflow: hidden;
+  background: var(--s-bg);
+}
+
+.sb-grid {
+  position: absolute;
+  inset: 0;
+  padding: calc(2.2 * var(--u));
+  display: grid;
+  gap: calc(1.3 * var(--u));
+  transition:
+    transform 2s ease,
+    filter 1s ease;
+}
+
+.sb-night .sb-grid {
+  filter: brightness(0.55) sepia(0.35) saturate(1.4) hue-rotate(-12deg);
+}
+.sb-night .sb-tile {
+  background: transparent;
+  border-color: transparent;
+}
+
+.sb-tile {
+  background: var(--s-tile);
+  border: 1px solid var(--s-line);
+  border-radius: calc(1.6 * var(--u));
+  padding: calc(1.4 * var(--u));
+  display: flex;
+  flex-direction: column;
+  gap: calc(0.6 * var(--u));
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  position: relative;
+}
+.sb-cell {
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+}
+.sb-cell[data-selected="true"] > .sb-tile {
+  outline: calc(0.3 * var(--u)) solid var(--s-amber);
+  outline-offset: -calc(0.3 * var(--u));
+}
+.sb-editing .sb-tile {
+  outline: calc(0.2 * var(--u)) dashed var(--s-amber);
+  outline-offset: -calc(0.4 * var(--u));
+  cursor: pointer;
+}
+.sb-empty {
+  border: calc(0.15 * var(--u)) dashed var(--s-line);
+  border-radius: calc(1.6 * var(--u));
+  display: grid;
+  place-items: center;
+  color: var(--s-fg2);
+  font-size: calc(2.4 * var(--u));
+  background: transparent;
+  cursor: pointer;
+}
+.sb-empty:hover,
+.sb-empty:focus-visible {
+  border-color: var(--s-amber);
+  color: var(--s-amber);
+}
+
+.sb-lbl {
+  font: 600 calc(1.05 * var(--u))/1 var(--font-sans);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--s-fg2);
+}
+.sb-muted {
+  color: var(--s-fg2);
+  font-size: calc(1.2 * var(--u));
+  line-height: 1.35;
+}
+.sb-asof {
+  position: absolute;
+  right: calc(1.2 * var(--u));
+  bottom: calc(1 * var(--u));
+  font: 500 calc(0.95 * var(--u))/1 var(--font-sans);
+  color: var(--s-amber);
+}
+
+.sb-clock {
+  justify-content: center;
+}
+.sb-clock .t {
+  font: 650 calc(9.5 * var(--u))/0.9 var(--font-sans);
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.sb-clock[data-w="1"] .t {
+  font-size: calc(5 * var(--u));
+}
+.sb-clock .d {
+  font: 500 calc(1.8 * var(--u))/1.2 var(--font-sans);
+  color: var(--s-fg2);
+}
+.sb-clock[data-w="1"] .d {
+  font-size: calc(1.2 * var(--u));
+}
+
+.sb-logo {
+  justify-content: center;
+}
+.sb-logo .mark {
+  display: flex;
+  align-items: center;
+  gap: calc(1 * var(--u));
+}
+.sb-logo .pp {
+  flex: none;
+  width: calc(4.6 * var(--u));
+  height: calc(4.6 * var(--u));
+  border-radius: calc(1 * var(--u));
+  background: var(--s-red);
+  display: grid;
+  place-items: center;
+  font: 700 calc(2.2 * var(--u))/1 var(--font-sans);
+  color: #fff;
+}
+.sb-logo b {
+  display: block;
+  font: 700 calc(1.6 * var(--u))/1.1 var(--font-sans);
+  letter-spacing: 0.02em;
+}
+.sb-logo small {
+  font: 500 calc(1.15 * var(--u))/1.3 var(--font-sans);
+  color: var(--s-fg2);
+}
+.sb-logo img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.sb-tasks ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  align-content: start;
+  gap: calc(0.7 * var(--u));
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.sb-tasks li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: calc(0.8 * var(--u));
+  align-items: center;
+  font: 500 calc(1.35 * var(--u))/1.25 var(--font-sans);
+}
+.sb-tasks li i {
+  width: calc(0.9 * var(--u));
+  height: calc(0.9 * var(--u));
+  border-radius: 50%;
+  display: block;
+}
+.sb-tasks li span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sb-tasks li em {
+  font: 600 calc(1.05 * var(--u))/1 var(--font-sans);
+  font-style: normal;
+  color: var(--s-fg2);
+}
+
+.sb-cal table {
+  border-collapse: collapse;
+  width: 100%;
+  font: 500 calc(1.15 * var(--u))/1 var(--font-sans);
+  text-align: center;
+}
+.sb-cal th {
+  color: var(--s-fg2);
+  font-weight: 600;
+  padding: calc(0.4 * var(--u)) 0;
+  font-size: calc(1 * var(--u));
+}
+.sb-cal td {
+  padding: calc(0.45 * var(--u)) 0;
+  position: relative;
+}
+.sb-cal td.today span {
+  background: var(--s-red);
+  color: #fff;
+  border-radius: 50%;
+  display: inline-grid;
+  place-items: center;
+  width: calc(2 * var(--u));
+  height: calc(2 * var(--u));
+}
+.sb-cal td.due::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: calc(0.5 * var(--u));
+  height: calc(0.5 * var(--u));
+  margin-left: -calc(0.25 * var(--u));
+  border-radius: 50%;
+  background: var(--s-amber);
+}
+.sb-cal td.hol {
+  color: var(--s-red);
+}
+
+.sb-weather .big {
+  display: flex;
+  align-items: center;
+  gap: calc(1 * var(--u));
+}
+.sb-weather .big b {
+  font: 600 calc(4.6 * var(--u))/1 var(--font-sans);
+}
+.sb-weather .ic {
+  font-size: calc(3.6 * var(--u));
+  line-height: 1;
+}
+.sb-weather .hrs {
+  display: flex;
+  justify-content: space-between;
+  font: 500 calc(1.05 * var(--u))/1.4 var(--font-sans);
+  color: var(--s-fg2);
+  margin-top: auto;
+  text-align: center;
+}
+
+.sb-timer {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+.sb-timer .tt,
+.sb-count .tt {
+  font: 600 calc(4.4 * var(--u))/1 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+.sb-timer .ring {
+  width: 100%;
+  height: calc(0.6 * var(--u));
+  background: var(--s-line);
+  border-radius: calc(1 * var(--u));
+  overflow: hidden;
+}
+.sb-timer .ring span {
+  display: block;
+  height: 100%;
+  background: var(--s-red);
+}
+.sb-timer .row {
+  display: flex;
+  gap: calc(0.6 * var(--u));
+}
+.sb-btn {
+  font: 600 calc(1.2 * var(--u))/1 var(--font-sans);
+  background: var(--s-line);
+  color: var(--s-fg);
+  border: 0;
+  border-radius: calc(0.8 * var(--u));
+  padding: calc(0.7 * var(--u)) calc(1.2 * var(--u));
+  cursor: pointer;
+}
+.sb-btn:focus-visible {
+  outline: calc(0.2 * var(--u)) solid var(--s-amber);
+}
+.sb-count {
+  justify-content: center;
+}
+
+.sb-ann p {
+  margin: 0;
+  font: 500 calc(1.35 * var(--u))/1.35 var(--font-sans);
+}
+
+.sb-soon {
+  justify-content: space-between;
+}
+.sb-soon .name {
+  font: 600 calc(1.6 * var(--u))/1.2 var(--font-sans);
+}
+
+/* A strip of its own above the grid, so status and Exit never sit on a tile. */
+.sb-chrome {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: calc(3.2 * var(--u));
+  padding: 0 calc(2.2 * var(--u));
+  display: flex;
+  justify-content: flex-end;
+  gap: calc(1 * var(--u));
+  align-items: center;
+  font: 600 calc(1.05 * var(--u)) / 1 var(--font-sans);
+  color: var(--s-fg2);
+  z-index: 2;
+}
+.sb-has-chrome > .sb-grid {
+  top: calc(3.2 * max(1cqw, 1.4cqh));
+  padding-top: 0;
+}
+.sb-chrome .charging {
+  color: var(--s-green);
+}
+.sb-chrome .offline {
+  color: var(--s-amber);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sb-grid {
+    transition: none;
+  }
+}
+
+.sb-exit {
+  font: inherit;
+  color: var(--s-fg2);
+  background: transparent;
+  border: 1px solid var(--s-line);
+  border-radius: 999px;
+  padding: 0.35em 0.9em;
+  cursor: pointer;
+}
+.sb-exit:hover,
+.sb-exit:focus-visible {
+  color: var(--s-fg);
+  border-color: var(--s-fg2);
+}
+
+.sb-more {
+  margin-top: auto;
+  font: 600 calc(1.1 * var(--u)) / 1 var(--font-sans);
+  color: var(--s-fg2);
+}

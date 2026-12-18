@@ -276,6 +276,13 @@ services:
       # ada di balik NAT dan tidak bisa dijangkau Let's Encrypt dari luar.
       CERT_ACME_DNS: ${CERT_ACME_DNS:-}
       CERT_ACME_CA: ${CERT_ACME_CA:-https://acme-v02.api.letsencrypt.org/directory}
+      # Server Paradise Plaza untuk /plaza/* dan /@<handle> (paradise/PLAZA.md),
+      # `plaza:3000` setelah container Plaza ikut jaringan compose ini (bukan
+      # 127.0.0.1:3000, itu proxy sendiri). Kosong = Plaza belum dipasang,
+      # kedua jalur 404. Mengubahnya tidak mengubah Caddyfile, jadi deploy.sh
+      # tidak membuat ulang proxy: terapkan
+      # dengan `docker compose -f docker-compose.yml -f docker-compose.ghcr.yml up -d --no-deps proxy`.
+      PLAZA_UPSTREAM: ${PLAZA_UPSTREAM:-}
     volumes:
       # Kredensial acme-dns untuk tantangan DNS-01, dipakai kalau CERT_ACME_DNS
       # menunjuk ke `acme_dns acmedns /etc/caddy/acmedns.json`.

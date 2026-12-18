@@ -1162,6 +1162,35 @@
     "motion_desc": "Reduce shortens transitions and animations to near-instant.",
     "motion_smooth": "Smooth",
     "motion_reduce": "Reduce",
+    "scheme_kustom": "Your own color",
+    "hue": "Accent hue",
+    "hue_desc": "Pick any accent color. We adjust its lightness so button labels and accent text stay easy to read.",
+    "density": "Density",
+    "density_desc": "Row spacing in lists, tables, and the sidebar.",
+    "density_lega": "Roomy",
+    "density_bawaan": "Default",
+    "density_rapat": "Compact",
+    "text_size": "Text size",
+    "text_size_desc": "Scales text and spacing across the app.",
+    "text_size_s": "Small",
+    "text_size_m": "Default",
+    "text_size_l": "Large",
+    "text_size_xl": "Extra large",
+    "corners": "Corners",
+    "corners_desc": "How rounded buttons, cards, and menus are.",
+    "corners_tajam": "Sharp",
+    "corners_lembut": "Soft",
+    "corners_bulat": "Round",
+    "pattern": "Background pattern",
+    "pattern_desc": "A quiet pattern on the canvas around your pages.",
+    "pattern_polos": "Plain",
+    "pattern_titik": "Dots",
+    "pattern_cetak_biru": "Blueprint",
+    "start_page": "Start page",
+    "start_page_desc": "What opens when you land on the workspace.",
+    "sidebar": "Sidebar",
+    "sidebar_desc": "Reorder or hide the menus in this workspace's sidebar.",
+    "sidebar_no_workspace": "Open a workspace first to arrange its sidebar.",
     "saved": "Appearance updated",
     "failed": "Failed to update appearance"
   },
@@ -1630,6 +1659,7 @@
       "generic": "The AI request failed. Try again.",
       "llm_not_configured": "AI is not set up. Ask a Super Admin to add the API key in God Mode.",
       "prompt_required": "Write what you want to create.",
+      "title_required": "Write a title first, then fill the rest with AI.",
       "prompt_too_long": "The request is too long. Shorten it or split it into two requests.",
       "llm_auth": "The AI provider rejected the configured key or model. Ask a Super Admin to check it.",
       "llm_rate_limited": "The AI usage limit is reached. Try again in a minute.",
@@ -1638,6 +1668,26 @@
       "llm_truncated": "The AI answer was cut off. Try a shorter list.",
       "llm_invalid": "The AI answer could not be read. Try again.",
       "no_items": "The AI found no work items in this request. Describe the work in more detail."
+    },
+    "fill": {
+      "action": "Fill with AI",
+      "filling": "Filling",
+      "hint": "Fill the empty fields from the title and description",
+      "needs_title": "Write a title first",
+      "toast_title": "Filled with AI",
+      "toast_filled": "Added {fields}. Check them before saving.",
+      "nothing": "The AI found nothing clear to fill. Add detail to the title or description.",
+      "undo": "Undo",
+      "fields": {
+        "priority": "priority",
+        "label_ids": "{count, plural, one {a label} other {# labels}}",
+        "module_ids": "{count, plural, one {a module} other {# modules}}",
+        "assignee_ids": "{count, plural, one {an assignee} other {# assignees}}",
+        "estimate_point": "estimate",
+        "start_date": "start date",
+        "target_date": "due date",
+        "description_html": "description"
+      }
     }
   },
   "laporan_progres": {
@@ -1682,5 +1732,55 @@
     "total": "Total",
     "status_done": "Done",
     "status_in_progress": "In progress"
+  },
+  "project_members_ui": {
+    "trigger": "Members of this department: {count}",
+    "title": "Members",
+    "count": "{count, plural, one {# member} other {# members}}",
+    "search": "Search members",
+    "no_match": "No members match",
+    "empty": "No members yet",
+    "manage": "Manage members",
+    "menu_item": "Members"
+  },
+  "plaza": {
+    "title": "Plaza",
+    "retry": "Reintentar",
+    "nav": {
+      "home": "Inicio",
+      "arena": "Arena",
+      "xp": "XP",
+      "leaderboard": "Clasificación",
+      "games": "Juegos",
+      "events": "Eventos",
+      "sap-lab": "SAP Lab",
+      "focus": "Enfoque",
+      "notes": "Notas",
+      "pesan-bareng": "Pesan Bareng",
+      "lobby": "Lobby",
+      "radio": "Radio",
+      "standby": "Standby",
+      "profile": "Perfil"
+    },
+    "unavailable": {
+      "not_configured": {
+        "title": "Plaza no está configurado",
+        "description": "Un administrador activa Plaza en God Mode > Integrations > Paradise Plaza."
+      },
+      "no_access": {
+        "title": "Plaza está desactivado para tu cuenta",
+        "description": "Pregunta a un administrador si crees que deberías tener acceso."
+      },
+      "error": {
+        "title": "No se pudo cargar Plaza",
+        "description": "Algo salió mal al iniciar sesión en Plaza. Inténtalo de nuevo en un momento."
+      }
+    },
+    "card": {
+      "streak": "Racha diaria: {count}",
+      "flange_class": "Clase {class}",
+      "view_profile": "Ver perfil",
+      "public_page": "Página pública"
+    }
   }
 }

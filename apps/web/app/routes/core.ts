@@ -135,6 +135,12 @@ export const coreRoutes: RouteConfigEntry[] = [
           route(":workspaceSlug/wiki/:folderId", "./(all)/[workspaceSlug]/(projects)/wiki/folder.tsx"),
         ]),
 
+        // Plaza (Paradise): PlazaApp dari packages/plaza-ui merender rute anaknya
+        // sendiri di bawah splat ini. Lihat paradise/PLAZA.md.
+        layout("./(all)/[workspaceSlug]/(projects)/plaza/layout.tsx", [
+          route(":workspaceSlug/plaza/*", "./(all)/[workspaceSlug]/(projects)/plaza/page.tsx"),
+        ]),
+
         // Browse
         layout("./(all)/[workspaceSlug]/(projects)/browse/[workItem]/layout.tsx", [
           route(":workspaceSlug/browse/:workItem", "./(all)/[workspaceSlug]/(projects)/browse/[workItem]/page.tsx"),

@@ -26,10 +26,9 @@ from plane.db.models import (
     WorkspaceMember,
 )
 from plane.utils.bawaan_member import (
-    GAYA_PABRIK,
-    GAYA_SAH,
     KUNCI_TEMA_PARADISE,
     baca_bawaan,
+    gaya_efektif,
     suara_efektif,
     periksa_navigasi,
     periksa_profil,
@@ -487,13 +486,20 @@ class InstanceMemberEndpoint(BaseAPIView):
         sesi_diakhiri = 0
 
         # --- Nama ---
+        # Dua kolom terpisah: nama lengkap (first + last, yang tampil di tabel anggota)
+        # dan nama tampil. Mengubah salah satunya tidak menyentuh yang lain.
+        if "full_name" in request.data:
+            lengkap = (request.data.get("full_name") or "").strip()
+            if not lengkap:
+                return Response({"error": "Full name cannot be empty."}, status=status.HTTP_400_BAD_REQUEST)
+            u.first_name, u.last_name = _pecah_nama(lengkap)
+            kolom += ["first_name", "last_name"]
         if "display_name" in request.data:
             nama = (request.data.get("display_name") or "").strip()
             if not nama:
                 return Response({"error": "Name cannot be empty."}, status=status.HTTP_400_BAD_REQUEST)
             u.display_name = nama
-            u.first_name, u.last_name = _pecah_nama(nama)
-            kolom += ["display_name", "first_name", "last_name"]
+            kolom += ["display_name"]
 
         # --- Email: ini identitas login (`USERNAME_FIELD`), bukan sekadar kontak ---
         if "email" in request.data:
@@ -656,10 +662,7 @@ def _bentuk_preferensi(u, profil, notif):
             "theme": tema.get("theme") or "system",
             "start_of_the_week": profil.start_of_the_week,
             # Nilai efektif: kosong = pabrik, sama dengan cara apps/web membacanya.
-            **{
-                kunci: tema.get(kunci) if tema.get(kunci) in GAYA_SAH[kunci] else GAYA_PABRIK[kunci]
-                for kunci in GAYA_SAH
-            },
+            **gaya_efektif(tema),
             **suara_efektif(tema),
         },
         "notifications": {**saklar_efektif(notif), "ikut_bawaan_jabatan": notif.ikut_bawaan_jabatan},

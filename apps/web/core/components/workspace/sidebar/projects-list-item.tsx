@@ -14,7 +14,7 @@ import { observer } from "mobx-react";
 import { useParams, useRouter } from "next/navigation";
 import { createRoot } from "react-dom/client";
 import scrollIntoView from "smooth-scroll-into-view-if-needed";
-import { Settings, Share2, LogOut, MoreHorizontal, Star } from "lucide-react";
+import { Settings, Share2, LogOut, MoreHorizontal, Star, Users } from "lucide-react";
 import { Disclosure, Transition } from "@headlessui/react";
 // plane imports
 import { EUserPermissions, EUserPermissionsLevel, MEMBER_TRACKER_ELEMENTS } from "@plane/constants";
@@ -32,6 +32,7 @@ import { MenuTriggerIcon } from "@/components/common/menu-trigger-icon";
 import { DEFAULT_TAB_KEY, getTabUrl } from "@/components/navigation/tab-navigation-utils";
 import { useTabPreferences } from "@/components/navigation/use-tab-preferences";
 import { LeaveProjectModal } from "@/components/project/leave-project-modal";
+import { ProjectMembersAnchoredPopover } from "@/components/project/members-popover";
 import { PublishProjectModal } from "@/components/project/publish-project/modal";
 // hooks
 import { useAppTheme } from "@/hooks/store/use-app-theme";
@@ -86,6 +87,7 @@ export const SidebarProjectsListItem = observer(function SidebarProjectsListItem
   // states
   const [leaveProjectModalOpen, setLeaveProjectModal] = useState(false);
   const [publishModalOpen, setPublishModal] = useState(false);
+  const [isMembersOpen, setIsMembersOpen] = useState(false);
   const [isMenuActive, setIsMenuActive] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const isProjectListOpen = getIsProjectListOpen(projectId);
@@ -305,6 +307,13 @@ export const SidebarProjectsListItem = observer(function SidebarProjectsListItem
     <>
       <PublishProjectModal isOpen={publishModalOpen} projectId={projectId} onClose={() => setPublishModal(false)} />
       <LeaveProjectModal project={project} isOpen={leaveProjectModalOpen} onClose={() => setLeaveProjectModal(false)} />
+      <ProjectMembersAnchoredPopover
+        workspaceSlug={workspaceSlug.toString()}
+        projectId={projectId}
+        open={isMembersOpen}
+        onOpenChange={setIsMembersOpen}
+        anchor={projectRef}
+      />
       <Disclosure key={`${project.id}_${URLProjectId}`} defaultOpen={isProjectListOpen} as="div">
         <div
           id={`sidebar-${projectId}-${projectListType}`}
@@ -316,7 +325,7 @@ export const SidebarProjectsListItem = observer(function SidebarProjectsListItem
           <DropIndicator classNames="absolute top-0" isVisible={instruction === "DRAG_OVER"} />
           <div
             className={cn(
-              "group/project-item relative flex w-full items-center rounded-item px-2 py-1.5 text-primary hover:bg-layer-transparent-hover sentuh:min-h-10 sentuh:py-2.5",
+              "group/project-item relative flex w-full items-center rounded-item px-2 py-menu-y text-primary hover:bg-layer-transparent-hover sentuh:min-h-10 sentuh:py-2.5",
               {
                 "bg-surface-2": isMenuActive,
                 "bg-layer-transparent-active": shouldHighlightProject,
@@ -431,6 +440,12 @@ export const SidebarProjectsListItem = observer(function SidebarProjectsListItem
                       </div>
                     </CustomMenu.MenuItem>
                   )}
+                  <CustomMenu.MenuItem onClick={() => setIsMembersOpen(true)}>
+                    <span className="flex items-center justify-start gap-2">
+                      <Users className="h-3.5 w-3.5 stroke-[1.5]" />
+                      <span>{t("project_members_ui.menu_item")}</span>
+                    </span>
+                  </CustomMenu.MenuItem>
                   <CustomMenu.MenuItem onClick={handleCopyText}>
                     <span className="flex items-center justify-start gap-2">
                       <LinkIcon className="h-3.5 w-3.5 stroke-[1.5]" />

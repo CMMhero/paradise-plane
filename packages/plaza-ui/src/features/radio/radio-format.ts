@@ -1,0 +1,146 @@
+import type {
+  AuditAction,
+  CandidateProblem,
+  NowPlaying,
+  QueueRefusal,
+  RadioInputError,
+  RadioOffReason,
+  RadioTrack,
+} from "@plaza/contracts";
+import { ApiError } from "../common/http";
+import type { PlayerError } from "./radio-player";
+
+/** `3:05`, or `1:02:03` past an hour. Whole seconds, never negative. */
+export function clock(totalSeconds: number): string {
+  const seconds = Math.max(0, Math.floor(totalSeconds));
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const rest = String(seconds % 60).padStart(2, "0");
+  return hours > 0 ? `${hours}:${String(minutes).padStart(2, "0")}:${rest}` : `${minutes}:${rest}`;
+}
+
+/** Server time minus ours, measured when a snapshot arrived. Add it to `Date.now()` to read the server's clock. */
+export const clockOffset = (serverTime: string, receivedAtMs: number) => Date.parse(serverTime) - receivedAtMs;
+
+/** Seconds into the track at `nowMs`, on the server's clock, clamped to the track. Null before audio starts. */
+export function elapsedSeconds(track: Pick<NowPlaying, "started_at" | "duration_s">, nowMs: number, offsetMs: number) {
+  if (track.started_at === null) return null;
+  const elapsed = (nowMs + offsetMs - Date.parse(track.started_at)) / 1000;
+  return Math.min(track.duration_s, Math.max(0, elapsed));
+}
+
+/** Total length of a list of tracks, as `42:10`. */
+export const queueLength = (queue: readonly Pick<RadioTrack, "duration_s">[]) =>
+  clock(queue.reduce((sum, track) => sum + track.duration_s, 0));
+
+/** Songs this person may still add: the station's limit minus what they already have waiting. Admins have no limit. */
+export function remainingAllowance(
+  queue: readonly RadioTrack[],
+  sub: string,
+  maxPending: number,
+  isAdmin: boolean,
+): number {
+  if (isAdmin) return Infinity;
+  return Math.max(0, maxPending - queue.filter((track) => track.requested_by.sub === sub).length);
+}
+
+export const INPUT_ERROR_COPY: Record<RadioInputError, string> = {
+  empty: "Type a song name or paste a link.",
+  too_long: "That is too long. Keep it under 300 characters.",
+  bad_characters: "That has characters the radio cannot read. Retype it.",
+  leading_dash: "Do not start with a dash.",
+  bad_scheme: "Only YouTube and Spotify links work here.",
+  host_not_allowed: "Only YouTube and Spotify links work here.",
+  unsupported_link:
+    "That link is not a song or playlist. Paste a video, playlist, or Spotify track, album or playlist.",
+};
+
+/** What went wrong with a request to the radio API, in plain words. */
+export function apiErrorCopy(error: unknown): string {
+  if (!(error instanceof ApiError)) return "Could not reach the radio. Try again.";
+  const code = error.code ?? "";
+  if (code in INPUT_ERROR_COPY) return INPUT_ERROR_COPY[code as RadioInputError];
+  switch (code) {
+    case "radio_off":
+      return "The radio is switched off.";
+    case "banned":
+      return "That song or search is not allowed on the radio.";
+    case "rate_limited":
+      return "Slow down. Try again in a few seconds.";
+    case "not_ready":
+      return "That search is not ready yet. Try again.";
+    case "forbidden":
+      return "You cannot do that.";
+    case "not_found":
+      return "That is already gone.";
+    case "not_listening":
+      return "Press play and listen first, then vote.";
+    case "full":
+      return "The station is full. Try again soon.";
+    case "exists":
+      return "That already exists.";
+    default:
+      return error.status === 429 ? "Slow down. Try again in a few seconds." : "That did not go through. Try again.";
+  }
+}
+
+export const maxMinutes = (maxTrackSeconds: number) => Math.round(maxTrackSeconds / 60);
+
+export function problemCopy(problem: CandidateProblem, maxTrackSeconds: number): string {
+  switch (problem) {
+    case "too_long":
+      return `Longer than ${maxMinutes(maxTrackSeconds)} min`;
+    case "live":
+      return "Live stream";
+    case "banned":
+      return "Not allowed on the radio";
+    case "not_found":
+      return "Not found";
+    case "unknown_duration":
+      return "Unknown length";
+  }
+}
+
+export const REFUSAL_COPY: Record<QueueRefusal, string> = {
+  limit: "You have reached your limit of queued songs",
+  too_long: "Too long",
+  banned: "Not allowed on the radio",
+  unknown: "Could not be read",
+  duplicate: "Already in the queue",
+  live: "Live streams cannot be queued",
+};
+
+export const OFF_COPY: Record<RadioOffReason, string> = {
+  off_globally: "The radio is switched off",
+  not_configured: "The radio is not set up yet",
+  station_off: "An admin switched this station off",
+};
+
+/** The line under the play button for what the player is doing, or null when there is nothing to say. */
+export function playerStatusCopy(status: "idle" | "connecting" | "playing" | "error", error: PlayerError | null) {
+  if (status === "connecting") return "Connecting…";
+  if (error === "radio_off") return "Radio is off";
+  if (error === "blocked") return "Your browser blocked the sound. Press play again.";
+  if (error === "full") return "The station is full. Retrying…";
+  if (status === "error") return "Lost the stream. Reconnecting…";
+  return null;
+}
+
+export const AUDIT_COPY: Record<AuditAction, string> = {
+  add: "added a song",
+  remove: "removed a song",
+  clear: "cleared the queue",
+  vote: "voted to skip",
+  skip: "skipped a song",
+  play: "started a song",
+  fail: "a song failed to play",
+  station: "changed station settings",
+  ban: "added a ban",
+  unban: "removed a ban",
+  banned_removed: "a banned song was removed",
+};
+
+/** The track title an audit entry carries in `detail`, when it has one. */
+export function auditTitle(detail: Record<string, unknown>): string | null {
+  return typeof detail.title === "string" && detail.title ? detail.title : null;
+}

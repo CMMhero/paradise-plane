@@ -32,6 +32,8 @@ type SetToastProps =
       title: string;
       message?: string;
       actionItems?: React.ReactNode;
+      /** ms sebelum tertutup sendiri; bawaan Base UI 5000. Toast dengan aksi (Undo) butuh lebih lama. */
+      timeout?: number;
     };
 
 type PromiseToastCallback<ToastData> = (data: ToastData) => string;
@@ -259,6 +261,7 @@ export const setToast = (props: SetToastProps) => {
   let toastId: string | undefined;
   if (props.type !== TOAST_TYPE.LOADING) {
     toastId = toastManager.add({
+      timeout: props.timeout,
       data: {
         type: props.type,
         title: props.title,

@@ -32,6 +32,38 @@ and estimate filled in where it can. Every proposal is editable before you save
 it as a draft or create it. The AI only suggests people you are allowed to
 assign, and creation goes through the normal rules and approvals.
 
+**Fill with AI (2.25.0).** In the new work item dialog, type a title (and a
+description if you have one) and press Fill with AI at the end of the
+properties row. It fills only what you left empty: priority, labels, modules,
+estimate, dates and a short description. People are assigned only when the
+text names them. Undo in the toast puts everything back. The old "AI" and
+"I'm feeling lucky" buttons are gone.
+
+**Department members (2.25.0).** The members button in the work items header,
+or "Members" in the sidebar department menu, lists everyone in the department
+with their role.
+
+**Division and department emoji (2.25.0).** God Mode picks an emoji from the
+name or code when a division or department is created (`plane/utils/emoji_organisasi.py`).
+A department's icon can be changed afterwards in its settings. A division's
+emoji has no editor yet; the God Mode division API accepts `emoji` on update.
+
+**Paradise Plaza connection (2.25.0).** Plaza, our focus timer and
+gamification service, has its own repo, server and database, but staff use it
+inside Space at `/plaza/`. The proxy forwards `/plaza/*` and `/@<handle>` to
+the Plaza server (`PLAZA_UPSTREAM`, 404 while empty). Space web gets a
+10-minute token from `GET /api/plaza/token/` and sends it to Plaza as a
+Bearer token. Plaza reads Space through a signed internal API
+(`/api/internal/plaza/`) and gets events from a workspace webhook. The UI
+comes in as `packages/plaza-ui` and `packages/plaza-contracts`, copied with
+`pnpm plaza:sync <ref>`. The key
+is in God Mode > Integrations > Paradise Plaza. Setup and the exact formats
+are in `paradise/PLAZA.md`. Staff open Plaza from the Plaza group in the
+sidebar; it renders at `/<workspace>/plaza/` inside Space's own layout, and
+the group is hidden while Plaza is not set up. The member profile card adds
+pinned badges, streak, flange class and profile links from Plaza's public card
+endpoint, and hides that part when Plaza is unavailable.
+
 **Time tracking.** People log hours directly on the work item. Everyone can
 delete only their own entries, and project admins can see all of them.
 
@@ -82,6 +114,24 @@ Profile > Preferences each person can pick a color scheme, a font (Plus Jakarta
 Sans, Inter, Geist, Figtree, Bricolage Grotesque, Archivo, Sora, Shantell Sans,
 JetBrains Mono, Source Serif 4, or the system font), and reduce motion. The
 default for new accounts follows the God Mode rules above.
+
+**Make the app yours (2.25.0).** Profile > Preferences also has: Your own
+color (a hue slider; lightness comes from a table per 30-degree band so white
+text on buttons stays readable), density (roomy, default, compact), text size
+(small, default, large, extra large; scales the app's root font size, never
+God Mode), corners (sharp, soft, round), a background pattern on the canvas
+(plain, dots, blueprint), and a start page (Home, Your work or Inbox) that
+opens when you land on the workspace. The Sidebar row opens Customize
+navigation, where Workspace menus can now be hidden as well as reordered.
+
+Every appearance key is one entry in `TAMPILAN` (`packages/types/src/tampilan.ts`):
+allowed values, default, and the `data-*` attribute on `<html>`. Adding a key
+means one registry entry, one CSS block in `paradise-tampilan.css`, labels, and
+the API mirror in `GAYA_SAH`/`GAYA_PABRIK`; `apps/web/tests/tampilan.test.ts`
+checks the mirror, the CSS selectors and the contrast of every hue. Density
+works through role tokens (`h-baris`, `py-baris-y`, `min-h-daftar`,
+`py-daftar-y`, `py-menu-y`) multiplied by `--kepadatan`, and corners through
+`--sudut`, so components never change for a new step.
 
 **Company wiki.** This is the longest piece, built in three stages:
 

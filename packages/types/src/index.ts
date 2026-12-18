@@ -49,6 +49,7 @@ export * from "./state";
 export * from "./stickies";
 export * from "./timezone";
 export * from "./users";
+export * from "./tampilan";
 export * from "./utils";
 export * from "./view-props";
 export * from "./views";

@@ -5,25 +5,14 @@
 from django.urls import path
 
 
-from plane.app.views import UnsplashEndpoint
-from plane.app.views import AIWorkItemsEndpoint, GPTIntegrationEndpoint, WorkspaceGPTIntegrationEndpoint
+from plane.app.views import AIWorkItemsEndpoint, UnsplashEndpoint
 
 
 urlpatterns = [
     path("unsplash/", UnsplashEndpoint.as_view(), name="unsplash"),
     path(
-        "workspaces/<str:slug>/projects/<uuid:project_id>/ai-assistant/",
-        GPTIntegrationEndpoint.as_view(),
-        name="importer",
-    ),
-    path(
         "workspaces/<str:slug>/projects/<uuid:project_id>/ai-work-items/",
         AIWorkItemsEndpoint.as_view(),
         name="ai-work-items",
-    ),
-    path(
-        "workspaces/<str:slug>/ai-assistant/",
-        WorkspaceGPTIntegrationEndpoint.as_view(),
-        name="importer",
     ),
 ]

@@ -1,0 +1,31 @@
+/* Plain CSS, not Tailwind utilities: Space's Tailwind theme has no keyframes for these. */
+@media (prefers-reduced-motion: no-preference) {
+  .pz-shake {
+    animation: pz-shake 0.4s ease-in-out;
+  }
+  .pz-reveal {
+    animation: pz-reveal 0.2s ease-out both;
+  }
+}
+
+@keyframes pz-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20%,
+  60% {
+    transform: translateX(-6px);
+  }
+  40%,
+  80% {
+    transform: translateX(6px);
+  }
+}
+
+@keyframes pz-reveal {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+}

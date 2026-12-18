@@ -1,0 +1,86 @@
+/**
+ * Copyright (c) 2023-present Plane Software, Inc. and contributors
+ * Kustomisasi Paradise Task Tracker: Plaza di dalam Space
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * See the LICENSE file for details.
+ *
+ * Rute `/:workspaceSlug/plaza/*`. PlazaApp (packages/plaza-ui, disalin dengan
+ * `pnpm plaza:sync`) merender rute anaknya sendiri di bawah splat ini dan
+ * dimuat malas, jadi bundel utama Space tidak ikut membesar.
+ */
+
+import { lazy, Suspense } from "react";
+import { observer } from "mobx-react";
+import { useParams } from "next/navigation";
+import { useTheme } from "next-themes";
+// plane imports
+import { useTranslation } from "@plane/i18n";
+import { EmptyStateDetailed } from "@plane/propel/empty-state";
+import { Loader } from "@plane/ui";
+// components
+import { PageHead } from "@/components/core/page-title";
+// hooks
+import { plazaTokens, usePlazaAvailability } from "@/hooks/use-plaza";
+
+const PlazaApp = lazy(() => import("@plaza/ui").then((m) => ({ default: m.PlazaApp })));
+
+/**
+ * Plaza mengikuti `<html data-theme>` Space sendiri. `theme` hanya diisi untuk
+ * tema terang/gelap yang jelas; tema kustom dibiarkan kosong, karena memaksa
+ * "light" tak bisa mematikan `dark:` yang datang dari `<html>`.
+ */
+const plazaTheme = (resolvedTheme: string | undefined): "light" | "dark" | undefined => {
+  if (resolvedTheme?.includes("dark")) return "dark";
+  if (resolvedTheme?.includes("light")) return "light";
+  return undefined;
+};
+
+function PlazaLoader() {
+  return (
+    <Loader className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-4 py-6 sm:px-6">
+      <Loader.Item height="32px" width="240px" />
+      <Loader.Item height="160px" />
+      <Loader.Item height="160px" />
+    </Loader>
+  );
+}
+
+function PlazaPage() {
+  const { workspaceSlug } = useParams();
+  const slug = workspaceSlug?.toString() ?? "";
+  const { t } = useTranslation();
+  const { resolvedTheme } = useTheme();
+  const { availability, retry } = usePlazaAvailability();
+
+  let body;
+  if (availability === undefined) body = <PlazaLoader />;
+  else if (availability === "available")
+    body = (
+      <Suspense fallback={<PlazaLoader />}>
+        <PlazaApp
+          basePath={`/${slug}/plaza`}
+          workspaceSlug={slug}
+          getToken={plazaTokens.getToken}
+          theme={plazaTheme(resolvedTheme)}
+        />
+      </Suspense>
+    );
+  else
+    body = (
+      <EmptyStateDetailed
+        assetKey="dashboard"
+        title={t(`plaza.unavailable.${availability}.title`)}
+        description={t(`plaza.unavailable.${availability}.description`)}
+        actions={availability === "error" ? [{ label: t("plaza.retry"), onClick: retry, variant: "primary" }] : []}
+      />
+    );
+
+  return (
+    <>
+      <PageHead title={t("plaza.title")} />
+      {body}
+    </>
+  );
+}
+
+export default observer(PlazaPage);

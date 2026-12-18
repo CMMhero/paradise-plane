@@ -21,6 +21,8 @@ export type TDivisiSidebar = {
   id: string;
   kode: string;
   nama: string;
+  /** Emoji penanda divisi; kosong di server lama. */
+  emoji?: string;
   departemen: TDepartemenSidebar[];
 };
 

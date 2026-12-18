@@ -6,103 +6,16 @@
 import os
 
 # Third party import
-import anthropic
 import requests
 
 from rest_framework import status
 from rest_framework.response import Response
 
 # Module import
-from plane.app.permissions import ROLE, allow_permission
-from plane.app.serializers import ProjectLiteSerializer, WorkspaceLiteSerializer
-from plane.db.models import Project, Workspace
 from plane.license.utils.instance_value import get_configuration_value
-from plane.utils.claude import KonfigurasiClaude, klien, konfigurasi_claude, teks_jawaban
 from plane.utils.exception_logger import log_exception
 
 from ..base import BaseAPIView
-
-
-def get_llm_response(task, prompt, konfigurasi: KonfigurasiClaude) -> str | None:
-    """Jawaban Claude untuk asisten AI di editor, atau None kalau gagal."""
-    try:
-        pesan = klien(konfigurasi).messages.create(
-            model=konfigurasi.model,
-            max_tokens=4096,
-            output_config={"effort": "low"},
-            messages=[{"role": "user", "content": f"{task}\n{prompt or ''}"}],
-        )
-    except anthropic.APIError as e:
-        log_exception(e)
-        return None
-    return teks_jawaban(pesan) or None
-
-
-class GPTIntegrationEndpoint(BaseAPIView):
-    @allow_permission([ROLE.ADMIN, ROLE.MEMBER])
-    def post(self, request, slug, project_id):
-        konfigurasi = konfigurasi_claude()
-
-        if konfigurasi is None:
-            return Response(
-                {"error": "LLM provider API key and model are required"},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        task = request.data.get("task", False)
-        if not task:
-            return Response({"error": "Task is required"}, status=status.HTTP_400_BAD_REQUEST)
-
-        text = get_llm_response(task, request.data.get("prompt", False), konfigurasi)
-        if not text:
-            return Response(
-                {"error": "An internal error has occurred."},
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            )
-
-        workspace = Workspace.objects.get(slug=slug)
-        project = Project.objects.get(pk=project_id)
-
-        return Response(
-            {
-                "response": text,
-                "response_html": text.replace("\n", "<br/>"),
-                "project_detail": ProjectLiteSerializer(project).data,
-                "workspace_detail": WorkspaceLiteSerializer(workspace).data,
-            },
-            status=status.HTTP_200_OK,
-        )
-
-
-class WorkspaceGPTIntegrationEndpoint(BaseAPIView):
-    @allow_permission(allowed_roles=[ROLE.ADMIN, ROLE.MEMBER], level="WORKSPACE")
-    def post(self, request, slug):
-        konfigurasi = konfigurasi_claude()
-
-        if konfigurasi is None:
-            return Response(
-                {"error": "LLM provider API key and model are required"},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        task = request.data.get("task", False)
-        if not task:
-            return Response({"error": "Task is required"}, status=status.HTTP_400_BAD_REQUEST)
-
-        text = get_llm_response(task, request.data.get("prompt", False), konfigurasi)
-        if not text:
-            return Response(
-                {"error": "An internal error has occurred."},
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            )
-
-        return Response(
-            {
-                "response": text,
-                "response_html": text.replace("\n", "<br/>"),
-            },
-            status=status.HTTP_200_OK,
-        )
 
 
 class UnsplashEndpoint(BaseAPIView):

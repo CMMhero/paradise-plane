@@ -1,0 +1,5 @@
+{
+  "_catatan": "Kasus bersama untuk hue aksen (`rona`): apps/web/tests/tampilan.test.ts dan plane/tests/contract/app/test_tampilan_profil_app.py membacanya. Satu aturan di web dan API: bilangan bulat 0..359. 210.0 sah karena JS tidak membedakannya dari 210.",
+  "sah": [0, 15, 210, 210.0, 359, 359.0],
+  "tak_sah": [-1, 360, 12.5, 0.1, "120", true, false, null, [], {}]
+}

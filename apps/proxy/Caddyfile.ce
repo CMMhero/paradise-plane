@@ -103,6 +103,49 @@
 	reverse_proxy /rtc/* {$LIVEKIT_UPSTREAM:host.docker.internal:7880}
 
 	# ------------------------------------------------------------------------
+	# PARADISE PLAZA (paradise/PLAZA.md). Plaza tinggal di dalam Space: server
+	# Plaza melayani `/plaza/*` (BASE_PATH=/plaza, jalurnya TIDAK dipotong) dan
+	# halaman profil publik `/@<handle>`.
+	#
+	# Tujuannya dibaca dari env `PLAZA_UPSTREAM` saat permintaan datang, bukan
+	# saat config dibaca. Kosong = Plaza belum dipasang: kedua jalur menjawab
+	# 404 dan sisa proxy tetap jalan. `respond` selalu dijalankan Caddy sebelum
+	# `reverse_proxy`, jadi penjaga ini menang tanpa `route`.
+	#
+	# Nilainya `plaza:3000`, nama container Plaza di jaringan compose Space,
+	# BUKAN `127.0.0.1:3000`: proxy ini sendiri sebuah container, jadi
+	# 127.0.0.1 di sini adalah proxy, bukan host. Port yang diterbitkan di
+	# 127.0.0.1 host juga tidak terjangkau lewat host.docker.internal.
+	# Sengaja `reverse_proxy`, bukan `handle_path`: awalan /plaza tetap ikut.
+	#
+	# `flush_interval -1`: siaran radio dan event panjang dikirim seketika,
+	# tidak ditahan di buffer. WebSocket `/plaza/ws` tidak butuh apa-apa, Caddy
+	# meneruskan Upgrade sendiri. `stream_close_delay` menjaga soket dan siaran
+	# yang sedang jalan tetap hidup saat `caddy reload` (mis. situs baru di
+	# paradise/sites), alih-alih memutus semua pendengar radio sekaligus.
+	#
+	# Sengaja tanpa `lb_try_duration`: alasan yang sama seperti /rtc di atas.
+	#
+	# COOKIE DIBUANG ke dua arah. Plaza tidak boleh melihat cookie `session-id`
+	# Space (itu sesi penuh orangnya), dan jawaban Plaza tidak boleh menyetel
+	# cookie di domain Space. Plaza dikenali lewat `Authorization: Bearer`
+	# (Contract 4). Login cadangan Plaza yang memakai cookie memang mati di
+	# produksi; pengembang memakainya langsung ke server Plaza, bukan lewat sini.
+	# ------------------------------------------------------------------------
+	@plaza path /plaza /plaza/* /@*
+	@plaza_mati {
+		path /plaza /plaza/* /@*
+		expression `{env.PLAZA_UPSTREAM} == ""`
+	}
+	respond @plaza_mati 404
+	reverse_proxy @plaza {env.PLAZA_UPSTREAM} {
+		header_up -Cookie
+		header_down -Set-Cookie
+		flush_interval -1
+		stream_close_delay 5m
+	}
+
+	# ------------------------------------------------------------------------
 	# TAHAN permintaan saat `api` sedang dibuat ulang, jangan langsung 502.
 	#
 	# MASALAHNYA. Setiap deploy membuat ulang container `api`. Selama ia belum

@@ -8,13 +8,7 @@
 // plane imports
 import { API_BASE_URL } from "@plane/constants";
 import type { TParadiseNavPreferenceKey } from "@plane/constants";
-import type {
-  TNotificationPreferenceKey,
-  TNotificationPreferences,
-  TTampilanFont,
-  TTampilanGerak,
-  TTampilanSkema,
-} from "@plane/types";
+import type { TNotificationPreferenceKey, TNotificationPreferences, TTampilan } from "@plane/types";
 // api service
 import { APIService } from "../api.service";
 
@@ -75,6 +69,9 @@ export type TInstanceMemberResponse = {
 };
 
 export type TMemberUpdate = {
+  /** Nama lengkap (first + last name), dipecah di server. Tidak mengubah `display_name`. */
+  full_name?: string;
+  /** Nama tampil saja; first/last name tidak ikut berubah. */
   display_name?: string;
   /** Identitas login (`USERNAME_FIELD`), bukan sekadar kontak. Mengakhiri sesi. */
   email?: string;
@@ -126,7 +123,8 @@ export type TMemberNavigation = {
 export type TWorkItemLayout = "kanban" | "list" | "calendar" | "spreadsheet";
 
 export type TMemberPreferences = {
-  profile: {
+  /** KEP-64: semua kunci registri tampilan (`TAMPILAN` di @plane/types) ikut di sini. */
+  profile: TTampilan & {
     /** Kode bahasa UI, mis. "en", "id". */
     language: string;
     /** Nama zona IANA, mis. "Asia/Jakarta". Disimpan di User. */
@@ -135,12 +133,6 @@ export type TMemberPreferences = {
     theme: TMemberTheme;
     /** 0 Minggu · 1 Senin · ... · 6 Sabtu. */
     start_of_the_week: number;
-    /** KEP-64: skema warna latar + aksen kedua. */
-    skema: TTampilanSkema;
-    /** KEP-64: font antarmuka. */
-    font: TTampilanFont;
-    /** KEP-64: "kurangi" memangkas transisi. */
-    gerak: TTampilanGerak;
     /** Volume suara pemberitahuan 0..100. */
     volume_suara: number;
     /** Semua suara pemberitahuan dibisukan. */

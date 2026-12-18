@@ -158,6 +158,8 @@ export type TDivisiOrganisasi = {
   id: string;
   kode: string;
   nama: string;
+  /** Emoji penanda divisi, diisi otomatis dari nama/kode. Kosong di server lama. */
+  emoji?: string;
   /** P29: null = kantor pusat. */
   cabang_id: string | null;
   manager: TOrangOrganisasi[];

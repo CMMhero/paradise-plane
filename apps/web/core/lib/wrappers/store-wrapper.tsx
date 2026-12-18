@@ -15,7 +15,7 @@ import { applyCustomTheme, clearCustomTheme } from "@plane/utils";
 import { useAppTheme } from "@/hooks/store/use-app-theme";
 import { useRouterParams } from "@/hooks/store/use-router-params";
 import { useUserProfile } from "@/hooks/store/user";
-import { bacaTampilan, terapkanTampilan } from "@/lib/tampilan";
+import { bacaTampilan, sidikTampilan, terapkanTampilan } from "@/lib/tampilan";
 
 type TStoreWrapper = {
   children: ReactNode;
@@ -43,7 +43,7 @@ function StoreWrapper(props: TStoreWrapper) {
    */
   useEffect(() => {
     const localValue = localStorage && localStorage.getItem("app_sidebar_collapsed");
-    const localBoolValue = localValue ? (localValue === "true" ? true : false) : false;
+    const localBoolValue = localValue === "true";
     if (localValue && sidebarCollapsed === undefined) toggleSidebar(localBoolValue);
   }, [sidebarCollapsed, setTheme, toggleSidebar]);
 
@@ -75,7 +75,7 @@ function StoreWrapper(props: TStoreWrapper) {
 
     // Mark as initialized - prevents future syncs from server
     hasInitializedThemeRef.current = true;
-  }, [userProfile?.theme?.theme, setTheme]);
+  }, [userProfile?.id, userProfile?.theme?.theme, setTheme]);
 
   /**
    * Effect 2: Custom theme CSS application (runs on every change)
@@ -105,16 +105,15 @@ function StoreWrapper(props: TStoreWrapper) {
   }, [userProfile?.theme]);
 
   /**
-   * Paradise (KEP-64): preferensi tampilan (gerak, font, skema) jadi atribut
-   * di <html>. Bergantung pada nilai primitifnya, bukan objek `theme`: store
-   * mengubah objek itu di tempat, jadi rujukannya tidak pernah berganti.
+   * Paradise (KEP-64): preferensi tampilan jadi atribut di <html>. Bergantung
+   * pada sidik nilainya, bukan objek `theme`: store mengubah objek itu di
+   * tempat, jadi rujukannya tidak pernah berganti.
    */
-  const gerak = userProfile?.theme?.gerak;
-  const font = userProfile?.theme?.font;
-  const skema = userProfile?.theme?.skema;
+  const sidik = sidikTampilan(userProfile?.theme);
   useEffect(() => {
-    terapkanTampilan(bacaTampilan({ gerak, font, skema }));
-  }, [gerak, font, skema]);
+    terapkanTampilan(bacaTampilan(userProfile?.theme));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- sidik mewakili isi theme
+  }, [sidik]);
 
   useEffect(() => {
     if (!params) return;

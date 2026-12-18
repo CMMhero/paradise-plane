@@ -42,10 +42,14 @@ export type TInstanceParadiseNumberKeys =
 
 export type TInstanceGoogleCalendarConfigurationKeys = "GOOGLE_CALENDAR_CLIENT_ID" | "GOOGLE_CALENDAR_CLIENT_SECRET";
 
+/** Paradise Plaza: HMAC key for /api/internal/plaza/ (paradise/PLAZA.md). */
+export type TInstancePlazaConfigurationKeys = "PLAZA_ENABLED" | "PLAZA_KEY_ID" | "PLAZA_SECRET" | "PLAZA_BASE_URL";
+
 export type TInstanceParadiseConfigurationKeys =
   | TInstanceParadiseToggleKeys
   | TInstanceParadiseNumberKeys
-  | TInstanceGoogleCalendarConfigurationKeys;
+  | TInstanceGoogleCalendarConfigurationKeys
+  | TInstancePlazaConfigurationKeys;
 
 /** Modul aplikasi yang bisa dimatikan. Cermin `MODUL_APLIKASI` di saklar_instance.py. */
 export type TParadiseModule =

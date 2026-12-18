@@ -9,6 +9,7 @@
       "@/plane-web/*": ["./ce/*"],
       "package.json": ["./package.json"]
     },
+    "allowImportingTsExtensions": true,
     "strictNullChecks": true,
     "exactOptionalPropertyTypes": false,
     "noUnusedParameters": false,

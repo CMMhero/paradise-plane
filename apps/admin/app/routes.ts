@@ -57,6 +57,7 @@ export default [
     route("integrations", `${D}/kredensial-google/page.tsx`),
     route("integrations/ai", `${D}/ai/page.tsx`),
     route("integrations/image", `${D}/image/page.tsx`),
+    route("integrations/plaza", `${D}/plaza/page.tsx`),
     // Data & logs. The audit log stays in God Mode only.
     route("logs", `${D}/activity/page.tsx`),
     route("logs/audit", `${D}/logs/page.tsx`),

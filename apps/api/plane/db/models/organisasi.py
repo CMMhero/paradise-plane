@@ -70,6 +70,8 @@ class Divisi(BaseModel):
     cabang = models.ForeignKey(Cabang, related_name="divisi", null=True, blank=True, on_delete=models.SET_NULL)
     kode = models.CharField(max_length=20)
     nama = models.CharField(max_length=255)
+    # Satu emoji penanda divisi; diisi otomatis dari nama/kode (utils/emoji_organisasi.py).
+    emoji = models.CharField(max_length=16, blank=True, default="")
 
     class Meta:
         unique_together = ["workspace", "kode", "deleted_at"]

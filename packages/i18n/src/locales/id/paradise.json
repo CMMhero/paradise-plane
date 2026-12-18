@@ -1162,6 +1162,35 @@
     "motion_desc": "Kurangi memangkas transisi dan animasi jadi hampir seketika.",
     "motion_smooth": "Halus",
     "motion_reduce": "Kurangi",
+    "scheme_kustom": "Warna sendiri",
+    "hue": "Rona aksen",
+    "hue_desc": "Pilih warna aksen apa saja. Terangnya kami sesuaikan supaya tulisan di tombol dan teks aksen tetap mudah dibaca.",
+    "density": "Kepadatan",
+    "density_desc": "Jarak baris di daftar, tabel, dan sidebar.",
+    "density_lega": "Lega",
+    "density_bawaan": "Bawaan",
+    "density_rapat": "Rapat",
+    "text_size": "Ukuran teks",
+    "text_size_desc": "Membesarkan atau mengecilkan teks dan jarak di seluruh aplikasi.",
+    "text_size_s": "Kecil",
+    "text_size_m": "Bawaan",
+    "text_size_l": "Besar",
+    "text_size_xl": "Sangat besar",
+    "corners": "Sudut",
+    "corners_desc": "Seberapa bulat tombol, kartu, dan menu.",
+    "corners_tajam": "Tajam",
+    "corners_lembut": "Lembut",
+    "corners_bulat": "Bulat",
+    "pattern": "Pola latar",
+    "pattern_desc": "Pola tipis di kanvas sekitar halaman.",
+    "pattern_polos": "Polos",
+    "pattern_titik": "Titik",
+    "pattern_cetak_biru": "Cetak biru",
+    "start_page": "Halaman awal",
+    "start_page_desc": "Yang terbuka saat kamu masuk ke workspace.",
+    "sidebar": "Sidebar",
+    "sidebar_desc": "Atur urutan atau sembunyikan menu di sidebar workspace ini.",
+    "sidebar_no_workspace": "Buka workspace dulu untuk mengatur sidebar-nya.",
     "saved": "Tampilan diperbarui",
     "failed": "Gagal memperbarui tampilan"
   },
@@ -1630,6 +1659,7 @@
       "generic": "Permintaan AI gagal. Coba lagi.",
       "llm_not_configured": "AI belum disiapkan. Minta Super Admin mengisi API key di God Mode.",
       "prompt_required": "Tulis apa yang ingin dibuat.",
+      "title_required": "Tulis judul dulu, lalu isi sisanya dengan AI.",
       "prompt_too_long": "Permintaan terlalu panjang. Persingkat atau pecah jadi dua permintaan.",
       "llm_auth": "Penyedia AI menolak kunci atau model yang diatur. Minta Super Admin memeriksanya.",
       "llm_rate_limited": "Batas pemakaian AI penuh. Coba lagi satu menit lagi.",
@@ -1638,6 +1668,26 @@
       "llm_truncated": "Jawaban AI terpotong. Coba dengan daftar yang lebih pendek.",
       "llm_invalid": "Jawaban AI tidak bisa dibaca. Coba lagi.",
       "no_items": "AI tidak menemukan work item dalam permintaan ini. Jelaskan pekerjaannya lebih rinci."
+    },
+    "fill": {
+      "action": "Isi dengan AI",
+      "filling": "Mengisi",
+      "hint": "Isi bidang yang masih kosong dari judul dan deskripsi",
+      "needs_title": "Tulis judul dulu",
+      "toast_title": "Diisi dengan AI",
+      "toast_filled": "Ditambahkan: {fields}. Periksa sebelum menyimpan.",
+      "nothing": "AI tidak menemukan isian yang jelas. Tambahkan detail di judul atau deskripsi.",
+      "undo": "Urungkan",
+      "fields": {
+        "priority": "prioritas",
+        "label_ids": "{count, plural, one {label} other {# label}}",
+        "module_ids": "{count, plural, one {modul} other {# modul}}",
+        "assignee_ids": "{count, plural, one {penerima tugas} other {# penerima tugas}}",
+        "estimate_point": "estimasi",
+        "start_date": "tanggal mulai",
+        "target_date": "tenggat",
+        "description_html": "deskripsi"
+      }
     }
   },
   "laporan_progres": {
@@ -1682,5 +1732,55 @@
     "total": "Total",
     "status_done": "Selesai",
     "status_in_progress": "Berjalan"
+  },
+  "project_members_ui": {
+    "trigger": "Anggota departemen ini: {count}",
+    "title": "Anggota",
+    "count": "{count} anggota",
+    "search": "Cari anggota",
+    "no_match": "Tidak ada anggota yang cocok",
+    "empty": "Belum ada anggota",
+    "manage": "Kelola anggota",
+    "menu_item": "Anggota"
+  },
+  "plaza": {
+    "title": "Plaza",
+    "retry": "Coba lagi",
+    "nav": {
+      "home": "Beranda",
+      "arena": "Arena",
+      "xp": "XP",
+      "leaderboard": "Papan peringkat",
+      "games": "Permainan",
+      "events": "Acara",
+      "sap-lab": "SAP Lab",
+      "focus": "Fokus",
+      "notes": "Catatan",
+      "pesan-bareng": "Pesan Bareng",
+      "lobby": "Lobi",
+      "radio": "Radio",
+      "standby": "Standby",
+      "profile": "Profil"
+    },
+    "unavailable": {
+      "not_configured": {
+        "title": "Plaza belum dipasang",
+        "description": "Admin menyalakan Plaza di God Mode > Integrations > Paradise Plaza."
+      },
+      "no_access": {
+        "title": "Plaza dimatikan untuk akun Anda",
+        "description": "Tanyakan ke admin bila menurut Anda seharusnya bisa membukanya."
+      },
+      "error": {
+        "title": "Plaza gagal dimuat",
+        "description": "Ada masalah saat memasukkan Anda ke Plaza. Coba lagi sebentar lagi."
+      }
+    },
+    "card": {
+      "streak": "Streak harian: {count}",
+      "flange_class": "Kelas {class}",
+      "view_profile": "Lihat profil",
+      "public_page": "Halaman publik"
+    }
   }
 }

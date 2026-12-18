@@ -94,10 +94,12 @@ ZONA_WAKTU_SAH = pytz.all_timezones_set
 # tersimpan di bawaan ikut terbuang sendiri oleh `_gabung` (hanya kunci PABRIK).
 KOLOM_PROFIL = ("language", "start_of_the_week")
 # Preferensi tampilan (KEP-64). Disimpan di `Profile.theme` (JSONField) di samping
-# `theme`, bukan kolom sendiri, jadi tanpa migrasi. Cermin `TAMPILAN_PABRIK` di
-# apps/web/core/lib/tampilan.ts; nilai pertama tiap himpunan = bawaan pabrik.
+# `theme`, bukan kolom sendiri, jadi tanpa migrasi. Cermin registri `TAMPILAN` di
+# packages/types/src/tampilan.ts (apps/web/tests/tampilan.test.ts mencocokkan
+# kunci, nilai, dan bawaannya). `rona` = hue aksen skema "kustom", angka 0..359.
 GAYA_SAH = {
-    "skema": ("bara", "senja", "sumi", "hutan", "netral"),
+    "skema": ("bara", "senja", "sumi", "hutan", "netral", "kustom"),
+    "rona": range(360),
     "font": (
         "jakarta",
         "inter",
@@ -112,8 +114,51 @@ GAYA_SAH = {
         "sistem",
     ),
     "gerak": ("halus", "kurangi"),
+    "kepadatan": ("lega", "bawaan", "rapat"),
+    "ukuran_teks": ("s", "m", "l", "xl"),
+    "sudut": ("tajam", "lembut", "bulat"),
+    "pola": ("polos", "titik", "cetak_biru"),
+    "halaman_awal": ("home", "your_work", "inbox"),
 }
-GAYA_PABRIK = {kunci: pilihan[0] for kunci, pilihan in GAYA_SAH.items()}
+GAYA_PABRIK = {
+    "skema": "bara",
+    "rona": 210,
+    "font": "jakarta",
+    "gerak": "halus",
+    "kepadatan": "bawaan",
+    "ukuran_teks": "m",
+    "sudut": "lembut",
+    "pola": "polos",
+    "halaman_awal": "home",
+}
+
+
+def gaya_sah(kunci: str, nilai) -> bool:
+    """Satu aturan dengan apps/web (`sah` di core/lib/tampilan.ts): hue = bilangan bulat dalam jangkauan.
+
+    JS tidak membedakan `210` dari `210.0` setelah JSON.parse, jadi `210.0` sah di sini juga.
+    Kasus bersama: plane/tests/data/rona_kasus.json, dipakai tes web dan tes API.
+    """
+    pilihan = GAYA_SAH[kunci]
+    if isinstance(pilihan, range):
+        # bool adalah int di Python; True tidak boleh lolos sebagai hue 1.
+        if isinstance(nilai, bool) or not isinstance(nilai, (int, float)):
+            return False
+        return nilai in pilihan if isinstance(nilai, int) else nilai.is_integer() and int(nilai) in pilihan
+    return isinstance(nilai, str) and nilai in pilihan
+
+
+def gaya_kanonik(kunci: str, nilai):
+    """Bentuk simpan: hue `210.0` dari klien lain disimpan sebagai 210."""
+    return int(nilai) if isinstance(GAYA_SAH[kunci], range) else nilai
+
+
+def gaya_efektif(tema) -> dict:
+    """Nilai tampilan yang berlaku: kosong atau tak dikenal = pabrik, sama dengan apps/web."""
+    tema = tema if isinstance(tema, dict) else {}
+    return {k: gaya_kanonik(k, tema[k]) if gaya_sah(k, tema.get(k)) else v for k, v in GAYA_PABRIK.items()}
+
+
 # Suara pemberitahuan: volume 0..100 dan bisu. Tinggal di `Profile.theme` yang
 # sama dengan GAYA_SAH (tanpa migrasi), tapi bukan pilihan dari daftar, jadi
 # diperiksa tipenya. Cermin `SUARA_PABRIK` di apps/web/core/lib/suara.ts.
@@ -131,6 +176,22 @@ def suara_efektif(tema) -> dict:
     """Nilai suara yang berlaku: kosong atau rusak = pabrik."""
     tema = tema if isinstance(tema, dict) else {}
     return {k: tema[k] if suara_sah(k, tema.get(k)) else v for k, v in SUARA_PABRIK.items()}
+
+
+def bersihkan_tema(tema):
+    """Buang kunci tampilan dan suara yang nilainya tak sah, jadi terbaca sebagai pabrik.
+
+    Dipakai saat orangnya menyimpan `Profile.theme` sendiri (PATCH profil): JSON-nya
+    bebas, jadi nilai asing tidak boleh ikut tersimpan. Kunci lain (theme, palet
+    custom) dibiarkan apa adanya.
+    """
+    if not isinstance(tema, dict):
+        return tema
+    return {
+        k: gaya_kanonik(k, v) if k in GAYA_SAH else v
+        for k, v in tema.items()
+        if not ((k in GAYA_SAH and not gaya_sah(k, v)) or (k in SUARA_PABRIK and not suara_sah(k, v)))
+    }
 
 
 # Semua kunci yang disimpan di `Profile.theme` selain `theme` itu sendiri.
@@ -246,7 +307,10 @@ def baca_bawaan() -> dict:
             tersimpan = json.loads(mentah)
         except (TypeError, ValueError):
             logger.warning("%s bukan JSON sah; memakai bawaan pabrik", KUNCI)
-    return _gabung(PABRIK, tersimpan if isinstance(tersimpan, dict) else {})
+    bawaan = _gabung(PABRIK, tersimpan if isinstance(tersimpan, dict) else {})
+    # Nilai tampilan yang tak lagi sah (pilihan dicabut, baris disunting tangan) = pabrik.
+    bawaan["profile"].update(gaya_efektif(bawaan["profile"]))
+    return bawaan
 
 
 def periksa_profil(profil) -> tuple[dict, str | None]:
@@ -272,11 +336,11 @@ def periksa_profil(profil) -> tuple[dict, str | None]:
         if profil["theme"] not in TEMA_SAH:
             return {}, "Invalid theme."
         baru["theme"] = profil["theme"]
-    for kunci, pilihan in GAYA_SAH.items():
+    for kunci in GAYA_SAH:
         if kunci in profil:
-            if profil[kunci] not in pilihan:
+            if not gaya_sah(kunci, profil[kunci]):
                 return {}, f"Invalid {kunci}."
-            baru[kunci] = profil[kunci]
+            baru[kunci] = gaya_kanonik(kunci, profil[kunci])
     for kunci in SUARA_PABRIK:
         if kunci in profil:
             if not suara_sah(kunci, profil[kunci]):

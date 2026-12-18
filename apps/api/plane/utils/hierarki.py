@@ -670,7 +670,7 @@ def divisi_diawasi(user_id, workspace_id):
     return set()
 
 
-def calon_penyetuju(workspace_id, project_id, tingkat_pembuat=None, peta=None):
+def calon_penyetuju(workspace_id, project_id, tingkat_pembuat=None, peta=None, diawasi=None):
     """Orang-orang yang boleh menyetujui penugasan di project ini.
 
     Aturannya (rancangan §5.4): tingkat **lebih tinggi** dari pembuat DAN mengawasi
@@ -687,9 +687,14 @@ def calon_penyetuju(workspace_id, project_id, tingkat_pembuat=None, peta=None):
     (antrean persetujuan) supaya tidak dibaca dua kali. Fungsi ini MAHAL: satu
     `divisi_diawasi` per calon (~5 kueri tiap orang). Pemanggil yang melayani banyak
     baris wajib menghitungnya sekali per project, bukan per baris (BUG-11).
+
+    `diawasi` = pengganti `divisi_diawasi(uid, workspace_id)` bagi pemanggil yang
+    menghitung banyak project dalam satu request dan memoisasi hasilnya per orang.
     """
     if project_id is None:
         return []
+    if diawasi is None:
+        diawasi = divisi_diawasi
 
     if peta is None:
         peta = peta_tingkat(workspace_id, project_id)
@@ -704,7 +709,7 @@ def calon_penyetuju(workspace_id, project_id, tingkat_pembuat=None, peta=None):
     target = str(project_id)
     hasil = []
     for uid in kandidat:
-        if target in {str(p) for p in divisi_diawasi(uid, workspace_id)}:
+        if target in {str(p) for p in diawasi(uid, workspace_id)}:
             hasil.append(uid)
     return sorted(hasil, key=lambda uid: -peta[uid])
 

@@ -143,6 +143,10 @@ export const settingsStrings = {
       "The Claude API key and model behind the progress report and the editor's AI assistant."
     ),
     integrations_image: tab("Image library", "Let people search and pick images from third-party libraries."),
+    integrations_plaza: tab(
+      "Paradise Plaza",
+      "The key Paradise Plaza signs its requests to Space with. Plaza reads people and work items and logs focus time."
+    ),
     logs_activity: tab("Activity", "Who is using the app right now and how often people sign in and out."),
     logs_audit: tab("Audit log", "Who changed what in God Mode and in the app."),
     logs_trash: tab("Trash", "Deleted items waiting to be removed for good."),
@@ -779,6 +783,25 @@ export const settingsStrings = {
     save_credentials: "Save credentials",
     calendar_credentials: "Calendar credentials",
     signin_credentials: "Sign-in credentials",
+  },
+
+  plaza: {
+    card_title: "Paradise Plaza",
+    card_help:
+      "Plaza calls /api/internal/plaza/ with an HMAC signature. Put the same key ID and secret in Plaza's env. While this is off, those routes answer 404.",
+    enabled: "Connected",
+    enabled_help: "Lets Plaza read people and work items and log focus time. Needs a key ID and a secret.",
+    key_id: "Key ID",
+    secret: "Secret",
+    generate: "Generate secret",
+    generated: "New secret filled in. Save, then copy it into Plaza's env.",
+    base_url: "Plaza URL",
+    base_url_help: "Where Plaza runs, for example https://space.paradiseperkasa.com/plaza.",
+    missing: "Fill in the key ID and secret before connecting Plaza.",
+    saved: "Saved",
+    save_failed: "Could not save",
+    saving: "Saving",
+    save: "Save",
   },
 
   roles: {

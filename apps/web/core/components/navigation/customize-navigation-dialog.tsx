@@ -72,7 +72,11 @@ export const CustomizeNavigationDialog = observer(function CustomizeNavigationDi
     updatePersonalItemOrder,
   } = usePersonalNavigationPreferences();
   const { storedNavigationMode, updateNavigationMode } = useProjectNavigationPreferences();
-  const { preferences: workspacePreferences, updateWorkspaceItemOrder } = useWorkspaceNavigationPreferences();
+  const {
+    preferences: workspacePreferences,
+    updateWorkspaceItemOrder,
+    toggleWorkspaceItem,
+  } = useWorkspaceNavigationPreferences();
 
   // Filter personal items by feature flags
   // Paradise: item yang dimatikan Super Admin di God Mode tidak ditawarkan.
@@ -166,8 +170,8 @@ export const CustomizeNavigationDialog = observer(function CustomizeNavigationDi
           <div>
             <h2 className="text-18 font-semibold text-primary">{t("customize_navigation")}</h2>
             <p className="mt-1 text-13 text-tertiary">
-              Choose which personal items show in your sidebar and drag items to reorder them. These changes are
-              personal to you and won&apos;t affect anyone else on your workspace.
+              Choose which items show in your sidebar and drag items to reorder them. These changes are personal to you
+              and won&apos;t affect anyone else on your workspace.
             </p>
           </div>
           <button
@@ -224,6 +228,12 @@ export const CustomizeNavigationDialog = observer(function CustomizeNavigationDi
                   return (
                     <div className="group flex items-center gap-2 rounded-item px-2 py-1.5 transition-colors hover:bg-layer-transparent-hover">
                       <GripVertical className="size-4 cursor-grab text-placeholder transition-colors active:cursor-grabbing" />
+                      {/* Paradise: centang = tampil di sidebar (`is_pinned`). */}
+                      <Checkbox
+                        checked={workspacePreferences.items[item.key]?.is_pinned !== false}
+                        aria-label={t(item.labelTranslationKey)}
+                        onChange={(e) => simpanPreferensiProject(toggleWorkspaceItem(item.key, e.target.checked))}
+                      />
                       <div className="flex flex-1 items-center gap-2">
                         {icon}
                         <span className="text-13 text-primary">{t(item.labelTranslationKey)}</span>

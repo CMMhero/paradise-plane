@@ -262,9 +262,32 @@ def _pindahkan_tugas(aktor, issue, tujuan, catat=True):
 
     from plane.bgtasks.issue_activities_task import issue_activity  # noqa: PLC0415
 
+    from django.conf import settings  # noqa: PLC0415
+
+    from plane.bgtasks.webhook_task import model_activity  # noqa: PLC0415
+
     lama = issue.state_id
     issue.state = tujuan
     issue.save(update_fields=["state", "completed_at", "updated_at"])
+    # Webhook selalu, `catat` atau tidak: tanpa ini tugas yang disetujui menjadi selesai
+    # tanpa satu event pun ke pelanggan webhook (Plaza memberi XP dari event ini).
+    # Sesudah commit, supaya penerima yang membaca ulang tugasnya melihat status dan
+    # keputusan persetujuan yang sudah tersimpan, bukan keadaan sebelumnya.
+    slug = issue.workspace.slug
+    # robust=True (seperti api/views/project.py): broker yang mati sesudah commit dicatat,
+    # tidak menjadi 500 untuk keputusan yang sudah tersimpan.
+    transaction.on_commit(
+        lambda: model_activity.delay(
+            model_name="issue",
+            model_id=str(issue.id),
+            requested_data={"state_id": str(tujuan.id)},
+            current_instance=json.dumps({"state_id": str(lama) if lama else None}),
+            actor_id=str(aktor.id),
+            slug=slug,
+            origin=settings.WEB_URL or settings.APP_BASE_URL,
+        ),
+        robust=True,
+    )
     if not catat:
         return
     issue_activity.delay(
@@ -715,6 +738,8 @@ class PersetujuanPenugasanEndpoint(BaseAPIView):
             return
         if setelan_angka(APPROVAL_FINISH_TIME) == SELESAI_SAAT_DIAJUKAN:
             issue._completed_at_override = baris.created_at
+        # Yang menyelesaikan pekerjaannya adalah staf yang mengajukan, bukan penyetuju.
+        issue._completed_by_override = baris.pemohon
         _pindahkan_tugas(request.user, issue, selesai, catat=False)
 
     def _kembalikan_tugas(self, request, baris):

@@ -1,6 +1,6 @@
 {
   "name": "paradise-task-tracker",
-  "version": "2.24.0",
+  "version": "2.25.0",
   "private": true,
   "description": "Paradise Task Tracker: deployment internal kantor berbasis Plane CE (AGPL-3.0)",
   "license": "AGPL-3.0",
@@ -18,7 +18,8 @@
     "check:types": "turbo run check:types",
     "prepare": "husky",
     "doctor": "npx react-doctor@latest",
-    "version:bump": "node scripts/bump-version.mjs"
+    "version:bump": "node scripts/bump-version.mjs",
+    "plaza:sync": "node paradise/bin/plaza-sync.mjs"
   },
   "devDependencies": {
     "@shadcn/lint": "catalog:",
@@ -34,7 +35,7 @@
       "vp fmt --no-error-on-unmatched-pattern"
     ],
     "*.{js,jsx,ts,tsx,cjs,mjs,cts,mts}": [
-      "vp lint --fix --deny-warnings"
+      "vp lint --fix --deny-warnings --no-error-on-unmatched-pattern"
     ]
   },
   "engines": {

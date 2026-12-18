@@ -212,11 +212,7 @@ from .search.issue import IssueSearchEndpoint
 
 
 from .external.ai_work_items import AIWorkItemsEndpoint
-from .external.base import (
-    GPTIntegrationEndpoint,
-    UnsplashEndpoint,
-    WorkspaceGPTIntegrationEndpoint,
-)
+from .external.base import UnsplashEndpoint
 from .estimate.base import (
     ProjectEstimatePointEndpoint,
     BulkEstimatePointEndpoint,

@@ -13,6 +13,7 @@ import { SidebarWrapper } from "@/components/sidebar/sidebar-wrapper";
 import { SidebarFavoritesMenu } from "@/components/workspace/sidebar/favorites/favorites-menu";
 import { SidebarProjectsList } from "@/components/workspace/sidebar/projects-list";
 import { SidebarQuickActions } from "@/components/workspace/sidebar/quick-actions";
+import { SidebarPlazaMenu } from "@/components/workspace/sidebar/plaza-menu";
 import { SidebarMenuItems } from "@/components/workspace/sidebar/sidebar-menu-items";
 // hooks
 import { useFavorite } from "@/hooks/store/use-favorite";
@@ -38,6 +39,8 @@ export const AppSidebar = observer(function AppSidebar() {
   return (
     <SidebarWrapper title="Departments" quickActions={<SidebarQuickActions />}>
       <SidebarMenuItems />
+      {/* Plaza (Paradise): hidden when Plaza is not set up or is off for this account */}
+      <SidebarPlazaMenu />
       {/* Favorites Menu */}
       {canPerformWorkspaceMemberActions && !isFavoriteEmpty && <SidebarFavoritesMenu />}
       {/* Teams List */}

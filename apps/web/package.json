@@ -1,6 +1,6 @@
 {
   "name": "web",
-  "version": "2.24.0",
+  "version": "2.25.0",
   "private": true,
   "license": "AGPL-3.0",
   "type": "module",
@@ -45,6 +45,7 @@
     "@plane/types": "workspace:*",
     "@plane/ui": "workspace:*",
     "@plane/utils": "workspace:*",
+    "@plaza/ui": "workspace:*",
     "@popperjs/core": "catalog:",
     "@react-pdf/renderer": "catalog:",
     "@react-router/node": "catalog:",

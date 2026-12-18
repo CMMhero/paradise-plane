@@ -25,6 +25,7 @@ from plane.utils.ai_work_items import (
     Pilihan,
     baca_dan_normalisasi,
     deskripsi_ke_html,
+    permintaan_isi,
     saring_formulir,
     susun_pesan_user,
 )
@@ -170,3 +171,15 @@ class TestPesanUser:
         saring = saring_formulir({"name": "Judul", "description_html": "<p>isi <b>penting</b></p>", "rahasia": "x"})
         assert saring == {"name": "Judul", "description": "isi penting"}
         assert saring_formulir("bukan dict") == {}
+
+
+@pytest.mark.unit
+class TestPermintaanIsi:
+    def test_judul_saja(self):
+        assert permintaan_isi(saring_formulir({"name": "Hitung stok gudang"})) == "Title: Hitung stok gudang"
+
+    def test_judul_dan_deskripsi_tanpa_html(self):
+        saat_ini = saring_formulir({"name": "Hitung stok", "description_html": "<p>rak <b>A</b> dan B</p>"})
+        pesan = susun_pesan_user(permintaan_isi(saat_ini), OPSI, HARI_INI, saat_ini)
+        assert pesan.endswith("Request:\nTitle: Hitung stok\nDescription: rak A dan B")
+        assert "<b>" not in pesan
