@@ -36,6 +36,9 @@ export const coreRoutes: RouteConfigEntry[] = [
     route("accounts/set-password", "./(all)/accounts/set-password/page.tsx"),
   ]),
 
+  // Paradise: ponsel menyetujui komputer masuk lewat QR (paradise/MASUK.md)
+  layout("./(all)/qr/[token]/layout.tsx", [route("qr/:token", "./(all)/qr/[token]/page.tsx")]),
+
   // Create Workspace
   layout("./(all)/create-workspace/layout.tsx", [route("create-workspace", "./(all)/create-workspace/page.tsx")]),
 

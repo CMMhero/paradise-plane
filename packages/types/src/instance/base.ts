@@ -17,6 +17,7 @@ import type {
   TCoreLoginMediums,
 } from "./";
 import type { TExtendedLoginMediums } from "./auth-ee";
+import type { TParadiseSignIn } from "../masuk";
 import type { TParadiseRulesPayload } from "./rules";
 
 export interface IInstanceInfo {
@@ -83,6 +84,8 @@ export interface IInstanceConfig {
   paradise_limits?: TParadiseLimits;
   /** Aturan God Mode dengan `web=True` (apps/api/plane/utils/aturan). Baca lewat `useAturan()`, bukan langsung. */
   paradise_rules?: TParadiseRulesPayload;
+  /** Masuk tanpa kata sandi (paradise/MASUK.md). Tidak ada = server lama, semua cara baru mati. */
+  paradise_sign_in?: TParadiseSignIn;
   /** Bawaan project baru dari God Mode. Tidak ada = server lama, pakai bawaan formulir. */
   paradise_project_defaults?: {
     /** 2 = Public, 0 = Private. */

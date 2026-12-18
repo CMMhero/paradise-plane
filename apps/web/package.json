@@ -49,6 +49,7 @@
     "@popperjs/core": "catalog:",
     "@react-pdf/renderer": "catalog:",
     "@react-router/node": "catalog:",
+    "@simplewebauthn/browser": "catalog:",
     "@tanstack/react-table": "catalog:",
     "axios": "catalog:",
     "clsx": "catalog:",
@@ -86,6 +87,7 @@
     "smooth-scroll-into-view-if-needed": "catalog:",
     "swr": "catalog:",
     "unified": "catalog:",
+    "uqr": "catalog:",
     "use-font-face-observer": "catalog:",
     "uuid": "catalog:"
   },
