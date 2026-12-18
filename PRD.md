@@ -57,7 +57,8 @@ places they hold.
   an untouched account looks exactly as before. Button labels and accent text
   (links, accent text on the canvas, surfaces and layers) must stay at 4.5:1 or
   better for every hue, light and dark; the web test measures this from the real
-  CSS tokens.
+  CSS tokens. The hue is a whole number from 0 to 359 in the web and the API
+  alike (`210.0` counts); both tests read `apps/api/plane/tests/data/rona_kasus.json`.
 - One registry (`TAMPILAN` in `packages/types/src/tampilan.ts`) holds every
   appearance key, its allowed values, default and page attribute. The API
   mirrors it in `GAYA_SAH`/`GAYA_PABRIK` (`plane/utils/bawaan_member.py`) and a

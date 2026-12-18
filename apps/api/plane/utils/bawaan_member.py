@@ -134,17 +134,29 @@ GAYA_PABRIK = {
 
 
 def gaya_sah(kunci: str, nilai) -> bool:
+    """Satu aturan dengan apps/web (`sah` di core/lib/tampilan.ts): hue = bilangan bulat dalam jangkauan.
+
+    JS tidak membedakan `210` dari `210.0` setelah JSON.parse, jadi `210.0` sah di sini juga.
+    Kasus bersama: plane/tests/data/rona_kasus.json, dipakai tes web dan tes API.
+    """
     pilihan = GAYA_SAH[kunci]
     if isinstance(pilihan, range):
         # bool adalah int di Python; True tidak boleh lolos sebagai hue 1.
-        return isinstance(nilai, int) and not isinstance(nilai, bool) and nilai in pilihan
+        if isinstance(nilai, bool) or not isinstance(nilai, (int, float)):
+            return False
+        return nilai in pilihan if isinstance(nilai, int) else nilai.is_integer() and int(nilai) in pilihan
     return isinstance(nilai, str) and nilai in pilihan
+
+
+def gaya_kanonik(kunci: str, nilai):
+    """Bentuk simpan: hue `210.0` dari klien lain disimpan sebagai 210."""
+    return int(nilai) if isinstance(GAYA_SAH[kunci], range) else nilai
 
 
 def gaya_efektif(tema) -> dict:
     """Nilai tampilan yang berlaku: kosong atau tak dikenal = pabrik, sama dengan apps/web."""
     tema = tema if isinstance(tema, dict) else {}
-    return {k: tema[k] if gaya_sah(k, tema.get(k)) else v for k, v in GAYA_PABRIK.items()}
+    return {k: gaya_kanonik(k, tema[k]) if gaya_sah(k, tema.get(k)) else v for k, v in GAYA_PABRIK.items()}
 
 
 # Suara pemberitahuan: volume 0..100 dan bisu. Tinggal di `Profile.theme` yang
@@ -176,7 +188,7 @@ def bersihkan_tema(tema):
     if not isinstance(tema, dict):
         return tema
     return {
-        k: v
+        k: gaya_kanonik(k, v) if k in GAYA_SAH else v
         for k, v in tema.items()
         if not ((k in GAYA_SAH and not gaya_sah(k, v)) or (k in SUARA_PABRIK and not suara_sah(k, v)))
     }
@@ -328,7 +340,7 @@ def periksa_profil(profil) -> tuple[dict, str | None]:
         if kunci in profil:
             if not gaya_sah(kunci, profil[kunci]):
                 return {}, f"Invalid {kunci}."
-            baru[kunci] = profil[kunci]
+            baru[kunci] = gaya_kanonik(kunci, profil[kunci])
     for kunci in SUARA_PABRIK:
         if kunci in profil:
             if not suara_sah(kunci, profil[kunci]):

@@ -53,7 +53,10 @@ Date format: YYYY-MM-DD. Commit references point to this repository.
   menus disappear from your sidebar. Migration `0199` marks every existing
   Workspace menu as shown first, so nobody's sidebar changes on deploy. The
   God Mode "Pinned in the sidebar" defaults now mean shown or hidden for new
-  accounts.
+  accounts. Because that switch did nothing before this release, `0199` also
+  turns any Workspace menu saved as unpinned in the God Mode defaults back to
+  pinned, so new members and "Apply to all" cannot hide a menu by accident.
+  Unpinning one after the release is deliberate and is respected.
 
 ---
 
