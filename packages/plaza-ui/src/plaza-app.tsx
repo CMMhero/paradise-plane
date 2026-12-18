@@ -1,3 +1,4 @@
+import { trimTrailingSlashes } from "@plaza/contracts";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useRef, useState, type ReactNode } from "react";
 import { Outlet, Route, Routes } from "react-router";
@@ -120,7 +121,7 @@ export function PlazaRoot({
  * themselves; everything else fits inside the host's layout.
  */
 export function PlazaApp({ basePath, getToken, workspaceSlug, apiBase, theme }: PlazaAppProps) {
-  const mount = basePath.replace(/\/+$/, "");
+  const mount = trimTrailingSlashes(basePath);
   return (
     <PlazaRoot apiBase={apiBase} getToken={getToken} location={{ basePath: mount, workspaceSlug, mode: "app" }}>
       <div className="plaza-app text-primary" data-theme={theme}>

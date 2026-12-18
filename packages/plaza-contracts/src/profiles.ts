@@ -145,7 +145,8 @@ export const Handle = z
 // Letters, marks, numbers, punctuation, symbols and spaces; no control or format characters
 // (bidi overrides, zero-width joiners used to spoof), except newlines in the bio.
 const PLAIN_LINE = /^[^\p{Cc}\p{Cf}\p{Co}\p{Cn}\u2028\u2029]*$/u;
-const PLAIN_TEXT = /^(?:[^\p{Cc}\p{Cf}\p{Co}\p{Cn}\u2028\u2029]|\n)*$/u;
+/** PLAIN_LINE that also allows newlines, checked without an alternation that could backtrack. */
+const isPlainText = (value: string) => PLAIN_LINE.test(value.replaceAll("\n", ""));
 
 const line = (max: number) =>
   z
@@ -261,7 +262,7 @@ export const ProfileSettings = z.object({
     .overwrite((bio) => bio.replace(/\r\n?/g, "\n"))
     .trim()
     .max(BIO_MAX, `At most ${BIO_MAX} characters.`)
-    .regex(PLAIN_TEXT, "Contains characters that are not allowed.")
+    .refine(isPlainText, "Contains characters that are not allowed.")
     .refine((bio) => !/\n{3,}/.test(bio), "At most one blank line in a row."),
   links: z.array(ProfileLink).max(LINKS_MAX, `At most ${LINKS_MAX} links.`),
   accent: ProfileAccent,
@@ -277,7 +278,7 @@ export const PutHandle = z.object({ handle: Handle });
 
 /** `POST /api/profiles/<sub>/takedown` (admins). The reason is sent to the owner and kept in the audit log. */
 export const Takedown = z.object({
-  reason: z.string().trim().min(5, "Say why, in a few words.").max(TAKEDOWN_REASON_MAX).regex(PLAIN_TEXT),
+  reason: z.string().trim().min(5, "Say why, in a few words.").max(TAKEDOWN_REASON_MAX).refine(isPlainText),
 });
 
 /** Set when a Super Admin unpublished the page. The owner can't publish again until an admin allows it. */

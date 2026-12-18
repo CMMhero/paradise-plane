@@ -1,3 +1,4 @@
+import { trimTrailingSlashes } from "@plaza/contracts";
 /**
  * Where a token comes from. Space passes one that returns its short-lived Plaza token
  * (`GET /api/plaza/token/`, Contract 4) and fetches a new one when `forceRefresh` is set.
@@ -29,7 +30,7 @@ export function createApiClient({
   getToken: GetToken;
   fetch?: (input: string, init: RequestInit) => Promise<Response>;
 }): ApiClient {
-  const base = apiBase.replace(/\/+$/, "");
+  const base = trimTrailingSlashes(apiBase);
   return {
     apiBase: base,
     async fetch(path, init = {}) {

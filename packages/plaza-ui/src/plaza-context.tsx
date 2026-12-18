@@ -1,3 +1,4 @@
+import { trimTrailingSlashes } from "@plaza/contracts";
 import { createContext, useContext } from "react";
 
 /**
@@ -28,4 +29,4 @@ export function usePlazaLocation() {
 }
 
 /** `/plaza/api` → `/plaza`: the server base the API sits under. */
-export const serverBaseOf = (apiBase: string) => apiBase.replace(/\/+$/, "").replace(/\/api$/, "");
+export const serverBaseOf = (apiBase: string) => trimTrailingSlashes(apiBase).replace(/\/api$/, "");

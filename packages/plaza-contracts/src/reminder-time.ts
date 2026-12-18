@@ -212,7 +212,8 @@ export type ExtractedReminder = { ok: true; title: string; due: Date } | { ok: f
 
 const LONGEST_PHRASE_WORDS = 6;
 const LEADING_REQUEST = /^(?:(?:ingatkan|ingetin)(?:\s+(?:saya|aku|gue))?|remind me(?:\s+to)?)\s+/i;
-const TRAILING_CONNECTIVE = /\s+(?:on|at|by|in|dalam|pada|di|pukul|jam|nanti)$/i;
+// The title is words joined by single spaces, so one literal space is enough and stays linear.
+const TRAILING_CONNECTIVE = / (?:on|at|by|in|dalam|pada|di|pukul|jam|nanti)$/i;
 
 function tidyTitle(words: string[]): string {
   return words.join(" ").replace(LEADING_REQUEST, "").replace(TRAILING_CONNECTIVE, "").trim();
