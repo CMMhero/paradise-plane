@@ -98,6 +98,9 @@ Authorization: Plaza <key-id>:<signature>
 X-Plaza-Timestamp: <unix seconds>
 ```
 
+The timestamp is ASCII digits only, at most 12 characters. Anything else is a
+401, like every other auth failure.
+
 The signature is the lowercase hex HMAC-SHA256, keyed with the secret, of four
 lines joined by `\n`:
 
@@ -187,8 +190,9 @@ print(call("GET", "/api/internal/plaza/users/").json()[:1])
 
 **`GET users/?updated_since=<iso datetime>`** lists every Space account that
 belongs to a workspace, bots excluded, oldest first. `updated_since` is
-optional; with it, only people whose account, placement, or placed division or
-department changed since then. A bad value is 400 `invalid_updated_since`.
+optional; with it, only people whose account, workspace membership, placement,
+placed division or department, or department-project link changed since then.
+A removed member appears once with `is_active` false. A bad value is 400 `invalid_updated_since`.
 
 ```json
 [
@@ -205,8 +209,9 @@ department changed since then. A bad value is 400 `invalid_updated_since`.
 ]
 ```
 
-`is_active` is false for an account deactivated in God Mode. Such accounts
-stay in the list so Plaza can hide their profile and stop granting XP.
+`is_active` is the account flag and an active workspace membership. It is false
+for an account deactivated in God Mode and for a member removed from the
+workspace. Such accounts stay in the list so Plaza can hide their profile and stop granting XP.
 `division` comes from the person's God Mode placement with the highest
 position (a manager's own division, otherwise the division of their
 department), or null when they have no placement. `departments` lists every
@@ -248,10 +253,15 @@ was deleted. Archived and finished items are returned.
 - `created_by` can be null for items created by the system.
 - `sub_issue_count` counts live sub-items (not archived, draft or triage).
   `logged_minutes` sums every time log on the item.
-- `approval_required` is true when the item went through the staff approval
-  flow (a staff member finishing their own work). `approved_at` is when the
-  latest request was approved, and null while it waits or after it was
-  rejected. XP for such items should wait for `approved_at`.
+- `approval_required` comes from the configuration, not from whether a request
+  row exists yet. It is true when the approval gate is on and an assignee's
+  level requires approval (the God Mode approval threshold, staff by default),
+  or when a request row already exists. So it is true before the request is
+  written, and Plaza must not grant XP early. `approved_at` is when the latest
+  request was approved, and null while it waits or after it was rejected. XP
+  for such items should wait for `approved_at`.
+- Archived, draft and triage items, and items in archived projects, answer 404,
+  the same as in `users/<sub>/issues/`.
 
 **`GET users/<sub>/issues/?open=1`** lists open items (backlog, unstarted,
 started) assigned to that person, for the focus timer picker. Closest due date
@@ -280,11 +290,13 @@ first, at most 200. 404 for an unknown `sub`.
 
 It goes through the same validation as Log time in Space, so `minutes` must
 be between 1 and 1440. The person must be an active account and an active
-member of the item's project, the same rule the Log time button follows. The log is stored
+member of the item's project with the Admin or Member role (guests get 403),
+the same rule the Log time button follows. Archived, draft and triage items and
+items in archived projects answer 404. A body that is not a JSON object answers 400. The log is stored
 with `logged_at = started_at` and is created by that person, so it shows up as
 theirs in Space.
 
-The call is idempotent on (person, item, `started_at`). The first call answers
+The call is idempotent on (person, item, `started_at`), with `started_at` normalised to UTC first, so `09:00+07:00` and `02:00Z` are the same call. The first call answers
 201, a repeat answers 200 with the log that already exists and changes nothing,
 even if `minutes` differs. Concurrent repeats are serialized, so they never
 create two rows.
