@@ -623,3 +623,130 @@ class TestSimpanDataMasukTidakMenghidupkan:
         segar = User.objects.get(pk=budi.pk)
         assert segar.is_active is False
         assert segar.last_login_medium == "passkey" and segar.last_login_ip == "203.0.113.9"
+
+
+# ---------------------------------------------------------------- verifikasi 2af7fb5dc4: email dan kredensial lain
+
+EMAIL_PENYERANG = "penyerang@evil.test"
+
+
+def _kode_ganti_email(user, email) -> str:
+    from django.core.cache import cache
+
+    return json.loads(cache.get(f"magic_email_update_{user.id}_{email}"))["token"]
+
+
+@pytest.mark.contract
+class TestGantiEmailButuhPembuktian:
+    """Sesi hasil QR tidak bisa memindah email ke kotak surat penyerang lalu masuk dengan kode email."""
+
+    def test_rantai_qr_ke_email_putus(self, db, instance):
+        nina = _tanpa_sandi()
+        desktop = _komputer_qr(nina)
+        r = _json(desktop, "/api/users/me/email/generate-code/", {"email": EMAIL_PENYERANG})
+        assert r.status_code == 403 and r.json()["error_message"] == "VERIFICATION_REQUIRED"
+        r = desktop.patch(
+            "/api/users/me/email/",
+            json.dumps({"email": EMAIL_PENYERANG, "code": "123456"}),
+            content_type="application/json",
+        )
+        assert r.status_code == 403 and r.json()["error_message"] == "VERIFICATION_REQUIRED"
+        nina.refresh_from_db()
+        assert nina.email == "nina@paradise.test"
+
+    def test_kode_dari_sesi_segar_tidak_dipakai_sesi_basi(self, budi, monkeypatch):
+        """Kode yang diminta sesi segar tetap butuh sesi segar saat ditukar."""
+        c = _masuk_terverifikasi(budi)
+        assert _json(c, "/api/users/me/email/generate-code/", {"email": EMAIL_PENYERANG}).status_code == 200
+        kode = _kode_ganti_email(budi, EMAIL_PENYERANG)
+        basi = Client(HTTP_USER_AGENT="pytest")
+        basi.force_login(budi)
+        r = basi.patch(
+            "/api/users/me/email/",
+            json.dumps({"email": EMAIL_PENYERANG, "code": kode}),
+            content_type="application/json",
+        )
+        assert r.status_code == 403
+        assert User.objects.get(pk=budi.pk).email == budi.email
+
+    def test_sesi_segar_tetap_bisa_ganti_email(self, budi):
+        c = _masuk_terverifikasi(budi)
+        assert _json(c, "/api/users/me/email/generate-code/", {"email": "budi.baru@paradise.test"}).status_code == 200
+        kode = _kode_ganti_email(budi, "budi.baru@paradise.test")
+        r = c.patch(
+            "/api/users/me/email/",
+            json.dumps({"email": "budi.baru@paradise.test", "code": kode}),
+            content_type="application/json",
+        )
+        assert r.status_code == 200, r.content
+        assert User.objects.get(pk=budi.pk).email == "budi.baru@paradise.test"
+
+    def test_sesi_qr_sesudah_konfirmasi_boleh(self, db, instance):
+        nina = _tanpa_sandi()
+        desktop = _komputer_qr(nina)
+        _kode_email(nina)
+        r = _json(desktop, "/api/users/me/sign-in-methods/verify/", {"method": "email_code", "code": "abcd-efgh-ijkl"})
+        assert r.status_code == 200
+        assert (
+            _json(desktop, "/api/users/me/email/generate-code/", {"email": "nina.baru@paradise.test"}).status_code
+            == 200
+        )
+
+
+@pytest.mark.contract
+class TestNonaktifDanTokenButuhPembuktian:
+    def test_nonaktifkan_diri_dari_sesi_basi_ditolak(self, budi):
+        c = Client(HTTP_USER_AGENT="pytest")
+        c.force_login(budi)
+        r = c.delete("/api/users/me/")
+        assert r.status_code == 403 and r.json()["error_message"] == "VERIFICATION_REQUIRED"
+        assert User.objects.get(pk=budi.pk).is_active is True
+
+    def test_nonaktifkan_diri_atomik(self, budi, monkeypatch):
+        from plane.app.views.user import base as tampilan_user
+
+        c = _masuk_terverifikasi(budi)
+
+        def gagal(user):
+            raise RuntimeError("putus di tengah")
+
+        monkeypatch.setattr(tampilan_user, "cabut_cara_masuk", gagal)
+        try:
+            assert c.delete("/api/users/me/").status_code >= 500
+        except RuntimeError:
+            pass
+        assert User.objects.get(pk=budi.pk).is_active is True
+        assert Session.objects.filter(user_id=str(budi.id)).exists()
+
+    def test_token_api_dari_sesi_qr_ditolak(self, db, instance):
+        from plane.db.models import APIToken
+
+        nina = _tanpa_sandi()
+        desktop = _komputer_qr(nina)
+        r = _json(desktop, "/api/users/api-tokens/", {"label": "pintu belakang"})
+        assert r.status_code == 403 and r.json()["error_message"] == "VERIFICATION_REQUIRED"
+        assert not APIToken.objects.filter(user=nina).exists()
+
+    def test_token_api_dari_sesi_segar_boleh(self, budi):
+        r = _json(_masuk_terverifikasi(budi), "/api/users/api-tokens/", {"label": "skrip"})
+        assert r.status_code == 201, r.content
+
+    def test_token_tidak_bisa_disembunyikan_lewat_is_service(self, budi):
+        from plane.db.models import APIToken
+
+        c = _masuk_terverifikasi(budi)
+        pk = _json(c, "/api/users/api-tokens/", {"label": "skrip"}).json()["id"]
+        c.patch(f"/api/users/api-tokens/{pk}/", json.dumps({"is_service": True}), content_type="application/json")
+        assert APIToken.objects.get(pk=pk).is_service is False
+
+
+@pytest.mark.contract
+class TestSimpanDataMasukMengisiNamaTampilan:
+    def test_display_name_kosong_terisi(self, budi):
+        from plane.authentication.masuk.sesi import _AdapterTanpaSandi
+
+        User.objects.filter(pk=budi.pk).update(display_name="")
+        salinan = User.objects.get(pk=budi.pk)
+        permintaan = RequestFactory().get("/", REMOTE_ADDR="203.0.113.9", HTTP_USER_AGENT="pytest")
+        _AdapterTanpaSandi(permintaan, "passkey", salinan).save_user_data(salinan)
+        assert User.objects.get(pk=budi.pk).display_name == "budi"
