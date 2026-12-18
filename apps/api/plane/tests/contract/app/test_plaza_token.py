@@ -52,6 +52,8 @@ def _setel(**nilai):
 def plaza(db, settings):
     settings.OAUTH2_PROVIDER = {**settings.OAUTH2_PROVIDER, "OIDC_RSA_PRIVATE_KEY": PEM, "OIDC_ISS_ENDPOINT": ISSUER}
     settings.CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache", "LOCATION": uuid4().hex}}
+    settings.WEB_URL = "https://space.test"
+    settings.APP_BASE_URL = None
     _setel(PLAZA_ENABLED="1", PLAZA_KEY_ID="plaza", PLAZA_SECRET="rahasia-uji", PLAZA_BASE_URL="")
 
 
@@ -184,6 +186,37 @@ class TestPenolakan:
         kode = [client.get(URL).status_code for _ in range(31)]
         assert kode[:30] == [200] * 30
         assert kode[30] == 429
+
+
+class TestAsal:
+    @pytest.mark.parametrize(
+        "header",
+        [
+            {"HTTP_ORIGIN": "https://space.test"},
+            {"HTTP_ORIGIN": "https://SPACE.test", "HTTP_SEC_FETCH_SITE": "same-origin"},
+            {"HTTP_SEC_FETCH_SITE": "same-origin"},
+            {"HTTP_SEC_FETCH_SITE": "none"},
+            {},
+        ],
+    )
+    def test_dari_space_diterima(self, anggota, header):
+        assert _masuk(anggota).get(URL, **header).status_code == 200
+
+    @pytest.mark.parametrize(
+        "header",
+        [
+            {"HTTP_ORIGIN": "https://evil.test", "HTTP_SEC_FETCH_SITE": "cross-site"},
+            {"HTTP_ORIGIN": "https://space.test.evil.test"},
+            {"HTTP_ORIGIN": "null"},
+            {"HTTP_SEC_FETCH_SITE": "cross-site"},
+            {"HTTP_SEC_FETCH_SITE": "same-site"},
+        ],
+    )
+    def test_lintas_asal_ditolak(self, anggota, header):
+        res = _masuk(anggota).get(URL, **header)
+        assert res.status_code == 403
+        assert res.json()["error"] == "cross_origin"
+        assert res["Cache-Control"] == "no-store"
 
 
 class TestLihatSebagai:

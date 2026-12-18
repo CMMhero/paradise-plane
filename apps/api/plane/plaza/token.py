@@ -20,6 +20,10 @@ seperti middleware hanya-baca di sisi Space.
 import json
 import uuid
 from datetime import datetime, timezone as dt_timezone
+from urllib.parse import urlsplit
+
+# Django imports
+from django.conf import settings
 
 # Third party imports
 from jwcrypto import jwt
@@ -86,6 +90,25 @@ def tandatangani(kunci, klaim: dict) -> str:
     return token.serialize()
 
 
+def _asal(url: str | None) -> str | None:
+    bagian = urlsplit(url or "")
+    return f"{bagian.scheme}://{bagian.netloc}".lower() if bagian.scheme and bagian.netloc else None
+
+
+def dari_space(request) -> bool:
+    """Hanya halaman Space sendiri yang boleh meminta token.
+
+    Tidak bergantung pada setelan CORS. Peramban mengirim `Origin` pada fetch
+    lintas asal, jadi kalau ada ia harus asal web Space. Tanpa `Origin`,
+    `Sec-Fetch-Site` (kalau ada) harus `same-origin` atau `none`. Klien di luar
+    peramban tidak mengirim keduanya dan tetap butuh cookie sesi.
+    """
+    asal = request.META.get("HTTP_ORIGIN")
+    if asal:
+        return asal.lower() in {_asal(settings.WEB_URL), _asal(settings.APP_BASE_URL)} - {None}
+    return request.META.get("HTTP_SEC_FETCH_SITE", "same-origin") in ("same-origin", "none")
+
+
 def _galat(kode: str, pesan: str, kode_http: int) -> Response:
     return Response({"error": kode, "message": pesan}, status=kode_http, headers={"Cache-Control": "no-store"})
 
@@ -96,6 +119,8 @@ class PlazaTokenEndpoint(BaseAPIView):
     def get(self, request):
         if konfigurasi_plaza() is None:
             return _galat("not_found", "Not found.", status.HTTP_404_NOT_FOUND)
+        if not dari_space(request):
+            return _galat("cross_origin", "Plaza tokens are only issued to Space itself.", status.HTTP_403_FORBIDDEN)
         user = request.user
         anggota = WorkspaceMember.objects.filter(member=user, is_active=True, workspace__deleted_at__isnull=True)
         if not user.is_active or not anggota.exists():
