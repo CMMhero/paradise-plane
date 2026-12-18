@@ -8,7 +8,8 @@
 Mendaftarkan aplikasi internal sebagai klien OIDC Space, semuanya MATI dan tanpa
 pengecualian. Enam aplikasi pertama: katalog peran admin/member, peran bawaan
 `member`, redirect URI diisi di God Mode. PM Asset (2.19.0) datang lengkap:
-katalog superadmin/admin/pic/user, peran bawaan `user`, URI terisi. Menghidupkan
+katalog superadmin/admin/pic/user, peran bawaan `user`, URI terisi. Paradise
+Plaza (2.25.0): admin/member, bawaan `member`, URI terisi. Menghidupkan
 dan menunjuk peran per orang adalah tindakan God Mode > Sign-in & access > Apps.
 
 PM Asset juga didaftarkan oleh migrasi 0194_aplikasi_pm_asset, jadi produksi
@@ -43,6 +44,15 @@ APLIKASI = (
         deskripsi="Schedule preventive maintenance and keep track of the assets in each building.",
         daftar_peran=(("superadmin", "Superadmin"), ("admin", "Admin"), ("pic", "PIC"), ("user", "User")),
         peran_bawaan="user",
+    ),
+    # Paradise Plaza (paradise/PLAZA.md): peran admin/member, bawaan member.
+    DataAplikasi(
+        slug="plaza",
+        nama="Paradise Plaza",
+        base_url="https://plaza.paradiseperkasa.com",
+        redirect_uris=("https://plaza.paradiseperkasa.com/api/auth/callback",),
+        post_logout_redirect_uris=("https://plaza.paradiseperkasa.com/",),
+        deskripsi="Focus timer, streaks, badges and daily games for the Space team.",
     ),
 )
 

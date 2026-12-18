@@ -602,7 +602,7 @@ def test_benih_aplikasi_mati_dan_idempoten():
     call_command("daftarkan_aplikasi_internal")
     apps = AplikasiInternal.objects.all()
     assert sorted(a.slug for a in apps) == sorted(
-        ["yard-visualizer", "sap-material", "tera", "cipl-saipem", "sap-export", "inquiry", "pm-asset"]
+        ["yard-visualizer", "sap-material", "tera", "cipl-saipem", "sap-export", "inquiry", "pm-asset", "plaza"]
     )
     assert not any(a.aktif for a in apps)
     lama = [a for a in apps if a.slug != "pm-asset"]
@@ -613,3 +613,6 @@ def test_benih_aplikasi_mati_dan_idempoten():
     pm = AplikasiInternal.objects.get(slug="pm-asset")
     assert (pm.kunci_peran, pm.peran_bawaan) == (["superadmin", "admin", "pic", "user"], "user")
     assert pm.application.redirect_uris == "https://pm.paradiseperkasa.com/api/auth/callback"
+    plaza = AplikasiInternal.objects.get(slug="plaza")
+    assert (plaza.kunci_peran, plaza.peran_bawaan) == (["admin", "member"], "member")
+    assert plaza.application.redirect_uris == "https://plaza.paradiseperkasa.com/api/auth/callback"

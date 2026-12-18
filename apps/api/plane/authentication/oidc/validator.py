@@ -16,7 +16,7 @@ from plane.authentication.oidc.akses import peran_efektif
 KLAIM = ("sub", "email", "email_verified", "name", "preferred_username", "picture", "role")
 
 
-def _foto(user) -> str | None:
+def foto_absolut(user) -> str | None:
     url = user.avatar_url
     if not url:
         return None
@@ -35,7 +35,7 @@ class SpaceOIDCValidator(OAuth2Validator):
             "preferred_username": user.display_name,
             "role": peran_efektif(user, request.client),
         }
-        foto = _foto(user)
+        foto = foto_absolut(user)
         if foto:
             klaim["picture"] = foto
         return klaim

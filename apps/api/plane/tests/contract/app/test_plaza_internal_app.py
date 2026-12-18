@@ -1,0 +1,460 @@
+# Copyright (c) 2023-present Plane Software, Inc. and contributors
+# Kustomisasi Paradise Task Tracker: API internal Paradise Plaza
+# SPDX-License-Identifier: AGPL-3.0-only
+# See the LICENSE file for details.
+
+"""Contract 2 (paradise/PLAZA.md): tanda tangan HMAC, sakelar God Mode, bentuk tiap endpoint."""
+
+import json
+import logging
+import time
+from datetime import date, datetime, timezone as dt_timezone
+from uuid import UUID, uuid4
+
+import pytest
+from rest_framework.test import APIClient
+
+from plane.db.models import (
+    Departemen,
+    DepartemenProject,
+    Divisi,
+    Estimate,
+    EstimatePoint,
+    Issue,
+    IssueAssignee,
+    IssueWorkLog,
+    JabatanOrganisasi,
+    PersetujuanPenugasan,
+    Project,
+    ProjectMember,
+    STATUS_PERSETUJUAN_DISETUJUI,
+    State,
+    TINGKAT_MANAGER,
+    TINGKAT_MEMBER,
+    User,
+    WorkspaceMember,
+)
+from plane.license.models import InstanceConfiguration
+from plane.license.utils.encryption import encrypt_data
+from plane.plaza import autentikasi
+from plane.plaza.autentikasi import tanda_tangan
+
+BASE = "/api/internal/plaza"
+KEY_ID = "plaza"
+RAHASIA = "plaza-test-secret-0123456789abcdef"
+
+# Vektor uji bersama Space <-> Plaza (paradise/PLAZA.md). Dihitung dari spesifikasi
+# dengan hashlib/hmac standar, bukan dari kode ini; Plaza memakai angka yang sama.
+VEKTOR_WAKTU = "1766016000"
+VEKTOR_GET = (
+    "GET",
+    "/api/internal/plaza/users/?updated_since=2026-12-01T00:00:00Z",
+    b"",
+    "d7ae9c5bb3160fbdf241f0d1fc56d47f80e2e3a885e2ef075d3bfa8d2ece96a2",
+)
+VEKTOR_USER = UUID("2b7f4c3e-8d1a-4f5b-9c6e-1a2b3c4d5e6f")
+VEKTOR_ISSUE = UUID("6f0e5a8e-2a52-4c1e-9d7b-0d3c7b1f9a10")
+VEKTOR_POST = (
+    "POST",
+    f"/api/internal/plaza/issues/{VEKTOR_ISSUE}/worklogs/",
+    b'{"user_sub":"2b7f4c3e-8d1a-4f5b-9c6e-1a2b3c4d5e6f","minutes":25,'
+    b'"started_at":"2026-12-18T02:00:00Z","note":"Focus session"}',
+    "db4ddab2c6b257b2588b80d845b8dbc60504834eebde21cb0873fecd4f4b87cd",
+)
+
+
+def _setel(**nilai):
+    for kunci, isi in nilai.items():
+        rahasia = kunci == "PLAZA_SECRET"
+        InstanceConfiguration.objects.update_or_create(
+            key=kunci,
+            defaults={"value": encrypt_data(isi) if rahasia else isi, "category": "PLAZA", "is_encrypted": rahasia},
+        )
+
+
+@pytest.fixture
+def plaza(db, settings):
+    # Cache sendiri per tes: tanda tangan yang sama di dua tes bukan replay.
+    settings.CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache", "LOCATION": uuid4().hex}}
+    _setel(PLAZA_ENABLED="1", PLAZA_KEY_ID=KEY_ID, PLAZA_SECRET=RAHASIA, PLAZA_BASE_URL="https://plaza.example")
+
+
+def _kirim(method, path, body=None, *, waktu=None, rahasia=RAHASIA, key_id=KEY_ID, client=None):
+    mentah = b"" if body is None else json.dumps(body).encode()
+    ts = str(int(time.time()) if waktu is None else waktu)
+    sig = tanda_tangan(rahasia, method, path, ts, mentah)
+    return (client or APIClient()).generic(
+        method,
+        path,
+        data=mentah,
+        content_type="application/json",
+        HTTP_AUTHORIZATION=f"Plaza {key_id}:{sig}",
+        HTTP_X_PLAZA_TIMESTAMP=ts,
+    )
+
+
+def _user(prefix, workspace, **extra):
+    unik = uuid4().hex[:8]
+    user = User.objects.create(
+        email=f"{prefix}-{unik}@paradise.test",
+        username=f"{prefix}_{unik}",
+        first_name=prefix.capitalize(),
+        last_name="Uji",
+        display_name=f"{prefix}{unik}",
+        **extra,
+    )
+    WorkspaceMember.objects.create(workspace=workspace, member=user, role=15)
+    return user
+
+
+@pytest.fixture
+def org(db, workspace, create_user):
+    o = type("Org", (), {})()
+    o.ws = workspace
+    o.project = Project.objects.create(name="Pump Board", identifier="PMP", workspace=workspace, created_by=create_user)
+    for name, group in (("Todo", "unstarted"), ("Doing", "started"), ("Done", "completed")):
+        State.objects.create(
+            name=name, group=group, color="#000", project=o.project, workspace=workspace, default=name == "Todo"
+        )
+    o.todo, o.done = (State.objects.get(project=o.project, name=n) for n in ("Todo", "Done"))
+    o.ops = Divisi.objects.create(workspace=workspace, kode="OPS", nama="Operations", emoji="🛠️")
+    o.maint = Departemen.objects.create(workspace=workspace, divisi=o.ops, kode="MNT", nama="Maintenance")
+    DepartemenProject.objects.create(workspace=workspace, departemen=o.maint, project=o.project)
+    o.staf = _user("staf", workspace)
+    o.manager = _user("manager", workspace)
+    JabatanOrganisasi.objects.create(workspace=workspace, member=o.staf, tingkat=TINGKAT_MEMBER, departemen=o.maint)
+    JabatanOrganisasi.objects.create(workspace=workspace, member=o.manager, tingkat=TINGKAT_MANAGER, divisi=o.ops)
+    # Penempatan di atas sudah menjadikan staf anggota project lewat hierarki; ini menjaminnya.
+    ProjectMember.objects.get_or_create(
+        project=o.project, member=o.staf, defaults={"workspace": workspace, "role": 15, "is_active": True}
+    )
+    return o
+
+
+def _issue(org, name="Fix pump", **extra):
+    issue = Issue(name=name, project=org.project, workspace=org.ws, state=org.todo, **extra)
+    issue.save(created_by_id=org.manager.id)
+    return issue
+
+
+def _assign(issue, user):
+    IssueAssignee.objects.create(issue=issue, assignee=user, project=issue.project, workspace=issue.workspace)
+
+
+@pytest.mark.django_db
+class TestTandaTangan:
+    def test_vektor_bersama(self):
+        for method, path, body, hex_harapan in (VEKTOR_GET, VEKTOR_POST):
+            assert tanda_tangan(RAHASIA, method, path, VEKTOR_WAKTU, body) == hex_harapan
+
+    def test_vektor_post_diterima_ujung_ke_ujung(self, plaza, org, monkeypatch):
+        user = User.objects.create(id=VEKTOR_USER, email="vektor@paradise.test", username="vektor")
+        ProjectMember.objects.create(project=org.project, member=user, workspace=org.ws, role=15)
+        issue = Issue(id=VEKTOR_ISSUE, name="Vector", project=org.project, workspace=org.ws, state=org.todo)
+        issue.save()
+        monkeypatch.setattr(autentikasi.time, "time", lambda: int(VEKTOR_WAKTU) + 5)
+        method, path, body, sig = VEKTOR_POST
+        r = APIClient().generic(
+            method,
+            path,
+            data=body,
+            content_type="application/json",
+            HTTP_AUTHORIZATION=f"Plaza {KEY_ID}:{sig}",
+            HTTP_X_PLAZA_TIMESTAMP=VEKTOR_WAKTU,
+        )
+        assert r.status_code == 201, r.content
+        assert r.json()["minutes"] == 25
+
+    def test_tanda_tangan_sah_diterima(self, plaza):
+        r = _kirim("GET", f"{BASE}/holidays/?year=2026")
+        assert r.status_code == 200
+        assert r.json() == []
+
+    @pytest.mark.parametrize(
+        "ubah",
+        [
+            {"rahasia": "rahasia-lain"},
+            {"key_id": "kunci-lain"},
+            {"geser": -301},
+            {"geser": 301},
+        ],
+        ids=["rahasia_salah", "key_id_salah", "kedaluwarsa", "dari_masa_depan"],
+    )
+    def test_tanda_tangan_salah_401_tanpa_rincian(self, plaza, ubah, caplog):
+        if "geser" in ubah:
+            ubah = {"waktu": int(time.time()) + ubah["geser"]}
+        with caplog.at_level(logging.WARNING, logger="plane.api"):
+            r = _kirim("GET", f"{BASE}/holidays/", **ubah)
+        assert r.status_code == 401
+        assert r.json() == {"detail": "Unauthorized"}
+        assert r["WWW-Authenticate"] == "Plaza"
+        assert any(rec.getMessage() == "plaza auth rejected" for rec in caplog.records)
+
+    def test_body_diubah_ditolak(self, plaza, org):
+        ts = str(int(time.time()))
+        path = f"{BASE}/issues/{_issue(org).id}/worklogs/"
+        sig = tanda_tangan(RAHASIA, "POST", path, ts, b'{"minutes":5}')
+        r = APIClient().generic(
+            "POST",
+            path,
+            data=b'{"minutes":500}',
+            content_type="application/json",
+            HTTP_AUTHORIZATION=f"Plaza {KEY_ID}:{sig}",
+            HTTP_X_PLAZA_TIMESTAMP=ts,
+        )
+        assert r.status_code == 401
+
+    def test_query_ikut_ditandatangani(self, plaza):
+        ts = str(int(time.time()))
+        sig = tanda_tangan(RAHASIA, "GET", f"{BASE}/holidays/?year=2026", ts, b"")
+        r = APIClient().get(
+            f"{BASE}/holidays/?year=2027", HTTP_AUTHORIZATION=f"Plaza {KEY_ID}:{sig}", HTTP_X_PLAZA_TIMESTAMP=ts
+        )
+        assert r.status_code == 401
+
+    def test_replay_ditolak(self, plaza):
+        ts = int(time.time())
+        assert _kirim("GET", f"{BASE}/holidays/", waktu=ts).status_code == 200
+        assert _kirim("GET", f"{BASE}/holidays/", waktu=ts).status_code == 401
+        assert _kirim("GET", f"{BASE}/holidays/", waktu=ts - 1).status_code == 200
+
+    @pytest.mark.parametrize(
+        "headers",
+        [{}, {"HTTP_AUTHORIZATION": "Bearer x"}, {"HTTP_AUTHORIZATION": f"Plaza {KEY_ID}:abc"}],
+        ids=["tanpa_header", "skema_lain", "tanpa_timestamp"],
+    )
+    def test_header_rusak_401(self, plaza, headers):
+        assert APIClient().get(f"{BASE}/holidays/", **headers).status_code == 401
+
+    def test_sesi_space_tidak_berlaku(self, plaza, create_user):
+        client = APIClient()
+        client.force_login(create_user)
+        assert client.get(f"{BASE}/holidays/").status_code == 401
+
+
+@pytest.mark.django_db
+class TestSakelar:
+    def test_mati_404_walau_tanda_tangan_sah(self, plaza):
+        _setel(PLAZA_ENABLED="0")
+        assert _kirim("GET", f"{BASE}/holidays/").status_code == 404
+
+    def test_tanpa_rahasia_404(self, plaza):
+        _setel(PLAZA_SECRET="")
+        assert _kirim("GET", f"{BASE}/users/").status_code == 404
+
+    def test_mati_404_tanpa_header(self, plaza):
+        _setel(PLAZA_ENABLED="0")
+        assert APIClient().get(f"{BASE}/users/").status_code == 404
+
+
+@pytest.mark.django_db
+class TestUsers:
+    def test_bentuk_dan_organisasi(self, plaza, org):
+        r = _kirim("GET", f"{BASE}/users/")
+        assert r.status_code == 200
+        per_sub = {u["sub"]: u for u in r.json()}
+        staf = per_sub[str(org.staf.id)]
+        assert staf == {
+            "sub": str(org.staf.id),
+            "email": org.staf.email,
+            "display_name": org.staf.display_name,
+            "full_name": "Staf Uji",
+            "avatar_url": None,
+            "is_active": True,
+            "division": {"id": str(org.ops.id), "kode": "OPS", "nama": "Operations", "emoji": "🛠️"},
+            "departments": [{"id": str(org.maint.id), "project_id": str(org.project.id), "nama": "Maintenance"}],
+        }
+        manager = per_sub[str(org.manager.id)]
+        assert manager["division"]["id"] == str(org.ops.id)
+        assert manager["departments"] == []
+
+    def test_nonaktif_ditandai_bot_tidak_ada(self, plaza, org):
+        mati = _user("mati", org.ws, is_active=False)
+        bot = _user("bot", org.ws, is_bot=True)
+        per_sub = {u["sub"]: u for u in _kirim("GET", f"{BASE}/users/").json()}
+        assert per_sub[str(mati.id)]["is_active"] is False
+        assert per_sub[str(mati.id)]["division"] is None
+        assert str(bot.id) not in per_sub
+
+    def test_updated_since(self, plaza, org):
+        batas = datetime(2030, 1, 1, tzinfo=dt_timezone.utc)
+        User.objects.filter(pk=org.staf.pk).update(updated_at=batas)
+        r = _kirim("GET", f"{BASE}/users/?updated_since=2029-12-31T00:00:00Z")
+        assert [u["sub"] for u in r.json()] == [str(org.staf.id)]
+
+    def test_penempatan_baru_ikut_updated_since(self, plaza, org):
+        JabatanOrganisasi.objects.filter(member=org.manager).update(
+            updated_at=datetime(2030, 1, 1, tzinfo=dt_timezone.utc)
+        )
+        r = _kirim("GET", f"{BASE}/users/?updated_since=2029-12-31T00:00:00Z")
+        assert [u["sub"] for u in r.json()] == [str(org.manager.id)]
+
+    def test_updated_since_rusak_400(self, plaza):
+        assert _kirim("GET", f"{BASE}/users/?updated_since=kemarin").status_code == 400
+
+
+@pytest.mark.django_db
+class TestIssue:
+    def test_bentuk_lengkap(self, plaza, org):
+        estimasi = Estimate.objects.create(name="Points", type="points", project=org.project, workspace=org.ws)
+        titik = EstimatePoint.objects.create(estimate=estimasi, key=2, value="5", project=org.project, workspace=org.ws)
+        issue = _issue(
+            org,
+            description_html="<p>Replace the <b>seal</b></p>",
+            priority="high",
+            estimate_point=titik,
+            start_date=date(2026, 12, 1),
+            target_date=date(2026, 12, 10),
+        )
+        _assign(issue, org.staf)
+        _issue(org, name="Sub", parent=issue)
+        IssueWorkLog.objects.create(issue=issue, project=org.project, workspace=org.ws, logged_by=org.staf, duration=30)
+        IssueWorkLog.objects.create(issue=issue, project=org.project, workspace=org.ws, logged_by=org.staf, duration=15)
+        issue.state = org.done
+        # Tanpa pengguna aktif, BaseModel.save mengosongkan created_by; pertahankan pembuatnya.
+        issue.save(created_by_id=org.manager.id)
+        diputuskan = datetime(2026, 12, 11, 3, 0, tzinfo=dt_timezone.utc)
+        PersetujuanPenugasan.objects.create(
+            workspace=org.ws,
+            project=org.project,
+            issue=issue,
+            pemohon=org.staf,
+            penerima=org.staf,
+            status=STATUS_PERSETUJUAN_DISETUJUI,
+            diputuskan_oleh=org.manager,
+            diputuskan_pada=diputuskan,
+        )
+        issue.refresh_from_db()
+
+        r = _kirim("GET", f"{BASE}/issues/{issue.id}/")
+        assert r.status_code == 200
+        assert r.json() == {
+            "id": str(issue.id),
+            "project_id": str(org.project.id),
+            "ref": f"PMP-{issue.sequence_id}",
+            "name": "Fix pump",
+            "description_text": "Replace the seal",
+            "priority": "high",
+            "state_group": "completed",
+            "estimate": {"value": "5", "kind": "points"},
+            "start_date": "2026-12-01",
+            "target_date": "2026-12-10",
+            "completed_at": issue.completed_at.isoformat(),
+            "created_at": issue.created_at.isoformat(),
+            "created_by": str(org.manager.id),
+            "assignee_ids": [str(org.staf.id)],
+            "sub_issue_count": 1,
+            "logged_minutes": 45,
+            "approval_required": True,
+            "approved_at": diputuskan.isoformat(),
+        }
+        assert issue.completed_at is not None
+
+    def test_tanpa_estimasi_tanpa_persetujuan(self, plaza, org):
+        body = _kirim("GET", f"{BASE}/issues/{_issue(org).id}/").json()
+        assert body["estimate"] is None
+        assert (body["approval_required"], body["approved_at"], body["completed_at"]) == (False, None, None)
+
+    def test_persetujuan_menunggu_belum_disetujui(self, plaza, org):
+        issue = _issue(org)
+        PersetujuanPenugasan.objects.create(
+            workspace=org.ws, project=org.project, issue=issue, pemohon=org.staf, penerima=org.staf
+        )
+        body = _kirim("GET", f"{BASE}/issues/{issue.id}/").json()
+        assert (body["approval_required"], body["approved_at"]) == (True, None)
+
+    def test_tidak_ada_404(self, plaza):
+        assert _kirim("GET", f"{BASE}/issues/{uuid4()}/").status_code == 404
+
+
+@pytest.mark.django_db
+class TestTugasTerbuka:
+    def test_hanya_terbuka_dan_milik_orangnya(self, plaza, org):
+        terbuka = _issue(org, name="Open", target_date=date(2026, 12, 20))
+        selesai = _issue(org, name="Closed")
+        milik_lain = _issue(org, name="Other")
+        _assign(terbuka, org.staf)
+        _assign(selesai, org.staf)
+        _assign(milik_lain, org.manager)
+        selesai.state = org.done
+        selesai.save()
+
+        r = _kirim("GET", f"{BASE}/users/{org.staf.id}/issues/?open=1")
+        assert r.status_code == 200
+        assert r.json() == [
+            {
+                "id": str(terbuka.id),
+                "project_id": str(org.project.id),
+                "project_name": "Pump Board",
+                "ref": f"PMP-{terbuka.sequence_id}",
+                "name": "Open",
+                "priority": "none",
+                "state_group": "unstarted",
+                "target_date": "2026-12-20",
+            }
+        ]
+
+    def test_orang_tidak_dikenal_404(self, plaza):
+        assert _kirim("GET", f"{BASE}/users/{uuid4()}/issues/?open=1").status_code == 404
+
+
+@pytest.mark.django_db
+class TestWorklog:
+    def _body(self, org, **ubah):
+        return {
+            "user_sub": str(org.staf.id),
+            "minutes": 25,
+            "started_at": "2026-12-18T02:00:00Z",
+            "note": "Focus",
+            **ubah,
+        }
+
+    def test_dibuat_atas_nama_orangnya_dan_idempoten(self, plaza, org):
+        issue = _issue(org)
+        path = f"{BASE}/issues/{issue.id}/worklogs/"
+        pertama = _kirim("POST", path, self._body(org))
+        assert pertama.status_code == 201
+        assert pertama.json() == {
+            "id": pertama.json()["id"],
+            "issue_id": str(issue.id),
+            "user_sub": str(org.staf.id),
+            "minutes": 25,
+            "started_at": "2026-12-18T02:00:00+00:00",
+            "note": "Focus",
+        }
+        ulang = _kirim("POST", path, self._body(org, minutes=40))
+        assert ulang.status_code == 200
+        assert ulang.json()["id"] == pertama.json()["id"]
+        assert ulang.json()["minutes"] == 25
+        log = IssueWorkLog.objects.get(issue=issue)
+        assert (log.logged_by_id, log.created_by_id, log.duration) == (org.staf.id, org.staf.id, 25)
+
+        lain = _kirim("POST", path, self._body(org, started_at="2026-12-18T03:00:00Z"))
+        assert lain.status_code == 201
+        assert IssueWorkLog.objects.filter(issue=issue).count() == 2
+
+    @pytest.mark.parametrize("menit", [0, 1441, None])
+    def test_durasi_tidak_sah_400(self, plaza, org, menit):
+        r = _kirim("POST", f"{BASE}/issues/{_issue(org).id}/worklogs/", self._body(org, minutes=menit))
+        assert r.status_code == 400
+        assert not IssueWorkLog.objects.exists()
+
+    @pytest.mark.parametrize("mulai", ["besok", "2026-13-45T02:00:00Z", 1766016000, None])
+    def test_started_at_rusak_400(self, plaza, org, mulai):
+        r = _kirim("POST", f"{BASE}/issues/{_issue(org).id}/worklogs/", self._body(org, started_at=mulai))
+        assert (r.status_code, r.json()) == (400, {"error": "invalid_started_at"})
+
+    def test_orang_nonaktif_403(self, plaza, org):
+        User.objects.filter(pk=org.staf.pk).update(is_active=False)
+        r = _kirim("POST", f"{BASE}/issues/{_issue(org).id}/worklogs/", self._body(org))
+        assert (r.status_code, r.json()) == (403, {"error": "user_inactive"})
+
+    def test_bukan_anggota_project_403(self, plaza, org):
+        luar = _user("luar", org.ws)
+        r = _kirim("POST", f"{BASE}/issues/{_issue(org).id}/worklogs/", self._body(org, user_sub=str(luar.id)))
+        assert (r.status_code, r.json()) == (403, {"error": "not_a_project_member"})
+
+    @pytest.mark.parametrize("sub", ["bukan-uuid", None])
+    def test_orang_tidak_dikenal_400(self, plaza, org, sub):
+        r = _kirim("POST", f"{BASE}/issues/{_issue(org).id}/worklogs/", self._body(org, user_sub=sub))
+        assert (r.status_code, r.json()) == (400, {"error": "unknown_user"})
