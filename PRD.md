@@ -50,6 +50,19 @@ places they hold.
   Divisions store it in `Divisi.emoji`. Existing empty icons are backfilled,
   chosen icons are kept.
 - God Mode edits a member's full name and display name separately.
+- Each person can choose an accent hue, density, text size, corner style,
+  canvas pattern and start page in Profile > Preferences, next to the existing
+  color scheme, font and motion. All of them live in `Profile.theme` (no
+  schema change). The factory default of each writes nothing to the page, so
+  an untouched account looks exactly as before. White text on the accent
+  must stay at 4.5:1 or better for every hue.
+- One registry (`TAMPILAN` in `packages/types/src/tampilan.ts`) holds every
+  appearance key, its allowed values, default and page attribute. The API
+  mirrors it in `GAYA_SAH`/`GAYA_PABRIK` (`plane/utils/bawaan_member.py`) and a
+  web test fails when the two drift. God Mode sets the office default for
+  every key. The server drops unknown values on save.
+- Workspace sidebar menus can be hidden per person in Customize navigation.
+  Existing sidebars keep every menu on deploy (migration `0199`).
 
 ## Requirements added in 2.24.0
 

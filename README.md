@@ -99,6 +99,24 @@ Sans, Inter, Geist, Figtree, Bricolage Grotesque, Archivo, Sora, Shantell Sans,
 JetBrains Mono, Source Serif 4, or the system font), and reduce motion. The
 default for new accounts follows the God Mode rules above.
 
+**Make the app yours (2.25.0).** Profile > Preferences also has: Your own
+color (a hue slider; lightness comes from a table per 30-degree band so white
+text on buttons stays readable), density (roomy, default, compact), text size
+(small, default, large, extra large; scales the app's root font size, never
+God Mode), corners (sharp, soft, round), a background pattern on the canvas
+(plain, dots, blueprint), and a start page (Home, Your work or Inbox) that
+opens when you land on the workspace. The Sidebar row opens Customize
+navigation, where Workspace menus can now be hidden as well as reordered.
+
+Every appearance key is one entry in `TAMPILAN` (`packages/types/src/tampilan.ts`):
+allowed values, default, and the `data-*` attribute on `<html>`. Adding a key
+means one registry entry, one CSS block in `paradise-tampilan.css`, labels, and
+the API mirror in `GAYA_SAH`/`GAYA_PABRIK`; `apps/web/tests/tampilan.test.ts`
+checks the mirror, the CSS selectors and the contrast of every hue. Density
+works through role tokens (`h-baris`, `py-baris-y`, `min-h-daftar`,
+`py-daftar-y`, `py-menu-y`) multiplied by `--kepadatan`, and corners through
+`--sudut`, so components never change for a new step.
+
 **Company wiki.** This is the longest piece, built in three stages:
 
 Stage A, pages accept every file type (pdf, docx, mp4, zip) up to 100 MB, plus a

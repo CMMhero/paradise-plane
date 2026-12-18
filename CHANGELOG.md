@@ -12,9 +12,10 @@ Date format: YYYY-MM-DD. Commit references point to this repository.
 
 - **2.24.0 to 2.25.0, minor.** A new Fill with AI action, the old "AI" and
   "I'm feeling lucky" buttons removed with their endpoints, a new division
-  field with migration `0198`, and a change to how God Mode saves names.
-  Operator step: none. The migration runs with the normal deploy and only
-  fills empty values.
+  field with migration `0198`, a change to how God Mode saves names, and
+  seven new appearance settings with migration `0199`. Operator step: none.
+  Both migrations run with the normal deploy: `0198` only fills empty values,
+  `0199` only marks Workspace menus as shown.
 - **Fill with AI.** The new work item dialog has a Fill with AI chip at the
   end of the properties row. It reads the title and description and fills only
   the fields you left empty: priority, labels, modules, estimate, dates and a
@@ -36,6 +37,23 @@ Date format: YYYY-MM-DD. Commit references point to this repository.
   icons that were empty and never overwrites an icon someone chose.
 - **Full name in God Mode.** The member editor has separate Full name and
   Display name fields. Before, the single Name field overwrote both.
+- **Make the app yours.** Profile > Preferences has seven new appearance
+  settings, each saved to your account: your own accent color (any hue, with
+  lightness picked per 30-degree hue band so white text on buttons stays at
+  4.5:1 or better), density (roomy, default, compact), text size (small to
+  extra large), corners (sharp, soft, round), a background pattern on the
+  canvas (plain, dots, blueprint), and a start page (Home, Your work or Inbox)
+  used when you land on the workspace. Clicking Home in the sidebar still
+  opens Home. Compact fits 20 table rows where default fits 15 on a 1280x800
+  screen. Every change shows right away. God Mode sets the office default for
+  each one under People > New member defaults, and can set them per person.
+  The server drops unknown values, so they read as the factory default.
+- **Hide sidebar menus again.** Customize navigation (also reachable from the
+  Sidebar row in Preferences) has a checkbox per Workspace menu. Unchecked
+  menus disappear from your sidebar. Migration `0199` marks every existing
+  Workspace menu as shown first, so nobody's sidebar changes on deploy. The
+  God Mode "Pinned in the sidebar" defaults now mean shown or hidden for new
+  accounts.
 
 ---
 
