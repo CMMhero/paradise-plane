@@ -9,7 +9,19 @@ from django.urls import reverse
 from django.utils import timezone
 from rest_framework import status
 
+from plane.authentication.utils.login import KUNCI_TERVERIFIKASI
 from plane.db.models import APIToken, User
+
+
+@pytest.fixture(autouse=True)
+def sesi_baru_terverifikasi(api_client, db):
+    """Paradise: membuat token butuh sesi yang baru membuktikan pemiliknya (MASUK.md).
+    Gerbangnya sendiri diuji di test_masuk_pengerasan.py."""
+    import time
+
+    sesi = api_client.session
+    sesi[KUNCI_TERVERIFIKASI] = int(time.time())
+    sesi.save()
 
 
 @pytest.mark.contract

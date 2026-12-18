@@ -16,15 +16,13 @@ from plane.utils.url_security import pinned_fetch_following_redirects
 # Django imports
 from django.utils import timezone
 
-from plane.bgtasks.user_activation_email_task import user_activation_email
-
 # Module imports
 from plane.authentication.utils.kata_sandi import sandi_cukup_kuat
+from plane.authentication.utils.akun import akun_boleh_masuk
 from plane.db.models import FileAsset, Profile, User, WorkspaceMemberInvite
 from plane.license.utils.instance_value import get_configuration_value
 from plane.settings.storage import S3Storage
 from plane.utils.exception_logger import log_exception
-from plane.utils.host import base_host
 from plane.utils.ip_address import get_client_ip
 
 from .error import AUTHENTICATION_ERROR_CODES, AuthenticationException
@@ -100,9 +98,9 @@ class Adapter:
         """Check if sign up is enabled or not and raise exception if not enabled"""
 
         # Get configuration value
-        (ENABLE_SIGNUP,) = get_configuration_value([
-            {"key": "ENABLE_SIGNUP", "default": os.environ.get("ENABLE_SIGNUP", "1")}
-        ])
+        (ENABLE_SIGNUP,) = get_configuration_value(
+            [{"key": "ENABLE_SIGNUP", "default": os.environ.get("ENABLE_SIGNUP", "1")}]
+        )
 
         # Check if sign up is disabled and invite is present or not
         # Paradise (KEP-83): undangan kedaluwarsa (INVITE_EXPIRY_DAYS) tidak lagi
@@ -240,18 +238,27 @@ class Adapter:
         user.last_login_ip = get_client_ip(request=self.request)
         user.last_login_uagent = self.request.META.get("HTTP_USER_AGENT")
         user.token_updated_at = timezone.now()
-        # Activate provisioned accounts that have never been deactivated.
-        # Explicitly-deactivated accounts are rejected earlier in
-        # complete_login_or_signup() before this method is ever reached.
-        # Save first so activation is persisted before the email side-effect fires.
-        was_inactive = not user.is_active
-        user.is_active = True
-        user.save()
-        if was_inactive:
-            try:
-                user_activation_email.delay(base_host(request=self.request), user.id)
-            except Exception as e:
-                log_exception(e)
+        # Paradise: signing in never reactivates an account. Inactive accounts are
+        # refused in complete_login_or_signup(); only God Mode turns them back on.
+        # Only the sign-in columns are written: a whole-row save from this stale
+        # copy could put is_active (or a password) back after a deactivation that
+        # landed between the read and this save.
+        user.save(
+            update_fields=[
+                "last_login_medium",
+                # User.save() fills a blank display_name; legacy rows got it on sign-in.
+                "display_name",
+                "last_active",
+                "last_login_time",
+                "last_login_ip",
+                "last_login_uagent",
+                "token",
+                "token_updated_at",
+                "avatar",
+                "avatar_asset",
+                "updated_at",
+            ]
+        )
         return user
 
     def delete_old_avatar(self, user):
@@ -304,7 +311,19 @@ class Adapter:
         else:
             user.avatar = avatar
 
-        user.save()
+        # Paradise: write only the synced columns (see save_user_data).
+        user.save(
+            update_fields=[
+                "first_name",
+                "last_name",
+                "display_name",
+                "avatar",
+                "avatar_asset",
+                "token",
+                "token_updated_at",
+                "updated_at",
+            ]
+        )
         return user
 
     def complete_login_or_signup(self):
@@ -317,14 +336,11 @@ class Adapter:
         # Check if the user is present
         user = User.objects.filter(email=email).first()
 
-        # Reject explicitly-deactivated accounts (GHSA-rmmf-rj2q-3rrg).
-        # The deactivation endpoint always sets last_logout_time, so using it
-        # as the discriminator is more reliable than last_login_time: a
-        # provisioned account that was never deactivated has last_logout_time=None
-        # and is allowed through for its first login; an account deactivated via
-        # the API has last_logout_time set and is blocked regardless of whether
-        # it had previously logged in.
-        if user and not user.is_active and user.last_logout_time is not None:
+        # Reject every inactive or deleted account (GHSA-rmmf-rj2q-3rrg). Paradise:
+        # upstream let an inactive account through when last_logout_time was empty,
+        # but God Mode deactivation and deletion never set it, and no flow here
+        # provisions inactive accounts, so is_active alone decides.
+        if user and not akun_boleh_masuk(user):
             raise AuthenticationException(
                 error_code=AUTHENTICATION_ERROR_CODES["USER_ACCOUNT_DEACTIVATED"],
                 error_message="USER_ACCOUNT_DEACTIVATED",

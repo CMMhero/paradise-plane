@@ -129,6 +129,9 @@ catalogs:
     '@shadcn/lint':
       specifier: 0.2.5
       version: 0.2.5
+    '@simplewebauthn/browser':
+      specifier: 14.0.0
+      version: 14.0.0
     '@storybook/addon-designs':
       specifier: 11.1.3
       version: 11.1.3
@@ -534,6 +537,9 @@ catalogs:
     unified:
       specifier: ^11.0.5
       version: 11.0.5
+    uqr:
+      specifier: 0.1.3
+      version: 0.1.3
     use-font-face-observer:
       specifier: ^1.3.0
       version: 1.3.0
@@ -1177,6 +1183,9 @@ importers:
       '@react-router/node':
         specifier: 'catalog:'
         version: 7.15.0(react-router@7.15.1(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(typescript@5.8.3)
+      '@simplewebauthn/browser':
+        specifier: 'catalog:'
+        version: 14.0.0
       '@tanstack/react-table':
         specifier: 'catalog:'
         version: 8.21.3(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
@@ -1288,6 +1297,9 @@ importers:
       unified:
         specifier: 'catalog:'
         version: 11.0.5
+      uqr:
+        specifier: 'catalog:'
+        version: 0.1.3
       use-font-face-observer:
         specifier: 'catalog:'
         version: 1.3.0(react@18.3.1)
@@ -5539,6 +5551,9 @@ packages:
         optional: true
       eslint:
         optional: true
+
+  '@simplewebauthn/browser@14.0.0':
+    resolution: {integrity: sha512-1odWVqeEBTl7lJ9zMKLEsmTlnyrDO5iRcTvfMKKk1WThUnp/i8JJdffdj2icP+tty159s4PgwE3BiMoEW9NFow==}
 
   '@so-ric/colorspace@1.1.6':
     resolution: {integrity: sha512-/KiKkpHNOBgkFJwu9sh48LkHSMYGyuTcSFK/qMBdnOAlrRJzRSXAOFB5qwzaVQuDl8wAvHVMkaASQDReTahxuw==}
@@ -13991,6 +14006,8 @@ snapshots:
     optionalDependencies:
       eslint: 10.4.1(jiti@2.7.0)
       oxc-parser: 0.148.0
+
+  '@simplewebauthn/browser@14.0.0': {}
 
   '@so-ric/colorspace@1.1.6':
     dependencies:

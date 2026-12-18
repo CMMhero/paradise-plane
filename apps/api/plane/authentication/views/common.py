@@ -3,6 +3,7 @@
 # See the LICENSE file for details.
 
 # Django imports
+from django.http import JsonResponse
 from django.shortcuts import render
 
 # Third party imports
@@ -15,6 +16,7 @@ from rest_framework.views import APIView
 from plane.authentication.utils.kata_sandi import sandi_cukup_kuat
 from plane.app.serializers import UserSerializer
 from plane.authentication.utils.login import user_login
+from plane.authentication.masuk.sesi import boleh_pasang_sandi_pertama, respons_perlu_verifikasi
 from plane.db.models import User
 from plane.authentication.adapter.error import (
     AuthenticationException,
@@ -37,6 +39,9 @@ class CSRFTokenEndpoint(APIView):
 
 def csrf_failure(request, reason=""):
     """Custom CSRF failure view"""
+    # Paradise: panggilan fetch JSON (passkey, kode, QR) mendapat 403 JSON, bukan halaman HTML 200.
+    if request.content_type == "application/json":
+        return JsonResponse({"error": "CSRF verification failed. Reload the page and try again."}, status=403)
     return render(
         request,
         "csrf_failure.html",
@@ -58,6 +63,9 @@ class ChangePasswordEndpoint(APIView):
                     payload={"error": "Old password is missing"},
                 )
                 return Response(exc.get_error_dict(), status=status.HTTP_400_BAD_REQUEST)
+
+        if user.is_password_autoset and not boleh_pasang_sandi_pertama(request):
+            return respons_perlu_verifikasi()
 
         # Get the new password
         new_password = request.data.get("new_password", False)
@@ -88,10 +96,13 @@ class ChangePasswordEndpoint(APIView):
             return Response(exc.get_error_dict(), status=status.HTTP_400_BAD_REQUEST)
 
         # set_password also hashes the password that the user will get
+        # Paradise: hanya sandi lama yang benar membuktikan pemiliknya; tanpa itu
+        # (sandi pertama) sesi tidak menjadi "baru terverifikasi" (MASUK.md).
+        membuktikan = not user.is_password_autoset
         user.set_password(new_password)
         user.is_password_autoset = False
         user.save()
-        user_login(user=user, request=request, is_app=True)
+        user_login(user=user, request=request, is_app=True, terverifikasi=True if membuktikan else None)
         return Response({"message": "Password updated successfully"}, status=status.HTTP_200_OK)
 
 
@@ -109,6 +120,9 @@ class SetUserPasswordEndpoint(APIView):
                 payload={"error": "Your password is already set please change your password from profile"},
             )
             return Response(exc.get_error_dict(), status=status.HTTP_400_BAD_REQUEST)
+
+        if not boleh_pasang_sandi_pertama(request):
+            return respons_perlu_verifikasi()
 
         # Check password validation
         if not password:
@@ -129,8 +143,9 @@ class SetUserPasswordEndpoint(APIView):
         user.set_password(password)
         user.is_password_autoset = False
         user.save()
-        # Login the user as the session is invalidated
-        user_login(user=user, request=request, is_app=True)
+        # Login the user as the session is invalidated. Paradise: memasang sandi
+        # tidak membuktikan apa pun, jadi keadaan "baru terverifikasi" tidak diperbarui.
+        user_login(user=user, request=request, is_app=True, terverifikasi=None)
         # Return the user
         serializer = UserSerializer(user)
         return Response(serializer.data, status=status.HTTP_200_OK)

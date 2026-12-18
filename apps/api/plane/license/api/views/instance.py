@@ -201,6 +201,13 @@ class InstanceEndpoint(BaseAPIView):
 
         data["paradise_rules"] = nilai_web()
 
+        # Masuk tanpa kata sandi (paradise/MASUK.md): cara yang hidup, plus RP ID dan
+        # origin passkey supaya layar masuk bisa menunjuk alamat yang benar saat dibuka
+        # lewat IP atau http, dan alasan kalau passkey tidak bisa dipakai (God Mode).
+        from plane.authentication.masuk.metode import untuk_web as masuk_tanpa_sandi
+
+        data["paradise_sign_in"] = masuk_tanpa_sandi()
+
         # Bawaan project baru (God Mode > Workspaces > New project defaults).
         # Formulir "Create project" di apps/web mengisi dirinya dari sini.
         from plane.utils.bawaan_project import baca_bawaan as bawaan_project

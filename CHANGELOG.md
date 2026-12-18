@@ -6,6 +6,98 @@ Date format: YYYY-MM-DD. Commit references point to this repository.
 
 ---
 
+## 2026-12-19
+
+### Version 2.26.0
+
+Guide: `paradise/MASUK.md`.
+
+- **2.25.0 to 2.26.0, minor.** Three new ways to sign in (passkeys,
+  authenticator codes, QR from a phone) with recovery codes, new God Mode
+  switches and member controls, fresh proof before sensitive account changes,
+  and migration `0201_masuk_tanpa_sandi` (four new tables, nothing existing
+  changes; depends on `0200_issue_completed_by`). Old accounts keep signing in
+  with a password or an email code as before. Operator steps:
+  - The Caddyfile changes (client address rule), so the deploy recreates the
+    proxy and every service once; `rilis.sh`/`deploy.sh` handle it. Deploy in
+    a quiet period. Proxy, api and web must go out together.
+  - `TRUSTED_PROXIES`: nothing to set. Production never passed it to the
+    `proxy` service, and the new default is empty (trust no one). Only set it,
+    to real CIDRs, if a CDN or another proxy is ever put in front of Caddy.
+    Never `0.0.0.0/0`.
+  - QR sign-in needs HTTPS. Over the raw office IP (`http://128.159.110.5`)
+    the sign-in screen hides QR, and passkeys don't work there either.
+    Passwords and email codes still work over the IP.
+  - After deploy, open God Mode > Access methods and check that the passkey
+    address reads `https://space.paradiseperkasa.com`. For a member locked out
+    by wrong codes, God Mode > Members > edit a member > Sign-in methods has
+    "Unlock codes", which clears the lockout without removing their methods or
+    ending their sessions.
+  - From outside the office, check that a QR approval screen and God Mode >
+    Logs show your real address, and that sending `X-Forwarded-For: 1.2.3.4`
+    doesn't change it.
+- **Passkeys.** Sign in with a fingerprint, face, Windows Hello PIN, or a
+  security key, from the button on the sign-in screen or the suggestion in the
+  email field. A passkey on a phone also signs in a computer through the
+  browser's own QR prompt. Added and managed in Settings > Security.
+- **Authenticator app.** Google Authenticator, Microsoft Authenticator and
+  similar apps give a 6-digit code that works instead of the email code. A code
+  works once, and wrong codes are limited per account and per address.
+- **QR sign-in.** A computer shows a QR and a two-digit number. A phone that is
+  already signed in scans it, picks the matching number, and the computer signs
+  in. Every approval is in the audit log.
+- **Recovery codes.** Ten one-time codes come with the first passkey or
+  authenticator app.
+- **No separate PIN.** A short PIN typed into a web page can be guessed and
+  phished, so there isn't one. The device's own PIN works through passkeys.
+- **Apps on Space SSO.** All three methods return to the app that sent you,
+  the same way the password form does.
+- **Office IP address.** Passkeys never work on `http://128.159.110.5` or any
+  plain http address. The sign-in screen now says so and links to the https
+  address instead of failing with a browser error.
+- **God Mode.** A switch per method, the passkey address, and Members > Sign-in
+  methods to see and reset a member's methods (audit log, email to the member,
+  all sessions ended). Members get an email whenever a method is added or
+  removed.
+- **Hardening after the security review.** Deactivated and deleted accounts
+  can't sign in by any method, and signing in no longer switches an account
+  back on. Deactivating or deleting a member removes their passkeys,
+  authenticator and recovery codes. Approving a QR sign-in needs proof in the
+  last 10 minutes from every phone, and a computer signed in by QR must confirm
+  it's you before changing sign-in methods. A God Mode reset or switching QR off
+  cancels approvals not yet redeemed. Wrong-code limits count per email and
+  address with a softer daily ceiling per email. Recovery codes only work while
+  one of the member's own strong methods is switched on. `next_path` with an
+  encoded slash (`/%2fevil.test`) is refused, and an email code sign-in returns
+  to the Space SSO app. The QR cookie is always `Secure` outside development.
+- **Client address.** Caddy no longer trusts `X-Forwarded-For` from clients
+  (`TRUSTED_PROXIES` default was `0.0.0.0/0`) and sets `X-Real-IP` itself.
+  Django, throttles and the QR approval screen use that address. Operator step:
+  the Caddyfile changed, so the first deploy recreates every service once; see
+  `paradise/MASUK.md`, "Client address".
+- **Second security review.** A computer signed in by QR can no longer set a
+  first password without confirming it's you, and setting a first password
+  never makes a session "freshly verified", so a QR approval can't turn into a
+  password and then a passkey. People who signed in with an email code or OAuth
+  still set a first password at any time. Wrong-code counts for IPv6 go by /64.
+  God Mode gets "Unlock codes", which clears a member's wrong-code lockout
+  without removing methods or ending sessions. Deactivating your own account
+  removes your passkeys, authenticator and recovery codes, and a sign-in racing
+  a deactivation can't switch the account back on. On plain http (the office
+  IP) the sign-in screen no longer offers QR, and a refused QR status check
+  shows an error instead of waiting forever. Passwords and email codes work
+  over the IP as before. The local dev compose binds the api to `127.0.0.1`,
+  and `Caddyfile.saas` gets the same client-address rule as `Caddyfile.ce`.
+- **Email, API tokens and deactivation need fresh proof.** Changing the
+  account email, creating an API token and deactivating your own account now
+  need proof in the last 10 minutes, like adding a passkey. Before this, a
+  computer signed in by QR could move the email to another mailbox and take the
+  account. The web app asks "Confirm it's you" and carries on. API tokens can't
+  be hidden from the list through `is_service` anymore, self-deactivation runs
+  in one transaction, and sign-in keeps filling a blank display name.
+
+---
+
 ## 2026-12-18
 
 ### Version 2.25.0

@@ -3,6 +3,11 @@
 		max_size {$FILE_SIZE_LIMIT}
 	}
 
+	# Alamat klien untuk Django, selalu ditimpa: X-Real-IP dari klien tidak
+	# pernah sampai ke hulu. Django (plane/utils/ip_address.py) membaca header
+	# ini, jadi baris ini dan `trusted_proxies` di opsi global satu paket.
+	request_header X-Real-IP {client_ip}
+
 	# ------------------------------------------------------------------------
 	# MAMPATKAN JAWABAN. Sebelum ini TIDAK ADA kompresi di lapisan mana pun:
 	# tidak di Caddy, tidak di nginx `web`, tidak di Django. Diukur langsung ke
@@ -226,8 +231,17 @@
 	{$CERT_ACME_DNS}
 	servers {
 		max_header_size 25MB
+		# ALAMAT KLIEN (paradise/MASUK.md, "Client address"). Tidak ada proxy di
+		# depan Caddy ini: router kantor meneruskan 80/443 apa adanya, jadi peer
+		# Caddy ADALAH kliennya. Dulu bawaannya 0.0.0.0/0, artinya setiap klien
+		# dipercaya dan X-Forwarded-For karangan diteruskan ke Django sebagai
+		# alamat asli. Kosong = tidak ada yang dipercaya: Caddy membuang
+		# X-Forwarded-For dari klien dan menulis alamat peer sendiri. Isi hanya
+		# dengan CIDR proxy sungguhan di depan Caddy (CDN), lalu teruskan
+		# variabelnya ke service `proxy` di docker-compose.yml.
 		client_ip_headers X-Forwarded-For X-Real-IP
-		trusted_proxies static {$TRUSTED_PROXIES:0.0.0.0/0}
+		trusted_proxies static {$TRUSTED_PROXIES:}
+		trusted_proxies_strict
 	}
 }
 

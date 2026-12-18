@@ -74,7 +74,9 @@ export const AuthEmailForm = observer(function AuthEmailForm(props: TAuthEmailFo
             onChange={(e) => setEmail(e.target.value)}
             placeholder={t("auth.common.email.placeholder")}
             className={`h-10 w-full border-0 disable-autofill-style placeholder:text-placeholder autofill:bg-danger-primary focus:bg-none active:bg-transparent`}
-            autoComplete="off"
+            // Paradise: passkey ikut muncul sebagai saran isian kolom ini (paradise/MASUK.md).
+            autoComplete="username webauthn"
+            // oxlint-disable-next-line jsx-a11y/no-autofocus -- the only field on the sign-in screen
             autoFocus
             ref={inputRef}
           />

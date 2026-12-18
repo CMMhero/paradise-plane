@@ -1,3 +1,9 @@
+# Paradise: berkas ini hanya untuk image AIO upstream (deployments/aio), dan kita
+# tidak memakainya. Sebelum dipakai, samakan dengan Caddyfile.ce: kosongkan
+# `trusted_proxies` (bawaan di bawah 0.0.0.0/0 mempercayai setiap klien), tambah
+# `trusted_proxies_strict`, dan pasang `request_header X-Real-IP {client_ip}` di
+# snippet. Django mempercayai X-Real-IP dari localhost, jadi tanpa itu alamat
+# klien bisa dipalsukan. Lihat paradise/MASUK.md, "Client address".
 (plane_proxy) {
 	request_body {
 		max_size {$FILE_SIZE_LIMIT}

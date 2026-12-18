@@ -324,6 +324,19 @@ following `latest`.
 the healthcheck fails, so you can put it in cron (e.g. `0 2 * * *`) with no code
 changes.
 
+## Client address and trusted proxies
+
+Nothing sits in front of the proxy: the office router forwards 80/443 straight
+to Caddy, so the address Caddy sees is the client. `apps/proxy/Caddyfile.ce`
+trusts no upstream proxy by default (`TRUSTED_PROXIES` empty), replaces any
+`X-Forwarded-For` a client sends, and sets `X-Real-IP` to the client address.
+Django reads that header only from internal addresses. Don't set
+`TRUSTED_PROXIES=0.0.0.0/0`: it lets any client pick its own IP, which defeats
+sign-in rate limits and the address shown on QR approvals. If a CDN is ever put
+in front, set `TRUSTED_PROXIES` to its ranges and add
+`TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}` to the `proxy` service's `environment`.
+Details in [`MASUK.md`](MASUK.md), "Client address".
+
 ## Other sites on the same proxy
 
 The proxy also serves sites outside Task Tracker (currently `cipl-saipem`). The

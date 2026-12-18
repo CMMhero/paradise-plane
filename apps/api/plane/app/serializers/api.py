@@ -23,6 +23,8 @@ class APITokenSerializer(BaseSerializer):
             "last_used",
             "user_type",
             "allowed_rate_limit",
+            # Paradise: a user could hide their own token from the list by PATCHing this.
+            "is_service",
         ]
 
 

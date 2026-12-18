@@ -71,6 +71,13 @@ pytz==2024.1
 PyJWT==2.13.0
 # OpenID Connect provider for internal apps (Space SSO, paradise/SSO.md); BSD
 django-oauth-toolkit==3.4.1
+# passkeys (WebAuthn) for passwordless sign-in (paradise/MASUK.md); duo-labs, BSD-3.
+# 2.8.0, not 3.x: 3.x needs cryptography>=49 and we pin 48.0.1 above.
+webauthn==2.8.0
+# needed by webauthn; 26.3+ needs cryptography>=49, so held at 26.2.0 with cryptography 48
+pyOpenSSL==26.2.0
+# authenticator app codes (TOTP, RFC 6238); MIT
+pyotp==2.9.0
 # OpenTelemetry
 opentelemetry-api==1.28.1
 opentelemetry-sdk==1.28.1

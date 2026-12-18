@@ -7,6 +7,9 @@
 export type TCoreInstanceAuthenticationModeKeys =
   | "unique-codes"
   | "passwords-login"
+  | "passkeys"
+  | "authenticator-app"
+  | "qr-sign-in"
   | "google"
   | "github"
   | "gitlab"
@@ -31,7 +34,10 @@ export type TInstanceAuthenticationMethodKeys =
   | "IS_GOOGLE_ENABLED"
   | "IS_GITHUB_ENABLED"
   | "IS_GITLAB_ENABLED"
-  | "IS_GITEA_ENABLED";
+  | "IS_GITEA_ENABLED"
+  | "ENABLE_PASSKEY_LOGIN"
+  | "ENABLE_TOTP_LOGIN"
+  | "ENABLE_QR_LOGIN";
 
 export type TInstanceGoogleAuthenticationConfigurationKeys =
   | "GOOGLE_CLIENT_ID"
@@ -56,7 +62,11 @@ export type TInstanceGiteaAuthenticationConfigurationKeys =
   | "GITEA_CLIENT_SECRET"
   | "ENABLE_GITEA_SYNC";
 
+/** RP ID dan origin passkey (paradise/MASUK.md). Kosong = turunan dari WEB_URL. */
+export type TInstancePasskeyConfigurationKeys = "PASSKEY_RP_ID" | "PASSKEY_ORIGIN";
+
 export type TInstanceAuthenticationConfigurationKeys =
+  | TInstancePasskeyConfigurationKeys
   | TInstanceGoogleAuthenticationConfigurationKeys
   | TInstanceGithubAuthenticationConfigurationKeys
   | TInstanceGitlabAuthenticationConfigurationKeys
@@ -83,4 +93,14 @@ export type TOAuthConfigs = {
   oAuthOptions: TOAuthOption[];
 };
 
-export type TCoreLoginMediums = "email" | "magic-code" | "github" | "gitlab" | "google" | "gitea";
+export type TCoreLoginMediums =
+  | "email"
+  | "magic-code"
+  | "github"
+  | "gitlab"
+  | "google"
+  | "gitea"
+  | "passkey"
+  | "totp"
+  | "recovery-code"
+  | "qr";

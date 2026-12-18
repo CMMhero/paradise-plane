@@ -21,6 +21,9 @@ import {
 // hooks
 import { useOAuthConfig } from "@/hooks/oauth";
 import { useInstance } from "@/hooks/store/use-instance";
+// Paradise: masuk tanpa kata sandi (paradise/MASUK.md)
+import { FormulirKode, PilihanMasuk, TautanKode } from "@/components/account/masuk";
+import type { TCaraKode } from "@/components/account/masuk";
 // local imports
 import { AuthBanner } from "./auth-banner";
 import { AuthHeader, AuthHeaderBase } from "./auth-header";
@@ -38,6 +41,7 @@ export const AuthRoot = observer(function AuthRoot(props: TAuthRoot) {
   const invitation_id = searchParams.get("invitation_id");
   const workspaceSlug = searchParams.get("slug");
   const error_code = searchParams.get("error_code");
+  const nextPath = searchParams.get("next_path");
   // props
   const { authMode: currentAuthMode } = props;
   // states
@@ -45,13 +49,16 @@ export const AuthRoot = observer(function AuthRoot(props: TAuthRoot) {
   const [authStep, setAuthStep] = useState<EAuthSteps>(EAuthSteps.EMAIL);
   const [email, setEmail] = useState(emailParam ? emailParam.toString() : "");
   const [errorInfo, setErrorInfo] = useState<TAuthErrorInfo | undefined>(undefined);
+  const [caraKode, setCaraKode] = useState<TCaraKode | null>(null);
   // store hooks
   const { config } = useInstance();
   // derived values
   const oAuthActionText = authMode === EAuthModes.SIGN_UP ? "Sign up" : "Sign in";
   const { isOAuthEnabled, oAuthOptions } = useOAuthConfig(oAuthActionText);
   const isEmailBasedAuthEnabled = config?.is_email_password_enabled || config?.is_magic_login_enabled;
-  const noAuthMethodsAvailable = !isOAuthEnabled && !isEmailBasedAuthEnabled;
+  const tanpaSandi = config?.paradise_sign_in;
+  const adaTanpaSandi = !!(tanpaSandi?.passkey_enabled || tanpaSandi?.qr_enabled || tanpaSandi?.totp_enabled);
+  const noAuthMethodsAvailable = !isOAuthEnabled && !isEmailBasedAuthEnabled && !adaTanpaSandi;
 
   useEffect(() => {
     if (!authMode && currentAuthMode) setAuthMode(currentAuthMode);
@@ -112,6 +119,27 @@ export const AuthRoot = observer(function AuthRoot(props: TAuthRoot) {
     );
   }
 
+  const masukBiasa = authMode === EAuthModes.SIGN_IN;
+  const caraHidup: Record<TCaraKode, boolean> = {
+    totp: !!tanpaSandi?.totp_enabled,
+    recovery: !!tanpaSandi?.recovery_enabled,
+  };
+  const caraLain = (["totp", "recovery"] as const).find((c) => c !== caraKode && caraHidup[c]) ?? null;
+
+  if (caraKode)
+    return (
+      <AuthContainer>
+        <FormulirKode
+          cara={caraKode}
+          email={email}
+          nextPath={nextPath}
+          caraLain={caraLain}
+          onGantiCara={setCaraKode}
+          onKembali={() => setCaraKode(null)}
+        />
+      </AuthContainer>
+    );
+
   return (
     <AuthContainer>
       {errorInfo && errorInfo?.type === EErrorAlertType.BANNER_ALERT && (
@@ -124,6 +152,9 @@ export const AuthRoot = observer(function AuthRoot(props: TAuthRoot) {
         authMode={authMode}
         currentAuthStep={authStep}
       />
+      {masukBiasa && authStep === EAuthSteps.EMAIL && (
+        <PilihanMasuk nextPath={nextPath} adaKolomEmail={!!isEmailBasedAuthEnabled} />
+      )}
       {isOAuthEnabled && (
         <OAuthOptions
           options={oAuthOptions}
@@ -136,13 +167,14 @@ export const AuthRoot = observer(function AuthRoot(props: TAuthRoot) {
           authStep={authStep}
           authMode={authMode}
           email={email}
-          setEmail={(email) => setEmail(email)}
-          setAuthMode={(authMode) => setAuthMode(authMode)}
-          setAuthStep={(authStep) => setAuthStep(authStep)}
-          setErrorInfo={(errorInfo) => setErrorInfo(errorInfo)}
+          setEmail={setEmail}
+          setAuthMode={setAuthMode}
+          setAuthStep={setAuthStep}
+          setErrorInfo={setErrorInfo}
           currentAuthMode={currentAuthMode}
         />
       )}
+      {masukBiasa && <TautanKode totp={caraHidup.totp} pemulihan={caraHidup.recovery} onPilih={setCaraKode} />}
     </AuthContainer>
   );
 });

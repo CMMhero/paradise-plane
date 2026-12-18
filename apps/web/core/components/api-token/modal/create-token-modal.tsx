@@ -14,6 +14,8 @@ import { EModalPosition, EModalWidth, ModalCore } from "@plane/ui";
 import { renderFormattedDate, csvDownload } from "@plane/utils";
 // constants
 import { API_TOKENS_LIST } from "@plane/constants";
+// components
+import { useKonfirmasiUlang } from "@/components/account/masuk/konfirmasi-ulang";
 // local imports
 import { CreateApiTokenForm } from "./form";
 import { GeneratedTokenDetails } from "./generated-token-details";
@@ -26,11 +28,24 @@ type Props = {
 // services
 const apiTokenService = new APITokenService();
 
+function downloadSecretKey(data: IApiToken) {
+  const csvData = {
+    Title: data.label,
+    Description: data.description,
+    Expiry: data.expired_at ? (renderFormattedDate(data.expired_at)?.replace(",", " ") ?? "") : "Never expires",
+    "Secret key": data.token ?? "",
+  };
+
+  csvDownload(csvData, `secret-key-${Date.now()}`);
+}
+
 export function CreateApiTokenModal(props: Props) {
   const { isOpen, onClose } = props;
   // states
   const [neverExpires, setNeverExpires] = useState<boolean>(false);
   const [generatedToken, setGeneratedToken] = useState<IApiToken | null | undefined>(null);
+  // Paradise: token API adalah kredensial yang bertahan, butuh bukti 10 menit terakhir (paradise/MASUK.md).
+  const konfirmasi = useKonfirmasiUlang();
 
   const handleClose = () => {
     onClose();
@@ -39,17 +54,6 @@ export function CreateApiTokenModal(props: Props) {
       setNeverExpires(false);
       setGeneratedToken(null);
     }, 350);
-  };
-
-  const downloadSecretKey = (data: IApiToken) => {
-    const csvData = {
-      Title: data.label,
-      Description: data.description,
-      Expiry: data.expired_at ? (renderFormattedDate(data.expired_at)?.replace(",", " ") ?? "") : "Never expires",
-      "Secret key": data.token ?? "",
-    };
-
-    csvDownload(csvData, `secret-key-${Date.now()}`);
   };
 
   const handleCreateToken = async (data: Partial<IApiToken>) => {
@@ -69,8 +73,10 @@ export function CreateApiTokenModal(props: Props) {
           },
           false
         );
+        return res;
       })
       .catch((err) => {
+        if (konfirmasi.tanganiGalat(err, () => handleCreateToken(data))) return;
         setToast({
           type: TOAST_TYPE.ERROR,
           title: "Error!",
@@ -93,6 +99,7 @@ export function CreateApiTokenModal(props: Props) {
           onSubmit={handleCreateToken}
         />
       )}
+      {konfirmasi.dialog}
     </ModalCore>
   );
 }

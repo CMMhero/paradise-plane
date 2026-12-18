@@ -13,12 +13,17 @@ from rest_framework import status
 
 # Module import
 from .base import BaseAPIView
+from plane.authentication.masuk.sesi import baru_terverifikasi, respons_perlu_verifikasi
 from plane.db.models import APIToken
 from plane.app.serializers import APITokenSerializer, APITokenReadSerializer
 
 
 class ApiTokenEndpoint(BaseAPIView):
     def post(self, request: Request) -> Response:
+        # Paradise (MASUK.md): an API token is a lasting credential that outlives
+        # every session, so creating one needs proof in the last 10 minutes.
+        if not baru_terverifikasi(request):
+            return respons_perlu_verifikasi()
         label = request.data.get("label", str(uuid4().hex))
         description = request.data.get("description", "")
         expired_at = request.data.get("expired_at", None)

@@ -84,4 +84,15 @@ paradise_config_variables = [
         "category": "PLAZA",
         "is_encrypted": False,
     },
+    # Masuk tanpa kata sandi (paradise/MASUK.md). Saklar per cara masuk di God Mode >
+    # Access methods; bawaan hidup karena setiap orang tetap memilih sendiri. RP ID dan
+    # origin passkey kosong = turunan dari WEB_URL (plane/authentication/masuk/pihak.py).
+    *(
+        {"key": kunci, "value": "1", "category": "AUTHENTICATION", "is_encrypted": False}
+        for kunci in ("ENABLE_PASSKEY_LOGIN", "ENABLE_TOTP_LOGIN", "ENABLE_QR_LOGIN")
+    ),
+    *(
+        {"key": kunci, "value": "", "category": "AUTHENTICATION", "is_encrypted": False}
+        for kunci in ("PASSKEY_RP_ID", "PASSKEY_ORIGIN")
+    ),
 ]

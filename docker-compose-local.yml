@@ -100,7 +100,9 @@ services:
       - plane-redis
       - plane-mq
     ports:
-      - "8000:8000"
+      # Hanya localhost: Django mempercayai X-Real-IP dari alamat internal, jadi
+      # api tidak boleh terbuka ke jaringan (paradise/MASUK.md, "Client address").
+      - "127.0.0.1:8000:8000"
 
   worker:
     build:

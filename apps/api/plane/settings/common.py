@@ -138,6 +138,8 @@ if ENABLE_CONTROL_PLANE:
 
 # Middlewares
 MIDDLEWARE = [
+    # Paradise: alamat klien dari Caddy, sebelum apa pun membacanya (throttle, audit, login).
+    "plane.middleware.alamat_klien.AlamatKlienMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
@@ -394,6 +396,7 @@ CELERY_IMPORTS = (
     "plane.bgtasks.dummy_data_task",
     # enqueued from a view; listed so the worker registers it (see aa4f1372f3)
     "plane.bgtasks.laporan_progres_task",
+    "plane.bgtasks.metode_masuk_email",
     # issue version tasks
     "plane.bgtasks.issue_version_sync",
     "plane.bgtasks.issue_description_version_sync",

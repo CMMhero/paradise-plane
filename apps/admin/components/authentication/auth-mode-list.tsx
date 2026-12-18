@@ -28,6 +28,8 @@ import { canDisableAuthMethod } from "@/helpers/authentication";
 import { useAuthenticationModes } from "@/hooks/oauth";
 import { useInstance } from "@/hooks/store";
 
+const MODE_TANPA_SANDI = new Set<TInstanceAuthenticationModeKeys>(["passkeys", "authenticator-app", "qr-sign-in"]);
+
 type Props = {
   /** Which cards this tab shows. */
   modes: TInstanceAuthenticationModeKeys[];
@@ -46,7 +48,9 @@ export const AuthModeList = observer(function AuthModeList({ modes }: Props) {
   const updateConfig = useCallback(
     (key: TInstanceConfigurationKeys, value: string): void => {
       if (value === "0") {
-        const currentAuthModes = authenticationModesRef.current;
+        // Paradise: passkey, autentikator, dan QR dipasang sesudah masuk dengan cara lain,
+        // jadi tidak pernah dihitung sebagai "cara masuk terakhir yang tersisa".
+        const currentAuthModes = authenticationModesRef.current.filter((m) => !MODE_TANPA_SANDI.has(m.key));
         const isAuthMethodKey = currentAuthModes.some((method) => method.enabledConfigKey === key);
         if (isAuthMethodKey && !canDisableAuthMethod(key, currentAuthModes, formattedConfig)) {
           setToast({
