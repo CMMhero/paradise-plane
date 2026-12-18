@@ -10,6 +10,9 @@ export default defineConfig({
       stylesheet: "packages/tailwind-config/index.css",
       functions: ["cn", "clsx", "cva"],
     },
+    // Copied from the Plaza repo by `pnpm plaza:sync`; reformatting them here would
+    // turn every sync into a diff of formatting changes.
+    ignorePatterns: ["packages/plaza-ui/**", "packages/plaza-contracts/**"],
     overrides: [
       {
         files: ["packages/codemods/**/*"],
@@ -62,6 +65,9 @@ export default defineConfig({
       "dist/**",
       "**/public/**",
       "storybook-static/**",
+      // Copied from the Plaza repo by `pnpm plaza:sync`; Plaza lints them there (paradise/PLAZA.md).
+      "packages/plaza-ui/**",
+      "packages/plaza-contracts/**",
     ],
     rules: {
       "react/react-in-jsx-scope": "off",

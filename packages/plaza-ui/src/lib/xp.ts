@@ -1,0 +1,67 @@
+import {
+  ReviewList,
+  ReviewResult,
+  XpMe,
+  type ReviewDecision,
+  type Weight,
+  type XpEvent,
+  type XpReason,
+} from "@plaza/contracts";
+import type { z } from "zod";
+import { apiFetch } from "./api-client";
+
+async function request<T>(method: "GET" | "POST", path: string, schema: z.ZodType<T>, body?: unknown): Promise<T> {
+  const response = await apiFetch(path, {
+    method,
+    headers: { Accept: "application/json", ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+  if (!response.ok) throw new Error(`${method} ${path} returned ${response.status}`);
+  return schema.parse(await response.json());
+}
+
+export const fetchXpMe = () => request("GET", "/xp/me", XpMe);
+export const fetchReviewList = () => request("GET", "/xp/review", ReviewList);
+export const postReview = (issueId: string, decision: ReviewDecision["decision"]) =>
+  request("POST", `/xp/review/${encodeURIComponent(issueId)}`, ReviewResult, { decision });
+
+export const SIZE: Record<Weight, string> = { 1: "XS", 2: "S", 3: "M", 5: "L", 8: "XL" };
+
+function estimateText(estimate: NonNullable<XpReason["estimate"]>): string {
+  if (estimate.kind === "points") return `${estimate.label} points`;
+  if (estimate.kind === "time") return `${estimate.label} min`;
+  return estimate.label;
+}
+
+/** One line on how a grant's amount came about, for example "Estimate M, AI agreed". */
+export function describeGrant(event: Pick<XpEvent, "kind" | "reason">): string {
+  const { reason } = event;
+  if (event.kind === "capped") return "Over the 400 XP daily cap, kept for the record";
+  if (reason.review === "lead_confirmed") return `Lead confirmed size ${SIZE[reason.weight]}`;
+  if (reason.review === "lead_lowered") return `Lead lowered the size to ${SIZE[reason.weight]}`;
+  if (reason.review === "ai_reassessed") return `AI checked it later: size ${SIZE[reason.weight]}`;
+  if (reason.guard === "quick_close") return "Closed within 10 minutes of creation, no XP";
+
+  const estimate = reason.estimate && `Estimate ${estimateText(reason.estimate)}`;
+  const ai = reason.ai && SIZE[reason.ai.weight];
+  const line = {
+    estimate_ai_agreed: `${estimate}, AI agreed`,
+    ai_only: `No estimate, AI sized it ${ai}`,
+    ai_only_held: `No estimate, AI said ${ai}: counted as ${SIZE[reason.weight]} until a lead reviews`,
+    disagreed_lower: `${estimate}, AI said ${ai}: counted as ${SIZE[reason.weight]} until a lead reviews`,
+    estimate_ai_unavailable: `${estimate}, AI check pending`,
+    fallback_ai_unavailable: "No estimate, counted as S until the AI checks it",
+    not_assessed: "Not sized",
+  }[reason.basis];
+  return reason.guard === "daily_cap" ? `${line}. Part of it went over the daily cap` : line;
+}
+
+const TIMELINESS: Record<XpReason["timeliness"], string> = {
+  on_time: "on time",
+  late: "late",
+  very_late: "over a week late",
+  no_target: "no due date",
+};
+
+export const factorsText = (reason: XpReason) =>
+  `${reason.priority === "none" ? "no" : reason.priority} priority, ${TIMELINESS[reason.timeliness]}`;

@@ -1,0 +1,131 @@
+/*
+ * Space's Tailwind vocabulary, for hosts other than Space (the Plaza dev host and the class check).
+ * Inside Space, Space's own theme (packages/tailwind-config) provides all of this; never import it
+ * there. Each name below maps to the same raw Space variable (`--bg-surface-1`, `--txt-primary`, ...)
+ * Space uses, so a class compiles to the same CSS in both builds. `space-classes.test.ts` checks
+ * that every class Plaza uses is one Space knows.
+ */
+@custom-variant dark (&:where([data-theme*="dark"], [data-theme*="dark"] *));
+
+@theme {
+  --color-*: initial;
+  --color-white: oklch(1 0 0);
+  --color-black: oklch(0.1482 0.0034 196.79);
+  --radius-4xl: initial;
+  --border-width-*: initial;
+  --border-width-sm: 1px;
+  --border-width-md: 1.5px;
+  --border-width-lg: 2px;
+  --border-width-xl: 2.5px;
+  --default-border-width: 1px;
+  --outline-width-*: initial;
+  --ring-width-*: initial;
+  --shadow-*: initial;
+  --shadow-raised-100: 0px 1px 6px -1px #292f3d08, 0px 1px 4px 0px #292f3d0a;
+  --shadow-raised-200: 0px 1px 2px -1px #292f3d0f, 0px 1px 3px 0px #292f3d0d;
+  --shadow-overlay-100: 0px 10px 10px -5px #292f3d0a, 0px 10px 40px -5px #292f3d0a;
+  --shadow-overlay-200: 0px 10px 10px -10px #292f3d0a, 0px 30px 60px -12px #292f3d1a;
+
+  --font-*: initial;
+  --font-weight-*: initial;
+  --font-weight-light: 300;
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+  --font-weight-heavy: 800;
+  --text-*: initial;
+  --text-10: 0.625rem;
+  --text-11: 0.6875rem;
+  --text-12: 0.75rem;
+  --text-13: 0.8125rem;
+  --text-14: 0.875rem;
+  --text-16: 1rem;
+  --text-18: 1.125rem;
+  --text-20: 1.25rem;
+  --text-24: 1.5rem;
+  --text-28: 1.75rem;
+  --text-32: 2rem;
+  --tracking-*: initial;
+  --tracking-extra-tight: -0.025rem;
+  --tracking-tight: -0.05rem;
+  --tracking-default: 0;
+  --tracking-wide: 0.05rem;
+}
+
+@theme inline {
+  --outline-width-sm: var(--border-width-sm);
+  --outline-width-md: var(--border-width-md);
+  --outline-width-lg: var(--border-width-lg);
+  --ring-width-sm: var(--border-width-sm);
+  --ring-width-md: var(--border-width-md);
+  --ring-width-lg: var(--border-width-lg);
+  --default-ring-width: var(--default-border-width);
+  --default-outline-width: var(--default-border-width);
+
+  --font-heading: var(--font-teks);
+  --font-body: var(--font-teks);
+  --font-code: var(--font-kode);
+  --font-mono: var(--font-kode);
+
+  --background-color-canvas: var(--bg-canvas);
+  --background-color-surface-1: var(--bg-surface-1);
+  --background-color-surface-2: var(--bg-surface-2);
+  --background-color-layer-1: var(--bg-layer-1);
+  --background-color-layer-1-hover: var(--bg-layer-1-hover);
+  --background-color-layer-2: var(--bg-layer-2);
+  --background-color-layer-2-hover: var(--bg-layer-2-hover);
+  --background-color-layer-3: var(--bg-layer-3);
+  --background-color-layer-transparent: var(--bg-layer-transparent);
+  --background-color-layer-transparent-hover: var(--bg-layer-transparent-hover);
+  --background-color-accent-primary: var(--bg-accent-primary);
+  --background-color-accent-primary-hover: var(--bg-accent-primary-hover);
+  --background-color-accent-subtle: var(--bg-accent-subtle);
+  --background-color-success-primary: var(--bg-success-primary);
+  --background-color-success-subtle: var(--bg-success-subtle);
+  --background-color-warning-primary: var(--bg-warning-primary);
+  --background-color-warning-subtle: var(--bg-warning-subtle);
+  --background-color-danger-primary: var(--bg-danger-primary);
+  --background-color-danger-subtle: var(--bg-danger-subtle);
+  --background-color-backdrop: var(--bg-backdrop);
+  --background-color-inverse: var(--bg-inverse);
+
+  --border-color-subtle: var(--border-subtle);
+  --border-color-subtle-1: var(--border-subtle-1);
+  --border-color-strong: var(--border-strong);
+  --border-color-strong-1: var(--border-strong-1);
+  --border-color-accent-strong: var(--border-accent-strong);
+  --border-color-accent-subtle: var(--border-accent-subtle);
+  --border-color-success-strong: var(--border-success-strong);
+  --border-color-warning-strong: var(--border-warning-strong);
+  --border-color-danger-strong: var(--border-danger-strong);
+
+  --outline-color-subtle: var(--border-color-subtle);
+  --outline-color-strong: var(--border-color-strong);
+  --outline-color-accent-strong: var(--border-color-accent-strong);
+  --outline-color-danger-strong: var(--border-color-danger-strong);
+
+  --ring-color-subtle: var(--border-color-subtle);
+  --ring-color-strong: var(--border-color-strong);
+  --ring-color-accent-strong: var(--border-color-accent-strong);
+  --ring-color-danger-strong: var(--border-color-danger-strong);
+
+  --text-color-primary: var(--txt-primary);
+  --text-color-secondary: var(--txt-secondary);
+  --text-color-tertiary: var(--txt-tertiary);
+  --text-color-placeholder: var(--txt-placeholder);
+  --text-color-disabled: var(--txt-disabled);
+  --text-color-accent-primary: var(--txt-accent-primary);
+  --text-color-on-color: var(--txt-on-color);
+  --text-color-inverse: var(--txt-inverse);
+  --text-color-success-primary: var(--txt-success-primary);
+  --text-color-warning-primary: var(--txt-warning-primary);
+  --text-color-danger-primary: var(--txt-danger-primary);
+
+  --stroke-primary: var(--text-color-primary);
+  --stroke-secondary: var(--text-color-secondary);
+  --stroke-tertiary: var(--text-color-tertiary);
+  --fill-primary: var(--text-color-primary);
+  --fill-secondary: var(--text-color-secondary);
+  --fill-tertiary: var(--text-color-tertiary);
+}
