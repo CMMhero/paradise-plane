@@ -51,8 +51,12 @@ function sync(ref, sumber = plaza) {
   });
 }
 
-const baca = (path) => readFileSync(join(space, "packages/plaza-ui", path), "utf8");
-const sisaSementara = () => readdirSync(join(space, "packages")).filter((nama) => nama.startsWith(".plaza-ui"));
+const baca = (path, paket = "plaza-ui") => readFileSync(join(space, "packages", paket, path), "utf8");
+const ada = (path) => existsSync(join(space, "packages", path));
+const sisaSementara = () => readdirSync(join(space, "packages")).filter((nama) => nama.startsWith(".plaza-sync"));
+
+const manifes = (name, dependencies) =>
+  `${JSON.stringify({ name, scripts: { test: "vp test" }, dependencies, devDependencies: { "vite-plus": "catalog:" } })}\n`;
 
 before(() => {
   for (const repo of [plaza, space]) {
@@ -61,9 +65,17 @@ before(() => {
   }
   tulis(plaza, "README.md", "plaza\n");
   shas.tanpaPaket = commit(plaza, "no package yet");
-  tulis(plaza, "packages/plaza-ui/package.json", '{"name":"@paradise/plaza-ui"}\n');
+  tulis(plaza, "packages/plaza-ui/package.json", manifes("@plaza/ui", { "@plaza/contracts": "workspace:*" }));
+  tulis(plaza, "packages/plaza-ui/tsconfig.json", "{}\n");
   tulis(plaza, "packages/plaza-ui/src/index.ts", "export const v = 1;\n");
   tulis(plaza, "packages/plaza-ui/src/lama.ts", "export {};\n");
+  shas.tanpaContracts = commit(plaza, "plaza-ui without contracts");
+  tulis(plaza, "packages/plaza-ui/vite.config.ts", "export default {};\n");
+  tulis(plaza, "packages/plaza-ui/scripts/space-dialect.ts", "script\n");
+  tulis(plaza, "packages/contracts/package.json", manifes("@plaza/contracts", { zod: "^4.6.7" }));
+  tulis(plaza, "packages/contracts/tsconfig.json", "{}\n");
+  tulis(plaza, "packages/contracts/src/index.ts", "export const kontrak = 1;\n");
+  tulis(plaza, "packages/contracts/tests/index.test.ts", "test\n");
   tulis(plaza, "apps/server/index.ts", "server\n");
   shas.v1 = commit(plaza, "plaza-ui v1");
   git(plaza, "tag", "v1");
@@ -71,7 +83,7 @@ before(() => {
   rmSync(join(plaza, "packages/plaza-ui/src/lama.ts"));
   shas.v2 = commit(plaza, "plaza-ui v2");
   git(plaza, "checkout", "-q", "-b", "symlink");
-  symlinkSync("/etc/passwd", join(plaza, "packages/plaza-ui/src/passwd"));
+  symlinkSync("/etc/passwd", join(plaza, "packages/contracts/src/passwd"));
   commit(plaza, "symlink out of the package");
   git(plaza, "checkout", "-q", "main");
 
@@ -96,8 +108,16 @@ test("a ref starting with a dash is refused before git sees it", () => {
 test("missing package folder fails clearly and changes nothing", () => {
   const r = sync(shas.tanpaPaket);
   assert.equal(r.status, 1);
-  assert.match(r.stderr, /has no packages\/plaza-ui/);
-  assert.equal(existsSync(join(space, "packages/plaza-ui")), false);
+  assert.match(r.stderr, /has no packages\/plaza-ui\/package.json/);
+  assert.equal(ada("plaza-ui"), false);
+});
+
+test("missing contracts package fails clearly and changes nothing", () => {
+  const r = sync(shas.tanpaContracts);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /has no packages\/contracts\/package.json/);
+  assert.equal(ada("plaza-ui"), false);
+  assert.equal(ada("plaza-contracts"), false);
 });
 
 test("unknown ref fails clearly", () => {
@@ -106,12 +126,34 @@ test("unknown ref fails clearly", () => {
   assert.match(r.stderr, /Ref "does-not-exist" does not exist/);
 });
 
-test("a tag copies only the package and records its commit", () => {
+test("a tag copies only the listed package entries and records the commit in both", () => {
   const r = sync("v1");
   assert.equal(r.status, 0, r.stderr);
   assert.equal(baca("src/index.ts"), "export const v = 1;\n");
   assert.equal(baca("PLAZA_REF"), `${shas.v1}\n`);
+  assert.equal(baca("src/index.ts", "plaza-contracts"), "export const kontrak = 1;\n");
+  assert.equal(baca("PLAZA_REF", "plaza-contracts"), `${shas.v1}\n`);
   assert.equal(existsSync(join(space, "apps/server")), false);
+  for (const path of [
+    "plaza-ui/vite.config.ts",
+    "plaza-ui/scripts",
+    "plaza-contracts/tests",
+    "plaza-contracts/tsconfig.json",
+  ]) {
+    assert.equal(ada(path), false, `${path} is not copied`);
+  }
+  assert.equal(ada("plaza-ui/tsconfig.json"), true);
+});
+
+test("package.json keeps dependencies and loses devDependencies and scripts", () => {
+  assert.deepEqual(JSON.parse(baca("package.json")), {
+    name: "@plaza/ui",
+    dependencies: { "@plaza/contracts": "workspace:*" },
+  });
+  assert.deepEqual(JSON.parse(baca("package.json", "plaza-contracts")), {
+    name: "@plaza/contracts",
+    dependencies: { zod: "^4.6.7" },
+  });
 });
 
 test("a dirty target is refused and left as it was", () => {
@@ -138,12 +180,21 @@ test("a full SHA works and resyncing the same commit is a no-op", () => {
   assert.equal(git(space, "status", "--porcelain"), "");
 });
 
+test("a dirty contracts copy is refused too", () => {
+  tulis(space, "packages/plaza-contracts/src/local.ts", "edit\n");
+  const r = sync("v1");
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /packages\/plaza-contracts has uncommitted changes/);
+  assert.equal(baca("PLAZA_REF"), `${shas.v2}\n`);
+  rmSync(join(space, "packages/plaza-contracts/src/local.ts"));
+});
+
 test("symlinks in the source package are refused and the copy is left alone", () => {
   const r = sync("symlink");
   assert.equal(r.status, 1);
   assert.match(r.stderr, /symlinks or submodules/);
   assert.equal(baca("PLAZA_REF"), `${shas.v2}\n`);
-  assert.equal(existsSync(join(space, "packages/plaza-ui/src/passwd")), false);
+  assert.equal(ada("plaza-contracts/src/passwd"), false);
   assert.deepEqual(sisaSementara(), []);
   assert.equal(git(space, "status", "--porcelain"), "");
 });

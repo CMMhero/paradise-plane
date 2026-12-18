@@ -3,28 +3,35 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // See the LICENSE file for details.
 /**
- * Copy the Plaza UI package from the Plaza repo into this repo.
+ * Copy Plaza's UI package and its contracts package from the Plaza repo into
+ * this repo, as the Plaza README ("Getting the UI into Space") specifies.
  *
  * Usage:  pnpm plaza:sync <git ref>      (branch, tag or commit SHA)
- * Result: packages/plaza-ui replaced by the package at that commit, plus
- *         packages/plaza-ui/PLAZA_REF holding the full commit SHA.
+ * Result: each package in PAKET replaced by the listed entries at that commit,
+ *         `devDependencies` and `scripts` dropped from its package.json, and a
+ *         PLAZA_REF file holding the full commit SHA.
  *
- * Space builds the copy like any workspace package, so CI and Docker builds
+ * Space builds the copies like any workspace package, so CI and Docker builds
  * never need access to the Plaza repo. Only the developer running this does,
  * through their `gh` login. PLAZA_REPO overrides the source (a URL or a local
  * path), which is how the test in plaza-sync.test.mjs runs offline.
  *
- * Refuses to run when packages/plaza-ui has uncommitted or untracked changes,
+ * Refuses to run when a target folder has uncommitted or untracked changes,
  * so a sync never overwrites local edits. Commit or stash them first.
  */
 
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
 const REPO_BAWAAN = "https://github.com/CMMhero/paradise-plaza.git";
-const FOLDER = "packages/plaza-ui";
+// Plaza folder -> Space folder, and the entries copied from it.
+const PAKET = [
+  { dari: "packages/plaza-ui", ke: "packages/plaza-ui", isi: ["package.json", "tsconfig.json", "src"] },
+  { dari: "packages/contracts", ke: "packages/plaza-contracts", isi: ["package.json", "src"] },
+];
+const BUANG = ["devDependencies", "scripts"];
 
 class Gagal extends Error {}
 
@@ -66,32 +73,52 @@ function resolusi(repo, ref) {
   throw new Gagal(`Ref "${ref}" does not exist in the Plaza repo.`);
 }
 
-/** Copy next to the target first, then swap by rename, so a failed copy never leaves half a package. */
-function ganti(sumber, target) {
-  const induk = dirname(target);
-  mkdirSync(induk, { recursive: true });
-  const baru = mkdtempSync(join(induk, ".plaza-ui.sync-"));
-  const lama = `${baru}.old`;
+/**
+ * Swap every staged package in by rename. Copies are written next to their
+ * targets first, so a failed copy never leaves half a package, and a failed
+ * rename puts back whatever was already moved.
+ */
+function gantiSemua(pasangan) {
+  const langkah = [];
   try {
-    cpSync(sumber, baru, { recursive: true });
-    const adaLama = existsSync(target);
-    if (adaLama) renameSync(target, lama);
-    try {
-      renameSync(baru, target);
-    } catch (e) {
-      if (adaLama) renameSync(lama, target);
-      throw e;
+    for (const { sumber, target } of pasangan) {
+      mkdirSync(dirname(target), { recursive: true });
+      const baru = mkdtempSync(join(dirname(target), ".plaza-sync-"));
+      langkah.push({ target, baru, lama: `${baru}.old`, adaLama: existsSync(target), dipindah: false });
+      cpSync(sumber, baru, { recursive: true });
     }
+    for (const l of langkah) {
+      if (l.adaLama) renameSync(l.target, l.lama);
+      l.dipindah = true;
+      renameSync(l.baru, l.target);
+    }
+  } catch (e) {
+    for (const l of langkah.toReversed()) {
+      if (!l.dipindah) continue;
+      if (existsSync(l.target) && !existsSync(l.baru)) renameSync(l.target, l.baru);
+      if (l.adaLama) renameSync(l.lama, l.target);
+    }
+    throw e;
   } finally {
-    rmSync(baru, { recursive: true, force: true });
-    rmSync(lama, { recursive: true, force: true });
+    for (const l of langkah) {
+      rmSync(l.baru, { recursive: true, force: true });
+      rmSync(l.lama, { recursive: true, force: true });
+    }
+  }
+}
+
+function pastikanAda(repo, sha, ref, path) {
+  try {
+    git(["-C", repo, "cat-file", "-e", `${sha}:${path}`]);
+  } catch {
+    throw new Gagal(`The Plaza repo has no ${path} at ${ref} (${sha.slice(0, 12)}). Nothing was changed.`);
   }
 }
 
 function sinkron(ref, sumber, akar) {
-  const kotor = git(["-C", akar, "status", "--porcelain", "--untracked-files=all", "--", FOLDER]);
-  if (kotor) {
-    throw new Gagal(`${FOLDER} has uncommitted changes. Commit or stash them before syncing:\n${kotor}`);
+  for (const { ke } of PAKET) {
+    const kotor = git(["-C", akar, "status", "--porcelain", "--untracked-files=all", "--", ke]);
+    if (kotor) throw new Gagal(`${ke} has uncommitted changes. Commit or stash them before syncing:\n${kotor}`);
   }
 
   const kerja = mkdtempSync(join(tmpdir(), "plaza-sync-"));
@@ -99,27 +126,30 @@ function sinkron(ref, sumber, akar) {
     const repo = join(kerja, "plaza");
     klon(sumber, repo);
     const sha = resolusi(repo, ref);
-    try {
-      git(["-C", repo, "cat-file", "-e", `${sha}:${FOLDER}`]);
-    } catch {
-      throw new Gagal(`The Plaza repo has no ${FOLDER} at ${ref} (${sha.slice(0, 12)}). Nothing was changed.`);
-    }
+    const jalur = PAKET.flatMap(({ dari, isi }) => isi.map((nama) => `${dari}/${nama}`));
+    for (const path of jalur) pastikanAda(repo, sha, ref, path);
 
     // Symlinks could point outside the package; submodules would arrive empty.
-    const tautan = git(["-C", repo, "ls-tree", "-r", sha, "--", FOLDER])
+    const tautan = git(["-C", repo, "ls-tree", "-r", sha, "--", ...jalur])
       .split("\n")
       .filter((baris) => /^(120000|160000) /.test(baris));
     if (tautan.length > 0) {
       throw new Gagal(
-        `${FOLDER} at ${ref} contains symlinks or submodules. Nothing was changed:\n${tautan.join("\n")}`
+        `The packages at ${ref} contain symlinks or submodules. Nothing was changed:\n${tautan.join("\n")}`
       );
     }
 
     const salinan = join(kerja, "salinan");
     mkdirSync(salinan);
-    git(["-C", repo, `--work-tree=${salinan}`, "checkout", sha, "--", FOLDER]);
-    writeFileSync(join(salinan, FOLDER, "PLAZA_REF"), `${sha}\n`);
-    ganti(join(salinan, FOLDER), join(akar, FOLDER));
+    git(["-C", repo, `--work-tree=${salinan}`, "checkout", sha, "--", ...jalur]);
+    for (const { dari } of PAKET) {
+      const manifes = join(salinan, dari, "package.json");
+      const isi = JSON.parse(readFileSync(manifes, "utf8"));
+      for (const kunci of BUANG) delete isi[kunci];
+      writeFileSync(manifes, `${JSON.stringify(isi, null, 2)}\n`);
+      writeFileSync(join(salinan, dari, "PLAZA_REF"), `${sha}\n`);
+    }
+    gantiSemua(PAKET.map(({ dari, ke }) => ({ sumber: join(salinan, dari), target: join(akar, ke) })));
     return sha;
   } finally {
     rmSync(kerja, { recursive: true, force: true });
@@ -133,8 +163,9 @@ try {
   const akar = git(["rev-parse", "--show-toplevel"]);
   const sumber = process.env.PLAZA_REPO || REPO_BAWAAN;
   const sha = sinkron(ref, sumber, akar);
-  console.log(`${FOLDER} <- ${sumber} ${ref} (${sha})`);
-  console.log(`Next: pnpm install, check the diff, then commit ${FOLDER}.`);
+  const folder = PAKET.map(({ ke }) => ke).join(" and ");
+  console.log(`${folder} <- ${sumber} ${ref} (${sha})`);
+  console.log(`Next: pnpm install, check the diff, then commit ${folder}.`);
 } catch (e) {
   console.error(e instanceof Gagal ? e.message : e);
   process.exit(1);
