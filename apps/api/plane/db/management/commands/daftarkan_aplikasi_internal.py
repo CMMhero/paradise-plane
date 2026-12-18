@@ -24,6 +24,7 @@ pun, jadi tidak ada rahasia yang bocor lewat log deploy.
 """
 
 from django.core.management.base import BaseCommand
+from django.db import transaction
 
 from plane.authentication.oidc.registri import DataAplikasi, daftarkan
 from plane.db.models import AplikasiInternal
@@ -75,16 +76,18 @@ def pindahkan_uri_plaza(aplikasi: AplikasiInternal, simpan: bool) -> bool:
     berubah = False
     for kolom in ("redirect_uris", "post_logout_redirect_uris"):
         lama = getattr(app, kolom).split()
-        baru = [URI_PINDAH.get(uri, uri) for uri in lama]
+        baru = list(dict.fromkeys(URI_PINDAH.get(uri, uri) for uri in lama))
         if baru != lama:
             setattr(app, kolom, " ".join(baru))
             berubah = True
     base_berubah = aplikasi.base_url.rstrip("/") == PLAZA_LAMA
-    if simpan and berubah:
-        app.save(update_fields=["redirect_uris", "post_logout_redirect_uris"])
-    if simpan and base_berubah:
-        aplikasi.base_url = PLAZA_BARU
-        aplikasi.save(update_fields=["base_url"])
+    if simpan and (berubah or base_berubah):
+        with transaction.atomic():
+            if berubah:
+                app.save(update_fields=["redirect_uris", "post_logout_redirect_uris"])
+            if base_berubah:
+                aplikasi.base_url = PLAZA_BARU
+                aplikasi.save(update_fields=["base_url"])
     return berubah or base_berubah
 
 

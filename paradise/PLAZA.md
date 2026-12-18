@@ -102,8 +102,11 @@ The proxy (`apps/proxy/Caddyfile.ce`) sends `/plaza`, `/plaza/*` and
 (Plaza runs with `BASE_PATH=/plaza`). WebSockets (`/plaza/ws`) and long
 streams such as the radio pass through without buffering. The proxy drops
 the `Cookie` header on the way to Plaza and `Set-Cookie` on the way back, so
-Plaza never sees the Space session cookie and can't set cookies on the Space
-domain. Plaza authenticates with the Bearer token only. While
+the Plaza server never receives the Space session cookie and can't set cookies
+on the Space domain. Plaza authenticates with the Bearer token only. This is
+server-side isolation only: Plaza's browser code runs on Space's origin, so a
+script bug in Plaza is a script bug in Space. Review Plaza UI changes with the
+same care as Space's own. While
 `PLAZA_UPSTREAM` is empty, which is the default, those paths answer 404 and
 the rest of Space is unaffected.
 

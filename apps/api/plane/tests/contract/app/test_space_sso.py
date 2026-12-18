@@ -628,6 +628,24 @@ def test_benih_memindahkan_uri_plaza_lama():
     assert plaza.application.redirect_uris == f"{baru}/api/auth/callback https://dev.test/plaza/callback"
 
 
+
+@pytest.mark.django_db
+def test_benih_tidak_menggandakan_uri_plaza():
+    lama = "https://plaza.paradiseperkasa.com"
+    baru = "https://space.paradiseperkasa.com/plaza"
+    plaza, _ = daftarkan(
+        DataAplikasi(
+            slug="plaza",
+            nama="Paradise Plaza",
+            base_url=lama,
+            redirect_uris=(f"{lama}/api/auth/callback", f"{baru}/api/auth/callback"),
+            post_logout_redirect_uris=(f"{lama}/",),
+        )
+    )
+    call_command("daftarkan_aplikasi_internal")
+    plaza.application.refresh_from_db()
+    assert plaza.application.redirect_uris == f"{baru}/api/auth/callback"
+
 @pytest.mark.django_db
 def test_benih_aplikasi_mati_dan_idempoten():
     call_command("daftarkan_aplikasi_internal")
