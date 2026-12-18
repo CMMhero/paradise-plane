@@ -12,7 +12,8 @@ from datetime import date, datetime, timezone as dt_timezone
 from uuid import UUID, uuid4
 
 import pytest
-from rest_framework.test import APIClient
+from django.utils import timezone
+from rest_framework.test import APIClient, APIRequestFactory, force_authenticate
 
 from plane.db.models import (
     Departemen,
@@ -34,7 +35,8 @@ from plane.db.models import (
     User,
     WorkspaceMember,
 )
-from plane.license.models import InstanceConfiguration
+from plane.license.api.views.configuration import InstanceConfigurationEndpoint
+from plane.license.models import Instance, InstanceAdmin, InstanceConfiguration
 from plane.license.utils.encryption import encrypt_data
 from plane.plaza import autentikasi
 from plane.plaza.autentikasi import tanda_tangan
@@ -245,6 +247,32 @@ class TestSakelar:
     def test_mati_404_tanpa_header(self, plaza):
         _setel(PLAZA_ENABLED="0")
         assert APIClient().get(f"{BASE}/users/").status_code == 404
+
+
+@pytest.mark.django_db
+class TestGodMode:
+    def test_kartu_plaza_menyimpan_dan_menghidupkan(self, settings, create_user):
+        settings.CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache", "LOCATION": "gm"}}
+        instance = Instance.objects.create(
+            instance_name="uji",
+            instance_id=f"uji-plaza-{uuid4().hex[:8]}",
+            current_version="uji",
+            last_checked_at=timezone.now(),
+        )
+        InstanceAdmin.objects.create(instance=instance, user=create_user, role=20)
+        assert _kirim("GET", f"{BASE}/holidays/").status_code == 404
+
+        request = APIRequestFactory().patch(
+            "/api/instances/configurations/",
+            {"PLAZA_ENABLED": "1", "PLAZA_KEY_ID": KEY_ID, "PLAZA_SECRET": RAHASIA, "PLAZA_BASE_URL": "https://p.test"},
+            format="json",
+        )
+        force_authenticate(request, user=create_user)
+        assert InstanceConfigurationEndpoint.as_view()(request).status_code == 200
+
+        tersimpan = InstanceConfiguration.objects.get(key="PLAZA_SECRET")
+        assert tersimpan.is_encrypted and tersimpan.value != RAHASIA
+        assert _kirim("GET", f"{BASE}/holidays/").status_code == 200
 
 
 @pytest.mark.django_db

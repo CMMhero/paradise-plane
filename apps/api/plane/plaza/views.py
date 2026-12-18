@@ -12,7 +12,7 @@ sebelum tanda tangan diperiksa.
 """
 
 # Python imports
-from datetime import timezone as dt_timezone
+from datetime import datetime, timezone as dt_timezone
 from uuid import UUID
 
 # Django imports
@@ -49,6 +49,9 @@ BATAS_TUGAS_TERBUKA = 200
 
 
 def _iso(nilai):
+    """Tanggal apa adanya; waktu selalu dalam UTC, apa pun zona aktif request ini."""
+    if isinstance(nilai, datetime):
+        nilai = nilai.astimezone(dt_timezone.utc)
     return nilai.isoformat() if nilai else None
 
 
