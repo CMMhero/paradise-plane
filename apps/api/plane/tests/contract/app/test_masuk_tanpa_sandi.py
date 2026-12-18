@@ -308,7 +308,7 @@ class TestPasskey:
         assert r.json()["error_message"] == "PASSKEY_NOT_RECOGNIZED"
         assert r.json()["credential_id"] == perangkat.id
         assert _subjek()[-1] == "A sign-in method was removed from your Space Paradise Perkasa account"
-        assert "“Chrome on Windows”" not in mail.outbox[-1].body and "“Laptop kantor”" in mail.outbox[-1].body
+        assert '"Chrome on Windows"' not in mail.outbox[-1].body and '"Laptop kantor"' in mail.outbox[-1].body
 
     def test_passkey_dimatikan_god_mode(self, budi, instance):
         perangkat, _ = _daftar_passkey(_masuk_terverifikasi(budi))
@@ -725,4 +725,4 @@ class TestEmailPemberitahuan:
         assert "semua passkey dan aplikasi autentikator" in polos
         subjek, _, polos = susun(budi, "ditambah", ["passkey"], nama="Windows Hello")
         assert subjek == "Cara masuk baru di akun Space Paradise Perkasa Anda"
-        assert "Passkey “Windows Hello” ditambahkan ke akun Anda" in polos
+        assert 'Passkey "Windows Hello" ditambahkan ke akun Anda' in polos

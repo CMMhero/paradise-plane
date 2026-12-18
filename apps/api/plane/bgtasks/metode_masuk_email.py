@@ -28,14 +28,13 @@ LABEL_TENGAH = {
     "recovery": {"id": "kode pemulihan", "en": "the recovery codes"},
 }
 _DAN = {"id": " dan ", "en": " and "}
-PERISTIWA = ("ditambah", "dihapus", "direset", "pemulihan_dipakai")
 
 
 def _metode(peristiwa: str, kunci: list[str], nama: str, bahasa: str) -> str:
     if peristiwa == "direset":
         return _DAN[bahasa].join(LABEL_TENGAH[k][bahasa] for k in kunci if k in LABEL_TENGAH)
     label = LABEL[kunci[0]][bahasa]
-    return f"{label} “{nama}”" if nama else label
+    return f'{label} "{nama}"' if nama else label
 
 
 def susun(user, peristiwa: str, kunci: list[str], nama: str = "", sisa: int = 0):

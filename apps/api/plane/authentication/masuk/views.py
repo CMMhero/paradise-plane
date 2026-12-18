@@ -48,6 +48,11 @@ class _LajuIp(SimpleRateThrottle):
         return self.cache_format % {"scope": self.scope, "ident": self.get_ident(request)}
 
 
+# Saran passkey di kolom email meminta tantangan di setiap layar masuk yang terbuka,
+# dan satu kantor keluar lewat satu alamat. Tantangan hanya entri cache 5 menit.
+LAJU_PASSKEY = "300/minute"
+
+
 def _laju(request, scope: str, rate: str) -> bool:
     return _LajuIp(scope, rate).allow_request(request, None)
 
@@ -82,7 +87,7 @@ def _sudah_masuk_sebagai(request, user) -> bool:
 
 class PasskeyMulaiEndpoint(View):
     def post(self, request):
-        if not _laju(request, "masuk_passkey", "60/minute"):
+        if not _laju(request, "masuk_passkey", LAJU_PASSKEY):
             return galat("RATE_LIMIT_EXCEEDED", 429)
         s = metode.status()
         if not s["aktif"][metode.KUNCI_SANDI.kunci]:
@@ -92,7 +97,7 @@ class PasskeyMulaiEndpoint(View):
 
 class PasskeySelesaiEndpoint(View):
     def post(self, request):
-        if not _laju(request, "masuk_passkey", "60/minute"):
+        if not _laju(request, "masuk_passkey", LAJU_PASSKEY):
             return galat("RATE_LIMIT_EXCEEDED", 429)
         s = metode.status()
         if not s["aktif"][metode.KUNCI_SANDI.kunci]:
