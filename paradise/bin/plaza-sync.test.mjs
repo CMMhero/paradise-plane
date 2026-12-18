@@ -149,6 +149,8 @@ test("package.json keeps dependencies and loses devDependencies and scripts", ()
   assert.deepEqual(JSON.parse(baca("package.json")), {
     name: "@plaza/ui",
     dependencies: { "@plaza/contracts": "workspace:*" },
+    // Space's own type packages replace Plaza's devDependencies.
+    devDependencies: { "@types/node": "catalog:", "@types/react": "catalog:", "@types/react-dom": "catalog:" },
   });
   assert.deepEqual(JSON.parse(baca("package.json", "plaza-contracts")), {
     name: "@plaza/contracts",

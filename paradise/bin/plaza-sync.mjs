@@ -8,8 +8,9 @@
  *
  * Usage:  pnpm plaza:sync <git ref>      (branch, tag or commit SHA)
  * Result: each package in PAKET replaced by the listed entries at that commit,
- *         `devDependencies` and `scripts` dropped from its package.json, and a
- *         PLAZA_REF file holding the full commit SHA.
+ *         `devDependencies` and `scripts` dropped from its package.json (then
+ *         Space's own entries from TAMBAH added), and a PLAZA_REF file holding
+ *         the full commit SHA.
  *
  * Space builds the copies like any workspace package, so CI and Docker builds
  * never need access to the Plaza repo. Only the developer running this does,
@@ -32,6 +33,14 @@ const PAKET = [
   { dari: "packages/contracts", ke: "packages/plaza-contracts", isi: ["package.json", "src"] },
 ];
 const BUANG = ["devDependencies", "scripts"];
+// Space's own additions, written after BUANG so they survive every sync. Space
+// type-checks the UI source from apps/web, and the copy needs React's types
+// next to it: TypeScript looks for @types/react from the file, not from apps/web.
+const TAMBAH = {
+  "packages/plaza-ui": {
+    devDependencies: { "@types/node": "catalog:", "@types/react": "catalog:", "@types/react-dom": "catalog:" },
+  },
+};
 
 class Gagal extends Error {}
 
@@ -142,10 +151,11 @@ function sinkron(ref, sumber, akar) {
     const salinan = join(kerja, "salinan");
     mkdirSync(salinan);
     git(["-C", repo, `--work-tree=${salinan}`, "checkout", sha, "--", ...jalur]);
-    for (const { dari } of PAKET) {
+    for (const { dari, ke } of PAKET) {
       const manifes = join(salinan, dari, "package.json");
       const isi = JSON.parse(readFileSync(manifes, "utf8"));
       for (const kunci of BUANG) delete isi[kunci];
+      Object.assign(isi, TAMBAH[ke]);
       writeFileSync(manifes, `${JSON.stringify(isi, null, 2)}\n`);
       writeFileSync(join(salinan, dari, "PLAZA_REF"), `${sha}\n`);
     }
