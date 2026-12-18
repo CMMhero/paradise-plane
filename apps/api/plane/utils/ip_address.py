@@ -196,10 +196,54 @@ def validate_url(url, allowed_ips=None, allowed_hosts=None):
     resolve_and_validate(hostname, allowed_ips=allowed_ips)
 
 
+def _alamat(teks) -> str:
+    """Alamat IP yang sah dari satu nilai header, atau ""."""
+    calon = str(teks or "").strip()
+    try:
+        return str(ipaddress.ip_address(calon))
+    except ValueError:
+        return ""
+
+
+# Jaringan internal tempat Caddy (jaringan Docker) atau server pengembangan berada.
+# Tertulis eksplisit: `is_private` bawaan Python juga mencakup rentang dokumentasi
+# dan lainnya, yang bisa jadi alamat klien sungguhan.
+_JARINGAN_PROXY = [
+    ipaddress.ip_network(cidr)
+    for cidr in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "127.0.0.0/8", "::1/128", "fc00::/7")
+]
+
+
+def _peer_proxy(alamat: str) -> bool:
+    """Peer langsung yang berada di jaringan internal: Caddy di jaringan Docker,
+    atau localhost saat pengembangan. Hanya darinya header alamat dipercaya."""
+    try:
+        ip = ipaddress.ip_address(alamat)
+    except ValueError:
+        return False
+    return any(ip.version == net.version and ip in net for net in _JARINGAN_PROXY)
+
+
 def get_client_ip(request):
-    x_forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR")
-    if x_forwarded_for:
-        ip = x_forwarded_for.split(",")[0]
-    else:
-        ip = request.META.get("REMOTE_ADDR")
-    return ip
+    """Alamat klien seperti yang dilihat Caddy, bukan seperti yang diakui klien.
+
+    Paradise: Caddy menimpa `X-Real-IP` dengan `{client_ip}` di setiap permintaan
+    (apps/proxy/Caddyfile.ce) dan, tanpa `trusted_proxies`, mengganti
+    `X-Forwarded-For` dengan alamat peer-nya. Jadi header hanya dibaca kalau peer
+    langsung Django adalah jaringan internal, dan yang dipakai `X-Real-IP`, lalu
+    hop paling kanan `X-Forwarded-For` (yang ditambahkan Caddy), tidak pernah
+    hop paling kiri yang ditulis klien. Permintaan yang langsung datang dari
+    alamat publik memakai alamat itu sendiri.
+    """
+    peer = request.META.get("REMOTE_ADDR") or ""
+    if not _peer_proxy(peer):
+        return peer
+    nyata = _alamat(request.META.get("HTTP_X_REAL_IP"))
+    if nyata:
+        return nyata
+    diteruskan = request.META.get("HTTP_X_FORWARDED_FOR")
+    if diteruskan:
+        terakhir = _alamat(diteruskan.split(",")[-1])
+        if terakhir:
+            return terakhir
+    return peer

@@ -138,6 +138,8 @@ if ENABLE_CONTROL_PLANE:
 
 # Middlewares
 MIDDLEWARE = [
+    # Paradise: alamat klien dari Caddy, sebelum apa pun membacanya (throttle, audit, login).
+    "plane.middleware.alamat_klien.AlamatKlienMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
