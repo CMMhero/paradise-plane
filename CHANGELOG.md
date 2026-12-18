@@ -67,6 +67,13 @@ Version to be assigned at release. Guide: `paradise/MASUK.md`.
   shows an error instead of waiting forever. Passwords and email codes work
   over the IP as before. The local dev compose binds the api to `127.0.0.1`,
   and `Caddyfile.saas` gets the same client-address rule as `Caddyfile.ce`.
+- **Email, API tokens and deactivation need fresh proof.** Changing the
+  account email, creating an API token and deactivating your own account now
+  need proof in the last 10 minutes, like adding a passkey. Before this, a
+  computer signed in by QR could move the email to another mailbox and take the
+  account. The web app asks "Confirm it's you" and carries on. API tokens can't
+  be hidden from the list through `is_service` anymore, self-deactivation runs
+  in one transaction, and sign-in keeps filling a blank display name.
 
 ---
 

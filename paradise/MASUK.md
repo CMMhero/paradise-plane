@@ -132,7 +132,9 @@ A computer signed in by QR has not proved anything itself. Its session is not
 authenticator, before approving another computer's QR, and before setting a
 first password (one it would otherwise set without knowing an old one). A
 password set that way could sign in elsewhere as fresh proof, so it counts as a
-new sign-in method. One approval can't be chained into more.
+new sign-in method. Changing the account email, creating an API token and
+deactivating the account need the same confirmation (see "Confirm it's you"
+below). One approval can't be chained into more.
 
 An approval dies if, before the computer redeems it, God Mode resets that
 member's sign-in methods, deactivates or deletes the account, or switches QR
@@ -185,6 +187,24 @@ authenticator code, the password, or an email code, whichever the person has
 and God Mode has switched on. Every sign-in counts as fresh proof except a QR
 sign-in. The owner gets an email whenever a method is added or removed.
 
+The same 10-minute proof guards the other things that decide who can get into
+the account, for every session, not only QR ones:
+
+| Action                                                                       | Why it's gated                                                                 |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| Change email (`POST users/me/email/generate-code/`, `PATCH users/me/email/`) | The email receives sign-in codes and password resets. Moving it is a takeover. |
+| Create an API token (`POST users/api-tokens/`)                               | A token works without any session and outlives a God Mode reset.               |
+| Deactivate your own account (`DELETE users/me/`)                             | Irreversible for the member, and it removes their sign-in methods.             |
+
+Checked and left open: renaming or deleting an API token (label only;
+`is_service` is now read-only so a token can't be hidden from the list),
+unlinking an OAuth account (`DELETE users/me/accounts/<id>/` only removes
+access), profile and user `PATCH` (email, password and `is_active` are
+read-only there), and accepting workspace invitations (membership, not sign-in).
+Space has no per-user sessions list. The web app opens "Confirm it's you" when
+any of these answers `VERIFICATION_REQUIRED`, then retries
+(`components/account/masuk/konfirmasi-ulang.tsx`).
+
 Setting a password follows the same rule from the other side. Changing it with
 the old password counts as fresh proof. Setting the first one (email-code and
 OAuth accounts have none) proves nothing, so the session keeps whatever
@@ -214,7 +234,8 @@ then saves the password.
   records it.
 - Deactivating or deleting a member (Members, or ending sessions with
   "deactivate") also removes their passkeys, authenticator and recovery codes.
-  So does a member deactivating their own account in Settings.
+  So does a member deactivating their own account in Settings, which runs in
+  one transaction.
   Restoring the account later doesn't bring them back; the member sets them up
   again.
 
