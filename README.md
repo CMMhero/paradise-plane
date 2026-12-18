@@ -58,7 +58,9 @@ Bearer token. Plaza reads Space through a signed internal API
 comes in as `packages/plaza-ui` and `packages/plaza-contracts`, copied with
 `pnpm plaza:sync <ref>`. The key
 is in God Mode > Integrations > Paradise Plaza. Setup and the exact formats
-are in `paradise/PLAZA.md`.
+are in `paradise/PLAZA.md`. Staff open Plaza from the Plaza group in the
+sidebar; it renders at `/<workspace>/plaza/` inside Space's own layout, and
+the group is hidden while Plaza is not set up.
 
 **Time tracking.** People log hours directly on the work item. Everyone can
 delete only their own entries, and project admins can see all of them.

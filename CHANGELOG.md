@@ -91,6 +91,17 @@ Date format: YYYY-MM-DD. Commit references point to this repository.
   `docker compose -f docker-compose.yml -f docker-compose.ghcr.yml up -d --no-deps proxy`.
   Plaza's own env needs `SPACE_PLAZA_PATH=/paradise/plaza`
   (`paradise/PLAZA.md`, steps 4 and 5).
+- **Plaza in the sidebar.** Plaza opens inside Space at
+  `/<workspace>/plaza/`, with Space's header, sidebar and theme around it.
+  The sidebar has a Plaza group under Workspace with every Plaza area (Home,
+  Arena, XP, Leaderboard, Games, Focus, Notes, Pesan Bareng, Lobby, Radio,
+  Standby, Profile). It starts folded and opens by itself on a Plaza page.
+  Plaza's code loads only when someone opens one of its pages. The group is
+  hidden when Plaza is not set up (the token endpoint answers 404) or is off
+  for that person, and the page shows why instead. A token is reused until
+  about a minute before it expires. Space carries Plaza at commit `074f4cb`
+  (`packages/plaza-ui/PLAZA_REF`). Operator step: none; with Plaza not set up
+  nobody sees a change.
 
 ---
 

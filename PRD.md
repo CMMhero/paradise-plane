@@ -91,6 +91,17 @@ places they hold.
   Plaza app's role assignment in God Mode; unknown roles become `member` and
   `none` is refused. The endpoint is 404 while the Plaza integration is off,
   never cached, and limited to 30 tokens a minute per account.
+- Plaza is part of Space's UI, not a separate app. Space web mounts
+  `PlazaApp` from `@plaza/ui` on `/:workspaceSlug/plaza/*`, lazy-loaded, inside
+  Space's own header and content area. The sidebar shows a foldable Plaza
+  group built from `plazaNav`, because Plaza pages have no navigation of their
+  own. One token source per tab (`apps/web/core/lib/plaza-token.ts`) reuses a
+  token until 60 seconds before it expires, measured on the server's
+  `iat`/`exp` so a wrong browser clock cannot cause a token per request, and
+  shares one request between callers. When the token endpoint answers 404 or
+  403 `no_access`/`inactive_member`, the sidebar group is hidden and the page
+  shows an empty state that says why; any other failure keeps the group and
+  offers a retry.
 
 ## Requirements added in 2.24.0
 

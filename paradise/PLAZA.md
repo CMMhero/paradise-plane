@@ -253,8 +253,75 @@ the old copies back, so a failed run never leaves half a package. Then run
 `pnpm install`, read the diff and commit both folders. Fix things in the Plaza
 repo rather than in the copies, because the next sync overwrites them.
 
+After dropping those, it adds Space's own `devDependencies` to the UI copy:
+`@types/node`, `@types/react` and `@types/react-dom` from Space's catalog.
+TypeScript looks for React's types next to the file that imports React, so
+without them every Plaza file fails `check:types` in `apps/web`. The list is
+`TAMBAH` in the script.
+
 `PLAZA_REPO` overrides the source (a URL or a local path). Its test runs
 against throwaway local repos: `node --test paradise/bin/plaza-sync.test.mjs`.
+
+### Updating Plaza
+
+1. `pnpm plaza:sync <ref>` (a Plaza branch, tag or commit SHA).
+2. `pnpm install`. Plaza's dependencies use plain version ranges, so new ones
+   resolve without touching Space's catalog. React, React DOM and React Router
+   are peer dependencies and resolve to Space's own copies; check that
+   `pnpm-lock.yaml` shows `packages/plaza-ui` on `react@18.3.1` and no second
+   React.
+3. `pnpm --filter web check:types`. A new Plaza area whose Lucide icon Space
+   has not mapped fails here, in
+   `apps/web/core/components/plaza/plaza-nav-icon.tsx`. Map it, and add
+   `plaza.nav.<key>` to `paradise.json` in every locale (`pnpm --filter
+   @plane/i18n check:sync`). Until then the sidebar shows Plaza's English label.
+4. `pnpm --filter web build`, then commit `packages/plaza-ui`,
+   `packages/plaza-contracts` and the lockfile together, as
+   `chore(plaza): sync Plaza UI to <short sha>`.
+
+## Plaza in Space's UI
+
+Plaza has no app of its own for staff. Space web shows it:
+
+- **Route.** `/:workspaceSlug/plaza/*` (`apps/web/app/routes/core.ts`, files in
+  `app/(all)/[workspaceSlug]/(projects)/plaza/`). The layout is Space's
+  header (breadcrumb Plaza, then the current area) and content area. The page
+  lazy-loads `PlazaApp` from `@plaza/ui`, so Plaza's code and its
+  dependencies (Radix, TanStack Query, its own Lucide) sit in their own chunk
+  and Space's first load does not grow. `PlazaApp` renders its own nested
+  routes under the splat with `basePath` `/<workspace>/plaza`.
+- **Token.** `getToken` comes from `apps/web/core/lib/plaza-token.ts` through
+  `apps/web/core/hooks/use-plaza.ts`. It calls `GET /api/plaza/token/` with
+  Space's `APIService` (session cookie, same origin), keeps the token until 60
+  seconds before it expires, and fetches a new one on `forceRefresh` (Plaza
+  asks after a 401). The lifetime is read from the token's `iat` and `exp`,
+  both server time, so a browser clock that is off does not cause a token per
+  request. Concurrent callers share one request. Tests:
+  `apps/web/tests/plaza-token.test.ts`.
+- **Sidebar.** A Plaza group under the Workspace group lists every area in
+  `plazaNav`, with Space's own Lucide icons and `plaza.nav.<key>` labels. It
+  is folded by default and opens by itself on a Plaza page. Plaza pages have
+  no navigation of their own, so the areas have to be listed here; a single
+  "Plaza" link would leave the other areas unreachable.
+- **When Plaza is off.** The first token request decides. 404 (Plaza not set
+  up in God Mode) or 403 `no_access`/`inactive_member` hides the sidebar group,
+  and the route shows an empty state saying why. Any other failure (503, 429,
+  network) keeps the group, and the page offers a retry.
+- **Theme.** Plaza writes Space's Tailwind classes and reads Space's colour
+  variables, so it follows the theme on its own. Space also passes
+  `theme="dark"` or `"light"` from its resolved theme, and nothing for a
+  custom theme. Space's Tailwind `@source` already covers `packages/**`,
+  which includes `packages/plaza-ui/src`.
+- **The area list.** The sidebar and the header import `plazaNav` from
+  `@plaza/ui/nav`, a Vite alias (`apps/web/vite.config.ts`) for
+  `packages/plaza-ui/src/data/nav.ts`, typed by
+  `apps/web/app/types/plaza-ui-nav.d.ts`. Importing
+  it from `@plaza/ui` put all of Plaza (about 450 KB) in the sidebar's chunk,
+  which every workspace page loads. If Plaza moves that file, the build fails
+  until the alias follows it.
+- **TypeScript.** Plaza's contracts import with `.ts` extensions, so
+  `apps/web/tsconfig.json` sets `allowImportingTsExtensions` (it is `noEmit`
+  already).
 
 ## The internal API (Contract 2)
 
@@ -577,6 +644,12 @@ holidays, so Plaza keeps its own list.
 - `apps/api/plane/plaza/token.py`: `GET /api/plaza/token/` (Contract 4).
 - `apps/proxy/Caddyfile.ce`: the `/plaza/*` and `/@*` routes.
 - `paradise/bin/plaza-sync.mjs`: `pnpm plaza:sync`.
+- `packages/plaza-ui`, `packages/plaza-contracts`: the copied Plaza UI. Never
+  edit them here; change Plaza and sync.
+- `apps/web/app/(all)/[workspaceSlug]/(projects)/plaza/`: the route.
+- `apps/web/core/lib/plaza-token.ts`, `apps/web/core/hooks/use-plaza.ts`:
+  the token cache and the availability check.
+- `apps/web/core/components/workspace/sidebar/plaza-menu.tsx`: the sidebar group.
 - `apps/admin/app/(all)/(dashboard)/plaza/`: the God Mode card.
 - Settings keys: `PLAZA_ENABLED`, `PLAZA_KEY_ID`, `PLAZA_SECRET` (encrypted),
   `PLAZA_BASE_URL`. The env variables of the same names only seed them the
