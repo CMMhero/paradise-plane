@@ -13,9 +13,11 @@ Date format: YYYY-MM-DD. Commit references point to this repository.
 - **2.24.0 to 2.25.0, minor.** A new Fill with AI action, the old "AI" and
   "I'm feeling lucky" buttons removed with their endpoints, a new division
   field with migration `0198`, a change to how God Mode saves names, and
-  seven new appearance settings with migration `0199`. Operator step: none.
+  seven new appearance settings with migration `0199`. Operator step: none
+  for the release itself; the Plaza steps below wait until Plaza goes live.
   Both migrations run with the normal deploy: `0198` only fills empty values,
-  `0199` only marks Workspace menus as shown.
+  `0199` only marks Workspace menus as shown. The Caddyfile changes, so this
+  deploy recreates the proxy (about a second of refused connections).
 - **Fill with AI.** The new work item dialog has a Fill with AI chip at the
   end of the properties row. It reads the title and description and fills only
   the fields you left empty: priority, labels, modules, estimate, dates and a
@@ -72,6 +74,19 @@ Date format: YYYY-MM-DD. Commit references point to this repository.
   `Issue.completed_by`, who moved a work item to Done (for approved items the
   staff member who submitted it). Items finished before the migration keep it
   empty.
+- **Plaza inside Space.** Plaza is used at `space.paradiseperkasa.com/plaza/`,
+  not on a subdomain of its own. Space web gets a 10-minute sign-in token from
+  the new `GET /api/plaza/token/`, signed with the existing OIDC key so Plaza
+  checks it against the JWKS Space already publishes. It carries the person's
+  Plaza role from God Mode and marks "View as" sessions so Plaza can stay
+  read-only for them. The proxy forwards `/plaza/*` and `/@<handle>` to the
+  Plaza server and answers 404 there until `PLAZA_UPSTREAM` is set.
+  `pnpm plaza:sync <ref>` copies the Plaza UI package into
+  `packages/plaza-ui`. The Plaza app registration and the webhook URL moved to
+  the `/plaza/` path. When Plaza goes live, the operator sets
+  `PLAZA_UPSTREAM` in `.env` and recreates the proxy once with
+  `docker compose -f docker-compose.yml -f docker-compose.ghcr.yml up -d --no-deps proxy`
+  (`paradise/PLAZA.md`, step 4).
 
 ---
 

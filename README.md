@@ -49,10 +49,15 @@ A department's icon can be changed afterwards in its settings. A division's
 emoji has no editor yet; the God Mode division API accepts `emoji` on update.
 
 **Paradise Plaza connection (2.25.0).** Plaza, our focus timer and
-gamification service, runs on its own and talks to Space through a signed
-internal API (`/api/internal/plaza/`), a workspace webhook and Sign in with
-Space. The key is in God Mode > Integrations > Paradise Plaza. Setup and the
-exact request format are in `paradise/PLAZA.md`.
+gamification service, has its own repo, server and database, but staff use it
+inside Space at `/plaza/`. The proxy forwards `/plaza/*` and `/@<handle>` to
+the Plaza server (`PLAZA_UPSTREAM`, 404 while empty). Space web gets a
+10-minute token from `GET /api/plaza/token/` and sends it to Plaza as a
+Bearer token. Plaza reads Space through a signed internal API
+(`/api/internal/plaza/`) and gets events from a workspace webhook. The UI
+comes in as `packages/plaza-ui`, copied with `pnpm plaza:sync <ref>`. The key
+is in God Mode > Integrations > Paradise Plaza. Setup and the exact formats
+are in `paradise/PLAZA.md`.
 
 **Time tracking.** People log hours directly on the work item. Everyone can
 delete only their own entries, and project admins can see all of them.

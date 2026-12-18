@@ -1,14 +1,24 @@
 # Connecting Paradise Plaza
 
 Paradise Plaza is the productivity and gamification service (focus timer,
-streaks, XP, badges, daily games). It runs on its own at
-`https://plaza.paradiseperkasa.com` with its own database. Space and Plaza
-talk in three ways, and this page covers the Space side of each:
+streaks, XP, badges, daily games). Staff use it inside Space. The Plaza server
+is a separate process with its own database and its own repo
+(`CMMhero/paradise-plaza`), but it is reached at
+`https://space.paradiseperkasa.com/plaza/` through the Space proxy, and its UI
+is built into Space from a copied package. There is no
+`plaza.paradiseperkasa.com`.
 
-1. Plaza signs people in with Space (OIDC, like every other internal app).
+Space and Plaza talk in four ways, and this page covers the Space side of each:
+
+1. Space web asks `GET /api/plaza/token/` for a short-lived token and sends it
+   to Plaza as `Authorization: Bearer` (Contract 4).
 2. Space sends issue and comment events to Plaza through a workspace webhook.
 3. Plaza calls a small signed API on Space, `/api/internal/plaza/`, to read
    people and work items and to log focus time.
+4. The proxy routes `/plaza/*` and `/@<handle>` to the Plaza server.
+
+Plaza's own Sign in with Space (OIDC) login still exists, but only as a
+developer fallback. It stays off in production.
 
 The design and the Plaza side live in the Plaza repo, `docs/ARCHITECTURE.md`.
 
@@ -16,7 +26,7 @@ The design and the Plaza side live in the Plaza repo, `docs/ARCHITECTURE.md`.
 
 Do these in order. Each step works without the next one.
 
-### 1. Register Plaza for Sign in with Space
+### 1. Register Plaza and pick its admins
 
 Plaza is in the list of `python manage.py daftarkan_aplikasi_internal`. Run it
 in the api container after the deploy that ships 2.25.0:
@@ -27,22 +37,23 @@ docker exec api python manage.py daftarkan_aplikasi_internal
 
 It registers Plaza (slug `plaza`) inactive, with the roles `admin` and
 `member`, default role `member`, redirect URI
-`https://plaza.paradiseperkasa.com/api/auth/callback` and post-logout URI
-`https://plaza.paradiseperkasa.com/`. Apps already registered are left alone,
-so rerunning it is safe.
+`https://space.paradiseperkasa.com/plaza/api/auth/callback` and post-logout URI
+`https://space.paradiseperkasa.com/plaza/`. Apps already registered are left
+alone, so rerunning it is safe.
 
-Then, in God Mode > Sign-in & access > Apps > Paradise Plaza:
+The registration is where Plaza roles live. In God Mode > Sign-in & access >
+Apps > Paradise Plaza, set **admin** as an override for the people who run
+events, holidays and radio moderation. Everyone else gets `member` from the
+default. The Contract 4 token reads these roles whether or not the app is
+turned on.
 
-1. Check the redirect URI matches the callback Plaza really uses, and fix it in
-   **Edit** if not.
-2. Set **admin** as an override for the people who run events, holidays and
-   radio moderation. Everyone else gets `member` from the default.
-3. Click **Regenerate secret** and put the client id and secret in Plaza's env.
-4. Turn the app on in **Edit**.
+Leave the app turned off in production. Turning it on only enables Plaza's
+developer fallback login (OIDC). If you do that on a dev setup, click
+**Regenerate secret** and put the client id and secret in Plaza's env;
+`paradise/SSO.md` has the rest of that flow.
 
 Plaza keys its users on the `sub` claim. It is the Space user id
 (`str(User.id)`, a UUID), the same value the internal API returns as `sub`.
-Everything else about the flow is in `paradise/SSO.md`.
 
 ### 2. Turn on the internal API
 
@@ -52,11 +63,11 @@ God Mode > Integrations > Paradise Plaza.
 2. **Secret**: click **Generate secret**, then **Save**. The secret is stored
    encrypted and shown masked, like the Claude key. Copy it into Plaza's env
    together with the key ID.
-3. **Plaza URL**: `https://plaza.paradiseperkasa.com`.
+3. **Plaza URL**: `https://space.paradiseperkasa.com/plaza`.
 4. Turn on **Connected** and save.
 
 While the switch is off, or the key ID or secret is empty, every
-`/api/internal/plaza/` route answers 404. Changing the secret takes effect on
+`/api/internal/plaza/` route and `GET /api/plaza/token/` answer 404. Changing the secret takes effect on
 the next request, so update Plaza at the same time. Every save appears in
 Logs > Audit log, with the secret hidden.
 
@@ -64,7 +75,7 @@ Logs > Audit log, with the secret hidden.
 
 In Space, open the company workspace, then Settings > Webhooks > Add webhook:
 
-- URL: `https://plaza.paradiseperkasa.com/hooks/space`
+- URL: `https://space.paradiseperkasa.com/plaza/hooks/space`
 - Events: pick **Select individual events** and tick **Work items** and
   **Work item comments** only. These are the `issue` and `issue_comment`
   events.
@@ -77,10 +88,118 @@ that secret. Space signs `json.dumps(payload)` and sends the same bytes, so
 Plaza must check the signature against the raw body before parsing it.
 
 Space refuses to deliver to private addresses. If
-`plaza.paradiseperkasa.com` ever resolves to a private IP from the api
-container, add it to `WEBHOOK_ALLOWED_HOSTS` in the api env. After five failed
+`space.paradiseperkasa.com` resolves to a private IP from the api container
+(split DNS in the office), add it to `WEBHOOK_ALLOWED_HOSTS` in the api env. After five failed
 retries Space turns the webhook off and emails whoever created it; turn it back
 on from the same screen.
+
+### 4. Point the proxy at the Plaza server
+
+The proxy (`apps/proxy/Caddyfile.ce`) sends `/plaza`, `/plaza/*` and
+`/@<handle>` to the address in `PLAZA_UPSTREAM`, with the path unchanged
+(Plaza runs with `BASE_PATH=/plaza`). WebSockets (`/plaza/ws`) and long
+streams such as the radio pass through without buffering. While
+`PLAZA_UPSTREAM` is empty, which is the default, those paths answer 404 and
+the rest of Space is unaffected.
+
+Once the Plaza server runs on the `space` host:
+
+1. Add `PLAZA_UPSTREAM=<host>:<port>` to `~/paradise-app/.env`. Plaza has its
+   own compose project, so the proxy reaches it either by name (`plaza:3000`,
+   after attaching the Plaza container to the Space compose network) or
+   through the host (`host.docker.internal:<port>`, the way LiveKit is
+   reached).
+2. Recreate the proxy once:
+
+   ```sh
+   docker compose -f docker-compose.yml -f docker-compose.ghcr.yml up -d --no-deps proxy
+   ```
+
+   `deploy.sh` only recreates the proxy when the Caddyfile changes, and
+   setting this variable doesn't change it. Skipping this step leaves the
+   routes at 404. Connections drop for about a second while the proxy
+   restarts.
+
+3. Check: `curl -sI https://space.paradiseperkasa.com/plaza/` should no longer
+   answer 404.
+
+## Signing in to Plaza from Space (Contract 4)
+
+`GET /api/plaza/token/` with the normal Space session cookie. Space web calls
+it and sends the token to `/plaza/api/*` as `Authorization: Bearer <token>`,
+refreshing a minute or two before `expires_at`.
+
+```json
+{ "token": "<JWT>", "expires_at": "2026-12-18T02:10:00+00:00" }
+```
+
+The token is a JWT signed RS256 with the same key as Space's OIDC ID tokens
+(`OIDC_RSA_PRIVATE_KEY`). Its header is the one ID tokens carry, so Plaza
+verifies it with the existing JWKS at
+`https://space.paradiseperkasa.com/auth/oidc/.well-known/jwks.json`:
+
+```json
+header  { "typ": "JWT", "alg": "RS256", "kid": "<JWK thumbprint, as in the JWKS>" }
+claims  {
+  "iss": "https://space.paradiseperkasa.com/auth/oidc",
+  "aud": "plaza",
+  "sub": "<str(User.id), same as the OIDC sub and Contract 2>",
+  "role": "admin" | "member",
+  "iat": 1797552000,
+  "exp": 1797552600,
+  "jti": "<32 hex chars, new per token>",
+  "view_as": true
+}
+```
+
+- `view_as` is only present, and always `true`, when a Super Admin is in a
+  God Mode "View as" session. `sub` is then the member being viewed. Plaza must
+  refuse every write for such a token, the way Space does.
+- `role` comes from the Paradise Plaza app in God Mode > Sign-in & access >
+  Apps. The person's override wins, otherwise the app's default applies. A role Plaza doesn't
+  know becomes `member`, and so does everyone when the app isn't registered.
+  The app's on/off switch doesn't matter here.
+- Plaza must check the signature, `iss`, `aud` and `exp`, and still check that
+  the member is active through Contract 2. The token is good for 10 minutes and
+  Space can't revoke it early.
+
+Answers other than 200, all with `Cache-Control: no-store`:
+
+| Status                    | When                                                                               |
+| ------------------------- | ---------------------------------------------------------------------------------- |
+| 401 or 403                | No session, or the Space account is deactivated.                                   |
+| 403 `inactive_member`     | The account is not an active member of any workspace.                              |
+| 403 `no_access`           | God Mode sets this person (or the app default) to `none` for Plaza.                |
+| 404                       | God Mode > Integrations > Paradise Plaza is off, or its key ID or secret is empty. |
+| 429                       | More than 30 tokens a minute for one account.                                      |
+| 503 `oidc_not_configured` | `OIDC_RSA_PRIVATE_KEY` is missing or invalid.                                      |
+
+Try it from a signed-in browser tab's console:
+
+```js
+await (await fetch("/api/plaza/token/", { credentials: "include" })).json();
+```
+
+## Getting the Plaza UI into Space
+
+The Plaza repo builds the UI as `packages/plaza-ui`. Space keeps a copy of
+that folder in its own repo, so Space builds (CI and Docker) never need access
+to the Plaza repo.
+
+```sh
+pnpm plaza:sync <git ref>   # branch, tag or commit SHA in CMMhero/paradise-plaza
+```
+
+The script (`paradise/bin/plaza-sync.mjs`) clones the Plaza repo with your
+`gh` login, replaces `packages/plaza-ui` with the folder at that commit, and
+writes the full commit SHA to `packages/plaza-ui/PLAZA_REF`. It refuses to run
+when `packages/plaza-ui` has uncommitted or untracked changes, and stops
+without touching anything when the ref or the folder doesn't exist. Then run
+`pnpm install`, read the diff and commit it. Fix things in the Plaza repo rather than
+in `packages/plaza-ui`, because the next sync overwrites the copy.
+
+`PLAZA_REPO` overrides the source (a URL or a local path). Its test runs
+against throwaway local repos: `node --test paradise/bin/plaza-sync.test.mjs`.
 
 ## The internal API (Contract 2)
 
@@ -399,7 +518,10 @@ holidays, so Plaza keeps its own list.
 
 - `apps/api/plane/plaza/autentikasi.py`: the God Mode settings, the signature
   and the DRF authentication class.
-- `apps/api/plane/plaza/views.py` and `urls.py`: the endpoints.
+- `apps/api/plane/plaza/views.py` and `urls.py`: the Contract 2 endpoints.
+- `apps/api/plane/plaza/token.py`: `GET /api/plaza/token/` (Contract 4).
+- `apps/proxy/Caddyfile.ce`: the `/plaza/*` and `/@*` routes.
+- `paradise/bin/plaza-sync.mjs`: `pnpm plaza:sync`.
 - `apps/admin/app/(all)/(dashboard)/plaza/`: the God Mode card.
 - Settings keys: `PLAZA_ENABLED`, `PLAZA_KEY_ID`, `PLAZA_SECRET` (encrypted),
   `PLAZA_BASE_URL`. The env variables of the same names only seed them the

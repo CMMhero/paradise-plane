@@ -74,6 +74,21 @@ places they hold.
   set in God Mode > Integrations > Paradise Plaza; while it is off, the routes
   answer 404. Work logs from Plaza go through the Log time validation and are
   idempotent on person, item and start time.
+- Plaza lives inside Space, not on its own domain. The proxy routes `/plaza/*`
+  and `/@<handle>` to the Plaza server named in `PLAZA_UPSTREAM`, path
+  unchanged, and answers 404 on both while the variable is empty. The Plaza UI
+  is a workspace package (`packages/plaza-ui`) copied from the Plaza repo by
+  `pnpm plaza:sync <ref>`, which records the commit in `PLAZA_REF`, so Space
+  builds never need the Plaza repo.
+- Staff sign in to Plaza with their Space session (Contract 4).
+  `GET /api/plaza/token/` returns a 10-minute RS256 JWT signed with the OIDC
+  key (same `kid`, verifiable through the published JWKS) with `iss`,
+  `aud: plaza`, `sub`, `role`, `iat`, `exp` and `jti`. Only active workspace
+  members get one. A "View as" session gets the viewed member's `sub` plus
+  `view_as: true`, and Plaza refuses writes for it. The role comes from the
+  Plaza app's role assignment in God Mode; unknown roles become `member` and
+  `none` is refused. The endpoint is 404 while the Plaza integration is off,
+  never cached, and limited to 30 tokens a minute per account.
 
 ## Requirements added in 2.24.0
 
