@@ -5,6 +5,10 @@
 
 """`POST /workspaces/<slug>/projects/<project_id>/ai-work-items/`: usulan work item dari prompt.
 
+`mode: "fill"` mengisi SATU formulir: tanpa prompt, judul dan deskripsi formulir (`current`)
+yang menjadi permintaan, dan jawabannya `{suggestion, model}`. Web hanya memakai usulan itu
+untuk bidang yang masih kosong.
+
 Endpoint ini TIDAK membuat apa pun. Ia mengembalikan usulan yang sudah dinormalisasi
 (`plane.utils.ai_work_items`); pembuatannya tetap lewat endpoint buat-work-item dan
 draft yang ada, supaya gerbang hierarki, persetujuan, dan kepemilikan tidak terlewati.
@@ -29,11 +33,13 @@ from plane.utils.ai_work_items import (
     BATAS_PROMPT,
     SKEMA_KELUARAN,
     SYSTEM_PROMPT,
+    SYSTEM_PROMPT_ISI,
     Induk,
     KeluaranTidakSah,
     OpsiProject,
     Pilihan,
     baca_dan_normalisasi,
+    permintaan_isi,
     saring_formulir,
     susun_pesan_user,
 )
@@ -46,6 +52,7 @@ from plane.utils.setelan_instance import zona_kantor
 from ..base import BaseAPIView
 
 _MAX_TOKENS = 16000
+_MAX_TOKENS_ISI = 4000
 _JUMLAH_INDUK = 15
 _JUMLAH_PILIHAN = 200
 
@@ -146,13 +153,22 @@ class AIWorkItemsEndpoint(BaseAPIView):
                 status.HTTP_400_BAD_REQUEST,
             )
 
-        prompt = request.data.get("prompt")
-        if not isinstance(prompt, str) or not prompt.strip():
-            return _galat("prompt_required", "Write what you want to create.", status.HTTP_400_BAD_REQUEST)
-        if len(prompt) > BATAS_PROMPT:
-            return _galat(
-                "prompt_too_long", f"The request is longer than {BATAS_PROMPT} characters.", status.HTTP_400_BAD_REQUEST
-            )
+        isi = request.data.get("mode") == "fill"
+        saat_ini = saring_formulir(request.data.get("current"))
+        if isi:
+            if not saat_ini.get("name"):
+                return _galat("title_required", "Write a title first.", status.HTTP_400_BAD_REQUEST)
+            prompt = permintaan_isi(saat_ini)
+        else:
+            prompt = request.data.get("prompt")
+            if not isinstance(prompt, str) or not prompt.strip():
+                return _galat("prompt_required", "Write what you want to create.", status.HTTP_400_BAD_REQUEST)
+            if len(prompt) > BATAS_PROMPT:
+                return _galat(
+                    "prompt_too_long",
+                    f"The request is longer than {BATAS_PROMPT} characters.",
+                    status.HTTP_400_BAD_REQUEST,
+                )
 
         project = Project.objects.get(pk=project_id, workspace__slug=slug)
         opsi = kumpulkan_opsi(request, slug, project)
@@ -161,11 +177,11 @@ class AIWorkItemsEndpoint(BaseAPIView):
         try:
             teks = minta_json(
                 konfigurasi,
-                system=SYSTEM_PROMPT,
-                pesan_user=susun_pesan_user(prompt, opsi, hari_ini, saring_formulir(request.data.get("current"))),
+                system=SYSTEM_PROMPT_ISI if isi else SYSTEM_PROMPT,
+                pesan_user=susun_pesan_user(prompt, opsi, hari_ini, saat_ini),
                 skema=SKEMA_KELUARAN,
-                effort="medium",
-                max_tokens=_MAX_TOKENS,
+                effort="low" if isi else "medium",
+                max_tokens=_MAX_TOKENS_ISI if isi else _MAX_TOKENS,
             )
             item, terpotong = baca_dan_normalisasi(teks, opsi, hari_ini)
         except ClaudeBerhenti as galat:
@@ -186,6 +202,11 @@ class AIWorkItemsEndpoint(BaseAPIView):
             return _galat(
                 "no_items", "The AI found no work items in this request.", status.HTTP_422_UNPROCESSABLE_ENTITY
             )
+        if isi:
+            # Judul, state, dan induk milik pengguna; mode isi tidak pernah mengusulkannya.
+            usulan = {**item[0], "state_id": None, "parent_id": None}
+            del usulan["name"]
+            return Response({"suggestion": usulan, "model": konfigurasi.model}, status=status.HTTP_200_OK)
         # `parents` memberi web nama untuk id induk yang diusulkan, tanpa kueri tambahan.
         return Response(
             {

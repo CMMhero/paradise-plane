@@ -36,23 +36,6 @@ export class AIService extends APIService {
   }
 
   /**
-   * Creates a GPT-based task for a specific workspace
-   * @param {string} workspaceSlug - The unique identifier for the workspace
-   * @param {Object} data - The data payload for the GPT task
-   * @param {string} data.prompt - The prompt text for the GPT model
-   * @param {string} data.task - The type of task to be performed
-   * @returns {Promise<any>} The response data from the GPT task
-   * @throws {Error} Throws the response error if the request fails
-   */
-  async prompt(workspaceSlug: string, data: { prompt: string; task: string }): Promise<any> {
-    return this.post(`/api/workspaces/${workspaceSlug}/ai-assistant/`, data)
-      .then((response) => response?.data)
-      .catch((error) => {
-        throw error?.response;
-      });
-  }
-
-  /**
    * Performs an editor-specific AI task for text processing
    * @param {string} workspaceSlug - The unique identifier for the workspace
    * @param {TTaskPayload} data - The task payload containing text and processing parameters

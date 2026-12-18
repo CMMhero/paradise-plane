@@ -7,7 +7,6 @@
 export const ISSUE_FORM_TAB_INDICES = [
   "name",
   "description_html",
-  "feeling_lucky",
   "state_id",
   "priority",
   "assignee_ids",
@@ -18,6 +17,7 @@ export const ISSUE_FORM_TAB_INDICES = [
   "module_ids",
   "estimate_point",
   "parent_id",
+  "ai_fill",
   "create_more",
   "discard_button",
   "draft_button",

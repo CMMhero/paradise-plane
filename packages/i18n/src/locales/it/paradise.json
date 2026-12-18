@@ -1630,6 +1630,7 @@
       "generic": "The AI request failed. Try again.",
       "llm_not_configured": "AI is not set up. Ask a Super Admin to add the API key in God Mode.",
       "prompt_required": "Write what you want to create.",
+      "title_required": "Write a title first, then fill the rest with AI.",
       "prompt_too_long": "The request is too long. Shorten it or split it into two requests.",
       "llm_auth": "The AI provider rejected the configured key or model. Ask a Super Admin to check it.",
       "llm_rate_limited": "The AI usage limit is reached. Try again in a minute.",
@@ -1638,6 +1639,26 @@
       "llm_truncated": "The AI answer was cut off. Try a shorter list.",
       "llm_invalid": "The AI answer could not be read. Try again.",
       "no_items": "The AI found no work items in this request. Describe the work in more detail."
+    },
+    "fill": {
+      "action": "Fill with AI",
+      "filling": "Filling",
+      "hint": "Fill the empty fields from the title and description",
+      "needs_title": "Write a title first",
+      "toast_title": "Filled with AI",
+      "toast_filled": "Added {fields}. Check them before saving.",
+      "nothing": "The AI found nothing clear to fill. Add detail to the title or description.",
+      "undo": "Undo",
+      "fields": {
+        "priority": "priority",
+        "label_ids": "{count, plural, one {a label} other {# labels}}",
+        "module_ids": "{count, plural, one {a module} other {# modules}}",
+        "assignee_ids": "{count, plural, one {an assignee} other {# assignees}}",
+        "estimate_point": "estimate",
+        "start_date": "start date",
+        "target_date": "due date",
+        "description_html": "description"
+      }
     }
   },
   "laporan_progres": {
@@ -1682,5 +1703,15 @@
     "total": "Total",
     "status_done": "Done",
     "status_in_progress": "In progress"
+  },
+  "project_members_ui": {
+    "trigger": "Members of this department: {count}",
+    "title": "Members",
+    "count": "{count, plural, one {# member} other {# members}}",
+    "search": "Search members",
+    "no_match": "No members match",
+    "empty": "No members yet",
+    "manage": "Manage members",
+    "menu_item": "Members"
   }
 }
