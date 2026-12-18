@@ -32,6 +32,22 @@ and estimate filled in where it can. Every proposal is editable before you save
 it as a draft or create it. The AI only suggests people you are allowed to
 assign, and creation goes through the normal rules and approvals.
 
+**Fill with AI (2.25.0).** In the new work item dialog, type a title (and a
+description if you have one) and press Fill with AI at the end of the
+properties row. It fills only what you left empty: priority, labels, modules,
+estimate, dates and a short description. People are assigned only when the
+text names them. Undo in the toast puts everything back. The old "AI" and
+"I'm feeling lucky" buttons are gone.
+
+**Department members (2.25.0).** The members button in the work items header,
+or "Members" in the sidebar department menu, lists everyone in the department
+with their role.
+
+**Division and department emoji (2.25.0).** God Mode picks an emoji from the
+name or code when a division or department is created (`plane/utils/emoji_organisasi.py`).
+A department's icon can be changed afterwards in its settings. A division's
+emoji has no editor yet; the God Mode division API accepts `emoji` on update.
+
 **Time tracking.** People log hours directly on the work item. Everyone can
 delete only their own entries, and project admins can see all of them.
 

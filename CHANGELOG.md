@@ -6,6 +6,39 @@ Date format: YYYY-MM-DD. Commit references point to this repository.
 
 ---
 
+## 2026-12-18
+
+### Version 2.25.0
+
+- **2.24.0 to 2.25.0, minor.** A new Fill with AI action, the old "AI" and
+  "I'm feeling lucky" buttons removed with their endpoints, a new division
+  field with migration `0198`, and a change to how God Mode saves names.
+  Operator step: none. The migration runs with the normal deploy and only
+  fills empty values.
+- **Fill with AI.** The new work item dialog has a Fill with AI chip at the
+  end of the properties row. It reads the title and description and fills only
+  the fields you left empty: priority, labels, modules, estimate, dates and a
+  short description. It assigns people only when the text names them, and
+  never touches the title, state, department or parent. A toast lists what
+  changed and has Undo for 12 seconds.
+- **Removed: "AI" (Ask AI) and "I'm feeling lucky".** Both buttons under the
+  description are gone, along with the `ai-assistant/` endpoints behind them.
+  Fill with AI covers the description and Create with AI stays.
+- **Department members in one click.** The work items header has a members
+  button (avatars and a count). It opens the member list with roles and a
+  search box, plus a Manage members link for admins. The sidebar department
+  menu has the same list under "Members".
+- **Emoji for new divisions and departments.** A division or department
+  created in God Mode gets an emoji picked from its name or code, such as
+  💰 Finance, 💻 IT, 🚚 Logistik or 🏭 Plant, and 🏢 when nothing matches.
+  Divisions have a new `emoji` field, shown in the sidebar and on the
+  organization board. Migration `0198` fills existing divisions and department
+  icons that were empty and never overwrites an icon someone chose.
+- **Full name in God Mode.** The member editor has separate Full name and
+  Display name fields. Before, the single Name field overwrote both.
+
+---
+
 ## 2026-12-16
 
 ### Version 2.24.0

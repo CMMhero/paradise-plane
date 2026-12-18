@@ -39,6 +39,18 @@ places they hold.
 - Announcements page with a Markdown editor.
 - One email design with a preview page in God Mode.
 
+## Requirements added in 2.25.0
+
+- Fill with AI in the work item dialog fills only empty fields from the title
+  and description, never the title, state, department or parent, and can be
+  undone in one step. Ask AI and "I'm feeling lucky" are removed.
+- A department's members are reachable from the work items header and the
+  sidebar menu without opening settings.
+- New divisions and departments get an emoji from their name or code.
+  Divisions store it in `Divisi.emoji`. Existing empty icons are backfilled,
+  chosen icons are kept.
+- God Mode edits a member's full name and display name separately.
+
 ## Requirements added in 2.24.0
 
 - A finished (locked) work item can be a parent or a sub-item. New work can
