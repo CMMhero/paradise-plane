@@ -119,6 +119,12 @@
 	# paradise/sites), alih-alih memutus semua pendengar radio sekaligus.
 	#
 	# Sengaja tanpa `lb_try_duration`: alasan yang sama seperti /rtc di atas.
+	#
+	# COOKIE DIBUANG ke dua arah. Plaza tidak boleh melihat cookie `session-id`
+	# Space (itu sesi penuh orangnya), dan jawaban Plaza tidak boleh menyetel
+	# cookie di domain Space. Plaza dikenali lewat `Authorization: Bearer`
+	# (Contract 4). Login cadangan Plaza yang memakai cookie memang mati di
+	# produksi; pengembang memakainya langsung ke server Plaza, bukan lewat sini.
 	# ------------------------------------------------------------------------
 	@plaza path /plaza /plaza/* /@*
 	@plaza_mati {
@@ -127,6 +133,8 @@
 	}
 	respond @plaza_mati 404
 	reverse_proxy @plaza {env.PLAZA_UPSTREAM} {
+		header_up -Cookie
+		header_down -Set-Cookie
 		flush_interval -1
 		stream_close_delay 5m
 	}
