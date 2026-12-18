@@ -9,9 +9,11 @@ import json
 import logging
 import time
 from datetime import date, datetime, timezone as dt_timezone
+from urllib.parse import quote
 from uuid import UUID, uuid4
 
 import pytest
+from django.core.cache import cache
 from django.utils import timezone
 from rest_framework.test import APIClient, APIRequestFactory, force_authenticate
 
@@ -29,13 +31,17 @@ from plane.db.models import (
     Project,
     ProjectMember,
     STATUS_PERSETUJUAN_DISETUJUI,
+    STATUS_PERSETUJUAN_DITOLAK,
+    STATUS_PERSETUJUAN_MENUNGGU,
     State,
     TINGKAT_MANAGER,
     TINGKAT_MEMBER,
     User,
     WorkspaceMember,
 )
+from plane.bgtasks import webhook_task
 from plane.license.api.views.configuration import InstanceConfigurationEndpoint
+from plane.license.api.views.member import InstanceMemberEndpoint
 from plane.license.models import Instance, InstanceAdmin, InstanceConfiguration
 from plane.license.utils.encryption import encrypt_data
 from plane.plaza import autentikasi
@@ -190,9 +196,11 @@ class TestTandaTangan:
         ],
         ids=["rahasia_salah", "key_id_salah", "kedaluwarsa", "dari_masa_depan"],
     )
-    def test_tanda_tangan_salah_401_tanpa_rincian(self, plaza, ubah, caplog):
+    def test_tanda_tangan_salah_401_tanpa_rincian(self, plaza, ubah, caplog, monkeypatch):
         if "geser" in ubah:
-            ubah = {"waktu": int(time.time()) + ubah["geser"]}
+            sekarang = int(time.time())
+            monkeypatch.setattr(autentikasi.time, "time", lambda: sekarang)
+            ubah = {"waktu": sekarang + ubah["geser"]}
         with caplog.at_level(logging.WARNING, logger="plane.api"):
             r = _kirim("GET", f"{BASE}/holidays/", **ubah)
         assert r.status_code == 401
@@ -319,41 +327,35 @@ class TestUsers:
         assert per_sub[str(mati.id)]["division"] is None
         assert str(bot.id) not in per_sub
 
-    def test_updated_since(self, plaza, org):
-        batas = datetime(2030, 1, 1, tzinfo=dt_timezone.utc)
-        User.objects.filter(pk=org.staf.pk).update(updated_at=batas)
-        r = _kirim("GET", f"{BASE}/users/?updated_since=2029-12-31T00:00:00Z")
-        assert [u["sub"] for u in r.json()] == [str(org.staf.id)]
-
-    def test_penempatan_baru_ikut_updated_since(self, plaza, org):
-        JabatanOrganisasi.objects.filter(member=org.manager).update(
-            updated_at=datetime(2030, 1, 1, tzinfo=dt_timezone.utc)
-        )
-        r = _kirim("GET", f"{BASE}/users/?updated_since=2029-12-31T00:00:00Z")
-        assert [u["sub"] for u in r.json()] == [str(org.manager.id)]
-
     def test_anggota_dikeluarkan_is_active_false(self, plaza, org):
         WorkspaceMember.objects.filter(member=org.staf).update(is_active=False)
         per_sub = {u["sub"]: u for u in _kirim("GET", f"{BASE}/users/").json()}
         assert per_sub[str(org.staf.id)]["is_active"] is False
         assert per_sub[str(org.manager.id)]["is_active"] is True
 
-    def test_anggota_dikeluarkan_muncul_sekali_di_updated_since(self, plaza, org):
-        WorkspaceMember.objects.filter(member=org.staf).update(
-            is_active=False, updated_at=datetime(2030, 1, 1, tzinfo=dt_timezone.utc)
+    def test_perubahan_tanpa_updated_at_tetap_terkirim(self, plaza, org, create_user):
+        """God Mode menonaktifkan lewat `save(update_fields=["is_active"])`; hapus akun dan
+        undangan menulis keanggotaan lewat `update()`. Tak satu pun menyentuh `updated_at`,
+        jadi klien yang masih mengirim `updated_since` tetap harus menerima semua orang."""
+        sejak = timezone.now()
+        instance = Instance.objects.create(
+            instance_name="uji",
+            instance_id=f"uji-plaza-{uuid4().hex[:8]}",
+            current_version="uji",
+            last_checked_at=timezone.now(),
         )
-        r = _kirim("GET", f"{BASE}/users/?updated_since=2029-12-31T00:00:00Z")
-        assert [(u["sub"], u["is_active"]) for u in r.json()] == [(str(org.staf.id), False)]
-
-    def test_tautan_departemen_project_ikut_updated_since(self, plaza, org):
-        DepartemenProject.objects.filter(departemen=org.maint).update(
-            updated_at=datetime(2030, 1, 1, tzinfo=dt_timezone.utc)
+        InstanceAdmin.objects.create(instance=instance, user=create_user, role=20, is_verified=True)
+        request = APIRequestFactory().patch(
+            f"/api/instances/members/{org.staf.pk}/", {"is_active": False}, format="json"
         )
-        r = _kirim("GET", f"{BASE}/users/?updated_since=2029-12-31T00:00:00Z")
-        assert [u["sub"] for u in r.json()] == [str(org.staf.id)]
+        force_authenticate(request, user=create_user)
+        assert InstanceMemberEndpoint.as_view()(request, pk=org.staf.pk).status_code == 200
+        WorkspaceMember.objects.filter(member=org.manager).update(is_active=False)
 
-    def test_updated_since_rusak_400(self, plaza):
-        assert _kirim("GET", f"{BASE}/users/?updated_since=kemarin").status_code == 400
+        r = _kirim("GET", f"{BASE}/users/?updated_since={quote(sejak.isoformat())}")
+        assert r.status_code == 200
+        aktif = {u["sub"]: u["is_active"] for u in r.json()}
+        assert (aktif.get(str(org.staf.id)), aktif.get(str(org.manager.id))) == (False, False)
 
 
 @pytest.mark.django_db
@@ -408,60 +410,135 @@ class TestIssue:
             "assignee_ids": [str(org.staf.id)],
             "sub_issue_count": 1,
             "logged_minutes": 45,
-            "approval_required": True,
+            "approval_status": "approved",
             "approved_at": diputuskan.isoformat(),
+            "archived": False,
         }
         assert issue.completed_at is not None
 
     def test_tanpa_estimasi_tanpa_persetujuan(self, plaza, org):
         body = _kirim("GET", f"{BASE}/issues/{_issue(org).id}/").json()
         assert body["estimate"] is None
-        assert (body["approval_required"], body["approved_at"], body["completed_at"]) == (False, None, None)
+        assert (body["approval_status"], body["approved_at"], body["completed_at"]) == ("none", None, None)
 
-    def test_persetujuan_menunggu_belum_disetujui(self, plaza, org):
-        issue = _issue(org)
-        PersetujuanPenugasan.objects.create(
-            workspace=org.ws, project=org.project, issue=issue, pemohon=org.staf, penerima=org.staf
-        )
-        body = _kirim("GET", f"{BASE}/issues/{issue.id}/").json()
-        assert (body["approval_required"], body["approved_at"]) == (True, None)
+    def test_selesai_lalu_diarsipkan_tetap_terbaca(self, plaza, org):
+        """Plane mengarsipkan tugas selesai secara otomatis; XP membaca ulang belakangan."""
+        selesai, di_project_arsip = _issue(org), _issue(org)
+        for i in (selesai, di_project_arsip):
+            i.state = org.done
+            i.save()
+        Issue.objects.filter(pk=selesai.pk).update(archived_at=date(2026, 12, 1))
+        body = _kirim("GET", f"{BASE}/issues/{selesai.id}/").json()
+        assert (body["state_group"], body["archived"]) == ("completed", True)
+        assert body["completed_at"] is not None
+        Project.objects.filter(pk=org.project.pk).update(archived_at=timezone.now())
+        assert _kirim("GET", f"{BASE}/issues/{di_project_arsip.id}/").json()["archived"] is True
 
-    def test_persetujuan_wajib_dari_konfigurasi_bukan_dari_baris(self, plaza, org, monkeypatch):
-        monkeypatch.setenv(HIERARKI_GERBANG_TUGAS, "1")
-        issue = _issue(org)
-        _assign(issue, org.staf)
-        assert not PersetujuanPenugasan.objects.exists()
-        body = _kirim("GET", f"{BASE}/issues/{issue.id}/").json()
-        assert (body["approval_required"], body["approved_at"]) == (True, None)
-
-    def test_persetujuan_tidak_wajib_untuk_manager(self, plaza, org, monkeypatch):
-        monkeypatch.setenv(HIERARKI_GERBANG_TUGAS, "1")
-        issue = _issue(org)
-        _assign(issue, org.manager)
-        body = _kirim("GET", f"{BASE}/issues/{issue.id}/").json()
-        assert body["approval_required"] is False
-
-    def test_persetujuan_tidak_wajib_saat_gerbang_mati(self, plaza, org, monkeypatch):
-        monkeypatch.setenv(HIERARKI_GERBANG_TUGAS, "0")
-        issue = _issue(org)
-        _assign(issue, org.staf)
-        assert _kirim("GET", f"{BASE}/issues/{issue.id}/").json()["approval_required"] is False
-
-    def test_diarsipkan_draf_triage_dan_project_terarsip_404(self, plaza, org):
-        arsip, draf, triage, project_arsip = _issue(org), _issue(org), _issue(org), _issue(org)
-        Issue.objects.filter(pk=arsip.pk).update(archived_at=date(2026, 12, 1))
+    def test_draf_triage_dan_terhapus_404(self, plaza, org):
+        draf, triage, terhapus = _issue(org), _issue(org), _issue(org)
         Issue.objects.filter(pk=draf.pk).update(is_draft=True)
         state = State.objects.create(
             name="Triage", group="triage", color="#000", project=org.project, workspace=org.ws, is_triage=True
         )
         Issue.objects.filter(pk=triage.pk).update(state=state)
-        for i in (arsip, draf, triage):
+        terhapus.delete()
+        for i in (draf, triage, terhapus):
             assert _kirim("GET", f"{BASE}/issues/{i.id}/").status_code == 404
-        Project.objects.filter(pk=org.project.pk).update(archived_at=timezone.now())
-        assert _kirim("GET", f"{BASE}/issues/{project_arsip.id}/").status_code == 404
 
     def test_tidak_ada_404(self, plaza):
         assert _kirim("GET", f"{BASE}/issues/{uuid4()}/").status_code == 404
+
+
+URL_TUGAS = "/api/workspaces/{slug}/projects/{project_id}/issues/"
+URL_PERSETUJUAN = "/api/workspaces/{slug}/projects/{project_id}/persetujuan-penugasan/"
+
+
+def _klien(user):
+    client = APIClient()
+    client.force_authenticate(user=user)
+    return client
+
+
+@pytest.mark.django_db
+class TestPersetujuanAlurNyata:
+    """`approval_status` lewat alur Space yang sebenarnya (KEP-55), bukan baris buatan tangan.
+
+    Aturan XP yang dijaga: tugas dihitung selesai saat `state_group` = completed dan
+    `approval_status` bukan pending. Penyelesaian staf ditahan di In Progress sampai disetujui.
+    """
+
+    @pytest.fixture(autouse=True)
+    def gerbang(self, monkeypatch):
+        monkeypatch.setenv(HIERARKI_GERBANG_TUGAS, "1")
+
+    def _buat(self, org, oleh):
+        r = _klien(oleh).post(
+            URL_TUGAS.format(slug=org.ws.slug, project_id=org.project.id),
+            {"name": "Tugas", "assignee_ids": [str(oleh.id)]},
+            format="json",
+        )
+        assert r.status_code == 201, r.content
+        return r.json()["id"]
+
+    def _selesaikan(self, org, oleh, issue_id):
+        r = _klien(oleh).patch(
+            f"{URL_TUGAS.format(slug=org.ws.slug, project_id=org.project.id)}{issue_id}/",
+            {"state_id": str(org.done.id)},
+            format="json",
+        )
+        assert r.status_code in (200, 204), r.content
+
+    def _putuskan(self, org, aksi, issue_id, **extra):
+        baris = PersetujuanPenugasan.objects.get(issue_id=issue_id, status=STATUS_PERSETUJUAN_MENUNGGU)
+        r = _klien(org.manager).post(
+            f"{URL_PERSETUJUAN.format(slug=org.ws.slug, project_id=org.project.id)}{baris.id}/",
+            {"aksi": aksi, **extra},
+            format="json",
+        )
+        assert r.status_code == 200, r.content
+
+    def _baca(self, issue_id):
+        # Dua GET yang sama dalam satu detik adalah replay (401); tiap baca di sini disengaja.
+        cache.clear()
+        body = _kirim("GET", f"{BASE}/issues/{issue_id}/").json()
+        return body["state_group"], body["approval_status"], body["approved_at"]
+
+    def test_staf_selesai_ditahan_lalu_disetujui(self, plaza, org, django_capture_on_commit_callbacks, monkeypatch):
+        issue_id = self._buat(org, org.staf)
+        self._selesaikan(org, org.staf, issue_id)
+        assert self._baca(issue_id) == ("started", "pending", None)
+
+        terkirim = []
+        monkeypatch.setattr(
+            webhook_task, "model_activity", type("Rekam", (), {"delay": staticmethod(lambda **k: terkirim.append(k))})
+        )
+        with django_capture_on_commit_callbacks(execute=True):
+            self._putuskan(org, "setujui", issue_id)
+        disetujui = PersetujuanPenugasan.objects.get(issue_id=issue_id).diputuskan_pada
+        assert self._baca(issue_id) == ("completed", "approved", disetujui.isoformat())
+        assert [(k["model_name"], k["model_id"], k["requested_data"]) for k in terkirim] == [
+            ("issue", issue_id, {"state_id": str(org.done.id)})
+        ]
+
+    def test_staf_ditolak_kembali_ke_progres(self, plaza, org):
+        issue_id = self._buat(org, org.staf)
+        self._selesaikan(org, org.staf, issue_id)
+        self._putuskan(org, "tolak", issue_id, alasan="belum lengkap")
+        assert self._baca(issue_id) == ("started", "rejected", None)
+        assert PersetujuanPenugasan.objects.get(issue_id=issue_id).status == STATUS_PERSETUJUAN_DITOLAK
+
+    def test_atasan_menyelesaikan_tugas_staf_tanpa_persetujuan(self, plaza, org):
+        issue_id = self._buat(org, org.staf)
+        self._selesaikan(org, org.manager, issue_id)
+        assert self._baca(issue_id) == ("completed", "none", None)
+
+    def test_orang_tanpa_jenjang_ikut_ditahan(self, plaza, org):
+        tanpa_jenjang = _user("polos", org.ws)
+        ProjectMember.objects.create(project=org.project, member=tanpa_jenjang, workspace=org.ws, role=15)
+        issue = _issue(org)
+        _assign(issue, tanpa_jenjang)
+        self._selesaikan(org, tanpa_jenjang, str(issue.id))
+        assert self._baca(issue.id) == ("started", "pending", None)
 
 
 @pytest.mark.django_db
@@ -536,7 +613,10 @@ class TestWorklog:
         assert r.status_code == 400
         assert not IssueWorkLog.objects.exists()
 
-    @pytest.mark.parametrize("mulai", ["besok", "2026-13-45T02:00:00Z", 1766016000, None])
+    @pytest.mark.parametrize(
+        "mulai",
+        ["besok", "2026-13-45T02:00:00Z", 1766016000, None, "0001-01-01T00:00:00+14:00", "9999-12-31T23:59:59-14:00"],
+    )
     def test_started_at_rusak_400(self, plaza, org, mulai):
         r = _kirim("POST", f"{BASE}/issues/{_issue(org).id}/worklogs/", self._body(org, started_at=mulai))
         assert (r.status_code, r.json()) == (400, {"error": "invalid_started_at"})

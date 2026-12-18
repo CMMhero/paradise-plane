@@ -188,11 +188,13 @@ print(call("GET", "/api/internal/plaza/users/").json()[:1])
 
 ### Endpoints
 
-**`GET users/?updated_since=<iso datetime>`** lists every Space account that
-belongs to a workspace, bots excluded, oldest first. `updated_since` is
-optional; with it, only people whose account, workspace membership, placement,
-placed division or department, or department-project link changed since then.
-A removed member appears once with `is_active` false. A bad value is 400 `invalid_updated_since`.
+**`GET users/`** lists every Space account that belongs to a workspace, bots
+excluded, oldest first. It is always the full list. There is no incremental
+mode: deactivating an account in God Mode, deleting it, removing a member and
+reactivating an invite all write `is_active` without touching `updated_at`, so
+any "changed since" filter would miss exactly the changes Plaza cares about.
+The office is small, so Plaza fetches the whole list on every sync. An
+`updated_since` parameter from an older client is ignored.
 
 ```json
 [
@@ -212,6 +214,8 @@ A removed member appears once with `is_active` false. A bad value is 400 `invali
 `is_active` is the account flag and an active workspace membership. It is false
 for an account deactivated in God Mode and for a member removed from the
 workspace. Such accounts stay in the list so Plaza can hide their profile and stop granting XP.
+A person Plaza knows who is missing from the list has no workspace membership
+left at all; treat them as inactive too.
 `division` comes from the person's God Mode placement with the highest
 position (a manager's own division, otherwise the division of their
 department), or null when they have no placement. `departments` lists every
@@ -219,8 +223,9 @@ department they are placed in; `project_id` is the department's project, or
 null for a department that has none yet. `emoji` can be an empty string.
 `avatar_url` is null when there is no photo.
 
-**`GET issues/<id>/`** returns one work item, or 404 when it does not exist or
-was deleted. Archived and finished items are returned.
+**`GET issues/<id>/`** returns one work item, archived ones included. Plane
+archives finished items automatically, and XP may re-read an item after that.
+Deleted, draft and triage items answer 404.
 
 ```json
 {
@@ -240,8 +245,9 @@ was deleted. Archived and finished items are returned.
   "assignee_ids": ["<sub>"],
   "sub_issue_count": 1,
   "logged_minutes": 45,
-  "approval_required": true,
-  "approved_at": "2026-12-11T03:00:00+00:00"
+  "approval_status": "approved",
+  "approved_at": "2026-12-11T03:00:00+00:00",
+  "archived": false
 }
 ```
 
@@ -253,15 +259,33 @@ was deleted. Archived and finished items are returned.
 - `created_by` can be null for items created by the system.
 - `sub_issue_count` counts live sub-items (not archived, draft or triage).
   `logged_minutes` sums every time log on the item.
-- `approval_required` comes from the configuration, not from whether a request
-  row exists yet. It is true when the approval gate is on and an assignee's
-  level requires approval (the God Mode approval threshold, staff by default),
-  or when a request row already exists. So it is true before the request is
-  written, and Plaza must not grant XP early. `approved_at` is when the latest
-  request was approved, and null while it waits or after it was rejected. XP
-  for such items should wait for `approved_at`.
-- Archived, draft and triage items, and items in archived projects, answer 404,
-  the same as in `users/<sub>/issues/`.
+- `approval_status` is the latest approval request on the item: `none` (never
+  asked), `pending`, `approved` or `rejected`. `approved_at` is when that
+  request was approved, null otherwise.
+- `archived` is true when the item or its project is archived.
+
+**When an item counts as done for XP.** Grant when `state_group` is
+`completed` and `approval_status` is not `pending`. Nothing else is needed,
+because Space never lets an item that needs approval reach `completed` early:
+
+1. When a staff member (anyone below the God Mode approval level, including
+   people with no level) moves their own item to Done, Space drops the state
+   change, writes a `pending` request and holds the item in In Progress.
+2. A superior approves: the request becomes `approved` and Space moves the item
+   to Done in the same transaction. `completed_at` is the submission time by
+   default (God Mode "approval finish time"), `approved_at` the decision time.
+3. A superior rejects: the request becomes `rejected` and the item goes back to
+   In Progress.
+4. A supervisor or manager who completes a staff member's item finishes it
+   directly. No request is written, so `approval_status` stays `none` (or keeps
+   an older `rejected`).
+
+`pending` together with `completed` only exists on items submitted before the
+hold was introduced (KEP-55); hold those until the status changes. Each state
+change this flow makes sends an `issue` webhook with field `state_id` after the
+transaction commits, so a re-read on that webhook sees the final state and
+request. Approval in particular always produces one. A held item that was
+already In Progress does not move, so submitting it sends no event.
 
 **`GET users/<sub>/issues/?open=1`** lists open items (backlog, unstarted,
 started) assigned to that person, for the focus timer picker. Closest due date

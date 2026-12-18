@@ -17,7 +17,7 @@ from uuid import UUID
 
 # Django imports
 from django.db import connection, transaction
-from django.db.models import Exists, OuterRef, Q, Sum
+from django.db.models import Exists, OuterRef, Sum
 from django.utils.dateparse import parse_datetime
 
 # Third party imports
@@ -40,12 +40,13 @@ from plane.db.models import (
     PersetujuanPenugasan,
     ProjectMember,
     STATUS_PERSETUJUAN_DISETUJUI,
+    STATUS_PERSETUJUAN_DITOLAK,
+    STATUS_PERSETUJUAN_MENUNGGU,
     User,
     WorkspaceMember,
 )
 from plane.db.models.project import ROLE
 from plane.plaza.autentikasi import PlazaAuthentication, konfigurasi_plaza
-from plane.utils.hierarki import butuh_persetujuan, gerbang_aktif
 
 GRUP_TERBUKA = ("backlog", "unstarted", "started")
 BATAS_TUGAS_TERBUKA = 200
@@ -59,14 +60,22 @@ def _iso(nilai):
 
 
 def _waktu(teks):
-    """ISO 8601 -> datetime sadar zona dalam UTC (tanpa zona = UTC), atau None kalau rusak."""
-    try:
-        nilai = parse_datetime(teks) if isinstance(teks, str) else None
-    except ValueError:
+    """ISO 8601 -> datetime sadar zona dalam UTC (tanpa zona = UTC), atau None kalau rusak.
+
+    Tanggal di ujung kalender (tahun 1 dengan zona +, tahun 9999 dengan zona -) tidak
+    punya padanan UTC; itu juga dianggap rusak.
+    """
+    if not isinstance(teks, str):
         return None
-    if nilai is not None and nilai.tzinfo is None:
-        nilai = nilai.replace(tzinfo=dt_timezone.utc)
-    return nilai.astimezone(dt_timezone.utc) if nilai is not None else None
+    try:
+        nilai = parse_datetime(teks)
+        if nilai is None:
+            return None
+        if nilai.tzinfo is None:
+            nilai = nilai.replace(tzinfo=dt_timezone.utc)
+        return nilai.astimezone(dt_timezone.utc)
+    except (ValueError, OverflowError):
+        return None
 
 
 def _uuid(teks):
@@ -125,33 +134,25 @@ def _organisasi(user_ids):
 
 
 class PlazaUsersEndpoint(PlazaView):
+    """Seluruh daftar orang, selalu lengkap.
+
+    Tidak ada mode `updated_since`: penonaktifan dari God Mode, hapus akun, undangan
+    yang menghidupkan lagi keanggotaan, dan penempatan yang dicabut ditulis lewat
+    `update()`/`update_fields` tanpa menyentuh `updated_at`, jadi saringan waktu
+    selalu bisa melewatkan orang. Kantornya kecil; daftar penuh murah dan benar.
+    """
+
     def get(self, request):
         anggota_aktif = WorkspaceMember.objects.filter(
             member_id=OuterRef("pk"), is_active=True, deleted_at__isnull=True
         )
-        users = (
+        users = list(
             User.objects.filter(is_bot=False, member_workspace__isnull=False)
             .annotate(punya_anggota_aktif=Exists(anggota_aktif))
             .select_related("avatar_asset")
+            .distinct()
+            .order_by("created_at")
         )
-        since_teks = request.query_params.get("updated_since")
-        if since_teks:
-            since = _waktu(since_teks)
-            if since is None:
-                return Response({"error": "invalid_updated_since"}, status=status.HTTP_400_BAD_REQUEST)
-            # Keanggotaan workspace (dikeluarkan = is_active false), penempatan, nama
-            # divisi/departemen dan tautan departemen-project juga mengubah isi baris orangnya.
-            users = users.filter(
-                Q(updated_at__gte=since)
-                | Q(member_workspace__updated_at__gte=since)
-                | Q(jabatan_organisasi__departemen__project_departemen__updated_at__gte=since)
-                | Q(jabatan_organisasi__departemen__project_departemen__project__updated_at__gte=since)
-                | Q(jabatan_organisasi__updated_at__gte=since)
-                | Q(jabatan_organisasi__departemen__updated_at__gte=since)
-                | Q(jabatan_organisasi__departemen__divisi__updated_at__gte=since)
-                | Q(jabatan_organisasi__divisi__updated_at__gte=since)
-            )
-        users = list(users.distinct().order_by("created_at"))
         organisasi = _organisasi([u.id for u in users])
         data = []
         for u in users:
@@ -184,31 +185,44 @@ def _tugas_ringkas(issue):
     }
 
 
-def _persetujuan(issue, assignee_ids):
-    """(approval_required, approved_at) untuk tugas ini.
+STATUS_PERSETUJUAN_PLAZA = {
+    STATUS_PERSETUJUAN_MENUNGGU: "pending",
+    STATUS_PERSETUJUAN_DISETUJUI: "approved",
+    STATUS_PERSETUJUAN_DITOLAK: "rejected",
+}
 
-    `approval_required` dari konfigurasi: gerbang hierarki menyala dan salah satu
-    assignee jenjangnya wajib persetujuan (God Mode, `butuh_persetujuan`). Bukan dari
-    ada-tidaknya baris, supaya Plaza tidak memberi XP sebelum baris persetujuannya
-    ditulis. Baris yang sudah ada tetap dihitung wajib walau konfigurasinya berubah
-    belakangan. `approved_at` hanya terisi kalau baris terakhir disetujui; menunggu
-    atau ditolak = null.
+
+def _persetujuan(issue_id):
+    """(approval_status, approved_at) dari baris persetujuan terbaru tugas ini.
+
+    Sejak KEP-55 penyelesaian staf ditahan: tugasnya tidak masuk grup `completed`
+    sampai atasan menyetujui, dan baris menunggu baru ditulis saat itu. Jadi status
+    `completed` sudah berarti selesai yang sah; `pending` di tugas yang `completed`
+    hanya ada pada data sebelum KEP-55.
     """
-    terakhir = PersetujuanPenugasan.objects.filter(issue_id=issue.id).order_by("-created_at").first()
-    wajib = terakhir is not None
-    if not wajib and gerbang_aktif():
-        for user in User.objects.filter(pk__in=assignee_ids):
-            if butuh_persetujuan(user, issue.project_id, [user.id]):
-                wajib = True
-                break
-    disetujui = terakhir is not None and terakhir.status == STATUS_PERSETUJUAN_DISETUJUI
-    return wajib, _iso(terakhir.diputuskan_pada) if disetujui else None
+    terakhir = (
+        PersetujuanPenugasan.objects.filter(issue_id=issue_id)
+        .order_by("-created_at")
+        .values_list("status", "diputuskan_pada")
+        .first()
+    )
+    if terakhir is None:
+        return "none", None
+    status_baris, diputuskan_pada = terakhir
+    return (
+        STATUS_PERSETUJUAN_PLAZA[status_baris],
+        _iso(diputuskan_pada) if status_baris == STATUS_PERSETUJUAN_DISETUJUI else None,
+    )
 
 
 class PlazaIssueEndpoint(PlazaView):
+    """Satu tugas, termasuk yang sudah diarsipkan (Plane mengarsipkan otomatis tugas
+    selesai, sedangkan XP bisa membaca ulang belakangan). Draf dan triage 404."""
+
     def get(self, request, issue_id):
         issue = (
-            Issue.issue_objects.filter(pk=issue_id)
+            Issue.objects.filter(pk=issue_id, is_draft=False)
+            .exclude(state__group="triage")
             .select_related("project", "state", "estimate_point__estimate")
             .first()
         )
@@ -223,7 +237,7 @@ class PlazaIssueEndpoint(PlazaView):
         assignee_ids = list(
             IssueAssignee.objects.filter(issue_id=issue.id).order_by("created_at").values_list("assignee_id", flat=True)
         )
-        perlu_persetujuan, disetujui_pada = _persetujuan(issue, assignee_ids)
+        status_persetujuan, disetujui_pada = _persetujuan(issue.id)
         return Response(
             {
                 "id": str(issue.id),
@@ -242,8 +256,9 @@ class PlazaIssueEndpoint(PlazaView):
                 "assignee_ids": [str(a) for a in assignee_ids],
                 "sub_issue_count": Issue.issue_objects.filter(parent_id=issue.id).count(),
                 "logged_minutes": IssueWorkLog.objects.filter(issue_id=issue.id).aggregate(t=Sum("duration"))["t"] or 0,
-                "approval_required": perlu_persetujuan,
+                "approval_status": status_persetujuan,
                 "approved_at": disetujui_pada,
+                "archived": issue.archived_at is not None or issue.project.archived_at is not None,
             }
         )
 
