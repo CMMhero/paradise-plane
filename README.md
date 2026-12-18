@@ -48,6 +48,12 @@ name or code when a division or department is created (`plane/utils/emoji_organi
 A department's icon can be changed afterwards in its settings. A division's
 emoji has no editor yet; the God Mode division API accepts `emoji` on update.
 
+**Paradise Plaza connection (2.25.0).** Plaza, our focus timer and
+gamification service, runs on its own and talks to Space through a signed
+internal API (`/api/internal/plaza/`), a workspace webhook and Sign in with
+Space. The key is in God Mode > Integrations > Paradise Plaza. Setup and the
+exact request format are in `paradise/PLAZA.md`.
+
 **Time tracking.** People log hours directly on the work item. Everyone can
 delete only their own entries, and project admins can see all of them.
 

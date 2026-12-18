@@ -66,6 +66,14 @@ places they hold.
   every key. The server drops unknown values on save.
 - Workspace sidebar menus can be hidden per person in Customize navigation.
   Existing sidebars keep every menu on deploy (migration `0199`).
+- Paradise Plaza, a separate service, reads people and work items and logs
+  focus time through `/api/internal/plaza/` (Contract 2 in
+  `paradise/PLAZA.md`). Requests are signed with HMAC-SHA256 over method, path
+  with query, timestamp and body hash, accepted within 300 seconds and only
+  once. People are identified by the OIDC `sub` (`str(User.id)`). The key is
+  set in God Mode > Integrations > Paradise Plaza; while it is off, the routes
+  answer 404. Work logs from Plaza go through the Log time validation and are
+  idempotent on person, item and start time.
 
 ## Requirements added in 2.24.0
 

@@ -57,6 +57,18 @@ Date format: YYYY-MM-DD. Commit references point to this repository.
   turns any Workspace menu saved as unpinned in the God Mode defaults back to
   pinned, so new members and "Apply to all" cannot hide a menu by accident.
   Unpinning one after the release is deliberate and is respected.
+- **Paradise Plaza connection.** Space now has a signed internal API for
+  Paradise Plaza, the separate focus timer and gamification service, under
+  `/api/internal/plaza/`. Plaza can list people with their division and
+  departments, read a work item (estimate, logged time, approval state), list
+  someone's open work items, and log focus time as that person. Each request
+  is signed with HMAC-SHA256 and a signature works once. The key lives in God
+  Mode > Integrations > Paradise Plaza, which is off until you turn it on;
+  while off, the routes answer 404. Plaza is also in
+  `daftarkan_aplikasi_internal` as an inactive Sign in with Space app. Operator
+  steps, all optional until Plaza goes live: run
+  `python manage.py daftarkan_aplikasi_internal`, generate the key in God Mode,
+  and add the Plaza webhook (see `paradise/PLAZA.md`). No migration.
 
 ---
 
