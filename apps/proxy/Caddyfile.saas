@@ -38,6 +38,10 @@
 		max_size {$FILE_SIZE_LIMIT}
 	}
 
+	# Alamat klien untuk Django, selalu ditimpa (sama dengan Caddyfile.ce, lihat
+	# paradise/MASUK.md "Client address"). Satu paket dengan `trusted_proxies`.
+	request_header X-Real-IP {client_ip}
+
 	encode zstd gzip
 
 	# Alasan lengkap tiap baris header ada di apps/proxy/Caddyfile.ce; sengaja
@@ -111,8 +115,11 @@
 	{$CERT_ACME_DNS}
 	servers {
 		max_header_size 25MB
+		# Sama dengan Caddyfile.ce: kosong = tidak ada yang dipercaya, peer Caddy
+		# adalah kliennya. Isi hanya dengan CIDR proxy sungguhan di depan Caddy.
 		client_ip_headers X-Forwarded-For X-Real-IP
-		trusted_proxies static {$TRUSTED_PROXIES:0.0.0.0/0}
+		trusted_proxies static {$TRUSTED_PROXIES:}
+		trusted_proxies_strict
 	}
 }
 
