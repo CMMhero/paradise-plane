@@ -98,9 +98,9 @@ class Adapter:
         """Check if sign up is enabled or not and raise exception if not enabled"""
 
         # Get configuration value
-        (ENABLE_SIGNUP,) = get_configuration_value([
-            {"key": "ENABLE_SIGNUP", "default": os.environ.get("ENABLE_SIGNUP", "1")}
-        ])
+        (ENABLE_SIGNUP,) = get_configuration_value(
+            [{"key": "ENABLE_SIGNUP", "default": os.environ.get("ENABLE_SIGNUP", "1")}]
+        )
 
         # Check if sign up is disabled and invite is present or not
         # Paradise (KEP-83): undangan kedaluwarsa (INVITE_EXPIRY_DAYS) tidak lagi
@@ -240,7 +240,23 @@ class Adapter:
         user.token_updated_at = timezone.now()
         # Paradise: signing in never reactivates an account. Inactive accounts are
         # refused in complete_login_or_signup(); only God Mode turns them back on.
-        user.save()
+        # Only the sign-in columns are written: a whole-row save from this stale
+        # copy could put is_active (or a password) back after a deactivation that
+        # landed between the read and this save.
+        user.save(
+            update_fields=[
+                "last_login_medium",
+                "last_active",
+                "last_login_time",
+                "last_login_ip",
+                "last_login_uagent",
+                "token",
+                "token_updated_at",
+                "avatar",
+                "avatar_asset",
+                "updated_at",
+            ]
+        )
         return user
 
     def delete_old_avatar(self, user):
@@ -293,7 +309,19 @@ class Adapter:
         else:
             user.avatar = avatar
 
-        user.save()
+        # Paradise: write only the synced columns (see save_user_data).
+        user.save(
+            update_fields=[
+                "first_name",
+                "last_name",
+                "display_name",
+                "avatar",
+                "avatar_asset",
+                "token",
+                "token_updated_at",
+                "updated_at",
+            ]
+        )
         return user
 
     def complete_login_or_signup(self):

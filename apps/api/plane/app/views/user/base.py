@@ -48,6 +48,7 @@ from plane.license.models import Instance, InstanceAdmin
 from plane.utils.paginator import BasePaginator
 from plane.utils.order_queryset import ACTIVITY_ORDER_BY_ALLOWLIST, sanitize_order_by
 from plane.authentication.utils.host import user_ip
+from plane.authentication.masuk.metode import cabut_semua as cabut_cara_masuk
 from plane.bgtasks.user_deactivation_email_task import user_deactivation_email
 from plane.utils.host import base_host
 from plane.bgtasks.user_email_update_task import send_email_update_magic_code, send_email_update_confirmation
@@ -319,6 +320,10 @@ class UserEndpoint(BaseViewSet):
 
         # Delete all sessions
         Session.objects.filter(user_id=request.user.id).delete()
+
+        # Paradise: same as God Mode deactivation. Passkeys, authenticator, recovery
+        # codes and pending QR approvals go, so they don't come back on reactivation.
+        cabut_cara_masuk(user)
 
         # Profile updates
         profile = Profile.objects.get(user=user)
