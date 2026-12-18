@@ -8,7 +8,13 @@
 // plane imports
 import { API_BASE_URL } from "@plane/constants";
 import type { TParadiseNavPreferenceKey } from "@plane/constants";
-import type { TNotificationPreferenceKey, TNotificationPreferences, TTampilan } from "@plane/types";
+import type {
+  TNotificationPreferenceKey,
+  TNotificationPreferences,
+  TSignInMethodKey,
+  TSignInMethodsInventory,
+  TTampilan,
+} from "@plane/types";
 // api service
 import { APIService } from "../api.service";
 
@@ -423,6 +429,27 @@ export class InstanceMemberService extends APIService {
    */
   async hapus(id: string, konfirmasi: string): Promise<{ id: string; sessions_ended: number }> {
     return this.delete(`/api/instances/members/${id}/`, { konfirmasi })
+      .then((r) => r?.data)
+      .catch((e) => {
+        throw e?.response?.data ?? e;
+      });
+  }
+
+  /** Passkey, autentikator, dan sisa kode pemulihan satu orang (paradise/MASUK.md). Tanpa rahasia. */
+  async caraMasuk(id: string): Promise<TSignInMethodsInventory> {
+    return this.get(`/api/instances/members/${id}/sign-in-methods/`)
+      .then((r) => r?.data)
+      .catch((e) => {
+        throw e?.response?.data ?? e;
+      });
+  }
+
+  /** Atur ulang cara masuk (mis. ponsel hilang): audit, email ke orangnya, dan semua sesinya diakhiri. */
+  async aturUlangCaraMasuk(
+    id: string,
+    methods: (TSignInMethodKey | "all")[]
+  ): Promise<TSignInMethodsInventory & { sessions_ended: number }> {
+    return this.post(`/api/instances/members/${id}/sign-in-methods/`, { methods, end_sessions: true })
       .then((r) => r?.data)
       .catch((e) => {
         throw e?.response?.data ?? e;

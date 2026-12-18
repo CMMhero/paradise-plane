@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import { KeyRound, Mails } from "lucide-react";
+import { Fingerprint, KeyRound, Mails, ScanQrCode, Smartphone } from "lucide-react";
 // types
 import type {
   TCoreInstanceAuthenticationModeKeys,
@@ -24,6 +24,8 @@ import { GithubConfiguration } from "@/components/authentication/github-config";
 import { GitlabConfiguration } from "@/components/authentication/gitlab-config";
 import { GoogleConfiguration } from "@/components/authentication/google-config";
 import { PasswordLoginConfiguration } from "@/components/authentication/password-config-switch";
+import { MasukConfigSwitch } from "@/components/authentication/masuk-config-switch";
+import { godmodeStrings } from "@/app/i18n/godmode";
 
 // Authentication methods
 export const getCoreAuthenticationModesMap: (
@@ -48,6 +50,52 @@ export const getCoreAuthenticationModesMap: (
     icon: <KeyRound className="h-6 w-6 p-0.5 text-tertiary" />,
     config: <PasswordLoginConfiguration disabled={disabled} updateConfig={updateConfig} />,
     enabledConfigKey: "ENABLE_EMAIL_PASSWORD",
+  },
+  // Paradise: masuk tanpa kata sandi (paradise/MASUK.md). Setiap orang memasangnya sendiri.
+  passkeys: {
+    key: "passkeys",
+    name: godmodeStrings.masuk.passkeys_name,
+    description: godmodeStrings.masuk.passkeys_description,
+    icon: <Fingerprint className="h-6 w-6 p-0.5 text-tertiary" />,
+    config: (
+      <MasukConfigSwitch
+        configKey="ENABLE_PASSKEY_LOGIN"
+        label={godmodeStrings.masuk.passkeys_name}
+        disabled={disabled}
+        updateConfig={updateConfig}
+      />
+    ),
+    enabledConfigKey: "ENABLE_PASSKEY_LOGIN",
+  },
+  "authenticator-app": {
+    key: "authenticator-app",
+    name: godmodeStrings.masuk.authenticator_name,
+    description: godmodeStrings.masuk.authenticator_description,
+    icon: <Smartphone className="h-6 w-6 p-0.5 text-tertiary" />,
+    config: (
+      <MasukConfigSwitch
+        configKey="ENABLE_TOTP_LOGIN"
+        label={godmodeStrings.masuk.authenticator_name}
+        disabled={disabled}
+        updateConfig={updateConfig}
+      />
+    ),
+    enabledConfigKey: "ENABLE_TOTP_LOGIN",
+  },
+  "qr-sign-in": {
+    key: "qr-sign-in",
+    name: godmodeStrings.masuk.qr_name,
+    description: godmodeStrings.masuk.qr_description,
+    icon: <ScanQrCode className="h-6 w-6 p-0.5 text-tertiary" />,
+    config: (
+      <MasukConfigSwitch
+        configKey="ENABLE_QR_LOGIN"
+        label={godmodeStrings.masuk.qr_name}
+        disabled={disabled}
+        updateConfig={updateConfig}
+      />
+    ),
+    enabledConfigKey: "ENABLE_QR_LOGIN",
   },
   google: {
     key: "google",

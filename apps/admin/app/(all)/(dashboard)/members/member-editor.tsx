@@ -51,6 +51,7 @@ import { UnsavedIndicator, useUnsavedChanges } from "@/components/common/unsaved
 import { cocokKonfirmasiGrant, useGodmodeStrings, type TGodmodeStrings } from "@/app/i18n/godmode";
 import { namaJenjang, peranBawaan } from "../organisasi/papan-logika";
 import { PERAN_DEFAULT } from "./constants";
+import { CaraMasukPanel } from "./cara-masuk-panel";
 import { PreferensiMember, useMemberPreferences } from "./preferensi";
 
 const memberService = new InstanceMemberService();
@@ -483,6 +484,8 @@ export function MemberEditor({
             onTataLetak={pref.ubahTataLetak}
           />
         </Panel>
+
+        <CaraMasukPanel member={member} />
 
         {member.is_super_admin ? (
           <Panel

@@ -15,6 +15,9 @@ export const useAuthenticationModes = (props: TGetAuthenticationModeProps): TIns
   const availableAuthenticationModes: TInstanceAuthenticationModes[] = [
     authenticationModes["unique-codes"],
     authenticationModes["passwords-login"],
+    authenticationModes["passkeys"],
+    authenticationModes["authenticator-app"],
+    authenticationModes["qr-sign-in"],
     authenticationModes["google"],
     authenticationModes["github"],
     authenticationModes["gitlab"],

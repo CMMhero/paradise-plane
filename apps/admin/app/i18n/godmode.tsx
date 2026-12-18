@@ -1087,6 +1087,51 @@ const en = {
     import_done_body: "{set} changed, {unchanged} already set.",
     import_failed: "Could not import the file.",
   },
+  /** Passwordless sign-in (paradise/MASUK.md): Access methods cards and the member editor panel. */
+  masuk: {
+    passkeys_name: "Passkeys",
+    passkeys_description:
+      "Fingerprint, face, Windows Hello PIN, or a security key. Each person adds their own in Settings > Security. Works only at the https address below.",
+    authenticator_name: "Authenticator app",
+    authenticator_description:
+      "6-digit codes from Google Authenticator, Microsoft Authenticator, or a similar app, set up by each person in Settings > Security.",
+    qr_name: "QR sign-in",
+    qr_description:
+      "Sign in on a computer by scanning its QR code with a phone that is already signed in, then picking the matching number.",
+    rp_title: "Passkey address",
+    rp_description:
+      "Passkeys are tied to one domain. They never work on an IP address or plain http, so staff who open Space by IP see a link to this address instead.",
+    rp_id: "RP ID (domain)",
+    rp_origin: "Origin (full https address)",
+    rp_effective: "Passkeys work at {origin}.",
+    rp_problem: "Passkeys can't be used yet: {problem}",
+    rp_placeholder_hint: "Leave both empty to use the server's WEB_URL.",
+    rp_saved: "Passkey address saved",
+    rp_save_failed: "Could not save the passkey address",
+    panel_title: "Sign-in methods",
+    panel_note:
+      "Passkeys, authenticator app, and recovery codes this person added. Reset them when a phone or laptop is lost.",
+    none: "No passwordless sign-in methods.",
+    passkey_row: 'Passkey "{name}"',
+    added: "added {date}",
+    last_used: "last used {date}",
+    never_used: "never used",
+    authenticator_row: "Authenticator app",
+    recovery_row: "Recovery codes: {n} of 10 left",
+    reset_all: "Reset all",
+    reset_one: "Reset",
+    reset_title: "Reset sign-in methods for {name}?",
+    reset_body:
+      "They lose {what} and are signed out everywhere, including on a lost phone. They get an email, and can sign in with a password or an email code, then add new methods.",
+    reset_what_all: "every passkey, the authenticator app, and the recovery codes",
+    reset_what_passkey: "every passkey",
+    reset_what_totp: "the authenticator app",
+    reset_what_recovery: "the recovery codes",
+    reset_confirm: "Reset and sign out",
+    reset_done: "Sign-in methods reset",
+    reset_done_body: "{n} session(s) ended. {name} was emailed.",
+    reset_failed: "Could not reset sign-in methods",
+  },
 };
 
 export type TGodmodeStrings = typeof en;
