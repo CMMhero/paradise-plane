@@ -6,10 +6,10 @@
  */
 
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { KUNCI_TAMPILAN, TAMPILAN, TAMPILAN_PABRIK } from "@plane/types";
 import { baruMendarat, jalurHalamanAwal } from "@/lib/halaman-awal";
-import { bacaTampilan, CHROMA_RONA, terangRona, terapkanTampilan } from "@/lib/tampilan";
+import { bacaTampilan, buatPenundaSimpan, CHROMA_RONA, terangRona, terapkanTampilan } from "@/lib/tampilan";
 import { buatAkar, kontras } from "./helpers/token-css";
 
 const ROOT = new URL("../../../", import.meta.url);
@@ -68,12 +68,51 @@ describe("bacaTampilan", () => {
     expect(hasil.kepadatan).toBe("rapat");
   });
 
-  it("rona harus bilangan bulat 0..359", () => {
-    for (const rona of [-1, 360, 12.5, "120", true]) {
-      expect(bacaTampilan({ theme: "light", rona } as never).rona).toBe(210);
+  // Berkas yang sama dibaca plane/tests/contract/app/test_tampilan_profil_app.py:
+  // web dan API harus sepakat untuk setiap nilai, termasuk 210.0.
+  const kasusRona = JSON.parse(baca("apps/api/plane/tests/data/rona_kasus.json")) as {
+    sah: number[];
+    tak_sah: unknown[];
+  };
+
+  it("rona: kasus sah dipakai, kasus tak sah jatuh ke pabrik (kasus bersama dengan API)", () => {
+    for (const rona of kasusRona.sah) expect(bacaTampilan({ theme: "light", rona } as never).rona).toBe(rona);
+    for (const rona of kasusRona.tak_sah) {
+      expect(bacaTampilan({ theme: "light", rona } as never).rona, JSON.stringify(rona)).toBe(TAMPILAN.rona.pabrik);
     }
-    expect(bacaTampilan({ theme: "light", rona: 0 }).rona).toBe(0);
-    expect(bacaTampilan({ theme: "light", rona: 359 }).rona).toBe(359);
+  });
+});
+
+describe("buatPenundaSimpan", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("hanya nilai terakhir yang disimpan, sekali, sesudah jeda", () => {
+    vi.useFakeTimers();
+    const simpan = vi.fn();
+    const penunda = buatPenundaSimpan<number>(400);
+    penunda.jadwalkan(10, simpan);
+    vi.advanceTimersByTime(300);
+    penunda.jadwalkan(20, simpan);
+    vi.advanceTimersByTime(399);
+    expect(simpan).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(simpan.mock.calls).toEqual([[20]]);
+  });
+
+  it("siram menyimpan yang tertunda sekarang dan tidak menyimpan dua kali", () => {
+    vi.useFakeTimers();
+    const simpan = vi.fn();
+    const penunda = buatPenundaSimpan<number>(400);
+    penunda.jadwalkan(77, simpan);
+    penunda.siram();
+    expect(simpan.mock.calls).toEqual([[77]]);
+    vi.advanceTimersByTime(1000);
+    penunda.siram();
+    expect(simpan).toHaveBeenCalledTimes(1);
+  });
+
+  it("siram tanpa yang tertunda tidak berbuat apa-apa", () => {
+    expect(() => buatPenundaSimpan<number>().siram()).not.toThrow();
   });
 });
 

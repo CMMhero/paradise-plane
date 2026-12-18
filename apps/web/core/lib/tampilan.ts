@@ -70,3 +70,28 @@ export function terapkanTampilan(tampilan: TTampilan, root: HTMLElement = docume
 /** Sidik nilai tampilan untuk dependensi efek: store mengubah objek `theme` di tempat. */
 export const sidikTampilan = (theme: Partial<IUserTheme> | undefined): string =>
   KUNCI_TAMPILAN.map((k) => String(theme?.[k] ?? "")).join("|");
+
+/**
+ * Simpan tertunda untuk kontrol yang berubah terus (penggeser hue): hanya nilai
+ * terakhir yang disimpan, 400 ms sesudah berhenti. `siram` menyimpan yang
+ * tertunda SEKARANG; dipanggil saat kontrolnya hilang dari layar, supaya
+ * pratinjau yang sudah terlanjur terpasang di <html> tidak pernah tak tersimpan.
+ */
+export function buatPenundaSimpan<T>(jeda = 400) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let menunggu: { nilai: T; simpan: (nilai: T) => void } | undefined;
+  const siram = () => {
+    clearTimeout(timer);
+    const tertunda = menunggu;
+    menunggu = undefined;
+    tertunda?.simpan(tertunda.nilai);
+  };
+  return {
+    jadwalkan(nilai: T, simpan: (nilai: T) => void) {
+      clearTimeout(timer);
+      menunggu = { nilai, simpan };
+      timer = setTimeout(siram, jeda);
+    },
+    siram,
+  };
+}

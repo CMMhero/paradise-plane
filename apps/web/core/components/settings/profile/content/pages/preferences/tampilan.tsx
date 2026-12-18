@@ -10,7 +10,7 @@
  * terlihat seketika (pratinjau hidup). Bawaan akun baru di God Mode.
  */
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { observer } from "mobx-react";
 import { useParams } from "next/navigation";
@@ -27,7 +27,7 @@ import { SettingsControlItem } from "@/components/settings/control-item";
 // hooks
 import { useUserProfile } from "@/hooks/store/user";
 // lib
-import { bacaTampilan, CHROMA_RONA, terangRona, terapkanTampilan } from "@/lib/tampilan";
+import { bacaTampilan, buatPenundaSimpan, CHROMA_RONA, terangRona, terapkanTampilan } from "@/lib/tampilan";
 
 /**
  * Contoh warna tiap skema untuk pratinjau di daftar pilihan: latar terang,
@@ -177,25 +177,27 @@ const LABEL: { [K in TKunciPilihan]: (nilai: TTampilan[K], t: TT, rona: number) 
   halaman_awal: (nilai, t) => t({ home: "home.title", your_work: "your_work", inbox: "notification.label" }[nilai]),
 };
 
-/** Penggeser hue. Pratinjau langsung ke <html>, simpan sesudah berhenti menggeser. */
+/**
+ * Penggeser hue. Pratinjau langsung ke <html>, simpan sesudah berhenti menggeser.
+ * Meninggalkan halaman sebelum simpan jalan = simpan sekarang, bukan buang.
+ */
 function PenggeserRona({ rona, onSimpan }: { rona: number; onSimpan: (rona: number) => void }) {
   const { t } = useTranslation();
   const { data: userProfile } = useUserProfile();
   const [draf, setDraf] = useState(rona);
   const [terakhir, setTerakhir] = useState(rona);
-  const tunda = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const [penunda] = useState(() => buatPenundaSimpan<number>());
   // Nilai tersimpan berubah dari luar (perangkat lain, gagal simpan) -> ikuti.
   if (rona !== terakhir) {
     setTerakhir(rona);
     setDraf(rona);
   }
-  useEffect(() => () => clearTimeout(tunda.current), []);
+  useEffect(() => () => penunda.siram(), [penunda]);
 
   const geser = (nilai: number) => {
     setDraf(nilai);
     terapkanTampilan({ ...bacaTampilan(userProfile?.theme), rona: nilai });
-    clearTimeout(tunda.current);
-    tunda.current = setTimeout(() => onSimpan(nilai), 400);
+    penunda.jadwalkan(nilai, onSimpan);
   };
 
   return (
