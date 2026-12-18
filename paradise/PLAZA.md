@@ -207,7 +207,8 @@ The office is small, so Plaza fetches the whole list on every sync. An
     "is_active": true,
     "level": "supervisor",
     "division": { "id": "...", "kode": "IT", "nama": "Information Technology", "emoji": "💻" },
-    "departments": [{ "id": "...", "project_id": "...", "nama": "IT SAP", "level": "supervisor" }]
+    "departments": [{ "id": "...", "project_id": "...", "nama": "IT SAP", "level": "supervisor", "is_lead": true }],
+    "lead_of": ["<department id>"]
   }
 ]
 ```
@@ -228,13 +229,21 @@ null for a department that has none yet. `emoji` can be an empty string.
 carries their level in that department. Levels, lowest first: `staff`,
 `leader`, `supervisor`, `assistant_manager`, `manager`, `branch_manager`,
 `secretary`, `director`. `level` is null when the person has no placement.
-Only staff, leaders, supervisors and assistant managers are placed in
-departments. A department's leads are the people whose entry for it says
-`leader`, `supervisor` or `assistant_manager`. Leaders direct the staff of one
-department but approve nothing; supervisors and above approve. Managers are
-placed on a division, so they appear with that `division` and no departments.
-Secretaries and directors cover the whole organisation and have no placement
-row for a division or department.
+Managers are placed on a division, so they appear with that `division` and no
+departments. Secretaries and directors cover the whole organisation and have
+no division or department.
+
+A lead is someone who can approve a staff member's work in that department.
+Space answers this with the same functions its approval queue uses
+(`calon_penyetuju` and `saring_penyetuju` in `plane/utils/hierarki.py`), so a
+lead in Plaza is always an approver in Space. `is_lead` marks it on the
+person's own department entries. `lead_of` lists every department they lead,
+including departments they are not placed in, which is how a division's
+manager shows up as a lead. Leaders direct staff but approve nothing, so they
+are never leads. A department without a project has no leads. Who counts
+follows the God Mode approval rules (approver minimum level, directors only
+for items created by managers and above), so it can change without anyone's
+placement changing.
 
 **`GET issues/<id>/`** returns one work item, archived ones included. Plane
 archives finished items automatically, and XP may re-read an item after that.

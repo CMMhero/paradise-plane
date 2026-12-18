@@ -56,6 +56,7 @@ from plane.db.models import (
 )
 from plane.db.models.project import ROLE
 from plane.plaza.autentikasi import PlazaAuthentication, konfigurasi_plaza
+from plane.utils.hierarki import calon_penyetuju, peta_tingkat, saring_penyetuju
 
 GRUP_TERBUKA = ("backlog", "unstarted", "started")
 # Kode jenjang yang dibaca Plaza: stabil dan berbahasa Inggris, lepas dari angka
@@ -135,42 +136,71 @@ class PlazaView(APIView):
         super().initial(request, *args, **kwargs)
 
 
+def _pemimpin_departemen(project_departemen):
+    """{departemen_id: {user_id}}: siapa yang menyetujui pengajuan staf di departemen itu.
+
+    Fungsi yang sama dengan antrean persetujuan (`calon_penyetuju` lalu
+    `saring_penyetuju` untuk pemohon dan pembuat berjenjang staf), jadi "lead" di
+    Plaza selalu orang yang memang bisa menyetujui. Departemen tanpa project tidak
+    punya penyetuju.
+    """
+    hasil = {}
+    for dep_id, (project_id, workspace_id) in project_departemen.items():
+        peta = peta_tingkat(workspace_id, project_id)
+        calon = calon_penyetuju(workspace_id, project_id, peta=peta)
+        hasil[dep_id] = set(saring_penyetuju(calon, peta, pemohon_id=None))
+    return hasil
+
+
 def _organisasi(user_ids):
-    """{user_id: (jenjang | None, divisi | None, [departemen])} dari penempatan God Mode (KEP-29).
+    """{user_id: {level, division, departments, lead_of}} dari penempatan God Mode (KEP-29).
 
     Jenjang dan divisi dari baris berjenjang tertinggi (manager: divisinya sendiri,
     staf/supervisor: divisi departemennya). Departemen = semua departemen tempat
-    orang itu ditempatkan, masing-masing dengan jenjangnya di sana. Tempat yang sudah
-    dihapus dilewati.
+    orang itu ditempatkan, masing-masing dengan jenjangnya di sana. `lead_of` =
+    departemen yang pengajuan stafnya boleh ia setujui, ditempatkan di sana atau
+    tidak (manager duduk di divisi). Tempat yang sudah dihapus dilewati.
     """
     baris = (
         JabatanOrganisasi.objects.filter(member_id__in=user_ids)
         .select_related("departemen__divisi", "divisi")
         .order_by("member_id", "-tingkat", "created_at")
     )
-    project_departemen = dict(
-        DepartemenProject.objects.filter(project__deleted_at__isnull=True).values_list("departemen_id", "project_id")
-    )
+    project_departemen = {
+        dep_id: (project_id, workspace_id)
+        for dep_id, project_id, workspace_id in DepartemenProject.objects.filter(
+            project__deleted_at__isnull=True, departemen__deleted_at__isnull=True
+        ).values_list("departemen_id", "project_id", "workspace_id")
+    }
+    pemimpin = _pemimpin_departemen(project_departemen)
     hasil = {}
     for b in baris:
-        jenjang, divisi, departemen = hasil.setdefault(b.member_id, (JENJANG_PLAZA.get(b.tingkat), None, []))
+        orang = hasil.setdefault(
+            b.member_id,
+            {
+                "level": JENJANG_PLAZA.get(b.tingkat),
+                "division": None,
+                "departments": [],
+                "lead_of": sorted(str(d) for d, ids in pemimpin.items() if b.member_id in ids),
+            },
+        )
         dep = b.departemen if b.departemen and b.departemen.deleted_at is None else None
         div = b.divisi if b.divisi and b.divisi.deleted_at is None else None
         if div is None and dep is not None and dep.divisi.deleted_at is None:
             div = dep.divisi
-        if dep is not None and all(d["id"] != str(dep.id) for d in departemen):
-            pid = project_departemen.get(dep.id)
-            departemen.append(
+        if dep is not None and all(d["id"] != str(dep.id) for d in orang["departments"]):
+            pid = project_departemen.get(dep.id, (None, None))[0]
+            orang["departments"].append(
                 {
                     "id": str(dep.id),
                     "project_id": str(pid) if pid else None,
                     "nama": dep.nama,
                     "level": JENJANG_PLAZA.get(b.tingkat),
+                    "is_lead": b.member_id in pemimpin.get(dep.id, ()),
                 }
             )
-        if divisi is None and div is not None:
-            divisi = {"id": str(div.id), "kode": div.kode, "nama": div.nama, "emoji": div.emoji}
-        hasil[b.member_id] = (jenjang, divisi, departemen)
+        if orang["division"] is None and div is not None:
+            orang["division"] = {"id": str(div.id), "kode": div.kode, "nama": div.nama, "emoji": div.emoji}
     return hasil
 
 
@@ -197,7 +227,7 @@ class PlazaUsersEndpoint(PlazaView):
         organisasi = _organisasi([u.id for u in users])
         data = []
         for u in users:
-            jenjang, divisi, departemen = organisasi.get(u.id, (None, None, []))
+            org = organisasi.get(u.id, {"level": None, "division": None, "departments": [], "lead_of": []})
             data.append(
                 {
                     "sub": str(u.id),
@@ -206,9 +236,7 @@ class PlazaUsersEndpoint(PlazaView):
                     "full_name": u.full_name or u.display_name,
                     "avatar_url": foto_absolut(u),
                     "is_active": u.is_active and u.punya_anggota_aktif,
-                    "level": jenjang,
-                    "division": divisi,
-                    "departments": departemen,
+                    **org,
                 }
             )
         return Response(data)

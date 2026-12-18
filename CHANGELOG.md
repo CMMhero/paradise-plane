@@ -68,7 +68,10 @@ Date format: YYYY-MM-DD. Commit references point to this repository.
   `daftarkan_aplikasi_internal` as an inactive Sign in with Space app. Operator
   steps, all optional until Plaza goes live: run
   `python manage.py daftarkan_aplikasi_internal`, generate the key in God Mode,
-  and add the Plaza webhook (see `paradise/PLAZA.md`). No migration.
+  and add the Plaza webhook (see `paradise/PLAZA.md`). Migration `0200` adds
+  `Issue.completed_by`, who moved a work item to Done (for approved items the
+  staff member who submitted it). Items finished before the migration keep it
+  empty.
 
 ---
 

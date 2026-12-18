@@ -35,6 +35,7 @@ from plane.db.models import (
     STATUS_PERSETUJUAN_MENUNGGU,
     State,
     TINGKAT_MANAGER,
+    TINGKAT_LEADER,
     TINGKAT_MEMBER,
     TINGKAT_SUPERVISOR,
     User,
@@ -316,25 +317,60 @@ class TestUsers:
             "level": "staff",
             "division": {"id": str(org.ops.id), "kode": "OPS", "nama": "Operations", "emoji": "🛠️"},
             "departments": [
-                {"id": str(org.maint.id), "project_id": str(org.project.id), "nama": "Maintenance", "level": "staff"}
+                {
+                    "id": str(org.maint.id),
+                    "project_id": str(org.project.id),
+                    "nama": "Maintenance",
+                    "level": "staff",
+                    "is_lead": False,
+                }
             ],
+            "lead_of": [],
         }
         manager = per_sub[str(org.manager.id)]
         assert (manager["level"], manager["division"]["id"], manager["departments"]) == ("manager", str(org.ops.id), [])
 
-    def test_jenjang_per_departemen_menandai_pemimpinnya(self, plaza, org):
+    def test_lead_adalah_penyetuju_departemen(self, plaza, org):
+        """Lead = orang yang bisa menyetujui pengajuan staf di departemen itu (calon_penyetuju)."""
         spv = _user("spv", org.ws)
+        leader = _user("leader", org.ws)
         gudang = Departemen.objects.create(workspace=org.ws, divisi=org.ops, kode="WH", nama="Warehouse")
         JabatanOrganisasi.objects.create(workspace=org.ws, member=spv, tingkat=TINGKAT_SUPERVISOR, departemen=org.maint)
         JabatanOrganisasi.objects.create(workspace=org.ws, member=spv, tingkat=TINGKAT_SUPERVISOR, departemen=gudang)
+        JabatanOrganisasi.objects.create(workspace=org.ws, member=leader, tingkat=TINGKAT_LEADER, departemen=org.maint)
         polos = _user("polos", org.ws)
+
         per_sub = {u["sub"]: u for u in _kirim("GET", f"{BASE}/users/").json()}
-        assert per_sub[str(spv.id)]["level"] == "supervisor"
-        assert sorted((d["nama"], d["level"]) for d in per_sub[str(spv.id)]["departments"]) == [
-            ("Maintenance", "supervisor"),
-            ("Warehouse", "supervisor"),
+        orang = {
+            nama: per_sub[str(u.id)]
+            for nama, u in (
+                ("spv", spv),
+                ("leader", leader),
+                ("staf", org.staf),
+                ("manager", org.manager),
+                ("polos", polos),
+            )
+        }
+        assert {n: o["level"] for n, o in orang.items()} == {
+            "spv": "supervisor",
+            "leader": "leader",
+            "staf": "staff",
+            "manager": "manager",
+            "polos": None,
+        }
+        assert sorted((d["nama"], d["level"], d["is_lead"]) for d in orang["spv"]["departments"]) == [
+            ("Maintenance", "supervisor", True),
+            ("Warehouse", "supervisor", False),
         ]
-        assert (per_sub[str(polos.id)]["level"], per_sub[str(polos.id)]["departments"]) == (None, [])
+        assert [(d["level"], d["is_lead"]) for d in orang["leader"]["departments"]] == [("leader", False)]
+        assert {n: o["lead_of"] for n, o in orang.items()} == {
+            "spv": [str(org.maint.id)],
+            "leader": [],
+            "staf": [],
+            "manager": [str(org.maint.id)],
+            "polos": [],
+        }
+        assert orang["polos"]["departments"] == []
 
     def test_nonaktif_ditandai_bot_tidak_ada(self, plaza, org):
         mati = _user("mati", org.ws, is_active=False)
