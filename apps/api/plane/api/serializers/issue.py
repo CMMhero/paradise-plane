@@ -69,7 +69,7 @@ class IssueSerializer(BaseSerializer):
 
     class Meta:
         model = Issue
-        read_only_fields = ["id", "workspace", "project", "updated_by", "updated_at", "completed_at"]
+        read_only_fields = ["id", "workspace", "project", "updated_by", "updated_at", "completed_at", "completed_by"]
         exclude = ["description_json", "description_stripped"]
 
     def validate(self, data):
@@ -904,6 +904,7 @@ class IssueExpandSerializer(BaseSerializer):
             "created_at",
             "updated_at",
             "completed_at",
+            "completed_by",
         ]
 
 

@@ -274,6 +274,17 @@ class Issue(ChangeTrackerMixin, ProjectBaseModel):
         except ImportError as e:
             log_exception(e)
 
+    def _sudah_selesai_sebelumnya(self):
+        """True bila tugas sudah selesai sebelum perubahan status ini (status lamanya grup completed)."""
+        if self._state.adding or self.completed_at is None:
+            return False
+        from plane.db.models import State
+
+        lama = self._original_values.get("state_id")
+        if lama is None:
+            return False
+        return State.objects.filter(pk=lama, group=StateGroup.COMPLETED.value).exists()
+
     def _sync_completed_at(self, kwargs):
         """Update completed_at when state changes. Returns kwargs."""
         if not self.state:
@@ -282,6 +293,11 @@ class Issue(ChangeTrackerMixin, ProjectBaseModel):
             return kwargs
 
         if self.state.group == StateGroup.COMPLETED.value:
+            if self._sudah_selesai_sebelumnya():
+                # Pindah antar dua status selesai: penyelesai dan waktunya tetap yang pertama.
+                # Plaza membayar XP ke `completed_by`; mencap ulang memindahkannya ke orang
+                # yang sekadar merapikan status.
+                return kwargs
             # KEP-84: tugas yang selesai lewat persetujuan bisa membawa waktu
             # selesainya sendiri (saat staf mengajukan, APPROVAL_FINISH_TIME=0),
             # disetel `_selesaikan_tugas` di app/views/issue/persetujuan.py.

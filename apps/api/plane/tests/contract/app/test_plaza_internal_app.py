@@ -18,6 +18,7 @@ from django.utils import timezone
 from rest_framework.test import APIClient, APIRequestFactory, force_authenticate
 
 from plane.db.models import (
+    APIToken,
     Departemen,
     DepartemenProject,
     Divisi,
@@ -623,6 +624,81 @@ class TestPersetujuanAlurNyata:
         _assign(issue, tanpa_jenjang)
         self._selesaikan(org, tanpa_jenjang, str(issue.id))
         assert self._baca(issue.id) == ("started", "pending", None)
+
+
+@pytest.mark.django_db
+class TestCompletedByTakBisaDitulis:
+    """`completed_by` memberi XP di Plaza: klien tidak boleh menulisnya, lewat UI maupun token API."""
+
+    def _selesai(self, org):
+        issue = _issue(org)
+        _assign(issue, org.staf)
+        issue._completed_by_override = org.manager
+        issue.state = org.done
+        issue.save()
+        issue.refresh_from_db()
+        assert issue.completed_by_id == org.manager.id
+        return issue
+
+    def test_patch_ui_tidak_mengubah(self, plaza, org):
+        # Tugas yang sudah selesai dikunci (403), jadi celahnya ada di tugas yang masih terbuka.
+        issue = _issue(org)
+        _assign(issue, org.staf)
+        r = _klien(org.manager).patch(
+            f"{URL_TUGAS.format(slug=org.ws.slug, project_id=org.project.id)}{issue.id}/",
+            {"completed_by": str(org.staf.id), "name": "Ganti nama"},
+            format="json",
+        )
+        assert r.status_code in (200, 204), r.content
+        issue.refresh_from_db()
+        assert (issue.name, issue.completed_by_id) == ("Ganti nama", None)
+
+    def test_patch_token_api_tidak_mengubah(self, plaza, org):
+        issue = _issue(org)
+        _assign(issue, org.staf)
+        ProjectMember.objects.update_or_create(
+            project=org.project,
+            member=org.manager,
+            defaults={"workspace": org.ws, "role": 20, "is_active": True},
+        )
+        token = APIToken.objects.create(user=org.manager, label="uji", token="plaza-completed-by-token")
+        r = APIClient().patch(
+            f"/api/v1/workspaces/{org.ws.slug}/projects/{org.project.id}/issues/{issue.id}/",
+            {"completed_by": str(org.staf.id), "name": "Ganti nama"},
+            format="json",
+            HTTP_X_API_KEY=token.token,
+        )
+        assert r.status_code in (200, 204), r.content
+        issue.refresh_from_db()
+        assert (issue.name, issue.completed_by_id) == ("Ganti nama", None)
+
+    def test_pindah_antar_status_selesai_tidak_mencap_ulang(self, plaza, org):
+        done2 = State.objects.create(
+            name="Verified", group="completed", color="#000", project=org.project, workspace=org.ws
+        )
+        issue = self._selesai(org)
+        waktu = issue.completed_at
+        issue = Issue.objects.get(pk=issue.pk)
+        issue._completed_by_override = org.staf
+        issue.state = done2
+        issue.save()
+        issue.refresh_from_db()
+        assert (issue.state_id, issue.completed_by_id, issue.completed_at) == (done2.id, org.manager.id, waktu)
+
+    @pytest.mark.parametrize(
+        "dotted",
+        [
+            "plane.app.serializers.issue.IssueCreateSerializer",
+            "plane.api.serializers.issue.IssueSerializer",
+            "plane.api.serializers.issue.IssueExpandSerializer",
+            "plane.space.serializer.issue.IssueCreateSerializer",
+            "plane.space.serializer.issue.IssueSerializer",
+        ],
+    )
+    def test_serializer_menolak_completed_by(self, dotted):
+        modul, nama = dotted.rsplit(".", 1)
+        kelas = getattr(__import__(modul, fromlist=[nama]), nama)
+        assert kelas().fields["completed_by"].read_only is True
 
 
 @pytest.mark.django_db

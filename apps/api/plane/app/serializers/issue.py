@@ -117,6 +117,7 @@ class IssueCreateSerializer(BaseSerializer):
             "created_at",
             "updated_at",
             "completed_at",
+            "completed_by",
         ]
 
     def to_representation(self, instance):
