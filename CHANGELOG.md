@@ -105,9 +105,18 @@ Date format: YYYY-MM-DD. Commit references point to this repository.
   Plaza's code loads only when someone opens one of its pages. The group is
   hidden when Plaza is not set up (the token endpoint answers 404) or is off
   for that person, and the page shows why instead. A token is reused until
-  about a minute before it expires. Space carries Plaza at commit `074f4cb`
-  (`packages/plaza-ui/PLAZA_REF`). Operator step: none; with Plaza not set up
+  about a minute before it expires. Operator step: none; with Plaza not set up
   nobody sees a change.
+- **Plaza copy updated to `e4d90c8`** (`packages/plaza-ui/PLAZA_REF`). It brings
+  profiles, Pesan Bareng, the lobby (realtime hub at `/plaza/ws`), SAP Lab,
+  events, the badges UI and radio. The sidebar group gains Events and SAP Lab,
+  with icons and labels in all 19 locales. Plaza's chunk is still lazy: only the
+  11 KB area list loads with the sidebar. The proxy already passes WebSockets
+  and unbuffered streams, so the Caddyfile is unchanged. Operator step when
+  Plaza goes live: set `PUBLIC_URL=https://space.paradiseperkasa.com` (the
+  realtime hub rejects other origins), `SAP_LAB_SECRET`, and for radio
+  `COMPOSE_PROFILES=radio`, `RADIO_WORKER_URL` and `RADIO_WORKER_SECRET`;
+  `paradise/PLAZA.md` step 6 lists every variable.
 
 ---
 

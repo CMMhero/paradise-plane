@@ -7,7 +7,9 @@
 
 import type { LucideIcon } from "lucide-react";
 import {
+  CalendarDays,
   Crown,
+  FlaskConical,
   Gamepad2,
   House,
   MonitorSmartphone,
@@ -34,6 +36,8 @@ import { TINT_ICON_CLASS } from "@/components/common/tint";
  */
 const PLAZA_ICONS: Record<PlazaIconName, { icon: LucideIcon; hue: TTintHue }> = {
   house: { icon: House, hue: "indigo" },
+  "calendar-days": { icon: CalendarDays, hue: "crimson" },
+  "flask-conical": { icon: FlaskConical, hue: "emerald" },
   trophy: { icon: Trophy, hue: "yellow" },
   sparkles: { icon: Sparkles, hue: "purple" },
   crown: { icon: Crown, hue: "orange" },

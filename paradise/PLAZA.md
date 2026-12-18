@@ -165,6 +165,51 @@ These go in Plaza's env, not Space's. Space doesn't read them.
 (`/:workspaceSlug/plaza/*`). Check the slug in the Space address bar before
 setting it.
 
+### 6. Plaza's full env at `e4d90c8`
+
+Everything in Plaza's `.env.example` at the commit Space now carries. Required
+means the server exits at startup without it. Secrets are 32+ random
+characters (`openssl rand -base64 32`).
+
+| Variable                                                           | Needed            | Value or note                                                                                                                                     |
+| ------------------------------------------------------------------ | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PUBLIC_URL`                                                       | yes               | **`https://space.paradiseperkasa.com`**, see the Origin note below.                                                                               |
+| `BASE_PATH`, `SPACE_PLAZA_PATH`                                    | yes               | `/plaza`, `/paradise/plaza` (step 5).                                                                                                             |
+| `PORT`, `NODE_ENV`, `LOG_LEVEL`, `JOB_POLL_MS`                     | defaults          | `3000`, `production`, `info`, `1000`. `WEB_DIST_DIR` is set in the Docker image.                                                                  |
+| `DATABASE_URL`, `POSTGRES_PASSWORD`, `POSTGRES_PORT`, `PLAZA_PORT` | yes / defaults    | Plaza's own Postgres. Change the password from `plaza` in production.                                                                             |
+| `SPACE_NETWORK`                                                    | yes               | Space's compose network, `paradise-app_default`. It must exist before `docker compose up` (step 4).                                               |
+| `OIDC_ISSUER`, `OIDC_JWKS_URL`                                     | yes / optional    | Step 5. The JWKS URL defaults to `<issuer>/.well-known/jwks.json`.                                                                                |
+| `DEV_LOGIN`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`                | `false` / empty   | Developer fallback only.                                                                                                                          |
+| `SESSION_ENC_KEY`                                                  | yes               | `openssl rand -base64 32`. Changing it signs everyone out of Plaza's own sessions.                                                                |
+| `SAP_LAB_SECRET`                                                   | yes in production | New. Keys SAP Lab item ids and shuffles. Changing it only reshuffles items.                                                                       |
+| `DIRECTORY_MAX_DEACTIVATION_SHARE`                                 | optional          | Default `0.2`.                                                                                                                                    |
+| `SPACE_WEBHOOK_SECRET`                                             | yes               | The `plane_wh_...` secret from step 3, 16+ characters.                                                                                            |
+| `SPACE_API_URL`, `SPACE_API_KEY_ID`, `SPACE_API_SECRET`            | yes               | Step 2.                                                                                                                                           |
+| `ANTHROPIC_API_KEY`                                                | optional          | Without it finished items take their estimate (or weight 2).                                                                                      |
+| `STANDBY_LOGO_URL`                                                 | optional          | Logo for the Standby widget.                                                                                                                      |
+| `COMPANY_URL`                                                      | optional          | New. Footer link on public profile pages. Default `https://paradiseperkasa.com`.                                                                  |
+| `PROFILE_RESERVED_HANDLES`                                         | optional          | New. Extra handles nobody may pick, comma-separated.                                                                                              |
+| `REALTIME_BUS`                                                     | optional          | New. `local` (default) for one server process, `postgres` to let a second one join.                                                               |
+| `REALTIME_MAX_SOCKETS_PER_IP`                                      | optional          | New. Default `2000`. The office can reach Plaza as one address, so leave it high.                                                                 |
+| `LOBBY_BLOCKED_WORDS`                                              | optional          | New. Extra words the lobby chat filter masks.                                                                                                     |
+| `RADIO_ENABLED`                                                    | optional          | New. Global radio kill switch, default `true`.                                                                                                    |
+| `COMPOSE_PROFILES`                                                 | for radio         | New. Set to `radio` so docker compose starts the stream worker.                                                                                   |
+| `RADIO_WORKER_URL`, `RADIO_WORKER_SECRET`                          | for radio, both   | New. `http://plaza-radio:8080` and a shared secret. The server reaches the worker on the compose network, not through Caddy. Set both or neither. |
+| `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`                       | optional, both    | New. Lets the worker read Spotify links through the Web API.                                                                                      |
+
+**Origin check for realtime.** The lobby hub at `/plaza/ws` compares the
+`Origin` header of the upgrade request with the origin of Plaza's `PUBLIC_URL`.
+Browsers inside Space send `https://space.paradiseperkasa.com`, so `PUBLIC_URL`
+must be exactly `https://space.paradiseperkasa.com` (scheme and host, no path,
+no trailing slash). Any other value, such as an old `plaza.` host or a
+`http://` address, makes every WebSocket handshake fail while the rest of
+Plaza keeps working.
+
+**Proxy.** No Caddyfile change was needed for the new modules. The `/plaza`
+block already passes the WebSocket upgrade, uses `flush_interval -1` so
+`/plaza/radio/<station>/stream` is not buffered, holds open sockets across a
+`caddy reload` (`stream_close_delay 5m`) and strips `Cookie` and `Set-Cookie`.
+
 ## Signing in to Plaza from Space (Contract 4)
 
 `GET /api/plaza/token/` with the normal Space session cookie. Space web calls
@@ -302,7 +347,9 @@ Plaza has no app of its own for staff. Space web shows it:
   `plazaNav`, with Space's own Lucide icons and `plaza.nav.<key>` labels. It
   is folded by default and opens by itself on a Plaza page. Plaza pages have
   no navigation of their own, so the areas have to be listed here; a single
-  "Plaza" link would leave the other areas unreachable.
+  "Plaza" link would leave the other areas unreachable. Icons are mapped in
+  `plaza-nav-icon.tsx` (Events uses `calendar-days`, SAP Lab `flask-conical`)
+  and every area needs a `plaza.nav.<key>` label in all 19 locales.
 - **Profile card (Contract 3).** The member profile card (the popover on any
   avatar or name, and the profile page sidebar, both built from
   `MemberProfileDetails`) has a Plaza section under the contact details: up to
@@ -672,3 +719,10 @@ holidays, so Plaza keeps its own list.
 - Settings keys: `PLAZA_ENABLED`, `PLAZA_KEY_ID`, `PLAZA_SECRET` (encrypted),
   `PLAZA_BASE_URL`. The env variables of the same names only seed them the
   first time `configure_instance` runs.
+
+## Plaza copy history
+
+- `e4d90c8`: profiles, Pesan Bareng, the lobby (realtime hub `/plaza/ws`), SAP
+  Lab, events, badges UI and radio. Needs `SAP_LAB_SECRET`, the radio and
+  realtime variables, and `PUBLIC_URL` at Space's origin (step 6).
+- `074f4cb`: first copy of the UI.
