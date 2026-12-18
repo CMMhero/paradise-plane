@@ -15,6 +15,8 @@ from django.utils import timezone
 from django.db.models import Q
 from django import apps
 
+from crum import get_current_user
+
 # Module imports
 from plane.utils.html_processor import strip_tags
 from plane.utils.path_validator import sanitize_filename
@@ -24,6 +26,12 @@ from .project import ProjectBaseModel
 from plane.utils.uuid import convert_uuid_to_integer
 from .description import Description
 from .state import StateGroup
+
+
+def _pengguna_aktif():
+    """Pengguna request ini dari `crum`, atau None (tugas latar, token API, anonim)."""
+    user = get_current_user()
+    return None if user is None or user.is_anonymous else user
 
 
 def get_default_properties():
@@ -169,6 +177,11 @@ class Issue(ChangeTrackerMixin, ProjectBaseModel):
     labels = models.ManyToManyField("db.Label", blank=True, related_name="labels", through="IssueLabel")
     sort_order = models.FloatField(default=65535)
     completed_at = models.DateTimeField(null=True)
+    # Siapa yang memindahkan tugas ke grup selesai; untuk tugas lewat persetujuan,
+    # staf yang mengajukan, bukan atasan yang menyetujui. Diisi bersama `completed_at`.
+    completed_by = models.ForeignKey(
+        "db.User", related_name="issues_completed", null=True, blank=True, on_delete=models.SET_NULL
+    )
     archived_at = models.DateField(null=True)
     is_draft = models.BooleanField(default=False)
     # Tugas privat (P29): hanya assignee, pembuat, atasan langsung assignee, dan
@@ -273,12 +286,14 @@ class Issue(ChangeTrackerMixin, ProjectBaseModel):
             # selesainya sendiri (saat staf mengajukan, APPROVAL_FINISH_TIME=0),
             # disetel `_selesaikan_tugas` di app/views/issue/persetujuan.py.
             self.completed_at = getattr(self, "_completed_at_override", None) or timezone.now()
+            self.completed_by = getattr(self, "_completed_by_override", None) or _pengguna_aktif()
         else:
             self.completed_at = None
+            self.completed_by = None
 
         update_fields = kwargs.get("update_fields")
         if update_fields is not None:
-            kwargs["update_fields"] = list(set(update_fields) | {"completed_at"})
+            kwargs["update_fields"] = list(set(update_fields) | {"completed_at", "completed_by"})
         return kwargs
 
     def _sync_tanggal_otomatis(self, kwargs):

@@ -205,8 +205,9 @@ The office is small, so Plaza fetches the whole list on every sync. An
     "full_name": "Budi Santoso",
     "avatar_url": "https://space.paradiseperkasa.com/api/assets/v2/static/...",
     "is_active": true,
+    "level": "supervisor",
     "division": { "id": "...", "kode": "IT", "nama": "Information Technology", "emoji": "💻" },
-    "departments": [{ "id": "...", "project_id": "...", "nama": "IT SAP" }]
+    "departments": [{ "id": "...", "project_id": "...", "nama": "IT SAP", "level": "supervisor" }]
   }
 ]
 ```
@@ -223,6 +224,18 @@ department they are placed in; `project_id` is the department's project, or
 null for a department that has none yet. `emoji` can be an empty string.
 `avatar_url` is null when there is no photo.
 
+`level` is the person's highest God Mode level, and each department entry
+carries their level in that department. Levels, lowest first: `staff`,
+`leader`, `supervisor`, `assistant_manager`, `manager`, `branch_manager`,
+`secretary`, `director`. `level` is null when the person has no placement.
+Only staff, leaders, supervisors and assistant managers are placed in
+departments. A department's leads are the people whose entry for it says
+`leader`, `supervisor` or `assistant_manager`. Leaders direct the staff of one
+department but approve nothing; supervisors and above approve. Managers are
+placed on a division, so they appear with that `division` and no departments.
+Secretaries and directors cover the whole organisation and have no placement
+row for a division or department.
+
 **`GET issues/<id>/`** returns one work item, archived ones included. Plane
 archives finished items automatically, and XP may re-read an item after that.
 Deleted, draft and triage items answer 404.
@@ -236,10 +249,11 @@ Deleted, draft and triage items answer 404.
   "description_text": "Replace the seal",
   "priority": "high",
   "state_group": "completed",
-  "estimate": { "value": "5", "kind": "points" },
+  "estimate": { "value": "5", "kind": "points", "key": 2, "points": 5 },
   "start_date": "2026-12-01",
   "target_date": "2026-12-10",
   "completed_at": "2026-12-09T08:12:00+00:00",
+  "completed_by": "<sub>",
   "created_at": "2026-12-01T01:00:00+00:00",
   "created_by": "<sub>",
   "assignee_ids": ["<sub>"],
@@ -253,7 +267,17 @@ Deleted, draft and triage items answer 404.
 
 - `estimate` is null without an estimate. `value` is the point's stored text
   (a number like `"5"` for points, a label like `"M"` for categories), and
-  `kind` is the estimate system's type.
+  `kind` is the estimate system's type (`points`, `categories` or `time`).
+  `key` is the point's position in its estimate system (an integer, ascending
+  from smallest to largest), so custom category labels can be mapped by order.
+  `points` is `value` as a number for `points` and `time` systems, and null for
+  categories or a value that is not a number. Time estimates are an upstream
+  enterprise feature that Space's UI does not offer.
+- `completed_by` is the person who moved the item into the completed group.
+  For an item that went through approval it is the staff member who submitted
+  it, not the approver. It is null while the item is not completed, for items
+  completed before Space 2.25 recorded it, and for changes made by background
+  jobs.
 - `description_text` is the description with the HTML stripped, `""` when
   empty.
 - `created_by` can be null for items created by the system.

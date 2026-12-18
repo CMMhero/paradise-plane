@@ -36,6 +36,7 @@ from plane.db.models import (
     State,
     TINGKAT_MANAGER,
     TINGKAT_MEMBER,
+    TINGKAT_SUPERVISOR,
     User,
     WorkspaceMember,
 )
@@ -312,12 +313,28 @@ class TestUsers:
             "full_name": "Staf Uji",
             "avatar_url": None,
             "is_active": True,
+            "level": "staff",
             "division": {"id": str(org.ops.id), "kode": "OPS", "nama": "Operations", "emoji": "🛠️"},
-            "departments": [{"id": str(org.maint.id), "project_id": str(org.project.id), "nama": "Maintenance"}],
+            "departments": [
+                {"id": str(org.maint.id), "project_id": str(org.project.id), "nama": "Maintenance", "level": "staff"}
+            ],
         }
         manager = per_sub[str(org.manager.id)]
-        assert manager["division"]["id"] == str(org.ops.id)
-        assert manager["departments"] == []
+        assert (manager["level"], manager["division"]["id"], manager["departments"]) == ("manager", str(org.ops.id), [])
+
+    def test_jenjang_per_departemen_menandai_pemimpinnya(self, plaza, org):
+        spv = _user("spv", org.ws)
+        gudang = Departemen.objects.create(workspace=org.ws, divisi=org.ops, kode="WH", nama="Warehouse")
+        JabatanOrganisasi.objects.create(workspace=org.ws, member=spv, tingkat=TINGKAT_SUPERVISOR, departemen=org.maint)
+        JabatanOrganisasi.objects.create(workspace=org.ws, member=spv, tingkat=TINGKAT_SUPERVISOR, departemen=gudang)
+        polos = _user("polos", org.ws)
+        per_sub = {u["sub"]: u for u in _kirim("GET", f"{BASE}/users/").json()}
+        assert per_sub[str(spv.id)]["level"] == "supervisor"
+        assert sorted((d["nama"], d["level"]) for d in per_sub[str(spv.id)]["departments"]) == [
+            ("Maintenance", "supervisor"),
+            ("Warehouse", "supervisor"),
+        ]
+        assert (per_sub[str(polos.id)]["level"], per_sub[str(polos.id)]["departments"]) == (None, [])
 
     def test_nonaktif_ditandai_bot_tidak_ada(self, plaza, org):
         mati = _user("mati", org.ws, is_active=False)
@@ -401,10 +418,11 @@ class TestIssue:
             "description_text": "Replace the seal",
             "priority": "high",
             "state_group": "completed",
-            "estimate": {"value": "5", "kind": "points"},
+            "estimate": {"value": "5", "kind": "points", "key": 2, "points": 5},
             "start_date": "2026-12-01",
             "target_date": "2026-12-10",
             "completed_at": issue.completed_at.isoformat(),
+            "completed_by": None,
             "created_at": issue.created_at.isoformat(),
             "created_by": str(org.manager.id),
             "assignee_ids": [str(org.staf.id)],
@@ -420,6 +438,18 @@ class TestIssue:
         body = _kirim("GET", f"{BASE}/issues/{_issue(org).id}/").json()
         assert body["estimate"] is None
         assert (body["approval_status"], body["approved_at"], body["completed_at"]) == ("none", None, None)
+
+    @pytest.mark.parametrize(
+        "jenis,nilai,harapan",
+        [("categories", "L", None), ("time", "90", 90), ("points", "2.5", 2.5), ("points", "?", None)],
+    )
+    def test_estimasi_membawa_urutan_dan_angka(self, plaza, org, jenis, nilai, harapan):
+        estimasi = Estimate.objects.create(name=jenis, type=jenis, project=org.project, workspace=org.ws)
+        titik = EstimatePoint.objects.create(
+            estimate=estimasi, key=3, value=nilai, project=org.project, workspace=org.ws
+        )
+        body = _kirim("GET", f"{BASE}/issues/{_issue(org, estimate_point=titik).id}/").json()
+        assert body["estimate"] == {"value": nilai, "kind": jenis, "key": 3, "points": harapan}
 
     def test_selesai_lalu_diarsipkan_tetap_terbaca(self, plaza, org):
         """Plane mengarsipkan tugas selesai secara otomatis; XP membaca ulang belakangan."""
@@ -503,6 +533,10 @@ class TestPersetujuanAlurNyata:
         body = _kirim("GET", f"{BASE}/issues/{issue_id}/").json()
         return body["state_group"], body["approval_status"], body["approved_at"]
 
+    def _completed_by(self, issue_id):
+        cache.clear()
+        return _kirim("GET", f"{BASE}/issues/{issue_id}/").json()["completed_by"]
+
     def test_staf_selesai_ditahan_lalu_disetujui(self, plaza, org, django_capture_on_commit_callbacks, monkeypatch):
         issue_id = self._buat(org, org.staf)
         self._selesaikan(org, org.staf, issue_id)
@@ -516,6 +550,7 @@ class TestPersetujuanAlurNyata:
             self._putuskan(org, "setujui", issue_id)
         disetujui = PersetujuanPenugasan.objects.get(issue_id=issue_id).diputuskan_pada
         assert self._baca(issue_id) == ("completed", "approved", disetujui.isoformat())
+        assert self._completed_by(issue_id) == str(org.staf.id)
         assert [(k["model_name"], k["model_id"], k["requested_data"]) for k in terkirim] == [
             ("issue", issue_id, {"state_id": str(org.done.id)})
         ]
@@ -531,6 +566,19 @@ class TestPersetujuanAlurNyata:
         issue_id = self._buat(org, org.staf)
         self._selesaikan(org, org.manager, issue_id)
         assert self._baca(issue_id) == ("completed", "none", None)
+        assert self._completed_by(issue_id) == str(org.manager.id)
+
+    def test_dibuka_kembali_menghapus_penyelesai(self, plaza, org):
+        issue_id = self._buat(org, org.staf)
+        self._selesaikan(org, org.manager, issue_id)
+        assert self._completed_by(issue_id) == str(org.manager.id)
+        r = _klien(org.manager).patch(
+            f"{URL_TUGAS.format(slug=org.ws.slug, project_id=org.project.id)}{issue_id}/",
+            {"state_id": str(org.todo.id)},
+            format="json",
+        )
+        assert r.status_code in (200, 204), r.content
+        assert self._completed_by(issue_id) is None
 
     def test_orang_tanpa_jenjang_ikut_ditahan(self, plaza, org):
         tanpa_jenjang = _user("polos", org.ws)

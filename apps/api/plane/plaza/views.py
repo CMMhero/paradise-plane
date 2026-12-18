@@ -12,6 +12,7 @@ sebelum tanda tangan diperiksa.
 """
 
 # Python imports
+import math
 from datetime import datetime, timezone as dt_timezone
 from uuid import UUID
 
@@ -42,6 +43,14 @@ from plane.db.models import (
     STATUS_PERSETUJUAN_DISETUJUI,
     STATUS_PERSETUJUAN_DITOLAK,
     STATUS_PERSETUJUAN_MENUNGGU,
+    TINGKAT_ASISTEN_MANAGER,
+    TINGKAT_CABANG,
+    TINGKAT_DIREKTUR,
+    TINGKAT_LEADER,
+    TINGKAT_MANAGER,
+    TINGKAT_MEMBER,
+    TINGKAT_SEKRETARIS,
+    TINGKAT_SUPERVISOR,
     User,
     WorkspaceMember,
 )
@@ -49,6 +58,19 @@ from plane.db.models.project import ROLE
 from plane.plaza.autentikasi import PlazaAuthentication, konfigurasi_plaza
 
 GRUP_TERBUKA = ("backlog", "unstarted", "started")
+# Kode jenjang yang dibaca Plaza: stabil dan berbahasa Inggris, lepas dari angka
+# `tingkat` dan label God Mode yang bisa berganti nama (Direktur Cabang -> Branch Manager).
+JENJANG_PLAZA = {
+    TINGKAT_MEMBER: "staff",
+    TINGKAT_LEADER: "leader",
+    TINGKAT_SUPERVISOR: "supervisor",
+    TINGKAT_ASISTEN_MANAGER: "assistant_manager",
+    TINGKAT_MANAGER: "manager",
+    TINGKAT_CABANG: "branch_manager",
+    TINGKAT_SEKRETARIS: "secretary",
+    TINGKAT_DIREKTUR: "director",
+}
+SISTEM_ANGKA = ("points", "time")
 BATAS_TUGAS_TERBUKA = 200
 
 
@@ -78,6 +100,17 @@ def _waktu(teks):
         return None
 
 
+def _angka(teks):
+    """Nilai estimasi points/time sebagai angka, atau None kalau teksnya bukan angka."""
+    try:
+        nilai = float(teks)
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(nilai):
+        return None
+    return int(nilai) if nilai.is_integer() else nilai
+
+
 def _uuid(teks):
     try:
         return UUID(str(teks))
@@ -103,11 +136,12 @@ class PlazaView(APIView):
 
 
 def _organisasi(user_ids):
-    """{user_id: (divisi | None, [departemen])} dari penempatan God Mode (KEP-29).
+    """{user_id: (jenjang | None, divisi | None, [departemen])} dari penempatan God Mode (KEP-29).
 
-    Divisi = divisi dari baris berjenjang tertinggi (manager: divisinya sendiri,
+    Jenjang dan divisi dari baris berjenjang tertinggi (manager: divisinya sendiri,
     staf/supervisor: divisi departemennya). Departemen = semua departemen tempat
-    orang itu ditempatkan. Tempat yang sudah dihapus dilewati.
+    orang itu ditempatkan, masing-masing dengan jenjangnya di sana. Tempat yang sudah
+    dihapus dilewati.
     """
     baris = (
         JabatanOrganisasi.objects.filter(member_id__in=user_ids)
@@ -119,17 +153,24 @@ def _organisasi(user_ids):
     )
     hasil = {}
     for b in baris:
-        divisi, departemen = hasil.setdefault(b.member_id, (None, []))
+        jenjang, divisi, departemen = hasil.setdefault(b.member_id, (JENJANG_PLAZA.get(b.tingkat), None, []))
         dep = b.departemen if b.departemen and b.departemen.deleted_at is None else None
         div = b.divisi if b.divisi and b.divisi.deleted_at is None else None
         if div is None and dep is not None and dep.divisi.deleted_at is None:
             div = dep.divisi
         if dep is not None and all(d["id"] != str(dep.id) for d in departemen):
             pid = project_departemen.get(dep.id)
-            departemen.append({"id": str(dep.id), "project_id": str(pid) if pid else None, "nama": dep.nama})
+            departemen.append(
+                {
+                    "id": str(dep.id),
+                    "project_id": str(pid) if pid else None,
+                    "nama": dep.nama,
+                    "level": JENJANG_PLAZA.get(b.tingkat),
+                }
+            )
         if divisi is None and div is not None:
             divisi = {"id": str(div.id), "kode": div.kode, "nama": div.nama, "emoji": div.emoji}
-        hasil[b.member_id] = (divisi, departemen)
+        hasil[b.member_id] = (jenjang, divisi, departemen)
     return hasil
 
 
@@ -156,7 +197,7 @@ class PlazaUsersEndpoint(PlazaView):
         organisasi = _organisasi([u.id for u in users])
         data = []
         for u in users:
-            divisi, departemen = organisasi.get(u.id, (None, []))
+            jenjang, divisi, departemen = organisasi.get(u.id, (None, None, []))
             data.append(
                 {
                     "sub": str(u.id),
@@ -165,6 +206,7 @@ class PlazaUsersEndpoint(PlazaView):
                     "full_name": u.full_name or u.display_name,
                     "avatar_url": foto_absolut(u),
                     "is_active": u.is_active and u.punya_anggota_aktif,
+                    "level": jenjang,
                     "division": divisi,
                     "departments": departemen,
                 }
@@ -230,7 +272,12 @@ class PlazaIssueEndpoint(PlazaView):
             raise NotFound()
         titik = issue.estimate_point
         estimate = (
-            {"value": titik.value, "kind": titik.estimate.type}
+            {
+                "value": titik.value,
+                "kind": titik.estimate.type,
+                "key": titik.key,
+                "points": _angka(titik.value) if titik.estimate.type in SISTEM_ANGKA else None,
+            }
             if titik is not None and titik.deleted_at is None and titik.estimate.deleted_at is None
             else None
         )
@@ -251,6 +298,7 @@ class PlazaIssueEndpoint(PlazaView):
                 "start_date": _iso(issue.start_date),
                 "target_date": _iso(issue.target_date),
                 "completed_at": _iso(issue.completed_at),
+                "completed_by": str(issue.completed_by_id) if issue.completed_by_id else None,
                 "created_at": _iso(issue.created_at),
                 "created_by": str(issue.created_by_id) if issue.created_by_id else None,
                 "assignee_ids": [str(a) for a in assignee_ids],

@@ -735,6 +735,8 @@ class PersetujuanPenugasanEndpoint(BaseAPIView):
             return
         if setelan_angka(APPROVAL_FINISH_TIME) == SELESAI_SAAT_DIAJUKAN:
             issue._completed_at_override = baris.created_at
+        # Yang menyelesaikan pekerjaannya adalah staf yang mengajukan, bukan penyetuju.
+        issue._completed_by_override = baris.pemohon
         _pindahkan_tugas(request.user, issue, selesai, catat=False)
 
     def _kembalikan_tugas(self, request, baris):

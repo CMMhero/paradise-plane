@@ -353,6 +353,9 @@ class IssueCreateSerializer(BaseSerializer):
         # langsung-selesai ini masih menunggu persetujuan atasan.
         issue = Issue(**validated_data, project_id=project_id)
         issue._tahan_tanggal_selesai = getattr(self, "_ajukan_selesai", False)
+        from plane.utils.hierarki import aktor_dari_context  # noqa: PLC0415
+
+        issue._completed_by_override = aktor_dari_context(self.context)
         issue.save(force_insert=True)
 
         # Issue Audit Users
@@ -506,6 +509,9 @@ class IssueCreateSerializer(BaseSerializer):
         # Selesai yang masih menunggu atasan: tanggal selesai otomatis (KEP-41)
         # baru diisi saat disetujui, bukan sekarang.
         instance._tahan_tanggal_selesai = getattr(self, "_ajukan_selesai", False)
+        from plane.utils.hierarki import aktor_dari_context  # noqa: PLC0415
+
+        instance._completed_by_override = aktor_dari_context(self.context)
         tugas = super().update(instance, validated_data)
         # Staf menggeser progres ke selesai: tugas TETAP selesai dan ditandai
         # menunggu persetujuan (idempoten: satu baris menunggu).

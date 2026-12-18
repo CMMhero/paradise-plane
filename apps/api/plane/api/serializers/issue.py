@@ -190,7 +190,12 @@ class IssueSerializer(BaseSerializer):
             issue_type = IssueType.objects.filter(project_issue_types__project_id=project_id, is_default=True).first()
             issue_type = issue_type
 
-        issue = Issue.objects.create(**validated_data, project_id=project_id, type=issue_type)
+        from plane.utils.hierarki import aktor_dari_context  # noqa: PLC0415
+
+        issue = Issue(**validated_data, project_id=project_id, type=issue_type)
+        # Di bawah token API `crum` tidak mengenal pelakunya; serializer mengenalnya.
+        issue._completed_by_override = aktor_dari_context(self.context)
+        issue.save(force_insert=True)
 
         # Issue Audit Users
         created_by_id = issue.created_by_id
@@ -326,6 +331,9 @@ class IssueSerializer(BaseSerializer):
         # assignee (ditolak validate), jadi update tidak pernah membuat penugasan
         # baru. Dulu dipanggil di sini, dan setiap suntingan staf atas tugas yang
         # SUDAH disetujui membuka antrean (dan kunci) baru.
+        from plane.utils.hierarki import aktor_dari_context  # noqa: PLC0415
+
+        instance._completed_by_override = aktor_dari_context(self.context)
         tugas = super().update(instance, validated_data)
         # Assignee atau induk berubah: assignee anak ikut naik ke induknya (KEP-98).
         from plane.utils.hierarki import aktor_dari_context  # noqa: PLC0415
