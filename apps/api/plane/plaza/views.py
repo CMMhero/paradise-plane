@@ -17,7 +17,7 @@ from uuid import UUID
 
 # Django imports
 from django.db import connection, transaction
-from django.db.models import Q, Sum
+from django.db.models import Exists, OuterRef, Q, Sum
 from django.utils.dateparse import parse_datetime
 
 # Third party imports
@@ -41,8 +41,11 @@ from plane.db.models import (
     ProjectMember,
     STATUS_PERSETUJUAN_DISETUJUI,
     User,
+    WorkspaceMember,
 )
+from plane.db.models.project import ROLE
 from plane.plaza.autentikasi import PlazaAuthentication, konfigurasi_plaza
+from plane.utils.hierarki import butuh_persetujuan, gerbang_aktif
 
 GRUP_TERBUKA = ("backlog", "unstarted", "started")
 BATAS_TUGAS_TERBUKA = 200
@@ -56,14 +59,14 @@ def _iso(nilai):
 
 
 def _waktu(teks):
-    """ISO 8601 -> datetime sadar zona (tanpa zona = UTC), atau None kalau rusak."""
+    """ISO 8601 -> datetime sadar zona dalam UTC (tanpa zona = UTC), atau None kalau rusak."""
     try:
         nilai = parse_datetime(teks) if isinstance(teks, str) else None
     except ValueError:
         return None
     if nilai is not None and nilai.tzinfo is None:
         nilai = nilai.replace(tzinfo=dt_timezone.utc)
-    return nilai
+    return nilai.astimezone(dt_timezone.utc) if nilai is not None else None
 
 
 def _uuid(teks):
@@ -123,15 +126,26 @@ def _organisasi(user_ids):
 
 class PlazaUsersEndpoint(PlazaView):
     def get(self, request):
-        users = User.objects.filter(is_bot=False, member_workspace__isnull=False).select_related("avatar_asset")
+        anggota_aktif = WorkspaceMember.objects.filter(
+            member_id=OuterRef("pk"), is_active=True, deleted_at__isnull=True
+        )
+        users = (
+            User.objects.filter(is_bot=False, member_workspace__isnull=False)
+            .annotate(punya_anggota_aktif=Exists(anggota_aktif))
+            .select_related("avatar_asset")
+        )
         since_teks = request.query_params.get("updated_since")
         if since_teks:
             since = _waktu(since_teks)
             if since is None:
                 return Response({"error": "invalid_updated_since"}, status=status.HTTP_400_BAD_REQUEST)
-            # Perubahan penempatan dan nama divisi/departemen juga mengubah isi baris orangnya.
+            # Keanggotaan workspace (dikeluarkan = is_active false), penempatan, nama
+            # divisi/departemen dan tautan departemen-project juga mengubah isi baris orangnya.
             users = users.filter(
                 Q(updated_at__gte=since)
+                | Q(member_workspace__updated_at__gte=since)
+                | Q(jabatan_organisasi__departemen__project_departemen__updated_at__gte=since)
+                | Q(jabatan_organisasi__departemen__project_departemen__project__updated_at__gte=since)
                 | Q(jabatan_organisasi__updated_at__gte=since)
                 | Q(jabatan_organisasi__departemen__updated_at__gte=since)
                 | Q(jabatan_organisasi__departemen__divisi__updated_at__gte=since)
@@ -149,7 +163,7 @@ class PlazaUsersEndpoint(PlazaView):
                     "display_name": u.display_name,
                     "full_name": u.full_name or u.display_name,
                     "avatar_url": foto_absolut(u),
-                    "is_active": u.is_active,
+                    "is_active": u.is_active and u.punya_anggota_aktif,
                     "division": divisi,
                     "departments": departemen,
                 }
@@ -170,23 +184,34 @@ def _tugas_ringkas(issue):
     }
 
 
-def _persetujuan(issue_id):
-    """(approval_required, approved_at) dari baris persetujuan terakhir tugas ini.
+def _persetujuan(issue, assignee_ids):
+    """(approval_required, approved_at) untuk tugas ini.
 
-    Ada baris = tugas ini lewat alur persetujuan (staf yang menyelesaikan
-    pekerjaannya sendiri, plane/utils/hierarki.py:catat_persetujuan). Disetujui
-    kalau baris terakhirnya disetujui; menunggu atau ditolak = belum.
+    `approval_required` dari konfigurasi: gerbang hierarki menyala dan salah satu
+    assignee jenjangnya wajib persetujuan (God Mode, `butuh_persetujuan`). Bukan dari
+    ada-tidaknya baris, supaya Plaza tidak memberi XP sebelum baris persetujuannya
+    ditulis. Baris yang sudah ada tetap dihitung wajib walau konfigurasinya berubah
+    belakangan. `approved_at` hanya terisi kalau baris terakhir disetujui; menunggu
+    atau ditolak = null.
     """
-    terakhir = PersetujuanPenugasan.objects.filter(issue_id=issue_id).order_by("-created_at").first()
-    if terakhir is None:
-        return False, None
-    disetujui = terakhir.status == STATUS_PERSETUJUAN_DISETUJUI
-    return True, _iso(terakhir.diputuskan_pada) if disetujui else None
+    terakhir = PersetujuanPenugasan.objects.filter(issue_id=issue.id).order_by("-created_at").first()
+    wajib = terakhir is not None
+    if not wajib and gerbang_aktif():
+        for user in User.objects.filter(pk__in=assignee_ids):
+            if butuh_persetujuan(user, issue.project_id, [user.id]):
+                wajib = True
+                break
+    disetujui = terakhir is not None and terakhir.status == STATUS_PERSETUJUAN_DISETUJUI
+    return wajib, _iso(terakhir.diputuskan_pada) if disetujui else None
 
 
 class PlazaIssueEndpoint(PlazaView):
     def get(self, request, issue_id):
-        issue = Issue.objects.filter(pk=issue_id).select_related("project", "state", "estimate_point__estimate").first()
+        issue = (
+            Issue.issue_objects.filter(pk=issue_id)
+            .select_related("project", "state", "estimate_point__estimate")
+            .first()
+        )
         if issue is None:
             raise NotFound()
         titik = issue.estimate_point
@@ -195,7 +220,10 @@ class PlazaIssueEndpoint(PlazaView):
             if titik is not None and titik.deleted_at is None and titik.estimate.deleted_at is None
             else None
         )
-        perlu_persetujuan, disetujui_pada = _persetujuan(issue.id)
+        assignee_ids = list(
+            IssueAssignee.objects.filter(issue_id=issue.id).order_by("created_at").values_list("assignee_id", flat=True)
+        )
+        perlu_persetujuan, disetujui_pada = _persetujuan(issue, assignee_ids)
         return Response(
             {
                 "id": str(issue.id),
@@ -211,12 +239,7 @@ class PlazaIssueEndpoint(PlazaView):
                 "completed_at": _iso(issue.completed_at),
                 "created_at": _iso(issue.created_at),
                 "created_by": str(issue.created_by_id) if issue.created_by_id else None,
-                "assignee_ids": [
-                    str(a)
-                    for a in IssueAssignee.objects.filter(issue_id=issue.id)
-                    .order_by("created_at")
-                    .values_list("assignee_id", flat=True)
-                ],
+                "assignee_ids": [str(a) for a in assignee_ids],
                 "sub_issue_count": Issue.issue_objects.filter(parent_id=issue.id).count(),
                 "logged_minutes": IssueWorkLog.objects.filter(issue_id=issue.id).aggregate(t=Sum("duration"))["t"] or 0,
                 "approval_required": perlu_persetujuan,
@@ -249,11 +272,14 @@ class PlazaWorklogEndpoint(PlazaView):
 
     Validasi durasi memakai serializer yang sama dengan tombol Log time di Space
     (1 sampai 1440 menit). Orangnya harus akun aktif dan anggota aktif project
-    tugas itu, sama seperti syarat mencatat waktu lewat UI.
+    tugas itu dengan peran Admin atau Member (tamu ditolak), sama seperti syarat mencatat
+    waktu lewat UI. Tugas yang diarsipkan, draf, triage, atau di project terarsip itu 404.
     """
 
     def post(self, request, issue_id):
-        issue = Issue.objects.filter(pk=issue_id).select_related("project").first()
+        if not isinstance(request.data, dict):
+            return Response({"error": "invalid_body"}, status=status.HTTP_400_BAD_REQUEST)
+        issue = Issue.issue_objects.filter(pk=issue_id).select_related("project").first()
         if issue is None:
             raise NotFound()
         sub = _uuid(request.data.get("user_sub"))
@@ -262,8 +288,15 @@ class PlazaWorklogEndpoint(PlazaView):
             return Response({"error": "unknown_user"}, status=status.HTTP_400_BAD_REQUEST)
         if not user.is_active:
             return Response({"error": "user_inactive"}, status=status.HTTP_403_FORBIDDEN)
-        if not ProjectMember.objects.filter(project_id=issue.project_id, member=user, is_active=True).exists():
+        peran = (
+            ProjectMember.objects.filter(project_id=issue.project_id, member=user, is_active=True)
+            .values_list("role", flat=True)
+            .first()
+        )
+        if peran is None:
             return Response({"error": "not_a_project_member"}, status=status.HTTP_403_FORBIDDEN)
+        if peran not in (ROLE.ADMIN.value, ROLE.MEMBER.value):
+            return Response({"error": "insufficient_project_role"}, status=status.HTTP_403_FORBIDDEN)
         mulai = _waktu(request.data.get("started_at"))
         if mulai is None:
             return Response({"error": "invalid_started_at"}, status=status.HTTP_400_BAD_REQUEST)

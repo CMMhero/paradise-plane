@@ -118,7 +118,7 @@ class PlazaAuthentication(BaseAuthentication):
         if not hmac.compare_digest(key_id.encode(), konfigurasi.key_id.encode()):
             return "unknown_key"
         timestamp = request.META.get(HEADER_WAKTU, "")
-        if not timestamp.isdigit():
+        if not (timestamp.isascii() and timestamp.isdigit() and len(timestamp) <= 12):
             return "malformed_timestamp"
         if abs(time.time() - int(timestamp)) > TOLERANSI_DETIK:
             return "stale_timestamp"

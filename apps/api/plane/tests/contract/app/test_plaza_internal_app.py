@@ -40,6 +40,7 @@ from plane.license.models import Instance, InstanceAdmin, InstanceConfiguration
 from plane.license.utils.encryption import encrypt_data
 from plane.plaza import autentikasi
 from plane.plaza.autentikasi import tanda_tangan
+from plane.utils.saklar_instance import HIERARKI_GERBANG_TUGAS
 
 BASE = "/api/internal/plaza"
 # Vektor uji bersama Space <-> Plaza: angka yang sama ada di tes klien Plaza
@@ -235,6 +236,13 @@ class TestTandaTangan:
     def test_header_rusak_401(self, plaza, headers):
         assert APIClient().get(f"{BASE}/holidays/", **headers).status_code == 401
 
+    @pytest.mark.parametrize("ts", ["\u00b2", "\u0661\u0662\u0663", "9" * 400, "1" * 13, "-1", "1.5", " 12"])
+    def test_timestamp_rusak_401_bukan_500(self, plaza, ts):
+        r = APIClient().get(
+            f"{BASE}/holidays/", HTTP_AUTHORIZATION=f"Plaza {KEY_ID}:{'a' * 64}", HTTP_X_PLAZA_TIMESTAMP=ts
+        )
+        assert r.status_code == 401
+
     def test_sesi_space_tidak_berlaku(self, plaza, create_user):
         client = APIClient()
         client.force_login(create_user)
@@ -324,6 +332,26 @@ class TestUsers:
         r = _kirim("GET", f"{BASE}/users/?updated_since=2029-12-31T00:00:00Z")
         assert [u["sub"] for u in r.json()] == [str(org.manager.id)]
 
+    def test_anggota_dikeluarkan_is_active_false(self, plaza, org):
+        WorkspaceMember.objects.filter(member=org.staf).update(is_active=False)
+        per_sub = {u["sub"]: u for u in _kirim("GET", f"{BASE}/users/").json()}
+        assert per_sub[str(org.staf.id)]["is_active"] is False
+        assert per_sub[str(org.manager.id)]["is_active"] is True
+
+    def test_anggota_dikeluarkan_muncul_sekali_di_updated_since(self, plaza, org):
+        WorkspaceMember.objects.filter(member=org.staf).update(
+            is_active=False, updated_at=datetime(2030, 1, 1, tzinfo=dt_timezone.utc)
+        )
+        r = _kirim("GET", f"{BASE}/users/?updated_since=2029-12-31T00:00:00Z")
+        assert [(u["sub"], u["is_active"]) for u in r.json()] == [(str(org.staf.id), False)]
+
+    def test_tautan_departemen_project_ikut_updated_since(self, plaza, org):
+        DepartemenProject.objects.filter(departemen=org.maint).update(
+            updated_at=datetime(2030, 1, 1, tzinfo=dt_timezone.utc)
+        )
+        r = _kirim("GET", f"{BASE}/users/?updated_since=2029-12-31T00:00:00Z")
+        assert [u["sub"] for u in r.json()] == [str(org.staf.id)]
+
     def test_updated_since_rusak_400(self, plaza):
         assert _kirim("GET", f"{BASE}/users/?updated_since=kemarin").status_code == 400
 
@@ -397,6 +425,40 @@ class TestIssue:
         )
         body = _kirim("GET", f"{BASE}/issues/{issue.id}/").json()
         assert (body["approval_required"], body["approved_at"]) == (True, None)
+
+    def test_persetujuan_wajib_dari_konfigurasi_bukan_dari_baris(self, plaza, org, monkeypatch):
+        monkeypatch.setenv(HIERARKI_GERBANG_TUGAS, "1")
+        issue = _issue(org)
+        _assign(issue, org.staf)
+        assert not PersetujuanPenugasan.objects.exists()
+        body = _kirim("GET", f"{BASE}/issues/{issue.id}/").json()
+        assert (body["approval_required"], body["approved_at"]) == (True, None)
+
+    def test_persetujuan_tidak_wajib_untuk_manager(self, plaza, org, monkeypatch):
+        monkeypatch.setenv(HIERARKI_GERBANG_TUGAS, "1")
+        issue = _issue(org)
+        _assign(issue, org.manager)
+        body = _kirim("GET", f"{BASE}/issues/{issue.id}/").json()
+        assert body["approval_required"] is False
+
+    def test_persetujuan_tidak_wajib_saat_gerbang_mati(self, plaza, org, monkeypatch):
+        monkeypatch.setenv(HIERARKI_GERBANG_TUGAS, "0")
+        issue = _issue(org)
+        _assign(issue, org.staf)
+        assert _kirim("GET", f"{BASE}/issues/{issue.id}/").json()["approval_required"] is False
+
+    def test_diarsipkan_draf_triage_dan_project_terarsip_404(self, plaza, org):
+        arsip, draf, triage, project_arsip = _issue(org), _issue(org), _issue(org), _issue(org)
+        Issue.objects.filter(pk=arsip.pk).update(archived_at=date(2026, 12, 1))
+        Issue.objects.filter(pk=draf.pk).update(is_draft=True)
+        state = State.objects.create(
+            name="Triage", group="triage", color="#000", project=org.project, workspace=org.ws, is_triage=True
+        )
+        Issue.objects.filter(pk=triage.pk).update(state=state)
+        for i in (arsip, draf, triage):
+            assert _kirim("GET", f"{BASE}/issues/{i.id}/").status_code == 404
+        Project.objects.filter(pk=org.project.pk).update(archived_at=timezone.now())
+        assert _kirim("GET", f"{BASE}/issues/{project_arsip.id}/").status_code == 404
 
     def test_tidak_ada_404(self, plaza):
         assert _kirim("GET", f"{BASE}/issues/{uuid4()}/").status_code == 404
@@ -493,3 +555,68 @@ class TestWorklog:
     def test_orang_tidak_dikenal_400(self, plaza, org, sub):
         r = _kirim("POST", f"{BASE}/issues/{_issue(org).id}/worklogs/", self._body(org, user_sub=sub))
         assert (r.status_code, r.json()) == (400, {"error": "unknown_user"})
+
+    def test_tamu_403(self, plaza, org):
+        ProjectMember.objects.filter(project=org.project, member=org.staf).update(role=5)
+        r = _kirim("POST", f"{BASE}/issues/{_issue(org).id}/worklogs/", self._body(org))
+        assert (r.status_code, r.json()) == (403, {"error": "insufficient_project_role"})
+        assert not IssueWorkLog.objects.exists()
+
+    def test_tugas_arsip_draf_triage_dan_project_terarsip_404(self, plaza, org):
+        arsip, draf, triage = _issue(org), _issue(org), _issue(org)
+        Issue.objects.filter(pk=arsip.pk).update(archived_at=date(2026, 12, 1))
+        Issue.objects.filter(pk=draf.pk).update(is_draft=True)
+        state = State.objects.create(
+            name="Triage", group="triage", color="#000", project=org.project, workspace=org.ws, is_triage=True
+        )
+        Issue.objects.filter(pk=triage.pk).update(state=state)
+        for i in (arsip, draf, triage):
+            assert _kirim("POST", f"{BASE}/issues/{i.id}/worklogs/", self._body(org)).status_code == 404
+        biasa = _issue(org)
+        Project.objects.filter(pk=org.project.pk).update(archived_at=timezone.now())
+        assert _kirim("POST", f"{BASE}/issues/{biasa.id}/worklogs/", self._body(org)).status_code == 404
+        assert not IssueWorkLog.objects.exists()
+
+    def test_idempoten_lintas_zona_waktu(self, plaza, org):
+        path = f"{BASE}/issues/{_issue(org).id}/worklogs/"
+        pertama = _kirim("POST", path, self._body(org, started_at="2026-12-18T09:00:00+07:00"))
+        ulang = _kirim("POST", path, self._body(org, started_at="2026-12-18T02:00:00Z"))
+        assert (pertama.status_code, ulang.status_code) == (201, 200)
+        assert pertama.json()["id"] == ulang.json()["id"]
+        assert pertama.json()["started_at"] == "2026-12-18T02:00:00+00:00"
+
+    def test_kunci_penahan_pakai_utc(self, plaza, org, monkeypatch):
+        from django.db import connection as koneksi
+
+        kunci = []
+        asli = koneksi.cursor
+        issue = _issue(org)
+
+        class Pengintai:
+            def __init__(self, kursor):
+                self._k = kursor
+
+            def execute(self, sql, params=None):
+                if "pg_advisory_xact_lock" in sql:
+                    kunci.append(params[0])
+                return self._k.execute(sql, params)
+
+            def __getattr__(self, nama):
+                return getattr(self._k, nama)
+
+            def __enter__(self):
+                self._k.__enter__()
+                return self
+
+            def __exit__(self, *a):
+                return self._k.__exit__(*a)
+
+        monkeypatch.setattr(koneksi, "cursor", lambda: Pengintai(asli()))
+        _kirim("POST", f"{BASE}/issues/{issue.id}/worklogs/", self._body(org, started_at="2026-12-18T09:00:00+07:00"))
+        assert kunci and kunci[0].endswith("2026-12-18T02:00:00+00:00")
+
+    @pytest.mark.parametrize("badan", [[1, 2], "teks", 5])
+    def test_badan_bukan_objek_400(self, plaza, org, badan):
+        r = _kirim("POST", f"{BASE}/issues/{_issue(org).id}/worklogs/", badan)
+        assert r.status_code == 400
+        assert not IssueWorkLog.objects.exists()
