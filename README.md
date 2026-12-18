@@ -214,6 +214,15 @@ Connect at `/auth/oidc`). Every active Space account is a member of each app by
 default; God Mode > Apps promotes admins, removes access, and sets each app's
 default. See `paradise/SSO.md` to connect an app.
 
+**Unreleased: passwordless sign-in.** People can sign in with a passkey
+(fingerprint, face, Windows Hello PIN, or a security key), a 6-digit code from
+an authenticator app, or by scanning the computer's QR with a phone that is
+already signed in and picking the number it shows. Ten recovery codes come with
+the first passkey or authenticator. There is no separate PIN on purpose: the
+device's own PIN works through passkeys. All of it works for the apps that sign
+in with Space. Passkeys only work on the https address, never on the office IP,
+and the sign-in screen says so. See `paradise/MASUK.md`.
+
 **Attaching files.** Comments, the new work item dialog, the Attachments
 section, wiki topics, chat and announcements share one paperclip button, drag and
 drop, and paste. They take PDF, Office files, CSV, TXT, ZIP, images, audio and

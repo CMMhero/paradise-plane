@@ -38,6 +38,32 @@ places they hold.
 - Chat with system channels for announcements and the changelog.
 - Announcements page with a Markdown editor.
 - One email design with a preview page in God Mode.
+- Passwordless sign-in: passkeys, authenticator app codes, QR sign-in from a
+  signed-in phone, and recovery codes (`paradise/MASUK.md`).
+
+## Unreleased: passwordless sign-in
+
+- People sign in without a password or an email code, with a passkey
+  (fingerprint, face, device PIN, security key), a 6-digit authenticator code,
+  or by approving a QR on the computer from a phone that is already signed in.
+- Every new method works for apps that sign in through Space OIDC, ending in
+  the same session and `next_path` check as the password form.
+- Passkeys are discoverable and always verify the user. Their address (RP ID
+  and origin) comes from God Mode or `WEB_URL`, and an IP address or plain http
+  is refused. A page opened on another address points to the right one.
+- Authenticator codes: 30 s, 6 digits, SHA1, current or previous step, each step
+  once, 5 wrong per 15 minutes and 20 per day per account, secret encrypted.
+- QR: 120 s request, 256-bit token, second secret only in the requesting
+  browser's cookie, number matching against three choices, passkey confirmation
+  when the person has one, redeemed once within 60 s, every decision audited.
+- No app-level PIN. The device PIN works through passkeys instead.
+- Ten hashed single-use recovery codes come with the first strong method and
+  go with the last one.
+- Settings > Security lists the methods with when they were last used. Changes
+  need a sign-in or a confirmation in the last 10 minutes, and email the owner.
+- God Mode has a switch per method, the passkey address, and a per-member view
+  and reset (audit log, email, sessions ended). The sign-in screen hides methods
+  that are off.
 
 ## Requirements added in 2.25.0
 

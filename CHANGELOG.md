@@ -6,6 +6,41 @@ Date format: YYYY-MM-DD. Commit references point to this repository.
 
 ---
 
+## Unreleased: passwordless sign-in
+
+Version to be assigned at release. Guide: `paradise/MASUK.md`.
+
+- **Level.** Minor at least: a new sign-in feature, new God Mode switches, and
+  migration `0201_masuk_tanpa_sandi` (four new tables, nothing existing
+  changes). Operator step: none beyond the normal deploy. After it, open God
+  Mode > Access methods and check that the passkey address reads
+  `https://space.paradiseperkasa.com`.
+- **Passkeys.** Sign in with a fingerprint, face, Windows Hello PIN, or a
+  security key, from the button on the sign-in screen or the suggestion in the
+  email field. A passkey on a phone also signs in a computer through the
+  browser's own QR prompt. Added and managed in Settings > Security.
+- **Authenticator app.** Google Authenticator, Microsoft Authenticator and
+  similar apps give a 6-digit code that works instead of the email code. A code
+  works once, and wrong codes are limited per account and per address.
+- **QR sign-in.** A computer shows a QR and a two-digit number. A phone that is
+  already signed in scans it, picks the matching number, and the computer signs
+  in. Every approval is in the audit log.
+- **Recovery codes.** Ten one-time codes come with the first passkey or
+  authenticator app.
+- **No separate PIN.** A short PIN typed into a web page can be guessed and
+  phished, so there isn't one. The device's own PIN works through passkeys.
+- **Apps on Space SSO.** All three methods return to the app that sent you,
+  the same way the password form does.
+- **Office IP address.** Passkeys never work on `http://128.159.110.5` or any
+  plain http address. The sign-in screen now says so and links to the https
+  address instead of failing with a browser error.
+- **God Mode.** A switch per method, the passkey address, and Members > Sign-in
+  methods to see and reset a member's methods (audit log, email to the member,
+  all sessions ended). Members get an email whenever a method is added or
+  removed.
+
+---
+
 ## 2026-12-18
 
 ### Version 2.25.0
