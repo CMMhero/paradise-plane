@@ -57,7 +57,9 @@ export const CaraMasukSettings = observer(function CaraMasukSettings() {
   const { data: user } = useUser();
   const keadaanPasskey = useKeadaanPasskey();
   const { data: metode, mutate } = useSWR(KUNCI_SWR, () => masukService.methods(), { revalidateOnFocus: false });
-  const [tertunda, setTertunda] = useState<(() => Promise<void>) | null>(null);
+  // Aksi yang menunggu konfirmasi ulang. "passkey": peramban (terutama Safari) hanya membuat
+  // passkey dari klik yang baru, jadi sesudah konfirmasi orangnya menekan tombolnya lagi.
+  const [tertunda, setTertunda] = useState<(() => Promise<void>) | "passkey" | null>(null);
   const [kodeBaru, setKodeBaru] = useState<string[] | null>(null);
   const [pemasangan, setPemasangan] = useState<TPemasanganAutentikator | null>(null);
   const [konfirmasi, setKonfirmasi] = useState<TKonfirmasiHapus | null>(null);
@@ -88,11 +90,16 @@ export const CaraMasukSettings = observer(function CaraMasukSettings() {
     }
   };
 
-  const tambahPasskey = () =>
-    jalankan("passkey", async () => {
+  const tambahPasskey = () => {
+    if (Date.now() / 1000 > metode.verified_until) {
+      setTertunda("passkey");
+      return;
+    }
+    return jalankan("passkey", async () => {
       terima(await daftarPasskey());
       setToast({ type: TOAST_TYPE.SUCCESS, title: t("masuk_ui.settings.passkey_added") });
     });
+  };
 
   const pasangAutentikator = () =>
     jalankan("autentikator", async () => {
@@ -235,7 +242,9 @@ export const CaraMasukSettings = observer(function CaraMasukSettings() {
         onTerverifikasi={() => {
           const aksi = tertunda;
           setTertunda(null);
-          if (aksi) void jalankan("ulang", aksi);
+          void mutate();
+          if (aksi === "passkey") setToast({ type: TOAST_TYPE.SUCCESS, title: t("masuk_ui.settings.verified") });
+          else if (aksi) void jalankan("ulang", aksi);
         }}
       />
       <DialogAutentikator

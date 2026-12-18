@@ -1866,6 +1866,7 @@
       "passkeys_description": "Masuk dengan sidik jari, wajah, PIN Windows Hello, atau kunci keamanan. Passkey yang tersimpan di ponsel juga bisa dipakai di komputer lewat QR bawaan peramban.",
       "passkey_add": "Tambah passkey",
       "passkey_added": "Passkey ditambahkan",
+      "verified": "Terkonfirmasi. Pilih Tambah passkey sekali lagi untuk membuatnya.",
       "passkey_none": "Belum ada passkey.",
       "passkey_synced": "Tersinkron",
       "passkey_device": "Hanya perangkat ini",

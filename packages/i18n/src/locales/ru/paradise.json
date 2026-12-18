@@ -1866,6 +1866,7 @@
       "passkeys_description": "Sign in with your fingerprint, face, Windows Hello PIN, or a security key. A passkey saved on your phone also works on a computer through the browser's own QR prompt.",
       "passkey_add": "Add a passkey",
       "passkey_added": "Passkey added",
+      "verified": "Confirmed. Choose Add a passkey again to create it.",
       "passkey_none": "No passkeys yet.",
       "passkey_synced": "Synced",
       "passkey_device": "This device only",
