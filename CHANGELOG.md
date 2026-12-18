@@ -38,6 +38,22 @@ Version to be assigned at release. Guide: `paradise/MASUK.md`.
   methods to see and reset a member's methods (audit log, email to the member,
   all sessions ended). Members get an email whenever a method is added or
   removed.
+- **Hardening after the security review.** Deactivated and deleted accounts
+  can't sign in by any method, and signing in no longer switches an account
+  back on. Deactivating or deleting a member removes their passkeys,
+  authenticator and recovery codes. Approving a QR sign-in needs proof in the
+  last 10 minutes from every phone, and a computer signed in by QR must confirm
+  it's you before changing sign-in methods. A God Mode reset or switching QR off
+  cancels approvals not yet redeemed. Wrong-code limits count per email and
+  address with a softer daily ceiling per email. Recovery codes only work while
+  one of the member's own strong methods is switched on. `next_path` with an
+  encoded slash (`/%2fevil.test`) is refused, and an email code sign-in returns
+  to the Space SSO app. The QR cookie is always `Secure` outside development.
+- **Client address.** Caddy no longer trusts `X-Forwarded-For` from clients
+  (`TRUSTED_PROXIES` default was `0.0.0.0/0`) and sets `X-Real-IP` itself.
+  Django, throttles and the QR approval screen use that address. Operator step:
+  the Caddyfile changed, so the first deploy recreates every service once; see
+  `paradise/MASUK.md`, "Client address".
 
 ---
 

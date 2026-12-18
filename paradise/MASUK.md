@@ -59,10 +59,18 @@ every app reads the QR).
   type your email and the current code.
 - A code from the current or the previous 30-second step is accepted, once.
   The same code never works twice.
-- Five wrong codes in 15 minutes, or twenty in a day, lock code sign-in for
-  that email. Other sign-in methods keep working. The count follows the email
-  typed, whether or not the account exists, so the answer never tells anyone
-  which emails have accounts.
+- Wrong codes are counted per email and network address: five in 15 minutes,
+  or twenty in a day, lock code sign-in for that email from that address only.
+  Across all addresses an email gets fifty tries a day, so someone guessing from
+  many addresses runs out, while one address that keeps failing never locks the
+  owner out elsewhere. Other sign-in methods keep working, and a God Mode reset
+  clears every count for that member. The count follows the email typed,
+  whether or not the account exists, so the answer never tells anyone which
+  emails have accounts.
+- Each try reserves its place in the count before the code is checked (an
+  atomic Redis `INCR`, then a compare). Requests sent at the same moment can't
+  slip past the limit, and a locked address doesn't eat into the email's daily
+  fifty.
 - The secret is encrypted with the server's `SECRET_KEY`, like the other
   stored secrets. Changing `SECRET_KEY` turns every authenticator off; people
   set theirs up again.
@@ -75,6 +83,13 @@ ways: Recovery code"). Space stores only a hash. Using one emails you with the
 number of codes left. "Create new codes" replaces all ten. Removing your last
 passkey and authenticator removes the codes too.
 
+The rule: recovery codes stand in for your own passkeys and authenticator, so
+they work only while you have at least one of those that God Mode still has
+switched on. If you only have passkeys and God Mode turns passkeys off, your
+codes stop working until passkeys come back on. Checking a code always costs
+the same ten hash checks, whether the email exists, how many codes are left, and
+which one matches, so the response time gives nothing away.
+
 ## QR sign-in (phone approves the computer)
 
 1. On the computer, choose "Scan a QR code with your phone". Space shows a QR
@@ -84,10 +99,13 @@ passkey and authenticator removes the codes too.
    `https://space.paradiseperkasa.com/qr/<code>`. If the phone isn't signed in
    yet, it signs in first (a passkey works) and comes back.
 3. The phone shows the computer's browser, system, IP address and time, and
-   three numbers. Pick the one on the computer's screen. A wrong pick blocks the
-   request for good, so guessing doesn't work. If you have a passkey, the phone
-   also asks for it. If the passkey isn't on that phone, confirm with a password
-   or email code instead.
+   three numbers. The IP is the one Space's proxy saw, not one the computer
+   claimed (see "Client address" below). Pick the number on the computer's
+   screen. A wrong pick blocks the request for good, so guessing doesn't work.
+   The phone must also have proved it's you in the last 10 minutes: with a
+   passkey on that phone, or else with the authenticator app, the password, or
+   an email code. Signing in on the phone counts, so a phone that just signed in
+   approves straight away.
 4. The computer signs in within two seconds and continues where it was going,
    for example back to the app that sent you.
 
@@ -96,6 +114,19 @@ that showed the QR holds the second secret (an `HttpOnly`, `SameSite=Strict`
 cookie scoped to that one request), and only it can turn the approval into a
 session, once, within 60 seconds of approval. Every approval and denial goes to
 God Mode > Logs > Audit log as "QR sign-in".
+
+The cookie is always `Secure`, except when the server runs with `DEBUG=1` for
+local development. A computer on plain `http://128.159.110.5` therefore can't
+finish a QR sign-in; it needs the https address, like passkeys.
+
+A computer signed in by QR has not proved anything itself. Its session is not
+"freshly verified", so it must confirm it's you before adding a passkey or an
+authenticator, and before approving another computer's QR. One approval can't
+be chained into more.
+
+An approval dies if, before the computer redeems it, God Mode resets that
+member's sign-in methods, deactivates or deletes the account, or switches QR
+sign-in off.
 
 The number match stops accidental and blind approvals. It does not stop
 someone who tricks you into scanning their screen and reads the number to you,
@@ -138,11 +169,11 @@ The fix for staff is to bookmark `https://space.paradiseperkasa.com`.
 ## Changing sign-in methods: "Confirm it's you"
 
 Adding, renaming and removing passkeys, setting up or removing the
-authenticator, and creating new recovery codes need a sign-in in the last 10
-minutes. Otherwise Space asks to confirm with a passkey, an authenticator code,
-the password, or an email code, whichever the person has. Every sign-in method
-counts as a fresh sign-in. The owner gets an email whenever a method is added
-or removed.
+authenticator, creating new recovery codes, and approving a QR sign-in need
+proof in the last 10 minutes. Otherwise Space asks to confirm with a passkey, an
+authenticator code, the password, or an email code, whichever the person has
+and God Mode has switched on. Every sign-in counts as fresh proof except a QR
+sign-in. The owner gets an email whenever a method is added or removed.
 
 ## God Mode
 
@@ -156,8 +187,52 @@ or removed.
 - Members > edit a member > Sign-in methods lists passkeys (name, added, last
   used), the authenticator app and recovery codes left, with no secrets.
   "Reset" removes one kind or all of them, ends every session of that person
-  (a lost phone stays signed in otherwise), writes the audit log, and emails the
+  (a lost phone stays signed in otherwise), cancels QR approvals not yet
+  redeemed, clears their wrong-code counts, writes the audit log, and emails the
   member. They then sign in with a password or email code and add new ones.
+- Deactivating or deleting a member (Members, or ending sessions with
+  "deactivate") also removes their passkeys, authenticator and recovery codes.
+  Restoring the account later doesn't bring them back; the member sets them up
+  again.
+
+## Deactivated and deleted accounts
+
+No sign-in method lets an inactive or deleted account in, and signing in never
+turns an account back on. Only God Mode does that. The check sits in two
+places that every method passes through: the shared adapter
+(`complete_login_or_signup`, used by password, email code and OAuth) and
+`selesaikan_masuk` (passkey, authenticator, recovery code, QR). The second one
+matters because a passkey finds its owner by credential, not by email, so the
+scrubbed email of a deleted account never stops it.
+
+Upstream Plane let an inactive account through when `last_logout_time` was
+empty and then switched it back on. God Mode deactivation and deletion never
+set that field, so a deactivated member could simply sign in again. Paradise
+doesn't create inactive accounts anywhere, so `is_active` alone now decides.
+
+## Client address
+
+Space shows and limits by the client's IP address: QR approval shows it,
+sign-in limits count by it, and the audit log records it. All of them read one
+value.
+
+- Caddy is the first thing a request reaches. The office router forwards ports
+  80 and 443 to it unchanged, and nothing (no CDN, no other proxy) sits in
+  front. So the address Caddy sees is the client.
+- `trusted_proxies` in `apps/proxy/Caddyfile.ce` is now empty by default. It
+  used to be `0.0.0.0/0`, which trusted every client, so anyone could send
+  `X-Forwarded-For: 1.2.3.4` and Django took it as their address (it read the
+  leftmost entry). Now Caddy throws away client-sent `X-Forwarded-For` and
+  overwrites `X-Real-IP` with `{client_ip}` on every request.
+- Django (`plane/utils/ip_address.py`) reads `X-Real-IP`, then the rightmost
+  `X-Forwarded-For` hop, and only when the request comes from an internal
+  address (Caddy on the Docker network, or localhost in development). A request
+  from a public address uses that address. `AlamatKlienMiddleware` runs first
+  and writes the result into `REMOTE_ADDR`, so DRF throttles, the audit log and
+  login history all key on it, not on a header the client chose.
+- If a CDN or another proxy is ever put in front of Caddy, set
+  `TRUSTED_PROXIES` to its address ranges and pass that variable to the `proxy`
+  service in `docker-compose.yml`. Never `0.0.0.0/0`.
 
 ## Endpoints
 
@@ -209,6 +284,18 @@ strength, reset and code check). Every method ends in `masuk/sesi.py`
 processed), then `user_login`.
 
 ## Operator notes
+
+- This release changes `apps/proxy/Caddyfile.ce`. `deploy.sh` sees a different
+  Caddyfile and recreates every service once, so deploy in a quiet period. The
+  proxy, api and web must go out together: Django now trusts `X-Real-IP` from
+  Caddy, and only the new Caddyfile overwrites it.
+- Nothing to change in the production `.env`. The `proxy` service never
+  received `TRUSTED_PROXIES`, so production ran on the old `0.0.0.0/0` default
+  until now. After deploy, check from outside the office that a sign-in shows
+  your real address on a QR approval screen and in God Mode > Logs, and that
+  sending `X-Forwarded-For: 1.2.3.4` doesn't change it.
+- `Caddyfile.aio.ce` and `Caddyfile.saas` still default to `0.0.0.0/0`. We
+  don't deploy them; fix them the same way before using either.
 
 - New Python packages: `webauthn==2.8.0` (3.x needs `cryptography>=49`, and the
   repo pins 48.0.1), `pyOpenSSL==26.2.0`, `pyotp==2.9.0`. No new system packages.
