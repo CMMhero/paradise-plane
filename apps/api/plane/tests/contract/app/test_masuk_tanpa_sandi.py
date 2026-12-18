@@ -403,23 +403,23 @@ class TestAutentikator:
         assert coba(totp.at(t0 + 60), t0 + 91).status_code == 200
         assert LoginActivity.objects.filter(user=budi, medium="totp").count() == 2
 
-    def test_kode_salah_dikunci_per_akun_dan_email_asing_sama(self, budi, monkeypatch):
+    def test_kode_salah_dikunci_dan_email_asing_sama(self, budi, monkeypatch):
         totp, _ = self._daftar(_masuk_terverifikasi(budi), monkeypatch, 1_800_000_000)
 
-        def coba(email, kode, ip):
+        def coba(email, kode, ip="198.51.100.7"):
             return _json(
                 Client(), "/auth/code-sign-in/", {"method": "totp", "email": email, "code": kode}, REMOTE_ADDR=ip
             )
 
-        for i in range(5):
-            asli = coba(budi.email, "000000", f"10.0.0.{i}")
-            asing = coba("tidak-ada@paradise.test", "000000", f"10.0.1.{i}")
+        for _ in range(5):
+            asli = coba(budi.email, "000000")
+            asing = coba("tidak-ada@paradise.test", "000000", "198.51.100.8")
             assert asli.status_code == asing.status_code == 400
             assert asli.json() == asing.json() == {"error_code": 5206, "error_message": "INVALID_SIGN_IN_CODE"}
-        # Ganti alamat tidak membuka kunci, kode yang benar pun ditolak.
-        terkunci = coba(budi.email, totp.at(1_800_000_000 + 30), "10.0.9.9")
+        # Alamat yang sama: kode yang benar pun ditolak. Email asing dikunci persis sama.
+        terkunci = coba(budi.email, totp.at(1_800_000_000 + 30))
         assert terkunci.status_code == 429 and terkunci.json()["error_message"] == "SIGN_IN_CODE_LOCKED"
-        assert coba("tidak-ada@paradise.test", "000000", "10.0.9.8").status_code == 429
+        assert coba("tidak-ada@paradise.test", "000000", "198.51.100.8").status_code == 429
 
     def test_tidak_bisa_daftar_ulang_tanpa_menghapus(self, budi, monkeypatch):
         c = _masuk_terverifikasi(budi)
@@ -471,8 +471,11 @@ def _qr(desktop):
 
 
 def _ponsel(user) -> Client:
+    """Ponsel yang sudah masuk dan baru saja membuktikan kata sandinya: syarat menyetujui QR."""
     c = Client(HTTP_USER_AGENT="Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/140.0 Mobile Safari/537.36")
     c.force_login(user)
+    r = _json(c, "/api/users/me/sign-in-methods/verify/", {"method": "password", "password": SANDI})
+    assert r.status_code == 200, r.content
     return c
 
 
@@ -488,7 +491,7 @@ class TestQr:
         rincian = ponsel.get(f"/auth/qr/{token}/").json()
         assert rincian["browser"] == "Chrome" and rincian["os"] == "Windows" and rincian["ip"] == "10.1.2.3"
         assert qr["number"] in rincian["choices"] and len(set(rincian["choices"])) == 3
-        assert rincian["needs_passkey"] is False
+        assert rincian["passkey_available"] is False and rincian["needs_verification"] is False
 
         r = _json(ponsel, f"/auth/qr/{token}/approve/", {"number": qr["number"]})
         assert r.json() == {"status": "approved"}
@@ -559,8 +562,9 @@ class TestQr:
         perangkat, _ = _daftar_passkey(_masuk_terverifikasi(budi))
         desktop = Client()
         qr = _qr(desktop)
-        ponsel = _ponsel(budi)
-        assert ponsel.get(f"/auth/qr/{qr['token']}/").json()["needs_passkey"] is True
+        ponsel = Client()
+        ponsel.force_login(budi)
+        assert ponsel.get(f"/auth/qr/{qr['token']}/").json()["passkey_available"] is True
         r = _json(ponsel, f"/auth/qr/{qr['token']}/approve/", {"number": qr["number"]})
         assert r.status_code == 403 and r.json()["error_message"] == "VERIFICATION_REQUIRED"
         opsi = _json(ponsel, f"/auth/qr/{qr['token']}/passkey/").json()["options"]

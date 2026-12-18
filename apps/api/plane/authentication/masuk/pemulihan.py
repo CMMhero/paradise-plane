@@ -55,18 +55,30 @@ def sisa(user) -> int:
     return KodePemulihan.objects.filter(user=user, dipakai_pada__isnull=True).count()
 
 
+_TIRUAN: list[str] = []
+
+
+def _hash_tiruan() -> str:
+    if not _TIRUAN:
+        _TIRUAN.append(_hash(_satu()))
+    return _TIRUAN[0]
+
+
 def pakai(user, kode: str) -> bool:
-    """Habiskan satu kode yang cocok. Dua permintaan dengan kode yang sama: hanya satu yang lolos."""
-    if user is None:
-        _HASHER.verify(kode, _hash("aaaaa-aaaaa"))
+    """Habiskan satu kode yang cocok. Dua permintaan dengan kode yang sama: hanya satu yang lolos.
+
+    Selalu tepat JUMLAH kali PBKDF2, ada atau tidak akunnya, berapa pun kode yang
+    tersisa, dan di mana pun yang cocok, supaya waktu jawaban tidak membocorkan apa-apa.
+    """
+    baris = list(KodePemulihan.objects.filter(user=user, dipakai_pada__isnull=True)[:JUMLAH]) if user else []
+    sandi = [b.sandi for b in baris] + [_hash_tiruan()] * (JUMLAH - len(baris))
+    cocok = None
+    for i, hash_kode in enumerate(sandi):
+        if _HASHER.verify(kode, hash_kode) and i < len(baris) and cocok is None:
+            cocok = baris[i]
+    if cocok is None:
         return False
-    for baris in KodePemulihan.objects.filter(user=user, dipakai_pada__isnull=True):
-        if _HASHER.verify(kode, baris.sandi):
-            return (
-                KodePemulihan.objects.filter(pk=baris.pk, dipakai_pada__isnull=True).update(dipakai_pada=timezone.now())
-                == 1
-            )
-    return False
+    return KodePemulihan.objects.filter(pk=cocok.pk, dipakai_pada__isnull=True).update(dipakai_pada=timezone.now()) == 1
 
 
 def hapus(user) -> int:

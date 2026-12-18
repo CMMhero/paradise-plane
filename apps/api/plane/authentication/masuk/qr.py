@@ -148,6 +148,13 @@ def tolak(token: str, user, request) -> tuple[PermintaanMasukQr, bool]:
     return _putuskan(token, user, request, None)
 
 
+def batalkan_persetujuan(user) -> int:
+    """Persetujuan `user` yang belum ditukar mati: reset cara masuk, akun dinonaktifkan atau dihapus."""
+    return PermintaanMasukQr.objects.filter(user=user, status=Status.DISETUJUI).update(
+        status=Status.DITOLAK, updated_at=timezone.now()
+    )
+
+
 def tukar(token: str, rahasia: str | None):
     """User yang menyetujui, sekali, hanya untuk komputer pemegang cookie."""
     with transaction.atomic():

@@ -63,11 +63,15 @@ export type TQrSignInDetail = {
   status: TQrSignInStatus;
   browser?: string;
   os?: string;
+  /** Alamat komputer seperti yang dilihat proxy Space (Caddy), bukan yang diakui peramban. */
   ip?: string;
   created_at?: string;
   expires_at?: string;
   choices?: number[];
-  needs_passkey?: boolean;
+  /** Ponsel ini bisa menyetujui dengan passkey (punya passkey dan passkey menyala). */
+  passkey_available?: boolean;
+  /** Sesi ponsel ini belum membuktikan pemiliknya dalam 10 menit terakhir. */
+  needs_verification?: boolean;
 };
 
 /** Galat dari endpoint masuk: kode angka dan namanya (`error_message`). */

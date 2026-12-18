@@ -30,6 +30,7 @@ from rest_framework.response import Response
 
 # Module imports
 from .base import BaseAPIView
+from plane.authentication.masuk.metode import cabut_semua as cabut_cara_masuk
 from plane.license.audit_godmode import catat_godmode
 from plane.db.models import (
     DOMAIN_AKUN_TERHAPUS,
@@ -151,6 +152,7 @@ class InstanceMemberSessionEndpoint(BaseAPIView):
 
         if nonaktifkan:
             u.is_active = False
+            cabut_cara_masuk(u)
         u.last_logout_time = timezone.now()
         u.save(update_fields=["is_active", "last_logout_time"] if nonaktifkan else ["last_logout_time"])
 

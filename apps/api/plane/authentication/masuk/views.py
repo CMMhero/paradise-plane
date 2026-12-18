@@ -23,8 +23,7 @@ from django.views import View
 from rest_framework.throttling import SimpleRateThrottle
 
 from plane.authentication.adapter.error import AUTHENTICATION_ERROR_CODES, AuthenticationException
-from plane.authentication.masuk import kunci_sandi, metode, qr, tantangan
-from plane.authentication.masuk.batas import catat_gagal, terkunci
+from plane.authentication.masuk import batas, kunci_sandi, metode, qr, tantangan
 from plane.authentication.masuk.metode import METODE
 from plane.authentication.masuk.pemulihan import sisa as sisa_pemulihan
 from plane.authentication.masuk.perangkat import peramban, sistem
@@ -34,6 +33,7 @@ from plane.authentication.utils.host import base_host
 from plane.bgtasks.metode_masuk_email import beri_tahu
 from plane.db.models import KunciSandi, User
 from plane.license.audit_godmode import catat_godmode
+from plane.utils.ip_address import get_client_ip
 
 
 class _LajuIp(SimpleRateThrottle):
@@ -73,7 +73,7 @@ def baca_json(request) -> dict:
 
 def _masuk(request, user, m, next_path) -> JsonResponse:
     try:
-        return JsonResponse({"redirect": selesaikan_masuk(request, user, m.medium, next_path)})
+        return JsonResponse({"redirect": selesaikan_masuk(request, user, m, next_path)})
     except AuthenticationException as e:
         return JsonResponse(e.get_error_dict(), status=400)
 
@@ -123,7 +123,12 @@ class PasskeySelesaiEndpoint(View):
 
 
 class KodeMasukEndpoint(View):
-    """Email + kode 6 digit autentikator, atau email + kode pemulihan."""
+    """Email + kode 6 digit autentikator, atau email + kode pemulihan.
+
+    Kode pemulihan hanya berlaku selama orangnya punya passkey atau autentikator
+    yang masih dinyalakan (`metode.pemulihan_berlaku`). Kalau tidak, kodenya tetap
+    diperiksa terhadap hash tiruan supaya jawabannya sama lambat dan sama bunyinya.
+    """
 
     def post(self, request):
         if not authentication_throttle_allows(request):
@@ -138,12 +143,15 @@ class KodeMasukEndpoint(View):
             validate_email(email)
         except ValidationError:
             return galat("INVALID_SIGN_IN_CODE")
-        if terkunci(m.kunci, email):
+        ip = get_client_ip(request) or ""
+        if not batas.ambil_giliran(m.kunci, email, ip):
             return galat("SIGN_IN_CODE_LOCKED", 429)
         user = User.objects.filter(email=email).first()
+        if m is metode.PEMULIHAN and not metode.pemulihan_berlaku(user):
+            user = None
         if not kode or not m.periksa_kode(user, kode):
-            catat_gagal(m.kunci, email)
             return galat("INVALID_SIGN_IN_CODE")
+        batas.berhasil(m.kunci, email, ip)
         jawaban = _masuk(request, user, m, data.get("next_path"))
         if m is metode.PEMULIHAN and jawaban.status_code == 200:
             beri_tahu(user, "pemulihan_dipakai", [m.kunci], sisa=sisa_pemulihan(user))
@@ -186,7 +194,8 @@ class QrBuatEndpoint(View):
             rahasia,
             max_age=qr.UMUR_DETIK + qr.UMUR_TUKAR_DETIK,
             path=_jalur_cookie(permintaan.token),
-            secure=settings.SESSION_COOKIE_SECURE or None,
+            # Selalu Secure kecuali pengembangan lokal (DEBUG): rahasia ini setara satu sesi.
+            secure=not settings.DEBUG,
             httponly=True,
             samesite="Strict",
         )
@@ -209,6 +218,8 @@ class QrTukarEndpoint(View):
     def post(self, request, token):
         if not _laju(request, "masuk_qr_status", "600/minute"):
             return galat("RATE_LIMIT_EXCEEDED", 429)
+        if not metode.aktif(metode.QR):
+            return galat("QR_LOGIN_DISABLED")
         data = baca_json(request)
         try:
             user = qr.tukar(token, request.COOKIES.get(qr.COOKIE))
@@ -230,7 +241,7 @@ class QrTukarEndpoint(View):
 # ---------------------------------------------------------------- QR: ponsel yang menyetujui
 
 
-def _perlu_passkey(user) -> bool:
+def _bisa_passkey(user) -> bool:
     return metode.aktif(metode.KUNCI_SANDI) and KunciSandi.objects.filter(user=user).exists()
 
 
@@ -261,7 +272,13 @@ class QrRincianEndpoint(View):
         permintaan = _permintaan(token)
         if permintaan is None:
             return JsonResponse({"status": "expired"})
-        return JsonResponse({**qr.rincian(permintaan), "needs_passkey": _perlu_passkey(request.user)})
+        return JsonResponse(
+            {
+                **qr.rincian(permintaan),
+                "passkey_available": _bisa_passkey(request.user),
+                "needs_verification": not baru_terverifikasi(request),
+            }
+        )
 
 
 class QrOpsiPasskeyEndpoint(View):
@@ -279,29 +296,37 @@ class QrOpsiPasskeyEndpoint(View):
 
 
 class QrSetujuiEndpoint(View):
-    """Pilih angka yang tampil di komputer. Pemilik passkey juga mengonfirmasi dengan passkey,
-    atau, kalau passkey-nya tidak ada di ponsel ini, dengan masuk ulang beberapa menit terakhir."""
+    """Pilih angka yang tampil di komputer, dari sesi yang baru membuktikan pemiliknya.
+
+    Setiap penyetuju membuktikan dirinya dalam 10 menit terakhir (`baru_terverifikasi`):
+    dengan passkey di permintaan ini, atau lewat konfirmasi ulang di pengaturan
+    (autentikator, kata sandi, kode email). Sesi yang hanya dicuri atau dibiarkan
+    terbuka tidak bisa menyetujui komputer lain.
+    """
 
     def post(self, request, token):
         if not request.user.is_authenticated:
             return _belum_masuk()
+        if not metode.aktif(metode.QR):
+            return galat("QR_LOGIN_DISABLED")
         data = baca_json(request)
         try:
             angka = int(data.get("number"))
         except (TypeError, ValueError):
             return galat("QR_WRONG_NUMBER")
-        if _perlu_passkey(request.user):
-            if data.get("credential"):
-                try:
-                    _, isi = kunci_sandi.periksa(
-                        metode.status()["pihak"], data["credential"], tantangan.SETUJUI_QR, user=request.user
-                    )
-                except kunci_sandi.GagalKunciSandi:
-                    return galat("PASSKEY_FAILED")
-                if isi.get("token") != token:
-                    return galat("PASSKEY_FAILED")
-            elif not baru_terverifikasi(request):
-                return galat("VERIFICATION_REQUIRED", 403)
+        if data.get("credential"):
+            if not _bisa_passkey(request.user):
+                return galat("PASSKEY_LOGIN_DISABLED")
+            try:
+                _, isi = kunci_sandi.periksa(
+                    metode.status()["pihak"], data["credential"], tantangan.SETUJUI_QR, user=request.user
+                )
+            except kunci_sandi.GagalKunciSandi:
+                return galat("PASSKEY_FAILED")
+            if isi.get("token") != token:
+                return galat("PASSKEY_FAILED")
+        elif not baru_terverifikasi(request):
+            return galat("VERIFICATION_REQUIRED", 403)
         try:
             permintaan, baru = qr.setujui(token, request.user, request, angka)
         except qr.GagalQr as e:

@@ -13,12 +13,15 @@ cabang di setiap view.
   cara masuk kuat: kode pemulihan hanya berguna kalau passkey atau autentikator hidup.
 - `kuat`: dihitung sebagai cara masuk kuat (memicu kode pemulihan).
 - `periksa_kode`: hanya cara berbasis kode yang diketik (email + kode).
+- `membuktikan`: masuk dengan cara ini membuktikan pemiliknya sendiri, jadi sesinya
+  dihitung "baru terverifikasi". QR tidak: yang membuktikan adalah ponselnya, dan
+  komputer yang ditukar harus konfirmasi ulang sebelum mengubah cara masuk.
 """
 
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from plane.authentication.masuk import autentikator, pemulihan
+from plane.authentication.masuk import autentikator, batas, pemulihan, qr
 from plane.authentication.masuk.pihak import baca as baca_pihak
 from plane.db.models import KunciSandi
 from plane.license.utils.instance_value import get_configuration_value
@@ -31,6 +34,7 @@ class Metode:
     saklar: str | None
     kuat: bool
     nama: dict[str, str]
+    membuktikan: bool = True
     hapus: Callable | None = None
     periksa_kode: Callable | None = None
     normalkan_kode: Callable | None = None
@@ -74,6 +78,7 @@ QR = Metode(
     saklar="ENABLE_QR_LOGIN",
     kuat=False,
     nama={"en": "QR code from your phone", "id": "kode QR dari ponsel"},
+    membuktikan=False,
 )
 
 METODE: dict[str, Metode] = {m.kunci: m for m in (KUNCI_SANDI, AUTENTIKATOR, PEMULIHAN, QR)}
@@ -148,3 +153,34 @@ def inventaris(user) -> dict:
 
 def punya_cara_kuat(user) -> bool:
     return KunciSandi.objects.filter(user=user).exists() or autentikator.aktif(user) is not None
+
+
+def pemulihan_berlaku(user) -> bool:
+    """Kode pemulihan menggantikan passkey dan autentikator milik orang itu sendiri, jadi
+    hanya berlaku selama ia punya salah satunya yang juga masih dinyalakan di God Mode.
+    Passkey mati dan orangnya hanya punya passkey: kodenya ikut mati."""
+    if user is None:
+        return False
+    hidup = status()["aktif"]
+    return (hidup[KUNCI_SANDI.kunci] and KunciSandi.objects.filter(user=user).exists()) or (
+        hidup[AUTENTIKATOR.kunci] and autentikator.aktif(user) is not None
+    )
+
+
+def cabut(user, kunci: list[str]) -> dict[str, int]:
+    """Hapus cara masuk `kunci` milik `user` (jumlah baris per cara).
+
+    Kode pemulihan tanpa cara kuat ikut dibuang, persetujuan QR yang belum
+    ditukar dibatalkan, dan hitungan kode salah untuk emailnya dikosongkan.
+    Dipakai reset God Mode, menonaktifkan, dan menghapus akun.
+    """
+    terhapus = {k: METODE[k].hapus(user) for k in kunci}
+    if not punya_cara_kuat(user):
+        terhapus[PEMULIHAN.kunci] = terhapus.get(PEMULIHAN.kunci, 0) + pemulihan.hapus(user)
+    qr.batalkan_persetujuan(user)
+    batas.bersihkan(user.email)
+    return terhapus
+
+
+def cabut_semua(user) -> dict[str, int]:
+    return cabut(user, [m.kunci for m in METODE.values() if m.hapus is not None])

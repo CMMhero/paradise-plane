@@ -8,14 +8,22 @@
 kata sandi. Karena itu setiap aplikasi OIDC (`next_path=/auth/oidc/lanjut/...`)
 ikut jalan tanpa kode khusus.
 
-"Baru saja masuk" (`baru_terverifikasi`) membuka pengaturan cara masuk: menambah,
-mengganti nama, atau menghapus passkey dan autentikator. Waktunya dicap
-`user_login` di setiap masuk, dan oleh konfirmasi ulang di pengaturan.
+"Baru saja masuk" (`baru_terverifikasi`) membuka pengaturan cara masuk (menambah,
+mengganti nama, atau menghapus passkey dan autentikator) dan persetujuan QR.
+Waktunya dicap `user_login` di setiap masuk yang membuktikan pemiliknya sendiri
+(bukan QR, lihat `Metode.membuktikan`), dan oleh konfirmasi ulang di pengaturan.
+
+Akun nonaktif atau terhapus tidak pernah masuk, apa pun caranya: passkey
+menemukan pemiliknya dari kredensial, tanpa email, jadi pemeriksaannya ada di
+sini dan di adapter, bukan di pencarian email.
 """
 
 import time
 
 from plane.authentication.adapter.credential import CredentialAdapter
+from plane.authentication.adapter.error import AUTHENTICATION_ERROR_CODES, AuthenticationException
+from plane.authentication.masuk.metode import Metode
+from plane.authentication.utils.akun import akun_boleh_masuk
 from plane.authentication.utils.host import base_host
 from plane.authentication.utils.login import KUNCI_TERVERIFIKASI, user_login
 from plane.authentication.utils.redirection_path import get_redirection_path
@@ -70,10 +78,22 @@ def tujuan(request, user, next_path: str | None) -> str:
     return get_safe_redirect_url(base_url=base_host(request=request, is_app=True), next_path=jalur, params={})
 
 
-def selesaikan_masuk(request, user, medium: str, next_path: str | None) -> str:
+def _ditolak(user) -> AuthenticationException:
+    return AuthenticationException(
+        error_code=AUTHENTICATION_ERROR_CODES["USER_ACCOUNT_DEACTIVATED"],
+        error_message="USER_ACCOUNT_DEACTIVATED",
+        payload={"email": getattr(user, "email", "")},
+    )
+
+
+def selesaikan_masuk(request, user, m: Metode, next_path: str | None) -> str:
     """Masukkan `user` ke sesi ini dan kembalikan URL tujuan. Melempar AuthenticationException."""
+    if user is None or not akun_boleh_masuk(user):
+        raise _ditolak(user)
     # Adapter menyimpan User-Agent ke kolom NOT NULL; klien tanpa header itu tidak boleh membuatnya 500.
     request.META.setdefault("HTTP_USER_AGENT", "")
-    user = _AdapterTanpaSandi(request, medium, user).authenticate()
-    user_login(request=request, user=user, is_app=True)
-    return tujuan(request, user, next_path)
+    masuk = _AdapterTanpaSandi(request, m.medium, user).authenticate()
+    if masuk.id != user.id:
+        raise _ditolak(user)
+    user_login(request=request, user=masuk, is_app=True, terverifikasi=m.membuktikan)
+    return tujuan(request, masuk, next_path)

@@ -52,12 +52,18 @@ export function PersetujuanQr({ token }: { token: string }) {
   const selesai = akhir ?? akhirDari(rincian);
   if (selesai) return <Pesan {...AKHIR[selesai]} />;
 
-  const setujui = async (angka: number, tanpaPasskey = false) => {
+  // Setiap penyetuju membuktikan dirinya: passkey kalau ada di ponsel ini, kalau tidak
+  // konfirmasi ulang (autentikator, kata sandi, kode email) lalu setujui angka yang sama.
+  const setujui = async (angka: number, sudahDikonfirmasi = false) => {
     setGalat("");
+    const pakaiPasskey = !sudahDikonfirmasi && rincian.passkey_available && keadaanPasskey === "siap";
+    if (!sudahDikonfirmasi && !pakaiPasskey && rincian.needs_verification) {
+      setAngkaTertunda(angka);
+      return;
+    }
     setSibuk(angka);
     try {
-      const credential =
-        rincian.needs_passkey && !tanpaPasskey && keadaanPasskey === "siap" ? await buktiPasskeyQr(token) : undefined;
+      const credential = pakaiPasskey ? await buktiPasskeyQr(token) : undefined;
       await masukService.qrApprove(token, angka, credential);
       setAkhir("approved");
     } catch (e) {
@@ -65,8 +71,7 @@ export function PersetujuanQr({ token }: { token: string }) {
       if (nama === "QR_WRONG_NUMBER") setAkhir("wrong");
       else if (nama === "QR_EXPIRED" || nama === "QR_ALREADY_DECIDED") setAkhir("expired");
       else if (nama === "VERIFICATION_REQUIRED" || nama === "PASSKEY_FAILED" || dibatalkan(e)) {
-        // Passkey tidak ada di ponsel ini: konfirmasi dengan cara lain, lalu setujui angka yang sama.
-        setGalat("masuk_ui.approve.passkey_failed");
+        if (pakaiPasskey) setGalat("masuk_ui.approve.passkey_failed");
         setAngkaTertunda(angka);
       } else setGalat(kunciGalat(e));
     } finally {

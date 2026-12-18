@@ -7,7 +7,8 @@
 
 GET  passkey (nama, kapan dipakai), autentikator, sisa kode pemulihan. Tanpa rahasia.
 POST {"methods": ["passkey", "totp", "recovery"] | ["all"], "end_sessions": true}
-     hapus cara masuk itu (mis. ponsel hilang), audit, dan email ke member.
+     hapus cara masuk itu (mis. ponsel hilang), batalkan persetujuan QR yang belum
+     ditukar, kosongkan hitungan kode salah, audit, dan email ke member.
      `end_sessions` (bawaan true) juga memutus semua sesinya, termasuk di ponsel yang hilang.
 """
 
@@ -47,9 +48,7 @@ class InstanceMemberSignInMethodsEndpoint(BaseAPIView):
             )
 
         sebelum = metode.inventaris(user)
-        terhapus = {k: metode.METODE[k].hapus(user) for k in kunci}
-        if not metode.punya_cara_kuat(user):
-            terhapus["recovery"] = terhapus.get("recovery", 0) + pemulihan.hapus(user)
+        terhapus = metode.cabut(user, kunci)
         sesi = (
             Session.objects.filter(user_id=str(user.id)).delete()[0]
             if request.data.get("end_sessions", True) is not False

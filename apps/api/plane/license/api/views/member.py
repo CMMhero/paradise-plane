@@ -15,6 +15,7 @@ from rest_framework import status
 from rest_framework.response import Response
 
 # Module imports
+from plane.authentication.masuk.metode import cabut_semua as cabut_cara_masuk
 from plane.license.audit_godmode import catat_godmode
 from plane.db.models import (
     JabatanOrganisasi,
@@ -422,6 +423,8 @@ class InstanceMemberEndpoint(BaseAPIView):
                 workspace_member_ids=[str(i) for i in keanggotaan_aktif.values_list("id", flat=True)],
                 dihapus_oleh=request.user,
             )
+            # Sebelum email digosok: passkey menemukan pemiliknya dari kredensial, bukan email.
+            cabut_cara_masuk(u)
             email_gosok = email_akun_terhapus(u.id)
             u.email = email_gosok
             u.username = _uname(email_gosok)
@@ -606,6 +609,7 @@ class InstanceMemberEndpoint(BaseAPIView):
             # sudah terbuka. Sama kelasnya dengan reset password.
             if not aktif:
                 sesi_diakhiri += _akhiri_sesi(u.id)
+                cabut_cara_masuk(u)
 
         if "is_super_admin" in request.data:
             jadikan = bool(request.data["is_super_admin"])

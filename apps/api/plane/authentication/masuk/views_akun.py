@@ -21,13 +21,13 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from plane.authentication.adapter.error import AUTHENTICATION_ERROR_CODES, AuthenticationException
-from plane.authentication.masuk import autentikator, kunci_sandi, metode, pemulihan, tantangan
-from plane.authentication.masuk.batas import catat_gagal, terkunci
+from plane.authentication.masuk import autentikator, batas, kunci_sandi, metode, pemulihan, tantangan
 from plane.authentication.masuk.sesi import baru_terverifikasi, berlaku_sampai, tandai_terverifikasi
 from plane.authentication.provider.credentials.magic_code import MagicCodeProvider
 from plane.bgtasks.magic_link_code_task import magic_link
 from plane.bgtasks.metode_masuk_email import beri_tahu
 from plane.db.models import KodePemulihan, KunciSandi
+from plane.utils.ip_address import get_client_ip
 
 _PANJANG_NAMA = 64
 
@@ -80,8 +80,10 @@ class VerifikasiEndpoint(_Dasar):
     def post(self, request):
         user = request.user
         cara = str(request.data.get("method", ""))
-        if terkunci("verifikasi", user.email):
+        ip = get_client_ip(request) or ""
+        if not batas.ambil_giliran("verifikasi", user.email, ip):
             return _galat("SIGN_IN_CODE_LOCKED", status.HTTP_429_TOO_MANY_REQUESTS)
+        s = metode.status()
         if cara == "password":
             ok = not user.is_password_autoset and user.check_password(str(request.data.get("password", "")))
         elif cara == "email_code":
@@ -92,21 +94,21 @@ class VerifikasiEndpoint(_Dasar):
                 ok = True
             except AuthenticationException:
                 ok = False
-        elif cara == "passkey":
-            pihak = metode.status()["pihak"]
+        elif cara == "passkey" and s["aktif"][metode.KUNCI_SANDI.kunci]:
             try:
-                ok = pihak is not None and bool(
-                    kunci_sandi.periksa(pihak, request.data.get("credential"), tantangan.KONFIRMASI, user=user)
+                ok = bool(
+                    kunci_sandi.periksa(s["pihak"], request.data.get("credential"), tantangan.KONFIRMASI, user=user)
                 )
             except kunci_sandi.GagalKunciSandi:
                 ok = False
-        elif cara == "totp":
+        elif cara == "totp" and s["aktif"][metode.AUTENTIKATOR.kunci]:
             ok = autentikator.periksa(user, autentikator.normalkan(request.data.get("code")))
         else:
+            batas.berhasil("verifikasi", user.email, ip)
             return _galat("SIGN_IN_METHOD_DISABLED")
         if not ok:
-            catat_gagal("verifikasi", user.email)
             return _galat("VERIFICATION_FAILED")
+        batas.berhasil("verifikasi", user.email, ip)
         return Response({"verified_until": tandai_terverifikasi(request)})
 
 
@@ -123,7 +125,7 @@ class VerifikasiKodeEmailEndpoint(_Dasar):
 class VerifikasiOpsiPasskeyEndpoint(_Dasar):
     def post(self, request):
         s = metode.status()
-        if s["pihak"] is None or not KunciSandi.objects.filter(user=request.user).exists():
+        if not s["aktif"][metode.KUNCI_SANDI.kunci] or not KunciSandi.objects.filter(user=request.user).exists():
             return _galat("PASSKEY_LOGIN_DISABLED")
         return Response({"options": kunci_sandi.opsi_masuk(s["pihak"], tantangan.KONFIRMASI, user=request.user)})
 
