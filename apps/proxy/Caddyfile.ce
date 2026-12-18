@@ -112,6 +112,12 @@
 	# 404 dan sisa proxy tetap jalan. `respond` selalu dijalankan Caddy sebelum
 	# `reverse_proxy`, jadi penjaga ini menang tanpa `route`.
 	#
+	# Nilainya `plaza:3000`, nama container Plaza di jaringan compose Space,
+	# BUKAN `127.0.0.1:3000`: proxy ini sendiri sebuah container, jadi
+	# 127.0.0.1 di sini adalah proxy, bukan host. Port yang diterbitkan di
+	# 127.0.0.1 host juga tidak terjangkau lewat host.docker.internal.
+	# Sengaja `reverse_proxy`, bukan `handle_path`: awalan /plaza tetap ikut.
+	#
 	# `flush_interval -1`: siaran radio dan event panjang dikirim seketika,
 	# tidak ditahan di buffer. WebSocket `/plaza/ws` tidak butuh apa-apa, Caddy
 	# meneruskan Upgrade sendiri. `stream_close_delay` menjaga soket dan siaran
