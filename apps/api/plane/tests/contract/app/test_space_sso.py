@@ -615,4 +615,4 @@ def test_benih_aplikasi_mati_dan_idempoten():
     assert pm.application.redirect_uris == "https://pm.paradiseperkasa.com/api/auth/callback"
     plaza = AplikasiInternal.objects.get(slug="plaza")
     assert (plaza.kunci_peran, plaza.peran_bawaan) == (["admin", "member"], "member")
-    assert plaza.application.redirect_uris == "https://plaza.paradiseperkasa.com/api/auth/callback"
+    assert plaza.application.redirect_uris == "https://space.paradiseperkasa.com/plaza/api/auth/callback"

@@ -80,7 +80,7 @@ paradise_config_variables = [
     },
     {
         "key": "PLAZA_BASE_URL",
-        "value": os.environ.get("PLAZA_BASE_URL", "https://plaza.paradiseperkasa.com"),
+        "value": os.environ.get("PLAZA_BASE_URL", "https://space.paradiseperkasa.com/plaza"),
         "category": "PLAZA",
         "is_encrypted": False,
     },

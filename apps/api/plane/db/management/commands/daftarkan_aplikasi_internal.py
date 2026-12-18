@@ -46,12 +46,14 @@ APLIKASI = (
         peran_bawaan="user",
     ),
     # Paradise Plaza (paradise/PLAZA.md): peran admin/member, bawaan member.
+    # Plaza tinggal di /plaza/ pada host Space. Staf masuk lewat token Contract 4;
+    # klien OIDC ini hanya login cadangan pengembang dan sengaja dibiarkan mati.
     DataAplikasi(
         slug="plaza",
         nama="Paradise Plaza",
-        base_url="https://plaza.paradiseperkasa.com",
-        redirect_uris=("https://plaza.paradiseperkasa.com/api/auth/callback",),
-        post_logout_redirect_uris=("https://plaza.paradiseperkasa.com/",),
+        base_url="https://space.paradiseperkasa.com/plaza",
+        redirect_uris=("https://space.paradiseperkasa.com/plaza/api/auth/callback",),
+        post_logout_redirect_uris=("https://space.paradiseperkasa.com/plaza/",),
         deskripsi="Focus timer, streaks, badges and daily games for the Space team.",
     ),
 )

@@ -796,7 +796,7 @@ export const settingsStrings = {
     generate: "Generate secret",
     generated: "New secret filled in. Save, then copy it into Plaza's env.",
     base_url: "Plaza URL",
-    base_url_help: "Where Plaza runs, for example https://plaza.paradiseperkasa.com.",
+    base_url_help: "Where Plaza runs, for example https://space.paradiseperkasa.com/plaza.",
     missing: "Fill in the key ID and secret before connecting Plaza.",
     saved: "Saved",
     save_failed: "Could not save",

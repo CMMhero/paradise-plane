@@ -122,7 +122,7 @@ export function PlazaForm({ config }: { config: IFormattedInstanceConfiguration 
           name="PLAZA_BASE_URL"
           label={t.base_url}
           description={t.base_url_help}
-          placeholder="https://plaza.paradiseperkasa.com"
+          placeholder="https://space.paradiseperkasa.com/plaza"
           error={false}
           required={false}
         />
