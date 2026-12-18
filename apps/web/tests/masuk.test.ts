@@ -11,6 +11,7 @@ import {
   alamatMasukPasskey,
   dibatalkan,
   formatSisaWaktu,
+  jalurLanjutAman,
   jalurQr,
   kelompokkanRahasia,
   keadaanPasskey,
@@ -97,5 +98,24 @@ describe("helpers", () => {
   it("groups an authenticator key in fours", () => {
     expect(kelompokkanRahasia("JBSWY3DPEHPK3PXP")).toBe("JBSW Y3DP EHPK 3PXP");
     expect(kelompokkanRahasia("ABCDEF")).toBe("ABCD EF");
+  });
+});
+
+describe("jalurLanjutAman", () => {
+  it("menolak garis miring yang disandikan, berapa lapis pun", () => {
+    for (const jalur of ["/%2fevil.test", "/%2Fevil.test", "/%252fevil.test", "/%5cevil.test", "//evil.test"]) {
+      expect(jalurLanjutAman(jalur)).toBeNull();
+    }
+  });
+
+  it("menolak alamat lengkap, jalur relatif, dan sandi rusak", () => {
+    for (const jalur of ["https://evil.test", "evil.test", "/a/../b", "/\\evil.test", "/%E0%A4%A", "", null]) {
+      expect(jalurLanjutAman(jalur)).toBeNull();
+    }
+  });
+
+  it("membiarkan jalur aplikasi dan kembalian SSO", () => {
+    expect(jalurLanjutAman("/auth/oidc/lanjut/abc_DEF-123/")).toBe("/auth/oidc/lanjut/abc_DEF-123/");
+    expect(jalurLanjutAman("/paradise/projects?x=1")).toBe("/paradise/projects?x=1");
   });
 });

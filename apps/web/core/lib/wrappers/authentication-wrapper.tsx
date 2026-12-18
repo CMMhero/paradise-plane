@@ -17,17 +17,13 @@ import { EPageTypes } from "@/helpers/authentication.helper";
 import { useWorkspace } from "@/hooks/store/use-workspace";
 import { useUser, useUserProfile, useUserSettings } from "@/hooks/store/user";
 import { useAppRouter } from "@/hooks/use-app-router";
+import { jalurLanjutAman } from "@/lib/masuk";
 
 type TPageType = EPageTypes;
 
 type TAuthenticationWrapper = {
   children: ReactNode;
   pageType?: TPageType;
-};
-
-const isValidURL = (url: string): boolean => {
-  const disallowedSchemes = /^(https?|ftp):\/\//i;
-  return !disallowedSchemes.test(url);
 };
 
 export const AuthenticationWrapper = observer(function AuthenticationWrapper(props: TAuthenticationWrapper) {
@@ -59,11 +55,9 @@ export const AuthenticationWrapper = observer(function AuthenticationWrapper(pro
   const getWorkspaceRedirectionUrl = (): string => {
     let redirectionRoute = "/create-workspace";
 
-    // validating the nextPath from the router query
-    if (nextPath && isValidURL(nextPath.toString())) {
-      redirectionRoute = nextPath.toString();
-      return redirectionRoute;
-    }
+    // Paradise: only same-app paths, checked like the API's validate_next_path.
+    const jalurAman = jalurLanjutAman(nextPath);
+    if (jalurAman) return jalurAman;
 
     // validate the last and fallback workspace_slug
     const currentWorkspaceSlug =

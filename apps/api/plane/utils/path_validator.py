@@ -8,7 +8,13 @@ from django.conf import settings
 
 # Python imports
 import os
-from urllib.parse import urlparse
+import re
+from urllib.parse import unquote, urlparse
+
+# Paradise: "/%2fevil.test" lolos semua pemeriksaan di bawah lalu dibaca peramban
+# sebagai "//evil.test". Garis miring atau garis miring terbalik yang disandikan,
+# berapa lapis pun ("%252f"), tidak pernah punya alasan sah di next_path.
+_GARIS_MIRING_TERSANDI = re.compile(r"%(?:25)*(?:2f|5c)", re.IGNORECASE)
 
 
 def sanitize_filename(filename):
@@ -102,6 +108,16 @@ def get_allowed_hosts() -> list[str]:
     return allowed_hosts
 
 
+def _diuraikan_penuh(teks: str) -> str:
+    """Uraikan percent-encoding sampai tidak berubah lagi (paling banyak lima lapis)."""
+    for _ in range(5):
+        hasil = unquote(teks)
+        if hasil == teks:
+            break
+        teks = hasil
+    return teks
+
+
 def validate_next_path(next_path: str) -> str:
     """Validates that next_path is a safe relative path for redirection."""
     # Browsers interpret backslashes as forward slashes. Remove all backslashes.
@@ -125,6 +141,17 @@ def validate_next_path(next_path: str) -> str:
 
     # Prevent path traversal
     if ".." in next_path:
+        return ""
+
+    # Paradise: what the browser ends up reading, after every layer of encoding.
+    diuraikan = _diuraikan_penuh(next_path)
+    if (
+        _GARIS_MIRING_TERSANDI.search(next_path)
+        or "\\" in diuraikan
+        or ".." in diuraikan
+        or not diuraikan.startswith("/")
+        or diuraikan.startswith("//")
+    ):
         return ""
 
     # Additional security checks

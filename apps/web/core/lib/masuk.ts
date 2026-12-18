@@ -30,6 +30,34 @@ export function keadaanPasskey(
   return "siap";
 }
 
+const GARIS_MIRING_TERSANDI = /%(?:25)*(?:2f|5c)/i;
+
+/**
+ * `next_path` yang aman untuk dibuka di aplikasi ini, atau null. Sama dengan
+ * `validate_next_path` di server: jalur relatif satu garis miring, tanpa garis
+ * miring (terbalik) yang disandikan berapa lapis pun, tanpa `..`, dan sesudah
+ * semua lapis sandi diuraikan tetap bukan `//host`. `/%2fevil.test` ditolak
+ * karena peramban membacanya sebagai `//evil.test`.
+ */
+export function jalurLanjutAman(nextPath: string | null | undefined): string | null {
+  if (!nextPath || nextPath.length > 500 || GARIS_MIRING_TERSANDI.test(nextPath)) return null;
+  let diuraikan = nextPath;
+  for (let i = 0; i < 5; i++) {
+    let hasil: string;
+    try {
+      hasil = decodeURIComponent(diuraikan);
+    } catch {
+      return null;
+    }
+    if (hasil === diuraikan) break;
+    diuraikan = hasil;
+  }
+  for (const teks of [nextPath, diuraikan]) {
+    if (!teks.startsWith("/") || teks.startsWith("//") || teks.includes("\\") || teks.includes("..")) return null;
+  }
+  return nextPath;
+}
+
 /** Layar masuk di alamat passkey yang benar, dengan `next_path` yang sama. */
 export function alamatMasukPasskey(origin: string, nextPath: string | null): string {
   return nextPath ? `${origin}/?next_path=${encodeURIComponent(nextPath)}` : `${origin}/`;
