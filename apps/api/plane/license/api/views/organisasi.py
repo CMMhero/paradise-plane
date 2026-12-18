@@ -67,6 +67,7 @@ from plane.db.models import (
     Workspace,
 )
 from plane.db.penempatan import penempatan_sekarang, setel_penempatan
+from plane.utils.emoji_organisasi import logo_props_emoji, pilih_emoji
 from plane.utils.intake_bawaan import ensure_default_intake
 from plane.utils.kanal_organisasi import sinkronkan_kanal_organisasi
 from plane.license.api.views.base import BaseAPIView
@@ -126,6 +127,17 @@ def _kode_nama(data, wajib):
     return kode, nama, None
 
 
+BATAS_EMOJI = 16
+
+
+def _emoji_dari(data):
+    """(emoji, galat). Kosong/tak dikirim = minta dipilihkan otomatis."""
+    emoji = (data.get("emoji") or "").strip()
+    if len(emoji) > BATAS_EMOJI:
+        return None, f"Emoji can be at most {BATAS_EMOJI} characters."
+    return emoji, None
+
+
 def _identifier_dari_kode(kode):
     """Identifier project dari kode departemen (KEP-32).
 
@@ -178,6 +190,12 @@ def _petakan(dep, project):
     ensure_default_intake(project)
 
 
+def _beri_logo_emoji(dep, project):
+    """Project adopsi yang belum punya logo dapat emoji departemen; logo yang ada tidak disentuh."""
+    if not project.logo_props:
+        Project.objects.filter(pk=project.pk, logo_props={}).update(logo_props=logo_props_emoji(dep.nama, dep.kode))
+
+
 def _adopsi_atau_buat_project(dep, actor, workspace):
     """Pastikan departemen baru punya tepat satu project (KEP-32: project ikut departemen).
 
@@ -200,6 +218,7 @@ def _adopsi_atau_buat_project(dep, actor, workspace):
     aktif = next((p for p in semua if p.deleted_at is None and p.archived_at is None), None)
     if aktif is not None and not DepartemenProject.objects.filter(project=aktif).exists():
         _petakan(dep, aktif)
+        _beri_logo_emoji(dep, aktif)
         jadikan_anggota_project(aktif.pk, actor.id, ROLE.ADMIN.value, workspace_id=workspace.id)
         return aktif
 
@@ -221,6 +240,7 @@ def _adopsi_atau_buat_project(dep, actor, workspace):
             # "Public" mengalahkan bawaan pabrik, dan itu yang membuat departemen
             # baru terbuka untuk semua anggota workspace tanpa ada yang memilihnya.
             "network": PROJECT_PRIVAT,
+            "logo_props": logo_props_emoji(dep.nama, dep.kode),
         },
         context={"workspace_id": str(workspace.id)},
     )
@@ -319,6 +339,7 @@ def pohon_organisasi(workspace):
                 "id": str(v.id),
                 "kode": v.kode,
                 "nama": v.nama,
+                "emoji": v.emoji,
                 "cabang_id": str(v.cabang_id) if v.cabang_id else None,
                 "manager": sorted(manager_div.get(v.id, []), key=lambda b: b["nama"].lower()),
                 "departemen": departemen_per_divisi.get(v.id, []),
@@ -406,7 +427,12 @@ class InstanceDivisiEndpoint(BaseAPIView):
         cabang, galat = _cabang_dari(workspace.id, request.data)
         if galat:
             return Response({"error": galat}, status=400)
-        Divisi.objects.create(workspace=workspace, kode=kode, nama=nama, cabang=cabang)
+        emoji, galat = _emoji_dari(request.data)
+        if galat:
+            return Response({"error": galat}, status=400)
+        Divisi.objects.create(
+            workspace=workspace, kode=kode, nama=nama, cabang=cabang, emoji=emoji or pilih_emoji(nama, kode)
+        )
         _sinkron_wiki(workspace, request.user)
         return Response(pohon_organisasi(workspace), status=201)
 
@@ -424,11 +450,16 @@ class InstanceDivisiEndpoint(BaseAPIView):
             if galat:
                 return Response({"error": galat}, status=400)
             divisi.cabang = cabang
+        if "emoji" in request.data:
+            emoji, galat = _emoji_dari(request.data)
+            if galat:
+                return Response({"error": galat}, status=400)
+            divisi.emoji = emoji or pilih_emoji(nama or divisi.nama, kode or divisi.kode)
         divisi.kode = kode or divisi.kode
         divisi.nama = nama or divisi.nama
         # Signal `Divisi` menyinkronkan ulang workspace: direktur cabang lama
         # kehilangan, yang baru mendapat project divisi ini.
-        divisi.save(update_fields=["kode", "nama", "cabang", "updated_at"])
+        divisi.save(update_fields=["kode", "nama", "emoji", "cabang", "updated_at"])
         _sinkron_wiki(divisi.workspace, request.user)
         return Response(pohon_organisasi(divisi.workspace))
 

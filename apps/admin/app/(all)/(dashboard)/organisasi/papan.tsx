@@ -427,7 +427,13 @@ function BarisDivisi({
           className="flex min-w-0 flex-1 items-center gap-2 rounded-item px-1.5 py-1 text-left hover:bg-layer-transparent-hover sentuh:min-h-10"
         >
           <ChevronRight className={cn("size-4 shrink-0 text-tertiary transition-transform", buka && "rotate-90")} />
-          <Building2 className="size-4 shrink-0 text-tertiary" aria-hidden />
+          {v.emoji ? (
+            <span className="shrink-0 text-14 leading-none" aria-hidden>
+              {v.emoji}
+            </span>
+          ) : (
+            <Building2 className="size-4 shrink-0 text-tertiary" aria-hidden />
+          )}
           <span className="truncate text-14 font-semibold text-primary">{v.nama}</span>
           <span className="shrink-0 text-11 text-placeholder">{v.kode}</span>
           <span className="ml-auto shrink-0 text-11 text-tertiary">

@@ -75,6 +75,9 @@ export type TInstanceMemberResponse = {
 };
 
 export type TMemberUpdate = {
+  /** Nama lengkap (first + last name), dipecah di server. Tidak mengubah `display_name`. */
+  full_name?: string;
+  /** Nama tampil saja; first/last name tidak ikut berubah. */
   display_name?: string;
   /** Identitas login (`USERNAME_FIELD`), bukan sekadar kontak. Mengakhiri sesi. */
   email?: string;

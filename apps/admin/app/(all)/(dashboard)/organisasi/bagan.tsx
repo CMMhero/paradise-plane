@@ -156,7 +156,13 @@ function KolomDivisi({ v, onBuka, onKelola }: { v: TDivisiOrganisasi; onBuka: TB
         menu={<MenuDivisi id={v.id} nama={v.nama} onKelola={onKelola} />}
         judul={
           <>
-            <Building2 className="size-4 shrink-0 text-tertiary" aria-hidden />
+            {v.emoji ? (
+              <span className="shrink-0 text-13 leading-none" aria-hidden>
+                {v.emoji}
+              </span>
+            ) : (
+              <Building2 className="size-4 shrink-0 text-tertiary" aria-hidden />
+            )}
             <span className="truncate text-13 font-semibold text-primary">{v.nama}</span>
             <span className="ml-auto shrink-0 text-11 text-placeholder">{v.kode}</span>
           </>

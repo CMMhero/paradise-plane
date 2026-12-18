@@ -125,6 +125,8 @@ export function MemberEditor({
   const { s, fill } = useGodmodeStrings();
   const opsiTingkat = pilihanTingkat(s);
   // --- data akun ---
+  const namaLengkapAwal = [member.first_name, member.last_name].filter(Boolean).join(" ") || member.display_name;
+  const [namaLengkap, setNamaLengkap] = useState(namaLengkapAwal);
   const [nama, setNama] = useState(member.display_name);
   const [email, setEmail] = useState(member.email);
   // Kontak kantor untuk kartu profil anggota di apps/web.
@@ -206,6 +208,7 @@ export function MemberEditor({
     // Kirim HANYA yang berubah: tulis-ulang email mengakhiri sesi orangnya
     // tanpa alasan.
     const patch: TMemberUpdate = {};
+    if (namaLengkap.trim() && namaLengkap.trim() !== namaLengkapAwal) patch.full_name = namaLengkap.trim();
     if (nama.trim() && nama.trim() !== member.display_name) patch.display_name = nama.trim();
     if (email.trim().toLowerCase() !== member.email.toLowerCase()) patch.email = email.trim().toLowerCase();
     if (ekstensi.trim() !== (member.phone_extension ?? "")) patch.phone_extension = ekstensi.trim();
@@ -283,6 +286,7 @@ export function MemberEditor({
   // Paradise: modal footer is always on screen, so it carries the unsaved marker
   // instead of the dashboard bar; the leave-page guard still applies.
   const isDirty =
+    namaLengkap !== namaLengkapAwal ||
     nama !== member.display_name ||
     email !== member.email ||
     ekstensi !== (member.phone_extension ?? "") ||
@@ -357,6 +361,9 @@ export function MemberEditor({
           description={s.editor.section_account_note}
         >
           <div className="grid gap-4 sm:grid-cols-2">
+            <Field label={s.editor.full_name}>
+              <Input className="w-full" value={namaLengkap} onChange={(e) => setNamaLengkap(e.target.value)} />
+            </Field>
             <Field label={s.editor.name}>
               <Input className="w-full" value={nama} onChange={(e) => setNama(e.target.value)} />
             </Field>

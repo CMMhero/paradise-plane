@@ -64,14 +64,32 @@ def target(db, workspace):
     return u
 
 
-def test_ubah_nama_memecah_first_dan_last_name(admin, target):
-    res = _patch(admin, target.pk, {"display_name": "Budi Raharjo Santoso"})
+def test_ubah_nama_tampil_tidak_menyentuh_first_dan_last_name(admin, target):
+    res = _patch(admin, target.pk, {"display_name": "Pak Budi"})
 
     assert res.status_code == 200
     target.refresh_from_db()
-    assert target.display_name == "Budi Raharjo Santoso"
+    assert target.display_name == "Pak Budi"
+    assert target.first_name == "Budi"
+    assert target.last_name == "Santoso"
+
+
+def test_ubah_nama_lengkap_memecah_first_dan_last_name(admin, target):
+    res = _patch(admin, target.pk, {"full_name": "Budi Raharjo Santoso"})
+
+    assert res.status_code == 200
+    target.refresh_from_db()
     assert target.first_name == "Budi"
     assert target.last_name == "Raharjo Santoso"
+    assert target.display_name == "Budi Santoso"
+
+
+def test_nama_lengkap_kosong_ditolak(admin, target):
+    res = _patch(admin, target.pk, {"full_name": "   "})
+
+    assert res.status_code == 400
+    target.refresh_from_db()
+    assert (target.first_name, target.last_name) == ("Budi", "Santoso")
 
 
 def test_kolom_yang_tidak_dikirim_TIDAK_tertimpa(admin, target):

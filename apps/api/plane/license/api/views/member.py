@@ -487,13 +487,20 @@ class InstanceMemberEndpoint(BaseAPIView):
         sesi_diakhiri = 0
 
         # --- Nama ---
+        # Dua kolom terpisah: nama lengkap (first + last, yang tampil di tabel anggota)
+        # dan nama tampil. Mengubah salah satunya tidak menyentuh yang lain.
+        if "full_name" in request.data:
+            lengkap = (request.data.get("full_name") or "").strip()
+            if not lengkap:
+                return Response({"error": "Full name cannot be empty."}, status=status.HTTP_400_BAD_REQUEST)
+            u.first_name, u.last_name = _pecah_nama(lengkap)
+            kolom += ["first_name", "last_name"]
         if "display_name" in request.data:
             nama = (request.data.get("display_name") or "").strip()
             if not nama:
                 return Response({"error": "Name cannot be empty."}, status=status.HTTP_400_BAD_REQUEST)
             u.display_name = nama
-            u.first_name, u.last_name = _pecah_nama(nama)
-            kolom += ["display_name", "first_name", "last_name"]
+            kolom += ["display_name"]
 
         # --- Email: ini identitas login (`USERNAME_FIELD`), bukan sekadar kontak ---
         if "email" in request.data:

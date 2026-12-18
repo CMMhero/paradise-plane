@@ -49,7 +49,13 @@ class StrukturOrganisasiEndpoint(BaseAPIView):
             {
                 "aktif": True,
                 "divisi": [
-                    {"id": str(v.id), "kode": v.kode, "nama": v.nama, "departemen": dep_per_divisi[v.id]}
+                    {
+                        "id": str(v.id),
+                        "kode": v.kode,
+                        "nama": v.nama,
+                        "emoji": v.emoji,
+                        "departemen": dep_per_divisi[v.id],
+                    }
                     for v in divisi
                     if v.id in dep_per_divisi
                 ],
