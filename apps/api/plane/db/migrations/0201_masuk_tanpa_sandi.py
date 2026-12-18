@@ -2,6 +2,10 @@
 #
 # Empat tabel baru, tidak menyentuh tabel lama: passkey, aplikasi autentikator,
 # kode pemulihan, dan permintaan masuk lewat QR.
+#
+# Bernomor 0201 karena 0198-0200 sudah dipakai cabang lain di jalur rilis yang
+# sama (divisi_emoji, tampilkan_menu_workspace, issue_completed_by). Saat cabang
+# ini digabung sesudah mereka, `dependencies` harus menunjuk 0200_issue_completed_by.
 import uuid
 
 import django.db.models.deletion
