@@ -5,7 +5,16 @@
 
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { after, before, test } from "node:test";
@@ -43,6 +52,7 @@ function sync(ref, sumber = plaza) {
 }
 
 const baca = (path) => readFileSync(join(space, "packages/plaza-ui", path), "utf8");
+const sisaSementara = () => readdirSync(join(space, "packages")).filter((nama) => nama.startsWith(".plaza-ui"));
 
 before(() => {
   for (const repo of [plaza, space]) {
@@ -60,6 +70,10 @@ before(() => {
   tulis(plaza, "packages/plaza-ui/src/index.ts", "export const v = 2;\n");
   rmSync(join(plaza, "packages/plaza-ui/src/lama.ts"));
   shas.v2 = commit(plaza, "plaza-ui v2");
+  git(plaza, "checkout", "-q", "-b", "symlink");
+  symlinkSync("/etc/passwd", join(plaza, "packages/plaza-ui/src/passwd"));
+  commit(plaza, "symlink out of the package");
+  git(plaza, "checkout", "-q", "main");
 
   tulis(space, "package.json", "{}\n");
   commit(space, "space");
@@ -71,6 +85,12 @@ test("no ref prints usage", () => {
   const r = sync();
   assert.equal(r.status, 1);
   assert.match(r.stderr, /Usage: pnpm plaza:sync <git ref>/);
+});
+
+test("a ref starting with a dash is refused before git sees it", () => {
+  const r = sync("--upload-pack=touch /tmp/pwned");
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /starts with "-"/);
 });
 
 test("missing package folder fails clearly and changes nothing", () => {
@@ -108,11 +128,22 @@ test("a branch after commit replaces the package, dropping deleted files", () =>
   assert.equal(baca("src/index.ts"), "export const v = 2;\n");
   assert.equal(baca("PLAZA_REF"), `${shas.v2}\n`);
   assert.equal(existsSync(join(space, "packages/plaza-ui/src/lama.ts")), false);
+  assert.deepEqual(sisaSementara(), []);
 });
 
 test("a full SHA works and resyncing the same commit is a no-op", () => {
   commit(space, "sync plaza-ui v2");
   const r = sync(shas.v2);
   assert.equal(r.status, 0, r.stderr);
+  assert.equal(git(space, "status", "--porcelain"), "");
+});
+
+test("symlinks in the source package are refused and the copy is left alone", () => {
+  const r = sync("symlink");
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /symlinks or submodules/);
+  assert.equal(baca("PLAZA_REF"), `${shas.v2}\n`);
+  assert.equal(existsSync(join(space, "packages/plaza-ui/src/passwd")), false);
+  assert.deepEqual(sisaSementara(), []);
   assert.equal(git(space, "status", "--porcelain"), "");
 });

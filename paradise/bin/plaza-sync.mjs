@@ -19,9 +19,9 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 const REPO_BAWAAN = "https://github.com/CMMhero/paradise-plaza.git";
 const FOLDER = "packages/plaza-ui";
@@ -66,6 +66,28 @@ function resolusi(repo, ref) {
   throw new Gagal(`Ref "${ref}" does not exist in the Plaza repo.`);
 }
 
+/** Copy next to the target first, then swap by rename, so a failed copy never leaves half a package. */
+function ganti(sumber, target) {
+  const induk = dirname(target);
+  mkdirSync(induk, { recursive: true });
+  const baru = mkdtempSync(join(induk, ".plaza-ui.sync-"));
+  const lama = `${baru}.old`;
+  try {
+    cpSync(sumber, baru, { recursive: true });
+    const adaLama = existsSync(target);
+    if (adaLama) renameSync(target, lama);
+    try {
+      renameSync(baru, target);
+    } catch (e) {
+      if (adaLama) renameSync(lama, target);
+      throw e;
+    }
+  } finally {
+    rmSync(baru, { recursive: true, force: true });
+    rmSync(lama, { recursive: true, force: true });
+  }
+}
+
 function sinkron(ref, sumber, akar) {
   const kotor = git(["-C", akar, "status", "--porcelain", "--untracked-files=all", "--", FOLDER]);
   if (kotor) {
@@ -83,14 +105,21 @@ function sinkron(ref, sumber, akar) {
       throw new Gagal(`The Plaza repo has no ${FOLDER} at ${ref} (${sha.slice(0, 12)}). Nothing was changed.`);
     }
 
+    // Symlinks could point outside the package; submodules would arrive empty.
+    const tautan = git(["-C", repo, "ls-tree", "-r", sha, "--", FOLDER])
+      .split("\n")
+      .filter((baris) => /^(120000|160000) /.test(baris));
+    if (tautan.length > 0) {
+      throw new Gagal(
+        `${FOLDER} at ${ref} contains symlinks or submodules. Nothing was changed:\n${tautan.join("\n")}`
+      );
+    }
+
     const salinan = join(kerja, "salinan");
     mkdirSync(salinan);
     git(["-C", repo, `--work-tree=${salinan}`, "checkout", sha, "--", FOLDER]);
     writeFileSync(join(salinan, FOLDER, "PLAZA_REF"), `${sha}\n`);
-
-    const target = join(akar, FOLDER);
-    rmSync(target, { recursive: true, force: true });
-    cpSync(join(salinan, FOLDER), target, { recursive: true });
+    ganti(join(salinan, FOLDER), join(akar, FOLDER));
     return sha;
   } finally {
     rmSync(kerja, { recursive: true, force: true });
@@ -100,6 +129,7 @@ function sinkron(ref, sumber, akar) {
 const ref = process.argv[2];
 try {
   if (!ref) throw new Gagal("Usage: pnpm plaza:sync <git ref>");
+  if (ref.startsWith("-")) throw new Gagal(`Ref "${ref}" starts with "-". Pass a branch, tag or commit SHA.`);
   const akar = git(["rev-parse", "--show-toplevel"]);
   const sumber = process.env.PLAZA_REPO || REPO_BAWAAN;
   const sha = sinkron(ref, sumber, akar);
