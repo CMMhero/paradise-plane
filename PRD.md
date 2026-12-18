@@ -54,8 +54,10 @@ places they hold.
   canvas pattern and start page in Profile > Preferences, next to the existing
   color scheme, font and motion. All of them live in `Profile.theme` (no
   schema change). The factory default of each writes nothing to the page, so
-  an untouched account looks exactly as before. White text on the accent
-  must stay at 4.5:1 or better for every hue.
+  an untouched account looks exactly as before. Button labels and accent text
+  (links, accent text on the canvas, surfaces and layers) must stay at 4.5:1 or
+  better for every hue, light and dark; the web test measures this from the real
+  CSS tokens.
 - One registry (`TAMPILAN` in `packages/types/src/tampilan.ts`) holds every
   appearance key, its allowed values, default and page attribute. The API
   mirrors it in `GAYA_SAH`/`GAYA_PABRIK` (`plane/utils/bawaan_member.py`) and a

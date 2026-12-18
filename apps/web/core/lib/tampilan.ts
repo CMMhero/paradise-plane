@@ -13,13 +13,19 @@ import { KUNCI_TAMPILAN, TAMPILAN, TAMPILAN_PABRIK } from "@plane/types";
 import type { IUserTheme, TKunciTampilan, TTampilan } from "@plane/types";
 
 /**
- * Lightness aksen kustom per pita hue 30 derajat, supaya teks putih di atas
- * tombol utama tetap >= 4,5:1 (WCAG AA) pada chroma 0,15. Biru-hijau (150-239)
- * paling terang di mata, jadi paling gelap; merah dan magenta boleh paling
- * terang. Dihitung dari OKLCH ke sRGB (dipotong ke gamut) dengan sasaran 4,6
- * supaya ada sisa; tests/tampilan.test.ts memeriksa ulang tiap hue 0..359.
+ * Lightness aksen kustom per pita hue 30 derajat. Biru-hijau (150-239) paling
+ * terang di mata, jadi paling gelap; merah dan magenta boleh paling terang.
+ *
+ * Nilainya dicari dari token CSS yang sungguhan dipakai (bukan putih murni):
+ * teks `--txt-on-color` di tombol utama, dan teks aksen (`--txt-accent-primary`,
+ * `--txt-link-primary`) di kanvas, surface-1/2 dan layer-1/2/3 yang bernuansa
+ * aksen. Sasarannya 4,55 supaya ada sisa dari 4,5. tests/tampilan.test.ts
+ * mengukur ulang tiap hue 0..359, terang dan gelap.
+ *
+ * Hanya mode terang yang butuh tabel. Di mode gelap tombol utama memakai
+ * `--brand-500` (paradise.css), yang tidak bergantung pada lightness ini.
  */
-export const TERANG_RONA: readonly number[] = [0.58, 0.57, 0.56, 0.55, 0.54, 0.52, 0.52, 0.52, 0.55, 0.56, 0.57, 0.58];
+export const TERANG_RONA: readonly number[] = [0.53, 0.52, 0.51, 0.5, 0.5, 0.48, 0.47, 0.48, 0.5, 0.52, 0.53, 0.53];
 export const CHROMA_RONA = 0.15;
 
 export const terangRona = (rona: number): number => TERANG_RONA[Math.floor((((rona % 360) + 360) % 360) / 30)];

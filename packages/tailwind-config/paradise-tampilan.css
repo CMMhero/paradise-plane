@@ -298,13 +298,18 @@
    Hue dipilih orangnya (0..359) dan ditulis store-wrapper sebagai `--rona`.
    Lightness TIDAK tetap: hue biru-hijau terlihat jauh lebih terang daripada
    merah pada L yang sama, jadi `--rona-l` diambil dari tabel per pita 30
-   derajat (`TERANG_RONA` di apps/web/core/lib/tampilan.ts) supaya teks putih
-   di atas tombol utama tetap >= 4,5:1. Fallback di bawah = hue pabrik 210 dan
-   pitanya (0,52); tests/tampilan.test.ts mencocokkan keduanya. */
+   derajat (`TERANG_RONA` di apps/web/core/lib/tampilan.ts) supaya teks di atas
+   tombol utama dan teks aksen di atas kanvas, surface, dan layer tetap >= 4,5:1.
+   Fallback di bawah = hue pabrik 210 dan pitanya (0,48); tests/tampilan.test.ts
+   mencocokkan keduanya.
+
+   Mode gelap tidak butuh tabel: tombol utama gelap = `--brand-500` (langkah
+   tetap, lihat paradise.css bagian 10), jadi `--aksen-l-gelap` cuma menentukan
+   teks aksen, dan 0,68 sudah lolos di setiap hue (tes mengukurnya). */
 :root[data-skema="kustom"] {
   --aksen-h: var(--rona, 210);
   --aksen-c: 0.15;
-  --aksen-l: var(--rona-l, 0.52);
+  --aksen-l: var(--rona-l, 0.48);
   --aksen-l-gelap: 0.68;
   --skema-c: 0.014;
   --skema-c-gelap: 0.012;

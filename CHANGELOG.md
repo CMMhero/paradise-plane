@@ -39,9 +39,9 @@ Date format: YYYY-MM-DD. Commit references point to this repository.
   Display name fields. Before, the single Name field overwrote both.
 - **Make the app yours.** Profile > Preferences has seven new appearance
   settings, each saved to your account: your own accent color (any hue, with
-  lightness picked per 30-degree hue band so white text on buttons stays at
-  4.5:1 or better), density (roomy, default, compact), text size (small to
-  extra large), corners (sharp, soft, round), a background pattern on the
+  lightness picked per 30-degree hue band so button labels and accent text
+  stay at 4.5:1 or better in light and dark), density (roomy, default,
+  compact), text size (small to extra large), corners (sharp, soft, round), a background pattern on the
   canvas (plain, dots, blueprint), and a start page (Home, Your work or Inbox)
   used when you land on the workspace. Clicking Home in the sidebar still
   opens Home. Compact fits 20 table rows where default fits 15 on a 1280x800

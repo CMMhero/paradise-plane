@@ -1164,7 +1164,7 @@
     "motion_reduce": "Reduce",
     "scheme_kustom": "Your own color",
     "hue": "Accent hue",
-    "hue_desc": "Pick any accent color. Its lightness adjusts so white text on buttons stays readable.",
+    "hue_desc": "Pick any accent color. We adjust its lightness so button labels and accent text stay easy to read.",
     "density": "Density",
     "density_desc": "Row spacing in lists, tables, and the sidebar.",
     "density_lega": "Roomy",

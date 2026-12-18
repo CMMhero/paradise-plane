@@ -10,6 +10,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { KUNCI_TAMPILAN, TAMPILAN, TAMPILAN_PABRIK } from "@plane/types";
 import { baruMendarat, jalurHalamanAwal } from "@/lib/halaman-awal";
 import { bacaTampilan, CHROMA_RONA, terangRona, terapkanTampilan } from "@/lib/tampilan";
+import { buatAkar, kontras } from "./helpers/token-css";
 
 const ROOT = new URL("../../../", import.meta.url);
 const baca = (path: string): string => readFileSync(new URL(path, ROOT), "utf8");
@@ -101,39 +102,73 @@ describe("terapkanTampilan", () => {
   });
 });
 
-/** OKLCH -> sRGB linear (belum dipotong ke gamut). */
-function srgbLinear(L: number, C: number, h: number): [number, number, number] {
-  const a = C * Math.cos((h * Math.PI) / 180);
-  const b = C * Math.sin((h * Math.PI) / 180);
-  const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
-  const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
-  const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
-  return [
-    4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
-    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
-    -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
-  ];
+const AMBANG = 4.5;
+const TEMA = ["light", "dark"] as const;
+const TOMBOL = ["--bg-accent-primary", "--bg-accent-primary-hover", "--bg-accent-primary-active"];
+const TEKS_AKSEN = ["--txt-accent-primary", "--txt-link-primary"];
+const PERMUKAAN = ["canvas", "surface-1", "surface-2", "layer-1", "layer-2", "layer-3"].map((n) => `--bg-${n}`);
+
+type Terburuk = { rasio: number; rona: number; pasangan: string };
+
+/** Kontras terendah tiap pemeriksaan; skema kustom disapu di seluruh hue 0..359, lainnya diukur sekali. */
+function ukurKontras(theme: string, skema: string | undefined): Record<string, Terburuk> {
+  const hasil: Record<string, Terburuk> = {};
+  const catat = (kunci: string, rasio: number, rona: number, pasangan: string) => {
+    if (!hasil[kunci] || rasio < hasil[kunci].rasio) hasil[kunci] = { rasio, rona, pasangan };
+  };
+  for (const rona of skema === "kustom" ? [...Array(360).keys()] : [0]) {
+    // Variabel inline dari fungsi yang sama dengan yang dipakai aplikasi.
+    const { akar: palsu, gaya } = akarPalsu();
+    if (skema === "kustom") terapkanTampilan({ ...TAMPILAN_PABRIK, skema: "kustom", rona }, palsu);
+    const akar = buatAkar({ theme, skema, inline: Object.fromEntries(gaya) });
+    for (const latar of TOMBOL)
+      catat(
+        "teks di tombol utama",
+        kontras(akar.warna("--txt-on-color"), akar.warna(latar)),
+        rona,
+        `--txt-on-color / ${latar}`
+      );
+    for (const teks of TEKS_AKSEN)
+      for (const latar of PERMUKAAN) {
+        const kunci =
+          latar === "--bg-canvas"
+            ? "teks aksen di kanvas"
+            : latar.includes("surface")
+              ? "teks aksen di surface"
+              : "teks aksen di layer";
+        catat(kunci, kontras(akar.warna(teks), akar.warna(latar)), rona, `${teks} / ${latar}`);
+      }
+  }
+  return hasil;
 }
-const potong = (x: number) => Math.min(1, Math.max(0, x));
-const kontrasPutih = (L: number, C: number, h: number): number => {
-  const [r, g, b] = srgbLinear(L, C, h).map(potong);
-  return 1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05);
-};
-const dalamGamut = (L: number, C: number, h: number): boolean =>
-  srgbLinear(L, C, h).every((x) => x >= -1e-4 && x <= 1 + 1e-4);
+
+describe("pembaca token CSS (dasar tes kontras)", () => {
+  it("meresolusi token Bara sesuai kaskade: tombol gelap = brand-500, teks aksen terang = brand-900", () => {
+    const terang = buatAkar({ theme: "light" });
+    expect(terang.warna("--bg-accent-primary")).toMatchObject({ L: 0.58, C: 0.2335 });
+    expect(terang.warna("--txt-accent-primary")).toMatchObject({ L: 0.51 });
+    const gelap = buatAkar({ theme: "dark" });
+    expect(gelap.warna("--bg-accent-primary")).toMatchObject({ L: 0.4511, C: 0.1608 });
+    expect(gelap.warna("--txt-on-color").L).toBeCloseTo(0.9235, 4);
+  });
+
+  it("rona inline dan campuran color-mix ikut dihitung", () => {
+    const akar = buatAkar({ theme: "light", skema: "kustom", inline: { "--rona": "100", "--rona-l": "0.5" } });
+    expect(akar.warna("--brand-default")).toMatchObject({ L: 0.5, C: 0.15, h: 100 });
+    const surface = akar.warna("--bg-surface-1");
+    expect(surface.h).toBeCloseTo(100, 4);
+    expect(surface.L).toBeCloseTo(0.995 * 0.95 + 0.5 * 0.05, 4);
+  });
+});
 
 describe("aksen kustom", () => {
-  it("teks putih di atas tombol utama >= 4,5:1 untuk setiap hue", () => {
-    for (let h = 0; h < 360; h++) {
-      const L = terangRona(h);
-      // Peramban memetakan warna di luar gamut dengan memotong kanal ATAU
-      // mengecilkan chroma; keduanya harus lolos.
-      expect(kontrasPutih(L, CHROMA_RONA, h), `hue ${h} dipotong`).toBeGreaterThanOrEqual(4.5);
-      let C = CHROMA_RONA;
-      while (C > 0 && !dalamGamut(L, C, h)) C -= 0.005;
-      expect(kontrasPutih(L, Math.max(C, 0), h), `hue ${h} chroma dikecilkan`).toBeGreaterThanOrEqual(4.5);
-    }
-  });
+  for (const theme of TEMA) {
+    it(`kontras >= ${AMBANG}:1 untuk setiap hue 0..359, tema ${theme}`, () => {
+      for (const [kunci, t] of Object.entries(ukurKontras(theme, "kustom"))) {
+        expect(t.rasio, `${kunci}: hue ${t.rona}, ${t.pasangan}`).toBeGreaterThanOrEqual(AMBANG);
+      }
+    });
+  }
 
   it("fallback CSS sama dengan hue pabrik dan pitanya", () => {
     const css = baca("packages/tailwind-config/paradise-tampilan.css");
