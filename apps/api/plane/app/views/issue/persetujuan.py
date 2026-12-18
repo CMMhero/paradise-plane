@@ -274,6 +274,8 @@ def _pindahkan_tugas(aktor, issue, tujuan, catat=True):
     # Sesudah commit, supaya penerima yang membaca ulang tugasnya melihat status dan
     # keputusan persetujuan yang sudah tersimpan, bukan keadaan sebelumnya.
     slug = issue.workspace.slug
+    # robust=True (seperti api/views/project.py): broker yang mati sesudah commit dicatat,
+    # tidak menjadi 500 untuk keputusan yang sudah tersimpan.
     transaction.on_commit(
         lambda: model_activity.delay(
             model_name="issue",
@@ -283,7 +285,8 @@ def _pindahkan_tugas(aktor, issue, tujuan, catat=True):
             actor_id=str(aktor.id),
             slug=slug,
             origin=settings.WEB_URL or settings.APP_BASE_URL,
-        )
+        ),
+        robust=True,
     )
     if not catat:
         return

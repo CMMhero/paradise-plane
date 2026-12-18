@@ -592,6 +592,21 @@ class TestPersetujuanAlurNyata:
             ("issue", issue_id, {"state_id": str(org.done.id)})
         ]
 
+    def test_webhook_gagal_tidak_menggagalkan_persetujuan(
+        self, plaza, org, django_capture_on_commit_callbacks, monkeypatch, caplog
+    ):
+        """Broker mati sesudah commit tidak boleh menjadi galat: keputusannya sudah tersimpan."""
+        issue_id = self._buat(org, org.staf)
+        self._selesaikan(org, org.staf, issue_id)
+
+        def putus(**_):
+            raise ConnectionError("broker mati")
+
+        monkeypatch.setattr(webhook_task, "model_activity", type("Rekam", (), {"delay": staticmethod(putus)}))
+        with django_capture_on_commit_callbacks(execute=True):
+            self._putuskan(org, "setujui", issue_id)
+        assert self._baca(issue_id)[:2] == ("completed", "approved")
+
     def test_staf_ditolak_kembali_ke_progres(self, plaza, org):
         issue_id = self._buat(org, org.staf)
         self._selesaikan(org, org.staf, issue_id)
