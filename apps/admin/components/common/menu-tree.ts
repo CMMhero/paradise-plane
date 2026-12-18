@@ -57,6 +57,7 @@ export const MENU_TABS: Record<TMenuId, { id: TTabId; href: string }[]> = {
     { id: "integrations_google", href: "/integrations/" },
     { id: "integrations_ai", href: "/integrations/ai/" },
     { id: "integrations_image", href: "/integrations/image/" },
+    { id: "integrations_plaza", href: "/integrations/plaza/" },
   ],
   logs: [
     { id: "logs_activity", href: "/logs/" },
