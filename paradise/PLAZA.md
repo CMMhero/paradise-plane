@@ -238,12 +238,31 @@ Space answers this with the same functions its approval queue uses
 (`calon_penyetuju` and `saring_penyetuju` in `plane/utils/hierarki.py`), so a
 lead in Plaza is always an approver in Space. `is_lead` marks it on the
 person's own department entries. `lead_of` lists every department they lead,
-including departments they are not placed in, which is how a division's
-manager shows up as a lead. Leaders direct staff but approve nothing, so they
-are never leads. A department without a project has no leads. Who counts
-follows the God Mode approval rules (approver minimum level, directors only
-for items created by managers and above), so it can change without anyone's
-placement changing.
+including departments they are not placed in. Edge cases, exactly as the code
+behaves:
+
+- **Leaders and staff** are never leads. Leaders direct staff but approve
+  nothing. Approving also needs supervisor rank or higher, whatever the God Mode
+  approver minimum level says.
+- **Division managers** appear only in `lead_of`. They are placed on a division,
+  so they have no department entry and no `is_lead`, yet they approve every
+  department of their division.
+- **Secretaries** cover the whole organisation, so they lead every department
+  that has a project. The approval queue does the same: a secretary is a
+  candidate approver on every project, so `lead_of` lists all of them.
+- **Directors** are listed only when the God Mode rule `DIRECTOR_APPROVES` is
+  `all`. Under the default they decide only items created by managers and
+  above, and `lead_of` is computed for a staff member's submission, so they are
+  left out. With the rule set to `never` they are never listed.
+- **Super Admin** is never listed. Their approval is a fallback in the queue
+  for a department with no approver at all, not a standing role.
+- **A department with no project, or nobody who qualifies, has no leads.** No
+  one's `lead_of` lists it.
+
+`lead_of` can change without anyone's placement changing, because it follows the
+God Mode approval rules. The cost of `GET users/` stays flat per person: Space
+computes each person's supervised projects and each project's approvers once per
+request.
 
 **`GET issues/<id>/`** returns one work item, archived ones included. Plane
 archives finished items automatically, and XP may re-read an item after that.

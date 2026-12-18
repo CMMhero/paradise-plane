@@ -37,9 +37,11 @@ from plane.db.models import (
     STATUS_PERSETUJUAN_DITOLAK,
     STATUS_PERSETUJUAN_MENUNGGU,
     State,
+    TINGKAT_DIREKTUR,
     TINGKAT_MANAGER,
     TINGKAT_LEADER,
     TINGKAT_MEMBER,
+    TINGKAT_SEKRETARIS,
     TINGKAT_SUPERVISOR,
     User,
     WorkspaceMember,
@@ -51,6 +53,9 @@ from plane.license.models import Instance, InstanceAdmin, InstanceConfiguration
 from plane.license.utils.encryption import encrypt_data
 from plane.plaza import autentikasi
 from plane.plaza.autentikasi import tanda_tangan
+from plane.utils import aturan
+from plane.utils.aturan import area_tugas as B
+from plane.utils.aturan.jenis import ke_teks
 from plane.utils.saklar_instance import HIERARKI_GERBANG_TUGAS
 
 BASE = "/api/internal/plaza"
@@ -393,6 +398,39 @@ class TestUsers:
             r = _kirim("GET", f"{BASE}/users/")
         assert r.status_code == 200
         assert len(ctx) <= BATAS_KUERI_USERS, f"{len(ctx)} kueri"
+
+    def test_tepi_lead_sekretaris_direktur_departemen_kosong(self, plaza, org):
+        """Perilaku yang didokumentasikan di PLAZA.md, persis seperti kodenya.
+
+        Sekretaris menyetujui semua departemen (sama dengan antrean persetujuan). Direktur
+        hanya bila DIRECTOR_APPROVES = semua. Departemen tanpa orang tidak punya lead, dan
+        manager divisi hanya muncul di `lead_of`, tidak di `departments`.
+        """
+        sekretaris = _user("sek", org.ws)
+        direktur = _user("dir", org.ws)
+        for u, t in ((sekretaris, TINGKAT_SEKRETARIS), (direktur, TINGKAT_DIREKTUR)):
+            JabatanOrganisasi.objects.create(workspace=org.ws, member=u, tingkat=t)
+        kosong = Departemen.objects.create(workspace=org.ws, divisi=org.ops, kode="VAC", nama="Vacant")
+        proyek = Project.objects.create(name="Vacant", identifier="VAC", workspace=org.ws, created_by=org.manager)
+        DepartemenProject.objects.create(workspace=org.ws, departemen=kosong, project=proyek)
+
+        def lead_of():
+            r = _kirim("GET", f"{BASE}/users/", client=APIClient())
+            return {u["sub"]: u["lead_of"] for u in r.json()}
+
+        semua = sorted([str(org.maint.id), str(kosong.id)])
+        awal = lead_of()
+        assert awal[str(sekretaris.id)] == semua
+        assert awal[str(org.manager.id)] == semua
+        assert awal[str(direktur.id)] == []
+        assert awal[str(org.staf.id)] == []
+
+        cache.clear()
+        InstanceConfiguration.objects.update_or_create(
+            key=B.DIRECTOR_APPROVES,
+            defaults={"value": ke_teks(aturan.REGISTRI[B.DIRECTOR_APPROVES], B.DIREKTUR_SEMUA), "category": "PARADISE"},
+        )
+        assert lead_of()[str(direktur.id)] == semua
 
     def test_nonaktif_ditandai_bot_tidak_ada(self, plaza, org):
         mati = _user("mati", org.ws, is_active=False)
