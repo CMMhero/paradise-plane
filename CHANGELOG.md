@@ -79,8 +79,10 @@ Date format: YYYY-MM-DD. Commit references point to this repository.
   the new `GET /api/plaza/token/`, signed with the existing OIDC key so Plaza
   checks it against the JWKS Space already publishes. It carries the person's
   Plaza role from God Mode and marks "View as" sessions so Plaza can stay
-  read-only for them. The proxy forwards `/plaza/*` and `/@<handle>` to the
-  Plaza server and answers 404 there until `PLAZA_UPSTREAM` is set.
+  read-only for them. Only Space's own pages can get one; cross-origin
+  requests are refused. The proxy forwards `/plaza/*` and `/@<handle>` to the
+  Plaza server without Space's cookies and answers 404 there until
+  `PLAZA_UPSTREAM` is set.
   `pnpm plaza:sync <ref>` copies the Plaza UI package into
   `packages/plaza-ui`. The Plaza app registration and the webhook URL moved to
   the `/plaza/` path. When Plaza goes live, the operator sets

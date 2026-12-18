@@ -39,7 +39,9 @@ It registers Plaza (slug `plaza`) inactive, with the roles `admin` and
 `member`, default role `member`, redirect URI
 `https://space.paradiseperkasa.com/plaza/api/auth/callback` and post-logout URI
 `https://space.paradiseperkasa.com/plaza/`. Apps already registered are left
-alone, so rerunning it is safe.
+alone, so rerunning it is safe. The one exception is a Plaza registration that
+still has the old `https://plaza.paradiseperkasa.com` addresses. The command
+swaps those for the `/plaza` ones and keeps any other URI added in God Mode.
 
 The registration is where Plaza roles live. In God Mode > Sign-in & access >
 Apps > Paradise Plaza, set **admin** as an override for the people who run
@@ -98,7 +100,10 @@ on from the same screen.
 The proxy (`apps/proxy/Caddyfile.ce`) sends `/plaza`, `/plaza/*` and
 `/@<handle>` to the address in `PLAZA_UPSTREAM`, with the path unchanged
 (Plaza runs with `BASE_PATH=/plaza`). WebSockets (`/plaza/ws`) and long
-streams such as the radio pass through without buffering. While
+streams such as the radio pass through without buffering. The proxy drops
+the `Cookie` header on the way to Plaza and `Set-Cookie` on the way back, so
+Plaza never sees the Space session cookie and can't set cookies on the Space
+domain. Plaza authenticates with the Bearer token only. While
 `PLAZA_UPSTREAM` is empty, which is the default, those paths answer 404 and
 the rest of Space is unaffected.
 
@@ -165,14 +170,15 @@ claims  {
 
 Answers other than 200, all with `Cache-Control: no-store`:
 
-| Status                    | When                                                                               |
-| ------------------------- | ---------------------------------------------------------------------------------- |
-| 401 or 403                | No session, or the Space account is deactivated.                                   |
-| 403 `inactive_member`     | The account is not an active member of any workspace.                              |
-| 403 `no_access`           | God Mode sets this person (or the app default) to `none` for Plaza.                |
-| 404                       | God Mode > Integrations > Paradise Plaza is off, or its key ID or secret is empty. |
-| 429                       | More than 30 tokens a minute for one account.                                      |
-| 503 `oidc_not_configured` | `OIDC_RSA_PRIVATE_KEY` is missing or invalid.                                      |
+| Status                    | When                                                                                  |
+| ------------------------- | ------------------------------------------------------------------------------------- |
+| 401 or 403                | No session, or the Space account is deactivated.                                      |
+| 403 `inactive_member`     | The account is not an active member of any workspace.                                 |
+| 403 `no_access`           | God Mode sets this person (or the app default) to `none` for Plaza.                   |
+| 403 `cross_origin`        | `Origin` is not Space's web address, or `Sec-Fetch-Site` is not `same-origin`/`none`. |
+| 404                       | God Mode > Integrations > Paradise Plaza is off, or its key ID or secret is empty.    |
+| 429                       | More than 30 tokens a minute for one account.                                         |
+| 503 `oidc_not_configured` | `OIDC_RSA_PRIVATE_KEY` is missing or invalid.                                         |
 
 Try it from a signed-in browser tab's console:
 
@@ -193,8 +199,11 @@ pnpm plaza:sync <git ref>   # branch, tag or commit SHA in CMMhero/paradise-plaz
 The script (`paradise/bin/plaza-sync.mjs`) clones the Plaza repo with your
 `gh` login, replaces `packages/plaza-ui` with the folder at that commit, and
 writes the full commit SHA to `packages/plaza-ui/PLAZA_REF`. It refuses to run
-when `packages/plaza-ui` has uncommitted or untracked changes, and stops
-without touching anything when the ref or the folder doesn't exist. Then run
+when `packages/plaza-ui` has uncommitted or untracked changes or when the ref
+starts with `-`. It stops without touching anything when the ref or the folder
+doesn't exist, or when the package contains symlinks or submodules. The new
+copy is written next to the old one and swapped in with a rename, so a failed
+run never leaves half a package. Then run
 `pnpm install`, read the diff and commit it. Fix things in the Plaza repo rather than
 in `packages/plaza-ui`, because the next sync overwrites the copy.
 
