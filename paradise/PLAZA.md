@@ -722,6 +722,8 @@ holidays, so Plaza keeps its own list.
 
 ## Plaza copy history
 
+- `ae25b57`: linear-time checks for trailing slashes, plain-text profile fields
+  and reminder titles (CodeQL findings on PR #47). No new variables.
 - `e4d90c8`: profiles, Pesan Bareng, the lobby (realtime hub `/plaza/ws`), SAP
   Lab, events, badges UI and radio. Needs `SAP_LAB_SECRET`, the radio and
   realtime variables, and `PUBLIC_URL` at Space's origin (step 6).

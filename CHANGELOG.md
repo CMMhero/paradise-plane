@@ -107,7 +107,7 @@ Date format: YYYY-MM-DD. Commit references point to this repository.
   for that person, and the page shows why instead. A token is reused until
   about a minute before it expires. Operator step: none; with Plaza not set up
   nobody sees a change.
-- **Plaza copy updated to `e4d90c8`** (`packages/plaza-ui/PLAZA_REF`). It brings
+- **Plaza copy updated to `ae25b57`** (`packages/plaza-ui/PLAZA_REF`). It brings
   profiles, Pesan Bareng, the lobby (realtime hub at `/plaza/ws`), SAP Lab,
   events, the badges UI and radio. The sidebar group gains Events and SAP Lab,
   with icons and labels in all 19 locales. Plaza's chunk is still lazy: only the
