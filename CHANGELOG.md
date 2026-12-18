@@ -6,15 +6,36 @@ Date format: YYYY-MM-DD. Commit references point to this repository.
 
 ---
 
-## Unreleased: passwordless sign-in
+## 2026-12-19
 
-Version to be assigned at release. Guide: `paradise/MASUK.md`.
+### Version 2.26.0
 
-- **Level.** Minor at least: a new sign-in feature, new God Mode switches, and
-  migration `0201_masuk_tanpa_sandi` (four new tables, nothing existing
-  changes). Operator step: none beyond the normal deploy. After it, open God
-  Mode > Access methods and check that the passkey address reads
-  `https://space.paradiseperkasa.com`.
+Guide: `paradise/MASUK.md`.
+
+- **2.25.0 to 2.26.0, minor.** Three new ways to sign in (passkeys,
+  authenticator codes, QR from a phone) with recovery codes, new God Mode
+  switches and member controls, fresh proof before sensitive account changes,
+  and migration `0201_masuk_tanpa_sandi` (four new tables, nothing existing
+  changes; depends on `0200_issue_completed_by`). Old accounts keep signing in
+  with a password or an email code as before. Operator steps:
+  - The Caddyfile changes (client address rule), so the deploy recreates the
+    proxy and every service once; `rilis.sh`/`deploy.sh` handle it. Deploy in
+    a quiet period. Proxy, api and web must go out together.
+  - `TRUSTED_PROXIES`: nothing to set. Production never passed it to the
+    `proxy` service, and the new default is empty (trust no one). Only set it,
+    to real CIDRs, if a CDN or another proxy is ever put in front of Caddy.
+    Never `0.0.0.0/0`.
+  - QR sign-in needs HTTPS. Over the raw office IP (`http://128.159.110.5`)
+    the sign-in screen hides QR, and passkeys don't work there either.
+    Passwords and email codes still work over the IP.
+  - After deploy, open God Mode > Access methods and check that the passkey
+    address reads `https://space.paradiseperkasa.com`. For a member locked out
+    by wrong codes, God Mode > Members > edit a member > Sign-in methods has
+    "Unlock codes", which clears the lockout without removing their methods or
+    ending their sessions.
+  - From outside the office, check that a QR approval screen and God Mode >
+    Logs show your real address, and that sending `X-Forwarded-For: 1.2.3.4`
+    doesn't change it.
 - **Passkeys.** Sign in with a fingerprint, face, Windows Hello PIN, or a
   security key, from the button on the sign-in screen or the suggestion in the
   email field. A passkey on a phone also signs in a computer through the

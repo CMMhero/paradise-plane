@@ -1,0 +1,38 @@
+{
+  "version": "2.26.0",
+  "date": "2026-12-19",
+  "entries": [
+    {
+      "type": "Added",
+      "text": "Sign in with a passkey: your fingerprint, face, Windows Hello PIN or a security key. Add one in Settings > Security, then use the passkey button on the sign-in screen."
+    },
+    {
+      "type": "Added",
+      "text": "Sign in with an authenticator app such as Google Authenticator or Microsoft Authenticator. Its 6-digit code works instead of the email code."
+    },
+    {
+      "type": "Added",
+      "text": "Sign in on a computer by scanning a QR code with a phone that is already signed in. Pick the number the computer shows and you're in. This needs the https address, not the office IP."
+    },
+    {
+      "type": "Added",
+      "text": "Ten one-time recovery codes come with your first passkey or authenticator app, for the day you lose your phone."
+    },
+    {
+      "type": "Added",
+      "text": "You get an email whenever a sign-in method is added to or removed from your account."
+    },
+    {
+      "type": "Changed",
+      "text": "Changing your email, adding a sign-in method, creating an API token or deactivating your account now asks you to confirm it's you first, if you haven't in the last 10 minutes."
+    },
+    {
+      "type": "Changed",
+      "text": "On the office IP address the sign-in screen now explains that passkeys need the https address and links to it, instead of failing with a browser error. Passwords and email codes work there as before."
+    },
+    {
+      "type": "Fixed",
+      "text": "Sign-in limits and the audit log now always record your real address, which nobody can fake by sending their own headers."
+    }
+  ]
+}
