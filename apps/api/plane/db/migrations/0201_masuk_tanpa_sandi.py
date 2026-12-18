@@ -3,9 +3,8 @@
 # Empat tabel baru, tidak menyentuh tabel lama: passkey, aplikasi autentikator,
 # kode pemulihan, dan permintaan masuk lewat QR.
 #
-# Bernomor 0201 karena 0198-0200 sudah dipakai cabang lain di jalur rilis yang
-# sama (divisi_emoji, tampilkan_menu_workspace, issue_completed_by). Saat cabang
-# ini digabung sesudah mereka, `dependencies` harus menunjuk 0200_issue_completed_by.
+# Bernomor 0201, sesudah 0198-0200 dari rilis 2.25.0 (divisi_emoji,
+# tampilkan_menu_workspace, issue_completed_by).
 import uuid
 
 import django.db.models.deletion
@@ -15,7 +14,7 @@ from django.db import migrations, models
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("db", "0197_password_bawaan_terlacak"),
+        ("db", "0200_issue_completed_by"),
     ]
 
     operations = [
