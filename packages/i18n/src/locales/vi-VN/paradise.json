@@ -1773,6 +1773,12 @@
         "title": "Không tải được Plaza",
         "description": "Đã xảy ra lỗi khi đăng nhập vào Plaza. Hãy thử lại sau giây lát."
       }
+    },
+    "card": {
+      "streak": "Chuỗi ngày: {count}",
+      "flange_class": "Hạng {class}",
+      "view_profile": "Xem hồ sơ",
+      "public_page": "Trang công khai"
     }
   }
 }

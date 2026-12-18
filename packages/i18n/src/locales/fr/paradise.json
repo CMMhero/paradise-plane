@@ -1773,6 +1773,12 @@
         "title": "Impossible de charger Plaza",
         "description": "La connexion à Plaza a échoué. Réessayez dans un instant."
       }
+    },
+    "card": {
+      "streak": "Série de jours : {count}",
+      "flange_class": "Classe {class}",
+      "view_profile": "Voir le profil",
+      "public_page": "Page publique"
     }
   }
 }

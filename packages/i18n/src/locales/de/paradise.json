@@ -1773,6 +1773,12 @@
         "title": "Plaza konnte nicht geladen werden",
         "description": "Beim Anmelden bei Plaza ist etwas schiefgelaufen. Versuch es gleich noch einmal."
       }
+    },
+    "card": {
+      "streak": "Tagesserie: {count}",
+      "flange_class": "Klasse {class}",
+      "view_profile": "Profil ansehen",
+      "public_page": "Öffentliche Seite"
     }
   }
 }

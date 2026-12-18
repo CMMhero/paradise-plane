@@ -1773,6 +1773,12 @@
         "title": "Plaza couldn't load",
         "description": "Something went wrong while signing you in to Plaza. Try again in a moment."
       }
+    },
+    "card": {
+      "streak": "Day streak: {count}",
+      "flange_class": "Class {class}",
+      "view_profile": "View profile",
+      "public_page": "Public page"
     }
   }
 }

@@ -1773,6 +1773,12 @@
         "title": "Plaza nu s-a putut încărca",
         "description": "Ceva nu a mers la conectarea în Plaza. Încearcă din nou peste puțin timp."
       }
+    },
+    "card": {
+      "streak": "Serie de zile: {count}",
+      "flange_class": "Clasa {class}",
+      "view_profile": "Vezi profilul",
+      "public_page": "Pagină publică"
     }
   }
 }

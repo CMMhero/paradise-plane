@@ -1773,6 +1773,12 @@
         "title": "Plaza を読み込めませんでした",
         "description": "Plaza へのサインイン中に問題が発生しました。しばらくしてからもう一度お試しください。"
       }
+    },
+    "card": {
+      "streak": "連続日数: {count}",
+      "flange_class": "クラス {class}",
+      "view_profile": "プロフィールを見る",
+      "public_page": "公開ページ"
     }
   }
 }

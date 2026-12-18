@@ -9,3 +9,4 @@ export * from "./member-profile-details";
 export * from "./member-profile-trigger";
 export * from "./use-member-profile";
 export * from "./member-name-chip";
+export * from "./plaza-card-section";

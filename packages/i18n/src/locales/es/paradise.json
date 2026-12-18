@@ -1773,6 +1773,12 @@
         "title": "No se pudo cargar Plaza",
         "description": "Algo salió mal al iniciar sesión en Plaza. Inténtalo de nuevo en un momento."
       }
+    },
+    "card": {
+      "streak": "Racha diaria: {count}",
+      "flange_class": "Clase {class}",
+      "view_profile": "Ver perfil",
+      "public_page": "Página pública"
     }
   }
 }

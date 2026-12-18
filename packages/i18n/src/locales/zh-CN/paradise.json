@@ -1773,6 +1773,12 @@
         "title": "无法加载 Plaza",
         "description": "登录 Plaza 时出错，请稍后重试。"
       }
+    },
+    "card": {
+      "streak": "连续天数：{count}",
+      "flange_class": "等级 {class}",
+      "view_profile": "查看个人资料",
+      "public_page": "公开页面"
     }
   }
 }

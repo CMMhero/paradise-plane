@@ -60,7 +60,9 @@ comes in as `packages/plaza-ui` and `packages/plaza-contracts`, copied with
 is in God Mode > Integrations > Paradise Plaza. Setup and the exact formats
 are in `paradise/PLAZA.md`. Staff open Plaza from the Plaza group in the
 sidebar; it renders at `/<workspace>/plaza/` inside Space's own layout, and
-the group is hidden while Plaza is not set up.
+the group is hidden while Plaza is not set up. The member profile card adds
+pinned badges, streak, flange class and profile links from Plaza's public card
+endpoint, and hides that part when Plaza is unavailable.
 
 **Time tracking.** People log hours directly on the work item. Everyone can
 delete only their own entries, and project admins can see all of them.

@@ -1773,6 +1773,12 @@
         "title": "Plazu sa nepodarilo načítať",
         "description": "Pri prihlasovaní do Plazy sa niečo pokazilo. Skúste to o chvíľu znova."
       }
+    },
+    "card": {
+      "streak": "Séria dní: {count}",
+      "flange_class": "Trieda {class}",
+      "view_profile": "Zobraziť profil",
+      "public_page": "Verejná stránka"
     }
   }
 }

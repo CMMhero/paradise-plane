@@ -1773,6 +1773,12 @@
         "title": "Plaza yüklenemedi",
         "description": "Plaza'ya giriş yapılırken bir sorun oluştu. Birazdan tekrar deneyin."
       }
+    },
+    "card": {
+      "streak": "Günlük seri: {count}",
+      "flange_class": "Sınıf {class}",
+      "view_profile": "Profili gör",
+      "public_page": "Herkese açık sayfa"
     }
   }
 }

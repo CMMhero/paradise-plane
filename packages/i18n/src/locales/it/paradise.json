@@ -1773,6 +1773,12 @@
         "title": "Impossibile caricare Plaza",
         "description": "Qualcosa è andato storto durante l'accesso a Plaza. Riprova tra poco."
       }
+    },
+    "card": {
+      "streak": "Serie giornaliera: {count}",
+      "flange_class": "Classe {class}",
+      "view_profile": "Vedi profilo",
+      "public_page": "Pagina pubblica"
     }
   }
 }

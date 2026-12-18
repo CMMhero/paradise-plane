@@ -102,6 +102,13 @@ places they hold.
   403 `no_access`/`inactive_member`, the sidebar group is hidden and the page
   shows an empty state that says why; any other failure keeps the group and
   offers a retry.
+- The member profile card shows the person's Plaza standing (Contract 3): up
+  to three pinned badges, streak, flange class, a View profile link into
+  Plaza and a Public page link when published. It reads
+  `GET /plaza/api/public/users/<Space user id>/card` when the card opens,
+  caches per person for 60 seconds, and hides without a message when Plaza is
+  unavailable to the viewer or the card 404s or fails
+  (`apps/web/core/lib/plaza-card.ts`).
 
 ## Requirements added in 2.24.0
 

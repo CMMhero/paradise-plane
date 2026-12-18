@@ -1773,6 +1773,12 @@
         "title": "Plaza를 불러오지 못했습니다",
         "description": "Plaza에 로그인하는 중 문제가 발생했습니다. 잠시 후 다시 시도하세요."
       }
+    },
+    "card": {
+      "streak": "연속 일수: {count}",
+      "flange_class": "클래스 {class}",
+      "view_profile": "프로필 보기",
+      "public_page": "공개 페이지"
     }
   }
 }

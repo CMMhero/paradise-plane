@@ -1773,6 +1773,12 @@
         "title": "無法載入 Plaza",
         "description": "登入 Plaza 時發生錯誤，請稍後再試。"
       }
+    },
+    "card": {
+      "streak": "連續天數：{count}",
+      "flange_class": "等級 {class}",
+      "view_profile": "查看個人檔案",
+      "public_page": "公開頁面"
     }
   }
 }

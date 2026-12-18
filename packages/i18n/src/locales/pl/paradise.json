@@ -1773,6 +1773,12 @@
         "title": "Nie udało się wczytać Plazy",
         "description": "Coś poszło nie tak podczas logowania do Plazy. Spróbuj ponownie za chwilę."
       }
+    },
+    "card": {
+      "streak": "Seria dni: {count}",
+      "flange_class": "Klasa {class}",
+      "view_profile": "Zobacz profil",
+      "public_page": "Strona publiczna"
     }
   }
 }

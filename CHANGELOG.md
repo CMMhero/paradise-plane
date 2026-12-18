@@ -91,6 +91,12 @@ Date format: YYYY-MM-DD. Commit references point to this repository.
   `docker compose -f docker-compose.yml -f docker-compose.ghcr.yml up -d --no-deps proxy`.
   Plaza's own env needs `SPACE_PLAZA_PATH=/paradise/plaza`
   (`paradise/PLAZA.md`, steps 4 and 5).
+- **Plaza badges on profile cards.** The profile card that opens from a
+  person's avatar or name now shows their pinned Plaza badges (up to three),
+  streak and flange class, with a View profile link into Plaza and a Public
+  page link when they published one. It loads when the card opens and stays
+  hidden when Plaza is off, unavailable to you, or doesn't know the person.
+  No operator step.
 - **Plaza in the sidebar.** Plaza opens inside Space at
   `/<workspace>/plaza/`, with Space's header, sidebar and theme around it.
   The sidebar has a Plaza group under Workspace with every Plaza area (Home,

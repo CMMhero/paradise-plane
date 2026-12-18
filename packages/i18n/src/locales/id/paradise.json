@@ -1773,6 +1773,12 @@
         "title": "Plaza gagal dimuat",
         "description": "Ada masalah saat memasukkan Anda ke Plaza. Coba lagi sebentar lagi."
       }
+    },
+    "card": {
+      "streak": "Streak harian: {count}",
+      "flange_class": "Kelas {class}",
+      "view_profile": "Lihat profil",
+      "public_page": "Halaman publik"
     }
   }
 }

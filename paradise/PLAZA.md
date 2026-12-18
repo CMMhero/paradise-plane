@@ -303,6 +303,24 @@ Plaza has no app of its own for staff. Space web shows it:
   is folded by default and opens by itself on a Plaza page. Plaza pages have
   no navigation of their own, so the areas have to be listed here; a single
   "Plaza" link would leave the other areas unreachable.
+- **Profile card (Contract 3).** The member profile card (the popover on any
+  avatar or name, and the profile page sidebar, both built from
+  `MemberProfileDetails`) has a Plaza section under the contact details: up to
+  three pinned badges (emoji, tooltip `name · SCH <tier>`), the streak
+  (`🔥 N`, hidden at 0), the flange class chip (`Class 600`), a **View profile**
+  link to `/<workspace>/plaza/profile/<handle or sub>` and, while the page is
+  published, a **Public page** link (http(s) only, new tab). The data comes
+  from `GET /plaza/api/public/users/<sub>/card`, a plain same-origin `fetch`
+  without credentials (`apps/web/core/lib/plaza-card.ts`). `<sub>` is the
+  Space user id, the same `str(User.id)` Plaza keys people on, so the card
+  needs no serializer or endpoint change on Space. The request starts when the
+  card opens and is cached per sub for 60 seconds (SWR, same as Plaza's
+  `max-age`). The section stays hidden, with no message, while Plaza is not
+  available to the viewer (`usePlazaAvailability` is not `available`), when
+  Plaza answers 404 (inactive or unknown person) or any error, or when the
+  answer has the wrong shape. A skeleton of the same height holds the space
+  while the card loads. Not shown in God Mode's member card (apps/admin has no
+  workspace to link into). Tests: `apps/web/tests/plaza-card.test.tsx`.
 - **When Plaza is off.** The first token request decides. 404 (Plaza not set
   up in God Mode) or 403 `no_access`/`inactive_member` hides the sidebar group,
   and the route shows an empty state saying why. Any other failure (503, 429,

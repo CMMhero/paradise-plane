@@ -1773,6 +1773,12 @@
         "title": "Não foi possível carregar o Plaza",
         "description": "Algo deu errado ao entrar no Plaza. Tente novamente em instantes."
       }
+    },
+    "card": {
+      "streak": "Sequência de dias: {count}",
+      "flange_class": "Classe {class}",
+      "view_profile": "Ver perfil",
+      "public_page": "Página pública"
     }
   }
 }
