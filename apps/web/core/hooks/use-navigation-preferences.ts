@@ -210,6 +210,18 @@ export const useWorkspaceNavigationPreferences = () => {
     [workspaceSlug, preferences, updateBulkSidebarPreferences]
   );
 
+  /** Paradise: sembunyikan atau tampilkan satu menu grup Workspace (`is_pinned`). */
+  const toggleWorkspaceItem = useCallback(
+    async (key: string, shown: boolean) => {
+      if (!workspaceSlug) return;
+      const currentItem = preferences.items[key] || { is_pinned: true, sort_order: 0 };
+      await updateBulkSidebarPreferences(workspaceSlug.toString(), [
+        { key, is_pinned: shown, sort_order: currentItem.sort_order },
+      ]);
+    },
+    [workspaceSlug, preferences, updateBulkSidebarPreferences]
+  );
+
   const getWorkspaceItemState = useCallback(
     (key: string): TWorkspaceNavigationItemState => preferences.items[key] || { is_pinned: false, sort_order: 0 },
     [preferences]
@@ -237,6 +249,7 @@ export const useWorkspaceNavigationPreferences = () => {
     updateWorkspaceItemOrder,
     updateWorkspaceItemSortOrder,
     getWorkspaceItemState,
+    toggleWorkspaceItem,
   };
 };
 

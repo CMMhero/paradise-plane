@@ -94,17 +94,19 @@ export const SidebarMenuItems = observer(function SidebarMenuItems() {
 
   const sortedNavigationItems = useMemo(
     () =>
-      // Peringatan LAMA soal efisiensi, bukan dari perubahan ini. Gerbang oxlint memakai --deny-warnings
-      // pada berkas yang di-stage, jadi utang lama ikut menghalangi commit.
-      // oxlint-disable-next-line no-map-spread
-      WORKSPACE_GROUP_ITEMS.map((item) => {
-        const preference = workspacePreferences.items[item.key];
-        return {
-          ...item,
-          sort_order: preference ? preference.sort_order : 0,
-        };
+      // Paradise: menu yang disembunyikan orangnya di Customize navigation (`is_pinned` false)
+      // tidak tampil. Baris yang belum ada = tampil.
+      WORKSPACE_GROUP_ITEMS.filter((item) => workspacePreferences.items[item.key]?.is_pinned !== false)
+        // oxlint-disable-next-line no-map-spread
+        .map((item) => {
+          const preference = workspacePreferences.items[item.key];
+          return {
+            ...item,
+            sort_order: preference ? preference.sort_order : 0,
+          };
+        })
         // oxlint-disable-next-line unicorn/no-array-sort -- apps/web lib is ES2022 (no toSorted); map result is a fresh array
-      }).sort((a, b) => a.sort_order - b.sort_order),
+        .sort((a, b) => a.sort_order - b.sort_order),
     [workspacePreferences]
   );
 
