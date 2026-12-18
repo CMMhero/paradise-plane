@@ -61,10 +61,14 @@ every app reads the QR).
   The same code never works twice.
 - Wrong codes are counted per email and network address: five in 15 minutes,
   or twenty in a day, lock code sign-in for that email from that address only.
+  An IPv4 address counts on its own. An IPv6 address counts by its /64, because
+  one home or phone connection usually gets a whole /64 and could otherwise
+  rotate through it.
   Across all addresses an email gets fifty tries a day, so someone guessing from
   many addresses runs out, while one address that keeps failing never locks the
-  owner out elsewhere. Other sign-in methods keep working, and a God Mode reset
-  clears every count for that member. The count follows the email typed,
+  owner out elsewhere. Other sign-in methods keep working. God Mode can clear
+  every count for that member without touching anything else ("Unlock codes",
+  see God Mode below), and a reset clears them too. The count follows the email typed,
   whether or not the account exists, so the answer never tells anyone which
   emails have accounts.
 - Each try reserves its place in the count before the code is checked (an
@@ -117,12 +121,18 @@ God Mode > Logs > Audit log as "QR sign-in".
 
 The cookie is always `Secure`, except when the server runs with `DEBUG=1` for
 local development. A computer on plain `http://128.159.110.5` therefore can't
-finish a QR sign-in; it needs the https address, like passkeys.
+finish a QR sign-in; it needs the https address, like passkeys. The sign-in
+screen doesn't offer QR there (`window.isSecureContext` is false), and if a
+status check is still refused, the computer shows the error instead of waiting
+silently. Passwords and email codes don't depend on that cookie and keep working
+over the IP address.
 
 A computer signed in by QR has not proved anything itself. Its session is not
 "freshly verified", so it must confirm it's you before adding a passkey or an
-authenticator, and before approving another computer's QR. One approval can't
-be chained into more.
+authenticator, before approving another computer's QR, and before setting a
+first password (one it would otherwise set without knowing an old one). A
+password set that way could sign in elsewhere as fresh proof, so it counts as a
+new sign-in method. One approval can't be chained into more.
 
 An approval dies if, before the computer redeems it, God Mode resets that
 member's sign-in methods, deactivates or deletes the account, or switches QR
@@ -175,6 +185,14 @@ authenticator code, the password, or an email code, whichever the person has
 and God Mode has switched on. Every sign-in counts as fresh proof except a QR
 sign-in. The owner gets an email whenever a method is added or removed.
 
+Setting a password follows the same rule from the other side. Changing it with
+the old password counts as fresh proof. Setting the first one (email-code and
+OAuth accounts have none) proves nothing, so the session keeps whatever
+freshness it had and the 10 minutes don't restart. Someone who signed in with
+an email code or OAuth can set a first password at any time. A session signed
+in by QR must confirm first; Settings > Security opens "Confirm it's you" and
+then saves the password.
+
 ## God Mode
 
 - Access methods has one switch each for Passkeys, Authenticator app and QR
@@ -190,8 +208,13 @@ sign-in. The owner gets an email whenever a method is added or removed.
   (a lost phone stays signed in otherwise), cancels QR approvals not yet
   redeemed, clears their wrong-code counts, writes the audit log, and emails the
   member. They then sign in with a password or email code and add new ones.
+- "Unlock codes" on the same panel only clears the member's wrong-code counts
+  (for example after someone guessed from many addresses and locked the
+  authenticator for the day). Methods and sessions stay, and the audit log
+  records it.
 - Deactivating or deleting a member (Members, or ending sessions with
   "deactivate") also removes their passkeys, authenticator and recovery codes.
+  So does a member deactivating their own account in Settings.
   Restoring the account later doesn't bring them back; the member sets them up
   again.
 
@@ -258,7 +281,9 @@ Settings (`/api/users/me/sign-in-methods/`, CSRF checked unlike the rest of
 `authenticator/` (`POST` code, `DELETE`), `recovery-codes/`.
 
 God Mode: `GET` and `POST /api/instances/members/<id>/sign-in-methods/` with
-`{"methods": ["passkey", "totp", "recovery"] or ["all"]}`.
+`{"methods": ["passkey", "totp", "recovery"] or ["all"]}`, and
+`POST /api/instances/members/<id>/sign-in-methods/unlock/` to clear the
+wrong-code counts only.
 
 Errors are `{error_code, error_message}`, codes 5200 to 5222 in
 `apps/api/plane/authentication/adapter/error.py`. A wrong code and an unknown
@@ -294,8 +319,14 @@ processed), then `user_login`.
   until now. After deploy, check from outside the office that a sign-in shows
   your real address on a QR approval screen and in God Mode > Logs, and that
   sending `X-Forwarded-For: 1.2.3.4` doesn't change it.
-- `Caddyfile.aio.ce` and `Caddyfile.saas` still default to `0.0.0.0/0`. We
-  don't deploy them; fix them the same way before using either.
+- `Caddyfile.saas` (mounted by `docker-compose-shared.yml`, never run yet) now
+  follows the same rule as `Caddyfile.ce`: empty `trusted_proxies`, strict, and
+  `X-Real-IP` set from `{client_ip}`. `Caddyfile.aio.ce` belongs to the
+  upstream AIO image we don't build; it still trusts `0.0.0.0/0` and carries a
+  comment saying what to change before using it.
+- `docker-compose-local.yml` publishes `api:8000` on `127.0.0.1` only. Django
+  trusts `X-Real-IP` from internal addresses, so the dev api must not be
+  reachable from the network.
 
 - New Python packages: `webauthn==2.8.0` (3.x needs `cryptography>=49`, and the
   repo pins 48.0.1), `pyOpenSSL==26.2.0`, `pyotp==2.9.0`. No new system packages.

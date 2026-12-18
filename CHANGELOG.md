@@ -54,6 +54,19 @@ Version to be assigned at release. Guide: `paradise/MASUK.md`.
   Django, throttles and the QR approval screen use that address. Operator step:
   the Caddyfile changed, so the first deploy recreates every service once; see
   `paradise/MASUK.md`, "Client address".
+- **Second security review.** A computer signed in by QR can no longer set a
+  first password without confirming it's you, and setting a first password
+  never makes a session "freshly verified", so a QR approval can't turn into a
+  password and then a passkey. People who signed in with an email code or OAuth
+  still set a first password at any time. Wrong-code counts for IPv6 go by /64.
+  God Mode gets "Unlock codes", which clears a member's wrong-code lockout
+  without removing methods or ending sessions. Deactivating your own account
+  removes your passkeys, authenticator and recovery codes, and a sign-in racing
+  a deactivation can't switch the account back on. On plain http (the office
+  IP) the sign-in screen no longer offers QR, and a refused QR status check
+  shows an error instead of waiting forever. Passwords and email codes work
+  over the IP as before. The local dev compose binds the api to `127.0.0.1`,
+  and `Caddyfile.saas` gets the same client-address rule as `Caddyfile.ce`.
 
 ---
 
