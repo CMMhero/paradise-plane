@@ -10,7 +10,7 @@ import { useTranslation } from "@plane/i18n";
 import { Button } from "@plane/propel/button";
 import type { TQrSignInRequest, TQrSignInStatus } from "@plane/types";
 import { Spinner } from "@plane/ui";
-import { formatSisaWaktu, kunciGalat } from "@/lib/masuk";
+import { formatSisaWaktu, kunciGalat, namaGalat } from "@/lib/masuk";
 import { masukService } from "@/services/masuk.service";
 import { KodeQr } from "./kode-qr";
 
@@ -68,8 +68,16 @@ export function PanelQr({ nextPath, onTutup }: Props) {
         setKeadaan((lama) =>
           lama.jenis === "tampil" && lama.permintaan.token === token ? { ...lama, status: baru } : lama
         );
-      } catch {
-        // Gangguan jaringan sesaat: coba lagi di putaran berikutnya.
+      } catch (galat) {
+        // Gangguan jaringan sesaat (tanpa jawaban server): coba lagi di putaran berikutnya.
+        // Jawaban server (mis. 403 karena cookie QR tidak tersimpan di http biasa)
+        // tidak akan berubah, jadi tampilkan, jangan menunggu diam-diam.
+        if (!namaGalat(galat)) return;
+        setKeadaan((lama) =>
+          lama.jenis === "tampil" && lama.permintaan.token === token
+            ? { jenis: "galat", pesan: kunciGalat(galat) }
+            : lama
+        );
       }
     }, JEDA_PERIKSA_MS);
     return () => window.clearInterval(pengatur);

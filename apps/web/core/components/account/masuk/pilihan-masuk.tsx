@@ -24,11 +24,14 @@ type Props = {
 };
 
 const layarSentuh = () => typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
+/** Cookie QR selalu `Secure`: di http biasa (akses lewat IP) peramban membuangnya, jadi QR tidak bisa selesai. */
+const konteksAman = () => typeof window !== "undefined" && window.isSecureContext;
 
 /**
  * Passkey dan QR di atas kolom email. Urutannya mengikuti perangkat: passkey dulu
  * di ponsel dan di komputer yang punya Windows Hello / Touch ID; QR dulu di
- * komputer tanpa pengenal bawaan. QR tidak ditawarkan di ponsel.
+ * komputer tanpa pengenal bawaan. QR tidak ditawarkan di ponsel, dan tidak di http
+ * biasa (kata sandi dan kode email tetap jalan di sana).
  */
 export const PilihanMasuk = observer(function PilihanMasuk({ nextPath, adaKolomEmail }: Props) {
   const { t } = useTranslation();
@@ -52,7 +55,7 @@ export const PilihanMasuk = observer(function PilihanMasuk({ nextPath, adaKolomE
   useIsianPasskey(nextPath, keadaan === "siap" && adaKolomEmail && !panelQr, (e) => setGalat(kunciGalat(e)));
 
   const tampilPasskey = keadaan === "siap";
-  const tampilQr = !!masuk?.qr_enabled && !ponsel;
+  const tampilQr = !!masuk?.qr_enabled && !ponsel && konteksAman();
   if (!tampilPasskey && !tampilQr && keadaan !== "alamat_lain") return null;
   if (panelQr) return <PanelQr nextPath={nextPath} onTutup={() => setPanelQr(false)} />;
 
