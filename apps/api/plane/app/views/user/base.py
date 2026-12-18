@@ -9,6 +9,7 @@ import logging
 import secrets
 
 # Django imports
+from django.db import transaction
 from django.db.models import Case, Count, IntegerField, Q, When
 from django.contrib.auth import logout
 from django.utils import timezone
@@ -49,6 +50,7 @@ from plane.utils.paginator import BasePaginator
 from plane.utils.order_queryset import ACTIVITY_ORDER_BY_ALLOWLIST, sanitize_order_by
 from plane.authentication.utils.host import user_ip
 from plane.authentication.masuk.metode import cabut_semua as cabut_cara_masuk
+from plane.authentication.masuk.sesi import baru_terverifikasi, respons_perlu_verifikasi
 from plane.bgtasks.user_deactivation_email_task import user_deactivation_email
 from plane.utils.host import base_host
 from plane.bgtasks.user_email_update_task import send_email_update_magic_code, send_email_update_confirmation
@@ -146,6 +148,10 @@ class UserEndpoint(BaseViewSet):
         Rate limited per user per hour (EmailVerificationThrottle, God Mode EMAIL_CHANGE_CODES_PER_HOUR).
         Additional per-email cooldown of 60 seconds prevents rapid repeated requests.
         """
+        # Paradise (MASUK.md): email adalah cara masuk (kode email, lupa sandi). Mengubahnya
+        # butuh bukti 10 menit terakhir, kalau tidak sesi hasil QR bisa mengambil alih akun.
+        if not baru_terverifikasi(request):
+            return respons_perlu_verifikasi()
         user = self.get_object()
         new_email = request.data.get("email", "").strip().lower()
 
@@ -185,6 +191,8 @@ class UserEndpoint(BaseViewSet):
         This endpoint verifies the code and updates the existing user record
         without creating a new user, ensuring the user ID remains unchanged.
         """
+        if not baru_terverifikasi(request):
+            return respons_perlu_verifikasi()
         user = self.get_object()
         new_email = request.data.get("email", "").strip().lower()
         code = request.data.get("code", "").strip()
@@ -256,6 +264,9 @@ class UserEndpoint(BaseViewSet):
         return Response(serialized_data, status=status.HTTP_200_OK)
 
     def deactivate(self, request):
+        # Paradise: menonaktifkan akun sendiri juga butuh bukti 10 menit terakhir.
+        if not baru_terverifikasi(request):
+            return respons_perlu_verifikasi()
         # Check all workspace user is active
         user = self.get_object()
 
@@ -311,44 +322,47 @@ class UserEndpoint(BaseViewSet):
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
-        ProjectMember.objects.bulk_update(projects_to_deactivate, ["is_active"], batch_size=100)
+        # Paradise: one transaction, so a failure halfway never leaves a half-deactivated
+        # account (memberships off but the user still active, or the reverse).
+        with transaction.atomic():
+            ProjectMember.objects.bulk_update(projects_to_deactivate, ["is_active"], batch_size=100)
 
-        WorkspaceMember.objects.bulk_update(workspaces_to_deactivate, ["is_active"], batch_size=100)
+            WorkspaceMember.objects.bulk_update(workspaces_to_deactivate, ["is_active"], batch_size=100)
 
-        # Delete all workspace invites
-        WorkspaceMemberInvite.objects.filter(email=user.email).delete()
+            # Delete all workspace invites
+            WorkspaceMemberInvite.objects.filter(email=user.email).delete()
 
-        # Delete all sessions
-        Session.objects.filter(user_id=request.user.id).delete()
+            # Delete all sessions
+            Session.objects.filter(user_id=request.user.id).delete()
 
-        # Paradise: same as God Mode deactivation. Passkeys, authenticator, recovery
-        # codes and pending QR approvals go, so they don't come back on reactivation.
-        cabut_cara_masuk(user)
+            # Paradise: same as God Mode deactivation. Passkeys, authenticator, recovery
+            # codes and pending QR approvals go, so they don't come back on reactivation.
+            cabut_cara_masuk(user)
 
-        # Profile updates
-        profile = Profile.objects.get(user=user)
+            # Profile updates
+            profile = Profile.objects.get(user=user)
 
-        # Reset onboarding
-        profile.last_workspace_id = None
-        profile.is_tour_completed = False
-        profile.is_onboarded = False
-        profile.onboarding_step = {
-            "workspace_join": False,
-            "profile_complete": False,
-            "workspace_create": False,
-            "workspace_invite": False,
-        }
-        profile.save()
+            # Reset onboarding
+            profile.last_workspace_id = None
+            profile.is_tour_completed = False
+            profile.is_onboarded = False
+            profile.onboarding_step = {
+                "workspace_join": False,
+                "profile_complete": False,
+                "workspace_create": False,
+                "workspace_invite": False,
+            }
+            profile.save()
 
-        # Reset password
-        user.is_password_autoset = True
-        user.set_password(uuid.uuid4().hex)
+            # Reset password
+            user.is_password_autoset = True
+            user.set_password(uuid.uuid4().hex)
 
-        # Deactivate the user
-        user.is_active = False
-        user.last_logout_ip = user_ip(request=request)
-        user.last_logout_time = timezone.now()
-        user.save()
+            # Deactivate the user
+            user.is_active = False
+            user.last_logout_ip = user_ip(request=request)
+            user.last_logout_time = timezone.now()
+            user.save()
 
         # Send an email to the user
         user_deactivation_email.delay(base_host(request=request, is_app=True), user.id)

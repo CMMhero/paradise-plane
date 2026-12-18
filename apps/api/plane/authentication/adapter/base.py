@@ -246,6 +246,8 @@ class Adapter:
         user.save(
             update_fields=[
                 "last_login_medium",
+                # User.save() fills a blank display_name; legacy rows got it on sign-in.
+                "display_name",
                 "last_active",
                 "last_login_time",
                 "last_login_ip",

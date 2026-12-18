@@ -16,7 +16,7 @@ from rest_framework.views import APIView
 from plane.authentication.utils.kata_sandi import sandi_cukup_kuat
 from plane.app.serializers import UserSerializer
 from plane.authentication.utils.login import user_login
-from plane.authentication.masuk.sesi import boleh_pasang_sandi_pertama
+from plane.authentication.masuk.sesi import boleh_pasang_sandi_pertama, respons_perlu_verifikasi
 from plane.db.models import User
 from plane.authentication.adapter.error import (
     AuthenticationException,
@@ -25,15 +25,6 @@ from plane.authentication.adapter.error import (
 from django.middleware.csrf import get_token
 from plane.utils.cache import invalidate_cache
 from plane.authentication.utils.host import base_host
-
-
-def _perlu_verifikasi() -> Response:
-    # Paradise (MASUK.md): sesi QR yang belum konfirmasi ulang tidak boleh memasang sandi pertama.
-    exc = AuthenticationException(
-        error_code=AUTHENTICATION_ERROR_CODES["VERIFICATION_REQUIRED"],
-        error_message="VERIFICATION_REQUIRED",
-    )
-    return Response(exc.get_error_dict(), status=status.HTTP_403_FORBIDDEN)
 
 
 class CSRFTokenEndpoint(APIView):
@@ -74,7 +65,7 @@ class ChangePasswordEndpoint(APIView):
                 return Response(exc.get_error_dict(), status=status.HTTP_400_BAD_REQUEST)
 
         if user.is_password_autoset and not boleh_pasang_sandi_pertama(request):
-            return _perlu_verifikasi()
+            return respons_perlu_verifikasi()
 
         # Get the new password
         new_password = request.data.get("new_password", False)
@@ -131,7 +122,7 @@ class SetUserPasswordEndpoint(APIView):
             return Response(exc.get_error_dict(), status=status.HTTP_400_BAD_REQUEST)
 
         if not boleh_pasang_sandi_pertama(request):
-            return _perlu_verifikasi()
+            return respons_perlu_verifikasi()
 
         # Check password validation
         if not password:

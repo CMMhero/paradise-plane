@@ -72,6 +72,17 @@ def baru_terverifikasi(request) -> bool:
     return berlaku_sampai(request) >= time.time()
 
 
+def respons_perlu_verifikasi():
+    """403 VERIFICATION_REQUIRED, bentuk yang sama dengan Pengaturan > Keamanan, supaya
+    web membuka "Pastikan ini Anda" lalu mengulang aksinya."""
+    from rest_framework.response import Response  # noqa: PLC0415
+
+    return Response(
+        {"error_code": AUTHENTICATION_ERROR_CODES["VERIFICATION_REQUIRED"], "error_message": "VERIFICATION_REQUIRED"},
+        status=403,
+    )
+
+
 def boleh_pasang_sandi_pertama(request) -> bool:
     """Kata sandi pertama (tanpa sandi lama) adalah cara masuk baru. Sesi yang masuk
     lewat QR harus konfirmasi ulang dulu, kalau tidak satu persetujuan QR bisa
