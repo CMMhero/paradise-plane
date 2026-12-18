@@ -42,26 +42,26 @@ from plane.plaza import autentikasi
 from plane.plaza.autentikasi import tanda_tangan
 
 BASE = "/api/internal/plaza"
-KEY_ID = "plaza"
-RAHASIA = "plaza-test-secret-0123456789abcdef"
-
-# Vektor uji bersama Space <-> Plaza (paradise/PLAZA.md). Dihitung dari spesifikasi
-# dengan hashlib/hmac standar, bukan dari kode ini; Plaza memakai angka yang sama.
-VEKTOR_WAKTU = "1766016000"
+# Vektor uji bersama Space <-> Plaza: angka yang sama ada di tes klien Plaza
+# (apps/server/tests/space-client.test.ts) dan di paradise/PLAZA.md. Dihitung dari
+# spesifikasi dengan hmac/openssl, bukan dari kode ini.
+KEY_ID = "plaza-test-key"
+RAHASIA = "plaza-contract2-test-secret-not-for-production"
+VEKTOR_WAKTU = "1797552000"
 VEKTOR_GET = (
     "GET",
-    "/api/internal/plaza/users/?updated_since=2026-12-01T00:00:00Z",
+    "/api/internal/plaza/users/?updated_since=2026-12-18T00%3A00%3A00.000Z",
     b"",
-    "d7ae9c5bb3160fbdf241f0d1fc56d47f80e2e3a885e2ef075d3bfa8d2ece96a2",
+    "b367cb966a894d602727ed879c7f63f0180e2fd7b56c1bc73092ec0dffac127a",
 )
-VEKTOR_USER = UUID("2b7f4c3e-8d1a-4f5b-9c6e-1a2b3c4d5e6f")
-VEKTOR_ISSUE = UUID("6f0e5a8e-2a52-4c1e-9d7b-0d3c7b1f9a10")
+VEKTOR_USER = UUID("2f6b8c1a-9d3e-4f5a-8b7c-6d5e4f3a2b1c")
+VEKTOR_ISSUE = UUID("7b0c1f2e-4d5a-4c3b-9e8f-0a1b2c3d4e5f")
 VEKTOR_POST = (
     "POST",
     f"/api/internal/plaza/issues/{VEKTOR_ISSUE}/worklogs/",
-    b'{"user_sub":"2b7f4c3e-8d1a-4f5b-9c6e-1a2b3c4d5e6f","minutes":25,'
-    b'"started_at":"2026-12-18T02:00:00Z","note":"Focus session"}',
-    "db4ddab2c6b257b2588b80d845b8dbc60504834eebde21cb0873fecd4f4b87cd",
+    b'{"user_sub":"2f6b8c1a-9d3e-4f5a-8b7c-6d5e4f3a2b1c","minutes":25,'
+    b'"started_at":"2026-12-18T02:00:00Z","note":"Focus block"}',
+    "0e35bfa9dfdffdff9f71a7a59926ac88b83c6a6650489d06468d7c57d08292f4",
 )
 
 
@@ -149,14 +149,10 @@ class TestTandaTangan:
         for method, path, body, hex_harapan in (VEKTOR_GET, VEKTOR_POST):
             assert tanda_tangan(RAHASIA, method, path, VEKTOR_WAKTU, body) == hex_harapan
 
-    def test_vektor_post_diterima_ujung_ke_ujung(self, plaza, org, monkeypatch):
-        user = User.objects.create(id=VEKTOR_USER, email="vektor@paradise.test", username="vektor")
-        ProjectMember.objects.create(project=org.project, member=user, workspace=org.ws, role=15)
-        issue = Issue(id=VEKTOR_ISSUE, name="Vector", project=org.project, workspace=org.ws, state=org.todo)
-        issue.save()
+    def _kirim_vektor(self, vektor, monkeypatch):
         monkeypatch.setattr(autentikasi.time, "time", lambda: int(VEKTOR_WAKTU) + 5)
-        method, path, body, sig = VEKTOR_POST
-        r = APIClient().generic(
+        method, path, body, sig = vektor
+        return APIClient().generic(
             method,
             path,
             data=body,
@@ -164,8 +160,19 @@ class TestTandaTangan:
             HTTP_AUTHORIZATION=f"Plaza {KEY_ID}:{sig}",
             HTTP_X_PLAZA_TIMESTAMP=VEKTOR_WAKTU,
         )
+
+    def test_vektor_post_diterima_ujung_ke_ujung(self, plaza, org, monkeypatch):
+        user = User.objects.create(id=VEKTOR_USER, email="vektor@paradise.test", username="vektor")
+        ProjectMember.objects.create(project=org.project, member=user, workspace=org.ws, role=15)
+        issue = Issue(id=VEKTOR_ISSUE, name="Vector", project=org.project, workspace=org.ws, state=org.todo)
+        issue.save()
+        r = self._kirim_vektor(VEKTOR_POST, monkeypatch)
         assert r.status_code == 201, r.content
-        assert r.json()["minutes"] == 25
+        assert (r.json()["minutes"], r.json()["note"]) == (25, "Focus block")
+
+    def test_vektor_get_dengan_query_terkode_diterima(self, plaza, monkeypatch):
+        r = self._kirim_vektor(VEKTOR_GET, monkeypatch)
+        assert r.status_code == 200, r.content
 
     def test_tanda_tangan_sah_diterima(self, plaza):
         r = _kirim("GET", f"{BASE}/holidays/?year=2026")
