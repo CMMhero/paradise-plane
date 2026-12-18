@@ -192,6 +192,10 @@ function bacaBlok(css: string, berlapis: boolean, pemuat: Pemuat): void {
   }
 }
 
+/** Kaskade: tanpa lapisan mengalahkan `@layer`, lalu specificity, lalu yang lebih akhir. */
+const menangDari = (a: Aturan, b: Aturan): boolean =>
+  (Number(!a.berlapis) - Number(!b.berlapis) || a.spesifisitas - b.spesifisitas || a.urutan - b.urutan) > 0;
+
 let cache: Aturan[] | undefined;
 function semuaAturan(): Aturan[] {
   if (cache) return cache;
@@ -320,12 +324,7 @@ export function buatAkar(keadaan: KeadaanAkar): Akar {
     if (!a.varian.every((v) => VARIAN[v](keadaan.theme))) continue;
     if (!cocok(a.selektor, atribut)) continue;
     const lama = menang.get(a.nama);
-    const lebih =
-      !lama ||
-      Number(!a.berlapis) - Number(!lama.berlapis) ||
-      a.spesifisitas - lama.spesifisitas ||
-      a.urutan - lama.urutan;
-    if (!lama || lebih > 0) menang.set(a.nama, a);
+    if (!lama || menangDari(a, lama)) menang.set(a.nama, a);
   }
 
   const cacheTeks = new Map<string, string>();
