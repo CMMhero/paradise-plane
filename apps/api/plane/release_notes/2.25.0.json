@@ -1,0 +1,38 @@
+{
+  "version": "2.25.0",
+  "date": "2026-12-18",
+  "entries": [
+    {
+      "type": "Added",
+      "text": "Fill with AI in the new work item dialog reads your title and description and fills the fields you left empty: priority, labels, modules, estimate, dates and a short description. A toast lists what changed, with Undo."
+    },
+    {
+      "type": "Changed",
+      "text": "The \"AI\" and \"I'm feeling lucky\" buttons under the description are gone. Fill with AI and Create with AI cover what they did."
+    },
+    {
+      "type": "Added",
+      "text": "A members button in the work items header shows who is in the department, with roles and a search box. The department menu in the sidebar has the same list."
+    },
+    {
+      "type": "Added",
+      "text": "New divisions and departments get a fitting emoji from their name, such as 💰 Finance or 🚚 Logistik. Existing ones without an icon get one too; icons someone chose are kept."
+    },
+    {
+      "type": "Changed",
+      "text": "God Mode now edits Full name and Display name separately, instead of one Name field overwriting both."
+    },
+    {
+      "type": "Added",
+      "text": "Make the app yours in Profile > Preferences: your own accent color, density, text size, corner style, a background pattern and the page you start on."
+    },
+    {
+      "type": "Added",
+      "text": "Customize navigation can hide Workspace menus you don't use. Nobody's sidebar changes until they choose."
+    },
+    {
+      "type": "Added",
+      "text": "Groundwork for Paradise Plaza, which will open inside Space with its own sidebar group, and Plaza badges, streak and rank on profile cards. Nothing shows until Plaza is switched on."
+    }
+  ]
+}
