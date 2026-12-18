@@ -107,14 +107,30 @@ domain. Plaza authenticates with the Bearer token only. While
 `PLAZA_UPSTREAM` is empty, which is the default, those paths answer 404 and
 the rest of Space is unaffected.
 
+The proxy is itself a container, so `127.0.0.1` inside it is the proxy, not
+the host. The Plaza README's `reverse_proxy 127.0.0.1:3000` works only for a
+Caddy running on the host. With Plaza's compose file publishing port 3000 on
+the host's `127.0.0.1`, the proxy container can't reach it, and
+`host.docker.internal` doesn't help either: a port published on `127.0.0.1`
+ignores traffic from the Docker bridge. Tested on the dev box, both attempts
+failed and a shared Docker network worked. So the Plaza container joins
+Space's compose network and the proxy calls it by name.
+
 Once the Plaza server runs on the `space` host:
 
-1. Add `PLAZA_UPSTREAM=<host>:<port>` to `~/paradise-app/.env`. Plaza has its
-   own compose project, so the proxy reaches it either by name (`plaza:3000`,
-   after attaching the Plaza container to the Space compose network) or
-   through the host (`host.docker.internal:<port>`, the way LiveKit is
-   reached).
-2. Recreate the proxy once:
+1. Attach the Plaza server container to Space's compose network under the
+   name `plaza`. Find the network with
+   `docker inspect proxy --format '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}'`
+   (for a project in `~/paradise-app` it should be `paradise-app_default`), then
+   either add it to Plaza's `docker-compose.yml` as an external network with
+   alias `plaza`, or run
+   `docker network connect --alias plaza <network> <plaza server container>`.
+   The `docker network connect` form doesn't survive a recreate of the Plaza
+   container, so prefer the compose change.
+2. Add `PLAZA_UPSTREAM=plaza:3000` to `~/paradise-app/.env`. The path is
+   forwarded as is (`/plaza/...`), matching Plaza's `BASE_PATH=/plaza`. Don't
+   strip the prefix.
+3. Recreate the proxy once:
 
    ```sh
    docker compose -f docker-compose.yml -f docker-compose.ghcr.yml up -d --no-deps proxy
@@ -125,8 +141,26 @@ Once the Plaza server runs on the `space` host:
    routes at 404. Connections drop for about a second while the proxy
    restarts.
 
-3. Check: `curl -sI https://space.paradiseperkasa.com/plaza/` should no longer
-   answer 404.
+4. Check: `curl -sI https://space.paradiseperkasa.com/plaza/` should no longer
+   answer 404, and `docker exec proxy wget -qO- http://plaza:3000/healthz`
+   should answer from Plaza.
+
+### 5. Plaza's own settings that point back at Space
+
+These go in Plaza's env, not Space's. Space doesn't read them.
+
+| Plaza variable     | Value                                                                  | Why                                                                                                                                                                                                                                     |
+| ------------------ | ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PUBLIC_URL`       | `https://space.paradiseperkasa.com`                                    | Plaza is served from Space's origin.                                                                                                                                                                                                    |
+| `BASE_PATH`        | `/plaza` (the default)                                                 | Must match the proxy route, which keeps the prefix.                                                                                                                                                                                     |
+| `SPACE_PLAZA_PATH` | `/<workspace slug>/plaza`, for the company workspace `/paradise/plaza` | Where Space shows Plaza's pages. Plaza puts it in pairing QR codes (`<SPACE_PLAZA_PATH>/standby/pair`) and other links to its pages. Unset, those links fall back to `/plaza/...`, which is the bare server, not the page inside Space. |
+| `OIDC_ISSUER`      | `https://space.paradiseperkasa.com/auth/oidc`                          | Plaza checks Contract 4 tokens against `<issuer>/.well-known/jwks.json`.                                                                                                                                                                |
+| `SPACE_API_URL`    | `https://space.paradiseperkasa.com/api/internal/plaza/`                | Contract 2.                                                                                                                                                                                                                             |
+| `DEV_LOGIN`        | unset or `false`                                                       | The proxy strips cookies, so the dev login can't work through it anyway.                                                                                                                                                                |
+
+`SPACE_PLAZA_PATH` follows the slug of the workspace where Space mounts Plaza
+(`/:workspaceSlug/plaza/*`). Check the slug in the Space address bar before
+setting it.
 
 ## Signing in to Plaza from Space (Contract 4)
 
@@ -188,24 +222,33 @@ await (await fetch("/api/plaza/token/", { credentials: "include" })).json();
 
 ## Getting the Plaza UI into Space
 
-The Plaza repo builds the UI as `packages/plaza-ui`. Space keeps a copy of
-that folder in its own repo, so Space builds (CI and Docker) never need access
-to the Plaza repo.
+The Plaza repo builds the UI as `packages/plaza-ui`, which imports the shared
+schemas in `packages/contracts` (`@plaza/contracts`). Space keeps a copy of
+both in its own repo, so Space builds (CI and Docker) never need access to the
+Plaza repo.
 
 ```sh
 pnpm plaza:sync <git ref>   # branch, tag or commit SHA in CMMhero/paradise-plaza
 ```
 
 The script (`paradise/bin/plaza-sync.mjs`) clones the Plaza repo with your
-`gh` login, replaces `packages/plaza-ui` with the folder at that commit, and
-writes the full commit SHA to `packages/plaza-ui/PLAZA_REF`. It refuses to run
-when `packages/plaza-ui` has uncommitted or untracked changes or when the ref
-starts with `-`. It stops without touching anything when the ref or the folder
-doesn't exist, or when the package contains symlinks or submodules. The new
-copy is written next to the old one and swapped in with a rename, so a failed
-run never leaves half a package. Then run
-`pnpm install`, read the diff and commit it. Fix things in the Plaza repo rather than
-in `packages/plaza-ui`, because the next sync overwrites the copy.
+`gh` login and copies, from that commit:
+
+| From the Plaza repo                                  | To Space                                                    |
+| ---------------------------------------------------- | ----------------------------------------------------------- |
+| `packages/plaza-ui/{package.json,tsconfig.json,src}` | `packages/plaza-ui`                                         |
+| `packages/contracts/{package.json,src}`              | `packages/plaza-contracts` (still named `@plaza/contracts`) |
+
+It drops `devDependencies` and `scripts` from both `package.json` files, since
+those use Plaza's pnpm catalog and tooling, and writes the full commit SHA to
+`PLAZA_REF` in both folders. It refuses to run when either target has
+uncommitted or untracked changes or when the ref starts with `-`. It stops
+without touching anything when the ref or any listed entry doesn't exist, or
+when the copied entries contain symlinks or submodules. Both copies are
+written next to their targets and swapped in by rename, and a failed swap puts
+the old copies back, so a failed run never leaves half a package. Then run
+`pnpm install`, read the diff and commit both folders. Fix things in the Plaza
+repo rather than in the copies, because the next sync overwrites them.
 
 `PLAZA_REPO` overrides the source (a URL or a local path). Its test runs
 against throwaway local repos: `node --test paradise/bin/plaza-sync.test.mjs`.

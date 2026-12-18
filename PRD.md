@@ -77,8 +77,10 @@ places they hold.
 - Plaza lives inside Space, not on its own domain. The proxy routes `/plaza/*`
   and `/@<handle>` to the Plaza server named in `PLAZA_UPSTREAM`, path
   unchanged, and answers 404 on both while the variable is empty. The Plaza UI
-  is a workspace package (`packages/plaza-ui`) copied from the Plaza repo by
-  `pnpm plaza:sync <ref>`, which records the commit in `PLAZA_REF`, so Space
+  is a workspace package (`packages/plaza-ui`, with its schemas in
+  `packages/plaza-contracts`) copied from the Plaza repo by
+  `pnpm plaza:sync <ref>`, which drops `devDependencies` and `scripts` and
+  records the commit in `PLAZA_REF`, so Space
   builds never need the Plaza repo.
 - Staff sign in to Plaza with their Space session (Contract 4).
   `GET /api/plaza/token/` returns a 10-minute RS256 JWT signed with the OIDC

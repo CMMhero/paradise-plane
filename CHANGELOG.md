@@ -84,11 +84,13 @@ Date format: YYYY-MM-DD. Commit references point to this repository.
   Plaza server without Space's cookies and answers 404 there until
   `PLAZA_UPSTREAM` is set.
   `pnpm plaza:sync <ref>` copies the Plaza UI package into
-  `packages/plaza-ui`. The Plaza app registration and the webhook URL moved to
-  the `/plaza/` path. When Plaza goes live, the operator sets
-  `PLAZA_UPSTREAM` in `.env` and recreates the proxy once with
-  `docker compose -f docker-compose.yml -f docker-compose.ghcr.yml up -d --no-deps proxy`
-  (`paradise/PLAZA.md`, step 4).
+  `packages/plaza-ui` and its contracts into `packages/plaza-contracts`. The Plaza app registration and the webhook URL moved to
+  the `/plaza/` path. When Plaza goes live, the operator attaches the Plaza
+  container to Space's compose network as `plaza`, sets
+  `PLAZA_UPSTREAM=plaza:3000` in `.env` and recreates the proxy once with
+  `docker compose -f docker-compose.yml -f docker-compose.ghcr.yml up -d --no-deps proxy`.
+  Plaza's own env needs `SPACE_PLAZA_PATH=/paradise/plaza`
+  (`paradise/PLAZA.md`, steps 4 and 5).
 
 ---
 

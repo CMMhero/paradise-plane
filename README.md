@@ -55,7 +55,8 @@ the Plaza server (`PLAZA_UPSTREAM`, 404 while empty). Space web gets a
 10-minute token from `GET /api/plaza/token/` and sends it to Plaza as a
 Bearer token. Plaza reads Space through a signed internal API
 (`/api/internal/plaza/`) and gets events from a workspace webhook. The UI
-comes in as `packages/plaza-ui`, copied with `pnpm plaza:sync <ref>`. The key
+comes in as `packages/plaza-ui` and `packages/plaza-contracts`, copied with
+`pnpm plaza:sync <ref>`. The key
 is in God Mode > Integrations > Paradise Plaza. Setup and the exact formats
 are in `paradise/PLAZA.md`.
 
