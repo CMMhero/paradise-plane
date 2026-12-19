@@ -403,7 +403,8 @@ Focus) are tabs inside their area.
 Base path `/api/internal/plaza/`. JSON in and out. Times are ISO 8601 in UTC
 (`2026-12-18T02:00:00+00:00`), dates are `YYYY-MM-DD`. No session, no CSRF,
 no per-person access rules: Plaza is trusted as a service, so keep the secret
-server-side.
+server-side. The one exception is `POST issues/<id>/state/`, which acts as a
+person and applies that person's Space permissions.
 
 ### Signing a request
 
@@ -707,6 +708,70 @@ create two rows.
 Errors: 404 for an unknown item, 400 `unknown_user`, 400 `invalid_started_at`,
 400 with field errors for bad `minutes`, 403 `user_inactive`, 403
 `not_a_project_member`.
+
+**`POST issues/<id>/state/`** moves an item to another state group as that
+person. Plaza's Kanban widget calls it when someone drags a card:
+
+```json
+{ "user_sub": "<sub>", "state_group": "started" }
+```
+
+`state_group` is one of `backlog`, `unstarted`, `started`, `completed`,
+`cancelled`. Space moves the item to the project's default state when that
+state is in the group, otherwise to the group's first state in the project's
+state order.
+
+This is not a direct write. Space runs the same checks as changing the state
+in its own UI (`IssueViewSet.partial_update`), with the same functions:
+
+- the project role gate (`allow_permission`): an active project Admin or
+  Member, a workspace admin who is in the project, or the item's creator.
+  Guests can only move items they created;
+- private items: the person must be able to see the item (`boleh_lihat_tugas`);
+- the hierarchy and finished-item lock (`galat_ubah_tugas`): staff move only
+  items assigned to them, superiors move their staff's items, and only someone
+  allowed to reopen can move a completed item back;
+- the approval hold (`selesai_perlu_persetujuan`, KEP-55).
+
+The change is then saved by the same serializer as the UI (`IssueCreateSerializer`),
+so `completed_at` and `completed_by` are filled in when the item enters the
+completed group and cleared when it leaves, and a pending approval is withdrawn
+when its item is moved out of completed. Space writes the same issue activity
+(with notifications and the realtime update) and sends the same `issue` webhook
+with field `state_id` as a change made in the UI. The activity is recorded as
+that person.
+
+The approval hold works differently from the UI. In Space, a staff member who
+drags their item to Done gets an approval request and the item stays in In
+Progress. Through Plaza the move is refused with 409 `approval_required` and no
+request is written, so the person sends it from Space.
+
+Success answers 200 with the item's state after the call:
+
+```json
+{ "id": "...", "state_group": "started", "state_name": "In Progress" }
+```
+
+A move to the group the item is already in changes nothing and answers 200 with
+the current state, so retries are safe. Permissions are still checked first:
+someone who could not move the item gets 403, not 200.
+
+Errors:
+
+| Status | Body                                           | When                                                                                                                   |
+| ------ | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| 400    | `{"error": "invalid_body"}`                    | The body is not a JSON object.                                                                                         |
+| 400    | `{"error": "invalid_state_group"}`             | `state_group` is missing or not one of the five groups.                                                                |
+| 404    | `{"detail": "Not found."}`                     | Unknown item, or the item is archived, a draft, in triage, or its project is archived.                                 |
+| 404    | `{"error": "unknown_user"}`                    | `user_sub` is missing, not a UUID, or not a Space account.                                                             |
+| 403    | `{"error": "forbidden"}`                       | Inactive account, or any of the checks above says no. The reason goes to the api log as `plaza state change rejected`. |
+| 409    | `{"error": "no_state"}`                        | The project has no state in that group.                                                                                |
+| 409    | `{"error": "approval_required"}`               | A staff move to `completed` that needs a superior's approval.                                                          |
+| 400    | `{"error": "invalid_change", "detail": {...}}` | The UI serializer rejected the change. Not expected for a state change; the detail carries its field errors.           |
+| 429    | `{"detail": "Request was throttled. ..."}`     | More than 60 calls a minute for one `user_sub`.                                                                        |
+
+The rate limit counts per person, not per Plaza key, because every Plaza call
+shares one signing key.
 
 **`GET holidays/?year=`** always returns `[]`. Space has no store of office
 holidays, so Plaza keeps its own list.
