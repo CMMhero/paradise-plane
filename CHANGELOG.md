@@ -8,6 +8,38 @@ Date format: YYYY-MM-DD. Commit references point to this repository.
 
 ## 2026-12-19
 
+### Version 2.29.0
+
+Guide: `paradise/PLAZA.md`.
+
+- **2.28.0 to 2.29.0, minor.** The lobby is rebuilt for smoothness and a hub of
+  rooms, Plaza gets live radio and three new games, lobby messages become Space
+  chat, and the Kata Pipa answers move to God Mode. One new Space API
+  (`/api/instances/plaza/kata-pipa-answers/`) and a send limit on direct
+  messages. No Space migration. Operator steps:
+  - Plaza first. Its server must be on the commit recorded in
+    `packages/plaza-ui/PLAZA_REF` (migration `0018_radio_live`). Older Space
+    pages do not know the new Hallway room, so Space should follow Plaza at once.
+  - God Mode > Integrations > Plaza has a new "Internal address"
+    (`PLAZA_INTERNAL_URL`, default `http://plaza:3000/plaza`) that the Kata Pipa
+    answers editor uses from the api container.
+  - Optional Plaza env: `RADIO_LIVE_MAX_MINUTES` (default 60).
+- **Lobby.** Movement is predicted on your device and corrected smoothly, and
+  other people are drawn from a short buffer, so it stays smooth on a slow
+  connection. The controls sit inside the room, a Hallway connects the three
+  rooms through doors, `T` opens chat, there are 31 emotes and keyboard
+  shortcuts (`?` lists them), name tags use display names, and the buttons work
+  on phones.
+- **Lobby messages.** Messages from the lobby are your Space chat
+  conversations (same messages, same unread counts). Direct messages are
+  limited to 60 per minute per person, in the lobby and the Chat page alike.
+- **Radio.** Queue a YouTube live stream or an internet radio link, and let a
+  room play an always-on station when its queue is empty. Admins manage the
+  station list.
+- **Games.** Group Up (Connections-style), Spec Match and Fitting Fit, all
+  about pipes, flanges, valves and fittings in part.
+- **God Mode.** Kata Pipa answers are edited in God Mode only.
+
 ### Version 2.28.0
 
 Guide: `paradise/PLAZA.md`, `paradise/MASUK.md` (QR sign-in).
