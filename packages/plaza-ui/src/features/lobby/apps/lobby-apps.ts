@@ -40,7 +40,7 @@ export const LOBBY_APPS: readonly LobbyApp[] = [
     id: "focus",
     label: "Focus",
     icon: ICONS.timer,
-    features: ["focus", "notes"],
+    features: ["focus"],
     start: "/focus",
     paths: ["/focus", "/notes"],
   },

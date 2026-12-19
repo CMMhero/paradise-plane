@@ -30,8 +30,8 @@ export function PresenceList({ online, you, room, division, canModerate, onGo }:
   const here = online.filter((person) => person.room === room).length;
 
   return (
-    <section aria-labelledby="presence-heading" className="flex flex-col gap-3 rounded-xl bg-layer-1 p-5">
-      <h2 id="presence-heading" className="text-16 font-semibold">
+    <section aria-labelledby="presence-heading" className="flex flex-col gap-3">
+      <h2 id="presence-heading" className="sr-only">
         Online ({online.length})<span className="font-regular text-14 text-secondary"> · {here} here</span>
       </h2>
       {people.length === 0 ? (
@@ -41,13 +41,13 @@ export function PresenceList({ online, you, room, division, canModerate, onGo }:
         <ul
           tabIndex={0}
           aria-labelledby="presence-heading"
-          className="flex max-h-80 flex-col gap-2 overflow-y-auto rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-accent-strong/50"
+          className="flex flex-col gap-2 rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-accent-strong/50"
         >
           {people.map((person) => {
             const where = LOBBY_ROOMS.find((candidate) => candidate.id === person.room)!;
             return (
               <li key={`${person.room}:${person.sub}`} className="flex min-h-10 items-center gap-3">
-                <AvatarSwatch avatar={person.avatar} initials={person.initials} />
+                <AvatarSwatch avatar={person.avatar} initials={person.initials} photo={person.photo} />
                 <span className="min-w-0 flex-1 text-14">
                   <span className="block truncate font-medium">
                     {person.badge && <span title={person.badge.code}>{person.badge.emoji || person.badge.code} </span>}

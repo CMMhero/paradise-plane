@@ -20,6 +20,7 @@ import {
 import { Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Button } from "../components/ui/button";
+import { useEmbedded } from "../features/lobby/apps/embedded";
 import { useFeatures } from "../hooks/use-features";
 import { cn } from "../lib/utils";
 import type { SaveResult } from "./api";
@@ -57,6 +58,7 @@ export function BoardEditor({ initial, kind, now, orientation: start, onSave, on
   const limits = GRID_LIMITS[orientation];
   const tile = layout.tiles.find((t) => t.id === selected) ?? null;
   const features = useFeatures();
+  const embedded = useEmbedded();
   const allow = (def: WidgetDef) => kind === "pribadi" || def.roomSafe;
   const hosted = useHostWidgets();
   const choices = catalogFor("display", features.isOn).filter(
@@ -111,8 +113,8 @@ export function BoardEditor({ initial, kind, now, orientation: start, onSave, on
   const idleOn = draft.auto.idle_minutes !== null;
 
   return (
-    <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
-      <div className="flex w-full justify-center lg:flex-1">
+    <div className={cn("flex flex-col gap-4", !embedded && "lg:flex-row lg:items-start")}>
+      <div className={cn("flex w-full justify-center", !embedded && "lg:flex-1")}>
         <div
           className={cn(
             "w-full overflow-hidden rounded-xl",
@@ -135,7 +137,7 @@ export function BoardEditor({ initial, kind, now, orientation: start, onSave, on
         </div>
       </div>
 
-      <aside className="flex flex-col gap-4 rounded-xl bg-layer-1 p-4 text-primary lg:w-80">
+      <aside className={cn("flex flex-col gap-4 rounded-xl bg-layer-1 p-4 text-primary", !embedded && "lg:w-80")}>
         <div className="grid grid-cols-2 gap-1 rounded-lg bg-layer-2 p-1" role="group" aria-label="Orientation">
           {(["landscape", "portrait"] as const).map((o) => (
             <button

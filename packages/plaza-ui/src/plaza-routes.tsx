@@ -8,12 +8,11 @@ import { FocusArea } from "./pages/areas/focus-area";
 import { GamesArea } from "./pages/areas/games-area";
 import { KataPipaPage } from "./pages/games/kata-pipa-page";
 import { SambungPipaPage } from "./pages/games/sambung-pipa-page";
-import { HomePage } from "./pages/home/home-page";
 import { NotFoundPage } from "./pages/not-found-page";
 import { OfficeCalendarPage } from "./pages/office-calendar/office-calendar-page";
 import { ProfilePage } from "./pages/profile/profile-page";
 import { SapDailyPage, SapPracticePage } from "./pages/sap-lab";
-import { Gate, Moved } from "./route-guards";
+import { Gate, Moved, ToHostHome } from "./route-guards";
 import { StandbyDevicesPage } from "./standby/devices-page";
 import { PairPage } from "./standby/pair-page";
 
@@ -29,7 +28,7 @@ export const gated = (path: string, feature: PlazaFeature, page: ReactNode): Rou
  * the full-screen Standby are not here: only `PlazaApp` has them.
  */
 export const PLAZA_PAGE_ROUTES: RouteObject[] = [
-  { index: true, element: <HomePage /> },
+  { index: true, element: <ToHostHome /> },
   gated("arena", "arena", <ArenaArea />),
   { path: "games", element: <GamesArea /> },
   gated("games/kata-pipa", "games", <KataPipaPage />),
@@ -49,7 +48,7 @@ export const PLAZA_PAGE_ROUTES: RouteObject[] = [
   { path: "xp", element: <Moved to="/arena?tab=xp" /> },
   { path: "leaderboard", element: <Moved to="/arena?tab=leaderboard" /> },
   { path: "sap-lab", element: <Moved to="/games?tab=sap-lab" /> },
-  { path: "notes", element: <Moved to="/focus?tab=notes" /> },
+  { path: "notes", element: <Moved to="/focus?tab=stickies" /> },
   { path: "standby/devices", element: <Moved to="/display" /> },
   { path: "*", element: <NotFoundPage /> },
 ];

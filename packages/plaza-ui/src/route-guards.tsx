@@ -20,3 +20,8 @@ export function Moved({ to }: { to: string }) {
   const query = params.toString();
   return <Navigate to={`${href(target.pathname)}${query ? `?${query}` : ""}`} replace />;
 }
+
+/** Plaza has no Home of its own: its widgets live on the host's home page, so `/plaza` goes there. */
+export function ToHostHome() {
+  return <Navigate to={usePlazaLocation().home} replace />;
+}
