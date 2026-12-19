@@ -25,11 +25,12 @@ describe("screensaverAvailable", () => {
 
 const container = {} as HTMLElement;
 const props = { basePath: "/paradise/plaza" };
+type Mount = (container: HTMLElement, props: { basePath: string }) => () => void;
 
 describe("attachScreensaverDisplay", () => {
   it("mounts the Display once the code has loaded, and unmounts it on close", async () => {
     const unmount = vi.fn();
-    const mount = vi.fn(() => unmount);
+    const mount = vi.fn<Mount>(() => unmount);
     const detach = attachScreensaverDisplay(container, () => Promise.resolve(mount), props);
     await vi.waitFor(() => expect(mount).toHaveBeenCalledWith(container, props));
     expect(unmount).not.toHaveBeenCalled();
@@ -40,18 +41,20 @@ describe("attachScreensaverDisplay", () => {
   });
 
   it("mounts nothing when closed before the code arrived", async () => {
-    const mount = vi.fn(() => () => {});
-    const { promise, resolve } = Promise.withResolvers<() => () => void>();
-    const detach = attachScreensaverDisplay(container, () => promise, props);
+    const mount = vi.fn<Mount>(() => () => {});
+    const load = async () => {
+      await Promise.resolve();
+      return mount;
+    };
+    const detach = attachScreensaverDisplay(container, load, props);
     detach();
-    resolve(mount);
     await Promise.resolve();
     await Promise.resolve();
     expect(mount).not.toHaveBeenCalled();
   });
 
   it("stays quiet when the code fails to load", async () => {
-    const detach = attachScreensaverDisplay(container, () => Promise.reject(new Error("offline")), props);
+    const detach = attachScreensaverDisplay(container, () => Promise.reject<Mount>(new Error("offline")), props);
     await Promise.resolve();
     expect(() => detach()).not.toThrow();
   });
