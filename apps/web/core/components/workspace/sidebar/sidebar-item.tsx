@@ -14,6 +14,7 @@ import { EUserPermissionsLevel } from "@plane/constants";
 import { useTranslation } from "@plane/i18n";
 import { joinUrlPath } from "@plane/utils";
 // components
+import { NavFavoriteToggle } from "@/components/navigation/nav-favorite-toggle";
 import { SidebarNavItem } from "@/components/sidebar/sidebar-navigation";
 // hooks
 import { useAppTheme } from "@/hooks/store/use-app-theme";
@@ -54,16 +55,22 @@ export const SidebarItemBase = observer(function SidebarItemBase({ item, additio
   const itemHref =
     item.key === "your_work" && data?.id ? joinUrlPath(slug, item.href, data?.id) : joinUrlPath(slug, item.href);
   const icon = getSidebarNavigationItemIcon(item.key);
+  const label = t(item.labelTranslationKey);
 
+  // Paradise: bintang "menu favorit" di samping tautan, bukan di dalamnya (tombol di dalam <a>
+  // tidak sah dan menelan klik). Muncul saat hover/fokus, selalu di layar sentuh.
   return (
-    <Link href={itemHref} onClick={handleLinkClick}>
-      <SidebarNavItem isActive={item.highlight(pathname, itemHref)}>
-        <div className="flex items-center gap-1.5 py-[1px]">
-          {icon}
-          <p className="text-13 leading-5 font-medium">{t(item.labelTranslationKey)}</p>
-        </div>
-        {additionalRender?.(item.key, slug)}
-      </SidebarNavItem>
-    </Link>
+    <div className="group/nav-row flex items-center gap-0.5">
+      <Link href={itemHref} onClick={handleLinkClick} className="min-w-0 flex-1">
+        <SidebarNavItem isActive={item.highlight(pathname, itemHref)}>
+          <div className="flex items-center gap-1.5 py-[1px]">
+            {icon}
+            <p className="text-13 leading-5 font-medium">{label}</p>
+          </div>
+          {additionalRender?.(item.key, slug)}
+        </SidebarNavItem>
+      </Link>
+      <NavFavoriteToggle itemKey={item.key} label={label} variant="sidebar" />
+    </div>
   );
 });

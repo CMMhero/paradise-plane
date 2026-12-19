@@ -3,6 +3,24 @@
     "label": "Navigasi utama",
     "more": "Lainnya"
   },
+  "nav_menu": {
+    "more_options": "Opsi lainnya",
+    "more_options_unread": "Opsi lainnya, ada yang belum dibaca",
+    "favorites_title": "Menu favorit",
+    "favorites_empty": "Beri bintang pada menu di sidebar supaya muncul di sini.",
+    "add_favorite": "Tambahkan {name} ke menu favorit",
+    "remove_favorite": "Hapus {name} dari menu favorit",
+    "all_menus": "Semua menu",
+    "edit_navigation": "Atur navigasi",
+    "edit_description": "Pilih hingga {max} menu untuk bilah bawah. More selalu di ujung. Disimpan di perangkat ini.",
+    "slots_used": "{used} dari {max} slot terpakai",
+    "show_in_bar": "Tampilkan {name} di bilah bawah",
+    "bar_full": "Bilah sudah penuh. Matikan menu lain dulu.",
+    "move_up": "Naikkan {name}",
+    "move_down": "Turunkan {name}",
+    "reset": "Kembalikan ke bawaan",
+    "done": "Selesai"
+  },
   "views_ui": {
     "create_title": "Buat view",
     "edit_title": "Ubah view",

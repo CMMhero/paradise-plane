@@ -12,7 +12,7 @@
 import { observer } from "mobx-react";
 import { Link } from "react-router";
 import useSWR, { type SWRConfiguration } from "swr";
-import { MessageSquare, SquareKanban } from "lucide-react";
+import { SquareKanban } from "lucide-react";
 // plane imports
 import { EUserPermissions, EUserPermissionsLevel } from "@plane/constants";
 import { getButtonStyling } from "@plane/propel/button";
@@ -32,9 +32,10 @@ import {
 import { cn } from "@plane/utils";
 // hooks
 import { useUser, useUserPermissions } from "@/hooks/store/user";
-import { useParadiseModules } from "@/hooks/use-paradise-module";
 import { usePlazaCard } from "@/hooks/use-plaza-card";
 import { UserService } from "@/services/user.service";
+// components
+import { PersonActions } from "@/components/plaza/person-actions";
 // local
 import { PlazaCardSection } from "./plaza-card-section";
 import { useMemberProfile } from "./use-member-profile";
@@ -84,9 +85,6 @@ export const MemberProfileDetails = observer(function MemberProfileDetails({
   const { profile, error, isLoading } = useMemberProfile(workspaceSlug, userId);
   // Mulai mengambil kartu Plaza bersamaan dengan profil; kuncinya sama dengan PlazaCardSection, jadi tetap satu request.
   usePlazaCard(userId);
-  const isSelf = currentUser?.id === userId;
-  const { isModuleEnabled } = useParadiseModules();
-  const isChatEnabled = isModuleEnabled("chat");
   // "View work" hanya untuk admin workspace dan Super Admin instance.
   const bisaLihatKerja =
     showViewWork &&
@@ -123,16 +121,12 @@ export const MemberProfileDetails = observer(function MemberProfileDetails({
         phoneExtension={profile.phone_extension}
       />
       <div className="flex flex-wrap gap-2">
-        {!isSelf && profile.is_active && isChatEnabled ? (
-          <Link
-            to={`/${workspaceSlug}/chat?dengan=${userId}`}
-            onClick={onNavigate}
-            className={cn(getButtonStyling("primary", "sm"), "inline-flex items-center gap-1.5")}
-          >
-            <MessageSquare className="size-3.5" aria-hidden />
-            {t("profil_ui.send_message")}
-          </Link>
-        ) : null}
+        <PersonActions
+          workspaceSlug={workspaceSlug}
+          userId={userId}
+          isActive={profile.is_active}
+          onNavigate={onNavigate}
+        />
         {bisaLihatKerja ? (
           <Link
             to={`/${workspaceSlug}/profile/${userId}`}

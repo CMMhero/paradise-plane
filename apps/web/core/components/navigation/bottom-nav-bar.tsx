@@ -10,34 +10,18 @@ import Link from "next/link";
 import { useParams, usePathname } from "next/navigation";
 import { useSearchParams } from "react-router";
 // plane imports
-import type { IWorkspaceSidebarNavigationItem } from "@plane/constants";
-import {
-  EUserPermissionsLevel,
-  WORKSPACE_SIDEBAR_DYNAMIC_NAVIGATION_ITEMS_LINKS,
-  WORKSPACE_SIDEBAR_STATIC_NAVIGATION_ITEMS,
-} from "@plane/constants";
 import { usePlatformOS } from "@plane/hooks";
 import { useTranslation } from "@plane/i18n";
-import { Menu, Star } from "lucide-react";
-import { cn, joinUrlPath } from "@plane/utils";
+import { Ellipsis } from "lucide-react";
+import { cn } from "@plane/utils";
 // components
 import { FavoritesSheet } from "./favorites-sheet";
-import { NotificationAppSidebarOption } from "@/components/workspace-notifications/notification-app-sidebar-option";
+import { MoreMenuSheet, useMoreHasUnread } from "./more-menu";
+import { NavBadge } from "./nav-badge";
+import { useNavDestinations } from "./use-nav-destinations";
 // hooks
-import { useAppTheme } from "@/hooks/store/use-app-theme";
-import { useUserPermissions } from "@/hooks/store/user";
-import { useIsDirektur } from "@/hooks/use-is-direktur";
-import { useParadiseModules } from "@/hooks/use-paradise-module";
-// plane web imports
-import { ChatUnreadBadge } from "@/plane-web/components/workspace/sidebar/chat-unread-badge";
-import { getSidebarNavigationItemIcon } from "@/plane-web/components/workspace/sidebar/helper";
-import { PersetujuanBadge, useNavPersetujuanTerlihat } from "@/plane-web/components/workspace/sidebar/sidebar-item";
-
-const HOME_ITEM = WORKSPACE_SIDEBAR_STATIC_NAVIGATION_ITEMS["home"];
-const INBOX_ITEM = WORKSPACE_SIDEBAR_STATIC_NAVIGATION_ITEMS["inbox"];
-const findDynamicItem = (key: string) => WORKSPACE_SIDEBAR_DYNAMIC_NAVIGATION_ITEMS_LINKS.find((i) => i.key === key);
-const CHAT_ITEM = findDynamicItem("chat");
-const APPROVALS_ITEM = findDynamicItem("persetujuan");
+import { useNavConfig } from "@/hooks/use-nav-config";
+import { effectiveBar, STARRED_SHEET_KEY } from "@/lib/nav-config";
 
 type TabProps = {
   label: string;
@@ -65,9 +49,11 @@ function TabContent({ label, icon, isActive, badge }: TabProps) {
 /**
  * Bilah tab bawah untuk layar sempit. Memakai isyarat yang sama dengan sidebar
  * (`isLayarSempit`, di bawah 1024px), jadi bilah ini tampil tepat saat sidebar
- * berubah jadi laci. Aturan siapa-melihat-apa tidak disalin: izin, modul yang
- * dimatikan, menu yang disembunyikan dari Direktur, dan wewenang Persetujuan
- * dibaca dari hook yang sama dengan `SidebarItemBase`.
+ * berubah jadi laci. Isinya dipilih orangnya sendiri (Edit navigation di More,
+ * disimpan per perangkat, lihat lib/nav-config); tanpa pilihan, bawaannya sama
+ * dengan bilah lama: Home, Chat, Persetujuan atau Notifikasi, Favorites.
+ * Siapa-melihat-apa dibaca dari `useNavDestinations`, aturan yang sama dengan
+ * sidebar. Slot terakhir selalu More.
  */
 export const BottomNavBar = observer(function BottomNavBar() {
   const { t } = useTranslation();
@@ -75,13 +61,16 @@ export const BottomNavBar = observer(function BottomNavBar() {
   const { workspaceSlug } = useParams();
   const [searchParams] = useSearchParams();
   const { isLayarSempit } = usePlatformOS();
-  const { allowPermissions } = useUserPermissions();
-  const { isNavKeyEnabled } = useParadiseModules();
-  const { hiddenNavKeys } = useIsDirektur(workspaceSlug?.toString());
-  const { toggleSidebar } = useAppTheme();
   const [isFavoritesOpen, setFavoritesOpen] = useState(false);
+  const [isMoreOpen, setMoreOpen] = useState(false);
   const slug = workspaceSlug?.toString() ?? "";
-  const persetujuanTerlihat = useNavPersetujuanTerlihat(slug || undefined);
+  const { config } = useNavConfig();
+  const destinations = useNavDestinations(slug);
+  const bar = effectiveBar(
+    config,
+    destinations.map((d) => d.key)
+  );
+  const moreHasUnread = useMoreHasUnread(slug, bar);
 
   if (!isLayarSempit || !slug) return null;
 
@@ -91,51 +80,53 @@ export const BottomNavBar = observer(function BottomNavBar() {
     pathname.includes(`/${slug}/chat`) && Boolean(searchParams.get("dengan") || searchParams.get("ruang"));
   if (isChatThreadOpen) return null;
 
-  const isVisible = (item: IWorkspaceSidebarNavigationItem | undefined): item is IWorkspaceSidebarNavigationItem =>
-    !!item &&
-    allowPermissions(item.access, EUserPermissionsLevel.WORKSPACE, slug) &&
-    isNavKeyEnabled(item.key) &&
-    !hiddenNavKeys.includes(item.key);
-
-  const getHref = (item: IWorkspaceSidebarNavigationItem) => joinUrlPath(slug, item.href);
-
-  // Persetujuan hanya untuk yang berwenang memutuskan; selain itu tab ini jadi Notifikasi.
-  const fourthItem = persetujuanTerlihat && isVisible(APPROVALS_ITEM) ? APPROVALS_ITEM : INBOX_ITEM;
-  const getBadge = (key: string) => {
-    if (key === "chat") return <ChatUnreadBadge workspaceSlug={slug} />;
-    if (key === "inbox") return <NotificationAppSidebarOption workspaceSlug={slug} />;
-    if (key === "persetujuan") return <PersetujuanBadge workspaceSlug={slug} />;
-    return undefined;
-  };
-
-  const items = [HOME_ITEM, CHAT_ITEM, fourthItem].filter(isVisible);
+  const moreLabel = moreHasUnread ? t("nav_menu.more_options_unread") : t("bottom_nav.more");
 
   return (
     <nav
       aria-label={t("bottom_nav.label")}
       className="flex w-full flex-shrink-0 border-t border-subtle bg-surface-1 pb-[env(safe-area-inset-bottom)]"
     >
-      {items.map((item) => {
-        const href = getHref(item);
-        const isActive = item.highlight(pathname, href);
+      {bar.map((key) => {
+        const item = destinations.find((d) => d.key === key);
+        if (!item) return null;
+        if (key === STARRED_SHEET_KEY || !item.href) {
+          return (
+            <button key={key} type="button" className={TAB_CLASS} onClick={() => setFavoritesOpen(true)}>
+              <TabContent label={item.label} icon={item.icon("size-5")} isActive={isFavoritesOpen} />
+            </button>
+          );
+        }
+        const isActive = item.isActive(pathname);
         return (
-          <Link key={item.key} href={href} aria-current={isActive ? "page" : undefined} className={TAB_CLASS}>
+          <Link key={key} href={item.href} aria-current={isActive ? "page" : undefined} className={TAB_CLASS}>
             <TabContent
-              label={t(item.labelTranslationKey)}
-              icon={getSidebarNavigationItemIcon(item.key, "size-5")}
+              label={item.label}
+              icon={item.icon("size-5")}
               isActive={isActive}
-              badge={getBadge(item.key)}
+              badge={<NavBadge itemKey={key} workspaceSlug={slug} />}
             />
           </Link>
         );
       })}
-      <button type="button" className={TAB_CLASS} onClick={() => setFavoritesOpen(true)}>
-        <TabContent label={t("favorites")} icon={<Star className="size-5" />} isActive={isFavoritesOpen} />
-      </button>
       <FavoritesSheet workspaceSlug={slug} isOpen={isFavoritesOpen} onClose={() => setFavoritesOpen(false)} />
-      <button type="button" className={TAB_CLASS} onClick={() => toggleSidebar(false)}>
-        <TabContent label={t("bottom_nav.more")} icon={<Menu className="size-5" />} isActive={false} />
+      <button
+        type="button"
+        className={TAB_CLASS}
+        aria-label={moreLabel}
+        aria-haspopup="dialog"
+        onClick={() => setMoreOpen(true)}
+      >
+        <TabContent
+          label={t("bottom_nav.more")}
+          icon={<Ellipsis className="size-5" />}
+          isActive={isMoreOpen}
+          badge={
+            moreHasUnread ? <span aria-hidden className="block size-2 rounded-full bg-danger-primary" /> : undefined
+          }
+        />
       </button>
+      <MoreMenuSheet workspaceSlug={slug} isOpen={isMoreOpen} onClose={() => setMoreOpen(false)} excludeKeys={bar} />
     </nav>
   );
 });
