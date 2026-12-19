@@ -53,12 +53,18 @@ const sameLayout = (a: readonly LayoutTile[], b: readonly LayoutTile[]) =>
   JSON.stringify(compact(a).map(({ widget, x, y, w, h, options }) => [widget, x, y, w, h, options])) ===
   JSON.stringify(compact(b).map(({ widget, x, y, w, h, options }) => [widget, x, y, w, h, options]));
 
-/**
- * Plaza Home: a greeting and your own widget board. "Edit layout" lets you drag, resize, remove
- * and add widgets; Done saves it to your account, so it follows you to any device. On a phone the
- * board folds into two columns in the same order.
- */
+/** Plaza's own Home page: a greeting above your board. */
 export function HomePage() {
+  return <HomeBoardView />;
+}
+
+/**
+ * Your widget board. "Edit layout" lets you drag, resize, remove and add widgets; Done saves it to
+ * your account, so it follows you to any device. On a phone the board folds into two columns in the
+ * same order. `embedded` is the board as Space's own home shows it: no greeting, just the edit
+ * controls above the tiles.
+ */
+export function HomeBoardView({ embedded = false }: { embedded?: boolean }) {
   const me = useMe();
   const features = useFeatures();
   const home = useHome();
@@ -121,11 +127,16 @@ export function HomePage() {
   const settingsTile = draft?.find((t) => t.id === settingsOf) ?? null;
 
   return (
-    <section className="flex flex-col gap-4" aria-labelledby="home-heading">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 id="home-heading" className="text-24 font-semibold tracking-tight">
-          {greeting(now, me.data?.name)}
-        </h1>
+    <section
+      className={cn("flex flex-col", embedded ? "gap-3" : "gap-4")}
+      {...(embedded ? { "aria-label": "Plaza widgets" } : { "aria-labelledby": "home-heading" })}
+    >
+      <header className={cn("flex flex-wrap items-center gap-3", embedded ? "justify-end" : "justify-between")}>
+        {!embedded && (
+          <h1 id="home-heading" className="text-24 font-semibold tracking-tight">
+            {greeting(now, me.data?.name)}
+          </h1>
+        )}
         {draft ? (
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" size="sm" onClick={() => setCatalog(true)}>

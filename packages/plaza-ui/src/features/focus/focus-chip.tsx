@@ -1,28 +1,16 @@
 import { Timer } from "lucide-react";
-import { useEffect, useRef } from "react";
 import { Link } from "react-router";
 import { usePlazaLocation } from "../../plaza-context";
 import { useCountdown, useHeartbeat } from "./use-focus";
-import { ambient } from "./ambient";
 import { mmss } from "../common/time";
 import { cn } from "../../lib/utils";
 
-/**
- * The running timer, visible on every page. It also fades the ambient sound out when a focus
- * block turns into a break, because this component is mounted in the shell for the whole visit.
- */
+/** The running timer, visible on every page. */
 export function FocusChip() {
   const { href } = usePlazaLocation();
   const { seconds, me } = useCountdown();
   const timer = me?.timer ?? null;
-  const phase = timer?.phase;
   useHeartbeat(timer?.phase === "focus" && timer.status === "running");
-  const previous = useRef(phase);
-
-  useEffect(() => {
-    if (previous.current === "focus" && phase === "break" && ambient.snapshot().fadeAtBreak) ambient.fadeOut();
-    previous.current = phase;
-  }, [phase]);
 
   if (!timer || seconds === null) return null;
   const label = timer.phase === "break" ? "Break" : timer.status === "paused" ? "Paused" : "Focus";

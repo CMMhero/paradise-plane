@@ -259,7 +259,6 @@ function LobbyRoom({ room, name, isAdmin, avatar, directory, onKicked, onPickRoo
       <LobbyHud
         room={room}
         count={people.length}
-        sub={you ?? ""}
         online={joined}
         muted={muted}
         seated={seat !== null}

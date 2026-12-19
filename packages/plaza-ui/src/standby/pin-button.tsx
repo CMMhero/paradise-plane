@@ -76,7 +76,7 @@ export function PinButton() {
         className="mr-auto"
         aria-pressed={pinned}
         disabled={!board || write.isPending}
-        title={pinned ? `Take ${name} off Home` : `Pin ${name} to Home`}
+        title={pinned ? `Shown on your Space home. Press to take ${name} off.` : "Shows on your Space home"}
         onClick={() => void toggle()}
       >
         {pinned ? <PinOff aria-hidden /> : <Pin aria-hidden />}

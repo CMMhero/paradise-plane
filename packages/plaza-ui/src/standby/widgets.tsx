@@ -1,8 +1,6 @@
 import {
   WIDGETS,
   type AnnouncementsData,
-  type KanbanData,
-  type KanbanGroup,
   type StatsData,
   type Surface,
   type BrandData,
@@ -16,8 +14,8 @@ import {
 } from "@plaza/contracts";
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { z } from "zod";
-import { usePlazaLocation } from "../plaza-context";
 import { clockText, localDate, pad2 } from "./lib";
+import { Kanban } from "./kanban";
 import { RadioWidget } from "./radio-widget";
 
 type Def<K extends WidgetKey> = (typeof WIDGETS)[K];
@@ -357,58 +355,6 @@ function Kpi({
   );
 }
 
-const COLUMN_NAME: Record<KanbanGroup, string> = {
-  backlog: "Backlog",
-  unstarted: "To do",
-  started: "In progress",
-  completed: "Done this week",
-};
-
-/** Read only: a card opens the item in Space. The columns scroll sideways when they don't fit. */
-function Kanban({ data }: { data: KanbanData }) {
-  const { workspaceSlug, mode } = usePlazaLocation();
-  const href = (ref: string) => (mode === "app" && workspaceSlug ? `/${workspaceSlug}/browse/${ref}/` : null);
-  return (
-    <div className="sb-tile sb-kanban">
-      <div className="cols">
-        {data.columns.map((column) => (
-          <section key={column.group} aria-label={COLUMN_NAME[column.group]}>
-            <span className="sb-lbl">
-              {COLUMN_NAME[column.group]} · {column.total}
-            </span>
-            <ul>
-              {column.items.map((item) => {
-                const link = href(item.ref);
-                const body = (
-                  <>
-                    {item.priority && <i style={{ background: PRIORITY_COLOR[item.priority] }} />}
-                    <span>{item.name}</span>
-                    <em>{item.ref}</em>
-                  </>
-                );
-                return (
-                  <li key={item.ref}>
-                    {link ? (
-                      <a href={link} target="_top">
-                        {body}
-                      </a>
-                    ) : (
-                      <div>{body}</div>
-                    )}
-                  </li>
-                );
-              })}
-              {column.total > column.items.length && (
-                <li className="sb-more">+{column.total - column.items.length} more in Space</li>
-              )}
-            </ul>
-          </section>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 /** One renderer per feed or screen widget. A new one fails to compile until it has a renderer. */
 export const RENDERERS: { [K in LiveWidgetKey]: (props: RendererProps<K>) => ReactNode } = {
   clock: Clock,
@@ -422,7 +368,7 @@ export const RENDERERS: { [K in LiveWidgetKey]: (props: RendererProps<K>) => Rea
   radio: ({ data, w, h, surface }) => <RadioWidget data={data} w={w} h={h} playable={surface === "home"} />,
   stats: ({ data, w }) => <Stats data={data} w={w} />,
   kpi: ({ data, options, w, h }) => <Kpi data={data} options={options} w={w} h={h} />,
-  kanban: ({ data }) => <Kanban data={data} />,
+  kanban: ({ data, surface }) => <Kanban data={data} movable={surface === "home"} />,
 };
 
 export function TileMessage({ widget, children }: { widget: WidgetKey; children: ReactNode }) {

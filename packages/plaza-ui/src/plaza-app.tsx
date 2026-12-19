@@ -77,8 +77,7 @@ function Moved({ to }: { to: string }) {
 
 /**
  * The page frame inside the host's own layout: Pin to Home for the page on screen, the running focus timer, the radio chip while
- * music plays, the notification bell and the Standby button above the page, and toasts for newly earned badges. The timer chip stays
- * mounted on every Plaza page, so it also fades ambient sound out at a break.
+ * music plays, the notification bell and the Standby button above the page, and toasts for newly earned badges.
  */
 function PlazaFrame() {
   const features = useFeatures();

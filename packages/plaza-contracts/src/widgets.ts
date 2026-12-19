@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { PlazaFeature } from "./features.ts";
 import { DEFAULT_STATION, LyricLine, LyricsStatus, RadioOffReason, StationId } from "./radio.ts";
-import { IssuePriority } from "./space-api.ts";
+import { IssuePriority, MoveStateGroup, SpaceIssueState, SpaceStateConflict } from "./space-api.ts";
 
 /**
  * Widgets: the one registry behind every widget board. Plaza Home and the Standby display draw
@@ -146,6 +146,8 @@ export const KanbanData = z.object({
       total: z.int().nonnegative(),
       items: z.array(
         z.object({
+          /** Space's item id, which a move needs. Null for finished items: they come from the XP ledger and can't be moved. */
+          id: z.string().nullable().default(null),
           ref: z.string(),
           name: z.string(),
           priority: IssuePriority.nullable(),
@@ -157,6 +159,34 @@ export const KanbanData = z.object({
   ),
 });
 export type KanbanData = z.infer<typeof KanbanData>;
+
+/**
+ * `POST /api/boards/kanban/move`: move one of your items to another state group. Idempotent: asking
+ * for the group the item is already in answers 200 with the same body.
+ */
+export const KanbanMoveRequest = z.object({
+  issue_id: z.string().min(1).max(64),
+  state_group: MoveStateGroup,
+});
+export type KanbanMoveRequest = z.infer<typeof KanbanMoveRequest>;
+
+/** The 200 body: what Space answered. */
+export const KanbanMoveResult = SpaceIssueState;
+export type KanbanMoveResult = SpaceIssueState;
+
+/** The `{ error }` of a refused move, with its status: 400, 403, 404, 409, 429 or 502. */
+export const KanbanMoveError = z.object({
+  error: z.enum([
+    "invalid_request",
+    "forbidden",
+    "not_found",
+    ...SpaceStateConflict.options,
+    "conflict",
+    "rate_limited",
+    "space_unavailable",
+  ]),
+});
+export type KanbanMoveError = z.infer<typeof KanbanMoveError>;
 
 export const FEEDS = {
   brand: BrandData,
@@ -342,8 +372,9 @@ export const WIDGETS = {
   },
   kanban: {
     name: "Kanban",
-    description: "Your Space items in columns by state. Read only; open a card to work on it in Space.",
-    sizes: ["4x2", "4x3", "4x4", "3x2", "2x2"],
+    description:
+      "Your Space items in columns by state. Drag a card, or use its menu, to move it; open it to work on it in Space.",
+    sizes: ["4x2", "4x3", "4x4", "3x2", "3x3", "3x4", "2x2", "2x3", "2x4"],
     defaultSize: "4x2",
     options: noOptions,
     source: { kind: "server", feed: "kanban" },

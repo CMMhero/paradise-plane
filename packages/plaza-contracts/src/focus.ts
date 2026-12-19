@@ -64,7 +64,7 @@ export type UnconfirmedBlock = z.infer<typeof UnconfirmedBlock>;
 
 /** `GET /api/focus/me` */
 export const FocusMe = z.object({
-  /** Whose timer this is. Hosts use it to scope per-person settings such as saved sound volumes. */
+  /** Whose timer this is. Hosts use it to scope per-person client settings. */
   sub: z.string(),
   timer: FocusTimer.nullable(),
   settings: FocusSettings,

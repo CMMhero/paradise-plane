@@ -1,6 +1,5 @@
 import { Button } from "../../components/ui/button";
 import { SettingsCard } from "./settings-card";
-import { SoundMixer } from "./sound-mixer";
 import { TimerCard } from "./timer-card";
 import { TodayCard } from "./today-card";
 import { useOpenItems } from "../common/use-open-items";
@@ -35,7 +34,6 @@ export function FocusPage() {
             <TimerCard me={me} seconds={seconds} items={items.data} />
             <div className="flex flex-col gap-4">
               <TodayCard today={me.today} />
-              <SoundMixer sub={me.sub} />
               <SettingsCard key={`${me.settings.focus_min}-${me.settings.break_min}`} settings={me.settings} />
             </div>
           </div>

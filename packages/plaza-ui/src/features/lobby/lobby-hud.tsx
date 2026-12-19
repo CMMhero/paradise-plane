@@ -6,14 +6,13 @@ import {
   type LobbyInteraction,
   type LobbyRoomDef,
 } from "@plaza/contracts";
-import { Smile, Volume2, VolumeX, X } from "lucide-react";
+import { Smile, X } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import { Button } from "../../components/ui/button";
 import { usePlazaLocation } from "../../plaza-context";
 import { mmss } from "../common/time";
 import { useNow } from "../common/use-now";
-import { ambient, useAmbient } from "../focus/ambient";
 
 const EMOTE_LABEL: Record<LobbyEmote, string> = {
   wave: "Wave",
@@ -45,31 +44,9 @@ function RoomClock() {
   );
 }
 
-/** Ambient sound from the focus feature, for quiet rooms. */
-function SoundToggle({ sub }: { sub: string }) {
-  const sound = useAmbient();
-  if (sound.unsupported) return null;
-  return (
-    <Button
-      variant="secondary"
-      size="icon"
-      className="rounded-full shadow-overlay-100"
-      aria-pressed={sound.playing}
-      aria-label={sound.playing ? "Stop room sound" : "Play room sound"}
-      onClick={() => {
-        ambient.use(sub);
-        ambient.toggle();
-      }}
-    >
-      {sound.playing ? <Volume2 aria-hidden /> : <VolumeX aria-hidden />}
-    </Button>
-  );
-}
-
 export type HudProps = {
   room: LobbyRoomDef;
   count: number;
-  sub: string;
   /** Socket open and you are in the room. */
   online: boolean;
   muted: boolean;
@@ -110,11 +87,6 @@ export function LobbyHud(props: HudProps) {
             </span>
           )}
           {room.pomodoro && <RoomClock />}
-          {room.pomodoro && (
-            <span className="pointer-events-auto">
-              <SoundToggle sub={props.sub} />
-            </span>
-          )}
         </div>
       </div>
 
