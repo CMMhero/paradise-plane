@@ -30,10 +30,10 @@ export function PersonCard({ sub, name, person, at, canInteract, onInteract, onM
     <div
       role="dialog"
       aria-label={name}
-      className="absolute z-10 flex flex-col gap-2 rounded-xl bg-surface-1 p-2 shadow-overlay-100"
+      className="absolute z-20 flex flex-col gap-2 rounded-xl bg-surface-1 p-2 shadow-overlay-100"
       style={{
         left: `clamp(8px, ${at.x - 112}px, calc(100% - 232px))`,
-        top: `clamp(8px, ${at.y - 160}px, calc(100% - 168px))`,
+        top: `clamp(8px, ${at.y - 160}px, calc(100% - 184px))`,
         width: 224,
       }}
     >
@@ -47,12 +47,12 @@ export function PersonCard({ sub, name, person, at, canInteract, onInteract, onM
             </span>
           )}
         </span>
-        <Button variant="ghost" size="icon-sm" aria-label="Close" onClick={onClose}>
+        <Button variant="ghost" size="icon" className="size-11" aria-label="Close" onClick={onClose}>
           <X aria-hidden />
         </Button>
       </div>
       {onMessagePerson && (
-        <Button className="h-10 gap-2" onClick={() => onMessagePerson(sub)}>
+        <Button className="h-11 gap-2" onClick={() => onMessagePerson(sub)}>
           <MessageSquare className="size-4" aria-hidden />
           Message
         </Button>

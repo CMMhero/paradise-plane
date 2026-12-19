@@ -67,7 +67,7 @@ export function MessagesPanel({ chat, online, you, openWith, onOpen, blocked }: 
           <Button
             variant="ghost"
             size="icon"
-            className="size-10"
+            className="size-11"
             aria-label="All messages"
             onClick={() => onOpen(null)}
           >

@@ -74,6 +74,7 @@ export function PresenceList({ online, you, room, division, canModerate, onGo }:
                   <Button
                     variant="outline"
                     size="sm"
+                    className="h-11"
                     aria-label={`Message ${person.name}`}
                     onClick={() => onMessagePerson(person.sub)}
                   >

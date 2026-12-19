@@ -55,7 +55,7 @@ export function MessageToast({
       <button
         type="button"
         onClick={onOpen}
-        className="flex min-h-10 min-w-0 flex-1 items-start gap-2 rounded-xl p-1.5 text-left outline-none hover:bg-layer-1 focus-visible:ring-3 focus-visible:ring-accent-strong/50"
+        className="flex min-h-11 min-w-0 flex-1 items-start gap-2 rounded-xl p-1.5 text-left outline-none hover:bg-layer-1 focus-visible:ring-3 focus-visible:ring-accent-strong/50"
       >
         <PersonFace name={message.name} avatarUrl={message.avatarUrl} online={online} size={32} />
         <span className="min-w-0 flex-1">
@@ -67,7 +67,7 @@ export function MessageToast({
         type="button"
         onClick={onDismiss}
         aria-label="Dismiss"
-        className="grid size-10 shrink-0 place-items-center rounded-full text-secondary outline-none hover:bg-layer-1 focus-visible:ring-3 focus-visible:ring-accent-strong/50"
+        className="grid size-11 shrink-0 place-items-center rounded-full text-secondary outline-none hover:bg-layer-1 focus-visible:ring-3 focus-visible:ring-accent-strong/50"
       >
         <X className="size-4" aria-hidden />
       </button>

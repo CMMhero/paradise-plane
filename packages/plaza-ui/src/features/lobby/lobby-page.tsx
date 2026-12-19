@@ -5,6 +5,7 @@ import {
   LayoutGrid,
   Maximize2,
   MessageCircle,
+  MessageSquare,
   Minimize2,
   Shirt,
   Smile,
@@ -22,6 +23,7 @@ import {
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
 import { useMe } from "../../hooks/use-me";
+import { unreadOf, useHostChat } from "../../host-chat";
 import { cn } from "../../lib/utils";
 import { clockText } from "../common/time";
 import { useNow } from "../common/use-now";
@@ -29,16 +31,21 @@ import { useFocus, useStartFocus } from "../focus/use-focus";
 import { appForPath, LobbyAppPanel, lobbyApp, useLobbyApps, type LobbyAppId } from "./apps";
 import { AvatarCustomiser } from "./avatar-customiser";
 import { ChatBox } from "./chat-box";
+import { MessageToast, useMessageToast } from "./dm/dm-toast";
+import { messagesFromUrl } from "./dm/inbox";
+import { MessagesPanel } from "./dm/messages-panel";
+import { PersonCard } from "./dm/person-card";
 import { EmotePicker } from "./emote-picker";
 import { readFavourites, saveFavourites } from "./emotes";
 import { Joystick } from "./joystick";
 import { createControls, doorNear, LobbyCanvas, sitOrStand, type Spot } from "./lobby-canvas";
 import { LobbyHud } from "./lobby-hud";
+import { LobbyMessagingProvider } from "./lobby-messaging";
 import type { SessionEvent, SessionView } from "./lobby-session";
 import { ModerationPanel } from "./moderation";
 import { PresenceList } from "./presence-list";
 import { RoomPicker } from "./room-picker";
-import { boundShortcut, meaningOf, shortcut, SHORTCUTS, withKey, type ShortcutId } from "./shortcuts";
+import { bindShortcut, boundShortcut, meaningOf, shortcut, SHORTCUTS, withKey, type ShortcutId } from "./shortcuts";
 import { lobbySession, useHoldLobby, useLobbyEvents, useLobbyView, useReadingChat } from "./use-lobby-session";
 import { useFullscreen } from "./use-fullscreen";
 import { useStageLayout } from "./use-stage-layout";
@@ -73,6 +80,7 @@ export type Panel =
   | { kind: "people" }
   | { kind: "rooms" }
   | { kind: "look" }
+  | { kind: "messages"; with: string | null }
   | { kind: "app"; app: LobbyAppId; path?: string };
 
 const PANEL_TITLE: Record<Exclude<Panel["kind"], "app">, string> = {
@@ -80,6 +88,7 @@ const PANEL_TITLE: Record<Exclude<Panel["kind"], "app">, string> = {
   people: "People",
   rooms: "Rooms",
   look: "Look and settings",
+  messages: "Messages",
 };
 
 const samePanel = (a: Panel | null, b: Panel) =>
@@ -243,7 +252,9 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
   const layout = useStageLayout(stageRef);
   const fullscreen = useFullscreen(view.you);
   const [controls] = useState(createControls);
-  const [panel, setPanel] = useState<Panel | null>(() => (initialApp ? { kind: "app", app: initialApp } : null));
+  const [panel, setPanel] = useState<Panel | null>(() =>
+    initialApp ? { kind: "app", app: initialApp } : messagesFromUrl() ? { kind: "messages", with: null } : null,
+  );
   const [docked, setDocked] = useState(false);
   const [picker, setPicker] = useState(false);
   const [appsOpen, setAppsOpen] = useState(false);
@@ -259,6 +270,23 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
   const startFocus = useStartFocus();
   const apps = useLobbyApps();
   const hints = !layout.coarse;
+  // Direct messages are the host's (Space's Chat); without a host chat none of this shows.
+  const chat = useHostChat();
+  const openWith = panel?.kind === "messages" ? panel.with : null;
+  const messageToast = useMessageToast(chat, openWith);
+  const messagePerson = chat
+    ? (sub: string) => {
+        setInteractWith(null);
+        messageToast.dismiss();
+        setPanel({ kind: "messages", with: sub });
+      }
+    : null;
+  useEffect(() => {
+    if (!chat) return;
+    return bindShortcut("messages", () =>
+      setPanel((current) => (current?.kind === "messages" ? null : { kind: "messages", with: null })),
+    );
+  }, [chat !== null]);
 
   // Wide screens open with the chat docked beside the room.
   useEffect(() => {
@@ -437,6 +465,17 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
             <SettingsSwitch view={view} />
           </div>
         ) : null;
+      case "messages":
+        return chat ? (
+          <MessagesPanel
+            chat={chat}
+            online={onlineList}
+            you={view.you}
+            openWith={current.with}
+            onOpen={(sub) => setPanel({ kind: "messages", with: sub })}
+            blocked={muted ? `You're muted in the lobby until ${clockText(new Date(view.mutedUntil!))}.` : null}
+          />
+        ) : null;
       case "app":
         return null;
     }
@@ -472,8 +511,8 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
         <div
           className={cn(
             "min-h-0 flex-1",
-            layout.short ? "p-2" : "p-4",
-            panel.kind === "chat" ? "flex flex-col" : "overflow-y-auto",
+            panel.kind === "messages" ? "flex flex-col" : layout.short ? "p-2" : "p-4",
+            panel.kind === "chat" || panel.kind === "messages" ? "flex flex-col" : "overflow-y-auto",
           )}
         >
           {panelBody(panel)}
@@ -484,242 +523,283 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
   const wide = panel?.kind === "app";
 
   return (
-    <div
-      ref={stageRef}
-      data-fullscreen={fullscreen.on || undefined}
-      className={cn(
-        "relative isolate overflow-hidden bg-[#1c1f26] text-primary",
-        fullscreen.on ? "fixed inset-0 z-40 h-dvh w-screen" : "rounded-xl",
-      )}
-      style={fullscreen.on ? undefined : { height: layout.fillHeight }}
-    >
-      <LobbyCanvas
-        room={room}
-        stateRef={session.state}
-        controls={controls}
-        counts={counts}
-        onWalk={(intent, dt) => session.walk(intent, dt)}
-        onSit={(seatId) => publish({ kind: "sit", seat: seatId })}
-        onDoor={(door) => session.enterDoor(door.id)}
-        onSpot={setSpot}
-        onPersonTap={(sub, at) => {
-          const person = session.state.current.people.get(sub)?.person;
-          if (person) setInteractWith({ sub, name: person.name, at });
-        }}
-      />
-
-      <LobbyHud
-        room={room}
-        count={view.people.length}
-        online={joined}
-        muted={muted}
-        seated={seat !== null}
-        nearSeat={spot.nearSeat}
-        door={spot.door}
-        area={spot.area}
-        link={view.link}
-        hints={hints}
-        bottom={BAR_SPACE}
-        clearJoystick={layout.coarse}
-        toast={toast ?? (statusText || null)}
-        focusOffer={
-          seat?.kind === "desk" && focus.data && !timerRunning
-            ? { pending: startFocus.isPending, onStart: () => startFocus.mutate(null) }
-            : null
-        }
-        todayBlocks={focus.data?.today.blocks ?? null}
-        interactWith={interactWith}
-        onCloseInteract={() => setInteractWith(null)}
-        onInteract={(action) => {
-          if (interactWith) publish({ kind: "interact", to: interactWith.sub, action });
-          setInteractWith(null);
-        }}
-        onSitOrStand={interact}
-        onOpenLink={openPath}
-      />
-
-      {layout.coarse && <Joystick joy={controls.joy} bottom={BAR_SPACE} />}
-
-      {view.phase === "full" && (
-        <div className="absolute inset-0 z-10 grid place-items-center bg-surface-1/90 p-6 text-center" role="status">
-          <div className="flex flex-col items-center gap-3">
-            <p className="text-16 font-semibold">{room.name} is full right now.</p>
-            <Button className="h-11" onClick={() => session.pickRoom(otherRoom)}>
-              Go to the {roomById(otherRoom).name}
-            </Button>
-          </div>
-        </div>
-      )}
-
-      {/* Walking through a door: the room fades out until the next one arrives. */}
+    <LobbyMessagingProvider value={{ onMessagePerson: messagePerson }}>
       <div
-        aria-hidden
+        ref={stageRef}
+        data-fullscreen={fullscreen.on || undefined}
         className={cn(
-          "pointer-events-none absolute inset-0 z-10 bg-[#1c1f26] transition-opacity duration-200 motion-reduce:transition-none",
-          view.travelling ? "opacity-100" : "opacity-0",
+          "relative isolate overflow-hidden bg-[#1c1f26] text-primary",
+          fullscreen.on ? "fixed inset-0 z-40 h-dvh w-screen" : "rounded-xl",
         )}
-      />
-
-      {panelView &&
-        (layout.side ? (
-          <aside
-            aria-label={panelLabel}
-            className={cn(
-              "absolute top-2 right-2 z-20 flex flex-col overflow-hidden rounded-2xl bg-surface-1 shadow-overlay-200",
-              wide ? "w-[min(30rem,48%)]" : "w-[min(22rem,42%)]",
-            )}
-            style={{ bottom: BAR_SPACE }}
-          >
-            {panelView}
-          </aside>
-        ) : (
-          // A sheet over the room, above the action bar, so the other panels stay one tap away.
-          <div
-            role="dialog"
-            aria-modal="false"
-            aria-label={panelLabel}
-            className={cn(
-              "absolute inset-x-2 z-20 flex flex-col overflow-hidden rounded-2xl bg-surface-1 shadow-overlay-200",
-              wide || layout.short || panel?.kind === "look" ? "top-2" : "max-h-[70%] min-h-[45%]",
-            )}
-            style={{ bottom: BAR_SPACE }}
-          >
-            {panelView}
-          </div>
-        ))}
-
-      {picker && (
-        <div className="absolute left-1/2 z-20 -translate-x-1/2" style={{ bottom: BAR_SPACE }}>
-          <EmotePicker
-            favourites={favourites}
-            disabled={disabled}
-            keyboard={!layout.coarse}
-            onPlay={(emote) => {
-              playEmote(emote);
-              setPicker(false);
-              focusRoom();
-            }}
-            onFavourites={(next) => {
-              setFavourites(next);
-              saveFavourites(next);
-            }}
-            onClose={() => {
-              setPicker(false);
-              focusRoom();
-            }}
-          />
-        </div>
-      )}
-
-      {help && <ShortcutSheet onClose={() => setHelp(false)} />}
-
-      <div
-        className="@container pointer-events-none absolute inset-x-0 bottom-0 z-20 flex justify-center px-2"
-        style={{ paddingBottom: "max(0.5rem, env(safe-area-inset-bottom))" }}
+        style={fullscreen.on ? undefined : { height: layout.fillHeight }}
       >
-        <nav
-          aria-label="Lobby actions"
-          className="pointer-events-auto flex max-w-full items-center gap-1 overflow-x-auto rounded-full bg-surface-1/90 px-1.5 py-1 shadow-overlay-200"
-        >
-          <BarButton
-            label="Chat"
-            icon={MessageCircle}
-            keyId="chat"
-            hints={hints}
-            active={panel?.kind === "chat"}
-            badge={panel?.kind === "chat" ? 0 : view.unread}
-            aria-haspopup="dialog"
-            onClick={() => (panel?.kind === "chat" ? close() : openChat())}
+        <LobbyCanvas
+          room={room}
+          stateRef={session.state}
+          controls={controls}
+          counts={counts}
+          onWalk={(intent, dt) => session.walk(intent, dt)}
+          onSit={(seatId) => publish({ kind: "sit", seat: seatId })}
+          onDoor={(door) => session.enterDoor(door.id)}
+          onSpot={setSpot}
+          onPersonTap={(sub, at) => {
+            const person = session.state.current.people.get(sub)?.person;
+            if (person) setInteractWith({ sub, name: person.name, at });
+          }}
+        />
+
+        <LobbyHud
+          room={room}
+          count={view.people.length}
+          online={joined}
+          muted={muted}
+          seated={seat !== null}
+          nearSeat={spot.nearSeat}
+          door={spot.door}
+          area={spot.area}
+          link={view.link}
+          hints={hints}
+          bottom={BAR_SPACE}
+          clearJoystick={layout.coarse}
+          toast={toast ?? (statusText || null)}
+          focusOffer={
+            seat?.kind === "desk" && focus.data && !timerRunning
+              ? { pending: startFocus.isPending, onStart: () => startFocus.mutate(null) }
+              : null
+          }
+          todayBlocks={focus.data?.today.blocks ?? null}
+          interactWith={null}
+          onCloseInteract={() => setInteractWith(null)}
+          onInteract={(action) => {
+            if (interactWith) publish({ kind: "interact", to: interactWith.sub, action });
+            setInteractWith(null);
+          }}
+          onSitOrStand={interact}
+          onOpenLink={openPath}
+        />
+
+        {interactWith && (
+          <PersonCard
+            sub={interactWith.sub}
+            name={interactWith.name}
+            person={onlineList.find((person) => person.sub === interactWith.sub) ?? null}
+            at={interactWith.at}
+            canInteract={!disabled}
+            onInteract={(action) => {
+              publish({ kind: "interact", to: interactWith.sub, action });
+              setInteractWith(null);
+            }}
+            onMessagePerson={messagePerson ?? undefined}
+            onClose={() => setInteractWith(null)}
           />
-          <BarButton
-            label="Emote"
-            icon={Smile}
-            keyId="emotes"
-            hints={hints}
-            active={picker}
-            aria-haspopup="dialog"
-            onClick={() => setPicker(!picker)}
+        )}
+        {/* On a phone the Messages sheet already lists it, and the toast would cover the sheet's header. */}
+        {messageToast.toast && !(panel?.kind === "messages" && !layout.side) && (
+          <MessageToast
+            message={messageToast.toast}
+            online={onlineList.find((person) => person.sub === messageToast.toast?.sub) ?? null}
+            onOpen={() => messagePerson?.(messageToast.toast!.sub)}
+            onDismiss={messageToast.dismiss}
           />
-          <BarButton
-            label="Rooms"
-            icon={DoorOpen}
-            keyId="rooms"
-            hints={hints}
-            active={panel?.kind === "rooms"}
-            aria-haspopup="dialog"
-            onClick={() => toggle({ kind: "rooms" })}
-          />
-          <BarButton
-            label="People"
-            icon={UsersRound}
-            keyId="people"
-            hints={hints}
-            active={panel?.kind === "people"}
-            aria-haspopup="dialog"
-            onClick={() => toggle({ kind: "people" })}
-          />
-          {apps.length > 0 && (
-            <DropdownMenu open={appsOpen} onOpenChange={setAppsOpen}>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  variant={panel?.kind === "app" ? "secondary" : "ghost"}
-                  className="relative size-11 shrink-0 rounded-full p-0 max-sm:size-11 @3xl:w-auto @3xl:px-3"
-                  aria-label="Apps"
-                  aria-keyshortcuts="Shift+A"
-                  title={hints ? withKey("Apps", "apps") : "Apps"}
-                >
-                  <LayoutGrid className="size-5" aria-hidden />
-                  <span className="hidden text-13 @3xl:inline">Apps</span>
-                  <KeyHint id="apps" show={hints} />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent side="top" align="center" className="min-w-48">
-                <DropdownMenuLabel>Open in the lobby</DropdownMenuLabel>
-                {apps.map((app) => (
-                  <DropdownMenuItem
-                    key={app.id}
-                    className="min-h-11"
-                    onSelect={() => setPanel({ kind: "app", app: app.id })}
-                  >
-                    <app.icon aria-hidden />
-                    {app.label}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
+        )}
+
+        {layout.coarse && <Joystick joy={controls.joy} bottom={BAR_SPACE} />}
+
+        {view.phase === "full" && (
+          <div className="absolute inset-0 z-10 grid place-items-center bg-surface-1/90 p-6 text-center" role="status">
+            <div className="flex flex-col items-center gap-3">
+              <p className="text-16 font-semibold">{room.name} is full right now.</p>
+              <Button className="h-11" onClick={() => session.pickRoom(otherRoom)}>
+                Go to the {roomById(otherRoom).name}
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {/* Walking through a door: the room fades out until the next one arrives. */}
+        <div
+          aria-hidden
+          className={cn(
+            "pointer-events-none absolute inset-0 z-10 bg-[#1c1f26] transition-opacity duration-200 motion-reduce:transition-none",
+            view.travelling ? "opacity-100" : "opacity-0",
           )}
-          <BarButton
-            label="Look"
-            icon={Shirt}
-            keyId="look"
-            hints={hints}
-            active={panel?.kind === "look"}
-            aria-haspopup="dialog"
-            onClick={() => toggle({ kind: "look" })}
-          />
-          <span className="mx-0.5 h-6 w-px shrink-0 bg-border-subtle" aria-hidden />
-          {hints && (
-            <BarButton
-              label="Keyboard shortcuts"
-              icon={Keyboard}
-              keyId="help"
-              hints={hints}
-              active={help}
-              aria-haspopup="dialog"
-              onClick={() => setHelp(!help)}
+        />
+
+        {panelView &&
+          (layout.side ? (
+            <aside
+              aria-label={panelLabel}
+              className={cn(
+                "absolute top-2 right-2 z-20 flex flex-col overflow-hidden rounded-2xl bg-surface-1 shadow-overlay-200",
+                wide ? "w-[min(30rem,48%)]" : "w-[min(22rem,42%)]",
+              )}
+              style={{ bottom: BAR_SPACE }}
+            >
+              {panelView}
+            </aside>
+          ) : (
+            // A sheet over the room, above the action bar, so the other panels stay one tap away.
+            <div
+              role="dialog"
+              aria-modal="false"
+              aria-label={panelLabel}
+              className={cn(
+                "absolute inset-x-2 z-20 flex flex-col overflow-hidden rounded-2xl bg-surface-1 shadow-overlay-200",
+                wide || layout.short || panel?.kind === "look" || panel?.kind === "messages"
+                  ? "top-2"
+                  : "max-h-[70%] min-h-[45%]",
+              )}
+              style={{ bottom: BAR_SPACE }}
+            >
+              {panelView}
+            </div>
+          ))}
+
+        {picker && (
+          <div className="absolute left-1/2 z-20 -translate-x-1/2" style={{ bottom: BAR_SPACE }}>
+            <EmotePicker
+              favourites={favourites}
+              disabled={disabled}
+              keyboard={!layout.coarse}
+              onPlay={(emote) => {
+                playEmote(emote);
+                setPicker(false);
+                focusRoom();
+              }}
+              onFavourites={(next) => {
+                setFavourites(next);
+                saveFavourites(next);
+              }}
+              onClose={() => {
+                setPicker(false);
+                focusRoom();
+              }}
             />
-          )}
-          <BarButton
-            label={fullscreen.on ? "Exit full screen" : "Full screen"}
-            icon={fullscreen.on ? Minimize2 : Maximize2}
-            keyId="fullscreen"
-            hints={hints}
-            active={fullscreen.on}
-            onClick={fullscreen.toggle}
-          />
-        </nav>
+          </div>
+        )}
+
+        {help && <ShortcutSheet onClose={() => setHelp(false)} />}
+
+        <div
+          className="@container pointer-events-none absolute inset-x-0 bottom-0 z-20 flex justify-center px-2"
+          style={{ paddingBottom: "max(0.5rem, env(safe-area-inset-bottom))" }}
+        >
+          <nav
+            aria-label="Lobby actions"
+            className="pointer-events-auto flex max-w-full items-center gap-1 overflow-x-auto rounded-full bg-surface-1/90 px-1.5 py-1 shadow-overlay-200"
+          >
+            <BarButton
+              label="Chat"
+              icon={MessageCircle}
+              keyId="chat"
+              hints={hints}
+              active={panel?.kind === "chat"}
+              badge={panel?.kind === "chat" ? 0 : view.unread}
+              aria-haspopup="dialog"
+              onClick={() => (panel?.kind === "chat" ? close() : openChat())}
+            />
+            {chat && (
+              <BarButton
+                label="Messages"
+                icon={MessageSquare}
+                keyId="messages"
+                hints={hints}
+                active={panel?.kind === "messages"}
+                badge={unreadOf(chat)}
+                aria-haspopup="dialog"
+                onClick={() => toggle({ kind: "messages", with: null })}
+              />
+            )}
+            <BarButton
+              label="Emote"
+              icon={Smile}
+              keyId="emotes"
+              hints={hints}
+              active={picker}
+              aria-haspopup="dialog"
+              onClick={() => setPicker(!picker)}
+            />
+            <BarButton
+              label="Rooms"
+              icon={DoorOpen}
+              keyId="rooms"
+              hints={hints}
+              active={panel?.kind === "rooms"}
+              aria-haspopup="dialog"
+              onClick={() => toggle({ kind: "rooms" })}
+            />
+            <BarButton
+              label="People"
+              icon={UsersRound}
+              keyId="people"
+              hints={hints}
+              active={panel?.kind === "people"}
+              aria-haspopup="dialog"
+              onClick={() => toggle({ kind: "people" })}
+            />
+            {apps.length > 0 && (
+              <DropdownMenu open={appsOpen} onOpenChange={setAppsOpen}>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant={panel?.kind === "app" ? "secondary" : "ghost"}
+                    className="relative size-11 shrink-0 rounded-full p-0 max-sm:size-11 @3xl:w-auto @3xl:px-3"
+                    aria-label="Apps"
+                    aria-keyshortcuts="Shift+A"
+                    title={hints ? withKey("Apps", "apps") : "Apps"}
+                  >
+                    <LayoutGrid className="size-5" aria-hidden />
+                    <span className="hidden text-13 @3xl:inline">Apps</span>
+                    <KeyHint id="apps" show={hints} />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent side="top" align="center" className="min-w-48">
+                  <DropdownMenuLabel>Open in the lobby</DropdownMenuLabel>
+                  {apps.map((app) => (
+                    <DropdownMenuItem
+                      key={app.id}
+                      className="min-h-11"
+                      onSelect={() => setPanel({ kind: "app", app: app.id })}
+                    >
+                      <app.icon aria-hidden />
+                      {app.label}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+            <BarButton
+              label="Look"
+              icon={Shirt}
+              keyId="look"
+              hints={hints}
+              active={panel?.kind === "look"}
+              aria-haspopup="dialog"
+              onClick={() => toggle({ kind: "look" })}
+            />
+            <span className="mx-0.5 h-6 w-px shrink-0 bg-border-subtle" aria-hidden />
+            {hints && (
+              <BarButton
+                label="Keyboard shortcuts"
+                icon={Keyboard}
+                keyId="help"
+                hints={hints}
+                active={help}
+                aria-haspopup="dialog"
+                onClick={() => setHelp(!help)}
+              />
+            )}
+            <BarButton
+              label={fullscreen.on ? "Exit full screen" : "Full screen"}
+              icon={fullscreen.on ? Minimize2 : Maximize2}
+              keyId="fullscreen"
+              hints={hints}
+              active={fullscreen.on}
+              onClick={fullscreen.toggle}
+            />
+          </nav>
+        </div>
       </div>
-    </div>
+    </LobbyMessagingProvider>
   );
 }
 
