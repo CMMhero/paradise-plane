@@ -8,6 +8,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Lock, Pin, PinOff } from "lucide-react";
 import { Button } from "../ui/button";
+import { Card, Section } from "../ui/card";
 import { cn } from "../../lib/utils";
 import { ACHIEVEMENTS_KEY, fetchAchievements, putPinned, TIER_LABEL } from "../../lib/streaks-api";
 import { earnedOn, groupAchievements, togglePin } from "./badge-groups";
@@ -16,7 +17,7 @@ const percent = (share: number) => (share < 0.01 && share > 0 ? "<1%" : `${Math.
 
 export function BadgeChip({ badge }: { badge: PinnedBadge }) {
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full border bg-surface-1 px-2.5 py-1 text-14 font-medium">
+    <span className="inline-flex items-center gap-1.5 rounded-full border bg-surface-1 px-2.5 py-1 text-13 font-medium">
       <span aria-hidden>{badge.emoji}</span>
       {badge.name}
       <span className="text-12 text-secondary">{TIER_LABEL(badge.tier)}</span>
@@ -42,11 +43,11 @@ function AchievementCard({
   const locked = held.length === 0;
   const progress = next ? Math.min(1, achievement.value / next.threshold) : 1;
   return (
-    <li className="flex flex-col gap-3 rounded-xl border bg-layer-1 p-4">
+    <li className="flex flex-col gap-3 rounded-lg border bg-surface-1 p-3">
       <div className="flex items-start gap-3">
         <span
           className={cn(
-            "grid size-11 shrink-0 place-items-center rounded-xl text-24",
+            "grid size-10 shrink-0 place-items-center rounded-xl text-20",
             locked ? "bg-layer-2 grayscale" : "bg-accent-primary/10",
           )}
           aria-hidden
@@ -54,11 +55,11 @@ function AchievementCard({
           {achievement.emoji}
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <h3 className="flex items-center gap-1.5 font-semibold">
+          <h3 className="flex items-center gap-1.5 text-14 font-semibold">
             {achievement.name}
             {locked && <Lock className="size-3.5 text-secondary" aria-label="Locked" />}
           </h3>
-          <p className="text-14 text-secondary">{achievement.description}</p>
+          <p className="text-13 text-secondary">{achievement.description}</p>
         </div>
         {!locked && (
           <Button
@@ -80,7 +81,7 @@ function AchievementCard({
             key={tier.tier}
             className={cn(
               "flex flex-col items-center rounded-lg border px-2 py-2 text-center",
-              tier.awarded_at ? "border-accent-strong/40 bg-accent-primary/5" : "bg-surface-1 text-secondary",
+              tier.awarded_at ? "border-accent-strong/40 bg-accent-primary/5" : "bg-layer-1 text-secondary",
             )}
           >
             <span className={cn("text-12 font-semibold", tier.awarded_at && "text-accent-primary")}>
@@ -89,7 +90,7 @@ function AchievementCard({
             <span className="text-12 tabular-nums">
               {tier.threshold} {achievement.unit}
             </span>
-            <span className="text-[10px] text-secondary">{percent(tier.held_by)} have it</span>
+            <span className="text-11 text-secondary">{percent(tier.held_by)}</span>
           </li>
         ))}
       </ol>
@@ -116,23 +117,20 @@ function AchievementCard({
 
 function Pinned({ data }: { data: AchievementsMe }) {
   return (
-    <section className="rounded-xl border bg-layer-1 p-5" aria-labelledby="pinned-heading">
-      <h2 id="pinned-heading" className="text-14 font-semibold">
-        In your Space profile popup
-      </h2>
-      <p className="mt-1 text-14 text-secondary">
-        {data.pinned_is_default
-          ? "Your three rarest badges, until you pin your own."
-          : `Your pins, up to ${MAX_PINNED}. Each shows the highest tier you hold.`}
-      </p>
-      <div className="mt-3 flex flex-wrap gap-2">
+    <Section
+      title="Shown on your profile"
+      action={
+        data.pinned_is_default ? <span className="text-12 text-secondary">Your rarest, until you pin</span> : undefined
+      }
+    >
+      <div className="flex flex-wrap gap-2">
         {data.pinned.length === 0 ? (
-          <p className="text-14 text-secondary">No badges yet.</p>
+          <p className="text-13 text-secondary">No badges yet.</p>
         ) : (
           data.pinned.map((badge) => <BadgeChip key={badge.code} badge={badge} />)
         )}
       </div>
-    </section>
+    </Section>
   );
 }
 
@@ -150,15 +148,15 @@ function PinPicker({
   if (data.held.length === 0) return null;
   const full = pinnedCodes.length >= MAX_PINNED;
   return (
-    <section className="rounded-xl border bg-layer-1 p-5" aria-labelledby="picker-heading">
-      <h2 id="picker-heading" className="text-14 font-semibold">
-        Choose your pins
-      </h2>
-      <p className="mt-1 text-14 text-secondary">
-        Pick up to {MAX_PINNED} from everything you hold: achievements, weekly crowns and event badges.{" "}
-        {pinnedCodes.length} of {MAX_PINNED} pinned.
-      </p>
-      <ul className="mt-3 flex flex-wrap gap-2">
+    <Section
+      title="Choose pins"
+      action={
+        <span className="text-12 text-secondary tabular-nums">
+          {pinnedCodes.length} of {MAX_PINNED}
+        </span>
+      }
+    >
+      <ul className="flex flex-wrap gap-2">
         {data.held.map((badge) => {
           const pinned = pinnedCodes.includes(badge.code);
           return (
@@ -170,7 +168,7 @@ function PinPicker({
                 onClick={() => onToggle(badge.code)}
                 title={!pinned && full ? `You can pin ${MAX_PINNED}` : undefined}
                 className={cn(
-                  "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-14 font-medium disabled:opacity-50",
+                  "inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3 py-1 text-13 font-medium disabled:opacity-50 sm:min-h-8",
                   pinned ? "border-accent-strong bg-accent-primary/10 text-accent-primary" : "bg-surface-1",
                 )}
               >
@@ -183,32 +181,29 @@ function PinPicker({
           );
         })}
       </ul>
-    </section>
+    </Section>
   );
 }
 
-function EarnedList({ title, id, badges }: { title: string; id: string; badges: readonly EarnedBadge[] }) {
+function EarnedList({ title, badges }: { title: string; badges: readonly EarnedBadge[] }) {
   if (badges.length === 0) return null;
   return (
-    <section aria-labelledby={id} className="flex flex-col gap-3">
-      <h2 id={id} className="text-14 font-semibold">
-        {title}
-      </h2>
-      <ul className="grid gap-3 sm:grid-cols-2">
+    <Section title={title}>
+      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {badges.map((badge) => (
           <li
             key={`${badge.code}:${badge.tier}:${badge.name}:${badge.awarded_at}`}
-            className="flex items-center gap-3 rounded-xl border bg-layer-1 p-4"
+            className="flex items-center gap-3 rounded-lg border bg-surface-1 p-3"
           >
             <span
-              className="grid size-11 shrink-0 place-items-center rounded-xl bg-accent-primary/10 text-24"
+              className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent-primary/10 text-20"
               aria-hidden
             >
               {badge.emoji}
             </span>
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <h3 className="font-semibold">{badge.name}</h3>
-              <p className="text-14 text-secondary">
+              <h3 className="text-14 font-semibold">{badge.name}</h3>
+              <p className="text-13 text-secondary">
                 <span className="font-medium text-accent-primary">{TIER_LABEL(badge.tier)}</span> · earned{" "}
                 {earnedOn(badge)}
               </p>
@@ -216,7 +211,7 @@ function EarnedList({ title, id, badges }: { title: string; id: string; badges: 
           </li>
         ))}
       </ul>
-    </section>
+    </Section>
   );
 }
 
@@ -229,28 +224,20 @@ export function AchievementList() {
   });
 
   if (query.isPending) return <div className="h-48 animate-pulse rounded-xl border bg-layer-1" aria-label="Loading" />;
-  if (query.isError)
-    return (
-      <div className="rounded-xl border bg-layer-1 p-5">
-        <p className="text-14 text-danger-primary">Could not load your badges.</p>
-      </div>
-    );
+  if (query.isError) return <Card className="text-13 text-danger-primary">Could not load your badges.</Card>;
 
   const data = query.data;
   const pinnedCodes = data.pinned.map((badge) => badge.code);
   const toggle = (code: string) => pin.mutate(togglePin(pinnedCodes, code, MAX_PINNED));
 
   return (
-    <>
+    <div className="flex flex-col gap-4">
       <Pinned data={data} />
       <PinPicker data={data} pinnedCodes={pinnedCodes} saving={pin.isPending} onToggle={toggle} />
-      {pin.isError && <p className="text-14 text-danger-primary">That pin did not save. Try again.</p>}
+      {pin.isError && <p className="text-13 text-danger-primary">That pin did not save. Try again.</p>}
       {groupAchievements(data.achievements).map((section) => (
-        <section key={section.group} aria-labelledby={`group-${section.group}`} className="flex flex-col gap-3">
-          <h2 id={`group-${section.group}`} className="text-14 font-semibold">
-            {section.title}
-          </h2>
-          <ul className="grid gap-3 sm:grid-cols-2">
+        <Section key={section.group} title={section.title}>
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {section.achievements.map((achievement) => (
               <AchievementCard
                 key={achievement.code}
@@ -262,10 +249,10 @@ export function AchievementList() {
               />
             ))}
           </ul>
-        </section>
+        </Section>
       ))}
-      <EarnedList title="Leaderboard crowns" id="group-crowns" badges={data.crowns} />
-      <EarnedList title="Events" id="group-events" badges={data.registered} />
-    </>
+      <EarnedList title="Leaderboard crowns" badges={data.crowns} />
+      <EarnedList title="Events" badges={data.registered} />
+    </div>
   );
 }

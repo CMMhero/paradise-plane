@@ -31,14 +31,14 @@ export function ResultDialog({ open, onOpenChange, title, summary, share, stats,
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
+      <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{summary}</DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-2">
           <pre
-            className="rounded-lg border bg-layer-2/50 p-3 font-body text-14 leading-snug whitespace-pre-wrap"
+            className="rounded-lg border bg-layer-2/50 p-3 font-body text-13 leading-snug whitespace-pre-wrap"
             aria-label="Result to share"
           >
             {share}
@@ -49,9 +49,6 @@ export function ResultDialog({ open, onOpenChange, title, summary, share, stats,
           </Button>
         </div>
         <GameStatsPanel stats={stats} highlight={highlight} />
-        <p className="text-12 text-secondary">
-          A new puzzle comes out at 00:00 WIB. Games keep their own streak and never count toward XP.
-        </p>
       </DialogContent>
     </Dialog>
   );

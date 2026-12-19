@@ -1,6 +1,7 @@
 import type { BoardPerson } from "@plaza/contracts";
 import { EyeOff } from "lucide-react";
 import { Button } from "../../../components/ui/button";
+import { Card } from "../../../components/ui/card";
 import { percent } from "../api";
 import { cn } from "../../../lib/utils";
 import { MovementBadge } from "./movement";
@@ -14,7 +15,7 @@ function PersonName({ person }: { person: BoardPerson }) {
     <div className="flex min-w-0 items-center gap-3">
       <PersonAvatar name={person.name} url={person.avatar_url} />
       <div className="flex min-w-0 flex-col">
-        <span className="truncate font-medium">
+        <span className="truncate text-13 font-medium">
           {person.name}
           {person.is_me && (
             <span className="ml-2 rounded-full bg-accent-primary px-2 py-0.5 text-12 text-on-color">You</span>
@@ -62,15 +63,14 @@ export function PeopleList({
 }) {
   const own = entries.find((entry) => entry.is_me);
   const { ref, show } = usePinnedRow<HTMLTableRowElement>();
-  if (entries.length === 0 && !me)
-    return <p className="rounded-xl border bg-layer-1 p-5 text-14 text-secondary">{empty}</p>;
+  if (entries.length === 0 && !me) return <Card className="text-13 text-secondary">{empty}</Card>;
   return (
     <div className="flex flex-col gap-3">
       {entries.length === 0 ? (
-        <p className="rounded-xl border bg-layer-1 p-5 text-14 text-secondary">{empty}</p>
+        <Card className="text-13 text-secondary">{empty}</Card>
       ) : (
         <div className="overflow-hidden rounded-xl border bg-layer-1">
-          <table className="w-full table-fixed text-14">
+          <table className="w-full table-fixed text-13">
             <caption className="sr-only">{caption}</caption>
             <thead className="bg-layer-2/50 text-12 text-secondary">
               <tr>
@@ -110,7 +110,7 @@ export function PeopleList({
           aria-label="Your standing"
         >
           <PersonLine person={me} />
-          <p className="mt-1 pl-11 text-12 text-secondary">No XP counted yet, so no rank.</p>
+          <p className="mt-1 pl-11 text-12 text-secondary">No rank yet.</p>
         </div>
       )}
       {own && (

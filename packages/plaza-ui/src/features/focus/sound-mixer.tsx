@@ -1,6 +1,7 @@
 import { Pause, Play, Volume2 } from "lucide-react";
 import { useEffect } from "react";
 import { Button } from "../../components/ui/button";
+import { Section } from "../../components/ui/card";
 import { ambient, CHANNELS, useAmbient } from "./ambient";
 
 /**
@@ -15,21 +16,20 @@ export function SoundMixer({ sub }: { sub: string }) {
   }, [sub]);
 
   return (
-    <section className="rounded-xl border bg-layer-1 p-5" aria-labelledby="sound-heading">
-      <div className="flex items-center gap-2">
-        <Volume2 className="size-4 text-secondary" aria-hidden />
-        <h2 id="sound-heading" className="text-14 font-semibold">
-          Sound
-        </h2>
-      </div>
-      <p className="mt-1 text-14 text-secondary">Made on your computer while you listen. Nothing is downloaded.</p>
-      <ul className="mt-4 flex flex-col gap-3">
+    <Section
+      title={
+        <span className="flex items-center gap-2">
+          <Volume2 className="size-4 text-secondary" aria-hidden /> Sound
+        </span>
+      }
+    >
+      <ul className="flex flex-col gap-3">
         {CHANNELS.map((channel) => (
           <li key={channel.id} className="grid grid-cols-[1fr_2.5rem] items-center gap-x-3 gap-y-1">
-            <label htmlFor={`sound-${channel.id}`} className="text-14 font-medium">
-              {channel.label} <span className="font-regular text-secondary">{channel.hint}</span>
+            <label htmlFor={`sound-${channel.id}`} className="text-13 font-medium">
+              {channel.label}
             </label>
-            <output htmlFor={`sound-${channel.id}`} className="text-right text-14 text-secondary tabular-nums">
+            <output htmlFor={`sound-${channel.id}`} className="text-right text-13 text-secondary tabular-nums">
               {sound.volumes[channel.id]}
             </output>
             <input
@@ -40,29 +40,31 @@ export function SoundMixer({ sub }: { sub: string }) {
               step={1}
               value={sound.volumes[channel.id]}
               onChange={(event) => ambient.setVolume(channel.id, Number(event.target.value))}
-              className="col-span-2 w-full accent-accent-primary"
+              className="col-span-2 h-6 w-full accent-(--bg-accent-primary)"
             />
           </li>
         ))}
       </ul>
-      <div className="mt-4 flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <Button onClick={() => ambient.toggle()} aria-pressed={sound.playing}>
           {sound.playing ? <Pause /> : <Play />}
           {sound.playing ? "Pause sound" : "Play sound"}
         </Button>
-        <label className="flex items-center gap-2 text-14">
+        <label className="flex min-h-10 items-center gap-2 text-13 sm:min-h-0">
           <input
             type="checkbox"
             checked={sound.fadeAtBreak}
             onChange={(event) => ambient.setFadeAtBreak(event.target.checked)}
-            className="size-4 accent-accent-primary"
+            className="size-4 accent-(--bg-accent-primary)"
           />
-          Fade out at the break
+          Fade out at break
         </label>
       </div>
-      <p className="mt-2 min-h-5 text-14 text-secondary" role="status">
-        {sound.unsupported ? "This browser can't generate sound." : ""}
-      </p>
-    </section>
+      {sound.unsupported && (
+        <p className="text-13 text-secondary" role="status">
+          This browser can't play sound.
+        </p>
+      )}
+    </Section>
   );
 }

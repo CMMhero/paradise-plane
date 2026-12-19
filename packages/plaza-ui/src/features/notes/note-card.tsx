@@ -7,9 +7,12 @@ import { MarkdownView } from "./markdown-view";
 export function NoteCard({ note, onEdit }: { note: Note; onEdit: () => void }) {
   const remove = useDeleteNote();
   return (
-    <article className="flex flex-col gap-2 rounded-xl border bg-layer-1 p-4" aria-labelledby={`note-${note.id}`}>
+    <article
+      className="flex min-w-0 flex-col gap-2 rounded-xl border bg-layer-1 p-3 sm:p-4"
+      aria-labelledby={`note-${note.id}`}
+    >
       <div className="flex items-start gap-2">
-        <h3 id={`note-${note.id}`} className="min-w-0 flex-1 font-semibold break-words">
+        <h3 id={`note-${note.id}`} className="min-w-0 flex-1 text-14 font-semibold wrap-anywhere">
           {note.title}
         </h3>
         <Button variant="ghost" size="icon-sm" aria-label={`Edit ${note.title}`} onClick={onEdit}>

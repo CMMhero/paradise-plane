@@ -1,14 +1,7 @@
 import { NOTE_BODY_MAX, NOTE_TITLE_MAX, type Note } from "@plaza/contracts";
 import { useId, useState } from "react";
 import { Button } from "../../components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "../../components/ui/dialog";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "../../components/ui/dialog";
 import { fieldClass, WorkItemSelect } from "../common/work-item-select";
 import { useOpenItems } from "../common/use-open-items";
 import { useUpdateNote } from "./use-notes";
@@ -44,11 +37,10 @@ export function NoteDialog({ note, onClose }: { note: Note; onClose: () => void 
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Edit note</DialogTitle>
-          <DialogDescription>Notes are private. You can use Markdown.</DialogDescription>
         </DialogHeader>
         <form onSubmit={save} className="flex flex-col gap-3">
           <div className="flex flex-col gap-1.5">
-            <label htmlFor={`${id}-title`} className="text-14 font-medium">
+            <label htmlFor={`${id}-title`} className="text-13 font-medium">
               Title
             </label>
             <input
@@ -60,7 +52,7 @@ export function NoteDialog({ note, onClose }: { note: Note; onClose: () => void 
             />
           </div>
           <div className="flex flex-col gap-1.5">
-            <label htmlFor={`${id}-body`} className="text-14 font-medium">
+            <label htmlFor={`${id}-body`} className="text-13 font-medium">
               Note
             </label>
             <textarea
@@ -69,7 +61,7 @@ export function NoteDialog({ note, onClose }: { note: Note; onClose: () => void 
               rows={7}
               maxLength={NOTE_BODY_MAX}
               onChange={(event) => setBody(event.target.value)}
-              className="w-full rounded-lg border bg-surface-1 p-3 text-14 outline-none focus-visible:ring-3 focus-visible:ring-accent-strong/50"
+              className="w-full rounded-lg border bg-surface-1 p-3 text-14 outline-none max-sm:text-16 focus-visible:ring-3 focus-visible:ring-accent-strong/50"
             />
           </div>
           <WorkItemSelect
@@ -80,9 +72,11 @@ export function NoteDialog({ note, onClose }: { note: Note; onClose: () => void 
             onChange={setIssueId}
             noneLabel="None"
           />
-          <p className="min-h-5 text-14 text-danger-primary" role="alert">
-            {error}
-          </p>
+          {error && (
+            <p className="text-13 text-danger-primary" role="alert">
+              {error}
+            </p>
+          )}
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={onClose}>
               Cancel

@@ -14,7 +14,7 @@ export function SettingsCard({ settings }: { settings: FocusSettings }) {
 
   return (
     <form
-      className="rounded-xl border bg-layer-1 p-5"
+      className="flex flex-col gap-3 rounded-xl border bg-layer-1 p-4 sm:p-5"
       aria-labelledby="settings-heading"
       onSubmit={(event) => {
         event.preventDefault();
@@ -24,10 +24,10 @@ export function SettingsCard({ settings }: { settings: FocusSettings }) {
       <h2 id="settings-heading" className="text-14 font-semibold">
         Block length
       </h2>
-      <div className="mt-3 grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 gap-3">
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="focus-min" className="text-14 font-medium">
-            Focus (minutes)
+          <label htmlFor="focus-min" className="text-13 font-medium">
+            Focus (min)
           </label>
           <input
             id="focus-min"
@@ -41,8 +41,8 @@ export function SettingsCard({ settings }: { settings: FocusSettings }) {
           />
         </div>
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="break-min" className="text-14 font-medium">
-            Break (minutes)
+          <label htmlFor="break-min" className="text-13 font-medium">
+            Break (min)
           </label>
           <input
             id="break-min"
@@ -56,17 +56,13 @@ export function SettingsCard({ settings }: { settings: FocusSettings }) {
           />
         </div>
       </div>
-      <p className="mt-2 text-12 text-secondary">
-        Focus {FOCUS_MINUTES.min} to {FOCUS_MINUTES.max}, break {BREAK_MINUTES.min} to {BREAK_MINUTES.max}. Applies from
-        the next block.
-      </p>
-      <div className="mt-3 flex items-center gap-3">
+      <div className="flex items-center gap-3">
         <Button type="submit" variant="outline" disabled={!parsed.success || !changed || save.isPending}>
           Save
         </Button>
-        <span className="text-14 text-secondary" role="status">
+        <span className="text-13 text-secondary" role="status">
           {!parsed.success
-            ? "Use whole minutes inside the range."
+            ? `Focus ${FOCUS_MINUTES.min}-${FOCUS_MINUTES.max}, break ${BREAK_MINUTES.min}-${BREAK_MINUTES.max}.`
             : save.isError
               ? "Not saved. Try again."
               : save.isSuccess && !changed

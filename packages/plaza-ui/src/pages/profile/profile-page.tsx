@@ -58,13 +58,13 @@ export function ProfilePage() {
         <nav className="flex flex-wrap gap-4" aria-label="Admin">
           <Link
             to={href("/office-calendar")}
-            className="inline-flex items-center gap-1.5 text-14 font-medium text-accent-primary hover:underline"
+            className="inline-flex min-h-10 items-center gap-1.5 text-14 font-medium text-accent-primary hover:underline sm:min-h-0"
           >
             <CalendarDays className="size-4" aria-hidden /> Holidays and leave
           </Link>
           <Link
             to={href("/profile/audit")}
-            className="inline-flex items-center gap-1.5 text-14 font-medium text-accent-primary hover:underline"
+            className="inline-flex min-h-10 items-center gap-1.5 text-14 font-medium text-accent-primary hover:underline sm:min-h-0"
           >
             <ScrollText className="size-4" aria-hidden /> Profile audit log
           </Link>

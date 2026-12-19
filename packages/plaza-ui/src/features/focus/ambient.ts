@@ -13,7 +13,6 @@ type FilterSpec = readonly [BiquadFilterType, number, number?];
 export type Channel = {
   id: ChannelId;
   label: string;
-  hint: string;
   noise: NoiseKind;
   filters: readonly FilterSpec[];
   /** Gain at volume 100, so the three sit at a similar loudness. */
@@ -23,8 +22,7 @@ export type Channel = {
 export const CHANNELS: readonly Channel[] = [
   {
     id: "rain",
-    label: "Hujan",
-    hint: "Rain",
+    label: "Rain",
     noise: "white",
     filters: [
       ["highpass", 900],
@@ -34,8 +32,7 @@ export const CHANNELS: readonly Channel[] = [
   },
   {
     id: "fan",
-    label: "Kipas angin",
-    hint: "Desk fan",
+    label: "Desk fan",
     noise: "pink",
     filters: [
       ["lowpass", 500],
@@ -46,7 +43,6 @@ export const CHANNELS: readonly Channel[] = [
   {
     id: "brown",
     label: "Brown noise",
-    hint: "Deep and steady",
     noise: "brown",
     filters: [["lowpass", 900]],
     peak: 0.5,

@@ -10,7 +10,7 @@ type Props = {
   result: SapResult | null;
   pending: boolean;
   onSubmit: (answer: SapAnswer) => void;
-  /** Shown beside the result, such as "Next" or "Practise again". */
+  /** Shown beside the result, such as "Next" or "Practice again". */
   after?: React.ReactNode;
 };
 
@@ -238,10 +238,10 @@ function MatchBoard({
               value={picks[left.id] ?? ""}
               disabled={disabled}
               onChange={(event) => onChange({ ...picks, [left.id]: event.target.value })}
-              className="h-8 rounded-lg border bg-surface-1 px-2 text-14 outline-none focus-visible:ring-3 focus-visible:ring-accent-strong/50"
+              className="h-10 rounded-lg border bg-surface-1 px-2 text-14 outline-none max-sm:text-16 focus-visible:ring-3 focus-visible:ring-accent-strong/50 sm:h-8"
             >
               <option value="" disabled>
-                Choose its match
+                Choose
               </option>
               {rights.map((option) => (
                 <option
@@ -340,19 +340,19 @@ export function ItemPlayer({ view, result, pending, onSubmit, after }: Props) {
               : null;
 
   return (
-    <article className="flex flex-col gap-4 rounded-xl border bg-layer-1 p-5">
+    <article className="flex flex-col gap-4 rounded-xl border bg-layer-1 p-4 sm:p-5">
       <header className="flex flex-col gap-1">
         <p className="flex flex-wrap items-center gap-2 text-12 text-secondary">
           <span className="rounded-full bg-layer-2 px-2 py-0.5 font-semibold">{KIND_LABEL[view.kind]}</span>
           <span>Level {view.level}</span>
           {view.needs_review && (
             <span className="rounded-full bg-warning-primary/10 px-2 py-0.5 font-semibold text-warning-primary">
-              Not yet reviewed by the SAP team
+              Unreviewed
             </span>
           )}
         </p>
         <h2 className="text-16 font-semibold">{view.title}</h2>
-        <p className="text-14">{view.prompt}</p>
+        <p className="text-13">{view.prompt}</p>
       </header>
 
       {(view.kind === "choice" || view.kind === "detective") && view.exhibits.length > 0 && (
@@ -396,7 +396,7 @@ export function ItemPlayer({ view, result, pending, onSubmit, after }: Props) {
       )}
       {view.kind === "calc" && (
         <div className="flex flex-col gap-3">
-          <dl className="grid gap-2 sm:grid-cols-2">
+          <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {view.givens.map((given) => (
               <div
                 key={given.label}
@@ -416,7 +416,7 @@ export function ItemPlayer({ view, result, pending, onSubmit, after }: Props) {
               value={value}
               disabled={answered}
               onChange={(event) => setValue(event.target.value)}
-              className="h-8 w-40 rounded-lg border bg-surface-1 px-2 tabular-nums outline-none focus-visible:ring-3 focus-visible:ring-accent-strong/50"
+              className="h-10 w-40 rounded-lg border bg-surface-1 px-2 tabular-nums outline-none max-sm:text-16 focus-visible:ring-3 focus-visible:ring-accent-strong/50 sm:h-8"
             />
             <span className="text-secondary">{view.unit}</span>
           </label>

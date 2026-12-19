@@ -1,6 +1,6 @@
 import type { WeekId } from "@plaza/contracts";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, Crown } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { CrownsCard } from "./components/crowns-card";
 import { DivisionsList } from "./components/divisions-list";
@@ -9,6 +9,7 @@ import { PeopleList } from "./components/people-list";
 import { SeasonView } from "./components/season-view";
 import { WeekPicker } from "./components/week-picker";
 import { Button } from "../../components/ui/button";
+import { Card } from "../../components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../components/ui/tabs";
 import {
   fetchCrowns,
@@ -33,12 +34,7 @@ const currentSeason = () =>
 const keep = { placeholderData: keepPreviousData } as const;
 
 function Status({ pending, failed }: { pending: boolean; failed: boolean }) {
-  if (failed)
-    return (
-      <p className="rounded-xl border bg-layer-1 p-5 text-14 text-danger-primary">
-        Could not load the board. Try again in a moment.
-      </p>
-    );
+  if (failed) return <Card className="text-13 text-danger-primary">Could not load the board.</Card>;
   if (pending) return <div className="h-48 animate-pulse rounded-xl border bg-layer-1" aria-label="Loading" />;
   return null;
 }
@@ -86,20 +82,7 @@ export function LeaderboardPage() {
   const weekInfo = { people, divisions, department: dept }[tab as "people" | "divisions" | "department"]?.data?.week;
 
   return (
-    <section className="flex flex-col gap-6">
-      <header className="flex items-start gap-4">
-        <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-accent-primary/10 text-accent-primary">
-          <Crown className="size-5" aria-hidden />
-        </span>
-        <div className="flex flex-col gap-1">
-          <h1 className="text-24 font-semibold tracking-tight">Leaderboard</h1>
-          <p className="text-secondary">
-            XP counted from Monday 00:00 to Sunday 24:00, Jakarta time, then it resets. The top three people and the top
-            division each week earn a crown badge. Badges are the only prize.
-          </p>
-        </div>
-      </header>
-
+    <section className="flex flex-col gap-4">
       {crowns.data && <CrownsCard crowns={crowns.data} />}
 
       <Tabs value={tab} onValueChange={(value) => setTab(value as Tab)}>
@@ -111,7 +94,7 @@ export function LeaderboardPage() {
             <TabsTrigger value="season">Season</TabsTrigger>
           </TabsList>
           {tab === "season" ? (
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 self-start">
               <Button
                 size="icon"
                 variant="outline"
@@ -120,7 +103,7 @@ export function LeaderboardPage() {
               >
                 <ChevronLeft aria-hidden />
               </Button>
-              <span className="min-w-32 text-center text-14 font-medium" aria-live="polite">
+              <span className="min-w-32 text-center text-13 font-medium" aria-live="polite">
                 {seasonLabel(season)}
               </span>
               <Button
@@ -161,12 +144,12 @@ export function LeaderboardPage() {
           {dept.data && (
             <>
               {dept.data.mine.length > 1 && (
-                <label className="flex items-center gap-2 text-14">
+                <label className="flex items-center gap-2 text-13">
                   <span className="text-secondary">Department</span>
                   <select
                     value={dept.data.department?.id ?? ""}
                     onChange={(event) => setDepartment(event.target.value)}
-                    className="h-8 rounded-lg border bg-surface-1 px-2 text-14"
+                    className="h-10 rounded-lg border bg-surface-1 px-2 text-14 sm:h-8"
                   >
                     {dept.data.mine.map((option) => (
                       <option key={option.id} value={option.id}>
@@ -185,9 +168,7 @@ export function LeaderboardPage() {
                   onHide={admin ? hide.mutate : undefined}
                 />
               ) : (
-                <p className="rounded-xl border bg-layer-1 p-5 text-14 text-secondary">
-                  You are not placed in a department in Space yet.
-                </p>
+                <Card className="text-13 text-secondary">No department in Space yet.</Card>
               )}
             </>
           )}

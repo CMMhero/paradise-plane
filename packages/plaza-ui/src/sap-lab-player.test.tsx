@@ -111,7 +111,7 @@ describe("SAP Lab item player", () => {
       ],
     };
     const { React, container, unmount } = await mount(match, null, () => {});
-    expect(container.textContent).toContain("Not yet reviewed by the SAP team");
+    expect(container.textContent).toContain("Unreviewed");
     const submit = [...container.querySelectorAll("button")].find(
       (b) => b.textContent === "Check answer",
     ) as unknown as HTMLButtonElement;

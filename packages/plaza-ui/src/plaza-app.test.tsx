@@ -84,7 +84,7 @@ describe("PlazaApp under React 18", () => {
 
   test("renders its frame and the home page at the mount", async () => {
     const { container, unmount } = await render("/acme/plaza");
-    expect(container.querySelector("h1")?.textContent).toBe("Home");
+    expect(container.querySelector("h1")?.textContent).toMatch(/^Good (morning|afternoon|evening|night), Ana$/);
     expect(container.textContent).toContain("Standby");
     expect(container.querySelector('[aria-label="Notifications"]')).not.toBeNull();
     await unmount();
@@ -93,7 +93,8 @@ describe("PlazaApp under React 18", () => {
   test("routes nested pages and calls the API with the Space token", async () => {
     requests.length = 0;
     const { container, unmount } = await render("/acme/plaza/arena");
-    expect(container.querySelector("h1")?.textContent).toBe("XP");
+    expect(container.querySelector("h1")?.textContent).toBe("Arena");
+    expect(container.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe("XP");
     expect(requests.some((r) => r.url === "/plaza/api/xp/me" && r.authorization === "Bearer space-token")).toBe(true);
     await unmount();
   });
@@ -122,7 +123,8 @@ describe("PlazaApp under React 18", () => {
   test("routes SAP Lab: the home page and a practice track, calling the API with the Space token", async () => {
     requests.length = 0;
     const home = await render("/acme/plaza/games?tab=sap-lab");
-    expect(home.container.querySelector("h1")?.textContent).toBe("SAP Lab");
+    expect(home.container.querySelector("h1")?.textContent).toBe("Games");
+    expect(home.container.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe("SAP Lab");
     expect(requests.some((r) => r.url === "/plaza/api/sap-lab/daily" && r.authorization === "Bearer space-token")).toBe(
       true,
     );
@@ -172,7 +174,8 @@ describe("PlazaApp under React 18", () => {
 
     const tabs = await render("/acme/plaza/focus", ["notes"]);
     expect(tabs.container.querySelectorAll('[role="tab"]')).toHaveLength(0);
-    expect(tabs.container.querySelector("h1")?.textContent).toBe("Notes");
+    expect(tabs.container.querySelector("h1")?.textContent).toBe("Focus");
+    expect(tabs.container.textContent).toContain("Your notes");
     await tabs.unmount();
 
     const none = await render("/acme/plaza/arena", []);
@@ -182,7 +185,7 @@ describe("PlazaApp under React 18", () => {
 
   test("an empty feature list keeps Home", async () => {
     const home = await render("/acme/plaza", []);
-    expect(home.container.querySelector("h1")?.textContent).toBe("Home");
+    expect(home.container.querySelector("h1")?.textContent).toMatch(/^Good /);
     await home.unmount();
   });
 

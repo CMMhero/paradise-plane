@@ -7,7 +7,7 @@ import { XpPage } from "../xp-page";
 export function ArenaArea() {
   return (
     <TabbedPage
-      label="Arena"
+      title="Arena"
       tabs={[
         { key: "xp", label: "XP", feature: "arena", content: <XpPage /> },
         { key: "leaderboard", label: "Leaderboard", feature: "arena", content: <LeaderboardPage /> },

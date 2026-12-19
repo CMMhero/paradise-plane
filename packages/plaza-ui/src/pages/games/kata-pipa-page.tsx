@@ -41,7 +41,7 @@ export function KataPipaPage() {
       if (!today || !playable) return;
       if (key === "Backspace") return setCurrent((typed) => typed.slice(0, -1));
       if (key === "Enter") {
-        if (current.length < today.word_length) return refuse("Five letters, please");
+        if (current.length < today.word_length) return refuse("Needs five letters");
         move.mutate(
           { date: today.date, move: { guess: current } },
           {
@@ -53,9 +53,7 @@ export function KataPipaPage() {
             },
             onError: (failure) => {
               refuse(
-                failure instanceof GameMoveError
-                  ? refusalText(failure, "That guess didn't go through")
-                  : "Couldn't reach Plaza. Try again.",
+                failure instanceof GameMoveError ? refusalText(failure, "Guess not accepted") : "Could not reach Plaza",
               );
               if (failure instanceof GameMoveError && failure.code === "day_changed") setCurrent("");
             },
@@ -91,21 +89,15 @@ export function KataPipaPage() {
   }, [onKey, playable, resultOpen]);
 
   return (
-    <GamePageFrame
-      title="Kata Pipa"
-      number={today?.number}
-      intro="Guess the five-letter word in six tries. Every tile carries a mark as well as a colour. ✓ (green) is the right letter in the right spot, ● (amber) is in the word but elsewhere, ✕ (grey) is not in the word. Words are in English and come from piping, the warehouse and the office, plus everyday ones."
-      error={error}
-      onRetry={() => void refetch()}
-    >
+    <GamePageFrame title="Kata Pipa" number={today?.number} error={error} onRetry={() => void refetch()}>
       {today && (
-        <div className="flex flex-col items-center gap-5">
+        <div className="flex flex-col items-center gap-4">
           <div className="relative flex w-full justify-center">
             <p
               role="status"
               className={
                 notice
-                  ? "absolute -top-2 z-10 rounded-md bg-inverse px-3 py-1.5 text-14 font-medium text-inverse shadow-raised-200"
+                  ? "absolute -top-2 z-10 rounded-md bg-inverse px-3 py-1.5 text-13 font-medium text-inverse shadow-raised-200"
                   : "sr-only"
               }
             >
@@ -124,7 +116,7 @@ export function KataPipaPage() {
           />
           {over ? (
             <div className="flex flex-col items-center gap-2 text-center">
-              <p className="text-14">
+              <p className="text-13">
                 {today.status === "won" ? "Solved. " : "Not this time. "}
                 The word was <strong className="tracking-wide">{today.answer}</strong>.
               </p>

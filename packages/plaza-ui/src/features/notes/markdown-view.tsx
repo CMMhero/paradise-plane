@@ -82,7 +82,7 @@ export function MarkdownView({ source }: { source: string }) {
   const blocks = parseMarkdown(source);
   if (blocks.length === 0) return null;
   return (
-    <div className="flex flex-col gap-2 text-14 break-words">
+    <div className="flex flex-col gap-2 text-13 wrap-anywhere">
       {blocks.map((block, index) => (
         <BlockView key={index} block={block} />
       ))}

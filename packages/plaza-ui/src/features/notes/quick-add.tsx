@@ -1,6 +1,7 @@
 import { Plus } from "lucide-react";
 import { useId, useState } from "react";
 import { Button } from "../../components/ui/button";
+import { Card } from "../../components/ui/card";
 import { fieldClass, WorkItemSelect } from "../common/work-item-select";
 import { useOpenItems } from "../common/use-open-items";
 import { useCreateNote } from "./use-notes";
@@ -36,40 +37,44 @@ export function QuickAdd() {
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-3 rounded-xl border bg-layer-1 p-5" aria-label="New note">
-      <div className="flex flex-col gap-1.5">
-        <label htmlFor={`${id}-text`} className="text-14 font-medium">
-          New note
-        </label>
-        <div className="flex gap-2">
-          <input
-            id={`${id}-text`}
-            type="text"
-            value={text}
-            maxLength={200}
-            onChange={(event) => setText(event.target.value)}
-            autoComplete="off"
-            className={fieldClass}
-          />
-          <Button type="submit" disabled={!trimmed || busy}>
-            <Plus />
-            Add
-          </Button>
+    <Card className="p-0 sm:p-0">
+      <form onSubmit={submit} className="flex flex-col gap-3 p-4 sm:p-5" aria-label="New note">
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor={`${id}-text`} className="text-13 font-medium">
+            New note
+          </label>
+          <div className="flex gap-2">
+            <input
+              id={`${id}-text`}
+              type="text"
+              value={text}
+              maxLength={200}
+              onChange={(event) => setText(event.target.value)}
+              autoComplete="off"
+              className={fieldClass}
+            />
+            <Button type="submit" disabled={!trimmed || busy}>
+              <Plus />
+              Add
+            </Button>
+          </div>
         </div>
-      </div>
-      <div className="grid gap-3">
-        <WorkItemSelect
-          id={`${id}-item`}
-          label="Link a work item (optional)"
-          items={items.data}
-          value={issueId}
-          onChange={setIssueId}
-          noneLabel="None"
-        />
-      </div>
-      <p className="min-h-5 text-14 text-danger-primary" role="alert">
-        {message}
-      </p>
-    </form>
+        <div className="grid gap-3">
+          <WorkItemSelect
+            id={`${id}-item`}
+            label="Work item (optional)"
+            items={items.data}
+            value={issueId}
+            onChange={setIssueId}
+            noneLabel="None"
+          />
+        </div>
+        {message && (
+          <p className="text-13 text-danger-primary" role="alert">
+            {message}
+          </p>
+        )}
+      </form>
+    </Card>
   );
 }

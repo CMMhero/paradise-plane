@@ -1,0 +1,328 @@
+import { FLANGE_CLASSES, LOBBY_CHANNEL, LobbyDirectoryEvent, type Surface, type WidgetKey } from "@plaza/contracts";
+import { useQuery } from "@tanstack/react-query";
+import { useState, type ReactNode } from "react";
+import { Link } from "react-router";
+import { Heatmap } from "../components/streak/heatmap";
+import { ApiError } from "../features/common/http";
+import { useCountdown, useStartFocus, useTimerAction } from "../features/focus/use-focus";
+import { useCreateNote, useNotes } from "../features/notes/use-notes";
+import { useGames } from "../hooks/use-games";
+import { useSapDaily } from "../hooks/use-sap-lab";
+import { useChannel } from "../lib/realtime-context";
+import { ACHIEVEMENTS_KEY, fetchAchievements, fetchStreak, STREAK_KEY } from "../lib/streaks-api";
+import { fetchXpMe } from "../lib/xp";
+import { fetchPeople } from "../pages/leaderboard/api";
+import { usePlazaLocation } from "../plaza-context";
+import { pad2 } from "./lib";
+
+/** Widgets that read the person's own Plaza APIs. */
+export type SessionWidgetKey = Extract<
+  WidgetKey,
+  "focus" | "streak" | "xp" | "leaderboard" | "badges" | "games" | "sap" | "notes" | "lobby"
+>;
+type Props = { w: number; h: number; surface: Surface };
+
+function Shell({ label, more, children }: { label: string; more?: { to: string; text: string }; children: ReactNode }) {
+  const { href } = usePlazaLocation();
+  return (
+    <div className="sb-tile sb-plaza">
+      <span className="sb-lbl sb-head">
+        {label}
+        {more && (
+          <Link className="sb-link" to={href(more.to)}>
+            {more.text}
+          </Link>
+        )}
+      </span>
+      {children}
+    </div>
+  );
+}
+
+function Loading({ label, error }: { label: string; error: unknown }) {
+  return (
+    <Shell label={label}>
+      <p className="sb-muted">{error ? "Couldn't load this right now." : "Loading…"}</p>
+    </Shell>
+  );
+}
+
+function Focus({ w }: Props) {
+  const { seconds, me } = useCountdown();
+  const start = useStartFocus();
+  const action = useTimerAction();
+  if (!me) return <Loading label="Focus" error={null} />;
+  const timer = me.timer;
+  const busy = start.isPending || action.isPending;
+  const shown = seconds ?? timer?.remaining_s ?? me.settings.focus_min * 60;
+  return (
+    <Shell label={timer?.phase === "break" ? "Break" : "Focus"} more={{ to: "/focus", text: "Open" }}>
+      <div className="sb-row">
+        <span className="sb-big" role="timer">
+          {pad2(Math.floor(shown / 60))}:{pad2(shown % 60)}
+        </span>
+        {w >= 2 && (
+          <span className="sb-muted">
+            {timer?.item ? timer.item.ref : `${me.today.blocks} blocks · ${me.today.minutes} min today`}
+          </span>
+        )}
+      </div>
+      <div className="sb-row">
+        {!timer && (
+          <button type="button" className="sb-btn" disabled={busy} onClick={() => start.mutate(null)}>
+            Start
+          </button>
+        )}
+        {timer && (
+          <button
+            type="button"
+            className="sb-btn"
+            disabled={busy}
+            onClick={() => action.mutate(timer.status === "running" ? "pause" : "resume")}
+          >
+            {timer.status === "running" ? "Pause" : "Resume"}
+          </button>
+        )}
+        {timer && (
+          <button type="button" className="sb-btn" disabled={busy} onClick={() => action.mutate("finish")}>
+            Stop
+          </button>
+        )}
+      </div>
+    </Shell>
+  );
+}
+
+function Streak({ w, h }: Props) {
+  const streak = useQuery({ queryKey: STREAK_KEY, queryFn: fetchStreak, refetchInterval: 5 * 60_000 });
+  if (!streak.data) return <Loading label="Streak" error={streak.error} />;
+  const { current, best, week } = streak.data;
+  return (
+    <Shell label="Streak" more={{ to: "/profile", text: "Badges" }}>
+      <div className="sb-row">
+        <span className="sb-big">🔥 {current}</span>
+        <span className="sb-muted">best {best}</span>
+      </div>
+      {w >= 2 && (
+        <ol className="sb-dots" aria-label="This week">
+          {week.map((day) => (
+            <li key={day.date} data-status={day.status} title={`${day.date}: ${day.status}`} />
+          ))}
+        </ol>
+      )}
+      {w >= 4 && h >= 2 && (
+        <div className="sb-heatmap">
+          <Heatmap />
+        </div>
+      )}
+    </Shell>
+  );
+}
+
+function Xp({ w }: Props) {
+  const xp = useQuery({ queryKey: ["xp", "me"], queryFn: fetchXpMe });
+  if (!xp.data) return <Loading label="XP" error={xp.error} />;
+  const { season_xp, flange_class, next, progress } = xp.data;
+  const top = flange_class === FLANGE_CLASSES[FLANGE_CLASSES.length - 1];
+  return (
+    <Shell label="XP and class" more={{ to: "/arena?tab=xp", text: "Open" }}>
+      <div className="sb-row">
+        <span className="sb-big">Class {flange_class}</span>
+        {w >= 2 && <span className="sb-muted">{season_xp.toLocaleString("en-GB")} XP this season</span>}
+      </div>
+      <div className="sb-meter" aria-label={`${Math.round(progress * 100)}% to the next class`}>
+        <span style={{ width: `${progress * 100}%` }} />
+      </div>
+      <span className="sb-muted">
+        {top || !next
+          ? "Top class"
+          : `${(next.at - season_xp).toLocaleString("en-GB")} XP to class ${next.flange_class}`}
+      </span>
+    </Shell>
+  );
+}
+
+function Leaderboard({ h }: Props) {
+  const board = useQuery({ queryKey: ["leaderboard", "people", null], queryFn: () => fetchPeople(null) });
+  if (!board.data) return <Loading label="Leaderboard" error={board.error} />;
+  const top = board.data.entries.filter((p) => p.rank !== null).slice(0, h >= 2 ? 5 : 3);
+  const me = board.data.me;
+  return (
+    <Shell label="This week" more={{ to: "/arena?tab=leaderboard", text: "All" }}>
+      {top.length === 0 ? (
+        <p className="sb-muted">Nobody has XP this week yet.</p>
+      ) : (
+        <ol className="sb-list">
+          {top.map((person) => (
+            <li key={person.sub} data-me={person.is_me}>
+              <b>{person.rank}</b>
+              <span>{person.name}</span>
+              <em>{person.xp} XP</em>
+            </li>
+          ))}
+        </ol>
+      )}
+      {me && !top.some((p) => p.is_me) && (
+        <span className="sb-muted">
+          You: {me.rank ? `#${me.rank}` : "unranked"} · {me.xp} XP
+        </span>
+      )}
+    </Shell>
+  );
+}
+
+function Badges() {
+  const badges = useQuery({ queryKey: ACHIEVEMENTS_KEY, queryFn: fetchAchievements });
+  if (!badges.data) return <Loading label="Badges" error={badges.error} />;
+  return (
+    <Shell label="Badges" more={{ to: "/arena?tab=badges", text: "All" }}>
+      {badges.data.pinned.length === 0 ? (
+        <p className="sb-muted">Earn a badge and it shows here.</p>
+      ) : (
+        <ul className="sb-badges">
+          {badges.data.pinned.map((badge) => (
+            <li key={badge.code} title={badge.name}>
+              <span aria-hidden>{badge.emoji}</span>
+              <small>{badge.name}</small>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Shell>
+  );
+}
+
+const GAME_PAGE = { "kata-pipa": "/games/kata-pipa", "sambung-pipa": "/games/sambung-pipa" } as const;
+const GAME_NAME = { "kata-pipa": "Kata Pipa", "sambung-pipa": "Sambung Pipa" } as const;
+const PLAY_TEXT = { new: "Play", playing: "Continue", won: "Solved", lost: "Done" } as const;
+
+function Games() {
+  const { href } = usePlazaLocation();
+  const games = useGames();
+  if (!games.data) return <Loading label="Daily games" error={games.error} />;
+  return (
+    <Shell label="Daily games" more={{ to: "/games", text: "All" }}>
+      <ul className="sb-list">
+        {games.data.games.map(({ today, stats }) => (
+          <li key={today.game}>
+            <span>
+              {GAME_NAME[today.game]} #{today.number}
+            </span>
+            <em>{stats.current_streak > 0 ? `${stats.current_streak} won in a row` : ""}</em>
+            <Link
+              className="sb-btn"
+              to={href(GAME_PAGE[today.game])}
+              data-done={today.status === "won" || today.status === "lost"}
+            >
+              {PLAY_TEXT[today.status]}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </Shell>
+  );
+}
+
+function Sap() {
+  const { href } = usePlazaLocation();
+  const daily = useSapDaily();
+  if (!daily.data) return <Loading label="Daily SAP" error={daily.error} />;
+  const { number, status, score, items } = daily.data;
+  return (
+    <Shell label={`Daily SAP #${number}`}>
+      <div className="sb-row">
+        <span className="sb-big">{status === "done" ? `${score ?? 0}/${items.length}` : `${items.length} cards`}</span>
+        <Link className="sb-btn" to={href("/sap-lab/daily")}>
+          {status === "new" ? "Start" : status === "playing" ? "Continue" : "Review"}
+        </Link>
+      </div>
+      <span className="sb-muted">{status === "done" ? "Done for today." : "A few minutes of SAP a day."}</span>
+    </Shell>
+  );
+}
+
+function Notes({ h }: Props) {
+  const notes = useNotes();
+  const create = useCreateNote();
+  const [text, setText] = useState("");
+  const [failed, setFailed] = useState<string | null>(null);
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const title = text.trim();
+    if (!title) return;
+    setFailed(null);
+    try {
+      await create.mutateAsync({ title, issue_id: null });
+      setText("");
+    } catch (error) {
+      setFailed(error instanceof ApiError && error.code ? error.code : "Couldn't save the note.");
+    }
+  };
+  return (
+    <Shell label="Notes" more={{ to: "/focus?tab=notes", text: "All" }}>
+      <form className="sb-row" onSubmit={(event) => void submit(event)}>
+        <input
+          className="sb-input"
+          aria-label="New note"
+          placeholder="Jot something down"
+          value={text}
+          maxLength={200}
+          onChange={(event) => setText(event.target.value)}
+        />
+        <button type="submit" className="sb-btn" disabled={create.isPending || !text.trim()}>
+          Add
+        </button>
+      </form>
+      {failed && <span className="sb-muted">{failed}</span>}
+      {h >= 2 && notes.data && (
+        <ul className="sb-list">
+          {notes.data.slice(0, h * 3).map((note) => (
+            <li key={note.id}>
+              <span>{note.title}</span>
+              {note.item && <em>{note.item.ref}</em>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </Shell>
+  );
+}
+
+function Lobby({ w }: Props) {
+  const [directory, setDirectory] = useState<LobbyDirectoryEvent | null>(null);
+  useChannel(LOBBY_CHANNEL, (message) => {
+    if (message.type !== "event") return;
+    const parsed = LobbyDirectoryEvent.safeParse(message.data);
+    if (parsed.success) setDirectory(parsed.data);
+  });
+  const online = directory?.online ?? [];
+  return (
+    <Shell label="Lobby" more={{ to: "/lobby", text: "Go in" }}>
+      <div className="sb-row">
+        <span className="sb-big">{directory ? online.length : "…"}</span>
+        <span className="sb-muted">online</span>
+      </div>
+      {w >= 2 && online.length > 0 && (
+        <ul className="sb-faces" aria-label="Online now">
+          {online.slice(0, 8).map((person) => (
+            <li key={person.sub} title={person.name} data-idle={person.idle}>
+              {person.initials}
+            </li>
+          ))}
+        </ul>
+      )}
+    </Shell>
+  );
+}
+
+export const SESSION_RENDERERS: { [K in SessionWidgetKey]: (props: Props) => ReactNode } = {
+  focus: Focus,
+  streak: Streak,
+  xp: Xp,
+  leaderboard: Leaderboard,
+  badges: Badges,
+  games: Games,
+  sap: Sap,
+  notes: Notes,
+  lobby: Lobby,
+};

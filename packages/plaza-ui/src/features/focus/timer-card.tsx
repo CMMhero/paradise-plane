@@ -2,6 +2,7 @@ import type { FocusItemList, FocusMe } from "@plaza/contracts";
 import { Pause, Play, SkipForward, Square, Undo2 } from "lucide-react";
 import { useState } from "react";
 import { Button } from "../../components/ui/button";
+import { Card } from "../../components/ui/card";
 import { WorkItemSelect } from "../common/work-item-select";
 import { useStartFocus, useTimerAction } from "./use-focus";
 import { focusErrorText, type TimerAction } from "./focus-api";
@@ -40,13 +41,7 @@ export function TimerCard({
   const onBreak = timer?.phase === "break";
 
   return (
-    <section
-      className="flex flex-col gap-5 self-start rounded-xl border bg-layer-1 p-5"
-      aria-labelledby="timer-heading"
-    >
-      <h2 id="timer-heading" className="sr-only">
-        Timer
-      </h2>
+    <Card className="flex flex-col gap-4 self-start" aria-label="Timer">
       <FocusRing
         phase={timer?.phase ?? "idle"}
         seconds={seconds ?? settings.focus_min * 60}
@@ -55,7 +50,7 @@ export function TimerCard({
       />
 
       {focusing && (
-        <p className="text-center text-14 text-secondary">
+        <p className="text-center text-13 text-secondary">
           {timer.item ? (
             <>
               Working on{" "}
@@ -64,11 +59,11 @@ export function TimerCard({
               </span>
             </>
           ) : (
-            "No work item. Nothing will be logged in Space."
+            "No work item, so nothing is logged."
           )}
         </p>
       )}
-      {onBreak && <p className="text-center text-14 text-secondary">Break. Stretch, drink some water.</p>}
+      {onBreak && <p className="text-center text-13 text-secondary">Break</p>}
 
       {!focusing && (
         <WorkItemSelect
@@ -111,7 +106,7 @@ export function TimerCard({
               variant="ghost"
               disabled={busy}
               onClick={() => {
-                if (window.confirm("Discard this block? Nothing will be logged.")) run("cancel");
+                if (window.confirm("Discard this block?")) run("cancel");
               }}
             >
               <Undo2 />
@@ -127,9 +122,11 @@ export function TimerCard({
         )}
       </div>
 
-      <p className="min-h-5 text-center text-14 text-danger-primary" role="alert">
-        {error}
-      </p>
-    </section>
+      {error && (
+        <p className="text-center text-13 text-danger-primary" role="alert">
+          {error}
+        </p>
+      )}
+    </Card>
   );
 }

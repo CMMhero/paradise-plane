@@ -6,7 +6,7 @@ import { SapLabPage } from "../sap-lab";
 export function GamesArea() {
   return (
     <TabbedPage
-      label="Games"
+      title="Games"
       tabs={[
         { key: "daily", label: "Daily games", feature: "games", content: <GamesPage /> },
         { key: "sap-lab", label: "SAP Lab", feature: "sap-lab", content: <SapLabPage /> },

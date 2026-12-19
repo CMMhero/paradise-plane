@@ -32,6 +32,7 @@ import {
 import { StandbyDevicesPage } from "./standby/devices-page";
 import { StandbyLauncher } from "./standby/launcher";
 import { PairPage } from "./standby/pair-page";
+import { PinButton } from "./standby/pin-button";
 import { StandbyScreen } from "./standby/standby-screen";
 
 export type PlazaAppProps = {
@@ -75,15 +76,16 @@ function Moved({ to }: { to: string }) {
 }
 
 /**
- * The page frame inside the host's own layout: the running focus timer, the radio chip while music plays, the notification bell and
- * the Standby button above the page, and toasts for newly earned badges. The timer chip stays
+ * The page frame inside the host's own layout: Pin to Home for the page on screen, the running focus timer, the radio chip while
+ * music plays, the notification bell and the Standby button above the page, and toasts for newly earned badges. The timer chip stays
  * mounted on every Plaza page, so it also fades ambient sound out at a break.
  */
 function PlazaFrame() {
   const features = useFeatures();
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-4 py-6 sm:px-6">
-      <div className="flex items-center justify-end gap-1">
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-3 px-4 py-3 sm:gap-4 sm:px-6 sm:py-6">
+      <div className="flex flex-wrap items-center justify-end gap-1">
+        <PinButton />
         {features.isOn("display") && <StandbyLauncher />}
         {features.isOn("radio") && <RadioChip />}
         {features.isOn("focus") && <FocusChip />}

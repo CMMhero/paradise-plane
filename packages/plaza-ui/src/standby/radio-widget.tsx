@@ -3,8 +3,10 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { fetchRooms } from "../features/radio/radio-api";
 import { clock } from "../features/radio/radio-format";
+import { radioPlayer, useRadioPlayer } from "../features/radio/radio-player";
 import { ROOMS_KEY } from "../features/radio/use-radio";
 import { usePlazaLocation } from "../plaza-context";
+import { HOME_FEED_KEY } from "./home-api";
 import { useNow } from "./hooks";
 import "./radio-widget.css";
 
@@ -41,6 +43,7 @@ function useFeedNudge(data: RadioWidgetData, nowMs: number) {
     if (!behind || nowMs - last.current < NUDGE_EVERY_MS) return;
     last.current = nowMs;
     void client.invalidateQueries({ queryKey: ["standby-feed"] });
+    void client.invalidateQueries({ queryKey: HOME_FEED_KEY });
   }, [behind, nowMs, client]);
 }
 
@@ -61,8 +64,37 @@ function Lyrics({ data, elapsed, lines: shown }: { data: RadioWidgetData; elapse
   );
 }
 
-/** Now playing on a radio room, for Standby boards: artwork, title, artist, progress and the synced lyric line. */
-export function RadioWidget({ data, w, h }: { data: RadioWidgetData; w: number; h: number }) {
+/** Play or stop the room through the shared radio player, the same one the header chip shows. */
+function PlayButton({ room }: { room: string }) {
+  const player = useRadioPlayer();
+  const here = player.station === room && player.status !== "idle";
+  return (
+    <button
+      type="button"
+      className="sb-btn sb-radio-play"
+      aria-pressed={here}
+      onClick={() => (here ? radioPlayer.pause() : radioPlayer.play(room))}
+    >
+      {here ? (player.status === "connecting" ? "Connecting…" : "Stop") : "Listen"}
+    </button>
+  );
+}
+
+/**
+ * Now playing on a radio room: artwork, title, artist, progress and the synced lyric line. On
+ * Home (`playable`) it also plays the room, signed in, through the shared player.
+ */
+export function RadioWidget({
+  data,
+  w,
+  h,
+  playable = false,
+}: {
+  data: RadioWidgetData;
+  w: number;
+  h: number;
+  playable?: boolean;
+}) {
   const now = useNow(250).getTime();
   useFeedNudge(data, now);
   const track = data.now_playing;
@@ -73,6 +105,7 @@ export function RadioWidget({ data, w, h }: { data: RadioWidgetData; w: number; 
       <div className="sb-tile sb-radio" data-big={big}>
         <span className="sb-lbl">{room}</span>
         <p className="sb-muted">{data.off ? "The radio is off." : "Nothing playing right now."}</p>
+        {playable && !data.off && <PlayButton room={data.room.id} />}
       </div>
     );
   }
@@ -99,6 +132,7 @@ export function RadioWidget({ data, w, h }: { data: RadioWidgetData; w: number; 
         </div>
       </div>
       {(w >= 2 || h >= 2) && <Lyrics data={data} elapsed={elapsed} lines={big ? 3 : 1} />}
+      {playable && <PlayButton room={data.room.id} />}
     </div>
   );
 }

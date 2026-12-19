@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { useSearchParams } from "react-router";
 import { useFeatures } from "../../hooks/use-features";
 import { NotFoundPage } from "../../pages/not-found-page";
+import { PageHeader } from "./page-header";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./tabs";
 
 export type PageTab = {
@@ -20,7 +21,7 @@ export type PageTab = {
  * unknown or switched-off `?tab=` falls back to the first tab that is on. The strip scrolls
  * sideways on a narrow screen instead of wrapping.
  */
-export function TabbedPage({ tabs, label }: { tabs: readonly PageTab[]; label: string }) {
+export function TabbedPage({ tabs, title }: { tabs: readonly PageTab[]; title: string }) {
   const features = useFeatures();
   const [params, setParams] = useSearchParams();
   const visible = tabs.filter((tab) => features.isOn(tab.feature));
@@ -40,17 +41,20 @@ export function TabbedPage({ tabs, label }: { tabs: readonly PageTab[]; label: s
     );
 
   return (
-    <Tabs value={active.key} onValueChange={select}>
-      {visible.length > 1 && (
-        <TabsList aria-label={label} className="w-full flex-nowrap justify-start overflow-x-auto sm:w-fit">
-          {visible.map((tab) => (
-            <TabsTrigger key={tab.key} value={tab.key} className="shrink-0 flex-none">
-              {tab.label}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-      )}
-      <TabsContent value={active.key}>{active.content}</TabsContent>
-    </Tabs>
+    <div className="flex flex-col gap-4">
+      <PageHeader title={title} />
+      <Tabs value={active.key} onValueChange={select}>
+        {visible.length > 1 && (
+          <TabsList aria-label={title} className="justify-start">
+            {visible.map((tab) => (
+              <TabsTrigger key={tab.key} value={tab.key}>
+                {tab.label}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        )}
+        <TabsContent value={active.key}>{active.content}</TabsContent>
+      </Tabs>
+    </div>
   );
 }

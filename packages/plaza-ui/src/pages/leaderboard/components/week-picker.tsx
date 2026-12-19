@@ -24,12 +24,12 @@ export function WeekPicker({ week, onChange }: { week: WeekInfo; onChange: (id: 
         <select
           value={week.id}
           onChange={(event) => onChange(event.target.value as WeekId)}
-          className="h-8 w-full rounded-lg border bg-surface-1 px-2 text-14 text-primary focus-visible:ring-[3px] focus-visible:ring-accent-strong/50 focus-visible:outline-none"
+          className="h-10 w-full rounded-lg border bg-surface-1 px-2 text-14 text-primary max-sm:text-16 sm:h-8 focus-visible:ring-[3px] focus-visible:ring-accent-strong/50 focus-visible:outline-none"
         >
           {(ids.includes(week.id) ? ids : [week.id, ...ids]).map((id) => (
             <option key={id} value={id}>
               {weekLabel(id)}
-              {id === week.current_week_id ? " (this week)" : ""}
+              {id === week.current_week_id ? " (now)" : ""}
             </option>
           ))}
         </select>

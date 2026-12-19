@@ -6,7 +6,7 @@ import { NotesPage } from "../../features/notes";
 export function FocusArea() {
   return (
     <TabbedPage
-      label="Focus"
+      title="Focus"
       tabs={[
         { key: "timer", label: "Timer", feature: "focus", content: <FocusPage /> },
         { key: "notes", label: "Notes", feature: "notes", content: <NotesPage /> },

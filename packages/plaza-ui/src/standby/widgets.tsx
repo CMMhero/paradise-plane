@@ -1,6 +1,10 @@
 import {
   WIDGETS,
   type AnnouncementsData,
+  type KanbanData,
+  type KanbanGroup,
+  type StatsData,
+  type Surface,
   type BrandData,
   type CalendarData,
   type FeedData,
@@ -10,16 +14,17 @@ import {
   type WeatherData,
   type WidgetKey,
 } from "@plaza/contracts";
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { z } from "zod";
+import { usePlazaLocation } from "../plaza-context";
 import { clockText, localDate, pad2 } from "./lib";
 import { RadioWidget } from "./radio-widget";
 
 type Def<K extends WidgetKey> = (typeof WIDGETS)[K];
 
-/** Widgets whose data exists today. Coming-soon widgets render a shared placeholder instead. */
+/** Widgets drawn from a feed or from the screen alone. Session widgets live in `plaza-widgets.tsx`. */
 export type LiveWidgetKey = {
-  [K in WidgetKey]: Def<K>["source"] extends { kind: "coming_soon" } ? never : K;
+  [K in WidgetKey]: Def<K>["source"] extends { kind: "session" } ? never : K;
 }[WidgetKey];
 
 type DataOf<K extends WidgetKey> = Def<K>["source"] extends { kind: "server"; feed: infer F extends FeedKey }
@@ -32,6 +37,7 @@ export type RendererProps<K extends WidgetKey> = {
   now: Date;
   w: number;
   h: number;
+  surface: Surface;
 };
 
 const PRIORITY_COLOR: Record<IssuePriority, string> = {
@@ -274,7 +280,136 @@ function Announcements({ data }: { data: AnnouncementsData }) {
   );
 }
 
-/** One renderer per live widget. A widget that leaves `coming_soon` fails to compile until it has one. */
+const percent = (rate: number) => `${Math.round(rate * 100)}%`;
+
+function Stats({ data, w }: { data: StatsData; w: number }) {
+  const all = [
+    { label: "XP this week", value: String(data.xp) },
+    { label: "Finished", value: String(data.finished) },
+    { label: "On time", value: data.on_time_rate === null ? "–" : percent(data.on_time_rate) },
+    { label: "Focus min", value: String(data.focus_minutes) },
+    { label: "Streak", value: `${data.streak}d` },
+  ];
+  const shown = w === 1 ? all.slice(0, 2) : all;
+  return (
+    <div className="sb-tile sb-stats">
+      <span className="sb-lbl">My week</span>
+      <dl>
+        {shown.map((stat) => (
+          <div key={stat.label}>
+            <dd>{stat.value}</dd>
+            <dt>{stat.label}</dt>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}
+
+type Goal = { label: string; value: number; target: number; text: string };
+
+/** Progress toward your own weekly targets (set in the tile's settings). Plaza invents no company KPIs. */
+function Kpi({
+  data,
+  options,
+  w,
+  h,
+}: {
+  data: StatsData;
+  options: RendererProps<"kpi">["options"];
+  w: number;
+  h: number;
+}) {
+  const goals: Goal[] = [
+    { label: "Items", value: data.finished, target: options.items, text: `${data.finished}/${options.items}` },
+    {
+      label: "On time",
+      value: data.on_time_rate === null ? 0 : data.on_time_rate * 100,
+      target: options.on_time,
+      text: data.on_time_rate === null ? "–" : percent(data.on_time_rate),
+    },
+    {
+      label: "Focus",
+      value: data.focus_minutes,
+      target: options.focus_minutes,
+      text: `${data.focus_minutes}/${options.focus_minutes}m`,
+    },
+  ].filter((goal) => goal.target > 0);
+  const rings = w >= 2 && h >= 2;
+  return (
+    <div className="sb-tile sb-kpi" data-rings={rings} data-short={h === 1}>
+      <span className="sb-lbl">Weekly goals</span>
+      <ul>
+        {goals.map((goal) => {
+          const done = Math.min(1, goal.value / goal.target);
+          return (
+            <li key={goal.label} style={{ "--p": done } as CSSProperties} data-met={done >= 1}>
+              <span className="bar" aria-hidden>
+                <span />
+              </span>
+              <b>{goal.text}</b>
+              <span className="sb-muted">{goal.label}</span>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+const COLUMN_NAME: Record<KanbanGroup, string> = {
+  backlog: "Backlog",
+  unstarted: "To do",
+  started: "In progress",
+  completed: "Done this week",
+};
+
+/** Read only: a card opens the item in Space. The columns scroll sideways when they don't fit. */
+function Kanban({ data }: { data: KanbanData }) {
+  const { workspaceSlug, mode } = usePlazaLocation();
+  const href = (ref: string) => (mode === "app" && workspaceSlug ? `/${workspaceSlug}/browse/${ref}/` : null);
+  return (
+    <div className="sb-tile sb-kanban">
+      <div className="cols">
+        {data.columns.map((column) => (
+          <section key={column.group} aria-label={COLUMN_NAME[column.group]}>
+            <span className="sb-lbl">
+              {COLUMN_NAME[column.group]} · {column.total}
+            </span>
+            <ul>
+              {column.items.map((item) => {
+                const link = href(item.ref);
+                const body = (
+                  <>
+                    {item.priority && <i style={{ background: PRIORITY_COLOR[item.priority] }} />}
+                    <span>{item.name}</span>
+                    <em>{item.ref}</em>
+                  </>
+                );
+                return (
+                  <li key={item.ref}>
+                    {link ? (
+                      <a href={link} target="_top">
+                        {body}
+                      </a>
+                    ) : (
+                      <div>{body}</div>
+                    )}
+                  </li>
+                );
+              })}
+              {column.total > column.items.length && (
+                <li className="sb-more">+{column.total - column.items.length} more in Space</li>
+              )}
+            </ul>
+          </section>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** One renderer per feed or screen widget. A new one fails to compile until it has a renderer. */
 export const RENDERERS: { [K in LiveWidgetKey]: (props: RendererProps<K>) => ReactNode } = {
   clock: Clock,
   logo: ({ data }) => <Logo data={data} />,
@@ -284,21 +419,11 @@ export const RENDERERS: { [K in LiveWidgetKey]: (props: RendererProps<K>) => Rea
   timer: Timer,
   countdown: Countdown,
   announcements: ({ data }) => <Announcements data={data} />,
-  radio: ({ data, w, h }) => <RadioWidget data={data} w={w} h={h} />,
+  radio: ({ data, w, h, surface }) => <RadioWidget data={data} w={w} h={h} playable={surface === "home"} />,
+  stats: ({ data, w }) => <Stats data={data} w={w} />,
+  kpi: ({ data, options, w, h }) => <Kpi data={data} options={options} w={w} h={h} />,
+  kanban: ({ data }) => <Kanban data={data} />,
 };
-
-export function ComingSoon({ widget }: { widget: WidgetKey }) {
-  const def = WIDGETS[widget];
-  return (
-    <div className="sb-tile sb-soon">
-      <span className="sb-lbl">{def.name}</span>
-      <span className="name">Coming soon</span>
-      <span className="sb-muted">
-        {def.description} Arrives with Plaza {def.source.kind === "coming_soon" ? def.source.module : ""}.
-      </span>
-    </div>
-  );
-}
 
 export function TileMessage({ widget, children }: { widget: WidgetKey; children: ReactNode }) {
   return (

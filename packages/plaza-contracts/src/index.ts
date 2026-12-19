@@ -13,6 +13,8 @@ export * from "./space-api.ts";
 export * from "./space-webhook.ts";
 export * from "./streaks.ts";
 export * from "./xp.ts";
+export * from "./board.ts";
+export * from "./widgets.ts";
 export * from "./standby.ts";
 export * from "./lobby.ts";
 export * from "./realtime.ts";
