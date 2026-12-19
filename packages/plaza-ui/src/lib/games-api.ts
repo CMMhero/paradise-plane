@@ -2,7 +2,6 @@ import {
   GameCard,
   GameError,
   GamesResponse,
-  KataPipaAnswers,
   type GameErrorCode,
   type GameId,
   type KataPipaMove,
@@ -39,7 +38,7 @@ export function refusalText(failure: unknown, fallback: string): string {
 async function requestJson<T>(
   schema: z.ZodType<T>,
   path: string,
-  init: { method?: "POST" | "PUT"; body?: string } = {},
+  init: { method?: "POST"; body?: string } = {},
 ): Promise<T> {
   const response = await apiFetch(path, {
     ...init,
@@ -61,8 +60,3 @@ export type MoveFor = { "kata-pipa": KataPipaMove; "sambung-pipa": SambungPipaMo
 
 export const sendMove = <G extends GameId>(game: G, date: PuzzleDate, move: MoveFor[G]) =>
   requestJson(GameCard, `/games/${game}/moves`, { method: "POST", body: JSON.stringify({ date, move }) });
-
-export const fetchAnswers = () => requestJson(KataPipaAnswers, "/games/kata-pipa/answers");
-
-export const saveAnswers = (words: string[]) =>
-  requestJson(KataPipaAnswers, "/games/kata-pipa/answers", { method: "PUT", body: JSON.stringify({ words }) });
