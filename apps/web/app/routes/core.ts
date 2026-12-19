@@ -57,6 +57,13 @@ export const coreRoutes: RouteConfigEntry[] = [
   // ALL APP ROUTES
   // ========================================================================
   layout("./(all)/layout.tsx", [
+    // Plaza Standby layar penuh (Paradise): di luar layout workspace dan (projects),
+    // jadi tanpa navbar, sidebar, atau padding. Rute statis ini mengalahkan splat
+    // `:workspaceSlug/plaza/*` di bawah.
+    layout("./(all)/[workspaceSlug]/(layar-penuh)/plaza/standby/layout.tsx", [
+      route(":workspaceSlug/plaza/standby", "./(all)/[workspaceSlug]/(layar-penuh)/plaza/standby/page.tsx"),
+    ]),
+
     // ======================================================================
     // WORKSPACE-SCOPED ROUTES
     // ======================================================================

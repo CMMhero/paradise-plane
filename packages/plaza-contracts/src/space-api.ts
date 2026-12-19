@@ -121,7 +121,8 @@ export const SpaceOpenIssue = z.object({
   ref: z.string(),
   name: z.string(),
   priority: IssuePriority,
-  state_group: z.enum(["backlog", "unstarted", "started"]),
+  /** A Space build that leaves it out, or sends a group Plaza doesn't know, reads as `unstarted`. */
+  state_group: z.enum(["backlog", "unstarted", "started"]).catch("unstarted"),
   target_date: isoDate.nullable(),
 });
 export type SpaceOpenIssue = z.infer<typeof SpaceOpenIssue>;

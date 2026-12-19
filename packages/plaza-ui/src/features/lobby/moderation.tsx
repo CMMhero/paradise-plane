@@ -25,10 +25,11 @@ export const MODERATION_MINUTES = [5, 15, 60, 240] as const;
 const minutesText = (minutes: number) =>
   minutes >= 60 ? `${minutes / 60} hour${minutes === 60 ? "" : "s"}` : `${minutes} minutes`;
 
-type Pending = { person: LobbyPerson; action: ModerationAction; minutes: number };
+type Moderated = Pick<LobbyPerson, "sub" | "name">;
+type Pending = { person: Moderated; action: ModerationAction; minutes: number };
 
 /** A "Moderate" menu on one person's row, with a confirm before anything happens. */
-export function ModerateMenu({ person }: { person: LobbyPerson }) {
+export function ModerateMenu({ person }: { person: Moderated }) {
   const [pending, setPending] = useState<Pending | null>(null);
   const moderate = useModerate();
   const ask = (action: ModerationAction, minutes: number) => {

@@ -1,6 +1,10 @@
 import {
   WIDGETS,
   type AnnouncementsData,
+  type KanbanData,
+  type KanbanGroup,
+  type StatsData,
+  type Surface,
   type BrandData,
   type CalendarData,
   type FeedData,
@@ -10,15 +14,17 @@ import {
   type WeatherData,
   type WidgetKey,
 } from "@plaza/contracts";
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { z } from "zod";
+import { usePlazaLocation } from "../plaza-context";
 import { clockText, localDate, pad2 } from "./lib";
+import { RadioWidget } from "./radio-widget";
 
 type Def<K extends WidgetKey> = (typeof WIDGETS)[K];
 
-/** Widgets whose data exists today. Coming-soon widgets render a shared placeholder instead. */
+/** Widgets drawn from a feed or from the screen alone. Session widgets live in `plaza-widgets.tsx`. */
 export type LiveWidgetKey = {
-  [K in WidgetKey]: Def<K>["source"] extends { kind: "coming_soon" } ? never : K;
+  [K in WidgetKey]: Def<K>["source"] extends { kind: "session" } ? never : K;
 }[WidgetKey];
 
 type DataOf<K extends WidgetKey> = Def<K>["source"] extends { kind: "server"; feed: infer F extends FeedKey }
@@ -31,6 +37,7 @@ export type RendererProps<K extends WidgetKey> = {
   now: Date;
   w: number;
   h: number;
+  surface: Surface;
 };
 
 const PRIORITY_COLOR: Record<IssuePriority, string> = {
@@ -85,8 +92,22 @@ function Logo({ data }: { data: BrandData }) {
   );
 }
 
-/** Shows the items that fit the tile, measured after layout, and counts the rest. */
-function Tasks({ data }: { data: TasksData }) {
+/** At 1x1 the count and the next item; larger, the items that fit, measured after layout, and the rest counted. */
+function Tasks({ data, w, h }: { data: TasksData; w: number; h: number }) {
+  if (w === 1 && h === 1) {
+    const next = data.issues[0];
+    return (
+      <div className="sb-tile sb-tasks" data-compact>
+        <span className="sb-lbl">My tasks</span>
+        <span className="sb-big">{data.total}</span>
+        <span className="sb-muted sb-clip">{next ? next.name : "Nothing open"}</span>
+      </div>
+    );
+  }
+  return <TaskList data={data} />;
+}
+
+function TaskList({ data }: { data: TasksData }) {
   const list = useRef<HTMLUListElement>(null);
   const [fits, setFits] = useState(data.issues.length);
   useLayoutEffect(() => {
@@ -125,7 +146,30 @@ function Tasks({ data }: { data: TasksData }) {
   );
 }
 
-function Calendar({ data, now }: { data: CalendarData; now: Date }) {
+/** At 1x1 today's date and what is due this month; larger, the month. */
+function Calendar({ data, now, w, h }: { data: CalendarData; now: Date; w: number; h: number }) {
+  if (w === 1 && h === 1) {
+    const month = localDate(now).slice(0, 7);
+    const due = data.due.filter((d) => d.date.startsWith(month)).reduce((n, d) => n + d.count, 0);
+    const holiday = data.holidays.find((d) => d.date >= localDate(now));
+    return (
+      <div className="sb-tile sb-cal" data-compact>
+        <span className="sb-lbl">{now.toLocaleDateString("en-GB", { weekday: "long" })}</span>
+        <span className="sb-day">{now.getDate()}</span>
+        <span className="sb-muted sb-clip">
+          {due > 0
+            ? `${due} due in ${now.toLocaleDateString("en-GB", { month: "long" })}`
+            : holiday
+              ? holiday.name
+              : now.toLocaleDateString("en-GB", { month: "long", year: "numeric" })}
+        </span>
+      </div>
+    );
+  }
+  return <Month data={data} now={now} />;
+}
+
+function Month({ data, now }: { data: CalendarData; now: Date }) {
   const year = now.getFullYear();
   const month = now.getMonth();
   const lead = (new Date(year, month, 1).getDay() + 6) % 7;
@@ -172,7 +216,7 @@ function Calendar({ data, now }: { data: CalendarData; now: Date }) {
   );
 }
 
-function Weather({ data }: { data: WeatherData }) {
+function Weather({ data, w, h }: { data: WeatherData; w: number; h: number }) {
   const now = weatherLook(data.code, data.is_day);
   const rain = data.hours.find((hour) => (hour.precipitation_probability ?? 0) >= 60);
   return (
@@ -188,18 +232,20 @@ function Weather({ data }: { data: WeatherData }) {
         {now.label}
         {rain ? ` · rain likely from ${rain.time.slice(11, 16)}` : ""}
       </span>
-      <div className="hrs">
-        {data.hours
-          .filter((_, i) => i > 0 && i % 2 === 1)
-          .slice(0, 4)
-          .map((hour) => (
-            <span key={hour.time}>
-              {hour.time.slice(11, 13)}
-              <br />
-              {weatherLook(hour.code).icon} {Math.round(hour.temperature)}°
-            </span>
-          ))}
-      </div>
+      {(w > 1 || h > 1) && (
+        <div className="hrs">
+          {data.hours
+            .filter((_, i) => i > 0 && i % 2 === 1)
+            .slice(0, 4)
+            .map((hour) => (
+              <span key={hour.time}>
+                {hour.time.slice(11, 13)}
+                <br />
+                {weatherLook(hour.code).icon} {Math.round(hour.temperature)}°
+              </span>
+            ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -273,30 +319,213 @@ function Announcements({ data }: { data: AnnouncementsData }) {
   );
 }
 
-/** One renderer per live widget. A widget that leaves `coming_soon` fails to compile until it has one. */
-export const RENDERERS: { [K in LiveWidgetKey]: (props: RendererProps<K>) => ReactNode } = {
-  clock: Clock,
-  logo: ({ data }) => <Logo data={data} />,
-  tasks: ({ data }) => <Tasks data={data} />,
-  calendar: ({ data, now }) => <Calendar data={data} now={now} />,
-  weather: ({ data }) => <Weather data={data} />,
-  timer: Timer,
-  countdown: Countdown,
-  announcements: ({ data }) => <Announcements data={data} />,
-};
+const percent = (rate: number) => `${Math.round(rate * 100)}%`;
 
-export function ComingSoon({ widget }: { widget: WidgetKey }) {
-  const def = WIDGETS[widget];
+/** 1x1: this week's XP. One row: every number in a line. 2x2: XP as the hero, the rest below it. */
+function Stats({ data, w, h }: { data: StatsData; w: number; h: number }) {
+  const rest = [
+    { label: "Finished", value: String(data.finished) },
+    { label: "On time", value: data.on_time_rate === null ? "–" : percent(data.on_time_rate) },
+    { label: "Focus min", value: String(data.focus_minutes) },
+    { label: "Streak", value: `${data.streak}d` },
+  ];
+  if (w === 1) {
+    return (
+      <div className="sb-tile sb-stats" data-compact>
+        <span className="sb-lbl">My week</span>
+        <span className="sb-big">{data.xp}</span>
+        <span className="sb-muted">XP · {data.finished} finished</span>
+      </div>
+    );
+  }
+  if (h >= 2) {
+    return (
+      <div className="sb-tile sb-stats" data-hero>
+        <span className="sb-lbl">My week</span>
+        <div className="hero">
+          <span className="sb-huge">{data.xp}</span>
+          <span className="sb-muted">XP this week</span>
+        </div>
+        <dl>
+          {rest.map((stat) => (
+            <div key={stat.label}>
+              <dd>{stat.value}</dd>
+              <dt>{stat.label}</dt>
+            </div>
+          ))}
+        </dl>
+      </div>
+    );
+  }
+  const shown = [{ label: "XP this week", value: String(data.xp) }, ...rest];
   return (
-    <div className="sb-tile sb-soon">
-      <span className="sb-lbl">{def.name}</span>
-      <span className="name">Coming soon</span>
-      <span className="sb-muted">
-        {def.description} Arrives with Plaza {def.source.kind === "coming_soon" ? def.source.module : ""}.
-      </span>
+    <div className="sb-tile sb-stats">
+      <span className="sb-lbl">My week</span>
+      <dl>
+        {shown.map((stat) => (
+          <div key={stat.label}>
+            <dd>{stat.value}</dd>
+            <dt>{stat.label}</dt>
+          </div>
+        ))}
+      </dl>
     </div>
   );
 }
+
+type Goal = { label: string; value: number; target: number; text: string };
+
+/** Progress toward your own weekly targets (set in the tile's settings). Plaza invents no company KPIs. */
+function Kpi({
+  data,
+  options,
+  w,
+  h,
+}: {
+  data: StatsData;
+  options: RendererProps<"kpi">["options"];
+  w: number;
+  h: number;
+}) {
+  const goals: Goal[] = [
+    { label: "Items", value: data.finished, target: options.items, text: `${data.finished}/${options.items}` },
+    {
+      label: "On time",
+      value: data.on_time_rate === null ? 0 : data.on_time_rate * 100,
+      target: options.on_time,
+      text: data.on_time_rate === null ? "–" : percent(data.on_time_rate),
+    },
+    {
+      label: "Focus",
+      value: data.focus_minutes,
+      target: options.focus_minutes,
+      text: `${data.focus_minutes}/${options.focus_minutes}m`,
+    },
+  ].filter((goal) => goal.target > 0);
+  const single = w === 1 && h === 1;
+  const rings = (w >= 2 && h >= 2) || single;
+  return (
+    <div className="sb-tile sb-kpi" data-rings={rings} data-short={h === 1 && !single} data-single={single}>
+      <span className="sb-lbl">Weekly goals</span>
+      <ul>
+        {(single ? goals.slice(0, 1) : goals).map((goal) => {
+          const done = Math.min(1, goal.value / goal.target);
+          return (
+            <li key={goal.label} style={{ "--p": done } as CSSProperties} data-met={done >= 1}>
+              <span className="bar" aria-hidden>
+                <span />
+              </span>
+              <b>{goal.text}</b>
+              <span className="sb-muted">{goal.label}</span>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+const COLUMN_NAME: Record<KanbanGroup, string> = {
+  backlog: "Backlog",
+  unstarted: "To do",
+  started: "In progress",
+  completed: "Done this week",
+};
+
+/**
+ * Read only: a card opens the item in Space. Small tiles count the columns instead; at 2x2 and up
+ * the columns show, scrolling sideways when they don't fit.
+ */
+function Kanban({ data, w, h }: { data: KanbanData; w: number; h: number }) {
+  const total = (group: KanbanGroup) => data.columns.find((column) => column.group === group)?.total ?? 0;
+  if (w === 1) {
+    return (
+      <div className="sb-tile sb-kanban" data-compact>
+        <span className="sb-lbl">In progress</span>
+        <span className="sb-big">{total("started")}</span>
+        <span className="sb-muted">
+          {total("unstarted")} to do · {total("completed")} done
+        </span>
+      </div>
+    );
+  }
+  if (h === 1) {
+    return (
+      <div className="sb-tile sb-stats sb-kanban" data-compact>
+        <span className="sb-lbl">Kanban</span>
+        <dl>
+          {data.columns.map((column) => (
+            <div key={column.group}>
+              <dd>{column.total}</dd>
+              <dt>{COLUMN_NAME[column.group]}</dt>
+            </div>
+          ))}
+        </dl>
+      </div>
+    );
+  }
+  return <KanbanColumns data={data} />;
+}
+
+function KanbanColumns({ data }: { data: KanbanData }) {
+  const { workspaceSlug, mode } = usePlazaLocation();
+  const href = (ref: string) => (mode === "app" && workspaceSlug ? `/${workspaceSlug}/browse/${ref}/` : null);
+  return (
+    <div className="sb-tile sb-kanban">
+      <div className="cols">
+        {data.columns.map((column) => (
+          <section key={column.group} aria-label={COLUMN_NAME[column.group]}>
+            <span className="sb-lbl">
+              {COLUMN_NAME[column.group]} · {column.total}
+            </span>
+            <ul>
+              {column.items.map((item) => {
+                const link = href(item.ref);
+                const body = (
+                  <>
+                    {item.priority && <i style={{ background: PRIORITY_COLOR[item.priority] }} />}
+                    <span>{item.name}</span>
+                    <em>{item.ref}</em>
+                  </>
+                );
+                return (
+                  <li key={item.ref}>
+                    {link ? (
+                      <a href={link} target="_top">
+                        {body}
+                      </a>
+                    ) : (
+                      <div>{body}</div>
+                    )}
+                  </li>
+                );
+              })}
+              {column.total > column.items.length && (
+                <li className="sb-more">+{column.total - column.items.length} more in Space</li>
+              )}
+            </ul>
+          </section>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** One renderer per feed or screen widget. A new one fails to compile until it has a renderer. */
+export const RENDERERS: { [K in LiveWidgetKey]: (props: RendererProps<K>) => ReactNode } = {
+  clock: Clock,
+  logo: ({ data }) => <Logo data={data} />,
+  tasks: ({ data, w, h }) => <Tasks data={data} w={w} h={h} />,
+  calendar: ({ data, now, w, h }) => <Calendar data={data} now={now} w={w} h={h} />,
+  weather: ({ data, w, h }) => <Weather data={data} w={w} h={h} />,
+  timer: Timer,
+  countdown: Countdown,
+  announcements: ({ data }) => <Announcements data={data} />,
+  radio: ({ data, w, h, surface }) => <RadioWidget data={data} w={w} h={h} playable={surface === "home"} />,
+  stats: ({ data, w, h }) => <Stats data={data} w={w} h={h} />,
+  kpi: ({ data, options, w, h }) => <Kpi data={data} options={options} w={w} h={h} />,
+  kanban: ({ data, w, h }) => <Kanban data={data} w={w} h={h} />,
+};
 
 export function TileMessage({ widget, children }: { widget: WidgetKey; children: ReactNode }) {
   return (

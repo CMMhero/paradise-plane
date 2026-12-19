@@ -1,9 +1,11 @@
 import { SAP_TRACK_INFO, SapTrack, type SapPracticeResult } from "@plaza/contracts";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link, useParams } from "react-router";
+import { useParams } from "react-router";
 import { ItemPlayer } from "../../components/sap-lab/item-player";
 import { Button } from "../../components/ui/button";
+import { Card } from "../../components/ui/card";
+import { PageHeader } from "../../components/ui/page-header";
 import { usePracticeAnswer, useSapPractice } from "../../hooks/use-sap-lab";
 import { sapPracticeKey } from "../../lib/sap-lab-api";
 import { usePlazaLocation } from "../../plaza-context";
@@ -25,27 +27,21 @@ function Session({ track }: { track: SapTrack }) {
   };
 
   return (
-    <section className="flex flex-col gap-6">
-      <header className="flex flex-col gap-1">
-        <Link to={href("/sap-lab")} className="w-fit text-14 text-secondary hover:text-primary">
-          SAP Lab
-        </Link>
-        <h1 className="text-24 font-semibold tracking-tight">{info.label}</h1>
-        <p className="max-w-prose text-14 text-secondary">{info.blurb}</p>
-      </header>
+    <section className="flex flex-col gap-4">
+      <PageHeader back={{ to: href("/games?tab=sap-lab"), label: "SAP Lab" }} title={info.label} />
 
       {next.error ? (
-        <div className="flex flex-col items-start gap-3 rounded-xl border bg-layer-1 p-5">
-          <p className="text-14">The next item didn't load.</p>
+        <Card className="flex flex-col items-start gap-3">
+          <p className="text-13">Didn't load.</p>
           <Button variant="outline" onClick={() => void next.refetch()}>
             Try again
           </Button>
-        </div>
+        </Card>
       ) : next.data?.item ? (
         <>
-          <p className="text-14 text-secondary tabular-nums">
+          <p className="text-13 text-secondary tabular-nums">
             {next.data.due} due · {next.data.fresh} new
-            {next.data.extra && " · extra practice: a right answer here does not move the item up"}
+            {next.data.extra && " · extra practice, answers do not move items up"}
           </p>
           <ItemPlayer
             key={next.data.item.id}
@@ -58,9 +54,9 @@ function Session({ track }: { track: SapTrack }) {
             after={
               done && (
                 <div className="flex flex-wrap items-center gap-3">
-                  <p className="text-14 text-secondary tabular-nums">
+                  <p className="text-13 text-secondary tabular-nums">
                     {done.mastery.reset
-                      ? "Back to box 1: it comes again tomorrow."
+                      ? "Back to box 1, again tomorrow."
                       : done.mastery.promoted
                         ? `Moved up to box ${done.mastery.box}.`
                         : `Stays in box ${done.mastery.box}.`}{" "}
@@ -72,7 +68,7 @@ function Session({ track }: { track: SapTrack }) {
             }
           />
           {answer.error && (
-            <p className="text-14 text-danger-primary" role="alert">
+            <p className="text-13 text-danger-primary" role="alert">
               {answer.error.message === "daily_locked"
                 ? "That item is in today's Daily SAP. Answer it there first."
                 : "That answer wasn't saved. Try again."}
@@ -80,12 +76,10 @@ function Session({ track }: { track: SapTrack }) {
           )}
         </>
       ) : next.data ? (
-        <div className="flex flex-col items-start gap-3 rounded-xl border bg-layer-1 p-5">
-          <h2 className="font-semibold">Nothing due</h2>
-          <p className="text-14 text-secondary">
-            {next.data.next_due_on
-              ? `You have seen every item in this track. The next review is ${next.data.next_due_on}.`
-              : "There are no items here yet."}
+        <Card className="flex flex-col items-start gap-3">
+          <h2 className="text-14 font-semibold">Nothing due</h2>
+          <p className="text-13 text-secondary">
+            {next.data.next_due_on ? `Next review ${next.data.next_due_on}.` : "No items yet."}
           </p>
           {next.data.next_due_on && !extra && (
             <Button
@@ -95,12 +89,12 @@ function Session({ track }: { track: SapTrack }) {
                 setDone(null);
               }}
             >
-              Practise anyway
+              Practice anyway
             </Button>
           )}
-        </div>
+        </Card>
       ) : (
-        <p className="text-14 text-secondary" aria-busy>
+        <p className="text-13 text-secondary" aria-busy>
           Loading
         </p>
       )}

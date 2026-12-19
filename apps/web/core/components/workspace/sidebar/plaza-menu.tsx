@@ -11,7 +11,7 @@ import Link from "next/link";
 import { useParams, usePathname } from "next/navigation";
 import { Disclosure, Transition } from "@headlessui/react";
 // plane imports
-import { plazaNav } from "@plaza/ui/nav";
+import { plazaNavFor } from "@plaza/ui/nav";
 import { useTranslation } from "@plane/i18n";
 import { ChevronRightIcon } from "@plane/propel/icons";
 import { cn } from "@plane/utils";
@@ -35,7 +35,7 @@ export const isPlazaItemActive = (pathname: string, base: string, itemPath: stri
 /**
  * Plaza tidak punya navigasi sendiri di dalam halamannya, jadi area-areanya
  * (`plazaNav`) tampil di sini sebagai grup yang bisa dilipat, sejajar grup
- * Workspace. Tertutup secara bawaan supaya dua belas menu tidak memanjangkan
+ * Workspace. Tertutup secara bawaan supaya delapan menu tidak memanjangkan
  * sidebar semua orang; terbuka sendiri selama orangnya di halaman Plaza.
  * Tidak tampil sama sekali bila Plaza tidak dipasang atau dimatikan untuk akun ini.
  */
@@ -44,7 +44,7 @@ export const SidebarPlazaMenu = observer(function SidebarPlazaMenu() {
   const pathname = usePathname();
   const { workspaceSlug } = useParams();
   const { toggleSidebar } = useAppTheme();
-  const { availability } = usePlazaAvailability();
+  const { availability, features } = usePlazaAvailability();
   const { setValue: setOpen, storedValue: isOpen } = useLocalStorage<boolean>("is_plaza_menu_open", false);
 
   const base = `/${workspaceSlug?.toString() ?? ""}/plaza`;
@@ -96,7 +96,7 @@ export const SidebarPlazaMenu = observer(function SidebarPlazaMenu() {
       >
         {isOpen && (
           <Disclosure.Panel as="div" className="flex flex-col gap-0.5" static>
-            {plazaNav.map((item) => (
+            {plazaNavFor(features).map((item) => (
               <Link key={item.key} href={`${base}${item.path}`} onClick={handleLinkClick}>
                 <SidebarNavItem isActive={isPlazaItemActive(pathname, base, item.path)}>
                   <div className="flex items-center gap-1.5 py-[1px]">

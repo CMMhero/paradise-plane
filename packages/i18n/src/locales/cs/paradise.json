@@ -92,7 +92,6 @@
   },
   "login_ui": {
     "panel_label": "Náhled aplikace",
-    "eyebrow": "Interní evidence úkolů",
     "slide_board_title": "Každé oddělení na jedné tabuli",
     "slide_board_desc": "Práce seskupená podle oddělení a divize.",
     "slide_dashboard_title": "Přehled o stavu každé divize",
@@ -103,13 +102,10 @@
     "slide_chat_desc": "Kanály a přímé zprávy.",
     "no_account": "Ještě nemáte účet? Obraťte se na správce IT.",
     "sign_in_title": "Přihlásit se",
-    "sign_in_subtitle": "Použijte svůj účet Space Paradise Perkasa.",
     "sign_up_title": "Vytvořte si účet",
-    "sign_up_subtitle": "Nastavte si účet Space Paradise Perkasa.",
     "app_panel_label": "Aplikace, do které se přihlašujete",
     "app_eyebrow": "Přihlásit se přes Space",
     "app_sign_in_title": "Přihlásit se do {name}",
-    "app_sign_in_subtitle": "Použijte svůj účet Space Paradise Perkasa. Hned potom se vrátíte do {name}.",
     "app_panel_note": "Jeden účet Space pro všechny aplikace Paradise Perkasa."
   },
   "navigasi_lampiran_ui": {
@@ -1749,17 +1745,11 @@
     "nav": {
       "home": "Domů",
       "arena": "Aréna",
-      "xp": "XP",
-      "leaderboard": "Žebříček",
       "games": "Hry",
-      "events": "Události",
-      "sap-lab": "SAP Lab",
       "focus": "Soustředění",
-      "notes": "Poznámky",
-      "pesan-bareng": "Pesan Bareng",
       "lobby": "Lobby",
       "radio": "Rádio",
-      "standby": "Standby",
+      "display": "Displej",
       "profile": "Profil"
     },
     "unavailable": {
@@ -1786,10 +1776,8 @@
   "masuk_ui": {
     "or": "or",
     "passkey_button": "Sign in with a passkey",
-    "passkey_hint": "Use your fingerprint, face, or screen lock. No separate PIN to remember.",
     "passkey_working": "Waiting for your passkey…",
     "qr_button": "Scan a QR code with your phone",
-    "qr_hint": "Approve on a phone that is already signed in to Space.",
     "other_ways": "Other ways:",
     "authenticator_link": "Authenticator app",
     "recovery_link": "Recovery code",
@@ -1800,13 +1788,12 @@
     "code_form": {
       "title_totp": "Enter the code from your authenticator app",
       "title_recovery": "Enter a recovery code",
-      "hint_totp": "Open Google Authenticator, Microsoft Authenticator, or a similar app and type the 6-digit code for Paradise Space.",
-      "hint_recovery": "Each recovery code works once. You got ten when you added your first passkey or authenticator app.",
+      "hint_recovery": "Each code works once.",
       "code_label_totp": "6-digit code",
       "code_label_recovery": "Recovery code",
       "switch_recovery": "Use a recovery code instead",
       "switch_totp": "Use the authenticator app instead",
-      "back": "Back to the other sign-in options",
+      "back": "Back",
       "submit": "Sign in"
     },
     "qr_panel": {

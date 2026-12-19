@@ -82,7 +82,6 @@ export const PilihanMasuk = observer(function PilihanMasuk({ nextPath, adaKolomE
       >
         {sibuk ? t("masuk_ui.passkey_working") : t("masuk_ui.passkey_button")}
       </Button>
-      <p className="text-center text-12 text-tertiary">{t("masuk_ui.passkey_hint")}</p>
     </div>
   );
   const tombolQr = tampilQr && (
@@ -96,7 +95,6 @@ export const PilihanMasuk = observer(function PilihanMasuk({ nextPath, adaKolomE
       >
         {t("masuk_ui.qr_button")}
       </Button>
-      <p className="text-center text-12 text-tertiary">{t("masuk_ui.qr_hint")}</p>
     </div>
   );
   const qrDulu = adaPengenalBawaan === false || !tampilPasskey;

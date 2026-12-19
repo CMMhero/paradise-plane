@@ -50,7 +50,7 @@ function PlazaPage() {
   const slug = workspaceSlug?.toString() ?? "";
   const { t } = useTranslation();
   const { resolvedTheme } = useTheme();
-  const { availability, retry } = usePlazaAvailability();
+  const { availability, features, retry } = usePlazaAvailability();
 
   let body;
   if (availability === undefined) body = <PlazaLoader />;
@@ -62,6 +62,7 @@ function PlazaPage() {
           workspaceSlug={slug}
           getToken={plazaTokens.getToken}
           theme={plazaTheme(resolvedTheme)}
+          features={features}
         />
       </Suspense>
     );

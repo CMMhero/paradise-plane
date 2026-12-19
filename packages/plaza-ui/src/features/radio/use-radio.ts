@@ -1,19 +1,36 @@
-import { RadioEvent, radioChannel, type BanInput, type RadioResolution, type StationPatch } from "@plaza/contracts";
+import {
+  RADIO_ROOMS_CHANNEL,
+  RadioEvent,
+  radioChannel,
+  type BanInput,
+  type LyricsStatus,
+  type RadioResolution,
+  type RadioSettingsPatch,
+  type RoomCreate,
+  type StationPatch,
+} from "@plaza/contracts";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useChannel } from "../../lib/realtime-context";
 import {
   addBan,
   clearQueue,
+  closeRoom,
+  createRoom,
   fetchAudit,
   fetchBans,
+  fetchLyrics,
   fetchResolution,
+  fetchRooms,
+  fetchSettings,
   fetchSnapshot,
   fetchStations,
+  patchSettings,
   patchStation,
   queueTracks,
   removeBan,
   removeTrack,
+  setUpvote,
   skipTrack,
   startResolve,
 } from "./radio-api";
@@ -22,6 +39,8 @@ import { radioPlayer } from "./radio-player";
 
 export const radioKey = (station: string) => ["radio", "station", station] as const;
 const STATIONS_KEY = ["radio", "stations"] as const;
+export const ROOMS_KEY = ["radio", "rooms"] as const;
+const SETTINGS_KEY = ["radio", "settings"] as const;
 const BANS_KEY = ["radio", "bans"] as const;
 const auditKey = (station: string) => ["radio", "audit", station] as const;
 
@@ -45,13 +64,74 @@ export function useRadioSnapshot(station: string) {
   useChannel(radioChannel(station), (message) => {
     if (message.type !== "event") return;
     const event = RadioEvent.safeParse(message.data);
-    if (event.success) client.setQueryData(radioKey(station), event.data.snapshot);
+    if (!event.success) return;
+    if (event.data.kind === "snapshot") client.setQueryData(radioKey(station), event.data.snapshot);
+    if (event.data.kind === "closed") {
+      radioPlayer.noteClosed(station);
+      void client.invalidateQueries({ queryKey: radioKey(station) });
+      void client.invalidateQueries({ queryKey: ROOMS_KEY });
+    }
   });
   const off = query.data?.off ?? null;
   useEffect(() => {
     radioPlayer.noteOff(station, off);
   }, [station, off]);
   return query;
+}
+
+/**
+ * The room list. Loaded once, then refetched whenever the `radio:rooms` channel says something
+ * changed, so listener counts and now playing stay live while the list is on screen.
+ */
+export function useRooms() {
+  const client = useQueryClient();
+  const query = useQuery({ queryKey: ROOMS_KEY, queryFn: fetchRooms, staleTime: 15_000 });
+  useChannel(RADIO_ROOMS_CHANNEL, (message) => {
+    if (message.type === "event") void client.invalidateQueries({ queryKey: ROOMS_KEY });
+  });
+  return query;
+}
+
+export function useCreateRoom() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (input: Partial<RoomCreate> & { name: string }) => createRoom(input),
+    onSettled: () => client.invalidateQueries({ queryKey: ROOMS_KEY }),
+  });
+}
+
+export function useCloseRoom() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (station: string) => closeRoom(station),
+    onSuccess: (_data, station) => radioPlayer.noteClosed(station),
+    onSettled: () => client.invalidateQueries({ queryKey: ROOMS_KEY }),
+  });
+}
+
+/**
+ * Lyrics of the track on air, fetched once its status says they are there (the snapshot's
+ * `lyrics` moves from `pending` once the lookup finishes). Lyrics of a track never change.
+ */
+export function useLyrics(trackId: number | null, status: LyricsStatus | null) {
+  return useQuery({
+    queryKey: ["radio", "lyrics", trackId] as const,
+    queryFn: () => fetchLyrics(trackId!),
+    enabled: trackId !== null && (status === "synced" || status === "plain"),
+    staleTime: Number.POSITIVE_INFINITY,
+  });
+}
+
+export function useRadioSettings(enabled: boolean) {
+  return useQuery({ queryKey: SETTINGS_KEY, queryFn: fetchSettings, enabled });
+}
+
+export function usePatchSettings() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (patch: RadioSettingsPatch) => patchSettings(patch),
+    onSuccess: (settings) => client.setQueryData(SETTINGS_KEY, settings),
+  });
 }
 
 /** Invalidate rather than wait for the channel, so the person's own action shows at once. */
@@ -72,6 +152,14 @@ export function useQueueTracks(station: string) {
 export function useRemoveTrack(station: string) {
   const refresh = useRefreshStation(station);
   return useMutation({ mutationFn: (trackId: number) => removeTrack(trackId), onSettled: refresh });
+}
+
+export function useUpvote(station: string) {
+  const refresh = useRefreshStation(station);
+  return useMutation({
+    mutationFn: (input: { trackId: number; on: boolean }) => setUpvote(input.trackId, input.on),
+    onSettled: refresh,
+  });
 }
 
 export function useSkip(station: string) {

@@ -39,6 +39,7 @@ from plane.authentication.oidc.akses import peran_dari
 from plane.authentication.views.app.masuk_sebagai import KUNCI_SESI as KUNCI_LIHAT_SEBAGAI
 from plane.db.models import TANPA_AKSES, AksesAplikasi, AplikasiInternal, WorkspaceMember
 from plane.plaza.autentikasi import konfigurasi_plaza
+from plane.plaza.fitur import fitur_aktif
 
 AUDIENS = "plaza"
 SLUG_APLIKASI = "plaza"
@@ -137,11 +138,13 @@ class PlazaTokenEndpoint(BaseAPIView):
             )
 
         sekarang = int(datetime.now(dt_timezone.utc).timestamp())
+        fitur = fitur_aktif()
         klaim = {
             "iss": oauth2_settings.oidc_issuer(request._request),
             "aud": AUDIENS,
             "sub": str(user.id),
             "role": peran,
+            "features": fitur,
             "iat": sekarang,
             "exp": sekarang + UMUR_DETIK,
             "jti": uuid.uuid4().hex,
@@ -152,6 +155,7 @@ class PlazaTokenEndpoint(BaseAPIView):
             {
                 "token": tandatangani(kunci, klaim),
                 "expires_at": datetime.fromtimestamp(klaim["exp"], dt_timezone.utc).isoformat(),
+                "features": fitur,
             },
             headers={"Cache-Control": "no-store"},
         )

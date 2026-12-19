@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PLAZA_FEATURES } from "./features.ts";
 
 /** Plaza roles. Space can send role keys Plaza does not know yet; those become `member`. */
 export const Role = z.enum(["admin", "member"]).catch("member");
@@ -13,6 +14,13 @@ export const SessionUser = z.object({
   role: Role,
 });
 export type SessionUser = z.infer<typeof SessionUser>;
+
+/**
+ * `GET /api/me` when signed in: the session user plus the Plaza areas that are on for this caller
+ * (`features`, known keys only; every key when the token has no `features` claim).
+ */
+export const Me = SessionUser.extend({ features: z.array(z.string()).default([...PLAZA_FEATURES]) });
+export type Me = z.infer<typeof Me>;
 
 /**
  * `GET /api/me` (and any guarded `/api` route) when not signed in. `signed_out` is true after

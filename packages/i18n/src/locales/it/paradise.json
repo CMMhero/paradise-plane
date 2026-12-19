@@ -92,7 +92,6 @@
   },
   "login_ui": {
     "panel_label": "Anteprima dell'app",
-    "eyebrow": "Gestione interna delle attività",
     "slide_board_title": "Ogni reparto su un'unica bacheca",
     "slide_board_desc": "Lavoro raggruppato per reparto e divisione.",
     "slide_dashboard_title": "Lo stato di ogni divisione",
@@ -103,13 +102,10 @@
     "slide_chat_desc": "Canali e messaggi diretti.",
     "no_account": "Non ha ancora un account? Lo chieda al Suo amministratore IT.",
     "sign_in_title": "Accedi",
-    "sign_in_subtitle": "Usa il tuo account Space Paradise Perkasa.",
     "sign_up_title": "Crea il tuo account",
-    "sign_up_subtitle": "Configura il tuo account Space Paradise Perkasa.",
     "app_panel_label": "App a cui stai accedendo",
     "app_eyebrow": "Accedi con Space",
     "app_sign_in_title": "Accedi a {name}",
-    "app_sign_in_subtitle": "Usa il tuo account Space Paradise Perkasa. Tornerai subito su {name}.",
     "app_panel_note": "Un solo account Space per tutte le app di Paradise Perkasa."
   },
   "navigasi_lampiran_ui": {
@@ -1749,17 +1745,11 @@
     "nav": {
       "home": "Home",
       "arena": "Arena",
-      "xp": "XP",
-      "leaderboard": "Classifica",
       "games": "Giochi",
-      "events": "Eventi",
-      "sap-lab": "SAP Lab",
       "focus": "Concentrazione",
-      "notes": "Note",
-      "pesan-bareng": "Pesan Bareng",
       "lobby": "Lobby",
       "radio": "Radio",
-      "standby": "Standby",
+      "display": "Schermo",
       "profile": "Profilo"
     },
     "unavailable": {
@@ -1786,10 +1776,8 @@
   "masuk_ui": {
     "or": "or",
     "passkey_button": "Sign in with a passkey",
-    "passkey_hint": "Use your fingerprint, face, or screen lock. No separate PIN to remember.",
     "passkey_working": "Waiting for your passkey…",
     "qr_button": "Scan a QR code with your phone",
-    "qr_hint": "Approve on a phone that is already signed in to Space.",
     "other_ways": "Other ways:",
     "authenticator_link": "Authenticator app",
     "recovery_link": "Recovery code",
@@ -1800,13 +1788,12 @@
     "code_form": {
       "title_totp": "Enter the code from your authenticator app",
       "title_recovery": "Enter a recovery code",
-      "hint_totp": "Open Google Authenticator, Microsoft Authenticator, or a similar app and type the 6-digit code for Paradise Space.",
-      "hint_recovery": "Each recovery code works once. You got ten when you added your first passkey or authenticator app.",
+      "hint_recovery": "Each code works once.",
       "code_label_totp": "6-digit code",
       "code_label_recovery": "Recovery code",
       "switch_recovery": "Use a recovery code instead",
       "switch_totp": "Use the authenticator app instead",
-      "back": "Back to the other sign-in options",
+      "back": "Back",
       "submit": "Sign in"
     },
     "qr_panel": {

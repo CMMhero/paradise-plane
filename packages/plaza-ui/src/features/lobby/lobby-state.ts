@@ -1,11 +1,15 @@
 import {
   AVATAR_RADIUS,
   BUBBLE_MS,
-  LOBBY_SIZE,
+  EMOTE_GLYPH,
+  INTERACTION_GLYPH,
   MAX_SPEED,
-  type LobbyEmote,
+  SIT_RANGE,
+  type LobbyInteraction,
   type LobbyPerson,
+  type LobbyRoomDef,
   type LobbyServerEvent,
+  type Seat,
 } from "@plaza/contracts";
 
 /** Remote people are drawn this far in the past, so there are always two samples to blend. */
@@ -25,22 +29,32 @@ export type Entry = {
   person: LobbyPerson;
   samples: Sample[];
   bubble: { text: string; until: number } | null;
-  emote: { emote: LobbyEmote; until: number } | null;
+  /** An emote of theirs, or what someone did to them: drawn as a floating glyph. */
+  emote: { glyph: string; until: number } | null;
 };
 
 export type LobbyState = {
+  room: LobbyRoomDef;
   you: string | null;
   people: Map<string, Entry>;
   mutedUntil: string | null;
 };
 
 export type ChatLine = { id: string; sub: string; name: string; text: string; at: string };
+export type Interaction = { from: string; to: string; action: LobbyInteraction; fromName: string };
 
 /** What an event changed, so the caller knows which React state to refresh. */
-export type Change = "roster" | "muted" | "motion" | "none" | { chat: ChatLine };
+export type Change =
+  | "roster"
+  | "muted"
+  | "motion"
+  | "none"
+  | { chat: ChatLine }
+  | { seatTaken: string }
+  | { interaction: Interaction };
 
-export function createLobbyState(): LobbyState {
-  return { you: null, people: new Map(), mutedUntil: null };
+export function createLobbyState(room: LobbyRoomDef): LobbyState {
+  return { room, you: null, people: new Map(), mutedUntil: null };
 }
 
 function bubbleOf(person: LobbyPerson, now: number): Entry["bubble"] {
@@ -76,10 +90,13 @@ export function applyEvent(state: LobbyState, event: LobbyServerEvent, now: numb
       const entry = state.people.get(event.person.sub);
       if (!entry) {
         state.people.set(event.person.sub, entryOf(event.person, now));
-      } else {
-        // Position belongs to ticks and the bubble to chat events; an update carries neither.
-        entry.person = { ...event.person, x: entry.person.x, y: entry.person.y, bubble: entry.person.bubble };
+        return "roster";
       }
+      const sat = event.person.seat !== null && event.person.seat !== entry.person.seat;
+      // Position belongs to ticks and the bubble to chat events, except that sitting down puts a
+      // person on the seat at once.
+      entry.person = { ...event.person, x: entry.person.x, y: entry.person.y, bubble: entry.person.bubble };
+      if (sat) pushSample(entry, now, event.person.x, event.person.y);
       return "roster";
     }
     case "tick": {
@@ -99,9 +116,21 @@ export function applyEvent(state: LobbyState, event: LobbyServerEvent, now: numb
     }
     case "emote": {
       const entry = state.people.get(event.sub);
-      if (entry) entry.emote = { emote: event.emote, until: now + EMOTE_MS };
+      if (entry) entry.emote = { glyph: EMOTE_GLYPH[event.emote], until: now + EMOTE_MS };
       return "motion";
     }
+    case "interact": {
+      const glyph = INTERACTION_GLYPH[event.action];
+      const from = state.people.get(event.from);
+      const to = state.people.get(event.to);
+      if (from) from.emote = { glyph, until: now + EMOTE_MS };
+      if (to) to.emote = { glyph, until: now + EMOTE_MS };
+      return {
+        interaction: { from: event.from, to: event.to, action: event.action, fromName: from?.person.name ?? "Someone" },
+      };
+    }
+    case "seat_taken":
+      return { seatTaken: event.seat };
     case "muted":
       state.mutedUntil = event.until;
       return "muted";
@@ -129,6 +158,15 @@ export function positionAt(state: LobbyState, sub: string, now: number): Point |
   return { x: last.x, y: last.y };
 }
 
+/** True while someone's last samples are still moving, so their feet animate. */
+export function isWalking(entry: Entry, now: number): boolean {
+  const n = entry.samples.length;
+  if (n < 2) return false;
+  const a = entry.samples[n - 2]!;
+  const b = entry.samples[n - 1]!;
+  return now - b.t < 300 + INTERP_DELAY_MS && (a.x !== b.x || a.y !== b.y);
+}
+
 /** The newest position the server told us, for reconciling our own avatar. */
 export function latestPosition(state: LobbyState, sub: string): Point | null {
   const entry = state.people.get(sub);
@@ -140,9 +178,9 @@ export function bubbleAt(entry: Entry, now: number): string | null {
   return entry.bubble && entry.bubble.until > now ? entry.bubble.text : null;
 }
 
-export function emoteAt(entry: Entry, now: number): { emote: LobbyEmote; age: number } | null {
+export function emoteAt(entry: Entry, now: number): { glyph: string; age: number } | null {
   return entry.emote && entry.emote.until > now
-    ? { emote: entry.emote.emote, age: EMOTE_MS - (entry.emote.until - now) }
+    ? { glyph: entry.emote.glyph, age: EMOTE_MS - (entry.emote.until - now) }
     : null;
 }
 
@@ -151,32 +189,34 @@ export function rosterOf(state: LobbyState): LobbyPerson[] {
   return [...state.people.values()].map((entry) => entry.person).sort((a, b) => a.name.localeCompare(b.name));
 }
 
-const clampAxis = (value: number, max: number) => Math.min(max - AVATAR_RADIUS, Math.max(AVATAR_RADIUS, value));
-export const clampToRoom = (p: Point): Point => ({
-  x: clampAxis(p.x, LOBBY_SIZE.width),
-  y: clampAxis(p.y, LOBBY_SIZE.height),
+export const clampToRoom = ({ walk }: LobbyRoomDef, p: Point): Point => ({
+  x: Math.min(walk.maxX, Math.max(walk.minX, p.x)),
+  y: Math.min(walk.maxY, Math.max(walk.minY, p.y)),
 });
 
 export type Input = {
-  /** Direction from keys, each -1, 0 or 1. */
+  /** Direction from keys or the joystick, each -1 to 1. A joystick pushed halfway walks at half speed. */
   dx: number;
   dy: number;
-  /** A clicked spot to walk to; ignored while a key direction is held. */
+  /** A clicked spot to walk to; ignored while a direction is held. */
   target: Point | null;
 };
 
 /** Advance our own avatar by `dtMs`. Returns the new position and the target still to reach. */
-export function stepLocal(pos: Point, input: Input, dtMs: number): { pos: Point; target: Point | null } {
+export function stepLocal(
+  room: LobbyRoomDef,
+  pos: Point,
+  input: Input,
+  dtMs: number,
+): { pos: Point; target: Point | null } {
   const reach = (LOCAL_SPEED * dtMs) / 1000;
-  if (input.dx !== 0 || input.dy !== 0) {
-    const length = Math.hypot(input.dx, input.dy);
-    return {
-      pos: clampToRoom({ x: pos.x + (input.dx / length) * reach, y: pos.y + (input.dy / length) * reach }),
-      target: null,
-    };
+  const length = Math.hypot(input.dx, input.dy);
+  if (length > 0) {
+    const scale = reach / Math.max(1, length);
+    return { pos: clampToRoom(room, { x: pos.x + input.dx * scale, y: pos.y + input.dy * scale }), target: null };
   }
   if (!input.target) return { pos, target: null };
-  const goal = clampToRoom(input.target);
+  const goal = clampToRoom(room, input.target);
   const distance = Math.hypot(goal.x - pos.x, goal.y - pos.y);
   if (distance <= reach) return { pos: goal, target: null };
   return {
@@ -188,4 +228,98 @@ export function stepLocal(pos: Point, input: Input, dtMs: number): { pos: Point;
 /** Keep our prediction unless the server put us somewhere else (it corrected a move). */
 export function reconcile(local: Point, server: Point): Point {
   return Math.hypot(local.x - server.x, local.y - server.y) > SNAP_DISTANCE ? { ...server } : local;
+}
+
+/** The seat whose spot is under `p`, generous enough for a fingertip. */
+export function seatAt(room: LobbyRoomDef, p: Point, radius = 26): Seat | null {
+  let best: Seat | null = null;
+  let bestD = radius;
+  for (const seat of room.seats) {
+    const d = Math.hypot(seat.x - p.x, seat.y - p.y);
+    if (d <= bestD) {
+      best = seat;
+      bestD = d;
+    }
+  }
+  return best;
+}
+
+/** Seats someone in the room sits on. */
+export function takenSeats(state: LobbyState): Set<string> {
+  const taken = new Set<string>();
+  for (const entry of state.people.values()) if (entry.person.seat) taken.add(entry.person.seat);
+  return taken;
+}
+
+/** The nearest free seat within reach of `p`, for the Sit button and the E key. */
+export function nearestFreeSeat(state: LobbyState, p: Point): Seat | null {
+  const taken = takenSeats(state);
+  let best: Seat | null = null;
+  let bestD = SIT_RANGE;
+  for (const seat of state.room.seats) {
+    if (taken.has(seat.id)) continue;
+    const d = Math.hypot(seat.x - p.x, seat.y - p.y);
+    if (d <= bestD) {
+      best = seat;
+      bestD = d;
+    }
+  }
+  return best;
+}
+
+/** The person drawn under `p`, not counting `except` (you). Their head sits above their feet. */
+export function personAt(
+  positions: readonly { sub: string; pos: Point }[],
+  p: Point,
+  except: string | null,
+): string | null {
+  let best: string | null = null;
+  let bestD = AVATAR_RADIUS * 1.8;
+  for (const { sub, pos } of positions) {
+    if (sub === except) continue;
+    const d = Math.hypot(pos.x - p.x, pos.y - AVATAR_RADIUS - p.y);
+    if (d <= bestD) {
+      best = sub;
+      bestD = d;
+    }
+  }
+  return best;
+}
+
+export type Camera = { scale: number; x: number; y: number };
+
+/** Below this many CSS pixels per lobby unit, characters get too small to read: the camera zooms in and follows. */
+export const MIN_SCALE = 0.78;
+export const MAX_SCALE = 1.4;
+
+/**
+ * Which part of the room a `view` (CSS pixels) shows, centred on `focus` when the room does not
+ * fit. `x`/`y` is the room point at the view's top-left corner.
+ */
+export function cameraFor(room: LobbyRoomDef, view: { width: number; height: number }, focus: Point | null): Camera {
+  const { width, height } = room.size;
+  const fit = Math.min(view.width / width, view.height / height);
+  const scale = Math.min(MAX_SCALE, Math.max(fit, MIN_SCALE));
+  const axis = (viewPx: number, size: number, centre: number) => {
+    const span = viewPx / scale;
+    if (span >= size) return (size - span) / 2;
+    return Math.min(size - span, Math.max(0, centre - span / 2));
+  };
+  const f = focus ?? { x: width / 2, y: height / 2 };
+  return { scale, x: axis(view.width, width, f.x), y: axis(view.height, height, f.y) };
+}
+
+export const screenToRoom = (camera: Camera, px: number, py: number): Point => ({
+  x: camera.x + px / camera.scale,
+  y: camera.y + py / camera.scale,
+});
+
+/** A joystick pushed from `origin` to `point`, as a direction of length 0 to 1. Small pushes count as none. */
+export function joystickVector(origin: Point, point: Point, radius: number): Point {
+  const dx = point.x - origin.x;
+  const dy = point.y - origin.y;
+  const length = Math.hypot(dx, dy);
+  if (length < radius * 0.18) return { x: 0, y: 0 };
+  const k = Math.min(1, length / radius) / length;
+  return { x: dx * k, y: dy * k };
 }

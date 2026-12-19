@@ -21,7 +21,16 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../components/ui/ta
 import { clockText } from "../common/time";
 import { fieldClass } from "../common/work-item-select";
 import { apiErrorCopy, AUDIT_COPY, auditTitle } from "./radio-format";
-import { useAddBan, useAudit, useBans, useClearQueue, usePatchStation, useRemoveBan } from "./use-radio";
+import {
+  useAddBan,
+  useAudit,
+  useBans,
+  useClearQueue,
+  usePatchSettings,
+  usePatchStation,
+  useRadioSettings,
+  useRemoveBan,
+} from "./use-radio";
 
 type ConfirmProps = {
   open: boolean;
@@ -104,7 +113,7 @@ function SettingsForm({ station }: { station: RadioSnapshot["station"] }) {
 
   return (
     <form onSubmit={save} className="grid gap-3 sm:grid-cols-2">
-      <Field label="Station name">
+      <Field label="Room name">
         {(id) => (
           <input id={id} value={name} maxLength={40} onChange={(e) => setName(e.target.value)} className={fieldClass} />
         )}
@@ -166,6 +175,26 @@ function SettingsForm({ station }: { station: RadioSnapshot["station"] }) {
   );
 }
 
+/** Radio-wide: whether rooms show lyrics (looked up on LRCLIB by track and artist name only). */
+function LyricsSwitch() {
+  const settings = useRadioSettings(true);
+  const patch = usePatchSettings();
+  const on = settings.data?.lyrics ?? false;
+  return (
+    <label className="flex items-center gap-2 text-14">
+      <input
+        type="checkbox"
+        checked={on}
+        disabled={!settings.data || patch.isPending}
+        onChange={(event) => patch.mutate({ lyrics: event.target.checked })}
+        className="size-4 accent-accent-primary"
+      />
+      Show lyrics in every room
+      {patch.isError && <span className="text-danger-primary">{apiErrorCopy(patch.error)}</span>}
+    </label>
+  );
+}
+
 function StationTab({ snapshot }: { snapshot: RadioSnapshot }) {
   const { station } = snapshot;
   const patch = usePatchStation(station.id);
@@ -180,7 +209,7 @@ function StationTab({ snapshot }: { snapshot: RadioSnapshot }) {
           disabled={patch.isPending}
         >
           <Power />
-          {station.enabled ? "Switch station off" : "Switch station on"}
+          {station.enabled ? "Switch room off" : "Switch room on"}
         </Button>
         <Button variant="outline" onClick={() => setConfirm("clear")} disabled={snapshot.queue.length === 0}>
           Clear queue
@@ -190,10 +219,11 @@ function StationTab({ snapshot }: { snapshot: RadioSnapshot }) {
           {patch.isError && !confirm ? apiErrorCopy(patch.error) : ""}
         </p>
       </div>
+      <LyricsSwitch />
       <SettingsForm station={station} />
       <Confirm
         open={confirm === "off"}
-        title="Switch the station off?"
+        title="Switch the room off?"
         description="The music stops for everyone and nobody can listen or add songs until you switch it on again."
         action="Switch off"
         busy={patch.isPending}

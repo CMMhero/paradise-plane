@@ -84,6 +84,16 @@ paradise_config_variables = [
         "category": "PLAZA",
         "is_encrypted": False,
     },
+    # Fitur Plaza yang bisa dimatikan satu per satu (plane/plaza/fitur.py). Hanya "0" mematikan.
+    *(
+        {
+            "key": f"PLAZA_FEATURE_{fitur.upper().replace('-', '_')}",
+            "value": os.environ.get(f"PLAZA_FEATURE_{fitur.upper().replace('-', '_')}", "1"),
+            "category": "PLAZA",
+            "is_encrypted": False,
+        }
+        for fitur in ("arena", "games", "sap-lab", "focus", "notes", "lobby", "radio", "display", "profiles")
+    ),
     # Masuk tanpa kata sandi (paradise/MASUK.md). Saklar per cara masuk di God Mode >
     # Access methods; bawaan hidup karena setiap orang tetap memilih sendiri. RP ID dan
     # origin passkey kosong = turunan dari WEB_URL (plane/authentication/masuk/pihak.py).

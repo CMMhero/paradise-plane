@@ -9,5 +9,5 @@
 // so the sidebar gets Plaza's area list without pulling in the rest of Plaza.
 // Its types are the ones @plaza/ui exports. See paradise/PLAZA.md.
 declare module "@plaza/ui/nav" {
-  export { plazaNav, type PlazaIconName, type PlazaNavItem } from "@plaza/ui";
+  export { plazaNav, plazaNavFor, type PlazaIconName, type PlazaNavItem } from "@plaza/ui";
 }

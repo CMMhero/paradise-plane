@@ -1,60 +1,86 @@
 import type { RadioSnapshot } from "@plaza/contracts";
-import { X } from "lucide-react";
+import { ChevronUp, X } from "lucide-react";
 import { Button } from "../../components/ui/button";
+import { cn } from "../../lib/utils";
+import type { Me } from "./now-playing";
 import { apiErrorCopy, clock, queueLength } from "./radio-format";
 import { Thumb } from "./thumb";
-import { useRemoveTrack } from "./use-radio";
+import { useRemoveTrack, useUpvote } from "./use-radio";
 
-type Props = { snapshot: RadioSnapshot; me: { sub: string; isAdmin: boolean } };
-
-/** Up next, in play order. People remove their own songs; admins remove any. */
-export function QueueList({ snapshot, me }: Props) {
+/**
+ * Up next, in play order. People in the room upvote songs to play them sooner. People remove
+ * their own songs; the room's owner and admins remove any.
+ */
+export function QueueList({ snapshot, me }: { snapshot: RadioSnapshot; me: Me }) {
   const remove = useRemoveTrack(snapshot.station.id);
+  const upvote = useUpvote(snapshot.station.id);
   const { queue } = snapshot;
+  const listening = snapshot.listeners.some((person) => person.sub === me.sub);
+  const moderator = me.isAdmin || snapshot.station.owner?.sub === me.sub;
+  const error = remove.error ?? upvote.error;
   return (
-    <section aria-labelledby="queue-heading" className="flex flex-col gap-3 rounded-xl border bg-layer-1 p-5">
+    <section aria-labelledby="queue-heading" className="flex flex-col gap-3 rounded-xl border bg-layer-1 p-4 sm:p-5">
       <div className="flex items-baseline justify-between gap-2">
         <h2 id="queue-heading" className="text-16 font-semibold">
           Up next
         </h2>
         {queue.length > 0 && (
           <span className="text-14 text-secondary">
-            {queue.length} {queue.length === 1 ? "song" : "songs"} · {queueLength(queue)}
+            {queue.length} · {queueLength(queue)}
           </span>
         )}
       </div>
       {queue.length === 0 ? (
-        <p className="text-14 text-secondary">The queue is empty.</p>
+        <p className="text-14 text-secondary">Empty. Add a song.</p>
       ) : (
-        <ol className="flex flex-col gap-3">
-          {queue.map((track, index) => (
-            <li key={track.id} className="flex items-center gap-3">
-              <span className="w-5 text-right text-14 text-secondary tabular-nums">{index + 1}</span>
-              <Thumb url={track.thumbnail_url} className="size-10" />
-              <span className="min-w-0 flex-1 text-14">
-                <span className="block truncate font-medium">{track.title}</span>
-                <span className="block truncate text-12 text-secondary">
-                  {track.requested_by.name} · {clock(track.duration_s)}
-                </span>
-              </span>
-              {(me.isAdmin || track.requested_by.sub === me.sub) && (
+        <ol className="flex flex-col gap-2">
+          {queue.map((track) => {
+            const mine = track.requested_by.sub === me.sub;
+            const voted = track.upvoters.includes(me.sub);
+            return (
+              <li key={track.id} className="flex items-center gap-2">
                 <Button
                   variant="ghost"
-                  size="icon-sm"
-                  disabled={remove.isPending}
-                  onClick={() => remove.mutate(track.id)}
-                  aria-label={`Remove ${track.title}`}
+                  size="sm"
+                  disabled={mine || (!listening && !voted) || upvote.isPending}
+                  onClick={() => upvote.mutate({ trackId: track.id, on: !voted })}
+                  aria-pressed={voted}
+                  aria-label={`Upvote ${track.title}, ${track.upvotes} ${track.upvotes === 1 ? "vote" : "votes"}`}
+                  title={mine ? "Your song" : !listening && !voted ? "Join the room to vote" : undefined}
+                  className={cn(
+                    "flex h-auto w-9 flex-col gap-0 px-0 py-0.5 tabular-nums",
+                    voted && "text-accent-primary",
+                  )}
                 >
-                  <X />
+                  <ChevronUp />
+                  <span className="text-12">{track.upvotes}</span>
                 </Button>
-              )}
-            </li>
-          ))}
+                <Thumb url={track.thumbnail_url} className="size-10" />
+                <span className="min-w-0 flex-1 text-14">
+                  <span className="block truncate font-medium">{track.title}</span>
+                  <span className="block truncate text-12 text-secondary">
+                    {track.requested_by.name} · {clock(track.duration_s)}
+                  </span>
+                </span>
+                {(moderator || mine) && (
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    disabled={remove.isPending}
+                    onClick={() => remove.mutate(track.id)}
+                    aria-label={`Remove ${track.title}`}
+                  >
+                    <X />
+                  </Button>
+                )}
+              </li>
+            );
+          })}
         </ol>
       )}
-      {remove.isError && (
+      {error && (
         <p className="text-14 text-danger-primary" role="status">
-          {apiErrorCopy(remove.error)}
+          {apiErrorCopy(error)}
         </p>
       )}
     </section>

@@ -15,7 +15,7 @@ import {
 import { useMe } from "../../hooks/use-me";
 import { usePlazaLocation } from "../../plaza-context";
 import { ApiError } from "../common/http";
-import { ProfileBlocks, ProfileHeader, PublicBadge } from "./profile-card";
+import { ProfileCard, PublicBadge } from "./profile-card";
 import { fetchProfile, profileErrorText, profileKey, releaseProfile, takedownProfile } from "./profiles-api";
 
 function TakedownDialog({ sub, name, onClose }: { sub: string; name: string; onClose: () => void }) {
@@ -125,13 +125,9 @@ export function PersonProfilePage() {
 
   return (
     <section className="flex flex-col gap-4">
-      <ProfileHeader
-        name={view.name}
-        handle={view.handle}
-        headline={view.headline}
-        bio={view.bio}
-        links={view.links}
-        accent={view.accent}
+      <ProfileCard
+        view={view}
+        showSwitches={view.is_self}
         status={
           <>
             <PublicBadge isPublic={view.is_public} />
@@ -149,7 +145,6 @@ export function PersonProfilePage() {
           Unpublished by an admin: {view.hold.reason}
         </p>
       )}
-      <ProfileBlocks blocks={view.blocks} showSwitches={view.is_self} />
       {takingDown && <TakedownDialog sub={view.sub} name={view.name} onClose={() => setTakingDown(false)} />}
     </section>
   );

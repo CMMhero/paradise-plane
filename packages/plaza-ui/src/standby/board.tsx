@@ -1,23 +1,38 @@
-import { FEEDS, WIDGETS, type LayoutTile, type StandbyLayout, type TileFeed, type WidgetDef } from "@plaza/contracts";
+import {
+  FEEDS,
+  WIDGETS,
+  type LayoutTile,
+  type StandbyLayout,
+  type Surface,
+  type TileFeed,
+  type WidgetDef,
+} from "@plaza/contracts";
 import type { ReactNode } from "react";
+import { usePlazaLocation } from "../plaza-context";
 import { asOfText } from "./lib";
-import { ComingSoon, RENDERERS, TileMessage, type LiveWidgetKey, type RendererProps } from "./widgets";
+import { SESSION_RENDERERS, type SessionWidgetKey } from "./plaza-widgets";
+import { WidgetBoard, type BoardEditing } from "./widget-board";
+import { RENDERERS, TileMessage, type LiveWidgetKey, type RendererProps } from "./widgets";
 import "./standby.css";
 
-type BoardProps = {
-  layout: StandbyLayout;
-  /** Feed entries by tile id. Absent in a layout preview. */
+type TileProps = {
+  tile: LayoutTile;
+  /** Feed entries by tile id. Null in a layout preview with no data. */
   feed: Record<string, TileFeed> | null;
   now: Date;
-  night?: boolean;
-  offset?: readonly [number, number];
-  editing?: { selected: string | null; onTile: (id: string) => void; onEmpty: (x: number, y: number) => void };
-  chrome?: ReactNode;
+  surface: Surface;
 };
 
-function TileBody({ tile, feed, now }: { tile: LayoutTile; feed: BoardProps["feed"]; now: Date }) {
+/** One tile's content, from its widget's source: the screen, a server feed or the person's session. */
+export function TileBody({ tile, feed, now, surface }: TileProps) {
+  const { mode } = usePlazaLocation();
   const def: WidgetDef = WIDGETS[tile.widget];
-  if (def.source.kind === "coming_soon") return <ComingSoon widget={tile.widget} />;
+  if (def.source.kind === "session") {
+    if (mode === "device")
+      return <TileMessage widget={tile.widget}>Open Standby signed in to Plaza to show this.</TileMessage>;
+    const Session = SESSION_RENDERERS[tile.widget as SessionWidgetKey];
+    return <Session w={tile.w} h={tile.h} surface={surface} />;
+  }
 
   const options = def.options.safeParse(tile.options);
   if (!options.success) return <TileMessage widget={tile.widget}>Check this tile's settings.</TileMessage>;
@@ -38,72 +53,45 @@ function TileBody({ tile, feed, now }: { tile: LayoutTile; feed: BoardProps["fee
   const Renderer = RENDERERS[tile.widget as LiveWidgetKey] as (props: RendererProps<LiveWidgetKey>) => ReactNode;
   return (
     <>
-      <Renderer options={options.data as never} data={data as never} now={now} w={tile.w} h={tile.h} />
+      <Renderer
+        options={options.data as never}
+        data={data as never}
+        now={now}
+        w={tile.w}
+        h={tile.h}
+        surface={surface}
+      />
       {asOf && <span className="sb-asof">as of {asOfText(asOf, now)}</span>}
     </>
   );
 }
 
-/** The display grid. The same component draws the tablet, the on-device editor and the phone preview. */
-export function Board({ layout, feed, now, night = false, offset = [0, 0], editing, chrome }: BoardProps) {
-  const { cols, rows } = layout.grid;
-  const covered = new Set(
-    layout.tiles.flatMap((t) =>
-      Array.from({ length: t.w * t.h }, (_, i) => `${t.x + (i % t.w)},${t.y + Math.floor(i / t.w)}`),
-    ),
-  );
-  const empty = editing
-    ? Array.from({ length: cols * rows }, (_, i) => ({ x: i % cols, y: Math.floor(i / cols) })).filter(
-        ({ x, y }) => !covered.has(`${x},${y}`),
-      )
-    : [];
+type BoardProps = {
+  layout: StandbyLayout;
+  feed: Record<string, TileFeed> | null;
+  now: Date;
+  night?: boolean;
+  offset?: readonly [number, number];
+  editing?: BoardEditing | null;
+  chrome?: ReactNode;
+};
 
+/** The display: a fixed grid filling the screen. The same component draws the tablet, the editor's preview and the phone preview. */
+export function Board({ layout, feed, now, night = false, offset = [0, 0], editing = null, chrome }: BoardProps) {
+  const { cols, rows } = layout.grid;
   return (
-    <div
-      className={`sb-root sb-board${night ? " sb-night" : ""}${editing ? " sb-editing" : ""}${chrome ? " sb-has-chrome" : ""}`}
-    >
+    <div className={`sb-root sb-board${night ? " sb-night" : ""}${chrome ? " sb-has-chrome" : ""}`}>
       <div style={{ display: "contents", ["--u" as string]: "max(1cqw, 1.4cqh)" }}>{chrome}</div>
-      <div
-        className="sb-grid"
-        style={{
-          ["--u" as string]: `calc(4cqw / ${cols})`,
-          gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
-          gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))`,
-          transform: `translate(${offset[0]}px, ${offset[1]}px)`,
-        }}
-      >
-        {layout.tiles.map((tile) => (
-          <div
-            key={`${tile.id}:${JSON.stringify(tile.options)}`}
-            className="sb-cell"
-            data-selected={editing?.selected === tile.id}
-            style={{ gridColumn: `${tile.x + 1} / span ${tile.w}`, gridRow: `${tile.y + 1} / span ${tile.h}` }}
-            {...(editing && {
-              role: "button",
-              tabIndex: 0,
-              "aria-label": `Edit ${WIDGETS[tile.widget].name}`,
-              onClick: () => editing.onTile(tile.id),
-              onKeyDown: (event: React.KeyboardEvent) => {
-                if (event.key === "Enter" || event.key === " ") editing.onTile(tile.id);
-              },
-            })}
-          >
-            <TileBody tile={tile} feed={feed} now={now} />
-          </div>
-        ))}
-        {empty.map(({ x, y }) => (
-          <button
-            key={`${x},${y}`}
-            type="button"
-            className="sb-empty"
-            style={{ gridColumn: x + 1, gridRow: y + 1 }}
-            aria-label={`Add a widget at column ${x + 1}, row ${y + 1}`}
-            onClick={() => editing?.onEmpty(x, y)}
-          >
-            +
-          </button>
-        ))}
-      </div>
+      <WidgetBoard
+        tiles={layout.tiles}
+        cols={cols}
+        rows={rows}
+        editing={editing}
+        style={{ ["--u" as string]: `calc(4cqw / ${cols})`, transform: `translate(${offset[0]}px, ${offset[1]}px)` }}
+        render={(tile) => (
+          <TileBody key={JSON.stringify(tile.options)} tile={tile} feed={feed} now={now} surface="display" />
+        )}
+      />
     </div>
   );
 }

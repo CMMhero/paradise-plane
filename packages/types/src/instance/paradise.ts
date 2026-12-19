@@ -43,7 +43,35 @@ export type TInstanceParadiseNumberKeys =
 export type TInstanceGoogleCalendarConfigurationKeys = "GOOGLE_CALENDAR_CLIENT_ID" | "GOOGLE_CALENDAR_CLIENT_SECRET";
 
 /** Paradise Plaza: HMAC key for /api/internal/plaza/ (paradise/PLAZA.md). */
-export type TInstancePlazaConfigurationKeys = "PLAZA_ENABLED" | "PLAZA_KEY_ID" | "PLAZA_SECRET" | "PLAZA_BASE_URL";
+export type TInstancePlazaConfigurationKeys =
+  | "PLAZA_ENABLED"
+  | "PLAZA_KEY_ID"
+  | "PLAZA_SECRET"
+  | "PLAZA_BASE_URL"
+  | TInstancePlazaFeatureConfigurationKeys;
+
+/** Plaza features an admin can turn off ("1" on, "0" off). Home is always on. Mirrors `KUNCI_FITUR` in plane/plaza/fitur.py. */
+export type TPlazaFeature =
+  | "arena"
+  | "games"
+  | "sap-lab"
+  | "focus"
+  | "notes"
+  | "lobby"
+  | "radio"
+  | "display"
+  | "profiles";
+
+export type TInstancePlazaFeatureConfigurationKeys =
+  | "PLAZA_FEATURE_ARENA"
+  | "PLAZA_FEATURE_GAMES"
+  | "PLAZA_FEATURE_SAP_LAB"
+  | "PLAZA_FEATURE_FOCUS"
+  | "PLAZA_FEATURE_NOTES"
+  | "PLAZA_FEATURE_LOBBY"
+  | "PLAZA_FEATURE_RADIO"
+  | "PLAZA_FEATURE_DISPLAY"
+  | "PLAZA_FEATURE_PROFILES";
 
 export type TInstanceParadiseConfigurationKeys =
   | TInstanceParadiseToggleKeys

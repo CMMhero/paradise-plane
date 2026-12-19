@@ -6,15 +6,18 @@ import { useSaveAvatar } from "./use-lobby";
 
 const COLOR_NAMES = ["Red", "Green", "Blue", "Brown", "Purple", "Pink", "Teal", "Amber", "Slate", "Forest"];
 const SHAPES: { value: LobbyShape; label: string }[] = [
-  { value: "circle", label: "Circle" },
+  { value: "circle", label: "Round" },
   { value: "blob", label: "Blob" },
+  { value: "cat", label: "Cat ears" },
+  { value: "bear", label: "Bear ears" },
+  { value: "bunny", label: "Bunny ears" },
 ];
 
 const radio = "peer sr-only";
 const chip =
   "grid cursor-pointer place-items-center rounded-lg border bg-surface-1 text-14 peer-checked:border-accent-strong peer-checked:ring-3 peer-checked:ring-accent-strong/30 peer-focus-visible:ring-3 peer-focus-visible:ring-accent-strong/50";
 
-/** Pick colour, shape and face, see it, save it. The server tells the room when it saves. */
+/** Pick colour, head and face, see it, save it. The server tells the room when it saves. */
 export function AvatarCustomiser({ avatar, initials }: { avatar: LobbyAvatar; initials: string }) {
   const [draft, setDraft] = useState(avatar);
   const save = useSaveAvatar();
@@ -57,8 +60,8 @@ export function AvatarCustomiser({ avatar, initials }: { avatar: LobbyAvatar; in
       </fieldset>
 
       <fieldset className="flex flex-col gap-2">
-        <legend className="mb-2 text-14 font-medium">Shape</legend>
-        <div className="flex gap-2">
+        <legend className="mb-2 text-14 font-medium">Head</legend>
+        <div className="flex flex-wrap gap-2">
           {SHAPES.map(({ value, label }) => (
             <label key={value} className="relative">
               <input

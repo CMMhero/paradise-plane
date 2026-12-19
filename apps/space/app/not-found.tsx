@@ -9,7 +9,7 @@ import SomethingWentWrongImage from "@/app/assets/something-went-wrong.svg?url";
 
 function NotFound() {
   return (
-    <div className="grid h-screen w-screen place-items-center bg-surface-1">
+    <div className="grid h-dvh w-screen place-items-center bg-surface-1">
       <div className="text-center">
         <div className="mx-auto grid size-32 place-items-center rounded-full md:size-52">
           <div className="grid size-16 place-items-center md:size-32">

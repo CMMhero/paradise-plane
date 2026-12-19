@@ -7,21 +7,15 @@
 
 import type { LucideIcon } from "lucide-react";
 import {
-  CalendarDays,
-  Crown,
-  FlaskConical,
   Gamepad2,
   House,
   MonitorSmartphone,
-  NotebookPen,
   PartyPopper,
   Radio,
-  Sparkles,
   Timer,
   Trophy,
   UserRound,
   UsersRound,
-  UtensilsCrossed,
 } from "lucide-react";
 import type { PlazaIconName } from "@plaza/ui";
 import { cn } from "@plane/utils";
@@ -36,15 +30,9 @@ import { TINT_ICON_CLASS } from "@/components/common/tint";
  */
 const PLAZA_ICONS: Record<PlazaIconName, { icon: LucideIcon; hue: TTintHue }> = {
   house: { icon: House, hue: "indigo" },
-  "calendar-days": { icon: CalendarDays, hue: "crimson" },
-  "flask-conical": { icon: FlaskConical, hue: "emerald" },
   trophy: { icon: Trophy, hue: "yellow" },
-  sparkles: { icon: Sparkles, hue: "purple" },
-  crown: { icon: Crown, hue: "orange" },
   "gamepad-2": { icon: Gamepad2, hue: "pink" },
   timer: { icon: Timer, hue: "crimson" },
-  "notebook-pen": { icon: NotebookPen, hue: "emerald" },
-  "utensils-crossed": { icon: UtensilsCrossed, hue: "orange" },
   "users-round": { icon: UsersRound, hue: "indigo" },
   radio: { icon: Radio, hue: "pink" },
   "monitor-smartphone": { icon: MonitorSmartphone, hue: "grey" },

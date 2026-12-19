@@ -1,35 +1,38 @@
-import { trimTrailingSlashes } from "@plaza/contracts";
+import { trimTrailingSlashes, type PlazaFeature } from "@plaza/contracts";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useRef, useState, type ReactNode } from "react";
-import { Outlet, Route, Routes } from "react-router";
+import { Navigate, Outlet, Route, Routes, useLocation } from "react-router";
 import { BadgeToaster } from "./components/achievements/badge-toaster";
 import { TooltipProvider } from "./components/ui/tooltip";
-import { NAV } from "./data/nav";
-import { EventPage, EventsPage } from "./features/events";
-import { FocusChip, FocusPage } from "./features/focus";
+import { FocusChip } from "./features/focus";
 import { LobbyPage } from "./features/lobby";
-import { NotesPage } from "./features/notes";
 import { NotificationBell } from "./features/notifications";
-import { PesanBarengOrderPage, PesanBarengPage } from "./features/pesan-bareng";
 import { PersonProfilePage, ProfileAuditPage, ProfileEditorPage } from "./features/profiles";
 import { RadioChip, RadioPage } from "./features/radio";
 import { RealtimeProvider } from "./lib/realtime-context";
 import { createApiClient, DEFAULT_API_BASE, setApiClient, type GetToken } from "./lib/api-client";
-import { GamesPage } from "./pages/games/games-page";
+import { useFeatures } from "./hooks/use-features";
 import { KataPipaPage } from "./pages/games/kata-pipa-page";
 import { HomePage } from "./pages/home/home-page";
-import { LeaderboardPage } from "./pages/leaderboard";
 import { SambungPipaPage } from "./pages/games/sambung-pipa-page";
 import { NotFoundPage } from "./pages/not-found-page";
 import { OfficeCalendarPage } from "./pages/office-calendar/office-calendar-page";
-import { SapDailyPage, SapLabPage, SapPracticePage } from "./pages/sap-lab";
-import { PlaceholderPage } from "./pages/placeholder-page";
+import { SapDailyPage, SapPracticePage } from "./pages/sap-lab";
+import { ArenaArea } from "./pages/areas/arena-area";
+import { FocusArea } from "./pages/areas/focus-area";
+import { GamesArea } from "./pages/areas/games-area";
 import { ProfilePage } from "./pages/profile/profile-page";
-import { XpPage } from "./pages/xp-page";
-import { PlazaLocationProvider, serverBaseOf, type PlazaLocation } from "./plaza-context";
+import {
+  PlazaFeaturesContext,
+  PlazaLocationProvider,
+  serverBaseOf,
+  usePlazaLocation,
+  type PlazaLocation,
+} from "./plaza-context";
 import { StandbyDevicesPage } from "./standby/devices-page";
 import { StandbyLauncher } from "./standby/launcher";
 import { PairPage } from "./standby/pair-page";
+import { PinButton } from "./standby/pin-button";
 import { StandbyScreen } from "./standby/standby-screen";
 
 export type PlazaAppProps = {
@@ -48,37 +51,43 @@ export type PlazaAppProps = {
    * `<html data-theme>` and the colour variables Space sets there.
    */
   theme?: "light" | "dark";
+  /**
+   * The enabled feature keys (`PLAZA_FEATURES`), from the `features` claim of the Space token.
+   * Leave it out to show everything; `[]` turns everything off. Plaza also asks its server, and an
+   * area shows only while both say it is on.
+   */
+  features?: readonly string[];
 };
 
-/** Built pages by nav path. Areas not listed here still show their placeholder. */
-const PAGES: Partial<Record<string, ReactNode>> = {
-  "/": <HomePage />,
-  "/events": <EventsPage />,
-  "/focus": <FocusPage />,
-  "/games": <GamesPage />,
-  "/leaderboard": <LeaderboardPage />,
-  "/lobby": <LobbyPage />,
-  "/notes": <NotesPage />,
-  "/sap-lab": <SapLabPage />,
-  "/pesan-bareng": <PesanBarengPage />,
-  "/profile": <ProfilePage />,
-  "/radio": <RadioPage />,
-  "/xp": <XpPage />,
-  "/standby/devices": <StandbyDevicesPage />,
-};
+/** Shows `children` while `feature` is on, and the not-found page otherwise. */
+function Gate({ feature, children }: { feature: PlazaFeature; children: ReactNode }) {
+  return useFeatures().isOn(feature) ? children : <NotFoundPage />;
+}
+
+/** The same area at its new address, for bookmarks and links from before the menus were merged. */
+function Moved({ to }: { to: string }) {
+  const { href } = usePlazaLocation();
+  const { search } = useLocation();
+  const target = new URL(to, "https://plaza.invalid");
+  const params = new URLSearchParams(search);
+  for (const [key, value] of target.searchParams) params.set(key, value);
+  const query = params.toString();
+  return <Navigate to={`${href(target.pathname)}${query ? `?${query}` : ""}`} replace />;
+}
 
 /**
- * The page frame inside the host's own layout: the running focus timer, the radio chip while music plays, the notification bell and
- * the Standby button above the page, and toasts for newly earned badges. The timer chip stays
- * mounted on every Plaza page, so it also fades ambient sound out at a break.
+ * The page frame inside the host's own layout: Pin to Home for the page on screen, the running focus timer, the radio chip while
+ * music plays, the notification bell and the Standby button above the page, and toasts for newly earned badges.
  */
 function PlazaFrame() {
+  const features = useFeatures();
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-4 py-6 sm:px-6">
-      <div className="flex items-center justify-end gap-1">
-        <StandbyLauncher />
-        <RadioChip />
-        <FocusChip />
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-3 px-4 py-3 sm:gap-4 sm:px-6 sm:py-6">
+      <div className="flex flex-wrap items-center justify-end gap-1">
+        <PinButton />
+        {features.isOn("display") && <StandbyLauncher />}
+        {features.isOn("radio") && <RadioChip />}
+        {features.isOn("focus") && <FocusChip />}
         <NotificationBell />
       </div>
       <Outlet />
@@ -92,11 +101,13 @@ export function PlazaRoot({
   apiBase = DEFAULT_API_BASE,
   getToken,
   location,
+  features,
   children,
 }: {
   apiBase?: string;
   getToken: GetToken;
   location: Omit<PlazaLocation, "serverBase">;
+  features?: readonly string[];
   children: ReactNode;
 }) {
   const latest = useRef(getToken);
@@ -107,9 +118,11 @@ export function PlazaRoot({
   return (
     <QueryClientProvider client={queries}>
       <PlazaLocationProvider value={{ ...location, serverBase: serverBaseOf(client.apiBase) }}>
-        <RealtimeProvider>
-          <TooltipProvider>{children}</TooltipProvider>
-        </RealtimeProvider>
+        <PlazaFeaturesContext.Provider value={features ?? null}>
+          <RealtimeProvider>
+            <TooltipProvider>{children}</TooltipProvider>
+          </RealtimeProvider>
+        </PlazaFeaturesContext.Provider>
       </PlazaLocationProvider>
     </QueryClientProvider>
   );
@@ -120,36 +133,140 @@ export function PlazaRoot({
  * (`/:workspaceSlug/plaza/*` in Space). Full-screen pages (Standby) ask for full screen
  * themselves; everything else fits inside the host's layout.
  */
-export function PlazaApp({ basePath, getToken, workspaceSlug, apiBase, theme }: PlazaAppProps) {
+export function PlazaApp({ basePath, getToken, workspaceSlug, apiBase, theme, features }: PlazaAppProps) {
   const mount = trimTrailingSlashes(basePath);
   return (
-    <PlazaRoot apiBase={apiBase} getToken={getToken} location={{ basePath: mount, workspaceSlug, mode: "app" }}>
+    <PlazaRoot
+      apiBase={apiBase}
+      getToken={getToken}
+      location={{ basePath: mount, workspaceSlug, mode: "app" }}
+      features={features}
+    >
       <div className="plaza-app text-primary" data-theme={theme}>
         <Routes>
-          <Route path="standby" element={<StandbyScreen />} />
+          <Route
+            path="standby"
+            element={
+              <Gate feature="display">
+                <StandbyScreen />
+              </Gate>
+            }
+          />
           <Route element={<PlazaFrame />}>
-            {NAV.map((item) =>
-              item.path === "/" ? (
-                <Route key="index" index element={PAGES[item.path] ?? <PlaceholderPage item={item} />} />
-              ) : (
-                <Route
-                  key={item.path}
-                  path={item.path.slice(1)}
-                  element={PAGES[item.path] ?? <PlaceholderPage item={item} />}
-                />
-              ),
-            )}
-            <Route path="events/:id" element={<EventPage />} />
-            <Route path="games/kata-pipa" element={<KataPipaPage />} />
-            <Route path="games/sambung-pipa" element={<SambungPipaPage />} />
-            <Route path="sap-lab/daily" element={<SapDailyPage />} />
-            <Route path="sap-lab/practice/:track" element={<SapPracticePage />} />
-            <Route path="standby/pair" element={<PairPage />} />
-            <Route path="pesan-bareng/:id" element={<PesanBarengOrderPage />} />
+            <Route index element={<HomePage />} />
+            <Route
+              path="arena"
+              element={
+                <Gate feature="arena">
+                  <ArenaArea />
+                </Gate>
+              }
+            />
+            <Route path="games" element={<GamesArea />} />
+            <Route
+              path="games/kata-pipa"
+              element={
+                <Gate feature="games">
+                  <KataPipaPage />
+                </Gate>
+              }
+            />
+            <Route
+              path="games/sambung-pipa"
+              element={
+                <Gate feature="games">
+                  <SambungPipaPage />
+                </Gate>
+              }
+            />
+            <Route
+              path="sap-lab/daily"
+              element={
+                <Gate feature="sap-lab">
+                  <SapDailyPage />
+                </Gate>
+              }
+            />
+            <Route
+              path="sap-lab/practice/:track"
+              element={
+                <Gate feature="sap-lab">
+                  <SapPracticePage />
+                </Gate>
+              }
+            />
+            <Route path="focus" element={<FocusArea />} />
+            <Route
+              path="lobby"
+              element={
+                <Gate feature="lobby">
+                  <LobbyPage />
+                </Gate>
+              }
+            />
+            <Route
+              path="radio"
+              element={
+                <Gate feature="radio">
+                  <RadioPage />
+                </Gate>
+              }
+            />
+            <Route
+              path="display"
+              element={
+                <Gate feature="display">
+                  <StandbyDevicesPage />
+                </Gate>
+              }
+            />
+            <Route
+              path="standby/pair"
+              element={
+                <Gate feature="display">
+                  <PairPage />
+                </Gate>
+              }
+            />
+            <Route
+              path="profile"
+              element={
+                <Gate feature="profiles">
+                  <ProfilePage />
+                </Gate>
+              }
+            />
+            <Route
+              path="profile/edit"
+              element={
+                <Gate feature="profiles">
+                  <ProfileEditorPage />
+                </Gate>
+              }
+            />
+            <Route
+              path="profile/audit"
+              element={
+                <Gate feature="profiles">
+                  <ProfileAuditPage />
+                </Gate>
+              }
+            />
+            <Route
+              path="profile/:key"
+              element={
+                <Gate feature="profiles">
+                  <PersonProfilePage />
+                </Gate>
+              }
+            />
             <Route path="office-calendar" element={<OfficeCalendarPage />} />
-            <Route path="profile/edit" element={<ProfileEditorPage />} />
-            <Route path="profile/audit" element={<ProfileAuditPage />} />
-            <Route path="profile/:key" element={<PersonProfilePage />} />
+            {/* Paths from before the menus were merged. */}
+            <Route path="xp" element={<Moved to="/arena?tab=xp" />} />
+            <Route path="leaderboard" element={<Moved to="/arena?tab=leaderboard" />} />
+            <Route path="sap-lab" element={<Moved to="/games?tab=sap-lab" />} />
+            <Route path="notes" element={<Moved to="/focus?tab=notes" />} />
+            <Route path="standby/devices" element={<Moved to="/display" />} />
             <Route path="*" element={<NotFoundPage />} />
           </Route>
         </Routes>

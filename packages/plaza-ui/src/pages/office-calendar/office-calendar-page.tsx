@@ -1,8 +1,11 @@
 import type { HolidayKind } from "@plaza/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarDays, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Button } from "../../components/ui/button";
+import { Card, Section } from "../../components/ui/card";
+import { PageHeader } from "../../components/ui/page-header";
+import { usePlazaLocation } from "../../plaza-context";
 import { useMe } from "../../hooks/use-me";
 import {
   addLeave,
@@ -23,7 +26,7 @@ const KIND_LABEL: Record<HolidayKind, string> = {
 };
 const DATE = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 const formatDate = (date: string) => DATE.format(new Date(`${date}T00:00:00Z`));
-const field = "h-9 rounded-md border bg-surface-1 px-3 text-14";
+const field = "h-10 rounded-md border bg-surface-1 px-3 text-14 max-sm:text-16 sm:h-9";
 
 function Holidays() {
   const client = useQueryClient();
@@ -47,11 +50,9 @@ function Holidays() {
   const shown = (list.data ?? []).filter((holiday) => holiday.date.startsWith(String(year)));
 
   return (
-    <section className="rounded-xl border bg-layer-1 p-5" aria-labelledby="holidays-heading">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="holidays-heading" className="text-14 font-semibold">
-          Office holidays
-        </h2>
+    <Section
+      title="Office holidays"
+      action={
         <select
           className={field}
           value={year}
@@ -64,12 +65,9 @@ function Holidays() {
             </option>
           ))}
         </select>
-      </div>
-      <p className="mt-1 text-14 text-secondary">
-        Seeded with the SKB 3 Menteri national holidays and cuti bersama for 2026 and 2027. Cuti bersama is optional for
-        private companies: remove the days the office works. Nobody's streak breaks on these days.
-      </p>
-      <form onSubmit={submit} className="mt-4 flex flex-wrap items-end gap-2">
+      }
+    >
+      <form onSubmit={submit} className="flex flex-wrap items-end gap-2">
         <label className="flex flex-col gap-1 text-12 text-secondary">
           Date
           <input
@@ -108,13 +106,13 @@ function Holidays() {
           Save day
         </Button>
       </form>
-      {(save.isError || remove.isError) && <p className="mt-2 text-14 text-danger-primary">That did not save.</p>}
-      {list.isError && <p className="mt-3 text-14 text-danger-primary">Could not load holidays.</p>}
-      <ul className="mt-4 divide-y">
+      {(save.isError || remove.isError) && <p className="text-13 text-danger-primary">That did not save.</p>}
+      {list.isError && <p className="text-13 text-danger-primary">Could not load holidays.</p>}
+      <ul className="divide-y">
         {shown.map((holiday) => (
           <li key={holiday.date} className="flex items-center justify-between gap-3 py-2">
             <div className="min-w-0">
-              <p className="truncate text-14 font-medium">{holiday.name}</p>
+              <p className="truncate text-13 font-medium">{holiday.name}</p>
               <p className="text-12 text-secondary">
                 {formatDate(holiday.date)} · {KIND_LABEL[holiday.kind]}
               </p>
@@ -130,9 +128,9 @@ function Holidays() {
             </Button>
           </li>
         ))}
-        {list.data && shown.length === 0 && <li className="py-2 text-14 text-secondary">No days in {year}.</li>}
+        {list.data && shown.length === 0 && <li className="py-2 text-13 text-secondary">No days in {year}.</li>}
       </ul>
-    </section>
+    </Section>
   );
 }
 
@@ -153,14 +151,8 @@ function Leave() {
   };
 
   return (
-    <section className="rounded-xl border bg-layer-1 p-5" aria-labelledby="leave-heading">
-      <h2 id="leave-heading" className="text-14 font-semibold">
-        Approved leave
-      </h2>
-      <p className="mt-1 text-14 text-secondary">
-        Space has no leave records, so enter approved leave here. A person's streak never breaks on their leave days.
-      </p>
-      <form onSubmit={submit} className="mt-4 flex flex-wrap items-end gap-2">
+    <Section title="Approved leave">
+      <form onSubmit={submit} className="flex flex-wrap items-end gap-2">
         <label className="flex min-w-48 flex-1 flex-col gap-1 text-12 text-secondary">
           Person
           <select
@@ -211,13 +203,13 @@ function Leave() {
           Add leave
         </Button>
       </form>
-      {(add.isError || remove.isError) && <p className="mt-2 text-14 text-danger-primary">That did not save.</p>}
-      {book.isError && <p className="mt-3 text-14 text-danger-primary">Could not load leave.</p>}
-      <ul className="mt-4 divide-y">
+      {(add.isError || remove.isError) && <p className="text-13 text-danger-primary">That did not save.</p>}
+      {book.isError && <p className="text-13 text-danger-primary">Could not load leave.</p>}
+      <ul className="divide-y">
         {(book.data?.leave ?? []).map((leave) => (
           <li key={leave.id} className="flex items-center justify-between gap-3 py-2">
             <div className="min-w-0">
-              <p className="truncate text-14 font-medium">{leave.name}</p>
+              <p className="truncate text-13 font-medium">{leave.name}</p>
               <p className="text-12 text-secondary">
                 {formatDate(leave.start)}
                 {leave.end !== leave.start && ` to ${formatDate(leave.end)}`}
@@ -235,28 +227,25 @@ function Leave() {
             </Button>
           </li>
         ))}
-        {book.data?.leave.length === 0 && <li className="py-2 text-14 text-secondary">No leave entered.</li>}
+        {book.data?.leave.length === 0 && <li className="py-2 text-13 text-secondary">No leave entered.</li>}
       </ul>
-    </section>
+    </Section>
   );
 }
 
 /** Admins only: the office holiday list and approved leave the streak is measured against. */
 export function OfficeCalendarPage() {
   const me = useMe();
+  const { href } = usePlazaLocation();
   return (
-    <section className="flex flex-col gap-6">
-      <header className="flex items-start gap-4">
-        <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-accent-primary/10 text-accent-primary">
-          <CalendarDays className="size-5" aria-hidden />
-        </span>
-        <div className="flex flex-col gap-1">
-          <h1 className="text-24 font-semibold tracking-tight">Holidays and leave</h1>
-          <p className="text-secondary">Days that never break anyone's work-day streak.</p>
-        </div>
-      </header>
+    <section className="flex flex-col gap-4">
+      <PageHeader
+        back={{ to: href("/profile"), label: "Profile" }}
+        title="Holidays and leave"
+        subtitle="Streaks never break on these days."
+      />
       {me.data && me.data.role !== "admin" ? (
-        <p className="rounded-xl border bg-layer-1 p-5 text-14 text-secondary">Only Plaza admins can see this page.</p>
+        <Card className="text-13 text-secondary">Admins only.</Card>
       ) : (
         <>
           <Holidays />

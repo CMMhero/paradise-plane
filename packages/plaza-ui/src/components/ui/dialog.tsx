@@ -1,5 +1,5 @@
 import * as React from "react";
-import { cn } from "cn";
+import { cn } from "../../lib/utils";
 import { Dialog as DialogPrimitive } from "radix-ui";
 
 import { Button } from "./button";
@@ -48,7 +48,7 @@ function DialogContent({
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(
-          "fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-surface-1 p-4 text-14 text-primary ring-1 ring-strong/10 duration-100 outline-none sm:max-w-sm",
+          "fixed inset-x-0 bottom-0 z-50 grid max-h-[90dvh] w-full gap-4 overflow-y-auto rounded-t-xl bg-surface-1 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-14 text-primary ring-1 ring-strong/10 duration-100 outline-none sm:inset-x-auto sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:max-w-sm sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl sm:pb-4",
           className,
         )}
         {...props}
@@ -83,7 +83,7 @@ function DialogFooter({
     <div
       data-slot="dialog-footer"
       className={cn(
-        "-mx-4 -mb-4 flex flex-col-reverse gap-2 rounded-b-xl border-t bg-layer-2/50 p-4 sm:flex-row sm:justify-end",
+        "-mx-4 -mb-4 flex flex-col-reverse gap-2 border-t bg-layer-2/50 p-4 sm:flex-row sm:justify-end sm:rounded-b-xl",
         className,
       )}
       {...props}

@@ -28,12 +28,3 @@ const fullDay = new Intl.DateTimeFormat("en-GB", {
 
 /** "Sat 19 Dec", in Asia/Jakarta. Always names the weekday, so "besok" is unmistakable. */
 export const fullDate = (date: Date) => fullDay.format(date);
-
-/** "Sat 19 Dec 09:00" for a reminder preview, shown in bold. */
-export const fullDue = (due: Date) => `${fullDate(due)} ${clockText(due)}`;
-
-/** "today", "tomorrow" or null, for the word shown next to the full date. */
-export function relativeDay(due: Date, now: Date): "today" | "tomorrow" | null {
-  const days = Math.round((Date.parse(dayKey.format(due)) - Date.parse(dayKey.format(now))) / 86_400_000);
-  return days === 0 ? "today" : days === 1 ? "tomorrow" : null;
-}

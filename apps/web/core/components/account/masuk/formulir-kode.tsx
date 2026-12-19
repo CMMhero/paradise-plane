@@ -53,9 +53,7 @@ export function FormulirKode({ cara, email: emailAwal, nextPath, caraLain, onGan
         <h2 className="text-14 font-medium text-primary">
           {t(totp ? "masuk_ui.code_form.title_totp" : "masuk_ui.code_form.title_recovery")}
         </h2>
-        <p className="text-13 text-tertiary">
-          {t(totp ? "masuk_ui.code_form.hint_totp" : "masuk_ui.code_form.hint_recovery")}
-        </p>
+        {!totp && <p className="text-13 text-tertiary">{t("masuk_ui.code_form.hint_recovery")}</p>}
       </div>
       <div className="space-y-1">
         <label htmlFor="masuk-kode-email" className="text-13 font-medium text-tertiary">

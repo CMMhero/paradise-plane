@@ -1,113 +1,146 @@
 import type { RadioSnapshot } from "@plaza/contracts";
-import { Pause, Play, SkipForward, Volume2, VolumeX } from "lucide-react";
+import { LogIn, LogOut, SkipForward, Volume2, VolumeX } from "lucide-react";
 import { Button } from "../../components/ui/button";
 import { useNow } from "../common/use-now";
+import { LyricsView } from "./lyrics-view";
 import { apiErrorCopy, clock, clockOffset, elapsedSeconds, playerStatusCopy } from "./radio-format";
 import { radioPlayer, useRadioPlayer } from "./radio-player";
-import { useSkip } from "./use-radio";
 import { Thumb } from "./thumb";
+import { useSkip } from "./use-radio";
 
-type Props = {
-  snapshot: RadioSnapshot;
-  /** When the snapshot arrived here (ms), to line our clock up with the server's. */
-  receivedAt: number;
-  me: { sub: string; isAdmin: boolean };
-};
+export type Me = { sub: string; isAdmin: boolean };
 
-/** The track on air with the play controls. Ticks once a second; nothing here is a live region except the status line. */
-export function NowPlayingCard({ snapshot, receivedAt, me }: Props) {
-  const { station, now_playing: track, off } = snapshot;
+/** Whether this browser is in `station`: connecting, playing, or reconnecting to it. */
+export function useJoined(station: string) {
   const player = useRadioPlayer();
-  const now = useNow(1_000);
-  const skip = useSkip(station.id);
-  const mine = player.station === station.id;
-  const active = mine && (player.status === "connecting" || player.status === "playing" || player.retrying);
-  const status = mine ? playerStatusCopy(player.status, player.error) : null;
+  const joined =
+    player.station === station &&
+    (player.status === "connecting" || player.status === "playing" || (player.status === "error" && player.retrying));
+  return { player, joined };
+}
+
+/** Seconds into the track on air, on the server's clock. A paused track stays where the snapshot put it. */
+export function useElapsed(snapshot: RadioSnapshot | null, receivedAt: number) {
+  const now = useNow(500);
+  const track = snapshot?.now_playing;
+  if (!snapshot || !track) return null;
+  const at = track.paused ? receivedAt : now.getTime();
+  return elapsedSeconds(track, at, clockOffset(snapshot.server_time, receivedAt));
+}
+
+export function VolumeControl({ compact = false }: { compact?: boolean }) {
+  const player = useRadioPlayer();
+  return (
+    <div className="flex items-center gap-1">
+      <Button
+        variant="ghost"
+        size={compact ? "icon-sm" : "icon"}
+        onClick={() => radioPlayer.setMuted(!player.muted)}
+        aria-label={player.muted ? "Unmute" : "Mute"}
+        aria-pressed={player.muted}
+      >
+        {player.muted || player.volume === 0 ? <VolumeX /> : <Volume2 />}
+      </Button>
+      <input
+        type="range"
+        min={0}
+        max={100}
+        step={1}
+        value={player.muted ? 0 : player.volume}
+        onChange={(event) => radioPlayer.setVolume(Number(event.target.value))}
+        aria-label="Volume"
+        className={compact ? "w-20 accent-accent-primary" : "w-24 accent-accent-primary"}
+      />
+    </div>
+  );
+}
+
+/**
+ * The skip button: an instant skip for the song's requester, the room's owner and admins; a vote
+ * for everyone else who is in the room.
+ */
+export function SkipButton({
+  snapshot,
+  me,
+  size = "default",
+}: {
+  snapshot: RadioSnapshot;
+  me: Me;
+  size?: "default" | "sm";
+}) {
+  const track = snapshot.now_playing;
+  const skip = useSkip(snapshot.station.id);
   const listening = snapshot.listeners.some((person) => person.sub === me.sub);
+  if (!track) return null;
+  const instant = me.isAdmin || track.requested_by.sub === me.sub || snapshot.station.owner?.sub === me.sub;
+  const voted = track.voters.includes(me.sub);
+  return (
+    <Button
+      variant="outline"
+      size={size}
+      disabled={skip.isPending || (!instant && (!listening || voted))}
+      onClick={() => skip.mutate(track.id)}
+      title={skip.isError ? apiErrorCopy(skip.error) : !instant && !listening ? "Join the room to vote" : undefined}
+    >
+      <SkipForward />
+      {instant ? "Skip" : `${voted ? "Voted" : "Vote skip"} ${track.votes}/${track.votes_needed}`}
+    </Button>
+  );
+}
 
-  // A paused track (nobody listening) stays where the last snapshot put it.
-  const clockAt = track?.paused ? receivedAt : now.getTime();
-  const elapsed = track ? elapsedSeconds(track, clockAt, clockOffset(snapshot.server_time, receivedAt)) : null;
+/** The track on air, the join button and the lyrics. */
+export function NowPlayingCard({ snapshot, receivedAt, me }: { snapshot: RadioSnapshot; receivedAt: number; me: Me }) {
+  const { station, now_playing: track, off } = snapshot;
+  const { player, joined } = useJoined(station.id);
+  const elapsed = useElapsed(snapshot, receivedAt);
   const percent = track && elapsed !== null && track.duration_s > 0 ? (elapsed / track.duration_s) * 100 : 0;
-
-  const canSkipNow = track !== null && (me.isAdmin || track.requested_by.sub === me.sub);
-  const voted = track?.voters.includes(me.sub) ?? false;
-  const skipDisabled = skip.isPending || (!canSkipNow && (!listening || voted));
-  const skipHint =
-    !track || canSkipNow ? null : voted ? "You voted to skip." : !listening ? "Press play to vote." : null;
-  const result =
-    skip.data && !skip.data.skipped ? `${skip.data.votes} of ${skip.data.votes_needed} votes to skip` : null;
+  const status = player.station === station.id ? playerStatusCopy(player.status, player.error) : null;
 
   return (
-    <section aria-labelledby="now-heading" className="flex flex-col gap-4 rounded-xl border bg-layer-1 p-5">
-      <h2 id="now-heading" className="text-16 font-semibold">
-        Now playing
-      </h2>
-      <div className="flex items-start gap-4">
-        <Thumb url={track?.thumbnail_url ?? null} className="size-20" />
+    <section aria-label="Now playing" className="flex flex-col gap-4 rounded-xl border bg-layer-1 p-4 sm:p-5">
+      <div className="flex items-center gap-4">
+        <Thumb url={track?.thumbnail_url ?? null} className="size-20 sm:size-24" />
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           {track ? (
             <>
-              <p className="truncate text-16 font-medium">{track.title}</p>
-              <p className="truncate text-14 text-secondary">{track.channel ?? "Unknown channel"}</p>
-              <p className="truncate text-12 text-secondary">Requested by {track.requested_by.name}</p>
-              {track.paused && (
-                <p className="text-12 text-secondary">Paused while nobody is listening. Press play to start it.</p>
-              )}
+              <p className="line-clamp-2 text-16 font-semibold">{track.title}</p>
+              <p className="truncate text-14 text-secondary">
+                {track.channel ?? "Unknown artist"} · {track.requested_by.name}
+              </p>
               <div className="mt-1 flex items-center gap-2 text-12 text-secondary tabular-nums">
-                <span>{elapsed === null ? "Starting…" : clock(elapsed)}</span>
+                <span>{elapsed === null ? "0:00" : clock(elapsed)}</span>
                 <div aria-hidden className="h-1 flex-1 overflow-hidden rounded-full bg-layer-2">
                   <div className="h-full bg-accent-primary" style={{ width: `${percent}%` }} />
                 </div>
                 <span>{clock(track.duration_s)}</span>
               </div>
+              {track.paused && <p className="text-12 text-secondary">Paused until someone joins.</p>}
             </>
           ) : (
-            <p className="text-14 text-secondary">
-              {off ? "Nothing is playing." : "Nothing is playing. Add a song below."}
-            </p>
+            <p className="text-14 text-secondary">Nothing playing. Add a song.</p>
           )}
         </div>
       </div>
 
+      {track && <LyricsView track={track} elapsed={elapsed} />}
+
       {off === null && (
-        <div className="flex flex-wrap items-center gap-3">
-          <Button onClick={() => (active ? radioPlayer.pause() : radioPlayer.play(station.id))} aria-pressed={active}>
-            {active ? <Pause /> : <Play />}
-            {active ? "Pause radio" : "Play radio"}
+        <div className="flex flex-wrap items-center gap-2">
+          <Button onClick={() => (joined ? radioPlayer.pause() : radioPlayer.play(station.id))} aria-pressed={joined}>
+            {joined ? <LogOut /> : <LogIn />}
+            {joined ? "Leave" : "Join"}
           </Button>
-          <div className="flex items-center gap-2">
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => radioPlayer.setMuted(!player.muted)}
-              aria-label={player.muted ? "Unmute" : "Mute"}
-              aria-pressed={player.muted}
-            >
-              {player.muted || player.volume === 0 ? <VolumeX /> : <Volume2 />}
-            </Button>
-            <input
-              type="range"
-              min={0}
-              max={100}
-              step={1}
-              value={player.muted ? 0 : player.volume}
-              onChange={(event) => radioPlayer.setVolume(Number(event.target.value))}
-              aria-label="Volume"
-              className="w-28 accent-accent-primary"
-            />
+          <VolumeControl />
+          <div className="ml-auto">
+            <SkipButton snapshot={snapshot} me={me} />
           </div>
-          {track && (
-            <Button variant="outline" disabled={skipDisabled} onClick={() => skip.mutate(track.id)} className="ml-auto">
-              <SkipForward />
-              {canSkipNow ? "Skip" : `Vote to skip (${track.votes}/${track.votes_needed})`}
-            </Button>
-          )}
         </div>
       )}
-      <p className="min-h-5 text-14 text-secondary" role="status">
-        {skip.isError ? apiErrorCopy(skip.error) : (status ?? result ?? skipHint ?? "")}
-      </p>
+      {status && (
+        <p className="text-14 text-secondary" role="status">
+          {status}
+        </p>
+      )}
     </section>
   );
 }

@@ -2,7 +2,7 @@ import type { FocusItemList } from "@plaza/contracts";
 import { cn } from "../../lib/utils";
 
 export const fieldClass =
-  "h-9 w-full rounded-lg border bg-surface-1 px-3 text-14 outline-none focus-visible:ring-3 focus-visible:ring-accent-strong/50 disabled:opacity-50";
+  "h-10 w-full rounded-lg border bg-surface-1 px-3 text-14 outline-none max-sm:text-16 sm:h-9 focus-visible:ring-3 focus-visible:ring-accent-strong/50 disabled:opacity-50";
 
 /** The person's open Space work items, plus "none". A native select: it works with every keyboard and screen reader. */
 export function WorkItemSelect({
@@ -27,7 +27,7 @@ export function WorkItemSelect({
 }) {
   return (
     <div className={cn("flex flex-col gap-1.5", className)}>
-      <label htmlFor={id} className="text-14 font-medium">
+      <label htmlFor={id} className="text-13 font-medium">
         {label}
       </label>
       <select
@@ -44,7 +44,7 @@ export function WorkItemSelect({
           </option>
         ))}
       </select>
-      {items === undefined ? <p className="text-12 text-secondary">Work items are not available right now.</p> : null}
+      {items === undefined ? <p className="text-12 text-secondary">Work items unavailable.</p> : null}
     </div>
   );
 }

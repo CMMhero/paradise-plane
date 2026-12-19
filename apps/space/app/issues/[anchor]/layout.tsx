@@ -119,7 +119,7 @@ function IssuesLayout(props: Route.ComponentProps) {
 
   if (!publishSettings && !error) {
     return (
-      <div className="flex h-screen w-full items-center justify-center bg-surface-1">
+      <div className="flex h-dvh w-full items-center justify-center bg-surface-1">
         <LogoSpinner />
       </div>
     );
@@ -130,7 +130,7 @@ function IssuesLayout(props: Route.ComponentProps) {
   if (error) return <SomethingWentWrongError />;
 
   return (
-    <div className="relative flex h-screen min-h-[500px] w-screen flex-col overflow-hidden">
+    <div className="relative flex h-dvh min-h-[500px] w-screen flex-col overflow-hidden">
       <div className="relative flex h-[60px] shrink-0 items-center border-b border-subtle-1 bg-surface-1 select-none">
         <IssuesNavbarRoot publishSettings={publishSettings} />
       </div>

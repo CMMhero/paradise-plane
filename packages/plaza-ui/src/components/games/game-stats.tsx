@@ -19,7 +19,7 @@ export function GameStatsPanel({ stats, highlight }: { stats: GameStats; highlig
         {figures.map(([label, value]) => (
           <div key={label} className="flex flex-col-reverse gap-0.5">
             <dt className="text-12 text-secondary">{label}</dt>
-            <dd className="text-24 font-semibold tabular-nums">{value}</dd>
+            <dd className="text-20 font-semibold tabular-nums">{value}</dd>
           </div>
         ))}
       </dl>

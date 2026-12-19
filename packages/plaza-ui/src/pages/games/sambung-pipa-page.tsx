@@ -66,7 +66,7 @@ export function SambungPipaPage() {
           setResultOpen(true);
         },
         onError: (failure) => {
-          setNotice(refusalText(failure, "Plaza didn't accept that. Try once more."));
+          setNotice(refusalText(failure, "Not accepted. Try again."));
         },
       },
     );
@@ -88,16 +88,14 @@ export function SambungPipaPage() {
   const unsent = Boolean(today && board?.connected && !won && !move.isPending);
 
   return (
-    <GamePageFrame
-      title="Sambung Pipa"
-      number={today?.number}
-      intro="Tap a piece to turn it a quarter turn. Water fills every piece joined to the tank. Connect the tank to the valve in as few turns as you can. Par is a guide, not a limit: you can keep turning until the water gets through."
-      error={error}
-      onRetry={() => void refetch()}
-    >
+    <GamePageFrame title="Sambung Pipa" number={today?.number} error={error} onRetry={() => void refetch()}>
       {today && board && (
         <div className="flex flex-col items-center gap-4">
-          <p className="text-14 tabular-nums" aria-live="polite">
+          <p
+            className="text-13 tabular-nums"
+            aria-live="polite"
+            title="Tap a piece to turn it. Connect the tank to the valve. Par is a guide, not a limit."
+          >
             <span className="font-semibold">{shown.length}</span> {shown.length === 1 ? "turn" : "turns"}
             <span className="text-secondary">
               {" "}
@@ -117,8 +115,8 @@ export function SambungPipaPage() {
             onTurn={onTurn}
           />
           {(notice || unsent) && (
-            <div className="flex items-center gap-2 text-14" role="status">
-              {notice ?? "The water reaches the valve, but Plaza hasn't saved it yet."}
+            <div className="flex flex-wrap items-center gap-2 text-13" role="status">
+              {notice ?? "Connected, but not saved yet."}
               {unsent && (
                 <Button size="sm" variant="outline" onClick={() => submit(today.date, taps)}>
                   Send again
@@ -128,7 +126,7 @@ export function SambungPipaPage() {
           )}
           {won && (
             <div className="flex flex-col items-center gap-2 text-center">
-              <p className="text-14">Water reaches the valve. Come back tomorrow for a new grid.</p>
+              <p className="text-13">Connected. New grid tomorrow.</p>
               <Button onClick={() => setResultOpen(true)}>See result and share</Button>
             </div>
           )}
@@ -138,9 +136,7 @@ export function SambungPipaPage() {
               onOpenChange={setResultOpen}
               title={`Connected in ${shown.length} turns`}
               summary={
-                shown.length <= today.par
-                  ? "No wasted turns. That's par or better."
-                  : `Par was ${today.par}, so ${shown.length - today.par} over.`
+                shown.length <= today.par ? "Par or better." : `${shown.length - today.par} over par ${today.par}.`
               }
               share={today.share}
               stats={card.stats}

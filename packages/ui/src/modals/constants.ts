@@ -6,6 +6,8 @@
 
 export enum EModalPosition {
   TOP = "flex items-center justify-center text-center mx-4 my-10 md:my-20",
+  // Telepon: lembar penuh layar tanpa jarak tepi. md ke atas sama dengan CENTER.
+  SHEET = "flex items-stretch md:items-center justify-center md:p-4 min-h-full",
   CENTER = "flex items-end sm:items-center justify-center p-4 min-h-full",
 }
 
