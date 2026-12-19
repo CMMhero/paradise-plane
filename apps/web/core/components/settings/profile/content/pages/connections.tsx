@@ -105,7 +105,7 @@ export const ConnectionsProfileSettings = observer(function ConnectionsProfileSe
 
   return (
     <section className="flex flex-col gap-6">
-      <div>
+      <div className="max-md:hidden">
         <h3 className="text-18 font-medium">{t("connections_ui.title")}</h3>
         <p className="mt-1 text-13 text-secondary">{t("connections_ui.description")}</p>
       </div>
