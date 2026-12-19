@@ -565,8 +565,6 @@ class TestQr:
         ponsel = Client()
         ponsel.force_login(budi)
         assert ponsel.get(f"/auth/qr/{qr['token']}/").json()["passkey_available"] is True
-        r = _json(ponsel, f"/auth/qr/{qr['token']}/approve/", {"number": qr["number"]})
-        assert r.status_code == 403 and r.json()["error_message"] == "VERIFICATION_REQUIRED"
         opsi = _json(ponsel, f"/auth/qr/{qr['token']}/passkey/").json()["options"]
         assert [c["id"] for c in opsi["allowCredentials"]] == [perangkat.id]
         r = _json(

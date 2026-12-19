@@ -1,0 +1,489 @@
+import {
+  LOBBY_CHANNEL,
+  LOBBY_ROOM_IDS,
+  LobbyDirectoryEvent,
+  LobbyRoomId,
+  LobbyServerEvent,
+  roomById,
+  roomChannel,
+  type LobbyAvatar,
+  type LobbyMe,
+  type LobbyPerson,
+  type LobbySettings,
+} from "@plaza/contracts";
+import type { ChannelMessage, RealtimeClient, RealtimeStatus } from "../../lib/realtime";
+import {
+  applyEvent,
+  createLobbyState,
+  rosterOf,
+  type ChatLine,
+  type Interaction,
+  type LobbyState,
+} from "./lobby-state";
+
+/**
+ * The lobby for the whole tab, outside React. The lobby page and the presence button in Space's
+ * header both read it, so there is one room subscription per tab and chat keeps arriving while
+ * the person is on another page. It is connected while the page holds it, or while the presence
+ * button holds it and the person keeps "stay in the lobby while I'm online" on.
+ */
+
+export const CHAT_KEEP = 50;
+const FLUSH_MS = 120;
+const ROOM_KEY = "plaza-lobby-room";
+const PENDING = Symbol("pending");
+const ME_RETRY_MS = 60_000;
+
+export type ChatNotice = "rate_limited" | "read_only" | null;
+
+/** Where the person stands with the room. */
+export type SessionPhase =
+  /** Not connected: nothing holds the session, or only the header does and the person turned staying online off. */
+  | "off"
+  | "joining"
+  | "in"
+  /** The room refused: it is full. */
+  | "full"
+  /** An admin removed them until `kickedUntil`. */
+  | "kicked";
+
+export type SessionView = {
+  me: LobbyMe | null;
+  meError: boolean;
+  room: LobbyRoomId;
+  phase: SessionPhase;
+  status: RealtimeStatus;
+  you: string | null;
+  people: LobbyPerson[];
+  mutedUntil: string | null;
+  lines: ChatLine[];
+  unread: number;
+  directory: LobbyDirectoryEvent | null;
+  kickedUntil: string | null;
+  notice: ChatNotice;
+};
+
+/** One-off things the page shows as a toast. */
+export type SessionEvent = { kind: "seat_taken" } | { kind: "interaction"; interaction: Interaction };
+
+export type Holder = "page" | "presence";
+
+export type RealtimeHold = {
+  client: RealtimeClient;
+  status: () => RealtimeStatus;
+  onStatus: (fn: (status: RealtimeStatus) => void) => () => void;
+  release: () => void;
+};
+
+export type SessionDeps = {
+  holdRealtime: () => RealtimeHold;
+  fetchMe: () => Promise<LobbyMe>;
+  putAvatar: (avatar: LobbyAvatar) => Promise<LobbyAvatar>;
+  putSettings: (settings: LobbySettings) => Promise<LobbySettings>;
+  now?: () => number;
+  /** Throttles React updates; tests pass one that runs at once. */
+  schedule?: (fn: () => void, ms: number) => unknown;
+  cancel?: (handle: unknown) => void;
+  hidden?: () => boolean;
+  storage?: Pick<Storage, "getItem" | "setItem"> | null;
+};
+
+/**
+ * Unread chat: a line from someone else counts unless the chat is on screen. Your own lines never
+ * count, and reading clears the count.
+ */
+export function unreadAfter(unread: number, line: Pick<ChatLine, "sub">, you: string | null, reading: boolean): number {
+  if (reading) return 0;
+  return line.sub === you ? unread : unread + 1;
+}
+
+/** Whether the session should be connected, from who holds it and what the person chose. */
+export function wantsConnection(
+  holds: Record<Holder, number>,
+  me: Pick<LobbyMe, "stay_online"> | null,
+  kickedUntil: string | null,
+  now: number,
+): boolean {
+  if (kickedUntil && Date.parse(kickedUntil) > now) return false;
+  if (holds.page > 0) return true;
+  return holds.presence > 0 && me !== null && me.stay_online;
+}
+
+/** The next room to try after `full` refused, or null when every room has been tried. */
+export function nextRoom(
+  tried: ReadonlySet<LobbyRoomId>,
+  counts: Partial<Record<LobbyRoomId, number>>,
+): LobbyRoomId | null {
+  const open = LOBBY_ROOM_IDS.filter((id) => !tried.has(id));
+  open.sort((a, b) => (counts[a] ?? 0) / roomById(a).capacity - (counts[b] ?? 0) / roomById(b).capacity);
+  return open[0] ?? null;
+}
+
+export type LobbySession = ReturnType<typeof createLobbySession>;
+
+export function createLobbySession(deps: SessionDeps) {
+  const now = deps.now ?? Date.now;
+  const schedule = deps.schedule ?? ((fn, ms) => setTimeout(fn, ms));
+  const cancel = deps.cancel ?? ((handle) => clearTimeout(handle as ReturnType<typeof setTimeout>));
+  const hidden = deps.hidden ?? (() => typeof document !== "undefined" && document.hidden);
+  const storage = deps.storage === undefined ? (typeof window === "undefined" ? null : safeStorage()) : deps.storage;
+
+  const holds: Record<Holder, number> = { page: 0, presence: 0 };
+  let readers = 0;
+  let me: LobbyMe | null = null;
+  let meError = false;
+  let loadingMe: Promise<void> | null = null;
+  let room: LobbyRoomId = storedRoom(storage);
+  /** The room was chosen by the person (or restored); a saved place no longer overrides it. */
+  let roomChosen = false;
+  const state: { current: LobbyState } = { current: createLobbyState(roomById(room)) };
+  let phase: SessionPhase = "off";
+  let status: RealtimeStatus = "idle";
+  let lines: ChatLine[] = [];
+  let unread = 0;
+  let directory: LobbyDirectoryEvent | null = null;
+  let kickedUntil: string | null = null;
+  let notice: ChatNotice = null;
+  let triedFull = new Set<LobbyRoomId>();
+
+  let hold: RealtimeHold | null = null;
+  let offRoom: (() => void) | null = null;
+  let offDirectory: (() => void) | null = null;
+  let offStatus: (() => void) | null = null;
+  let kickTimer: unknown = null;
+  let noticeTimer: unknown = null;
+
+  const listeners = new Set<() => void>();
+  const eventListeners = new Set<(event: SessionEvent) => void>();
+  let view: SessionView = buildView();
+  let flushTimer: unknown = null;
+  let stale = false;
+
+  function buildView(): SessionView {
+    return {
+      me,
+      meError,
+      room,
+      phase,
+      status,
+      you: state.current.you,
+      people: rosterOf(state.current),
+      mutedUntil: state.current.mutedUntil,
+      lines,
+      unread,
+      directory,
+      kickedUntil,
+      notice,
+    };
+  }
+
+  /** React hears about changes at most every `FLUSH_MS`, and not at all while the tab is hidden. */
+  function changed(immediate = false) {
+    stale = true;
+    if (hidden()) return;
+    if (immediate) return flush();
+    if (flushTimer !== null) return;
+    flushTimer = PENDING;
+    const handle = schedule(flush, FLUSH_MS);
+    // A scheduler that ran `flush` already has cleared the slot.
+    if (flushTimer === PENDING) flushTimer = handle;
+  }
+  function flush() {
+    if (flushTimer !== null && flushTimer !== PENDING) cancel(flushTimer);
+    flushTimer = null;
+    if (!stale) return;
+    stale = false;
+    view = buildView();
+    for (const listener of listeners) listener();
+  }
+
+  function onRoomMessage(message: ChannelMessage) {
+    switch (message.type) {
+      case "event": {
+        const parsed = LobbyServerEvent.safeParse(message.data);
+        if (!parsed.success) return;
+        const change = applyEvent(state.current, parsed.data, now());
+        if (parsed.data.kind === "snapshot") {
+          phase = "in";
+          triedFull = new Set();
+        }
+        if (change === "roster" || change === "muted") return changed();
+        if (typeof change !== "object") return;
+        if ("chat" in change) {
+          lines = [...lines, change.chat].slice(-CHAT_KEEP);
+          unread = unreadAfter(unread, change.chat, state.current.you, readers > 0);
+          return changed();
+        }
+        if ("seatTaken" in change) return emit({ kind: "seat_taken" });
+        if ("interaction" in change) return emit({ kind: "interaction", interaction: change.interaction });
+        return;
+      }
+      case "subscribed":
+        if (phase !== "in") phase = "joining";
+        return changed();
+      case "unsubscribed":
+        if (message.reason === "kicked") return kicked(message.until);
+        if (message.reason === "too_many") return roomFull();
+        return;
+      case "error":
+        if (message.code === "rate_limited" || message.code === "read_only") showNotice(message.code);
+        else if (message.code === "muted") {
+          state.current.mutedUntil = message.until;
+          changed();
+        }
+        return;
+    }
+  }
+
+  function onDirectoryMessage(message: ChannelMessage) {
+    if (message.type === "unsubscribed" && message.reason === "kicked") return kicked(message.until);
+    if (message.type !== "event") return;
+    const parsed = LobbyDirectoryEvent.safeParse(message.data);
+    if (!parsed.success) return;
+    directory = parsed.data;
+    changed();
+  }
+
+  function emit(event: SessionEvent) {
+    for (const listener of eventListeners) listener(event);
+  }
+
+  function showNotice(next: ChatNotice) {
+    notice = next;
+    changed(true);
+    if (noticeTimer !== null) cancel(noticeTimer);
+    noticeTimer = schedule(() => {
+      noticeTimer = null;
+      notice = null;
+      changed(true);
+    }, 4_000);
+  }
+
+  function kicked(until: string | null) {
+    kickedUntil = until ?? new Date(now() + 60_000).toISOString();
+    disconnect();
+    phase = "kicked";
+    changed(true);
+    if (kickTimer !== null) cancel(kickTimer);
+    kickTimer = schedule(
+      () => {
+        kickTimer = null;
+        reconcile();
+      },
+      Math.max(1_000, Date.parse(kickedUntil) - now() + 500),
+    );
+  }
+
+  function roomFull() {
+    triedFull.add(room);
+    offRoom?.();
+    offRoom = null;
+    // Only the header holds the session: quietly try a room with space instead.
+    const counts = Object.fromEntries((directory?.rooms ?? []).map((entry) => [entry.id, entry.count]));
+    const next = holds.page === 0 ? nextRoom(triedFull, counts) : null;
+    if (next) return switchTo(next);
+    phase = "full";
+    changed(true);
+  }
+
+  function subscribeRoom() {
+    if (!hold) return;
+    state.current = createLobbyState(roomById(room));
+    phase = "joining";
+    offRoom = hold.client.subscribe(roomChannel(room), onRoomMessage);
+  }
+
+  function connect() {
+    if (hold) return;
+    hold = deps.holdRealtime();
+    status = hold.status();
+    offStatus = hold.onStatus((next) => {
+      status = next;
+      changed();
+    });
+    offDirectory = hold.client.subscribe(LOBBY_CHANNEL, onDirectoryMessage);
+    subscribeRoom();
+    changed(true);
+  }
+
+  function disconnect() {
+    offRoom?.();
+    offDirectory?.();
+    offStatus?.();
+    offRoom = offDirectory = offStatus = null;
+    hold?.release();
+    hold = null;
+    state.current = createLobbyState(roomById(room));
+    phase = "off";
+    status = "idle";
+    changed(true);
+  }
+
+  function switchTo(next: LobbyRoomId) {
+    room = next;
+    if (hold) {
+      offRoom?.();
+      offRoom = null;
+      subscribeRoom();
+    } else {
+      state.current = createLobbyState(roomById(room));
+    }
+    changed(true);
+  }
+
+  /** Connects or disconnects to match who holds the session. Safe to call any number of times. */
+  function reconcile() {
+    if (kickedUntil && Date.parse(kickedUntil) <= now()) {
+      kickedUntil = null;
+      if (phase === "kicked") phase = "off";
+    }
+    // Whether the header may connect depends on the person's switch: learn it first.
+    if (!me && !meError && holds.page + holds.presence > 0) return void loadMe();
+    const wanted = wantsConnection(holds, me, kickedUntil, now());
+    if (wanted && me) connect();
+    else if (hold) disconnect();
+  }
+
+  function loadMe(): Promise<void> {
+    loadingMe ??= deps
+      .fetchMe()
+      .then((loaded) => {
+        me = loaded;
+        meError = false;
+        if (loaded.kicked_until && Date.parse(loaded.kicked_until) > now()) kickedUntil = loaded.kicked_until;
+        // The server remembers where the person was; that beats this browser's last pick.
+        if (!roomChosen && loaded.last && !hold) {
+          room = loaded.last.room;
+          state.current = createLobbyState(roomById(room));
+        }
+        roomChosen = true;
+      })
+      .catch(() => {
+        meError = true;
+        // Try again later, not in a loop: the header may sit on every page for hours.
+        schedule(() => {
+          meError = false;
+          reconcile();
+        }, ME_RETRY_MS);
+      })
+      .finally(() => {
+        loadingMe = null;
+        changed(true);
+        reconcile();
+      });
+    return loadingMe;
+  }
+
+  if (typeof document !== "undefined")
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden && stale) flush();
+    });
+
+  return {
+    /** Everything the server told us, mutated in place; the canvas reads it every frame. */
+    state,
+    getView: () => view,
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    onEvent(listener: (event: SessionEvent) => void) {
+      eventListeners.add(listener);
+      return () => {
+        eventListeners.delete(listener);
+      };
+    },
+    /** Hold the session open. Returns the release; call it once. */
+    hold(holder: Holder) {
+      holds[holder] += 1;
+      reconcile();
+      let released = false;
+      return () => {
+        if (released) return;
+        released = true;
+        holds[holder] -= 1;
+        reconcile();
+      };
+    },
+    /** The chat is on screen: lines arriving now are read. */
+    reading() {
+      readers += 1;
+      if (unread > 0) {
+        unread = 0;
+        changed(true);
+      }
+      let done = false;
+      return () => {
+        if (done) return;
+        done = true;
+        readers -= 1;
+      };
+    },
+    publish(data: unknown) {
+      return hold?.client.publish(roomChannel(room), data) ?? false;
+    },
+    pickRoom(next: LobbyRoomId) {
+      roomChosen = true;
+      triedFull = new Set();
+      try {
+        storage?.setItem(ROOM_KEY, next);
+      } catch {
+        // Only a convenience.
+      }
+      if (next === room && phase !== "full") return;
+      switchTo(next);
+    },
+    refreshMe: loadMe,
+    /** Saves the look at once on screen; puts the old one back if the server says no. */
+    async saveAvatar(avatar: LobbyAvatar) {
+      if (!me) return;
+      const before = me.avatar;
+      me = { ...me, avatar };
+      changed(true);
+      try {
+        const saved = await deps.putAvatar(avatar);
+        if (me.avatar === avatar) me = { ...me, avatar: saved };
+      } catch (err) {
+        if (me.avatar === avatar) me = { ...me, avatar: before };
+        throw err;
+      } finally {
+        changed(true);
+      }
+    },
+    async saveSettings(settings: LobbySettings) {
+      if (!me) return;
+      const before = me.stay_online;
+      me = { ...me, stay_online: settings.stay_online };
+      reconcile();
+      changed(true);
+      try {
+        await deps.putSettings(settings);
+      } catch (err) {
+        me = { ...me, stay_online: before };
+        reconcile();
+        throw err;
+      } finally {
+        changed(true);
+      }
+    },
+  };
+}
+
+function safeStorage(): Storage | null {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+function storedRoom(storage: Pick<Storage, "getItem"> | null): LobbyRoomId {
+  try {
+    const parsed = LobbyRoomId.safeParse(storage?.getItem(ROOM_KEY));
+    return parsed.success ? parsed.data : "lounge";
+  } catch {
+    return "lounge";
+  }
+}

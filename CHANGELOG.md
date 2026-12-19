@@ -8,6 +8,49 @@ Date format: YYYY-MM-DD. Commit references point to this repository.
 
 ## 2026-12-19
 
+### Version 2.28.0
+
+Guide: `paradise/PLAZA.md`, `paradise/MASUK.md` (QR sign-in).
+
+- **2.27.0 to 2.28.0, minor.** A substantial new surface: the workspace home
+  becomes one bento board that holds Space's widgets and Plaza's, the Display
+  and the public profile page wear the owner's own look, the lobby is rebuilt,
+  and Plaza gets a new tab page and a screensaver. QR sign-in also stops asking
+  a signed-in phone to confirm again. No Space migration. Operator steps:
+  - Plaza first. Its server must be on `54ab886` (migrations `0016_profile_look`
+    and `0017_lobby_v2`) before Space ships. Space alone would still work, but
+    the home board, Focus Stickies and the lobby button need it.
+  - Optional Plaza env: `PROFILE_AVATAR_ORIGINS`, `LOBBY_PHOTO_ORIGINS`.
+  - Space's copy of the Plaza UI is synced with `pnpm plaza:sync`; the recorded
+    commit is in `packages/plaza-ui/PLAZA_REF`.
+- **One home.** The workspace home is a single bento grid of Space widgets
+  (stickies, announcements, recents, quick links, needs attention, changelog)
+  and Plaza widgets, with new My work, Inbox, Favorites and Cycles tiles. One
+  gap everywhere, an on/off switch per widget, and one Customize mode with a
+  Widgets sheet. The old widget list still shows when Plaza is unavailable.
+  Plaza's own Home page and menu entry are gone.
+- **Smoother drag.** Tiles follow the pointer, the others glide aside, and the
+  drop lands where the placeholder showed. Press and hold on a phone.
+- **Stickies instead of Notes.** Plaza Notes and the `notes` God Mode switch
+  are removed; Focus has a Stickies tab. The `note` table is kept, unused.
+- **Display and profile.** The Display and the public `/@handle` page follow the
+  owner's colour scheme, font, text size, corners and pattern. The public page
+  can show the profile photo (a new block, off for existing pages until the
+  owner turns it on), with the email under the name and division and department
+  shown once. A "Use as new tab page" card (Chromium extension) and an idle
+  screensaver (per device, off by default) are on the Display page.
+- **Lobby.** Remembers your room and place, bigger rooms with full screen, chat
+  beside emote, outfits and accessories, profile photo as the face, the app
+  font, and Radio, Games, Focus, Leaderboard and Display open inside the lobby.
+  A lobby button in the top bar keeps you connected and shows unread messages.
+- **QR sign-in.** A phone that is already signed in approves a computer with
+  the number match alone, with no password or email code. A phone whose own
+  session came from a QR approval still has to confirm first.
+- **Views, favorites, phones.** Delete works from the workspace Views list
+  (it needed the department from the view, not the page address). Favorites
+  open by default and have a bottom bar tab on phones (Your work moved into
+  More). The profile settings sheet has side gutters on phones.
+
 ### Version 2.27.0
 
 Guide: `paradise/PLAZA.md`.

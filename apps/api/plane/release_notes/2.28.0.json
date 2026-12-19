@@ -1,0 +1,42 @@
+{
+  "version": "2.28.0",
+  "date": "2026-12-19",
+  "entries": [
+    {
+      "type": "Added",
+      "text": "Your home page is now one bento board with your Space widgets and Plaza widgets side by side. Press Customize to drag, resize, hide or add tiles, including new My work, Inbox, Favorites and Cycles tiles."
+    },
+    {
+      "type": "Added",
+      "text": "The Plaza Display and your public profile page now use your own Space look: colours, font, text size and corners. Public profiles can show your photo, with your email under your name."
+    },
+    {
+      "type": "Added",
+      "text": "Use your Display as the browser's new tab page, or as a screensaver when you are idle. Both are on the Display page."
+    },
+    {
+      "type": "Added",
+      "text": "The lobby remembers where you were, has bigger rooms with a full screen mode, outfits and accessories, and lets you use your profile photo as your face. Radio, Games and Focus open inside the lobby, and a lobby button in the top bar shows new messages."
+    },
+    {
+      "type": "Changed",
+      "text": "QR sign-in is quicker: a phone that is already signed in only needs you to pick the matching number."
+    },
+    {
+      "type": "Changed",
+      "text": "Plaza Notes are replaced by your Stickies, and Plaza no longer has its own Home page."
+    },
+    {
+      "type": "Changed",
+      "text": "Favorites are open by default and have their own tab in the bottom bar on phones."
+    },
+    {
+      "type": "Fixed",
+      "text": "You can delete a view straight from the Views list, without opening it in its department first."
+    },
+    {
+      "type": "Fixed",
+      "text": "The profile settings screen on a phone now has proper side spacing."
+    }
+  ]
+}

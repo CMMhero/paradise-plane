@@ -1,37 +1,43 @@
 /**
  * Copyright (c) 2023-present Plane Software, Inc. and contributors
- * Kustomisasi Paradise Task Tracker: papan widget Plaza di beranda Space
+ * Kustomisasi Paradise Task Tracker: satu beranda, satu papan widget
  * SPDX-License-Identifier: AGPL-3.0-only
  * See the LICENSE file for details.
  *
- * Papan yang sama dengan beranda Plaza: tombol "Pin to Home" di halaman Plaza
- * menaruh widget di sini. Dimuat malas, dan hanya tampil bila Plaza terbuka
- * bagi orang ini.
+ * Beranda Space adalah satu papan bento: widget Space sendiri dan widget Plaza
+ * di grid yang sama. Tombol "Sesuaikan" di header beranda (state
+ * `showWidgetSettings` di store Home) menyalakan mode sunting papan. Selama
+ * papan belum bisa dimuat, `fallback` (daftar widget lama) yang tampil.
  */
 
 import { lazy, Suspense } from "react";
+import type { ReactNode } from "react";
 import { observer } from "mobx-react";
-import { useParams } from "next/navigation";
 // hooks
-import { plazaTokens, usePlazaAvailability } from "@/hooks/use-plaza";
+import { useHomeHostWidgets } from "@/components/home/host-widgets";
+import { useHome } from "@/hooks/store/use-home";
+import { plazaTokens } from "@/hooks/use-plaza";
 
 const PlazaHomeBoard = lazy(() => import("@plaza/ui").then((m) => ({ default: m.PlazaHomeBoard })));
 
-export const PlazaHomeBoardSection = observer(function PlazaHomeBoardSection() {
-  const { workspaceSlug } = useParams();
-  const slug = workspaceSlug?.toString() ?? "";
-  const { availability, features } = usePlazaAvailability();
-  if (!slug || availability !== "available") return null;
+type Props = { workspaceSlug: string; features: string[] | undefined; fallback: ReactNode; loading: ReactNode };
+
+export const PlazaHome = observer(function PlazaHome({ workspaceSlug, features, fallback, loading }: Props) {
+  const { showWidgetSettings, toggleWidgetSettings } = useHome();
+  const host = useHomeHostWidgets(workspaceSlug);
   return (
-    <div className="mt-6">
-      <Suspense fallback={null}>
-        <PlazaHomeBoard
-          basePath={`/${slug}/plaza`}
-          workspaceSlug={slug}
-          getToken={plazaTokens.getToken}
-          features={features}
-        />
-      </Suspense>
-    </div>
+    <Suspense fallback={loading}>
+      <PlazaHomeBoard
+        basePath={`/${workspaceSlug}/plaza`}
+        workspaceSlug={workspaceSlug}
+        getToken={plazaTokens.getToken}
+        features={features}
+        hostWidgets={host.widgets}
+        hostEnabled={host.enabled}
+        fallback={fallback}
+        customizing={showWidgetSettings}
+        onCustomizingChange={toggleWidgetSettings}
+      />
+    </Suspense>
   );
 });

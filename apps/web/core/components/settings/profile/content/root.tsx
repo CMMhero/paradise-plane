@@ -25,7 +25,9 @@ export const ProfileSettingsContent = observer(function ProfileSettingsContent(p
   return (
     <ScrollArea
       className={cn("shrink-0 overflow-y-scroll bg-surface-1", className)}
-      viewportClassName="px-0 py-4 md:px-8 md:py-9" // telepon: padding sudah dari className, jangan dobel
+      // Phone: 16px page gutter (same token as the other settings screens) plus the left/right
+      // safe-area inset for landscape notches. md and up keep px-8 py-9.
+      viewportClassName="py-4 max-md:pr-[max(var(--padding-page-x),env(safe-area-inset-right))] max-md:pl-[max(var(--padding-page-x),env(safe-area-inset-left))] md:px-8 md:py-9"
       scrollType="hover"
       orientation="vertical"
       size="sm"

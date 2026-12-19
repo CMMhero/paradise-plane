@@ -69,7 +69,7 @@ function KartuRilis({ catatan }: { catatan: TCatatanRilis }) {
   );
 }
 
-export const ChangelogWidget = observer(function ChangelogWidget({ workspaceSlug }: THomeWidgetProps) {
+export const ChangelogWidget = observer(function ChangelogWidget({ workspaceSlug, inTile = false }: THomeWidgetProps) {
   const { t } = useTranslation();
   const [semua, setSemua] = useState(false);
   // Rilis yang tampil sebelum "Lihat rilis sebelumnya" dibuka (aturan CHANGELOG_RELEASES_SHOWN).
@@ -93,7 +93,7 @@ export const ChangelogWidget = observer(function ChangelogWidget({ workspaceSlug
 
   return (
     <section aria-labelledby="home-changelog-title" className="flex flex-col gap-3">
-      <h2 id="home-changelog-title" className="text-14 font-semibold text-primary">
+      <h2 id="home-changelog-title" className={inTile ? "sr-only" : "text-14 font-semibold text-primary"}>
         {t("changelog_ui.title")}
       </h2>
       {!data ? (

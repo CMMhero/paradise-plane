@@ -72,6 +72,19 @@
       "trial_ends_in_days": "La prova scade tra {days, plural, one {# giorno} other {# giorni}}",
       "start_subscription": "Avvia abbonamento",
       "explore_business_features": "Esplora funzionalità Business"
+    },
+    "customize": "Personalizza",
+    "tiles": {
+      "my_work": "Il mio lavoro",
+      "my_work_empty": "Non hai nulla di aperto assegnato.",
+      "inbox": "Posta in arrivo",
+      "inbox_empty": "Nessuna notifica non letta.",
+      "unread": "{count} non lette",
+      "favorites": "Preferiti",
+      "favorites_empty": "Ancora nessun preferito.",
+      "cycles": "Cicli attivi",
+      "cycles_empty": "Nessun ciclo in corso.",
+      "view_all": "Vedi tutto"
     }
   }
 }

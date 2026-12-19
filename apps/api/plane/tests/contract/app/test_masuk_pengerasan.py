@@ -149,27 +149,29 @@ class TestAkunNonaktifTidakMasuk:
 
 @pytest.mark.contract
 class TestPersetujuanQrButuhPembuktian:
-    def test_ponsel_tanpa_passkey_harus_konfirmasi_dulu(self, budi):
+    def test_ponsel_yang_sudah_masuk_cukup_mencocokkan_angka(self, budi):
         desktop = _anonim()
         qr = _qr(desktop)
         ponsel = Client()
         ponsel.force_login(budi)
         rincian = ponsel.get(f"/auth/qr/{qr['token']}/").json()
-        assert rincian["needs_verification"] is True and rincian["passkey_available"] is False
+        assert rincian["needs_verification"] is False and rincian["passkey_available"] is False
         r = _json(ponsel, f"/auth/qr/{qr['token']}/approve/", {"number": qr["number"]})
-        assert r.status_code == 403 and r.json()["error_message"] == "VERIFICATION_REQUIRED"
-        assert desktop.get(f"/auth/qr/{qr['token']}/status/").json() == {"status": "pending"}
-        assert (
-            _json(
-                ponsel, "/api/users/me/sign-in-methods/verify/", {"method": "password", "password": SANDI}
-            ).status_code
-            == 200
-        )
-        assert ponsel.get(f"/auth/qr/{qr['token']}/").json()["needs_verification"] is False
+        assert r.json() == {"status": "approved"}
+        assert desktop.get(f"/auth/qr/{qr['token']}/status/").json() == {"status": "approved"}
+
+    def test_sesi_ponsel_lama_tetap_cukup_angka(self, budi):
+        desktop = _anonim()
+        qr = _qr(desktop)
+        ponsel = Client()
+        ponsel.force_login(budi)
+        sesi = ponsel.session
+        sesi["masuk_terverifikasi_pada"] = 1
+        sesi.save()
         r = _json(ponsel, f"/auth/qr/{qr['token']}/approve/", {"number": qr["number"]})
         assert r.json() == {"status": "approved"}
 
-    def test_passkey_dimatikan_tetap_butuh_konfirmasi(self, budi, instance):
+    def test_passkey_dimatikan_menolak_kiriman_passkey(self, budi, instance):
         perangkat, _ = _daftar_passkey(_masuk_terverifikasi(budi))
         desktop = _anonim()
         qr = _qr(desktop)
@@ -177,8 +179,6 @@ class TestPersetujuanQrButuhPembuktian:
         ponsel.force_login(budi)
         opsi = _json(ponsel, f"/auth/qr/{qr['token']}/passkey/").json()["options"]
         _saklar("ENABLE_PASSKEY_LOGIN", "0")
-        r = _json(ponsel, f"/auth/qr/{qr['token']}/approve/", {"number": qr["number"]})
-        assert r.status_code == 403 and r.json()["error_message"] == "VERIFICATION_REQUIRED"
         r = _json(
             ponsel, f"/auth/qr/{qr['token']}/approve/", {"number": qr["number"], "credential": perangkat.masuk(opsi)}
         )

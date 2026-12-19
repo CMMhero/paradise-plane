@@ -38,7 +38,7 @@ beforeAll(async () => {
 }, 60_000);
 afterAll(() => window.close());
 
-async function render(path: string, features?: string[]) {
+async function render(path: string, features?: string[], hostWidgets?: import("./host-widgets").HostWidgets) {
   const React = await import("react");
   const { act } = React;
   const { createRoot } = await import("react-dom/client");
@@ -63,6 +63,7 @@ async function render(path: string, features?: string[]) {
                 workspaceSlug="acme"
                 getToken={async () => "space-token"}
                 features={features}
+                hostWidgets={hostWidgets}
               />
             }
           />
@@ -82,9 +83,16 @@ describe("PlazaApp under React 18", () => {
     expect(React.version).toMatch(/^18\.3\./);
   });
 
-  test("renders its frame and the home page at the mount", async () => {
-    const { container, unmount } = await render("/acme/plaza");
-    expect(container.querySelector("h1")?.textContent).toMatch(/^Good (morning|afternoon|evening|night), Ana$/);
+  test("has no Home of its own: the mount goes to Space's home, where Plaza's widgets live", async () => {
+    for (const path of ["/acme/plaza", "/acme/plaza/"]) {
+      const { where, unmount } = await render(path);
+      expect(where()).toBe("/acme/");
+      await unmount();
+    }
+  });
+
+  test("renders its frame around a page", async () => {
+    const { container, unmount } = await render("/acme/plaza/focus");
     expect(container.textContent).toContain("Standby");
     expect(container.querySelector('[aria-label="Notifications"]')).not.toBeNull();
     await unmount();
@@ -142,7 +150,7 @@ describe("PlazaApp under React 18", () => {
       ["/acme/plaza/xp", "/acme/plaza/arena?tab=xp"],
       ["/acme/plaza/leaderboard", "/acme/plaza/arena?tab=leaderboard"],
       ["/acme/plaza/sap-lab", "/acme/plaza/games?tab=sap-lab"],
-      ["/acme/plaza/notes", "/acme/plaza/focus?tab=notes"],
+      ["/acme/plaza/notes", "/acme/plaza/focus?tab=stickies"],
       ["/acme/plaza/standby/devices", "/acme/plaza/display"],
     ];
     for (const [from, to] of cases) {
@@ -150,6 +158,22 @@ describe("PlazaApp under React 18", () => {
       expect(page.where()).toBe(to);
       await page.unmount();
     }
+  });
+
+  test("Focus is the timer alone, or Timer and the host's Stickies as tabs", async () => {
+    const alone = await render("/acme/plaza/focus");
+    expect(alone.container.querySelector("h1")?.textContent).toBe("Focus");
+    expect(alone.container.querySelectorAll('[role="tab"]')).toHaveLength(0);
+    await alone.unmount();
+
+    const React = await import("react");
+    const stickies = { "host:my_stickies": { label: "Stiker", body: React.createElement("p", null, "Beli flange") } };
+    const page = await render("/acme/plaza/focus?tab=stickies", undefined, stickies);
+    const tabs = [...page.container.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent);
+    expect(tabs).toEqual(["Timer", "Stiker"]);
+    expect(page.container.textContent).toContain("Beli flange");
+    expect(page.container.textContent).toContain("Pin to Home");
+    await page.unmount();
   });
 
   test("tabs follow ?tab= and the strip scrolls sideways", async () => {
@@ -172,36 +196,33 @@ describe("PlazaApp under React 18", () => {
     expect(off.container.querySelector("h1")?.textContent).toBe("Page not found");
     await off.unmount();
 
-    const tabs = await render("/acme/plaza/focus", ["notes"]);
-    expect(tabs.container.querySelectorAll('[role="tab"]')).toHaveLength(0);
-    expect(tabs.container.querySelector("h1")?.textContent).toBe("Focus");
-    expect(tabs.container.textContent).toContain("Your notes");
-    await tabs.unmount();
+    const notes = await render("/acme/plaza/focus", ["notes"]);
+    expect(notes.container.querySelector("h1")?.textContent).toBe("Page not found");
+    await notes.unmount();
 
     const none = await render("/acme/plaza/arena", []);
     expect(none.container.querySelector("h1")?.textContent).toBe("Page not found");
     await none.unmount();
   });
 
-  test("an empty feature list keeps Home", async () => {
+  test("an empty feature list still sends the mount to Space's home", async () => {
     const home = await render("/acme/plaza", []);
-    expect(home.container.querySelector("h1")?.textContent).toMatch(/^Good /);
+    expect(home.where()).toBe("/acme/");
     await home.unmount();
   });
 
-  test("links stay under the mount", async () => {
+  test("Back to Home goes to Space's home", async () => {
     const { container, unmount } = await render("/acme/plaza/nowhere");
     const home = [...container.querySelectorAll("a")].find((a) => a.textContent === "Back to Home");
-    expect(home?.getAttribute("href")).toBe("/acme/plaza/");
+    expect(home?.getAttribute("href")).toBe("/acme/");
     await unmount();
   });
 });
 
 describe("plazaNav", () => {
-  test("lists the eight areas with a key, label, path under the mount, a Lucide icon name and its features", async () => {
+  test("lists the seven areas, no Home, with a key, label, path under the mount, a Lucide icon name and its features", async () => {
     const { plazaNav } = await import("./index");
     expect(plazaNav.map((item) => item.key)).toEqual([
-      "home",
       "arena",
       "games",
       "focus",
@@ -222,9 +243,9 @@ describe("plazaNav", () => {
 
   test("plazaNavFor hides areas whose features are all off", async () => {
     const { plazaNavFor } = await import("./index");
-    expect(plazaNavFor(undefined)).toHaveLength(8);
-    expect(plazaNavFor(null)).toHaveLength(8);
-    expect(plazaNavFor([]).map((item) => item.key)).toEqual(["home"]);
-    expect(plazaNavFor(["sap-lab", "radio"]).map((item) => item.key)).toEqual(["home", "games", "radio"]);
+    expect(plazaNavFor(undefined)).toHaveLength(7);
+    expect(plazaNavFor(null)).toHaveLength(7);
+    expect(plazaNavFor([])).toEqual([]);
+    expect(plazaNavFor(["sap-lab", "radio"]).map((item) => item.key)).toEqual(["games", "radio"]);
   });
 });

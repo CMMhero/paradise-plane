@@ -1,10 +1,11 @@
 {
   "name": "@plaza/contracts",
-  "version": "0.1.0",
+  "version": "2.28.0",
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./space-look.css": "./src/space-look.css"
   },
   "dependencies": {
     "zod": "^4.6.7"

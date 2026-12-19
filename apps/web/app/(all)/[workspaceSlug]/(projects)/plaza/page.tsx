@@ -21,6 +21,9 @@ import { Loader } from "@plane/ui";
 import { PageHead } from "@/components/core/page-title";
 // hooks
 import { plazaTokens, usePlazaAvailability } from "@/hooks/use-plaza";
+import useSWR from "swr";
+import { useHomeHostWidgets } from "@/components/home/host-widgets";
+import { useHome } from "@/hooks/store/use-home";
 
 const PlazaApp = lazy(() => import("@plaza/ui").then((m) => ({ default: m.PlazaApp })));
 
@@ -51,6 +54,11 @@ function PlazaPage() {
   const { t } = useTranslation();
   const { resolvedTheme } = useTheme();
   const { availability, features, retry } = usePlazaAvailability();
+  // Space's own features for Plaza: Focus shows Stickies as a tab, Pin to Home can pin them, and a
+  // Display opened here can show any of them. Same list as the home board.
+  const { fetchWidgets } = useHome();
+  useSWR(slug ? `HOME_DASHBOARD_WIDGETS_${slug}` : null, () => fetchWidgets(slug), { revalidateOnFocus: false });
+  const host = useHomeHostWidgets(slug);
 
   let body;
   if (availability === undefined) body = <PlazaLoader />;
@@ -63,6 +71,7 @@ function PlazaPage() {
           getToken={plazaTokens.getToken}
           theme={plazaTheme(resolvedTheme)}
           features={features}
+          hostWidgets={host.widgets}
         />
       </Suspense>
     );

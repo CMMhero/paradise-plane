@@ -43,7 +43,7 @@ function GameTile({ card }: { card: GameCard }) {
   const about = ABOUT[card.today.game];
   const done = card.today.status === "won" || card.today.status === "lost";
   return (
-    <li className="flex flex-col gap-3 rounded-xl border bg-layer-1 p-4 sm:p-5">
+    <li className="flex flex-col gap-3 rounded-xl bg-layer-1 p-4 sm:p-5">
       <div className="flex items-start gap-3">
         <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent-primary/10 text-20" aria-hidden>
           {about.emoji}
@@ -89,7 +89,7 @@ function AnswersEditor() {
 
   return (
     <details
-      className="rounded-xl border bg-layer-1 p-4 sm:p-5"
+      className="rounded-xl bg-layer-1 p-4 sm:p-5"
       onToggle={(event) => setOpen((event.target as HTMLDetailsElement).open)}
     >
       <summary className="cursor-pointer py-2.5 text-14 font-semibold sm:py-1">

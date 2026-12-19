@@ -1,0 +1,59 @@
+/*
+ * Motion for dragging, dropping and resizing tiles on a widget board. Loaded by widget-board.tsx
+ * after standby.css, so these rules win where they overlap. Tiles slide with FLIP animations
+ * started from script; this file only lifts the dragged tile, keeps it on top and locks touch
+ * scrolling while a tile is held.
+ */
+
+/* The dragged tile follows the pointer on a transform: keep it on its own layer only while it moves. */
+.sb-cell[data-dragging] {
+  z-index: 6;
+  will-change: transform;
+}
+/* A dropped tile stays above its neighbours while it springs into its cell. */
+.sb-cell[data-settling] {
+  z-index: 5;
+}
+.sb-cell[data-resizing] {
+  z-index: 4;
+}
+
+/* Lift: a short ease into the raised look standby.css gives a dragged tile. */
+.sb-editing .sb-cell .sb-tile {
+  transition:
+    transform 160ms cubic-bezier(0.2, 0, 0, 1),
+    box-shadow 160ms cubic-bezier(0.2, 0, 0, 1),
+    border-color 0.15s ease;
+}
+
+.sb-ghost {
+  pointer-events: none;
+  z-index: 0;
+}
+/* While resizing, the placeholder is the outline of the size the tile snaps to, drawn over it. */
+.sb-ghost[data-kind="resize"] {
+  z-index: 5;
+  background: transparent;
+}
+
+/* Long-press lifts a tile on touch: no text selection or iOS callout getting in the way. */
+.sb-editing .sb-cell {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+/* Nothing on the page scrolls or selects while a tile is held. */
+.sb-dragging,
+.sb-dragging .sb-cell {
+  touch-action: none;
+  cursor: grabbing;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sb-editing .sb-cell .sb-tile {
+    transition: none;
+  }
+}
+:root[data-gerak="kurangi"] .sb-editing .sb-cell .sb-tile {
+  transition: none;
+}

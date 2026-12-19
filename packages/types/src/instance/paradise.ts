@@ -51,23 +51,13 @@ export type TInstancePlazaConfigurationKeys =
   | TInstancePlazaFeatureConfigurationKeys;
 
 /** Plaza features an admin can turn off ("1" on, "0" off). Home is always on. Mirrors `KUNCI_FITUR` in plane/plaza/fitur.py. */
-export type TPlazaFeature =
-  | "arena"
-  | "games"
-  | "sap-lab"
-  | "focus"
-  | "notes"
-  | "lobby"
-  | "radio"
-  | "display"
-  | "profiles";
+export type TPlazaFeature = "arena" | "games" | "sap-lab" | "focus" | "lobby" | "radio" | "display" | "profiles";
 
 export type TInstancePlazaFeatureConfigurationKeys =
   | "PLAZA_FEATURE_ARENA"
   | "PLAZA_FEATURE_GAMES"
   | "PLAZA_FEATURE_SAP_LAB"
   | "PLAZA_FEATURE_FOCUS"
-  | "PLAZA_FEATURE_NOTES"
   | "PLAZA_FEATURE_LOBBY"
   | "PLAZA_FEATURE_RADIO"
   | "PLAZA_FEATURE_DISPLAY"

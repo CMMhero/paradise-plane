@@ -1,0 +1,15 @@
+/*
+ * Home's tiles read as cards by their background alone, with no outline (README, Styling). Only
+ * Customize draws one, dashed, so the tiles you can drag stand out. One gap between every tile:
+ * 12px, 8px on a phone.
+ */
+.sb-root.sb-home .sb-tile,
+.sb-root.sb-home .sb-grid:not(.sb-editing) .sb-cell:hover .sb-tile {
+  border-color: transparent;
+}
+.sb-root.sb-home .sb-grid.sb-editing .sb-tile {
+  border-color: var(--s-line);
+}
+.sb-root.sb-home[data-phone="true"] .sb-grid {
+  gap: 8px;
+}

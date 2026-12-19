@@ -6,17 +6,7 @@
  */
 
 import type { LucideIcon } from "lucide-react";
-import {
-  Gamepad2,
-  House,
-  MonitorSmartphone,
-  PartyPopper,
-  Radio,
-  Timer,
-  Trophy,
-  UserRound,
-  UsersRound,
-} from "lucide-react";
+import { Gamepad2, MonitorSmartphone, PartyPopper, Radio, Timer, Trophy, UserRound, UsersRound } from "lucide-react";
 import type { PlazaIconName } from "@plaza/ui";
 import { cn } from "@plane/utils";
 // components
@@ -29,7 +19,6 @@ import { TINT_ICON_CLASS } from "@/components/common/tint";
  * di check:types sampai dipetakan di sini.
  */
 const PLAZA_ICONS: Record<PlazaIconName, { icon: LucideIcon; hue: TTintHue }> = {
-  house: { icon: House, hue: "indigo" },
   trophy: { icon: Trophy, hue: "yellow" },
   "gamepad-2": { icon: Gamepad2, hue: "pink" },
   timer: { icon: Timer, hue: "crimson" },

@@ -27,6 +27,8 @@ export function usePlazaLocation() {
   const location = useContext(PlazaLocationContext);
   return {
     ...location,
+    /** The host's home page, where Plaza's widgets live: Space's workspace home. */
+    home: `/${location.workspaceSlug}/`,
     /** A Plaza page path (`/games`) as a full path under the mount. */
     href: (path: string) => `${location.basePath}${path === "/" ? "/" : path}`,
     /** The standalone paired-screen page, for screens that pair as shared boards. */

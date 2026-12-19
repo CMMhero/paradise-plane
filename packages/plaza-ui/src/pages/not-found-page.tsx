@@ -4,12 +4,12 @@ import { PageHeader } from "../components/ui/page-header";
 import { usePlazaLocation } from "../plaza-context";
 
 export function NotFoundPage() {
-  const { href } = usePlazaLocation();
+  const { home } = usePlazaLocation();
   return (
     <section className="flex flex-col items-start gap-4">
       <PageHeader title="Page not found" />
       <Button asChild variant="outline">
-        <Link to={href("/")}>Back to Home</Link>
+        <Link to={home}>Back to Home</Link>
       </Button>
     </section>
   );

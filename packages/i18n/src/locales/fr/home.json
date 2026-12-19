@@ -72,6 +72,19 @@
       "trial_ends_in_days": "L'essai se termine dans {days, plural, one {# jour} other {# jours}}",
       "start_subscription": "Démarrer l'abonnement",
       "explore_business_features": "Explorer les fonctionnalités Business"
+    },
+    "customize": "Personnaliser",
+    "tiles": {
+      "my_work": "Mon travail",
+      "my_work_empty": "Rien d'ouvert ne vous est assigné.",
+      "inbox": "Boîte de réception",
+      "inbox_empty": "Aucune notification non lue.",
+      "unread": "{count} non lues",
+      "favorites": "Favoris",
+      "favorites_empty": "Aucun favori pour le moment.",
+      "cycles": "Cycles actifs",
+      "cycles_empty": "Aucun cycle en cours.",
+      "view_all": "Tout voir"
     }
   }
 }

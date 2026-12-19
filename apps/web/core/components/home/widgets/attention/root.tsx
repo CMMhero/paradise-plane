@@ -45,7 +45,7 @@ const DEFAULT_LOOKAHEAD_DAYS = 7;
 const KERANGKA_KARTU = "574px";
 
 export const AttentionWidget = observer(function AttentionWidget(props: THomeWidgetProps) {
-  const { workspaceSlug } = props;
+  const { workspaceSlug, inTile = false } = props;
   const { t } = useTranslation();
   const { data: currentUser } = useUser();
   const { data, error, mutate } = useSWR(
@@ -121,8 +121,8 @@ export const AttentionWidget = observer(function AttentionWidget(props: THomeWid
 
   return (
     <section aria-labelledby="home-attention-title" className="flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-2">
-        <h2 id="home-attention-title" className="text-14 font-semibold text-primary">
+      <div className={cn("flex items-center justify-between gap-2", inTile && "justify-end empty:hidden")}>
+        <h2 id="home-attention-title" className={inTile ? "sr-only" : "text-14 font-semibold text-primary"}>
           {t("attention_ui.title")}
         </h2>
         {groups.some((group) => group.items.length > 1) && (

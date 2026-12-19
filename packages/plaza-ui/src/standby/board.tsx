@@ -1,6 +1,7 @@
 import {
   FEEDS,
   WIDGETS,
+  type HostWidgetKey,
   type LayoutTile,
   type StandbyLayout,
   type Surface,
@@ -8,6 +9,7 @@ import {
   type WidgetDef,
 } from "@plaza/contracts";
 import type { ReactNode } from "react";
+import { hostBody, useHostWidgets } from "../host-widgets";
 import { usePlazaLocation } from "../plaza-context";
 import { asOfText } from "./lib";
 import { SESSION_RENDERERS, type SessionWidgetKey } from "./plaza-widgets";
@@ -27,6 +29,30 @@ type TileProps = {
 export function TileBody({ tile, feed, now, surface }: TileProps) {
   const { mode } = usePlazaLocation();
   const def: WidgetDef = WIDGETS[tile.widget];
+  const hosted = useHostWidgets();
+  if (def.source.kind === "host") {
+    const host = hosted[tile.widget as HostWidgetKey];
+    // A paired screen has no Space session to draw Space's features with.
+    if (!host) return <TileMessage widget={tile.widget}>Shows when this display is open in Space.</TileMessage>;
+    const compactTile = tile.w * tile.h === 1;
+    return (
+      <div className="sb-tile sb-plaza">
+        {!compactTile && (
+          <div className="sb-lbl sb-head">
+            <span className="min-w-0 truncate">{host.label}</span>
+            {host.actions && (
+              <span className="flex shrink-0 items-center gap-2 normal-case" style={{ letterSpacing: "normal" }}>
+                {host.actions}
+              </span>
+            )}
+          </div>
+        )}
+        <div className="-mx-1 min-h-0 flex-1 overflow-y-auto overscroll-contain px-1">
+          {hostBody(host, { w: tile.w, h: tile.h })}
+        </div>
+      </div>
+    );
+  }
   if (def.source.kind === "session") {
     if (mode === "device")
       return <TileMessage widget={tile.widget}>Open Standby signed in to Plaza to show this.</TileMessage>;

@@ -22,7 +22,15 @@ import {
 } from "./api";
 import { Board } from "./board";
 import { BoardEditor } from "./board-editor";
-import { useBattery, useFullscreen, useNow, useOrientation, useReducedMotion, useWakeLock } from "./hooks";
+import {
+  useAppearance,
+  useBattery,
+  useFullscreen,
+  useNow,
+  useOrientation,
+  useReducedMotion,
+  useWakeLock,
+} from "./hooks";
 import { asOfText, burnInOffset, isControlTarget, isNight, isTypingTarget, modeReducer, type EnterReason } from "./lib";
 import { StandbyShell } from "./standby-shell";
 import "./standby.css";
@@ -281,6 +289,9 @@ function Display({ source, from, start, onSignedOut }: DisplayProps) {
   }, [toolbar]);
 
   const data = feed.data;
+  // A paired screen has no Space session to take a look from; its owner's snapshot rides the board.
+  // Your own screen already wears your live Space look, so it applies nothing.
+  useAppearance(source.kind === "device" ? data?.board.appearance : null);
   if (!data) {
     return (
       <div className="sb-root grid min-h-full place-items-center">

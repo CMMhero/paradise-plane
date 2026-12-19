@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { nearestSize } from "./board.ts";
+import { nearestSize, overlaps, packDense } from "./board.ts";
 import type { PlazaFeature } from "./features.ts";
 import { DEFAULT_STATION, LyricLine, LyricsStatus, RadioOffReason, StationId } from "./radio.ts";
 import { IssuePriority } from "./space-api.ts";
@@ -179,8 +179,15 @@ export type FeedData<K extends FeedKey> = z.infer<(typeof FEEDS)[K]>;
  * - `server`: a feed the server builds per board, so a paired screen with no sign-in shows it too.
  * - `session`: the person's own Plaza APIs, called from the browser. Needs a signed-in person, so
  *   it never goes on a room board.
+ * - `host`: one of the host's (Space's) own features. The host renders it from its own session;
+ *   Plaza only knows its id and sizes. Home hides a host tile the host gives no renderer for; a
+ *   display that runs outside Space (a paired screen) says it needs Space. Never on a room board.
  */
-export type WidgetSource = { kind: "client" } | { kind: "server"; feed: FeedKey } | { kind: "session" };
+export type WidgetSource =
+  | { kind: "client" }
+  | { kind: "server"; feed: FeedKey }
+  | { kind: "session" }
+  | { kind: "host" };
 
 export type WidgetDef = {
   name: string;
@@ -201,6 +208,13 @@ export type WidgetDef = {
 const noOptions = z.object({});
 const BOTH = ["home", "display"] as const satisfies readonly Surface[];
 const session = { source: { kind: "session" }, surfaces: BOTH, roomSafe: false, options: noOptions } as const;
+const host = {
+  source: { kind: "host" },
+  surfaces: BOTH,
+  roomSafe: false,
+  options: noOptions,
+  feature: null,
+} as const;
 
 export const WIDGETS = {
   clock: {
@@ -408,14 +422,6 @@ export const WIDGETS = {
     defaultSize: "2x1",
     feature: "sap-lab",
   },
-  notes: {
-    ...session,
-    name: "Notes",
-    description: "Jot a note, and see your latest ones.",
-    sizes: ["1x1", "1x2", "2x1", "2x2"],
-    defaultSize: "2x2",
-    feature: "notes",
-  },
   lobby: {
     ...session,
     name: "Lobby",
@@ -424,14 +430,99 @@ export const WIDGETS = {
     defaultSize: "2x1",
     feature: "lobby",
   },
+  // Space's own features. For Space's home widgets the key after `host:` is Space's widget key
+  // (THomeWidgetKeys); the rest are other Space features. Each default is full width or half width
+  // at two rows, so `hostTiles` can pair them.
+  "host:needs_attention": {
+    ...host,
+    name: "Needs attention",
+    description: "Work items that need you: overdue, due soon, waiting on your review.",
+    sizes: ["4x2", "4x1", "2x2", "4x3"],
+    defaultSize: "4x2",
+  },
+  "host:quick_links": {
+    ...host,
+    name: "Quick links",
+    description: "Your links and the ones shared with you.",
+    sizes: ["2x2", "2x1", "4x1", "4x2"],
+    defaultSize: "2x2",
+  },
+  "host:recents": {
+    ...host,
+    name: "Recents",
+    description: "Work items, pages and projects you opened lately.",
+    sizes: ["2x2", "2x3", "4x2", "4x3"],
+    defaultSize: "2x2",
+  },
+  "host:my_stickies": {
+    ...host,
+    name: "Stickies",
+    description: "Your sticky notes. Write a new one right here.",
+    sizes: ["4x2", "2x2", "2x3", "4x3"],
+    defaultSize: "4x2",
+  },
+  "host:announcements": {
+    ...host,
+    name: "Announcements",
+    description: "The latest posts in the company announcements channel.",
+    sizes: ["2x2", "4x1", "4x2"],
+    defaultSize: "2x2",
+  },
+  "host:changelog": {
+    ...host,
+    name: "What's new",
+    description: "The latest Space release notes.",
+    sizes: ["2x2", "4x1", "4x2"],
+    defaultSize: "2x2",
+  },
+  "host:my_work": {
+    ...host,
+    name: "My work",
+    description: "Open work items assigned to you, with state and priority.",
+    sizes: ["2x2", "1x1", "2x1", "2x3", "4x2"],
+    defaultSize: "2x2",
+  },
+  "host:inbox": {
+    ...host,
+    name: "Inbox",
+    description: "Unread notifications and the latest few.",
+    sizes: ["2x2", "1x1", "2x1", "4x1"],
+    defaultSize: "2x2",
+  },
+  "host:favorites": {
+    ...host,
+    name: "Favorites",
+    description: "Your favorite projects, pages and views, as in the sidebar.",
+    sizes: ["2x2", "1x1", "2x1", "4x1"],
+    defaultSize: "2x2",
+  },
+  "host:cycles": {
+    ...host,
+    name: "Active cycles",
+    description: "How far the cycles running now have come.",
+    sizes: ["2x2", "1x1", "2x1", "4x1"],
+    defaultSize: "2x2",
+  },
 } as const satisfies Record<string, WidgetDef>;
 
 export type WidgetKey = keyof typeof WIDGETS;
 export const WIDGET_KEYS = Object.keys(WIDGETS) as WidgetKey[];
 export const WidgetKey = z.enum(WIDGET_KEYS as [WidgetKey, ...WidgetKey[]]);
 
-/** Widgets that were renamed or merged. Saved boards are read through this, so an old tile keeps working. */
-export const LEGACY_WIDGETS: Readonly<Record<string, WidgetKey>> = { reminders: "notes" };
+/** The host's own home widgets (`host:<Space widget key>`), in registry order. */
+export type HostWidgetKey = Extract<WidgetKey, `host:${string}`>;
+export const HOST_WIDGET_KEYS = WIDGET_KEYS.filter((key): key is HostWidgetKey => key.startsWith("host:"));
+export const isHostWidget = (key: string): key is HostWidgetKey => (HOST_WIDGET_KEYS as string[]).includes(key);
+
+/**
+ * Widgets that were renamed, merged or replaced. Saved boards are read through this, so an old
+ * tile keeps working. Plaza's Notes (and Reminders before it) gave way to Space's Stickies on
+ * Home; `migrateTiles` drops them from a display.
+ */
+export const LEGACY_WIDGETS: Readonly<Record<string, WidgetKey>> = {
+  reminders: "host:my_stickies",
+  notes: "host:my_stickies",
+};
 
 /** What a surface's grid can be. A display picks its own size inside these; Home is always `HOME_GRID`. */
 export type GridLimits = { cols: { min: number; max: number }; rows: { min: number; max: number } };
@@ -467,7 +558,12 @@ export function registryProblems(
     if (!def.options.safeParse({}).success) problems.push(`${key}: options need a default for every field`);
     if (def.source.kind === "session" && def.roomSafe) problems.push(`${key}: a session widget can't be room safe`);
     if (def.surfaces.length === 0) problems.push(`${key}: shows on no surface`);
-    if (!def.sizes.includes("1x1")) problems.push(`${key}: needs 1x1, so a stored tile can always shrink to fit`);
+    const isHost = def.source.kind === "host";
+    if (isHost !== key.startsWith("host:")) problems.push(`${key}: host widgets, and only they, are named host:<key>`);
+    if (isHost && def.roomSafe) problems.push(`${key}: a host widget needs a Space session, so it can't be room safe`);
+    // The host's widgets need room to work, so they may skip 1x1; snapSize then takes the nearest size.
+    if (!isHost && !def.sizes.includes("1x1"))
+      problems.push(`${key}: needs 1x1, so a stored tile can always shrink to fit`);
   }
   return problems;
 }
@@ -486,6 +582,11 @@ export const LayoutTile = z.object({
   w: z.int().min(1),
   h: z.int().min(1),
   options: z.record(z.string(), z.unknown()).default({}),
+  /**
+   * Home only: switched off in "Customize". The tile keeps its place and size, so switching it on
+   * puts it back; until then Home draws the board as if it weren't there.
+   */
+  hidden: z.boolean().optional(),
 });
 export type LayoutTile = z.infer<typeof LayoutTile>;
 
@@ -503,16 +604,28 @@ export function snapSize(widget: WidgetKey, w: number, h: number): { w: number; 
 }
 
 /**
- * Tiles from storage, renamed through `LEGACY_WIDGETS`, minus any whose widget no longer exists,
- * at a size the widget still allows (`snapSize`). Stored boards are read through this so a
- * registry change never breaks a saved board.
+ * Tiles from storage for `surface`, renamed through `LEGACY_WIDGETS`, minus any whose widget no
+ * longer exists or can't go on that surface (and retired Notes on a display), and minus a second tile of the same host widget, at a
+ * size the widget still allows (`snapSize`). A Home tile that had to grow is packed again so
+ * nothing overlaps. Stored boards are read through this so a registry change never breaks one.
  */
-export function migrateTiles(tiles: readonly { widget: string }[]): LayoutTile[] {
-  return tiles.flatMap((tile) => {
+export function migrateTiles(tiles: readonly { widget: string }[], surface: Surface): LayoutTile[] {
+  const hosts = new Set<string>();
+  const migrated = tiles.flatMap((tile) => {
     const parsed = LayoutTile.safeParse(tile);
     if (!parsed.success) return [];
+    const def: WidgetDef = WIDGETS[parsed.data.widget];
+    if (!def.surfaces.includes(surface)) return [];
+    // A retired Plaza widget lives on as a host widget on Home only: a display had no session for it.
+    if (surface !== "home" && def.source.kind === "host" && tile.widget in LEGACY_WIDGETS) return [];
+    if (def.source.kind === "host") {
+      if (hosts.has(parsed.data.widget)) return [];
+      hosts.add(parsed.data.widget);
+    }
     return [{ ...parsed.data, ...snapSize(parsed.data.widget, parsed.data.w, parsed.data.h) }];
   });
+  const clash = migrated.some((a, i) => migrated.slice(i + 1).some((b) => overlaps(a, b)));
+  return surface === "home" && clash ? packDense(migrated, HOME_GRID.cols) : migrated;
 }
 
 /** Where a layout problem is: a display orientation, or Home. */
@@ -587,7 +700,8 @@ export function checkTiles(
 
     const size = `${tile.w}x${tile.h}` as TileSize;
     if (!def.sizes.includes(size)) problems.push({ ...where, code: "size_not_allowed", tile: tile.id, size });
-    if (!def.surfaces.includes(at.surface)) problems.push({ ...where, code: "wrong_surface", tile: tile.id });
+    if (!def.surfaces.includes(at.surface) || (tile.hidden && at.surface !== "home"))
+      problems.push({ ...where, code: "wrong_surface", tile: tile.id });
     if (at.roomBoard && !def.roomSafe) problems.push({ ...where, code: "not_room_safe", tile: tile.id });
 
     const options = def.options.safeParse(tile.options);
@@ -621,8 +735,21 @@ export function checkTiles(
   return { tiles: parsed, problems };
 }
 
-/** Plaza Home's board: one grid `HOME_GRID.cols` wide that grows down. Phones reflow it (`reflow`). */
-export const HomeBoard = z.object({ tiles: z.array(LayoutTile).max(HOME_MAX_TILES) });
+/** Host widget keys from a saved board; keys the registry no longer has are dropped, not refused. */
+const SeenHosts = z.preprocess(
+  (value) => (Array.isArray(value) ? value.filter((key) => typeof key === "string" && isHostWidget(key)) : value),
+  z.array(z.enum(HOST_WIDGET_KEYS as [HostWidgetKey, ...HostWidgetKey[]])),
+);
+
+/**
+ * Plaza Home's board: one grid `HOME_GRID.cols` wide that grows down. Phones reflow it (`reflow`).
+ * `seen_hosts` lists the host widgets this layout already had its chance to show: a host widget
+ * not in it, and not on the board, is added once by `withHostTiles`. Missing means none.
+ */
+export const HomeBoard = z.object({
+  tiles: z.array(LayoutTile).max(HOME_MAX_TILES),
+  seen_hosts: SeenHosts.optional(),
+});
 export type HomeBoard = z.infer<typeof HomeBoard>;
 
 export type CheckedHome = { ok: true; board: HomeBoard } | { ok: false; problems: LayoutProblem[] };
@@ -631,7 +758,8 @@ export function checkHome(board: HomeBoard): CheckedHome {
   if (board.tiles.length > HOME_MAX_TILES)
     return { ok: false, problems: [{ where: "home", code: "too_many", max: HOME_MAX_TILES }] };
   const { tiles, problems } = checkTiles(board.tiles, HOME_GRID, { where: "home", surface: "home", roomBoard: false });
-  return problems.length > 0 ? { ok: false, problems } : { ok: true, board: { tiles } };
+  if (problems.length > 0) return { ok: false, problems };
+  return { ok: true, board: board.seen_hosts ? { tiles, seen_hosts: [...new Set(board.seen_hosts)] } : { tiles } };
 }
 
 const homeTile = (widget: WidgetKey, x: number, y: number, w: number, h: number): LayoutTile => ({
@@ -647,7 +775,7 @@ const homeTile = (widget: WidgetKey, x: number, y: number, w: number, h: number)
 /**
  * A new person's Home, a bento of four columns with no empty cell: your week as the big tile,
  * streak and XP beside it over the focus timer, the radio with games and the week's top five,
- * your work items across the full width, then notes and goals. Tiles whose feature is off are
+ * your work items across the full width, then the weather and goals. Tiles whose feature is off are
  * left out when it renders, and `packDense` fills the holes they leave.
  */
 export const DEFAULT_HOME: HomeBoard = {
@@ -661,7 +789,7 @@ export const DEFAULT_HOME: HomeBoard = {
     homeTile("sap", 3, 2, 1, 1),
     homeTile("leaderboard", 2, 3, 2, 1),
     homeTile("kanban", 0, 4, 4, 2),
-    homeTile("notes", 0, 6, 2, 1),
+    homeTile("weather", 0, 6, 2, 1),
     homeTile("kpi", 2, 6, 2, 1),
   ],
 };

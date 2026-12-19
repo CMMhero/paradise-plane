@@ -92,6 +92,14 @@ def boleh_pasang_sandi_pertama(request) -> bool:
     return not request.session.get(KUNCI_TANPA_BUKTI) or baru_terverifikasi(request)
 
 
+def boleh_setujui_qr(request) -> bool:
+    """Ponsel yang masuk dengan bukti sendiri (kata sandi, kode, passkey, OAuth) menyetujui
+    QR cukup dengan mencocokkan angka, berapa pun umur sesinya: itu inti "masuk tanpa
+    mengetik ulang". Sesi yang sendiri lahir dari QR tetap harus konfirmasi dulu, kalau
+    tidak satu persetujuan bisa dirantai ke komputer demi komputer."""
+    return not request.session.get(KUNCI_TANPA_BUKTI) or baru_terverifikasi(request)
+
+
 def tujuan(request, user, next_path: str | None) -> str:
     """URL sesudah masuk: `next_path` yang lolos pemeriksaan, atau halaman bawaan orang itu."""
     jalur = next_path or str(get_redirection_path(user=user))

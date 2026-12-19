@@ -46,6 +46,9 @@ export default defineConfig(() => ({
       // "@plaza/ui" pulled all of Plaza into the sidebar's chunk; this keeps the
       // rest behind the lazy import in the Plaza route (paradise/PLAZA.md).
       "@plaza/ui/nav": path.resolve(__dirname, "../../packages/plaza-ui/src/data/nav.ts"),
+      // Idle detector and settings of the screensaver, mounted in every workspace page. The
+      // Display itself loads on first show (core/components/plaza/screensaver.tsx).
+      "@plaza/ui/screensaver": path.resolve(__dirname, "../../packages/plaza-ui/src/screensaver/index.ts"),
     },
     // react-router: PlazaApp (packages/plaza-ui) merender <Routes> di dalam router Space.
     dedupe: ["react", "react-dom", "react-router", "@headlessui/react"],

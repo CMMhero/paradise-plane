@@ -1,4 +1,6 @@
 import { Button } from "../../components/ui/button";
+import { cn } from "../../lib/utils";
+import { useEmbedded } from "../lobby/apps/embedded";
 import { SettingsCard } from "./settings-card";
 import { TimerCard } from "./timer-card";
 import { TodayCard } from "./today-card";
@@ -10,6 +12,7 @@ export function FocusPage() {
   const { seconds, me } = useCountdown();
   const items = useOpenItems();
   const query = useFocus();
+  const embedded = useEmbedded();
   useHeartbeat(me?.timer?.phase === "focus" && me.timer.status === "running");
 
   return (
@@ -30,7 +33,7 @@ export function FocusPage() {
       ) : (
         <>
           <UnconfirmedPrompt blocks={me.unconfirmed} />
-          <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
+          <div className={cn("grid gap-4", !embedded && "lg:grid-cols-[minmax(0,1fr)_22rem]")}>
             <TimerCard me={me} seconds={seconds} items={items.data} />
             <div className="flex flex-col gap-4">
               <TodayCard today={me.today} />

@@ -90,7 +90,7 @@ export function PairPage() {
           </p>
         </Card>
       ) : error ? (
-        <Card className="border-danger-strong/40 text-13" role="alert">
+        <Card className="bg-danger-primary/10 text-13" role="alert">
           {ERRORS[error]}
         </Card>
       ) : request.data?.ok ? (

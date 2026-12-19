@@ -25,10 +25,11 @@ export const PreferencesProfileSettings = observer(function PreferencesProfileSe
   return (
     <div className="size-full">
       <ProfileSettingsHeading
+        hideTextOnPhone
         title={t("account_settings.preferences.heading")}
         description={t("account_settings.preferences.description")}
       />
-      <div className="mt-7 flex w-full flex-col gap-6">
+      <div className="flex w-full flex-col gap-6 md:mt-7">
         <section>
           <ProfileSettingsDefaultPreferencesList />
         </section>

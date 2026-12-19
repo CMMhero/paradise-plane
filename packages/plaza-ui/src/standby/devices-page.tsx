@@ -9,8 +9,11 @@ import { PageHeader } from "../components/ui/page-header";
 import { autoStore, fetchDevices, fetchMyFeed, revokeDevice, saveDeviceBoardAsUser, saveMyBoard } from "./api";
 import { BoardEditor } from "./board-editor";
 import { useNow, useOrientation } from "./hooks";
+import { NewTabCard } from "./new-tab-card";
+import { ScreensaverSettingsCard } from "./screensaver-settings";
 import { enterFullscreen } from "./standby-screen";
 import { usePlazaLocation } from "../plaza-context";
+import { useEmbedded } from "../features/lobby/apps/embedded";
 
 function seen(device: StandbyDevice): string {
   if (!device.last_seen_at) return "Never connected";
@@ -27,6 +30,7 @@ export function StandbyDevicesPage() {
   const { href, devicePage } = usePlazaLocation();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const embedded = useEmbedded();
   const devices = useQuery({ queryKey: ["standby-devices"], queryFn: fetchDevices });
   const mine = useQuery({ queryKey: ["standby-feed", "me-editor"], queryFn: fetchMyFeed });
   const [editing, setEditing] = useState<Editing>(null);
@@ -73,14 +77,15 @@ export function StandbyDevicesPage() {
 
   return (
     <section className="flex flex-col gap-4">
-      <PageHeader title="Display" />
+      {!embedded && <PageHeader title="Display" />}
 
       <Section title="Your Standby">
         <div className="flex flex-wrap items-center gap-2">
           <Button
             size="sm"
             onClick={() => {
-              enterFullscreen();
+              // In the lobby panel Standby cannot go full screen; the panel offers a new tab instead.
+              if (!embedded) enterFullscreen();
               void navigate(`${href("/standby")}?from=${encodeURIComponent(href("/display"))}&start=manual`);
             }}
           >
@@ -92,6 +97,9 @@ export function StandbyDevicesPage() {
           <span className="text-12 text-secondary max-sm:hidden">Shift+S anywhere in Plaza</span>
         </div>
       </Section>
+
+      <NewTabCard />
+      <ScreensaverSettingsCard />
 
       <Section title="Pair a screen">
         <p className="text-13 text-secondary">
@@ -111,7 +119,7 @@ export function StandbyDevicesPage() {
 
       <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {devices.data?.map((d) => (
-          <li key={d.id} className="flex flex-col gap-3 rounded-xl border bg-layer-1 p-4">
+          <li key={d.id} className="flex flex-col gap-3 rounded-xl bg-layer-1 p-4">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <p className="truncate text-14 font-medium">{d.name}</p>

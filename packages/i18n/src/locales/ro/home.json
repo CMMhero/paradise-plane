@@ -72,6 +72,19 @@
       "trial_ends_in_days": "Perioada de probă se încheie în {days, plural, one {# zi} other {# zile}}",
       "start_subscription": "Începe abonamentul",
       "explore_business_features": "Explorează funcțiile Business"
+    },
+    "customize": "Personalizează",
+    "tiles": {
+      "my_work": "Munca mea",
+      "my_work_empty": "Nu ai nimic deschis atribuit.",
+      "inbox": "Mesaje primite",
+      "inbox_empty": "Nicio notificare necitită.",
+      "unread": "{count} necitite",
+      "favorites": "Favorite",
+      "favorites_empty": "Încă nu ai favorite.",
+      "cycles": "Cicluri active",
+      "cycles_empty": "Niciun ciclu nu este în desfășurare.",
+      "view_all": "Vezi tot"
     }
   }
 }

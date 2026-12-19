@@ -13,7 +13,7 @@ export function StandbyShell({ children }: { children: ReactNode }) {
   const idle = useIdle(HIDE_CHROME_AFTER_MS);
   useViewportCover();
   return (
-    <div className="sb-shell" data-idle={idle}>
+    <div className="sb-shell bg-canvas" data-idle={idle}>
       {children}
     </div>
   );

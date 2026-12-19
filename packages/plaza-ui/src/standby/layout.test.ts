@@ -55,6 +55,13 @@ describe("editing a Home", () => {
     ).toEqual(["focus", "focus-2"]);
   });
 
+  test("a drag moves as few tiles as it can: a small tile it lands on drops one row instead of crossing the board", () => {
+    const board = [tile("c", "clock", 0, 0, 2, 1), tile("t", "timer", 2, 0, 1, 1)];
+    const moved = applyOp(board, { kind: "move", id: "c", x: 1, y: 0 }, displayBounds({ cols: 4, rows: 3 }))!;
+    expect(moved.find((t) => t.id === "c")).toMatchObject({ x: 1, y: 0 });
+    expect(moved.find((t) => t.id === "t")).toMatchObject({ x: 2, y: 1 });
+  });
+
   test("a full display refuses a new widget", () => {
     const full = [tile("c", "clock", 0, 0, 2, 2), tile("d", "calendar", 2, 0, 2, 2)];
     expect(addWidget(full, "timer", displayBounds({ cols: 4, rows: 2 }))).toBeNull();
@@ -100,7 +107,7 @@ describe("pinning", () => {
     const all = () => true;
     expect(widgetForPage("/arena", null, all)).toBe("xp");
     expect(widgetForPage("/arena", "badges", all)).toBe("badges");
-    expect(widgetForPage("/focus", "notes", all)).toBe("notes");
+    expect(widgetForPage("/focus", "stickies", all)).toBe("host:my_stickies");
     expect(widgetForPage("/games", null, (f) => f !== "games")).toBe("sap");
     expect(widgetForPage("/radio", null, (f) => f !== "radio")).toBeNull();
     expect(widgetForPage("/", null, all)).toBeNull();

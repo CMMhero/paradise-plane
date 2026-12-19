@@ -57,6 +57,9 @@ export const SidebarPlazaMenu = observer(function SidebarPlazaMenu() {
 
   // Gangguan sementara (503, jaringan) tetap menampilkan menu: halamannya yang menjelaskan.
   if (availability !== "available" && availability !== "error") return null;
+  // Plaza has no Home of its own (its widgets are on Space's home): with every area off, no group.
+  const areas = plazaNavFor(features);
+  if (areas.length === 0) return null;
 
   const handleLinkClick = () => {
     if (window.innerWidth < 1024) toggleSidebar();
@@ -96,7 +99,7 @@ export const SidebarPlazaMenu = observer(function SidebarPlazaMenu() {
       >
         {isOpen && (
           <Disclosure.Panel as="div" className="flex flex-col gap-0.5" static>
-            {plazaNavFor(features).map((item) => (
+            {areas.map((item) => (
               <Link key={item.key} href={`${base}${item.path}`} onClick={handleLinkClick}>
                 <SidebarNavItem isActive={isPlazaItemActive(pathname, base, item.path)}>
                   <div className="flex items-center gap-1.5 py-[1px]">

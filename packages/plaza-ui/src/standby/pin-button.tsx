@@ -1,9 +1,10 @@
-import { HomeBoard, WIDGETS, widgetOn, type WidgetKey } from "@plaza/contracts";
+import { HomeBoard, isHostWidget, WIDGETS, widgetOn, type WidgetKey } from "@plaza/contracts";
 import { Pin, PinOff } from "lucide-react";
 import { useState } from "react";
 import { useLocation, useSearchParams } from "react-router";
 import { Button } from "../components/ui/button";
 import { useFeatures } from "../hooks/use-features";
+import { useHostWidgets } from "../host-widgets";
 import { usePlazaLocation } from "../plaza-context";
 import { isPinned, saveHome, togglePin, useHome, useHomeWrite } from "./home-api";
 
@@ -21,7 +22,7 @@ export const PAGE_WIDGETS: readonly { path: string; tab?: string; widget: Widget
   { path: "/games/sambung-pipa", widget: "games" },
   { path: "/sap-lab/daily", widget: "sap" },
   { path: "/focus", tab: "timer", widget: "focus" },
-  { path: "/focus", tab: "notes", widget: "notes" },
+  { path: "/focus", tab: "stickies", widget: "host:my_stickies" },
   { path: "/lobby", widget: "lobby" },
   { path: "/radio", widget: "radio" },
   { path: "/profile", widget: "streak" },
@@ -47,12 +48,15 @@ export function PinButton() {
   const write = useHomeWrite(saveHome);
   const [said, setSaid] = useState("");
   const path = (pathname.startsWith(basePath) ? pathname.slice(basePath.length) : pathname).replace(/\/+$/, "") || "/";
-  const widget = widgetForPage(path, params.get("tab"), features.isOn);
+  const hosted = useHostWidgets();
+  const found = widgetForPage(path, params.get("tab"), features.isOn);
+  // A host widget can be pinned only while the host draws it.
+  const widget = found && (!isHostWidget(found) || hosted[found]) ? found : null;
   if (!widget) return null;
 
   const board = home.data?.board;
   const pinned = isPinned(board, widget);
-  const name = WIDGETS[widget].name;
+  const name = (isHostWidget(widget) ? hosted[widget]?.label : undefined) ?? WIDGETS[widget].name;
   const toggle = async () => {
     if (!board) return;
     const next = togglePin(board, widget);

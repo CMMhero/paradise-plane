@@ -1,20 +1,10 @@
-import {
-  EMOTE_GLYPH,
-  INTERACTION_GLYPH,
-  LobbyEmote,
-  pomodoroAt,
-  type LobbyInteraction,
-  type LobbyRoomDef,
-} from "@plaza/contracts";
-import { Smile, X } from "lucide-react";
-import { useState } from "react";
-import { Link } from "react-router";
+import { INTERACTION_GLYPH, LobbyEmote, pomodoroAt, type LobbyInteraction, type LobbyRoomDef } from "@plaza/contracts";
+import { X } from "lucide-react";
 import { Button } from "../../components/ui/button";
-import { usePlazaLocation } from "../../plaza-context";
 import { mmss } from "../common/time";
 import { useNow } from "../common/use-now";
 
-const EMOTE_LABEL: Record<LobbyEmote, string> = {
+export const EMOTE_LABEL: Record<LobbyEmote, string> = {
   wave: "Wave",
   clap: "Clap",
   coffee: "Coffee",
@@ -63,14 +53,13 @@ export type HudProps = {
   onInteract: (action: LobbyInteraction) => void;
   onCloseInteract: () => void;
   onSitOrStand: () => void;
-  onEmote: (emote: LobbyEmote) => void;
+  /** An area's link: opens that Plaza feature in the lobby's side panel. */
+  onOpenLink: (path: string) => void;
 };
 
-/** Everything drawn over the room in HTML: room and clock chips, the action buttons, the emote tray and the interaction menu. */
+/** Everything drawn over the room in HTML: room and clock chips, what you can do where you stand, and the interaction menu. */
 export function LobbyHud(props: HudProps) {
   const { room, area: areaId, interactWith } = props;
-  const { href } = usePlazaLocation();
-  const [tray, setTray] = useState(false);
   const area = room.areas.find((candidate) => candidate.id === areaId) ?? null;
   const disabled = !props.online || props.muted;
 
@@ -90,73 +79,39 @@ export function LobbyHud(props: HudProps) {
         </div>
       </div>
 
-      <div className="pointer-events-none absolute inset-x-3 bottom-3 flex flex-col items-end gap-2">
+      <div className="pointer-events-none absolute inset-x-3 bottom-3 flex flex-col items-center gap-2">
         {props.toast && (
-          <p role="status" className={`${chip} self-center`}>
+          <p role="status" className={chip}>
             {props.toast}
           </p>
         )}
-        {props.focusOffer && (
-          <Button
-            className="pointer-events-auto rounded-full shadow-overlay-100"
-            disabled={props.focusOffer.pending}
-            onClick={props.focusOffer.onStart}
-          >
-            🍅 Start a focus block
-          </Button>
-        )}
-        {area?.link && (
-          <Link
-            to={href(area.link.path)}
-            className={`${chip} pointer-events-auto text-accent-primary underline-offset-4 hover:underline`}
-          >
-            {area.emoji} {area.link.label} ↗
-          </Link>
-        )}
-        {tray && (
-          <div
-            role="group"
-            aria-label="Emotes"
-            className="pointer-events-auto flex gap-1 rounded-full bg-surface-1/90 p-1 shadow-overlay-100"
-          >
-            {LobbyEmote.options.map((emote) => (
-              <Button
-                key={emote}
-                variant="ghost"
-                size="icon-lg"
-                className="rounded-full text-20"
-                disabled={disabled}
-                aria-label={EMOTE_LABEL[emote]}
-                onClick={() => {
-                  props.onEmote(emote);
-                  setTray(false);
-                }}
-              >
-                <span aria-hidden>{EMOTE_GLYPH[emote]}</span>
-              </Button>
-            ))}
-          </div>
-        )}
-        <div className="pointer-events-auto flex gap-2">
-          <Button
-            variant="secondary"
-            size="icon-lg"
-            className="size-12 rounded-full shadow-overlay-100"
-            aria-expanded={tray}
-            aria-label="Emotes"
-            disabled={disabled}
-            onClick={() => setTray(!tray)}
-          >
-            <Smile aria-hidden />
-          </Button>
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          {area?.link && (
+            <Button
+              variant="secondary"
+              className="pointer-events-auto h-10 rounded-full px-4 shadow-overlay-100"
+              onClick={() => props.onOpenLink(area.link!.path)}
+            >
+              {area.emoji} {area.link.label}
+            </Button>
+          )}
+          {props.focusOffer && (
+            <Button
+              className="pointer-events-auto h-10 rounded-full px-4 shadow-overlay-100"
+              disabled={props.focusOffer.pending}
+              onClick={props.focusOffer.onStart}
+            >
+              🍅 Start a focus block
+            </Button>
+          )}
           {(props.seated || props.nearSeat) && (
             <Button
-              size="lg"
-              className="h-12 rounded-full px-5 shadow-overlay-100"
+              className="pointer-events-auto h-10 rounded-full px-5 shadow-overlay-100"
               disabled={!props.online}
               onClick={props.onSitOrStand}
             >
               {props.seated ? "Stand up" : "Sit"}
+              <kbd className="ml-1 hidden rounded border border-subtle px-1 text-12 opacity-70 sm:inline">E</kbd>
             </Button>
           )}
         </div>
@@ -166,7 +121,7 @@ export function LobbyHud(props: HudProps) {
         <div
           role="dialog"
           aria-label={`Say hi to ${interactWith.name}`}
-          className="absolute z-10 flex flex-col gap-2 rounded-xl border bg-surface-1 p-2 shadow-overlay-100"
+          className="absolute z-10 flex flex-col gap-2 rounded-xl bg-surface-1 p-2 shadow-overlay-100"
           style={{
             left: `clamp(8px, ${interactWith.at.x - 96}px, calc(100% - 200px))`,
             top: `clamp(8px, ${interactWith.at.y - 120}px, calc(100% - 120px))`,

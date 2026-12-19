@@ -16,7 +16,6 @@ export const PLAZA_FEATURES: readonly TPlazaFeature[] = [
   "games",
   "sap-lab",
   "focus",
-  "notes",
   "lobby",
   "radio",
   "display",

@@ -5,7 +5,7 @@
  */
 
 import { observer } from "mobx-react";
-import { Shapes } from "lucide-react";
+import { LayoutGrid } from "lucide-react";
 // plane imports
 import { useTranslation } from "@plane/i18n";
 import { Button } from "@plane/propel/button";
@@ -15,12 +15,17 @@ import { Breadcrumbs, Header } from "@plane/ui";
 import { BreadcrumbLink } from "@/components/common/breadcrumb-link";
 // hooks
 import { useHome } from "@/hooks/store/use-home";
+import { usePlazaAvailability } from "@/hooks/use-plaza";
 
 export const WorkspaceDashboardHeader = observer(function WorkspaceDashboardHeader() {
   // plane hooks
   const { t } = useTranslation();
   // hooks
-  const { toggleWidgetSettings } = useHome();
+  const { toggleWidgetSettings, showWidgetSettings } = useHome();
+  const { availability } = usePlazaAvailability();
+  // On the one-board home the board has its own Done and Cancel while customizing; the old list's
+  // dialog (no Plaza) keeps the button behind it.
+  const customizingBoard = availability === "available" && showWidgetSettings;
 
   return (
     <>
@@ -37,17 +42,19 @@ export const WorkspaceDashboardHeader = observer(function WorkspaceDashboardHead
           </div>
         </Header.LeftItem>
         <Header.RightItem>
-          <Button
-            variant="secondary"
-            size="lg"
-            onClick={() => toggleWidgetSettings(true)}
-            // teksnya disembunyikan di layar sempit; nama tetap ada lewat aria-label (sama dengan teks terlihat)
-            aria-label={t("home.manage_widgets")}
-            className="my-auto mb-0"
-            prependIcon={<Shapes />}
-          >
-            <div className="hidden sm:hidden md:block">{t("home.manage_widgets")}</div>
-          </Button>
+          {!customizingBoard && (
+            <Button
+              variant="secondary"
+              size="lg"
+              onClick={() => toggleWidgetSettings(true)}
+              // teksnya disembunyikan di layar sempit; nama tetap ada lewat aria-label (sama dengan teks terlihat)
+              aria-label={t("home.customize")}
+              className="my-auto mb-0"
+              prependIcon={<LayoutGrid />}
+            >
+              <div className="hidden sm:hidden md:block">{t("home.customize")}</div>
+            </Button>
+          )}
         </Header.RightItem>
       </Header>
     </>

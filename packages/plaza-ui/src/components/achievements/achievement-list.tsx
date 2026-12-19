@@ -17,7 +17,7 @@ const percent = (share: number) => (share < 0.01 && share > 0 ? "<1%" : `${Math.
 
 export function BadgeChip({ badge }: { badge: PinnedBadge }) {
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full border bg-surface-1 px-2.5 py-1 text-13 font-medium">
+    <span className="inline-flex items-center gap-1.5 rounded-full bg-layer-2 px-2.5 py-1 text-13 font-medium">
       <span aria-hidden>{badge.emoji}</span>
       {badge.name}
       <span className="text-12 text-secondary">{TIER_LABEL(badge.tier)}</span>
@@ -43,7 +43,7 @@ function AchievementCard({
   const locked = held.length === 0;
   const progress = next ? Math.min(1, achievement.value / next.threshold) : 1;
   return (
-    <li className="flex flex-col gap-3 rounded-lg border bg-surface-1 p-3">
+    <li className="flex flex-col gap-3 rounded-lg bg-layer-2 p-3">
       <div className="flex items-start gap-3">
         <span
           className={cn(
@@ -80,8 +80,8 @@ function AchievementCard({
           <li
             key={tier.tier}
             className={cn(
-              "flex flex-col items-center rounded-lg border px-2 py-2 text-center",
-              tier.awarded_at ? "border-accent-strong/40 bg-accent-primary/5" : "bg-layer-1 text-secondary",
+              "flex flex-col items-center rounded-lg px-2 py-2 text-center",
+              tier.awarded_at ? "bg-accent-primary/10" : "bg-layer-2 text-secondary",
             )}
           >
             <span className={cn("text-12 font-semibold", tier.awarded_at && "text-accent-primary")}>
@@ -193,7 +193,7 @@ function EarnedList({ title, badges }: { title: string; badges: readonly EarnedB
         {badges.map((badge) => (
           <li
             key={`${badge.code}:${badge.tier}:${badge.name}:${badge.awarded_at}`}
-            className="flex items-center gap-3 rounded-lg border bg-surface-1 p-3"
+            className="flex items-center gap-3 rounded-lg bg-layer-2 p-3"
           >
             <span
               className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent-primary/10 text-20"
@@ -223,7 +223,7 @@ export function AchievementList() {
     onSettled: () => client.invalidateQueries({ queryKey: ACHIEVEMENTS_KEY }),
   });
 
-  if (query.isPending) return <div className="h-48 animate-pulse rounded-xl border bg-layer-1" aria-label="Loading" />;
+  if (query.isPending) return <div className="h-48 animate-pulse rounded-xl bg-layer-1" aria-label="Loading" />;
   if (query.isError) return <Card className="text-13 text-danger-primary">Could not load your badges.</Card>;
 
   const data = query.data;

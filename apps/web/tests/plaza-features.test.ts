@@ -25,7 +25,7 @@ const keys = (features: readonly string[] | undefined) => plazaNavFor(features).
 
 describe("plazaNavFor", () => {
   it("shows every area when the claim is missing", () => {
-    expect(keys(undefined)).toEqual(["home", "arena", "games", "focus", "lobby", "radio", "display", "profile"]);
+    expect(keys(undefined)).toEqual(["arena", "games", "focus", "lobby", "radio", "display", "profile"]);
   });
 
   it("hides areas of a disabled feature", () => {
@@ -36,12 +36,12 @@ describe("plazaNavFor", () => {
   });
 
   it("keeps a merged area while any of its features is on", () => {
-    expect(keys(["notes"])).toContain("focus");
+    expect(keys(["focus"])).toContain("focus");
     expect(keys(["sap-lab"])).toContain("games");
   });
 
-  it("keeps only Home when everything is off", () => {
-    expect(keys([])).toEqual(["home"]);
+  it("shows nothing when everything is off: Plaza has no Home of its own", () => {
+    expect(keys([])).toEqual([]);
   });
 });
 
@@ -55,12 +55,16 @@ describe("isPlazaFeatureOn", () => {
 describe("token source features", () => {
   it("remembers the features of the last token and forgets them on clear", async () => {
     const source = createPlazaTokenSource({
-      fetchToken: async () => ({ token: "t", expires_at: "2000-01-01T00:00:00Z", features: ["notes", "bogus"] }),
+      fetchToken: async () => ({
+        token: "t",
+        expires_at: "2000-01-01T00:00:00Z",
+        features: ["radio", "bogus", "notes"],
+      }),
       now: () => 0,
     });
     expect(source.features()).toBeUndefined();
     await source.token();
-    expect(source.features()).toEqual(["notes"]);
+    expect(source.features()).toEqual(["radio"]);
     source.clear();
     expect(source.features()).toBeUndefined();
   });

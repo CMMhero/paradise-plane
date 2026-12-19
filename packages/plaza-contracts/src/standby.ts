@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { Appearance } from "./appearance.ts";
 import {
   checkTiles,
   describeLayoutProblem,
@@ -57,6 +58,12 @@ export const StandbyBoard = z.object({
   /** Dim and warm the screen in this window. Crosses midnight when `end` is before `start`. */
   night: NightWindow.nullable(),
   auto: AutoEnter,
+  /**
+   * The owner's Space look, for a paired screen that has no Space session. Set by the server from
+   * what the owner's browser sends (see `appearance.ts`); null or missing is Space's neutral
+   * default, which is what a room board always gets.
+   */
+  appearance: Appearance.nullish().catch(undefined),
 });
 export type StandbyBoard = z.infer<typeof StandbyBoard>;
 
@@ -90,7 +97,7 @@ export function checkLayout(
 
 /** A board read from storage, with its tiles migrated (`migrateTiles`). */
 export function migrateBoard(board: StandbyBoard): StandbyBoard {
-  const layout = (l: StandbyLayout): StandbyLayout => ({ ...l, tiles: migrateTiles(l.tiles) });
+  const layout = (l: StandbyLayout): StandbyLayout => ({ ...l, tiles: migrateTiles(l.tiles, "display") });
   return {
     ...board,
     layouts: { landscape: layout(board.layouts.landscape), portrait: layout(board.layouts.portrait) },
@@ -244,6 +251,8 @@ export const ApprovePairing = z.object({
   number: z.int(),
   kind: DeviceKind,
   name: z.string().trim().min(1).max(60),
+  /** The approver's current look, kept with a personal screen (`appearance.ts`). Room boards ignore it. */
+  appearance: Appearance.nullish().catch(undefined),
 });
 export type ApprovePairing = z.infer<typeof ApprovePairing>;
 
