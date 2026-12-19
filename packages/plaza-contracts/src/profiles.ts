@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { Appearance } from "./appearance.ts";
 import { FlangeClass, PinnedBadge } from "./public.ts";
 import { OrgLevel } from "./space-api.ts";
 
@@ -206,10 +207,11 @@ export const ProfileLayout = z.enum(["card", "minimal", "bold"]);
 export type ProfileLayout = z.infer<typeof ProfileLayout>;
 
 /** The blocks a profile shows, below the name, bio and links. */
-export const ProfileBlockKey = z.enum(["badges", "streak", "xp", "heatmap", "department", "email"]);
+export const ProfileBlockKey = z.enum(["avatar", "badges", "streak", "xp", "heatmap", "department", "email"]);
 export type ProfileBlockKey = z.infer<typeof ProfileBlockKey>;
 
 export const PROFILE_BLOCK_LABEL: Record<ProfileBlockKey, string> = {
+  avatar: "Profile picture",
   badges: "Badges",
   streak: "Work-day streak",
   xp: "Flange class and season XP",
@@ -218,15 +220,20 @@ export const PROFILE_BLOCK_LABEL: Record<ProfileBlockKey, string> = {
   email: "Email",
 };
 
+/** Blocks that are not cards of their own: they are part of the header (photo, email, placement). */
+export const HEADER_BLOCKS: readonly ProfileBlockKey[] = ["avatar", "email", "department"];
+
 /**
  * Display order, and `on` for whether the block shows on the public page. The internal page
  * shows every block in this order. Department and email are off by default: division internals
- * and the address stay inside Space unless the owner opts in.
+ * and the address stay inside Space unless the owner opts in. The photo is on for a new page; a
+ * page saved before the photo existed keeps it off until the owner turns it on.
  */
 export const ProfileBlock = z.object({ key: ProfileBlockKey, on: z.boolean() });
 export type ProfileBlock = z.infer<typeof ProfileBlock>;
 
 export const DEFAULT_PROFILE_BLOCKS: readonly ProfileBlock[] = [
+  { key: "avatar", on: true },
   { key: "badges", on: true },
   { key: "streak", on: true },
   { key: "xp", on: true },
@@ -253,7 +260,11 @@ export function normalizeBlocks(stored: readonly unknown[] | null | undefined): 
     seen.add(parsed.data.key);
     blocks.push(parsed.data);
   }
-  for (const block of DEFAULT_PROFILE_BLOCKS) if (!seen.has(block.key)) blocks.push({ ...block });
+  // A page that already had blocks before the photo existed must not start showing one.
+  const legacy = blocks.length > 0;
+  for (const block of DEFAULT_PROFILE_BLOCKS)
+    if (!seen.has(block.key))
+      blocks.push(block.key === "avatar" && legacy ? { key: "avatar", on: false } : { ...block });
   return blocks;
 }
 
@@ -273,6 +284,11 @@ export const ProfileSettings = z.object({
   blocks: ProfileBlocks,
   /** Let search engines index the public page. Off by default (`noindex`). */
   indexable: z.boolean(),
+  /**
+   * The owner's current Space look (`appearance.ts`), sent by the browser on every save and
+   * publish. The public page wears it for every visitor. Missing keeps what is stored.
+   */
+  appearance: Appearance.nullish().catch(undefined),
 });
 export type ProfileSettings = z.infer<typeof ProfileSettings>;
 
@@ -296,6 +312,8 @@ const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
 /** Block contents. The public API sends only the blocks switched on; the internal one sends all. */
 export const ProfileBlockData = z.discriminatedUnion("key", [
+  /** The Space photo, already checked to come from Space's own origin; null when there is none. */
+  z.object({ key: z.literal("avatar"), url: z.string().nullable() }),
   z.object({ key: z.literal("badges"), pinned: z.array(PinnedBadge), held: z.array(PinnedBadge) }),
   z.object({ key: z.literal("streak"), current: z.int().nonnegative(), best: z.int().nonnegative() }),
   z.object({
@@ -331,7 +349,8 @@ const ProfileFace = z.object({
 });
 
 /**
- * Contract 3: `GET /api/public/profiles/@<handle>`. Only what the owner switched on; no email,
+ * Contract 3: `GET /api/public/profiles/@<handle>`. Only what the owner switched on (the photo
+ * is `avatar_url`, not a block); no email,
  * no sub, nothing about the account. 404 when unpublished, unknown or the account is inactive.
  */
 export const PublicProfile = ProfileFace.extend({
@@ -339,6 +358,10 @@ export const PublicProfile = ProfileFace.extend({
   url: z.url(),
   indexable: z.boolean(),
   blocks: z.array(ProfileBlockData),
+  /** The Space photo, only while the owner switched it on (and only from Space's own origin). */
+  avatar_url: z.string().optional(),
+  /** The owner's Space look, so every visitor sees the page as the owner's Space looks. */
+  appearance: Appearance.optional(),
 });
 export type PublicProfile = z.infer<typeof PublicProfile>;
 

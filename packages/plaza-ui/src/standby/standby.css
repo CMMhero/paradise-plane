@@ -1,18 +1,24 @@
 /*
- * The standby display. Always dark: it's a screen on a desk, not a page. Sizes use `--u`, a
+ * The standby display. It wears its owner's Space: every colour, the font, the corner radius, the
+ * density and the canvas pattern come from Space's tokens, which Space's `<html>` attributes
+ * (data-skema, data-theme, data-sudut, ...) switch. Nothing here is a literal colour, so a
+ * preference change reaches the display without a rule of its own. Sizes use `--u`, a
  * container unit scaled by the column count, so text keeps the same size relative to its tile on
  * a 4-column TV and a 2-column phone.
  */
 .sb-root {
-  --s-bg: #0c0a0a;
-  --s-tile: #171313;
-  --s-line: #2a2323;
-  --s-fg: #f6eeee;
-  --s-fg2: #a89c9c;
-  --s-red: #fa3231;
-  --s-amber: #f0b24a;
-  --s-blue: #5aaef0;
-  --s-green: #5cc98b;
+  --s-bg: var(--bg-canvas);
+  --s-tile: var(--bg-layer-1);
+  --s-line: var(--border-subtle);
+  --s-fg: var(--txt-primary);
+  --s-fg2: var(--txt-secondary);
+  --s-red: var(--bg-accent-primary);
+  --s-amber: var(--highlight, var(--bg-warning-primary));
+  --s-blue: oklch(0.66 0.14 250);
+  --s-green: var(--bg-success-primary);
+  --s-danger: var(--bg-danger-primary);
+  --s-warn: var(--bg-warning-primary);
+  --s-on-color: var(--txt-on-color, #fff);
   /* Every tile sets its type with the `font` shorthand, which is dropped whole when a var in it is undefined. */
   --font-sans: var(--font-teks, ui-sans-serif, system-ui, sans-serif);
   background: var(--s-bg);
@@ -26,15 +32,16 @@
   height: 100%;
   container-type: size;
   overflow: hidden;
-  background: var(--s-bg);
+  /* The shell paints the canvas, so the owner's pattern (data-pola) shows between the tiles. */
+  background: transparent;
 }
 
 .sb-grid {
   position: absolute;
   inset: 0;
-  padding: calc(2.2 * var(--u));
+  padding: calc(2.2 * var(--u) * var(--kepadatan, 1));
   display: grid;
-  gap: calc(1.3 * var(--u));
+  gap: calc(1.3 * var(--u) * var(--kepadatan, 1));
   transition:
     transform 2s ease,
     filter 1s ease;
@@ -52,8 +59,8 @@
 .sb-tile {
   background: var(--s-tile);
   border: 1px solid var(--s-line);
-  border-radius: calc(2 * var(--u));
-  padding: calc(1.6 * var(--u));
+  border-radius: calc(2 * var(--u) * var(--sudut, 1));
+  padding: calc(1.6 * var(--u) * var(--kepadatan, 1));
   display: flex;
   flex-direction: column;
   gap: calc(0.7 * var(--u));
@@ -82,7 +89,7 @@
 }
 .sb-empty {
   border: calc(0.15 * var(--u)) dashed var(--s-line);
-  border-radius: calc(2 * var(--u));
+  border-radius: calc(2 * var(--u) * var(--sudut, 1));
   display: grid;
   place-items: center;
   color: var(--s-fg2);
@@ -150,12 +157,12 @@
   flex: none;
   width: calc(4.6 * var(--u));
   height: calc(4.6 * var(--u));
-  border-radius: calc(1 * var(--u));
+  border-radius: calc(1 * var(--u) * var(--sudut, 1));
   background: var(--s-red);
   display: grid;
   place-items: center;
   font: 700 calc(2.2 * var(--u))/1 var(--font-sans);
-  color: #fff;
+  color: var(--s-on-color);
 }
 .sb-logo b {
   display: block;
@@ -225,7 +232,7 @@
 }
 .sb-cal td.today span {
   background: var(--s-red);
-  color: #fff;
+  color: var(--s-on-color);
   border-radius: 50%;
   display: inline-grid;
   place-items: center;
@@ -282,7 +289,7 @@
   width: 100%;
   height: calc(0.6 * var(--u));
   background: var(--s-line);
-  border-radius: calc(1 * var(--u));
+  border-radius: calc(1 * var(--u) * var(--sudut, 1));
   overflow: hidden;
 }
 .sb-timer .ring span {
@@ -299,7 +306,7 @@
   background: var(--s-line);
   color: var(--s-fg);
   border: 0;
-  border-radius: calc(0.8 * var(--u));
+  border-radius: calc(0.8 * var(--u) * var(--sudut, 1));
   padding: calc(0.7 * var(--u)) calc(1.2 * var(--u));
   cursor: pointer;
 }
@@ -378,7 +385,7 @@
   box-sizing: border-box;
   overflow: auto;
   overscroll-behavior: none;
-  background: #0c0a0a;
+  background-color: var(--bg-canvas);
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 .sb-exit,
@@ -424,7 +431,7 @@
   gap: 10px;
 }
 .sb-home .sb-tile {
-  border-radius: 16px;
+  border-radius: calc(16px * var(--sudut, 1));
   padding: 16px;
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
   transition:
@@ -440,7 +447,7 @@
 }
 .sb-skeleton {
   height: calc(var(--row) * 3);
-  border-radius: 16px;
+  border-radius: calc(16px * var(--sudut, 1));
   background: var(--s-tile);
   animation: sb-pulse 1.6s ease-in-out infinite;
 }
@@ -458,7 +465,7 @@
 .sb-editing .sb-cell:focus-visible {
   outline: 2px solid var(--s-amber);
   outline-offset: 2px;
-  border-radius: calc(2 * var(--u));
+  border-radius: calc(2 * var(--u) * var(--sudut, 1));
 }
 .sb-editing .sb-cell-body {
   opacity: 0.72;
@@ -587,7 +594,7 @@
 }
 .sb-presets button[aria-pressed="true"] {
   background: var(--s-red);
-  color: #fff;
+  color: var(--s-on-color);
 }
 .sb-cell[data-dragging] {
   cursor: grabbing;
@@ -602,11 +609,11 @@
 }
 .sb-ghost {
   border: 2px dashed var(--s-amber);
-  border-radius: calc(2 * var(--u));
+  border-radius: calc(2 * var(--u) * var(--sudut, 1));
   background: color-mix(in srgb, var(--s-amber) 10%, transparent);
 }
 .sb-home .sb-ghost {
-  border-radius: 16px;
+  border-radius: calc(16px * var(--sudut, 1));
 }
 .sb-size {
   position: absolute;
@@ -669,7 +676,7 @@ a.sb-btn {
   min-width: 0;
   height: calc(3.6 * var(--u));
   border: 1px solid var(--s-line);
-  border-radius: calc(0.8 * var(--u));
+  border-radius: calc(0.8 * var(--u) * var(--sudut, 1));
   background: transparent;
   color: var(--s-fg);
   padding: 0 calc(1 * var(--u));
@@ -934,7 +941,7 @@ a.sb-btn {
   min-height: 0;
   scroll-snap-align: start;
   background: color-mix(in srgb, var(--s-line) 45%, transparent);
-  border-radius: calc(1 * var(--u));
+  border-radius: calc(1 * var(--u) * var(--sudut, 1));
   padding: calc(0.9 * var(--u));
 }
 .sb-kanban ul {
@@ -954,7 +961,7 @@ a.sb-btn {
   grid-template-areas: "dot name" ". ref";
   column-gap: calc(0.7 * var(--u));
   padding: calc(0.8 * var(--u));
-  border-radius: calc(0.8 * var(--u));
+  border-radius: calc(0.8 * var(--u) * var(--sudut, 1));
   background: var(--s-tile);
   border: 1px solid var(--s-line);
   color: inherit;
@@ -1048,7 +1055,7 @@ a.sb-btn {
   align-items: center;
   gap: calc(0.3 * var(--u));
   min-width: 0;
-  border-radius: calc(1 * var(--u));
+  border-radius: calc(1 * var(--u) * var(--sudut, 1));
   background: color-mix(in srgb, var(--s-line) 45%, transparent);
   padding: calc(0.5 * var(--u)) calc(0.3 * var(--u));
 }

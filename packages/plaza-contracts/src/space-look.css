@@ -1,0 +1,274 @@
+/*
+ * Stand-ins for the raw colour variables Space defines (packages/tailwind-config in the Space
+ * repo), in its default "bara" scheme: warm neutrals on hue 27 and the brand red. Only the dev
+ * host loads this; inside Space the real values apply, including Space's other schemes, fonts and
+ * the high-contrast themes.
+ */
+:root {
+  /* Space's scheme knobs (see space-look.css): neutrals take their hue from the accent. */
+  --aksen-h: 27;
+  --skema-h: var(--aksen-h);
+  --skema-k: 1;
+  --aksen-warna: #e40a1a;
+  --font-ui: "Plus Jakarta Sans Variable";
+  --font-teks: var(--font-ui), ui-sans-serif, system-ui, sans-serif;
+  --font-kode: ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --bg-canvas: oklch(0.9696 calc(0.0144 * var(--skema-k)) var(--skema-h));
+  --bg-surface-1: oklch(0.9848 calc(0.0144 * var(--skema-k)) var(--skema-h));
+  --bg-surface-2: oklch(0.9696 calc(0.0144 * var(--skema-k)) var(--skema-h));
+  --bg-layer-1: oklch(0.995 calc(0.012 * var(--skema-k)) var(--skema-h));
+  --bg-layer-1-hover: oklch(0.9543 calc(0.0176 * var(--skema-k)) var(--skema-h));
+  --bg-layer-2: oklch(0.9543 calc(0.0176 * var(--skema-k)) var(--skema-h));
+  --bg-layer-2-hover: oklch(0.9389 calc(0.0192 * var(--skema-k)) var(--skema-h));
+  --bg-layer-3: oklch(0.9389 calc(0.0192 * var(--skema-k)) var(--skema-h));
+  --bg-layer-transparent: transparent;
+  --bg-layer-transparent-hover: oklch(0.9389 calc(0.0192 * var(--skema-k)) var(--skema-h));
+  --bg-accent-primary: var(--aksen-warna);
+  --bg-accent-primary-hover: color-mix(in oklch, var(--aksen-warna), black 12%);
+  --bg-accent-subtle: oklch(0.95 0.03 var(--aksen-h));
+  --bg-success-primary: oklch(0.6 0.15 150);
+  --bg-success-subtle: oklch(0.95 0.04 150);
+  --bg-warning-primary: oklch(0.82 0.16 80);
+  --bg-warning-subtle: oklch(0.96 0.05 80);
+  --bg-danger-primary: oklch(0.577 0.245 27.325);
+  --bg-danger-subtle: oklch(0.95 0.03 27);
+  --bg-backdrop: rgb(0 0 0 / 0.3);
+  --bg-inverse: oklch(0.2378 calc(0.016 * var(--skema-k)) var(--skema-h));
+
+  --txt-primary: oklch(0.2378 calc(0.016 * var(--skema-k)) var(--skema-h));
+  --txt-secondary: oklch(0.4377 calc(0.0192 * var(--skema-k)) var(--skema-h));
+  --txt-tertiary: oklch(0.6161 calc(0.022 * var(--skema-k)) var(--skema-h));
+  --txt-placeholder: oklch(0.6161 calc(0.022 * var(--skema-k)) var(--skema-h));
+  --txt-disabled: oklch(0.7 calc(0.015 * var(--skema-k)) var(--skema-h));
+  --txt-accent-primary: var(--aksen-warna);
+  --txt-on-color: oklch(0.995 0 0);
+  --txt-inverse: oklch(0.995 0 0);
+  --txt-success-primary: oklch(0.5 0.13 150);
+  --txt-warning-primary: oklch(0.5 0.12 70);
+  --txt-danger-primary: oklch(0.577 0.245 27.325);
+
+  --border-subtle: oklch(0.8925 calc(0.0224 * var(--skema-k)) var(--skema-h));
+  --border-subtle-1: oklch(0.8925 calc(0.0224 * var(--skema-k)) var(--skema-h));
+  --border-strong: oklch(0.8 calc(0.025 * var(--skema-k)) var(--skema-h));
+  --border-strong-1: oklch(0.8 calc(0.025 * var(--skema-k)) var(--skema-h));
+  --border-accent-strong: var(--aksen-warna);
+  --border-accent-subtle: oklch(0.85 0.06 var(--aksen-h));
+  --border-success-strong: oklch(0.6 0.15 150);
+  --border-warning-strong: oklch(0.75 0.15 80);
+  --border-danger-strong: oklch(0.577 0.245 27.325);
+}
+
+:root[data-theme*="dark"] {
+  --aksen-warna: #fa3231;
+  --bg-canvas: oklch(0.1689 calc(0.0132 * var(--skema-k)) var(--skema-h));
+  --bg-surface-1: oklch(0.1932 calc(0.0143 * var(--skema-k)) var(--skema-h));
+  --bg-surface-2: oklch(0.1689 calc(0.0132 * var(--skema-k)) var(--skema-h));
+  --bg-layer-1: oklch(0.2158 calc(0.0154 * var(--skema-k)) var(--skema-h));
+  --bg-layer-1-hover: oklch(0.2593 calc(0.0176 * var(--skema-k)) var(--skema-h));
+  --bg-layer-2: oklch(0.2378 calc(0.0165 * var(--skema-k)) var(--skema-h));
+  --bg-layer-2-hover: oklch(0.2593 calc(0.0176 * var(--skema-k)) var(--skema-h));
+  --bg-layer-3: oklch(0.2593 calc(0.0176 * var(--skema-k)) var(--skema-h));
+  --bg-layer-transparent-hover: oklch(0.2593 calc(0.0176 * var(--skema-k)) var(--skema-h));
+  --bg-accent-primary: var(--aksen-warna);
+  --bg-accent-primary-hover: color-mix(in oklch, var(--aksen-warna), black 12%);
+  --bg-accent-subtle: oklch(0.28 0.05 var(--aksen-h));
+  --bg-danger-primary: oklch(0.704 0.191 22.216);
+  --bg-danger-subtle: oklch(0.28 0.05 27);
+  --bg-success-subtle: oklch(0.28 0.05 150);
+  --bg-warning-subtle: oklch(0.3 0.05 80);
+  --bg-inverse: oklch(0.9235 calc(0.0077 * var(--skema-k)) var(--skema-h));
+
+  --txt-primary: oklch(0.9235 calc(0.0077 * var(--skema-k)) var(--skema-h));
+  --txt-secondary: oklch(0.7655 calc(0.0121 * var(--skema-k)) var(--skema-h));
+  --txt-tertiary: oklch(0.6835 calc(0.0143 * var(--skema-k)) var(--skema-h));
+  --txt-placeholder: oklch(0.6 calc(0.014 * var(--skema-k)) var(--skema-h));
+  --txt-accent-primary: var(--aksen-warna);
+  --txt-inverse: oklch(0.1689 calc(0.0132 * var(--skema-k)) var(--skema-h));
+  --txt-success-primary: oklch(0.75 0.13 150);
+  --txt-warning-primary: oklch(0.85 0.12 80);
+  --txt-danger-primary: oklch(0.704 0.191 22.216);
+
+  --border-subtle: oklch(0.3011 calc(0.0187 * var(--skema-k)) var(--skema-h));
+  --border-subtle-1: oklch(0.3011 calc(0.0187 * var(--skema-k)) var(--skema-h));
+  --border-strong: oklch(0.3415 calc(0.0198 * var(--skema-k)) var(--skema-h));
+  --border-strong-1: oklch(0.3415 calc(0.0198 * var(--skema-k)) var(--skema-h));
+  --border-accent-strong: var(--aksen-warna);
+}
+/*
+ * Space's per-person appearance preferences, for the screens Plaza serves itself: the dev host
+ * and the paired-screen page (/standby/device), which have no Space session to read a profile
+ * from. Plaza writes the same `<html>` attributes Space does (`applyAppearance`, from the
+ * owner's saved snapshot), and this file turns them into the values Space's
+ * `packages/tailwind-config/paradise-tampilan.css` would: scheme hue and accent, font, corner
+ * radius, density, text size, canvas pattern, reduced motion. Inside Space this file is not
+ * loaded; the real one applies. Keep the scheme numbers in step with that file.
+ *
+ *   data-theme      light | dark                     (the palette above)
+ *   data-skema      bara | senja | sumi | hutan | netral | kustom
+ *   data-font, data-sudut, data-kepadatan, data-ukuran-teks, data-pola, data-gerak
+ *   style --rona / --rona-l   hue and lightness of the "kustom" accent
+ */
+
+:root {
+  --highlight: oklch(0.74 0.15 65);
+}
+:root[data-theme*="dark"] {
+  --highlight: oklch(0.79 0.14 68);
+}
+
+/* Scheme: hue and accent. Neutrals take their hue from the accent (--skema-h = --aksen-h). */
+:root[data-skema="senja"] {
+  --aksen-h: 300;
+  --aksen-c: 0.19;
+  --aksen-l: 0.55;
+  --aksen-l-gelap: 0.66;
+  --highlight: oklch(0.64 0.17 345);
+}
+:root[data-skema="sumi"] {
+  --aksen-h: 258;
+  --aksen-c: 0.16;
+  --aksen-l: 0.53;
+  --aksen-l-gelap: 0.66;
+  --highlight: oklch(0.62 0.1 190);
+}
+:root[data-skema="hutan"] {
+  --aksen-h: 152;
+  --aksen-c: 0.15;
+  --aksen-l: 0.5;
+  --aksen-l-gelap: 0.68;
+  --highlight: oklch(0.72 0.13 85);
+}
+:root[data-skema="netral"] {
+  --aksen-h: 250;
+  --aksen-c: 0.17;
+  --aksen-l: 0.53;
+  --aksen-l-gelap: 0.65;
+  --skema-k: 0;
+}
+:root[data-skema="kustom"] {
+  --aksen-h: var(--rona, 210);
+  --aksen-c: 0.15;
+  --aksen-l: var(--rona-l, 0.48);
+  --aksen-l-gelap: 0.68;
+  --highlight: oklch(0.72 0.13 calc(var(--aksen-h) + 120));
+}
+:root[data-skema]:not([data-skema="bara"]) {
+  --aksen-warna: oklch(var(--aksen-l) var(--aksen-c) var(--aksen-h));
+}
+:root[data-skema]:not([data-skema="bara"])[data-theme*="dark"] {
+  --aksen-warna: oklch(var(--aksen-l-gelap) var(--aksen-c) var(--aksen-h));
+}
+:root[data-skema="senja"][data-theme*="dark"] {
+  --highlight: oklch(0.74 0.15 345);
+}
+:root[data-skema="sumi"][data-theme*="dark"] {
+  --highlight: oklch(0.74 0.1 190);
+}
+:root[data-skema="hutan"][data-theme*="dark"] {
+  --highlight: oklch(0.8 0.12 88);
+}
+:root[data-skema="kustom"][data-theme*="dark"] {
+  --highlight: oklch(0.8 0.12 calc(var(--aksen-h) + 120));
+}
+
+/* Font. The faces are imported in index.css. */
+:root[data-font="inter"] {
+  --font-ui: "Inter Variable";
+}
+:root[data-font="geist"] {
+  --font-ui: "Geist Variable";
+}
+:root[data-font="figtree"] {
+  --font-ui: "Figtree Variable";
+}
+:root[data-font="bricolage"] {
+  --font-ui: "Bricolage Grotesque Variable";
+}
+:root[data-font="archivo"] {
+  --font-ui: "Archivo Variable";
+}
+:root[data-font="sora"] {
+  --font-ui: "Sora Variable";
+}
+:root[data-font="shantell"] {
+  --font-ui: "Shantell Sans Variable";
+}
+:root[data-font="jetbrains"] {
+  --font-ui: "JetBrains Mono Variable";
+}
+:root[data-font="serif"] {
+  --font-ui: "Source Serif 4 Variable", Georgia;
+}
+:root[data-font="sistem"] {
+  --font-ui: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto;
+}
+
+/* Corner radius, density, text size. The standby styles read --sudut and --kepadatan directly. */
+:root[data-sudut="tajam"] {
+  --sudut: 0.35;
+}
+:root[data-sudut="lembut"] {
+  --sudut: 1;
+}
+:root[data-sudut="bulat"] {
+  --sudut: 1.75;
+}
+:root[data-kepadatan="rapat"] {
+  --kepadatan: 0.75;
+}
+:root[data-kepadatan="lega"] {
+  --kepadatan: 1.25;
+}
+:root[data-ukuran-teks="s"] {
+  font-size: 93.75%;
+}
+:root[data-ukuran-teks="l"] {
+  font-size: 106.25%;
+}
+:root[data-ukuran-teks="xl"] {
+  font-size: 112.5%;
+}
+
+/* Canvas pattern, under the tiles. */
+:root[data-pola="titik"] .bg-canvas {
+  background-image: radial-gradient(
+    circle at 1px 1px,
+    color-mix(in oklch, var(--txt-tertiary) 30%, transparent) 1px,
+    transparent 0
+  );
+  background-size: 16px 16px;
+}
+:root[data-pola="cetak_biru"] .bg-canvas {
+  background-image:
+    linear-gradient(color-mix(in oklch, var(--aksen-warna) 16%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in oklch, var(--aksen-warna) 16%, transparent) 1px, transparent 1px),
+    linear-gradient(color-mix(in oklch, var(--aksen-warna) 7%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in oklch, var(--aksen-warna) 7%, transparent) 1px, transparent 1px);
+  background-size:
+    80px 80px,
+    80px 80px,
+    16px 16px,
+    16px 16px;
+}
+
+/* Reduced motion: trimmed, not removed, so anything waiting on `transitionend` still fires. */
+:root[data-gerak="kurangi"] *,
+:root[data-gerak="kurangi"] *::before,
+:root[data-gerak="kurangi"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+/* Tailwind's rounded-sm..3xl scale follows the corner preference, like Space's. */
+:root[data-sudut] {
+  --radius-xs: calc(0.125rem * var(--sudut));
+  --radius-sm: calc(0.25rem * var(--sudut));
+  --radius-md: calc(0.375rem * var(--sudut));
+  --radius-lg: calc(0.5rem * var(--sudut));
+  --radius-xl: calc(0.75rem * var(--sudut));
+  --radius-2xl: calc(1rem * var(--sudut));
+  --radius-3xl: calc(1.5rem * var(--sudut));
+}
