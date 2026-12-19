@@ -43,6 +43,7 @@ export const LOBBY_COLORS = [
   "#1d6f42",
 ] as const;
 export const LobbyColor = z.enum(LOBBY_COLORS);
+export type LobbyColor = z.infer<typeof LobbyColor>;
 
 /** The head: a plain circle or blob, or one with ears. */
 export const LobbyShape = z.enum(["circle", "blob", "cat", "bear", "bunny"]);
@@ -71,15 +72,78 @@ export const LOBBY_EMOJI = [
   "🎧",
 ] as const;
 
-/** `initials` draws the person's initials; anything else is one emoji from `LOBBY_EMOJI`. */
-export const LobbyFace = z.union([z.literal("initials"), z.enum(LOBBY_EMOJI)]);
+/**
+ * `initials` draws the person's initials, `photo` their Space profile picture (the server sends the
+ * current, checked URL as `photo` on the person; no URL is stored with the look), anything else is
+ * one emoji from `LOBBY_EMOJI`.
+ */
+export const LobbyFace = z.union([z.literal("initials"), z.literal("photo"), z.enum(LOBBY_EMOJI)]);
 export type LobbyFace = z.infer<typeof LobbyFace>;
 
-/** `GET`/`PUT /api/lobby/avatar`. Saved per person. */
-export const LobbyAvatar = z.object({ color: LobbyColor, shape: LobbyShape, face: LobbyFace });
+/** What the character wears. Drawn in the outfit colour, or the body colour when that is null. */
+export const LOBBY_OUTFITS = ["tee", "hoodie", "shirt", "suit", "dress", "overalls", "jacket"] as const;
+export const LobbyOutfit = z.enum(LOBBY_OUTFITS);
+export type LobbyOutfit = z.infer<typeof LobbyOutfit>;
+
+export const LOBBY_HATS = ["none", "cap", "beanie", "hardhat", "party", "crown", "flower"] as const;
+export const LobbyHat = z.enum(LOBBY_HATS);
+export type LobbyHat = z.infer<typeof LobbyHat>;
+
+export const LOBBY_GLASSES = ["none", "round", "shades", "visor"] as const;
+export const LobbyGlasses = z.enum(LOBBY_GLASSES);
+export type LobbyGlasses = z.infer<typeof LobbyGlasses>;
+
+/** One more thing to wear: round the neck, over the ears or on the back. */
+export const LOBBY_EXTRAS = ["none", "headphones", "scarf", "bowtie", "backpack"] as const;
+export const LobbyExtra = z.enum(LOBBY_EXTRAS);
+export type LobbyExtra = z.infer<typeof LobbyExtra>;
+
+/** A little companion that walks beside the character. */
+export const LOBBY_PETS = ["none", "cat", "dog", "duck", "bot"] as const;
+export const LobbyPet = z.enum(LOBBY_PETS);
+export type LobbyPet = z.infer<typeof LobbyPet>;
+
+/** A soft effect around the feet. */
+export const LOBBY_AURAS = ["none", "glow", "sparkle", "hearts", "leaves"] as const;
+export const LobbyAura = z.enum(LOBBY_AURAS);
+export type LobbyAura = z.infer<typeof LobbyAura>;
+
+/**
+ * `GET`/`PUT /api/lobby/avatar`. Saved per person. Every field is a whitelisted value. The parts
+ * added after the first lobby default, so an older client that sends only colour, head and face
+ * still saves.
+ */
+export const LobbyAvatar = z.object({
+  color: LobbyColor,
+  shape: LobbyShape,
+  face: LobbyFace,
+  outfit: LobbyOutfit.default("tee"),
+  /** Null: the outfit takes the body colour. */
+  outfit_color: LobbyColor.nullable().default(null),
+  hat: LobbyHat.default("none"),
+  glasses: LobbyGlasses.default("none"),
+  extra: LobbyExtra.default("none"),
+  pet: LobbyPet.default("none"),
+  aura: LobbyAura.default("none"),
+});
 export type LobbyAvatar = z.infer<typeof LobbyAvatar>;
 
-export const DEFAULT_AVATAR: LobbyAvatar = { color: LOBBY_COLORS[2], shape: "circle", face: "initials" };
+export const DEFAULT_AVATAR: LobbyAvatar = {
+  color: LOBBY_COLORS[2],
+  shape: "circle",
+  face: "initials",
+  outfit: "tee",
+  outfit_color: null,
+  hat: "none",
+  glasses: "none",
+  extra: "none",
+  pet: "none",
+  aura: "none",
+};
+
+/** Which way a character looks. The server takes it from the last step they walked. */
+export const LobbyFacing = z.enum(["up", "down", "left", "right"]);
+export type LobbyFacing = z.infer<typeof LobbyFacing>;
 
 export const LobbyEmote = z.enum(["wave", "clap", "coffee", "fire", "heart", "laugh"]);
 export type LobbyEmote = z.infer<typeof LobbyEmote>;
@@ -105,7 +169,7 @@ export const SeatKind = z.enum(["desk", "sofa", "stool"]);
 export type SeatKind = z.infer<typeof SeatKind>;
 
 /** A spot a person can sit on. `facing` is where the furniture in front of them is. */
-export type Seat = { id: string; x: number; y: number; kind: SeatKind; facing: "up" | "down" | "left" | "right" };
+export type Seat = { id: string; x: number; y: number; kind: SeatKind; facing: LobbyFacing };
 
 /** A named part of a room. `link` is a Plaza page under the PlazaApp mount, offered while you stand in the area. */
 export type RoomArea = {
@@ -126,6 +190,11 @@ export type LobbyRoomDef = {
   blurb: string;
   /** People allowed in at once. */
   capacity: number;
+  /**
+   * Bumped whenever seats, areas or the walkable area move. A saved place from another layout is
+   * not restored: the person starts by the door instead.
+   */
+  layout: number;
   size: { width: number; height: number };
   /** Where a character's centre may go. Walls and the top shelf row are outside it. */
   walk: { minX: number; minY: number; maxX: number; maxY: number };
@@ -140,36 +209,47 @@ export type LobbyRoomDef = {
 const seatRow = (prefix: string, kind: SeatKind, facing: Seat["facing"], y: number, xs: number[]): Seat[] =>
   xs.map((x, i) => ({ id: `${prefix}${i + 1}`, x, y, kind, facing }));
 
-/** The rooms. Sizes are in lobby units; the art draws one tile per 32 units. */
+/**
+ * The rooms. Sizes are in lobby units; the art draws one tile per 32 units. Layout 2 made every
+ * room about 1.6 times as large as the first lobby, with more seats and one more area each.
+ */
 export const LOBBY_ROOMS: readonly LobbyRoomDef[] = [
   {
     id: "lounge",
     name: "Lounge",
     emoji: "🛋️",
-    blurb: "Sofas, games and small talk.",
-    capacity: 40,
-    size: { width: 800, height: 512 },
-    walk: { minX: 34, minY: 92, maxX: 766, maxY: 486 },
-    spawn: { x: 320, y: 420, w: 160, h: 50 },
+    blurb: "Sofas, games, a fireplace and small talk.",
+    capacity: 48,
+    layout: 2,
+    size: { width: 1280, height: 832 },
+    walk: { minX: 34, minY: 92, maxX: 1246, maxY: 806 },
+    spawn: { x: 560, y: 736, w: 160, h: 50 },
     seats: [
-      ...seatRow("sofa-top-", "sofa", "down", 196, [244, 300, 356]),
-      ...seatRow("sofa-bottom-", "sofa", "up", 404, [244, 300, 356]),
-      { id: "armchair", x: 136, y: 300, kind: "sofa", facing: "right" },
-      ...seatRow("arcade-", "stool", "up", 214, [600, 664, 728]),
-      ...seatRow("beanbag-", "sofa", "up", 420, [620, 712]),
+      ...seatRow("sofa-top-", "sofa", "down", 220, [244, 300, 356]),
+      ...seatRow("sofa-bottom-", "sofa", "up", 428, [244, 300, 356]),
+      { id: "armchair", x: 136, y: 324, kind: "sofa", facing: "right" },
+      ...seatRow("fire-", "sofa", "up", 280, [600, 680, 760]),
+      ...seatRow("arcade-", "stool", "up", 214, [960, 1024, 1088, 1152]),
+      { id: "table-w", x: 236, y: 660, kind: "stool", facing: "right" },
+      { id: "table-e", x: 364, y: 660, kind: "stool", facing: "left" },
+      { id: "table-n", x: 300, y: 604, kind: "stool", facing: "down" },
+      ...seatRow("beanbag-", "sofa", "up", 716, [980, 1080, 1180]),
     ],
     areas: [
-      { id: "rug", name: "Sofa corner", emoji: "🛋️", x: 100, y: 150, w: 330, h: 300, link: null },
+      { id: "rug", name: "Sofa corner", emoji: "🛋️", x: 100, y: 170, w: 330, h: 310, link: null },
+      { id: "fire", name: "Fireplace", emoji: "🔥", x: 540, y: 96, w: 280, h: 230, link: null },
       {
         id: "arcade",
         name: "Arcade",
         emoji: "🕹️",
-        x: 560,
+        x: 920,
         y: 80,
-        w: 220,
+        w: 320,
         h: 190,
         link: { path: "/games", label: "Play a game" },
       },
+      { id: "boardgames", name: "Board games", emoji: "🎲", x: 170, y: 560, w: 260, h: 160, link: null },
+      { id: "beanbags", name: "Bean bags", emoji: "🫘", x: 920, y: 620, w: 320, h: 160, link: null },
     ],
     pomodoro: false,
   },
@@ -177,16 +257,23 @@ export const LOBBY_ROOMS: readonly LobbyRoomDef[] = [
     id: "library",
     name: "Focus Library",
     emoji: "📚",
-    blurb: "Quiet desks and a shared pomodoro.",
-    capacity: 24,
-    size: { width: 704, height: 480 },
-    walk: { minX: 34, minY: 124, maxX: 670, maxY: 454 },
-    spawn: { x: 250, y: 400, w: 200, h: 40 },
+    blurb: "Quiet desks, a study table and a shared pomodoro.",
+    capacity: 32,
+    layout: 2,
+    size: { width: 1120, height: 768 },
+    walk: { minX: 34, minY: 124, maxX: 1086, maxY: 742 },
+    spawn: { x: 460, y: 684, w: 200, h: 40 },
     seats: [
-      ...seatRow("desk-a", "desk", "up", 212, [104, 200, 296, 392]),
-      ...seatRow("desk-b", "desk", "up", 332, [104, 200, 296, 392]),
-      { id: "nook-1", x: 600, y: 210, kind: "sofa", facing: "left" },
-      { id: "nook-2", x: 600, y: 320, kind: "sofa", facing: "left" },
+      ...seatRow("desk-a", "desk", "up", 212, [104, 200, 296, 392, 488]),
+      ...seatRow("desk-b", "desk", "up", 332, [104, 200, 296, 392, 488]),
+      ...seatRow("desk-c", "desk", "up", 452, [104, 200, 296, 392, 488]),
+      { id: "study-1", x: 680, y: 250, kind: "stool", facing: "right" },
+      { id: "study-2", x: 820, y: 250, kind: "stool", facing: "left" },
+      { id: "study-3", x: 680, y: 350, kind: "stool", facing: "right" },
+      { id: "study-4", x: 820, y: 350, kind: "stool", facing: "left" },
+      { id: "nook-1", x: 1000, y: 210, kind: "sofa", facing: "left" },
+      { id: "nook-2", x: 1000, y: 320, kind: "sofa", facing: "left" },
+      { id: "nook-3", x: 1000, y: 430, kind: "sofa", facing: "left" },
     ],
     areas: [
       {
@@ -195,11 +282,12 @@ export const LOBBY_ROOMS: readonly LobbyRoomDef[] = [
         emoji: "🍅",
         x: 56,
         y: 140,
-        w: 400,
-        h: 230,
+        w: 500,
+        h: 350,
         link: { path: "/focus", label: "Open the focus timer" },
       },
-      { id: "nook", name: "Reading nook", emoji: "📖", x: 500, y: 140, w: 180, h: 240, link: null },
+      { id: "study", name: "Study table", emoji: "📝", x: 620, y: 170, w: 260, h: 240, link: null },
+      { id: "nook", name: "Reading nook", emoji: "📖", x: 910, y: 140, w: 200, h: 360, link: null },
     ],
     pomodoro: true,
   },
@@ -207,18 +295,21 @@ export const LOBBY_ROOMS: readonly LobbyRoomDef[] = [
     id: "cafe",
     name: "Cafe",
     emoji: "☕",
-    blurb: "Coffee breaks and lunch orders.",
-    capacity: 24,
-    size: { width: 640, height: 448 },
-    walk: { minX: 34, minY: 92, maxX: 606, maxY: 422 },
-    spawn: { x: 230, y: 370, w: 180, h: 40 },
+    blurb: "Coffee breaks, lunch orders and the radio.",
+    capacity: 32,
+    layout: 2,
+    size: { width: 1024, height: 720 },
+    walk: { minX: 34, minY: 92, maxX: 990, maxY: 694 },
+    spawn: { x: 420, y: 636, w: 180, h: 40 },
     seats: [
-      ...seatRow("stool-", "stool", "up", 172, [80, 144, 208, 272]),
-      { id: "table-1a", x: 392, y: 180, kind: "stool", facing: "right" },
-      { id: "table-1b", x: 488, y: 180, kind: "stool", facing: "left" },
-      { id: "table-2a", x: 392, y: 300, kind: "stool", facing: "right" },
-      { id: "table-2b", x: 488, y: 300, kind: "stool", facing: "left" },
-      ...seatRow("booth-", "sofa", "up", 330, [96, 176]),
+      ...seatRow("stool-", "stool", "up", 172, [80, 144, 208, 272, 336, 400]),
+      ...[180, 300, 420].flatMap((y, row): Seat[] =>
+        [620, 840].flatMap((x, col): Seat[] => [
+          { id: `table-${row * 2 + col + 1}a`, x: x - 48, y, kind: "stool", facing: "right" },
+          { id: `table-${row * 2 + col + 1}b`, x: x + 48, y, kind: "stool", facing: "left" },
+        ]),
+      ),
+      ...seatRow("booth-", "sofa", "up", 520, [96, 176, 256]),
     ],
     areas: [
       {
@@ -227,11 +318,12 @@ export const LOBBY_ROOMS: readonly LobbyRoomDef[] = [
         emoji: "🍜",
         x: 40,
         y: 70,
-        w: 280,
+        w: 420,
         h: 140,
         link: { path: "/radio", label: "Tune in to the radio" },
       },
-      { id: "tables", name: "Tables", emoji: "☕", x: 350, y: 120, w: 260, h: 240, link: null },
+      { id: "tables", name: "Tables", emoji: "☕", x: 540, y: 120, w: 420, h: 360, link: null },
+      { id: "booth", name: "Booth", emoji: "🪑", x: 40, y: 440, w: 280, h: 150, link: null },
     ],
     pomodoro: false,
   },
@@ -282,8 +374,11 @@ export const LobbyPerson = z.object({
   name: z.string(),
   initials: z.string(),
   avatar: LobbyAvatar,
+  /** The person's current Space profile picture, checked by the server; set only while `avatar.face` is `photo`. */
+  photo: z.string().nullable(),
   x: coord,
   y: coord,
+  facing: LobbyFacing,
   /** The person's division from Space, as a badge on their name tag. */
   badge: LobbyBadge.nullable(),
   /** The seat they sit on, an id from the room's `seats`. */
@@ -364,6 +459,7 @@ export const LobbyOnline = z.object({
   name: z.string(),
   initials: z.string(),
   avatar: LobbyAvatar,
+  photo: z.string().nullable(),
   badge: LobbyBadge.nullable(),
   room: LobbyRoomId,
   seated: z.boolean(),
@@ -411,9 +507,25 @@ export type ModerationRecord = z.infer<typeof ModerationRecord>;
 export const ModerationList = z.array(ModerationRecord);
 export type ModerationList = z.infer<typeof ModerationList>;
 
+/** Where a person last was. The server restores it on their next join to that room. */
+export const LobbyPlace = z.object({ room: LobbyRoomId, x: coord, y: coord, facing: LobbyFacing });
+export type LobbyPlace = z.infer<typeof LobbyPlace>;
+
+/** `PUT /api/lobby/settings`. */
+export const LobbySettings = z.object({
+  /** Keep the lobby connection open on every Space page, not only on the lobby page. */
+  stay_online: z.boolean(),
+});
+export type LobbySettings = z.infer<typeof LobbySettings>;
+
 /** `GET /api/lobby/me` */
 export const LobbyMe = z.object({
   avatar: LobbyAvatar,
+  /** The person's Space profile picture if it can be drawn (checked against Space's own hosts), for the `photo` face. */
+  photo_url: z.string().nullable(),
+  /** The last saved place, when it is recent enough to restore. */
+  last: LobbyPlace.nullable(),
+  stay_online: z.boolean(),
   muted_until: z.iso.datetime().nullable(),
   kicked_until: z.iso.datetime().nullable(),
 });

@@ -1,14 +1,17 @@
 import {
   AVATAR_RADIUS,
   pomodoroAt,
-  type LobbyAvatar,
+  type LobbyFacing,
   type LobbyPerson,
   type LobbyRoomDef,
   type Seat,
 } from "@plaza/contracts";
+import { drawFigure, HEAD_R, headY } from "./figure-draw";
+import { canvasFont } from "./lobby-font";
 import { bubbleAt, emoteAt, EMOTE_MS, type Camera, type Entry, type Point } from "./lobby-state";
+import type { PhotoCache } from "./photo-cache";
 
-export type DrawPerson = { entry: Entry; pos: Point; isYou: boolean; walking: boolean };
+export type DrawPerson = { entry: Entry; pos: Point; isYou: boolean; walking: boolean; facing: LobbyFacing };
 
 export type Scene = {
   room: LobbyRoomDef;
@@ -24,9 +27,11 @@ export type Scene = {
   accent: string;
   now: number;
   reducedMotion: boolean;
+  /** The app's font family, read from the page (see lobby-font.ts). */
+  font: string;
+  photos: PhotoCache;
 };
 
-const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';
 const FOCUS_COLOUR = "#e5533d";
 const BREAK_COLOUR = "#2f9e6e";
 const ROOM_CLOCK_COLOUR = "#f0a35e";
@@ -35,57 +40,21 @@ const R = AVATAR_RADIUS;
 const RING_FOCUS_MS = 25 * 60_000;
 const RING_BREAK_MS = 5 * 60_000;
 
-function shade(hex: string, amount: number): string {
-  const n = Number.parseInt(hex.slice(1), 16);
-  const f = (c: number) => Math.max(0, Math.min(255, Math.round(c + amount * 255)));
-  return `rgb(${f((n >> 16) & 255)},${f((n >> 8) & 255)},${f(n & 255)})`;
-}
-
-function headPath(ctx: CanvasRenderingContext2D, shape: LobbyAvatar["shape"], r: number) {
-  ctx.beginPath();
-  if (shape === "blob") ctx.roundRect(-r, -r, r * 2, r * 2, r * 0.6);
-  else ctx.arc(0, 0, r, 0, Math.PI * 2);
-}
-
-function ears(ctx: CanvasRenderingContext2D, shape: LobbyAvatar["shape"], r: number, fill: string) {
-  ctx.fillStyle = fill;
-  ctx.beginPath();
-  if (shape === "cat") {
-    for (const side of [-1, 1]) {
-      ctx.moveTo(side * r * 0.95, -r * 0.2);
-      ctx.lineTo(side * r * 0.75, -r * 1.35);
-      ctx.lineTo(side * r * 0.2, -r * 0.85);
-    }
-  } else if (shape === "bear") {
-    for (const side of [-1, 1]) {
-      ctx.moveTo(side * r * 0.72 + r * 0.38, -r * 0.78);
-      ctx.arc(side * r * 0.72, -r * 0.78, r * 0.38, 0, Math.PI * 2);
-    }
-  } else if (shape === "bunny") {
-    for (const side of [-1, 1]) {
-      ctx.moveTo(side * r * 0.42 + r * 0.24, -r * 1.3);
-      ctx.ellipse(side * r * 0.42, -r * 1.3, r * 0.24, r * 0.62, side * 0.15, 0, Math.PI * 2);
-    }
-  } else {
-    return;
-  }
-  ctx.fill();
-}
-
 /** Remaining share of a timer as an arc, 0 to 1. */
 function ringShare(endsAt: number, plannedMs: number, now: number) {
   return Math.min(1, Math.max(0, (endsAt - now) / plannedMs));
 }
 
-function drawCharacter(ctx: CanvasRenderingContext2D, scene: Scene, { entry, pos, isYou, walking }: DrawPerson) {
+function drawCharacter(
+  ctx: CanvasRenderingContext2D,
+  scene: Scene,
+  { entry, pos, isYou, walking, facing }: DrawPerson,
+) {
   const { now, reducedMotion, room } = scene;
   const person: LobbyPerson = entry.person;
   const seated = person.seat !== null;
-  const step = walking && !reducedMotion ? Math.sin(now / 90) : 0;
-  const bob = walking && !reducedMotion ? Math.abs(step) * 1.5 : 0;
-  const body = person.avatar.color;
-  const headR = R * 0.72;
-  const headY = seated ? -R * 0.55 : -R * 0.85 - bob;
+  const bob = walking && !reducedMotion ? Math.abs(Math.sin(now / 90)) * 1.5 : 0;
+  const hy = headY(seated, bob);
 
   ctx.save();
   ctx.translate(pos.x, pos.y);
@@ -103,36 +72,18 @@ function drawCharacter(ctx: CanvasRenderingContext2D, scene: Scene, { entry, pos
     ctx.stroke();
   }
 
-  if (!seated) {
-    ctx.fillStyle = shade(body, -0.35);
-    ctx.fillRect(-R * 0.45, R * 0.35 + step * 2, R * 0.32, R * 0.42);
-    ctx.fillRect(R * 0.13, R * 0.35 - step * 2, R * 0.32, R * 0.42);
-  }
-  ctx.fillStyle = body;
-  ctx.strokeStyle = shade(body, -0.3);
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.roundRect(-R * 0.62, -R * 0.2 - bob, R * 1.24, seated ? R * 0.75 : R * 0.7, R * 0.3);
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.save();
-  ctx.translate(0, headY);
-  ears(ctx, person.avatar.shape, headR, shade(body, -0.12));
-  ctx.fillStyle = shade(body, 0.12);
-  headPath(ctx, person.avatar.shape, headR);
-  ctx.fill();
-  ctx.stroke();
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  if (person.avatar.face === "initials") {
-    ctx.fillStyle = "#fff";
-    ctx.font = `700 ${headR * 0.9}px ${FONT}`;
-    ctx.fillText(person.initials, 0, 1);
-  } else {
-    ctx.font = `${headR * 1.2}px ${FONT}`;
-    ctx.fillText(person.avatar.face, 0, 1.5);
-  }
+  drawFigure(ctx, {
+    avatar: person.avatar,
+    initials: person.initials,
+    photo: person.photo,
+    facing: seated ? (seatFacing(room, person.seat) ?? facing) : facing,
+    seated,
+    walking,
+    now,
+    reducedMotion,
+    font: scene.font,
+    photos: scene.photos,
+  });
 
   // The focus ring: the person's own timer, or the room clock for someone at a desk.
   let ring: { share: number; colour: string } | null = null;
@@ -154,24 +105,27 @@ function drawCharacter(ctx: CanvasRenderingContext2D, scene: Scene, { entry, pos
     ctx.lineWidth = 3;
     ctx.strokeStyle = "rgba(0,0,0,0.25)";
     ctx.beginPath();
-    ctx.arc(0, 0, headR + 4, 0, Math.PI * 2);
+    ctx.arc(0, hy, HEAD_R + 4, 0, Math.PI * 2);
     ctx.stroke();
     ctx.strokeStyle = ring.colour;
     ctx.beginPath();
-    ctx.arc(0, 0, headR + 4, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ring.share);
+    ctx.arc(0, hy, HEAD_R + 4, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ring.share);
     ctx.stroke();
   }
-  ctx.restore();
 
   if (person.idle) {
     ctx.fillStyle = "#fff";
-    ctx.font = `700 ${R * 0.6}px ${FONT}`;
+    ctx.font = canvasFont(scene.font, R * 0.6, 700);
     ctx.textAlign = "left";
     const float = reducedMotion ? 0 : Math.sin(now / 500) * 2;
-    ctx.fillText("zZ", R * 0.6, headY - R * 0.6 + float);
+    ctx.fillText("zZ", R * 0.6, hy - R * 0.6 + float);
   }
   ctx.restore();
 }
+
+/** A seated person looks towards the furniture: at a desk we see their back. */
+const seatFacing = (room: LobbyRoomDef, id: string | null): LobbyFacing | null =>
+  room.seats.find((candidate) => candidate.id === id)?.facing ?? null;
 
 /** "Rina Wijaya Kusuma" → "Rina K.": short enough that people at neighbouring desks do not overlap. */
 export function tagName(name: string): string {
@@ -181,13 +135,17 @@ export function tagName(name: string): string {
   return words.length > 1 ? `${short} ${String.fromCodePoint(words.at(-1)!.codePointAt(0)!).toUpperCase()}.` : short;
 }
 
-/** Text that stays the same size on screen whatever the zoom: `px` CSS pixels in room units. */
-const screenUnits = (px: number, camera: Camera) => px / camera.scale;
+/**
+ * Text that stays the same size on screen whatever the zoom: `px` CSS pixels in room units,
+ * rounded so the glyphs land on whole device pixels and stay crisp.
+ */
+const screenUnits = (px: number, scene: Pick<Scene, "camera" | "dpr">) =>
+  Math.round(px * scene.dpr) / scene.dpr / scene.camera.scale;
 
 function drawTag(ctx: CanvasRenderingContext2D, scene: Scene, { entry, pos, isYou }: DrawPerson) {
   const person = entry.person;
-  const size = screenUnits(11, scene.camera);
-  ctx.font = `600 ${size}px ${FONT}`;
+  const size = screenUnits(11, scene);
+  ctx.font = canvasFont(scene.font, size, 600);
   const badge = person.badge?.emoji || person.badge?.code || "";
   const focus = person.focus ? (person.focus.status === "fokus" ? " 🍅" : " ☕") : "";
   const name = tagName(person.name);
@@ -225,8 +183,8 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): st
 }
 
 function drawBubble(ctx: CanvasRenderingContext2D, scene: Scene, text: string, x: number, bottom: number) {
-  const size = screenUnits(12, scene.camera);
-  ctx.font = `400 ${size}px ${FONT}`;
+  const size = screenUnits(12, scene);
+  ctx.font = canvasFont(scene.font, size, 400);
   const lines = wrap(ctx, text, size * 14);
   const widest = Math.max(...lines.map((line) => ctx.measureText(line).width));
   const padX = size * 0.7;
@@ -260,7 +218,7 @@ function drawEmote(ctx: CanvasRenderingContext2D, scene: Scene, entry: Entry, po
   const float = scene.reducedMotion ? 0 : (emote.age / EMOTE_MS) * 18;
   ctx.globalAlpha = scene.reducedMotion ? 1 : 1 - Math.max(0, emote.age / EMOTE_MS - 0.7) / 0.3;
   const pop = scene.reducedMotion ? 1 : Math.min(1, 0.6 + emote.age / 200);
-  ctx.font = `${R * 1.3 * pop}px ${FONT}`;
+  ctx.font = canvasFont(scene.font, R * 1.3 * pop);
   ctx.textAlign = "center";
   ctx.textBaseline = "alphabetic";
   ctx.fillText(emote.glyph, pos.x + R * 1.3, top - float);
@@ -279,12 +237,12 @@ function drawSeatHint(ctx: CanvasRenderingContext2D, scene: Scene, seat: Seat, a
 }
 
 function drawAreaLabels(ctx: CanvasRenderingContext2D, scene: Scene) {
-  const size = screenUnits(10, scene.camera);
-  ctx.font = `700 ${size}px ${FONT}`;
+  const size = screenUnits(10, scene);
+  ctx.font = canvasFont(scene.font, size, 700);
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
   for (const area of scene.room.areas) {
-    const label = `${area.emoji} ${area.name}${area.link ? " ↗" : ""}`;
+    const label = `${area.emoji} ${area.name}${area.link ? " ›" : ""}`;
     const w = ctx.measureText(label).width + size;
     const h = size * 1.7;
     ctx.fillStyle = "rgba(255,255,255,0.78)";

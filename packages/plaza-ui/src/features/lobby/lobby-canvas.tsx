@@ -1,12 +1,12 @@
-import { areaAt, INTERACT_RANGE, seatOf, type LobbyRoomDef } from "@plaza/contracts";
-import { useEffect, useRef, type KeyboardEvent as ReactKeyboardEvent, type MutableRefObject } from "react";
+import { areaAt, INTERACT_RANGE, seatOf, type LobbyFacing, type LobbyRoomDef } from "@plaza/contracts";
+import { useEffect, useRef, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { drawScene, type DrawPerson } from "./lobby-draw";
+import { FALLBACK_FONT, watchFont } from "./lobby-font";
 import {
   cameraFor,
+  facingOf,
   isWalking,
   latestPosition,
-  MAX_SCALE,
-  MIN_SCALE,
   nearestFreeSeat,
   personAt,
   positionAt,
@@ -16,9 +16,11 @@ import {
   stepLocal,
   takenSeats,
   type Camera,
+  type Entry,
   type LobbyState,
   type Point,
 } from "./lobby-state";
+import { photoCache } from "./photo-cache";
 import { paintRoom } from "./room-art";
 
 const MOVE_EVERY_MS = 66;
@@ -70,7 +72,7 @@ export function sitOrStand(state: LobbyState, controls: Controls, onStand: () =>
 type Props = {
   room: LobbyRoomDef;
   /** Everything the server told us. Mutated outside React; this component only reads it. */
-  stateRef: MutableRefObject<LobbyState>;
+  stateRef: { readonly current: LobbyState };
   controls: Controls;
   /** False while the socket is not open: we still draw, but do not send anything. */
   canMove: boolean;
@@ -85,8 +87,15 @@ type Props = {
 
 export type Spot = { nearSeat: boolean; area: string | null };
 
+/** Which way someone walks, from their last two samples. */
+function remoteFacing(entry: Entry): LobbyFacing | null {
+  const n = entry.samples.length;
+  return n < 2 ? null : facingOf(entry.samples[n - 2]!, entry.samples[n - 1]!);
+}
+
 /**
- * The room, drawn on a canvas that follows its container. Per-frame data lives in refs; React
+ * The room, drawn on a canvas that fills its container (width and height). The camera zooms so the
+ * room covers the stage and follows you when it does not fit. Per-frame data lives in refs; React
  * never re-renders for a frame. Drawing runs at most 30 times a second on touch screens and 60
  * elsewhere, and stops while the tab is hidden.
  */
@@ -119,15 +128,17 @@ export function LobbyCanvas({ room, stateRef, controls, canMove, onMove, onSit, 
     const coarse = window.matchMedia("(pointer: coarse)");
     const frameMs = () => (coarse.matches ? 1000 / 30 : 1000 / 60) - 2;
 
+    let font = FALLBACK_FONT;
+    const stopFont = watchFont(
+      () => wrap,
+      (family) => {
+        font = family;
+      },
+    );
+
     let view = { width: 0, height: 0 };
     const measure = () => {
-      const width = Math.floor(wrap.clientWidth);
-      // As tall as the room at the zoom the width allows, so there is no empty band; a phone
-      // zooms in to `MIN_SCALE` and pans sideways, and a short window caps the height.
-      const scale = Math.min(MAX_SCALE, Math.max(width / room.size.width, MIN_SCALE));
-      const height = Math.round(Math.min(room.size.height * scale, Math.max(300, window.innerHeight * 0.7)));
-      view = { width, height };
-      wrap.style.height = `${height}px`;
+      view = { width: Math.floor(wrap.clientWidth), height: Math.floor(wrap.clientHeight) };
     };
     const resize = new ResizeObserver(measure);
     resize.observe(wrap);
@@ -135,6 +146,7 @@ export function LobbyCanvas({ room, stateRef, controls, canMove, onMove, onSit, 
     measure();
 
     let local: Point | null = null;
+    let localFacing: LobbyFacing = "down";
     let lastSent: Point | null = null;
     let lastSentAt = 0;
     let lastFrame = 0;
@@ -146,7 +158,7 @@ export function LobbyCanvas({ room, stateRef, controls, canMove, onMove, onSit, 
       if (lastFrame && ts - lastFrame < frameMs()) return;
       const dt = Math.min(MAX_FRAME_MS, lastFrame ? ts - lastFrame : 16);
       lastFrame = ts;
-      if (view.width === 0) return;
+      if (view.width === 0 || view.height === 0) return;
       const now = Date.now();
       const state = stateRef.current;
       const dpr = Math.min(MAX_DPR, window.devicePixelRatio || 1);
@@ -165,7 +177,10 @@ export function LobbyCanvas({ room, stateRef, controls, canMove, onMove, onSit, 
       if (!you || !server) {
         local = null;
       } else {
-        local ??= { ...server };
+        if (!local) {
+          local = { ...server };
+          localFacing = you.person.facing;
+        }
         let dx = controls.joy.x;
         let dy = controls.joy.y;
         for (const key of controls.keys) {
@@ -181,6 +196,7 @@ export function LobbyCanvas({ room, stateRef, controls, canMove, onMove, onSit, 
           local = { x: seat.x, y: seat.y };
         } else {
           const stepped = stepLocal(room, local, { dx, dy, target: controls.target }, dt);
+          localFacing = facingOf(local, stepped.pos) ?? localFacing;
           controls.target = stepped.target;
           if (dx !== 0 || dy !== 0) controls.pendingSeat = null;
           local = reconcile(stepped.pos, server);
@@ -214,7 +230,13 @@ export function LobbyCanvas({ room, stateRef, controls, canMove, onMove, onSit, 
       const people: DrawPerson[] = [...state.people.values()].map((entry) => {
         const isYou = entry.person.sub === state.you;
         const pos = (isYou ? local : positionAt(state, entry.person.sub, now)) ?? entry.person;
-        return { entry, pos, isYou, walking: isYou ? lastSentAt > now - 150 : isWalking(entry, now) };
+        const walking = isYou ? lastSentAt > now - 150 : isWalking(entry, now);
+        const facing = isYou
+          ? localFacing
+          : walking
+            ? (remoteFacing(entry) ?? entry.person.facing)
+            : entry.person.facing;
+        return { entry, pos, isYou, walking, facing };
       });
       drawn.current = people.map(({ entry, pos }) => ({ sub: entry.person.sub, pos }));
       const taken = takenSeats(state);
@@ -238,6 +260,8 @@ export function LobbyCanvas({ room, stateRef, controls, canMove, onMove, onSit, 
         accent,
         now,
         reducedMotion: motion.matches,
+        font,
+        photos: photoCache,
       });
     };
 
@@ -259,6 +283,7 @@ export function LobbyCanvas({ room, stateRef, controls, canMove, onMove, onSit, 
       window.removeEventListener("resize", measure);
       themeWatcher.disconnect();
       resize.disconnect();
+      stopFont();
     };
   }, [room, stateRef, controls]);
 
@@ -279,7 +304,7 @@ export function LobbyCanvas({ room, stateRef, controls, canMove, onMove, onSit, 
   };
 
   return (
-    <div ref={wrapRef} className="relative w-full overflow-hidden">
+    <div ref={wrapRef} className="absolute inset-0 overflow-hidden">
       <span ref={probeRef} aria-hidden className="pointer-events-none absolute size-0 bg-accent-primary" />
       <canvas
         ref={canvasRef}

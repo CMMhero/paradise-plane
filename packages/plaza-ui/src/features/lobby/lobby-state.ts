@@ -5,6 +5,7 @@ import {
   INTERACTION_GLYPH,
   MAX_SPEED,
   SIT_RANGE,
+  type LobbyFacing,
   type LobbyInteraction,
   type LobbyPerson,
   type LobbyRoomDef,
@@ -225,6 +226,15 @@ export function stepLocal(
   };
 }
 
+/** Which way a step from `a` to `b` faces: the longer axis wins. Null when there was no step. */
+export function facingOf(a: Point, b: Point): LobbyFacing | null {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  if (Math.abs(dx) < 0.01 && Math.abs(dy) < 0.01) return null;
+  if (Math.abs(dx) >= Math.abs(dy)) return dx > 0 ? "right" : "left";
+  return dy > 0 ? "down" : "up";
+}
+
 /** Keep our prediction unless the server put us somewhere else (it corrected a move). */
 export function reconcile(local: Point, server: Point): Point {
   return Math.hypot(local.x - server.x, local.y - server.y) > SNAP_DISTANCE ? { ...server } : local;
@@ -291,15 +301,20 @@ export type Camera = { scale: number; x: number; y: number };
 /** Below this many CSS pixels per lobby unit, characters get too small to read: the camera zooms in and follows. */
 export const MIN_SCALE = 0.78;
 export const MAX_SCALE = 1.4;
+/** A stage at least this wide (CSS pixels) is a desk screen: characters stay at full size. */
+export const DESK_WIDTH = 560;
 
 /**
- * Which part of the room a `view` (CSS pixels) shows, centred on `focus` when the room does not
- * fit. `x`/`y` is the room point at the view's top-left corner.
+ * Which part of the room a `view` (CSS pixels) shows. The room covers the view (no empty bands),
+ * never zoomed out below `MIN_SCALE`, and centred on `focus` when it does not fit. `x`/`y` is the
+ * room point at the view's top-left corner.
  */
 export function cameraFor(room: LobbyRoomDef, view: { width: number; height: number }, focus: Point | null): Camera {
   const { width, height } = room.size;
-  const fit = Math.min(view.width / width, view.height / height);
-  const scale = Math.min(MAX_SCALE, Math.max(fit, MIN_SCALE));
+  const cover = Math.max(view.width / width, view.height / height);
+  // A wide stage keeps characters at full size and lets the camera roam the bigger rooms.
+  const floor = view.width >= DESK_WIDTH ? 1 : MIN_SCALE;
+  const scale = Math.min(MAX_SCALE, Math.max(cover, floor));
   const axis = (viewPx: number, size: number, centre: number) => {
     const span = viewPx / scale;
     if (span >= size) return (size - span) / 2;

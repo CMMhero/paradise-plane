@@ -11,6 +11,7 @@ import { BoardEditor } from "./board-editor";
 import { useNow, useOrientation } from "./hooks";
 import { enterFullscreen } from "./standby-screen";
 import { usePlazaLocation } from "../plaza-context";
+import { useEmbedded } from "../features/lobby/apps/embedded";
 
 function seen(device: StandbyDevice): string {
   if (!device.last_seen_at) return "Never connected";
@@ -27,6 +28,7 @@ export function StandbyDevicesPage() {
   const { href, devicePage } = usePlazaLocation();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const embedded = useEmbedded();
   const devices = useQuery({ queryKey: ["standby-devices"], queryFn: fetchDevices });
   const mine = useQuery({ queryKey: ["standby-feed", "me-editor"], queryFn: fetchMyFeed });
   const [editing, setEditing] = useState<Editing>(null);
@@ -73,14 +75,15 @@ export function StandbyDevicesPage() {
 
   return (
     <section className="flex flex-col gap-4">
-      <PageHeader title="Display" />
+      {!embedded && <PageHeader title="Display" />}
 
       <Section title="Your Standby">
         <div className="flex flex-wrap items-center gap-2">
           <Button
             size="sm"
             onClick={() => {
-              enterFullscreen();
+              // In the lobby panel Standby cannot go full screen; the panel offers a new tab instead.
+              if (!embedded) enterFullscreen();
               void navigate(`${href("/standby")}?from=${encodeURIComponent(href("/display"))}&start=manual`);
             }}
           >

@@ -11,8 +11,8 @@ type Props = {
 /** The rooms as a list of big rows, easy to hit with a thumb. A full room cannot be picked. */
 export function RoomPicker({ current, counts, onPick }: Props) {
   return (
-    <section aria-labelledby="rooms-heading" className="flex flex-col gap-3 rounded-xl border bg-layer-1 p-5">
-      <h2 id="rooms-heading" className="text-16 font-semibold">
+    <section aria-labelledby="rooms-heading" className="flex flex-col gap-3">
+      <h2 id="rooms-heading" className="sr-only">
         Rooms
       </h2>
       <ul className="flex flex-col gap-2">

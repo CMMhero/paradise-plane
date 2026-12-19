@@ -1,4 +1,11 @@
-import { LobbyAvatar, LobbyMe, ModerationList, ModerationRecord, type ModerationInput } from "@plaza/contracts";
+import {
+  LobbyAvatar,
+  LobbyMe,
+  LobbySettings,
+  ModerationList,
+  ModerationRecord,
+  type ModerationInput,
+} from "@plaza/contracts";
 import { z } from "zod";
 import { apiJson } from "../common/http";
 
@@ -9,3 +16,5 @@ export const fetchModeration = () => apiJson(ModerationList, "/lobby/moderation"
 export const createModeration = (input: ModerationInput) =>
   apiJson(ModerationRecord, "/lobby/moderation", { method: "POST", body: input });
 export const liftModeration = (id: number) => apiJson(z.undefined(), `/lobby/moderation/${id}`, { method: "DELETE" });
+export const saveLobbySettings = (settings: LobbySettings) =>
+  apiJson(LobbySettings, "/lobby/settings", { method: "PUT", body: settings });
