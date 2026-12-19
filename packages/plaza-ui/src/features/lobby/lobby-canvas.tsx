@@ -1,48 +1,46 @@
-import { areaAt, INTERACT_RANGE, seatOf, type LobbyFacing, type LobbyRoomDef } from "@plaza/contracts";
-import { useEffect, useRef, type KeyboardEvent as ReactKeyboardEvent } from "react";
-import { drawScene, type DrawPerson } from "./lobby-draw";
+import {
+  areaAt,
+  clampToWalk,
+  doorAt,
+  INTERACT_RANGE,
+  seatOf,
+  type LobbyRoomDef,
+  type LobbyRoomId,
+  type RoomDoor,
+} from "@plaza/contracts";
+import { useEffect, useRef } from "react";
+import { poseAt, renderTime } from "./interp";
+import { drawScene, type DoorSign, type DrawPerson } from "./lobby-draw";
 import { FALLBACK_FONT, watchFont } from "./lobby-font";
 import {
   cameraFor,
-  facingOf,
-  isWalking,
-  latestPosition,
   nearestFreeSeat,
   personAt,
-  positionAt,
-  reconcile,
   screenToRoom,
   seatAt,
-  stepLocal,
   takenSeats,
   type Camera,
-  type Entry,
   type LobbyState,
   type Point,
 } from "./lobby-state";
+import { shownAt, type Intent } from "./motion";
 import { photoCache } from "./photo-cache";
 import { paintRoom } from "./room-art";
+import { WALK_KEYS } from "./shortcuts";
 
-const MOVE_EVERY_MS = 66;
 const MAX_FRAME_MS = 100;
 /** Seats this close to you get a hint ring. */
 const HINT_RANGE = 150;
+/** E goes through a door this close to you. */
+const DOOR_RANGE = 70;
+/** CSS pixels at the bottom of the stage under the floating action bar: the camera keeps the room above it. */
+const BAR_INSET = 68;
 /** Device pixels per CSS pixel, at most: a 3x phone screen draws at 2x and nobody sees the difference. */
 const MAX_DPR = 2;
 
-const KEY_DIRECTION: Record<string, Point> = {
-  ArrowLeft: { x: -1, y: 0 },
-  a: { x: -1, y: 0 },
-  ArrowRight: { x: 1, y: 0 },
-  d: { x: 1, y: 0 },
-  ArrowUp: { x: 0, y: -1 },
-  w: { x: 0, y: -1 },
-  ArrowDown: { x: 0, y: 1 },
-  s: { x: 0, y: 1 },
-};
-
-/** Input shared by the canvas, the joystick and the buttons over the room. Mutated outside React. */
+/** Input shared by the canvas, the joystick, the keyboard and the buttons over the room. Mutated outside React. */
 export type Controls = {
+  /** Walking keys held, as `WALK_KEYS` keys. */
   keys: Set<string>;
   /** The joystick, each axis -1 to 1. */
   joy: Point;
@@ -58,55 +56,76 @@ export const createControls = (): Controls => ({
   pendingSeat: null,
 });
 
+/** The door you stand at or next to, for E. */
+export function doorNear(state: LobbyState): RoomDoor | null {
+  const self = state.self;
+  return self ? doorAt(state.room, self.pos, DOOR_RANGE) : null;
+}
+
 /** Walk to the nearest free seat and sit, or stand up. For the Sit button and the E key. */
 export function sitOrStand(state: LobbyState, controls: Controls, onStand: () => void): void {
   const you = state.you ? state.people.get(state.you) : undefined;
-  if (!you) return;
+  if (!you || !state.self) return;
   if (you.person.seat) return onStand();
-  const seat = nearestFreeSeat(state, you.person);
+  const seat = nearestFreeSeat(state, state.self.pos);
   if (!seat) return;
   controls.pendingSeat = seat.id;
   controls.target = { x: seat.x, y: seat.y };
 }
 
+/** What the person is pressing, as one intent: keys and the joystick beat a tapped spot. */
+export function intentOf(controls: Controls): Intent {
+  let dx = controls.joy.x;
+  let dy = controls.joy.y;
+  for (const key of controls.keys) {
+    const direction = WALK_KEYS[key];
+    if (direction) {
+      dx += direction.x;
+      dy += direction.y;
+    }
+  }
+  if (dx !== 0 || dy !== 0) return { dx: Math.max(-1, Math.min(1, dx)), dy: Math.max(-1, Math.min(1, dy)) };
+  return controls.target ? { tx: controls.target.x, ty: controls.target.y } : null;
+}
+
+export type Spot = { nearSeat: boolean; area: string | null; door: RoomDoor | null };
+
+/** A frame as the lobby's trace hook records it (`window.__lobbyTrace`, set by measurement scripts). */
+type TraceFrame = { t: number; p: [string, number, number][] };
+
 type Props = {
   room: LobbyRoomDef;
-  /** Everything the server told us. Mutated outside React; this component only reads it. */
+  /** Everything the server told us, and you predicted. Mutated outside React; this component only reads it. */
   stateRef: { readonly current: LobbyState };
   controls: Controls;
-  /** False while the socket is not open: we still draw, but do not send anything. */
-  canMove: boolean;
-  onMove: (x: number, y: number) => void;
+  /** People per room, for the signs over the Hallway's doors. */
+  counts: Partial<Record<LobbyRoomId, number>>;
+  /** One frame of your walking (see `LobbySession.walk`). */
+  onWalk: (intent: Intent, dtMs: number) => void;
   onSit: (seat: string) => void;
-  onStand: () => void;
-  /** Someone else was tapped, at this point in the page. */
+  /** You walked into a door. */
+  onDoor: (door: RoomDoor) => void;
+  /** Someone else was tapped, at this point in the stage. */
   onPersonTap: (sub: string, at: { x: number; y: number }) => void;
-  /** Where you are: a free seat in reach (for the Sit button) and the area you stand in. Called only on change. */
+  /** Where you are: a free seat in reach, the area and the door you stand at. Called only on change. */
   onSpot: (spot: Spot) => void;
 };
 
-export type Spot = { nearSeat: boolean; area: string | null };
-
-/** Which way someone walks, from their last two samples. */
-function remoteFacing(entry: Entry): LobbyFacing | null {
-  const n = entry.samples.length;
-  return n < 2 ? null : facingOf(entry.samples[n - 2]!, entry.samples[n - 1]!);
-}
-
 /**
- * The room, drawn on a canvas that fills its container (width and height). The camera zooms so the
- * room covers the stage and follows you when it does not fit. Per-frame data lives in refs; React
- * never re-renders for a frame. Drawing runs at most 30 times a second on touch screens and 60
- * elsewhere, and stops while the tab is hidden.
+ * The room, drawn on a canvas that fills its container. Drawing runs on its own clock
+ * (requestAnimationFrame with the real frame time), apart from the network: you walk by
+ * prediction, others are drawn from their tracks at the timeline's render time. Per-frame data
+ * lives in refs; React never re-renders for a frame. At most 30 frames a second on touch screens
+ * and 60 elsewhere; stops while the tab is hidden.
  */
-export function LobbyCanvas({ room, stateRef, controls, canMove, onMove, onSit, onStand, onPersonTap, onSpot }: Props) {
+export function LobbyCanvas({ room, stateRef, controls, counts, onWalk, onSit, onDoor, onPersonTap, onSpot }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const probeRef = useRef<HTMLSpanElement>(null);
   const camera = useRef<Camera>({ scale: 1, x: 0, y: 0 });
   const drawn = useRef<{ sub: string; pos: Point }[]>([]);
-  const live = useRef({ canMove, onMove, onSit, onSpot });
-  live.current = { canMove, onMove, onSit, onSpot };
+  const live = useRef({ counts, onWalk, onSit, onDoor, onSpot });
+  live.current = { counts, onWalk, onSit, onDoor, onSpot };
 
   useEffect(() => {
     const wrap = wrapRef.current;
@@ -145,12 +164,10 @@ export function LobbyCanvas({ room, stateRef, controls, canMove, onMove, onSit, 
     window.addEventListener("resize", measure);
     measure();
 
-    let local: Point | null = null;
-    let localFacing: LobbyFacing = "down";
-    let lastSent: Point | null = null;
-    let lastSentAt = 0;
     let lastFrame = 0;
     let spot = "";
+    /** The door you stood in last frame: walking into one counts, standing in it after arriving does not. */
+    let inDoor: string | null = null;
     let raf = 0;
 
     const frame = (ts: number) => {
@@ -171,83 +188,72 @@ export function LobbyCanvas({ room, stateRef, controls, canMove, onMove, onSit, 
         canvas.style.height = `${view.height}px`;
       }
 
-      // Our own character: predict from input, then trust the server if it moved us.
       const you = state.you ? state.people.get(state.you) : undefined;
-      const server = state.you ? latestPosition(state, state.you) : null;
-      if (!you || !server) {
-        local = null;
-      } else {
-        if (!local) {
-          local = { ...server };
-          localFacing = you.person.facing;
-        }
-        let dx = controls.joy.x;
-        let dy = controls.joy.y;
-        for (const key of controls.keys) {
-          const direction = KEY_DIRECTION[key];
-          if (direction) {
-            dx += direction.x;
-            dy += direction.y;
-          }
-        }
-        const steering = dx !== 0 || dy !== 0 || controls.target !== null;
-        const seat = seatOf(room, you.person.seat);
-        if (seat && !steering) {
-          local = { x: seat.x, y: seat.y };
-        } else {
-          const stepped = stepLocal(room, local, { dx, dy, target: controls.target }, dt);
-          localFacing = facingOf(local, stepped.pos) ?? localFacing;
-          controls.target = stepped.target;
-          if (dx !== 0 || dy !== 0) controls.pendingSeat = null;
-          local = reconcile(stepped.pos, server);
+      const self = state.self;
+      let local: Point | null = null;
+      if (you && self) {
+        const intent = intentOf(controls);
+        const seated = seatOf(room, you.person.seat) !== null;
+        // Seated and not steering: stay put. Any key, stick or tap walks off the seat.
+        live.current.onWalk(seated && !intent ? null : intent, dt);
+        if ("dx" in (intent ?? {})) controls.pendingSeat = null;
+        if (controls.target) {
+          const goal = clampToWalk(room, controls.target);
+          if (Math.hypot(goal.x - self.pos.x, goal.y - self.pos.y) < 0.01) controls.target = null;
         }
         const pending = seatOf(room, controls.pendingSeat);
-        const { canMove: open, onMove: send, onSit: sit } = live.current;
-        // Claim on arrival, not before: a move sent after the claim would walk off the seat again.
-        if (pending && local.x === pending.x && local.y === pending.y && open) {
+        // Claim on arrival, not before: a step sent after the claim would walk off the seat again.
+        if (pending && self.pos.x === pending.x && self.pos.y === pending.y) {
           controls.pendingSeat = null;
           controls.target = null;
-          sit(pending.id);
+          live.current.onSit(pending.id);
         }
-        const changed = !lastSent || local.x !== lastSent.x || local.y !== lastSent.y;
-        if (open && changed && now - lastSentAt >= MOVE_EVERY_MS) {
-          lastSent = { ...local };
-          lastSentAt = now;
-          send(Math.round(local.x * 10) / 10, Math.round(local.y * 10) / 10);
-        }
+        const door = doorAt(room, self.pos);
+        if (door && door.id !== inDoor && self.moving) live.current.onDoor(door);
+        inDoor = door?.id ?? null;
+        local = shownAt(self, dt);
       }
 
       const next: Spot = {
-        nearSeat: local !== null && !you?.person.seat && nearestFreeSeat(state, local) !== null,
-        area: local ? (areaAt(room, local.x, local.y)?.id ?? null) : null,
+        nearSeat: self !== null && !you?.person.seat && nearestFreeSeat(state, self.pos) !== null,
+        area: self ? (areaAt(room, self.pos.x, self.pos.y)?.id ?? null) : null,
+        door: self ? doorAt(room, self.pos, DOOR_RANGE) : null,
       };
-      if (`${next.nearSeat}:${next.area}` !== spot) {
-        spot = `${next.nearSeat}:${next.area}`;
+      const key = `${next.nearSeat}:${next.area}:${next.door?.id}`;
+      if (key !== spot) {
+        spot = key;
         live.current.onSpot(next);
       }
 
-      camera.current = cameraFor(room, view, local);
+      camera.current = cameraFor(room, view, local, BAR_INSET);
+      const renderT = renderTime(state.timeline, now);
       const people: DrawPerson[] = [...state.people.values()].map((entry) => {
-        const isYou = entry.person.sub === state.you;
-        const pos = (isYou ? local : positionAt(state, entry.person.sub, now)) ?? entry.person;
-        const walking = isYou ? lastSentAt > now - 150 : isWalking(entry, now);
-        const facing = isYou
-          ? localFacing
-          : walking
-            ? (remoteFacing(entry) ?? entry.person.facing)
-            : entry.person.facing;
-        return { entry, pos, isYou, walking, facing };
+        if (entry.person.sub === state.you && self && local)
+          return { entry, pos: local, isYou: true, walking: self.moving, facing: self.facing };
+        const pose = poseAt(entry.track, renderT, dt);
+        return {
+          entry,
+          pos: pose,
+          isYou: false,
+          walking: pose.moving,
+          facing: pose.moving ? pose.facing : entry.person.facing,
+        };
       });
       drawn.current = people.map(({ entry, pos }) => ({ sub: entry.person.sub, pos }));
+      const trace = (window as { __lobbyTrace?: TraceFrame[] }).__lobbyTrace;
+      if (trace)
+        trace.push({ t: performance.now(), p: people.map(({ entry, pos }) => [entry.person.sub, pos.x, pos.y]) });
+
       const taken = takenSeats(state);
       const seats = room.seats
         .filter(
           (seat) =>
             !taken.has(seat.id) &&
-            local !== null &&
-            (seat.id === controls.pendingSeat || Math.hypot(seat.x - local.x, seat.y - local.y) <= HINT_RANGE),
+            self !== null &&
+            (seat.id === controls.pendingSeat || Math.hypot(seat.x - self.pos.x, seat.y - self.pos.y) <= HINT_RANGE),
         )
         .map((seat) => ({ seat, active: seat.id === controls.pendingSeat }));
+      const doors: DoorSign[] = room.doors.map((door) => ({ door, count: live.current.counts[door.to] ?? null }));
       drawScene(ctx, {
         room,
         art,
@@ -256,6 +262,7 @@ export function LobbyCanvas({ room, stateRef, controls, canMove, onMove, onSit, 
         view,
         people,
         seats,
+        doors,
         target: controls.pendingSeat ? null : controls.target,
         accent,
         now,
@@ -287,32 +294,14 @@ export function LobbyCanvas({ room, stateRef, controls, canMove, onMove, onSit, 
     };
   }, [room, stateRef, controls]);
 
-  const onKeyDown = (event: ReactKeyboardEvent<HTMLCanvasElement>) => {
-    if (event.ctrlKey || event.metaKey || event.altKey) return;
-    const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
-    if (key === "e" || key === "Enter") {
-      event.preventDefault();
-      if (!event.repeat) sitOrStand(stateRef.current, controls, onStand);
-      return;
-    }
-    if (!KEY_DIRECTION[key]) return;
-    event.preventDefault();
-    controls.keys.add(key);
-  };
-  const onKeyUp = (event: ReactKeyboardEvent<HTMLCanvasElement>) => {
-    controls.keys.delete(event.key.length === 1 ? event.key.toLowerCase() : event.key);
-  };
-
   return (
     <div ref={wrapRef} className="absolute inset-0 overflow-hidden">
       <span ref={probeRef} aria-hidden className="pointer-events-none absolute size-0 bg-accent-primary" />
       <canvas
         ref={canvasRef}
         tabIndex={0}
-        aria-label={`${room.name}. Walk with the arrow keys or W A S D, or tap a spot. Tap a seat to sit, E to sit or stand. Tap someone to wave.`}
-        className="block touch-none focus-visible:ring-3 focus-visible:ring-accent-strong/50 focus-visible:outline-none"
-        onKeyDown={onKeyDown}
-        onKeyUp={onKeyUp}
+        aria-label={`${room.name}. Walk with the arrow keys or W A S D, or tap a spot. Tap a seat to sit, E to sit, stand or go through a door. Tap someone to say hi. Press ? for every shortcut.`}
+        className="block touch-none focus-visible:ring-3 focus-visible:ring-accent-strong/50 focus-visible:outline-none focus-visible:ring-inset"
         onBlur={() => controls.keys.clear()}
         onPointerDown={(event) => {
           const rect = event.currentTarget.getBoundingClientRect();
@@ -338,8 +327,10 @@ export function LobbyCanvas({ room, stateRef, controls, canMove, onMove, onSit, 
             controls.target = { x: seat.x, y: seat.y };
             return;
           }
+          // A tap on a door (or on its frame in the wall) walks into it.
+          const door = doorAt(room, point, 40);
           controls.pendingSeat = null;
-          controls.target = point;
+          controls.target = door ? { x: door.x + door.w / 2, y: door.y + door.h / 2 } : point;
         }}
       />
     </div>

@@ -3,10 +3,11 @@ import { describe, expect, test } from "vite-plus/test";
 import type { ChannelMessage, RealtimeClient, RealtimeStatus } from "../../lib/realtime";
 import { createLobbySession, nextRoom, unreadAfter, wantsConnection, type RealtimeHold } from "./lobby-session";
 
+/** Saved in the Lounge, so the tests below run there; a newcomer starts in the Hallway (tested apart). */
 const ME: LobbyMe = {
   avatar: DEFAULT_AVATAR,
   photo_url: null,
-  last: null,
+  last: { room: "lounge", x: 600, y: 600, facing: "down" },
   stay_online: true,
   muted_until: null,
   kicked_until: null,
@@ -69,6 +70,7 @@ function fakeRealtime() {
 async function setup(me: LobbyMe = ME, putAvatar?: (avatar: LobbyAvatar) => Promise<LobbyAvatar>) {
   const realtime = fakeRealtime();
   const settings: boolean[] = [];
+  const clock = { now: Date.parse("2026-12-19T09:00:00Z") };
   const session = createLobbySession({
     holdRealtime: realtime.hold,
     fetchMe: async () => me,
@@ -84,7 +86,7 @@ async function setup(me: LobbyMe = ME, putAvatar?: (avatar: LobbyAvatar) => Prom
     cancel: () => {},
     hidden: () => false,
     storage: null,
-    now: () => Date.parse("2026-12-19T09:00:00Z"),
+    now: () => clock.now,
   });
   const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
   const event = (channel: string, data: unknown) => realtime.send(channel, { type: "event", data });
@@ -92,7 +94,7 @@ async function setup(me: LobbyMe = ME, putAvatar?: (avatar: LobbyAvatar) => Prom
     event("lobby:lounge", { kind: "snapshot", you, people, muted_until: null });
   const chat = (sub: string, id: string) =>
     event("lobby:lounge", { kind: "chat", id, sub, name: sub, text: "hi", at: "2026-12-19T09:00:00.000Z" });
-  return { session, realtime, settings, flush, event, joinAs, chat };
+  return { session, realtime, settings, flush, event, joinAs, chat, clock };
 }
 
 describe("unread chat", () => {
@@ -187,7 +189,15 @@ describe("rooms", () => {
     page();
   });
 
-  test("the header alone moves on from a full room to the emptiest other one", async () => {
+  test("someone with no saved place starts in the Hallway", async () => {
+    const { session, realtime, flush } = await setup({ ...ME, last: null });
+    const page = session.hold("page");
+    await flush();
+    expect(realtime.channels.has("lobby:hallway")).toBe(true);
+    page();
+  });
+
+  test("the header alone moves on from a full room to the Hallway first", async () => {
     const { session, realtime, flush, event } = await setup();
     const header = session.hold("presence");
     await flush();
@@ -201,7 +211,9 @@ describe("rooms", () => {
       online: [],
     });
     realtime.send("lobby:lounge", { type: "unsubscribed", reason: "too_many", until: null });
-    expect([...realtime.channels.keys()], JSON.stringify(session.getView().directory?.rooms)).toContain("lobby:cafe");
+    expect([...realtime.channels.keys()], JSON.stringify(session.getView().directory?.rooms)).toContain(
+      "lobby:hallway",
+    );
     header();
   });
 
@@ -214,9 +226,53 @@ describe("rooms", () => {
     page();
   });
 
-  test("nextRoom tries each room once, emptiest first", () => {
-    expect(nextRoom(new Set(["lounge"]), { library: 31, cafe: 1 })).toBe("cafe");
-    expect(nextRoom(new Set(["lounge", "library", "cafe"]), {})).toBeNull();
+  test("nextRoom tries the Hallway, then each room once, emptiest first", () => {
+    expect(nextRoom(new Set(["lounge"]), { library: 31, cafe: 1 })).toBe("hallway");
+    expect(nextRoom(new Set(["lounge", "hallway"]), { library: 31, cafe: 1 })).toBe("cafe");
+    expect(nextRoom(new Set(["lounge", "library", "cafe", "hallway"]), {})).toBeNull();
+  });
+});
+
+describe("walking and doors", () => {
+  test("walking shows at once and goes to the server as numbered inputs", async () => {
+    const { session, realtime, flush, joinAs, clock } = await setup();
+    const page = session.hold("page");
+    await flush();
+    joinAs("ana");
+    clock.now += 100;
+    session.walk({ dx: 1, dy: 0 }, 50);
+    expect(session.state.current.self!.pos.x).toBeCloseTo(100 + 234 * 0.05);
+    const sent = realtime.published.filter((p) => (p.data as { kind: string }).kind === "input");
+    expect(sent).toEqual([
+      { channel: "lobby:lounge", data: { kind: "input", inputs: [{ seq: 1, steps: [{ ms: 50, dx: 1, dy: 0 }] }] } },
+    ]);
+    page();
+  });
+
+  test("a door asks the server first, then follows it into the next room; a refusal stays put and says why", async () => {
+    const { session, realtime, flush, joinAs, event } = await setup();
+    const page = session.hold("page");
+    const refusals: string[] = [];
+    session.onEvent((e) => e.kind === "door_refused" && refusals.push(`${e.room}:${e.reason}`));
+    await flush();
+    joinAs("ana");
+
+    session.enterDoor("hallway");
+    expect(realtime.published.at(-1)).toEqual({ channel: "lobby:lounge", data: { kind: "door", door: "hallway" } });
+    expect(session.getView().travelling).toBe(true);
+    event("lobby:lounge", { kind: "door", door: "hallway", room: "hallway", open: false, reason: "full" });
+    expect(session.getView().travelling).toBe(false);
+    expect(refusals).toEqual(["hallway:full"]);
+    expect(realtime.channels.has("lobby:lounge")).toBe(true);
+
+    session.enterDoor("hallway");
+    event("lobby:lounge", { kind: "door", door: "hallway", room: "hallway", open: true, reason: null });
+    expect(realtime.channels.has("lobby:hallway")).toBe(true);
+    expect(realtime.channels.has("lobby:lounge")).toBe(false);
+    expect(session.getView().travelling).toBe(true);
+    event("lobby:hallway", { kind: "snapshot", you: "ana", people: [person("ana")], muted_until: null });
+    expect(session.getView()).toMatchObject({ room: "hallway", travelling: false, phase: "in" });
+    page();
   });
 });
 

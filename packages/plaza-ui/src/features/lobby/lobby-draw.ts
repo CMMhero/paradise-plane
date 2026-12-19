@@ -1,17 +1,23 @@
 import {
   AVATAR_RADIUS,
   pomodoroAt,
+  roomById,
   type LobbyFacing,
   type LobbyPerson,
   type LobbyRoomDef,
+  type RoomDoor,
   type Seat,
 } from "@plaza/contracts";
+import { emoteInfo } from "./emotes";
 import { drawFigure, HEAD_R, headY } from "./figure-draw";
 import { canvasFont } from "./lobby-font";
 import { bubbleAt, emoteAt, EMOTE_MS, type Camera, type Entry, type Point } from "./lobby-state";
 import type { PhotoCache } from "./photo-cache";
 
 export type DrawPerson = { entry: Entry; pos: Point; isYou: boolean; walking: boolean; facing: LobbyFacing };
+
+/** A door and how many people are in the room behind it (null until the directory arrives). */
+export type DoorSign = { door: RoomDoor; count: number | null };
 
 export type Scene = {
   room: LobbyRoomDef;
@@ -23,6 +29,7 @@ export type Scene = {
   people: DrawPerson[];
   /** Free seats worth a hint: near you, or the one you are walking to. */
   seats: { seat: Seat; active: boolean }[];
+  doors: DoorSign[];
   target: Point | null;
   accent: string;
   now: number;
@@ -55,6 +62,7 @@ function drawCharacter(
   const seated = person.seat !== null;
   const bob = walking && !reducedMotion ? Math.abs(Math.sin(now / 90)) * 1.5 : 0;
   const hy = headY(seated, bob);
+  const body = reducedMotion ? null : emoteMotion(entry, now);
 
   ctx.save();
   ctx.translate(pos.x, pos.y);
@@ -72,6 +80,14 @@ function drawCharacter(
     ctx.stroke();
   }
 
+  if (body) {
+    ctx.translate(0, -body.lift);
+    if (body.turn) {
+      ctx.translate(0, R * 0.2);
+      ctx.rotate(body.turn);
+      ctx.translate(0, -R * 0.2);
+    }
+  }
   drawFigure(ctx, {
     avatar: person.avatar,
     initials: person.initials,
@@ -123,16 +139,41 @@ function drawCharacter(
   ctx.restore();
 }
 
+/**
+ * The small body motion an emote plays, as a lift (units up) and a turn (radians). Pixel-style:
+ * motions move in whole steps rather than smoothly, to match the art. None for interactions.
+ */
+function emoteMotion(entry: Entry, now: number): { lift: number; turn: number } | null {
+  const shown = emoteAt(entry, now);
+  if (!shown?.emote) return null;
+  const { motion } = emoteInfo(shown.emote);
+  const phase = shown.age / EMOTE_MS;
+  if (phase > 0.75) return null;
+  const step = (value: number, size: number) => Math.round(value / size) * size;
+  switch (motion) {
+    case "bounce":
+      return { lift: step(Math.abs(Math.sin(shown.age / 110)) * 6, 2), turn: 0 };
+    case "spin":
+      return { lift: 2, turn: step(Math.sin(shown.age / 90) * 0.35, 0.12) };
+    case "sway":
+      return { lift: 0, turn: step(Math.sin(shown.age / 160) * 0.2, 0.1) };
+    case "nod":
+      return { lift: step(Math.max(0, Math.sin(shown.age / 120)) * 3, 1.5), turn: 0 };
+    case "still":
+      return null;
+  }
+}
+
 /** A seated person looks towards the furniture: at a desk we see their back. */
 const seatFacing = (room: LobbyRoomDef, id: string | null): LobbyFacing | null =>
   room.seats.find((candidate) => candidate.id === id)?.facing ?? null;
 
-/** "Rina Wijaya Kusuma" → "Rina K.": short enough that people at neighbouring desks do not overlap. */
+const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+
+/** The display name on a tag, cut to 16 characters so people at neighbouring desks do not overlap. */
 export function tagName(name: string): string {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  const first = words[0] ?? "";
-  const short = first.length > 12 ? `${first.slice(0, 11)}…` : first;
-  return words.length > 1 ? `${short} ${String.fromCodePoint(words.at(-1)!.codePointAt(0)!).toUpperCase()}.` : short;
+  const chars = Array.from(graphemes.segment(name.trim()), (part) => part.segment);
+  return chars.length > 16 ? `${chars.slice(0, 15).join("")}…` : chars.join("");
 }
 
 /**
@@ -225,6 +266,44 @@ function drawEmote(ctx: CanvasRenderingContext2D, scene: Scene, entry: Entry, po
   ctx.globalAlpha = 1;
 }
 
+/**
+ * Over each door: where it goes, and on the Hallway how many are inside and whether it is full.
+ * Drawn in the wall above the door, at screen size like the other labels.
+ */
+function drawDoorSign(ctx: CanvasRenderingContext2D, scene: Scene, { door, count }: DoorSign) {
+  const target = roomById(door.to);
+  const size = screenUnits(11, scene);
+  const full = count !== null && count >= target.capacity;
+  const label =
+    scene.room.id === "hallway"
+      ? `${target.emoji} ${target.name}${count === null ? "" : ` · ${count}/${target.capacity}`}`
+      : `${target.emoji} ${target.name}`;
+  ctx.font = canvasFont(scene.font, size, 700);
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  const w = ctx.measureText(label).width + size * 1.2;
+  const h = size * 1.8;
+  const cx = door.x + door.w / 2;
+  // Top doors carry their sign above the door frame; bottom doors above the floor strip.
+  const cy = door.y <= scene.room.walk.minY ? door.y - 50 : door.y - h * 0.9;
+  ctx.fillStyle = "rgba(22,24,32,0.82)";
+  ctx.beginPath();
+  ctx.roundRect(cx - w / 2, cy - h / 2, w, h, size * 0.4);
+  ctx.fill();
+  ctx.fillStyle = "#fff";
+  ctx.fillText(label, cx, cy + size * 0.05);
+  if (full) {
+    const tag = "FULL";
+    const tw = ctx.measureText(tag).width + size;
+    ctx.fillStyle = "#c81e2c";
+    ctx.beginPath();
+    ctx.roundRect(cx - tw / 2, cy + h / 2 + size * 0.3, tw, h * 0.9, size * 0.3);
+    ctx.fill();
+    ctx.fillStyle = "#fff";
+    ctx.fillText(tag, cx, cy + h / 2 + size * 0.3 + h * 0.45);
+  }
+}
+
 function drawSeatHint(ctx: CanvasRenderingContext2D, scene: Scene, seat: Seat, active: boolean) {
   const pulse = scene.reducedMotion ? 0 : Math.sin(scene.now / 300) * 2;
   ctx.strokeStyle = active ? scene.accent : "rgba(255,255,255,0.85)";
@@ -265,6 +344,7 @@ export function drawScene(ctx: CanvasRenderingContext2D, scene: Scene) {
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(scene.art, 0, 0, room.size.width, room.size.height);
   drawAreaLabels(ctx, scene);
+  for (const sign of scene.doors) drawDoorSign(ctx, scene, sign);
 
   for (const { seat, active } of scene.seats) drawSeatHint(ctx, scene, seat, active);
   if (scene.target) {

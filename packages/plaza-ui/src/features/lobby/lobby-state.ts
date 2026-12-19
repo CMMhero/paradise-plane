@@ -3,35 +3,30 @@ import {
   BUBBLE_MS,
   EMOTE_GLYPH,
   INTERACTION_GLYPH,
-  MAX_SPEED,
   SIT_RANGE,
-  type LobbyFacing,
+  type LobbyEmote,
   type LobbyInteraction,
   type LobbyPerson,
   type LobbyRoomDef,
   type LobbyServerEvent,
+  type Point,
   type Seat,
 } from "@plaza/contracts";
+import { createTrack, createTimeline, insertSample, observe, resetTrack, type Timeline, type Track } from "./interp";
+import { acknowledge, createPredictor, rejoin, type Predictor } from "./motion";
 
-/** Remote people are drawn this far in the past, so there are always two samples to blend. */
-export const INTERP_DELAY_MS = 120;
+export type { Point };
+
 /** An emote floats over a head this long. */
 export const EMOTE_MS = 2_000;
-/** Our own walking speed, a little under the server's limit so it never trips it. */
-export const LOCAL_SPEED = MAX_SPEED * 0.9;
-/** Further than this from the server (about a tick plus latency of walking), and the server corrected us. */
-export const SNAP_DISTANCE = 56;
-const MAX_SAMPLES = 24;
-
-export type Point = { x: number; y: number };
-type Sample = { t: number; x: number; y: number };
 
 export type Entry = {
   person: LobbyPerson;
-  samples: Sample[];
+  /** Where the server said they were, by server time; others are drawn from it. */
+  track: Track;
   bubble: { text: string; until: number } | null;
-  /** An emote of theirs, or what someone did to them: drawn as a floating glyph. */
-  emote: { glyph: string; until: number } | null;
+  /** An emote of theirs, or what someone did to them: drawn as a floating glyph. `emote` is set for emotes. */
+  emote: { glyph: string; emote: LobbyEmote | null; until: number } | null;
 };
 
 export type LobbyState = {
@@ -39,6 +34,10 @@ export type LobbyState = {
   you: string | null;
   people: Map<string, Entry>;
   mutedUntil: string | null;
+  /** How far behind the server this browser hears it; drives the render time of others. */
+  timeline: Timeline;
+  /** You, predicted. Created at the first snapshot; kept across a resubscribe to the same room. */
+  self: Predictor | null;
 };
 
 export type ChatLine = { id: string; sub: string; name: string; text: string; at: string };
@@ -54,8 +53,8 @@ export type Change =
   | { seatTaken: string }
   | { interaction: Interaction };
 
-export function createLobbyState(room: LobbyRoomDef): LobbyState {
-  return { room, you: null, people: new Map(), mutedUntil: null };
+export function createLobbyState(room: LobbyRoomDef, self: Predictor | null = null): LobbyState {
+  return { room, you: null, people: new Map(), mutedUntil: null, timeline: createTimeline(), self };
 }
 
 function bubbleOf(person: LobbyPerson, now: number): Entry["bubble"] {
@@ -64,48 +63,78 @@ function bubbleOf(person: LobbyPerson, now: number): Entry["bubble"] {
   return Number.isFinite(until) && until > now ? { text: person.bubble.text, until } : null;
 }
 
-function entryOf(person: LobbyPerson, now: number): Entry {
-  return { person, samples: [{ t: now, x: person.x, y: person.y }], bubble: bubbleOf(person, now), emote: null };
+/** Notes when an event was sent; one without the server's clock counts as sent on arrival. */
+function heard(state: LobbyState, t: number | undefined, now: number): number {
+  const at = t ?? now;
+  observe(state.timeline, at, now);
+  return at;
 }
 
-function pushSample(entry: Entry, now: number, x: number, y: number) {
-  entry.samples.push({ t: now, x, y });
-  if (entry.samples.length > MAX_SAMPLES) entry.samples.splice(0, entry.samples.length - MAX_SAMPLES);
-  entry.person = { ...entry.person, x, y };
+function entryOf(person: LobbyPerson, now: number, t: number): Entry {
+  return {
+    person,
+    track: createTrack({ t, x: person.x, y: person.y, f: person.facing }),
+    bubble: bubbleOf(person, now),
+    emote: null,
+  };
 }
 
 /** Apply one server event in place. `now` is `Date.now()`; tests pass their own clock. */
 export function applyEvent(state: LobbyState, event: LobbyServerEvent, now: number): Change {
   switch (event.kind) {
-    case "snapshot":
+    case "snapshot": {
+      const t = heard(state, event.t, now);
       state.you = event.you;
       state.mutedUntil = event.muted_until;
-      state.people = new Map(event.people.map((person) => [person.sub, entryOf(person, now)]));
+      state.people = new Map(event.people.map((person) => [person.sub, entryOf(person, now, t)]));
+      const me = state.people.get(event.you)?.person;
+      if (me) {
+        const ack = event.ack ?? 0;
+        if (state.self && state.self.room.id === state.room.id) rejoin(state.self, me, ack);
+        else state.self = createPredictor(state.room, { x: me.x, y: me.y }, me.facing, ack);
+      }
       return "roster";
+    }
     case "join":
-      state.people.set(event.person.sub, entryOf(event.person, now));
+      state.people.set(event.person.sub, entryOf(event.person, now, heard(state, event.t, now)));
       return "roster";
     case "leave":
       return state.people.delete(event.sub) ? "roster" : "none";
     case "update": {
       const entry = state.people.get(event.person.sub);
       if (!entry) {
-        state.people.set(event.person.sub, entryOf(event.person, now));
+        state.people.set(event.person.sub, entryOf(event.person, now, state.timeline.renderT));
         return "roster";
       }
       const sat = event.person.seat !== null && event.person.seat !== entry.person.seat;
       // Position belongs to ticks and the bubble to chat events, except that sitting down puts a
       // person on the seat at once.
       entry.person = { ...event.person, x: entry.person.x, y: entry.person.y, bubble: entry.person.bubble };
-      if (sat) pushSample(entry, now, event.person.x, event.person.y);
+      if (sat) {
+        entry.person = { ...entry.person, x: event.person.x, y: event.person.y };
+        if (event.person.sub !== state.you)
+          resetTrack(entry.track, {
+            t: state.timeline.renderT,
+            x: event.person.x,
+            y: event.person.y,
+            f: event.person.facing,
+          });
+      }
       return "roster";
     }
     case "tick": {
+      const t = heard(state, event.t, now);
       let moved = false;
       for (const move of event.moves) {
         const entry = state.people.get(move.sub);
         if (!entry) continue;
-        pushSample(entry, now, move.x, move.y);
+        const facing = move.f ?? entry.person.facing;
+        entry.person = { ...entry.person, x: move.x, y: move.y, facing };
+        if (move.sub === state.you && state.self) {
+          if (move.s !== undefined) acknowledge(state.self, move, move.s, move.r ?? 0);
+        } else {
+          insertSample(entry.track, { t, x: move.x, y: move.y, f: facing }, state.timeline.renderT);
+        }
         moved = true;
       }
       return moved ? "motion" : "none";
@@ -117,15 +146,15 @@ export function applyEvent(state: LobbyState, event: LobbyServerEvent, now: numb
     }
     case "emote": {
       const entry = state.people.get(event.sub);
-      if (entry) entry.emote = { glyph: EMOTE_GLYPH[event.emote], until: now + EMOTE_MS };
+      if (entry) entry.emote = { glyph: EMOTE_GLYPH[event.emote], emote: event.emote, until: now + EMOTE_MS };
       return "motion";
     }
     case "interact": {
       const glyph = INTERACTION_GLYPH[event.action];
       const from = state.people.get(event.from);
       const to = state.people.get(event.to);
-      if (from) from.emote = { glyph, until: now + EMOTE_MS };
-      if (to) to.emote = { glyph, until: now + EMOTE_MS };
+      if (from) from.emote = { glyph, emote: null, until: now + EMOTE_MS };
+      if (to) to.emote = { glyph, emote: null, until: now + EMOTE_MS };
       return {
         interaction: { from: event.from, to: event.to, action: event.action, fromName: from?.person.name ?? "Someone" },
       };
@@ -135,109 +164,24 @@ export function applyEvent(state: LobbyState, event: LobbyServerEvent, now: numb
     case "muted":
       state.mutedUntil = event.until;
       return "muted";
+    case "door":
+      return "none";
   }
-}
-
-/** Where to draw someone at `now`: blended between the two samples around `now - INTERP_DELAY_MS`. */
-export function positionAt(state: LobbyState, sub: string, now: number): Point | null {
-  const entry = state.people.get(sub);
-  if (!entry) return null;
-  const { samples } = entry;
-  const first = samples[0]!;
-  const last = samples[samples.length - 1]!;
-  const target = now - INTERP_DELAY_MS;
-  if (target <= first.t) return { x: first.x, y: first.y };
-  if (target >= last.t) return { x: last.x, y: last.y };
-  for (let i = samples.length - 1; i > 0; i -= 1) {
-    const a = samples[i - 1]!;
-    const b = samples[i]!;
-    if (target >= a.t) {
-      const f = (target - a.t) / (b.t - a.t || 1);
-      return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f };
-    }
-  }
-  return { x: last.x, y: last.y };
-}
-
-/** True while someone's last samples are still moving, so their feet animate. */
-export function isWalking(entry: Entry, now: number): boolean {
-  const n = entry.samples.length;
-  if (n < 2) return false;
-  const a = entry.samples[n - 2]!;
-  const b = entry.samples[n - 1]!;
-  return now - b.t < 300 + INTERP_DELAY_MS && (a.x !== b.x || a.y !== b.y);
-}
-
-/** The newest position the server told us, for reconciling our own avatar. */
-export function latestPosition(state: LobbyState, sub: string): Point | null {
-  const entry = state.people.get(sub);
-  const last = entry?.samples[entry.samples.length - 1];
-  return last ? { x: last.x, y: last.y } : null;
 }
 
 export function bubbleAt(entry: Entry, now: number): string | null {
   return entry.bubble && entry.bubble.until > now ? entry.bubble.text : null;
 }
 
-export function emoteAt(entry: Entry, now: number): { glyph: string; age: number } | null {
+export function emoteAt(entry: Entry, now: number): { glyph: string; emote: LobbyEmote | null; age: number } | null {
   return entry.emote && entry.emote.until > now
-    ? { glyph: entry.emote.glyph, age: EMOTE_MS - (entry.emote.until - now) }
+    ? { glyph: entry.emote.glyph, emote: entry.emote.emote, age: EMOTE_MS - (entry.emote.until - now) }
     : null;
 }
 
 /** The people in the room as a stable list, sorted by name, for the presence list. */
 export function rosterOf(state: LobbyState): LobbyPerson[] {
   return [...state.people.values()].map((entry) => entry.person).sort((a, b) => a.name.localeCompare(b.name));
-}
-
-export const clampToRoom = ({ walk }: LobbyRoomDef, p: Point): Point => ({
-  x: Math.min(walk.maxX, Math.max(walk.minX, p.x)),
-  y: Math.min(walk.maxY, Math.max(walk.minY, p.y)),
-});
-
-export type Input = {
-  /** Direction from keys or the joystick, each -1 to 1. A joystick pushed halfway walks at half speed. */
-  dx: number;
-  dy: number;
-  /** A clicked spot to walk to; ignored while a direction is held. */
-  target: Point | null;
-};
-
-/** Advance our own avatar by `dtMs`. Returns the new position and the target still to reach. */
-export function stepLocal(
-  room: LobbyRoomDef,
-  pos: Point,
-  input: Input,
-  dtMs: number,
-): { pos: Point; target: Point | null } {
-  const reach = (LOCAL_SPEED * dtMs) / 1000;
-  const length = Math.hypot(input.dx, input.dy);
-  if (length > 0) {
-    const scale = reach / Math.max(1, length);
-    return { pos: clampToRoom(room, { x: pos.x + input.dx * scale, y: pos.y + input.dy * scale }), target: null };
-  }
-  if (!input.target) return { pos, target: null };
-  const goal = clampToRoom(room, input.target);
-  const distance = Math.hypot(goal.x - pos.x, goal.y - pos.y);
-  if (distance <= reach) return { pos: goal, target: null };
-  return {
-    pos: { x: pos.x + ((goal.x - pos.x) / distance) * reach, y: pos.y + ((goal.y - pos.y) / distance) * reach },
-    target: goal,
-  };
-}
-
-/** Which way a step from `a` to `b` faces: the longer axis wins. Null when there was no step. */
-export function facingOf(a: Point, b: Point): LobbyFacing | null {
-  const dx = b.x - a.x;
-  const dy = b.y - a.y;
-  if (Math.abs(dx) < 0.01 && Math.abs(dy) < 0.01) return null;
-  if (Math.abs(dx) >= Math.abs(dy)) return dx > 0 ? "right" : "left";
-  return dy > 0 ? "down" : "up";
-}
-
-/** Keep our prediction unless the server put us somewhere else (it corrected a move). */
-export function reconcile(local: Point, server: Point): Point {
-  return Math.hypot(local.x - server.x, local.y - server.y) > SNAP_DISTANCE ? { ...server } : local;
 }
 
 /** The seat whose spot is under `p`, generous enough for a fingertip. */
@@ -305,13 +249,20 @@ export const MAX_SCALE = 1.4;
 export const DESK_WIDTH = 560;
 
 /**
- * Which part of the room a `view` (CSS pixels) shows. The room covers the view (no empty bands),
- * never zoomed out below `MIN_SCALE`, and centred on `focus` when it does not fit. `x`/`y` is the
- * room point at the view's top-left corner.
+ * Which part of the room a `view` (CSS pixels) shows. The room covers the view above
+ * `insetBottom` (the action bar floats over the rest), never zoomed out below `MIN_SCALE`, and
+ * is centred on `focus` when it does not fit, so you are never hidden behind the bar. `x`/`y` is
+ * the room point at the view's top-left corner.
  */
-export function cameraFor(room: LobbyRoomDef, view: { width: number; height: number }, focus: Point | null): Camera {
+export function cameraFor(
+  room: LobbyRoomDef,
+  view: { width: number; height: number },
+  focus: Point | null,
+  insetBottom = 0,
+): Camera {
   const { width, height } = room.size;
-  const cover = Math.max(view.width / width, view.height / height);
+  const shown = Math.max(1, view.height - insetBottom);
+  const cover = Math.max(view.width / width, shown / height);
   // A wide stage keeps characters at full size and lets the camera roam the bigger rooms.
   const floor = view.width >= DESK_WIDTH ? 1 : MIN_SCALE;
   const scale = Math.min(MAX_SCALE, Math.max(cover, floor));
@@ -321,7 +272,7 @@ export function cameraFor(room: LobbyRoomDef, view: { width: number; height: num
     return Math.min(size - span, Math.max(0, centre - span / 2));
   };
   const f = focus ?? { x: width / 2, y: height / 2 };
-  return { scale, x: axis(view.width, width, f.x), y: axis(view.height, height, f.y) };
+  return { scale, x: axis(view.width, width, f.x), y: axis(shown, height, f.y) };
 }
 
 export const screenToRoom = (camera: Camera, px: number, py: number): Point => ({

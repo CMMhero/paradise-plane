@@ -1,20 +1,24 @@
 import { useEffect, useState, useSyncExternalStore, type RefObject } from "react";
 
-/** Below this stage width the panel is a sheet over the room; at or above it, a column beside it. */
+/** Below this stage width the panel is a sheet over the room; at or above it, a column at its side. */
 const SIDE_MIN_WIDTH = 900;
-const MIN_HEIGHT = 360;
-const BOTTOM_GAP = 16;
+/** Shorter than this the room is not worth showing; the page scrolls instead. */
+const MIN_HEIGHT = 160;
+const BOTTOM_GAP = 12;
+const SHORT_HEIGHT = 480;
 
 export type StageLayout = {
-  /** The panel sits beside the room (wide screens, and phones held sideways). */
+  /** The panel sits at the side of the room (wide screens, and phones held sideways). */
   side: boolean;
-  /** A touch screen: show the joystick and don't grab keyboard focus. */
+  /** A touch screen: show the joystick, hide key hints and don't grab keyboard focus. */
   coarse: boolean;
-  /** Stage height that fills the window below where the stage starts. */
+  /** Stage height that fills what is visible of its scroller below where the stage starts. */
   fillHeight: number;
+  /** Too short for a sheet over part of the room: panels take the whole stage above the bar. */
+  short: boolean;
 };
 
-/** Wide, or a phone on its side (short and wider than tall): the room keeps its height, so the panel goes beside it. */
+/** Wide, or a phone on its side (short and wider than tall): the room keeps its height, so the panel goes at the side. */
 export const sideBySide = (width: number, height: number) =>
   width >= SIDE_MIN_WIDTH || (height < 520 && width > height * 1.3 && width >= 600);
 
@@ -30,6 +34,31 @@ function useMedia(query: string): boolean {
   );
 }
 
+/** The nearest ancestor that scrolls (Space's content area), or null when the page itself scrolls. */
+function scrollerOf(element: HTMLElement): HTMLElement | null {
+  for (let node = element.parentElement; node && node !== document.body; node = node.parentElement) {
+    const { overflowY } = getComputedStyle(node);
+    if (overflowY === "auto" || overflowY === "scroll") return node;
+  }
+  return null;
+}
+
+/**
+ * Where the visible area ends, in viewport pixels: the bottom of the scroller the stage lives in
+ * (in Space, the content area above its bottom navigation bar), or of the visual viewport (the
+ * part of the window not covered by an on-screen keyboard or browser bars).
+ */
+export function visibleBottom(element: HTMLElement): number {
+  const viewport = window.visualViewport;
+  const windowBottom = viewport ? viewport.offsetTop + viewport.height : window.innerHeight;
+  const scroller = scrollerOf(element);
+  return scroller ? Math.min(windowBottom, scroller.getBoundingClientRect().bottom) : windowBottom;
+}
+
+/** The stage's height so all of it, its action bar included, fits on screen from `top` down. */
+export const fitHeight = (top: number, bottom: number) =>
+  Math.max(MIN_HEIGHT, Math.round(bottom - Math.max(0, top) - BOTTOM_GAP));
+
 export function useStageLayout(ref: RefObject<HTMLElement | null>): StageLayout {
   const coarse = useMedia("(pointer: coarse)");
   const [size, setSize] = useState({ width: 0, height: 0, fill: 560 });
@@ -40,23 +69,28 @@ export function useStageLayout(ref: RefObject<HTMLElement | null>): StageLayout 
     const measure = () => {
       const rect = element.getBoundingClientRect();
       const fixed = element.dataset.fullscreen !== undefined;
-      // The stage fills the window from where it starts down; full screen is the whole window.
-      const fill = Math.max(MIN_HEIGHT, Math.round(window.innerHeight - Math.max(0, rect.top) - BOTTOM_GAP));
       setSize((previous) => ({
         width: Math.round(rect.width),
         height: Math.round(fixed ? window.innerHeight : rect.height),
-        fill: fixed ? previous.fill : fill,
+        fill: fixed ? previous.fill : fitHeight(rect.top, visibleBottom(element)),
       }));
     };
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     window.addEventListener("resize", measure);
+    window.visualViewport?.addEventListener("resize", measure);
     measure();
     return () => {
       observer.disconnect();
       window.removeEventListener("resize", measure);
+      window.visualViewport?.removeEventListener("resize", measure);
     };
   }, [ref]);
 
-  return { side: size.width > 0 && sideBySide(size.width, size.height), coarse, fillHeight: size.fill };
+  return {
+    side: size.width > 0 && sideBySide(size.width, size.height),
+    coarse,
+    fillHeight: size.fill,
+    short: size.height > 0 && size.height < SHORT_HEIGHT,
+  };
 }

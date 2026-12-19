@@ -1,0 +1,140 @@
+import type { LobbyEmote } from "@plaza/contracts";
+import { Pencil, Search } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Button } from "../../components/ui/button";
+import { cn } from "../../lib/utils";
+import { EMOTE_GROUPS, emoteInfo, searchEmotes, setFavourite, type EmoteGroup } from "./emotes";
+
+type Tab = "favourites" | EmoteGroup;
+
+type Props = {
+  favourites: readonly LobbyEmote[];
+  disabled: boolean;
+  /** A keyboard is at hand: show the search box and the number keys. */
+  keyboard: boolean;
+  onPlay: (emote: LobbyEmote) => void;
+  onFavourites: (next: LobbyEmote[]) => void;
+  onClose: () => void;
+};
+
+/**
+ * Every emote, in tabs by group with your nine favourites first (keys 1 to 9). "Edit keys"
+ * picks a slot, then an emote to put on it. Searchable when there is a keyboard.
+ */
+export function EmotePicker({ favourites, disabled, keyboard, onPlay, onFavourites, onClose }: Props) {
+  const [tab, setTab] = useState<Tab>("favourites");
+  const [query, setQuery] = useState("");
+  const [editing, setEditing] = useState<number | null>(null);
+  const search = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (keyboard) search.current?.focus({ preventScroll: true });
+  }, [keyboard]);
+
+  const shown = query.trim()
+    ? searchEmotes(query)
+    : tab === "favourites"
+      ? favourites.map(emoteInfo)
+      : searchEmotes("").filter((emote) => emote.group === tab);
+
+  const pick = (emote: LobbyEmote) => {
+    if (editing !== null) {
+      onFavourites(setFavourite(favourites, editing, emote));
+      setEditing(null);
+      setTab("favourites");
+      return;
+    }
+    onPlay(emote);
+  };
+
+  return (
+    <div
+      role="dialog"
+      aria-label="Emote picker"
+      className="flex w-[min(22rem,calc(100vw-1.5rem))] flex-col gap-2 rounded-2xl bg-surface-1 p-2 shadow-overlay-200"
+      onKeyDown={(event) => {
+        if (event.key !== "Escape") return;
+        event.preventDefault();
+        event.stopPropagation();
+        onClose();
+      }}
+    >
+      {keyboard && (
+        <label className="flex h-10 items-center gap-2 rounded-lg bg-layer-1 px-3">
+          <Search className="size-4 text-tertiary" aria-hidden />
+          <span className="sr-only">Search emotes</span>
+          <input
+            ref={search}
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Search emotes"
+            className="h-full min-w-0 flex-1 bg-transparent text-14 outline-none"
+          />
+        </label>
+      )}
+      {!query.trim() && (
+        <div role="tablist" aria-label="Emote groups" className="flex gap-1 overflow-x-auto">
+          {(["favourites", ...EMOTE_GROUPS.map((group) => group.id)] as Tab[]).map((id) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={tab === id}
+              onClick={() => setTab(id)}
+              className={cn(
+                "h-9 shrink-0 rounded-full px-3 text-12 font-medium focus-visible:ring-3 focus-visible:ring-accent-strong/50 focus-visible:outline-none",
+                tab === id ? "bg-accent-primary text-on-color" : "bg-layer-1 text-secondary hover:bg-layer-2",
+              )}
+            >
+              {id === "favourites" ? "★ Keys" : EMOTE_GROUPS.find((group) => group.id === id)!.label}
+            </button>
+          ))}
+        </div>
+      )}
+      {editing !== null && (
+        <p className="px-1 text-12 text-secondary" role="status">
+          Pick an emote for key {editing + 1}.
+        </p>
+      )}
+      <ul className="grid grid-cols-5 gap-1" aria-label="Emotes">
+        {shown.map((emote, index) => {
+          const slot = favourites.indexOf(emote.id);
+          return (
+            <li key={emote.id}>
+              <Button
+                variant={tab === "favourites" && editing === index ? "secondary" : "ghost"}
+                className="relative h-12 w-full flex-col gap-0 rounded-xl p-0 text-24"
+                disabled={disabled && editing === null}
+                aria-label={slot >= 0 && keyboard ? `${emote.label} (${slot + 1})` : emote.label}
+                title={slot >= 0 && keyboard ? `${emote.label} (${slot + 1})` : emote.label}
+                onClick={() =>
+                  tab === "favourites" && editing !== null && !query.trim() ? setEditing(index) : pick(emote.id)
+                }
+              >
+                <span aria-hidden>{emote.glyph}</span>
+                {keyboard && slot >= 0 && (
+                  <span aria-hidden className="absolute top-0.5 right-1 text-[10px] leading-none text-tertiary">
+                    {slot + 1}
+                  </span>
+                )}
+              </Button>
+            </li>
+          );
+        })}
+      </ul>
+      {shown.length === 0 && <p className="px-1 py-2 text-12 text-secondary">No emote matches.</p>}
+      {tab === "favourites" && !query.trim() && (
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-9 self-start"
+          aria-pressed={editing !== null}
+          onClick={() => setEditing(editing === null ? 0 : null)}
+        >
+          <Pencil aria-hidden />
+          {editing === null ? "Edit keys" : "Done"}
+        </Button>
+      )}
+    </div>
+  );
+}

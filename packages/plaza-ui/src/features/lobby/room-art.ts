@@ -18,6 +18,7 @@ type Palette = {
 };
 
 const PALETTES: Record<LobbyRoomId, Palette> = {
+  hallway: { floorA: "#e9dcc4", floorB: "#d9c8a9", wall: "#8f7a9e", wallTrim: "#6c5a7b", window: "#d8ecf7" },
   lounge: { floorA: "#c99a68", floorB: "#bb8a5a", wall: "#6d8fb5", wallTrim: "#4d6d93", window: "#bfe3f5" },
   library: { floorA: "#7d8f70", floorB: "#738566", wall: "#5b3f2c", wallTrim: "#432c1e", window: "#f4e4b8" },
   cafe: { floorA: "#eadfcc", floorB: "#d6c5aa", wall: "#e07a5f", wallTrim: "#b85c45", window: "#fff1c9" },
@@ -26,6 +27,11 @@ const PALETTES: Record<LobbyRoomId, Palette> = {
 const SHADOW = "rgba(0,0,0,0.16)";
 /** Stretches of wall (x from, x to) taken by the fireplace or the menu board, where no window goes. */
 const WALL_FEATURES: Record<LobbyRoomId, [number, number][]> = {
+  hallway: [
+    [200, 400],
+    [572, 772],
+    [944, 1144],
+  ],
   lounge: [[590, 770]],
   library: [],
   cafe: [[560, 720]],
@@ -79,6 +85,26 @@ function seatFurniture(p: Paint, seat: Seat, room: LobbyRoomId) {
 }
 
 const decor: Record<LobbyRoomId, (p: Paint, room: LobbyRoomDef, palette: Palette) => void> = {
+  hallway(p) {
+    // A long runner from the entrance to the doors, a notice board, benches' rug and plants.
+    p(560, 150, 224, 400, "#a14b45");
+    p(568, 150, 208, 400, "#b85c50");
+    for (let y = 170; y < 550; y += 40) p(660, y, 24, 8, "#e8c07a");
+    p(120, 430, 150, 90, "#6c8f7a");
+    p(1104, 430, 150, 90, "#6c8f7a");
+    p(470, 36, 64, 44, "#8a5a2b");
+    p(474, 40, 56, 36, "#e9dcc4");
+    p(480, 46, 18, 12, "#f2d06b");
+    p(504, 50, 20, 14, "#9fd3e8");
+    p(810, 36, 64, 44, "#8a5a2b");
+    p(814, 40, 56, 36, "#e9dcc4");
+    p(822, 46, 20, 14, "#f4a4a4");
+    p(848, 52, 16, 12, "#b8e0a0");
+    plant(p, 60, 150);
+    plant(p, 1284, 150);
+    plant(p, 60, 540);
+    plant(p, 1284, 540);
+  },
   lounge(p) {
     // The rug and coffee table, the fireplace, the arcade, the board-game table, bean bags, plants.
     p(120, 194, 290, 260, "#c8665c");
@@ -199,7 +225,7 @@ export function paintRoom(room: LobbyRoomDef): HTMLCanvasElement {
   p(0, 0, width, wallBottom, palette.wall);
   p(0, wallBottom - 8, width, 8, palette.wallTrim);
   p(0, wallBottom, width, 6, SHADOW);
-  if (room.id !== "library")
+  if (room.id !== "library" && room.id !== "hallway")
     for (let x = 80; x < width - 80; x += 200) {
       if (WALL_FEATURES[room.id].some(([from, to]) => x + 72 > from && x < to)) continue;
       p(x, 12, 72, 34, palette.wallTrim);
@@ -209,8 +235,20 @@ export function paintRoom(room: LobbyRoomDef): HTMLCanvasElement {
   // Side walls.
   p(0, wallBottom, 12, height, palette.wallTrim);
   p(width - 12, wallBottom, 12, height, palette.wallTrim);
-  // The door mat by the spawn area.
-  p(room.spawn.x - 10, height - 14, room.spawn.w + 20, 14, "#8a5a2b");
+  // Doors: an opening in the top wall with a frame and a mat, or a doorway in the bottom wall.
+  for (const door of room.doors) {
+    if (door.y <= room.walk.minY) {
+      p(door.x - 8, wallBottom - 92, door.w + 16, 92, palette.wallTrim);
+      p(door.x, wallBottom - 84, door.w, 84, "#2b2230");
+      p(door.x + 6, wallBottom - 78, door.w - 12, 78, "#3b3042");
+      p(door.x + door.w / 2 - 2, wallBottom - 78, 4, 78, "#2b2230");
+      p(door.x, wallBottom, door.w, 12, "#8a5a2b");
+    } else {
+      p(door.x - 10, height - 14, door.w + 20, 14, "#3b3042");
+      p(door.x, height - 26, door.w, 12, "#8a5a2b");
+    }
+  }
+  if (room.doors.length === 0) p(room.spawn.x - 10, height - 14, room.spawn.w + 20, 14, "#8a5a2b");
 
   decor[room.id](p, room, palette);
   for (const seat of room.seats) seatFurniture(p, seat, room.id);
