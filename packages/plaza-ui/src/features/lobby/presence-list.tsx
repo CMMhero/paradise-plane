@@ -1,7 +1,7 @@
 import { LOBBY_ROOMS, type LobbyOnline, type LobbyRoomId } from "@plaza/contracts";
-import { MessageSquare } from "lucide-react";
 import { Button } from "../../components/ui/button";
 import { AvatarSwatch } from "./avatar-swatch";
+import { useLobbyMessaging } from "./lobby-messaging";
 import { ModerateMenu } from "./moderation";
 
 function statusOf(person: LobbyOnline): string {
@@ -18,19 +18,18 @@ type Props = {
   division: string | null;
   canModerate: boolean;
   onGo: (room: LobbyRoomId) => void;
-  /** Opens a direct message with that person. Left out when the host's Chat is off. */
-  onMessagePerson?: (sub: string) => void;
 };
 
 /**
  * Who is online in every room, from the directory. Your room first, then the others, each with a
  * button to go there. Admins get a moderation menu on every row but their own.
  */
-export function PresenceList({ online, you, room, division, canModerate, onGo, onMessagePerson }: Props) {
+export function PresenceList({ online, you, room, division, canModerate, onGo }: Props) {
   const rank = (person: LobbyOnline) =>
     (person.room === room ? 0 : 2) + (division && person.badge?.code === division ? 0 : 1);
   const people = [...online].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
   const here = online.filter((person) => person.room === room).length;
+  const { onMessagePerson } = useLobbyMessaging();
 
   return (
     <section aria-labelledby="presence-heading" className="flex flex-col gap-3">
@@ -73,13 +72,12 @@ export function PresenceList({ online, you, room, division, canModerate, onGo, o
                 )}
                 {onMessagePerson && person.sub !== you && (
                   <Button
-                    variant="ghost"
-                    size="icon"
-                    className="size-10"
+                    variant="outline"
+                    size="sm"
                     aria-label={`Message ${person.name}`}
                     onClick={() => onMessagePerson(person.sub)}
                   >
-                    <MessageSquare aria-hidden />
+                    Message
                   </Button>
                 )}
                 {canModerate && person.sub !== you && <ModerateMenu person={person} />}

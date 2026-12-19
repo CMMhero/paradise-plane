@@ -79,7 +79,7 @@ export function ChatBox({
         role="log"
         aria-live="polite"
         aria-label="Chat"
-        className="flex min-h-24 flex-1 flex-col gap-1.5 overflow-y-auto rounded-lg bg-layer-1 p-3 text-14"
+        className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto rounded-lg bg-layer-1 p-3 text-14"
       >
         {shown.length === 0 && <li className="m-auto text-secondary">No messages yet. Say hi.</li>}
         {shown.map((line) => (

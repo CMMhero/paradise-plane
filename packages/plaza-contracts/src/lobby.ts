@@ -1,21 +1,21 @@
 import { z } from "zod";
+import { LobbyInput, MAX_INPUTS_PER_MESSAGE } from "./lobby-motion.ts";
 
 /**
  * The lobby (module M7): small shared rooms on the realtime hub. Each room is its own channel
  * `lobby:<room>`; the bare `lobby` channel is the directory (room counts and who is online).
- * Everyone is a little character. The server owns positions and seats: it checks each move against
- * the room's walkable area and the top speed, gives each seat to the first claim, and sends
- * positions about ten times a second. Chat is never stored.
+ * Everyone is a little character. The server owns positions and seats: browsers send what the person
+ * pressed (`input`), the server walks them with the same `stepMotion` the browser predicts with,
+ * gives each seat to the first claim, and sends positions `TICK_HZ` times a second. Rooms are joined
+ * by walking through a door from the Hallway, or by the room picker. Chat is never stored.
  */
 
 /** The directory channel. Rooms are `lobby:<room>`; see `roomChannel`. */
 export const LOBBY_CHANNEL = "lobby";
 /** Radius of a character, and the margin it keeps from the walls. */
 export const AVATAR_RADIUS = 18;
-/** Top walking speed in lobby units per second. Clients walk a little slower so they never trip it. */
-export const MAX_SPEED = 260;
-/** How often the server sends positions. */
-export const TICK_HZ = 10;
+/** How often the server walks everyone and sends the positions that changed. */
+export const TICK_HZ = 15;
 /** No move, chat or emote for this long marks a person idle. */
 export const IDLE_AFTER_MS = 5 * 60_000;
 export const CHAT_MAX = 140;
@@ -145,23 +145,52 @@ export const DEFAULT_AVATAR: LobbyAvatar = {
 export const LobbyFacing = z.enum(["up", "down", "left", "right"]);
 export type LobbyFacing = z.infer<typeof LobbyFacing>;
 
-export const LobbyEmote = z.enum(["wave", "clap", "coffee", "fire", "heart", "laugh"]);
-export type LobbyEmote = z.infer<typeof LobbyEmote>;
-export const EMOTE_GLYPH: Record<LobbyEmote, string> = {
+/**
+ * Every emote and its glyph. The first six are the original set; ids are only ever added, so an
+ * older browser's emote stays valid. Labels, groups and animations live in the UI.
+ */
+export const EMOTE_GLYPH = {
   wave: "👋",
   clap: "👏",
   coffee: "☕",
   fire: "🔥",
   heart: "❤️",
   laugh: "😂",
-};
+  "thumbs-up": "👍",
+  party: "🎉",
+  ok: "👌",
+  thinking: "🤔",
+  shrug: "🤷",
+  surprised: "😮",
+  cry: "😢",
+  angry: "😠",
+  sleepy: "😴",
+  "high-five": "🙌",
+  bow: "🙇",
+  salute: "🫡",
+  cheer: "🥳",
+  dance: "💃",
+  thanks: "🙏",
+  focus: "🎯",
+  idea: "💡",
+  break: "🧋",
+  lunch: "🍜",
+  done: "✅",
+  brb: "⏳",
+  music: "🎵",
+  sparkle: "✨",
+  rocket: "🚀",
+  ghost: "👻",
+} as const;
+export type LobbyEmote = keyof typeof EMOTE_GLYPH;
+export const LobbyEmote = z.enum(Object.keys(EMOTE_GLYPH) as [LobbyEmote, ...LobbyEmote[]]);
 
 /** Something one person does to another nearby. */
 export const LobbyInteraction = z.enum(["wave", "high-five", "pat"]);
 export type LobbyInteraction = z.infer<typeof LobbyInteraction>;
 export const INTERACTION_GLYPH: Record<LobbyInteraction, string> = { wave: "👋", "high-five": "🙌", pat: "🫶" };
 
-export const LOBBY_ROOM_IDS = ["lounge", "library", "cafe"] as const;
+export const LOBBY_ROOM_IDS = ["hallway", "lounge", "library", "cafe"] as const;
 export const LobbyRoomId = z.enum(LOBBY_ROOM_IDS);
 export type LobbyRoomId = z.infer<typeof LobbyRoomId>;
 
@@ -183,6 +212,21 @@ export type RoomArea = {
   link: { path: string; label: string } | null;
 };
 
+/**
+ * A door: walking into its floor area (`x`, `y`, `w`, `h`, at a wall) takes you to room `to`. You
+ * come out at the door of `to` that leads back here, standing on its `arrive` spot.
+ */
+export type RoomDoor = {
+  id: string;
+  to: LobbyRoomId;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  arrive: { x: number; y: number };
+  facing: LobbyFacing;
+};
+
 export type LobbyRoomDef = {
   id: LobbyRoomId;
   name: string;
@@ -198,13 +242,35 @@ export type LobbyRoomDef = {
   size: { width: number; height: number };
   /** Where a character's centre may go. Walls and the top shelf row are outside it. */
   walk: { minX: number; minY: number; maxX: number; maxY: number };
-  /** Where people appear, by the door. */
+  /** Where people appear when they come by the room picker or for the first time. */
   spawn: { x: number; y: number; w: number; h: number };
+  doors: readonly RoomDoor[];
   seats: readonly Seat[];
   areas: readonly RoomArea[];
   /** The room runs the shared pomodoro clock (`pomodoroAt`). */
   pomodoro: boolean;
 };
+
+/** A room's door back to the Hallway: the strip of floor at the bottom wall above the door mat. */
+const hallwayDoor = (spawn: { x: number; w: number }, maxY: number): RoomDoor => ({
+  id: "hallway",
+  to: "hallway",
+  x: spawn.x,
+  y: maxY - DOOR_DEPTH,
+  w: spawn.w,
+  h: DOOR_DEPTH,
+  arrive: { x: spawn.x + spawn.w / 2, y: maxY - DOOR_DEPTH - 44 },
+  facing: "up",
+});
+/** How deep a door's floor area is. */
+export const DOOR_DEPTH = 18;
+/** The Hallway's doors sit in its top wall, one per room, this far apart. */
+const HALL_DOORS: readonly { to: LobbyRoomId; x: number }[] = [
+  { to: "library", x: 300 },
+  { to: "lounge", x: 672 },
+  { to: "cafe", x: 1044 },
+];
+const HALL_TOP = 124;
 
 const seatRow = (prefix: string, kind: SeatKind, facing: Seat["facing"], y: number, xs: number[]): Seat[] =>
   xs.map((x, i) => ({ id: `${prefix}${i + 1}`, x, y, kind, facing }));
@@ -215,6 +281,33 @@ const seatRow = (prefix: string, kind: SeatKind, facing: Seat["facing"], y: numb
  */
 export const LOBBY_ROOMS: readonly LobbyRoomDef[] = [
   {
+    id: "hallway",
+    name: "Hallway",
+    emoji: "🚪",
+    blurb: "Where everyone arrives. Walk through a door to enter a room.",
+    capacity: 64,
+    layout: 1,
+    size: { width: 1344, height: 576 },
+    walk: { minX: 34, minY: HALL_TOP, maxX: 1310, maxY: 550 },
+    spawn: { x: 592, y: 470, w: 160, h: 50 },
+    doors: HALL_DOORS.map(({ to, x }) => ({
+      id: to,
+      to,
+      x: x - 56,
+      y: HALL_TOP,
+      w: 112,
+      h: DOOR_DEPTH,
+      arrive: { x, y: HALL_TOP + DOOR_DEPTH + 44 },
+      facing: "down",
+    })),
+    seats: [
+      ...seatRow("bench-w", "sofa", "up", 470, [150, 210]),
+      ...seatRow("bench-e", "sofa", "up", 470, [1134, 1194]),
+    ],
+    areas: [],
+    pomodoro: false,
+  },
+  {
     id: "lounge",
     name: "Lounge",
     emoji: "🛋️",
@@ -223,7 +316,8 @@ export const LOBBY_ROOMS: readonly LobbyRoomDef[] = [
     layout: 2,
     size: { width: 1280, height: 832 },
     walk: { minX: 34, minY: 92, maxX: 1246, maxY: 806 },
-    spawn: { x: 560, y: 736, w: 160, h: 50 },
+    spawn: { x: 560, y: 736, w: 160, h: 40 },
+    doors: [hallwayDoor({ x: 560, w: 160 }, 806)],
     seats: [
       ...seatRow("sofa-top-", "sofa", "down", 220, [244, 300, 356]),
       ...seatRow("sofa-bottom-", "sofa", "up", 428, [244, 300, 356]),
@@ -262,7 +356,8 @@ export const LOBBY_ROOMS: readonly LobbyRoomDef[] = [
     layout: 2,
     size: { width: 1120, height: 768 },
     walk: { minX: 34, minY: 124, maxX: 1086, maxY: 742 },
-    spawn: { x: 460, y: 684, w: 200, h: 40 },
+    spawn: { x: 460, y: 680, w: 200, h: 36 },
+    doors: [hallwayDoor({ x: 460, w: 200 }, 742)],
     seats: [
       ...seatRow("desk-a", "desk", "up", 212, [104, 200, 296, 392, 488]),
       ...seatRow("desk-b", "desk", "up", 332, [104, 200, 296, 392, 488]),
@@ -300,7 +395,8 @@ export const LOBBY_ROOMS: readonly LobbyRoomDef[] = [
     layout: 2,
     size: { width: 1024, height: 720 },
     walk: { minX: 34, minY: 92, maxX: 990, maxY: 694 },
-    spawn: { x: 420, y: 636, w: 180, h: 40 },
+    spawn: { x: 420, y: 632, w: 180, h: 36 },
+    doors: [hallwayDoor({ x: 420, w: 180 }, 694)],
     seats: [
       ...seatRow("stool-", "stool", "up", 172, [80, 144, 208, 272, 336, 400]),
       ...[180, 300, 420].flatMap((y, row): Seat[] =>
@@ -343,6 +439,23 @@ export const roomById = (id: LobbyRoomId): LobbyRoomDef => LOBBY_ROOMS.find((roo
 export function seatOf(room: LobbyRoomDef, id: string | null): Seat | null {
   return id === null ? null : (room.seats.find((seat) => seat.id === id) ?? null);
 }
+
+/** The door whose floor area holds `p`, grown by `margin` on every side. */
+export function doorAt(room: LobbyRoomDef, p: { x: number; y: number }, margin = 0): RoomDoor | null {
+  return (
+    room.doors.find(
+      (door) =>
+        p.x >= door.x - margin &&
+        p.x <= door.x + door.w + margin &&
+        p.y >= door.y - margin &&
+        p.y <= door.y + door.h + margin,
+    ) ?? null
+  );
+}
+
+/** The door of `room` that leads to `from`: where someone coming from `from` steps in. */
+export const doorFrom = (room: LobbyRoomDef, from: LobbyRoomId): RoomDoor | null =>
+  room.doors.find((door) => door.to === from) ?? null;
 
 export function areaAt(room: LobbyRoomDef, x: number, y: number): RoomArea | null {
   return room.areas.find((area) => x >= area.x && x <= area.x + area.w && y >= area.y && y <= area.y + area.h) ?? null;
@@ -393,7 +506,12 @@ export type LobbyPerson = z.infer<typeof LobbyPerson>;
 
 /** What a browser publishes on `lobby`. */
 export const LobbyClientEvent = z.discriminatedUnion("kind", [
+  /** What the person pressed, oldest first (see `LobbyInput`). Inputs the server already has are skipped. */
+  z.object({ kind: z.literal("input"), inputs: z.array(LobbyInput).min(1).max(MAX_INPUTS_PER_MESSAGE) }),
+  /** A walk to a point, from browsers before `input`. Walked like an `input` toward it. */
   z.object({ kind: z.literal("move"), x: coord, y: coord }),
+  /** Go through a door of this room. The server checks you stand at it and the room behind has space. */
+  z.object({ kind: z.literal("door"), door: z.string().min(1).max(40) }),
   z.object({
     kind: z.literal("chat"),
     // Code units are capped too, so a line of stacked combining marks can't pass as short.
@@ -412,7 +530,19 @@ export const LobbyClientEvent = z.discriminatedUnion("kind", [
 ]);
 export type LobbyClientEvent = z.infer<typeof LobbyClientEvent>;
 
-export const LobbyMove = z.object({ sub: z.string(), x: coord, y: coord });
+/**
+ * One person's position at a tick. `f` is where they face. For the person themself, `s` is the last
+ * input the server finished and `r` how many milliseconds of the next one it has walked already:
+ * the position is "everything up to `s`, plus `r` ms of `s + 1`".
+ */
+export const LobbyMove = z.object({
+  sub: z.string(),
+  x: coord,
+  y: coord,
+  f: LobbyFacing.optional(),
+  s: z.int().nonnegative().optional(),
+  r: z.number().nonnegative().optional(),
+});
 export type LobbyMove = z.infer<typeof LobbyMove>;
 
 /** What the server sends on `lobby`. */
@@ -423,13 +553,25 @@ export const LobbyServerEvent = z.discriminatedUnion("kind", [
     you: z.string(),
     people: z.array(LobbyPerson),
     muted_until: z.iso.datetime().nullable(),
+    /** Server clock, ms since the epoch. */
+    t: z.number().optional(),
+    /** Your last input this server already walked before you rejoined; resend only later ones. */
+    ack: z.int().nonnegative().optional(),
   }),
-  z.object({ kind: z.literal("join"), person: LobbyPerson }),
+  z.object({ kind: z.literal("join"), person: LobbyPerson, t: z.number().optional() }),
   z.object({ kind: z.literal("leave"), sub: z.string() }),
   /** Anything but position changed: avatar, seat, idle, focus. */
   z.object({ kind: z.literal("update"), person: LobbyPerson }),
-  /** Positions that changed since the last tick. */
-  z.object({ kind: z.literal("tick"), moves: z.array(LobbyMove) }),
+  /** Positions that changed since the last tick, as of server time `t` (ms since the epoch). */
+  z.object({ kind: z.literal("tick"), moves: z.array(LobbyMove), t: z.number().optional() }),
+  /** Sent to you only: your `door` request. Open: unsubscribe and join `room`, you come out at its door. */
+  z.object({
+    kind: z.literal("door"),
+    door: z.string(),
+    room: LobbyRoomId,
+    open: z.boolean(),
+    reason: z.enum(["full", "far"]).nullable(),
+  }),
   z.object({
     kind: z.literal("chat"),
     id: z.string(),
