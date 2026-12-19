@@ -769,3 +769,19 @@ holidays, so Plaza keeps its own list.
 - **Deploy order.** Plaza first (migrations `0014_radio_rooms` and `0015_board_layout`, `features`
   claim), then Space. Radio worker env: `RADIO_MAX_LIVE_ROOMS` (default 3),
   `RADIO_ROOM_IDLE_MINUTES` (default 10).
+
+### One home, themed Display, lobby v2 (2.28.0)
+
+- **Deploy order.** Plaza first (`54ab886`, migrations `0016_profile_look` and
+  `0017_lobby_v2`), then Space. Optional Plaza env: `PROFILE_AVATAR_ORIGINS`
+  (extra hosts allowed for public profile photos) and `LOBBY_PHOTO_ORIGINS`
+  (the same for the lobby face).
+- **Home.** `apps/web/core/components/home/root.tsx` renders `PlazaHomeBoard`
+  with Space's own widgets as `hostWidgets` (ids `host:<key>`, sizes in Plaza's
+  `packages/contracts/src/widgets.ts`). Without Plaza, the old widget list shows.
+- **Features claim.** `notes` is gone from the key list; a stored
+  `PLAZA_FEATURE_NOTES` row and an old claim naming it are ignored.
+- **Top bar.** `LobbyPresence` sits beside `RadioNavButton`; the screensaver
+  overlay mounts once in the workspace layout (`paradise.screensaver` in
+  localStorage, off by default).
+- **Plaza copy.** `packages/plaza-ui/PLAZA_REF` is `54ab886`.
