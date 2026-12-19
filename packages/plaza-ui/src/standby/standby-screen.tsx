@@ -1,6 +1,6 @@
 import { AUTO_OFF, type PairingStarted, type StandbyBoard, type StandbyFeed } from "@plaza/contracts";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Maximize, Pencil, Play, X } from "lucide-react";
+import { Maximize, Minimize, Pencil, Play, X } from "lucide-react";
 import { useEffect, useReducer, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { encode } from "uqr";
@@ -22,8 +22,9 @@ import {
 } from "./api";
 import { Board } from "./board";
 import { BoardEditor } from "./board-editor";
-import { useBattery, useNow, useOrientation, useReducedMotion, useWakeLock } from "./hooks";
+import { useBattery, useFullscreen, useNow, useOrientation, useReducedMotion, useWakeLock } from "./hooks";
 import { asOfText, burnInOffset, isControlTarget, isNight, isTypingTarget, modeReducer, type EnterReason } from "./lib";
+import { StandbyShell } from "./standby-shell";
 import "./standby.css";
 import { usePlazaLocation } from "../plaza-context";
 
@@ -118,7 +119,7 @@ function PairingView({ onPaired }: { onPaired: (credentials: DeviceCredentials) 
   const secondsLeft = pairing ? Math.max(0, Math.round((Date.parse(pairing.expires_at) - now.getTime()) / 1000)) : 0;
 
   return (
-    <div className="sb-root grid min-h-dvh place-items-center p-6">
+    <div className="sb-root grid min-h-full place-items-center p-6">
       <div className="flex w-full max-w-4xl flex-col items-center gap-8 md:flex-row md:items-center">
         <div className="size-64 shrink-0 overflow-hidden rounded-2xl bg-white p-2">
           {pairing ? <Qr text={link} /> : <div className="grid size-full place-items-center text-black">…</div>}
@@ -189,6 +190,7 @@ function Display({ source, from, start, onSignedOut }: DisplayProps) {
   const orientation = useOrientation();
   const battery = useBattery();
   const reduceMotion = useReducedMotion();
+  const fullscreen = useFullscreen();
   const [state, dispatch] = useReducer(modeReducer, {
     mode: start ? { kind: "active", reason: start } : { kind: "watching" },
     charging: null,
@@ -281,7 +283,7 @@ function Display({ source, from, start, onSignedOut }: DisplayProps) {
   const data = feed.data;
   if (!data) {
     return (
-      <div className="sb-root grid min-h-dvh place-items-center">
+      <div className="sb-root grid min-h-full place-items-center">
         <p style={{ color: "var(--s-fg2)" }}>{feed.isError ? "Can't reach Plaza. Retrying…" : "Connecting…"}</p>
       </div>
     );
@@ -289,7 +291,7 @@ function Display({ source, from, start, onSignedOut }: DisplayProps) {
 
   if (editing) {
     return (
-      <div className="min-h-dvh bg-surface-1 p-4 text-primary">
+      <div className="min-h-full bg-surface-1 p-4 text-primary">
         <BoardEditor
           initial={data.board}
           kind={data.screen.kind}
@@ -318,7 +320,7 @@ function Display({ source, from, start, onSignedOut }: DisplayProps) {
       auto.idle_minutes !== null && `after ${auto.idle_minutes} idle minutes`,
     ].filter(Boolean);
     return (
-      <div className="sb-root grid min-h-dvh place-items-center p-6">
+      <div className="sb-root grid min-h-full place-items-center p-6">
         <div className="flex max-w-md flex-col items-center gap-5 text-center">
           <p className="sb-lbl" style={{ fontSize: 12 }}>
             {data.screen.name}
@@ -360,6 +362,11 @@ function Display({ source, from, start, onSignedOut }: DisplayProps) {
     <div className="sb-chrome">
       {offline && <span className="offline">Offline · as of {asOfText(data.generated_at, now)}</span>}
       {battery?.charging && <span className="charging">⚡ {Math.round(battery.level * 100)}%</span>}
+      {fullscreen.supported && (
+        <button type="button" className="sb-exit" onClick={fullscreen.toggle}>
+          {fullscreen.active ? "Leave full screen" : "Full screen"}
+        </button>
+      )}
       <button type="button" className="sb-exit" onClick={exit}>
         Exit{from ? "" : " · Esc"}
       </button>
@@ -373,10 +380,9 @@ function Display({ source, from, start, onSignedOut }: DisplayProps) {
 
   return (
     <div
-      className="h-dvh w-dvw select-none"
+      className="size-full select-none"
       onPointerDown={(event) => {
         if (isControlTarget(event.target)) return;
-        if (from) return exit();
         cancelPress();
         pressTimer.current = setTimeout(() => {
           pressTimer.current = null;
@@ -399,18 +405,28 @@ function Display({ source, from, start, onSignedOut }: DisplayProps) {
         chrome={chrome}
       />
       {toolbar && (
-        <div className="fixed bottom-4 left-1/2 flex -translate-x-1/2 gap-2 rounded-full bg-black/80 p-2">
-          <Button variant="secondary" size="sm" onClick={enterFullscreen}>
-            <Maximize /> Fullscreen
-          </Button>
-          {data.can_edit && (
-            <Button variant="secondary" size="sm" onClick={() => setEditing(true)}>
-              <Pencil /> Edit
+        <div className="sb-toolbar fixed bottom-4 left-1/2 flex -translate-x-1/2 flex-col items-center gap-2">
+          <div className="flex gap-2 rounded-full bg-black/80 p-2">
+            {fullscreen.supported && (
+              <Button variant="secondary" size="sm" onClick={fullscreen.toggle}>
+                {fullscreen.active ? <Minimize /> : <Maximize />}{" "}
+                {fullscreen.active ? "Leave full screen" : "Full screen"}
+              </Button>
+            )}
+            {data.can_edit && (
+              <Button variant="secondary" size="sm" onClick={() => setEditing(true)}>
+                <Pencil /> Edit
+              </Button>
+            )}
+            <Button variant="secondary" size="sm" onClick={exit}>
+              <X /> Exit
             </Button>
+          </div>
+          {!fullscreen.supported && (
+            <p className="rounded-full bg-black/80 px-3 py-1 text-12" style={{ color: "var(--s-fg2)" }}>
+              This browser can't go full screen. On iPhone, use Share, then Add to Home Screen.
+            </p>
           )}
-          <Button variant="secondary" size="sm" onClick={exit}>
-            <X /> Exit
-          </Button>
         </div>
       )}
     </div>
@@ -429,7 +445,7 @@ function safeFrom(value: string | null): string | null {
  * device's board. Otherwise a signed-in person sees their own board over the session, with no
  * pairing. Anyone else, or `?pair=1`, gets the pairing code.
  */
-export function StandbyScreen() {
+function StandbyContent() {
   useStandbyManifest();
   const [params, setParams] = useSearchParams();
   const from = safeFrom(params.get("from"));
@@ -458,7 +474,7 @@ export function StandbyScreen() {
 
   if (replacing) {
     return (
-      <div className="sb-root grid min-h-dvh place-items-center">
+      <div className="sb-root grid min-h-full place-items-center">
         <p style={{ color: "var(--s-fg2)" }}>Unpairing the previous board…</p>
       </div>
     );
@@ -488,7 +504,7 @@ export function StandbyScreen() {
   }
   if (!pairing && me.isLoading) {
     return (
-      <div className="sb-root grid min-h-dvh place-items-center">
+      <div className="sb-root grid min-h-full place-items-center">
         <p style={{ color: "var(--s-fg2)" }}>Connecting…</p>
       </div>
     );
@@ -500,5 +516,14 @@ export function StandbyScreen() {
         setParams({}, { replace: true });
       }}
     />
+  );
+}
+
+/** The Standby page: the screen inside a shell that fills the viewport. */
+export function StandbyScreen() {
+  return (
+    <StandbyShell>
+      <StandbyContent />
+    </StandbyShell>
   );
 }

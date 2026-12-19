@@ -1745,17 +1745,11 @@
     "nav": {
       "home": "Trang chủ",
       "arena": "Đấu trường",
-      "xp": "XP",
-      "leaderboard": "Bảng xếp hạng",
       "games": "Trò chơi",
-      "events": "Sự kiện",
-      "sap-lab": "SAP Lab",
       "focus": "Tập trung",
-      "notes": "Ghi chú",
-      "pesan-bareng": "Pesan Bareng",
       "lobby": "Sảnh",
       "radio": "Radio",
-      "standby": "Chờ",
+      "display": "Màn hình",
       "profile": "Hồ sơ"
     },
     "unavailable": {

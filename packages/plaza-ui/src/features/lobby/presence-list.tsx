@@ -1,23 +1,38 @@
-import { ZONES, type LobbyPerson } from "@plaza/contracts";
+import { LOBBY_ROOMS, type LobbyOnline, type LobbyRoomId } from "@plaza/contracts";
+import { Button } from "../../components/ui/button";
 import { AvatarSwatch } from "./avatar-swatch";
 import { ModerateMenu } from "./moderation";
 
-const zoneName = (id: LobbyPerson["zone"]) => ZONES.find((zone) => zone.id === id)?.name ?? "In the hall";
-
-function statusOf(person: LobbyPerson): string | null {
+function statusOf(person: LobbyOnline): string {
   if (person.idle) return "Idle";
   if (person.focus) return person.focus.status === "fokus" ? "Focusing 🍅" : "On a break ☕";
-  return null;
+  return person.seated ? "Sitting" : "Walking around";
 }
 
-type Props = { people: LobbyPerson[]; you: string | null; canModerate: boolean };
+type Props = {
+  online: LobbyOnline[];
+  you: string | null;
+  room: LobbyRoomId;
+  /** People from your division are listed first. */
+  division: string | null;
+  canModerate: boolean;
+  onGo: (room: LobbyRoomId) => void;
+};
 
-/** Everyone in the room. Admins get a moderation menu on every row but their own. */
-export function PresenceList({ people, you, canModerate }: Props) {
+/**
+ * Who is online in every room, from the directory. Your room first, then the others, each with a
+ * button to go there. Admins get a moderation menu on every row but their own.
+ */
+export function PresenceList({ online, you, room, division, canModerate, onGo }: Props) {
+  const rank = (person: LobbyOnline) =>
+    (person.room === room ? 0 : 2) + (division && person.badge?.code === division ? 0 : 1);
+  const people = [...online].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
+  const here = online.filter((person) => person.room === room).length;
+
   return (
     <section aria-labelledby="presence-heading" className="flex flex-col gap-3 rounded-xl border bg-layer-1 p-5">
       <h2 id="presence-heading" className="text-16 font-semibold">
-        In the room ({people.length})
+        Online ({online.length})<span className="font-regular text-14 text-secondary"> · {here} here</span>
       </h2>
       {people.length === 0 ? (
         <p className="text-14 text-secondary">Nobody is here yet.</p>
@@ -26,23 +41,33 @@ export function PresenceList({ people, you, canModerate }: Props) {
         <ul
           tabIndex={0}
           aria-labelledby="presence-heading"
-          className="flex max-h-72 flex-col gap-2 overflow-y-auto rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-accent-strong/50"
+          className="flex max-h-80 flex-col gap-2 overflow-y-auto rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-accent-strong/50"
         >
           {people.map((person) => {
-            const status = statusOf(person);
+            const where = LOBBY_ROOMS.find((candidate) => candidate.id === person.room)!;
             return (
-              <li key={person.sub} className="flex items-center gap-3">
+              <li key={`${person.room}:${person.sub}`} className="flex min-h-10 items-center gap-3">
                 <AvatarSwatch avatar={person.avatar} initials={person.initials} />
                 <span className="min-w-0 flex-1 text-14">
                   <span className="block truncate font-medium">
+                    {person.badge && <span title={person.badge.code}>{person.badge.emoji || person.badge.code} </span>}
                     {person.name}
                     {person.sub === you && <span className="font-regular text-secondary"> (you)</span>}
                   </span>
                   <span className="block truncate text-12 text-secondary">
-                    {zoneName(person.zone)}
-                    {status && ` · ${status}`}
+                    {where.emoji} {where.name} · {statusOf(person)}
                   </span>
                 </span>
+                {person.room !== room && person.sub !== you && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    aria-label={`Go to ${where.name}`}
+                    onClick={() => onGo(person.room)}
+                  >
+                    Go
+                  </Button>
+                )}
                 {canModerate && person.sub !== you && <ModerateMenu person={person} />}
               </li>
             );

@@ -1745,17 +1745,11 @@
     "nav": {
       "home": "홈",
       "arena": "아레나",
-      "xp": "XP",
-      "leaderboard": "리더보드",
       "games": "게임",
-      "events": "이벤트",
-      "sap-lab": "SAP Lab",
       "focus": "집중",
-      "notes": "노트",
-      "pesan-bareng": "Pesan Bareng",
       "lobby": "로비",
       "radio": "라디오",
-      "standby": "대기 화면",
+      "display": "디스플레이",
       "profile": "프로필"
     },
     "unavailable": {

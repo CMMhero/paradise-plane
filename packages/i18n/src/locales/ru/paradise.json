@@ -1745,17 +1745,11 @@
     "nav": {
       "home": "Главная",
       "arena": "Арена",
-      "xp": "XP",
-      "leaderboard": "Рейтинг",
       "games": "Игры",
-      "events": "События",
-      "sap-lab": "SAP Lab",
       "focus": "Фокус",
-      "notes": "Заметки",
-      "pesan-bareng": "Pesan Bareng",
       "lobby": "Лобби",
       "radio": "Радио",
-      "standby": "Ожидание",
+      "display": "Экран",
       "profile": "Профиль"
     },
     "unavailable": {

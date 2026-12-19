@@ -1745,17 +1745,11 @@
     "nav": {
       "home": "Ana sayfa",
       "arena": "Arena",
-      "xp": "XP",
-      "leaderboard": "Lider tablosu",
       "games": "Oyunlar",
-      "events": "Etkinlikler",
-      "sap-lab": "SAP Lab",
       "focus": "Odak",
-      "notes": "Notlar",
-      "pesan-bareng": "Pesan Bareng",
       "lobby": "Lobi",
       "radio": "Radyo",
-      "standby": "Bekleme",
+      "display": "Ekran",
       "profile": "Profil"
     },
     "unavailable": {

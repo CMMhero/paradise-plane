@@ -87,3 +87,56 @@ export function useOrientation(): Orientation {
   }, []);
   return portrait ? "portrait" : "landscape";
 }
+
+const IDLE_EVENTS = ["pointermove", "pointerdown", "keydown", "touchstart", "wheel"] as const;
+
+/** True once nothing has touched the page for `afterMs`. Any pointer or key input clears it. */
+export function useIdle(afterMs: number): boolean {
+  const [idle, setIdle] = useState(false);
+  useEffect(() => {
+    let timer = setTimeout(() => setIdle(true), afterMs);
+    const wake = () => {
+      setIdle(false);
+      clearTimeout(timer);
+      timer = setTimeout(() => setIdle(true), afterMs);
+    };
+    for (const name of IDLE_EVENTS) window.addEventListener(name, wake, { passive: true });
+    return () => {
+      clearTimeout(timer);
+      for (const name of IDLE_EVENTS) window.removeEventListener(name, wake);
+    };
+  }, [afterMs]);
+  return idle;
+}
+
+/**
+ * Fullscreen state for the page. `supported` is false where the API is missing (iPhone Safari),
+ * so callers can show the Add to Home Screen hint instead of a dead button.
+ */
+export function useFullscreen(): { supported: boolean; active: boolean; toggle: () => void } {
+  const [active, setActive] = useState(() => Boolean(document.fullscreenElement));
+  useEffect(() => {
+    const onChange = () => setActive(Boolean(document.fullscreenElement));
+    document.addEventListener("fullscreenchange", onChange);
+    return () => document.removeEventListener("fullscreenchange", onChange);
+  }, []);
+  const supported = typeof document.documentElement.requestFullscreen === "function";
+  const toggle = () => {
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+    else void document.documentElement.requestFullscreen?.().catch(() => {});
+  };
+  return { supported, active, toggle };
+}
+
+/** `viewport-fit=cover` while mounted, so `env(safe-area-inset-*)` reports the notch and the home bar. */
+export function useViewportCover(): void {
+  useEffect(() => {
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
+    if (!meta || meta.content.includes("viewport-fit")) return;
+    const before = meta.content;
+    meta.content = `${before}, viewport-fit=cover`;
+    return () => {
+      meta.content = before;
+    };
+  }, []);
+}

@@ -1745,17 +1745,11 @@
     "nav": {
       "home": "首页",
       "arena": "竞技场",
-      "xp": "XP",
-      "leaderboard": "排行榜",
       "games": "游戏",
-      "events": "活动",
-      "sap-lab": "SAP Lab",
       "focus": "专注",
-      "notes": "笔记",
-      "pesan-bareng": "Pesan Bareng",
       "lobby": "大厅",
       "radio": "电台",
-      "standby": "待机",
+      "display": "显示屏",
       "profile": "个人资料"
     },
     "unavailable": {

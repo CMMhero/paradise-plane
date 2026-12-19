@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DEFAULT_STATION, LyricLine, LyricsStatus, RadioOffReason, StationId } from "./radio.ts";
 import { IssuePriority } from "./space-api.ts";
 
 /**
@@ -92,12 +93,38 @@ export const AnnouncementsData = z.object({
 });
 export type AnnouncementsData = z.infer<typeof AnnouncementsData>;
 
+/** A radio room for a display: what plays, where it is, and its synced lyrics. Nothing personal (room boards show it). */
+export const RadioWidgetData = z.object({
+  room: z.object({ id: StationId, name: z.string(), emoji: z.string().nullable() }),
+  /** The tile asked for a room that is gone, so this is the default room instead. */
+  fallback: z.boolean(),
+  off: RadioOffReason.nullable(),
+  now_playing: z
+    .object({
+      track_id: z.int(),
+      title: z.string(),
+      channel: z.string().nullable(),
+      artwork_url: z.url(),
+      duration_s: z.int(),
+      started_at: isoDateTime.nullable(),
+      paused: z.boolean(),
+    })
+    .nullable(),
+  lyrics: z.object({ status: LyricsStatus, lines: z.array(LyricLine) }),
+  listeners: z.int(),
+  /** Open public rooms, for the tile's room picker. */
+  rooms: z.array(z.object({ id: StationId, name: z.string(), emoji: z.string().nullable() })),
+  server_time: isoDateTime,
+});
+export type RadioWidgetData = z.infer<typeof RadioWidgetData>;
+
 export const FEEDS = {
   brand: BrandData,
   tasks: TasksData,
   calendar: CalendarData,
   weather: WeatherData,
   announcements: AnnouncementsData,
+  radio: RadioWidgetData,
 } as const;
 export type FeedKey = keyof typeof FEEDS;
 export type FeedData<K extends FeedKey> = z.infer<(typeof FEEDS)[K]>;
@@ -106,7 +133,7 @@ export type FeedData<K extends FeedKey> = z.infer<(typeof FEEDS)[K]>;
 export type WidgetSource =
   | { kind: "client" }
   | { kind: "server"; feed: FeedKey }
-  | { kind: "coming_soon"; module: "M2" | "M3" | "M5" | "M8" };
+  | { kind: "coming_soon"; module: "M2" | "M3" | "M5" };
 
 export type WidgetDef = {
   name: string;
@@ -226,11 +253,14 @@ export const WIDGETS = {
   },
   radio: {
     name: "Radio",
-    description: "What the office radio is playing.",
-    sizes: ["1x1", "2x1"],
-    defaultSize: "1x1",
-    options: noOptions,
-    source: { kind: "coming_soon", module: "M8" },
+    description: "What a radio room is playing, with synced lyrics.",
+    sizes: ["1x1", "2x1", "2x2", "3x2", "4x3"],
+    defaultSize: "2x2",
+    options: z.object({
+      // `input` tells the board editor to offer a room picker instead of a text box.
+      room: StationId.default(DEFAULT_STATION).meta({ input: "radio-room", description: "Room" }),
+    }),
+    source: { kind: "server", feed: "radio" },
     roomSafe: true,
   },
   streak: {

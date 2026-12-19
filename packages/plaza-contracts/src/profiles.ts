@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { FlangeClass, PinnedBadge } from "./public.ts";
+import { OrgLevel } from "./space-api.ts";
 
 /**
  * Profiles (module M9). Every active member has an internal profile page inside Space; the owner
@@ -205,7 +206,7 @@ export const ProfileLayout = z.enum(["card", "minimal", "bold"]);
 export type ProfileLayout = z.infer<typeof ProfileLayout>;
 
 /** The blocks a profile shows, below the name, bio and links. */
-export const ProfileBlockKey = z.enum(["badges", "streak", "xp", "heatmap", "department"]);
+export const ProfileBlockKey = z.enum(["badges", "streak", "xp", "heatmap", "department", "email"]);
 export type ProfileBlockKey = z.infer<typeof ProfileBlockKey>;
 
 export const PROFILE_BLOCK_LABEL: Record<ProfileBlockKey, string> = {
@@ -214,12 +215,13 @@ export const PROFILE_BLOCK_LABEL: Record<ProfileBlockKey, string> = {
   xp: "Flange class and season XP",
   heatmap: "Finished-work heatmap",
   department: "Division and department",
+  email: "Email",
 };
 
 /**
  * Display order, and `on` for whether the block shows on the public page. The internal page
- * shows every block in this order. Department is off by default: division internals stay
- * inside Space unless the owner opts in.
+ * shows every block in this order. Department and email are off by default: division internals
+ * and the address stay inside Space unless the owner opts in.
  */
 export const ProfileBlock = z.object({ key: ProfileBlockKey, on: z.boolean() });
 export type ProfileBlock = z.infer<typeof ProfileBlock>;
@@ -230,6 +232,7 @@ export const DEFAULT_PROFILE_BLOCKS: readonly ProfileBlock[] = [
   { key: "xp", on: true },
   { key: "heatmap", on: false },
   { key: "department", on: false },
+  { key: "email", on: false },
 ];
 
 /** Each block once, in the order the owner chose. */
@@ -313,6 +316,7 @@ export const ProfileBlockData = z.discriminatedUnion("key", [
     division: z.object({ name: z.string(), emoji: z.string().nullable() }).nullable(),
     departments: z.array(z.string()),
   }),
+  z.object({ key: z.literal("email"), address: z.string() }),
 ]);
 export type ProfileBlockData = z.infer<typeof ProfileBlockData>;
 
@@ -338,9 +342,25 @@ export const PublicProfile = ProfileFace.extend({
 });
 export type PublicProfile = z.infer<typeof PublicProfile>;
 
+/** God Mode level names as the card words them. */
+export const ORG_LEVEL_LABEL: Record<OrgLevel, string> = {
+  staff: "Staff",
+  leader: "Leader",
+  supervisor: "Supervisor",
+  assistant_manager: "Assistant Manager",
+  manager: "Manager",
+  branch_manager: "Branch Manager",
+  secretary: "Secretary",
+  director: "Director",
+};
+
 /** `GET /api/profiles/<sub or handle>`: a colleague's internal page, every block with its public switch. */
 export const ProfileView = ProfileFace.extend({
   sub: z.string(),
+  /** From Space, never edited here. Internal only: the public page shows initials. */
+  avatar_url: z.string().nullable(),
+  /** Highest God Mode level, from Space. Internal only. */
+  level: OrgLevel.nullable(),
   is_self: z.boolean(),
   is_public: z.boolean(),
   /** The public address while published, else null. */

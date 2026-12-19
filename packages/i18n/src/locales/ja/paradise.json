@@ -1745,17 +1745,11 @@
     "nav": {
       "home": "ホーム",
       "arena": "アリーナ",
-      "xp": "XP",
-      "leaderboard": "ランキング",
       "games": "ゲーム",
-      "events": "イベント",
-      "sap-lab": "SAP Lab",
       "focus": "集中",
-      "notes": "メモ",
-      "pesan-bareng": "Pesan Bareng",
       "lobby": "ロビー",
       "radio": "ラジオ",
-      "standby": "スタンバイ",
+      "display": "ディスプレイ",
       "profile": "プロフィール"
     },
     "unavailable": {

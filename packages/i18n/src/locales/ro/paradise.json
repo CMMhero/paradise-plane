@@ -1745,17 +1745,11 @@
     "nav": {
       "home": "Acasă",
       "arena": "Arena",
-      "xp": "XP",
-      "leaderboard": "Clasament",
       "games": "Jocuri",
-      "events": "Evenimente",
-      "sap-lab": "SAP Lab",
       "focus": "Concentrare",
-      "notes": "Notițe",
-      "pesan-bareng": "Pesan Bareng",
       "lobby": "Lobby",
       "radio": "Radio",
-      "standby": "Standby",
+      "display": "Ecran",
       "profile": "Profil"
     },
     "unavailable": {

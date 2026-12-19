@@ -27,7 +27,7 @@ function Session({ track }: { track: SapTrack }) {
   return (
     <section className="flex flex-col gap-6">
       <header className="flex flex-col gap-1">
-        <Link to={href("/sap-lab")} className="w-fit text-14 text-secondary hover:text-primary">
+        <Link to={href("/games?tab=sap-lab")} className="w-fit text-14 text-secondary hover:text-primary">
           SAP Lab
         </Link>
         <h1 className="text-24 font-semibold tracking-tight">{info.label}</h1>

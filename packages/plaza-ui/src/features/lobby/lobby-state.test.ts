@@ -1,17 +1,28 @@
-import { AVATAR_RADIUS, BUBBLE_MS, DEFAULT_AVATAR, LOBBY_SIZE, MAX_SPEED, type LobbyPerson } from "@plaza/contracts";
+import { BUBBLE_MS, DEFAULT_AVATAR, MAX_SPEED, roomById, type LobbyPerson } from "@plaza/contracts";
 import { describe, expect, test } from "vite-plus/test";
 import {
   applyEvent,
   bubbleAt,
+  cameraFor,
   createLobbyState,
   emoteAt,
   EMOTE_MS,
   INTERP_DELAY_MS,
+  joystickVector,
   LOCAL_SPEED,
+  MIN_SCALE,
+  nearestFreeSeat,
+  personAt,
   positionAt,
   reconcile,
+  screenToRoom,
+  seatAt,
   stepLocal,
 } from "./lobby-state";
+import { tagName } from "./lobby-draw";
+
+const lounge = roomById("lounge");
+const library = roomById("library");
 
 const person = (sub: string, x = 100, y = 100, extra: Partial<LobbyPerson> = {}): LobbyPerson => ({
   sub,
@@ -20,7 +31,8 @@ const person = (sub: string, x = 100, y = 100, extra: Partial<LobbyPerson> = {})
   avatar: DEFAULT_AVATAR,
   x,
   y,
-  zone: null,
+  badge: null,
+  seat: null,
   idle: false,
   focus: null,
   bubble: null,
@@ -28,7 +40,7 @@ const person = (sub: string, x = 100, y = 100, extra: Partial<LobbyPerson> = {})
 });
 
 const seeded = () => {
-  const state = createLobbyState();
+  const state = createLobbyState(lounge);
   applyEvent(state, { kind: "snapshot", you: "a", people: [person("a"), person("b", 200, 200)], muted_until: null }, 0);
   return state;
 };
@@ -58,9 +70,29 @@ describe("applyEvent", () => {
   test("update keeps position and bubble, takes the rest", () => {
     const state = seeded();
     applyEvent(state, { kind: "tick", moves: [{ sub: "b", x: 250, y: 260 }] }, 50);
-    applyEvent(state, { kind: "update", person: person("b", 0, 0, { idle: true, zone: "pantry" }) }, 60);
+    applyEvent(state, { kind: "update", person: person("b", 0, 0, { idle: true }) }, 60);
     const b = state.people.get("b")!.person;
-    expect(b).toMatchObject({ x: 250, y: 260, idle: true, zone: "pantry" });
+    expect(b).toMatchObject({ x: 250, y: 260, idle: true });
+  });
+
+  test("sitting down moves the person onto the seat at once", () => {
+    const state = seeded();
+    const seat = lounge.seats[0]!;
+    applyEvent(state, { kind: "update", person: person("b", seat.x, seat.y, { seat: seat.id }) }, 60);
+    expect(state.people.get("b")!.person).toMatchObject({ x: seat.x, y: seat.y, seat: seat.id });
+  });
+
+  test("seat_taken and interactions come back to the caller; an interaction marks both people", () => {
+    const state = seeded();
+    expect(applyEvent(state, { kind: "seat_taken", seat: "desk-a1" }, 1)).toEqual({ seatTaken: "desk-a1" });
+    const change = applyEvent(
+      state,
+      { kind: "interact", from: "b", to: "a", action: "high-five", at: "2030-01-01T00:00:00.000Z" },
+      100,
+    );
+    expect(change).toEqual({ interaction: { from: "b", to: "a", action: "high-five", fromName: "B" } });
+    expect(emoteAt(state.people.get("a")!, 150)?.glyph).toBe("🙌");
+    expect(emoteAt(state.people.get("b")!, 150)?.glyph).toBe("🙌");
   });
 
   test("tick appends samples and ignores unknown people", () => {
@@ -114,43 +146,49 @@ describe("bubbles and emotes", () => {
     const state = seeded();
     applyEvent(state, { kind: "emote", sub: "b", emote: "clap", at: "2030-01-01T00:00:00.000Z" }, 500);
     const entry = state.people.get("b")!;
-    expect(emoteAt(entry, 500 + 100)).toEqual({ emote: "clap", age: 100 });
+    expect(emoteAt(entry, 500 + 100)).toEqual({ glyph: "👏", age: 100 });
     expect(emoteAt(entry, 500 + EMOTE_MS)).toBeNull();
   });
 });
 
 describe("stepLocal", () => {
   const mid = { x: 400, y: 300 };
+  const step = (...args: [typeof mid, Parameters<typeof stepLocal>[2], number]) => stepLocal(lounge, ...args);
 
   test("moves at local speed", () => {
-    const { pos } = stepLocal(mid, { dx: 1, dy: 0, target: null }, 1000);
+    const { pos } = step(mid, { dx: 1, dy: 0, target: null }, 1000);
     expect(pos.x - mid.x).toBeCloseTo(LOCAL_SPEED);
     expect(LOCAL_SPEED).toBeLessThan(MAX_SPEED);
   });
 
   test("a diagonal is no faster than a straight line", () => {
-    const { pos } = stepLocal(mid, { dx: 1, dy: 1, target: null }, 1000);
+    const { pos } = step(mid, { dx: 1, dy: 1, target: null }, 1000);
     expect(Math.hypot(pos.x - mid.x, pos.y - mid.y)).toBeCloseTo(LOCAL_SPEED);
   });
 
-  test("clamps to the room minus the avatar radius", () => {
-    const corner = stepLocal({ x: 20, y: 20 }, { dx: -1, dy: -1, target: null }, 1000).pos;
-    expect(corner).toEqual({ x: AVATAR_RADIUS, y: AVATAR_RADIUS });
-    const far = stepLocal({ x: 940, y: 590 }, { dx: 1, dy: 1, target: null }, 1000).pos;
-    expect(far).toEqual({ x: LOBBY_SIZE.width - AVATAR_RADIUS, y: LOBBY_SIZE.height - AVATAR_RADIUS });
+  test("a joystick pushed halfway walks at half speed", () => {
+    const { pos } = step(mid, { dx: 0.5, dy: 0, target: null }, 1000);
+    expect(pos.x - mid.x).toBeCloseTo(LOCAL_SPEED / 2);
+  });
+
+  test("clamps to the room's walkable area", () => {
+    const corner = step({ x: 60, y: 120 }, { dx: -1, dy: -1, target: null }, 1000).pos;
+    expect(corner).toEqual({ x: lounge.walk.minX, y: lounge.walk.minY });
+    const far = step({ x: 740, y: 470 }, { dx: 1, dy: 1, target: null }, 1000).pos;
+    expect(far).toEqual({ x: lounge.walk.maxX, y: lounge.walk.maxY });
   });
 
   test("walks to a target and stops there", () => {
-    const first = stepLocal(mid, { dx: 0, dy: 0, target: { x: 500, y: 300 } }, 100);
+    const first = step(mid, { dx: 0, dy: 0, target: { x: 500, y: 300 } }, 100);
     expect(first.target).toEqual({ x: 500, y: 300 });
     expect(first.pos.x).toBeGreaterThan(mid.x);
-    const done = stepLocal(first.pos, { dx: 0, dy: 0, target: first.target }, 1000);
+    const done = step(first.pos, { dx: 0, dy: 0, target: first.target }, 1000);
     expect(done.pos).toEqual({ x: 500, y: 300 });
     expect(done.target).toBeNull();
   });
 
   test("a held key cancels the click target", () => {
-    expect(stepLocal(mid, { dx: 0, dy: 1, target: { x: 0, y: 0 } }, 100).target).toBeNull();
+    expect(step(mid, { dx: 0, dy: 1, target: { x: 0, y: 0 } }, 100).target).toBeNull();
   });
 });
 
@@ -162,5 +200,78 @@ describe("reconcile", () => {
 
   test("snaps to the server when far", () => {
     expect(reconcile({ x: 100, y: 100 }, { x: 200, y: 100 })).toEqual({ x: 200, y: 100 });
+  });
+});
+
+describe("seats", () => {
+  test("a tap finds the seat under a fingertip", () => {
+    const desk = library.seats[0]!;
+    expect(seatAt(library, { x: desk.x + 10, y: desk.y - 10 })?.id).toBe(desk.id);
+    expect(seatAt(library, { x: 620, y: 440 })).toBeNull();
+  });
+
+  test("the nearest free seat skips taken ones and those out of reach", () => {
+    const state = createLobbyState(library);
+    const [a1, a2] = library.seats;
+    applyEvent(
+      state,
+      {
+        kind: "snapshot",
+        you: "a",
+        people: [person("a", a1!.x, a1!.y + 30), person("b", a1!.x, a1!.y, { seat: a1!.id })],
+        muted_until: null,
+      },
+      0,
+    );
+    expect(nearestFreeSeat(state, { x: a1!.x, y: a1!.y + 30 })?.id).not.toBe(a1!.id);
+    expect(nearestFreeSeat(state, { x: (a1!.x + a2!.x) / 2, y: a1!.y })?.id).toBe(a2!.id);
+    expect(nearestFreeSeat(state, { x: 600, y: 440 })).toBeNull();
+  });
+
+  test("a tap on someone's head picks them, never you", () => {
+    const positions = [
+      { sub: "a", pos: { x: 100, y: 100 } },
+      { sub: "b", pos: { x: 300, y: 100 } },
+    ];
+    expect(personAt(positions, { x: 300, y: 82 }, "a")).toBe("b");
+    expect(personAt(positions, { x: 100, y: 82 }, "a")).toBeNull();
+    expect(personAt(positions, { x: 200, y: 82 }, "a")).toBeNull();
+  });
+});
+
+describe("camera", () => {
+  test("a wide view shows the whole room, centred", () => {
+    const camera = cameraFor(lounge, { width: 800, height: 512 }, { x: 0, y: 0 });
+    expect(camera).toEqual({ scale: 1, x: 0, y: 0 });
+  });
+
+  test("a phone zooms in to a readable size and follows you, never past the walls", () => {
+    const view = { width: 390, height: 480 };
+    const middle = cameraFor(lounge, view, { x: 400, y: 300 });
+    expect(middle.scale).toBe(MIN_SCALE);
+    const span = view.width / middle.scale;
+    expect(middle.x).toBeCloseTo(400 - span / 2);
+    const corner = cameraFor(lounge, view, { x: 10, y: 10 });
+    expect(corner.x).toBe(0);
+    const far = cameraFor(lounge, view, { x: 790, y: 500 });
+    expect(far.x).toBeCloseTo(lounge.size.width - span);
+    expect(screenToRoom(middle, 0, 0)).toEqual({ x: middle.x, y: middle.y });
+  });
+});
+
+describe("joystick", () => {
+  test("direction and strength, with a dead zone", () => {
+    expect(joystickVector({ x: 0, y: 0 }, { x: 5, y: 0 }, 50)).toEqual({ x: 0, y: 0 });
+    expect(joystickVector({ x: 0, y: 0 }, { x: 25, y: 0 }, 50)).toEqual({ x: 0.5, y: 0 });
+    const pushed = joystickVector({ x: 0, y: 0 }, { x: 300, y: 400 }, 50);
+    expect(Math.hypot(pushed.x, pushed.y)).toBeCloseTo(1);
+  });
+});
+
+describe("name tags", () => {
+  test("first name and last initial, short enough for neighbouring desks", () => {
+    expect(tagName("Rina Wijaya Kusuma")).toBe("Rina K.");
+    expect(tagName("agus")).toBe("agus");
+    expect(tagName("Maximilianusalexander Tan")).toBe("Maximilianu… T.");
   });
 });

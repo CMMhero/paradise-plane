@@ -90,7 +90,7 @@ export function PairPage() {
           <h2 className="font-semibold">Paired</h2>
           <p className="mt-1 text-14 text-secondary">
             The tablet shows its board now. Change what's on it from{" "}
-            <Link className="text-accent-primary underline" to={href("/standby/devices")}>
+            <Link className="text-accent-primary underline" to={href("/display")}>
               Standby
             </Link>{" "}
             or by pressing and holding the screen.

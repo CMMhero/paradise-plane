@@ -6,6 +6,9 @@ import { BadgeTier, PinnedBadge } from "./public.ts";
 /** The tiers in order, named after pipe schedules. */
 export const BADGE_TIERS = [40, 80, 160] as const satisfies readonly BadgeTier[];
 
+/** The tier a weekly crown earns by placement: gold 160, silver 80, bronze 40. */
+export const PLACE_TIER = { 1: 160, 2: 80, 3: 40 } as const satisfies Record<number, BadgeTier>;
+
 export const MAX_PINNED = 3;
 
 export const AchievementTier = z.object({

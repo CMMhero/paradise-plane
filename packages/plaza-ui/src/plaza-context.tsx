@@ -17,6 +17,12 @@ const PlazaLocationContext = createContext<PlazaLocation>({
 });
 export const PlazaLocationProvider = PlazaLocationContext.Provider;
 
+/**
+ * The `features` prop the host gave PlazaApp: the enabled keys, or `null` when it gave none (all on).
+ * The server's own answer (`/me`) narrows it further; see `useFeatures`.
+ */
+export const PlazaFeaturesContext = createContext<readonly string[] | null>(null);
+
 export function usePlazaLocation() {
   const location = useContext(PlazaLocationContext);
   return {

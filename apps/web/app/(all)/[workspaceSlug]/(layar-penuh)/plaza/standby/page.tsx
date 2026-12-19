@@ -19,15 +19,7 @@ import { PageHead } from "@/components/core/page-title";
 // hooks
 import { plazaTokens, usePlazaAvailability } from "@/hooks/use-plaza";
 
-type PlazaUiModule = typeof import("@plaza/ui");
-
-// `PlazaStandby` datang dengan `pnpm plaza:sync` berikutnya. Sampai berkas
-// yang disalin memilikinya, PlazaApp dipakai agar build tetap jalan.
-const PlazaStandby = lazy(() =>
-  import("@plaza/ui").then((m: PlazaUiModule & { PlazaStandby?: PlazaUiModule["PlazaApp"] }) => ({
-    default: m.PlazaStandby ?? m.PlazaApp,
-  }))
-);
+const PlazaStandby = lazy(() => import("@plaza/ui").then((m) => ({ default: m.PlazaStandby })));
 
 function StandbyBlank({ message }: { message?: string }) {
   return (

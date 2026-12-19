@@ -23,32 +23,9 @@ export const PLAZA_FEATURES: readonly TPlazaFeature[] = [
   "profiles",
 ];
 
-/**
- * Area sidebar (`plazaNav[].key`) yang berada di bawah sebuah fitur. Area yang
- * tidak tercantum (beranda, acara, pesan bareng) tidak punya sakelar dan selalu tampil.
- */
-const NAV_FEATURE: Readonly<Record<string, TPlazaFeature>> = {
-  arena: "arena",
-  xp: "arena",
-  leaderboard: "arena",
-  games: "games",
-  "sap-lab": "sap-lab",
-  focus: "focus",
-  notes: "notes",
-  lobby: "lobby",
-  radio: "radio",
-  standby: "display",
-  profile: "profiles",
-};
-
 /** `features` dari token: hanya kunci yang dikenal, urutan tetap. `undefined` = klaim tak ada. */
 export const parsePlazaFeatures = (value: unknown): TPlazaFeature[] | undefined =>
   Array.isArray(value) ? PLAZA_FEATURES.filter((f) => value.includes(f)) : undefined;
 
 export const isPlazaFeatureOn = (features: readonly string[] | undefined, feature: TPlazaFeature) =>
   features === undefined || features.includes(feature);
-
-export const isPlazaNavVisible = (navKey: string, features: readonly string[] | undefined) => {
-  const feature = NAV_FEATURE[navKey];
-  return feature === undefined || isPlazaFeatureOn(features, feature);
-};

@@ -79,6 +79,12 @@ export function apiErrorCopy(error: unknown): string {
       return "The station is full. Try again soon.";
     case "exists":
       return "That already exists.";
+    case "rooms_full":
+      return "All radio rooms are in use. Join one, or try again when one closes.";
+    case "room_limit":
+      return "You already have a room open. Close it to open another.";
+    case "own_track":
+      return "You cannot upvote your own song.";
     default:
       return error.status === 429 ? "Slow down. Try again in a few seconds." : "That did not go through. Try again.";
   }
@@ -113,13 +119,15 @@ export const REFUSAL_COPY: Record<QueueRefusal, string> = {
 export const OFF_COPY: Record<RadioOffReason, string> = {
   off_globally: "The radio is switched off",
   not_configured: "The radio is not set up yet",
-  station_off: "An admin switched this station off",
+  station_off: "An admin switched this room off",
+  no_capacity: "Too many rooms are open, so this one is paused",
 };
 
 /** The line under the play button for what the player is doing, or null when there is nothing to say. */
 export function playerStatusCopy(status: "idle" | "connecting" | "playing" | "error", error: PlayerError | null) {
   if (status === "connecting") return "Connecting…";
   if (error === "radio_off") return "Radio is off";
+  if (error === "closed") return "This room closed";
   if (error === "blocked") return "Your browser blocked the sound. Press play again.";
   if (error === "full") return "The station is full. Retrying…";
   if (status === "error") return "Lost the stream. Reconnecting…";
@@ -138,6 +146,10 @@ export const AUDIT_COPY: Record<AuditAction, string> = {
   ban: "added a ban",
   unban: "removed a ban",
   banned_removed: "a banned song was removed",
+  room_open: "opened a room",
+  room_close: "closed a room",
+  upvote: "upvoted a song",
+  settings: "changed radio settings",
 };
 
 /** The track title an audit entry carries in `detail`, when it has one. */

@@ -1745,17 +1745,11 @@
     "nav": {
       "home": "Home",
       "arena": "Arena",
-      "xp": "XP",
-      "leaderboard": "Classifica",
       "games": "Giochi",
-      "events": "Eventi",
-      "sap-lab": "SAP Lab",
       "focus": "Concentrazione",
-      "notes": "Note",
-      "pesan-bareng": "Pesan Bareng",
       "lobby": "Lobby",
       "radio": "Radio",
-      "standby": "Standby",
+      "display": "Schermo",
       "profile": "Profilo"
     },
     "unavailable": {

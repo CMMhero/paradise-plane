@@ -117,7 +117,7 @@ export function StandbyDevicesPage() {
             size="sm"
             onClick={() => {
               enterFullscreen();
-              void navigate(`${href("/standby")}?from=${encodeURIComponent(href("/standby/devices"))}&start=manual`);
+              void navigate(`${href("/standby")}?from=${encodeURIComponent(href("/display"))}&start=manual`);
             }}
           >
             <Play /> Start Standby

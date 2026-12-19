@@ -1,6 +1,7 @@
 /** For the Plaza dev host only (apps/web). Space uses the main entry. */
 export { PlazaRoot } from "./plaza-app";
-export { NAV, ICONS, type NavItem } from "./data/nav";
+export { ICONS, type NavItem } from "./data/nav";
+export { useFeatures } from "./hooks/use-features";
 export { useMe } from "./hooks/use-me";
 export { signInUrl, UnauthenticatedError } from "./lib/api";
 export { apiUrl } from "./lib/api-client";

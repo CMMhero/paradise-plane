@@ -1,4 +1,4 @@
-import { CHAT_MAX, EMOTE_GLYPH, type LobbyEmote } from "@plaza/contracts";
+import { CHAT_MAX } from "@plaza/contracts";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "../../components/ui/button";
 import { clockText } from "../common/time";
@@ -6,8 +6,6 @@ import { useNow } from "../common/use-now";
 import type { ChatLine } from "./lobby-state";
 
 export const CHAT_LOG_LINES = 20;
-const EMOTES: LobbyEmote[] = ["wave", "clap", "coffee", "fire"];
-const EMOTE_LABEL: Record<LobbyEmote, string> = { wave: "Wave", clap: "Clap", coffee: "Coffee", fire: "Fire" };
 
 export type ChatNotice = "rate_limited" | "read_only" | null;
 
@@ -19,10 +17,10 @@ type Props = {
   /** False while the socket is not open. */
   online: boolean;
   onSend: (text: string) => void;
-  onEmote: (emote: LobbyEmote) => void;
 };
 
-export function ChatBox({ lines, mutedUntil, notice, online, onSend, onEmote }: Props) {
+/** The room's chat: the last lines and a box to type in. Lines also show as bubbles over heads. */
+export function ChatBox({ lines, mutedUntil, notice, online, onSend }: Props) {
   const [text, setText] = useState("");
   const now = useNow(5_000);
   const muted = mutedUntil !== null && Date.parse(mutedUntil) > now.getTime();
@@ -90,32 +88,16 @@ export function ChatBox({ lines, mutedUntil, notice, online, onSend, onEmote }: 
             autoComplete="off"
             placeholder="Say something"
             onChange={(event) => setText(event.target.value)}
-            className="h-8 w-full rounded-lg border bg-surface-1 px-2 text-14 text-primary focus-visible:ring-3 focus-visible:ring-accent-strong/50 focus-visible:outline-none disabled:opacity-50"
+            className="h-10 w-full rounded-lg border bg-surface-1 px-2 text-16 text-primary lg:h-8 lg:text-14 focus-visible:ring-3 focus-visible:ring-accent-strong/50 focus-visible:outline-none disabled:opacity-50"
           />
           <span className="text-12 text-secondary" aria-hidden>
             {text.length}/{CHAT_MAX}
           </span>
         </div>
-        <Button type="submit" disabled={blocked || text.trim() === ""}>
+        <Button type="submit" size="lg" disabled={blocked || text.trim() === ""}>
           Send
         </Button>
       </form>
-      <div role="group" aria-label="Emotes" className="flex gap-2">
-        {EMOTES.map((emote) => (
-          <Button
-            key={emote}
-            type="button"
-            variant="outline"
-            size="icon"
-            disabled={blocked}
-            aria-label={EMOTE_LABEL[emote]}
-            title={EMOTE_LABEL[emote]}
-            onClick={() => onEmote(emote)}
-          >
-            <span aria-hidden>{EMOTE_GLYPH[emote]}</span>
-          </Button>
-        ))}
-      </div>
     </section>
   );
 }

@@ -13,6 +13,7 @@ import {
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { z } from "zod";
 import { clockText, localDate, pad2 } from "./lib";
+import { RadioWidget } from "./radio-widget";
 
 type Def<K extends WidgetKey> = (typeof WIDGETS)[K];
 
@@ -283,6 +284,7 @@ export const RENDERERS: { [K in LiveWidgetKey]: (props: RendererProps<K>) => Rea
   timer: Timer,
   countdown: Countdown,
   announcements: ({ data }) => <Announcements data={data} />,
+  radio: ({ data, w, h }) => <RadioWidget data={data} w={w} h={h} />,
 };
 
 export function ComingSoon({ widget }: { widget: WidgetKey }) {

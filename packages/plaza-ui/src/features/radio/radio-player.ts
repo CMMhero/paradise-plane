@@ -10,8 +10,11 @@ import { ApiError, apiJson } from "../common/http";
  */
 
 export type PlayerStatus = "idle" | "connecting" | "playing" | "error";
-/** `radio_off`: stopped for good. `full`: station at its listener limit. `blocked`: the browser refused to play. */
-export type PlayerError = "radio_off" | "full" | "blocked" | "network";
+/**
+ * `radio_off`: stopped for good. `closed`: the room is gone. `full`: station at its listener
+ * limit. `blocked`: the browser refused to play.
+ */
+export type PlayerError = "radio_off" | "closed" | "full" | "blocked" | "network";
 
 export type PlayerState = {
   status: PlayerStatus;
@@ -69,6 +72,7 @@ export type PlayerDeps = {
 export const GRANT_MARGIN_MS = 15_000;
 
 const isRadioOff = (error: unknown) => error instanceof ApiError && error.status === 403 && error.code === "radio_off";
+const isGone = (error: unknown) => error instanceof ApiError && error.status === 404;
 const isBlocked = (error: unknown) => (error as { name?: unknown } | null)?.name === "NotAllowedError";
 const isAborted = (error: unknown) => (error as { name?: unknown } | null)?.name === "AbortError";
 
@@ -199,6 +203,7 @@ export function createRadioPlayer(deps: PlayerDeps) {
       } catch (error) {
         if (mine !== generation) return;
         if (isRadioOff(error)) return halt("radio_off");
+        if (isGone(error)) return halt("closed");
         return scheduleRetry(error instanceof ApiError && error.code === "full" ? "full" : "network");
       }
       if (mine !== generation) return;
@@ -284,6 +289,10 @@ export function createRadioPlayer(deps: PlayerDeps) {
     /** The station went off (snapshot `off` is set): stop and say why. */
     noteOff(station: string, off: string | null) {
       if (off !== null && wanted && state.station === station) halt("radio_off");
+    },
+    /** The room was closed: stop if it is the one playing. */
+    noteClosed(station: string) {
+      if (wanted && state.station === station) halt("closed");
     },
     setVolume(value: number) {
       const volume = clampVolume(value);

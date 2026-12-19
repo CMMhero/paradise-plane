@@ -365,3 +365,31 @@
   font: 600 calc(1.1 * var(--u)) / 1 var(--font-sans);
   color: var(--s-fg2);
 }
+
+/* The viewport is the page. Fixed, so a host layout's header, sidebar and padding can't frame it. */
+.sb-shell {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  height: 100dvh;
+  box-sizing: border-box;
+  overflow: auto;
+  overscroll-behavior: none;
+  background: #0c0a0a;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+.sb-exit,
+.sb-toolbar,
+.sb-fs {
+  transition: opacity 0.25s ease;
+}
+.sb-shell[data-idle="true"],
+.sb-shell[data-idle="true"] * {
+  cursor: none;
+}
+.sb-shell[data-idle="true"] .sb-exit,
+.sb-shell[data-idle="true"] .sb-fs,
+.sb-shell[data-idle="true"] .sb-toolbar {
+  opacity: 0;
+  pointer-events: none;
+}

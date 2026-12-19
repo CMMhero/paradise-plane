@@ -11,11 +11,14 @@ import { z } from "zod";
  * a plain search query, and the worker builds its own canonical URLs from those ids.
  */
 
-/** A station id: lowercase letters, digits and `-`. `internal` is the worker API's own path. */
+/**
+ * A station (a room) id: lowercase letters, digits and `-`. `internal` is the worker API's own
+ * path and `rooms` is the room list's realtime channel (`radio:rooms`).
+ */
 export const StationId = z
   .string()
   .regex(/^[a-z0-9][a-z0-9-]{0,31}$/)
-  .refine((id) => id !== "internal", "reserved");
+  .refine((id) => id !== "internal" && id !== "rooms", "reserved");
 export type StationId = z.infer<typeof StationId>;
 
 /** The station every install starts with (migration 0013). */
@@ -23,6 +26,13 @@ export const DEFAULT_STATION = "main";
 
 /** Realtime channel of a station on the hub: `radio:<station>`. */
 export const radioChannel = (station: string) => `radio:${station}`;
+/** Realtime channel that says the room list changed; clients refetch `GET /api/radio/rooms`. */
+export const RADIO_ROOMS_CHANNEL = "radio:rooms";
+
+/** Rooms the radio runs at once unless `RADIO_MAX_LIVE_ROOMS` says otherwise. Each is a yt-dlp and ffmpeg pipeline. */
+export const DEFAULT_MAX_LIVE_ROOMS = 3;
+/** A person's room closes after nobody has listened for this long, unless `RADIO_ROOM_IDLE_MINUTES` says otherwise. */
+export const DEFAULT_ROOM_IDLE_MINUTES = 10;
 
 /** Most entries one playlist or album import may resolve. */
 export const PLAYLIST_IMPORT_CAP = 25;
@@ -170,6 +180,8 @@ export const youtubePlaylistUrl = (playlistId: string) => `https://www.youtube.c
 export const spotifyUrlOf = (type: SpotifyKind, id: string) => `https://open.spotify.com/${type}/${id}`;
 /** YouTube's own thumbnail for a video. Never a URL taken from a third party. */
 export const youtubeThumbnail = (videoId: string) => `https://i.ytimg.com/vi/${videoId}/mqdefault.jpg`;
+/** A larger cover for displays (480 by 360). */
+export const youtubeArtwork = (videoId: string) => `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
 
 /** Why a resolved candidate cannot be queued. */
 export const CandidateProblem = z.enum(["too_long", "live", "banned", "not_found", "unknown_duration"]);
@@ -253,6 +265,20 @@ export const QueueResult = z.object({
 });
 export type QueueResult = z.infer<typeof QueueResult>;
 
+/** A waiting track with its upvotes. Upvotes from people listening right now move it up the queue. */
+export const QueuedTrack = RadioTrack.extend({
+  upvotes: z.int(),
+  upvoters: z.array(z.string()),
+});
+export type QueuedTrack = z.infer<typeof QueuedTrack>;
+
+/**
+ * Lyrics for the track on air. `off`: an admin switched lyrics off. `pending`: being looked up.
+ * `synced`: lines with times. `plain`: text only. `none`: nothing found.
+ */
+export const LyricsStatus = z.enum(["off", "pending", "synced", "plain", "none"]);
+export type LyricsStatus = z.infer<typeof LyricsStatus>;
+
 /** The track on air. `started_at` is null for the second or two before the worker has audio. */
 export const NowPlaying = RadioTrack.extend({
   started_at: z.iso.datetime().nullable(),
@@ -262,12 +288,33 @@ export const NowPlaying = RadioTrack.extend({
   voters: z.array(z.string()),
   /** Nobody is listening, so the worker holds the track where it is until someone tunes in. */
   paused: z.boolean(),
+  lyrics: LyricsStatus,
 });
 export type NowPlaying = z.infer<typeof NowPlaying>;
+
+/** `public` rooms are listed for everyone; `unlisted` ones only for their owner and admins, and open by link. */
+export const RoomVisibility = z.enum(["public", "unlisted"]);
+export type RoomVisibility = z.infer<typeof RoomVisibility>;
+/** `house`: made by admins (Paradise FM), never closes by itself. `user`: anyone's, closes when empty. */
+export const RoomKind = z.enum(["house", "user"]);
+export type RoomKind = z.infer<typeof RoomKind>;
+
+/** Emoji only (skin tones, flags and ZWJ sequences included), no text. */
+export const RoomEmoji = z
+  .string()
+  .max(32)
+  .regex(
+    /^(?:\p{Extended_Pictographic}|\p{Regional_Indicator})(?:[\p{Extended_Pictographic}\p{Regional_Indicator}\p{Emoji_Modifier}]|\u200d|\ufe0f)*$/u,
+  );
 
 export const RadioStation = z.object({
   id: StationId,
   name: z.string(),
+  emoji: z.string().nullable(),
+  kind: RoomKind,
+  visibility: RoomVisibility,
+  /** Who opened it. Null for house rooms. */
+  owner: RadioPerson.nullable(),
   enabled: z.boolean(),
   max_pending_per_person: z.int(),
   max_track_seconds: z.int(),
@@ -278,8 +325,9 @@ export type RadioStation = z.infer<typeof RadioStation>;
 /**
  * Why the radio cannot be played, or null when it can. `off_globally`: `RADIO_ENABLED=false`.
  * `not_configured`: no stream worker is set up. `station_off`: an admin switched it off.
+ * `no_capacity`: more rooms are open than the radio runs at once (the limit was lowered).
  */
-export const RadioOffReason = z.enum(["off_globally", "not_configured", "station_off"]);
+export const RadioOffReason = z.enum(["off_globally", "not_configured", "station_off", "no_capacity"]);
 export type RadioOffReason = z.infer<typeof RadioOffReason>;
 
 /** Everything a radio page shows. Sent on `GET /api/radio/stations/:id` and on the channel. */
@@ -287,16 +335,21 @@ export const RadioSnapshot = z.object({
   station: RadioStation,
   off: RadioOffReason.nullable(),
   now_playing: NowPlaying.nullable(),
-  /** In play order: round robin between requesters, oldest first within each. */
-  queue: z.array(RadioTrack),
+  /** In play order: most upvotes from current listeners first, then round robin between requesters. */
+  queue: z.array(QueuedTrack),
   listeners: z.array(RadioPerson),
   server_time: z.iso.datetime(),
 });
 export type RadioSnapshot = z.infer<typeof RadioSnapshot>;
 
-/** What the `radio:<station>` channel sends. Clients send nothing on it. */
+/**
+ * What the `radio:<station>` channel sends. Clients send nothing on it. `closed`: the room was
+ * closed; leave it. On `radio:rooms` the server sends `rooms_changed`.
+ */
 export const RadioEvent = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("snapshot"), snapshot: RadioSnapshot }),
+  z.object({ kind: z.literal("closed"), station: StationId }),
+  z.object({ kind: z.literal("rooms_changed") }),
 ]);
 export type RadioEvent = z.infer<typeof RadioEvent>;
 
@@ -328,9 +381,92 @@ export const StationPatch = z
   .refine((patch) => Object.keys(patch).length > 0, "empty patch");
 export type StationPatch = z.infer<typeof StationPatch>;
 
-/** `POST /api/radio/stations` (admins). */
+/** `POST /api/radio/stations` (admins): a house room with a chosen id. */
 export const StationCreate = z.object({ id: StationId, name: z.string().trim().min(1).max(40) });
 export type StationCreate = z.infer<typeof StationCreate>;
+
+/** `POST /api/radio/rooms` (anyone): a room of your own. */
+export const RoomCreate = z.object({
+  name: z.string().trim().min(1).max(40),
+  emoji: RoomEmoji.nullable().default(null),
+  visibility: RoomVisibility.default("public"),
+});
+export type RoomCreate = z.infer<typeof RoomCreate>;
+
+/** One room in the list: who is in it and what plays. */
+export const RoomSummary = z.object({
+  station: RadioStation,
+  off: RadioOffReason.nullable(),
+  listeners: z.int(),
+  /** A few of the listeners, for avatars. */
+  faces: z.array(RadioPerson).max(5),
+  now_playing: z
+    .object({ title: z.string(), channel: z.string().nullable(), thumbnail_url: z.url(), paused: z.boolean() })
+    .nullable(),
+  queue_length: z.int(),
+});
+export type RoomSummary = z.infer<typeof RoomSummary>;
+
+/**
+ * Why you cannot open a room right now. `full`: `max_live` rooms already run. `own_room`: you
+ * already have one open. `radio_off`: the radio is off or not set up.
+ */
+export const RoomCreateBlock = z.enum(["full", "own_room", "radio_off"]);
+export type RoomCreateBlock = z.infer<typeof RoomCreateBlock>;
+
+/** `GET /api/radio/rooms`: house rooms first, then by listeners. */
+export const RoomList = z.object({
+  rooms: z.array(RoomSummary),
+  live: z.int(),
+  max_live: z.int(),
+  idle_minutes: z.int(),
+  create_blocked: RoomCreateBlock.nullable(),
+});
+export type RoomList = z.infer<typeof RoomList>;
+
+/** `PUT` or `DELETE /api/radio/tracks/:id/upvote`. */
+export const UpvoteResult = z.object({ upvotes: z.int(), voted: z.boolean() });
+export type UpvoteResult = z.infer<typeof UpvoteResult>;
+
+/** Radio-wide switches admins change at run time. `GET`/`PATCH /api/radio/settings`. */
+export const RadioSettings = z.object({ lyrics: z.boolean() });
+export type RadioSettings = z.infer<typeof RadioSettings>;
+export const RadioSettingsPatch = RadioSettings.partial().refine(
+  (patch) => Object.keys(patch).length > 0,
+  "empty patch",
+);
+export type RadioSettingsPatch = z.infer<typeof RadioSettingsPatch>;
+
+/** One synced lyric line: `ms` from the start of the track. */
+export const LyricLine = z.object({ ms: z.int().min(0), text: z.string() });
+export type LyricLine = z.infer<typeof LyricLine>;
+
+/** `GET /api/radio/tracks/:id/lyrics`. `lines` is empty unless `synced`; `plain` is set for `synced` and `plain`. */
+export const RadioLyrics = z.object({
+  track_id: z.int(),
+  status: LyricsStatus,
+  lines: z.array(LyricLine),
+  plain: z.string().nullable(),
+});
+export type RadioLyrics = z.infer<typeof RadioLyrics>;
+
+/**
+ * The line being sung `elapsedMs` into the track: the last line that started at or before it, or
+ * -1 before the first. `lines` must be sorted by `ms` (the server sends them sorted).
+ */
+export function lyricIndex(lines: readonly LyricLine[], elapsedMs: number): number {
+  let low = 0;
+  let high = lines.length - 1;
+  let found = -1;
+  while (low <= high) {
+    const mid = (low + high) >> 1;
+    if (lines[mid]!.ms <= elapsedMs) {
+      found = mid;
+      low = mid + 1;
+    } else high = mid - 1;
+  }
+  return found;
+}
 
 /**
  * A ban (admins). `link`: a YouTube or Spotify link, stored as the id it names, so every form of
@@ -375,6 +511,10 @@ export const AuditAction = z.enum([
   "ban",
   "unban",
   "banned_removed",
+  "room_open",
+  "room_close",
+  "upvote",
+  "settings",
 ]);
 export type AuditAction = z.infer<typeof AuditAction>;
 export const RadioAuditEntry = z.object({
@@ -402,6 +542,12 @@ export const RadioError = z.enum([
   "full",
   "bad_request",
   "exists",
+  /** The radio already runs as many rooms as it may. */
+  "rooms_full",
+  /** You already have a room open. */
+  "room_limit",
+  /** You cannot upvote your own song. */
+  "own_track",
 ]);
 export type RadioError = z.infer<typeof RadioError>;
 

@@ -14,7 +14,7 @@ import { useMarkRead, useNotifications } from "./use-notifications";
 import { describeDue } from "../common/time";
 import { cn } from "../../lib/utils";
 
-/** In-app notifications. Reminders land here at their time; opening one marks it read. */
+/** In-app notifications; opening one marks it read. */
 export function NotificationBell() {
   const { href } = usePlazaLocation();
   const feed = useNotifications();
@@ -53,7 +53,7 @@ export function NotificationBell() {
         </div>
         <DropdownMenuSeparator />
         {items.length === 0 ? (
-          <p className="px-2 py-6 text-center text-14 text-secondary">Nothing yet. Reminders show up here.</p>
+          <p className="px-2 py-6 text-center text-14 text-secondary">Nothing yet.</p>
         ) : (
           <div className="max-h-96 overflow-y-auto">
             {items.map((item) => {

@@ -23,8 +23,9 @@ import { Button } from "../components/ui/button";
 import { cn } from "../lib/utils";
 import type { SaveResult } from "./api";
 import { Board } from "./board";
+import { RadioRoomField } from "./radio-widget";
 
-type Field = { key: string; label: string; kind: "number" | "string" | "boolean"; integer: boolean };
+type Field = { key: string; label: string; kind: "number" | "string" | "boolean" | "radio-room"; integer: boolean };
 
 /** Form fields straight from a widget's options schema, so a new option needs no editor change. */
 function optionFields(def: WidgetDef): Field[] {
@@ -33,7 +34,8 @@ function optionFields(def: WidgetDef): Field[] {
     const label: string = schema.description ?? key;
     if (inner instanceof z.ZodBoolean) return [{ key, label, kind: "boolean", integer: false }];
     if (inner instanceof z.ZodNumber) return [{ key, label, kind: "number", integer: inner.format === "safeint" }];
-    if (inner instanceof z.ZodString) return [{ key, label, kind: "string", integer: false }];
+    if (inner instanceof z.ZodString)
+      return [{ key, label, kind: schema.meta()?.input === "radio-room" ? "radio-room" : "string", integer: false }];
     return [];
   });
 }
@@ -219,6 +221,12 @@ export function BoardEditor({ initial, kind, now, orientation: start, onSave, on
               const value = (tile.options[field.key] ??
                 (def.options.parse({}) as Record<string, unknown>)[field.key]) as string | number | boolean;
               const set = (next: unknown) => patchTile({ options: { ...tile.options, [field.key]: next } });
+              if (field.kind === "radio-room")
+                return (
+                  <Labeled key={field.key} label={field.label}>
+                    <RadioRoomField className={inputClass} value={String(value)} onChange={set} feed={feed} />
+                  </Labeled>
+                );
               return field.kind === "boolean" ? (
                 <label key={field.key} className="flex items-center gap-2 text-14">
                   <input type="checkbox" checked={Boolean(value)} onChange={(e) => set(e.target.checked)} />

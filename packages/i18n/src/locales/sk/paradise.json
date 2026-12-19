@@ -1745,17 +1745,11 @@
     "nav": {
       "home": "Domov",
       "arena": "Aréna",
-      "xp": "XP",
-      "leaderboard": "Rebríček",
       "games": "Hry",
-      "events": "Udalosti",
-      "sap-lab": "SAP Lab",
       "focus": "Sústredenie",
-      "notes": "Poznámky",
-      "pesan-bareng": "Pesan Bareng",
       "lobby": "Lobby",
       "radio": "Rádio",
-      "standby": "Standby",
+      "display": "Displej",
       "profile": "Profil"
     },
     "unavailable": {

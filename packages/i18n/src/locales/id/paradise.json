@@ -1745,17 +1745,11 @@
     "nav": {
       "home": "Beranda",
       "arena": "Arena",
-      "xp": "XP",
-      "leaderboard": "Papan peringkat",
       "games": "Permainan",
-      "events": "Acara",
-      "sap-lab": "SAP Lab",
       "focus": "Fokus",
-      "notes": "Catatan",
-      "pesan-bareng": "Pesan Bareng",
       "lobby": "Lobi",
       "radio": "Radio",
-      "standby": "Standby",
+      "display": "Layar",
       "profile": "Profil"
     },
     "unavailable": {

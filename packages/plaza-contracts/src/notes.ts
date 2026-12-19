@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-/** Notes, reminders and notifications (module M5). Notes and reminders are private to their owner. */
+/** Notes and notifications (module M5). Notes are private to their owner. */
 
 export const NOTE_TITLE_MAX = 200;
 export const NOTE_BODY_MAX = 20_000;
@@ -29,45 +29,9 @@ export type NoteInput = z.input<typeof NoteInput>;
 
 export const NoteList = z.array(Note);
 
-export const REMINDER_TITLE_MAX = 200;
-
-export const Reminder = z.object({
-  id: z.uuid(),
-  title: z.string(),
-  due_at: z.iso.datetime(),
-  note_id: z.uuid().nullable(),
-  item: NoteIssue.nullable(),
-});
-export type Reminder = z.infer<typeof Reminder>;
-
-/**
- * `POST /api/reminders`. `due_at` is what the person saw in the preview (parsed with
- * `extractReminder` or `parseWhen`); the server only checks that it is ahead and within a year.
- * At most one of `note_id` and `issue_id`.
- */
-export const ReminderInput = z.object({
-  title: z.string().trim().min(1).max(REMINDER_TITLE_MAX),
-  due_at: z.iso.datetime({ offset: true }),
-  note_id: z.uuid().nullable().default(null),
-  issue_id: z.string().min(1).nullable().default(null),
-});
-export type ReminderInput = z.input<typeof ReminderInput>;
-
-/** `GET /api/reminders`: the person's reminders that have not gone off yet, soonest first. Delivered ones live in the bell. */
-export const ReminderList = z.array(Reminder);
-
-/** `GET /api/reminders/upcoming?limit=` (default 5, at most 20): the person's next undelivered reminders, soonest first. For Standby. */
-export const UpcomingReminder = z.object({
-  id: z.uuid(),
-  title: z.string(),
-  due_at: z.iso.datetime(),
-  item_ref: z.string().nullable(),
-});
-export type UpcomingReminder = z.infer<typeof UpcomingReminder>;
-export const UpcomingReminders = z.array(UpcomingReminder);
-
 export const Notification = z.object({
   id: z.uuid(),
+  /** `reminder`, `order` and `event` belong to removed features; old rows keep those kinds. */
   kind: z.enum(["reminder", "focus", "worklog", "profile", "order", "event"]),
   title: z.string(),
   body: z.string().nullable(),

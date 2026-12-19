@@ -34,7 +34,7 @@ function ChipBody({ station, connected }: { station: string; connected: boolean 
   return (
     <div className="flex h-8 max-w-64 items-center rounded-full border border-accent-strong/40 pr-1 pl-3 text-14 text-accent-primary">
       <Link
-        to={href("/radio")}
+        to={`${href("/radio")}?room=${encodeURIComponent(station)}`}
         aria-label={`Radio${title ? `: ${title}` : ""}. Open the radio page`}
         className="flex min-w-0 items-center gap-2 rounded-full outline-none focus-visible:ring-3 focus-visible:ring-accent-strong/50"
       >

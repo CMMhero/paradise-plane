@@ -1745,17 +1745,11 @@
     "nav": {
       "home": "首頁",
       "arena": "競技場",
-      "xp": "XP",
-      "leaderboard": "排行榜",
       "games": "遊戲",
-      "events": "活動",
-      "sap-lab": "SAP Lab",
       "focus": "專注",
-      "notes": "筆記",
-      "pesan-bareng": "Pesan Bareng",
       "lobby": "大廳",
       "radio": "電台",
-      "standby": "待機",
+      "display": "顯示器",
       "profile": "個人檔案"
     },
     "unavailable": {
