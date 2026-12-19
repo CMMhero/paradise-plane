@@ -10,7 +10,15 @@
  * axios) supaya bisa diuji: lihat tests/plaza-token.test.ts.
  */
 
-export type TPlazaTokenResponse = { token: string; expires_at: string };
+import type { TPlazaFeature } from "@plane/types";
+import { parsePlazaFeatures } from "@/lib/plaza-features";
+
+export type TPlazaTokenResponse = {
+  token: string;
+  expires_at: string;
+  /** Enabled Plaza feature keys. Missing (older Space) = all on, empty = all off. */
+  features?: string[];
+};
 
 /** A non-200 answer from `GET /api/plaza/token/`. `status` is undefined when the request never got an answer. */
 export class PlazaTokenError extends Error {
@@ -39,6 +47,8 @@ export type TPlazaTokenSource = {
   token: (options?: { forceRefresh?: boolean }) => Promise<string>;
   /** Bentuk `GetToken` Plaza: null bila token tak bisa didapat (Plaza lalu menjawab 401 sendiri). */
   getToken: (options?: { forceRefresh?: boolean }) => Promise<string | null>;
+  /** `features` dari token terakhir yang diterima, atau undefined bila belum ada atau klaimnya tak ada. */
+  features: () => TPlazaFeature[] | undefined;
   /** Lupakan token tersimpan, mis. sesudah keluar. */
   clear: () => void;
 };
@@ -90,6 +100,7 @@ export function createPlazaTokenSource({
   now?: () => number;
 }): TPlazaTokenSource {
   let cached: { token: string; refreshAt: number } | null = null;
+  let features: TPlazaFeature[] | undefined;
   // Satu request sekaligus: halaman Plaza memanggil getToken untuk tiap query
   // yang berangkat bersamaan, dan semuanya menunggu token yang sama.
   let inflight: Promise<string> | null = null;
@@ -103,6 +114,7 @@ export function createPlazaTokenSource({
         // Token yang umurnya di bawah dua kali margin tetap dipakai separuh umurnya.
         const keep = Math.max(lifetime - REFRESH_MARGIN_MS, lifetime / 2);
         cached = { token: response.token, refreshAt: fetchedAt + keep };
+        features = parsePlazaFeatures(response.features);
         return response.token;
       } finally {
         inflight = null;
@@ -128,8 +140,10 @@ export function createPlazaTokenSource({
         return null;
       }
     },
+    features: () => features,
     clear: () => {
       cached = null;
+      features = undefined;
     },
   };
 }

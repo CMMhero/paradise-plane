@@ -117,7 +117,7 @@ class TestToken:
         isi = _token(_masuk(anggota))
         klaim = _verifikasi(isi["token"])
 
-        assert set(klaim) == {"iss", "aud", "sub", "role", "iat", "exp", "jti"}
+        assert set(klaim) == {"iss", "aud", "sub", "role", "features", "iat", "exp", "jti"}
         assert klaim["iss"] == ISSUER
         assert klaim["aud"] == "plaza"
         assert klaim["sub"] == str(anggota.id)
@@ -141,6 +141,36 @@ class TestToken:
         kunci_lain = jwk.JWK.generate(kty="RSA", size=2048)
         with pytest.raises(Exception):
             jwt.JWT(jwt=token, key=kunci_lain, algs=["RS256"])
+
+
+SEMUA_FITUR = ["arena", "games", "sap-lab", "focus", "notes", "lobby", "radio", "display", "profiles"]
+
+
+class TestFitur:
+    def _fitur(self, user) -> list[str]:
+        isi = _token(_masuk(user))
+        klaim = _verifikasi(isi["token"])
+        assert isi["features"] == klaim["features"]
+        return klaim["features"]
+
+    def test_bawaan_semua_nyala(self, anggota):
+        assert self._fitur(anggota) == SEMUA_FITUR
+
+    def test_baris_kosong_tetap_nyala(self, anggota):
+        _setel(PLAZA_FEATURE_RADIO="", PLAZA_FEATURE_NOTES=" ", PLAZA_FEATURE_LOBBY="off")
+        assert self._fitur(anggota) == SEMUA_FITUR
+
+    def test_satu_mati(self, anggota):
+        _setel(PLAZA_FEATURE_SAP_LAB="0")
+        assert self._fitur(anggota) == [f for f in SEMUA_FITUR if f != "sap-lab"]
+
+    def test_semua_mati_larik_kosong(self, anggota):
+        _setel(**{f"PLAZA_FEATURE_{f.upper().replace('-', '_')}": "0" for f in SEMUA_FITUR})
+        assert self._fitur(anggota) == []
+
+    def test_kunci_asing_diabaikan(self, anggota):
+        _setel(PLAZA_FEATURE_BOGUS="0", PLAZA_FEATURE_HOME="0", PLAZA_FEATURE_EVENTS="0", PLAZA_FEATURE_XP="0")
+        assert self._fitur(anggota) == SEMUA_FITUR
 
 
 class TestPenolakan:

@@ -9,6 +9,7 @@ import useSWR from "swr";
 // hooks
 import { usePlazaAvailability } from "@/hooks/use-plaza";
 // lib
+import { isPlazaFeatureOn } from "@/lib/plaza-features";
 import { fetchPlazaCard, PLAZA_CARD_TTL_MS, plazaCardKey, type TPlazaCard } from "@/lib/plaza-card";
 
 /**
@@ -18,12 +19,18 @@ import { fetchPlazaCard, PLAZA_CARD_TTL_MS, plazaCardKey, type TPlazaCard } from
  * dikenal Plaza (404), atau request gagal.
  */
 export function usePlazaCard(sub: string | undefined) {
-  const { availability } = usePlazaAvailability();
-  const { data, isLoading } = useSWR<TPlazaCard | null>(plazaCardKey(availability, sub), () => fetchPlazaCard(sub!), {
-    revalidateOnFocus: false,
-    revalidateOnReconnect: false,
-    shouldRetryOnError: false,
-    dedupingInterval: PLAZA_CARD_TTL_MS,
-  });
-  return { card: data ?? null, isLoading, isAvailable: availability === "available" };
+  const { availability, features } = usePlazaAvailability();
+  // The card is part of Profiles: with that feature off nothing is requested or shown.
+  const profilesOn = isPlazaFeatureOn(features, "profiles");
+  const { data, isLoading } = useSWR<TPlazaCard | null>(
+    plazaCardKey(profilesOn ? availability : undefined, sub),
+    () => fetchPlazaCard(sub!),
+    {
+      revalidateOnFocus: false,
+      revalidateOnReconnect: false,
+      shouldRetryOnError: false,
+      dedupingInterval: PLAZA_CARD_TTL_MS,
+    }
+  );
+  return { card: data ?? null, isLoading, isAvailable: availability === "available" && profilesOn };
 }

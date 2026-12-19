@@ -35,6 +35,13 @@ const plazaTheme = (resolvedTheme: string | undefined): "light" | "dark" | undef
   return undefined;
 };
 
+/**
+ * `features` goes to PlazaApp only when the token carried it. The spread keeps
+ * this compiling against a vendored plaza-ui that has no such prop yet.
+ */
+const plazaFeatures = (features: string[] | undefined): { features?: string[] } =>
+  features === undefined ? {} : { features };
+
 function PlazaLoader() {
   return (
     <Loader className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-4 py-6 sm:px-6">
@@ -50,7 +57,7 @@ function PlazaPage() {
   const slug = workspaceSlug?.toString() ?? "";
   const { t } = useTranslation();
   const { resolvedTheme } = useTheme();
-  const { availability, retry } = usePlazaAvailability();
+  const { availability, features, retry } = usePlazaAvailability();
 
   let body;
   if (availability === undefined) body = <PlazaLoader />;
@@ -62,6 +69,7 @@ function PlazaPage() {
           workspaceSlug={slug}
           getToken={plazaTokens.getToken}
           theme={plazaTheme(resolvedTheme)}
+          {...plazaFeatures(features)}
         />
       </Suspense>
     );

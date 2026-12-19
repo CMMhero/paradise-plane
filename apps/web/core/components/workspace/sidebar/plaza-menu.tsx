@@ -16,6 +16,7 @@ import { useTranslation } from "@plane/i18n";
 import { ChevronRightIcon } from "@plane/propel/icons";
 import { cn } from "@plane/utils";
 // components
+import { isPlazaNavVisible } from "@/lib/plaza-features";
 import { PlazaNavIcon } from "@/components/plaza/plaza-nav-icon";
 import { plazaLabel } from "@/components/plaza/plaza-label";
 import { SidebarNavItem } from "@/components/sidebar/sidebar-navigation";
@@ -44,7 +45,7 @@ export const SidebarPlazaMenu = observer(function SidebarPlazaMenu() {
   const pathname = usePathname();
   const { workspaceSlug } = useParams();
   const { toggleSidebar } = useAppTheme();
-  const { availability } = usePlazaAvailability();
+  const { availability, features } = usePlazaAvailability();
   const { setValue: setOpen, storedValue: isOpen } = useLocalStorage<boolean>("is_plaza_menu_open", false);
 
   const base = `/${workspaceSlug?.toString() ?? ""}/plaza`;
@@ -96,16 +97,18 @@ export const SidebarPlazaMenu = observer(function SidebarPlazaMenu() {
       >
         {isOpen && (
           <Disclosure.Panel as="div" className="flex flex-col gap-0.5" static>
-            {plazaNav.map((item) => (
-              <Link key={item.key} href={`${base}${item.path}`} onClick={handleLinkClick}>
-                <SidebarNavItem isActive={isPlazaItemActive(pathname, base, item.path)}>
-                  <div className="flex items-center gap-1.5 py-[1px]">
-                    <PlazaNavIcon name={item.icon} />
-                    <p className="text-13 leading-5 font-medium">{plazaLabel(t, item)}</p>
-                  </div>
-                </SidebarNavItem>
-              </Link>
-            ))}
+            {plazaNav
+              .filter((item) => isPlazaNavVisible(item.key, features))
+              .map((item) => (
+                <Link key={item.key} href={`${base}${item.path}`} onClick={handleLinkClick}>
+                  <SidebarNavItem isActive={isPlazaItemActive(pathname, base, item.path)}>
+                    <div className="flex items-center gap-1.5 py-[1px]">
+                      <PlazaNavIcon name={item.icon} />
+                      <p className="text-13 leading-5 font-medium">{plazaLabel(t, item)}</p>
+                    </div>
+                  </SidebarNavItem>
+                </Link>
+              ))}
           </Disclosure.Panel>
         )}
       </Transition>

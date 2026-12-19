@@ -11,7 +11,12 @@
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { Button } from "@plane/propel/button";
 import { TOAST_TYPE, setToast } from "@plane/propel/toast";
-import type { IFormattedInstanceConfiguration, TInstancePlazaConfigurationKeys } from "@plane/types";
+import type {
+  IFormattedInstanceConfiguration,
+  TInstancePlazaConfigurationKeys,
+  TInstancePlazaFeatureConfigurationKeys,
+  TPlazaFeature,
+} from "@plane/types";
 import { ToggleSwitch } from "@plane/ui";
 // components
 import { ControllerInput } from "@/components/common/controller-input";
@@ -19,6 +24,19 @@ import { UnsavedBar } from "@/components/common/unsaved-changes";
 // hooks
 import { useGodmodeStrings } from "@/app/i18n/godmode";
 import { useInstance } from "@/hooks/store";
+
+/** Same keys, same order as `KUNCI_FITUR` in apps/api/plane/plaza/fitur.py. */
+const FITUR: readonly { key: TPlazaFeature; config: TInstancePlazaFeatureConfigurationKeys }[] = [
+  { key: "arena", config: "PLAZA_FEATURE_ARENA" },
+  { key: "games", config: "PLAZA_FEATURE_GAMES" },
+  { key: "sap-lab", config: "PLAZA_FEATURE_SAP_LAB" },
+  { key: "focus", config: "PLAZA_FEATURE_FOCUS" },
+  { key: "notes", config: "PLAZA_FEATURE_NOTES" },
+  { key: "lobby", config: "PLAZA_FEATURE_LOBBY" },
+  { key: "radio", config: "PLAZA_FEATURE_RADIO" },
+  { key: "display", config: "PLAZA_FEATURE_DISPLAY" },
+  { key: "profiles", config: "PLAZA_FEATURE_PROFILES" },
+];
 
 type NilaiPlaza = Record<TInstancePlazaConfigurationKeys, string>;
 
@@ -44,6 +62,11 @@ export function PlazaForm({ config }: { config: IFormattedInstanceConfiguration 
       PLAZA_KEY_ID: config.PLAZA_KEY_ID ?? "",
       PLAZA_SECRET: config.PLAZA_SECRET ?? "",
       PLAZA_BASE_URL: config.PLAZA_BASE_URL ?? "",
+      // Only "0" turns a feature off, like the server: a missing row means on.
+      ...(Object.fromEntries(FITUR.map(({ config: k }) => [k, config[k] === "0" ? "0" : "1"])) as Record<
+        TInstancePlazaFeatureConfigurationKeys,
+        string
+      >),
     },
   });
   const [keyId, rahasia] = useWatch({ control, name: ["PLAZA_KEY_ID", "PLAZA_SECRET"] });
@@ -126,6 +149,37 @@ export function PlazaForm({ config }: { config: IFormattedInstanceConfiguration 
           error={false}
           required={false}
         />
+      </div>
+      <div className="space-y-2">
+        <div>
+          <div className="text-13 font-medium text-primary">{t.features_title}</div>
+          <div className="text-11 text-tertiary">{t.features_help}</div>
+        </div>
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          {FITUR.map(({ key, config: name }) => (
+            <div
+              key={key}
+              className="flex items-center justify-between gap-4 rounded-card border border-subtle px-4 py-2"
+            >
+              <div className="min-w-0">
+                <div className="text-13 font-medium text-primary">{t.features[key].label}</div>
+                <div className="text-11 text-tertiary">{t.features[key].help}</div>
+              </div>
+              <Controller
+                control={control}
+                name={name}
+                render={({ field: { value, onChange } }) => (
+                  <ToggleSwitch
+                    value={value !== "0"}
+                    onChange={() => onChange(value === "0" ? "1" : "0")}
+                    size="sm"
+                    disabled={isSubmitting}
+                  />
+                )}
+              />
+            </div>
+          ))}
+        </div>
       </div>
       <Button variant="primary" size="lg" onClick={handleSubmit(simpan)} loading={isSubmitting} disabled={!isDirty}>
         {isSubmitting ? t.saving : t.save}
