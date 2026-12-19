@@ -575,6 +575,26 @@ class TestIssue:
         assert _kirim("GET", f"{BASE}/issues/{uuid4()}/").status_code == 404
 
 
+@pytest.mark.django_db
+class TestWorkspaceLogo:
+    @pytest.mark.parametrize(
+        "logo,harapan",
+        [
+            ("/api/assets/v2/static/abc/", "https://space.example.com/api/assets/v2/static/abc/"),
+            ("https://cdn.example.com/logo.png", "https://cdn.example.com/logo.png"),
+            ("http://cdn.example.com/logo.png", None),
+            ("", None),
+        ],
+    )
+    def test_logo_absolut_https_atau_kosong(self, plaza, workspace, settings, logo, harapan):
+        settings.WEB_URL = "https://space.example.com"
+        workspace.logo = logo
+        workspace.save()
+        r = _kirim("GET", f"{BASE}/workspace/")
+        assert r.status_code == 200
+        assert r.json() == {"name": workspace.name, "logo_url": harapan}
+
+
 URL_TUGAS = "/api/workspaces/{slug}/projects/{project_id}/issues/"
 URL_PERSETUJUAN = "/api/workspaces/{slug}/projects/{project_id}/persetujuan-penugasan/"
 
