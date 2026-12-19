@@ -61,6 +61,7 @@ export function PlazaForm({ config }: { config: IFormattedInstanceConfiguration 
       PLAZA_KEY_ID: config.PLAZA_KEY_ID ?? "",
       PLAZA_SECRET: config.PLAZA_SECRET ?? "",
       PLAZA_BASE_URL: config.PLAZA_BASE_URL ?? "",
+      PLAZA_INTERNAL_URL: config.PLAZA_INTERNAL_URL ?? "",
       // Only "0" turns a feature off, like the server: a missing row means on.
       ...(Object.fromEntries(FITUR.map(({ config: k }) => [k, config[k] === "0" ? "0" : "1"])) as Record<
         TInstancePlazaFeatureConfigurationKeys,
@@ -145,6 +146,16 @@ export function PlazaForm({ config }: { config: IFormattedInstanceConfiguration 
           label={t.base_url}
           description={t.base_url_help}
           placeholder="https://space.paradiseperkasa.com/plaza"
+          error={false}
+          required={false}
+        />
+        <ControllerInput
+          control={control}
+          type="text"
+          name="PLAZA_INTERNAL_URL"
+          label={t.internal_url}
+          description={t.internal_url_help}
+          placeholder="http://plaza:3000/plaza"
           error={false}
           required={false}
         />

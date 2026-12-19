@@ -1,4 +1,12 @@
-import { FLANGE_CLASSES, LOBBY_CHANNEL, LobbyDirectoryEvent, type Surface, type WidgetKey } from "@plaza/contracts";
+import {
+  FLANGE_CLASSES,
+  LOBBY_CHANNEL,
+  LobbyDirectoryEvent,
+  type GameId,
+  type PlayStatus,
+  type Surface,
+  type WidgetKey,
+} from "@plaza/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
@@ -222,26 +230,34 @@ function Badges() {
   );
 }
 
-const GAME_PAGE = { "kata-pipa": "/games/kata-pipa", "sambung-pipa": "/games/sambung-pipa" } as const;
-const GAME_NAME = { "kata-pipa": "Kata Pipa", "sambung-pipa": "Sambung Pipa" } as const;
+const GAME_NAME = {
+  "kata-pipa": "Kata Pipa",
+  "sambung-pipa": "Sambung Pipa",
+  "group-up": "Group Up",
+  "spec-match": "Spec Match",
+  "fitting-fit": "Fitting Fit",
+} as const satisfies Record<GameId, string>;
 const PLAY_TEXT = { new: "Play", playing: "Continue", won: "Solved", lost: "Done" } as const;
 
-function Games({ w }: Props) {
+const isDone = (status: PlayStatus) => status === "won" || status === "lost";
+
+/** Five games do not fit a one-row tile, so it shows the two still to play first. */
+function Games({ w, h }: Props) {
   const { href } = usePlazaLocation();
   const games = useGames();
   if (!games.data) return <Loading label="Daily games" error={games.error} />;
+  const all = games.data.games;
+  const done = all.filter(({ today }) => isDone(today.status)).length;
+  const shown =
+    h > 1 ? all : [...all].sort((a, b) => Number(isDone(a.today.status)) - Number(isDone(b.today.status))).slice(0, 2);
   return (
-    <Shell label="Daily games" more={{ to: "/games", text: "All" }}>
+    <Shell label={`Daily games · ${done}/${all.length}`} more={{ to: "/games", text: "All" }}>
       <ul className="sb-list">
-        {games.data.games.map(({ today, stats }) => (
+        {shown.map(({ today, stats }) => (
           <li key={today.game}>
             <span>{w === 1 ? GAME_NAME[today.game] : `${GAME_NAME[today.game]} #${today.number}`}</span>
             {w > 1 && <em>{stats.current_streak > 0 ? `${stats.current_streak} won in a row` : ""}</em>}
-            <Link
-              className="sb-btn"
-              to={href(GAME_PAGE[today.game])}
-              data-done={today.status === "won" || today.status === "lost"}
-            >
+            <Link className="sb-btn" to={href(`/games/${today.game}`)} data-done={isDone(today.status)}>
               {PLAY_TEXT[today.status]}
             </Link>
           </li>

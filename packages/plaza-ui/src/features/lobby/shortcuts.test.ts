@@ -1,0 +1,58 @@
+import { Window } from "happy-dom";
+import { describe, expect, test } from "vite-plus/test";
+import { bindShortcut, boundShortcut, EMOTE_KEYS, meaningOf, SHORTCUTS, WALK_KEYS } from "./shortcuts";
+
+const press = (key: string, extra: Partial<Parameters<typeof meaningOf>[0]> = {}) =>
+  meaningOf({ key, shiftKey: false, ctrlKey: false, altKey: false, metaKey: false, target: null, ...extra });
+
+describe("lobby shortcuts", () => {
+  test("no key is bound twice, and none takes a walking or emote key", () => {
+    const taken = SHORTCUTS.map((entry) => `${entry.shift && entry.key !== "?" ? "shift+" : ""}${entry.key}`);
+    expect(new Set(taken).size).toBe(taken.length);
+    for (const entry of SHORTCUTS) {
+      if (!entry.shift) expect(WALK_KEYS[entry.key], entry.id).toBeUndefined();
+      expect((EMOTE_KEYS as readonly string[]).includes(entry.key), entry.id).toBe(false);
+    }
+    expect(new Set(SHORTCUTS.map((entry) => entry.id)).size).toBe(SHORTCUTS.length);
+  });
+
+  test("each key means what the table says", () => {
+    expect(press("t")).toEqual({ kind: "shortcut", id: "chat" });
+    expect(press("T")).toEqual({ kind: "shortcut", id: "chat" });
+    expect(press("A", { shiftKey: true })).toEqual({ kind: "shortcut", id: "apps" });
+    expect(press("a")).toEqual({ kind: "walk", key: "a" });
+    expect(press("ArrowUp")).toEqual({ kind: "walk", key: "arrowup" });
+    expect(press("?", { shiftKey: true })).toEqual({ kind: "shortcut", id: "help" });
+    expect(press("Escape")).toEqual({ kind: "shortcut", id: "close" });
+    expect(press("3")).toEqual({ kind: "emote", slot: 2 });
+    expect(press("q")).toBeNull();
+  });
+
+  test("ignored while typing, and with Ctrl, Alt or Meta held", () => {
+    const { document } = new Window();
+    const input = document.createElement("input");
+    const area = document.createElement("textarea");
+    const editable = document.createElement("div");
+    editable.contentEditable = "true";
+    document.body.append(input, area, editable);
+    for (const target of [input, area, editable] as unknown as EventTarget[]) {
+      expect(press("t", { target })).toBeNull();
+      expect(press("w", { target })).toBeNull();
+      expect(press("1", { target })).toBeNull();
+    }
+    expect(press("t", { ctrlKey: true })).toBeNull();
+    expect(press("r", { metaKey: true })).toBeNull();
+    expect(press("w", { altKey: true })).toBeNull();
+    const button = document.createElement("button") as unknown as EventTarget;
+    expect(press("t", { target: button })).toEqual({ kind: "shortcut", id: "chat" });
+  });
+
+  test("a feature outside the page can take a free shortcut, and give it back", () => {
+    let opened = 0;
+    const release = bindShortcut("messages", () => (opened += 1));
+    boundShortcut("messages")?.();
+    expect(opened).toBe(1);
+    release();
+    expect(boundShortcut("messages")).toBeNull();
+  });
+});

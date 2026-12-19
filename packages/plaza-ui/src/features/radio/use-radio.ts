@@ -4,6 +4,7 @@ import {
   radioChannel,
   type BanInput,
   type LyricsStatus,
+  type PresetPatch,
   type RadioResolution,
   type RadioSettingsPatch,
   type RoomCreate,
@@ -16,23 +17,30 @@ import {
   addBan,
   clearQueue,
   closeRoom,
+  createPreset,
   createRoom,
+  deletePreset,
   fetchAudit,
   fetchBans,
   fetchLyrics,
+  fetchPresets,
   fetchResolution,
   fetchRooms,
   fetchSettings,
   fetchSnapshot,
   fetchStations,
+  patchPreset,
   patchSettings,
   patchStation,
+  queuePreset,
   queueTracks,
   removeBan,
   removeTrack,
+  setAutoplay,
   setUpvote,
   skipTrack,
   startResolve,
+  type QueueInput,
 } from "./radio-api";
 import { apiErrorCopy } from "./radio-format";
 import { radioPlayer } from "./radio-player";
@@ -143,9 +151,65 @@ function useRefreshStation(station: string) {
 export function useQueueTracks(station: string) {
   const refresh = useRefreshStation(station);
   return useMutation({
-    mutationFn: (input: { resolutionId: string; videoIds: string[] }) =>
-      queueTracks(station, input.resolutionId, input.videoIds),
+    mutationFn: (input: QueueInput) => queueTracks(station, input),
     onSettled: refresh,
+  });
+}
+
+const PRESETS_KEY = ["radio", "presets"] as const;
+
+/** The admins' stations. Admins also get the disabled ones, so `enabled` can be switched back on. */
+export function usePresets(enabled = true) {
+  return useQuery({ queryKey: PRESETS_KEY, queryFn: fetchPresets, staleTime: 60_000, enabled });
+}
+
+/** The emoji of a preset, for a live item that has no cover. Null until the list loads or when it has none. */
+export function usePresetEmoji(): (presetId: number | null) => string | null {
+  const presets = usePresets();
+  return (presetId) =>
+    presetId === null ? null : (presets.data?.find((preset) => preset.id === presetId)?.emoji ?? null);
+}
+
+export function useQueuePreset(station: string) {
+  const refresh = useRefreshStation(station);
+  return useMutation({
+    mutationFn: (input: { presetId: number; playNow: boolean; untilSkipped: boolean }) =>
+      queuePreset(station, input.presetId, input),
+    onSettled: refresh,
+  });
+}
+
+export function useSetAutoplay(station: string) {
+  const client = useQueryClient();
+  const refresh = useRefreshStation(station);
+  return useMutation({
+    mutationFn: (presetId: number | null) => setAutoplay(station, presetId),
+    onSuccess: () => client.invalidateQueries({ queryKey: STATIONS_KEY }),
+    onSettled: refresh,
+  });
+}
+
+export function useCreatePreset() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (input: Parameters<typeof createPreset>[0]) => createPreset(input),
+    onSuccess: () => client.invalidateQueries({ queryKey: PRESETS_KEY }),
+  });
+}
+
+export function usePatchPreset() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { id: number; patch: PresetPatch }) => patchPreset(input.id, input.patch),
+    onSuccess: () => client.invalidateQueries({ queryKey: PRESETS_KEY }),
+  });
+}
+
+export function useDeletePreset() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => deletePreset(id),
+    onSuccess: () => client.invalidateQueries({ queryKey: PRESETS_KEY }),
   });
 }
 

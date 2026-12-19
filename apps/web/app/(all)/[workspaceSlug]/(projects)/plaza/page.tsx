@@ -23,6 +23,7 @@ import { PageHead } from "@/components/core/page-title";
 import { plazaTokens, usePlazaAvailability } from "@/hooks/use-plaza";
 import useSWR from "swr";
 import { useHomeHostWidgets } from "@/components/home/host-widgets";
+import { usePlazaHostChat } from "@/components/plaza/host-chat";
 import { useHome } from "@/hooks/store/use-home";
 
 const PlazaApp = lazy(() => import("@plaza/ui").then((m) => ({ default: m.PlazaApp })));
@@ -59,6 +60,8 @@ function PlazaPage() {
   const { fetchWidgets } = useHome();
   useSWR(slug ? `HOME_DASHBOARD_WIDGETS_${slug}` : null, () => fetchWidgets(slug), { revalidateOnFocus: false });
   const host = useHomeHostWidgets(slug);
+  // Obrolan Space untuk panel Messages di lobby; tidak ada bila modul Chat mati.
+  const hostChat = usePlazaHostChat(slug);
 
   let body;
   if (availability === undefined) body = <PlazaLoader />;
@@ -72,6 +75,7 @@ function PlazaPage() {
           theme={plazaTheme(resolvedTheme)}
           features={features}
           hostWidgets={host.widgets}
+          hostChat={hostChat}
         />
       </Suspense>
     );

@@ -1,13 +1,38 @@
-import { Music } from "lucide-react";
+import { Music, Radio } from "lucide-react";
 import { cn } from "../../lib/utils";
 
-/** A track's cover. Decorative: the title next to it says what it is. */
-export function Thumb({ url, className }: { url: string | null; className?: string }) {
-  return url ? (
-    <img src={url} alt="" loading="lazy" className={cn("shrink-0 rounded-lg bg-layer-2 object-cover", className)} />
-  ) : (
-    <span className={cn("grid shrink-0 place-items-center rounded-lg bg-layer-2 text-secondary", className)}>
-      <Music className="size-4" aria-hidden />
+/**
+ * A track's cover. Decorative: the title next to it says what it is. Without a cover, a live item
+ * shows its station's emoji or a radio icon, and a song shows a note.
+ */
+export function Thumb({
+  url,
+  emoji = null,
+  live = false,
+  className,
+}: {
+  url: string | null;
+  emoji?: string | null;
+  live?: boolean;
+  className?: string;
+}) {
+  if (url) {
+    return (
+      <img src={url} alt="" loading="lazy" className={cn("shrink-0 rounded-lg bg-layer-2 object-cover", className)} />
+    );
+  }
+  return (
+    <span
+      className={cn("grid shrink-0 place-items-center rounded-lg bg-layer-2 text-secondary", className)}
+      aria-hidden
+    >
+      {emoji ? (
+        <span className="text-18 leading-none">{emoji}</span>
+      ) : live ? (
+        <Radio className="size-4" />
+      ) : (
+        <Music className="size-4" />
+      )}
     </span>
   );
 }

@@ -3,10 +3,20 @@ import { LogIn, LogOut, SkipForward, Volume2, VolumeX } from "lucide-react";
 import { Button } from "../../components/ui/button";
 import { useNow } from "../common/use-now";
 import { LyricsView } from "./lyrics-view";
-import { apiErrorCopy, clock, clockOffset, elapsedSeconds, playerStatusCopy } from "./radio-format";
+import { LiveBadge } from "./live-badge";
+import {
+  apiErrorCopy,
+  clock,
+  clockOffset,
+  elapsedSeconds,
+  noticeVisible,
+  NOTICE_COPY,
+  playerStatusCopy,
+  progressPercent,
+} from "./radio-format";
 import { radioPlayer, useRadioPlayer } from "./radio-player";
 import { Thumb } from "./thumb";
-import { useSkip } from "./use-radio";
+import { usePresetEmoji, useSkip } from "./use-radio";
 
 export type Me = { sub: string; isAdmin: boolean };
 
@@ -88,33 +98,71 @@ export function SkipButton({
   );
 }
 
-/** The track on air, the join button and the lyrics. */
+/** The room's short-lived line (stream lost, live limit, station paused) for `NOTICE_SHOW_MS` after it happened. */
+export function NoticeLine({ snapshot, receivedAt }: { snapshot: RadioSnapshot; receivedAt: number }) {
+  const now = useNow(1_000);
+  const { notice } = snapshot;
+  if (!noticeVisible(notice, now.getTime(), clockOffset(snapshot.server_time, receivedAt))) return null;
+  return (
+    <p className="rounded-lg bg-layer-2 px-3 py-2 text-14 text-secondary" role="status" data-testid="radio-notice">
+      {NOTICE_COPY[notice.kind]}
+      {notice.title ? `: ${notice.title}` : ""}
+    </p>
+  );
+}
+
+/** The track on air (or the autoplay station), the join button and the lyrics. */
 export function NowPlayingCard({ snapshot, receivedAt, me }: { snapshot: RadioSnapshot; receivedAt: number; me: Me }) {
-  const { station, now_playing: track, off } = snapshot;
+  const { station, now_playing: track, off, autoplay } = snapshot;
   const { player, joined } = useJoined(station.id);
   const elapsed = useElapsed(snapshot, receivedAt);
-  const percent = track && elapsed !== null && track.duration_s > 0 ? (elapsed / track.duration_s) * 100 : 0;
+  const percent = track ? progressPercent(elapsed, track.duration_s) : 0;
   const status = player.station === station.id ? playerStatusCopy(player.status, player.error) : null;
+  const emojiOf = usePresetEmoji();
+  const onAir = !track && autoplay?.on_air ? autoplay : null;
 
   return (
     <section aria-label="Now playing" className="flex flex-col gap-4 rounded-xl bg-layer-1 p-4 sm:p-5">
       <div className="flex items-center gap-4">
-        <Thumb url={track?.thumbnail_url ?? null} className="size-20 sm:size-24" />
+        <Thumb
+          url={track?.thumbnail_url ?? null}
+          emoji={onAir ? onAir.preset.emoji : emojiOf(track?.preset_id ?? null)}
+          live={track?.live || onAir !== null}
+          className="size-20 sm:size-24"
+        />
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           {track ? (
             <>
               <p className="line-clamp-2 text-16 font-semibold">{track.title}</p>
               <p className="truncate text-14 text-secondary">
-                {track.channel ?? "Unknown artist"} · {track.requested_by.name}
+                {track.channel ?? track.stream_host ?? "Unknown artist"} · {track.requested_by.name}
               </p>
-              <div className="mt-1 flex items-center gap-2 text-12 text-secondary tabular-nums">
-                <span>{elapsed === null ? "0:00" : clock(elapsed)}</span>
-                <div aria-hidden className="h-1 flex-1 overflow-hidden rounded-full bg-layer-2">
-                  <div className="h-full bg-accent-primary" style={{ width: `${percent}%` }} />
+              {track.live ? (
+                <div className="mt-1 flex min-w-0 items-center gap-2 text-12 text-secondary">
+                  <LiveBadge />
+                  {track.stream_title && <span className="truncate">{track.stream_title}</span>}
                 </div>
-                <span>{clock(track.duration_s)}</span>
-              </div>
+              ) : (
+                <div className="mt-1 flex items-center gap-2 text-12 text-secondary tabular-nums">
+                  <span>{elapsed === null ? "0:00" : clock(elapsed)}</span>
+                  <div aria-hidden className="h-1 flex-1 overflow-hidden rounded-full bg-layer-2">
+                    <div className="h-full bg-accent-primary" style={{ width: `${percent}%` }} />
+                  </div>
+                  <span>{track.duration_s === null ? "" : clock(track.duration_s)}</span>
+                </div>
+              )}
               {track.paused && <p className="text-12 text-secondary">Paused until someone joins.</p>}
+            </>
+          ) : onAir ? (
+            <>
+              <p className="line-clamp-2 text-16 font-semibold">{onAir.preset.name}</p>
+              <p className="truncate text-14 text-secondary">
+                Station{onAir.preset.genre ? ` · ${onAir.preset.genre}` : ""}
+              </p>
+              <div className="mt-1 flex min-w-0 items-center gap-2 text-12 text-secondary">
+                <LiveBadge />
+                {onAir.title && <span className="truncate">{onAir.title}</span>}
+              </div>
             </>
           ) : (
             <p className="text-14 text-secondary">Nothing playing. Add a song.</p>
@@ -122,7 +170,9 @@ export function NowPlayingCard({ snapshot, receivedAt, me }: { snapshot: RadioSn
         </div>
       </div>
 
-      {track && <LyricsView track={track} elapsed={elapsed} />}
+      <NoticeLine snapshot={snapshot} receivedAt={receivedAt} />
+
+      {track && !track.live && <LyricsView track={track} elapsed={elapsed} />}
 
       {off === null && (
         <div className="flex flex-wrap items-center gap-2">

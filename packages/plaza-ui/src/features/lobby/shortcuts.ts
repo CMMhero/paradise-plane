@@ -1,0 +1,114 @@
+/**
+ * Every keyboard shortcut of the lobby, in one table. The key handler, the hint badges on the
+ * HUD buttons, their tooltips and the cheat sheet all read it, so a key is defined once.
+ *
+ * Walking uses W A S D and the arrow keys, and the number keys play your favourite emotes, so no
+ * shortcut takes those (Apps is Shift+A because A walks left). Shortcuts never fire while you
+ * type in a field, or with Ctrl, Alt or Meta held.
+ */
+
+export type ShortcutId =
+  | "chat"
+  | "interact"
+  | "rooms"
+  | "people"
+  | "messages"
+  | "apps"
+  | "look"
+  | "emotes"
+  | "fullscreen"
+  | "hallway"
+  | "help"
+  | "close";
+
+export type Shortcut = {
+  id: ShortcutId;
+  /** `KeyboardEvent.key`, lower case for letters. */
+  key: string;
+  shift: boolean;
+  /** How the key is shown: on badges, in tooltips and in the cheat sheet. */
+  label: string;
+  /** What it does, for the cheat sheet. */
+  action: string;
+};
+
+export const SHORTCUTS: readonly Shortcut[] = [
+  { id: "chat", key: "t", shift: false, label: "T", action: "Chat" },
+  { id: "interact", key: "e", shift: false, label: "E", action: "Sit, stand or go through a door" },
+  { id: "rooms", key: "r", shift: false, label: "R", action: "Rooms" },
+  { id: "people", key: "p", shift: false, label: "P", action: "People" },
+  { id: "messages", key: "m", shift: false, label: "M", action: "Messages" },
+  { id: "apps", key: "a", shift: true, label: "⇧A", action: "Apps" },
+  { id: "look", key: "l", shift: false, label: "L", action: "Look and settings" },
+  { id: "emotes", key: "x", shift: false, label: "X", action: "Emotes" },
+  { id: "fullscreen", key: "f", shift: false, label: "F", action: "Full screen" },
+  { id: "hallway", key: "h", shift: false, label: "H", action: "Back to the Hallway" },
+  { id: "help", key: "?", shift: true, label: "?", action: "Show these shortcuts" },
+  { id: "close", key: "escape", shift: false, label: "Esc", action: "Close the open panel" },
+];
+
+/** Walking keys, as `KeyboardEvent.key` (letters lower case), and the direction each walks. */
+export const WALK_KEYS: Readonly<Record<string, { x: number; y: number }>> = {
+  arrowleft: { x: -1, y: 0 },
+  a: { x: -1, y: 0 },
+  arrowright: { x: 1, y: 0 },
+  d: { x: 1, y: 0 },
+  arrowup: { x: 0, y: -1 },
+  w: { x: 0, y: -1 },
+  arrowdown: { x: 0, y: 1 },
+  s: { x: 0, y: 1 },
+};
+
+/** Number keys 1 to 9 play favourite emote 1 to 9. */
+export const EMOTE_KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"] as const;
+
+export const shortcut = (id: ShortcutId): Shortcut => SHORTCUTS.find((entry) => entry.id === id)!;
+
+/** "Chat (T)", for a tooltip. */
+export const withKey = (text: string, id: ShortcutId) => `${text} (${shortcut(id).label})`;
+
+type KeyLike = Pick<KeyboardEvent, "key" | "shiftKey" | "ctrlKey" | "altKey" | "metaKey"> & {
+  target: EventTarget | null;
+};
+
+/** Typing somewhere: an input, a text area, a select or editable content. */
+export function isTyping(target: EventTarget | null): boolean {
+  if (!target || typeof (target as Element).closest !== "function") return false;
+  const element = target as HTMLElement;
+  if (element.isContentEditable) return true;
+  return element.closest("input, textarea, select, [contenteditable=''], [contenteditable='true']") !== null;
+}
+
+/** What a key press means in the lobby: a shortcut, a walking key, an emote slot, or nothing. */
+export type KeyMeaning =
+  | { kind: "shortcut"; id: ShortcutId }
+  | { kind: "walk"; key: string }
+  | { kind: "emote"; slot: number }
+  | null;
+
+export function meaningOf(event: KeyLike): KeyMeaning {
+  if (event.ctrlKey || event.altKey || event.metaKey || isTyping(event.target)) return null;
+  const key = event.key.length === 1 ? event.key.toLowerCase() : event.key.toLowerCase();
+  // "?" is Shift+/ on most layouts; it is matched by the character alone.
+  const hit = SHORTCUTS.find((entry) => entry.key === key && (entry.key === "?" || entry.shift === event.shiftKey));
+  if (hit) return { kind: "shortcut", id: hit.id };
+  if (WALK_KEYS[key]) return { kind: "walk", key };
+  const slot = (EMOTE_KEYS as readonly string[]).indexOf(event.key);
+  if (slot >= 0 && !event.shiftKey) return { kind: "emote", slot };
+  return null;
+}
+
+const bound = new Map<ShortcutId, () => void>();
+
+/**
+ * Lets a feature outside the lobby page take a shortcut the page leaves free, such as Messages
+ * (M). Returns the function that gives it back. The page's own actions win over bound ones.
+ */
+export function bindShortcut(id: ShortcutId, action: () => void): () => void {
+  bound.set(id, action);
+  return () => {
+    if (bound.get(id) === action) bound.delete(id);
+  };
+}
+
+export const boundShortcut = (id: ShortcutId) => bound.get(id) ?? null;

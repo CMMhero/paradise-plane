@@ -19,6 +19,7 @@ import { useInstance } from "@/hooks/store";
 import type { Route } from "./+types/page";
 // local
 import { PlazaForm } from "./form";
+import { KataPipaAnswers } from "./kata-pipa-answers";
 
 const PlazaPage = observer(function PlazaPage(_props: Route.ComponentProps) {
   const { s } = useGodmodeStrings();
@@ -31,9 +32,14 @@ const PlazaPage = observer(function PlazaPage(_props: Route.ComponentProps) {
     <PageWrapper header={t.tabs.integrations_plaza}>
       <MenuTabs menu="integrations" />
       {formattedConfig ? (
-        <Section title={t.plaza.card_title} description={t.plaza.card_help}>
-          <PlazaForm config={formattedConfig} />
-        </Section>
+        <div className="space-y-10">
+          <Section title={t.plaza.card_title} description={t.plaza.card_help}>
+            <PlazaForm config={formattedConfig} />
+          </Section>
+          <Section title={t.plaza.answers.title} description={t.plaza.answers.help}>
+            <KataPipaAnswers enabled={formattedConfig.PLAZA_ENABLED === "1"} />
+          </Section>
+        </div>
       ) : (
         <Loader className="space-y-8">
           <Loader.Item height="50px" width="50%" />

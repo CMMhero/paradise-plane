@@ -1,4 +1,4 @@
-import { BUBBLE_MS, DEFAULT_AVATAR, MAX_SPEED, roomById, type LobbyPerson } from "@plaza/contracts";
+import { BUBBLE_MS, DEFAULT_AVATAR, roomById, type LobbyPerson } from "@plaza/contracts";
 import { describe, expect, test } from "vite-plus/test";
 import {
   applyEvent,
@@ -7,18 +7,12 @@ import {
   createLobbyState,
   emoteAt,
   EMOTE_MS,
-  facingOf,
-  INTERP_DELAY_MS,
   joystickVector,
-  LOCAL_SPEED,
   MIN_SCALE,
   nearestFreeSeat,
   personAt,
-  positionAt,
-  reconcile,
   screenToRoom,
   seatAt,
-  stepLocal,
 } from "./lobby-state";
 import { tagName } from "./lobby-draw";
 
@@ -101,33 +95,22 @@ describe("applyEvent", () => {
   test("tick appends samples and ignores unknown people", () => {
     const state = seeded();
     expect(applyEvent(state, { kind: "tick", moves: [{ sub: "zzz", x: 1, y: 1 }] }, 10)).toBe("none");
-    expect(applyEvent(state, { kind: "tick", moves: [{ sub: "b", x: 300, y: 200 }] }, 100)).toBe("motion");
-    expect(state.people.get("b")!.samples).toHaveLength(2);
+    expect(applyEvent(state, { kind: "tick", moves: [{ sub: "b", x: 230, y: 200 }] }, 100)).toBe("motion");
+    expect(state.people.get("b")!.track.samples).toHaveLength(2);
+  });
+
+  test("your own ticks confirm your prediction instead of adding samples", () => {
+    const state = seeded();
+    expect(state.self?.pos).toEqual({ x: 100, y: 100 });
+    applyEvent(state, { kind: "tick", t: 1_000, moves: [{ sub: "a", x: 140, y: 100, s: 0, r: 0 }] }, 100);
+    expect(state.self?.base).toEqual({ x: 140, y: 100 });
+    expect(state.people.get("a")!.track.samples).toHaveLength(1);
   });
 
   test("muted event", () => {
     const state = seeded();
     expect(applyEvent(state, { kind: "muted", until: "2030-01-01T00:00:00.000Z" }, 1)).toBe("muted");
     expect(state.mutedUntil).toBe("2030-01-01T00:00:00.000Z");
-  });
-});
-
-describe("interpolation", () => {
-  test("midpoint between two ticks, delayed", () => {
-    const state = seeded();
-    applyEvent(state, { kind: "tick", moves: [{ sub: "b", x: 300, y: 200 }] }, 100);
-    // target time = now - delay; samples at t=0 (200,200) and t=100 (300,200)
-    const mid = positionAt(state, "b", 50 + INTERP_DELAY_MS)!;
-    expect(mid.x).toBeCloseTo(250);
-    expect(mid.y).toBeCloseTo(200);
-  });
-
-  test("clamps before the first and after the last sample, never extrapolates", () => {
-    const state = seeded();
-    applyEvent(state, { kind: "tick", moves: [{ sub: "b", x: 300, y: 200 }] }, 100);
-    expect(positionAt(state, "b", -1000)).toEqual({ x: 200, y: 200 });
-    expect(positionAt(state, "b", 10_000)).toEqual({ x: 300, y: 200 });
-    expect(positionAt(state, "nobody", 0)).toBeNull();
   });
 });
 
@@ -149,60 +132,8 @@ describe("bubbles and emotes", () => {
     const state = seeded();
     applyEvent(state, { kind: "emote", sub: "b", emote: "clap", at: "2030-01-01T00:00:00.000Z" }, 500);
     const entry = state.people.get("b")!;
-    expect(emoteAt(entry, 500 + 100)).toEqual({ glyph: "👏", age: 100 });
+    expect(emoteAt(entry, 500 + 100)).toEqual({ glyph: "👏", emote: "clap", age: 100 });
     expect(emoteAt(entry, 500 + EMOTE_MS)).toBeNull();
-  });
-});
-
-describe("stepLocal", () => {
-  const mid = { x: 400, y: 300 };
-  const step = (...args: [typeof mid, Parameters<typeof stepLocal>[2], number]) => stepLocal(lounge, ...args);
-
-  test("moves at local speed", () => {
-    const { pos } = step(mid, { dx: 1, dy: 0, target: null }, 1000);
-    expect(pos.x - mid.x).toBeCloseTo(LOCAL_SPEED);
-    expect(LOCAL_SPEED).toBeLessThan(MAX_SPEED);
-  });
-
-  test("a diagonal is no faster than a straight line", () => {
-    const { pos } = step(mid, { dx: 1, dy: 1, target: null }, 1000);
-    expect(Math.hypot(pos.x - mid.x, pos.y - mid.y)).toBeCloseTo(LOCAL_SPEED);
-  });
-
-  test("a joystick pushed halfway walks at half speed", () => {
-    const { pos } = step(mid, { dx: 0.5, dy: 0, target: null }, 1000);
-    expect(pos.x - mid.x).toBeCloseTo(LOCAL_SPEED / 2);
-  });
-
-  test("clamps to the room's walkable area", () => {
-    const corner = step({ x: 60, y: 120 }, { dx: -1, dy: -1, target: null }, 1000).pos;
-    expect(corner).toEqual({ x: lounge.walk.minX, y: lounge.walk.minY });
-    const far = step({ x: lounge.walk.maxX - 20, y: lounge.walk.maxY - 20 }, { dx: 1, dy: 1, target: null }, 1000).pos;
-    expect(far).toEqual({ x: lounge.walk.maxX, y: lounge.walk.maxY });
-  });
-
-  test("walks to a target and stops there", () => {
-    const first = step(mid, { dx: 0, dy: 0, target: { x: 500, y: 300 } }, 100);
-    expect(first.target).toEqual({ x: 500, y: 300 });
-    expect(first.pos.x).toBeGreaterThan(mid.x);
-    const done = step(first.pos, { dx: 0, dy: 0, target: first.target }, 1000);
-    expect(done.pos).toEqual({ x: 500, y: 300 });
-    expect(done.target).toBeNull();
-  });
-
-  test("a held key cancels the click target", () => {
-    expect(step(mid, { dx: 0, dy: 1, target: { x: 0, y: 0 } }, 100).target).toBeNull();
-  });
-});
-
-describe("reconcile", () => {
-  test("keeps the prediction when close", () => {
-    const local = { x: 100, y: 100 };
-    expect(reconcile(local, { x: 120, y: 100 })).toBe(local);
-  });
-
-  test("snaps to the server when far", () => {
-    expect(reconcile({ x: 100, y: 100 }, { x: 200, y: 100 })).toEqual({ x: 200, y: 100 });
   });
 });
 
@@ -277,16 +208,6 @@ describe("camera", () => {
   });
 });
 
-describe("facing", () => {
-  test("the longer axis of a step wins; no step, no facing", () => {
-    expect(facingOf({ x: 0, y: 0 }, { x: 5, y: 2 })).toBe("right");
-    expect(facingOf({ x: 0, y: 0 }, { x: -5, y: 2 })).toBe("left");
-    expect(facingOf({ x: 0, y: 0 }, { x: 1, y: -4 })).toBe("up");
-    expect(facingOf({ x: 0, y: 0 }, { x: 1, y: 4 })).toBe("down");
-    expect(facingOf({ x: 3, y: 3 }, { x: 3, y: 3 })).toBeNull();
-  });
-});
-
 describe("joystick", () => {
   test("direction and strength, with a dead zone", () => {
     expect(joystickVector({ x: 0, y: 0 }, { x: 5, y: 0 }, 50)).toEqual({ x: 0, y: 0 });
@@ -297,9 +218,10 @@ describe("joystick", () => {
 });
 
 describe("name tags", () => {
-  test("first name and last initial, short enough for neighbouring desks", () => {
-    expect(tagName("Rina Wijaya Kusuma")).toBe("Rina K.");
-    expect(tagName("agus")).toBe("agus");
-    expect(tagName("Maximilianusalexander Tan")).toBe("Maximilianu… T.");
+  test("the display name as given, cut to 16 characters", () => {
+    expect(tagName("rina.w")).toBe("rina.w");
+    expect(tagName("  Agus  ")).toBe("Agus");
+    expect(tagName("maximilianus.alexander")).toBe("maximilianus.al…");
+    expect(tagName("👍🏽".repeat(17))).toBe(`${"👍🏽".repeat(15)}…`);
   });
 });

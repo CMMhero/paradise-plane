@@ -5,9 +5,11 @@ import { Link } from "react-router";
 import { Button } from "../../components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "../../components/ui/popover";
 import { useFeatures } from "../../hooks/use-features";
+import { unreadOf, useHostChat } from "../../host-chat";
 import { cn } from "../../lib/utils";
 import { usePlazaLocation } from "../../plaza-context";
 import { AvatarSwatch } from "./avatar-swatch";
+import { MESSAGES_PARAM } from "./dm/inbox";
 import { ChatBox } from "./chat-box";
 import { lobbySession, useHoldLobby, useLobbyView, useReadingChat } from "./use-lobby-session";
 
@@ -51,7 +53,8 @@ function PresenceButton() {
   const here = (view.directory?.online ?? []).filter((person) => person.room === view.room);
   const stayOnline = view.me?.stay_online ?? true;
   const joined = view.phase === "in" && view.status === "open";
-  const unread = view.unread;
+  const messages = unreadOf(useHostChat());
+  const unread = view.unread + messages;
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -61,6 +64,7 @@ function PresenceButton() {
           size="icon"
           className="relative"
           aria-label={unread > 0 ? `Lobby, ${unread} unread messages` : "Lobby"}
+          title={messages > 0 ? `${messages} unread direct messages` : undefined}
         >
           <UsersRound />
           {unread > 0 ? (
@@ -99,6 +103,19 @@ function PresenceButton() {
                 Open lobby
               </Link>
             </div>
+
+            {messages > 0 && (
+              <Link
+                to={`${href("/lobby")}?${MESSAGES_PARAM}`}
+                onClick={() => setOpen(false)}
+                className="flex min-h-10 items-center justify-between gap-2 rounded-lg bg-layer-1 px-3 text-13 hover:bg-layer-2"
+              >
+                <span>
+                  {messages} unread direct {messages === 1 ? "message" : "messages"}
+                </span>
+                <span className="text-12 text-accent-primary">Open</span>
+              </Link>
+            )}
 
             {joined && here.length > 0 && (
               <ul className="flex items-center gap-1" aria-label={`People in the ${room.name}`}>

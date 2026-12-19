@@ -3,9 +3,10 @@ import { ChevronUp, X } from "lucide-react";
 import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/utils";
 import type { Me } from "./now-playing";
-import { apiErrorCopy, clock, queueLength } from "./radio-format";
+import { LiveBadge } from "./live-badge";
+import { apiErrorCopy, lengthLabel, queueLength } from "./radio-format";
 import { Thumb } from "./thumb";
-import { useRemoveTrack, useUpvote } from "./use-radio";
+import { usePresetEmoji, useRemoveTrack, useUpvote } from "./use-radio";
 
 /**
  * Up next, in play order. People in the room upvote songs to play them sooner. People remove
@@ -14,6 +15,7 @@ import { useRemoveTrack, useUpvote } from "./use-radio";
 export function QueueList({ snapshot, me }: { snapshot: RadioSnapshot; me: Me }) {
   const remove = useRemoveTrack(snapshot.station.id);
   const upvote = useUpvote(snapshot.station.id);
+  const emojiOf = usePresetEmoji();
   const { queue } = snapshot;
   const listening = snapshot.listeners.some((person) => person.sub === me.sub);
   const moderator = me.isAdmin || snapshot.station.owner?.sub === me.sub;
@@ -55,11 +57,17 @@ export function QueueList({ snapshot, me }: { snapshot: RadioSnapshot; me: Me })
                   <ChevronUp />
                   <span className="text-12">{track.upvotes}</span>
                 </Button>
-                <Thumb url={track.thumbnail_url} className="size-10" />
+                <Thumb
+                  url={track.thumbnail_url}
+                  emoji={emojiOf(track.preset_id)}
+                  live={track.live}
+                  className="size-10"
+                />
                 <span className="min-w-0 flex-1 text-14">
                   <span className="block truncate font-medium">{track.title}</span>
-                  <span className="block truncate text-12 text-secondary">
-                    {track.requested_by.name} · {clock(track.duration_s)}
+                  <span className="flex items-center gap-1.5 truncate text-12 text-secondary">
+                    <span className="truncate">{track.requested_by.name}</span>
+                    {track.live ? <LiveBadge /> : <span>· {lengthLabel(track)}</span>}
                   </span>
                 </span>
                 {(moderator || mine) && (

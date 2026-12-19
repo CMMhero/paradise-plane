@@ -2,12 +2,14 @@ import {
   GameCard,
   GameError,
   GamesResponse,
-  KataPipaAnswers,
+  type FittingFitMove,
   type GameErrorCode,
   type GameId,
+  type GroupUpMove,
   type KataPipaMove,
   type PuzzleDate,
   type SambungPipaMove,
+  type SpecMatchMove,
 } from "@plaza/contracts";
 import type { z } from "zod";
 import { UnauthenticatedError } from "./api";
@@ -29,6 +31,8 @@ const REFUSAL_TEXT: Partial<Record<GameErrorCode, string>> = {
   day_changed: "A new puzzle is out. Loading it now.",
   finished: "You already finished today's puzzle",
   not_connected: "The water doesn't reach the valve yet",
+  already_guessed: "Already tried that",
+  not_a_spec: "That combination can't be ordered",
 };
 
 /** What to tell the player when a move failed: the server's reason when it gave one, else `fallback`. */
@@ -39,7 +43,7 @@ export function refusalText(failure: unknown, fallback: string): string {
 async function requestJson<T>(
   schema: z.ZodType<T>,
   path: string,
-  init: { method?: "POST" | "PUT"; body?: string } = {},
+  init: { method?: "POST"; body?: string } = {},
 ): Promise<T> {
   const response = await apiFetch(path, {
     ...init,
@@ -57,12 +61,13 @@ async function requestJson<T>(
 
 export const fetchGames = () => requestJson(GamesResponse, "/games");
 
-export type MoveFor = { "kata-pipa": KataPipaMove; "sambung-pipa": SambungPipaMove };
+export type MoveFor = {
+  "kata-pipa": KataPipaMove;
+  "sambung-pipa": SambungPipaMove;
+  "group-up": GroupUpMove;
+  "spec-match": SpecMatchMove;
+  "fitting-fit": FittingFitMove;
+};
 
 export const sendMove = <G extends GameId>(game: G, date: PuzzleDate, move: MoveFor[G]) =>
   requestJson(GameCard, `/games/${game}/moves`, { method: "POST", body: JSON.stringify({ date, move }) });
-
-export const fetchAnswers = () => requestJson(KataPipaAnswers, "/games/kata-pipa/answers");
-
-export const saveAnswers = (words: string[]) =>
-  requestJson(KataPipaAnswers, "/games/kata-pipa/answers", { method: "PUT", body: JSON.stringify({ words }) });

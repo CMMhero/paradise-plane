@@ -43,6 +43,7 @@ from plane.license.api.views.setelan import InstanceSettingsEndpoint
 from plane.license.api.views.aturan import InstanceRulesEndpoint, InstanceRulesResetEndpoint
 from plane.license.api.views.email_preview import InstanceEmailPreviewEndpoint, InstanceEmailPreviewSendEndpoint
 from plane.license.api.views.divisi import InstanceDivisiAnggotaEndpoint
+from plane.license.api.views.kata_pipa import InstancePlazaKataPipaAnswersEndpoint
 from plane.license.api.views.aplikasi import (
     InstanceAppAccessEndpoint,
     InstanceAppAccessImportEndpoint,
@@ -83,6 +84,12 @@ urlpatterns = [
     # Registri aturan (plane/utils/aturan). Aturan berisiko tinggi HANYA lewat sini.
     path("rules/", InstanceRulesEndpoint.as_view(), name="instance-rules"),
     path("rules/reset/", InstanceRulesResetEndpoint.as_view(), name="instance-rules-reset"),
+    # Paradise: jawaban Kata Pipa, hanya di God Mode (Plaza dipanggil dari server).
+    path(
+        "plaza/kata-pipa-answers/",
+        InstancePlazaKataPipaAnswersEndpoint.as_view(),
+        name="instance-plaza-kata-pipa-answers",
+    ),
     # Paradise: aplikasi internal yang login lewat akun Space (SSO, paradise/SSO.md).
     path("apps/", InstanceAppsEndpoint.as_view(), name="instance-apps"),
     path("apps/<uuid:pk>/", InstanceAppsEndpoint.as_view(), name="instance-app"),

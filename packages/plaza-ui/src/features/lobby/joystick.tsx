@@ -9,7 +9,8 @@ const RADIUS = SIZE / 2;
  * into `joy`; the canvas reads it every frame. Keyboard and screen-reader users walk with the
  * canvas's keys instead, so the stick is hidden from them.
  */
-export function Joystick({ joy }: { joy: Point }) {
+/** `bottom` keeps it above the action bar (a CSS length). */
+export function Joystick({ joy, bottom }: { joy: Point; bottom: string }) {
   const base = useRef<HTMLDivElement>(null);
   const [knob, setKnob] = useState<Point>({ x: 0, y: 0 });
 
@@ -31,8 +32,8 @@ export function Joystick({ joy }: { joy: Point }) {
     <div
       ref={base}
       aria-hidden
-      className="absolute bottom-3 left-3 grid touch-none place-items-center rounded-full border border-subtle bg-surface-1/50 backdrop-blur-xs"
-      style={{ width: SIZE, height: SIZE }}
+      className="absolute left-3 z-10 grid touch-none place-items-center rounded-full border border-subtle bg-surface-1/60"
+      style={{ width: SIZE, height: SIZE, bottom }}
       onPointerDown={(event) => {
         event.currentTarget.setPointerCapture(event.pointerId);
         update(event.clientX, event.clientY);

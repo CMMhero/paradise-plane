@@ -8,6 +8,7 @@ import { cn } from "../../lib/utils";
 import { useEmbedded } from "../lobby/apps/embedded";
 import { AddBox } from "./add-box";
 import { AdminPanel } from "./admin-panel";
+import { AutoplaySetting } from "./autoplay-select";
 import { ListenersList } from "./listeners-list";
 import { NowPlayingCard, type Me } from "./now-playing";
 import { QueueList } from "./queue-list";
@@ -101,6 +102,7 @@ function RoomView({ station, me, onBack }: { station: string; me: Me; onBack: ()
           <NowPlayingCard snapshot={data} receivedAt={snapshot.dataUpdatedAt} me={me} />
           <QueueList snapshot={data} me={me} />
           {data.off === null && <AddBox snapshot={data} me={me} />}
+          {(me.isAdmin || data.station.owner?.sub === me.sub) && <AutoplaySetting station={data.station} />}
         </div>
         <ListenersList listeners={data.listeners} you={me.sub} />
       </div>

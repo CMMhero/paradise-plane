@@ -4,6 +4,7 @@ import {
   RadioAuditEntry,
   RadioBan,
   RadioLyrics,
+  RadioPreset,
   RadioResolution,
   RadioSettings,
   RadioSnapshot,
@@ -12,6 +13,8 @@ import {
   RoomList,
   SkipResult,
   UpvoteResult,
+  type PresetInput,
+  type PresetPatch,
   type RadioSettingsPatch,
   type RoomCreate,
   type StationPatch,
@@ -43,11 +46,31 @@ export const startResolve = (id: string, input: string) =>
 export const fetchResolution = (resolutionId: string) =>
   apiJson(RadioResolution, `/radio/resolutions/${encodeURIComponent(resolutionId)}`);
 
-export const queueTracks = (id: string, resolutionId: string, videoIds: string[]) =>
+export type QueueInput = { resolutionId: string; videoIds: string[]; stream?: boolean; untilSkipped?: boolean };
+export const queueTracks = (id: string, input: QueueInput) =>
   apiJson(QueueResult, `${station(id)}/queue`, {
     method: "POST",
-    body: { resolution_id: resolutionId, video_ids: videoIds },
+    body: {
+      resolution_id: input.resolutionId,
+      video_ids: input.videoIds,
+      ...(input.stream ? { stream: true } : {}),
+      ...(input.untilSkipped ? { until_skipped: true } : {}),
+    },
   });
+
+export const fetchPresets = () => apiJson(z.array(RadioPreset), "/radio/presets");
+export const createPreset = (input: z.input<typeof PresetInput>) =>
+  apiJson(RadioPreset, "/radio/presets", { method: "POST", body: input });
+export const patchPreset = (id: number, patch: PresetPatch) =>
+  apiJson(RadioPreset, `/radio/presets/${id}`, { method: "PATCH", body: patch });
+export const deletePreset = (id: number) => apiJson(z.undefined(), `/radio/presets/${id}`, { method: "DELETE" });
+export const queuePreset = (id: string, presetId: number, options: { playNow: boolean; untilSkipped: boolean }) =>
+  apiJson(QueueResult, `${station(id)}/presets/${presetId}/queue`, {
+    method: "POST",
+    body: { play_now: options.playNow, until_skipped: options.untilSkipped },
+  });
+export const setAutoplay = (id: string, presetId: number | null) =>
+  apiJson(RadioStation, `${station(id)}/autoplay`, { method: "PUT", body: { preset_id: presetId } });
 export const removeTrack = (trackId: number) =>
   apiJson(z.undefined(), `/radio/tracks/${trackId}`, { method: "DELETE" });
 export const skipTrack = (id: string, trackId: number) =>

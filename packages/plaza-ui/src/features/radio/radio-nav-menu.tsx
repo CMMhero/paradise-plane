@@ -8,6 +8,7 @@ import { useMe } from "../../hooks/use-me";
 import { cn } from "../../lib/utils";
 import { usePlazaLocation } from "../../plaza-context";
 import { SkipButton, useElapsed, useJoined, VolumeControl, type Me } from "./now-playing";
+import { LiveBadge } from "./live-badge";
 import { clock, OFF_COPY, playerStatusCopy } from "./radio-format";
 import { radioPlayer, useRadioPlayer } from "./radio-player";
 import { createBlockCopy, RoomBadge } from "./rooms-grid";
@@ -21,20 +22,33 @@ function MiniPlayer({ station, me }: { station: string; me: Me }) {
   const data = snapshot.data;
   const elapsed = useElapsed(data ?? null, snapshot.dataUpdatedAt);
   const track = data?.now_playing ?? null;
+  const onAir = !track && data?.autoplay?.on_air ? data.autoplay : null;
   const status = playerStatusCopy(player.status, player.error);
   return (
     <div className="flex flex-col gap-2 rounded-lg bg-layer-1 p-2.5">
       <div className="flex items-center gap-2.5">
-        <Thumb url={track?.thumbnail_url ?? null} className="size-11" />
+        <Thumb
+          url={track?.thumbnail_url ?? null}
+          emoji={onAir?.preset.emoji ?? null}
+          live={track?.live || onAir !== null}
+          className="size-11"
+        />
         <div className="min-w-0 flex-1">
           <p className="truncate text-12 text-secondary">
             {data?.station.emoji ? `${data.station.emoji} ` : ""}
             {data?.station.name ?? "Radio"}
           </p>
-          <p className="truncate text-14 font-medium">{track?.title ?? "Nothing playing"}</p>
-          {track && (
+          <p className="truncate text-14 font-medium">{track?.title ?? onAir?.preset.name ?? "Nothing playing"}</p>
+          {(track?.live || onAir) && (
+            <p className="flex items-center gap-1.5 text-12 text-secondary">
+              <LiveBadge />
+              <span className="truncate">{track?.stream_title ?? onAir?.title ?? ""}</span>
+            </p>
+          )}
+          {track && !track.live && (
             <p className="truncate text-12 text-secondary tabular-nums">
-              {elapsed === null ? "0:00" : clock(elapsed)} / {clock(track.duration_s)}
+              {elapsed === null ? "0:00" : clock(elapsed)}
+              {track.duration_s === null ? "" : ` / ${clock(track.duration_s)}`}
             </p>
           )}
         </div>
@@ -73,7 +87,8 @@ function RoomRow({ room, here, onNavigate }: { room: RoomSummary; here: boolean;
       >
         <span className="block truncate text-14 font-medium">{room.station.name}</span>
         <span className="block truncate text-12 text-secondary">
-          {room.off ? OFF_COPY[room.off] : track ? track.title : "Quiet"} · {room.listeners} listening
+          {room.off ? OFF_COPY[room.off] : track ? `${track.live ? "LIVE · " : ""}${track.title}` : "Quiet"} ·{" "}
+          {room.listeners} listening
         </span>
       </Link>
       {room.off === null &&

@@ -1,0 +1,30 @@
+{
+  "version": "2.29.0",
+  "date": "2026-12-19",
+  "entries": [
+    {
+      "type": "Changed",
+      "text": "The Plaza lobby moves smoothly even on a slow connection, has its controls inside the room, a Hallway with doors to each room, and works properly on phones. Press T to chat and ? to see the shortcuts."
+    },
+    {
+      "type": "Added",
+      "text": "Message colleagues from the lobby. It is the same conversation as your Space chat."
+    },
+    {
+      "type": "Added",
+      "text": "31 emotes in the lobby, with your favourites on the number keys."
+    },
+    {
+      "type": "Added",
+      "text": "Radio: queue a YouTube live stream or an internet radio link, and rooms can play an always-on station like lofi when nothing is queued."
+    },
+    {
+      "type": "Added",
+      "text": "Three new daily games: Group Up, Spec Match and Fitting Fit, with questions about pipes, flanges, valves and fittings."
+    },
+    {
+      "type": "Changed",
+      "text": "Kata Pipa answers are now edited in God Mode only."
+    }
+  ]
+}

@@ -551,3 +551,41 @@ class TestBacaSeketika:
             sinyal.reset_mock()
             client.get(url)
             sinyal.assert_not_called()
+
+
+@pytest.mark.unit
+class TestBatasKirimDm:
+    """DM dari halaman Obrolan dan dari lobby Plaza memakai endpoint yang sama, jadi satu batas."""
+
+    @pytest.mark.django_db
+    def test_kiriman_lewat_batas_ditolak_tanpa_tersimpan(self, kantor, monkeypatch):
+        from django.core.cache import cache
+        from plane.app.views.chat import KirimDmThrottle
+
+        workspace, aku, budi, _ = kantor
+        monkeypatch.setattr(KirimDmThrottle, "rate", "3/minute")
+        cache.clear()
+        client = APIClient()
+        client.force_authenticate(user=aku)
+        url = f"/api/workspaces/{workspace.slug}/chat/{budi.id}/"
+
+        kode = [client.post(url, {"isi": f"pesan {i}"}).status_code for i in range(4)]
+
+        assert kode == [201, 201, 201, 429]
+        assert PesanLangsung.objects.filter(pengirim=aku).count() == 3
+
+    @pytest.mark.django_db
+    def test_membuka_percakapan_tidak_menghabiskan_jatah(self, kantor, monkeypatch):
+        from django.core.cache import cache
+        from plane.app.views.chat import KirimDmThrottle
+
+        workspace, aku, budi, _ = kantor
+        monkeypatch.setattr(KirimDmThrottle, "rate", "2/minute")
+        cache.clear()
+        client = APIClient()
+        client.force_authenticate(user=aku)
+        url = f"/api/workspaces/{workspace.slug}/chat/{budi.id}/"
+
+        for _ in range(5):
+            assert client.get(url).status_code == 200
+        assert client.post(url, {"isi": "hai"}).status_code == 201

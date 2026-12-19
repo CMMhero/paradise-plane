@@ -1,0 +1,76 @@
+import type { LobbyOnline } from "@plaza/contracts";
+import { X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import type { HostChat, HostDirectMessage } from "../../../host-chat";
+import { toastsFor } from "./inbox";
+import { PersonFace } from "./person-face";
+
+const TOAST_MS = 6_000;
+
+/**
+ * The latest direct message that arrived while the lobby is open, for a few seconds. One at a time:
+ * a newer message replaces the one on screen. Nothing shows for the conversation already open.
+ */
+export function useMessageToast(chat: HostChat | null, openWith: string | null) {
+  const [toast, setToast] = useState<HostDirectMessage | null>(null);
+  const timer = useRef<number | undefined>(undefined);
+  const openRef = useRef(openWith);
+  openRef.current = openWith;
+
+  useEffect(() => {
+    if (!chat) return;
+    const unsubscribe = chat.subscribe((message) => {
+      if (!toastsFor(message, openRef.current)) return;
+      setToast(message);
+      window.clearTimeout(timer.current);
+      timer.current = window.setTimeout(() => setToast(null), TOAST_MS);
+    });
+    return () => {
+      unsubscribe();
+      window.clearTimeout(timer.current);
+    };
+  }, [chat?.subscribe]);
+
+  return { toast, dismiss: () => setToast(null) };
+}
+
+/** A speech bubble from the sender at the top of the room. Tapping it opens the conversation. */
+export function MessageToast({
+  message,
+  online,
+  onOpen,
+  onDismiss,
+}: {
+  message: HostDirectMessage;
+  online: LobbyOnline | null;
+  onOpen: () => void;
+  onDismiss: () => void;
+}) {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="absolute top-2 left-1/2 z-20 flex w-[min(22rem,calc(100%-1rem))] -translate-x-1/2 items-start gap-1 rounded-2xl bg-surface-1/95 p-1 shadow-overlay-200"
+    >
+      <button
+        type="button"
+        onClick={onOpen}
+        className="flex min-h-11 min-w-0 flex-1 items-start gap-2 rounded-xl p-1.5 text-left outline-none hover:bg-layer-1 focus-visible:ring-3 focus-visible:ring-accent-strong/50"
+      >
+        <PersonFace name={message.name} avatarUrl={message.avatarUrl} online={online} size={32} />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-13 font-semibold">{message.name}</span>
+          <span className="line-clamp-2 text-13 text-secondary">{message.text}</span>
+        </span>
+      </button>
+      <button
+        type="button"
+        onClick={onDismiss}
+        aria-label="Dismiss"
+        className="grid size-11 shrink-0 place-items-center rounded-full text-secondary outline-none hover:bg-layer-1 focus-visible:ring-3 focus-visible:ring-accent-strong/50"
+      >
+        <X className="size-4" aria-hidden />
+      </button>
+    </div>
+  );
+}

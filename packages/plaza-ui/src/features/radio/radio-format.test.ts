@@ -1,4 +1,4 @@
-import type { RadioTrack } from "@plaza/contracts";
+import { NOTICE_SHOW_MS, type RadioNotice, type RadioTrack } from "@plaza/contracts";
 import { describe, expect, test } from "vite-plus/test";
 import { ApiError } from "../common/http";
 import {
@@ -8,7 +8,11 @@ import {
   clockOffset,
   elapsedSeconds,
   INPUT_ERROR_COPY,
+  lengthLabel,
+  NOTICE_COPY,
+  noticeVisible,
   playerStatusCopy,
+  progressPercent,
   problemCopy,
   queueLength,
   remainingAllowance,
@@ -39,6 +43,16 @@ describe("elapsedSeconds", () => {
     expect(elapsedSeconds(track, start - 3_000, 0)).toBe(0);
   });
 
+  test("a live item has no length: it never clamps and never yields NaN", () => {
+    const live = { started_at: track.started_at, duration_s: null };
+    expect(elapsedSeconds(live, start + 7_200_000, 0)).toBe(7_200);
+    expect(elapsedSeconds(live, start - 3_000, 0)).toBe(0);
+    expect(progressPercent(7_200, null)).toBe(0);
+    expect(progressPercent(null, 200)).toBe(0);
+    expect(progressPercent(50, 200)).toBe(25);
+    expect(progressPercent(500, 200)).toBe(100);
+  });
+
   test("is null before the track has audio", () => {
     expect(elapsedSeconds({ started_at: null, duration_s: 200 }, start, 0)).toBeNull();
   });
@@ -50,6 +64,14 @@ describe("queue helpers", () => {
   const queue = [track("ana", 100), track("budi", 80), track("ana", 70)];
 
   test("total length", () => expect(queueLength(queue)).toBe("4:10"));
+
+  test("live items add nothing to the total and show LIVE instead of a length", () => {
+    const live = { live: true, duration_s: null } as RadioTrack;
+    expect(queueLength([...queue, live])).toBe("4:10");
+    expect(lengthLabel(live)).toBe("LIVE");
+    expect(lengthLabel({ live: false, duration_s: 65 })).toBe("1:05");
+    expect(lengthLabel({ live: false, duration_s: null })).toBe("");
+  });
 
   test("allowance counts what the person has waiting; admins have none", () => {
     expect(remainingAllowance(queue, "ana", 3, false)).toBe(1);
@@ -77,6 +99,28 @@ describe("copy", () => {
   test("candidate problems", () => {
     expect(problemCopy("too_long", 600)).toBe("Longer than 10 min");
     expect(problemCopy("unknown_duration", 600)).toBe("Unknown length");
+  });
+
+  test("new live errors and problems have short copy", () => {
+    expect(INPUT_ERROR_COPY.private_address).toMatch(/private/i);
+    expect(problemCopy("upcoming", 600)).toBe("Not live yet");
+    expect(problemCopy("not_audio", 600)).toBe("Not an audio stream");
+    expect(apiErrorCopy(new ApiError(400, "private_address"))).toBe(INPUT_ERROR_COPY.private_address);
+    expect(NOTICE_COPY.stream_dropped).toBe("Stream lost, skipped");
+    expect(NOTICE_COPY.live_cap).toBe("Live time limit reached");
+    expect(NOTICE_COPY.station_paused).toBe("Station paused for the queue");
+  });
+
+  test("a notice is visible for NOTICE_SHOW_MS on the server's clock, then gone", () => {
+    const at = "2026-12-18T10:00:00.000Z";
+    const notice: RadioNotice = { kind: "live_cap", title: null, at };
+    const start = Date.parse(at);
+    expect(noticeVisible(null, start, 0)).toBe(false);
+    expect(noticeVisible(notice, start + 1_000, 0)).toBe(true);
+    expect(noticeVisible(notice, start + NOTICE_SHOW_MS - 1, 0)).toBe(true);
+    expect(noticeVisible(notice, start + NOTICE_SHOW_MS, 0)).toBe(false);
+    // Our clock is 10 s behind the server's: the notice has aged 10 s more than it looks.
+    expect(noticeVisible(notice, start + NOTICE_SHOW_MS - 5_000, 10_000)).toBe(false);
   });
 
   test("player status", () => {

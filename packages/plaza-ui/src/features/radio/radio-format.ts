@@ -4,9 +4,12 @@ import type {
   NowPlaying,
   QueueRefusal,
   RadioInputError,
+  RadioNotice,
+  RadioNoticeKind,
   RadioOffReason,
   RadioTrack,
 } from "@plaza/contracts";
+import { NOTICE_SHOW_MS } from "@plaza/contracts";
 import { ApiError } from "../common/http";
 import type { PlayerError } from "./radio-player";
 
@@ -19,19 +22,40 @@ export function clock(totalSeconds: number): string {
   return hours > 0 ? `${hours}:${String(minutes).padStart(2, "0")}:${rest}` : `${minutes}:${rest}`;
 }
 
+/** A track's length for a list: `LIVE` for a live item, `3:05` otherwise, empty when unknown. */
+export const lengthLabel = (track: Pick<RadioTrack, "live" | "duration_s">): string =>
+  track.live ? "LIVE" : track.duration_s === null ? "" : clock(track.duration_s);
+
 /** Server time minus ours, measured when a snapshot arrived. Add it to `Date.now()` to read the server's clock. */
 export const clockOffset = (serverTime: string, receivedAtMs: number) => Date.parse(serverTime) - receivedAtMs;
 
 /** Seconds into the track at `nowMs`, on the server's clock, clamped to the track. Null before audio starts. */
 export function elapsedSeconds(track: Pick<NowPlaying, "started_at" | "duration_s">, nowMs: number, offsetMs: number) {
   if (track.started_at === null) return null;
-  const elapsed = (nowMs + offsetMs - Date.parse(track.started_at)) / 1000;
-  return Math.min(track.duration_s, Math.max(0, elapsed));
+  const elapsed = Math.max(0, (nowMs + offsetMs - Date.parse(track.started_at)) / 1000);
+  return track.duration_s === null ? elapsed : Math.min(track.duration_s, elapsed);
 }
 
-/** Total length of a list of tracks, as `42:10`. */
+/** Total length of the timed tracks in a list, as `42:10`. Live items have no length and add nothing. */
 export const queueLength = (queue: readonly Pick<RadioTrack, "duration_s">[]) =>
-  clock(queue.reduce((sum, track) => sum + track.duration_s, 0));
+  clock(queue.reduce((sum, track) => sum + (track.duration_s ?? 0), 0));
+
+/** Seconds into the track as a percent of its length; 0 for a live item or an unknown length. */
+export const progressPercent = (elapsed: number | null, durationS: number | null) =>
+  elapsed === null || durationS === null || durationS <= 0 ? 0 : Math.min(100, (elapsed / durationS) * 100);
+
+export const NOTICE_COPY: Record<RadioNoticeKind, string> = {
+  stream_dropped: "Stream lost, skipped",
+  live_cap: "Live time limit reached",
+  station_paused: "Station paused for the queue",
+};
+
+/** Whether a notice is still on screen at `nowMs` (our clock), measured on the server's clock through `offsetMs`. */
+export function noticeVisible(notice: RadioNotice | null, nowMs: number, offsetMs: number): notice is RadioNotice {
+  if (!notice) return false;
+  const age = nowMs + offsetMs - Date.parse(notice.at);
+  return age < NOTICE_SHOW_MS;
+}
 
 /** Songs this person may still add: the station's limit minus what they already have waiting. Admins have no limit. */
 export function remainingAllowance(
@@ -49,8 +73,9 @@ export const INPUT_ERROR_COPY: Record<RadioInputError, string> = {
   too_long: "That is too long. Keep it under 300 characters.",
   bad_characters: "That has characters the radio cannot read. Retype it.",
   leading_dash: "Do not start with a dash.",
-  bad_scheme: "Only YouTube and Spotify links work here.",
-  host_not_allowed: "Only YouTube and Spotify links work here.",
+  bad_scheme: "Only web links work here.",
+  host_not_allowed: "That link is not allowed.",
+  private_address: "That link points to a private address.",
   unsupported_link:
     "That link is not a song or playlist. Paste a video, playlist, or Spotify track, album or playlist.",
 };
@@ -79,6 +104,8 @@ export function apiErrorCopy(error: unknown): string {
       return "The station is full. Try again soon.";
     case "exists":
       return "That already exists.";
+    case "duplicate":
+      return "Already in the queue.";
     case "rooms_full":
       return "All radio rooms are in use. Join one, or try again when one closes.";
     case "room_limit":
@@ -104,6 +131,10 @@ export function problemCopy(problem: CandidateProblem, maxTrackSeconds: number):
       return "Not found";
     case "unknown_duration":
       return "Unknown length";
+    case "upcoming":
+      return "Not live yet";
+    case "not_audio":
+      return "Not an audio stream";
   }
 }
 
@@ -114,6 +145,7 @@ export const REFUSAL_COPY: Record<QueueRefusal, string> = {
   unknown: "Could not be read",
   duplicate: "Already in the queue",
   live: "Live streams cannot be queued",
+  upcoming: "Not live yet",
 };
 
 export const OFF_COPY: Record<RadioOffReason, string> = {
@@ -150,6 +182,8 @@ export const AUDIT_COPY: Record<AuditAction, string> = {
   room_close: "closed a room",
   upvote: "upvoted a song",
   settings: "changed radio settings",
+  preset: "changed a station",
+  autoplay: "changed the autoplay station",
 };
 
 /** The track title an audit entry carries in `detail`, when it has one. */
