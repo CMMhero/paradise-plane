@@ -75,9 +75,5 @@ function getSnapshot(): ScreensaverSettings {
 const subscribe = (listener: () => void) => screensaverStore.subscribe(listener);
 
 export function useScreensaverSettings(): ScreensaverSettings {
-  return useSyncExternalStore(
-    (listener) => screensaverStore.subscribe(listener),
-    getSnapshot,
-    () => SCREENSAVER_OFF,
-  );
+  return useSyncExternalStore(subscribe, getSnapshot, () => SCREENSAVER_OFF);
 }
