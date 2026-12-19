@@ -9,6 +9,7 @@ import { observer } from "mobx-react";
 import { useParams } from "next/navigation";
 import { cn } from "@plane/utils";
 import { TombolSegarkan } from "@/components/data-live/tombol-segarkan";
+import { PlazaLobbyNavButton } from "@/components/plaza/lobby-nav-button";
 import { PlazaRadioNavButton } from "@/components/plaza/radio-nav-button";
 import { TopNavPowerK } from "@/components/navigation";
 import { NotificationsPopover } from "@/components/workspace-notifications/popover/root";
@@ -50,6 +51,8 @@ export const TopNavigationRoot = observer(function TopNavigationRoot() {
         {workspaceSlug && isModuleEnabled("inbox") && <NotificationsPopover workspaceSlug={workspaceSlug.toString()} />}
         {/* Radio Plaza: tetap terpasang antar rute, jadi musiknya tidak putus. */}
         <PlazaRadioNavButton />
+        {/* Lobby Plaza: tetap tersambung selama orangnya online, lencana chat belum dibaca. */}
+        <PlazaLobbyNavButton />
         {/* Menyegarkan isi layar tanpa F5: posisi gulir dan panel yang terbuka tetap. */}
         <TombolSegarkan />
         <HelpMenuRoot />
