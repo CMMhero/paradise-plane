@@ -8,7 +8,9 @@
 Daftar kuncinya kontrak dengan Plaza dan sama persis dengan `PLAZA_FEATURES`
 di apps/web/core/lib/plaza-features.ts. Beranda selalu nyala dan tidak ada di
 sini. Hanya "0" yang mematikan: baris kosong atau salah ketik tetap nyala,
-supaya fitur tidak hilang diam-diam.
+supaya fitur tidak hilang diam-diam. Kunci yang sudah tidak ada di `KUNCI_FITUR`
+(misalnya `PLAZA_FEATURE_NOTES` yang masih tersimpan di God Mode) tidak pernah dibaca,
+jadi tidak ikut klaim.
 """
 
 # Python imports
@@ -17,7 +19,7 @@ import os
 # Module imports
 from plane.license.utils.instance_value import get_configuration_value
 
-KUNCI_FITUR = ("arena", "games", "sap-lab", "focus", "notes", "lobby", "radio", "display", "profiles")
+KUNCI_FITUR = ("arena", "games", "sap-lab", "focus", "lobby", "radio", "display", "profiles")
 
 
 def kunci_konfigurasi(fitur: str) -> str:

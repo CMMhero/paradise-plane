@@ -72,6 +72,19 @@
       "trial_ends_in_days": "Skúšobná verzia končí za {days, plural, one {# deň} few {# dni} other {# dní}}",
       "start_subscription": "Začať predplatné",
       "explore_business_features": "Preskúmať funkcie Business"
+    },
+    "customize": "Prispôsobiť",
+    "tiles": {
+      "my_work": "Moja práca",
+      "my_work_empty": "Nemáte pridelenú žiadnu otvorenú prácu.",
+      "inbox": "Doručená pošta",
+      "inbox_empty": "Žiadne neprečítané oznámenia.",
+      "unread": "{count} neprečítaných",
+      "favorites": "Obľúbené",
+      "favorites_empty": "Zatiaľ žiadne obľúbené položky.",
+      "cycles": "Aktívne cykly",
+      "cycles_empty": "Nebeží žiadny cyklus.",
+      "view_all": "Zobraziť všetko"
     }
   }
 }

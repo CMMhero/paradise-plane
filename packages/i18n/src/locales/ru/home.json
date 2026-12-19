@@ -72,6 +72,19 @@
       "trial_ends_in_days": "Пробный период заканчивается через {days, plural, one {# день} few {# дня} other {# дней}}",
       "start_subscription": "Оформить подписку",
       "explore_business_features": "Изучить функции Business"
+    },
+    "customize": "Настроить",
+    "tiles": {
+      "my_work": "Моя работа",
+      "my_work_empty": "Вам не назначено открытых задач.",
+      "inbox": "Входящие",
+      "inbox_empty": "Нет непрочитанных уведомлений.",
+      "unread": "Непрочитанных: {count}",
+      "favorites": "Избранное",
+      "favorites_empty": "Пока нет избранного.",
+      "cycles": "Активные циклы",
+      "cycles_empty": "Нет активных циклов.",
+      "view_all": "Показать все"
     }
   }
 }

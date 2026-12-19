@@ -35,7 +35,7 @@ const keep = { placeholderData: keepPreviousData } as const;
 
 function Status({ pending, failed }: { pending: boolean; failed: boolean }) {
   if (failed) return <Card className="text-13 text-danger-primary">Could not load the board.</Card>;
-  if (pending) return <div className="h-48 animate-pulse rounded-xl border bg-layer-1" aria-label="Loading" />;
+  if (pending) return <div className="h-48 animate-pulse rounded-xl bg-layer-1" aria-label="Loading" />;
   return null;
 }
 

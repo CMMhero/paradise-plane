@@ -26,7 +26,7 @@ export function ProfilePage() {
   const isAdmin = me.data?.role === "admin";
   return (
     <section className="flex flex-col gap-6">
-      {own.isPending && <div className="h-48 animate-pulse rounded-xl border bg-layer-1" aria-label="Loading" />}
+      {own.isPending && <div className="h-48 animate-pulse rounded-xl bg-layer-1" aria-label="Loading" />}
       {own.isError && <p className="text-14 text-danger-primary">Could not load your profile.</p>}
       {own.data && (
         <ProfileHeader
@@ -70,7 +70,7 @@ export function ProfilePage() {
           </Link>
         </nav>
       )}
-      <section className="rounded-xl border bg-layer-1 p-5" aria-label="Streak">
+      <section className="rounded-xl bg-layer-1 p-5" aria-label="Streak">
         {streak.isPending && <div className="h-32 animate-pulse rounded-lg bg-layer-2" aria-label="Loading" />}
         {streak.isError && <p className="text-14 text-danger-primary">Could not load your streak.</p>}
         {streak.data && <StreakSummary streak={streak.data} />}

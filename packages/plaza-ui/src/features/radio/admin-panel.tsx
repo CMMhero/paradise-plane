@@ -393,7 +393,7 @@ export function AdminPanel({ snapshot }: { snapshot: RadioSnapshot }) {
   const bodyId = useId();
   const Chevron = open ? ChevronDown : ChevronRight;
   return (
-    <section aria-labelledby={`${bodyId}-heading`} className="flex flex-col gap-4 rounded-xl border bg-layer-1 p-5">
+    <section aria-labelledby={`${bodyId}-heading`} className="flex flex-col gap-4 rounded-xl bg-layer-1 p-5">
       <h2 id={`${bodyId}-heading`} className="text-16 font-semibold">
         <button
           type="button"

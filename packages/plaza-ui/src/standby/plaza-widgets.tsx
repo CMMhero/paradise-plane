@@ -3,9 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { Heatmap } from "../components/streak/heatmap";
-import { ApiError } from "../features/common/http";
 import { useCountdown, useStartFocus, useTimerAction } from "../features/focus/use-focus";
-import { useCreateNote, useNotes } from "../features/notes/use-notes";
 import { useGames } from "../hooks/use-games";
 import { useSapDaily } from "../hooks/use-sap-lab";
 import { useChannel } from "../lib/realtime-context";
@@ -18,7 +16,7 @@ import { pad2 } from "./lib";
 /** Widgets that read the person's own Plaza APIs. */
 export type SessionWidgetKey = Extract<
   WidgetKey,
-  "focus" | "streak" | "xp" | "leaderboard" | "badges" | "games" | "sap" | "notes" | "lobby"
+  "focus" | "streak" | "xp" | "leaderboard" | "badges" | "games" | "sap" | "lobby"
 >;
 type Props = { w: number; h: number; surface: Surface };
 
@@ -271,53 +269,6 @@ function Sap() {
   );
 }
 
-function Notes({ h }: Props) {
-  const notes = useNotes();
-  const create = useCreateNote();
-  const [text, setText] = useState("");
-  const [failed, setFailed] = useState<string | null>(null);
-  const submit = async (event: React.FormEvent) => {
-    event.preventDefault();
-    const title = text.trim();
-    if (!title) return;
-    setFailed(null);
-    try {
-      await create.mutateAsync({ title, issue_id: null });
-      setText("");
-    } catch (error) {
-      setFailed(error instanceof ApiError && error.code ? error.code : "Couldn't save the note.");
-    }
-  };
-  return (
-    <Shell label="Notes" more={{ to: "/focus?tab=notes", text: "All" }}>
-      <form className="sb-row" onSubmit={(event) => void submit(event)}>
-        <input
-          className="sb-input"
-          aria-label="New note"
-          placeholder="Jot something down"
-          value={text}
-          maxLength={200}
-          onChange={(event) => setText(event.target.value)}
-        />
-        <button type="submit" className="sb-btn" disabled={create.isPending || !text.trim()}>
-          Add
-        </button>
-      </form>
-      {failed && <span className="sb-muted">{failed}</span>}
-      {h >= 2 && notes.data && (
-        <ul className="sb-list">
-          {notes.data.slice(0, h * 3).map((note) => (
-            <li key={note.id}>
-              <span>{note.title}</span>
-              {note.item && <em>{note.item.ref}</em>}
-            </li>
-          ))}
-        </ul>
-      )}
-    </Shell>
-  );
-}
-
 function Lobby({ w }: Props) {
   const [directory, setDirectory] = useState<LobbyDirectoryEvent | null>(null);
   useChannel(LOBBY_CHANNEL, (message) => {
@@ -353,6 +304,5 @@ export const SESSION_RENDERERS: { [K in SessionWidgetKey]: (props: Props) => Rea
   badges: Badges,
   games: Games,
   sap: Sap,
-  notes: Notes,
   lobby: Lobby,
 };

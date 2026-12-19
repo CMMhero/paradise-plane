@@ -72,6 +72,19 @@
       "trial_ends_in_days": "Testversion endet in {days, plural, one {# Tag} other {# Tagen}}",
       "start_subscription": "Abonnement starten",
       "explore_business_features": "Business-Funktionen entdecken"
+    },
+    "customize": "Anpassen",
+    "tiles": {
+      "my_work": "Meine Arbeit",
+      "my_work_empty": "Dir ist nichts Offenes zugewiesen.",
+      "inbox": "Posteingang",
+      "inbox_empty": "Keine ungelesenen Benachrichtigungen.",
+      "unread": "{count} ungelesen",
+      "favorites": "Favoriten",
+      "favorites_empty": "Noch keine Favoriten.",
+      "cycles": "Aktive Zyklen",
+      "cycles_empty": "Es läuft kein Zyklus.",
+      "view_all": "Alle anzeigen"
     }
   }
 }

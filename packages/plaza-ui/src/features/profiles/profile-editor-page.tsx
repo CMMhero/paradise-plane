@@ -71,7 +71,7 @@ const errorText = (error: unknown) => profileErrorText(error instanceof ApiError
 function Card({ title, children }: { title: string; children: ReactNode }) {
   const id = useId();
   return (
-    <section className="flex flex-col gap-4 rounded-xl border bg-layer-1 p-4 sm:p-5" aria-labelledby={id}>
+    <section className="flex flex-col gap-4 rounded-xl bg-layer-1 p-4 sm:p-5" aria-labelledby={id}>
       <h2 id={id} className="text-16 font-semibold">
         {title}
       </h2>
@@ -214,7 +214,7 @@ function ShareCard({ own }: { own: OwnProfile }) {
         {!own.handle && <span className="text-14 text-secondary">Pick a handle first.</span>}
       </div>
       {own.hold && (
-        <p className="rounded-lg border border-danger-strong/40 bg-danger-primary/10 p-3 text-14" role="status">
+        <p className="rounded-lg bg-danger-primary/10 p-3 text-14" role="status">
           An admin unpublished your page on {WHEN.format(new Date(own.hold.at))}: {own.hold.reason}. An admin has to
           allow publishing again.
         </p>
@@ -266,7 +266,7 @@ function LinksEditor({ links, onChange }: { links: ProfileLink[]; onChange: (lin
         {links.map((link, index) => {
           const urlOk = SafeUrl.safeParse(link.url);
           return (
-            <li key={index} className="flex flex-col gap-1 rounded-lg border bg-surface-1 p-2">
+            <li key={index} className="flex flex-col gap-1 rounded-lg bg-layer-2 p-2">
               <div className="flex flex-wrap items-center gap-2">
                 <input
                   aria-label={`Link ${index + 1} label`}
@@ -354,7 +354,7 @@ function BlocksEditor({ blocks, onChange }: { blocks: ProfileBlock[]; onChange: 
       </legend>
       <ol className="flex flex-col gap-1">
         {blocks.map((block, index) => (
-          <li key={block.key} className="flex items-center gap-1 rounded-lg border bg-surface-1 px-3 py-1">
+          <li key={block.key} className="flex items-center gap-1 rounded-lg bg-layer-2 px-3 py-1">
             <label className="flex flex-1 items-center gap-2 text-14">
               <input
                 type="checkbox"
@@ -539,7 +539,7 @@ function SettingsForm({
             Let search engines list my public page
           </label>
         </Card>
-        <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-3 rounded-xl border bg-layer-1 p-3">
+        <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-3 rounded-xl bg-layer-1 p-3">
           <Button type="submit" disabled={!parsed.success || !dirty || save.isPending}>
             Save page
           </Button>
@@ -652,7 +652,7 @@ export function ProfileEditorPage() {
         <h1 className="text-24 font-semibold tracking-tight">Edit your page</h1>
       </header>
       {!failed && !(own.data && view.data) && (
-        <div className="h-64 animate-pulse rounded-xl border bg-layer-1" aria-label="Loading" />
+        <div className="h-64 animate-pulse rounded-xl bg-layer-1" aria-label="Loading" />
       )}
       {failed && <p className="text-14 text-danger-primary">Could not load your profile.</p>}
       {own.data && view.data && <Editor own={own.data} view={view.data} />}

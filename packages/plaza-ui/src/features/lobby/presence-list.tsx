@@ -30,7 +30,7 @@ export function PresenceList({ online, you, room, division, canModerate, onGo }:
   const here = online.filter((person) => person.room === room).length;
 
   return (
-    <section aria-labelledby="presence-heading" className="flex flex-col gap-3 rounded-xl border bg-layer-1 p-5">
+    <section aria-labelledby="presence-heading" className="flex flex-col gap-3 rounded-xl bg-layer-1 p-5">
       <h2 id="presence-heading" className="text-16 font-semibold">
         Online ({online.length})<span className="font-regular text-14 text-secondary"> · {here} here</span>
       </h2>

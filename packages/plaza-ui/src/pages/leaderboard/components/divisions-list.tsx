@@ -40,7 +40,7 @@ export function DivisionsList({ entries, empty }: { entries: BoardDivision[]; em
       <ol
         aria-label="Divisions"
         title="XP per active member, so a small team can beat a big one"
-        className="overflow-hidden rounded-xl border bg-layer-1"
+        className="overflow-hidden rounded-xl bg-layer-1"
       >
         {entries.map((entry) => (
           <li

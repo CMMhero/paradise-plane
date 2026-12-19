@@ -85,7 +85,7 @@ function Grid({ data }: { data: HeatmapData }) {
 export function Heatmap() {
   const heatmap = useQuery({ queryKey: HEATMAP_KEY, queryFn: fetchHeatmap });
   return (
-    <section className="rounded-xl border bg-layer-1 p-5" aria-labelledby="heatmap-heading">
+    <section className="rounded-xl bg-layer-1 p-5" aria-labelledby="heatmap-heading">
       <h2 id="heatmap-heading" className="mb-3 text-14 font-semibold">
         Finished work
       </h2>

@@ -76,7 +76,7 @@ function saveRoom(room: LobbyRoomId) {
 
 function KickedNotice({ until }: { until: string }) {
   return (
-    <p className="rounded-xl border bg-layer-1 p-5 text-14" role="status">
+    <p className="rounded-xl bg-layer-1 p-5 text-14" role="status">
       You were removed from the lobby until {clockText(new Date(until))}.
     </p>
   );
@@ -240,7 +240,7 @@ function LobbyRoom({ room, name, isAdmin, avatar, directory, onKicked, onPickRoo
   };
 
   const stage = (
-    <div className="relative overflow-hidden rounded-xl border bg-layer-1">
+    <div className="relative overflow-hidden rounded-xl bg-layer-1">
       <LobbyCanvas
         room={room}
         stateRef={stateRef}

@@ -72,6 +72,19 @@
       "trial_ends_in_days": "試用將在{days}天後結束",
       "start_subscription": "開始訂閱",
       "explore_business_features": "探索Business功能"
+    },
+    "customize": "自訂",
+    "tiles": {
+      "my_work": "我的工作",
+      "my_work_empty": "沒有指派給你的未完成工作。",
+      "inbox": "收件匣",
+      "inbox_empty": "沒有未讀通知。",
+      "unread": "{count} 則未讀",
+      "favorites": "我的最愛",
+      "favorites_empty": "還沒有我的最愛。",
+      "cycles": "進行中的週期",
+      "cycles_empty": "沒有正在進行的週期。",
+      "view_all": "查看全部"
     }
   }
 }

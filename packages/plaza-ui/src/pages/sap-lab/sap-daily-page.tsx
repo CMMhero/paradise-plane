@@ -98,7 +98,7 @@ export function SapDailyPage() {
                   Finished: {card.score} of {card.items.length}
                 </h2>
                 <pre
-                  className="rounded-lg border bg-layer-2/50 p-3 font-body text-13 whitespace-pre-wrap"
+                  className="rounded-lg bg-layer-2 p-3 font-body text-13 whitespace-pre-wrap"
                   aria-label="Result to share"
                 >
                   {card.share}

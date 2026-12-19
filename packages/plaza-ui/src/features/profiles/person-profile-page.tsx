@@ -90,10 +90,10 @@ export function PersonProfilePage() {
     onSettled: () => client.invalidateQueries({ queryKey: ["profiles"] }),
   });
 
-  if (query.isPending) return <div className="h-64 animate-pulse rounded-xl border bg-layer-1" aria-label="Loading" />;
+  if (query.isPending) return <div className="h-64 animate-pulse rounded-xl bg-layer-1" aria-label="Loading" />;
   if (query.isError)
     return (
-      <section className="rounded-xl border bg-layer-1 p-6">
+      <section className="rounded-xl bg-layer-1 p-6">
         <h1 className="text-20 font-semibold">Profile not available</h1>
         <p className="mt-1 text-secondary">
           {profileErrorText(query.error instanceof ApiError ? query.error.code : null)}
@@ -141,7 +141,7 @@ export function PersonProfilePage() {
         actions={actions}
       />
       {view.hold && (
-        <p className="rounded-xl border border-danger-strong/40 bg-danger-primary/10 p-4 text-14" role="status">
+        <p className="rounded-xl bg-danger-primary/10 p-4 text-14" role="status">
           Unpublished by an admin: {view.hold.reason}
         </p>
       )}

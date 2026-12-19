@@ -41,7 +41,7 @@ export function ChatBox({ lines, mutedUntil, notice, online, onSend }: Props) {
   };
 
   return (
-    <section aria-labelledby="chat-heading" className="flex flex-col gap-3 rounded-xl border bg-layer-1 p-5">
+    <section aria-labelledby="chat-heading" className="flex flex-col gap-3 rounded-xl bg-layer-1 p-5">
       <h2 id="chat-heading" className="text-16 font-semibold">
         Chat
       </h2>

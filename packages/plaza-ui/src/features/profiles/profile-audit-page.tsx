@@ -31,7 +31,7 @@ export function ProfileAuditPage() {
         <h1 className="text-24 font-semibold tracking-tight">Profile audit log</h1>
         <p className="text-secondary">The newest 200 changes to profile pages.</p>
       </header>
-      {query.isPending && <div className="h-48 animate-pulse rounded-xl border bg-layer-1" aria-label="Loading" />}
+      {query.isPending && <div className="h-48 animate-pulse rounded-xl bg-layer-1" aria-label="Loading" />}
       {query.isError && (
         <p className="text-14 text-danger-primary">
           {query.error instanceof ApiError && query.error.status === 403
@@ -40,7 +40,7 @@ export function ProfileAuditPage() {
         </p>
       )}
       {query.data && (
-        <div className="overflow-x-auto rounded-xl border bg-layer-1">
+        <div className="overflow-x-auto rounded-xl bg-layer-1">
           <table className="w-full text-left text-14">
             <thead className="text-12 text-secondary">
               <tr>

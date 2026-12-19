@@ -17,18 +17,33 @@ import { ProjectLinkList } from "./links";
 import { SharedQuickLinks } from "./shared-links";
 import { useLinks } from "./use-links";
 
-export const DashboardQuickLinks = observer(function DashboardQuickLinks(props: THomeWidgetProps) {
-  const { workspaceSlug } = props;
-  const { linkOperations } = useLinks(workspaceSlug);
+/** Add quick link: the widget's header action, also drawn in a home board tile's header. */
+export const QuickLinksAddButton = observer(function QuickLinksAddButton() {
   const {
-    quickLinks: { toggleLinkModal, setLinkData, fetchLinks },
+    quickLinks: { toggleLinkModal, setLinkData },
   } = useHome();
   const { t } = useTranslation();
-
   const handleCreateLinkModal = useCallback(() => {
     toggleLinkModal(true);
     setLinkData(undefined);
   }, [toggleLinkModal, setLinkData]);
+  return (
+    <button
+      onClick={handleCreateLinkModal}
+      className="sasaran-sentuh my-auto flex gap-1 text-13 font-medium text-accent-primary"
+    >
+      <PlusIcon className="my-auto size-4" /> <span>{t("home.quick_links.add")}</span>
+    </button>
+  );
+});
+
+export const DashboardQuickLinks = observer(function DashboardQuickLinks(props: THomeWidgetProps) {
+  const { workspaceSlug, inTile = false } = props;
+  const { linkOperations } = useLinks(workspaceSlug);
+  const {
+    quickLinks: { fetchLinks },
+  } = useHome();
+  const { t } = useTranslation();
 
   useSWR(
     workspaceSlug ? `HOME_LINKS_${workspaceSlug}` : null,
@@ -42,16 +57,13 @@ export const DashboardQuickLinks = observer(function DashboardQuickLinks(props: 
   return (
     <>
       <LinkCreateUpdateModal workspaceSlug={workspaceSlug} linkOperations={linkOperations} />
-      <div className="mb-2">
-        <div className="mb-4 flex items-center justify-between">
-          <div className="text-14 font-semibold text-tertiary">{t("home.quick_links.title_plural")}</div>
-          <button
-            onClick={handleCreateLinkModal}
-            className="sasaran-sentuh my-auto flex gap-1 text-13 font-medium text-accent-primary"
-          >
-            <PlusIcon className="my-auto size-4" /> <span>{t("home.quick_links.add")}</span>
-          </button>
-        </div>
+      <div className={inTile ? undefined : "mb-2"}>
+        {!inTile && (
+          <div className="mb-4 flex items-center justify-between">
+            <div className="text-14 font-semibold text-tertiary">{t("home.quick_links.title_plural")}</div>
+            <QuickLinksAddButton />
+          </div>
+        )}
         {/* Paradise KEP-82: links shared by admins come first. */}
         <SharedQuickLinks workspaceSlug={workspaceSlug} />
         <div className="w-full">

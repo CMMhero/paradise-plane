@@ -72,6 +72,19 @@
       "trial_ends_in_days": "Trial ends in {days, plural, one {# day} other {# days}}",
       "start_subscription": "Start subscription",
       "explore_business_features": "Explore Business features"
+    },
+    "customize": "Customize",
+    "tiles": {
+      "my_work": "My work",
+      "my_work_empty": "Nothing open is assigned to you.",
+      "inbox": "Inbox",
+      "inbox_empty": "No unread notifications.",
+      "unread": "{count} unread",
+      "favorites": "Favorites",
+      "favorites_empty": "No favorites yet.",
+      "cycles": "Active cycles",
+      "cycles_empty": "No cycle is running.",
+      "view_all": "View all"
     }
   }
 }

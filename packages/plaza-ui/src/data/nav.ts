@@ -1,7 +1,6 @@
 import { isFeatureOn, type PlazaFeature } from "@plaza/contracts";
 import {
   Gamepad2,
-  House,
   MonitorSmartphone,
   Radio,
   Timer,
@@ -13,7 +12,6 @@ import {
 
 /** Lucide icon names (kebab case) Plaza's areas use. Space draws them with its own Lucide. */
 export const ICONS = {
-  house: House,
   trophy: Trophy,
   "gamepad-2": Gamepad2,
   timer: Timer,
@@ -28,7 +26,8 @@ export type PlazaIconName = keyof typeof ICONS;
  * One entry per Plaza area. The sidebar and the routes are both built from this list.
  *
  * `features` are the admin switches behind the area: it shows while any of them is on, and an
- * empty list means always on (Home). Areas that merge several pages list one key per tab, and the
+ * empty list means always on. There is no Home area: Plaza's widgets live on the host's home page,
+ * and `/` under the mount goes there. Areas that merge several pages list one key per tab, and the
  * page decides which tabs to show (`TabbedPage`).
  */
 export type NavItem = {
@@ -40,10 +39,9 @@ export type NavItem = {
 };
 
 export const NAV: readonly NavItem[] = [
-  { path: "/", label: "Home", icon: "house", features: [] },
   { path: "/arena", label: "Arena", icon: "trophy", features: ["arena"] },
   { path: "/games", label: "Games", icon: "gamepad-2", features: ["games", "sap-lab"] },
-  { path: "/focus", label: "Focus", icon: "timer", features: ["focus", "notes"] },
+  { path: "/focus", label: "Focus", icon: "timer", features: ["focus"] },
   { path: "/lobby", label: "Lobby", icon: "users-round", features: ["lobby"] },
   { path: "/radio", label: "Radio", icon: "radio", features: ["radio"] },
   { path: "/display", label: "Display", icon: "monitor-smartphone", features: ["display"] },
@@ -71,7 +69,7 @@ export type PlazaNavItem = {
   features: readonly PlazaFeature[];
 };
 
-const keyOf = (path: string) => (path === "/" ? "home" : path.slice(1).split("/")[0]!);
+const keyOf = (path: string) => path.slice(1).split("/")[0]!;
 
 /** Plaza's areas, for Space's sidebar. `labelKey` is `plaza.nav.<key>` should Space translate them. */
 export const plazaNav: readonly PlazaNavItem[] = NAV.map(({ path, label, icon, features }) => ({

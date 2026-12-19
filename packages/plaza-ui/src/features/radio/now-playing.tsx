@@ -97,7 +97,7 @@ export function NowPlayingCard({ snapshot, receivedAt, me }: { snapshot: RadioSn
   const status = player.station === station.id ? playerStatusCopy(player.status, player.error) : null;
 
   return (
-    <section aria-label="Now playing" className="flex flex-col gap-4 rounded-xl border bg-layer-1 p-4 sm:p-5">
+    <section aria-label="Now playing" className="flex flex-col gap-4 rounded-xl bg-layer-1 p-4 sm:p-5">
       <div className="flex items-center gap-4">
         <Thumb url={track?.thumbnail_url ?? null} className="size-20 sm:size-24" />
         <div className="flex min-w-0 flex-1 flex-col gap-1">

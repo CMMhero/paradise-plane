@@ -6,6 +6,7 @@ import {
   overlaps,
   pack,
   place,
+  placeBest,
   readingOrder,
   reflow,
   sizeOf,
@@ -96,7 +97,7 @@ export function applyOp(tiles: readonly LayoutTile[], op: BoardOp, bounds: GridB
   if (!tile) return null;
   switch (op.kind) {
     case "move": {
-      const moved = place(tiles, op.id, { ...tile, x: op.x, y: op.y }, bounds);
+      const moved = placeBest(tiles, op.id, { ...tile, x: op.x, y: op.y }, bounds);
       const landed = moved?.find((t) => t.id === op.id);
       if (!bounds.gravity || (landed && (landed.x !== tile.x || landed.y !== tile.y))) return moved;
       // Gravity floated the tile straight back into the hole it left: take the place of the tile it was dropped on instead.
@@ -116,7 +117,7 @@ export function applyOp(tiles: readonly LayoutTile[], op: BoardOp, bounds: GridB
       const { dx, dy } = STEP[op.direction];
       // With gravity a tile can't sit below a gap, so "down" means "past the tile below".
       if (bounds.gravity && dy !== 0) return reorder(tiles, op.id, dy, bounds);
-      return place(tiles, op.id, { ...tile, x: tile.x + dx, y: tile.y + dy }, bounds);
+      return placeBest(tiles, op.id, { ...tile, x: tile.x + dx, y: tile.y + dy }, bounds);
     }
     case "resize": {
       // A drag halfway between two sizes goes to the one in the direction it was dragged.
@@ -128,11 +129,11 @@ export function applyOp(tiles: readonly LayoutTile[], op: BoardOp, bounds: GridB
         return a < b || (a === b && away(next) > away(best)) ? next : best;
       });
       if (size.w === tile.w && size.h === tile.h) return null;
-      return place(tiles, op.id, { ...tile, ...size }, bounds);
+      return placeBest(tiles, op.id, { ...tile, ...size }, bounds);
     }
     case "step": {
       const size = stepSize(sizesFor(tile.widget, bounds.cols), tile, op.direction);
-      return size ? place(tiles, op.id, { ...tile, ...size }, bounds) : null;
+      return size ? placeBest(tiles, op.id, { ...tile, ...size }, bounds) : null;
     }
   }
 }
@@ -200,7 +201,7 @@ export function applyPhoneOp(
       const sizes = sizesFor(tile.widget, bounds.cols).filter((s) => s.h === want);
       if (sizes.length === 0) return null;
       const size = nearestSize(sizes, tile);
-      return place(tiles, op.id, { ...tile, ...size }, bounds);
+      return placeBest(tiles, op.id, { ...tile, ...size }, bounds);
     }
   }
 }

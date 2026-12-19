@@ -31,7 +31,6 @@ const FITUR: readonly { key: TPlazaFeature; config: TInstancePlazaFeatureConfigu
   { key: "games", config: "PLAZA_FEATURE_GAMES" },
   { key: "sap-lab", config: "PLAZA_FEATURE_SAP_LAB" },
   { key: "focus", config: "PLAZA_FEATURE_FOCUS" },
-  { key: "notes", config: "PLAZA_FEATURE_NOTES" },
   { key: "lobby", config: "PLAZA_FEATURE_LOBBY" },
   { key: "radio", config: "PLAZA_FEATURE_RADIO" },
   { key: "display", config: "PLAZA_FEATURE_DISPLAY" },

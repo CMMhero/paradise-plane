@@ -72,6 +72,19 @@
       "trial_ends_in_days": "Deneme {days} gün içinde sona eriyor",
       "start_subscription": "Aboneliği başlat",
       "explore_business_features": "Business özelliklerini keşfet"
+    },
+    "customize": "Özelleştir",
+    "tiles": {
+      "my_work": "İşlerim",
+      "my_work_empty": "Size atanmış açık bir iş yok.",
+      "inbox": "Gelen kutusu",
+      "inbox_empty": "Okunmamış bildirim yok.",
+      "unread": "{count} okunmamış",
+      "favorites": "Favoriler",
+      "favorites_empty": "Henüz favori yok.",
+      "cycles": "Aktif döngüler",
+      "cycles_empty": "Çalışan bir döngü yok.",
+      "view_all": "Tümünü gör"
     }
   }
 }

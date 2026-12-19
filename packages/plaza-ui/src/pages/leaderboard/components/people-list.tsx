@@ -69,7 +69,7 @@ export function PeopleList({
       {entries.length === 0 ? (
         <Card className="text-13 text-secondary">{empty}</Card>
       ) : (
-        <div className="overflow-hidden rounded-xl border bg-layer-1">
+        <div className="overflow-hidden rounded-xl bg-layer-1">
           <table className="w-full table-fixed text-13">
             <caption className="sr-only">{caption}</caption>
             <thead className="bg-layer-2/50 text-12 text-secondary">
@@ -105,10 +105,7 @@ export function PeopleList({
         </div>
       )}
       {me && !own && (
-        <div
-          className="rounded-xl border border-accent-strong/40 bg-accent-primary/10 px-3 py-2"
-          aria-label="Your standing"
-        >
+        <div className="rounded-xl bg-accent-primary/10 px-3 py-2" aria-label="Your standing">
           <PersonLine person={me} />
           <p className="mt-1 pl-11 text-12 text-secondary">No rank yet.</p>
         </div>

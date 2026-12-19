@@ -25,7 +25,7 @@ export function AvatarCustomiser({ avatar, initials }: { avatar: LobbyAvatar; in
 
   return (
     <form
-      className="flex flex-col gap-4 rounded-xl border bg-layer-1 p-5"
+      className="flex flex-col gap-4 rounded-xl bg-layer-1 p-5"
       aria-labelledby="avatar-heading"
       onSubmit={(event) => {
         event.preventDefault();

@@ -14,7 +14,7 @@ export function UnconfirmedPrompt({ blocks }: { blocks: UnconfirmedBlock[] }) {
   if (blocks.length === 0) return null;
   return (
     <section
-      className="flex flex-col gap-2 rounded-xl border border-accent-strong/40 bg-accent-primary/5 p-4 sm:p-5"
+      className="flex flex-col gap-2 rounded-xl bg-accent-primary/10 p-4 sm:p-5"
       aria-labelledby="unconfirmed-heading"
     >
       <h2 id="unconfirmed-heading" className="text-14 font-semibold">

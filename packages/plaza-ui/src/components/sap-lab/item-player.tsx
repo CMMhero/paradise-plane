@@ -26,7 +26,7 @@ function Exhibits({ tables }: { tables: Extract<SapItemView, { kind: "choice" | 
   return (
     <div className="flex flex-col gap-3">
       {tables.map((exhibit) => (
-        <figure key={exhibit.title} className="overflow-x-auto rounded-lg border">
+        <figure key={exhibit.title} className="overflow-x-auto rounded-lg bg-layer-2">
           <figcaption className="bg-layer-2/50 px-3 py-1.5 text-12 font-semibold text-secondary">
             {exhibit.title}
           </figcaption>
@@ -82,7 +82,7 @@ function Options({
           <label
             key={option.id}
             className={cn(
-              "flex cursor-pointer items-start gap-3 rounded-lg border p-3 text-14 has-focus-visible:ring-3 has-focus-visible:ring-accent-strong/50",
+              "flex cursor-pointer items-start gap-3 rounded-lg border border-transparent bg-layer-2 p-3 text-14 has-focus-visible:ring-3 has-focus-visible:ring-accent-strong/50",
               value === option.id && "border-accent-strong bg-accent-primary/5",
               state === "right" && "border-success-strong bg-success-primary/10",
               state === "wrong" && "border-danger-strong bg-danger-primary/10",
@@ -153,7 +153,7 @@ function OrderBoard({
               }}
               onDragEnd={() => setDragging(null)}
               className={cn(
-                "flex items-center gap-3 rounded-lg border bg-surface-1 p-3",
+                "flex items-center gap-3 rounded-lg border border-transparent bg-layer-2 p-3",
                 !disabled && "cursor-grab",
                 dragging === index && "opacity-50",
                 right === true && "border-success-strong bg-success-primary/10",
@@ -225,7 +225,7 @@ function MatchBoard({
           <li
             key={left.id}
             className={cn(
-              "grid gap-2 rounded-lg border p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] sm:items-center",
+              "grid gap-2 rounded-lg border border-transparent bg-layer-2 p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] sm:items-center",
               right === true && "border-success-strong bg-success-primary/10",
               right === false && "border-danger-strong bg-danger-primary/10",
             )}
@@ -340,7 +340,7 @@ export function ItemPlayer({ view, result, pending, onSubmit, after }: Props) {
               : null;
 
   return (
-    <article className="flex flex-col gap-4 rounded-xl border bg-layer-1 p-4 sm:p-5">
+    <article className="flex flex-col gap-4 rounded-xl bg-layer-1 p-4 sm:p-5">
       <header className="flex flex-col gap-1">
         <p className="flex flex-wrap items-center gap-2 text-12 text-secondary">
           <span className="rounded-full bg-layer-2 px-2 py-0.5 font-semibold">{KIND_LABEL[view.kind]}</span>
@@ -400,7 +400,7 @@ export function ItemPlayer({ view, result, pending, onSubmit, after }: Props) {
             {view.givens.map((given) => (
               <div
                 key={given.label}
-                className="flex items-baseline justify-between gap-3 rounded-lg border px-3 py-2 text-14"
+                className="flex items-baseline justify-between gap-3 rounded-lg bg-layer-2 px-3 py-2 text-14"
               >
                 <dt className="text-secondary">{given.label}</dt>
                 <dd className="font-medium tabular-nums">

@@ -72,6 +72,19 @@
       "trial_ends_in_days": "Bản dùng thử kết thúc sau {days} ngày",
       "start_subscription": "Bắt đầu đăng ký",
       "explore_business_features": "Khám phá tính năng Business"
+    },
+    "customize": "Tùy chỉnh",
+    "tiles": {
+      "my_work": "Công việc của tôi",
+      "my_work_empty": "Bạn không có việc nào đang mở được giao.",
+      "inbox": "Hộp thư đến",
+      "inbox_empty": "Không có thông báo chưa đọc.",
+      "unread": "{count} chưa đọc",
+      "favorites": "Yêu thích",
+      "favorites_empty": "Chưa có mục yêu thích.",
+      "cycles": "Chu kỳ đang hoạt động",
+      "cycles_empty": "Không có chu kỳ nào đang chạy.",
+      "view_all": "Xem tất cả"
     }
   }
 }

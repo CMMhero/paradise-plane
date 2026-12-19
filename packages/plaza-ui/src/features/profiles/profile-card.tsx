@@ -89,7 +89,7 @@ export function ProfileHeader({
   const minimal = layout === "minimal";
   const bold = layout === "bold";
   return (
-    <section className="@container overflow-hidden rounded-xl border bg-layer-1" aria-label="Profile">
+    <section className="@container overflow-hidden rounded-xl bg-layer-1" aria-label="Profile">
       {!minimal && (
         <div
           className={bold ? "h-32" : "h-20"}
@@ -122,7 +122,7 @@ export function ProfileHeader({
                   className={
                     bold
                       ? "flex items-center justify-between gap-2 rounded-full px-4 py-2.5 text-14 font-medium break-all text-on-color focus-visible:ring-3 focus-visible:ring-accent-strong/50 focus-visible:outline-none"
-                      : "flex items-center justify-between gap-2 rounded-lg border bg-surface-1 px-3 py-2.5 text-14 font-medium break-all hover:bg-layer-2 focus-visible:ring-3 focus-visible:ring-accent-strong/50 focus-visible:outline-none"
+                      : "flex items-center justify-between gap-2 rounded-lg bg-layer-2 px-3 py-2.5 text-14 font-medium break-all hover:bg-layer-1-hover focus-visible:ring-3 focus-visible:ring-accent-strong/50 focus-visible:outline-none"
                   }
                   style={bold ? { background: colour.color } : undefined}
                 >
@@ -249,7 +249,7 @@ export function ProfileBlocks({ blocks, showSwitches }: { blocks: ProfileView["b
         {blocks.map((block) => (
           <section
             key={block.key}
-            className={cn("rounded-xl border bg-layer-1 p-5", block.key === "heatmap" && "@xl:col-span-2")}
+            className={cn("rounded-xl bg-layer-1 p-5", block.key === "heatmap" && "@xl:col-span-2")}
             aria-labelledby={`block-${block.key}`}
           >
             <div className="mb-3 flex items-center justify-between gap-2">
