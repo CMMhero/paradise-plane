@@ -15,6 +15,7 @@ export * from "./streaks.ts";
 export * from "./xp.ts";
 export * from "./board.ts";
 export * from "./widgets.ts";
+export * from "./appearance.ts";
 export * from "./standby.ts";
 export * from "./lobby.ts";
 export * from "./realtime.ts";

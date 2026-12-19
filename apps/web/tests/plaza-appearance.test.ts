@@ -23,7 +23,7 @@ describe("kontrak appearance Plaza sama dengan registri TAMPILAN", () => {
   const pilihan = KUNCI_PILIHAN.filter((k) => TAMPILAN[k].atribut !== null);
 
   it.each(pilihan)("nilai %s", (kunci) => {
-    expect([...APPEARANCE_VALUES[kunci as keyof typeof APPEARANCE_VALUES]]).toEqual([...TAMPILAN[kunci].nilai]);
+    expect([...APPEARANCE_VALUES[kunci]]).toEqual([...TAMPILAN[kunci].nilai]);
   });
 
   it("kunci yang dibawa = kunci berat atribut + tema", () => {

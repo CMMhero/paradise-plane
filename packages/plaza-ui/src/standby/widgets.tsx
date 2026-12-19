@@ -41,8 +41,8 @@ export type RendererProps<K extends WidgetKey> = {
 };
 
 const PRIORITY_COLOR: Record<IssuePriority, string> = {
-  urgent: "var(--s-red)",
-  high: "var(--s-amber)",
+  urgent: "var(--s-danger)",
+  high: "var(--s-warn)",
   medium: "var(--s-blue)",
   low: "var(--s-green)",
   none: "var(--s-fg2)",

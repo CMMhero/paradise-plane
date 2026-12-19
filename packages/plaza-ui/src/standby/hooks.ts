@@ -1,5 +1,6 @@
-import type { Orientation } from "@plaza/contracts";
+import type { Appearance, Orientation } from "@plaza/contracts";
 import { useEffect, useState } from "react";
+import { applyAppearance } from "../lib/appearance";
 
 /** The current time, re-rendered every `everyMs`. Never touches the network. */
 export function useNow(everyMs = 1000): Date {
@@ -11,13 +12,22 @@ export function useNow(everyMs = 1000): Date {
   return now;
 }
 
+/** The OS asks for less motion, or the person chose it in Space (`data-gerak="kurangi"` on `<html>`). */
 export function useReducedMotion(): boolean {
-  const [reduce, setReduce] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const read = () =>
+    matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.dataset.gerak === "kurangi";
+  const [reduce, setReduce] = useState(read);
   useEffect(() => {
     const query = matchMedia("(prefers-reduced-motion: reduce)");
-    const onChange = () => setReduce(query.matches);
+    const onChange = () => setReduce(read());
     query.addEventListener("change", onChange);
-    return () => query.removeEventListener("change", onChange);
+    const watch = new MutationObserver(onChange);
+    watch.observe(document.documentElement, { attributes: true, attributeFilter: ["data-gerak"] });
+    onChange();
+    return () => {
+      query.removeEventListener("change", onChange);
+      watch.disconnect();
+    };
   }, []);
   return reduce;
 }
@@ -139,4 +149,14 @@ export function useViewportCover(): void {
       meta.content = before;
     };
   }, []);
+}
+
+/**
+ * Wear a snapshot of someone's Space look while mounted: a paired screen's own page, which has no
+ * Space session. Undone on unmount or when the snapshot changes, so a feed refresh that brings a
+ * new look swaps it in place.
+ */
+export function useAppearance(appearance: Appearance | null | undefined): void {
+  const key = JSON.stringify(appearance ?? null);
+  useEffect(() => applyAppearance(JSON.parse(key) as Appearance | null), [key]);
 }

@@ -13,6 +13,7 @@ import {
   AutoEnter,
 } from "@plaza/contracts";
 import { z } from "zod";
+import { readAppearance } from "../lib/appearance";
 import { apiFetch } from "../lib/api-client";
 
 /** What the tablet keeps between visits. Never a user session. */
@@ -169,8 +170,15 @@ export async function fetchPairingRequest(code: string): Promise<PairingLookup> 
   throw new Error(`pairing lookup returned ${response.status}`);
 }
 
+/**
+ * Approving is the owner's moment to hand a paired screen their look: it has no Space session to
+ * read it from later. The server keeps it for a personal screen and drops it for a room board.
+ */
 export async function approvePairing(code: string, body: ApprovePairing): Promise<PairingError["error"] | null> {
-  const response = await apiFetch(`/standby/pairings/${encodeURIComponent(code)}/approve`, jsonInit("POST", body));
+  const response = await apiFetch(
+    `/standby/pairings/${encodeURIComponent(code)}/approve`,
+    jsonInit("POST", { ...body, appearance: readAppearance() }),
+  );
   if (response.ok) return null;
   if ([403, 404, 409, 410].includes(response.status)) return PairingError.parse(await response.json()).error;
   throw new Error(`approve returned ${response.status}`);
@@ -182,8 +190,10 @@ export async function fetchDevices() {
   return StandbyDeviceList.parse(await response.json());
 }
 
+/** The owner saving a paired screen's board also refreshes the look that screen wears. */
 export async function saveDeviceBoardAsUser(deviceId: string, board: StandbyBoard): Promise<SaveResult> {
-  return saveResult(await apiFetch(`/standby/devices/${deviceId}/board`, jsonInit("PUT", board)));
+  const withLook = { ...board, appearance: readAppearance() };
+  return saveResult(await apiFetch(`/standby/devices/${deviceId}/board`, jsonInit("PUT", withLook)));
 }
 
 export async function revokeDevice(deviceId: string): Promise<void> {
