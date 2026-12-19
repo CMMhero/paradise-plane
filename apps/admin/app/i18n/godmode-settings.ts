@@ -806,7 +806,6 @@ export const settingsStrings = {
       games: { label: "Games", help: "The daily puzzles." },
       "sap-lab": { label: "SAP Lab", help: "S/4HANA practice puzzles and tracks." },
       focus: { label: "Focus", help: "The focus timer that logs time to work items." },
-      notes: { label: "Notes", help: "Notes with reminders." },
       lobby: { label: "Lobby", help: "The shared room with chat." },
       radio: { label: "Radio", help: "The live office radio." },
       display: { label: "Display", help: "Full-screen standby screens." },

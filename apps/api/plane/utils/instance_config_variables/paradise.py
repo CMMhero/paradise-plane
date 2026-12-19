@@ -92,7 +92,7 @@ paradise_config_variables = [
             "category": "PLAZA",
             "is_encrypted": False,
         }
-        for fitur in ("arena", "games", "sap-lab", "focus", "notes", "lobby", "radio", "display", "profiles")
+        for fitur in ("arena", "games", "sap-lab", "focus", "lobby", "radio", "display", "profiles")
     ),
     # Masuk tanpa kata sandi (paradise/MASUK.md). Saklar per cara masuk di God Mode >
     # Access methods; bawaan hidup karena setiap orang tetap memilih sendiri. RP ID dan

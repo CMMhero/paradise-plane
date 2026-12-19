@@ -143,7 +143,7 @@ class TestToken:
             jwt.JWT(jwt=token, key=kunci_lain, algs=["RS256"])
 
 
-SEMUA_FITUR = ["arena", "games", "sap-lab", "focus", "notes", "lobby", "radio", "display", "profiles"]
+SEMUA_FITUR = ["arena", "games", "sap-lab", "focus", "lobby", "radio", "display", "profiles"]
 
 
 class TestFitur:
@@ -157,7 +157,7 @@ class TestFitur:
         assert self._fitur(anggota) == SEMUA_FITUR
 
     def test_baris_kosong_tetap_nyala(self, anggota):
-        _setel(PLAZA_FEATURE_RADIO="", PLAZA_FEATURE_NOTES=" ", PLAZA_FEATURE_LOBBY="off")
+        _setel(PLAZA_FEATURE_RADIO="", PLAZA_FEATURE_LOBBY="off")
         assert self._fitur(anggota) == SEMUA_FITUR
 
     def test_satu_mati(self, anggota):
@@ -167,6 +167,13 @@ class TestFitur:
     def test_semua_mati_larik_kosong(self, anggota):
         _setel(**{f"PLAZA_FEATURE_{f.upper().replace('-', '_')}": "0" for f in SEMUA_FITUR})
         assert self._fitur(anggota) == []
+
+    def test_notes_tersimpan_diabaikan(self, anggota):
+        # Plaza sudah menghapus fitur Notes; nilai lama di God Mode tidak boleh masuk klaim.
+        _setel(PLAZA_FEATURE_NOTES="0")
+        assert self._fitur(anggota) == SEMUA_FITUR
+        _setel(PLAZA_FEATURE_NOTES="1")
+        assert "notes" not in self._fitur(anggota)
 
     def test_kunci_asing_diabaikan(self, anggota):
         _setel(PLAZA_FEATURE_BOGUS="0", PLAZA_FEATURE_HOME="0", PLAZA_FEATURE_EVENTS="0", PLAZA_FEATURE_XP="0")
