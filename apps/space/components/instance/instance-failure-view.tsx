@@ -22,7 +22,7 @@ export function InstanceFailureView() {
   const instanceImage = resolvedTheme === "dark" ? InstanceFailureDarkImage : InstanceFailureImage;
 
   return (
-    <div className="relative container mx-auto flex h-screen items-center justify-center overflow-x-hidden overflow-y-auto px-5">
+    <div className="relative container mx-auto flex h-dvh items-center justify-center overflow-x-hidden overflow-y-auto px-5">
       <div className="relative w-auto max-w-2xl space-y-8 py-10">
         <div className="relative flex flex-col items-center justify-center space-y-4">
           <img src={instanceImage} alt="Gambar kegagalan instance" />

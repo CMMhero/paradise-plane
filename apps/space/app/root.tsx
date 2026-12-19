@@ -104,7 +104,7 @@ export default function Root() {
 
 export function HydrateFallback() {
   return (
-    <div className="relative flex h-screen w-full items-center justify-center bg-surface-1">
+    <div className="relative flex h-dvh w-full items-center justify-center bg-surface-1">
       <LogoSpinner />
     </div>
   );

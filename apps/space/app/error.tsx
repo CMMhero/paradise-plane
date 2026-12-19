@@ -15,7 +15,7 @@ const handleRetry = () => {
 
 function ErrorPage() {
   return (
-    <div className="grid h-screen place-items-center bg-surface-1 p-4">
+    <div className="grid h-dvh place-items-center bg-surface-1 p-4">
       <div className="space-y-8 text-center">
         <div className="space-y-2">
           <h3 className="text-16 font-semibold">Terjadi kesalahan</h3>
