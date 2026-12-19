@@ -72,6 +72,19 @@
       "trial_ends_in_days": "Okres próbny kończy się za {days, plural, one {# dzień} few {# dni} other {# dni}}",
       "start_subscription": "Rozpocznij subskrypcję",
       "explore_business_features": "Poznaj funkcje Business"
+    },
+    "customize": "Dostosuj",
+    "tiles": {
+      "my_work": "Moja praca",
+      "my_work_empty": "Nie masz przypisanych otwartych zadań.",
+      "inbox": "Skrzynka odbiorcza",
+      "inbox_empty": "Brak nieprzeczytanych powiadomień.",
+      "unread": "Nieprzeczytane: {count}",
+      "favorites": "Ulubione",
+      "favorites_empty": "Brak ulubionych.",
+      "cycles": "Aktywne cykle",
+      "cycles_empty": "Żaden cykl nie jest aktywny.",
+      "view_all": "Zobacz wszystko"
     }
   }
 }

@@ -72,6 +72,19 @@
       "trial_ends_in_days": "체험판 종료까지 {days}일 남음",
       "start_subscription": "구독 시작",
       "explore_business_features": "Business 기능 살펴보기"
+    },
+    "customize": "사용자 지정",
+    "tiles": {
+      "my_work": "내 작업",
+      "my_work_empty": "할당된 진행 중인 작업이 없습니다.",
+      "inbox": "받은 편지함",
+      "inbox_empty": "읽지 않은 알림이 없습니다.",
+      "unread": "읽지 않음 {count}개",
+      "favorites": "즐겨찾기",
+      "favorites_empty": "아직 즐겨찾기가 없습니다.",
+      "cycles": "활성 사이클",
+      "cycles_empty": "진행 중인 사이클이 없습니다.",
+      "view_all": "모두 보기"
     }
   }
 }

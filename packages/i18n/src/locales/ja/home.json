@@ -72,6 +72,19 @@
       "trial_ends_in_days": "トライアル終了まであと{days}日",
       "start_subscription": "サブスクリプションを開始",
       "explore_business_features": "Business機能を探索"
+    },
+    "customize": "カスタマイズ",
+    "tiles": {
+      "my_work": "自分の作業",
+      "my_work_empty": "割り当てられている未完了の作業はありません。",
+      "inbox": "受信トレイ",
+      "inbox_empty": "未読の通知はありません。",
+      "unread": "未読 {count} 件",
+      "favorites": "お気に入り",
+      "favorites_empty": "お気に入りはまだありません。",
+      "cycles": "アクティブなサイクル",
+      "cycles_empty": "実行中のサイクルはありません。",
+      "view_all": "すべて表示"
     }
   }
 }

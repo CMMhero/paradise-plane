@@ -72,6 +72,19 @@
       "trial_ends_in_days": "Uji coba berakhir dalam {days} hari",
       "start_subscription": "Mulai berlangganan",
       "explore_business_features": "Jelajahi fitur Business"
+    },
+    "customize": "Sesuaikan",
+    "tiles": {
+      "my_work": "Pekerjaan saya",
+      "my_work_empty": "Tidak ada pekerjaan terbuka yang ditugaskan kepada Anda.",
+      "inbox": "Kotak masuk",
+      "inbox_empty": "Tidak ada notifikasi yang belum dibaca.",
+      "unread": "{count} belum dibaca",
+      "favorites": "Favorit",
+      "favorites_empty": "Belum ada favorit.",
+      "cycles": "Siklus aktif",
+      "cycles_empty": "Tidak ada siklus yang berjalan.",
+      "view_all": "Lihat semua"
     }
   }
 }
