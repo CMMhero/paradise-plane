@@ -8,6 +8,7 @@
 import json
 import logging
 import time
+from unittest import mock
 from datetime import date, datetime, timezone as dt_timezone
 from urllib.parse import quote
 from uuid import UUID, uuid4
@@ -51,7 +52,7 @@ from plane.license.api.views.configuration import InstanceConfigurationEndpoint
 from plane.license.api.views.member import InstanceMemberEndpoint
 from plane.license.models import Instance, InstanceAdmin, InstanceConfiguration
 from plane.license.utils.encryption import encrypt_data
-from plane.plaza import autentikasi
+from plane.plaza import autentikasi, views as plaza_views
 from plane.plaza.autentikasi import tanda_tangan
 from plane.utils import aturan
 from plane.utils.aturan import area_tugas as B
@@ -934,3 +935,142 @@ class TestWorklog:
         r = _kirim("POST", f"{BASE}/issues/{_issue(org).id}/worklogs/", badan)
         assert r.status_code == 400
         assert not IssueWorkLog.objects.exists()
+
+
+@pytest.mark.django_db
+class TestPindahStatus:
+    """Widget Kanban Plaza: pindah grup status atas nama orangnya, lewat gerbang PATCH Space."""
+
+    @pytest.fixture(autouse=True)
+    def latar(self, monkeypatch):
+        monkeypatch.setenv(HIERARKI_GERBANG_TUGAS, "1")
+        self.aktivitas = mock.MagicMock()
+        self.webhook = mock.MagicMock()
+        monkeypatch.setattr(plaza_views, "issue_activity", self.aktivitas)
+        monkeypatch.setattr(plaza_views, "model_activity", self.webhook)
+
+    def _tugas_staf(self, org):
+        issue = _issue(org)
+        _assign(issue, org.staf)
+        return issue
+
+    def _pindah(self, issue, oleh, grup, **kw):
+        return _kirim("POST", f"{BASE}/issues/{issue.id}/state/", {"user_sub": str(oleh.id), "state_group": grup}, **kw)
+
+    def test_pindah_atas_nama_orangnya_dengan_aktivitas_dan_webhook(self, plaza, org):
+        doing = State.objects.get(project=org.project, name="Doing")
+        issue = self._tugas_staf(org)
+        r = self._pindah(issue, org.staf, "started")
+        assert (r.status_code, r.json()) == (
+            200,
+            {"id": str(issue.id), "state_group": "started", "state_name": "Doing"},
+        )
+        issue.refresh_from_db()
+        assert (issue.state_id, issue.updated_by_id) == (doing.id, org.staf.id)
+        aktivitas = self.aktivitas.delay.call_args.kwargs
+        assert (aktivitas["type"], aktivitas["actor_id"], aktivitas["notification"]) == (
+            "issue.activity.updated",
+            str(org.staf.id),
+            True,
+        )
+        assert json.loads(aktivitas["requested_data"]) == {"state_id": str(doing.id)}
+        assert json.loads(aktivitas["current_instance"])["state_id"] == str(org.todo.id)
+        webhook = self.webhook.delay.call_args.kwargs
+        assert (webhook["model_name"], webhook["model_id"], webhook["requested_data"]) == (
+            "issue",
+            str(issue.id),
+            {"state_id": str(doing.id)},
+        )
+
+    def test_ulang_ke_grup_yang_sama_200_tanpa_aktivitas(self, plaza, org):
+        issue = self._tugas_staf(org)
+        assert self._pindah(issue, org.staf, "started").status_code == 200
+        ulang = self._pindah(issue, org.staf, "started", waktu=int(time.time()) - 1)
+        assert (ulang.status_code, ulang.json()["state_group"]) == (200, "started")
+        assert self.aktivitas.delay.call_count == 1
+        assert self.webhook.delay.call_count == 1
+
+    def test_bukan_anggota_project_403(self, plaza, org):
+        luar = _user("luar", org.ws)
+        issue = self._tugas_staf(org)
+        r = self._pindah(issue, luar, "started")
+        assert (r.status_code, r.json()) == (403, {"error": "forbidden"})
+        issue.refresh_from_db()
+        assert issue.state_id == org.todo.id
+        self.aktivitas.delay.assert_not_called()
+
+    def test_tamu_dan_staf_yang_tidak_terlibat_403(self, plaza, org):
+        issue = _issue(org)
+        assert self._pindah(issue, org.staf, "started").json() == {"error": "forbidden"}
+        _assign(issue, org.staf)
+        ProjectMember.objects.filter(project=org.project, member=org.staf).update(role=5)
+        assert self._pindah(issue, org.staf, "started", waktu=int(time.time()) - 1).status_code == 403
+        issue.refresh_from_db()
+        assert issue.state_id == org.todo.id
+
+    def test_tugas_privat_yang_tak_terlihat_403(self, plaza, org):
+        rekan = _user("rekan", org.ws)
+        ProjectMember.objects.create(project=org.project, member=rekan, workspace=org.ws, role=15)
+        issue = self._tugas_staf(org)
+        Issue.objects.filter(pk=issue.pk).update(is_private=True)
+        assert self._pindah(issue, rekan, "started").status_code == 403
+
+    def test_staf_ke_selesai_409_tanpa_pengajuan(self, plaza, org):
+        issue = self._tugas_staf(org)
+        r = self._pindah(issue, org.staf, "completed")
+        assert (r.status_code, r.json()) == (409, {"error": "approval_required"})
+        issue.refresh_from_db()
+        assert (issue.state_id, issue.completed_at) == (org.todo.id, None)
+        assert not PersetujuanPenugasan.objects.filter(issue=issue).exists()
+        self.aktivitas.delay.assert_not_called()
+
+    def test_atasan_menyelesaikan_mengisi_completed_at(self, plaza, org):
+        issue = self._tugas_staf(org)
+        r = self._pindah(issue, org.manager, "completed")
+        assert (r.status_code, r.json()["state_group"], r.json()["state_name"]) == (200, "completed", "Done")
+        issue.refresh_from_db()
+        assert issue.state_id == org.done.id
+        assert issue.completed_at is not None
+        assert issue.completed_by_id == org.manager.id
+        cache.clear()
+        dibaca = _kirim("GET", f"{BASE}/issues/{issue.id}/").json()
+        assert (dibaca["state_group"], dibaca["approval_status"]) == ("completed", "none")
+
+    def test_tanpa_status_di_grup_409(self, plaza, org):
+        issue = self._tugas_staf(org)
+        r = self._pindah(issue, org.manager, "backlog")
+        assert (r.status_code, r.json()) == (409, {"error": "no_state"})
+
+    def test_memilih_status_bawaan_lalu_urutan_terawal(self, plaza, org):
+        for nama, grup in (("Review", "started"), ("Ready", "unstarted")):
+            State.objects.create(name=nama, group=grup, color="#000", project=org.project, workspace=org.ws)
+        State.objects.filter(project=org.project, name__in=("Review", "Ready")).update(sequence=1)
+        issue = self._tugas_staf(org)
+        assert self._pindah(issue, org.staf, "started").json()["state_name"] == "Review"
+        assert self._pindah(issue, org.staf, "unstarted", waktu=int(time.time()) - 1).json()["state_name"] == "Todo"
+
+    def test_tanda_tangan_salah_401_tanpa_perubahan(self, plaza, org):
+        issue = self._tugas_staf(org)
+        r = self._pindah(issue, org.staf, "started", rahasia="bukan-rahasianya")
+        assert r.status_code == 401
+        issue.refresh_from_db()
+        assert issue.state_id == org.todo.id
+
+    def test_tidak_dikenal_dan_badan_rusak(self, plaza, org):
+        issue = self._tugas_staf(org)
+        r = _kirim("POST", f"{BASE}/issues/{uuid4()}/state/", {"user_sub": str(org.staf.id), "state_group": "started"})
+        assert r.status_code == 404
+        r = _kirim("POST", f"{BASE}/issues/{issue.id}/state/", {"user_sub": str(uuid4()), "state_group": "started"})
+        assert (r.status_code, r.json()) == (404, {"error": "unknown_user"})
+        r = _kirim("POST", f"{BASE}/issues/{issue.id}/state/", {"user_sub": str(org.staf.id), "state_group": "triage"})
+        assert (r.status_code, r.json()) == (400, {"error": "invalid_state_group"})
+        r = _kirim("POST", f"{BASE}/issues/{issue.id}/state/", [1])
+        assert (r.status_code, r.json()) == (400, {"error": "invalid_body"})
+
+    def test_dibatasi_per_orang(self, plaza, org, monkeypatch):
+        monkeypatch.setattr(plaza_views.PlazaStatusThrottle, "rate", "2/minute")
+        issue = self._tugas_staf(org)
+        sekarang = int(time.time())
+        kode = [self._pindah(issue, org.staf, "started", waktu=sekarang - i).status_code for i in range(3)]
+        assert kode == [200, 200, 429]
+        assert self._pindah(issue, org.manager, "started", waktu=sekarang - 3).status_code == 200

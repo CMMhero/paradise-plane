@@ -12,13 +12,18 @@ sebelum tanda tangan diperiksa.
 """
 
 # Python imports
+import json
+import logging
 import math
 from datetime import datetime, timezone as dt_timezone
+from types import SimpleNamespace
 from uuid import UUID
 
 # Django imports
+from django.core.serializers.json import DjangoJSONEncoder
 from django.db import connection, transaction
 from django.db.models import Exists, OuterRef, Sum
+from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
 # Third party imports
@@ -27,10 +32,14 @@ from rest_framework import status
 from rest_framework.exceptions import NotFound
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import SimpleRateThrottle
 from rest_framework.views import APIView
 
 # Module imports
-from plane.app.serializers import IssueWorkLogSerializer
+from plane.app.permissions import ROLE as IZIN, allow_permission
+from plane.app.serializers import IssueCreateSerializer, IssueDetailSerializer, IssueWorkLogSerializer
+from plane.bgtasks.issue_activities_task import issue_activity
+from plane.bgtasks.webhook_task import model_activity
 from plane.authentication.oidc.validator import foto_absolut
 from plane.db.models import (
     DepartemenProject,
@@ -40,6 +49,7 @@ from plane.db.models import (
     JabatanOrganisasi,
     PersetujuanPenugasan,
     ProjectMember,
+    State,
     STATUS_PERSETUJUAN_DISETUJUI,
     STATUS_PERSETUJUAN_DITOLAK,
     STATUS_PERSETUJUAN_MENUNGGU,
@@ -56,7 +66,16 @@ from plane.db.models import (
 )
 from plane.db.models.project import ROLE
 from plane.plaza.autentikasi import PlazaAuthentication, konfigurasi_plaza
-from plane.utils.hierarki import calon_penyetuju, divisi_diawasi, peta_tingkat, saring_penyetuju
+from plane.utils.akses_privat import boleh_lihat_tugas
+from plane.utils.hierarki import (
+    calon_penyetuju,
+    divisi_diawasi,
+    galat_ubah_tugas,
+    peta_tingkat,
+    saring_penyetuju,
+    selesai_perlu_persetujuan,
+)
+from plane.utils.host import base_host
 
 GRUP_TERBUKA = ("backlog", "unstarted", "started")
 # Kode jenjang yang dibaca Plaza: stabil dan berbahasa Inggris, lepas dari angka
@@ -73,6 +92,8 @@ JENJANG_PLAZA = {
 }
 SISTEM_ANGKA = ("points", "time")
 BATAS_TUGAS_TERBUKA = 200
+
+logger = logging.getLogger("plane.api")
 
 
 def _iso(nilai):
@@ -443,6 +464,147 @@ class PlazaWorklogEndpoint(PlazaView):
             },
             status=status.HTTP_201_CREATED if dibuat else status.HTTP_200_OK,
         )
+
+
+GRUP_STATUS = ("backlog", "unstarted", "started", "completed", "cancelled")
+
+
+class PlazaStatusThrottle(SimpleRateThrottle):
+    # Satu geser Kanban = satu panggilan. Dihitung per orang, bukan per layanan:
+    # semua panggilan Plaza berbagi satu pelaku, jadi kunci bawaan DRF akan
+    # membuat satu orang yang rusak menghabiskan jatah seluruh kantor.
+    scope = "plaza_state"
+    rate = "60/minute"
+
+    def get_cache_key(self, request, view):
+        data = request.data if isinstance(request.data, dict) else {}
+        return self.cache_format % {"scope": self.scope, "ident": str(data.get("user_sub") or "-")[:64]}
+
+
+@allow_permission(allowed_roles=[IZIN.ADMIN, IZIN.MEMBER], creator=True, model=Issue)
+def _gerbang_peran_patch(_view, request, slug, project_id, pk):
+    """Gerbang peran PATCH tugas di Space, dipakai apa adanya: None = lolos, Response 403 = tidak."""
+    return None
+
+
+def _alasan_tolak_status(user, issue):
+    """Gerbang `IssueViewSet.partial_update` untuk perubahan status, urutan dan fungsinya sama.
+
+    Tenggat dan `is_private` tidak diperiksa: isi perubahannya hanya `state_id`.
+    """
+    if not user.is_active:
+        return "user_inactive"
+    if _gerbang_peran_patch(
+        None, SimpleNamespace(user=user), slug=issue.workspace.slug, project_id=issue.project_id, pk=issue.id
+    ):
+        return "project_role"
+    if not boleh_lihat_tugas(issue, user):
+        return "private"
+    return None
+
+
+def _status_tujuan(project_id, grup):
+    """Status bawaan project di grup itu, kalau tidak ada yang urutannya paling awal."""
+    return (
+        State.objects.filter(project_id=project_id, group=grup).order_by("-default", "sequence", "created_at").first()
+    )
+
+
+class PlazaIssueStateEndpoint(PlazaView):
+    """Pindahkan tugas ke grup status lain atas nama orangnya (widget Kanban Plaza).
+
+    Bukan tulis langsung: gerbang peran, privat, kunci selesai, hierarki, dan
+    persetujuan sama dengan PATCH tugas di Space, lalu `IssueCreateSerializer`
+    yang menyimpan (completed_at, completed_by, pengajuan yang gugur saat dibuka
+    kembali), lalu aktivitas, notifikasi, dan webhook yang sama.
+    Bedanya satu: perpindahan yang di Space akan ditahan jadi pengajuan
+    persetujuan (KEP-55) ditolak 409 di sini, tanpa menulis pengajuan.
+    """
+
+    throttle_classes = [PlazaStatusThrottle]
+
+    def post(self, request, issue_id):
+        if not isinstance(request.data, dict):
+            return Response({"error": "invalid_body"}, status=status.HTTP_400_BAD_REQUEST)
+        grup = request.data.get("state_group")
+        if grup not in GRUP_STATUS:
+            return Response({"error": "invalid_state_group"}, status=status.HTTP_400_BAD_REQUEST)
+        issue = Issue.issue_objects.filter(pk=issue_id).select_related("project", "state", "workspace").first()
+        if issue is None:
+            raise NotFound()
+        sub = _uuid(request.data.get("user_sub"))
+        user = User.objects.filter(pk=sub, is_bot=False).first() if sub else None
+        if user is None:
+            return Response({"error": "unknown_user"}, status=status.HTTP_404_NOT_FOUND)
+
+        alasan = _alasan_tolak_status(user, issue)
+        if alasan is None and issue.state_id and issue.state.group == grup:
+            return Response(self._hasil(issue))
+        tujuan = None if alasan else _status_tujuan(issue.project_id, grup)
+        perubahan = {"state_id": str(tujuan.id)} if tujuan else {}
+        if alasan is None and tujuan is not None:
+            alasan = galat_ubah_tugas(issue.project_id, issue, actor=user, perubahan=perubahan)
+        if alasan:
+            logger.info(
+                "plaza state change rejected",
+                extra={"reason": alasan, "issue_id": str(issue.id), "user_sub": str(user.id)},
+            )
+            return Response({"error": "forbidden"}, status=status.HTTP_403_FORBIDDEN)
+        if tujuan is None:
+            return Response({"error": "no_state"}, status=status.HTTP_409_CONFLICT)
+        penerima = list(issue.issue_assignee.values_list("assignee_id", flat=True))
+        if selesai_perlu_persetujuan(
+            issue.project_id,
+            user,
+            tujuan,
+            penerima,
+            sudah_selesai=bool(issue.state_id) and issue.state.group == "completed",
+        ):
+            return Response({"error": "approval_required"}, status=status.HTTP_409_CONFLICT)
+
+        sebelum = json.dumps(IssueDetailSerializer(issue).data, cls=DjangoJSONEncoder)
+        serializer = IssueCreateSerializer(
+            issue,
+            data=perubahan,
+            partial=True,
+            context={"project_id": issue.project_id, "actor": user, "akses_ubah_diperiksa": True},
+        )
+        if not serializer.is_valid():
+            return Response(
+                {"error": "invalid_change", "detail": serializer.errors}, status=status.HTTP_400_BAD_REQUEST
+            )
+        with impersonate(user):
+            issue = serializer.save()
+        asal = base_host(request=request, is_app=True)
+        issue_activity.delay(
+            type="issue.activity.updated",
+            requested_data=json.dumps(perubahan),
+            actor_id=str(user.id),
+            issue_id=str(issue.id),
+            project_id=str(issue.project_id),
+            current_instance=sebelum,
+            epoch=int(timezone.now().timestamp()),
+            notification=True,
+            origin=asal,
+        )
+        model_activity.delay(
+            model_name="issue",
+            model_id=str(issue.id),
+            requested_data=perubahan,
+            current_instance=sebelum,
+            actor_id=user.id,
+            slug=issue.workspace.slug,
+            origin=asal,
+        )
+        return Response(self._hasil(issue))
+
+    @staticmethod
+    def _hasil(issue):
+        return {
+            "id": str(issue.id),
+            "state_group": issue.state.group if issue.state_id else None,
+            "state_name": issue.state.name if issue.state_id else None,
+        }
 
 
 class PlazaHolidaysEndpoint(PlazaView):
