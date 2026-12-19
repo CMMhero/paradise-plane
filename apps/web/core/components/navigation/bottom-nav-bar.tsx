@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { observer } from "mobx-react";
 import Link from "next/link";
 import { useParams, usePathname } from "next/navigation";
@@ -18,13 +18,14 @@ import {
 } from "@plane/constants";
 import { usePlatformOS } from "@plane/hooks";
 import { useTranslation } from "@plane/i18n";
-import { Menu } from "lucide-react";
+import { Menu, Star } from "lucide-react";
 import { cn, joinUrlPath } from "@plane/utils";
 // components
+import { FavoritesSheet } from "./favorites-sheet";
 import { NotificationAppSidebarOption } from "@/components/workspace-notifications/notification-app-sidebar-option";
 // hooks
 import { useAppTheme } from "@/hooks/store/use-app-theme";
-import { useUser, useUserPermissions } from "@/hooks/store/user";
+import { useUserPermissions } from "@/hooks/store/user";
 import { useIsDirektur } from "@/hooks/use-is-direktur";
 import { useParadiseModules } from "@/hooks/use-paradise-module";
 // plane web imports
@@ -33,7 +34,6 @@ import { getSidebarNavigationItemIcon } from "@/plane-web/components/workspace/s
 import { PersetujuanBadge, useNavPersetujuanTerlihat } from "@/plane-web/components/workspace/sidebar/sidebar-item";
 
 const HOME_ITEM = WORKSPACE_SIDEBAR_STATIC_NAVIGATION_ITEMS["home"];
-const YOUR_WORK_ITEM = WORKSPACE_SIDEBAR_STATIC_NAVIGATION_ITEMS["your-work"];
 const INBOX_ITEM = WORKSPACE_SIDEBAR_STATIC_NAVIGATION_ITEMS["inbox"];
 const findDynamicItem = (key: string) => WORKSPACE_SIDEBAR_DYNAMIC_NAVIGATION_ITEMS_LINKS.find((i) => i.key === key);
 const CHAT_ITEM = findDynamicItem("chat");
@@ -76,10 +76,10 @@ export const BottomNavBar = observer(function BottomNavBar() {
   const [searchParams] = useSearchParams();
   const { isLayarSempit } = usePlatformOS();
   const { allowPermissions } = useUserPermissions();
-  const { data: user } = useUser();
   const { isNavKeyEnabled } = useParadiseModules();
   const { hiddenNavKeys } = useIsDirektur(workspaceSlug?.toString());
   const { toggleSidebar } = useAppTheme();
+  const [isFavoritesOpen, setFavoritesOpen] = useState(false);
   const slug = workspaceSlug?.toString() ?? "";
   const persetujuanTerlihat = useNavPersetujuanTerlihat(slug || undefined);
 
@@ -97,8 +97,7 @@ export const BottomNavBar = observer(function BottomNavBar() {
     isNavKeyEnabled(item.key) &&
     !hiddenNavKeys.includes(item.key);
 
-  const getHref = (item: IWorkspaceSidebarNavigationItem) =>
-    item.key === "your_work" && user?.id ? joinUrlPath(slug, item.href, user.id) : joinUrlPath(slug, item.href);
+  const getHref = (item: IWorkspaceSidebarNavigationItem) => joinUrlPath(slug, item.href);
 
   // Persetujuan hanya untuk yang berwenang memutuskan; selain itu tab ini jadi Notifikasi.
   const fourthItem = persetujuanTerlihat && isVisible(APPROVALS_ITEM) ? APPROVALS_ITEM : INBOX_ITEM;
@@ -109,7 +108,7 @@ export const BottomNavBar = observer(function BottomNavBar() {
     return undefined;
   };
 
-  const items = [HOME_ITEM, YOUR_WORK_ITEM, CHAT_ITEM, fourthItem].filter(isVisible);
+  const items = [HOME_ITEM, CHAT_ITEM, fourthItem].filter(isVisible);
 
   return (
     <nav
@@ -130,6 +129,10 @@ export const BottomNavBar = observer(function BottomNavBar() {
           </Link>
         );
       })}
+      <button type="button" className={TAB_CLASS} onClick={() => setFavoritesOpen(true)}>
+        <TabContent label={t("favorites")} icon={<Star className="size-5" />} isActive={isFavoritesOpen} />
+      </button>
+      <FavoritesSheet workspaceSlug={slug} isOpen={isFavoritesOpen} onClose={() => setFavoritesOpen(false)} />
       <button type="button" className={TAB_CLASS} onClick={() => toggleSidebar(false)}>
         <TabContent label={t("bottom_nav.more")} icon={<Menu className="size-5" />} isActive={false} />
       </button>

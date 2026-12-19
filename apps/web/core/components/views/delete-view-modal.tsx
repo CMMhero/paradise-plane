@@ -6,7 +6,7 @@
 
 import { useState } from "react";
 import { observer } from "mobx-react";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, usePathname, useRouter } from "next/navigation";
 // types
 import { useTranslation } from "@plane/i18n";
 import { TOAST_TYPE, setToast } from "@plane/propel/toast";
@@ -15,6 +15,8 @@ import type { IProjectView } from "@plane/types";
 import { AlertModalCore } from "@plane/ui";
 // hooks
 import { useProjectView } from "@/hooks/store/use-project-view";
+// local imports
+import { resolveViewDeleteTarget } from "./delete-view-target";
 
 type Props = {
   data: IProjectView;
@@ -27,7 +29,8 @@ export const DeleteProjectViewModal = observer(function DeleteProjectViewModal(p
   // states
   const [isDeleteLoading, setIsDeleteLoading] = useState(false);
   // router
-  const { workspaceSlug, projectId } = useParams();
+  const { workspaceSlug, projectId: routeProjectId } = useParams();
+  const pathname = usePathname();
   const router = useRouter();
   // store hooks
   const { deleteView } = useProjectView();
@@ -38,12 +41,20 @@ export const DeleteProjectViewModal = observer(function DeleteProjectViewModal(p
   };
 
   const handleDeleteView = async () => {
-    if (!workspaceSlug || !projectId) return;
+    // Paradise: the department comes from the view itself. The workspace Views list has no
+    // projectId in the URL, so reading it from the route made Delete a silent no-op there.
+    const target = resolveViewDeleteTarget({
+      workspaceSlug: workspaceSlug?.toString(),
+      routeProjectId: routeProjectId?.toString(),
+      view: data,
+      pathname,
+    });
+    if (!target) return;
     try {
       setIsDeleteLoading(true);
-      await deleteView(workspaceSlug.toString(), projectId.toString(), data.id);
+      await deleteView(target.workspaceSlug, target.projectId, data.id);
       handleClose();
-      router.push(`/${workspaceSlug}/projects/${projectId}/views`);
+      if (target.redirectTo) router.push(target.redirectTo);
       setToast({
         type: TOAST_TYPE.SUCCESS,
         title: "Success!",

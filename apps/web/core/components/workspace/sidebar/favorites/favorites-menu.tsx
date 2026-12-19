@@ -12,7 +12,6 @@ import type {
   ElementDragPayload,
 } from "@atlaskit/pragmatic-drag-and-drop/dist/types/internal-types";
 import { dropTargetForElements } from "@atlaskit/pragmatic-drag-and-drop/element/adapter";
-import { orderBy } from "lodash-es";
 import { observer } from "mobx-react";
 import { useParams } from "next/navigation";
 import { Disclosure, Transition } from "@headlessui/react";
@@ -30,7 +29,7 @@ import useLocalStorage from "@/hooks/use-local-storage";
 // plane web components
 import { FavoriteRoot } from "./favorite-items";
 import type { TargetData } from "./favorites.helpers";
-import { getInstructionFromPayload } from "./favorites.helpers";
+import { getFlatFavorites, getInstructionFromPayload } from "./favorites.helpers";
 
 export const SidebarFavoritesMenu = observer(function SidebarFavoritesMenu() {
   // states
@@ -42,11 +41,12 @@ export const SidebarFavoritesMenu = observer(function SidebarFavoritesMenu() {
   // translation
   const { t } = useTranslation();
   // local storage
-  const { setValue: toggleFavoriteMenu, storedValue } = useLocalStorage<boolean>(IS_FAVORITE_MENU_OPEN, false);
+  const { setValue: toggleFavoriteMenu, storedValue } = useLocalStorage<boolean>(IS_FAVORITE_MENU_OPEN, true);
   // derived values
+  // Open until the person closes it: only a stored choice (set on toggle) overrides the default.
   const isFavoriteMenuOpen = !!storedValue;
   // Semua favorit selain folder, satu tingkat, termasuk yang dulu ada di dalam folder.
-  const favoritRata = orderBy(Object.values(groupedFavorites), "sequence", "desc").filter((fav) => !fav.is_folder);
+  const favoritRata = getFlatFavorites(groupedFavorites);
   // refs
   const containerRef = useRef<HTMLDivElement>(null);
   const elementRef = useRef<HTMLDivElement>(null);

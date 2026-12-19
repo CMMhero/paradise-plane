@@ -4,6 +4,7 @@
  * See the LICENSE file for details.
  */
 
+import { orderBy } from "lodash-es";
 import { extractInstruction } from "@atlaskit/pragmatic-drag-and-drop-hitbox/tree-item";
 import type { IFavorite, InstructionType, IPragmaticPayloadLocation, TDropTarget } from "@plane/types";
 
@@ -13,6 +14,13 @@ export type TargetData = {
   isGroup: boolean;
   isChild: boolean;
 };
+
+/**
+ * All favorites except folders, one level, newest first. The sidebar menu and the mobile
+ * bottom-nav sheet share this so both always list the same items in the same order.
+ */
+export const getFlatFavorites = (groupedFavorites: Record<string, IFavorite>): IFavorite[] =>
+  orderBy(Object.values(groupedFavorites), "sequence", "desc").filter((fav) => !fav.is_folder);
 
 /**
  * extracts the Payload and translates the instruction for the current dropTarget based on drag and drop payload
