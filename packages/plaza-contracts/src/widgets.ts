@@ -1,7 +1,8 @@
 import { z } from "zod";
+import { nearestSize } from "./board.ts";
 import type { PlazaFeature } from "./features.ts";
 import { DEFAULT_STATION, LyricLine, LyricsStatus, RadioOffReason, StationId } from "./radio.ts";
-import { IssuePriority, MoveStateGroup, SpaceIssueState, SpaceStateConflict } from "./space-api.ts";
+import { IssuePriority } from "./space-api.ts";
 
 /**
  * Widgets: the one registry behind every widget board. Plaza Home and the Standby display draw
@@ -146,8 +147,6 @@ export const KanbanData = z.object({
       total: z.int().nonnegative(),
       items: z.array(
         z.object({
-          /** Space's item id, which a move needs. Null for finished items: they come from the XP ledger and can't be moved. */
-          id: z.string().nullable().default(null),
           ref: z.string(),
           name: z.string(),
           priority: IssuePriority.nullable(),
@@ -159,34 +158,6 @@ export const KanbanData = z.object({
   ),
 });
 export type KanbanData = z.infer<typeof KanbanData>;
-
-/**
- * `POST /api/boards/kanban/move`: move one of your items to another state group. Idempotent: asking
- * for the group the item is already in answers 200 with the same body.
- */
-export const KanbanMoveRequest = z.object({
-  issue_id: z.string().min(1).max(64),
-  state_group: MoveStateGroup,
-});
-export type KanbanMoveRequest = z.infer<typeof KanbanMoveRequest>;
-
-/** The 200 body: what Space answered. */
-export const KanbanMoveResult = SpaceIssueState;
-export type KanbanMoveResult = SpaceIssueState;
-
-/** The `{ error }` of a refused move, with its status: 400, 403, 404, 409, 429 or 502. */
-export const KanbanMoveError = z.object({
-  error: z.enum([
-    "invalid_request",
-    "forbidden",
-    "not_found",
-    ...SpaceStateConflict.options,
-    "conflict",
-    "rate_limited",
-    "space_unavailable",
-  ]),
-});
-export type KanbanMoveError = z.infer<typeof KanbanMoveError>;
 
 export const FEEDS = {
   brand: BrandData,
@@ -235,7 +206,7 @@ export const WIDGETS = {
   clock: {
     name: "Clock",
     description: "Time and date. Runs on the screen, never needs the network.",
-    sizes: ["2x1", "1x1", "2x2", "3x1"],
+    sizes: ["2x1", "1x1", "2x2", "4x1"],
     defaultSize: "2x1",
     options: z.object({
       seconds: z.boolean().default(false).describe("Show seconds"),
@@ -249,7 +220,7 @@ export const WIDGETS = {
   logo: {
     name: "Company logo",
     description: "PT Paradise Perkasa logo.",
-    sizes: ["1x1", "2x1"],
+    sizes: ["1x1", "2x1", "2x2"],
     defaultSize: "1x1",
     options: noOptions,
     source: { kind: "server", feed: "brand" },
@@ -282,7 +253,7 @@ export const WIDGETS = {
   weather: {
     name: "Weather",
     description: "Now and the next hours, from Open-Meteo.",
-    sizes: ["1x1", "2x1", "1x2"],
+    sizes: ["1x1", "2x1", "1x2", "2x2"],
     defaultSize: "1x1",
     options: z.object({
       label: z.string().trim().min(1).max(40).default("Tangerang").describe("Place name"),
@@ -322,7 +293,7 @@ export const WIDGETS = {
   announcements: {
     name: "Announcements",
     description: "Office announcements.",
-    sizes: ["2x1", "1x1", "2x2", "1x2"],
+    sizes: ["2x1", "1x1", "2x2", "1x2", "4x1"],
     defaultSize: "2x1",
     options: noOptions,
     source: { kind: "server", feed: "announcements" },
@@ -333,7 +304,7 @@ export const WIDGETS = {
   radio: {
     name: "Radio",
     description: "What a radio room is playing, with synced lyrics.",
-    sizes: ["1x1", "2x1", "2x2", "3x2", "4x3"],
+    sizes: ["1x1", "2x1", "2x2", "3x2", "4x2", "4x3"],
     defaultSize: "2x2",
     options: z.object({
       // `input` tells the board editor to offer a room picker instead of a text box.
@@ -372,9 +343,8 @@ export const WIDGETS = {
   },
   kanban: {
     name: "Kanban",
-    description:
-      "Your Space items in columns by state. Drag a card, or use its menu, to move it; open it to work on it in Space.",
-    sizes: ["4x2", "4x3", "4x4", "3x2", "3x3", "3x4", "2x2", "2x3", "2x4"],
+    description: "Your Space items in columns by state. Read only; open a card to work on it in Space.",
+    sizes: ["4x2", "1x1", "2x1", "2x2", "3x2", "4x3", "4x4"],
     defaultSize: "4x2",
     options: noOptions,
     source: { kind: "server", feed: "kanban" },
@@ -410,7 +380,7 @@ export const WIDGETS = {
     ...session,
     name: "Leaderboard",
     description: "This week's top five, and where you stand.",
-    sizes: ["1x1", "1x2", "2x2", "2x1"],
+    sizes: ["1x1", "2x1", "1x2", "2x2"],
     defaultSize: "2x2",
     feature: "arena",
   },
@@ -418,7 +388,7 @@ export const WIDGETS = {
     ...session,
     name: "Badges",
     description: "The badges you pinned to your profile, or your latest.",
-    sizes: ["2x1", "1x1", "2x2"],
+    sizes: ["2x1", "1x1", "2x2", "4x1"],
     defaultSize: "2x1",
     feature: "arena",
   },
@@ -497,6 +467,7 @@ export function registryProblems(
     if (!def.options.safeParse({}).success) problems.push(`${key}: options need a default for every field`);
     if (def.source.kind === "session" && def.roomSafe) problems.push(`${key}: a session widget can't be room safe`);
     if (def.surfaces.length === 0) problems.push(`${key}: shows on no surface`);
+    if (!def.sizes.includes("1x1")) problems.push(`${key}: needs 1x1, so a stored tile can always shrink to fit`);
   }
   return problems;
 }
@@ -519,13 +490,28 @@ export const LayoutTile = z.object({
 export type LayoutTile = z.infer<typeof LayoutTile>;
 
 /**
- * Tiles from storage, renamed through `LEGACY_WIDGETS`, minus any whose widget no longer exists.
- * Stored boards are read through this so a registry change never breaks a saved board.
+ * The size a stored tile takes when its own is no longer allowed: the nearest allowed size that
+ * is no wider and no taller, so it never grows into a neighbour. Every widget allows 1x1
+ * (`registryProblems`), so there always is one.
+ */
+export function snapSize(widget: WidgetKey, w: number, h: number): { w: number; h: number } {
+  const def: WidgetDef = WIDGETS[widget];
+  const sizes = def.sizes.map(sizeOf);
+  if (sizes.some((size) => size.w === w && size.h === h)) return { w, h };
+  const smaller = sizes.filter((size) => size.w <= w && size.h <= h);
+  return nearestSize(smaller.length > 0 ? smaller : sizes, { w, h });
+}
+
+/**
+ * Tiles from storage, renamed through `LEGACY_WIDGETS`, minus any whose widget no longer exists,
+ * at a size the widget still allows (`snapSize`). Stored boards are read through this so a
+ * registry change never breaks a saved board.
  */
 export function migrateTiles(tiles: readonly { widget: string }[]): LayoutTile[] {
   return tiles.flatMap((tile) => {
     const parsed = LayoutTile.safeParse(tile);
-    return parsed.success ? [parsed.data] : [];
+    if (!parsed.success) return [];
+    return [{ ...parsed.data, ...snapSize(parsed.data.widget, parsed.data.w, parsed.data.h) }];
   });
 }
 
@@ -659,20 +645,24 @@ const homeTile = (widget: WidgetKey, x: number, y: number, w: number, h: number)
 });
 
 /**
- * A new person's Home: the day's numbers on top, their work below, then the lighter things.
- * Tiles whose feature is off are left out when it renders, and gravity closes the gaps.
+ * A new person's Home, a bento of four columns with no empty cell: your week as the big tile,
+ * streak and XP beside it over the focus timer, the radio with games and the week's top five,
+ * your work items across the full width, then notes and goals. Tiles whose feature is off are
+ * left out when it renders, and `packDense` fills the holes they leave.
  */
 export const DEFAULT_HOME: HomeBoard = {
   tiles: [
-    homeTile("stats", 0, 0, 2, 1),
-    homeTile("streak", 2, 0, 2, 1),
-    homeTile("focus", 0, 1, 2, 1),
-    homeTile("kpi", 2, 1, 2, 1),
-    homeTile("kanban", 0, 2, 4, 2),
-    homeTile("games", 0, 4, 2, 1),
-    homeTile("sap", 2, 4, 2, 1),
-    homeTile("leaderboard", 0, 5, 2, 2),
-    homeTile("notes", 2, 5, 2, 2),
+    homeTile("stats", 0, 0, 2, 2),
+    homeTile("streak", 2, 0, 1, 1),
+    homeTile("xp", 3, 0, 1, 1),
+    homeTile("focus", 2, 1, 2, 1),
+    homeTile("radio", 0, 2, 2, 2),
+    homeTile("games", 2, 2, 1, 1),
+    homeTile("sap", 3, 2, 1, 1),
+    homeTile("leaderboard", 2, 3, 2, 1),
+    homeTile("kanban", 0, 4, 4, 2),
+    homeTile("notes", 0, 6, 2, 1),
+    homeTile("kpi", 2, 6, 2, 1),
   ],
 };
 

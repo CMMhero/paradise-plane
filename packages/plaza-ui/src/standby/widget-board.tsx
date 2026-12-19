@@ -209,6 +209,7 @@ export function WidgetBoard({ tiles, cols, rows, render, editing = null, view = 
       )}
       {shown.map((placed) => {
         const isDragged = drag?.kind === "move" && placed.id === drag.id;
+        const isResized = drag?.kind === "resize" && placed.id === drag.id;
         const at = isDragged && dragged ? dragged : placed;
         const name = WIDGETS[placed.widget].name;
         return (
@@ -218,6 +219,7 @@ export function WidgetBoard({ tiles, cols, rows, render, editing = null, view = 
             className="sb-cell"
             data-selected={editing?.selected === placed.id}
             data-dragging={isDragged || undefined}
+            data-resizing={isResized || undefined}
             style={{
               gridColumn: `${at.x + 1} / span ${at.w}`,
               gridRow: `${at.y + 1} / span ${at.h}`,
@@ -268,6 +270,11 @@ export function WidgetBoard({ tiles, cols, rows, render, editing = null, view = 
                   />
                 )}
                 {editing.tools && <div className="sb-tools">{editing.tools(placed)}</div>}
+                {isResized && (
+                  <span className="sb-size" aria-hidden>
+                    {placed.w} × {placed.h}
+                  </span>
+                )}
               </>
             )}
           </div>

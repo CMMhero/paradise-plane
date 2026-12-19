@@ -91,3 +91,18 @@
     transition: none;
   }
 }
+
+.sb-radio[data-idle] {
+  justify-content: flex-start;
+}
+.sb-radio-idle {
+  font-size: calc(3 * var(--u));
+  line-height: 1;
+  margin-top: auto;
+}
+.sb-radio[data-big="true"] .sb-radio-idle {
+  font-size: calc(6 * var(--u));
+}
+.sb-radio[data-idle] .sb-muted {
+  margin: 0 0 auto;
+}

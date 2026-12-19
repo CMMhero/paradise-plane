@@ -31,6 +31,11 @@ Guide: `paradise/PLAZA.md`.
 - **Navbar radio.** Lazy-loaded, mounted for the whole session so the audio
   does not stop on navigation. Shown only when Plaza is available and the
   `radio` feature is on.
+- **Home board.** The workspace home shows the person's Plaza bento board (the
+  same layout Plaza's Home writes); `Pin to Home` on any Plaza page adds a
+  widget. Plaza side only, no Space migration.
+- **Removed.** Pesan Bareng, reminders, Events and the ambient sound mixer.
+  Their Plaza tables stay in place, unused.
 - **Standby.** Opens outside Space's chrome (`/:workspaceSlug/plaza/standby`).
 - **Phones.** Shorter sign-in text, a full-screen profile settings modal,
   `dvh` viewport units, no navbar overflow.

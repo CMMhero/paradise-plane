@@ -129,33 +129,6 @@ export type SpaceOpenIssue = z.infer<typeof SpaceOpenIssue>;
 
 export const SpaceOpenIssueList = z.array(SpaceOpenIssue);
 
-/** The state groups a person can move an item into. Triage is not one: Space puts items there, a person does not. */
-export const MOVE_STATE_GROUPS = ["backlog", "unstarted", "started", "completed", "cancelled"] as const;
-export const MoveStateGroup = z.enum(MOVE_STATE_GROUPS);
-export type MoveStateGroup = z.infer<typeof MoveStateGroup>;
-
-/** `POST issues/<id>/state/` body: move the item to the project's state in `state_group`, as `user_sub`. */
-export const SpaceIssueStateRequest = z.object({
-  user_sub: z.string(),
-  state_group: MoveStateGroup,
-});
-export type SpaceIssueStateRequest = z.infer<typeof SpaceIssueStateRequest>;
-
-/**
- * `POST issues/<id>/state/` response (200, also when the item already sits in that group).
- * Errors: 403 `forbidden`, 404, and 409 `{ error: "approval_required" | "no_state" }`.
- */
-export const SpaceIssueState = z.object({
-  id: z.string(),
-  state_group: MoveStateGroup,
-  state_name: z.string(),
-});
-export type SpaceIssueState = z.infer<typeof SpaceIssueState>;
-
-/** The `{ error }` codes a 409 from `issues/<id>/state/` carries. */
-export const SpaceStateConflict = z.enum(["approval_required", "no_state"]);
-export type SpaceStateConflict = z.infer<typeof SpaceStateConflict>;
-
 /** `POST issues/<id>/worklogs/` body. Idempotent on (person, item, `started_at`). */
 export const SpaceWorklogRequest = z.object({
   user_sub: z.string(),

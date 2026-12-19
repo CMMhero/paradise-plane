@@ -102,8 +102,11 @@ export function RadioWidget({
   const big = w >= 2 && h >= 2;
   if (!track || data.off) {
     return (
-      <div className="sb-tile sb-radio" data-big={big}>
+      <div className="sb-tile sb-radio" data-big={big} data-idle>
         <span className="sb-lbl">{room}</span>
+        <span className="sb-radio-idle" aria-hidden>
+          📻
+        </span>
         <p className="sb-muted">{data.off ? "The radio is off." : "Nothing playing right now."}</p>
         {playable && !data.off && <PlayButton room={data.room.id} />}
       </div>

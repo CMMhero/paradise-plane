@@ -119,9 +119,9 @@ const tile = (widget: WidgetKey, x: number, y: number, w = 1, h = 1): LayoutTile
 });
 
 /**
- * Starting boards. They hold only widgets that show real data today and fill every cell, so a
- * new screen never opens on "coming soon" tiles; those stay pickable in the editor. Landscape
- * follows the approved mockup; portrait is for phones and tall screens.
+ * Starting boards, laid out as a bento: mixed tile sizes, every cell filled. They hold only
+ * widgets that show real data today, so a new screen never opens on "coming soon" tiles; those
+ * stay pickable in the editor. Portrait is for phones and tall screens.
  */
 export const DEFAULT_BOARDS: Record<DeviceKind, StandbyBoard> = {
   pribadi: {
@@ -131,22 +131,22 @@ export const DEFAULT_BOARDS: Record<DeviceKind, StandbyBoard> = {
         tiles: [
           tile("clock", 0, 0, 2),
           tile("logo", 2, 0),
-          tile("tasks", 3, 0, 1, 3),
-          tile("calendar", 0, 1, 1, 2),
-          tile("weather", 1, 1, 1, 2),
-          tile("timer", 2, 1),
-          tile("countdown", 2, 2),
+          tile("weather", 3, 0),
+          tile("tasks", 0, 1, 2, 2),
+          tile("calendar", 2, 1, 1, 2),
+          tile("countdown", 3, 1),
+          tile("timer", 3, 2),
         ],
       },
       portrait: {
         grid: { cols: 2, rows: 4 },
         tiles: [
           tile("clock", 0, 0, 2),
-          tile("tasks", 0, 1, 2),
-          tile("calendar", 0, 2),
-          tile("weather", 1, 2),
-          tile("timer", 0, 3),
-          tile("countdown", 1, 3),
+          tile("tasks", 0, 1, 1, 2),
+          tile("weather", 1, 1),
+          tile("countdown", 1, 2),
+          tile("calendar", 0, 3),
+          tile("timer", 1, 3),
         ],
       },
     },

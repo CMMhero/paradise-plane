@@ -5,6 +5,7 @@ import {
   describeLayoutProblem,
   HOME_MAX_TILES,
   HOME_PHONE_COLS,
+  packDense,
   reflow,
   usedRows,
   WIDGETS,
@@ -84,13 +85,18 @@ export function HomeBoardView({ embedded = false }: { embedded?: boolean }) {
   }, [notice]);
 
   const shows = (tile: LayoutTile) => widgetOn(WIDGETS[tile.widget], features.isOn);
+  /** Your layout as you left it; when a switched-off feature hides tiles, the rest pack densely into their holes. */
+  const arrange = (all: readonly LayoutTile[]) => {
+    const kept = all.filter(shows);
+    return kept.length < all.length ? packDense(kept, HOME_BOUNDS.cols) : compact(kept);
+  };
   const stored = home.data?.board.tiles ?? null;
-  const visible = stored ? compact(stored.filter(shows)) : null;
+  const visible = stored ? arrange(stored) : null;
   const tiles = draft ?? visible;
   const cols = phone ? HOME_PHONE_COLS : HOME_BOUNDS.cols;
 
   const edit = () => {
-    setDraft(visible ?? compact(DEFAULT_HOME.tiles.filter(shows)));
+    setDraft(visible ?? arrange(DEFAULT_HOME.tiles));
     setNotice(null);
   };
   const done = async () => {
@@ -142,7 +148,7 @@ export function HomeBoardView({ embedded = false }: { embedded?: boolean }) {
             <Button variant="outline" size="sm" onClick={() => setCatalog(true)}>
               <Plus /> Add widget
             </Button>
-            <Button variant="ghost" size="sm" onClick={() => setDraft(compact(DEFAULT_HOME.tiles.filter(shows)))}>
+            <Button variant="ghost" size="sm" onClick={() => setDraft(arrange(DEFAULT_HOME.tiles))}>
               Reset
             </Button>
             <Button variant="ghost" size="sm" onClick={() => setDraft(null)}>

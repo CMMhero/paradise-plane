@@ -4,6 +4,26 @@
   "entries": [
     {
       "type": "Added",
+      "text": "A bento-style widget board on your workspace home, below your usual widgets. Pin Plaza pages to it with the Pin to Home button, then drag, resize or remove tiles. Your stats, weekly goals, radio, streak and more can live there."
+    },
+    {
+      "type": "Added",
+      "text": "Anyone can open a radio room, join one, and vote to skip a song. Synced lyrics show under the player."
+    },
+    {
+      "type": "Changed",
+      "text": "The Plaza lobby is now a small game hub with three rooms, desks for focusing together, emotes and a joystick on phones."
+    },
+    {
+      "type": "Changed",
+      "text": "Your Plaza profile card has a live preview and fills in your name, email, division and department for you."
+    },
+    {
+      "type": "Removed",
+      "text": "Pesan Bareng, reminders, Events and the ambient sound mixer are gone from Plaza."
+    },
+    {
+      "type": "Added",
       "text": "A radio button in the top bar, next to the bell and search. Open it to see the rooms, join or leave one, and control the music. It keeps playing while you move around Space."
     },
     {

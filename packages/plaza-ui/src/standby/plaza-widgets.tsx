@@ -142,11 +142,43 @@ function Xp({ w }: Props) {
   );
 }
 
-function Leaderboard({ h }: Props) {
+/** 1x1: where you stand. One row: the top five side by side. Taller: the top five as a list. */
+function Leaderboard({ w, h }: Props) {
   const board = useQuery({ queryKey: ["leaderboard", "people", null], queryFn: () => fetchPeople(null) });
   if (!board.data) return <Loading label="Leaderboard" error={board.error} />;
-  const top = board.data.entries.filter((p) => p.rank !== null).slice(0, h >= 2 ? 5 : 3);
+  const ranked = board.data.entries.filter((p) => p.rank !== null);
   const me = board.data.me;
+  if (w === 1 && h === 1) {
+    return (
+      <Shell label="This week">
+        <span className="sb-big">{me?.rank ? `#${me.rank}` : "–"}</span>
+        <span className="sb-muted sb-clip">
+          {me ? `${me.xp} XP` : ""}
+          {ranked[0] && !ranked[0].is_me ? ` · ${ranked[0].name.split(" ")[0]} leads` : ""}
+        </span>
+      </Shell>
+    );
+  }
+  const top = ranked.slice(0, h >= 2 || w >= 2 ? 5 : 3);
+  if (h === 1 && w >= 2) {
+    return (
+      <Shell label="Top five this week" more={{ to: "/arena?tab=leaderboard", text: "All" }}>
+        {top.length === 0 ? (
+          <p className="sb-muted">Nobody has XP this week yet.</p>
+        ) : (
+          <ol className="sb-podium">
+            {top.map((person) => (
+              <li key={person.sub} data-me={person.is_me} title={person.name}>
+                <b>{person.rank}</b>
+                <span>{person.name.split(" ")[0]}</span>
+                <em>{person.xp}</em>
+              </li>
+            ))}
+          </ol>
+        )}
+      </Shell>
+    );
+  }
   return (
     <Shell label="This week" more={{ to: "/arena?tab=leaderboard", text: "All" }}>
       {top.length === 0 ? (
@@ -196,7 +228,7 @@ const GAME_PAGE = { "kata-pipa": "/games/kata-pipa", "sambung-pipa": "/games/sam
 const GAME_NAME = { "kata-pipa": "Kata Pipa", "sambung-pipa": "Sambung Pipa" } as const;
 const PLAY_TEXT = { new: "Play", playing: "Continue", won: "Solved", lost: "Done" } as const;
 
-function Games() {
+function Games({ w }: Props) {
   const { href } = usePlazaLocation();
   const games = useGames();
   if (!games.data) return <Loading label="Daily games" error={games.error} />;
@@ -205,10 +237,8 @@ function Games() {
       <ul className="sb-list">
         {games.data.games.map(({ today, stats }) => (
           <li key={today.game}>
-            <span>
-              {GAME_NAME[today.game]} #{today.number}
-            </span>
-            <em>{stats.current_streak > 0 ? `${stats.current_streak} won in a row` : ""}</em>
+            <span>{w === 1 ? GAME_NAME[today.game] : `${GAME_NAME[today.game]} #${today.number}`}</span>
+            {w > 1 && <em>{stats.current_streak > 0 ? `${stats.current_streak} won in a row` : ""}</em>}
             <Link
               className="sb-btn"
               to={href(GAME_PAGE[today.game])}

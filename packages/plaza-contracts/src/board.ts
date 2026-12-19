@@ -115,6 +115,21 @@ export function pack<T extends Placed>(ordered: readonly T[], cols: number): T[]
   return placed;
 }
 
+/**
+ * Tiles in reading order, each in the first free slot from the top, as CSS `grid-auto-flow: dense`
+ * does: a later small tile fills a hole an earlier one left. Sizes are kept, and a layout with no
+ * empty cell before its last tile comes back unchanged.
+ */
+export function packDense<T extends Placed>(tiles: readonly T[], cols: number): T[] {
+  const placed: T[] = [];
+  for (const tile of readingOrder(tiles)) {
+    const w = Math.min(tile.w, cols);
+    const spot = freeSlot(placed, w, tile.h, { cols, rows: Number.MAX_SAFE_INTEGER, gravity: true })!;
+    placed.push({ ...tile, ...spot, w });
+  }
+  return placed;
+}
+
 /** The same tiles on a narrower grid (a phone), in reading order. */
 export const reflow = <T extends Placed>(tiles: readonly T[], cols: number): T[] => pack(readingOrder(tiles), cols);
 

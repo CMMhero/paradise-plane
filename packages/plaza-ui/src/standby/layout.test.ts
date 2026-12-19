@@ -83,10 +83,10 @@ describe("editing a Home on a phone", () => {
 
 describe("pinning", () => {
   test("pinning adds a tile and pinning again takes every tile of it off", () => {
-    expect(isPinned(DEFAULT_HOME, "radio")).toBe(false);
-    const pinned = togglePin(DEFAULT_HOME, "radio")!;
-    expect(isPinned(pinned, "radio")).toBe(true);
-    expect(togglePin(pinned, "radio")!.tiles.map((t) => t.widget)).toEqual(DEFAULT_HOME.tiles.map((t) => t.widget));
+    expect(isPinned(DEFAULT_HOME, "lobby")).toBe(false);
+    const pinned = togglePin(DEFAULT_HOME, "lobby")!;
+    expect(isPinned(pinned, "lobby")).toBe(true);
+    expect(togglePin(pinned, "lobby")!.tiles.map((t) => t.widget)).toEqual(DEFAULT_HOME.tiles.map((t) => t.widget));
   });
 
   test("a full Home can't take another pin", () => {
