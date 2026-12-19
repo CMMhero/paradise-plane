@@ -14,8 +14,15 @@ import { SambunganKehadiran } from "@/components/chat/titik-kehadiran";
 import { PenyegarLangsung } from "@/components/data-live/penyegar-langsung";
 import { PendengarPengajuanPersetujuan } from "@/components/issues/approval-requested-listener";
 import { WorkspaceAuthWrapper } from "@/layouts/auth-layout/workspace-wrapper";
-import { PenyediaPanggilan } from "./(projects)/chat/penyedia-panggilan";
+import { PlazaScreensaver } from "@/components/plaza/screensaver";
+import { PenyediaPanggilan, usePanggilanWorkspace } from "./(projects)/chat/penyedia-panggilan";
 import type { Route } from "./+types/layout";
+
+/** Screensaver Display; ia perlu status panggilan, jadi dipasang di bawah PenyediaPanggilan. */
+function LayarSimpan({ workspaceSlug }: { workspaceSlug: string }) {
+  const { status } = usePanggilanWorkspace();
+  return <PlazaScreensaver workspaceSlug={workspaceSlug} callActive={status !== "diam"} />;
+}
 
 export default function WorkspaceLayout(props: Route.ComponentProps) {
   const { workspaceSlug } = props.params;
@@ -40,6 +47,7 @@ export default function WorkspaceLayout(props: Route.ComponentProps) {
                 ke halaman mana pun, dan pindah halaman tidak memutus panggilan. */}
             <PenyediaPanggilan workspaceSlug={workspaceSlug}>
               <Outlet />
+              <LayarSimpan workspaceSlug={workspaceSlug} />
             </PenyediaPanggilan>
           </WorkspaceContentWrapper>
         </AppRailVisibilityProvider>

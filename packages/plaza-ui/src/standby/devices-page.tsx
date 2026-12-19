@@ -9,6 +9,8 @@ import { PageHeader } from "../components/ui/page-header";
 import { autoStore, fetchDevices, fetchMyFeed, revokeDevice, saveDeviceBoardAsUser, saveMyBoard } from "./api";
 import { BoardEditor } from "./board-editor";
 import { useNow, useOrientation } from "./hooks";
+import { NewTabCard } from "./new-tab-card";
+import { ScreensaverSettingsCard } from "./screensaver-settings";
 import { enterFullscreen } from "./standby-screen";
 import { usePlazaLocation } from "../plaza-context";
 
@@ -92,6 +94,9 @@ export function StandbyDevicesPage() {
           <span className="text-12 text-secondary max-sm:hidden">Shift+S anywhere in Plaza</span>
         </div>
       </Section>
+
+      <NewTabCard />
+      <ScreensaverSettingsCard />
 
       <Section title="Pair a screen">
         <p className="text-13 text-secondary">
