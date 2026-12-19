@@ -12,6 +12,7 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "@plane/i18n";
 import type { THomeWidgetKeys } from "@plane/types";
+import type { PlazaHomeBoardProps } from "@plaza/ui";
 // hooks
 import { useHome } from "@/hooks/store/use-home";
 // local imports
@@ -22,10 +23,11 @@ import { AnnouncementsViewAll } from "./widgets/announcements/root";
 import { QuickLinksAddButton } from "./widgets/links/root";
 
 type TTileSize = { w: number; h: number };
+type HostWidgetKey = NonNullable<PlazaHomeBoardProps["hostEnabled"]>[number];
 
-/** Bentuknya sama dengan `HostWidget` dari @plaza/ui; ditulis ulang agar modul ini tidak menarik bundel Plaza. */
+/** Bentuknya sama dengan `HostWidget` dari @plaza/ui; ditulis ulang agar modul ini tidak menarik bundel Plaza (impor tipe saja). */
 export type THostWidget = { label: string; actions?: ReactNode; body: ReactNode | ((size: TTileSize) => ReactNode) };
-export type THostWidgets = Partial<Record<`host:${string}`, THostWidget>>;
+export type THostWidgets = Partial<Record<HostWidgetKey, THostWidget>>;
 
 const AKSI: Partial<Record<THomeWidgetKeys, (workspaceSlug: string) => ReactNode>> = {
   my_stickies: () => <StickiesActions />,
@@ -38,7 +40,7 @@ const AKSI: Partial<Record<THomeWidgetKeys, (workspaceSlug: string) => ReactNode
  * `orderedWidgets`), lalu fitur Space lainnya. `enabled` = widget yang nyala
  * di pengaturan lama, dari atas ke bawah: bagian atas papan bawaan.
  */
-export function useHomeHostWidgets(workspaceSlug: string): { widgets: THostWidgets; enabled: `host:${string}`[] } {
+export function useHomeHostWidgets(workspaceSlug: string): { widgets: THostWidgets; enabled: HostWidgetKey[] } {
   const { t } = useTranslation();
   const { orderedWidgets, widgetsMap } = useHome();
 
@@ -46,7 +48,7 @@ export function useHomeHostWidgets(workspaceSlug: string): { widgets: THostWidge
   for (const key of orderedWidgets) {
     const Widget = HOME_WIDGETS_LIST[key]?.component;
     if (!Widget) continue;
-    widgets[`host:${key}`] = {
+    widgets[`host:${key}` as HostWidgetKey] = {
       label: t(HOME_WIDGETS_LIST[key].title),
       actions: AKSI[key]?.(workspaceSlug),
       body: <Widget workspaceSlug={workspaceSlug} inTile />,
@@ -70,6 +72,6 @@ export function useHomeHostWidgets(workspaceSlug: string): { widgets: THostWidge
   };
   const enabled = orderedWidgets
     .filter((key) => widgetsMap[key]?.is_enabled && HOME_WIDGETS_LIST[key]?.component)
-    .map((key) => `host:${key}` as const);
+    .map((key) => `host:${key}` as HostWidgetKey);
   return { widgets, enabled };
 }
