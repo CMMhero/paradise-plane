@@ -406,7 +406,8 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
               onClose={() => setInteractWith(null)}
             />
           )}
-          {messageToast.toast && (
+          {/* On a phone the Messages sheet already lists it, and the toast would cover the sheet's header. */}
+          {messageToast.toast && !(panel?.kind === "messages" && !layout.side) && (
             <MessageToast
               message={messageToast.toast}
               online={onlineList.find((person) => person.sub === messageToast.toast?.sub) ?? null}
