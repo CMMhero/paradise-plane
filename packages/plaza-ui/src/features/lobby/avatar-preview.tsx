@@ -94,3 +94,62 @@ export function AvatarPreview({
     />
   );
 }
+
+/** How much of the figure a thumbnail frames: `span` lobby units tall, centred `cy` units above the feet. */
+const ZOOM = {
+  all: { span: AVATAR_RADIUS * 4.6, cy: -AVATAR_RADIUS * 0.83 },
+  body: { span: AVATAR_RADIUS * 3.4, cy: -AVATAR_RADIUS * 0.8 },
+  head: { span: AVATAR_RADIUS * 2.8, cy: -AVATAR_RADIUS * 1.2 },
+  face: { span: AVATAR_RADIUS * 1.9, cy: -AVATAR_RADIUS * 0.85 },
+} as const;
+export type ThumbZoom = keyof typeof ZOOM;
+
+/**
+ * One still frame of the figure, framed on the part being chosen. It draws once on mount and again
+ * only when the look it shows changes (no animation loop), so a tab of thirty of them stays cheap.
+ * Without a canvas context (tests, very old browsers) it stays an empty box.
+ */
+export function AvatarThumb({
+  avatar,
+  initials,
+  photo,
+  zoom = "all",
+  size = 44,
+}: {
+  avatar: LobbyAvatar;
+  initials: string;
+  photo: string | null;
+  zoom?: ThumbZoom;
+  size?: number;
+}) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  // One string stands for the whole look, so the effect redraws only when it really changes.
+  const look = JSON.stringify({ avatar, initials, photo });
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext("2d");
+    if (!canvas || !ctx) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const px = Math.round(size * dpr);
+    canvas.width = px;
+    canvas.height = px;
+    const { span, cy } = ZOOM[zoom];
+    const k = px / span;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, px, px);
+    ctx.setTransform(k, 0, 0, k, px / 2, px / 2 - cy * k);
+    drawFigure(ctx, {
+      ...(JSON.parse(look) as { avatar: LobbyAvatar; initials: string; photo: string | null }),
+      facing: "down",
+      seated: false,
+      walking: false,
+      now: 0,
+      reducedMotion: true,
+      font: FALLBACK_FONT,
+      photos: photoCache,
+    });
+  }, [look, zoom, size]);
+
+  return <canvas ref={canvasRef} aria-hidden className="shrink-0" style={{ width: size, height: size }} />;
+}

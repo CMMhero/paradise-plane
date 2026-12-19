@@ -57,6 +57,13 @@ export type SpaceUser = z.infer<typeof SpaceUser>;
 
 export const SpaceUserList = z.array(SpaceUser);
 
+/** `GET workspace/`: the office's workspace. `logo_url` is absolute https, or null without a logo. */
+export const SpaceWorkspace = z.object({
+  name: z.string(),
+  logo_url: z.string().nullable(),
+});
+export type SpaceWorkspace = z.infer<typeof SpaceWorkspace>;
+
 export const IssuePriority = z.enum(["urgent", "high", "medium", "low", "none"]);
 export type IssuePriority = z.infer<typeof IssuePriority>;
 

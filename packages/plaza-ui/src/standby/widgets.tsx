@@ -1,5 +1,6 @@
 import {
   WIDGETS,
+  cutoffState,
   type AnnouncementsData,
   type KanbanData,
   type KanbanGroup,
@@ -72,11 +73,13 @@ function Clock({ options, now, w }: RendererProps<"clock">) {
   );
 }
 
-function Logo({ data }: { data: BrandData }) {
+/** The workspace logo; the mark stands in until it loads and whenever the image fails (dead URL, signed link expired). */
+export function Logo({ data }: { data: BrandData }) {
+  const [failed, setFailed] = useState<string | null>(null);
   return (
     <div className="sb-tile sb-logo">
-      {data.logo_url ? (
-        <img src={data.logo_url} alt={data.name} />
+      {data.logo_url && failed !== data.logo_url ? (
+        <img src={data.logo_url} alt={data.name} onError={() => setFailed(data.logo_url)} />
       ) : (
         <div className="mark">
           <span className="pp" aria-hidden>
@@ -286,15 +289,20 @@ function Timer({ options, now }: RendererProps<"timer">) {
 }
 
 function Countdown({ options, now }: RendererProps<"countdown">) {
-  const [h, m] = options.until.split(":").map(Number);
-  const end = new Date(now);
-  end.setHours(h!, m!, 0, 0);
-  const left = Math.max(0, Math.round((end.getTime() - now.getTime()) / 60_000));
+  const cutoff = cutoffState(options.until, now);
+  const open = cutoff.state === "open";
+  const hours = open ? `${pad2(Math.floor(cutoff.minutesLeft / 60))}:${pad2(cutoff.minutesLeft % 60)}` : null;
   return (
     <div className="sb-tile sb-count">
       <span className="sb-lbl">{options.label}</span>
-      <div className="tt">{left > 0 ? `${pad2(Math.floor(left / 60))}:${pad2(left % 60)}` : "Done"}</div>
-      <span className="sb-muted">{left > 0 ? "hours : minutes" : `Passed ${options.until} today`}</span>
+      <div className="tt">{hours ?? "Closed"}</div>
+      <span className="sb-muted">
+        {open
+          ? `hours : minutes · closes ${cutoff.closeAt}`
+          : cutoff.state === "weekend"
+            ? "Closed for the weekend"
+            : "Closed for today"}
+      </span>
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import {
+  AVATAR_RADIUS,
   areaAt,
   clampToWalk,
   doorAt,
@@ -8,14 +9,16 @@ import {
   type LobbyRoomId,
   type RoomDoor,
 } from "@plaza/contracts";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from "react";
+import { easeZoom, pinchZoom, wheelZoom, type ZoomStore } from "./camera";
+import type { CardAnchor } from "./dm/person-card";
 import { poseAt, renderTime } from "./interp";
 import { drawScene, type DoorSign, type DrawPerson } from "./lobby-draw";
 import { FALLBACK_FONT, watchFont } from "./lobby-font";
 import {
   cameraFor,
   nearestFreeSeat,
-  personAt,
+  roomToScreen,
   screenToRoom,
   seatAt,
   takenSeats,
@@ -24,6 +27,7 @@ import {
   type Point,
 } from "./lobby-state";
 import { shownAt, type Intent } from "./motion";
+import { isTap, personHit, type Placed } from "./person-pick";
 import { photoCache } from "./photo-cache";
 import { paintRoom } from "./room-art";
 import { WALK_KEYS } from "./shortcuts";
@@ -105,8 +109,10 @@ type Props = {
   onSit: (seat: string) => void;
   /** You walked into a door. */
   onDoor: (door: RoomDoor) => void;
-  /** Someone else was tapped, at this point in the stage. */
-  onPersonTap: (sub: string, at: { x: number; y: number }) => void;
+  /** Someone else was tapped: where they stand on screen, in stage CSS pixels. */
+  onPersonTap: (sub: string, at: CardAnchor) => void;
+  /** The zoom the person asked for; the canvas eases towards it and writes wheel and pinch into it. */
+  zoom: ZoomStore;
   /** Where you are: a free seat in reach, the area and the door you stand at. Called only on change. */
   onSpot: (spot: Spot) => void;
 };
@@ -118,12 +124,27 @@ type Props = {
  * lives in refs; React never re-renders for a frame. At most 30 frames a second on touch screens
  * and 60 elsewhere; stops while the tab is hidden.
  */
-export function LobbyCanvas({ room, stateRef, controls, counts, onWalk, onSit, onDoor, onPersonTap, onSpot }: Props) {
+export function LobbyCanvas({
+  room,
+  stateRef,
+  controls,
+  counts,
+  onWalk,
+  onSit,
+  onDoor,
+  onPersonTap,
+  onSpot,
+  zoom,
+}: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const probeRef = useRef<HTMLSpanElement>(null);
   const camera = useRef<Camera>({ scale: 1, x: 0, y: 0 });
-  const drawn = useRef<{ sub: string; pos: Point }[]>([]);
+  const drawn = useRef<Placed[]>([]);
+  /** Fingers (and the mouse) down on the canvas, by pointer id: where each started and is now. */
+  const pointers = useRef(new Map<number, { start: Point; at: Point }>());
+  /** A two-finger pinch in progress; its fingers never count as a tap. */
+  const pinch = useRef<{ distance: number; zoom: number } | null>(null);
   const live = useRef({ counts, onWalk, onSit, onDoor, onSpot });
   live.current = { counts, onWalk, onSit, onDoor, onSpot };
 
@@ -164,6 +185,18 @@ export function LobbyCanvas({ room, stateRef, controls, counts, onWalk, onSit, o
     window.addEventListener("resize", measure);
     measure();
 
+    /** Wheel and trackpad pinch over the room zoom it: always in full screen or with Ctrl (a
+     * trackpad pinch), otherwise once the room has focus (clicked or tabbed to), so scrolling the
+     * page past the lobby is never caught. Non-passive, so preventDefault keeps the page still. */
+    const onWheel = (event: WheelEvent) => {
+      const fullscreen = wrap.closest("[data-fullscreen]") !== null;
+      if (!fullscreen && !event.ctrlKey && document.activeElement !== canvas) return;
+      event.preventDefault();
+      zoom.set(wheelZoom(zoom.get(), event.deltaY, event.deltaMode, event.ctrlKey), { instant: event.ctrlKey });
+    };
+    canvas.addEventListener("wheel", onWheel, { passive: false });
+
+    let shownZoom = zoom.get();
     let lastFrame = 0;
     let spot = "";
     /** The door you stood in last frame: walking into one counts, standing in it after arriving does not. */
@@ -225,7 +258,8 @@ export function LobbyCanvas({ room, stateRef, controls, counts, onWalk, onSit, o
         live.current.onSpot(next);
       }
 
-      camera.current = cameraFor(room, view, local, BAR_INSET);
+      shownZoom = zoom.takeInstant() ? zoom.get() : easeZoom(shownZoom, zoom.get(), dt, motion.matches);
+      camera.current = cameraFor(room, view, local, BAR_INSET, shownZoom);
       const renderT = renderTime(state.timeline, now);
       const people: DrawPerson[] = [...state.people.values()].map((entry) => {
         if (entry.person.sub === state.you && self && local)
@@ -286,13 +320,56 @@ export function LobbyCanvas({ room, stateRef, controls, counts, onWalk, onSit, o
 
     return () => {
       cancelAnimationFrame(raf);
+      canvas.removeEventListener("wheel", onWheel);
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("resize", measure);
       themeWatcher.disconnect();
       resize.disconnect();
       stopFont();
     };
-  }, [room, stateRef, controls]);
+  }, [room, stateRef, controls, zoom]);
+
+  /** A tap (not a drag, not part of a pinch) at a point in the canvas, CSS pixels. */
+  const tap = (px: number, py: number) => {
+    const cam = camera.current;
+    const point = screenToRoom(cam, px, py);
+    const state = stateRef.current;
+    const sub = personHit(drawn.current, point, state.you, cam.scale);
+    if (sub) {
+      const them = drawn.current.find((person) => person.sub === sub)!.pos;
+      // Too far to reach them: walk up first, so the wave lands by the time it is picked.
+      const me = drawn.current.find((person) => person.sub === state.you)?.pos;
+      const gap = me ? Math.hypot(them.x - me.x, them.y - me.y) : 0;
+      if (me && gap > INTERACT_RANGE * 0.8) {
+        const stop = (gap - INTERACT_RANGE * 0.5) / gap;
+        controls.pendingSeat = null;
+        controls.target = { x: me.x + (them.x - me.x) * stop, y: me.y + (them.y - me.y) * stop };
+      }
+      // The card goes over their name tag (drawn at screen size, about 18px tall) or under their feet.
+      const tag = roomToScreen(cam, them.x, them.y - AVATAR_RADIUS * 2.05);
+      const feet = roomToScreen(cam, them.x, them.y + AVATAR_RADIUS * 0.8);
+      return onPersonTap(sub, { x: tag.x, y: tag.y - 20, feet: feet.y });
+    }
+    const seat = seatAt(room, point);
+    if (seat && !takenSeats(state).has(seat.id)) {
+      controls.pendingSeat = seat.id;
+      controls.target = { x: seat.x, y: seat.y };
+      return;
+    }
+    // A tap on a door (or on its frame in the wall) walks into it.
+    const door = doorAt(room, point, 40);
+    controls.pendingSeat = null;
+    controls.target = door ? { x: door.x + door.w / 2, y: door.y + door.h / 2 } : point;
+  };
+
+  const local = (event: ReactPointerEvent<HTMLCanvasElement>): Point => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+  };
+  const spread = () => {
+    const [a, b] = [...pointers.current.values()];
+    return a && b ? Math.hypot(a.at.x - b.at.x, a.at.y - b.at.y) : 0;
+  };
 
   return (
     <div ref={wrapRef} className="absolute inset-0 overflow-hidden">
@@ -300,37 +377,40 @@ export function LobbyCanvas({ room, stateRef, controls, counts, onWalk, onSit, o
       <canvas
         ref={canvasRef}
         tabIndex={0}
-        aria-label={`${room.name}. Walk with the arrow keys or W A S D, or tap a spot. Tap a seat to sit, E to sit, stand or go through a door. Tap someone to say hi. Press ? for every shortcut.`}
+        aria-label={`${room.name}. Walk with the arrow keys or W A S D, or tap a spot. Tap a seat to sit, E to sit, stand or go through a door. Tap someone to say hi, view their profile or message them. Plus and minus zoom, 0 resets. Press ? for every shortcut.`}
         className="block touch-none focus-visible:ring-3 focus-visible:ring-accent-strong/50 focus-visible:outline-none focus-visible:ring-inset"
         onBlur={() => controls.keys.clear()}
         onPointerDown={(event) => {
-          const rect = event.currentTarget.getBoundingClientRect();
-          if (rect.width === 0) return;
-          const point = screenToRoom(camera.current, event.clientX - rect.left, event.clientY - rect.top);
-          const state = stateRef.current;
-          const sub = personAt(drawn.current, point, state.you);
-          if (sub) {
-            // Too far to reach them: walk up first, so the wave lands by the time it is picked.
-            const them = drawn.current.find((person) => person.sub === sub)!.pos;
-            const me = drawn.current.find((person) => person.sub === state.you)?.pos;
-            const gap = me ? Math.hypot(them.x - me.x, them.y - me.y) : 0;
-            if (me && gap > INTERACT_RANGE * 0.8) {
-              const stop = (gap - INTERACT_RANGE * 0.5) / gap;
-              controls.pendingSeat = null;
-              controls.target = { x: me.x + (them.x - me.x) * stop, y: me.y + (them.y - me.y) * stop };
-            }
-            return onPersonTap(sub, { x: event.clientX - rect.left, y: event.clientY - rect.top });
+          if (event.pointerType === "mouse" && event.button !== 0) return;
+          if (event.currentTarget.getBoundingClientRect().width === 0) return;
+          const at = local(event);
+          pointers.current.set(event.pointerId, { start: at, at });
+          try {
+            // Moves keep coming when a finger slides off the canvas onto the HUD.
+            event.currentTarget.setPointerCapture(event.pointerId);
+          } catch {
+            // A pointer the browser no longer knows: the moves over the canvas still arrive.
           }
-          const seat = seatAt(room, point);
-          if (seat && !takenSeats(state).has(seat.id)) {
-            controls.pendingSeat = seat.id;
-            controls.target = { x: seat.x, y: seat.y };
-            return;
-          }
-          // A tap on a door (or on its frame in the wall) walks into it.
-          const door = doorAt(room, point, 40);
-          controls.pendingSeat = null;
-          controls.target = door ? { x: door.x + door.w / 2, y: door.y + door.h / 2 } : point;
+          if (pointers.current.size === 2) pinch.current = { distance: spread(), zoom: zoom.get() };
+        }}
+        onPointerMove={(event) => {
+          const finger = pointers.current.get(event.pointerId);
+          if (!finger) return;
+          finger.at = local(event);
+          if (pinch.current && pointers.current.size >= 2)
+            zoom.set(pinchZoom(pinch.current.zoom, pinch.current.distance, spread()), { instant: true });
+        }}
+        onPointerUp={(event) => {
+          const finger = pointers.current.get(event.pointerId);
+          pointers.current.delete(event.pointerId);
+          const pinching = pinch.current !== null;
+          if (pointers.current.size === 0) pinch.current = null;
+          // Taps act on release: a finger that moved, or was part of a pinch, picks nothing.
+          if (finger && !pinching && isTap(finger.start, local(event))) tap(finger.start.x, finger.start.y);
+        }}
+        onPointerCancel={(event) => {
+          pointers.current.delete(event.pointerId);
+          if (pointers.current.size === 0) pinch.current = null;
         }}
       />
     </div>

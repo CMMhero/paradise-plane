@@ -13,7 +13,7 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Button } from "../../components/ui/button";
 import {
   DropdownMenu,
@@ -30,11 +30,12 @@ import { useNow } from "../common/use-now";
 import { useFocus, useStartFocus } from "../focus/use-focus";
 import { appForPath, LobbyAppPanel, lobbyApp, useLobbyApps, type LobbyAppId } from "./apps";
 import { AvatarCustomiser } from "./avatar-customiser";
+import { createZoomStore, readZoom, stepZoom } from "./camera";
 import { ChatBox } from "./chat-box";
 import { MessageToast, useMessageToast } from "./dm/dm-toast";
 import { messagesFromUrl } from "./dm/inbox";
 import { MessagesPanel } from "./dm/messages-panel";
-import { PersonCard } from "./dm/person-card";
+import { PersonCard, type CardAnchor } from "./dm/person-card";
 import { EmotePicker } from "./emote-picker";
 import { readFavourites, saveFavourites } from "./emotes";
 import { Joystick } from "./joystick";
@@ -48,11 +49,29 @@ import { RoomPicker } from "./room-picker";
 import { bindShortcut, boundShortcut, meaningOf, shortcut, SHORTCUTS, withKey, type ShortcutId } from "./shortcuts";
 import { lobbySession, useHoldLobby, useLobbyEvents, useLobbyView, useReadingChat } from "./use-lobby-session";
 import { useFullscreen } from "./use-fullscreen";
+import { joystickLayout } from "./touch-layout";
 import { useStageLayout } from "./use-stage-layout";
 
 const TOAST_MS = 3_500;
 /** The action bar's height plus its gap: panels, chips and the joystick stay above it. */
 const BAR_SPACE = "calc(4.25rem + env(safe-area-inset-bottom))";
+/** `BAR_SPACE` without the safe area, in CSS pixels, for layout maths. */
+const BAR_PX = 68;
+/** Shorter stages lay the zoom buttons in a row, clear of the joystick. */
+const SHORT_ZOOM_HEIGHT = 440;
+
+/** An element's width as it changes, for laying the joystick out beside the action bar. */
+function useWidth(ref: RefObject<HTMLElement | null>): number {
+  const [width, setWidth] = useState(0);
+  useEffect(() => {
+    const element = ref.current;
+    if (!element) return;
+    const observer = new ResizeObserver(() => setWidth(Math.round(element.getBoundingClientRect().width)));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [ref]);
+  return width;
+}
 
 const INTERACTION_TEXT = {
   wave: "waved at you 👋",
@@ -262,9 +281,11 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
   const [favourites, setFavourites] = useState<LobbyEmote[]>(readFavourites);
   const [toast, setToast] = useState<string | null>(null);
   const [spot, setSpot] = useState<Spot>({ nearSeat: false, area: null, door: null });
-  const [interactWith, setInteractWith] = useState<{ sub: string; name: string; at: { x: number; y: number } } | null>(
-    null,
-  );
+  const [interactWith, setInteractWith] = useState<{ sub: string; name: string; at: CardAnchor } | null>(null);
+  const [zoom] = useState(() => createZoomStore(readZoom()));
+  const barRef = useRef<HTMLElement>(null);
+  const barWidth = useWidth(barRef);
+  const joystick = joystickLayout({ width: layout.width, height: layout.height }, barWidth, fullscreen.on);
   const toastTimer = useRef<number | undefined>(undefined);
   const focus = useFocus();
   const startFocus = useStartFocus();
@@ -331,6 +352,11 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
   const focusRoom = useCallback(() => {
     stageRef.current?.querySelector("canvas")?.focus({ preventScroll: true });
   }, []);
+  /** Closes the person card and puts focus back on the room, where it was before the tap. */
+  const closeCard = () => {
+    setInteractWith(null);
+    focusRoom();
+  };
   const close = useCallback(() => {
     setPanel(null);
     focusRoom();
@@ -375,10 +401,13 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
     fullscreen: () => fullscreen.toggle(),
     hallway: () => view.room !== "hallway" && pickRoom("hallway"),
     help: () => setHelp((open) => !open),
+    zoomIn: () => zoom.set(stepZoom(zoom.get(), 1)),
+    zoomOut: () => zoom.set(stepZoom(zoom.get(), -1)),
+    zoomReset: () => zoom.set(1),
     close: () => {
       if (help) return setHelp(false);
       if (picker) return setPicker(false);
-      if (interactWith) return setInteractWith(null);
+      if (interactWith) return closeCard();
       if (panel) return close();
       if (fullscreen.on) fullscreen.exit();
     },
@@ -542,6 +571,7 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
           onSit={(seatId) => publish({ kind: "sit", seat: seatId })}
           onDoor={(door) => session.enterDoor(door.id)}
           onSpot={setSpot}
+          zoom={zoom}
           onPersonTap={(sub, at) => {
             const person = session.state.current.people.get(sub)?.person;
             if (person) setInteractWith({ sub, name: person.name, at });
@@ -560,7 +590,9 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
           link={view.link}
           hints={hints}
           bottom={BAR_SPACE}
-          clearJoystick={layout.coarse}
+          clearLeft={layout.coarse ? joystick.clearLeft : "0.75rem"}
+          zoom={zoom}
+          zoomDirection={layout.height > 0 && layout.height < SHORT_ZOOM_HEIGHT ? "row" : "column"}
           toast={toast ?? (statusText || null)}
           focusOffer={
             seat?.kind === "desk" && focus.data && !timerRunning
@@ -584,13 +616,13 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
             name={interactWith.name}
             person={onlineList.find((person) => person.sub === interactWith.sub) ?? null}
             at={interactWith.at}
+            bottomInset={BAR_PX}
             canInteract={!disabled}
             onInteract={(action) => {
               publish({ kind: "interact", to: interactWith.sub, action });
-              setInteractWith(null);
+              closeCard();
             }}
-            onMessagePerson={messagePerson ?? undefined}
-            onClose={() => setInteractWith(null)}
+            onClose={closeCard}
           />
         )}
         {/* On a phone the Messages sheet already lists it, and the toast would cover the sheet's header. */}
@@ -603,7 +635,7 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
           />
         )}
 
-        {layout.coarse && <Joystick joy={controls.joy} bottom={BAR_SPACE} />}
+        {layout.coarse && <Joystick joy={controls.joy} layout={joystick} />}
 
         {view.phase === "full" && (
           <div className="absolute inset-0 z-10 grid place-items-center bg-surface-1/90 p-6 text-center" role="status">
@@ -681,10 +713,14 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
         {help && <ShortcutSheet onClose={() => setHelp(false)} />}
 
         <div
-          className="@container pointer-events-none absolute inset-x-0 bottom-0 z-20 flex justify-center px-2"
+          className={cn(
+            "@container pointer-events-none absolute inset-x-0 bottom-0 z-20 flex px-2",
+            layout.coarse && joystick.barAlign === "end" ? "justify-end" : "justify-center",
+          )}
           style={{ paddingBottom: "max(0.5rem, env(safe-area-inset-bottom))" }}
         >
           <nav
+            ref={barRef}
             aria-label="Lobby actions"
             className="pointer-events-auto flex max-w-full items-center gap-1 overflow-x-auto rounded-full bg-surface-1/90 px-1.5 py-1 shadow-overlay-200"
           >

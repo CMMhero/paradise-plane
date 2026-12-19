@@ -41,6 +41,21 @@ export const LOBBY_COLORS = [
   "#b45309",
   "#4b5563",
   "#1d6f42",
+  // Added with the character editor (ids are only ever added, so older looks stay valid).
+  "#e5533d",
+  "#f08a24",
+  "#e9b824",
+  "#7fb23b",
+  "#3fb68b",
+  "#38a3d8",
+  "#1e3a8a",
+  "#8b7fe0",
+  "#e879a8",
+  "#d9c3a0",
+  "#f4f1ea",
+  "#1f2937",
+  "#7c2d12",
+  "#94a3b8",
 ] as const;
 export const LobbyColor = z.enum(LOBBY_COLORS);
 export type LobbyColor = z.infer<typeof LobbyColor>;
@@ -77,36 +92,163 @@ export const LOBBY_EMOJI = [
  * current, checked URL as `photo` on the person; no URL is stored with the look), anything else is
  * one emoji from `LOBBY_EMOJI`.
  */
-export const LobbyFace = z.union([z.literal("initials"), z.literal("photo"), z.enum(LOBBY_EMOJI)]);
+export const LobbyFace = z.union([
+  z.literal("initials"),
+  z.literal("photo"),
+  /** A face built from the eyes, brows, nose, mouth, cheeks and beard below. */
+  z.literal("drawn"),
+  z.enum(LOBBY_EMOJI),
+]);
 export type LobbyFace = z.infer<typeof LobbyFace>;
 
 /** What the character wears. Drawn in the outfit colour, or the body colour when that is null. */
-export const LOBBY_OUTFITS = ["tee", "hoodie", "shirt", "suit", "dress", "overalls", "jacket"] as const;
+export const LOBBY_OUTFITS = [
+  "tee",
+  "hoodie",
+  "shirt",
+  "suit",
+  "dress",
+  "overalls",
+  "jacket",
+  "polo",
+  "sweater",
+  "batik",
+  "vest",
+  "labcoat",
+  "tank",
+] as const;
 export const LobbyOutfit = z.enum(LOBBY_OUTFITS);
 export type LobbyOutfit = z.infer<typeof LobbyOutfit>;
 
-export const LOBBY_HATS = ["none", "cap", "beanie", "hardhat", "party", "crown", "flower"] as const;
+export const LOBBY_HATS = [
+  "none",
+  "cap",
+  "beanie",
+  "hardhat",
+  "party",
+  "crown",
+  "flower",
+  "bucket",
+  "cowboy",
+  "beret",
+  "headband",
+  "tophat",
+  "wizard",
+] as const;
 export const LobbyHat = z.enum(LOBBY_HATS);
 export type LobbyHat = z.infer<typeof LobbyHat>;
 
-export const LOBBY_GLASSES = ["none", "round", "shades", "visor"] as const;
+export const LOBBY_GLASSES = ["none", "round", "shades", "visor", "square", "cateye", "monocle"] as const;
 export const LobbyGlasses = z.enum(LOBBY_GLASSES);
 export type LobbyGlasses = z.infer<typeof LobbyGlasses>;
 
 /** One more thing to wear: round the neck, over the ears or on the back. */
-export const LOBBY_EXTRAS = ["none", "headphones", "scarf", "bowtie", "backpack"] as const;
+export const LOBBY_EXTRAS = [
+  "none",
+  "headphones",
+  "scarf",
+  "bowtie",
+  "backpack",
+  "lanyard",
+  "cape",
+  "earrings",
+  "mask",
+] as const;
 export const LobbyExtra = z.enum(LOBBY_EXTRAS);
 export type LobbyExtra = z.infer<typeof LobbyExtra>;
 
 /** A little companion that walks beside the character. */
-export const LOBBY_PETS = ["none", "cat", "dog", "duck", "bot"] as const;
+export const LOBBY_PETS = ["none", "cat", "dog", "duck", "bot", "rabbit", "fox", "penguin", "slime"] as const;
 export const LobbyPet = z.enum(LOBBY_PETS);
 export type LobbyPet = z.infer<typeof LobbyPet>;
 
 /** A soft effect around the feet. */
-export const LOBBY_AURAS = ["none", "glow", "sparkle", "hearts", "leaves"] as const;
+export const LOBBY_AURAS = ["none", "glow", "sparkle", "hearts", "leaves", "flames", "notes", "snow"] as const;
 export const LobbyAura = z.enum(LOBBY_AURAS);
 export type LobbyAura = z.infer<typeof LobbyAura>;
+
+/** Skin tones, light to deep. A head painted with one keeps the body colour for the outfit. */
+export const LOBBY_SKINS = [
+  "#ffe0c7",
+  "#f6cfa8",
+  "#e8b88a",
+  "#d39a6a",
+  "#b97a4b",
+  "#935d38",
+  "#6b4226",
+  "#4a2c1a",
+] as const;
+export const LobbySkin = z.enum(LOBBY_SKINS);
+export type LobbySkin = z.infer<typeof LobbySkin>;
+
+export const LOBBY_HAIR_STYLES = [
+  "none",
+  "buzz",
+  "short",
+  "side",
+  "spiky",
+  "curly",
+  "long",
+  "bob",
+  "ponytail",
+  "bun",
+  "afro",
+  "mohawk",
+] as const;
+export const LobbyHair = z.enum(LOBBY_HAIR_STYLES);
+export type LobbyHair = z.infer<typeof LobbyHair>;
+
+export const LOBBY_HAIR_COLORS = [
+  "#1b1612",
+  "#3b2a1f",
+  "#6b4423",
+  "#a0703f",
+  "#d4a24c",
+  "#b5412a",
+  "#9aa3ab",
+  "#f4f1ea",
+  "#3c64b1",
+  "#b2477d",
+  "#7a4fa3",
+  "#2f7d5b",
+] as const;
+export const LobbyHairColor = z.enum(LOBBY_HAIR_COLORS);
+export type LobbyHairColor = z.infer<typeof LobbyHairColor>;
+
+/** The parts of a `drawn` face. */
+export const LOBBY_EYES = ["dots", "round", "happy", "sleepy", "wink", "lashes", "wide", "star"] as const;
+export const LobbyEyes = z.enum(LOBBY_EYES);
+export type LobbyEyes = z.infer<typeof LobbyEyes>;
+
+export const LOBBY_BROWS = ["none", "soft", "thick", "angry", "raised"] as const;
+export const LobbyBrows = z.enum(LOBBY_BROWS);
+export type LobbyBrows = z.infer<typeof LobbyBrows>;
+
+export const LOBBY_NOSES = ["none", "dot", "button", "pointy"] as const;
+export const LobbyNose = z.enum(LOBBY_NOSES);
+export type LobbyNose = z.infer<typeof LobbyNose>;
+
+export const LOBBY_MOUTHS = ["smile", "grin", "open", "flat", "smirk", "tongue", "oh"] as const;
+export const LobbyMouth = z.enum(LOBBY_MOUTHS);
+export type LobbyMouth = z.infer<typeof LobbyMouth>;
+
+export const LOBBY_CHEEKS = ["none", "blush", "freckles"] as const;
+export const LobbyCheeks = z.enum(LOBBY_CHEEKS);
+export type LobbyCheeks = z.infer<typeof LobbyCheeks>;
+
+/** Drawn in the hair colour. */
+export const LOBBY_BEARDS = ["none", "stubble", "moustache", "goatee", "beard"] as const;
+export const LobbyBeard = z.enum(LOBBY_BEARDS);
+export type LobbyBeard = z.infer<typeof LobbyBeard>;
+
+/** Legs. `none` is the original look: legs in the outfit colour, no trousers. */
+export const LOBBY_PANTS = ["none", "jeans", "trousers", "shorts", "skirt", "joggers", "cargo"] as const;
+export const LobbyPants = z.enum(LOBBY_PANTS);
+export type LobbyPants = z.infer<typeof LobbyPants>;
+
+export const LOBBY_SHOES = ["none", "sneakers", "boots", "sandals", "loafers", "heels"] as const;
+export const LobbyShoes = z.enum(LOBBY_SHOES);
+export type LobbyShoes = z.infer<typeof LobbyShoes>;
 
 /**
  * `GET`/`PUT /api/lobby/avatar`. Saved per person. Every field is a whitelisted value. The parts
@@ -125,6 +267,22 @@ export const LobbyAvatar = z.object({
   extra: LobbyExtra.default("none"),
   pet: LobbyPet.default("none"),
   aura: LobbyAura.default("none"),
+  /** Null: the head takes the body colour, as it did before skin tones. */
+  skin: LobbySkin.nullable().default(null),
+  hair: LobbyHair.default("none"),
+  hair_color: LobbyHairColor.default("#3b2a1f"),
+  eyes: LobbyEyes.default("dots"),
+  brows: LobbyBrows.default("none"),
+  nose: LobbyNose.default("none"),
+  mouth: LobbyMouth.default("smile"),
+  cheeks: LobbyCheeks.default("none"),
+  beard: LobbyBeard.default("none"),
+  pants: LobbyPants.default("none"),
+  /** Null: the style's own colour. */
+  pants_color: LobbyColor.nullable().default(null),
+  shoes: LobbyShoes.default("none"),
+  /** Null: the style's own colour. */
+  shoes_color: LobbyColor.nullable().default(null),
 });
 export type LobbyAvatar = z.infer<typeof LobbyAvatar>;
 
@@ -139,6 +297,19 @@ export const DEFAULT_AVATAR: LobbyAvatar = {
   extra: "none",
   pet: "none",
   aura: "none",
+  skin: null,
+  hair: "none",
+  hair_color: "#3b2a1f",
+  eyes: "dots",
+  brows: "none",
+  nose: "none",
+  mouth: "smile",
+  cheeks: "none",
+  beard: "none",
+  pants: "none",
+  pants_color: null,
+  shoes: "none",
+  shoes_color: null,
 };
 
 /** Which way a character looks. The server takes it from the last step they walked. */

@@ -8,6 +8,34 @@ Date format: YYYY-MM-DD. Commit references point to this repository.
 
 ## 2026-12-19
 
+### Version 2.30.0
+
+- **2.29.0 to 2.30.0, minor.** A new character editor, a rebuilt top bar and
+  mobile bar, and several Display and lobby fixes. One new internal Space API
+  (`/api/internal/plaza/workspace/`). No Space migration. Operator steps:
+  - Plaza first, on the commit in `packages/plaza-ui/PLAZA_REF` (migration
+    `0019_lobby_look`). Then Space. Until Space is live the logo tile keeps its
+    placeholder, nothing breaks.
+- **Character editor.** Skin tones, 12 hair styles and colours, a drawn face
+  (8 eyes, 5 brows, 4 noses, 7 mouths, cheeks, beards), pants, shoes, 13 outfits,
+  13 hats, more glasses, extras, pets and auras, and 24 colours. Everyone starts
+  with a random look that stays the same for them until they pick their own.
+  Randomise rolls a whole character.
+- **Lobby.** Zoom (wheel, pinch, `+` `-` `0`, on-screen buttons). On a phone in
+  full screen the joystick is bigger and sits above the bottom edge, inside the
+  safe area. Tap or click a person to open their profile or message them.
+- **Office hours.** The Display countdown follows closing time: 17:30 Monday to
+  Thursday, 18:00 Friday, always in Jakarta time. Saved boards with the stock
+  17:00 countdown switch over on read. The evening digest still sends at 17:30
+  every weekday.
+- **Display.** Tiles get a real card surface (they were nearly the page colour in
+  Space). The logo tile shows the workspace logo.
+- **Navigation.** A More menu (three dots) holds the secondary actions. The
+  mobile bar is customisable, any menu can be starred as a favorite, and the
+  workspace switcher is icon-only on phones. Settings are per device.
+- **Profile card.** View profile and Send message sit together on the mention
+  and avatar card.
+
 ### Version 2.29.0
 
 Guide: `paradise/PLAZA.md`.

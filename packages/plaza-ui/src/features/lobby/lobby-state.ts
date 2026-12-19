@@ -253,19 +253,23 @@ export const DESK_WIDTH = 560;
  * `insetBottom` (the action bar floats over the rest), never zoomed out below `MIN_SCALE`, and
  * is centred on `focus` when it does not fit, so you are never hidden behind the bar. `x`/`y` is
  * the room point at the view's top-left corner.
+ *
+ * `zoom` multiplies that scale (the person's own zoom, see camera.ts). Zoomed in, the camera keeps
+ * following `focus` inside the room's edges; zoomed out until the room fits, it centres the room.
  */
 export function cameraFor(
   room: LobbyRoomDef,
   view: { width: number; height: number },
   focus: Point | null,
   insetBottom = 0,
+  zoom = 1,
 ): Camera {
   const { width, height } = room.size;
   const shown = Math.max(1, view.height - insetBottom);
   const cover = Math.max(view.width / width, shown / height);
   // A wide stage keeps characters at full size and lets the camera roam the bigger rooms.
   const floor = view.width >= DESK_WIDTH ? 1 : MIN_SCALE;
-  const scale = Math.min(MAX_SCALE, Math.max(cover, floor));
+  const scale = Math.min(MAX_SCALE, Math.max(cover, floor)) * (zoom > 0 && Number.isFinite(zoom) ? zoom : 1);
   const axis = (viewPx: number, size: number, centre: number) => {
     const span = viewPx / scale;
     if (span >= size) return (size - span) / 2;
@@ -278,6 +282,12 @@ export function cameraFor(
 export const screenToRoom = (camera: Camera, px: number, py: number): Point => ({
   x: camera.x + px / camera.scale,
   y: camera.y + py / camera.scale,
+});
+
+/** The inverse of `screenToRoom`: where a room point lands in the view, in CSS pixels. */
+export const roomToScreen = (camera: Camera, x: number, y: number): Point => ({
+  x: (x - camera.x) * camera.scale,
+  y: (y - camera.y) * camera.scale,
 });
 
 /** A joystick pushed from `origin` to `point`, as a direction of length 0 to 1. Small pushes count as none. */

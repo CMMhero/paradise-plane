@@ -16,6 +16,9 @@ export type StageLayout = {
   fillHeight: number;
   /** Too short for a sheet over part of the room: panels take the whole stage above the bar. */
   short: boolean;
+  /** The stage's size in CSS pixels (the window's height in full screen); 0 before the first measure. */
+  width: number;
+  height: number;
 };
 
 /** Wide, or a phone on its side (short and wider than tall): the room keeps its height, so the panel goes at the side. */
@@ -92,5 +95,7 @@ export function useStageLayout(ref: RefObject<HTMLElement | null>): StageLayout 
     coarse,
     fillHeight: size.fill,
     short: size.height > 0 && size.height < SHORT_HEIGHT,
+    width: size.width,
+    height: size.height,
   };
 }
