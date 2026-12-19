@@ -92,7 +92,6 @@
   },
   "login_ui": {
     "panel_label": "앱 미리보기",
-    "eyebrow": "사내 작업 관리",
     "slide_board_title": "모든 부서를 하나의 보드에서",
     "slide_board_desc": "작업을 부서와 사업부별로 묶습니다.",
     "slide_dashboard_title": "사업부별 현황을 한눈에",
@@ -103,13 +102,10 @@
     "slide_chat_desc": "채널과 다이렉트 메시지.",
     "no_account": "아직 계정이 없으신가요? IT 관리자에게 문의하십시오.",
     "sign_in_title": "로그인",
-    "sign_in_subtitle": "Space Paradise Perkasa 계정을 사용하세요.",
     "sign_up_title": "계정 만들기",
-    "sign_up_subtitle": "Space Paradise Perkasa 계정을 설정하세요.",
     "app_panel_label": "로그인할 앱",
     "app_eyebrow": "Space로 로그인",
     "app_sign_in_title": "{name}에 로그인",
-    "app_sign_in_subtitle": "Space Paradise Perkasa 계정을 사용하세요. 로그인하면 바로 {name}(으)로 돌아갑니다.",
     "app_panel_note": "Paradise Perkasa의 모든 앱을 하나의 Space 계정으로."
   },
   "navigasi_lampiran_ui": {
@@ -1786,10 +1782,8 @@
   "masuk_ui": {
     "or": "or",
     "passkey_button": "Sign in with a passkey",
-    "passkey_hint": "Use your fingerprint, face, or screen lock. No separate PIN to remember.",
     "passkey_working": "Waiting for your passkey…",
     "qr_button": "Scan a QR code with your phone",
-    "qr_hint": "Approve on a phone that is already signed in to Space.",
     "other_ways": "Other ways:",
     "authenticator_link": "Authenticator app",
     "recovery_link": "Recovery code",
@@ -1800,13 +1794,12 @@
     "code_form": {
       "title_totp": "Enter the code from your authenticator app",
       "title_recovery": "Enter a recovery code",
-      "hint_totp": "Open Google Authenticator, Microsoft Authenticator, or a similar app and type the 6-digit code for Paradise Space.",
-      "hint_recovery": "Each recovery code works once. You got ten when you added your first passkey or authenticator app.",
+      "hint_recovery": "Each code works once.",
       "code_label_totp": "6-digit code",
       "code_label_recovery": "Recovery code",
       "switch_recovery": "Use a recovery code instead",
       "switch_totp": "Use the authenticator app instead",
-      "back": "Back to the other sign-in options",
+      "back": "Back",
       "submit": "Sign in"
     },
     "qr_panel": {

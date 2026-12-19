@@ -92,7 +92,6 @@
   },
   "login_ui": {
     "panel_label": "Pratinjau aplikasi",
-    "eyebrow": "Pelacak tugas internal",
     "slide_board_title": "Semua departemen dalam satu papan",
     "slide_board_desc": "Pekerjaan dikelompokkan per departemen dan divisi.",
     "slide_dashboard_title": "Lihat posisi setiap divisi",
@@ -101,15 +100,12 @@
     "slide_task_desc": "Sub-tugas, berkas, dan tenggat.",
     "slide_chat_title": "Bicara di samping pekerjaan",
     "slide_chat_desc": "Kanal dan pesan langsung.",
-    "no_account": "Belum punya akun? Hubungi admin IT Anda.",
+    "no_account": "Belum punya akun? Tanya admin IT.",
     "sign_in_title": "Masuk",
-    "sign_in_subtitle": "Gunakan akun Space Paradise Perkasa Anda.",
     "sign_up_title": "Buat akun Anda",
-    "sign_up_subtitle": "Siapkan akun Space Paradise Perkasa Anda.",
     "app_panel_label": "Aplikasi yang Anda masuki",
     "app_eyebrow": "Masuk dengan Space",
     "app_sign_in_title": "Masuk ke {name}",
-    "app_sign_in_subtitle": "Pakai akun Space Paradise Perkasa Anda. Setelah itu Anda langsung kembali ke {name}.",
     "app_panel_note": "Satu akun Space untuk semua aplikasi Paradise Perkasa."
   },
   "navigasi_lampiran_ui": {
@@ -1786,10 +1782,8 @@
   "masuk_ui": {
     "or": "atau",
     "passkey_button": "Masuk dengan passkey",
-    "passkey_hint": "Pakai sidik jari, wajah, atau kunci layar. Tidak ada PIN tambahan yang perlu diingat.",
     "passkey_working": "Menunggu passkey Anda…",
     "qr_button": "Pindai kode QR dengan ponsel",
-    "qr_hint": "Setujui dari ponsel yang sudah masuk ke Space.",
     "other_ways": "Cara lain:",
     "authenticator_link": "Aplikasi autentikator",
     "recovery_link": "Kode pemulihan",
@@ -1800,13 +1794,12 @@
     "code_form": {
       "title_totp": "Masukkan kode dari aplikasi autentikator",
       "title_recovery": "Masukkan kode pemulihan",
-      "hint_totp": "Buka Google Authenticator, Microsoft Authenticator, atau aplikasi sejenis, lalu ketik kode 6 digit untuk Paradise Space.",
-      "hint_recovery": "Setiap kode pemulihan hanya bisa dipakai sekali. Anda mendapat sepuluh kode saat menambahkan passkey atau aplikasi autentikator pertama.",
+      "hint_recovery": "Tiap kode hanya sekali pakai.",
       "code_label_totp": "Kode 6 digit",
       "code_label_recovery": "Kode pemulihan",
       "switch_recovery": "Pakai kode pemulihan saja",
       "switch_totp": "Pakai aplikasi autentikator saja",
-      "back": "Kembali ke pilihan masuk lain",
+      "back": "Kembali",
       "submit": "Masuk"
     },
     "qr_panel": {
