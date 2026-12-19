@@ -797,6 +797,9 @@ export const settingsStrings = {
     generated: "New secret filled in. Save, then copy it into Plaza's env.",
     base_url: "Plaza URL",
     base_url_help: "Where Plaza runs, for example https://space.paradiseperkasa.com/plaza.",
+    internal_url: "Internal address",
+    internal_url_help:
+      "How Space's server reaches Plaza on the Docker network. Leave empty for http://plaza:3000/plaza.",
     missing: "Fill in the key ID and secret before connecting Plaza.",
     features_title: "Features",
     features_help:
@@ -815,6 +818,23 @@ export const settingsStrings = {
     save_failed: "Could not save",
     saving: "Saving",
     save: "Save",
+    answers: {
+      title: "Kata Pipa answers",
+      help: "The words Kata Pipa picks each day's answer from. They are spoilers, so only God Mode shows them.",
+      show: "Show answers",
+      hide: "Hide answers",
+      loading: "Loading answers from Plaza",
+      label: "Answer words",
+      note: "Five-letter words, at least 30. Applies from tomorrow.",
+      built_in: "Plaza is using its built-in list.",
+      count: (n: number) => `${n} ${n === 1 ? "word" : "words"}`,
+      save: (n: number) => `Save ${n} words`,
+      saved: "Saved.",
+      too_few: "Needs 30 or more different five-letter words.",
+      not_saved: "Not saved.",
+      off: "Turn Plaza on and save the settings above to edit the answers.",
+      retry: "Try again",
+    },
   },
 
   roles: {

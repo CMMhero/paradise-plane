@@ -84,6 +84,14 @@ paradise_config_variables = [
         "category": "PLAZA",
         "is_encrypted": False,
     },
+    # Alamat Plaza dari dalam container api (jaringan compose), untuk panggilan
+    # server-ke-server God Mode seperti jawaban Kata Pipa. Bukan host publik.
+    {
+        "key": "PLAZA_INTERNAL_URL",
+        "value": "http://plaza:3000/plaza",
+        "category": "PLAZA",
+        "is_encrypted": False,
+    },
     # Fitur Plaza yang bisa dimatikan satu per satu (plane/plaza/fitur.py). Hanya "0" mematikan.
     *(
         {
