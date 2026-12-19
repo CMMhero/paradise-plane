@@ -15,6 +15,8 @@ import { useUserProfile, useUser } from "@/hooks/store/user";
 // plane web imports
 import { HomePeekOverviewsRoot } from "@/plane-web/components/home";
 import { TourRoot } from "@/plane-web/components/onboarding/tour/root";
+// components
+import { PlazaHomeBoardSection } from "@/components/plaza/plaza-home-board";
 // local imports
 import { DashboardWidgets } from "./home-dashboard-widgets";
 import { UserGreetingsView } from "./user-greetings";
@@ -58,6 +60,7 @@ export const WorkspaceHomeView = observer(function WorkspaceHomeView() {
           <div className="mx-auto w-full max-w-[800px]">
             {currentUser && <UserGreetingsView user={currentUser} />}
             <DashboardWidgets />
+            <PlazaHomeBoardSection />
           </div>
         </ContentWrapper>
       </>
