@@ -755,6 +755,17 @@ holidays, so Plaza keeps its own list.
 - **Standby.** `/:workspaceSlug/plaza/standby` is a static route in the
   `(layar-penuh)` layout group, outside Space's chrome, rendering `PlazaStandby`.
   `standby/pair` and `standby/devices` still go through the splat.
+- **Screensaver and new tab page.** `PlazaScreensaver`
+  (`apps/web/core/components/plaza/screensaver.tsx`) is mounted once in the
+  workspace layout, under `PenyediaPanggilan` so it can see call state, and so
+  never on the Display route, login or God Mode. It runs only when Plaza is
+  available and the `display` feature is on. `@plaza/ui/screensaver` is a Vite
+  alias to Plaza's tiny entry (idle state machine, `paradise.screensaver`
+  settings, hook). The Display loads on first show through
+  `import("@plaza/ui")` and `mountPlazaScreensaver`, which gives it its own React
+  root and memory router. The new tab extension is served by Plaza
+  (`GET /plaza/api/standby/newtab-extension.zip`); it needs `SPACE_PLAZA_PATH`
+  to point at the right workspace slug, or the new tab opens the bare server path.
 - **Deploy order.** Plaza first (migrations `0014_radio_rooms` and `0015_board_layout`, `features`
   claim), then Space. Radio worker env: `RADIO_MAX_LIVE_ROOMS` (default 3),
   `RADIO_ROOM_IDLE_MINUTES` (default 10).
