@@ -7,6 +7,7 @@ import {
   createLobbyState,
   emoteAt,
   EMOTE_MS,
+  facingOf,
   INTERP_DELAY_MS,
   joystickVector,
   LOCAL_SPEED,
@@ -29,8 +30,10 @@ const person = (sub: string, x = 100, y = 100, extra: Partial<LobbyPerson> = {})
   name: sub.toUpperCase(),
   initials: sub.slice(0, 1).toUpperCase(),
   avatar: DEFAULT_AVATAR,
+  photo: null,
   x,
   y,
+  facing: "down",
   badge: null,
   seat: null,
   idle: false,
@@ -174,7 +177,7 @@ describe("stepLocal", () => {
   test("clamps to the room's walkable area", () => {
     const corner = step({ x: 60, y: 120 }, { dx: -1, dy: -1, target: null }, 1000).pos;
     expect(corner).toEqual({ x: lounge.walk.minX, y: lounge.walk.minY });
-    const far = step({ x: 740, y: 470 }, { dx: 1, dy: 1, target: null }, 1000).pos;
+    const far = step({ x: lounge.walk.maxX - 20, y: lounge.walk.maxY - 20 }, { dx: 1, dy: 1, target: null }, 1000).pos;
     expect(far).toEqual({ x: lounge.walk.maxX, y: lounge.walk.maxY });
   });
 
@@ -240,9 +243,24 @@ describe("seats", () => {
 });
 
 describe("camera", () => {
-  test("a wide view shows the whole room, centred", () => {
-    const camera = cameraFor(lounge, { width: 800, height: 512 }, { x: 0, y: 0 });
+  test("a view the room's shape covers it exactly", () => {
+    const camera = cameraFor(lounge, { width: lounge.size.width, height: lounge.size.height }, { x: 0, y: 0 });
     expect(camera).toEqual({ scale: 1, x: 0, y: 0 });
+  });
+
+  test("a wide, short stage is covered edge to edge and follows you up and down", () => {
+    const view = { width: 1600, height: 600 };
+    const camera = cameraFor(lounge, view, { x: 640, y: 700 });
+    expect(camera.scale).toBeCloseTo(1600 / lounge.size.width);
+    expect(camera.x).toBe(0);
+    expect(camera.y).toBeCloseTo(lounge.size.height - 600 / camera.scale);
+  });
+
+  test("a desk-sized stage keeps characters at full size and follows you", () => {
+    const camera = cameraFor(lounge, { width: 800, height: 560 }, { x: 1200, y: 780 });
+    expect(camera.scale).toBe(1);
+    expect(camera.x).toBe(lounge.size.width - 800);
+    expect(camera.y).toBe(lounge.size.height - 560);
   });
 
   test("a phone zooms in to a readable size and follows you, never past the walls", () => {
@@ -253,9 +271,19 @@ describe("camera", () => {
     expect(middle.x).toBeCloseTo(400 - span / 2);
     const corner = cameraFor(lounge, view, { x: 10, y: 10 });
     expect(corner.x).toBe(0);
-    const far = cameraFor(lounge, view, { x: 790, y: 500 });
+    const far = cameraFor(lounge, view, { x: lounge.size.width - 10, y: 500 });
     expect(far.x).toBeCloseTo(lounge.size.width - span);
     expect(screenToRoom(middle, 0, 0)).toEqual({ x: middle.x, y: middle.y });
+  });
+});
+
+describe("facing", () => {
+  test("the longer axis of a step wins; no step, no facing", () => {
+    expect(facingOf({ x: 0, y: 0 }, { x: 5, y: 2 })).toBe("right");
+    expect(facingOf({ x: 0, y: 0 }, { x: -5, y: 2 })).toBe("left");
+    expect(facingOf({ x: 0, y: 0 }, { x: 1, y: -4 })).toBe("up");
+    expect(facingOf({ x: 0, y: 0 }, { x: 1, y: 4 })).toBe("down");
+    expect(facingOf({ x: 3, y: 3 }, { x: 3, y: 3 })).toBeNull();
   });
 });
 

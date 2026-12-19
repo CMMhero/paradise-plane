@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
 import { Button } from "../../components/ui/button";
 import { useMe } from "../../hooks/use-me";
+import { cn } from "../../lib/utils";
+import { useEmbedded } from "../lobby/apps/embedded";
 import { AddBox } from "./add-box";
 import { AdminPanel } from "./admin-panel";
 import { ListenersList } from "./listeners-list";
@@ -57,6 +59,7 @@ function CloseRoomButton({ snapshot, me, onClosed }: { snapshot: RadioSnapshot; 
 /** One room: the player with lyrics, the queue with votes, who listens, and the add box. */
 function RoomView({ station, me, onBack }: { station: string; me: Me; onBack: () => void }) {
   const snapshot = useRadioSnapshot(station);
+  const embedded = useEmbedded();
   const data = snapshot.data;
 
   // Keep a listen grant ready so Join starts the audio inside the click (Safari needs that).
@@ -93,7 +96,7 @@ function RoomView({ station, me, onBack }: { station: string; me: Me; onBack: ()
       </div>
       {data.station.owner && <p className="-mt-2 text-12 text-secondary">Opened by {data.station.owner.name}</p>}
       {data.off && <Status>{`${OFF_COPY[data.off]}.`}</Status>}
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
+      <div className={cn("grid gap-4", !embedded && "lg:grid-cols-[minmax(0,1fr)_18rem]")}>
         <div className="flex min-w-0 flex-col gap-4">
           <NowPlayingCard snapshot={data} receivedAt={snapshot.dataUpdatedAt} me={me} />
           <QueueList snapshot={data} me={me} />
@@ -117,6 +120,7 @@ export function RadioPage() {
   const requested = params.get("room");
   const room = requested && StationId.safeParse(requested).success ? requested : null;
   const sub = me.data?.sub;
+  const embedded = useEmbedded();
 
   useEffect(() => {
     if (sub) radioPlayer.use(sub);
@@ -127,12 +131,14 @@ export function RadioPage() {
 
   return (
     <section className="flex flex-col gap-5">
-      <header className="flex items-center gap-3">
-        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent-primary/10 text-accent-primary">
-          <Radio className="size-5" aria-hidden />
-        </span>
-        <h1 className="text-24 font-semibold tracking-tight">Radio</h1>
-      </header>
+      {!embedded && (
+        <header className="flex items-center gap-3">
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent-primary/10 text-accent-primary">
+            <Radio className="size-5" aria-hidden />
+          </span>
+          <h1 className="text-24 font-semibold tracking-tight">Radio</h1>
+        </header>
+      )}
       {!person ? (
         me.isError ? (
           <Status error>The radio did not load.</Status>

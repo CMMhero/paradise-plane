@@ -21,12 +21,87 @@ type Realtime = { client: RealtimeClient; status: RealtimeStatus };
 
 const RealtimeContext = createContext<Realtime | null>(null);
 
-/** One realtime client per PlazaRoot. It connects only while something subscribes. */
+type Shared = { client: RealtimeClient; statusListeners: Set<(status: RealtimeStatus) => void>; holders: number };
+let shared: Shared | null = null;
+/**
+ * A root that unmounts while another mounts in the same commit (a route change) must not close
+ * the socket in between: the close waits for the commit to finish. Any longer and a client with
+ * nobody holding it would keep reconnecting in the background.
+ */
+const RELEASE_GRACE_MS = 0;
+
+/**
+ * The tab's realtime client. Every PlazaRoot on the page (the app, the radio button, the lobby
+ * presence button in Space's header) uses the same one, so a tab never opens more than one
+ * socket. It is closed once the last root lets go.
+ */
+export function sharedRealtime(): Shared {
+  if (!shared) {
+    const statusListeners = new Set<(status: RealtimeStatus) => void>();
+    const client = createRealtimeClient({
+      getTicket: fetchTicket,
+      onStatus: (status) => {
+        for (const listener of statusListeners) listener(status);
+      },
+    });
+    shared = { client, statusListeners, holders: 0 };
+  }
+  return shared;
+}
+
+/** Keeps the shared client open for something outside React (the lobby session). Returns the release. */
+export function holdRealtime(): {
+  client: RealtimeClient;
+  status: () => RealtimeStatus;
+  onStatus: (fn: (status: RealtimeStatus) => void) => () => void;
+  release: () => void;
+} {
+  const held = sharedRealtime();
+  held.holders += 1;
+  let released = false;
+  return {
+    client: held.client,
+    status: () => held.client.status(),
+    onStatus: (fn) => {
+      held.statusListeners.add(fn);
+      return () => held.statusListeners.delete(fn);
+    },
+    release: () => {
+      if (released) return;
+      released = true;
+      release(held);
+    },
+  };
+}
+
+function release(held: Shared) {
+  held.holders -= 1;
+  setTimeout(() => {
+    if (held.holders > 0 || shared !== held) return;
+    held.client.close();
+    shared = null;
+  }, RELEASE_GRACE_MS);
+}
+
+/** Gives its children the tab's shared realtime client. It connects only while something subscribes. */
 export function RealtimeProvider({ children }: { children: ReactNode }) {
-  const [status, setStatus] = useState<RealtimeStatus>("idle");
-  const [client] = useState(() => createRealtimeClient({ getTicket: fetchTicket, onStatus: setStatus }));
-  useEffect(() => () => client.close(), [client]);
-  return <RealtimeContext.Provider value={{ client, status }}>{children}</RealtimeContext.Provider>;
+  const [held, setHeld] = useState<Shared>(sharedRealtime);
+  const [status, setStatus] = useState<RealtimeStatus>(() => held.client.status());
+  useEffect(() => {
+    const current = sharedRealtime();
+    if (current !== held) {
+      setHeld(current);
+      return;
+    }
+    current.holders += 1;
+    current.statusListeners.add(setStatus);
+    setStatus(current.client.status());
+    return () => {
+      current.statusListeners.delete(setStatus);
+      release(current);
+    };
+  }, [held]);
+  return <RealtimeContext.Provider value={{ client: held.client, status }}>{children}</RealtimeContext.Provider>;
 }
 
 export function useRealtime(): Realtime {

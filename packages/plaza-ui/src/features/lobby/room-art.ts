@@ -24,6 +24,12 @@ const PALETTES: Record<LobbyRoomId, Palette> = {
 };
 
 const SHADOW = "rgba(0,0,0,0.16)";
+/** Stretches of wall (x from, x to) taken by the fireplace or the menu board, where no window goes. */
+const WALL_FEATURES: Record<LobbyRoomId, [number, number][]> = {
+  lounge: [[590, 770]],
+  library: [],
+  cafe: [[560, 720]],
+};
 const BOOKS = ["#c0392b", "#2e86c1", "#27ae60", "#f1c40f", "#8e44ad", "#e67e22", "#16a085"];
 
 function plant(p: Paint, x: number, y: number) {
@@ -74,61 +80,92 @@ function seatFurniture(p: Paint, seat: Seat, room: LobbyRoomId) {
 
 const decor: Record<LobbyRoomId, (p: Paint, room: LobbyRoomDef, palette: Palette) => void> = {
   lounge(p) {
-    // The rug, the coffee table, the arcade and its prize shelf, bean bags, plants.
-    p(120, 170, 290, 260, "#c8665c");
-    p(128, 178, 274, 244, "#d9776b");
-    p(140, 190, 250, 220, "#e8a17a");
-    p(226, 272, 148, 58, "#7a5434");
-    p(232, 266, 136, 54, "#94673f");
-    p(258, 278, 18, 12, "#f4f1ea");
-    for (const x of [600, 664, 728]) {
+    // The rug and coffee table, the fireplace, the arcade, the board-game table, bean bags, plants.
+    p(120, 194, 290, 260, "#c8665c");
+    p(128, 202, 274, 244, "#d9776b");
+    p(140, 214, 250, 220, "#e8a17a");
+    p(226, 296, 148, 58, "#7a5434");
+    p(232, 290, 136, 54, "#94673f");
+    p(258, 302, 18, 12, "#f4f1ea");
+    p(620, 0, 120, 40, "#8a7b70");
+    p(590, 36, 180, 8, "#5b4636");
+    p(600, 44, 160, 64, "#7b6a5e");
+    p(630, 62, 100, 46, "#2b1d16");
+    p(648, 82, 64, 26, "#f08a24");
+    p(664, 90, 32, 18, "#ffd166");
+    p(570, 196, 220, 112, "#8a5a2b");
+    p(578, 204, 204, 96, "#b0754a");
+    for (const x of [960, 1024, 1088, 1152]) {
       p(x - 22, 106, 44, 76, "#40336b");
       p(x - 16, 114, 32, 26, "#7ee0ff");
       p(x - 16, 146, 32, 10, "#2a2149");
       p(x - 6, 148, 4, 4, "#ff5a7a");
       p(x + 4, 148, 4, 4, "#ffd166");
     }
-    for (const x of [620, 712]) p(x - 24, 408, 48, 30, "#e2b04a");
+    p(266, 630, 72, 64, SHADOW);
+    p(262, 624, 76, 64, "#8a5a2b");
+    p(266, 628, 68, 56, "#b07b4f");
+    for (let i = 0; i < 4; i++)
+      for (let j = 0; j < 3; j++) p(284 + i * 8, 642 + j * 8, 8, 8, (i + j) % 2 ? "#3a3a3a" : "#f4f1ea");
+    for (const x of [980, 1080, 1180]) p(x - 24, 704, 48, 30, "#e2b04a");
     plant(p, 64, 112);
     plant(p, 470, 112);
-    plant(p, 740, 470);
+    plant(p, 860, 112);
+    plant(p, 1236, 112);
+    plant(p, 60, 790);
+    plant(p, 1236, 600);
   },
   library(p) {
-    // Shelves along the wall, a rug under the desks, the reading nook's lamp and a big plant.
-    for (let x = 40; x < 470; x += 64) {
+    // Shelves along the wall, a rug under the desks, the study table, the nook's lamps, plants.
+    for (let x = 40; x < 880; x += 64) {
       p(x, 30, 56, 64, "#6e4a31");
       for (let row = 0; row < 3; row++)
         for (let i = 0; i < 6; i++)
           p(x + 4 + i * 8, 34 + row * 20, 6, 16, BOOKS[(x / 8 + i + row * 3) % BOOKS.length]!);
     }
-    p(70, 150, 360, 220, "#6a7a5f");
-    p(76, 156, 348, 208, "#738566");
-    p(560, 248, 30, 30, "#7a5434");
-    p(568, 236, 14, 14, "#f2d06b");
-    plant(p, 520, 110);
-    plant(p, 660, 110);
-    plant(p, 40, 440);
+    p(70, 150, 460, 340, "#6a7a5f");
+    p(76, 156, 448, 328, "#738566");
+    p(712, 222, 84, 164, SHADOW);
+    p(706, 214, 88, 160, "#8a5a2b");
+    p(710, 218, 80, 152, "#b07b4f");
+    p(728, 240, 16, 10, "#c0392b");
+    p(752, 300, 16, 10, "#2e86c1");
+    p(744, 334, 10, 10, "#f2d06b");
+    for (const y of [256, 366]) {
+      p(940, y + 12, 30, 30, "#7a5434");
+      p(948, y, 14, 14, "#f2d06b");
+    }
+    plant(p, 900, 110);
+    plant(p, 1070, 110);
+    plant(p, 40, 720);
+    plant(p, 1070, 720);
   },
   cafe(p) {
-    // The counter with its coffee machine, a menu board, round tables and a booth.
-    p(40, 110, 280, 40, "#7a4b2a");
-    p(40, 104, 280, 12, "#a86f44");
+    // The counter with its coffee machine and radio, a menu board, six tables and a booth.
+    p(40, 110, 420, 40, "#7a4b2a");
+    p(40, 104, 420, 12, "#a86f44");
     p(70, 84, 34, 24, "#9aa3ab");
     p(76, 88, 22, 10, "#40464c");
     p(130, 90, 18, 16, "#f4f1ea");
     p(160, 92, 24, 14, "#e2b04a");
-    p(360, 20, 120, 50, "#2f3e46");
-    for (let i = 0; i < 4; i++) p(372, 30 + i * 10, 60 + ((i * 17) % 30), 4, "#e9f1f2");
-    for (const y of [180, 300]) {
-      p(422, y - 14, 36, 36, SHADOW);
-      p(418, y - 20, 44, 36, "#8a5a2b");
-      p(422, y - 16, 36, 28, "#b07b4f");
-      p(434, y - 10, 10, 8, "#f4f1ea");
-    }
-    p(60, 350, 150, 40, "#3d7a74");
-    p(64, 300, 142, 22, "#b07b4f");
-    plant(p, 590, 110);
-    plant(p, 40, 430);
+    for (const x of [220, 250, 280]) p(x, 94, 12, 12, "#f4f1ea");
+    p(380, 84, 40, 22, "#40464c");
+    p(384, 88, 12, 12, "#9aa3ab");
+    p(402, 90, 14, 3, "#e5533d");
+    p(560, 20, 160, 50, "#2f3e46");
+    for (let i = 0; i < 4; i++) p(572, 30 + i * 10, 80 + ((i * 17) % 40), 4, "#e9f1f2");
+    for (const x of [620, 840])
+      for (const y of [180, 300, 420]) {
+        p(x - 18, y - 14, 36, 36, SHADOW);
+        p(x - 22, y - 20, 44, 36, "#8a5a2b");
+        p(x - 18, y - 16, 36, 28, "#b07b4f");
+        p(x - 6, y - 10, 10, 8, "#f4f1ea");
+      }
+    p(60, 540, 230, 40, "#3d7a74");
+    p(64, 490, 222, 22, "#b07b4f");
+    plant(p, 980, 110);
+    plant(p, 40, 690);
+    plant(p, 980, 690);
   },
 };
 
@@ -164,6 +201,7 @@ export function paintRoom(room: LobbyRoomDef): HTMLCanvasElement {
   p(0, wallBottom, width, 6, SHADOW);
   if (room.id !== "library")
     for (let x = 80; x < width - 80; x += 200) {
+      if (WALL_FEATURES[room.id].some(([from, to]) => x + 72 > from && x < to)) continue;
       p(x, 12, 72, 34, palette.wallTrim);
       p(x + 4, 16, 64, 26, palette.window);
       p(x + 34, 16, 4, 26, palette.wallTrim);

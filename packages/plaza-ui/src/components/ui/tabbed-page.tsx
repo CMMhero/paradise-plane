@@ -1,6 +1,7 @@
 import type { PlazaFeature } from "@plaza/contracts";
 import type { ReactNode } from "react";
 import { useSearchParams } from "react-router";
+import { useEmbedded } from "../../features/lobby/apps/embedded";
 import { useFeatures } from "../../hooks/use-features";
 import { NotFoundPage } from "../../pages/not-found-page";
 import { PageHeader } from "./page-header";
@@ -23,6 +24,7 @@ export type PageTab = {
  */
 export function TabbedPage({ tabs, title }: { tabs: readonly PageTab[]; title: string }) {
   const features = useFeatures();
+  const embedded = useEmbedded();
   const [params, setParams] = useSearchParams();
   const visible = tabs.filter((tab) => features.isOn(tab.feature));
   const first = visible[0];
@@ -42,7 +44,7 @@ export function TabbedPage({ tabs, title }: { tabs: readonly PageTab[]; title: s
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader title={title} />
+      {!embedded && <PageHeader title={title} />}
       <Tabs value={active.key} onValueChange={select}>
         {visible.length > 1 && (
           <TabsList aria-label={title} className="justify-start">
