@@ -24,7 +24,7 @@ function TrackTile({ progress }: { progress: SapTrackProgress }) {
   const { href } = usePlazaLocation();
   const info = SAP_TRACK_INFO[progress.track];
   return (
-    <li className="flex flex-col gap-3 rounded-xl border bg-layer-1 p-4 sm:p-5">
+    <li className="flex flex-col gap-3 rounded-xl bg-layer-1 p-4 sm:p-5">
       <div className="flex flex-col gap-1">
         <h3 className="text-14 font-semibold">
           {info.label}

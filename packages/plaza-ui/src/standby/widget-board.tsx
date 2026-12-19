@@ -1,8 +1,24 @@
 import { WIDGETS, type Direction, type LayoutTile } from "@plaza/contracts";
 import { GripVertical, X } from "lucide-react";
-import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { cn } from "../lib/utils";
+import {
+  aim,
+  clamp,
+  edgeScroll,
+  HOLD_MS,
+  HOLD_SLOP,
+  invert,
+  MOTION,
+  motionReduced,
+  negligible,
+  RETARGET_DWELL,
+  type Aim,
+  type Box,
+  type Cell,
+} from "./drag";
 import type { BoardOp } from "./layout";
+import "./board-motion.css";
 
 const ARROWS: Record<string, Direction> = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down" };
 
@@ -20,18 +36,51 @@ export type BoardEditing = {
   tools?: (tile: LayoutTile) => ReactNode;
 };
 
-type Drag = {
-  kind: "move" | "resize";
+type Kind = "move" | "resize";
+
+/** A drag in progress. Lives in a ref: pointer moves write the tile's transform, not React state. */
+type Session = {
+  kind: Kind;
   id: string;
   pointer: number;
+  /** The dragged cell. */
+  el: HTMLElement | null;
   startX: number;
   startY: number;
+  /** Latest pointer position. */
+  x: number;
+  y: number;
+  /** Current translate of the dragged tile, scroll included. */
   dx: number;
   dy: number;
+  scroller: HTMLElement;
+  startScroll: number;
   /** Column and row pitch in pixels, measured when the drag began. */
   col: number;
   row: number;
+  /** The tile as it was when the drag began, in on-screen (view) coordinates. */
+  origin: LayoutTile;
+  /** Fractional cell the drag is at: the top-left corner for a move, the size for a resize. */
+  at: Cell;
+  aim: Aim;
   preview: LayoutTile[] | null;
+  frame: number;
+  dwell: ReturnType<typeof setTimeout> | null;
+};
+
+/** A finger resting on a tile, before the hold lifts it. */
+type Press = {
+  kind: Kind;
+  tile: LayoutTile;
+  pointer: number;
+  el: HTMLElement;
+  startX: number;
+  startY: number;
+  x: number;
+  y: number;
+  /** A drag handle: moving past the slop lifts at once instead of cancelling (no scroll to protect there). */
+  eager: boolean;
+  timer: ReturnType<typeof setTimeout>;
 };
 
 type Props = {
@@ -49,47 +98,158 @@ type Props = {
 
 const describe = (t: LayoutTile) => `${WIDGETS[t.widget].name}, column ${t.x + 1}, row ${t.y + 1}, ${t.w} by ${t.h}`;
 
-/** Slide tiles from where they were to where they are after a layout change (FLIP). */
-function useFlip(container: React.RefObject<HTMLDivElement | null>, key: string, skip: string | null) {
-  const last = useRef(new Map<string, DOMRect>());
+const noop = () => {};
+type DragHandlers = {
+  move: (event: PointerEvent) => void;
+  up: (event: PointerEvent) => void;
+  cancel: (event: PointerEvent) => void;
+  key: (event: KeyboardEvent) => void;
+};
+type PressHandlers = { move: (event: PointerEvent) => void; end: (event: PointerEvent) => void };
+
+type Offset = { dx: number; dy: number; sx: number; sy: number };
+const IDENTITY: Offset = { dx: 0, dy: 0, sx: 1, sy: 1 };
+
+/** Where a running FLIP animation has the element right now, relative to its layout box. */
+function currentOffset(el: HTMLElement): Offset {
+  const transform = getComputedStyle(el).transform;
+  if (!transform || transform === "none" || typeof DOMMatrixReadOnly === "undefined") return IDENTITY;
+  const m = new DOMMatrixReadOnly(transform);
+  return { dx: m.e, dy: m.f, sx: m.a, sy: m.d };
+}
+
+const layoutBox = (el: HTMLElement): Box => ({
+  left: el.offsetLeft,
+  top: el.offsetTop,
+  width: el.offsetWidth,
+  height: el.offsetHeight,
+});
+
+/** The element that scrolls the page around `el`: its nearest scrolling ancestor, else the document. */
+function scrollerOf(el: HTMLElement): HTMLElement {
+  for (let node = el.parentElement; node; node = node.parentElement) {
+    const { overflowY } = getComputedStyle(node);
+    if ((overflowY === "auto" || overflowY === "scroll") && node.scrollHeight > node.clientHeight) return node;
+  }
+  return (document.scrollingElement as HTMLElement | null) ?? document.documentElement;
+}
+
+/**
+ * Slide tiles from where they were to where they are after a layout change (FLIP). All boxes are
+ * read first (layout offsets, which ignore transforms, plus where a running animation has each
+ * tile), then every animation is written. A tile caught mid-flight starts its new animation from
+ * where it is on screen, so interrupted moves retarget without a jump. `dropped` holds the drag
+ * offset of a tile just let go: it springs from there into its cell.
+ */
+function useFlip(
+  container: React.RefObject<HTMLDivElement | null>,
+  key: string,
+  cols: number,
+  dropped: React.MutableRefObject<Map<string, { dx: number; dy: number }>>,
+) {
+  const boxes = useRef(new Map<string, Box>());
+  const running = useRef(new Map<string, Animation>());
+  const lastCols = useRef(cols);
   useLayoutEffect(() => {
     const root = container.current;
     if (!root) return;
-    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    const next = new Map<string, DOMRect>();
-    for (const el of root.querySelectorAll<HTMLElement>("[data-tile]")) {
-      const id = el.dataset.tile!;
-      const rect = el.getBoundingClientRect();
-      next.set(id, rect);
-      const before = last.current.get(id);
-      if (reduce || !before || id === skip || typeof el.animate !== "function") continue;
-      const dx = before.left - rect.left;
-      const dy = before.top - rect.top;
-      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue;
-      el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], {
-        duration: 180,
-        easing: "cubic-bezier(0.2, 0, 0, 1)",
-      });
+    // A new column count is a different board (phone and desktop): jump, don't slide.
+    const instant = motionReduced() || lastCols.current !== cols;
+    lastCols.current = cols;
+
+    const reads = [...root.querySelectorAll<HTMLElement>("[data-flip]")].map((el) => {
+      const id = el.dataset.flip!;
+      const drop = dropped.current.get(id);
+      const anim = running.current.get(id);
+      const now: Offset = drop
+        ? { ...IDENTITY, ...drop }
+        : anim?.playState === "running"
+          ? currentOffset(el)
+          : IDENTITY;
+      return { el, id, box: layoutBox(el), now, drop: Boolean(drop), dragging: el.hasAttribute("data-dragging") };
+    });
+
+    const next = new Map<string, Box>();
+    for (const { el, id, box, now, drop, dragging } of reads) {
+      next.set(id, box);
+      if (drop) el.style.transform = "";
+      if (dragging) continue;
+      const before = boxes.current.get(id);
+      if (!before) continue;
+      const moved =
+        before.left !== box.left ||
+        before.top !== box.top ||
+        before.width !== box.width ||
+        before.height !== box.height;
+      // Same cell as before: a running slide is already heading here, leave it be.
+      if (!moved && !drop) continue;
+      running.current.get(id)?.cancel();
+      running.current.delete(id);
+      if (instant || typeof el.animate !== "function") continue;
+      const first = {
+        left: before.left + now.dx,
+        top: before.top + now.dy,
+        width: before.width * now.sx,
+        height: before.height * now.sy,
+      };
+      const t = invert(first, box);
+      if (negligible(t)) continue;
+      const scale = t.sx !== 1 || t.sy !== 1 ? ` scale(${t.sx}, ${t.sy})` : "";
+      const anim = el.animate(
+        [
+          { transform: `translate3d(${t.dx}px, ${t.dy}px, 0)${scale}`, transformOrigin: "0 0" },
+          { transform: "translate3d(0, 0, 0)", transformOrigin: "0 0" },
+        ],
+        drop ? MOTION.drop : MOTION.shift,
+      );
+      if (drop) el.setAttribute("data-settling", "");
+      const done = () => {
+        if (running.current.get(id) === anim) running.current.delete(id);
+        if (drop) el.removeAttribute("data-settling");
+      };
+      anim.addEventListener("finish", done);
+      anim.addEventListener("cancel", done);
+      running.current.set(id, anim);
     }
-    last.current = next;
-  }, [container, key, skip]);
+    dropped.current.clear();
+    boxes.current = next;
+  }, [container, key, cols, dropped]);
 }
 
 /**
  * The widget grid for every board: a display, its editor and Plaza Home. Tiles sit on a CSS grid
  * at their `x`, `y`, `w`, `h`. While editing, each tile gets a drag handle, a resize corner (free
  * mode) and a remove button, and takes the keyboard: arrows move it, Shift+arrows resize it,
- * Delete removes it. Pointer events only, so mouse, pen and touch all work; the handles turn off
- * touch scrolling, the rest of the tile scrolls the page as usual.
+ * Delete removes it.
+ *
+ * Dragging: the tile follows the pointer on a GPU transform, written once per animation frame; it
+ * is never re-placed on the grid while it moves. A dashed placeholder shows where it will land and
+ * the other tiles slide out of the way (a live preview through `editing.propose`, with hysteresis
+ * so a boundary doesn't flip-flop). Letting go commits through `editing.onChange` and the tile
+ * springs into its cell; Esc puts everything back. Near the top or bottom of the viewport the page
+ * scrolls. On touch, a press and hold lifts a tile so a swipe still scrolls the page.
  */
 export function WidgetBoard({ tiles, cols, rows, render, editing = null, view = (t) => t, className, style }: Props) {
   const grid = useRef<HTMLDivElement>(null);
-  const [drag, setDrag] = useState<Drag | null>(null);
+  const [active, setActive] = useState<{ kind: Kind; id: string } | null>(null);
+  const [preview, setPreview] = useState<LayoutTile[] | null>(null);
   const [said, setSaid] = useState("");
+  const session = useRef<Session | null>(null);
+  const press = useRef<Press | null>(null);
+  const dropped = useRef(new Map<string, { dx: number; dy: number }>());
   const base = view(tiles);
-  const shown = drag?.preview ? view(drag.preview) : base;
+  const shown = active && preview ? view(preview) : base;
   const rowCount = rows ?? Math.max(1, shown.reduce((n, t) => Math.max(n, t.y + t.h), 0) + (editing ? 1 : 0));
-  useFlip(grid, JSON.stringify(shown.map((t) => [t.id, t.x, t.y, t.w, t.h])), drag?.kind === "move" ? drag.id : null);
+  useFlip(
+    grid,
+    `${active ? `${active.kind}:${active.id}` : ""}|${JSON.stringify(shown.map((t) => [t.id, t.x, t.y, t.w, t.h]))}`,
+    cols,
+    dropped,
+  );
+
+  // What the window listeners read: always this render's props.
+  const live = useRef({ editing, base, cols, rows, rowCount });
+  live.current = { editing, base, cols, rows, rowCount };
 
   const commit = (op: BoardOp, tile: LayoutTile) => {
     const next = editing?.propose(op);
@@ -102,60 +262,285 @@ export function WidgetBoard({ tiles, cols, rows, render, editing = null, view = 
     setSaid(moved ? describe(moved) : `${WIDGETS[tile.widget].name} removed.`);
   };
 
-  const begin = (kind: Drag["kind"], tile: LayoutTile) => (event: React.PointerEvent) => {
-    if (!editing || event.button !== 0 || !grid.current) return;
-    event.preventDefault();
-    event.stopPropagation();
-    try {
-      (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
-    } catch {
-      // A pointer the browser no longer tracks; moves still bubble to the grid.
+  /** Re-aim the drag at its current fractional cell, and preview the board there when the aim changes. */
+  const retarget = (s: Session, now: number) => {
+    if (s.dwell) clearTimeout(s.dwell);
+    s.dwell = null;
+    const before = s.aim.target;
+    s.aim = aim(s.aim, s.at, now);
+    if (s.aim.pending) {
+      const wait = Math.max(0, s.aim.pending.since + RETARGET_DWELL - now);
+      s.dwell = setTimeout(() => session.current === s && retarget(s, performance.now()), wait + 1);
     }
-    const box = grid.current.getBoundingClientRect();
-    const css = getComputedStyle(grid.current);
+    const target = s.aim.target;
+    if (target.x === before.x && target.y === before.y) return;
+    const { origin } = s;
+    const home =
+      s.kind === "move"
+        ? target.x === origin.x && target.y === origin.y
+        : target.x === origin.w && target.y === origin.h;
+    const editing = live.current.editing;
+    if (home || !editing) s.preview = null;
+    else {
+      const op: BoardOp =
+        s.kind === "move"
+          ? { kind: "move", id: s.id, x: target.x, y: target.y }
+          : { kind: "resize", id: s.id, w: target.x, h: target.y };
+      // A spot the grid can't take keeps the last good preview.
+      s.preview = editing.propose(op) ?? s.preview;
+    }
+    setPreview(s.preview);
+  };
+
+  /** One animation frame of a drag: scroll at the edges, move the tile, re-aim. */
+  const frame = () => {
+    const s = session.current;
+    if (!s) return;
+    s.frame = 0;
+    const doc = s.scroller === document.scrollingElement || s.scroller === document.documentElement;
+    const port = doc ? { top: 0, bottom: window.innerHeight } : s.scroller.getBoundingClientRect();
+    const speed = edgeScroll(s.y, Math.max(0, port.top), Math.min(window.innerHeight, port.bottom));
+    if (speed) s.scroller.scrollTop += speed;
+    s.dx = s.x - s.startX;
+    s.dy = s.y - s.startY + (s.scroller.scrollTop - s.startScroll);
+    const { cols: columns, rows: fixed, rowCount: shownRows } = live.current;
+    const { origin } = s;
+    if (s.kind === "move") {
+      if (s.el) s.el.style.transform = `translate3d(${s.dx}px, ${s.dy}px, 0)`;
+      s.at = {
+        x: clamp(origin.x + s.dx / s.col, 0, columns - origin.w),
+        y: clamp(origin.y + s.dy / s.row, 0, (fixed ?? shownRows) - origin.h),
+      };
+    } else {
+      s.at = {
+        x: clamp(origin.w + s.dx / s.col, 1, columns - origin.x),
+        y: clamp(origin.h + s.dy / s.row, 1, fixed === null ? Number.MAX_SAFE_INTEGER : fixed - origin.y),
+      };
+    }
+    retarget(s, performance.now());
+    if (speed) s.frame = requestAnimationFrame(frame);
+  };
+
+  const finish = (keep: boolean) => {
+    const s = session.current;
+    if (!s) return;
+    // A move that hasn't had its frame yet still counts: the drop lands where the pointer let go.
+    if (s.frame) {
+      cancelAnimationFrame(s.frame);
+      frame();
+      if (s.frame) cancelAnimationFrame(s.frame);
+    }
+    session.current = null;
+    if (s.dwell) clearTimeout(s.dwell);
+    stopListening();
+    if (s.kind === "move") dropped.current.set(s.id, { dx: s.dx, dy: s.dy });
+    const editing = live.current.editing;
+    const name = WIDGETS[s.origin.widget].name;
+    if (keep && s.preview && editing) {
+      editing.onChange(s.preview);
+      const moved = s.preview.find((t) => t.id === s.id);
+      setSaid(moved ? describe(moved) : `${name} moved.`);
+    } else if (!keep) setSaid(`${name} put back.`);
+    setPreview(null);
+    setActive(null);
+  };
+
+  // Window listeners for a drag, bound once; they call this render's handlers.
+  const handlers = useRef<DragHandlers>({ move: noop, up: noop, cancel: noop, key: noop });
+  handlers.current = {
+    move: (event) => {
+      const s = session.current;
+      if (!s || event.pointerId !== s.pointer) return;
+      s.x = event.clientX;
+      s.y = event.clientY;
+      if (!s.frame) s.frame = requestAnimationFrame(frame);
+    },
+    up: (event) => {
+      if (session.current && event.pointerId === session.current.pointer) finish(true);
+    },
+    cancel: (event) => {
+      if (session.current && event.pointerId === session.current.pointer) finish(false);
+    },
+    key: (event) => {
+      if (event.key !== "Escape" || !session.current) return;
+      event.preventDefault();
+      event.stopPropagation();
+      finish(false);
+    },
+  };
+  const [listeners] = useState(() => ({
+    move: (event: PointerEvent) => handlers.current.move(event),
+    up: (event: PointerEvent) => handlers.current.up(event),
+    cancel: (event: PointerEvent) => handlers.current.cancel(event),
+    key: (event: KeyboardEvent) => handlers.current.key(event),
+  }));
+  const stopListening = () => {
+    window.removeEventListener("pointermove", listeners.move);
+    window.removeEventListener("pointerup", listeners.up);
+    window.removeEventListener("pointercancel", listeners.cancel);
+    window.removeEventListener("keydown", listeners.key, true);
+  };
+
+  const startDrag = (
+    kind: Kind,
+    tile: LayoutTile,
+    pointer: number,
+    from: { x: number; y: number },
+    el: HTMLElement,
+  ) => {
+    const root = grid.current;
+    const { editing, base, cols, rowCount } = live.current;
+    if (!editing || !root || session.current) return;
+    const cell = root.querySelector<HTMLElement>(`[data-flip="${CSS.escape(tile.id)}"]`);
+    const box = root.getBoundingClientRect();
+    const css = getComputedStyle(root);
     const gapX = parseFloat(css.columnGap) || 0;
     const gapY = parseFloat(css.rowGap) || 0;
     const padX = (parseFloat(css.paddingLeft) || 0) + (parseFloat(css.paddingRight) || 0);
     const padY = (parseFloat(css.paddingTop) || 0) + (parseFloat(css.paddingBottom) || 0);
-    setDrag({
+    const origin = base.find((t) => t.id === tile.id) ?? tile;
+    const scroller = scrollerOf(root);
+    try {
+      el.setPointerCapture(pointer);
+    } catch {
+      // A pointer the browser no longer tracks; the window listeners still see it.
+    }
+    // A tile still sliding from the last change stops where it is.
+    cell?.getAnimations?.().forEach((a) => a.cancel());
+    session.current = {
       kind,
       id: tile.id,
-      pointer: event.pointerId,
-      startX: event.clientX,
-      startY: event.clientY,
+      pointer,
+      el: cell,
+      startX: from.x,
+      startY: from.y,
+      x: from.x,
+      y: from.y,
       dx: 0,
       dy: 0,
-      col: (box.width - padX + gapX) / cols,
-      row: (box.height - padY + gapY) / rowCount,
+      scroller,
+      startScroll: scroller.scrollTop,
+      col: (box.width - padX + gapX) / cols || 1,
+      row: (box.height - padY + gapY) / rowCount || 1,
+      origin,
+      at: kind === "move" ? { x: origin.x, y: origin.y } : { x: origin.w, y: origin.h },
+      aim: { target: kind === "move" ? { x: origin.x, y: origin.y } : { x: origin.w, y: origin.h }, pending: null },
       preview: null,
-    });
+      frame: 0,
+      dwell: null,
+    };
+    window.addEventListener("pointermove", listeners.move);
+    window.addEventListener("pointerup", listeners.up);
+    window.addEventListener("pointercancel", listeners.cancel);
+    window.addEventListener("keydown", listeners.key, true);
+    setActive({ kind, id: tile.id });
+    setPreview(null);
+    setSaid(`${WIDGETS[tile.widget].name} lifted. Esc puts it back.`);
     editing.onSelect?.(tile.id);
   };
 
-  const onPointerMove = (event: React.PointerEvent) => {
-    if (!drag || event.pointerId !== drag.pointer || !editing) return;
-    const dx = event.clientX - drag.startX;
-    const dy = event.clientY - drag.startY;
-    const tile = base.find((t) => t.id === drag.id)!;
-    const cx = Math.round(dx / drag.col);
-    const cy = Math.round(dy / drag.row);
-    const op: BoardOp =
-      drag.kind === "move"
-        ? { kind: "move", id: tile.id, x: tile.x + cx, y: tile.y + cy }
-        : { kind: "resize", id: tile.id, w: Math.max(1, tile.w + cx), h: Math.max(1, tile.h + cy) };
-    const moved = cx !== 0 || cy !== 0;
-    const preview = moved ? (editing.propose(op) ?? drag.preview) : null;
-    setDrag({ ...drag, dx, dy, preview });
+  // Touch: a hold lifts the tile. Until then the finger belongs to the page, so a swipe scrolls.
+  const endPress = () => {
+    const p = press.current;
+    if (!p) return;
+    clearTimeout(p.timer);
+    press.current = null;
+    window.removeEventListener("pointermove", pressListeners.move);
+    window.removeEventListener("pointerup", pressListeners.end);
+    window.removeEventListener("pointercancel", pressListeners.end);
+  };
+  const lift = () => {
+    const p = press.current;
+    if (!p) return;
+    endPress();
+    navigator.vibrate?.(10);
+    startDrag(p.kind, p.tile, p.pointer, { x: p.startX, y: p.startY }, p.el);
+    const s = session.current;
+    if (s && (p.x !== p.startX || p.y !== p.startY)) {
+      s.x = p.x;
+      s.y = p.y;
+      s.frame = requestAnimationFrame(frame);
+    }
+  };
+  const pressHandlers = useRef<PressHandlers>({ move: noop, end: noop });
+  pressHandlers.current = {
+    move: (event) => {
+      const p = press.current;
+      if (!p || event.pointerId !== p.pointer) return;
+      p.x = event.clientX;
+      p.y = event.clientY;
+      if (Math.hypot(p.x - p.startX, p.y - p.startY) > HOLD_SLOP) {
+        if (p.eager) lift();
+        else endPress();
+      }
+    },
+    end: (event) => {
+      if (press.current && event.pointerId === press.current.pointer) endPress();
+    },
+  };
+  const [pressListeners] = useState(() => ({
+    move: (event: PointerEvent) => pressHandlers.current.move(event),
+    end: (event: PointerEvent) => pressHandlers.current.end(event),
+  }));
+  const startPress = (kind: Kind, tile: LayoutTile, event: React.PointerEvent, eager: boolean) => {
+    endPress();
+    press.current = {
+      kind,
+      tile,
+      pointer: event.pointerId,
+      el: event.currentTarget as HTMLElement,
+      startX: event.clientX,
+      startY: event.clientY,
+      x: event.clientX,
+      y: event.clientY,
+      eager,
+      timer: setTimeout(lift, HOLD_MS),
+    };
+    window.addEventListener("pointermove", pressListeners.move);
+    window.addEventListener("pointerup", pressListeners.end);
+    window.addEventListener("pointercancel", pressListeners.end);
   };
 
-  const onPointerUp = (event: React.PointerEvent) => {
-    if (!drag || event.pointerId !== drag.pointer) return;
-    if (drag.preview && editing) {
-      editing.onChange(drag.preview);
-      const moved = drag.preview.find((t) => t.id === drag.id);
-      if (moved) setSaid(describe(moved));
-    }
-    setDrag(null);
+  // While a tile is lifted a finger must not scroll the page. `touch-action` can't change mid-gesture,
+  // so cancel the touch moves instead (this listener has to be non-passive).
+  useEffect(() => {
+    const root = grid.current;
+    if (!root || !editing) return;
+    const lock = (event: TouchEvent) => {
+      if (session.current && event.cancelable) event.preventDefault();
+    };
+    root.addEventListener("touchmove", lock, { passive: false });
+    return () => root.removeEventListener("touchmove", lock);
+  }, [Boolean(editing)]); // oxlint-disable-line react-hooks/exhaustive-deps -- only on entering or leaving edit mode
+
+  // Leaving edit mode or unmounting mid-drag drops the drag.
+  useEffect(
+    () => () => {
+      endPress();
+      const s = session.current;
+      if (s) {
+        session.current = null;
+        if (s.frame) cancelAnimationFrame(s.frame);
+        if (s.dwell) clearTimeout(s.dwell);
+        stopListening();
+      }
+    },
+    [], // oxlint-disable-line react-hooks/exhaustive-deps -- cleanup on unmount only
+  );
+
+  /** Mouse and pen start at once on a handle; touch starts on a hold (or, on a handle, as soon as it moves). */
+  const onHandleDown = (kind: Kind, tile: LayoutTile) => (event: React.PointerEvent) => {
+    if (!editing || event.button !== 0) return;
+    event.stopPropagation();
+    if (event.pointerType === "touch") return startPress(kind, tile, event, true);
+    event.preventDefault();
+    startDrag(kind, tile, event.pointerId, { x: event.clientX, y: event.clientY }, event.currentTarget as HTMLElement);
+  };
+  /** Touch anywhere on a tile: hold to lift it. Controls on the tile keep their taps. */
+  const onCellDown = (tile: LayoutTile) => (event: React.PointerEvent) => {
+    if (!editing || event.pointerType !== "touch") return;
+    if ((event.target as Element).closest?.("button, a, input, select, textarea, [role='switch']")) return;
+    startPress("move", tile, event, false);
   };
 
   const onKeyDown = (tile: LayoutTile) => (event: React.KeyboardEvent) => {
@@ -184,47 +569,44 @@ export function WidgetBoard({ tiles, cols, rows, render, editing = null, view = 
           ({ x, y }) => !covered.has(`${x},${y}`),
         )
       : [];
-  const dragged = drag ? base.find((t) => t.id === drag.id) : null;
-  const ghost = drag && drag.kind === "move" ? shown.find((t) => t.id === drag.id) : null;
+  const dragged = active ? base.find((t) => t.id === active.id) : null;
+  const ghost = active ? shown.find((t) => t.id === active.id) : null;
 
   return (
     <div
       ref={grid}
-      className={cn("sb-grid", editing && "sb-editing", drag && "sb-dragging", className)}
+      className={cn("sb-grid", editing && "sb-editing", active && "sb-dragging", className)}
       style={{
         ...style,
         gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
         gridTemplateRows: rows === null ? `repeat(${rowCount}, var(--row))` : `repeat(${rows}, minmax(0, 1fr))`,
       }}
-      onPointerMove={onPointerMove}
-      onPointerUp={onPointerUp}
-      onPointerCancel={() => setDrag(null)}
     >
       {ghost && (
         <div
           className="sb-ghost"
           aria-hidden
+          data-flip="__ghost"
+          data-kind={active?.kind}
           style={{ gridColumn: `${ghost.x + 1} / span ${ghost.w}`, gridRow: `${ghost.y + 1} / span ${ghost.h}` }}
         />
       )}
       {shown.map((placed) => {
-        const isDragged = drag?.kind === "move" && placed.id === drag.id;
-        const isResized = drag?.kind === "resize" && placed.id === drag.id;
+        const isDragged = active?.kind === "move" && placed.id === active.id;
+        const isResized = active?.kind === "resize" && placed.id === active.id;
+        // The dragged tile keeps its own cell and rides a transform; the placeholder shows where it lands.
         const at = isDragged && dragged ? dragged : placed;
         const name = WIDGETS[placed.widget].name;
         return (
           <div
             key={placed.id}
             data-tile={placed.id}
+            data-flip={placed.id}
             className="sb-cell"
             data-selected={editing?.selected === placed.id}
             data-dragging={isDragged || undefined}
             data-resizing={isResized || undefined}
-            style={{
-              gridColumn: `${at.x + 1} / span ${at.w}`,
-              gridRow: `${at.y + 1} / span ${at.h}`,
-              ...(isDragged && { transform: `translate(${drag.dx}px, ${drag.dy}px)`, zIndex: 5 }),
-            }}
+            style={{ gridColumn: `${at.x + 1} / span ${at.w}`, gridRow: `${at.y + 1} / span ${at.h}` }}
             {...(editing && {
               tabIndex: 0,
               role: "group",
@@ -232,6 +614,10 @@ export function WidgetBoard({ tiles, cols, rows, render, editing = null, view = 
               "aria-label": `${describe(placed)}. Arrows move it, Shift and arrows resize it, Delete removes it.`,
               onKeyDown: onKeyDown(placed),
               onClick: () => editing.onSelect?.(placed.id),
+              onPointerDown: onCellDown(placed),
+              onContextMenu: (event: React.MouseEvent) => {
+                if (press.current || session.current) event.preventDefault();
+              },
             })}
           >
             {/* React 18 has no `inert` prop; while editing the widget itself takes no input. */}
@@ -245,7 +631,7 @@ export function WidgetBoard({ tiles, cols, rows, render, editing = null, view = 
                   className="sb-handle sb-grip"
                   aria-label={`Drag ${name}`}
                   tabIndex={-1}
-                  onPointerDown={begin("move", placed)}
+                  onPointerDown={onHandleDown("move", placed)}
                 >
                   <GripVertical aria-hidden />
                 </button>
@@ -266,7 +652,7 @@ export function WidgetBoard({ tiles, cols, rows, render, editing = null, view = 
                     className="sb-handle sb-resize"
                     aria-label={`Resize ${name}`}
                     tabIndex={-1}
-                    onPointerDown={begin("resize", placed)}
+                    onPointerDown={onHandleDown("resize", placed)}
                   />
                 )}
                 {editing.tools && <div className="sb-tools">{editing.tools(placed)}</div>}

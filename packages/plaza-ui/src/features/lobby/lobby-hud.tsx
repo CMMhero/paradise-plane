@@ -166,7 +166,7 @@ export function LobbyHud(props: HudProps) {
         <div
           role="dialog"
           aria-label={`Say hi to ${interactWith.name}`}
-          className="absolute z-10 flex flex-col gap-2 rounded-xl border bg-surface-1 p-2 shadow-overlay-100"
+          className="absolute z-10 flex flex-col gap-2 rounded-xl bg-surface-1 p-2 shadow-overlay-100"
           style={{
             left: `clamp(8px, ${interactWith.at.x - 96}px, calc(100% - 200px))`,
             top: `clamp(8px, ${interactWith.at.y - 120}px, calc(100% - 120px))`,

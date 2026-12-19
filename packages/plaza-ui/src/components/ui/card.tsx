@@ -1,9 +1,9 @@
 import type { ComponentProps, ReactNode } from "react";
 import { cn } from "../../lib/utils";
 
-/** Space's surface: a bordered, rounded layer. */
+/** Space's surface: a rounded layer with no border. */
 export function Card({ className, ...props }: ComponentProps<"div">) {
-  return <div className={cn("rounded-xl border bg-layer-1 p-4 sm:p-5", className)} {...props} />;
+  return <div className={cn("rounded-xl bg-layer-1 p-4 sm:p-5", className)} {...props} />;
 }
 
 /**
@@ -18,7 +18,7 @@ export function Section({
   ...props
 }: Omit<ComponentProps<"section">, "title"> & { title: ReactNode; action?: ReactNode }) {
   return (
-    <section className={cn("flex flex-col gap-3 rounded-xl border bg-layer-1 p-4 sm:p-5", className)} {...props}>
+    <section className={cn("flex flex-col gap-3 rounded-xl bg-layer-1 p-4 sm:p-5", className)} {...props}>
       <div className="flex min-h-7 flex-wrap items-center justify-between gap-2">
         <h2 className="text-14 font-semibold">{title}</h2>
         {action}

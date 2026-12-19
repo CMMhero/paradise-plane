@@ -111,7 +111,7 @@ export function StandbyDevicesPage() {
 
       <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {devices.data?.map((d) => (
-          <li key={d.id} className="flex flex-col gap-3 rounded-xl border bg-layer-1 p-4">
+          <li key={d.id} className="flex flex-col gap-3 rounded-xl bg-layer-1 p-4">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <p className="truncate text-14 font-medium">{d.name}</p>

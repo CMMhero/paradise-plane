@@ -51,8 +51,8 @@ function RoomCard({ room, onOpen }: { room: RoomSummary; onOpen: (id: string) =>
         type="button"
         onClick={() => onOpen(room.station.id)}
         className={cn(
-          "flex w-full flex-col gap-3 rounded-xl border bg-layer-1 p-4 text-left outline-none hover:bg-layer-1-hover focus-visible:ring-3 focus-visible:ring-accent-strong/50",
-          here && "border-accent-strong/60",
+          "flex w-full flex-col gap-3 rounded-xl bg-layer-1 p-4 text-left outline-none hover:bg-layer-1-hover focus-visible:ring-3 focus-visible:ring-accent-strong/50",
+          here && "ring-2 ring-accent-strong/60",
         )}
       >
         <span className="flex items-center gap-2">

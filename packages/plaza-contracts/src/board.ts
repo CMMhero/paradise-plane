@@ -42,6 +42,74 @@ export function compact<T extends Placed>(tiles: readonly T[]): T[] {
  * that pushes anything past the last row: the move is refused and the board stays as it was.
  */
 export function place<T extends Placed>(tiles: readonly T[], id: string, rect: Rect, bounds: GridBounds): T[] | null {
+  return settle(tiles, id, rect, bounds, true);
+}
+
+/**
+ * Put tile `id` at `rect` and push every tile it lands on straight down (and what those land on,
+ * and so on), without trying to swap. Tiles nothing lands on stay where they are.
+ */
+export function pushDown<T extends Placed>(
+  tiles: readonly T[],
+  id: string,
+  rect: Rect,
+  bounds: GridBounds,
+): T[] | null {
+  return settle(tiles, id, rect, bounds, false);
+}
+
+/** How many tiles other than `except` sit somewhere else in `after` than in `before`, and how far they went in cells. */
+export function displacement(
+  before: readonly Placed[],
+  after: readonly Placed[],
+  except: string,
+): { tiles: number; cells: number } {
+  const was = new Map(before.map((t) => [t.id, t]));
+  let tiles = 0;
+  let cells = 0;
+  for (const t of after) {
+    const old = was.get(t.id);
+    if (t.id === except || !old) continue;
+    const moved = Math.abs(t.x - old.x) + Math.abs(t.y - old.y) + Math.abs(t.w - old.w) + Math.abs(t.h - old.h);
+    if (moved > 0) {
+      tiles++;
+      cells += moved;
+    }
+  }
+  return { tiles, cells };
+}
+
+/**
+ * The drop a person means: tile `id` at `rect` with the fewest other tiles moved. Candidates are a
+ * swap (the tile it lands on takes the place it left: `place`) and an insert that pushes what it
+ * lands on down (`pushDown`). Fewest tiles moved wins, then the fewest cells travelled, then the
+ * swap. With gravity both are compacted, so the board never has a hole. Never overlaps; null when
+ * neither fits the bounds.
+ */
+export function placeBest<T extends Placed>(
+  tiles: readonly T[],
+  id: string,
+  rect: Rect,
+  bounds: GridBounds,
+): T[] | null {
+  let best: { tiles: T[]; score: [number, number] } | null = null;
+  for (const next of [place(tiles, id, rect, bounds), pushDown(tiles, id, rect, bounds)]) {
+    if (!next) continue;
+    const moved = displacement(tiles, next, id);
+    const score: [number, number] = [moved.tiles, moved.cells];
+    if (!best || score[0] < best.score[0] || (score[0] === best.score[0] && score[1] < best.score[1]))
+      best = { tiles: next, score };
+  }
+  return best?.tiles ?? null;
+}
+
+function settle<T extends Placed>(
+  tiles: readonly T[],
+  id: string,
+  rect: Rect,
+  bounds: GridBounds,
+  swapFirst: boolean,
+): T[] | null {
   const moving = tiles.find((t) => t.id === id);
   if (!moving) return null;
   const w = Math.min(Math.max(1, rect.w), bounds.cols);
@@ -57,7 +125,7 @@ export function place<T extends Placed>(tiles: readonly T[], id: string, rect: R
       settled.push(tile);
       continue;
     }
-    const hits = overlaps(tile, target);
+    const hits = swapFirst && overlaps(tile, target);
     const candidates: Rect[] = hits
       ? [
           { ...tile, x: tile.x - dx, y: tile.y - dy },

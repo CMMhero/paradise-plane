@@ -62,7 +62,7 @@ function Preview({ resolution, station, allowance, onQueued, onCancel }: Preview
   const atLimit = selected.size >= allowance;
   const noRoom = allowance <= 0;
   return (
-    <div className="flex flex-col gap-3 rounded-lg border bg-surface-1 p-3">
+    <div className="flex flex-col gap-3 rounded-lg bg-layer-2 p-3">
       <p className="text-14 font-medium">
         {SOURCE_LABEL[resolution.source]}
         {resolution.items.length > 1 && ` · ${resolution.items.length} songs`}
@@ -147,7 +147,7 @@ export function AddBox({ snapshot, me }: { snapshot: RadioSnapshot; me: Me }) {
   const message = error ?? (flow.phase === "failed" ? flow.message : empty ? "Nothing found. Try other words." : null);
   const working = flow.phase === "working";
   return (
-    <section aria-labelledby={`${id}-heading`} className="flex flex-col gap-3 rounded-xl border bg-layer-1 p-5">
+    <section aria-labelledby={`${id}-heading`} className="flex flex-col gap-3 rounded-xl bg-layer-1 p-5">
       <h2 id={`${id}-heading`} className="text-16 font-semibold">
         Add a song
       </h2>

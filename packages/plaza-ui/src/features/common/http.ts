@@ -17,7 +17,7 @@ export class ApiError extends Error {
 type Init = { method?: "POST" | "PUT" | "PATCH" | "DELETE"; body?: unknown };
 
 /**
- * Fetch JSON from the Plaza API (`path` under the API base, such as `/notes`) and parse it with the
+ * Fetch JSON from the Plaza API (`path` under the API base, such as `/focus/blocks`) and parse it with the
  * shared contract. A 204 resolves to `undefined`. The token and the 401 retry come from `apiFetch`.
  */
 export async function apiJson<T>(schema: z.ZodType<T>, path: string, init: Init = {}): Promise<T> {

@@ -22,9 +22,9 @@ import { RadioWidget } from "./radio-widget";
 
 type Def<K extends WidgetKey> = (typeof WIDGETS)[K];
 
-/** Widgets drawn from a feed or from the screen alone. Session widgets live in `plaza-widgets.tsx`. */
+/** Widgets drawn from a feed or from the screen alone. Session widgets live in `plaza-widgets.tsx`; the host draws its own. */
 export type LiveWidgetKey = {
-  [K in WidgetKey]: Def<K>["source"] extends { kind: "session" } ? never : K;
+  [K in WidgetKey]: Def<K>["source"] extends { kind: "session" } | { kind: "host" } ? never : K;
 }[WidgetKey];
 
 type DataOf<K extends WidgetKey> = Def<K>["source"] extends { kind: "server"; feed: infer F extends FeedKey }

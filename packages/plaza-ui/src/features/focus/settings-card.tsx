@@ -14,7 +14,7 @@ export function SettingsCard({ settings }: { settings: FocusSettings }) {
 
   return (
     <form
-      className="flex flex-col gap-3 rounded-xl border bg-layer-1 p-4 sm:p-5"
+      className="flex flex-col gap-3 rounded-xl bg-layer-1 p-4 sm:p-5"
       aria-labelledby="settings-heading"
       onSubmit={(event) => {
         event.preventDefault();

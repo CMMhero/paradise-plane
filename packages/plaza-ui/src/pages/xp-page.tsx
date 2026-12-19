@@ -65,8 +65,8 @@ function ClassLadder({ current }: { current: XpMe["flange_class"] }) {
               key={flange}
               aria-current={flange === current ? "step" : undefined}
               className={cn(
-                "flex flex-col items-center gap-0.5 rounded-lg border px-2 py-3 text-center",
-                reached ? "border-accent-strong/40 bg-accent-primary/5" : "bg-surface-1",
+                "flex flex-col items-center gap-0.5 rounded-lg px-2 py-3 text-center",
+                reached ? "bg-accent-primary/10" : "bg-layer-2",
                 flange === current && "ring-2 ring-accent-strong",
               )}
             >
@@ -195,7 +195,7 @@ export function XpPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      {xp.isPending && <div className="h-40 animate-pulse rounded-xl border bg-layer-1" aria-label="Loading" />}
+      {xp.isPending && <div className="h-40 animate-pulse rounded-xl bg-layer-1" aria-label="Loading" />}
       {xp.isError && (
         <Card>
           <p className="text-13 text-danger-primary">Could not load your XP.</p>

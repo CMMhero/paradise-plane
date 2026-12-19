@@ -108,7 +108,7 @@ export function StreakWidget() {
   const { href } = usePlazaLocation();
   const streak = useQuery({ queryKey: STREAK_KEY, queryFn: fetchStreak, refetchInterval: 5 * 60_000 });
   return (
-    <section className="rounded-xl border bg-layer-1 p-5" aria-labelledby="streak-heading">
+    <section className="rounded-xl bg-layer-1 p-5" aria-labelledby="streak-heading">
       <div className="mb-4 flex items-center justify-between gap-3">
         <h2 id="streak-heading" className="text-14 font-semibold">
           Streak

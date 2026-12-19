@@ -34,7 +34,7 @@ export function BadgeToaster() {
           onOpenChange={(open) => {
             if (!open) setQueue((current) => current.filter((item) => key(item) !== key(badge)));
           }}
-          className="flex items-center gap-3 rounded-xl border bg-surface-1 p-4 text-primary shadow-overlay-100"
+          className="flex items-center gap-3 rounded-xl bg-surface-1 p-4 text-primary shadow-overlay-100"
         >
           <span
             className="grid size-10 shrink-0 place-items-center rounded-lg bg-accent-primary/10 text-24"

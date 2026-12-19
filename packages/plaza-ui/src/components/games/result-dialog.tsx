@@ -38,7 +38,7 @@ export function ResultDialog({ open, onOpenChange, title, summary, share, stats,
         </DialogHeader>
         <div className="flex flex-col gap-2">
           <pre
-            className="rounded-lg border bg-layer-2/50 p-3 font-body text-13 leading-snug whitespace-pre-wrap"
+            className="rounded-lg bg-layer-2 p-3 font-body text-13 leading-snug whitespace-pre-wrap"
             aria-label="Result to share"
           >
             {share}

@@ -4,7 +4,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "../../components/ui/avatar"
 /** Who is tuned in right now. */
 export function ListenersList({ listeners, you }: { listeners: RadioPerson[]; you: string }) {
   return (
-    <section aria-labelledby="listeners-heading" className="flex flex-col gap-3 rounded-xl border bg-layer-1 p-5">
+    <section aria-labelledby="listeners-heading" className="flex flex-col gap-3 rounded-xl bg-layer-1 p-5">
       <h2 id="listeners-heading" className="text-16 font-semibold">
         Listening ({listeners.length})
       </h2>

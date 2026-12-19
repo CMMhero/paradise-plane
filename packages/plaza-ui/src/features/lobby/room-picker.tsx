@@ -11,7 +11,7 @@ type Props = {
 /** The rooms as a list of big rows, easy to hit with a thumb. A full room cannot be picked. */
 export function RoomPicker({ current, counts, onPick }: Props) {
   return (
-    <section aria-labelledby="rooms-heading" className="flex flex-col gap-3 rounded-xl border bg-layer-1 p-5">
+    <section aria-labelledby="rooms-heading" className="flex flex-col gap-3 rounded-xl bg-layer-1 p-5">
       <h2 id="rooms-heading" className="text-16 font-semibold">
         Rooms
       </h2>
@@ -28,8 +28,8 @@ export function RoomPicker({ current, counts, onPick }: Props) {
                 aria-current={here ? "location" : undefined}
                 onClick={() => onPick(room.id)}
                 className={cn(
-                  "flex min-h-14 w-full items-center gap-3 rounded-lg border bg-surface-1 px-3 py-2 text-left focus-visible:ring-3 focus-visible:ring-accent-strong/50 focus-visible:outline-none",
-                  here ? "border-accent-strong" : "hover:bg-layer-2 disabled:opacity-60",
+                  "flex min-h-14 w-full items-center gap-3 rounded-lg bg-layer-2 px-3 py-2 text-left focus-visible:ring-3 focus-visible:ring-accent-strong/50 focus-visible:outline-none",
+                  here ? "ring-2 ring-accent-strong" : "hover:bg-layer-1-hover disabled:opacity-60",
                 )}
               >
                 <span aria-hidden className="w-8 shrink-0 text-center text-24">

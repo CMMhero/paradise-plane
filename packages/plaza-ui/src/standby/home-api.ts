@@ -32,8 +32,8 @@ export const isPinned = (board: HomeBoard | undefined, widget: WidgetKey) =>
 
 /** Home with the widget added, or with every tile of it removed. Null when Home has no room left. */
 export function togglePin(board: HomeBoard, widget: WidgetKey): HomeBoard | null {
-  if (isPinned(board, widget)) return { tiles: removeWidget(board.tiles, widget, HOME_BOUNDS) };
+  if (isPinned(board, widget)) return { ...board, tiles: removeWidget(board.tiles, widget, HOME_BOUNDS) };
   if (board.tiles.length >= HOME_MAX_TILES) return null;
   const tiles = addWidget(board.tiles, widget, HOME_BOUNDS);
-  return tiles ? { tiles } : null;
+  return tiles ? { ...board, tiles } : null;
 }

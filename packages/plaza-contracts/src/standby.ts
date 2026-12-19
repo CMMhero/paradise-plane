@@ -90,7 +90,7 @@ export function checkLayout(
 
 /** A board read from storage, with its tiles migrated (`migrateTiles`). */
 export function migrateBoard(board: StandbyBoard): StandbyBoard {
-  const layout = (l: StandbyLayout): StandbyLayout => ({ ...l, tiles: migrateTiles(l.tiles) });
+  const layout = (l: StandbyLayout): StandbyLayout => ({ ...l, tiles: migrateTiles(l.tiles, "display") });
   return {
     ...board,
     layouts: { landscape: layout(board.layouts.landscape), portrait: layout(board.layouts.portrait) },

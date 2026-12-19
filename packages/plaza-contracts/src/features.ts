@@ -10,29 +10,19 @@ import { z } from "zod";
  * | `games` | the Daily games tab and the games API |
  * | `sap-lab` | the SAP Lab tab and its API |
  * | `focus` | the Focus timer tab and its API |
- * | `notes` | the Notes tab and its API |
  * | `lobby` | the Lobby page, its API and its realtime channel |
  * | `radio` | the Radio page, its API, stream and realtime channel |
  * | `display` | the Display page (Standby devices) and the Standby API |
  * | `profiles` | the Profile page and the profile APIs |
  */
-export const PLAZA_FEATURES = [
-  "arena",
-  "games",
-  "sap-lab",
-  "focus",
-  "notes",
-  "lobby",
-  "radio",
-  "display",
-  "profiles",
-] as const;
+export const PLAZA_FEATURES = ["arena", "games", "sap-lab", "focus", "lobby", "radio", "display", "profiles"] as const;
 export type PlazaFeature = (typeof PLAZA_FEATURES)[number];
 export const PlazaFeatureKey = z.enum(PLAZA_FEATURES);
 
 /**
  * The `features` claim of a Space token (Contract 4), the list of ENABLED keys. Unknown keys are
- * kept (Space may know newer features than this build) and ignored by `isFeatureOn`.
+ * kept (Space may know newer features than this build) and ignored by `isFeatureOn`; so is
+ * `notes`, which older Space builds still send after Notes was removed.
  */
 export const PlazaFeatures = z.array(z.string());
 

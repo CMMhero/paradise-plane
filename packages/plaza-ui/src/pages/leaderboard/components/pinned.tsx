@@ -24,7 +24,7 @@ export function PinnedBar({ show, children }: { show: boolean; children: ReactNo
   return (
     <div
       aria-hidden
-      className="sticky bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-10 rounded-xl border border-accent-strong/40 bg-layer-1/95 px-3 py-2 shadow-overlay-100 backdrop-blur"
+      className="sticky bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-10 rounded-xl bg-layer-1/95 px-3 py-2 shadow-overlay-100 backdrop-blur"
     >
       {children}
     </div>
