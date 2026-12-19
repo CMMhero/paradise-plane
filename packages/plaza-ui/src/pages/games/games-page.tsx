@@ -6,32 +6,43 @@ import { Card } from "../../components/ui/card";
 import { useGames } from "../../hooks/use-games";
 import { usePlazaLocation } from "../../plaza-context";
 
-const ABOUT: Record<GameId, { title: string; emoji: string; blurb: string; path: string }> = {
-  "kata-pipa": {
-    title: "Kata Pipa",
-    emoji: "🔤",
-    blurb: "Guess the word in six tries.",
-    path: "/games/kata-pipa",
-  },
-  "sambung-pipa": {
-    title: "Sambung Pipa",
-    emoji: "🛢️",
-    blurb: "Connect the tank to the valve.",
-    path: "/games/sambung-pipa",
-  },
+const ABOUT: Record<GameId, { title: string; emoji: string; blurb: string }> = {
+  "kata-pipa": { title: "Kata Pipa", emoji: "🔤", blurb: "Guess the word in six tries." },
+  "sambung-pipa": { title: "Sambung Pipa", emoji: "🛢️", blurb: "Connect the tank to the valve." },
+  "group-up": { title: "Group Up", emoji: "🧩", blurb: "Find four groups of four." },
+  "spec-match": { title: "Spec Match", emoji: "📐", blurb: "Work out the item a customer wants." },
+  "fitting-fit": { title: "Fitting Fit", emoji: "🗂️", blurb: "Sort twelve parts into the right bins." },
 };
 
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
 function statusLine({ today }: GameCard): string {
-  if (today.status === "new") {
-    return today.game === "sambung-pipa" ? `Not played · ${today.size} × ${today.size} grid` : "Not played";
+  switch (today.game) {
+    case "kata-pipa":
+      if (today.status === "new") return "Not played";
+      if (today.status === "playing") return `In progress · ${today.guesses.length} of 6 guesses`;
+      return today.status === "won" ? `Solved in ${today.guesses.length}` : "Out of guesses";
+    case "sambung-pipa":
+      if (today.status === "new") return `Not played · ${today.size} × ${today.size} grid`;
+      if (today.status === "playing") return "In progress";
+      return `Connected in ${today.taps?.length ?? 0} turns (par ${today.par})`;
+    case "group-up": {
+      const theme = today.theme === "industry" ? "Industry day" : "Everyday words";
+      if (today.status === "new") return `Not played · ${theme}`;
+      if (today.status === "playing") return `In progress · ${today.solved.length} of 4 groups`;
+      return today.status === "won" ? `Solved · ${plural(today.mistakes, "mistake")}` : "Out of mistakes";
+    }
+    case "spec-match":
+      if (today.status === "new") return "Not played";
+      if (today.status === "playing") return `In progress · ${today.guesses.length} of 6 tries`;
+      return today.status === "won" ? `Matched in ${today.guesses.length}` : "Out of tries";
+    case "fitting-fit":
+      if (today.status === "new") return `Not played · ${today.scheme.title}`;
+      if (today.status === "playing") {
+        return `In progress · ${today.items.filter((item) => item.placed).length} of ${today.items.length} sorted`;
+      }
+      return today.status === "won" ? `Sorted · ${plural(today.mistakes.length, "mistake")}` : "Out of mistakes";
   }
-  if (today.status === "playing") {
-    return today.game === "kata-pipa" ? `In progress · ${today.guesses.length} of 6 guesses` : "In progress";
-  }
-  if (today.status === "lost") return "Out of guesses";
-  return today.game === "kata-pipa"
-    ? `Solved in ${today.guesses.length}`
-    : `Connected in ${today.taps?.length ?? 0} turns (par ${today.par})`;
 }
 
 function GameTile({ card }: { card: GameCard }) {
@@ -58,7 +69,7 @@ function GameTile({ card }: { card: GameCard }) {
           {card.stats.current_streak}-day streak
         </span>
         <Button asChild variant={done ? "outline" : "default"}>
-          <Link to={href(about.path)}>
+          <Link to={href(`/games/${card.today.game}`)}>
             {done ? "See result" : card.today.status === "playing" ? "Continue" : "Play"}
           </Link>
         </Button>

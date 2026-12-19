@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/utils";
 import { usePlazaLocation } from "../../plaza-context";
+import { LiveBadge } from "./live-badge";
 import { radioPlayer, useRadioPlayer } from "./radio-player";
 import { useRadioSnapshot } from "./use-radio";
 
@@ -30,7 +31,11 @@ function Equalizer({ live }: { live: boolean }) {
 /** Subscribes to the station only while the chip is on screen. */
 function ChipBody({ station, connected }: { station: string; connected: boolean }) {
   const { href } = usePlazaLocation();
-  const title = useRadioSnapshot(station).data?.now_playing?.title ?? null;
+  const data = useRadioSnapshot(station).data;
+  const track = data?.now_playing ?? null;
+  const onAir = !track && data?.autoplay?.on_air ? data.autoplay : null;
+  const title = track?.title ?? onAir?.preset.name ?? null;
+  const live = track?.live === true || onAir !== null;
   return (
     <div className="flex h-8 max-w-64 items-center rounded-full border border-accent-strong/40 pr-1 pl-3 text-14 text-accent-primary">
       <Link
@@ -42,6 +47,7 @@ function ChipBody({ station, connected }: { station: string; connected: boolean 
         <span className="truncate" aria-hidden>
           {title ?? "Radio"}
         </span>
+        {live && <LiveBadge aria-hidden />}
       </Link>
       <Button
         variant="ghost"

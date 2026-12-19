@@ -1,0 +1,39 @@
+/* Plain CSS: Space's Tailwind theme has no purple and no group palette. Text on these is always dark. */
+.pz-level-0 {
+  background: #f6d96b;
+  color: #1c1917;
+}
+.pz-level-1 {
+  background: #a4c768;
+  color: #1c1917;
+}
+.pz-level-2 {
+  background: #a9c1f0;
+  color: #1c1917;
+}
+.pz-level-3 {
+  background: #c49ad0;
+  color: #1c1917;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pz-pop {
+    animation: pz-pop 0.22s ease-out both;
+  }
+  .pz-flash-ok {
+    animation: pz-flash-ok 0.5s ease-out;
+  }
+}
+
+@keyframes pz-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+@keyframes pz-flash-ok {
+  from {
+    box-shadow: 0 0 0 3px var(--border-success-strong);
+  }
+}

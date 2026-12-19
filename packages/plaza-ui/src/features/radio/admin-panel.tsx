@@ -3,10 +3,11 @@ import {
   MIN_TRACK_SECONDS_LIMIT,
   PLAYLIST_IMPORT_CAP,
   type BanKind,
+  type RadioPreset,
   type RadioSnapshot,
   type StationPatch,
 } from "@plaza/contracts";
-import { ChevronDown, ChevronRight, Power } from "lucide-react";
+import { ChevronDown, ChevronRight, Power, Trash2 } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 import { Button } from "../../components/ui/button";
 import {
@@ -26,8 +27,12 @@ import {
   useAudit,
   useBans,
   useClearQueue,
+  useCreatePreset,
+  useDeletePreset,
+  usePatchPreset,
   usePatchSettings,
   usePatchStation,
+  usePresets,
   useRadioSettings,
   useRemoveBan,
 } from "./use-radio";
@@ -245,6 +250,184 @@ function StationTab({ snapshot }: { snapshot: RadioSnapshot }) {
   );
 }
 
+function PresetRow({ preset }: { preset: RadioPreset }) {
+  const patch = usePatchPreset();
+  const remove = useDeletePreset();
+  const [asking, setAsking] = useState(false);
+  const [sort, setSort] = useState(String(preset.sort));
+  const saveSort = () => {
+    const next = Number(sort);
+    if (Number.isInteger(next) && next >= 0 && next <= 10_000 && next !== preset.sort)
+      patch.mutate({ id: preset.id, patch: { sort: next } });
+    else setSort(String(preset.sort));
+  };
+  return (
+    <li className="flex flex-col gap-2 rounded-lg bg-layer-2 p-2.5">
+      <div className="flex items-center gap-2">
+        <span aria-hidden className="grid size-8 shrink-0 place-items-center text-18">
+          {preset.emoji ?? "📻"}
+        </span>
+        <span className="min-w-0 flex-1 text-14">
+          <span className="block truncate font-medium">{preset.name}</span>
+          <span className="block truncate text-12 text-secondary">
+            {[preset.genre, preset.kind === "live" ? "YouTube live" : "Stream"].filter(Boolean).join(" · ")}
+          </span>
+        </span>
+        <label className="flex items-center gap-1.5 text-14">
+          <input
+            type="checkbox"
+            checked={preset.enabled}
+            disabled={patch.isPending}
+            onChange={(event) => patch.mutate({ id: preset.id, patch: { enabled: event.target.checked } })}
+            className="size-4 accent-accent-primary"
+            aria-label={`${preset.name} enabled`}
+          />
+          On
+        </label>
+      </div>
+      <p className="truncate text-12 text-secondary">{preset.url}</p>
+      <div className="flex items-center gap-2">
+        <label className="flex items-center gap-1.5 text-12 text-secondary">
+          Order
+          <input
+            type="number"
+            min={0}
+            max={10000}
+            value={sort}
+            onChange={(event) => setSort(event.target.value)}
+            onBlur={saveSort}
+            aria-label={`${preset.name} sort order`}
+            className={`${fieldClass} w-20`}
+          />
+        </label>
+        <div className="ml-auto flex items-center gap-1">
+          {asking ? (
+            <>
+              <Button
+                size="sm"
+                variant="destructive"
+                disabled={remove.isPending}
+                onClick={() => remove.mutate(preset.id)}
+              >
+                Delete
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => setAsking(false)}>
+                Keep
+              </Button>
+            </>
+          ) : (
+            <Button size="sm" variant="ghost" onClick={() => setAsking(true)} aria-label={`Delete ${preset.name}`}>
+              <Trash2 />
+            </Button>
+          )}
+        </div>
+      </div>
+      {(patch.isError || remove.isError) && (
+        <p className="text-12 text-danger-primary">{apiErrorCopy(patch.error ?? remove.error)}</p>
+      )}
+    </li>
+  );
+}
+
+function PresetsTab() {
+  const presets = usePresets();
+  const create = useCreatePreset();
+  const [name, setName] = useState("");
+  const [emoji, setEmoji] = useState("");
+  const [url, setUrl] = useState("");
+  const [genre, setGenre] = useState("");
+  const submit = (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!name.trim() || !url.trim()) return;
+    create.mutate(
+      {
+        name: name.trim(),
+        emoji: emoji.trim() || null,
+        url: url.trim(),
+        genre: genre.trim(),
+        sort: (presets.data?.reduce((top, preset) => Math.max(top, preset.sort), 0) ?? 0) + 10,
+      },
+      {
+        onSuccess: () => {
+          setName("");
+          setEmoji("");
+          setUrl("");
+          setGenre("");
+        },
+      },
+    );
+  };
+  return (
+    <>
+      <form onSubmit={submit} className="grid gap-3 sm:grid-cols-2">
+        <Field label="Name">
+          {(id) => (
+            <input
+              id={id}
+              value={name}
+              maxLength={40}
+              onChange={(e) => setName(e.target.value)}
+              className={fieldClass}
+            />
+          )}
+        </Field>
+        <Field label="Emoji">
+          {(id) => (
+            <input
+              id={id}
+              value={emoji}
+              maxLength={8}
+              onChange={(e) => setEmoji(e.target.value)}
+              className={fieldClass}
+            />
+          )}
+        </Field>
+        <Field label="Link" hint="(YouTube live or stream URL)">
+          {(id) => (
+            <input
+              id={id}
+              value={url}
+              maxLength={300}
+              onChange={(e) => setUrl(e.target.value)}
+              className={fieldClass}
+            />
+          )}
+        </Field>
+        <Field label="Genre">
+          {(id) => (
+            <input
+              id={id}
+              value={genre}
+              maxLength={40}
+              onChange={(e) => setGenre(e.target.value)}
+              className={fieldClass}
+            />
+          )}
+        </Field>
+        <div className="flex items-center gap-3 sm:col-span-2">
+          <Button type="submit" disabled={!name.trim() || !url.trim() || create.isPending}>
+            Add station
+          </Button>
+          {create.isError && <p className="text-14 text-danger-primary">{apiErrorCopy(create.error)}</p>}
+        </div>
+      </form>
+      {presets.isLoading ? (
+        <p className="text-14 text-secondary">Loading…</p>
+      ) : presets.data && presets.data.length > 0 ? (
+        <ul className="flex flex-col gap-2">
+          {[...presets.data]
+            .sort((a, b) => a.sort - b.sort || a.id - b.id)
+            .map((preset) => (
+              <PresetRow key={preset.id} preset={preset} />
+            ))}
+        </ul>
+      ) : (
+        <p className="text-14 text-secondary">No stations yet.</p>
+      )}
+    </>
+  );
+}
+
 function BansTab() {
   const bans = useBans(true);
   const add = useAddBan();
@@ -411,11 +594,15 @@ export function AdminPanel({ snapshot }: { snapshot: RadioSnapshot }) {
           <Tabs defaultValue="station">
             <TabsList>
               <TabsTrigger value="station">Station</TabsTrigger>
+              <TabsTrigger value="presets">Stations</TabsTrigger>
               <TabsTrigger value="bans">Bans</TabsTrigger>
               <TabsTrigger value="audit">Audit log</TabsTrigger>
             </TabsList>
             <TabsContent value="station">
               <StationTab snapshot={snapshot} />
+            </TabsContent>
+            <TabsContent value="presets">
+              <PresetsTab />
             </TabsContent>
             <TabsContent value="bans">
               <BansTab />

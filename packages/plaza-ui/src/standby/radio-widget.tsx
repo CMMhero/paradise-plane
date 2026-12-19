@@ -2,7 +2,7 @@ import { lyricIndex, RadioWidgetData, type StandbyFeed } from "@plaza/contracts"
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { fetchRooms } from "../features/radio/radio-api";
-import { clock } from "../features/radio/radio-format";
+import { clock, progressPercent } from "../features/radio/radio-format";
 import { radioPlayer, useRadioPlayer } from "../features/radio/radio-player";
 import { ROOMS_KEY } from "../features/radio/use-radio";
 import { usePlazaLocation } from "../plaza-context";
@@ -23,7 +23,8 @@ const NUDGE_GIVE_UP_MS = 60_000;
 export function widgetElapsed(track: NonNullable<RadioWidgetData["now_playing"]>, serverTime: string, nowMs: number) {
   if (track.started_at === null) return 0;
   const at = track.paused ? Date.parse(serverTime) : nowMs;
-  return Math.min(track.duration_s, Math.max(0, (at - Date.parse(track.started_at)) / 1000));
+  const elapsed = Math.max(0, (at - Date.parse(track.started_at)) / 1000);
+  return track.duration_s === null ? elapsed : Math.min(track.duration_s, elapsed);
 }
 
 /**
@@ -35,7 +36,8 @@ function useFeedNudge(data: RadioWidgetData, nowMs: number) {
   const last = useRef(0);
   const track = data.now_playing;
   const started = track?.started_at ? Date.parse(track.started_at) : null;
-  const overdue = track && started !== null ? nowMs - (started + track.duration_s * 1000) : null;
+  const overdue =
+    track && started !== null && track.duration_s !== null ? nowMs - (started + track.duration_s * 1000) : null;
   const behind =
     (overdue !== null && !track!.paused && overdue > 3_000 && overdue < NUDGE_GIVE_UP_MS) ||
     (data.lyrics.status === "pending" && started !== null && nowMs - started < NUDGE_GIVE_UP_MS);
@@ -113,7 +115,8 @@ export function RadioWidget({
     );
   }
   const elapsed = widgetElapsed(track, data.server_time, now);
-  const percent = track.duration_s > 0 ? (elapsed / track.duration_s) * 100 : 0;
+  const percent = progressPercent(elapsed, track.duration_s);
+  const station = track.track_id === null;
   return (
     <div className="sb-tile sb-radio" data-big={big} data-w={w} data-h={h}>
       <span className="sb-lbl">
@@ -122,19 +125,32 @@ export function RadioWidget({
         {track.paused ? " · paused" : ""}
       </span>
       <div className="sb-radio-head">
-        <img className="art" src={track.artwork_url} alt="" />
+        {track.artwork_url ? (
+          <img className="art" src={track.artwork_url} alt="" />
+        ) : (
+          <span className="art art-empty" aria-hidden>
+            {track.emoji ?? "📻"}
+          </span>
+        )}
         <div className="meta">
           <b className="title">{track.title}</b>
-          <span className="artist">{track.channel ?? ""}</span>
-          <div className="bar" aria-hidden>
-            <span style={{ width: `${percent}%` }} />
-          </div>
-          <span className="time">
-            {clock(elapsed)} / {clock(track.duration_s)}
-          </span>
+          <span className="artist">{track.channel ?? (station ? "Station" : "")}</span>
+          {track.live ? (
+            <span className="live">LIVE</span>
+          ) : (
+            <>
+              <div className="bar" aria-hidden>
+                <span style={{ width: `${percent}%` }} />
+              </div>
+              <span className="time">
+                {clock(elapsed)}
+                {track.duration_s === null ? "" : ` / ${clock(track.duration_s)}`}
+              </span>
+            </>
+          )}
         </div>
       </div>
-      {(w >= 2 || h >= 2) && <Lyrics data={data} elapsed={elapsed} lines={big ? 3 : 1} />}
+      {!track.live && (w >= 2 || h >= 2) && <Lyrics data={data} elapsed={elapsed} lines={big ? 3 : 1} />}
       {playable && <PlayButton room={data.room.id} />}
     </div>
   );

@@ -13,10 +13,12 @@ import {
 import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/utils";
 import { fieldClass } from "../common/work-item-select";
+import { LiveBadge } from "./live-badge";
 import { apiErrorCopy, OFF_COPY } from "./radio-format";
 import { useRadioPlayer } from "./radio-player";
 import { Thumb } from "./thumb";
-import { useCreateRoom } from "./use-radio";
+import { AutoplaySelect, enabledPresets } from "./autoplay-select";
+import { useCreateRoom, usePresets } from "./use-radio";
 
 /** Why the "New room" button is off, in plain words. */
 export function createBlockCopy(block: RoomCreateBlock, list: Pick<RoomList, "max_live">): string {
@@ -62,15 +64,23 @@ function RoomCard({ room, onOpen }: { room: RoomSummary; onOpen: (id: string) =>
           {here && <span className="text-12 font-medium text-accent-primary">You're here</span>}
         </span>
         <span className="flex items-center gap-3">
-          <Thumb url={track?.thumbnail_url ?? null} className="size-12" />
+          <Thumb
+            url={track?.thumbnail_url ?? null}
+            emoji={track?.emoji ?? null}
+            live={track?.live}
+            className="size-12"
+          />
           <span className="min-w-0 flex-1 text-14">
             {room.off ? (
               <span className="text-secondary">{OFF_COPY[room.off]}</span>
             ) : track ? (
               <>
                 <span className="block truncate font-medium">{track.title}</span>
-                <span className="block truncate text-12 text-secondary">
-                  {track.paused ? "Paused" : (track.channel ?? "Playing")}
+                <span className="flex items-center gap-1.5 truncate text-12 text-secondary">
+                  {track.live && <LiveBadge />}
+                  <span className="truncate">
+                    {track.paused ? "Paused" : track.autoplay ? "Station" : (track.channel ?? "Playing")}
+                  </span>
                 </span>
               </>
             ) : (
@@ -112,6 +122,10 @@ function CreateRoomDialog({
   const [name, setName] = useState("");
   const [emoji, setEmoji] = useState<string | null>("🎵");
   const [unlisted, setUnlisted] = useState(false);
+  const presets = enabledPresets(usePresets().data);
+  // Until the creator picks, the first enabled station is the default.
+  const [picked, setPicked] = useState<number | null | undefined>(undefined);
+  const autoplay = picked === undefined ? (presets[0]?.id ?? null) : picked;
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
     if (!name.trim()) return;
@@ -120,6 +134,7 @@ function CreateRoomDialog({
         name: name.trim(),
         emoji: emoji && RoomEmoji.safeParse(emoji).success ? emoji : null,
         visibility: unlisted ? "unlisted" : "public",
+        autoplay_preset_id: autoplay,
       },
       { onSuccess: (station) => onCreated(station.id) },
     );
@@ -164,6 +179,12 @@ function CreateRoomDialog({
               ))}
             </div>
           </fieldset>
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor={`${id}-autoplay`} className="text-14 font-medium">
+              Autoplay station
+            </label>
+            <AutoplaySelect id={`${id}-autoplay`} value={autoplay} presets={presets} onChange={setPicked} />
+          </div>
           <label className="flex items-center gap-2 text-14">
             <input
               type="checkbox"

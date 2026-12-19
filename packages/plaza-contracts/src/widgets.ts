@@ -89,15 +89,20 @@ export const RadioWidgetData = z.object({
   /** The tile asked for a room that is gone, so this is the default room instead. */
   fallback: z.boolean(),
   off: RadioOffReason.nullable(),
+  /** The track on air or, when the queue is empty, the room's autoplay station (`track_id` null). */
   now_playing: z
     .object({
-      track_id: z.int(),
+      track_id: z.int().nullable(),
       title: z.string(),
       channel: z.string().nullable(),
-      artwork_url: z.url(),
-      duration_s: z.int(),
+      /** Null for a direct stream or the autoplay station: show `emoji` or a radio icon. */
+      artwork_url: z.url().nullable(),
+      /** Null for a live item: no progress bar. */
+      duration_s: z.int().nullable(),
       started_at: isoDateTime.nullable(),
       paused: z.boolean(),
+      live: z.boolean(),
+      emoji: z.string().nullable(),
     })
     .nullable(),
   lyrics: z.object({ status: LyricsStatus, lines: z.array(LyricLine) }),
@@ -409,7 +414,7 @@ export const WIDGETS = {
   games: {
     ...session,
     name: "Daily games",
-    description: "Today's Kata Pipa and Sambung Pipa, and whether you've played.",
+    description: "Today's five daily games, and whether you've played.",
     sizes: ["2x1", "1x1", "2x2"],
     defaultSize: "2x1",
     feature: "games",

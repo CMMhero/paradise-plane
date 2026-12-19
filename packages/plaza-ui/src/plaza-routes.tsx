@@ -6,8 +6,11 @@ import { RadioPage } from "./features/radio";
 import { ArenaArea } from "./pages/areas/arena-area";
 import { FocusArea } from "./pages/areas/focus-area";
 import { GamesArea } from "./pages/areas/games-area";
+import { FittingFitPage } from "./pages/games/fitting-fit-page";
+import { GroupUpPage } from "./pages/games/group-up-page";
 import { KataPipaPage } from "./pages/games/kata-pipa-page";
 import { SambungPipaPage } from "./pages/games/sambung-pipa-page";
+import { SpecMatchPage } from "./pages/games/spec-match-page";
 import { NotFoundPage } from "./pages/not-found-page";
 import { OfficeCalendarPage } from "./pages/office-calendar/office-calendar-page";
 import { ProfilePage } from "./pages/profile/profile-page";
@@ -33,6 +36,9 @@ export const PLAZA_PAGE_ROUTES: RouteObject[] = [
   { path: "games", element: <GamesArea /> },
   gated("games/kata-pipa", "games", <KataPipaPage />),
   gated("games/sambung-pipa", "games", <SambungPipaPage />),
+  gated("games/group-up", "games", <GroupUpPage />),
+  gated("games/spec-match", "games", <SpecMatchPage />),
+  gated("games/fitting-fit", "games", <FittingFitPage />),
   gated("sap-lab/daily", "sap-lab", <SapDailyPage />),
   gated("sap-lab/practice/:track", "sap-lab", <SapPracticePage />),
   { path: "focus", element: <FocusArea /> },
