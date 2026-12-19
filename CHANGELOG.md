@@ -8,6 +8,33 @@ Date format: YYYY-MM-DD. Commit references point to this repository.
 
 ## 2026-12-19
 
+### Version 2.27.0
+
+Guide: `paradise/PLAZA.md`.
+
+- **2.26.0 to 2.27.0, minor.** A new feature surface (Plaza features switched
+  in God Mode, a radio button in the navbar, a Plaza menu cut from fourteen
+  areas to eight) plus a token change: the Plaza token now carries a `features`
+  claim. No Space migration. Old accounts keep working. Operator steps:
+  - Deploy Plaza first. Its server must be on the build that has migration
+    `0014_radio_rooms` and signs/reads the `features` claim before Space
+    starts sending it. Space on its own is safe against an old Plaza (it
+    ignores unknown claims), but the God Mode switches only take effect once
+    Plaza reads the claim.
+  - Radio worker env (Plaza side, optional): `RADIO_MAX_LIVE_ROOMS` (default 3)
+    and `RADIO_ROOM_IDLE_MINUTES` (default 10).
+  - Space's copy of the Plaza UI is synced with `pnpm plaza:sync`; the recorded
+    commit is in `packages/plaza-ui/PLAZA_REF`.
+- **God Mode switches.** One `PLAZA_FEATURE_<KEY>` setting per feature. A
+  missing setting means on. Hidden features leave the sidebar, the Plaza routes
+  and the profile card.
+- **Navbar radio.** Lazy-loaded, mounted for the whole session so the audio
+  does not stop on navigation. Shown only when Plaza is available and the
+  `radio` feature is on.
+- **Standby.** Opens outside Space's chrome (`/:workspaceSlug/plaza/standby`).
+- **Phones.** Shorter sign-in text, a full-screen profile settings modal,
+  `dvh` viewport units, no navbar overflow.
+
 ### Version 2.26.0
 
 Guide: `paradise/MASUK.md`.

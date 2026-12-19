@@ -6,7 +6,8 @@
  */
 
 import { describe, expect, it } from "vite-plus/test";
-import { isPlazaNavVisible, parsePlazaFeatures, PLAZA_FEATURES } from "@/lib/plaza-features";
+import { plazaNavFor } from "@plaza/ui/nav";
+import { isPlazaFeatureOn, parsePlazaFeatures, PLAZA_FEATURES } from "@/lib/plaza-features";
 import { createPlazaTokenSource } from "@/lib/plaza-token";
 
 describe("parsePlazaFeatures", () => {
@@ -20,24 +21,34 @@ describe("parsePlazaFeatures", () => {
   });
 });
 
-describe("isPlazaNavVisible", () => {
-  it("shows everything when the claim is missing", () => {
-    for (const key of ["home", "arena", "radio", "standby", "profile"])
-      expect(isPlazaNavVisible(key, undefined)).toBe(true);
+const keys = (features: readonly string[] | undefined) => plazaNavFor(features).map((item) => item.key);
+
+describe("plazaNavFor", () => {
+  it("shows every area when the claim is missing", () => {
+    expect(keys(undefined)).toEqual(["home", "arena", "games", "focus", "lobby", "radio", "display", "profile"]);
   });
 
-  it("hides areas of a disabled feature, including the ones that share it", () => {
+  it("hides areas of a disabled feature", () => {
     const features = PLAZA_FEATURES.filter((f) => f !== "arena" && f !== "display");
-    expect(isPlazaNavVisible("arena", features)).toBe(false);
-    expect(isPlazaNavVisible("xp", features)).toBe(false);
-    expect(isPlazaNavVisible("leaderboard", features)).toBe(false);
-    expect(isPlazaNavVisible("standby", features)).toBe(false);
-    expect(isPlazaNavVisible("games", features)).toBe(true);
+    expect(keys(features)).not.toContain("arena");
+    expect(keys(features)).not.toContain("display");
+    expect(keys(features)).toContain("games");
   });
 
-  it("keeps Home and the ungated areas when everything is off", () => {
-    for (const key of ["home", "events", "pesan-bareng"]) expect(isPlazaNavVisible(key, [])).toBe(true);
-    expect(isPlazaNavVisible("radio", [])).toBe(false);
+  it("keeps a merged area while any of its features is on", () => {
+    expect(keys(["notes"])).toContain("focus");
+    expect(keys(["sap-lab"])).toContain("games");
+  });
+
+  it("keeps only Home when everything is off", () => {
+    expect(keys([])).toEqual(["home"]);
+  });
+});
+
+describe("isPlazaFeatureOn", () => {
+  it("treats a missing claim as on", () => {
+    expect(isPlazaFeatureOn(undefined, "radio")).toBe(true);
+    expect(isPlazaFeatureOn([], "radio")).toBe(false);
   });
 });
 

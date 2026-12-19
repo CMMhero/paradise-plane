@@ -235,6 +235,7 @@ claims  {
   "iat": 1797552000,
   "exp": 1797552600,
   "jti": "<32 hex chars, new per token>",
+  "features": ["arena", "games", "radio"],
   "view_as": true
 }
 ```
@@ -242,6 +243,12 @@ claims  {
 - `view_as` is only present, and always `true`, when a Super Admin is in a
   God Mode "View as" session. `sub` is then the member being viewed. Plaza must
   refuse every write for such a token, the way Space does.
+- `features` lists the keys of the Plaza features that are switched on in God
+  Mode > Integrations > Paradise Plaza (`arena`, `games`, `sap-lab`, `focus`,
+  `notes`, `lobby`, `radio`, `display`, `profiles`; setting
+  `PLAZA_FEATURE_<KEY>`, only `0` turns one off). An empty list means all off.
+  Plaza enforces it on its server; Space uses it to hide menus. A token
+  without the claim (older Space) means all on. The token response repeats it.
 - `role` comes from the Paradise Plaza app in God Mode > Sign-in & access >
   Apps. The person's override wins, otherwise the app's default applies. A role Plaza doesn't
   know becomes `member`, and so does everyone when the app isn't registered.
@@ -326,7 +333,10 @@ against throwaway local repos: `node --test paradise/bin/plaza-sync.test.mjs`.
 
 ## Plaza in Space's UI
 
-Plaza has no app of its own for staff. Space web shows it:
+Plaza has no app of its own for staff. Space web shows it. It has eight
+areas: Home, Arena, Games, Focus, Lobby, Radio, Display and Profile. Related
+pages (XP and the leaderboard under Arena, SAP Lab under Games, Notes under
+Focus) are tabs inside their area.
 
 - **Route.** `/:workspaceSlug/plaza/*` (`apps/web/app/routes/core.ts`, files in
   `app/(all)/[workspaceSlug]/(projects)/plaza/`). The layout is Space's
@@ -343,13 +353,13 @@ Plaza has no app of its own for staff. Space web shows it:
   both server time, so a browser clock that is off does not cause a token per
   request. Concurrent callers share one request. Tests:
   `apps/web/tests/plaza-token.test.ts`.
-- **Sidebar.** A Plaza group under the Workspace group lists every area in
-  `plazaNav`, with Space's own Lucide icons and `plaza.nav.<key>` labels. It
+- **Sidebar.** A Plaza group under the Workspace group lists the areas of
+  `plazaNavFor(features)` (each area has an any-of `features` list; the area
+  hides when none is on, Home always shows), with Space's own Lucide icons and `plaza.nav.<key>` labels. It
   is folded by default and opens by itself on a Plaza page. Plaza pages have
   no navigation of their own, so the areas have to be listed here; a single
   "Plaza" link would leave the other areas unreachable. Icons are mapped in
-  `plaza-nav-icon.tsx` (Events uses `calendar-days`, SAP Lab `flask-conical`)
-  and every area needs a `plaza.nav.<key>` label in all 19 locales.
+  `plaza-nav-icon.tsx` and every area needs a `plaza.nav.<key>` label in all 19 locales.
 - **Profile card (Contract 3).** The member profile card (the popover on any
   avatar or name, and the profile page sidebar, both built from
   `MemberProfileDetails`) has a Plaza section under the contact details: up to
@@ -728,3 +738,23 @@ holidays, so Plaza keeps its own list.
   Lab, events, badges UI and radio. Needs `SAP_LAB_SECRET`, the radio and
   realtime variables, and `PUBLIC_URL` at Space's origin (step 6).
 - `074f4cb`: first copy of the UI.
+
+### Features, the navbar radio and Standby (2.27.0)
+
+- **Features.** `usePlazaAvailability()` returns `features` (the token's
+  claim, `undefined` when absent). `PlazaApp` takes it as `features` and the
+  sidebar filters with `plazaNavFor`. The profile card checks
+  `isPlazaFeatureOn(features, "profiles")`. Helpers: `apps/web/core/lib/plaza-features.ts`.
+- **Navbar radio.** `PlazaRadioNavButton`
+  (`apps/web/core/components/plaza/radio-nav-button.tsx`) mounts the lazy
+  `RadioNavButton` from `@plaza/ui` in `TopNavigationRoot`, between the bell
+  and the refresh button. The top bar is never unmounted between routes, so the
+  one audio player keeps playing. It renders nothing unless Plaza is available
+  and `radio` is on. It brings its own `PlazaRoot`; the popover is
+  `max-w-[calc(100vw-2rem)]`, so it fits a 390 px phone.
+- **Standby.** `/:workspaceSlug/plaza/standby` is a static route in the
+  `(layar-penuh)` layout group, outside Space's chrome, rendering `PlazaStandby`.
+  `standby/pair` and `standby/devices` still go through the splat.
+- **Deploy order.** Plaza first (migration `0014_radio_rooms`, `features`
+  claim), then Space. Radio worker env: `RADIO_MAX_LIVE_ROOMS` (default 3),
+  `RADIO_ROOM_IDLE_MINUTES` (default 10).

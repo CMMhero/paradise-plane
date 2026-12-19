@@ -1,0 +1,30 @@
+{
+  "version": "2.27.0",
+  "date": "2026-12-19",
+  "entries": [
+    {
+      "type": "Added",
+      "text": "A radio button in the top bar, next to the bell and search. Open it to see the rooms, join or leave one, and control the music. It keeps playing while you move around Space."
+    },
+    {
+      "type": "Added",
+      "text": "Admins can switch Plaza features on and off in God Mode > Integrations > Paradise Plaza: Arena, Games, SAP Lab, Focus, Notes, Lobby, Radio, Display and Profiles. A feature that is off disappears from the menu and the profile card."
+    },
+    {
+      "type": "Changed",
+      "text": "Plaza has a simpler menu: Home, Arena, Games, Focus, Lobby, Radio, Display and Profile. Related pages now sit together as tabs inside one area."
+    },
+    {
+      "type": "Changed",
+      "text": "The Plaza standby screen opens full screen, without Space's menus around it, so it is ready for a wall display."
+    },
+    {
+      "type": "Changed",
+      "text": "Sign-in screens say less. The profile settings window on a phone now opens as a full-screen list, then the page you picked."
+    },
+    {
+      "type": "Fixed",
+      "text": "Pages no longer jump or hide behind the browser bar on phones, and the top bar no longer overflows on narrow screens."
+    }
+  ]
+}
