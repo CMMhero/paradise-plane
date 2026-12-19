@@ -27,7 +27,7 @@ from plane.authentication.masuk import batas, kunci_sandi, metode, qr, tantangan
 from plane.authentication.masuk.metode import METODE
 from plane.authentication.masuk.pemulihan import sisa as sisa_pemulihan
 from plane.authentication.masuk.perangkat import peramban, sistem
-from plane.authentication.masuk.sesi import baru_terverifikasi, selesaikan_masuk, tujuan
+from plane.authentication.masuk.sesi import boleh_setujui_qr, selesaikan_masuk, tujuan
 from plane.authentication.rate_limit import authentication_throttle_allows
 from plane.authentication.utils.host import base_host
 from plane.bgtasks.metode_masuk_email import beri_tahu
@@ -276,7 +276,7 @@ class QrRincianEndpoint(View):
             {
                 **qr.rincian(permintaan),
                 "passkey_available": _bisa_passkey(request.user),
-                "needs_verification": not baru_terverifikasi(request),
+                "needs_verification": not boleh_setujui_qr(request),
             }
         )
 
@@ -296,12 +296,12 @@ class QrOpsiPasskeyEndpoint(View):
 
 
 class QrSetujuiEndpoint(View):
-    """Pilih angka yang tampil di komputer, dari sesi yang baru membuktikan pemiliknya.
+    """Pilih angka yang tampil di komputer, dari ponsel yang sudah masuk.
 
-    Setiap penyetuju membuktikan dirinya dalam 10 menit terakhir (`baru_terverifikasi`):
-    dengan passkey di permintaan ini, atau lewat konfirmasi ulang di pengaturan
-    (autentikator, kata sandi, kode email). Sesi yang hanya dicuri atau dibiarkan
-    terbuka tidak bisa menyetujui komputer lain.
+    Mencocokkan angka sudah cukup: tidak ada kata sandi atau kode email lagi
+    (`boleh_setujui_qr`). Passkey tetap boleh dikirim sebagai bukti tambahan.
+    Hanya sesi yang sendiri lahir dari QR yang harus konfirmasi ulang dulu,
+    supaya persetujuan tidak bisa dirantai dari komputer ke komputer.
     """
 
     def post(self, request, token):
@@ -325,7 +325,7 @@ class QrSetujuiEndpoint(View):
                 return galat("PASSKEY_FAILED")
             if isi.get("token") != token:
                 return galat("PASSKEY_FAILED")
-        elif not baru_terverifikasi(request):
+        elif not boleh_setujui_qr(request):
             return galat("VERIFICATION_REQUIRED", 403)
         try:
             permintaan, baru = qr.setujui(token, request.user, request, angka)

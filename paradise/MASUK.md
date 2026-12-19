@@ -106,10 +106,11 @@ which one matches, so the response time gives nothing away.
    three numbers. The IP is the one Space's proxy saw, not one the computer
    claimed (see "Client address" below). Pick the number on the computer's
    screen. A wrong pick blocks the request for good, so guessing doesn't work.
-   The phone must also have proved it's you in the last 10 minutes: with a
-   passkey on that phone, or else with the authenticator app, the password, or
-   an email code. Signing in on the phone counts, so a phone that just signed in
-   approves straight away.
+   That is all: a phone that is already signed in approves with the number
+   alone, with no password, authenticator code or email code, however long ago
+   it signed in. Only a phone whose own session came from a QR approval has to
+   confirm it's you first, so approvals can't be chained from one computer to
+   the next.
 4. The computer signs in within two seconds and continues where it was going,
    for example back to the app that sent you.
 
@@ -181,7 +182,7 @@ The fix for staff is to bookmark `https://space.paradiseperkasa.com`.
 ## Changing sign-in methods: "Confirm it's you"
 
 Adding, renaming and removing passkeys, setting up or removing the
-authenticator, creating new recovery codes, and approving a QR sign-in need
+authenticator, and creating new recovery codes need
 proof in the last 10 minutes. Otherwise Space asks to confirm with a passkey, an
 authenticator code, the password, or an email code, whichever the person has
 and God Mode has switched on. Every sign-in counts as fresh proof except a QR
