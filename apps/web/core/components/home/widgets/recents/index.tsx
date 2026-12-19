@@ -39,7 +39,7 @@ type TRecentWidgetProps = THomeWidgetProps & {
 };
 
 export const RecentActivityWidget = observer(function RecentActivityWidget(props: TRecentWidgetProps) {
-  const { presetFilter, showFilterSelect = true, workspaceSlug } = props;
+  const { presetFilter, showFilterSelect = true, workspaceSlug, inTile = false } = props;
   // states
   const [filter, setFilter] = useState<TRecentActivityFilterKeys>(presetFilter ?? filters[0].name);
   const { t } = useTranslation();
@@ -80,7 +80,7 @@ export const RecentActivityWidget = observer(function RecentActivityWidget(props
     }
   };
 
-  if (!isLoading && recents?.length === 0)
+  if (!inTile && !isLoading && recents?.length === 0)
     return (
       <div ref={ref} className="max-h-[500px] overflow-y-scroll">
         <div className="mb-4 flex items-center justify-between">
@@ -92,6 +92,22 @@ export const RecentActivityWidget = observer(function RecentActivityWidget(props
         <div className="flex flex-col items-center justify-center">
           <RecentsEmptyState type={filter} />
         </div>
+      </div>
+    );
+
+  const filterRow = showFilterSelect && (
+    <FiltersDropdown filters={visibleFilters} activeFilter={filter} setActiveFilter={setFilter} />
+  );
+  if (inTile)
+    return (
+      <div ref={ref} className="flex flex-col gap-1">
+        {filterRow && <div className="flex justify-end">{filterRow}</div>}
+        {isLoading && <WidgetLoader widgetKey={WIDGET_KEY} />}
+        {!isLoading && recents?.length === 0 && <RecentsEmptyState type={filter} />}
+        {!isLoading &&
+          recents
+            ?.filter((recent) => recent.entity_data)
+            .map((activity) => <div key={activity.id}>{resolveRecent(activity)}</div>)}
       </div>
     );
 

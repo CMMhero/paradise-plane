@@ -16,9 +16,12 @@ import { useUserProfile, useUser } from "@/hooks/store/user";
 import { HomePeekOverviewsRoot } from "@/plane-web/components/home";
 import { TourRoot } from "@/plane-web/components/onboarding/tour/root";
 // components
-import { PlazaHomeBoardSection } from "@/components/plaza/plaza-home-board";
+import { PlazaHome } from "@/components/plaza/plaza-home-board";
+import { usePlazaAvailability } from "@/hooks/use-plaza";
+import { useProject } from "@/hooks/store/use-project";
 // local imports
 import { DashboardWidgets } from "./home-dashboard-widgets";
+import { HomeLoader, NoProjectsEmptyState } from "./widgets";
 import { UserGreetingsView } from "./user-greetings";
 
 export const WorkspaceHomeView = observer(function WorkspaceHomeView() {
@@ -26,7 +29,9 @@ export const WorkspaceHomeView = observer(function WorkspaceHomeView() {
   const { workspaceSlug } = useParams();
   const { data: currentUser } = useUser();
   const { data: currentUserProfile, updateTourCompleted } = useUserProfile();
-  const { fetchWidgets } = useHome();
+  const { fetchWidgets, loading } = useHome();
+  const { loader } = useProject();
+  const { availability, features } = usePlazaAvailability();
 
   useSWR(
     workspaceSlug ? `HOME_DASHBOARD_WIDGETS_${workspaceSlug}` : null,
@@ -46,6 +51,12 @@ export const WorkspaceHomeView = observer(function WorkspaceHomeView() {
     }
   };
 
+  const slug = workspaceSlug?.toString() ?? "";
+  // Satu beranda: papan bento Plaza berisi widget Space dan Plaza. Tanpa Plaza
+  // (belum diatur, tak ada akses, atau servernya mati) daftar widget lama tampil.
+  const ready = !loading && loader === "loaded" && availability !== undefined;
+  const board = ready && availability === "available";
+
   // TODO: refactor loader implementation
   return (
     <>
@@ -57,10 +68,21 @@ export const WorkspaceHomeView = observer(function WorkspaceHomeView() {
       <>
         <HomePeekOverviewsRoot />
         <ContentWrapper className="mx-auto scrollbar-hide gap-6 bg-surface-1 px-page-x">
-          <div className="mx-auto w-full max-w-[800px]">
+          <div className={board || !ready ? "mx-auto w-full max-w-5xl pb-6" : "mx-auto w-full max-w-[800px]"}>
             {currentUser && <UserGreetingsView user={currentUser} />}
-            <DashboardWidgets />
-            <PlazaHomeBoardSection />
+            {!ready && <HomeLoader />}
+            {ready && !board && <DashboardWidgets />}
+            {board && (
+              <>
+                <NoProjectsEmptyState />
+                <PlazaHome
+                  workspaceSlug={slug}
+                  features={features}
+                  fallback={<DashboardWidgets />}
+                  loading={<HomeLoader />}
+                />
+              </>
+            )}
           </div>
         </ContentWrapper>
       </>

@@ -33,7 +33,20 @@ const chatService = new ChatService();
 /** Berapa pengumuman terbaru yang tampil di Home. */
 const JUMLAH_TAMPIL = 3;
 
-export const AnnouncementsWidget = observer(function AnnouncementsWidget({ workspaceSlug }: THomeWidgetProps) {
+/** View all: the widget's header action, also drawn in a home board tile's header. */
+export function AnnouncementsViewAll({ workspaceSlug }: { workspaceSlug: string }) {
+  const { t } = useTranslation();
+  return (
+    <Link to={`/${workspaceSlug}/pengumuman`} className="text-12 text-tertiary hover:text-secondary">
+      {t("attention_ui.view_all")}
+    </Link>
+  );
+}
+
+export const AnnouncementsWidget = observer(function AnnouncementsWidget({
+  workspaceSlug,
+  inTile = false,
+}: THomeWidgetProps) {
   const { t } = useTranslation();
   const {
     workspace: { getWorkspaceMemberDetails },
@@ -68,14 +81,18 @@ export const AnnouncementsWidget = observer(function AnnouncementsWidget({ works
 
   return (
     <section aria-labelledby="home-pengumuman-title" className="flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-3">
-        <h2 id="home-pengumuman-title" className="text-14 font-semibold text-primary">
+      {inTile ? (
+        <h2 id="home-pengumuman-title" className="sr-only">
           {t("pengumuman_ui.title")}
         </h2>
-        <Link to={`/${workspaceSlug}/pengumuman`} className="text-12 text-tertiary hover:text-secondary">
-          {t("attention_ui.view_all")}
-        </Link>
-      </div>
+      ) : (
+        <div className="flex items-center justify-between gap-3">
+          <h2 id="home-pengumuman-title" className="text-14 font-semibold text-primary">
+            {t("pengumuman_ui.title")}
+          </h2>
+          <AnnouncementsViewAll workspaceSlug={workspaceSlug} />
+        </div>
+      )}
       {galat ? (
         <div
           role="alert"

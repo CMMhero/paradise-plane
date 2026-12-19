@@ -20,6 +20,11 @@ export type THomeWidgetKeys =
 
 export type THomeWidgetProps = {
   workspaceSlug: string;
+  /**
+   * Drawn inside a home board tile: the tile draws the title (and the actions it is given), so the
+   * widget leaves out its own title and outer spacing.
+   */
+  inTile?: boolean;
 };
 
 export type TPageEntityData = {
