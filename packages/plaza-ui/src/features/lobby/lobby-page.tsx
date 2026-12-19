@@ -4,6 +4,7 @@ import {
   LayoutGrid,
   Maximize2,
   MessageCircle,
+  MessageSquare,
   Minimize2,
   Shirt,
   Smile,
@@ -21,6 +22,7 @@ import {
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
 import { useMe } from "../../hooks/use-me";
+import { unreadOf, useHostChat } from "../../host-chat";
 import { cn } from "../../lib/utils";
 import { clockText } from "../common/time";
 import { useNow } from "../common/use-now";
@@ -28,6 +30,10 @@ import { useFocus, useStartFocus } from "../focus/use-focus";
 import { appForPath, LobbyAppPanel, lobbyApp, useLobbyApps, type LobbyAppId } from "./apps";
 import { AvatarCustomiser } from "./avatar-customiser";
 import { ChatBox } from "./chat-box";
+import { MessageToast, useMessageToast } from "./dm/dm-toast";
+import { messagesFromUrl } from "./dm/inbox";
+import { MessagesPanel } from "./dm/messages-panel";
+import { PersonCard } from "./dm/person-card";
 import { Joystick } from "./joystick";
 import { createControls, LobbyCanvas, sitOrStand, type Spot } from "./lobby-canvas";
 import { EMOTE_LABEL, LobbyHud } from "./lobby-hud";
@@ -61,6 +67,7 @@ export type Panel =
   | { kind: "people" }
   | { kind: "rooms" }
   | { kind: "look" }
+  | { kind: "messages"; with: string | null }
   | { kind: "app"; app: LobbyAppId; path?: string };
 
 const PANEL_TITLE: Record<Exclude<Panel["kind"], "app">, string> = {
@@ -68,6 +75,7 @@ const PANEL_TITLE: Record<Exclude<Panel["kind"], "app">, string> = {
   people: "People",
   rooms: "Rooms",
   look: "Look and settings",
+  messages: "Messages",
 };
 
 const samePanel = (a: Panel | null, b: Panel) =>
@@ -157,7 +165,9 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
   const layout = useStageLayout(stageRef);
   const fullscreen = useFullscreen(view.you);
   const [controls] = useState(createControls);
-  const [panel, setPanel] = useState<Panel | null>(() => (initialApp ? { kind: "app", app: initialApp } : null));
+  const [panel, setPanel] = useState<Panel | null>(() =>
+    initialApp ? { kind: "app", app: initialApp } : messagesFromUrl() ? { kind: "messages", with: null } : null,
+  );
   const [docked, setDocked] = useState(false);
   const [tray, setTray] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -169,6 +179,16 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
   const focus = useFocus();
   const startFocus = useStartFocus();
   const apps = useLobbyApps();
+  const chat = useHostChat();
+  const openWith = panel?.kind === "messages" ? panel.with : null;
+  const messageToast = useMessageToast(chat, openWith);
+  const messagePerson = chat
+    ? (sub: string) => {
+        setInteractWith(null);
+        messageToast.dismiss();
+        setPanel({ kind: "messages", with: sub });
+      }
+    : undefined;
 
   // Wide screens open with the chat docked beside the room.
   useEffect(() => {
@@ -254,6 +274,7 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
               division={division}
               canModerate={isAdmin}
               onGo={pickRoom}
+              onMessagePerson={messagePerson}
             />
             {isAdmin && <ModerationPanel />}
           </div>
@@ -266,6 +287,17 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
             <AvatarCustomiser avatar={view.me.avatar} initials={initialsOf(name)} photoUrl={view.me.photo_url} />
             <SettingsSwitch view={view} />
           </div>
+        ) : null;
+      case "messages":
+        return chat ? (
+          <MessagesPanel
+            chat={chat}
+            online={onlineList}
+            you={view.you}
+            openWith={current.with}
+            onOpen={(sub) => setPanel({ kind: "messages", with: sub })}
+            blocked={muted ? `You're muted in the lobby until ${clockText(new Date(view.mutedUntil!))}.` : null}
+          />
         ) : null;
       case "app":
         return null;
@@ -289,7 +321,16 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
             <X aria-hidden />
           </Button>
         </div>
-        <div className={cn("min-h-0 flex-1 p-4", panel.kind === "chat" ? "flex flex-col" : "overflow-y-auto")}>
+        <div
+          className={cn(
+            "min-h-0 flex-1",
+            panel.kind === "messages"
+              ? "flex flex-col"
+              : panel.kind === "chat"
+                ? "flex flex-col p-4"
+                : "overflow-y-auto p-4",
+          )}
+        >
           {panelBody(panel)}
         </div>
       </div>
@@ -341,7 +382,7 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
                 : null
             }
             todayBlocks={focus.data?.today.blocks ?? null}
-            interactWith={interactWith}
+            interactWith={null}
             onCloseInteract={() => setInteractWith(null)}
             onInteract={(action) => {
               if (interactWith) publish({ kind: "interact", to: interactWith.sub, action });
@@ -350,6 +391,29 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
             onSitOrStand={() => sitOrStand(session.state.current, controls, () => publish({ kind: "stand" }))}
             onOpenLink={openPath}
           />
+          {interactWith && (
+            <PersonCard
+              sub={interactWith.sub}
+              name={interactWith.name}
+              person={onlineList.find((person) => person.sub === interactWith.sub) ?? null}
+              at={interactWith.at}
+              canInteract={joined && !muted}
+              onInteract={(action) => {
+                publish({ kind: "interact", to: interactWith.sub, action });
+                setInteractWith(null);
+              }}
+              onMessagePerson={messagePerson}
+              onClose={() => setInteractWith(null)}
+            />
+          )}
+          {messageToast.toast && (
+            <MessageToast
+              message={messageToast.toast}
+              online={onlineList.find((person) => person.sub === messageToast.toast?.sub) ?? null}
+              onOpen={() => messagePerson?.(messageToast.toast!.sub)}
+              onDismiss={messageToast.dismiss}
+            />
+          )}
           {view.phase === "full" && (
             <div className="absolute inset-0 grid place-items-center bg-surface-1/90 p-6 text-center" role="status">
               <div className="flex flex-col items-center gap-3">
@@ -368,7 +432,9 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
               aria-label={panelLabel}
               className={cn(
                 "absolute inset-x-0 bottom-0 z-10 flex flex-col rounded-t-2xl border-t bg-surface-1 shadow-overlay-200",
-                panel?.kind === "app" || panel?.kind === "look" ? "top-4" : "max-h-[75%] min-h-[50%]",
+                panel?.kind === "app" || panel?.kind === "look" || panel?.kind === "messages"
+                  ? "top-4"
+                  : "max-h-[75%] min-h-[50%]",
               )}
             >
               <span aria-hidden className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-layer-2" />
@@ -413,6 +479,16 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
             aria-haspopup="dialog"
             onClick={() => toggle({ kind: "chat" })}
           />
+          {chat && (
+            <BarButton
+              label="Messages"
+              icon={MessageSquare}
+              active={panel?.kind === "messages"}
+              badge={unreadOf(chat)}
+              aria-haspopup="dialog"
+              onClick={() => toggle({ kind: "messages", with: null })}
+            />
+          )}
           <BarButton label="Emote" icon={Smile} active={tray} disabled={disabled} onClick={() => setTray(!tray)} />
           <span className="mx-1 h-6 w-px bg-border-subtle" aria-hidden />
           <BarButton

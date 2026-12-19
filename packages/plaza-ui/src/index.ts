@@ -7,3 +7,4 @@ export { PlazaHomeBoard, type PlazaHomeBoardProps } from "./plaza-home-board";
 export { mountPlazaScreensaver } from "./screensaver/mount";
 export { LobbyPresence, type LobbyPresenceProps } from "./lobby-presence";
 export type { HostWidget, HostWidgets } from "./host-widgets";
+export type { HostChat, HostConversation, HostDirectMessage, HostThreadOptions } from "./host-chat";
