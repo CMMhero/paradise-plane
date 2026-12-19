@@ -43,6 +43,7 @@ JENIS_LABEL: dict[str, str] = {
     "app_access": "App access",
     "sign_in_method": "Sign-in method",
     "sign_in_approval": "QR sign-in",
+    "kata_pipa_answers": "Plaza game answers",
 }
 
 LABEL_CADANGAN = "System setting"

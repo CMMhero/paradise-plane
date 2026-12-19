@@ -48,7 +48,11 @@ export type TInstancePlazaConfigurationKeys =
   | "PLAZA_KEY_ID"
   | "PLAZA_SECRET"
   | "PLAZA_BASE_URL"
+  | "PLAZA_INTERNAL_URL"
   | TInstancePlazaFeatureConfigurationKeys;
+
+/** `GET`/`PUT /api/instances/plaza/kata-pipa-answers/`. `custom` is false while Plaza uses its built-in list. */
+export type TKataPipaAnswers = { words: string[]; custom: boolean };
 
 /** Plaza features an admin can turn off ("1" on, "0" off). Home is always on. Mirrors `KUNCI_FITUR` in plane/plaza/fitur.py. */
 export type TPlazaFeature = "arena" | "games" | "sap-lab" | "focus" | "lobby" | "radio" | "display" | "profiles";

@@ -275,6 +275,34 @@ Try it from a signed-in browser tab's console:
 await (await fetch("/api/plaza/token/", { credentials: "include" })).json();
 ```
 
+## Kata Pipa answers in God Mode
+
+Kata Pipa's answer list is a spoiler, so Plaza has no screen for it. God Mode >
+Integrations > Paradise Plaza has a "Kata Pipa answers" card, closed until an
+admin opens it, shown only while Plaza is on. The browser calls Space, never
+Plaza, and needs no Plaza admin role:
+
+| Endpoint                                      | Who                  | Does                                                                                                                                                                   |
+| --------------------------------------------- | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/instances/plaza/kata-pipa-answers/` | Instance admins only | `{words, custom}` from Plaza. `custom` is false while Plaza uses its built-in list.                                                                                    |
+| `PUT /api/instances/plaza/kata-pipa-answers/` | Instance admins only | `{words}`, 30 to 5000 different five-letter words. Checked in Space first, then saved in Plaza. Audit log entry "Kata Pipa answers" with counts only, never the words. |
+
+Anonymous gets 401, any other account 403, and both 404 while Plaza is off.
+For each call Space mints a Contract 4 token with the same key and issuer as
+`/api/plaza/token/`, for the acting admin, with `role: "admin"`, the enabled
+features and a 60 second life, and calls `<PLAZA_INTERNAL_URL>/api/games/kata-pipa/answers`
+with `Authorization: Bearer`, a 5 second timeout and no redirects. Only the
+word list and the `custom` flag come back to the browser.
+
+`PLAZA_INTERNAL_URL` (God Mode > Integrations > Paradise Plaza > Internal
+address, default `http://plaza:3000/plaza`) is how the api container reaches
+Plaza. It is not `PLAZA_BASE_URL`: inside Space's containers the public host
+resolves to the server's own address, so the call goes over the compose
+network to the `plaza` alias from step 4, keeping the `/plaza` base path. When
+Plaza is down or the address is wrong, the card says so and names the address.
+Plaza answers 403 `inactive` for an admin its directory marks inactive, and
+404 while Games is turned off in Features.
+
 ## Getting the Plaza UI into Space
 
 The Plaza repo builds the UI as `packages/plaza-ui`, which imports the shared
@@ -725,9 +753,11 @@ holidays, so Plaza keeps its own list.
 - `apps/web/core/lib/plaza-token.ts`, `apps/web/core/hooks/use-plaza.ts`:
   the token cache and the availability check.
 - `apps/web/core/components/workspace/sidebar/plaza-menu.tsx`: the sidebar group.
-- `apps/admin/app/(all)/(dashboard)/plaza/`: the God Mode card.
+- `apps/admin/app/(all)/(dashboard)/plaza/`: the God Mode card and the Kata
+  Pipa answers card.
+- `apps/api/plane/license/api/views/kata_pipa.py`: the Kata Pipa answers proxy.
 - Settings keys: `PLAZA_ENABLED`, `PLAZA_KEY_ID`, `PLAZA_SECRET` (encrypted),
-  `PLAZA_BASE_URL`. The env variables of the same names only seed them the
+  `PLAZA_BASE_URL`, `PLAZA_INTERNAL_URL` (no env seed). The env variables of the same names only seed them the
   first time `configure_instance` runs.
 
 ## Plaza copy history

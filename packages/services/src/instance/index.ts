@@ -17,3 +17,4 @@ export * from "./email-preview.service";
 export * from "./settings.service";
 export * from "./rules.service";
 export * from "./apps.service";
+export * from "./kata-pipa.service";

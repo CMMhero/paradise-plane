@@ -1,13 +1,9 @@
 import type { GameCard, GameId } from "@plaza/contracts";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Flame } from "lucide-react";
-import { useState } from "react";
 import { Link } from "react-router";
 import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
 import { useGames } from "../../hooks/use-games";
-import { useMe } from "../../hooks/use-me";
-import { fetchAnswers, saveAnswers } from "../../lib/games-api";
 import { usePlazaLocation } from "../../plaza-context";
 
 const ABOUT: Record<GameId, { title: string; emoji: string; blurb: string; path: string }> = {
@@ -71,63 +67,8 @@ function GameTile({ card }: { card: GameCard }) {
   );
 }
 
-/** Admins edit Kata Pipa's answers here. The list is a spoiler, so it stays closed until asked for. */
-function AnswersEditor() {
-  const client = useQueryClient();
-  const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState<string | null>(null);
-  const answers = useQuery({ queryKey: ["kata-pipa-answers"], queryFn: fetchAnswers, enabled: open });
-  const save = useMutation({
-    mutationFn: (words: string[]) => saveAnswers(words),
-    onSuccess: (data) => {
-      client.setQueryData(["kata-pipa-answers"], data);
-      setDraft(null);
-    },
-  });
-  const text = draft ?? answers.data?.words.join(" ") ?? "";
-  const words = text.split(/[\s,]+/).filter(Boolean);
-
-  return (
-    <details
-      className="rounded-xl bg-layer-1 p-4 sm:p-5"
-      onToggle={(event) => setOpen((event.target as HTMLDetailsElement).open)}
-    >
-      <summary className="cursor-pointer py-2.5 text-14 font-semibold sm:py-1">
-        Kata Pipa answers (admin, spoilers)
-      </summary>
-      <div className="mt-4 flex flex-col gap-3">
-        <p className="text-12 text-secondary">
-          Five-letter words, at least 30. Applies from tomorrow.
-          {answers.data && !answers.data.custom && " Using the built-in list."}
-        </p>
-        <label className="sr-only" htmlFor="kata-pipa-answers">
-          Answer words
-        </label>
-        <textarea
-          id="kata-pipa-answers"
-          value={text}
-          onChange={(event) => setDraft(event.target.value)}
-          rows={6}
-          spellCheck={false}
-          className="w-full rounded-lg border bg-surface-1 p-3 font-mono text-14 uppercase outline-none max-sm:text-16 focus-visible:ring-3 focus-visible:ring-accent-strong/50"
-        />
-        <div className="flex flex-wrap items-center gap-3">
-          <Button onClick={() => save.mutate(words)} disabled={save.isPending || draft === null}>
-            Save {words.length} words
-          </Button>
-          <span className="text-13 text-secondary" role="status">
-            {save.isError ? "Not saved. Needs 30+ five-letter words." : ""}
-            {save.isSuccess && draft === null ? "Saved." : ""}
-          </span>
-        </div>
-      </div>
-    </details>
-  );
-}
-
 export function GamesPage() {
   const games = useGames();
-  const me = useMe();
 
   return (
     <section className="flex flex-col gap-4">
@@ -145,7 +86,6 @@ export function GamesPage() {
           ))}
         </ul>
       )}
-      {me.data?.role === "admin" && <AnswersEditor />}
     </section>
   );
 }

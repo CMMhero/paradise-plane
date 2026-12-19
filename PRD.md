@@ -100,6 +100,9 @@ places they hold.
   set in God Mode > Integrations > Paradise Plaza; while it is off, the routes
   answer 404. Work logs from Plaza go through the Log time validation and are
   idempotent on person, item and start time.
+- Kata Pipa's answer list is edited only in God Mode > Integrations > Paradise
+  Plaza. Space's API calls Plaza server-side with a 60 second admin token for
+  the acting instance admin; the Plaza app has no screen for the spoilers.
 - Plaza lives inside Space, not on its own domain. The proxy routes `/plaza/*`
   and `/@<handle>` to the Plaza server named in `PLAZA_UPSTREAM`, path
   unchanged, and answers 404 on both while the variable is empty. The Plaza UI
