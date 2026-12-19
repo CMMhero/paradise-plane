@@ -755,6 +755,6 @@ holidays, so Plaza keeps its own list.
 - **Standby.** `/:workspaceSlug/plaza/standby` is a static route in the
   `(layar-penuh)` layout group, outside Space's chrome, rendering `PlazaStandby`.
   `standby/pair` and `standby/devices` still go through the splat.
-- **Deploy order.** Plaza first (migration `0014_radio_rooms`, `features`
+- **Deploy order.** Plaza first (migrations `0014_radio_rooms` and `0015_board_layout`, `features`
   claim), then Space. Radio worker env: `RADIO_MAX_LIVE_ROOMS` (default 3),
   `RADIO_ROOM_IDLE_MINUTES` (default 10).

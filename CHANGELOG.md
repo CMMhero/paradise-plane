@@ -17,7 +17,7 @@ Guide: `paradise/PLAZA.md`.
   areas to eight) plus a token change: the Plaza token now carries a `features`
   claim. No Space migration. Old accounts keep working. Operator steps:
   - Deploy Plaza first. Its server must be on the build that has migration
-    `0014_radio_rooms` and signs/reads the `features` claim before Space
+    `0014_radio_rooms` and `0015_board_layout` and signs/reads the `features` claim before Space
     starts sending it. Space on its own is safe against an old Plaza (it
     ignores unknown claims), but the God Mode switches only take effect once
     Plaza reads the claim.
