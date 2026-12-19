@@ -8,6 +8,7 @@ import { FocusChip } from "./features/focus";
 import { LobbyPage } from "./features/lobby";
 import { NotificationBell } from "./features/notifications";
 import { RadioChip } from "./features/radio";
+import { HostChatProvider, type HostChat } from "./host-chat";
 import { HostWidgetsProvider, type HostWidgets } from "./host-widgets";
 import { cn } from "./lib/utils";
 import { RealtimeProvider } from "./lib/realtime-context";
@@ -46,6 +47,11 @@ export type PlazaAppProps = {
    * Stickies as a tab, and Pin to Home can pin them.
    */
   hostWidgets?: HostWidgets;
+  /**
+   * The host's direct messages, for the lobby's Messages panel. Leave it out while the host's
+   * chat is off: the lobby then offers no way to message anyone.
+   */
+  hostChat?: HostChat;
 };
 
 /**
@@ -130,6 +136,7 @@ export function PlazaApp({
   theme,
   features,
   hostWidgets = {},
+  hostChat,
 }: PlazaAppProps) {
   const mount = trimTrailingSlashes(basePath);
   return (
@@ -140,9 +147,11 @@ export function PlazaApp({
       features={features}
     >
       <HostWidgetsProvider value={hostWidgets}>
-        <div className="plaza-app text-primary" data-theme={theme}>
-          <PlazaRoutes />
-        </div>
+        <HostChatProvider value={hostChat ?? null}>
+          <div className="plaza-app text-primary" data-theme={theme}>
+            <PlazaRoutes />
+          </div>
+        </HostChatProvider>
       </HostWidgetsProvider>
     </PlazaRoot>
   );

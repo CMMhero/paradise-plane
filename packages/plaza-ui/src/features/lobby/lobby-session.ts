@@ -12,6 +12,7 @@ import {
   type LobbySettings,
 } from "@plaza/contracts";
 import type { ChannelMessage, RealtimeClient, RealtimeStatus } from "../../lib/realtime";
+import { outbox, predict, seal, unsend, waitingMs, type Intent } from "./motion";
 import {
   applyEvent,
   createLobbyState,
@@ -29,12 +30,21 @@ import {
  */
 
 export const CHAT_KEEP = 50;
+/** What you pressed goes to the server this often. Prediction makes the rate invisible to you. */
+export const INPUT_EVERY_MS = 100;
+/** Input unanswered this long (or a dropped socket) shows "Connection weak". */
+const WEAK_AFTER_MS = 900;
+/** A door request with no answer this long is given up. */
+const DOOR_TIMEOUT_MS = 5_000;
 const FLUSH_MS = 120;
 const ROOM_KEY = "plaza-lobby-room";
 const PENDING = Symbol("pending");
 const ME_RETRY_MS = 60_000;
 
 export type ChatNotice = "rate_limited" | "read_only" | null;
+
+/** How the connection feels: `weak` while the server is slow to answer, `offline` while the socket is down. */
+export type LinkQuality = "good" | "weak" | "offline";
 
 /** Where the person stands with the room. */
 export type SessionPhase =
@@ -61,10 +71,16 @@ export type SessionView = {
   directory: LobbyDirectoryEvent | null;
   kickedUntil: string | null;
   notice: ChatNotice;
+  link: LinkQuality;
+  /** Walking through a door: the page fades the room out until the next one's snapshot. */
+  travelling: boolean;
 };
 
 /** One-off things the page shows as a toast. */
-export type SessionEvent = { kind: "seat_taken" } | { kind: "interaction"; interaction: Interaction };
+export type SessionEvent =
+  | { kind: "seat_taken" }
+  | { kind: "interaction"; interaction: Interaction }
+  | { kind: "door_refused"; room: LobbyRoomId; reason: "full" | "far" | "timeout" };
 
 export type Holder = "page" | "presence";
 
@@ -115,6 +131,7 @@ export function nextRoom(
   counts: Partial<Record<LobbyRoomId, number>>,
 ): LobbyRoomId | null {
   const open = LOBBY_ROOM_IDS.filter((id) => !tried.has(id));
+  if (open.includes("hallway") && (counts.hallway ?? 0) < roomById("hallway").capacity) return "hallway";
   open.sort((a, b) => (counts[a] ?? 0) / roomById(a).capacity - (counts[b] ?? 0) / roomById(b).capacity);
   return open[0] ?? null;
 }
@@ -145,6 +162,11 @@ export function createLobbySession(deps: SessionDeps) {
   let kickedUntil: string | null = null;
   let notice: ChatNotice = null;
   let triedFull = new Set<LobbyRoomId>();
+  let link: LinkQuality = "good";
+  let lastInputAt = 0;
+  /** A door asked for and not answered yet. */
+  let doorAsk: { door: string; timer: unknown } | null = null;
+  let travelling = false;
 
   let hold: RealtimeHold | null = null;
   let offRoom: (() => void) | null = null;
@@ -174,6 +196,8 @@ export function createLobbySession(deps: SessionDeps) {
       directory,
       kickedUntil,
       notice,
+      link,
+      travelling,
     };
   }
 
@@ -202,10 +226,16 @@ export function createLobbySession(deps: SessionDeps) {
       case "event": {
         const parsed = LobbyServerEvent.safeParse(message.data);
         if (!parsed.success) return;
-        const change = applyEvent(state.current, parsed.data, now());
-        if (parsed.data.kind === "snapshot") {
+        const event = parsed.data;
+        if (event.kind === "door") return onDoor(event);
+        const change = applyEvent(state.current, event, now());
+        if (event.kind === "snapshot") {
           phase = "in";
           triedFull = new Set();
+          travelling = false;
+          // Inputs walked offline or never confirmed go again, so you carry on from where you are.
+          sendInputs(true);
+          changed(true);
         }
         if (change === "roster" || change === "muted") return changed();
         if (typeof change !== "object") return;
@@ -233,6 +263,41 @@ export function createLobbySession(deps: SessionDeps) {
         }
         return;
     }
+  }
+
+  function onDoor(event: Extract<LobbyServerEvent, { kind: "door" }>) {
+    if (!doorAsk || doorAsk.door !== event.door) return;
+    cancel(doorAsk.timer);
+    doorAsk = null;
+    if (event.open) return switchTo(event.room);
+    travelling = false;
+    changed(true);
+    emit({ kind: "door_refused", room: event.room, reason: event.reason ?? "full" });
+  }
+
+  /** Seals what was gathered and sends what the server has not confirmed. `force` sends now, not on the beat. */
+  function sendInputs(force = false) {
+    const self = state.current.self;
+    const at = now();
+    if (!self || (!force && at - lastInputAt < INPUT_EVERY_MS)) return;
+    lastInputAt = at;
+    seal(self);
+    if (!hold || phase !== "in") return;
+    const inputs = outbox(self, at);
+    if (inputs.length > 0 && !hold.client.publish(roomChannel(room), { kind: "input", inputs })) unsend(self, inputs);
+  }
+
+  function updateLink() {
+    const self = state.current.self;
+    const next: LinkQuality =
+      status !== "open" && phase === "in"
+        ? "offline"
+        : self && waitingMs(self, now()) > WEAK_AFTER_MS
+          ? "weak"
+          : "good";
+    if (next === link) return;
+    link = next;
+    changed(true);
   }
 
   function onDirectoryMessage(message: ChannelMessage) {
@@ -288,7 +353,9 @@ export function createLobbySession(deps: SessionDeps) {
 
   function subscribeRoom() {
     if (!hold) return;
-    state.current = createLobbyState(roomById(room));
+    // Same room again (a reconnect): keep your prediction, so you resume where you are.
+    const self = state.current.self?.room.id === room ? state.current.self : null;
+    state.current = createLobbyState(roomById(room), self);
     phase = "joining";
     offRoom = hold.client.subscribe(roomChannel(room), onRoomMessage);
   }
@@ -299,6 +366,8 @@ export function createLobbySession(deps: SessionDeps) {
     status = hold.status();
     offStatus = hold.onStatus((next) => {
       status = next;
+      // A new socket subscribes again by itself; the snapshot then carries on from your prediction.
+      updateLink();
       changed();
     });
     offDirectory = hold.client.subscribe(LOBBY_CHANNEL, onDirectoryMessage);
@@ -424,6 +493,35 @@ export function createLobbySession(deps: SessionDeps) {
     publish(data: unknown) {
       return hold?.client.publish(roomChannel(room), data) ?? false;
     },
+    /**
+     * One frame of your own walking: predicted at once, sent on the beat. Your character keeps
+     * walking while the connection is down; the walk is sent when it comes back.
+     */
+    walk(intent: Intent, dtMs: number) {
+      const self = state.current.self;
+      if (!self || travelling) return;
+      predict(self, intent, dtMs);
+      sendInputs();
+      updateLink();
+    },
+    /** Go through a door of this room: asks the server, which answers with the room behind it. */
+    enterDoor(door: string) {
+      if (doorAsk || travelling || phase !== "in") return;
+      sendInputs(true);
+      if (!hold?.client.publish(roomChannel(room), { kind: "door", door })) return;
+      travelling = true;
+      changed(true);
+      doorAsk = {
+        door,
+        timer: schedule(() => {
+          if (!doorAsk || doorAsk.door !== door) return;
+          doorAsk = null;
+          travelling = false;
+          changed(true);
+          emit({ kind: "door_refused", room, reason: "timeout" });
+        }, DOOR_TIMEOUT_MS),
+      };
+    },
     pickRoom(next: LobbyRoomId) {
       roomChosen = true;
       triedFull = new Set();
@@ -482,8 +580,8 @@ function safeStorage(): Storage | null {
 function storedRoom(storage: Pick<Storage, "getItem"> | null): LobbyRoomId {
   try {
     const parsed = LobbyRoomId.safeParse(storage?.getItem(ROOM_KEY));
-    return parsed.success ? parsed.data : "lounge";
+    return parsed.success ? parsed.data : "hallway";
   } catch {
-    return "lounge";
+    return "hallway";
   }
 }

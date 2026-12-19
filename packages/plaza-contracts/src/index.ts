@@ -18,6 +18,7 @@ export * from "./widgets.ts";
 export * from "./appearance.ts";
 export * from "./standby.ts";
 export * from "./lobby.ts";
+export * from "./lobby-motion.ts";
 export * from "./realtime.ts";
 export * from "./radio.ts";
 export * from "./paths.ts";

@@ -11,6 +11,7 @@ import { useParams } from "next/navigation";
 // hooks
 import { plazaTokens, usePlazaAvailability } from "@/hooks/use-plaza";
 import { isPlazaFeatureOn } from "@/lib/plaza-features";
+import { usePlazaHostChat } from "./host-chat";
 
 // Dimuat malas: Plaza tidak masuk bundel utama Space.
 const LobbyPresence = lazy(() => import("@plaza/ui").then((m) => ({ default: m.LobbyPresence })));
@@ -27,6 +28,8 @@ export const PlazaLobbyNavButton = observer(function PlazaLobbyNavButton() {
   const { workspaceSlug } = useParams();
   const { availability, features } = usePlazaAvailability();
   const slug = workspaceSlug?.toString();
+  // DM yang belum dibaca ikut di angka tombol ini (hitungan Obrolan sendiri).
+  const hostChat = usePlazaHostChat(slug ?? "");
 
   if (!slug || availability !== "available" || !isPlazaFeatureOn(features, "lobby")) return null;
 
@@ -37,6 +40,7 @@ export const PlazaLobbyNavButton = observer(function PlazaLobbyNavButton() {
         workspaceSlug={slug}
         getToken={plazaTokens.getToken}
         features={features}
+        hostChat={hostChat}
       />
     </Suspense>
   );

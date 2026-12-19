@@ -1,22 +1,23 @@
-import { INTERACTION_GLYPH, LobbyEmote, pomodoroAt, type LobbyInteraction, type LobbyRoomDef } from "@plaza/contracts";
-import { X } from "lucide-react";
+import {
+  INTERACTION_GLYPH,
+  pomodoroAt,
+  roomById,
+  type LobbyInteraction,
+  type LobbyRoomDef,
+  type RoomDoor,
+} from "@plaza/contracts";
+import { Wifi, WifiOff, X } from "lucide-react";
 import { Button } from "../../components/ui/button";
+import { cn } from "../../lib/utils";
 import { mmss } from "../common/time";
 import { useNow } from "../common/use-now";
+import { useLobbyMessaging } from "./lobby-messaging";
+import type { LinkQuality } from "./lobby-session";
 
-export const EMOTE_LABEL: Record<LobbyEmote, string> = {
-  wave: "Wave",
-  clap: "Clap",
-  coffee: "Coffee",
-  fire: "Fire",
-  heart: "Heart",
-  laugh: "Laugh",
-};
 const INTERACTION_LABEL: Record<LobbyInteraction, string> = { wave: "Wave", "high-five": "High-five", pat: "Pat" };
 
 /** Glassy chips over the room, readable on any floor colour. */
-const chip =
-  "rounded-full bg-surface-1/85 px-3 py-1.5 text-12 font-medium text-primary shadow-overlay-100 backdrop-blur-xs";
+const chip = "rounded-full bg-surface-1/90 px-3 py-1.5 text-12 font-medium text-primary shadow-overlay-100";
 
 /** The shared pomodoro of the library, as a chip. */
 function RoomClock() {
@@ -42,7 +43,16 @@ export type HudProps = {
   muted: boolean;
   seated: boolean;
   nearSeat: boolean;
+  /** The door you stand at, offered as "Enter". */
+  door: RoomDoor | null;
   area: string | null;
+  link: LinkQuality;
+  /** Show shortcut keys (a keyboard is at hand). */
+  hints: boolean;
+  /** Space kept free at the bottom for the action bar (a CSS length). */
+  bottom: string;
+  /** The joystick sits bottom left: keep the buttons clear of it. */
+  clearJoystick: boolean;
   /** A line about what just happened, such as someone high-fiving you. */
   toast: string | null;
   /** Shown when you sit at a desk with no timer of your own running. */
@@ -62,6 +72,8 @@ export function LobbyHud(props: HudProps) {
   const { room, area: areaId, interactWith } = props;
   const area = room.areas.find((candidate) => candidate.id === areaId) ?? null;
   const disabled = !props.online || props.muted;
+  const { onMessagePerson } = useLobbyMessaging();
+  const doorTo = props.door ? roomById(props.door.to) : null;
 
   return (
     <>
@@ -70,6 +82,16 @@ export function LobbyHud(props: HudProps) {
           {room.emoji} {room.name} · {props.count}/{room.capacity}
         </span>
         <div className="flex items-center gap-2">
+          {props.link !== "good" && (
+            <span role="status" className={cn(chip, "flex items-center gap-1.5 text-danger-primary")}>
+              {props.link === "offline" ? (
+                <WifiOff className="size-3.5" aria-hidden />
+              ) : (
+                <Wifi className="size-3.5" aria-hidden />
+              )}
+              {props.link === "offline" ? "Reconnecting…" : "Connection weak"}
+            </span>
+          )}
           {props.todayBlocks !== null && props.todayBlocks > 0 && (
             <span className={chip} title="Focus blocks finished today">
               🍅 × {props.todayBlocks}
@@ -79,7 +101,10 @@ export function LobbyHud(props: HudProps) {
         </div>
       </div>
 
-      <div className="pointer-events-none absolute inset-x-3 bottom-3 flex flex-col items-center gap-2">
+      <div
+        className="pointer-events-none absolute right-3 z-10 flex flex-col items-center gap-2"
+        style={{ bottom: props.bottom, left: props.clearJoystick ? "8rem" : "0.75rem" }}
+      >
         {props.toast && (
           <p role="status" className={chip}>
             {props.toast}
@@ -89,7 +114,7 @@ export function LobbyHud(props: HudProps) {
           {area?.link && (
             <Button
               variant="secondary"
-              className="pointer-events-auto h-10 rounded-full px-4 shadow-overlay-100"
+              className="pointer-events-auto h-11 max-sm:h-11 rounded-full px-4 shadow-overlay-100"
               onClick={() => props.onOpenLink(area.link!.path)}
             >
               {area.emoji} {area.link.label}
@@ -97,21 +122,32 @@ export function LobbyHud(props: HudProps) {
           )}
           {props.focusOffer && (
             <Button
-              className="pointer-events-auto h-10 rounded-full px-4 shadow-overlay-100"
+              className="pointer-events-auto h-11 max-sm:h-11 rounded-full px-4 shadow-overlay-100"
               disabled={props.focusOffer.pending}
               onClick={props.focusOffer.onStart}
             >
               🍅 Start a focus block
             </Button>
           )}
-          {(props.seated || props.nearSeat) && (
+          {doorTo && !props.seated && (
             <Button
-              className="pointer-events-auto h-10 rounded-full px-5 shadow-overlay-100"
+              variant="secondary"
+              className="pointer-events-auto h-11 max-sm:h-11 rounded-full px-4 shadow-overlay-100"
+              disabled={!props.online}
+              onClick={props.onSitOrStand}
+            >
+              {doorTo.emoji} Enter {doorTo.name}
+              {props.hints && <kbd className="ml-1 rounded border border-subtle px-1 text-12 opacity-70">E</kbd>}
+            </Button>
+          )}
+          {!doorTo && (props.seated || props.nearSeat) && (
+            <Button
+              className="pointer-events-auto h-11 max-sm:h-11 rounded-full px-5 shadow-overlay-100"
               disabled={!props.online}
               onClick={props.onSitOrStand}
             >
               {props.seated ? "Stand up" : "Sit"}
-              <kbd className="ml-1 hidden rounded border border-subtle px-1 text-12 opacity-70 sm:inline">E</kbd>
+              {props.hints && <kbd className="ml-1 rounded border border-subtle px-1 text-12 opacity-70">E</kbd>}
             </Button>
           )}
         </div>
@@ -121,7 +157,7 @@ export function LobbyHud(props: HudProps) {
         <div
           role="dialog"
           aria-label={`Say hi to ${interactWith.name}`}
-          className="absolute z-10 flex flex-col gap-2 rounded-xl bg-surface-1 p-2 shadow-overlay-100"
+          className="absolute z-20 flex flex-col gap-2 rounded-xl bg-surface-1 p-2 shadow-overlay-100"
           style={{
             left: `clamp(8px, ${interactWith.at.x - 96}px, calc(100% - 200px))`,
             top: `clamp(8px, ${interactWith.at.y - 120}px, calc(100% - 120px))`,
@@ -150,6 +186,18 @@ export function LobbyHud(props: HudProps) {
               </Button>
             ))}
           </div>
+          {onMessagePerson && (
+            <Button
+              variant="secondary"
+              className="h-11"
+              onClick={() => {
+                onMessagePerson(interactWith.sub);
+                props.onCloseInteract();
+              }}
+            >
+              Message
+            </Button>
+          )}
         </div>
       )}
     </>
