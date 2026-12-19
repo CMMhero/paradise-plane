@@ -88,7 +88,7 @@ export const meta: Route.MetaFunction = () => [
 
 export default function Root() {
   return (
-    <div className="min-h-screen bg-canvas">
+    <div className="min-h-dvh bg-canvas">
       <Outlet />
     </div>
   );
@@ -96,7 +96,7 @@ export default function Root() {
 
 export function HydrateFallback() {
   return (
-    <div className="relative flex h-screen w-full items-center justify-center">
+    <div className="relative flex h-dvh w-full items-center justify-center">
       <LogoSpinner />
     </div>
   );

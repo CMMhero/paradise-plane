@@ -34,7 +34,7 @@ function AdminLayout(_props: Route.ComponentProps) {
 
   if (isUserLoggedIn === undefined) {
     return (
-      <div className="relative flex h-screen w-full items-center justify-center">
+      <div className="relative flex h-dvh w-full items-center justify-center">
         <LogoSpinner />
       </div>
     );
@@ -43,7 +43,7 @@ function AdminLayout(_props: Route.ComponentProps) {
   if (isUserLoggedIn) {
     return (
       <UnsavedChangesProvider>
-        <div className="relative flex h-screen w-screen overflow-hidden">
+        <div className="relative flex h-dvh w-screen overflow-hidden">
           <AdminSidebar />
           <main className="relative flex h-full w-full flex-col overflow-hidden bg-surface-1">
             <AdminHeader />

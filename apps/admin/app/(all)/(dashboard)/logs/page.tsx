@@ -427,7 +427,7 @@ function DetailPerubahan({ entri, baris, t }: { entri: TAuditLogEntry; baris: TB
             <table className="w-full table-fixed text-12">
               <thead className="bg-layer-1 text-tertiary">
                 <tr>
-                  <th className="w-44 px-3 py-1.5 text-left font-medium">{t.col_field}</th>
+                  <th className="w-28 px-3 py-1.5 text-left font-medium sm:w-44">{t.col_field}</th>
                   <th className="px-3 py-1.5 text-left font-medium">{t.col_before}</th>
                   <th className="px-3 py-1.5 text-left font-medium">{t.col_after}</th>
                 </tr>

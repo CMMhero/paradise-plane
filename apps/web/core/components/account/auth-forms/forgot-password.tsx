@@ -84,7 +84,7 @@ export const ForgotPasswordForm = observer(function ForgotPasswordForm() {
 
   return (
     <FormContainer>
-      <AuthFormHeader title={t("auth.forgot_password.title")} description={t("auth.forgot_password.description")} />
+      <AuthFormHeader title={t("auth.forgot_password.title")} />
       <form onSubmit={handleSubmit(handleForgotPassword)} className="space-y-4">
         <div className="space-y-1">
           <label className="text-13 font-medium text-tertiary" htmlFor="email">

@@ -92,7 +92,6 @@
   },
   "login_ui": {
     "panel_label": "アプリのプレビュー",
-    "eyebrow": "社内タスク管理",
     "slide_board_title": "すべての部署を1つのボードで",
     "slide_board_desc": "作業を部門と事業部ごとにまとめます。",
     "slide_dashboard_title": "各事業部の状況がひと目でわかります",
@@ -103,13 +102,10 @@
     "slide_chat_desc": "チャンネルとダイレクトメッセージ。",
     "no_account": "アカウントをお持ちでない場合は、IT 管理者にお問い合わせください。",
     "sign_in_title": "サインイン",
-    "sign_in_subtitle": "Space Paradise Perkasaのアカウントを使用してください。",
     "sign_up_title": "アカウントを作成",
-    "sign_up_subtitle": "Space Paradise Perkasaのアカウントを設定してください。",
     "app_panel_label": "サインイン先のアプリ",
     "app_eyebrow": "Space でサインイン",
     "app_sign_in_title": "{name} にサインイン",
-    "app_sign_in_subtitle": "Space Paradise Perkasa のアカウントを使用してください。サインイン後、そのまま {name} に戻ります。",
     "app_panel_note": "Paradise Perkasa のすべてのアプリに 1 つの Space アカウントで。"
   },
   "navigasi_lampiran_ui": {
@@ -1786,10 +1782,8 @@
   "masuk_ui": {
     "or": "or",
     "passkey_button": "Sign in with a passkey",
-    "passkey_hint": "Use your fingerprint, face, or screen lock. No separate PIN to remember.",
     "passkey_working": "Waiting for your passkey…",
     "qr_button": "Scan a QR code with your phone",
-    "qr_hint": "Approve on a phone that is already signed in to Space.",
     "other_ways": "Other ways:",
     "authenticator_link": "Authenticator app",
     "recovery_link": "Recovery code",
@@ -1800,13 +1794,12 @@
     "code_form": {
       "title_totp": "Enter the code from your authenticator app",
       "title_recovery": "Enter a recovery code",
-      "hint_totp": "Open Google Authenticator, Microsoft Authenticator, or a similar app and type the 6-digit code for Paradise Space.",
-      "hint_recovery": "Each recovery code works once. You got ten when you added your first passkey or authenticator app.",
+      "hint_recovery": "Each code works once.",
       "code_label_totp": "6-digit code",
       "code_label_recovery": "Recovery code",
       "switch_recovery": "Use a recovery code instead",
       "switch_totp": "Use the authenticator app instead",
-      "back": "Back to the other sign-in options",
+      "back": "Back",
       "submit": "Sign in"
     },
     "qr_panel": {

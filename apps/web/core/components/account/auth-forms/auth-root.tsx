@@ -111,10 +111,7 @@ export const AuthRoot = observer(function AuthRoot(props: TAuthRoot) {
   if (noAuthMethodsAvailable) {
     return (
       <AuthContainer>
-        <AuthHeaderBase
-          header="No authentication methods available"
-          subHeader="Please contact your administrator to enable authentication for your instance."
-        />
+        <AuthHeaderBase header="No sign-in method available" subHeader="Ask your administrator." />
       </AuthContainer>
     );
   }

@@ -28,8 +28,8 @@ type TAuthHeader = {
 
 // i18n keys per mode; the heading is the same on every step.
 const TITLE_KEYS = {
-  [EAuthModes.SIGN_IN]: { header: "login_ui.sign_in_title", subHeader: "login_ui.sign_in_subtitle" },
-  [EAuthModes.SIGN_UP]: { header: "login_ui.sign_up_title", subHeader: "login_ui.sign_up_subtitle" },
+  [EAuthModes.SIGN_IN]: "login_ui.sign_in_title",
+  [EAuthModes.SIGN_UP]: "login_ui.sign_up_title",
 };
 
 const workSpaceService = new WorkspaceService();
@@ -64,21 +64,19 @@ export const AuthHeader = observer(function AuthHeader(props: TAuthHeader) {
             {workspace.name}
           </span>
         ),
-        subHeader: mode == EAuthModes.SIGN_UP ? t("auth.sign_up.header.label") : t("auth.sign_in.header.label"),
       };
     }
 
     if (aplikasi && mode === EAuthModes.SIGN_IN) {
       return {
         header: t("login_ui.app_sign_in_title", { name: aplikasi.name }),
-        subHeader: t("login_ui.app_sign_in_subtitle", { name: aplikasi.name }),
       };
     }
 
-    return { header: t(TITLE_KEYS[mode].header), subHeader: t(TITLE_KEYS[mode].subHeader) };
+    return { header: t(TITLE_KEYS[mode]) };
   };
 
-  const { header, subHeader } = getHeaderSubHeader(authMode, invitation || undefined, invitationEmail);
+  const { header } = getHeaderSubHeader(authMode, invitation || undefined, invitationEmail);
 
   if (isLoading)
     return (
@@ -89,7 +87,6 @@ export const AuthHeader = observer(function AuthHeader(props: TAuthHeader) {
 
   return (
     <AuthHeaderBase
-      subHeader={subHeader}
       header={header}
       eyebrow={
         aplikasi ? (
@@ -105,20 +102,19 @@ export const AuthHeader = observer(function AuthHeader(props: TAuthHeader) {
 
 type TAuthHeaderBase = {
   header: React.ReactNode;
-  subHeader: string;
-  /** Paradise: replaces the "Internal task tracker" label, e.g. for an SSO app. */
+  subHeader?: string;
+  /** Paradise: small label above the heading, e.g. the SSO app being signed in to. */
   eyebrow?: React.ReactNode;
 };
 
-// Paradise: small "Internal task tracker" label, a large heading, then a plain
-// line under it (was two equal-weight headings).
+// Paradise: a large heading. The label above and the line below only show when
+// given (an SSO app, an error state); the plain sign-in carries just the heading.
 export function AuthHeaderBase({ header, subHeader, eyebrow }: TAuthHeaderBase) {
-  const { t } = useTranslation();
   return (
     <div className="flex flex-col">
-      <span className="text-13 font-medium text-accent-primary">{eyebrow ?? t("login_ui.eyebrow")}</span>
-      <h1 className="mt-2 text-32 leading-tight font-semibold tracking-tight text-primary">{header}</h1>
-      <p className="mt-2 text-14 text-secondary">{subHeader}</p>
+      {eyebrow && <span className="mb-2 text-13 font-medium text-accent-primary">{eyebrow}</span>}
+      <h1 className="text-32 leading-tight font-semibold tracking-tight text-primary max-sm:text-28">{header}</h1>
+      {subHeader && <p className="mt-2 text-14 text-secondary">{subHeader}</p>}
     </div>
   );
 }

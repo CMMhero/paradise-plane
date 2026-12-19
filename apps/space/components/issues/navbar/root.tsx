@@ -23,9 +23,9 @@ export const IssuesNavbarRoot = observer(function IssuesNavbarRoot(props: Props)
   const { project_details } = publishSettings;
 
   return (
-    <div className="relative flex w-full justify-between gap-4 px-5">
+    <div className="relative flex w-full justify-between gap-2 px-4 sm:gap-4 sm:px-5">
       {/* project detail */}
-      <div className="flex shrink-0 items-center gap-2">
+      <div className="flex min-w-0 items-center gap-2">
         {project_details ? (
           <span className="grid size-7 shrink-0 place-items-center">
             <ProjectLogo logo={project_details.logo_props} className="text-16" />
@@ -35,7 +35,7 @@ export const IssuesNavbarRoot = observer(function IssuesNavbarRoot(props: Props)
             <ProjectIcon className="size-4" />
           </span>
         )}
-        <div className="line-clamp-1 max-w-[300px] overflow-hidden text-16 font-medium">
+        <div className="line-clamp-1 max-w-[300px] min-w-0 overflow-hidden text-16 font-medium">
           {project_details?.name || `...`}
         </div>
       </div>

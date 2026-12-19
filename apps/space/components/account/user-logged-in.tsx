@@ -20,7 +20,7 @@ export const UserLoggedIn = observer(function UserLoggedIn() {
   if (!user) return null;
 
   return (
-    <div className="flex h-screen w-screen flex-col">
+    <div className="flex h-dvh w-screen flex-col">
       <div className="relative flex w-full items-center justify-between gap-4 border-b border-subtle px-6 py-5">
         <PlaneLockup className="h-6 w-auto text-primary" />
         <UserAvatar />

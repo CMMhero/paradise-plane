@@ -92,7 +92,6 @@
   },
   "login_ui": {
     "panel_label": "Vista previa de la aplicación",
-    "eyebrow": "Gestor interno de tareas",
     "slide_board_title": "Cada departamento en un tablero",
     "slide_board_desc": "Trabajo agrupado por departamento y división.",
     "slide_dashboard_title": "Vea el estado de cada división",
@@ -103,13 +102,10 @@
     "slide_chat_desc": "Canales y mensajes directos.",
     "no_account": "¿Aún no tiene cuenta? Solicítela a su administrador de TI.",
     "sign_in_title": "Iniciar sesión",
-    "sign_in_subtitle": "Usa tu cuenta de Space Paradise Perkasa.",
     "sign_up_title": "Crea tu cuenta",
-    "sign_up_subtitle": "Configura tu cuenta de Space Paradise Perkasa.",
     "app_panel_label": "Aplicación en la que inicias sesión",
     "app_eyebrow": "Iniciar sesión con Space",
     "app_sign_in_title": "Inicia sesión en {name}",
-    "app_sign_in_subtitle": "Usa tu cuenta de Space Paradise Perkasa. Volverás directamente a {name}.",
     "app_panel_note": "Una cuenta de Space para todas las aplicaciones de Paradise Perkasa."
   },
   "navigasi_lampiran_ui": {
@@ -1786,10 +1782,8 @@
   "masuk_ui": {
     "or": "or",
     "passkey_button": "Sign in with a passkey",
-    "passkey_hint": "Use your fingerprint, face, or screen lock. No separate PIN to remember.",
     "passkey_working": "Waiting for your passkey…",
     "qr_button": "Scan a QR code with your phone",
-    "qr_hint": "Approve on a phone that is already signed in to Space.",
     "other_ways": "Other ways:",
     "authenticator_link": "Authenticator app",
     "recovery_link": "Recovery code",
@@ -1800,13 +1794,12 @@
     "code_form": {
       "title_totp": "Enter the code from your authenticator app",
       "title_recovery": "Enter a recovery code",
-      "hint_totp": "Open Google Authenticator, Microsoft Authenticator, or a similar app and type the 6-digit code for Paradise Space.",
-      "hint_recovery": "Each recovery code works once. You got ten when you added your first passkey or authenticator app.",
+      "hint_recovery": "Each code works once.",
       "code_label_totp": "6-digit code",
       "code_label_recovery": "Recovery code",
       "switch_recovery": "Use a recovery code instead",
       "switch_totp": "Use the authenticator app instead",
-      "back": "Back to the other sign-in options",
+      "back": "Back",
       "submit": "Sign in"
     },
     "qr_panel": {
