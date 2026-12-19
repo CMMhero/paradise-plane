@@ -1,4 +1,5 @@
 import {
+  cardModel,
   DEFAULT_PROFILE_BLOCKS,
   HEADLINE_MAX,
   ORG_LEVEL_LABEL,
@@ -10,9 +11,6 @@ import {
 
 /** Who looks at the card: a colleague inside Space, or anyone on the public page. */
 export type Audience = "colleagues" | "public";
-
-type DepartmentData = Extract<ProfileBlockData, { key: "department" }>;
-type EmailData = Extract<ProfileBlockData, { key: "email" }>;
 
 export const settingsOf = (own: OwnProfile): ProfileSettings => ({
   headline: own.headline,
@@ -79,21 +77,24 @@ export function previewOf(
 }
 
 /**
- * What `audience` sees. A public visitor gets only the blocks switched on, no photo and no
- * level, the same rule the server applies to `/@handle`. Never rely on this for privacy: the
- * server decides what leaves; this keeps the preview honest.
+ * What `audience` sees. A public visitor gets only the blocks switched on, the photo only when its
+ * switch is on, and no level: the same rule the server applies to `/@handle`. Never rely on this
+ * for privacy: the server decides what leaves; this keeps the preview honest.
  */
 export function forAudience(view: ProfileView, audience: Audience): ProfileView {
   if (audience === "colleagues") return view;
-  return { ...view, avatar_url: null, level: null, hold: null, blocks: view.blocks.filter((block) => block.on) };
+  const photo = blockOf(view, "avatar");
+  return {
+    ...view,
+    avatar_url: photo?.on ? photo.url : null,
+    level: null,
+    hold: null,
+    blocks: view.blocks.filter((block) => block.on),
+  };
 }
 
-/** Division, departments and email as short lines, for the header of your own profile page. */
+/** Division, departments (each once) and email as short lines, for the "From Space" row of the editor. */
 export function identityFacts(view: ProfileView): string[] {
-  const placement = blockOf(view, "department") as (DepartmentData & { on: boolean }) | undefined;
-  const email = blockOf(view, "email") as (EmailData & { on: boolean }) | undefined;
-  const division = placement?.division
-    ? `${placement.division.emoji ? `${placement.division.emoji} ` : ""}${placement.division.name}`
-    : null;
-  return [division, ...(placement?.departments ?? []), email?.address ?? null].filter((part): part is string => !!part);
+  const card = cardModel({ ...view, avatarUrl: null, showEmpty: false });
+  return [...card.placement, card.email].filter((part): part is string => !!part);
 }

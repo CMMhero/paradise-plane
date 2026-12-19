@@ -70,3 +70,45 @@ export const TERANG_RONA: readonly number[] = [0.53, 0.52, 0.51, 0.5, 0.5, 0.48,
 
 export const terangRona = (rona: number): number =>
   TERANG_RONA[Math.floor((((rona % 360) + 360) % 360) / 30)] ?? TERANG_RONA[0]!;
+
+/** Preference key -> `<html>` attribute. `tema` is `data-theme`; `rona` is a style variable. */
+export const APPEARANCE_ATTRIBUTES = {
+  tema: "data-theme",
+  skema: "data-skema",
+  font: "data-font",
+  gerak: "data-gerak",
+  kepadatan: "data-kepadatan",
+  ukuran_teks: "data-ukuran-teks",
+  sudut: "data-sudut",
+  pola: "data-pola",
+} as const;
+
+export type AppearanceDom = {
+  /** Attribute name to value; null means "remove it" (a factory value). `data-theme` is left out when unset. */
+  attributes: Record<string, string | null>;
+  /** CSS variable to value; null means "remove it". */
+  style: Record<string, string | null>;
+};
+
+/**
+ * What a snapshot looks like on `<html>`, in Space's own vocabulary. The one place that knows it:
+ * the paired-screen page writes it with JS and the public profile page writes it into its HTML.
+ * Input is whitelisted again here, so nothing but registry values can reach an attribute.
+ */
+export function appearanceDom(input: unknown): AppearanceDom {
+  const look = cleanAppearance(input) ?? {};
+  const attributes: Record<string, string | null> = {};
+  for (const key of Object.keys(APPEARANCE_ATTRIBUTES) as (keyof typeof APPEARANCE_ATTRIBUTES)[]) {
+    const value = look[key];
+    if (key === "tema" && value === undefined) continue;
+    attributes[APPEARANCE_ATTRIBUTES[key]] = value ?? null;
+  }
+  const custom = look.skema === "kustom" && look.rona !== undefined;
+  return {
+    attributes,
+    style: {
+      "--rona": custom ? String(look.rona) : null,
+      "--rona-l": custom ? String(terangRona(look.rona!)) : null,
+    },
+  };
+}

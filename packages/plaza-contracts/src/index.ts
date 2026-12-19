@@ -6,6 +6,7 @@ export * from "./leaderboard.ts";
 export * from "./notes.ts";
 export * from "./pipes.ts";
 export * from "./profiles.ts";
+export * from "./profile-card-model.ts";
 export * from "./public.ts";
 export * from "./sap-lab.ts";
 export * from "./session.ts";

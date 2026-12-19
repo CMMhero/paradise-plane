@@ -127,7 +127,6 @@ export function PersonProfilePage() {
     <section className="flex flex-col gap-4">
       <ProfileCard
         view={view}
-        showSwitches={view.is_self}
         status={
           <>
             <PublicBadge isPublic={view.is_public} />

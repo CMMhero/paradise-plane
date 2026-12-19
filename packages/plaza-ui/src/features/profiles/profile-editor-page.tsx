@@ -399,7 +399,7 @@ function SpaceInfo({ view, onReset }: { view: ProfileView; onReset: () => void }
   return (
     <Card title="From Space">
       <div className="flex items-center gap-3">
-        <ProfileFace name={view.name} url={view.avatar_url} colour="var(--background-color-accent-primary)" minimal />
+        <ProfileFace name={view.name} url={view.avatar_url} colour="var(--bg-accent-primary)" />
         <div className="flex min-w-0 flex-col">
           <span className="font-medium break-words">{view.name}</span>
           <span className="text-14 break-words text-secondary">
@@ -595,7 +595,7 @@ function Preview({
         <h2 className="text-14 font-semibold">Preview</h2>
         <Segmented label="Preview as" value={audience} options={AUDIENCES} onChange={onAudience} />
       </div>
-      <ProfileCard view={shown} />
+      <ProfileCard view={shown} showEmpty={audience !== "public"} />
       {audience === "public" && !own.is_public && (
         <p className="text-12 text-secondary">Not published yet, so nobody outside Space can see this.</p>
       )}

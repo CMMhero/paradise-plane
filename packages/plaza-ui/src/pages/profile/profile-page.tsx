@@ -4,8 +4,7 @@ import { Link } from "react-router";
 import { Heatmap } from "../../components/streak/heatmap";
 import { StreakSummary } from "../../components/streak/streak-widget";
 import { Button } from "../../components/ui/button";
-import { ProfileHeader, PublicBadge } from "../../features/profiles/profile-card";
-import { identityFacts } from "../../features/profiles/profile-draft";
+import { modelOf, ProfileHeader, PublicBadge } from "../../features/profiles/profile-card";
 import { fetchOwnProfile, fetchProfile, OWN_PROFILE_KEY, profileKey } from "../../features/profiles/profiles-api";
 import { useMe } from "../../hooks/use-me";
 import { fetchStreak, STREAK_KEY } from "../../lib/streaks-api";
@@ -28,17 +27,9 @@ export function ProfilePage() {
     <section className="flex flex-col gap-6">
       {own.isPending && <div className="h-48 animate-pulse rounded-xl border bg-layer-1" aria-label="Loading" />}
       {own.isError && <p className="text-14 text-danger-primary">Could not load your profile.</p>}
-      {own.data && (
+      {own.data && view.data && (
         <ProfileHeader
-          name={own.data.name}
-          handle={own.data.handle}
-          headline={own.data.headline}
-          bio={own.data.bio}
-          links={own.data.links}
-          accent={own.data.accent}
-          layout={own.data.layout}
-          avatarUrl={view.data?.avatar_url ?? null}
-          facts={view.data ? identityFacts(view.data) : []}
+          card={modelOf(view.data)}
           status={<PublicBadge isPublic={own.data.is_public} />}
           actions={
             <>
