@@ -32,6 +32,7 @@ from django.utils.dateparse import parse_datetime
 from django.http import HttpResponseRedirect
 from rest_framework import status
 from rest_framework.response import Response
+from rest_framework.throttling import UserRateThrottle
 
 from plane.settings.storage import S3Storage
 from plane.utils import aturan
@@ -1123,6 +1124,22 @@ def _kirim_ke_ruang(request, slug, ruang, penerima_id=None):
     )
 
 
+class KirimDmThrottle(UserRateThrottle):
+    """Batas kirim DM per orang: satu pesan per detik rata-rata, cukup lega untuk
+    obrolan cepat, tapi menghentikan banjir dari skrip atau tombol yang ditahan.
+    Lobby Plaza mengirim DM lewat endpoint ini juga, jadi batasnya sama di dua
+    tempat. Hanya POST yang dihitung: membuka dan menarik ulang percakapan (GET
+    tiap beberapa detik) tidak boleh menghabiskan jatahnya."""
+
+    scope = "chat_kirim_dm"
+    rate = "60/minute"
+
+    def allow_request(self, request, view):
+        if request.method != "POST":
+            return True
+        return super().allow_request(request, view)
+
+
 class ChatThreadEndpoint(BaseAPIView):
     """Percakapan dengan satu orang. Pintu masuk DM ke mesin ruang.
 
@@ -1133,6 +1150,7 @@ class ChatThreadEndpoint(BaseAPIView):
     """
 
     permission_classes = [WorkspaceEntityPermission]
+    throttle_classes = [KirimDmThrottle]
 
     def get(self, request, slug, user_id):
         batas, galat = _urai_sebelum(request)

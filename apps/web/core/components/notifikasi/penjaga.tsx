@@ -21,6 +21,7 @@ import { useKehadiranTersambung } from "@/hooks/use-kehadiran";
 import { useSuaraNotifikasi } from "@/hooks/use-suara-notifikasi";
 // services
 import { ChatService, KUNCI_BELUM_DIBACA } from "@/services/chat.service";
+import { adaPendengarDm } from "@/components/chat/dm-masuk";
 import { WorkspaceNotificationService } from "@/services/workspace-notification.service";
 // local imports
 import { KUNCI_SPANDUK, izinPeramban, tampilkanNotifPeramban } from "./peramban";
@@ -165,11 +166,12 @@ export function PenjagaNotifikasi({ workspaceSlug }: { workspaceSlug: string }) 
     obrolanSebelumnya.current = jumlahObrolan;
     if (sebelumnya === null || jumlahObrolan <= sebelumnya) return;
 
-    let dibatalkan = false;
+    // Objek, bukan `let`: membalik isinya dari cleanup tidak dianggap mengubah variabel render.
+    const batal = { ya: false };
     void (async () => {
       try {
         const baris = await chatService.getPercakapan(workspaceSlug);
-        if (dibatalkan) return;
+        if (batal.ya) return;
         const ringkas = ringkasPercakapan(
           baris,
           (id) => getWorkspaceMemberDetails(id)?.member?.display_name,
@@ -177,6 +179,12 @@ export function PenjagaNotifikasi({ workspaceSlug }: { workspaceSlug: string }) 
         );
         if (!ringkas) return;
 
+        // Lobby Plaza sedang terbuka dan menampilkan DM ini sebagai gelembung dari
+        // pengirimnya (components/chat/dm-masuk.ts): cukup bunyinya, tanpa kartu kedua.
+        if (ringkas.lawanBicara && adaPendengarDm() && document.visibilityState === "visible") {
+          bunyikan("pesan");
+          return;
+        }
         const pengirim = ringkas.lawanBicara ? getWorkspaceMemberDetails(ringkas.lawanBicara)?.member : undefined;
         tampilkan(
           {
@@ -198,9 +206,9 @@ export function PenjagaNotifikasi({ workspaceSlug }: { workspaceSlug: string }) 
       }
     })();
     return () => {
-      dibatalkan = true;
+      batal.ya = true;
     };
-  }, [jumlahObrolan, workspaceSlug, getWorkspaceMemberDetails, tampilkan]);
+  }, [jumlahObrolan, workspaceSlug, getWorkspaceMemberDetails, tampilkan, bunyikan]);
 
   useEffect(() => {
     if (jumlahNotif === null) return;
@@ -208,7 +216,7 @@ export function PenjagaNotifikasi({ workspaceSlug }: { workspaceSlug: string }) 
     notifSebelumnya.current = jumlahNotif;
     if (sebelumnya === null || jumlahNotif <= sebelumnya) return;
 
-    let dibatalkan = false;
+    const batal = { ya: false };
     void (async () => {
       try {
         const halaman = await notifService.fetchNotifications(workspaceSlug, {
@@ -219,7 +227,7 @@ export function PenjagaNotifikasi({ workspaceSlug }: { workspaceSlug: string }) 
           // dan sudah diberitahukan pengintai obrolan, jadi dilewati di sini.
           per_page: 5,
         });
-        if (dibatalkan) return;
+        if (batal.ya) return;
         const terbaru = halaman?.results?.find((n) => n.entity_name !== "chat");
         if (!terbaru) return;
 
@@ -241,7 +249,7 @@ export function PenjagaNotifikasi({ workspaceSlug }: { workspaceSlug: string }) 
       }
     })();
     return () => {
-      dibatalkan = true;
+      batal.ya = true;
     };
   }, [jumlahNotif, workspaceSlug, tampilkan]);
 
