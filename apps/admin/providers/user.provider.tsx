@@ -9,6 +9,7 @@ import { observer } from "mobx-react";
 import useSWR from "swr";
 // hooks
 import { useInstance, useTheme, useUser } from "@/hooks/store";
+import { ProfileThemeSync } from "@/hooks/use-profile-theme";
 
 export const UserProvider = observer(function UserProvider({ children }: React.PropsWithChildren) {
   // hooks
@@ -28,5 +29,10 @@ export const UserProvider = observer(function UserProvider({ children }: React.P
     if (isSidebarCollapsed === undefined && localBoolValue != isSidebarCollapsed) toggleSidebar(localBoolValue);
   }, [isSidebarCollapsed, currentUser, toggleSidebar]);
 
-  return <>{children}</>;
+  return (
+    <>
+      <ProfileThemeSync />
+      {children}
+    </>
+  );
 });

@@ -240,6 +240,77 @@ then saves the password.
   Restoring the account later doesn't bring them back; the member sets them up
   again.
 
+## God Mode sign-in
+
+God Mode (`/god-mode/`) offers the same methods as Space, in this order:
+
+1. **Continue as \<name\>**, when this browser already has a Space session for a
+   Super Admin. One click, no second sign-in.
+2. **Sign in with a passkey**, the same passkeys people add in Space.
+3. **Email**, then one of: email code, authenticator app, recovery code, or
+   password.
+
+QR sign-in is not offered. A QR session proves nothing about the computer
+itself, and Space already makes such sessions confirm before sensitive changes;
+God Mode is more sensitive than any of them.
+
+Every method checks the person the same way Space does (same passkey check,
+same wrong-code limits, same emailed code), then requires an `InstanceAdmin`
+row with role 15 or more, the same rule every God Mode page uses. Someone who
+signs in fine but isn't a Super Admin sees "this account is not a Super Admin"
+and gets no admin session. A wrong code or unknown passkey gets the same answer
+as on the Space sign-in screen, so the screen never tells a stranger which
+emails belong to admins. An email code for an email with no account never
+creates one.
+
+**Sessions.** God Mode keeps its own cookie (`admin-session-id`, length from
+God Mode > Rules "God Mode session minutes"). None of the new methods creates a
+Space session, and "Continue as" leaves the Space session as it was. "Continue
+as" is refused for a "view as member" session and for a session that came from
+a QR approval and hasn't confirmed since (`VERIFICATION_REQUIRED`); confirming
+in Space Settings > Security makes it work for the next 10 minutes. Signing out
+of God Mode doesn't sign you out of Space.
+
+**Password.** Space still accepts passwords, so God Mode does too, listed last
+with a note to prefer a passkey or a code. It is also the way back in when
+email, passkeys and the authenticator are all unavailable. First-time setup
+(`admin/sign-up`) still creates the first Super Admin with a password.
+
+**Passkey address.** God Mode runs on the Space origin in production
+(`https://space.paradiseperkasa.com/god-mode/`), so the passkey address in
+Access methods covers it with no extra setting. If God Mode ever runs on its
+own origin, set `ADMIN_BASE_URL` to it: the server accepts that origin for God
+Mode passkeys only when it is https (or localhost) and its host is the RP ID or
+a subdomain of it, e.g. `https://admin.space.paradiseperkasa.com`. Anything
+else is ignored, and the screen shows a link to God Mode at the address where
+passkeys work. In development (`localhost:3001` beside `localhost:3000`) this
+works with RP ID `localhost`.
+
+**Theme.** God Mode reads and saves the same `Profile.theme` as Space
+(light, dark, the contrast themes, a custom palette, and the display
+preferences: scheme, hue, font, density, motion) through
+`/api/instances/admins/me/preferences/`. Picking a theme in the God Mode user
+menu changes it in Space too. Before sign-in, the screen uses the theme Space
+last set in this browser. God Mode stays in English (decision of 30 Oct 2026);
+the Space language setting doesn't change it.
+
+Endpoints, all under `/api/instances/admins/` so they use the admin cookie,
+CSRF checked, JSON, `{ "redirect": url }` on success:
+
+| Method and path                  | Purpose                                                               |
+| -------------------------------- | --------------------------------------------------------------------- |
+| `GET sign-in/options/`           | Methods switched on, passkey origins, and the "Continue as" candidate |
+| `POST sign-in/space-session/`    | Continue with the Space session in this browser (20 per minute)       |
+| `POST sign-in/passkey/begin/`    | Passkey challenge, its own purpose (`masuk_admin`)                    |
+| `POST sign-in/passkey/finish/`   | `{credential}`                                                        |
+| `POST sign-in/code/`             | `{method: "email", "totp" or "recovery", email, code}`                |
+| `GET`/`PATCH me/preferences/`    | `Profile.theme`, merged on save                                       |
+
+The email code itself is sent by the Space endpoint `POST /auth/magic-generate/`.
+New error: `ADMIN_NOT_INSTANCE_ADMIN` (5195). Code:
+`apps/api/plane/license/api/views/masuk_admin.py`, tests in
+`apps/api/plane/tests/contract/app/test_masuk_god_mode.py`.
+
 ## Deactivated and deleted accounts
 
 No sign-in method lets an inactive or deleted account in, and signing in never

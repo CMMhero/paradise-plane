@@ -69,6 +69,8 @@ AUTHENTICATION_ERROR_CODES = {
     "ADMIN_USER_ALREADY_EXIST": 5180,
     "ADMIN_USER_DOES_NOT_EXIST": 5185,
     "ADMIN_USER_DEACTIVATED": 5190,
+    # Paradise: signed in fine (passkey, code, Space session) but not an instance admin.
+    "ADMIN_NOT_INSTANCE_ADMIN": 5195,
     # Paradise: masuk tanpa kata sandi (plane/authentication/masuk, paradise/MASUK.md)
     "PASSKEY_LOGIN_DISABLED": 5200,
     "PASSKEY_FAILED": 5201,

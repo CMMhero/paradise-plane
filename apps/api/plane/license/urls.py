@@ -27,6 +27,14 @@ from plane.license.api.views import (
 )
 from plane.license.api.views.member import InstanceMemberPreferenceEndpoint
 from plane.license.api.views.masuk_sebagai import InstanceMemberImpersonateEndpoint
+from plane.license.api.views.masuk_admin import (
+    GodModeCodeSignInEndpoint,
+    GodModePasskeyBeginEndpoint,
+    GodModePasskeyFinishEndpoint,
+    GodModeSignInOptionsEndpoint,
+    GodModeSpaceSessionEndpoint,
+)
+from plane.license.api.views.preferensi_admin import InstanceAdminPreferencesEndpoint
 from plane.license.api.views.metode_masuk import (
     InstanceMemberSignInMethodsEndpoint,
     InstanceMemberSignInUnlockEndpoint,
@@ -63,6 +71,14 @@ urlpatterns = [
     path("", InstanceEndpoint.as_view(), name="instance"),
     path("admins/", InstanceAdminEndpoint.as_view(), name="instance-admins"),
     path("admins/me/", InstanceAdminUserMeEndpoint.as_view(), name="instance-admins"),
+    # Paradise: the Space display preferences, read and written through the admin session.
+    path("admins/me/preferences/", InstanceAdminPreferencesEndpoint.as_view(), name="instance-admin-preferences"),
+    # Paradise: God Mode signs in with the Space methods (paradise/MASUK.md, "God Mode sign-in").
+    path("admins/sign-in/options/", GodModeSignInOptionsEndpoint.as_view(), name="god-mode-sign-in-options"),
+    path("admins/sign-in/space-session/", GodModeSpaceSessionEndpoint.as_view(), name="god-mode-space-session"),
+    path("admins/sign-in/passkey/begin/", GodModePasskeyBeginEndpoint.as_view(), name="god-mode-passkey-begin"),
+    path("admins/sign-in/passkey/finish/", GodModePasskeyFinishEndpoint.as_view(), name="god-mode-passkey-finish"),
+    path("admins/sign-in/code/", GodModeCodeSignInEndpoint.as_view(), name="god-mode-code-sign-in"),
     path(
         "admins/session/",
         InstanceAdminUserSessionEndpoint.as_view(),

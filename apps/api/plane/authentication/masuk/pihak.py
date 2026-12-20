@@ -102,3 +102,20 @@ def baca() -> tuple[Pihak | None, str]:
 
 def pihak() -> Pihak | None:
     return baca()[0]
+
+
+def asal_god_mode(p: Pihak) -> list[str]:
+    """Origins a God Mode passkey may come from: the Space origin, plus `ADMIN_BASE_URL`
+    when God Mode runs on its own origin (a port in development, a subdomain such as
+    https://admin.example.com). That second origin must pass the same rules as the
+    Space one (https or localhost, host inside the RP ID), otherwise it is ignored and
+    God Mode passkeys only work where Space itself runs. In production God Mode is
+    served at /god-mode/ on the Space origin, so the list is just that one origin."""
+    hasil = [p.origin]
+    asal = normalize_origin(getattr(settings, "ADMIN_BASE_URL", None) or "")
+    if asal and asal != p.origin:
+        try:
+            hasil.append(periksa(p.rp_id, asal).origin)
+        except PihakTidakSah:
+            pass
+    return hasil
