@@ -1,5 +1,5 @@
 import type { FocusMe, PeopleBoard } from "@plaza/contracts";
-import type { HostStateGroup, HostWorkItem } from "../../../host-lobby-tools";
+import type { HostStateGroup, HostWikiFolder, HostWorkItem } from "../../../host-lobby-tools";
 
 /**
  * The pure parts of the lobby's widget boards: what each screen picks to show, and the words for
@@ -257,6 +257,33 @@ export const wikiQuery = (text: string): string => {
   const trimmed = text.trim();
   return trimmed.length >= 2 ? trimmed : "";
 };
+
+/** The wiki folders directly inside `parentId` (null: the top level), A to Z. */
+export function wikiChildren<T extends Pick<HostWikiFolder, "parentId" | "name">>(
+  folders: readonly T[],
+  parentId: string | null,
+): T[] {
+  return folders.filter((folder) => folder.parentId === parentId).sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/**
+ * The folders from the top level down to `id`, for the library's breadcrumb. Stops at a folder
+ * whose parent is missing (or at a loop), so a bad tree never hangs the panel.
+ */
+export function wikiTrail<T extends Pick<HostWikiFolder, "id" | "parentId">>(
+  folders: readonly T[],
+  id: string | null,
+): T[] {
+  const byId = new Map(folders.map((folder) => [folder.id, folder]));
+  const trail: T[] = [];
+  const seen = new Set<string>();
+  for (let folder = id ? byId.get(id) : undefined; folder && !seen.has(folder.id);) {
+    seen.add(folder.id);
+    trail.unshift(folder);
+    folder = folder.parentId ? byId.get(folder.parentId) : undefined;
+  }
+  return trail;
+}
 
 /** A work item title the host will take: trimmed, not empty, at most 255 characters. */
 export function titleProblem(title: string): string | null {

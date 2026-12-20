@@ -9,18 +9,19 @@
  * jaringan, jadi bisa dites langsung (tests/plaza-lobby-tools.test.ts).
  */
 
-import type { TActivityEntityData, TLink, TPageEntityData, TSticky } from "@plane/types";
+import type { TActivityEntityData, TLink, TLogoProps, TPageEntityData, TSticky } from "@plane/types";
 import type {
   HostAnnouncement,
   HostQuickLink,
   HostStateGroup,
   HostSticky,
+  HostWikiFolder,
   HostWikiPage,
   HostWorkItem,
 } from "@plaza/ui";
 import type { TMemberPlacement } from "@/services/member-profile.service";
 import type { TStrukturOrganisasi } from "@/services/organisasi.service";
-import type { TWikiSearchResult } from "@/services/wiki.service";
+import type { TWikiDepartmentPage, TWikiFolder, TWikiMaterial, TWikiSearchResult } from "@/services/wiki.service";
 
 /**
  * Warna kertas sticky (kunci `background_color`) dalam hex terang, sama
@@ -151,24 +152,80 @@ export function isuLobby(
   };
 }
 
+const materiLobby = (m: TWikiMaterial, trail: string | null, slug: string): HostWikiPage => ({
+  id: m.id,
+  title: m.judul || m.name,
+  trail,
+  kind: "material",
+  href: `/${slug}/wiki/materi/${m.id}`,
+});
+
+const halamanDepartemenLobby = (h: TWikiDepartmentPage, slug: string): HostWikiPage => ({
+  id: h.id,
+  title: h.name,
+  trail: h.departemen_nama || null,
+  kind: "page",
+  // Halaman yang tak bisa dibuka di project-nya hanya bisa dibaca dari Wiki.
+  href: h.can_open_in_project ? `/${slug}/projects/${h.project_id}/pages/${h.id}` : `/${slug}/wiki`,
+});
+
 /** Hasil pencarian wiki: materi dulu, lalu halaman departemen. */
 export function wikiCariLobby(hasil: TWikiSearchResult, slug: string): HostWikiPage[] {
   return [
-    ...hasil.materials.map((m): HostWikiPage => ({
-      id: m.id,
-      title: m.judul || m.name,
-      trail: m.jejak.map((j) => j.nama).join(" / ") || null,
-      kind: "material",
-      href: `/${slug}/wiki/materi/${m.id}`,
-    })),
-    ...hasil.pages.map((h): HostWikiPage => ({
-      id: h.id,
-      title: h.name,
-      trail: h.departemen_nama || null,
-      kind: "page",
-      // Halaman yang tak bisa dibuka di project-nya hanya bisa dibaca dari Wiki.
-      href: h.can_open_in_project ? `/${slug}/projects/${h.project_id}/pages/${h.id}` : `/${slug}/wiki`,
-    })),
+    ...hasil.materials.map((m) => materiLobby(m, m.jejak.map((j) => j.nama).join(" / ") || null, slug)),
+    ...hasil.pages.map((h) => halamanDepartemenLobby(h, slug)),
+  ];
+}
+
+/**
+ * Emoji folder dari `logo_props`: nilai lama berupa kode desimal ("128193" atau "9757-65039")
+ * diurai lewat `urai` (stringToEmoji propel), nilai yang sudah emoji dipakai apa adanya.
+ */
+export function emojiFolderWiki(logo: TLogoProps | null, urai: (kode: string) => string): string | null {
+  const nilai = logo?.in_use === "emoji" ? logo.emoji?.value?.trim() : "";
+  if (!nilai) return null;
+  return (/^[\d-]+$/.test(nilai) ? urai(nilai) : nilai) || null;
+}
+
+/** Folder wiki yang tidak diarsipkan untuk perpustakaan lobby. */
+export function folderWikiLobby(folder: readonly TWikiFolder[], urai: (kode: string) => string): HostWikiFolder[] {
+  return folder
+    .filter((f) => !f.archived_at)
+    .map((f) => ({
+      id: f.id,
+      parentId: f.parent_id,
+      name: f.nama,
+      emoji: emojiFolderWiki(f.logo_props, urai),
+      count: f.jumlah_materi + f.jumlah_halaman,
+    }));
+}
+
+/** Nama folder dari puncak sampai `folderId`, "Gudang / SOP". Berhenti di induk yang hilang atau berputar. */
+export function jejakFolderWiki(folder: readonly TWikiFolder[], folderId: string): string | null {
+  const perId = new Map(folder.map((f) => [f.id, f]));
+  const nama: string[] = [];
+  const dilihat = new Set<string>();
+  for (let f = perId.get(folderId); f && !dilihat.has(f.id); f = f.parent_id ? perId.get(f.parent_id) : undefined) {
+    dilihat.add(f.id);
+    nama.unshift(f.nama);
+  }
+  return nama.join(" / ") || null;
+}
+
+/** Isi satu folder: halaman departemen dulu (bila folder departemen), lalu materinya. */
+export function isiFolderWikiLobby(
+  isi: {
+    folderId: string;
+    pohon: readonly TWikiFolder[];
+    materi: readonly TWikiMaterial[];
+    halaman: readonly TWikiDepartmentPage[];
+  },
+  slug: string
+): HostWikiPage[] {
+  const jejak = jejakFolderWiki(isi.pohon, isi.folderId);
+  return [
+    ...isi.halaman.map((h) => halamanDepartemenLobby(h, slug)),
+    ...isi.materi.map((m) => materiLobby(m, jejak, slug)),
   ];
 }
 

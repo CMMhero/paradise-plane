@@ -1,0 +1,46 @@
+{
+  "version": "2.32.0",
+  "date": "2026-12-20",
+  "entries": [
+    {
+      "type": "Added",
+      "text": "In the lobby, New work item, Wiki, Quick links and Department work are separate panels. New work item is the full create form, and the wiki opens pages inside the lobby."
+    },
+    {
+      "type": "Added",
+      "text": "The lobby has four floors with the rooms split evenly, a clock showing your local time, and posters of pipes, flanges, fittings and valves on the walls."
+    },
+    {
+      "type": "Added",
+      "text": "Achievements now give XP toward your level."
+    },
+    {
+      "type": "Added",
+      "text": "With the emote menu open, press 1 to 9 to send that emote straight away."
+    },
+    {
+      "type": "Changed",
+      "text": "The warehouse reads the real stock from Inquiry once it is switched on."
+    },
+    {
+      "type": "Changed",
+      "text": "God Mode sign-in looks and works like the Space sign-in page."
+    },
+    {
+      "type": "Changed",
+      "text": "Job title is set by your organization and is no longer asked for or edited in your profile."
+    },
+    {
+      "type": "Fixed",
+      "text": "Moving your character yourself now stops a walk you started by tapping a tile."
+    },
+    {
+      "type": "Fixed",
+      "text": "The profile photo is no longer cut off by the cover, and the banner choices no longer overlap."
+    },
+    {
+      "type": "Fixed",
+      "text": "Links on your profile get their own site icon as soon as you save, and the page has an Open in new tab button."
+    }
+  ]
+}

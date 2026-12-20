@@ -6,7 +6,7 @@ import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
 import { Tabs, TabsList, TabsTrigger } from "../../components/ui/tabs";
 import { Hint } from "../../components/ui/tooltip";
-import { EMOTE_GROUPS, emoteInfo, searchEmotes, setFavourite, type EmoteGroup } from "./emotes";
+import { EMOTE_GROUPS, emoteInfo, quickEmote, searchEmotes, setFavourite, type EmoteGroup } from "./emotes";
 
 type Tab = "favourites" | EmoteGroup;
 
@@ -22,7 +22,7 @@ type Props = {
 
 /**
  * Every emote, in tabs by group with your nine favourites first (keys 1 to 9). "Edit keys"
- * picks a slot, then an emote to put on it. Searchable when there is a keyboard.
+ * picks a slot, then an emote to put on it. Searchable when there is a keyboard; the number keys 1 to 9 play a favourite straight away.
  */
 export function EmotePicker({ favourites, disabled, keyboard, onPlay, onFavourites, onClose }: Props) {
   const [tab, setTab] = useState<Tab>("favourites");
@@ -56,6 +56,17 @@ export function EmotePicker({ favourites, disabled, keyboard, onPlay, onFavourit
       aria-label="Emote picker"
       className="flex w-[min(22rem,calc(100vw-1.5rem))] flex-col gap-2 rounded-2xl bg-surface-1 p-2 shadow-overlay-200"
       onKeyDown={(event) => {
+        // 1 to 9 play that favourite at once, even with the search box focused, until you type a query.
+        const quick =
+          disabled || event.ctrlKey || event.altKey || event.metaKey
+            ? null
+            : quickEmote(event.key, favourites, { query, editing: editing !== null });
+        if (quick) {
+          event.preventDefault();
+          event.stopPropagation();
+          onPlay(quick);
+          return;
+        }
         if (event.key !== "Escape") return;
         event.preventDefault();
         event.stopPropagation();
@@ -70,7 +81,7 @@ export function EmotePicker({ favourites, disabled, keyboard, onPlay, onFavourit
             ref={search}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search emotes"
+            placeholder="Search emotes, or press 1–9"
             className="h-full flex-1 rounded-none border-0 bg-transparent px-0 text-14 focus-visible:ring-0 sm:h-full"
           />
         </Label>

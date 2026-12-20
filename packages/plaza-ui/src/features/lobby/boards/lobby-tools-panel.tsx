@@ -1,6 +1,17 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Briefcase, FilePlus2, Link2, Search, Users } from "lucide-react";
-import { useEffect, useId, useState, type FormEvent } from "react";
+import {
+  ArrowLeft,
+  BookOpen,
+  Briefcase,
+  ChevronRight,
+  ExternalLink,
+  FilePlus2,
+  Folder,
+  Link2,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
+import { useEffect, useId, useState, type ComponentType, type FormEvent } from "react";
 import { Button } from "../../../components/ui/button";
 import { Input } from "../../../components/ui/input";
 import { Label } from "../../../components/ui/label";
@@ -15,35 +26,50 @@ import {
   SelectValue,
 } from "../../../components/ui/select";
 import { Skeleton } from "../../../components/ui/skeleton";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../../components/ui/tabs";
 import { safeHref } from "../../../lib/safe-href";
 import {
   lobbyToolSections,
   useHostLobbyTools,
+  type HostCreateWorkItemProps,
   type HostLobbyTools,
   type HostPriority,
+  type HostWikiPage,
   type HostWorkItem,
 } from "../../../host-lobby-tools";
 import { useNow } from "../../common/use-now";
 import { boardFeed } from "./board-feed";
-import { groupProjects, officeToday, titleProblem, wikiQuery } from "./board-format";
-import { HostLink, QuickLinkList, WorkItemRow } from "./board-panels";
+import { groupProjects, officeToday, titleProblem, wikiChildren, wikiQuery, wikiTrail } from "./board-format";
+import { HostLink, QuickLinksBody, WorkItemRow } from "./board-panels";
 
 /**
- * The lobby's Work panel, opened from the Apps menu and the Monitor Office's work console: create
- * a work item, search the wiki, your quick links and your department's open work. Every section
- * runs on the host's lobby tools and hides when the host leaves its part out; the host's own APIs
- * decide what the person may see or create.
+ * The lobby's work panels: create a work item, the wiki library, your quick links and your
+ * department's open work. Each one is its own entry in the Apps menu and opens on its own (see
+ * work-panel.tsx); the Monitor Office's work console opens the list of them. Every panel runs on
+ * the host's lobby tools and hides when the host leaves its part out; the host's own APIs decide
+ * what the person may see or create.
+ *
+ * The panel root carries `data-lobby-app`, so while the person clicks or types in it the room's
+ * keys (walking, emotes) stay out of the way, even on a host's own dropdowns and buttons.
  */
 
 export type ToolSection = "create" | "wiki" | "links" | "department";
 
-const SECTIONS: { id: ToolSection; label: string; icon: typeof Search }[] = [
-  { id: "create", label: "New item", icon: FilePlus2 },
-  { id: "wiki", label: "Wiki", icon: Search },
-  { id: "links", label: "Links", icon: Link2 },
-  { id: "department", label: "Department", icon: Users },
+export type LobbyTool = { id: ToolSection; label: string; blurb: string; icon: LucideIcon };
+
+export const LOBBY_TOOLS: readonly LobbyTool[] = [
+  { id: "create", label: "New work item", blurb: "Create a work item with all its details.", icon: FilePlus2 },
+  { id: "wiki", label: "Wiki library", blurb: "Browse, search and read the wiki.", icon: BookOpen },
+  { id: "links", label: "Quick links", blurb: "Your saved links.", icon: Link2 },
+  { id: "department", label: "Department work", blurb: "Open work in your department.", icon: Users },
 ];
+
+export const lobbyTool = (id: ToolSection): LobbyTool => LOBBY_TOOLS.find((tool) => tool.id === id)!;
+
+/** The work panels the host serves, in menu order. Empty when it serves none. */
+export function useLobbyTools(): readonly LobbyTool[] {
+  const available = lobbyToolSections(useHostLobbyTools());
+  return LOBBY_TOOLS.filter((tool) => available[tool.id]);
+}
 
 const PRIORITIES: { id: HostPriority; label: string }[] = [
   { id: "none", label: "No priority" },
@@ -56,14 +82,17 @@ const PRIORITIES: { id: HostPriority; label: string }[] = [
 const messageOf = (error: unknown) =>
   error instanceof Error && error.message ? error.message : "That didn't work. Try again in a moment.";
 
-export function LobbyToolsPanel({ initial }: { initial?: ToolSection }) {
+/**
+ * One work panel (`tool`), or, without it, the list of them to pick from (the work console). A
+ * tool the host does not serve shows that it is not available.
+ */
+export function LobbyToolsPanel({ tool }: { tool?: ToolSection }) {
   const tools = useHostLobbyTools();
-  const available = lobbyToolSections(tools);
-  const shown = SECTIONS.filter((section) => available[section.id]);
-  const [current, setCurrent] = useState<ToolSection | null>(initial ?? null);
-  const active = shown.find((section) => section.id === current)?.id ?? shown[0]?.id ?? null;
+  const shown = useLobbyTools();
+  const [picked, setPicked] = useState<ToolSection | null>(null);
+  const active = tool ?? picked;
 
-  if (!tools || !active)
+  if (!tools || shown.length === 0 || (active && !shown.some((entry) => entry.id === active)))
     return (
       <p className="p-6 text-center text-14 text-secondary">
         <Briefcase className="mx-auto mb-2 size-8 text-tertiary" aria-hidden />
@@ -72,29 +101,87 @@ export function LobbyToolsPanel({ initial }: { initial?: ToolSection }) {
     );
 
   return (
-    <Tabs value={active} onValueChange={(value) => setCurrent(value as ToolSection)} className="gap-0">
-      <div className="border-b px-3 py-2">
-        <TabsList aria-label="Work tools">
-          {shown.map((section) => (
-            <TabsTrigger key={section.id} value={section.id} className="min-w-0 gap-1.5 px-2.5 text-13 sm:h-8">
-              <section.icon className="size-4" aria-hidden />
-              {section.label}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-      </div>
-      <TabsContent value={active} className="block p-4">
-        {active === "create" && <CreateWorkItem tools={tools} />}
-        {active === "wiki" && <WikiSearch tools={tools} />}
-        {active === "links" && (
-          <div className="flex flex-col gap-3">
-            <QuickLinkList />
-            {tools.links?.quickLinks && <HostLink href={tools.links.quickLinks}>Manage quick links</HostLink>}
+    <div data-lobby-app className="@container flex flex-col">
+      {active ? (
+        <>
+          {!tool && (
+            <div className="flex items-center gap-2 border-b px-2 py-1.5">
+              <Button variant="ghost" size="sm" onClick={() => setPicked(null)}>
+                <ArrowLeft aria-hidden /> Work tools
+              </Button>
+              <h3 className="min-w-0 truncate text-14 font-semibold">{lobbyTool(active).label}</h3>
+            </div>
+          )}
+          <div className="p-4">
+            <ToolBody tool={active} tools={tools} />
           </div>
-        )}
-        {active === "department" && <DepartmentWork tools={tools} />}
-      </TabsContent>
-    </Tabs>
+        </>
+      ) : (
+        <ul className="grid gap-2 p-4 @md:grid-cols-2" aria-label="Work tools">
+          {shown.map((entry) => (
+            <li key={entry.id}>
+              <Button
+                variant="outline"
+                className="h-auto w-full items-start justify-start gap-3 p-3 text-left whitespace-normal"
+                onClick={() => setPicked(entry.id)}
+              >
+                <entry.icon className="mt-0.5 size-5 text-secondary" aria-hidden />
+                <span className="flex min-w-0 flex-col gap-0.5">
+                  <span className="text-14 font-semibold">{entry.label}</span>
+                  <span className="text-13 font-regular text-secondary">{entry.blurb}</span>
+                </span>
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function ToolBody({ tool, tools }: { tool: ToolSection; tools: HostLobbyTools }) {
+  switch (tool) {
+    case "create":
+      return tools.CreateWorkItem ? (
+        <HostCreateWorkItem Form={tools.CreateWorkItem} />
+      ) : (
+        <CreateWorkItem tools={tools} />
+      );
+    case "wiki":
+      return <WikiLibrary tools={tools} />;
+    case "links":
+      return (
+        <div className="flex flex-col gap-3">
+          <QuickLinksBody />
+          {tools.links?.quickLinks && <HostLink href={tools.links.quickLinks}>Manage quick links</HostLink>}
+        </div>
+      );
+    case "department":
+      return <DepartmentWork tools={tools} />;
+  }
+}
+
+function CreatedNote({ item }: { item: HostWorkItem }) {
+  return (
+    <p className="rounded-lg bg-layer-1 px-3 py-2 text-13" role="status">
+      Created <HostLink href={item.href}>{item.ref}</HostLink> <span className="text-secondary">{item.name}</span>
+    </p>
+  );
+}
+
+/** The host's own full create form, with a note linking to each work item it creates. */
+function HostCreateWorkItem({ Form }: { Form: ComponentType<HostCreateWorkItemProps> }) {
+  const [created, setCreated] = useState<HostWorkItem | null>(null);
+  return (
+    <div className="flex flex-col gap-3">
+      {created && <CreatedNote item={created} />}
+      <Form
+        onCreated={(item) => {
+          setCreated(item);
+          boardFeed.refresh("myWork");
+        }}
+      />
+    </div>
   );
 }
 
@@ -154,8 +241,8 @@ function CreateWorkItem({ tools }: { tools: HostLobbyTools }) {
     return <p className="text-13 text-secondary">You are not in any project you can add work items to.</p>;
 
   return (
-    <form className="flex flex-col gap-3" onSubmit={submit} noValidate>
-      <div className="flex flex-col gap-1.5">
+    <form className="grid gap-3 @md:grid-cols-2" onSubmit={submit} noValidate>
+      <div className="flex flex-col gap-1.5 @md:col-span-2">
         <Label htmlFor={`${id}-title`}>Title</Label>
         <Input
           id={`${id}-title`}
@@ -165,7 +252,7 @@ function CreateWorkItem({ tools }: { tools: HostLobbyTools }) {
           onChange={(event) => setTitle(event.target.value)}
         />
       </div>
-      <div className="flex flex-col gap-1.5">
+      <div className="flex flex-col gap-1.5 @md:col-span-2">
         <Label htmlFor={`${id}-project`}>Department / project</Label>
         <Select
           value={chosen}
@@ -191,66 +278,124 @@ function CreateWorkItem({ tools }: { tools: HostLobbyTools }) {
           </SelectContent>
         </Select>
       </div>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor={`${id}-priority`}>Priority</Label>
+        <Select value={priority} onValueChange={(value) => setPriority(value as HostPriority)}>
+          <SelectTrigger id={`${id}-priority`} className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {PRIORITIES.map((option) => (
+              <SelectItem key={option.id} value={option.id}>
+                {option.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      {tools.members && (
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor={`${id}-priority`}>Priority</Label>
-          <Select value={priority} onValueChange={(value) => setPriority(value as HostPriority)}>
-            <SelectTrigger id={`${id}-priority`} className="w-full">
+          <Label htmlFor={`${id}-assignee`}>Assignee</Label>
+          <Select
+            value={assigneeId || SELECT_NONE}
+            disabled={!members.data}
+            onValueChange={(value) => setAssigneeId(value === SELECT_NONE ? "" : value)}
+          >
+            <SelectTrigger id={`${id}-assignee`} className="w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {PRIORITIES.map((option) => (
-                <SelectItem key={option.id} value={option.id}>
-                  {option.label}
+              <SelectItem value={SELECT_NONE}>Nobody yet</SelectItem>
+              {members.data?.map((person) => (
+                <SelectItem key={person.id} value={person.id}>
+                  {person.name}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
         </div>
-        {tools.members && (
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor={`${id}-assignee`}>Assignee</Label>
-            <Select
-              value={assigneeId || SELECT_NONE}
-              disabled={!members.data}
-              onValueChange={(value) => setAssigneeId(value === SELECT_NONE ? "" : value)}
-            >
-              <SelectTrigger id={`${id}-assignee`} className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={SELECT_NONE}>Nobody yet</SelectItem>
-                {members.data?.map((person) => (
-                  <SelectItem key={person.id} value={person.id}>
-                    {person.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        )}
-      </div>
+      )}
       {(problem || create.isError) && (
-        <p className="text-13 text-danger-primary" role="alert">
+        <p className="text-13 text-danger-primary @md:col-span-2" role="alert">
           {problem ?? messageOf(create.error)}
         </p>
       )}
       {created && (
-        <p className="text-13" role="status">
-          Created <HostLink href={created.href}>{created.ref}</HostLink>
-        </p>
+        <div className="@md:col-span-2">
+          <CreatedNote item={created} />
+        </div>
       )}
-      <Button type="submit" disabled={create.isPending}>
+      <Button type="submit" className="@md:col-span-2 @md:justify-self-end" disabled={create.isPending}>
         {create.isPending ? "Creating…" : "Create work item"}
       </Button>
     </form>
   );
 }
 
-function WikiSearch({ tools }: { tools: HostLobbyTools }) {
+/** Opens a page in the lobby's reader when the host has one, else in the host in a new tab. */
+function WikiItem({ page, onOpen }: { page: HostWikiPage; onOpen: ((page: HostWikiPage) => void) | null }) {
+  const body = (
+    <>
+      <span className="flex w-full min-w-0 items-center gap-1 text-14">
+        <span aria-hidden>{page.kind === "material" ? "📎" : "📄"}</span>
+        <span className="min-w-0 flex-1 truncate">{page.title}</span>
+        {!onOpen && <ExternalLink className="size-3.5 shrink-0 text-tertiary" aria-hidden />}
+      </span>
+      {page.trail && <span className="w-full truncate text-12 font-regular text-tertiary">{page.trail}</span>}
+    </>
+  );
+  const rowClass = "flex h-auto w-full flex-col items-start gap-0.5 rounded-lg bg-layer-1 px-3 py-2 text-left";
+  return (
+    <li className="min-w-0">
+      {onOpen ? (
+        <Button variant="ghost" className={`${rowClass} hover:bg-layer-1-hover`} onClick={() => onOpen(page)}>
+          {body}
+        </Button>
+      ) : (
+        <a href={safeHref(page.href)} target="_blank" rel="noopener" className={`${rowClass} hover:bg-layer-1-hover`}>
+          {body}
+        </a>
+      )}
+    </li>
+  );
+}
+
+function WikiList({
+  pages,
+  empty,
+  onOpen,
+}: {
+  pages: { isPending: boolean; isError: boolean; data?: readonly HostWikiPage[] };
+  empty: string;
+  onOpen: ((page: HostWikiPage) => void) | null;
+}) {
+  if (pages.isPending) return <Skeleton className="h-24" />;
+  if (pages.isError || !pages.data)
+    return (
+      <p className="text-13 text-secondary" role="alert">
+        Couldn't reach the wiki right now.
+      </p>
+    );
+  if (pages.data.length === 0) return <p className="text-13 text-secondary">{empty}</p>;
+  return (
+    <ul className="grid gap-1.5 @lg:grid-cols-2">
+      {pages.data.map((page) => (
+        <WikiItem key={`${page.kind}-${page.id}`} page={page} onOpen={onOpen} />
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * The wiki as a library: search it, walk its folders, and read a page or material in the panel
+ * with the host's own viewer (or open it in the host when there is none).
+ */
+function WikiLibrary({ tools }: { tools: HostLobbyTools }) {
   const id = useId();
   const [text, setText] = useState("");
   const [query, setQuery] = useState("");
+  const [folderId, setFolderId] = useState<string | null>(null);
+  const [reading, setReading] = useState<HostWikiPage | null>(null);
   // Waits for a pause in typing, so every key press is not a request.
   useEffect(() => {
     const timer = setTimeout(() => setQuery(wikiQuery(text)), 300);
@@ -259,48 +404,130 @@ function WikiSearch({ tools }: { tools: HostLobbyTools }) {
   const results = useQuery({
     queryKey: ["lobby-tools", tools.account, "wiki", query],
     queryFn: () => tools.searchWiki!(query),
+    enabled: !!tools.searchWiki && (!!query || !folderId),
     staleTime: 60_000,
   });
+  const folders = useQuery({
+    queryKey: ["lobby-tools", tools.account, "wiki-folders"],
+    queryFn: () => tools.wikiFolders!(),
+    enabled: !!tools.wikiFolders,
+    staleTime: 5 * 60_000,
+  });
+  const inFolder = useQuery({
+    queryKey: ["lobby-tools", tools.account, "wiki-folder", folderId],
+    queryFn: () => tools.wikiFolder!(folderId!),
+    enabled: !!tools.wikiFolder && !!folderId,
+    staleTime: 60_000,
+  });
+  const Reader = tools.WikiReader;
+  const open = Reader ? setReading : null;
+
+  if (Reader && reading)
+    return (
+      <article className="flex flex-col gap-3" aria-label={reading.title}>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="ghost" size="sm" onClick={() => setReading(null)}>
+            <ArrowLeft aria-hidden /> Library
+          </Button>
+          <HostLink href={reading.href} className="ml-auto">
+            Open in a new tab
+          </HostLink>
+        </div>
+        <div className="min-w-0">
+          <h4 className="text-16 font-semibold break-words">{reading.title}</h4>
+          {reading.trail && <p className="text-12 text-tertiary">{reading.trail}</p>}
+        </div>
+        <div className="min-w-0">
+          <Reader page={reading} />
+        </div>
+      </article>
+    );
+
+  const trail = folders.data ? wikiTrail(folders.data, folderId) : [];
+  const children = folders.data ? wikiChildren(folders.data, folderId) : [];
+
   return (
     <div className="flex flex-col gap-3">
-      <Label className="sr-only" htmlFor={`${id}-q`}>
-        Search the wiki
-      </Label>
-      <Input
-        id={`${id}-q`}
-        type="search"
-        placeholder="Search the wiki"
-        value={text}
-        onChange={(event) => setText(event.target.value)}
-      />
-      <h4 className="text-12 font-semibold text-secondary uppercase">{query ? "Results" : "Recently opened"}</h4>
-      {results.isPending ? (
-        <Skeleton className="h-24" />
-      ) : results.isError ? (
-        <p className="text-13 text-secondary" role="alert">
-          Couldn't search the wiki right now.
-        </p>
-      ) : results.data.length === 0 ? (
-        <p className="text-13 text-secondary">{query ? "Nothing matches." : "Nothing opened lately."}</p>
+      {tools.searchWiki && (
+        <>
+          <Label className="sr-only" htmlFor={`${id}-q`}>
+            Search the wiki
+          </Label>
+          <Input
+            id={`${id}-q`}
+            type="search"
+            placeholder="Search the wiki"
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+          />
+        </>
+      )}
+      {query ? (
+        <>
+          <h4 className="text-12 font-semibold text-secondary uppercase">Results</h4>
+          <WikiList pages={results} empty="Nothing matches." onOpen={open} />
+        </>
       ) : (
-        <ul className="flex flex-col gap-1">
-          {results.data.map((page) => (
-            <li key={`${page.kind}-${page.id}`}>
-              <a
-                href={safeHref(page.href)}
-                target="_blank"
-                rel="noopener"
-                className="flex flex-col rounded-lg bg-layer-1 px-3 py-2 hover:bg-layer-1-hover"
-              >
-                <span className="truncate text-14">
-                  <span aria-hidden>{page.kind === "material" ? "📎 " : "📄 "}</span>
-                  {page.title}
+        <>
+          {tools.wikiFolders && (
+            <nav aria-label="Folders" className="flex flex-wrap items-center gap-0.5 text-13">
+              <Button variant="link" size="sm" className="px-1" onClick={() => setFolderId(null)}>
+                Library
+              </Button>
+              {trail.map((folder) => (
+                <span key={folder.id} className="flex min-w-0 items-center gap-0.5">
+                  <ChevronRight className="size-3.5 shrink-0 text-tertiary" aria-hidden />
+                  <Button
+                    variant="link"
+                    size="sm"
+                    className="max-w-48 truncate px-1"
+                    aria-current={folder.id === folderId ? "page" : undefined}
+                    onClick={() => setFolderId(folder.id)}
+                  >
+                    {folder.name}
+                  </Button>
                 </span>
-                {page.trail && <span className="truncate text-12 text-tertiary">{page.trail}</span>}
-              </a>
-            </li>
-          ))}
-        </ul>
+              ))}
+            </nav>
+          )}
+          {folders.isPending && tools.wikiFolders ? (
+            <Skeleton className="h-20" />
+          ) : folders.isError ? (
+            <p className="text-13 text-secondary" role="alert">
+              Couldn't load the wiki's folders.
+            </p>
+          ) : (
+            children.length > 0 && (
+              <ul className="grid gap-1.5 @md:grid-cols-2 @2xl:grid-cols-3" aria-label="Folders here">
+                {children.map((folder) => (
+                  <li key={folder.id} className="min-w-0">
+                    <Button
+                      variant="outline"
+                      className="h-auto w-full justify-start gap-2 px-3 py-2 text-left"
+                      onClick={() => setFolderId(folder.id)}
+                    >
+                      {folder.emoji ? (
+                        <span aria-hidden>{folder.emoji}</span>
+                      ) : (
+                        <Folder className="text-secondary" aria-hidden />
+                      )}
+                      <span className="min-w-0 flex-1 truncate">{folder.name}</span>
+                      {folder.count > 0 && <span className="text-12 font-regular text-tertiary">{folder.count}</span>}
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )
+          )}
+          {folderId
+            ? tools.wikiFolder && <WikiList pages={inFolder} empty="Nothing in this folder yet." onOpen={open} />
+            : tools.searchWiki && (
+                <>
+                  <h4 className="text-12 font-semibold text-secondary uppercase">Recently opened</h4>
+                  <WikiList pages={results} empty="Nothing opened lately." onOpen={open} />
+                </>
+              )}
+        </>
       )}
       {tools.links?.wiki && <HostLink href={tools.links.wiki}>Open the wiki</HostLink>}
     </div>
@@ -328,7 +555,7 @@ function DepartmentWork({ tools }: { tools: HostLobbyTools }) {
       <h4 className="text-14 font-semibold">{department ?? "Your department"}</h4>
       {department === null && <p className="text-13 text-secondary">You are not placed in a department yet.</p>}
       {department !== null && items.length === 0 && <p className="text-13 text-secondary">Nothing open right now.</p>}
-      <ul className="flex flex-col gap-2">
+      <ul className="grid gap-2 @2xl:grid-cols-2">
         {items.map((item) => (
           <WorkItemRow key={item.id} item={item} today={today} />
         ))}

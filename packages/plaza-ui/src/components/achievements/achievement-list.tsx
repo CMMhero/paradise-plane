@@ -100,6 +100,7 @@ function AchievementCard({
                 {tier.threshold} {achievement.unit}
               </span>
             )}
+            {tier.xp ? <span className="text-11 font-medium text-accent-primary">+{tier.xp} XP</span> : null}
             <span className="text-11 text-secondary">{percent(tier.held_by)}</span>
           </li>
         ))}

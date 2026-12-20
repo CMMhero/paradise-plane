@@ -54,7 +54,7 @@ export function ContinueAsButton({ session }: { session: NonNullable<TGodModeSig
       <Button size="xl" className="w-full" loading={busy} prependIcon={<LogIn />} onClick={() => void go()}>
         {fill(s.sign_in.continue_as, { name: session.display_name })}
       </Button>
-      <p className="text-center text-12 text-tertiary">{fill(s.sign_in.continue_as_hint, { email: session.email })}</p>
+      <p className="text-center text-13 text-tertiary">{fill(s.sign_in.continue_as_hint, { email: session.email })}</p>
       <ErrorLine error={error} />
     </div>
   );
@@ -175,14 +175,13 @@ export function CodeForm({ method, email }: { method: TCodeMethod; email: string
     <form className="space-y-4" onSubmit={(e) => void submit(e)} noValidate>
       {!needsSend && (
         <div className="w-full space-y-1">
-          <label className="text-13 font-medium text-secondary" htmlFor="god-mode-code">
+          <label className="text-13 font-medium text-tertiary" htmlFor="god-mode-code">
             {s.sign_in.code_label[method]}
           </label>
           <Input
-            className="w-full"
+            className="h-10 w-full border border-strong !bg-surface-1"
             id="god-mode-code"
             name="code"
-            inputSize="md"
             inputMode={method === "recovery" ? "text" : "numeric"}
             autoComplete="one-time-code"
             placeholder={s.sign_in.code_placeholder[method]}

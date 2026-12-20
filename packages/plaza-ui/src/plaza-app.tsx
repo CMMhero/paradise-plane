@@ -59,8 +59,8 @@ export type PlazaAppProps = {
   hostChat?: HostChat;
   /**
    * The host's work tools for the lobby: what the widget boards in the rooms show (your work
-   * items, announcements, stickies, quick links) and the Work panel (new work item, wiki, quick
-   * links, department work). Each member is optional; the lobby hides what is left out.
+   * items, announcements, stickies, quick links) and the work panels (new work item, wiki library,
+   * quick links, department work). Each member is optional; the lobby hides what is left out.
    */
   hostLobbyTools?: HostLobbyTools;
 };

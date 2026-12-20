@@ -92,7 +92,9 @@ export function ProfileHeader({ card, status, actions }: { card: CardModel; stat
     >
       {card.cover !== "none" && <ProfileBanner card={card} />}
       <div className={`flex flex-col gap-4 px-5 pb-5 ${minimal ? "pt-5" : ""}`}>
-        <div className={`flex flex-wrap justify-between gap-3 ${minimal ? "items-center" : "-mt-9 items-end"}`}>
+        <div
+          className={`relative z-10 flex flex-wrap justify-between gap-3 ${minimal ? "items-center" : "-mt-9 items-end"}`}
+        >
           <ProfileFace
             name={card.name}
             url={card.avatar.url}

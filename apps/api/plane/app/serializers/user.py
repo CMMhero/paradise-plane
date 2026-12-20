@@ -224,7 +224,8 @@ class ProfileSerializer(BaseSerializer):
     class Meta:
         model = Profile
         fields = "__all__"
-        read_only_fields = ["user"]
+        # Jabatan diisi Super Admin lewat struktur organisasi (God Mode), bukan oleh pemilik akun.
+        read_only_fields = ["user", "job_title"]
 
 
 class AccountSerializer(BaseSerializer):

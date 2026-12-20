@@ -8,6 +8,35 @@ Date format: YYYY-MM-DD. Commit references point to this repository.
 
 ## 2026-12-20
 
+### Version 2.32.0
+
+- **2.31.0 to 2.32.0, minor.** Work tools you can really work from inside the
+  lobby, four evenly split floors, the real warehouse stock from Inquiry, and
+  XP from achievements. No Space migration. Operator steps:
+  - Plaza first, on the commit in `packages/plaza-ui/PLAZA_REF` (no migration;
+    checklist in `docs/RELEASE-2.32.md` of the Plaza repo).
+  - Optional, to show the real warehouse stock: deploy Inquiry's
+    `GET /api/stock/export` route, then set `WAREHOUSE_INQUIRY_URL` and
+    `WAREHOUSE_INQUIRY_TOKEN` in Plaza's `.env` and restart it.
+- **Work tools.** New work item, Wiki library, Quick links and Department work
+  are separate panels in the lobby's Apps menu, wide and no longer cut off. New
+  work item is Space's own create form (description, state, labels, dates,
+  attachments); the wiki shows folders and opens pages inside the panel.
+- **Lobby.** Four floors with 3, 3, 2 and 2 rooms. A local clock sits in the
+  top right. With the emote menu open, keys 1 to 9 send that emote at once.
+  Moving your character yourself stops a tapped walk. Flange, pipe, fitting and
+  valve posters hang in the hallway, training room and warehouse.
+- **Achievements pay XP.** Each tier adds 10, 25 or 50 XP to your level (the
+  lobby's locked looks and rooms). Season XP and leaderboards still count work
+  only.
+- **Warehouse.** Plaza pulls the live stock from Inquiry every hour, with
+  better sorting of the real SAP file.
+- **Profile.** The photo is no longer cut off by the cover, the banner picker
+  wraps, there is an Open in new tab button, and a new link's site icon is
+  fetched when you save. Job title is set by the organization (God Mode) and
+  can no longer be edited by the person; the setup wizard no longer asks for it.
+- **God Mode sign-in** now looks and flows like the Space sign-in page.
+
 ### Version 2.31.0
 
 - **2.30.0 to 2.31.0, minor.** A bigger lobby world, public profiles by default,

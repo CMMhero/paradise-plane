@@ -11,8 +11,12 @@ import { describe, expect, it } from "vite-plus/test";
 import type { TActivityEntityData, TSticky } from "@plane/types";
 import {
   departemenPerProject,
+  emojiFolderWiki,
+  folderWikiLobby,
   halamanTerakhirLobby,
+  isiFolderWikiLobby,
   isuLobby,
+  jejakFolderWiki,
   lingkupDepartemen,
   pengumumanLobby,
   pesanGalatApi,
@@ -23,7 +27,7 @@ import {
 } from "@/components/plaza/lobby-tools-map";
 import type { TMemberPlacement } from "@/services/member-profile.service";
 import type { TStrukturOrganisasi } from "@/services/organisasi.service";
-import type { TWikiSearchResult } from "@/services/wiki.service";
+import type { TWikiDepartmentPage, TWikiFolder, TWikiMaterial, TWikiSearchResult } from "@/services/wiki.service";
 
 const struktur: TStrukturOrganisasi = {
   aktif: true,
@@ -187,6 +191,66 @@ describe("wiki", () => {
     ] as unknown as TActivityEntityData[];
     expect(halamanTerakhirLobby(kunjungan, "acme", "Tanpa judul")).toEqual([
       { id: "pg", title: "Tanpa judul", trail: "WH", kind: "page", href: "/acme/projects/p-wh/pages/pg" },
+    ]);
+  });
+});
+
+const folder = (id: string, parent_id: string | null, nama: string, extra: Partial<TWikiFolder> = {}) =>
+  ({
+    id,
+    parent_id,
+    nama,
+    logo_props: null,
+    archived_at: null,
+    jumlah_materi: 0,
+    jumlah_halaman: 0,
+    ...extra,
+  }) as TWikiFolder;
+
+const urai = (kode: string) => String.fromCodePoint(...kode.split("-").map(Number));
+
+describe("perpustakaan wiki", () => {
+  const pohon = [
+    folder("f-gd", null, "Gudang", {
+      departemen_id: "dp-wh",
+      jumlah_materi: 2,
+      jumlah_halaman: 1,
+      logo_props: { in_use: "emoji", emoji: { value: "128230" } },
+    }),
+    folder("f-sop", "f-gd", "SOP", { logo_props: { in_use: "emoji", emoji: { value: "📘" } } }),
+    folder("f-lama", null, "Arsip", { archived_at: "2026-01-01T00:00:00Z" }),
+    folder("f-a", "f-b", "Putar A"),
+    folder("f-b", "f-a", "Putar B"),
+  ];
+
+  it("emoji folder: kode desimal diurai, emoji dipakai apa adanya, ikon jadi null", () => {
+    expect(emojiFolderWiki({ in_use: "emoji", emoji: { value: "128230" } }, urai)).toBe("📦");
+    expect(emojiFolderWiki({ in_use: "emoji", emoji: { value: "📘" } }, urai)).toBe("📘");
+    expect(emojiFolderWiki({ in_use: "icon", icon: { name: "book" } }, urai)).toBeNull();
+    expect(emojiFolderWiki(null, urai)).toBeNull();
+  });
+
+  it("folder yang diarsipkan tidak ikut; jumlah = materi + halaman", () => {
+    const hasil = folderWikiLobby(pohon, urai);
+    expect(hasil.map((f) => f.id)).toEqual(["f-gd", "f-sop", "f-a", "f-b"]);
+    expect(hasil[0]).toEqual({ id: "f-gd", parentId: null, name: "Gudang", emoji: "📦", count: 3 });
+    expect(hasil[1]).toMatchObject({ parentId: "f-gd", emoji: "📘", count: 0 });
+  });
+
+  it("jejak folder dari puncak, aman dari induk yang berputar", () => {
+    expect(jejakFolderWiki(pohon, "f-sop")).toBe("Gudang / SOP");
+    expect(jejakFolderWiki(pohon, "f-a")).toBe("Putar B / Putar A");
+    expect(jejakFolderWiki(pohon, "hilang")).toBeNull();
+  });
+
+  it("isi folder: halaman departemen dulu, lalu materi dengan jejak foldernya", () => {
+    const materi = [{ id: "m1", judul: "", name: "rak.pdf" }] as TWikiMaterial[];
+    const halaman = [
+      { id: "h1", name: "Serah terima", project_id: "p-wh", departemen_nama: "Gudang", can_open_in_project: true },
+    ] as TWikiDepartmentPage[];
+    expect(isiFolderWikiLobby({ folderId: "f-sop", pohon, materi, halaman }, "acme")).toEqual([
+      { id: "h1", title: "Serah terima", trail: "Gudang", kind: "page", href: "/acme/projects/p-wh/pages/h1" },
+      { id: "m1", title: "rak.pdf", trail: "Gudang / SOP", kind: "material", href: "/acme/wiki/materi/m1" },
     ]);
   });
 });

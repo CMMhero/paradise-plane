@@ -10,44 +10,51 @@ import type { LobbyRoomId } from "./lobby.ts";
  * This file holds data only and imports no values from lobby.ts, so lobby.ts can import it.
  */
 
-export const LOBBY_FLOOR_IDS = ["ground", "l1", "l2"] as const;
+/** Bottom floor first. Ids are only ever added; a new floor also needs its row in `FLOOR_INFO`. */
+export const LOBBY_FLOOR_IDS = ["ground", "l1", "l2", "l3"] as const;
 export const LobbyFloorId = z.enum(LOBBY_FLOOR_IDS);
 export type LobbyFloorId = z.infer<typeof LobbyFloorId>;
 
 export type LobbyFloor = {
   id: LobbyFloorId;
   name: string;
-  /** On the lift's buttons: G, 1, 2. */
+  /** On the lift's buttons: G, 1, 2, 3. */
   short: string;
   blurb: string;
   /** The room the lift opens into on this floor. It must have a `lift` object. */
   landing: LobbyRoomId;
 };
 
-/** Bottom floor first: the lift panel lists them in this order, top floor last. */
-export const LOBBY_FLOORS: readonly LobbyFloor[] = [
-  {
-    id: "ground",
+/** Each floor's details. A floor id without a row here fails the type check. */
+const FLOOR_INFO: Readonly<Record<LobbyFloorId, Omit<LobbyFloor, "id">>> = {
+  ground: {
     name: "Ground floor",
     short: "G",
-    blurb: "Hallway, lounge, library, cafe, pantry, rest area and the garden.",
+    blurb: "Hallway, lounge and cafe.",
     landing: "hallway",
   },
-  {
-    id: "l1",
+  l1: {
     name: "Level 1",
     short: "1",
-    blurb: "Monitor office and training room.",
+    blurb: "Monitor office, training room and the focus library.",
     landing: "office",
   },
-  {
-    id: "l2",
+  l2: {
     name: "Level 2",
     short: "2",
-    blurb: "The warehouse: stock racks and the store terminal.",
+    blurb: "The warehouse, with its stock racks and terminal, and the pantry.",
     landing: "warehouse",
   },
-];
+  l3: {
+    name: "Level 3",
+    short: "3",
+    blurb: "The roof: rest area and the roof garden.",
+    landing: "rest",
+  },
+};
+
+/** Bottom floor first (`LOBBY_FLOOR_IDS` order): the lift panel lists them top floor first. */
+export const LOBBY_FLOORS: readonly LobbyFloor[] = LOBBY_FLOOR_IDS.map((id) => ({ id, ...FLOOR_INFO[id] }));
 
 /**
  * Which floor each room is on. The order inside a floor is the order the room picker lists them.
@@ -56,14 +63,14 @@ export const LOBBY_FLOORS: readonly LobbyFloor[] = [
 export const ROOM_FLOOR: Readonly<Record<LobbyRoomId, LobbyFloorId>> = {
   hallway: "ground",
   lounge: "ground",
-  library: "ground",
   cafe: "ground",
-  pantry: "ground",
-  rest: "ground",
-  garden: "ground",
   office: "l1",
   training: "l1",
+  library: "l1",
   warehouse: "l2",
+  pantry: "l2",
+  rest: "l3",
+  garden: "l3",
 };
 
 export const floorOf = (room: LobbyRoomId): LobbyFloorId => ROOM_FLOOR[room];

@@ -1138,9 +1138,10 @@ const en = {
   },
   /** God Mode sign-in screen: the same methods as Space (paradise/MASUK.md, "God Mode sign-in"). */
   sign_in: {
-    eyebrow: "God Mode",
     heading: "Sign in",
-    sub_heading: "Use the same sign-in as Space. Only Super Admins get in.",
+    footer: "Only Super Admins can sign in to God Mode.",
+    clear_email: "Clear email",
+    other_ways: "Other ways:",
     continue_as: "Continue as {name}",
     continue_as_hint: "You're signed in to Space in this browser as {email}.",
     passkey: "Sign in with a passkey",
@@ -1150,7 +1151,6 @@ const en = {
     or: "or",
     email: "Email",
     email_placeholder: "name@company.com",
-    method_label: "Sign in with",
     method: {
       email: "Email code",
       totp: "Authenticator app",

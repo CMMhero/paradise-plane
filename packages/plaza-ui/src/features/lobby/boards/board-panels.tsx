@@ -323,19 +323,25 @@ export function QuickLinkList() {
   );
 }
 
+/** Your quick links: the host's own (editable) widget when it has one, else the plain list. */
+export function QuickLinksBody() {
+  const hosted = useHostWidget("host:quick_links");
+  useRefreshOnClose("quickLinks");
+  return hosted ?? <QuickLinkList />;
+}
+
 /** The garden board: your quick links, editable through the host's own widget. */
 export function QuickLinksPanel() {
   const slot = useBoard("quickLinks");
   const tools = useHostLobbyTools();
-  const hosted = useHostWidget("host:quick_links");
-  useRefreshOnClose("quickLinks");
+  const hosted = !!useHostWidgets()["host:quick_links"];
   const all = tools?.links?.quickLinks;
   return (
     <PanelBody
       heading="Quick links"
       actions={hosted ? all && <HostLink href={all}>All</HostLink> : <RefreshButton board="quickLinks" slot={slot} />}
     >
-      {hosted ?? <QuickLinkList />}
+      <QuickLinksBody />
     </PanelBody>
   );
 }

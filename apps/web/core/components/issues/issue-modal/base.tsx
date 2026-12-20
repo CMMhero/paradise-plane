@@ -53,6 +53,7 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
     primaryButtonText,
     isProjectSelectionDisabled = false,
     showActionItemsOnUpdate = false,
+    inline = false,
   } = props;
   const issueStoreType = useIssueStoreType();
 
@@ -471,6 +472,9 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
     handleDuplicateIssueModal: handleDuplicateIssueModal,
     isProjectSelectionDisabled: isProjectSelectionDisabled,
   };
+
+  // Kustomisasi Paradise: formulir di tempat (lobby Plaza) tanpa modal dan tanpa simpan ke draft.
+  if (inline) return <IssueFormRoot {...commonIssueModalProps} />;
 
   return (
     <ModalCore

@@ -6,7 +6,7 @@ import {
   type RoomObject,
   type Seat,
 } from "@plaza/contracts";
-import { bigPlant, crate, plant, SHADOW, wallClock, type Paint, type Palette } from "./room-art-kit";
+import { bigPlant, crate, partPoster, plant, SHADOW, wallClock, type Paint, type Palette } from "./room-art-kit";
 
 /**
  * The still art of the rooms added with the world foundation (pantry, rest area, garden, monitor
@@ -575,7 +575,7 @@ export const WORLD_DECOR: Record<WorldRoomId, (p: Paint, room: LobbyRoomDef, pal
     mug(p, 170, 508, "#f4f1ea");
     p(1060, 290, 12, 70, "#40464c");
     p(1048, 272, 36, 22, "#f2d06b");
-    bigPlant(p, 860, 180);
+    bigPlant(p, 790, 180);
     bigPlant(p, 1080, 600);
     plant(p, 60, 700);
     plant(p, 1080, 160);
@@ -655,6 +655,14 @@ export const WORLD_DECOR: Record<WorldRoomId, (p: Paint, room: LobbyRoomDef, pal
     p(1160, 290, 8, 10, "#f4f1ea");
     p(1174, 290, 8, 10, "#f4f1ea");
     wallClock(p, 1100, 50);
+    // The course material on the wall: the four part families people are trained on.
+    for (const [x, kind] of [
+      [120, "pipe"],
+      [190, "flange"],
+      [260, "fitting"],
+      [330, "valve"],
+    ] as const)
+      partPoster(p, kind, x, 18);
     bigPlant(p, 1220, 200);
     bigPlant(p, 60, 200);
     plant(p, 1220, 780);
@@ -703,6 +711,14 @@ export const WORLD_DECOR: Record<WorldRoomId, (p: Paint, room: LobbyRoomDef, pal
     // A fire extinguisher and a safety sign.
     p(260, 50, 10, 26, "#c81e2c");
     p(262, 44, 6, 6, "#2b2b2b");
+    // Part-family charts for the stock people: pipe, flange, fitting and valve.
+    for (const [x, kind] of [
+      [340, "pipe"],
+      [410, "flange"],
+      [480, "fitting"],
+      [660, "valve"],
+    ] as const)
+      partPoster(p, kind, x, 18);
     p(560, 30, 60, 36, "#2f9e6e");
     p(568, 38, 44, 6, "#f4f1ea");
     p(568, 50, 30, 6, "#f4f1ea");

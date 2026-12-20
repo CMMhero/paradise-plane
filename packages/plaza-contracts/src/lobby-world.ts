@@ -1,5 +1,5 @@
-import { LOBBY_FLOORS, floorById, floorOf, type LobbyFloor, type LobbyFloorId } from "./lobby-floors.ts";
-import { LOBBY_ROOMS, roomById, type LobbyRoomDef, type LobbyRoomId } from "./lobby.ts";
+import { LOBBY_FLOORS, floorById, floorOf, roomsOnFloor, type LobbyFloor, type LobbyFloorId } from "./lobby-floors.ts";
+import { roomById, type LobbyRoomDef, type LobbyRoomId } from "./lobby.ts";
 import type { RoomObject } from "./lobby-objects.ts";
 
 /**
@@ -31,7 +31,7 @@ export function liftArrival(room: LobbyRoomDef): { arrive: { x: number; y: numbe
 export function roomsByFloor(): { floor: LobbyFloor; rooms: LobbyRoomDef[] }[] {
   return LOBBY_FLOORS.map((floor) => ({
     floor,
-    rooms: LOBBY_ROOMS.filter((room) => floorOf(room.id) === floor.id),
+    rooms: roomsOnFloor(floor.id).map(roomById),
   }));
 }
 

@@ -318,6 +318,8 @@ export function LobbyCanvas({
         // Seated and not steering: stay put. Any key, stick or tap walks off the seat.
         live.current.onWalk(seated && !intent ? null : intent, dt);
         if ("dx" in (intent ?? {})) {
+          // Steering by hand ends a tapped walk: letting go must not resume the old route.
+          controls.target = null;
           controls.pendingSeat = null;
           controls.pendingInteract = null;
           controls.pendingUse = null;

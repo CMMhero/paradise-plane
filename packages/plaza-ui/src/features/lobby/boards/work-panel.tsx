@@ -1,30 +1,29 @@
-import { Briefcase, X } from "lucide-react";
+import { X } from "lucide-react";
 import { Button } from "../../../components/ui/button";
 import { Hint } from "../../../components/ui/tooltip";
-import { hasLobbyTools, useHostLobbyTools } from "../../../host-lobby-tools";
 import { cn } from "../../../lib/utils";
-import { LobbyToolsPanel } from "./lobby-tools-panel";
+import { lobbyTool, LobbyToolsPanel, type ToolSection } from "./lobby-tools-panel";
 
-/** Whether the lobby offers its Work panel: only when the host serves some part of it. */
-export const useHasWorkTools = (): boolean => hasLobbyTools(useHostLobbyTools());
+export { lobbyTool, useLobbyTools, type ToolSection } from "./lobby-tools-panel";
 
-export const WORK_PANEL_LABEL = "Work tools";
-
-/** The Work panel as the lobby's side panel (or sheet), opened from the Apps menu. */
+/** One work panel (new work item, wiki library, quick links, department work) as the lobby's side panel or sheet. */
 export function WorkPanel({
+  tool,
   onClose,
   closeTitle,
   compact,
 }: {
+  tool: ToolSection;
   onClose: () => void;
   closeTitle: string;
   compact: boolean;
 }) {
+  const { label, icon: Icon } = lobbyTool(tool);
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className={cn("flex items-center justify-between gap-2 border-b px-4 py-2", compact && "hidden")}>
-        <h2 className="flex items-center gap-2 truncate text-16 font-semibold">
-          <Briefcase className="size-4" aria-hidden /> {WORK_PANEL_LABEL}
+        <h2 className="flex min-w-0 items-center gap-2 truncate text-16 font-semibold">
+          <Icon className="size-4 shrink-0" aria-hidden /> {label}
         </h2>
         <Hint label={closeTitle}>
           <Button variant="ghost" size="icon" className="size-10" aria-label="Close" onClick={onClose}>
@@ -33,7 +32,7 @@ export function WorkPanel({
         </Hint>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <LobbyToolsPanel />
+        <LobbyToolsPanel tool={tool} />
       </div>
     </div>
   );
