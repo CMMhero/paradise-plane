@@ -218,7 +218,7 @@ export function usePlazaLobbyTools(slug: string): HostLobbyTools | undefined {
         return daftarIsu(respons).map(kePapan);
       },
       workStates: async (projectId) =>
-        stateLobby(sortStates((await stateStore.fetchProjectStates(slug, projectId)) ?? [])),
+        stateLobby(sortStates(await stateStore.fetchProjectStates(slug, projectId)) ?? []),
       // Lewat store isu project, jadi aturan persetujuan (KEP-55) dan store detail ikut; jawaban
       // diambil ulang dari server supaya state yang ditahan untuk persetujuan terlihat apa adanya.
       updateWorkItem: async (item, { stateId, priority }) => {
