@@ -19,6 +19,14 @@ import {
   LobbyDoodleState,
   LobbySecretRequest,
 } from "./lobby-play.ts";
+import {
+  LobbyWatchAddRequest,
+  LobbyWatchControlRequest,
+  LobbyWatchEvent,
+  LobbyWatchJoinRequest,
+  LobbyWatchRefusedEvent,
+  WatchState,
+} from "./lobby-watch.ts";
 
 /**
  * The lobby (module M7): small shared rooms on the realtime hub. Each room is its own channel
@@ -614,8 +622,9 @@ export const LOBBY_ROOMS: readonly LobbyRoomDef[] = [
       thing("prop", "rccar", "RC car", [450, 660, 110, 100], { x: 505, y: 640 }),
       thing("play", "pingpong", "Ping-pong table", [560, 430, 140, 80], { x: 630, y: 540 }),
       thing("play", "foosball", "Foosball table", [760, 560, 100, 56], { x: 810, y: 650 }),
-      // The TV's power is shared (a toggle); the channel is each viewer's own, from the remote.
-      thing("toggle", "tv", "TV", [214, 8, 120, 52], { x: 274, y: 150 }),
+      // Watch together (lobby-watch.ts): the TV plays YouTube in step for the room. The remote's
+      // pretend channels are each viewer's own and show while nothing is playing.
+      thing("tv", "tv", "TV", [214, 8, 120, 52], { x: 274, y: 150 }),
       thing("prop", "remote", "TV remote", [290, 316, 14, 8], { x: 300, y: 340 }),
       thing("prop", "piano", "Keyboard", [50, 680, 120, 40], { x: 110, y: 740 }),
     ],
@@ -870,6 +879,10 @@ export const LobbyClientEvent = z.discriminatedUnion("kind", [
   /** A stroke on the drawing board, or wiping it (see lobby-play.ts). */
   LobbyDoodleRequest,
   LobbyDoodleClearRequest,
+  /** Watch together: queue a video, control it, or join it (see lobby-watch.ts). */
+  LobbyWatchAddRequest,
+  LobbyWatchControlRequest,
+  LobbyWatchJoinRequest,
 ]);
 export type LobbyClientEvent = z.infer<typeof LobbyClientEvent>;
 
@@ -904,6 +917,8 @@ export const LobbyServerEvent = z.discriminatedUnion("kind", [
     objects: z.array(LobbyObjectState).optional(),
     /** What is drawn on the room's drawing boards. Older servers send none. */
     doodles: z.array(LobbyDoodleState).optional(),
+    /** The room's TVs that have something on (see lobby-watch.ts), as of `t`. Older servers send none. */
+    watch: z.array(WatchState).optional(),
   }),
   z.object({ kind: z.literal("join"), person: LobbyPerson, t: z.number().optional() }),
   z.object({ kind: z.literal("leave"), sub: z.string() }),
@@ -949,6 +964,9 @@ export const LobbyServerEvent = z.discriminatedUnion("kind", [
   /** Someone drew on a board, or wiped it. */
   LobbyDoodleEvent,
   LobbyDoodleClearEvent,
+  /** A TV's watch state changed; a watch request of yours was refused. */
+  LobbyWatchEvent,
+  LobbyWatchRefusedEvent,
 ]);
 export type LobbyServerEvent = z.infer<typeof LobbyServerEvent>;
 

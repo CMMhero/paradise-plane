@@ -6,9 +6,9 @@ import { clockSaying, colonOn, handAngles, ledText, wishTime } from "./world-clo
 import { activityMotion, burst, goldenCup, konamiKey, pickUpPlane, resetFx, stepPlay, throwPlane } from "./world-fx";
 import { objectAction, objectHandler, objectVerb } from "./world-objects";
 import { plantState, rcCarAt, TIPS, vaneAngle } from "./world-props";
-import { resetPlay, setPlayFrame, setPlaySender, type PlayFrame } from "./world-play";
+import { readPlay, resetPlay, setPlayFrame, setPlaySender, type PlayFrame } from "./world-play";
 
-const NEW_KINDS = new Set(["clock", "prop", "doodle", "exercise", "play", "toggle", "camera"]);
+const NEW_KINDS = new Set(["clock", "prop", "doodle", "exercise", "play", "toggle", "camera", "tv"]);
 const things = LOBBY_ROOMS.flatMap((room) =>
   room.objects.filter((object) => NEW_KINDS.has(object.kind)).map((object) => ({ room, object })),
 );
@@ -80,12 +80,37 @@ describe("the playful objects", () => {
   });
 
   test("switch verbs follow the shared state", () => {
+    const rest = LOBBY_ROOMS.find((room) => room.objects.some((object) => object.bind === "fan"))!;
+    const fan = rest.objects.find((object) => object.bind === "fan")!;
+    setPlayFrame(frameIn(rest.id));
+    expect(objectVerb(fan)).toBe("Turn the fan on");
+    setPlayFrame(frameIn(rest.id, { objects: new Map([[fan.id, { by: "x", until: Date.now() + 60_000 }]]) }));
+    expect(objectVerb(fan)).toBe("Turn the fan off");
+  });
+
+  test("the TVs open the Watch panel; the remote flips your own pretend channels", () => {
     const lounge = roomById("lounge");
-    const tv = lounge.objects.find((object) => object.bind === "tv")!;
+    const tv = lounge.objects.find((object) => object.id === "tv")!;
+    expect(objectAction(tv)).toBe("panel");
+    expect(objectVerb(tv)).toBe("Watch together");
+    expect(objectAction(roomById("training").objects.find((object) => object.id === "tv-training")!)).toBe("panel");
+    const remote = lounge.objects.find((object) => object.bind === "remote")!;
     setPlayFrame(frameIn("lounge"));
-    expect(objectVerb(tv)).toBe("Turn the TV on");
-    setPlayFrame(frameIn("lounge", { objects: new Map([[tv.id, { by: "x", until: Date.now() + 60_000 }]]) }));
-    expect(objectVerb(tv)).toBe("Turn the TV off");
+    const run = () =>
+      objectHandler(remote)!.run!({
+        object: remote,
+        room: lounge,
+        openPath: () => {},
+        openTool: () => {},
+        toast: () => {},
+      });
+    run();
+    expect(readPlay("tvOn", false)).toBe(true);
+    expect(readPlay("tvChannel", -1)).toBe(0);
+    for (let i = 0; i < 4; i++) run();
+    expect(readPlay("tvChannel", -1)).toBe(4);
+    run();
+    expect(readPlay("tvOn", true)).toBe(false);
   });
 
   test("each secret that belongs to an object points at one in its room", () => {

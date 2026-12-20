@@ -14,8 +14,10 @@ import { drawFigure } from "./figure-draw";
 import { canvasFont } from "./lobby-font";
 import type { DrawPerson, Scene } from "./lobby-draw";
 import { beddingOf } from "./room-art-world";
+import { drawAmbientBelow, drawSteam, drawWindowWeather } from "./world-ambient";
 import { drawCamera, drawCeilingCameras, drawMonitorBank, drawSunlight } from "./world-fx";
 import { objectHandler, objectVerb } from "./world-objects";
+import { isWatching } from "./watch-store";
 
 /**
  * The moving parts of the world, drawn every frame on top of the still room art: steam from a
@@ -48,17 +50,9 @@ function useOf(scene: Scene, object: RoomObject): { progress: number; left: numb
   return { progress: busy > 0 ? Math.min(1, Math.max(0, 1 - left / busy)) : 1, left };
 }
 
+/** A machine's steam: soft puffs (world-ambient.ts), held still with reduced motion. */
 function steam(ctx: CanvasRenderingContext2D, x: number, y: number, now: number, still: boolean) {
-  for (let i = 0; i < 3; i++) {
-    const phase = still ? i / 3 : (((now / 900 + i / 3) % 1) + 1) % 1;
-    const rise = phase * 26;
-    const sway = Math.sin(phase * 6 + i) * 4;
-    ctx.globalAlpha = 0.7 * (1 - phase);
-    ctx.fillStyle = "#ffffff";
-    const size = 4 + phase * 5;
-    ctx.fillRect(Math.round(x + sway - size / 2), Math.round(y - rise), size, size);
-  }
-  ctx.globalAlpha = 1;
+  drawSteam(ctx, x, y, still ? 600 : now, 1.6);
 }
 
 function drawObjectEffect(ctx: CanvasRenderingContext2D, scene: Scene, object: RoomObject) {
@@ -149,7 +143,9 @@ function drawObjectEffect(ctx: CanvasRenderingContext2D, scene: Scene, object: R
 
 /** Effects of objects in use and anything handlers draw on their objects. Before people, so people stand in front. */
 export function drawObjects(ctx: CanvasRenderingContext2D, scene: Scene) {
+  drawAmbientBelow(ctx, scene);
   drawSunlight(ctx, scene.room, scene.now, scene.reducedMotion);
+  drawWindowWeather(ctx, scene.room, scene.now, scene.reducedMotion);
   drawCeilingCameras(ctx, scene.room, scene.now, scene.reducedMotion);
   for (const object of scene.room.objects) {
     drawObjectEffect(ctx, scene, object);
@@ -265,14 +261,19 @@ export function tagLift(room: LobbyRoomDef, person: LobbyPerson): number {
   return seatPose(seatOfPerson(room, person)) === "lie" ? 16 : 0;
 }
 
-/** What someone holds after using something (a cup), beside their hand, while it lasts. */
+/**
+ * What someone holds after using something (a cup), beside their hand, while it lasts; else 📺
+ * while they watch a video on one of the room's TVs (watch together).
+ */
 export function drawStatus(ctx: CanvasRenderingContext2D, scene: Scene, drawn: DrawPerson) {
   const status = drawn.entry.person.status;
-  if (!status || Date.parse(status.until) <= scene.now) return;
+  const live = status && Date.parse(status.until) > scene.now ? status : null;
+  const glyph = live ? STATUS_INFO[live.kind].glyph : isWatching(drawn.entry.person.sub) ? "📺" : null;
+  if (!glyph) return;
   if (seatPose(seatOfPerson(scene.room, drawn.entry.person)) === "lie") return;
   const bob = scene.reducedMotion ? 0 : Math.round(Math.sin(scene.now / 400) * 1.5);
   ctx.font = canvasFont(scene.font, R * 0.85);
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(STATUS_INFO[status.kind].glyph, drawn.pos.x + R * 0.95, drawn.pos.y - R * 0.35 + bob);
+  ctx.fillText(glyph, drawn.pos.x + R * 0.95, drawn.pos.y - R * 0.35 + bob);
 }

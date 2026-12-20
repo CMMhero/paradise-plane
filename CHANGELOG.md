@@ -8,6 +8,29 @@ Date format: YYYY-MM-DD. Commit references point to this repository.
 
 ## 2026-12-20
 
+### Version 2.34.0
+
+- **2.33.0 to 2.34.0, minor.** A new look for the lobby (rooms, characters, pets,
+  a day and night cycle on office time, real weather), watching YouTube together
+  on the lobby TV, and panels that can always be closed. No migration in Space
+  or Plaza. Operator steps:
+  - Plaza first, on the commit in `packages/plaza-ui/PLAZA_REF` (checklist in
+    `docs/RELEASE-2.34.md` of the Plaza repo).
+  - Optional: real weather needs `WEATHER_ENABLED=true` in Plaza's `.env` with
+    the office coordinates (already set on the server for this release).
+- **Look.** Rounded, softly lit rooms with shadows that follow the sun, windows
+  that show the sky for the office's time, lamps that switch on at dusk, rain,
+  fog and storms with lightning (limited and soft), furry pets and critters,
+  dust, steam and a flickering fire, and a new character model (round, shaded
+  heads and bodies, hands, shoes) for every avatar.
+- **Watch together.** The lounge and training room TVs play YouTube in sync for
+  everyone in the room, with a queue, vote-skip and a mini player. YouTube
+  loads only after you agree to a notice.
+- **Panels.** On a phone in landscape full screen every lobby panel and menu now
+  has a close button that stays in view, and Escape closes the top layer from
+  inside a panel. The create work item form no longer clears itself when you
+  press Escape outside it.
+
 ### Version 2.33.0
 
 - **2.32.0 to 2.33.0, minor.** A much bigger lobby (work board, inbox,

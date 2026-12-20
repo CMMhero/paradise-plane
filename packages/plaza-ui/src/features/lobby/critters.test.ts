@@ -37,13 +37,13 @@ function run(base: Partial<CritterFrame>, from: number, to: number, stepMs = 50)
 const of = (kind: string): CritterProbe[] => critterSnapshot().filter((c) => c.kind === kind);
 const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
 
-/** A context that accepts every call and counts fills. */
+/** A context that accepts every call and counts fills (rectangles and paths). */
 function fakeContext() {
   const calls = { fills: 0 };
   const ctx = new Proxy({ calls } as Record<string, unknown>, {
     get(target, key) {
       if (key in target) return target[key as string];
-      if (key === "fillRect") return () => void calls.fills++;
+      if (key === "fillRect" || key === "fill") return () => void calls.fills++;
       return () => {};
     },
     set(target, key, value) {
@@ -257,5 +257,48 @@ describe("rooms and drawing", () => {
     expect(of("bird").every((b) => b.state === "perched")).toBe(true);
     expect(of("frog").every((f) => f.state === "pad")).toBe(true);
     drawCrittersAbove(fakeContext(), frame({ reducedMotion: true }));
+  });
+});
+
+describe("critter motion maths", () => {
+  test("flutter is deterministic, bounded and still with reduced motion", async () => {
+    const { flutter } = await import("./critters");
+    const a = { dx: 0, dy: 0, open: 0 };
+    const b = { dx: 0, dy: 0, open: 0 };
+    for (let t = 0; t < 10_000; t += 97) {
+      flutter(2, t, false, a);
+      flutter(2, t, false, b);
+      expect(a).toEqual(b);
+      expect(Math.abs(a.dx)).toBeLessThan(3.5);
+      expect(Math.abs(a.dy)).toBeLessThan(3.5);
+      expect(a.open).toBeGreaterThanOrEqual(0.15);
+      expect(a.open).toBeLessThanOrEqual(1);
+    }
+    expect(flutter(1, 5_000, true, a)).toEqual({ dx: 0, dy: 0, open: 1 });
+  });
+
+  test("fins beat, birds hop briefly, both still with reduced motion", async () => {
+    const { birdHop, finBeat } = await import("./critters");
+    expect(finBeat(0, 1234, true, true)).toBe(0);
+    let hopping = 0;
+    for (let t = 0; t < 23_000; t += 10) {
+      const h = birdHop(0, t, false);
+      expect(h).toBeGreaterThanOrEqual(0);
+      expect(h).toBeLessThanOrEqual(2.5);
+      if (h > 0) hopping++;
+    }
+    expect(hopping).toBeGreaterThan(100);
+    expect(hopping).toBeLessThan(400);
+    expect(birdHop(0, 1234, true)).toBe(0);
+  });
+
+  test("birds, butterflies and bees shelter from the rain", async () => {
+    const { setWeather } = await import("./weather");
+    const { CLEAR_WEATHER } = await import("@plaza/contracts");
+    const ctx = fakeContext();
+    setWeather({ ...CLEAR_WEATHER, kind: "rain", intensity: 0.8 });
+    drawCrittersAbove(ctx, frame());
+    setWeather(CLEAR_WEATHER);
+    expect(ctx.calls.fills).toBe(0);
   });
 });

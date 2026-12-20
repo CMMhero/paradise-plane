@@ -15,6 +15,7 @@ import {
   type UseRefusal,
 } from "@plaza/contracts";
 import { addDoodleStroke, clearDoodle, setDoodles } from "./doodle-store";
+import { applyWatchEvent, noteWatchRefusal, setWatches } from "./watch-store";
 import { createTrack, createTimeline, insertSample, observe, resetTrack, type Timeline, type Track } from "./interp";
 import { acknowledge, createPredictor, rejoin, type Predictor } from "./motion";
 
@@ -98,6 +99,8 @@ export function applyEvent(state: LobbyState, event: LobbyServerEvent, now: numb
       );
       // A new room: its drawing boards replace the last room's.
       setDoodles(event.doodles);
+      // And its TVs (watch together), with the server's clock to place each video's anchor.
+      setWatches(event.watch, event.t, now);
       const me = state.people.get(event.you)?.person;
       if (me) {
         const ack = event.ack ?? 0;
@@ -191,6 +194,12 @@ export function applyEvent(state: LobbyState, event: LobbyServerEvent, now: numb
       return "none";
     case "doodle_clear":
       if (event.sub !== state.you) clearDoodle(event.object);
+      return "none";
+    case "watch":
+      applyWatchEvent(event.state, event.t, now);
+      return "none";
+    case "watch_refused":
+      noteWatchRefusal(event.object, event.reason, now);
       return "none";
     case "door":
       return "none";

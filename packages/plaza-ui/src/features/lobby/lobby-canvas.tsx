@@ -41,8 +41,9 @@ import {
 import { shownAt, type Intent } from "./motion";
 import { approachPoint, isTap, tapTarget, type Placed } from "./person-pick";
 import { photoCache } from "./photo-cache";
-import { paintRoom } from "./room-art";
-import { drawSeasonOverlay, seasonArt } from "./season-decor";
+import { RoomLayer } from "./room-layer";
+import { cloudCover, currentWeather } from "./weather";
+import { drawSeasonOverlay } from "./season-decor";
 import { SeasonGreeting } from "./season-greeting";
 import { useLobbySeason } from "./use-season";
 import { WALK_KEYS } from "./shortcuts";
@@ -228,7 +229,7 @@ export function LobbyCanvas({
     const ctx = canvas?.getContext("2d");
     if (!wrap || !canvas || !ctx) return;
 
-    const art = season ? seasonArt(room, season, paintRoom(room)) : paintRoom(room);
+    const art = new RoomLayer(room, { season, weather: () => ({ cloud: cloudCover(currentWeather()) }) });
     const pets = new PetLayer(room, season);
     petsRef.current = pets;
     setActivePetLayer(pets);

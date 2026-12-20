@@ -20,6 +20,7 @@ export function AvatarSwatch({
   // A square viewBox, so the square width x height box never stretches or letterboxes the head.
   const box = (r + 2) * 2 + 6;
   const clip = useId();
+  const lit = `${clip}-lit`;
   const showPhoto = avatar.face === "photo" && photo !== null;
   const ear = "rgba(0,0,0,0.18)";
   const drawn = avatar.face === "drawn";
@@ -56,10 +57,27 @@ export function AvatarSwatch({
       ) : (
         <circle r={r} fill={head} />
       )}
+      {/* The canvas head's light: brighter high on the left, deeper toward the rim. */}
+      <defs>
+        <radialGradient id={lit} cx="0.32" cy="0.28" r="0.85">
+          <stop offset="0" stopColor="#fff" stopOpacity={0.3} />
+          <stop offset="0.5" stopColor="#fff" stopOpacity={0} />
+          <stop offset="1" stopColor="#180c24" stopOpacity={0.28} />
+        </radialGradient>
+      </defs>
+      {avatar.shape === "blob" ? (
+        <rect x={-r} y={-r} width={r * 2} height={r * 2} rx={r * 0.6} fill={`url(#${lit})`} />
+      ) : (
+        <circle r={r} fill={`url(#${lit})`} />
+      )}
       {drawn && (
         <>
-          <circle cx={-r * 0.35} cy={-r * 0.1} r={r * 0.1} fill={eye} />
-          <circle cx={r * 0.35} cy={-r * 0.1} r={r * 0.1} fill={eye} />
+          {[-1, 1].map((side) => (
+            <g key={side}>
+              <ellipse cx={side * r * 0.35} cy={-r * 0.1} rx={r * 0.1} ry={r * 0.14} fill={eye} />
+              <circle cx={side * r * 0.35 + r * 0.04} cy={-r * 0.16} r={r * 0.04} fill="#fff" />
+            </g>
+          ))}
           <path
             d={`M${-r * 0.3} ${r * 0.3} Q0 ${r * 0.62} ${r * 0.3} ${r * 0.3}`}
             fill="none"

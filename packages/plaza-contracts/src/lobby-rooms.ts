@@ -112,7 +112,7 @@ export const lightSwitch = (x: number, stand: { x: number; y: number }): RoomObj
 
 /** A thing to play with: `bind` picks its art and what it does (plaza-ui `world-props.ts`). */
 export const thing = (
-  kind: Extract<ObjectKind, "prop" | "exercise" | "play" | "toggle" | "camera" | "doodle">,
+  kind: Extract<ObjectKind, "prop" | "exercise" | "play" | "toggle" | "camera" | "doodle" | "tv">,
   bind: string,
   label: string,
   [x, y, w, h]: readonly [number, number, number, number],
@@ -409,6 +409,8 @@ export const WORLD_ROOMS: readonly LobbyRoomDef[] = [
       thing("prop", "planes", "Paper planes", [1150, 300, 22, 12], { x: 1160, y: 370 }),
       // Anyone in the room can draw on it; everyone sees the strokes (lobby-play.ts).
       thing("doodle", "drawing", "Drawing board", [120, 250, 160, 96], { x: 200, y: 380 }, "doodle"),
+      // A second TV for watching a training video together (lobby-watch.ts).
+      thing("tv", "tv", "Training TV", [360, 20, 100, 48], { x: 410, y: 170 }, "tv-training"),
     ],
     pomodoro: false,
   },

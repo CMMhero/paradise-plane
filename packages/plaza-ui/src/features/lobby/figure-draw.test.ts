@@ -1,4 +1,5 @@
 import {
+  AVATAR_RADIUS,
   DEFAULT_AVATAR,
   LOBBY_AURAS,
   LOBBY_BEARDS,
@@ -23,15 +24,29 @@ import {
   type LobbyFacing,
 } from "@plaza/contracts";
 import { describe, expect, test } from "vite-plus/test";
+import { LookCache, MAX_LOOKS, spriteScale } from "./figure-kit";
 import {
+  ARM_W,
   BLINK_EVERY_MS,
   BLINK_MS,
   blinkOf,
   breathOf,
   drawContactShadow,
   drawFigure,
+  emoteMood,
+  FEET_Y,
   figureSeed,
+  HAND_R,
+  HEAD_R,
+  headY,
   LEAN_MAX,
+  LEG_W,
+  lookKey,
+  modelOf,
+  PART_HEAD,
+  PART_TORSO,
+  spriteSlot,
+  TORSO_W,
   leanFor,
   shade,
   SQUASH,
@@ -160,14 +175,14 @@ describe("drawFigure", () => {
   });
 
   test("a seated figure shows its shoes, except from behind where the chair hides them", () => {
-    const rects = (shoes: LobbyAvatar["shoes"], facing: LobbyFacing) => {
+    const ellipses = (shoes: LobbyAvatar["shoes"], facing: LobbyFacing) => {
       const { ctx, calls } = fakeContext();
       drawFigure(ctx, figure({ ...drawnBase, shoes }, facing, { seated: true }));
-      return calls.get("fillRect") ?? 0;
+      return calls.get("ellipse") ?? 0;
     };
     for (const facing of ["down", "left", "right"] as const)
-      expect(rects("sneakers", facing)).toBeGreaterThan(rects("none", facing));
-    expect(rects("sneakers", "up")).toBe(rects("none", "up"));
+      expect(ellipses("sneakers", facing)).toBeGreaterThan(ellipses("none", facing));
+    expect(ellipses("sneakers", "up")).toBe(ellipses("none", "up"));
   });
 
   test("shade returns hex, so a shaded colour can be shaded again", () => {
@@ -284,5 +299,139 @@ describe("figure life", () => {
     const [, , gw] = ground.args.get("ellipse")![0] as number[];
     const [, , aw] = air.args.get("ellipse")![0] as number[];
     expect(aw).toBeLessThan(gw!);
+  });
+});
+
+describe("character model", () => {
+  test("prototype proportions: a big round head over a compact torso, short limbs, feet on the ground", () => {
+    expect(HEAD_R * 2).toBeGreaterThan(TORSO_W);
+    expect(TORSO_W).toBeGreaterThan(HEAD_R * 1.4);
+    expect(LEG_W).toBeLessThan(TORSO_W / 3);
+    expect(ARM_W).toBeLessThan(LEG_W);
+    expect(HAND_R * 2).toBeGreaterThan(ARM_W);
+    // The head's bottom hides the top of the torso (no neck), standing and seated.
+    expect(headY(false, 0) + HEAD_R).toBeGreaterThan(-TORSO_W);
+    expect(FEET_Y).toBeGreaterThan(0);
+    expect(FEET_Y - (headY(false, 0) - HEAD_R)).toBeLessThan(AVATAR_RADIUS * 2.7);
+  });
+
+  test("the model maps the wardrobe: sleeves per outfit, pants and shoe colours, a dress shows legs", () => {
+    const tank = modelOf({ ...drawnBase, outfit: "tank" });
+    expect(tank.sleeve).toBeNull();
+    expect(modelOf({ ...drawnBase, outfit: "hoodie" }).cover).toBeGreaterThan(modelOf(drawnBase).cover);
+    expect(modelOf({ ...drawnBase, pants: "jeans", pants_color: "#c81e2c" }).leg[0].base).toBe("#c81e2c");
+    expect(modelOf({ ...drawnBase, shoes: "boots" }).shoe[0].base).toBe("#5b3a24");
+    const dress = modelOf({ ...drawnBase, outfit: "dress", pants: "jeans" });
+    expect(dress.pants).toBe("none");
+    expect(dress.leg[0].base).toBe(drawnBase.skin);
+    // Side on, the far limb is a shade darker.
+    expect(tank.leg[1].base).not.toBe(tank.leg[0].base);
+  });
+
+  test("every facing draws its own view", () => {
+    const counts = FACINGS.map((facing) => {
+      const { ctx, calls } = fakeContext();
+      drawFigure(ctx, figure({ ...drawnBase, eyes: "round" }, facing, { walking: true, now: 140 }));
+      return [...calls.values()].reduce((a, b) => a + b, 0);
+    });
+    // From behind there is no face; side on there is one eye's worth less spread.
+    expect(counts[1]).toBeLessThan(counts[0]!);
+    expect(new Set(counts).size).toBeGreaterThan(1);
+  });
+
+  test("sprite slots: one per part, facing, pose, eyes and mood; body parts ignore eyes and mood", () => {
+    const slots = new Set<number>();
+    for (const part of [0, 1, 2, 3])
+      for (const facing of FACINGS)
+        for (const seated of [false, true])
+          for (const shut of [false, true])
+            for (const mood of [null, "happy", "sleep"] as const)
+              slots.add(spriteSlot(part, facing, seated, shut, mood));
+    // Head: 4 facings x 2 eyes x 3 moods; each body part: 4 facings x 2 poses.
+    expect(slots.size).toBe(4 * 2 * 3 + 3 * 4 * 2);
+    expect(spriteSlot(PART_TORSO, "down", false, true, "happy")).toBe(
+      spriteSlot(PART_TORSO, "down", false, false, null),
+    );
+    expect(spriteSlot(PART_HEAD, "down", true, false, null)).toBe(spriteSlot(PART_HEAD, "down", false, false, null));
+  });
+
+  test("look keys: the same look shares a key, any part or the initials change it; memoised per object", () => {
+    const base = { avatar: drawnBase, initials: "AB", photo: null, font: "x" };
+    expect(lookKey(base)).toBe(lookKey({ ...base, avatar: { ...drawnBase } }));
+    expect(lookKey(base)).toBe(lookKey(base));
+    expect(lookKey(base)).not.toBe(lookKey({ ...base, avatar: { ...drawnBase, hat: "cap" } }));
+    expect(lookKey(base)).not.toBe(lookKey({ ...base, initials: "CD" }));
+    expect(lookKey(base)).not.toBe(lookKey({ ...base, photo: "/p.png" }));
+  });
+
+  test("the look cache repaints on a new scale or photo and drops the least recently drawn look", () => {
+    const cache = new LookCache<number>();
+    const a = cache.get("a", 2, null);
+    a.sprites.set(1, null);
+    expect(cache.get("a", 2, null).sprites.size).toBe(1);
+    expect(cache.get("a", 3, null).sprites.size).toBe(0);
+    a.sprites.set(1, null);
+    expect(cache.get("a", 3, {}).sprites.size).toBe(0);
+    for (let i = 0; i < MAX_LOOKS + 5; i++) {
+      cache.get(`l${i}`, 3, null);
+      cache.get("a", 3, a.photo);
+    }
+    expect(cache.size).toBe(MAX_LOOKS);
+    expect(cache.get("a", 3, a.photo)).toBe(a);
+  });
+
+  test("sprite scale: half steps rounded up, clamped, none without a readable transform", () => {
+    expect(spriteScale(0)).toBe(0);
+    expect(spriteScale(2.8)).toBe(3);
+    expect(spriteScale(1.56)).toBe(2);
+    expect(spriteScale(0.4)).toBe(1);
+    expect(spriteScale(20)).toBe(6);
+  });
+
+  test("with a canvas the still parts paint once into sprites and later frames only compose them", () => {
+    const painted: number[] = [];
+    class FakeOffscreen {
+      constructor(width: number, height: number) {
+        painted.push(width * height);
+      }
+      getContext() {
+        return fakeContext().ctx;
+      }
+    }
+    const had = (globalThis as { OffscreenCanvas?: unknown }).OffscreenCanvas;
+    (globalThis as { OffscreenCanvas?: unknown }).OffscreenCanvas = FakeOffscreen;
+    try {
+      const avatar = { ...drawnBase, hat: "wizard" as const, extra: "cape" as const, hair_color: "#7a4fa3" as const };
+      const frame = (now: number) => {
+        const { ctx, calls } = fakeContext();
+        (ctx as unknown as { getTransform: () => { a: number; b: number } }).getTransform = () => ({ a: 3, b: 0 });
+        drawFigure(ctx, figure(avatar, "down", { walking: true, now, seed: 5 }));
+        return calls;
+      };
+      const first = frame(1000);
+      const made = painted.length;
+      expect(made).toBeGreaterThanOrEqual(3);
+      expect(first.get("drawImage")).toBe(made);
+      const second = frame(1040);
+      expect(painted.length).toBe(made);
+      expect(second.get("drawImage")).toBe(made);
+      // The live limbs are still drawn every frame; the head's arcs and gradients are not.
+      expect(second.get("stroke") ?? 0).toBeGreaterThan(0);
+      expect(second.get("createRadialGradient") ?? 0).toBe(0);
+    } finally {
+      (globalThis as { OffscreenCanvas?: unknown }).OffscreenCanvas = had;
+    }
+  });
+
+  test("emotes put a mood on a drawn face; a mood draws without throwing in every facing", () => {
+    expect(emoteMood("laugh")).toBe("laugh");
+    expect(emoteMood("cry")).toBe("sad");
+    expect(emoteMood("coffee")).toBeNull();
+    expect(emoteMood(null)).toBeNull();
+    for (const mood of ["happy", "laugh", "surprised", "sad", "angry", "sleep"] as const)
+      for (const facing of FACINGS) {
+        const { ctx } = fakeContext();
+        expect(() => drawFigure(ctx, figure(drawnBase, facing, { mood }))).not.toThrow();
+      }
   });
 });
