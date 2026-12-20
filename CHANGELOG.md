@@ -26,8 +26,9 @@ Date format: YYYY-MM-DD. Commit references point to this repository.
   safe area. Tap or click a person to open their profile or message them.
 - **Office hours.** The Display countdown follows closing time: 17:30 Monday to
   Thursday, 18:00 Friday, always in Jakarta time. Saved boards with the stock
-  17:00 countdown switch over on read. The evening digest still sends at 17:30
-  every weekday.
+  17:00 countdown switch over on read. The evening summary and "tasks created
+  today" emails follow it too: 17:30 Monday to Thursday, 18:00 on Fridays (new
+  God Mode setting "Friday evening summary time").
 - **Display.** Tiles get a real card surface (they were nearly the page colour in
   Space). The logo tile shows the workspace logo.
 - **Navigation.** A More menu (three dots) holds the secondary actions. The

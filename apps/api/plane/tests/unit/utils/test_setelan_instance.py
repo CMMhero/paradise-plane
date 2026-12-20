@@ -124,6 +124,7 @@ class TestBawaanSamaDenganHariIni:
             st.DEADLINE_REMINDER_TIME: "08:00",
             st.DIGEST_MORNING_TIME: "08:30",
             st.DIGEST_EVENING_TIME: "17:30",
+            st.DIGEST_EVENING_TIME_FRIDAY: "18:00",
             st.DIRECTOR_DIGEST_TIME: "08:30",
             st.DIGEST_WEEKDAYS: "1,2,3,4,5",
             si.DIGEST_LOOKAHEAD_DAYS: "7",
