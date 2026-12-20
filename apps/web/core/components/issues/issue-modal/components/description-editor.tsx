@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import React, { useEffect } from "react";
+import React, { useEffect, useRef } from "react";
 import { observer } from "mobx-react";
 import type { Control } from "react-hook-form";
 import { Controller } from "react-hook-form";
@@ -72,6 +72,7 @@ export const IssueDescriptionEditor = observer(function IssueDescriptionEditor(p
   const { isMobile } = usePlatformOS();
 
   const { getIndex } = getTabIndex(ETabIndices.ISSUE_FORM, isMobile);
+  const rootRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (descriptionHtmlData) handleDescriptionHTMLDataChange(descriptionHtmlData);
@@ -79,6 +80,10 @@ export const IssueDescriptionEditor = observer(function IssueDescriptionEditor(p
   }, [descriptionHtmlData]);
 
   const handleKeyDown = (event: KeyboardEvent) => {
+    // Inside the lobby's panel (inline form) Escape anywhere on the page would wipe the draft:
+    // only act when focus is inside this form.
+    const root = rootRef.current;
+    if (root?.closest("[data-lobby-app]") && !root.contains(document.activeElement)) return;
     if (editorRef.current?.isEditorReadyToDiscard()) {
       onClose();
     } else {
@@ -94,7 +99,7 @@ export const IssueDescriptionEditor = observer(function IssueDescriptionEditor(p
   useKeypress("Escape", handleKeyDown);
 
   return (
-    <div className="relative rounded-lg border-[0.5px] border-subtle-1 bg-layer-2">
+    <div ref={rootRef} className="relative rounded-lg border-[0.5px] border-subtle-1 bg-layer-2">
       {descriptionHtmlData === undefined || !projectId ? (
         <Loader className="max-h-64 min-h-[120px] space-y-2 overflow-hidden rounded-md border border-subtle p-3 py-2 pt-3">
           <Loader.Item width="100%" height="26px" />
