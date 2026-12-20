@@ -16,6 +16,7 @@ import {
 } from "../../../components/ui/select";
 import { Skeleton } from "../../../components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../../components/ui/tabs";
+import { safeHref } from "../../../lib/safe-href";
 import {
   lobbyToolSections,
   useHostLobbyTools,
@@ -286,7 +287,7 @@ function WikiSearch({ tools }: { tools: HostLobbyTools }) {
           {results.data.map((page) => (
             <li key={`${page.kind}-${page.id}`}>
               <a
-                href={page.href}
+                href={safeHref(page.href)}
                 target="_blank"
                 rel="noopener"
                 className="flex flex-col rounded-lg bg-layer-1 px-3 py-2 hover:bg-layer-1-hover"

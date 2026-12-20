@@ -15,6 +15,7 @@ import {
   DialogTitle,
 } from "../../components/ui/dialog";
 import { useMe } from "../../hooks/use-me";
+import { safeHref } from "../../lib/safe-href";
 import { usePlazaLocation } from "../../plaza-context";
 import { ApiError } from "../common/http";
 import { ProfileCard, PublicBadge } from "./profile-card";
@@ -133,7 +134,12 @@ export function PersonProfilePage() {
           <>
             <PublicBadge isPublic={view.is_public} />
             {view.public_url && (
-              <a href={view.public_url} target="_blank" rel="noopener" className="text-accent-primary hover:underline">
+              <a
+                href={safeHref(view.public_url)}
+                target="_blank"
+                rel="noopener"
+                className="text-accent-primary hover:underline"
+              >
                 Open public page
               </a>
             )}

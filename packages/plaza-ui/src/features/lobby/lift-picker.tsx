@@ -18,7 +18,7 @@ type Props = {
  */
 export function LiftPicker({ room, counts, onPick, onClose }: Props) {
   const here = floorOf(room);
-  const floors = roomsByFloor().toReversed();
+  const floors = [...roomsByFloor()].reverse();
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-[24rem]">

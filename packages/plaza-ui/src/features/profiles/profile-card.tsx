@@ -10,6 +10,7 @@ import { ExternalLink, Globe, Link2, Lock } from "lucide-react";
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { Hint } from "../../components/ui/tooltip";
 import { Badge } from "../../components/ui/badge";
+import { safeHref } from "../../lib/safe-href";
 
 export const initialsOf = cardInitials;
 
@@ -177,7 +178,7 @@ function LinksBody({ links, card }: { links: CardLink[]; card: CardModel }) {
         <li key={`${index}-${link.url}`}>
           <Hint label={link.label}>
             <a
-              href={link.url}
+              href={safeHref(link.url)}
               target="_blank"
               rel="noopener noreferrer nofollow ugc"
               aria-label={link.platform ? `${link.primary} on ${link.secondary}` : undefined}

@@ -185,21 +185,21 @@ export function* numbered(base: string, upTo = 99): Generator<string> {
 
 /**
  * Every slug a member may get, best first, the same every time for the same inputs: the display
- * name, plain and then numbered. Only when the display name can't be a slug at all (too short,
- * no Latin letters, reserved or imitating a reserved word, so `admin` never becomes `admin-2`)
- * does the email's local part stand in for it. `member-<n>` comes last, for when all 99 are taken.
+ * name, plain and then numbered. When the display name can't be a slug at all (too short, no Latin
+ * letters, reserved or imitating a reserved word, so `admin` never becomes `admin-2`), or all 99
+ * are taken, `fallback` stands in: the server's `member-<short hash of the sub>`. Never the email:
+ * a slug is a public address, and part of an email address must not end up in one.
  * The caller takes the first one nobody else holds.
  */
 export function* slugCandidates(
-  person: { displayName: string; email?: string | null },
-  extraReserved: Iterable<string> = [],
+  person: { displayName: string },
+  extraReserved: Iterable<string>,
+  fallback: string,
 ): Generator<string> {
   const reserved = [...extraReserved];
-  const base = [slugBase(person.displayName), slugBase((person.email ?? "").split("@")[0] ?? "")].find(
-    (candidate) => slugProblem(candidate, reserved) === null,
-  );
-  for (const root of base && base !== "member" ? [base, "member"] : ["member"])
-    for (const slug of numbered(root)) if (slugProblem(slug, reserved) === null) yield slug;
+  const base = slugBase(person.displayName);
+  const roots = slugProblem(base, reserved) === null ? [base, fallback] : [fallback];
+  for (const root of roots) for (const slug of numbered(root)) if (slugProblem(slug, reserved) === null) yield slug;
 }
 
 // Letters, marks, numbers, punctuation, symbols and spaces; no control or format characters

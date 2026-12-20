@@ -61,7 +61,7 @@ export function bento(items: readonly BentoItem[], cols: number): BentoCell[] {
   for (const tile of packed) rows.set(tile.y, [...(rows.get(tile.y) ?? []), tile]);
   const cells: BentoCell[] = [];
   for (const [y, row] of [...rows.entries()].sort((a, b) => a[0] - b[0])) {
-    const ordered = row.toSorted((a, b) => a.x - b.x).map((tile) => ({ key: tile.key, w: tile.w }));
+    const ordered = [...row].sort((a, b) => a.x - b.x).map((tile) => ({ key: tile.key, w: tile.w }));
     let free = cols - ordered.reduce((sum, tile) => sum + tile.w, 0);
     while (free > 0) {
       // The narrowest card that can still grow takes the next cell (the later one on a tie), so

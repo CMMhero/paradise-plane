@@ -5,6 +5,7 @@ import { Button } from "../../../components/ui/button";
 import { Skeleton } from "../../../components/ui/skeleton";
 import { useHostLobbyTools, type HostWorkItem } from "../../../host-lobby-tools";
 import { hostBody, useHostWidgets } from "../../../host-widgets";
+import { safeHref } from "../../../lib/safe-href";
 import { cn } from "../../../lib/utils";
 import { usePlazaLocation } from "../../../plaza-context";
 import { useOpenItems } from "../../common/use-open-items";
@@ -40,7 +41,7 @@ const linkClass = "inline-flex items-center gap-1 text-13 text-accent-primary ho
 /** A host page or link, in a new tab so the person stays in their room. */
 export function HostLink({ href, children, className }: { href: string; children: ReactNode; className?: string }) {
   return (
-    <a href={href} target="_blank" rel="noopener" className={cn(linkClass, className)}>
+    <a href={safeHref(href)} target="_blank" rel="noopener" className={cn(linkClass, className)}>
       {children}
       <ExternalLink className="size-3.5" aria-hidden />
     </a>
@@ -208,7 +209,7 @@ export function WorkItemRow({ item, today }: { item: HostWorkItem; today: string
   return (
     <li>
       <a
-        href={item.href}
+        href={safeHref(item.href)}
         target="_blank"
         rel="noopener"
         className="flex flex-col gap-1 rounded-lg bg-layer-1 px-3 py-2 hover:bg-layer-1-hover"
@@ -306,7 +307,7 @@ export function QuickLinkList() {
         {slot.data?.map((link) => (
           <li key={link.id}>
             <a
-              href={link.url}
+              href={safeHref(link.url)}
               target="_blank"
               rel="noopener noreferrer"
               className="flex items-center gap-2 rounded-lg bg-layer-1 px-3 py-2 text-14 hover:bg-layer-1-hover"

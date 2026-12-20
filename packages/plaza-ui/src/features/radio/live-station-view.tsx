@@ -1,6 +1,7 @@
 import { ArrowLeft, ExternalLink, LogIn, LogOut } from "lucide-react";
 import { useEffect } from "react";
 import { Button } from "../../components/ui/button";
+import { safeHref } from "../../lib/safe-href";
 import { ListenersList } from "./listeners-list";
 import { LiveBadge } from "./live-badge";
 import { useJoined, VolumeControl, type Me } from "./now-playing";
@@ -70,9 +71,9 @@ export function LiveStationView({ station, me, onBack }: { station: string; me: 
             {info?.source && (
               <p className="text-12 text-secondary">
                 From{" "}
-                {info.homepage_url ? (
+                {safeHref(info.homepage_url) ? (
                   <a
-                    href={info.homepage_url}
+                    href={safeHref(info.homepage_url)}
                     target="_blank"
                     rel="noreferrer noopener"
                     className="inline-flex items-center gap-1 text-accent-primary underline-offset-4 hover:underline"
