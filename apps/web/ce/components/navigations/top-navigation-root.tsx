@@ -9,6 +9,8 @@ import { observer } from "mobx-react";
 import { useParams } from "next/navigation";
 import { cn } from "@plane/utils";
 import { PlazaLobbyNavButton } from "@/components/plaza/lobby-nav-button";
+import { PlazaStandbyNavButton } from "@/components/plaza/standby-nav-button";
+import { PlazaFocusNavButton } from "@/components/plaza/focus-nav-button";
 import { PlazaRadioNavButton } from "@/components/plaza/radio-nav-button";
 import { TopNavPowerK } from "@/components/navigation";
 import { TopNavMoreMenu } from "@/components/navigation/more-menu";
@@ -50,8 +52,12 @@ export const TopNavigationRoot = observer(function TopNavigationRoot() {
         {workspaceSlug && isModuleEnabled("inbox") && <NotificationsPopover workspaceSlug={workspaceSlug.toString()} />}
         {/* Radio Plaza: tetap terpasang antar rute, jadi musiknya tidak putus. */}
         <PlazaRadioNavButton />
+        {/* Timer fokus Plaza: hitung mundur di bilah, popover preset. */}
+        <PlazaFocusNavButton />
         {/* Lobby Plaza: tetap tersambung selama orangnya online, lencana chat belum dibaca. */}
         <PlazaLobbyNavButton />
+        {/* Standby: layar penuh papan, satu ketukan dari navbar. */}
+        <PlazaStandbyNavButton />
         {/* Paradise (2.30): Segarkan dan menu Bantuan pindah ke menu More (titik tiga),
             bersama menu favorit. "Dokumentasi" dibuang dari sana: isinya cuma tautan
             ke Wiki, yang sudah ada di sidebar dengan perilaku sama. Radio dan Lobby

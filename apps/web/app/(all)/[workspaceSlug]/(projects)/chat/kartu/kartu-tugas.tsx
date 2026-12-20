@@ -122,7 +122,11 @@ export const KartuTugas = observer(function KartuTugas({ pesan, namaOrang, teran
   const pelaku = kartu.aktor ? namaOrang(kartu.aktor) : t("chatkartu_ui.someone");
   // Penugasan dibaca pemberi dan penerima; kalimatnya mengikuti pembacanya.
   const judul = (() => {
-    if (pesan.jenis !== "tugas") return t(judulKartu(pesan.jenis, kartu), { name: pelaku });
+    if (pesan.jenis !== "tugas") {
+      const kunci = judulKartu(pesan.jenis, kartu);
+      // Kartu yang saya picu dibaca "Anda ...", bukan "{name} asks for your approval" dengan nama "You".
+      return sayaId && kartu.aktor === sayaId ? t(`${kunci}_self`) : t(kunci, { name: pelaku });
+    }
     const j = judulTugas({
       aktor: kartu.aktor,
       penerima: kartu.penerima,

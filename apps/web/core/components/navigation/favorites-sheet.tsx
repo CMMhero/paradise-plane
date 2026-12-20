@@ -14,6 +14,8 @@ import type { IFavorite } from "@plane/types";
 import { useFavorite } from "@/hooks/store/use-favorite";
 import { useFavoriteItemDetails } from "@/hooks/use-favorite-item-details";
 // components
+import { useNavConfig } from "@/hooks/use-nav-config";
+import { FavoriteMenuLinks } from "./favorite-menu-links";
 import { getFlatFavorites } from "@/components/workspace/sidebar/favorites/favorites.helpers";
 
 type RowProps = { workspaceSlug: string; favorite: IFavorite; onNavigate: () => void };
@@ -42,6 +44,7 @@ export const FavoritesSheet = observer(function FavoritesSheet({ workspaceSlug, 
   const { t } = useTranslation();
   const { groupedFavorites } = useFavorite();
   const favorites = getFlatFavorites(groupedFavorites);
+  const hasFavoriteMenus = useNavConfig().config.favorites.length > 0;
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
@@ -51,7 +54,8 @@ export const FavoritesSheet = observer(function FavoritesSheet({ workspaceSlug, 
       >
         <div className="flex flex-col gap-1 p-2">
           <Dialog.Title className="px-3 py-2 text-13 font-semibold text-placeholder">{t("favorites")}</Dialog.Title>
-          {favorites.length === 0 ? (
+          <FavoriteMenuLinks workspaceSlug={workspaceSlug} onNavigate={onClose} variant="sheet" />
+          {favorites.length === 0 && !hasFavoriteMenus ? (
             <p className="px-3 py-3 text-13 text-placeholder">{t("no_favorites_yet")}</p>
           ) : (
             favorites.map((fav) => (

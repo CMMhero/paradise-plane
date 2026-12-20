@@ -27,6 +27,9 @@ import { useCommandPalette } from "@/hooks/store/use-command-palette";
 import { useProject } from "@/hooks/store/use-project";
 import { useUser } from "@/hooks/store/user";
 import { usePlatformOS } from "@/hooks/use-platform-os";
+import { usePlazaCard } from "@/hooks/use-plaza-card";
+// lib
+import { plazaBannerStyle } from "@/lib/plaza-card";
 // components
 import { ProfileSidebarTime } from "./time";
 
@@ -50,6 +53,9 @@ export const ProfileSidebar = observer(function ProfileSidebar(props: TProfileSi
   const { t } = useTranslation();
   // derived values
   const userData = userProjectsData?.user_data;
+  // Sampul mengikuti pilihan di Plaza; tanpa Plaza atau kartu, tampil seperti biasa
+  const { card: plazaCard } = usePlazaCard(userId?.toString());
+  const bannerStyle = plazaBannerStyle(plazaCard?.banner, Boolean(userData?.cover_image_url));
 
   useOutsideClickDetector(ref, () => {
     if (profileSidebarCollapsed === false) {
@@ -112,12 +118,16 @@ export const ProfileSidebar = observer(function ProfileSidebar(props: TProfileSi
                 />
               </div>
             )}
-            <CoverImage
-              src={userData?.cover_image_url ?? undefined}
-              alt={userData?.display_name}
-              className="h-[110px] w-full"
-              showDefaultWhenEmpty
-            />
+            {bannerStyle ? (
+              <div className="h-[110px] w-full" style={bannerStyle} aria-hidden />
+            ) : (
+              <CoverImage
+                src={userData?.cover_image_url ?? undefined}
+                alt={userData?.display_name}
+                className="h-[110px] w-full"
+                showDefaultWhenEmpty
+              />
+            )}
             <div className="absolute -bottom-[26px] left-5 h-[52px] w-[52px] rounded-sm">
               {userData?.avatar_url && userData?.avatar_url !== "" ? (
                 <img

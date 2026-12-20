@@ -33,7 +33,7 @@ from rest_framework.views import APIView
 
 # Module imports
 from plane.app.serializers import IssueWorkLogSerializer
-from plane.authentication.oidc.validator import foto_absolut
+from plane.authentication.oidc.validator import foto_absolut, sampul_absolut
 from plane.db.models import (
     DepartemenProject,
     Issue,
@@ -241,7 +241,7 @@ class PlazaUsersEndpoint(PlazaView):
         users = list(
             User.objects.filter(is_bot=False, member_workspace__isnull=False)
             .annotate(punya_anggota_aktif=Exists(anggota_aktif))
-            .select_related("avatar_asset")
+            .select_related("avatar_asset", "cover_image_asset")
             .distinct()
             .order_by("created_at")
         )
@@ -256,6 +256,7 @@ class PlazaUsersEndpoint(PlazaView):
                     "display_name": u.display_name,
                     "full_name": u.full_name or u.display_name,
                     "avatar_url": foto_absolut(u),
+                    "cover_url": sampul_absolut(u),
                     "is_active": u.is_active and u.punya_anggota_aktif,
                     **org,
                 }

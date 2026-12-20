@@ -59,3 +59,37 @@ All user-facing text in `apps/web` goes through `useTranslation()` from
   dictionary in `apps/admin/app/i18n/godmode.tsx`.
 
 Checks: `pnpm --filter @plane/i18n sync:check`, then `pnpm --filter @plane/i18n generate:types`.
+
+## Welcome wizard (onboarding)
+
+New accounts get a setup wizard the first time they open a workspace. It replaced
+Plane's old product tour (work items, modules, views, pages).
+
+Steps: profile (names, display name, job title, phone extension, photo with
+crop), look and language, preferences (time zone, first day of the week,
+activity order, sounds), sign-in and notifications (passkeys, authenticator,
+password only when God Mode allows password sign-in, email and inbox
+notifications), a quick tour (Chat, Wiki, Departments, work items, Plaza when
+available, favorites and the More menu), and a final screen. Each step reuses
+the Settings component for that setting, so choices are saved the moment they
+are made.
+
+- Progress lives in `profile.onboarding_step.wizard_step`
+  (`profile` → `appearance` → `preferences` → `security` → `tour` → `done`).
+  Closing the wizard keeps that value and the wizard resumes there on the next
+  page load. "Skip setup" sets `done`.
+- Only profiles that have the key see it on their own: new profiles get it from
+  `get_default_onboarding`, and migration `0202_wizard_sambutan` adds it to
+  existing profiles that are not onboarded yet. Accounts that were already
+  onboarded never get it, so they are not pushed through the wizard.
+- `PATCH users/me/profile/` merges `onboarding_step` instead of replacing it,
+  so older clients (the `/onboarding` flow, mobile) cannot wipe the progress.
+  An unknown `wizard_step` value gets a 400.
+- `is_tour_completed` still means "has seen the tour". It is set when someone
+  moves past the tour step.
+- Settings > Preferences > "Show onboarding again" opens the full wizard or only
+  the quick tour. A replay changes no flags.
+- Code: `apps/web/core/components/onboarding/setup-wizard/`, pure logic in
+  `apps/web/core/lib/setup-wizard.ts` (tests in `apps/web/tests/setup-wizard.test.ts`),
+  API test `apps/api/plane/tests/contract/app/test_wizard_sambutan_app.py`. Text
+  is in the `setup_wizard_ui` section of `paradise.json`.

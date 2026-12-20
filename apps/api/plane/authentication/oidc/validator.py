@@ -23,6 +23,20 @@ def foto_absolut(user) -> str | None:
     return urljoin(f"{(settings.WEB_URL or '').rstrip('/')}/", url) if url.startswith("/") else url
 
 
+def sampul_absolut(user) -> str | None:
+    """URL foto sampul profil yang bisa dibuka layanan lain, atau None.
+
+    Jalur relatif (unggahan Space) disambung ke WEB_URL; URL http(s) penuh
+    (mis. Unsplash) dipakai apa adanya; bentuk lain dibuang.
+    """
+    url = user.cover_image_url
+    if not url:
+        return None
+    if url.startswith("/"):
+        return urljoin(f"{(settings.WEB_URL or '').rstrip('/')}/", url)
+    return url if url.startswith(("http://", "https://")) else None
+
+
 class SpaceOIDCValidator(OAuth2Validator):
     oidc_claim_scope = {**OAuth2Validator.oidc_claim_scope, "role": "openid"}
 
