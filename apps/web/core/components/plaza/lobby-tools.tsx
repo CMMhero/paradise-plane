@@ -5,8 +5,9 @@
  * See the LICENSE file for details.
  *
  * `hostLobbyTools` untuk PlazaApp: papan widget di ruang lobby (work item
- * saya, pengumuman, stickies, tautan cepat) dan panel Work (buat work item,
- * cari wiki, tautan cepat, work item departemen). Semuanya dibaca di peramban
+ * saya, pengumuman, stickies, tautan cepat) dan panel kerja lobby (buat work
+ * item dengan formulir Space yang lengkap, perpustakaan wiki, tautan cepat,
+ * work item departemen). Semuanya dibaca di peramban
  * orangnya dengan sesi Space-nya sendiri lewat layanan Space yang sudah ada;
  * Plaza tidak menyimpan dan tidak meneruskan satu pun ke orang lain. Hak akses
  * tetap diputuskan API Space. Bagian murni (pemetaan) ada di lobby-tools-map.ts.
@@ -14,6 +15,7 @@
 
 import { useMemo } from "react";
 import { useTranslation } from "@plane/i18n";
+import { stringToEmoji } from "@plane/propel/emoji-icon-picker";
 import type { TBaseIssue, TIssue } from "@plane/types";
 import type { HostLobbyTools, HostWorkItem } from "@plaza/ui";
 // hooks
@@ -35,7 +37,9 @@ import { WorkspaceService } from "@/services/workspace.service";
 // local
 import {
   departemenPerProject,
+  folderWikiLobby,
   halamanTerakhirLobby,
+  isiFolderWikiLobby,
   isuLobby,
   lingkupDepartemen,
   pengumumanLobby,
@@ -44,6 +48,7 @@ import {
   tautanLobby,
   wikiCariLobby,
 } from "./lobby-tools-map";
+import { LobbyCreateWorkItem, LobbyWikiReader } from "./lobby-work-panels";
 
 const chatService = new ChatService();
 const issueService = new IssueService();
@@ -90,6 +95,15 @@ export function usePlazaLobbyTools(slug: string): HostLobbyTools | undefined {
     let struktur: ReturnType<typeof organisasiService.getStruktur> | null = null;
     const ambilStruktur = () =>
       (struktur ??= organisasiService.getStruktur(slug).catch(() => ({ aktif: false, divisi: [] })));
+
+    // Pohon Wiki dimuat sekali per halaman; daftar folder dan isi folder sama-sama memakainya.
+    let pohon: ReturnType<typeof wikiService.fetchTree> | null = null;
+    // Gagal sekali tidak membuat gagal selamanya: percobaan berikutnya memuat ulang.
+    const ambilPohon = () =>
+      (pohon ??= wikiService.fetchTree(slug).catch((galat: unknown) => {
+        pohon = null;
+        throw galat;
+      }));
 
     const keLobby = (isu: TBaseIssue | TIssue): HostWorkItem => {
       const project = projectStore.getProjectById(isu.project_id);
@@ -168,6 +182,9 @@ export function usePlazaLobbyTools(slug: string): HostLobbyTools | undefined {
           throw new Error(pesanGalatApi(galat) ?? t("plaza.lobby_tools.create_failed"), { cause: galat });
         }
       },
+      // Formulir buat work item Space yang lengkap di panel New work item; formulir ringkas Plaza
+      // (projects/members/createWorkItem di atas) tinggal sebagai cadangan.
+      CreateWorkItem: LobbyCreateWorkItem,
       links: {
         myWork: `/${slug}/profile/${userId}/assigned/`,
         ...(chat ? { announcements: `/${slug}/pengumuman` } : {}),
@@ -188,7 +205,7 @@ export function usePlazaLobbyTools(slug: string): HostLobbyTools | undefined {
     if (stickies)
       tools.stickies = async () => (await stickyService.getStickies(slug, "12:0:0")).results.map(stickyLobby);
     if (quickLinks) tools.quickLinks = async () => (await workspaceService.fetchWorkspaceLinks(slug)).map(tautanLobby);
-    if (wiki)
+    if (wiki) {
       tools.searchWiki = async (kueri) => {
         if (kueri) return wikiCariLobby(await wikiService.search(slug, kueri), slug);
         if (!pages) return [];
@@ -198,6 +215,21 @@ export function usePlazaLobbyTools(slug: string): HostLobbyTools | undefined {
           t("plaza.lobby_tools.untitled")
         );
       };
+      tools.wikiFolders = async () => folderWikiLobby((await ambilPohon()).folders, stringToEmoji);
+      tools.wikiFolder = async (folderId) => {
+        const { folders } = await ambilPohon();
+        const folder = folders.find((f) => f.id === folderId);
+        const [materi, halaman] = await Promise.all([
+          wikiService.fetchMaterials(slug, folderId),
+          folder?.departemen_id ? wikiService.fetchDepartmentPages(slug, folderId) : null,
+        ]);
+        return isiFolderWikiLobby(
+          { folderId, pohon: folders, materi: materi.materials, halaman: halaman?.pages ?? [] },
+          slug
+        );
+      };
+      tools.WikiReader = LobbyWikiReader;
+    }
 
     return tools;
   }, [slug, userId, chat, stickies, quickLinks, wiki, pages, t, projectStore, stateStore, memberStore]);

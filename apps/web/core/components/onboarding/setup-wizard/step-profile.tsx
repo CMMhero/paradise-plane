@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  * See the LICENSE file for details.
  *
- * Langkah 1: nama, nama tampilan, jabatan, ekstensi telepon, foto profil.
+ * Langkah 1: nama, nama tampilan, ekstensi telepon, foto profil.
  * Foto tersimpan begitu dipotong dan diunggah; bidang teks tersimpan saat
  * "Save and continue" (tombol kaki wizard men-submit form ini lewat `form=`).
  */
@@ -23,7 +23,7 @@ import { checkURLValidity, getAssetIdFromUrl, getFileURL, normalizeDisplayName }
 import { useUser, useUserProfile } from "@/hooks/store/user";
 // lib
 import type { TProfileStepErrors, TProfileStepValues } from "@/lib/setup-wizard";
-import { JOB_TITLE_MAX, PHONE_EXTENSION_MAX, profileStepDefaults, validateProfileStep } from "@/lib/setup-wizard";
+import { PHONE_EXTENSION_MAX, profileStepDefaults, validateProfileStep } from "@/lib/setup-wizard";
 // services
 import { FileService } from "@/services/file.service";
 // local imports
@@ -121,9 +121,7 @@ export const ProfileStep = observer(function ProfileStep({ onSaved, onSubmitting
     if (display !== (user.display_name ?? "")) userPayload.display_name = display;
 
     const profilePayload: Partial<TUserProfile> = {};
-    const jobTitle = values.job_title.trim();
     const extension = values.phone_extension.trim();
-    if (jobTitle !== (profile?.job_title ?? "")) profilePayload.job_title = jobTitle;
     if (extension !== (profile?.phone_extension ?? "")) profilePayload.phone_extension = extension;
 
     onSubmittingChange(true);
@@ -206,14 +204,6 @@ export const ProfileStep = observer(function ProfileStep({ onSaved, onSubmitting
           error={errors.display_name && t(errors.display_name)}
         >
           <Input {...inputProps("display_name")} maxLength={50} autoComplete="nickname" />
-        </Field>
-        <Field id="job_title" label={t("profil_ui.job_title")} error={errors.job_title && t(errors.job_title)}>
-          <Input
-            {...inputProps("job_title")}
-            maxLength={JOB_TITLE_MAX}
-            placeholder={t("profil_ui.job_title_placeholder")}
-            autoComplete="organization-title"
-          />
         </Field>
         <Field
           id="phone_extension"

@@ -35,7 +35,6 @@ const validProfile = {
   first_name: "Budi",
   last_name: "Santoso",
   display_name: "Budi",
-  job_title: "Sales Executive",
   phone_extension: "1234",
 };
 
@@ -105,18 +104,14 @@ describe("validasi langkah profil", () => {
       "profil_ui.phone_extension_invalid"
     );
     expect(validateProfileStep({ ...validProfile, phone_extension: "+62 (21) 5-#*" })).toEqual({});
-    expect(validateProfileStep({ ...validProfile, job_title: "x".repeat(121) }).job_title).toBe(
-      "setup_wizard_ui.profile.job_title_too_long"
-    );
   });
 
   it("nama tampilan kosong diisi dari kata pertama nama depan", () => {
     const values = profileStepDefaults({ first_name: "Siti Aminah", last_name: "", display_name: "" }, undefined);
     expect(values.display_name).toBe("Siti");
-    expect(profileStepDefaults({ first_name: "A", display_name: "Ani" }, { job_title: "HR" })).toMatchObject({
+    expect(profileStepDefaults({ first_name: "A", display_name: "Ani" }, { phone_extension: "12" })).toMatchObject({
       display_name: "Ani",
-      job_title: "HR",
-      phone_extension: "",
+      phone_extension: "12",
     });
   });
 });

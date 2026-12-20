@@ -33,6 +33,11 @@ export interface IssuesModalProps {
   templateId?: string;
   allowedProjectIds?: string[];
   showActionItemsOnUpdate?: boolean;
+  /**
+   * Kustomisasi Paradise: render formulirnya langsung di tempat (panel New work item di lobby
+   * Plaza), tanpa bingkai modal dan tanpa tawaran simpan ke draft.
+   */
+  inline?: boolean;
 }
 
 export const CreateUpdateIssueModal = observer(function CreateUpdateIssueModal(props: IssuesModalProps) {

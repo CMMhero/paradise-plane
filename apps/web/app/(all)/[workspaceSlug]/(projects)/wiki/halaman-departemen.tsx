@@ -159,10 +159,6 @@ type TBaca = {
  */
 export function BacaHalaman({ workspaceSlug, halaman, onClose }: TBaca) {
   const { t } = useTranslation();
-  const { data, isLoading, error } = useSWR(`WIKI_DEPARTMENT_PAGE_${workspaceSlug}_${halaman.id}`, () =>
-    layananWiki.fetchDepartmentPage(workspaceSlug, halaman.id)
-  );
-  const isi = data?.description_html ? sanitizeRichHTML(data.description_html).trim() : "";
 
   return (
     <ModalCore isOpen handleClose={onClose} position={EModalPosition.CENTER} width={EModalWidth.XXXL}>
@@ -181,23 +177,7 @@ export function BacaHalaman({ workspaceSlug, halaman, onClose }: TBaca) {
         </div>
 
         <div className="flex-1 overflow-y-auto px-5 py-4">
-          {isLoading ? (
-            <div className="space-y-2">
-              <div className="h-4 w-2/3 animate-pulse rounded-item bg-layer-3" />
-              <div className="h-4 w-1/2 animate-pulse rounded-item bg-layer-3" />
-            </div>
-          ) : error ? (
-            <p className="text-13 text-tertiary">{t("wiki_ui.pages.load_failed")}</p>
-          ) : isi ? (
-            <div
-              className="text-13 text-secondary [&_a]:text-accent-primary [&_a]:underline [&_h1]:text-16 [&_h1]:font-semibold [&_h2]:text-14 [&_h2]:font-semibold [&_h3]:font-semibold [&_img]:max-w-full [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:my-1.5 [&_ul]:list-disc [&_ul]:pl-5"
-              // Sudah disanitasi dengan allowlist (sanitizeRichHTML); hanya baca.
-              // oxlint-disable-next-line react/no-danger
-              dangerouslySetInnerHTML={{ __html: isi }}
-            />
-          ) : (
-            <p className="text-13 text-tertiary">{t("wiki_ui.pages.no_content")}</p>
-          )}
+          <IsiHalaman workspaceSlug={workspaceSlug} halamanId={halaman.id} />
         </div>
 
         <div className="flex items-center justify-end gap-2 border-t border-subtle px-5 py-3">
@@ -207,5 +187,35 @@ export function BacaHalaman({ workspaceSlug, halaman, onClose }: TBaca) {
         </div>
       </div>
     </ModalCore>
+  );
+}
+
+/**
+ * Isi satu halaman departemen, hanya baca: jendela baca di atas dan panel Wiki
+ * di lobby Plaza (components/plaza/lobby-work-panels.tsx) memakai ini.
+ */
+export function IsiHalaman({ workspaceSlug, halamanId }: { workspaceSlug: string; halamanId: string }) {
+  const { t } = useTranslation();
+  const { data, isLoading, error } = useSWR(`WIKI_DEPARTMENT_PAGE_${workspaceSlug}_${halamanId}`, () =>
+    layananWiki.fetchDepartmentPage(workspaceSlug, halamanId)
+  );
+  const isi = data?.description_html ? sanitizeRichHTML(data.description_html).trim() : "";
+
+  if (isLoading)
+    return (
+      <div className="space-y-2">
+        <div className="h-4 w-2/3 animate-pulse rounded-item bg-layer-3" />
+        <div className="h-4 w-1/2 animate-pulse rounded-item bg-layer-3" />
+      </div>
+    );
+  if (error) return <p className="text-13 text-tertiary">{t("wiki_ui.pages.load_failed")}</p>;
+  if (!isi) return <p className="text-13 text-tertiary">{t("wiki_ui.pages.no_content")}</p>;
+  return (
+    <div
+      className="text-13 text-secondary [&_a]:text-accent-primary [&_a]:underline [&_h1]:text-16 [&_h1]:font-semibold [&_h2]:text-14 [&_h2]:font-semibold [&_h3]:font-semibold [&_img]:max-w-full [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:my-1.5 [&_ul]:list-disc [&_ul]:pl-5"
+      // Sudah disanitasi dengan allowlist (sanitizeRichHTML); hanya baca.
+      // oxlint-disable-next-line react/no-danger
+      dangerouslySetInnerHTML={{ __html: isi }}
+    />
   );
 }

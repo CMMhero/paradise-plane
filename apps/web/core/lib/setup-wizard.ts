@@ -72,7 +72,6 @@ export type TProfileStepValues = {
   first_name: string;
   last_name: string;
   display_name: string;
-  job_title: string;
   phone_extension: string;
 };
 
@@ -81,7 +80,6 @@ export type TProfileStepErrors = Partial<Record<keyof TProfileStepValues, string
 
 /** Sama dengan validator `Profile.phone_extension` dan form Settings. */
 export const PHONE_EXTENSION_PATTERN = /^[0-9+()#*\-\s]*$/;
-export const JOB_TITLE_MAX = 120;
 export const PHONE_EXTENSION_MAX = 20;
 
 export const validateProfileStep = (values: TProfileStepValues): TProfileStepErrors => {
@@ -94,7 +92,6 @@ export const validateProfileStep = (values: TProfileStepValues): TProfileStepErr
     errors.display_name = "setup_wizard_ui.profile.display_name_required";
   else if (validateDisplayName(values.display_name) !== true)
     errors.display_name = "setup_wizard_ui.profile.display_name_invalid";
-  if (values.job_title.trim().length > JOB_TITLE_MAX) errors.job_title = "setup_wizard_ui.profile.job_title_too_long";
   if (
     !PHONE_EXTENSION_PATTERN.test(values.phone_extension) ||
     values.phone_extension.trim().length > PHONE_EXTENSION_MAX
@@ -106,14 +103,13 @@ export const validateProfileStep = (values: TProfileStepValues): TProfileStepErr
 /** Nilai awal: data yang sudah ada; nama tampilan kosong diisi dari nama depan. */
 export const profileStepDefaults = (
   user: { first_name?: string; last_name?: string; display_name?: string } | undefined,
-  profile: { job_title?: string; phone_extension?: string } | undefined
+  profile: { phone_extension?: string } | undefined
 ): TProfileStepValues => {
   const first = user?.first_name ?? "";
   return {
     first_name: first,
     last_name: user?.last_name ?? "",
     display_name: user?.display_name?.trim() ? user.display_name : (first.trim().split(/\s+/)[0] ?? ""),
-    job_title: profile?.job_title ?? "",
     phone_extension: profile?.phone_extension ?? "",
   };
 };
