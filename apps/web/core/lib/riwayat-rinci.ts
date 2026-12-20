@@ -20,16 +20,31 @@ const ENTITAS: Record<string, string> = {
   "&#x27;": "'",
 };
 
+/**
+ * Membuang tag sampai tidak ada yang tersisa. Satu kali `replace` bisa menyisakan tag baru
+ * dari potongan yang bersambung ("<scr<b>ipt>"), jadi diulang sampai stabil. Sisa "<" yang
+ * langsung diikuti huruf atau "/" (tag yang tidak ditutup) ikut dibuang. Hasilnya teks polos
+ * untuk React (selalu di-escape), bukan HTML.
+ */
+const buangTag = (teks: string): string => {
+  let sebelumnya: string;
+  let hasil = teks;
+  do {
+    sebelumnya = hasil;
+    hasil = hasil.replace(/<[^<>]*>/g, "");
+  } while (hasil !== sebelumnya);
+  return hasil.replace(/<(?=[a-z/!?])/gi, "");
+};
+
 /** Teks polos dari HTML editor: tag dibuang, blok jadi spasi, entitas umum diurai. */
 export const teksDariHtml = (html: string | null | undefined): string => {
   if (!html) return "";
-  return html
+  const tanpaTag = html
     .replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, " ")
     .replace(/<mention-component[^>]*entity_name="([^"]*)"[^>]*>(?:<\/mention-component>)?/gi, " @$1 ")
     .replace(/<(image-component|img)[^>]*>(?:<\/image-component>)?/gi, " [image] ")
-    .replace(/<\/?(p|div|li|ul|ol|h[1-6]|br|blockquote|pre|tr|td|th)[^>]*>/gi, " ")
-    .replace(/<[^>]+>/g, "")
-    .replace(/&[#a-z0-9]+;/gi, (entitas) => ENTITAS[entitas.toLowerCase()] ?? entitas)
+    .replace(/<\/?(p|div|li|ul|ol|h[1-6]|br|blockquote|pre|tr|td|th)[^>]*>/gi, " ");
+  return buangTag(buangTag(tanpaTag).replace(/&[#a-z0-9]+;/gi, (entitas) => ENTITAS[entitas.toLowerCase()] ?? entitas))
     .replace(/\s+/g, " ")
     .trim();
 };

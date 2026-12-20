@@ -120,3 +120,12 @@ describe("hrefAman", () => {
     expect(hrefAman(undefined)).toBeUndefined();
   });
 });
+
+describe("teksDariHtml leaves no tag behind", () => {
+  it("strips nested and decoded tags", () => {
+    for (const input of ["<scr<b>ipt>alert(1)", "&lt;script&gt;alert(1)", "<<b>script>x", "<script"]) {
+      expect(teksDariHtml(input).toLowerCase()).not.toContain("<script");
+    }
+    expect(teksDariHtml("<p>halo <b>dunia</b></p>")).toBe("halo dunia");
+  });
+});

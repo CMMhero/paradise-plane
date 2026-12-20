@@ -40,12 +40,26 @@ export const WARNA_STICKY: Record<string, string> = {
 
 const ENTITAS: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'", apos: "'", nbsp: " " };
 
+/**
+ * Membuang tag sampai tidak ada yang tersisa. Satu kali `replace` bisa menyisakan tag baru
+ * dari potongan yang bersambung ("<scr<b>ipt>"), jadi diulang sampai stabil. Sisa "<" yang
+ * langsung diikuti huruf atau "/" (tag yang tidak ditutup) ikut dibuang. Hasilnya teks polos
+ * untuk React (selalu di-escape), bukan HTML.
+ */
+const buangTag = (teks: string): string => {
+  let sebelumnya: string;
+  let hasil = teks;
+  do {
+    sebelumnya = hasil;
+    hasil = hasil.replace(/<[^<>]*>/g, "");
+  } while (hasil !== sebelumnya);
+  return hasil.replace(/<(?=[a-z/!?])/gi, "");
+};
+
 /** Teks polos dari HTML editor: blok jadi baris baru, tag dibuang, entitas umum diurai. */
 export function teksDariHtml(html: string | null | undefined): string {
-  return (html ?? "")
-    .replace(/<\s*(br|\/p|\/div|\/li|\/h[1-6])\s*\/?>/gi, "\n")
-    .replace(/<[^>]*>/g, "")
-    .replace(/&(amp|lt|gt|quot|#39|apos|nbsp);/g, (_, nama: string) => ENTITAS[nama] ?? "")
+  const tanpaTag = buangTag((html ?? "").replace(/<\s*(br|\/p|\/div|\/li|\/h[1-6])\s*\/?>/gi, "\n"));
+  return buangTag(tanpaTag.replace(/&(amp|lt|gt|quot|#39|apos|nbsp);/g, (_, nama: string) => ENTITAS[nama] ?? ""))
     .replace(/[ \t]+/g, " ")
     .replace(/\n\s*\n+/g, "\n")
     .trim();
