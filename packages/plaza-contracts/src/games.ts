@@ -142,7 +142,7 @@ export const GameToday = z.discriminatedUnion("game", [
 ]);
 export type GameToday = z.infer<typeof GameToday>;
 
-/** A game streak counts days won in a row. It is separate from the work streak and never earns XP. */
+/** A game streak counts days won in a row. It is separate from the work streak and never earns work XP. */
 export const GameStats = z.object({
   played: z.int().nonnegative(),
   won: z.int().nonnegative(),
@@ -152,7 +152,15 @@ export const GameStats = z.object({
 });
 export type GameStats = z.infer<typeof GameStats>;
 
-export const GameCard = z.object({ today: GameToday, stats: GameStats });
+export const GameCard = z.object({
+  today: GameToday,
+  stats: GameStats,
+  /**
+   * Level XP today's play paid (see `GAME_XP_STEPS`): set once today's game is won, 0 when the
+   * day's game XP was already used up, null before a win. Never season XP.
+   */
+  xp: z.int().nonnegative().nullish(),
+});
 export type GameCard = z.infer<typeof GameCard>;
 
 /** `GET /api/games` */

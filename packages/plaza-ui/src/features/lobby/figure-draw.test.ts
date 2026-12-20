@@ -23,18 +23,36 @@ import {
   type LobbyFacing,
 } from "@plaza/contracts";
 import { describe, expect, test } from "vite-plus/test";
-import { drawFigure, shade, type Figure } from "./figure-draw";
+import {
+  BLINK_EVERY_MS,
+  BLINK_MS,
+  blinkOf,
+  breathOf,
+  drawContactShadow,
+  drawFigure,
+  figureSeed,
+  LEAN_MAX,
+  leanFor,
+  shade,
+  SQUASH,
+  squashOf,
+  walkStep,
+  type Figure,
+} from "./figure-draw";
 
 /** A 2D context that accepts every call and records which methods ran. */
 function fakeContext() {
   const calls = new Map<string, number>();
+  /** Arguments of every call, by method, in order. */
+  const args = new Map<string, unknown[][]>();
   const gradient = { addColorStop() {} };
   const ctx = new Proxy({} as Record<string | symbol, unknown>, {
     get(target, key) {
       if (key in target) return target[key];
       if (typeof key !== "string") return undefined;
-      return (..._args: unknown[]) => {
+      return (...given: unknown[]) => {
         calls.set(key, (calls.get(key) ?? 0) + 1);
+        args.set(key, [...(args.get(key) ?? []), given]);
         return key.startsWith("create") ? gradient : undefined;
       };
     },
@@ -43,7 +61,7 @@ function fakeContext() {
       return true;
     },
   });
-  return { ctx: ctx as unknown as CanvasRenderingContext2D, calls };
+  return { ctx: ctx as unknown as CanvasRenderingContext2D, calls, args };
 }
 
 const FACINGS: LobbyFacing[] = ["down", "up", "left", "right"];
@@ -156,5 +174,115 @@ describe("drawFigure", () => {
     expect(shade("#3b5b8c", -0.2)).toMatch(/^#[0-9a-f]{6}$/);
     expect(shade(shade("#3b5b8c", -0.2), 0.2)).toBe("#3b5b8c");
     expect(shade("#ffffff", 0.5)).toBe("#ffffff");
+  });
+});
+
+describe("figure life", () => {
+  test("a stride squashes on the footfall and stretches mid-step, symmetrically", () => {
+    expect(squashOf(0)).toBeCloseTo(1 - SQUASH);
+    expect(squashOf(1)).toBeCloseTo(1 + SQUASH);
+    expect(squashOf(-1)).toBeCloseTo(1 + SQUASH);
+    expect(squashOf(0.5)).toBeCloseTo(1);
+    let last = 0;
+    for (let i = 0; i <= 10; i++) {
+      const next = squashOf(i / 10);
+      expect(next).toBeGreaterThan(last);
+      last = next;
+    }
+  });
+
+  test("strides and breaths are deterministic per person and differ between people", () => {
+    const a = figureSeed("sub-a");
+    const b = figureSeed("sub-b");
+    expect(figureSeed("sub-a")).toBe(a);
+    expect(a).not.toBe(b);
+    expect(walkStep(1234, a)).toBe(walkStep(1234, a));
+    expect(walkStep(1234, a)).not.toBeCloseTo(walkStep(1234, b), 3);
+    for (let t = 0; t < 10_000; t += 97) {
+      expect(Math.abs(breathOf(t, a) - 1)).toBeLessThanOrEqual(0.0141);
+      expect(Math.abs(walkStep(t, a))).toBeLessThanOrEqual(1);
+    }
+  });
+
+  test("blinks: one short blink in every window, at moments of each person's own, the same on every call", () => {
+    const seeds = [figureSeed("a"), figureSeed("b"), figureSeed("c")];
+    const firstShut: number[] = [];
+    for (const seed of seeds) {
+      let blinks = 0;
+      let shutMs = 0;
+      let open = true;
+      const from = 1_700_000_000_000;
+      for (let t = from; t < from + BLINK_EVERY_MS * 20; t += 2) {
+        const v = blinkOf(t, seed);
+        expect(v).toBeGreaterThanOrEqual(0);
+        expect(v).toBeLessThanOrEqual(1);
+        expect(blinkOf(t, seed)).toBe(v);
+        if (v > 0) shutMs += 2;
+        if (v > 0 && open) {
+          blinks += 1;
+          if (firstShut.length < seeds.indexOf(seed) + 1) firstShut.push(t);
+        }
+        open = v === 0;
+      }
+      // Twenty windows, one blink each (a window boundary can split none or add one).
+      expect(blinks).toBeGreaterThanOrEqual(19);
+      expect(blinks).toBeLessThanOrEqual(21);
+      expect(shutMs / blinks).toBeLessThanOrEqual(BLINK_MS);
+    }
+    expect(new Set(firstShut).size).toBe(seeds.length);
+  });
+
+  test("a still thumbnail (clock at 0) never blinks", () => {
+    for (let seed = 0; seed < 50; seed++) expect(blinkOf(0, seed)).toBe(0);
+  });
+
+  test("lean: into the walk, eased, upright again when still; a jump is not speed", () => {
+    const key = `lean-${Math.random()}`;
+    const now = 1_000_000;
+    let x = 100;
+    let lean = leanFor(key, x, 200, 16, now, false);
+    expect(lean).toBe(0);
+    for (let i = 1; i <= 120; i++) {
+      x += (234 * 16) / 1000;
+      lean = leanFor(key, x, 200, 16, now + i * 16, false);
+    }
+    expect(lean).toBeGreaterThan(LEAN_MAX * 0.9);
+    expect(lean).toBeLessThanOrEqual(LEAN_MAX);
+    for (let i = 1; i <= 120; i++) lean = leanFor(key, x, 200, 16, now + 2000 + i * 16, true);
+    expect(Math.abs(lean)).toBeLessThan(0.001);
+    const jumpKey = `jump-${Math.random()}`;
+    leanFor(jumpKey, 0, 0, 16, now, false);
+    expect(leanFor(jumpKey, 600, 0, 16, now + 16, false)).toBe(0);
+  });
+
+  test("reduced motion: no squash, breath or lean transform, but the eyes still blink", () => {
+    const seed = figureSeed("rm");
+    let shutAt = 0;
+    for (let t = 1; t < BLINK_EVERY_MS * 2 && !shutAt; t += 5) if (blinkOf(t, seed) > 0.8) shutAt = t;
+    expect(shutAt).toBeGreaterThan(0);
+    const avatar = { ...drawnBase, eyes: "round" as const };
+    const still = fakeContext();
+    drawFigure(still.ctx, figure(avatar, "right", { reducedMotion: true, seed, lean: 0.08, now: shutAt }));
+    expect(still.calls.get("rotate") ?? 0).toBe(0);
+    const moving = fakeContext();
+    drawFigure(moving.ctx, figure(avatar, "right", { seed, lean: 0.08, now: shutAt }));
+    expect(moving.args.get("rotate")?.[0]).toEqual([0.08]);
+    expect(moving.calls.get("scale") ?? 0).toBeGreaterThan(still.calls.get("scale") ?? 0);
+    // Shut eyes draw a lid instead of the round eye's white: fewer arcs than with eyes open.
+    const open = fakeContext();
+    drawFigure(open.ctx, figure(avatar, "right", { reducedMotion: true, seed, now: 1 }));
+    expect(blinkOf(1, seed)).toBe(0);
+    expect(still.calls.get("arc") ?? 0).not.toBe(open.calls.get("arc") ?? 0);
+  });
+
+  test("the contact shadow shrinks as the body lifts (flat ellipse without a sprite canvas)", () => {
+    const ground = fakeContext();
+    drawContactShadow(ground.ctx);
+    const air = fakeContext();
+    drawContactShadow(air.ctx, 4);
+    expect(ground.calls.get("ellipse")).toBe(1);
+    const [, , gw] = ground.args.get("ellipse")![0] as number[];
+    const [, , aw] = air.args.get("ellipse")![0] as number[];
+    expect(aw).toBeLessThan(gw!);
   });
 });

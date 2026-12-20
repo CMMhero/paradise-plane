@@ -34,7 +34,9 @@ import { useFocus, useStartFocus } from "../focus/use-focus";
 import { appForPath, LobbyAppPanel, lobbyApp, useLobbyApps, type LobbyAppId } from "./apps";
 import { AvatarCustomiser } from "./avatar-customiser";
 import { BoardFeedBridge } from "./boards/board-bridge";
+import { InboxBadge, useInboxUnread } from "./boards/inbox-panel";
 import { lobbyTool, useLobbyTools, WorkPanel, type ToolSection } from "./boards/work-panel";
+import { computerAt } from "./boards/screen-tabs";
 import { createZoomStore, readZoom, stepZoom } from "./camera";
 import { ChatBox } from "./chat-box";
 import { MessageToast, useMessageToast } from "./dm/dm-toast";
@@ -302,6 +304,7 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
   const startFocus = useStartFocus();
   const apps = useLobbyApps();
   const workTools = useLobbyTools();
+  const inboxUnread = useInboxUnread();
   const hints = !layout.coarse;
   // Direct messages are the host's (Space's Chat); without a host chat none of this shows.
   const chat = useHostChat();
@@ -389,6 +392,11 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
     },
     [setPanel],
   );
+  /** A work panel from a room object; a host that does not serve it gets a toast instead. */
+  const openTool = (tool: ToolSection) => {
+    if (workTools.some((entry) => entry.id === tool)) setPanel({ kind: "tools", tool });
+    else showToast(`${lobbyTool(tool).label} is not available here.`);
+  };
   const pickRoom = (next: LobbyRoomId) => {
     session.pickRoom(next);
     setRoomsOpen(false);
@@ -417,7 +425,7 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
         setLiftOpen(object.id);
         return;
       case "run":
-        objectHandler(object)?.run?.({ object, room, openPath, toast: showToast });
+        objectHandler(object)?.run?.({ object, room, openPath, openTool, toast: showToast });
         return;
       case "panel":
         setPanel({ kind: "object", object: object.id });
@@ -732,6 +740,11 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
           fullscreen={fullscreen}
           rooms={{ open: roomsOpen, onOpenChange: setRoomsOpen, counts, onPick: pickRoom }}
           toast={toast ?? (statusText || null)}
+          computerOffer={
+            computerAt(seat) && workTools.some((tool) => tool.id === "screen")
+              ? { label: computerAt(seat)!, onUse: () => openTool("screen") }
+              : null
+          }
           focusOffer={
             seat?.kind === "desk" && focus.data && !timerRunning
               ? { pending: startFocus.isPending, onStart: () => startFocus.mutate(null) }
@@ -914,6 +927,12 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
                     >
                       <LayoutGrid className="size-5" aria-hidden />
                       <span className="hidden text-13 @3xl:inline">Apps</span>
+                      {inboxUnread > 0 && (
+                        <span
+                          aria-hidden
+                          className="absolute top-0 right-0 size-3 rounded-full bg-danger-primary ring-2 ring-surface-1"
+                        />
+                      )}
                       <KeyHint id="apps" show={hints} />
                     </Button>
                   </DropdownMenuTrigger>
@@ -939,6 +958,7 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
                     >
                       <tool.icon aria-hidden />
                       {tool.label}
+                      {tool.id === "inbox" && <InboxBadge count={inboxUnread} className="ml-auto" />}
                     </DropdownMenuItem>
                   ))}
                 </DropdownMenuContent>

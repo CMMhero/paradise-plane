@@ -27,12 +27,31 @@ import { LobbyFloorId } from "./lobby-floors.ts";
 /** How close (from the object's `stand` spot) a person must be to use it, unless the kind says otherwise. */
 export const OBJECT_RANGE = 64;
 
-export const OBJECT_KINDS = ["coffee", "water", "microwave", "vending", "screen", "shelf", "terminal", "lift"] as const;
+export const OBJECT_KINDS = [
+  "coffee",
+  "water",
+  "microwave",
+  "vending",
+  "screen",
+  "shelf",
+  "terminal",
+  "lift",
+  // v2.33: the livelier world.
+  "clock",
+  "prop",
+  "doodle",
+  "exercise",
+  "play",
+  "toggle",
+  "camera",
+  // The library's bookshelves: they open the host's wiki.
+  "bookshelf",
+] as const;
 export const ObjectKind = z.enum(OBJECT_KINDS);
 export type ObjectKind = z.infer<typeof ObjectKind>;
 
 /** What a person carries or does for a little while after using something. Ids are only ever added. */
-export const LOBBY_STATUSES = ["coffee", "water", "heating", "snack"] as const;
+export const LOBBY_STATUSES = ["coffee", "water", "heating", "snack", "workout", "playing"] as const;
 export const LobbyStatusKind = z.enum(LOBBY_STATUSES);
 export type LobbyStatusKind = z.infer<typeof LobbyStatusKind>;
 
@@ -45,6 +64,8 @@ export const STATUS_INFO: Record<LobbyStatusKind, { glyph: string; label: string
   water: { glyph: "🥤", label: "Having some water" },
   heating: { glyph: "♨️", label: "Heating lunch" },
   snack: { glyph: "🍫", label: "Having a snack" },
+  workout: { glyph: "💪", label: "Working out" },
+  playing: { glyph: "🏓", label: "Playing a game" },
 };
 
 export type ObjectMode = "server" | "lift" | "local";
@@ -66,6 +87,14 @@ export type ObjectKindDef = {
   /** What the person holds afterwards, and how long. */
   status: LobbyStatusKind | null;
   statusMs: number;
+  /**
+   * A switch (lights, blinds, a fan): a use while its effect runs ends it at once instead of
+   * starting it again. "Running" means switched (lights off, blinds shut, fan on); it lapses on its
+   * own after `busyMs`, so a room never stays dark for good.
+   */
+  toggle?: boolean;
+  /** Counts as a workout for the lobby's exercise achievement (once per person per day). */
+  workout?: boolean;
 };
 
 const local = (label: string, emoji: string, verb: string): ObjectKindDef => ({
@@ -133,6 +162,49 @@ export const OBJECT_KIND_INFO: Record<ObjectKind, ObjectKindDef> = {
   screen: local("Screen", "🖥️", "Look at the screen"),
   shelf: local("Rack", "📦", "Check the stock"),
   terminal: local("Terminal", "💻", "Open the terminal"),
+  clock: local("Clock", "🕒", "Check the time"),
+  prop: local("Thing", "✨", "Have a look"),
+  doodle: local("Drawing board", "🖍️", "Draw on the board"),
+  camera: local("Security camera", "📹", "Watch the cameras"),
+  bookshelf: local("Bookshelf", "📚", "Browse the shelves"),
+  exercise: {
+    label: "Exercise",
+    emoji: "💪",
+    verb: "Work out",
+    mode: "server",
+    range: OBJECT_RANGE,
+    busyMs: 8_000,
+    exclusive: true,
+    cooldownMs: 8_000,
+    status: "workout",
+    statusMs: 9_000,
+    workout: true,
+  },
+  play: {
+    label: "Table game",
+    emoji: "🏓",
+    verb: "Play a round",
+    mode: "server",
+    range: OBJECT_RANGE + 16,
+    busyMs: 8_000,
+    exclusive: false,
+    cooldownMs: 8_000,
+    status: "playing",
+    statusMs: 9_000,
+  },
+  toggle: {
+    label: "Switch",
+    emoji: "💡",
+    verb: "Flip the switch",
+    mode: "server",
+    range: OBJECT_RANGE,
+    busyMs: 30 * 60_000,
+    exclusive: false,
+    cooldownMs: 1_500,
+    status: null,
+    statusMs: 0,
+    toggle: true,
+  },
   lift: {
     label: "Lift",
     emoji: "🛗",

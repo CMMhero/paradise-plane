@@ -74,7 +74,7 @@ export function Avatar(props: Props) {
   return (
     <Tooltip tooltipContent={fallbackText ?? name ?? "?"} disabled={!showTooltip}>
       <div
-        className={cn("grid place-items-center overflow-hidden", getBorderRadius(shape), {
+        className={cn("grid shrink-0 place-items-center overflow-hidden", getBorderRadius(shape), {
           [sizeInfo.avatarSize]: !isAValidNumber(size),
         })}
         style={
@@ -88,7 +88,7 @@ export function Avatar(props: Props) {
         tabIndex={-1}
       >
         {src ? (
-          <img src={src} className={cn("h-full w-full", getBorderRadius(shape), className)} alt={name} />
+          <img src={src} className={cn("h-full w-full object-cover", getBorderRadius(shape), className)} alt={name} />
         ) : (
           <div
             className={cn(

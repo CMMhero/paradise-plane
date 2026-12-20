@@ -1790,6 +1790,7 @@
     },
     "lobby_tools": {
       "create_failed": "Work item gagal dibuat. Coba lagi.",
+      "update_failed": "Work item tidak bisa diubah. Coba lagi.",
       "untitled": "Tanpa judul"
     }
   },

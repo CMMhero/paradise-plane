@@ -2,8 +2,10 @@ import { roomById } from "@plaza/contracts";
 import { describe, expect, test, vi } from "vite-plus/test";
 import {
   clampZoom,
+  createFollow,
   createZoomStore,
   easeZoom,
+  follow,
   pinchZoom,
   readZoom,
   saveZoom,
@@ -152,6 +154,85 @@ describe("camera with zoom", () => {
       const camera = cameraFor(lounge, phone, { x: 500, y: 400 }, 68, z);
       const body = roomToScreen(camera, 520, 420 - 18);
       expect(personHit(people, screenToRoom(camera, body.x, body.y), "me", camera.scale), `zoom ${z}`).toBe("b");
+    }
+  });
+});
+
+describe("camera follow", () => {
+  const phone = { width: 390, height: 780 };
+  const FRAME = 1000 / 60;
+
+  test("starts on you, then settles exactly on you when you stand still", () => {
+    const f = createFollow();
+    expect(follow(f, { x: 300, y: 200 }, FRAME, false)).toMatchObject({ x: 300, y: 200 });
+    const you = { x: 340, y: 230 };
+    for (let i = 0; i < 300; i++) follow(f, you, FRAME, false);
+    expect(f.x).toBeCloseTo(you.x, 3);
+    expect(f.y).toBeCloseTo(you.y, 3);
+  });
+
+  test("glides instead of jumping: one frame closes only part of a step", () => {
+    const f = createFollow();
+    follow(f, { x: 300, y: 200 }, FRAME, false);
+    follow(f, { x: 320, y: 200 }, FRAME, false);
+    expect(f.x).toBeGreaterThan(300);
+    expect(f.x).toBeLessThan(320);
+  });
+
+  test("walking steadily, it looks a little ahead of you, never far", () => {
+    for (const dt of [FRAME, 1000 / 30]) {
+      const f = createFollow();
+      const you = { x: 100, y: 300 };
+      follow(f, you, dt, false);
+      for (let i = 0; i < 200; i++) {
+        you.x += (234 * dt) / 1000;
+        follow(f, you, dt, false);
+      }
+      expect(f.x - you.x, `dt ${dt}`).toBeGreaterThan(5);
+      expect(f.x - you.x, `dt ${dt}`).toBeLessThan(64);
+      expect(f.y).toBeCloseTo(300, 3);
+    }
+  });
+
+  test("the same walk ends in the same place at 30 and 60 frames a second", () => {
+    const run = (dt: number) => {
+      const f = createFollow();
+      const you = { x: 100, y: 300 };
+      follow(f, you, dt, false);
+      for (let t = 0; t < 2000; t += dt) {
+        you.x = 100 + (234 * Math.min(t, 1000)) / 1000;
+        follow(f, you, dt, false);
+      }
+      return f.x;
+    };
+    expect(Math.abs(run(FRAME) - run(1000 / 30))).toBeLessThan(2);
+  });
+
+  test("a jump (a door, a seat) cuts straight to you", () => {
+    const f = createFollow();
+    follow(f, { x: 100, y: 100 }, FRAME, false);
+    expect(follow(f, { x: 900, y: 600 }, FRAME, false)).toMatchObject({ x: 900, y: 600 });
+  });
+
+  test("reduced motion looks straight at you; no one to follow centres the room", () => {
+    const f = createFollow();
+    follow(f, { x: 100, y: 100 }, FRAME, true);
+    expect(follow(f, { x: 130, y: 110 }, FRAME, true)).toMatchObject({ x: 130, y: 110 });
+    expect(follow(f, null, FRAME, false)).toBeNull();
+  });
+
+  test("taps still round-trip through a followed camera, mid-glide and zoomed", () => {
+    const f = createFollow();
+    follow(f, { x: 500, y: 400 }, FRAME, false);
+    follow(f, { x: 515, y: 404 }, FRAME, false);
+    for (const z of [0.6, 1, 2.5]) {
+      const camera = cameraFor(lounge, phone, follow(f, { x: 530, y: 408 }, FRAME, false), 68, z);
+      const people = [{ sub: "b", pos: { x: 540, y: 420 } }];
+      const body = roomToScreen(camera, 540, 420 - 18);
+      expect(personHit(people, screenToRoom(camera, body.x, body.y), "me", camera.scale), `zoom ${z}`).toBe("b");
+      const back = roomToScreen(camera, screenToRoom(camera, 77.3, 211.9).x, screenToRoom(camera, 77.3, 211.9).y);
+      expect(back.x).toBeCloseTo(77.3, 9);
+      expect(back.y).toBeCloseTo(211.9, 9);
     }
   });
 });

@@ -10,8 +10,11 @@ import {
   type Seat,
 } from "@plaza/contracts";
 import type { ComponentType } from "react";
+import type { ToolSection } from "./boards/lobby-tools-panel";
 import { registerBoardHandlers } from "./world-handlers-boards";
+import { registerPanelHandlers } from "./world-handlers-panels";
 import { registerWarehouseHandlers } from "./world-handlers-warehouse";
+import { registerPropHandlers } from "./world-props";
 
 /**
  * What using a room object does in the browser, and the registry later features plug into.
@@ -36,6 +39,8 @@ export type ObjectRunContext = {
   room: LobbyRoomDef;
   /** Opens a Plaza page (an app path such as `/radio`) in the lobby's side panel. */
   openPath: (path: string) => void;
+  /** Opens one of the lobby's work panels (the wiki library, the work board) beside the room. */
+  openTool: (tool: ToolSection) => void;
   toast: (text: string) => void;
 };
 
@@ -145,3 +150,5 @@ export function nearestRestSeat(
 // Feature handlers plug in here, once the registry above exists (see each file).
 registerBoardHandlers(registerObjectHandler);
 registerWarehouseHandlers();
+registerPropHandlers();
+registerPanelHandlers(registerObjectHandler);

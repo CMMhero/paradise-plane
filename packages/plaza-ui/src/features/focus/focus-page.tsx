@@ -4,6 +4,8 @@ import { Card, Section } from "../../components/ui/card";
 import { cn } from "../../lib/utils";
 import { useEmbedded } from "../lobby/apps/embedded";
 import { useOpenItems } from "../common/use-open-items";
+import { AlertSettingsCard } from "./alert-settings";
+import { useFocusAlerts } from "./alerts";
 import { CustomPresetCard, PresetPicker } from "./preset-picker";
 import { TimerCard } from "./timer-card";
 import { TodayCard } from "./today-card";
@@ -17,6 +19,7 @@ import { useCountdown, useFocus, useHeartbeat } from "./use-focus";
  */
 export function FocusPage({ aside }: { aside?: ReactNode }) {
   const { seconds, me } = useCountdown();
+  useFocusAlerts();
   const items = useOpenItems();
   const query = useFocus();
   const embedded = useEmbedded();
@@ -52,6 +55,7 @@ export function FocusPage({ aside }: { aside?: ReactNode }) {
           <div className={cn("grid gap-4", !embedded && aside && "lg:grid-cols-2")}>
             <CustomPresetCard key={settingsKey} settings={me.settings} sub={me.sub} />
             {aside && <TodayCard today={me.today} />}
+            <AlertSettingsCard />
           </div>
         </>
       )}

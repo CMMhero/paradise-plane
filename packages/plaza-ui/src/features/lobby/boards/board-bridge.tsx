@@ -34,6 +34,7 @@ export function BoardFeedBridge() {
       announcements: tools?.announcements ?? null,
       stickies: tools?.stickies ?? null,
       quickLinks: tools?.quickLinks ?? null,
+      inbox: tools?.inboxCount ?? null,
     };
     boardFeed.setSources(`${sub}|${tools?.account ?? ""}`, sources);
   }, [sub, arena, focus, tools]);

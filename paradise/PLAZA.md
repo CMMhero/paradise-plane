@@ -422,6 +422,34 @@ Focus) are tabs inside their area.
   it from `@plaza/ui` put all of Plaza (about 450 KB) in the sidebar's chunk,
   which every workspace page loads. If Plaza moves that file, the build fails
   until the alias follows it.
+- **Lobby inbox.** `hostLobbyTools.inbox` and friends (same adapter) serve the
+  lobby's Inbox panel and the unread badge on the in-world mailbox. They use
+  `WorkspaceNotificationService` with the person's own session: the list is
+  `users/notifications/` (all, `read=false`, `mentioned=true` or `type=assigned`,
+  never archived or snoozed, 50 rows), the count is `notifications/unread/`,
+  read/unread, archive, snooze and mark-all-read hit the same endpoints as the
+  Notifications page. Listing marks nothing read; opening an item in the panel
+  does. Item links reuse the Notifications page rules (`/browse/KEY-n/`, chat,
+  cross-division, intake falls back to `/notifications/`). Plaza must be synced
+  for the new `HostLobbyTools` members before this type-checks.
+- **Lobby Screen and file share.** `useLobbyScreen` (`lobby-screen.ts`, pure
+  parts in `lobby-screen-map.ts`, tests in `apps/web/tests/plaza-lobby-screen.test.ts`)
+  adds `screenApps`, `resolveTab` and `nas` to `hostLobbyTools`. The internal
+  apps come from `GET /api/users/me/apps/` (`plane/app/views/user/aplikasi.py`,
+  test `test_aplikasi_saya.py`): active apps whose effective role is not
+  `none` (the same `peran_dari` rule the SSO token uses), with slug, name,
+  description, base URL, logo path and role, and nothing secret. Apps on
+  Space's own origin (Plaza) are skipped. Space pages are offered with
+  `frame: "never"` because nginx sends `X-Frame-Options: DENY`; the lobby shows
+  "Open in a new tab" for them. Typed addresses are accepted only as a listed
+  destination, a route under the current workspace, or a deep link on one of
+  the person's apps' origins. `nas` exists only when the person has a role in
+  `sap-export`: the browser calls SAP Export's `GET /api/nas/list` and
+  `/api/nas/file` with `credentials: "include"` (its own `sap_export_session`
+  cookie, `SameSite=Lax`, same site). That needs CORS for Space's origin on
+  those two routes in SAP Export, which is not there yet; until then the
+  listing fails as `unreachable` and the panel links to SAP Export's NAS page,
+  while downloads (plain links) work. Plaza must be synced for the new members.
 - **Lobby work tools.** The Plaza page passes `hostLobbyTools` to `PlazaApp`
   (`apps/web/core/components/plaza/lobby-tools.tsx`, mapping in
   `lobby-tools-map.ts`, tests in `apps/web/tests/plaza-lobby-tools.test.ts`).
@@ -432,7 +460,19 @@ Focus) are tabs inside their area.
   Wiki (`wiki/search`, or recent page visits for an empty query), lists quick
   links and the department's open work (placement from `member-profile`,
   projects from `struktur-organisasi`, items from the workspace issue list
-  filtered by those projects). Everything runs in the person's browser with
+  filtered by those projects). The Work board panel lists work items from the
+  workspace issue list (assigned to me by default, open states unless "Show
+  done", one project or all), its columns use the project's states
+  (`fetchProjectStates`), and a move or priority change goes through the
+  project issue store's `updateIssue` (so the KEP-55 approval hold applies),
+  then re-reads the item. A card is offered as movable only to its creator,
+  an assignee or a Super Admin who is a project member/admin
+  (`usePenilaiUbahTugas` without a project); everyone else edits from the
+  detail. Opening a card mounts Space's own peek overview embedded in the
+  panel (`LobbyWorkItemDetail`, `IssuePeekOverview embedIssue
+  initialPeekMode="side-peek"`), so editing follows KEP-25 there too. The
+  Wiki library reads pages with `LobbyWikiReader`, and the Focus Library's
+  wiki bookshelf opens it. Everything runs in the person's browser with
   their Space session; Space's APIs decide access, and nothing goes to Plaza.
   Parts whose module is off in God Mode (Chat, Stickies, Quick links, Wiki)
   are left out and the lobby hides them. Strings: `plaza.lobby_tools.*`.

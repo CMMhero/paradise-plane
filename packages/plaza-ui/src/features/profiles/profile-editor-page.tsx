@@ -252,7 +252,7 @@ function LinkFavicon({ url, icons }: { url: string; icons: Record<string, string
   const host = iconHostOf(url);
   const src = host ? icons[host] : undefined;
   return src ? (
-    <img src={src} alt="" className="size-5 shrink-0 rounded-sm" />
+    <img src={src} alt="" className="size-5 shrink-0 rounded-sm object-contain" />
   ) : (
     <Link2 className="size-5 shrink-0 text-tertiary" aria-hidden />
   );

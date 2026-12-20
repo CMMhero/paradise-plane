@@ -28,6 +28,7 @@ export * from "./lobby-unlocks.ts";
 export * from "./lobby-motion.ts";
 export * from "./lobby-floors.ts";
 export * from "./lobby-objects.ts";
+export * from "./lobby-play.ts";
 export * from "./lobby-rooms.ts";
 export * from "./lobby-world.ts";
 export * from "./realtime.ts";

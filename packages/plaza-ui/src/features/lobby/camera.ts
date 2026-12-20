@@ -1,3 +1,6 @@
+import type { Point } from "@plaza/contracts";
+import { damp } from "./interp";
+
 /**
  * The lobby's zoom: a multiplier on the camera's own fit-to-stage scale (see `cameraFor`). It is a
  * view transform only. World coordinates, prediction and the netcode never see it; hit tests go
@@ -43,6 +46,65 @@ export function pinchZoom(startZoom: number, startDistance: number, distance: nu
 export function easeZoom(shown: number, target: number, dtMs: number, reducedMotion: boolean): number {
   if (reducedMotion || Math.abs(target - shown) < SNAP) return target;
   return shown + (target - shown) * (1 - Math.exp(-Math.max(0, dtMs) / EASE_MS));
+}
+
+/** The camera aims this many seconds of walking ahead of you... */
+const LEAD_S = 0.3;
+/** ...but never more than this many room units. */
+const LEAD_MAX = 64;
+/** How stiffly the camera follows, per second (see `damp`). With the lead it settles a little ahead of you. */
+const FOLLOW_RATE = 5;
+/** How quickly the measured walking speed reacts, per second: smooths the frame-to-frame steps. */
+const VELOCITY_RATE = 10;
+/** A jump this far in one frame (a seat, a door, a fresh room) cuts instead of gliding. */
+const CUT = 160;
+
+/** The camera's follow state: where it looks, and how fast you were going. One per room, mutated per frame. */
+export type Follow = {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  lastX: number;
+  lastY: number;
+  ready: boolean;
+};
+
+export const createFollow = (): Follow => ({ x: 0, y: 0, vx: 0, vy: 0, lastX: 0, lastY: 0, ready: false });
+
+const clampLead = (v: number) => Math.max(-LEAD_MAX, Math.min(LEAD_MAX, v * LEAD_S));
+
+/**
+ * Where the camera looks this frame, for `cameraFor`: eased towards `target` (you) plus a little of
+ * where you are heading, so walking feels smooth and you see more of the way ahead. A jump cuts.
+ * Reduced motion looks straight at you, as before. Returns `f` itself (it is a point), so a frame
+ * allocates nothing. The camera it feeds is the one taps go through, so hit tests stay exact.
+ */
+export function follow(f: Follow, target: Point | null, dtMs: number, reducedMotion: boolean): Point | null {
+  if (!target) {
+    f.ready = false;
+    return null;
+  }
+  const cut = !f.ready || Math.hypot(target.x - f.lastX, target.y - f.lastY) > CUT;
+  if (cut) {
+    f.vx = 0;
+    f.vy = 0;
+  } else {
+    const dt = Math.max(1, dtMs) / 1000;
+    f.vx = damp(f.vx, (target.x - f.lastX) / dt, VELOCITY_RATE, dtMs);
+    f.vy = damp(f.vy, (target.y - f.lastY) / dt, VELOCITY_RATE, dtMs);
+  }
+  f.lastX = target.x;
+  f.lastY = target.y;
+  f.ready = true;
+  if (cut || reducedMotion) {
+    f.x = target.x;
+    f.y = target.y;
+  } else {
+    f.x = damp(f.x, target.x + clampLead(f.vx), FOLLOW_RATE, dtMs);
+    f.y = damp(f.y, target.y + clampLead(f.vy), FOLLOW_RATE, dtMs);
+  }
+  return f;
 }
 
 const STORAGE_KEY = "plaza-lobby:zoom";

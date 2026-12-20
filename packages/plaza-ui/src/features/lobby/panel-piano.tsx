@@ -1,0 +1,167 @@
+import { Volume2, VolumeX } from "lucide-react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { Button } from "../../components/ui/button";
+import { cn } from "../../lib/utils";
+import { createMusicEmote, pianoKeyFor, PIANO_KEYS, type PianoKey } from "./piano-notes";
+import { readPlay, writePlay } from "./world-play";
+
+/**
+ * The lounge keyboard: ten white keys and five sharps, played by tapping or with A S D F G H J K L
+ * (white) and W E T Y U (sharp) while the panel has focus. Sound is WebAudio, created on the first
+ * key (a user gesture); the mute switch is kept per account. While you play, at most once every
+ * `EMOTE_EVERY_MS` the existing `music` emote goes out, so people nearby see notes float up: no
+ * new network, nothing else is sent.
+ */
+
+// ---------------------------------------------------------------------------------------------
+// Sound
+// ---------------------------------------------------------------------------------------------
+
+type AudioCtor = typeof AudioContext;
+
+function useAudio() {
+  const ref = useRef<AudioContext | null>(null);
+  useEffect(
+    () => () => {
+      void ref.current?.close();
+      ref.current = null;
+    },
+    [],
+  );
+  return (freq: number) => {
+    const Ctor: AudioCtor | undefined =
+      window.AudioContext ?? (window as unknown as { webkitAudioContext?: AudioCtor }).webkitAudioContext;
+    if (!Ctor) return;
+    try {
+      ref.current ??= new Ctor();
+      const audio = ref.current;
+      if (audio.state === "suspended") void audio.resume();
+      const osc = audio.createOscillator();
+      const gain = audio.createGain();
+      const t = audio.currentTime;
+      osc.type = "triangle";
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(0.25, t + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.7);
+      osc.connect(gain).connect(audio.destination);
+      osc.start(t);
+      osc.stop(t + 0.75);
+    } catch {
+      // No audio device: the keys still light up.
+    }
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Panel
+// ---------------------------------------------------------------------------------------------
+
+export function PianoPanel() {
+  const [muted, setMuted] = useState(() => readPlay("piano.muted", false));
+  const [lit, setLit] = useState<ReadonlySet<string>>(new Set());
+  const rootRef = useRef<HTMLDivElement>(null);
+  const emote = useRef(createMusicEmote());
+  const sound = useAudio();
+
+  useEffect(() => rootRef.current?.focus(), []);
+
+  const play = (piano: PianoKey) => {
+    if (!muted) sound(piano.freq);
+    emote.current(Date.now());
+    setLit((now) => new Set(now).add(piano.note));
+    window.setTimeout(
+      () =>
+        setLit((now) => {
+          const next = new Set(now);
+          next.delete(piano.note);
+          return next;
+        }),
+      160,
+    );
+  };
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.repeat || event.metaKey || event.ctrlKey || event.altKey) return;
+    const piano = pianoKeyFor(event.key);
+    if (!piano) return;
+    event.preventDefault();
+    play(piano);
+  };
+  const toggleMute = () => {
+    setMuted(!muted);
+    writePlay("piano.muted", !muted);
+  };
+
+  const whites = PIANO_KEYS.filter((piano) => !piano.sharp);
+  const sharps = PIANO_KEYS.filter((piano) => piano.sharp);
+  // A sharp sits on the line after the white key one step below it.
+  const leftOf = (piano: PianoKey) => {
+    const below = PIANO_KEYS[PIANO_KEYS.indexOf(piano) - 1]!;
+    return ((whites.indexOf(below) + 1) / whites.length) * 100;
+  };
+
+  return (
+    <div
+      ref={rootRef}
+      data-lobby-app
+      tabIndex={0}
+      onKeyDown={onKeyDown}
+      className="flex flex-col gap-3 p-4 outline-none"
+      aria-label="Keyboard"
+    >
+      <div className="flex items-center justify-between">
+        <p className="text-12 text-secondary">Tap the keys, or press A S D F G H J K L (W E T Y U for sharps).</p>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label={muted ? "Turn sound on" : "Mute"}
+          aria-pressed={muted}
+          onClick={toggleMute}
+        >
+          {muted ? <VolumeX aria-hidden /> : <Volume2 aria-hidden />}
+        </Button>
+      </div>
+      <div className="relative flex h-40 select-none">
+        {whites.map((piano) => (
+          <Button
+            variant="ghost"
+            key={piano.note}
+            type="button"
+            aria-label={piano.note}
+            onPointerDown={(event) => {
+              event.preventDefault();
+              play(piano);
+            }}
+            onClick={(event) => event.detail === 0 && play(piano)}
+            className={cn(
+              "h-full flex-1 items-end rounded-b-md rounded-t-none border-strong bg-white p-0 pb-2 text-12 text-tertiary hover:bg-white",
+              lit.has(piano.note) && "bg-accent-primary/30",
+            )}
+          >
+            {piano.key.toUpperCase()}
+          </Button>
+        ))}
+        {sharps.map((piano) => (
+          <Button
+            variant="ghost"
+            key={piano.note}
+            type="button"
+            aria-label={piano.note}
+            onPointerDown={(event) => {
+              event.preventDefault();
+              play(piano);
+            }}
+            onClick={(event) => event.detail === 0 && play(piano)}
+            style={{ left: `${leftOf(piano)}%`, width: `${60 / whites.length}%` }}
+            className={cn(
+              "absolute top-0 z-10 h-24 -translate-x-1/2 rounded-b-md rounded-t-none bg-layer-2 p-0 text-12 text-secondary hover:bg-layer-3",
+              lit.has(piano.note) && "bg-accent-primary",
+            )}
+          >
+            <span className="mt-auto flex h-full items-end justify-center pb-1">{piano.key.toUpperCase()}</span>
+          </Button>
+        ))}
+      </div>
+    </div>
+  );
+}

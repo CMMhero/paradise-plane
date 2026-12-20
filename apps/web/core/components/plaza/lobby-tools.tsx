@@ -5,24 +5,30 @@
  * See the LICENSE file for details.
  *
  * `hostLobbyTools` untuk PlazaApp: papan widget di ruang lobby (work item
- * saya, pengumuman, stickies, tautan cepat) dan panel kerja lobby (buat work
- * item dengan formulir Space yang lengkap, perpustakaan wiki, tautan cepat,
- * work item departemen). Semuanya dibaca di peramban
- * orangnya dengan sesi Space-nya sendiri lewat layanan Space yang sudah ada;
+ * saya, pengumuman, stickies, tautan cepat) dan panel kerja lobby (papan Work
+ * dengan detail work item Space yang lengkap, buat work item dengan formulir
+ * Space yang lengkap, perpustakaan wiki, tautan cepat, work item departemen, inbox notifikasi).
+ * Semuanya dibaca di peramban orangnya dengan sesi Space-nya sendiri lewat
+ * layanan Space yang sudah ada;
  * Plaza tidak menyimpan dan tidak meneruskan satu pun ke orang lain. Hak akses
  * tetap diputuskan API Space. Bagian murni (pemetaan) ada di lobby-tools-map.ts.
  */
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
+import { EUserPermissions, EUserPermissionsLevel } from "@plane/constants";
 import { useTranslation } from "@plane/i18n";
 import { stringToEmoji } from "@plane/propel/emoji-icon-picker";
+import { EIssuesStoreType } from "@plane/types";
 import type { TBaseIssue, TIssue } from "@plane/types";
-import type { HostLobbyTools, HostWorkItem } from "@plaza/ui";
+import { getFileURL, sortStates } from "@plane/utils";
+import type { HostBoardItem, HostLobbyTools, HostWorkItem } from "@plaza/ui";
 // hooks
+import { useIssues } from "@/hooks/store/use-issues";
 import { useMember } from "@/hooks/store/use-member";
 import { useProject } from "@/hooks/store/use-project";
 import { useProjectState } from "@/hooks/store/use-project-state";
-import { useUser } from "@/hooks/store/user";
+import { useUser, useUserPermissions } from "@/hooks/store/user";
+import { usePenilaiUbahTugas } from "@/hooks/use-aturan-tugas";
 import { useParadiseModules } from "@/hooks/use-paradise-module";
 import { teksTanpaMarkdown } from "@/lib/markdown/pesan";
 // services
@@ -32,6 +38,7 @@ import { memberProfileService } from "@/services/member-profile.service";
 import { OrganisasiService } from "@/services/organisasi.service";
 import { StickyService } from "@/services/sticky.service";
 import { UserService } from "@/services/user.service";
+import workspaceNotificationService from "@/services/workspace-notification.service";
 import { WikiService } from "@/services/wiki.service";
 import { WorkspaceService } from "@/services/workspace.service";
 // local
@@ -41,14 +48,20 @@ import {
   halamanTerakhirLobby,
   isiFolderWikiLobby,
   isuLobby,
+  hitunganInboxLobby,
+  isuPapanLobby,
+  kabarLobby,
   lingkupDepartemen,
   pengumumanLobby,
+  paramInboxLobby,
   pesanGalatApi,
+  stateLobby,
   stickyLobby,
   tautanLobby,
   wikiCariLobby,
 } from "./lobby-tools-map";
-import { LobbyCreateWorkItem, LobbyWikiReader } from "./lobby-work-panels";
+import { useLobbyScreen } from "./lobby-screen";
+import { LobbyCreateWorkItem, LobbyWikiReader, LobbyWorkItemDetail } from "./lobby-work-panels";
 
 const chatService = new ChatService();
 const issueService = new IssueService();
@@ -61,6 +74,7 @@ const workspaceService = new WorkspaceService();
 const STATE_TERBUKA = "backlog,unstarted,started";
 const BATAS_SAYA = 30;
 const BATAS_DEPARTEMEN = 40;
+const BATAS_PAPAN = 100;
 
 /** `results` dari respons daftar isu Space (tidak dikelompokkan), atau kosong. */
 const daftarIsu = (respons: { results?: unknown } | null | undefined): TBaseIssue[] =>
@@ -78,13 +92,34 @@ export function usePlazaLobbyTools(slug: string): HostLobbyTools | undefined {
   const projectStore = useProject();
   const stateStore = useProjectState();
   const memberStore = useMember();
+  const { issues: issueProject } = useIssues(EIssuesStoreType.PROJECT);
   const userId = currentUser?.id;
+
+  // Hak ubah per kartu papan Work, dinilai saat papan dimuat. Lewat ref supaya `tools` tidak dibuat
+  // ulang tiap render: penilainya fungsi baru setiap kali. Tanpa project, penilai Space hanya
+  // membuka pembuat, assignee, dan Super Admin (atasan menyunting dari detail, yang menilai penuh);
+  // tamu project tidak pernah. Server tetap penegaknya.
+  const penilaiUbah = usePenilaiUbahTugas(slug, undefined);
+  const { allowPermissions } = useUserPermissions();
+  const bolehUbahRef = useRef<(isu: TBaseIssue | TIssue) => boolean>(() => false);
+  useEffect(() => {
+    bolehUbahRef.current = (isu) =>
+      penilaiUbah(isu) &&
+      allowPermissions(
+        [EUserPermissions.ADMIN, EUserPermissions.MEMBER],
+        EUserPermissionsLevel.PROJECT,
+        slug,
+        isu.project_id ?? undefined
+      );
+  });
 
   const chat = isModuleEnabled("chat");
   const stickies = isModuleEnabled("stickies");
   const quickLinks = isModuleEnabled("quick_links");
   const wiki = isModuleEnabled("wiki");
   const pages = isModuleEnabled("pages");
+  // Screen (peramban mini lobby) dan file share NAS: lobby-screen.ts.
+  const layar = useLobbyScreen(slug, userId, { chat, wiki, stickies });
 
   return useMemo(() => {
     if (!slug || !userId) return undefined;
@@ -118,9 +153,21 @@ export function usePlazaLobbyTools(slug: string): HostLobbyTools | undefined {
       memberStore.workspace.getWorkspaceMemberDetails(id)?.member?.display_name ??
       memberStore.getUserDetails(id)?.display_name ??
       null;
+    const kePapan = (isu: TBaseIssue | TIssue): HostBoardItem => {
+      const project = projectStore.getProjectById(isu.project_id);
+      return isuPapanLobby(isu, {
+        slug,
+        identifier: projectStore.getProjectIdentifierById(isu.project_id) || null,
+        projectName: project?.name ?? null,
+        state: stateStore.getStateById(isu.state_id),
+        nama: namaAnggota,
+        bolehUbah: bolehUbahRef.current(isu),
+      });
+    };
 
     const tools: HostLobbyTools = {
       account: userId,
+      hostName: "Space",
       myWork: async () => {
         const [respons] = await Promise.all([
           userService.getUserProfileIssues(slug, userId, {
@@ -153,6 +200,88 @@ export function usePlazaLobbyTools(slug: string): HostLobbyTools | undefined {
           per_page: String(BATAS_DEPARTEMEN),
         });
         return { department: lingkup.label, items: daftarIsu(respons).map(keLobby) };
+      },
+      // Papan Work: work item saya (atau satu project), terbuka saja kecuali "Show done".
+      boardItems: async ({ projectId, mine, closed }) => {
+        const [respons] = await Promise.all([
+          workspaceService.getViewIssues(slug, {
+            ...(projectId ? { project: projectId } : {}),
+            ...(mine ? { assignees: userId } : {}),
+            ...(closed ? {} : { state_group: STATE_TERBUKA }),
+            sub_issue: true,
+            order_by: "-updated_at",
+            cursor: `${BATAS_PAPAN}:0:0`,
+            per_page: String(BATAS_PAPAN),
+          }),
+          pastikanState(),
+        ]);
+        return daftarIsu(respons).map(kePapan);
+      },
+      workStates: async (projectId) =>
+        stateLobby(sortStates(await stateStore.fetchProjectStates(slug, projectId)) ?? []),
+      // Lewat store isu project, jadi aturan persetujuan (KEP-55) dan store detail ikut; jawaban
+      // diambil ulang dari server supaya state yang ditahan untuk persetujuan terlihat apa adanya.
+      updateWorkItem: async (item, { stateId, priority }) => {
+        try {
+          await issueProject.updateIssue(slug, item.projectId, item.id, {
+            ...(stateId ? { state_id: stateId } : {}),
+            ...(priority ? { priority } : {}),
+          });
+          const [isu] = await Promise.all([issueService.retrieve(slug, item.projectId, item.id), pastikanState()]);
+          return kePapan(isu);
+        } catch (galat) {
+          throw new Error(pesanGalatApi(galat) ?? t("plaza.lobby_tools.update_failed"), { cause: galat });
+        }
+      },
+      WorkItemDetail: LobbyWorkItemDetail,
+      // Inbox: notifikasi Space orangnya sendiri lewat layanan yang sama dengan halaman Notifikasi.
+      // Daftar tidak menandai apa pun dibaca; menandai/arsip/tunda memakai endpoint Space yang sama.
+      inbox: async (filter) => {
+        const respons = await workspaceNotificationService.fetchNotifications(slug, paramInboxLobby(filter));
+        return (respons?.results ?? []).flatMap((kabar) => {
+          const baris = kabarLobby(kabar, {
+            slug,
+            namaProject: (id) => projectStore.getProjectById(id)?.name ?? null,
+            avatar: (path) => getFileURL(path) || null,
+          });
+          return baris ? [baris] : [];
+        });
+      },
+      inboxCount: async () =>
+        hitunganInboxLobby(await workspaceNotificationService.fetchUnreadNotificationsCount(slug)),
+      markInboxRead: async (ids, dibaca) => {
+        try {
+          await Promise.all(
+            ids.map((id) =>
+              dibaca
+                ? workspaceNotificationService.markNotificationAsRead(slug, id)
+                : workspaceNotificationService.markNotificationAsUnread(slug, id)
+            )
+          );
+        } catch (galat) {
+          throw new Error(pesanGalatApi(galat) ?? t("plaza.lobby_tools.update_failed"), { cause: galat });
+        }
+      },
+      markAllInboxRead: async () => {
+        try {
+          await workspaceNotificationService.markAllNotificationsAsRead(slug, { snoozed: false, archived: false });
+        } catch (galat) {
+          throw new Error(pesanGalatApi(galat) ?? t("plaza.lobby_tools.update_failed"), { cause: galat });
+        }
+      },
+      archiveInboxItem: async (id) => {
+        try {
+          await workspaceNotificationService.markNotificationAsArchived(slug, id);
+        } catch (galat) {
+          throw new Error(pesanGalatApi(galat) ?? t("plaza.lobby_tools.update_failed"), { cause: galat });
+        }
+      },
+      snoozeInboxItem: async (id, sampai) => {
+        try {
+          await workspaceNotificationService.updateNotificationById(slug, id, { snoozed_till: sampai });
+        } catch (galat) {
+          throw new Error(pesanGalatApi(galat) ?? t("plaza.lobby_tools.update_failed"), { cause: galat });
+        }
       },
       projects: async () => {
         const perProject = departemenPerProject(await ambilStruktur());
@@ -187,6 +316,8 @@ export function usePlazaLobbyTools(slug: string): HostLobbyTools | undefined {
       CreateWorkItem: LobbyCreateWorkItem,
       links: {
         myWork: `/${slug}/profile/${userId}/assigned/`,
+        board: `/${slug}/workspace-views/assigned`,
+        inbox: `/${slug}/notifications/`,
         ...(chat ? { announcements: `/${slug}/pengumuman` } : {}),
         ...(stickies ? { stickies: `/${slug}/stickies` } : {}),
         ...(quickLinks ? { quickLinks: `/${slug}/quick-links` } : {}),
@@ -231,6 +362,20 @@ export function usePlazaLobbyTools(slug: string): HostLobbyTools | undefined {
       tools.WikiReader = LobbyWikiReader;
     }
 
-    return tools;
-  }, [slug, userId, chat, stickies, quickLinks, wiki, pages, t, projectStore, stateStore, memberStore]);
+    return { ...tools, ...layar };
+  }, [
+    slug,
+    userId,
+    chat,
+    stickies,
+    quickLinks,
+    wiki,
+    pages,
+    t,
+    projectStore,
+    stateStore,
+    memberStore,
+    issueProject,
+    layar,
+  ]);
 }

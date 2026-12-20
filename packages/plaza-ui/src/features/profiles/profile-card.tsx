@@ -49,7 +49,7 @@ export function ProfileFace({
   ring?: boolean;
 }) {
   const [failed, setFailed] = useState<string | null>(null);
-  const frame = `${SIZE[size]} ${ring ? "border-4 border-subtle" : ""} shrink-0 rounded-full`;
+  const frame = `${SIZE[size]} ${ring ? "border-4 border-subtle" : ""} aspect-square shrink-0 rounded-full`;
   return url && failed !== url ? (
     <img
       src={url}
@@ -166,7 +166,7 @@ function LinkIcon({ link }: { link: CardLink }) {
       loading="lazy"
       referrerPolicy="no-referrer"
       onError={() => setFailed(true)}
-      className="size-4 shrink-0 rounded-[3px]"
+      className="size-4 shrink-0 rounded-[3px] object-contain"
     />
   ) : (
     <Link2 className="size-4 shrink-0" aria-hidden />
@@ -242,7 +242,7 @@ function SectionBody({ section, card }: { section: CardSection; card: CardModel 
     case "streak":
     case "xp":
       return (
-        <dl className="flex gap-8">
+        <dl className="flex flex-wrap gap-x-8 gap-y-3">
           {section.stats.map((stat) => (
             <div key={stat.label} className="flex flex-col-reverse">
               <dt className="text-12 text-secondary">{stat.label}</dt>

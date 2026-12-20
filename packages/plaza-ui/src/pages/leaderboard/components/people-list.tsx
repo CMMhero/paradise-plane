@@ -1,4 +1,4 @@
-import type { BoardPerson } from "@plaza/contracts";
+import type { BoardPerson, LevelXp } from "@plaza/contracts";
 import { EyeOff } from "lucide-react";
 import { Button } from "../../../components/ui/button";
 import { Badge } from "../../../components/ui/badge";
@@ -54,12 +54,15 @@ export function PeopleList({
   caption,
   empty,
   onHide,
+  level,
 }: {
   entries: BoardPerson[];
   me: BoardPerson | null;
   caption: string;
   empty: string;
   onHide?: (sub: string) => void;
+  /** The viewer's level XP, shown under their line; boards themselves rank work XP only. */
+  level?: LevelXp;
 }) {
   const own = entries.find((entry) => entry.is_me);
   const { ref, show } = usePinnedRow<HTMLTableRowElement>();
@@ -109,6 +112,12 @@ export function PeopleList({
           <PersonLine person={me} />
           <p className="mt-1 pl-11 text-12 text-secondary">No rank yet.</p>
         </div>
+      )}
+      {me && level && (
+        <p className="px-3 text-12 text-secondary">
+          Boards rank work XP only. You are level {level.level} with {level.total.toLocaleString("en-US")} level XP
+          (work, achievements and games).
+        </p>
       )}
       {own && (
         <PinnedBar show={show}>

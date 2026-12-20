@@ -10,7 +10,15 @@ import {
   LobbyUseRequest,
   type RoomObject,
 } from "./lobby-objects.ts";
-import { bottomDoor, DOOR_DEPTH, seatRow, WORLD_ROOMS } from "./lobby-rooms.ts";
+import { bottomDoor, DOOR_DEPTH, lightSwitch, seatRow, thing, wallClock, WORLD_ROOMS } from "./lobby-rooms.ts";
+import {
+  LobbyDoodleClearEvent,
+  LobbyDoodleClearRequest,
+  LobbyDoodleEvent,
+  LobbyDoodleRequest,
+  LobbyDoodleState,
+  LobbySecretRequest,
+} from "./lobby-play.ts";
 
 /**
  * The lobby (module M7): small shared rooms on the realtime hub. Each room is its own channel
@@ -537,6 +545,23 @@ export const LOBBY_ROOMS: readonly LobbyRoomDef[] = [
         h: 64,
         stand: { x: 1660, y: 172 },
       },
+      wallClock("clock", 1540, 50, 172),
+      wallClock("clock-digital", 1160, 48, 172, "digital"),
+      thing("prop", "mailbox", "Mailbox", [260, 36, 28, 40], { x: 274, y: 172 }),
+      thing("prop", "painting", "Painting", [610, 34, 64, 44], { x: 642, y: 172 }),
+      thing("prop", "wallcalendar", "Wall calendar", [400, 32, 44, 56], { x: 422, y: 172 }),
+      {
+        id: "drinks",
+        kind: "vending",
+        bind: "drinks",
+        label: "Drinks machine",
+        x: 1760,
+        y: 30,
+        w: 70,
+        h: 110,
+        stand: { x: 1795, y: 188 },
+      },
+      thing("camera", "cctv", "Hallway camera", [70, 6, 24, 18], { x: 110, y: 180 }, "camera"),
     ],
     pomodoro: false,
   },
@@ -578,7 +603,22 @@ export const LOBBY_ROOMS: readonly LobbyRoomDef[] = [
       { id: "boardgames", name: "Board games", emoji: "🎲", x: 170, y: 560, w: 260, h: 160, link: null },
       { id: "beanbags", name: "Bean bags", emoji: "🫘", x: 920, y: 620, w: 320, h: 160, link: null },
     ],
-    objects: [],
+    objects: [
+      wallClock("clock", 904, 34, 140),
+      lightSwitch(146, { x: 146, y: 140 }),
+      thing("prop", "arcade", "Arcade cabinet", [1130, 106, 44, 76], { x: 1206, y: 200 }),
+      thing("prop", "jukebox", "Jukebox", [510, 30, 40, 70], { x: 530, y: 140 }),
+      thing("prop", "dartboard", "Dartboard", [396, 14, 36, 36], { x: 414, y: 140 }),
+      thing("prop", "photobooth", "Photo booth", [1150, 460, 70, 90], { x: 1185, y: 590 }),
+      thing("prop", "rubik", "Rubik's cube", [330, 298, 16, 16], { x: 420, y: 320 }),
+      thing("prop", "rccar", "RC car", [450, 660, 110, 100], { x: 505, y: 640 }),
+      thing("play", "pingpong", "Ping-pong table", [560, 430, 140, 80], { x: 630, y: 540 }),
+      thing("play", "foosball", "Foosball table", [760, 560, 100, 56], { x: 810, y: 650 }),
+      // The TV's power is shared (a toggle); the channel is each viewer's own, from the remote.
+      thing("toggle", "tv", "TV", [214, 8, 120, 52], { x: 274, y: 150 }),
+      thing("prop", "remote", "TV remote", [290, 316, 14, 8], { x: 300, y: 340 }),
+      thing("prop", "piano", "Keyboard", [50, 680, 120, 40], { x: 110, y: 740 }),
+    ],
     pomodoro: false,
   },
   {
@@ -619,7 +659,33 @@ export const LOBBY_ROOMS: readonly LobbyRoomDef[] = [
       { id: "study", name: "Study table", emoji: "📝", x: 620, y: 170, w: 260, h: 240, link: null },
       { id: "nook", name: "Reading nook", emoji: "📖", x: 910, y: 140, w: 200, h: 360, link: null },
     ],
-    objects: [],
+    objects: [
+      {
+        // Four of the wall's shelves, over the study table: the wiki's library (plaza-ui opens it).
+        id: "bookshelf",
+        kind: "bookshelf",
+        label: "Wiki bookshelf",
+        bind: "wiki",
+        x: 616,
+        y: 30,
+        w: 248,
+        h: 64,
+        stand: { x: 740, y: 168 },
+      },
+      lightSwitch(960, { x: 960, y: 150 }),
+      thing("prop", "book", "Odd red book", [362, 54, 8, 16], { x: 366, y: 160 }),
+      thing("prop", "globe", "Desk globe", [742, 296, 18, 20], { x: 750, y: 410 }),
+      // Laptops on three desks, used from the aisle beside the chair.
+      ...(
+        [
+          [200, 332],
+          [392, 332],
+          [296, 452],
+        ] as const
+      ).map(([x, y], i) =>
+        thing("prop", "laptop", "Laptop", [x - 32, y - 56, 22, 16], { x: x - 48, y: y + 30 }, `laptop-${i + 1}`),
+      ),
+    ],
     pomodoro: true,
   },
   {
@@ -671,6 +737,10 @@ export const LOBBY_ROOMS: readonly LobbyRoomDef[] = [
         h: 50,
         stand: { x: 640, y: 128 },
       },
+      wallClock("clock", 790, 34, 128),
+      lightSwitch(506, { x: 506, y: 128 }),
+      thing("prop", "piggy", "Piggy bank", [300, 86, 22, 16], { x: 310, y: 140 }),
+      thing("prop", "fishtank", "Fish tank", [900, 500, 80, 54], { x: 940, y: 610 }),
     ],
     pomodoro: false,
   },
@@ -795,6 +865,11 @@ export const LobbyClientEvent = z.discriminatedUnion("kind", [
   LobbyUseRequest,
   /** Ride this room's lift to a floor. Answered like `door`. */
   LobbyLiftRequest,
+  /** A secret found (see lobby-play.ts). Recorded once; answered with nothing. */
+  LobbySecretRequest,
+  /** A stroke on the drawing board, or wiping it (see lobby-play.ts). */
+  LobbyDoodleRequest,
+  LobbyDoodleClearRequest,
 ]);
 export type LobbyClientEvent = z.infer<typeof LobbyClientEvent>;
 
@@ -827,6 +902,8 @@ export const LobbyServerEvent = z.discriminatedUnion("kind", [
     ack: z.int().nonnegative().optional(),
     /** Objects in use right now (steam still rising). Older servers send none. */
     objects: z.array(LobbyObjectState).optional(),
+    /** What is drawn on the room's drawing boards. Older servers send none. */
+    doodles: z.array(LobbyDoodleState).optional(),
   }),
   z.object({ kind: z.literal("join"), person: LobbyPerson, t: z.number().optional() }),
   z.object({ kind: z.literal("leave"), sub: z.string() }),
@@ -869,8 +946,40 @@ export const LobbyServerEvent = z.discriminatedUnion("kind", [
     action: LobbyInteraction,
     at: z.iso.datetime(),
   }),
+  /** Someone drew on a board, or wiped it. */
+  LobbyDoodleEvent,
+  LobbyDoodleClearEvent,
 ]);
 export type LobbyServerEvent = z.infer<typeof LobbyServerEvent>;
+
+/**
+ * One person as a security camera shows them (`GET /api/lobby/peek`): where they stand and
+ * what they look like, nothing they said. Anyone signed in may walk into any room and see the same,
+ * so a camera shows no more than a visit would; chat bubbles, statuses and focus are left out.
+ */
+export const LobbyPeekPerson = z.object({
+  sub: z.string(),
+  name: z.string(),
+  initials: z.string(),
+  avatar: LobbyAvatar,
+  photo: z.string().nullable(),
+  x: z.number(),
+  y: z.number(),
+  facing: LobbyFacing,
+  seat: z.string().nullable(),
+  away: z.boolean(),
+});
+export type LobbyPeekPerson = z.infer<typeof LobbyPeekPerson>;
+
+/** Every room as the cameras see it (`GET /api/lobby/peek`), at server time `t`. */
+export const LobbyPeek = z.object({
+  t: z.number(),
+  rooms: z.array(z.object({ room: LobbyRoomId, people: z.array(LobbyPeekPerson) })),
+});
+export type LobbyPeek = z.infer<typeof LobbyPeek>;
+
+/** How often one person may ask the cameras (the panel polls every few seconds); faster asks get 429. */
+export const PEEK_MIN_INTERVAL_MS = 1_500;
 
 /** One person in the directory: where they are and whether they are working. */
 export const LobbyOnline = z.object({

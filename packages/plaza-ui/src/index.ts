@@ -11,11 +11,21 @@ export type { HostWidget, HostWidgets } from "./host-widgets";
 export type { HostChat, HostConversation, HostDirectMessage, HostThreadOptions } from "./host-chat";
 export type {
   HostAnnouncement,
+  HostBoardItem,
+  HostBoardQuery,
   HostCreateWorkItemProps,
   HostDepartmentWork,
+  HostInboxCount,
+  HostInboxFilter,
+  HostInboxItem,
   HostLobbyLinks,
   HostLobbyTools,
+  HostNas,
+  HostNasEntry,
+  HostNasErrorCode,
+  HostNasFolder,
   HostPerson,
+  HostScreenApp,
   HostPriority,
   HostProject,
   HostQuickLink,
@@ -25,5 +35,9 @@ export type {
   HostWikiPage,
   HostWikiReaderProps,
   HostWorkItem,
+  HostWorkItemDetailProps,
   HostWorkItemDraft,
+  HostWorkItemPatch,
+  HostWorkState,
 } from "./host-lobby-tools";
+export { HostNasError, nasErrorCode } from "./host-lobby-tools";

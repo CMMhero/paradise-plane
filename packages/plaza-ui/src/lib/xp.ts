@@ -2,6 +2,7 @@ import {
   ReviewList,
   ReviewResult,
   XpMe,
+  type LevelXp,
   type ReviewDecision,
   type Weight,
   type XpEvent,
@@ -24,6 +25,20 @@ export const fetchXpMe = () => request("GET", "/xp/me", XpMe);
 export const fetchReviewList = () => request("GET", "/xp/review", ReviewList);
 export const postReview = (issueId: string, decision: ReviewDecision["decision"]) =>
   request("POST", `/xp/review/${encodeURIComponent(issueId)}`, ReviewResult, { decision });
+
+/** Where a person's level XP came from, in display order. */
+export const levelParts = (level: LevelXp) =>
+  [
+    { key: "work", label: "Work", xp: level.work },
+    { key: "achievements", label: "Achievements", xp: level.achievements },
+    { key: "games", label: "Games", xp: level.games },
+  ] as const;
+
+/** "120 XP to level 3", or "Top level". */
+export const toNextLevel = (level: LevelXp) =>
+  level.next_at === null
+    ? "Top level"
+    : `${(level.next_at - level.total).toLocaleString("en-US")} XP to level ${level.level + 1}`;
 
 export const SIZE: Record<Weight, string> = { 1: "XS", 2: "S", 3: "M", 5: "L", 8: "XL" };
 

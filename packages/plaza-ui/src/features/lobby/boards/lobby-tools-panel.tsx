@@ -3,11 +3,17 @@ import {
   ArrowLeft,
   BookOpen,
   Briefcase,
+  CalendarDays,
   ChevronRight,
+  Columns3,
   ExternalLink,
   FilePlus2,
   Folder,
+  HardDrive,
+  History,
+  Inbox,
   Link2,
+  MonitorSmartphone,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -38,11 +44,18 @@ import {
 } from "../../../host-lobby-tools";
 import { useNow } from "../../common/use-now";
 import { boardFeed } from "./board-feed";
+import { CalendarPanel } from "./calendar-panel";
+import { WorkBoard } from "./work-board";
+import { messageOf, pushRecent, readRecent } from "./work-board-format";
 import { groupProjects, officeToday, titleProblem, wikiChildren, wikiQuery, wikiTrail } from "./board-format";
 import { HostLink, QuickLinksBody, WorkItemRow } from "./board-panels";
+import { InboxPanel } from "./inbox-panel";
+import { NasPanel } from "./nas-browser";
+import { ScreenBrowser } from "./screen-panel";
+import type { ScreenTool } from "./screen-tabs";
 
 /**
- * The lobby's work panels: create a work item, the wiki library, your quick links and your
+ * The lobby's work panels: the work board, create a work item, the wiki library, your quick links and your
  * department's open work. Each one is its own entry in the Apps menu and opens on its own (see
  * work-panel.tsx); the Monitor Office's work console opens the list of them. Every panel runs on
  * the host's lobby tools and hides when the host leaves its part out; the host's own APIs decide
@@ -52,15 +65,31 @@ import { HostLink, QuickLinksBody, WorkItemRow } from "./board-panels";
  * keys (walking, emotes) stay out of the way, even on a host's own dropdowns and buttons.
  */
 
-export type ToolSection = "create" | "wiki" | "links" | "department";
+export type ToolSection = "screen" | "calendar" | ScreenTool;
 
 export type LobbyTool = { id: ToolSection; label: string; blurb: string; icon: LucideIcon };
 
 export const LOBBY_TOOLS: readonly LobbyTool[] = [
+  {
+    id: "screen",
+    label: "Screen",
+    blurb: "A small browser: your work, Plaza and the company's apps in tabs.",
+    icon: MonitorSmartphone,
+  },
+  { id: "inbox", label: "Inbox", blurb: "Your notifications: read, mark, snooze and archive them.", icon: Inbox },
+  { id: "board", label: "Work board", blurb: "Your work items by state: open, edit and move them.", icon: Columns3 },
   { id: "create", label: "New work item", blurb: "Create a work item with all its details.", icon: FilePlus2 },
   { id: "wiki", label: "Wiki library", blurb: "Browse, search and read the wiki.", icon: BookOpen },
   { id: "links", label: "Quick links", blurb: "Your saved links.", icon: Link2 },
   { id: "department", label: "Department work", blurb: "Open work in your department.", icon: Users },
+  { id: "nas", label: "File share", blurb: "Browse, preview and download files on the NAS.", icon: HardDrive },
+  // Not a host tool: it shows holidays without the host and is left out of the work console's list.
+  {
+    id: "calendar",
+    label: "Calendar",
+    blurb: "A month calendar with holidays and the work due on each day.",
+    icon: CalendarDays,
+  },
 ];
 
 export const lobbyTool = (id: ToolSection): LobbyTool => LOBBY_TOOLS.find((tool) => tool.id === id)!;
@@ -79,18 +108,23 @@ const PRIORITIES: { id: HostPriority; label: string }[] = [
   { id: "low", label: "Low" },
 ];
 
-const messageOf = (error: unknown) =>
-  error instanceof Error && error.message ? error.message : "That didn't work. Try again in a moment.";
-
 /**
  * One work panel (`tool`), or, without it, the list of them to pick from (the work console). A
  * tool the host does not serve shows that it is not available.
  */
 export function LobbyToolsPanel({ tool }: { tool?: ToolSection }) {
   const tools = useHostLobbyTools();
-  const shown = useLobbyTools();
+  // The calendar opens from its own entries (the Apps menu, the room's calendars), not the console.
+  const shown = useLobbyTools().filter((entry) => entry.id !== "calendar");
   const [picked, setPicked] = useState<ToolSection | null>(null);
   const active = tool ?? picked;
+
+  if (active === "calendar")
+    return (
+      <div className="p-4">
+        <CalendarPanel tools={tools} />
+      </div>
+    );
 
   if (!tools || shown.length === 0 || (active && !shown.some((entry) => entry.id === active)))
     return (
@@ -139,8 +173,10 @@ export function LobbyToolsPanel({ tool }: { tool?: ToolSection }) {
   );
 }
 
-function ToolBody({ tool, tools }: { tool: ToolSection; tools: HostLobbyTools }) {
+function ToolBody({ tool, tools }: { tool: Exclude<ToolSection, "calendar">; tools: HostLobbyTools }) {
   switch (tool) {
+    case "board":
+      return <WorkBoard tools={tools} />;
     case "create":
       return tools.CreateWorkItem ? (
         <HostCreateWorkItem Form={tools.CreateWorkItem} />
@@ -158,7 +194,23 @@ function ToolBody({ tool, tools }: { tool: ToolSection; tools: HostLobbyTools })
       );
     case "department":
       return <DepartmentWork tools={tools} />;
+    case "nas":
+      return <NasPanel tools={tools} />;
+    case "inbox":
+      return <InboxPanel tools={tools} />;
+    case "screen":
+      return <ScreenTab tools={tools} />;
   }
+}
+
+/** The Screen, holding the other work panels the host serves as tabs. */
+function ScreenTab({ tools }: { tools: HostLobbyTools }) {
+  const workTools = useLobbyTools().flatMap((tool) =>
+    tool.id === "screen" || tool.id === "calendar" ? [] : [{ ...tool, id: tool.id }],
+  );
+  return (
+    <ScreenBrowser tools={tools} workTools={workTools} renderTool={(tool) => <ToolBody tool={tool} tools={tools} />} />
+  );
 }
 
 function CreatedNote({ item }: { item: HostWorkItem }) {
@@ -386,9 +438,63 @@ function WikiList({
   );
 }
 
+const recentKey = (account: string) => `plaza.lobby.wikiRecent.${account}`;
+
+/** Pages this person read in the lobby's reader, newest first, kept in their browser per account. */
+function useRecentPages(account: string): [readonly HostWikiPage[], (page: HostWikiPage) => void] {
+  const [pages, setPages] = useState<readonly HostWikiPage[]>(() => {
+    try {
+      return readRecent(JSON.parse(window.localStorage.getItem(recentKey(account)) ?? "[]"));
+    } catch {
+      return [];
+    }
+  });
+  const remember = (page: HostWikiPage) =>
+    setPages((list) => {
+      const next = pushRecent(list, page);
+      try {
+        window.localStorage.setItem(recentKey(account), JSON.stringify(next));
+      } catch {
+        // Storage off (private window): the list lasts while the panel is open.
+      }
+      return next;
+    });
+  return [pages, remember];
+}
+
+/** "Library › Warehouse › SOP", each step a button; the last one is where you are. */
+function Crumbs({
+  steps,
+  label,
+}: {
+  steps: readonly { key: string; name: string; onGo: (() => void) | null }[];
+  label: string;
+}) {
+  return (
+    <nav aria-label={label} className="flex min-w-0 flex-wrap items-center gap-0.5 text-13">
+      {steps.map((step, index) => (
+        <span key={step.key} className="flex min-w-0 items-center gap-0.5">
+          {index > 0 && <ChevronRight className="size-3.5 shrink-0 text-tertiary" aria-hidden />}
+          {step.onGo ? (
+            <Button variant="link" size="sm" className="max-w-48 truncate px-1" onClick={step.onGo}>
+              {step.name}
+            </Button>
+          ) : (
+            <span className="max-w-64 truncate px-1 font-medium" aria-current="page">
+              {step.name}
+            </span>
+          )}
+        </span>
+      ))}
+    </nav>
+  );
+}
+
 /**
  * The wiki as a library: search it, walk its folders, and read a page or material in the panel
- * with the host's own viewer (or open it in the host when there is none).
+ * with the host's own viewer (or open it in the host when there is none). The reader shows where
+ * the page sits (breadcrumbs back to its folder or the search), and the library remembers the
+ * pages read here.
  */
 function WikiLibrary({ tools }: { tools: HostLobbyTools }) {
   const id = useId();
@@ -396,6 +502,7 @@ function WikiLibrary({ tools }: { tools: HostLobbyTools }) {
   const [query, setQuery] = useState("");
   const [folderId, setFolderId] = useState<string | null>(null);
   const [reading, setReading] = useState<HostWikiPage | null>(null);
+  const [recent, remember] = useRecentPages(tools.account);
   // Waits for a pause in typing, so every key press is not a request.
   useEffect(() => {
     const timer = setTimeout(() => setQuery(wikiQuery(text)), 300);
@@ -420,19 +527,47 @@ function WikiLibrary({ tools }: { tools: HostLobbyTools }) {
     staleTime: 60_000,
   });
   const Reader = tools.WikiReader;
-  const open = Reader ? setReading : null;
+  const open = Reader
+    ? (page: HostWikiPage) => {
+        remember(page);
+        setReading(page);
+      }
+    : null;
+  const trail = folders.data ? wikiTrail(folders.data, folderId) : [];
+  const toLibrary = () => {
+    setReading(null);
+    setFolderId(null);
+    setText("");
+    setQuery("");
+  };
+  const toFolder = (target: string) => {
+    setReading(null);
+    setFolderId(target);
+  };
 
-  if (Reader && reading)
+  if (Reader && reading) {
+    // Where the page was opened from: the search, a folder, or the library's front.
+    const from = query
+      ? [{ key: "results", name: `Results for “${query}”`, onGo: () => setReading(null) }]
+      : trail.map((folder) => ({ key: folder.id, name: folder.name, onGo: () => toFolder(folder.id) }));
     return (
       <article className="flex flex-col gap-3" aria-label={reading.title}>
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="ghost" size="sm" onClick={() => setReading(null)}>
-            <ArrowLeft aria-hidden /> Library
+            <ArrowLeft aria-hidden /> Back
           </Button>
           <HostLink href={reading.href} className="ml-auto">
-            Open in a new tab
+            {tools.hostName ? `Open in ${tools.hostName}` : "Open in a new tab"}
           </HostLink>
         </div>
+        <Crumbs
+          label="Where this page is"
+          steps={[
+            { key: "library", name: "Library", onGo: toLibrary },
+            ...from,
+            { key: "page", name: reading.title, onGo: null },
+          ]}
+        />
         <div className="min-w-0">
           <h4 className="text-16 font-semibold break-words">{reading.title}</h4>
           {reading.trail && <p className="text-12 text-tertiary">{reading.trail}</p>}
@@ -442,8 +577,8 @@ function WikiLibrary({ tools }: { tools: HostLobbyTools }) {
         </div>
       </article>
     );
+  }
 
-  const trail = folders.data ? wikiTrail(folders.data, folderId) : [];
   const children = folders.data ? wikiChildren(folders.data, folderId) : [];
 
   return (
@@ -470,25 +605,17 @@ function WikiLibrary({ tools }: { tools: HostLobbyTools }) {
       ) : (
         <>
           {tools.wikiFolders && (
-            <nav aria-label="Folders" className="flex flex-wrap items-center gap-0.5 text-13">
-              <Button variant="link" size="sm" className="px-1" onClick={() => setFolderId(null)}>
-                Library
-              </Button>
-              {trail.map((folder) => (
-                <span key={folder.id} className="flex min-w-0 items-center gap-0.5">
-                  <ChevronRight className="size-3.5 shrink-0 text-tertiary" aria-hidden />
-                  <Button
-                    variant="link"
-                    size="sm"
-                    className="max-w-48 truncate px-1"
-                    aria-current={folder.id === folderId ? "page" : undefined}
-                    onClick={() => setFolderId(folder.id)}
-                  >
-                    {folder.name}
-                  </Button>
-                </span>
-              ))}
-            </nav>
+            <Crumbs
+              label="Folders"
+              steps={[
+                { key: "library", name: "Library", onGo: folderId ? () => setFolderId(null) : null },
+                ...trail.map((folder) => ({
+                  key: folder.id,
+                  name: folder.name,
+                  onGo: folder.id === folderId ? null : () => setFolderId(folder.id),
+                })),
+              ]}
+            />
           )}
           {folders.isPending && tools.wikiFolders ? (
             <Skeleton className="h-20" />
@@ -519,14 +646,26 @@ function WikiLibrary({ tools }: { tools: HostLobbyTools }) {
               </ul>
             )
           )}
-          {folderId
-            ? tools.wikiFolder && <WikiList pages={inFolder} empty="Nothing in this folder yet." onOpen={open} />
-            : tools.searchWiki && (
+          {folderId ? (
+            tools.wikiFolder && <WikiList pages={inFolder} empty="Nothing in this folder yet." onOpen={open} />
+          ) : (
+            <>
+              {open && recent.length > 0 && (
+                <>
+                  <h4 className="flex items-center gap-1.5 text-12 font-semibold text-secondary uppercase">
+                    <History className="size-3.5" aria-hidden /> Read here lately
+                  </h4>
+                  <WikiList pages={{ isPending: false, isError: false, data: recent }} empty="" onOpen={open} />
+                </>
+              )}
+              {tools.searchWiki && (
                 <>
                   <h4 className="text-12 font-semibold text-secondary uppercase">Recently opened</h4>
                   <WikiList pages={results} empty="Nothing opened lately." onOpen={open} />
                 </>
               )}
+            </>
+          )}
         </>
       )}
       {tools.links?.wiki && <HostLink href={tools.links.wiki}>Open the wiki</HostLink>}

@@ -35,14 +35,6 @@ export function bigPlant(p: Paint, x: number, y: number) {
   p(x - 2, y - 46, 8, 10, "#6cc287");
 }
 
-/** A round wall clock. */
-export function wallClock(p: Paint, x: number, y: number) {
-  p(x - 12, y - 10, 24, 20, "#3a3a3a");
-  p(x - 10, y - 8, 20, 16, "#f4f1ea");
-  p(x - 1, y - 6, 2, 7, "#2b2b2b");
-  p(x, y, 6, 2, "#c81e2c");
-}
-
 /** A little stack of wooden crates. */
 export function crate(p: Paint, x: number, y: number, w = 40, h = 32) {
   p(x + 3, y + 4, w, h, SHADOW);

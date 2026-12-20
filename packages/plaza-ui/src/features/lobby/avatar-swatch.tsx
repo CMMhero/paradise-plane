@@ -17,6 +17,8 @@ export function AvatarSwatch({
   size?: number;
 }) {
   const r = AVATAR_RADIUS;
+  // A square viewBox, so the square width x height box never stretches or letterboxes the head.
+  const box = (r + 2) * 2 + 6;
   const clip = useId();
   const showPhoto = avatar.face === "photo" && photo !== null;
   const ear = "rgba(0,0,0,0.18)";
@@ -27,7 +29,8 @@ export function AvatarSwatch({
     <svg
       width={size}
       height={size}
-      viewBox={`${-r - 2} ${-r - 8} ${(r + 2) * 2} ${(r + 2) * 2 + 6}`}
+      viewBox={`${-box / 2} ${-r - 8} ${box} ${box}`}
+      preserveAspectRatio="xMidYMid meet"
       aria-hidden
       className="shrink-0"
     >

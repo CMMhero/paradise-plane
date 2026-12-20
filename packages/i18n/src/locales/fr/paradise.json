@@ -1790,6 +1790,7 @@
     },
     "lobby_tools": {
       "create_failed": "Impossible de créer l'élément de travail. Réessayez.",
+      "update_failed": "Impossible de modifier l'élément de travail. Réessayez.",
       "untitled": "Sans titre"
     }
   },

@@ -57,6 +57,20 @@ describe("widget boards in the rooms", () => {
       expect(objectAction(object), bind).toBe("panel");
       expect(objectVerb(object), bind).not.toBe("Look at the screen");
     }
+    // The library's bookshelf opens the wiki library in the wide work panel.
+    const shelf = bound("wiki");
+    expect(shelf.kind).toBe("bookshelf");
+    expect(objectAction(shelf)).toBe("run");
+    expect(objectVerb(shelf)).toBe("Browse the wiki");
+    const opened: string[] = [];
+    objectHandler(shelf)!.run!({
+      object: shelf,
+      room: objects.find(({ object }) => object === shelf)!.room,
+      openPath: () => undefined,
+      openTool: (tool) => opened.push(tool),
+      toast: () => undefined,
+    });
+    expect(opened).toEqual(["wiki"]);
     // Left to the warehouse feature.
     expect(objectHandler(bound("warehouse-board"))?.Panel).not.toBe(objectHandler(bound("office-board"))?.Panel);
   });

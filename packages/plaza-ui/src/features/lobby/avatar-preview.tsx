@@ -1,6 +1,6 @@
 import { AVATAR_RADIUS, type LobbyAvatar, type LobbyFacing } from "@plaza/contracts";
 import { useEffect, useLayoutEffect, useRef } from "react";
-import { drawFigure } from "./figure-draw";
+import { drawContactShadow, drawFigure } from "./figure-draw";
 import { FALLBACK_FONT, watchFont } from "./lobby-font";
 import { photoCache } from "./photo-cache";
 
@@ -57,10 +57,7 @@ export function AvatarPreview({
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, px, px);
       ctx.setTransform(k, 0, 0, k, px / 2, px * 0.68);
-      ctx.fillStyle = "rgba(0,0,0,0.18)";
-      ctx.beginPath();
-      ctx.ellipse(0, AVATAR_RADIUS * 0.75, AVATAR_RADIUS * 0.8, AVATAR_RADIUS * 0.28, 0, 0, Math.PI * 2);
-      ctx.fill();
+      drawContactShadow(ctx);
       drawFigure(ctx, {
         ...live.current,
         facing: still ? "down" : TURN[Math.floor(now / TURN_MS) % TURN.length]!,
@@ -91,7 +88,7 @@ export function AvatarPreview({
       ref={canvasRef}
       role="img"
       aria-label="Preview of your character"
-      className="shrink-0 rounded-xl bg-layer-2"
+      className="aspect-square shrink-0 rounded-xl bg-layer-2"
       style={{ width: size, height: size }}
     />
   );
@@ -155,5 +152,7 @@ export function AvatarThumb({
     });
   }, [look, zoom, size]);
 
-  return <canvas ref={canvasRef} aria-hidden className="shrink-0" style={{ width: size, height: size }} />;
+  return (
+    <canvas ref={canvasRef} aria-hidden className="aspect-square shrink-0" style={{ width: size, height: size }} />
+  );
 }

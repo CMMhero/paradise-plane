@@ -9,7 +9,11 @@ export function useGames() {
   return useQuery({ queryKey: GAMES_KEY, queryFn: fetchGames });
 }
 
-export type CardFor<G extends GameId> = { today: Extract<GameToday, { game: G }>; stats: GameCard["stats"] };
+export type CardFor<G extends GameId> = {
+  today: Extract<GameToday, { game: G }>;
+  stats: GameCard["stats"];
+  xp?: GameCard["xp"];
+};
 
 /** One game's card from the shared `/api/games` query. */
 export function useGame<G extends GameId>(game: G) {
@@ -29,7 +33,11 @@ export function useGameMove<G extends GameId>(game: G) {
           ? { games: data.games.map((entry) => (entry.today.game === card.today.game ? card : entry)) }
           : { games: [card] },
       );
-      if (card.today.status === "won") void client.invalidateQueries({ queryKey: ACHIEVEMENTS_KEY });
+      if (card.today.status === "won") {
+        void client.invalidateQueries({ queryKey: ACHIEVEMENTS_KEY });
+        // A win pays level XP, so the XP page and level chips read it again.
+        void client.invalidateQueries({ queryKey: ["xp"] });
+      }
     },
     onError: (error) => {
       if (error instanceof GameMoveError && (error.code === "day_changed" || error.code === "finished")) {

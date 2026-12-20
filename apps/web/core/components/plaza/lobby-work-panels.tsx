@@ -10,11 +10,13 @@
  *   (CreateUpdateIssueModal dalam mode `inline`), bukan formulir ringkas Plaza.
  * - `LobbyWikiReader`: membaca materi atau halaman departemen Wiki di panel,
  *   dengan penampil Wiki sendiri.
+ * - `LobbyWorkItemDetail`: detail work item Space yang lengkap (peek overview
+ *   dalam mode tertanam) saat orangnya membuka kartu di panel Work board.
  * Plaza menjauhkan tombol ruang (jalan, emote) dari panel selama orangnya
  * mengetik atau mengklik di sini (`data-lobby-app`).
  */
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { observer } from "mobx-react";
 import { useParams } from "next/navigation";
 import useSWR from "swr";
@@ -22,13 +24,15 @@ import { Download } from "lucide-react";
 import { useTranslation } from "@plane/i18n";
 import { getButtonStyling } from "@plane/propel/button";
 import { EIssuesStoreType } from "@plane/types";
-import type { HostCreateWorkItemProps, HostWikiReaderProps } from "@plaza/ui";
+import type { HostCreateWorkItemProps, HostWikiReaderProps, HostWorkItemDetailProps } from "@plaza/ui";
 // app
 import { IsiHalaman } from "@/app/(all)/[workspaceSlug]/(projects)/wiki/halaman-departemen";
 import { PenampilMateri } from "@/app/(all)/[workspaceSlug]/(projects)/wiki/penampil";
 // components
 import { CreateUpdateIssueModal } from "@/components/issues/issue-modal/modal";
+import { IssuePeekOverview } from "@/components/issues/peek-overview";
 // hooks
+import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useProject } from "@/hooks/store/use-project";
 import { useProjectState } from "@/hooks/store/use-project-state";
 // services
@@ -133,3 +137,61 @@ export function LobbyWikiReader({ page }: HostWikiReaderProps) {
     <IsiHalaman key={page.id} workspaceSlug={slug} halamanId={page.id} />
   );
 }
+
+/**
+ * Detail work item Space di panel Work board: peek overview Space dalam mode tertanam, jadi judul,
+ * deskripsi, state, prioritas, assignee, label, tanggal, komentar, lampiran, dan aktivitas tampil
+ * dan bisa disunting dengan aturan Space sendiri (KEP-25: hanya yang berhak yang bisa mengubah).
+ *
+ * Peek membaca `peekIssue` dari store, jadi komponen ini memasangnya selama terbuka dan
+ * melepasnya saat ditutup. Setiap perubahan pada work item (updated_at di store) memberi tahu
+ * papan lewat `onChanged`; peek yang menutup dirinya (tombol tutup, hapus) memanggil `onClose`.
+ */
+export const LobbyWorkItemDetail = observer(function LobbyWorkItemDetail({
+  item,
+  onChanged,
+  onClose,
+}: HostWorkItemDetailProps) {
+  const { workspaceSlug } = useParams();
+  const slug = workspaceSlug?.toString() ?? "";
+  const {
+    peekIssue,
+    setPeekIssue,
+    issue: { getIssueById },
+  } = useIssueDetail();
+  // Sudah pernah tampil: baru setelah itu `peekIssue` kosong berarti peek menutup dirinya.
+  const tampil = useRef(false);
+
+  useEffect(() => {
+    if (!slug || !item.projectId) return;
+    tampil.current = false;
+    setPeekIssue({ workspaceSlug: slug, projectId: item.projectId, issueId: item.id });
+    return () => setPeekIssue(undefined);
+  }, [slug, item.projectId, item.id, setPeekIssue]);
+
+  // Peek yang dilepas dari dalam (hapus, arsip) berarti tampilannya selesai.
+  useEffect(() => {
+    if (peekIssue?.issueId === item.id) tampil.current = true;
+    else if (tampil.current && !peekIssue) onClose();
+  }, [peekIssue, item.id, onClose]);
+
+  // Papan ikut segar setelah setiap suntingan; nilai pertama hanya pemuatan awal.
+  const diubah = getIssueById(item.id)?.updated_at;
+  const terakhir = useRef(diubah);
+  useEffect(() => {
+    if (terakhir.current && diubah && diubah !== terakhir.current) onChanged();
+    terakhir.current = diubah;
+  }, [diubah, onChanged]);
+
+  if (!slug || !item.projectId) return null;
+  return (
+    <div className="overflow-hidden rounded-lg border border-subtle">
+      <IssuePeekOverview
+        embedIssue
+        embedRemoveCurrentNotification={onClose}
+        storeType={EIssuesStoreType.PROJECT}
+        initialPeekMode="side-peek"
+      />
+    </div>
+  );
+});

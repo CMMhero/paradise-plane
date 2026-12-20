@@ -1,4 +1,5 @@
 import type { LobbyFacing, LobbyRoomDef, LobbyRoomId, RoomDoor, Seat, SeatKind } from "./lobby.ts";
+import type { ObjectKind, RoomObject } from "./lobby-objects.ts";
 
 /**
  * The rooms added with the world foundation (v2.31): pantry, rest area, garden, monitor office,
@@ -84,6 +85,45 @@ const liftAt = (x: number, minY: number) => ({
   stand: { x, y: minY + 48 },
 });
 
+/** A wall clock centred on `x`, `y` (analog: round; digital: an LED panel), read from `standY` below it. */
+export const wallClock = (
+  id: string,
+  x: number,
+  y: number,
+  standY: number,
+  bind: "analog" | "digital" = "analog",
+): RoomObject =>
+  bind === "analog"
+    ? { id, kind: "clock", bind, label: "Wall clock", x: x - 15, y: y - 15, w: 30, h: 30, stand: { x, y: standY } }
+    : { id, kind: "clock", bind, label: "Digital clock", x: x - 50, y: y - 18, w: 100, h: 36, stand: { x, y: standY } };
+
+/** The room's light switch on the top wall at `x`. Lights are shared by the room (a `toggle`). */
+export const lightSwitch = (x: number, stand: { x: number; y: number }): RoomObject => ({
+  id: "lights",
+  kind: "toggle",
+  bind: "lights",
+  label: "Light switch",
+  x: x - 6,
+  y: 40,
+  w: 12,
+  h: 18,
+  stand,
+});
+
+/** A thing to play with: `bind` picks its art and what it does (plaza-ui `world-props.ts`). */
+export const thing = (
+  kind: Extract<ObjectKind, "prop" | "exercise" | "play" | "toggle" | "camera" | "doodle">,
+  bind: string,
+  label: string,
+  [x, y, w, h]: readonly [number, number, number, number],
+  stand: { x: number; y: number },
+  id = bind,
+): RoomObject => ({ id, kind, bind, label, x, y, w, h, stand });
+
+/** A small gadget on the desk whose chair is at `x`, `y`; used from the aisle to its left. */
+const deskGadget = (kind: "prop" | "toggle", bind: string, label: string, x: number, y: number): RoomObject =>
+  thing(kind, bind, label, [x - 32, y - 56, 16, 18], { x: x - 48, y: y + 30 });
+
 /** The warehouse's racks: two per row, three rows. `stand` is the aisle in front of each. */
 const RACKS: readonly { bind: string; label: string; x: number; y: number }[] = [
   { bind: "pipes", label: "Pipes rack", x: 360, y: 260 },
@@ -118,6 +158,8 @@ export const WORLD_ROOMS: readonly LobbyRoomDef[] = [
       { id: "water", kind: "water", x: 200, y: 44, w: 44, h: 104, stand: { x: 222, y: 180 } },
       { id: "microwave", kind: "microwave", x: 300, y: 70, w: 68, h: 42, stand: { x: 334, y: 176 } },
       { id: "vending", kind: "vending", x: 812, y: 30, w: 80, h: 120, stand: { x: 852, y: 188 } },
+      wallClock("clock", 760, 52, 172),
+      lightSwitch(24, { x: 60, y: 200 }),
     ],
     pomodoro: false,
   },
@@ -148,6 +190,15 @@ export const WORLD_ROOMS: readonly LobbyRoomDef[] = [
     objects: [
       liftAt(920, REST_WALK.minY),
       { id: "water", kind: "water", x: 1000, y: 44, w: 44, h: 104, stand: { x: 1022, y: 180 } },
+      lightSwitch(40, { x: 60, y: 160 }),
+      thing("toggle", "blinds", "Blinds", [280, 12, 72, 34], { x: 316, y: 160 }),
+      thing("toggle", "fan", "Desk fan", [466, 128, 16, 18], { x: 470, y: 170 }),
+      thing("prop", "tips", "Tip board", [760, 20, 80, 28], { x: 760, y: 168 }),
+      // The gym corner.
+      thing("exercise", "treadmill", "Treadmill", [340, 350, 60, 86], { x: 370, y: 395 }),
+      thing("exercise", "punchbag", "Punching bag", [470, 320, 30, 80], { x: 485, y: 430 }),
+      thing("exercise", "yoga", "Yoga mat", [560, 380, 50, 90], { x: 585, y: 425 }),
+      thing("exercise", "pullup", "Pull-up bar", [660, 330, 60, 80], { x: 690, y: 400 }),
     ],
     pomodoro: false,
   },
@@ -202,6 +253,13 @@ export const WORLD_ROOMS: readonly LobbyRoomDef[] = [
         h: 66,
         stand: { x: 160, y: 150 },
       },
+      thing("prop", "planter", "Herb planter", [470, 680, 120, 40], { x: 530, y: 750 }),
+      thing("prop", "pondfeed", "Fish food", [936, 446, 20, 30], { x: 960, y: 500 }),
+      thing("prop", "duck", "Rubber duck", [640, 436, 20, 16], { x: 570, y: 490 }),
+      thing("prop", "feeder", "Bird feeder", [470, 150, 20, 60], { x: 480, y: 250 }),
+      thing("prop", "gnome", "Gnome", [1342, 586, 16, 22], { x: 1350, y: 640 }),
+      thing("prop", "vane", "Weather vane", [1330, 90, 30, 70], { x: 1345, y: 200 }),
+      thing("exercise", "yoga", "Yoga mat", [980, 640, 50, 90], { x: 1005, y: 685 }),
     ],
     blocks: [
       // The pond: water is walked round, not through.
@@ -280,6 +338,22 @@ export const WORLD_ROOMS: readonly LobbyRoomDef[] = [
         h: 42,
         stand: { x: 1200, y: 724 },
       },
+      wallClock("clock-1", 580, 50, 172),
+      wallClock("clock-2", 900, 50, 172),
+      wallClock("clock-digital", 248, 48, 172, "digital"),
+      lightSwitch(60, { x: 60, y: 180 }),
+      thing("prop", "fern", "Office fern", [1400, 174, 40, 70], { x: 1380, y: 270 }),
+      thing("camera", "cctv-wall", "Security monitors", [60, 560, 150, 70], { x: 135, y: 700 }),
+      // Gadgets on the desks.
+      deskGadget("toggle", "fan", "Desk fan", 320, 320),
+      deskGadget("prop", "lavalamp", "Lava lamp", 512, 320),
+      deskGadget("prop", "newton", "Newton's cradle", 816, 320),
+      deskGadget("prop", "spinner", "Fidget spinner", 416, 460),
+      deskGadget("prop", "calendar", "Desk calendar", 720, 460),
+      deskGadget("prop", "snowglobe", "Snow globe", 912, 460),
+      deskGadget("prop", "radio", "Desk radio", 320, 600),
+      deskGadget("prop", "miniplant", "Mini plant", 912, 600),
+      deskGadget("prop", "inbox", "Inbox tray", 512, 600),
     ],
     pomodoro: false,
   },
@@ -329,6 +403,12 @@ export const WORLD_ROOMS: readonly LobbyRoomDef[] = [
         h: 74,
         stand: { x: 240, y: 180 },
       },
+      wallClock("clock", 1100, 50, 172),
+      lightSwitch(1170, { x: 1170, y: 160 }),
+      thing("toggle", "blinds", "Blinds", [880, 12, 72, 34], { x: 980, y: 150 }),
+      thing("prop", "planes", "Paper planes", [1150, 300, 22, 12], { x: 1160, y: 370 }),
+      // Anyone in the room can draw on it; everyone sees the strokes (lobby-play.ts).
+      thing("doodle", "drawing", "Drawing board", [120, 250, 160, 96], { x: 200, y: 380 }, "doodle"),
     ],
     pomodoro: false,
   },

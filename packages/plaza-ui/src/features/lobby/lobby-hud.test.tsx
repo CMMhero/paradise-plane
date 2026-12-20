@@ -159,3 +159,11 @@ test("the old toolbar buttons are gone from the room's overlay", async () => {
   expect(button("Keyboard shortcuts")).toBeUndefined();
   await unmount();
 });
+
+test("the time of day is on the walls, not in a chip over the room", async () => {
+  const { host, unmount } = await render();
+  // Only the library's room pomodoro is a timer chip; the hallway has none and no local clock.
+  expect(host.querySelector('[role="timer"]')).toBeNull();
+  expect(host.textContent).not.toMatch(/🕒/);
+  await unmount();
+});

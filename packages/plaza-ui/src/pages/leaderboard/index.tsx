@@ -26,6 +26,7 @@ import {
   weekLabel,
 } from "./api";
 import { Skeleton } from "../../components/ui/skeleton";
+import { fetchXpMe } from "../../lib/xp";
 
 type Tab = "people" | "divisions" | "department" | "season";
 
@@ -53,6 +54,7 @@ export function LeaderboardPage() {
   const hiddenList = useQuery({ queryKey: ["leaderboard", "hidden"], queryFn: fetchHidden, retry: false });
   const admin = hiddenList.isSuccess;
   const crowns = useQuery({ queryKey: ["leaderboard", "crowns"], queryFn: fetchCrowns, retry: false });
+  const level = useQuery({ queryKey: ["xp", "me"], queryFn: fetchXpMe, retry: false }).data?.level;
   const people = useQuery({
     queryKey: ["leaderboard", "people", week],
     queryFn: () => fetchPeople(week),
@@ -133,6 +135,7 @@ export function LeaderboardPage() {
               caption={`People ranked by XP, ${weekLabel(people.data.week.id)}`}
               empty={people.data.week.closed ? "Nobody earned XP that week." : "Nobody has earned XP yet this week."}
               onHide={admin ? hide.mutate : undefined}
+              level={level}
             />
           )}
         </TabsContent>
@@ -172,6 +175,7 @@ export function LeaderboardPage() {
                   caption={`${dept.data.department.nama}, ${weekLabel(dept.data.week.id)}`}
                   empty="Nobody in this department yet."
                   onHide={admin ? hide.mutate : undefined}
+                  level={level}
                 />
               ) : (
                 <Card className="text-13 text-secondary">No department in Space yet.</Card>

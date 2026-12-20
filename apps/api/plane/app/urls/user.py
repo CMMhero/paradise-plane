@@ -20,6 +20,7 @@ from plane.app.views import (
     ## Workspaces
     UserWorkSpacesEndpoint,
 )
+from plane.app.views.user.aplikasi import AplikasiSayaEndpoint
 
 urlpatterns = [
     # User Profile
@@ -63,6 +64,8 @@ urlpatterns = [
         name="user-tour",
     ),
     path("users/me/activities/", UserActivityEndpoint.as_view(), name="user-activities"),
+    # Paradise: aplikasi internal yang boleh dibuka orang ini (Screen di lobby Plaza)
+    path("users/me/apps/", AplikasiSayaEndpoint.as_view(), name="user-apps"),
     # user workspaces
     path("users/me/workspaces/", UserWorkSpacesEndpoint.as_view(), name="user-workspace"),
     # User Graphs

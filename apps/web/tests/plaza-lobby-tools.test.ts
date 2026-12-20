@@ -8,20 +8,27 @@
  */
 
 import { describe, expect, it } from "vite-plus/test";
-import type { TActivityEntityData, TSticky } from "@plane/types";
+import type { TActivityEntityData, TNotification, TSticky } from "@plane/types";
 import {
   departemenPerProject,
   emojiFolderWiki,
   folderWikiLobby,
   halamanTerakhirLobby,
+  hitunganInboxLobby,
+  hrefKabarLobby,
   isiFolderWikiLobby,
   isuLobby,
+  isuPapanLobby,
   jejakFolderWiki,
+  kabarLobby,
   lingkupDepartemen,
+  paramInboxLobby,
   pengumumanLobby,
   pesanGalatApi,
+  stateLobby,
   stickyLobby,
   tautanLobby,
+  teksKabarLobby,
   teksDariHtml,
   wikiCariLobby,
 } from "@/components/plaza/lobby-tools-map";
@@ -149,6 +156,67 @@ describe("isuLobby", () => {
     expect(hasil.stateGroup).toBeNull();
     expect(hasil.priority).toBeNull();
     expect(hasil.targetDate).toBeNull();
+  });
+});
+
+describe("papan Work", () => {
+  const isu = {
+    id: "i1",
+    sequence_id: 12,
+    name: "Hitung ulang",
+    project_id: "p-wh",
+    priority: "medium",
+    target_date: null,
+    state_id: "s-doing",
+    assignee_ids: ["u-ana", "u-hilang", "u-budi"],
+  };
+  const konteks = {
+    slug: "acme",
+    identifier: "WH",
+    projectName: "Gudang",
+    state: { name: "Dikerjakan", group: "started" },
+    nama: (id: string) => ({ "u-ana": "Ana", "u-budi": "Budi" })[id] ?? null,
+    bolehUbah: true,
+  };
+
+  it("kartu membawa project, state, assignee yang dikenal, dan hak ubah", () => {
+    expect(isuPapanLobby(isu, konteks)).toMatchObject({
+      ref: "WH-12",
+      projectId: "p-wh",
+      stateId: "s-doing",
+      stateGroup: "started",
+      assignees: [
+        { id: "u-ana", name: "Ana" },
+        { id: "u-budi", name: "Budi" },
+      ],
+      editable: true,
+    });
+  });
+
+  it("tanpa project, state, atau assignee tetap aman, dan hak ubah diteruskan apa adanya", () => {
+    const hasil = isuPapanLobby(
+      { ...isu, project_id: null, state_id: undefined, assignee_ids: null },
+      { ...konteks, bolehUbah: false }
+    );
+    expect(hasil.projectId).toBe("");
+    expect(hasil.stateId).toBeNull();
+    expect(hasil.assignees).toEqual([]);
+    expect(hasil.editable).toBe(false);
+  });
+
+  it("state project jadi kolom: urutan dipertahankan, triage dilewati, warna kosong jadi null", () => {
+    expect(
+      stateLobby([
+        { id: "s1", name: "Backlog", group: "backlog", color: "#a3a3a3" },
+        { id: "s0", name: "Triage", group: "triage", color: "#000" },
+        { id: "s2", name: "Dikerjakan", group: "started", color: "" },
+        { id: "s3", name: "Selesai", group: "completed" },
+      ])
+    ).toEqual([
+      { id: "s1", name: "Backlog", group: "backlog", color: "#a3a3a3" },
+      { id: "s2", name: "Dikerjakan", group: "started", color: null },
+      { id: "s3", name: "Selesai", group: "completed", color: null },
+    ]);
   });
 });
 
@@ -297,5 +365,135 @@ describe("pesanGalatApi", () => {
     expect(pesanGalatApi({ name: ["Wajib diisi"] })).toBe("Wajib diisi");
     expect(pesanGalatApi(undefined)).toBeNull();
     expect(pesanGalatApi({})).toBeNull();
+  });
+});
+
+const kabar = (ubah: Partial<TNotification> = {}, aktivitas: Record<string, unknown> = {}): TNotification =>
+  ({
+    id: "n-1",
+    title: undefined,
+    data: {
+      issue: {
+        id: "i-1",
+        sequence_id: 12,
+        identifier: "WH",
+        name: "Ganti katup",
+        state_name: "Todo",
+        state_group: "unstarted",
+      },
+      issue_activity: {
+        id: "a-1",
+        actor: "u-2",
+        field: "state",
+        verb: "updated",
+        new_value: "Done",
+        old_value: "Todo",
+        ...aktivitas,
+      },
+    },
+    entity_name: "issue",
+    triggered_by_details: { id: "u-2", display_name: "Ana", avatar_url: "/a.png" },
+    read_at: undefined,
+    snoozed_till: undefined,
+    is_inbox_issue: false,
+    is_mentioned_notification: false,
+    project: "p-wh",
+    created_at: "2026-01-02T03:04:05Z",
+    ...ubah,
+  }) as unknown as TNotification;
+
+describe("paramInboxLobby", () => {
+  it("selalu tanpa arsip dan tanpa yang ditunda, per filter", () => {
+    expect(paramInboxLobby("all")).toMatchObject({ archived: false, snoozed: false, per_page: 50, cursor: "50:0:0" });
+    expect(paramInboxLobby("all").read).toBeUndefined();
+    expect(paramInboxLobby("unread").read).toBe(false);
+    expect(paramInboxLobby("mentions").mentioned).toBe(true);
+    expect(paramInboxLobby("assigned").type).toBe("assigned");
+  });
+
+  it("hitungan belum dibaca", () => {
+    expect(hitunganInboxLobby({ total_unread_notifications_count: 5, mention_unread_notifications_count: 2 })).toEqual({
+      unread: 5,
+      mentions: 2,
+    });
+    expect(hitunganInboxLobby(undefined)).toEqual({ unread: 0, mentions: 0 });
+  });
+});
+
+describe("kabarLobby", () => {
+  const opsi = {
+    slug: "acme",
+    namaProject: (id: string) => (id === "p-wh" ? "Gudang" : null),
+    avatar: (p: string) => `https://cdn.test${p}`,
+  };
+
+  it("satu notifikasi jadi baris inbox", () => {
+    expect(kabarLobby(kabar(), opsi)).toEqual({
+      id: "n-1",
+      actor: { name: "Ana", avatar: "https://cdn.test/a.png" },
+      text: "changed the state to Done",
+      subject: "WH-12 Ganti katup",
+      projectName: "Gudang",
+      at: "2026-01-02T03:04:05Z",
+      read: false,
+      mention: false,
+      snoozedUntil: null,
+      href: "/acme/browse/WH-12/",
+    });
+  });
+
+  it("dibaca, mention, ditunda, tanpa pemicu", () => {
+    const baris = kabarLobby(
+      kabar({
+        read_at: "2026-01-03T00:00:00Z",
+        is_mentioned_notification: true,
+        snoozed_till: "2026-01-09T00:00:00Z",
+        triggered_by_details: undefined,
+      }),
+      opsi
+    )!;
+    expect(baris).toMatchObject({ read: true, mention: true, snoozedUntil: "2026-01-09T00:00:00Z", actor: null });
+  });
+
+  it("baris tanpa id atau waktu dilewati", () => {
+    expect(kabarLobby(kabar({ id: "" }), opsi)).toBeNull();
+    expect(kabarLobby(kabar({ created_at: undefined }), opsi)).toBeNull();
+  });
+});
+
+describe("teksKabarLobby", () => {
+  it("komentar jadi teks polos tanpa tag", () => {
+    expect(teksKabarLobby(kabar({}, { field: "comment", new_value: "<p>Sudah <b>dicek</b></p>" }))).toBe(
+      "commented: Sudah dicek"
+    );
+    expect(teksKabarLobby(kabar({}, { field: "comment", new_value: "" }))).toBe("commented");
+  });
+
+  it("DM, tenggat, persetujuan, lintas divisi", () => {
+    const dm = kabar({}, { field: "chat" });
+    dm.data!.chat = { ruang_id: "r", pengirim_id: "u-2", jumlah: 3 };
+    expect(teksKabarLobby(dm)).toBe("sent you 3 messages");
+    expect(teksKabarLobby(kabar({}, { field: "deadline", new_value: "0" }))).toBe("Due today");
+    expect(teksKabarLobby(kabar({}, { field: "deadline", new_value: "-2" }))).toBe("Due in 2 days");
+    expect(teksKabarLobby(kabar({}, { field: "deadline", new_value: "1" }))).toBe("Overdue by 1 day");
+    expect(teksKabarLobby(kabar({}, { field: "approval", verb: "approved" }))).toBe("approved your request");
+    expect(teksKabarLobby(kabar({}, { field: "approval", verb: "submitted" }))).toBe("asked for your approval");
+    expect(teksKabarLobby(kabar({}, { field: "cross_division" }))).toBe("sent a cross-division request");
+  });
+
+  it("tanpa data tidak melempar", () => {
+    expect(teksKabarLobby({ data: undefined, title: undefined })).toBe("updated this");
+    expect(teksKabarLobby({ data: undefined, title: "Judul" })).toBe("Judul");
+  });
+});
+
+describe("hrefKabarLobby", () => {
+  it("work item, DM, lintas divisi, dan intake", () => {
+    expect(hrefKabarLobby(kabar(), "acme")).toBe("/acme/browse/WH-12/");
+    const dm = kabar({}, { field: "chat" });
+    dm.data!.chat = { ruang_id: "r", pengirim_id: "u-2", jumlah: 1 };
+    expect(hrefKabarLobby(dm, "acme")).toBe("/acme/chat/?dengan=u-2");
+    expect(hrefKabarLobby(kabar({}, { field: "cross_division" }), "acme")).toBe("/acme/tugas-lintas-divisi/");
+    expect(hrefKabarLobby(kabar({ is_inbox_issue: true }), "acme")).toBe("/acme/notifications/");
   });
 });

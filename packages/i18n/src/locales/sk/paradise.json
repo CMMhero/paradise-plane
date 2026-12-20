@@ -1790,6 +1790,7 @@
     },
     "lobby_tools": {
       "create_failed": "Pracovnú položku sa nepodarilo vytvoriť. Skúste to znova.",
+      "update_failed": "Pracovnú položku sa nepodarilo zmeniť. Skúste to znova.",
       "untitled": "Bez názvu"
     }
   },

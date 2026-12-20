@@ -18,7 +18,12 @@ export function Thumb({
 }) {
   if (url) {
     return (
-      <img src={url} alt="" loading="lazy" className={cn("shrink-0 rounded-lg bg-layer-2 object-cover", className)} />
+      <img
+        src={url}
+        alt=""
+        loading="lazy"
+        className={cn("aspect-square shrink-0 rounded-lg bg-layer-2 object-cover", className)}
+      />
     );
   }
   return (

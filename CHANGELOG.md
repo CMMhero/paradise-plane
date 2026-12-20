@@ -8,6 +8,34 @@ Date format: YYYY-MM-DD. Commit references point to this repository.
 
 ## 2026-12-20
 
+### Version 2.33.0
+
+- **2.32.0 to 2.33.0, minor.** A much bigger lobby (work board, inbox,
+  calendar, screens with tabs and a file share, secrets, toys, live clocks,
+  cameras), level XP from achievements and games, and smoother characters. One
+  new Plaza migration (`0026_game_xp`, adds a table); no Space migration.
+  Operator steps:
+  - Plaza first, on the commit in `packages/plaza-ui/PLAZA_REF`, with a
+    database backup (checklist in `docs/RELEASE-2.33.md` of the Plaza repo).
+  - Optional: let the lobby file share list the NAS by sending CORS headers for
+    the Space origin from SAP Export (see the Plaza lobby design doc); until
+    then it links to SAP Export's own page.
+- **Lobby.** A work board with details and editing (Space's own peek view), a
+  wiki bookshelf, an inbox with a mailbox and a desk tray, a calendar with
+  holidays and your due work, and a Screen app on desk computers with tabs for
+  Space pages and internal apps plus a NAS file browser. Live analog and
+  digital clocks on the walls (the HUD clock is gone), a gym, critters, a
+  garden you can water, a shared drawing board, security cameras, a TV, paper
+  planes, laptops and a piano, and 15 secrets to find.
+- **XP.** Your level now adds achievement tiers and won games (up to 60 a day)
+  to work XP, so badge holders no longer see zero. Season XP, classes and
+  leaderboards still count work only. The XP page shows the breakdown.
+- **Graphics.** Characters squash and stretch as they walk, lean into turns,
+  breathe and blink, with soft shadows and a smoother camera.
+- **Focus.** A chime and an optional browser notification when a block ends.
+- **Fixes.** Avatars were squished in lists and pills (Space's shared Avatar
+  and Plaza's swatch); a dog NPC was renamed.
+
 ### Version 2.32.0
 
 - **2.31.0 to 2.32.0, minor.** Work tools you can really work from inside the

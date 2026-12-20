@@ -25,14 +25,23 @@ import { useBolehUbahTugas } from "@/hooks/use-aturan-tugas";
 import { pesanGalatServer } from "@/lib/pesan-galat-server";
 // local imports
 import type { TIssueOperations } from "../issue-detail";
+import type { TPeekModes } from "./header";
 import { IssueView } from "./view";
 
-export const IssuePeekOverview = observer(function IssuePeekOverview(props: IWorkItemPeekOverview) {
+/**
+ * `initialPeekMode` (Paradise): mode awal tampilan, menggantikan aturan God Mode
+ * PEEK_MODE_DEFAULT. Panel sempit (Work board di lobby Plaza) memakai "side-peek",
+ * supaya properti tidak berdampingan dengan isi di lebar 400px.
+ */
+export const IssuePeekOverview = observer(function IssuePeekOverview(
+  props: IWorkItemPeekOverview & { initialPeekMode?: TPeekModes }
+) {
   const {
     embedIssue = false,
     embedRemoveCurrentNotification,
     is_draft = false,
     storeType: issueStoreFromProps,
+    initialPeekMode,
   } = props;
   const { t } = useTranslation();
   // router
@@ -265,6 +274,7 @@ export const IssuePeekOverview = observer(function IssuePeekOverview(props: IWor
       embedIssue={embedIssue}
       embedRemoveCurrentNotification={embedRemoveCurrentNotification}
       issueOperations={issueOperations}
+      initialPeekMode={initialPeekMode}
     />
   );
 });

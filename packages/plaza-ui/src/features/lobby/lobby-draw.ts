@@ -13,13 +13,16 @@ import {
   type Seat,
 } from "@plaza/contracts";
 import { emoteInfo } from "./emotes";
-import { drawFigure, HEAD_R, headY } from "./figure-draw";
+import { drawContactShadow, drawFigure, figureSeed, HEAD_R, headY, leanFor, strideBob, walkStep } from "./figure-draw";
 import { canvasFont } from "./lobby-font";
 import { bubbleAt, emoteAt, EMOTE_MS, type Camera, type Entry, type Point } from "./lobby-state";
 import type { PhotoCache } from "./photo-cache";
 import { drawPetFloor, drawPetOverlays, drawPetsUntil } from "./pets-draw";
 import type { PetFrame } from "./pets-layer";
+import { drawCrittersAbove, drawCrittersBelow } from "./critters";
 import { drawLying, drawObjectFocus, drawObjects, drawStatus, seatPose, tagLift } from "./world-draw";
+import { activityMotion, darkness, drawAirborne, drawDarkness } from "./world-fx";
+import { drawSayings } from "./world-play";
 
 export type DrawPerson = { entry: Entry; pos: Point; isYou: boolean; walking: boolean; facing: LobbyFacing };
 
@@ -50,6 +53,8 @@ export type Scene = {
   focusObject?: RoomObject | null;
   /** The room's cats and dogs this frame (pets-layer.ts), drawn in among the people by `y`. */
   pets?: PetFrame;
+  /** Milliseconds since the last frame, for eased effects (the lights dimming). */
+  dtMs?: number;
 };
 
 const FOCUS_COLOUR = "#e5533d";
@@ -73,18 +78,17 @@ function drawCharacter(ctx: CanvasRenderingContext2D, scene: Scene, drawn: DrawP
   const person: LobbyPerson = entry.person;
   // The presenter's spot is a seat they stand on.
   const seated = person.seat !== null && seatPose(room.seats.find((seat) => seat.id === person.seat)) !== "stand";
-  const bob = walking && !reducedMotion ? Math.abs(Math.sin(now / 90)) * 1.5 : 0;
+  const seed = figureSeed(person.sub);
+  const bob = walking && !seated && !reducedMotion ? strideBob(walkStep(now, seed)) : 0;
   const hy = headY(seated, bob);
-  const body = reducedMotion ? null : emoteMotion(entry, now);
+  const body = reducedMotion ? null : (emoteMotion(entry, now) ?? activityMotion(room, person, pos, now));
+  const lean = leanFor(person.sub, pos.x, pos.y, scene.dtMs ?? 16, now, reducedMotion || seated);
 
   ctx.save();
   ctx.translate(pos.x, pos.y);
   if (isAway(person)) ctx.globalAlpha = 0.55;
 
-  ctx.fillStyle = "rgba(0,0,0,0.22)";
-  ctx.beginPath();
-  ctx.ellipse(0, R * 0.75, R * 0.8, R * 0.28, 0, 0, Math.PI * 2);
-  ctx.fill();
+  drawContactShadow(ctx, bob + (body?.lift ?? 0));
   if (isYou) {
     ctx.strokeStyle = scene.accent;
     ctx.lineWidth = 2.5;
@@ -112,6 +116,8 @@ function drawCharacter(ctx: CanvasRenderingContext2D, scene: Scene, drawn: DrawP
     reducedMotion,
     font: scene.font,
     photos: scene.photos,
+    seed,
+    lean,
   });
 
   // The focus ring: the person's own timer, or the room clock for someone at a desk.
@@ -153,8 +159,8 @@ function drawCharacter(ctx: CanvasRenderingContext2D, scene: Scene, drawn: DrawP
 }
 
 /**
- * The small body motion an emote plays, as a lift (units up) and a turn (radians). Pixel-style:
- * motions move in whole steps rather than smoothly, to match the art. None for interactions.
+ * The small body motion an emote plays, as a lift (units up) and a turn (radians). Smooth, and
+ * eased in and out over the emote's first three quarters so it never pops. None for interactions.
  */
 function emoteMotion(entry: Entry, now: number): { lift: number; turn: number } | null {
   const shown = emoteAt(entry, now);
@@ -162,16 +168,17 @@ function emoteMotion(entry: Entry, now: number): { lift: number; turn: number } 
   const { motion } = emoteInfo(shown.emote);
   const phase = shown.age / EMOTE_MS;
   if (phase > 0.75) return null;
-  const step = (value: number, size: number) => Math.round(value / size) * size;
+  // 0 at the start and end of the motion, 1 through the middle.
+  const env = Math.sin(Math.min(1, phase / 0.75) * Math.PI) ** 0.5;
   switch (motion) {
     case "bounce":
-      return { lift: step(Math.abs(Math.sin(shown.age / 110)) * 6, 2), turn: 0 };
+      return { lift: Math.abs(Math.sin(shown.age / 110)) * 6 * env, turn: 0 };
     case "spin":
-      return { lift: 2, turn: step(Math.sin(shown.age / 90) * 0.35, 0.12) };
+      return { lift: 2 * env, turn: Math.sin(shown.age / 90) * 0.35 * env };
     case "sway":
-      return { lift: 0, turn: step(Math.sin(shown.age / 160) * 0.2, 0.1) };
+      return { lift: 0, turn: Math.sin(shown.age / 160) * 0.2 * env };
     case "nod":
-      return { lift: step(Math.max(0, Math.sin(shown.age / 120)) * 3, 1.5), turn: 0 };
+      return { lift: Math.max(0, Math.sin(shown.age / 120)) * 3 * env, turn: 0 };
     case "still":
       return null;
   }
@@ -356,13 +363,24 @@ export function drawScene(ctx: CanvasRenderingContext2D, scene: Scene) {
   ctx.fillStyle = "#1c1f26";
   ctx.fillRect(0, 0, view.width * dpr, view.height * dpr);
   const k = camera.scale * dpr;
-  ctx.setTransform(k, 0, 0, k, -camera.x * k, -camera.y * k);
+  // The painted room lands on whole device pixels so it never shimmers as the camera glides; the
+  // people and everything else stay on the exact camera, so they move smoothly.
+  ctx.setTransform(k, 0, 0, k, Math.round(-camera.x * k), Math.round(-camera.y * k));
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(scene.art, 0, 0, room.size.width, room.size.height);
+  ctx.setTransform(k, 0, 0, k, -camera.x * k, -camera.y * k);
   drawAreaLabels(ctx, scene);
   for (const sign of scene.doors) drawDoorSign(ctx, scene, sign);
 
   drawObjects(ctx, scene);
+  const critters = {
+    room,
+    now: scene.now,
+    dtMs: scene.dtMs ?? 16,
+    people: scene.people.map((p) => p.pos),
+    reducedMotion: scene.reducedMotion,
+  };
+  drawCrittersBelow(ctx, critters);
   for (const { seat, active } of scene.seats) drawSeatHint(ctx, scene, seat, active);
   if (scene.target) {
     ctx.strokeStyle = scene.accent;
@@ -382,8 +400,13 @@ export function drawScene(ctx: CanvasRenderingContext2D, scene: Scene) {
   }
   if (pets) drawPetsUntil(ctx, pets, pet, Infinity, scene.accent);
   for (const person of people) drawStatus(ctx, scene, person);
+  drawCrittersAbove(ctx, critters);
+  drawAirborne(ctx, room, scene.now);
+  // Lights off: the night tint goes over the room and everyone in it; labels stay bright on top.
+  drawDarkness(ctx, room, darkness(room, scene.now, scene.dtMs ?? 16, scene.reducedMotion));
   drawObjectFocus(ctx, scene);
   if (pets) drawPetOverlays(ctx, pets, scene);
+  drawSayings(ctx, scene.now, scene.font, (px) => screenUnits(px, scene));
   for (const person of people) {
     const top = drawTag(ctx, scene, person);
     drawEmote(ctx, scene, person.entry, person.pos, top);

@@ -1790,6 +1790,7 @@
     },
     "lobby_tools": {
       "create_failed": "無法建立工作項目。請再試一次。",
+      "update_failed": "無法變更工作項目。請再試一次。",
       "untitled": "無標題"
     }
   },
