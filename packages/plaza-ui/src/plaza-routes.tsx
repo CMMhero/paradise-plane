@@ -54,7 +54,7 @@ export const PLAZA_PAGE_ROUTES: RouteObject[] = [
   { path: "xp", element: <Moved to="/arena?tab=xp" /> },
   { path: "leaderboard", element: <Moved to="/arena?tab=leaderboard" /> },
   { path: "sap-lab", element: <Moved to="/games?tab=sap-lab" /> },
-  { path: "notes", element: <Moved to="/focus?tab=stickies" /> },
+  { path: "notes", element: <Moved to="/focus" /> },
   { path: "standby/devices", element: <Moved to="/display" /> },
   { path: "*", element: <NotFoundPage /> },
 ];

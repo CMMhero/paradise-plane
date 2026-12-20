@@ -3,6 +3,7 @@ import { Flame } from "lucide-react";
 import { Link } from "react-router";
 import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
+import { Hint } from "../../components/ui/tooltip";
 import { useSapDaily, useSapProgress } from "../../hooks/use-sap-lab";
 import { usePlazaLocation } from "../../plaza-context";
 
@@ -61,9 +62,11 @@ function TrackTile({ progress }: { progress: SapTrackProgress }) {
         </Button>
       </div>
       {progress.learning + progress.mastered > 0 && (
-        <p className="text-12 text-secondary tabular-nums" title="Leitner boxes. Boxes 4 and 5 count as mastered.">
-          {progress.boxes.map((count, i) => `Box ${i + 1}: ${count}`).join(" · ")}
-        </p>
+        <Hint label="Leitner boxes. Boxes 4 and 5 count as mastered.">
+          <p className="text-12 text-secondary tabular-nums">
+            {progress.boxes.map((count, i) => `Box ${i + 1}: ${count}`).join(" · ")}
+          </p>
+        </Hint>
       )}
     </li>
   );
@@ -80,9 +83,11 @@ export function SapLabPage() {
   return (
     <section className="flex flex-col gap-4">
       <Card className="flex flex-col gap-3">
-        <h2 className="text-14 font-semibold" title="Five items from five tracks. New at 00:00 WIB.">
-          Daily SAP {card && <span className="text-secondary tabular-nums">#{card.number}</span>}
-        </h2>
+        <Hint label="Five items from five tracks. New at 00:00 WIB.">
+          <h2 className="text-14 font-semibold">
+            Daily SAP {card && <span className="text-secondary tabular-nums">#{card.number}</span>}
+          </h2>
+        </Hint>
         {daily.error ? (
           <div className="flex items-center gap-3">
             <p className="text-13">Didn't load.</p>

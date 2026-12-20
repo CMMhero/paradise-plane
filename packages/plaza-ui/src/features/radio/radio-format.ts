@@ -190,3 +190,18 @@ export const AUDIT_COPY: Record<AuditAction, string> = {
 export function auditTitle(detail: Record<string, unknown>): string | null {
   return typeof detail.title === "string" && detail.title ? detail.title : null;
 }
+
+/** "You and Budi are listening", "You, Budi and 3 others are listening", "Budi is listening". */
+export function listeningText(listeners: readonly { sub: string; name: string }[], you: string | null): string {
+  const others = listeners.filter((person) => person.sub !== you).map((person) => person.name);
+  others.sort((a, b) => a.localeCompare(b));
+  const names = listeners.length > others.length ? ["You", ...others] : others;
+  if (names.length === 0) return "";
+  const verb = names.length === 1 && names[0] !== "You" ? "is" : "are";
+  if (names.length <= 3) {
+    const joined = names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+    return `${joined} ${verb} listening`;
+  }
+  const rest = names.length - 2;
+  return `${names[0]}, ${names[1]} and ${rest} others are listening`;
+}

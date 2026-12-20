@@ -18,17 +18,27 @@ import {
   type LayoutTile,
   type WidgetKey,
 } from "@plaza/contracts";
-import { Eye, EyeOff, LayoutGrid, Settings2, SlidersHorizontal } from "lucide-react";
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Eye, EyeOff, LayoutGrid, Settings2, SlidersHorizontal, Sparkles } from "lucide-react";
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Button } from "../../components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "../../components/ui/sheet";
+import { Hint } from "../../components/ui/tooltip";
 import { useFeatures } from "../../hooks/use-features";
 import { useHostWidgets } from "../../host-widgets";
 import { cn } from "../../lib/utils";
 import { TileBody } from "../../standby/board";
 import { resetHome, saveHome, useHome, useHomeWrite } from "../../standby/home-api";
 import { useNow } from "../../standby/hooks";
-import { addWidget, applyOp, applyPhoneOp, heightsFor, HOME_BOUNDS, type BoardOp } from "../../standby/layout";
+import {
+  addWidget,
+  applyOp,
+  applyPhoneOp,
+  heightsFor,
+  HOME_BOUNDS,
+  tidyBoard,
+  type BoardOp,
+} from "../../standby/layout";
+import { SizePicker } from "../../standby/size-picker";
 import { hasSettings, TileSettings } from "../../standby/tile-settings";
 import { WidgetBoard } from "../../standby/widget-board";
 import "../../standby/standby.css";
@@ -49,7 +59,6 @@ function usePhone(): boolean {
   );
 }
 
-const PRESET = ["S", "M", "L", "XL"] as const;
 const shape = (tiles: readonly LayoutTile[]) =>
   JSON.stringify(
     compact(tiles).map(({ widget, x, y, w, h, options, hidden }) => [widget, x, y, w, h, options, !!hidden]),
@@ -131,19 +140,25 @@ export function HomeBoardView({ hostEnabled = [], fallback, customizing, onCusto
     onCustomizingChange?.(false);
   };
   // The host's Customize button drives this board when it passes `customizing`: each time it turns
-  // on, editing starts once (after the board has loaded); turning it off drops the draft.
-  const started = useRef(false);
-  useEffect(() => {
-    if (customizing === undefined) return;
-    if (!customizing) {
-      started.current = false;
+  // on, editing starts once (after the board has loaded); turning it off drops the draft. It is
+  // handled while rendering, on a change of the switch or of the board having loaded, not on every
+  // board refresh.
+  const loaded = stored !== null;
+  const [host, setHost] = useState<{ customizing: boolean | undefined; loaded: boolean; started: boolean } | null>(
+    null,
+  );
+  if (host === null || host.customizing !== customizing || host.loaded !== loaded) {
+    let started = host?.started ?? false;
+    if (customizing === false) {
+      started = false;
       setDraft(null);
       setSheet(false);
-    } else if (!started.current && stored) {
-      started.current = true;
+    } else if (customizing && !started && stored) {
+      started = true;
       start();
     }
-  }, [customizing, stored === null]); // oxlint-disable-line react-hooks/exhaustive-deps -- starts on the switch turning on, not on every board refresh
+    setHost({ customizing, loaded, started });
+  }
 
   const done = async () => {
     if (!draft) return;
@@ -193,6 +208,13 @@ export function HomeBoardView({ hostEnabled = [], fallback, customizing, onCusto
     if (next) setDraft(next);
     else setNotice("That size doesn't fit. Make room first.");
   };
+  const fits = (id: string, size: { w: number; h: number }) => propose({ kind: "resize", id, ...size }) !== null;
+  const tidyUp = () => {
+    if (!draft) return;
+    const next = tidyBoard(draft, HOME_BOUNDS);
+    if (next) setDraft(next);
+    else setNotice("Already tidy: no gaps to close.");
+  };
   const saving = save.isPending || reset.isPending;
   const settingsTile = draft?.find((t) => t.id === settingsOf) ?? null;
   const ownButton = customizing === undefined;
@@ -208,12 +230,17 @@ export function HomeBoardView({ hostEnabled = [], fallback, customizing, onCusto
             <>
               <p className="mr-auto text-13 text-secondary">
                 {phone
-                  ? "Drag a widget by its handle to reorder it, or pick a height."
-                  : "Drag a widget by its handle, resize it from the corner, or use the arrow keys (Shift to resize)."}
+                  ? "Drag a widget by its handle to reorder it, or set its height."
+                  : "Drag a widget by its handle, resize it from a corner or edge to any size, or use the arrow keys (Shift to resize)."}
               </p>
               <Button variant="outline" size="sm" onClick={() => setSheet(true)}>
                 <SlidersHorizontal /> Widgets
               </Button>
+              <Hint label="Pack every widget up and to the left, closing the gaps">
+                <Button variant="ghost" size="sm" onClick={tidyUp}>
+                  <Sparkles /> Tidy
+                </Button>
+              </Hint>
               <Button variant="ghost" size="sm" onClick={() => setDraft(editable(defaultHome.tiles))}>
                 Reset
               </Button>
@@ -257,10 +284,11 @@ export function HomeBoardView({ hostEnabled = [], fallback, customizing, onCusto
                     propose,
                     onChange: setDraft,
                     tools: (tile) => {
-                      const heights = phone ? heightsFor(tile.widget, HOME_BOUNDS.cols) : [];
+                      const heights = phone ? heightsFor(tile.widget, HOME_BOUNDS) : [];
                       const label = labelOf(tile.widget);
                       return (
                         <>
+                          {/* oxlint-disable-next-line react/forbid-elements -- tile tool in the Standby board's own .sb-gear chrome (shared with the Display) */}
                           <button
                             type="button"
                             className="sb-gear"
@@ -274,6 +302,7 @@ export function HomeBoardView({ hostEnabled = [], fallback, customizing, onCusto
                             {tile.hidden ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
                           </button>
                           {hasSettings(tile) && (
+                            // oxlint-disable-next-line react/forbid-elements -- tile tool in the Standby board's own .sb-gear chrome (shared with the Display)
                             <button
                               type="button"
                               className="sb-gear"
@@ -287,21 +316,16 @@ export function HomeBoardView({ hostEnabled = [], fallback, customizing, onCusto
                             </button>
                           )}
                           {heights.length > 1 && (
-                            <span className="sb-presets" role="group" aria-label={`${label} height`}>
-                              {heights.map((h, index) => (
-                                <button
-                                  key={h}
-                                  type="button"
-                                  aria-pressed={tile.h === h}
-                                  onClick={(event) => {
-                                    event.stopPropagation();
-                                    resize(tile.id, { w: tile.w, h });
-                                  }}
-                                >
-                                  {PRESET[index] ?? h}
-                                </button>
-                              ))}
-                            </span>
+                            <SizePicker
+                              widget={tile.widget}
+                              value={tile}
+                              grid={HOME_BOUNDS}
+                              axes={["h"]}
+                              variant="tile"
+                              label={label}
+                              onChange={(size) => resize(tile.id, size)}
+                              fits={(size) => fits(tile.id, size)}
+                            />
                           )}
                         </>
                       );
@@ -356,6 +380,7 @@ export function HomeBoardView({ hostEnabled = [], fallback, customizing, onCusto
           tiles={draft}
           onToggle={toggle}
           onResize={phone ? undefined : resize}
+          fits={fits}
         />
       )}
     </section>

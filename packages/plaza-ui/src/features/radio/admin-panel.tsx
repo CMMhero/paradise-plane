@@ -10,6 +10,10 @@ import {
 import { ChevronDown, ChevronRight, Power, Trash2 } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 import { Button } from "../../components/ui/button";
+import { Checkbox } from "../../components/ui/checkbox";
+import { Input } from "../../components/ui/input";
+import { Label } from "../../components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../components/ui/select";
 import {
   Dialog,
   DialogContent,
@@ -20,7 +24,6 @@ import {
 } from "../../components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../components/ui/tabs";
 import { clockText } from "../common/time";
-import { fieldClass } from "../common/work-item-select";
 import { apiErrorCopy, AUDIT_COPY, auditTitle } from "./radio-format";
 import {
   useAddBan,
@@ -74,9 +77,9 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
   const id = useId();
   return (
     <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="text-14 font-medium">
+      <Label htmlFor={id} className="block text-14 leading-normal">
         {label} {hint && <span className="font-regular text-secondary">{hint}</span>}
-      </label>
+      </Label>
       {children(id)}
     </div>
   );
@@ -119,46 +122,41 @@ function SettingsForm({ station }: { station: RadioSnapshot["station"] }) {
   return (
     <form onSubmit={save} className="grid gap-3 sm:grid-cols-2">
       <Field label="Room name">
-        {(id) => (
-          <input id={id} value={name} maxLength={40} onChange={(e) => setName(e.target.value)} className={fieldClass} />
-        )}
+        {(id) => <Input id={id} value={name} maxLength={40} onChange={(e) => setName(e.target.value)} />}
       </Field>
       <Field label="Songs per person" hint="waiting at once">
         {(id) => (
-          <input
+          <Input
             id={id}
             type="number"
             min={1}
             max={PLAYLIST_IMPORT_CAP}
             value={pending}
             onChange={(e) => setPending(e.target.value)}
-            className={fieldClass}
           />
         )}
       </Field>
       <Field label="Longest song" hint="minutes">
         {(id) => (
-          <input
+          <Input
             id={id}
             type="number"
             min={MIN_TRACK_SECONDS_LIMIT / 60}
             max={MAX_TRACK_SECONDS_LIMIT / 60}
             value={minutes}
             onChange={(e) => setMinutes(e.target.value)}
-            className={fieldClass}
           />
         )}
       </Field>
       <Field label="Most listeners">
         {(id) => (
-          <input
+          <Input
             id={id}
             type="number"
             min={1}
             max={500}
             value={listeners}
             onChange={(e) => setListeners(e.target.value)}
-            className={fieldClass}
           />
         )}
       </Field>
@@ -186,17 +184,15 @@ function LyricsSwitch() {
   const patch = usePatchSettings();
   const on = settings.data?.lyrics ?? false;
   return (
-    <label className="flex items-center gap-2 text-14">
-      <input
-        type="checkbox"
+    <Label className="text-14 leading-normal font-regular">
+      <Checkbox
         checked={on}
         disabled={!settings.data || patch.isPending}
-        onChange={(event) => patch.mutate({ lyrics: event.target.checked })}
-        className="size-4 accent-accent-primary"
+        onCheckedChange={(value) => patch.mutate({ lyrics: value === true })}
       />
       Show lyrics in every room
       {patch.isError && <span className="text-danger-primary">{apiErrorCopy(patch.error)}</span>}
-    </label>
+    </Label>
   );
 }
 
@@ -273,23 +269,21 @@ function PresetRow({ preset }: { preset: RadioPreset }) {
             {[preset.genre, preset.kind === "live" ? "YouTube live" : "Stream"].filter(Boolean).join(" · ")}
           </span>
         </span>
-        <label className="flex items-center gap-1.5 text-14">
-          <input
-            type="checkbox"
+        <Label className="gap-1.5 text-14 leading-normal font-regular">
+          <Checkbox
             checked={preset.enabled}
             disabled={patch.isPending}
-            onChange={(event) => patch.mutate({ id: preset.id, patch: { enabled: event.target.checked } })}
-            className="size-4 accent-accent-primary"
+            onCheckedChange={(value) => patch.mutate({ id: preset.id, patch: { enabled: value === true } })}
             aria-label={`${preset.name} enabled`}
           />
           On
-        </label>
+        </Label>
       </div>
       <p className="truncate text-12 text-secondary">{preset.url}</p>
       <div className="flex items-center gap-2">
-        <label className="flex items-center gap-1.5 text-12 text-secondary">
+        <Label className="gap-1.5 text-12 leading-normal font-regular text-secondary">
           Order
-          <input
+          <Input
             type="number"
             min={0}
             max={10000}
@@ -297,9 +291,9 @@ function PresetRow({ preset }: { preset: RadioPreset }) {
             onChange={(event) => setSort(event.target.value)}
             onBlur={saveSort}
             aria-label={`${preset.name} sort order`}
-            className={`${fieldClass} w-20`}
+            className="w-20"
           />
-        </label>
+        </Label>
         <div className="ml-auto flex items-center gap-1">
           {asking ? (
             <>
@@ -361,48 +355,16 @@ function PresetsTab() {
     <>
       <form onSubmit={submit} className="grid gap-3 sm:grid-cols-2">
         <Field label="Name">
-          {(id) => (
-            <input
-              id={id}
-              value={name}
-              maxLength={40}
-              onChange={(e) => setName(e.target.value)}
-              className={fieldClass}
-            />
-          )}
+          {(id) => <Input id={id} value={name} maxLength={40} onChange={(e) => setName(e.target.value)} />}
         </Field>
         <Field label="Emoji">
-          {(id) => (
-            <input
-              id={id}
-              value={emoji}
-              maxLength={8}
-              onChange={(e) => setEmoji(e.target.value)}
-              className={fieldClass}
-            />
-          )}
+          {(id) => <Input id={id} value={emoji} maxLength={8} onChange={(e) => setEmoji(e.target.value)} />}
         </Field>
         <Field label="Link" hint="(YouTube live or stream URL)">
-          {(id) => (
-            <input
-              id={id}
-              value={url}
-              maxLength={300}
-              onChange={(e) => setUrl(e.target.value)}
-              className={fieldClass}
-            />
-          )}
+          {(id) => <Input id={id} value={url} maxLength={300} onChange={(e) => setUrl(e.target.value)} />}
         </Field>
         <Field label="Genre">
-          {(id) => (
-            <input
-              id={id}
-              value={genre}
-              maxLength={40}
-              onChange={(e) => setGenre(e.target.value)}
-              className={fieldClass}
-            />
-          )}
+          {(id) => <Input id={id} value={genre} maxLength={40} onChange={(e) => setGenre(e.target.value)} />}
         </Field>
         <div className="flex items-center gap-3 sm:col-span-2">
           <Button type="submit" disabled={!name.trim() || !url.trim() || create.isPending}>
@@ -454,38 +416,27 @@ function BansTab() {
     <>
       <form onSubmit={submit} className="grid gap-3 sm:grid-cols-[8rem_minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
         <div className="flex flex-col gap-1">
-          <label htmlFor={kindId} className="text-14 font-medium">
+          <Label htmlFor={kindId} className="block text-14">
             Ban type
-          </label>
-          <select id={kindId} value={kind} onChange={(e) => setKind(e.target.value as BanKind)} className={fieldClass}>
-            <option value="link">Link</option>
-            <option value="keyword">Keyword</option>
-          </select>
+          </Label>
+          <Select value={kind} onValueChange={(next) => setKind(next as BanKind)}>
+            <SelectTrigger id={kindId}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="link">Link</SelectItem>
+              <SelectItem value="keyword">Keyword</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
         <Field
           label={kind === "link" ? "YouTube or Spotify link" : "Keyword"}
           hint={kind === "keyword" ? "* matches any text" : undefined}
         >
-          {(id) => (
-            <input
-              id={id}
-              value={pattern}
-              maxLength={300}
-              onChange={(e) => setPattern(e.target.value)}
-              className={fieldClass}
-            />
-          )}
+          {(id) => <Input id={id} value={pattern} maxLength={300} onChange={(e) => setPattern(e.target.value)} />}
         </Field>
         <Field label="Reason" hint="optional">
-          {(id) => (
-            <input
-              id={id}
-              value={reason}
-              maxLength={200}
-              onChange={(e) => setReason(e.target.value)}
-              className={fieldClass}
-            />
-          )}
+          {(id) => <Input id={id} value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} />}
         </Field>
         <Button type="submit" disabled={add.isPending || pattern.trim().length < 2}>
           Add ban
@@ -578,16 +529,17 @@ export function AdminPanel({ snapshot }: { snapshot: RadioSnapshot }) {
   return (
     <section aria-labelledby={`${bodyId}-heading`} className="flex flex-col gap-4 rounded-xl bg-layer-1 p-5">
       <h2 id={`${bodyId}-heading`} className="text-16 font-semibold">
-        <button
+        <Button
           type="button"
+          variant="ghost"
           aria-expanded={open}
           aria-controls={bodyId}
           onClick={() => setOpen(!open)}
-          className="flex items-center gap-1.5 rounded-md outline-none focus-visible:ring-3 focus-visible:ring-accent-strong/50"
+          className="h-auto gap-1.5 rounded-md p-0 text-16 font-semibold hover:bg-transparent"
         >
           <Chevron className="size-4" aria-hidden />
           Radio admin
-        </button>
+        </Button>
       </h2>
       <div id={bodyId} hidden={!open}>
         {open && (

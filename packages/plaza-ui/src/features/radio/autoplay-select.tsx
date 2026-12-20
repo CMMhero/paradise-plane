@@ -1,6 +1,7 @@
 import type { RadioPreset, RadioSnapshot } from "@plaza/contracts";
 import { useId } from "react";
-import { fieldClass } from "../common/work-item-select";
+import { Label } from "../../components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, SELECT_NONE } from "../../components/ui/select";
 import { apiErrorCopy } from "./radio-format";
 import { usePresets, useSetAutoplay } from "./use-radio";
 
@@ -23,22 +24,25 @@ export function AutoplaySelect({
 }) {
   // A station that was switched off since it was picked still shows, so the select never lies.
   return (
-    <select
-      id={id}
-      value={value ?? ""}
+    <Select
+      value={value === null ? SELECT_NONE : String(value)}
       disabled={disabled}
-      onChange={(event) => onChange(event.target.value === "" ? null : Number(event.target.value))}
-      className={fieldClass}
+      onValueChange={(next) => onChange(next === SELECT_NONE ? null : Number(next))}
     >
-      <option value="">None</option>
-      {presets.map((preset) => (
-        <option key={preset.id} value={preset.id}>
-          {preset.emoji ? `${preset.emoji} ` : ""}
-          {preset.name}
-          {preset.enabled ? "" : " (off)"}
-        </option>
-      ))}
-    </select>
+      <SelectTrigger id={id}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value={SELECT_NONE}>None</SelectItem>
+        {presets.map((preset) => (
+          <SelectItem key={preset.id} value={String(preset.id)}>
+            {preset.emoji ? `${preset.emoji} ` : ""}
+            {preset.name}
+            {preset.enabled ? "" : " (off)"}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   );
 }
 
@@ -50,9 +54,9 @@ export function AutoplaySetting({ station }: { station: RadioSnapshot["station"]
   const list = (presets.data ?? []).filter((preset) => preset.enabled || preset.id === station.autoplay_preset_id);
   return (
     <div className="flex flex-col gap-1 rounded-xl bg-layer-1 p-4">
-      <label htmlFor={id} className="text-14 font-medium">
+      <Label htmlFor={id} className="block text-14">
         Autoplay station
-      </label>
+      </Label>
       <AutoplaySelect
         id={id}
         value={station.autoplay_preset_id}

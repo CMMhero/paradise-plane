@@ -1,5 +1,6 @@
 import {
   FLANGE_CLASSES,
+  isAway,
   LOBBY_CHANNEL,
   LobbyDirectoryEvent,
   type GameId,
@@ -19,6 +20,7 @@ import { ACHIEVEMENTS_KEY, fetchAchievements, fetchStreak, STREAK_KEY } from "..
 import { fetchXpMe } from "../lib/xp";
 import { fetchPeople } from "../pages/leaderboard/api";
 import { usePlazaLocation } from "../plaza-context";
+import { Hint } from "../components/ui/tooltip";
 import { pad2 } from "./lib";
 
 /** Widgets that read the person's own Plaza APIs. */
@@ -75,11 +77,13 @@ function Focus({ w }: Props) {
       </div>
       <div className="sb-row">
         {!timer && (
+          // oxlint-disable-next-line react/forbid-elements -- Display tile: bespoke full-screen markup
           <button type="button" className="sb-btn" disabled={busy} onClick={() => start.mutate(null)}>
             Start
           </button>
         )}
         {timer && (
+          // oxlint-disable-next-line react/forbid-elements -- Display tile: bespoke full-screen markup
           <button
             type="button"
             className="sb-btn"
@@ -90,6 +94,7 @@ function Focus({ w }: Props) {
           </button>
         )}
         {timer && (
+          // oxlint-disable-next-line react/forbid-elements -- Display tile: bespoke full-screen markup
           <button type="button" className="sb-btn" disabled={busy} onClick={() => action.mutate("finish")}>
             Stop
           </button>
@@ -112,7 +117,9 @@ function Streak({ w, h }: Props) {
       {w >= 2 && (
         <ol className="sb-dots" aria-label="This week">
           {week.map((day) => (
-            <li key={day.date} data-status={day.status} title={`${day.date}: ${day.status}`} />
+            <Hint key={day.date} label={`${day.date}: ${day.status}`}>
+              <li data-status={day.status} />
+            </Hint>
           ))}
         </ol>
       )}
@@ -174,11 +181,13 @@ function Leaderboard({ w, h }: Props) {
         ) : (
           <ol className="sb-podium">
             {top.map((person) => (
-              <li key={person.sub} data-me={person.is_me} title={person.name}>
-                <b>{person.rank}</b>
-                <span>{person.name.split(" ")[0]}</span>
-                <em>{person.xp}</em>
-              </li>
+              <Hint key={person.sub} label={person.name}>
+                <li data-me={person.is_me}>
+                  <b>{person.rank}</b>
+                  <span>{person.name.split(" ")[0]}</span>
+                  <em>{person.xp}</em>
+                </li>
+              </Hint>
             ))}
           </ol>
         )}
@@ -219,10 +228,12 @@ function Badges() {
       ) : (
         <ul className="sb-badges">
           {badges.data.pinned.map((badge) => (
-            <li key={badge.code} title={badge.name}>
-              <span aria-hidden>{badge.emoji}</span>
-              <small>{badge.name}</small>
-            </li>
+            <Hint key={badge.code} label={badge.name}>
+              <li>
+                <span aria-hidden>{badge.emoji}</span>
+                <small>{badge.name}</small>
+              </li>
+            </Hint>
           ))}
         </ul>
       )}
@@ -302,9 +313,9 @@ function Lobby({ w }: Props) {
       {w >= 2 && online.length > 0 && (
         <ul className="sb-faces" aria-label="Online now">
           {online.slice(0, 8).map((person) => (
-            <li key={person.sub} title={person.name} data-idle={person.idle}>
-              {person.initials}
-            </li>
+            <Hint key={person.sub} label={person.name}>
+              <li data-idle={isAway(person)}>{person.initials}</li>
+            </Hint>
           ))}
         </ul>
       )}

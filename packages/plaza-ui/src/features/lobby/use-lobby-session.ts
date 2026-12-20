@@ -8,6 +8,7 @@ import {
   type SessionEvent,
   type SessionView,
 } from "./lobby-session";
+import { createActivityTracker } from "./presence-activity";
 
 let session: LobbySession | null = null;
 
@@ -18,6 +19,7 @@ export function lobbySession(): LobbySession {
     fetchMe: fetchLobbyMe,
     putAvatar: saveAvatar,
     putSettings: saveLobbySettings,
+    activity: createActivityTracker(),
   });
   return session;
 }

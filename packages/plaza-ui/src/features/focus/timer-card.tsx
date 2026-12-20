@@ -8,6 +8,7 @@ import { useStartFocus, useTimerAction } from "./use-focus";
 import { focusErrorText, type TimerAction } from "./focus-api";
 import { ApiError } from "../common/http";
 import { FocusRing } from "./focus-ring";
+import { cycleOf } from "./cycle";
 
 const messageFor = (error: unknown) => focusErrorText(error instanceof ApiError ? error.code : null);
 
@@ -38,6 +39,7 @@ export function TimerCard({
   };
 
   const focusing = timer?.phase === "focus";
+  const cycle = cycleOf(me);
   const onBreak = timer?.phase === "break";
 
   return (
@@ -63,7 +65,8 @@ export function TimerCard({
           )}
         </p>
       )}
-      {onBreak && <p className="text-center text-13 text-secondary">Break</p>}
+      {onBreak && <p className="text-center text-13 text-secondary">{cycle.phase}</p>}
+      {!onBreak && cycle.round && <p className="text-center text-12 text-secondary">{cycle.round}</p>}
 
       {!focusing && (
         <WorkItemSelect

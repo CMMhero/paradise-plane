@@ -1,11 +1,4 @@
-import {
-  HANDLE_PROBLEM_TEXT,
-  OwnProfile,
-  ProfileAudit,
-  ProfileView,
-  type HandleProblem,
-  type ProfileSettings,
-} from "@plaza/contracts";
+import { OwnProfile, ProfileAudit, ProfileView, type ProfileSettings } from "@plaza/contracts";
 import { z } from "zod";
 import { readAppearance } from "../../lib/appearance";
 import { apiJson } from "../common/http";
@@ -23,8 +16,6 @@ export const fetchOwnProfile = () => apiJson(OwnProfile, "/profiles/me");
  */
 export const saveProfile = (settings: ProfileSettings) =>
   apiJson(OwnProfile, "/profiles/me", { method: "PUT", body: { ...settings, appearance: readAppearance() } });
-export const saveHandle = (handle: string) =>
-  apiJson(OwnProfile, "/profiles/me/handle", { method: "PUT", body: { handle } });
 export const publishProfile = () =>
   apiJson(OwnProfile, "/profiles/me/publish", { method: "POST", body: { appearance: readAppearance() } });
 export const unpublishProfile = () => apiJson(OwnProfile, "/profiles/me/unpublish", { method: "POST" });
@@ -37,16 +28,10 @@ export const releaseProfile = (sub: string) =>
 export const fetchProfileAudit = () => apiJson(ProfileAudit, "/profiles/audit");
 
 /** What to tell the person for an error code from the profile routes. */
-export function profileErrorText(code: string | null, problem?: HandleProblem): string {
+export function profileErrorText(code: string | null): string {
   switch (code) {
-    case "handle_invalid":
-      return problem ? HANDLE_PROBLEM_TEXT[problem] : "That handle is not allowed.";
-    case "handle_taken":
-      return "Someone already has that handle, or gave it up less than 30 days ago.";
-    case "handle_too_soon":
-      return "You can change your handle once a week.";
-    case "needs_handle":
-      return "Pick a handle first.";
+    case "needs_slug":
+      return "Your page address is still being set up. Try again in a minute.";
     case "held":
       return "An admin unpublished your page. An admin has to allow publishing again.";
     case "read_only":

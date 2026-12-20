@@ -1,7 +1,11 @@
 import { initialsOf, type RadioPerson } from "@plaza/contracts";
 import { Avatar, AvatarFallback, AvatarImage } from "../../components/ui/avatar";
+import { Hint } from "../../components/ui/tooltip";
 
-/** Who is tuned in right now. */
+const byYouThenName = (listeners: readonly RadioPerson[], you: string | null) =>
+  [...listeners].sort((a, b) => Number(b.sub === you) - Number(a.sub === you) || a.name.localeCompare(b.name));
+
+/** Who is tuned in right now, you first, live from the station's snapshots. */
 export function ListenersList({ listeners, you }: { listeners: RadioPerson[]; you: string }) {
   return (
     <section aria-labelledby="listeners-heading" className="flex flex-col gap-3 rounded-xl bg-layer-1 p-5">
@@ -16,7 +20,7 @@ export function ListenersList({ listeners, you }: { listeners: RadioPerson[]; yo
           aria-labelledby="listeners-heading"
           className="flex max-h-72 flex-col gap-2 overflow-y-auto rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-accent-strong/50"
         >
-          {listeners.map((person) => (
+          {byYouThenName(listeners, you).map((person) => (
             <li key={person.sub} className="flex items-center gap-3">
               <Avatar size="sm">
                 {person.avatar_url && <AvatarImage src={person.avatar_url} alt="" />}
@@ -31,5 +35,45 @@ export function ListenersList({ listeners, you }: { listeners: RadioPerson[]; yo
         </ul>
       )}
     </section>
+  );
+}
+
+/**
+ * Who is tuned in, as a row of faces with the names in a tooltip and for screen readers: you
+ * first, then the others by name. Used where space is short (the header's mini player, the room
+ * list). `total` is the full count when `listeners` is only a few of them.
+ */
+export function ListenerFaces({
+  listeners,
+  you,
+  total = listeners.length,
+  max = 6,
+  label = "Listening",
+}: {
+  listeners: RadioPerson[];
+  you: string | null;
+  total?: number;
+  max?: number;
+  label?: string;
+}) {
+  if (total === 0) return null;
+  const shown = byYouThenName(listeners, you).slice(0, max);
+  const more = total - shown.length;
+  const nameOf = (person: RadioPerson) => (person.sub === you ? `${person.name} (you)` : person.name);
+  return (
+    <ul className="flex items-center -space-x-1.5" aria-label={`${label}: ${total}`}>
+      {shown.map((person) => (
+        <Hint key={person.sub} label={nameOf(person)}>
+          <li className="rounded-full ring-2 ring-surface-1">
+            <Avatar size="sm">
+              {person.avatar_url && <AvatarImage src={person.avatar_url} alt="" />}
+              <AvatarFallback>{initialsOf(person.name)}</AvatarFallback>
+            </Avatar>
+            <span className="sr-only">{nameOf(person)}</span>
+          </li>
+        </Hint>
+      ))}
+      {more > 0 && <li className="pl-2.5 text-12 text-secondary tabular-nums">+{more}</li>}
+    </ul>
   );
 }

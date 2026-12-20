@@ -122,13 +122,14 @@ export function FittingFitPage() {
             <ul className="flex flex-wrap gap-1.5">
               {waiting.map((item) => (
                 <li key={item.id}>
-                  <button
+                  <Button
                     type="button"
+                    variant="ghost"
                     aria-pressed={selected === item.id}
                     aria-disabled={move.isPending || undefined}
                     onClick={() => !move.isPending && setSelected(selected === item.id ? null : item.id)}
                     className={cn(
-                      "min-h-10 rounded-lg px-3 py-2 text-13 font-medium outline-none select-none focus-visible:ring-3 focus-visible:ring-accent-strong",
+                      "h-auto min-h-10 rounded-lg px-3 py-2 text-13 font-medium whitespace-normal outline-none select-none focus-visible:ring-3 focus-visible:ring-accent-strong",
                       selected === item.id
                         ? "bg-inverse text-inverse"
                         : "bg-layer-2 text-primary hover:bg-layer-2-hover",
@@ -136,7 +137,7 @@ export function FittingFitPage() {
                     )}
                   >
                     {item.label}
-                  </button>
+                  </Button>
                 </li>
               ))}
             </ul>
@@ -153,13 +154,14 @@ export function FittingFitPage() {
             const active = selected !== null && !blocked && !over;
             return (
               <li key={bin.key} className="min-w-0">
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
                   onClick={() => place(bin.key)}
                   aria-disabled={!active || move.isPending || undefined}
                   aria-label={`${bin.label}, ${inBin.length} placed${blocked ? ", already tried for this part" : ""}`}
                   className={cn(
-                    "flex min-h-24 w-full flex-col items-start gap-1.5 rounded-xl border-2 p-3 text-left outline-none focus-visible:ring-3 focus-visible:ring-accent-strong",
+                    "flex h-auto min-h-24 w-full flex-col items-start justify-start gap-1.5 rounded-xl border-2 p-3 text-left font-regular whitespace-normal outline-none focus-visible:ring-3 focus-visible:ring-accent-strong",
                     active ? "border-accent-strong bg-accent-subtle hover:bg-layer-2" : "border-subtle bg-layer-1",
                     blocked && "opacity-50",
                     flashBin === bin.key && "pz-flash-ok",
@@ -179,7 +181,7 @@ export function FittingFitPage() {
                       </span>
                     ))}
                   </span>
-                </button>
+                </Button>
               </li>
             );
           })}

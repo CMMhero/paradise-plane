@@ -104,6 +104,7 @@ export function SambungPipaGrid(props: GridProps) {
             const cell = row * size + col;
             return (
               <div key={cell} role="gridcell" className="flex min-h-10 min-w-10">
+                {/* oxlint-disable-next-line react/forbid-elements -- game board cell: a drawn pipe tile in a roving-tabindex grid, not a UI button */}
                 <button
                   ref={(node) => {
                     buttons.current[cell] = node;

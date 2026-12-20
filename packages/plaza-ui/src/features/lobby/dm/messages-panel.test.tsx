@@ -42,6 +42,7 @@ const online = [
     seated: false,
     focus: null,
     idle: false,
+    away: false,
   },
   {
     sub: "d",
@@ -54,6 +55,7 @@ const online = [
     seated: true,
     focus: null,
     idle: false,
+    away: false,
   },
 ];
 

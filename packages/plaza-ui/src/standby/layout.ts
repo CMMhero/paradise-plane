@@ -1,22 +1,25 @@
 import {
+  allowedSizes,
+  clampSize,
   compact,
   freeSlot,
   HOME_GRID,
   nearestSize,
   overlaps,
   pack,
+  packDense,
   place,
   placeBest,
   readingOrder,
   reflow,
   sizeOf,
   stepSize,
+  tidy,
   usedRows,
   WIDGETS,
   type Direction,
   type GridBounds,
   type LayoutTile,
-  type WidgetDef,
   type WidgetKey,
 } from "@plaza/contracts";
 
@@ -41,10 +44,9 @@ const STEP: Record<Direction, { dx: number; dy: number }> = {
   down: { dx: 0, dy: 1 },
 };
 
-/** The widget's allowed sizes that fit `cols`. */
-export function sizesFor(widget: WidgetKey, cols: number) {
-  const def: WidgetDef = WIDGETS[widget];
-  return def.sizes.map(sizeOf).filter((size) => size.w <= cols);
+/** Every size the widget allows that fits the grid (a display caps the height too), smallest first. */
+export function sizesFor(widget: WidgetKey, bounds: Pick<GridBounds, "cols" | "rows">) {
+  return allowedSizes(widget, bounds);
 }
 
 /** A new tile id that no tile on the board has. */
@@ -63,10 +65,11 @@ export function addWidget(
   bounds: GridBounds,
   at?: { x: number; y: number },
 ): LayoutTile[] | null {
-  const sizes = sizesFor(widget, bounds.cols);
+  const sizes = sizesFor(widget, bounds);
   if (sizes.length === 0) return null;
-  const preferred = sizeOf(WIDGETS[widget].defaultSize as never);
-  const candidates = [nearestSize(sizes, preferred), ...[...sizes].sort((a, b) => a.w * a.h - b.w * b.h)];
+  const preferred = clampSize(widget, sizeOf(WIDGETS[widget].defaultSize), bounds);
+  // The default size first, then every smaller one that fits, smallest first.
+  const candidates = [preferred, ...sizes];
   const fitsAt = (spot: { x: number; y: number }, size: { w: number; h: number }) =>
     spot.x + size.w <= bounds.cols &&
     spot.y + size.h <= bounds.rows &&
@@ -81,17 +84,38 @@ export function addWidget(
   return null;
 }
 
+/** What is left after taking tiles off: with gravity the rest pack densely into the holes. */
+const closeGaps = (kept: LayoutTile[], bounds: GridBounds) => (bounds.gravity ? packDense(kept, bounds.cols) : kept);
+
 /** Every tile of a widget taken off the board. */
 export function removeWidget(tiles: readonly LayoutTile[], widget: WidgetKey, bounds: GridBounds): LayoutTile[] {
-  const kept = tiles.filter((t) => t.widget !== widget);
-  return bounds.gravity ? compact(kept) : kept;
+  return closeGaps(
+    tiles.filter((t) => t.widget !== widget),
+    bounds,
+  );
+}
+
+/**
+ * "Tidy": every tile packed with no gaps, sizes kept (`tidy`). Null when the board is already tidy
+ * or can't be packed into its rows, so the caller can say which.
+ */
+export function tidyBoard(tiles: readonly LayoutTile[], bounds: GridBounds): LayoutTile[] | null {
+  const next = tidy(tiles, bounds);
+  if (!next) return null;
+  const same = next.every((t) => {
+    const was = tiles.find((o) => o.id === t.id);
+    return was && was.x === t.x && was.y === t.y && was.w === t.w;
+  });
+  return same ? null : next;
 }
 
 /** Apply one edit on a free grid (a desktop Home, a display). Null when the grid can't take it. */
 export function applyOp(tiles: readonly LayoutTile[], op: BoardOp, bounds: GridBounds): LayoutTile[] | null {
   if (op.kind === "remove") {
-    const kept = tiles.filter((t) => t.id !== op.id);
-    return bounds.gravity ? compact(kept) : kept;
+    return closeGaps(
+      tiles.filter((t) => t.id !== op.id),
+      bounds,
+    );
   }
   const tile = tiles.find((t) => t.id === op.id);
   if (!tile) return null;
@@ -120,19 +144,16 @@ export function applyOp(tiles: readonly LayoutTile[], op: BoardOp, bounds: GridB
       return placeBest(tiles, op.id, { ...tile, x: tile.x + dx, y: tile.y + dy }, bounds);
     }
     case "resize": {
-      // A drag halfway between two sizes goes to the one in the direction it was dragged.
-      const want = { w: op.w, h: op.h };
-      const away = (size: { w: number; h: number }) => Math.abs(size.w - tile.w) + Math.abs(size.h - tile.h);
-      const size = sizesFor(tile.widget, bounds.cols).reduce((best, next) => {
-        const a = Math.abs(next.w - want.w) + Math.abs(next.h - want.h);
-        const b = Math.abs(best.w - want.w) + Math.abs(best.h - want.h);
-        return a < b || (a === b && away(next) > away(best)) ? next : best;
-      });
+      // Any size in the widget's range, in whole cells. A tile that would run off the right or the
+      // bottom edge slides back in, so "wider" works on the last column too.
+      const size = clampSize(tile.widget, { w: op.w, h: op.h }, bounds);
       if (size.w === tile.w && size.h === tile.h) return null;
-      return placeBest(tiles, op.id, { ...tile, ...size }, bounds);
+      const x = Math.min(tile.x, bounds.cols - size.w);
+      const y = Math.min(tile.y, bounds.rows - size.h);
+      return placeBest(tiles, op.id, { x, y, ...size }, bounds);
     }
     case "step": {
-      const size = stepSize(sizesFor(tile.widget, bounds.cols), tile, op.direction);
+      const size = stepSize(sizesFor(tile.widget, bounds), tile, op.direction);
       return size ? placeBest(tiles, op.id, { ...tile, ...size }, bounds) : null;
     }
   }
@@ -198,7 +219,7 @@ export function applyPhoneOp(
     case "step": {
       const want =
         op.kind === "resize" ? op.h : tile.h + (op.direction === "down" ? 1 : op.direction === "up" ? -1 : 0);
-      const sizes = sizesFor(tile.widget, bounds.cols).filter((s) => s.h === want);
+      const sizes = sizesFor(tile.widget, bounds).filter((s) => s.h === want);
       if (sizes.length === 0) return null;
       const size = nearestSize(sizes, tile);
       return placeBest(tiles, op.id, { ...tile, ...size }, bounds);
@@ -206,7 +227,7 @@ export function applyPhoneOp(
   }
 }
 
-/** Heights a tile can take on a phone, for the S/M/L buttons. */
-export function heightsFor(widget: WidgetKey, cols: number): number[] {
-  return [...new Set(sizesFor(widget, cols).map((s) => s.h))].sort((a, b) => a - b);
+/** Heights a tile can take on a phone, for its height stepper. */
+export function heightsFor(widget: WidgetKey, bounds: Pick<GridBounds, "cols" | "rows">): number[] {
+  return [...new Set(sizesFor(widget, bounds).map((s) => s.h))].sort((a, b) => a - b);
 }

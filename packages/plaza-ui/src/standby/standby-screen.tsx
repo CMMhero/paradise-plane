@@ -31,7 +31,16 @@ import {
   useReducedMotion,
   useWakeLock,
 } from "./hooks";
-import { asOfText, burnInOffset, isControlTarget, isNight, isTypingTarget, modeReducer, type EnterReason } from "./lib";
+import {
+  asOfText,
+  burnInOffset,
+  isControlTarget,
+  isNight,
+  isTypingTarget,
+  modeReducer,
+  type EnterReason,
+  type ModeState,
+} from "./lib";
 import { StandbyShell } from "./standby-shell";
 import "./standby.css";
 import { usePlazaLocation } from "../plaza-context";
@@ -157,6 +166,7 @@ function PairingView({ onPaired }: { onPaired: (credentials: DeviceCredentials) 
           {failed && (
             <p style={{ color: "var(--s-amber)" }}>
               Can't reach Plaza. Check the Wi-Fi.{" "}
+              {/* oxlint-disable-next-line react/forbid-elements -- Display tile: bespoke full-screen markup */}
               <button type="button" className="underline" onClick={() => setFailed(false)}>
                 Try again
               </button>
@@ -199,11 +209,11 @@ function Display({ source, from, start, onSignedOut }: DisplayProps) {
   const battery = useBattery();
   const reduceMotion = useReducedMotion();
   const fullscreen = useFullscreen();
-  const [state, dispatch] = useReducer(modeReducer, {
-    mode: start ? { kind: "active", reason: start } : { kind: "watching" },
+  const [state, dispatch] = useReducer(modeReducer, start, (reason): ModeState => ({
+    mode: reason ? { kind: "active", reason } : { kind: "watching" },
     charging: null,
     lastInput: Date.now(),
-  });
+  }));
   const [editing, setEditing] = useState(false);
   const [toolbar, setToolbar] = useState(false);
   const pressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -374,10 +384,12 @@ function Display({ source, from, start, onSignedOut }: DisplayProps) {
       {offline && <span className="offline">Offline · as of {asOfText(data.generated_at, now)}</span>}
       {battery?.charging && <span className="charging">⚡ {Math.round(battery.level * 100)}%</span>}
       {fullscreen.supported && (
+        // oxlint-disable-next-line react/forbid-elements -- Display tile: bespoke full-screen markup
         <button type="button" className="sb-exit" onClick={fullscreen.toggle}>
           {fullscreen.active ? "Leave full screen" : "Full screen"}
         </button>
       )}
+      {/* oxlint-disable-next-line react/forbid-elements -- Display tile: bespoke full-screen markup */}
       <button type="button" className="sb-exit" onClick={exit}>
         Exit{from ? "" : " · Esc"}
       </button>

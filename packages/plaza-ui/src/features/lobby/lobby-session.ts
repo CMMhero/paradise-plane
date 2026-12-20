@@ -7,12 +7,15 @@ import {
   roomById,
   roomChannel,
   type LobbyAvatar,
+  type LobbyFloorId,
   type LobbyMe,
   type LobbyPerson,
   type LobbySettings,
+  type UseRefusal,
 } from "@plaza/contracts";
 import type { ChannelMessage, RealtimeClient, RealtimeStatus } from "../../lib/realtime";
 import { outbox, predict, seal, unsend, waitingMs, type Intent } from "./motion";
+import type { ActivitySource } from "./presence-activity";
 import {
   applyEvent,
   createLobbyState,
@@ -26,7 +29,9 @@ import {
  * The lobby for the whole tab, outside React. The lobby page and the presence button in Space's
  * header both read it, so there is one room subscription per tab and chat keeps arriving while
  * the person is on another page. It is connected while the page holds it, or while the presence
- * button holds it and the person keeps "stay in the lobby while I'm online" on.
+ * button (or any Plaza root in Space, see `LobbyAutoPresence`) holds it and the person keeps
+ * "stay in the lobby while I'm online" on, which is the default. While connected it tells the
+ * room whether the person is at the tab (`activity`), so others see them online or away.
  */
 
 export const CHAT_KEEP = 50;
@@ -80,7 +85,9 @@ export type SessionView = {
 export type SessionEvent =
   | { kind: "seat_taken" }
   | { kind: "interaction"; interaction: Interaction }
-  | { kind: "door_refused"; room: LobbyRoomId; reason: "full" | "far" | "timeout" };
+  | { kind: "door_refused"; room: LobbyRoomId; reason: "full" | "far" | "timeout" }
+  /** The server said no to using an object (see lobby-objects.ts). */
+  | { kind: "use_refused"; object: string; reason: UseRefusal };
 
 export type Holder = "page" | "presence";
 
@@ -102,6 +109,8 @@ export type SessionDeps = {
   cancel?: (handle: unknown) => void;
   hidden?: () => boolean;
   storage?: Pick<Storage, "getItem" | "setItem"> | null;
+  /** Whether the person is at the tab; reported to the room while connected. None: never reported. */
+  activity?: ActivitySource | null;
 };
 
 /**
@@ -172,6 +181,7 @@ export function createLobbySession(deps: SessionDeps) {
   let offRoom: (() => void) | null = null;
   let offDirectory: (() => void) | null = null;
   let offStatus: (() => void) | null = null;
+  let offActivity: (() => void) | null = null;
   let kickTimer: unknown = null;
   let noticeTimer: unknown = null;
 
@@ -235,6 +245,8 @@ export function createLobbySession(deps: SessionDeps) {
           travelling = false;
           // Inputs walked offline or never confirmed go again, so you carry on from where you are.
           sendInputs(true);
+          // Every join (a reconnect, a new room) says whether you are at the tab.
+          if (deps.activity) sendPresence(deps.activity.away());
           changed(true);
         }
         if (change === "roster" || change === "muted") return changed();
@@ -246,6 +258,7 @@ export function createLobbySession(deps: SessionDeps) {
         }
         if ("seatTaken" in change) return emit({ kind: "seat_taken" });
         if ("interaction" in change) return emit({ kind: "interaction", interaction: change.interaction });
+        if ("useRefused" in change) return emit({ kind: "use_refused", ...change.useRefused });
         return;
       }
       case "subscribed":
@@ -285,6 +298,11 @@ export function createLobbySession(deps: SessionDeps) {
     if (!hold || phase !== "in") return;
     const inputs = outbox(self, at);
     if (inputs.length > 0 && !hold.client.publish(roomChannel(room), { kind: "input", inputs })) unsend(self, inputs);
+  }
+
+  function sendPresence(away: boolean) {
+    if (!hold || phase !== "in") return;
+    hold.client.publish(roomChannel(room), { kind: "presence", away });
   }
 
   function updateLink() {
@@ -371,6 +389,7 @@ export function createLobbySession(deps: SessionDeps) {
       changed();
     });
     offDirectory = hold.client.subscribe(LOBBY_CHANNEL, onDirectoryMessage);
+    offActivity = deps.activity?.subscribe(({ away }) => sendPresence(away)) ?? null;
     subscribeRoom();
     changed(true);
   }
@@ -379,7 +398,8 @@ export function createLobbySession(deps: SessionDeps) {
     offRoom?.();
     offDirectory?.();
     offStatus?.();
-    offRoom = offDirectory = offStatus = null;
+    offActivity?.();
+    offRoom = offDirectory = offStatus = offActivity = null;
     hold?.release();
     hold = null;
     state.current = createLobbyState(roomById(room));
@@ -441,6 +461,31 @@ export function createLobbySession(deps: SessionDeps) {
         reconcile();
       });
     return loadingMe;
+  }
+
+  /**
+   * Asks the server to let you through a door or into the lift (`id` names it in the answer).
+   * The room fades out until the answer: open switches rooms, shut fades back with a toast.
+   */
+  function travel(
+    id: string,
+    request: { kind: "door"; door: string } | { kind: "lift"; object: string; floor: LobbyFloorId },
+  ) {
+    if (doorAsk || travelling || phase !== "in") return;
+    sendInputs(true);
+    if (!hold?.client.publish(roomChannel(room), request)) return;
+    travelling = true;
+    changed(true);
+    doorAsk = {
+      door: id,
+      timer: schedule(() => {
+        if (!doorAsk || doorAsk.door !== id) return;
+        doorAsk = null;
+        travelling = false;
+        changed(true);
+        emit({ kind: "door_refused", room, reason: "timeout" });
+      }, DOOR_TIMEOUT_MS),
+    };
   }
 
   if (typeof document !== "undefined")
@@ -506,21 +551,17 @@ export function createLobbySession(deps: SessionDeps) {
     },
     /** Go through a door of this room: asks the server, which answers with the room behind it. */
     enterDoor(door: string) {
-      if (doorAsk || travelling || phase !== "in") return;
+      travel(door, { kind: "door", door });
+    },
+    /** Ride this room's lift `object` to `floor`: answered like a door, with the floor's landing room. */
+    rideLift(object: string, floor: LobbyFloorId) {
+      travel(object, { kind: "lift", object, floor });
+    },
+    /** Use an object of this room (a coffee machine). Your walk so far goes first, so the server judges where you stand. */
+    useObject(object: string) {
+      if (travelling || phase !== "in") return false;
       sendInputs(true);
-      if (!hold?.client.publish(roomChannel(room), { kind: "door", door })) return;
-      travelling = true;
-      changed(true);
-      doorAsk = {
-        door,
-        timer: schedule(() => {
-          if (!doorAsk || doorAsk.door !== door) return;
-          doorAsk = null;
-          travelling = false;
-          changed(true);
-          emit({ kind: "door_refused", room, reason: "timeout" });
-        }, DOOR_TIMEOUT_MS),
-      };
+      return hold?.client.publish(roomChannel(room), { kind: "use", object }) ?? false;
     },
     pickRoom(next: LobbyRoomId) {
       roomChosen = true;

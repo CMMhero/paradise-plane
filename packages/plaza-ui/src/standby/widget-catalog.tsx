@@ -33,6 +33,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
+import { Input } from "../components/ui/input";
+import { Label } from "../components/ui/label";
 import { useFeatures } from "../hooks/use-features";
 import { useHostWidgets } from "../host-widgets";
 
@@ -128,17 +130,17 @@ export function CatalogList({
     .filter((group) => group.items.length > 0);
   return (
     <div className="flex flex-col gap-3 px-4 pb-4">
-      <label className="flex items-center gap-2 rounded-md bg-layer-2 px-2">
+      <Label className="gap-2 rounded-md bg-layer-2 px-2">
         <Search className="size-4 shrink-0 text-tertiary" aria-hidden />
-        <input
+        <Input
           type="search"
-          className="h-9 w-full bg-transparent text-14 outline-none"
+          className="h-9 border-0 bg-transparent px-0 shadow-none focus-visible:ring-0"
           placeholder="Search widgets"
           aria-label="Search widgets"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />
-      </label>
+      </Label>
       {shown.length === 0 && <p className="text-14 text-secondary">No widget matches.</p>}
       {shown.map((group) => (
         <section key={group.title} aria-label={group.title} className="flex flex-col gap-2">

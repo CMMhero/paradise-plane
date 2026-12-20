@@ -2,7 +2,10 @@ import type { LobbyEmote } from "@plaza/contracts";
 import { Pencil, Search } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "../../components/ui/button";
-import { cn } from "../../lib/utils";
+import { Input } from "../../components/ui/input";
+import { Label } from "../../components/ui/label";
+import { Tabs, TabsList, TabsTrigger } from "../../components/ui/tabs";
+import { Hint } from "../../components/ui/tooltip";
 import { EMOTE_GROUPS, emoteInfo, searchEmotes, setFavourite, type EmoteGroup } from "./emotes";
 
 type Tab = "favourites" | EmoteGroup;
@@ -60,36 +63,32 @@ export function EmotePicker({ favourites, disabled, keyboard, onPlay, onFavourit
       }}
     >
       {keyboard && (
-        <label className="flex h-10 items-center gap-2 rounded-lg bg-layer-1 px-3">
+        <Label className="h-10 rounded-lg bg-layer-1 px-3 font-regular">
           <Search className="size-4 text-tertiary" aria-hidden />
           <span className="sr-only">Search emotes</span>
-          <input
+          <Input
             ref={search}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search emotes"
-            className="h-full min-w-0 flex-1 bg-transparent text-14 outline-none"
+            className="h-full flex-1 rounded-none border-0 bg-transparent px-0 text-14 focus-visible:ring-0 sm:h-full"
           />
-        </label>
+        </Label>
       )}
       {!query.trim() && (
-        <div role="tablist" aria-label="Emote groups" className="flex gap-1 overflow-x-auto">
-          {(["favourites", ...EMOTE_GROUPS.map((group) => group.id)] as Tab[]).map((id) => (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              aria-selected={tab === id}
-              onClick={() => setTab(id)}
-              className={cn(
-                "h-9 shrink-0 rounded-full px-3 text-12 font-medium focus-visible:ring-3 focus-visible:ring-accent-strong/50 focus-visible:outline-none",
-                tab === id ? "bg-accent-primary text-on-color" : "bg-layer-1 text-secondary hover:bg-layer-2",
-              )}
-            >
-              {id === "favourites" ? "★ Keys" : EMOTE_GROUPS.find((group) => group.id === id)!.label}
-            </button>
-          ))}
-        </div>
+        <Tabs value={tab} onValueChange={(next) => setTab(next as Tab)} className="gap-0">
+          <TabsList aria-label="Emote groups" className="w-full gap-1 rounded-none bg-transparent p-0">
+            {(["favourites", ...EMOTE_GROUPS.map((group) => group.id)] as Tab[]).map((id) => (
+              <TabsTrigger
+                key={id}
+                value={id}
+                className="h-9 flex-none rounded-full bg-layer-1 px-3 text-12 hover:bg-layer-2 hover:text-secondary data-[state=active]:bg-accent-primary data-[state=active]:text-on-color data-[state=active]:shadow-none data-[state=active]:hover:bg-accent-primary data-[state=active]:hover:text-on-color"
+              >
+                {id === "favourites" ? "★ Keys" : EMOTE_GROUPS.find((group) => group.id === id)!.label}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
       )}
       {editing !== null && (
         <p className="px-1 text-12 text-secondary" role="status">
@@ -101,23 +100,24 @@ export function EmotePicker({ favourites, disabled, keyboard, onPlay, onFavourit
           const slot = favourites.indexOf(emote.id);
           return (
             <li key={emote.id}>
-              <Button
-                variant={tab === "favourites" && editing === index ? "secondary" : "ghost"}
-                className="relative h-12 w-full flex-col gap-0 rounded-xl p-0 text-24"
-                disabled={disabled && editing === null}
-                aria-label={slot >= 0 && keyboard ? `${emote.label} (${slot + 1})` : emote.label}
-                title={slot >= 0 && keyboard ? `${emote.label} (${slot + 1})` : emote.label}
-                onClick={() =>
-                  tab === "favourites" && editing !== null && !query.trim() ? setEditing(index) : pick(emote.id)
-                }
-              >
-                <span aria-hidden>{emote.glyph}</span>
-                {keyboard && slot >= 0 && (
-                  <span aria-hidden className="absolute top-0.5 right-1 text-[10px] leading-none text-tertiary">
-                    {slot + 1}
-                  </span>
-                )}
-              </Button>
+              <Hint label={slot >= 0 && keyboard ? `${emote.label} (${slot + 1})` : emote.label}>
+                <Button
+                  variant={tab === "favourites" && editing === index ? "secondary" : "ghost"}
+                  className="relative h-12 w-full flex-col gap-0 rounded-xl p-0 text-24"
+                  disabled={disabled && editing === null}
+                  aria-label={slot >= 0 && keyboard ? `${emote.label} (${slot + 1})` : emote.label}
+                  onClick={() =>
+                    tab === "favourites" && editing !== null && !query.trim() ? setEditing(index) : pick(emote.id)
+                  }
+                >
+                  <span aria-hidden>{emote.glyph}</span>
+                  {keyboard && slot >= 0 && (
+                    <span aria-hidden className="absolute top-0.5 right-1 text-[10px] leading-none text-tertiary">
+                      {slot + 1}
+                    </span>
+                  )}
+                </Button>
+              </Hint>
             </li>
           );
         })}

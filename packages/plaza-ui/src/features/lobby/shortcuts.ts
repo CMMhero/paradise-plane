@@ -1,6 +1,8 @@
 /**
  * Every keyboard shortcut of the lobby, in one table. The key handler, the hint badges on the
- * HUD buttons, their tooltips and the cheat sheet all read it, so a key is defined once.
+ * HUD buttons, their tooltips and the cheat sheet (opened with `?`; it has no button) all read it,
+ * so a key is defined once. T, M and P open the one chat panel on its Chat, Messages or People
+ * tab; R opens the room picker behind the room chip.
  *
  * Walking uses W A S D and the arrow keys, and the number keys play your favourite emotes, so no
  * shortcut takes those (Apps is Shift+A because A walks left). Shortcuts never fire while you
@@ -10,6 +12,7 @@
 export type ShortcutId =
   | "chat"
   | "interact"
+  | "rest"
   | "rooms"
   | "people"
   | "messages"
@@ -40,11 +43,12 @@ export type Shortcut = {
 };
 
 export const SHORTCUTS: readonly Shortcut[] = [
-  { id: "chat", key: "t", shift: false, label: "T", action: "Chat" },
-  { id: "interact", key: "e", shift: false, label: "E", action: "Sit, stand or go through a door" },
-  { id: "rooms", key: "r", shift: false, label: "R", action: "Rooms" },
-  { id: "people", key: "p", shift: false, label: "P", action: "People" },
-  { id: "messages", key: "m", shift: false, label: "M", action: "Messages" },
+  { id: "chat", key: "t", shift: false, label: "T", action: "Chat (in the chat panel)" },
+  { id: "interact", key: "e", shift: false, label: "E", action: "Use, sit, stand, pat a pet or go through a door" },
+  { id: "rest", key: "z", shift: false, label: "Z", action: "Lie down on the nearest bed or hammock, or wake up" },
+  { id: "rooms", key: "r", shift: false, label: "R", action: "Switch room" },
+  { id: "people", key: "p", shift: false, label: "P", action: "People online (in the chat panel)" },
+  { id: "messages", key: "m", shift: false, label: "M", action: "Messages (in the chat panel)" },
   { id: "apps", key: "a", shift: true, label: "⇧A", action: "Apps" },
   { id: "look", key: "l", shift: false, label: "L", action: "Look and settings" },
   { id: "emotes", key: "x", shift: false, label: "X", action: "Emotes" },

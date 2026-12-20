@@ -1,7 +1,8 @@
 import { Eye } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { Section } from "../components/ui/card";
-import { cn } from "../lib/utils";
+import { RadioGroup, RadioGroupItem } from "../components/ui/radio-group";
+import { Label } from "../components/ui/label";
 import {
   SCREENSAVER_MINUTES,
   requestScreensaverPreview,
@@ -22,25 +23,26 @@ export function ScreensaverSettingsCard() {
         Show your Display over Space after you stop using it. Any key, click or touch brings Space back. This setting is
         for this device only.
       </p>
-      <div role="radiogroup" aria-label="Start the screensaver after" className="flex flex-wrap gap-1.5">
+      <RadioGroup
+        aria-label="Start the screensaver after"
+        className="flex flex-wrap gap-1.5"
+        value={String(current)}
+        onValueChange={(next) => {
+          const minutes = Number(next) as ScreensaverMinutes;
+          screensaverStore.write({ minutes, enabled: minutes > 0 });
+        }}
+      >
         {SCREENSAVER_MINUTES.map((minutes) => (
-          <button
+          <Label
             key={minutes}
-            type="button"
-            role="radio"
-            aria-checked={current === minutes}
-            onClick={() => screensaverStore.write({ minutes, enabled: minutes > 0 })}
-            className={cn(
-              "h-7 rounded-lg border px-3 text-13 outline-none focus-visible:ring-3 focus-visible:ring-accent-strong/50 max-sm:h-10",
-              current === minutes
-                ? "border-transparent bg-accent-primary text-on-color"
-                : "border-subtle bg-surface-1 hover:bg-layer-2",
-            )}
+            htmlFor={`screensaver-${minutes}`}
+            className="relative h-7 cursor-pointer rounded-lg border border-subtle bg-surface-1 px-3 text-13 leading-normal font-regular hover:bg-layer-2 has-focus-visible:ring-3 has-focus-visible:ring-accent-strong/50 has-data-[state=checked]:border-transparent has-data-[state=checked]:bg-accent-primary has-data-[state=checked]:text-on-color max-sm:h-10"
           >
+            <RadioGroupItem id={`screensaver-${minutes}`} value={String(minutes)} className="sr-only" />
             {label(minutes)}
-          </button>
+          </Label>
         ))}
-      </div>
+      </RadioGroup>
       <Button size="sm" variant="outline" className="self-start" onClick={requestScreensaverPreview}>
         <Eye /> Preview now
       </Button>

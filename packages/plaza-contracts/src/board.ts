@@ -198,8 +198,49 @@ export function packDense<T extends Placed>(tiles: readonly T[], cols: number): 
   return placed;
 }
 
-/** The same tiles on a narrower grid (a phone), in reading order. */
-export const reflow = <T extends Placed>(tiles: readonly T[], cols: number): T[] => pack(readingOrder(tiles), cols);
+/**
+ * The same tiles on a narrower grid (a phone): in reading order, each no wider than the grid, and
+ * packed densely so a tile that only fits on the next row leaves no hole a later small tile could fill.
+ */
+export const reflow = <T extends Placed>(tiles: readonly T[], cols: number): T[] => packDense(tiles, cols);
+
+/**
+ * "Tidy": the tiles packed with no hole before the last one, sizes kept. First CSS-dense packing in
+ * reading order (`packDense`), so the order people set mostly holds; when that runs past a fixed
+ * grid's last row, the biggest tiles go first (first fit decreasing), which fits more. Null when
+ * neither fits `bounds`. A board that is already packed comes back unchanged.
+ */
+export function tidy<T extends Placed>(tiles: readonly T[], bounds: GridBounds): T[] | null {
+  const dense = packDense(tiles, bounds.cols);
+  if (usedRows(dense) <= bounds.rows) return dense;
+  const placed: T[] = [];
+  const biggestFirst = readingOrder(tiles).sort((a, b) => b.w * b.h - a.w * a.h);
+  for (const tile of biggestFirst) {
+    const w = Math.min(tile.w, bounds.cols);
+    const spot = freeSlot(placed, w, tile.h, bounds);
+    if (!spot) return null;
+    placed.push({ ...tile, ...spot, w });
+  }
+  return readingOrder(placed);
+}
+
+/**
+ * How a tile of `w` by `h` cells lays out its content. Renderers and CSS switch on this, so any
+ * size in a widget's range gets a layout, not just the sizes a designer drew.
+ *
+ * - `compact`: 1x1, one number and a line.
+ * - `wide`: one row, two or more columns: items side by side.
+ * - `tall`: one column, two or more rows: items stacked.
+ * - `large`: two or more each way: the full view.
+ */
+export type SizeClass = "compact" | "wide" | "tall" | "large";
+
+export function sizeClass(w: number, h: number): SizeClass {
+  if (w <= 1 && h <= 1) return "compact";
+  if (h <= 1) return "wide";
+  if (w <= 1) return "tall";
+  return "large";
+}
 
 type Size = { w: number; h: number };
 const distance = (a: Size, b: Size) => Math.abs(a.w - b.w) + Math.abs(a.h - b.h);

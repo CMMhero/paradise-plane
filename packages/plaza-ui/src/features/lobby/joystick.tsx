@@ -3,15 +3,15 @@ import { joystickVector, type Point } from "./lobby-state";
 import type { JoystickLayout } from "./touch-layout";
 
 /**
- * A thumb stick for touch screens, over the room's bottom-left corner. It writes its direction
- * into `joy`; the canvas reads it every frame. Keyboard and screen-reader users walk with the
+ * A thumb stick for touch screens, over the room's bottom-left corner. It reports its direction
+ * (each axis -1 to 1, zero on release) through `onSteer`; the canvas reads it every frame. Keyboard and screen-reader users walk with the
  * canvas's keys instead, so the stick is hidden from them.
  *
  * It follows one finger only (the first that lands on it, held by pointer capture), so a second
  * finger on the room pinches to zoom while this one keeps steering. `layout` (see touch-layout.ts)
  * sizes and places it.
  */
-export function Joystick({ joy, layout }: { joy: Point; layout: JoystickLayout }) {
+export function Joystick({ onSteer, layout }: { onSteer: (vector: Point) => void; layout: JoystickLayout }) {
   const base = useRef<HTMLDivElement>(null);
   const finger = useRef<number | null>(null);
   const [knob, setKnob] = useState<Point>({ x: 0, y: 0 });
@@ -21,16 +21,14 @@ export function Joystick({ joy, layout }: { joy: Point; layout: JoystickLayout }
     const rect = base.current?.getBoundingClientRect();
     if (!rect) return;
     const vector = joystickVector({ x: rect.left + radius, y: rect.top + radius }, { x: clientX, y: clientY }, radius);
-    joy.x = vector.x;
-    joy.y = vector.y;
+    onSteer({ x: vector.x, y: vector.y });
     const reach = radius - layout.knob / 2;
     setKnob({ x: vector.x * reach, y: vector.y * reach });
   };
   const release = (pointerId: number) => {
     if (finger.current !== pointerId) return;
     finger.current = null;
-    joy.x = 0;
-    joy.y = 0;
+    onSteer({ x: 0, y: 0 });
     setKnob({ x: 0, y: 0 });
   };
 

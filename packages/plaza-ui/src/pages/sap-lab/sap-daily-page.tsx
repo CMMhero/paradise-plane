@@ -51,9 +51,10 @@ export function SapDailyPage() {
           <>
             <nav aria-label="Items" className="flex flex-wrap gap-2">
               {card.items.map((item, i) => (
-                <button
+                <Button
                   key={item.view.id}
                   type="button"
+                  variant="ghost"
                   aria-current={i === index ? "step" : undefined}
                   aria-label={`Item ${i + 1}${item.result ? (item.result.correct ? ", right" : ", wrong") : ""}`}
                   onClick={() => setViewing(i)}
@@ -68,7 +69,7 @@ export function SapDailyPage() {
                   }`}
                 >
                   {i + 1}
-                </button>
+                </Button>
               ))}
             </nav>
             <ItemPlayer

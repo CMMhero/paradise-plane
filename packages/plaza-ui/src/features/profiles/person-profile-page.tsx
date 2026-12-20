@@ -4,6 +4,8 @@ import { ShieldAlert, ShieldCheck } from "lucide-react";
 import { useId, useState } from "react";
 import { Link, useParams } from "react-router";
 import { Button } from "../../components/ui/button";
+import { Label } from "../../components/ui/label";
+import { Textarea } from "../../components/ui/textarea";
 import {
   Dialog,
   DialogContent,
@@ -17,6 +19,7 @@ import { usePlazaLocation } from "../../plaza-context";
 import { ApiError } from "../common/http";
 import { ProfileCard, PublicBadge } from "./profile-card";
 import { fetchProfile, profileErrorText, profileKey, releaseProfile, takedownProfile } from "./profiles-api";
+import { Skeleton } from "../../components/ui/skeleton";
 
 function TakedownDialog({ sub, name, onClose }: { sub: string; name: string; onClose: () => void }) {
   const id = useId();
@@ -46,17 +49,16 @@ function TakedownDialog({ sub, name, onClose }: { sub: string; name: string; onC
             if (reason.trim().length >= 5) takedown.mutate();
           }}
         >
-          <label htmlFor={`${id}-reason`} className="text-14 font-medium">
+          <Label htmlFor={`${id}-reason`} className="block text-14">
             Reason
-          </label>
-          <textarea
+          </Label>
+          <Textarea
             id={`${id}-reason`}
             value={reason}
             maxLength={TAKEDOWN_REASON_MAX}
             rows={3}
             required
             onChange={(event) => setReason(event.target.value)}
-            className="w-full rounded-lg border bg-surface-1 px-3 py-2 text-14 outline-none focus-visible:ring-3 focus-visible:ring-accent-strong/50"
           />
           {takedown.isError && (
             <p className="text-14 text-danger-primary" role="alert">
@@ -90,7 +92,7 @@ export function PersonProfilePage() {
     onSettled: () => client.invalidateQueries({ queryKey: ["profiles"] }),
   });
 
-  if (query.isPending) return <div className="h-64 animate-pulse rounded-xl bg-layer-1" aria-label="Loading" />;
+  if (query.isPending) return <Skeleton className="h-64 rounded-xl bg-layer-1" aria-label="Loading" />;
   if (query.isError)
     return (
       <section className="rounded-xl bg-layer-1 p-6">

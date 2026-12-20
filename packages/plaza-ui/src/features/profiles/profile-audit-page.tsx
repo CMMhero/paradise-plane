@@ -5,6 +5,7 @@ import { Link } from "react-router";
 import { usePlazaLocation } from "../../plaza-context";
 import { ApiError } from "../common/http";
 import { fetchProfileAudit, PROFILE_AUDIT_KEY, profileErrorText } from "./profiles-api";
+import { Skeleton } from "../../components/ui/skeleton";
 
 const WHEN = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jakarta" });
 const ACTION: Record<ProfileAuditAction, string> = {
@@ -31,7 +32,7 @@ export function ProfileAuditPage() {
         <h1 className="text-24 font-semibold tracking-tight">Profile audit log</h1>
         <p className="text-secondary">The newest 200 changes to profile pages.</p>
       </header>
-      {query.isPending && <div className="h-48 animate-pulse rounded-xl bg-layer-1" aria-label="Loading" />}
+      {query.isPending && <Skeleton className="h-48 rounded-xl bg-layer-1" aria-label="Loading" />}
       {query.isError && (
         <p className="text-14 text-danger-primary">
           {query.error instanceof ApiError && query.error.status === 403

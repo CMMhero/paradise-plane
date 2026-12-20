@@ -1,7 +1,9 @@
 import type { BoardPerson } from "@plaza/contracts";
 import { EyeOff } from "lucide-react";
 import { Button } from "../../../components/ui/button";
+import { Badge } from "../../../components/ui/badge";
 import { Card } from "../../../components/ui/card";
+import { Hint } from "../../../components/ui/tooltip";
 import { percent } from "../api";
 import { cn } from "../../../lib/utils";
 import { MovementBadge } from "./movement";
@@ -17,9 +19,7 @@ function PersonName({ person }: { person: BoardPerson }) {
       <div className="flex min-w-0 flex-col">
         <span className="truncate text-13 font-medium">
           {person.name}
-          {person.is_me && (
-            <span className="ml-2 rounded-full bg-accent-primary px-2 py-0.5 text-12 text-on-color">You</span>
-          )}
+          {person.is_me && <Badge className="ml-2 font-regular">You</Badge>}
         </span>
         {person.division && (
           <span className="truncate text-12 text-secondary">
@@ -149,15 +149,16 @@ function PersonRow({
       </td>
       {onHide && (
         <td className="w-10 py-2.5 pr-2 text-right">
-          <Button
-            size="icon-sm"
-            variant="ghost"
-            aria-label={`Hide ${person.name} from the boards`}
-            title="Hide test account"
-            onClick={() => onHide(person.sub)}
-          >
-            <EyeOff aria-hidden />
-          </Button>
+          <Hint label="Hide test account">
+            <Button
+              size="icon-sm"
+              variant="ghost"
+              aria-label={`Hide ${person.name} from the boards`}
+              onClick={() => onHide(person.sub)}
+            >
+              <EyeOff aria-hidden />
+            </Button>
+          </Hint>
         </td>
       )}
     </tr>

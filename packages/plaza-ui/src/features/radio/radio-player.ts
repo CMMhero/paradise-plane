@@ -4,9 +4,13 @@ import { ApiError, apiJson } from "../common/http";
 
 /**
  * The listening side of the radio: one audio element for the whole visit, so the music keeps
- * playing while the person changes page. Nothing starts without a click (`play` is only called
- * from a button). Pausing drops the live stream instead of pausing it, so listening again joins
- * the live edge with a fresh token rather than resuming old audio.
+ * playing while the person changes page. Pausing drops the live stream instead of pausing it, so
+ * listening again joins the live edge with a fresh token rather than resuming old audio.
+ *
+ * The room the person joined is remembered per person in this browser (`lastListenKey`) until
+ * they leave it. On the next load (`use`) the player joins it again by itself. A browser that
+ * will not play sound before a click leaves it waiting in `resume`: the first click or key press
+ * anywhere on the page (or the "Resume radio" button) starts it.
  */
 
 export type PlayerStatus = "idle" | "connecting" | "playing" | "error";
@@ -25,6 +29,8 @@ export type PlayerState = {
   error: PlayerError | null;
   /** The stream dropped and a new attempt is scheduled. */
   retrying: boolean;
+  /** A remembered room the browser would not start without a click: the next gesture plays it. */
+  resume: string | null;
 };
 
 export const DEFAULT_VOLUME = 80;
@@ -47,6 +53,29 @@ export function parseVolume(raw: string | null): number {
 /** Saved per person, so a shared computer keeps each person's own level. */
 export const volumeKey = (sub: string) => `plaza-radio:${sub}:volume`;
 
+/** The room the person is listening to, per person, so a reload joins it again. */
+export const lastListenKey = (sub: string) => `plaza-radio:${sub}:last`;
+/** A remembered room older than this is not rejoined: nobody wants yesterday's music at 8 a.m. */
+export const RESUME_MAX_AGE_MS = 12 * 60 * 60_000;
+
+export type LastListen = { station: string; at: number };
+
+/** A stored last room, or null when nothing usable is there (junk, too old, or from the future). */
+export function parseLastListen(raw: string | null, now: number): LastListen | null {
+  if (!raw) return null;
+  let value: unknown;
+  try {
+    value = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (typeof value !== "object" || value === null) return null;
+  const { station, at } = value as { station?: unknown; at?: unknown };
+  if (typeof station !== "string" || station.length === 0 || station.length > 200) return null;
+  if (typeof at !== "number" || !Number.isFinite(at) || at > now + 60_000 || now - at > RESUME_MAX_AGE_MS) return null;
+  return { station, at };
+}
+
 /** The part of `HTMLAudioElement` the engine uses, so tests can hand in a fake. */
 export type AudioLike = {
   src: string;
@@ -62,10 +91,17 @@ export type AudioLike = {
 export type PlayerDeps = {
   createAudio: () => AudioLike;
   fetchGrant: (station: string) => Promise<{ url: string; expires_at: string }>;
-  storage: () => Pick<Storage, "getItem" | "setItem"> | null;
+  storage: () => (Pick<Storage, "getItem" | "setItem"> & Partial<Pick<Storage, "removeItem">>) | null;
   setTimer: (run: () => void, ms: number) => unknown;
   clearTimer: (handle: unknown) => void;
   now?: () => number;
+  /**
+   * Calls `run` on the next click, tap or key press anywhere on the page, inside that gesture.
+   * Returns the function that stops waiting. Without it, a blocked resume waits for the button.
+   */
+  onGesture?: (run: () => void) => () => void;
+  /** Calls `run` as the page goes away (reload, close), to stamp the remembered room. */
+  onPageHide?: (run: () => void) => void;
 };
 
 /** A primed grant is used only with at least this long left, so the stream opens well within it. */
@@ -86,9 +122,15 @@ export function createRadioPlayer(deps: PlayerDeps) {
     muted: false,
     error: null,
     retrying: false,
+    resume: null,
   };
   /** The person pressed play and has not paused: keep trying to stay connected. */
   let wanted = false;
+  /** This attempt was started by the player (a reload), not a click: a refusal waits for a gesture. */
+  let automatic = false;
+  /** The remembered room was looked at already this visit. */
+  let restored = false;
+  let stopWaiting: (() => void) | null = null;
   /** A stream URL is set on the element. Events from a stream we already dropped are ignored. */
   let attached = false;
   let generation = 0;
@@ -168,13 +210,66 @@ export function createRadioPlayer(deps: PlayerDeps) {
     return created;
   }
 
+  const storage = () => {
+    try {
+      return deps.storage();
+    } catch {
+      return null;
+    }
+  };
+
+  /** Remembers the room being listened to, for the next load. */
+  function remember(station: string) {
+    if (!sub) return;
+    try {
+      storage()?.setItem(lastListenKey(sub), JSON.stringify({ station, at: now() } satisfies LastListen));
+    } catch {
+      // Blocked storage: the room is simply not rejoined next time.
+    }
+  }
+
+  function forget() {
+    if (!sub) return;
+    try {
+      const store = storage();
+      if (store?.removeItem) store.removeItem(lastListenKey(sub));
+      else store?.setItem(lastListenKey(sub), "");
+    } catch {
+      // Nothing to forget.
+    }
+  }
+
+  function cancelResume() {
+    stopWaiting?.();
+    stopWaiting = null;
+    if (state.resume !== null) publish({ resume: null });
+  }
+
   function halt(error: PlayerError | null) {
     wanted = false;
+    automatic = false;
     generation++;
     attempt = 0;
     clearTimers();
     detach();
+    // A room that is gone or switched off is not rejoined next time.
+    if (error === "closed" || error === "radio_off") forget();
     publish({ status: error ? "error" : "idle", error, retrying: false });
+  }
+
+  /** The browser refused to start the remembered room on its own: wait for the person's first gesture. */
+  function waitForGesture(station: string) {
+    wanted = false;
+    automatic = false;
+    generation++;
+    attempt = 0;
+    clearTimers();
+    detach();
+    publish({ status: "idle", error: null, retrying: false, resume: station });
+    // A grant in hand lets the gesture start the audio without a network wait (Safari needs that).
+    player.prime(station);
+    stopWaiting?.();
+    stopWaiting = deps.onGesture?.(() => player.resumeNow()) ?? null;
   }
 
   function scheduleRetry(error: PlayerError) {
@@ -213,9 +308,10 @@ export function createRadioPlayer(deps: PlayerDeps) {
     target.src = url;
     try {
       await target.play();
+      automatic = false;
     } catch (error) {
       if (mine !== generation || isAborted(error)) return;
-      if (isBlocked(error)) return halt("blocked");
+      if (isBlocked(error)) return automatic ? waitForGesture(station) : halt("blocked");
       attached = false;
       detach();
       return scheduleRetry("network");
@@ -231,30 +327,71 @@ export function createRadioPlayer(deps: PlayerDeps) {
   const saveVolume = () => {
     if (!sub) return;
     try {
-      deps.storage()?.setItem(volumeKey(sub), String(state.volume));
+      storage()?.setItem(volumeKey(sub), String(state.volume));
     } catch {
       // Storage can be blocked. The level still works for this visit.
     }
   };
 
-  return {
+  deps.onPageHide?.(() => {
+    if (wanted && state.station) remember(state.station);
+  });
+
+  const player = {
     subscribe(listener: () => void) {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
     snapshot: () => state,
-    /** Load this person's saved volume. Does nothing when already loaded for them. */
+    /**
+     * Load this person's saved volume, and on the first call of the visit join the room they were
+     * listening to (see `restore`). Does nothing when already loaded for them.
+     */
     use(person: string) {
       if (sub === person) return;
       sub = person;
       let raw: string | null = null;
       try {
-        raw = deps.storage()?.getItem(volumeKey(person)) ?? null;
+        raw = storage()?.getItem(volumeKey(person)) ?? null;
       } catch {
         // Blocked storage: the default level.
       }
       publish({ volume: parseVolume(raw) });
       applyVolume();
+      player.restore();
+    },
+    /**
+     * Joins the room remembered for this person, once per visit, unless something already plays.
+     * Plays at once where the browser allows it; otherwise waits in `resume` for a gesture.
+     */
+    restore() {
+      if (restored || !sub) return;
+      restored = true;
+      if (wanted || state.resume !== null) return;
+      let raw: string | null = null;
+      try {
+        raw = storage()?.getItem(lastListenKey(sub)) ?? null;
+      } catch {
+        return;
+      }
+      const last = parseLastListen(raw, now());
+      if (!last) {
+        if (raw) forget();
+        return;
+      }
+      wanted = true;
+      automatic = true;
+      attempt = 0;
+      publish({ station: last.station, error: null });
+      void connect();
+    },
+    /** Starts the room waiting in `resume`. Call it from a click or key handler; does nothing otherwise. */
+    resumeNow() {
+      const station = state.resume;
+      if (station === null) return;
+      player.play(station);
+      // Still refused (Safari after a network wait): keep waiting for the next gesture, no error.
+      automatic = true;
     },
     /**
      * Fetches a listen grant ahead of a click, so `play` can start the audio at once. The page
@@ -274,24 +411,40 @@ export function createRadioPlayer(deps: PlayerDeps) {
           priming = null;
         });
     },
-    /** Must run inside a click or key handler. Starts, or restarts on another station. */
+    /** Must run inside a click or key handler. Starts, or restarts on another station. Remembered for the next load. */
     play(station: string) {
+      cancelResume();
+      restored = true;
       wanted = true;
+      automatic = false;
       attempt = 0;
       detach();
+      remember(station);
       publish({ station, error: null });
       void connect();
     },
-    /** Drops the live stream. Listening again fetches a new token and joins the live edge. */
+    /** Leaves: drops the live stream and forgets the room. Listening again joins the live edge with a new token. */
     pause() {
+      cancelResume();
+      restored = true;
+      forget();
       halt(null);
     },
     /** The station went off (snapshot `off` is set): stop and say why. */
     noteOff(station: string, off: string | null) {
-      if (off !== null && wanted && state.station === station) halt("radio_off");
+      if (off === null) return;
+      if (state.resume === station) {
+        cancelResume();
+        forget();
+      }
+      if (wanted && state.station === station) halt("radio_off");
     },
     /** The room was closed: stop if it is the one playing. */
     noteClosed(station: string) {
+      if (state.resume === station) {
+        cancelResume();
+        forget();
+      }
       if (wanted && state.station === station) halt("closed");
     },
     setVolume(value: number) {
@@ -305,6 +458,28 @@ export function createRadioPlayer(deps: PlayerDeps) {
       applyVolume();
     },
   };
+  return player;
+}
+
+/**
+ * Events that carry user activation, so `play()` inside them is allowed. Not `pointerdown`: a
+ * touch only activates the page when it ends.
+ */
+const GESTURES = ["click", "keydown", "touchend"] as const;
+
+/** The next click, tap or key press on the page, in the capture phase so nothing can swallow it. */
+function onFirstGesture(run: () => void): () => void {
+  if (typeof window === "undefined") return () => {};
+  const options = { capture: true } as const;
+  const stop = () => {
+    for (const type of GESTURES) window.removeEventListener(type, handle, options);
+  };
+  function handle() {
+    stop();
+    run();
+  }
+  for (const type of GESTURES) window.addEventListener(type, handle, options);
+  return stop;
 }
 
 export const radioPlayer = createRadioPlayer({
@@ -324,6 +499,10 @@ export const radioPlayer = createRadioPlayer({
   },
   setTimer: (run, ms) => setTimeout(run, ms),
   clearTimer: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
+  onGesture: onFirstGesture,
+  onPageHide: (run) => {
+    if (typeof window !== "undefined") window.addEventListener("pagehide", run);
+  },
 });
 
 const subscribe = (listener: () => void) => radioPlayer.subscribe(listener);

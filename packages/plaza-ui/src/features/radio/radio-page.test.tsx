@@ -101,9 +101,17 @@ beforeAll(() => {
     window,
     document: window.document,
     HTMLElement: window.HTMLElement,
+    HTMLFormElement: window.HTMLFormElement,
     Element: window.Element,
     NodeFilter: window.NodeFilter,
     Node: window.Node,
+    DocumentFragment: window.DocumentFragment,
+    ResizeObserver: class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+    SVGElement: window.SVGElement,
     MutationObserver: window.MutationObserver,
     getComputedStyle: window.getComputedStyle.bind(window),
     requestAnimationFrame: (callback: () => void) => setTimeout(callback, 0),
@@ -147,6 +155,7 @@ const rooms = (): RoomList => ({
         emoji: null,
       },
       queue_length: 2,
+      live_station: null,
     },
   ],
   live: blocked === "full" ? 3 : 1,
@@ -342,7 +351,8 @@ describe("Radio page", () => {
       (b) => b.textContent === "Stations",
     ) as unknown as HTMLElement;
     await React.act(async () => {
-      tab.click();
+      // A Radix tab switches on mousedown, not click.
+      tab.dispatchEvent(new window.MouseEvent("mousedown", { button: 0, bubbles: true }) as unknown as Event);
       await new Promise((resolve) => setTimeout(resolve, 50));
     });
     expect(container.textContent).toContain("Lofi Girl");
@@ -368,7 +378,8 @@ describe("Radio page", () => {
       (b) => b.textContent === "Stations",
     ) as unknown as HTMLElement;
     await React.act(async () => {
-      tab.click();
+      // A Radix tab switches on mousedown, not click.
+      tab.dispatchEvent(new window.MouseEvent("mousedown", { button: 0, bubbles: true }) as unknown as Event);
       await new Promise((resolve) => setTimeout(resolve, 50));
     });
     await React.act(async () => {

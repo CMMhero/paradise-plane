@@ -3,6 +3,7 @@ import { Pin, PinOff } from "lucide-react";
 import { useState } from "react";
 import { useLocation, useSearchParams } from "react-router";
 import { Button } from "../components/ui/button";
+import { Hint } from "../components/ui/tooltip";
 import { useFeatures } from "../hooks/use-features";
 import { useHostWidgets } from "../host-widgets";
 import { usePlazaLocation } from "../plaza-context";
@@ -77,18 +78,19 @@ export function PinButton() {
 
   return (
     <>
-      <Button
-        variant="ghost"
-        size="sm"
-        className="mr-auto"
-        aria-pressed={pinned}
-        disabled={!board || write.isPending}
-        title={pinned ? `Shown on your Space home. Press to take ${name} off.` : "Shows on your Space home"}
-        onClick={() => void toggle()}
-      >
-        {pinned ? <PinOff aria-hidden /> : <Pin aria-hidden />}
-        {pinned ? "Pinned to Home" : "Pin to Home"}
-      </Button>
+      <Hint label={pinned ? `Shown on your Space home. Press to take ${name} off.` : "Shows on your Space home"}>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="mr-auto"
+          aria-pressed={pinned}
+          disabled={!board || write.isPending}
+          onClick={() => void toggle()}
+        >
+          {pinned ? <PinOff aria-hidden /> : <Pin aria-hidden />}
+          {pinned ? "Pinned to Home" : "Pin to Home"}
+        </Button>
+      </Hint>
       <span className="sr-only" role="status">
         {said}
       </span>

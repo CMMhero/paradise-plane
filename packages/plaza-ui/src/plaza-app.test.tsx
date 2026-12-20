@@ -10,6 +10,8 @@ beforeAll(() => {
     window,
     document: window.document,
     HTMLElement: window.HTMLElement,
+    HTMLFormElement: window.HTMLFormElement,
+    DocumentFragment: window.DocumentFragment,
     Node: window.Node,
     MutationObserver: window.MutationObserver,
     getComputedStyle: window.getComputedStyle.bind(window),
@@ -93,8 +95,10 @@ describe("PlazaApp under React 18", () => {
 
   test("renders its frame around a page", async () => {
     const { container, unmount } = await render("/acme/plaza/focus");
-    expect(container.textContent).toContain("Standby");
-    expect(container.querySelector('[aria-label="Notifications"]')).not.toBeNull();
+    // No header row of buttons any more: no Standby, Pin to Home, radio chip or bell.
+    expect(container.textContent).not.toContain("Standby");
+    expect(container.textContent).not.toContain("Pin to Home");
+    expect(container.querySelector('[aria-label="Notifications"]')).toBeNull();
     await unmount();
   });
 
@@ -150,7 +154,7 @@ describe("PlazaApp under React 18", () => {
       ["/acme/plaza/xp", "/acme/plaza/arena?tab=xp"],
       ["/acme/plaza/leaderboard", "/acme/plaza/arena?tab=leaderboard"],
       ["/acme/plaza/sap-lab", "/acme/plaza/games?tab=sap-lab"],
-      ["/acme/plaza/notes", "/acme/plaza/focus?tab=stickies"],
+      ["/acme/plaza/notes", "/acme/plaza/focus"],
       ["/acme/plaza/standby/devices", "/acme/plaza/display"],
     ];
     for (const [from, to] of cases) {
@@ -160,19 +164,21 @@ describe("PlazaApp under React 18", () => {
     }
   });
 
-  test("Focus is the timer alone, or Timer and the host's Stickies as tabs", async () => {
+  test("Focus is one page: the timer, and the host's Stickies beside it with no tabs", async () => {
     const alone = await render("/acme/plaza/focus");
     expect(alone.container.querySelector("h1")?.textContent).toBe("Focus");
     expect(alone.container.querySelectorAll('[role="tab"]')).toHaveLength(0);
+    expect(alone.container.querySelector('[aria-label="Stiker"]')).toBeNull();
     await alone.unmount();
 
     const React = await import("react");
     const stickies = { "host:my_stickies": { label: "Stiker", body: React.createElement("p", null, "Beli flange") } };
-    const page = await render("/acme/plaza/focus?tab=stickies", undefined, stickies);
-    const tabs = [...page.container.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent);
-    expect(tabs).toEqual(["Timer", "Stiker"]);
-    expect(page.container.textContent).toContain("Beli flange");
-    expect(page.container.textContent).toContain("Pin to Home");
+    const page = await render("/acme/plaza/focus", undefined, stickies);
+    expect(page.container.querySelector("h1")?.textContent).toBe("Focus");
+    expect(page.container.querySelectorAll('[role="tab"]')).toHaveLength(0);
+    const aside = page.container.querySelector('section[aria-label="Stiker"]');
+    expect(aside?.querySelector("h2")?.textContent).toBe("Stiker");
+    expect(aside?.textContent).toContain("Beli flange");
     await page.unmount();
   });
 

@@ -94,6 +94,8 @@
   min-width: 0;
   min-height: 0;
   position: relative;
+  /* The tile's span in cells (`--tw`, `--th` are set per cell by WidgetBoard); `--ts` is the shorter one. */
+  --ts: min(var(--tw, 1), var(--th, 1));
 }
 .sb-cell-body {
   display: grid;
@@ -149,20 +151,22 @@
 .sb-clock {
   justify-content: center;
 }
+/*
+ * The digits grow with the tile: as wide as the columns allow (5u a column, 3.1u with seconds) and
+ * no taller than the rows (9.5u a row). 1x1 is 5u, 2x1 and 4x1 are 9.5u, 4x4 is 20u.
+ */
 .sb-clock .t {
-  font: 650 calc(9.5 * var(--u))/0.9 var(--font-sans);
+  font: 650 calc(var(--u) * min(5 * var(--tw, 2), 9.5 * var(--th, 1))) / 0.9 var(--font-sans);
   letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
-.sb-clock[data-w="1"] .t {
-  font-size: calc(5 * var(--u));
+.sb-clock[data-seconds] .t {
+  font-size: calc(var(--u) * min(3.1 * var(--tw, 2), 9.5 * var(--th, 1)));
 }
 .sb-clock .d {
-  font: 500 calc(1.8 * var(--u))/1.2 var(--font-sans);
+  font: 500 calc(var(--u) * min(0.6 + 0.6 * var(--tw, 2), 1.2 + 0.6 * var(--th, 1))) / 1.2 var(--font-sans);
   color: var(--s-fg2);
-}
-.sb-clock[data-w="1"] .d {
-  font-size: calc(1.2 * var(--u));
 }
 
 .sb-logo {
@@ -245,7 +249,7 @@
 .sb-cal table {
   border-collapse: collapse;
   width: 100%;
-  font: 500 calc(1.15 * var(--u))/1 var(--font-sans);
+  font: 500 calc(1.15 * var(--u) * (0.75 + 0.25 * var(--ts, 1)))/1 var(--font-sans);
   text-align: center;
 }
 .sb-cal th {
@@ -264,8 +268,8 @@
   border-radius: 50%;
   display: inline-grid;
   place-items: center;
-  width: calc(2 * var(--u));
-  height: calc(2 * var(--u));
+  width: max(calc(2 * var(--u)), 1.75em);
+  height: max(calc(2 * var(--u)), 1.75em);
 }
 .sb-cal td.due::after {
   content: "";
@@ -288,10 +292,10 @@
   gap: calc(1 * var(--u));
 }
 .sb-weather .big b {
-  font: 600 calc(4.6 * var(--u))/1 var(--font-sans);
+  font: 600 calc(4.6 * var(--u) * (0.7 + 0.3 * var(--ts, 1)))/1 var(--font-sans);
 }
 .sb-weather .ic {
-  font-size: calc(3.6 * var(--u));
+  font-size: calc(3.6 * var(--u) * (0.7 + 0.3 * var(--ts, 1)));
   line-height: 1;
 }
 .sb-weather .hrs {
@@ -308,10 +312,12 @@
   justify-content: center;
   text-align: center;
 }
+/* 4.4u at one row whatever the width; each extra row and column adds about 4u. */
 .sb-timer .tt,
 .sb-count .tt {
-  font: 600 calc(4.4 * var(--u))/1 var(--font-sans);
+  font: 600 calc(var(--u) * min(4.4 * var(--tw, 1), 4.4 + 4 * (var(--th, 1) - 1)))/1 var(--font-sans);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .sb-timer .ring {
   width: 100%;
@@ -580,6 +586,75 @@
   border: 0;
   box-shadow: none;
 }
+/* The right and bottom edges resize one way: a thin bar shows on hover, the hit area is wider. */
+.sb-edge {
+  position: absolute;
+  z-index: 2;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  touch-action: none;
+}
+.sb-edge::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  border-radius: 999px;
+  background: var(--s-fg2);
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+.sb-edge-x {
+  top: 25%;
+  bottom: 25%;
+  right: -8px;
+  width: 16px;
+  cursor: ew-resize;
+}
+.sb-edge-x::after {
+  width: 4px;
+  height: min(40px, 100%);
+}
+.sb-edge-y {
+  left: 25%;
+  right: 25%;
+  bottom: -8px;
+  height: 16px;
+  cursor: ns-resize;
+}
+.sb-edge-y::after {
+  width: min(40px, 100%);
+  height: 4px;
+}
+.sb-cell:hover .sb-edge::after,
+.sb-cell[data-selected="true"] .sb-edge::after,
+.sb-cell:focus-within .sb-edge::after,
+.sb-cell[data-resizing] .sb-edge::after {
+  opacity: 0.75;
+}
+/* Fingers need the bars visible and a bigger target. */
+@media (pointer: coarse) {
+  .sb-edge::after {
+    opacity: 0.5;
+  }
+  .sb-edge-x {
+    width: 24px;
+    right: -12px;
+  }
+  .sb-edge-y {
+    height: 24px;
+    bottom: -12px;
+  }
+}
+/* A display's gaps are narrow: the edges sit just inside the tile there. */
+.sb-board .sb-edge-x {
+  right: 0;
+}
+.sb-board .sb-edge-y {
+  bottom: 0;
+}
 .sb-tools {
   position: absolute;
   z-index: 2;
@@ -604,25 +679,47 @@
   width: 16px;
   height: 16px;
 }
-.sb-presets {
+/* The size stepper floating on a tile (a phone's height): − value +. */
+.sb-sizer {
   display: inline-flex;
+  align-items: center;
   border: 1px solid var(--s-line);
   border-radius: 999px;
   background: var(--s-tile);
-  overflow: hidden;
+  height: 32px;
 }
-.sb-presets button {
-  min-width: 32px;
-  height: 30px;
+.sb-sizer-axis {
+  display: inline-flex;
+  align-items: center;
+}
+.sb-sizer-btn {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
   border: 0;
   background: transparent;
-  color: var(--s-fg2);
-  font: 600 12px/1 var(--font-sans);
+  color: var(--s-fg);
   cursor: pointer;
 }
-.sb-presets button[aria-pressed="true"] {
-  background: var(--s-red);
-  color: var(--s-on-color);
+.sb-sizer-btn svg {
+  width: 14px;
+  height: 14px;
+}
+.sb-sizer-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.sb-sizer-value {
+  min-width: 18px;
+  text-align: center;
+  font: 650 13px/1 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+.sb-sizer-value:focus-visible {
+  outline: 2px solid var(--s-amber);
+  border-radius: 4px;
 }
 .sb-cell[data-dragging] {
   cursor: grabbing;
@@ -683,7 +780,7 @@
   min-width: 0;
 }
 .sb-big {
-  font: 650 calc(3 * var(--u)) / 1 var(--font-sans);
+  font: 650 calc(3 * var(--u) * (0.75 + 0.25 * var(--ts, 1))) / 1 var(--font-sans);
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
 }
@@ -1034,10 +1131,10 @@ a.sb-btn {
   justify-content: space-between;
 }
 .sb-tile[data-compact] .sb-big {
-  font-size: calc(4 * var(--u));
+  font-size: calc(4 * var(--u) * (0.75 + 0.25 * var(--ts, 1)));
 }
 .sb-huge {
-  font: 700 calc(7 * var(--u)) / 0.95 var(--font-sans);
+  font: 700 calc(7 * var(--u) * (0.5 + 0.25 * var(--ts, 2))) / 0.95 var(--font-sans);
   letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
 }
@@ -1115,4 +1212,55 @@ a.sb-btn {
 }
 .sb-kpi[data-single="true"] .bar {
   width: min(100%, calc(7 * var(--u)));
+}
+
+/*
+ * Any size. A widget takes every size in its range, so the layouts below key off the size class
+ * WidgetBoard puts on each cell (`data-size`: compact, wide, tall, large) rather than exact sizes.
+ * One row tall ("wide"), content that would stack runs side by side instead, so nothing clips.
+ */
+.sb-cell[data-size="wide"] .sb-weather {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto 1fr auto;
+  column-gap: calc(2 * var(--u));
+  align-items: center;
+}
+.sb-cell[data-size="wide"] .sb-weather > .sb-muted {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sb-cell[data-size="wide"] .sb-weather .hrs {
+  grid-column: 2;
+  grid-row: 1 / -1;
+  margin-top: 0;
+  gap: calc(0.8 * var(--u));
+}
+.sb-cell[data-size="wide"] .sb-timer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto 1fr auto;
+  align-items: center;
+  justify-items: start;
+  text-align: left;
+}
+.sb-cell[data-size="wide"] .sb-timer .sb-lbl,
+.sb-cell[data-size="wide"] .sb-timer .ring {
+  grid-column: 1 / -1;
+}
+.sb-cell[data-size="wide"] .sb-timer .row {
+  grid-column: 2;
+  grid-row: 2;
+}
+.sb-cal[data-week] table {
+  margin-block: auto;
+  table-layout: fixed;
+}
+.sb-cal[data-week] td {
+  padding-block: calc(0.3 * var(--u));
+}
+/* Tall and one column: lists and numbers keep to the width, long names cut off rather than wrap the tile open. */
+.sb-cell[data-size="tall"] .sb-tile .sb-muted {
+  overflow-wrap: anywhere;
 }

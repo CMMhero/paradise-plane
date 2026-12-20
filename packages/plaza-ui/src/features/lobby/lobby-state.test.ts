@@ -31,6 +31,7 @@ const person = (sub: string, x = 100, y = 100, extra: Partial<LobbyPerson> = {})
   badge: null,
   seat: null,
   idle: false,
+  away: false,
   focus: null,
   bubble: null,
   ...extra,

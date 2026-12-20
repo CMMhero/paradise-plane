@@ -10,6 +10,8 @@ import { SeasonView } from "./components/season-view";
 import { WeekPicker } from "./components/week-picker";
 import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
+import { Label } from "../../components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../components/ui/tabs";
 import {
   fetchCrowns,
@@ -23,6 +25,7 @@ import {
   shiftSeason,
   weekLabel,
 } from "./api";
+import { Skeleton } from "../../components/ui/skeleton";
 
 type Tab = "people" | "divisions" | "department" | "season";
 
@@ -35,7 +38,7 @@ const keep = { placeholderData: keepPreviousData } as const;
 
 function Status({ pending, failed }: { pending: boolean; failed: boolean }) {
   if (failed) return <Card className="text-13 text-danger-primary">Could not load the board.</Card>;
-  if (pending) return <div className="h-48 animate-pulse rounded-xl bg-layer-1" aria-label="Loading" />;
+  if (pending) return <Skeleton className="h-48 rounded-xl bg-layer-1" aria-label="Loading" />;
   return null;
 }
 
@@ -144,20 +147,23 @@ export function LeaderboardPage() {
           {dept.data && (
             <>
               {dept.data.mine.length > 1 && (
-                <label className="flex items-center gap-2 text-13">
-                  <span className="text-secondary">Department</span>
-                  <select
-                    value={dept.data.department?.id ?? ""}
-                    onChange={(event) => setDepartment(event.target.value)}
-                    className="h-10 rounded-lg border bg-surface-1 px-2 text-14 sm:h-8"
-                  >
-                    {dept.data.mine.map((option) => (
-                      <option key={option.id} value={option.id}>
-                        {option.nama}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                <div className="flex items-center gap-2 text-13">
+                  <Label htmlFor="leaderboard-department" className="text-13 font-regular text-secondary">
+                    Department
+                  </Label>
+                  <Select value={dept.data.department?.id ?? ""} onValueChange={(value) => setDepartment(value)}>
+                    <SelectTrigger id="leaderboard-department" size="sm" className="w-auto">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {dept.data.mine.map((option) => (
+                        <SelectItem key={option.id} value={option.id}>
+                          {option.nama}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
               )}
               {dept.data.department ? (
                 <PeopleList

@@ -20,6 +20,7 @@ export const settingsOf = (own: OwnProfile): ProfileSettings => ({
   layout: own.layout,
   blocks: own.blocks,
   indexable: own.indexable,
+  theme: own.theme,
 });
 
 const blockOf = <K extends ProfileBlockData["key"]>(view: ProfileView, key: K) =>
@@ -42,7 +43,7 @@ export function initialDraft(own: OwnProfile, view: ProfileView): ProfileSetting
   return isBlank(saved) ? { ...saved, headline: suggestedHeadline(view) } : saved;
 }
 
-/** "Reset to my Space info": the headline from the placement and every block back to its default. */
+/** "Reset to my Space info": the headline from the placement and every block (order, switch, width) back to its default. */
 export const resetDraft = (draft: ProfileSettings, view: ProfileView): ProfileSettings => ({
   ...draft,
   headline: suggestedHeadline(view),
@@ -56,15 +57,17 @@ export const resetDraft = (draft: ProfileSettings, view: ProfileView): ProfileSe
 export function previewOf(
   view: ProfileView,
   draft: ProfileSettings,
-  own: Pick<OwnProfile, "handle" | "is_public" | "public_url">,
+  own: Pick<OwnProfile, "slug" | "is_public" | "public_url">,
 ): ProfileView {
   const blocks = draft.blocks.flatMap((block) => {
     const data = view.blocks.find((other) => other.key === block.key);
-    return data ? [{ ...data, on: block.on }] : [];
+    if (!data) return [];
+    const { w: _saved, ...rest } = data;
+    return [{ ...rest, on: block.on, ...(block.w === undefined ? {} : { w: block.w }) }];
   });
   return {
     ...view,
-    handle: own.handle,
+    slug: own.slug,
     is_public: own.is_public,
     public_url: own.public_url,
     headline: draft.headline.trim(),
@@ -72,6 +75,7 @@ export function previewOf(
     links: draft.links.filter((link) => link.label.trim() !== "" && link.url.trim() !== ""),
     accent: draft.accent,
     layout: draft.layout,
+    theme: draft.theme,
     blocks,
   };
 }
@@ -84,11 +88,13 @@ export function previewOf(
 export function forAudience(view: ProfileView, audience: Audience): ProfileView {
   if (audience === "colleagues") return view;
   const photo = blockOf(view, "avatar");
+  const links = blockOf(view, "links");
   return {
     ...view,
     avatar_url: photo?.on ? photo.url : null,
     level: null,
     hold: null,
+    links: links?.on ? view.links : [],
     blocks: view.blocks.filter((block) => block.on),
   };
 }

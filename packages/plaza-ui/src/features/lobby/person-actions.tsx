@@ -1,6 +1,7 @@
 import { MessageSquare, UserRound } from "lucide-react";
 import { Link } from "react-router";
 import { Button } from "../../components/ui/button";
+import { Hint } from "../../components/ui/tooltip";
 import { useFeatures } from "../../hooks/use-features";
 import { cn } from "../../lib/utils";
 import { usePlazaLocation } from "../../plaza-context";
@@ -47,35 +48,33 @@ export function PersonActions({ sub, name, variant, onDone }: Props) {
             card && !onMessagePerson && "col-span-2",
           )}
         >
-          <Link
-            to={href(profilePath(sub))}
-            aria-label={`View ${name}'s profile`}
-            title={card ? undefined : "View profile"}
-            onClick={onDone}
-          >
-            <UserRound aria-hidden />
-            {card && "View profile"}
-          </Link>
+          <Hint label={card ? undefined : "View profile"}>
+            <Link to={href(profilePath(sub))} aria-label={`View ${name}'s profile`} onClick={onDone}>
+              <UserRound aria-hidden />
+              {card && "View profile"}
+            </Link>
+          </Hint>
         </Button>
       )}
       {onMessagePerson && (
-        <Button
-          variant={card ? "default" : "outline"}
-          size={card ? "default" : "icon"}
-          className={cn(
-            card ? "h-11 gap-1.5 max-sm:h-11" : "size-11 max-sm:size-11",
-            card && !profiles && "col-span-2",
-          )}
-          aria-label={`Message ${name}`}
-          title={card ? undefined : "Message"}
-          onClick={() => {
-            onMessagePerson(sub);
-            onDone?.();
-          }}
-        >
-          <MessageSquare aria-hidden />
-          {card && "Message"}
-        </Button>
+        <Hint label={card ? undefined : "Message"}>
+          <Button
+            variant={card ? "default" : "outline"}
+            size={card ? "default" : "icon"}
+            className={cn(
+              card ? "h-11 gap-1.5 max-sm:h-11" : "size-11 max-sm:size-11",
+              card && !profiles && "col-span-2",
+            )}
+            aria-label={`Message ${name}`}
+            onClick={() => {
+              onMessagePerson(sub);
+              onDone?.();
+            }}
+          >
+            <MessageSquare aria-hidden />
+            {card && "Message"}
+          </Button>
+        </Hint>
       )}
     </div>
   );

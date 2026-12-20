@@ -38,7 +38,7 @@ export const radioChannel = (station: string) => `radio:${station}`;
 export const RADIO_ROOMS_CHANNEL = "radio:rooms";
 
 /** Rooms the radio runs at once unless `RADIO_MAX_LIVE_ROOMS` says otherwise. Each is a yt-dlp and ffmpeg pipeline. */
-export const DEFAULT_MAX_LIVE_ROOMS = 3;
+export const DEFAULT_MAX_LIVE_ROOMS = 5;
 /** A person's room closes after nobody has listened for this long, unless `RADIO_ROOM_IDLE_MINUTES` says otherwise. */
 export const DEFAULT_ROOM_IDLE_MINUTES = 10;
 /** A live item is cut after this many minutes unless `RADIO_LIVE_MAX_MINUTES` says otherwise. */
@@ -351,8 +351,12 @@ export type NowPlaying = z.infer<typeof NowPlaying>;
 /** `public` rooms are listed for everyone; `unlisted` ones only for their owner and admins, and open by link. */
 export const RoomVisibility = z.enum(["public", "unlisted"]);
 export type RoomVisibility = z.infer<typeof RoomVisibility>;
-/** `house`: made by admins (Paradise FM), never closes by itself. `user`: anyone's, closes when empty. */
-export const RoomKind = z.enum(["house", "user"]);
+/**
+ * `house`: made by admins (Paradise FM), never closes by itself. `user`: anyone's, closes when empty.
+ * `live`: a 24/7 internet station from the admins' catalog (`radio-live.ts`). It has no queue and
+ * no worker: the browser plays it straight from its source.
+ */
+export const RoomKind = z.enum(["house", "user", "live"]);
 export type RoomKind = z.infer<typeof RoomKind>;
 
 /** Emoji only (skin tones, flags and ZWJ sequences included), no text. */
@@ -517,7 +521,11 @@ export const StationPatch = z
 export type StationPatch = z.infer<typeof StationPatch>;
 
 /** `POST /api/radio/stations` (admins): a house room with a chosen id. */
-export const StationCreate = z.object({ id: StationId, name: z.string().trim().min(1).max(40) });
+export const StationCreate = z.object({
+  // `live-` names the 24/7 stations (`radio-live.ts`).
+  id: StationId.refine((id) => !id.startsWith("live-"), "reserved"),
+  name: z.string().trim().min(1).max(40),
+});
 export type StationCreate = z.infer<typeof StationCreate>;
 
 /** `POST /api/radio/rooms` (anyone): a room of your own. */
@@ -529,6 +537,19 @@ export const RoomCreate = z.object({
   autoplay_preset_id: z.int().nullable().default(null),
 });
 export type RoomCreate = z.infer<typeof RoomCreate>;
+
+/** What the rooms grid shows about a 24/7 station (`kind: "live"`), beside its name and emoji. */
+export const LiveStationInfo = z.object({
+  genre: z.string(),
+  description: z.string(),
+  /** `#rrggbb`, the card's accent. */
+  color: z.string().regex(/^#[0-9a-f]{6}$/i),
+  artwork_url: z.string().nullable(),
+  /** Who runs the station ("Radio Paradise"), credited on the card. */
+  source: z.string(),
+  homepage_url: z.string().nullable(),
+});
+export type LiveStationInfo = z.infer<typeof LiveStationInfo>;
 
 /** One room in the list: who is in it and what plays. */
 export const RoomSummary = z.object({
@@ -550,6 +571,8 @@ export const RoomSummary = z.object({
     })
     .nullable(),
   queue_length: z.int(),
+  /** Set for a 24/7 station (`station.kind === "live"`), null for a room. */
+  live_station: LiveStationInfo.nullable().default(null),
 });
 export type RoomSummary = z.infer<typeof RoomSummary>;
 
@@ -560,7 +583,7 @@ export type RoomSummary = z.infer<typeof RoomSummary>;
 export const RoomCreateBlock = z.enum(["full", "own_room", "radio_off"]);
 export type RoomCreateBlock = z.infer<typeof RoomCreateBlock>;
 
-/** `GET /api/radio/rooms`: house rooms first, then by listeners. */
+/** `GET /api/radio/rooms`: house rooms first, then by listeners, then the 24/7 stations in catalog order. */
 export const RoomList = z.object({
   rooms: z.array(RoomSummary),
   live: z.int(),

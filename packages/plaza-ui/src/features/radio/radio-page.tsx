@@ -1,4 +1,4 @@
-import { DEFAULT_STATION, StationId, type RadioSnapshot } from "@plaza/contracts";
+import { DEFAULT_STATION, isLiveStationKey, StationId, type RadioSnapshot } from "@plaza/contracts";
 import { ArrowLeft, Radio, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
@@ -10,6 +10,7 @@ import { AddBox } from "./add-box";
 import { AdminPanel } from "./admin-panel";
 import { AutoplaySetting } from "./autoplay-select";
 import { ListenersList } from "./listeners-list";
+import { LiveStationView } from "./live-station-view";
 import { NowPlayingCard, type Me } from "./now-playing";
 import { QueueList } from "./queue-list";
 import { apiErrorCopy, OFF_COPY } from "./radio-format";
@@ -147,10 +148,12 @@ export function RadioPage() {
         ) : (
           <Status>Loading…</Status>
         )
+      ) : room && isLiveStationKey(room) ? (
+        <LiveStationView key={room} station={room} me={person} onBack={() => open(null)} />
       ) : room ? (
         <RoomView key={room} station={room} me={person} onBack={() => open(null)} />
       ) : rooms.data ? (
-        <RoomsGrid list={rooms.data} onOpen={open} />
+        <RoomsGrid list={rooms.data} onOpen={open} isAdmin={person.isAdmin} />
       ) : rooms.isError ? (
         <Status error>The radio did not load.</Status>
       ) : (

@@ -1,5 +1,8 @@
 import { WIDGETS, type LayoutTile, type StandbyFeed, type WidgetDef } from "@plaza/contracts";
 import { z } from "zod";
+import { Checkbox } from "../components/ui/checkbox";
+import { Input } from "../components/ui/input";
+import { Label } from "../components/ui/label";
 import { RadioRoomField } from "./radio-widget";
 
 type Field = { key: string; label: string; kind: "number" | "string" | "boolean" | "radio-room"; integer: boolean };
@@ -19,14 +22,15 @@ export function optionFields(def: WidgetDef): Field[] {
 
 export const hasSettings = (tile: LayoutTile) => optionFields(WIDGETS[tile.widget]).length > 0;
 
-export const inputClass = "h-9 w-full rounded-md border bg-surface-1 px-2 text-14";
+/** Sizes a field in a tile or board form; the rest comes from Input / SelectTrigger. */
+export const inputClass = "h-9 rounded-md px-2";
 
 export function Labeled({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <label className="flex flex-col gap-1 text-12 font-medium text-secondary">
+    <Label className="flex-col items-stretch gap-1 text-12 leading-normal text-secondary">
       {label}
       {children}
-    </label>
+    </Label>
   );
 }
 
@@ -55,13 +59,13 @@ export function TileSettings({
             </Labeled>
           );
         return field.kind === "boolean" ? (
-          <label key={field.key} className="flex items-center gap-2 text-14">
-            <input type="checkbox" checked={Boolean(value)} onChange={(e) => set(e.target.checked)} />
+          <Label key={field.key} className="text-14 leading-normal font-regular">
+            <Checkbox checked={Boolean(value)} onCheckedChange={(checked) => set(checked === true)} />
             {field.label}
-          </label>
+          </Label>
         ) : (
           <Labeled key={field.key} label={field.label}>
-            <input
+            <Input
               className={inputClass}
               type={field.kind === "number" ? "number" : "text"}
               step={field.kind === "number" ? (field.integer ? 1 : "any") : undefined}

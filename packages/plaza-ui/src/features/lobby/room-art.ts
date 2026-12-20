@@ -1,4 +1,15 @@
-import type { LobbyRoomDef, LobbyRoomId, Seat } from "@plaza/contracts";
+import { doorSide, type LobbyRoomDef, type LobbyRoomId, type Seat } from "@plaza/contracts";
+import { bigPlant, plant, SHADOW, wallClock, type Paint, type Palette } from "./room-art-kit";
+import {
+  OUTDOOR,
+  paintObject,
+  paintOutdoor,
+  paintSideDoor,
+  paintWorldSeat,
+  WORLD_DECOR,
+  WORLD_PALETTES,
+  WORLD_WALL_FEATURES,
+} from "./room-art-world";
 
 /**
  * The still part of each room, painted once into a small canvas at one pixel per `UNIT` lobby
@@ -7,46 +18,33 @@ import type { LobbyRoomDef, LobbyRoomId, Seat } from "@plaza/contracts";
  */
 export const UNIT = 2;
 
-type Paint = (x: number, y: number, w: number, h: number, color: string) => void;
-
-type Palette = {
-  floorA: string;
-  floorB: string;
-  wall: string;
-  wallTrim: string;
-  window: string;
-};
-
 const PALETTES: Record<LobbyRoomId, Palette> = {
   hallway: { floorA: "#e9dcc4", floorB: "#d9c8a9", wall: "#8f7a9e", wallTrim: "#6c5a7b", window: "#d8ecf7" },
   lounge: { floorA: "#c99a68", floorB: "#bb8a5a", wall: "#6d8fb5", wallTrim: "#4d6d93", window: "#bfe3f5" },
   library: { floorA: "#7d8f70", floorB: "#738566", wall: "#5b3f2c", wallTrim: "#432c1e", window: "#f4e4b8" },
   cafe: { floorA: "#eadfcc", floorB: "#d6c5aa", wall: "#e07a5f", wallTrim: "#b85c45", window: "#fff1c9" },
+  ...WORLD_PALETTES,
 };
 
-const SHADOW = "rgba(0,0,0,0.16)";
-/** Stretches of wall (x from, x to) taken by the fireplace or the menu board, where no window goes. */
-const WALL_FEATURES: Record<LobbyRoomId, [number, number][]> = {
-  hallway: [
-    [200, 400],
-    [572, 772],
-    [944, 1144],
-  ],
+/**
+ * Stretches of wall (x from, x to) taken by the fireplace or the menu board, where no window goes.
+ * Objects hung on the wall (screens, lifts) keep their stretch free by themselves (`wallTaken`).
+ */
+const WALL_FEATURES: Partial<Record<LobbyRoomId, [number, number][]>> = {
   lounge: [[590, 770]],
-  library: [],
   cafe: [[560, 720]],
+  ...WORLD_WALL_FEATURES,
 };
+/** Rooms without windows: the library has shelves along its wall, the hallway its doors. */
+const NO_WINDOWS: ReadonlySet<LobbyRoomId> = new Set(["library", "hallway"]);
+
+const wallTaken = (room: LobbyRoomDef, wallBottom: number): [number, number][] => [
+  ...(WALL_FEATURES[room.id] ?? []),
+  ...room.objects.filter((object) => object.y < wallBottom).map((o): [number, number] => [o.x - 16, o.x + o.w + 16]),
+];
 const BOOKS = ["#c0392b", "#2e86c1", "#27ae60", "#f1c40f", "#8e44ad", "#e67e22", "#16a085"];
 
-function plant(p: Paint, x: number, y: number) {
-  p(x - 10, y + 4, 20, 14, "#a0603a");
-  p(x - 8, y + 2, 16, 4, "#b8743f");
-  p(x - 14, y - 16, 28, 20, "#3f8f5a");
-  p(x - 8, y - 24, 16, 12, "#4fa66b");
-  p(x - 18, y - 8, 8, 8, "#357a4c");
-}
-
-function seatFurniture(p: Paint, seat: Seat, room: LobbyRoomId) {
+function seatFurniture(p: Paint, seat: Seat, room: LobbyRoomId, index: number) {
   const { x, y } = seat;
   switch (seat.kind) {
     case "desk": {
@@ -81,29 +79,43 @@ function seatFurniture(p: Paint, seat: Seat, room: LobbyRoomId) {
       p(x + 6, y + 6, 4, 10, "#5b4636");
       p(x - 12, y - 4, 24, 12, "#c0392b");
       return;
+    default:
+      // Benches, chairs, beds, hammocks and the presenter's spot.
+      paintWorldSeat(p, seat, room, index);
   }
 }
 
 const decor: Record<LobbyRoomId, (p: Paint, room: LobbyRoomDef, palette: Palette) => void> = {
   hallway(p) {
-    // A long runner from the entrance to the doors, a notice board, benches' rug and plants.
-    p(560, 150, 224, 400, "#a14b45");
-    p(568, 150, 208, 400, "#b85c50");
-    for (let y = 170; y < 550; y += 40) p(660, y, 24, 8, "#e8c07a");
+    // A long runner from the entrance to the lift, the floor guide, pictures, benches' rugs and plants.
+    p(848, 150, 224, 400, "#a14b45");
+    p(856, 150, 208, 400, "#b85c50");
+    for (let y = 186; y < 550; y += 40) p(948, y, 24, 8, "#e8c07a");
     p(120, 430, 150, 90, "#6c8f7a");
-    p(1104, 430, 150, 90, "#6c8f7a");
-    p(470, 36, 64, 44, "#8a5a2b");
-    p(474, 40, 56, 36, "#e9dcc4");
-    p(480, 46, 18, 12, "#f2d06b");
-    p(504, 50, 20, 14, "#9fd3e8");
-    p(810, 36, 64, 44, "#8a5a2b");
-    p(814, 40, 56, 36, "#e9dcc4");
-    p(822, 46, 20, 14, "#f4a4a4");
-    p(848, 52, 16, 12, "#b8e0a0");
+    p(1620, 430, 150, 90, "#6c8f7a");
+    // The floor guide beside the lift: one coloured row per floor.
+    p(1034, 22, 48, 60, "#40464c");
+    for (const [i, colour] of ["#2f9e6e", "#3c64b1", "#e07a2f"].entries()) {
+      p(1040, 28 + i * 18, 10, 12, colour);
+      p(1054, 32 + i * 18, 22, 4, "#e9dcc4");
+    }
+    // Pictures between the doors.
+    for (const [x, colour] of [
+      [330, "#9fd3e8"],
+      [610, "#f4a4a4"],
+      [1250, "#b8e0a0"],
+    ] as const) {
+      p(x, 34, 64, 44, "#8a5a2b");
+      p(x + 4, 38, 56, 36, "#e9dcc4");
+      p(x + 10, 50, 44, 18, colour);
+      p(x + 18, 44, 14, 10, "#f2d06b");
+    }
+    wallClock(p, 1540, 50);
     plant(p, 60, 150);
-    plant(p, 1284, 150);
+    plant(p, 1850, 150);
     plant(p, 60, 540);
-    plant(p, 1284, 540);
+    plant(p, 1850, 540);
+    bigPlant(p, 1810, 250);
   },
   lounge(p) {
     // The rug and coffee table, the fireplace, the arcade, the board-game table, bean bags, plants.
@@ -193,6 +205,7 @@ const decor: Record<LobbyRoomId, (p: Paint, room: LobbyRoomDef, palette: Palette
     plant(p, 40, 690);
     plant(p, 980, 690);
   },
+  ...WORLD_DECOR,
 };
 
 export function paintRoom(room: LobbyRoomDef): HTMLCanvasElement {
@@ -214,6 +227,14 @@ export function paintRoom(room: LobbyRoomDef): HTMLCanvasElement {
   const { width, height } = room.size;
   const wallBottom = room.walk.minY - 26;
 
+  if (OUTDOOR.has(room.id)) {
+    paintOutdoor(p, room, palette);
+    decor[room.id](p, room, palette);
+    for (const object of room.objects) paintObject(p, object);
+    room.seats.forEach((seat, i) => seatFurniture(p, seat, room.id, i));
+    return canvas;
+  }
+
   // Floor: planks or tiles, 32 units each.
   for (let y = wallBottom; y < height; y += 32)
     for (let x = 0; x < width; x += 32) {
@@ -225,9 +246,10 @@ export function paintRoom(room: LobbyRoomDef): HTMLCanvasElement {
   p(0, 0, width, wallBottom, palette.wall);
   p(0, wallBottom - 8, width, 8, palette.wallTrim);
   p(0, wallBottom, width, 6, SHADOW);
-  if (room.id !== "library" && room.id !== "hallway")
+  const taken = wallTaken(room, wallBottom);
+  if (!NO_WINDOWS.has(room.id))
     for (let x = 80; x < width - 80; x += 200) {
-      if (WALL_FEATURES[room.id].some(([from, to]) => x + 72 > from && x < to)) continue;
+      if (taken.some(([from, to]) => x + 72 > from && x < to)) continue;
       p(x, 12, 72, 34, palette.wallTrim);
       p(x + 4, 16, 64, 26, palette.window);
       p(x + 34, 16, 4, 26, palette.wallTrim);
@@ -237,7 +259,10 @@ export function paintRoom(room: LobbyRoomDef): HTMLCanvasElement {
   p(width - 12, wallBottom, 12, height, palette.wallTrim);
   // Doors: an opening in the top wall with a frame and a mat, or a doorway in the bottom wall.
   for (const door of room.doors) {
-    if (door.y <= room.walk.minY) {
+    const side = doorSide(room, door);
+    if (side === "left" || side === "right") {
+      paintSideDoor(p, room, door, palette);
+    } else if (side === "top") {
       p(door.x - 8, wallBottom - 92, door.w + 16, 92, palette.wallTrim);
       p(door.x, wallBottom - 84, door.w, 84, "#2b2230");
       p(door.x + 6, wallBottom - 78, door.w - 12, 78, "#3b3042");
@@ -248,9 +273,12 @@ export function paintRoom(room: LobbyRoomDef): HTMLCanvasElement {
       p(door.x, height - 26, door.w, 12, "#8a5a2b");
     }
   }
-  if (room.doors.length === 0) p(room.spawn.x - 10, height - 14, room.spawn.w + 20, 14, "#8a5a2b");
+  // A room with no door and no lift still shows where people come in.
+  if (room.doors.length === 0 && room.objects.every((object) => object.kind !== "lift"))
+    p(room.spawn.x - 10, height - 14, room.spawn.w + 20, 14, "#8a5a2b");
 
   decor[room.id](p, room, palette);
-  for (const seat of room.seats) seatFurniture(p, seat, room.id);
+  for (const object of room.objects) paintObject(p, object);
+  room.seats.forEach((seat, i) => seatFurniture(p, seat, room.id, i));
   return canvas;
 }

@@ -9,8 +9,10 @@ import {
   type LobbyPerson,
   type LobbyRoomDef,
   type LobbyServerEvent,
+  type ObjectUse,
   type Point,
   type Seat,
+  type UseRefusal,
 } from "@plaza/contracts";
 import { createTrack, createTimeline, insertSample, observe, resetTrack, type Timeline, type Track } from "./interp";
 import { acknowledge, createPredictor, rejoin, type Predictor } from "./motion";
@@ -38,6 +40,8 @@ export type LobbyState = {
   timeline: Timeline;
   /** You, predicted. Created at the first snapshot; kept across a resubscribe to the same room. */
   self: Predictor | null;
+  /** Room objects in use (a coffee brewing), by object id, with local `until` times. */
+  objects: Map<string, ObjectUse>;
 };
 
 export type ChatLine = { id: string; sub: string; name: string; text: string; at: string };
@@ -51,10 +55,11 @@ export type Change =
   | "none"
   | { chat: ChatLine }
   | { seatTaken: string }
-  | { interaction: Interaction };
+  | { interaction: Interaction }
+  | { useRefused: { object: string; reason: UseRefusal } };
 
 export function createLobbyState(room: LobbyRoomDef, self: Predictor | null = null): LobbyState {
-  return { room, you: null, people: new Map(), mutedUntil: null, timeline: createTimeline(), self };
+  return { room, you: null, people: new Map(), mutedUntil: null, timeline: createTimeline(), self, objects: new Map() };
 }
 
 function bubbleOf(person: LobbyPerson, now: number): Entry["bubble"] {
@@ -87,6 +92,9 @@ export function applyEvent(state: LobbyState, event: LobbyServerEvent, now: numb
       state.you = event.you;
       state.mutedUntil = event.muted_until;
       state.people = new Map(event.people.map((person) => [person.sub, entryOf(person, now, t)]));
+      state.objects = new Map(
+        (event.objects ?? []).map((use) => [use.id, { by: use.by, until: localUntil(use.until, t, now) }]),
+      );
       const me = state.people.get(event.you)?.person;
       if (me) {
         const ack = event.ack ?? 0;
@@ -164,9 +172,38 @@ export function applyEvent(state: LobbyState, event: LobbyServerEvent, now: numb
     case "muted":
       state.mutedUntil = event.until;
       return "muted";
+    case "use": {
+      // Server times, moved onto this browser's clock so a skewed clock still shows the full effect.
+      const at = Date.parse(event.at);
+      state.objects.set(event.object, { by: event.sub, until: localUntil(event.until, at, now) });
+      const entry = state.people.get(event.sub);
+      if (entry) entry.person = { ...entry.person, status: event.status };
+      return "roster";
+    }
+    case "use_refused":
+      return { useRefused: { object: event.object, reason: event.reason } };
     case "door":
       return "none";
   }
+}
+
+/** A server time `until`, sent at server time `sentAt` and heard at local `now`, on the local clock. */
+function localUntil(until: string, sentAt: number, now: number): number {
+  const ms = Date.parse(until) - sentAt;
+  return Number.isFinite(ms) ? now + Math.max(0, ms) : now;
+}
+
+/** The effect running on `object` at `now`: who and how far through (0 to 1), or null. */
+export function objectUseAt(
+  state: Pick<LobbyState, "objects">,
+  object: string,
+  now: number,
+  durationMs: number,
+): { by: string; progress: number } | null {
+  const use = state.objects.get(object);
+  if (!use || use.until <= now) return null;
+  const left = use.until - now;
+  return { by: use.by, progress: durationMs > 0 ? Math.min(1, Math.max(0, 1 - left / durationMs)) : 1 };
 }
 
 export function bubbleAt(entry: Entry, now: number): string | null {

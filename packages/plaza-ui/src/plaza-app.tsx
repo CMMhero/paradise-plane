@@ -1,14 +1,13 @@
 import { trimTrailingSlashes } from "@plaza/contracts";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useMemo, useState, type ReactNode } from "react";
 import { Outlet, useRoutes, type RouteObject } from "react-router";
 import { BadgeToaster } from "./components/achievements/badge-toaster";
 import { TooltipProvider } from "./components/ui/tooltip";
 import { FocusChip } from "./features/focus";
 import { LobbyPage } from "./features/lobby";
-import { NotificationBell } from "./features/notifications";
-import { RadioChip } from "./features/radio";
 import { HostChatProvider, type HostChat } from "./host-chat";
+import { HostLobbyToolsProvider, type HostLobbyTools } from "./host-lobby-tools";
 import { HostWidgetsProvider, type HostWidgets } from "./host-widgets";
 import { cn } from "./lib/utils";
 import { RealtimeProvider } from "./lib/realtime-context";
@@ -17,8 +16,15 @@ import { useFeatures } from "./hooks/use-features";
 import { PlazaFeaturesContext, PlazaLocationProvider, serverBaseOf, type PlazaLocation } from "./plaza-context";
 import { gated, PLAZA_PAGE_ROUTES } from "./plaza-routes";
 import { StandbyLauncher } from "./standby/launcher";
-import { PinButton } from "./standby/pin-button";
 import { StandbyScreen } from "./standby/standby-screen";
+
+// Loaded on its own, after the root renders: the lobby session stays out of the host's first bundle.
+const LobbyAutoPresence = lazy(() =>
+  import("./features/lobby/auto-presence").then((module) => ({ default: module.LobbyAutoPresence })),
+);
+const UnlockToaster = lazy(() =>
+  import("./features/lobby/unlock-toaster").then((module) => ({ default: module.UnlockToaster })),
+);
 
 export type PlazaAppProps = {
   /**
@@ -44,7 +50,7 @@ export type PlazaAppProps = {
   features?: readonly string[];
   /**
    * The host's own widgets, as for `PlazaHomeBoardProps.hostWidgets`. Focus shows the host's
-   * Stickies as a tab, and Pin to Home can pin them.
+   * Stickies next to the timer on the same page, and Pin to Home can pin them.
    */
   hostWidgets?: HostWidgets;
   /**
@@ -52,11 +58,16 @@ export type PlazaAppProps = {
    * chat is off: the lobby then offers no way to message anyone.
    */
   hostChat?: HostChat;
+  /**
+   * The host's work tools for the lobby: what the widget boards in the rooms show (your work
+   * items, announcements, stickies, quick links) and the Work panel (new work item, wiki, quick
+   * links, department work). Each member is optional; the lobby hides what is left out.
+   */
+  hostLobbyTools?: HostLobbyTools;
 };
 
 /**
- * The page frame inside the host's own layout: Pin to Home for the page on screen, the running focus timer, the radio chip while
- * music plays, the notification bell and the Standby button above the page, and toasts for newly earned badges.
+ * The page frame inside the host's own layout: the running focus timer (only while it runs), Standby's keys and auto enter, and toasts for newly earned badges.
  * `wide` (the lobby) uses the whole width the host gives it and less padding, so the room is as large as it can be.
  */
 function PlazaFrame({ wide = false }: { wide?: boolean }) {
@@ -68,15 +79,21 @@ function PlazaFrame({ wide = false }: { wide?: boolean }) {
         wide ? "px-3 py-2 sm:px-4 sm:py-3" : "max-w-5xl px-4 py-3 sm:gap-4 sm:px-6 sm:py-6",
       )}
     >
-      <div className="flex flex-wrap items-center justify-end gap-1">
-        <PinButton />
-        {features.isOn("display") && <StandbyLauncher />}
-        {features.isOn("radio") && <RadioChip />}
-        {features.isOn("focus") && <FocusChip />}
-        <NotificationBell />
-      </div>
+      {/* No header row of buttons: radio, lobby and notifications live in the host's top bar. Standby
+          keeps its Shift+S key and auto enter without a button; the focus timer shows only while it runs. */}
+      {features.isOn("display") && <StandbyLauncher showButton={false} />}
+      {features.isOn("focus") && (
+        <div className="flex justify-end empty:hidden">
+          <FocusChip />
+        </div>
+      )}
       <Outlet />
       <BadgeToaster />
+      {features.isOn("lobby") && (
+        <Suspense fallback={null}>
+          <UnlockToaster />
+        </Suspense>
+      )}
     </div>
   );
 }
@@ -91,7 +108,10 @@ function PlazaRoutes() {
   return useRoutes(APP_ROUTES);
 }
 
-/** Its own API client, query cache and location for whatever Plaza renders inside. */
+/**
+ * Its own API client, query cache and location for whatever Plaza renders inside. In the app (not
+ * on a paired screen) it also keeps the person in the lobby, see `LobbyAutoPresence`.
+ */
 export function PlazaRoot({
   apiBase = DEFAULT_API_BASE,
   getToken,
@@ -105,9 +125,9 @@ export function PlazaRoot({
   features?: readonly string[];
   children: ReactNode;
 }) {
-  const latest = useRef(getToken);
-  latest.current = getToken;
-  const [client] = useState(() => createApiClient({ apiBase, getToken: (options) => latest.current(options) }));
+  // The client holds no state of its own (just the base and the token source), so a new `getToken`
+  // simply makes a new one, and every request asks the current token source.
+  const client = useMemo(() => createApiClient({ apiBase, getToken }), [apiBase, getToken]);
   setApiClient(client);
   const [queries] = useState(() => new QueryClient());
   return (
@@ -116,6 +136,11 @@ export function PlazaRoot({
         <PlazaFeaturesContext.Provider value={features ?? null}>
           <RealtimeProvider>
             <TooltipProvider>{children}</TooltipProvider>
+            {location.mode === "app" && (
+              <Suspense fallback={null}>
+                <LobbyAutoPresence />
+              </Suspense>
+            )}
           </RealtimeProvider>
         </PlazaFeaturesContext.Provider>
       </PlazaLocationProvider>
@@ -137,6 +162,7 @@ export function PlazaApp({
   features,
   hostWidgets = {},
   hostChat,
+  hostLobbyTools,
 }: PlazaAppProps) {
   const mount = trimTrailingSlashes(basePath);
   return (
@@ -148,9 +174,11 @@ export function PlazaApp({
     >
       <HostWidgetsProvider value={hostWidgets}>
         <HostChatProvider value={hostChat ?? null}>
-          <div className="plaza-app text-primary" data-theme={theme}>
-            <PlazaRoutes />
-          </div>
+          <HostLobbyToolsProvider value={hostLobbyTools ?? null}>
+            <div className="plaza-app text-primary" data-theme={theme}>
+              <PlazaRoutes />
+            </div>
+          </HostLobbyToolsProvider>
         </HostChatProvider>
       </HostWidgetsProvider>
     </PlazaRoot>

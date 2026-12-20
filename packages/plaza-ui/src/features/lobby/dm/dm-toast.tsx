@@ -1,6 +1,7 @@
 import type { LobbyOnline } from "@plaza/contracts";
 import { X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Button } from "../../../components/ui/button";
 import type { HostChat, HostDirectMessage } from "../../../host-chat";
 import { toastsFor } from "./inbox";
 import { PersonFace } from "./person-face";
@@ -15,11 +16,18 @@ export function useMessageToast(chat: HostChat | null, openWith: string | null) 
   const [toast, setToast] = useState<HostDirectMessage | null>(null);
   const timer = useRef<number | undefined>(undefined);
   const openRef = useRef(openWith);
-  openRef.current = openWith;
+  const chatRef = useRef(chat);
+  useLayoutEffect(() => {
+    openRef.current = openWith;
+    chatRef.current = chat;
+  });
+  // The host may hand a new chat object every render; only a new `subscribe` means a new feed.
+  const subscribe = chat?.subscribe;
 
   useEffect(() => {
-    if (!chat) return;
-    const unsubscribe = chat.subscribe((message) => {
+    const current = chatRef.current;
+    if (!subscribe || !current) return;
+    const unsubscribe = current.subscribe((message) => {
       if (!toastsFor(message, openRef.current)) return;
       setToast(message);
       window.clearTimeout(timer.current);
@@ -29,7 +37,7 @@ export function useMessageToast(chat: HostChat | null, openWith: string | null) 
       unsubscribe();
       window.clearTimeout(timer.current);
     };
-  }, [chat?.subscribe]);
+  }, [subscribe]);
 
   return { toast, dismiss: () => setToast(null) };
 }
@@ -52,25 +60,26 @@ export function MessageToast({
       aria-live="polite"
       className="absolute top-2 left-1/2 z-20 flex w-[min(22rem,calc(100%-1rem))] -translate-x-1/2 items-start gap-1 rounded-2xl bg-surface-1/95 p-1 shadow-overlay-200"
     >
-      <button
-        type="button"
+      <Button
+        variant="ghost"
         onClick={onOpen}
-        className="flex min-h-11 min-w-0 flex-1 items-start gap-2 rounded-xl p-1.5 text-left outline-none hover:bg-layer-1 focus-visible:ring-3 focus-visible:ring-accent-strong/50"
+        className="h-auto min-h-11 min-w-0 flex-1 items-start justify-start gap-2 rounded-xl p-1.5 text-left font-regular whitespace-normal hover:bg-layer-1 max-sm:h-auto"
       >
         <PersonFace name={message.name} avatarUrl={message.avatarUrl} online={online} size={32} />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-13 font-semibold">{message.name}</span>
           <span className="line-clamp-2 text-13 text-secondary">{message.text}</span>
         </span>
-      </button>
-      <button
-        type="button"
+      </Button>
+      <Button
+        variant="ghost"
+        size="icon"
         onClick={onDismiss}
         aria-label="Dismiss"
-        className="grid size-11 shrink-0 place-items-center rounded-full text-secondary outline-none hover:bg-layer-1 focus-visible:ring-3 focus-visible:ring-accent-strong/50"
+        className="size-11 shrink-0 rounded-full text-secondary hover:bg-layer-1 max-sm:size-11"
       >
         <X className="size-4" aria-hidden />
-      </button>
+      </Button>
     </div>
   );
 }

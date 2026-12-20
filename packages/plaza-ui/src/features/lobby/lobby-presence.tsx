@@ -1,9 +1,10 @@
-import { roomById } from "@plaza/contracts";
+import { isAway, roomById } from "@plaza/contracts";
 import { UsersRound } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import { Button } from "../../components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "../../components/ui/popover";
+import { Hint } from "../../components/ui/tooltip";
 import { useFeatures } from "../../hooks/use-features";
 import { unreadOf, useHostChat } from "../../host-chat";
 import { cn } from "../../lib/utils";
@@ -58,32 +59,33 @@ function PresenceButton() {
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="relative"
-          aria-label={unread > 0 ? `Lobby, ${unread} unread messages` : "Lobby"}
-          title={messages > 0 ? `${messages} unread direct messages` : undefined}
-        >
-          <UsersRound />
-          {unread > 0 ? (
-            <span
-              aria-hidden
-              className="absolute -top-0.5 -right-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-accent-primary px-1 text-[10px] leading-none font-semibold text-on-color tabular-nums ring-2 ring-surface-1"
-            >
-              {unread > 9 ? "9+" : unread}
-            </span>
-          ) : (
-            joined && (
+      <Hint label={messages > 0 ? `${messages} unread direct messages` : undefined}>
+        <PopoverTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="relative"
+            aria-label={unread > 0 ? `Lobby, ${unread} unread messages` : "Lobby"}
+          >
+            <UsersRound />
+            {unread > 0 ? (
               <span
                 aria-hidden
-                className="absolute top-1 right-1 size-2 rounded-full bg-success-primary ring-2 ring-surface-1"
-              />
-            )
-          )}
-        </Button>
-      </PopoverTrigger>
+                className="absolute -top-0.5 -right-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-accent-primary px-1 text-[10px] leading-none font-semibold text-on-color tabular-nums ring-2 ring-surface-1"
+              >
+                {unread > 9 ? "9+" : unread}
+              </span>
+            ) : (
+              joined && (
+                <span
+                  aria-hidden
+                  className="absolute top-1 right-1 size-2 rounded-full bg-success-primary ring-2 ring-surface-1"
+                />
+              )
+            )}
+          </Button>
+        </PopoverTrigger>
+      </Hint>
       <PopoverContent align="end" className="flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-3">
         {open && (
           <>
@@ -120,13 +122,15 @@ function PresenceButton() {
             {joined && here.length > 0 && (
               <ul className="flex items-center gap-1" aria-label={`People in the ${room.name}`}>
                 {here.slice(0, FACES).map((person) => (
-                  <li key={person.sub} title={person.name} className={cn(person.idle && "opacity-50")}>
-                    <AvatarSwatch avatar={person.avatar} initials={person.initials} photo={person.photo} size={28} />
-                    <span className="sr-only">
-                      {person.name}
-                      {person.idle ? ", idle" : ""}
-                    </span>
-                  </li>
+                  <Hint key={person.sub} label={person.name}>
+                    <li className={cn(isAway(person) && "opacity-50")}>
+                      <AvatarSwatch avatar={person.avatar} initials={person.initials} photo={person.photo} size={28} />
+                      <span className="sr-only">
+                        {person.name}
+                        {isAway(person) ? ", away" : ""}
+                      </span>
+                    </li>
+                  </Hint>
                 ))}
                 {here.length > FACES && <li className="text-12 text-secondary">+{here.length - FACES}</li>}
               </ul>

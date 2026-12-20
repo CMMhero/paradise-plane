@@ -1,5 +1,5 @@
 import { RealtimeTicket, type Channel } from "@plaza/contracts";
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { apiFetch } from "./api-client";
 import {
   createRealtimeClient,
@@ -21,7 +21,13 @@ type Realtime = { client: RealtimeClient; status: RealtimeStatus };
 
 const RealtimeContext = createContext<Realtime | null>(null);
 
-type Shared = { client: RealtimeClient; statusListeners: Set<(status: RealtimeStatus) => void>; holders: number };
+type Shared = {
+  client: RealtimeClient;
+  statusListeners: Set<(status: RealtimeStatus) => void>;
+  holders: number;
+  /** Removes the page listeners that wake the client. */
+  unwake: () => void;
+};
 let shared: Shared | null = null;
 /**
  * A root that unmounts while another mounts in the same commit (a route change) must not close
@@ -44,9 +50,24 @@ export function sharedRealtime(): Shared {
         for (const listener of statusListeners) listener(status);
       },
     });
-    shared = { client, statusListeners, holders: 0 };
+    shared = { client, statusListeners, holders: 0, unwake: wakeOnReturn(client) };
   }
   return shared;
+}
+
+/** A laptop waking up or a tab shown again reconnects at once instead of waiting out the backoff. */
+function wakeOnReturn(client: RealtimeClient): () => void {
+  if (typeof window === "undefined" || typeof document === "undefined") return () => {};
+  const wake = () => client.wake();
+  const onVisibility = () => {
+    if (!document.hidden) client.wake();
+  };
+  window.addEventListener("online", wake);
+  document.addEventListener("visibilitychange", onVisibility);
+  return () => {
+    window.removeEventListener("online", wake);
+    document.removeEventListener("visibilitychange", onVisibility);
+  };
 }
 
 /** Keeps the shared client open for something outside React (the lobby session). Returns the release. */
@@ -78,6 +99,7 @@ function release(held: Shared) {
   held.holders -= 1;
   setTimeout(() => {
     if (held.holders > 0 || shared !== held) return;
+    held.unwake();
     held.client.close();
     shared = null;
   }, RELEASE_GRACE_MS);
@@ -90,6 +112,9 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const current = sharedRealtime();
     if (current !== held) {
+      // The client picked while rendering was closed (released past its grace) before this commit:
+      // switch to the tab's live one. Syncing with that external client is what the effect is for.
+      // oxlint-disable-next-line react/set-state-in-effect -- re-acquiring a shared client closed outside React
       setHeld(current);
       return;
     }
@@ -117,7 +142,9 @@ export function useRealtime(): Realtime {
 export function useChannel(channel: Channel, onMessage: (message: ChannelMessage) => void) {
   const { client, status } = useRealtime();
   const latest = useRef(onMessage);
-  latest.current = onMessage;
+  useLayoutEffect(() => {
+    latest.current = onMessage;
+  });
   useEffect(() => client.subscribe(channel, (message) => latest.current(message)), [client, channel]);
   return { status, publish: (data: unknown) => client.publish(channel, data) };
 }

@@ -3,13 +3,26 @@ import {
   areaAt,
   clampToWalk,
   doorAt,
-  INTERACT_RANGE,
+  freeSpot,
+  inUseRange,
+  objectAt,
+  objectById,
+  isRestSeat,
   seatOf,
+  type LobbyInteraction,
   type LobbyRoomDef,
   type LobbyRoomId,
   type RoomDoor,
+  type RoomObject,
+  type Seat,
 } from "@plaza/contracts";
-import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  type MutableRefObject,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
 import { easeZoom, pinchZoom, wheelZoom, type ZoomStore } from "./camera";
 import type { CardAnchor } from "./dm/person-card";
 import { poseAt, renderTime } from "./interp";
@@ -20,23 +33,27 @@ import {
   nearestFreeSeat,
   roomToScreen,
   screenToRoom,
-  seatAt,
   takenSeats,
   type Camera,
   type LobbyState,
   type Point,
 } from "./lobby-state";
 import { shownAt, type Intent } from "./motion";
-import { isTap, personHit, type Placed } from "./person-pick";
+import { approachPoint, isTap, tapTarget, type Placed } from "./person-pick";
 import { photoCache } from "./photo-cache";
 import { paintRoom } from "./room-art";
+import { drawSeasonOverlay, seasonArt } from "./season-decor";
+import { SeasonGreeting } from "./season-greeting";
+import { useLobbySeason } from "./use-season";
 import { WALK_KEYS } from "./shortcuts";
+import { pickInteraction } from "./world-objects";
+import { PetLayer, setActivePetLayer } from "./pets-layer";
 
 const MAX_FRAME_MS = 100;
 /** Seats this close to you get a hint ring. */
 const HINT_RANGE = 150;
 /** E goes through a door this close to you. */
-const DOOR_RANGE = 70;
+export const DOOR_RANGE = 70;
 /** CSS pixels at the bottom of the stage under the floating action bar: the camera keeps the room above it. */
 const BAR_INSET = 68;
 /** Device pixels per CSS pixel, at most: a 3x phone screen draws at 2x and nobody sees the difference. */
@@ -51,6 +68,10 @@ export type Controls = {
   target: Point | null;
   /** A seat we are walking to; claimed once we are close. */
   pendingSeat: string | null;
+  /** A wave, high five or pat picked from someone's card while out of reach: we walk up, then send it. */
+  pendingInteract: { sub: string; action: LobbyInteraction; walking: boolean } | null;
+  /** A room object we tapped and are walking to (its `stand` spot); used once we get there. */
+  pendingUse: string | null;
 };
 
 export const createControls = (): Controls => ({
@@ -58,7 +79,28 @@ export const createControls = (): Controls => ({
   joy: { x: 0, y: 0 },
   target: null,
   pendingSeat: null,
+  pendingInteract: null,
+  pendingUse: null,
 });
+
+/**
+ * The room's `Controls`, made once and held in a ref: every reader and writer (the frame loop, key
+ * and pointer handlers, the joystick) works on `.current` outside render, never on a prop or state.
+ */
+export function useControls(): MutableRefObject<Controls> {
+  const ref = useRef<Controls | null>(null);
+  if (ref.current === null) ref.current = createControls();
+  return ref as MutableRefObject<Controls>;
+}
+
+/**
+ * Sends a wave, high five or pat to `sub` from the next frame, walking up first when they are out
+ * of reach (the server drops interactions from afar). Any key or the stick cancels the walk.
+ */
+export function queueInteraction(controls: Controls, sub: string, action: LobbyInteraction): void {
+  controls.pendingSeat = null;
+  controls.pendingInteract = { sub, action, walking: false };
+}
 
 /** The door you stand at or next to, for E. */
 export function doorNear(state: LobbyState): RoomDoor | null {
@@ -73,6 +115,15 @@ export function sitOrStand(state: LobbyState, controls: Controls, onStand: () =>
   if (you.person.seat) return onStand();
   const seat = nearestFreeSeat(state, state.self.pos);
   if (!seat) return;
+  controls.pendingInteract = null;
+  controls.pendingSeat = seat.id;
+  controls.target = { x: seat.x, y: seat.y };
+}
+
+/** Walk to `seat` and sit (or lie down) on arrival, dropping any other walk-up. For E and Z. */
+export function walkToSeat(controls: Controls, seat: Seat): void {
+  controls.pendingInteract = null;
+  controls.pendingUse = null;
   controls.pendingSeat = seat.id;
   controls.target = { x: seat.x, y: seat.y };
 }
@@ -92,7 +143,15 @@ export function intentOf(controls: Controls): Intent {
   return controls.target ? { tx: controls.target.x, ty: controls.target.y } : null;
 }
 
-export type Spot = { nearSeat: boolean; area: string | null; door: RoomDoor | null };
+export type Spot = {
+  nearSeat: boolean;
+  area: string | null;
+  door: RoomDoor | null;
+  /** The object E would use where you stand (see `pickInteraction`): null when a door or a nearer seat wins. */
+  object: RoomObject | null;
+  /** The free seat E would take is a bed or hammock ("Lie down"). */
+  restSpot: boolean;
+};
 
 /** A frame as the lobby's trace hook records it (`window.__lobbyTrace`, set by measurement scripts). */
 type TraceFrame = { t: number; p: [string, number, number][] };
@@ -101,7 +160,7 @@ type Props = {
   room: LobbyRoomDef;
   /** Everything the server told us, and you predicted. Mutated outside React; this component only reads it. */
   stateRef: { readonly current: LobbyState };
-  controls: Controls;
+  controls: MutableRefObject<Controls>;
   /** People per room, for the signs over the Hallway's doors. */
   counts: Partial<Record<LobbyRoomId, number>>;
   /** One frame of your walking (see `LobbySession.walk`). */
@@ -109,8 +168,12 @@ type Props = {
   onSit: (seat: string) => void;
   /** You walked into a door. */
   onDoor: (door: RoomDoor) => void;
-  /** Someone else was tapped: where they stand on screen, in stage CSS pixels. */
+  /** Someone else was tapped: where they stand on screen, in stage CSS pixels. Never walks you anywhere. */
   onPersonTap: (sub: string, at: CardAnchor) => void;
+  /** You reached someone after picking a wave, high five or pat out of reach (`queueInteraction`). */
+  onInteract: (sub: string, action: LobbyInteraction) => void;
+  /** You reached an object you tapped (a coffee machine, a rack): use it. */
+  onUseObject: (object: RoomObject) => void;
   /** The zoom the person asked for; the canvas eases towards it and writes wheel and pinch into it. */
   zoom: ZoomStore;
   /** Where you are: a free seat in reach, the area and the door you stand at. Called only on change. */
@@ -127,12 +190,14 @@ type Props = {
 export function LobbyCanvas({
   room,
   stateRef,
-  controls,
+  controls: controlsRef,
   counts,
   onWalk,
   onSit,
   onDoor,
   onPersonTap,
+  onInteract,
+  onUseObject,
   onSpot,
   zoom,
 }: Props) {
@@ -141,20 +206,29 @@ export function LobbyCanvas({
   const probeRef = useRef<HTMLSpanElement>(null);
   const camera = useRef<Camera>({ scale: 1, x: 0, y: 0 });
   const drawn = useRef<Placed[]>([]);
+  /** The room's cats and dogs (pets-layer.ts), for taps. */
+  const petsRef = useRef<PetLayer | null>(null);
   /** Fingers (and the mouse) down on the canvas, by pointer id: where each started and is now. */
   const pointers = useRef(new Map<number, { start: Point; at: Point }>());
   /** A two-finger pinch in progress; its fingers never count as a tap. */
   const pinch = useRef<{ distance: number; zoom: number } | null>(null);
-  const live = useRef({ counts, onWalk, onSit, onDoor, onSpot });
-  live.current = { counts, onWalk, onSit, onDoor, onSpot };
+  const live = useRef({ counts, onWalk, onSit, onDoor, onSpot, onInteract, onUseObject });
+  useLayoutEffect(() => {
+    live.current = { counts, onWalk, onSit, onDoor, onSpot, onInteract, onUseObject };
+  });
+  const season = useLobbySeason()?.id ?? null;
 
   useEffect(() => {
+    const controls = controlsRef.current;
     const wrap = wrapRef.current;
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext("2d");
     if (!wrap || !canvas || !ctx) return;
 
-    const art = paintRoom(room);
+    const art = season ? seasonArt(room, season, paintRoom(room)) : paintRoom(room);
+    const pets = new PetLayer(room, season);
+    petsRef.current = pets;
+    setActivePetLayer(pets);
     let accent = "#3c64b1";
     const readAccent = () => {
       const value = probeRef.current ? getComputedStyle(probeRef.current).backgroundColor : "";
@@ -225,11 +299,30 @@ export function LobbyCanvas({
       const self = state.self;
       let local: Point | null = null;
       if (you && self) {
+        const reach = controls.pendingInteract;
+        if (reach) {
+          // Follow them as they move (their last drawn spot); send once in reach.
+          const them = drawn.current.find((person) => person.sub === reach.sub)?.pos ?? null;
+          const stop = them ? approachPoint(self.pos, them) : null;
+          if (!them || !stop) {
+            controls.pendingInteract = null;
+            if (reach.walking) controls.target = null;
+            if (them) live.current.onInteract(reach.sub, reach.action);
+          } else {
+            reach.walking = true;
+            controls.target = stop;
+          }
+        }
         const intent = intentOf(controls);
         const seated = seatOf(room, you.person.seat) !== null;
         // Seated and not steering: stay put. Any key, stick or tap walks off the seat.
         live.current.onWalk(seated && !intent ? null : intent, dt);
-        if ("dx" in (intent ?? {})) controls.pendingSeat = null;
+        if ("dx" in (intent ?? {})) {
+          controls.pendingSeat = null;
+          controls.pendingInteract = null;
+          controls.pendingUse = null;
+        }
+        pets.steer(self.pos, controls, intent !== null && "dx" in intent, now);
         if (controls.target) {
           const goal = clampToWalk(room, controls.target);
           if (Math.hypot(goal.x - self.pos.x, goal.y - self.pos.y) < 0.01) controls.target = null;
@@ -241,18 +334,30 @@ export function LobbyCanvas({
           controls.target = null;
           live.current.onSit(pending.id);
         }
+        const using = objectById(room, controls.pendingUse);
+        // Used on arrival at its spot, or once standing still within reach (a block cut the walk short).
+        if (using && (!controls.target || (!self.moving && inUseRange(using, self.pos)))) {
+          controls.pendingUse = null;
+          controls.target = null;
+          if (inUseRange(using, self.pos)) live.current.onUseObject(using);
+        }
         const door = doorAt(room, self.pos);
         if (door && door.id !== inDoor && self.moving) live.current.onDoor(door);
         inDoor = door?.id ?? null;
         local = shownAt(self, dt);
       }
 
+      const standing = self !== null && !you?.person.seat;
+      const freeSeat = standing ? nearestFreeSeat(state, self.pos) : null;
+      const choice = standing ? pickInteraction(room, self.pos, false, freeSeat, DOOR_RANGE) : null;
       const next: Spot = {
-        nearSeat: self !== null && !you?.person.seat && nearestFreeSeat(state, self.pos) !== null,
+        nearSeat: freeSeat !== null,
         area: self ? (areaAt(room, self.pos.x, self.pos.y)?.id ?? null) : null,
         door: self ? doorAt(room, self.pos, DOOR_RANGE) : null,
+        object: choice?.kind === "object" ? choice.object : null,
+        restSpot: choice?.kind === "seat" && isRestSeat(choice.seat),
       };
-      const key = `${next.nearSeat}:${next.area}:${next.door?.id}`;
+      const key = `${next.nearSeat}:${next.area}:${next.door?.id}:${next.object?.id}:${next.restSpot}`;
       if (key !== spot) {
         spot = key;
         live.current.onSpot(next);
@@ -287,6 +392,21 @@ export function LobbyCanvas({
             (seat.id === controls.pendingSeat || Math.hypot(seat.x - self.pos.x, seat.y - self.pos.y) <= HINT_RANGE),
         )
         .map((seat) => ({ seat, active: seat.id === controls.pendingSeat }));
+      const cam = camera.current;
+      const petFrame =
+        pets.size > 0
+          ? pets.frame({
+              // The shared clock others are drawn at, so every screen shows the pets in the same place.
+              t: renderT || now,
+              now,
+              dtMs: dt,
+              people,
+              self: standing && self ? self.pos : null,
+              reducedMotion: motion.matches,
+              taken,
+              view: { x0: cam.x, y0: cam.y, x1: cam.x + view.width / cam.scale, y1: cam.y + view.height / cam.scale },
+            })
+          : undefined;
       const doors: DoorSign[] = room.doors.map((door) => ({ door, count: live.current.counts[door.to] ?? null }));
       drawScene(ctx, {
         room,
@@ -303,7 +423,19 @@ export function LobbyCanvas({
         reducedMotion: motion.matches,
         font,
         photos: photoCache,
+        objects: state.objects,
+        focusObject: next.object,
+        pets: petFrame,
       });
+      if (season)
+        drawSeasonOverlay(ctx, {
+          season,
+          width: view.width * dpr,
+          height: view.height * dpr,
+          now,
+          reducedMotion: motion.matches,
+          dpr,
+        });
     };
 
     const start = () => {
@@ -326,40 +458,41 @@ export function LobbyCanvas({
       themeWatcher.disconnect();
       resize.disconnect();
       stopFont();
+      setActivePetLayer(null, pets);
     };
-  }, [room, stateRef, controls, zoom]);
+  }, [room, stateRef, controlsRef, zoom, season]);
 
   /** A tap (not a drag, not part of a pinch) at a point in the canvas, CSS pixels. */
   const tap = (px: number, py: number) => {
+    const controls = controlsRef.current;
     const cam = camera.current;
     const point = screenToRoom(cam, px, py);
     const state = stateRef.current;
-    const sub = personHit(drawn.current, point, state.you, cam.scale);
-    if (sub) {
-      const them = drawn.current.find((person) => person.sub === sub)!.pos;
-      // Too far to reach them: walk up first, so the wave lands by the time it is picked.
-      const me = drawn.current.find((person) => person.sub === state.you)?.pos;
-      const gap = me ? Math.hypot(them.x - me.x, them.y - me.y) : 0;
-      if (me && gap > INTERACT_RANGE * 0.8) {
-        const stop = (gap - INTERACT_RANGE * 0.5) / gap;
-        controls.pendingSeat = null;
-        controls.target = { x: me.x + (them.x - me.x) * stop, y: me.y + (them.y - me.y) * stop };
-      }
+    const hit = tapTarget(room, drawn.current, point, state.you, cam.scale, takenSeats(state));
+    // A person (body or name tag) beats every move-to: the tap only opens their card, and you stay
+    // where you are. Walking up happens only if you then pick a wave, high five or pat.
+    if (hit.kind === "person") {
+      const them = drawn.current.find((person) => person.sub === hit.sub)!.pos;
       // The card goes over their name tag (drawn at screen size, about 18px tall) or under their feet.
       const tag = roomToScreen(cam, them.x, them.y - AVATAR_RADIUS * 2.05);
       const feet = roomToScreen(cam, them.x, them.y + AVATAR_RADIUS * 0.8);
-      return onPersonTap(sub, { x: tag.x, y: tag.y - 20, feet: feet.y });
+      return onPersonTap(hit.sub, { x: tag.x, y: tag.y - 20, feet: feet.y });
     }
-    const seat = seatAt(room, point);
-    if (seat && !takenSeats(state).has(seat.id)) {
-      controls.pendingSeat = seat.id;
-      controls.target = { x: seat.x, y: seat.y };
+    // A pet: pat it, walking over first when it is out of reach.
+    if (petsRef.current?.tap(point, state.self?.pos ?? null, controls, Date.now())) {
+      controls.pendingInteract = null;
+      controls.pendingSeat = null;
+      controls.pendingUse = null;
       return;
     }
-    // A tap on a door (or on its frame in the wall) walks into it.
-    const door = doorAt(room, point, 40);
-    controls.pendingSeat = null;
-    controls.target = door ? { x: door.x + door.w / 2, y: door.y + door.h / 2 } : point;
+    // Walking somewhere else drops a walk up to someone.
+    controls.pendingInteract = null;
+    controls.pendingSeat = hit.kind === "seat" ? hit.seat : null;
+    // A tap on a machine, screen, rack or the lift walks to its spot and uses it there.
+    const object = hit.kind === "seat" ? null : objectAt(room, point);
+    controls.pendingUse = object?.id ?? null;
+    // A tap on a pond or a rack walks to its nearest edge, so the walk ends.
+    controls.target = object ? object.stand : freeSpot(room, hit.at);
   };
 
   const local = (event: ReactPointerEvent<HTMLCanvasElement>): Point => {
@@ -374,12 +507,13 @@ export function LobbyCanvas({
   return (
     <div ref={wrapRef} className="absolute inset-0 overflow-hidden">
       <span ref={probeRef} aria-hidden className="pointer-events-none absolute size-0 bg-accent-primary" />
+      <SeasonGreeting />
       <canvas
         ref={canvasRef}
         tabIndex={0}
-        aria-label={`${room.name}. Walk with the arrow keys or W A S D, or tap a spot. Tap a seat to sit, E to sit, stand or go through a door. Tap someone to say hi, view their profile or message them. Plus and minus zoom, 0 resets. Press ? for every shortcut.`}
+        aria-label={`${room.name}. Walk with the arrow keys or W A S D, or tap a spot. Tap a seat to sit, E to sit, stand or go through a door. Tap someone or their name to view their profile, message them or say hi. Tap a cat or dog to pat it. Plus and minus zoom, 0 resets. Press ? for every shortcut.`}
         className="block touch-none focus-visible:ring-3 focus-visible:ring-accent-strong/50 focus-visible:outline-none focus-visible:ring-inset"
-        onBlur={() => controls.keys.clear()}
+        onBlur={() => controlsRef.current.keys.clear()}
         onPointerDown={(event) => {
           if (event.pointerType === "mouse" && event.button !== 0) return;
           if (event.currentTarget.getBoundingClientRect().width === 0) return;
