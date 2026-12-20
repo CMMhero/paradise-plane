@@ -41,6 +41,15 @@ from plane.utils.sinyal_data import siarkan_tugas
 from plane.utils.uuid import is_valid_uuid
 
 
+# Kustomisasi Paradise: penanda baris deskripsi yang `new_value`-nya selalu isi
+# terakhir (lihat `track_description`). Klien membaca persis teks ini.
+KOMENTAR_DESKRIPSI_AKHIR = "edited the description"
+
+
+def _kode_tugas(issue):
+    return f"{issue.project.identifier}-{issue.sequence_id}"
+
+
 def extract_ids(data: dict | None, primary_key: str, fallback_key: str) -> set[str]:
     if not data:
         return set()
@@ -95,8 +104,15 @@ def track_description(
             and last_activity.field == "description"
             and actor_id == str(last_activity.actor_id)
         ):
+            # Kustomisasi Paradise: simpan isi TERAKHIR juga, bukan cuma waktunya.
+            # Dulu `new_value` membeku di simpan-otomatis pertama (beberapa huruf
+            # saja), jadi ringkasan sebelum/sesudah di riwayat tidak bisa dipercaya.
+            # `comment` ditandai supaya klien tahu baris ini memegang isi akhir;
+            # baris lama (tanda lama) tetap tampil sebagai "mengubah deskripsi".
             last_activity.created_at = timezone.now()
-            last_activity.save(update_fields=["created_at"])
+            last_activity.new_value = requested_data.get("description_html")
+            last_activity.comment = KOMENTAR_DESKRIPSI_AKHIR
+            last_activity.save(update_fields=["created_at", "new_value", "comment"])
         else:
             issue_activities.append(
                 IssueActivity(
@@ -108,7 +124,7 @@ def track_description(
                     field="description",
                     project_id=project_id,
                     workspace_id=workspace_id,
-                    comment="updated the description to",
+                    comment=KOMENTAR_DESKRIPSI_AKHIR,
                     epoch=epoch,
                 )
             )
@@ -158,6 +174,33 @@ def track_parent(
                 epoch=epoch,
             )
         )
+
+        # Kustomisasi Paradise: induknya juga mencatat. Dulu riwayat induk diam saja
+        # saat sub-work item ditambah atau dilepas; hanya anaknya yang tahu.
+        # Project induk bisa lain dari project anak (induk lintas departemen).
+        anak = Issue.objects.filter(pk=issue_id).select_related("project").first()
+        if anak is None:
+            return
+        for induk, verb in ((old_parent, "deleted"), (new_parent, "created")):
+            if induk is None:
+                continue
+            ditambah = verb == "created"
+            issue_activities.append(
+                IssueActivity(
+                    issue_id=induk.id,
+                    actor_id=actor_id,
+                    verb=verb,
+                    old_value="" if ditambah else _kode_tugas(anak),
+                    new_value=_kode_tugas(anak) if ditambah else "",
+                    field="sub_issue",
+                    project_id=induk.project_id,
+                    workspace_id=induk.workspace_id,
+                    comment="added a sub-work item" if ditambah else "removed a sub-work item",
+                    old_identifier=None if ditambah else anak.id,
+                    new_identifier=anak.id if ditambah else None,
+                    epoch=epoch,
+                )
+            )
 
 
 # Track changes in priority
@@ -482,6 +525,12 @@ def track_estimate_points(
             if requested_data.get("estimate_point") is not None
             else None
         )
+        # Kustomisasi Paradise: tipe estimasi diambil dari sisi mana pun yang ada.
+        # Dulu `new_estimate.estimate.type` melempar saat estimasi DIHAPUS, dan
+        # seluruh tugas Celery gagal diam-diam: penghapusan tidak tercatat.
+        acuan = new_estimate or old_estimate
+        if acuan is None:
+            return
         issue_activities.append(
             IssueActivity(
                 issue_id=issue_id,
@@ -497,7 +546,7 @@ def track_estimate_points(
                 ),
                 old_value=old_estimate.value if old_estimate else None,
                 new_value=new_estimate.value if new_estimate else None,
-                field="estimate_" + new_estimate.estimate.type,
+                field="estimate_" + acuan.estimate.type,
                 project_id=project_id,
                 workspace_id=workspace_id,
                 comment="updated the estimate point to ",
@@ -1041,6 +1090,8 @@ def delete_link_activity(
             field="link",
             old_value=current_instance.get("url", ""),
             new_value="",
+            # Kustomisasi Paradise: id tautannya, supaya riwayat bisa menyebut judulnya.
+            old_identifier=current_instance.get("id"),
             epoch=epoch,
         )
     )
@@ -1068,11 +1119,20 @@ def create_attachment_activity(
             verb="created",
             actor_id=actor_id,
             field="attachment",
-            new_value=current_instance.get("asset", ""),
+            # Kustomisasi Paradise: nama berkas yang dibaca orang (juga di email),
+            # bukan alamat penyimpanannya. Ukuran & tipe ditempel saat dibaca
+            # (`plane/utils/riwayat_rinci.py`) dari baris lampirannya.
+            new_value=nama_lampiran(current_instance),
             new_identifier=current_instance.get("id", None),
             epoch=epoch,
         )
     )
+
+
+def nama_lampiran(data):
+    """Nama berkas dari data serializer lampiran; jatuh ke alamat penyimpanannya."""
+    data = data or {}
+    return (data.get("attributes") or {}).get("name") or data.get("asset") or ""
 
 
 def delete_attachment_activity(
@@ -1085,6 +1145,9 @@ def delete_attachment_activity(
     issue_activities,
     epoch,
 ):
+    # Kustomisasi Paradise: view kini mengirim data lampirannya. Pemanggil lama
+    # yang mengirim None tetap menghasilkan baris tanpa nama ("menghapus lampiran").
+    current_instance = json.loads(current_instance) if current_instance else None
     issue_activities.append(
         IssueActivity(
             issue_id=issue_id,
@@ -1094,6 +1157,8 @@ def delete_attachment_activity(
             verb="deleted",
             actor_id=actor_id,
             field="attachment",
+            old_value=nama_lampiran(current_instance) if current_instance else None,
+            old_identifier=(current_instance or {}).get("id"),
             epoch=epoch,
         )
     )
@@ -1403,7 +1468,10 @@ def delete_issue_relation_activity(
             project_id=project_id,
             workspace_id=workspace_id,
             comment=f"deleted {requested_data.get('relation_type')} relation",
-            old_identifier=requested_data.get("related_issue"),
+            # Kustomisasi Paradise: id lawannya (work item ini), sama seperti saat
+            # relasi ditambahkan. Dulu id dirinya sendiri, jadi riwayat lawan tak
+            # bisa menyebut work item mana yang dilepas.
+            old_identifier=issue_id,
             epoch=epoch,
         )
     )

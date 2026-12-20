@@ -5,38 +5,32 @@
  */
 
 import { observer } from "mobx-react";
+import { useTranslation } from "@plane/i18n";
 // hooks
 import { IntakeIcon } from "@plane/propel/icons";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 // components
 import { IssueActivityBlockComponent } from "./";
-// icons
 
 type TIssueInboxActivity = { activityId: string; ends: "top" | "bottom" | undefined };
 
+// Kustomisasi Paradise: kalimat Intake diterjemahkan.
+const KALIMAT_INTAKE: Record<string, string> = {
+  "-1": "riwayat_rinci.intake.declined",
+  "0": "riwayat_rinci.intake.snoozed",
+  "1": "riwayat_rinci.intake.accepted",
+  "2": "riwayat_rinci.intake.duplicate",
+};
+
 export const IssueInboxActivity = observer(function IssueInboxActivity(props: TIssueInboxActivity) {
   const { activityId, ends } = props;
+  const { t } = useTranslation();
   // hooks
   const {
     activity: { getActivityById },
   } = useIssueDetail();
 
   const activity = getActivityById(activityId);
-
-  const getInboxActivityMessage = () => {
-    switch (activity?.verb) {
-      case "-1":
-        return "declined this work item from intake.";
-      case "0":
-        return "snoozed this work item.";
-      case "1":
-        return "accepted this work item from intake.";
-      case "2":
-        return "declined this work item from intake by marking a duplicate work item.";
-      default:
-        return "updated intake work item status.";
-    }
-  };
 
   if (!activity) return <></>;
   return (
@@ -45,7 +39,7 @@ export const IssueInboxActivity = observer(function IssueInboxActivity(props: TI
       activityId={activityId}
       ends={ends}
     >
-      <>{getInboxActivityMessage()}</>
+      <>{t(KALIMAT_INTAKE[activity.verb] ?? "riwayat_rinci.intake.updated")}</>
     </IssueActivityBlockComponent>
   );
 });

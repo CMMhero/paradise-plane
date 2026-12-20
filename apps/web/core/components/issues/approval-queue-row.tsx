@@ -16,7 +16,7 @@ import { useTranslation } from "@plane/i18n";
 import { Button } from "@plane/propel/button";
 import { Tooltip } from "@plane/propel/tooltip";
 import { Avatar, Row } from "@plane/ui";
-import { cn, getFileURL, renderFormattedDate } from "@plane/utils";
+import { getFileURL, renderFormattedDate } from "@plane/utils";
 // components
 import { ListItem } from "@/components/core/list";
 import { MemberProfileTrigger } from "@/components/member-profile";
@@ -29,6 +29,7 @@ import type { TPersetujuanPenugasan } from "@/services/persetujuan.service";
 import { ApprovalDecisionButtons, usePutuskanPersetujuan } from "./approval-actions";
 import { ApprovalStatusChip } from "./approval-card-badge";
 import { ApprovalCreator } from "./approval-creator";
+import { ApprovalRejectionBlock } from "./approval-rejection-block";
 
 type TStatusBarisProps = { baris: TPersetujuanPenugasan };
 
@@ -87,17 +88,17 @@ export const ApprovalQueueRow = observer(function ApprovalQueueRow(props: TAppro
   // peringatan "belum ada penyetuju" juga ditulis terang di bawah baris.
   // Tanpa ini staf di HP tidak pernah tahu kenapa tugasnya ditolak, padahal
   // tombol "Ajukan ulang" ada tepat di sebelahnya.
-  const catatan =
-    baris.status === "ditolak" && baris.alasan
-      ? t("issue.approval.queue.rejection_reason", { reason: baris.alasan })
-      : tanpaPenyetuju
+  const alasanDitolak = baris.status === "ditolak" && !!baris.alasan?.trim();
+  const catatan = alasanDitolak
+    ? null
+    : tanpaPenyetuju
         ? t("issue.approval.queue.no_approver")
         : null;
 
   return (
     <div>
       <ListItem
-        className={catatan ? "border-b-0" : undefined}
+        className={catatan || alasanDitolak ? "border-b-0" : undefined}
         parentRef={parentRef}
         isMobile={isMobile}
         title={baris.tugas.judul ?? t("issue.approval.queue.untitled")}
@@ -159,14 +160,13 @@ export const ApprovalQueueRow = observer(function ApprovalQueueRow(props: TAppro
           </>
         }
       />
+      {alasanDitolak && (
+        <div className="border-b border-subtle px-page-x pb-3">
+          <ApprovalRejectionBlock baris={baris} />
+        </div>
+      )}
       {catatan && (
-        <Row
-          title={catatan}
-          className={cn(
-            "border-b border-subtle pb-3 text-12 text-tertiary",
-            baris.status === "ditolak" ? "line-clamp-2" : "text-warning-primary"
-          )}
-        >
+        <Row title={catatan} className="border-b border-subtle pb-3 text-12 text-warning-primary">
           {catatan}
         </Row>
       )}

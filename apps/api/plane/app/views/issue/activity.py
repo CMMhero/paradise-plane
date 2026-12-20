@@ -19,6 +19,7 @@ from .. import BaseAPIView
 from plane.app.serializers import IssueActivitySerializer, IssueCommentSerializer
 from plane.app.permissions import ProjectEntityPermission, allow_permission, ROLE
 from plane.db.models import IssueActivity, IssueComment, CommentReaction, IntakeIssue, ProjectMember
+from plane.utils.riwayat_rinci import lampirkan_rincian
 
 
 class IssueActivityEndpoint(BaseAPIView):
@@ -46,7 +47,10 @@ class IssueActivityEndpoint(BaseAPIView):
             IssueActivity.objects.filter(issue_id=issue_id)
             .annotate(is_project_member=Exists(membership))
             .filter(
-                ~Q(field__in=["comment", "vote", "reaction", "draft"]),
+                ~Q(field__in=["vote", "reaction", "draft"]),
+                # Komentar tampil sebagai kartunya sendiri. Yang dihapus tidak punya
+                # kartu lagi, jadi hanya baris "menghapus komentar" yang ikut riwayat.
+                ~Q(field="comment") | Q(verb="deleted"),
                 is_project_member=True,
                 project__archived_at__isnull=True,
                 workspace__slug=slug,
@@ -81,7 +85,9 @@ class IssueActivityEndpoint(BaseAPIView):
                     to_attr="source_data",
                 )
             )
-            issue_activities = IssueActivitySerializer(issue_activities, many=True).data
+            issue_activities = lampirkan_rincian(
+                IssueActivitySerializer(issue_activities, many=True).data, request.user, slug
+            )
             return Response(issue_activities, status=status.HTTP_200_OK)
 
         if request.GET.get("activity_type", None) == "issue-comment":

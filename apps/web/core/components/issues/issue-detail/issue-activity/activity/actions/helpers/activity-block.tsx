@@ -22,10 +22,12 @@ type TIssueActivityBlockComponent = {
   ends: "top" | "bottom" | undefined;
   children: ReactNode;
   customUserName?: string;
+  /** Paradise: block under the sentence (description before/after, rejection reason). */
+  detail?: ReactNode;
 };
 
 export function IssueActivityBlockComponent(props: TIssueActivityBlockComponent) {
-  const { icon, activityId, ends, children, customUserName } = props;
+  const { icon, activityId, ends, children, customUserName, detail } = props;
   // hooks
   const {
     activity: { getActivityById },
@@ -36,7 +38,7 @@ export function IssueActivityBlockComponent(props: TIssueActivityBlockComponent)
   if (!activity) return <></>;
   return (
     <div
-      className={`relative flex items-center gap-3 text-caption-sm-regular ${
+      className={`relative flex ${detail ? "items-start" : "items-center"} gap-3 text-caption-sm-regular ${
         ends === "top" ? `pb-2` : ends === "bottom" ? `pt-2` : `py-2`
       }`}
     >
@@ -44,21 +46,26 @@ export function IssueActivityBlockComponent(props: TIssueActivityBlockComponent)
       <div className="z-[4] flex h-7 w-7 flex-shrink-0 items-center justify-center overflow-hidden rounded-lg border border-subtle bg-layer-2 text-secondary shadow-raised-100">
         {icon ? icon : <Network className="h-3.5 w-3.5" />}
       </div>
-      <div className="w-full truncate text-secondary max-lg:overflow-visible max-lg:break-words max-lg:whitespace-normal sentuh:overflow-visible sentuh:break-words sentuh:whitespace-normal">
-        {!activity?.field && activity?.verb === "created" ? (
-          <IssueCreatorDisplay activityId={activityId} customUserName={customUserName} />
-        ) : (
-          <IssueUser activityId={activityId} customUserName={customUserName} />
-        )}
-        <span> {children} </span>
-        <span>
-          <Tooltip
-            isMobile={isMobile}
-            tooltipContent={`${renderFormattedDate(activity.created_at)}, ${renderFormattedTime(activity.created_at)}`}
-          >
-            <span className="whitespace-nowrap text-tertiary"> {calculateTimeAgo(activity.created_at)}</span>
-          </Tooltip>
-        </span>
+      {/* Paradise: kalimatnya kini menyebut nama berkas, judul, nilai lama -> baru. Dulu satu
+          baris yang dipotong di desktop, jadi justru rinciannya yang hilang; sekarang membungkus. */}
+      <div className={`min-w-0 flex-1 ${detail ? "pt-1.5" : ""}`}>
+        <div className="w-full break-words whitespace-normal text-secondary">
+          {!activity?.field && activity?.verb === "created" ? (
+            <IssueCreatorDisplay activityId={activityId} customUserName={customUserName} />
+          ) : (
+            <IssueUser activityId={activityId} customUserName={customUserName} />
+          )}
+          <span> {children} </span>
+          <span>
+            <Tooltip
+              isMobile={isMobile}
+              tooltipContent={`${renderFormattedDate(activity.created_at)}, ${renderFormattedTime(activity.created_at)}`}
+            >
+              <span className="whitespace-nowrap text-tertiary"> {calculateTimeAgo(activity.created_at)}</span>
+            </Tooltip>
+          </span>
+        </div>
+        {detail ? <div className="mt-1.5">{detail}</div> : null}
       </div>
     </div>
   );

@@ -71,6 +71,8 @@ class IssueAttachmentEndpoint(BaseAPIView):
                 {"error": "Issue attachment not found."},
                 status=status.HTTP_404_NOT_FOUND,
             )
+        # Paradise: data lampiran ditangkap SEBELUM dihapus, supaya riwayat menyebut berkasnya.
+        data_lampiran = json.dumps(IssueAttachmentSerializer(issue_attachment).data, cls=DjangoJSONEncoder)
         issue_attachment.asset.delete(save=False)
         issue_attachment.delete()
         issue_activity.delay(
@@ -79,7 +81,7 @@ class IssueAttachmentEndpoint(BaseAPIView):
             actor_id=str(self.request.user.id),
             issue_id=str(self.kwargs.get("issue_id", None)),
             project_id=str(self.kwargs.get("project_id", None)),
-            current_instance=None,
+            current_instance=data_lampiran,
             epoch=int(timezone.now().timestamp()),
             notification=True,
             origin=base_host(request=request, is_app=True),
@@ -175,7 +177,8 @@ class IssueAttachmentV2Endpoint(BaseAPIView):
             actor_id=str(self.request.user.id),
             issue_id=str(issue_id),
             project_id=str(project_id),
-            current_instance=None,
+            # Paradise: riwayat menyebut berkas mana yang dihapus.
+            current_instance=json.dumps(IssueAttachmentSerializer(issue_attachment).data, cls=DjangoJSONEncoder),
             epoch=int(timezone.now().timestamp()),
             notification=True,
             origin=base_host(request=request, is_app=True),

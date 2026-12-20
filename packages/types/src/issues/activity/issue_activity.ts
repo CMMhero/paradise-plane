@@ -13,6 +13,34 @@ import type {
   TIssueActivityUserDetail,
 } from "./base";
 
+/** Paradise: a work item an activity points at (parent, sub-work item, relation), only when the reader may see it. */
+export type TIssueActivityRincianTugas = {
+  id: string;
+  nama: string;
+  project_id: string;
+  project_identifier: string;
+  sequence_id: number;
+};
+
+/** Paradise: an attachment named by an activity. `url` is set only while the file still exists. */
+export type TIssueActivityRincianLampiran = {
+  nama: string;
+  ukuran: number | null;
+  tipe: string;
+  url: string | null;
+};
+
+/**
+ * Paradise: details the history endpoint adds when it is read (`plane/utils/riwayat_rinci.py`).
+ * Absent on rows that have nothing to add, and on rows recorded before the ids were stored.
+ */
+export type TIssueActivityRincian = {
+  tugas_lama?: TIssueActivityRincianTugas;
+  tugas_baru?: TIssueActivityRincianTugas;
+  lampiran?: TIssueActivityRincianLampiran;
+  tautan?: { judul: string };
+};
+
 export type TIssueActivity = {
   id: string;
   workspace: string;
@@ -43,8 +71,16 @@ export type TIssueActivity = {
     source_email?: string;
     extra: {
       username?: string;
+      /** Paradise: set on work items that came in as a cross-division request. */
+      crossdiv?: {
+        asal_project_id?: string;
+        asal_identifier?: string;
+        peminta_id?: string;
+        peminta?: string;
+      };
     };
   };
+  rincian?: TIssueActivityRincian;
 };
 
 export type TIssueActivityMap = {

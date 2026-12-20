@@ -23,6 +23,8 @@ export * from "./attachment";
 export * from "./archived-at";
 export * from "./inbox";
 export * from "./privat";
+export * from "./sub-issue";
+export * from "./comment-deleted";
 export * from "./label-activity-chip";
 
 // helpers

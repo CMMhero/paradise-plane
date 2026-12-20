@@ -33,6 +33,8 @@ import {
   IssueArchivedAtActivity,
   IssueInboxActivity,
   IssuePrivateActivity,
+  IssueSubIssueActivity,
+  IssueCommentDeletedActivity,
 } from "./actions";
 
 type TIssueActivityItem = {
@@ -45,7 +47,6 @@ export const IssueActivityItem = observer(function IssueActivityItem(props: TIss
   // hooks
   const {
     activity: { getActivityById },
-    comment: {},
   } = useIssueDetail();
   const ISSUE_RELATION_OPTIONS = useTimeLineRelationOptions();
   const activityRelations = getValidKeysFromObject(ISSUE_RELATION_OPTIONS);
@@ -72,6 +73,12 @@ export const IssueActivityItem = observer(function IssueActivityItem(props: TIss
       return <IssueEstimateActivity {...componentDefaultProps} showIssue={false} />;
     case "parent":
       return <IssueParentActivity {...componentDefaultProps} showIssue={false} />;
+    // Kustomisasi Paradise: sub-work item dipasang / dilepas (dicatat di induknya).
+    case "sub_issue":
+      return <IssueSubIssueActivity {...componentDefaultProps} />;
+    // Kustomisasi Paradise: server hanya mengirim baris komentar yang DIHAPUS.
+    case "comment":
+      return <IssueCommentDeletedActivity {...componentDefaultProps} />;
     case activityRelations.find((field) => field === activityField):
       return <IssueRelationActivity {...componentDefaultProps} />;
     case "start_date":

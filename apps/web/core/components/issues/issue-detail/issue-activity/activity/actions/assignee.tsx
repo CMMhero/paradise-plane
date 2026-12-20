@@ -5,6 +5,7 @@
  */
 
 import { observer } from "mobx-react";
+import { useTranslation } from "@plane/i18n";
 // icons
 import { MembersPropertyIcon } from "@plane/propel/icons";
 // components
@@ -18,6 +19,7 @@ type TIssueAssigneeActivity = { activityId: string; showIssue?: boolean; ends: "
 
 export const IssueAssigneeActivity = observer(function IssueAssigneeActivity(props: TIssueAssigneeActivity) {
   const { activityId, ends, showIssue = true } = props;
+  const { t } = useTranslation();
   // hooks
   const {
     activity: { getActivityById },
@@ -33,14 +35,20 @@ export const IssueAssigneeActivity = observer(function IssueAssigneeActivity(pro
       ends={ends}
     >
       <>
-        {activity.old_value === "" ? `added a new assignee ` : `removed the assignee `}
+        {/* Kustomisasi Paradise: kalimat diterjemahkan; nama penerima tetap jadi pemicu kartu profil. */}
+        {activity.old_value === "" ? t("riwayat_rinci.assignee.added") : t("riwayat_rinci.assignee.removed")}{" "}
         <MemberProfileTrigger userId={activity.new_identifier ?? activity.old_identifier}>
           <span className="inline-flex items-center font-medium text-primary capitalize hover:underline">
             {activity.new_value && activity.new_value !== "" ? activity.new_value : activity.old_value}
           </span>
         </MemberProfileTrigger>
-        {showIssue && (activity.old_value === "" ? ` to ` : ` from `)}
-        {showIssue && <IssueLink activityId={activityId} />}.
+        {showIssue && (
+          <>
+            {" · "}
+            <IssueLink activityId={activityId} />
+          </>
+        )}
+        .
       </>
     </IssueActivityBlockComponent>
   );

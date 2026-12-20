@@ -5,17 +5,36 @@
  */
 
 import { observer } from "mobx-react";
-// hooks
+import { useTranslation } from "@plane/i18n";
 import { CycleIcon } from "@plane/propel/icons";
+import type { TIssueActivity } from "@plane/types";
+// hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 // components
+import { ActivityOldValue } from "./helpers/activity-change";
 import { IssueActivityBlockComponent } from "./";
-// icons
 
 type TIssueCycleActivity = { activityId: string; ends: "top" | "bottom" | undefined };
 
+const TautanCycle = ({ activity, id, nama }: { activity: TIssueActivity; id?: string; nama?: string }) =>
+  id ? (
+    <a
+      href={`/${activity.workspace_detail?.slug}/projects/${activity.project}/cycles/${id}`}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="font-medium break-words text-primary hover:underline"
+    >
+      {nama}
+    </a>
+  ) : (
+    <span className="font-medium text-primary">{nama}</span>
+  );
+
+// Kustomisasi Paradise: kalimat diterjemahkan, pindah cycle menyebut asal dan tujuannya,
+// dan "dikeluarkan dari" kini menyebut nama lamanya (dulu nilai baru yang kosong).
 export const IssueCycleActivity = observer(function IssueCycleActivity(props: TIssueCycleActivity) {
   const { activityId, ends } = props;
+  const { t } = useTranslation();
   // hooks
   const {
     activity: { getActivityById },
@@ -33,41 +52,28 @@ export const IssueCycleActivity = observer(function IssueCycleActivity(props: TI
       <>
         {activity.verb === "created" ? (
           <>
-            <span>added this work item to the cycle </span>
-            <a
-              href={`/${activity.workspace_detail?.slug}/projects/${activity.project}/cycles/${activity.new_identifier}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 truncate font-medium text-primary hover:underline"
-            >
-              <span className="truncate">{activity.new_value}</span>
-            </a>
+            {t("riwayat_rinci.cycle.added")}{" "}
+            <TautanCycle activity={activity} id={activity.new_identifier} nama={activity.new_value} />
           </>
         ) : activity.verb === "updated" ? (
           <>
-            <span>set the cycle to </span>
-            <a
-              href={`/${activity.workspace_detail?.slug}/projects/${activity.project}/cycles/${activity.new_identifier}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 truncate font-medium text-primary hover:underline"
-            >
-              <span className="truncate"> {activity.new_value}</span>
-            </a>
+            {t("riwayat_rinci.cycle.moved")}{" "}
+            <TautanCycle activity={activity} id={activity.new_identifier} nama={activity.new_value} />
+            {activity.old_value && (
+              <>
+                {` (${t("riwayat_rinci.from")} `}
+                <ActivityOldValue>{activity.old_value}</ActivityOldValue>
+                {")"}
+              </>
+            )}
           </>
         ) : (
           <>
-            <span>removed the work item from the cycle </span>
-            <a
-              href={`/${activity.workspace_detail?.slug}/projects/${activity.project}/cycles/${activity.old_identifier}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 truncate font-medium text-primary hover:underline"
-            >
-              <span className="truncate"> {activity.new_value}</span>
-            </a>
+            {t("riwayat_rinci.cycle.removed")}{" "}
+            <TautanCycle activity={activity} id={activity.old_identifier} nama={activity.old_value} />
           </>
         )}
+        .
       </>
     </IssueActivityBlockComponent>
   );
