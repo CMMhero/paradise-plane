@@ -4,11 +4,13 @@ import { CctvPanel } from "./panel-cctv";
 import { drawLaptop } from "./laptop-draw";
 import { LaptopPanel } from "./panel-laptop";
 import { PianoPanel } from "./panel-piano";
+import { WatchPanel } from "./panel-watch";
+import { drawTv } from "./watch-draw";
 import type { ObjectHandler, registerObjectHandler } from "./world-objects";
 
 /**
- * The four object panels: the security cameras, the library laptops, the lounge keyboard and the
- * training room's drawing board. world-objects.ts calls `registerPanelHandlers(registerObjectHandler)`
+ * The object panels: the security cameras, the library laptops, the lounge keyboard, the
+ * training room's drawing board and the TVs (watch together). world-objects.ts calls `registerPanelHandlers(registerObjectHandler)`
  * once its registry exists; taking `register` as an argument keeps this file from importing it at
  * run time, so there is no import cycle.
  */
@@ -20,6 +22,8 @@ export function panelHandlers() {
     "prop:laptop": { verb: () => "Use the laptop", Panel: LaptopPanel, draw: drawLaptop },
     "prop:piano": { verb: () => "Play the keyboard", Panel: PianoPanel },
     doodle: { verb: () => "Draw on the board", Panel: DoodlePanel, draw: drawDoodleBoard },
+    // Watch together: the lounge TV and the training room's TV play YouTube in step for the room.
+    tv: { verb: () => "Watch together", Panel: WatchPanel, draw: drawTv },
   } satisfies Record<string, ObjectHandler>;
 }
 

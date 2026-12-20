@@ -1,5 +1,6 @@
 import type { LobbyRoomDef } from "@plaza/contracts";
 import { hashSeed, rand } from "./pets";
+import { critterShelter, currentWeather } from "./weather";
 
 /**
  * Ambient critters for the garden and the cafe's fish tank: birds, butterflies, bees, squirrels,
@@ -778,10 +779,23 @@ function primed(frame: CritterFrame): Garden | Cafe | null {
 // ---------------------------------------------------------------------------------------------
 // Drawing
 
-const px = (ctx: Ctx, x: number, y: number, w: number, h: number, colour: string) => {
+/** A soft dot, for pellets and bubbles. */
+const dot = (ctx: Ctx, x: number, y: number, r: number, colour: string) => {
   ctx.fillStyle = colour;
-  ctx.fillRect(Math.round(x), Math.round(y), w, h);
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, TAU);
+  ctx.fill();
 };
+
+const oval = (ctx: Ctx, x: number, y: number, rx: number, ry: number, colour: string, rot = 0) => {
+  ctx.fillStyle = colour;
+  ctx.beginPath();
+  ctx.ellipse(x, y, rx, ry, rot, 0, TAU);
+  ctx.fill();
+};
+
+/** A soft contact shadow under a critter on the ground. */
+const shadow = (ctx: Ctx, x: number, y: number, rx: number) => oval(ctx, x, y, rx, rx * 0.32, "rgba(20,16,30,0.18)");
 
 const KOI: readonly (readonly [string, string])[] = [
   ["#f08a24", "#fff4e0"],
@@ -799,72 +813,112 @@ const TROPICAL: readonly (readonly [string, string])[] = [
 ];
 
 /**
- * A 3x2 fish with a tail, a patch on its back and an eye-dot, pointing along (hx, hy). `wag` swings
- * the tail between two rows; `size` 1 is a pond koi, below that a tank fish.
+ * The tail's swing for fish `i` at `now`, in radians: a sinuous beat, quicker for small tank fish.
+ * Zero with reduced motion. Exported for tests.
  */
-function drawFish(ctx: Ctx, s: Swimmer, colours: readonly [string, string], wag: number, koi: boolean) {
-  const horizontal = Math.abs(s.hx) >= Math.abs(s.hy);
-  const sign = (horizontal ? s.hx : s.hy) >= 0 ? 1 : -1;
+export const finBeat = (i: number, now: number, koi: boolean, still: boolean): number =>
+  still ? 0 : Math.sin(now / (koi ? 210 : 150) + i * 1.3) * 0.45;
+
+/**
+ * A fish pointing along (hx, hy): a tapered body that bends with the beat, a patch, a fanned tail
+ * and fins. Koi sit under the water, so they are drawn a little faded.
+ */
+function drawFish(ctx: Ctx, s: Swimmer, colours: readonly [string, string], beat: number, koi: boolean) {
   const [body, patch] = colours;
-  const len = koi ? 4 : 3;
-  if (horizontal) {
-    const bx = s.x - len / 2;
-    px(ctx, bx, s.y, len, 2, body);
-    px(ctx, bx + (sign > 0 ? 1 : len - 2), s.y, 1, 1, patch);
-    // Tail on the trailing end, nodding one row.
-    px(ctx, sign > 0 ? bx - 1 : bx + len, s.y - 1 + wag, 1, 2, patch);
-    px(ctx, sign > 0 ? bx + len - 1 : bx, s.y, 1, 1, "#1d1a1c");
-  } else {
-    const by = s.y - len / 2;
-    px(ctx, s.x, by, 2, len, body);
-    px(ctx, s.x, by + (sign > 0 ? 1 : len - 2), 1, 1, patch);
-    px(ctx, s.x - 1 + wag, sign > 0 ? by - 1 : by + len, 2, 1, patch);
-    px(ctx, s.x, sign > 0 ? by + len - 1 : by, 1, 1, "#1d1a1c");
-  }
+  const len = koi ? 8 : 5.5;
+  ctx.save();
+  ctx.translate(s.x, s.y);
+  ctx.rotate(Math.atan2(s.hy, s.hx) + beat * 0.25);
+  if (koi) ctx.globalAlpha = 0.88;
+  // Tail, swinging the other way to the head.
+  ctx.save();
+  ctx.translate(-len * 0.45, 0);
+  ctx.rotate(-beat);
+  ctx.fillStyle = patch;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.quadraticCurveTo(-len * 0.35, -len * 0.3, -len * 0.45, -len * 0.28);
+  ctx.quadraticCurveTo(-len * 0.3, 0, -len * 0.45, len * 0.28);
+  ctx.quadraticCurveTo(-len * 0.35, len * 0.3, 0, 0);
+  ctx.fill();
+  ctx.restore();
+  oval(ctx, 0, 0, len * 0.5, len * 0.2, body);
+  oval(ctx, len * 0.05, -len * 0.04, len * 0.2, len * 0.1, patch);
+  ctx.globalAlpha = 1;
+  ctx.restore();
 }
 
-function drawDuck(ctx: Ctx, d: Duck, i: number) {
+function drawDuck(ctx: Ctx, d: Duck, i: number, now: number, still: boolean) {
   const f = d.hx >= 0 ? 1 : -1;
+  const bob = still ? 0 : Math.sin(now / 700 + i * 2) * 0.6;
   const x = d.x;
-  const y = d.y;
-  px(ctx, x - 5, y - 2, 10, 5, i === 0 ? "#8b7355" : "#a98f6c");
-  px(ctx, x - 4, y + 1, 8, 2, "#d8cba8");
-  px(ctx, f > 0 ? x - 7 : x + 5, y - 3, 2, 2, i === 0 ? "#8b7355" : "#a98f6c");
-  px(ctx, f > 0 ? x + 3 : x - 6, y - 6, 4, 4, "#2e7d4f");
-  px(ctx, f > 0 ? x + 7 : x - 8, y - 4, 2, 1, "#f2a93b");
-  px(ctx, f > 0 ? x + 5 : x - 5, y - 5, 1, 1, "#1d1a1c");
+  const y = d.y + bob;
+  const colour = i === 0 ? "#8b7355" : "#a98f6c";
+  // A wake fanning out behind.
+  if (!still) {
+    ctx.strokeStyle = "rgba(220,238,250,0.55)";
+    ctx.lineWidth = 0.7;
+    ctx.beginPath();
+    ctx.moveTo(x - f * 6, y + 2);
+    ctx.lineTo(x - f * 13, y - 1 + Math.sin(now / 300) * 0.5);
+    ctx.moveTo(x - f * 6, y + 2.5);
+    ctx.lineTo(x - f * 13, y + 5 - Math.sin(now / 300) * 0.5);
+    ctx.stroke();
+  }
+  oval(ctx, x, y, 6, 3.4, colour);
+  oval(ctx, x + f * 0.5, y + 1.4, 4.6, 1.5, "#d8cba8");
+  ctx.fillStyle = colour;
+  ctx.beginPath();
+  ctx.moveTo(x - f * 4.5, y - 1.5);
+  ctx.lineTo(x - f * 8, y - 3.5);
+  ctx.lineTo(x - f * 5.5, y + 1);
+  ctx.fill();
+  dot(ctx, x + f * 4.6, y - 4, 2.4, "#2e7d4f");
+  oval(ctx, x + f * 7.4, y - 3.6, 1.6, 0.8, "#f2a93b");
+  dot(ctx, x + f * 5.4, y - 4.6, 0.55, "#1d1a1c");
 }
 
-function drawFrog(ctx: Ctx, f: Frog) {
+function drawFrog(ctx: Ctx, f: Frog, now: number) {
   const leaping = f.mode === FROG_LEAP || f.mode === FROG_BACK;
   const x = f.x;
   const y = f.y;
-  px(ctx, x - 3, y - (leaping ? 3 : 2), 6, leaping ? 2 : 3, "#4caf50");
-  px(ctx, x - 2, y - (leaping ? 1 : 0), 4, 1, "#b6e3a0");
-  px(ctx, x - 3, y - 4, 1, 2, "#4caf50");
-  px(ctx, x + 2, y - 4, 1, 2, "#4caf50");
-  px(ctx, x - 3, y - 4, 1, 1, "#1d1a1c");
-  px(ctx, x + 2, y - 4, 1, 1, "#1d1a1c");
-  if (f.puff) px(ctx, x - 1, y + 1, 2, 1, "#e8f6c8");
+  if (!leaping) shadow(ctx, x, y + 0.5, 4);
+  oval(ctx, x, y - (leaping ? 2 : 1.4), leaping ? 4.2 : 3.6, leaping ? 1.6 : 2.2, "#4caf50");
+  oval(ctx, x, y - (leaping ? 1.2 : 0.4), 2.4, 0.8, "#b6e3a0");
+  dot(ctx, x - 2.2, y - 3.4, 1.1, "#5cc060");
+  dot(ctx, x + 2.2, y - 3.4, 1.1, "#5cc060");
+  dot(ctx, x - 2.2, y - 3.5, 0.5, "#1d1a1c");
+  dot(ctx, x + 2.2, y - 3.5, 0.5, "#1d1a1c");
+  if (f.puff) oval(ctx, x, y + 0.4, 1.4 + Math.abs(Math.sin(now / 160)) * 0.8, 1.1, "#e8f6c8");
 }
 
 function drawSquirrel(ctx: Ctx, s: Squirrel, anim: number) {
   if (s.hide > 0.92) return;
   const f = s.face;
-  const bob = s.moving ? Math.floor(anim / 90) % 2 : 0;
+  const hop = s.moving ? Math.abs(Math.sin(anim / 75)) * 2.2 : 0;
   const x = s.x;
-  const y = s.y - bob;
-  px(ctx, x - 4, y - 3, 7, 4, "#a8683a");
-  px(ctx, x - 3, y - 1, 5, 2, "#d9b38a");
-  px(ctx, f > 0 ? x + 3 : x - 6, y - 5, 3, 3, "#a8683a");
-  px(ctx, f > 0 ? x + 4 : x - 5, y - 6, 1, 1, "#7a4a28");
-  px(ctx, f > 0 ? x + 5 : x - 6, y - 4, 1, 1, "#1d1a1c");
-  // The tail curls up behind and twitches when it stands still.
-  const tw = s.moving ? 0 : Math.floor(anim / 400) % 2;
-  px(ctx, f > 0 ? x - 7 : x + 4, y - 8 + tw, 3, 7, "#c98a52");
-  px(ctx, f > 0 ? x - 7 : x + 4, y - 8 + tw, 2, 2, "#e8b98a");
-  px(ctx, x - 3, y + 1, 1, 1, "#7a4a28");
-  px(ctx, x + (s.moving ? 1 + bob : 1), y + 1, 1, 1, "#7a4a28");
+  const y = s.y - hop;
+  shadow(ctx, s.x, s.y + 1, 4.5 - hop * 0.6);
+  // The bushy tail curls up behind and flicks while it sits.
+  const flick = s.moving ? Math.sin(anim / 75) * 0.15 : Math.max(0, Math.sin(anim / 260)) ** 6 * 0.5;
+  ctx.strokeStyle = "#c98a52";
+  ctx.lineWidth = 3.2;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(x - f * 3, y - 1);
+  ctx.quadraticCurveTo(x - f * 8, y - 3, x - f * (6 + flick * 4), y - 8 - flick * 2);
+  ctx.stroke();
+  ctx.strokeStyle = "#e8b98a";
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(x - f * 7, y - 5);
+  ctx.lineTo(x - f * (6 + flick * 4), y - 8 - flick * 2);
+  ctx.stroke();
+  oval(ctx, x, y - 1.5, 3.8, 2.5, "#a8683a");
+  oval(ctx, x + f * 0.5, y - 0.6, 2.4, 1.3, "#d9b38a");
+  dot(ctx, x + f * 4, y - 3.6, 2, "#a8683a");
+  dot(ctx, x + f * 3.4, y - 5.4, 0.8, "#7a4a28");
+  dot(ctx, x + f * 4.8, y - 3.9, 0.5, "#1d1a1c");
 }
 
 const BIRD_COLOURS: readonly (readonly [string, string, string])[] = [
@@ -876,80 +930,128 @@ const BIRD_COLOURS: readonly (readonly [string, string, string])[] = [
   ["#4b7fc4", "#f2d85a", "#2e4f82"],
 ];
 
+/** A perched bird's little hop now and then, in units up. Exported for tests. */
+export function birdHop(i: number, now: number, still: boolean): number {
+  if (still) return 0;
+  const k = (now / 2300 + i * 0.37) % 1;
+  return k < 0.12 ? Math.sin((k / 0.12) * Math.PI) * 2.5 : 0;
+}
+
 function drawBird(ctx: Ctx, b: Bird, i: number, anim: number, still: boolean) {
   if (b.mode === BIRD_AWAY) return;
   const [body, belly, wing] = BIRD_COLOURS[i % BIRD_COLOURS.length]!;
   const f = b.face;
   const x = b.x;
-  const y = b.y;
   if (b.mode === BIRD_FLEE || b.mode === BIRD_FLY) {
-    const up = !still && Math.floor(anim / 90) % 2 === 0;
-    px(ctx, x - 3, y - 2, 6, 3, body);
-    px(ctx, x - 2, y, 4, 1, belly);
-    px(ctx, f > 0 ? x + 3 : x - 5, y - 3, 2, 2, body);
-    px(ctx, f > 0 ? x + 5 : x - 6, y - 2, 1, 1, "#f2a93b");
-    px(ctx, f > 0 ? x - 5 : x + 3, y - 1, 2, 1, wing);
-    if (up) {
-      px(ctx, x - 4, y - 7, 3, 5, wing);
-      px(ctx, x + 1, y - 7, 3, 5, wing);
-    } else {
-      px(ctx, x - 6, y - 1, 3, 3, wing);
-      px(ctx, x + 3, y - 1, 3, 3, wing);
+    const y = b.y;
+    // Wings beat from high to low on a smooth curve.
+    const flap = still ? 0.4 : Math.sin(anim / 55 + i);
+    oval(ctx, x, y - 0.5, 3.6, 1.8, body);
+    oval(ctx, x + f * 0.4, y + 0.3, 2.4, 0.9, belly);
+    dot(ctx, x + f * 3.6, y - 1.6, 1.5, body);
+    oval(ctx, x + f * 5.2, y - 1.4, 0.9, 0.45, "#f2a93b");
+    ctx.fillStyle = wing;
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(x - 1.5, y - 1);
+      ctx.quadraticCurveTo(x + side * 1.5 - 1, y - 1 - flap * 6, x + side * 5, y - 1 - flap * 5);
+      ctx.quadraticCurveTo(x + side * 1.5, y - 1 - flap * 2, x + 1.5, y - 1);
+      ctx.fill();
     }
     return;
   }
-  // Perched: feet at (x, y). Alert birds stretch their necks before they bolt; pecking dips the head.
-  const alert = b.spook > 0.5 ? 1 : 0;
-  const dip = b.peck ? 2 : 0;
-  px(ctx, x - 3, y - 5, 6, 4, body);
-  px(ctx, x - 2, y - 3, 4, 2, belly);
-  px(ctx, x - 2, y - 5, 3, 2, wing);
-  px(ctx, f > 0 ? x - 6 : x + 4, y - 4, 3, 1, wing);
-  const hx = f > 0 ? x + 2 : x - 4;
-  const hy = y - 7 + dip - alert;
-  px(ctx, hx, hy, 3, 3, body);
-  px(ctx, f > 0 ? hx + 3 : hx - 1, hy + 1, 1, 1, "#f2a93b");
-  px(ctx, f > 0 ? hx + 2 : hx, hy, 1, 1, "#1d1a1c");
-  px(ctx, x - 1, y - 1, 1, 1, "#5a4632");
-  px(ctx, x + 1, y - 1, 1, 1, "#5a4632");
+  // Perched: feet at (x, y). It hops now and then; alert birds stretch up; pecking dips the head.
+  const hop = b.peck ? 0 : birdHop(i, anim, still);
+  const y = b.y - hop;
+  const alert = b.spook > 0.5 ? 1.2 : 0;
+  const dip = b.peck ? 2 + Math.sin(anim / 90) : 0;
+  if (hop < 0.5) shadow(ctx, x, b.y, 3);
+  ctx.strokeStyle = wing;
+  ctx.lineWidth = 1.4;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(x - f * 2.5, y - 3.5);
+  ctx.lineTo(x - f * 6, y - 3.8 - alert * 0.5);
+  ctx.stroke();
+  oval(ctx, x, y - 3.4, 3.4, 2.6, body);
+  oval(ctx, x + f * 0.6, y - 2.4, 2.2, 1.5, belly);
+  oval(ctx, x - f * 0.8, y - 3.8, 2.2, 1.4, wing, -0.3 * f);
+  const hx = x + f * 2.8;
+  const hy = y - 6.2 + dip - alert;
+  dot(ctx, hx, hy, 1.9, body);
+  oval(ctx, hx + f * 2.1, hy + 0.3, 1, 0.5, "#f2a93b");
+  dot(ctx, hx + f * 0.8, hy - 0.4, 0.5, "#1d1a1c");
+  ctx.fillStyle = "#5a4632";
+  ctx.fillRect(x - 1.2, y - 1, 0.7, 1 + hop);
+  ctx.fillRect(x + 0.6, y - 1, 0.7, 1 + hop);
 }
 
 const WING_COLOURS = ["#f29a2e", "#e879a8", "#6fa8ff", "#f4e04d"];
 
+/**
+ * A butterfly's flutter on top of the path it follows: a looping bob and drift (dx, dy) and how
+ * open its wings are (0 shut, 1 flat). Deterministic in (i, now); still with reduced motion.
+ */
+export function flutter(i: number, now: number, still: boolean, out: { dx: number; dy: number; open: number }) {
+  if (still) {
+    out.dx = 0;
+    out.dy = 0;
+    out.open = 1;
+    return out;
+  }
+  out.dx = Math.sin(now / 260 + i * 1.7) * 2.2 + Math.sin(now / 97 + i) * 0.7;
+  out.dy = Math.sin(now / 190 + i * 2.3) * 1.8 - Math.abs(Math.sin(now / 80 + i)) * 1.2;
+  out.open = 0.15 + 0.85 * Math.abs(Math.cos(now / 80 + i * 1.1));
+  return out;
+}
+const flut = { dx: 0, dy: 0, open: 1 };
+
 function drawButterfly(ctx: Ctx, b: Flyer, i: number, anim: number, still: boolean) {
   const colour = WING_COLOURS[i % WING_COLOURS.length]!;
-  const open = still || Math.floor(anim / 110) % 2 === 0;
-  if (open) {
-    px(ctx, b.x - 3, b.y - 2, 3, 3, colour);
-    px(ctx, b.x + 1, b.y - 2, 3, 3, colour);
-    px(ctx, b.x - 2, b.y + 1, 2, 1, colour);
-    px(ctx, b.x + 1, b.y + 1, 2, 1, colour);
-  } else {
-    px(ctx, b.x - 1, b.y - 2, 3, 3, colour);
-  }
-  px(ctx, b.x, b.y - 1, 1, 3, "#3a2a20");
+  flutter(i, anim, still, flut);
+  const x = b.x + flut.dx;
+  const y = b.y + flut.dy;
+  const o = flut.open;
+  oval(ctx, x - 2 * o, y - 1.2, 2.2 * o + 0.3, 1.9, colour, -0.4);
+  oval(ctx, x + 2 * o, y - 1.2, 2.2 * o + 0.3, 1.9, colour, 0.4);
+  oval(ctx, x - 1.4 * o, y + 1, 1.4 * o + 0.3, 1.2, colour, 0.3);
+  oval(ctx, x + 1.4 * o, y + 1, 1.4 * o + 0.3, 1.2, colour, -0.3);
+  oval(ctx, x, y, 0.5, 1.9, "#3a2a20");
 }
 
 function drawBee(ctx: Ctx, b: Flyer, anim: number, still: boolean) {
-  px(ctx, b.x - 2, b.y - 1, 4, 3, "#f2c230");
-  px(ctx, b.x, b.y - 1, 1, 3, "#2a2a2a");
-  px(ctx, b.x + 2, b.y, 1, 1, "#2a2a2a");
-  if (still || Math.floor(anim / 40) % 2 === 0) px(ctx, b.x - 1, b.y - 3, 2, 2, "#e8f4ff");
-  else px(ctx, b.x - 2, b.y - 2, 4, 1, "#e8f4ff");
+  const buzz = still ? 0 : Math.sin(anim / 23) * 0.6;
+  const x = b.x;
+  const y = b.y + buzz;
+  ctx.fillStyle = "rgba(232,244,255,0.75)";
+  ctx.beginPath();
+  ctx.ellipse(x - 0.8, y - 2.2, 1.5, still ? 1 : 0.6 + Math.abs(Math.sin(anim / 9)) * 0.8, -0.4, 0, TAU);
+  ctx.ellipse(x + 0.8, y - 2.2, 1.5, still ? 1 : 0.6 + Math.abs(Math.cos(anim / 9)) * 0.8, 0.4, 0, TAU);
+  ctx.fill();
+  oval(ctx, x, y, 2.3, 1.6, "#f2c230");
+  ctx.fillStyle = "#2a2a2a";
+  ctx.fillRect(x - 0.4, y - 1.5, 0.9, 3);
+  dot(ctx, x + 2, y, 0.7, "#2a2a2a");
 }
 
 function drawRipples(ctx: Ctx, g: Garden, now: number) {
-  ctx.lineWidth = 1;
+  ctx.lineWidth = 0.8;
   ctx.strokeStyle = "#d7eefa";
   for (let i = 0; i < g.ripples.length; i++) {
     const r = g.ripples[i]!;
     const age = now - r.born;
     if (age < 0 || age > RIPPLE_MS) continue;
     const p = age / RIPPLE_MS;
-    ctx.globalAlpha = (1 - p) * 0.8;
+    ctx.globalAlpha = (1 - p) * 0.75;
     ctx.beginPath();
-    ctx.ellipse(Math.round(r.x), Math.round(r.y), 2 + p * 12, 1 + p * 6, 0, 0, TAU);
+    ctx.ellipse(r.x, r.y, 2 + p * 12, 1 + p * 6, 0, 0, TAU);
     ctx.stroke();
+    if (p > 0.25) {
+      ctx.globalAlpha = (1 - p) * 0.4;
+      ctx.beginPath();
+      ctx.ellipse(r.x, r.y, (p - 0.25) * 12, (p - 0.25) * 6, 0, 0, TAU);
+      ctx.stroke();
+    }
   }
   ctx.globalAlpha = 1;
 }
@@ -963,35 +1065,34 @@ export function drawCrittersBelow(ctx: Ctx, frame: CritterFrame): void {
     const g = s as Garden;
     const anim = g.still ? 0 : now;
     for (let i = 0; i < g.fish.length; i++)
-      drawFish(ctx, g.fish[i]!, KOI[i % KOI.length]!, g.still ? 0 : Math.floor(now / 160 + i) % 2, true);
+      drawFish(ctx, g.fish[i]!, KOI[i % KOI.length]!, finBeat(i, now, true, g.still), true);
     const feedAge = now - g.pondFeedAt;
     if (!g.still && feedAge >= 0 && feedAge <= FEED_POND_MS) {
       // Pellets float, shrink as the koi nibble them, and are gone when the food runs out.
-      const size = feedAge > FEED_POND_MS * 0.7 ? 1 : 2;
-      for (let i = 0; i < g.pellets.length; i++) px(ctx, g.pellets[i]!.x, g.pellets[i]!.y, size, size, "#d9b36a");
+      const size = feedAge > FEED_POND_MS * 0.7 ? 0.6 : 1.1;
+      for (let i = 0; i < g.pellets.length; i++) dot(ctx, g.pellets[i]!.x, g.pellets[i]!.y, size, "#d9b36a");
     }
     if (!g.still) drawRipples(ctx, g, now);
-    for (let i = 0; i < g.ducks.length; i++) drawDuck(ctx, g.ducks[i]!, i);
+    for (let i = 0; i < g.ducks.length; i++) drawDuck(ctx, g.ducks[i]!, i, now, g.still);
     for (let i = 0; i < g.frogs.length; i++) {
       const f = g.frogs[i]!;
-      if (f.mode !== FROG_UNDER) drawFrog(ctx, f);
+      if (f.mode !== FROG_UNDER) drawFrog(ctx, f, anim);
     }
     for (let i = 0; i < g.squirrels.length; i++) drawSquirrel(ctx, g.squirrels[i]!, anim);
     return;
   }
   const c = s as Cafe;
   for (let i = 0; i < c.fish.length; i++)
-    drawFish(ctx, c.fish[i]!, TROPICAL[i % TROPICAL.length]!, c.still ? 0 : Math.floor(now / 140 + i) % 2, false);
-  // Bubbles rise from the gravel and loop.
+    drawFish(ctx, c.fish[i]!, TROPICAL[i % TROPICAL.length]!, finBeat(i, now, false, c.still), false);
+  // Bubbles rise from the gravel, wobbling, and loop.
   for (let i = 0; i < 3; i++) {
     const period = 3200 + i * 700;
     const f = c.still ? 0.3 + i * 0.2 : ((now + i * 1100) % period) / period;
-    px(
+    dot(
       ctx,
       920 + i * 22 + (c.still ? 0 : 1.5 * Math.sin(f * TAU * 2)),
       TANK_BOX.maxY - f * (TANK_BOX.maxY - TANK_BOX.minY),
-      1,
-      1,
+      0.5 + f * 0.6,
       "#d7eefa",
     );
   }
@@ -999,15 +1100,19 @@ export function drawCrittersBelow(ctx: Ctx, frame: CritterFrame): void {
   if (!c.still && age >= 0 && age <= TANK_FEED_MS) {
     // Flakes sink slowly from the surface and are eaten away.
     const sink = Math.min(age / 3000, 1) * 12;
-    const size = age > TANK_FEED_MS * 0.7 ? 1 : 2;
-    for (let i = 0; i < c.pelletX.length; i++) px(ctx, c.pelletX[i]!, TANK_BOX.minY + sink, size, size, "#d9b36a");
+    const size = age > TANK_FEED_MS * 0.7 ? 0.6 : 1.1;
+    for (let i = 0; i < c.pelletX.length; i++) dot(ctx, c.pelletX[i]!, TANK_BOX.minY + sink, size, "#d9b36a");
   }
 }
 
-/** Airborne critters (birds, butterflies, bees): drawn after people. */
+/**
+ * Airborne critters (birds, butterflies, bees): drawn after people. In rain they shelter out of
+ * sight (drawing only: their schedule keeps running, so they are back where expected after).
+ */
 export function drawCrittersAbove(ctx: Ctx, frame: CritterFrame): void {
   const s = primed(frame);
   if (!s || frame.room.id !== "garden") return;
+  if (critterShelter(currentWeather())) return;
   const g = s as Garden;
   const anim = g.still ? 0 : frame.now;
   for (let i = 0; i < g.birds.length; i++) drawBird(ctx, g.birds[i]!, i, anim, g.still);

@@ -50,6 +50,8 @@ const VIEW_MARGIN = 48;
 const FOLLOW_WINDOW_MS = 9_000;
 /** How far a napping pet moves over when someone sits on its seat. */
 const BUDGE = 26;
+/** A pet turns its head toward someone this close. */
+export const LOOK_RANGE = 90;
 
 const FOLLOW: Record<
   RoomPet["species"],
@@ -81,6 +83,11 @@ export type PetDraw = {
   near: boolean;
   /** On screen this frame. */
   visible: boolean;
+  /**
+   * Where its head turns, -1 (to its left on screen) to 1 (right): toward the nearest person
+   * within `LOOK_RANGE`, eased. Drawing only; 0 or absent looks ahead.
+   */
+  look?: number;
 };
 
 export type PetFrame = {
@@ -141,6 +148,7 @@ export class PetLayer {
         tag: false,
         near: false,
         visible: false,
+        look: 0,
       },
       ox: 0,
       oy: 0,
@@ -300,6 +308,7 @@ export class PetLayer {
         x < view.x1 + VIEW_MARGIN &&
         y > view.y0 - VIEW_MARGIN &&
         y < view.y1 + VIEW_MARGIN;
+      d.look = d.visible ? easeLook(d.look ?? 0, lookToward(x, y, d.pose, people, reducedMotion), dtMs) : 0;
     }
     this.frameData.items.sort(byY);
     return this.frameData;
@@ -405,6 +414,36 @@ export class PetLayer {
     return freeSpot(this.room, { x: d.x + (dx / distance) * 34, y: d.y + (dy / distance) * 34 });
   }
 }
+
+/**
+ * Where a pet at (x, y) wants to look: the sideways offset of the nearest person within
+ * `LOOK_RANGE`, scaled to -1..1. A sleeping or moving pet (or reduced motion) looks ahead.
+ */
+export function lookToward(
+  x: number,
+  y: number,
+  pose: PetPose,
+  people: readonly Pick<DrawPerson, "pos">[],
+  still: boolean,
+): number {
+  if (still || pose === "sleep" || pose === "walk" || pose === "run") return 0;
+  let best = LOOK_RANGE * LOOK_RANGE;
+  let dx = 0;
+  for (const person of people) {
+    const ex = person.pos.x - x;
+    const ey = person.pos.y - y;
+    const d = ex * ex + ey * ey;
+    if (d < best) {
+      best = d;
+      dx = ex;
+    }
+  }
+  return Math.max(-1, Math.min(1, dx / 40));
+}
+
+/** Eases a look toward its target over about a quarter second. */
+export const easeLook = (from: number, to: number, dtMs: number): number =>
+  from + (to - from) * Math.min(1, dtMs / 250);
 
 const opposite = (facing: PetState["facing"]): PetState["facing"] =>
   facing === "left" ? "right" : facing === "right" ? "left" : facing === "up" ? "down" : "up";

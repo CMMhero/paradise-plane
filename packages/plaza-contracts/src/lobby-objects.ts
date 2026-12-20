@@ -46,6 +46,8 @@ export const OBJECT_KINDS = [
   "camera",
   // The library's bookshelves: they open the host's wiki.
   "bookshelf",
+  // Watch together: a TV that plays YouTube in step for the room (lobby-watch.ts).
+  "tv",
 ] as const;
 export const ObjectKind = z.enum(OBJECT_KINDS);
 export type ObjectKind = z.infer<typeof ObjectKind>;
@@ -167,6 +169,7 @@ export const OBJECT_KIND_INFO: Record<ObjectKind, ObjectKindDef> = {
   doodle: local("Drawing board", "🖍️", "Draw on the board"),
   camera: local("Security camera", "📹", "Watch the cameras"),
   bookshelf: local("Bookshelf", "📚", "Browse the shelves"),
+  tv: local("TV", "📺", "Watch together"),
   exercise: {
     label: "Exercise",
     emoji: "💪",

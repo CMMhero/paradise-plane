@@ -2,6 +2,7 @@ import { INTERACTION_GLYPH, type LobbyInteraction, type LobbyOnline } from "@pla
 import { X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "../../../components/ui/button";
+import { useOutsideClose } from "../lobby-layers";
 import { PersonActions } from "../person-actions";
 import { placeCard } from "../person-pick";
 
@@ -35,12 +36,14 @@ type Props = {
  * The small card that opens on tapping someone in the room: who they are, View profile and
  * Message (shared with the people list, see `PersonActions`), then Wave, High five, Pat. It sits
  * above their head, or under their feet near the top, and always inside the stage. Focus moves into
- * it on open; Escape closes it.
+ * it on open; Escape or a tap outside closes it.
  */
 export function PersonCard({ sub, name, person, at, bottomInset, canInteract, onInteract, onClose }: Props) {
   const badge = person?.badge ?? null;
   const ref = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState<{ left: number; top: number } | null>(null);
+  // A tap on the room, or anywhere off the card, puts it away.
+  useOutsideClose(ref, onClose);
 
   useLayoutEffect(() => {
     const card = ref.current;

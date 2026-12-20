@@ -1,8 +1,5 @@
 import { objectKind, objectLabel, type LobbyRoomDef, type RoomObject } from "@plaza/contracts";
-import { X } from "lucide-react";
-import { Button } from "../../components/ui/button";
-import { Hint } from "../../components/ui/tooltip";
-import { cn } from "../../lib/utils";
+import { PanelHeader } from "./panel-header";
 import { objectHandler, type ObjectPanelProps } from "./world-objects";
 
 const PLACEHOLDER: Record<string, string> = {
@@ -28,7 +25,7 @@ type Props = {
   room: LobbyRoomDef;
   onClose: () => void;
   closeTitle: string;
-  /** A short stage: no header, the bar button closes it. */
+  /** A short stage (a phone on its side, full screen): a tighter header, the close button stays. */
   compact: boolean;
 };
 
@@ -37,16 +34,17 @@ export function ObjectPanel({ object, room, onClose, closeTitle, compact }: Prop
   const Body = objectHandler(object)?.Panel ?? Placeholder;
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className={cn("flex items-center justify-between gap-2 border-b px-4 py-2", compact && "hidden")}>
-        <h2 className="truncate text-16 font-semibold">
-          <span aria-hidden>{objectKind(object.kind).emoji}</span> {objectLabel(object)}
-        </h2>
-        <Hint label={closeTitle}>
-          <Button variant="ghost" size="icon" className="size-10" aria-label="Close" onClick={onClose}>
-            <X aria-hidden />
-          </Button>
-        </Hint>
-      </div>
+      <PanelHeader
+        heading={
+          <>
+            <span aria-hidden>{objectKind(object.kind).emoji}</span>
+            <span className="truncate">{objectLabel(object)}</span>
+          </>
+        }
+        onClose={onClose}
+        closeTitle={closeTitle}
+        compact={compact}
+      />
       <div className="min-h-0 flex-1 overflow-y-auto">
         <Body object={object} room={room} onClose={onClose} />
       </div>

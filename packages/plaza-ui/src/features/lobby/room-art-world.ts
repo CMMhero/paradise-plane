@@ -6,7 +6,20 @@ import {
   type RoomObject,
   type Seat,
 } from "@plaza/contracts";
-import { bigPlant, crate, partPoster, plant, SHADOW, type Paint, type Palette } from "./room-art-kit";
+import {
+  bigPlant,
+  crate,
+  hash,
+  partPoster,
+  plant,
+  rgba,
+  rug,
+  shade,
+  SHADOW,
+  sheen,
+  type Paint,
+  type Palette,
+} from "./room-art-kit";
 import { paintThing } from "./room-art-props";
 
 /**
@@ -36,7 +49,7 @@ export const WORLD_WALL_FEATURES: Partial<Record<WorldRoomId, [number, number][]
   rest: [[740, 860]],
   warehouse: [
     [240, 290],
-    [540, 640],
+    [330, 720],
   ],
 };
 
@@ -52,6 +65,12 @@ const INK = "#2b2b33";
 
 /** A round-ish table seen from above: top, rim and its shadow. */
 function roundTable(p: Paint, x: number, y: number, w = 68, h = 52) {
+  if (p.rich) {
+    p.contact(x, y + h / 2 + 2, w * 0.6, 9, 0.3);
+    p.ellipse(x, y, w / 2, h / 2, { v: ["#c99a68", WOOD, WOOD_DARK] }, 5);
+    p.ellipse(x - w * 0.12, y - h * 0.22, w * 0.22, 3, "rgba(255,255,255,0.18)");
+    return;
+  }
   p(x - w / 2 + 4, y - h / 2 + 6, w, h, SHADOW);
   p(x - w / 2 + 6, y - h / 2, w - 12, h, WOOD_DARK);
   p(x - w / 2, y - h / 2 + 6, w, h - 12, WOOD_DARK);
@@ -61,6 +80,13 @@ function roundTable(p: Paint, x: number, y: number, w = 68, h = 52) {
 }
 
 function mug(p: Paint, x: number, y: number, colour: string) {
+  if (p.rich) {
+    p.contact(x + 4, y + 8, 6, 2, 0.3);
+    p.stroke(colour, 1.6, (c) => c.arc(x + 8, y + 4, 2.4, -Math.PI / 2, Math.PI / 2));
+    p.ellipse(x + 4, y + 4, 4.5, 4.5, colour);
+    p.ellipse(x + 4, y + 3.6, 3.2, 3, "#4a2c1a");
+    return;
+  }
   p(x, y, 8, 8, colour);
   p(x + 8, y + 2, 3, 4, colour);
   p(x + 1, y + 1, 6, 2, "#4a2c1a");
@@ -143,6 +169,8 @@ function vendingMachine(p: Paint, o: RoomObject) {
   p(x + w * 0.78, y + 14, w * 0.14, h * 0.3, INK);
   p(x + w * 0.8, y + 18, w * 0.1, 6, "#7ee0ff");
   p(x + 8, y + h * 0.82, w * 0.6, h * 0.1, INK);
+  sheen(p, x + 6, y + 12, w * 0.66, h * 0.66, 0.16);
+  p.glow(x + w / 2, y + h + 6, w * 0.9, drinks ? "#7ec8ff" : "#ff8a7a", 0.18, 0.5);
 }
 
 /** A screen's look by variant. world-draw.ts adds the moving picture on top. */
@@ -161,6 +189,7 @@ function screen(p: Paint, o: RoomObject) {
       p(x + w * 0.6, y + 12, w * 0.3, h * 0.45, "#1f4e6b");
       p(x + w * 0.62, y + 16, w * 0.22, 4, "#e9b824");
       p(x + w / 2 - 6, y + h, 12, 6, "#1b1f27");
+      sheen(p, x + 5, y + 5, w - 10, h - 10, 0.1);
       return;
     }
     case "whiteboard": {
@@ -175,6 +204,7 @@ function screen(p: Paint, o: RoomObject) {
       p(x + 8, y + h - 8, w - 16, 4, "#7a8188");
       p(x + 16, y + h - 10, 10, 3, "#c81e2c");
       p(x + 30, y + h - 10, 10, 3, "#3c64b1");
+      sheen(p, x + 4, y + 4, w - 8, h - 12, 0.18);
       return;
     }
     case "projector": {
@@ -284,6 +314,7 @@ function terminal(p: Paint, o: RoomObject) {
   p(x + 4, y + 4, w - 8, h * 0.56 - 10, "#0d2a1f");
   for (let i = 0; i < 3; i++) p(x + 8, y + 8 + i * 6, (w - 18) * (1 - i * 0.25), 3, "#3fb68b");
   p(x + 6, y + h * 0.56 - 6, w - 12, 4, "#5a6168");
+  sheen(p, x + 4, y + 4, w - 8, h * 0.56 - 10, 0.12);
 }
 
 const SPINES = ["#c0392b", "#2e86c1", "#27ae60", "#f1c40f", "#8e44ad", "#e67e22", "#16a085"];
@@ -312,6 +343,7 @@ function lift(p: Paint, o: RoomObject) {
   p(x + w / 2 + 2, y + 18, w / 2 - 6, h - 18, "#d9dee2");
   p(x + w / 2 - 1, y + 16, 2, h - 14, "#8d959c");
   p(x + 8, y + 22, 3, h - 30, "#eef1f3");
+  sheen(p, x + 4, y + 18, w - 8, h - 18, 0.16);
   // Floor display (world-draw.ts writes the floor in it) and the call button.
   p(x + w / 2 - 18, y + 2, 36, 12, "#1b1f27");
   p(x + w + 12, y + h * 0.45, 10, 18, "#40464c");
@@ -374,6 +406,7 @@ export function paintWorldSeat(p: Paint, seat: Seat, room: LobbyRoomId, index: n
       const slat = room === "garden" ? WOOD : "#7a5434";
       if (seat.facing === "up" || seat.facing === "down") {
         const back = seat.facing === "up" ? y + 12 : y - 18;
+        p.contact(x, y + 12, 40, 7, 0.28);
         p(x - 34, y - 4, 68, 6, SHADOW);
         p(x - 34, y - 6, 68, 14, slat);
         p(x - 34, y - 6, 68, 3, WOOD_LIGHT);
@@ -382,6 +415,7 @@ export function paintWorldSeat(p: Paint, seat: Seat, room: LobbyRoomId, index: n
         p(x + 26, y + 8, 4, 8, "#40464c");
       } else {
         const back = seat.facing === "left" ? x + 12 : x - 18;
+        p.contact(x, y + 28, 18, 8, 0.28);
         p(x - 12, y - 28, 26, 58, SHADOW);
         p(x - 10, y - 30, 22, 56, slat);
         p(x - 10, y - 30, 4, 56, WOOD_LIGHT);
@@ -390,6 +424,7 @@ export function paintWorldSeat(p: Paint, seat: Seat, room: LobbyRoomId, index: n
       return true;
     }
     case "chair": {
+      p.contact(x, y + 20, 16, 5, 0.3);
       p(x - 12, y - 2, 26, 18, SHADOW);
       p(x - 13, y - 6, 26, 14, "#3c64b1");
       p(x - 13, y + 8, 26, 8, "#2b4a86");
@@ -401,11 +436,12 @@ export function paintWorldSeat(p: Paint, seat: Seat, room: LobbyRoomId, index: n
     }
     case "bed": {
       const blanket = beddingOf(index);
+      p.contact(x, y + 58, 40, 8, 0.3);
       p(x - 30, y - 40, 66, 100, SHADOW);
       p(x - 34, y - 48, 68, 12, WOOD_DARK);
       p(x - 32, y - 38, 64, 94, WOOD);
       p(x - 28, y - 36, 56, 88, "#f4f1ea");
-      p(x - 20, y - 32, 40, 18, "#ffffff");
+      p.box(x - 20, y - 32, 40, 18, { v: ["#ffffff", "#e6e2da"] }, 7);
       p(x - 20, y - 16, 40, 2, "#d9d4c7");
       p(x - 28, y + 2, 56, 50, blanket);
       p(x - 28, y + 2, 56, 6, "#f4f1ea");
@@ -447,18 +483,55 @@ export function paintWorldSeat(p: Paint, seat: Seat, room: LobbyRoomId, index: n
 /** The garden's ground: grass, hedges round the edge and a gate where the door is. */
 export function paintOutdoor(p: Paint, room: LobbyRoomDef, palette: Palette) {
   const { width, height } = room.size;
-  for (let y = 0; y < height; y += 32)
-    for (let x = 0; x < width; x += 32) {
-      const odd = (Math.floor(x / 32) + Math.floor(y / 32)) % 2 === 1;
-      p(x, y, 32, 32, odd ? palette.floorB : palette.floorA);
-      const seed = (x * 7 + y * 13) % 11;
-      if (seed < 3) p(x + seed * 8 + 4, y + 10 + seed * 4, 2, 6, "#6aa34f");
-      if (seed === 5) p(x + 18, y + 20, 4, 4, "#f4f1ea");
-    }
+  if (p.rich) {
+    // Lawn: a soft gradient, mown stripes, patches, tufts and daisies.
+    p.rect(0, 0, width, height, palette.floorA);
+    for (let x = 0; x < width; x += 96) p.rect(x, 0, 48, height, "rgba(255,255,255,0.035)");
+    for (let i = 0; i < 22; i++)
+      p.ellipse(
+        hash(i, 11) * width,
+        hash(i, 12) * height,
+        50 + hash(i, 13) * 90,
+        30 + hash(i, 14) * 40,
+        rgba(hash(i, 15) > 0.5 ? "#9ed27a" : "#6fae55", 0.14),
+      );
+    // Every tuft in one path, one stroke: a stroke call per tuft costs more than the lines.
+    p.stroke("#5f9a45", 1.2, (c) => {
+      for (let y = 0; y < height; y += 32)
+        for (let x = 0; x < width; x += 32) {
+          const seed = (x * 7 + y * 13) % 11;
+          if (seed >= 3) continue;
+          const bx = x + seed * 8 + 4;
+          const by = y + 16 + seed * 4;
+          c.moveTo(bx, by);
+          c.quadraticCurveTo(bx - 1, by - 4, bx - 3, by - 7);
+          c.moveTo(bx + 2, by);
+          c.quadraticCurveTo(bx + 2, by - 5, bx + 4, by - 8);
+        }
+    });
+    for (let y = 0; y < height; y += 32)
+      for (let x = 0; x < width; x += 32)
+        if ((x * 7 + y * 13) % 11 === 5) {
+          p.ellipse(x + 20, y + 22, 2.6, 2.6, "#f4f1ea");
+          p.ellipse(x + 20, y + 22, 1, 1, "#f2c94c");
+        }
+    p.grain(0, 0, width, height, 0.08);
+  } else
+    for (let y = 0; y < height; y += 32)
+      for (let x = 0; x < width; x += 32) {
+        const odd = (Math.floor(x / 32) + Math.floor(y / 32)) % 2 === 1;
+        p(x, y, 32, 32, odd ? palette.floorB : palette.floorA);
+      }
   const hedge = (x: number, y: number, w: number, h: number) => {
-    p(x, y, w, h, palette.wallTrim);
-    p(x, y, w, Math.min(10, h), palette.wall);
-    for (let i = x + 6; i < x + w - 8; i += 22) p(i, y + 4, 8, 4, "#6aa34f");
+    if (!p.rich) {
+      p(x, y, w, h, palette.wallTrim);
+      return;
+    }
+    p.box(x, y, w, h, { v: [palette.wall, palette.wallTrim, shade(palette.wallTrim, -0.08)] }, 8, 4);
+    // Leafy bumps along the hedge's top.
+    for (let i = x + 8; i < x + w - 6; i += 16)
+      p.ellipse(i, y + 6, 9, 6, shade(palette.wall, (hash(i, y) - 0.5) * 0.1));
+    for (let i = x + 6; i < x + w - 8; i += 22) p.ellipse(i + 4, y + 6, 4, 2, "rgba(255,255,255,0.12)");
   };
   const gate = room.doors[0];
   hedge(0, 0, width, 40);
@@ -481,13 +554,35 @@ function stonePath(p: Paint, from: { x: number; y: number }, to: { x: number; y:
     const t = i / Math.max(1, steps);
     const x = from.x + (to.x - from.x) * t;
     const y = from.y + (to.y - from.y) * t;
-    p(x - 14, y - 9, 28, 18, "#b3a98f");
-    p(x - 12, y - 9, 24, 4, "#cfc6ad");
+    if (!p.rich) {
+      p(x - 14, y - 9, 28, 18, "#b3a98f");
+      continue;
+    }
+    p.contact(x, y + 6, 17, 6, 0.22);
+    p.ellipse(x, y, 14 + hash(i, x) * 2, 9, { v: ["#d6cdb4", "#b3a98f", "#988e74"] });
+    p.ellipse(x - 3, y - 3, 6, 2, "rgba(255,255,255,0.2)");
   }
 }
 
 function tree(p: Paint, trunkX: number, trunkY: number) {
   const cx = trunkX + 12;
+  if (p.rich) {
+    // The canopy's shadow falls away from the sun; the trunk and a rounded, layered crown.
+    const { dx, dy } = p.light;
+    p.ellipse(cx + dx * 40, trunkY + 14 + dy * 8, 52, 18, "rgba(24,40,20,0.22)");
+    p.contact(cx, trunkY + 16, 20, 6, 0.3);
+    p.box(trunkX + 4, trunkY - 22, 16, 40, { h: ["#5e3f26", "#94673f", "#6e4a2e"] }, 5);
+    for (const [ox, oy, r, colour] of [
+      [-28, -46, 30, "#2f7d4a"],
+      [26, -50, 30, "#357a4c"],
+      [0, -62, 40, "#3f8f5a"],
+      [-14, -82, 26, "#4fa66b"],
+      [16, -78, 22, "#4fa66b"],
+    ] as const)
+      p.ellipse(cx + ox, trunkY + oy, r, r * 0.85, { v: [shade(colour, 0.1), colour, shade(colour, -0.12)] });
+    p.ellipse(cx - 12, trunkY - 88, 12, 6, "rgba(255,255,255,0.14)");
+    return;
+  }
   p(cx - 30, trunkY + 10, 60, 12, "rgba(0,0,0,0.18)");
   p(trunkX + 4, trunkY - 20, 16, 38, "#7a5434");
   p(trunkX + 6, trunkY - 20, 4, 38, "#94673f");
@@ -513,6 +608,29 @@ function flowerBed(p: Paint, x: number, y: number, w: number, colours: string[])
 }
 
 function pond(p: Paint) {
+  if (p.rich) {
+    // Stone rim, deep water with a lighter edge, a sky reflection, lily pads and fish.
+    p.contact(760, 568, 180, 16, 0.25);
+    p.ellipse(760, 490, 172, 92, { v: ["#c9c4b8", "#a8a49a", "#8a867c"] });
+    p.ellipse(760, 490, 160, 80, { v: ["#5fb0e0", "#3d84bb", "#2e6a9a"] });
+    p.ellipse(760, 500, 120, 52, "rgba(20,60,100,0.25)");
+    p.ellipse(700, 452, 70, 10, "rgba(255,255,255,0.22)");
+    for (const [x, y, r] of [
+      [670, 477, 12],
+      [851, 447, 10],
+      [771, 507, 11],
+    ] as const) {
+      p.shape({ x: x - r, y: y - r * 0.7, w: r * 2, h: r * 1.4 }, { v: ["#5cb878", "#3f8f5a"] }, (c) => {
+        c.ellipse(x, y, r, r * 0.7, 0, 0.35, Math.PI * 2 - 0.1);
+        c.lineTo(x, y);
+        c.closePath();
+      });
+    }
+    p.ellipse(847, 441, 3.5, 3.5, "#e879a8");
+    p.ellipse(726, 470, 6, 2.6, "#f08a24");
+    p.ellipse(806, 492, 6, 2.6, "#f08a24");
+    return;
+  }
   // Stone rim, water, depth, lily pads and two fish.
   p(600, 404, 320, 172, "#a8a49a");
   p(588, 420, 344, 140, "#a8a49a");
@@ -572,6 +690,7 @@ export const WORLD_DECOR: Record<WorldRoomId, (p: Paint, room: LobbyRoomDef, pal
     p(450, 30, 16, 12, "#f2d06b");
     roundTable(p, 300, 350);
     roundTable(p, 620, 350);
+    for (const x of [300, 620]) p.glow(x, 350, 90, "#ffd68a", 0.3, 0.6);
     mug(p, 286, 336, "#f4f1ea");
     mug(p, 630, 344, "#e5533d");
     p(724, 120, 26, 30, "#5f6870");
@@ -592,14 +711,15 @@ export const WORLD_DECOR: Record<WorldRoomId, (p: Paint, room: LobbyRoomDef, pal
       p(x - 12, 150, 24, 4, WOOD_LIGHT);
       p(x - 4, 136, 8, 14, "#40464c");
       p(x - 10, 126, 20, 12, "#f2d06b");
+      p.glow(x, 150, 60, "#ffcf7a", 0.38, 0.7);
     }
-    p(90, 490, 240, 140, "#8b7fe0");
-    p(98, 498, 224, 124, "#a397ea");
+    rug(p, 90, 490, 240, 140, ["#7a6ed0", "#8b7fe0", "#a397ea", "#e9e4ff"], 16);
     p(130, 506, 130, 28, WOOD_DARK);
     p(134, 502, 122, 26, WOOD);
     mug(p, 170, 508, "#f4f1ea");
     p(1060, 290, 12, 70, "#40464c");
     p(1048, 272, 36, 22, "#f2d06b");
+    p.glow(1066, 300, 90, "#ffcf7a", 0.42, 0.7);
     bigPlant(p, 790, 180);
     bigPlant(p, 1080, 600);
     plant(p, 60, 700);
@@ -643,6 +763,7 @@ export const WORLD_DECOR: Record<WorldRoomId, (p: Paint, room: LobbyRoomDef, pal
   },
   office(p) {
     // A runner down the aisle, a printer, a console and plants (the clocks are live objects).
+    for (const x of [420, 820]) for (const y of [300, 440, 580]) p.glow(x, y, 120, "#eef4ff", 0.16, 0.6);
     p(590, 210, 60, 650, "#aab1bc");
     p(596, 210, 48, 650, "#b3bac4");
     // Under-desk carpet blocks.
@@ -658,6 +779,7 @@ export const WORLD_DECOR: Record<WorldRoomId, (p: Paint, room: LobbyRoomDef, pal
     for (const x of [1116, 1176, 1236]) {
       p(x, 600, 48, 34, "#1b1f27");
       p(x + 4, 604, 40, 24, "#12324a");
+      sheen(p, x + 4, 604, 40, 24, 0.12);
     }
     bigPlant(p, 1420, 220);
     bigPlant(p, 60, 840);
@@ -665,7 +787,8 @@ export const WORLD_DECOR: Record<WorldRoomId, (p: Paint, room: LobbyRoomDef, pal
     plant(p, 1000, 860);
   },
   training(p) {
-    // The stage, an aisle runner, a side table with water and plants.
+    // The stage, an aisle runner, a side table with water and plants; spotlights on the stage.
+    for (const x of [520, 690, 860]) p.glow(x, 190, 110, "#fff0c8", 0.3, 0.5);
     p(380, 112, 620, 150, "#e6d3ad");
     p(380, 112, 620, 4, "#f1e3c4");
     p(380, 256, 620, 10, "#a88a5a");
@@ -691,7 +814,10 @@ export const WORLD_DECOR: Record<WorldRoomId, (p: Paint, room: LobbyRoomDef, pal
   },
   warehouse(p, room) {
     // Corrugated wall, lane markings, pallets and crates, the forklift and the loading bay.
-    const { width } = room.size;
+    const { width, height } = room.size;
+    // High-bay lamps pool light down the aisles at night.
+    for (let x = 300; x < width - 200; x += 330)
+      for (const y of [360, 700]) if (y < height) p.glow(x, y, 150, "#fff3d6", 0.24, 0.6);
     for (let x = 0; x < width; x += 16) p(x, 0, 6, 96, "rgba(0,0,0,0.08)");
     for (let x = 340; x < 1290; x += 40) {
       p(x, 232, 24, 4, "#e9b824");

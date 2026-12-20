@@ -1,6 +1,10 @@
 import { objectKind, type LobbyPerson, type LobbyRoomDef, type LobbyRoomId, type RoomObject } from "@plaza/contracts";
 import type { PetDraw } from "./pets-layer";
-import { windowsOf } from "./room-art";
+import { GLOSSY_FLOORS, windowsOf } from "./room-art";
+import { skyAt } from "./sky";
+import { drawSunPatch, drawWindowSky } from "./window-sky";
+import { cloudCover, currentWeather } from "./weather";
+import { drawAmbientAbove } from "./world-ambient";
 import { chance, foundSecret, playFrame, readPlay, say, switched, writePlay } from "./world-play";
 import { lobbySession } from "./use-lobby-session";
 
@@ -20,9 +24,13 @@ type Point = { x: number; y: number };
 /** How dark a room gets with its lights off (alpha of the night tint). */
 export const DARK_ALPHA = 0.55;
 const lightLevel = new Map<LobbyRoomId, number>();
+/** The frame `darkness` last eased, for `drawDarkness` (which keeps its old signature). */
+const lastFrame = { now: 0, still: false };
 
 /** Eases the room's darkness toward its switch: 0 lit, 1 dark, over about 0.4 s. */
 export function darkness(room: LobbyRoomDef, now: number, dtMs: number, still: boolean): number {
+  lastFrame.now = now;
+  lastFrame.still = still;
   const lights = room.objects.find((object) => object.bind === "lights");
   const target = lights && switched(lights.id, now) ? 1 : 0;
   const current = lightLevel.get(room.id) ?? target;
@@ -31,12 +39,21 @@ export function darkness(room: LobbyRoomDef, now: number, dtMs: number, still: b
   return lightLevel.get(room.id)!;
 }
 
-/** The sun through the windows on the floor, unless the room's blinds are shut. Before people. */
+/**
+ * The office sky in the windows and the sun through them on the floor, unless the room's blinds
+ * are shut (window-sky.ts, from the office clock in sky.ts). Cloud cover dims the sun; under a
+ * storm it is gone. Before people.
+ */
 export function drawSunlight(ctx: CanvasRenderingContext2D, room: LobbyRoomDef, now: number, still: boolean) {
+  const windows = windowsOf(room);
+  if (windows.length === 0) return;
   const blinds = room.objects.find((object) => object.bind === "blinds");
   const shut = blinds ? switched(blinds.id, now) : false;
   const floor = room.walk.minY - 26;
-  for (const win of windowsOf(room)) {
+  const sky = skyAt(now, { cloud: cloudCover(currentWeather()) });
+  const glossy = GLOSSY_FLOORS.has(room.id);
+  for (const win of windows) {
+    drawWindowSky(ctx, room, win, sky, now, still);
     // Slats over every window: rolled up open, down when shut.
     if (blinds) {
       ctx.fillStyle = "#e9e4d8";
@@ -47,19 +64,16 @@ export function drawSunlight(ctx: CanvasRenderingContext2D, room: LobbyRoomDef, 
     }
     if (shut) continue;
     const shimmer = still ? 0 : Math.sin(now / 2400 + win.x) * 0.015;
-    ctx.fillStyle = `rgba(255,236,170,${0.09 + shimmer})`;
-    ctx.beginPath();
-    ctx.moveTo(win.x + 4, floor);
-    ctx.lineTo(win.x + win.w - 4, floor);
-    ctx.lineTo(win.x + win.w + 46, floor + 130);
-    ctx.lineTo(win.x + 46, floor + 130);
-    ctx.closePath();
-    ctx.fill();
+    drawSunPatch(ctx, win, floor, sky, glossy, shimmer);
   }
 }
 
-/** The night tint of a room with its lights off, after people (tags stay bright on top). */
+/**
+ * After people (tags stay bright on top): the weather and time-of-day wash (world-ambient.ts),
+ * then the night tint of a room with its lights off.
+ */
 export function drawDarkness(ctx: CanvasRenderingContext2D, room: LobbyRoomDef, level: number) {
+  drawAmbientAbove(ctx, room, lastFrame.now || Date.now(), lastFrame.still);
   if (level <= 0) return;
   ctx.fillStyle = `rgba(8,12,32,${DARK_ALPHA * level})`;
   ctx.fillRect(0, 0, room.size.width, room.size.height);
@@ -91,16 +105,34 @@ export const CEILING_CAMERAS: Partial<Record<LobbyRoomId, readonly Point[]>> = {
 export function drawCamera(ctx: CanvasRenderingContext2D, x: number, y: number, now: number, still: boolean) {
   const angle = still ? 0.6 : 0.6 + Math.sin(now / 2600 + x) * 0.55;
   ctx.fillStyle = "#5f6870";
-  ctx.fillRect(x - 2, y, 4, 6);
+  ctx.beginPath();
+  ctx.roundRect(x - 2, y, 4, 7, 1.5);
+  ctx.fill();
   ctx.save();
   ctx.translate(x, y + 7);
   ctx.rotate(angle * (x > 600 ? -1 : 1));
   ctx.fillStyle = "#d5dadd";
-  ctx.fillRect(-4, -3, 14, 7);
+  ctx.beginPath();
+  ctx.roundRect(-4, -3, 14, 7, 3);
+  ctx.fill();
+  ctx.fillStyle = "rgba(255,255,255,0.5)";
+  ctx.fillRect(-2, -2.4, 10, 1.2);
   ctx.fillStyle = "#2b2f34";
-  ctx.fillRect(9, -2, 3, 5);
-  ctx.fillStyle = Math.floor(now / 700) % 2 === 0 || still ? "#ff3b30" : "#5a1410";
-  ctx.fillRect(-2, -1.5, 2, 2);
+  ctx.beginPath();
+  ctx.roundRect(9, -2.2, 3.4, 5.4, 1.5);
+  ctx.fill();
+  // The recording light breathes rather than snapping on and off.
+  const on = still ? 1 : 0.5 + 0.5 * Math.sin(now / 350);
+  ctx.fillStyle = "#ff3b30";
+  ctx.globalAlpha = 0.35 + on * 0.65;
+  ctx.beginPath();
+  ctx.arc(-1, -0.5, 1.1, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalAlpha = on * 0.25;
+  ctx.beginPath();
+  ctx.arc(-1, -0.5, 2.6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalAlpha = 1;
   ctx.restore();
 }
 

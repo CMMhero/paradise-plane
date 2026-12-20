@@ -11,7 +11,7 @@ import {
   type RoomObject,
   type UseRefusal,
 } from "@plaza/contracts";
-import { LayoutGrid, MessagesSquare, Shirt, Smile, UsersRound, X, type LucideIcon } from "lucide-react";
+import { LayoutGrid, MessagesSquare, Shirt, Smile, UsersRound, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "../../components/ui/dialog";
@@ -52,7 +52,10 @@ import { LiftPicker } from "./lift-picker";
 import { LobbyMessagingProvider } from "./lobby-messaging";
 import type { SessionEvent, SessionView } from "./lobby-session";
 import { nearestFreeSeat, takenSeats } from "./lobby-state";
+import { createAppFocus, escapeAction, useOutsideClose } from "./lobby-layers";
 import { ObjectPanel } from "./object-panel";
+import { PanelHeader } from "./panel-header";
+import { WatchDock } from "./watch-dock";
 import { ModerationPanel } from "./moderation";
 import { SeasonAdminPanel } from "./season-admin";
 import { PresenceList } from "./presence-list";
@@ -64,6 +67,7 @@ import { joystickLayout } from "./touch-layout";
 import { useStageLayout } from "./use-stage-layout";
 import { nearestRestSeat, objectAction, objectHandler, pickInteraction } from "./world-objects";
 import { patPetNear } from "./pets-layer";
+import { useOfficeWeather } from "./use-office-weather";
 
 const TOAST_MS = 3_500;
 /** The action bar's height plus its gap: panels, chips and the joystick stay above it. */
@@ -173,6 +177,7 @@ function BarButton({
   hints: boolean;
   onClick?: () => void;
   "aria-haspopup"?: "menu" | "dialog";
+  "data-emote-toggle"?: boolean;
   disabled?: boolean;
 }) {
   return (
@@ -273,6 +278,8 @@ type RoomViewProps = {
  * the joystick and the panels float over it, so full screen takes all of them along.
  */
 function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
+  // The weather outside the office, for the canvas (rain, storm, fog; see weather.ts).
+  useOfficeWeather();
   const session = lobbySession();
   const room = roomById(view.room);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -297,6 +304,9 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
   const [interactWith, setInteractWith] = useState<{ sub: string; name: string; at: CardAnchor } | null>(null);
   const [zoom] = useState(() => createZoomStore(readZoom()));
   const barRef = useRef<HTMLElement>(null);
+  const pickerRef = useRef<HTMLDivElement>(null);
+  // A tap on the room (or anywhere off the picker) puts the emote picker away; its bar button toggles it.
+  useOutsideClose(pickerRef, () => setPicker(false), { active: picker, ignore: "[data-emote-toggle]" });
   const barWidth = useWidth(barRef);
   const joystick = joystickLayout({ width: layout.width, height: layout.height }, barWidth, fullscreen.on);
   const toastTimer = useRef<number | undefined>(undefined);
@@ -392,10 +402,15 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
     },
     [setPanel],
   );
-  /** A work panel from a room object; a host that does not serve it gets a toast instead. */
-  const openTool = (tool: ToolSection) => {
-    if (workTools.some((entry) => entry.id === tool)) setPanel({ kind: "tools", tool });
-    else showToast(`${lobbyTool(tool).label} is not available here.`);
+  /**
+   * A work panel from a room object; a host that does not serve it gets a toast instead. `toggle`:
+   * using the same object again closes it.
+   */
+  const openTool = (tool: ToolSection, toggling = false) => {
+    if (!workTools.some((entry) => entry.id === tool))
+      return showToast(`${lobbyTool(tool).label} is not available here.`);
+    if (toggling) toggle({ kind: "tools", tool });
+    else setPanel({ kind: "tools", tool });
   };
   const pickRoom = (next: LobbyRoomId) => {
     session.pickRoom(next);
@@ -414,7 +429,10 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
       stageRef.current?.querySelector<HTMLInputElement>("#lobby-chat")?.focus({ preventScroll: true }),
     );
   };
-  /** Uses a room object: the server's machines, the lift's floor picker, or a screen's panel. */
+  /**
+   * Uses a room object: the server's machines, the lift's floor picker, or a screen's panel. Using
+   * the object whose panel is open (E or a tap again) closes it.
+   */
   const useObject = (object: RoomObject) => {
     switch (objectAction(object)) {
       case "use":
@@ -425,10 +443,19 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
         setLiftOpen(object.id);
         return;
       case "run":
-        objectHandler(object)?.run?.({ object, room, openPath, openTool, toast: showToast });
+        objectHandler(object)?.run?.({
+          object,
+          room,
+          openPath: (path) => {
+            const app = appForPath(path);
+            if (app) toggle({ kind: "app", app, path });
+          },
+          openTool: (tool) => openTool(tool, true),
+          toast: showToast,
+        });
         return;
       case "panel":
-        setPanel({ kind: "object", object: object.id });
+        toggle({ kind: "object", object: object.id });
     }
   };
   /** E and the action button: stand up, a door, or the nearer of an object and a free seat. */
@@ -495,6 +522,23 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
       if (fullscreen.on) fullscreen.exit();
     },
   };
+  // A new room: what belonged to the old one (an object's panel, someone's card, the lift) closes,
+  // never left open on an object or a person that is not here.
+  const [boundRoom, setBoundRoom] = useState(view.room);
+  if (boundRoom !== view.room) {
+    setBoundRoom(view.room);
+    if (panel?.kind === "object") setPanel(null);
+    setInteractWith(null);
+    setLiftOpen(null);
+  }
+  // Focus inside a layer that closed with the room falls to <body>: the room takes it back.
+  const firstRoom = useRef(true);
+  useEffect(() => {
+    if (firstRoom.current) return void (firstRoom.current = false);
+    const active = document.activeElement;
+    if (!active || active === document.body) focusRoom();
+  }, [view.room, focusRoom]);
+
   const live = useRef({ actions, favourites, playEmote });
   useLayoutEffect(() => {
     live.current = { actions, favourites, playEmote };
@@ -504,22 +548,26 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
     const stage = stageRef.current;
     // Set while the person is using an app in the panel (a game, a board): their clicks and keys
     // belong to it, even when the browser reports focus on <body> (a click on plain content, or
-    // inside an iframe), and the character stands still. Clicking anywhere else gives the room back.
-    let inApp = false;
+    // inside an iframe), and the character stands still. Clicking anywhere else, or focus going
+    // back to the room when the panel closes, gives the room back.
+    const app = createAppFocus();
     const onPointerDown = (event: PointerEvent) => {
-      const hit = event.target instanceof Element ? event.target.closest("[data-lobby-app]") : null;
-      inApp = hit !== null;
-      if (inApp) controlsRef.current.keys.clear();
+      if (app.pointerDown(event.target)) controlsRef.current.keys.clear();
     };
     const onFocusIn = (event: FocusEvent) => {
-      if (event.target instanceof Element && event.target.closest("[data-lobby-app]")) {
-        inApp = true;
-        controlsRef.current.keys.clear();
-      }
+      if (app.focusIn(event.target)) controlsRef.current.keys.clear();
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || !stage) return;
-      if (inApp) return;
+      // Escape closes the topmost layer from anywhere in the stage, apps in a panel included.
+      const escape = escapeAction(event, stage);
+      if (escape) {
+        event.preventDefault();
+        if (escape === "leave-field") (event.target as HTMLElement).blur();
+        else live.current.actions.close();
+        return;
+      }
+      if (app.active) return;
       const target = event.target as Node | null;
       // The room's keys work with focus in the stage, or nowhere in particular; a Plaza app open
       // in the panel keeps its own keys.
@@ -640,22 +688,7 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
       socialView(panel)
     ) : (
       <div className="flex h-full min-h-0 flex-col">
-        {/* On a short stage the room keeps the height; the panel's button in the bar closes it. */}
-        <div className={cn("flex items-center justify-between gap-2 border-b px-4 py-2", layout.short && "hidden")}>
-          <h2 className="text-16 font-semibold">Look and settings</h2>
-          <Hint label={closeTitle}>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="size-10"
-              aria-label="Close"
-              aria-keyshortcuts={closeTitle === "Close" ? undefined : "Escape"}
-              onClick={close}
-            >
-              <X aria-hidden />
-            </Button>
-          </Hint>
-        </div>
+        <PanelHeader heading="Look and settings" onClose={close} closeTitle={closeTitle} compact={layout.short} />
         <div className={cn("min-h-0 flex-1 overflow-y-auto", layout.short ? "p-2" : "p-4")}>
           {view.me && (
             <div className="flex flex-col gap-5">
@@ -816,12 +849,25 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
           )}
         />
 
+        {/* Watch together: a TV's video docked in a corner while you walk; closes on leaving the room. */}
+        <WatchDock
+          room={view.room}
+          bottom={BAR_SPACE}
+          onOpen={(object) => setPanel({ kind: "object", object: object.id })}
+        />
+
         {panelView &&
           (layout.side ? (
             <aside
               aria-label={panelLabel}
-              className="absolute top-2 right-2 z-20 flex flex-col overflow-hidden rounded-2xl bg-surface-1 shadow-overlay-200"
-              style={{ bottom: BAR_SPACE, width: sideWidth }}
+              className="absolute z-20 flex flex-col overflow-hidden rounded-2xl bg-surface-1 shadow-overlay-200"
+              // Clear of the notch and rounded corners of a phone on its side, in full screen.
+              style={{
+                top: "max(0.5rem, env(safe-area-inset-top))",
+                right: "max(0.5rem, env(safe-area-inset-right))",
+                bottom: BAR_SPACE,
+                width: sideWidth,
+              }}
             >
               {panelView}
             </aside>
@@ -844,7 +890,12 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
           ))}
 
         {picker && (
-          <div className="absolute left-1/2 z-20 -translate-x-1/2" style={{ bottom: BAR_SPACE }}>
+          // Never taller than the room above the bar: on a phone on its side the picker scrolls.
+          <div
+            ref={pickerRef}
+            className="absolute left-1/2 z-20 flex -translate-x-1/2 flex-col"
+            style={{ bottom: BAR_SPACE, maxHeight: `calc(100% - ${BAR_SPACE} - 0.5rem)` }}
+          >
             <EmotePicker
               favourites={favourites}
               disabled={disabled}
@@ -913,6 +964,7 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
               hints={hints}
               active={picker}
               aria-haspopup="dialog"
+              data-emote-toggle
               onClick={() => setPicker(!picker)}
             />
             {(apps.length > 0 || workTools.length > 0) && (

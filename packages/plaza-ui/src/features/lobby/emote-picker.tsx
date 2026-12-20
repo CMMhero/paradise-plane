@@ -54,7 +54,7 @@ export function EmotePicker({ favourites, disabled, keyboard, onPlay, onFavourit
     <div
       role="dialog"
       aria-label="Emote picker"
-      className="flex w-[min(22rem,calc(100vw-1.5rem))] flex-col gap-2 rounded-2xl bg-surface-1 p-2 shadow-overlay-200"
+      className="flex min-h-0 w-[min(22rem,calc(100vw-1.5rem))] flex-col gap-2 rounded-2xl bg-surface-1 p-2 shadow-overlay-200 *:shrink-0"
       onKeyDown={(event) => {
         // 1 to 9 play that favourite at once, even with the search box focused, until you type a query.
         const quick =
@@ -106,7 +106,7 @@ export function EmotePicker({ favourites, disabled, keyboard, onPlay, onFavourit
           Pick an emote for key {editing + 1}.
         </p>
       )}
-      <ul className="grid grid-cols-5 gap-1" aria-label="Emotes">
+      <ul className="grid min-h-0 shrink! grid-cols-5 gap-1 overflow-y-auto" aria-label="Emotes">
         {shown.map((emote, index) => {
           const slot = favourites.indexOf(emote.id);
           return (

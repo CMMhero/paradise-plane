@@ -5,14 +5,16 @@ import { UNIT } from "./room-art";
  * Seasonal decor for the lobby. Two layers:
  *
  * - `seasonArt` paints the still decor (bunting, lanterns, a tree, pumpkins...) once onto a copy of
- *   the room's art, at the same one-pixel-per-`UNIT` scale, so a frame still draws the whole room
- *   with one `drawImage`. Results are cached per room layout and season.
+ *   the room's art, at whatever scale that art was painted (the room layer's display scale), so a
+ *   frame still draws the whole room with one `drawImage`. Results are cached per room layout,
+ *   season and size.
  * - `drawSeasonOverlay` draws the moving part (snow, confetti, hearts) and the ambient tint in
  *   screen space after the scene. With reduced motion only the tint is drawn.
  *
  * Nothing here knows where furniture is. Props go where the painted room is still bare: a spot is
  * used only if its pixels are plain floor (two checker colours) or plain wall (one colour), away
- * from doors and seats. New rooms and moved furniture therefore get decor without changes here.
+ * from doors and seats. The pixels read are the room's flat build (`paintRoom(room, { flat: true })`,
+ * solid colours at one pixel per `UNIT`), not the shaded art people see. New rooms and moved furniture therefore get decor without changes here.
  */
 
 type Paint = (x: number, y: number, w: number, h: number, color: string) => void;
@@ -489,13 +491,13 @@ function keepClear(room: LobbyRoomDef): Box[] {
 
 const overlaps = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
-/** How many colours the art has in `box` (lobby units); stops counting past `limit`. */
-function colours(data: ImageData, box: Box, limit: number): number {
+/** How many colours the art has in `box` (lobby units, `px` pixels each); stops counting past `limit`. */
+function countColours(data: ImageData, box: Box, limit: number, px = 1 / UNIT): number {
   const seen = new Set<number>();
-  const x0 = Math.max(0, Math.round(box.x / UNIT));
-  const y0 = Math.max(0, Math.round(box.y / UNIT));
-  const x1 = Math.min(data.width, Math.round((box.x + box.w) / UNIT));
-  const y1 = Math.min(data.height, Math.round((box.y + box.h) / UNIT));
+  const x0 = Math.max(0, Math.round(box.x * px));
+  const y0 = Math.max(0, Math.round(box.y * px));
+  const x1 = Math.min(data.width, Math.round((box.x + box.w) * px));
+  const y1 = Math.min(data.height, Math.round((box.y + box.h) * px));
   if (x1 <= x0 || y1 <= y0) return Infinity;
   for (let y = y0; y < y1; y++)
     for (let x = x0; x < x1; x++) {
@@ -509,29 +511,34 @@ function colours(data: ImageData, box: Box, limit: number): number {
 /** Wall bottom as room-art paints it. */
 const wallBottomOf = (room: LobbyRoomDef) => room.walk.minY - 26;
 
-function makePen(ctx: CanvasRenderingContext2D): Pen {
+/** A pen in lobby units onto a canvas of `k` pixels per unit. */
+function makePen(ctx: CanvasRenderingContext2D, k: number): Pen {
   const p: Paint = (x, y, w, h, color) => {
     ctx.fillStyle = color;
-    ctx.fillRect(
-      Math.round(x / UNIT),
-      Math.round(y / UNIT),
-      Math.max(1, Math.round(w / UNIT)),
-      Math.max(1, Math.round(h / UNIT)),
-    );
+    ctx.fillRect(Math.round(x * k), Math.round(y * k), Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k)));
   };
+  // At display scale a disc is a smooth path; on the small pixel canvas, whole pixels.
+  const smooth = k > 1 / UNIT && typeof ctx.arc === "function";
   const disc: Disc = (cx, cy, r, color, cut) => {
     ctx.fillStyle = color;
-    const pr = r / UNIT;
-    const pcx = Math.round(cx / UNIT);
-    const pcy = Math.round(cy / UNIT);
+    if (smooth) {
+      ctx.beginPath();
+      ctx.arc(cx * k, cy * k, r * k, 0, Math.PI * 2);
+      if (cut) ctx.arc((cx + cut.dx) * k, (cy + cut.dy) * k, cut.r * k, 0, Math.PI * 2);
+      ctx.fill(cut ? "evenodd" : "nonzero");
+      return;
+    }
+    const pr = r * k;
+    const pcx = Math.round(cx * k);
+    const pcy = Math.round(cy * k);
     const span = Math.ceil(pr);
     for (let dy = -span; dy <= span; dy++)
       for (let dx = -span; dx <= span; dx++) {
         if (dx * dx + dy * dy > pr * pr) continue;
         if (cut) {
-          const ux = dx - cut.dx / UNIT;
-          const uy = dy - cut.dy / UNIT;
-          if (ux * ux + uy * uy <= (cut.r / UNIT) ** 2) continue;
+          const ux = dx - cut.dx * k;
+          const uy = dy - cut.dy * k;
+          if (ux * ux + uy * uy <= (cut.r * k) ** 2) continue;
         }
         ctx.fillRect(pcx + dx, pcy + dy, 1, 1);
       }
@@ -596,20 +603,31 @@ function cobweb(pen: Pen, x: number, y: number, flip: boolean) {
 const cache = new Map<string, HTMLCanvasElement>();
 
 /**
- * The room's art with `season`'s still decor painted on, as one canvas. `base` is `paintRoom(room)`.
- * Cached per room id, layout and season, so repeated calls cost one map lookup.
+ * The room's art with `season`'s still decor painted on, as one canvas. `base` is `paintRoom(room)`
+ * at any scale; `mask` is its flat build for finding bare spots (defaults to `base`). Cached per room
+ * id, layout, season and canvas size, so repeated calls cost one map lookup.
  */
-export function seasonArt(room: LobbyRoomDef, season: SeasonId, base: HTMLCanvasElement): HTMLCanvasElement {
-  const key = `${room.id}:${room.layout}:${room.size.width}x${room.size.height}:${season}`;
+export function seasonArt(
+  room: LobbyRoomDef,
+  season: SeasonId,
+  base: HTMLCanvasElement,
+  mask: HTMLCanvasElement = base,
+): HTMLCanvasElement {
+  const key = `${room.id}:${room.layout}:${room.size.width}x${room.size.height}:${season}:${base.width}x${base.height}`;
   const hit = cache.get(key);
   if (hit) return hit;
-  const canvas = paintSeasonDecor(room, season, base);
+  const canvas = paintSeasonDecor(room, season, base, mask);
   cache.set(key, canvas);
   return canvas;
 }
 
-/** Uncached `seasonArt`, for tests and previews. */
-export function paintSeasonDecor(room: LobbyRoomDef, season: SeasonId, base: HTMLCanvasElement): HTMLCanvasElement {
+/** Uncached `seasonArt` (the room layer caches its own result), for tests and previews. */
+export function paintSeasonDecor(
+  room: LobbyRoomDef,
+  season: SeasonId,
+  base: HTMLCanvasElement,
+  mask: HTMLCanvasElement = base,
+): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
   canvas.width = base.width;
   canvas.height = base.height;
@@ -618,12 +636,17 @@ export function paintSeasonDecor(room: LobbyRoomDef, season: SeasonId, base: HTM
   ctx.drawImage(base, 0, 0);
   let data: ImageData;
   try {
-    data = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const source = mask === base ? ctx : mask.getContext("2d", { willReadFrequently: true });
+    if (!source) return base;
+    data = source.getImageData(0, 0, mask.width, mask.height);
   } catch {
     return base;
   }
+  /** Mask pixels per unit, for reading; canvas pixels per unit, for painting. */
+  const maskPx = mask.width / room.size.width;
+  const colours = (d: ImageData, box: Box, limit: number) => countColours(d, box, limit, maskPx);
   const decor = SEASON_DECOR[season];
-  const pen = makePen(ctx);
+  const pen = makePen(ctx, base.width / room.size.width);
   const { width, height } = room.size;
   const wallBottom = wallBottomOf(room);
   const blocked = keepClear(room);

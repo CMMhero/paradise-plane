@@ -1,0 +1,26 @@
+{
+  "version": "2.34.0",
+  "date": "2026-12-20",
+  "entries": [
+    {
+      "type": "Added",
+      "text": "The lobby TVs play YouTube together: paste a link, queue videos, and everyone in the room sees the same thing."
+    },
+    {
+      "type": "Added",
+      "text": "The lobby follows the office's time of day, with sun through the windows, lamps at dusk, and real weather such as rain and storms."
+    },
+    {
+      "type": "Changed",
+      "text": "The lobby has a new look: softer rooms and shadows, a new character model, and livelier pets and critters."
+    },
+    {
+      "type": "Fixed",
+      "text": "Lobby panels and menus can always be closed, including on a phone in landscape full screen."
+    },
+    {
+      "type": "Fixed",
+      "text": "Pressing Escape outside the create work item form in the lobby no longer clears your draft."
+    }
+  ]
+}

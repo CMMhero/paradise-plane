@@ -6,6 +6,7 @@ import { badgeLabel } from "./boards/inbox-format";
 import { PhotoBoothPanel } from "./world-photo-booth";
 import { clockSaying, drawAnalogClock, drawDigitalClock, wishTime } from "./world-clocks";
 import { burst, personalBest, reveal, throwPlane } from "./world-fx";
+import { TV_CHANNELS as CHANNELS } from "./watch-draw";
 import {
   chance,
   foundSecret,
@@ -105,96 +106,12 @@ const FERN = [
   "The fern looks greener.",
   "The fern says nothing, politely.",
 ];
-const CHANNELS = ["News", "Nature", "Test card", "Cooking", "Static"] as const;
 const DIRECTIONS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
 const CITIES = ["Jakarta", "Surabaya", "Medan", "Makassar", "Tokyo", "Lagos", "Lima", "Oslo", "Cairo", "Perth"];
 
 // ---------------------------------------------------------------------------------------------
 // Live drawing on the objects
 // ---------------------------------------------------------------------------------------------
-
-const drawTv: Draw = (ctx, o, now) => {
-  const on = switched(o.id, now);
-  const sx = o.x + 5;
-  const sy = o.y + 5;
-  const sw = o.w - 10;
-  const sh = o.h - 10;
-  if (!on) {
-    ctx.fillStyle = "#0e1014";
-    ctx.fillRect(sx, sy, sw, sh);
-    ctx.fillStyle = "rgba(255,255,255,0.06)";
-    ctx.fillRect(sx + 6, sy + 4, sw * 0.3, 3);
-    return;
-  }
-  const t = anim(now);
-  const channel = readPlay<number>("tvChannel", 0) % CHANNELS.length;
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(sx, sy, sw, sh);
-  ctx.clip();
-  switch (CHANNELS[channel]) {
-    case "News":
-      ctx.fillStyle = "#1d3f73";
-      ctx.fillRect(sx, sy, sw, sh);
-      ctx.fillStyle = "#f2c9a0";
-      ctx.fillRect(sx + sw * 0.4, sy + 6, 14, 14);
-      ctx.fillStyle = "#2b2b33";
-      ctx.fillRect(sx + sw * 0.4 - 4, sy + 20, 22, 14);
-      ctx.fillStyle = "#c81e2c";
-      ctx.fillRect(sx, sy + sh - 9, sw, 9);
-      text(
-        ctx,
-        "PLAZA NEWS · LOBBY GETS LIVELIER · CLOCKS NOW TICK ·",
-        sx + sw - ((t / 30) % (sw * 3)),
-        sy + sh - 4.5,
-        6,
-        "#fff",
-      );
-      break;
-    case "Nature":
-      ctx.fillStyle = "#8fd0f0";
-      ctx.fillRect(sx, sy, sw, sh);
-      ctx.fillStyle = "#4fa66b";
-      ctx.fillRect(sx, sy + sh * 0.6, sw, sh * 0.4);
-      ctx.fillStyle = "#357a4c";
-      ctx.fillRect(sx + 20, sy + sh * 0.45, 30, sh * 0.2);
-      ctx.fillStyle = "#2b2b33";
-      ctx.fillRect(sx + ((t / 25) % sw), sy + 8 + Math.sin(t / 300) * 3, 4, 2);
-      break;
-    case "Test card": {
-      const bars = ["#f4f1ea", "#f2d06b", "#7cc4ea", "#3fb68b", "#e879a8", "#e5533d", "#3c64b1"];
-      bars.forEach((colour, i) => {
-        ctx.fillStyle = colour;
-        ctx.fillRect(sx + (i * sw) / bars.length, sy, sw / bars.length + 1, sh * 0.75);
-      });
-      ctx.fillStyle = "#1b1f27";
-      ctx.fillRect(sx, sy + sh * 0.75, sw, sh * 0.25);
-      break;
-    }
-    case "Cooking":
-      ctx.fillStyle = "#f4e4c8";
-      ctx.fillRect(sx, sy, sw, sh);
-      ctx.fillStyle = "#40464c";
-      ctx.fillRect(sx + sw * 0.3, sy + sh * 0.55, sw * 0.4, 8);
-      ctx.fillRect(sx + sw * 0.7, sy + sh * 0.57, 16, 3);
-      ctx.fillStyle = "#e9b824";
-      ctx.fillRect(sx + sw * 0.4, sy + sh * 0.5 + Math.sin(t / 200) * 2, 10, 5);
-      ctx.fillStyle = "rgba(255,255,255,0.7)";
-      for (let i = 0; i < 3; i++) ctx.fillRect(sx + sw * 0.4 + i * 8, sy + sh * 0.4 - ((t / 40 + i * 6) % 14), 3, 3);
-      break;
-    default:
-      for (let y = 0; y < sh; y += 3)
-        for (let x = 0; x < sw; x += 3) {
-          const v = Math.floor(chance(`${x}:${y}:${Math.floor(t / 80)}`) * 200) + 40;
-          ctx.fillStyle = `rgb(${v},${v},${v})`;
-          ctx.fillRect(sx + x, sy + y, 3, 3);
-        }
-  }
-  ctx.restore();
-  // The power light.
-  ctx.fillStyle = "#3fb68b";
-  ctx.fillRect(o.x + o.w - 6, o.y + o.h - 4, 2, 2);
-};
 
 const drawFan: Draw = (ctx, o, now) => {
   const on = switched(o.id, now);
@@ -739,10 +656,16 @@ const runRubik: Run = ({ object }, now) => {
   } else say(`Twist ${twists % RUBIK_SOLVE}/${RUBIK_SOLVE}`, over(object), 1_000, now);
 };
 
+/** The remote flips through the pretend channels for you alone: off, 1 to 5, off. A video for the room shows over them. */
 const runRemote: Run = ({ object, room }, now) => {
-  const tv = room.objects.find((candidate) => candidate.bind === "tv");
-  if (!tv || !switched(tv.id, now)) return say("📺 The TV is off.", over(object), 1_800, now);
-  const channel = (readPlay<number>("tvChannel", 0) + 1) % CHANNELS.length;
+  const tv = room.objects.find((candidate) => candidate.kind === "tv") ?? object;
+  const on = readPlay<boolean>("tvOn", false);
+  const channel = on ? readPlay<number>("tvChannel", 0) + 1 : 0;
+  if (channel >= CHANNELS.length) {
+    writePlay("tvOn", false);
+    return say("📺 Off.", over(tv), 1_400, now);
+  }
+  writePlay("tvOn", true);
   writePlay("tvChannel", channel);
   say(`📺 ${channel + 1}: ${CHANNELS[channel]}`, over(tv), 1_800, now);
 };
@@ -819,7 +742,6 @@ function propHandlers(): [Key, ObjectHandler][] {
     ],
     ["toggle:blinds", toggle("Close the blinds", "Open the blinds")],
     ["toggle:fan", toggle("Turn the fan on", "Turn the fan off", drawFan)],
-    ["toggle:tv", toggle("Turn the TV on", "Turn the TV off", drawTv)],
     ["exercise:treadmill", { verb: () => "Run on the treadmill", draw: drawTreadmill }],
     ["exercise:punchbag", { verb: () => "Punch the bag", draw: drawPunchbag }],
     ["exercise:yoga", { verb: () => "Do some yoga" }],
@@ -842,7 +764,7 @@ function propHandlers(): [Key, ObjectHandler][] {
     ["prop:photobooth", { verb: () => "Take a photo", Panel: PhotoBoothPanel, draw: drawPhotoBooth }],
     ["prop:rubik", local("Twist the cube", runRubik, drawRubik)],
     ["prop:rccar", local("Drive the RC car", ({ object }, now) => start(object.id, now), drawRcCar)],
-    ["prop:remote", local("Change the channel", runRemote)],
+    ["prop:remote", local("Use the remote", runRemote)],
     [
       "prop:book",
       local(

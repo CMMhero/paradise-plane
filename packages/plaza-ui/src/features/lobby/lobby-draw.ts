@@ -13,7 +13,17 @@ import {
   type Seat,
 } from "@plaza/contracts";
 import { emoteInfo } from "./emotes";
-import { drawContactShadow, drawFigure, figureSeed, HEAD_R, headY, leanFor, strideBob, walkStep } from "./figure-draw";
+import {
+  drawContactShadow,
+  drawFigure,
+  emoteMood,
+  figureSeed,
+  HEAD_R,
+  headY,
+  leanFor,
+  strideBob,
+  walkStep,
+} from "./figure-draw";
 import { canvasFont } from "./lobby-font";
 import { bubbleAt, emoteAt, EMOTE_MS, type Camera, type Entry, type Point } from "./lobby-state";
 import type { PhotoCache } from "./photo-cache";
@@ -23,6 +33,7 @@ import { drawCrittersAbove, drawCrittersBelow } from "./critters";
 import { drawLying, drawObjectFocus, drawObjects, drawStatus, seatPose, tagLift } from "./world-draw";
 import { activityMotion, darkness, drawAirborne, drawDarkness } from "./world-fx";
 import { drawSayings } from "./world-play";
+import { sameScale, type RoomArt } from "./room-layer";
 
 export type DrawPerson = { entry: Entry; pos: Point; isYou: boolean; walking: boolean; facing: LobbyFacing };
 
@@ -31,7 +42,8 @@ export type DoorSign = { door: RoomDoor; count: number | null };
 
 export type Scene = {
   room: LobbyRoomDef;
-  art: CanvasImageSource;
+  /** The room's still layer (room-layer.ts), painted at the display scale and cached. */
+  art: RoomArt;
   camera: Camera;
   /** Device pixels per CSS pixel. */
   dpr: number;
@@ -118,6 +130,7 @@ function drawCharacter(ctx: CanvasRenderingContext2D, scene: Scene, drawn: DrawP
     photos: scene.photos,
     seed,
     lean,
+    mood: emoteMood(emoteAt(entry, now)?.emote),
   });
 
   // The focus ring: the person's own timer, or the room clock for someone at a desk.
@@ -364,10 +377,15 @@ export function drawScene(ctx: CanvasRenderingContext2D, scene: Scene) {
   ctx.fillRect(0, 0, view.width * dpr, view.height * dpr);
   const k = camera.scale * dpr;
   // The painted room lands on whole device pixels so it never shimmers as the camera glides; the
-  // people and everything else stay on the exact camera, so they move smoothly.
-  ctx.setTransform(k, 0, 0, k, Math.round(-camera.x * k), Math.round(-camera.y * k));
+  // people and everything else stay on the exact camera, so they move smoothly. At its own scale
+  // the layer is copied pixel for pixel; mid-zoom (or past its size cap) it is scaled, smoothly.
+  const layer = scene.art.frame(k, scene.now);
+  const exact = sameScale(layer.scale, k);
+  const f = exact ? 1 : k / layer.scale;
+  ctx.setTransform(f, 0, 0, f, Math.round(-camera.x * k), Math.round(-camera.y * k));
+  ctx.imageSmoothingEnabled = !exact;
+  ctx.drawImage(layer.image, 0, 0);
   ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(scene.art, 0, 0, room.size.width, room.size.height);
   ctx.setTransform(k, 0, 0, k, -camera.x * k, -camera.y * k);
   drawAreaLabels(ctx, scene);
   for (const sign of scene.doors) drawDoorSign(ctx, scene, sign);

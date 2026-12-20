@@ -75,3 +75,35 @@ test("overlays draw hearts, snubs, z's and names", () => {
   drawPetOverlays(ctx, frame, { camera: { scale: 1, x: 0, y: 0 }, dpr: 1, font: "sans-serif", now: 0 });
   expect(ctx.calls.fills).toBeGreaterThan(3);
 });
+
+test("motion maths: wag, curl, flicks and breath are smooth, bounded and still at phase 0", async () => {
+  const { breath, curlCurve, earFlick, gaitAngle, wagCurve } = await import("./pets-draw");
+  for (const f of [(t: number) => wagCurve(t, true), (t: number) => wagCurve(t, false), curlCurve]) {
+    expect(f(0)).toBe(0);
+    for (let t = 1; t < 10_000; t += 13) {
+      expect(Math.abs(f(t))).toBeLessThanOrEqual(1);
+      expect(Math.abs(f(t + 13) - f(t))).toBeLessThan(0.3);
+    }
+  }
+  // Excited dogs wag faster: more zero crossings in the same time.
+  const crossings = (excited: boolean) => {
+    let n = 0;
+    for (let t = 1; t < 5_000; t += 5) if (Math.sign(wagCurve(t, excited)) !== Math.sign(wagCurve(t + 5, excited))) n++;
+    return n;
+  };
+  expect(crossings(true)).toBeGreaterThan(crossings(false));
+  // An ear flicks briefly every few seconds, then rests.
+  let flicking = 0;
+  for (let t = 1; t < 42_000; t += 10) if (earFlick(t) > 0) flicking++;
+  expect(flicking).toBeGreaterThan(50);
+  expect(flicking).toBeLessThan(600);
+  expect(earFlick(0)).toBe(0);
+  expect(breath(0, "sleep")).toBe(0);
+  expect(gaitAngle(1000, true, false)).toBeGreaterThan(gaitAngle(1000, false, false));
+});
+
+test("drawing a pet with a look and reduced motion still draws", () => {
+  const ctx = fakeContext();
+  drawPet(ctx, draw({ look: 1, facing: "left", pose: "sit" }), { accessory: null, reducedMotion: true }, "#000");
+  expect(ctx.calls.fills).toBeGreaterThan(4);
+});

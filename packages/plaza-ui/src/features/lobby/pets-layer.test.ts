@@ -216,3 +216,16 @@ describe("PetLayer", () => {
     setActivePetLayer(null, other);
   });
 });
+
+test("a pet looks toward the nearest person in range, and ahead when asleep or moving", async () => {
+  const { easeLook, lookToward, LOOK_RANGE } = await import("./pets-layer");
+  const near = [{ pos: { x: 140, y: 100 } }];
+  expect(lookToward(100, 100, "sit", near, false)).toBe(1);
+  expect(lookToward(100, 100, "sit", [{ pos: { x: 80, y: 100 } }], false)).toBe(-0.5);
+  expect(lookToward(100, 100, "sit", [{ pos: { x: 100 + LOOK_RANGE + 1, y: 100 } }], false)).toBe(0);
+  expect(lookToward(100, 100, "sleep", near, false)).toBe(0);
+  expect(lookToward(100, 100, "walk", near, false)).toBe(0);
+  expect(lookToward(100, 100, "sit", near, true)).toBe(0);
+  expect(easeLook(0, 1, 125)).toBeCloseTo(0.5);
+  expect(easeLook(0, 1, 1_000)).toBe(1);
+});
