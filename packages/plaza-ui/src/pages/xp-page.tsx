@@ -1,4 +1,4 @@
-import { CLASS_FLOORS, FLANGE_CLASSES, type ReviewItem, type XpEvent, type XpMe } from "@plaza/contracts";
+import { CLASS_FLOORS, FLANGE_CLASSES, type LevelXp, type ReviewItem, type XpEvent, type XpMe } from "@plaza/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check } from "lucide-react";
 import { Button } from "../components/ui/button";
@@ -8,7 +8,16 @@ import { Progress } from "../components/ui/progress";
 import { Hint } from "../components/ui/tooltip";
 import { useMe } from "../hooks/use-me";
 import { cn } from "../lib/utils";
-import { describeGrant, factorsText, fetchReviewList, fetchXpMe, postReview, SIZE } from "../lib/xp";
+import {
+  describeGrant,
+  factorsText,
+  fetchReviewList,
+  fetchXpMe,
+  levelParts,
+  postReview,
+  SIZE,
+  toNextLevel,
+} from "../lib/xp";
 import { Skeleton } from "../components/ui/skeleton";
 
 const SEASON_FORMAT = new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
@@ -16,13 +25,51 @@ const DAY_FORMAT = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "sh
 
 const seasonName = (season: string) => SEASON_FORMAT.format(new Date(`${season}-01T00:00:00Z`));
 
+/** The Plaza level: work, achievement and game XP together. Never resets. */
+export function LevelCard({ level }: { level: LevelXp }) {
+  return (
+    <Card aria-labelledby="level-heading">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="flex flex-col gap-1">
+          <Hint label="Level XP is work XP plus what achievements and won daily games paid. It never resets.">
+            <h2 id="level-heading" className="text-13 font-medium text-secondary">
+              Plaza level
+            </h2>
+          </Hint>
+          <p className="text-24 font-semibold tracking-tight tabular-nums">
+            {level.total.toLocaleString("en-US")} <span className="text-14 font-medium text-secondary">level XP</span>
+          </p>
+        </div>
+        <p className="rounded-full bg-accent-primary/10 px-2.5 py-0.5 text-13 font-semibold text-accent-primary">
+          Level {level.level}
+        </p>
+      </div>
+      <Progress
+        className="mt-4 h-2.5"
+        aria-label="Progress to the next level"
+        value={Math.round(level.progress * 100)}
+        max={100}
+      />
+      <p className="mt-2 text-13 text-secondary">{toNextLevel(level)}</p>
+      <dl className="mt-3 grid grid-cols-3 gap-2" aria-label="Where your level XP came from">
+        {levelParts(level).map((part) => (
+          <div key={part.key} className="flex flex-col-reverse rounded-lg bg-layer-2/50 px-3 py-2">
+            <dt className="text-12 text-secondary">{part.label}</dt>
+            <dd className="text-14 font-semibold tabular-nums">{part.xp.toLocaleString("en-US")}</dd>
+          </div>
+        ))}
+      </dl>
+    </Card>
+  );
+}
+
 function SeasonCard({ xp }: { xp: XpMe }) {
   const toNext = xp.next ? xp.next.at - xp.season_xp : 0;
   return (
     <Card aria-labelledby="season-heading">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-col gap-1">
-          <Hint label="A season is one calendar month. The next one starts you one class below where you finished.">
+          <Hint label="A season is one calendar month of work XP only. The next one starts you one class below where you finished.">
             <h2 id="season-heading" className="text-13 font-medium text-secondary">
               Season {seasonName(xp.season)}
             </h2>
@@ -204,6 +251,7 @@ export function XpPage() {
       )}
       {xp.data && (
         <>
+          <LevelCard level={xp.data.level} />
           <SeasonCard xp={xp.data} />
           <ClassLadder current={xp.data.flange_class} />
           <RecentGrants events={xp.data.recent} />

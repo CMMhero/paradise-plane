@@ -6,7 +6,8 @@ import {
   type RoomObject,
   type Seat,
 } from "@plaza/contracts";
-import { bigPlant, crate, partPoster, plant, SHADOW, wallClock, type Paint, type Palette } from "./room-art-kit";
+import { bigPlant, crate, partPoster, plant, SHADOW, type Paint, type Palette } from "./room-art-kit";
+import { paintThing } from "./room-art-props";
 
 /**
  * The still art of the rooms added with the world foundation (pantry, rest area, garden, monitor
@@ -127,10 +128,14 @@ function microwave(p: Paint, o: RoomObject) {
 
 function vendingMachine(p: Paint, o: RoomObject) {
   const { x, y, w, h } = o;
-  const SNACKS = ["#e5533d", "#f0a35e", "#e9b824", "#3fb68b", "#8b7fe0", "#e879a8"];
+  // The hallway's drinks machine is blue with bottles; the pantry's snack machine red.
+  const drinks = o.bind === "drinks";
+  const SNACKS = drinks
+    ? ["#7cc4ea", "#3fb68b", "#f0a35e", "#e5533d", "#f4f1ea", "#e9b824"]
+    : ["#e5533d", "#f0a35e", "#e9b824", "#3fb68b", "#8b7fe0", "#e879a8"];
   p(x + 4, y + 5, w, h, SHADOW);
-  p(x, y, w, h, "#c81e2c");
-  p(x, y, w, 8, "#e5533d");
+  p(x, y, w, h, drinks ? "#2e6fb5" : "#c81e2c");
+  p(x, y, w, 8, drinks ? "#4f9fd6" : "#e5533d");
   p(x + 6, y + 12, w * 0.66, h * 0.66, "#d8ecf7");
   for (let row = 0; row < 4; row++)
     for (let col = 0; col < 3; col++)
@@ -281,6 +286,22 @@ function terminal(p: Paint, o: RoomObject) {
   p(x + 6, y + h * 0.56 - 6, w - 12, 4, "#5a6168");
 }
 
+const SPINES = ["#c0392b", "#2e86c1", "#27ae60", "#f1c40f", "#8e44ad", "#e67e22", "#16a085"];
+
+/** A bookshelf on the wall: shelf units of three rows of spines each, and a brass plaque. */
+function bookshelf(p: Paint, o: RoomObject) {
+  const { x, y, w, h } = o;
+  const row = (h - 4) / 3;
+  for (let ux = x; ux + 40 <= x + w; ux += 64) {
+    const uw = Math.min(56, x + w - ux);
+    p(ux, y, uw, h, "#6e4a31");
+    for (let r = 0; r < 3; r++)
+      for (let i = 0; i * 8 + 10 <= uw; i++)
+        p(ux + 4 + i * 8, y + 4 + r * row, 6, row - 4, SPINES[(ux / 8 + i + r * 3) % SPINES.length]!);
+  }
+  p(x + w / 2 - 18, y + h - 7, 36, 6, "#c9a227");
+}
+
 /** A lift in the top wall: a steel frame, two closed doors, a floor display and a call button. */
 function lift(p: Paint, o: RoomObject) {
   const { x, y, w, h } = o;
@@ -328,6 +349,11 @@ export function paintObject(p: Paint, object: RoomObject) {
       return terminal(p, object);
     case "lift":
       return lift(p, object);
+    case "bookshelf":
+      return bookshelf(p, object);
+    default:
+      // Clocks, switches, gym kit, games and gadgets (room-art-props.ts).
+      paintThing(p, object);
   }
 }
 
@@ -550,7 +576,6 @@ export const WORLD_DECOR: Record<WorldRoomId, (p: Paint, room: LobbyRoomDef, pal
     mug(p, 630, 344, "#e5533d");
     p(724, 120, 26, 30, "#5f6870");
     p(722, 116, 30, 6, "#40464c");
-    wallClock(p, 760, 52);
     plant(p, 60, 600);
     plant(p, 900, 600);
     bigPlant(p, 900, 220);
@@ -617,9 +642,7 @@ export const WORLD_DECOR: Record<WorldRoomId, (p: Paint, room: LobbyRoomDef, pal
     }
   },
   office(p) {
-    // Clocks between the screens, a runner down the aisle, a printer, a console and plants.
-    wallClock(p, 580, 50);
-    wallClock(p, 900, 50);
+    // A runner down the aisle, a printer, a console and plants (the clocks are live objects).
     p(590, 210, 60, 650, "#aab1bc");
     p(596, 210, 48, 650, "#b3bac4");
     // Under-desk carpet blocks.
@@ -654,7 +677,6 @@ export const WORLD_DECOR: Record<WorldRoomId, (p: Paint, room: LobbyRoomDef, pal
     p(1134, 286, 12, 16, "#9fd3e8");
     p(1160, 290, 8, 10, "#f4f1ea");
     p(1174, 290, 8, 10, "#f4f1ea");
-    wallClock(p, 1100, 50);
     // The course material on the wall: the four part families people are trained on.
     for (const [x, kind] of [
       [120, "pipe"],

@@ -133,6 +133,7 @@ export function KataPipaPage() {
               summary={`The word was ${today.answer}.`}
               share={today.share}
               stats={card.stats}
+              xp={card.xp}
               highlight={today.won_label ?? undefined}
             />
           )}

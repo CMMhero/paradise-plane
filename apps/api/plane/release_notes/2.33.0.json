@@ -1,0 +1,34 @@
+{
+  "version": "2.33.0",
+  "date": "2026-12-20",
+  "entries": [
+    {
+      "type": "Added",
+      "text": "In the lobby you can work from a board of your work items, see item details and edit them, browse the wiki from the library bookshelf, check your inbox from the mailbox, and open a calendar with holidays and due dates."
+    },
+    {
+      "type": "Added",
+      "text": "Desk computers open a Screen with tabs for Space pages and internal apps, plus a file share."
+    },
+    {
+      "type": "Added",
+      "text": "The lobby has live wall clocks, a gym, birds and fish, a garden to water, a drawing board, security cameras, a TV, paper planes and a piano, and some secrets to find."
+    },
+    {
+      "type": "Added",
+      "text": "Achievements and won games now add XP to your level."
+    },
+    {
+      "type": "Added",
+      "text": "The focus timer plays a chime and can show a browser notification when a block ends."
+    },
+    {
+      "type": "Changed",
+      "text": "Characters in the lobby move more smoothly and the camera follows more gently."
+    },
+    {
+      "type": "Fixed",
+      "text": "Avatars no longer look squished in lists and the announcement pills."
+    }
+  ]
+}

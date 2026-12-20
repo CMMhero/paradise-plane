@@ -18,6 +18,14 @@ import { TICK_HZ, WALK_SPEED, type LobbyFacing, type Point } from "@plaza/contra
  */
 
 const TICK_MS = 1000 / TICK_HZ;
+
+/**
+ * `current` eased towards `target` over `dtMs`: it closes `1 - e^(-rate·t)` of the gap, `rate` per
+ * second, so the result is the same at 30 and 60 frames a second. Used for the camera and for
+ * the characters' lean.
+ */
+export const damp = (current: number, target: number, rate: number, dtMs: number): number =>
+  target + (current - target) * Math.exp((-rate * Math.max(0, dtMs)) / 1000);
 /** The render delay never drops below this, nor rises above `MAX_DELAY_MS`. */
 export const MIN_DELAY_MS = 100;
 export const MAX_DELAY_MS = 400;

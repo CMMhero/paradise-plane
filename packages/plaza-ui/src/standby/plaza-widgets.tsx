@@ -135,7 +135,7 @@ function Streak({ w, h }: Props) {
 function Xp({ w }: Props) {
   const xp = useQuery({ queryKey: ["xp", "me"], queryFn: fetchXpMe });
   if (!xp.data) return <Loading label="XP" error={xp.error} />;
-  const { season_xp, flange_class, next, progress } = xp.data;
+  const { season_xp, flange_class, next, progress, level } = xp.data;
   const top = flange_class === FLANGE_CLASSES[FLANGE_CLASSES.length - 1];
   return (
     <Shell label="XP and class" more={{ to: "/arena?tab=xp", text: "Open" }}>
@@ -150,6 +150,9 @@ function Xp({ w }: Props) {
         {top || !next
           ? "Top class"
           : `${(next.at - season_xp).toLocaleString("en-GB")} XP to class ${next.flange_class}`}
+      </span>
+      <span className="sb-muted">
+        Level {level.level} · {level.total.toLocaleString("en-GB")} level XP
       </span>
     </Shell>
   );

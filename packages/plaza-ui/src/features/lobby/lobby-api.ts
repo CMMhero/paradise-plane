@@ -1,6 +1,7 @@
 import {
   LobbyAvatar,
   LobbyMe,
+  LobbyPeek,
   LobbySettings,
   ModerationList,
   ModerationRecord,
@@ -18,3 +19,4 @@ export const createModeration = (input: ModerationInput) =>
 export const liftModeration = (id: number) => apiJson(z.undefined(), `/lobby/moderation/${id}`, { method: "DELETE" });
 export const saveLobbySettings = (settings: LobbySettings) =>
   apiJson(LobbySettings, "/lobby/settings", { method: "PUT", body: settings });
+export const fetchLobbyPeek = () => apiJson(LobbyPeek, "/lobby/peek");

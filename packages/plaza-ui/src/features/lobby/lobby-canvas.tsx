@@ -23,7 +23,7 @@ import {
   type MutableRefObject,
   type PointerEvent as ReactPointerEvent,
 } from "react";
-import { easeZoom, pinchZoom, wheelZoom, type ZoomStore } from "./camera";
+import { createFollow, easeZoom, follow, pinchZoom, wheelZoom, type ZoomStore } from "./camera";
 import type { CardAnchor } from "./dm/person-card";
 import { poseAt, renderTime } from "./interp";
 import { drawScene, type DoorSign, type DrawPerson } from "./lobby-draw";
@@ -48,6 +48,9 @@ import { useLobbySeason } from "./use-season";
 import { WALK_KEYS } from "./shortcuts";
 import { pickInteraction } from "./world-objects";
 import { PetLayer, setActivePetLayer } from "./pets-layer";
+import { stepCritters } from "./critters";
+import { pickUpPlane, stepPlay } from "./world-fx";
+import { say, setPlayFrame } from "./world-play";
 
 const MAX_FRAME_MS = 100;
 /** Seats this close to you get a hint ring. */
@@ -271,6 +274,8 @@ export function LobbyCanvas({
     canvas.addEventListener("wheel", onWheel, { passive: false });
 
     let shownZoom = zoom.get();
+    /** The camera glides after you with a little look-ahead (camera.ts); a fresh room starts centred on you. */
+    const followCam = createFollow();
     let lastFrame = 0;
     let spot = "";
     /** The door you stood in last frame: walking into one counts, standing in it after arriving does not. */
@@ -366,7 +371,7 @@ export function LobbyCanvas({
       }
 
       shownZoom = zoom.takeInstant() ? zoom.get() : easeZoom(shownZoom, zoom.get(), dt, motion.matches);
-      camera.current = cameraFor(room, view, local, BAR_INSET, shownZoom);
+      camera.current = cameraFor(room, view, follow(followCam, local, dt, motion.matches), BAR_INSET, shownZoom);
       const renderT = renderTime(state.timeline, now);
       const people: DrawPerson[] = [...state.people.values()].map((entry) => {
         if (entry.person.sub === state.you && self && local)
@@ -410,6 +415,31 @@ export function LobbyCanvas({
             })
           : undefined;
       const doors: DoorSign[] = room.doors.map((door) => ({ door, count: live.current.counts[door.to] ?? null }));
+      // The playful world (world-play.ts, world-fx.ts, critters.ts) reads this frame.
+      const spots = people.map((person) => person.pos);
+      setPlayFrame({
+        room,
+        you: state.you,
+        self: self ? self.pos : null,
+        moving: self?.moving ?? false,
+        facing: self?.facing ?? "down",
+        people: spots,
+        objects: state.objects,
+        now,
+        reducedMotion: motion.matches,
+        font,
+        scale: cam.scale,
+      });
+      stepCritters({ room, now, dtMs: dt, people: spots, reducedMotion: motion.matches });
+      stepPlay({
+        room,
+        self: standing && self ? self.pos : null,
+        moving: self?.moving ?? false,
+        status: you?.person.status ?? null,
+        pets: petFrame?.items,
+        now,
+      });
+      if (self && pickUpPlane(room, self.pos, now)) say("✈️ Picked up a paper plane", self.pos, 1_600, now);
       drawScene(ctx, {
         room,
         art,
@@ -428,6 +458,7 @@ export function LobbyCanvas({
         objects: state.objects,
         focusObject: next.object,
         pets: petFrame,
+        dtMs: dt,
       });
       if (season)
         drawSeasonOverlay(ctx, {

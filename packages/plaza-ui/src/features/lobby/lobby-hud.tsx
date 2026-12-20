@@ -28,21 +28,7 @@ const INTERACTION_LABEL: Record<LobbyInteraction, string> = { wave: "Wave", "hig
 /** Glassy chips over the room, readable on any floor colour. */
 const chip = "rounded-full bg-surface-1/90 px-3 py-1.5 text-12 font-medium text-primary shadow-overlay-100";
 
-/** The shared pomodoro of the library, as a chip. */
-const localClock = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-
-/** Your own time, in your device's time zone, ticking every second. */
-function LocalClock() {
-  const now = useNow(1_000);
-  return (
-    <Hint label="Your local time">
-      <span className={cn(chip, "tabular-nums")} role="timer" aria-label={`Time now ${localClock.format(now)}`}>
-        🕒 {localClock.format(now)}
-      </span>
-    </Hint>
-  );
-}
-
+/** The shared pomodoro of the library, as a chip. The time of day is on the walls (world-clocks.ts). */
 function RoomClock() {
   const now = useNow(1_000).getTime();
   const clock = pomodoroAt(now);
@@ -99,6 +85,8 @@ export type HudProps = {
   toast: string | null;
   /** Shown when you sit at a desk with no timer of your own running. */
   focusOffer: { pending: boolean; onStart: () => void } | null;
+  /** Seated at a desk or the stage: its computer opens the Screen ("Use the computer"). */
+  computerOffer?: { label: string; onUse: () => void } | null;
   /** Completed focus blocks today, from the focus timer. */
   todayBlocks: number | null;
   interactWith: { sub: string; name: string; at: { x: number; y: number } } | null;
@@ -164,7 +152,6 @@ export function LobbyHud(props: HudProps) {
             </div>
           </div>
           <div className="flex flex-wrap items-center justify-end gap-2">
-            <LocalClock />
             {props.link !== "good" && (
               <span role="status" className={cn(chip, "flex items-center gap-1.5 text-danger-primary")}>
                 {props.link === "offline" ? (
@@ -202,6 +189,15 @@ export function LobbyHud(props: HudProps) {
               onClick={() => props.onOpenLink(area.link!.path)}
             >
               {area.emoji} {area.link.label}
+            </Button>
+          )}
+          {props.computerOffer && (
+            <Button
+              variant="secondary"
+              className="pointer-events-auto h-11 max-sm:h-11 rounded-full px-4 shadow-overlay-100"
+              onClick={props.computerOffer.onUse}
+            >
+              🖥️ {props.computerOffer.label}
             </Button>
           )}
           {props.focusOffer && (

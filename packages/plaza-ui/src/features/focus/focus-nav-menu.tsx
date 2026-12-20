@@ -11,6 +11,7 @@ import { cycleOf } from "./cycle";
 import { focusErrorText, type TimerAction } from "./focus-api";
 import { PresetPicker } from "./preset-picker";
 import { lengthsText } from "./presets";
+import { useFocusAlerts } from "./alerts";
 import { useCountdown, useHeartbeat, useStartFocus, useTimerAction } from "./use-focus";
 
 const messageFor = (error: unknown) => focusErrorText(error instanceof ApiError ? error.code : null);
@@ -31,6 +32,7 @@ export function FocusNavMenu() {
   const act = useTimerAction();
   const timer = me?.timer ?? null;
   useHeartbeat(timer?.phase === "focus" && timer.status === "running");
+  useFocusAlerts();
 
   const busy = start.isPending || act.isPending;
   const focusing = timer?.phase === "focus";

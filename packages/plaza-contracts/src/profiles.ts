@@ -398,6 +398,9 @@ export const ProfileBlockData = z.discriminatedUnion("key", [
     season: z.string(),
     season_xp: z.int(),
     flange_class: FlangeClass,
+    /** Plaza level and the level XP (work + achievements + games) behind it. Missing from older servers. */
+    level: z.int().min(1).optional(),
+    level_xp: z.int().nonnegative().optional(),
   }),
   z.object({
     key: z.literal("heatmap"),

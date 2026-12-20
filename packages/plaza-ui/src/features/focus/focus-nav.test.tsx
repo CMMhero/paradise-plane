@@ -32,6 +32,7 @@ beforeAll(() => {
     window,
     document: window.document,
     HTMLElement: window.HTMLElement,
+    HTMLFormElement: window.HTMLFormElement,
     Element: window.Element,
     NodeFilter: window.NodeFilter,
     Node: window.Node,

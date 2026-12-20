@@ -17,7 +17,9 @@ import {
   type LobbyPants,
   type LobbyPet,
   type LobbyShoes,
+  WALK_SPEED,
 } from "@plaza/contracts";
+import { damp } from "./interp";
 import { canvasFont } from "./lobby-font";
 import type { PhotoCache } from "./photo-cache";
 
@@ -28,7 +30,13 @@ import type { PhotoCache } from "./photo-cache";
  * the body, so adding a hat is adding a row.
  *
  * It runs per person per frame, so nothing here allocates more than a few colour strings: point
- * lists are module constants and every loop has a fixed length.
+ * lists are module constants and every loop has a fixed length. Shading is flat translucent fills
+ * and the contact shadow a sprite painted once: gradient fills per person cost a weak CPU too much.
+ *
+ * The figure is alive (see "Life" near the end): it squashes and stretches as it walks, leans into
+ * where it is going, breathes while standing or sitting and blinks now and then. All of it is a
+ * pure function of the clock and a per-person `seed`, so peers never move in lockstep and every
+ * screen shows the same person the same way. Reduced motion keeps only the blink.
  */
 
 const R = AVATAR_RADIUS;
@@ -48,6 +56,10 @@ export type Figure = {
   reducedMotion: boolean;
   font: string;
   photos: PhotoCache;
+  /** Per-person phase for the stride, breath and blinks (`figureSeed`); 0 when omitted. */
+  seed?: number;
+  /** Lean in radians, into the walking direction (`leanFor`); 0 when omitted. */
+  lean?: number;
 };
 
 type Ctx = CanvasRenderingContext2D;
@@ -75,6 +87,14 @@ function lum(hex: string): number {
 function rect(ctx: Ctx, x: number, y: number, w: number, h: number, fill: string) {
   ctx.fillStyle = fill;
   ctx.fillRect(x, y, w, h);
+}
+
+/** A rounded rectangle: sleeves read soft rather than boxy. */
+function pill(ctx: Ctx, x: number, y: number, w: number, h: number, r: number, fill: string) {
+  ctx.fillStyle = fill;
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, r);
+  ctx.fill();
 }
 
 function dot(ctx: Ctx, x: number, y: number, r: number, fill: string) {
@@ -141,14 +161,32 @@ type Torso = {
 const CREAM = "#f4f1ea";
 const GOLD = "#e0a526";
 
+/** Thin, soft outline for the body and head: enough to read against the floor, not a cartoon rim. */
+const OUTLINE = 1.15;
+
 function torso(ctx: Ctx, t: Torso, fill: string) {
   ctx.fillStyle = fill;
   ctx.strokeStyle = t.dark;
-  ctx.lineWidth = 1.5;
+  ctx.lineWidth = OUTLINE;
   ctx.beginPath();
   ctx.roundRect(t.x, t.y, t.w, t.h, R * 0.3);
   ctx.fill();
   ctx.stroke();
+  shadeBody(ctx, t);
+}
+
+const HEM_SHADE = "rgba(20,10,30,0.11)";
+
+/**
+ * Light from above: the lower part of the torso a shade deeper, following its rounded hem. Flat
+ * fills on purpose: a gradient per body costs a weak CPU far more than it adds at this size.
+ */
+function shadeBody(ctx: Ctx, t: Torso) {
+  const top = t.y + t.h * 0.58;
+  ctx.fillStyle = HEM_SHADE;
+  ctx.beginPath();
+  ctx.roundRect(t.x + 0.6, top, t.w - 1.2, t.y + t.h - top - 0.6, [0, 0, R * 0.27, R * 0.27]);
+  ctx.fill();
 }
 
 /** A soft fold down the far side of the torso, so the box reads as a body. */
@@ -168,7 +206,7 @@ function sleeves(ctx: Ctx, t: Torso, length: number, fill: string, cuff?: string
   const wrist = top + t.h * 0.75;
   for (const side of SIDES) {
     const x = side < 0 ? t.x - 3 : t.x + t.w - 1;
-    rect(ctx, x, top, 4, t.h * length, fill);
+    pill(ctx, x, top, 4, t.h * length, 1.8, fill);
     if (cuff) rect(ctx, x, end - 1.3, 4, 1.3, cuff);
     if (t.skin) rect(ctx, x + 0.25, Math.min(end, wrist), 3.5, Math.max(0, wrist - end) + 2.2, t.skin);
   }
@@ -2065,7 +2103,26 @@ type Face = {
   hair: string;
   /** Mouth lines: the ink, or light over a dark beard. */
   lips: string;
+  /** How shut the eyes are mid-blink, 0 (open) to 1 (`blinkOf`). */
+  blink: number;
 };
+
+/** Eyes drawn already shut or as lines: a blink would change nothing. */
+const NO_BLINK: ReadonlySet<LobbyEyes> = new Set(["happy", "sleepy"]);
+
+/** One eye mid-blink: squeezed shut around its centre, then a soft closed lid. */
+function blinkingEye(ctx: Ctx, fc: Face, eyes: LobbyEyes, x: number, y: number, s: number, side: number) {
+  if (fc.blink > 0.6) {
+    lidArc(ctx, fc, x, y - s * 0.3, s, true);
+    return;
+  }
+  ctx.save();
+  ctx.translate(0, y);
+  ctx.scale(1, 1 - fc.blink);
+  ctx.translate(0, -y);
+  EYES[eyes](ctx, fc, x, y, s, side);
+  ctx.restore();
+}
 
 const PUPIL = "#1a0f0a";
 const MOUTH = "#6b1d2a";
@@ -2334,7 +2391,12 @@ function drawDrawnFace(ctx: Ctx, a: LobbyAvatar, fc: Face) {
   if (a.cheeks !== "none")
     for (const side of SIDES) CHEEKS[a.cheeks](ctx, fc, eyeX(fc, side) + side * r * 0.2, r * 0.32);
   if (a.beard !== "none") BEARDS[a.beard](ctx, fc);
-  for (const side of SIDES) EYES[a.eyes](ctx, fc, eyeX(fc, side), ey, s, side);
+  const blinking = fc.blink > 0 && !NO_BLINK.has(a.eyes);
+  for (const side of SIDES) {
+    // A wink keeps its closed eye; only the open one blinks.
+    if (blinking && !(a.eyes === "wink" && side > 0)) blinkingEye(ctx, fc, a.eyes, eyeX(fc, side), ey, s, side);
+    else EYES[a.eyes](ctx, fc, eyeX(fc, side), ey, s, side);
+  }
   if (a.brows !== "none") for (const side of SIDES) BROWS[a.brows](ctx, fc, eyeX(fc, side), r * BROW_Y, side);
   if (a.nose !== "none") NOSES[a.nose](ctx, fc, dx * 1.3, r * 0.24);
   MOUTHS[a.mouth](ctx, fc, dx * 1.2, r * 0.5, r * 0.26);
@@ -2383,13 +2445,175 @@ function drawFace(ctx: Ctx, f: Figure, r: number, dx: number, fc: Face | null) {
 }
 
 // ---------------------------------------------------------------------------------------------
+// Life: stride, squash and stretch, breath, blinks and lean
+
+/** A stride squashes the body this share of its height on each footfall and stretches it as much mid-step. */
+export const SQUASH = 0.045;
+/** Breathing swells a standing or seated body this share of its height. */
+const BREATH = 0.014;
+const BREATH_MS = 760;
+/** Milliseconds per radian of the stride: one full left-right cycle is about 0.57 s. */
+const STRIDE_MS = 90;
+/** Each person blinks once in every window this long, at a moment of its own... */
+export const BLINK_EVERY_MS = 4200;
+/** ...and a blink lasts this long, shutting and opening again. */
+export const BLINK_MS = 150;
+/** The most a figure leans (radians), walking sideways at full speed. */
+export const LEAN_MAX = 0.09;
+/** Where standing shoes meet the floor: squash and lean pivot here so the feet stay planted. */
+const FEET_Y = LEG_TOP + LEG_H + SOLE_DROP;
+
+/** A stable 32-bit seed for a person (their `sub`), so their stride, breath and blinks are their own. */
+export function figureSeed(key: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+
+/** A well-mixed number in [0, 1) from a seed and a counter. Pure, allocation free. */
+function unit(seed: number, k: number): number {
+  let h = Math.imul(seed ^ Math.imul(k | 0, 0x9e3779b1), 0x85ebca6b);
+  h ^= h >>> 13;
+  h = Math.imul(h, 0xc2b2ae35);
+  h ^= h >>> 16;
+  return (h >>> 0) / 4294967296;
+}
+
+/** The stride at `now`, -1 to 1: one foot forward, then the other. Each seed walks at its own phase. */
+export function walkStep(now: number, seed: number): number {
+  return Math.sin(now / STRIDE_MS + unit(seed, 1) * TAU);
+}
+
+/** How far the head bobs for a stride (see `headY`). */
+export const strideBob = (step: number): number => Math.abs(step) * 1.5;
+
+/** Height scale for a stride: `1 - SQUASH` as a foot lands (step 0), `1 + SQUASH` mid-step. */
+export function squashOf(step: number): number {
+  return 1 + SQUASH * (Math.min(1, Math.abs(step)) * 2 - 1);
+}
+
+/** Height scale for a slow breath, never more than `BREATH` either way. */
+export function breathOf(now: number, seed: number): number {
+  return 1 + BREATH * Math.sin(now / BREATH_MS + unit(seed, 2) * TAU);
+}
+
+/**
+ * How shut the eyes are at `now`, 0 to 1. Each `BLINK_EVERY_MS` window holds one blink at a time
+ * picked from the seed and the window, so the rhythm is irregular, differs per person, and is the
+ * same on every screen. A clock at 0 or below (a still thumbnail) never blinks.
+ */
+export function blinkOf(now: number, seed: number): number {
+  if (!(now > 0)) return 0;
+  const t = now + unit(seed, 3) * BLINK_EVERY_MS;
+  const slot = Math.floor(t / BLINK_EVERY_MS);
+  const start = BLINK_EVERY_MS * (0.1 + unit(seed, slot + 4) * 0.75);
+  const u = (t - slot * BLINK_EVERY_MS - start) / BLINK_MS;
+  return u <= 0 || u >= 1 ? 0 : 1 - Math.abs(u * 2 - 1);
+}
+
+type Life = { x: number; y: number; vx: number; lean: number; seen: number };
+/** Per person (by key): where they were drawn last and how they lean. Forgotten after `FORGET_MS` unseen. */
+const lives = new Map<string, Life>();
+const FORGET_MS = 10_000;
+let sweepAt = 0;
+
+/**
+ * The lean for `key` drawn at (`x`, `y`) this frame: into their sideways speed, eased, so a turn
+ * swings through upright to the other side. `still` (seated, reduced motion) eases back upright.
+ * A jump (a seat, a door) does not count as speed.
+ */
+export function leanFor(key: string, x: number, y: number, dtMs: number, now: number, still: boolean): number {
+  let life = lives.get(key);
+  if (!life) {
+    life = { x, y, vx: 0, lean: 0, seen: now };
+    lives.set(key, life);
+  }
+  const dx = x - life.x;
+  const jumped = Math.abs(dx) > 40 || Math.abs(y - life.y) > 40;
+  life.vx = damp(life.vx, jumped ? 0 : (dx / Math.max(1, dtMs)) * 1000, 12, dtMs);
+  const target = still ? 0 : Math.max(-1, Math.min(1, life.vx / WALK_SPEED)) * LEAN_MAX;
+  life.lean = damp(life.lean, target, 9, dtMs);
+  if (Math.abs(life.lean) < 0.0005) life.lean = 0;
+  life.x = x;
+  life.y = y;
+  life.seen = now;
+  if (now >= sweepAt) {
+    sweepAt = now + FORGET_MS / 2;
+    for (const [k, other] of lives) if (now - other.seen > FORGET_MS) lives.delete(k);
+  }
+  return life.lean;
+}
+
+const HEAD_SHADE = "rgba(20,10,30,0.13)";
+
+/**
+ * Roundness on the head: a soft crescent of shade on the side away from the light (lower right),
+ * inside the head for every shape. The lit side keeps the existing shine. Flat, so it stays cheap.
+ */
+function shadeHead(ctx: Ctx) {
+  ctx.fillStyle = HEAD_SHADE;
+  ctx.beginPath();
+  ctx.arc(0, 0, HEAD_R - 0.4, -0.15 * Math.PI, 0.85 * Math.PI);
+  ctx.arc(-HEAD_R * 0.17, -HEAD_R * 0.2, HEAD_R * 0.98, 0.85 * Math.PI, -0.15 * Math.PI, true);
+  ctx.fill();
+}
+
+const SHADOW_PX = 96;
+/** The contact shadow, painted once as a small soft sprite: a gradient fill per person is too slow on a weak CPU. */
+let shadowSprite: HTMLCanvasElement | null | undefined;
+
+function contactSprite(ctx: Ctx): HTMLCanvasElement | null {
+  if (shadowSprite !== undefined) return shadowSprite;
+  const doc = (ctx.canvas as HTMLCanvasElement | undefined)?.ownerDocument;
+  const canvas = typeof doc?.createElement === "function" ? doc.createElement("canvas") : null;
+  const c = canvas?.getContext("2d") ?? null;
+  if (!canvas || !c) return (shadowSprite = null);
+  canvas.width = SHADOW_PX;
+  canvas.height = SHADOW_PX;
+  const half = SHADOW_PX / 2;
+  const g = c.createRadialGradient(half, half, 0, half, half, half);
+  g.addColorStop(0, "rgba(16,10,24,0.44)");
+  g.addColorStop(0.5, "rgba(16,10,24,0.26)");
+  g.addColorStop(1, "rgba(16,10,24,0)");
+  c.fillStyle = g;
+  c.fillRect(0, 0, SHADOW_PX, SHADOW_PX);
+  return (shadowSprite = canvas);
+}
+
+/**
+ * The soft contact shadow under a standing or seated figure, feet at the origin: dark in the middle,
+ * fading out at the rim, shrinking a little while the body is `lift` units off the ground. Without
+ * a canvas to paint the sprite on (tests), a flat ellipse.
+ */
+export function drawContactShadow(ctx: Ctx, lift = 0) {
+  const k = 1 - Math.min(0.3, Math.max(0, lift) * 0.05);
+  const w = R * 0.95 * k;
+  const h = R * 0.34 * k;
+  const sprite = contactSprite(ctx);
+  if (sprite) {
+    // The room art turns smoothing off; the shadow needs it to stay soft. (Cheaper than save/restore.)
+    const smooth = ctx.imageSmoothingEnabled;
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(sprite, -w, R * 0.78 - h, w * 2, h * 2);
+    ctx.imageSmoothingEnabled = smooth;
+    return;
+  }
+  ctx.fillStyle = "rgba(16,10,24,0.22)";
+  ctx.beginPath();
+  ctx.ellipse(0, R * 0.78, w * 0.85, h * 0.85, 0, 0, TAU);
+  ctx.fill();
+}
+
+// ---------------------------------------------------------------------------------------------
 
 /** Draws the figure with its feet at the current origin. */
 export function drawFigure(ctx: Ctx, f: Figure) {
   const { avatar, seated, walking, now, reducedMotion, facing } = f;
+  const seed = f.seed ?? 0;
   const t = reducedMotion ? 0 : now;
-  const step = walking && !reducedMotion ? Math.sin(now / 90) : 0;
-  const bob = walking && !reducedMotion ? Math.abs(step) * 1.5 : 0;
+  const striding = walking && !seated && !reducedMotion;
+  const step = striding ? walkStep(now, seed) : 0;
+  const bob = striding ? strideBob(step) : 0;
   const body = avatar.color;
   const cloth = avatar.outfit_color ?? body;
   const hy = headY(seated, bob);
@@ -2418,6 +2642,20 @@ export function drawFigure(ctx: Ctx, f: Figure) {
     ctx.fill();
     PETS[avatar.pet](ctx, t);
     ctx.restore();
+  }
+
+  // Squash and stretch on the stride, a breath at rest, a lean into the walk: one transform about
+  // the feet (or the seat), so every part below follows and the feet stay planted.
+  ctx.save();
+  ctx.lineJoin = "round";
+  if (!reducedMotion) {
+    const sy = striding ? squashOf(step) : breathOf(now, seed);
+    const lean = f.lean ?? 0;
+    const pivot = seated ? SEATED_GROUND : FEET_Y;
+    ctx.translate(0, pivot);
+    if (lean !== 0) ctx.rotate(lean);
+    ctx.scale(1 / Math.sqrt(sy), sy);
+    ctx.translate(0, -pivot);
   }
 
   const t0: Torso = {
@@ -2474,10 +2712,11 @@ export function drawFigure(ctx: Ctx, f: Figure) {
     ctx.fillStyle = fromBehind ? shade(head, -0.04) : head;
     ctx.strokeStyle = shade(head, -0.3);
   }
-  ctx.lineWidth = 1.5;
+  ctx.lineWidth = OUTLINE;
   headPath(ctx, avatar.shape, HEAD_R);
   ctx.fill();
   ctx.stroke();
+  shadeHead(ctx);
   if (!fromBehind) {
     ctx.fillStyle = shade(head, head === body ? 0.24 : 0.08);
     ctx.beginPath();
@@ -2498,6 +2737,8 @@ export function drawFigure(ctx: Ctx, f: Figure) {
       brow: Math.abs(lum(avatar.hair_color) - lum(head)) > 0.3 ? avatar.hair_color : deep ? PUPIL : ink,
       hair: avatar.hair_color,
       lips: avatar.beard !== "none" && avatar.beard !== "stubble" && lum(avatar.hair_color) < 0.35 ? "#fbeee2" : ink,
+      // Blinking stays under reduced motion: it is small and keeps the room from looking frozen.
+      blink: blinkOf(now, seed),
     };
   }
   drawFace(ctx, f, HEAD_R, faceDx, fc);
@@ -2506,4 +2747,5 @@ export function drawFigure(ctx: Ctx, f: Figure) {
   if (avatar.hat !== "none") HATS[avatar.hat](ctx, HEAD_R, side, facing);
   ctx.restore();
   extra?.over?.(ctx, t0, hy);
+  ctx.restore();
 }

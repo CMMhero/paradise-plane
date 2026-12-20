@@ -30,6 +30,10 @@ export const PublicCard = z.object({
   pinned_badges: z.array(PinnedBadge),
   streak: z.int().nonnegative(),
   flange_class: FlangeClass,
+  /** Plaza level from level XP (work + achievements + games). Missing from older servers. */
+  level: z.int().min(1).optional(),
+  /** Level XP: work XP plus what achievements and won games paid. Missing from older servers. */
+  level_xp: z.int().nonnegative().optional(),
   /** The person's internal profile page inside Space ("View profile"). Null only for older servers. */
   profile_url: z.url().nullable(),
   /** The public page (`<origin>/<slug>`, or `/@<slug>` before short addresses are on) while published, else null. */

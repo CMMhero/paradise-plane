@@ -255,7 +255,7 @@ export const ROOM_PETS: readonly RoomPet[] = [
     id: "bos",
     room: "office",
     species: "dog",
-    name: "Bos",
+    name: "Rocky",
     build: "terrier",
     coat: { base: "#3a3a40", accent: "#c08a52", pattern: "points", belly: "#c08a52", eyes: "#2b1d12" },
     lazy: 0.45,

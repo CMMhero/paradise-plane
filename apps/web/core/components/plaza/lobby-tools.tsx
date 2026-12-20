@@ -101,7 +101,7 @@ export function usePlazaLobbyTools(slug: string): HostLobbyTools | undefined {
   // tamu project tidak pernah. Server tetap penegaknya.
   const penilaiUbah = usePenilaiUbahTugas(slug, undefined);
   const { allowPermissions } = useUserPermissions();
-  const bolehUbahRef = useRef((_isu: TBaseIssue | TIssue) => false);
+  const bolehUbahRef = useRef<(isu: TBaseIssue | TIssue) => boolean>(() => false);
   useEffect(() => {
     bolehUbahRef.current = (isu) =>
       penilaiUbah(isu) &&
@@ -217,7 +217,8 @@ export function usePlazaLobbyTools(slug: string): HostLobbyTools | undefined {
         ]);
         return daftarIsu(respons).map(kePapan);
       },
-      workStates: async (projectId) => stateLobby(sortStates(await stateStore.fetchProjectStates(slug, projectId))),
+      workStates: async (projectId) =>
+        stateLobby(sortStates((await stateStore.fetchProjectStates(slug, projectId)) ?? [])),
       // Lewat store isu project, jadi aturan persetujuan (KEP-55) dan store detail ikut; jawaban
       // diambil ulang dari server supaya state yang ditahan untuk persetujuan terlihat apa adanya.
       updateWorkItem: async (item, { stateId, priority }) => {

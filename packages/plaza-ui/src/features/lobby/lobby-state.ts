@@ -14,6 +14,7 @@ import {
   type Seat,
   type UseRefusal,
 } from "@plaza/contracts";
+import { addDoodleStroke, clearDoodle, setDoodles } from "./doodle-store";
 import { createTrack, createTimeline, insertSample, observe, resetTrack, type Timeline, type Track } from "./interp";
 import { acknowledge, createPredictor, rejoin, type Predictor } from "./motion";
 
@@ -95,6 +96,8 @@ export function applyEvent(state: LobbyState, event: LobbyServerEvent, now: numb
       state.objects = new Map(
         (event.objects ?? []).map((use) => [use.id, { by: use.by, until: localUntil(use.until, t, now) }]),
       );
+      // A new room: its drawing boards replace the last room's.
+      setDoodles(event.doodles);
       const me = state.people.get(event.you)?.person;
       if (me) {
         const ack = event.ack ?? 0;
@@ -182,6 +185,13 @@ export function applyEvent(state: LobbyState, event: LobbyServerEvent, now: numb
     }
     case "use_refused":
       return { useRefused: { object: event.object, reason: event.reason } };
+    case "doodle":
+      // Your own strokes were added when you drew them.
+      if (event.sub !== state.you) addDoodleStroke(event.object, event.stroke);
+      return "none";
+    case "doodle_clear":
+      if (event.sub !== state.you) clearDoodle(event.object);
+      return "none";
     case "door":
       return "none";
   }

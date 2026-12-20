@@ -68,11 +68,14 @@ export const FLANGE_CLASSES = [150, 300, 600, 900, 1500, 2500] as const satisfie
 export const CLASS_FLOORS = [0, 500, 1500, 3000, 5000, 8000] as const;
 
 /**
- * The Plaza level: lifetime XP (every counted ledger row, all seasons, never reset) on a gentle
- * quadratic. Reaching level `n` takes `30 × (n² − 1)` XP in total, so level 2 is 90 XP, level 5
- * 720, level 10 2,970, level 20 11,970 and level 30 26,970 (roughly nine months of steady work
- * under the 400-a-day cap). Unlike the flange class it never drops at a season change; only a
- * lead lowering a weight can take XP, and so a level, back.
+ * The Plaza level: level XP on a gentle quadratic. Level XP is work XP (every counted ledger row,
+ * all seasons, never reset) plus what achievement tiers paid (`ACHIEVEMENT_TIER_XP`) plus what
+ * won daily games paid (`GAME_XP_STEPS`). Reaching level `n` takes `30 × (n² − 1)` level XP in
+ * total, so level 2 is 90 XP, level 5 720, level 10 2,970, level 20 11,970 and level 30 26,970
+ * (roughly nine months of steady work under the 400-a-day cap). Unlike the flange class it never
+ * drops at a season change; only a lead lowering a weight can take XP, and so a level, back.
+ *
+ * Season XP, the flange class and every leaderboard stay work XP only.
  */
 export const LEVEL_XP_FACTOR = 30;
 export const MAX_LEVEL = 99;
@@ -91,6 +94,49 @@ export function levelForXp(xp: number): number {
   return level;
 }
 
+/**
+ * Level XP a won daily game pays, by how many games the person already won that Jakarta day:
+ * the first win pays 20, the fifth 5, and nothing after. One play per game per day (the engine's
+ * key) caps each game at one paid result a day, and the steps cap a day at `GAME_XP_DAILY_CAP`.
+ */
+export const GAME_XP_STEPS = [20, 15, 10, 10, 5] as const;
+export const GAME_XP_DAILY_CAP = 60;
+
+/** What the next win pays after `paidWins` paid wins worth `paidXp` today. */
+export function gameXpFor(paidWins: number, paidXp: number): number {
+  const step = GAME_XP_STEPS[paidWins] ?? 0;
+  return Math.max(0, Math.min(step, GAME_XP_DAILY_CAP - paidXp));
+}
+
+/** A person's level XP, where it came from, and where it puts them. */
+export const LevelXp = z.object({
+  /** `work + achievements + games`; decides the level. */
+  total: z.int().nonnegative(),
+  work: z.int().nonnegative(),
+  achievements: z.int().nonnegative(),
+  games: z.int().nonnegative(),
+  level: z.int().min(1).max(MAX_LEVEL),
+  /** Level XP the current level started at. */
+  level_at: z.int().nonnegative(),
+  /** Level XP the next level starts at; null at `MAX_LEVEL`. */
+  next_at: z.int().positive().nullable(),
+  /** 0 to 1 within the current level; 1 at `MAX_LEVEL`. */
+  progress: z.number().min(0).max(1),
+});
+export type LevelXp = z.infer<typeof LevelXp>;
+
+export function levelXpFrom(parts: { work: number; achievements: number; games: number }): LevelXp {
+  const work = Math.max(0, Math.round(parts.work));
+  const achievements = Math.max(0, Math.round(parts.achievements));
+  const games = Math.max(0, Math.round(parts.games));
+  const total = work + achievements + games;
+  const level = levelForXp(total);
+  const levelAt = xpForLevel(level);
+  const nextAt = level >= MAX_LEVEL ? null : xpForLevel(level + 1);
+  const progress = nextAt === null ? 1 : Math.min(1, Math.max(0, (total - levelAt) / (nextAt - levelAt)));
+  return { total, work, achievements, games, level, level_at: levelAt, next_at: nextAt, progress };
+}
+
 /** `GET /api/xp/me`. */
 export const XpMe = z.object({
   /** `YYYY-MM`, a calendar month in Asia/Jakarta. */
@@ -106,6 +152,8 @@ export const XpMe = z.object({
   /** 0 to 1 within the current class; 1 at the top class. */
   progress: z.number().min(0).max(1),
   recent: z.array(XpEvent),
+  /** Level XP (work + achievements + games) and the level it reaches. Season fields above are work only. */
+  level: LevelXp,
 });
 export type XpMe = z.infer<typeof XpMe>;
 

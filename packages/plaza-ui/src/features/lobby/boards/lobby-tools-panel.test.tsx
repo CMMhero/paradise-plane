@@ -1,7 +1,16 @@
 import { Window } from "happy-dom";
 import type { ReactNode } from "react";
 import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
-import type { HostLobbyTools, HostWorkItem, HostWorkItemDraft } from "../../../host-lobby-tools";
+import type {
+  HostBoardItem,
+  HostBoardQuery,
+  HostInboxFilter,
+  HostInboxItem,
+  HostLobbyTools,
+  HostWorkItem,
+  HostWorkItemDraft,
+  HostWorkItemPatch,
+} from "../../../host-lobby-tools";
 import type { ToolSection } from "./lobby-tools-panel";
 
 const window = new Window({ url: "https://space.test/" });
@@ -154,15 +163,15 @@ describe("LobbyToolsPanel", () => {
   test("the work console lists only the tools the host serves, and opens one in place", async () => {
     const { tools } = fakeTools({ departmentWork: undefined, createWorkItem: undefined });
     const panel = await render(tools);
-    expect(panel.launcher()).toEqual(["Wiki library"]);
+    expect(panel.launcher()).toEqual(["Screen", "Wiki library"]);
 
     const full = await render(fakeTools().tools);
-    expect(full.launcher()).toEqual(["New work item", "Wiki library", "Department work"]);
+    expect(full.launcher()).toEqual(["Screen", "New work item", "Wiki library", "Department work"]);
     await full.click(full.button("Department work"));
     expect(full.view.querySelector("h3")?.textContent).toBe("Department work");
     expect(full.view.querySelector('a[href="/acme/browse/WH-1/"]')).toBeTruthy();
     await full.click(full.button("Work tools"));
-    expect(full.launcher()).toHaveLength(3);
+    expect(full.launcher()).toHaveLength(4);
     await panel.unmount();
     await full.unmount();
   });
@@ -279,17 +288,33 @@ describe("LobbyToolsPanel", () => {
     await panel.click(panel.button("SOP"));
     expect(opened).toEqual(["f-wh", "f-sop"]);
     const crumbs = [...panel.view.querySelectorAll('nav[aria-label="Folders"] button')].map((b) => b.textContent);
-    expect(crumbs).toEqual(["Library", "Warehouse", "SOP"]);
+    // The folder you are in is the last step, not a button.
+    expect(crumbs).toEqual(["Library", "Warehouse"]);
+    expect(panel.view.querySelector('nav[aria-label="Folders"] [aria-current="page"]')?.textContent).toBe("SOP");
 
     await panel.click(panel.button("Loading dock rules"));
     expect(panel.view.querySelector('[data-testid="reader"]')?.textContent).toBe("Reading Loading dock rules");
     const newTab = [...panel.view.querySelectorAll("a")].find((a) => a.textContent?.includes("Open in a new tab"));
     expect(newTab?.getAttribute("href")).toBe("/acme/wiki/materi/m-9");
+    // The reader's breadcrumbs lead back through the page's folders.
+    const where = () =>
+      [...panel.view.querySelectorAll('nav[aria-label="Where this page is"] button')].map((b) => b.textContent);
+    expect(where()).toEqual(["Library", "Warehouse", "SOP"]);
 
-    await panel.click(panel.button("Library"));
+    // Back returns to the folder it was opened from.
+    await panel.click(panel.button("Back"));
     expect(panel.view.querySelector('[data-testid="reader"]')).toBeNull();
+    expect(panel.view.querySelector('nav[aria-label="Folders"] [aria-current="page"]')?.textContent).toBe("SOP");
+
+    // A crumb jumps to that folder; Library goes back to the front, where the page shows as read lately.
+    await panel.click(panel.button("Loading dock rules"));
+    await panel.click([...panel.view.querySelectorAll('nav[aria-label="Where this page is"] button')][1]);
+    expect(panel.view.querySelector('nav[aria-label="Folders"] [aria-current="page"]')?.textContent).toBe("Warehouse");
+    await panel.click(panel.button("Library"));
+    expect(panel.view.textContent).toContain("Read here lately");
     expect(panel.button("Loading dock rules")).toBeTruthy();
     await panel.unmount();
+    window.localStorage.clear();
   });
 
   test("department work lists items with state and due chips", async () => {
@@ -299,6 +324,186 @@ describe("LobbyToolsPanel", () => {
     const row = panel.view.querySelector('a[href="/acme/browse/WH-1/"]');
     expect(row?.textContent).toContain("Todo");
     expect(row?.textContent).toMatch(/days late/);
+    await panel.unmount();
+  });
+});
+
+const boardItem = (ref: string, extra: Partial<HostBoardItem> = {}): HostBoardItem => ({
+  ...item(ref),
+  stateName: "Todo",
+  stateGroup: "unstarted",
+  projectId: "p-wh",
+  stateId: "s-todo",
+  assignees: [{ id: "u-1", name: "Ana" }],
+  editable: true,
+  ...extra,
+});
+
+/** Host tools with a work board whose queries and changes the test can read back. */
+function boardTools(overrides: Partial<HostLobbyTools> = {}) {
+  const queries: HostBoardQuery[] = [];
+  const patches: { ref: string; patch: HostWorkItemPatch }[] = [];
+  let items = [
+    boardItem("WH-1", { priority: "high", targetDate: "2026-01-01" }),
+    boardItem("WH-2", { stateGroup: "started", stateId: "s-doing", stateName: "Doing", editable: false }),
+  ];
+  const states = [
+    { id: "s-todo", name: "Todo", group: "unstarted" as const, color: null },
+    { id: "s-doing", name: "Doing", group: "started" as const, color: null },
+    { id: "s-done", name: "Done", group: "completed" as const, color: null },
+  ];
+  const { tools } = fakeTools({
+    hostName: "Space",
+    boardItems: async (query) => {
+      queries.push(query);
+      return items;
+    },
+    workStates: async () => states,
+    updateWorkItem: async (target, patch) => {
+      patches.push({ ref: target.ref, patch });
+      const state = states.find((s) => s.id === patch.stateId);
+      const next = {
+        ...target,
+        ...(state ? { stateId: state.id, stateName: state.name, stateGroup: state.group } : {}),
+        ...(patch.priority ? { priority: patch.priority } : {}),
+      };
+      items = items.map((other) => (other.id === next.id ? next : other));
+      return next;
+    },
+    ...overrides,
+  });
+  return { tools, queries, patches };
+}
+
+/** The refs in each board column, by the column's label. */
+const columnsOf = (view: HTMLElement) =>
+  Object.fromEntries(
+    [...view.querySelectorAll('[aria-label="Board"] section')].map((section) => [
+      section.querySelector("h4 span.truncate")?.textContent,
+      [...section.querySelectorAll("li span.font-mono")].map((el) => el.textContent),
+    ]),
+  );
+
+/** Drags the first card onto the `column`th column, as a browser would (dragstart, dragover, drop). */
+async function dragFirstCard(panel: Awaited<ReturnType<typeof render>>, column: number) {
+  const { act } = await import("react");
+  const fire = async (target: Element, type: string) => {
+    const event = new window.Event(type, { bubbles: true, cancelable: true });
+    Object.defineProperty(event, "dataTransfer", { value: { setData: () => undefined, effectAllowed: "" } });
+    await act(async () => target.dispatchEvent(event as unknown as Event));
+  };
+  const card = panel.view.querySelector('[aria-label="Board"] li')!;
+  const target = [...panel.view.querySelectorAll('[aria-label="Board"] section')][column]!;
+  await fire(card, "dragstart");
+  await fire(target, "dragover");
+  await fire(target, "drop");
+  await panel.settle();
+}
+
+describe("work board", () => {
+  test("is listed first when the host serves it", async () => {
+    const panel = await render(boardTools().tools);
+    expect(panel.launcher()).toEqual(["Screen", "Work board", "New work item", "Wiki library", "Department work"]);
+    await panel.unmount();
+  });
+
+  test("shows the person's open work in columns by state group", async () => {
+    const { tools, queries } = boardTools();
+    const panel = await panelFor("board", tools);
+    expect(queries[0]).toEqual({ projectId: null, mine: true, closed: false });
+    expect(columnsOf(panel.view)).toEqual({ Backlog: [], "To do": ["WH-1"], "In progress": ["WH-2"] });
+    expect(panel.view.textContent).toContain("High");
+    expect(panel.view.textContent).toContain("Gudang · Ana");
+    // Only items the host lets the person change get the move menu, and only they drag.
+    expect(panel.view.querySelector('[aria-label="Move or change WH-1"]')).toBeTruthy();
+    expect(panel.view.querySelector('[aria-label="Move or change WH-2"]')).toBeNull();
+    const cards = [...panel.view.querySelectorAll('[aria-label="Board"] li')];
+    expect(cards.map((li) => li.getAttribute("draggable"))).toEqual(["true", "false"]);
+    expect(panel.view.querySelector('[aria-label="Board"]')?.closest("[data-lobby-app]")).toBeTruthy();
+    await panel.unmount();
+  });
+
+  test("dragging a card to another column moves it through the host", async () => {
+    const { tools, patches } = boardTools();
+    const panel = await panelFor("board", tools);
+    await dragFirstCard(panel, 2);
+    expect(patches).toEqual([{ ref: "WH-1", patch: { stateId: "s-doing" } }]);
+    // Dated work first in a column.
+    expect(columnsOf(panel.view)["In progress"]).toEqual(["WH-1", "WH-2"]);
+    await panel.unmount();
+  });
+
+  test("a move the host holds back says so, and a refusal shows the host's message", async () => {
+    const held = boardTools({ updateWorkItem: async (target) => target });
+    const panel = await panelFor("board", held.tools);
+    await dragFirstCard(panel, 2);
+    expect(panel.view.querySelector('[role="status"]')?.textContent).toContain("WH-1 stays in Todo");
+    expect(columnsOf(panel.view)["To do"]).toEqual(["WH-1"]);
+    await panel.unmount();
+
+    const refused = boardTools({
+      updateWorkItem: async () => {
+        throw new Error("Only the assignee can move this.");
+      },
+    });
+    const again = await panelFor("board", refused.tools);
+    await dragFirstCard(again, 2);
+    expect(again.view.querySelector('[role="alert"]')?.textContent).toBe("Only the assignee can move this.");
+    expect(columnsOf(again.view)["To do"]).toEqual(["WH-1"]);
+    await again.unmount();
+  });
+
+  test("filters ask the host again; the list view groups rows under each state", async () => {
+    const { tools, queries } = boardTools();
+    const panel = await panelFor("board", tools);
+    await panel.click(panel.view.querySelector('[role="switch"]'));
+    expect(queries.at(-1)).toEqual({ projectId: null, mine: false, closed: false });
+    await panel.click([...panel.view.querySelectorAll('[role="radio"]')].find((r) => r.textContent === "List"));
+    expect(panel.view.querySelector('[aria-label="Board"]')).toBeNull();
+    const sections = [...panel.view.querySelectorAll("section")].map((s) => s.getAttribute("aria-label"));
+    expect(sections).toEqual(["To do, 1", "In progress, 1"]);
+    await panel.unmount();
+  });
+
+  test("opening a card mounts the host's own work item view, which can refresh and close it", async () => {
+    const { Button } = await import("../../../components/ui/button");
+    const shown: string[] = [];
+    const { tools, queries } = boardTools({
+      WorkItemDetail: ({ item, onChanged, onClose }) => {
+        shown.push(item.ref);
+        return (
+          <div data-testid="detail">
+            Host view of {item.ref}
+            <Button onClick={onChanged}>Host saved</Button>
+            <Button onClick={onClose}>Host close</Button>
+          </div>
+        );
+      },
+    });
+    const panel = await panelFor("board", tools);
+    await panel.click(panel.button("Item WH-1"));
+    expect(panel.view.querySelector('[data-testid="detail"]')?.textContent).toContain("Host view of WH-1");
+    const back = [...panel.view.querySelectorAll("a")].find((a) => a.textContent?.includes("Open in Space"));
+    expect(back?.getAttribute("href")).toBe("/acme/browse/WH-1/");
+    const before = queries.length;
+    await panel.click(panel.button("Host saved"));
+    expect(queries.length).toBeGreaterThan(before);
+    await panel.click(panel.button("Host close"));
+    expect(panel.view.querySelector('[data-testid="detail"]')).toBeNull();
+    expect(columnsOf(panel.view)["To do"]).toEqual(["WH-1"]);
+    expect(shown[0]).toBe("WH-1");
+    await panel.unmount();
+  });
+
+  test("without the host's view a simple one shows, read-only when the item is not the person's to change", async () => {
+    const { tools } = boardTools();
+    const panel = await panelFor("board", tools);
+    await panel.click(panel.button("Item WH-2"));
+    expect(panel.view.querySelector("article h4")?.textContent).toBe("Item WH-2");
+    expect(panel.view.textContent).toContain("Ana");
+    expect(panel.view.textContent).toContain("You can look at this work item but not change it here.");
+    await panel.click(panel.button("Board"));
+    expect(panel.view.querySelector('[aria-label="Board"]')).toBeTruthy();
     await panel.unmount();
   });
 });
@@ -336,5 +541,111 @@ describe("board panels", () => {
     const panel = await render(null, <QuickLinksPanel />);
     expect(panel.view.textContent).toContain("Quick links are not connected here.");
     await panel.unmount();
+  });
+
+  describe("Inbox", () => {
+    const mail = (id: string, extra: Partial<HostInboxItem> = {}): HostInboxItem => ({
+      id,
+      actor: { name: "Ana Budi", avatar: null },
+      text: `commented on ${id}`,
+      subject: "WH-1 Recount flanges",
+      projectName: "Gudang",
+      at: new Date().toISOString(),
+      read: false,
+      mention: false,
+      snoozedUntil: null,
+      href: `/acme/notifications/${id}`,
+      ...extra,
+    });
+
+    function inboxTools() {
+      const calls = {
+        filters: [] as HostInboxFilter[],
+        read: [] as [string[], boolean][],
+        all: 0,
+        archived: [] as string[],
+      };
+      let rows = [mail("n-1", { read: true }), mail("n-2"), mail("n-3", { mention: true })];
+      const tools = fakeTools({
+        inbox: async (filter) => {
+          calls.filters.push(filter);
+          return rows.filter((r) => (filter === "unread" ? !r.read : filter === "mentions" ? r.mention : true));
+        },
+        inboxCount: async () => ({ unread: rows.filter((r) => !r.read).length, mentions: 1 }),
+        markInboxRead: async (ids, read) => {
+          calls.read.push([[...ids], read]);
+          rows = rows.map((r) => (ids.includes(r.id) ? { ...r, read } : r));
+        },
+        markAllInboxRead: async () => {
+          calls.all++;
+          rows = rows.map((r) => ({ ...r, read: true }));
+        },
+        archiveInboxItem: async (id) => {
+          calls.archived.push(id);
+          rows = rows.filter((r) => r.id !== id);
+        },
+        links: { inbox: "/acme/notifications/" },
+      }).tools;
+      return { tools, calls };
+    }
+
+    test("is a work tool only when the host serves an inbox", async () => {
+      const without = await render(fakeTools().tools);
+      expect(without.launcher()).not.toContain("Inbox");
+      const { tools } = inboxTools();
+      const withInbox = await render(tools);
+      expect(withInbox.launcher()).toContain("Inbox");
+      await without.unmount();
+      await withInbox.unmount();
+    });
+
+    test("lists unread first, filters, and keeps the room's keys away", async () => {
+      const { tools, calls } = inboxTools();
+      const panel = await panelFor("inbox", tools);
+      const rows = () =>
+        [...panel.view.querySelectorAll('ul[aria-label="Inbox items"] li')].map((li) => li.textContent);
+      expect(rows()).toHaveLength(3);
+      expect(rows()[2]).toContain("commented on n-1");
+      expect(rows()[0]).toContain("Ana Budi");
+      expect(panel.view.closest("[data-lobby-app]") ?? panel.view.querySelector("[data-lobby-app]")).toBeTruthy();
+      await panel.click(panel.button("Mentions"));
+      expect(calls.filters.at(-1)).toBe("mentions");
+      expect(rows()).toHaveLength(1);
+      await panel.unmount();
+    });
+
+    test("opening an item shows it in the panel, marks it read and links to the host", async () => {
+      const { tools, calls } = inboxTools();
+      const panel = await panelFor("inbox", tools);
+      await panel.click(panel.button("commented on n-2"));
+      expect(calls.read).toEqual([[["n-2"], true]]);
+      expect(panel.view.querySelector('article[aria-label="Inbox item"]')?.textContent).toContain("commented on n-2");
+      expect(panel.view.querySelector('a[href="/acme/notifications/n-2"]')?.getAttribute("target")).toBe("_blank");
+      await panel.click(panel.button("Mark unread"));
+      expect(calls.read.at(-1)).toEqual([["n-2"], false]);
+      await panel.click(panel.button("Archive"));
+      expect(calls.archived).toEqual(["n-2"]);
+      expect(panel.view.querySelector('article[aria-label="Inbox item"]')).toBeNull();
+      await panel.unmount();
+    });
+
+    test("mark all read goes through the host", async () => {
+      const { tools, calls } = inboxTools();
+      const panel = await panelFor("inbox", tools);
+      await panel.click(panel.button("Mark all read"));
+      expect(calls.all).toBe(1);
+      await panel.unmount();
+    });
+
+    test("a refusal from the host shows as an alert", async () => {
+      const { tools } = inboxTools();
+      tools.markAllInboxRead = async () => {
+        throw new Error("Not allowed.");
+      };
+      const panel = await panelFor("inbox", tools);
+      await panel.click(panel.button("Mark all read"));
+      expect(panel.view.querySelector('[role="alert"]')?.textContent).toBe("Not allowed.");
+      await panel.unmount();
+    });
   });
 });

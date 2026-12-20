@@ -14,6 +14,7 @@ import { drawFigure } from "./figure-draw";
 import { canvasFont } from "./lobby-font";
 import type { DrawPerson, Scene } from "./lobby-draw";
 import { beddingOf } from "./room-art-world";
+import { drawCamera, drawCeilingCameras, drawMonitorBank, drawSunlight } from "./world-fx";
 import { objectHandler, objectVerb } from "./world-objects";
 
 /**
@@ -136,6 +137,11 @@ function drawObjectEffect(ctx: CanvasRenderingContext2D, scene: Scene, object: R
       ctx.fillText(floor.short, x + w / 2, y + 8.5);
       return;
     }
+    case "camera":
+      // The hallway's camera sweeps like the ceiling ones; the office's monitor bank flickers.
+      if (object.bind === "cctv-wall") drawMonitorBank(ctx, object, now, still);
+      else drawCamera(ctx, x + w / 2, y + 2, now, still);
+      return;
     case "shelf":
       return;
   }
@@ -143,6 +149,8 @@ function drawObjectEffect(ctx: CanvasRenderingContext2D, scene: Scene, object: R
 
 /** Effects of objects in use and anything handlers draw on their objects. Before people, so people stand in front. */
 export function drawObjects(ctx: CanvasRenderingContext2D, scene: Scene) {
+  drawSunlight(ctx, scene.room, scene.now, scene.reducedMotion);
+  drawCeilingCameras(ctx, scene.room, scene.now, scene.reducedMotion);
   for (const object of scene.room.objects) {
     drawObjectEffect(ctx, scene, object);
     const draw = objectHandler(object)?.draw;

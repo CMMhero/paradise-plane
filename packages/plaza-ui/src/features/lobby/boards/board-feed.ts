@@ -1,5 +1,11 @@
 import type { FocusMe, PeopleBoard } from "@plaza/contracts";
-import type { HostAnnouncement, HostQuickLink, HostSticky, HostWorkItem } from "../../../host-lobby-tools";
+import type {
+  HostAnnouncement,
+  HostInboxCount,
+  HostQuickLink,
+  HostSticky,
+  HostWorkItem,
+} from "../../../host-lobby-tools";
 
 /**
  * What the widget boards in the rooms show, read on demand and kept for a while.
@@ -20,9 +26,18 @@ export type BoardData = {
   announcements: readonly HostAnnouncement[];
   stickies: readonly HostSticky[];
   quickLinks: readonly HostQuickLink[];
+  inbox: HostInboxCount;
 };
 export type BoardKey = keyof BoardData;
-export const BOARD_KEYS = ["leaderboard", "focus", "myWork", "announcements", "stickies", "quickLinks"] as const;
+export const BOARD_KEYS = [
+  "leaderboard",
+  "focus",
+  "myWork",
+  "announcements",
+  "stickies",
+  "quickLinks",
+  "inbox",
+] as const;
 
 /** `off`: nothing can serve it (the host leaves it out, or the feature is off). */
 export type BoardStatus = "off" | "idle" | "loading" | "ready" | "error";
@@ -45,6 +60,7 @@ export const BOARD_REFRESH_MS: Record<BoardKey, number> = {
   announcements: 120_000,
   stickies: 60_000,
   quickLinks: 300_000,
+  inbox: 60_000,
 };
 /** After a failure, the next try waits this long. */
 export const BOARD_RETRY_MS = 30_000;

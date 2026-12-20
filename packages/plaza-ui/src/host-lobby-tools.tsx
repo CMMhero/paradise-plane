@@ -2,14 +2,14 @@ import { createContext, useContext, type ComponentType } from "react";
 
 /**
  * The host's work tools inside the lobby: the boards on the walls (your work items, the
- * announcements, your stickies, your quick links) and the lobby's work panels, one per tool (new
- * work item, wiki library, quick links, your department's work).
+ * announcements, your stickies, your quick links) and the lobby's work panels, one per tool (the
+ * work board, new work item, wiki library, quick links, your department's work).
  *
  * Everything is the signed-in person's own view, read in their browser with their host session:
  * the lobby draws it on the screens only they see, and nothing of it goes to Plaza's server or to
  * other people in the room. Every member is optional; the lobby hides what the host leaves out, and
  * a host without any of it passes nothing. The host's own APIs decide what each person may see
- * or create.
+ * create or change.
  *
  * `href`s are the host's own routes (`/acme/browse/WH-12/`); the lobby opens them in a new tab so
  * the person stays in their room.
@@ -96,15 +96,82 @@ export type HostWorkItemDraft = {
   assigneeId: string | null;
 };
 
+/** One of a project's states, for the work board's columns and its state picker. */
+export type HostWorkState = {
+  id: string;
+  name: string;
+  group: HostStateGroup;
+  /** A CSS colour (`#f59e0b`), or null for the group's default. */
+  color: string | null;
+};
+
+/** A work item on the work board: the row's fields plus what the board needs to move it. */
+export type HostBoardItem = HostWorkItem & {
+  projectId: string;
+  stateId: string | null;
+  assignees: readonly HostPerson[];
+  /**
+   * Whether the host lets this person change it (state, priority, details). The board only offers
+   * moves on editable items; the host's API still decides every change.
+   */
+  editable: boolean;
+};
+
+/** What the work board asks for. Priority is filtered in the lobby. */
+export type HostBoardQuery = {
+  /** One project, or null for every project the person can see. */
+  projectId: string | null;
+  /** Only work assigned to the person. */
+  mine: boolean;
+  /** Also done and cancelled work (otherwise only open work). */
+  closed: boolean;
+};
+
+/** A change the board makes to one work item: a new state (a move between columns) or priority. */
+export type HostWorkItemPatch = { stateId?: string; priority?: HostPriority };
+
+/**
+ * What the host's own work item view gets: the item the person opened on the board. Call
+ * `onChanged` after an edit (the board refreshes) and `onClose` when the view closes itself.
+ */
+export type HostWorkItemDetailProps = { item: HostBoardItem; onChanged: () => void; onClose: () => void };
+
 export type HostDepartmentWork = {
   /** `Warehouse` or `Logistics / Warehouse`; null when the person has no department. */
   department: string | null;
   items: readonly HostWorkItem[];
 };
 
+/** Which of the person's inbox items the Inbox panel lists. */
+export type HostInboxFilter = "all" | "unread" | "mentions" | "assigned";
+
+/** One item in the person's host inbox: who did what, on which work item, and when. */
+export type HostInboxItem = {
+  id: string;
+  /** Who caused it; null for a system item (a deadline reminder). */
+  actor: { name: string; /** An `https:` URL or host path, or null for initials. */ avatar: string | null } | null;
+  /** What happened, plain text, no markup ("commented: looks good"). */
+  text: string;
+  /** The work item or thread it is about: `WH-12 Replace the valve`, or null. */
+  subject: string | null;
+  projectName: string | null;
+  /** When it happened (ISO time). */
+  at: string;
+  read: boolean;
+  /** The person was mentioned in it. */
+  mention: boolean;
+  /** Snoozed until (ISO time), or null. */
+  snoozedUntil: string | null;
+  /** The host's own page for it, opened in a new tab. */
+  href: string;
+};
+
+/** What the inbox badge counts. */
+export type HostInboxCount = { unread: number; mentions: number };
+
 /** Pages of the host the lobby links to ("See all"). */
 export type HostLobbyLinks = Partial<
-  Record<"announcements" | "stickies" | "quickLinks" | "wiki" | "myWork" | "department", string>
+  Record<"announcements" | "stickies" | "quickLinks" | "wiki" | "myWork" | "department" | "board" | "inbox", string>
 >;
 
 export type HostLobbyTools = {
@@ -113,6 +180,8 @@ export type HostLobbyTools = {
    * it when this changes, so one person's boards never show for another.
    */
   account: string;
+  /** The host's name for links back to it ("Open in Space"). Without it they read "Open in a new tab". */
+  hostName?: string;
   /** Open work assigned to the person; the lobby sorts it by due date. */
   myWork?: () => Promise<readonly HostWorkItem[]>;
   /** Latest announcements, newest first. Reading them must not mark anything read. */
@@ -120,6 +189,21 @@ export type HostLobbyTools = {
   /** The person's stickies, newest first. Editing them happens in the host's own widget. */
   stickies?: () => Promise<readonly HostSticky[]>;
   quickLinks?: () => Promise<readonly HostQuickLink[]>;
+  /**
+   * The person's inbox, unread first then newest first, for the Inbox panel (and the mailbox in
+   * the rooms). Reading it must not mark anything read. Without it the lobby has no Inbox panel.
+   */
+  inbox?: (filter: HostInboxFilter) => Promise<readonly HostInboxItem[]>;
+  /** How many items are unread, for the badge on the mailbox and the Apps menu. Cheap to call; polled. */
+  inboxCount?: () => Promise<HostInboxCount>;
+  /** Marks items read or unread through the host's API. Throws with a readable message on refusal. */
+  markInboxRead?: (ids: readonly string[], read: boolean) => Promise<void>;
+  /** Marks everything in the inbox read (all of it, not only the loaded page). */
+  markAllInboxRead?: () => Promise<void>;
+  /** Archives one item (it leaves the inbox). */
+  archiveInboxItem?: (id: string) => Promise<void>;
+  /** Snoozes one item until `until` (ISO time); it comes back then. */
+  snoozeInboxItem?: (id: string, until: string) => Promise<void>;
   /** Open work in the person's department (or division when they have no department). */
   departmentWork?: () => Promise<HostDepartmentWork>;
   /** Projects the person may create work items in. */
@@ -135,6 +219,26 @@ export type HostLobbyTools = {
    * panel while it has focus, so typing in the form never moves the character.
    */
   CreateWorkItem?: ComponentType<HostCreateWorkItemProps>;
+  /**
+   * The work board: the person's work items (or a project's) for its columns. Without it the
+   * lobby has no Work board panel.
+   */
+  boardItems?: (query: HostBoardQuery) => Promise<readonly HostBoardItem[]>;
+  /** A project's states in the host's order, for the board's columns and moves between them. */
+  workStates?: (projectId: string) => Promise<readonly HostWorkState[]>;
+  /**
+   * Changes one work item through the host's API and answers with it as the host now has it (a
+   * move the host holds back, for an approval, answers with the old state). Throws with a
+   * readable message on refusal. Without it the board is read-only.
+   */
+  updateWorkItem?: (item: HostBoardItem, patch: HostWorkItemPatch) => Promise<HostBoardItem>;
+  /**
+   * The host's own full work item view (title, description, state, priority, assignees, labels,
+   * dates, comments, attachments, activity, all editable where the host allows), mounted in the
+   * Work board panel when the person opens an item. Without it the lobby shows its simple view
+   * with a state and priority picker on `workStates` and `updateWorkItem`.
+   */
+  WorkItemDetail?: ComponentType<HostWorkItemDetailProps>;
   /** Wiki search; an empty query answers with recently opened pages. */
   searchWiki?: (query: string) => Promise<readonly HostWikiPage[]>;
   /** Every wiki folder the person may open, for browsing the library. */
@@ -147,6 +251,99 @@ export type HostLobbyTools = {
    */
   WikiReader?: ComponentType<HostWikiReaderProps>;
   links?: HostLobbyLinks;
+  /**
+   * The internal places the lobby's Screen (the desk computers' mini browser) may open as tabs:
+   * the host's own pages and the company's internal apps this person may use. Nothing else can
+   * load in a Screen tab; the address field only accepts what `resolveTab` accepts.
+   */
+  screenApps?: () => Promise<readonly HostScreenApp[]>;
+  /**
+   * What the person typed in the Screen's address field (`/acme/wiki`, an app's URL, an app's
+   * name), as one of the host's internal places, or null when it is not one. The host owns the
+   * allowlist; the lobby never frames an address the host did not hand it.
+   */
+  resolveTab?: (input: string) => Promise<HostScreenApp | null>;
+  /**
+   * The company's file share (NAS), read in the person's browser through an internal app they may
+   * use. Absent when they may not: the lobby then has no NAS panel.
+   */
+  nas?: HostNas;
+  /** The host's own NAS browser, shown instead of the lobby's when given. */
+  NasBrowser?: ComponentType;
+};
+
+/**
+ * A Screen destination. `frame` says whether it may load inside the lobby: `try` loads it in a
+ * sandboxed frame and falls back to an "Open in a new tab" card when it does not load; `never` (a
+ * page that refuses framing, such as every host page sent with `X-Frame-Options: DENY`) shows the
+ * card at once.
+ */
+export type HostScreenApp = {
+  id: string;
+  title: string;
+  /** A host route (`/acme/wiki`) or an internal app's absolute `https:` URL. */
+  url: string;
+  /** `space`: the host's own pages; `app`: an internal app. Groups the start page. */
+  group: "space" | "app";
+  frame: "try" | "never";
+  description?: string | null;
+  /** A logo: an `https:` URL or a host path. */
+  icon?: string | null;
+};
+
+/** One file or folder on the NAS. `path` is relative to the share and is what the host reads by. */
+export type HostNasEntry = {
+  name: string;
+  path: string;
+  dir: boolean;
+  /** Bytes; null for folders. */
+  size: number | null;
+  /** ISO time, or null when the share does not say. */
+  modifiedAt: string | null;
+};
+
+export type HostNasFolder = { path: string; entries: readonly HostNasEntry[] };
+
+/** Why the NAS could not answer: the panel words each one and offers what helps. */
+export type HostNasErrorCode = "signin" | "denied" | "unreachable" | "failed";
+
+/** What `HostNas` functions throw. `signin`: the person must sign in to the app first (`signInUrl`). */
+export class HostNasError extends Error {
+  readonly code: HostNasErrorCode;
+  constructor(code: HostNasErrorCode, message: string, options?: { cause?: unknown }) {
+    super(message, options);
+    this.name = "HostNasError";
+    this.code = code;
+  }
+}
+
+const NAS_ERROR_CODES: readonly HostNasErrorCode[] = ["signin", "denied", "unreachable", "failed"];
+
+/**
+ * The code of a NAS error, read from its `code` field so any error the host throws works (a
+ * `HostNasError`, or its own `Error` with `code` set), even from another copy of this package.
+ */
+export function nasErrorCode(error: unknown): HostNasErrorCode {
+  const code = typeof error === "object" && error !== null ? (error as { code?: unknown }).code : undefined;
+  return NAS_ERROR_CODES.includes(code as HostNasErrorCode) ? (code as HostNasErrorCode) : "failed";
+}
+
+export type HostNas = {
+  /** The app that serves it, for the panel's words ("Open in SAP Export"). */
+  name: string;
+  /** One folder, folders first. `null` asks for the share's start folder. */
+  list: (path: string | null) => Promise<HostNasFolder>;
+  /** A link that downloads the file (the lobby opens it in a new tab). */
+  downloadUrl: (entry: HostNasEntry) => string;
+  /**
+   * The file's bytes, for a preview. The lobby only asks for small images, PDFs and text files and
+   * sets the type itself from the extension. Without it there is no preview, only the download.
+   */
+  read?: (entry: HostNasEntry) => Promise<Blob>;
+  /** The share in the app itself, for when the lobby cannot read it. */
+  appUrl?: string;
+  /** Where the person signs in to the app (a new tab), after a `signin` error. */
+  signInUrl?: string;
 };
 
 const HostLobbyToolsContext = createContext<HostLobbyTools | null>(null);
@@ -157,14 +354,21 @@ export const useHostLobbyTools = () => useContext(HostLobbyToolsContext);
 
 /** Which work panels the host can serve. */
 export function lobbyToolSections(tools: HostLobbyTools | null) {
-  return {
+  const sections = {
+    board: !!tools?.boardItems,
     create: !!(tools?.CreateWorkItem || (tools?.createWorkItem && tools.projects)),
     wiki: !!(tools?.searchWiki || tools?.wikiFolders),
     links: !!tools?.quickLinks,
     department: !!tools?.departmentWork,
+    nas: !!(tools?.nas || tools?.NasBrowser),
+    inbox: !!tools?.inbox,
   };
+  // The Screen holds the others as tabs, so it shows whenever there is anything to open in it.
+  // The calendar needs nothing from the host (it shows holidays without it), so it is always there
+  // and does not count as a host tool.
+  return { screen: !!tools?.screenApps || Object.values(sections).some(Boolean), ...sections, calendar: true };
 }
 
 /** Whether the host offers any work panel. */
 export const hasLobbyTools = (tools: HostLobbyTools | null): boolean =>
-  Object.values(lobbyToolSections(tools)).some(Boolean);
+  Object.entries(lobbyToolSections(tools)).some(([id, shown]) => id !== "calendar" && shown);

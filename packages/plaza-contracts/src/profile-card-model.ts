@@ -179,6 +179,14 @@ function section(
         stats: [
           { label: "Flange class", value: String(data.flange_class) },
           { label: "Season XP", value: data.season_xp.toLocaleString("en-US") },
+          ...(data.level === undefined
+            ? []
+            : [
+                {
+                  label: `Level · ${(data.level_xp ?? 0).toLocaleString("en-US")} level XP`,
+                  value: String(data.level),
+                },
+              ]),
         ],
       };
     case "heatmap": {

@@ -1,5 +1,5 @@
 import { doorSide, type LobbyRoomDef, type LobbyRoomId, type Seat } from "@plaza/contracts";
-import { bigPlant, partPoster, plant, SHADOW, wallClock, type Paint, type Palette } from "./room-art-kit";
+import { bigPlant, partPoster, plant, SHADOW, type Paint, type Palette } from "./room-art-kit";
 import {
   OUTDOOR,
   paintObject,
@@ -42,6 +42,19 @@ const wallTaken = (room: LobbyRoomDef, wallBottom: number): [number, number][] =
   ...(WALL_FEATURES[room.id] ?? []),
   ...room.objects.filter((object) => object.y < wallBottom).map((o): [number, number] => [o.x - 16, o.x + o.w + 16]),
 ];
+/** The room's windows in the top wall (none outdoors, in the library or the hallway). Blinds and light shafts use them too. */
+export function windowsOf(room: LobbyRoomDef): { x: number; y: number; w: number; h: number }[] {
+  if (NO_WINDOWS.has(room.id) || OUTDOOR.has(room.id)) return [];
+  const taken = wallTaken(room, room.walk.minY - 26);
+  const out: { x: number; y: number; w: number; h: number }[] = [];
+  for (let x = 80; x < room.size.width - 80; x += 200)
+    if (!taken.some(([from, to]) => x + 72 > from && x < to)) out.push({ x, y: 12, w: 72, h: 34 });
+  // The blinds' own window, which the wall keeps clear for them.
+  for (const object of room.objects)
+    if (object.bind === "blinds") out.push({ x: object.x, y: object.y, w: object.w, h: object.h });
+  return out;
+}
+
 const BOOKS = ["#c0392b", "#2e86c1", "#27ae60", "#f1c40f", "#8e44ad", "#e67e22", "#16a085"];
 
 function seatFurniture(p: Paint, seat: Seat, room: LobbyRoomId, index: number) {
@@ -117,7 +130,6 @@ const decor: Record<LobbyRoomId, (p: Paint, room: LobbyRoomDef, palette: Palette
       [1470, "pipe"],
     ] as const)
       partPoster(p, kind, x, 18);
-    wallClock(p, 1540, 50);
     plant(p, 60, 150);
     plant(p, 1850, 150);
     plant(p, 60, 540);
@@ -253,14 +265,12 @@ export function paintRoom(room: LobbyRoomDef): HTMLCanvasElement {
   p(0, 0, width, wallBottom, palette.wall);
   p(0, wallBottom - 8, width, 8, palette.wallTrim);
   p(0, wallBottom, width, 6, SHADOW);
-  const taken = wallTaken(room, wallBottom);
-  if (!NO_WINDOWS.has(room.id))
-    for (let x = 80; x < width - 80; x += 200) {
-      if (taken.some(([from, to]) => x + 72 > from && x < to)) continue;
-      p(x, 12, 72, 34, palette.wallTrim);
-      p(x + 4, 16, 64, 26, palette.window);
-      p(x + 34, 16, 4, 26, palette.wallTrim);
-    }
+  for (const { x, w } of windowsOf(room)) {
+    if (room.objects.some((object) => object.bind === "blinds" && object.x === x)) continue;
+    p(x, 12, w, 34, palette.wallTrim);
+    p(x + 4, 16, w - 8, 26, palette.window);
+    p(x + 34, 16, 4, 26, palette.wallTrim);
+  }
   // Side walls.
   p(0, wallBottom, 12, height, palette.wallTrim);
   p(width - 12, wallBottom, 12, height, palette.wallTrim);

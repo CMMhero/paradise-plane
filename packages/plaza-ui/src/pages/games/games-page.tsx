@@ -62,7 +62,10 @@ function GameTile({ card }: { card: GameCard }) {
           <p className="text-13 text-secondary">{about.blurb}</p>
         </div>
       </div>
-      <p className="text-13 font-medium">{statusLine(card)}</p>
+      <p className="text-13 font-medium">
+        {statusLine(card)}
+        {card.xp ? <span className="text-accent-primary tabular-nums"> · +{card.xp} level XP</span> : null}
+      </p>
       <div className="mt-auto flex items-center justify-between gap-3">
         <span className="flex items-center gap-1.5 text-13 text-secondary">
           <Flame className="size-4 text-accent-primary" aria-hidden />
