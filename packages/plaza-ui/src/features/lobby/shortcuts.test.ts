@@ -7,11 +7,14 @@ const press = (key: string, extra: Partial<Parameters<typeof meaningOf>[0]> = {}
 
 describe("lobby shortcuts", () => {
   test("no key is bound twice, and none takes a walking or emote key", () => {
-    const taken = SHORTCUTS.map((entry) => `${entry.shift && entry.key !== "?" ? "shift+" : ""}${entry.key}`);
+    const taken = SHORTCUTS.flatMap((entry) =>
+      [entry.key, ...(entry.also ?? [])].map((key) => `${entry.shift && !entry.anyShift ? "shift+" : ""}${key}`),
+    );
     expect(new Set(taken).size).toBe(taken.length);
     for (const entry of SHORTCUTS) {
       if (!entry.shift) expect(WALK_KEYS[entry.key], entry.id).toBeUndefined();
-      expect((EMOTE_KEYS as readonly string[]).includes(entry.key), entry.id).toBe(false);
+      for (const key of [entry.key, ...(entry.also ?? [])])
+        expect((EMOTE_KEYS as readonly string[]).includes(key), entry.id).toBe(false);
     }
     expect(new Set(SHORTCUTS.map((entry) => entry.id)).size).toBe(SHORTCUTS.length);
   });
@@ -26,6 +29,20 @@ describe("lobby shortcuts", () => {
     expect(press("Escape")).toEqual({ kind: "shortcut", id: "close" });
     expect(press("3")).toEqual({ kind: "emote", slot: 2 });
     expect(press("q")).toBeNull();
+  });
+
+  test("zoom keys: + (with or without Shift, or =), − and 0, all in the cheat sheet", () => {
+    expect(press("+", { shiftKey: true })).toEqual({ kind: "shortcut", id: "zoomIn" });
+    expect(press("+")).toEqual({ kind: "shortcut", id: "zoomIn" });
+    expect(press("=")).toEqual({ kind: "shortcut", id: "zoomIn" });
+    expect(press("-")).toEqual({ kind: "shortcut", id: "zoomOut" });
+    expect(press("0")).toEqual({ kind: "shortcut", id: "zoomReset" });
+    expect(press("+", { ctrlKey: true })).toBeNull();
+    expect(press("0", { metaKey: true })).toBeNull();
+    const sheet = SHORTCUTS.map((entry) => entry.id);
+    expect(sheet).toEqual(expect.arrayContaining(["zoomIn", "zoomOut", "zoomReset"]));
+    for (const id of ["zoomIn", "zoomOut", "zoomReset"])
+      expect(SHORTCUTS.find((entry) => entry.id === id)?.action).toMatch(/zoom/i);
   });
 
   test("ignored while typing, and with Ctrl, Alt or Meta held", () => {

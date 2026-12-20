@@ -11,8 +11,10 @@ import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/utils";
 import { mmss } from "../common/time";
 import { useNow } from "../common/use-now";
+import type { ZoomStore } from "./camera";
 import { useLobbyMessaging } from "./lobby-messaging";
 import type { LinkQuality } from "./lobby-session";
+import { ZoomControls } from "./zoom-controls";
 
 const INTERACTION_LABEL: Record<LobbyInteraction, string> = { wave: "Wave", "high-five": "High-five", pat: "Pat" };
 
@@ -51,8 +53,12 @@ export type HudProps = {
   hints: boolean;
   /** Space kept free at the bottom for the action bar (a CSS length). */
   bottom: string;
-  /** The joystick sits bottom left: keep the buttons clear of it. */
-  clearJoystick: boolean;
+  /** Where the buttons over the bottom of the room start, so they stay clear of the joystick (a CSS length). */
+  clearLeft: string;
+  /** The room's zoom, for the − / reset / + buttons under the room chip. */
+  zoom: ZoomStore;
+  /** Lay the zoom buttons out in a row (short stages) or a column. */
+  zoomDirection: "column" | "row";
   /** A line about what just happened, such as someone high-fiving you. */
   toast: string | null;
   /** Shown when you sit at a desk with no timer of your own running. */
@@ -78,9 +84,12 @@ export function LobbyHud(props: HudProps) {
   return (
     <>
       <div className="pointer-events-none absolute inset-x-3 top-3 flex flex-wrap items-start justify-between gap-2">
-        <span className={chip}>
-          {room.emoji} {room.name} · {props.count}/{room.capacity}
-        </span>
+        <div className="flex flex-col items-start gap-2">
+          <span className={chip}>
+            {room.emoji} {room.name} · {props.count}/{room.capacity}
+          </span>
+          <ZoomControls zoom={props.zoom} hints={props.hints} direction={props.zoomDirection} />
+        </div>
         <div className="flex items-center gap-2">
           {props.link !== "good" && (
             <span role="status" className={cn(chip, "flex items-center gap-1.5 text-danger-primary")}>
@@ -103,7 +112,7 @@ export function LobbyHud(props: HudProps) {
 
       <div
         className="pointer-events-none absolute right-3 z-10 flex flex-col items-center gap-2"
-        style={{ bottom: props.bottom, left: props.clearJoystick ? "8rem" : "0.75rem" }}
+        style={{ bottom: props.bottom, left: props.clearLeft }}
       >
         {props.toast && (
           <p role="status" className={chip}>

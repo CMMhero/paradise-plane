@@ -16,6 +16,7 @@ import { useTranslation } from "@plane/i18n";
 import { ChevronRightIcon } from "@plane/propel/icons";
 import { cn } from "@plane/utils";
 // components
+import { NavFavoriteToggle } from "@/components/navigation/nav-favorite-toggle";
 import { PlazaNavIcon } from "@/components/plaza/plaza-nav-icon";
 import { plazaLabel } from "@/components/plaza/plaza-label";
 import { SidebarNavItem } from "@/components/sidebar/sidebar-navigation";
@@ -23,6 +24,7 @@ import { SidebarNavItem } from "@/components/sidebar/sidebar-navigation";
 import { useAppTheme } from "@/hooks/store/use-app-theme";
 import { usePlazaAvailability } from "@/hooks/use-plaza";
 import useLocalStorage from "@/hooks/use-local-storage";
+import { plazaNavKey } from "@/lib/nav-config";
 
 /** Halaman Plaza aktif bila path-nya sama, atau path anak darinya ("/" hanya tepat sama). */
 export const isPlazaItemActive = (pathname: string, base: string, itemPath: string) => {
@@ -100,14 +102,17 @@ export const SidebarPlazaMenu = observer(function SidebarPlazaMenu() {
         {isOpen && (
           <Disclosure.Panel as="div" className="flex flex-col gap-0.5" static>
             {areas.map((item) => (
-              <Link key={item.key} href={`${base}${item.path}`} onClick={handleLinkClick}>
-                <SidebarNavItem isActive={isPlazaItemActive(pathname, base, item.path)}>
-                  <div className="flex items-center gap-1.5 py-[1px]">
-                    <PlazaNavIcon name={item.icon} />
-                    <p className="text-13 leading-5 font-medium">{plazaLabel(t, item)}</p>
-                  </div>
-                </SidebarNavItem>
-              </Link>
+              <div key={item.key} className="group/nav-row flex items-center gap-0.5">
+                <Link href={`${base}${item.path}`} onClick={handleLinkClick} className="min-w-0 flex-1">
+                  <SidebarNavItem isActive={isPlazaItemActive(pathname, base, item.path)}>
+                    <div className="flex items-center gap-1.5 py-[1px]">
+                      <PlazaNavIcon name={item.icon} />
+                      <p className="text-13 leading-5 font-medium">{plazaLabel(t, item)}</p>
+                    </div>
+                  </SidebarNavItem>
+                </Link>
+                <NavFavoriteToggle itemKey={plazaNavKey(item.path)} label={plazaLabel(t, item)} variant="sidebar" />
+              </div>
             ))}
           </Disclosure.Panel>
         )}

@@ -75,6 +75,16 @@ class TestJatuhTempo:
         assert "ringkasan-sore" in _nama(jadwal_kantor.slot_jatuh_tempo(_utc(RABU, 10, 30))[1])
 
     @pytest.mark.django_db
+    def test_ringkasan_sore_jumat_menunggu_kantor_tutup_18(self):
+        jumat = RABU + timedelta(days=2)
+        # 10:30 UTC = 17:30 WIB: Jumat kantor masih buka.
+        assert "ringkasan-sore" not in _nama(jadwal_kantor.slot_jatuh_tempo(_utc(jumat, 10, 30))[1])
+        assert "task-terbuat-hari-ini" not in _nama(jadwal_kantor.slot_jatuh_tempo(_utc(jumat, 10, 55))[1])
+        # 11:00 UTC = 18:00 WIB.
+        sore = _nama(jadwal_kantor.slot_jatuh_tempo(_utc(jumat, 11, 0))[1])
+        assert "ringkasan-sore" in sore and "task-terbuat-hari-ini" in sore
+
+    @pytest.mark.django_db
     def test_tanggal_kantor_bukan_tanggal_utc(self):
         # 17:30 UTC Selasa = 00:30 WIB Rabu.
         tanggal, slots = jadwal_kantor.slot_jatuh_tempo(_utc(RABU - timedelta(days=1), 17, 30))

@@ -19,6 +19,9 @@ export type ShortcutId =
   | "fullscreen"
   | "hallway"
   | "help"
+  | "zoomIn"
+  | "zoomOut"
+  | "zoomReset"
   | "close";
 
 export type Shortcut = {
@@ -26,6 +29,10 @@ export type Shortcut = {
   /** `KeyboardEvent.key`, lower case for letters. */
   key: string;
   shift: boolean;
+  /** Matched by the character alone, whatever Shift does on the layout (`?`, `+`). */
+  anyShift?: boolean;
+  /** Other `KeyboardEvent.key` values for the same shortcut, such as `=` (the unshifted `+` key). */
+  also?: readonly string[];
   /** How the key is shown: on badges, in tooltips and in the cheat sheet. */
   label: string;
   /** What it does, for the cheat sheet. */
@@ -43,7 +50,10 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { id: "emotes", key: "x", shift: false, label: "X", action: "Emotes" },
   { id: "fullscreen", key: "f", shift: false, label: "F", action: "Full screen" },
   { id: "hallway", key: "h", shift: false, label: "H", action: "Back to the Hallway" },
-  { id: "help", key: "?", shift: true, label: "?", action: "Show these shortcuts" },
+  { id: "help", key: "?", shift: true, anyShift: true, label: "?", action: "Show these shortcuts" },
+  { id: "zoomIn", key: "+", shift: false, anyShift: true, also: ["="], label: "+", action: "Zoom in" },
+  { id: "zoomOut", key: "-", shift: false, anyShift: true, also: ["_"], label: "−", action: "Zoom out" },
+  { id: "zoomReset", key: "0", shift: false, label: "0", action: "Reset the zoom" },
   { id: "close", key: "escape", shift: false, label: "Esc", action: "Close the open panel" },
 ];
 
@@ -89,8 +99,11 @@ export type KeyMeaning =
 export function meaningOf(event: KeyLike): KeyMeaning {
   if (event.ctrlKey || event.altKey || event.metaKey || isTyping(event.target)) return null;
   const key = event.key.length === 1 ? event.key.toLowerCase() : event.key.toLowerCase();
-  // "?" is Shift+/ on most layouts; it is matched by the character alone.
-  const hit = SHORTCUTS.find((entry) => entry.key === key && (entry.key === "?" || entry.shift === event.shiftKey));
+  // "?" is Shift+/ and "+" is Shift+= on most layouts: those match by the character alone.
+  const hit = SHORTCUTS.find(
+    (entry) =>
+      (entry.key === key || entry.also?.includes(key) === true) && (entry.anyShift || entry.shift === event.shiftKey),
+  );
   if (hit) return { kind: "shortcut", id: hit.id };
   if (WALK_KEYS[key]) return { kind: "walk", key };
   const slot = (EMOTE_KEYS as readonly string[]).indexOf(event.key);

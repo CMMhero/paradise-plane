@@ -8,12 +8,11 @@
 import { observer } from "mobx-react";
 import { useParams } from "next/navigation";
 import { cn } from "@plane/utils";
-import { TombolSegarkan } from "@/components/data-live/tombol-segarkan";
 import { PlazaLobbyNavButton } from "@/components/plaza/lobby-nav-button";
 import { PlazaRadioNavButton } from "@/components/plaza/radio-nav-button";
 import { TopNavPowerK } from "@/components/navigation";
+import { TopNavMoreMenu } from "@/components/navigation/more-menu";
 import { NotificationsPopover } from "@/components/workspace-notifications/popover/root";
-import { HelpMenuRoot } from "@/components/workspace/sidebar/help-section/root";
 import { UserMenuRoot } from "@/components/workspace/sidebar/user-menu-root";
 import { WorkspaceMenuRoot } from "@/components/workspace/sidebar/workspace-menu-root";
 import { useAppRailPreferences } from "@/hooks/use-navigation-preferences";
@@ -53,9 +52,13 @@ export const TopNavigationRoot = observer(function TopNavigationRoot() {
         <PlazaRadioNavButton />
         {/* Lobby Plaza: tetap tersambung selama orangnya online, lencana chat belum dibaca. */}
         <PlazaLobbyNavButton />
-        {/* Menyegarkan isi layar tanpa F5: posisi gulir dan panel yang terbuka tetap. */}
-        <TombolSegarkan />
-        <HelpMenuRoot />
+        {/* Paradise (2.30): Segarkan dan menu Bantuan pindah ke menu More (titik tiga),
+            bersama menu favorit. "Dokumentasi" dibuang dari sana: isinya cuma tautan
+            ke Wiki, yang sudah ada di sidebar dengan perilaku sama. Radio dan Lobby
+            tetap di bilah: keduanya widget Plaza yang membawa tombol, popover, dan
+            status hidupnya sendiri (musik, lencana belum dibaca) tanpa hook yang
+            bisa dibaca dari luar, dan @plaza/ui tidak boleh disunting di sini. */}
+        <TopNavMoreMenu />
         {/* Link "Star us on GitHub" dibuang: ini instrumen promosi upstream, tidak
             ada gunanya di alat internal kantor. Header hak cipta di berkas sumber,
             LICENSE, dan NOTICE.md TETAP, yang dibuang merek produk, bukan

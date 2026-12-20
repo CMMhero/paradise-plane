@@ -14,9 +14,11 @@ sebelum tanda tangan diperiksa.
 # Python imports
 import math
 from datetime import datetime, timezone as dt_timezone
+from urllib.parse import urljoin
 from uuid import UUID
 
 # Django imports
+from django.conf import settings
 from django.db import connection, transaction
 from django.db.models import Exists, OuterRef, Sum
 from django.utils.dateparse import parse_datetime
@@ -52,6 +54,7 @@ from plane.db.models import (
     TINGKAT_SEKRETARIS,
     TINGKAT_SUPERVISOR,
     User,
+    Workspace,
     WorkspaceMember,
 )
 from plane.db.models.project import ROLE
@@ -443,6 +446,34 @@ class PlazaWorklogEndpoint(PlazaView):
             },
             status=status.HTTP_201_CREATED if dibuat else status.HTTP_200_OK,
         )
+
+
+def logo_workspace_absolut(workspace) -> str | None:
+    """Logo workspace sebagai URL absolut https yang bisa dibuka browser mana pun.
+
+    `logo_url` bisa berupa path relatif aset (`/api/assets/v2/static/<id>/`, publik dan
+    mengalihkan ke tautan bertanda tangan) atau URL penuh. Path relatif disambung ke
+    `WEB_URL`, asal publik Space, sama seperti foto profil.
+    """
+    url = workspace.logo_url
+    if not url:
+        return None
+    if url.startswith("/"):
+        url = urljoin(f"{(settings.WEB_URL or '').rstrip('/')}/", url)
+    return url if url.startswith("https://") else None
+
+
+class PlazaWorkspaceEndpoint(PlazaView):
+    """Nama dan logo kantor, untuk layar Display yang tidak punya sesi Space.
+
+    Kantornya satu workspace; bila ada lebih, yang tertua. Tanpa workspace: 404.
+    """
+
+    def get(self, request):
+        workspace = Workspace.objects.order_by("created_at").first()
+        if workspace is None:
+            raise NotFound()
+        return Response({"name": workspace.name, "logo_url": logo_workspace_absolut(workspace)})
 
 
 class PlazaHolidaysEndpoint(PlazaView):

@@ -20,6 +20,9 @@ export function AvatarSwatch({
   const clip = useId();
   const showPhoto = avatar.face === "photo" && photo !== null;
   const ear = "rgba(0,0,0,0.18)";
+  const drawn = avatar.face === "drawn";
+  const head = avatar.skin ?? avatar.color;
+  const eye = "#1b1612";
   return (
     <svg
       width={size}
@@ -33,41 +36,54 @@ export function AvatarSwatch({
           <path
             key={side}
             d={`M${side * r * 0.95} ${-r * 0.2} L${side * r * 0.75} ${-r * 1.35} L${side * r * 0.2} ${-r * 0.85} Z`}
-            fill={avatar.color}
+            fill={head}
             stroke={ear}
           />
         ))}
       {avatar.shape === "bear" &&
         [-1, 1].map((side) => (
-          <circle key={side} cx={side * r * 0.72} cy={-r * 0.78} r={r * 0.38} fill={avatar.color} stroke={ear} />
+          <circle key={side} cx={side * r * 0.72} cy={-r * 0.78} r={r * 0.38} fill={head} stroke={ear} />
         ))}
       {avatar.shape === "bunny" &&
         [-1, 1].map((side) => (
-          <ellipse
-            key={side}
-            cx={side * r * 0.42}
-            cy={-r * 1.2}
-            rx={r * 0.24}
-            ry={r * 0.55}
-            fill={avatar.color}
-            stroke={ear}
-          />
+          <ellipse key={side} cx={side * r * 0.42} cy={-r * 1.2} rx={r * 0.24} ry={r * 0.55} fill={head} stroke={ear} />
         ))}
       {avatar.shape === "blob" ? (
-        <rect x={-r} y={-r} width={r * 2} height={r * 2} rx={r * 0.6} fill={avatar.color} />
+        <rect x={-r} y={-r} width={r * 2} height={r * 2} rx={r * 0.6} fill={head} />
       ) : (
-        <circle r={r} fill={avatar.color} />
+        <circle r={r} fill={head} />
       )}
-      <text
-        textAnchor="middle"
-        dominantBaseline="central"
-        y={1}
-        fill="#fff"
-        fontWeight={700}
-        fontSize={avatar.face === "initials" || avatar.face === "photo" ? r * 0.95 : r * 1.15}
-      >
-        {avatar.face === "initials" || avatar.face === "photo" ? initials : avatar.face}
-      </text>
+      {drawn && (
+        <>
+          <circle cx={-r * 0.35} cy={-r * 0.1} r={r * 0.1} fill={eye} />
+          <circle cx={r * 0.35} cy={-r * 0.1} r={r * 0.1} fill={eye} />
+          <path
+            d={`M${-r * 0.3} ${r * 0.3} Q0 ${r * 0.62} ${r * 0.3} ${r * 0.3}`}
+            fill="none"
+            stroke={eye}
+            strokeWidth={r * 0.1}
+            strokeLinecap="round"
+          />
+          {avatar.hair !== "none" && (
+            <path
+              d={`M${-r} ${-r * 0.1} A${r} ${r} 0 0 1 ${r} ${-r * 0.1} Q0 ${-r * 0.55} ${-r} ${-r * 0.1} Z`}
+              fill={avatar.hair_color}
+            />
+          )}
+        </>
+      )}
+      {!drawn && (
+        <text
+          textAnchor="middle"
+          dominantBaseline="central"
+          y={1}
+          fill="#fff"
+          fontWeight={700}
+          fontSize={avatar.face === "initials" || avatar.face === "photo" ? r * 0.95 : r * 1.15}
+        >
+          {avatar.face === "initials" || avatar.face === "photo" ? initials : avatar.face}
+        </text>
+      )}
       {showPhoto && (
         <>
           <clipPath id={clip}>

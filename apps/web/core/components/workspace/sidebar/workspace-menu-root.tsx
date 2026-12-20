@@ -81,7 +81,8 @@ export const WorkspaceMenuRoot = observer(function WorkspaceMenuRoot(props: Work
         "w-full justify-center text-center": variant === "sidebar",
         // max-md:w-full: `w-fit` tidak menyusut di bawah lebar isinya, jadi di HP nama ruang kerja
         // menimpa ikon cari di sebelahnya alih-alih terpotong. Desktop tetap `w-fit`.
-        "flex-grow justify-stretch truncate text-left max-md:w-full": variant === "top-navigation",
+        // Di HP hanya logo (44px), jadi wadahnya tidak lagi melebar: max-md:w-fit, bukan w-full.
+        "flex-grow justify-stretch truncate text-left max-md:w-fit max-md:flex-grow-0": variant === "top-navigation",
       })}
     >
       {({ open, close }: { open: boolean; close: () => void }) => {
@@ -116,24 +117,28 @@ export const WorkspaceMenuRoot = observer(function WorkspaceMenuRoot(props: Work
             {variant === "top-navigation" && (
               <Menu.Button
                 className={cn(
-                  "group/menu-button flex flex-grow items-center justify-between gap-1 truncate rounded-sm p-1 text-13 font-medium text-secondary hover:bg-layer-1 focus:outline-none sentuh:min-h-10",
+                  "group/menu-button flex flex-grow items-center justify-between gap-1 truncate rounded-sm p-1 text-13 font-medium text-secondary hover:bg-layer-1 focus:outline-none max-md:size-11 max-md:flex-grow-0 max-md:justify-center sentuh:min-h-10",
                   {
                     "bg-layer-1": open,
                   }
                 )}
-                // Tanpa aria-label: namanya diambil dari teks terlihat (logo + nama ruang kerja), sesuai WCAG 2.5.3;
-                // aria-haspopup="menu" dari Headless UI sudah memberi tahu bahwa ini membuka pemilih.
+                // aria-label = nama ruang kerja, persis teks yang terlihat di desktop (WCAG 2.5.3 tetap
+                // terpenuhi). Di HP namanya disembunyikan dan hanya logo yang tampil, jadi label ini yang
+                // memberi nama tombolnya. aria-haspopup="menu" dari Headless UI memberi tahu ini pemilih.
+                aria-label={activeWorkspace?.name ?? t("aria_labels.projects_sidebar.open_workspace_switcher")}
               >
-                <div className="flex flex-grow items-center gap-2 truncate">
+                <div className="flex flex-grow items-center gap-2 truncate max-md:flex-grow-0">
                   <WorkspaceLogo
                     logo={activeWorkspace?.logo_url}
                     name={activeWorkspace?.name}
                     classNames="border border-subtle rounded-md size-7"
                   />
-                  <h4 className="truncate text-14 font-medium text-primary">{activeWorkspace?.name ?? t("loading")}</h4>
+                  <h4 className="truncate text-14 font-medium text-primary max-md:hidden">
+                    {activeWorkspace?.name ?? t("loading")}
+                  </h4>
                 </div>
                 <ChevronDownIcon
-                  className={cn("size-4 flex-shrink-0 text-placeholder duration-300", {
+                  className={cn("size-4 flex-shrink-0 text-placeholder duration-300 max-md:hidden", {
                     "rotate-180": open,
                   })}
                 />

@@ -1,0 +1,38 @@
+{
+  "version": "2.30.0",
+  "date": "2026-12-20",
+  "entries": [
+    {
+      "type": "Added",
+      "text": "Build your Plaza character: skin tones, hair, a face with eyes, brows, nose and mouth, beards, pants, shoes, many more outfits, hats, glasses, pets and effects, and 24 colours. Everyone starts with a random look, and Randomise rolls a new one."
+    },
+    {
+      "type": "Added",
+      "text": "Zoom in the lobby with the mouse wheel, pinch, the + and - keys or the on-screen buttons."
+    },
+    {
+      "type": "Added",
+      "text": "Tap or click a person in the lobby to view their profile or send them a message."
+    },
+    {
+      "type": "Added",
+      "text": "A More menu (three dots) in the top bar. You can star any menu to keep it at the top, and choose which menus appear in the bottom bar on your phone."
+    },
+    {
+      "type": "Changed",
+      "text": "The top bar is simpler: secondary actions moved into More, and on phones the workspace button shows only the logo."
+    },
+    {
+      "type": "Changed",
+      "text": "On phones in full screen, the lobby joystick is bigger and sits above the bottom edge instead of at it."
+    },
+    {
+      "type": "Changed",
+      "text": "The Display countdown now follows closing time: 17:30 Monday to Thursday and 18:00 on Friday. The evening summary email follows it too."
+    },
+    {
+      "type": "Fixed",
+      "text": "Display tiles now have a proper card background, and the company logo tile shows the workspace logo."
+    }
+  ]
+}

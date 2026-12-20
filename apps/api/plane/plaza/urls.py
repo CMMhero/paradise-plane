@@ -11,6 +11,7 @@ from plane.plaza.views import (
     PlazaUserIssuesEndpoint,
     PlazaUsersEndpoint,
     PlazaWorklogEndpoint,
+    PlazaWorkspaceEndpoint,
 )
 
 urlpatterns = [
@@ -18,5 +19,6 @@ urlpatterns = [
     path("users/<uuid:sub>/issues/", PlazaUserIssuesEndpoint.as_view(), name="plaza-user-issues"),
     path("issues/<uuid:issue_id>/", PlazaIssueEndpoint.as_view(), name="plaza-issue"),
     path("issues/<uuid:issue_id>/worklogs/", PlazaWorklogEndpoint.as_view(), name="plaza-worklogs"),
+    path("workspace/", PlazaWorkspaceEndpoint.as_view(), name="plaza-workspace"),
     path("holidays/", PlazaHolidaysEndpoint.as_view(), name="plaza-holidays"),
 ]

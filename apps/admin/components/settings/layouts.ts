@@ -153,6 +153,7 @@ export const SETTINGS_LAYOUT: Record<TSettingsTabId, TSettingSection[]> = {
       rows: [
         { key: "DIGEST_MORNING_TIME" },
         { key: "DIGEST_EVENING_TIME" },
+        { key: "DIGEST_EVENING_TIME_FRIDAY" },
         { key: "DIRECTOR_DIGEST_TIME" },
         { key: "DIGEST_WEEKDAYS" },
       ],

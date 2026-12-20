@@ -15,6 +15,9 @@ export type Surface = z.infer<typeof Surface>;
 
 const isoDate = z.iso.date();
 const isoDateTime = z.iso.datetime({ offset: true });
+/** Stock label of the Countdown tile; boards saved with the old stock label are moved to it. */
+export const COUNTDOWN_LABEL = "Until closing time";
+const OLD_COUNTDOWN_LABEL = "Until 17:00 dispatch";
 const clockTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "use HH:MM");
 
 /** Tile size as `<columns>x<rows>`. */
@@ -297,12 +300,16 @@ export const WIDGETS = {
   },
   countdown: {
     name: "Countdown",
-    description: "Time left until a daily cut-off, such as the 17:00 dispatch.",
+    description: "Time left until closing time, which follows the office hours, or until a fixed time.",
     sizes: ["1x1", "2x1"],
     defaultSize: "1x1",
     options: z.object({
-      label: z.string().trim().min(1).max(40).default("Until 17:00 dispatch").describe("Label"),
-      until: clockTime.default("17:00").describe("Until (HH:MM)"),
+      label: z.string().trim().min(1).max(40).default(COUNTDOWN_LABEL).describe("Label"),
+      // "office" follows `officeClose`; a fixed HH:MM stays valid so stored boards keep parsing.
+      until: z
+        .union([z.literal("office"), clockTime])
+        .default("office")
+        .describe("Until (HH:MM, or office)"),
     }),
     source: { kind: "client" },
     surfaces: BOTH,
@@ -609,6 +616,22 @@ export function snapSize(widget: WidgetKey, w: number, h: number): { w: number; 
 }
 
 /**
+ * The old stock Countdown (17:00, "Until 17:00 dispatch", or either left at its default) follows
+ * the office hours now. A tile somebody edited, with its own time or label, is left alone.
+ */
+function migrateCountdown(tile: LayoutTile): LayoutTile {
+  const { label, until } = tile.options;
+  const stockLabel = label === undefined || label === OLD_COUNTDOWN_LABEL;
+  // Nothing stored for `until` parses to "office" by itself, so only a custom label needs care.
+  if (until === undefined && !stockLabel) return { ...tile, options: { ...tile.options, until: "17:00" } };
+  if (until === "17:00" && stockLabel)
+    return { ...tile, options: { ...tile.options, until: "office", label: COUNTDOWN_LABEL } };
+  if (until === undefined && label === OLD_COUNTDOWN_LABEL)
+    return { ...tile, options: { ...tile.options, label: COUNTDOWN_LABEL } };
+  return tile;
+}
+
+/**
  * Tiles from storage for `surface`, renamed through `LEGACY_WIDGETS`, minus any whose widget no
  * longer exists or can't go on that surface (and retired Notes on a display), and minus a second tile of the same host widget, at a
  * size the widget still allows (`snapSize`). A Home tile that had to grow is packed again so
@@ -627,7 +650,8 @@ export function migrateTiles(tiles: readonly { widget: string }[], surface: Surf
       if (hosts.has(parsed.data.widget)) return [];
       hosts.add(parsed.data.widget);
     }
-    return [{ ...parsed.data, ...snapSize(parsed.data.widget, parsed.data.w, parsed.data.h) }];
+    const data = parsed.data.widget === "countdown" ? migrateCountdown(parsed.data) : parsed.data;
+    return [{ ...data, ...snapSize(data.widget, data.w, data.h) }];
   });
   const clash = migrated.some((a, i) => migrated.slice(i + 1).some((b) => overlaps(a, b)));
   return surface === "home" && clash ? packDense(migrated, HOME_GRID.cols) : migrated;

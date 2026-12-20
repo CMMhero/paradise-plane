@@ -49,6 +49,7 @@ from plane.utils.exception_logger import log_exception
 from plane.utils.setelan_instance import (
     DEADLINE_REMINDER_TIME,
     DIGEST_EVENING_TIME,
+    DIGEST_EVENING_TIME_FRIDAY,
     DIGEST_MORNING_TIME,
     DIGEST_WEEKDAYS,
     DIRECTOR_DIGEST_TIME,
@@ -71,6 +72,8 @@ class Slot:
     kunci_hari: str | None = None
     # Sama, tapi kunci aturan registri baru (list_of_keys berisi hari ISO "1".."7").
     aturan_hari: str | None = None
+    # Jam lain khusus Jumat (kantor tutup 18:00). None = jam yang sama tiap hari.
+    kunci_jam_jumat: str | None = None
 
 
 SLOT = (
@@ -86,7 +89,11 @@ SLOT = (
         "ringkasan-pagi", DIGEST_MORNING_TIME, "plane.bgtasks.daily_digest_task.kirim_ringkasan_harian", DIGEST_WEEKDAYS
     ),
     Slot(
-        "ringkasan-sore", DIGEST_EVENING_TIME, "plane.bgtasks.daily_digest_task.kirim_ringkasan_sore", DIGEST_WEEKDAYS
+        "ringkasan-sore",
+        DIGEST_EVENING_TIME,
+        "plane.bgtasks.daily_digest_task.kirim_ringkasan_sore",
+        DIGEST_WEEKDAYS,
+        kunci_jam_jumat=DIGEST_EVENING_TIME_FRIDAY,
     ),
     Slot(
         "ringkasan-direktur",
@@ -105,6 +112,7 @@ SLOT = (
         DIGEST_EVENING_TIME,
         "plane.bgtasks.pengingat_tugas_task.kirim_task_terbuat_hari_ini",
         DIGEST_WEEKDAYS,
+        kunci_jam_jumat=DIGEST_EVENING_TIME_FRIDAY,
     ),
 )
 SLOT_PER_NAMA = {s.nama: s for s in SLOT}
@@ -124,7 +132,8 @@ def slot_jatuh_tempo(sekarang: datetime) -> tuple[date, list[Slot]]:
             continue
         if slot.aturan_hari and str(hari) not in aturan.get_list(slot.aturan_hari):
             continue
-        if jam >= setelan_jam(slot.kunci_jam):
+        kunci_jam = slot.kunci_jam_jumat if hari == 5 and slot.kunci_jam_jumat else slot.kunci_jam
+        if jam >= setelan_jam(kunci_jam):
             hasil.append(slot)
     return lokal.date(), hasil
 

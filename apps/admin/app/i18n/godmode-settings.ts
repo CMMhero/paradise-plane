@@ -423,6 +423,10 @@ export const settingsStrings = {
       name: "Evening summary time",
       help: "When people who chose the evening summary receive it. Use 5-minute steps, no later than 23:50.",
     },
+    DIGEST_EVENING_TIME_FRIDAY: {
+      name: "Friday evening summary time",
+      help: "The evening summary time on Fridays, when the office closes later. Use 5-minute steps, no later than 23:50.",
+    },
     DIRECTOR_DIGEST_TIME: {
       name: "Director summary time",
       help: "When directors receive their division summary. Directors cannot turn it off. Use 5-minute steps, no later than 23:50.",

@@ -3,6 +3,24 @@
     "label": "Main navigation",
     "more": "More"
   },
+  "nav_menu": {
+    "more_options": "More options",
+    "more_options_unread": "More options, unread items inside",
+    "favorites_title": "Favorite menus",
+    "favorites_empty": "Star a menu in the sidebar to keep it here.",
+    "add_favorite": "Add {name} to favorite menus",
+    "remove_favorite": "Remove {name} from favorite menus",
+    "all_menus": "All menus",
+    "edit_navigation": "Edit navigation",
+    "edit_description": "Pick up to {max} menus for the bottom bar. More always stays last. Saved on this device.",
+    "slots_used": "{used} of {max} slots used",
+    "show_in_bar": "Show {name} in the bottom bar",
+    "bar_full": "The bar is full. Turn another menu off first.",
+    "move_up": "Move {name} up",
+    "move_down": "Move {name} down",
+    "reset": "Reset to default",
+    "done": "Done"
+  },
   "views_ui": {
     "create_title": "Vytvořit pohled",
     "edit_title": "Upravit pohled",

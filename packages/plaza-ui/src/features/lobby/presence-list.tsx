@@ -1,8 +1,8 @@
 import { LOBBY_ROOMS, type LobbyOnline, type LobbyRoomId } from "@plaza/contracts";
 import { Button } from "../../components/ui/button";
 import { AvatarSwatch } from "./avatar-swatch";
-import { useLobbyMessaging } from "./lobby-messaging";
 import { ModerateMenu } from "./moderation";
+import { PersonActions } from "./person-actions";
 
 function statusOf(person: LobbyOnline): string {
   if (person.idle) return "Idle";
@@ -22,14 +22,14 @@ type Props = {
 
 /**
  * Who is online in every room, from the directory. Your room first, then the others, each with a
- * button to go there. Admins get a moderation menu on every row but their own.
+ * button to go there, and the same View profile and Message actions as tapping their character.
+ * Admins get a moderation menu on every row but their own.
  */
 export function PresenceList({ online, you, room, division, canModerate, onGo }: Props) {
   const rank = (person: LobbyOnline) =>
     (person.room === room ? 0 : 2) + (division && person.badge?.code === division ? 0 : 1);
   const people = [...online].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
   const here = online.filter((person) => person.room === room).length;
-  const { onMessagePerson } = useLobbyMessaging();
 
   return (
     <section aria-labelledby="presence-heading" className="flex flex-col gap-3">
@@ -70,17 +70,7 @@ export function PresenceList({ online, you, room, division, canModerate, onGo }:
                     Go
                   </Button>
                 )}
-                {onMessagePerson && person.sub !== you && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="h-11"
-                    aria-label={`Message ${person.name}`}
-                    onClick={() => onMessagePerson(person.sub)}
-                  >
-                    Message
-                  </Button>
-                )}
+                {person.sub !== you && <PersonActions sub={person.sub} name={person.name} variant="row" />}
                 {canModerate && person.sub !== you && <ModerateMenu person={person} />}
               </li>
             );

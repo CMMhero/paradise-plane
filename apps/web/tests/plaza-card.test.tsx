@@ -133,20 +133,18 @@ const render = (c: TPlazaCard) =>
 const badge = (n: number) => ({ code: `b${n}`, tier: 40, emoji: `E${n}`, name: `Badge ${n}` });
 
 describe("PlazaCardView", () => {
-  it("shows at most three badges, the streak, the class and the profile link", () => {
+  it("shows at most three badges, the streak, and the class", () => {
     const html = render(card({ pinned_badges: [1, 2, 3, 4].map(badge) }));
     expect(html).toContain("E1");
     expect(html).toContain("E3");
     expect(html).not.toContain("E4");
     expect(html).toContain("🔥 5");
     expect(html).toContain("plaza.card.flange_class");
-    expect(html).toContain(`href="/ws/plaza/profile/${SUB}"`);
     expect(html).not.toContain("plaza.card.public_page");
   });
 
   it("adds the public page link and drops a zero streak", () => {
     const html = render(card({ streak: 0, handle: "ana", public_url: "https://x.test/@ana" }));
-    expect(html).toContain('href="/ws/plaza/profile/ana"');
     expect(html).toContain('href="https://x.test/@ana"');
     expect(html).not.toContain("🔥 0");
   });

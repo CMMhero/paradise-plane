@@ -1,16 +1,27 @@
 import {
   DEFAULT_AVATAR,
   LOBBY_AURAS,
+  LOBBY_BEARDS,
+  LOBBY_BROWS,
+  LOBBY_CHEEKS,
   LOBBY_COLORS,
   LOBBY_EMOJI,
   LOBBY_EXTRAS,
+  LOBBY_EYES,
   LOBBY_GLASSES,
+  LOBBY_HAIR_COLORS,
+  LOBBY_HAIR_STYLES,
   LOBBY_HATS,
+  LOBBY_MOUTHS,
+  LOBBY_NOSES,
   LOBBY_OUTFITS,
+  LOBBY_PANTS,
   LOBBY_PETS,
+  LOBBY_SHOES,
+  LOBBY_SKINS,
   LobbyShape,
+  randomLook,
   type LobbyAvatar,
-  type LobbyColor,
   type LobbyFace,
 } from "@plaza/contracts";
 import { Dices, RotateCcw } from "lucide-react";
@@ -18,89 +29,20 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "../../components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../components/ui/tabs";
 import { cn } from "../../lib/utils";
-import { AvatarPreview } from "./avatar-preview";
+import { AvatarPreview, AvatarThumb, type ThumbZoom } from "./avatar-preview";
+import { COLOR_NAMES, HAIR_COLOR_NAMES, PARTS, SKIN_NAMES } from "./avatar-parts";
 import { lobbySession } from "./use-lobby-session";
 
-const COLOR_NAMES: Record<LobbyColor, string> = {
-  "#c81e2c": "Red",
-  "#2f7d5b": "Green",
-  "#3c64b1": "Blue",
-  "#8a5a2b": "Brown",
-  "#7a4fa3": "Purple",
-  "#b2477d": "Pink",
-  "#0f7686": "Teal",
-  "#b45309": "Amber",
-  "#4b5563": "Slate",
-  "#1d6f42": "Forest",
-};
-
-/** Every part and the words for its choices. The tabs, the randomiser and the labels all read this. */
-const PARTS = {
-  shape: {
-    circle: "Round",
-    blob: "Blob",
-    cat: "Cat ears",
-    bear: "Bear ears",
-    bunny: "Bunny ears",
-  },
-  outfit: {
-    tee: "T-shirt",
-    hoodie: "Hoodie",
-    shirt: "Shirt",
-    suit: "Suit",
-    dress: "Dress",
-    overalls: "Overalls",
-    jacket: "Jacket",
-  },
-  hat: {
-    none: "None",
-    cap: "Cap",
-    beanie: "Beanie",
-    hardhat: "Hard hat",
-    party: "Party hat",
-    crown: "Crown",
-    flower: "Flower",
-  },
-  glasses: { none: "None", round: "Round", shades: "Shades", visor: "Visor" },
-  extra: { none: "None", headphones: "Headphones", scarf: "Scarf", bowtie: "Bow tie", backpack: "Backpack" },
-  pet: { none: "None", cat: "Cat", dog: "Dog", duck: "Duck", bot: "Robot" },
-  aura: { none: "None", glow: "Glow", sparkle: "Sparkles", hearts: "Hearts", leaves: "Leaves" },
-} as const satisfies {
-  shape: Record<LobbyShape, string>;
-  outfit: Record<(typeof LOBBY_OUTFITS)[number], string>;
-  hat: Record<(typeof LOBBY_HATS)[number], string>;
-  glasses: Record<(typeof LOBBY_GLASSES)[number], string>;
-  extra: Record<(typeof LOBBY_EXTRAS)[number], string>;
-  pet: Record<(typeof LOBBY_PETS)[number], string>;
-  aura: Record<(typeof LOBBY_AURAS)[number], string>;
-};
+type PartField = keyof typeof PARTS;
 
 /** Saves this long after the last pick, so a run of taps is one request. */
 const SAVE_AFTER_MS = 350;
 
-const pick = <T,>(list: readonly T[]) => list[Math.floor(Math.random() * list.length)]!;
-
-/** A random look from the whitelists; half the time without a hat or glasses, so it stays wearable. */
-export function randomAvatar(canPhoto: boolean): LobbyAvatar {
-  const faces: LobbyFace[] = ["initials", ...LOBBY_EMOJI, ...(canPhoto ? (["photo"] as const) : [])];
-  const maybe = <T,>(list: readonly T[], none: T) => (Math.random() < 0.5 ? none : pick(list));
-  return {
-    color: pick(LOBBY_COLORS),
-    shape: pick(LobbyShape.options),
-    face: pick(faces),
-    outfit: pick(LOBBY_OUTFITS),
-    outfit_color: Math.random() < 0.3 ? null : pick(LOBBY_COLORS),
-    hat: maybe(LOBBY_HATS, "none"),
-    glasses: maybe(LOBBY_GLASSES, "none"),
-    extra: maybe(LOBBY_EXTRAS, "none"),
-    pet: Math.random() < 0.7 ? "none" : pick(LOBBY_PETS),
-    aura: Math.random() < 0.75 ? "none" : pick(LOBBY_AURAS),
-  };
-}
-
 const option =
   "relative grid min-h-10 cursor-pointer place-items-center rounded-lg border bg-surface-1 px-3 text-14 transition-colors hover:bg-layer-1-hover has-checked:border-accent-strong has-checked:bg-accent-subtle has-checked:font-medium has-focus-visible:ring-3 has-focus-visible:ring-accent-strong/50";
+const legendClass = "mb-1 text-12 font-medium text-secondary";
 
+/** Plain text chips, for the face type and emoji. */
 function Choices<T extends string>({
   legend,
   name,
@@ -119,8 +61,8 @@ function Choices<T extends string>({
   className?: (value: T) => string;
 }) {
   return (
-    <fieldset className="flex flex-col gap-2">
-      <legend className="mb-1 text-12 font-medium text-secondary">{legend}</legend>
+    <fieldset className="flex min-w-0 flex-col gap-2">
+      <legend className={legendClass}>{legend}</legend>
       <div className="flex flex-wrap gap-2">
         {options.map((choice) => (
           <label key={choice} className={cn(option, className?.(choice))}>
@@ -139,24 +81,83 @@ function Choices<T extends string>({
   );
 }
 
-function Colours({
+/**
+ * One part of the look as a grid of tiles: a still thumbnail of the draft with just that option
+ * swapped in, and its name underneath. The grid wraps at any width, so nothing overflows a phone.
+ */
+function PartChoices<K extends PartField>({
+  field,
+  legend,
+  options,
+  draft,
+  initials,
+  photo,
+  zoom,
+  onPick,
+}: {
+  field: K;
+  legend: string;
+  options: readonly LobbyAvatar[K][];
+  draft: LobbyAvatar;
+  initials: string;
+  photo: string | null;
+  zoom: ThumbZoom;
+  onPick: (value: LobbyAvatar[K]) => void;
+}) {
+  const labels: Record<string, string> = PARTS[field];
+  return (
+    <fieldset className="flex min-w-0 flex-col gap-2">
+      <legend className={legendClass}>{legend}</legend>
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(4.25rem,1fr))] gap-2">
+        {options.map((choice) => (
+          <label
+            key={String(choice)}
+            className={cn(option, "flex min-w-0 flex-col items-center gap-1 px-1 py-1.5 text-12 leading-tight")}
+          >
+            <input
+              type="radio"
+              name={`lobby-${field}`}
+              className="sr-only"
+              checked={draft[field] === choice}
+              onChange={() => onPick(choice)}
+            />
+            <AvatarThumb
+              avatar={{ ...draft, [field]: choice } as LobbyAvatar}
+              initials={initials}
+              photo={photo}
+              zoom={zoom}
+            />
+            <span className="max-w-full text-center wrap-break-word">{labels[String(choice)]}</span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+/** Round colour swatches. `none` adds a first chip that picks null (the style's own colour). */
+function Swatches<T extends string>({
   legend,
   name,
   value,
+  options,
+  names,
   onPick,
-  allowSame,
+  none,
 }: {
   legend: string;
   name: string;
-  value: LobbyColor | null;
-  onPick: (value: LobbyColor | null) => void;
-  allowSame?: boolean;
+  value: T | null;
+  options: readonly T[];
+  names: Record<T, string>;
+  onPick: (value: T | null) => void;
+  none?: string;
 }) {
   return (
-    <fieldset className="flex flex-col gap-2">
-      <legend className="mb-1 text-12 font-medium text-secondary">{legend}</legend>
+    <fieldset className="flex min-w-0 flex-col gap-2">
+      <legend className={legendClass}>{legend}</legend>
       <div className="flex flex-wrap gap-2">
-        {allowSame && (
+        {none && (
           <label className={cn(option, "px-2.5")}>
             <input
               type="radio"
@@ -165,10 +166,10 @@ function Colours({
               checked={value === null}
               onChange={() => onPick(null)}
             />
-            Same as body
+            {none}
           </label>
         )}
-        {LOBBY_COLORS.map((color) => (
+        {options.map((color) => (
           <label key={color} className={cn(option, "size-10 p-0")}>
             <input
               type="radio"
@@ -177,8 +178,8 @@ function Colours({
               checked={value === color}
               onChange={() => onPick(color)}
             />
-            <span className="size-6 rounded-full" style={{ backgroundColor: color }} />
-            <span className="sr-only">{COLOR_NAMES[color]}</span>
+            <span className="size-6 rounded-full ring-1 ring-black/20" style={{ backgroundColor: color }} />
+            <span className="sr-only">{names[color]}</span>
           </label>
         ))}
       </div>
@@ -225,10 +226,12 @@ export function AvatarCustomiser({ avatar, initials, photoUrl }: Props) {
     <K extends keyof LobbyAvatar>(key: K) =>
     (value: LobbyAvatar[K]) =>
       change({ ...draft, [key]: value });
-  const faces: LobbyFace[] = ["initials", "photo", ...LOBBY_EMOJI];
+  const faces: LobbyFace[] = ["drawn", "initials", ...(photoUrl !== null ? (["photo"] as const) : []), ...LOBBY_EMOJI];
+  /** Props every thumbnail grid shares. */
+  const grid = { draft, initials, photo: photoUrl };
 
   return (
-    <section aria-labelledby="avatar-heading" className="flex flex-col gap-4">
+    <section aria-labelledby="avatar-heading" className="flex min-w-0 flex-col gap-4">
       <div className="flex items-center gap-4">
         <AvatarPreview avatar={draft} initials={initials} photo={photoUrl} size={112} />
         <div className="flex min-w-0 flex-1 flex-col gap-2">
@@ -239,41 +242,57 @@ export function AvatarCustomiser({ avatar, initials, photoUrl }: Props) {
             {failed ? "That did not save. Pick again to retry." : "Changes save on their own."}
           </p>
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" className="h-10" onClick={() => change(randomAvatar(photoUrl !== null))}>
+            <Button
+              variant="outline"
+              className="h-10"
+              onClick={() => change(randomLook(Math.random, photoUrl !== null))}
+            >
               <Dices aria-hidden />
               Randomise
             </Button>
             <Button variant="ghost" className="h-10" onClick={() => change(DEFAULT_AVATAR)}>
               <RotateCcw aria-hidden />
-              Reset
+              Plain look
             </Button>
           </div>
         </div>
       </div>
 
-      <Tabs defaultValue="body" className="flex flex-col gap-3">
-        <TabsList className="w-full overflow-x-auto">
+      <Tabs defaultValue="body" className="flex min-w-0 flex-col gap-3">
+        <TabsList className="w-full justify-start overflow-x-auto">
           <TabsTrigger value="body">Body</TabsTrigger>
           <TabsTrigger value="face">Face</TabsTrigger>
+          <TabsTrigger value="hair">Hair</TabsTrigger>
           <TabsTrigger value="outfit">Outfit</TabsTrigger>
           <TabsTrigger value="wear">Wear</TabsTrigger>
           <TabsTrigger value="fun">Pet</TabsTrigger>
         </TabsList>
 
         <TabsContent value="body" className="flex flex-col gap-4">
-          <Colours
+          <Swatches
             legend="Colour"
             name="lobby-color"
             value={draft.color}
+            options={LOBBY_COLORS}
+            names={COLOR_NAMES}
             onPick={(color) => color && set("color")(color)}
           />
-          <Choices
+          <Swatches
+            legend="Skin tone"
+            name="lobby-skin"
+            value={draft.skin}
+            options={LOBBY_SKINS}
+            names={SKIN_NAMES}
+            onPick={set("skin")}
+            none="Same as body"
+          />
+          <PartChoices
+            field="shape"
             legend="Head"
-            name="lobby-shape"
-            value={draft.shape}
             options={LobbyShape.options}
+            zoom="head"
             onPick={set("shape")}
-            render={(shape) => PARTS.shape[shape]}
+            {...grid}
           />
         </TabsContent>
 
@@ -282,78 +301,152 @@ export function AvatarCustomiser({ avatar, initials, photoUrl }: Props) {
             legend="Face"
             name="lobby-face"
             value={draft.face}
-            options={faces.filter((face) => face !== "photo" || photoUrl !== null)}
+            options={faces}
             onPick={set("face")}
-            className={(face) => (face === "initials" || face === "photo" ? "" : "size-10 p-0 text-20")}
-            render={(face) => (face === "initials" ? "Initials" : face === "photo" ? "Profile photo" : face)}
+            className={(face) =>
+              face === "drawn" || face === "initials" || face === "photo" ? "" : "size-10 p-0 text-20"
+            }
+            render={(face) =>
+              face === "drawn" ? "Drawn" : face === "initials" ? "Initials" : face === "photo" ? "Profile photo" : face
+            }
           />
           {photoUrl === null && (
             <p className="text-12 text-secondary">Add a profile photo in Space to use it as your face here.</p>
           )}
+          {draft.face === "drawn" ? (
+            <>
+              <PartChoices field="eyes" legend="Eyes" options={LOBBY_EYES} zoom="face" onPick={set("eyes")} {...grid} />
+              <PartChoices
+                field="brows"
+                legend="Eyebrows"
+                options={LOBBY_BROWS}
+                zoom="face"
+                onPick={set("brows")}
+                {...grid}
+              />
+              <PartChoices
+                field="nose"
+                legend="Nose"
+                options={LOBBY_NOSES}
+                zoom="face"
+                onPick={set("nose")}
+                {...grid}
+              />
+              <PartChoices
+                field="mouth"
+                legend="Mouth"
+                options={LOBBY_MOUTHS}
+                zoom="face"
+                onPick={set("mouth")}
+                {...grid}
+              />
+              <PartChoices
+                field="cheeks"
+                legend="Cheeks"
+                options={LOBBY_CHEEKS}
+                zoom="face"
+                onPick={set("cheeks")}
+                {...grid}
+              />
+              <PartChoices
+                field="beard"
+                legend="Facial hair"
+                options={LOBBY_BEARDS}
+                zoom="face"
+                onPick={set("beard")}
+                {...grid}
+              />
+              <p className="text-12 text-secondary">Facial hair uses your hair colour.</p>
+            </>
+          ) : (
+            <p className="text-12 text-secondary">
+              Pick Drawn to build your own face: eyes, brows, nose, mouth and more.
+            </p>
+          )}
+        </TabsContent>
+
+        <TabsContent value="hair" className="flex flex-col gap-4">
+          <PartChoices
+            field="hair"
+            legend="Style"
+            options={LOBBY_HAIR_STYLES}
+            zoom="head"
+            onPick={set("hair")}
+            {...grid}
+          />
+          <Swatches
+            legend="Hair colour"
+            name="lobby-hair-color"
+            value={draft.hair_color}
+            options={LOBBY_HAIR_COLORS}
+            names={HAIR_COLOR_NAMES}
+            onPick={(color) => color && set("hair_color")(color)}
+          />
         </TabsContent>
 
         <TabsContent value="outfit" className="flex flex-col gap-4">
-          <Choices
+          <PartChoices
+            field="outfit"
             legend="Style"
-            name="lobby-outfit"
-            value={draft.outfit}
             options={LOBBY_OUTFITS}
+            zoom="body"
             onPick={set("outfit")}
-            render={(outfit) => PARTS.outfit[outfit]}
+            {...grid}
           />
-          <Colours
+          <Swatches
             legend="Outfit colour"
             name="lobby-outfit-color"
             value={draft.outfit_color}
+            options={LOBBY_COLORS}
+            names={COLOR_NAMES}
             onPick={set("outfit_color")}
-            allowSame
+            none="Same as body"
+          />
+          <PartChoices field="pants" legend="Pants" options={LOBBY_PANTS} zoom="body" onPick={set("pants")} {...grid} />
+          <Swatches
+            legend="Pants colour"
+            name="lobby-pants-color"
+            value={draft.pants_color}
+            options={LOBBY_COLORS}
+            names={COLOR_NAMES}
+            onPick={set("pants_color")}
+            none="Style default"
+          />
+          <PartChoices field="shoes" legend="Shoes" options={LOBBY_SHOES} zoom="body" onPick={set("shoes")} {...grid} />
+          <Swatches
+            legend="Shoe colour"
+            name="lobby-shoes-color"
+            value={draft.shoes_color}
+            options={LOBBY_COLORS}
+            names={COLOR_NAMES}
+            onPick={set("shoes_color")}
+            none="Style default"
           />
         </TabsContent>
 
         <TabsContent value="wear" className="flex flex-col gap-4">
-          <Choices
-            legend="Hat"
-            name="lobby-hat"
-            value={draft.hat}
-            options={LOBBY_HATS}
-            onPick={set("hat")}
-            render={(hat) => PARTS.hat[hat]}
-          />
-          <Choices
+          <PartChoices field="hat" legend="Hat" options={LOBBY_HATS} zoom="head" onPick={set("hat")} {...grid} />
+          <PartChoices
+            field="glasses"
             legend="Glasses"
-            name="lobby-glasses"
-            value={draft.glasses}
             options={LOBBY_GLASSES}
+            zoom="head"
             onPick={set("glasses")}
-            render={(glasses) => PARTS.glasses[glasses]}
+            {...grid}
           />
-          <Choices
+          <PartChoices
+            field="extra"
             legend="Extra"
-            name="lobby-extra"
-            value={draft.extra}
             options={LOBBY_EXTRAS}
+            zoom="body"
             onPick={set("extra")}
-            render={(extra) => PARTS.extra[extra]}
+            {...grid}
           />
         </TabsContent>
 
         <TabsContent value="fun" className="flex flex-col gap-4">
-          <Choices
-            legend="Pet"
-            name="lobby-pet"
-            value={draft.pet}
-            options={LOBBY_PETS}
-            onPick={set("pet")}
-            render={(pet) => PARTS.pet[pet]}
-          />
-          <Choices
-            legend="Aura"
-            name="lobby-aura"
-            value={draft.aura}
-            options={LOBBY_AURAS}
-            onPick={set("aura")}
-            render={(aura) => PARTS.aura[aura]}
-          />
+          <PartChoices field="pet" legend="Pet" options={LOBBY_PETS} zoom="all" onPick={set("pet")} {...grid} />
+          <PartChoices field="aura" legend="Aura" options={LOBBY_AURAS} zoom="all" onPick={set("aura")} {...grid} />
         </TabsContent>
       </Tabs>
     </section>

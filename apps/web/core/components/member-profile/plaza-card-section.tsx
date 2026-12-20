@@ -9,8 +9,7 @@
  * orangnya (lihat `usePlazaCard`).
  */
 
-import { Link } from "react-router";
-import { ExternalLink, UserRound } from "lucide-react";
+import { ExternalLink } from "lucide-react";
 // plane imports
 import { useTranslation } from "@plane/i18n";
 import { getButtonStyling } from "@plane/propel/button";
@@ -19,7 +18,7 @@ import { cn } from "@plane/utils";
 // hooks
 import { usePlazaCard } from "@/hooks/use-plaza-card";
 // lib
-import { PLAZA_CARD_MAX_BADGES, plazaProfilePath, plazaPublicUrl, type TPlazaCard } from "@/lib/plaza-card";
+import { PLAZA_CARD_MAX_BADGES, plazaPublicUrl, type TPlazaCard } from "@/lib/plaza-card";
 
 /** Tinggi baris lencana; kerangka dan isi memakainya bersama supaya kartu tidak melompat. */
 const CHIP_ROW_CLASS = "min-h-6";
@@ -46,7 +45,7 @@ type ViewProps = {
 };
 
 /** Isi bagian Plaza; murni dari props supaya bisa diuji tanpa SWR. */
-export function PlazaCardView({ card, workspaceSlug, userId, onNavigate, className }: ViewProps) {
+export function PlazaCardView({ card, className }: ViewProps) {
   const { t } = useTranslation();
   const publicUrl = plazaPublicUrl(card);
   const badges = card.pinned_badges.slice(0, PLAZA_CARD_MAX_BADGES);
@@ -75,16 +74,8 @@ export function PlazaCardView({ card, workspaceSlug, userId, onNavigate, classNa
           {t("plaza.card.flange_class", { class: card.flange_class })}
         </span>
       </div>
-      <div className="flex flex-wrap gap-2">
-        <Link
-          to={plazaProfilePath(workspaceSlug, card, userId)}
-          onClick={onNavigate}
-          className={cn(getButtonStyling("secondary", "sm"), "inline-flex items-center gap-1.5")}
-        >
-          <UserRound className="size-3.5" aria-hidden />
-          {t("plaza.card.view_profile")}
-        </Link>
-        {publicUrl ? (
+      {publicUrl ? (
+        <div className="flex flex-wrap gap-2">
           <a
             href={publicUrl}
             target="_blank"
@@ -94,8 +85,8 @@ export function PlazaCardView({ card, workspaceSlug, userId, onNavigate, classNa
             <ExternalLink className="size-3.5" aria-hidden />
             {t("plaza.card.public_page")}
           </a>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
     </div>
   );
 }
