@@ -16,6 +16,7 @@ import {
   ProfileCardStyle,
   ProfileLayout,
   ProfileSettings,
+  iconHostOf,
   SafeUrl,
   SECTION_SPANS,
   snapSpan,
@@ -38,6 +39,7 @@ import {
   Copy,
   Download,
   ExternalLink,
+  Link2,
   Minus,
   Plus,
   RotateCcw,
@@ -115,13 +117,13 @@ function Segmented<T extends string>({
       aria-label={label}
       value={value}
       onValueChange={(next) => next && onChange(next as T)}
-      className={`inline-flex gap-0 border bg-layer-2 p-0.5 ${className ?? ""}`}
+      className={`flex w-fit max-w-full flex-wrap gap-0.5 rounded-lg border bg-layer-2 p-0.5 ${className ?? ""}`}
     >
       {options.map((option) => (
         <ToggleGroupItem
           key={option.value}
           value={option.value}
-          className="h-auto min-h-8 rounded-md px-3 text-secondary hover:bg-transparent hover:text-primary data-[state=on]:bg-layer-1 data-[state=on]:text-primary data-[state=on]:shadow-raised-100 data-[state=on]:hover:bg-layer-1 max-sm:h-auto"
+          className="h-auto min-h-8 flex-none rounded-md px-3 whitespace-nowrap text-secondary hover:bg-transparent hover:text-primary data-[state=on]:bg-layer-1 data-[state=on]:text-primary data-[state=on]:shadow-raised-100 data-[state=on]:hover:bg-layer-1 max-sm:h-auto"
         >
           {option.label}
         </ToggleGroupItem>
@@ -213,6 +215,11 @@ function ShareCard({ own }: { own: OwnProfile }) {
               >
                 {copied ? <Check aria-hidden /> : <Copy aria-hidden />} {copied ? "Copied" : "Copy link"}
               </Button>
+              <Button variant="outline" size="sm" asChild>
+                <a href={url} target="_blank" rel="noopener noreferrer">
+                  <ExternalLink aria-hidden /> Open in new tab
+                </a>
+              </Button>
               <Button variant="outline" size="sm" onClick={download}>
                 <Download aria-hidden /> QR (SVG)
               </Button>
@@ -240,7 +247,26 @@ function LinkHint({ id, url, parsed }: { id: string; url: string; parsed: Return
   );
 }
 
-function LinksEditor({ links, onChange }: { links: ProfileLink[]; onChange: (links: ProfileLink[]) => void }) {
+/** The site's own icon beside a link once Plaza has it (saving a link fetches it), else a plain link glyph. */
+function LinkFavicon({ url, icons }: { url: string; icons: Record<string, string> }) {
+  const host = iconHostOf(url);
+  const src = host ? icons[host] : undefined;
+  return src ? (
+    <img src={src} alt="" className="size-5 shrink-0 rounded-sm" />
+  ) : (
+    <Link2 className="size-5 shrink-0 text-tertiary" aria-hidden />
+  );
+}
+
+function LinksEditor({
+  links,
+  icons,
+  onChange,
+}: {
+  links: ProfileLink[];
+  icons: Record<string, string>;
+  onChange: (links: ProfileLink[]) => void;
+}) {
   const id = useId();
   const set = (index: number, patch: Partial<ProfileLink>) =>
     onChange(links.map((link, at) => (at === index ? { ...link, ...patch } : link)));
@@ -258,6 +284,7 @@ function LinksEditor({ links, onChange }: { links: ProfileLink[]; onChange: (lin
           return (
             <li key={index} className="flex flex-col gap-1 rounded-lg bg-layer-2 p-2">
               <div className="flex flex-wrap items-center gap-2">
+                <LinkFavicon url={link.url} icons={icons} />
                 <Input
                   aria-label={`Link ${index + 1} label`}
                   placeholder="Label"
@@ -649,7 +676,7 @@ function SettingsForm({
                 {draft.bio.length} of {BIO_MAX}
               </p>
             </div>
-            <LinksEditor links={draft.links} onChange={(links) => patch({ links })} />
+            <LinksEditor links={draft.links} icons={view.link_icons} onChange={(links) => patch({ links })} />
           </div>
         </EditorCard>
         <EditorCard title="Look">

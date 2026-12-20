@@ -9,6 +9,13 @@ export const BADGE_TIERS = [40, 80, 160] as const satisfies readonly BadgeTier[]
 /** The tier a weekly crown earns by placement: gold 160, silver 80, bronze 40. */
 export const PLACE_TIER = { 1: 160, 2: 80, 3: 40 } as const satisfies Record<number, BadgeTier>;
 
+/**
+ * Level XP an achievement tier pays once, when it is first reached. It counts toward the Plaza
+ * level (so the lobby's locked looks and rooms) but never toward season XP, flange classes or
+ * leaderboards, which stay a measure of work.
+ */
+export const ACHIEVEMENT_TIER_XP = { 40: 10, 80: 25, 160: 50 } as const satisfies Record<BadgeTier, number>;
+
 export const MAX_PINNED = 3;
 
 export const AchievementTier = z.object({
@@ -17,6 +24,8 @@ export const AchievementTier = z.object({
   awarded_at: z.iso.datetime({ offset: true }).nullable(),
   /** Share of active members holding this tier, 0 to 1. */
   held_by: z.number().min(0).max(1),
+  /** Level XP this tier pays when reached (`ACHIEVEMENT_TIER_XP`). */
+  xp: z.number().int().nonnegative().optional(),
 });
 export type AchievementTier = z.infer<typeof AchievementTier>;
 

@@ -13,7 +13,9 @@ import {
   sortByDue,
   titleProblem,
   urgentCount,
+  wikiChildren,
   wikiQuery,
+  wikiTrail,
   wrapText,
 } from "./board-format";
 
@@ -188,6 +190,24 @@ describe("misc", () => {
   test("wiki query waits for two characters", () => {
     expect(wikiQuery(" a ")).toBe("");
     expect(wikiQuery("  sop ")).toBe("sop");
+  });
+
+  test("wiki folders: children A to Z, and the trail down to a folder", () => {
+    const folders = [
+      { id: "wh", parentId: null, name: "Warehouse" },
+      { id: "fin", parentId: null, name: "Finance" },
+      { id: "sop", parentId: "wh", name: "SOP" },
+      { id: "fork", parentId: "sop", name: "Forklift" },
+      { id: "lost", parentId: "gone", name: "Orphan" },
+      { id: "a", parentId: "b", name: "Loop A" },
+      { id: "b", parentId: "a", name: "Loop B" },
+    ];
+    expect(wikiChildren(folders, null).map((f) => f.id)).toEqual(["fin", "wh"]);
+    expect(wikiChildren(folders, "wh").map((f) => f.id)).toEqual(["sop"]);
+    expect(wikiTrail(folders, "fork").map((f) => f.id)).toEqual(["wh", "sop", "fork"]);
+    expect(wikiTrail(folders, null)).toEqual([]);
+    expect(wikiTrail(folders, "lost").map((f) => f.id)).toEqual(["lost"]);
+    expect(wikiTrail(folders, "a").map((f) => f.id)).toEqual(["b", "a"]);
   });
 
   test("title problems", () => {

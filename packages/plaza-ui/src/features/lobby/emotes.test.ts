@@ -1,6 +1,14 @@
 import { EMOTE_GLYPH, LobbyEmote } from "@plaza/contracts";
 import { describe, expect, test } from "vite-plus/test";
-import { DEFAULT_FAVOURITES, EMOTES, readFavourites, saveFavourites, searchEmotes, setFavourite } from "./emotes";
+import {
+  DEFAULT_FAVOURITES,
+  EMOTES,
+  quickEmote,
+  readFavourites,
+  saveFavourites,
+  searchEmotes,
+  setFavourite,
+} from "./emotes";
 
 const memory = () => {
   const data = new Map<string, string>();
@@ -39,5 +47,18 @@ describe("emotes", () => {
     expect(searchEmotes("thumb").map((emote) => emote.id)).toEqual(["thumbs-up"]);
     expect(searchEmotes("work").every((emote) => emote.group === "work")).toBe(true);
     expect(searchEmotes("")).toHaveLength(EMOTES.length);
+  });
+});
+
+describe("quickEmote", () => {
+  test("a number key plays that favourite while the picker is open", () => {
+    expect(quickEmote("1", DEFAULT_FAVOURITES, { query: "", editing: false })).toBe(DEFAULT_FAVOURITES[0]);
+    expect(quickEmote("9", DEFAULT_FAVOURITES, { query: "", editing: false })).toBe(DEFAULT_FAVOURITES[8]);
+  });
+  test("not while typing a search, editing a slot, or for other keys", () => {
+    expect(quickEmote("1", DEFAULT_FAVOURITES, { query: "wa", editing: false })).toBeNull();
+    expect(quickEmote("1", DEFAULT_FAVOURITES, { query: "", editing: true })).toBeNull();
+    expect(quickEmote("0", DEFAULT_FAVOURITES, { query: "", editing: false })).toBeNull();
+    expect(quickEmote("a", DEFAULT_FAVOURITES, { query: "", editing: false })).toBeNull();
   });
 });

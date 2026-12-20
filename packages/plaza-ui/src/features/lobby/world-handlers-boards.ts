@@ -41,6 +41,7 @@ export function boardHandlers() {
     "screen:training-screen": { verb: () => "Open my stickies", Panel: StickiesPanel, draw: drawStickies },
     "screen:training-whiteboard": { verb: () => "Open my stickies", Panel: StickiesPanel, draw: drawStickies },
     "screen:garden-links": { verb: () => "Open my quick links", Panel: QuickLinksPanel, draw: drawQuickLinks },
+    // No `tool`: the console lists the work panels and opens the one picked in place.
     "terminal:work-console": { verb: () => "Use the work console", Panel: () => createElement(LobbyToolsPanel) },
   } satisfies Record<string, ObjectHandler>;
 }

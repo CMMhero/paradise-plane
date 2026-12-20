@@ -2,7 +2,7 @@ import type { LobbyFacing, LobbyRoomDef, LobbyRoomId, RoomDoor, Seat, SeatKind }
 
 /**
  * The rooms added with the world foundation (v2.31): pantry, rest area, garden, monitor office,
- * training room and warehouse, plus the geometry helpers every room definition uses. lobby.ts
+ * training room and warehouse (v2.32 spread them over four floors), plus the geometry helpers every room definition uses. lobby.ts
  * spreads `WORLD_ROOMS` into `LOBBY_ROOMS`; which floor each is on lives in lobby-floors.ts.
  *
  * Lobby units throughout; the art draws one tile per 32 units. The top wall's floor edge is
@@ -106,7 +106,8 @@ export const WORLD_ROOMS: readonly LobbyRoomDef[] = [
     size: { width: 960, height: 640 },
     walk: PANTRY_WALK,
     spawn: { x: 400, y: 540, w: 160, h: 36 },
-    doors: [bottomDoor("hallway", { x: 400, w: 160 }, PANTRY_WALK.maxY)],
+    // On Level 2, off the warehouse's right wall.
+    doors: [bottomDoor("warehouse", { x: 400, w: 160 }, PANTRY_WALK.maxY)],
     seats: [...tableOfFour("table-a-", 300, 350), ...tableOfFour("table-b-", 620, 350)],
     areas: [
       { id: "counter", name: "Counter", emoji: "☕", x: 40, y: 104, w: 640, h: 110, link: null },
@@ -130,7 +131,8 @@ export const WORLD_ROOMS: readonly LobbyRoomDef[] = [
     size: { width: 1152, height: 768 },
     walk: REST_WALK,
     spawn: { x: 500, y: 668, w: 160, h: 36 },
-    doors: [bottomDoor("hallway", { x: 500, w: 160 }, REST_WALK.maxY)],
+    // Level 3's landing: the lift opens here, and the door leads out to the roof garden.
+    doors: [bottomDoor("garden", { x: 500, w: 160 }, REST_WALK.maxY)],
     seats: [
       ...seatRow("bed-", "bed", "up", 214, [110, 250, 390, 530, 670]),
       { id: "hammock-1", x: 940, y: 270, kind: "hammock", facing: "down" },
@@ -143,20 +145,23 @@ export const WORLD_ROOMS: readonly LobbyRoomDef[] = [
       { id: "hammocks", name: "Hammocks", emoji: "🌴", x: 840, y: 190, w: 220, h: 330, link: null },
       { id: "sofas", name: "Sofas", emoji: "🛋️", x: 80, y: 470, w: 260, h: 150, link: null },
     ],
-    objects: [{ id: "water", kind: "water", x: 1000, y: 44, w: 44, h: 104, stand: { x: 1022, y: 180 } }],
+    objects: [
+      liftAt(920, REST_WALK.minY),
+      { id: "water", kind: "water", x: 1000, y: 44, w: 44, h: 104, stand: { x: 1022, y: 180 } },
+    ],
     pomodoro: false,
   },
   {
     id: "garden",
     name: "Garden",
     emoji: "🌳",
-    blurb: "Fresh air: trees, flowers, a pond with benches and a picnic table.",
+    blurb: "Fresh air up on the roof: trees, flowers, a pond with benches and a picnic table.",
     capacity: 48,
     layout: 1,
     size: { width: 1472, height: 960 },
     walk: GARDEN_WALK,
     spawn: { x: 72, y: 580, w: 120, h: 60 },
-    doors: [sideDoor("hallway", "left", GARDEN_WALK, 420)],
+    doors: [sideDoor("rest", "left", GARDEN_WALK, 420)],
     seats: [
       ...seatRow("bench-n", "bench", "down", 360, [710, 810]),
       ...seatRow("bench-s", "bench", "up", 626, [710, 810]),
@@ -220,7 +225,7 @@ export const WORLD_ROOMS: readonly LobbyRoomDef[] = [
     size: { width: 1472, height: 896 },
     walk: OFFICE_WALK,
     spawn: { x: 90, y: 230, w: 120, h: 50 },
-    doors: [sideDoor("training", "right", OFFICE_WALK, 400)],
+    doors: [sideDoor("training", "right", OFFICE_WALK, 400), sideDoor("library", "left", OFFICE_WALK, 400)],
     seats: [320, 460, 600].flatMap((y, row) =>
       seatRow(`desk-${"abc"[row]}`, "desk", "up", y, [320, 416, 512, 720, 816, 912]),
     ),
@@ -337,7 +342,7 @@ export const WORLD_ROOMS: readonly LobbyRoomDef[] = [
     size: { width: 1600, height: 1024 },
     walk: WAREHOUSE_WALK,
     spawn: { x: 90, y: 230, w: 120, h: 50 },
-    doors: [],
+    doors: [sideDoor("pantry", "right", WAREHOUSE_WALK, 400)],
     seats: seatRow("bench-", "bench", "up", 900, [180, 260]),
     areas: [
       { id: "racks", name: "Racks", emoji: "📦", x: 340, y: 230, w: 940, h: 520, link: null },

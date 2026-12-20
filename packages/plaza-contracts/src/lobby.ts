@@ -10,7 +10,7 @@ import {
   LobbyUseRequest,
   type RoomObject,
 } from "./lobby-objects.ts";
-import { bottomDoor, DOOR_DEPTH, seatRow, sideDoor, WORLD_ROOMS } from "./lobby-rooms.ts";
+import { bottomDoor, DOOR_DEPTH, seatRow, WORLD_ROOMS } from "./lobby-rooms.ts";
 
 /**
  * The lobby (module M7): small shared rooms on the realtime hub. Each room is its own channel
@@ -484,13 +484,10 @@ export type LobbyRoomDef = {
 /** A room's door back to the Hallway: the strip of floor at the bottom wall above the door mat. */
 const hallwayDoor = (spawn: { x: number; w: number }, maxY: number): RoomDoor => bottomDoor("hallway", spawn, maxY);
 export { DOOR_DEPTH };
-/** The Hallway's doors sit in its top wall, one per room on the ground floor; the lift sits between them. */
+/** The Hallway's doors sit in its top wall, one per other room on the ground floor, left of the lift. */
 const HALL_DOORS: readonly { to: LobbyRoomId; x: number }[] = [
-  { to: "library", x: 220 },
   { to: "lounge", x: 500 },
   { to: "cafe", x: 780 },
-  { to: "pantry", x: 1140 },
-  { to: "rest", x: 1420 },
 ];
 const HALL_TOP = 124;
 const HALL_WALK = { minX: 34, minY: HALL_TOP, maxX: 1886, maxY: 550 };
@@ -506,24 +503,21 @@ export const LOBBY_ROOMS: readonly LobbyRoomDef[] = [
     emoji: "🚪",
     blurb: "Where everyone arrives. Walk through a door to enter a room, or take the lift upstairs.",
     capacity: 64,
-    // Layout 2: wider, with the pantry, rest area and garden doors and the lift.
+    // Layout 2: wider, with the lift. Since the fourth floor only the lounge and cafe open off it.
     layout: 2,
     size: { width: 1920, height: 576 },
     walk: HALL_WALK,
     spawn: { x: 880, y: 470, w: 160, h: 50 },
-    doors: [
-      ...HALL_DOORS.map(({ to, x }): RoomDoor => ({
-        id: to,
-        to,
-        x: x - 56,
-        y: HALL_TOP,
-        w: 112,
-        h: DOOR_DEPTH,
-        arrive: { x, y: HALL_TOP + DOOR_DEPTH + 44 },
-        facing: "down",
-      })),
-      sideDoor("garden", "right", HALL_WALK, 300),
-    ],
+    doors: HALL_DOORS.map(({ to, x }): RoomDoor => ({
+      id: to,
+      to,
+      x: x - 56,
+      y: HALL_TOP,
+      w: 112,
+      h: DOOR_DEPTH,
+      arrive: { x, y: HALL_TOP + DOOR_DEPTH + 44 },
+      facing: "down",
+    })),
     seats: [
       ...seatRow("bench-w", "sofa", "up", 470, [150, 210]),
       ...seatRow("bench-e", "sofa", "up", 470, [1650, 1710]),
@@ -597,7 +591,8 @@ export const LOBBY_ROOMS: readonly LobbyRoomDef[] = [
     size: { width: 1120, height: 768 },
     walk: { minX: 34, minY: 124, maxX: 1086, maxY: 742 },
     spawn: { x: 460, y: 680, w: 200, h: 36 },
-    doors: [hallwayDoor({ x: 460, w: 200 }, 742)],
+    // Up on Level 1 with the office: its door leads into the office's left wall.
+    doors: [bottomDoor("office", { x: 460, w: 200 }, 742)],
     seats: [
       ...seatRow("desk-a", "desk", "up", 212, [104, 200, 296, 392, 488]),
       ...seatRow("desk-b", "desk", "up", 332, [104, 200, 296, 392, 488]),

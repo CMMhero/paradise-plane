@@ -1,5 +1,5 @@
 import { doorSide, type LobbyRoomDef, type LobbyRoomId, type Seat } from "@plaza/contracts";
-import { bigPlant, plant, SHADOW, wallClock, type Paint, type Palette } from "./room-art-kit";
+import { bigPlant, partPoster, plant, SHADOW, wallClock, type Paint, type Palette } from "./room-art-kit";
 import {
   OUTDOOR,
   paintObject,
@@ -93,15 +93,14 @@ const decor: Record<LobbyRoomId, (p: Paint, room: LobbyRoomDef, palette: Palette
     for (let y = 186; y < 550; y += 40) p(948, y, 24, 8, "#e8c07a");
     p(120, 430, 150, 90, "#6c8f7a");
     p(1620, 430, 150, 90, "#6c8f7a");
-    // The floor guide beside the lift: one coloured row per floor.
+    // The floor guide beside the lift: one coloured row per floor, top floor first.
     p(1034, 22, 48, 60, "#40464c");
-    for (const [i, colour] of ["#2f9e6e", "#3c64b1", "#e07a2f"].entries()) {
-      p(1040, 28 + i * 18, 10, 12, colour);
-      p(1054, 32 + i * 18, 22, 4, "#e9dcc4");
+    for (const [i, colour] of ["#8b7fe0", "#e07a2f", "#3c64b1", "#2f9e6e"].entries()) {
+      p(1040, 28 + i * 13, 10, 10, colour);
+      p(1054, 31 + i * 13, 22, 4, "#e9dcc4");
     }
-    // Pictures between the doors.
+    // Pictures along the wall, between and beside the doors.
     for (const [x, colour] of [
-      [330, "#9fd3e8"],
       [610, "#f4a4a4"],
       [1250, "#b8e0a0"],
     ] as const) {
@@ -110,6 +109,14 @@ const decor: Record<LobbyRoomId, (p: Paint, room: LobbyRoomDef, palette: Palette
       p(x + 10, 50, 44, 18, colour);
       p(x + 18, 44, 14, 10, "#f2d06b");
     }
+    // The pipe shop's parts on the wall: flange, valve, elbow fitting and pipe.
+    for (const [x, kind] of [
+      [190, "flange"],
+      [330, "valve"],
+      [1390, "fitting"],
+      [1470, "pipe"],
+    ] as const)
+      partPoster(p, kind, x, 18);
     wallClock(p, 1540, 50);
     plant(p, 60, 150);
     plant(p, 1850, 150);

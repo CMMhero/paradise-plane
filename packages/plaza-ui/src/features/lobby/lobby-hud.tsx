@@ -29,6 +29,20 @@ const INTERACTION_LABEL: Record<LobbyInteraction, string> = { wave: "Wave", "hig
 const chip = "rounded-full bg-surface-1/90 px-3 py-1.5 text-12 font-medium text-primary shadow-overlay-100";
 
 /** The shared pomodoro of the library, as a chip. */
+const localClock = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+
+/** Your own time, in your device's time zone, ticking every second. */
+function LocalClock() {
+  const now = useNow(1_000);
+  return (
+    <Hint label="Your local time">
+      <span className={cn(chip, "tabular-nums")} role="timer" aria-label={`Time now ${localClock.format(now)}`}>
+        🕒 {localClock.format(now)}
+      </span>
+    </Hint>
+  );
+}
+
 function RoomClock() {
   const now = useNow(1_000).getTime();
   const clock = pomodoroAt(now);
@@ -150,6 +164,7 @@ export function LobbyHud(props: HudProps) {
             </div>
           </div>
           <div className="flex flex-wrap items-center justify-end gap-2">
+            <LocalClock />
             {props.link !== "good" && (
               <span role="status" className={cn(chip, "flex items-center gap-1.5 text-danger-primary")}>
                 {props.link === "offline" ? (

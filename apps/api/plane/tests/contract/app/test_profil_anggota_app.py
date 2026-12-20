@@ -244,12 +244,13 @@ class TestProfilAnggota:
 @pytest.mark.django_db
 class TestUbahKontak:
     def test_ubah_sendiri_lewat_profil_saya(self, org):
-        Profile.objects.get_or_create(user=org.rekan)
+        Profile.objects.get_or_create(user=org.rekan, defaults={"job_title": "IT Support"})
         client = _klien(org.rekan)
         res = client.patch("/api/users/me/profile/", {"phone_extension": "21 #5", "job_title": "Sales"}, format="json")
         assert res.status_code == 200, res.data
         profil = Profile.objects.get(user=org.rekan)
-        assert (profil.phone_extension, profil.job_title) == ("21 #5", "Sales")
+        # Jabatan diisi Super Admin (God Mode), pemilik akun hanya mengubah ekstensi.
+        assert (profil.phone_extension, profil.job_title) == ("21 #5", "IT Support")
 
     def test_ekstensi_tidak_sah_ditolak(self, org):
         Profile.objects.get_or_create(user=org.rekan)

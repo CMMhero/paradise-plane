@@ -11,6 +11,7 @@ export type { HostWidget, HostWidgets } from "./host-widgets";
 export type { HostChat, HostConversation, HostDirectMessage, HostThreadOptions } from "./host-chat";
 export type {
   HostAnnouncement,
+  HostCreateWorkItemProps,
   HostDepartmentWork,
   HostLobbyLinks,
   HostLobbyTools,
@@ -20,7 +21,9 @@ export type {
   HostQuickLink,
   HostStateGroup,
   HostSticky,
+  HostWikiFolder,
   HostWikiPage,
+  HostWikiReaderProps,
   HostWorkItem,
   HostWorkItemDraft,
 } from "./host-lobby-tools";

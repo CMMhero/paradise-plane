@@ -11,7 +11,7 @@ import {
   type RoomObject,
   type UseRefusal,
 } from "@plaza/contracts";
-import { Briefcase, LayoutGrid, MessagesSquare, Shirt, Smile, UsersRound, X, type LucideIcon } from "lucide-react";
+import { LayoutGrid, MessagesSquare, Shirt, Smile, UsersRound, X, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "../../components/ui/dialog";
@@ -34,7 +34,7 @@ import { useFocus, useStartFocus } from "../focus/use-focus";
 import { appForPath, LobbyAppPanel, lobbyApp, useLobbyApps, type LobbyAppId } from "./apps";
 import { AvatarCustomiser } from "./avatar-customiser";
 import { BoardFeedBridge } from "./boards/board-bridge";
-import { useHasWorkTools, WORK_PANEL_LABEL, WorkPanel } from "./boards/work-panel";
+import { lobbyTool, useLobbyTools, WorkPanel, type ToolSection } from "./boards/work-panel";
 import { createZoomStore, readZoom, stepZoom } from "./camera";
 import { ChatBox } from "./chat-box";
 import { MessageToast, useMessageToast } from "./dm/dm-toast";
@@ -71,6 +71,8 @@ const BAR_PX = 68;
 /** The docked side panel's width (wide screens), so the chips over the room stay clear of it. */
 const SIDE_WIDTH = "min(22rem,42%)";
 const SIDE_WIDE_WIDTH = "min(30rem,48%)";
+/** The work panels hold a full create form and the wiki library, so they get more room. */
+const SIDE_WORK_WIDTH = "min(46rem,62%)";
 
 /** An element's width as it changes, for laying the joystick out beside the action bar. */
 function useWidth(ref: RefObject<HTMLElement | null>): number {
@@ -121,8 +123,8 @@ export type Panel =
   | { kind: "app"; app: LobbyAppId; path?: string }
   /** A screen, board, rack or terminal you used (see world-objects.ts). */
   | { kind: "object"; object: string }
-  /** The Work panel: new work item, wiki, quick links, department work (boards/work-panel.tsx). */
-  | { kind: "tools" };
+  /** A work panel: new work item, wiki library, quick links, department work (boards/work-panel.tsx). */
+  | { kind: "tools"; tool: ToolSection };
 
 const social = (tab: SocialTab, withSub: string | null = null): Panel => ({ kind: "social", tab, with: withSub });
 
@@ -131,7 +133,8 @@ const samePanel = (a: Panel | null, b: Panel) =>
   a.kind === b.kind &&
   (a.kind !== "app" || (b.kind === "app" && a.app === b.app)) &&
   (a.kind !== "social" || (b.kind === "social" && a.tab === b.tab)) &&
-  (a.kind !== "object" || (b.kind === "object" && a.object === b.object));
+  (a.kind !== "object" || (b.kind === "object" && a.object === b.object)) &&
+  (a.kind !== "tools" || (b.kind === "tools" && a.tool === b.tool));
 
 /** The key of a shortcut as a small badge on a button, for keyboards only. */
 function KeyHint({ id, show }: { id: ShortcutId; show: boolean }) {
@@ -298,7 +301,7 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
   const focus = useFocus();
   const startFocus = useStartFocus();
   const apps = useLobbyApps();
-  const workTools = useHasWorkTools();
+  const workTools = useLobbyTools();
   const hints = !layout.coarse;
   // Direct messages are the host's (Space's Chat); without a host chat none of this shows.
   const chat = useHostChat();
@@ -465,7 +468,7 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
     rooms: () => setRoomsOpen((open) => !open),
     people: () => toggle(social("people")),
     messages: () => boundShortcut("messages")?.(),
-    apps: () => (apps.length > 0 || workTools) && setAppsOpen((open) => !open),
+    apps: () => (apps.length > 0 || workTools.length > 0) && setAppsOpen((open) => !open),
     look: () => toggle({ kind: "look" }),
     emotes: () => setPicker((open) => !open),
     fullscreen: () => fullscreen.toggle(),
@@ -624,7 +627,7 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
         ) : null;
       })()
     ) : panel.kind === "tools" ? (
-      <WorkPanel onClose={close} closeTitle={closeTitle} compact={layout.short} />
+      <WorkPanel tool={panel.tool} onClose={close} closeTitle={closeTitle} compact={layout.short} />
     ) : panel.kind === "social" ? (
       socialView(panel)
     ) : (
@@ -669,9 +672,10 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
         : panel.kind === "object"
           ? (objectById(room, panel.object)?.label ?? "Object")
           : panel.kind === "tools"
-            ? WORK_PANEL_LABEL
+            ? lobbyTool(panel.tool).label
             : "Look and settings";
-  const wide = panel?.kind === "app";
+  const wide = panel?.kind === "app" || panel?.kind === "tools";
+  const sideWidth = panel?.kind === "tools" ? SIDE_WORK_WIDTH : wide ? SIDE_WIDE_WIDTH : SIDE_WIDTH;
   const socialLabel = chat ? "Chat, messages and people" : "Chat and people";
   const socialBadge = chatUnread + (socialTab === "messages" ? 0 : dmUnread);
   const openSocial = () => (lastTab === "chat" ? openChat() : setPanel(social(lastTab)));
@@ -723,7 +727,7 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
           hints={hints}
           bottom={BAR_SPACE}
           clearLeft={layout.coarse ? joystick.clearLeft : "0.75rem"}
-          clearRight={layout.side && panelView ? `calc(${wide ? SIDE_WIDE_WIDTH : SIDE_WIDTH} + 1.25rem)` : "0.75rem"}
+          clearRight={layout.side && panelView ? `calc(${sideWidth} + 1.25rem)` : "0.75rem"}
           zoom={zoom}
           fullscreen={fullscreen}
           rooms={{ open: roomsOpen, onOpenChange: setRoomsOpen, counts, onPick: pickRoom }}
@@ -804,7 +808,7 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
             <aside
               aria-label={panelLabel}
               className="absolute top-2 right-2 z-20 flex flex-col overflow-hidden rounded-2xl bg-surface-1 shadow-overlay-200"
-              style={{ bottom: BAR_SPACE, width: wide ? SIDE_WIDE_WIDTH : SIDE_WIDTH }}
+              style={{ bottom: BAR_SPACE, width: sideWidth }}
             >
               {panelView}
             </aside>
@@ -898,7 +902,7 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
               aria-haspopup="dialog"
               onClick={() => setPicker(!picker)}
             />
-            {(apps.length > 0 || workTools) && (
+            {(apps.length > 0 || workTools.length > 0) && (
               <DropdownMenu open={appsOpen} onOpenChange={setAppsOpen}>
                 <Hint label={hints ? withKey("Apps", "apps") : "Apps"}>
                   <DropdownMenuTrigger asChild>
@@ -926,12 +930,17 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
                       {app.label}
                     </DropdownMenuItem>
                   ))}
-                  {workTools && (
-                    <DropdownMenuItem className="min-h-11" onSelect={() => setPanel({ kind: "tools" })}>
-                      <Briefcase aria-hidden />
-                      {WORK_PANEL_LABEL}
+                  {workTools.length > 0 && <DropdownMenuLabel>Work</DropdownMenuLabel>}
+                  {workTools.map((tool) => (
+                    <DropdownMenuItem
+                      key={tool.id}
+                      className="min-h-11"
+                      onSelect={() => setPanel({ kind: "tools", tool: tool.id })}
+                    >
+                      <tool.icon aria-hidden />
+                      {tool.label}
                     </DropdownMenuItem>
-                  )}
+                  ))}
                 </DropdownMenuContent>
               </DropdownMenu>
             )}

@@ -119,3 +119,16 @@ export function searchEmotes(query: string): EmoteInfo[] {
     (emote) => emote.label.toLowerCase().includes(q) || emote.id.includes(q) || emote.group.startsWith(q),
   );
 }
+
+/**
+ * The favourite a number key plays while the emote picker is open: 1 to 9 pick a slot at once, but
+ * not while a search is typed (the digits are part of it) or a slot is being edited.
+ */
+export function quickEmote(
+  key: string,
+  favourites: readonly LobbyEmote[],
+  state: { query: string; editing: boolean },
+): LobbyEmote | null {
+  if (state.query || state.editing || !/^[1-9]$/.test(key)) return null;
+  return favourites[Number(key) - 1] ?? null;
+}

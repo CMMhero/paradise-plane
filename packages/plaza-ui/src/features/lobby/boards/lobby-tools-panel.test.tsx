@@ -2,6 +2,7 @@ import { Window } from "happy-dom";
 import type { ReactNode } from "react";
 import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
 import type { HostLobbyTools, HostWorkItem, HostWorkItemDraft } from "../../../host-lobby-tools";
+import type { ToolSection } from "./lobby-tools-panel";
 
 const window = new Window({ url: "https://space.test/" });
 
@@ -104,22 +105,18 @@ async function render(tools: HostLobbyTools | null, children?: ReactNode) {
   );
   await settle();
   const view = container as unknown as HTMLElement;
-  const tab = (name: string) =>
-    [...view.querySelectorAll<HTMLElement>('[role="tab"]')].find((t) => t.textContent?.includes(name));
+  const button = (name: string) =>
+    [...view.querySelectorAll<HTMLElement>("button")].find((b) => b.textContent?.includes(name));
   return {
     view,
     settle,
-    tabs: () => [...view.querySelectorAll('[role="tab"]')].map((t) => t.textContent),
+    button,
+    /** The tools the work console lists. */
+    launcher: () =>
+      [...view.querySelectorAll('ul[aria-label="Work tools"] button span.font-semibold')].map((t) => t.textContent),
     click: async (el: Element | null | undefined) => {
       expect(el, "the element to click is on screen").toBeTruthy();
       await act(async () => (el as HTMLElement).click());
-      await settle();
-    },
-    openTab: async (name: string) => {
-      // Radix Tabs switch on mousedown (and focus), not click.
-      await act(async () => {
-        tab(name)!.dispatchEvent(new window.MouseEvent("mousedown", { button: 0, bubbles: true }) as unknown as Event);
-      });
       await settle();
     },
     type: async (el: Element | null, value: string) => {
@@ -136,25 +133,56 @@ async function render(tools: HostLobbyTools | null, children?: ReactNode) {
   };
 }
 
+async function panelFor(tool: ToolSection, tools: HostLobbyTools | null) {
+  const { LobbyToolsPanel } = await import("./lobby-tools-panel");
+  return render(tools, <LobbyToolsPanel tool={tool} />);
+}
+
+const waitForSearch = async (panel: Awaited<ReturnType<typeof render>>) => {
+  await new Promise((resolve) => setTimeout(resolve, 350));
+  await panel.settle();
+};
+
 describe("LobbyToolsPanel", () => {
   test("without host tools it says so and offers nothing", async () => {
     const panel = await render(null);
     expect(panel.view.textContent).toContain("Work tools are not available here.");
-    expect(panel.tabs()).toEqual([]);
+    expect(panel.launcher()).toEqual([]);
     await panel.unmount();
   });
 
-  test("shows only the sections the host serves", async () => {
+  test("the work console lists only the tools the host serves, and opens one in place", async () => {
     const { tools } = fakeTools({ departmentWork: undefined, createWorkItem: undefined });
     const panel = await render(tools);
-    expect(panel.tabs()).toEqual(["Wiki"]);
+    expect(panel.launcher()).toEqual(["Wiki library"]);
+
+    const full = await render(fakeTools().tools);
+    expect(full.launcher()).toEqual(["New work item", "Wiki library", "Department work"]);
+    await full.click(full.button("Department work"));
+    expect(full.view.querySelector("h3")?.textContent).toBe("Department work");
+    expect(full.view.querySelector('a[href="/acme/browse/WH-1/"]')).toBeTruthy();
+    await full.click(full.button("Work tools"));
+    expect(full.launcher()).toHaveLength(3);
+    await panel.unmount();
+    await full.unmount();
+  });
+
+  test("a tool the host does not serve is not available", async () => {
+    const panel = await panelFor("links", fakeTools().tools);
+    expect(panel.view.textContent).toContain("Work tools are not available here.");
+    await panel.unmount();
+  });
+
+  test("the panel keeps the room's keys away while it is used", async () => {
+    const panel = await panelFor("wiki", fakeTools().tools);
+    const input = panel.view.querySelector('input[type="search"]');
+    expect(input?.closest("[data-lobby-app]")).toBeTruthy();
     await panel.unmount();
   });
 
   test("creates a work item in the first project and links to it", async () => {
     const { tools, drafts } = fakeTools();
-    const panel = await render(tools);
-    expect(panel.tabs()).toEqual(["New item", "Wiki", "Department"]);
+    const panel = await panelFor("create", tools);
     const submit = () => panel.click(panel.view.querySelector('button[type="submit"]'));
 
     await submit();
@@ -179,37 +207,94 @@ describe("LobbyToolsPanel", () => {
         throw new Error("You can't add work items to this project.");
       },
     });
-    const panel = await render(tools);
+    const panel = await panelFor("create", tools);
     await panel.type(panel.view.querySelector('input[placeholder="What needs doing?"]'), "Anything");
     await panel.click(panel.view.querySelector('button[type="submit"]'));
     expect(panel.view.querySelector('[role="alert"]')?.textContent).toBe("You can't add work items to this project.");
     await panel.unmount();
   });
 
+  test("the host's own create form replaces the simple one, and each work item it creates is linked", async () => {
+    const { Button } = await import("../../../components/ui/button");
+    const { tools } = fakeTools({
+      createWorkItem: undefined,
+      projects: undefined,
+      CreateWorkItem: ({ onCreated }) => (
+        <Button onClick={() => onCreated(item("WH-77", { name: "Full form item" }))}>Host form submit</Button>
+      ),
+    });
+    const panel = await panelFor("create", tools);
+    expect(panel.view.querySelector('input[placeholder="What needs doing?"]')).toBeNull();
+    await panel.click(panel.button("Host form submit"));
+    const created = panel.view.querySelector('[role="status"] a');
+    expect(created?.textContent).toBe("WH-77");
+    expect(panel.view.querySelector('[role="status"]')?.textContent).toContain("Full form item");
+    await panel.unmount();
+  });
+
   test("the wiki shows recent pages, then searches after two characters", async () => {
     const { tools, searches } = fakeTools();
-    const panel = await render(tools);
-    await panel.openTab("Wiki");
+    const panel = await panelFor("wiki", tools);
     expect(panel.view.textContent).toContain("Recently opened");
     expect(panel.view.textContent).toContain("Shift handover");
     await panel.type(panel.view.querySelector('input[type="search"]'), "f");
-    await new Promise((resolve) => setTimeout(resolve, 350));
-    await panel.settle();
+    await waitForSearch(panel);
     expect(searches).toEqual([""]);
     await panel.type(panel.view.querySelector('input[type="search"]'), "fork");
-    await new Promise((resolve) => setTimeout(resolve, 350));
-    await panel.settle();
+    await waitForSearch(panel);
     expect(searches).toEqual(["", "fork"]);
+    // Without a host reader a page opens in the host, in a new tab.
     const result = [...panel.view.querySelectorAll("a")].find((a) => a.textContent?.includes("Forklift SOP"));
     expect(result?.getAttribute("href")).toBe("/acme/wiki/materi/m-1");
+    expect(result?.getAttribute("target")).toBe("_blank");
     expect(panel.view.textContent).toContain("Warehouse / SOP");
+    await panel.unmount();
+  });
+
+  test("the wiki library walks folders and reads a page in the panel with the host's reader", async () => {
+    const opened: string[] = [];
+    const { tools } = fakeTools({
+      wikiFolders: async () => [
+        { id: "f-wh", parentId: null, name: "Warehouse", emoji: "📦", count: 0 },
+        { id: "f-sop", parentId: "f-wh", name: "SOP", emoji: null, count: 1 },
+      ],
+      wikiFolder: async (folderId) => {
+        opened.push(folderId);
+        return folderId === "f-sop"
+          ? [
+              {
+                id: "m-9",
+                title: "Loading dock rules",
+                trail: "Warehouse / SOP",
+                kind: "material",
+                href: "/acme/wiki/materi/m-9",
+              },
+            ]
+          : [];
+      },
+      WikiReader: ({ page }) => <p data-testid="reader">Reading {page.title}</p>,
+    });
+    const panel = await panelFor("wiki", tools);
+    await panel.click(panel.button("Warehouse"));
+    await panel.click(panel.button("SOP"));
+    expect(opened).toEqual(["f-wh", "f-sop"]);
+    const crumbs = [...panel.view.querySelectorAll('nav[aria-label="Folders"] button')].map((b) => b.textContent);
+    expect(crumbs).toEqual(["Library", "Warehouse", "SOP"]);
+
+    await panel.click(panel.button("Loading dock rules"));
+    expect(panel.view.querySelector('[data-testid="reader"]')?.textContent).toBe("Reading Loading dock rules");
+    const newTab = [...panel.view.querySelectorAll("a")].find((a) => a.textContent?.includes("Open in a new tab"));
+    expect(newTab?.getAttribute("href")).toBe("/acme/wiki/materi/m-9");
+
+    await panel.click(panel.button("Library"));
+    expect(panel.view.querySelector('[data-testid="reader"]')).toBeNull();
+    expect(panel.button("Loading dock rules")).toBeTruthy();
     await panel.unmount();
   });
 
   test("department work lists items with state and due chips", async () => {
     const { tools } = fakeTools();
-    const panel = await render(tools);
-    await panel.openTab("Department");
+    const panel = await panelFor("department", tools);
     expect(panel.view.querySelector("h4")?.textContent).toBe("Warehouse");
     const row = panel.view.querySelector('a[href="/acme/browse/WH-1/"]');
     expect(row?.textContent).toContain("Todo");
