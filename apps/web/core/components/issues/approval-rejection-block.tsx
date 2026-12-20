@@ -16,7 +16,9 @@ import { useMember } from "@/hooks/store/use-member";
 import type { TPersetujuanPenugasan } from "@/services/persetujuan.service";
 import { ApprovalStatusChip } from "./approval-card-badge";
 
-type Props = { baris: Pick<TPersetujuanPenugasan, "alasan" | "diputuskan_oleh" | "diputuskan_oleh_nama" | "diputuskan_pada"> };
+type Props = {
+  baris: Pick<TPersetujuanPenugasan, "alasan" | "diputuskan_oleh" | "diputuskan_oleh_nama" | "diputuskan_pada">;
+};
 
 /**
  * Alasan penolakan sebagai blok berpenulis seperti komentar: avatar penolak, "Rejected
@@ -39,11 +41,7 @@ export const ApprovalRejectionBlock = observer(function ApprovalRejectionBlock({
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <figcaption className="flex flex-wrap items-center gap-x-2 gap-y-1 text-12 text-tertiary">
           <ApprovalStatusChip status="ditolak" />
-          {nama && (
-            <span>
-              {t("issue.approval.queue.row_rejected_by", { name: nama, date: tanggal ?? "-" })}
-            </span>
-          )}
+          {nama && <span>{t("issue.approval.queue.row_rejected_by", { name: nama, date: tanggal ?? "-" })}</span>}
         </figcaption>
         <blockquote className="text-13 leading-5 break-words whitespace-pre-wrap text-primary">{alasan}</blockquote>
       </div>

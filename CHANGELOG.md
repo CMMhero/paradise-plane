@@ -6,6 +6,68 @@ Date format: YYYY-MM-DD. Commit references point to this repository.
 
 ---
 
+## 2026-12-20
+
+### Version 2.31.0
+
+- **2.30.0 to 2.31.0, minor.** A bigger lobby world, public profiles by default,
+  a setup wizard for new accounts, a more descriptive work item timeline, God
+  Mode sign-in with the same methods as Space, and many smaller changes. One
+  Space migration (`0202_wizard_sambutan`). Operator steps:
+  - Plaza first, on the commit in `packages/plaza-ui/PLAZA_REF` (migrations
+    `0020` to `0025`; checklist in `docs/RELEASE-2.31.md` of the Plaza repo).
+    Everyone who never chose becomes public the first time the hourly profile
+    job runs, so tell staff about the opt-out first.
+  - Then Space. Short profile addresses (`/marvel`) need a proxy rule and
+    `PROFILE_SHORT_URLS=true` in Plaza; `/@marvel` works without either.
+  - Optional: set `WAREHOUSE_PUSH_TOKEN` in Plaza and push the SAP live stock
+    export; until then the warehouse shows flagged demo data.
+- **Lobby.** Ten rooms on three floors with a lift, new pantry, rest area,
+  garden, monitor office, training room and warehouse. Use the coffee machine,
+  water, microwave and snack machine; lie down on a bed or hammock (counts as
+  away). Cats and dogs wander the rooms and can be patted. Seasonal decor by
+  date (Lebaran, Iduladha, Imlek, Natal, New Year, Halloween and more), with an
+  admin override. Everyone who opens Space now appears in the lobby, online or
+  away. Typing in a game or app no longer moves your character.
+- **Lobby controls.** Chat, Messages and People are one menu. The room name opens
+  a room picker grouped by floor. Zoom and full screen sit in the corner of the
+  canvas. Tapping a name opens the person's card without walking to them.
+- **In-world boards and tools.** Screens in the office, training room, hall and
+  garden show your own clock, leaderboard, announcements, work items, stickies
+  and quick links. A work console lets you create a work item, search the wiki,
+  open quick links and see your department's work items.
+- **Warehouse.** Racks and a stock terminal show pipes, flanges, elbows,
+  fittings and valves from the SAP live stock export.
+- **Characters.** Pants and shoes are clearly visible. Accessories, pets, auras
+  and some styles unlock with level, badges or the season. 14 seasonal items.
+- **Profiles.** Public by default at your display name, with a tidy bento layout,
+  your own colour and banner (your Space cover follows it), social links with
+  usernames and site icons. The separate handle is gone.
+- **Radio.** A Live 24/7 group of internet stations to pick from (seven on to start with, admins can add more), up to five rooms, a
+  list of who is listening, and the radio resumes after a refresh.
+- **Focus.** More Pomodoro presets with long breaks, a timer button in the top
+  bar, and Stickies beside the timer on the Focus page. The "new tab page" card
+  is removed.
+- **Widgets.** Any widget can take any size from 1x1 to 4x4, resized by dragging
+  or with a size stepper, with Tidy and automatic gap filling.
+- **Achievements.** 50 new achievements across work, games, lobby, radio, avatar
+  and seasons.
+- **Onboarding.** New accounts get a step-by-step setup (profile and photo, theme
+  and language, preferences, security, a short tour of chat, wiki and
+  departments). Replay it from Settings, Preferences.
+- **Timeline.** Work item history now names what changed: attachment names and
+  sizes, links, parents, relations, sub-work items, old and new values, and the
+  description edits. Rejected approvals show the reason in a comment-style block.
+- **Chat.** An "Active now" strip of online and away people above recent chats.
+  Cards you triggered read "You asked for approval".
+- **Navigation.** A Standby button in the top bar. Starred menus now also show
+  in the sidebar Favorites group.
+- **God Mode.** Sign in with a passkey, an emailed code, an authenticator or
+  recovery code, or one click when you are already signed in to Space as a Super
+  Admin. Theme and display preferences follow your Space profile.
+- **Plaza interface.** Selects, tooltips, buttons and inputs use the same
+  components as the rest of the app.
+
 ## 2026-12-19
 
 ### Version 2.30.0

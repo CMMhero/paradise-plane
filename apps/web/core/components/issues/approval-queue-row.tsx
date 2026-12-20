@@ -89,11 +89,7 @@ export const ApprovalQueueRow = observer(function ApprovalQueueRow(props: TAppro
   // Tanpa ini staf di HP tidak pernah tahu kenapa tugasnya ditolak, padahal
   // tombol "Ajukan ulang" ada tepat di sebelahnya.
   const alasanDitolak = baris.status === "ditolak" && !!baris.alasan?.trim();
-  const catatan = alasanDitolak
-    ? null
-    : tanpaPenyetuju
-        ? t("issue.approval.queue.no_approver")
-        : null;
+  const catatan = alasanDitolak ? null : tanpaPenyetuju ? t("issue.approval.queue.no_approver") : null;
 
   return (
     <div>

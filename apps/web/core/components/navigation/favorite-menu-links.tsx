@@ -50,7 +50,11 @@ export function FavoriteMenuLinks({ workspaceSlug, onNavigate, variant }: Props)
             <span className="flex size-5 flex-shrink-0 items-center justify-center">{item.icon("size-4")}</span>
             <span className="truncate">{item.label}</span>
           </Link>
-          <NavFavoriteToggle itemKey={item.key} label={item.label} variant={variant === "sidebar" ? "sidebar" : "row"} />
+          <NavFavoriteToggle
+            itemKey={item.key}
+            label={item.label}
+            variant={variant === "sidebar" ? "sidebar" : "row"}
+          />
         </div>
       ))}
     </>
