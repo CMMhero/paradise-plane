@@ -1,15 +1,17 @@
 import type { RoomSummary } from "@plaza/contracts";
-import { LogIn, LogOut, Radio } from "lucide-react";
+import { LogIn, LogOut, Play, Radio } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { Button } from "../../components/ui/button";
+import { Hint } from "../../components/ui/tooltip";
 import { Popover, PopoverContent, PopoverTrigger } from "../../components/ui/popover";
 import { useMe } from "../../hooks/use-me";
 import { cn } from "../../lib/utils";
 import { usePlazaLocation } from "../../plaza-context";
 import { SkipButton, useElapsed, useJoined, VolumeControl, type Me } from "./now-playing";
+import { ListenerFaces } from "./listeners-list";
 import { LiveBadge } from "./live-badge";
-import { clock, OFF_COPY, playerStatusCopy } from "./radio-format";
+import { clock, listeningText, OFF_COPY, playerStatusCopy } from "./radio-format";
 import { radioPlayer, useRadioPlayer } from "./radio-player";
 import { createBlockCopy, RoomBadge } from "./rooms-grid";
 import { Thumb } from "./thumb";
@@ -65,6 +67,12 @@ function MiniPlayer({ station, me }: { station: string; me: Me }) {
           </span>
         )}
       </div>
+      {data && data.listeners.length > 0 && (
+        <div className="flex items-center gap-2">
+          <ListenerFaces listeners={data.listeners} you={me.sub} />
+          <span className="min-w-0 truncate text-12 text-secondary">{listeningText(data.listeners, me.sub)}</span>
+        </div>
+      )}
       {status && (
         <p className="text-12 text-secondary" role="status">
           {status}
@@ -74,7 +82,17 @@ function MiniPlayer({ station, me }: { station: string; me: Me }) {
   );
 }
 
-function RoomRow({ room, here, onNavigate }: { room: RoomSummary; here: boolean; onNavigate: () => void }) {
+function RoomRow({
+  room,
+  here,
+  you,
+  onNavigate,
+}: {
+  room: RoomSummary;
+  here: boolean;
+  you: string | null;
+  onNavigate: () => void;
+}) {
   const { href } = usePlazaLocation();
   const track = room.now_playing;
   return (
@@ -91,6 +109,13 @@ function RoomRow({ room, here, onNavigate }: { room: RoomSummary; here: boolean;
           {room.listeners} listening
         </span>
       </Link>
+      <ListenerFaces
+        listeners={room.faces}
+        total={room.listeners}
+        you={you}
+        max={3}
+        label={`Listening in ${room.station.name}`}
+      />
       {room.off === null &&
         (here ? (
           <Button size="sm" variant="secondary" onClick={() => radioPlayer.pause()}>
@@ -119,7 +144,9 @@ function RoomRow({ room, here, onNavigate }: { room: RoomSummary; here: boolean;
  * The radio in the app header: an icon button with a live dot while music plays, and a popover
  * with the room you are in (mini player) and every room you can join. The sound itself comes
  * from the one player shared by the whole page, so the Radio page and this button never play
- * two streams at once, and the music keeps going while the header stays mounted.
+ * two streams at once, and the music keeps going while the header stays mounted. After a reload
+ * the player joins the room the person was in; when the browser wants a click first, a "Resume
+ * radio" button sits next to the icon (any click on the page does it too).
  */
 export function RadioNavMenu() {
   const me = useMe();
@@ -138,44 +165,65 @@ export function RadioNavMenu() {
   const person: Me | null = me.data ? { sub: me.data.sub, isAdmin: me.data.role === "admin" } : null;
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button variant="ghost" size="icon" className="relative" aria-label={live ? "Radio, playing" : "Radio"}>
-          <Radio />
-          {inRoom && (
-            <span
-              aria-hidden
-              className={cn(
-                "absolute top-1 right-1 size-2 rounded-full ring-2 ring-surface-1",
-                live ? "bg-success-primary motion-safe:animate-pulse" : "bg-accent-primary/40",
-              )}
-            />
+    <>
+      {player.resume !== null && <ResumeButton />}
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger asChild>
+          <Button variant="ghost" size="icon" className="relative" aria-label={live ? "Radio, playing" : "Radio"}>
+            <Radio />
+            {inRoom && (
+              <span
+                aria-hidden
+                className={cn(
+                  "absolute top-1 right-1 size-2 rounded-full ring-2 ring-surface-1",
+                  live ? "bg-success-primary motion-safe:animate-pulse" : "bg-accent-primary/40",
+                )}
+              />
+            )}
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent align="end" className="flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-3">
+          {open && (
+            <>
+              <div className="flex items-center justify-between">
+                <p className="text-14 font-semibold">Radio</p>
+                <Link
+                  to={href("/radio")}
+                  onClick={() => setOpen(false)}
+                  className="text-12 text-accent-primary underline-offset-4 hover:underline"
+                >
+                  Open radio
+                </Link>
+              </div>
+              {inRoom && person && player.station && <MiniPlayer station={player.station} me={person} />}
+              <RoomsSection here={inRoom ? player.station : null} you={sub ?? null} onNavigate={() => setOpen(false)} />
+            </>
           )}
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent align="end" className="flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-3">
-        {open && (
-          <>
-            <div className="flex items-center justify-between">
-              <p className="text-14 font-semibold">Radio</p>
-              <Link
-                to={href("/radio")}
-                onClick={() => setOpen(false)}
-                className="text-12 text-accent-primary underline-offset-4 hover:underline"
-              >
-                Open radio
-              </Link>
-            </div>
-            {inRoom && person && player.station && <MiniPlayer station={player.station} me={person} />}
-            <RoomsSection here={inRoom ? player.station : null} onNavigate={() => setOpen(false)} />
-          </>
-        )}
-      </PopoverContent>
-    </Popover>
+        </PopoverContent>
+      </Popover>
+    </>
   );
 }
 
-function RoomsSection({ here, onNavigate }: { here: string | null; onNavigate: () => void }) {
+/** One tap brings back the room the browser would not start by itself after a reload. */
+function ResumeButton() {
+  return (
+    <Hint label="Resume radio">
+      <Button
+        size="sm"
+        variant="outline"
+        className="h-8 gap-1.5 rounded-full px-2.5"
+        onClick={() => radioPlayer.resumeNow()}
+        aria-label="Resume radio"
+      >
+        <Play />
+        <span className="hidden sm:inline">Resume radio</span>
+      </Button>
+    </Hint>
+  );
+}
+
+function RoomsSection({ here, you, onNavigate }: { here: string | null; you: string | null; onNavigate: () => void }) {
   const { href } = usePlazaLocation();
   const rooms = useRooms();
   const list = rooms.data;
@@ -185,7 +233,13 @@ function RoomsSection({ here, onNavigate }: { here: string | null; onNavigate: (
       <p className="text-12 font-medium text-secondary">Rooms</p>
       <ul className="flex max-h-72 flex-col divide-y overflow-y-auto">
         {list.rooms.map((room) => (
-          <RoomRow key={room.station.id} room={room} here={room.station.id === here} onNavigate={onNavigate} />
+          <RoomRow
+            key={room.station.id}
+            room={room}
+            here={room.station.id === here}
+            you={you}
+            onNavigate={onNavigate}
+          />
         ))}
       </ul>
       {list.create_blocked ? (

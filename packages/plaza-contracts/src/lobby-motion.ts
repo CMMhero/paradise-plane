@@ -40,29 +40,89 @@ export const LobbyInput = z.object({
 });
 export type LobbyInput = z.infer<typeof LobbyInput>;
 
-type Walk = Pick<LobbyRoomDef, "walk">;
+/** A rectangle of floor a character's centre may not enter (a pond, a rack), in lobby units. */
+export type WalkBlock = { x: number; y: number; w: number; h: number };
+
+type Walk = Pick<LobbyRoomDef, "walk"> & { blocks?: readonly WalkBlock[] };
 
 export const clampToWalk = ({ walk }: Walk, { x, y }: Point): Point => ({
   x: Math.min(walk.maxX, Math.max(walk.minX, x)),
   y: Math.min(walk.maxY, Math.max(walk.minY, y)),
 });
 
+/** Whether `p` lies inside one of the room's blocks (edges are free). */
+export const isBlocked = ({ blocks }: Walk, p: Point): boolean =>
+  blocks?.some((b) => p.x > b.x && p.x < b.x + b.w && p.y > b.y && p.y < b.y + b.h) ?? false;
+
+/**
+ * The move from `pos` to `next`, kept out of blocks: whole if `next` is free, else sliding along
+ * the block on one axis, else standing still. Someone already inside a block (a layout change) may
+ * walk out freely. Both sides run it, so they agree.
+ */
+function slide(room: Walk, pos: Point, next: Point): Point {
+  if (!room.blocks?.length || !isBlocked(room, next) || isBlocked(room, pos)) return next;
+  const alongX = { x: next.x, y: pos.y };
+  if (!isBlocked(room, alongX)) return alongX;
+  const alongY = { x: pos.x, y: next.y };
+  return isBlocked(room, alongY) ? pos : alongY;
+}
+
+/**
+ * The free point nearest `p`: `p` itself, or the closest edge of the block it falls in, clamped to
+ * the walkable area. For taps on a pond or a rack, so the walk has somewhere to end.
+ */
+export function freeSpot(room: Walk, p: Point): Point {
+  const at = clampToWalk(room, p);
+  const block = room.blocks?.find((b) => at.x > b.x && at.x < b.x + b.w && at.y > b.y && at.y < b.y + b.h);
+  if (!block) return at;
+  const exits = [
+    { x: block.x, y: at.y },
+    { x: block.x + block.w, y: at.y },
+    { x: at.x, y: block.y },
+    { x: at.x, y: block.y + block.h },
+  ].map((q) => clampToWalk(room, q));
+  exits.sort((a, b) => Math.hypot(a.x - at.x, a.y - at.y) - Math.hypot(b.x - at.x, b.y - at.y));
+  return exits.find((q) => !isBlocked(room, q)) ?? at;
+}
+
+/**
+ * Longest move checked against blocks at once. Thinner than the thinnest block, so nobody steps
+ * through a tree trunk; a step is cut into moves this long. Cutting at a different place (the
+ * server walks in tick-sized pieces, the browser in frames) changes the result by less than this,
+ * and only along a block's edge.
+ */
+const BLOCK_STEP = 4;
+
+/**
+ * One straight move from `pos`: by `by` (a whole displacement), or `reach` units toward `goal`,
+ * stopping on it. In a room with blocks it goes in pieces of at most `BLOCK_STEP`, each kept out.
+ */
+function move(room: Walk, pos: Point, reach: number, toward: { by: Point } | { goal: Point }): Point {
+  const next = (from: Point, share: number): Point => {
+    if ("by" in toward) return clampToWalk(room, { x: from.x + toward.by.x * share, y: from.y + toward.by.y * share });
+    const length = reach * share;
+    const distance = Math.hypot(toward.goal.x - from.x, toward.goal.y - from.y);
+    if (distance <= length) return toward.goal;
+    return clampToWalk(room, {
+      x: from.x + ((toward.goal.x - from.x) / distance) * length,
+      y: from.y + ((toward.goal.y - from.y) / distance) * length,
+    });
+  };
+  if (!room.blocks?.length) return next(pos, 1);
+  const pieces = Math.max(1, Math.ceil(reach / BLOCK_STEP));
+  let at = pos;
+  for (let i = 0; i < pieces; i++) at = slide(room, at, next(at, 1 / pieces));
+  return at;
+}
+
 /** Where `step` takes someone standing at `pos`, walking for `ms` (which may be less than `step.ms`). */
 export function stepMotion(room: Walk, pos: Point, step: MotionStep, ms: number = step.ms): Point {
   const reach = (WALK_SPEED * ms) / 1000;
-  if ("tx" in step) {
-    const goal = clampToWalk(room, { x: step.tx, y: step.ty });
-    const distance = Math.hypot(goal.x - pos.x, goal.y - pos.y);
-    if (distance <= reach) return goal;
-    return clampToWalk(room, {
-      x: pos.x + ((goal.x - pos.x) / distance) * reach,
-      y: pos.y + ((goal.y - pos.y) / distance) * reach,
-    });
-  }
+  if ("tx" in step) return move(room, pos, reach, { goal: clampToWalk(room, { x: step.tx, y: step.ty }) });
   const length = Math.hypot(step.dx, step.dy);
   if (length === 0) return pos;
   const k = reach / Math.max(1, length);
-  return clampToWalk(room, { x: pos.x + step.dx * k, y: pos.y + step.dy * k });
+  return move(room, pos, reach, { by: { x: step.dx * k, y: step.dy * k } });
 }
 
 /** Total walking time of some steps. */

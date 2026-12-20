@@ -1,11 +1,15 @@
 import {
   AVATAR_RADIUS,
+  isAway,
+  doorSide,
   pomodoroAt,
   roomById,
   type LobbyFacing,
   type LobbyPerson,
   type LobbyRoomDef,
+  type ObjectUse,
   type RoomDoor,
+  type RoomObject,
   type Seat,
 } from "@plaza/contracts";
 import { emoteInfo } from "./emotes";
@@ -13,6 +17,9 @@ import { drawFigure, HEAD_R, headY } from "./figure-draw";
 import { canvasFont } from "./lobby-font";
 import { bubbleAt, emoteAt, EMOTE_MS, type Camera, type Entry, type Point } from "./lobby-state";
 import type { PhotoCache } from "./photo-cache";
+import { drawPetFloor, drawPetOverlays, drawPetsUntil } from "./pets-draw";
+import type { PetFrame } from "./pets-layer";
+import { drawLying, drawObjectFocus, drawObjects, drawStatus, seatPose, tagLift } from "./world-draw";
 
 export type DrawPerson = { entry: Entry; pos: Point; isYou: boolean; walking: boolean; facing: LobbyFacing };
 
@@ -37,6 +44,12 @@ export type Scene = {
   /** The app's font family, read from the page (see lobby-font.ts). */
   font: string;
   photos: PhotoCache;
+  /** Room objects in use (steam rising), by id. See world-draw.ts. */
+  objects?: ReadonlyMap<string, ObjectUse>;
+  /** The object E would use where you stand: outlined, with its verb. */
+  focusObject?: RoomObject | null;
+  /** The room's cats and dogs this frame (pets-layer.ts), drawn in among the people by `y`. */
+  pets?: PetFrame;
 };
 
 const FOCUS_COLOUR = "#e5533d";
@@ -52,21 +65,21 @@ function ringShare(endsAt: number, plannedMs: number, now: number) {
   return Math.min(1, Math.max(0, (endsAt - now) / plannedMs));
 }
 
-function drawCharacter(
-  ctx: CanvasRenderingContext2D,
-  scene: Scene,
-  { entry, pos, isYou, walking, facing }: DrawPerson,
-) {
+function drawCharacter(ctx: CanvasRenderingContext2D, scene: Scene, drawn: DrawPerson) {
+  // Asleep in a bed or hammock: drawn lying down instead.
+  if (drawLying(ctx, scene, drawn)) return;
+  const { entry, pos, isYou, walking, facing } = drawn;
   const { now, reducedMotion, room } = scene;
   const person: LobbyPerson = entry.person;
-  const seated = person.seat !== null;
+  // The presenter's spot is a seat they stand on.
+  const seated = person.seat !== null && seatPose(room.seats.find((seat) => seat.id === person.seat)) !== "stand";
   const bob = walking && !reducedMotion ? Math.abs(Math.sin(now / 90)) * 1.5 : 0;
   const hy = headY(seated, bob);
   const body = reducedMotion ? null : emoteMotion(entry, now);
 
   ctx.save();
   ctx.translate(pos.x, pos.y);
-  if (person.idle) ctx.globalAlpha = 0.55;
+  if (isAway(person)) ctx.globalAlpha = 0.55;
 
   ctx.fillStyle = "rgba(0,0,0,0.22)";
   ctx.beginPath();
@@ -129,7 +142,7 @@ function drawCharacter(
     ctx.stroke();
   }
 
-  if (person.idle) {
+  if (isAway(person)) {
     ctx.fillStyle = "#fff";
     ctx.font = canvasFont(scene.font, R * 0.6, 700);
     ctx.textAlign = "left";
@@ -193,8 +206,8 @@ function drawTag(ctx: CanvasRenderingContext2D, scene: Scene, { entry, pos, isYo
   const tag = `${badge ? `${badge} ` : ""}${name}${focus}`;
   const w = ctx.measureText(tag).width + size * 1.2;
   const h = size * 1.6;
-  const top = pos.y - R * (person.seat ? 1.75 : 2.05) - h;
-  ctx.globalAlpha = person.idle ? 0.7 : 1;
+  const top = pos.y - R * (person.seat ? 1.75 : 2.05) - h - tagLift(scene.room, person);
+  ctx.globalAlpha = isAway(person) ? 0.7 : 1;
   ctx.fillStyle = isYou ? scene.accent : "rgba(22,24,32,0.72)";
   ctx.beginPath();
   ctx.roundRect(pos.x - w / 2, top, w, h, h / 2);
@@ -283,9 +296,12 @@ function drawDoorSign(ctx: CanvasRenderingContext2D, scene: Scene, { door, count
   ctx.textBaseline = "middle";
   const w = ctx.measureText(label).width + size * 1.2;
   const h = size * 1.8;
-  const cx = door.x + door.w / 2;
-  // Top doors carry their sign above the door frame; bottom doors above the floor strip.
-  const cy = door.y <= scene.room.walk.minY ? door.y - 50 : door.y - h * 0.9;
+  const side = doorSide(scene.room, door);
+  // Top doors carry their sign above the door frame, bottom doors above the floor strip, side
+  // doors beside them, inside the room.
+  const cx =
+    side === "left" ? door.x + door.w + w / 2 + 8 : side === "right" ? door.x - w / 2 - 8 : door.x + door.w / 2;
+  const cy = side === "top" ? door.y - 50 : side === "bottom" ? door.y - h * 0.9 : door.y - h * 0.2;
   ctx.fillStyle = "rgba(22,24,32,0.82)";
   ctx.beginPath();
   ctx.roundRect(cx - w / 2, cy - h / 2, w, h, size * 0.4);
@@ -346,6 +362,7 @@ export function drawScene(ctx: CanvasRenderingContext2D, scene: Scene) {
   drawAreaLabels(ctx, scene);
   for (const sign of scene.doors) drawDoorSign(ctx, scene, sign);
 
+  drawObjects(ctx, scene);
   for (const { seat, active } of scene.seats) drawSeatHint(ctx, scene, seat, active);
   if (scene.target) {
     ctx.strokeStyle = scene.accent;
@@ -356,7 +373,17 @@ export function drawScene(ctx: CanvasRenderingContext2D, scene: Scene) {
   }
 
   const people = [...scene.people].sort((a, b) => a.pos.y - b.pos.y);
-  for (const person of people) drawCharacter(ctx, scene, person);
+  const pets = scene.pets;
+  if (pets) drawPetFloor(ctx, pets.cushions);
+  let pet = 0;
+  for (const person of people) {
+    if (pets) pet = drawPetsUntil(ctx, pets, pet, person.pos.y, scene.accent);
+    drawCharacter(ctx, scene, person);
+  }
+  if (pets) drawPetsUntil(ctx, pets, pet, Infinity, scene.accent);
+  for (const person of people) drawStatus(ctx, scene, person);
+  drawObjectFocus(ctx, scene);
+  if (pets) drawPetOverlays(ctx, pets, scene);
   for (const person of people) {
     const top = drawTag(ctx, scene, person);
     drawEmote(ctx, scene, person.entry, person.pos, top);

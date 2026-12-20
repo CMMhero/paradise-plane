@@ -1,9 +1,10 @@
 import { applyTaps, flow, type PuzzleDate } from "@plaza/contracts";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { GamePageFrame } from "../../components/games/game-page-frame";
 import { ResultDialog } from "../../components/games/result-dialog";
 import { SambungPipaGrid } from "../../components/games/sambung-pipa";
 import { Button } from "../../components/ui/button";
+import { Hint } from "../../components/ui/tooltip";
 import { useGame, useGameMove } from "../../hooks/use-games";
 import { refusalText } from "../../lib/games-api";
 
@@ -33,6 +34,8 @@ function writeTaps(date: PuzzleDate, taps: number[] | null) {
   }
 }
 
+const NO_TAPS: number[] = [];
+
 export function SambungPipaPage() {
   const { card, error, refetch } = useGame("sambung-pipa");
   const move = useGameMove("sambung-pipa");
@@ -43,12 +46,16 @@ export function SambungPipaPage() {
 
   const date = today?.date;
   const cells = today ? today.size * today.size : 0;
-  useEffect(() => {
-    if (date) setTaps(readTaps(date, cells));
-  }, [date, cells]);
+  // A new puzzle (or the first one to load) picks up its saved taps while rendering, not in an effect.
+  const puzzle = date ? `${date}:${cells}` : null;
+  const [loadedPuzzle, setLoadedPuzzle] = useState<string | null>(null);
+  if (date && puzzle !== loadedPuzzle) {
+    setLoadedPuzzle(puzzle);
+    setTaps(readTaps(date, cells));
+  }
 
   const won = today?.status === "won";
-  const shown = won ? (today.taps ?? []) : taps;
+  const shown = won ? (today.taps ?? NO_TAPS) : taps;
   const board = useMemo(() => {
     if (!today) return null;
     const tiles = applyTaps(today.tiles, shown);
@@ -91,17 +98,15 @@ export function SambungPipaPage() {
     <GamePageFrame title="Sambung Pipa" number={today?.number} error={error} onRetry={() => void refetch()}>
       {today && board && (
         <div className="flex flex-col items-center gap-4">
-          <p
-            className="text-13 tabular-nums"
-            aria-live="polite"
-            title="Tap a piece to turn it. Connect the tank to the valve. Par is a guide, not a limit."
-          >
-            <span className="font-semibold">{shown.length}</span> {shown.length === 1 ? "turn" : "turns"}
-            <span className="text-secondary">
-              {" "}
-              · par {today.par} · {today.size} × {today.size}
-            </span>
-          </p>
+          <Hint label="Tap a piece to turn it. Connect the tank to the valve. Par is a guide, not a limit.">
+            <p className="text-13 tabular-nums" aria-live="polite">
+              <span className="font-semibold">{shown.length}</span> {shown.length === 1 ? "turn" : "turns"}
+              <span className="text-secondary">
+                {" "}
+                · par {today.par} · {today.size} × {today.size}
+              </span>
+            </p>
+          </Hint>
           <SambungPipaGrid
             size={today.size}
             tankRow={today.tank_row}

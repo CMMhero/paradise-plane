@@ -3,7 +3,10 @@ import { ApiError } from "../common/http";
 import {
   createRadioPlayer,
   DEFAULT_VOLUME,
+  lastListenKey,
+  parseLastListen,
   parseVolume,
+  RESUME_MAX_AGE_MS,
   RETRY_DELAYS_MS,
   STALL_MS,
   volumeKey,
@@ -335,5 +338,178 @@ describe("priming for Safari", () => {
     player.play("main");
     await settle();
     expect(audio.src).toBe("/ok");
+  });
+});
+
+describe("remembered room", () => {
+  const NOW = Date.parse("2026-12-20T09:00:00Z");
+
+  /** A player for `ana` on a page that may already hold a remembered room; gestures are fired by hand. */
+  function reload(storage = new MemoryStorage(), { blocked = false } = {}) {
+    const audio = new FakeAudio();
+    if (blocked) audio.playError = Object.assign(new Error("no"), { name: "NotAllowedError" });
+    let gesture: (() => void) | null = null;
+    let pageHide: (() => void) | null = null;
+    const fetchGrant = vi.fn(async () => ({
+      url: "/stream?token=a",
+      expires_at: new Date(NOW + 60_000).toISOString(),
+    }));
+    const player = createRadioPlayer({
+      createAudio: () => audio,
+      fetchGrant,
+      storage: () => storage,
+      setTimer: (run, ms) => setTimeout(run, ms),
+      clearTimer: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
+      now: () => NOW,
+      onGesture: (run) => {
+        gesture = run;
+        return () => {
+          gesture = null;
+        };
+      },
+      onPageHide: (run) => {
+        pageHide = run;
+      },
+    });
+    return {
+      audio,
+      storage,
+      player,
+      fetchGrant,
+      gesture: () => gesture?.(),
+      waiting: () => gesture !== null,
+      pageHide: () => pageHide?.(),
+    };
+  }
+
+  test("parses only a recent, well-formed entry", () => {
+    expect(parseLastListen(JSON.stringify({ station: "main", at: NOW - 1_000 }), NOW)).toEqual({
+      station: "main",
+      at: NOW - 1_000,
+    });
+    expect(parseLastListen(JSON.stringify({ station: "main", at: NOW - RESUME_MAX_AGE_MS - 1 }), NOW)).toBeNull();
+    expect(parseLastListen(JSON.stringify({ station: "main", at: NOW + 3_600_000 }), NOW)).toBeNull();
+    expect(parseLastListen(JSON.stringify({ station: "", at: NOW }), NOW)).toBeNull();
+    expect(parseLastListen(JSON.stringify({ station: 5, at: NOW }), NOW)).toBeNull();
+    expect(parseLastListen("{not json", NOW)).toBeNull();
+    expect(parseLastListen("", NOW)).toBeNull();
+    expect(parseLastListen(null, NOW)).toBeNull();
+  });
+
+  test("joining remembers the room per person; leaving forgets it", async () => {
+    const page = reload();
+    page.player.use("ana");
+    page.player.play("main");
+    await settle();
+    expect(JSON.parse(page.storage.getItem(lastListenKey("ana"))!)).toEqual({ station: "main", at: NOW });
+    expect(page.storage.getItem(lastListenKey("budi"))).toBeNull();
+    page.player.pause();
+    expect(page.storage.getItem(lastListenKey("ana"))).toBeFalsy();
+  });
+
+  test("a reload joins the remembered room and plays when the browser allows it", async () => {
+    const first = reload();
+    first.player.use("ana");
+    first.player.play("main");
+    await settle();
+
+    const next = reload(first.storage);
+    next.player.use("ana");
+    await settle();
+    expect(next.fetchGrant).toHaveBeenCalledWith("main");
+    expect(next.audio.play).toHaveBeenCalledTimes(1);
+    next.audio.emit("playing");
+    expect(next.player.snapshot()).toMatchObject({ status: "playing", station: "main", resume: null });
+  });
+
+  test("a blocked autoplay waits quietly and the first gesture resumes it", async () => {
+    const first = reload();
+    first.player.use("ana");
+    first.player.play("main");
+    await settle();
+
+    const next = reload(first.storage, { blocked: true });
+    next.player.use("ana");
+    await settle();
+    expect(next.player.snapshot()).toMatchObject({ status: "idle", error: null, resume: "main" });
+    expect(next.waiting()).toBe(true);
+    // The grant is fetched ahead, so the gesture starts the audio without a network wait.
+    expect(next.fetchGrant).toHaveBeenCalledTimes(2);
+
+    next.audio.playError = null;
+    next.gesture();
+    await settle();
+    expect(next.waiting()).toBe(false);
+    expect(next.player.snapshot()).toMatchObject({ station: "main", resume: null });
+    expect(next.audio.play).toHaveBeenCalledTimes(2);
+    // The Resume button's own click, right after the page-wide gesture, does nothing more.
+    next.player.resumeNow();
+    expect(next.audio.play).toHaveBeenCalledTimes(2);
+  });
+
+  test("a gesture still refused keeps waiting instead of showing an error", async () => {
+    const first = reload();
+    first.player.use("ana");
+    first.player.play("main");
+    await settle();
+    const next = reload(first.storage, { blocked: true });
+    next.player.use("ana");
+    await settle();
+    next.gesture();
+    await settle();
+    expect(next.player.snapshot()).toMatchObject({ error: null, resume: "main" });
+    expect(next.waiting()).toBe(true);
+  });
+
+  test("leaving while it waits forgets the room and stops waiting", async () => {
+    const first = reload();
+    first.player.use("ana");
+    first.player.play("main");
+    await settle();
+    const next = reload(first.storage, { blocked: true });
+    next.player.use("ana");
+    await settle();
+    next.player.pause();
+    expect(next.waiting()).toBe(false);
+    expect(next.player.snapshot().resume).toBeNull();
+    expect(next.storage.getItem(lastListenKey("ana"))).toBeFalsy();
+  });
+
+  test("a closed room is forgotten, and a stale or junk entry is cleared without playing", async () => {
+    const storage = new MemoryStorage();
+    storage.setItem(lastListenKey("ana"), JSON.stringify({ station: "gone", at: NOW }));
+    const next = reload(storage);
+    next.fetchGrant.mockRejectedValueOnce(new ApiError(404, "not_found"));
+    next.player.use("ana");
+    await settle();
+    expect(storage.getItem(lastListenKey("ana"))).toBeFalsy();
+
+    storage.setItem(lastListenKey("ana"), JSON.stringify({ station: "main", at: NOW - RESUME_MAX_AGE_MS - 1 }));
+    const stale = reload(storage);
+    stale.player.use("ana");
+    await settle();
+    expect(stale.fetchGrant).not.toHaveBeenCalled();
+    expect(storage.getItem(lastListenKey("ana"))).toBeFalsy();
+  });
+
+  test("restores once per visit, and not over something already playing", async () => {
+    const storage = new MemoryStorage();
+    storage.setItem(lastListenKey("ana"), JSON.stringify({ station: "main", at: NOW }));
+    const page = reload(storage);
+    page.player.use("ana");
+    await settle();
+    page.player.restore();
+    await settle();
+    expect(page.fetchGrant).toHaveBeenCalledTimes(1);
+  });
+
+  test("the page going away stamps the room it is playing", async () => {
+    const page = reload();
+    page.player.use("ana");
+    page.player.play("main");
+    await settle();
+    page.storage.setItem(lastListenKey("ana"), JSON.stringify({ station: "main", at: NOW - 1 }));
+    page.pageHide();
+    expect(JSON.parse(page.storage.getItem(lastListenKey("ana"))!).at).toBe(NOW);
   });
 });

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { nearestSize, overlaps, packDense } from "./board.ts";
+import { overlaps, packDense } from "./board.ts";
 import type { PlazaFeature } from "./features.ts";
 import { DEFAULT_STATION, LyricLine, LyricsStatus, RadioOffReason, StationId } from "./radio.ts";
 import { IssuePriority } from "./space-api.ts";
@@ -22,6 +22,8 @@ const clockTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "use HH:MM");
 
 /** Tile size as `<columns>x<rows>`. */
 export type TileSize = `${1 | 2 | 3 | 4}x${1 | 2 | 3 | 4}`;
+/** The widest and tallest a tile can be: the widest grid (Home and the largest display) is 4 cells. */
+export const MAX_TILE_SPAN = 4;
 
 export function sizeOf(size: TileSize): { w: number; h: number } {
   const [w, h] = size.split("x").map(Number);
@@ -200,8 +202,13 @@ export type WidgetSource =
 export type WidgetDef = {
   name: string;
   description: string;
-  sizes: readonly TileSize[];
-  /** Must be in `sizes`. Used when a tile is added. */
+  /**
+   * The smallest and largest tile, in grid cells. Every width and height in between is allowed,
+   * so a tile can be resized one cell at a time; the renderer adapts by size class (`sizeClass`).
+   */
+  minSize: TileSize;
+  maxSize: TileSize;
+  /** Between `minSize` and `maxSize`. Used when a tile is added. */
   defaultSize: TileSize;
   /** Every field has a default, so `{}` is valid options. */
   options: z.ZodObject;
@@ -228,7 +235,8 @@ export const WIDGETS = {
   clock: {
     name: "Clock",
     description: "Time and date. Runs on the screen, never needs the network.",
-    sizes: ["2x1", "1x1", "2x2", "4x1"],
+    minSize: "1x1",
+    maxSize: "4x4",
     defaultSize: "2x1",
     options: z.object({
       seconds: z.boolean().default(false).describe("Show seconds"),
@@ -242,7 +250,8 @@ export const WIDGETS = {
   logo: {
     name: "Company logo",
     description: "PT Paradise Perkasa logo.",
-    sizes: ["1x1", "2x1", "2x2"],
+    minSize: "1x1",
+    maxSize: "4x4",
     defaultSize: "1x1",
     options: noOptions,
     source: { kind: "server", feed: "brand" },
@@ -253,7 +262,8 @@ export const WIDGETS = {
   tasks: {
     name: "My tasks",
     description: "Open Space items assigned to you, closest due date first.",
-    sizes: ["1x2", "1x1", "2x1", "2x2", "1x3"],
+    minSize: "1x1",
+    maxSize: "4x4",
     defaultSize: "1x2",
     options: z.object({ limit: z.int().min(1).max(10).default(10).describe("Most items to list") }),
     source: { kind: "server", feed: "tasks" },
@@ -264,7 +274,8 @@ export const WIDGETS = {
   calendar: {
     name: "Calendar",
     description: "This month, with your due dates and office holidays.",
-    sizes: ["1x1", "1x2", "2x2"],
+    minSize: "1x1",
+    maxSize: "4x4",
     defaultSize: "1x1",
     options: noOptions,
     source: { kind: "server", feed: "calendar" },
@@ -275,7 +286,8 @@ export const WIDGETS = {
   weather: {
     name: "Weather",
     description: "Now and the next hours, from Open-Meteo.",
-    sizes: ["1x1", "2x1", "1x2", "2x2"],
+    minSize: "1x1",
+    maxSize: "4x4",
     defaultSize: "1x1",
     options: z.object({
       label: z.string().trim().min(1).max(40).default("Tangerang").describe("Place name"),
@@ -290,7 +302,8 @@ export const WIDGETS = {
   timer: {
     name: "Timer",
     description: "A countdown you start and pause on the screen.",
-    sizes: ["1x1", "2x1"],
+    minSize: "1x1",
+    maxSize: "4x4",
     defaultSize: "1x1",
     options: z.object({ minutes: z.int().min(1).max(180).default(25).describe("Minutes") }),
     source: { kind: "client" },
@@ -301,7 +314,8 @@ export const WIDGETS = {
   countdown: {
     name: "Countdown",
     description: "Time left until closing time, which follows the office hours, or until a fixed time.",
-    sizes: ["1x1", "2x1"],
+    minSize: "1x1",
+    maxSize: "4x4",
     defaultSize: "1x1",
     options: z.object({
       label: z.string().trim().min(1).max(40).default(COUNTDOWN_LABEL).describe("Label"),
@@ -319,7 +333,8 @@ export const WIDGETS = {
   announcements: {
     name: "Announcements",
     description: "Office announcements.",
-    sizes: ["2x1", "1x1", "2x2", "1x2", "4x1"],
+    minSize: "1x1",
+    maxSize: "4x4",
     defaultSize: "2x1",
     options: noOptions,
     source: { kind: "server", feed: "announcements" },
@@ -330,7 +345,8 @@ export const WIDGETS = {
   radio: {
     name: "Radio",
     description: "What a radio room is playing, with synced lyrics.",
-    sizes: ["1x1", "2x1", "2x2", "3x2", "4x2", "4x3"],
+    minSize: "1x1",
+    maxSize: "4x4",
     defaultSize: "2x2",
     options: z.object({
       // `input` tells the board editor to offer a room picker instead of a text box.
@@ -344,7 +360,8 @@ export const WIDGETS = {
   stats: {
     name: "My stats",
     description: "Your week: XP, items finished, on-time rate, focus minutes and streak.",
-    sizes: ["2x1", "1x1", "2x2", "4x1"],
+    minSize: "1x1",
+    maxSize: "4x4",
     defaultSize: "2x1",
     options: noOptions,
     source: { kind: "server", feed: "stats" },
@@ -355,7 +372,8 @@ export const WIDGETS = {
   kpi: {
     name: "Weekly goals",
     description: "Your own targets for the week: items finished, on-time rate and focus minutes.",
-    sizes: ["2x1", "1x1", "2x2"],
+    minSize: "1x1",
+    maxSize: "4x4",
     defaultSize: "2x1",
     options: z.object({
       items: z.int().min(1).max(100).default(5).describe("Items to finish a week"),
@@ -370,7 +388,8 @@ export const WIDGETS = {
   kanban: {
     name: "Kanban",
     description: "Your Space items in columns by state. Read only; open a card to work on it in Space.",
-    sizes: ["4x2", "1x1", "2x1", "2x2", "3x2", "4x3", "4x4"],
+    minSize: "1x1",
+    maxSize: "4x4",
     defaultSize: "4x2",
     options: noOptions,
     source: { kind: "server", feed: "kanban" },
@@ -382,7 +401,8 @@ export const WIDGETS = {
     ...session,
     name: "Focus timer",
     description: "Start, pause and finish a focus block without leaving the board.",
-    sizes: ["1x1", "2x1", "2x2"],
+    minSize: "1x1",
+    maxSize: "4x4",
     defaultSize: "2x1",
     feature: "focus",
   },
@@ -390,7 +410,8 @@ export const WIDGETS = {
     ...session,
     name: "Streak",
     description: "Your work-day streak and this week; the heatmap at the widest size.",
-    sizes: ["1x1", "2x1", "2x2", "4x2"],
+    minSize: "1x1",
+    maxSize: "4x4",
     defaultSize: "2x1",
     feature: null,
   },
@@ -398,7 +419,8 @@ export const WIDGETS = {
     ...session,
     name: "XP and class",
     description: "Season XP and progress to the next flange class.",
-    sizes: ["1x1", "2x1", "2x2"],
+    minSize: "1x1",
+    maxSize: "4x4",
     defaultSize: "2x1",
     feature: "arena",
   },
@@ -406,7 +428,8 @@ export const WIDGETS = {
     ...session,
     name: "Leaderboard",
     description: "This week's top five, and where you stand.",
-    sizes: ["1x1", "2x1", "1x2", "2x2"],
+    minSize: "1x1",
+    maxSize: "4x4",
     defaultSize: "2x2",
     feature: "arena",
   },
@@ -414,7 +437,8 @@ export const WIDGETS = {
     ...session,
     name: "Badges",
     description: "The badges you pinned to your profile, or your latest.",
-    sizes: ["2x1", "1x1", "2x2", "4x1"],
+    minSize: "1x1",
+    maxSize: "4x4",
     defaultSize: "2x1",
     feature: "arena",
   },
@@ -422,7 +446,8 @@ export const WIDGETS = {
     ...session,
     name: "Daily games",
     description: "Today's five daily games, and whether you've played.",
-    sizes: ["2x1", "1x1", "2x2"],
+    minSize: "1x1",
+    maxSize: "4x4",
     defaultSize: "2x1",
     feature: "games",
   },
@@ -430,7 +455,8 @@ export const WIDGETS = {
     ...session,
     name: "Daily SAP",
     description: "Today's SAP Lab card.",
-    sizes: ["2x1", "1x1", "2x2"],
+    minSize: "1x1",
+    maxSize: "4x4",
     defaultSize: "2x1",
     feature: "sap-lab",
   },
@@ -438,7 +464,8 @@ export const WIDGETS = {
     ...session,
     name: "Lobby",
     description: "Who is in the lobby right now.",
-    sizes: ["1x1", "2x1", "2x2"],
+    minSize: "1x1",
+    maxSize: "4x4",
     defaultSize: "2x1",
     feature: "lobby",
   },
@@ -449,70 +476,80 @@ export const WIDGETS = {
     ...host,
     name: "Needs attention",
     description: "Work items that need you: overdue, due soon, waiting on your review.",
-    sizes: ["4x2", "4x1", "2x2", "4x3"],
+    minSize: "2x1",
+    maxSize: "4x4",
     defaultSize: "4x2",
   },
   "host:quick_links": {
     ...host,
     name: "Quick links",
     description: "Your links and the ones shared with you.",
-    sizes: ["2x2", "2x1", "4x1", "4x2"],
+    minSize: "2x1",
+    maxSize: "4x4",
     defaultSize: "2x2",
   },
   "host:recents": {
     ...host,
     name: "Recents",
     description: "Work items, pages and projects you opened lately.",
-    sizes: ["2x2", "2x3", "4x2", "4x3"],
+    minSize: "2x2",
+    maxSize: "4x4",
     defaultSize: "2x2",
   },
   "host:my_stickies": {
     ...host,
     name: "Stickies",
     description: "Your sticky notes. Write a new one right here.",
-    sizes: ["4x2", "2x2", "2x3", "4x3"],
+    minSize: "2x2",
+    maxSize: "4x4",
     defaultSize: "4x2",
   },
   "host:announcements": {
     ...host,
     name: "Announcements",
     description: "The latest posts in the company announcements channel.",
-    sizes: ["2x2", "4x1", "4x2"],
+    minSize: "2x1",
+    maxSize: "4x4",
     defaultSize: "2x2",
   },
   "host:changelog": {
     ...host,
     name: "What's new",
     description: "The latest Space release notes.",
-    sizes: ["2x2", "4x1", "4x2"],
+    minSize: "2x1",
+    maxSize: "4x4",
     defaultSize: "2x2",
   },
   "host:my_work": {
     ...host,
     name: "My work",
     description: "Open work items assigned to you, with state and priority.",
-    sizes: ["2x2", "1x1", "2x1", "2x3", "4x2"],
+    minSize: "1x1",
+    maxSize: "4x4",
     defaultSize: "2x2",
   },
   "host:inbox": {
     ...host,
     name: "Inbox",
     description: "Unread notifications and the latest few.",
-    sizes: ["2x2", "1x1", "2x1", "4x1"],
+    minSize: "1x1",
+    maxSize: "4x4",
     defaultSize: "2x2",
   },
   "host:favorites": {
     ...host,
     name: "Favorites",
     description: "Your favorite projects, pages and views, as in the sidebar.",
-    sizes: ["2x2", "1x1", "2x1", "4x1"],
+    minSize: "1x1",
+    maxSize: "4x4",
     defaultSize: "2x2",
   },
   "host:cycles": {
     ...host,
     name: "Active cycles",
     description: "How far the cycles running now have come.",
-    sizes: ["2x2", "1x1", "2x1", "4x1"],
+    minSize: "1x1",
+    maxSize: "4x4",
     defaultSize: "2x2",
   },
 } as const satisfies Record<string, WidgetDef>;
@@ -555,6 +592,38 @@ export const catalogFor = (surface: Surface, isOn: (feature: string) => boolean 
     return def.surfaces.includes(surface) && widgetOn(def, isOn);
   });
 
+export type CellSize = { w: number; h: number };
+
+/** A widget's size range in cells, narrowed to a grid when one is given (a tile can't be wider than the grid). */
+export function sizeRange(widget: WidgetKey, grid?: { cols: number; rows: number }): { min: CellSize; max: CellSize } {
+  const def: WidgetDef = WIDGETS[widget];
+  const min = sizeOf(def.minSize);
+  const max = sizeOf(def.maxSize);
+  if (!grid) return { min, max };
+  return { min, max: { w: Math.min(max.w, grid.cols), h: Math.min(max.h, grid.rows) } };
+}
+
+/** Whether a widget may be `w` by `h` cells. */
+export function sizeAllowed(widget: WidgetKey, w: number, h: number): boolean {
+  const { min, max } = sizeRange(widget);
+  return Number.isInteger(w) && Number.isInteger(h) && w >= min.w && w <= max.w && h >= min.h && h <= max.h;
+}
+
+/** `want` pulled into the widget's range (and the grid, when given). */
+export function clampSize(widget: WidgetKey, want: CellSize, grid?: { cols: number; rows: number }): CellSize {
+  const { min, max } = sizeRange(widget, grid);
+  const fit = (value: number, lo: number, hi: number) => Math.max(lo, Math.min(Math.max(lo, hi), Math.round(value)));
+  return { w: fit(want.w, min.w, max.w), h: fit(want.h, min.h, max.h) };
+}
+
+/** Every size the widget allows that fits the grid, smallest area first. At most 16. */
+export function allowedSizes(widget: WidgetKey, grid?: { cols: number; rows: number }): CellSize[] {
+  const { min, max } = sizeRange(widget, grid);
+  const sizes: CellSize[] = [];
+  for (let h = min.h; h <= max.h; h++) for (let w = min.w; w <= max.w; w++) sizes.push({ w, h });
+  return sizes.sort((a, b) => a.w * a.h - b.w * b.h || a.w - b.w);
+}
+
 /** Registry invariants the type system can't express. Server boot and tests call this. */
 export function registryProblems(
   widgets: Record<string, WidgetDef> = WIDGETS,
@@ -562,8 +631,13 @@ export function registryProblems(
 ): string[] {
   const problems: string[] = [];
   for (const [key, def] of Object.entries(widgets)) {
-    if (!def.sizes.includes(def.defaultSize)) problems.push(`${key}: default size ${def.defaultSize} is not allowed`);
-    for (const size of def.sizes) {
+    const min = sizeOf(def.minSize);
+    const max = sizeOf(def.maxSize);
+    const def0 = sizeOf(def.defaultSize);
+    if (min.w > max.w || min.h > max.h) problems.push(`${key}: min size ${def.minSize} is bigger than ${def.maxSize}`);
+    if (def0.w < min.w || def0.w > max.w || def0.h < min.h || def0.h > max.h)
+      problems.push(`${key}: default size ${def.defaultSize} is not allowed`);
+    for (const size of [def.minSize, def.maxSize]) {
       const { w, h } = sizeOf(size);
       if (!grids.some(({ cols, rows }) => w <= cols && h <= rows)) problems.push(`${key}: ${size} fits no grid`);
     }
@@ -573,9 +647,8 @@ export function registryProblems(
     const isHost = def.source.kind === "host";
     if (isHost !== key.startsWith("host:")) problems.push(`${key}: host widgets, and only they, are named host:<key>`);
     if (isHost && def.roomSafe) problems.push(`${key}: a host widget needs a Space session, so it can't be room safe`);
-    // The host's widgets need room to work, so they may skip 1x1; snapSize then takes the nearest size.
-    if (!isHost && !def.sizes.includes("1x1"))
-      problems.push(`${key}: needs 1x1, so a stored tile can always shrink to fit`);
+    // The host's widgets need room to work, so they may start above 1x1; snapSize then grows a smaller stored tile.
+    if (!isHost && def.minSize !== "1x1") problems.push(`${key}: needs 1x1, so a stored tile can always shrink to fit`);
   }
   return problems;
 }
@@ -589,10 +662,17 @@ const StoredWidgetKey = z.preprocess(
 export const LayoutTile = z.object({
   id: z.string().min(1).max(40),
   widget: StoredWidgetKey,
-  x: z.int().min(0),
-  y: z.int().min(0),
-  w: z.int().min(1),
-  h: z.int().min(1),
+  // Bounds no saved board could pass: the widest grid is MAX_TILE_SPAN columns, the tallest HOME_GRID.rows.
+  x: z
+    .int()
+    .min(0)
+    .max(MAX_TILE_SPAN - 1),
+  y: z
+    .int()
+    .min(0)
+    .max(HOME_GRID.rows - 1),
+  w: z.int().min(1).max(MAX_TILE_SPAN),
+  h: z.int().min(1).max(MAX_TILE_SPAN),
   options: z.record(z.string(), z.unknown()).default({}),
   /**
    * Home only: switched off in "Customize". The tile keeps its place and size, so switching it on
@@ -603,16 +683,13 @@ export const LayoutTile = z.object({
 export type LayoutTile = z.infer<typeof LayoutTile>;
 
 /**
- * The size a stored tile takes when its own is no longer allowed: the nearest allowed size that
- * is no wider and no taller, so it never grows into a neighbour. Every widget allows 1x1
- * (`registryProblems`), so there always is one.
+ * The size a stored tile takes when its own is no longer allowed: pulled into the widget's range.
+ * Boards saved when widgets had a few preset sizes are always inside the range (each preset is),
+ * so they come back unchanged. A tile only grows when it is below a host widget's minimum; Home
+ * packs a board again when that makes tiles overlap (`migrateTiles`).
  */
-export function snapSize(widget: WidgetKey, w: number, h: number): { w: number; h: number } {
-  const def: WidgetDef = WIDGETS[widget];
-  const sizes = def.sizes.map(sizeOf);
-  if (sizes.some((size) => size.w === w && size.h === h)) return { w, h };
-  const smaller = sizes.filter((size) => size.w <= w && size.h <= h);
-  return nearestSize(smaller.length > 0 ? smaller : sizes, { w, h });
+export function snapSize(widget: WidgetKey, w: number, h: number): CellSize {
+  return sizeAllowed(widget, w, h) ? { w, h } : clampSize(widget, { w, h });
 }
 
 /**
@@ -727,8 +804,8 @@ export function checkTiles(
     if (ids.has(tile.id)) problems.push({ ...where, code: "duplicate_id", tile: tile.id });
     ids.add(tile.id);
 
-    const size = `${tile.w}x${tile.h}` as TileSize;
-    if (!def.sizes.includes(size)) problems.push({ ...where, code: "size_not_allowed", tile: tile.id, size });
+    if (!sizeAllowed(tile.widget, tile.w, tile.h))
+      problems.push({ ...where, code: "size_not_allowed", tile: tile.id, size: `${tile.w}x${tile.h}` });
     if (!def.surfaces.includes(at.surface) || (tile.hidden && at.surface !== "home"))
       problems.push({ ...where, code: "wrong_surface", tile: tile.id });
     if (at.roomBoard && !def.roomSafe) problems.push({ ...where, code: "not_room_safe", tile: tile.id });

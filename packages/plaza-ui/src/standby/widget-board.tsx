@@ -1,4 +1,4 @@
-import { WIDGETS, type Direction, type LayoutTile } from "@plaza/contracts";
+import { sizeClass, sizeRange, WIDGETS, type Direction, type LayoutTile } from "@plaza/contracts";
 import { GripVertical, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { cn } from "../lib/utils";
@@ -22,7 +22,7 @@ import "./board-motion.css";
 
 const ARROWS: Record<string, Direction> = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down" };
 
-/** How a board can be edited. `free`: drag anywhere and resize by the corner. `order` (phones): drag reorders, heights by preset. */
+/** How a board can be edited. `free`: drag anywhere and resize by the corner or an edge. `order` (phones): drag reorders, height by stepper. */
 export type BoardEditing = {
   mode: "free" | "order";
   /** The board after `op`, or null when the grid can't take it. Drags preview through this. */
@@ -32,15 +32,18 @@ export type BoardEditing = {
   onSelect?: (id: string) => void;
   /** An empty cell was tapped (fixed grids only). */
   onEmpty?: (x: number, y: number) => void;
-  /** Extra controls on a tile while editing (the phone's height presets). */
+  /** Extra controls on a tile while editing (the phone's height stepper). */
   tools?: (tile: LayoutTile) => ReactNode;
 };
 
 type Kind = "move" | "resize";
+/** Which way a resize handle pulls: the corner both, the right edge the width, the bottom edge the height. */
+type Axis = "both" | "x" | "y";
 
 /** A drag in progress. Lives in a ref: pointer moves write the tile's transform, not React state. */
 type Session = {
   kind: Kind;
+  axis: Axis;
   id: string;
   pointer: number;
   /** The dragged cell. */
@@ -71,6 +74,7 @@ type Session = {
 /** A finger resting on a tile, before the hold lifts it. */
 type Press = {
   kind: Kind;
+  axis: Axis;
   tile: LayoutTile;
   pointer: number;
   el: HTMLElement;
@@ -97,6 +101,11 @@ type Props = {
 };
 
 const describe = (t: LayoutTile) => `${WIDGETS[t.widget].name}, column ${t.x + 1}, row ${t.y + 1}, ${t.w} by ${t.h}`;
+/** The size range, for the keyboard hint: "1 by 1 to 4 by 4". */
+const rangeText = (t: LayoutTile) => {
+  const { min, max } = sizeRange(t.widget);
+  return `${min.w} by ${min.h} to ${max.w} by ${max.h}`;
+};
 
 const noop = () => {};
 type DragHandlers = {
@@ -218,9 +227,11 @@ function useFlip(
 
 /**
  * The widget grid for every board: a display, its editor and Plaza Home. Tiles sit on a CSS grid
- * at their `x`, `y`, `w`, `h`. While editing, each tile gets a drag handle, a resize corner (free
- * mode) and a remove button, and takes the keyboard: arrows move it, Shift+arrows resize it,
- * Delete removes it.
+ * at their `x`, `y`, `w`, `h`. Each cell carries its size class (`data-size`) and its span in cells
+ * (`--tw`, `--th`), so a widget's CSS can lay itself out for any size in its range. While editing,
+ * each tile gets a drag handle, a resize corner and right and bottom edges (free mode) and a remove
+ * button, and takes the keyboard: arrows move it, Shift+arrows resize it one cell at a time,
+ * Delete removes it. Resizing snaps to whole cells inside the widget's size range.
  *
  * Dragging: the tile follows the pointer on a GPU transform, written once per animation frame; it
  * is never re-placed on the grid while it moves. A dashed placeholder shows where it will land and
@@ -249,7 +260,9 @@ export function WidgetBoard({ tiles, cols, rows, render, editing = null, view = 
 
   // What the window listeners read: always this render's props.
   const live = useRef({ editing, base, cols, rows, rowCount });
-  live.current = { editing, base, cols, rows, rowCount };
+  useLayoutEffect(() => {
+    live.current = { editing, base, cols, rows, rowCount };
+  });
 
   const commit = (op: BoardOp, tile: LayoutTile) => {
     const next = editing?.propose(op);
@@ -261,6 +274,27 @@ export function WidgetBoard({ tiles, cols, rows, render, editing = null, view = 
     const moved = next.find((t) => t.id === tile.id);
     setSaid(moved ? describe(moved) : `${WIDGETS[tile.widget].name} removed.`);
   };
+
+  // Window listeners for a drag and for a touch hold, bound once (declared before the functions
+  // that add and remove them); they call this render's handlers, set after each commit below.
+  const handlers = useRef<DragHandlers>({ move: noop, up: noop, cancel: noop, key: noop });
+  const [listeners] = useState(() => ({
+    move: (event: PointerEvent) => handlers.current.move(event),
+    up: (event: PointerEvent) => handlers.current.up(event),
+    cancel: (event: PointerEvent) => handlers.current.cancel(event),
+    key: (event: KeyboardEvent) => handlers.current.key(event),
+  }));
+  const stopListening = () => {
+    window.removeEventListener("pointermove", listeners.move);
+    window.removeEventListener("pointerup", listeners.up);
+    window.removeEventListener("pointercancel", listeners.cancel);
+    window.removeEventListener("keydown", listeners.key, true);
+  };
+  const pressHandlers = useRef<PressHandlers>({ move: noop, end: noop });
+  const [pressListeners] = useState(() => ({
+    move: (event: PointerEvent) => pressHandlers.current.move(event),
+    end: (event: PointerEvent) => pressHandlers.current.end(event),
+  }));
 
   /** Re-aim the drag at its current fractional cell, and preview the board there when the aim changes. */
   const retarget = (s: Session, now: number) => {
@@ -292,8 +326,8 @@ export function WidgetBoard({ tiles, cols, rows, render, editing = null, view = 
     setPreview(s.preview);
   };
 
-  /** One animation frame of a drag: scroll at the edges, move the tile, re-aim. */
-  const frame = () => {
+  /** One animation frame of a drag: scroll at the edges, move the tile, re-aim. `now` is the frame's timestamp. */
+  const frame = (now: number) => {
     const s = session.current;
     if (!s) return;
     s.frame = 0;
@@ -312,12 +346,17 @@ export function WidgetBoard({ tiles, cols, rows, render, editing = null, view = 
         y: clamp(origin.y + s.dy / s.row, 0, (fixed ?? shownRows) - origin.h),
       };
     } else {
+      // Snapping to the widget's range happens here too, so the size label never shows a size the drop would refuse.
+      const { min, max } = sizeRange(origin.widget);
       s.at = {
-        x: clamp(origin.w + s.dx / s.col, 1, columns - origin.x),
-        y: clamp(origin.h + s.dy / s.row, 1, fixed === null ? Number.MAX_SAFE_INTEGER : fixed - origin.y),
+        x: s.axis === "y" ? origin.w : clamp(origin.w + s.dx / s.col, min.w, Math.min(max.w, columns - origin.x)),
+        y:
+          s.axis === "x"
+            ? origin.h
+            : clamp(origin.h + s.dy / s.row, min.h, Math.min(max.h, fixed === null ? max.h : fixed - origin.y)),
       };
     }
-    retarget(s, performance.now());
+    retarget(s, now);
     if (speed) s.frame = requestAnimationFrame(frame);
   };
 
@@ -327,7 +366,7 @@ export function WidgetBoard({ tiles, cols, rows, render, editing = null, view = 
     // A move that hasn't had its frame yet still counts: the drop lands where the pointer let go.
     if (s.frame) {
       cancelAnimationFrame(s.frame);
-      frame();
+      frame(performance.now());
       if (s.frame) cancelAnimationFrame(s.frame);
     }
     session.current = null;
@@ -345,44 +384,34 @@ export function WidgetBoard({ tiles, cols, rows, render, editing = null, view = 
     setActive(null);
   };
 
-  // Window listeners for a drag, bound once; they call this render's handlers.
-  const handlers = useRef<DragHandlers>({ move: noop, up: noop, cancel: noop, key: noop });
-  handlers.current = {
-    move: (event) => {
-      const s = session.current;
-      if (!s || event.pointerId !== s.pointer) return;
-      s.x = event.clientX;
-      s.y = event.clientY;
-      if (!s.frame) s.frame = requestAnimationFrame(frame);
-    },
-    up: (event) => {
-      if (session.current && event.pointerId === session.current.pointer) finish(true);
-    },
-    cancel: (event) => {
-      if (session.current && event.pointerId === session.current.pointer) finish(false);
-    },
-    key: (event) => {
-      if (event.key !== "Escape" || !session.current) return;
-      event.preventDefault();
-      event.stopPropagation();
-      finish(false);
-    },
-  };
-  const [listeners] = useState(() => ({
-    move: (event: PointerEvent) => handlers.current.move(event),
-    up: (event: PointerEvent) => handlers.current.up(event),
-    cancel: (event: PointerEvent) => handlers.current.cancel(event),
-    key: (event: KeyboardEvent) => handlers.current.key(event),
-  }));
-  const stopListening = () => {
-    window.removeEventListener("pointermove", listeners.move);
-    window.removeEventListener("pointerup", listeners.up);
-    window.removeEventListener("pointercancel", listeners.cancel);
-    window.removeEventListener("keydown", listeners.key, true);
-  };
+  // The drag handlers for the listeners above: always this render's functions.
+  useLayoutEffect(() => {
+    handlers.current = {
+      move: (event) => {
+        const s = session.current;
+        if (!s || event.pointerId !== s.pointer) return;
+        s.x = event.clientX;
+        s.y = event.clientY;
+        if (!s.frame) s.frame = requestAnimationFrame(frame);
+      },
+      up: (event) => {
+        if (session.current && event.pointerId === session.current.pointer) finish(true);
+      },
+      cancel: (event) => {
+        if (session.current && event.pointerId === session.current.pointer) finish(false);
+      },
+      key: (event) => {
+        if (event.key !== "Escape" || !session.current) return;
+        event.preventDefault();
+        event.stopPropagation();
+        finish(false);
+      },
+    };
+  });
 
   const startDrag = (
     kind: Kind,
+    axis: Axis,
     tile: LayoutTile,
     pointer: number,
     from: { x: number; y: number },
@@ -409,6 +438,7 @@ export function WidgetBoard({ tiles, cols, rows, render, editing = null, view = 
     cell?.getAnimations?.().forEach((a) => a.cancel());
     session.current = {
       kind,
+      axis,
       id: tile.id,
       pointer,
       el: cell,
@@ -454,7 +484,7 @@ export function WidgetBoard({ tiles, cols, rows, render, editing = null, view = 
     if (!p) return;
     endPress();
     navigator.vibrate?.(10);
-    startDrag(p.kind, p.tile, p.pointer, { x: p.startX, y: p.startY }, p.el);
+    startDrag(p.kind, p.axis, p.tile, p.pointer, { x: p.startX, y: p.startY }, p.el);
     const s = session.current;
     if (s && (p.x !== p.startX || p.y !== p.startY)) {
       s.x = p.x;
@@ -462,30 +492,28 @@ export function WidgetBoard({ tiles, cols, rows, render, editing = null, view = 
       s.frame = requestAnimationFrame(frame);
     }
   };
-  const pressHandlers = useRef<PressHandlers>({ move: noop, end: noop });
-  pressHandlers.current = {
-    move: (event) => {
-      const p = press.current;
-      if (!p || event.pointerId !== p.pointer) return;
-      p.x = event.clientX;
-      p.y = event.clientY;
-      if (Math.hypot(p.x - p.startX, p.y - p.startY) > HOLD_SLOP) {
-        if (p.eager) lift();
-        else endPress();
-      }
-    },
-    end: (event) => {
-      if (press.current && event.pointerId === press.current.pointer) endPress();
-    },
-  };
-  const [pressListeners] = useState(() => ({
-    move: (event: PointerEvent) => pressHandlers.current.move(event),
-    end: (event: PointerEvent) => pressHandlers.current.end(event),
-  }));
-  const startPress = (kind: Kind, tile: LayoutTile, event: React.PointerEvent, eager: boolean) => {
+  useLayoutEffect(() => {
+    pressHandlers.current = {
+      move: (event) => {
+        const p = press.current;
+        if (!p || event.pointerId !== p.pointer) return;
+        p.x = event.clientX;
+        p.y = event.clientY;
+        if (Math.hypot(p.x - p.startX, p.y - p.startY) > HOLD_SLOP) {
+          if (p.eager) lift();
+          else endPress();
+        }
+      },
+      end: (event) => {
+        if (press.current && event.pointerId === press.current.pointer) endPress();
+      },
+    };
+  });
+  const startPress = (kind: Kind, axis: Axis, tile: LayoutTile, event: React.PointerEvent, eager: boolean) => {
     endPress();
     press.current = {
       kind,
+      axis,
       tile,
       pointer: event.pointerId,
       el: event.currentTarget as HTMLElement,
@@ -529,18 +557,28 @@ export function WidgetBoard({ tiles, cols, rows, render, editing = null, view = 
   );
 
   /** Mouse and pen start at once on a handle; touch starts on a hold (or, on a handle, as soon as it moves). */
-  const onHandleDown = (kind: Kind, tile: LayoutTile) => (event: React.PointerEvent) => {
-    if (!editing || event.button !== 0) return;
-    event.stopPropagation();
-    if (event.pointerType === "touch") return startPress(kind, tile, event, true);
-    event.preventDefault();
-    startDrag(kind, tile, event.pointerId, { x: event.clientX, y: event.clientY }, event.currentTarget as HTMLElement);
-  };
+  const onHandleDown =
+    (kind: Kind, tile: LayoutTile, axis: Axis = "both") =>
+    (event: React.PointerEvent) => {
+      if (!editing || event.button !== 0) return;
+      event.stopPropagation();
+      if (event.pointerType === "touch") return startPress(kind, axis, tile, event, true);
+      event.preventDefault();
+      startDrag(
+        kind,
+        axis,
+        tile,
+        event.pointerId,
+        { x: event.clientX, y: event.clientY },
+        event.currentTarget as HTMLElement,
+      );
+    };
   /** Touch anywhere on a tile: hold to lift it. Controls on the tile keep their taps. */
   const onCellDown = (tile: LayoutTile) => (event: React.PointerEvent) => {
     if (!editing || event.pointerType !== "touch") return;
-    if ((event.target as Element).closest?.("button, a, input, select, textarea, [role='switch']")) return;
-    startPress("move", tile, event, false);
+    if ((event.target as Element).closest?.("button, a, input, select, textarea, [role='switch'], [role='spinbutton']"))
+      return;
+    startPress("move", "both", tile, event, false);
   };
 
   const onKeyDown = (tile: LayoutTile) => (event: React.KeyboardEvent) => {
@@ -606,12 +644,20 @@ export function WidgetBoard({ tiles, cols, rows, render, editing = null, view = 
             data-selected={editing?.selected === placed.id}
             data-dragging={isDragged || undefined}
             data-resizing={isResized || undefined}
-            style={{ gridColumn: `${at.x + 1} / span ${at.w}`, gridRow: `${at.y + 1} / span ${at.h}` }}
+            data-size={sizeClass(at.w, at.h)}
+            style={
+              {
+                gridColumn: `${at.x + 1} / span ${at.w}`,
+                gridRow: `${at.y + 1} / span ${at.h}`,
+                "--tw": at.w,
+                "--th": at.h,
+              } as CSSProperties
+            }
             {...(editing && {
               tabIndex: 0,
               role: "group",
               "aria-roledescription": "widget",
-              "aria-label": `${describe(placed)}. Arrows move it, Shift and arrows resize it, Delete removes it.`,
+              "aria-label": `${describe(placed)}. Arrows move it, Shift and arrows resize it (${rangeText(placed)}), Delete removes it.`,
               onKeyDown: onKeyDown(placed),
               onClick: () => editing.onSelect?.(placed.id),
               onPointerDown: onCellDown(placed),
@@ -626,6 +672,7 @@ export function WidgetBoard({ tiles, cols, rows, render, editing = null, view = 
             </div>
             {editing && (
               <>
+                {/* oxlint-disable-next-line react/forbid-elements -- Display tile: bespoke full-screen markup */}
                 <button
                   type="button"
                   className="sb-handle sb-grip"
@@ -635,6 +682,7 @@ export function WidgetBoard({ tiles, cols, rows, render, editing = null, view = 
                 >
                   <GripVertical aria-hidden />
                 </button>
+                {/* oxlint-disable-next-line react/forbid-elements -- Display tile: bespoke full-screen markup */}
                 <button
                   type="button"
                   className="sb-handle sb-remove"
@@ -647,13 +695,32 @@ export function WidgetBoard({ tiles, cols, rows, render, editing = null, view = 
                   <X aria-hidden />
                 </button>
                 {editing.mode === "free" && (
-                  <button
-                    type="button"
-                    className="sb-handle sb-resize"
-                    aria-label={`Resize ${name}`}
-                    tabIndex={-1}
-                    onPointerDown={onHandleDown("resize", placed)}
-                  />
+                  <>
+                    {/* oxlint-disable-next-line react/forbid-elements -- Display tile: bespoke full-screen markup */}
+                    <button
+                      type="button"
+                      className="sb-edge sb-edge-x"
+                      aria-label={`Change the width of ${name}`}
+                      tabIndex={-1}
+                      onPointerDown={onHandleDown("resize", placed, "x")}
+                    />
+                    {/* oxlint-disable-next-line react/forbid-elements -- Display tile: bespoke full-screen markup */}
+                    <button
+                      type="button"
+                      className="sb-edge sb-edge-y"
+                      aria-label={`Change the height of ${name}`}
+                      tabIndex={-1}
+                      onPointerDown={onHandleDown("resize", placed, "y")}
+                    />
+                    {/* oxlint-disable-next-line react/forbid-elements -- Display tile: bespoke full-screen markup */}
+                    <button
+                      type="button"
+                      className="sb-handle sb-resize"
+                      aria-label={`Resize ${name}`}
+                      tabIndex={-1}
+                      onPointerDown={onHandleDown("resize", placed)}
+                    />
+                  </>
                 )}
                 {editing.tools && <div className="sb-tools">{editing.tools(placed)}</div>}
                 {isResized && (
@@ -667,6 +734,7 @@ export function WidgetBoard({ tiles, cols, rows, render, editing = null, view = 
         );
       })}
       {empty.map(({ x, y }) => (
+        // oxlint-disable-next-line react/forbid-elements -- Display tile: bespoke full-screen markup
         <button
           key={`${x},${y}`}
           type="button"

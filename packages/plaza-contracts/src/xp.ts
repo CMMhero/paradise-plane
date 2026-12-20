@@ -67,6 +67,30 @@ export const FLANGE_CLASSES = [150, 300, 600, 900, 1500, 2500] as const satisfie
 /** Season XP needed for each class, index-aligned with `FLANGE_CLASSES`. */
 export const CLASS_FLOORS = [0, 500, 1500, 3000, 5000, 8000] as const;
 
+/**
+ * The Plaza level: lifetime XP (every counted ledger row, all seasons, never reset) on a gentle
+ * quadratic. Reaching level `n` takes `30 × (n² − 1)` XP in total, so level 2 is 90 XP, level 5
+ * 720, level 10 2,970, level 20 11,970 and level 30 26,970 (roughly nine months of steady work
+ * under the 400-a-day cap). Unlike the flange class it never drops at a season change; only a
+ * lead lowering a weight can take XP, and so a level, back.
+ */
+export const LEVEL_XP_FACTOR = 30;
+export const MAX_LEVEL = 99;
+
+/** Lifetime XP needed to reach `level` (1 needs nothing). */
+export const xpForLevel = (level: number): number =>
+  LEVEL_XP_FACTOR * (Math.min(Math.max(Math.floor(level), 1), MAX_LEVEL) ** 2 - 1);
+
+/** The level lifetime `xp` reaches, 1 to `MAX_LEVEL`. */
+export function levelForXp(xp: number): number {
+  if (!Number.isFinite(xp) || xp <= 0) return 1;
+  let level = Math.min(Math.floor(Math.sqrt(xp / LEVEL_XP_FACTOR + 1)), MAX_LEVEL);
+  // Guard the float square root at exact boundaries.
+  while (level < MAX_LEVEL && xpForLevel(level + 1) <= xp) level += 1;
+  while (level > 1 && xpForLevel(level) > xp) level -= 1;
+  return level;
+}
+
 /** `GET /api/xp/me`. */
 export const XpMe = z.object({
   /** `YYYY-MM`, a calendar month in Asia/Jakarta. */

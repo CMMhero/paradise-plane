@@ -1,6 +1,7 @@
 import type { Crowns } from "@plaza/contracts";
 import { Crown } from "lucide-react";
 import { Section } from "../../../components/ui/card";
+import { Hint } from "../../../components/ui/tooltip";
 import { weekLabel } from "../api";
 import { PersonAvatar } from "./person-avatar";
 
@@ -12,12 +13,11 @@ export function CrownsCard({ crowns }: { crowns: Crowns }) {
   return (
     <Section
       title={
-        <span
-          className="flex items-center gap-2"
-          title="Top three people and the top division of the week. Badges are the only prize."
-        >
-          <Crown className="size-4 text-accent-primary" aria-hidden /> Crowns, {weekLabel(crowns.week)}
-        </span>
+        <Hint label="Top three people and the top division of the week. Badges are the only prize.">
+          <span className="flex items-center gap-2">
+            <Crown className="size-4 text-accent-primary" aria-hidden /> Crowns, {weekLabel(crowns.week)}
+          </span>
+        </Hint>
       }
     >
       {empty ? (

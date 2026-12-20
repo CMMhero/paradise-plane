@@ -1,27 +1,21 @@
 import { Minus, Plus } from "lucide-react";
 import { useSyncExternalStore } from "react";
 import { Button } from "../../components/ui/button";
+import { Hint } from "../../components/ui/tooltip";
 import { cn } from "../../lib/utils";
 import { stepZoom, ZOOM_MAX, ZOOM_MIN, type ZoomStore } from "./camera";
 import { shortcut } from "./shortcuts";
 
 const zoomText = (zoom: number) => `${Math.round(zoom * 100)}%`;
 
+/** The small round buttons over the top right corner of the room: zoom, and full screen beside it. */
+export const overlayButton = "size-8 rounded-none p-0 max-sm:size-9 max-sm:min-w-9";
+
 /**
- * Zoom in, reset and zoom out, under the room chip (a column, or a row reading − 100% + on a short
- * stage). 44px targets with labels; the middle
- * button shows the zoom and puts it back to 100%. `hints` adds the keys to the tooltips.
+ * Zoom out, reset and zoom in, as one small pill in the room's top right corner, reading − 100% +.
+ * The middle button shows the zoom and puts it back to 100%. `hints` adds the keys to the tooltips.
  */
-export function ZoomControls({
-  zoom,
-  hints,
-  direction,
-}: {
-  zoom: ZoomStore;
-  hints: boolean;
-  /** `row` on a short stage (a phone on its side), where a column would reach down to the joystick. */
-  direction: "column" | "row";
-}) {
+export function ZoomControls({ zoom, hints }: { zoom: ZoomStore; hints: boolean }) {
   const value = useSyncExternalStore(zoom.subscribe, zoom.get, zoom.get);
   const tip = (text: string, id: "zoomIn" | "zoomOut" | "zoomReset") =>
     hints ? `${text} (${shortcut(id).label})` : text;
@@ -30,46 +24,46 @@ export function ZoomControls({
     <div
       role="group"
       aria-label="Zoom"
-      className={cn(
-        "pointer-events-auto flex items-center overflow-hidden rounded-full bg-surface-1/90 shadow-overlay-100",
-        direction === "column" ? "flex-col" : "flex-row-reverse",
-      )}
+      className="pointer-events-auto flex items-center overflow-hidden rounded-full bg-surface-1/90 shadow-overlay-100"
     >
-      <Button
-        variant="ghost"
-        size="icon"
-        className="size-11 rounded-none max-sm:size-11"
-        aria-label="Zoom in"
-        aria-keyshortcuts="+"
-        title={tip("Zoom in", "zoomIn")}
-        disabled={value >= ZOOM_MAX}
-        onClick={() => zoom.set(stepZoom(zoom.get(), 1))}
-      >
-        <Plus aria-hidden />
-      </Button>
-      <Button
-        variant="ghost"
-        size="icon"
-        className="size-11 rounded-none px-0 text-[11px] font-semibold tabular-nums max-sm:size-11"
-        aria-label={`Reset zoom, now ${zoomText(value)}`}
-        aria-keyshortcuts="0"
-        title={tip("Reset zoom", "zoomReset")}
-        onClick={() => zoom.set(1)}
-      >
-        {zoomText(value)}
-      </Button>
-      <Button
-        variant="ghost"
-        size="icon"
-        className="size-11 rounded-none max-sm:size-11"
-        aria-label="Zoom out"
-        aria-keyshortcuts="-"
-        title={tip("Zoom out", "zoomOut")}
-        disabled={value <= ZOOM_MIN}
-        onClick={() => zoom.set(stepZoom(zoom.get(), -1))}
-      >
-        <Minus aria-hidden />
-      </Button>
+      <Hint label={tip("Zoom out", "zoomOut")}>
+        <Button
+          variant="ghost"
+          size="icon"
+          className={overlayButton}
+          aria-label="Zoom out"
+          aria-keyshortcuts="-"
+          disabled={value <= ZOOM_MIN}
+          onClick={() => zoom.set(stepZoom(zoom.get(), -1))}
+        >
+          <Minus aria-hidden />
+        </Button>
+      </Hint>
+      <Hint label={tip("Reset zoom", "zoomReset")}>
+        <Button
+          variant="ghost"
+          size="icon"
+          className={cn(overlayButton, "w-10 px-0 text-[10px] font-semibold tabular-nums max-sm:w-11")}
+          aria-label={`Reset zoom, now ${zoomText(value)}`}
+          aria-keyshortcuts="0"
+          onClick={() => zoom.set(1)}
+        >
+          {zoomText(value)}
+        </Button>
+      </Hint>
+      <Hint label={tip("Zoom in", "zoomIn")}>
+        <Button
+          variant="ghost"
+          size="icon"
+          className={overlayButton}
+          aria-label="Zoom in"
+          aria-keyshortcuts="+"
+          disabled={value >= ZOOM_MAX}
+          onClick={() => zoom.set(stepZoom(zoom.get(), 1))}
+        >
+          <Plus aria-hidden />
+        </Button>
+      </Hint>
     </div>
   );
 }

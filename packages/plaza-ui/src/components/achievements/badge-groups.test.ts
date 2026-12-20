@@ -1,6 +1,6 @@
 import { TIER_LABEL, type Achievement } from "@plaza/contracts";
 import { describe, expect, test } from "vite-plus/test";
-import { earnedOn, groupAchievements, togglePin } from "./badge-groups";
+import { earnedOn, groupAchievements, isMaskedSecret, tierColumns, togglePin } from "./badge-groups";
 
 const make = (code: string, group: Achievement["group"]): Achievement =>
   ({
@@ -32,5 +32,31 @@ describe("badge groups", () => {
   test("dates show in Jakarta and the tier label is the shared one", () => {
     expect(earnedOn({ awarded_at: "2026-12-17T20:00:00Z" })).toBe("18 Dec 2026");
     expect(TIER_LABEL(80)).toBe("SCH 80");
+  });
+});
+
+describe("new sections and secrets", () => {
+  test("lobby, radio, avatar and seasonal sections follow the original three", () => {
+    const sections = groupAchievements([
+      make("s", "seasonal"),
+      make("r", "radio"),
+      make("w", "work"),
+      make("l", "lobby"),
+      make("a", "avatar"),
+      make("p", "plaza"),
+    ]);
+    expect(sections.map((s) => s.group)).toEqual(["work", "plaza", "lobby", "radio", "avatar", "seasonal"]);
+  });
+
+  test("a secret is masked only until a tier is earned", () => {
+    const tier = (awarded_at: string | null) => ({ tier: 80 as const, threshold: 1, awarded_at, held_by: 0 });
+    expect(isMaskedSecret({ hidden: true, tiers: [tier(null)] })).toBe(true);
+    expect(isMaskedSecret({ hidden: true, tiers: [tier("2026-12-17T03:00:00Z")] })).toBe(false);
+    expect(isMaskedSecret({ hidden: false, tiers: [tier(null)] })).toBe(false);
+  });
+
+  test("the tier row has one column per tier", () => {
+    expect(tierColumns(1)).toBe("grid-cols-1");
+    expect(tierColumns(3)).toBe("grid-cols-3");
   });
 });

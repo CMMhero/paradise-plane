@@ -13,6 +13,13 @@ const ProfileSettingsModal = lazy(() =>
   }))
 );
 
+// Paradise: wizard sambutan (onboarding), tampil di halaman workspace mana pun.
+const SetupWizardMount = lazy(() =>
+  import("@/components/onboarding/setup-wizard").then((module) => ({
+    default: module.SetupWizardMount,
+  }))
+);
+
 type TGlobalModalsProps = {
   workspaceSlug: string;
 };
@@ -22,11 +29,13 @@ type TGlobalModalsProps = {
  *
  * This includes:
  * - Profile settings modal
+ * - Paradise: setup wizard (onboarding)
  */
-export const GlobalModals = observer(function GlobalModals(_props: TGlobalModalsProps) {
+export const GlobalModals = observer(function GlobalModals(props: TGlobalModalsProps) {
   return (
     <Suspense fallback={null}>
       <ProfileSettingsModal />
+      <SetupWizardMount workspaceSlug={props.workspaceSlug} />
     </Suspense>
   );
 });

@@ -1,6 +1,9 @@
 import type { RadioSnapshot } from "@plaza/contracts";
 import { LogIn, LogOut, SkipForward, Volume2, VolumeX } from "lucide-react";
 import { Button } from "../../components/ui/button";
+import { Progress } from "../../components/ui/progress";
+import { Slider } from "../../components/ui/slider";
+import { Hint } from "../../components/ui/tooltip";
 import { useNow } from "../common/use-now";
 import { LyricsView } from "./lyrics-view";
 import { LiveBadge } from "./live-badge";
@@ -51,15 +54,14 @@ export function VolumeControl({ compact = false }: { compact?: boolean }) {
       >
         {player.muted || player.volume === 0 ? <VolumeX /> : <Volume2 />}
       </Button>
-      <input
-        type="range"
+      <Slider
         min={0}
         max={100}
         step={1}
-        value={player.muted ? 0 : player.volume}
-        onChange={(event) => radioPlayer.setVolume(Number(event.target.value))}
+        value={[player.muted ? 0 : player.volume]}
+        onValueChange={([volume]) => radioPlayer.setVolume(volume ?? 0)}
         aria-label="Volume"
-        className={compact ? "w-20 accent-accent-primary" : "w-24 accent-accent-primary"}
+        className={compact ? "w-20" : "w-24"}
       />
     </div>
   );
@@ -84,17 +86,22 @@ export function SkipButton({
   if (!track) return null;
   const instant = me.isAdmin || track.requested_by.sub === me.sub || snapshot.station.owner?.sub === me.sub;
   const voted = track.voters.includes(me.sub);
+  const hint = skip.isError ? apiErrorCopy(skip.error) : !instant && !listening ? "Join the room to vote" : undefined;
   return (
-    <Button
-      variant="outline"
-      size={size}
-      disabled={skip.isPending || (!instant && (!listening || voted))}
-      onClick={() => skip.mutate(track.id)}
-      title={skip.isError ? apiErrorCopy(skip.error) : !instant && !listening ? "Join the room to vote" : undefined}
-    >
-      <SkipForward />
-      {instant ? "Skip" : `${voted ? "Voted" : "Vote skip"} ${track.votes}/${track.votes_needed}`}
-    </Button>
+    <Hint label={hint}>
+      {/* A disabled button gets no pointer events, so the hint sits on a wrapper. */}
+      <span className="inline-flex" tabIndex={hint ? 0 : undefined}>
+        <Button
+          variant="outline"
+          size={size}
+          disabled={skip.isPending || (!instant && (!listening || voted))}
+          onClick={() => skip.mutate(track.id)}
+        >
+          <SkipForward />
+          {instant ? "Skip" : `${voted ? "Voted" : "Vote skip"} ${track.votes}/${track.votes_needed}`}
+        </Button>
+      </span>
+    </Hint>
   );
 }
 
@@ -145,9 +152,7 @@ export function NowPlayingCard({ snapshot, receivedAt, me }: { snapshot: RadioSn
               ) : (
                 <div className="mt-1 flex items-center gap-2 text-12 text-secondary tabular-nums">
                   <span>{elapsed === null ? "0:00" : clock(elapsed)}</span>
-                  <div aria-hidden className="h-1 flex-1 overflow-hidden rounded-full bg-layer-2">
-                    <div className="h-full bg-accent-primary" style={{ width: `${percent}%` }} />
-                  </div>
+                  <Progress aria-hidden value={percent} className="h-1 flex-1" />
                   <span>{track.duration_s === null ? "" : clock(track.duration_s)}</span>
                 </div>
               )}

@@ -164,8 +164,11 @@ def opsi_masuk(pihak: Pihak, tujuan: str = tantangan.MASUK, user=None, **data) -
     return json.loads(options_to_json(opsi))
 
 
-def periksa(pihak: Pihak, credential, tujuan: str = tantangan.MASUK, user=None) -> tuple[KunciSandi, dict]:
-    """Verifikasi assertion. (passkey, data tantangan). Untuk konfirmasi, passkey harus milik `user`."""
+def periksa(
+    pihak: Pihak, credential, tujuan: str = tantangan.MASUK, user=None, origins: list[str] | None = None
+) -> tuple[KunciSandi, dict]:
+    """Verifikasi assertion. (passkey, data tantangan). Untuk konfirmasi, passkey harus milik `user`.
+    `origins`: origin lain yang juga diterima (God Mode di origin sendiri, `pihak.asal_god_mode`)."""
     if not isinstance(credential, dict):
         raise GagalKunciSandi
     teks_tantangan = tantangan.dari_kredensial(credential)
@@ -183,7 +186,7 @@ def periksa(pihak: Pihak, credential, tujuan: str = tantangan.MASUK, user=None) 
             credential=credential,
             expected_challenge=base64url_to_bytes(teks_tantangan),
             expected_rp_id=pihak.rp_id,
-            expected_origin=pihak.origin,
+            expected_origin=origins or pihak.origin,
             credential_public_key=bytes(kunci.public_key),
             credential_current_sign_count=kunci.sign_count,
             require_user_verification=True,

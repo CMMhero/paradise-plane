@@ -1,5 +1,6 @@
 import type { Surface, WidgetDef, WidgetKey } from "@plaza/contracts";
 import { Plus } from "lucide-react";
+import { Button } from "../components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "../components/ui/sheet";
 import { CatalogList, useWidgetCatalog } from "./widget-catalog";
 
@@ -29,9 +30,10 @@ export function CatalogSheet({ open, onOpenChange, surface, onPick, present, all
         <CatalogList
           groups={groups}
           row={(item) => (
-            <button
+            <Button
               type="button"
-              className="flex w-full items-start gap-3 rounded-lg bg-layer-1 p-3 text-left hover:bg-layer-1-hover focus-visible:outline-2 focus-visible:outline-accent-strong"
+              variant="ghost"
+              className="flex h-auto w-full items-start justify-start gap-3 rounded-lg bg-layer-1 p-3 text-left font-regular whitespace-normal hover:bg-layer-1-hover focus-visible:outline-2 focus-visible:outline-accent-strong"
               onClick={() => {
                 onPick(item.key);
                 onOpenChange(false);
@@ -48,7 +50,7 @@ export function CatalogSheet({ open, onOpenChange, surface, onPick, present, all
                 <span className="truncate text-12 text-secondary">{item.description}</span>
               </span>
               <Plus className="mt-0.5 size-4 shrink-0 text-secondary" aria-hidden />
-            </button>
+            </Button>
           )}
         />
       </SheetContent>

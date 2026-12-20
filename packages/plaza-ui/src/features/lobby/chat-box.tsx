@@ -2,6 +2,8 @@ import { CHAT_MAX } from "@plaza/contracts";
 import { SendHorizontal } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { Button } from "../../components/ui/button";
+import { Input } from "../../components/ui/input";
+import { Label } from "../../components/ui/label";
 import { cn } from "../../lib/utils";
 import { clockText } from "../common/time";
 import { useNow } from "../common/use-now";
@@ -49,10 +51,12 @@ export function ChatBox({
   const log = useRef<HTMLOListElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const shown = limit ? lines.slice(-limit) : lines;
+  const lastId = shown.at(-1)?.id;
 
+  // Scroll to the newest line when one arrives (the count alone misses a full, sliding window).
   useEffect(() => {
     log.current?.scrollTo({ top: log.current.scrollHeight });
-  }, [shown.length, shown.at(-1)?.id]);
+  }, [shown.length, lastId]);
   useEffect(() => {
     if (autoFocus) input.current?.focus({ preventScroll: true });
   }, [autoFocus]);
@@ -109,10 +113,10 @@ export function ChatBox({
         </p>
       )}
       <form onSubmit={submit} className="flex items-center gap-2">
-        <label htmlFor="lobby-chat" className="sr-only">
+        <Label htmlFor="lobby-chat" className="sr-only">
           Message
-        </label>
-        <input
+        </Label>
+        <Input
           ref={input}
           id="lobby-chat"
           value={text}
@@ -123,7 +127,7 @@ export function ChatBox({
           placeholder={online ? "Say something" : "Join a room to chat"}
           onChange={(event) => setText(event.target.value)}
           onKeyDown={onKeyDown}
-          className="h-10 min-w-0 flex-1 rounded-lg border bg-surface-1 px-3 text-16 text-primary focus-visible:ring-3 focus-visible:ring-accent-strong/50 focus-visible:outline-none disabled:opacity-50 lg:text-14"
+          className="flex-1 text-16 sm:h-10 lg:text-14"
         />
         <Button
           type="submit"

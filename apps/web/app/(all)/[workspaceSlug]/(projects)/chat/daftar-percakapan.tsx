@@ -20,11 +20,14 @@ import { DenganKehadiran } from "@/components/chat/titik-kehadiran";
 import { SaklarSuara } from "@/components/notifikasi/saklar-suara";
 // hooks
 import { useMember } from "@/hooks/store/use-member";
+import { usePetaKehadiran } from "@/hooks/use-kehadiran";
 // services
 import type { THasilCari, TPercakapan, TRuang } from "@/services/chat.service";
 // lib
 import { teksTanpaMarkdown } from "@/lib/markdown/pesan";
 // local imports
+import { pilihAnggotaHadir } from "./anggota-hadir";
+import { BagianAktif } from "./bagian-aktif";
 import { KerangkaDaftar } from "./kerangka-daftar";
 
 /** Jam untuk pesan hari ini, tanggal untuk yang lebih lama.
@@ -101,6 +104,7 @@ export const DaftarPercakapan = observer(function DaftarPercakapan(props: TDafta
   } = useMember();
   const [filter, setFilter] = useState<TFilter>("semua");
   const kotakCariRef = useRef<HTMLInputElement>(null);
+  const petaKehadiran = usePetaKehadiran();
 
   const namaAnggota = (id: string) => getWorkspaceMemberDetails(id)?.member?.display_name ?? t("chat_ui.member");
 
@@ -178,6 +182,28 @@ export const DaftarPercakapan = observer(function DaftarPercakapan(props: TDafta
     // cuplikan dan t berubah tiap render; datanya sudah ada di dependensi lain.
     // oxlint-disable-next-line react/exhaustive-effect-dependencies, react-hooks/exhaustive-deps
   }, [cari, percakapan, daftarKanal, orang, filter, meId, getWorkspaceMemberDetails, t]);
+
+  // Online/away di atas percakapan. `orang` sudah menurut saringan nama; filter
+  // "belum" dan "grup" tidak relevan untuk bagian ini.
+  const aktif = useMemo(
+    () =>
+      filter === "belum" || filter === "grup"
+        ? []
+        : pilihAnggotaHadir(
+            orang.map((o) => o.id),
+            petaKehadiran,
+            meId,
+            namaAnggota
+          ).map((a) => ({
+            id: a.id,
+            nama: a.nama,
+            status: a.status,
+            avatar: getWorkspaceMemberDetails(a.id)?.member?.avatar_url,
+          })),
+    // namaAnggota dibuat ulang tiap render; datanya sudah ada di dependensi lain.
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies, react-hooks/exhaustive-deps
+    [filter, orang, petaKehadiran, meId, getWorkspaceMemberDetails, t]
+  );
 
   const kosongPesan =
     filter === "belum"
@@ -343,7 +369,7 @@ export const DaftarPercakapan = observer(function DaftarPercakapan(props: TDafta
           </div>
         ) : !siap ? (
           <KerangkaDaftar />
-        ) : baris.length === 0 ? (
+        ) : baris.length === 0 && aktif.length === 0 ? (
           // Kosong tanpa kata kunci berarti memang belum ada isinya, bukan hasil
           // pencarian. "Tidak ada yang cocok" di situ menyesatkan.
           <EmptyStateCompact
@@ -353,73 +379,81 @@ export const DaftarPercakapan = observer(function DaftarPercakapan(props: TDafta
             rootClassName="px-page-x py-8"
           />
         ) : (
-          baris.map((b) => {
-            const aktif = b.jenis === "dm" ? b.id === dengan : b.id === ruangAktif;
-            const adaBaru = b.belum > 0;
-            return (
-              <div
-                key={b.kunci}
-                className={cn("group relative flex items-center hover:bg-layer-1", aktif && "bg-layer-1-selected")}
-              >
-                <button
-                  type="button"
-                  onClick={() => (b.jenis === "dm" ? props.onBukaDM(b.id) : props.onBukaKanal(b.id))}
-                  className="flex min-w-0 flex-1 items-center gap-3 px-4 py-2.5 text-left sentuh:min-h-16"
-                >
-                  {b.jenis === "dm" ? (
-                    <DenganKehadiran userId={b.catatan ? null : b.id}>
-                      <Avatar name={b.nama} src={getFileURL(b.avatar ?? "")} size={48} shape="circle" />
-                    </DenganKehadiran>
-                  ) : (
-                    <span className="grid size-12 shrink-0 place-items-center rounded-full bg-layer-3 text-secondary">
-                      {b.privat ? <Lock className="size-5" /> : <Hash className="size-5" />}
-                    </span>
+          <>
+            <BagianAktif anggota={aktif} dengan={dengan} onBukaDM={props.onBukaDM} />
+            {baris.map((b) => {
+              const aktifBaris = b.jenis === "dm" ? b.id === dengan : b.id === ruangAktif;
+              const adaBaru = b.belum > 0;
+              return (
+                <div
+                  key={b.kunci}
+                  className={cn(
+                    "group relative flex items-center hover:bg-layer-1",
+                    aktifBaris && "bg-layer-1-selected"
                   )}
-                  <span className="min-w-0 flex-1">
-                    <span className="flex items-baseline justify-between gap-2">
-                      {/* Belum dibaca ditandai tebal, bukan cuma lencana. Angka
-                          saja mudah terlewat saat menyapu daftar dengan mata. */}
-                      <span className={cn("truncate text-14 text-primary", adaBaru ? "font-semibold" : "font-medium")}>
-                        {b.nama}
-                      </span>
-                      {b.waktu && b.berisi ? (
-                        <span className={cn("shrink-0 text-12", adaBaru ? "text-accent-primary" : "text-tertiary")}>
-                          {waktuRingkas(b.waktu)}
-                        </span>
-                      ) : null}
-                    </span>
-                    <span className="mt-0.5 flex items-center justify-between gap-2">
-                      <span
-                        className={cn(
-                          "truncate text-13",
-                          adaBaru ? "font-medium text-primary" : "text-tertiary",
-                          !b.berisi && "italic"
-                        )}
-                      >
-                        {b.preview}
-                      </span>
-                      {adaBaru ? (
-                        <CountChip variant="unread" count={getNumberCount(b.belum)} className="shrink-0" />
-                      ) : null}
-                    </span>
-                  </span>
-                </button>
-                {/* Aksi baris saat disorot: tandai dibaca. Sematkan dan bisukan
-                    belum ada di server, jadi tidak ditawarkan. */}
-                {adaBaru && b.ruangId ? (
+                >
                   <button
                     type="button"
-                    onClick={() => b.ruangId && props.onTandaiBaca(b.ruangId)}
-                    title={t("chat_ui.mark_read")}
-                    aria-label={t("chat_ui.mark_read")}
-                    className="absolute top-1.5 right-2 hidden size-7 place-items-center rounded-button border border-subtle bg-surface-1 text-secondary shadow-raised-200 group-hover:grid hover:text-primary"
+                    onClick={() => (b.jenis === "dm" ? props.onBukaDM(b.id) : props.onBukaKanal(b.id))}
+                    className="flex min-w-0 flex-1 items-center gap-3 px-4 py-2.5 text-left sentuh:min-h-16"
                   >
-                    <CheckCheck className="size-3.5" />
+                    {b.jenis === "dm" ? (
+                      <DenganKehadiran userId={b.catatan ? null : b.id}>
+                        <Avatar name={b.nama} src={getFileURL(b.avatar ?? "")} size={48} shape="circle" />
+                      </DenganKehadiran>
+                    ) : (
+                      <span className="grid size-12 shrink-0 place-items-center rounded-full bg-layer-3 text-secondary">
+                        {b.privat ? <Lock className="size-5" /> : <Hash className="size-5" />}
+                      </span>
+                    )}
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-baseline justify-between gap-2">
+                        {/* Belum dibaca ditandai tebal, bukan cuma lencana. Angka
+                          saja mudah terlewat saat menyapu daftar dengan mata. */}
+                        <span
+                          className={cn("truncate text-14 text-primary", adaBaru ? "font-semibold" : "font-medium")}
+                        >
+                          {b.nama}
+                        </span>
+                        {b.waktu && b.berisi ? (
+                          <span className={cn("shrink-0 text-12", adaBaru ? "text-accent-primary" : "text-tertiary")}>
+                            {waktuRingkas(b.waktu)}
+                          </span>
+                        ) : null}
+                      </span>
+                      <span className="mt-0.5 flex items-center justify-between gap-2">
+                        <span
+                          className={cn(
+                            "truncate text-13",
+                            adaBaru ? "font-medium text-primary" : "text-tertiary",
+                            !b.berisi && "italic"
+                          )}
+                        >
+                          {b.preview}
+                        </span>
+                        {adaBaru ? (
+                          <CountChip variant="unread" count={getNumberCount(b.belum)} className="shrink-0" />
+                        ) : null}
+                      </span>
+                    </span>
                   </button>
-                ) : null}
-              </div>
-            );
-          })
+                  {/* Aksi baris saat disorot: tandai dibaca. Sematkan dan bisukan
+                    belum ada di server, jadi tidak ditawarkan. */}
+                  {adaBaru && b.ruangId ? (
+                    <button
+                      type="button"
+                      onClick={() => b.ruangId && props.onTandaiBaca(b.ruangId)}
+                      title={t("chat_ui.mark_read")}
+                      aria-label={t("chat_ui.mark_read")}
+                      className="absolute top-1.5 right-2 hidden size-7 place-items-center rounded-button border border-subtle bg-surface-1 text-secondary shadow-raised-200 group-hover:grid hover:text-primary"
+                    >
+                      <CheckCheck className="size-3.5" />
+                    </button>
+                  ) : null}
+                </div>
+              );
+            })}
+          </>
         )}
       </div>
     </>

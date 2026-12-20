@@ -1,20 +1,27 @@
 import {
   INTERACTION_GLYPH,
+  objectKind,
   pomodoroAt,
   roomById,
   type LobbyInteraction,
   type LobbyRoomDef,
+  type LobbyRoomId,
   type RoomDoor,
+  type RoomObject,
 } from "@plaza/contracts";
-import { Wifi, WifiOff, X } from "lucide-react";
+import { Maximize2, Minimize2, Wifi, WifiOff, X } from "lucide-react";
 import { Button } from "../../components/ui/button";
+import { Hint } from "../../components/ui/tooltip";
 import { cn } from "../../lib/utils";
 import { mmss } from "../common/time";
 import { useNow } from "../common/use-now";
 import type { ZoomStore } from "./camera";
 import { useLobbyMessaging } from "./lobby-messaging";
 import type { LinkQuality } from "./lobby-session";
-import { ZoomControls } from "./zoom-controls";
+import { RoomMenu } from "./room-picker";
+import { withKey } from "./shortcuts";
+import { objectVerb } from "./world-objects";
+import { overlayButton, ZoomControls } from "./zoom-controls";
 
 const INTERACTION_LABEL: Record<LobbyInteraction, string> = { wave: "Wave", "high-five": "High-five", pat: "Pat" };
 
@@ -47,6 +54,12 @@ export type HudProps = {
   nearSeat: boolean;
   /** The door you stand at, offered as "Enter". */
   door: RoomDoor | null;
+  /** The object E would use where you stand (a coffee machine, the lift), offered by its verb. */
+  object?: RoomObject | null;
+  onUseObject?: () => void;
+  /** Seated on a bed or hammock ("Wake up"), or the free seat in reach is one ("Lie down"). */
+  lying?: boolean;
+  restSpot?: boolean;
   area: string | null;
   link: LinkQuality;
   /** Show shortcut keys (a keyboard is at hand). */
@@ -55,10 +68,19 @@ export type HudProps = {
   bottom: string;
   /** Where the buttons over the bottom of the room start, so they stay clear of the joystick (a CSS length). */
   clearLeft: string;
-  /** The room's zoom, for the − / reset / + buttons under the room chip. */
+  /** Kept free on the right of the top row, for the side panel docked there (a CSS length). */
+  clearRight: string;
+  /** The room's zoom, for the small − / reset / + pill in the top right corner. */
   zoom: ZoomStore;
-  /** Lay the zoom buttons out in a row (short stages) or a column. */
-  zoomDirection: "column" | "row";
+  /** Full screen, as a small button beside the zoom. */
+  fullscreen: { on: boolean; toggle: () => void };
+  /** The room picker behind the room chip (R opens it too). */
+  rooms: {
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+    counts: Partial<Record<LobbyRoomId, number>>;
+    onPick: (room: LobbyRoomId) => void;
+  };
   /** A line about what just happened, such as someone high-fiving you. */
   toast: string | null;
   /** Shown when you sit at a desk with no timer of your own running. */
@@ -73,7 +95,11 @@ export type HudProps = {
   onOpenLink: (path: string) => void;
 };
 
-/** Everything drawn over the room in HTML: room and clock chips, what you can do where you stand, and the interaction menu. */
+/**
+ * Everything drawn over the room in HTML: the room chip (a button that opens the room picker) top
+ * left, zoom and full screen top right with the status and clock chips under them, what you can do
+ * where you stand, and the interaction menu.
+ */
 export function LobbyHud(props: HudProps) {
   const { room, area: areaId, interactWith } = props;
   const area = room.areas.find((candidate) => candidate.id === areaId) ?? null;
@@ -83,30 +109,64 @@ export function LobbyHud(props: HudProps) {
 
   return (
     <>
-      <div className="pointer-events-none absolute inset-x-3 top-3 flex flex-wrap items-start justify-between gap-2">
-        <div className="flex flex-col items-start gap-2">
-          <span className={chip}>
-            {room.emoji} {room.name} · {props.count}/{room.capacity}
-          </span>
-          <ZoomControls zoom={props.zoom} hints={props.hints} direction={props.zoomDirection} />
-        </div>
-        <div className="flex items-center gap-2">
-          {props.link !== "good" && (
-            <span role="status" className={cn(chip, "flex items-center gap-1.5 text-danger-primary")}>
-              {props.link === "offline" ? (
-                <WifiOff className="size-3.5" aria-hidden />
-              ) : (
-                <Wifi className="size-3.5" aria-hidden />
-              )}
-              {props.link === "offline" ? "Reconnecting…" : "Connection weak"}
-            </span>
-          )}
-          {props.todayBlocks !== null && props.todayBlocks > 0 && (
-            <span className={chip} title="Focus blocks finished today">
-              🍅 × {props.todayBlocks}
-            </span>
-          )}
-          {room.pomodoro && <RoomClock />}
+      <div
+        className="pointer-events-none absolute top-3 left-3 flex items-start justify-between gap-2"
+        style={{ right: props.clearRight }}
+      >
+        <RoomMenu
+          room={room}
+          count={props.count}
+          current={room.id}
+          counts={props.rooms.counts}
+          open={props.rooms.open}
+          onOpenChange={props.rooms.onOpenChange}
+          onPick={props.rooms.onPick}
+          hints={props.hints}
+        />
+        <div className="flex flex-col items-end gap-2">
+          <div className="flex items-center gap-1.5">
+            <ZoomControls zoom={props.zoom} hints={props.hints} />
+            <div className="pointer-events-auto overflow-hidden rounded-full bg-surface-1/90 shadow-overlay-100">
+              <Hint
+                label={
+                  props.hints
+                    ? withKey(props.fullscreen.on ? "Exit full screen" : "Full screen", "fullscreen")
+                    : props.fullscreen.on
+                      ? "Exit full screen"
+                      : "Full screen"
+                }
+              >
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className={overlayButton}
+                  aria-label={props.fullscreen.on ? "Exit full screen" : "Full screen"}
+                  aria-keyshortcuts="F"
+                  onClick={props.fullscreen.toggle}
+                >
+                  {props.fullscreen.on ? <Minimize2 aria-hidden /> : <Maximize2 aria-hidden />}
+                </Button>
+              </Hint>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {props.link !== "good" && (
+              <span role="status" className={cn(chip, "flex items-center gap-1.5 text-danger-primary")}>
+                {props.link === "offline" ? (
+                  <WifiOff className="size-3.5" aria-hidden />
+                ) : (
+                  <Wifi className="size-3.5" aria-hidden />
+                )}
+                {props.link === "offline" ? "Reconnecting…" : "Connection weak"}
+              </span>
+            )}
+            {props.todayBlocks !== null && props.todayBlocks > 0 && (
+              <Hint label="Focus blocks finished today">
+                <span className={chip}>🍅 × {props.todayBlocks}</span>
+              </Hint>
+            )}
+            {room.pomodoro && <RoomClock />}
+          </div>
         </div>
       </div>
 
@@ -149,13 +209,23 @@ export function LobbyHud(props: HudProps) {
               {props.hints && <kbd className="ml-1 rounded border border-subtle px-1 text-12 opacity-70">E</kbd>}
             </Button>
           )}
-          {!doorTo && (props.seated || props.nearSeat) && (
+          {!doorTo && !props.seated && props.object && (
+            <Button
+              className="pointer-events-auto h-11 max-sm:h-11 rounded-full px-5 shadow-overlay-100"
+              disabled={!props.online}
+              onClick={props.onUseObject}
+            >
+              {objectKind(props.object.kind).emoji} {objectVerb(props.object)}
+              {props.hints && <kbd className="ml-1 rounded border border-subtle px-1 text-12 opacity-70">E</kbd>}
+            </Button>
+          )}
+          {!doorTo && (props.seated || (props.nearSeat && !props.object)) && (
             <Button
               className="pointer-events-auto h-11 max-sm:h-11 rounded-full px-5 shadow-overlay-100"
               disabled={!props.online}
               onClick={props.onSitOrStand}
             >
-              {props.seated ? "Stand up" : "Sit"}
+              {props.seated ? (props.lying ? "Wake up" : "Stand up") : props.restSpot ? "Lie down" : "Sit"}
               {props.hints && <kbd className="ml-1 rounded border border-subtle px-1 text-12 opacity-70">E</kbd>}
             </Button>
           )}

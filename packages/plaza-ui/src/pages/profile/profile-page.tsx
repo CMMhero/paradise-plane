@@ -9,6 +9,7 @@ import { fetchOwnProfile, fetchProfile, OWN_PROFILE_KEY, profileKey } from "../.
 import { useMe } from "../../hooks/use-me";
 import { fetchStreak, STREAK_KEY } from "../../lib/streaks-api";
 import { usePlazaLocation } from "../../plaza-context";
+import { Skeleton } from "../../components/ui/skeleton";
 
 /** Your own profile: how your page looks, your streak in full, the heatmap and pinned badges. */
 export function ProfilePage() {
@@ -25,7 +26,7 @@ export function ProfilePage() {
   const isAdmin = me.data?.role === "admin";
   return (
     <section className="flex flex-col gap-6">
-      {own.isPending && <div className="h-48 animate-pulse rounded-xl bg-layer-1" aria-label="Loading" />}
+      {own.isPending && <Skeleton className="h-48 rounded-xl bg-layer-1" aria-label="Loading" />}
       {own.isError && <p className="text-14 text-danger-primary">Could not load your profile.</p>}
       {own.data && view.data && (
         <ProfileHeader
@@ -37,7 +38,7 @@ export function ProfilePage() {
                 <Link to={href("/profile/edit")}>Edit page</Link>
               </Button>
               <Button asChild variant="outline">
-                <Link to={href(`/profile/${encodeURIComponent(own.data.handle ?? own.data.sub)}`)}>
+                <Link to={href(`/profile/${encodeURIComponent(own.data.slug ?? own.data.sub)}`)}>
                   As colleagues see it
                 </Link>
               </Button>
@@ -62,7 +63,7 @@ export function ProfilePage() {
         </nav>
       )}
       <section className="rounded-xl bg-layer-1 p-5" aria-label="Streak">
-        {streak.isPending && <div className="h-32 animate-pulse rounded-lg bg-layer-2" aria-label="Loading" />}
+        {streak.isPending && <Skeleton className="h-32 rounded-lg" aria-label="Loading" />}
         {streak.isError && <p className="text-14 text-danger-primary">Could not load your streak.</p>}
         {streak.data && <StreakSummary streak={streak.data} />}
       </section>

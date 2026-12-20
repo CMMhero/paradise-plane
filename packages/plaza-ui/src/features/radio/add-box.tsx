@@ -8,12 +8,14 @@ import {
 import { Play, Plus, Search } from "lucide-react";
 import { useId, useState } from "react";
 import { Button } from "../../components/ui/button";
-import { fieldClass } from "../common/work-item-select";
+import { Checkbox } from "../../components/ui/checkbox";
+import { Input } from "../../components/ui/input";
+import { Label } from "../../components/ui/label";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../components/ui/tabs";
 import { apiErrorCopy, clock, INPUT_ERROR_COPY, problemCopy, REFUSAL_COPY, remainingAllowance } from "./radio-format";
 import { LiveBadge } from "./live-badge";
 import { Thumb } from "./thumb";
 import { usePresets, useQueuePreset, useQueueTracks, useResolve } from "./use-radio";
-import { cn } from "../../lib/utils";
 
 type Me = { sub: string; isAdmin: boolean };
 type Report = { added: number; refused: { title: string; reason: string }[] };
@@ -108,13 +110,12 @@ function Preview({ resolution, station, moderator, allowance, onQueued, onCancel
           const checked = id !== null && selected.has(id);
           return (
             <li key={id ?? `missing-${index}`}>
-              <label className="flex items-center gap-3 text-14">
-                <input
-                  type="checkbox"
+              <Label className="gap-3 text-14 leading-normal font-regular">
+                <Checkbox
                   checked={checked}
                   disabled={!queueable || (!checked && atLimit)}
-                  onChange={(event) => id && toggle(id, event.target.checked)}
-                  className="size-4 shrink-0 accent-accent-primary"
+                  onCheckedChange={(value) => id && toggle(id, value === true)}
+                  className="shrink-0"
                 />
                 <Thumb url={item.thumbnail_url} live={item.live} className="size-10" />
                 <span className="min-w-0 flex-1">
@@ -135,7 +136,7 @@ function Preview({ resolution, station, moderator, allowance, onQueued, onCancel
                     </span>
                   )}
                 </span>
-              </label>
+              </Label>
             </li>
           );
         })}
@@ -148,15 +149,10 @@ function Preview({ resolution, station, moderator, allowance, onQueued, onCancel
         Number.isFinite(allowance) && <p className="text-12 text-secondary">You can add {allowance} more right now.</p>
       )}
       {moderator && anyLive && (
-        <label className="flex items-center gap-2 text-14">
-          <input
-            type="checkbox"
-            checked={untilSkipped}
-            onChange={(event) => setUntilSkipped(event.target.checked)}
-            className="size-4 accent-accent-primary"
-          />
+        <Label className="text-14 leading-normal font-regular">
+          <Checkbox checked={untilSkipped} onCheckedChange={(value) => setUntilSkipped(value === true)} />
           Until skipped
-        </label>
+        </Label>
       )}
       {queue.isError && <p className="text-14 text-danger-primary">{apiErrorCopy(queue.error)}</p>}
       <div className="flex gap-2">
@@ -241,15 +237,10 @@ function StationsPicker({
         ))}
       </ul>
       {moderator && (
-        <label className="flex items-center gap-2 text-14">
-          <input
-            type="checkbox"
-            checked={untilSkipped}
-            onChange={(event) => setUntilSkipped(event.target.checked)}
-            className="size-4 accent-accent-primary"
-          />
+        <Label className="text-14 leading-normal font-regular">
+          <Checkbox checked={untilSkipped} onCheckedChange={(value) => setUntilSkipped(value === true)} />
           Until skipped
-        </label>
+        </Label>
       )}
       {queue.isError && <p className="text-14 text-danger-primary">{apiErrorCopy(queue.error)}</p>}
     </div>
@@ -285,98 +276,100 @@ export function AddBox({ snapshot, me }: { snapshot: RadioSnapshot; me: Me }) {
   const working = flow.phase === "working";
   return (
     <section aria-labelledby={`${id}-heading`} className="flex flex-col gap-3 rounded-xl bg-layer-1 p-5">
-      <div className="flex items-center gap-2">
-        <h2 id={`${id}-heading`} className="mr-auto text-16 font-semibold">
-          Add music
-        </h2>
-        {(["find", "stations"] as const).map((value) => (
-          <button
-            key={value}
-            type="button"
-            aria-pressed={tab === value}
-            onClick={() => {
-              setTab(value);
-              setStationNote(null);
-            }}
-            className={cn(
-              "rounded-full border px-3 py-1 text-14 outline-none focus-visible:ring-3 focus-visible:ring-accent-strong/50",
-              tab === value && "border-accent-strong bg-accent-primary/10 font-medium",
-            )}
-          >
-            {value === "find" ? "Search" : "Stations"}
-          </button>
-        ))}
-      </div>
-      {tab === "stations" ? (
-        <>
-          <StationsPicker snapshot={snapshot} moderator={moderator} onQueued={setStationNote} />
-          <div className="min-h-5 text-14" role="status">
-            {stationNote && <p>{stationNote}</p>}
-          </div>
-        </>
-      ) : (
-        <>
-          <form onSubmit={submit} className="flex flex-col gap-1.5">
-            <label htmlFor={`${id}-input`} className="text-14 font-medium">
-              Search a song, or paste a link
-            </label>
-            <div className="flex gap-2">
-              <input
-                id={`${id}-input`}
-                type="text"
-                value={text}
-                maxLength={300}
-                autoComplete="off"
-                onChange={(event) => {
-                  setText(event.target.value);
-                  setError(null);
-                }}
-                className={fieldClass}
-              />
-              <Button type="submit" disabled={working || !text.trim()}>
-                <Search />
-                {working ? "Looking…" : "Find"}
-              </Button>
+      <Tabs
+        value={tab}
+        onValueChange={(value) => {
+          setTab(value as "find" | "stations");
+          setStationNote(null);
+        }}
+        className="gap-3"
+      >
+        <div className="flex items-center gap-2">
+          <h2 id={`${id}-heading`} className="mr-auto text-16 font-semibold">
+            Add music
+          </h2>
+          <TabsList aria-label="Add music from" className="w-auto gap-2 bg-transparent p-0 sm:w-auto">
+            {(["find", "stations"] as const).map((value) => (
+              <TabsTrigger
+                key={value}
+                value={value}
+                className="h-auto flex-none rounded-full border border-subtle px-3 py-1 font-regular text-primary data-[state=active]:border-accent-strong data-[state=active]:bg-accent-primary/10 data-[state=active]:font-medium data-[state=active]:shadow-none sm:h-auto"
+              >
+                {value === "find" ? "Search" : "Stations"}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </div>
+        {tab === "stations" ? (
+          <TabsContent value="stations" className="gap-3">
+            <StationsPicker snapshot={snapshot} moderator={moderator} onQueued={setStationNote} />
+            <div className="min-h-5 text-14" role="status">
+              {stationNote && <p>{stationNote}</p>}
             </div>
-            {isStreamLink && (
-              <p className="flex items-center gap-1.5 text-12 text-secondary">
-                <LiveBadge /> Radio stream
-              </p>
-            )}
-          </form>
-          <div className="min-h-5 text-14" role="status">
-            {working ? (
-              <p className="text-secondary">Looking it up…</p>
-            ) : message ? (
-              <p className="text-danger-primary">{message}</p>
-            ) : report ? (
-              <div className="flex flex-col gap-1">
-                <p>{report.added === 0 ? "Nothing was added." : `Added ${report.added} to the queue.`}</p>
-                {report.refused.map((entry, index) => (
-                  <p key={index} className="text-secondary">
-                    {entry.title}: {entry.reason}
-                  </p>
-                ))}
+          </TabsContent>
+        ) : (
+          <TabsContent value="find" className="gap-3">
+            <form onSubmit={submit} className="flex flex-col gap-1.5">
+              <Label htmlFor={`${id}-input`} className="block text-14">
+                Search a song, or paste a link
+              </Label>
+              <div className="flex gap-2">
+                <Input
+                  id={`${id}-input`}
+                  type="text"
+                  value={text}
+                  maxLength={300}
+                  autoComplete="off"
+                  onChange={(event) => {
+                    setText(event.target.value);
+                    setError(null);
+                  }}
+                />
+                <Button type="submit" disabled={working || !text.trim()}>
+                  <Search />
+                  {working ? "Looking…" : "Find"}
+                </Button>
               </div>
-            ) : null}
-          </div>
-          {flow.phase === "ready" && !empty && (
-            <Preview
-              key={flow.resolution.id}
-              resolution={flow.resolution}
-              station={station}
-              moderator={moderator}
-              allowance={allowance}
-              onCancel={reset}
-              onQueued={(next) => {
-                setReport(next);
-                if (next.refused.length === 0) setText("");
-                reset();
-              }}
-            />
-          )}
-        </>
-      )}
+              {isStreamLink && (
+                <p className="flex items-center gap-1.5 text-12 text-secondary">
+                  <LiveBadge /> Radio stream
+                </p>
+              )}
+            </form>
+            <div className="min-h-5 text-14" role="status">
+              {working ? (
+                <p className="text-secondary">Looking it up…</p>
+              ) : message ? (
+                <p className="text-danger-primary">{message}</p>
+              ) : report ? (
+                <div className="flex flex-col gap-1">
+                  <p>{report.added === 0 ? "Nothing was added." : `Added ${report.added} to the queue.`}</p>
+                  {report.refused.map((entry, index) => (
+                    <p key={index} className="text-secondary">
+                      {entry.title}: {entry.reason}
+                    </p>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+            {flow.phase === "ready" && !empty && (
+              <Preview
+                key={flow.resolution.id}
+                resolution={flow.resolution}
+                station={station}
+                moderator={moderator}
+                allowance={allowance}
+                onCancel={reset}
+                onQueued={(next) => {
+                  setReport(next);
+                  if (next.refused.length === 0) setText("");
+                  reset();
+                }}
+              />
+            )}
+          </TabsContent>
+        )}
+      </Tabs>
     </section>
   );
 }

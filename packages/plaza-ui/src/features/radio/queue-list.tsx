@@ -1,6 +1,7 @@
 import type { RadioSnapshot } from "@plaza/contracts";
 import { ChevronUp, X } from "lucide-react";
 import { Button } from "../../components/ui/button";
+import { Hint } from "../../components/ui/tooltip";
 import { cn } from "../../lib/utils";
 import type { Me } from "./now-playing";
 import { LiveBadge } from "./live-badge";
@@ -41,22 +42,26 @@ export function QueueList({ snapshot, me }: { snapshot: RadioSnapshot; me: Me })
             const voted = track.upvoters.includes(me.sub);
             return (
               <li key={track.id} className="flex items-center gap-2">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  disabled={mine || (!listening && !voted) || upvote.isPending}
-                  onClick={() => upvote.mutate({ trackId: track.id, on: !voted })}
-                  aria-pressed={voted}
-                  aria-label={`Upvote ${track.title}, ${track.upvotes} ${track.upvotes === 1 ? "vote" : "votes"}`}
-                  title={mine ? "Your song" : !listening && !voted ? "Join the room to vote" : undefined}
-                  className={cn(
-                    "flex h-auto w-9 flex-col gap-0 px-0 py-0.5 tabular-nums",
-                    voted && "text-accent-primary",
-                  )}
-                >
-                  <ChevronUp />
-                  <span className="text-12">{track.upvotes}</span>
-                </Button>
+                <Hint label={mine ? "Your song" : !listening && !voted ? "Join the room to vote" : undefined}>
+                  {/* A disabled button gets no pointer events, so the hint sits on a wrapper. */}
+                  <span className="inline-flex">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      disabled={mine || (!listening && !voted) || upvote.isPending}
+                      onClick={() => upvote.mutate({ trackId: track.id, on: !voted })}
+                      aria-pressed={voted}
+                      aria-label={`Upvote ${track.title}, ${track.upvotes} ${track.upvotes === 1 ? "vote" : "votes"}`}
+                      className={cn(
+                        "flex h-auto w-9 flex-col gap-0 px-0 py-0.5 tabular-nums",
+                        voted && "text-accent-primary",
+                      )}
+                    >
+                      <ChevronUp />
+                      <span className="text-12">{track.upvotes}</span>
+                    </Button>
+                  </span>
+                </Hint>
                 <Thumb
                   url={track.thumbnail_url}
                   emoji={emojiOf(track.preset_id)}

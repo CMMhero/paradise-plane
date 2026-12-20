@@ -1,5 +1,7 @@
 import type { BoardDivision } from "@plaza/contracts";
+import { Badge } from "../../../components/ui/badge";
 import { Card } from "../../../components/ui/card";
+import { Hint } from "../../../components/ui/tooltip";
 import { cn } from "../../../lib/utils";
 import { MovementBadge } from "./movement";
 import { PinnedBar, usePinnedRow } from "./pinned";
@@ -13,9 +15,7 @@ function DivisionLine({ entry }: { entry: BoardDivision }) {
       <div className="flex min-w-0 flex-1 flex-col">
         <span className="truncate text-14 font-medium">
           {entry.division.emoji} {entry.division.nama}
-          {entry.is_mine && (
-            <span className="ml-2 rounded-full bg-accent-primary px-2 py-0.5 text-12 text-on-color">Yours</span>
-          )}
+          {entry.is_mine && <Badge className="ml-2 font-regular">Yours</Badge>}
         </span>
         <span className="text-12 text-secondary">
           {entry.member_count} {entry.member_count === 1 ? "member" : "members"} · {entry.xp.toLocaleString("en-US")} XP
@@ -37,22 +37,20 @@ export function DivisionsList({ entries, empty }: { entries: BoardDivision[]; em
   if (entries.length === 0) return <Card className="text-13 text-secondary">{empty}</Card>;
   return (
     <div className="flex flex-col gap-3">
-      <ol
-        aria-label="Divisions"
-        title="XP per active member, so a small team can beat a big one"
-        className="overflow-hidden rounded-xl bg-layer-1"
-      >
-        {entries.map((entry) => (
-          <li
-            key={entry.division.id}
-            ref={entry.is_mine ? ref : undefined}
-            aria-current={entry.is_mine ? "true" : undefined}
-            className={cn("border-t px-3 py-3 first:border-t-0", entry.is_mine && "bg-accent-primary/10")}
-          >
-            <DivisionLine entry={entry} />
-          </li>
-        ))}
-      </ol>
+      <Hint label="XP per active member, so a small team can beat a big one">
+        <ol aria-label="Divisions" className="overflow-hidden rounded-xl bg-layer-1">
+          {entries.map((entry) => (
+            <li
+              key={entry.division.id}
+              ref={entry.is_mine ? ref : undefined}
+              aria-current={entry.is_mine ? "true" : undefined}
+              className={cn("border-t px-3 py-3 first:border-t-0", entry.is_mine && "bg-accent-primary/10")}
+            >
+              <DivisionLine entry={entry} />
+            </li>
+          ))}
+        </ol>
+      </Hint>
       {mine && (
         <PinnedBar show={show}>
           <DivisionLine entry={mine} />

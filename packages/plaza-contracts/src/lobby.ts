@@ -1,5 +1,16 @@
 import { z } from "zod";
-import { LobbyInput, MAX_INPUTS_PER_MESSAGE } from "./lobby-motion.ts";
+import { LobbyInput, MAX_INPUTS_PER_MESSAGE, type WalkBlock } from "./lobby-motion.ts";
+import { LobbySeason } from "./seasons.ts";
+import {
+  LobbyLiftRequest,
+  LobbyObjectState,
+  LobbyStatus,
+  LobbyUseEvent,
+  LobbyUseRefusedEvent,
+  LobbyUseRequest,
+  type RoomObject,
+} from "./lobby-objects.ts";
+import { bottomDoor, DOOR_DEPTH, seatRow, sideDoor, WORLD_ROOMS } from "./lobby-rooms.ts";
 
 /**
  * The lobby (module M7): small shared rooms on the realtime hub. Each room is its own channel
@@ -18,6 +29,13 @@ export const AVATAR_RADIUS = 18;
 export const TICK_HZ = 15;
 /** No move, chat or emote for this long marks a person idle. */
 export const IDLE_AFTER_MS = 5 * 60_000;
+/**
+ * No key, click, scroll or touch anywhere in the tab for this long (or the tab hidden) and the
+ * browser reports the person away (`presence` below). Same length as `IDLE_AFTER_MS`.
+ */
+export const AWAY_AFTER_MS = IDLE_AFTER_MS;
+/** While the person is active the browser repeats `presence` about this often, so they never turn idle. */
+export const PRESENCE_PULSE_MS = 60_000;
 export const CHAT_MAX = 140;
 /** A speech bubble shows this long. The server keeps the last line this long, in memory only. */
 export const BUBBLE_MS = 6_000;
@@ -116,6 +134,10 @@ export const LOBBY_OUTFITS = [
   "vest",
   "labcoat",
   "tank",
+  // Seasonal (see SEASONAL_PARTS in seasons.ts).
+  "cheongsam",
+  "koko",
+  "kebaya",
 ] as const;
 export const LobbyOutfit = z.enum(LOBBY_OUTFITS);
 export type LobbyOutfit = z.infer<typeof LobbyOutfit>;
@@ -134,6 +156,18 @@ export const LOBBY_HATS = [
   "headband",
   "tophat",
   "wizard",
+  // Seasonal (see SEASONAL_PARTS in seasons.ts).
+  "santa",
+  "reindeer",
+  "glitter-tiara",
+  "heart-band",
+  "imlek-cap",
+  "peci",
+  "bunny-ears",
+  "lotus",
+  "merdeka-band",
+  "witch",
+  "pumpkin",
 ] as const;
 export const LobbyHat = z.enum(LOBBY_HATS);
 export type LobbyHat = z.infer<typeof LobbyHat>;
@@ -361,15 +395,36 @@ export const LobbyInteraction = z.enum(["wave", "high-five", "pat"]);
 export type LobbyInteraction = z.infer<typeof LobbyInteraction>;
 export const INTERACTION_GLYPH: Record<LobbyInteraction, string> = { wave: "👋", "high-five": "🙌", pat: "🫶" };
 
-export const LOBBY_ROOM_IDS = ["hallway", "lounge", "library", "cafe"] as const;
+/** Ids are only ever added. Which floor each room is on: `ROOM_FLOOR` in lobby-floors.ts. */
+export const LOBBY_ROOM_IDS = [
+  "hallway",
+  "lounge",
+  "library",
+  "cafe",
+  "pantry",
+  "rest",
+  "garden",
+  "office",
+  "training",
+  "warehouse",
+] as const;
 export const LobbyRoomId = z.enum(LOBBY_ROOM_IDS);
 export type LobbyRoomId = z.infer<typeof LobbyRoomId>;
 
-export const SeatKind = z.enum(["desk", "sofa", "stool"]);
+/**
+ * `bed` and `hammock` are rest spots: the person lies down and counts as away while there
+ * (`isRestSeat`). `podium` is the presenter's spot: they stand on it. `bench` and `chair` sit like
+ * a sofa and a stool.
+ */
+export const SeatKind = z.enum(["desk", "sofa", "stool", "bench", "chair", "bed", "hammock", "podium"]);
 export type SeatKind = z.infer<typeof SeatKind>;
 
 /** A spot a person can sit on. `facing` is where the furniture in front of them is. */
 export type Seat = { id: string; x: number; y: number; kind: SeatKind; facing: LobbyFacing };
+
+/** Lying on it: asleep, shown as away until they walk off. */
+export const isRestSeat = (seat: Pick<Seat, "kind"> | null | undefined): boolean =>
+  seat?.kind === "bed" || seat?.kind === "hammock";
 
 /** A named part of a room. `link` is a Plaza page under the PlazaApp mount, offered while you stand in the area. */
 export type RoomArea = {
@@ -418,33 +473,27 @@ export type LobbyRoomDef = {
   doors: readonly RoomDoor[];
   seats: readonly Seat[];
   areas: readonly RoomArea[];
+  /** Things to use with E: coffee machines, screens, racks, the lift (see lobby-objects.ts). */
+  objects: readonly RoomObject[];
+  /** Floor a character's centre may not enter (a pond, racks), inside `walk`. None: open floor. */
+  blocks?: readonly WalkBlock[];
   /** The room runs the shared pomodoro clock (`pomodoroAt`). */
   pomodoro: boolean;
 };
 
 /** A room's door back to the Hallway: the strip of floor at the bottom wall above the door mat. */
-const hallwayDoor = (spawn: { x: number; w: number }, maxY: number): RoomDoor => ({
-  id: "hallway",
-  to: "hallway",
-  x: spawn.x,
-  y: maxY - DOOR_DEPTH,
-  w: spawn.w,
-  h: DOOR_DEPTH,
-  arrive: { x: spawn.x + spawn.w / 2, y: maxY - DOOR_DEPTH - 44 },
-  facing: "up",
-});
-/** How deep a door's floor area is. */
-export const DOOR_DEPTH = 18;
-/** The Hallway's doors sit in its top wall, one per room, this far apart. */
+const hallwayDoor = (spawn: { x: number; w: number }, maxY: number): RoomDoor => bottomDoor("hallway", spawn, maxY);
+export { DOOR_DEPTH };
+/** The Hallway's doors sit in its top wall, one per room on the ground floor; the lift sits between them. */
 const HALL_DOORS: readonly { to: LobbyRoomId; x: number }[] = [
-  { to: "library", x: 300 },
-  { to: "lounge", x: 672 },
-  { to: "cafe", x: 1044 },
+  { to: "library", x: 220 },
+  { to: "lounge", x: 500 },
+  { to: "cafe", x: 780 },
+  { to: "pantry", x: 1140 },
+  { to: "rest", x: 1420 },
 ];
 const HALL_TOP = 124;
-
-const seatRow = (prefix: string, kind: SeatKind, facing: Seat["facing"], y: number, xs: number[]): Seat[] =>
-  xs.map((x, i) => ({ id: `${prefix}${i + 1}`, x, y, kind, facing }));
+const HALL_WALK = { minX: 34, minY: HALL_TOP, maxX: 1886, maxY: 550 };
 
 /**
  * The rooms. Sizes are in lobby units; the art draws one tile per 32 units. Layout 2 made every
@@ -455,27 +504,46 @@ export const LOBBY_ROOMS: readonly LobbyRoomDef[] = [
     id: "hallway",
     name: "Hallway",
     emoji: "🚪",
-    blurb: "Where everyone arrives. Walk through a door to enter a room.",
+    blurb: "Where everyone arrives. Walk through a door to enter a room, or take the lift upstairs.",
     capacity: 64,
-    layout: 1,
-    size: { width: 1344, height: 576 },
-    walk: { minX: 34, minY: HALL_TOP, maxX: 1310, maxY: 550 },
-    spawn: { x: 592, y: 470, w: 160, h: 50 },
-    doors: HALL_DOORS.map(({ to, x }) => ({
-      id: to,
-      to,
-      x: x - 56,
-      y: HALL_TOP,
-      w: 112,
-      h: DOOR_DEPTH,
-      arrive: { x, y: HALL_TOP + DOOR_DEPTH + 44 },
-      facing: "down",
-    })),
+    // Layout 2: wider, with the pantry, rest area and garden doors and the lift.
+    layout: 2,
+    size: { width: 1920, height: 576 },
+    walk: HALL_WALK,
+    spawn: { x: 880, y: 470, w: 160, h: 50 },
+    doors: [
+      ...HALL_DOORS.map(({ to, x }): RoomDoor => ({
+        id: to,
+        to,
+        x: x - 56,
+        y: HALL_TOP,
+        w: 112,
+        h: DOOR_DEPTH,
+        arrive: { x, y: HALL_TOP + DOOR_DEPTH + 44 },
+        facing: "down",
+      })),
+      sideDoor("garden", "right", HALL_WALK, 300),
+    ],
     seats: [
       ...seatRow("bench-w", "sofa", "up", 470, [150, 210]),
-      ...seatRow("bench-e", "sofa", "up", 470, [1134, 1194]),
+      ...seatRow("bench-e", "sofa", "up", 470, [1650, 1710]),
     ],
     areas: [],
+    objects: [
+      { id: "lift", kind: "lift", x: 912, y: 8, w: 96, h: HALL_TOP - 34, stand: { x: 960, y: HALL_TOP + 48 } },
+      {
+        id: "notices",
+        kind: "screen",
+        variant: "board",
+        label: "Notice board",
+        bind: "hall-notices",
+        x: 1600,
+        y: 24,
+        w: 120,
+        h: 64,
+        stand: { x: 1660, y: 172 },
+      },
+    ],
     pomodoro: false,
   },
   {
@@ -516,6 +584,7 @@ export const LOBBY_ROOMS: readonly LobbyRoomDef[] = [
       { id: "boardgames", name: "Board games", emoji: "🎲", x: 170, y: 560, w: 260, h: 160, link: null },
       { id: "beanbags", name: "Bean bags", emoji: "🫘", x: 920, y: 620, w: 320, h: 160, link: null },
     ],
+    objects: [],
     pomodoro: false,
   },
   {
@@ -555,6 +624,7 @@ export const LOBBY_ROOMS: readonly LobbyRoomDef[] = [
       { id: "study", name: "Study table", emoji: "📝", x: 620, y: 170, w: 260, h: 240, link: null },
       { id: "nook", name: "Reading nook", emoji: "📖", x: 910, y: 140, w: 200, h: 360, link: null },
     ],
+    objects: [],
     pomodoro: true,
   },
   {
@@ -592,8 +662,24 @@ export const LOBBY_ROOMS: readonly LobbyRoomDef[] = [
       { id: "tables", name: "Tables", emoji: "☕", x: 540, y: 120, w: 420, h: 360, link: null },
       { id: "booth", name: "Booth", emoji: "🪑", x: 40, y: 440, w: 280, h: 150, link: null },
     ],
+    objects: [
+      { id: "coffee", kind: "coffee", x: 66, y: 78, w: 42, h: 32, stand: { x: 87, y: 146 } },
+      {
+        id: "menu",
+        kind: "screen",
+        variant: "board",
+        label: "Menu board",
+        bind: "cafe-menu",
+        x: 560,
+        y: 20,
+        w: 160,
+        h: 50,
+        stand: { x: 640, y: 128 },
+      },
+    ],
     pomodoro: false,
   },
+  ...WORLD_ROOMS,
 ];
 
 export const roomChannel = (id: LobbyRoomId) => `${LOBBY_CHANNEL}:${id}`;
@@ -668,10 +754,17 @@ export const LobbyPerson = z.object({
   /** The seat they sit on, an id from the room's `seats`. */
   seat: z.string().nullable(),
   idle: z.boolean(),
+  /**
+   * Away: every tab of theirs says so (hidden, or no input for `AWAY_AFTER_MS`), or they are idle.
+   * Defaults to false for servers that predate it; read it through `isAway`.
+   */
+  away: z.boolean().default(false),
   /** Only while the person is seated and their timer runs. */
   focus: LobbyFocus.nullable(),
   /** The last chat line while its bubble shows. */
   bubble: z.object({ text: z.string(), at: z.iso.datetime() }).nullable(),
+  /** What they hold after using something (a coffee) until `until`. Optional: older servers send none. */
+  status: LobbyStatus.nullable().optional(),
 });
 export type LobbyPerson = z.infer<typeof LobbyPerson>;
 
@@ -698,6 +791,15 @@ export const LobbyClientEvent = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("sit"), seat: z.string().min(1).max(40) }),
   z.object({ kind: z.literal("stand") }),
   z.object({ kind: z.literal("interact"), to: z.string().min(1).max(200), action: LobbyInteraction }),
+  /**
+   * Whether this tab is away (hidden, or no input for `AWAY_AFTER_MS`). Sent on joining, on every
+   * change and as a pulse while active. A person is away once all their tabs say so.
+   */
+  z.object({ kind: z.literal("presence"), away: z.boolean() }),
+  /** Use an object of this room (coffee machine, microwave...). See lobby-objects.ts. */
+  LobbyUseRequest,
+  /** Ride this room's lift to a floor. Answered like `door`. */
+  LobbyLiftRequest,
 ]);
 export type LobbyClientEvent = z.infer<typeof LobbyClientEvent>;
 
@@ -728,6 +830,8 @@ export const LobbyServerEvent = z.discriminatedUnion("kind", [
     t: z.number().optional(),
     /** Your last input this server already walked before you rejoined; resend only later ones. */
     ack: z.int().nonnegative().optional(),
+    /** Objects in use right now (steam still rising). Older servers send none. */
+    objects: z.array(LobbyObjectState).optional(),
   }),
   z.object({ kind: z.literal("join"), person: LobbyPerson, t: z.number().optional() }),
   z.object({ kind: z.literal("leave"), sub: z.string() }),
@@ -735,7 +839,10 @@ export const LobbyServerEvent = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("update"), person: LobbyPerson }),
   /** Positions that changed since the last tick, as of server time `t` (ms since the epoch). */
   z.object({ kind: z.literal("tick"), moves: z.array(LobbyMove), t: z.number().optional() }),
-  /** Sent to you only: your `door` request. Open: unsubscribe and join `room`, you come out at its door. */
+  /**
+   * Sent to you only: your `door` request, or your `lift` request (then `door` is the lift's id).
+   * Open: unsubscribe and join `room`, you come out at its door (or its lift).
+   */
   z.object({
     kind: z.literal("door"),
     door: z.string(),
@@ -756,6 +863,10 @@ export const LobbyServerEvent = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("muted"), until: z.iso.datetime().nullable() }),
   /** Sent to the claimant only: someone else got the seat first. */
   z.object({ kind: z.literal("seat_taken"), seat: z.string() }),
+  /** Someone used an object: everyone in the room sees its effect and their status. */
+  LobbyUseEvent,
+  /** Sent to the person only: their `use` was refused. */
+  LobbyUseRefusedEvent,
   z.object({
     kind: z.literal("interact"),
     from: z.string(),
@@ -778,8 +889,15 @@ export const LobbyOnline = z.object({
   seated: z.boolean(),
   focus: LobbyFocus.nullable(),
   idle: z.boolean(),
+  /** As for `LobbyPerson.away`. */
+  away: z.boolean().default(false),
 });
 export type LobbyOnline = z.infer<typeof LobbyOnline>;
+
+/** Online or away, for a People list: away when the server says so, or (older servers) idle. */
+export function isAway(person: { idle: boolean; away?: boolean }): boolean {
+  return person.away === true || person.idle;
+}
 
 /** What the server sends on the directory channel `lobby`: on subscribe and on every change, at most once a second. */
 export const LobbyDirectoryEvent = z.object({
@@ -831,6 +949,58 @@ export const LobbySettings = z.object({
 });
 export type LobbySettings = z.infer<typeof LobbySettings>;
 
+/** Look fields that pick from a list (the gated ones live in `lobby-unlocks.ts`). */
+export const UNLOCK_FIELDS = [
+  "color",
+  "shape",
+  "face",
+  "outfit",
+  "outfit_color",
+  "hat",
+  "glasses",
+  "extra",
+  "pet",
+  "aura",
+  "skin",
+  "hair",
+  "hair_color",
+  "eyes",
+  "brows",
+  "nose",
+  "mouth",
+  "cheeks",
+  "beard",
+  "pants",
+  "pants_color",
+  "shoes",
+  "shoes_color",
+] as const satisfies readonly (keyof LobbyAvatar)[];
+export type UnlockField = (typeof UNLOCK_FIELDS)[number];
+
+/** One look value still shut for the viewer (see `lobby-unlocks.ts`). */
+export const LockedPart = z.object({
+  field: z.enum(UNLOCK_FIELDS),
+  value: z.string(),
+  /** The level that opens it, null when only a season or a badge does. */
+  level: z.int().min(1).nullable(),
+  /** Seasons that open it to everyone while they are on. */
+  seasons: z.array(z.string()).default([]),
+  /** An achievement that opens it, with its display name. */
+  badge: z.object({ code: z.string(), name: z.string() }).nullable().default(null),
+});
+export type LockedPart = z.infer<typeof LockedPart>;
+
+/** The viewer's Plaza level and what it leaves shut. */
+export const AvatarUnlocks = z.object({
+  level: z.int().min(1),
+  /** Lifetime XP. */
+  xp: z.int(),
+  /** Lifetime XP the next level needs, null at the top. */
+  next_level_xp: z.int().nullable(),
+  locked: z.array(LockedPart),
+});
+export type AvatarUnlocks = z.infer<typeof AvatarUnlocks>;
+
 /** `GET /api/lobby/me` */
 export const LobbyMe = z.object({
   avatar: LobbyAvatar,
@@ -841,6 +1011,10 @@ export const LobbyMe = z.object({
   stay_online: z.boolean(),
   muted_until: z.iso.datetime().nullable(),
   kicked_until: z.iso.datetime().nullable(),
+  /** The seasonal theme everyone sees (seasons.ts); null on an ordinary day. Missing from an older server reads as null. */
+  season: LobbySeason.nullable().catch(null),
+  /** Level and still-locked look parts. Missing from an older server: nothing is locked. */
+  unlocks: AvatarUnlocks.optional(),
 });
 export type LobbyMe = z.infer<typeof LobbyMe>;
 

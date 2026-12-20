@@ -1,12 +1,20 @@
 import type { LetterMark, ScoredGuess } from "@plaza/contracts";
 import { CornerDownLeft, Delete } from "lucide-react";
 import { cn } from "../../lib/utils";
+import { Button } from "../ui/button";
 import "./kata-pipa.css";
 
 const MARK_STYLE: Record<LetterMark, string> = {
   hit: "border-transparent bg-success-primary text-white dark:bg-success-primary",
   near: "border-transparent bg-warning-primary text-primary",
   miss: "border-transparent bg-(--txt-tertiary) text-inverse",
+};
+
+/** A marked keyboard key keeps its colour under the pointer (Button's secondary hover would grey it). */
+const MARK_HOVER: Record<LetterMark, string> = {
+  hit: "hover:bg-success-primary",
+  near: "hover:bg-warning-primary",
+  miss: "hover:bg-(--txt-tertiary)",
 };
 
 /** Colour is never the only signal: each mark also has a glyph. */
@@ -119,7 +127,7 @@ export function KataPipaKeyboard({ marks, disabled, onKey: press }: KeyboardProp
     if (!disabled) press(value);
   };
   const key =
-    "relative flex h-12 min-w-0 flex-1 items-center justify-center rounded-md text-14 font-semibold uppercase select-none outline-none focus-visible:ring-3 focus-visible:ring-accent-strong aria-disabled:opacity-50 sm:h-14";
+    "relative flex h-12 min-w-0 flex-1 items-center justify-center rounded-md px-0 text-14 font-semibold uppercase select-none outline-none focus-visible:ring-3 focus-visible:ring-accent-strong aria-disabled:opacity-50 max-sm:h-12 max-sm:min-w-0 sm:h-14";
   return (
     <div
       className="flex w-full max-w-lg flex-col gap-1 sm:gap-1.5"
@@ -130,42 +138,45 @@ export function KataPipaKeyboard({ marks, disabled, onKey: press }: KeyboardProp
       {KEY_ROWS.map((letters, r) => (
         <div key={letters} className="flex gap-1 sm:gap-1.5">
           {r === 2 && (
-            <button
+            <Button
               type="button"
+              variant="secondary"
               className={cn(key, "flex-[1.5] bg-layer-2 text-primary")}
               onClick={() => onKey("Enter")}
               aria-disabled={disabled || undefined}
               aria-label="Enter guess"
             >
               <CornerDownLeft className="size-5" aria-hidden />
-            </button>
+            </Button>
           )}
           {letters.split("").map((letter) => {
             const mark = marks.get(letter);
             return (
-              <button
+              <Button
                 key={letter}
                 type="button"
-                className={cn(key, mark ? MARK_STYLE[mark] : "bg-layer-2 text-primary")}
+                variant="secondary"
+                className={cn(key, mark ? cn(MARK_STYLE[mark], MARK_HOVER[mark]) : "bg-layer-2 text-primary")}
                 onClick={() => onKey(letter)}
                 aria-disabled={disabled || undefined}
                 aria-label={mark ? `${letter}, ${MARK_LABEL[mark]}` : letter}
               >
                 {letter}
                 {mark && <MarkGlyph mark={mark} />}
-              </button>
+              </Button>
             );
           })}
           {r === 2 && (
-            <button
+            <Button
               type="button"
+              variant="secondary"
               className={cn(key, "flex-[1.5] bg-layer-2 text-primary")}
               onClick={() => onKey("Backspace")}
               aria-disabled={disabled || undefined}
               aria-label="Delete letter"
             >
               <Delete className="size-5" aria-hidden />
-            </button>
+            </Button>
           )}
         </div>
       ))}

@@ -25,6 +25,8 @@ MASUK = "masuk"
 DAFTAR = "daftar"
 KONFIRMASI = "konfirmasi"
 SETUJUI_QR = "setujui_qr"
+# God Mode sign-in: its own purpose, so an app sign-in challenge never opens God Mode and back.
+MASUK_ADMIN = "masuk_admin"
 
 
 def _kunci(tantangan: str) -> str:

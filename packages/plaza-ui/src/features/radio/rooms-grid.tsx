@@ -1,5 +1,5 @@
 import { initialsOf, RoomEmoji, type RoomCreateBlock, type RoomList, type RoomSummary } from "@plaza/contracts";
-import { Headphones, Lock, Plus } from "lucide-react";
+import { Headphones, LogIn, LogOut, Lock, Plus } from "lucide-react";
 import { useId, useState } from "react";
 import { Avatar, AvatarFallback, AvatarImage } from "../../components/ui/avatar";
 import {
@@ -11,14 +11,21 @@ import {
   DialogTitle,
 } from "../../components/ui/dialog";
 import { Button } from "../../components/ui/button";
+import { Checkbox } from "../../components/ui/checkbox";
+import { Input } from "../../components/ui/input";
+import { Label } from "../../components/ui/label";
 import { cn } from "../../lib/utils";
-import { fieldClass } from "../common/work-item-select";
 import { LiveBadge } from "./live-badge";
+import { ensureLiveHeartbeat } from "./live-heartbeat";
+import { LiveStationsAdmin } from "./live-stations-admin";
 import { apiErrorCopy, OFF_COPY } from "./radio-format";
-import { useRadioPlayer } from "./radio-player";
+import { radioPlayer, useRadioPlayer } from "./radio-player";
 import { Thumb } from "./thumb";
 import { AutoplaySelect, enabledPresets } from "./autoplay-select";
 import { useCreateRoom, usePresets } from "./use-radio";
+
+// Whoever shows the rooms (this page or the header button) also reports listening to 24/7 stations.
+ensureLiveHeartbeat();
 
 /** Why the "New room" button is off, in plain words. */
 export function createBlockCopy(block: RoomCreateBlock, list: Pick<RoomList, "max_live">): string {
@@ -49,11 +56,12 @@ function RoomCard({ room, onOpen }: { room: RoomSummary; onOpen: (id: string) =>
   const track = room.now_playing;
   return (
     <li>
-      <button
+      <Button
         type="button"
+        variant="ghost"
         onClick={() => onOpen(room.station.id)}
         className={cn(
-          "flex w-full flex-col gap-3 rounded-xl bg-layer-1 p-4 text-left outline-none hover:bg-layer-1-hover focus-visible:ring-3 focus-visible:ring-accent-strong/50",
+          "h-auto w-full flex-col items-stretch justify-start gap-3 rounded-xl bg-layer-1 p-4 text-left font-regular whitespace-normal hover:bg-layer-1-hover",
           here && "ring-2 ring-accent-strong/60",
         )}
       >
@@ -101,7 +109,100 @@ function RoomCard({ room, onOpen }: { room: RoomSummary; onOpen: (id: string) =>
             {room.listeners} listening · {room.queue_length} queued
           </span>
         </span>
-      </button>
+      </Button>
+    </li>
+  );
+}
+
+/** Queue rooms and 24/7 stations, each in the server's order. */
+export function splitRooms(rooms: readonly RoomSummary[]) {
+  return {
+    rooms: rooms.filter((room) => room.station.kind !== "live"),
+    live: rooms.filter((room) => room.station.kind === "live"),
+  };
+}
+
+/**
+ * A 24/7 station: what it plays and who listens, Play or Leave right on the card, and the rest of
+ * the card opens its page.
+ */
+function LiveStationCard({ room, onOpen }: { room: RoomSummary; onOpen: (id: string) => void }) {
+  const player = useRadioPlayer();
+  const { station } = room;
+  const info = room.live_station;
+  const here =
+    player.station === station.id &&
+    (player.status === "connecting" || player.status === "playing" || (player.status === "error" && player.retrying));
+  const color = info?.color ?? "#6366f1";
+  return (
+    <li
+      className={cn("flex flex-col gap-3 rounded-xl bg-layer-1 p-4", here && "ring-2 ring-accent-strong/60")}
+      style={{ borderTop: `3px solid ${color}` }}
+    >
+      <Button
+        type="button"
+        variant="ghost"
+        onClick={() => onOpen(station.id)}
+        className="h-auto items-start justify-start gap-3 rounded-lg p-0 text-left font-regular whitespace-normal hover:bg-transparent"
+      >
+        {info?.artwork_url ? (
+          <Thumb url={info.artwork_url} className="size-12" />
+        ) : (
+          <span
+            aria-hidden
+            className="grid size-12 shrink-0 place-items-center rounded-lg text-24"
+            style={{ backgroundColor: `${color}26`, color }}
+          >
+            {station.emoji ?? <Headphones className="size-5" />}
+          </span>
+        )}
+        <span className="min-w-0 flex-1">
+          <span className="flex items-center gap-2">
+            <span className="min-w-0 truncate text-16 font-semibold">{station.name}</span>
+            <LiveBadge />
+          </span>
+          <span className="block truncate text-12 text-secondary">
+            {room.off ? OFF_COPY[room.off] : [info?.genre, info?.source].filter(Boolean).join(" · ")}
+          </span>
+          {info?.description && <span className="mt-1 line-clamp-2 block text-14">{info.description}</span>}
+        </span>
+      </Button>
+      <span className="flex items-center gap-2 text-12 text-secondary">
+        <span className="flex -space-x-1.5">
+          {room.faces.map((face) => (
+            <Avatar key={face.sub} size="sm" className="ring-2 ring-layer-1">
+              {face.avatar_url && <AvatarImage src={face.avatar_url} alt="" />}
+              <AvatarFallback>{initialsOf(face.name)}</AvatarFallback>
+            </Avatar>
+          ))}
+        </span>
+        <span className="min-w-0 flex-1 truncate">{room.listeners} listening</span>
+        {room.off === null &&
+          (here ? (
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => radioPlayer.pause()}
+              aria-label={`Leave ${station.name}`}
+            >
+              <LogOut />
+              Leave
+            </Button>
+          ) : (
+            <Button
+              size="sm"
+              variant="outline"
+              // A grant fetched while the pointer is on the button lets the click start the sound at once.
+              onPointerEnter={() => radioPlayer.prime(station.id)}
+              onFocus={() => radioPlayer.prime(station.id)}
+              onClick={() => radioPlayer.play(station.id)}
+              aria-label={`Play ${station.name}`}
+            >
+              <LogIn />
+              Play
+            </Button>
+          ))}
+      </span>
     </li>
   );
 }
@@ -148,52 +249,47 @@ function CreateRoomDialog({
             <DialogDescription>Closes by itself when nobody has listened for a while.</DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-1.5">
-            <label htmlFor={`${id}-name`} className="text-14 font-medium">
+            <Label htmlFor={`${id}-name`} className="block text-14">
               Name
-            </label>
-            <input
+            </Label>
+            <Input
               id={`${id}-name`}
               value={name}
               maxLength={40}
               autoComplete="off"
               onChange={(event) => setName(event.target.value)}
-              className={fieldClass}
             />
           </div>
           <fieldset className="flex flex-col gap-1.5">
             <legend className="text-14 font-medium">Emoji</legend>
             <div className="flex flex-wrap gap-1">
               {EMOJI_CHOICES.map((choice) => (
-                <button
+                <Button
                   key={choice}
                   type="button"
+                  variant="outline"
                   aria-pressed={emoji === choice}
                   onClick={() => setEmoji(emoji === choice ? null : choice)}
                   className={cn(
-                    "grid size-9 place-items-center rounded-lg border text-18 outline-none focus-visible:ring-3 focus-visible:ring-accent-strong/50",
+                    "size-9 max-sm:size-9 p-0 text-18",
                     emoji === choice && "border-accent-strong bg-accent-primary/10",
                   )}
                 >
                   {choice}
-                </button>
+                </Button>
               ))}
             </div>
           </fieldset>
           <div className="flex flex-col gap-1.5">
-            <label htmlFor={`${id}-autoplay`} className="text-14 font-medium">
+            <Label htmlFor={`${id}-autoplay`} className="block text-14">
               Autoplay station
-            </label>
+            </Label>
             <AutoplaySelect id={`${id}-autoplay`} value={autoplay} presets={presets} onChange={setPicked} />
           </div>
-          <label className="flex items-center gap-2 text-14">
-            <input
-              type="checkbox"
-              checked={unlisted}
-              onChange={(event) => setUnlisted(event.target.checked)}
-              className="size-4 accent-accent-primary"
-            />
+          <Label className="text-14 leading-normal font-regular">
+            <Checkbox checked={unlisted} onCheckedChange={(value) => setUnlisted(value === true)} />
             Unlisted: only people with the link can find it
-          </label>
+          </Label>
           {create.isError && <p className="text-14 text-danger-primary">{apiErrorCopy(create.error)}</p>}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>
@@ -209,10 +305,22 @@ function CreateRoomDialog({
   );
 }
 
-/** Every room you can see, with what plays and who listens, and a button to open your own. */
-export function RoomsGrid({ list, onOpen }: { list: RoomList; onOpen: (id: string) => void }) {
+/**
+ * Every room you can see, with what plays and who listens, and a button to open your own. Then
+ * the 24/7 stations, always on, and (admins) their catalog.
+ */
+export function RoomsGrid({
+  list,
+  onOpen,
+  isAdmin = false,
+}: {
+  list: RoomList;
+  onOpen: (id: string) => void;
+  isAdmin?: boolean;
+}) {
   const [creating, setCreating] = useState(false);
   const block = list.create_blocked;
+  const { rooms, live } = splitRooms(list.rooms);
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-3">
@@ -225,10 +333,26 @@ export function RoomsGrid({ list, onOpen }: { list: RoomList; onOpen: (id: strin
         </p>
       </div>
       <ul className="grid gap-3 sm:grid-cols-2">
-        {list.rooms.map((room) => (
+        {rooms.map((room) => (
           <RoomCard key={room.station.id} room={room} onOpen={onOpen} />
         ))}
       </ul>
+      {live.length > 0 && (
+        <section aria-labelledby="radio-live-heading" className="flex flex-col gap-3">
+          <div className="flex items-baseline gap-2">
+            <h2 id="radio-live-heading" className="text-16 font-semibold">
+              Live 24/7
+            </h2>
+            <p className="text-12 text-secondary">Always on, straight from each station. No queue.</p>
+          </div>
+          <ul className="grid gap-3 sm:grid-cols-2">
+            {live.map((room) => (
+              <LiveStationCard key={room.station.id} room={room} onOpen={onOpen} />
+            ))}
+          </ul>
+        </section>
+      )}
+      {isAdmin && <LiveStationsAdmin />}
       {creating && (
         <CreateRoomDialog
           open

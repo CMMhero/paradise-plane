@@ -5,6 +5,8 @@ import { Link } from "react-router";
 import { cn } from "../../lib/utils";
 import { fetchStreak, STREAK_KEY } from "../../lib/streaks-api";
 import { usePlazaLocation } from "../../plaza-context";
+import { Skeleton } from "../ui/skeleton";
+import { Hint } from "../ui/tooltip";
 
 const WEEKDAY = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
 const DATE_FORMAT = new Intl.DateTimeFormat("en-GB", {
@@ -29,28 +31,30 @@ function describeDay(day: StreakDay): string {
 
 function DayDot({ day, weekday }: { day: StreakDay; weekday: string }) {
   return (
-    <li className="flex flex-col items-center gap-1.5" title={describeDay(day)}>
-      <span className="text-12 text-secondary">{weekday}</span>
-      <span
-        aria-label={describeDay(day)}
-        className={cn(
-          "grid size-8 place-items-center rounded-full border text-12",
-          day.status === "counted" && "border-accent-strong bg-accent-primary text-on-color",
-          day.status === "frozen" && "border-accent-strong/40 bg-accent-primary/10 text-accent-primary",
-          day.status === "missed" && "border-danger-strong/50 text-danger-primary",
-          day.status === "pending" && "border-dashed border-accent-strong text-accent-primary",
-          day.status === "future" && "border-dashed",
-          day.status === "rest" && "border-transparent bg-layer-2 text-secondary",
-        )}
-      >
-        {day.status === "counted" && <Check className="size-4" aria-hidden />}
-        {day.status === "frozen" && <Snowflake className="size-4" aria-hidden />}
-        {day.status === "missed" && <X className="size-4" aria-hidden />}
-        {day.status === "rest" && day.active && (
-          <span className="size-2 rounded-full bg-accent-primary/60" aria-hidden />
-        )}
-      </span>
-    </li>
+    <Hint label={describeDay(day)}>
+      <li className="flex flex-col items-center gap-1.5">
+        <span className="text-12 text-secondary">{weekday}</span>
+        <span
+          aria-label={describeDay(day)}
+          className={cn(
+            "grid size-8 place-items-center rounded-full border text-12",
+            day.status === "counted" && "border-accent-strong bg-accent-primary text-on-color",
+            day.status === "frozen" && "border-accent-strong/40 bg-accent-primary/10 text-accent-primary",
+            day.status === "missed" && "border-danger-strong/50 text-danger-primary",
+            day.status === "pending" && "border-dashed border-accent-strong text-accent-primary",
+            day.status === "future" && "border-dashed",
+            day.status === "rest" && "border-transparent bg-layer-2 text-secondary",
+          )}
+        >
+          {day.status === "counted" && <Check className="size-4" aria-hidden />}
+          {day.status === "frozen" && <Snowflake className="size-4" aria-hidden />}
+          {day.status === "missed" && <X className="size-4" aria-hidden />}
+          {day.status === "rest" && day.active && (
+            <span className="size-2 rounded-full bg-accent-primary/60" aria-hidden />
+          )}
+        </span>
+      </li>
+    </Hint>
   );
 }
 
@@ -117,7 +121,7 @@ export function StreakWidget() {
           Badges and heatmap
         </Link>
       </div>
-      {streak.isPending && <div className="h-32 animate-pulse rounded-lg bg-layer-2" aria-label="Loading" />}
+      {streak.isPending && <Skeleton className="h-32 rounded-lg" aria-label="Loading" />}
       {streak.isError && <p className="text-14 text-danger-primary">Could not load your streak.</p>}
       {streak.data && <StreakSummary streak={streak.data} />}
     </section>

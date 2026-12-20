@@ -2,10 +2,14 @@ import { CLASS_FLOORS, FLANGE_CLASSES, type ReviewItem, type XpEvent, type XpMe 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check } from "lucide-react";
 import { Button } from "../components/ui/button";
+import { Badge } from "../components/ui/badge";
 import { Card, Section } from "../components/ui/card";
+import { Progress } from "../components/ui/progress";
+import { Hint } from "../components/ui/tooltip";
 import { useMe } from "../hooks/use-me";
 import { cn } from "../lib/utils";
 import { describeGrant, factorsText, fetchReviewList, fetchXpMe, postReview, SIZE } from "../lib/xp";
+import { Skeleton } from "../components/ui/skeleton";
 
 const SEASON_FORMAT = new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
 const DAY_FORMAT = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "Asia/Jakarta" });
@@ -18,13 +22,11 @@ function SeasonCard({ xp }: { xp: XpMe }) {
     <Card aria-labelledby="season-heading">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-col gap-1">
-          <h2
-            id="season-heading"
-            className="text-13 font-medium text-secondary"
-            title="A season is one calendar month. The next one starts you one class below where you finished."
-          >
-            Season {seasonName(xp.season)}
-          </h2>
+          <Hint label="A season is one calendar month. The next one starts you one class below where you finished.">
+            <h2 id="season-heading" className="text-13 font-medium text-secondary">
+              Season {seasonName(xp.season)}
+            </h2>
+          </Hint>
           <p className="text-24 font-semibold tracking-tight tabular-nums">
             {xp.season_xp.toLocaleString("en-US")} <span className="text-14 font-medium text-secondary">XP</span>
           </p>
@@ -33,19 +35,12 @@ function SeasonCard({ xp }: { xp: XpMe }) {
           Class {xp.flange_class}
         </p>
       </div>
-      <div
-        className="mt-4 h-2.5 overflow-hidden rounded-full bg-layer-2"
-        role="progressbar"
+      <Progress
+        className="mt-4 h-2.5"
         aria-label="Progress to the next class"
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={Math.round(xp.progress * 100)}
-      >
-        <div
-          className="h-full rounded-full bg-accent-primary transition-[width]"
-          style={{ width: `${xp.progress * 100}%` }}
-        />
-      </div>
+        value={Math.round(xp.progress * 100)}
+        max={100}
+      />
       <p className="mt-2 text-13 text-secondary">
         {xp.next ? `${toNext.toLocaleString("en-US")} XP to class ${xp.next.flange_class}` : "Top class"}
         {xp.carried > 0 && ` · ${xp.carried.toLocaleString("en-US")} XP carried over`}
@@ -137,9 +132,12 @@ function ReviewRow({ item }: { item: ReviewItem }) {
         <p className="text-13 font-medium">
           <span className="text-secondary">{item.issue_ref}</span> {item.issue_name}
           {!item.has_lead && (
-            <span className="ml-2 inline-flex rounded-full border border-warning-strong/40 bg-warning-subtle/10 px-2 py-0.5 align-middle text-12 font-medium text-warning-primary dark:text-warning-primary">
+            <Badge
+              variant="outline"
+              className="ml-2 border-warning-strong/40 bg-warning-subtle/10 align-middle text-warning-primary dark:text-warning-primary"
+            >
               No lead in Plaza
-            </span>
+            </Badge>
           )}
         </p>
         <p className="text-13">
@@ -195,7 +193,7 @@ export function XpPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      {xp.isPending && <div className="h-40 animate-pulse rounded-xl bg-layer-1" aria-label="Loading" />}
+      {xp.isPending && <Skeleton className="h-40 rounded-xl bg-layer-1" aria-label="Loading" />}
       {xp.isError && (
         <Card>
           <p className="text-13 text-danger-primary">Could not load your XP.</p>

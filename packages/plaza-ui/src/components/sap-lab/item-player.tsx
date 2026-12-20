@@ -3,6 +3,10 @@ import { ArrowDown, ArrowUp, CircleCheck, CircleX } from "lucide-react";
 import { useId, useMemo, useState } from "react";
 import { cn } from "../../lib/utils";
 import { Button } from "../ui/button";
+import { Input } from "../ui/input";
+import { Label } from "../ui/label";
+import { RadioGroup, RadioGroupItem } from "../ui/radio-group";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
 
 type Props = {
   view: SapItemView;
@@ -58,7 +62,7 @@ function Exhibits({ tables }: { tables: Extract<SapItemView, { kind: "choice" | 
   );
 }
 
-/** Radio-style list: one option is picked, with arrow keys moving between them (native radios). */
+/** Radio-style list: one option is picked, with arrow keys moving between them (Radix RadioGroup). */
 function Options({
   name,
   options,
@@ -75,35 +79,34 @@ function Options({
   mark?: (id: string) => "right" | "wrong" | null;
 }) {
   return (
-    <fieldset className="flex flex-col gap-2" disabled={disabled}>
+    <RadioGroup
+      name={name}
+      value={value ?? ""}
+      onValueChange={onChange}
+      disabled={disabled}
+      className="flex flex-col gap-2"
+    >
       {options.map((option) => {
         const state = mark?.(option.id) ?? null;
         return (
-          <label
+          <Label
             key={option.id}
             className={cn(
-              "flex cursor-pointer items-start gap-3 rounded-lg border border-transparent bg-layer-2 p-3 text-14 has-focus-visible:ring-3 has-focus-visible:ring-accent-strong/50",
+              "cursor-pointer items-start gap-3 rounded-lg border border-transparent bg-layer-2 p-3 text-14 leading-normal font-regular has-focus-visible:ring-3 has-focus-visible:ring-accent-strong/50 has-disabled:cursor-default",
               value === option.id && "border-accent-strong bg-accent-primary/5",
               state === "right" && "border-success-strong bg-success-primary/10",
               state === "wrong" && "border-danger-strong bg-danger-primary/10",
             )}
           >
-            <input
-              type="radio"
-              name={name}
-              value={option.id}
-              checked={value === option.id}
-              onChange={() => onChange(option.id)}
-              className="mt-0.5 accent-current"
-            />
+            <RadioGroupItem value={option.id} className="mt-0.5" />
             <span className="flex flex-col">
               <span>{option.text}</span>
               {option.hint && <span className="text-12 text-secondary">{option.hint}</span>}
             </span>
-          </label>
+          </Label>
         );
       })}
-    </fieldset>
+    </RadioGroup>
   );
 }
 
@@ -230,29 +233,29 @@ function MatchBoard({
               right === false && "border-danger-strong bg-danger-primary/10",
             )}
           >
-            <label htmlFor={`${base}-${left.id}`} className="text-14 font-medium">
+            <Label htmlFor={`${base}-${left.id}`} className="text-14 leading-normal">
               {left.text}
-            </label>
-            <select
-              id={`${base}-${left.id}`}
+            </Label>
+            <Select
               value={picks[left.id] ?? ""}
               disabled={disabled}
-              onChange={(event) => onChange({ ...picks, [left.id]: event.target.value })}
-              className="h-10 rounded-lg border bg-surface-1 px-2 text-14 outline-none max-sm:text-16 focus-visible:ring-3 focus-visible:ring-accent-strong/50 sm:h-8"
+              onValueChange={(value) => onChange({ ...picks, [left.id]: value })}
             >
-              <option value="" disabled>
-                Choose
-              </option>
-              {rights.map((option) => (
-                <option
-                  key={option.id}
-                  value={option.id}
-                  disabled={taken.has(option.id) && picks[left.id] !== option.id}
-                >
-                  {option.text}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger id={`${base}-${left.id}`} size="sm" className="px-2">
+                <SelectValue placeholder="Choose" />
+              </SelectTrigger>
+              <SelectContent>
+                {rights.map((option) => (
+                  <SelectItem
+                    key={option.id}
+                    value={option.id}
+                    disabled={taken.has(option.id) && picks[left.id] !== option.id}
+                  >
+                    {option.text}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </li>
         );
       })}
@@ -409,17 +412,17 @@ export function ItemPlayer({ view, result, pending, onSubmit, after }: Props) {
               </div>
             ))}
           </dl>
-          <label className="flex flex-wrap items-center gap-2 text-14">
+          <Label className="flex-wrap gap-2 text-14 leading-normal font-regular">
             <span className="font-medium">{view.ask}</span>
-            <input
+            <Input
               inputMode="decimal"
               value={value}
               disabled={answered}
               onChange={(event) => setValue(event.target.value)}
-              className="h-10 w-40 rounded-lg border bg-surface-1 px-2 tabular-nums outline-none max-sm:text-16 focus-visible:ring-3 focus-visible:ring-accent-strong/50 sm:h-8"
+              className="w-40 px-2 tabular-nums sm:h-8"
             />
             <span className="text-secondary">{view.unit}</span>
-          </label>
+          </Label>
         </div>
       )}
       {view.kind === "detective" && (

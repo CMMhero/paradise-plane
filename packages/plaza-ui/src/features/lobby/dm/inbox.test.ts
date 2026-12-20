@@ -14,6 +14,7 @@ const person = (sub: string, name: string, room: LobbyOnline["room"] = "lounge")
   seated: false,
   focus: null,
   idle: false,
+  away: false,
 });
 
 const conversation = (sub: string, name: string, unread = 0): HostConversation => ({

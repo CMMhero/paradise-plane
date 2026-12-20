@@ -5,17 +5,20 @@
  */
 
 import { observer } from "mobx-react";
+import { useTranslation } from "@plane/i18n";
 // hooks
 import { StatePropertyIcon } from "@plane/propel/icons";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 // components
+import { ActivityChange } from "./helpers/activity-change";
 import { IssueActivityBlockComponent, IssueLink } from "./";
-// icons
 
 type TIssueStateActivity = { activityId: string; showIssue?: boolean; ends: "top" | "bottom" | undefined };
 
+// Kustomisasi Paradise: status lama ikut disebut ("dari Todo menjadi Done").
 export const IssueStateActivity = observer(function IssueStateActivity(props: TIssueStateActivity) {
   const { activityId, showIssue = true, ends } = props;
+  const { t } = useTranslation();
   // hooks
   const {
     activity: { getActivityById },
@@ -31,9 +34,19 @@ export const IssueStateActivity = observer(function IssueStateActivity(props: TI
       ends={ends}
     >
       <>
-        set the state to <span className="font-medium text-primary">{activity.new_value}</span>
-        {showIssue ? ` for ` : ``}
-        {showIssue && <IssueLink activityId={activityId} />}.
+        {activity.old_value ? t("riwayat_rinci.state.changed") : t("riwayat_rinci.state.set")}
+        {activity.old_value ? (
+          <ActivityChange oldValue={activity.old_value} newValue={activity.new_value} />
+        ) : (
+          <span className="font-medium text-primary"> {activity.new_value}</span>
+        )}
+        {showIssue && (
+          <>
+            {" · "}
+            <IssueLink activityId={activityId} />
+          </>
+        )}
+        .
       </>
     </IssueActivityBlockComponent>
   );

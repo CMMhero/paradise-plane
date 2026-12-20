@@ -9,6 +9,7 @@ import {
   elapsedSeconds,
   INPUT_ERROR_COPY,
   lengthLabel,
+  listeningText,
   NOTICE_COPY,
   noticeVisible,
   playerStatusCopy,
@@ -134,5 +135,20 @@ describe("copy", () => {
     expect(auditTitle({ title: "Song" })).toBe("Song");
     expect(auditTitle({ title: 4 })).toBeNull();
     expect(auditTitle({})).toBeNull();
+  });
+});
+
+describe("listeningText", () => {
+  const p = (sub: string, name = sub) => ({ sub, name });
+  test("puts you first, then the others by name", () => {
+    expect(listeningText([p("ana", "Ana")], "ana")).toBe("You are listening");
+    expect(listeningText([p("budi", "Budi")], "ana")).toBe("Budi is listening");
+    expect(listeningText([p("citra", "Citra"), p("ana", "Ana"), p("budi", "Budi")], "ana")).toBe(
+      "You, Budi and Citra are listening",
+    );
+    expect(listeningText([p("a", "A"), p("b", "B"), p("c", "C"), p("me", "Me"), p("d", "D")], "me")).toBe(
+      "You, A and 3 others are listening",
+    );
+    expect(listeningText([], "ana")).toBe("");
   });
 });

@@ -1,6 +1,8 @@
 import { lyricIndex, RadioWidgetData, type StandbyFeed } from "@plaza/contracts";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
+import { Input } from "../components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, SELECT_NONE } from "../components/ui/select";
 import { fetchRooms } from "../features/radio/radio-api";
 import { clock, progressPercent } from "../features/radio/radio-format";
 import { radioPlayer, useRadioPlayer } from "../features/radio/radio-player";
@@ -71,6 +73,7 @@ function PlayButton({ room }: { room: string }) {
   const player = useRadioPlayer();
   const here = player.station === room && player.status !== "idle";
   return (
+    // oxlint-disable-next-line react/forbid-elements -- Display tile: bespoke full-screen markup
     <button
       type="button"
       className="sb-btn sb-radio-play"
@@ -188,19 +191,29 @@ export function RadioRoomField({
   const { mode } = usePlazaLocation();
   const rooms = useQuery({ queryKey: ROOMS_KEY, queryFn: fetchRooms, enabled: mode === "app", staleTime: 60_000 });
   const choices: RoomChoice[] = rooms.data
-    ? rooms.data.rooms.map(({ station }) => ({ id: station.id, name: station.name, emoji: station.emoji }))
+    ? rooms.data.rooms
+        // A 24/7 station has no queue or track for a display tile to show.
+        .filter(({ station }) => station.kind !== "live")
+        .map(({ station }) => ({ id: station.id, name: station.name, emoji: station.emoji }))
     : feedRooms(feed);
   if (choices.length === 0)
-    return <input className={className} value={value} onChange={(event) => onChange(event.target.value)} />;
+    return <Input className={className} value={value} onChange={(event) => onChange(event.target.value)} />;
   return (
-    <select className={className} value={value} onChange={(event) => onChange(event.target.value)}>
-      {!choices.some((room) => room.id === value) && <option value={value}>{value} (closed)</option>}
-      {choices.map((room) => (
-        <option key={room.id} value={room.id}>
-          {room.emoji ? `${room.emoji} ` : ""}
-          {room.name}
-        </option>
-      ))}
-    </select>
+    <Select value={value || SELECT_NONE} onValueChange={(next) => onChange(next === SELECT_NONE ? "" : next)}>
+      <SelectTrigger className={className}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {!choices.some((room) => room.id === value) && (
+          <SelectItem value={value || SELECT_NONE}>{value} (closed)</SelectItem>
+        )}
+        {choices.map((room) => (
+          <SelectItem key={room.id} value={room.id}>
+            {room.emoji ? `${room.emoji} ` : ""}
+            {room.name}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   );
 }

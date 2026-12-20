@@ -25,8 +25,10 @@ import type { IFavorite } from "@plane/types";
 import { cn } from "@plane/utils";
 // hooks
 import { useFavorite } from "@/hooks/store/use-favorite";
+import { useNavConfig } from "@/hooks/use-nav-config";
 import useLocalStorage from "@/hooks/use-local-storage";
 // plane web components
+import { FavoriteMenuLinks } from "@/components/navigation/favorite-menu-links";
 import { FavoriteRoot } from "./favorite-items";
 import type { TargetData } from "./favorites.helpers";
 import { getFlatFavorites, getInstructionFromPayload } from "./favorites.helpers";
@@ -47,6 +49,8 @@ export const SidebarFavoritesMenu = observer(function SidebarFavoritesMenu() {
   const isFavoriteMenuOpen = !!storedValue;
   // Semua favorit selain folder, satu tingkat, termasuk yang dulu ada di dalam folder.
   const favoritRata = getFlatFavorites(groupedFavorites);
+  const { config: navConfig } = useNavConfig();
+  const hasFavoriteMenus = navConfig.favorites.length > 0;
   // refs
   const containerRef = useRef<HTMLDivElement>(null);
   const elementRef = useRef<HTMLDivElement>(null);
@@ -188,7 +192,8 @@ export const SidebarFavoritesMenu = observer(function SidebarFavoritesMenu() {
             <Disclosure.Panel as="div" className="mt-0.5 flex flex-col gap-0.5" static>
               {/* Folder lama di database tidak dihapus, hanya tidak ditampilkan;
                   favorit yang dulu di dalamnya naik ke daftar utama supaya tidak hilang. */}
-              {favoritRata.length === 0 ? (
+              <FavoriteMenuLinks workspaceSlug={workspaceSlug.toString()} variant="sidebar" />
+              {favoritRata.length === 0 && !hasFavoriteMenus ? (
                 <span className="px-8 py-1.5 text-11 font-medium text-placeholder">{t("no_favorites_yet")}</span>
               ) : (
                 favoritRata.map((fav, index, { length }) => (

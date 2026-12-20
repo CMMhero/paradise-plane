@@ -422,6 +422,20 @@ Focus) are tabs inside their area.
   it from `@plaza/ui` put all of Plaza (about 450 KB) in the sidebar's chunk,
   which every workspace page loads. If Plaza moves that file, the build fails
   until the alias follows it.
+- **Lobby work tools.** The Plaza page passes `hostLobbyTools` to `PlazaApp`
+  (`apps/web/core/components/plaza/lobby-tools.tsx`, mapping in
+  `lobby-tools-map.ts`, tests in `apps/web/tests/plaza-lobby-tools.test.ts`).
+  The lobby's wall screens draw the person's own work items
+  (`user-issues`, open states), announcements (the `pengumuman` system channel,
+  read with `tandai=0` so nothing is marked read), stickies and quick links;
+  its Work panel creates work items (`IssueService.createIssue`), searches the
+  Wiki (`wiki/search`, or recent page visits for an empty query), lists quick
+  links and the department's open work (placement from `member-profile`,
+  projects from `struktur-organisasi`, items from the workspace issue list
+  filtered by those projects). Everything runs in the person's browser with
+  their Space session; Space's APIs decide access, and nothing goes to Plaza.
+  Parts whose module is off in God Mode (Chat, Stickies, Quick links, Wiki)
+  are left out and the lobby hides them. Strings: `plaza.lobby_tools.*`.
 - **TypeScript.** Plaza's contracts import with `.ts` extensions, so
   `apps/web/tsconfig.json` sets `allowImportingTsExtensions` (it is `noEmit`
   already).
@@ -548,6 +562,7 @@ The office is small, so Plaza fetches the whole list on every sync. An
     "display_name": "budi",
     "full_name": "Budi Santoso",
     "avatar_url": "https://space.paradiseperkasa.com/api/assets/v2/static/...",
+    "cover_url": "https://space.paradiseperkasa.com/api/assets/v2/static/.../",
     "is_active": true,
     "level": "supervisor",
     "division": { "id": "...", "kode": "IT", "nama": "Information Technology", "emoji": "💻" },
@@ -567,7 +582,8 @@ position (a manager's own division, otherwise the division of their
 department), or null when they have no placement. `departments` lists every
 department they are placed in; `project_id` is the department's project, or
 null for a department that has none yet. `emoji` can be an empty string.
-`avatar_url` is null when there is no photo.
+`avatar_url` is null when there is no photo. `cover_url` is the person's Space
+cover photo as an absolute URL, or null when they have none.
 
 `level` is the person's highest God Mode level, and each department entry
 carries their level in that department. Levels, lowest first: `staff`,

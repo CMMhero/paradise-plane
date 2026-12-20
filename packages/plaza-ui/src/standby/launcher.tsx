@@ -1,7 +1,7 @@
 import { AUTO_OFF } from "@plaza/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { MonitorPlay } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { Button } from "../components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../components/ui/tooltip";
@@ -29,11 +29,11 @@ function hasUnsavedInput(): boolean {
 }
 
 /**
- * Standby from anywhere in Plaza: the header button, Shift+S, and (only when turned on for this
+ * Standby from anywhere in Plaza: the header button (`showButton`, off in the page frame, where only the keys and auto enter remain), Shift+S, and (only when turned on for this
  * browser or board) auto enter after idle minutes or on the charger. Standby returns to the page
  * it was opened from.
  */
-export function StandbyLauncher() {
+export function StandbyLauncher({ showButton = true }: { showButton?: boolean } = {}) {
   const { href } = usePlazaLocation();
   const navigate = useNavigate();
   const location = useLocation();
@@ -47,7 +47,8 @@ export function StandbyLauncher() {
     retry: false,
   });
   const auto = local ?? remote.data ?? AUTO_OFF;
-  const lastInput = useRef(Date.now());
+  const [mountedAt] = useState(Date.now);
+  const lastInput = useRef(mountedAt);
   const here = location.pathname + location.search;
 
   const enter = (reason: EnterReason) => {
@@ -85,6 +86,8 @@ export function StandbyLauncher() {
     }, AUTO_CHECK_MS);
     return () => clearInterval(id);
   });
+
+  if (!showButton) return null;
 
   return (
     <Tooltip>

@@ -1,5 +1,6 @@
-import { nearestSize, pack, usedRows } from "./board.ts";
+import { pack, usedRows } from "./board.ts";
 import {
+  clampSize,
   HOME_GRID,
   HOME_MAX_TILES,
   sizeOf,
@@ -7,7 +8,6 @@ import {
   type HomeBoard,
   type HostWidgetKey,
   type LayoutTile,
-  type WidgetDef,
 } from "./widgets.ts";
 
 /**
@@ -44,9 +44,8 @@ export function hostTiles(keys: readonly HostWidgetKey[], taken: ReadonlySet<str
       index++;
       continue;
     }
-    const def: WidgetDef = WIDGETS[key];
-    const wide = def.sizes.map(sizeOf).filter((s) => s.w === cols);
-    sized.push(tile(key, wide.length > 0 ? nearestSize(wide, { w: cols, h: size.h }) : size));
+    // Full width at its own height, as far as the widget allows.
+    sized.push(tile(key, clampSize(key, { w: cols, h: size.h }, HOME_GRID)));
   }
   return pack(sized, cols);
 }

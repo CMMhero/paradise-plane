@@ -1,32 +1,38 @@
 import { z } from "zod";
 import { Appearance } from "./appearance.ts";
+import { DEFAULT_PROFILE_THEME, hueColours, ProfileTheme } from "./profile-theme.ts";
 import { FlangeClass, PinnedBadge } from "./public.ts";
 import { OrgLevel } from "./space-api.ts";
 
 /**
- * Profiles (module M9). Every active member has an internal profile page inside Space; the owner
- * can make it public at `space.paradiseperkasa.com/@<handle>`. Routes live under `/api/profiles/`
- * (signed in) and `/api/public/profiles/` (Contract 3, open).
+ * Profiles (module M9). Every active member has a profile page, public by default at
+ * `space.paradiseperkasa.com/<slug>` (and the older `/@<slug>`); the owner can make it colleagues
+ * only. The slug is not picked: it is the member's Space display name (the short name Space shows
+ * in brackets, e.g. `marvel`, not the full name), folded to `a-z0-9-`. Routes live under
+ * `/api/profiles/` (signed in) and `/api/public/profiles/` (Contract 3, open).
  */
 
-export const HANDLE_MIN = 3;
-export const HANDLE_MAX = 30;
+export const SLUG_MIN = 3;
+export const SLUG_MAX = 30;
 export const HEADLINE_MAX = 80;
 export const BIO_MAX = 200;
 export const LINKS_MAX = 8;
 export const LINK_LABEL_MAX = 40;
 export const LINK_URL_MAX = 300;
 export const TAKEDOWN_REASON_MAX = 500;
-/** After picking or changing a handle, the next change waits this many days. */
-export const HANDLE_CHANGE_EVERY_DAYS = 7;
-/** An old handle redirects to the new one, and nobody else can take it, for this many days. */
-export const OLD_HANDLE_DAYS = 30;
+/**
+ * A slug someone gave up (their display name changed) stays theirs for this many days: nobody
+ * else's page can take it. After that it is free again, but until someone takes it, it keeps
+ * redirecting to the person's current page, so printed QR codes and old links keep working.
+ */
+export const OLD_SLUG_DAYS = 30;
 
 /**
- * Handles nobody can pick, so no one poses as a department, the company or a Space route.
- * The server adds the Space workspace slug and `PROFILE_RESERVED_HANDLES`.
+ * Words no slug may be, so no page poses as a department, the company or a Space route, and no
+ * page shadows a path on Space's origin (`/<slug>` shares the root with Space). The server adds
+ * the Space workspace slug and `PROFILE_RESERVED_HANDLES`.
  */
-export const RESERVED_HANDLES: readonly string[] = [
+export const RESERVED_SLUGS: readonly string[] = [
   "about",
   "account",
   "accounts",
@@ -41,108 +47,160 @@ export const RESERVED_HANDLES: readonly string[] = [
   "ceo",
   "company",
   "contact",
+  "create-workspace",
   "dashboard",
   "direksi",
   "edit",
+  "favicon",
   "finance",
+  "forgot-password",
   "god-mode",
   "godmode",
+  "healthz",
   "help",
   "helpdesk",
   "hrd",
   "humas",
+  "icons",
   "info",
+  "installations",
+  "invitations",
   "keuangan",
   "legal",
+  "live",
   "login",
   "logout",
+  "magic",
   "mod",
   "moderator",
   "new",
   "null",
+  "oauth",
   "official",
   "onboarding",
   "paradise",
   "paradise-perkasa",
-  "paradise.perkasa",
-  "paradise_perkasa",
   "paradiseperkasa",
   "personalia",
+  "plane-logos",
   "plaza",
   "postmaster",
   "profile",
   "profiles",
   "public",
+  "register",
+  "reset-password",
+  "robots",
   "root",
+  "rtc",
   "security",
+  "set-password",
   "settings",
   "sign-in",
   "sign-up",
   "signin",
   "signup",
+  "source",
   "space",
+  "spaces",
   "staff",
   "static",
   "support",
   "system",
   "undefined",
+  "uploads",
   "webmaster",
   "workspace",
+  "workspace-invitations",
   "workspaces",
   "www",
 ];
 
-export type HandleProblem = "length" | "characters" | "edges" | "separators" | "reserved";
+export type SlugProblem = "length" | "characters" | "edges" | "separators" | "reserved";
 
-export const HANDLE_PROBLEM_TEXT: Record<HandleProblem, string> = {
-  length: `Use ${HANDLE_MIN} to ${HANDLE_MAX} characters.`,
-  characters: "Use lowercase letters a to z, digits, dots, underscores and dashes only.",
-  edges: "Start and end with a letter or a digit.",
-  separators: "Don't put two dots, underscores or dashes in a row.",
-  reserved: "That handle is reserved.",
-};
-
-/** Words no handle may contain anywhere, even with separators or lookalike characters. */
+/** Words no slug may contain anywhere, even with separators or lookalike characters. */
 export const RESERVED_STEMS: readonly string[] = ["paradise", "admin", "support", "plaza", "space", "official"];
 
 /**
- * A handle's skeleton for the reserved checks: separators dropped and simple lookalikes folded
- * (0 to o; 1, l and i to i), so `adm1n`, `p.l.a.z.a` and `0fficial` match what they imitate.
+ * A slug's skeleton for the reserved checks: separators dropped and simple lookalikes folded
+ * (0 to o; 1, l and i to i), so `adm1n`, `p-l-a-z-a` and `0fficial` match what they imitate.
  */
-export const handleSkeleton = (handle: string) =>
-  handle.toLowerCase().replace(/[._-]/g, "").replace(/0/g, "o").replace(/[1l]/g, "i");
+export const slugSkeleton = (slug: string) =>
+  slug.toLowerCase().replace(/[._-]/g, "").replace(/0/g, "o").replace(/[1l]/g, "i");
 
-const RESERVED_SKELETONS = new Set(RESERVED_HANDLES.map(handleSkeleton));
-const STEM_SKELETONS = RESERVED_STEMS.map(handleSkeleton);
+const RESERVED_SKELETONS = new Set(RESERVED_SLUGS.map(slugSkeleton));
+const STEM_SKELETONS = RESERVED_STEMS.map(slugSkeleton);
 
-/** True when `handle` is, or imitates, a reserved name. `extraReserved` comes from the server. */
-export function isReservedHandle(handle: string, extraReserved: Iterable<string> = []): boolean {
-  const skeleton = handleSkeleton(handle);
+/** True when `slug` is, or imitates, a reserved name. `extraReserved` comes from the server. */
+export function isReservedSlug(slug: string, extraReserved: Iterable<string> = []): boolean {
+  const skeleton = slugSkeleton(slug);
   if (RESERVED_SKELETONS.has(skeleton)) return true;
   if (STEM_SKELETONS.some((stem) => skeleton.includes(stem))) return true;
-  for (const extra of extraReserved) if (handleSkeleton(extra) === skeleton) return true;
+  for (const extra of extraReserved) if (slugSkeleton(extra) === skeleton) return true;
   return false;
 }
 
-/** What is wrong with `handle` (already lowercased), or null. `extraReserved` comes from the server. */
-export function handleProblem(handle: string, extraReserved: Iterable<string> = []): HandleProblem | null {
-  if (handle.length < HANDLE_MIN || handle.length > HANDLE_MAX) return "length";
-  if (!/^[a-z0-9._-]+$/.test(handle)) return "characters";
-  if (!/^[a-z0-9].*[a-z0-9]$/.test(handle)) return "edges";
-  if (/[._-]{2}/.test(handle)) return "separators";
-  if (isReservedHandle(handle, extraReserved)) return "reserved";
+/** What is wrong with `slug` as an address, or null. `extraReserved` comes from the server. */
+export function slugProblem(slug: string, extraReserved: Iterable<string> = []): SlugProblem | null {
+  if (slug.length < SLUG_MIN || slug.length > SLUG_MAX) return "length";
+  if (!/^[a-z0-9-]+$/.test(slug)) return "characters";
+  if (!/^[a-z0-9].*[a-z0-9]$/.test(slug)) return "edges";
+  if (/--/.test(slug)) return "separators";
+  if (isReservedSlug(slug, extraReserved)) return "reserved";
   return null;
 }
 
-/** A handle as typed: trimmed, lowercased, then checked against the rules and the built-in reserved list. */
-export const Handle = z
-  .string()
-  .trim()
-  .toLowerCase()
-  .superRefine((handle, ctx) => {
-    const problem = handleProblem(handle);
-    if (problem) ctx.addIssue({ code: "custom", message: HANDLE_PROBLEM_TEXT[problem], params: { problem } });
-  });
+/**
+ * Could `path` (one segment, as typed) name a page at all? Cheap shape check for the routers,
+ * before any database work. Dots and underscores are allowed so slugs picked under the old
+ * handle rules (`rina.w`) still resolve and redirect.
+ */
+export const looksLikeSlug = (segment: string) =>
+  segment.length >= SLUG_MIN && segment.length <= SLUG_MAX && /^[a-z0-9]([a-z0-9._-]*[a-z0-9])?$/i.test(segment);
+
+/**
+ * A display name (or any text) folded to slug characters: accents dropped (`Zoë` to `zoe`),
+ * lowercased, every run of other characters one dash, cut to `SLUG_MAX`, no dash at either end.
+ * May come back too short or empty; `slugCandidates` skips those.
+ */
+export function slugBase(text: string): string {
+  return text
+    .normalize("NFKD")
+    .replace(/\p{M}+/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, SLUG_MAX)
+    .replace(/-+$/, "");
+}
+
+/** `marvel`, `marvel-2`, `marvel-3`, ... each cut so the suffix fits `SLUG_MAX`. */
+export function* numbered(base: string, upTo = 99): Generator<string> {
+  yield base;
+  for (let n = 2; n <= upTo; n++) {
+    const suffix = `-${n}`;
+    yield `${base.slice(0, SLUG_MAX - suffix.length).replace(/-+$/, "")}${suffix}`;
+  }
+}
+
+/**
+ * Every slug a member may get, best first, the same every time for the same inputs: the display
+ * name, plain and then numbered. When the display name can't be a slug at all (too short, no Latin
+ * letters, reserved or imitating a reserved word, so `admin` never becomes `admin-2`), or all 99
+ * are taken, `fallback` stands in: the server's `member-<short hash of the sub>`. Never the email:
+ * a slug is a public address, and part of an email address must not end up in one.
+ * The caller takes the first one nobody else holds.
+ */
+export function* slugCandidates(
+  person: { displayName: string },
+  extraReserved: Iterable<string>,
+  fallback: string,
+): Generator<string> {
+  const reserved = [...extraReserved];
+  const base = slugBase(person.displayName);
+  const roots = slugProblem(base, reserved) === null ? [base, fallback] : [fallback];
+  for (const root of roots) for (const slug of numbered(root)) if (slugProblem(slug, reserved) === null) yield slug;
+}
 
 // Letters, marks, numbers, punctuation, symbols and spaces; no control or format characters
 // (bidi overrides, zero-width joiners used to spoof), except newlines in the bio.
@@ -199,15 +257,24 @@ export const PROFILE_ACCENTS = {
   ungu: { label: "Purple", color: "#7343a3", soft: "#efe5f8" },
   oranye: { label: "Orange", color: "#b4520f", soft: "#fbe9da" },
   grafit: { label: "Graphite", color: "#2b2727", soft: "#ecebeb" },
+  /** Any hue: the colour comes from `theme.hue` (`hueColours`); this entry is the fallback without one. */
+  kustom: { label: "Custom", color: "#c8101e", soft: "#fde8e9" },
 } as const;
 export const ProfileAccent = z.enum(Object.keys(PROFILE_ACCENTS) as [keyof typeof PROFILE_ACCENTS]);
 export type ProfileAccent = z.infer<typeof ProfileAccent>;
 
+/** The accent's colours: the table entry, or the custom hue for `kustom`. Unknown values fall back to red. */
+export function accentColours(accent: string, hue: number | null | undefined): { color: string; soft: string } {
+  if (accent === "kustom" && typeof hue === "number") return hueColours(hue);
+  const entry = PROFILE_ACCENTS[accent as ProfileAccent] ?? PROFILE_ACCENTS.merah;
+  return { color: entry.color, soft: entry.soft };
+}
+
 export const ProfileLayout = z.enum(["card", "minimal", "bold"]);
 export type ProfileLayout = z.infer<typeof ProfileLayout>;
 
-/** The blocks a profile shows, below the name, bio and links. */
-export const ProfileBlockKey = z.enum(["avatar", "badges", "streak", "xp", "heatmap", "department", "email"]);
+/** The blocks a profile shows, below the name and bio. */
+export const ProfileBlockKey = z.enum(["avatar", "badges", "streak", "xp", "heatmap", "links", "department", "email"]);
 export type ProfileBlockKey = z.infer<typeof ProfileBlockKey>;
 
 export const PROFILE_BLOCK_LABEL: Record<ProfileBlockKey, string> = {
@@ -216,6 +283,7 @@ export const PROFILE_BLOCK_LABEL: Record<ProfileBlockKey, string> = {
   streak: "Work-day streak",
   xp: "Flange class and season XP",
   heatmap: "Finished-work heatmap",
+  links: "Links",
   department: "Division and department",
   email: "Email",
 };
@@ -223,13 +291,20 @@ export const PROFILE_BLOCK_LABEL: Record<ProfileBlockKey, string> = {
 /** Blocks that are not cards of their own: they are part of the header (photo, email, placement). */
 export const HEADER_BLOCKS: readonly ProfileBlockKey[] = ["avatar", "email", "department"];
 
+/** Blocks that are cards in the bento grid (the rest sit in the header). */
+export const CARD_BLOCKS = ["badges", "streak", "xp", "heatmap", "links"] as const satisfies readonly ProfileBlockKey[];
+
 /**
  * Display order, and `on` for whether the block shows on the public page. The internal page
  * shows every block in this order. Department and email are off by default: division internals
  * and the address stay inside Space unless the owner opts in. The photo is on for a new page; a
- * page saved before the photo existed keeps it off until the owner turns it on.
+ * page saved before the photo existed keeps it off until the owner turns it on. Links are on: they
+ * were always public before they became a block.
+ *
+ * `w` is a card's width in columns of the 4-column bento (`SECTION_SPANS` sets each card's range;
+ * missing means the card's usual width). Header blocks ignore it.
  */
-export const ProfileBlock = z.object({ key: ProfileBlockKey, on: z.boolean() });
+export const ProfileBlock = z.object({ key: ProfileBlockKey, on: z.boolean(), w: z.int().min(1).max(4).optional() });
 export type ProfileBlock = z.infer<typeof ProfileBlock>;
 
 export const DEFAULT_PROFILE_BLOCKS: readonly ProfileBlock[] = [
@@ -238,14 +313,15 @@ export const DEFAULT_PROFILE_BLOCKS: readonly ProfileBlock[] = [
   { key: "streak", on: true },
   { key: "xp", on: true },
   { key: "heatmap", on: false },
+  { key: "links", on: true },
   { key: "department", on: false },
   { key: "email", on: false },
 ];
 
-/** Each block once, in the order the owner chose. */
+/** Each block at most once, in the order the owner chose. Missing ones are added back with their defaults. */
 export const ProfileBlocks = z
   .array(ProfileBlock)
-  .length(ProfileBlockKey.options.length)
+  .max(ProfileBlockKey.options.length)
   .refine((blocks) => new Set(blocks.map((block) => block.key)).size === blocks.length, {
     message: "Each block must appear once.",
   });
@@ -258,7 +334,8 @@ export function normalizeBlocks(stored: readonly unknown[] | null | undefined): 
     const parsed = ProfileBlock.safeParse(raw);
     if (!parsed.success || seen.has(parsed.data.key)) continue;
     seen.add(parsed.data.key);
-    blocks.push(parsed.data);
+    const { w, ...rest } = parsed.data;
+    blocks.push(w === undefined ? rest : { ...rest, w });
   }
   // A page that already had blocks before the photo existed must not start showing one.
   const legacy = blocks.length > 0;
@@ -268,7 +345,7 @@ export function normalizeBlocks(stored: readonly unknown[] | null | undefined): 
   return blocks;
 }
 
-/** `PUT /api/profiles/me`: everything but the handle, publishing and pinned badges. */
+/** `PUT /api/profiles/me`: everything but the address, publishing and pinned badges. */
 export const ProfileSettings = z.object({
   headline: line(HEADLINE_MAX),
   bio: z
@@ -284,6 +361,8 @@ export const ProfileSettings = z.object({
   blocks: ProfileBlocks,
   /** Let search engines index the public page. Off by default (`noindex`). */
   indexable: z.boolean(),
+  /** Banner, custom accent hue and card surface. Missing (an older editor) keeps the defaults. */
+  theme: ProfileTheme.default(DEFAULT_PROFILE_THEME),
   /**
    * The owner's current Space look (`appearance.ts`), sent by the browser on every save and
    * publish. The public page wears it for every visitor. Missing keeps what is stored.
@@ -291,9 +370,6 @@ export const ProfileSettings = z.object({
   appearance: Appearance.nullish().catch(undefined),
 });
 export type ProfileSettings = z.infer<typeof ProfileSettings>;
-
-/** `PUT /api/profiles/me/handle`. */
-export const PutHandle = z.object({ handle: Handle });
 
 /** `POST /api/profiles/<sub>/takedown` (admins). The reason is sent to the owner and kept in the audit log. */
 export const Takedown = z.object({
@@ -335,29 +411,44 @@ export const ProfileBlockData = z.discriminatedUnion("key", [
     departments: z.array(z.string()),
   }),
   z.object({ key: z.literal("email"), address: z.string() }),
+  /** The links themselves are `links` on the profile; this block only places their card. */
+  z.object({ key: z.literal("links") }),
 ]);
 export type ProfileBlockData = z.infer<typeof ProfileBlockData>;
 
 const ProfileFace = z.object({
-  handle: z.string().nullable(),
+  /** The address: the Space display name as a slug (`marvel`). Null until the server assigned one. */
+  slug: z.string().nullable(),
   name: z.string(),
   headline: z.string(),
   bio: z.string(),
   links: z.array(ProfileLink),
   accent: ProfileAccent,
   layout: ProfileLayout,
+  theme: ProfileTheme,
+  /**
+   * The Space cover photo, checked to come from a trusted origin. The public page gets it only when
+   * the banner shows it; the internal page always (the card model decides what is drawn).
+   */
+  cover_url: z.string().nullable(),
+  /**
+   * Favicon per link host (`iconHostOf`), as a path on Plaza's own origin, for the hosts whose icon
+   * the server has cached. A host missing here shows the generic link icon.
+   */
+  link_icons: z.record(z.string(), z.string()),
 });
 
 /**
- * Contract 3: `GET /api/public/profiles/@<handle>`. Only what the owner switched on (the photo
+ * Contract 3: `GET /api/public/profiles/@<slug>`. Only what the owner switched on (the photo
  * is `avatar_url`, not a block); no email,
  * no sub, nothing about the account. 404 when unpublished, unknown or the account is inactive.
  */
 export const PublicProfile = ProfileFace.extend({
-  handle: z.string(),
+  slug: z.string(),
   url: z.url(),
   indexable: z.boolean(),
-  blocks: z.array(ProfileBlockData),
+  /** The switched-on blocks in the owner's order, each card with the owner's bento width. */
+  blocks: z.array(z.intersection(ProfileBlockData, z.object({ w: z.int().optional() }))),
   /** The Space photo, only while the owner switched it on (and only from Space's own origin). */
   avatar_url: z.string().optional(),
   /** The owner's Space look, so every visitor sees the page as the owner's Space looks. */
@@ -377,7 +468,7 @@ export const ORG_LEVEL_LABEL: Record<OrgLevel, string> = {
   director: "Director",
 };
 
-/** `GET /api/profiles/<sub or handle>`: a colleague's internal page, every block with its public switch. */
+/** `GET /api/profiles/<sub or slug>`: a colleague's internal page, every block with its public switch. */
 export const ProfileView = ProfileFace.extend({
   sub: z.string(),
   /** From Space, never edited here. Internal only: the public page shows initials. */
@@ -388,7 +479,7 @@ export const ProfileView = ProfileFace.extend({
   is_public: z.boolean(),
   /** The public address while published, else null. */
   public_url: z.url().nullable(),
-  blocks: z.array(z.intersection(ProfileBlockData, z.object({ on: z.boolean() }))),
+  blocks: z.array(z.intersection(ProfileBlockData, z.object({ on: z.boolean(), w: z.int().optional() }))),
   /** Shown to the owner and to admins only. */
   hold: ProfileHold.nullable(),
 });
@@ -398,19 +489,23 @@ export type ProfileView = z.infer<typeof ProfileView>;
 export const OwnProfile = ProfileSettings.extend({
   sub: z.string(),
   name: z.string(),
-  handle: z.string().nullable(),
+  /** The Space display name the address comes from; change it in Space and the address follows. */
+  display_name: z.string(),
+  slug: z.string().nullable(),
   is_public: z.boolean(),
+  /**
+   * False while the page is public only because every page starts public; true once the owner
+   * published or made it colleagues only themselves. A choice is never overridden.
+   */
+  public_chosen: z.boolean(),
   public_url: z.url().nullable(),
-  /** Where the public page would live with the current handle, published or not. */
+  /** Where the public page lives with the current slug, published or not. */
   share_url: z.url().nullable(),
   hold: ProfileHold.nullable(),
-  /** Null when the handle can change now. */
-  handle_change_at: z.iso.datetime({ offset: true }).nullable(),
-  /** Server-side reserved handles on top of `RESERVED_HANDLES` (the workspace slug and the like). */
-  reserved: z.array(z.string()),
 });
 export type OwnProfile = z.infer<typeof OwnProfile>;
 
+/** `handle_change` is a change of address: the server renamed the slug after the Space display name changed. */
 export const ProfileAuditAction = z.enum(["publish", "unpublish", "takedown", "release", "handle_change"]);
 export type ProfileAuditAction = z.infer<typeof ProfileAuditAction>;
 

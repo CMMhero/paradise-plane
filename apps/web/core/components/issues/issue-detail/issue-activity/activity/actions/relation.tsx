@@ -5,18 +5,24 @@
  */
 
 import { observer } from "mobx-react";
+import { useTranslation } from "@plane/i18n";
+import type { TIssueRelationTypes } from "@plane/types";
 // hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 // Plane-web
-import { getRelationActivityContent, useTimeLineRelationOptions } from "@/plane-web/components/relations";
-import type { TIssueRelationTypes } from "@plane/types";
-//
+import { useTimeLineRelationOptions } from "@/plane-web/components/relations";
+// components
+import { ActivityWorkItemRef } from "./helpers/activity-change";
 import { IssueActivityBlockComponent } from "./";
 
 type TIssueRelationActivity = { activityId: string; ends: "top" | "bottom" | undefined };
 
+// Kustomisasi Paradise: kalimat diterjemahkan dan work item lawannya disebut dengan kode +
+// judul (judul hanya bila pembaca boleh melihatnya). Baris relasi menyimpan id lawannya di
+// `old_identifier`; server sudah memetakannya ke `tugas_lama` / `tugas_baru`.
 export const IssueRelationActivity = observer(function IssueRelationActivity(props: TIssueRelationActivity) {
   const { activityId, ends } = props;
+  const { t } = useTranslation();
   // hooks
   const {
     activity: { getActivityById },
@@ -24,21 +30,33 @@ export const IssueRelationActivity = observer(function IssueRelationActivity(pro
 
   const activity = getActivityById(activityId);
   const ISSUE_RELATION_OPTIONS = useTimeLineRelationOptions();
-  const activityContent = getRelationActivityContent(activity);
 
   if (!activity) return <></>;
+  const ditambah = activity.old_value === "";
+  const jenis = activity.field as TIssueRelationTypes;
   return (
     <IssueActivityBlockComponent
-      icon={activity.field ? ISSUE_RELATION_OPTIONS[activity.field as TIssueRelationTypes]?.icon(14) : <></>}
+      icon={activity.field ? ISSUE_RELATION_OPTIONS[jenis]?.icon(14) : <></>}
       activityId={activityId}
       ends={ends}
     >
-      {activityContent}
-      {activity.old_value === "" ? (
-        <span className="font-medium text-primary">{activity.new_value}.</span>
-      ) : (
-        <span className="font-medium text-primary">{activity.old_value}.</span>
-      )}
+      <>
+        {t(`riwayat_rinci.relation.${jenis}.${ditambah ? "added" : "removed"}`)}{" "}
+        {ditambah ? (
+          <ActivityWorkItemRef
+            activity={activity}
+            tugas={activity.rincian?.tugas_baru}
+            fallbackKey={activity.new_value}
+          />
+        ) : (
+          <ActivityWorkItemRef
+            activity={activity}
+            tugas={activity.rincian?.tugas_lama}
+            fallbackKey={activity.old_value}
+          />
+        )}
+        .
+      </>
     </IssueActivityBlockComponent>
   );
 });

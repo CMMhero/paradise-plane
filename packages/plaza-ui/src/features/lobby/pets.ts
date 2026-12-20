@@ -1,0 +1,761 @@
+import {
+  clampToWalk,
+  facingOfStep,
+  isBlocked,
+  roomById,
+  type LobbyFacing,
+  type LobbyRoomDef,
+  type LobbyRoomId,
+  type Point,
+  type SeasonId,
+  type WalkBlock,
+} from "@plaza/contracts";
+
+/**
+ * The lobby's resident cats and dogs: NPCs that wander, sit, groom, nap and chase a ball on
+ * their own.
+ *
+ * Every browser computes the same pets from the same inputs, with no network traffic: a pet's
+ * place at time `t` is a pure function of the pet's id, its room and `t` on the server's clock
+ * (`petStateAt`). Time is cut into segments of `SEGMENT_MS`. Segment `k` walks the pet from
+ * waypoint `k - 1` to waypoint `k`, then fills the rest of the segment with an activity. Each
+ * waypoint, wait and activity is drawn from a PRNG seeded with (pet id, k), so any browser can
+ * jump straight to any moment without replaying the past, and a segment always starts exactly
+ * where the previous one ended. Waypoints come from the room's roam zones and nap spots, never
+ * inside a block, a door or a seat; the walk between two waypoints goes straight when that line
+ * is clear of blocks, else through one or two corners of the blocks in the way.
+ *
+ * What a pet does with people (turning to someone, following a dog lover, a heart when patted)
+ * is layered on top in the browser by pets-layer.ts.
+ */
+
+export type PetSpecies = "cat" | "dog";
+export type PetPattern = "solid" | "tabby" | "tuxedo" | "calico" | "points" | "patch" | "socks";
+export type PetCoat = {
+  base: string;
+  /** Stripes, patches, points or socks, per `pattern`. */
+  accent: string;
+  pattern: PetPattern;
+  /** Chest, muzzle and paws where the pattern has them. */
+  belly: string;
+  eyes: string;
+};
+
+/** What a pet is doing. `run` is a fast walk; `play` bats a yarn ball (cats) or pounces (dogs). */
+export type PetPose = "stand" | "walk" | "run" | "sit" | "groom" | "sleep" | "play" | "sniff";
+
+export type RoomPet = {
+  id: string;
+  room: LobbyRoomId;
+  species: PetSpecies;
+  name: string;
+  coat: PetCoat;
+  /** 0 to 1: how much of the time it naps. */
+  lazy: number;
+  /** 0 to 1: how often it plays and follows people. */
+  playful: number;
+  /** A dog's build: short legs, long ears. Cats ignore it. */
+  build?: "corgi" | "retriever" | "terrier";
+};
+
+type Rect = { x: number; y: number; w: number; h: number };
+
+/** A place to nap: a pet cushion drawn on the floor, a rug, a patch of grass, or a seat. */
+export type PetSpot =
+  | { x: number; y: number; kind: "cushion" | "rug" | "grass" }
+  | {
+      x: number;
+      y: number;
+      kind: "seat";
+      /** The seat the pet curls up on; when someone sits there the pet lies beside them. */
+      seat: string;
+    };
+
+/** Where pets go in a room: open floor to wander (`roam`) and spots to nap on. */
+export type RoomPetArea = { roam: readonly Rect[]; naps: readonly PetSpot[] };
+
+export const SEGMENT_MS = 16_000;
+/** Naps come in blocks of this many segments: about two minutes asleep. */
+export const NAP_SEGMENTS = 8;
+/** How far a pet's centre keeps from a block's edge. */
+export const PET_CLEARANCE = 10;
+/** Waypoints keep this far inside the walkable area, off the walls. */
+const WALL_MARGIN = 30;
+/** Waypoints keep this far from a door's floor strip and from a seat. */
+const DOOR_MARGIN = 70;
+const SEAT_MARGIN = 28;
+/** Walking speed in lobby units per second. A walk too long for its segment becomes a run. */
+export const PET_SPEED: Record<PetSpecies, number> = { cat: 58, dog: 80 };
+const RUN_SPEED: Record<PetSpecies, number> = { cat: 150, dog: 190 };
+/** Share of a segment a walk may take at most; past it the pet runs. */
+const MAX_WALK_SHARE = 0.7;
+
+const cushion = (x: number, y: number): PetSpot => ({ x, y, kind: "cushion" });
+
+/** Rooms with pets. A room missing here has none. Coordinates are lobby units (see lobby-rooms.ts). */
+export const PET_AREAS: Partial<Record<LobbyRoomId, RoomPetArea>> = {
+  hallway: {
+    roam: [
+      { x: 280, y: 190, w: 520, h: 230 },
+      { x: 1120, y: 190, w: 440, h: 230 },
+      { x: 880, y: 220, w: 160, h: 240 },
+    ],
+    naps: [cushion(420, 470), { x: 960, y: 470, kind: "rug" }],
+  },
+  lounge: {
+    roam: [
+      { x: 460, y: 380, w: 420, h: 330 },
+      { x: 880, y: 290, w: 300, h: 360 },
+      { x: 130, y: 500, w: 300, h: 60 },
+    ],
+    naps: [
+      { x: 170, y: 400, kind: "rug" },
+      { x: 680, y: 345, kind: "rug" },
+      { x: 136, y: 324, kind: "seat", seat: "armchair" },
+    ],
+  },
+  library: {
+    roam: [
+      { x: 560, y: 420, w: 360, h: 260 },
+      { x: 90, y: 530, w: 430, h: 150 },
+      { x: 860, y: 480, w: 170, h: 200 },
+    ],
+    naps: [cushion(900, 600), { x: 1000, y: 430, kind: "seat", seat: "nook-3" }],
+  },
+  cafe: {
+    roam: [
+      { x: 460, y: 470, w: 470, h: 180 },
+      { x: 90, y: 230, w: 400, h: 220 },
+      { x: 330, y: 560, w: 110, h: 100 },
+    ],
+    naps: [cushion(360, 610), cushion(900, 630)],
+  },
+  rest: {
+    roam: [
+      { x: 360, y: 330, w: 420, h: 150 },
+      { x: 400, y: 520, w: 300, h: 160 },
+    ],
+    naps: [{ x: 252, y: 560, kind: "seat", seat: "sofa-3" }, cushion(300, 600), cushion(780, 520)],
+  },
+  garden: {
+    roam: [
+      { x: 100, y: 300, w: 440, h: 130 },
+      { x: 100, y: 570, w: 440, h: 170 },
+      { x: 960, y: 570, w: 290, h: 170 },
+      { x: 960, y: 380, w: 260, h: 150 },
+      { x: 500, y: 670, w: 500, h: 90 },
+      { x: 600, y: 120, w: 340, h: 190 },
+    ],
+    naps: [
+      { x: 280, y: 292, kind: "grass" },
+      { x: 1064, y: 178, kind: "grass" },
+      { x: 1344, y: 520, kind: "grass" },
+    ],
+  },
+  office: {
+    roam: [
+      { x: 80, y: 660, w: 900, h: 180 },
+      { x: 1000, y: 200, w: 380, h: 160 },
+      { x: 604, y: 230, w: 32, h: 560 },
+      { x: 70, y: 260, w: 150, h: 380 },
+    ],
+    naps: [cushion(1150, 790)],
+  },
+  warehouse: {
+    roam: [
+      { x: 80, y: 160, w: 1200, h: 60 },
+      { x: 380, y: 370, w: 860, h: 50 },
+      { x: 380, y: 570, w: 860, h: 50 },
+      { x: 100, y: 810, w: 1150, h: 140 },
+      { x: 60, y: 250, w: 220, h: 500 },
+      { x: 1320, y: 290, w: 200, h: 370 },
+    ],
+    naps: [cushion(340, 920), cushion(1360, 640)],
+  },
+};
+
+/** The residents, two to three per busy room. */
+export const ROOM_PETS: readonly RoomPet[] = [
+  {
+    id: "kopral",
+    room: "hallway",
+    species: "dog",
+    name: "Kopral",
+    build: "corgi",
+    coat: { base: "#d9893b", accent: "#d9893b", pattern: "patch", belly: "#fbf3e4", eyes: "#2b1d12" },
+    lazy: 0.25,
+    playful: 0.8,
+  },
+  {
+    id: "mochi",
+    room: "lounge",
+    species: "cat",
+    name: "Mochi",
+    coat: { base: "#e59a4c", accent: "#b8652a", pattern: "tabby", belly: "#f6dcb8", eyes: "#5a8f2e" },
+    lazy: 0.55,
+    playful: 0.5,
+  },
+  {
+    id: "tinta",
+    room: "library",
+    species: "cat",
+    name: "Tinta",
+    coat: { base: "#2a2a33", accent: "#f2f2f2", pattern: "socks", belly: "#f2f2f2", eyes: "#e8c83a" },
+    lazy: 0.6,
+    playful: 0.3,
+  },
+  {
+    id: "kopi",
+    room: "cafe",
+    species: "cat",
+    name: "Kopi",
+    coat: { base: "#efe2c8", accent: "#5b3f2e", pattern: "points", belly: "#f7efe0", eyes: "#4a90d9" },
+    lazy: 0.45,
+    playful: 0.55,
+  },
+  {
+    id: "bantal",
+    room: "rest",
+    species: "cat",
+    name: "Bantal",
+    coat: { base: "#9aa1ab", accent: "#7a818c", pattern: "solid", belly: "#d6dae0", eyes: "#d9a23a" },
+    lazy: 0.85,
+    playful: 0.2,
+  },
+  {
+    id: "bolu",
+    room: "garden",
+    species: "dog",
+    name: "Bolu",
+    build: "retriever",
+    coat: { base: "#e2b264", accent: "#c8913f", pattern: "solid", belly: "#f3d9a4", eyes: "#2b1d12" },
+    lazy: 0.25,
+    playful: 0.9,
+  },
+  {
+    id: "kacang",
+    room: "garden",
+    species: "dog",
+    name: "Kacang",
+    build: "terrier",
+    coat: { base: "#f4efe6", accent: "#6b4a2f", pattern: "patch", belly: "#f4efe6", eyes: "#2b1d12" },
+    lazy: 0.3,
+    playful: 0.75,
+  },
+  {
+    id: "belang",
+    room: "garden",
+    species: "cat",
+    name: "Belang",
+    coat: { base: "#f5f0e6", accent: "#d9822b", pattern: "calico", belly: "#f5f0e6", eyes: "#5a8f2e" },
+    lazy: 0.5,
+    playful: 0.45,
+  },
+  {
+    id: "bos",
+    room: "office",
+    species: "dog",
+    name: "Bos",
+    build: "terrier",
+    coat: { base: "#3a3a40", accent: "#c08a52", pattern: "points", belly: "#c08a52", eyes: "#2b1d12" },
+    lazy: 0.45,
+    playful: 0.5,
+  },
+  {
+    id: "baut",
+    room: "warehouse",
+    species: "cat",
+    name: "Baut",
+    coat: { base: "#26262c", accent: "#f2f2f2", pattern: "tuxedo", belly: "#f2f2f2", eyes: "#8fcf4a" },
+    lazy: 0.4,
+    playful: 0.6,
+  },
+];
+
+export const petsInRoom = (room: LobbyRoomId): RoomPet[] => ROOM_PETS.filter((pet) => pet.room === room);
+
+/** A small accessory a pet wears while a season is on: one per season, drawn by pets-draw.ts. */
+export type PetAccessory =
+  | { kind: "santa-hat" }
+  | { kind: "party-hat"; colour: string }
+  | { kind: "witch-hat" }
+  | { kind: "bow"; colour: string }
+  | { kind: "bandana"; colour: string; stripe: string }
+  | { kind: "bunny-ears" }
+  | { kind: "peci" }
+  | { kind: "flower"; colour: string };
+
+export const PET_SEASON_ACCESSORY: Readonly<Record<SeasonId, PetAccessory>> = {
+  lebaran: { kind: "peci" },
+  iduladha: { kind: "peci" },
+  ramadan: { kind: "bandana", colour: "#1f8a5b", stripe: "#f2c94c" },
+  imlek: { kind: "bow", colour: "#c8102e" },
+  christmas: { kind: "santa-hat" },
+  "new-year": { kind: "party-hat", colour: "#7b5cd6" },
+  merdeka: { kind: "bandana", colour: "#d7263d", stripe: "#ffffff" },
+  easter: { kind: "bunny-ears" },
+  waisak: { kind: "flower", colour: "#f4c430" },
+  kartini: { kind: "flower", colour: "#e86aa6" },
+  valentine: { kind: "bow", colour: "#e8457a" },
+  halloween: { kind: "witch-hat" },
+};
+
+export const petAccessory = (season: SeasonId | null): PetAccessory | null =>
+  season ? PET_SEASON_ACCESSORY[season] : null;
+
+// ---------------------------------------------------------------------------------------------
+// Seeded randomness
+
+/** FNV-1a of a string, as an unsigned 32-bit seed. */
+export function hashSeed(text: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return h >>> 0;
+}
+
+/** A number in [0, 1) from a seed, an integer index and a salt: the same inputs give the same number everywhere. */
+export function rand(seed: number, k: number, salt: number): number {
+  // k can pass 2^31 far in the future; fold the high part in so it never repeats.
+  const lo = k | 0;
+  const hi = Math.floor(k / 4294967296) | 0;
+  let h = (seed ^ Math.imul(lo, 0x9e3779b1) ^ Math.imul(hi + salt * 0x632be5ab, 0x85ebca77)) >>> 0;
+  h = Math.imul(h ^ (h >>> 16), 0x7feb352d);
+  h = Math.imul(h ^ (h >>> 15), 0x846ca68b);
+  h ^= h >>> 16;
+  return (h >>> 0) / 4294967296;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Geometry
+
+const grow = (b: WalkBlock, by: number): WalkBlock => ({ x: b.x - by, y: b.y - by, w: b.w + by * 2, h: b.h + by * 2 });
+
+/** The room's blocks grown by the pet clearance: what a pet's centre keeps out of. */
+const grownBlocks = new WeakMap<LobbyRoomDef, WalkBlock[]>();
+function petBlocks(room: LobbyRoomDef): WalkBlock[] {
+  let blocks = grownBlocks.get(room);
+  if (!blocks) {
+    blocks = (room.blocks ?? []).map((block) => grow(block, PET_CLEARANCE));
+    grownBlocks.set(room, blocks);
+  }
+  return blocks;
+}
+
+const inRect = (r: Rect, p: Point) => p.x > r.x && p.x < r.x + r.w && p.y > r.y && p.y < r.y + r.h;
+
+/** Whether the segment a-b passes through the inside of `r` (touching an edge is fine). Liang-Barsky. */
+function segmentHits(r: Rect, a: Point, b: Point): boolean {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  let t0 = 0;
+  let t1 = 1;
+  const edges: [number, number][] = [
+    [-dx, a.x - r.x],
+    [dx, r.x + r.w - a.x],
+    [-dy, a.y - r.y],
+    [dy, r.y + r.h - a.y],
+  ];
+  for (const [p, q] of edges) {
+    if (p === 0) {
+      if (q <= 0) return false;
+      continue;
+    }
+    const t = q / p;
+    if (p < 0) t0 = Math.max(t0, t);
+    else t1 = Math.min(t1, t);
+    if (t0 >= t1) return false;
+  }
+  return t1 - t0 > 1e-6;
+}
+
+/** Whether a pet can walk straight from `a` to `b` without entering a (grown) block. */
+export function clearLine(room: LobbyRoomDef, a: Point, b: Point): boolean {
+  return !petBlocks(room).some((block) => segmentHits(block, a, b));
+}
+
+const distanceToRect = (r: Rect, p: Point) =>
+  Math.hypot(Math.max(r.x - p.x, 0, p.x - (r.x + r.w)), Math.max(r.y - p.y, 0, p.y - (r.y + r.h)));
+
+/** Whether a pet may stop at `p`: inside the walls, off blocks, doors and seats. */
+export function petSpotOk(room: LobbyRoomDef, p: Point, { seats = true } = {}): boolean {
+  const { walk } = room;
+  if (p.x < walk.minX + WALL_MARGIN || p.x > walk.maxX - WALL_MARGIN) return false;
+  if (p.y < walk.minY + WALL_MARGIN || p.y > walk.maxY - WALL_MARGIN) return false;
+  if (petBlocks(room).some((block) => inRect(block, p))) return false;
+  if (room.doors.some((door) => distanceToRect(door, p) < DOOR_MARGIN)) return false;
+  if (seats && room.seats.some((seat) => Math.hypot(seat.x - p.x, seat.y - p.y) < SEAT_MARGIN)) return false;
+  return true;
+}
+
+/** Points just outside each block's corners, usable as turning points round it. */
+const cornerCache = new WeakMap<LobbyRoomDef, Point[]>();
+function corners(room: LobbyRoomDef): Point[] {
+  let points = cornerCache.get(room);
+  if (!points) {
+    const out = PET_CLEARANCE + 4;
+    points = (room.blocks ?? [])
+      .flatMap((b) => [
+        { x: b.x - out, y: b.y - out },
+        { x: b.x + b.w + out, y: b.y - out },
+        { x: b.x - out, y: b.y + b.h + out },
+        { x: b.x + b.w + out, y: b.y + b.h + out },
+      ])
+      .filter((p) => {
+        const c = clampToWalk(room, p);
+        return c.x === p.x && c.y === p.y && !petBlocks(room).some((block) => inRect(block, p));
+      });
+    cornerCache.set(room, points);
+  }
+  return points;
+}
+
+const pathLength = (points: readonly Point[]) => {
+  let sum = 0;
+  for (let i = 1; i < points.length; i++)
+    sum += Math.hypot(points[i]!.x - points[i - 1]!.x, points[i]!.y - points[i - 1]!.y);
+  return sum;
+};
+
+/**
+ * A walk from `a` to `b` round the room's blocks: straight, else through the corner (or pair of
+ * corners) that makes it shortest. `routed` is false only when no such walk exists, in which case
+ * the pet goes straight and `stepMotion`-style sliding is not attempted (the tests keep the rooms
+ * free of that case).
+ */
+export function routeBetween(room: LobbyRoomDef, a: Point, b: Point): { points: Point[]; routed: boolean } {
+  if (clearLine(room, a, b)) return { points: [a, b], routed: true };
+  const vias = corners(room);
+  let best: Point[] | null = null;
+  let bestLength = Infinity;
+  const consider = (points: Point[]) => {
+    const length = pathLength(points);
+    if (length < bestLength) {
+      best = points;
+      bestLength = length;
+    }
+  };
+  for (const v of vias) if (clearLine(room, a, v) && clearLine(room, v, b)) consider([a, v, b]);
+  if (!best) {
+    for (const v of vias) {
+      if (!clearLine(room, a, v)) continue;
+      for (const w of vias) if (w !== v && clearLine(room, v, w) && clearLine(room, w, b)) consider([a, v, w, b]);
+    }
+  }
+  return best ? { points: best, routed: true } : { points: [a, b], routed: false };
+}
+
+// ---------------------------------------------------------------------------------------------
+// The schedule
+
+type Seeded = { pet: RoomPet; seed: number; room: LobbyRoomDef; area: RoomPetArea };
+const seeds = new Map<string, Seeded>();
+function seeded(pet: RoomPet): Seeded {
+  let entry = seeds.get(pet.id);
+  if (!entry || entry.pet !== pet) {
+    const area = PET_AREAS[pet.room];
+    if (!area) throw new Error(`No pet area for room ${pet.room}`);
+    entry = { pet, seed: hashSeed(`plaza-pet:${pet.id}`), room: roomById(pet.room), area };
+    seeds.set(pet.id, entry);
+  }
+  return entry;
+}
+
+const segmentOf = (t: number) => Math.floor(t / SEGMENT_MS);
+
+/** Whether nap block `b` (segments `b * NAP_SEGMENTS` onward) is spent asleep, and on which spot. */
+function napOf({ pet, seed, area }: Seeded, block: number): PetSpot | null {
+  if (area.naps.length === 0 || rand(seed, block, 1) >= pet.lazy * 0.55) return null;
+  return area.naps[Math.floor(rand(seed, block, 2) * area.naps.length)]!;
+}
+
+/** Where segment `k` ends (and `k + 1` starts). A function of `k` alone, so any moment is one lookup away. */
+export function waypointOf(pet: RoomPet, k: number): Point {
+  const entry = seeded(pet);
+  const nap = napOf(entry, Math.floor(k / NAP_SEGMENTS));
+  if (nap) return { x: nap.x, y: nap.y };
+  const { seed, room, area } = entry;
+  const total = area.roam.reduce((sum, zone) => sum + zone.w * zone.h, 0);
+  for (let j = 0; j < 24; j++) {
+    let pick = rand(seed, k, 100 + j) * total;
+    const zone = area.roam.find((candidate) => (pick -= candidate.w * candidate.h) < 0) ?? area.roam[0]!;
+    const p = {
+      x: Math.round(zone.x + rand(seed, k, 200 + j) * zone.w),
+      y: Math.round(zone.y + rand(seed, k, 300 + j) * zone.h),
+    };
+    if (petSpotOk(room, p)) return p;
+  }
+  const zone = area.roam[0]!;
+  return { x: Math.round(zone.x + zone.w / 2), y: Math.round(zone.y + zone.h / 2) };
+}
+
+/** Whether `k` is in a nap block (the pet sleeps on its spot once there). */
+export const isNapSegment = (pet: RoomPet, k: number) => napOf(seeded(pet), Math.floor(k / NAP_SEGMENTS)) !== null;
+
+/** The nap spot of segment `k`'s block, or null when it is awake time. */
+export const napSpotOf = (pet: RoomPet, k: number): PetSpot | null => napOf(seeded(pet), Math.floor(k / NAP_SEGMENTS));
+
+/** One piece of a segment: holding a pose on a spot, or moving along a path. Times are ms into the segment. */
+export type PetLeg = {
+  from: number;
+  to: number;
+  pose: PetPose;
+  /** Path of a move (two or more points); a hold stands on `points[0]`. */
+  points: readonly Point[];
+  length: number;
+  facing: LobbyFacing;
+  /** The ball for this leg: rolling from `ball[0]` to `ball[1]`, or carried in the mouth. */
+  ball: "none" | "rolling" | "lying" | "carried";
+  ballPath: readonly [Point, Point] | null;
+};
+
+export type SegmentPlan = { k: number; start: Point; end: Point; legs: PetLeg[]; routed: boolean };
+
+const AWAKE_POSES: Record<PetSpecies, readonly [PetPose, number][]> = {
+  cat: [
+    ["sit", 3],
+    ["groom", 2.5],
+    ["stand", 1.5],
+    ["sleep", 1],
+    ["play", 1.5],
+  ],
+  dog: [
+    ["sit", 3],
+    ["stand", 2],
+    ["sniff", 2],
+    ["sleep", 1],
+    ["play", 2.5],
+  ],
+};
+
+function pickPose(entry: Seeded, k: number, salt: number): PetPose {
+  const table = AWAKE_POSES[entry.pet.species];
+  const weight = (pose: PetPose, w: number) => (pose === "play" ? w * (0.4 + entry.pet.playful) : w);
+  const total = table.reduce((sum, [pose, w]) => sum + weight(pose, w), 0);
+  let pick = rand(entry.seed, k, salt) * total;
+  for (const [pose, w] of table) if ((pick -= weight(pose, w)) < 0) return pose;
+  return "sit";
+}
+
+const FACINGS: readonly LobbyFacing[] = ["down", "left", "right", "up"];
+
+const hold = (from: number, to: number, at: Point, pose: PetPose, facing: LobbyFacing): PetLeg => ({
+  from,
+  to,
+  pose,
+  points: [at],
+  length: 0,
+  facing,
+  ball: "none",
+  ballPath: null,
+});
+
+function moveLeg(from: number, to: number, points: readonly Point[], pose: PetPose): PetLeg {
+  return {
+    from,
+    to,
+    pose,
+    points,
+    length: pathLength(points),
+    facing: facingOfStep(points[0]!, points[1]!) ?? "down",
+    ball: "none",
+    ballPath: null,
+  };
+}
+
+/**
+ * A dog's game of fetch at `at`, starting `t` ms into the segment with `left` ms to spare: drops
+ * the ball, it rolls off, the dog runs after it, pounces and trots back with it. Null when there
+ * is no clear stretch of floor to throw along or no time.
+ */
+function fetchLegs(entry: Seeded, k: number, at: Point, t: number, left: number): PetLeg[] | null {
+  const { room, seed, pet } = entry;
+  if (left < 5_500) return null;
+  for (let j = 0; j < 6; j++) {
+    const angle = rand(seed, k, 400 + j) * Math.PI * 2;
+    const reach = 90 + rand(seed, k, 410 + j) * 90;
+    const ball = { x: Math.round(at.x + Math.cos(angle) * reach), y: Math.round(at.y + Math.sin(angle) * reach * 0.7) };
+    if (!petSpotOk(room, ball, { seats: false }) || !clearLine(room, at, ball)) continue;
+    const runMs = Math.ceil((Math.hypot(ball.x - at.x, ball.y - at.y) / RUN_SPEED[pet.species]) * 1000);
+    const trotMs = Math.ceil(runMs * 1.6);
+    const facing = facingOfStep(at, ball) ?? "right";
+    const t1 = t + 700;
+    const t2 = t1 + runMs;
+    const t3 = t2 + 900;
+    const t4 = t3 + trotMs;
+    if (t4 > t + left - 400) continue;
+    const drop = { ...hold(t, t1, at, "play", facing), ball: "lying" as const, ballPath: [at, at] as const };
+    const chase = { ...moveLeg(t1, t2, [at, ball], "run"), ball: "rolling" as const, ballPath: [at, ball] as const };
+    const pounce = { ...hold(t2, t3, ball, "play", facing), ball: "lying" as const, ballPath: [ball, ball] as const };
+    const back = { ...moveLeg(t3, t4, [ball, at], "walk"), ball: "carried" as const };
+    return [drop, chase, pounce, back];
+  }
+  return null;
+}
+
+/** Everything segment `k` holds for `pet`: pure, so every browser builds the same plan. */
+export function planSegment(pet: RoomPet, k: number): SegmentPlan {
+  const entry = seeded(pet);
+  const { seed, room } = entry;
+  const start = waypointOf(pet, k - 1);
+  const end = waypointOf(pet, k);
+  const napping = isNapSegment(pet, k);
+  const legs: PetLeg[] = [];
+  let routed = true;
+  let t = 0;
+  let facing: LobbyFacing = FACINGS[Math.floor(rand(seed, k, 3) * 4)]!;
+
+  if (Math.hypot(end.x - start.x, end.y - start.y) >= 1) {
+    const route = routeBetween(room, start, end);
+    routed = route.routed;
+    const length = pathLength(route.points);
+    const wait = Math.round(300 + rand(seed, k, 4) * 1500);
+    const speed = PET_SPEED[pet.species];
+    let walkMs = Math.ceil((length / speed) * 1000);
+    let pose: PetPose = "walk";
+    const most = SEGMENT_MS * MAX_WALK_SHARE - wait;
+    if (walkMs > most) {
+      walkMs = Math.ceil(most);
+      pose = "run";
+    }
+    const first = facingOfStep(route.points[0]!, route.points[1]!) ?? facing;
+    legs.push(hold(0, wait, start, "stand", first));
+    const move = moveLeg(wait, wait + walkMs, route.points, pose);
+    legs.push(move);
+    const lastPiece = route.points.length - 1;
+    facing = facingOfStep(route.points[lastPiece - 1]!, route.points[lastPiece]!) ?? first;
+    t = wait + walkMs;
+  }
+
+  const left = SEGMENT_MS - t;
+  if (napping && napSpotOf(pet, k)) {
+    legs.push(hold(t, SEGMENT_MS, end, "sleep", facing));
+  } else {
+    const first = pickPose(entry, k, 5);
+    const fetch = first === "play" && pet.species === "dog" ? fetchLegs(entry, k, end, t, left) : null;
+    if (fetch) {
+      legs.push(...fetch);
+      t = fetch[fetch.length - 1]!.to;
+      legs.push(hold(t, SEGMENT_MS, end, "sit", facing));
+    } else {
+      const split = t + Math.round(left * (0.4 + rand(seed, k, 6) * 0.3));
+      legs.push(hold(t, split, end, first, facing));
+      const second = pickPose(entry, k, 7);
+      legs.push(hold(split, SEGMENT_MS, end, second === "play" && pet.species === "dog" ? "sit" : second, facing));
+    }
+  }
+  return { k, start, end, legs: legs.filter((leg) => leg.to > leg.from), routed };
+}
+
+/** Where a pet is and what it does at one moment. Reused between frames: see `petStateAt`'s `out`. */
+export type PetState = {
+  x: number;
+  y: number;
+  facing: LobbyFacing;
+  pose: PetPose;
+  /** Ms since this pose began, for the animation frame. */
+  phase: number;
+  ball: "none" | "rolling" | "lying" | "carried";
+  ballX: number;
+  ballY: number;
+};
+
+export const createPetState = (): PetState => ({
+  x: 0,
+  y: 0,
+  facing: "down",
+  pose: "sit",
+  phase: 0,
+  ball: "none",
+  ballX: 0,
+  ballY: 0,
+});
+
+/** Writes the position `share` (0 to 1) of the way along `points` into `out`, and the piece's facing. */
+function along(points: readonly Point[], length: number, share: number, out: PetState): void {
+  let left = Math.min(1, Math.max(0, share)) * length;
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1]!;
+    const b = points[i]!;
+    const piece = Math.hypot(b.x - a.x, b.y - a.y);
+    if (left <= piece || i === points.length - 1) {
+      const s = piece === 0 ? 1 : Math.min(1, left / piece);
+      out.x = a.x + (b.x - a.x) * s;
+      out.y = a.y + (b.y - a.y) * s;
+      out.facing = facingOfStep(a, b) ?? out.facing;
+      return;
+    }
+    left -= piece;
+  }
+}
+
+/** Reads one plan at `t` (ms on the server clock) into `out`. */
+export function stateInPlan(plan: SegmentPlan, t: number, out: PetState = createPetState()): PetState {
+  const into = t - plan.k * SEGMENT_MS;
+  let leg = plan.legs[plan.legs.length - 1]!;
+  for (let i = 0; i < plan.legs.length; i++) {
+    if (into < plan.legs[i]!.to) {
+      leg = plan.legs[i]!;
+      break;
+    }
+  }
+  out.pose = leg.pose;
+  out.phase = Math.max(0, into - leg.from);
+  out.facing = leg.facing;
+  out.ball = leg.ball;
+  if (leg.points.length === 1) {
+    out.x = leg.points[0]!.x;
+    out.y = leg.points[0]!.y;
+  } else {
+    along(leg.points, leg.length, (into - leg.from) / (leg.to - leg.from), out);
+  }
+  if (leg.ball === "rolling" && leg.ballPath) {
+    // The ball rolls ahead of the dog and comes to rest before the dog reaches it.
+    const s = Math.min(1, ((into - leg.from) / (leg.to - leg.from)) * 1.6);
+    out.ballX = leg.ballPath[0].x + (leg.ballPath[1].x - leg.ballPath[0].x) * s;
+    out.ballY = leg.ballPath[0].y + (leg.ballPath[1].y - leg.ballPath[0].y) * s;
+  } else if (leg.ball === "lying" && leg.ballPath) {
+    out.ballX = leg.ballPath[1].x;
+    out.ballY = leg.ballPath[1].y;
+  }
+  return out;
+}
+
+/** The last plan built per pet: a plan lasts a whole segment, so frames reuse it. */
+const plans = new Map<string, SegmentPlan>();
+
+/**
+ * Where `pet` is at `t` (ms on the server's clock) and what it is doing. Pure in effect: every
+ * call with the same pet and time gives the same answer, on any browser. Building a plan happens
+ * once per segment per pet; frames in between only read it, writing into `out` without allocating.
+ */
+export function petStateAt(pet: RoomPet, t: number, out: PetState = createPetState()): PetState {
+  const k = segmentOf(t);
+  let plan = plans.get(pet.id);
+  if (!plan || plan.k !== k) {
+    plan = planSegment(pet, k);
+    plans.set(pet.id, plan);
+  }
+  return stateInPlan(plan, t, out);
+}
+
+/** The spot a pet holds when the person asked for less motion: its first nap spot, or the middle of its first zone. */
+export function restingSpot(pet: RoomPet): { at: Point; pose: PetPose } {
+  const area = PET_AREAS[pet.room]!;
+  const nap = area.naps[0];
+  if (nap) return { at: { x: nap.x, y: nap.y }, pose: pet.species === "cat" ? "sleep" : "sit" };
+  const zone = area.roam[0]!;
+  return { at: { x: zone.x + zone.w / 2, y: zone.y + zone.h / 2 }, pose: "sit" };
+}
+
+/** Whether `p` is somewhere a pet may stand at all: on the floor and out of every block. For tests and the layer. */
+export function petMayStand(room: LobbyRoomDef, p: Point): boolean {
+  const c = clampToWalk(room, p);
+  return Math.abs(c.x - p.x) < 1e-9 && Math.abs(c.y - p.y) < 1e-9 && !isBlocked(room, p);
+}
+
+/** Whether `p` keeps the pet clearance from every block (stricter than `petMayStand`). */
+export const petClearOfBlocks = (room: LobbyRoomDef, p: Point): boolean =>
+  !petBlocks(room).some((block) => inRect(block, p));

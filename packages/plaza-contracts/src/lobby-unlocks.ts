@@ -1,0 +1,356 @@
+import {
+  LOBBY_AURAS,
+  LOBBY_BEARDS,
+  LOBBY_BROWS,
+  LOBBY_CHEEKS,
+  LOBBY_COLORS,
+  LOBBY_EMOJI,
+  LOBBY_EXTRAS,
+  LOBBY_EYES,
+  LOBBY_GLASSES,
+  LOBBY_HAIR_COLORS,
+  LOBBY_HAIR_STYLES,
+  LOBBY_HATS,
+  LOBBY_MOUTHS,
+  LOBBY_NOSES,
+  LOBBY_OUTFITS,
+  LOBBY_PANTS,
+  LOBBY_PETS,
+  LOBBY_SHOES,
+  LOBBY_SKINS,
+  LobbyShape,
+  UNLOCK_FIELDS,
+  type AvatarUnlocks,
+  type LobbyAvatar,
+  type LockedPart,
+  type UnlockField,
+} from "./lobby.ts";
+import { SEASON_IDS, seasonalParts, type SeasonId } from "./seasons.ts";
+import { MAX_LEVEL, xpForLevel } from "./xp.ts";
+
+/**
+ * Level-gated looks. Every value of every look part has an entry here: the rules that open it.
+ * A value opens when ANY of its rules passes, so "level 30, or the Juara Harian badge" is one
+ * entry. Values not worth gating (skin tones, colours, faces, natural hair and beards) are level 1
+ * on purpose: a new account can still build a look that is recognisably theirs, and nobody waits
+ * for XP to wear their own skin tone, glasses or hair.
+ *
+ * Colours stay free because the outfit, pants and shoes fall back to the body colour (or the
+ * style's own), so a locked colour would be one tap away anyway. Hair dyes are the exception.
+ *
+ * The server enforces this on `PUT /api/lobby/avatar` (with grandfathering: a value already
+ * saved may be kept), and sends what is still shut with `GET /api/lobby/me`.
+ */
+
+export type UnlockRule =
+  /** Open from this Plaza level (see `levelForXp`). */
+  | { kind: "level"; level: number }
+  /**
+   * Open to everyone while this season is on. Never written in the table: every part the
+   * seasonal module lists in `SEASONAL_PARTS` (`seasonalParts(season)`) gets one automatically.
+   */
+  | { kind: "season"; season: SeasonId }
+  /** Open to whoever holds this achievement code, any tier. */
+  | { kind: "badge"; badge: string };
+
+/** Every value a field can take, `null` aside. */
+export const UNLOCK_VALUES = {
+  color: LOBBY_COLORS,
+  shape: LobbyShape.options,
+  face: ["drawn", "initials", "photo", ...LOBBY_EMOJI],
+  outfit: LOBBY_OUTFITS,
+  outfit_color: LOBBY_COLORS,
+  hat: LOBBY_HATS,
+  glasses: LOBBY_GLASSES,
+  extra: LOBBY_EXTRAS,
+  pet: LOBBY_PETS,
+  aura: LOBBY_AURAS,
+  skin: LOBBY_SKINS,
+  hair: LOBBY_HAIR_STYLES,
+  hair_color: LOBBY_HAIR_COLORS,
+  eyes: LOBBY_EYES,
+  brows: LOBBY_BROWS,
+  nose: LOBBY_NOSES,
+  mouth: LOBBY_MOUTHS,
+  cheeks: LOBBY_CHEEKS,
+  beard: LOBBY_BEARDS,
+  pants: LOBBY_PANTS,
+  pants_color: LOBBY_COLORS,
+  shoes: LOBBY_SHOES,
+  shoes_color: LOBBY_COLORS,
+} as const satisfies { [F in UnlockField]: readonly NonNullable<LobbyAvatar[F]>[] };
+
+type ValueOf<F extends UnlockField> = (typeof UNLOCK_VALUES)[F][number];
+
+/** Level only, as a short number in the table. */
+type Entry = number | readonly UnlockRule[];
+
+const free = <F extends UnlockField>(field: F): Record<ValueOf<F>, Entry> =>
+  Object.fromEntries(UNLOCK_VALUES[field].map((value) => [value, 1])) as Record<ValueOf<F>, Entry>;
+
+const level = (n: number): UnlockRule => ({ kind: "level", level: n });
+const badge = (code: string): UnlockRule => ({ kind: "badge", badge: code });
+
+/**
+ * Where a seasonal exclusive (`SEASONAL_PARTS[season].exclusive`) opens year-round. Every item must
+ * open by level eventually, so a season is a shortcut; this keeps the shortcut worth having.
+ */
+export const SEASONAL_LEVEL = 25;
+
+/**
+ * The table. A number is "from this level"; a list is any-of. Levels run 1 to 30: the first
+ * handful arrive in the first week or two of normal work (level 5 is 720 XP), the showpieces
+ * (wizard hat, crown, flames, slime) take months.
+ */
+const TABLE: { [F in UnlockField]: Record<ValueOf<F>, Entry> } = {
+  color: free("color"),
+  outfit_color: free("outfit_color"),
+  pants_color: free("pants_color"),
+  shoes_color: free("shoes_color"),
+  skin: free("skin"),
+  face: free("face"),
+  brows: free("brows"),
+  nose: free("nose"),
+  cheeks: free("cheeks"),
+  beard: free("beard"),
+  shape: { circle: 1, blob: 1, cat: 3, bear: 5, bunny: 7 },
+  eyes: { dots: 1, round: 1, happy: 1, lashes: 1, sleepy: 1, wink: 2, wide: 3, star: 8 },
+  mouth: { smile: 1, grin: 1, open: 1, flat: 1, oh: 1, smirk: 2, tongue: 3 },
+  hair: {
+    none: 1,
+    buzz: 1,
+    short: 1,
+    side: 1,
+    curly: 1,
+    long: 1,
+    bob: 1,
+    ponytail: 1,
+    bun: 1,
+    afro: 1,
+    spiky: 4,
+    mohawk: 10,
+  },
+  hair_color: {
+    "#1b1612": 1,
+    "#3b2a1f": 1,
+    "#6b4423": 1,
+    "#a0703f": 1,
+    "#d4a24c": 1,
+    "#b5412a": 1,
+    "#9aa3ab": 1,
+    "#f4f1ea": 1,
+    // Dyes.
+    "#3c64b1": 8,
+    "#b2477d": 10,
+    "#7a4fa3": 12,
+    "#2f7d5b": 14,
+  },
+  outfit: {
+    tee: 1,
+    hoodie: 1,
+    shirt: 1,
+    dress: 1,
+    polo: 1,
+    sweater: 1,
+    batik: 1,
+    jacket: 2,
+    overalls: 3,
+    tank: 4,
+    vest: 5,
+    labcoat: 7,
+    suit: 9,
+    cheongsam: SEASONAL_LEVEL,
+    koko: SEASONAL_LEVEL,
+    kebaya: SEASONAL_LEVEL,
+  },
+  pants: { none: 1, jeans: 1, trousers: 1, shorts: 1, skirt: 1, joggers: 2, cargo: 4 },
+  shoes: { none: 1, sneakers: 1, sandals: 1, loafers: 1, heels: 1, boots: 3 },
+  hat: {
+    none: 1,
+    cap: 2,
+    beanie: 3,
+    headband: 4,
+    hardhat: 5,
+    bucket: 6,
+    flower: 7,
+    beret: 9,
+    party: 11,
+    cowboy: 13,
+    tophat: 17,
+    wizard: [level(24), badge("tebakan-dewa")],
+    crown: [level(30), badge("juara-harian")],
+    // Seasonal exclusives: open to everyone while their season is on (SEASON_RULES), and
+    // otherwise only at SEASONAL_LEVEL, so they stay a holiday thing.
+    santa: SEASONAL_LEVEL,
+    reindeer: SEASONAL_LEVEL,
+    "glitter-tiara": SEASONAL_LEVEL,
+    "heart-band": SEASONAL_LEVEL,
+    "imlek-cap": SEASONAL_LEVEL,
+    peci: SEASONAL_LEVEL,
+    "bunny-ears": SEASONAL_LEVEL,
+    lotus: SEASONAL_LEVEL,
+    "merdeka-band": SEASONAL_LEVEL,
+    witch: SEASONAL_LEVEL,
+    pumpkin: SEASONAL_LEVEL,
+  },
+  // Everyday glasses are free: people wear their own.
+  glasses: { none: 1, round: 1, square: 1, shades: 3, cateye: 6, visor: 8, monocle: [level(15), badge("sap-ahli")] },
+  extra: {
+    none: 1,
+    earrings: 1,
+    mask: 1,
+    lanyard: 2,
+    headphones: 3,
+    backpack: 4,
+    scarf: 5,
+    bowtie: 10,
+    cape: [level(20), badge("maraton-fokus")],
+  },
+  pet: { none: 1, cat: 5, dog: 5, duck: 8, rabbit: 10, fox: 14, penguin: 18, bot: 22, slime: 26 },
+  aura: {
+    none: 1,
+    glow: 6,
+    leaves: 9,
+    notes: 12,
+    hearts: 15,
+    sparkle: 19,
+    snow: 21,
+    flames: 28,
+  },
+};
+
+const rulesOf = (entry: Entry): readonly UnlockRule[] => (typeof entry === "number" ? [level(entry)] : entry);
+
+/**
+ * `field:value` → the seasons that open it, from the seasonal module's `SEASONAL_PARTS` (featured
+ * and exclusive).
+ */
+const SEASON_RULES: ReadonlyMap<string, readonly UnlockRule[]> = (() => {
+  const byKey = new Map<string, UnlockRule[]>();
+  for (const id of SEASON_IDS) {
+    for (const key of seasonalParts(id)) byKey.set(key, [...(byKey.get(key) ?? []), { kind: "season", season: id }]);
+  }
+  return byKey;
+})();
+
+/**
+ * The rules that open `value` of `field`: its table entry plus a `season` rule for each season
+ * that features it. A value missing from the table (should not happen) is level 1.
+ */
+export function unlockRules<F extends UnlockField>(field: F, value: LobbyAvatar[F]): readonly UnlockRule[] {
+  if (value === null) return [level(1)];
+  const entry = (TABLE[field] as Record<string, Entry>)[String(value)];
+  const own = entry === undefined ? [level(1)] : rulesOf(entry);
+  const seasonal = SEASON_RULES.get(`${field}:${String(value)}`) ?? [];
+  return seasonal.length === 0 ? own : [...own, ...seasonal];
+}
+
+/** The lowest level that opens `value` regardless of season or badge, or null when no level does. */
+export function unlockLevel<F extends UnlockField>(field: F, value: LobbyAvatar[F]): number | null {
+  const levels = unlockRules(field, value).flatMap((rule) => (rule.kind === "level" ? [rule.level] : []));
+  return levels.length === 0 ? null : Math.min(...levels);
+}
+
+/** Who is asking: their level, the seasons on now and the achievement codes they hold. */
+export type UnlockContext = {
+  level: number;
+  seasons?: readonly SeasonId[];
+  badges?: ReadonlySet<string> | readonly string[];
+};
+
+const hasBadge = (badges: UnlockContext["badges"], code: string) =>
+  badges === undefined
+    ? false
+    : Array.isArray(badges)
+      ? badges.includes(code)
+      : (badges as ReadonlySet<string>).has(code);
+
+/** True when `value` of `field` is open to `ctx`. */
+export function isUnlocked<F extends UnlockField>(field: F, value: LobbyAvatar[F], ctx: UnlockContext): boolean {
+  const seasons = ctx.seasons ?? [];
+  return unlockRules(field, value).some((rule) =>
+    rule.kind === "level"
+      ? ctx.level >= rule.level
+      : rule.kind === "season"
+        ? seasons.includes(rule.season)
+        : hasBadge(ctx.badges, rule.badge),
+  );
+}
+
+/** A brand-new account: level 1, no season, no badges. `lookFor` and the free baseline use it. */
+export const FREE_CONTEXT: UnlockContext = { level: 1 };
+
+/** Every (field, value) pair, for tests and for listing what is shut. */
+export function allUnlockPairs(): { field: UnlockField; value: string }[] {
+  return UNLOCK_FIELDS.flatMap((field) =>
+    (UNLOCK_VALUES[field] as readonly string[]).map((value) => ({ field, value })),
+  );
+}
+
+/** Whether a picker should offer `value`: a predicate `randomLook` takes. */
+export type PartFilter = <F extends UnlockField>(field: F, value: NonNullable<LobbyAvatar[F]>) => boolean;
+
+export const unlockedFilter =
+  (ctx: UnlockContext): PartFilter =>
+  (field, value) =>
+    isUnlocked(field, value, ctx);
+
+/** Everything still shut for `ctx`. `badgeName` gives a code's display name. */
+export function lockedParts(ctx: UnlockContext, badgeName: (code: string) => string = (code) => code): LockedPart[] {
+  return allUnlockPairs().flatMap(({ field, value }) => {
+    const typed = value as LobbyAvatar[typeof field];
+    if (isUnlocked(field, typed, ctx)) return [];
+    const rules = unlockRules(field, typed);
+    const badgeRule = rules.find((rule) => rule.kind === "badge");
+    return [
+      {
+        field,
+        value,
+        level: unlockLevel(field, typed),
+        seasons: rules.flatMap((rule) => (rule.kind === "season" ? [rule.season] : [])),
+        badge: badgeRule ? { code: badgeRule.badge, name: badgeName(badgeRule.badge) } : null,
+      },
+    ];
+  });
+}
+
+/** The parts that open exactly on reaching `level` by level alone (for the "new look unlocked" toast). */
+export function partsOpenedAt(levelReached: number): { field: UnlockField; value: string }[] {
+  if (levelReached <= 1) return [];
+  return allUnlockPairs().filter(
+    ({ field, value }) => unlockLevel(field, value as LobbyAvatar[typeof field]) === levelReached,
+  );
+}
+
+/** Build the `/api/lobby/me` block. */
+export function avatarUnlocksFor(
+  xp: number,
+  levelNow: number,
+  ctx: Omit<UnlockContext, "level">,
+  badgeName?: (code: string) => string,
+): AvatarUnlocks {
+  return {
+    level: levelNow,
+    xp,
+    next_level_xp: levelNow >= MAX_LEVEL ? null : xpForLevel(levelNow + 1),
+    locked: lockedParts({ ...ctx, level: levelNow }, badgeName),
+  };
+}
+
+/**
+ * The picks in `next` the viewer may not save: shut for `ctx`, and not already what `current`
+ * wears (grandfathering: a look saved before an item was gated, or before a level was lost, keeps
+ * it until the person changes that part).
+ */
+export function lockedPicks(
+  next: LobbyAvatar,
+  current: LobbyAvatar | null,
+  ctx: UnlockContext,
+): { field: UnlockField; value: string; level: number | null }[] {
+  return UNLOCK_FIELDS.flatMap((field) => {
+    const value = next[field];
+    if (value === null || (current !== null && current[field] === value)) return [];
+    if (isUnlocked(field, value, ctx)) return [];
+    return [{ field, value: String(value), level: unlockLevel(field, value) }];
+  });
+}

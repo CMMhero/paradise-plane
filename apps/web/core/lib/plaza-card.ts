@@ -13,6 +13,9 @@ import type { TPlazaAvailability } from "@/lib/plaza-token";
 
 export type TPlazaPinnedBadge = { code: string; tier: number; emoji: string; name: string };
 
+/** Sampul profil dari Plaza (sumber kebenarannya). `background` sudah disaring `parsePlazaBackground`. */
+export type TPlazaBanner = { background: string; space_cover: boolean };
+
 export type TPlazaCard = {
   pinned_badges: TPlazaPinnedBadge[];
   streak: number;
@@ -20,6 +23,7 @@ export type TPlazaCard = {
   profile_url: string | null;
   public_url: string | null;
   handle: string | null;
+  banner: TPlazaBanner | null;
 };
 
 /** Plaza menjawab dengan `max-age=60`; SWR memakai angka yang sama supaya kedua cache sejalan. */
@@ -40,6 +44,43 @@ const parseBadge = (raw: unknown): TPlazaPinnedBadge | null => {
   return { code, tier, emoji, name };
 };
 
+const BACKGROUND_MAX_LENGTH = 300;
+const BACKGROUND_ALLOWED = /^[a-zA-Z0-9#(),.%\s-]+$/;
+const BACKGROUND_FORBIDDEN = ["url", "expression", "var(", ";", "{", "}", "/*", "\\"];
+
+/**
+ * Nilai CSS dari server lain masuk ke `style` inline, jadi daftar putih ketat:
+ * hanya huruf, angka, dan `#(),.%-`. Apa pun yang bisa memuat sumber luar atau
+ * menyuntik properti lain ditolak.
+ */
+export const parsePlazaBackground = (raw: unknown): string | null => {
+  if (typeof raw !== "string") return null;
+  const value = raw.trim();
+  if (!value || value.length > BACKGROUND_MAX_LENGTH || !BACKGROUND_ALLOWED.test(value)) return null;
+  const lower = value.toLowerCase();
+  return BACKGROUND_FORBIDDEN.some((bad) => lower.includes(bad)) ? null : value;
+};
+
+/** Banner yang rusak jadi `null`; kartunya tetap dipakai. */
+const parseBanner = (raw: unknown): TPlazaBanner | null => {
+  if (!isRecord(raw) || typeof raw.space_cover !== "boolean") return null;
+  const background = parsePlazaBackground(raw.background);
+  return background ? { background, space_cover: raw.space_cover } : null;
+};
+
+/**
+ * Gaya pengganti foto sampul Space, atau `null` = pakai foto sampul seperti biasa.
+ * `space_cover` menang bila orangnya punya foto; tanpa foto, latar Plaza dipakai.
+ */
+export const plazaBannerStyle = (
+  banner: TPlazaBanner | null | undefined,
+  hasSpaceCover: boolean
+): { background: string } | null => {
+  if (!banner) return null;
+  if (banner.space_cover && hasSpaceCover) return null;
+  return { background: banner.background };
+};
+
 /** Jawaban yang bentuknya tak dikenal dianggap tidak ada: kartu disembunyikan, bukan dirender setengah. */
 export const parsePlazaCard = (raw: unknown): TPlazaCard | null => {
   if (!isRecord(raw)) return null;
@@ -54,6 +95,7 @@ export const parsePlazaCard = (raw: unknown): TPlazaCard | null => {
     profile_url: orNull(raw.profile_url),
     public_url: orNull(raw.public_url),
     handle: orNull(raw.handle),
+    banner: parseBanner(raw.banner),
   };
 };
 

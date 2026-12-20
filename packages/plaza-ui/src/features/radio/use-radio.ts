@@ -3,6 +3,8 @@ import {
   RadioEvent,
   radioChannel,
   type BanInput,
+  type LiveStationInput,
+  type LiveStationPatch,
   type LyricsStatus,
   type PresetPatch,
   type RadioResolution,
@@ -17,11 +19,14 @@ import {
   addBan,
   clearQueue,
   closeRoom,
+  createLiveStation,
   createPreset,
   createRoom,
+  deleteLiveStation,
   deletePreset,
   fetchAudit,
   fetchBans,
+  fetchLiveStations,
   fetchLyrics,
   fetchPresets,
   fetchResolution,
@@ -29,6 +34,7 @@ import {
   fetchSettings,
   fetchSnapshot,
   fetchStations,
+  patchLiveStation,
   patchPreset,
   patchSettings,
   patchStation,
@@ -51,6 +57,7 @@ export const ROOMS_KEY = ["radio", "rooms"] as const;
 const SETTINGS_KEY = ["radio", "settings"] as const;
 const BANS_KEY = ["radio", "bans"] as const;
 const auditKey = (station: string) => ["radio", "audit", station] as const;
+const LIVE_STATIONS_KEY = ["radio", "live-stations"] as const;
 
 export function useStations() {
   return useQuery({ queryKey: STATIONS_KEY, queryFn: fetchStations, staleTime: 60_000 });
@@ -328,3 +335,28 @@ export function useAudit(station: string, enabled: boolean) {
     enabled,
   });
 }
+
+/** The 24/7 stations' catalog, for the admins' editor. */
+export function useLiveStations(enabled = true) {
+  return useQuery({ queryKey: LIVE_STATIONS_KEY, queryFn: fetchLiveStations, enabled, staleTime: 30_000 });
+}
+
+function useLiveStationMutation<T>(run: (input: T) => Promise<unknown>) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: run,
+    onSettled: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: LIVE_STATIONS_KEY }),
+        client.invalidateQueries({ queryKey: ROOMS_KEY }),
+      ]),
+  });
+}
+
+export const useCreateLiveStation = () =>
+  useLiveStationMutation((input: Partial<LiveStationInput> & Pick<LiveStationInput, "slug" | "name" | "stream_url">) =>
+    createLiveStation(input),
+  );
+export const usePatchLiveStation = () =>
+  useLiveStationMutation(({ id, patch }: { id: number; patch: LiveStationPatch }) => patchLiveStation(id, patch));
+export const useDeleteLiveStation = () => useLiveStationMutation((id: number) => deleteLiveStation(id));

@@ -28,6 +28,8 @@ beforeAll(() => {
     window,
     document: window.document,
     HTMLElement: window.HTMLElement,
+    HTMLFormElement: window.HTMLFormElement,
+    DocumentFragment: window.DocumentFragment,
     Element: window.Element,
     NodeFilter: window.NodeFilter,
     Node: window.Node,

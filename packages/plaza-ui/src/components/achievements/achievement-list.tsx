@@ -9,9 +9,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Lock, Pin, PinOff } from "lucide-react";
 import { Button } from "../ui/button";
 import { Card, Section } from "../ui/card";
+import { Progress } from "../ui/progress";
+import { Hint } from "../ui/tooltip";
 import { cn } from "../../lib/utils";
 import { ACHIEVEMENTS_KEY, fetchAchievements, putPinned, TIER_LABEL } from "../../lib/streaks-api";
-import { earnedOn, groupAchievements, togglePin } from "./badge-groups";
+import { earnedOn, groupAchievements, isMaskedSecret, tierColumns, togglePin } from "./badge-groups";
+import { Skeleton } from "../ui/skeleton";
 
 const percent = (share: number) => (share < 0.01 && share > 0 ? "<1%" : `${Math.round(share * 100)}%`);
 
@@ -41,6 +44,7 @@ function AchievementCard({
   const held = achievement.tiers.filter((tier) => tier.awarded_at !== null);
   const next = achievement.tiers.find((tier) => tier.awarded_at === null);
   const locked = held.length === 0;
+  const secret = isMaskedSecret(achievement);
   const progress = next ? Math.min(1, achievement.value / next.threshold) : 1;
   return (
     <li className="flex flex-col gap-3 rounded-lg bg-layer-2 p-3">
@@ -58,24 +62,28 @@ function AchievementCard({
           <h3 className="flex items-center gap-1.5 text-14 font-semibold">
             {achievement.name}
             {locked && <Lock className="size-3.5 text-secondary" aria-label="Locked" />}
+            {achievement.hidden && <span className="text-11 font-medium text-secondary">Secret</span>}
           </h3>
           <p className="text-13 text-secondary">{achievement.description}</p>
         </div>
         {!locked && (
-          <Button
-            variant="ghost"
-            size="icon"
-            disabled={saving || (!pinned && !canPin)}
-            onClick={onTogglePin}
-            aria-pressed={pinned}
-            aria-label={pinned ? `Unpin ${achievement.name}` : `Pin ${achievement.name}`}
-            title={!pinned && !canPin ? `You can pin ${MAX_PINNED}` : undefined}
-          >
-            {pinned ? <PinOff /> : <Pin />}
-          </Button>
+          <Hint label={!pinned && !canPin ? `You can pin ${MAX_PINNED}` : undefined}>
+            <span className="inline-flex" tabIndex={!pinned && !canPin ? 0 : undefined}>
+              <Button
+                variant="ghost"
+                size="icon"
+                disabled={saving || (!pinned && !canPin)}
+                onClick={onTogglePin}
+                aria-pressed={pinned}
+                aria-label={pinned ? `Unpin ${achievement.name}` : `Pin ${achievement.name}`}
+              >
+                {pinned ? <PinOff /> : <Pin />}
+              </Button>
+            </span>
+          </Hint>
         )}
       </div>
-      <ol className="grid grid-cols-3 gap-2">
+      <ol className={cn("grid gap-2", tierColumns(achievement.tiers.length))}>
         {achievement.tiers.map((tier) => (
           <li
             key={tier.tier}
@@ -87,30 +95,27 @@ function AchievementCard({
             <span className={cn("text-12 font-semibold", tier.awarded_at && "text-accent-primary")}>
               {TIER_LABEL(tier.tier)}
             </span>
-            <span className="text-12 tabular-nums">
-              {tier.threshold} {achievement.unit}
-            </span>
+            {!secret && (
+              <span className="text-12 tabular-nums">
+                {tier.threshold} {achievement.unit}
+              </span>
+            )}
             <span className="text-11 text-secondary">{percent(tier.held_by)}</span>
           </li>
         ))}
       </ol>
-      <div>
-        <div
-          className="h-2 overflow-hidden rounded-full bg-layer-2"
-          role="progressbar"
-          aria-label={`${achievement.name} progress`}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={Math.round(progress * 100)}
-        >
-          <div className="h-full rounded-full bg-accent-primary" style={{ width: `${progress * 100}%` }} />
+      {!secret && (
+        <div>
+          <Progress aria-label={`${achievement.name} progress`} value={Math.round(progress * 100)} max={100} />
+          <p className="mt-1.5 text-12 text-secondary tabular-nums">
+            {next
+              ? `${achievement.value} of ${next.threshold} ${achievement.unit} for ${TIER_LABEL(next.tier)}`
+              : achievement.tiers.length === 1
+                ? `Earned ${earnedOn({ awarded_at: achievement.tiers[0]!.awarded_at! })}`
+                : `All tiers earned · ${achievement.value} ${achievement.unit}`}
+          </p>
         </div>
-        <p className="mt-1.5 text-12 text-secondary tabular-nums">
-          {next
-            ? `${achievement.value} of ${next.threshold} ${achievement.unit} for ${TIER_LABEL(next.tier)}`
-            : `All tiers earned · ${achievement.value} ${achievement.unit}`}
-        </p>
-      </div>
+      )}
     </li>
   );
 }
@@ -161,22 +166,26 @@ function PinPicker({
           const pinned = pinnedCodes.includes(badge.code);
           return (
             <li key={badge.code}>
-              <button
-                type="button"
-                aria-pressed={pinned}
-                disabled={saving || (!pinned && full)}
-                onClick={() => onToggle(badge.code)}
-                title={!pinned && full ? `You can pin ${MAX_PINNED}` : undefined}
-                className={cn(
-                  "inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3 py-1 text-13 font-medium disabled:opacity-50 sm:min-h-8",
-                  pinned ? "border-accent-strong bg-accent-primary/10 text-accent-primary" : "bg-surface-1",
-                )}
-              >
-                <span aria-hidden>{badge.emoji}</span>
-                {badge.name}
-                <span className="text-12 text-secondary">{TIER_LABEL(badge.tier)}</span>
-                {pinned ? <PinOff className="size-3.5" aria-hidden /> : <Pin className="size-3.5" aria-hidden />}
-              </button>
+              <Hint label={!pinned && full ? `You can pin ${MAX_PINNED}` : undefined}>
+                <span className="inline-flex" tabIndex={!pinned && full ? 0 : undefined}>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    aria-pressed={pinned}
+                    disabled={saving || (!pinned && full)}
+                    onClick={() => onToggle(badge.code)}
+                    className={cn(
+                      "inline-flex h-auto min-h-10 items-center gap-1.5 rounded-full border px-3 py-1 text-13 font-medium disabled:opacity-50 sm:min-h-8",
+                      pinned ? "border-accent-strong bg-accent-primary/10 text-accent-primary" : "bg-surface-1",
+                    )}
+                  >
+                    <span aria-hidden>{badge.emoji}</span>
+                    {badge.name}
+                    <span className="text-12 text-secondary">{TIER_LABEL(badge.tier)}</span>
+                    {pinned ? <PinOff className="size-3.5" aria-hidden /> : <Pin className="size-3.5" aria-hidden />}
+                  </Button>
+                </span>
+              </Hint>
             </li>
           );
         })}
@@ -223,7 +232,7 @@ export function AchievementList() {
     onSettled: () => client.invalidateQueries({ queryKey: ACHIEVEMENTS_KEY }),
   });
 
-  if (query.isPending) return <div className="h-48 animate-pulse rounded-xl bg-layer-1" aria-label="Loading" />;
+  if (query.isPending) return <Skeleton className="h-48 rounded-xl bg-layer-1" aria-label="Loading" />;
   if (query.isError) return <Card className="text-13 text-danger-primary">Could not load your badges.</Card>;
 
   const data = query.data;

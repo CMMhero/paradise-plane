@@ -22,6 +22,7 @@ import {
   type LobbyAvatar,
   type LobbyFace,
 } from "./lobby.ts";
+import { FREE_CONTEXT, unlockedFilter, type PartFilter } from "./lobby-unlocks.ts";
 
 /** A random number in [0, 1). `Math.random` in a browser, `seededRandom` on the server. */
 export type Rand = () => number;
@@ -44,47 +45,64 @@ export function seededRandom(seed: string): Rand {
 }
 
 const pick = <T>(rand: Rand, list: readonly T[]): T => list[Math.floor(rand() * list.length)]!;
-/** The first entry is "none": it comes up `odds` of the time, so most looks stay wearable. */
-const mostly = <T>(rand: Rand, list: readonly T[], odds: number): T => (rand() < odds ? list[0]! : pick(rand, list));
-/** Skip the first ("none") entry. */
-const real = <T>(rand: Rand, list: readonly T[]): T => pick(rand, list.slice(1));
 
 /**
  * A whole random character: skin, hair, a drawn face, clothes, shoes and sometimes a hat, pet or
  * aura. Used by the Randomise button (`Math.random`) and as the default for people who have not
- * picked a look yet (`lookFor`). With `canPhoto` the face may be the profile photo.
+ * picked a look yet (`lookFor`). With `canPhoto` the face may be the profile photo. `allow` keeps
+ * the picks to what the person has unlocked (see `lobby-unlocks.ts`); every list keeps at least
+ * its free first entries, so it never runs dry.
  */
-export function randomLook(rand: Rand, canPhoto = false): LobbyAvatar {
+export function randomLook(rand: Rand, canPhoto = false, allow: PartFilter = () => true): LobbyAvatar {
+  const open = <F extends Parameters<PartFilter>[0], T extends string>(field: F, list: readonly T[]): T[] => {
+    const kept = list.filter((value) => allow(field, value as never));
+    return kept.length > 0 ? kept : [list[0]!];
+  };
+  /** The first entry is "none": it comes up `odds` of the time, so most looks stay wearable. */
+  const mostly = <T extends string>(list: readonly T[], odds: number): T =>
+    rand() < odds || list.length === 1 ? list[0]! : pick(rand, list);
+  /** Skip the first ("none") entry when anything else is open. */
+  const real = <T extends string>(list: readonly T[]): T => pick(rand, list.length > 1 ? list.slice(1) : list);
+
   const roll = rand();
+  const emoji = open("face", LOBBY_EMOJI);
   const face: LobbyFace =
-    roll < 0.78 ? "drawn" : roll < 0.86 ? "initials" : roll < 0.94 || !canPhoto ? pick(rand, LOBBY_EMOJI) : "photo";
+    roll < 0.78 ? "drawn" : roll < 0.86 ? "initials" : roll < 0.94 || !canPhoto ? pick(rand, emoji) : "photo";
   const drawn = face === "drawn";
+  const colors = open("color", LOBBY_COLORS);
+  const outfitColors = open("outfit_color", LOBBY_COLORS);
+  const pantsColors = open("pants_color", LOBBY_COLORS);
+  const shoesColors = open("shoes_color", LOBBY_COLORS);
   return {
-    color: pick(rand, LOBBY_COLORS),
-    shape: rand() < 0.65 ? "circle" : pick(rand, LobbyShape.options),
+    color: pick(rand, colors),
+    shape: rand() < 0.65 ? "circle" : pick(rand, open("shape", LobbyShape.options)),
     face,
-    outfit: pick(rand, LOBBY_OUTFITS),
-    outfit_color: rand() < 0.25 ? null : pick(rand, LOBBY_COLORS),
-    hat: mostly(rand, LOBBY_HATS, 0.75),
-    glasses: mostly(rand, LOBBY_GLASSES, 0.7),
-    extra: mostly(rand, LOBBY_EXTRAS, 0.65),
-    pet: mostly(rand, LOBBY_PETS, 0.85),
-    aura: mostly(rand, LOBBY_AURAS, 0.85),
-    skin: drawn ? pick(rand, LOBBY_SKINS) : null,
-    hair: drawn ? mostly(rand, LOBBY_HAIR_STYLES, 0.1) : "none",
-    hair_color: pick(rand, LOBBY_HAIR_COLORS),
-    eyes: pick(rand, LOBBY_EYES),
-    brows: pick(rand, LOBBY_BROWS),
-    nose: pick(rand, LOBBY_NOSES),
-    mouth: pick(rand, LOBBY_MOUTHS),
-    cheeks: pick(rand, LOBBY_CHEEKS),
-    beard: drawn ? mostly(rand, LOBBY_BEARDS, 0.8) : "none",
-    pants: real(rand, LOBBY_PANTS),
-    pants_color: rand() < 0.4 ? null : pick(rand, LOBBY_COLORS),
-    shoes: real(rand, LOBBY_SHOES),
-    shoes_color: rand() < 0.4 ? null : pick(rand, LOBBY_COLORS),
+    outfit: pick(rand, open("outfit", LOBBY_OUTFITS)),
+    outfit_color: rand() < 0.25 ? null : pick(rand, outfitColors),
+    hat: mostly(open("hat", LOBBY_HATS), 0.75),
+    glasses: mostly(open("glasses", LOBBY_GLASSES), 0.7),
+    extra: mostly(open("extra", LOBBY_EXTRAS), 0.65),
+    pet: mostly(open("pet", LOBBY_PETS), 0.85),
+    aura: mostly(open("aura", LOBBY_AURAS), 0.85),
+    skin: drawn ? pick(rand, open("skin", LOBBY_SKINS)) : null,
+    hair: drawn ? mostly(open("hair", LOBBY_HAIR_STYLES), 0.1) : "none",
+    hair_color: pick(rand, open("hair_color", LOBBY_HAIR_COLORS)),
+    eyes: pick(rand, open("eyes", LOBBY_EYES)),
+    brows: pick(rand, open("brows", LOBBY_BROWS)),
+    nose: pick(rand, open("nose", LOBBY_NOSES)),
+    mouth: pick(rand, open("mouth", LOBBY_MOUTHS)),
+    cheeks: pick(rand, open("cheeks", LOBBY_CHEEKS)),
+    beard: drawn ? mostly(open("beard", LOBBY_BEARDS), 0.8) : "none",
+    pants: real(open("pants", LOBBY_PANTS)),
+    pants_color: rand() < 0.4 ? null : pick(rand, pantsColors),
+    shoes: real(open("shoes", LOBBY_SHOES)),
+    shoes_color: rand() < 0.4 ? null : pick(rand, shoesColors),
   };
 }
 
-/** The look a person has until they pick their own: random, but the same every time for the same `sub`. Never the photo. */
-export const lookFor = (sub: string): LobbyAvatar => randomLook(seededRandom(`plaza-look:${sub}`), false);
+/**
+ * The look a person has until they pick their own: random, but the same every time for the same
+ * `sub`. Never the photo, and only free (level 1) parts, so saving it as-is always passes.
+ */
+export const lookFor = (sub: string): LobbyAvatar =>
+  randomLook(seededRandom(`plaza-look:${sub}`), false, unlockedFilter(FREE_CONTEXT));

@@ -45,6 +45,7 @@ from plane.db.models import (
     WorkspaceMemberInvite,
     Session,
 )
+from plane.db.models.user import WIZARD_STEP_FIRST, WIZARD_STEPS
 from plane.license.models import Instance, InstanceAdmin
 from plane.utils.paginator import BasePaginator
 from plane.utils.order_queryset import ACTIVITY_ORDER_BY_ALLOWLIST, sanitize_order_by
@@ -351,6 +352,8 @@ class UserEndpoint(BaseViewSet):
                 "profile_complete": False,
                 "workspace_create": False,
                 "workspace_invite": False,
+                # Paradise: akun yang diaktifkan lagi mulai dari wizard sambutan lagi.
+                "wizard_step": WIZARD_STEP_FIRST,
             }
             profile.save()
 
@@ -454,6 +457,19 @@ class ProfileEndpoint(BaseAPIView):
             from plane.utils.bawaan_member import bersihkan_tema
 
             data = {**data, "theme": bersihkan_tema(data["theme"])}
+        if "onboarding_step" in data:
+            # Kustomisasi Paradise: kunci onboarding_step digabung, bukan diganti.
+            # Klien lama (alur /onboarding, aplikasi mobile) mengirim objek tanpa
+            # `wizard_step`; mengganti seluruh JSON akan menghapus kemajuan wizard.
+            langkah = data["onboarding_step"]
+            if not isinstance(langkah, dict):
+                return Response({"onboarding_step": ["Must be an object."]}, status=status.HTTP_400_BAD_REQUEST)
+            if "wizard_step" in langkah and langkah["wizard_step"] not in WIZARD_STEPS:
+                return Response(
+                    {"onboarding_step": [f"wizard_step must be one of: {', '.join(WIZARD_STEPS)}."]},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            data = {**data, "onboarding_step": {**(profile.onboarding_step or {}), **langkah}}
         serializer = ProfileSerializer(profile, data=data, partial=True)
         if serializer.is_valid():
             serializer.save()

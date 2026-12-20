@@ -23,7 +23,7 @@ import {
   type LobbyFacing,
 } from "@plaza/contracts";
 import { describe, expect, test } from "vite-plus/test";
-import { drawFigure, type Figure } from "./figure-draw";
+import { drawFigure, shade, type Figure } from "./figure-draw";
 
 /** A 2D context that accepts every call and records which methods ran. */
 function fakeContext() {
@@ -129,5 +129,32 @@ describe("drawFigure", () => {
     drawFigure(front.ctx, figure({ ...drawnBase, eyes: "round", mouth: "grin" }, "down"));
     drawFigure(back.ctx, figure({ ...drawnBase, eyes: "round", mouth: "grin" }, "up"));
     expect(back.calls.get("arc") ?? 0).toBeLessThan(front.calls.get("arc") ?? 0);
+  });
+
+  test("every pants and shoes pair draws standing, walking and seated", () => {
+    for (const pants of LOBBY_PANTS)
+      for (const shoes of LOBBY_SHOES)
+        for (const facing of FACINGS)
+          for (const extra of [{ walking: false }, { walking: true, now: 140 }, { seated: true }]) {
+            const { ctx } = fakeContext();
+            expect(() => drawFigure(ctx, figure({ ...drawnBase, pants, shoes }, facing, extra))).not.toThrow();
+          }
+  });
+
+  test("a seated figure shows its shoes, except from behind where the chair hides them", () => {
+    const rects = (shoes: LobbyAvatar["shoes"], facing: LobbyFacing) => {
+      const { ctx, calls } = fakeContext();
+      drawFigure(ctx, figure({ ...drawnBase, shoes }, facing, { seated: true }));
+      return calls.get("fillRect") ?? 0;
+    };
+    for (const facing of ["down", "left", "right"] as const)
+      expect(rects("sneakers", facing)).toBeGreaterThan(rects("none", facing));
+    expect(rects("sneakers", "up")).toBe(rects("none", "up"));
+  });
+
+  test("shade returns hex, so a shaded colour can be shaded again", () => {
+    expect(shade("#3b5b8c", -0.2)).toMatch(/^#[0-9a-f]{6}$/);
+    expect(shade(shade("#3b5b8c", -0.2), 0.2)).toBe("#3b5b8c");
+    expect(shade("#ffffff", 0.5)).toBe("#ffffff");
   });
 });

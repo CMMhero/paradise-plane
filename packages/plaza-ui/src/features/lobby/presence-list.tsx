@@ -1,11 +1,13 @@
-import { LOBBY_ROOMS, type LobbyOnline, type LobbyRoomId } from "@plaza/contracts";
+import { isAway, LOBBY_ROOMS, type LobbyOnline, type LobbyRoomId } from "@plaza/contracts";
 import { Button } from "../../components/ui/button";
+import { Hint } from "../../components/ui/tooltip";
+import { cn } from "../../lib/utils";
 import { AvatarSwatch } from "./avatar-swatch";
 import { ModerateMenu } from "./moderation";
 import { PersonActions } from "./person-actions";
 
 function statusOf(person: LobbyOnline): string {
-  if (person.idle) return "Idle";
+  if (isAway(person)) return "Away";
   if (person.focus) return person.focus.status === "fokus" ? "Focusing 🍅" : "On a break ☕";
   return person.seated ? "Sitting" : "Walking around";
 }
@@ -21,8 +23,8 @@ type Props = {
 };
 
 /**
- * Who is online in every room, from the directory. Your room first, then the others, each with a
- * button to go there, and the same View profile and Message actions as tapping their character.
+ * Who is online in every room, from the directory, each with a green (online) or amber (away) dot.
+ * Your room first, then the others, each with a button to go there, and the same View profile and Message actions as tapping their character.
  * Admins get a moderation menu on every row but their own.
  */
 export function PresenceList({ online, you, room, division, canModerate, onGo }: Props) {
@@ -33,8 +35,8 @@ export function PresenceList({ online, you, room, division, canModerate, onGo }:
 
   return (
     <section aria-labelledby="presence-heading" className="flex flex-col gap-3">
-      <h2 id="presence-heading" className="sr-only">
-        Online ({online.length})<span className="font-regular text-14 text-secondary"> · {here} here</span>
+      <h2 id="presence-heading" className="text-12 font-medium text-secondary">
+        {online.length} online · {here} here
       </h2>
       {people.length === 0 ? (
         <p className="text-14 text-secondary">Nobody is here yet.</p>
@@ -49,10 +51,26 @@ export function PresenceList({ online, you, room, division, canModerate, onGo }:
             const where = LOBBY_ROOMS.find((candidate) => candidate.id === person.room)!;
             return (
               <li key={`${person.room}:${person.sub}`} className="flex min-h-10 items-center gap-3">
-                <AvatarSwatch avatar={person.avatar} initials={person.initials} photo={person.photo} />
+                <span className="relative shrink-0">
+                  <AvatarSwatch avatar={person.avatar} initials={person.initials} photo={person.photo} />
+                  <Hint label={isAway(person) ? "Away" : "Online"}>
+                    <span
+                      role="img"
+                      aria-label={isAway(person) ? "Away" : "Online"}
+                      className={cn(
+                        "absolute -right-0.5 -bottom-0.5 size-3 rounded-full ring-2 ring-surface-1",
+                        isAway(person) ? "bg-warning-primary" : "bg-success-primary",
+                      )}
+                    />
+                  </Hint>
+                </span>
                 <span className="min-w-0 flex-1 text-14">
                   <span className="block truncate font-medium">
-                    {person.badge && <span title={person.badge.code}>{person.badge.emoji || person.badge.code} </span>}
+                    {person.badge && (
+                      <Hint label={person.badge.code}>
+                        <span>{person.badge.emoji || person.badge.code} </span>
+                      </Hint>
+                    )}
                     {person.name}
                     {person.sub === you && <span className="font-regular text-secondary"> (you)</span>}
                   </span>

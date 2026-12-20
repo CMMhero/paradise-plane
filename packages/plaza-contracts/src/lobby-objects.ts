@@ -1,0 +1,242 @@
+import { z } from "zod";
+import { LobbyFloorId } from "./lobby-floors.ts";
+
+/**
+ * Interactables: things in a room a person walks up to and uses with E (or a tap on the prompt).
+ *
+ * A room lists its objects (`LobbyRoomDef.objects`); each names a `kind` from `OBJECT_KINDS`, and
+ * the kind says what using it does. Three modes:
+ *
+ * - `server`: the browser sends `use`; the server checks the person stands at the object
+ *   (`stand`, within the kind's `range`), its rate limit, the person's cooldown for that object and,
+ *   for `exclusive` kinds, that nobody else is using it. It then tells the room (`use` event), so
+ *   everyone sees the effect (steam, a microwave's light) for `busyMs`, and gives the person a
+ *   short `status` (holding a cup) for `statusMs`. Nothing is stored.
+ * - `lift`: the browser opens the floor picker and sends `lift` with a floor; the server answers
+ *   like a door (see lobby-floors.ts).
+ * - `local`: handled in the browser only: screens, boards, shelves and terminals open a panel. A
+ *   later feature binds them through `bind` (a widget id, a stock category) and the UI's handler
+ *   registry (plaza-ui `world-objects.ts`). No server round trip, so nothing to validate.
+ *
+ * Seats stay seats: beds, hammocks, benches and the presenter's spot are seat kinds in lobby.ts,
+ * because a seat already gives one person the spot and stands them up when they walk off.
+ *
+ * This file imports no values from lobby.ts, so lobby.ts can import it.
+ */
+
+/** How close (from the object's `stand` spot) a person must be to use it, unless the kind says otherwise. */
+export const OBJECT_RANGE = 64;
+
+export const OBJECT_KINDS = ["coffee", "water", "microwave", "vending", "screen", "shelf", "terminal", "lift"] as const;
+export const ObjectKind = z.enum(OBJECT_KINDS);
+export type ObjectKind = z.infer<typeof ObjectKind>;
+
+/** What a person carries or does for a little while after using something. Ids are only ever added. */
+export const LOBBY_STATUSES = ["coffee", "water", "heating", "snack"] as const;
+export const LobbyStatusKind = z.enum(LOBBY_STATUSES);
+export type LobbyStatusKind = z.infer<typeof LobbyStatusKind>;
+
+export const LobbyStatus = z.object({ kind: LobbyStatusKind, until: z.iso.datetime() });
+export type LobbyStatus = z.infer<typeof LobbyStatus>;
+
+/** The glyph a status floats beside the person, and its words for screen readers and the name tag. */
+export const STATUS_INFO: Record<LobbyStatusKind, { glyph: string; label: string }> = {
+  coffee: { glyph: "☕", label: "Having a coffee" },
+  water: { glyph: "🥤", label: "Having some water" },
+  heating: { glyph: "♨️", label: "Heating lunch" },
+  snack: { glyph: "🍫", label: "Having a snack" },
+};
+
+export type ObjectMode = "server" | "lift" | "local";
+
+export type ObjectKindDef = {
+  label: string;
+  emoji: string;
+  /** The action, as a button: "Make coffee". The prompt reads "Press E to make coffee". */
+  verb: string;
+  mode: ObjectMode;
+  /** Distance from the object's `stand` spot within which it can be used. */
+  range: number;
+  /** The object shows its effect this long after a use. */
+  busyMs: number;
+  /** Only one person at a time: refused as `busy` while someone else's use runs. */
+  exclusive: boolean;
+  /** One person may use the same object again only after this long. */
+  cooldownMs: number;
+  /** What the person holds afterwards, and how long. */
+  status: LobbyStatusKind | null;
+  statusMs: number;
+};
+
+const local = (label: string, emoji: string, verb: string): ObjectKindDef => ({
+  label,
+  emoji,
+  verb,
+  mode: "local",
+  range: OBJECT_RANGE + 16,
+  busyMs: 0,
+  exclusive: false,
+  cooldownMs: 0,
+  status: null,
+  statusMs: 0,
+});
+
+export const OBJECT_KIND_INFO: Record<ObjectKind, ObjectKindDef> = {
+  coffee: {
+    label: "Coffee machine",
+    emoji: "☕",
+    verb: "Make coffee",
+    mode: "server",
+    range: OBJECT_RANGE,
+    busyMs: 4_000,
+    exclusive: true,
+    cooldownMs: 30_000,
+    status: "coffee",
+    statusMs: 20_000,
+  },
+  water: {
+    label: "Water dispenser",
+    emoji: "🚰",
+    verb: "Get water",
+    mode: "server",
+    range: OBJECT_RANGE,
+    busyMs: 2_500,
+    exclusive: false,
+    cooldownMs: 15_000,
+    status: "water",
+    statusMs: 15_000,
+  },
+  microwave: {
+    label: "Microwave",
+    emoji: "🍱",
+    verb: "Heat lunch",
+    mode: "server",
+    range: OBJECT_RANGE,
+    busyMs: 10_000,
+    exclusive: true,
+    cooldownMs: 20_000,
+    status: "heating",
+    statusMs: 10_000,
+  },
+  vending: {
+    label: "Snack machine",
+    emoji: "🍫",
+    verb: "Buy a snack",
+    mode: "server",
+    range: OBJECT_RANGE,
+    busyMs: 2_000,
+    exclusive: true,
+    cooldownMs: 30_000,
+    status: "snack",
+    statusMs: 20_000,
+  },
+  screen: local("Screen", "🖥️", "Look at the screen"),
+  shelf: local("Rack", "📦", "Check the stock"),
+  terminal: local("Terminal", "💻", "Open the terminal"),
+  lift: {
+    label: "Lift",
+    emoji: "🛗",
+    verb: "Take the lift",
+    mode: "lift",
+    range: OBJECT_RANGE + 16,
+    busyMs: 0,
+    exclusive: false,
+    cooldownMs: 0,
+    status: null,
+    statusMs: 0,
+  },
+};
+
+/** How a `screen` looks in the room. The art draws each; a bound widget decides what it shows. */
+export const SCREEN_VARIANTS = ["wall", "monitor", "whiteboard", "projector", "board"] as const;
+export type ScreenVariant = (typeof SCREEN_VARIANTS)[number];
+
+export type RoomObject = {
+  /** Unique in its room. Sent in `use` and `lift`. */
+  id: string;
+  kind: ObjectKind;
+  /** The art's footprint: top-left corner and size, in lobby units. */
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  /** Where a person stands to use it, inside the walkable area. A lift lets people out here. */
+  stand: { x: number; y: number };
+  /** Its own name in prompts, instead of the kind's ("Pipes rack"). */
+  label?: string;
+  /**
+   * What a later feature binds to this object: a widget id for a screen or board, a stock category
+   * for a shelf or terminal. Free text, read only by the handler registered for the kind.
+   */
+  bind?: string;
+  /** Screens only. */
+  variant?: ScreenVariant;
+};
+
+export const objectKind = (kind: ObjectKind): ObjectKindDef => OBJECT_KIND_INFO[kind];
+
+export const objectLabel = (object: RoomObject): string => object.label ?? OBJECT_KIND_INFO[object.kind].label;
+
+export const objectById = (room: { objects: readonly RoomObject[] }, id: string | null): RoomObject | null =>
+  id === null ? null : (room.objects.find((object) => object.id === id) ?? null);
+
+/** Whether someone at `p` stands close enough to use `object`. The server judges where their queued walk ends. */
+export const inUseRange = (object: RoomObject, p: { x: number; y: number }): boolean =>
+  Math.hypot(object.stand.x - p.x, object.stand.y - p.y) <= OBJECT_KIND_INFO[object.kind].range;
+
+/** The usable object nearest to `p` whose range covers it, or null. */
+export function objectNear(room: { objects: readonly RoomObject[] }, p: { x: number; y: number }): RoomObject | null {
+  let best: RoomObject | null = null;
+  let bestD = Infinity;
+  for (const object of room.objects) {
+    const d = Math.hypot(object.stand.x - p.x, object.stand.y - p.y);
+    if (d <= OBJECT_KIND_INFO[object.kind].range && d < bestD) {
+      best = object;
+      bestD = d;
+    }
+  }
+  return best;
+}
+
+/** The object whose footprint (grown by `margin`) holds `p`, for taps. */
+export function objectAt(room: { objects: readonly RoomObject[] }, p: { x: number; y: number }, margin = 8) {
+  return (
+    room.objects.find(
+      (o) => p.x >= o.x - margin && p.x <= o.x + o.w + margin && p.y >= o.y - margin && p.y <= o.y + o.h + margin,
+    ) ?? null
+  );
+}
+
+/** An object's running effect: who used it and until when (ms since the epoch). */
+export type ObjectUse = { by: string; until: number };
+
+/** Why a `use` was refused. `far`: not at the object. `busy`: someone else is using it. `cooldown`: you just did. */
+export const UseRefusal = z.enum(["far", "busy", "cooldown"]);
+export type UseRefusal = z.infer<typeof UseRefusal>;
+
+const objectId = z.string().min(1).max(40);
+
+/** Browser → server: use the object (mode `server` only). */
+export const LobbyUseRequest = z.object({ kind: z.literal("use"), object: objectId });
+/** Browser → server: ride the lift `object` to `floor`. Answered with a `door` event whose `door` is the lift's id. */
+export const LobbyLiftRequest = z.object({ kind: z.literal("lift"), object: objectId, floor: LobbyFloorId });
+
+/** An object in use right now, in the snapshot, so someone arriving sees the steam too. */
+export const LobbyObjectState = z.object({ id: z.string(), by: z.string(), until: z.iso.datetime() });
+export type LobbyObjectState = z.infer<typeof LobbyObjectState>;
+
+/** Server → room: `sub` used `object`; it shows its effect until `until`. `status` is what they now hold. */
+export const LobbyUseEvent = z.object({
+  kind: z.literal("use"),
+  sub: z.string(),
+  object: z.string(),
+  at: z.iso.datetime(),
+  until: z.iso.datetime(),
+  status: LobbyStatus.nullable(),
+});
+/** Server → the person only: their `use` was refused. */
+export const LobbyUseRefusedEvent = z.object({
+  kind: z.literal("use_refused"),
+  object: z.string(),
+  reason: UseRefusal,
+});

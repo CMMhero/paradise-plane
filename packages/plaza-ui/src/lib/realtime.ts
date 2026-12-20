@@ -75,6 +75,11 @@ export type RealtimeClient = {
   /** Publish on a subscribed channel. False when the socket is not open; the message is dropped. */
   publish(channel: Channel, data: unknown): boolean;
   status(): RealtimeStatus;
+  /**
+   * The network came back or the tab was shown again: a reconnect waiting out its backoff goes
+   * now. The backoff is kept, so a server that is still down is not hammered.
+   */
+  wake(): void;
   /** Close for good, for example when the host unmounts Plaza. */
   close(): void;
 };
@@ -280,6 +285,11 @@ export function createRealtimeClient(options: RealtimeOptions): RealtimeClient {
       return send({ type: "pub", channel, data });
     },
     status: () => state,
+    wake() {
+      if (closed || reconnectTimer === null) return;
+      reconnectTimer = stopTimer(reconnectTimer);
+      void connect();
+    },
     close() {
       closed = true;
       generation += 1;

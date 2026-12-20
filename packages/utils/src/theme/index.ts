@@ -65,3 +65,6 @@ export {
   type SaturationCurve,
   SHADE_STOPS,
 } from "./constants";
+
+// Paradise display preferences (KEP-64): profile.theme -> attributes on <html>
+export { bacaTampilan, CHROMA_RONA, sidikTampilan, TERANG_RONA, terangRona, terapkanTampilan } from "./tampilan";

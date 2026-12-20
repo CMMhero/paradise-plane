@@ -1,15 +1,16 @@
 import {
+  HOME_GRID,
   readingOrder,
-  sizeOf,
-  WIDGETS,
+  sizeRange,
+  type CellSize,
   type LayoutTile,
-  type TileSize,
   type WidgetDef,
   type WidgetKey,
 } from "@plaza/contracts";
+import { Label } from "../../components/ui/label";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "../../components/ui/sheet";
 import { Switch } from "../../components/ui/switch";
-import { cn } from "../../lib/utils";
+import { SizePicker } from "../../standby/size-picker";
 import { CatalogList, useWidgetCatalog } from "../../standby/widget-catalog";
 
 type Props = {
@@ -22,15 +23,17 @@ type Props = {
   /** Show (true) or hide (false) a widget: hides keep the tile's place; showing a widget not on the board adds it. */
   onToggle: (widget: WidgetKey, on: boolean) => void;
   /** Resize a widget's tile; omitted on a phone, where width is fixed. */
-  onResize?: (id: string, size: { w: number; h: number }) => void;
+  onResize?: (id: string, size: CellSize) => void;
+  /** Whether the board has room for a tile at a size; steps to sizes it hasn't are disabled. */
+  fits?: (id: string, size: CellSize) => boolean;
 };
 
 /**
  * Every widget, Space's and Plaza's, grouped and searchable, with a switch to show or hide it and,
- * for the ones shown, the sizes it allows. Widgets on the board come first in each group, in the
+ * for the ones shown, its width and height in cells (any size in the widget's range). Widgets on the board come first in each group, in the
  * board's order; drag them on the board to move them.
  */
-export function WidgetsSheet({ open, onOpenChange, allow, tiles, onToggle, onResize }: Props) {
+export function WidgetsSheet({ open, onOpenChange, allow, tiles, onToggle, onResize, fits }: Props) {
   const { groups } = useWidgetCatalog("home", allow);
   const placed = readingOrder(tiles);
   const firstTile = (widget: WidgetKey) => placed.find((t) => t.widget === widget);
@@ -51,18 +54,21 @@ export function WidgetsSheet({ open, onOpenChange, allow, tiles, onToggle, onRes
           groups={groups}
           order={(a, b) => rank(a.key) - rank(b.key)}
           row={(item) => {
-            const def: WidgetDef = WIDGETS[item.key];
             const tile = firstTile(item.key);
+            const { min, max } = sizeRange(item.key, HOME_GRID);
             const on = Boolean(tile && !tile.hidden);
             const id = `widget-switch-${item.key.replace(/[^a-z0-9-]/gi, "-")}`;
             return (
               <div className="flex flex-col gap-2 rounded-lg bg-layer-1 p-3">
                 <div className="flex items-start gap-3">
                   <span className="mt-0.5 shrink-0 text-secondary">{item.icon}</span>
-                  <label htmlFor={id} className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <Label
+                    htmlFor={id}
+                    className="flex min-w-0 flex-1 flex-col items-start gap-0.5 font-regular leading-normal"
+                  >
                     <span className="text-14 font-medium">{item.label}</span>
                     <span className="truncate text-12 text-secondary">{item.description}</span>
-                  </label>
+                  </Label>
                   <Switch
                     id={id}
                     checked={on}
@@ -70,26 +76,16 @@ export function WidgetsSheet({ open, onOpenChange, allow, tiles, onToggle, onRes
                     aria-label={`Show ${item.label}`}
                   />
                 </div>
-                {tile && on && onResize && def.sizes.length > 1 && (
-                  <div className="flex flex-wrap gap-1 pl-7" role="group" aria-label={`${item.label} size`}>
-                    {sortedSizes(def.sizes).map((size) => {
-                      const { w, h } = sizeOf(size);
-                      const current = tile.w === w && tile.h === h;
-                      return (
-                        <button
-                          key={size}
-                          type="button"
-                          aria-pressed={current}
-                          className={cn(
-                            "rounded-md px-2 py-0.5 text-12 tabular-nums",
-                            current ? "bg-accent-subtle text-accent-primary" : "bg-layer-2 text-secondary",
-                          )}
-                          onClick={() => onResize(tile.id, { w, h })}
-                        >
-                          {w}×{h}
-                        </button>
-                      );
-                    })}
+                {tile && on && onResize && (min.w < max.w || min.h < max.h) && (
+                  <div className="pl-7">
+                    <SizePicker
+                      widget={tile.widget}
+                      value={tile}
+                      grid={HOME_GRID}
+                      label={item.label}
+                      onChange={(size) => onResize(tile.id, size)}
+                      fits={fits ? (size) => fits(tile.id, size) : undefined}
+                    />
                   </div>
                 )}
               </div>
@@ -100,10 +96,3 @@ export function WidgetsSheet({ open, onOpenChange, allow, tiles, onToggle, onRes
     </Sheet>
   );
 }
-
-const sortedSizes = (sizes: readonly TileSize[]) =>
-  [...sizes].sort((a, b) => {
-    const x = sizeOf(a);
-    const y = sizeOf(b);
-    return x.w * x.h - y.w * y.h || x.w - y.w;
-  });

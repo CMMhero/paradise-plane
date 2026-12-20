@@ -9,7 +9,16 @@ beforeAll(() => {
     window,
     document: window.document,
     HTMLElement: window.HTMLElement,
+    HTMLFormElement: window.HTMLFormElement,
+    DocumentFragment: window.DocumentFragment,
+    ResizeObserver: class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
     Node: window.Node,
+    Element: window.Element,
+    HTMLSelectElement: window.HTMLSelectElement,
     MutationObserver: window.MutationObserver,
     getComputedStyle: window.getComputedStyle.bind(window),
     IS_REACT_ACT_ENVIRONMENT: true,
@@ -116,12 +125,26 @@ describe("SAP Lab item player", () => {
       (b) => b.textContent === "Check answer",
     ) as unknown as HTMLButtonElement;
     expect(submit.disabled).toBe(true);
-    const selects = [...container.querySelectorAll("select")] as unknown as HTMLSelectElement[];
-    await React.act(async () => {
-      selects[0]!.value = "r1";
-      selects[0]!.dispatchEvent(new window.Event("change", { bubbles: true }) as unknown as Event);
-    });
+    // Each row is a Radix Select: Enter opens it, Enter on an option picks it.
+    const key = (target: Element, name: string) =>
+      React.act(async () => {
+        target.dispatchEvent(new window.KeyboardEvent("keydown", { key: name, bubbles: true }) as unknown as Event);
+      });
+    const option = (text: string) =>
+      [...window.document.querySelectorAll('[role="option"]')].find(
+        (o) => o.textContent === text,
+      ) as unknown as Element;
+    const rows = [...container.querySelectorAll('[role="combobox"]')] as unknown as Element[];
+    expect(rows).toHaveLength(2);
+    await key(rows[0]!, "Enter");
+    await key(option("Trading"), "Enter");
+    expect(rows[0]!.textContent).toBe("Trading");
     expect(submit.disabled).toBe(true);
+    // A right already matched is not offered to another row.
+    await key(rows[1]!, "Enter");
+    expect(option("Trading")?.getAttribute("aria-disabled")).toBe("true");
+    await key(option("Raw"), "Enter");
+    expect(submit.disabled).toBe(false);
     await unmount();
   });
 });

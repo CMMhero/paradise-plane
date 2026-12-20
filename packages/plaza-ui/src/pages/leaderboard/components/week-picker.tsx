@@ -1,6 +1,7 @@
 import type { WeekId, WeekInfo } from "@plaza/contracts";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "../../../components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../../components/ui/select";
 import { shiftWeek, weekIdsBetween, weekLabel } from "../api";
 
 /** Step through weeks, or jump to one. The current week is the last stop; the board resets on Monday 00:00 Jakarta. */
@@ -19,21 +20,21 @@ export function WeekPicker({ week, onChange }: { week: WeekInfo; onChange: (id: 
       >
         <ChevronLeft aria-hidden />
       </Button>
-      <label className="flex min-w-0 flex-1 flex-col text-12 text-secondary sm:flex-none">
-        <span className="sr-only">Week</span>
-        <select
-          value={week.id}
-          onChange={(event) => onChange(event.target.value as WeekId)}
-          className="h-10 w-full rounded-lg border bg-surface-1 px-2 text-14 text-primary max-sm:text-16 sm:h-8 focus-visible:ring-[3px] focus-visible:ring-accent-strong/50 focus-visible:outline-none"
-        >
-          {(ids.includes(week.id) ? ids : [week.id, ...ids]).map((id) => (
-            <option key={id} value={id}>
-              {weekLabel(id)}
-              {id === week.current_week_id ? " (now)" : ""}
-            </option>
-          ))}
-        </select>
-      </label>
+      <div className="flex min-w-0 flex-1 flex-col text-12 text-secondary sm:flex-none">
+        <Select value={week.id} onValueChange={(value) => onChange(value as WeekId)}>
+          <SelectTrigger aria-label="Week" size="sm" className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {(ids.includes(week.id) ? ids : [week.id, ...ids]).map((id) => (
+              <SelectItem key={id} value={id}>
+                {weekLabel(id)}
+                {id === week.current_week_id ? " (now)" : ""}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
       <Button
         size="icon"
         variant="outline"

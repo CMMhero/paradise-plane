@@ -1,5 +1,5 @@
 import { AVATAR_RADIUS, type LobbyAvatar, type LobbyFacing } from "@plaza/contracts";
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { drawFigure } from "./figure-draw";
 import { FALLBACK_FONT, watchFont } from "./lobby-font";
 import { photoCache } from "./photo-cache";
@@ -25,7 +25,9 @@ export function AvatarPreview({
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const live = useRef({ avatar, initials, photo });
-  live.current = { avatar, initials, photo };
+  useLayoutEffect(() => {
+    live.current = { avatar, initials, photo };
+  });
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -98,7 +100,9 @@ export function AvatarPreview({
 /** How much of the figure a thumbnail frames: `span` lobby units tall, centred `cy` units above the feet. */
 const ZOOM = {
   all: { span: AVATAR_RADIUS * 4.6, cy: -AVATAR_RADIUS * 0.83 },
-  body: { span: AVATAR_RADIUS * 3.4, cy: -AVATAR_RADIUS * 0.8 },
+  body: { span: AVATAR_RADIUS * 3.4, cy: -AVATAR_RADIUS * 0.7 },
+  /** The hem, pants and shoes, for the pants and shoes pickers. */
+  legs: { span: AVATAR_RADIUS * 1.6, cy: AVATAR_RADIUS * 0.4 },
   head: { span: AVATAR_RADIUS * 2.8, cy: -AVATAR_RADIUS * 1.2 },
   face: { span: AVATAR_RADIUS * 1.9, cy: -AVATAR_RADIUS * 0.85 },
 } as const;

@@ -21,7 +21,7 @@ export const AchievementTier = z.object({
 export type AchievementTier = z.infer<typeof AchievementTier>;
 
 /** Where an achievement sits on the page. Crowns and event badges have their own sections. */
-export const AchievementGroup = z.enum(["work", "games", "sap-lab"]);
+export const AchievementGroup = z.enum(["work", "games", "sap-lab", "plaza", "lobby", "radio", "avatar", "seasonal"]);
 export type AchievementGroup = z.infer<typeof AchievementGroup>;
 
 export const Achievement = z.object({
@@ -33,8 +33,13 @@ export const Achievement = z.object({
   /** What `value` counts, for example "items" or "days". */
   unit: z.string(),
   value: z.int().nonnegative(),
-  /** Always the three tiers, lowest first. */
-  tiers: z.array(AchievementTier).length(3),
+  /** The three tiers lowest first, or one tier for a one-off achievement. */
+  tiers: z.array(AchievementTier).min(1).max(3),
+  /**
+   * A secret achievement. Until the person earns it, `name` is "???", `description` a hint and
+   * `emoji` a lock, so the page does not give the trick away.
+   */
+  hidden: z.boolean().default(false),
 });
 export type Achievement = z.infer<typeof Achievement>;
 

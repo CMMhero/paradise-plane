@@ -1,6 +1,6 @@
 import type { FocusMe } from "@plaza/contracts";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { QueryClient, useMutation, useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 import { ApiError } from "../common/http";
 import {
   answerBlock,
@@ -14,26 +14,50 @@ import {
 
 export const FOCUS_KEY = ["focus"] as const;
 
+/**
+ * The one cache for the timer in this tab. The host mounts Plaza in several roots (the page, the
+ * navbar's `FocusNavButton`, the screensaver), each with its own `QueryClient`; the timer lives
+ * here instead, so a pause in the navbar shows on the Focus page at once and there is one fetch,
+ * one refetch interval and one settle request however many of them are open.
+ */
+export const focusQueries = new QueryClient();
+
+/** Keeps the shared cache refetching on window focus and reconnect while anything shows the timer. */
+function useFocusQueries(): QueryClient {
+  useEffect(() => {
+    focusQueries.mount();
+    return () => focusQueries.unmount();
+  }, []);
+  return focusQueries;
+}
+
 /** The server's timer. Refetched when the tab regains focus and every minute, so another device's change shows up. */
 export function useFocus() {
-  return useQuery({
-    queryKey: FOCUS_KEY,
-    queryFn: fetchFocus,
-    refetchInterval: 60_000,
-    refetchOnWindowFocus: true,
-  });
+  const client = useFocusQueries();
+  return useQuery(
+    {
+      queryKey: FOCUS_KEY,
+      queryFn: fetchFocus,
+      refetchInterval: 60_000,
+      refetchOnWindowFocus: true,
+    },
+    client,
+  );
 }
 
 /** Every timer request answers with the whole `FocusMe`, which replaces the cache. A refusal refetches, since the timer changed elsewhere. */
 function useFocusMutation<V>(run: (variables: V) => Promise<FocusMe>) {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: run,
-    onSuccess: (data) => client.setQueryData(FOCUS_KEY, data),
-    onError: (error) => {
-      if (error instanceof ApiError) void client.invalidateQueries({ queryKey: FOCUS_KEY });
+  const client = useFocusQueries();
+  return useMutation(
+    {
+      mutationFn: run,
+      onSuccess: (data) => client.setQueryData(FOCUS_KEY, data),
+      onError: (error) => {
+        if (error instanceof ApiError) void client.invalidateQueries({ queryKey: FOCUS_KEY });
+      },
     },
-  });
+    client,
+  );
 }
 
 export const useStartFocus = () => useFocusMutation((issueId: string | null) => startFocus(issueId));
@@ -54,7 +78,6 @@ export function useCountdown(): { seconds: number | null; me: FocusMe | undefine
   const timer = me?.timer ?? null;
   const running = timer?.status === "running";
   const refetch = query.refetch;
-  const settledFor = useRef<string | null>(null);
 
   useEffect(() => {
     if (!running) return;
@@ -66,47 +89,64 @@ export function useCountdown(): { seconds: number | null; me: FocusMe | undefine
   if (!running || !timer.ends_at) return { seconds: timer.remaining_s, me };
   const skew = Date.parse(me.server_time) - query.dataUpdatedAt;
   const seconds = Math.max(0, Math.ceil((Date.parse(timer.ends_at) - (Date.now() + skew)) / 1000));
-  if (seconds === 0 && settledFor.current !== timer.ends_at) {
-    settledFor.current = timer.ends_at;
+  if (seconds === 0 && settledFor !== timer.ends_at) {
+    settledFor = timer.ends_at;
     window.setTimeout(() => void refetch(), 250);
   }
   return { seconds, me };
 }
 
+/** The `ends_at` already asked about, shared so several countdowns on one page ask the server once. */
+let settledFor: string | null = null;
+
 const BEAT_EVERY_MS = 60_000;
+/** How many mounted components want the running block watched; the one loop runs while this is above 0. */
+let watchers = 0;
+let beatLoop: number | undefined;
 let lastBeat = 0;
+
+function beat() {
+  if (document.visibilityState !== "visible" || Date.now() - lastBeat < 20_000) return;
+  lastBeat = Date.now();
+  void sendHeartbeat().catch(() => {
+    lastBeat = 0;
+  });
+}
+
+function startBeating() {
+  window.clearInterval(beatLoop);
+  beat();
+  beatLoop = window.setInterval(beat, BEAT_EVERY_MS);
+}
+
+function onVisibility() {
+  if (document.visibilityState === "visible") startBeating();
+  else window.clearInterval(beatLoop);
+}
 
 /**
  * Tell the server someone is watching the running timer, now and every minute while this tab is
  * visible. A focus block that ran with no heartbeat for more than a few minutes is not logged to
- * Space until the person confirms it. Safe to use from several components at once: beats closer
- * than 20 seconds apart are skipped.
+ * Space until the person confirms it. Any number of components may ask at once (the Focus page,
+ * the chip, the navbar button): they share one loop, so the tab sends one heartbeat a minute.
  */
 export function useHeartbeat(watching: boolean) {
   useEffect(() => {
     if (!watching) return;
-    let interval: number | undefined;
-    const beat = () => {
-      if (document.visibilityState !== "visible" || Date.now() - lastBeat < 20_000) return;
-      lastBeat = Date.now();
-      void sendHeartbeat().catch(() => {
-        lastBeat = 0;
-      });
-    };
-    const begin = () => {
-      window.clearInterval(interval);
-      beat();
-      interval = window.setInterval(beat, BEAT_EVERY_MS);
-    };
-    const onVisibility = () => {
-      if (document.visibilityState === "visible") begin();
-      else window.clearInterval(interval);
-    };
-    begin();
-    document.addEventListener("visibilitychange", onVisibility);
+    watchers += 1;
+    if (watchers === 1) {
+      startBeating();
+      document.addEventListener("visibilitychange", onVisibility);
+    }
     return () => {
-      window.clearInterval(interval);
-      document.removeEventListener("visibilitychange", onVisibility);
+      watchers -= 1;
+      if (watchers === 0) {
+        window.clearInterval(beatLoop);
+        document.removeEventListener("visibilitychange", onVisibility);
+      }
     };
   }, [watching]);
 }
+
+/** The number of components that want the heartbeat; for tests. */
+export const heartbeatWatchers = () => watchers;

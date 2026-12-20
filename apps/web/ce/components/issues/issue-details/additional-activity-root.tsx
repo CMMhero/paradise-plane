@@ -85,12 +85,28 @@ const ApprovalActivity = observer(function ApprovalActivity(props: Omit<TAdditio
   if (!verb || !(verb in IKON_PERSETUJUAN))
     return <GenericActivity activityId={activityId} ends={ends} field="approval" />;
 
+  // Alasan (diisi saat menolak) tampil utuh sebagai kutipan di bawah kalimatnya, baris baru
+  // dipertahankan. Dulu satu sambungan abu-abu di ujung kalimat yang mudah terlewat.
+  const alasan = activity.new_value?.trim();
   return (
-    <IssueActivityBlockComponent icon={IKON_PERSETUJUAN[verb]} activityId={activityId} ends={ends}>
+    <IssueActivityBlockComponent
+      icon={IKON_PERSETUJUAN[verb]}
+      activityId={activityId}
+      ends={ends}
+      detail={
+        alasan ? (
+          <blockquote
+            aria-label={t("riwayat_rinci.approval_reason")}
+            className={`border-l-2 py-0.5 pl-2.5 text-caption-sm-regular break-words whitespace-pre-wrap text-primary ${
+              verb === "rejected" ? "border-danger-strong" : "border-strong"
+            }`}
+          >
+            {alasan}
+          </blockquote>
+        ) : undefined
+      }
+    >
       {t(`issue.approval.activity.${verb}`)}
-      {activity.new_value && (
-        <span className="text-tertiary"> {t("issue.approval.activity.reason", { reason: activity.new_value })}</span>
-      )}
     </IssueActivityBlockComponent>
   );
 });

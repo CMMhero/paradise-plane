@@ -4,6 +4,8 @@
     "more": "More"
   },
   "nav_menu": {
+    "standby": "Standby",
+    "standby_hint": "Standby",
     "more_options": "More options",
     "more_options_unread": "More options, unread items inside",
     "favorites_title": "Favorite menus",
@@ -367,6 +369,12 @@
     "merged_comments": "{count, plural, one{# new comment} other{# new comments}}",
     "reverted": "The changes were undone",
     "approval_submitted": "{name} просить вашого схвалення",
+    "approval_submitted_self": "You asked for approval",
+    "approval_approved_self": "You approved this work",
+    "approval_rejected_self": "You rejected this work",
+    "mentioned_self": "You mentioned someone",
+    "commented_self": "You commented on this work item",
+    "updated_self": "You updated this work item",
     "approval_approved": "{name} схвалив(ла) вашу роботу",
     "approval_rejected": "{name} відхилив(ла) вашу роботу",
     "approved_label": "Схвалено",
@@ -439,6 +447,9 @@
     "you": "You",
     "no_matching_people": "No matching people.",
     "no_teammates": "Інших учасників поки немає.",
+    "active_now": "Active now",
+    "show_all_active": "Show all ({count})",
+    "show_fewer": "Show fewer",
     "member": "Member",
     "notes_to_self": "Нотатки для себе",
     "sent_attachment": "sent an attachment",
@@ -1026,20 +1037,6 @@
     "switch_account_description": "Якщо ви зареєструвалися з адресою {email} помилково, тут можна перейти на інший обліковий запис.",
     "switching_account": "Перемикання…",
     "sign_out_failed": "Не вдалося вийти. Спробуйте ще раз.",
-    "tour_welcome_title": "Ласкаво просимо до Paradise Task Tracker, {name}",
-    "tour_welcome_description": "Раді, що ви з нами. Тепер ви можете легко керувати своїми відділами. Пройдіть короткий тур, щоб побачити, як це працює.",
-    "tour_start": "Пройти тур по продукту",
-    "tour_skip": "Ні, дякую, розберуся самостійно",
-    "tour_sidebar_title": "Почнімо",
-    "tour_sidebar_subtitle": "Знайомство з Paradise Task Tracker.",
-    "tour_work_items_title": "Плануйте за допомогою робочих одиниць",
-    "tour_work_items_description": "Робочі одиниці є найменшою одиницею роботи в Paradise Task Tracker. Майже всі інші поняття пов'язані з робочими одиницями та їхніми властивостями.",
-    "tour_modules_title": "Розділіть роботу на модулі",
-    "tour_modules_description": "Модулі розбивають велику мету на проєкти або функції, щоб вам було легше організувати роботу.",
-    "tour_views_title": "Зберігайте подання",
-    "tour_views_description": "Створюйте власні фільтри, щоб бачити лише важливі для вас робочі одиниці. Зберігайте й діліться ними за кілька кліків.",
-    "tour_pages_title": "Документуйте на сторінках",
-    "tour_pages_description": "Використовуйте сторінки, щоб швидко записувати робочі одиниці на зустрічі або на початку дня.",
     "greeting_morning": "Доброго ранку, {name}",
     "greeting_afternoon": "Добрий день, {name}",
     "greeting_evening": "Добрий вечір, {name}",
@@ -1790,6 +1787,10 @@
       "flange_class": "Клас {class}",
       "view_profile": "Переглянути профіль",
       "public_page": "Публічна сторінка"
+    },
+    "lobby_tools": {
+      "create_failed": "Не вдалося створити робочий елемент. Спробуйте ще раз.",
+      "untitled": "Без назви"
     }
   },
   "masuk_ui": {
@@ -1932,6 +1933,225 @@
       "qr_decided": "This request was already answered.",
       "qr_not_yours": "This QR code belongs to another browser.",
       "deactivated": "This account is deactivated."
+    }
+  },
+  "riwayat_rinci": {
+    "from": "from",
+    "to": "to",
+    "none": "none",
+    "automatic": "(automatic)",
+    "created": "created the work item.",
+    "created_via": "created the work item via {source}.",
+    "created_crossdiv": "sent this work item as a cross-division request from {origin}.",
+    "created_from_draft": "created the work item from a draft.",
+    "deleted": "deleted the work item.",
+    "name_changed": "renamed the work item",
+    "description": {
+      "added": "added a description",
+      "cleared": "cleared the description",
+      "edited": "edited the description",
+      "removed_text": "Removed",
+      "added_text": "Added"
+    },
+    "state": {
+      "set": "set the state to",
+      "changed": "changed the state"
+    },
+    "priority": {
+      "set": "set the priority to",
+      "changed": "changed the priority"
+    },
+    "start_date": {
+      "set": "set the start date to",
+      "changed": "changed the start date",
+      "removed": "removed the start date"
+    },
+    "due_date": {
+      "set": "set the due date to",
+      "changed": "changed the due date",
+      "removed": "removed the due date"
+    },
+    "estimate": {
+      "set": "set the estimate to",
+      "changed": "changed the estimate",
+      "removed": "removed the estimate"
+    },
+    "assignee": {
+      "added": "assigned",
+      "removed": "unassigned"
+    },
+    "label": {
+      "added": "added the label",
+      "removed": "removed the label"
+    },
+    "cycle": {
+      "added": "added this work item to the cycle",
+      "moved": "moved this work item to the cycle",
+      "removed": "removed this work item from the cycle"
+    },
+    "module": {
+      "added": "added this work item to the module",
+      "moved": "moved this work item to the module",
+      "removed": "removed this work item from the module"
+    },
+    "parent": {
+      "set": "set the parent to",
+      "changed": "changed the parent",
+      "removed": "removed the parent"
+    },
+    "sub_issue": {
+      "added": "added the sub-work item",
+      "removed": "removed the sub-work item"
+    },
+    "relation": {
+      "relates_to": {
+        "added": "marked this work item as related to",
+        "removed": "removed the relation to"
+      },
+      "duplicate": {
+        "added": "marked this work item as a duplicate of",
+        "removed": "unmarked this work item as a duplicate of"
+      },
+      "blocked_by": {
+        "added": "marked this work item as blocked by",
+        "removed": "unmarked this work item as blocked by"
+      },
+      "blocking": {
+        "added": "marked this work item as blocking",
+        "removed": "unmarked this work item as blocking"
+      }
+    },
+    "link": {
+      "added": "added the link",
+      "changed": "changed the link",
+      "removed": "removed the link"
+    },
+    "attachment": {
+      "added": "uploaded",
+      "removed": "removed the attachment",
+      "added_unknown": "uploaded an attachment.",
+      "removed_unknown": "removed an attachment.",
+      "deleted_file": "file no longer available"
+    },
+    "archive": {
+      "archived": "archived the work item.",
+      "automatic": "archived this work item automatically.",
+      "restored": "restored the work item."
+    },
+    "intake": {
+      "accepted": "accepted this work item from Intake.",
+      "declined": "declined this work item from Intake.",
+      "snoozed": "snoozed this work item.",
+      "duplicate": "declined this work item from Intake as a duplicate.",
+      "updated": "updated the Intake status."
+    },
+    "comment_deleted": "deleted a comment.",
+    "approval_reason": "Rejection reason"
+  },
+  "setup_wizard_ui": {
+    "title": "Set up your account",
+    "progress_label": "Setup progress",
+    "step_of": "Step {current} of {total}",
+    "steps": {
+      "profile": "Your profile",
+      "appearance": "Look and language",
+      "preferences": "Preferences",
+      "security": "Sign-in and notifications",
+      "tour": "Quick tour",
+      "done": "All set"
+    },
+    "continue": "Continue",
+    "save_and_continue": "Save and continue",
+    "skip_step": "Skip for now",
+    "skip_all": "Skip setup",
+    "finish": "Finish",
+    "finish_later": "Finish later",
+    "save_progress_failed": "Your progress could not be saved. Your choices on this step are kept.",
+    "profile": {
+      "intro": "This is how colleagues see you in chat, on work items and on your profile card. Everything here can be changed later in Settings.",
+      "photo": "Profile photo",
+      "photo_hint": "A clear face photo helps people recognise you. You can crop it before saving.",
+      "photo_upload": "Upload photo",
+      "photo_change": "Change photo",
+      "photo_remove": "Remove",
+      "photo_remove_failed": "The photo could not be removed. Try again.",
+      "crop_title": "Crop your photo",
+      "crop_hint": "Drag to move, use the arrow keys, or zoom to fit your face in the circle.",
+      "crop_pick_other": "Choose another photo",
+      "zoom": "Zoom",
+      "display_name_hint": "The short name shown in chat and mentions.",
+      "first_name_required": "Enter your first name.",
+      "display_name_required": "Enter a display name.",
+      "name_invalid": "Use letters, spaces, hyphens and apostrophes only, up to 50 characters.",
+      "display_name_invalid": "Use up to 50 characters, without < > { } [ ] * ^ ! # %.",
+      "job_title_too_long": "Keep the job title under 120 characters.",
+      "save_failed": "Your profile could not be saved. Check your connection and try again."
+    },
+    "appearance": {
+      "intro": "Pick a theme and language. Changes apply right away, so you can see them on this screen.",
+      "preview": "Preview",
+      "preview_task": "Prepare the weekly report",
+      "preview_badge": "In progress",
+      "preview_body": "Text, buttons and corners follow the choices below.",
+      "preview_primary": "Save",
+      "preview_secondary": "Cancel",
+      "theme_language": "Theme and language",
+      "look": "Look and feel",
+      "look_desc": "Colour scheme, font, text size, density and motion."
+    },
+    "preferences": {
+      "intro": "Set your time zone and a few defaults. Each choice is saved as soon as you make it.",
+      "time": "Time and calendar",
+      "timezone_detected": "Your device is set to {timezone}.",
+      "timezone_use": "Use this time zone",
+      "timezone_failed": "The time zone could not be saved. Try again.",
+      "start_of_week": "First day of the week",
+      "start_of_week_desc": "Calendars and date pickers start on this day.",
+      "activity_sound": "Activity and sounds"
+    },
+    "security": {
+      "intro": "Choose how you sign in and which notifications you get. All of this is optional.",
+      "password_optional": "You don't have a password yet. You can keep signing in with an email code or a passkey, or set one below.",
+      "password_disabled": "Password sign-in is turned off on this server, so there is no password to set. Sign in with an email code, a passkey or an authenticator app instead."
+    },
+    "tour": {
+      "intro": "A short look at the places you will use most.",
+      "card_of": "{current} of {total}",
+      "cards_label": "Tour cards",
+      "skip": "Skip tour",
+      "chat_title": "Chat",
+      "chat_body": "Message colleagues one to one or in groups, share files and work item cards, and start voice or video calls.",
+      "chat_where": "Find it in the sidebar, or in the bottom bar on your phone.",
+      "wiki_title": "Wiki",
+      "wiki_body": "Company documents, guides and learning material, organised in folders. Search it before you ask.",
+      "wiki_where": "Open Wiki from the sidebar.",
+      "departments_title": "Departments",
+      "departments_body": "Each department has its own work items, members and settings. Join the ones you work with.",
+      "departments_where": "Browse them under Departments in the sidebar.",
+      "work_items_title": "Work items",
+      "work_items_body": "Tasks you create, are assigned or follow. Your work collects everything that needs your attention in one list.",
+      "work_items_where": "Open Your work from the sidebar to see what is on your plate.",
+      "plaza_title": "Plaza",
+      "plaza_body": "The social side of the office: announcements, games, office hours and the display board.",
+      "plaza_where": "Open Plaza from the sidebar.",
+      "favorites_title": "Favorites and the More menu",
+      "favorites_body": "Star departments, views and pages to keep them close. Everything that does not fit in the sidebar or bottom bar lives in More.",
+      "favorites_where": "You can reorder the bottom bar in Settings > Preferences."
+    },
+    "done": {
+      "title": "You're all set, {name}",
+      "body": "Your account is ready. Everything you chose here can be changed later in Settings.",
+      "body_replay": "That's the tour. Your settings were saved as you went.",
+      "open_chat": "Open Chat",
+      "open_wiki": "Open Wiki",
+      "open_departments": "Browse departments",
+      "again_hint": "You can run this again from Settings > Preferences."
+    },
+    "settings": {
+      "title": "Show onboarding again",
+      "description": "Go through the setup steps again, or just take the quick tour of Chat, Wiki, Departments and more.",
+      "tour_only": "Quick tour",
+      "full": "Full setup"
     }
   }
 }

@@ -10,7 +10,9 @@ import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vite-plus/test";
 import {
   fetchPlazaCard,
+  parsePlazaBackground,
   parsePlazaCard,
+  plazaBannerStyle,
   PLAZA_CARD_TTL_MS,
   plazaCardKey,
   plazaCardUrl,
@@ -45,6 +47,7 @@ const card = (over: Partial<TPlazaCard> = {}): TPlazaCard => ({
   profile_url: "https://space.example.com/ws/plaza/profile/" + SUB,
   public_url: null,
   handle: null,
+  banner: null,
   ...over,
 });
 
@@ -147,5 +150,66 @@ describe("PlazaCardView", () => {
     const html = render(card({ streak: 0, handle: "ana", public_url: "https://x.test/@ana" }));
     expect(html).toContain('href="https://x.test/@ana"');
     expect(html).not.toContain("🔥 0");
+  });
+});
+
+const raw = (banner: unknown) => ({ pinned_badges: [], streak: 2, flange_class: 600, banner });
+
+describe("plaza banner", () => {
+  const GRADIENT = "linear-gradient(135deg, #7343a3, #1d1a1a)";
+
+  it("parses a valid banner", () => {
+    expect(parsePlazaCard(raw({ background: GRADIENT, space_cover: true }))?.banner).toEqual({
+      background: GRADIENT,
+      space_cover: true,
+    });
+    expect(parsePlazaCard(raw({ background: "oklch(60% 0.2 280)", space_cover: false }))?.banner?.space_cover).toBe(
+      false
+    );
+  });
+
+  it("treats a missing or malformed banner as null without dropping the card", () => {
+    for (const banner of [
+      undefined,
+      null,
+      "x",
+      5,
+      {},
+      { background: GRADIENT },
+      { background: 3, space_cover: true },
+    ]) {
+      const parsed = parsePlazaCard(raw(banner));
+      expect(parsed).not.toBeNull();
+      expect(parsed?.banner).toBeNull();
+      expect(parsed?.streak).toBe(2);
+    }
+  });
+
+  it("rejects backgrounds outside the allowlist", () => {
+    for (const bad of [
+      "url(https://x.test/a.png)",
+      "URL(x)",
+      "red; color: blue",
+      "var(--bg)",
+      "expression(alert(1))",
+      "red}body{x:y",
+      "red /* c */",
+      "red\\",
+      'linear-gradient(red, blue) "',
+      "a".repeat(301),
+      "",
+    ]) {
+      expect(parsePlazaBackground(bad)).toBeNull();
+      expect(parsePlazaCard(raw({ background: bad, space_cover: true }))?.banner).toBeNull();
+    }
+  });
+
+  it("plazaBannerStyle picks the cover or the Plaza background", () => {
+    const banner = { background: GRADIENT, space_cover: true };
+    expect(plazaBannerStyle(banner, true)).toBeNull();
+    expect(plazaBannerStyle(banner, false)).toEqual({ background: GRADIENT });
+    expect(plazaBannerStyle({ ...banner, space_cover: false }, true)).toEqual({ background: GRADIENT });
+    expect(plazaBannerStyle(null, true)).toBeNull();
+    expect(plazaBannerStyle(undefined, false)).toBeNull();
   });
 });

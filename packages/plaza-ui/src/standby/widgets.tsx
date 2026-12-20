@@ -62,9 +62,10 @@ function weatherLook(code: number, isDay = true): { icon: string; label: string 
   return { icon: "⛈️", label: "Thunderstorm" };
 }
 
+/** The digits scale with the tile (`--tw`, `--th` in standby.css), so it reads at every size from 1x1 to 4x4. */
 function Clock({ options, now, w }: RendererProps<"clock">) {
   return (
-    <div className="sb-tile sb-clock" data-w={w}>
+    <div className="sb-tile sb-clock" data-w={w} data-seconds={options.seconds || undefined}>
       <div className="t">{clockText(now, options.seconds)}</div>
       {options.date && (
         <div className="d">{now.toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long" })}</div>
@@ -149,7 +150,7 @@ function TaskList({ data }: { data: TasksData }) {
   );
 }
 
-/** At 1x1 today's date and what is due this month; larger, the month. */
+/** At 1x1 today's date and what is due this month; one row tall, this week; larger, the month. */
 function Calendar({ data, now, w, h }: { data: CalendarData; now: Date; w: number; h: number }) {
   if (w === 1 && h === 1) {
     const month = localDate(now).slice(0, 7);
@@ -169,7 +170,51 @@ function Calendar({ data, now, w, h }: { data: CalendarData; now: Date; w: numbe
       </div>
     );
   }
+  if (h === 1) return <Week data={data} now={now} />;
   return <Month data={data} now={now} />;
+}
+
+/** The days of this week, Monday first: a month doesn't fit one row, a week does. */
+function Week({ data, now }: { data: CalendarData; now: Date }) {
+  const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
+  const days = Array.from(
+    { length: 7 },
+    (_, i) => new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i),
+  );
+  const due = new Set(data.due.map((d) => d.date));
+  const holidays = new Set(data.holidays.map((d) => d.date));
+  const today = localDate(now);
+  return (
+    <div className="sb-tile sb-cal" data-week>
+      <span className="sb-lbl">{now.toLocaleDateString("en-GB", { month: "long", year: "numeric" })}</span>
+      <table>
+        <thead>
+          <tr>
+            {["M", "T", "W", "T", "F", "S", "S"].map((d, i) => (
+              <th key={i}>{d}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            {days.map((day, j) => {
+              const date = localDate(day);
+              const classes = [
+                date === today && "today",
+                due.has(date) && "due",
+                (holidays.has(date) || j === 6) && "hol",
+              ].filter(Boolean);
+              return (
+                <td key={date} className={classes.join(" ")}>
+                  <span>{day.getDate()}</span>
+                </td>
+              );
+            })}
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  );
 }
 
 function Month({ data, now }: { data: CalendarData; now: Date }) {
@@ -271,6 +316,7 @@ function Timer({ options, now }: RendererProps<"timer">) {
         <span style={{ width: `${100 - (left / total) * 100}%` }} />
       </div>
       <div className="row">
+        {/* oxlint-disable-next-line react/forbid-elements -- Display tile: bespoke full-screen markup */}
         <button
           type="button"
           className="sb-btn"
@@ -279,6 +325,7 @@ function Timer({ options, now }: RendererProps<"timer">) {
           {running ? "Pause" : left === total || left === 0 ? "Start" : "Resume"}
         </button>
         {left !== total && (
+          // oxlint-disable-next-line react/forbid-elements -- Display tile: bespoke full-screen markup
           <button type="button" className="sb-btn" onClick={() => setState({ left: total })}>
             Reset
           </button>

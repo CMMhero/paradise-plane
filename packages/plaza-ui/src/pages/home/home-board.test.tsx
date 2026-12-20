@@ -40,6 +40,7 @@ beforeAll(() => {
     document: window.document,
     HTMLElement: window.HTMLElement,
     HTMLFormElement: window.HTMLFormElement,
+    DocumentFragment: window.DocumentFragment,
     Element: window.Element,
     NodeFilter: window.NodeFilter,
     Node: window.Node,
@@ -88,31 +89,6 @@ const settle = async () => {
   const { act } = await import("react");
   await act(async () => new Promise((resolve) => setTimeout(resolve, 80)));
 };
-
-async function render(path: string) {
-  const React = await import("react");
-  const { act } = React;
-  const { createRoot } = await import("react-dom/client");
-  const { MemoryRouter, Route, Routes } = await import("react-router");
-  const { PlazaApp } = await import("../../index");
-  const container = window.document.createElement("div");
-  window.document.body.append(container);
-  const root = createRoot(container as unknown as Element);
-  await act(async () => {
-    root.render(
-      <MemoryRouter initialEntries={[path]}>
-        <Routes>
-          <Route
-            path="/:workspaceSlug/plaza/*"
-            element={<PlazaApp basePath="/acme/plaza" workspaceSlug="acme" getToken={async () => "t"} />}
-          />
-        </Routes>
-      </MemoryRouter>,
-    );
-  });
-  await settle();
-  return { container: container as unknown as Element, unmount: () => act(async () => root.unmount()) };
-}
 
 const button = (root: ParentNode, text: string) =>
   [...root.querySelectorAll("button")].find((b) => b.textContent?.trim() === text) as HTMLButtonElement | undefined;
@@ -298,9 +274,16 @@ describe("Home board", () => {
       ),
     ).toEqual(["Stiker"]);
     await click(sheetRow("Stiker")?.querySelector('[role="switch"]') ?? undefined);
-    await click(
-      [...(sheetRow("Stiker")?.querySelectorAll('[role="group"] button') ?? [])].find((b) => b.textContent === "2×2"),
-    );
+    // Added at its default 4x2; the width stepper takes it to 2 columns, one cell a click.
+    const narrower = () => sheetRow("Stiker")?.querySelector('button[aria-label="Narrower Stiker"]') ?? undefined;
+    const width = () => sheetRow("Stiker")?.querySelector('[role="spinbutton"][aria-label^="Stiker width"]');
+    expect(width()?.getAttribute("aria-valuenow")).toBe("4");
+    expect(width()?.getAttribute("aria-valuemin")).toBe("2");
+    await click(narrower());
+    expect(width()?.getAttribute("aria-valuenow")).toBe("3");
+    await click(narrower());
+    // Its minimum is 2 columns: the button goes off there.
+    expect((narrower() as HTMLButtonElement | undefined)?.disabled).toBe(true);
     await click(button(container, "Done"));
     expect(puts.at(-1)?.tiles.map((t) => [t.widget, t.x, t.y, t.w, t.h])).toEqual([
       ["kanban", 0, 0, 4, 2],
@@ -332,6 +315,56 @@ describe("Home board", () => {
     await unmount();
   });
 
+  test("Shift and arrows resize a widget to any size in its range, one cell at a time", async () => {
+    stored = {
+      tiles: [
+        { id: "a", widget: "clock", x: 0, y: 0, w: 2, h: 1, options: {} },
+        { id: "b", widget: "kanban", x: 0, y: 1, w: 4, h: 2, options: {} },
+      ],
+    };
+    const { act } = await import("react");
+    const { container, unmount } = await renderBoard();
+    await click(button(container, "Customize"));
+    const key = (target: HTMLElement, init: { key: string; shiftKey?: boolean }) =>
+      act(async () => {
+        target.dispatchEvent(new window.KeyboardEvent("keydown", { ...init, bubbles: true }) as unknown as Event);
+      });
+    await key(cell(container, "a")!, { key: "ArrowRight", shiftKey: true });
+    expect(cell(container, "a")?.style.gridColumn).toBe("1 / span 3");
+    expect(cell(container, "a")?.dataset.size).toBe("wide");
+    expect(cell(container, "a")?.style.getPropertyValue("--tw")).toBe("3");
+    await key(cell(container, "a")!, { key: "ArrowDown", shiftKey: true });
+    expect(cell(container, "a")?.style.gridRow).toBe("1 / span 2");
+    expect(cell(container, "a")?.dataset.size).toBe("large");
+    // The kanban below was pushed down, not overlapped.
+    expect(cell(container, "b")?.style.gridRow).toBe("3 / span 2");
+    expect(cell(container, "a")?.querySelector(".sb-edge-x")).toBeTruthy();
+    expect(cell(container, "a")?.querySelector(".sb-edge-y")).toBeTruthy();
+    await click(button(container, "Done"));
+    expect(puts.at(-1)?.tiles.map((t) => [t.id, t.x, t.y, t.w, t.h])).toEqual([
+      ["a", 0, 0, 3, 2],
+      ["b", 0, 2, 4, 2],
+    ]);
+    await unmount();
+  });
+
+  test("Tidy closes the gaps in a board and says when there are none", async () => {
+    stored = {
+      tiles: [
+        { id: "a", widget: "clock", x: 0, y: 0, w: 2, h: 1, options: {} },
+        { id: "w", widget: "weather", x: 3, y: 0, w: 1, h: 1, options: {} },
+      ],
+    };
+    const { container, unmount } = await renderBoard();
+    await click(button(container, "Customize"));
+    expect(cell(container, "w")?.style.gridColumn).toBe("4 / span 1");
+    await click(button(container, "Tidy"));
+    expect(cell(container, "w")?.style.gridColumn).toBe("3 / span 1");
+    await click(button(container, "Tidy"));
+    expect(container.querySelector('[role="status"]')?.textContent).toMatch(/Already tidy/);
+    await unmount();
+  });
+
   test("the host's own Customize button drives it, and Done hands control back", async () => {
     const changes: boolean[] = [];
     const props: BoardProps = { customizing: false, onCustomizingChange: (value) => changes.push(value) };
@@ -352,28 +385,6 @@ describe("Home board", () => {
     await settle();
     expect(container.textContent).toContain("Space widgets");
     await unmount();
-  });
-});
-
-describe("Pin to Home", () => {
-  test("a page pins its widget, and pinning again takes it off", async () => {
-    const { container, unmount } = await render("/acme/plaza/focus");
-    await click(button(container, "Pin to Home"));
-    expect(puts.at(-1)?.tiles.map((t) => t.widget)).toEqual(["kanban", "focus"]);
-    expect(button(container, "Pinned to Home")?.getAttribute("aria-pressed")).toBe("true");
-    await click(button(container, "Pinned to Home"));
-    expect(puts.at(-1)?.tiles.map((t) => t.widget)).toEqual(["kanban"]);
-    await unmount();
-  });
-
-  test("a page whose widget is switched off shows no pin", async () => {
-    features = ["arena"];
-    const { container, unmount } = await render("/acme/plaza/arena?tab=badges");
-    expect(button(container, "Pin to Home")).toBeTruthy();
-    await unmount();
-    const radio = await render("/acme/plaza/radio");
-    expect(button(radio.container, "Pin to Home")).toBeUndefined();
-    await radio.unmount();
   });
 });
 
@@ -411,7 +422,7 @@ describe("the Display's widget catalog", () => {
     });
     await settle();
     const groups = [...window.document.querySelectorAll("section[aria-label] h3")].map((h) => h.textContent);
-    const names = [...window.document.querySelectorAll('section[aria-label="Space"] li .text-14')].map((n) =>
+    const names = [...window.document.querySelectorAll('section[aria-label="Space"] li span.text-14')].map((n) =>
       n.textContent?.replace("On your board", ""),
     );
     await act(async () => root.unmount());

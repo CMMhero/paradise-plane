@@ -32,9 +32,19 @@ export const PublicCard = z.object({
   flange_class: FlangeClass,
   /** The person's internal profile page inside Space ("View profile"). Null only for older servers. */
   profile_url: z.url().nullable(),
-  /** The public page (`<origin>/@<handle>`) while published, else null. */
+  /** The public page (`<origin>/<slug>`, or `/@<slug>` before short addresses are on) while published, else null. */
   public_url: z.url().nullable(),
-  /** The person's handle, once chosen. */
+  /**
+   * The profile's address slug while the page is public, else null. Named `handle` because Space's
+   * parser reads that name; it is the Space display name as a slug, not something picked.
+   */
   handle: z.string().nullable(),
+  /**
+   * The profile banner, so Space's own profile cover shows the same thing (Plaza is the source).
+   * `background` is a CSS background made of colours and numbers only. `space_cover`: show Space's
+   * cover photo when the person has one, `background` otherwise; false: always `background`.
+   * Missing from older servers.
+   */
+  banner: z.object({ background: z.string(), space_cover: z.boolean() }).optional(),
 });
 export type PublicCard = z.infer<typeof PublicCard>;

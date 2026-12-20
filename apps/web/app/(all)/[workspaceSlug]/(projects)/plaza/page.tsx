@@ -24,6 +24,7 @@ import { plazaTokens, usePlazaAvailability } from "@/hooks/use-plaza";
 import useSWR from "swr";
 import { useHomeHostWidgets } from "@/components/home/host-widgets";
 import { usePlazaHostChat } from "@/components/plaza/host-chat";
+import { usePlazaLobbyTools } from "@/components/plaza/lobby-tools";
 import { useHome } from "@/hooks/store/use-home";
 
 const PlazaApp = lazy(() => import("@plaza/ui").then((m) => ({ default: m.PlazaApp })));
@@ -62,6 +63,8 @@ function PlazaPage() {
   const host = useHomeHostWidgets(slug);
   // Obrolan Space untuk panel Messages di lobby; tidak ada bila modul Chat mati.
   const hostChat = usePlazaHostChat(slug);
+  // Papan widget dan panel Work di lobby: data Space milik orangnya sendiri.
+  const hostLobbyTools = usePlazaLobbyTools(slug);
 
   let body;
   if (availability === undefined) body = <PlazaLoader />;
@@ -76,6 +79,7 @@ function PlazaPage() {
           features={features}
           hostWidgets={host.widgets}
           hostChat={hostChat}
+          hostLobbyTools={hostLobbyTools}
         />
       </Suspense>
     );

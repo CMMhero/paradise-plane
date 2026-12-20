@@ -47,7 +47,8 @@ const defaultShowPassword = {
   confirmPassword: false,
 };
 
-export const SecurityProfileSettings = observer(function SecurityProfileSettings() {
+/** Form ganti/pasang sandi. Dipakai juga oleh wizard sambutan (hanya bila instance mengizinkan sandi). */
+export const ChangePasswordSection = observer(function ChangePasswordSection() {
   // store
   const { data: currentUser, changePassword } = useUser();
   // states
@@ -137,8 +138,7 @@ export const SecurityProfileSettings = observer(function SecurityProfileSettings
   const renderPasswordMatchError = !isRetryPasswordInputFocused || confirmPassword.length >= password.length;
 
   return (
-    <div className="size-full space-y-12">
-      <CaraMasukSettings />
+    <>
       <div>
         <ProfileSettingsHeading title={t("auth.common.password.change_password.label.default")} />
         <form onSubmit={handleSubmit(handleChangePassword)} className="mt-7 flex flex-col gap-8">
@@ -282,6 +282,15 @@ export const SecurityProfileSettings = observer(function SecurityProfileSettings
         </form>
       </div>
       {konfirmasi.dialog}
+    </>
+  );
+});
+
+export const SecurityProfileSettings = observer(function SecurityProfileSettings() {
+  return (
+    <div className="size-full space-y-12">
+      <CaraMasukSettings />
+      <ChangePasswordSection />
     </div>
   );
 });

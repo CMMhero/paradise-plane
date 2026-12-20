@@ -4,6 +4,8 @@
     "more": "Lainnya"
   },
   "nav_menu": {
+    "standby": "Standby",
+    "standby_hint": "Standby",
     "more_options": "Opsi lainnya",
     "more_options_unread": "Opsi lainnya, ada yang belum dibaca",
     "favorites_title": "Menu favorit",
@@ -367,6 +369,12 @@
     "merged_comments": "{count, plural, one{# komentar baru} other{# komentar baru}}",
     "reverted": "Perubahannya sudah dibatalkan",
     "approval_submitted": "{name} meminta persetujuan Anda",
+    "approval_submitted_self": "Anda meminta persetujuan",
+    "approval_approved_self": "Anda menyetujui pekerjaan ini",
+    "approval_rejected_self": "Anda menolak pekerjaan ini",
+    "mentioned_self": "Anda menyebut seseorang",
+    "commented_self": "Anda berkomentar di tugas ini",
+    "updated_self": "Anda memperbarui tugas ini",
     "approval_approved": "{name} menyetujui pekerjaan Anda",
     "approval_rejected": "{name} menolak pekerjaan Anda",
     "approved_label": "Disetujui",
@@ -439,6 +447,9 @@
     "you": "Kamu",
     "no_matching_people": "Tidak ada orang yang cocok.",
     "no_teammates": "Belum ada anggota lain.",
+    "active_now": "Aktif sekarang",
+    "show_all_active": "Tampilkan semua ({count})",
+    "show_fewer": "Tampilkan lebih sedikit",
     "member": "Anggota",
     "notes_to_self": "Catatan untuk diri sendiri",
     "sent_attachment": "mengirim lampiran",
@@ -1026,20 +1037,6 @@
     "switch_account_description": "Jika Anda mendaftar dengan {email} secara tidak sengaja, Anda dapat berganti ke akun lain dari sini.",
     "switching_account": "Berganti akun…",
     "sign_out_failed": "Tidak dapat keluar. Silakan coba lagi.",
-    "tour_welcome_title": "Selamat datang di Paradise Task Tracker, {name}",
-    "tour_welcome_description": "Kami senang Anda bergabung. Sekarang Anda dapat mengelola departemen dengan mudah. Ikuti tur singkat untuk melihat cara kerjanya.",
-    "tour_start": "Ikuti tur produk",
-    "tour_skip": "Tidak, terima kasih. Saya jelajahi sendiri",
-    "tour_sidebar_title": "Mari mulai!",
-    "tour_sidebar_subtitle": "Kenali Paradise Task Tracker lebih jauh.",
-    "tour_work_items_title": "Rencanakan dengan item kerja",
-    "tour_work_items_description": "Item kerja adalah satuan pekerjaan terkecil di Paradise Task Tracker. Hampir semua konsep lain terhubung ke item kerja dan propertinya.",
-    "tour_modules_title": "Pecah pekerjaan menjadi modul",
-    "tour_modules_description": "Modul memecah tujuan besar menjadi proyek atau fitur agar Anda lebih mudah mengaturnya.",
-    "tour_views_title": "Simpan tampilan Anda",
-    "tour_views_description": "Buat filter khusus untuk melihat hanya item kerja yang penting bagi Anda. Simpan dan bagikan hanya dengan beberapa klik.",
-    "tour_pages_title": "Dokumentasikan dengan halaman",
-    "tour_pages_description": "Gunakan halaman untuk mencatat item kerja dengan cepat saat rapat atau di awal hari.",
     "greeting_morning": "Selamat pagi, {name}",
     "greeting_afternoon": "Selamat siang, {name}",
     "greeting_evening": "Selamat malam, {name}",
@@ -1790,6 +1787,10 @@
       "flange_class": "Kelas {class}",
       "view_profile": "Lihat profil",
       "public_page": "Halaman publik"
+    },
+    "lobby_tools": {
+      "create_failed": "Work item gagal dibuat. Coba lagi.",
+      "untitled": "Tanpa judul"
     }
   },
   "masuk_ui": {
@@ -1932,6 +1933,225 @@
       "qr_decided": "Permintaan ini sudah dijawab.",
       "qr_not_yours": "Kode QR ini milik peramban lain.",
       "deactivated": "Akun ini sudah dinonaktifkan."
+    }
+  },
+  "riwayat_rinci": {
+    "from": "dari",
+    "to": "menjadi",
+    "none": "kosong",
+    "automatic": "(otomatis)",
+    "created": "membuat work item ini.",
+    "created_via": "membuat work item ini lewat {source}.",
+    "created_crossdiv": "mengirim work item ini sebagai permintaan lintas divisi dari {origin}.",
+    "created_from_draft": "membuat work item ini dari draf.",
+    "deleted": "menghapus work item ini.",
+    "name_changed": "mengganti judul work item",
+    "description": {
+      "added": "menambahkan deskripsi",
+      "cleared": "mengosongkan deskripsi",
+      "edited": "menyunting deskripsi",
+      "removed_text": "Dihapus",
+      "added_text": "Ditambahkan"
+    },
+    "state": {
+      "set": "mengatur status menjadi",
+      "changed": "mengubah status"
+    },
+    "priority": {
+      "set": "mengatur prioritas menjadi",
+      "changed": "mengubah prioritas"
+    },
+    "start_date": {
+      "set": "mengatur tanggal mulai menjadi",
+      "changed": "mengubah tanggal mulai",
+      "removed": "menghapus tanggal mulai"
+    },
+    "due_date": {
+      "set": "mengatur tenggat menjadi",
+      "changed": "mengubah tenggat",
+      "removed": "menghapus tenggat"
+    },
+    "estimate": {
+      "set": "mengatur estimasi menjadi",
+      "changed": "mengubah estimasi",
+      "removed": "menghapus estimasi"
+    },
+    "assignee": {
+      "added": "menugaskan",
+      "removed": "melepas penugasan"
+    },
+    "label": {
+      "added": "menambahkan label",
+      "removed": "menghapus label"
+    },
+    "cycle": {
+      "added": "memasukkan work item ini ke siklus",
+      "moved": "memindahkan work item ini ke siklus",
+      "removed": "mengeluarkan work item ini dari siklus"
+    },
+    "module": {
+      "added": "memasukkan work item ini ke modul",
+      "moved": "memindahkan work item ini ke modul",
+      "removed": "mengeluarkan work item ini dari modul"
+    },
+    "parent": {
+      "set": "mengatur induk menjadi",
+      "changed": "mengganti induk",
+      "removed": "melepas induk"
+    },
+    "sub_issue": {
+      "added": "menambahkan sub-work item",
+      "removed": "melepas sub-work item"
+    },
+    "relation": {
+      "relates_to": {
+        "added": "menandai work item ini terkait dengan",
+        "removed": "melepas keterkaitan dengan"
+      },
+      "duplicate": {
+        "added": "menandai work item ini sebagai duplikat dari",
+        "removed": "membatalkan tanda duplikat dari"
+      },
+      "blocked_by": {
+        "added": "menandai work item ini diblokir oleh",
+        "removed": "membatalkan tanda diblokir oleh"
+      },
+      "blocking": {
+        "added": "menandai work item ini memblokir",
+        "removed": "membatalkan tanda memblokir"
+      }
+    },
+    "link": {
+      "added": "menambahkan tautan",
+      "changed": "mengubah tautan",
+      "removed": "menghapus tautan"
+    },
+    "attachment": {
+      "added": "mengunggah",
+      "removed": "menghapus lampiran",
+      "added_unknown": "mengunggah lampiran.",
+      "removed_unknown": "menghapus lampiran.",
+      "deleted_file": "berkas sudah tidak ada"
+    },
+    "archive": {
+      "archived": "mengarsipkan work item ini.",
+      "automatic": "mengarsipkan work item ini secara otomatis.",
+      "restored": "memulihkan work item ini."
+    },
+    "intake": {
+      "accepted": "menerima work item ini dari Intake.",
+      "declined": "menolak work item ini dari Intake.",
+      "snoozed": "menunda work item ini.",
+      "duplicate": "menolak work item ini dari Intake karena duplikat.",
+      "updated": "mengubah status Intake."
+    },
+    "comment_deleted": "menghapus sebuah komentar.",
+    "approval_reason": "Alasan penolakan"
+  },
+  "setup_wizard_ui": {
+    "title": "Siapkan akun Anda",
+    "progress_label": "Kemajuan penyiapan",
+    "step_of": "Langkah {current} dari {total}",
+    "steps": {
+      "profile": "Profil Anda",
+      "appearance": "Tampilan dan bahasa",
+      "preferences": "Preferensi",
+      "security": "Cara masuk dan pemberitahuan",
+      "tour": "Tur singkat",
+      "done": "Selesai"
+    },
+    "continue": "Lanjut",
+    "save_and_continue": "Simpan dan lanjut",
+    "skip_step": "Lewati dulu",
+    "skip_all": "Lewati penyiapan",
+    "finish": "Selesai",
+    "finish_later": "Lanjutkan nanti",
+    "save_progress_failed": "Kemajuan tidak bisa disimpan. Pilihan Anda di langkah ini tetap tersimpan.",
+    "profile": {
+      "intro": "Begini rekan kerja melihat Anda di obrolan, di work item, dan di kartu profil. Semua bisa diubah nanti di Pengaturan.",
+      "photo": "Foto profil",
+      "photo_hint": "Foto wajah yang jelas memudahkan orang mengenali Anda. Foto bisa dipotong sebelum disimpan.",
+      "photo_upload": "Unggah foto",
+      "photo_change": "Ganti foto",
+      "photo_remove": "Hapus",
+      "photo_remove_failed": "Foto tidak bisa dihapus. Coba lagi.",
+      "crop_title": "Potong foto Anda",
+      "crop_hint": "Seret untuk menggeser, pakai tombol panah, atau zoom supaya wajah pas di lingkaran.",
+      "crop_pick_other": "Pilih foto lain",
+      "zoom": "Zoom",
+      "display_name_hint": "Nama pendek yang tampil di obrolan dan mention.",
+      "first_name_required": "Isi nama depan Anda.",
+      "display_name_required": "Isi nama tampilan.",
+      "name_invalid": "Hanya huruf, spasi, tanda hubung, dan apostrof, maksimal 50 karakter.",
+      "display_name_invalid": "Maksimal 50 karakter, tanpa < > { } [ ] * ^ ! # %.",
+      "job_title_too_long": "Jabatan maksimal 120 karakter.",
+      "save_failed": "Profil tidak bisa disimpan. Periksa koneksi lalu coba lagi."
+    },
+    "appearance": {
+      "intro": "Pilih tema dan bahasa. Perubahan langsung berlaku, jadi Anda bisa melihatnya di layar ini.",
+      "preview": "Pratinjau",
+      "preview_task": "Siapkan laporan mingguan",
+      "preview_badge": "Dikerjakan",
+      "preview_body": "Teks, tombol, dan sudut mengikuti pilihan di bawah.",
+      "preview_primary": "Simpan",
+      "preview_secondary": "Batal",
+      "theme_language": "Tema dan bahasa",
+      "look": "Tampilan",
+      "look_desc": "Skema warna, font, ukuran teks, kepadatan, dan animasi."
+    },
+    "preferences": {
+      "intro": "Atur zona waktu dan beberapa bawaan. Setiap pilihan langsung tersimpan.",
+      "time": "Waktu dan kalender",
+      "timezone_detected": "Perangkat Anda memakai zona waktu {timezone}.",
+      "timezone_use": "Pakai zona waktu ini",
+      "timezone_failed": "Zona waktu tidak bisa disimpan. Coba lagi.",
+      "start_of_week": "Hari pertama dalam minggu",
+      "start_of_week_desc": "Kalender dan pemilih tanggal dimulai dari hari ini.",
+      "activity_sound": "Aktivitas dan suara"
+    },
+    "security": {
+      "intro": "Pilih cara masuk dan pemberitahuan yang Anda terima. Semuanya opsional.",
+      "password_optional": "Anda belum punya sandi. Anda tetap bisa masuk dengan kode email atau passkey, atau pasang sandi di bawah.",
+      "password_disabled": "Masuk dengan sandi dimatikan di server ini, jadi tidak ada sandi yang perlu diatur. Masuklah dengan kode email, passkey, atau aplikasi autentikator."
+    },
+    "tour": {
+      "intro": "Sekilas tentang tempat yang paling sering Anda pakai.",
+      "card_of": "{current} dari {total}",
+      "cards_label": "Kartu tur",
+      "skip": "Lewati tur",
+      "chat_title": "Obrolan",
+      "chat_body": "Kirim pesan ke rekan secara pribadi atau dalam grup, bagikan berkas dan kartu work item, dan mulai panggilan suara atau video.",
+      "chat_where": "Ada di sidebar, atau di bilah bawah di telepon.",
+      "wiki_title": "Wiki",
+      "wiki_body": "Dokumen perusahaan, panduan, dan materi belajar, tersusun dalam folder. Cari di sini sebelum bertanya.",
+      "wiki_where": "Buka Wiki dari sidebar.",
+      "departments_title": "Departemen",
+      "departments_body": "Setiap departemen punya work item, anggota, dan pengaturan sendiri. Bergabunglah dengan departemen tempat Anda bekerja.",
+      "departments_where": "Lihat daftarnya di menu Departemen di sidebar.",
+      "work_items_title": "Work item",
+      "work_items_body": "Tugas yang Anda buat, ditugaskan ke Anda, atau Anda ikuti. Pekerjaan Saya mengumpulkan semua yang perlu perhatian Anda dalam satu daftar.",
+      "work_items_where": "Buka Pekerjaan Saya dari sidebar untuk melihat tugas Anda.",
+      "plaza_title": "Plaza",
+      "plaza_body": "Sisi sosial kantor: pengumuman, permainan, jam kantor, dan papan Display.",
+      "plaza_where": "Buka Plaza dari sidebar.",
+      "favorites_title": "Favorit dan menu Lainnya",
+      "favorites_body": "Beri bintang pada departemen, tampilan, dan halaman supaya mudah dijangkau. Semua yang tidak muat di sidebar atau bilah bawah ada di Lainnya.",
+      "favorites_where": "Urutan bilah bawah bisa diatur di Pengaturan > Preferensi."
+    },
+    "done": {
+      "title": "Semua siap, {name}",
+      "body": "Akun Anda sudah siap. Semua pilihan di sini bisa diubah nanti di Pengaturan.",
+      "body_replay": "Itulah turnya. Pengaturan Anda tersimpan di setiap langkah.",
+      "open_chat": "Buka Obrolan",
+      "open_wiki": "Buka Wiki",
+      "open_departments": "Lihat departemen",
+      "again_hint": "Anda bisa membuka ini lagi dari Pengaturan > Preferensi."
+    },
+    "settings": {
+      "title": "Tampilkan onboarding lagi",
+      "description": "Ulangi langkah penyiapan, atau ikuti tur singkat Obrolan, Wiki, Departemen, dan lainnya.",
+      "tour_only": "Tur singkat",
+      "full": "Penyiapan lengkap"
     }
   }
 }

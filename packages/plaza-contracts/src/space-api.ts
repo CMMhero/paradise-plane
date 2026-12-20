@@ -45,6 +45,8 @@ export const SpaceUser = z.object({
   display_name: z.string(),
   full_name: z.string(),
   avatar_url: z.string().nullable(),
+  /** The Space profile cover photo, absolute. Missing from older Space versions. */
+  cover_url: z.string().nullable().optional(),
   is_active: z.boolean(),
   /** Highest God Mode level; null without a placement. */
   level: OrgLevel.nullable(),

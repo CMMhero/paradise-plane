@@ -1,4 +1,10 @@
-import { DEFAULT_PROFILE_BLOCKS, type OwnProfile, type ProfileBlockData, type ProfileView } from "@plaza/contracts";
+import {
+  DEFAULT_PROFILE_BLOCKS,
+  DEFAULT_PROFILE_THEME,
+  type OwnProfile,
+  type ProfileBlockData,
+  type ProfileView,
+} from "@plaza/contracts";
 import { describe, expect, test } from "vite-plus/test";
 import {
   forAudience,
@@ -16,6 +22,7 @@ const data: ProfileBlockData[] = [
   { key: "streak", current: 3, best: 9 },
   { key: "xp", season: "2026-12", season_xp: 40, flange_class: 150 },
   { key: "heatmap", today: "2026-12-17", days: [] },
+  { key: "links" },
   { key: "department", division: { name: "Operasional", emoji: "🏭" }, departments: ["Logistik"] },
   { key: "email", address: "rina@paradise.test" },
 ];
@@ -24,13 +31,16 @@ const view = (overrides: Partial<ProfileView> = {}): ProfileView => ({
   sub: "u-rina",
   avatar_url: "https://space.test/a.png",
   level: "supervisor",
-  handle: "rina",
+  slug: "rina",
   name: "Rina Wulandari",
   headline: "",
   bio: "",
   links: [],
   accent: "merah",
   layout: "card",
+  theme: DEFAULT_PROFILE_THEME,
+  cover_url: null,
+  link_icons: {},
   is_self: true,
   is_public: false,
   public_url: null,
@@ -45,13 +55,13 @@ const view = (overrides: Partial<ProfileView> = {}): ProfileView => ({
 const own = (overrides: Partial<OwnProfile> = {}): OwnProfile => ({
   sub: "u-rina",
   name: "Rina Wulandari",
-  handle: "rina",
+  display_name: "rina",
+  slug: "rina",
   is_public: false,
+  public_chosen: false,
   public_url: null,
   share_url: null,
   hold: null,
-  handle_change_at: null,
-  reserved: [],
   headline: "",
   bio: "",
   links: [],
@@ -59,6 +69,7 @@ const own = (overrides: Partial<OwnProfile> = {}): OwnProfile => ({
   layout: "card",
   blocks: DEFAULT_PROFILE_BLOCKS.map((block) => ({ ...block })),
   indexable: false,
+  theme: DEFAULT_PROFILE_THEME,
   ...overrides,
 });
 
@@ -133,11 +144,29 @@ describe("draft to preview", () => {
     ];
     const preview = previewOf(view(), { ...draft(), blocks }, own());
     expect(preview.blocks.map((block) => [block.key, block.on])[0]).toEqual(["email", true]);
-    expect(preview.blocks).toHaveLength(6);
+    expect(preview.blocks).toHaveLength(7);
+  });
+
+  test("theme and card widths come from the draft", () => {
+    const theme = { banner: { kind: "gradient", preset: "laut" }, hue: null, card: "tinted" } as const;
+    const blocks = DEFAULT_PROFILE_BLOCKS.map((block) => (block.key === "badges" ? { ...block, w: 4 } : block));
+    const preview = previewOf(view(), { ...draft(), theme, blocks }, own());
+    expect(preview.theme).toEqual(theme);
+    expect(preview.blocks.find((block) => block.key === "badges")).toMatchObject({ w: 4 });
   });
 });
 
 describe("privacy in the preview", () => {
+  test("links switched off leave the public preview entirely", () => {
+    const withLinks = view({ links: [{ label: "Company", url: "https://paradiseperkasa.com/" }] });
+    const blocks = DEFAULT_PROFILE_BLOCKS.map((block) => (block.key === "links" ? { ...block, on: false } : block));
+    const shown = forAudience(
+      previewOf(withLinks, { ...settingsOf(own()), links: withLinks.links, blocks }, own()),
+      "public",
+    );
+    expect(shown.links).toEqual([]);
+  });
+
   const preview = (emailOn: boolean) =>
     previewOf(
       view(),
@@ -164,7 +193,7 @@ describe("privacy in the preview", () => {
 
   test("the public preview drops division until opted in, and never shows the photo or level", () => {
     const shown = forAudience(preview(false), "public");
-    expect(shown.blocks.map((block) => block.key)).toEqual(["badges", "streak", "xp"]);
+    expect(shown.blocks.map((block) => block.key)).toEqual(["badges", "streak", "xp", "links"]);
     expect(shown.avatar_url).toBeNull();
     expect(shown.level).toBeNull();
   });

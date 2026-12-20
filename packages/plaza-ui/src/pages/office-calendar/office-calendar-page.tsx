@@ -4,7 +4,10 @@ import { Trash2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Button } from "../../components/ui/button";
 import { Card, Section } from "../../components/ui/card";
+import { Input } from "../../components/ui/input";
+import { Label } from "../../components/ui/label";
 import { PageHeader } from "../../components/ui/page-header";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../components/ui/select";
 import { usePlazaLocation } from "../../plaza-context";
 import { useMe } from "../../hooks/use-me";
 import {
@@ -26,7 +29,7 @@ const KIND_LABEL: Record<HolidayKind, string> = {
 };
 const DATE = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 const formatDate = (date: string) => DATE.format(new Date(`${date}T00:00:00Z`));
-const field = "h-10 rounded-md border bg-surface-1 px-3 text-14 max-sm:text-16 sm:h-9";
+const fieldLabel = "flex-col items-start gap-1 text-12 font-regular leading-normal text-secondary";
 
 function Holidays() {
   const client = useQueryClient();
@@ -53,55 +56,56 @@ function Holidays() {
     <Section
       title="Office holidays"
       action={
-        <select
-          className={field}
-          value={year}
-          onChange={(event) => setYear(Number(event.target.value))}
-          aria-label="Year"
-        >
-          {years.map((option) => (
-            <option key={option} value={option}>
-              {option}
-            </option>
-          ))}
-        </select>
+        <Select value={String(year)} onValueChange={(value) => setYear(Number(value))}>
+          <SelectTrigger aria-label="Year" className="w-auto">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {years.map((option) => (
+              <SelectItem key={option} value={String(option)}>
+                {option}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       }
     >
       <form onSubmit={submit} className="flex flex-wrap items-end gap-2">
-        <label className="flex flex-col gap-1 text-12 text-secondary">
+        <Label htmlFor="holiday-date" className={fieldLabel}>
           Date
-          <input
+          <Input
+            id="holiday-date"
             type="date"
             required
-            className={field}
             value={draft.date}
             onChange={(e) => setDraft({ ...draft, date: e.target.value })}
           />
-        </label>
-        <label className="flex min-w-48 flex-1 flex-col gap-1 text-12 text-secondary">
+        </Label>
+        <Label htmlFor="holiday-name" className={`min-w-48 flex-1 ${fieldLabel}`}>
           Name
-          <input
+          <Input
+            id="holiday-name"
             required
             maxLength={120}
-            className={field}
             value={draft.name}
             onChange={(e) => setDraft({ ...draft, name: e.target.value })}
           />
-        </label>
-        <label className="flex flex-col gap-1 text-12 text-secondary">
+        </Label>
+        <Label htmlFor="holiday-kind" className={fieldLabel}>
           Kind
-          <select
-            className={field}
-            value={draft.kind}
-            onChange={(e) => setDraft({ ...draft, kind: e.target.value as HolidayKind })}
-          >
-            {Object.entries(KIND_LABEL).map(([kind, label]) => (
-              <option key={kind} value={kind}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
+          <Select value={draft.kind} onValueChange={(value) => setDraft({ ...draft, kind: value as HolidayKind })}>
+            <SelectTrigger id="holiday-kind" className="w-auto">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {Object.entries(KIND_LABEL).map(([kind, label]) => (
+                <SelectItem key={kind} value={kind}>
+                  {label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </Label>
         <Button type="submit" disabled={save.isPending}>
           Save day
         </Button>
@@ -153,52 +157,51 @@ function Leave() {
   return (
     <Section title="Approved leave">
       <form onSubmit={submit} className="flex flex-wrap items-end gap-2">
-        <label className="flex min-w-48 flex-1 flex-col gap-1 text-12 text-secondary">
+        <Label htmlFor="leave-person" className={`min-w-48 flex-1 ${fieldLabel}`}>
           Person
-          <select
-            required
-            className={field}
-            value={draft.user_sub}
-            onChange={(e) => setDraft({ ...draft, user_sub: e.target.value })}
-          >
-            <option value="">Choose…</option>
-            {(book.data?.people ?? []).map((person) => (
-              <option key={person.sub} value={person.sub}>
-                {person.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1 text-12 text-secondary">
+          <Select required value={draft.user_sub} onValueChange={(value) => setDraft({ ...draft, user_sub: value })}>
+            <SelectTrigger id="leave-person">
+              <SelectValue placeholder="Choose…" />
+            </SelectTrigger>
+            <SelectContent>
+              {(book.data?.people ?? []).map((person) => (
+                <SelectItem key={person.sub} value={person.sub}>
+                  {person.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </Label>
+        <Label htmlFor="leave-start" className={fieldLabel}>
           From
-          <input
+          <Input
+            id="leave-start"
             type="date"
             required
-            className={field}
             value={draft.start}
             onChange={(e) => setDraft({ ...draft, start: e.target.value })}
           />
-        </label>
-        <label className="flex flex-col gap-1 text-12 text-secondary">
+        </Label>
+        <Label htmlFor="leave-end" className={fieldLabel}>
           To
-          <input
+          <Input
+            id="leave-end"
             type="date"
             required
             min={draft.start || undefined}
-            className={field}
             value={draft.end}
             onChange={(e) => setDraft({ ...draft, end: e.target.value })}
           />
-        </label>
-        <label className="flex min-w-40 flex-1 flex-col gap-1 text-12 text-secondary">
+        </Label>
+        <Label htmlFor="leave-note" className={`min-w-40 flex-1 ${fieldLabel}`}>
           Note
-          <input
+          <Input
+            id="leave-note"
             maxLength={200}
-            className={field}
             value={draft.note}
             onChange={(e) => setDraft({ ...draft, note: e.target.value })}
           />
-        </label>
+        </Label>
         <Button type="submit" disabled={add.isPending}>
           Add leave
         </Button>

@@ -8,8 +8,17 @@ function TooltipProvider({ delayDuration = 0, ...props }: React.ComponentProps<t
   return <TooltipPrimitive.Provider data-slot="tooltip-provider" delayDuration={delayDuration} {...props} />;
 }
 
+/**
+ * Brings its own provider (as current shadcn does), so a tooltip works in any root: Space mounts
+ * Plaza's nav buttons, home board and lobby presence on their own. The app roots still mount one
+ * `TooltipProvider` so moving between triggers skips the delay.
+ */
 function Tooltip({ ...props }: React.ComponentProps<typeof TooltipPrimitive.Root>) {
-  return <TooltipPrimitive.Root data-slot="tooltip" {...props} />;
+  return (
+    <TooltipProvider>
+      <TooltipPrimitive.Root data-slot="tooltip" {...props} />
+    </TooltipProvider>
+  );
 }
 
 function TooltipTrigger({ ...props }: React.ComponentProps<typeof TooltipPrimitive.Trigger>) {
@@ -40,4 +49,34 @@ function TooltipContent({
   );
 }
 
-export { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger };
+/**
+ * The hover hint that replaces a `title` attribute: wraps one child (a DOM element or a component
+ * that forwards its ref and props) in a tooltip. An empty `label` renders the child alone, so a
+ * conditional `title={cond ? "…" : undefined}` maps straight across.
+ *
+ * Unlike `title`, a tooltip is not an accessible name: an icon-only control still needs its own
+ * `aria-label`. A disabled button gets no pointer events, so put the hint on a wrapper instead.
+ */
+function Hint({
+  label,
+  side,
+  align,
+  children,
+}: {
+  label: React.ReactNode;
+  side?: React.ComponentProps<typeof TooltipPrimitive.Content>["side"];
+  align?: React.ComponentProps<typeof TooltipPrimitive.Content>["align"];
+  children: React.ReactElement;
+}) {
+  if (label === undefined || label === null || label === false || label === "") return children;
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{children}</TooltipTrigger>
+      <TooltipContent side={side} align={align}>
+        {label}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
+export { Hint, Tooltip, TooltipContent, TooltipProvider, TooltipTrigger };

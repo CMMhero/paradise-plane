@@ -14,6 +14,8 @@ import {
 } from "@plaza/contracts";
 import { ArrowDown, ArrowUp, Lock } from "lucide-react";
 import { cn } from "../../lib/utils";
+import { Label } from "../ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
 import "./minigames.css";
 
 export const FIELD_NAME: Record<SpecField, string> = {
@@ -194,29 +196,29 @@ export function GuessBuilder({ draft, disabled, onChange }: BuilderProps) {
         const options = ready ? optionsFor(field, before(index)) : [];
         const id = `spec-${field}`;
         return (
-          <label
-            key={field}
-            htmlFor={id}
-            className={cn("flex flex-col gap-1", field === "item" && "min-[420px]:col-span-2")}
-          >
-            <span className="text-12 font-medium text-secondary">{FIELD_NAME[field]}</span>
-            <select
-              id={id}
+          <div key={field} className={cn("flex flex-col gap-1", field === "item" && "min-[420px]:col-span-2")}>
+            <Label htmlFor={id} className="text-12 text-secondary">
+              {FIELD_NAME[field]}
+            </Label>
+            <Select
               value={draft[field] ?? ""}
               disabled={disabled || !ready}
-              onChange={(event) => choose(index, event.target.value)}
-              className="h-11 w-full rounded-lg border border-subtle bg-surface-1 px-3 text-14 outline-none disabled:opacity-50 max-sm:text-16 focus-visible:ring-3 focus-visible:ring-accent-strong/50"
+              onValueChange={(value) => choose(index, value)}
             >
-              <option value="">
-                {ready ? `Choose ${FIELD_NAME[field].toLowerCase()}` : "Pick the field above first"}
-              </option>
-              {options.map((value) => (
-                <option key={value} value={value}>
-                  {valueLabel(field, value)}
-                </option>
-              ))}
-            </select>
-          </label>
+              <SelectTrigger id={id} className="h-11 border-subtle sm:h-11">
+                <SelectValue
+                  placeholder={ready ? `Choose ${FIELD_NAME[field].toLowerCase()}` : "Pick the field above first"}
+                />
+              </SelectTrigger>
+              <SelectContent>
+                {options.map((value) => (
+                  <SelectItem key={value} value={value}>
+                    {valueLabel(field, value)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
         );
       })}
     </div>

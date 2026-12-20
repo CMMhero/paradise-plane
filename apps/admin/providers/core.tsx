@@ -24,7 +24,13 @@ const DEFAULT_SWR_CONFIG = {
 
 export function CoreProviders({ children }: { children: React.ReactNode }) {
   return (
-    <ThemeProvider themes={["light", "dark"]} defaultTheme="system" enableSystem>
+    // Paradise: the same theme list as Space (apps/web/app/root.tsx), so a contrast or
+    // custom theme chosen in Space is not dropped here (hooks/use-profile-theme.tsx).
+    <ThemeProvider
+      themes={["light", "dark", "light-contrast", "dark-contrast", "custom"]}
+      defaultTheme="system"
+      enableSystem
+    >
       <AppProgressBar />
       <ToastWithTheme />
       <SWRConfig value={DEFAULT_SWR_CONFIG}>

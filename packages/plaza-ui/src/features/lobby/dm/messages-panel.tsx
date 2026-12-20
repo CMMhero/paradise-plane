@@ -1,6 +1,7 @@
 import { roomById, type LobbyOnline } from "@plaza/contracts";
 import { ArrowLeft } from "lucide-react";
 import { Button } from "../../../components/ui/button";
+import { Badge } from "../../../components/ui/badge";
 import type { HostChat } from "../../../host-chat";
 import { cn } from "../../../lib/utils";
 import { inboxOf, nameOf, type InboxRow } from "./inbox";
@@ -21,11 +22,11 @@ function Row({ row, onOpen }: { row: InboxRow; onOpen: (sub: string) => void }) 
   const where = row.online ? roomById(row.online.room) : null;
   return (
     <li>
-      <button
-        type="button"
+      <Button
+        variant="ghost"
         onClick={() => onOpen(row.sub)}
         aria-label={row.unread > 0 ? `${row.name}, ${row.unread} unread` : row.name}
-        className="flex min-h-12 w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left outline-none hover:bg-layer-1 focus-visible:ring-3 focus-visible:ring-accent-strong/50"
+        className="h-auto min-h-12 w-full justify-start gap-3 rounded-lg px-2 py-1.5 text-left font-regular whitespace-normal hover:bg-layer-1 max-sm:h-auto"
       >
         <PersonFace name={row.name} avatarUrl={row.avatarUrl} online={row.online} />
         <span className="min-w-0 flex-1">
@@ -37,14 +38,11 @@ function Row({ row, onOpen }: { row: InboxRow; onOpen: (sub: string) => void }) 
           </span>
         </span>
         {row.unread > 0 && (
-          <span
-            aria-hidden
-            className="grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-accent-primary px-1.5 text-12 font-semibold text-on-color tabular-nums"
-          >
+          <Badge aria-hidden className="h-5 min-w-5 px-1.5 py-0 font-semibold tabular-nums">
             {row.unread > 99 ? "99+" : row.unread}
-          </span>
+          </Badge>
         )}
-      </button>
+      </Button>
     </li>
   );
 }

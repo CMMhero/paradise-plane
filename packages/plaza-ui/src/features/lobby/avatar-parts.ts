@@ -18,7 +18,11 @@ import type {
   LobbyHairColor,
   LobbyShape,
   LobbySkin,
+  LockedPart,
+  SeasonId,
+  UnlockField,
 } from "@plaza/contracts";
+import { SEASONS } from "@plaza/contracts";
 
 /** The words for every choice in the look editor. Kept apart from the component so tests and labels can share them. */
 export const COLOR_NAMES: Record<LobbyColor, string> = {
@@ -134,6 +138,9 @@ export const PARTS = {
     vest: "Vest",
     labcoat: "Lab coat",
     tank: "Tank top",
+    cheongsam: "Cheongsam",
+    koko: "Baju koko",
+    kebaya: "Kebaya",
   },
   pants: {
     none: "Original",
@@ -166,6 +173,17 @@ export const PARTS = {
     headband: "Headband",
     tophat: "Top hat",
     wizard: "Wizard hat",
+    santa: "Santa hat",
+    reindeer: "Reindeer antlers",
+    "glitter-tiara": "Glitter tiara",
+    "heart-band": "Heart boppers",
+    "imlek-cap": "Imlek cap",
+    peci: "Peci",
+    "bunny-ears": "Bunny ears",
+    lotus: "Lotus pin",
+    "merdeka-band": "Merah putih band",
+    witch: "Witch hat",
+    pumpkin: "Pumpkin hat",
   },
   glasses: {
     none: "None",
@@ -226,3 +244,69 @@ export const PARTS = {
   pet: Record<(typeof LOBBY_PETS)[number], string>;
   aura: Record<(typeof LOBBY_AURAS)[number], string>;
 };
+
+/** What each look field is called in a sentence ("New look unlocked: Crown hat"). */
+export const FIELD_NOUN: Record<UnlockField, string> = {
+  color: "body colour",
+  shape: "head",
+  face: "face",
+  outfit: "outfit",
+  outfit_color: "outfit colour",
+  hat: "hat",
+  glasses: "glasses",
+  extra: "extra",
+  pet: "pet",
+  aura: "aura",
+  skin: "skin tone",
+  hair: "hair",
+  hair_color: "hair colour",
+  eyes: "eyes",
+  brows: "eyebrows",
+  nose: "nose",
+  mouth: "mouth",
+  cheeks: "cheeks",
+  beard: "facial hair",
+  pants: "pants",
+  pants_color: "pants colour",
+  shoes: "shoes",
+  shoes_color: "shoe colour",
+};
+
+const COLOR_FIELDS: Partial<Record<UnlockField, Record<string, string>>> = {
+  color: COLOR_NAMES,
+  outfit_color: COLOR_NAMES,
+  pants_color: COLOR_NAMES,
+  shoes_color: COLOR_NAMES,
+  skin: SKIN_NAMES,
+  hair_color: HAIR_COLOR_NAMES,
+};
+
+/** A value's words with its part: "Crown hat", "Wizard hat" (not "Wizard hat hat"), "Blue hair colour". */
+export function partLabel(field: UnlockField, value: string): string {
+  const names = (field in PARTS ? PARTS[field as keyof typeof PARTS] : COLOR_FIELDS[field]) as
+    | Record<string, string>
+    | undefined;
+  const label = names?.[value] ?? value;
+  const noun = FIELD_NOUN[field];
+  return label.toLowerCase().includes(noun) ? label : `${label} ${noun}`;
+}
+
+/** The short badge on a locked tile: "Lv 30", "Season", "Badge". */
+export function lockShort(part: LockedPart): string {
+  if (part.level !== null) return `Lv ${part.level}`;
+  return part.seasons.length > 0 ? "Season" : "Badge";
+}
+
+/** The full reason, for the tooltip and screen readers: "Unlocks at level 30, or with the Juara Harian badge". */
+export function lockReason(part: LockedPart): string {
+  const ways = [
+    ...(part.level !== null ? [`at level ${part.level}`] : []),
+    ...(part.seasons.length > 0
+      ? [`during ${part.seasons.map((id) => SEASONS[id as SeasonId]?.name ?? id).join(" or ")}`]
+      : []),
+    ...(part.badge ? [`with the ${part.badge.name} badge`] : []),
+  ];
+  if (part.level === null && part.badge === null && part.seasons.length > 0) return `Season only: ${ways[0]}`;
+  if (part.level === null && part.badge !== null && part.seasons.length === 0) return `Badge: ${part.badge.name}`;
+  return `Unlocks ${ways.join(", or ")}`;
+}

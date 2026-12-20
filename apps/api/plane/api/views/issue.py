@@ -2149,7 +2149,8 @@ class IssueAttachmentDetailAPIEndpoint(BaseAPIView):
             actor_id=str(self.request.user.id),
             issue_id=str(issue_id),
             project_id=str(project_id),
-            current_instance=None,
+            # Paradise: riwayat menyebut berkas mana yang dihapus.
+            current_instance=json.dumps(IssueAttachmentSerializer(issue_attachment).data, cls=DjangoJSONEncoder),
             epoch=int(timezone.now().timestamp()),
             notification=True,
             origin=base_host(request=request, is_app=True),

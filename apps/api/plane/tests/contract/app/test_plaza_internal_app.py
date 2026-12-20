@@ -26,6 +26,7 @@ from plane.db.models import (
     Divisi,
     Estimate,
     EstimatePoint,
+    FileAsset,
     Issue,
     IssueAssignee,
     IssueWorkLog,
@@ -311,6 +312,27 @@ class TestGodMode:
 
 @pytest.mark.django_db
 class TestUsers:
+    def test_cover_url_absolut(self, plaza, org, settings):
+        settings.WEB_URL = "https://space.test"
+        org.staf.cover_image = "https://images.unsplash.com/foto.jpg"
+        org.staf.save(update_fields=["cover_image"])
+        r = _kirim("GET", f"{BASE}/users/")
+        per_sub = {u["sub"]: u for u in r.json()}
+        assert per_sub[str(org.staf.id)]["cover_url"] == "https://images.unsplash.com/foto.jpg"
+
+        asset = FileAsset.objects.create(
+            attributes={"name": "c.png", "type": "image/png", "size": 10},
+            asset="cover/c.png",
+            size=10,
+            entity_type=FileAsset.EntityTypeContext.USER_COVER,
+            created_by=org.staf,
+        )
+        org.staf.cover_image_asset = asset
+        org.staf.save(update_fields=["cover_image_asset"])
+        r = _kirim("GET", f"{BASE}/users/")
+        per_sub = {u["sub"]: u for u in r.json()}
+        assert per_sub[str(org.staf.id)]["cover_url"] == f"https://space.test/api/assets/v2/static/{asset.id}/"
+
     def test_bentuk_dan_organisasi(self, plaza, org):
         r = _kirim("GET", f"{BASE}/users/")
         assert r.status_code == 200
@@ -322,6 +344,7 @@ class TestUsers:
             "display_name": org.staf.display_name,
             "full_name": "Staf Uji",
             "avatar_url": None,
+            "cover_url": None,
             "is_active": True,
             "level": "staff",
             "division": {"id": str(org.ops.id), "kode": "OPS", "nama": "Operations", "emoji": "🛠️"},

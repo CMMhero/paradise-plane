@@ -4,6 +4,9 @@ import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { Button } from "../components/ui/button";
 import { Card } from "../components/ui/card";
+import { Input } from "../components/ui/input";
+import { Label } from "../components/ui/label";
+import { RadioGroup, RadioGroupItem } from "../components/ui/radio-group";
 import { PageHeader } from "../components/ui/page-header";
 import { useMe } from "../hooks/use-me";
 import { approvePairing, fetchPairingRequest } from "./api";
@@ -27,17 +30,17 @@ function CodeForm() {
         setParams({ code: code.replace(/[^a-z0-9]/gi, "").toUpperCase() });
       }}
     >
-      <label className="flex flex-col gap-1 text-13 font-medium">
+      <Label className="flex-col items-stretch gap-1 leading-normal">
         Code on the tablet
-        <input
-          className="h-11 rounded-md border bg-surface-1 px-3 font-mono text-18 tracking-wide uppercase max-sm:text-16"
+        <Input
+          className="h-11 rounded-md font-mono text-18 tracking-wide uppercase max-sm:text-16"
           value={code}
           onChange={(e) => setCode(e.target.value)}
           placeholder="ABCD-EFGH"
           autoCapitalize="characters"
           autoComplete="off"
         />
-      </label>
+      </Label>
       <Button type="submit" disabled={code.replace(/[^a-z0-9]/gi, "").length !== 8}>
         Continue
       </Button>
@@ -95,32 +98,44 @@ export function PairPage() {
         </Card>
       ) : request.data?.ok ? (
         <Card className="flex flex-col gap-4">
-          <fieldset className="flex flex-col gap-2">
-            <legend className="mb-2 text-13 font-medium">Board</legend>
-            <label className="flex min-h-10 items-center gap-2 text-14">
-              <input type="radio" checked={kind === "pribadi"} onChange={() => setKind("pribadi")} />
-              My board
-            </label>
-            <label className={`flex min-h-10 items-center gap-2 text-14 ${isAdmin ? "" : "opacity-50"}`}>
-              <input type="radio" disabled={!isAdmin} checked={kind === "ruang"} onChange={() => setKind("ruang")} />
-              A new room board{isAdmin ? "" : " (admins only)"}
-            </label>
-          </fieldset>
+          <div className="flex flex-col gap-2">
+            <p id="pair-board-label" className="mb-2 text-13 font-medium">
+              Board
+            </p>
+            <RadioGroup
+              aria-labelledby="pair-board-label"
+              className="gap-2"
+              value={kind}
+              onValueChange={(next) => setKind(next as DeviceKind)}
+            >
+              <Label htmlFor="pair-kind-pribadi" className="min-h-10 text-14 leading-normal font-regular">
+                <RadioGroupItem id="pair-kind-pribadi" value="pribadi" />
+                My board
+              </Label>
+              <Label
+                htmlFor="pair-kind-ruang"
+                className={`min-h-10 text-14 leading-normal font-regular ${isAdmin ? "" : "opacity-50"}`}
+              >
+                <RadioGroupItem id="pair-kind-ruang" value="ruang" disabled={!isAdmin} />A new room board
+                {isAdmin ? "" : " (admins only)"}
+              </Label>
+            </RadioGroup>
+          </div>
           <p className="rounded-lg bg-layer-2 p-3 text-13" aria-live="polite">
             {kind === "pribadi"
               ? "Shows your tasks and calendar. Anyone near the screen can read them."
               : "Shared board with room-safe widgets only. Admins edit it."}
           </p>
-          <label className="flex flex-col gap-1 text-13 font-medium">
+          <Label className="flex-col items-stretch gap-1 leading-normal">
             Name
-            <input
-              className="h-10 rounded-md border bg-surface-1 px-3 max-sm:text-16"
+            <Input
+              className="h-10 rounded-md"
               value={name}
               maxLength={60}
               onChange={(e) => setName(e.target.value)}
               placeholder={kind === "pribadi" ? "Desk tablet" : "Gudang Kosambi"}
             />
-          </label>
+          </Label>
           <div className="flex flex-col gap-2">
             <p className="text-13 font-medium">Tap the number on the screen</p>
             <div className="grid grid-cols-3 gap-3">

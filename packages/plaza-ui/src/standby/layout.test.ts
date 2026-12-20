@@ -1,7 +1,7 @@
-import { DEFAULT_HOME, HOME_MAX_TILES, readingOrder, reflow, type LayoutTile } from "@plaza/contracts";
+import { DEFAULT_HOME, HOME_MAX_TILES, overlaps, readingOrder, reflow, type LayoutTile } from "@plaza/contracts";
 import { describe, expect, test } from "vite-plus/test";
 import { isPinned, togglePin } from "./home-api";
-import { addWidget, applyOp, applyPhoneOp, displayBounds, heightsFor, HOME_BOUNDS } from "./layout";
+import { addWidget, applyOp, applyPhoneOp, displayBounds, heightsFor, HOME_BOUNDS, tidyBoard } from "./layout";
 import { widgetForPage } from "./pin-button";
 
 const tile = (id: string, widget: LayoutTile["widget"], x: number, y: number, w: number, h: number): LayoutTile => ({
@@ -29,20 +29,85 @@ describe("editing a Home", () => {
     expect(order(moved)).toEqual(["b", "k", "a"]);
   });
 
-  test("resizing snaps to a size the widget allows", () => {
+  test("resizing takes any size in the widget's range, in whole cells", () => {
     const grown = applyOp(home, { kind: "resize", id: "k", w: 4, h: 4 }, HOME_BOUNDS)!;
     expect(grown.find((t) => t.id === "k")).toMatchObject({ w: 4, h: 4 });
     const odd = applyOp(home, { kind: "resize", id: "a", w: 3, h: 1 }, HOME_BOUNDS)!;
-    expect(odd.find((t) => t.id === "a")).toMatchObject({ w: 4, h: 1 });
+    expect(odd.find((t) => t.id === "a")).toMatchObject({ w: 3, h: 1 });
+    const tall = applyOp(home, { kind: "resize", id: "a", w: 1, h: 3 }, HOME_BOUNDS)!;
+    expect(tall.find((t) => t.id === "a")).toMatchObject({ w: 1, h: 3 });
+    // A drag that ends between cells snaps to the nearest whole one; past the range it stops at the edge.
     expect(
-      applyOp(home, { kind: "step", id: "b", direction: "down" }, HOME_BOUNDS)!.find((t) => t.id === "b"),
-    ).toMatchObject({ w: 2, h: 2 });
+      applyOp(home, { kind: "resize", id: "a", w: 2.4, h: 9 }, HOME_BOUNDS)!.find((t) => t.id === "a"),
+    ).toMatchObject({
+      w: 2,
+      h: 4,
+    });
+    expect(applyOp(home, { kind: "resize", id: "a", w: 2, h: 1 }, HOME_BOUNDS)).toBeNull();
+  });
+
+  test("Shift+arrows step one cell at a time and stop at the range", () => {
+    const step = (tiles: LayoutTile[], id: string, direction: "left" | "right" | "up" | "down") =>
+      applyOp(tiles, { kind: "step", id, direction }, HOME_BOUNDS);
+    expect(step(home, "b", "down")!.find((t) => t.id === "b")).toMatchObject({ w: 2, h: 2 });
+    expect(step(home, "a", "right")!.find((t) => t.id === "a")).toMatchObject({ w: 3, h: 1 });
+    expect(step(home, "a", "up")).toBeNull();
+    const narrow = step(home, "a", "left")!;
+    expect(narrow.find((t) => t.id === "a")).toMatchObject({ w: 1, h: 1 });
+    expect(step(narrow, "a", "left")).toBeNull();
+  });
+
+  test("growing a tile pushes the tiles it lands on down, never overlapping", () => {
+    const grown = applyOp(home, { kind: "resize", id: "a", w: 2, h: 2 }, HOME_BOUNDS)!;
+    expect(grown.find((t) => t.id === "a")).toMatchObject({ x: 0, y: 0, w: 2, h: 2 });
+    expect(grown.find((t) => t.id === "k")).toMatchObject({ y: 2 });
+    for (const x of grown) for (const y of grown) if (x !== y) expect(overlaps(x, y)).toBe(false);
+  });
+
+  test("making a tile on the last column wider slides it back onto the grid", () => {
+    const board = [tile("c", "clock", 3, 0, 1, 1)];
+    expect(applyOp(board, { kind: "resize", id: "c", w: 2, h: 1 }, HOME_BOUNDS)![0]).toMatchObject({ x: 2, w: 2 });
+    const display = displayBounds({ cols: 4, rows: 3 });
+    expect(
+      applyOp([tile("c", "clock", 0, 2, 1, 1)], { kind: "resize", id: "c", w: 1, h: 2 }, display)![0],
+    ).toMatchObject({
+      y: 1,
+      h: 2,
+    });
+  });
+
+  test("a host widget can't shrink below its minimum", () => {
+    const board = [tile("r", "host:recents", 0, 0, 2, 2)];
+    expect(applyOp(board, { kind: "resize", id: "r", w: 1, h: 1 }, HOME_BOUNDS)).toBeNull();
+    expect(applyOp(board, { kind: "resize", id: "r", w: 3, h: 1 }, HOME_BOUNDS)![0]).toMatchObject({ w: 3, h: 2 });
   });
 
   test("removing a tile closes the gap", () => {
     const left = applyOp(home, { kind: "remove", id: "a" }, HOME_BOUNDS)!;
     expect(left.find((t) => t.id === "k")).toMatchObject({ x: 0, y: 1 });
     expect(applyOp(left, { kind: "remove", id: "b" }, HOME_BOUNDS)!.find((t) => t.id === "k")).toMatchObject({ y: 0 });
+  });
+
+  test("removing a tile fills the hole with a later tile that fits, not just by floating up", () => {
+    const board = [
+      tile("a", "clock", 0, 0, 1, 1),
+      tile("b", "kanban", 1, 0, 3, 2),
+      tile("c", "timer", 0, 1, 1, 1),
+      tile("d", "weather", 0, 2, 1, 1),
+    ];
+    const left = applyOp(board, { kind: "remove", id: "c" }, HOME_BOUNDS)!;
+    expect(left.find((t) => t.id === "d")).toMatchObject({ x: 0, y: 1 });
+  });
+
+  test("Tidy packs a display's holes and says when there is nothing to do", () => {
+    const display = displayBounds({ cols: 4, rows: 3 });
+    const holes = [tile("c", "clock", 2, 0, 2, 1), tile("w", "weather", 0, 2, 1, 1)];
+    const tidied = tidyBoard(holes, display)!;
+    expect(tidied.map(({ id, x, y }) => [id, x, y])).toEqual([
+      ["c", 0, 0],
+      ["w", 2, 0],
+    ]);
+    expect(tidyBoard(tidied, display)).toBeNull();
   });
 
   test("adding a widget puts it in the first free spot at its default size", () => {
@@ -80,11 +145,34 @@ describe("editing a Home on a phone", () => {
     expect(order(reflow(moved!, 2))).toEqual(["b", "k", "a"]);
   });
 
-  test("height presets change the height and keep the width", () => {
-    expect(heightsFor("streak", 4)).toEqual([1, 2]);
-    const tall = applyPhoneOp(home, { kind: "resize", id: "b", w: 2, h: 2 }, HOME_BOUNDS, 2)!;
-    expect(tall.find((t) => t.id === "b")).toMatchObject({ w: 2, h: 2 });
-    expect(applyPhoneOp(home, { kind: "resize", id: "b", w: 2, h: 3 }, HOME_BOUNDS, 2)).toBeNull();
+  test("the height stepper changes the height and keeps the width", () => {
+    expect(heightsFor("streak", HOME_BOUNDS)).toEqual([1, 2, 3, 4]);
+    expect(heightsFor("host:recents", HOME_BOUNDS)).toEqual([2, 3, 4]);
+    const tall = applyPhoneOp(home, { kind: "resize", id: "b", w: 2, h: 3 }, HOME_BOUNDS, 2)!;
+    expect(tall.find((t) => t.id === "b")).toMatchObject({ w: 2, h: 3 });
+    expect(
+      applyPhoneOp(home, { kind: "step", id: "b", direction: "down" }, HOME_BOUNDS, 2)!.find((t) => t.id === "b"),
+    ).toMatchObject({
+      w: 2,
+      h: 2,
+    });
+    expect(applyPhoneOp(home, { kind: "resize", id: "b", w: 2, h: 5 }, HOME_BOUNDS, 2)).toBeNull();
+  });
+
+  test("the phone view folds four columns into two with no hole a later tile could fill", () => {
+    const board = [
+      tile("big", "kanban", 0, 0, 3, 1),
+      tile("one", "clock", 3, 0, 1, 1),
+      tile("wide", "stats", 0, 1, 2, 1),
+      tile("two", "timer", 2, 1, 1, 1),
+    ];
+    const phone = reflow(board, 2);
+    expect(phone.map(({ id, x, y, w }) => [id, x, y, w])).toEqual([
+      ["big", 0, 0, 2],
+      ["one", 0, 1, 1],
+      ["wide", 0, 2, 2],
+      ["two", 1, 1, 1],
+    ]);
   });
 });
 

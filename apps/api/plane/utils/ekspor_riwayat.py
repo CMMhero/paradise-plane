@@ -28,6 +28,7 @@ _NAMA = {
     "modules": ("Modul", "Module"),
     "cycles": ("Siklus", "Cycle"),
     "parent": ("Induk", "Parent"),
+    "sub_issue": ("Sub-work item", "Sub-work item"),
     "start_date": ("Tanggal mulai", "Start date"),
     "target_date": ("Tenggat", "Due date"),
     "estimate": ("Estimasi", "Estimate"),
@@ -89,7 +90,7 @@ class Perubahan:
 
 def merujuk_tugas(field) -> bool:
     """Nilai field ini adalah kode work item lain."""
-    return field == "parent" or field in _RELASI
+    return field in ("parent", "sub_issue") or field in _RELASI
 
 
 def uraikan(baris: dict, bahasa: str, tugas_terlihat: set, nama_lampiran: dict) -> Perubahan:
@@ -117,11 +118,15 @@ def uraikan(baris: dict, bahasa: str, tugas_terlihat: set, nama_lampiran: dict) 
         keputusan = kata.get(verb, verb)
         dari, menjadi = "", f"{keputusan}: {menjadi}" if menjadi else keputusan
     elif field == "attachment":
-        # `new_value` berisi alamat berkas di penyimpanan: yang dibaca orang namanya.
+        # Baris lama: `new_value` = alamat berkas di penyimpanan, tak terbaca orang.
+        # Baris baru: `new_value` / `old_value` = nama berkasnya.
+        def _nama(nilai):
+            return nilai if nilai and "/" not in nilai else ""
+
         if verb == "deleted":
-            dari, menjadi = "", kata["dihapus"]
+            dari, menjadi = _nama(dari), kata["dihapus"]
         else:
-            dari, menjadi = "", nama_lampiran.get(baris["new_identifier"]) or kata["berkas"]
+            dari, menjadi = "", nama_lampiran.get(baris["new_identifier"]) or _nama(menjadi) or kata["berkas"]
     elif merujuk_tugas(field):
         # Baris relasi menyimpan id work item lawannya di `old_identifier`, juga saat ditambahkan.
         id_baru = baris["new_identifier"] or (baris["old_identifier"] if field in _RELASI else None)

@@ -1,4 +1,4 @@
-import { initialsOf, type LobbyOnline } from "@plaza/contracts";
+import { initialsOf, isAway, type LobbyOnline } from "@plaza/contracts";
 import { Avatar, AvatarFallback, AvatarImage } from "../../../components/ui/avatar";
 import { cn } from "../../../lib/utils";
 import { AvatarSwatch } from "../avatar-swatch";
@@ -33,7 +33,7 @@ export function PersonFace({
           aria-hidden
           className={cn(
             "absolute right-0 bottom-0 size-2.5 rounded-full ring-2 ring-surface-1",
-            online.idle ? "bg-layer-3" : "bg-success-primary",
+            isAway(online) ? "bg-layer-3" : "bg-success-primary",
           )}
         />
       )}

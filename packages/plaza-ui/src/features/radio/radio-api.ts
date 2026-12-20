@@ -1,5 +1,7 @@
 import {
   BanInput,
+  LiveHeartbeatResult,
+  LiveStation,
   QueueResult,
   RadioAuditEntry,
   RadioBan,
@@ -13,6 +15,8 @@ import {
   RoomList,
   SkipResult,
   UpvoteResult,
+  type LiveStationInput,
+  type LiveStationPatch,
   type PresetInput,
   type PresetPatch,
   type RadioSettingsPatch,
@@ -91,3 +95,15 @@ export const fetchAudit = (id: string, before?: number) =>
     z.array(RadioAuditEntry),
     `/radio/audit?station=${encodeURIComponent(id)}${before === undefined ? "" : `&before=${before}`}`,
   );
+
+/** The 24/7 stations' catalog: every one for admins, the switched-on ones for everyone else. */
+export const fetchLiveStations = () => apiJson(z.array(LiveStation), "/radio/live-stations");
+export const createLiveStation = (input: z.input<typeof LiveStationInput>) =>
+  apiJson(LiveStation, "/radio/live-stations", { method: "POST", body: input });
+export const patchLiveStation = (id: number, patch: LiveStationPatch) =>
+  apiJson(LiveStation, `/radio/live-stations/${id}`, { method: "PATCH", body: patch });
+export const deleteLiveStation = (id: number) =>
+  apiJson(z.undefined(), `/radio/live-stations/${id}`, { method: "DELETE" });
+/** "Still listening" to a 24/7 station (`on`), or "stopped" (`!on`). */
+export const sendLiveHeartbeat = (key: string, on: boolean) =>
+  apiJson(LiveHeartbeatResult, `${station(key)}/heartbeat`, { method: on ? "POST" : "DELETE" });

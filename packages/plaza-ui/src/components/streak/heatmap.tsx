@@ -2,6 +2,8 @@ import type { Heatmap as HeatmapData, HeatmapDay } from "@plaza/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { cn } from "../../lib/utils";
 import { fetchHeatmap, HEATMAP_KEY } from "../../lib/streaks-api";
+import { Skeleton } from "../ui/skeleton";
+import { Hint } from "../ui/tooltip";
 
 const ROWS = ["Mon", "", "Wed", "", "Fri", "", "Sun"] as const;
 const MONTH = new Intl.DateTimeFormat("en-GB", { month: "short", timeZone: "UTC" });
@@ -47,18 +49,18 @@ function Grid({ data }: { data: HeatmapData }) {
                 day.date > data.today ? (
                   <span key={day.date} className="size-3" />
                 ) : (
-                  <span
-                    key={day.date}
-                    title={cellLabel(day)}
-                    aria-label={cellLabel(day)}
-                    role="img"
-                    className={cn(
-                      "size-3 rounded-[3px]",
-                      shade(day.count + day.advanced),
-                      row >= 5 && "opacity-50",
-                      day.date === data.today && "ring-1 ring-strong/40",
-                    )}
-                  />
+                  <Hint key={day.date} label={cellLabel(day)}>
+                    <span
+                      aria-label={cellLabel(day)}
+                      role="img"
+                      className={cn(
+                        "size-3 rounded-[3px]",
+                        shade(day.count + day.advanced),
+                        row >= 5 && "opacity-50",
+                        day.date === data.today && "ring-1 ring-strong/40",
+                      )}
+                    />
+                  </Hint>
                 ),
               ),
             ];
@@ -89,7 +91,7 @@ export function Heatmap() {
       <h2 id="heatmap-heading" className="mb-3 text-14 font-semibold">
         Finished work
       </h2>
-      {heatmap.isPending && <div className="h-28 animate-pulse rounded-lg bg-layer-2" aria-label="Loading" />}
+      {heatmap.isPending && <Skeleton className="h-28 rounded-lg" aria-label="Loading" />}
       {heatmap.isError && <p className="text-14 text-danger-primary">Could not load the heatmap.</p>}
       {heatmap.data && <Grid data={heatmap.data} />}
     </section>

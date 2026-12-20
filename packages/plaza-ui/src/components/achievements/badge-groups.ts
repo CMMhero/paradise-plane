@@ -4,9 +4,31 @@ export const GROUP_TITLE: Record<AchievementGroup, string> = {
   work: "Work and streaks",
   games: "Games",
   "sap-lab": "SAP Lab",
+  plaza: "Focus and Plaza",
+  lobby: "Lobby",
+  radio: "Radio",
+  avatar: "Avatar",
+  seasonal: "Seasonal",
 };
 
-const GROUP_ORDER: readonly AchievementGroup[] = ["work", "games", "sap-lab"];
+const GROUP_ORDER: readonly AchievementGroup[] = [
+  "work",
+  "games",
+  "sap-lab",
+  "plaza",
+  "lobby",
+  "radio",
+  "avatar",
+  "seasonal",
+];
+
+/** A secret nobody has shown yet: the server sent "???" and a hint, so the card hides the numbers too. */
+export const isMaskedSecret = (achievement: Pick<Achievement, "hidden" | "tiers">) =>
+  achievement.hidden && achievement.tiers.every((tier) => tier.awarded_at === null);
+
+/** Tailwind columns for a card's tier row: one per tier. */
+export const tierColumns = (count: number) =>
+  count === 1 ? "grid-cols-1" : count === 2 ? "grid-cols-2" : "grid-cols-3";
 
 /** Static achievements by section, in catalog order. Locked ones stay in, so the requirement shows. */
 export function groupAchievements(achievements: readonly Achievement[]) {

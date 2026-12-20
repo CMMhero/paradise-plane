@@ -148,6 +148,27 @@ describe("realtime client", () => {
     expect(statuses).toEqual(["connecting", "open", "reconnecting", "open"]);
   });
 
+  test("wake skips the backoff wait once, and does nothing while connected", async () => {
+    const { client, time, sockets, last } = setup();
+    client.subscribe("lobby", () => {});
+    await flush();
+    last().open();
+    client.wake();
+    await flush();
+    expect(sockets).toHaveLength(1);
+    last().drop();
+    await time.advance(500);
+    last().drop();
+    expect(time.pending()).toEqual([1000]);
+    client.wake();
+    await flush();
+    expect(time.pending()).toEqual([]);
+    expect(sockets).toHaveLength(3);
+    // The backoff is kept: the next failure waits longer still.
+    last().drop();
+    expect(time.pending()).toEqual([2000]);
+  });
+
   test("backs off when the ticket request fails, and resets after a stable connection", async () => {
     let fail = 2;
     let issued = 0;

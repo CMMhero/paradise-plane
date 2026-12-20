@@ -1,5 +1,5 @@
 import { Window } from "happy-dom";
-import { act, createElement, type ReactNode } from "react";
+import { act, createElement, useEffect, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 import { SWALLOW_MS } from "./idle";
@@ -14,7 +14,10 @@ let latest = false;
 let clicks: number;
 
 function Harness({ available = true, callActive = false }: { available?: boolean; callActive?: boolean }): ReactNode {
-  latest = useScreensaver({ available, callActive }).showing;
+  const { showing } = useScreensaver({ available, callActive });
+  useEffect(() => {
+    latest = showing;
+  });
   return null;
 }
 

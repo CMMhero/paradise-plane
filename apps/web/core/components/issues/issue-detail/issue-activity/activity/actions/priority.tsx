@@ -5,16 +5,22 @@
  */
 
 import { observer } from "mobx-react";
+import { useTranslation } from "@plane/i18n";
 import { PriorityPropertyIcon } from "@plane/propel/icons";
 // hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 // components
+import { ActivityChange } from "./helpers/activity-change";
 import { IssueActivityBlockComponent, IssueLink } from "./";
 
 type TIssuePriorityActivity = { activityId: string; showIssue?: boolean; ends: "top" | "bottom" | undefined };
 
+const PRIORITAS_BERLABEL = new Set(["urgent", "high", "medium", "low"]);
+
+// Kustomisasi Paradise: prioritas lama ikut disebut, dengan label yang diterjemahkan.
 export const IssuePriorityActivity = observer(function IssuePriorityActivity(props: TIssuePriorityActivity) {
   const { activityId, showIssue = true, ends } = props;
+  const { t } = useTranslation();
   // hooks
   const {
     activity: { getActivityById },
@@ -23,6 +29,14 @@ export const IssuePriorityActivity = observer(function IssuePriorityActivity(pro
   const activity = getActivityById(activityId);
 
   if (!activity) return <></>;
+
+  const label = (nilai: string | undefined) => {
+    if (!nilai) return undefined;
+    if (PRIORITAS_BERLABEL.has(nilai)) return t(`issue.priority.${nilai}`);
+    return nilai === "none" ? t("riwayat_rinci.none") : nilai;
+  };
+  const lama = label(activity.old_value);
+
   return (
     <IssueActivityBlockComponent
       icon={<PriorityPropertyIcon className="h-3.5 w-3.5 text-secondary" aria-hidden="true" />}
@@ -30,9 +44,19 @@ export const IssuePriorityActivity = observer(function IssuePriorityActivity(pro
       ends={ends}
     >
       <>
-        set the priority to <span className="font-medium text-primary">{activity.new_value}</span>
-        {showIssue ? ` for ` : ``}
-        {showIssue && <IssueLink activityId={activityId} />}.
+        {lama ? t("riwayat_rinci.priority.changed") : t("riwayat_rinci.priority.set")}
+        {lama ? (
+          <ActivityChange oldValue={lama} newValue={label(activity.new_value)} />
+        ) : (
+          <span className="font-medium text-primary"> {label(activity.new_value)}</span>
+        )}
+        {showIssue && (
+          <>
+            {" · "}
+            <IssueLink activityId={activityId} />
+          </>
+        )}
+        .
       </>
     </IssueActivityBlockComponent>
   );

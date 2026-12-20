@@ -1,0 +1,78 @@
+{
+  "version": "2.31.0",
+  "date": "2026-12-20",
+  "entries": [
+    {
+      "type": "Added",
+      "text": "The Plaza lobby grows to ten rooms on three floors with a lift: pantry, rest area, garden, monitor office, training room and warehouse. Make coffee, use the water dispenser and microwave, or lie down on a bed. Cats and dogs wander around, and the decor changes with the season."
+    },
+    {
+      "type": "Added",
+      "text": "Screens in the lobby show your own clock, leaderboard, announcements, work items, stickies and quick links, and a work console lets you create a work item or search the wiki without leaving the lobby."
+    },
+    {
+      "type": "Added",
+      "text": "Everyone who opens Space now appears in the lobby, online or away."
+    },
+    {
+      "type": "Added",
+      "text": "The warehouse room shows stock of pipes, flanges, elbows, fittings and valves."
+    },
+    {
+      "type": "Added",
+      "text": "Profiles are public by default at your display name, with a tidier layout, your own colours and banner, and social links with site icons. Your Space cover follows the banner."
+    },
+    {
+      "type": "Added",
+      "text": "A Live 24/7 group of internet radio stations, up to five radio rooms, a list of who is listening, and the radio picks up where you left off after a refresh."
+    },
+    {
+      "type": "Added",
+      "text": "More Pomodoro presets with long breaks, a timer button in the top bar, and Stickies beside the timer."
+    },
+    {
+      "type": "Added",
+      "text": "Widgets can be any size from 1x1 to 4x4, with a Tidy button to close gaps."
+    },
+    {
+      "type": "Added",
+      "text": "50 new achievements."
+    },
+    {
+      "type": "Added",
+      "text": "A step-by-step setup for new accounts: profile and photo, theme and language, preferences and security, then a short tour. Replay it from Settings, Preferences."
+    },
+    {
+      "type": "Added",
+      "text": "A Standby button in the top bar, and an Active now strip of online and away people above your recent chats."
+    },
+    {
+      "type": "Added",
+      "text": "God Mode sign-in with a passkey or an emailed code, like Space. Its theme follows your Space profile."
+    },
+    {
+      "type": "Changed",
+      "text": "The work item timeline now says what changed: attachment names, links, parents, old and new values. A rejected approval shows its reason in a comment-style block."
+    },
+    {
+      "type": "Changed",
+      "text": "Chat, Messages and People are one menu in the lobby, and the room name opens a room picker. Tapping a name opens the person's card without moving you."
+    },
+    {
+      "type": "Changed",
+      "text": "Pants and shoes are easier to see. Some accessories, pets and auras unlock with level, badges or the season."
+    },
+    {
+      "type": "Changed",
+      "text": "Starred menus now appear in the sidebar Favorites group."
+    },
+    {
+      "type": "Fixed",
+      "text": "Typing in a game or app in the lobby no longer moves your character."
+    },
+    {
+      "type": "Fixed",
+      "text": "Chat cards you triggered no longer read \"You asks for approval\"."
+    }
+  ]
+}

@@ -1,7 +1,15 @@
-import { DEFAULT_AVATAR, type LobbyAvatar, type LobbyMe, type LobbyPerson } from "@plaza/contracts";
+import {
+  DEFAULT_AVATAR,
+  LOBBY_ROOM_IDS,
+  type LobbyAvatar,
+  type LobbyMe,
+  type LobbyPerson,
+  type LobbyRoomId,
+} from "@plaza/contracts";
 import { describe, expect, test } from "vite-plus/test";
 import type { ChannelMessage, RealtimeClient, RealtimeStatus } from "../../lib/realtime";
 import { createLobbySession, nextRoom, unreadAfter, wantsConnection, type RealtimeHold } from "./lobby-session";
+import type { ActivitySource, PresenceReport } from "./presence-activity";
 
 /** Saved in the Lounge, so the tests below run there; a newcomer starts in the Hallway (tested apart). */
 const ME: LobbyMe = {
@@ -11,6 +19,7 @@ const ME: LobbyMe = {
   stay_online: true,
   muted_until: null,
   kicked_until: null,
+  season: null,
 };
 
 const person = (sub: string): LobbyPerson => ({
@@ -25,6 +34,7 @@ const person = (sub: string): LobbyPerson => ({
   badge: null,
   seat: null,
   idle: false,
+  away: false,
   focus: null,
   bubble: null,
 });
@@ -45,6 +55,7 @@ function fakeRealtime() {
       return channels.has(channel);
     },
     status: () => "open" as RealtimeStatus,
+    wake() {},
     close() {},
   };
   const hold = (): RealtimeHold => {
@@ -67,7 +78,11 @@ function fakeRealtime() {
   };
 }
 
-async function setup(me: LobbyMe = ME, putAvatar?: (avatar: LobbyAvatar) => Promise<LobbyAvatar>) {
+async function setup(
+  me: LobbyMe = ME,
+  putAvatar?: (avatar: LobbyAvatar) => Promise<LobbyAvatar>,
+  activity?: ActivitySource,
+) {
   const realtime = fakeRealtime();
   const settings: boolean[] = [];
   const clock = { now: Date.parse("2026-12-19T09:00:00Z") };
@@ -87,6 +102,7 @@ async function setup(me: LobbyMe = ME, putAvatar?: (avatar: LobbyAvatar) => Prom
     hidden: () => false,
     storage: null,
     now: () => clock.now,
+    activity,
   });
   const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
   const event = (channel: string, data: unknown) => realtime.send(channel, { type: "event", data });
@@ -179,6 +195,66 @@ describe("who keeps the lobby open", () => {
   });
 });
 
+/** An activity source the test flips by hand. */
+function fakeActivity() {
+  const listeners = new Set<(report: PresenceReport) => void>();
+  let away = false;
+  const source: ActivitySource = {
+    away: () => away,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+  return {
+    source,
+    listeners,
+    set(next: boolean) {
+      away = next;
+      for (const listener of listeners) listener({ away });
+    },
+  };
+}
+
+describe("presence", () => {
+  const presenceSent = (published: { channel: string; data: unknown }[]) =>
+    published.filter((entry) => (entry.data as { kind?: string }).kind === "presence");
+
+  test("says whether you are at the tab on joining and on every change, only while in the room", async () => {
+    const activity = fakeActivity();
+    const { session, realtime, flush, joinAs } = await setup(ME, undefined, activity.source);
+    activity.set(true);
+    const header = session.hold("presence");
+    await flush();
+    // Not in the room yet: nothing to tell.
+    activity.set(true);
+    expect(presenceSent(realtime.published)).toEqual([]);
+    joinAs("ana");
+    expect(presenceSent(realtime.published)).toEqual([
+      { channel: "lobby:lounge", data: { kind: "presence", away: true } },
+    ]);
+    activity.set(false);
+    expect(presenceSent(realtime.published).at(-1)?.data).toEqual({ kind: "presence", away: false });
+    header();
+    // Disconnected: the session stops listening, so the page listeners go too.
+    expect(activity.listeners.size).toBe(0);
+  });
+
+  test("the page and the header together listen once and report once", async () => {
+    const activity = fakeActivity();
+    const { session, realtime, flush, joinAs } = await setup(ME, undefined, activity.source);
+    const header = session.hold("presence");
+    const page = session.hold("page");
+    await flush();
+    joinAs("ana");
+    expect(activity.listeners.size).toBe(1);
+    activity.set(true);
+    expect(presenceSent(realtime.published)).toHaveLength(2);
+    page();
+    header();
+  });
+});
+
 describe("rooms", () => {
   test("starts in the room the server remembers", async () => {
     const { session, realtime, flush } = await setup({ ...ME, last: { room: "cafe", x: 300, y: 300, facing: "left" } });
@@ -228,8 +304,10 @@ describe("rooms", () => {
 
   test("nextRoom tries the Hallway, then each room once, emptiest first", () => {
     expect(nextRoom(new Set(["lounge"]), { library: 31, cafe: 1 })).toBe("hallway");
-    expect(nextRoom(new Set(["lounge", "hallway"]), { library: 31, cafe: 1 })).toBe("cafe");
-    expect(nextRoom(new Set(["lounge", "library", "cafe", "hallway"]), {})).toBeNull();
+    const busy = Object.fromEntries(LOBBY_ROOM_IDS.map((id) => [id, 5])) as Record<LobbyRoomId, number>;
+    expect(nextRoom(new Set(["lounge", "hallway"]), { ...busy, library: 31, cafe: 1 })).toBe("cafe");
+    expect(nextRoom(new Set(["lounge", "hallway"]), { library: 31, cafe: 1 })).toBe("pantry");
+    expect(nextRoom(new Set(LOBBY_ROOM_IDS), {})).toBeNull();
   });
 });
 

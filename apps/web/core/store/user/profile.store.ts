@@ -170,6 +170,8 @@ export class ProfileStore implements IUserProfileStore {
       const firstWorkspace = Object.values(this.store.workspaceRoot.workspaces ?? {})?.[0];
       const dataToUpdate: Partial<TUserProfile> = {
         onboarding_step: {
+          // Paradise: pertahankan `wizard_step`, wizard sambutan menyusul sesudah alur ini.
+          ...this.data.onboarding_step,
           profile_complete: true,
           workspace_join: true,
           workspace_create: true,
