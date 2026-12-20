@@ -4,7 +4,6 @@ import { lazy, Suspense, useMemo, useState, type ReactNode } from "react";
 import { Outlet, useRoutes, type RouteObject } from "react-router";
 import { BadgeToaster } from "./components/achievements/badge-toaster";
 import { TooltipProvider } from "./components/ui/tooltip";
-import { FocusChip } from "./features/focus";
 import { LobbyPage } from "./features/lobby";
 import { HostChatProvider, type HostChat } from "./host-chat";
 import { HostLobbyToolsProvider, type HostLobbyTools } from "./host-lobby-tools";
@@ -67,7 +66,7 @@ export type PlazaAppProps = {
 };
 
 /**
- * The page frame inside the host's own layout: the running focus timer (only while it runs), Standby's keys and auto enter, and toasts for newly earned badges.
+ * The page frame inside the host's own layout: Standby's keys and auto enter, and toasts for newly earned badges.
  * `wide` (the lobby) uses the whole width the host gives it and less padding, so the room is as large as it can be.
  */
 function PlazaFrame({ wide = false }: { wide?: boolean }) {
@@ -80,13 +79,8 @@ function PlazaFrame({ wide = false }: { wide?: boolean }) {
       )}
     >
       {/* No header row of buttons: radio, lobby and notifications live in the host's top bar. Standby
-          keeps its Shift+S key and auto enter without a button; the focus timer shows only while it runs. */}
+          keeps its Shift+S key and auto enter without a button; the focus timer is the host's navbar FocusNavButton. */}
       {features.isOn("display") && <StandbyLauncher showButton={false} />}
-      {features.isOn("focus") && (
-        <div className="flex justify-end empty:hidden">
-          <FocusChip />
-        </div>
-      )}
       <Outlet />
       <BadgeToaster />
       {features.isOn("lobby") && (
