@@ -156,11 +156,18 @@ export type UserAuth = {
   isGuest: boolean;
 };
 
+/**
+ * Paradise: langkah wizard sambutan. Kunci `wizard_step` hanya ada di profil
+ * baru (atau yang belum onboarded); akun lama tanpa kunci tidak pernah dipaksa.
+ */
+export type TSetupWizardStep = "profile" | "appearance" | "preferences" | "security" | "tour" | "done";
+
 export type TOnboardingSteps = {
   profile_complete: boolean;
   workspace_create: boolean;
   workspace_invite: boolean;
   workspace_join: boolean;
+  wizard_step?: TSetupWizardStep;
 };
 
 export interface IUserProfileData {

@@ -23,12 +23,22 @@ from ..mixins import TimeAuditModel
 from plane.utils.color import get_random_color
 
 
+# Kustomisasi Paradise Task Tracker: wizard sambutan (profil, tampilan, preferensi,
+# keamanan, tur singkat). Langkah terakhir yang dicapai disimpan di
+# `onboarding_step["wizard_step"]` supaya wizard bisa dilanjutkan. Akun lama tidak
+# punya kuncinya, jadi tidak pernah dipaksa melihatnya; hanya profil baru (dan
+# yang belum onboarded, lewat migrasi 0202) yang mulai dari "profile".
+WIZARD_STEPS = ("profile", "appearance", "preferences", "security", "tour", "done")
+WIZARD_STEP_FIRST = WIZARD_STEPS[0]
+
+
 def get_default_onboarding():
     return {
         "profile_complete": False,
         "workspace_create": False,
         "workspace_invite": False,
         "workspace_join": False,
+        "wizard_step": WIZARD_STEP_FIRST,
     }
 
 

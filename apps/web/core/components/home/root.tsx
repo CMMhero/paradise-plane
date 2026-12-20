@@ -11,10 +11,9 @@ import useSWR from "swr";
 import { ContentWrapper } from "@plane/ui";
 // hooks
 import { useHome } from "@/hooks/store/use-home";
-import { useUserProfile, useUser } from "@/hooks/store/user";
+import { useUser } from "@/hooks/store/user";
 // plane web imports
 import { HomePeekOverviewsRoot } from "@/plane-web/components/home";
-import { TourRoot } from "@/plane-web/components/onboarding/tour/root";
 // components
 import { PlazaHome } from "@/components/plaza/plaza-home-board";
 import { usePlazaAvailability } from "@/hooks/use-plaza";
@@ -28,7 +27,6 @@ export const WorkspaceHomeView = observer(function WorkspaceHomeView() {
   // store hooks
   const { workspaceSlug } = useParams();
   const { data: currentUser } = useUser();
-  const { data: currentUserProfile, updateTourCompleted } = useUserProfile();
   const { fetchWidgets, loading } = useHome();
   const { loader } = useProject();
   const { availability, features } = usePlazaAvailability();
@@ -43,14 +41,6 @@ export const WorkspaceHomeView = observer(function WorkspaceHomeView() {
     }
   );
 
-  const handleTourCompleted = async () => {
-    try {
-      await updateTourCompleted();
-    } catch (error) {
-      console.error("Error updating tour completed", error);
-    }
-  };
-
   const slug = workspaceSlug?.toString() ?? "";
   // Satu beranda: papan bento Plaza berisi widget Space dan Plaza. Tanpa Plaza
   // (belum diatur, tak ada akses, atau servernya mati) daftar widget lama tampil.
@@ -60,11 +50,8 @@ export const WorkspaceHomeView = observer(function WorkspaceHomeView() {
   // TODO: refactor loader implementation
   return (
     <>
-      {currentUserProfile && !currentUserProfile.is_tour_completed && (
-        <div className="fixed top-0 left-0 z-20 grid h-full w-full place-items-center overflow-y-auto bg-backdrop transition-opacity">
-          <TourRoot onComplete={handleTourCompleted} />
-        </div>
-      )}
+      {/* Paradise: tur Plane lama diganti wizard sambutan (components/onboarding/setup-wizard),
+          dipasang di lapisan workspace lewat GlobalModals. */}
       <>
         <HomePeekOverviewsRoot />
         <ContentWrapper className="mx-auto scrollbar-hide gap-6 bg-surface-1 px-page-x">

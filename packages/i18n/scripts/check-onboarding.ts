@@ -31,7 +31,7 @@ const WEB = path.join(REPO, "apps/web");
 /** Directories and files that make up the onboarding surface (relative to apps/web). */
 const SCOPE = [
   "core/components/onboarding",
-  "ce/components/onboarding",
+  "core/components/settings/profile/content/pages/preferences/onboarding-again.tsx",
   "core/components/home/user-greetings.tsx",
   "core/components/user/user-greetings.tsx",
   "core/components/core/modals/user-image-upload-modal.tsx",
@@ -75,7 +75,6 @@ const SAME_AS_ENGLISH_OK = new Set([
   "onboarding_ui.role_product_manager",
   "onboarding_ui.role_engineering_manager",
   "onboarding_ui.skip",
-  "onboarding_ui.tour_work_items_title",
 ]);
 
 const problems: string[] = [];
