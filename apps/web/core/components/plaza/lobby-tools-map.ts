@@ -9,15 +9,29 @@
  * jaringan, jadi bisa dites langsung (tests/plaza-lobby-tools.test.ts).
  */
 
-import type { TActivityEntityData, TLink, TLogoProps, TPageEntityData, TSticky } from "@plane/types";
+import type {
+  TActivityEntityData,
+  TLink,
+  TLogoProps,
+  TNotification,
+  TNotificationPaginatedInfoQueryParams,
+  TPageEntityData,
+  TSticky,
+  TUnreadNotificationsCount,
+} from "@plane/types";
 import type {
   HostAnnouncement,
+  HostBoardItem,
+  HostInboxCount,
+  HostInboxFilter,
+  HostInboxItem,
   HostQuickLink,
   HostStateGroup,
   HostSticky,
   HostWikiFolder,
   HostWikiPage,
   HostWorkItem,
+  HostWorkState,
 } from "@plaza/ui";
 import type { TMemberPlacement } from "@/services/member-profile.service";
 import type { TStrukturOrganisasi } from "@/services/organisasi.service";
@@ -150,6 +164,39 @@ export function isuLobby(
       ? `/${konteks.slug}/browse/${konteks.identifier}-${isu.sequence_id}/`
       : `/${konteks.slug}/projects/${isu.project_id ?? ""}/issues/${isu.id}`,
   };
+}
+
+type TIsuPapan = TIsuRingkas & { state_id?: string | null; assignee_ids?: string[] | null };
+
+/**
+ * Satu work item Space sebagai kartu papan Work di lobby: baris lobby ditambah project, state,
+ * assignee (yang namanya dikenal), dan `bolehUbah` (penilai hak ubah Space, lihat lobby-tools.tsx).
+ */
+export function isuPapanLobby(
+  isu: TIsuPapan,
+  konteks: Parameters<typeof isuLobby>[1] & { nama: (id: string) => string | null; bolehUbah: boolean }
+): HostBoardItem {
+  return {
+    ...isuLobby(isu, konteks),
+    projectId: isu.project_id ?? "",
+    stateId: isu.state_id ?? null,
+    assignees: (isu.assignee_ids ?? []).flatMap((id) => {
+      const nama = konteks.nama(id);
+      return nama ? [{ id, name: nama }] : [];
+    }),
+    editable: konteks.bolehUbah,
+  };
+}
+
+/** State project untuk kolom papan, urutan masukan dipertahankan. Grup di luar lima grup lobby (triage) dilewati. */
+export function stateLobby(
+  states: readonly { id: string; name: string; group: string; color?: string | null }[]
+): HostWorkState[] {
+  return states.flatMap((state) =>
+    (GRUP as readonly string[]).includes(state.group)
+      ? [{ id: state.id, name: state.name, group: state.group as HostStateGroup, color: state.color || null }]
+      : []
+  );
 }
 
 const materiLobby = (m: TWikiMaterial, trail: string | null, slug: string): HostWikiPage => ({
@@ -302,4 +349,126 @@ export function pesanGalatApi(galat: unknown): string | null {
     if (Array.isArray(nilai) && typeof nilai[0] === "string") return nilai[0];
   }
   return null;
+}
+
+/** Baris inbox per halaman daftar yang dibaca lobby. */
+export const BATAS_INBOX = 50;
+
+/**
+ * Parameter daftar notifikasi Space untuk satu filter inbox lobby. Selalu tanpa arsip dan tanpa
+ * yang ditunda (sama dengan tampilan awal halaman Notifikasi); `assigned` memakai filter tipe Space.
+ */
+export function paramInboxLobby(filter: HostInboxFilter): TNotificationPaginatedInfoQueryParams {
+  const dasar: TNotificationPaginatedInfoQueryParams = {
+    snoozed: false,
+    archived: false,
+    per_page: BATAS_INBOX,
+    cursor: `${BATAS_INBOX}:0:0`,
+  };
+  if (filter === "unread") return { ...dasar, read: false };
+  if (filter === "mentions") return { ...dasar, mentioned: true };
+  if (filter === "assigned") return { ...dasar, type: "assigned" };
+  return dasar;
+}
+
+/** Hitungan belum dibaca Space sebagai hitungan lencana lobby. */
+export const hitunganInboxLobby = (hitungan: TUnreadNotificationsCount | undefined): HostInboxCount => ({
+  unread: hitungan?.total_unread_notifications_count ?? 0,
+  mentions: hitungan?.mention_unread_notifications_count ?? 0,
+});
+
+const NAMA_KOLOM: Record<string, string> = {
+  state: "the state",
+  priority: "the priority",
+  name: "the title",
+  description: "the description",
+  assignees: "the assignees",
+  labels: "the labels",
+  target_date: "the due date",
+  start_date: "the start date",
+  parent: "the parent",
+};
+
+/**
+ * Kalimat polos tentang apa yang terjadi, untuk satu baris inbox (bahasa Inggris, bahasa lobby).
+ * Baris DM, tenggat, persetujuan, dan lintas divisi punya bentuknya sendiri; sisanya "komentar" atau
+ * "mengubah <kolom> ke <nilai>". `kabar.data` bisa kosong pada baris yang rusak.
+ */
+export function teksKabarLobby(kabar: Pick<TNotification, "data" | "title">): string {
+  const data = kabar.data;
+  const aktivitas = data?.issue_activity;
+  const kolom = aktivitas?.field ?? "";
+  const verb = aktivitas?.verb;
+  const nilai = teksDariHtml(aktivitas?.new_value);
+  if (kolom === "chat") {
+    const n = data?.chat?.jumlah ?? 1;
+    return n === 1 ? "sent you a message" : `sent you ${n} messages`;
+  }
+  if (kolom === "cross_division") return "sent a cross-division request";
+  if (kolom === "approval")
+    return verb === ("approved" as string)
+      ? "approved your request"
+      : verb === ("rejected" as string)
+        ? "rejected your request"
+        : "asked for your approval";
+  if (kolom === "deadline") {
+    const selisih = Number(aktivitas?.new_value ?? 0);
+    if (verb === ("approval_overdue" as string))
+      return "A finished work item is waiting for your approval and is overdue";
+    if (selisih > 0) return `Overdue by ${selisih} day${selisih === 1 ? "" : "s"}`;
+    if (selisih === 0) return "Due today";
+    return `Due in ${-selisih} day${selisih === -1 ? "" : "s"}`;
+  }
+  if (kolom === "comment") return nilai ? `commented: ${nilai}` : "commented";
+  if (data?.gabungan && data.gabungan.jumlah > 1) {
+    const { jumlah, komentar } = data.gabungan;
+    return komentar > 0 ? `made ${jumlah} updates, ${komentar} of them comments` : `made ${jumlah} updates`;
+  }
+  const nama = NAMA_KOLOM[kolom] ?? (kolom ? `the ${kolom.replace(/_/g, " ")}` : "");
+  if (!nama) return kabar.title?.trim() || "updated this";
+  if (verb === "created") return `added ${nama}${nilai ? `: ${nilai}` : ""}`;
+  if (verb === "deleted") return `removed ${nama}`;
+  return nilai ? `changed ${nama} to ${nilai}` : `changed ${nama}`;
+}
+
+/** Alamat halaman Space untuk satu baris inbox; sama dengan kartu di halaman Notifikasi. */
+export function hrefKabarLobby(kabar: Pick<TNotification, "data" | "is_inbox_issue">, slug: string): string {
+  const kolom = kabar.data?.issue_activity?.field;
+  if (kolom === "chat") {
+    const pengirim = kabar.data?.chat?.pengirim_id;
+    return `/${slug}/chat/${pengirim ? `?dengan=${pengirim}` : ""}`;
+  }
+  if (kolom === "cross_division") return `/${slug}/tugas-lintas-divisi/`;
+  const isu = kabar.data?.issue;
+  // Intake tidak punya halaman /browse; ia hanya terbuka di halaman Notifikasi.
+  if (kabar.is_inbox_issue || !isu?.identifier || !isu.sequence_id) return `/${slug}/notifications/`;
+  return `/${slug}/browse/${isu.identifier}-${isu.sequence_id}/`;
+}
+
+/**
+ * Satu notifikasi Space sebagai baris inbox lobby. `avatar` mengubah path berkas jadi URL (getFileURL).
+ * Baris tanpa id atau tanpa waktu tidak punya arti di daftar dan dilewati (null).
+ */
+export function kabarLobby(
+  kabar: TNotification,
+  opsi: { slug: string; namaProject: (id: string) => string | null; avatar: (path: string) => string | null }
+): HostInboxItem | null {
+  if (!kabar.id || !kabar.created_at) return null;
+  const pemicu = kabar.triggered_by_details;
+  const isu = kabar.data?.issue;
+  const kunci = isu?.identifier && isu.sequence_id ? `${isu.identifier}-${isu.sequence_id}` : null;
+  return {
+    id: kabar.id,
+    actor: pemicu
+      ? { name: pemicu.display_name || "Someone", avatar: pemicu.avatar_url ? opsi.avatar(pemicu.avatar_url) : null }
+      : null,
+    text: teksKabarLobby(kabar),
+    subject: kunci ? [kunci, isu?.name].filter(Boolean).join(" ") : (isu?.name ?? null),
+    projectName: kabar.project ? opsi.namaProject(kabar.project) : null,
+    at: kabar.created_at,
+    read: !!kabar.read_at,
+    mention: !!kabar.is_mentioned_notification,
+    snoozedUntil: kabar.snoozed_till ?? null,
+    href: hrefKabarLobby(kabar, opsi.slug),
+  };
 }

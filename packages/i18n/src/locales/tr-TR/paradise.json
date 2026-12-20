@@ -1790,6 +1790,7 @@
     },
     "lobby_tools": {
       "create_failed": "İş öğesi oluşturulamadı. Tekrar deneyin.",
+      "update_failed": "İş öğesi değiştirilemedi. Tekrar deneyin.",
       "untitled": "Başlıksız"
     }
   },

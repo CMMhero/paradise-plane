@@ -1790,6 +1790,7 @@
     },
     "lobby_tools": {
       "create_failed": "无法创建工作项。请重试。",
+      "update_failed": "无法更改工作项。请重试。",
       "untitled": "无标题"
     }
   },

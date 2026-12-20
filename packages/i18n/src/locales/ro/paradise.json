@@ -1790,6 +1790,7 @@
     },
     "lobby_tools": {
       "create_failed": "Elementul de lucru nu a putut fi creat. Încearcă din nou.",
+      "update_failed": "Elementul de lucru nu a putut fi modificat. Încearcă din nou.",
       "untitled": "Fără titlu"
     }
   },

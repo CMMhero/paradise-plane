@@ -41,6 +41,8 @@ interface IIssueView {
   embedIssue?: boolean;
   embedRemoveCurrentNotification?: () => void;
   issueOperations: TIssueOperations;
+  /** Mode awal; tanpa ini mengikuti aturan God Mode PEEK_MODE_DEFAULT. */
+  initialPeekMode?: TPeekModes;
 }
 
 export const IssueView = observer(function IssueView(props: IIssueView) {
@@ -55,11 +57,12 @@ export const IssueView = observer(function IssueView(props: IIssueView) {
     embedIssue = false,
     embedRemoveCurrentNotification,
     issueOperations,
+    initialPeekMode,
   } = props;
   const { get: getAturan } = useAturan();
   // states
   // Mode awal dari aturan God Mode PEEK_MODE_DEFAULT; pilihan di header hanya berlaku selama peek terbuka.
-  const [peekMode, setPeekMode] = useState<TPeekModes>(() => getAturan("PEEK_MODE_DEFAULT"));
+  const [peekMode, setPeekMode] = useState<TPeekModes>(() => initialPeekMode ?? getAturan("PEEK_MODE_DEFAULT"));
   const [isSubmitting, setIsSubmitting] = useState<TNameDescriptionLoader>("saved");
   const [isDeleteIssueModalOpen, setIsDeleteIssueModalOpen] = useState(false);
   const [isArchiveIssueModalOpen, setIsArchiveIssueModalOpen] = useState(false);

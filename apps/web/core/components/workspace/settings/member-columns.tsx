@@ -62,7 +62,7 @@ export function NameColumn(props: NameProps) {
                 </div>
               ) : avatar_url && avatar_url.trim() !== "" ? (
                 <MemberProfileTrigger userId={id} className="shrink-0">
-                  <span className="relative flex size-6 items-center justify-center rounded-full text-on-color capitalize">
+                  <span className="relative flex size-6 shrink-0 items-center justify-center rounded-full text-on-color capitalize">
                     <img
                       src={getFileURL(avatar_url)}
                       className="absolute top-0 left-0 h-full w-full rounded-full object-cover"

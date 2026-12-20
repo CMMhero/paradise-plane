@@ -1790,6 +1790,7 @@
     },
     "lobby_tools": {
       "create_failed": "Không tạo được mục công việc. Hãy thử lại.",
+      "update_failed": "Không thể thay đổi mục công việc. Hãy thử lại.",
       "untitled": "Không có tiêu đề"
     }
   },

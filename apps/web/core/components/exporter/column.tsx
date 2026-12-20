@@ -27,7 +27,7 @@ export const useExportColumns = () => {
           <div className="flex items-center gap-x-2">
             <div>
               {avatar_url && avatar_url.trim() !== "" ? (
-                <span className="relative flex h-4 w-4 items-center justify-center rounded-full text-on-color capitalize">
+                <span className="relative flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-on-color capitalize">
                   <img
                     src={getFileURL(avatar_url)}
                     className="absolute top-0 left-0 h-full w-full rounded-full object-cover"

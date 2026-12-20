@@ -1790,6 +1790,7 @@
     },
     "lobby_tools": {
       "create_failed": "Couldn't create the work item. Try again.",
+      "update_failed": "Couldn't change the work item. Try again.",
       "untitled": "Untitled"
     }
   },
