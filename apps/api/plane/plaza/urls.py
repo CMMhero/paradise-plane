@@ -6,6 +6,7 @@
 from django.urls import path
 
 from plane.plaza.views import (
+    PlazaCompletedIssuesEndpoint,
     PlazaHolidaysEndpoint,
     PlazaIssueEndpoint,
     PlazaUserIssuesEndpoint,
@@ -17,6 +18,7 @@ from plane.plaza.views import (
 urlpatterns = [
     path("users/", PlazaUsersEndpoint.as_view(), name="plaza-users"),
     path("users/<uuid:sub>/issues/", PlazaUserIssuesEndpoint.as_view(), name="plaza-user-issues"),
+    path("issues/completed/", PlazaCompletedIssuesEndpoint.as_view(), name="plaza-completed-issues"),
     path("issues/<uuid:issue_id>/", PlazaIssueEndpoint.as_view(), name="plaza-issue"),
     path("issues/<uuid:issue_id>/worklogs/", PlazaWorklogEndpoint.as_view(), name="plaza-worklogs"),
     path("workspace/", PlazaWorkspaceEndpoint.as_view(), name="plaza-workspace"),

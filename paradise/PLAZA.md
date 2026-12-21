@@ -758,6 +758,23 @@ first, at most 200. 404 for an unknown `sub`.
 ]
 ```
 
+**`GET issues/completed/`** lists every completed work item ever, archived ones
+included, for Plaza's XP history backfill. Drafts and triage are left out. Rows
+are ordered by `(completed_at, id)` and paged with a keyset cursor:
+`?limit=<1..500>` (default 200), then `&after_at=<next.after_at>&after_id=<next.after_id>`
+from the previous page. Both cursor fields must be sent together, or the request
+answers 400. Each row has exactly the shape of `GET issues/<id>/`.
+
+```json
+{
+  "results": [{ "id": "...", "ref": "ITSAP-42", "state_group": "completed", "...": "..." }],
+  "next": { "after_at": "2025-03-01T02:00:00+00:00", "after_id": "..." }
+}
+```
+
+`next` is null on the last page. The query string is part of the signature,
+like every other query.
+
 **`POST issues/<id>/worklogs/`** logs time on the item as that person:
 
 ```json
