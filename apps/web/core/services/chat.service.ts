@@ -417,6 +417,15 @@ export class ChatService extends APIService {
       });
   }
 
+  /** Id ruang DM dengan satu orang, dibuat kalau belum ada (telepon meja lobby Plaza). */
+  async getRuangDm(workspaceSlug: string, userId: string): Promise<string> {
+    return this.get(`/api/workspaces/${workspaceSlug}/chat/${userId}/ruang/`)
+      .then((res) => res?.data?.ruang as string)
+      .catch((e) => {
+        throw e?.response?.data;
+      });
+  }
+
   async getDaftarRuang(workspaceSlug: string): Promise<TRuang[]> {
     return this.get(`/api/workspaces/${workspaceSlug}/chat/ruang/`)
       .then((res) => res?.data)

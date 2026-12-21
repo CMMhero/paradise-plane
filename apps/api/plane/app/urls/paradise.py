@@ -27,7 +27,12 @@ from plane.app.views.workspace.persetujuan import AntreanPersetujuanWorkspaceEnd
 from plane.app.views.chat_kelola import ChatKelolaRuangEndpoint, ChatKeluarkanAnggotaEndpoint
 from plane.app.views.chat_kartu import ChatPanggilanLogEndpoint
 from plane.app.views.chat_penulis import ChatPenulisKanalEndpoint
-from plane.app.views.chat import ChatRuangBacaEndpoint, ChatRuangSematanEndpoint, ChatSematanEndpoint
+from plane.app.views.chat import (
+    ChatRuangBacaEndpoint,
+    ChatRuangDmEndpoint,
+    ChatRuangSematanEndpoint,
+    ChatSematanEndpoint,
+)
 from plane.app.views.changelog import ChangelogEndpoint
 from plane.app.views.chat_rujukan import ChatRujukanEndpoint, ChatRujukanInfoEndpoint
 from plane.app.views.issue.persetujuan import PenggunaBisaDitugaskanEndpoint, PersetujuanPenugasanEndpoint
@@ -254,6 +259,12 @@ urlpatterns = [
         "workspaces/<str:slug>/chat/<uuid:user_id>/",
         ChatThreadEndpoint.as_view(),
         name="chat-thread",
+    ),
+    # Telepon meja lobby Plaza: id ruang DM tanpa membuka (dan menandai) thread-nya.
+    path(
+        "workspaces/<str:slug>/chat/<uuid:user_id>/ruang/",
+        ChatRuangDmEndpoint.as_view(),
+        name="chat-ruang-dm",
     ),
     path(
         "workspaces/<str:slug>/paradise/attention/",
