@@ -3,6 +3,7 @@ import type { ObjectKind, RoomObject } from "./lobby-objects.ts";
 import { aquarium } from "./lobby-aquarium.ts";
 import { wardrobeObjects } from "./lobby-wardrobe.ts";
 import { phoneObjects } from "./lobby-phone.ts";
+import { paperStackObjects } from "./lobby-paper.ts";
 import { stickyPadObjects } from "./lobby-stickies.ts";
 import { officeKitObjects } from "./lobby-office-kit.ts";
 import { GOLF_OBJECTS, GOLF_SEATS } from "./lobby-golf.ts";
@@ -226,6 +227,7 @@ export const WORLD_ROOMS: readonly LobbyRoomDef[] = [
       { id: "tables", name: "Tables", emoji: "🍽️", x: 210, y: 260, w: 500, h: 200, link: null },
     ],
     objects: [
+      ...paperStackObjects("pantry"),
       { id: "coffee", kind: "coffee", x: 84, y: 54, w: 56, h: 60, stand: { x: 112, y: 176 } },
       { id: "water", kind: "water", x: 200, y: 44, w: 44, h: 104, stand: { x: 222, y: 180 } },
       { id: "microwave", kind: "microwave", x: 300, y: 70, w: 68, h: 42, stand: { x: 334, y: 176 } },
@@ -250,7 +252,12 @@ export const WORLD_ROOMS: readonly LobbyRoomDef[] = [
     spawn: { x: 500, y: 668, w: 160, h: 36 },
     // Level 3's landing: the lift opens here, the bottom door leads out to the roof garden and the
     // left one into the gym (the gym corner moved there in v2.35, ids and all).
-    doors: [bottomDoor("garden", { x: 500, w: 160 }, REST_WALK.maxY), sideDoor("gym", "left", REST_WALK, 320)],
+    doors: [
+      bottomDoor("garden", { x: 500, w: 160 }, REST_WALK.maxY),
+      sideDoor("gym", "left", REST_WALK, 320),
+      // v2.36: the musholla, through the right wall below the hammocks.
+      sideDoor("musholla", "right", REST_WALK, 560),
+    ],
     seats: [
       ...seatRow("bed-", "bed", "up", 214, [110, 250, 390, 530, 670]),
       { id: "hammock-1", x: 940, y: 270, kind: "hammock", facing: "down" },
@@ -384,8 +391,10 @@ export const WORLD_ROOMS: readonly LobbyRoomDef[] = [
       },
     ],
     objects: [
+      ...paperStackObjects("office"),
       liftAt(144, OFFICE_WALK.minY),
-      ...[420, 740, 1060].map((x, i) => ({
+      // v2.36: the row moved 30 right so the digital clock clears the lift's call button.
+      ...[450, 770, 1090].map((x, i) => ({
         id: `wall-${i + 1}`,
         kind: "screen" as const,
         variant: "wall" as const,
@@ -421,9 +430,9 @@ export const WORLD_ROOMS: readonly LobbyRoomDef[] = [
         h: 42,
         stand: { x: 1200, y: 724 },
       },
-      wallClock("clock-1", 580, 50, 172),
-      wallClock("clock-2", 900, 50, 172),
-      wallClock("clock-digital", 248, 48, 172, "digital"),
+      wallClock("clock-1", 610, 50, 172),
+      wallClock("clock-2", 930, 50, 172),
+      wallClock("clock-digital", 272, 48, 172, "digital"),
       lightSwitch(60, { x: 60, y: 180 }),
       thing("prop", "fern", "Office fern", [1400, 174, 40, 70], { x: 1380, y: 270 }),
       thing("camera", "cctv-wall", "Security monitors", [60, 560, 150, 70], { x: 135, y: 700 }),
@@ -624,7 +633,8 @@ export const WORLD_ROOMS: readonly LobbyRoomDef[] = [
         h: 52,
         stand: { x: 360, y: 172 },
       },
-      wallClock("clock", 1488, 50, 240),
+      // By the door in: the workshop wall is the pegboard's.
+      wallClock("clock", 90, 50, 172),
       lightSwitch(150, { x: 150, y: 172 }),
     ],
     blocks: GARAGE_BLOCKS,
@@ -663,11 +673,14 @@ export const WORLD_ROOMS: readonly LobbyRoomDef[] = [
         h: 74,
         stand: { x: 985, y: 172 },
       },
-      wallClock("clock", 1090, 50, 172),
+      // Hung a little low, under the AC cassette (wall-items.test.ts).
+      wallClock("clock", 1090, 54, 172),
       { id: "water", kind: "water", label: "Water cooler", x: 1150, y: 44, w: 44, h: 104, stand: { x: 1172, y: 184 } },
       lightSwitch(60, { x: 60, y: 172 }),
       // The rest area's old gym corner keeps its ids: treadmill, punchbag, yoga, pullup.
       ...GYM_MACHINES.map(([kind, bind, label, box, stand, id]) => thing(kind, bind, label, box, stand, id)),
+      // The locker row opens the outfit panel (lobby-wardrobe.ts).
+      ...wardrobeObjects("gym"),
       ...officeKitObjects("gym"),
     ],
     blocks: [{ x: 960, y: 600, w: 260, h: 60 }],
@@ -691,6 +704,7 @@ export const WORLD_ROOMS: readonly LobbyRoomDef[] = [
     ],
     areas: [{ id: "table", name: "Meeting table", emoji: "🤝", x: 260, y: 270, w: 700, h: 230, link: null }],
     objects: [
+      ...paperStackObjects("meeting"),
       {
         id: "screen",
         kind: "meetingscreen",

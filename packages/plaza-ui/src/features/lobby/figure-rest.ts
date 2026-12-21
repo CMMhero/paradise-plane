@@ -1,0 +1,161 @@
+import { AVATAR_RADIUS } from "@plaza/contracts";
+import type { FigureAnim } from "./figure-anim";
+import { drawContactShadow, drawFigure, figureSeed, restPose, type FigurePose } from "./figure-draw";
+import { canvasFont } from "./lobby-font";
+import type { DrawPerson, Scene } from "./lobby-draw";
+import { clamp01, lerp, smoothstep } from "./procedural";
+import { beddingOf } from "./room-art-world";
+
+/**
+ * Someone in a bed or hammock, and on their way in or out of it. `anim.lie` (figure-anim.ts) runs
+ * 0 → 1 as they lie down and back as they get up, and everything here follows it, so nothing pops:
+ *
+ * - The figure slides between where they stand and the pillow, sits up (the seated body) for the
+ *   first half of getting up and stands for the second, with the head moving smoothly between the
+ *   two heights (`FigurePose.sit`).
+ * - The blanket folds back toward the foot of the bed as they get up and is pulled up as they lie
+ *   down. While tucked in it is drawn over them; once they are half out, under them, so someone
+ *   stepping off the bed is never covered by it.
+ * - In a hammock they tip over from standing to lying across it (head to the left); its cloth fades
+ *   in over them the same way.
+ * - The Zzz, the bed's outline for you and the sleepy face fade with it.
+ *
+ * Drawn about the bed's seat (`anim.rest`), not the person's position: someone walking off a bed
+ * stays in it until the server stands them up, then glides out.
+ */
+
+const R = AVATAR_RADIUS;
+/** The pillow: where a sleeper's feet origin sits, above the bed's seat point. */
+const PILLOW_DY = -12;
+const HAMMOCK_DX = -18;
+const HAMMOCK_DY = -2;
+
+const shown: FigurePose = restPose();
+
+/** Draws someone resting or getting in or out of a bed or hammock. False (nothing drawn) otherwise. */
+export function drawResting(
+  ctx: CanvasRenderingContext2D,
+  scene: Pick<Scene, "now" | "reducedMotion" | "font" | "photos" | "accent">,
+  drawn: Pick<DrawPerson, "entry" | "isYou" | "facing">,
+  anim: Pick<FigureAnim, "lie" | "rest" | "pose" | "x" | "y">,
+): boolean {
+  const rest = anim.rest;
+  if (!rest || !(anim.lie > 0)) return false;
+  const { now, reducedMotion } = scene;
+  const person = drawn.entry.person;
+  const t = reducedMotion ? 0 : now;
+  const e = smoothstep(anim.lie);
+  const tucked = e >= 0.5;
+  // Sits up over the first half of getting up, stands over the second.
+  Object.assign(shown, anim.pose);
+  shown.sit = clamp01(e * 2);
+  if (tucked) shown.stride = 0;
+  const figure = {
+    avatar: person.avatar,
+    initials: person.initials,
+    photo: person.photo,
+    facing: tucked ? ("down" as const) : drawn.facing,
+    seated: tucked,
+    walking: false,
+    now,
+    reducedMotion,
+    font: scene.font,
+    photos: scene.photos,
+    seed: figureSeed(person.sub),
+    mood: e > 0.7 ? ("sleep" as const) : null,
+    pose: shown,
+  };
+  // Out of bed: their own contact shadow, fading in as they stand.
+  if (e < 1) {
+    ctx.save();
+    ctx.globalAlpha *= 1 - e;
+    ctx.translate(lerp(anim.x, rest.x, e), lerp(anim.y, rest.y, e));
+    drawContactShadow(ctx);
+    ctx.restore();
+  }
+  ctx.save();
+  ctx.translate(rest.x, rest.y);
+  if (rest.kind === "bed") {
+    const cover = clamp01((e - 0.25) / 0.75);
+    if (!tucked) blanket(ctx, rest.index, cover);
+    ctx.save();
+    ctx.translate(lerp(anim.x - rest.x, 0, e), lerp(anim.y - rest.y, PILLOW_DY, e));
+    drawFigure(ctx, figure);
+    ctx.restore();
+    if (tucked) blanket(ctx, rest.index, cover);
+  } else {
+    // A hammock sways; the sleeper tips over to lie across it, head to the left.
+    ctx.rotate(Math.sin(t / 900) * 0.04 * e);
+    if (!tucked) hammock(ctx, e);
+    ctx.save();
+    ctx.translate(lerp(anim.x - rest.x, HAMMOCK_DX, e), lerp(anim.y - rest.y, HAMMOCK_DY, e));
+    ctx.rotate((-Math.PI / 2) * e);
+    drawFigure(ctx, figure);
+    ctx.restore();
+    if (tucked) hammock(ctx, e);
+  }
+  if (drawn.isYou) {
+    ctx.save();
+    ctx.strokeStyle = scene.accent;
+    ctx.lineWidth = 2.5;
+    const a0 = ctx.globalAlpha;
+    ctx.globalAlpha = a0 * e;
+    if (rest.kind === "bed") ctx.strokeRect(-34, -28, 68, 100);
+    else ctx.strokeRect(-50, -20, 100, 40);
+    // Your ring under your feet fades in as you get up.
+    if (e < 1) {
+      ctx.globalAlpha = a0 * (1 - e);
+      ctx.beginPath();
+      ctx.ellipse(
+        lerp(anim.x - rest.x, 0, e),
+        lerp(anim.y - rest.y, 0, e) + R * 0.75,
+        R * 1.05,
+        R * 0.4,
+        0,
+        0,
+        Math.PI * 2,
+      );
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  // Zzz.
+  ctx.fillStyle = "#ffffff";
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
+  const base = ctx.globalAlpha;
+  for (let i = 0; i < 3; i++) {
+    const phase = reducedMotion ? i / 3 : (((t / 1400 + i / 3) % 1) + 1) % 1;
+    ctx.globalAlpha = base * (reducedMotion ? 0.9 : 1 - phase) * clamp01((e - 0.6) / 0.4);
+    if (ctx.globalAlpha <= 0) continue;
+    ctx.font = canvasFont(scene.font, R * (0.45 + phase * 0.4), 700);
+    ctx.fillText("z", 12 + phase * 14, -26 - phase * 24);
+  }
+  ctx.globalAlpha = base;
+  ctx.restore();
+  return true;
+}
+
+/** The blanket, `cover` 1 pulled up to the pillow, folding back toward the foot of the bed as it drops. */
+function blanket(ctx: CanvasRenderingContext2D, index: number, cover: number) {
+  if (cover <= 0) return;
+  const fold = (1 - cover) * 40;
+  const top = PILLOW_DY + 4 + fold;
+  ctx.fillStyle = beddingOf(index);
+  ctx.fillRect(-28, top, 56, 52 - fold);
+  ctx.fillStyle = "#f4f1ea";
+  ctx.fillRect(-28, top, 56, 6);
+}
+
+/** The hammock's cloth over a sleeper, fading in as they settle. */
+function hammock(ctx: CanvasRenderingContext2D, e: number) {
+  const k = clamp01((e - 0.25) / 0.75);
+  if (k <= 0) return;
+  const base = ctx.globalAlpha;
+  ctx.globalAlpha = base * k;
+  ctx.fillStyle = "#e5533d";
+  ctx.fillRect(-6, -12, 50, 26);
+  ctx.fillStyle = "#e9b824";
+  for (let i = 0; i < 3; i++) ctx.fillRect(-6, -8 + i * 8, 50, 3);
+  ctx.globalAlpha = base;
+}

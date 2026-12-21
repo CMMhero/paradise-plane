@@ -1,16 +1,10 @@
 import { GOLF_PAR_TOTAL, GOLF_PARS, type LobbyRoomId, type RoomObject } from "@plaza/contracts";
-import { RotateCcw } from "lucide-react";
-import {
-  useEffect,
-  useRef,
-  useSyncExternalStore,
-  type KeyboardEvent as ReactKeyboardEvent,
-  type PointerEvent as ReactPointerEvent,
-} from "react";
+import { ChevronDown, ChevronUp, RotateCcw, X } from "lucide-react";
+import { useEffect, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent } from "react";
 import { Button } from "../../components/ui/button";
 import { Label } from "../../components/ui/label";
-import { Progress } from "../../components/ui/progress";
 import { Switch } from "../../components/ui/switch";
+import { Hint } from "../../components/ui/tooltip";
 import { cn } from "../../lib/utils";
 import {
   aimFromDrag,
@@ -38,18 +32,20 @@ import {
   type GolfView,
   type GolfWalker,
 } from "./minigolf-game";
-import { PanelHeader } from "./panel-header";
 import { over, readPlay, say } from "./world-play";
 import type { ObjectHandler } from "./world-objects";
 
 /**
  * Mini golf's controls over the room while a round runs: a slingshot drag anywhere on the stage
  * aims (pull back from the ball; the ball goes the other way, harder the longer the pull), or on a
- * keyboard the arrows or A and D turn the aim and holding Space (or a press without dragging)
- * charges the power. A card at the top shows the hole, par, strokes and the total, with Restart
- * hole and the always-visible close button; the scorecard shows when the round ends.
+ * keyboard the arrows or A and D turn the aim and holding Space or Enter (or a press without
+ * dragging) charges the power. A slim translucent pill in the bottom-left corner (a bar along the
+ * top on a phone) shows hole, par and strokes with a close button; the round total, restart and
+ * hints sit behind its details toggle. The scorecard shows when the round ends.
  *
- * The overlay is `data-lobby-app`, so the room's walking keys stand still while it has focus.
+ * The keys are window listeners (not bound to an element), so a shot never loses them with focus;
+ * they stand down for text fields. The surface is `data-lobby-app`, so the room's walking keys
+ * stand still while it has focus.
  */
 
 /** A press held at least this long without dragging is a charged putt. */
@@ -83,6 +79,15 @@ const TONE: Record<string, string> = {
   out: "bg-danger-primary text-white",
 };
 
+/** Keys the round owns while it runs; the page must not scroll or walk on them. */
+const GOLF_KEYS = new Set(["arrowleft", "arrowright", "arrowup", "arrowdown", "a", "d", " ", "enter", "r"]);
+
+/** A text field (chat, a note) keeps its own keys: typing never turns the aim or shoots. */
+function isEditable(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  return target.isContentEditable || target.closest("input, textarea, select, [contenteditable='true']") !== null;
+}
+
 export function MinigolfOverlay({
   room,
   controls,
@@ -100,6 +105,17 @@ export function MinigolfOverlay({
   const press = useRef<{ x: number; y: number; at: number; drag: boolean; id: number } | null>(null);
   const keys = useRef({ turn: 0 as -1 | 0 | 1, chargeAt: null as number | null });
   const active = view !== null;
+  const step = view?.step ?? null;
+  const hole = view?.hole ?? -1;
+
+  /** Puts keyboard focus back on the game surface, unless a text field (chat) has it. */
+  const refocus = () => {
+    const root = rootRef.current;
+    if (!root) return;
+    const at = document.activeElement;
+    if (at === root || isEditable(at)) return;
+    root.focus({ preventScroll: true });
+  };
 
   useEffect(() => {
     if (!active) return;
@@ -108,11 +124,77 @@ export function MinigolfOverlay({
     return () => setGolfWalker(null);
   }, [active, controls]);
 
+  // Focus comes back to the surface after every shot and every turn change: a HUD button that was
+  // pressed (or disabled while the ball rolled) must not leave the keys with nobody.
+  useEffect(() => {
+    if (step !== null) refocus();
+  }, [step, hole]);
+
   // A new room ends the round.
   useEffect(() => {
     if (room !== "garden") quitRound();
   }, [room]);
   useEffect(() => () => quitRound(), []);
+
+  // The keys live on the window, not on an element: they cannot be lost with focus. Everything a
+  // key or press holds is cleared when the window blurs, the tab hides, or a pointer is cancelled.
+  useEffect(() => {
+    if (!active) return;
+    const letGo = () => {
+      keys.current.turn = 0;
+      keys.current.chargeAt = null;
+      if (press.current) {
+        press.current = null;
+        setPower(0);
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      const key = event.key.toLowerCase();
+      if (!GOLF_KEYS.has(key) || isEditable(event.target)) return;
+      // A button or link elsewhere in the page keeps its own Space and Enter.
+      const target = event.target instanceof Element ? event.target : null;
+      const root = rootRef.current;
+      if (target && root && !root.contains(target) && target.closest("button, a[href], [role='button']")) return;
+      const current = golfView();
+      if (key === "arrowleft" || key === "a") keys.current.turn = -1;
+      else if (key === "arrowright" || key === "d") keys.current.turn = 1;
+      else if ((key === " " || key === "enter") && !event.repeat) {
+        keys.current.chargeAt = current?.step === "aim" ? performance.now() : null;
+      } else if (key === "r" && !event.repeat) restartHole();
+      event.preventDefault();
+    };
+    const onKeyUp = (event: KeyboardEvent) => {
+      const key = event.key.toLowerCase();
+      if (!GOLF_KEYS.has(key)) return;
+      if (key === "arrowleft" || key === "a" || key === "arrowright" || key === "d") keys.current.turn = 0;
+      else if (key === " " || key === "enter") {
+        const chargeAt = keys.current.chargeAt;
+        keys.current.chargeAt = null;
+        if (chargeAt !== null) {
+          const held = performance.now() - chargeAt;
+          if (held >= CHARGE_MIN_MS) setPower(chargePower(held - CHARGE_MIN_MS));
+          shoot(golfView()?.power ?? 0);
+          setPower(0);
+        }
+      } else return;
+      if (!isEditable(event.target)) event.preventDefault();
+    };
+    const onHide = () => {
+      if (document.visibilityState === "hidden") letGo();
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    window.addEventListener("keyup", onKeyUp, true);
+    window.addEventListener("blur", letGo);
+    document.addEventListener("visibilitychange", onHide);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown, true);
+      window.removeEventListener("keyup", onKeyUp, true);
+      window.removeEventListener("blur", letGo);
+      document.removeEventListener("visibilitychange", onHide);
+      letGo();
+    };
+  }, [active]);
 
   // Held keys and a held press: turn the aim and charge the power every frame.
   useEffect(() => {
@@ -136,8 +218,16 @@ export function MinigolfOverlay({
 
   if (!view) return null;
 
+  const release = (event: ReactPointerEvent<HTMLDivElement>) => {
+    try {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    } catch {
+      // Already released.
+    }
+  };
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.target !== event.currentTarget || view.step !== "aim") return;
+    refocus();
     try {
       event.currentTarget.setPointerCapture(event.pointerId);
     } catch {
@@ -161,38 +251,29 @@ export function MinigolfOverlay({
   const onPointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
     const p = press.current;
     press.current = null;
+    release(event);
+    refocus();
     if (!p || p.id !== event.pointerId) return;
     if (p.drag) {
       const aim = aimFromDrag(event.clientX - p.x, event.clientY - p.y);
       if (aim) shoot(aim.power);
       else setPower(0);
-    } else if (performance.now() - p.at >= CHARGE_MIN_MS) shoot(golfView()?.power ?? 0);
-    else setPower(0);
+    } else if (performance.now() - p.at >= CHARGE_MIN_MS) {
+      setPower(chargePower(performance.now() - p.at - CHARGE_MIN_MS));
+      shoot(golfView()?.power ?? 0);
+    } else setPower(0);
   };
-  const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    const key = event.key.toLowerCase();
-    if (key === "arrowleft" || key === "a") keys.current.turn = -1;
-    else if (key === "arrowright" || key === "d") keys.current.turn = 1;
-    else if (key === " " && !event.repeat) keys.current.chargeAt = performance.now();
-    else if (key === "r" && !event.repeat) restartHole();
-    else return;
-    event.preventDefault();
-  };
-  const onKeyUp = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    const key = event.key.toLowerCase();
-    if (key === "arrowleft" || key === "a" || key === "arrowright" || key === "d") keys.current.turn = 0;
-    else if (key === " ") {
-      const chargeAt = keys.current.chargeAt;
-      keys.current.chargeAt = null;
-      if (chargeAt !== null) shoot(golfView()?.power ?? 0);
-    } else return;
-    event.preventDefault();
+  const onPointerCancel = (event: ReactPointerEvent<HTMLDivElement>) => {
+    press.current = null;
+    release(event);
+    setPower(0);
   };
 
   return (
     <div
       ref={rootRef}
       data-lobby-app
+      data-golf-surface
       tabIndex={0}
       role="application"
       aria-label="Mini golf. Drag back from anywhere to aim and set power, then let go to putt. Or turn with the arrow keys and hold Space to charge. R restarts the hole."
@@ -200,14 +281,14 @@ export function MinigolfOverlay({
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
-      onPointerCancel={() => {
+      onPointerCancel={onPointerCancel}
+      onLostPointerCapture={() => {
+        if (!press.current) return;
         press.current = null;
         setPower(0);
       }}
-      onKeyDown={onKeyDown}
-      onKeyUp={onKeyUp}
     >
-      <GolfCard view={view} closeTitle={closeTitle} compact={compact} />
+      <GolfCard view={view} closeTitle={closeTitle} compact={compact} refocus={refocus} />
       {view.popup && view.step === "result" && (
         <GolfPopup text={view.popup.text} tone={view.popup.tone} best={view.best.hole} />
       )}
@@ -216,77 +297,140 @@ export function MinigolfOverlay({
   );
 }
 
-function GolfCard({ view, closeTitle, compact }: { view: GolfView; closeTitle: string; compact: boolean }) {
+/** A HUD button that never takes keyboard focus: the keys stay with the game. */
+const noFocus = {
+  tabIndex: -1,
+  onMouseDown: (event: { preventDefault: () => void }) => event.preventDefault(),
+};
+
+/**
+ * The round's card: a slim translucent pill in the bottom-left corner (a bar along the top edge on
+ * a phone), clear of the course. Hole, par and strokes always show; the round total, restart,
+ * hints and sound sit behind the details toggle.
+ */
+function GolfCard({
+  view,
+  closeTitle,
+  compact,
+  refocus,
+}: {
+  view: GolfView;
+  closeTitle: string;
+  compact: boolean;
+  refocus: () => void;
+}) {
+  const [open, setOpen] = useState(false);
   const par = GOLF_PARS[view.hole] ?? 0;
   const total = view.strokes.reduce((sum, n) => sum + n, 0);
+  const busy = view.step === "swing" || view.step === "roll" || view.step === "done";
   return (
     <div
-      className="absolute top-[max(0.5rem,env(safe-area-inset-top))] left-1/2 w-[min(22rem,calc(100%-1rem))] -translate-x-1/2 overflow-hidden rounded-2xl bg-surface-1 shadow-overlay-200"
+      data-golf-hud
+      className={cn(
+        "absolute flex flex-col overflow-hidden rounded-xl bg-surface-1/70 text-13 shadow-overlay-100 backdrop-blur-sm",
+        "bottom-[calc(4.75rem+env(safe-area-inset-bottom))] left-2 w-max max-w-[min(15rem,calc(100%-1rem))]",
+        "max-sm:inset-x-0 max-sm:top-0 max-sm:bottom-auto max-sm:left-0 max-sm:w-full max-sm:max-w-none max-sm:rounded-t-none",
+      )}
       onPointerDown={(event) => event.stopPropagation()}
     >
-      <PanelHeader
-        heading={
-          <span>
-            ⛳ Hole {view.hole + 1} <span className="text-secondary">· Par {par}</span>
-          </span>
-        }
-        onClose={() => quitRound()}
-        closeTitle={closeTitle}
-        compact={compact}
-      />
-      <div className={cn("flex flex-col gap-2", compact ? "px-3 py-1.5" : "px-4 py-3")}>
-        <div className="flex items-center justify-between gap-3 text-14">
-          <span>
-            Strokes <strong className="tabular-nums">{view.strokes[view.hole]}</strong>
-          </span>
-          <span className="text-secondary">
-            Round <strong className="text-primary tabular-nums">{total}</strong>
-          </span>
+      <div className="flex items-center gap-1.5 py-0.5 pr-0.5 pl-2.5">
+        <span className="min-w-0 flex-1 truncate font-semibold">
+          ⛳ {view.hole + 1} <span className="text-secondary">· Par {par}</span> ·{" "}
+          <span className="tabular-nums">{view.strokes[view.hole]}</span>
+          <span className="sr-only"> strokes</span>
+        </span>
+        <Button
+          {...noFocus}
+          variant="ghost"
+          size="icon"
+          className="size-7 shrink-0 pointer-coarse:size-9"
+          aria-label={open ? "Hide details" : "Show details"}
+          aria-expanded={open}
+          onClick={() => {
+            setOpen((on) => !on);
+            refocus();
+          }}
+        >
+          {open ? <ChevronDown aria-hidden /> : <ChevronUp aria-hidden />}
+        </Button>
+        <Hint label={closeTitle}>
           <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => restartHole()}
-            disabled={view.step === "swing" || view.step === "roll" || view.step === "done"}
+            {...noFocus}
+            variant="ghost"
+            size="icon"
+            className="size-7 shrink-0 pointer-coarse:size-9"
+            aria-label="Close"
+            onClick={() => quitRound()}
           >
-            <RotateCcw aria-hidden /> Restart hole
+            <X aria-hidden />
           </Button>
-        </div>
-        {!compact && (
-          <Progress
-            value={view.power * 100}
-            aria-label="Putt power"
-            indicatorClassName={
-              view.power > 0.8 ? "bg-danger-primary" : view.power > 0.5 ? "bg-warning-primary" : "bg-success-primary"
-            }
+        </Hint>
+      </div>
+      {view.power > 0 && (
+        <div className="h-1 w-full bg-surface-2" aria-hidden>
+          <div
+            className={cn(
+              "h-full",
+              view.power > 0.8 ? "bg-danger-primary" : view.power > 0.5 ? "bg-warning-primary" : "bg-success-primary",
+            )}
+            style={{ width: `${Math.round(view.power * 100)}%` }}
           />
-        )}
-        <p className="text-12 text-secondary" aria-live="polite">
-          {view.step === "walk"
-            ? "Walking to your ball…"
-            : view.step === "aim"
-              ? "Drag back to aim, let go to putt. Keys: ← → and hold Space."
-              : view.step === "roll" || view.step === "swing"
-                ? "Rolling…"
+        </div>
+      )}
+      {open && (
+        <div data-golf-details className={cn("flex flex-col gap-1.5 border-t px-2.5", compact ? "py-1" : "py-2")}>
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-secondary">
+              Round <strong className="text-primary tabular-nums">{total}</strong>
+            </span>
+            <Button
+              {...noFocus}
+              variant="secondary"
+              size="sm"
+              aria-disabled={busy}
+              className={cn(busy && "cursor-not-allowed opacity-50")}
+              onClick={() => {
+                if (!busy) restartHole();
+                refocus();
+              }}
+            >
+              <RotateCcw aria-hidden /> Restart
+            </Button>
+          </div>
+          <p className="text-12 text-secondary" aria-live="polite">
+            {view.step === "walk"
+              ? "Walking to your ball…"
+              : view.step === "aim"
+                ? "Drag back to aim, let go to putt. Keys: ← → and hold Space."
                 : view.step === "sink"
                   ? "In the hole!"
-                  : ""}
-        </p>
-        {!compact && (
+                  : view.step === "done"
+                    ? ""
+                    : "Rolling…"}
+          </p>
           <div className="flex items-center gap-2">
-            <Switch id="golf-sound" checked={view.sound} onCheckedChange={(on) => setGolfSound(on)} />
+            <Switch
+              {...noFocus}
+              id="golf-sound"
+              checked={view.sound}
+              onCheckedChange={(on) => {
+                setGolfSound(on);
+                refocus();
+              }}
+            />
             <Label htmlFor="golf-sound" className="text-12">
               Ding when the ball drops
             </Label>
           </div>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }
 
 function GolfPopup({ text, tone, best }: { text: string; tone: string; best: boolean }) {
   return (
-    <div className="pointer-events-none absolute inset-x-0 top-[38%] flex justify-center" role="status">
+    <div className="pointer-events-none absolute inset-x-0 top-[16%] flex justify-center" role="status">
       <div className={cn("rounded-full px-5 py-2 text-20 font-bold shadow-overlay-200", TONE[tone] ?? TONE.bad)}>
         {text}
         {best && tone !== "out" ? " · new best" : ""}
@@ -299,7 +443,7 @@ function Scorecard({ view, compact }: { view: GolfView; compact: boolean }) {
   const summary = roundSummary(view.strokes);
   return (
     <div
-      className="absolute inset-x-0 bottom-[max(0.5rem,env(safe-area-inset-bottom))] flex justify-center px-2"
+      className="absolute inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] flex justify-center px-2"
       onPointerDown={(event) => event.stopPropagation()}
     >
       <div

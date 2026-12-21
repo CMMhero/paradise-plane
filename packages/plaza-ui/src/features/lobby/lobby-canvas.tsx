@@ -3,6 +3,7 @@ import {
   areaAt,
   clampToWalk,
   doorAt,
+  followRoute,
   freeSpot,
   inUseRange,
   objectAt,
@@ -12,6 +13,7 @@ import {
   type LobbyInteraction,
   type LobbyRoomDef,
   type LobbyRoomId,
+  type NavRoute,
   type RoomDoor,
   type RoomObject,
   type Seat,
@@ -31,6 +33,7 @@ import {
   dragLook,
   easeZoom,
   follow,
+  leadLimit,
   GLIDE_HOLD_MS,
   pastPanThreshold,
   pinchZoom,
@@ -88,7 +91,15 @@ export type Controls = {
   keys: Set<string>;
   /** The joystick, each axis -1 to 1. */
   joy: Point;
+  /**
+   * Where a tapped or picked walk goes. Set it with `walkTo` (anything that assigns it directly,
+   * like the pets and mini golf, still works: the route is planned from its value each frame).
+   */
   target: Point | null;
+  /** The route round blocks to `target` (lobby-nav.ts), planned on the first frame after it changes. */
+  route: NavRoute | null;
+  /** Where this frame's walk aims: the next waypoint of `route`, eased round corners. */
+  aim: Point | null;
   /** A seat we are walking to; claimed once we are close. */
   pendingSeat: string | null;
   /** A wave, high five or pat picked from someone's card while out of reach: we walk up, then send it. */
@@ -101,6 +112,8 @@ export const createControls = (): Controls => ({
   keys: new Set(),
   joy: { x: 0, y: 0 },
   target: null,
+  route: null,
+  aim: null,
   pendingSeat: null,
   pendingInteract: null,
   pendingUse: null,
@@ -140,7 +153,7 @@ export function sitOrStand(state: LobbyState, controls: Controls, onStand: () =>
   if (!seat) return;
   controls.pendingInteract = null;
   controls.pendingSeat = seat.id;
-  controls.target = { x: seat.x, y: seat.y };
+  walkTo(controls, { x: seat.x, y: seat.y });
 }
 
 /** Walk to `seat` and sit (or lie down) on arrival, dropping any other walk-up. For E and Z. */
@@ -148,7 +161,42 @@ export function walkToSeat(controls: Controls, seat: Seat): void {
   controls.pendingInteract = null;
   controls.pendingUse = null;
   controls.pendingSeat = seat.id;
-  controls.target = { x: seat.x, y: seat.y };
+  walkTo(controls, { x: seat.x, y: seat.y });
+}
+
+/**
+ * Walk to `point` (or stop, with null) round whatever stands in the way. The route is planned
+ * once, on the next frame, against the room you are in then (`steerWalk`); a new call drops the
+ * old route. The pending seat, object or person is left to the caller.
+ */
+export function walkTo(controls: Controls, point: Point | null): void {
+  controls.target = point;
+  controls.route = null;
+  controls.aim = null;
+}
+
+/**
+ * One frame of a tapped walk: follows (and plans, and re-plans) the route to `controls.target`
+ * and sets `controls.aim`. At the end of the route the walk is over: a goal that could not be
+ * reached also drops the seat or person it was for, so it is not planned again every frame.
+ */
+export function steerWalk(controls: Controls, room: LobbyRoomDef, pos: Point, now: number): void {
+  if (!controls.target) {
+    controls.route = null;
+    controls.aim = null;
+    return;
+  }
+  const step = followRoute(controls.route, room, pos, controls.target, now);
+  if (step.kind === "walk") {
+    controls.route = step.route;
+    controls.aim = step.aim;
+    return;
+  }
+  walkTo(controls, null);
+  if (!step.reached) {
+    controls.pendingSeat = null;
+    controls.pendingInteract = null;
+  }
 }
 
 /** What the person is pressing, as one intent: keys and the joystick beat a tapped spot. */
@@ -163,7 +211,8 @@ export function intentOf(controls: Controls): Intent {
     }
   }
   if (dx !== 0 || dy !== 0) return { dx: Math.max(-1, Math.min(1, dx)), dy: Math.max(-1, Math.min(1, dy)) };
-  return controls.target ? { tx: controls.target.x, ty: controls.target.y } : null;
+  const aim = controls.target ? (controls.aim ?? controls.target) : null;
+  return aim ? { tx: aim.x, ty: aim.y } : null;
 }
 
 export type Spot = {
@@ -367,7 +416,7 @@ export function LobbyCanvas({
             resetDoorGate(gate, now);
             // A walk tapped, a seat or object picked in the last room means nothing here: left over,
             // it walked people straight into this room's doors.
-            controls.target = null;
+            walkTo(controls, null);
             controls.pendingSeat = null;
             controls.pendingInteract = null;
             controls.pendingUse = null;
@@ -380,20 +429,24 @@ export function LobbyCanvas({
             const stop = them ? approachPoint(self.pos, them) : null;
             if (!them || !stop) {
               controls.pendingInteract = null;
-              if (reach.walking) controls.target = null;
+              if (reach.walking) walkTo(controls, null);
               if (them) live.current.onInteract(reach.sub, reach.action);
             } else {
               reach.walking = true;
+              // Not `walkTo`: a goal that follows someone keeps its route and only re-plans once
+              // they have moved off it (`followRoute`).
               controls.target = stop;
             }
           }
+          // Round desks, ponds and racks, not into them: aims this frame's walk at the route's next waypoint.
+          steerWalk(controls, room, self.pos, now);
           const intent = intentOf(controls);
           const seated = seatOf(room, you.person.seat) !== null;
           // Seated and not steering: stay put. Any key, stick or tap walks off the seat.
           live.current.onWalk(seated && !intent ? null : intent, dt);
           if ("dx" in (intent ?? {})) {
             // Steering by hand ends a tapped walk: letting go must not resume the old route.
-            controls.target = null;
+            walkTo(controls, null);
             controls.pendingSeat = null;
             controls.pendingInteract = null;
             controls.pendingUse = null;
@@ -403,20 +456,20 @@ export function LobbyCanvas({
           pets.steer(self.pos, controls, intent !== null && "dx" in intent, now);
           if (controls.target) {
             const goal = clampToWalk(room, controls.target);
-            if (Math.hypot(goal.x - self.pos.x, goal.y - self.pos.y) < 0.01) controls.target = null;
+            if (Math.hypot(goal.x - self.pos.x, goal.y - self.pos.y) < 0.01) walkTo(controls, null);
           }
           const pending = seatOf(room, controls.pendingSeat);
           // Claim on arrival, not before: a step sent after the claim would walk off the seat again.
           if (pending && self.pos.x === pending.x && self.pos.y === pending.y) {
             controls.pendingSeat = null;
-            controls.target = null;
+            walkTo(controls, null);
             live.current.onSit(pending.id);
           }
           const using = objectById(room, controls.pendingUse);
           // Used on arrival at its spot, or once standing still within reach (a block cut the walk short).
           if (using && (!controls.target || (!self.moving && inUseRange(using, self.pos)))) {
             controls.pendingUse = null;
-            controls.target = null;
+            walkTo(controls, null);
             if (inUseRange(using, self.pos)) live.current.onUseObject(using);
           }
           const door = doorToEnter(gate, room, self.pos, self.moving, now);
@@ -452,7 +505,13 @@ export function LobbyCanvas({
         followCam.x = lastLook.x;
         followCam.y = lastLook.y;
       }
-      const followed = follow(followCam, golfFocus(local) ?? local, dt, motion.matches);
+      const followed = follow(
+        followCam,
+        golfFocus(local) ?? local,
+        dt,
+        motion.matches,
+        leadLimit(view, BAR_INSET, camera.current.scale),
+      );
       camera.current = cameraFor(room, view, followed, BAR_INSET, shownZoom);
       if (look) {
         const v = glide.current;
@@ -631,8 +690,9 @@ export function LobbyCanvas({
     // A tap on a machine, screen, rack or the lift walks to its spot and uses it there.
     const object = hit.kind === "seat" ? null : objectAt(room, point);
     controls.pendingUse = object?.id ?? null;
-    // A tap on a pond or a rack walks to its nearest edge, so the walk ends.
-    controls.target = object ? object.stand : freeSpot(room, hit.at);
+    // A tap on a pond or a rack walks to its nearest edge, so the walk ends; the route goes round
+    // anything in between.
+    walkTo(controls, object ? object.stand : freeSpot(room, hit.at));
   };
 
   const local = (event: ReactPointerEvent<HTMLCanvasElement>): Point => {

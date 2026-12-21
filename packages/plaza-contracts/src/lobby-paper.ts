@@ -1,0 +1,91 @@
+import type { LobbyRoomId } from "./lobby.ts";
+import type { RoomObject } from "./lobby-objects.ts";
+
+/**
+ * Paper stacks (v2.36): scratch paper on tables and desks. Each is a local `prop` with bind
+ * `paperstack`; using one opens a sheet you can type or draw on. What you write is NOT saved: it
+ * lives in this browser's memory, only you see it, and it is gone when you leave the room, reload,
+ * or leave it untouched for a while (plaza-ui `paper-store.ts`). So nothing here travels to the
+ * server and no server limit applies.
+ *
+ * Placements are rows in `STACKS`, kept apart from the room tables (like lobby-stickies.ts and
+ * lobby-phone.ts); a room's table only spreads `paperStackObjects(id)` into its objects. A new
+ * desk is one new row. The contracts tests check every stack is on free floor, clear of blocks and
+ * other small props, with a stand spot on free floor off the doors where E picks that stack.
+ *
+ * Still art is `room-art-paper.ts`, the panel `panel-paper.tsx`, the live scribble `world-paper.tsx`.
+ */
+
+export const PAPER_BIND = "paperstack";
+/** A stack's footprint: small enough to count as a gadget on furniture (painted over the table). */
+export const PAPER_SIZE = { w: 16, h: 12 } as const;
+/** The longest note you can type on a sheet. */
+export const PAPER_TEXT_MAX = 600;
+/** How long an untouched sheet lives before it is wiped. */
+export const PAPER_IDLE_MS = 15 * 60_000;
+
+type Row = {
+  id: string;
+  /** Top-left corner of the stack. */
+  at: readonly [number, number];
+  /** Where you stand to use it. */
+  stand: { x: number; y: number };
+  /** Footprint, when not `PAPER_SIZE`. */
+  size?: readonly [number, number];
+};
+
+const STACKS: Partial<Record<LobbyRoomId, readonly Row[]>> = {
+  // Two stacks on the table's inner side, each used from between two chairs.
+  meeting: [
+    { id: "paper-1", at: [470, 372], stand: { x: 480, y: 466 } },
+    { id: "paper-2", at: [690, 372], stand: { x: 680, y: 466 } },
+  ],
+  // The study table, and two desks' right-hand corner (the left one holds gadgets and pads).
+  library: [
+    { id: "paper-1", at: [722, 268], stand: { x: 672, y: 300 } },
+    { id: "paper-2", at: [214, 158], stand: { x: 244, y: 246 } },
+    { id: "paper-3", at: [406, 276], stand: { x: 436, y: 366 } },
+  ],
+  // The right-hand corner of four desks (chair at x, y: stack at x + 16, y - 54), used from the floor in front.
+  office: [
+    { id: "paper-1", at: [336, 266], stand: { x: 364, y: 354 } },
+    { id: "paper-2", at: [528, 266], stand: { x: 556, y: 354 } },
+    { id: "paper-3", at: [528, 406], stand: { x: 556, y: 494 } },
+    { id: "paper-4", at: [928, 546], stand: { x: 956, y: 634 } },
+  ],
+  // Four of the cafe's round tables: a corner of the top between the two cups, used from the south side.
+  cafe: [
+    { id: "paper-1", at: [613, 163], size: [14, 9], stand: { x: 620, y: 214 } },
+    { id: "paper-2", at: [833, 283], size: [14, 9], stand: { x: 840, y: 334 } },
+    { id: "paper-3", at: [613, 403], size: [14, 9], stand: { x: 620, y: 454 } },
+    { id: "paper-4", at: [833, 403], size: [14, 9], stand: { x: 840, y: 454 } },
+  ],
+  // The pantry's two round tables, beside the mugs.
+  pantry: [
+    { id: "paper-1", at: [308, 350], size: [14, 10], stand: { x: 344, y: 394 } },
+    { id: "paper-2", at: [600, 350], size: [14, 10], stand: { x: 590, y: 394 } },
+  ],
+  // The coffee table (below the mug) and the board-game table.
+  lounge: [
+    { id: "paper-1", at: [240, 320], size: [14, 10], stand: { x: 270, y: 372 } },
+    { id: "paper-2", at: [320, 628], size: [14, 10], stand: { x: 330, y: 712 } },
+  ],
+};
+
+const stack = ({ id, at: [x, y], stand, size }: Row): RoomObject => ({
+  id,
+  kind: "prop",
+  bind: PAPER_BIND,
+  label: "Paper stack",
+  x,
+  y,
+  w: size?.[0] ?? PAPER_SIZE.w,
+  h: size?.[1] ?? PAPER_SIZE.h,
+  stand,
+});
+
+/** The paper stacks of room `id`, spread into its `objects`. */
+export const paperStackObjects = (id: LobbyRoomId): readonly RoomObject[] => (STACKS[id] ?? []).map(stack);
+
+export const isPaperStack = (object: Pick<RoomObject, "kind" | "bind">): boolean =>
+  object.kind === "prop" && object.bind === PAPER_BIND;

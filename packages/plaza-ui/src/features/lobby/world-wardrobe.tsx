@@ -693,6 +693,8 @@ export function wardrobeHandlers() {
     },
     "prop:mirror": { verb: () => "Look in the mirror", Panel: MirrorPanel, draw: drawReflection },
     "prop:vanity": { verb: () => "Look in the mirror", Panel: MirrorPanel, draw: drawReflection },
+    // The gym lockers: the same try-on and save panel, to change into or out of workout clothes.
+    "prop:locker": { verb: () => "Change clothes", Panel: MirrorPanel },
   } satisfies Record<string, ObjectHandler>;
 }
 

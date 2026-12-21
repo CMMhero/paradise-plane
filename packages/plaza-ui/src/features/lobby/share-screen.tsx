@@ -1,3 +1,4 @@
+import { shareViewerCap } from "@plaza/contracts";
 import { Maximize, Minimize, RefreshCw, Volume2, VolumeX } from "lucide-react";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { Button } from "../../components/ui/button";
@@ -6,7 +7,8 @@ import { ToggleGroup, ToggleGroupItem } from "../../components/ui/toggle-group";
 import { Hint } from "../../components/ui/tooltip";
 import { cn } from "../../lib/utils";
 import { shareController, useShareLocal } from "./share";
-import { useShare, useShareRefusal } from "./share-store";
+import type { ViewerFailure } from "./share-peers";
+import { shareRoom, useShare, useShareRefusal } from "./share-store";
 
 /**
  * The shared screen itself, for the Share panel and the mini player: the presenter's picture as it
@@ -56,6 +58,15 @@ function useElementFullscreen(ref: RefObject<HTMLElement | null>) {
   return { active, supported, toggle };
 }
 
+/** Why the picture did not come, in plain words (the operator's side is docs/screen-share.md). */
+export const SHARE_FAILURE_TEXT: Record<ViewerFailure, string> = {
+  no_offer:
+    "Could not connect to the presenter: their browser is not answering. Try again, or ask them to share again.",
+  blocked:
+    "Could not connect to the presenter: the network blocks a direct link, and Plaza has no relay (TURN) server set up for that.",
+  relay_blocked: "Could not connect to the presenter, even through the relay. A firewall may be blocking it.",
+};
+
 /** What the screen says instead of a picture, or null when it shows one. */
 export function screenMessage(input: {
   presenting: boolean;
@@ -63,8 +74,11 @@ export function screenMessage(input: {
   paused: boolean;
   optedOut: boolean;
   full: boolean;
+  /** How many may watch this screen (for the "full" message). */
+  cap?: number;
   canWatch: boolean;
   status: "waiting" | "connecting" | "live" | "failed" | null;
+  failure?: ViewerFailure | null;
   hasStream: boolean;
 }): { text: string; retry?: boolean } | null {
   if (!input.live) return { text: "Nobody is sharing right now." };
@@ -72,9 +86,17 @@ export function screenMessage(input: {
   if (input.presenting) return input.hasStream ? null : { text: "Starting…" };
   if (!input.canWatch) return { text: "This browser cannot show a shared screen." };
   if (input.optedOut) return { text: "You stopped watching." };
-  if (input.full) return { text: "Eight people are watching already, the most one presenter can send to." };
+  if (input.full)
+    return {
+      text: `${input.cap ?? 8} people are watching already, the most one presenter can send to. You get the picture when someone stops watching.`,
+    };
   if (input.status === "failed")
-    return { text: "Could not connect to the presenter. A strict network may block it.", retry: true };
+    return {
+      text: input.failure
+        ? SHARE_FAILURE_TEXT[input.failure]
+        : "Could not connect to the presenter. A strict network may block it.",
+      retry: true,
+    };
   if (input.status === "live" && input.hasStream) return null;
   return { text: "Connecting to the presenter…" };
 }
@@ -98,8 +120,10 @@ export function ShareScreen({ object, compact = false }: { object: string; compa
     paused: state?.paused ?? false,
     optedOut: local.optedOut !== null && local.optedOut === state?.sid,
     full: refusal?.object === object && refusal.reason === "full" && !local.viewer,
+    cap: shareViewerCap(shareRoom() ?? "", object),
     canWatch: shareController().canWatch(),
     status: local.viewer?.status ?? null,
+    failure: local.viewer?.failure ?? null,
     hasStream: stream !== null,
   });
 

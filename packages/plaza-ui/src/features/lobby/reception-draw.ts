@@ -1,4 +1,5 @@
 import { DEFAULT_AVATAR, LOBBY_SKINS, type LobbyAvatar, type LobbyRoomDef } from "@plaza/contracts";
+import { animateFigure, animInput, type HandTargets } from "./figure-anim";
 import { drawFigure } from "./figure-draw";
 import { canvasFont } from "./lobby-font";
 import type { PhotoCache } from "./photo-cache";
@@ -10,7 +11,7 @@ import type { PhotoCache } from "./photo-cache";
  * them and waves. Reduced motion keeps her still at the keyboard.
  */
 
-export const RECEPTIONIST = { name: "Sari", x: 660, y: 226 } as const;
+export const RECEPTIONIST = { name: "Receptionist", x: 660, y: 226 } as const;
 
 const AVATAR: LobbyAvatar = {
   ...DEFAULT_AVATAR,
@@ -23,12 +24,16 @@ const AVATAR: LobbyAvatar = {
   mouth: "smile",
 };
 
+/** Her animation state's key (figure-anim.ts); no real person's `sub` looks like this. */
+export const RECEPTIONIST_KEY = "npc:receptionist";
+
 /** Where the desk's counter top starts: she is cut off below it. */
 const COUNTER_Y = 238;
 /** How close to the desk front someone must be for a wave. */
 const WAVE_RANGE = 170;
 const DESK_FRONT = { x: 660, y: 330 };
 
+/** `wave` swings -1..1 while someone stands at the desk (never exactly 0 then), 0 otherwise. */
 export type ReceptionistPose = { facing: "down" | "left" | "right"; typing: boolean; wave: number };
 
 /** What she is doing at `now`, given where people are. Pure, for tests. */
@@ -72,6 +77,7 @@ export function drawReception(
     font: string;
     photos: PhotoCache;
     people: readonly { x: number; y: number }[];
+    dtMs?: number;
   },
 ) {
   if (room.id !== "hallway") return;
@@ -91,11 +97,21 @@ export function drawReception(
   ctx.fillText("PIPES · FLANGES · FITTINGS", 660, 78);
   ctx.restore();
 
+  // One figure, one pair of arms: typing hands and the wave are the figure's own arms reaching
+  // (figure-anim.ts blends them), never a second arm drawn over a resting one.
+  const input = animInput(RECEPTIONIST.x, RECEPTIONIST.y, now, frame.dtMs ?? 16, reducedMotion);
+  input.gesture = pose.wave !== 0 ? "wave" : null;
+  input.gestureMs = now;
+  input.hands = pose.typing ? typingHands(now) : null;
+  // Leaning in to type, eased like the rest so looking up never snaps.
+  input.turn = pose.typing ? 0.04 : 0;
+  const anim = animateFigure(RECEPTIONIST_KEY, input, 7);
   ctx.save();
   ctx.beginPath();
   ctx.rect(RECEPTIONIST.x - 60, RECEPTIONIST.y - 90, 120, COUNTER_Y - (RECEPTIONIST.y - 90));
   ctx.clip();
-  ctx.translate(RECEPTIONIST.x, RECEPTIONIST.y + (pose.typing ? Math.round(Math.sin(now / 90) * 0.6) : 0));
+  // Typing, she bobs a little over the keys (smoothly: no whole-pixel steps).
+  ctx.translate(RECEPTIONIST.x, RECEPTIONIST.y + (pose.typing && !reducedMotion ? Math.sin(now / 90) * 0.6 : 0));
   drawFigure(ctx, {
     avatar: AVATAR,
     initials: "SA",
@@ -108,42 +124,28 @@ export function drawReception(
     font,
     photos: frame.photos,
     seed: 7,
-    lean: pose.typing ? 0.04 : 0,
+    lean: anim.turn,
+    pose: anim.pose,
   });
   ctx.restore();
-  // Hands: tapping at the keyboard, or one up and waving.
-  ctx.fillStyle = AVATAR.skin ?? "#e8b88a";
-  if (pose.typing) {
-    for (const [dx, phase] of [
-      [-9, 0],
-      [9, 1.7],
-    ] as const) {
-      const tap = Math.max(0, Math.sin(now / 70 + phase)) * 1.6;
-      ctx.beginPath();
-      ctx.arc(RECEPTIONIST.x + dx, COUNTER_Y + 1 - tap, 3.2, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  } else if (pose.wave !== 0) {
-    const side = pose.facing === "left" ? -1 : 1;
-    const hx = RECEPTIONIST.x + side * (20 + pose.wave * 5);
-    const hy = RECEPTIONIST.y - 34 - Math.abs(pose.wave) * 2;
-    ctx.strokeStyle = AVATAR.color;
-    ctx.lineWidth = 5;
-    ctx.lineCap = "round";
-    ctx.beginPath();
-    ctx.moveTo(RECEPTIONIST.x + side * 11, RECEPTIONIST.y - 14);
-    ctx.lineTo(hx, hy + 4);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(hx, hy, 3.6, 0, Math.PI * 2);
-    ctx.fill();
-  }
   // Her nameplate on the counter.
   ctx.save();
   ctx.font = canvasFont(font, 4.2, 700);
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillStyle = "#2b2b2b";
-  ctx.fillText(`${RECEPTIONIST.name} · Reception`, 660, 257);
+  ctx.fillText(RECEPTIONIST.name, 660, 257);
   ctx.restore();
+}
+
+const keys: HandTargets = { lx: 0, ly: 0, rx: 0, ry: 0 };
+
+/** Her hands on the keyboard just behind the counter's edge (figure space), tapping out of step. */
+export function typingHands(now: number): HandTargets {
+  const y = COUNTER_Y - RECEPTIONIST.y - 1.5;
+  keys.lx = -7;
+  keys.ly = y - Math.max(0, Math.sin(now / 70)) * 1.6;
+  keys.rx = 7;
+  keys.ry = y - Math.max(0, Math.sin(now / 70 + 1.7)) * 1.6;
+  return keys;
 }

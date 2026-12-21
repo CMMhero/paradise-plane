@@ -119,21 +119,40 @@ export class FakePeer {
   }
 }
 
-/** A scheduler that runs nothing until told to. */
+/**
+ * A scheduler that runs nothing until told to: `runAll` fires every timer now, `advance` moves its
+ * own clock and fires the timers that fall due, in order (timers they schedule fire too when due).
+ */
 export function manualScheduler() {
   let next = 0;
-  const timers = new Map<number, () => void>();
+  let time = 0;
+  const timers = new Map<number, { fn: () => void; at: number }>();
   return {
-    schedule: (fn: () => void) => {
+    schedule: (fn: () => void, ms = 0) => {
       next += 1;
-      timers.set(next, fn);
+      timers.set(next, { fn, at: time + ms });
       return next;
     },
     cancel: (handle: unknown) => void timers.delete(handle as number),
     runAll() {
       const due = [...timers.values()];
       timers.clear();
-      for (const fn of due) fn();
+      for (const { fn } of due) fn();
+    },
+    advance(ms: number) {
+      const until = time + ms;
+      for (;;) {
+        let first: [number, { fn: () => void; at: number }] | null = null;
+        for (const entry of timers) if (entry[1].at <= until && (!first || entry[1].at < first[1].at)) first = entry;
+        if (!first) break;
+        timers.delete(first[0]);
+        time = first[1].at;
+        first[1].fn();
+      }
+      time = until;
+    },
+    get now() {
+      return time;
     },
     get pending() {
       return timers.size;

@@ -3,8 +3,10 @@ import { shade, type Fill, type Paint, type Radius } from "./room-art-kit";
 import { paintDirectory, paintReception } from "./room-art-ground";
 import { UPSTAIRS_THINGS } from "./room-art-upstairs";
 import { ANNEX_THINGS } from "./room-art-annex";
+import { MUSHOLLA_ART } from "./room-art-musholla";
 import { WARDROBE_ART } from "./room-art-wardrobe";
 import { PHONE_ART } from "./room-art-phone";
+import { PAPER_ART } from "./room-art-paper";
 import { STICKY_ART } from "./room-art-stickies";
 import { OFFICE_KIT_ART } from "./room-art-office-kit";
 import { paintGolfBoard, paintMinigolf } from "./minigolf-draw";
@@ -758,6 +760,8 @@ const PAINTERS: Record<string, Painter> = {
   ...UPSTAIRS_THINGS,
   // The server room's racks and the archive's shelving rails (room-art-annex.ts).
   ...ANNEX_THINGS,
+  // The musholla's mihrab, shelf, jadwal board and taps (room-art-musholla.ts).
+  ...MUSHOLLA_ART,
   // Clocks: the face and digits are drawn live, crisp at any zoom; the wall gets a shadow and a housing.
   analog: (p, o) => p.ellipse(o.x + o.w / 2 + 1.5, o.y + o.h / 2 + 2.5, o.w / 2, o.h / 2, "rgba(24,14,30,0.18)"),
   digital: (p, o) => {
@@ -813,6 +817,8 @@ const PAINTERS: Record<string, Painter> = {
   ...PHONE_ART,
   // Sticky note pads (room-art-stickies.ts); the top sheet curls live (world-stickies.tsx).
   ...STICKY_ART,
+  // Paper stacks (room-art-paper.ts); the top sheet and its scribble are live (world-paper.tsx).
+  ...PAPER_ART,
   // The office kit (room-art-office-kit.ts); pumps, doors, lids, pages and drawers are live (world-office-kit.ts).
   ...OFFICE_KIT_ART,
   // Mini golf (minigolf-draw.ts): the putter rack paints the whole course with it.
@@ -821,6 +827,8 @@ const PAINTERS: Record<string, Painter> = {
   // Painted by the room's own decor, or entirely live.
   arcade: () => {},
   painting: () => {},
+  // The gym's locker row is painted by the gym's decor (room-art-upstairs.ts).
+  locker: () => {},
   tips: () => {},
   duck: () => {},
   rubik: (p, o) => p.contact(o.x + o.w / 2, o.y + o.h - 1, o.w * 0.55, 2.5, 0.3),

@@ -12,6 +12,7 @@ import {
   easeZoom,
   pastPanThreshold,
   follow,
+  leadLimit,
   pinchZoom,
   readZoom,
   saveZoom,
@@ -304,5 +305,60 @@ describe("drag to pan", () => {
     pan.clear();
     expect(listener).toHaveBeenCalledTimes(2);
     expect(pan.get()).toBeNull();
+  });
+});
+
+describe("deep zoom", () => {
+  const phone = { width: 390, height: 780 };
+  const FRAME = 1000 / 60;
+
+  test("the range reaches 6x and the + steps arrive at it, then stop", () => {
+    expect(ZOOM_MAX).toBeGreaterThanOrEqual(6);
+    let zoom = 1;
+    for (let i = 0; i < 12 && zoom < ZOOM_MAX; i++) zoom = stepZoom(zoom, 1);
+    expect(zoom).toBe(ZOOM_MAX);
+    expect(stepZoom(zoom, 1)).toBe(ZOOM_MAX);
+    // And back out through 1.
+    for (let i = 0; i < 20 && zoom > 1; i++) zoom = stepZoom(zoom, -1);
+    expect(zoom).toBe(1);
+  });
+
+  test("a zoom saved under the old 2.5 cap is still read as it was", () => {
+    const storage = { getItem: () => "2.5" };
+    expect(readZoom(storage)).toBe(2.5);
+  });
+
+  test("the camera lead shrinks with the view so you stay on screen at max zoom", () => {
+    const scale = cameraFor(lounge, phone, null, 68, ZOOM_MAX).scale;
+    const lead = leadLimit(phone, 68, scale);
+    expect(lead).toBeLessThan(64);
+    expect(lead).toBeGreaterThan(0);
+    expect(leadLimit(phone, 68, 1)).toBe(58.5);
+    expect(leadLimit(phone, 68, 0)).toBe(64);
+  });
+
+  test("walking fast at max zoom keeps you inside the view and the camera inside the walls", () => {
+    const f = createFollow();
+    const speed = 160; // room units per second
+    let you = { x: 200, y: 300 };
+    follow(f, you, FRAME, false);
+    for (let i = 0; i < 240; i++) {
+      you = { x: you.x + (speed * FRAME) / 1000, y: you.y };
+      const cam0 = cameraFor(lounge, phone, f, 68, ZOOM_MAX);
+      const focus = follow(f, you, FRAME, false, leadLimit(phone, 68, cam0.scale));
+      const cam = cameraFor(lounge, phone, focus, 68, ZOOM_MAX);
+      const onScreen = roomToScreen(cam, you.x, you.y);
+      expect(onScreen.x).toBeGreaterThan(0);
+      expect(onScreen.x).toBeLessThan(phone.width);
+      expect(cam.x).toBeGreaterThanOrEqual(0);
+      expect(cam.x + phone.width / cam.scale).toBeLessThanOrEqual(lounge.size.width + 1e-6);
+    }
+  });
+
+  test("panning clamps to the walls at max zoom", () => {
+    const scale = cameraFor(lounge, phone, null, 68, ZOOM_MAX).scale;
+    const far = clampLook(lounge.size, phone, scale, 68, { x: -500, y: 9999 });
+    expect(far.x).toBeCloseTo(phone.width / scale / 2);
+    expect(far.y).toBeCloseTo(lounge.size.height - (phone.height - 68) / scale / 2);
   });
 });

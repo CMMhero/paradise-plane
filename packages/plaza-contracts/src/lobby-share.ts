@@ -207,6 +207,10 @@ export const LobbyShareHandoverRequest = z.object({
  * What a signal carries. `offer` and `answer` are SDP; `candidates` a JSON array of
  * `RTCIceCandidateInit`; `restart` asks the presenter for a fresh offer; `quality` a `ShareQuality`
  * the viewer wants; `bye` ends one viewer's connection (with a reason the viewer may show).
+ *
+ * Only the presenter offers (no glare). A viewer that has no working connection a while after it
+ * was listed sends `restart`; the presenter ignores it while its own unanswered offer is still on
+ * the way, and otherwise rebuilds.
  */
 export const SHARE_SIGNAL_TYPES = ["offer", "answer", "candidates", "restart", "quality", "bye"] as const;
 export const ShareSignalType = z.enum(SHARE_SIGNAL_TYPES);
@@ -227,6 +231,17 @@ const signalBody = {
     .max(SHARE_SIGNAL_MAX_PARTS - 1),
   parts: z.int().min(1).max(SHARE_SIGNAL_MAX_PARTS),
   data: z.string().max(SHARE_SIGNAL_CHUNK),
+  /**
+   * Which of the presenter's connections to this viewer the signal belongs to (counts up per
+   * share). The presenter numbers each offer; the answer, the candidates and a `bye` carry the
+   * number back, so a signal for a connection that was already rebuilt is dropped instead of being
+   * applied to the new one. On a `restart` it is the last offer the viewer had (0: none).
+   */
+  conn: z
+    .int()
+    .min(0)
+    .max(2 ** 31)
+    .optional(),
 };
 const partsInRange = (signal: { part: number; parts: number; type: ShareSignalType }) =>
   signal.part < signal.parts && (signal.parts === 1 || signal.type === "offer" || signal.type === "answer");

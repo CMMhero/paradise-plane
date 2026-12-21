@@ -1,5 +1,6 @@
 import {
   DEFAULT_AVATAR,
+  isLocker,
   isMirror,
   isShoeRack,
   LOBBY_ROOMS,
@@ -37,20 +38,22 @@ const lock = (field: LockedPart["field"], value: string, level = 3): LockedPart 
   badge: null,
 });
 
-test("racks stand at the lobby entrance, the rest area door and the garden gate; mirrors in the lobby, rest area and pantry", () => {
+test("racks stand at the lobby entrance, the rest area door, the garden gate and the musholla; mirrors in the lobby, rest area and pantry", () => {
   const where = (test: (o: Parameters<typeof isShoeRack>[0]) => boolean) =>
     LOBBY_ROOMS.filter((room) => room.objects.some(test))
       .map((room) => room.id)
       .sort();
-  expect(where(isShoeRack)).toEqual(["garden", "hallway", "rest"]);
+  expect(where(isShoeRack)).toEqual(["garden", "hallway", "musholla", "rest"]);
   expect(where(isMirror)).toEqual(["hallway", "pantry", "rest"]);
+  // The gym's locker row opens the same outfit panel as the mirrors.
+  expect(where(isLocker)).toEqual(["gym"]);
   // The big rack is by the entrance (the bottom wall, near the spawn); its spot is where E picks it.
   const hall = roomById("hallway");
   const rack = hall.objects.find((o) => o.bind === "shoerack")!;
   expect(rack.y + rack.h).toBeGreaterThan(hall.size.height - 90);
   expect(Math.abs(rack.x - (hall.spawn.x + hall.spawn.w))).toBeLessThan(400);
   for (const room of LOBBY_ROOMS)
-    for (const o of room.objects.filter((x) => isShoeRack(x) || isMirror(x)))
+    for (const o of room.objects.filter((x) => isShoeRack(x) || isMirror(x) || isLocker(x)))
       expect(objectNear(room, o.stand)?.id, `${room.id}/${o.id}`).toBe(o.id);
 });
 

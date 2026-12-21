@@ -2,6 +2,8 @@ import { shareBitrate, type ShareSignalType } from "@plaza/contracts";
 import { beforeAll, beforeEach, describe, expect, test } from "vite-plus/test";
 import { FakePeer, FakeStream, FakeTrack, flush, manualScheduler } from "./share-fakes.test-util";
 import {
+  DISCONNECT_GRACE_MS,
+  OFFER_STALE_MS,
   createPresenterPeers,
   createViewerPeer,
   packCandidates,
@@ -17,12 +19,18 @@ beforeAll(() => {
 
 type Sent = { to: string; type: ShareSignalType; data: string };
 let sent: Sent[];
-const send = (to: string, type: ShareSignalType, data: string) => void sent.push({ to, type, data });
+/** The connection each sent signal was tagged with, in step with `sent`. */
+let conns: (number | undefined)[];
+const send = (to: string, type: ShareSignalType, data: string, conn?: number) => {
+  sent.push({ to, type, data });
+  conns.push(conn);
+};
 const createPeer = ((config: RTCConfiguration) => new FakePeer(config)) as unknown as PeerFactory;
 const peerAt = (index: number) => FakePeer.all[index]!;
 
 beforeEach(() => {
   sent = [];
+  conns = [];
   FakePeer.all = [];
 });
 
@@ -31,7 +39,14 @@ function presenter() {
   const video = new FakeTrack("video");
   const audio = new FakeTrack("audio");
   const stream = new FakeStream([video, audio]) as unknown as MediaStream;
-  const peers = createPresenterPeers({ createPeer, iceServers: [{ urls: "stun:x" }], stream, send, scheduler });
+  const peers = createPresenterPeers({
+    createPeer,
+    iceServers: [{ urls: "stun:x" }],
+    stream,
+    send,
+    scheduler,
+    now: () => scheduler.now,
+  });
   return { peers, scheduler, video, audio };
 }
 
@@ -210,4 +225,136 @@ test("candidate packing stays under a signal part and skips junk on the way in",
   expect(unpackCandidates(JSON.stringify([{ candidate: 1 }, null, { candidate: "ok" }]))).toEqual([
     { candidate: "ok" },
   ]);
+});
+
+describe("presenter: glare, stale signals and recovery", () => {
+  test("an answer or candidates for an older connection are ignored after a rebuild", async () => {
+    const { peers, scheduler } = presenter();
+    peers.sync(["budi"]);
+    await flush();
+    expect(conns).toEqual([1]);
+    // The viewer asks again after the offer went stale: a fresh connection, a new number.
+    scheduler.advance(OFFER_STALE_MS);
+    await peers.onSignal("budi", "restart", "", 0);
+    await flush();
+    expect(FakePeer.all).toHaveLength(2);
+    expect(sent.at(-1)).toEqual({ to: "budi", type: "offer", data: "offer-2" });
+    expect(conns.at(-1)).toBe(2);
+    // The answer to the first offer crossed the restart: dropped, not applied to the new connection.
+    await peers.onSignal("budi", "answer", "answer-to-1", 1);
+    await peers.onSignal("budi", "candidates", JSON.stringify([{ candidate: "old" }]), 1);
+    expect(peerAt(1).remoteDescription).toBeNull();
+    await peers.onSignal("budi", "answer", "answer-to-2", 2);
+    await peers.onSignal("budi", "candidates", JSON.stringify([{ candidate: "new" }]), 2);
+    await flush();
+    expect(peerAt(1).remoteDescription?.sdp).toBe("answer-to-2");
+    expect(peerAt(1).added).toEqual([{ candidate: "new" }]);
+  });
+
+  test("a restart that crosses an offer still on its way is not answered with a second offer", async () => {
+    const { peers, scheduler } = presenter();
+    peers.sync(["budi"]);
+    await flush();
+    scheduler.advance(OFFER_STALE_MS - 1);
+    await peers.onSignal("budi", "restart", "", 0);
+    await flush();
+    expect(FakePeer.all).toHaveLength(1);
+    expect(sent.filter((s) => s.type === "offer")).toHaveLength(1);
+    // Once the viewer answered, a restart always rebuilds (a refreshed tab, a dead path).
+    await peers.onSignal("budi", "answer", "a", 1);
+    await peers.onSignal("budi", "restart", "", 1);
+    await flush();
+    expect(FakePeer.all).toHaveLength(2);
+  });
+
+  test("a connection that stays disconnected is rebuilt; a short blip is not", async () => {
+    const { peers, scheduler } = presenter();
+    peers.sync(["budi"]);
+    await flush();
+    peerAt(0).state("connected");
+    peerAt(0).state("disconnected");
+    scheduler.advance(DISCONNECT_GRACE_MS - 1);
+    peerAt(0).state("connected");
+    scheduler.advance(DISCONNECT_GRACE_MS);
+    await flush();
+    expect(FakePeer.all).toHaveLength(1);
+    peerAt(0).state("disconnected");
+    scheduler.advance(DISCONNECT_GRACE_MS);
+    await flush();
+    expect(peerAt(0).closed).toBe(true);
+    expect(FakePeer.all).toHaveLength(2);
+    expect(sent.at(-1)).toEqual({ to: "budi", type: "offer", data: "offer-2" });
+  });
+
+  test("a connection that got through is allowed a fresh rebuild the next time it drops", async () => {
+    const { peers } = presenter();
+    peers.sync(["budi"]);
+    await flush();
+    peerAt(0).state("failed");
+    await flush();
+    peerAt(1).state("connected");
+    peerAt(1).state("failed");
+    await flush();
+    // Rebuilt again instead of a bye: the retry budget refills once a connection works.
+    expect(FakePeer.all).toHaveLength(3);
+    expect(sent.some((s) => s.type === "bye")).toBe(false);
+  });
+});
+
+describe("viewer: stale signals and watchdog", () => {
+  function viewer(iceServers: RTCIceServer[] = []) {
+    const statuses: string[] = [];
+    const scheduler = manualScheduler();
+    const peer = createViewerPeer({
+      createPeer,
+      iceServers,
+      presenter: "ana",
+      send,
+      onStream: () => {},
+      onStatus: (status) => statuses.push(status),
+      scheduler,
+    });
+    return { peer, statuses, scheduler };
+  }
+
+  test("candidates for a newer offer wait for it; an older offer, candidates or bye are ignored", async () => {
+    const { peer, statuses } = viewer();
+    await peer.onSignal("offer", "two", 2);
+    await flush();
+    expect(conns.at(-1)).toBe(2);
+    await peer.onSignal("offer", "one", 1);
+    await peer.onSignal("candidates", JSON.stringify([{ candidate: "old" }]), 1);
+    await peer.onSignal("bye", "failed", 1);
+    await flush();
+    expect(FakePeer.all).toHaveLength(1);
+    expect(peerAt(0).added).toEqual([]);
+    expect(statuses.at(-1)).toBe("connecting");
+    await peer.onSignal("candidates", JSON.stringify([{ candidate: "three" }]), 3);
+    await peer.onSignal("offer", "three", 3);
+    await flush();
+    expect(peerAt(1).added).toEqual([{ candidate: "three" }]);
+  });
+
+  test("the restart says which offer the viewer last had", async () => {
+    const { peer, scheduler } = viewer();
+    await peer.onSignal("offer", "one", 4);
+    await flush();
+    scheduler.advance(60_000);
+    expect(sent.find((s) => s.type === "restart")).toBeDefined();
+    expect(conns[sent.findIndex((s) => s.type === "restart")]).toBe(4);
+  });
+
+  test("live clears the watchdog; dropping out of live starts it again", async () => {
+    const { peer, scheduler, statuses } = viewer();
+    await peer.onSignal("offer", "one", 1);
+    await flush();
+    peerAt(0).state("connected");
+    scheduler.advance(10 * 60_000);
+    expect(sent.some((s) => s.type === "restart")).toBe(false);
+    peerAt(0).state("disconnected");
+    expect(statuses.at(-1)).toBe("connecting");
+    scheduler.advance(10 * 60_000);
+    expect(sent.some((s) => s.type === "restart")).toBe(true);
+    expect(peer.status).toBe("failed");
+  });
 });

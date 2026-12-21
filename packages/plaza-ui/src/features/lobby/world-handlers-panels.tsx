@@ -11,6 +11,7 @@ import { drawTv } from "./watch-draw";
 import { trainingTvHandler } from "./training-tv";
 import { wardrobeHandlers } from "./world-wardrobe";
 import { phoneHandlers } from "./world-phone";
+import { paperHandlers } from "./world-paper";
 import { stickyHandlers } from "./world-stickies";
 import { golfHandlers } from "./panel-minigolf";
 import type { ObjectHandler, registerObjectHandler } from "./world-objects";
@@ -43,6 +44,8 @@ export function panelHandlers() {
     ...phoneHandlers(),
     // Sticky note pads: your stickies from the host (world-stickies.tsx).
     ...stickyHandlers(),
+    // Paper stacks: scratch paper to type or draw on, kept in memory only (world-paper.tsx).
+    ...paperHandlers(),
     // Mini golf in the garden: the putter rack starts a round, the board shows your bests.
     ...golfHandlers(),
   } satisfies Record<string, ObjectHandler>;

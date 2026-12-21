@@ -13,6 +13,7 @@ import {
   slidingGate,
   snakePlanter,
 } from "./room-art-site";
+import { slotNear, spansIn, wallBoxes, type WallBox } from "./wall-slots";
 
 /**
  * The ground floor's still art since v2.35: the reception lobby (room id `hallway`) and the garage
@@ -44,6 +45,30 @@ export function ceilingServices(p: Paint, width: number, acAt: readonly number[]
     for (let i = 0; i < 4; i++) p.rect(x - 20, 14 + i * 4, 40, 1.4, "rgba(80,90,100,0.28)");
     p.ellipse(x + 18, 27, 1.4, 1.4, "#5ad18f");
   }
+}
+
+/** An AC cassette is 52 wide and hangs from y 10 to 32; it keeps this band clear of other wall things. */
+const AC_W = 52;
+const AC_BAND = [4, 38] as const;
+
+/**
+ * Where the room's AC cassettes go: each as near its preferred centre as the wall allows, clear of
+ * the room's objects and top doors and of `decor` (the painter's own wall pieces), and of each
+ * other. One that finds no room is left off.
+ */
+export function acSlots(room: LobbyRoomDef, prefer: readonly number[], decor: readonly WallBox[] = []): number[] {
+  const taken = spansIn([...wallBoxes(room), ...decor], AC_BAND[0], AC_BAND[1]);
+  const out: number[] = [];
+  for (const centre of prefer) {
+    const x = slotNear(
+      centre,
+      AC_W,
+      [14, room.size.width - 14],
+      [...taken, ...out.map((c) => [c - AC_W / 2, c + AC_W / 2] as const)],
+    );
+    if (x !== null) out.push(x + AC_W / 2);
+  }
+  return out;
 }
 
 /** A white panel full of organic holes with warm light behind it (the office's column partitions). */
@@ -89,7 +114,8 @@ const FLOOR_CHIPS = ["#8b7fe0", "#e07a2f", "#3c64b1", "#2f9e6e"];
 
 export function paintLobby(p: Paint, room: LobbyRoomDef) {
   const { width, height } = room.size;
-  ceilingServices(p, width, [700, 1220, 1640]);
+  // The logo wall and its two light columns (below) take the middle of the wall.
+  ceilingServices(p, width, acSlots(room, [145, 1350, 1740], [{ x: 456, y: 6, w: 408, h: 92 }]));
   // The reception corner's carpet, the runner from the entrance to the lift and the waiting rug.
   speckled(p, 440, 110, 440, 300);
   rug(p, 900, 150, 120, 556, ["#a89c88", "#bdb29e", "#c9bfac", "#f4ecdb"], 8);
@@ -203,9 +229,9 @@ export function paintLobby(p: Paint, room: LobbyRoomDef) {
   bigPlant(p, 70, 700);
   bigPlant(p, 1850, 700);
   plant(p, 1550, 300);
-  // A fire extinguisher by the warehouse door.
-  p.box(250, 52, 10, 26, "#c81e2c", 3);
-  p.box(252, 46, 6, 6, "#2b2b2b", 2);
+  // A fire extinguisher by the warehouse door (its right side; the mirror is on its left).
+  p.box(432, 52, 10, 26, "#c81e2c", 3);
+  p.box(434, 46, 6, 6, "#2b2b2b", 2);
 }
 
 /** The curved reception counter: oak top, mint front, a monitor, a bell, flowers and a nameplate. */
@@ -305,21 +331,25 @@ function rollerDoor(p: Paint, x: number, w: number, wallBottom: number) {
   for (const px of [x - 8, x + w]) hazard(p, px, 8, 8, wallBottom - 8);
 }
 
+/** The garage building's roller doors (x, width) and the workshop pegboard, on the garage's top wall. */
+const ROLLER_DOORS = [
+  [520, 240],
+  [785, 230],
+  [1055, 310],
+] as const;
+const ROLLER_DOORS_SPAN: WallBox = { x: 512, y: 8, w: 1373 - 512, h: 90 };
+const PEGBOARD: WallBox = { x: 1410, y: 12, w: 150, h: 70 };
+
 export function paintGarage(p: Paint, room: LobbyRoomDef, palette: Palette) {
   const { width } = room.size;
   const wallBottom = room.walk.minY - 26;
   // Corrugated metal wall.
   if (p.rich) for (let x = 0; x < width; x += 12) p.rect(x, 6, 5, wallBottom - 36, "rgba(0,0,0,0.07)");
-  ceilingServices(p, width, [470]);
+  ceilingServices(p, width, acSlots(room, [470], [ROLLER_DOORS_SPAN, PEGBOARD]));
   // The garage building's bays behind the parked vehicles.
-  for (const [x, w] of [
-    [520, 240],
-    [785, 230],
-    [1055, 310],
-  ] as const)
-    rollerDoor(p, x, w, wallBottom);
+  for (const [x, w] of ROLLER_DOORS) rollerDoor(p, x, w, wallBottom);
   // Pegboard with tools over the bench.
-  p.box(1410, 12, 150, 70, { v: ["#c9a16b", "#b08850"] }, 3, 2);
+  p.box(PEGBOARD.x, PEGBOARD.y, PEGBOARD.w, PEGBOARD.h, { v: ["#c9a16b", "#b08850"] }, 3, 2);
   if (p.rich)
     for (let y = 18; y < 78; y += 8) for (let x = 1416; x < 1556; x += 8) p.rect(x, y, 1.4, 1.4, "rgba(60,40,20,0.35)");
   for (const [x, y, w, h, colour] of [

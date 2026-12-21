@@ -11,11 +11,12 @@ import {
   type RoomObject,
   type Seat,
 } from "@plaza/contracts";
-import { drawFigure } from "./figure-draw";
+import { lieShown, type FigureAnim, type RestSpot } from "./figure-anim";
+import { restPose } from "./figure-draw";
+import { drawResting } from "./figure-rest";
 import { canvasFont } from "./lobby-font";
 import type { DrawPerson, Scene } from "./lobby-draw";
 import { drawReception } from "./reception-draw";
-import { beddingOf } from "./room-art-world";
 import { drawVehicles } from "./vehicles-draw";
 import { drawMinigolf } from "./minigolf-draw";
 import { drawAmbientBelow, drawSteam, drawWindowWeather } from "./world-ambient";
@@ -204,73 +205,28 @@ export function drawObjectFocus(ctx: CanvasRenderingContext2D, scene: Scene) {
   ctx.fillText(label, cx, cy + size * 0.05);
 }
 
-/**
- * A person lying on a bed or hammock: their head on the pillow, tucked in, with Zzz. Returns false
- * (and draws nothing) for anyone not lying down, so the caller draws them as usual.
- */
-export function drawLying(ctx: CanvasRenderingContext2D, scene: Scene, drawn: DrawPerson): boolean {
-  const { room, now, reducedMotion } = scene;
-  const person = drawn.entry.person;
+/** The bed or hammock `person` lies on, as figure-rest.ts draws it, or null. */
+export function restSpotOf(room: LobbyRoomDef, person: LobbyPerson): RestSpot | null {
   const seat = seatOfPerson(room, person);
-  if (seatPose(seat) !== "lie" || !seat) return false;
-  const index = room.seats.indexOf(seat);
-  const t = reducedMotion ? 0 : now;
-  ctx.save();
-  ctx.translate(drawn.pos.x, drawn.pos.y);
-  const figure = {
-    avatar: person.avatar,
-    initials: person.initials,
-    photo: person.photo,
-    facing: "down" as const,
-    seated: true,
-    walking: false,
-    now,
-    reducedMotion,
-    font: scene.font,
-    photos: scene.photos,
-  };
-  if (seat.kind === "bed") {
-    ctx.translate(0, -12);
-    drawFigure(ctx, figure);
-    ctx.fillStyle = beddingOf(index);
-    ctx.fillRect(-28, 4, 56, 52);
-    ctx.fillStyle = "#f4f1ea";
-    ctx.fillRect(-28, 4, 56, 6);
-  } else {
-    // A hammock sways; the sleeper lies across it, head to the left.
-    ctx.rotate(Math.sin(t / 900) * 0.04);
-    ctx.save();
-    ctx.translate(-18, -2);
-    ctx.rotate(-Math.PI / 2);
-    drawFigure(ctx, figure);
-    ctx.restore();
-    ctx.fillStyle = "#e5533d";
-    ctx.fillRect(-6, -12, 50, 26);
-    ctx.fillStyle = "#e9b824";
-    for (let i = 0; i < 3; i++) ctx.fillRect(-6, -8 + i * 8, 50, 3);
-  }
-  if (drawn.isYou) {
-    ctx.strokeStyle = scene.accent;
-    ctx.lineWidth = 2.5;
-    if (seat.kind === "bed") ctx.strokeRect(-34, -28, 68, 100);
-    else ctx.strokeRect(-50, -20, 100, 40);
-  }
-  ctx.fillStyle = "#ffffff";
-  ctx.textAlign = "left";
-  ctx.textBaseline = "alphabetic";
-  for (let i = 0; i < 3; i++) {
-    const phase = reducedMotion ? i / 3 : (((t / 1400 + i / 3) % 1) + 1) % 1;
-    ctx.globalAlpha = reducedMotion ? 0.9 : 1 - phase;
-    ctx.font = canvasFont(scene.font, R * (0.45 + phase * 0.4), 700);
-    ctx.fillText("z", 12 + phase * 14, -26 - phase * 24);
-  }
-  ctx.restore();
-  return true;
+  if (!seat || seatPose(seat) !== "lie") return null;
+  return { x: seat.x, y: seat.y, kind: seat.kind === "hammock" ? "hammock" : "bed", index: room.seats.indexOf(seat) };
+}
+
+/**
+ * A person lying on a bed or hammock, or getting in or out of one (figure-rest.ts, driven by the
+ * animation layer's `anim`). Returns false (and draws nothing) for anyone up and about, so the
+ * caller draws them as usual. Without `anim`, someone on a bed is drawn fully lying down.
+ */
+export function drawLying(ctx: CanvasRenderingContext2D, scene: Scene, drawn: DrawPerson, anim?: FigureAnim): boolean {
+  if (anim) return drawResting(ctx, scene, drawn, anim);
+  const rest = restSpotOf(scene.room, drawn.entry.person);
+  if (!rest) return false;
+  return drawResting(ctx, scene, drawn, { lie: 1, rest, pose: restPose(), x: rest.x, y: rest.y });
 }
 
 /** How much higher a name tag sits over someone lying down (their head is on the pillow, above the seat). */
 export function tagLift(room: LobbyRoomDef, person: LobbyPerson): number {
-  return seatPose(seatOfPerson(room, person)) === "lie" ? 16 : 0;
+  return 16 * lieShown(person.sub, seatPose(seatOfPerson(room, person)) === "lie" ? 1 : 0);
 }
 
 /**

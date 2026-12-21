@@ -1,5 +1,5 @@
 import type { LobbyRoomDef, RoomObject, Seat } from "@plaza/contracts";
-import { ceilingServices } from "./room-art-ground";
+import { acSlots, ceilingServices } from "./room-art-ground";
 import { bigPlant, hash, plant, rug, shade, sheen, type Paint } from "./room-art-kit";
 
 /**
@@ -209,12 +209,22 @@ function poster(p: Paint, x: number, y: number, colour: string) {
   });
 }
 
+/** The gym's two posters (x, y, colour) either side of the mirror wall. */
+const GYM_POSTERS = [
+  [260, 20, "#e5533d"],
+  [1204, 24, "#2f6fb5"],
+] as const;
+const posterBox = ([x, y]: readonly [number, number, string]) => ({ x, y, w: 44, h: 58 });
+
 export function paintGym(p: Paint, room: LobbyRoomDef) {
   const { width } = room.size;
-  ceilingServices(p, width, [280, 980]);
   // The mirror wall (x 340 to 880) is left bare for the mirrors; posters either side.
-  poster(p, 260, 20, "#e5533d");
-  poster(p, 1204, 24, "#2f6fb5");
+  ceilingServices(
+    p,
+    width,
+    acSlots(room, [100, 1120], [{ x: 340, y: 0, w: 540, h: 98 }, ...GYM_POSTERS.map(posterBox)]),
+  );
+  for (const [x, y, colour] of GYM_POSTERS) poster(p, x, y, colour);
   // Floor markings on the rubber: a sprint lane and the weights area's border.
   for (let x = 120; x < 900; x += 40) p.rect(x, 474, 22, 4, "#e9b824");
   p.stroke("rgba(244,241,234,0.45)", 2.5, (c) => c.roundRect(80, 262, 900, 194, 6));
@@ -265,7 +275,7 @@ export function paintGym(p: Paint, room: LobbyRoomDef) {
 export function paintMeeting(p: Paint, room: LobbyRoomDef) {
   const { width, height } = room.size;
   const wallBottom = room.walk.minY - 26;
-  ceilingServices(p, width, [300, 820]);
+  ceilingServices(p, width, acSlots(room, [353, 820]));
   // Glass walls: clear panes with a frosted band and steel mullions, the office blurred beyond.
   p.rect(0, 8, width, wallBottom - 38, { v: ["rgba(220,236,244,0.55)", "rgba(190,214,226,0.5)"] });
   for (let x = 0; x < width; x += 140) p.rect(x, 8, 3, wallBottom - 38, "#9aa3ab");

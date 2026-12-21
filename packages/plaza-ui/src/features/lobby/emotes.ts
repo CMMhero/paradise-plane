@@ -1,4 +1,5 @@
-import { EMOTE_GLYPH, LobbyEmote } from "@plaza/contracts";
+import { EMOTE_GLYPH, INTERACTION_GLYPH, LobbyEmote, type LobbyInteraction } from "@plaza/contracts";
+import type { GestureKind } from "./figure-draw";
 
 /** How the character moves while an emote shows. The glyph always floats up over the head. */
 export type EmoteMotion = "bounce" | "spin" | "sway" | "nod" | "still";
@@ -55,6 +56,39 @@ export const EMOTES: readonly EmoteInfo[] = LobbyEmote.options.map((id) => ({
 }));
 
 export const emoteInfo = (id: LobbyEmote): EmoteInfo => EMOTES.find((emote) => emote.id === id)!;
+
+/** The arm gestures emotes play (the figure's own arm moves; no second arm is drawn). */
+const EMOTE_GESTURES: Partial<Record<LobbyEmote, GestureKind>> = {
+  wave: "wave",
+  "high-five": "high-five",
+  cheer: "cheer",
+  party: "cheer",
+  clap: "clap",
+  salute: "salute",
+};
+
+/** What the arms do for an interaction, on both sides of it (the sender and the one it was for). */
+const INTERACTION_GESTURES: Record<LobbyInteraction, GestureKind> = {
+  wave: "wave",
+  "high-five": "high-five",
+  pat: "pat",
+};
+const BY_GLYPH = new Map(
+  (Object.keys(INTERACTION_GLYPH) as LobbyInteraction[]).map((action) => [
+    INTERACTION_GLYPH[action],
+    INTERACTION_GESTURES[action],
+  ]),
+);
+
+/**
+ * The arm gesture for what someone shows: an emote of theirs, or (with `emote` null) an
+ * interaction, told apart by its glyph. Null when the arms stay as they are.
+ */
+export function gestureOf(shown: { emote: LobbyEmote | null; glyph: string } | null | undefined): GestureKind | null {
+  if (!shown) return null;
+  if (shown.emote) return EMOTE_GESTURES[shown.emote] ?? null;
+  return BY_GLYPH.get(shown.glyph) ?? null;
+}
 
 /** The emotes on keys 1 to 9 until the person picks their own. */
 export const DEFAULT_FAVOURITES: readonly LobbyEmote[] = [

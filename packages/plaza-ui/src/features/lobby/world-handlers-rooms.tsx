@@ -46,7 +46,7 @@ function ReceptionPanel({ room, goToRoom, onClose }: ObjectPanelProps) {
     <div className="flex flex-col gap-4 p-4">
       <div className="rounded-lg bg-layer-1 p-3">
         <p className="text-14 font-medium">
-          {greetingAt(now)}! I'm {RECEPTIONIST.name}.
+          {greetingAt(now)}! I'm the {RECEPTIONIST.name.toLowerCase()}.
         </p>
         <p className="text-12 text-secondary">{date}</p>
         <p className="mt-2 text-13 text-secondary">{funLineAt(now)}</p>
@@ -157,7 +157,7 @@ function GymBoardPanel() {
 
 export function roomHandlers() {
   return {
-    "prop:reception": { verb: () => `Talk to ${RECEPTIONIST.name}`, Panel: ReceptionPanel },
+    "prop:reception": { verb: () => `Talk to the ${RECEPTIONIST.name.toLowerCase()}`, Panel: ReceptionPanel },
     "prop:directory": { verb: () => "Read the directory", Panel: ReceptionPanel, draw: drawDirectory },
     "screen:garage-board": { verb: () => "Check the deliveries", Panel: DeliveryPanel },
     "screen:gym-board": { verb: () => "Read the gym board", Panel: GymBoardPanel },

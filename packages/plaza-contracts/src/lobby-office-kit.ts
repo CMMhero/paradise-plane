@@ -73,7 +73,7 @@ const KIT: Partial<Record<LobbyRoomId, readonly RoomObject[]>> = {
     // The office printer by the aquarium: drawn over the decor's printer, same spot.
     kit(B.printer, "printer", "Office printer", [1176, 370, 74, 66], { x: 1215, y: 480 }),
     // Beside the low cabinet of ring binders under the wall screens.
-    kit(B.fileCabinet, "cabinet", "Filing cabinet", [1206, 90, CABINET.w, CABINET.h], { x: 1223, y: 196 }),
+    kit(B.fileCabinet, "cabinet", "Filing cabinet", [1214, 90, CABINET.w, CABINET.h], { x: 1231, y: 196 }),
   ],
   library: [
     // A print corner below the desks: the printer beside the filing cabinet.
@@ -100,7 +100,8 @@ const KIT: Partial<Record<LobbyRoomId, readonly RoomObject[]>> = {
   ],
   rest: [
     // On the wall between the tip board and the lift.
-    kit(B.sanitizer, "sanitizer", "Hand sanitizer", [852, 34, WALL_GEL.w, WALL_GEL.h], { x: 859, y: 168 }),
+    // By the water cooler: left of the lift it sat on the lift's frame.
+    kit(B.sanitizer, "sanitizer", "Hand sanitizer", [1056, 34, WALL_GEL.w, WALL_GEL.h], { x: 1063, y: 168 }),
   ],
 };
 

@@ -85,13 +85,15 @@ export const ANNEX_ROOMS: readonly LobbyRoomDef[] = [
         label: "Status wall",
         bind: "server-wall",
         x: 50,
-        y: 14,
+        // Below the cable ladder along the top of the wall.
+        y: 20,
         w: 180,
         h: 72,
         stand: { x: 140, y: 170 },
       },
       wallClock("clock", 340, 48, 150, "digital"),
-      lightSwitch(1010, { x: 1010, y: 150 }),
+      // Left of the fire suppression panel (the gas cylinder hangs at the right end of the wall).
+      lightSwitch(912, { x: 912, y: 150 }),
     ],
     blocks: [
       ...SERVER_RACKS.map(({ x, y }) => ({ x, y, w: SERVER_RACK_SIZE.w, h: SERVER_RACK_SIZE.h })),
@@ -146,7 +148,8 @@ export const ANNEX_ROOMS: readonly LobbyRoomDef[] = [
         stand: { x: 886, y: 300 },
       },
       wallClock("clock", 900, 50, 150),
-      lightSwitch(700, { x: 700, y: 160 }),
+      // Left of the retention notice.
+      lightSwitch(620, { x: 640, y: 160 }),
     ],
     blocks: [
       ARCHIVE_SHELVING,

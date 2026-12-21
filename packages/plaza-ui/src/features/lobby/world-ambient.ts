@@ -809,7 +809,14 @@ export function washAt(now: number, cloud: number): { colour: string; alpha: num
   return wash;
 }
 // Windowless rooms keep their own light: the server room and the archive (v2.35) too.
-const ROOM_LIT: ReadonlySet<LobbyRoomId> = new Set(["library", "hallway", "warehouse", "server", "archive"]);
+const ROOM_LIT: ReadonlySet<LobbyRoomId> = new Set([
+  "library",
+  "hallway",
+  "warehouse",
+  "server",
+  "archive",
+  "musholla",
+]);
 
 /**
  * After people, under the lights-off tint: rain and fog outdoors, the time-of-day wash (greyer
