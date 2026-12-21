@@ -1,6 +1,7 @@
 import { Dialog } from "radix-ui";
 import { Button } from "../ui/button";
 import { finishLabel, RARITY_INFO, type CardDef, type Finish, type Rarity } from "./card-model";
+import { fitCard, layoutOf } from "./card-fit";
 import { TcgCard } from "./tcg-card";
 
 export type Inspected = { card: CardDef; rarity?: Rarity; finish?: Finish; serial?: number | null; total?: number };
@@ -35,6 +36,7 @@ export function CardInspector({ inspected, onClose }: { inspected: Inspected | n
                 tilt={1.2}
                 className="tcg-inspect"
               />
+              <FullText inspected={inspected} />
               <p className="pointer-events-none absolute inset-x-0 bottom-5 text-center text-13 text-white/60">
                 Move your cursor or finger across the card
               </p>
@@ -51,5 +53,25 @@ export function CardInspector({ inspected, onClose }: { inspected: Inspected | n
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
+  );
+}
+
+/** The card's whole text, shown only when the face had to cut something with an ellipsis (a last resort, see card-fit.ts). */
+function FullText({ inspected }: { inspected: NonNullable<Inspected> }) {
+  const { card, finish } = inspected;
+  if (!fitCard(card, layoutOf(finish)).clamped) return null;
+  return (
+    <div
+      data-testid="card-full-text"
+      className="absolute inset-x-4 bottom-12 mx-auto max-w-sm rounded-lg bg-black/70 p-3 text-13 text-white/90"
+    >
+      <p className="font-semibold">{card.typeLine}</p>
+      {card.moves.map((move) => (
+        <p key={move.name}>
+          <b>{move.name}</b>: {move.text}
+        </p>
+      ))}
+      <p className="italic text-white/70">{card.flavor}</p>
+    </div>
   );
 }

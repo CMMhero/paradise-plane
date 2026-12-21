@@ -1,4 +1,6 @@
 import { initialsOf, isAway, type LobbyOnline } from "@plaza/contracts";
+import { AvatarBorder, usePersonStyles } from "../../../components/cosmetics";
+import { ringWidth } from "../../../components/cosmetics/avatar-border";
 import { Avatar, AvatarFallback, AvatarImage } from "../../../components/ui/avatar";
 import { cn } from "../../../lib/utils";
 import { AvatarSwatch } from "../avatar-swatch";
@@ -12,22 +14,29 @@ export function PersonFace({
   avatarUrl,
   online,
   size = 36,
+  sub,
 }: {
   name: string;
   avatarUrl: string | null;
   online: LobbyOnline | null;
   size?: number;
+  /** Their Collection border comes from the surrounding `PeopleStyles` (none without one). */
+  sub?: string;
 }) {
+  const { border } = usePersonStyles(sub);
+  const face = border === "none" ? size : size - 2 * ringWidth(size);
   return (
     <span className="relative shrink-0" style={{ width: size, height: size }}>
-      {online ? (
-        <AvatarSwatch avatar={online.avatar} initials={online.initials} photo={online.photo} size={size} />
-      ) : (
-        <Avatar className="size-full">
-          {avatarUrl && <AvatarImage src={avatarUrl} alt="" />}
-          <AvatarFallback className="text-12">{initialsOf(name)}</AvatarFallback>
-        </Avatar>
-      )}
+      <AvatarBorder border={border} size={size}>
+        {online ? (
+          <AvatarSwatch avatar={online.avatar} initials={online.initials} photo={online.photo} size={face} />
+        ) : (
+          <Avatar style={{ width: face, height: face }}>
+            {avatarUrl && <AvatarImage src={avatarUrl} alt="" />}
+            <AvatarFallback className="text-12">{initialsOf(name)}</AvatarFallback>
+          </Avatar>
+        )}
+      </AvatarBorder>
       {online && (
         <span
           aria-hidden

@@ -1,4 +1,5 @@
 import { facingOfStep, freeSpot, type LobbyRoomDef, type Point, type SeasonId } from "@plaza/contracts";
+import { clampDt, follower, followTo, speedOf, type Follower } from "./ease";
 import type { DrawPerson } from "./lobby-draw";
 import {
   clearLine,
@@ -61,6 +62,20 @@ const FOLLOW: Record<
   cat: { range: 110, leash: 50, keep: 30, speed: 90, chance: 0.22 },
 };
 
+/**
+ * The walk-to state of the canvas's `Controls` (lobby-canvas.tsx). Setting `target` alone would leave
+ * the old planned route (and its aim) in place, so the walk would head for the previous spot first:
+ * `walkToward` clears both, as the canvas's own `walkTo` does.
+ */
+export type WalkControls = { target: Point | null; route: unknown; aim: Point | null };
+
+/** Sends the walk to `point` (or stops it with null), dropping any planned route. */
+export function walkToward(controls: WalkControls, point: Point | null): void {
+  controls.target = point;
+  controls.route = null;
+  controls.aim = null;
+}
+
 /** What pets-draw.ts needs to draw one pet this frame. */
 export type PetDraw = {
   pet: RoomPet;
@@ -104,9 +119,13 @@ type Slot = {
   seed: number;
   state: PetState;
   draw: PetDraw;
-  /** The offset from the scheduled spot (following someone), eased each frame. */
-  ox: number;
-  oy: number;
+  /** The offset from the scheduled spot (following someone): a critically damped follower, so it never kinks. */
+  off: Follower;
+  /** Trotting over to its wanted spot (with hysteresis, so the gait does not flicker at the ends). */
+  trotting: boolean;
+  wasEasing: boolean;
+  /** The last way it was heading while it trotted; kept when it slows to a stop. */
+  heading: PetState["facing"];
   patAt: number;
   patX: number;
   patY: number;
@@ -150,8 +169,10 @@ export class PetLayer {
         visible: false,
         look: 0,
       },
-      ox: 0,
-      oy: 0,
+      off: follower(),
+      trotting: false,
+      wasEasing: false,
+      heading: "down",
       patAt: -Infinity,
       patX: 0,
       patY: 0,
@@ -187,7 +208,9 @@ export class PetLayer {
     taken: ReadonlySet<string>;
     view: ViewRect;
   }): PetFrame {
-    const { t, now, dtMs, people, self, reducedMotion, taken, view } = input;
+    const { t, now, people, self, reducedMotion, taken, view } = input;
+    // A frame after a stall (a hidden tab) counts as a short one: nothing flings across the room.
+    const dtMs = clampDt(input.dtMs);
     this.frameData.reducedMotion = reducedMotion;
     for (const slot of this.slots) {
       const { pet, state: s, draw: d } = slot;
@@ -199,8 +222,11 @@ export class PetLayer {
         s.facing = "down";
         s.phase = 0;
         s.ball = "none";
-        slot.ox = 0;
-        slot.oy = 0;
+        slot.off.x = 0;
+        slot.off.y = 0;
+        slot.off.vx = 0;
+        slot.off.vy = 0;
+        slot.trotting = false;
       } else {
         petStateAt(pet, t, s);
       }
@@ -222,8 +248,8 @@ export class PetLayer {
       let follow: Point | null = null;
       const idle = s.pose !== "walk" && s.pose !== "run" && s.pose !== "sleep" && s.ball === "none";
       if (reacting) {
-        tx = slot.ox;
-        ty = slot.oy;
+        tx = slot.off.x;
+        ty = slot.off.y;
       } else if (
         !reducedMotion &&
         idle &&
@@ -258,25 +284,33 @@ export class PetLayer {
         }
       }
 
-      // Ease toward the wanted offset at the pet's trot.
-      const ddx = tx - slot.ox;
-      const ddy = ty - slot.oy;
-      const gap = Math.hypot(ddx, ddy);
-      const reach = (cfg.speed * dtMs) / 1000;
-      const k = gap > reach ? reach / gap : 1;
-      const prevX = d.x;
-      const prevY = d.y;
-      slot.ox += ddx * k;
-      slot.oy += ddy * k;
-      let x = s.x + slot.ox;
-      let y = s.y + slot.oy;
+      // Ease toward the wanted offset: critically damped, capped at the pet's trot, so it speeds up
+      // and slows down instead of starting and stopping dead.
+      const off = slot.off;
+      followTo(off, tx, ty, 0.32, dtMs, cfg.speed);
+      let x = s.x + off.x;
+      let y = s.y + off.y;
       if (!petMayStand(this.room, { x, y }) || !petClearOfBlocks(this.room, { x, y })) {
-        slot.ox = 0;
-        slot.oy = 0;
-        x = s.x;
-        y = s.y;
+        // Something is in the way: draw back toward the scheduled spot, not a jump onto it.
+        off.x *= 0.5;
+        off.y *= 0.5;
+        off.vx = 0;
+        off.vy = 0;
+        x = s.x + off.x;
+        y = s.y + off.y;
+        if (!petMayStand(this.room, { x, y }) || !petClearOfBlocks(this.room, { x, y })) {
+          off.x = 0;
+          off.y = 0;
+          x = s.x;
+          y = s.y;
+        }
       }
-      const easing = gap > 0.5 && s.pose !== "walk" && s.pose !== "run";
+      const pace = speedOf(off);
+      const gap = Math.hypot(tx - off.x, ty - off.y);
+      // Start trotting past a clear pace, stop only once nearly there and slow.
+      if (slot.trotting) slot.trotting = pace > 5 || gap > 2;
+      else slot.trotting = pace > 14 || gap > 8;
+      const easing = slot.trotting && s.pose !== "walk" && s.pose !== "run";
 
       d.x = x;
       d.y = y;
@@ -294,11 +328,15 @@ export class PetLayer {
         d.phase = now - slot.patAt;
       } else if (easing) {
         d.pose = "walk";
-        d.facing = facingOfStep({ x: prevX, y: prevY }, { x, y }) ?? s.facing;
+        if (!slot.wasEasing) slot.heading = d.facing;
+        // Only a real move turns it: a tiny one keeps the last heading (no flicker at the ends).
+        if (pace > 12) slot.heading = facingOfStep({ x: 0, y: 0 }, { x: off.vx, y: off.vy }) ?? slot.heading;
+        d.facing = slot.heading;
       } else if (follow) {
         d.pose = "sit";
         d.facing = facingOfStep({ x, y }, follow) ?? s.facing;
       }
+      slot.wasEasing = easing && !reacting;
       d.heart = reacting && !slot.refused ? (now - slot.patAt) / PAT_MS : -1;
       d.refused = reacting && slot.refused;
       d.tag = reacting;
@@ -365,7 +403,7 @@ export class PetLayer {
    * A tap at `point`: on a pet in reach, pat it; on one further off, walk over (`controls.target`)
    * and pat it on arrival (see `steer`). True when the tap hit a pet.
    */
-  tap(point: Point, self: Point | null, controls: { target: Point | null }, now: number): boolean {
+  tap(point: Point, self: Point | null, controls: WalkControls, now: number): boolean {
     const pet = this.petAt(point);
     if (!pet) return false;
     const d = this.slotOf(pet.id)!.draw;
@@ -377,7 +415,7 @@ export class PetLayer {
     if (!self) return true;
     const target = this.approach(d, self);
     this.pending = { id: pet.id, target };
-    controls.target = target;
+    walkToward(controls, target);
     return true;
   }
 
@@ -385,7 +423,7 @@ export class PetLayer {
    * Each frame while walking over to pat: keeps the walk aimed at the pet (it may wander off) and
    * pats it once in reach. Any steering by key or stick, or a new tap elsewhere, drops it.
    */
-  steer(self: Point | null, controls: { target: Point | null }, steering: boolean, now: number): void {
+  steer(self: Point | null, controls: WalkControls, steering: boolean, now: number): void {
     const pending = this.pending;
     if (!pending) return;
     const slot = this.slotOf(pending.id);
@@ -396,13 +434,13 @@ export class PetLayer {
     const d = slot.draw;
     if (Math.hypot(d.x - self.x, d.y - self.y) <= PAT_RANGE) {
       this.pending = null;
-      controls.target = null;
+      walkToward(controls, null);
       this.pat(pending.id, self, now);
       return;
     }
     if (Math.hypot(d.x - pending.target.x, d.y - pending.target.y) > PAT_RANGE * 0.6) {
       pending.target = this.approach(d, self);
-      controls.target = pending.target;
+      walkToward(controls, pending.target);
     }
   }
 

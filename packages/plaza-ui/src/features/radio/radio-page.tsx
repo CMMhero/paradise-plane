@@ -17,6 +17,7 @@ import { apiErrorCopy, OFF_COPY } from "./radio-format";
 import { radioPlayer } from "./radio-player";
 import { RoomBadge, RoomsGrid } from "./rooms-grid";
 import { useCloseRoom, useRadioSnapshot, useRooms } from "./use-radio";
+import { useRadioKeys } from "./use-radio-controls";
 
 function Status({ children, error = false }: { children: string; error?: boolean }) {
   return (
@@ -128,6 +129,8 @@ export function RadioPage() {
   useEffect(() => {
     if (sub) radioPlayer.use(sub);
   }, [sub]);
+  // Space and the media Play/Pause key pause and resume (or play the open room when nothing plays).
+  useRadioKeys(room);
 
   const open = (id: string | null) => setParams(id ? { room: id } : {}, { replace: false });
   const person: Me | null = me.data ? { sub: me.data.sub, isAdmin: me.data.role === "admin" } : null;

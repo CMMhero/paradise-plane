@@ -1,11 +1,13 @@
 import { INTERACTION_GLYPH, type LobbyInteraction, type LobbyOnline } from "@plaza/contracts";
 import { X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { StyledName, stylesOf, usePeopleStyles } from "../../../components/cosmetics";
 import { Button } from "../../../components/ui/button";
 import { useOutsideClose } from "../lobby-layers";
 import { ModerateMenu } from "../moderation";
 import { PersonActions } from "../person-actions";
 import { placeCard } from "../person-pick";
+import { openShowcaseInspect } from "../showcase-inspect";
 
 const ACTIONS: { action: LobbyInteraction; label: string }[] = [
   { action: "wave", label: "Wave" },
@@ -38,6 +40,8 @@ type Props = {
   canInteract: boolean;
   /** Admins and moderators get a small Moderate menu at the foot of the card. */
   canModerate?: boolean;
+  /** They pinned something (presence carries it): shows a Showcase button. */
+  hasShowcase?: boolean;
   onInteract: (action: LobbyInteraction) => void;
   /** Escape, the close button, or an action that leaves the card. The caller puts focus back in the room. */
   onClose: () => void;
@@ -59,10 +63,12 @@ export function PersonCard({
   bottomInset,
   canInteract,
   canModerate = false,
+  hasShowcase = false,
   onInteract,
   onClose,
 }: Props) {
   const badge = person?.badge ?? null;
+  const nameStyle = stylesOf(usePeopleStyles([sub]), sub).name_style;
   const ref = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState<{ left: number; top: number } | null>(null);
   // A tap on the room, or anywhere off the card, puts it away.
@@ -125,7 +131,9 @@ export function PersonCard({
     >
       <div className="flex items-start justify-between gap-2 pl-1">
         <span className="min-w-0 pt-1.5">
-          <span className="line-clamp-2 text-16 font-semibold break-words">{name}</span>
+          <span className="line-clamp-2 text-16 font-semibold break-words">
+            <StyledName nameStyle={nameStyle}>{name}</StyledName>
+          </span>
           {badge && (
             <span className="block truncate text-12 text-secondary">
               {badge.emoji ? `${badge.emoji} ` : ""}
@@ -144,6 +152,16 @@ export function PersonCard({
         </Button>
       </div>
       <PersonActions sub={sub} name={name} variant="card" onDone={onClose} />
+      {hasShowcase && (
+        <Button
+          variant="outline"
+          className="h-11 justify-center gap-1.5 text-14 max-sm:h-11"
+          onClick={() => openShowcaseInspect(sub)}
+        >
+          <span aria-hidden>✨</span>
+          <span>Showcase</span>
+        </Button>
+      )}
       <div
         role="group"
         aria-label="Say hello"

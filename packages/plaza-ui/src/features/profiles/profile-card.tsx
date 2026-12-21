@@ -4,11 +4,14 @@ import {
   type CardLink,
   type CardModel,
   type CardSection,
+  DEFAULT_STYLES,
+  type EquippedStyles,
   type ProfileView,
 } from "@plaza/contracts";
 import { ExternalLink, Globe, Link2, Lock } from "lucide-react";
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { Hint } from "../../components/ui/tooltip";
+import { AvatarBorder, ProfileFrame, StyledName } from "../../components/cosmetics";
 import { Badge } from "../../components/ui/badge";
 import { safeHref } from "../../lib/safe-href";
 
@@ -41,33 +44,42 @@ export function ProfileFace({
   colour,
   size = "sm",
   ring = false,
+  border = DEFAULT_STYLES.border,
 }: {
   name: string;
   url: string | null;
   colour: string;
   size?: keyof typeof SIZE;
   ring?: boolean;
+  /** The avatar border they wear (Collection); `none` draws nothing extra. */
+  border?: string;
 }) {
   const [failed, setFailed] = useState<string | null>(null);
   const frame = `${SIZE[size]} ${ring ? "border-4 border-subtle" : ""} aspect-square shrink-0 rounded-full`;
-  return url && failed !== url ? (
-    <img
-      src={url}
-      alt={`Photo of ${name}`}
-      width={size === "lg" ? 72 : 56}
-      height={size === "lg" ? 72 : 56}
-      referrerPolicy="no-referrer"
-      onError={() => setFailed(url)}
-      className={`${frame} bg-layer-2 object-cover`}
-    />
-  ) : (
-    <span
-      className={`${frame} grid place-items-center font-semibold text-on-color`}
-      style={{ background: colour }}
-      aria-hidden
-    >
-      {initialsOf(name)}
-    </span>
+  const face =
+    url && failed !== url ? (
+      <img
+        src={url}
+        alt={`Photo of ${name}`}
+        width={size === "lg" ? 72 : 56}
+        height={size === "lg" ? 72 : 56}
+        referrerPolicy="no-referrer"
+        onError={() => setFailed(url)}
+        className={`${frame} bg-layer-2 object-cover`}
+      />
+    ) : (
+      <span
+        className={`${frame} grid place-items-center font-semibold text-on-color`}
+        style={{ background: colour }}
+        aria-hidden
+      >
+        {initialsOf(name)}
+      </span>
+    );
+  return (
+    <AvatarBorder border={border} size={size === "lg" ? 72 : 56}>
+      {face}
+    </AvatarBorder>
   );
 }
 
@@ -81,7 +93,18 @@ const LINK_STYLE = {
  * Photo, name, email, placement, headline, handle, bio and links on the owner's accent colour and
  * in their layout. `status` sits beside the handle and `actions` beside the photo.
  */
-export function ProfileHeader({ card, status, actions }: { card: CardModel; status?: ReactNode; actions?: ReactNode }) {
+export function ProfileHeader({
+  card,
+  status,
+  actions,
+  styles = DEFAULT_STYLES,
+}: {
+  card: CardModel;
+  status?: ReactNode;
+  actions?: ReactNode;
+  /** What the owner wears from the Collection: avatar border and name style. */
+  styles?: EquippedStyles;
+}) {
   const minimal = card.cover === "none";
   const colour = card.accent.color;
   return (
@@ -101,11 +124,14 @@ export function ProfileHeader({ card, status, actions }: { card: CardModel; stat
             colour={colour}
             size={card.avatar.size}
             ring={card.avatar.ring}
+            border={styles.border}
           />
           {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
         </div>
         <div className="flex flex-col gap-1">
-          <h1 className="text-24 font-semibold tracking-tight break-words">{card.name}</h1>
+          <h1 className="text-24 font-semibold tracking-tight break-words">
+            <StyledName nameStyle={styles.name_style}>{card.name}</StyledName>
+          </h1>
           {card.email && (
             <p className="text-14 break-all text-secondary">
               <a href={`mailto:${card.email}`} className="text-accent-primary hover:underline">
@@ -348,17 +374,22 @@ export function ProfileCard({
   status,
   actions,
   showEmpty = true,
+  styles = DEFAULT_STYLES,
 }: {
   view: ProfileView;
   status?: ReactNode;
   actions?: ReactNode;
   showEmpty?: boolean;
+  /** What the owner wears from the Collection (border, name, card frame, background). */
+  styles?: EquippedStyles;
 }) {
   const card = modelOf(view, showEmpty);
   return (
-    <div className="flex flex-col gap-4">
-      <ProfileHeader card={card} status={status} actions={actions} />
-      <ProfileSections card={card} />
-    </div>
+    <ProfileFrame cardStyle={styles.card_style} background={styles.background}>
+      <div className="flex flex-col gap-4">
+        <ProfileHeader card={card} status={status} actions={actions} styles={styles} />
+        <ProfileSections card={card} />
+      </div>
+    </ProfileFrame>
   );
 }

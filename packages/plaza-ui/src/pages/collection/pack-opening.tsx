@@ -1,0 +1,651 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
+import { PACK_SPECS, packTier, type PackKind } from "@plaza/contracts";
+import { CardInspector, type Inspected } from "../../components/cards/card-inspector";
+import { finishLabel, RARE_GLOW, RARITY_INFO, type CardDef } from "../../components/cards/card-model";
+import { CARD_BY_ID, SERIES_1, SERIES_TOTAL } from "../../components/cards/catalog";
+import { chime, crackle, rip, riser, thump, unlockAudio, whoosh } from "../../components/cards/card-sounds";
+import { ParadiseMark } from "../../components/cards/paradise-mark";
+import { TcgCard } from "../../components/cards/tcg-card";
+import { prefersReducedMotion, resetTilt, setTilt, useTilt } from "../../components/cards/use-tilt";
+import { Button } from "../../components/ui/button";
+import { CARDS_ME_KEY, openPack } from "../../lib/cards-api";
+import { cardArtUrl } from "../../components/cards/card-art";
+import { createParticles } from "./pack-fx";
+import { PACK_FACE, PackCrest } from "./pack-face";
+import {
+  canAdvance,
+  ENTRANCE,
+  initialFlow,
+  LEAVE_MS,
+  DEAL_MS,
+  packFlowReducer,
+  rareLevel,
+  type Pull,
+} from "./pack-flow";
+import "./pack-stage.css";
+
+/** The rarity odds of a pack kind, without the rarities it never rolls. */
+const rarityLines = (kind: PackKind) =>
+  (Object.entries(PACK_SPECS[kind].rates) as [keyof typeof RARITY_INFO, number][]).filter(([, rate]) => rate > 0);
+
+export { PACK_FACE };
+
+/** The pulls of a locally rolled (simulated) pack, in the shape the open call returns them. */
+export function localPulls(
+  rolled: readonly { cardId: string; rarity: Pull["rarity"]; finish: Pull["finish"] }[],
+): Pull[] {
+  return rolled.map((pull, slot) => ({
+    slot,
+    card_id: pull.cardId,
+    rarity: pull.rarity,
+    finish: pull.finish,
+    serial: null,
+    is_new: false,
+  }));
+}
+
+type Dealt = { pull: Pull; card: CardDef };
+
+/** Pairs each pull with its catalog card; a pull whose card this build does not know is dropped, not shown broken. */
+export function dealtCards(pulls: readonly Pull[]): Dealt[] {
+  return pulls.flatMap((pull) => {
+    const card = CARD_BY_ID.get(pull.card_id);
+    return card ? [{ pull, card }] : [];
+  });
+}
+
+/** The art on the pack wrapper: the rarest valve of the series. */
+function packArt(): CardDef | undefined {
+  const rank = ["common", "uncommon", "rare", "epic", "legendary", "mythic"];
+  return [...SERIES_1]
+    .filter((card) => card.collection === "valves")
+    .sort((a, b) => rank.indexOf(b.rarity) - rank.indexOf(a.rarity))[0];
+}
+
+const restart = (element: HTMLElement | null, className: string) => {
+  if (!element) return;
+  element.classList.remove(className);
+  void element.offsetWidth;
+  element.classList.add(className);
+};
+
+/** Sharp sawtooth crimps top and bottom, and a ragged line where the top tears off (random per pack). */
+function makeClips() {
+  const N = 16;
+  const D = 3.6;
+  const T = 14;
+  const teeth = (y0: number, dir: number) =>
+    Array.from(
+      { length: N * 2 + 1 },
+      (_, k) => `${((k / (N * 2)) * 100).toFixed(2)}% ${(y0 + (k % 2 ? dir * D : 0)).toFixed(2)}%`,
+    );
+  const rag = Array.from(
+    { length: 31 },
+    (_, k) => `${((k / 30) * 100).toFixed(2)}% ${(T + (Math.random() - 0.5) * 1.4).toFixed(2)}%`,
+  );
+  return {
+    top: `polygon(${[...teeth(0, 1), ...[...rag].reverse()].join(",")})`,
+    body: `polygon(${[...rag, ...teeth(100, -1).reverse()].join(",")})`,
+  };
+}
+
+/** One sealed pack: the plastic wrapper, torn open by dragging along the dashed line (or by the button). */
+function SealedPack({
+  onTear,
+  ripped,
+  kind,
+  note,
+}: {
+  onTear: () => void;
+  ripped: boolean;
+  kind: PackKind;
+  note: string | null;
+}) {
+  const face_ = PACK_FACE[kind];
+  const ref = useRef<HTMLDivElement>(null);
+  const tearRef = useRef<HTMLDivElement>(null);
+  const drag = useRef({ tearing: false, startX: 0, last: 0 });
+  useTilt(ref, 0.6, !ripped);
+  const art = useMemo(() => packArt(), []);
+
+  const [clips] = useState(makeClips);
+
+  const face = (
+    <>
+      <PackCrest kind={kind} />
+      <div className="tcg-pk-mark">
+        <ParadiseMark fill="#fff" />
+      </div>
+      <div className="tcg-pk-count" aria-hidden>
+        {PACK_SPECS[kind].size}
+        <small>CARDS</small>
+      </div>
+      <div className="tcg-pk-logo">
+        <b>PARADISE TCG</b>
+        <small>SERIES 1 · STOCKYARD</small>
+        <em className="tcg-pk-kind" data-testid="pack-tier">
+          {face_.badge}
+        </em>
+      </div>
+      <div className="tcg-pk-art">{art && <img src={cardArtUrl(art.art)} alt="" draggable={false} />}</div>
+      <div className="tcg-pk-foot">
+        {PACK_SPECS[kind].size} CARDS PER PACK
+        <i className="tcg-pk-hint" data-testid="pack-hint">
+          {PACK_SPECS[kind].hint}
+        </i>
+        <span>{note ?? face_.foot}</span>
+      </div>
+      <div className="tcg-plastic" />
+      <div className="tcg-crimp tcg-t" />
+      <div className="tcg-crimp tcg-b" />
+    </>
+  );
+
+  const down = (event: React.PointerEvent<HTMLDivElement>) => {
+    const pack = ref.current;
+    if (!pack || ripped) return;
+    const rect = pack.getBoundingClientRect();
+    if ((event.clientY - rect.top) / rect.height > 0.3) {
+      pack.classList.remove("tcg-shake");
+      void pack.offsetWidth;
+      pack.classList.add("tcg-shake");
+      thump();
+      return;
+    }
+    drag.current = { tearing: true, startX: event.clientX, last: 0 };
+    pack.setPointerCapture?.(event.pointerId);
+    pack.dataset.drag = "1";
+    unlockAudio();
+  };
+  const move = (event: React.PointerEvent<HTMLDivElement>) => {
+    const pack = ref.current;
+    const tear = tearRef.current;
+    if (!pack || !tear || !drag.current.tearing) return;
+    const rect = pack.getBoundingClientRect();
+    const progress = Math.min(1, Math.max(0, Math.abs(event.clientX - drag.current.startX) / (rect.width * 0.8)));
+    tear.style.width = `${progress * 100}%`;
+    if (event.clientX < drag.current.startX) {
+      tear.style.left = "auto";
+      tear.style.right = "0";
+    } else {
+      tear.style.left = "0";
+      tear.style.right = "auto";
+    }
+    if (progress - drag.current.last > 0.06) {
+      drag.current.last = progress;
+      crackle();
+      rip(0.6, 0.12);
+    }
+    if (progress >= 1) {
+      drag.current.tearing = false;
+      onTear();
+    }
+  };
+  const end = () => {
+    const tear = tearRef.current;
+    if (drag.current.tearing && tear) {
+      drag.current.tearing = false;
+      tear.style.transition = "width .3s";
+      tear.style.width = "0";
+      setTimeout(() => (tear.style.transition = ""), 300);
+    }
+    if (ref.current) ref.current.dataset.drag = "";
+  };
+
+  return (
+    <div
+      ref={ref}
+      className={`tcg-pack${ripped ? " tcg-ripped" : ""}`}
+      style={{ "--px": 0.5, "--py": 0.5 } as CSSProperties}
+      data-testid="sealed-pack"
+      data-kind={kind}
+      data-tier={packTier(kind)}
+      onPointerDown={down}
+      onPointerMove={move}
+      onPointerUp={end}
+      onPointerCancel={end}
+    >
+      <div className="tcg-tilt">
+        <div className="tcg-pk tcg-pk-body" style={{ clipPath: clips.body }}>
+          {face}
+        </div>
+        <div className="tcg-pk tcg-pk-top" style={{ clipPath: clips.top }}>
+          {face}
+        </div>
+        <div className="tcg-tear-guide" />
+        <div className="tcg-tear" ref={tearRef} />
+        <span className="tcg-tear-notch tcg-l" />
+        <span className="tcg-tear-notch tcg-r" />
+      </div>
+    </div>
+  );
+}
+
+/** The card on top of the stack: it enters, takes a tap, a click, a swipe or a key, and flies off. */
+function StackCard({
+  dealt,
+  entering,
+  rise,
+  held,
+  depth,
+  top,
+  onNext,
+}: {
+  dealt: Dealt;
+  entering: boolean;
+  rise: boolean;
+  held: boolean;
+  depth: number;
+  top: boolean;
+  onNext: (card: HTMLElement, direction: number) => boolean;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const { pull, card } = dealt;
+  const glow = RARE_GLOW[pull.rarity];
+  const color = typeof glow === "string" ? glow : "#ff9ad5";
+
+  useEffect(() => {
+    const element = ref.current;
+    if (!element || !top) return;
+    element.focus({ preventScroll: true });
+    let sx = 0;
+    let sy = 0;
+    let dx = 0;
+    let t0 = 0;
+    let down = false;
+    const onDown = (e: PointerEvent) => {
+      down = true;
+      sx = e.clientX;
+      sy = e.clientY;
+      dx = 0;
+      t0 = performance.now();
+      element.setPointerCapture?.(e.pointerId);
+      element.style.transition = "none";
+    };
+    const onMove = (e: PointerEvent) => {
+      if (!down) return;
+      dx = e.clientX - sx;
+      if (Math.abs(dx) < 6) return;
+      element.dataset.drag = "1";
+      element.style.transform = `translate(${dx}px,${(e.clientY - sy) * 0.2}px) rotate(${dx / 18}deg)`;
+      setTilt(element, 0.5 + Math.max(-0.5, Math.min(0.5, dx / 400)), 0.5, Math.min(1, Math.abs(dx) / 120), 0.6);
+    };
+    const onUp = () => {
+      if (!down) return;
+      down = false;
+      element.dataset.drag = "";
+      const velocity = dx / Math.max(1, performance.now() - t0);
+      if (Math.abs(dx) < 8) {
+        onNext(element, 1);
+        return;
+      }
+      if ((Math.abs(dx) > 90 || Math.abs(velocity) > 0.55) && onNext(element, Math.sign(dx))) return;
+      element.style.transition = "transform .45s cubic-bezier(.2,1.4,.4,1)";
+      element.style.transform = "";
+      resetTilt(element);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Enter" || e.key === " " || e.key === "ArrowRight") {
+        e.preventDefault();
+        onNext(element, 1);
+      }
+    };
+    element.addEventListener("pointerdown", onDown);
+    element.addEventListener("pointermove", onMove);
+    element.addEventListener("pointerup", onUp);
+    element.addEventListener("keydown", onKey);
+    return () => {
+      element.removeEventListener("pointerdown", onDown);
+      element.removeEventListener("pointermove", onMove);
+      element.removeEventListener("pointerup", onUp);
+      element.removeEventListener("keydown", onKey);
+    };
+  }, [top, onNext]);
+
+  return (
+    <TcgCard
+      ref={ref}
+      card={card}
+      rarity={pull.rarity}
+      finish={pull.finish}
+      serial={pull.serial}
+      total={SERIES_TOTAL}
+      tilt={0.9}
+      interactive={top}
+      focusable={top}
+      className={[entering && `tcg-enter-${pull.rarity}`, rise && "tcg-rise", held && "tcg-held"]
+        .filter(Boolean)
+        .join(" ")}
+      style={{
+        ["--rc" as string]: color,
+        animationDelay: rise ? `${depth * 70}ms` : undefined,
+        transform: top ? undefined : `translateY(${-depth * 2}px)`,
+      }}
+    />
+  );
+}
+
+/**
+ * The opening of one pack: tear it, then tap through five cards common-first. The pulls come from
+ * `POST /cards/packs/:id/open`, which the pack tear starts; the stack is dealt once both the wrapper
+ * is off and the answer is in. Rare pulls get an entrance that grows with rarity and locks taps until it ends.
+ */
+export function PackStage({
+  packId,
+  kind = "standard",
+  note = null,
+  local,
+  onFinished,
+}: {
+  packId: string;
+  kind?: PackKind;
+  note?: string | null;
+  /** Simulation: these pulls are dealt instead of calling the open API, and nothing is saved or refetched. */
+  local?: readonly Pull[];
+  onFinished: (pulls: readonly Pull[]) => void;
+}) {
+  const queries = useQueryClient();
+  const [flow, dispatch] = useReducer(packFlowReducer, initialFlow);
+  const flowRef = useRef(flow);
+  useEffect(() => {
+    flowRef.current = flow;
+  }, [flow]);
+  const [packGone, setPackGone] = useState(false);
+  const [wrapperOff, setWrapperOff] = useState(false);
+  const [risen, setRisen] = useState(false);
+  // The card index whose entrance has finished, and the one whose peak (chime, burst) has passed.
+  const [doneIndex, setDoneIndex] = useState(-1);
+  const [peakIndex, setPeakIndex] = useState(-1);
+  const [inspected, setInspected] = useState<Inspected | null>(null);
+  const reduced = useMemo(() => prefersReducedMotion(), []);
+
+  const raysRef = useRef<HTMLDivElement>(null);
+  const dimRef = useRef<HTMLDivElement>(null);
+  const flashRef = useRef<HTMLDivElement>(null);
+  const fxRef = useRef<HTMLCanvasElement>(null);
+  const particles = useRef<ReturnType<typeof createParticles> | null>(null);
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const later = useCallback((fn: () => void, ms: number) => {
+    timers.current.push(setTimeout(fn, ms));
+  }, []);
+
+  const opening = useMutation({
+    mutationFn: () => (local ? Promise.resolve({ pack_id: packId, cards: [...local] }) : openPack(packId)),
+  });
+
+  useEffect(() => {
+    if (fxRef.current) particles.current = createParticles(fxRef.current, reduced);
+    const pending = timers.current;
+    return () => {
+      for (const timer of pending) clearTimeout(timer);
+      particles.current?.stop();
+    };
+  }, [reduced]);
+
+  const tear = useCallback(() => {
+    if (flowRef.current.phase !== "sealed") return;
+    unlockAudio();
+    rip(1, 0.45);
+    dispatch({ type: "rip" });
+    opening.mutate();
+    // The tear scales with the tier: a few sparks for bronze, a flash and a shower from gold up.
+    const { burst } = PACK_FACE[kind];
+    later(() => particles.current?.burst(burst.colors, burst.count, burst.power), 360);
+    if (!reduced && packTier(kind) >= 3) {
+      const flash = flashRef.current;
+      flash?.style.setProperty("--fc", burst.colors[0] ?? "#fff");
+      restart(flash, "tcg-go");
+    }
+    later(() => whoosh(true), 380);
+    later(() => setWrapperOff(true), 420);
+    later(() => setPackGone(true), 1300);
+  }, [later, opening, kind, reduced]);
+
+  const dealt = useMemo(
+    () => (opening.data ? dealtCards([...opening.data.cards].sort((a, b) => a.slot - b.slot)) : []),
+    [opening.data],
+  );
+
+  // The stack is dealt once the wrapper is off and the server has answered.
+  useEffect(() => {
+    if (flow.phase !== "ripping" || !wrapperOff || !opening.data) return;
+    dispatch({ type: "dealt", cards: dealt.map((d) => d.pull), now: performance.now() });
+    later(() => setRisen(true), DEAL_MS);
+  }, [flow.phase, wrapperOff, opening.data, dealt, later]);
+
+  // A new top card: play its side effects (rays, dim, riser, chime, flash, burst). The entrance itself is
+  // a class on the card, derived from `doneIndex`, so it starts with the card's first paint.
+  const index = flow.phase === "reveal" ? flow.index : -1;
+  useEffect(() => {
+    if (index < 0) return;
+    const current = dealt[index];
+    const spec = current && ENTRANCE[current.pull.rarity];
+    if (!current || !spec) return;
+    const { rarity } = current.pull;
+    const level = rareLevel(rarity);
+    const color = RARE_GLOW[rarity];
+    const rays = raysRef.current;
+    const dim = dimRef.current;
+    if (!reduced && level >= 1 && rays) {
+      rays.style.setProperty("--ray", typeof color === "string" ? color : "hsla(320,100%,80%,.9)");
+      rays.style.setProperty("--rd", `${spec[0]}ms`);
+      restart(rays, "tcg-go");
+    }
+    if (level >= 2) {
+      dim?.classList.add("tcg-on");
+      riser(spec[1] / 1000);
+    }
+    const peak = setTimeout(() => {
+      chime(level);
+      const flash = flashRef.current;
+      if (flash && !reduced) {
+        flash.style.setProperty("--fc", typeof color === "string" ? color : "#fff");
+        restart(flash, "tcg-go");
+      }
+      particles.current?.burst(color ?? "#fff", 60 + level * 50, 1 + level * 0.25);
+      setPeakIndex(index);
+    }, spec[1]);
+    const done = setTimeout(() => {
+      setDoneIndex(index);
+      dim?.classList.remove("tcg-on");
+    }, spec[0]);
+    return () => {
+      clearTimeout(peak);
+      clearTimeout(done);
+      dim?.classList.remove("tcg-on");
+      rays?.classList.remove("tcg-go");
+    };
+  }, [index, dealt, reduced]);
+
+  const next = useCallback(
+    (element: HTMLElement, direction: number) => {
+      const now = performance.now();
+      if (!canAdvance(flowRef.current, now)) return false;
+      dispatch({ type: "tap", now });
+      element.style.transition = "transform .42s cubic-bezier(.5,0,.75,0), opacity .42s ease-in";
+      element.style.transform = `translate(${direction * 520}px,-30px) rotate(${direction * 24}deg)`;
+      element.style.opacity = "0";
+      whoosh(true);
+      later(() => dispatch({ type: "advance", now: performance.now() }), LEAVE_MS);
+      return true;
+    },
+    [later],
+  );
+
+  // The summary: tell the page, and refresh the viewer's collection.
+  const finished = flow.phase === "summary";
+  useEffect(() => {
+    if (!finished) return;
+    onFinished(dealt.map((d) => d.pull));
+    if (!local) void queries.invalidateQueries({ queryKey: CARDS_ME_KEY });
+  }, [finished, dealt, onFinished, queries, local]);
+
+  const revealIndex = flow.phase === "reveal" ? flow.index : dealt.length;
+  const stack = flow.phase === "reveal" ? dealt.slice(flow.index) : [];
+  const passed = dealt.slice(0, revealIndex);
+  const sealedHint = (
+    <>
+      <b>Drag across the dashed line</b> to tear the pack
+    </>
+  );
+  const topPull = flow.phase === "reveal" ? dealt[flow.index]?.pull : undefined;
+  const topLevel = topPull ? rareLevel(topPull.rarity) : -2;
+  let shownHint: ReactNode = null;
+  if (flow.phase === "sealed") shownHint = sealedHint;
+  else if (flow.phase === "summary")
+    shownHint = (
+      <>
+        <b>Added to your collection book.</b> Tap a card to look at it.
+      </>
+    );
+  else if (topPull && flow.phase === "reveal") {
+    const label = finishLabel(topPull.finish, topPull.serial);
+    if (topLevel >= 0 && peakIndex === flow.index)
+      shownHint = (
+        <>
+          <b>
+            {RARITY_INFO[topPull.rarity].label}
+            {label ? ` · ${label}` : ""}!
+          </b>{" "}
+          Tap to keep it
+        </>
+      );
+    else if (topLevel >= 2 && doneIndex !== flow.index) shownHint = <b>Something special…</b>;
+    else
+      shownHint = (
+        <>
+          <b>Tap</b> for the next card
+        </>
+      );
+  }
+
+  const preventStageDefaults = {
+    onSelectStart: (event: React.SyntheticEvent) => event.preventDefault(),
+    onDragStart: (event: React.DragEvent) => event.preventDefault(),
+    onMouseDown: (event: React.MouseEvent) => event.detail > 1 && event.preventDefault(),
+  };
+
+  return (
+    <div
+      className="tcg-stage tcg-nosel"
+      data-testid="pack-stage"
+      data-phase={flow.phase}
+      data-kind={kind}
+      {...preventStageDefaults}
+    >
+      <div className="tcg-hint" aria-live="polite">
+        {shownHint}
+      </div>
+      <div className="tcg-rate" aria-label="Pull rates">
+        <b>Pull rates (every card)</b>
+        <br />
+        {rarityLines(kind)
+          .map(([rarity, rate]) => `${RARITY_INFO[rarity].label} ${rate}%`)
+          .join(" · ")}
+        <br />
+        <b>Finish (every card)</b>
+        <br />
+        Foil {PACK_SPECS[kind].finish.foil}% · Holo {PACK_SPECS[kind].finish.holo}%
+        <br />
+        Special Edition (full art) {PACK_SPECS[kind].finish.special}% · Rainbow on mythic
+      </div>
+      <div className="tcg-dim" ref={dimRef} />
+      <div className="tcg-rays" ref={raysRef} />
+      <div className="tcg-flash" ref={flashRef} />
+      <canvas className="tcg-fx" ref={fxRef} />
+
+      {(flow.phase === "sealed" || flow.phase === "ripping") && !packGone && (
+        <SealedPack onTear={tear} ripped={flow.phase === "ripping"} kind={kind} note={note} />
+      )}
+
+      {flow.phase === "reveal" && (
+        <div className="tcg-stack" data-testid="card-stack">
+          {[...stack].reverse().map((item, order) => {
+            const depth = stack.length - 1 - order;
+            const top = depth === 0;
+            const level = rareLevel(item.pull.rarity);
+            return (
+              <StackCard
+                key={item.pull.slot}
+                dealt={item}
+                top={top}
+                depth={depth}
+                entering={top && level >= 0 && doneIndex !== flow.index}
+                rise={!risen && level < 0}
+                held={level >= 0 && !top}
+                onNext={next}
+              />
+            );
+          })}
+        </div>
+      )}
+
+      {flow.phase === "reveal" && (
+        <div className="tcg-pulled" aria-hidden>
+          {passed.map((item) => (
+            <TcgCard
+              key={item.pull.slot}
+              card={item.card}
+              rarity={item.pull.rarity}
+              finish={item.pull.finish}
+              serial={item.pull.serial}
+              interactive={false}
+              className="tcg-pop"
+            />
+          ))}
+        </div>
+      )}
+
+      {flow.phase === "summary" && (
+        <div className="tcg-summary" data-testid="pack-summary">
+          {dealt.map((item) => (
+            <div className="tcg-summary-item" key={item.pull.slot}>
+              <TcgCard
+                card={item.card}
+                rarity={item.pull.rarity}
+                finish={item.pull.finish}
+                serial={item.pull.serial}
+                total={SERIES_TOTAL}
+                tilt={0.7}
+                onClick={() =>
+                  setInspected({
+                    card: item.card,
+                    rarity: item.pull.rarity,
+                    finish: item.pull.finish,
+                    serial: item.pull.serial,
+                    total: SERIES_TOTAL,
+                  })
+                }
+              />
+              {item.pull.is_new && <span className="tcg-summary-new">NEW</span>}
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="tcg-stage-ui">
+        {flow.phase === "sealed" && (
+          <Button variant="default" onClick={tear}>
+            Open without dragging
+          </Button>
+        )}
+        {opening.isError && (
+          <Button variant="default" onClick={() => opening.mutate()}>
+            Could not open the pack. Try again
+          </Button>
+        )}
+      </div>
+      <CardInspector inspected={inspected} onClose={() => setInspected(null)} />
+    </div>
+  );
+}

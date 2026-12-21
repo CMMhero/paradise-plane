@@ -1,5 +1,6 @@
 import { roomById, type LobbyOnline } from "@plaza/contracts";
 import { ArrowLeft } from "lucide-react";
+import { PeopleStyles, PersonName } from "../../../components/cosmetics";
 import { Button } from "../../../components/ui/button";
 import { Badge } from "../../../components/ui/badge";
 import type { HostChat } from "../../../host-chat";
@@ -16,7 +17,14 @@ type Props = {
   onOpen: (sub: string | null) => void;
   /** Why you can't send from the lobby right now (muted), or `null`. */
   blocked: string | null;
+  /** You are typing (`true`) or stopped, in the open conversation with `sub`: sent to them, never kept. */
+  onTyping?: (on: boolean, sub: string) => void;
+  /** People typing a message to you right now: the open header says "typing...". */
+  typing?: readonly string[];
 };
+
+/** Keys that do not add text: they never start the typing indicator. */
+const QUIET_KEYS = new Set(["Shift", "Control", "Alt", "Meta", "Tab", "Escape", "CapsLock", "Dead"]);
 
 function Row({ row, onOpen }: { row: InboxRow; onOpen: (sub: string) => void }) {
   const where = row.online ? roomById(row.online.room) : null;
@@ -28,10 +36,10 @@ function Row({ row, onOpen }: { row: InboxRow; onOpen: (sub: string) => void }) 
         aria-label={row.unread > 0 ? `${row.name}, ${row.unread} unread` : row.name}
         className="h-auto min-h-12 w-full justify-start gap-3 rounded-lg px-2 py-1.5 text-left font-regular whitespace-normal hover:bg-layer-1 max-sm:h-auto"
       >
-        <PersonFace name={row.name} avatarUrl={row.avatarUrl} online={row.online} />
+        <PersonFace sub={row.sub} name={row.name} avatarUrl={row.avatarUrl} online={row.online} />
         <span className="min-w-0 flex-1">
           <span className={cn("block truncate text-14", row.unread > 0 ? "font-semibold" : "font-medium")}>
-            {row.name}
+            <PersonName sub={row.sub}>{row.name}</PersonName>
           </span>
           <span className="block truncate text-12 text-secondary">
             {row.preview ?? (where ? `${where.emoji} In the ${where.name}` : "")}
@@ -52,7 +60,18 @@ function Row({ row, onOpen }: { row: InboxRow; onOpen: (sub: string) => void }) 
  * then everyone online you have not messaged yet. Opening one shows the host's own conversation
  * view, so what is sent here lands in the host's Chat, read marks and unread counts included.
  */
-export function MessagesPanel({ chat, online, you, openWith, onOpen, blocked }: Props) {
+export function MessagesPanel(props: Props) {
+  const { chat, online, openWith } = props;
+  const subs = [...(chat.conversations ?? []).map((conversation) => conversation.sub), ...online.map((p) => p.sub)];
+  // One lookup of what everyone wears (border, name style) for the list and the open thread.
+  return (
+    <PeopleStyles subs={openWith ? [...subs, openWith] : subs}>
+      <MessagesBody {...props} />
+    </PeopleStyles>
+  );
+}
+
+function MessagesBody({ chat, online, you, openWith, onOpen, blocked, onTyping, typing = [] }: Props) {
   const conversations = chat.conversations ?? [];
 
   if (openWith) {
@@ -71,15 +90,42 @@ export function MessagesPanel({ chat, online, you, openWith, onOpen, blocked }: 
           >
             <ArrowLeft aria-hidden />
           </Button>
-          <PersonFace name={name} avatarUrl={avatarUrl} online={person} size={28} />
+          <PersonFace sub={openWith} name={name} avatarUrl={avatarUrl} online={person} size={28} />
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-14 font-medium">{name}</span>
+            <span className="block truncate text-14 font-medium">
+              <PersonName sub={openWith}>{name}</PersonName>
+            </span>
             <span className="block truncate text-12 text-secondary">
-              {person ? `In the ${roomById(person.room).name}` : "Not in the lobby"}
+              {typing.includes(openWith) ? (
+                <span role="status" className="text-accent-primary">
+                  typing…
+                </span>
+              ) : person ? (
+                `In the ${roomById(person.room).name}`
+              ) : (
+                "Not in the lobby"
+              )}
             </span>
           </span>
         </div>
-        <div className="flex min-h-0 flex-1 flex-col">{chat.thread(openWith, { blocked })}</div>
+        {/* The composer is the host's, so typing is read from the keys that reach it. */}
+        <div
+          className="flex min-h-0 flex-1 flex-col"
+          onKeyDownCapture={(event) => {
+            if (
+              !onTyping ||
+              !(event.target instanceof HTMLElement) ||
+              !event.target.matches("input, textarea, [contenteditable]")
+            )
+              return;
+            if (event.key === "Enter") return onTyping(false, openWith);
+            if (QUIET_KEYS.has(event.key) || event.ctrlKey || event.metaKey) return;
+            onTyping(true, openWith);
+          }}
+          onBlurCapture={() => onTyping?.(false, openWith)}
+        >
+          {chat.thread(openWith, { blocked })}
+        </div>
       </div>
     );
   }

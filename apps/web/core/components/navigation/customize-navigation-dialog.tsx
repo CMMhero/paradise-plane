@@ -4,33 +4,26 @@
  * See the LICENSE file for details.
  */
 
-import { useCallback, useMemo } from "react";
 import { observer } from "mobx-react";
 import { useParams } from "next/navigation";
 import { GripVertical, X } from "lucide-react";
 // plane imports
-import {
-  PARADISE_TOP_NAV_KEYS,
-  WORKSPACE_SIDEBAR_DYNAMIC_NAVIGATION_ITEMS_LINKS,
-  EUserPermissionsLevel,
-} from "@plane/constants";
+import { PARADISE_NAV_PREFERENCE_SWITCHES } from "@plane/constants";
 import { useTranslation } from "@plane/i18n";
 import { RadioGroup } from "@plane/propel/radio-group";
 import { setToast, TOAST_TYPE } from "@plane/propel/toast";
 import { Checkbox, EModalPosition, EModalWidth, ModalCore, Sortable } from "@plane/ui";
 // hooks
-import { useUserPermissions } from "@/hooks/store/user";
+import { useUser } from "@/hooks/store/user";
+import { useNavItemVisibility } from "@/hooks/use-nav-item-visibility";
 import {
   usePersonalNavigationPreferences,
   useProjectNavigationPreferences,
   useWorkspaceNavigationPreferences,
 } from "@/hooks/use-navigation-preferences";
-import { useInstance } from "@/hooks/store/use-instance";
-import { useIsDirektur } from "@/hooks/use-is-direktur";
-import { isNavKeyEnabled } from "@/lib/paradise-modules";
+import { navItemHref, resolveNavGroup } from "@/lib/nav-groups";
 // helpers
 import { getSidebarNavigationItemIcon } from "@/plane-web/components/workspace/sidebar/helper";
-import { useNavPersetujuanTerlihat } from "@/plane-web/components/workspace/sidebar/sidebar-item";
 // types
 import type { TPersonalNavigationItemKey, TProjectNavigationMode } from "@plane/types";
 
@@ -39,18 +32,18 @@ type TCustomizeNavigationDialogProps = {
   onClose: () => void;
 };
 
-type TWorkspaceNavigationItem = {
+/** One row: a sidebar entry and every preference key of its menu group. */
+type TNavigationRow<K extends string = string> = {
+  /** Lead key, also the drag key. */
   key: string;
+  /** The entry as this person sees it (first visible member). */
+  shownKey: string;
   labelTranslationKey: string;
+  keys: readonly K[];
+  /** Members this person can see; the checkbox follows them, like the sidebar. */
+  visibleKeys: readonly string[];
   sortOrder: number;
 };
-
-const PERSONAL_ITEMS: Array<{ key: TPersonalNavigationItemKey; labelTranslationKey: string }> = [
-  { key: "stickies", labelTranslationKey: "sidebar.stickies" },
-  { key: "your_work", labelTranslationKey: "sidebar.your_work" },
-  { key: "drafts", labelTranslationKey: "drafts" },
-  { key: "quick_links", labelTranslationKey: "home.quick_links.title_plural" },
-];
 
 export const CustomizeNavigationDialog = observer(function CustomizeNavigationDialog(
   props: TCustomizeNavigationDialogProps
@@ -60,17 +53,12 @@ export const CustomizeNavigationDialog = observer(function CustomizeNavigationDi
 
   // router
   const { workspaceSlug } = useParams();
+  const slug = workspaceSlug?.toString() ?? "";
 
   // store hooks
-  const { allowPermissions } = useUserPermissions();
-  const { config: instanceConfig } = useInstance();
-  const persetujuanTerlihat = useNavPersetujuanTerlihat(workspaceSlug?.toString());
-  const { hiddenNavKeys } = useIsDirektur(workspaceSlug?.toString());
-  const {
-    preferences: personalPreferences,
-    togglePersonalItem,
-    updatePersonalItemOrder,
-  } = usePersonalNavigationPreferences();
+  const { data: user } = useUser();
+  const isVisible = useNavItemVisibility(slug || undefined);
+  const { preferences: personalPreferences, togglePersonalItem } = usePersonalNavigationPreferences();
   const { storedNavigationMode, updateNavigationMode } = useProjectNavigationPreferences();
   const {
     preferences: workspacePreferences,
@@ -78,83 +66,48 @@ export const CustomizeNavigationDialog = observer(function CustomizeNavigationDi
     toggleWorkspaceItem,
   } = useWorkspaceNavigationPreferences();
 
-  // Filter personal items by feature flags
-  // Paradise: item yang dimatikan Super Admin di God Mode tidak ditawarkan.
-  const filteredPersonalItems = useMemo(
-    () =>
-      PERSONAL_ITEMS.filter((item) => isNavKeyEnabled(instanceConfig, item.key) && !hiddenNavKeys.includes(item.key)),
-    [instanceConfig, hiddenNavKeys]
-  );
-
-  // Filter workspace items by permissions and feature flags
-  const workspaceItems = useMemo(() => {
-    const items = WORKSPACE_SIDEBAR_DYNAMIC_NAVIGATION_ITEMS_LINKS.filter((item) => {
-      // Permission check
-      const hasPermission = allowPermissions(
-        item.access,
-        EUserPermissionsLevel.WORKSPACE,
-        workspaceSlug?.toString() || ""
-      );
-      if (PARADISE_TOP_NAV_KEYS.includes(item.key)) return false;
-      if (item.key === "persetujuan" && !persetujuanTerlihat) return false;
-      if (hiddenNavKeys.includes(item.key)) return false;
-      // Modul yang dimatikan di God Mode > Features tidak ditawarkan.
-      return hasPermission && isNavKeyEnabled(instanceConfig, item.key);
-    }).map((item) => {
-      const sortOrder = workspacePreferences.items[item.key]?.sort_order ?? 0;
-
-      return {
-        key: item.key,
-        labelTranslationKey: item.labelTranslationKey,
-        sortOrder,
-      };
+  // Paradise: the same entries as the sidebar (docs/menu-audit.md). A row is offered only when
+  // this person can open one of its members, so switched-off modules and hidden menus stay out.
+  const rowsFor = <K extends string>(
+    switches: readonly (readonly K[])[],
+    sortOrderOf: (key: K) => number
+  ): TNavigationRow<K>[] =>
+    switches.flatMap((keys) => {
+      const group = resolveNavGroup(keys[0], isVisible, (item) => navItemHref(item, slug, user?.id));
+      if (!group) return [];
+      return [
+        {
+          key: keys[0],
+          shownKey: group.item.key,
+          labelTranslationKey: group.item.labelTranslationKey,
+          keys,
+          visibleKeys: group.members.map((member) => member.key),
+          sortOrder: sortOrderOf(keys[0]),
+        },
+      ];
     });
 
-    // oxlint-disable-next-line unicorn/no-array-sort -- apps/web lib is ES2022 (no toSorted); items is a fresh local array
-    return items.sort((a, b) => a.sortOrder - b.sortOrder);
-  }, [workspaceSlug, allowPermissions, workspacePreferences, instanceConfig, persetujuanTerlihat, hiddenNavKeys]);
-
-  // Handle reorder of workspace items
-  const handleReorder = useCallback(
-    (newData: TWorkspaceNavigationItem[]) => {
-      const itemsWithOrder = newData.map((item, index) => ({
-        key: item.key,
-        sortOrder: index,
-      }));
-      updateWorkspaceItemOrder(itemsWithOrder);
-    },
-    [updateWorkspaceItemOrder]
+  const personalRows = rowsFor<TPersonalNavigationItemKey>(
+    PARADISE_NAV_PREFERENCE_SWITCHES.personal.map((keys) =>
+      keys.filter((key): key is TPersonalNavigationItemKey => key in personalPreferences.items)
+    ),
+    (key) => personalPreferences.items[key]?.sort_order ?? 0
   );
+  const isPersonalShown = (row: TNavigationRow<TPersonalNavigationItemKey>) =>
+    row.keys.some((key) => row.visibleKeys.includes(key) && (personalPreferences.items[key]?.enabled ?? true));
 
-  // Handle reorder of enabled personal items
-  const handlePersonalReorder = useCallback(
-    (newData: Array<{ key: TPersonalNavigationItemKey; labelTranslationKey: string }>) => {
-      const itemsWithOrder = newData.map((item, index) => ({
-        key: item.key,
-        sortOrder: index,
-      }));
-      updatePersonalItemOrder(itemsWithOrder);
-    },
-    [updatePersonalItemOrder]
+  const workspaceRows = rowsFor<string>(
+    PARADISE_NAV_PREFERENCE_SWITCHES.workspace,
+    (key) => workspacePreferences.items[key]?.sort_order ?? 0
   );
+  // oxlint-disable-next-line unicorn/no-array-sort -- apps/web lib is ES2022 (no toSorted); rows is a fresh local array
+  workspaceRows.sort((a, b) => a.sortOrder - b.sortOrder);
+  const isWorkspaceShown = (row: TNavigationRow) =>
+    row.visibleKeys.some((key) => workspacePreferences.items[key]?.is_pinned !== false);
 
-  // Separate personal items into enabled/disabled
-  const personalItems = useMemo(() => {
-    const items = filteredPersonalItems.map((item) => {
-      const itemState = personalPreferences.items[item.key];
-      const isEnabled = typeof itemState === "boolean" ? itemState : (itemState?.enabled ?? true);
-      const sortOrder = typeof itemState === "boolean" ? 0 : (itemState?.sort_order ?? 0);
-
-      return {
-        ...item,
-        isEnabled,
-        sortOrder,
-      };
-    });
-
-    // oxlint-disable-next-line unicorn/no-array-sort -- apps/web lib is ES2022 (no toSorted); items is a fresh local array
-    return items.sort((a, b) => a.sortOrder - b.sortOrder);
-  }, [personalPreferences, filteredPersonalItems]);
+  const handleReorder = (newData: TNavigationRow[]) => {
+    void updateWorkspaceItemOrder(newData.map((row, index) => ({ keys: row.keys, sortOrder: index })));
+  };
 
   // Paradise: the store rolls back on a failed save, which used to look like the
   // checkbox refusing to change. Say so instead of snapping back silently.
@@ -189,27 +142,22 @@ export const CustomizeNavigationDialog = observer(function CustomizeNavigationDi
           <div className="flex flex-col gap-2">
             <h3 className="text-13 font-semibold text-placeholder">{t("personal")}</h3>
             <div className="rounded-md border border-subtle bg-surface-2 py-2">
-              <Sortable
-                data={personalItems}
-                onChange={handlePersonalReorder}
-                keyExtractor={(item) => item.key}
-                id="personal-enabled-items"
-                render={(item) => (
-                  <div className="flex items-center gap-2 rounded-item px-2 py-1.5 transition-colors hover:bg-layer-transparent-hover">
-                    <GripVertical className="size-4 cursor-grab text-placeholder transition-colors active:cursor-grabbing" />
-                    <Checkbox
-                      checked={!!personalPreferences.items[item.key]?.enabled}
-                      onChange={(e) => togglePersonalItem(item.key, e.target.checked)}
-                    />
-                    <div className="flex flex-1 items-center gap-2">
-                      {getSidebarNavigationItemIcon(item.key)}
-                      <label className="flex-1 cursor-pointer text-13 text-primary">
-                        {t(item.labelTranslationKey)}
-                      </label>
-                    </div>
+              {personalRows.map((item) => (
+                <div
+                  key={item.key}
+                  className="flex items-center gap-2 rounded-item px-2 py-1.5 transition-colors hover:bg-layer-transparent-hover"
+                >
+                  <Checkbox
+                    checked={isPersonalShown(item)}
+                    aria-label={t(item.labelTranslationKey)}
+                    onChange={(e) => simpanPreferensiProject(togglePersonalItem(item.keys, e.target.checked))}
+                  />
+                  <div className="flex flex-1 items-center gap-2">
+                    {getSidebarNavigationItemIcon(item.shownKey)}
+                    <span className="flex-1 text-13 text-primary">{t(item.labelTranslationKey)}</span>
                   </div>
-                )}
-              />
+                </div>
+              ))}
             </div>
           </div>
 
@@ -219,20 +167,20 @@ export const CustomizeNavigationDialog = observer(function CustomizeNavigationDi
             <div className="rounded-md border border-subtle bg-surface-2 py-2">
               {/* Items - Draggable */}
               <Sortable
-                data={workspaceItems}
+                data={workspaceRows}
                 onChange={handleReorder}
                 keyExtractor={(item) => item.key}
                 id="workspace-items"
                 render={(item) => {
-                  const icon = getSidebarNavigationItemIcon(item.key);
+                  const icon = getSidebarNavigationItemIcon(item.shownKey);
                   return (
                     <div className="group flex items-center gap-2 rounded-item px-2 py-1.5 transition-colors hover:bg-layer-transparent-hover">
                       <GripVertical className="size-4 cursor-grab text-placeholder transition-colors active:cursor-grabbing" />
                       {/* Paradise: centang = tampil di sidebar (`is_pinned`). */}
                       <Checkbox
-                        checked={workspacePreferences.items[item.key]?.is_pinned !== false}
+                        checked={isWorkspaceShown(item)}
                         aria-label={t(item.labelTranslationKey)}
-                        onChange={(e) => simpanPreferensiProject(toggleWorkspaceItem(item.key, e.target.checked))}
+                        onChange={(e) => simpanPreferensiProject(toggleWorkspaceItem(item.keys, e.target.checked))}
                       />
                       <div className="flex flex-1 items-center gap-2">
                         {icon}

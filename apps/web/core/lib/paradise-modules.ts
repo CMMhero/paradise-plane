@@ -49,7 +49,11 @@ const MODUL_PER_PATH: [RegExp, TParadiseModule][] = [
   [pola("kinerja/analitik"), "analytics"],
   [pola("(dashboard-divisi|dashboards)"), "dashboards"],
   // Halaman tiap menu Paradise ikut modul menunya (registri PARADISE_NAV_ITEMS).
-  ...PARADISE_NAV_ITEMS.map((item): [RegExp, TParadiseModule] => [pola(item.href.replaceAll("/", "")), item.module]),
+  // Garis miring di tengah tetap (Laporan progres ada di /kinerja/laporan-progres/).
+  ...PARADISE_NAV_ITEMS.map((item): [RegExp, TParadiseModule] => [
+    pola(item.href.replace(/^\/+|\/+$/g, "")),
+    item.module,
+  ]),
   [pola("workspace-views"), "views"],
   [pola("analytics"), "analytics"],
   // `projects/archives` didaftarkan SEBELUM pola project: kata `archives` di sana

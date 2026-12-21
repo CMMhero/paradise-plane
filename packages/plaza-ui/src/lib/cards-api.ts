@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { DailyPackClaim, DailyPackStatus, PackKind } from "@plaza/contracts";
 import { z } from "zod";
 import { apiFetch } from "./api-client";
 
@@ -14,10 +15,20 @@ export const COVER_IDS = ["bara", "senja", "sumi", "hutan", "leather", "gold"] a
 const CoverEnum = z.enum(COVER_IDS);
 export type CoverId = z.infer<typeof CoverEnum>;
 
-const CollectionEnum = z.enum(["fittings", "flanges", "valves", "sealing", "pipe", "plate", "yard", "office"]);
-
 export const CardsMe = z.object({
-  packs: z.array(z.object({ id: z.string(), year: z.number(), level: z.number(), granted_at: z.string() })),
+  packs: z.array(
+    z.object({
+      id: z.string(),
+      year: z.number(),
+      level: z.number(),
+      granted_at: z.string(),
+      /** Older servers send neither of these: a level-up pack. */
+      kind: PackKind.default("standard"),
+      source: z.string().nullable().default(null),
+      /** Shown on the sealed pack: "2026-Q4 #1", "Level 10". */
+      note: z.string().nullable().default(null),
+    }),
+  ),
   owned: z.array(
     z.object({
       card_id: z.string(),
@@ -31,7 +42,8 @@ export const CardsMe = z.object({
     unique: z.number(),
     slots: z.number(),
     total_cards: z.number(),
-    by_collection: z.record(CollectionEnum, z.object({ owned: z.number(), total: z.number() })),
+    /** Keyed by collection id; a series that is not out yet simply has no keys, so no fixed list here. */
+    by_collection: z.record(z.string(), z.object({ owned: z.number(), total: z.number() })),
   }),
   cover: CoverEnum,
   covers: z.array(z.object({ id: CoverEnum, name: z.string(), unlocked: z.boolean(), requirement: z.string() })),
@@ -92,6 +104,46 @@ export function useCardsMe(options: { poll?: boolean } = {}) {
     queryKey: CARDS_ME_KEY,
     queryFn: fetchCardsMe,
     refetchInterval: options.poll === false ? false : 60_000,
+    refetchOnWindowFocus: true,
+  });
+}
+
+export const DAILY_PACK_KEY = ["cards", "daily"] as const;
+
+/** A daily pack call the server refused: `inactive` (403, no activity yet), `disabled` (409), or `http_<status>`. */
+export class DailyPackError extends Error {
+  readonly status: number;
+  readonly code: string;
+  constructor(status: number, code: string) {
+    super(code);
+    this.status = status;
+    this.code = code;
+  }
+}
+
+export async function fetchDailyPack(): Promise<DailyPackStatus> {
+  const response = await apiFetch("/cards/daily", { headers: { Accept: "application/json" } });
+  if (!response.ok) throw new DailyPackError(response.status, `http_${response.status}`);
+  return DailyPackStatus.parse(await response.json());
+}
+
+/** Claims today's free pack. Idempotent on the server: a second call answers 200 with `created: false`. */
+export async function claimDailyPack(): Promise<DailyPackClaim> {
+  const response = await apiFetch("/cards/daily/claim", { method: "POST", headers: { Accept: "application/json" } });
+  if (!response.ok) {
+    const body = (await response.json().catch(() => null)) as { error?: unknown } | null;
+    throw new DailyPackError(response.status, typeof body?.error === "string" ? body.error : `http_${response.status}`);
+  }
+  return DailyPackClaim.parse(await response.json());
+}
+
+/** Today's free pack: whether it can be claimed, the streak and the next reset. Refreshed every few minutes and on focus. */
+export function useDailyPack(options: { enabled?: boolean } = {}) {
+  return useQuery({
+    queryKey: DAILY_PACK_KEY,
+    queryFn: fetchDailyPack,
+    enabled: options.enabled ?? true,
+    refetchInterval: 5 * 60_000,
     refetchOnWindowFocus: true,
   });
 }

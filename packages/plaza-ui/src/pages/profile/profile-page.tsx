@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import { Heatmap } from "../../components/streak/heatmap";
 import { StreakSummary } from "../../components/streak/streak-widget";
 import { Button } from "../../components/ui/button";
+import { ProfileFrame, useOwnStyles } from "../../components/cosmetics";
 import { modelOf, ProfileHeader, PublicBadge } from "../../features/profiles/profile-card";
 import { fetchOwnProfile, fetchProfile, OWN_PROFILE_KEY, profileKey } from "../../features/profiles/profiles-api";
 import { useMe } from "../../hooks/use-me";
@@ -22,6 +23,7 @@ export function ProfilePage() {
     queryFn: () => fetchProfile(sub!),
     enabled: sub !== undefined,
   });
+  const styles = useOwnStyles(sub);
   const streak = useQuery({ queryKey: STREAK_KEY, queryFn: fetchStreak });
   const isAdmin = me.data?.role === "admin";
   return (
@@ -29,22 +31,25 @@ export function ProfilePage() {
       {own.isPending && <Skeleton className="h-48 rounded-xl bg-layer-1" aria-label="Loading" />}
       {own.isError && <p className="text-14 text-danger-primary">Could not load your profile.</p>}
       {own.data && view.data && (
-        <ProfileHeader
-          card={modelOf(view.data)}
-          status={<PublicBadge isPublic={own.data.is_public} />}
-          actions={
-            <>
-              <Button asChild>
-                <Link to={href("/profile/edit")}>Edit page</Link>
-              </Button>
-              <Button asChild variant="outline">
-                <Link to={href(`/profile/${encodeURIComponent(own.data.slug ?? own.data.sub)}`)}>
-                  As colleagues see it
-                </Link>
-              </Button>
-            </>
-          }
-        />
+        <ProfileFrame cardStyle={styles.card_style} background={styles.background}>
+          <ProfileHeader
+            styles={styles}
+            card={modelOf(view.data)}
+            status={<PublicBadge isPublic={own.data.is_public} />}
+            actions={
+              <>
+                <Button asChild>
+                  <Link to={href("/profile/edit")}>Edit page</Link>
+                </Button>
+                <Button asChild variant="outline">
+                  <Link to={href(`/profile/${encodeURIComponent(own.data.slug ?? own.data.sub)}`)}>
+                    As colleagues see it
+                  </Link>
+                </Button>
+              </>
+            }
+          />
+        </ProfileFrame>
       )}
       {isAdmin && (
         <nav className="flex flex-wrap gap-4" aria-label="Admin">

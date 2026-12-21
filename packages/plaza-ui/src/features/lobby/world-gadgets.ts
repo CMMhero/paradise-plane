@@ -387,17 +387,21 @@ export function drawDart(ctx: Ctx, o: RoomObject, hit: { dx: number; dy: number;
 
 /** Photo booth: the flash, the curtain swaying a little after someone steps in. */
 export function drawPhotoBooth(ctx: Ctx, o: RoomObject, now: number) {
+  // Same split as the painter (room-art-props.ts): backdrop at the left, the cabinet at the right.
+  const bw = Math.round(o.w * 0.62);
+  const bx = o.x + bw + 8;
+  const cw = o.w - bw - 8;
   const since = sinceUse(o.id, now);
   if (since < 320) {
     ctx.fillStyle = `rgba(255,255,255,${0.75 * (1 - easeOutCubic(since / 320))})`;
     ctx.beginPath();
-    ctx.ellipse(o.x + o.w * 0.8, o.y + 25, 30, 26, 0, 0, TAU);
+    ctx.ellipse(bx + cw * 0.82, o.y + 25, 30, 26, 0, 0, TAU);
     ctx.fill();
   }
   const swing = reduced() ? 0 : pendulum(since / 1000, 2.5, 1.6, 1.2) + sway(now / 1000, 2, 0.4, 6);
   ctx.fillStyle = "rgba(255,255,255,0.12)";
-  const cw = o.w * 0.55;
-  for (let i = 1; i < 5; i++) ctx.fillRect(o.x + 7 + (i * cw) / 5 + swing * (i / 5), o.y + 17, 1, o.h - 24);
+  const cur = cw * 0.62;
+  for (let i = 1; i < 5; i++) ctx.fillRect(bx + 6 + (i * cur) / 5 + swing * (i / 5), o.y + 17, 1, o.h - 24);
 }
 
 export const CUBE = ["#f4f1ea", "#c81e2c", "#2563eb", "#f59e0b", "#16a34a", "#f2d06b"];

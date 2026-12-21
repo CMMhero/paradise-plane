@@ -49,6 +49,36 @@ describe("describeGrant", () => {
     ],
     ["lead review", { review: "lead_confirmed", weight: 5 }, "Lead confirmed size L"],
     ["lead lowered", { review: "lead_lowered", weight: 1 }, "Lead lowered the size to XS"],
+    [
+      "repeat the same day",
+      { guard: "duplicate", repeat: "same_day" },
+      "Same item name already paid today: no XP for the repeat",
+    ],
+    [
+      "repeat within a week",
+      { guard: "duplicate", repeat: "within_week" },
+      "Same item name again within 7 days: pays at most half the first one",
+    ],
+    [
+      "bonus on the first grant",
+      { activity: { comments: 3, commenters: 2, updates: 1, bonus: 6 } },
+      "Estimate M, AI agreed. Includes +6 XP bonus for discussion and progress updates: 3 comments by 2 people, 1 progress update",
+    ],
+    [
+      "no bonus, nothing added",
+      { activity: { comments: 0, commenters: 0, updates: 0, bonus: 0 } },
+      "Estimate M, AI agreed",
+    ],
+    [
+      "bonus paid later",
+      { review: "activity_bonus", activity: { comments: 4, commenters: 2, updates: 0, bonus: 9 } },
+      "Bonus for discussion and progress updates: 4 comments by 2 people",
+    ],
+    [
+      "dedupe correction",
+      { guard: "duplicate", repeat: "same_day", review: "duplicate_removed" },
+      "Same item name already paid today: no XP for the repeat",
+    ],
   ])("%s", (_name, overrides, expected) => {
     expect(describeGrant({ kind: "issue", reason: { ...reason, ...overrides } })).toBe(expected);
   });

@@ -37,8 +37,8 @@ export const isPlazaItemActive = (pathname: string, base: string, itemPath: stri
 /**
  * Plaza tidak punya navigasi sendiri di dalam halamannya, jadi area-areanya
  * (`plazaNav`) tampil di sini sebagai grup yang bisa dilipat, sejajar grup
- * Workspace. Tertutup secara bawaan supaya delapan menu tidak memanjangkan
- * sidebar semua orang; terbuka sendiri selama orangnya di halaman Plaza.
+ * Workspace. Terbuka secara bawaan seperti semua grup sidebar (permintaan user,
+ * 2.39); terbuka sendiri lagi begitu orangnya masuk halaman Plaza.
  * Tidak tampil sama sekali bila Plaza tidak dipasang atau dimatikan untuk akun ini.
  */
 export const SidebarPlazaMenu = observer(function SidebarPlazaMenu() {
@@ -47,7 +47,7 @@ export const SidebarPlazaMenu = observer(function SidebarPlazaMenu() {
   const { workspaceSlug } = useParams();
   const { toggleSidebar } = useAppTheme();
   const { availability, features } = usePlazaAvailability();
-  const { setValue: setOpen, storedValue: isOpen } = useLocalStorage<boolean>("is_plaza_menu_open", false);
+  const { setValue: setOpen, storedValue: isOpen } = useLocalStorage<boolean>("is_plaza_menu_open", true);
 
   const base = `/${workspaceSlug?.toString() ?? ""}/plaza`;
   const isOnPlaza = pathname === base || pathname.startsWith(`${base}/`);

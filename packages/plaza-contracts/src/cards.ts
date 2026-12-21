@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ART_SPECS, SERIES_1 } from "./cards-series1.ts";
+import { SERIES_2_COLLECTIONS } from "./cards-series2.ts";
 
 export { ART_SPECS, SERIES_1 };
 
@@ -23,7 +24,8 @@ export const COLLECTIONS = [
   { id: "yard", name: "Yard & Logistics" },
   { id: "office", name: "Office & Safety" },
 ] as const;
-export type CollectionId = (typeof COLLECTIONS)[number]["id"];
+/** Every collection id across all series (see ./series.ts for which are released). */
+export type CollectionId = (typeof COLLECTIONS)[number]["id"] | (typeof SERIES_2_COLLECTIONS)[number]["id"];
 export type CardMove = { icon: string; name: string; text: string; value: number };
 export type CardDef = {
   id: string;
@@ -55,7 +57,9 @@ export const CARD_BY_ID: ReadonlyMap<string, CardDef> = new Map(SERIES_1.map((ca
 
 const RarityEnum = z.enum(RARITIES);
 const FinishEnum = z.enum(FINISHES);
-const CollectionEnum = z.enum(COLLECTIONS.map((c) => c.id) as [CollectionId, ...CollectionId[]]);
+const CollectionEnum = z.enum(
+  [...COLLECTIONS, ...SERIES_2_COLLECTIONS].map((c) => c.id) as [CollectionId, ...CollectionId[]],
+);
 
 /** The book covers. `bara` is the default. */
 export const COVER_IDS = ["bara", "senja", "sumi", "hutan", "leather", "gold"] as const;
@@ -83,7 +87,20 @@ export type CardCover = z.infer<typeof CardCover>;
 /** `GET /api/cards/me`. Runs the viewer's pack sweep first. */
 export const CardsMe = z.object({
   /** Unopened packs, oldest first. */
-  packs: z.array(z.object({ id: z.string(), year: z.int(), level: z.int(), granted_at: z.string() })),
+  packs: z.array(
+    z.object({
+      id: z.string(),
+      year: z.int(),
+      level: z.int(),
+      granted_at: z.string(),
+      /** The tier, lowest first: `standard`, `premium`, `deluxe`, `elite`, `god` (`PACK_KINDS` in card-packs.ts). */
+      kind: z.enum(["standard", "premium", "deluxe", "elite", "god"]).default("standard"),
+      /** `level`, `premium_level`, `season`, `admin`, `daily`, `gift`. */
+      source: z.string().default("level"),
+      /** Why a reward pack was paid ("2026-Q4 #1"), else null. */
+      note: z.string().nullable().default(null),
+    }),
+  ),
   owned: z.array(
     z.object({
       card_id: z.string(),
@@ -102,7 +119,10 @@ export const CardsMe = z.object({
     /** Copies held, duplicates included (the series size is `SERIES_1.length`). */
     total_cards: z.int().nonnegative(),
     /** Filled and possible pockets per collection. */
-    by_collection: z.record(CollectionEnum, z.object({ owned: z.int().nonnegative(), total: z.int().nonnegative() })),
+    by_collection: z.partialRecord(
+      CollectionEnum,
+      z.object({ owned: z.int().nonnegative(), total: z.int().nonnegative() }),
+    ),
   }),
   cover: CoverId,
   covers: z.array(CardCover),

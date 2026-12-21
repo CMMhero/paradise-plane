@@ -45,9 +45,31 @@ export const XpReason = z.object({
   priority: IssuePriority,
   timeliness: Timeliness,
   /** Set when a guard changed the amount. */
-  guard: z.enum(["quick_close", "daily_cap"]).nullable(),
-  /** Set on `weight_review` rows. `lead_lowered` rows are negative. */
-  review: z.enum(["lead_confirmed", "lead_lowered", "ai_reassessed"]).nullable(),
+  guard: z.enum(["quick_close", "daily_cap", "duplicate"]).nullable(),
+  /**
+   * Set on `weight_review` rows. `lead_lowered` and `duplicate_removed` rows are negative.
+   * `duplicate_removed` is what the dedupe script writes to take back XP a repeated item was paid.
+   */
+  review: z.enum(["lead_confirmed", "lead_lowered", "ai_reassessed", "duplicate_removed", "activity_bonus"]).nullable(),
+  /**
+   * Set with `guard: "duplicate"`: `same_day` paid nothing (the same item name already paid this
+   * person that office day), `within_week` paid at most half of the first one (same name within 7 days).
+   */
+  repeat: z.enum(["same_day", "within_week"]).nullish(),
+  /**
+   * Bonus for discussion and progress updates on the item (docs/xp-curve.md, "Activity bonus"):
+   * the substantive comments, distinct commenters and progress updates counted, and the XP the
+   * bonus added. On an `issue` row it is what the first grant paid; an `activity_bonus` review row
+   * carries the totals at the 24 hour re-check and the extra XP that row paid.
+   */
+  activity: z
+    .object({
+      comments: z.int().nonnegative(),
+      commenters: z.int().nonnegative(),
+      updates: z.int().nonnegative(),
+      bonus: z.int().nonnegative(),
+    })
+    .nullish(),
   /** Set on `event_bonus` rows: the sprint that paid the extra and its multiplier in percent. */
   event: z.object({ id: z.string(), title: z.string(), multiplier_pct: z.int() }).nullish(),
   /** Set on rows a history backfill wrote. The "+N XP" toast skips them. */
@@ -69,23 +91,28 @@ export const XpEvent = z.object({
 });
 export type XpEvent = z.infer<typeof XpEvent>;
 
+/** Days a repeat of the same item name still pays at most half (see `dedupeAmount` in the server's xp rules). */
+export const REPEAT_WINDOW_DAYS = 7;
+
 export const FLANGE_CLASSES = [150, 300, 600, 900, 1500, 2500] as const satisfies readonly FlangeClass[];
 
 /** Season XP needed for each class, index-aligned with `FLANGE_CLASSES`. */
-export const CLASS_FLOORS = [0, 500, 1500, 3000, 5000, 8000] as const;
+export const CLASS_FLOORS = [0, 50, 180, 450, 900, 1600] as const;
 
 /**
  * The Plaza level: level XP on a gentle quadratic. Level XP is work XP (counted ledger rows by
  * `day`) plus what achievement tiers paid (`ACHIEVEMENT_TIER_XP`, by award date) plus what won daily
  * games paid (`GAME_XP_STEPS`), all earned in one calendar year (Asia/Jakarta). It starts again on
  * 1 January; cosmetics unlocked by level keep the highest level reached in any year. Reaching
- * level `n` takes `30 × (n² − 1)` level XP in total, so level 2 is 90 XP, level 5 720, level 10
- * 2,970, level 20 11,970 and level 30 26,970. Unlike the flange class it never drops at a season
+ * level `n` takes `12 × (n² − 1)` level XP in total, so level 2 is 36 XP, level 5 288, level 10
+ * 1,188, level 20 4,788 and level 30 10,788. Fitted to real work XP (docs/xp-curve.md): at the
+ * current pace the busiest person ends a year around level 20, a median active person around 6 or
+ * 7, and a newcomer passes level 2 with their first two small items. Unlike the flange class it never drops at a season
  * change; within a year only a lead lowering a weight can take XP, and so a level, back.
  *
  * Season XP, the flange class and every leaderboard stay work XP only.
  */
-export const LEVEL_XP_FACTOR = 30;
+export const LEVEL_XP_FACTOR = 12;
 export const MAX_LEVEL = 99;
 
 /** Lifetime XP needed to reach `level` (1 needs nothing). */
@@ -104,11 +131,11 @@ export function levelForXp(xp: number): number {
 
 /**
  * Level XP a won daily game pays, by how many games the person already won that Jakarta day:
- * the first win pays 20, the fifth 5, and nothing after. One play per game per day (the engine's
+ * the first win pays 6, the fifth 2, and nothing after. One play per game per day (the engine's
  * key) caps each game at one paid result a day, and the steps cap a day at `GAME_XP_DAILY_CAP`.
  */
-export const GAME_XP_STEPS = [20, 15, 10, 10, 5] as const;
-export const GAME_XP_DAILY_CAP = 60;
+export const GAME_XP_STEPS = [6, 4, 3, 3, 2] as const;
+export const GAME_XP_DAILY_CAP = 18;
 
 /** What the next win pays after `paidWins` paid wins worth `paidXp` today. */
 export function gameXpFor(paidWins: number, paidXp: number): number {

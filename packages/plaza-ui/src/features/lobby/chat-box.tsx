@@ -19,6 +19,8 @@ type Props = {
   /** False while not in the room. */
   online: boolean;
   onSend: (text: string) => void;
+  /** You started typing (`true`, repeated while keys are pressed: the session throttles it) or stopped. */
+  onTyping?: (on: boolean) => void;
   /** Esc in the box closes the chat. */
   onClose?: () => void;
   /** Focus the box when the chat opens. */
@@ -39,6 +41,7 @@ export function ChatBox({
   notice,
   online,
   onSend,
+  onTyping,
   onClose,
   autoFocus,
   limit,
@@ -61,10 +64,19 @@ export function ChatBox({
     if (autoFocus) input.current?.focus({ preventScroll: true });
   }, [autoFocus]);
 
+  // Closing the box (or going offline) while a "typing" is out ends it.
+  const typingRef = useRef(onTyping);
+  typingRef.current = onTyping;
+  useEffect(() => () => typingRef.current?.(false), []);
+  useEffect(() => {
+    if (blocked) typingRef.current?.(false);
+  }, [blocked]);
+
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const trimmed = text.trim();
     if (!trimmed || blocked) return;
+    onTyping?.(false);
     onSend(trimmed);
     setText("");
     input.current?.focus({ preventScroll: true });
@@ -125,7 +137,11 @@ export function ChatBox({
           autoComplete="off"
           enterKeyHint="send"
           placeholder={online ? "Say something" : "Join a room to chat"}
-          onChange={(event) => setText(event.target.value)}
+          onChange={(event) => {
+            setText(event.target.value);
+            onTyping?.(event.target.value.trim() !== "");
+          }}
+          onBlur={() => onTyping?.(false)}
           onKeyDown={onKeyDown}
           className="flex-1 text-16 sm:h-10 lg:text-14"
         />

@@ -1,6 +1,7 @@
 import { ARCHIVE_SHELVING, levelOf, serverMetrics, type RoomObject, type ServerLevel } from "@plaza/contracts";
 import { demandServerStats, serverLoad, serverStatsSnapshot } from "./annex-stats";
 import { hash } from "./room-art-kit";
+import { clamp01 } from "./procedural";
 import { CABINET_TOP, CABINET_W } from "./room-art-server";
 import { FOLDER_BLUE, FOLDER_RED } from "./room-art-archive";
 import { playFrame } from "./world-play";
@@ -34,6 +35,22 @@ function storageLevel(): ServerLevel {
   return levels.includes("alarm") ? "alarm" : levels.includes("warn") ? "warn" : "ok";
 }
 
+/** A status LED: a rounded pip, and while lit a soft halo and a bright core, so it reads as light and not paint. */
+function led(ctx: CanvasRenderingContext2D, x: number, y: number, colour: string, on: boolean) {
+  ctx.fillStyle = colour;
+  ctx.beginPath();
+  ctx.roundRect(x, y, 2.6, 2, 0.9);
+  ctx.fill();
+  if (!on) return;
+  ctx.globalAlpha *= 0.22;
+  ctx.beginPath();
+  ctx.arc(x + 1.3, y + 1, 3.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalAlpha /= 0.22;
+  ctx.fillStyle = "rgba(255,255,255,0.7)";
+  ctx.fillRect(x + 0.7, y + 0.4, 1.1, 0.7);
+}
+
 /** One rack object's LEDs: three per server unit, in the column between the drive bays and the handle. */
 export function drawServerRack(ctx: CanvasRenderingContext2D, o: RoomObject, now: number) {
   demandServerStats(now);
@@ -45,7 +62,8 @@ export function drawServerRack(ctx: CanvasRenderingContext2D, o: RoomObject, now
   const busy = 0.2 + 0.7 * cpu;
   const status = LEVEL_COLOUR[load === null ? "unknown" : storageLevel()];
   // A fan's tremble under load: a fraction of a unit, never at rest or with reduced motion.
-  const shake = !quiet && cpu > 0.55 ? (hash(Math.floor(now / 40), o.x) - 0.5) * (cpu - 0.5) * 1.6 : 0;
+  const shake =
+    !quiet && cpu > 0.55 ? (Math.sin(now / 17 + o.x) * 0.6 + Math.sin(now / 41 + o.y) * 0.4) * (cpu - 0.5) * 0.9 : 0;
   const fh = o.h - CABINET_TOP;
   const uh = (fh - 12) / 7;
   ctx.save();
@@ -58,20 +76,20 @@ export function drawServerRack(ctx: CanvasRenderingContext2D, o: RoomObject, now
       const lx = cx + 34;
       // Activity: each unit flickers on its own beat.
       const seed = cx * 7 + u * 13;
-      ctx.fillStyle = hash(seed, tick + u) < busy ? "#4ade80" : "#14351f";
-      ctx.fillRect(lx, uy, 2.6, 2);
+      const lit = hash(seed, tick + u) < busy;
+      led(ctx, lx, uy, lit ? "#4ade80" : "#14351f", lit);
       // Power: steady blue.
-      ctx.fillStyle = load === null ? "#1e3a5f" : "#60a5fa";
-      ctx.fillRect(lx + 4.5, uy, 2.6, 2);
+      led(ctx, lx + 4.5, uy, load === null ? "#1e3a5f" : "#60a5fa", load !== null);
       // Health: memory and disk, amber or red when they run short.
-      ctx.fillStyle = status;
-      ctx.fillRect(lx + 9, uy, 2.6, 2);
+      led(ctx, lx + 9, uy, status, load !== null);
     }
     // A link light on top that pulses with the load.
     const pulse = quiet ? 0.6 : 0.4 + 0.6 * Math.abs(Math.sin(now / (300 + 500 * (1 - cpu)) + c));
     ctx.globalAlpha = pulse;
     ctx.fillStyle = "#7dd3fc";
-    ctx.fillRect(cx + 6, o.y + 3, 6, 2);
+    ctx.beginPath();
+    ctx.roundRect(cx + 6, o.y + 3, 6, 2, 1);
+    ctx.fill();
     ctx.globalAlpha = 1;
   }
   ctx.restore();
@@ -120,7 +138,12 @@ export function drawStatusWall(ctx: CanvasRenderingContext2D, o: RoomObject, now
   const h = o.h - 14;
   ctx.save();
   ctx.fillStyle = "#06121d";
-  ctx.fillRect(x, y, w, h);
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, 3);
+  ctx.fill();
+  ctx.strokeStyle = "rgba(125,170,210,0.22)";
+  ctx.lineWidth = 0.8;
+  ctx.stroke();
   ctx.font = "bold 7px ui-monospace, monospace";
   ctx.textBaseline = "middle";
   if (!latest || status === "unavailable") {
@@ -140,14 +163,25 @@ export function drawStatusWall(ctx: CanvasRenderingContext2D, o: RoomObject, now
       ctx.fillStyle = "#94a3b8";
       ctx.fillText(label, x + 4, by + 2);
       ctx.fillStyle = "#13263a";
-      ctx.fillRect(x + 24, by - 1, 50, 6);
+      ctx.beginPath();
+      ctx.roundRect(x + 24, by - 1, 50, 6, 3);
+      ctx.fill();
       const v = m[key];
-      ctx.fillStyle = LEVEL_COLOUR[levelOf(key, v)];
-      ctx.fillRect(x + 24, by - 1, 50 * Math.min(1, v ?? 0), 6);
+      const fill = 50 * Math.min(1, v ?? 0);
+      if (fill > 0.5) {
+        ctx.fillStyle = LEVEL_COLOUR[levelOf(key, v)];
+        ctx.beginPath();
+        ctx.roundRect(x + 24, by - 1, Math.max(fill, 3), 6, 3);
+        ctx.fill();
+        ctx.fillStyle = "rgba(255,255,255,0.28)";
+        ctx.fillRect(x + 26, by, Math.max(fill - 4, 0), 1.2);
+      }
     });
     // CPU history on the right half.
     ctx.fillStyle = "#0b1d2e";
-    ctx.fillRect(x + 82, y + 4, w - 86, h - 8);
+    ctx.beginPath();
+    ctx.roundRect(x + 82, y + 4, w - 86, h - 8, 2);
+    ctx.fill();
     sparkline(
       ctx,
       history.slice(-40).map((s) => s.cpu),
@@ -166,10 +200,22 @@ export function drawStatusWall(ctx: CanvasRenderingContext2D, o: RoomObject, now
   const b = beaconOf(o);
   const alarm = alarms.length > 0 && status === "ok";
   ctx.fillStyle = "#3a3f46";
-  ctx.fillRect(b.x - 7, b.y + 6, 14, 4);
+  ctx.beginPath();
+  ctx.roundRect(b.x - 7.5, b.y + 6, 15, 4, 1.5);
+  ctx.fill();
   ctx.fillStyle = alarm ? "#ef4444" : "#7f1d1d";
   ctx.beginPath();
   ctx.arc(b.x, b.y + 6, 7, Math.PI, 0);
+  ctx.fill();
+  // The dome's highlight, and a deeper rim on its shaded side.
+  ctx.fillStyle = "rgba(255,255,255,0.35)";
+  ctx.beginPath();
+  ctx.ellipse(b.x - 2.4, b.y + 2.4, 2.2, 1.3, -0.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "rgba(0,0,0,0.2)";
+  ctx.beginPath();
+  ctx.arc(b.x, b.y + 6, 7, 0.15, Math.PI * 0.45);
+  ctx.arc(b.x, b.y + 6, 5, Math.PI * 0.45, 0.15, true);
   ctx.fill();
   if (alarm) {
     const spin = still() ? 0 : now / 220;
@@ -208,13 +254,19 @@ export function drawConsole(ctx: CanvasRenderingContext2D, o: RoomObject, now: n
   const sw = o.w - 8;
   const sh = o.h * 0.56 - 10;
   ctx.fillStyle = "#04140d";
-  ctx.fillRect(sx, sy, sw, sh);
+  ctx.beginPath();
+  ctx.roundRect(sx, sy, sw, sh, 2);
+  ctx.fill();
+  // A faint glass sheen across the top.
+  ctx.fillStyle = "rgba(160,255,210,0.06)";
+  ctx.fillRect(sx + 1, sy + 1, sw - 2, Math.max(1, sh * 0.3));
   if (status !== "ok") {
-    // A blinking cursor while it waits.
-    if (still() || Math.floor(now / 500) % 2 === 0) {
-      ctx.fillStyle = "#3fb68b";
-      ctx.fillRect(sx + 3, sy + sh - 5, 4, 2);
-    }
+    // A cursor that fades in and out while it waits (steady with reduced motion).
+    const glow = still() ? 1 : clamp01(0.5 + Math.cos((now / 1000) * Math.PI * 2) * 0.9);
+    ctx.globalAlpha = glow;
+    ctx.fillStyle = "#3fb68b";
+    ctx.fillRect(sx + 3, sy + sh - 5, 4, 2);
+    ctx.globalAlpha = 1;
     return;
   }
   sparkline(
@@ -284,7 +336,9 @@ export function drawShelving(ctx: CanvasRenderingContext2D, o: RoomObject, now: 
   const xs = unitPositions(now);
   const { x: bankX, y, h } = ARCHIVE_SHELVING;
   const front = y + h - 30;
-  const moving = !still() && now - slide.at < SLIDE_MS;
+  const progress = still() ? 1 : Math.min(1, Math.max(0, (now - slide.at) / SLIDE_MS));
+  // Two full turns over the slide, the way the units go.
+  const spin = ease(progress) * Math.PI * 4 * Math.sign(slide.to - slide.from);
   // Gaps between units (and at the bank's ends): the floor in shadow, folder spines on both sides.
   const edges = [bankX, ...xs.map((x) => x + UNIT_W - 3), bankX + ARCHIVE_SHELVING.w];
   const starts = [...xs, bankX + ARCHIVE_SHELVING.w];
@@ -353,7 +407,8 @@ export function drawShelving(ctx: CanvasRenderingContext2D, o: RoomObject, now: 
     ctx.beginPath();
     ctx.arc(cx, cy, 9, 0, Math.PI * 2);
     ctx.stroke();
-    const turn = moving ? now / 90 : 0.3;
+    // The wheel's angle follows the slide itself, so it never snaps back when the slide ends.
+    const turn = 0.3 + (i >= Math.min(slide.from, slide.to) && i < Math.max(slide.from, slide.to) ? spin : 0);
     ctx.lineWidth = 1.8;
     ctx.beginPath();
     for (let s = 0; s < 3; s++) {

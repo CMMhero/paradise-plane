@@ -306,25 +306,37 @@ const dartboard: Painter = (p, { x, y, w, h }) => {
 };
 
 const photobooth: Painter = (p, { x, y, w, h }) => {
+  // The studio corner (v2.40): a paper backdrop on a rail at the left, the booth cabinet at its side.
+  // `drawPhotoBooth` (world-gadgets.ts) animates the curtain and the flash with the same split.
+  const bw = Math.round(w * 0.62);
   foot(p, x + 2, y + h + 2, w - 4, 6, 0.34);
-  p.shadow(x, y, w, h, 5);
-  p.box(x, y, w, h, lit("#3c64b1", 0.07), 5);
-  // The lit sign on top.
-  p.box(x + 3, y + 2, w - 6, 10, v("#ffe08a", "#f2c94c"), 3);
-  p.box(x + 8, y + 5, w - 16, 3, dark(0.35), 1.5);
-  // A curtain in soft folds.
-  const cw = w * 0.55;
-  p.box(x + 7, y + 15, cw, h - 20, "#a0161f", 2);
+  p.shadow(x, y + 6, bw, h - 6, 4);
+  p.box(x, y + 6, bw, h - 6, v("#e6e0d0", "#c9c1ac"), 3);
+  p.box(x + 4, y + 10, bw - 8, h - 20, v("#fff6d8", "#e8dcb0"), 2);
+  // The rail and two stands.
+  p.box(x - 2, y + 3, bw + 4, 4, CHROME, 1.5);
+  p.box(x + 2, y + 6, 3, h - 6, CHROME, 1);
+  p.box(x + bw - 5, y + 6, 3, h - 6, CHROME, 1);
+  // Floor marks where people stand: a taped strip along the front.
+  p.box(x + 8, y + h - 8, bw - 16, 2, hz("#e0a800", "#f6c945", "#c99400"), 1);
+  // The booth cabinet.
+  const bx = x + bw + 8;
+  const cw = w - bw - 8;
+  p.shadow(bx, y, cw, h, 5);
+  p.box(bx, y, cw, h, lit("#3c64b1", 0.07), 5);
+  p.box(bx + 3, y + 2, cw - 6, 10, v("#ffe08a", "#f2c94c"), 3);
+  p.box(bx + 8, y + 5, cw - 16, 3, dark(0.35), 1.5);
+  const cur = cw * 0.62;
+  p.box(bx + 6, y + 15, cur, h - 20, "#a0161f", 2);
   for (let i = 0; i < 5; i++)
-    p.box(x + 7 + (i * cw) / 5, y + 15, cw / 5, h - 20, hz("#b11a25", "#e0313d", "#a0161f"), 1.5);
-  p.box(x + 5, y + 14, cw + 4, 3, CHROME, 1.5);
-  // The camera window, the screen and the photo slot.
-  p.box(x + w * 0.7, y + 18, w * 0.22, 14, v("#20262f", "#0f1318"), 2);
-  p.ellipse(x + w * 0.81, y + 25, 3.2, 3.2, v("#5a6b80", "#1b2433"));
-  p.ellipse(x + w * 0.8, y + 24, 1, 1, white(0.7));
-  p.box(x + w * 0.7, y + 38, w * 0.22, 28, v("#fbf8f1", "#e6e0d2"), 2);
-  p.box(x + w * 0.72, y + 72, w * 0.18, 3, dark(0.6), 1.5);
-  gloss(p, x, y, w, 3, 5, 0.22);
+    p.box(bx + 6 + (i * cur) / 5, y + 15, cur / 5, h - 20, hz("#b11a25", "#e0313d", "#a0161f"), 1.5);
+  p.box(bx + 4, y + 14, cur + 4, 3, CHROME, 1.5);
+  p.box(bx + cw * 0.72, y + 18, cw * 0.2, 14, v("#20262f", "#0f1318"), 2);
+  p.ellipse(bx + cw * 0.82, y + 25, 3.2, 3.2, v("#5a6b80", "#1b2433"));
+  p.ellipse(bx + cw * 0.81, y + 24, 1, 1, white(0.7));
+  p.box(bx + cw * 0.72, y + 38, cw * 0.2, 28, v("#fbf8f1", "#e6e0d2"), 2);
+  p.box(bx + cw * 0.74, y + 72, cw * 0.16, 3, dark(0.6), 1.5);
+  gloss(p, bx, y, cw, 3, 5, 0.22);
 };
 
 // ---------------------------------------------------------------------------------------------

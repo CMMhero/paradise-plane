@@ -6,6 +6,9 @@ import {
   LobbyServerEvent,
   roomById,
   roomChannel,
+  ROOM_CHANGE_COOLDOWN_MS,
+  TYPING_EXPIRE_MS,
+  TYPING_SEND_EVERY_MS,
   type LobbyAvatar,
   type LobbyFloorId,
   type LobbyMe,
@@ -14,6 +17,7 @@ import {
   type UseRefusal,
 } from "@plaza/contracts";
 import type { ChannelMessage, RealtimeClient, RealtimeStatus } from "../../lib/realtime";
+import { emitPhotoEvent } from "./photobooth/photo-events";
 import { outbox, predict, seal, unsend, waitingMs, type Intent } from "./motion";
 import type { ActivitySource } from "./presence-activity";
 import {
@@ -62,6 +66,7 @@ const COVERED_BY_SNAPSHOT = new Set<LobbyServerEvent["kind"]>([
   "watch",
   "share",
   "prop",
+  "typing",
 ]);
 const FLUSH_MS = 120;
 const ROOM_KEY = "plaza-lobby-room";
@@ -101,13 +106,15 @@ export type SessionView = {
   link: LinkQuality;
   /** Walking through a door: the page fades the room out until the next one's snapshot. */
   travelling: boolean;
+  /** People typing a direct message to you right now (their subs). */
+  dmTyping: readonly string[];
 };
 
 /** One-off things the page shows as a toast. */
 export type SessionEvent =
   | { kind: "seat_taken" }
   | { kind: "interaction"; interaction: Interaction }
-  | { kind: "door_refused"; room: LobbyRoomId; reason: "full" | "far" | "timeout" }
+  | { kind: "door_refused"; room: LobbyRoomId; reason: "full" | "far" | "cooldown" | "timeout" }
   /** The server said no to using an object (see lobby-objects.ts). */
   | { kind: "use_refused"; object: string; reason: UseRefusal };
 
@@ -198,6 +205,13 @@ export function createLobbySession(deps: SessionDeps) {
   /** A door asked for and not answered yet. */
   let doorAsk: { door: string; timer: unknown } | null = null;
   let travelling = false;
+  /** When the last room change was granted or arrived (the cooldown counts from the later); 0 before any. A refusal sets nothing. */
+  let lastTravelAt = 0;
+  /** Who is typing a direct message to you, by sub, with when that lapses (a lost "stopped" never sticks). */
+  const dmTypers = new Map<string, number>();
+  let dmTypingTimer: unknown = null;
+  /** Our own typing: when the last "on" went out for the room chat (and per DM recipient), and the pending "off". */
+  const typingSent = new Map<string, number>();
   /** The fallback that lifts the fade (see `TRAVEL_MAX_MS`); only the current one acts. */
   let travelGuard: { timer: unknown } | null = null;
   /** Subscribed (or resubscribing after a drop) and no snapshot yet: room events wait for it. */
@@ -234,6 +248,7 @@ export function createLobbySession(deps: SessionDeps) {
       notice,
       link,
       travelling,
+      dmTyping: [...dmTypers.keys()],
     };
   }
 
@@ -263,6 +278,9 @@ export function createLobbySession(deps: SessionDeps) {
         const parsed = LobbyServerEvent.safeParse(message.data);
         if (!parsed.success) return;
         const event = parsed.data;
+        // The photo studio keeps its own state (photobooth/booth-store.ts); a snapshot also tells it the sessions running.
+        if (event.kind === "photo_session" || event.kind === "photo_refused") return emitPhotoEvent(event);
+        if (event.kind === "snapshot") emitPhotoEvent(event);
         if (event.kind === "door") return onDoor(event);
         if (event.kind === "moved") return onMoved(event.room);
         if (awaitingSnapshot && COVERED_BY_SNAPSHOT.has(event.kind)) return;
@@ -271,6 +289,8 @@ export function createLobbySession(deps: SessionDeps) {
           phase = "in";
           triedFull = new Set();
           awaitingSnapshot = false;
+          // Arriving starts the cooldown again: an automatic walk that ends in the next door waits out the fade.
+          if (travelling) lastTravelAt = now();
           endTravel();
           // Inputs walked offline or never confirmed go again, so you carry on from where you are.
           sendInputs(true);
@@ -285,6 +305,7 @@ export function createLobbySession(deps: SessionDeps) {
           unread = unreadAfter(unread, change.chat, state.current.you, readers > 0);
           return changed();
         }
+        if ("dmTyping" in change) return dmTypingChanged(change.dmTyping.sub, change.dmTyping.on);
         if ("seatTaken" in change) return emit({ kind: "seat_taken" });
         if ("interaction" in change) return emit({ kind: "interaction", interaction: change.interaction });
         if ("useRefused" in change) return emit({ kind: "use_refused", ...change.useRefused });
@@ -317,7 +338,11 @@ export function createLobbySession(deps: SessionDeps) {
     // An answer nobody waits for (a repeat, or one after the timeout) changes nothing.
     if (!doorAsk || doorAsk.door !== event.door) return;
     dropDoorAsk();
-    if (event.open) return switchTo(event.room);
+    if (event.open) {
+      // The change is granted: the cooldown runs from now, and again from arriving.
+      lastTravelAt = now();
+      return switchTo(event.room);
+    }
     endTravel();
     changed(true);
     emit({ kind: "door_refused", room: event.room, reason: event.reason ?? "full" });
@@ -327,6 +352,38 @@ export function createLobbySession(deps: SessionDeps) {
   function onMoved(next: LobbyRoomId) {
     if (next === room) return;
     switchTo(next);
+  }
+
+  /** Someone's direct-message typing came or went; it lapses by itself `TYPING_EXPIRE_MS` after the last ping. */
+  function dmTypingChanged(sub: string, on: boolean) {
+    if (on) dmTypers.set(sub, now() + TYPING_EXPIRE_MS);
+    else dmTypers.delete(sub);
+    scheduleDmExpiry();
+    changed();
+  }
+  function scheduleDmExpiry() {
+    if (dmTypingTimer !== null) cancel(dmTypingTimer);
+    dmTypingTimer = null;
+    if (dmTypers.size === 0) return;
+    const next = Math.min(...dmTypers.values());
+    dmTypingTimer = schedule(
+      () => {
+        dmTypingTimer = null;
+        const at = now();
+        let any = false;
+        for (const [sub, until] of dmTypers)
+          if (until <= at) {
+            dmTypers.delete(sub);
+            any = true;
+          }
+        // Re-armed only after something lapsed: a timer that fired early (or a scheduler that fires at once) stops here.
+        if (any) {
+          scheduleDmExpiry();
+          changed(true);
+        }
+      },
+      Math.max(50, next - now()),
+    );
   }
 
   function dropDoorAsk() {
@@ -478,6 +535,8 @@ export function createLobbySession(deps: SessionDeps) {
     hold = null;
     dropDoorAsk();
     endTravel();
+    typingSent.clear();
+    dmTypers.clear();
     awaitingSnapshot = false;
     state.current = createLobbyState(roomById(room));
     phase = "off";
@@ -486,6 +545,8 @@ export function createLobbySession(deps: SessionDeps) {
   }
 
   function switchTo(next: LobbyRoomId) {
+    // A "typing" in the room we leave ends with it (the server clears it on leave); the next room starts clean.
+    typingSent.clear();
     // The old room's answer to a door request can no longer arrive: it is not waited for.
     dropDoorAsk();
     room = next;
@@ -551,6 +612,8 @@ export function createLobbySession(deps: SessionDeps) {
     request: { kind: "door"; door: string } | { kind: "lift"; object: string; floor: LobbyFloorId },
   ) {
     if (doorAsk || travelling || phase !== "in") return;
+    // The server refuses a change inside the cooldown too; not asking keeps the fade from starting for nothing.
+    if (lastTravelAt > 0 && now() - lastTravelAt >= 0 && now() - lastTravelAt < ROOM_CHANGE_COOLDOWN_MS) return;
     sendInputs(true);
     if (!hold?.client.publish(roomChannel(room), request)) return;
     startTravel();
@@ -641,6 +704,29 @@ export function createLobbySession(deps: SessionDeps) {
       if (travelling || phase !== "in") return false;
       sendInputs(true);
       return hold?.client.publish(roomChannel(room), { kind: "use", object }) ?? false;
+    },
+    /**
+     * Tells the room (or, with `to`, one person's conversation) you are typing or stopped. "On" goes out
+     * at most every `TYPING_SEND_EVERY_MS` per target however many keys are pressed; "off" goes at once
+     * and only if an "on" is outstanding. Clear it on send, blur, close and leaving the room.
+     */
+    typing(on: boolean, to?: string) {
+      const key = to ?? "";
+      const at = now();
+      const last = typingSent.get(key);
+      if (on) {
+        if (phase !== "in" || (last !== undefined && at - last < TYPING_SEND_EVERY_MS)) return;
+        typingSent.set(key, at);
+      } else {
+        if (last === undefined) return;
+        typingSent.delete(key);
+        if (phase !== "in") return;
+      }
+      hold?.client.publish(roomChannel(room), { kind: "typing", on, ...(to ? { to } : {}) });
+    },
+    /** Forgets every outstanding "on" (the room or the socket changed under it) so the next keystroke sends again. */
+    resetTyping() {
+      typingSent.clear();
     },
     pickRoom(next: LobbyRoomId) {
       roomChosen = true;

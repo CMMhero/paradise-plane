@@ -231,7 +231,7 @@ describe("plazaNav", () => {
     expect(plazaNav.map((item) => item.key)).toEqual([
       "arena",
       "games",
-      "cards",
+      "collection",
       "focus",
       "lobby",
       "radio",
@@ -252,9 +252,9 @@ describe("plazaNav", () => {
     const { plazaNavFor } = await import("./index");
     expect(plazaNavFor(undefined)).toHaveLength(8);
     expect(plazaNavFor(null)).toHaveLength(8);
-    // Cards rides on the Arena switch, like the server's cards module.
+    // Collection rides on the Arena switch, like the server's cards module.
     expect(plazaNavFor([]).map((item) => item.key)).toEqual([]);
     expect(plazaNavFor(["sap-lab", "radio"]).map((item) => item.key)).toEqual(["games", "radio"]);
-    expect(plazaNavFor(["arena"]).map((item) => item.key)).toEqual(["arena", "cards"]);
+    expect(plazaNavFor(["arena"]).map((item) => item.key)).toEqual(["arena", "collection"]);
   });
 });

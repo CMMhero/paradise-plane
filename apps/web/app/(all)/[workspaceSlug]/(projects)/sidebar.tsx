@@ -38,11 +38,11 @@ export const AppSidebar = observer(function AppSidebar() {
 
   return (
     <SidebarWrapper title="Departments" quickActions={<SidebarQuickActions />}>
+      {/* Favorites Menu, always first */}
+      {canPerformWorkspaceMemberActions && !isFavoriteEmpty && <SidebarFavoritesMenu />}
       <SidebarMenuItems />
       {/* Plaza (Paradise): hidden when Plaza is not set up or is off for this account */}
       <SidebarPlazaMenu />
-      {/* Favorites Menu */}
-      {canPerformWorkspaceMemberActions && !isFavoriteEmpty && <SidebarFavoritesMenu />}
       {/* Teams List */}
       <SidebarTeamsList />
       {/* Projects List */}

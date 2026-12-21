@@ -4,43 +4,52 @@
  * See the LICENSE file for details.
  */
 
-import React, { useMemo } from "react";
+import React from "react";
 import { observer } from "mobx-react";
+import { useParams } from "next/navigation";
 import { Disclosure, Transition } from "@headlessui/react";
 // plane imports
-import {
-  PARADISE_TOP_NAV_KEYS,
-  WORKSPACE_SIDEBAR_DYNAMIC_NAVIGATION_ITEMS_LINKS,
-  WORKSPACE_SIDEBAR_STATIC_NAVIGATION_ITEMS,
-  WORKSPACE_SIDEBAR_STATIC_NAVIGATION_ITEMS_LINKS,
-} from "@plane/constants";
+import { navGroupOf, PARADISE_TOP_NAV_KEYS, WORKSPACE_SIDEBAR_DYNAMIC_NAVIGATION_ITEMS_LINKS } from "@plane/constants";
 import { useTranslation } from "@plane/i18n";
 import { ChevronRightIcon } from "@plane/propel/icons";
 import { cn } from "@plane/utils";
 // store hooks
+import { useUser } from "@/hooks/store/user";
 import useLocalStorage from "@/hooks/use-local-storage";
+import { useNavItemVisibility } from "@/hooks/use-nav-item-visibility";
 import {
   usePersonalNavigationPreferences,
   useWorkspaceNavigationPreferences,
 } from "@/hooks/use-navigation-preferences";
+import { isNavGroupPinned, navItemHref, resolveNavGroup } from "@/lib/nav-groups";
+import type { TNavGroup } from "@/lib/nav-groups";
 // plane-web imports
 import { SidebarItem } from "@/plane-web/components/workspace/sidebar/sidebar-item";
 
-// Chat dan Pengumuman sudah ada di grup atas, bukan di grup Workspace.
-const WORKSPACE_GROUP_ITEMS = WORKSPACE_SIDEBAR_DYNAMIC_NAVIGATION_ITEMS_LINKS.filter(
-  (item) => !PARADISE_TOP_NAV_KEYS.includes(item.key)
+/** Leads of the Workspace group's entries, registry order. A group shows once, under its lead. */
+const WORKSPACE_GROUP_KEYS = WORKSPACE_SIDEBAR_DYNAMIC_NAVIGATION_ITEMS_LINKS.map((item) => item.key).filter(
+  (key) => !PARADISE_TOP_NAV_KEYS.includes(key) && navGroupOf(key)[0] === key
 );
+
+/**
+ * Top group: Home (with Stickies and Quick links), Your work (with Drafts, can be unpinned) and
+ * Chat (with Announcements), each one entry (docs/menu-audit.md).
+ */
+const TOP_GROUP_KEYS = ["home", "your_work", "chat"] as const;
 
 export const SidebarMenuItems = observer(function SidebarMenuItems() {
   // routers
+  const { workspaceSlug } = useParams();
   const { setValue: toggleWorkspaceMenu, storedValue: isWorkspaceMenuOpen } = useLocalStorage<boolean>(
     "is_workspace_menu_open",
     true
   );
 
   // hooks
+  const { data: user } = useUser();
   const { preferences: personalPreferences } = usePersonalNavigationPreferences();
   const { preferences: workspacePreferences } = useWorkspaceNavigationPreferences();
+  const isVisible = useNavItemVisibility(workspaceSlug?.toString());
   // translation
   const { t } = useTranslation();
 
@@ -48,76 +57,34 @@ export const SidebarMenuItems = observer(function SidebarMenuItems() {
     toggleWorkspaceMenu(isOpen);
   };
 
-  // Filter static navigation items based on personal preferences
-  const filteredStaticNavigationItems = useMemo(() => {
-    const items = [...WORKSPACE_SIDEBAR_STATIC_NAVIGATION_ITEMS_LINKS];
-    const personalItems: Array<(typeof items)[0] & { sort_order: number }> = [];
+  const slug = workspaceSlug?.toString() ?? "";
+  const resolve = (key: string) => resolveNavGroup(key, isVisible, (item) => navItemHref(item, slug, user?.id));
 
-    // Add personal items based on preferences with their sort_order
-    const stickiesItem = WORKSPACE_SIDEBAR_STATIC_NAVIGATION_ITEMS["stickies"];
-    if (personalPreferences.items.stickies?.enabled && stickiesItem) {
-      personalItems.push({
-        ...stickiesItem,
-        sort_order: personalPreferences.items.stickies.sort_order,
-      });
-    }
-    if (personalPreferences.items.your_work?.enabled && WORKSPACE_SIDEBAR_STATIC_NAVIGATION_ITEMS["your-work"]) {
-      personalItems.push({
-        ...WORKSPACE_SIDEBAR_STATIC_NAVIGATION_ITEMS["your-work"],
-        sort_order: personalPreferences.items.your_work.sort_order,
-      });
-    }
-    if (personalPreferences.items.drafts?.enabled && WORKSPACE_SIDEBAR_STATIC_NAVIGATION_ITEMS["drafts"]) {
-      personalItems.push({
-        ...WORKSPACE_SIDEBAR_STATIC_NAVIGATION_ITEMS["drafts"],
-        sort_order: personalPreferences.items.drafts.sort_order,
-      });
-    }
-    if (personalPreferences.items.quick_links?.enabled && WORKSPACE_SIDEBAR_STATIC_NAVIGATION_ITEMS["quick_links"]) {
-      personalItems.push({
-        ...WORKSPACE_SIDEBAR_STATIC_NAVIGATION_ITEMS["quick_links"],
-        sort_order: personalPreferences.items.quick_links.sort_order,
-      });
-    }
-
-    // Sort personal items by sort_order
-    personalItems.sort((a, b) => a.sort_order - b.sort_order);
-
-    // Chat dan Pengumuman ikut grup atas (Home, Drafts, ...), di atas grup Workspace.
-    const topItems = WORKSPACE_SIDEBAR_DYNAMIC_NAVIGATION_ITEMS_LINKS.filter((item) =>
-      PARADISE_TOP_NAV_KEYS.includes(item.key)
-    );
-
-    // Merge static items with sorted personal items
-    return [...items, ...personalItems, ...topItems];
-  }, [personalPreferences]);
-
-  const sortedNavigationItems = useMemo(
-    () =>
-      // Paradise: menu yang disembunyikan orangnya di Customize navigation (`is_pinned` false)
-      // tidak tampil. Baris yang belum ada = tampil.
-      WORKSPACE_GROUP_ITEMS.filter((item) => workspacePreferences.items[item.key]?.is_pinned !== false)
-        // oxlint-disable-next-line no-map-spread
-        .map((item) => {
-          const preference = workspacePreferences.items[item.key];
-          return {
-            ...item,
-            sort_order: preference ? preference.sort_order : 0,
-          };
-        })
-        // oxlint-disable-next-line unicorn/no-array-sort -- apps/web lib is ES2022 (no toSorted); map result is a fresh array
-        .sort((a, b) => a.sort_order - b.sort_order),
-    [workspacePreferences]
+  // Your work is the only pinnable top entry: a group shows while any visible member is pinned.
+  const personalItems: Record<string, { enabled: boolean } | undefined> = personalPreferences.items;
+  const isPersonalPinned = (key: string) => personalItems[key]?.enabled ?? true;
+  const topItems = TOP_GROUP_KEYS.map((key) => ({ key, group: resolve(key) })).filter(
+    (entry): entry is { key: (typeof TOP_GROUP_KEYS)[number]; group: TNavGroup } =>
+      !!entry.group && (entry.key !== "your_work" || isNavGroupPinned(entry.group, isPersonalPinned))
   );
+
+  // Paradise: menu yang disembunyikan orangnya di Customize navigation (`is_pinned` false) tidak
+  // tampil; baris yang belum ada = tampil. Urutan memakai baris pemimpin kelompoknya.
+  const workspaceItems = WORKSPACE_GROUP_KEYS.map((key) => ({ key, group: resolve(key) }))
+    .filter(
+      (entry): entry is { key: string; group: TNavGroup } =>
+        !!entry.group && isNavGroupPinned(entry.group, (k) => workspacePreferences.items[k]?.is_pinned !== false)
+    )
+    // oxlint-disable-next-line no-map-spread
+    .map((entry) => ({ ...entry, sortOrder: workspacePreferences.items[entry.key]?.sort_order ?? 0 }))
+    // oxlint-disable-next-line unicorn/no-array-sort -- apps/web lib is ES2022 (no toSorted); map result is a fresh array
+    .sort((a, b) => a.sortOrder - b.sortOrder);
 
   return (
     <>
       <div className="flex flex-col gap-0.5">
-        {filteredStaticNavigationItems.map((item, _index) => (
-          // Peringatan LAMA, bukan dari perubahan ini. Memakai indeks sebagai key memang rapuh saat daftarnya diurut ulang, tapi memperbaikinya berarti mengubah logika upstream yang bukan urusan perbaikan aria-label ini. Gerbang oxlint memakai --deny-warnings
-          // pada berkas yang di-stage, jadi utang lama ikut menghalangi commit.
-          // oxlint-disable-next-line react/no-array-index-key
-          <SidebarItem key={`static_${_index}`} item={item} />
+        {topItems.map((entry) => (
+          <SidebarItem key={entry.key} item={entry.group.item} />
         ))}
       </div>
       <Disclosure as="div" className="flex flex-col" defaultOpen={!!isWorkspaceMenuOpen}>
@@ -167,11 +134,8 @@ export const SidebarMenuItems = observer(function SidebarMenuItems() {
             <Disclosure.Panel as="div" className="flex flex-col gap-0.5" static>
               <>
                 {/* Item "Departments" (projects) tidak lagi di grup ini: daftar departemen di bawahnya sudah memuatnya. */}
-                {sortedNavigationItems.map((item, _index) => (
-                  // Peringatan LAMA, bukan dari perubahan ini. Memakai indeks sebagai key memang rapuh saat daftarnya diurut ulang, tapi memperbaikinya berarti mengubah logika upstream yang bukan urusan perbaikan aria-label ini. Gerbang oxlint memakai --deny-warnings
-                  // pada berkas yang di-stage, jadi utang lama ikut menghalangi commit.
-                  // oxlint-disable-next-line react/no-array-index-key
-                  <SidebarItem key={`dynamic_${_index}`} item={item} />
+                {workspaceItems.map((entry) => (
+                  <SidebarItem key={entry.key} item={entry.group.item} />
                 ))}
               </>
             </Disclosure.Panel>

@@ -50,5 +50,13 @@ export const PublicCard = z.object({
    * Missing from older servers.
    */
   banner: z.object({ background: z.string(), space_cover: z.boolean() }).optional(),
+  /**
+   * What the person wears from their Plaza collection: cosmetic ids from `cosmetics.ts` (avatar
+   * border, name style, profile card style, background). Space can render them later; missing from
+   * older servers.
+   */
+  styles: z
+    .object({ border: z.string(), name_style: z.string(), card_style: z.string(), background: z.string() })
+    .optional(),
 });
 export type PublicCard = z.infer<typeof PublicCard>;

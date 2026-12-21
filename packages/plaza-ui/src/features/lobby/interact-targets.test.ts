@@ -1,0 +1,199 @@
+import { objectKind, roomById, type LobbyRoomDef } from "@plaza/contracts";
+import { describe, expect, test } from "vite-plus/test";
+import {
+  collectTargets,
+  cycle,
+  selectTarget,
+  targetAtTap,
+  targetDistance,
+  type CollectInput,
+  type InteractTarget,
+} from "./interact-targets";
+
+const pantry = roomById("pantry");
+const hallway = roomById("hallway");
+const coffee = pantry.objects.find((object) => object.id === "coffee")!;
+
+/** A bare room with two machines `gap` units apart, for hysteresis. */
+const twoThings = (gap: number): InteractTarget[] => {
+  const at = (id: string, x: number): InteractTarget => ({
+    kind: "pet",
+    petId: id,
+    id: `pet:${id}`,
+    label: `Pat ${id}`,
+    verb: "Pat",
+    emoji: "🐾",
+    pos: { x, y: 0 },
+    reach: { x, y: 0 },
+    hit: 18,
+    priority: 2,
+  });
+  return [at("a", 0), at("b", gap)];
+};
+
+const base = (over: Partial<CollectInput> = {}): CollectInput => ({
+  room: pantry,
+  pos: coffee.stand,
+  seated: false,
+  taken: new Set(),
+  people: [],
+  pets: [],
+  ...over,
+});
+
+describe("collectTargets", () => {
+  test("lists the machine you stand at with its emoji and verb", () => {
+    const hit = collectTargets(base()).find((target) => target.id === `object:${coffee.id}`)!;
+    expect(hit.kind).toBe("object");
+    expect(hit.emoji).toBe(objectKind(coffee.kind).emoji);
+    expect(hit.label).toBe(objectKind(coffee.kind).verb);
+    expect(hit.rect).toEqual({ x: coffee.x, y: coffee.y, w: coffee.w, h: coffee.h });
+  });
+
+  test("an object beyond its range and the prompt margin is left out", () => {
+    const far = { x: coffee.stand.x + 600, y: coffee.stand.y };
+    expect(
+      collectTargets(base({ pos: far })).some((target) => target.kind === "object" && target.id.endsWith(coffee.id)),
+    ).toBe(false);
+  });
+
+  test("a door in range reads Enter <room>", () => {
+    const door = hallway.doors[0]!;
+    const targets = collectTargets(base({ room: hallway, pos: { x: door.x + door.w / 2, y: door.y + door.h / 2 } }));
+    const hit = targets.find((target) => target.kind === "door")!;
+    expect(hit.label).toBe(`Enter ${roomById(door.to).name}`);
+    expect(hit.priority).toBe(0);
+  });
+
+  test("free seats in reach say Sit or Lie down; a taken one is skipped", () => {
+    const seat = roomById("lounge").seats.find((candidate) => candidate.kind === "bed") ?? roomById("rest").seats[0]!;
+    const room = [roomById("lounge"), roomById("rest")].find((candidate) =>
+      candidate.seats.includes(seat),
+    ) as LobbyRoomDef;
+    const near = { x: seat.x, y: seat.y };
+    const free = collectTargets(base({ room, pos: near })).find((target) => target.id === `seat:${seat.id}`)!;
+    expect(free.label).toBe(seat.kind === "bed" || seat.kind === "hammock" ? "Lie down" : "Sit");
+    expect(
+      collectTargets(base({ room, pos: near, taken: new Set([seat.id]) })).some(
+        (target) => target.id === `seat:${seat.id}`,
+      ),
+    ).toBe(false);
+  });
+
+  test("pets and people in reach, you excluded, a showcase adds an Inspect target", () => {
+    const here = coffee.stand;
+    const targets = collectTargets(
+      base({
+        pets: [{ id: "p1", name: "Mochi", x: here.x + 50, y: here.y }],
+        people: [
+          { sub: "me", name: "Me", pos: here, isYou: true },
+          { sub: "a", name: "Ayu", pos: { x: here.x + 80, y: here.y } },
+          { sub: "b", name: "Budi", pos: { x: here.x - 80, y: here.y }, showcase: 2 },
+          { sub: "far", name: "Far", pos: { x: here.x + 900, y: here.y } },
+        ],
+      }),
+    );
+    const labels = targets.map((target) => target.label);
+    expect(labels).toContain("Pat Mochi");
+    expect(labels).toContain("Say hi to Ayu");
+    expect(labels).toContain("Say hi to Budi");
+    expect(labels).toContain("Inspect Budi's showcase");
+    expect(labels.some((label) => label.includes("Ayu's showcase"))).toBe(false);
+    expect(labels.some((label) => label.includes("Me") || label.includes("Far"))).toBe(false);
+    expect(targets.find((target) => target.id === "showcase:b")?.verb).toBe("Inspect showcase");
+  });
+
+  test("seated people get nothing, and the order is stable", () => {
+    expect(collectTargets(base({ seated: true }))).toEqual([]);
+    const a = collectTargets(base({ pets: [{ id: "z", name: "Z", x: coffee.stand.x, y: coffee.stand.y }] }));
+    const b = collectTargets(base({ pets: [{ id: "z", name: "Z", x: coffee.stand.x, y: coffee.stand.y }] }));
+    expect(a.map((target) => target.id)).toEqual(b.map((target) => target.id));
+  });
+});
+
+describe("selectTarget hysteresis", () => {
+  test("nothing listed selects nothing; with no history the nearest wins", () => {
+    expect(selectTarget(null, [], { x: 0, y: 0 })).toBeNull();
+    expect(selectTarget(null, twoThings(60), { x: 10, y: 0 })).toBe("pet:a");
+  });
+
+  test("two targets 3 units apart never swap while you wiggle 1 unit", () => {
+    const targets = twoThings(3);
+    let held = selectTarget(null, targets, { x: 0, y: 0 });
+    const first = held;
+    for (let i = 0; i < 200; i += 1) held = selectTarget(held, targets, { x: i % 2 ? 2.5 : 1.5, y: 0 });
+    expect(held).toBe(first);
+  });
+
+  test("a clearly closer target takes over", () => {
+    const targets = twoThings(200);
+    const held = selectTarget(null, targets, { x: 20, y: 0 });
+    expect(held).toBe("pet:a");
+    expect(selectTarget(held, targets, { x: 150, y: 0 })).toBe("pet:b");
+    // Not yet: only slightly nearer to b than a.
+    expect(selectTarget(held, targets, { x: 105, y: 0 })).toBe("pet:a");
+  });
+
+  test("a removed target falls back to the best left, and the margin scales with distance", () => {
+    const targets = twoThings(200);
+    expect(selectTarget("pet:gone", targets, { x: 10, y: 0 })).toBe("pet:a");
+    expect(selectTarget("pet:a", targets.slice(1), { x: 10, y: 0 })).toBe("pet:b");
+  });
+
+  test("a tie goes to priority, then id", () => {
+    const [a, b] = twoThings(0) as [InteractTarget, InteractTarget];
+    expect(selectTarget(null, [b, a], { x: 0, y: 0 })).toBe("pet:a");
+    expect(selectTarget(null, [b, { ...a, priority: 5 }], { x: 0, y: 0 })).toBe("pet:b");
+  });
+
+  test("a person at your feet does not steal from a door beside you", () => {
+    const door = hallway.doors[0]!;
+    const pos = { x: door.x + door.w / 2, y: door.y + door.h / 2 };
+    const targets = collectTargets(
+      base({ room: hallway, pos, people: [{ sub: "a", name: "A", pos: { x: pos.x + 10, y: pos.y } }] }),
+    );
+    expect(selectTarget(null, targets, pos)).toBe(`door:${door.id}`);
+    expect(
+      targetDistance(
+        targets.find((target) => target.kind === "person")!,
+        pos,
+      ),
+    ).toBeGreaterThan(10);
+  });
+});
+
+describe("cycle", () => {
+  const list = [
+    ...twoThings(10),
+    ...twoThings(20).map((target) => ({ ...target, id: `${target.id}2` })),
+  ] as InteractTarget[];
+
+  test("Tab steps forward and wraps, Shift+Tab backward and wraps", () => {
+    expect(cycle(list, list[0]!.id, 1)).toBe(list[1]!.id);
+    expect(cycle(list, list[3]!.id, 1)).toBe(list[0]!.id);
+    expect(cycle(list, list[0]!.id, -1)).toBe(list[3]!.id);
+  });
+
+  test("nothing selected starts at the first (or last); empty gives null", () => {
+    expect(cycle(list, null, 1)).toBe(list[0]!.id);
+    expect(cycle(list, "gone", -1)).toBe(list[3]!.id);
+    expect(cycle([], null, 1)).toBeNull();
+  });
+});
+
+describe("targetAtTap", () => {
+  const machine = collectTargets(base()).find((target) => target.kind === "object")!;
+  test("a tap on the machine hits it; the box grows to a fingertip when zoomed out", () => {
+    const r = machine.rect!;
+    expect(targetAtTap([machine], { x: r.x + r.w / 2, y: r.y + r.h / 2 }, 1)?.id).toBe(machine.id);
+    expect(targetAtTap([machine], { x: r.x - 400, y: r.y }, 1)).toBeNull();
+    const small = { ...machine, rect: { x: 100, y: 100, w: 10, h: 10 } };
+    expect(targetAtTap([small], { x: 100 - 15, y: 105 }, 1)?.id).toBe(machine.id);
+    expect(targetAtTap([small], { x: 100 - 15, y: 105 }, 4)).toBeNull();
+  });
+
+  test("people and pets keep their own taps", () => {
+    const [pet] = twoThings(5);
+    expect(targetAtTap([pet!], pet!.pos, 1)).toBeNull();
+  });
+});

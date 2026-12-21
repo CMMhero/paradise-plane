@@ -1,5 +1,5 @@
 import type { RoomSummary } from "@plaza/contracts";
-import { LogIn, LogOut, Play, Radio } from "lucide-react";
+import { LogIn, LogOut, Pause, Play, Radio } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { Button } from "../../components/ui/button";
@@ -8,11 +8,20 @@ import { Popover, PopoverContent, PopoverTrigger } from "../../components/ui/pop
 import { useMe } from "../../hooks/use-me";
 import { cn } from "../../lib/utils";
 import { usePlazaLocation } from "../../plaza-context";
-import { SkipButton, useElapsed, useJoined, VolumeControl, type Me } from "./now-playing";
+import {
+  PauseToggle,
+  SkipButton,
+  StationPauseButton,
+  useElapsed,
+  useJoined,
+  VolumeControl,
+  type Me,
+} from "./now-playing";
 import { ListenerFaces } from "./listeners-list";
 import { LiveBadge } from "./live-badge";
 import { clock, listeningText, OFF_COPY, playerStatusCopy } from "./radio-format";
-import { radioPlayer, useRadioPlayer } from "./radio-player";
+import { playerPhase, radioPlayer, useRadioPlayer } from "./radio-player";
+import { RadioMediaSession } from "./use-radio-controls";
 import { createBlockCopy, RoomBadge } from "./rooms-grid";
 import { Thumb } from "./thumb";
 import { useRadioSnapshot, useRooms } from "./use-radio";
@@ -25,7 +34,7 @@ function MiniPlayer({ station, me }: { station: string; me: Me }) {
   const elapsed = useElapsed(data ?? null, snapshot.dataUpdatedAt);
   const track = data?.now_playing ?? null;
   const onAir = !track && data?.autoplay?.on_air ? data.autoplay : null;
-  const status = playerStatusCopy(player.status, player.error);
+  const status = playerStatusCopy(player.status, player.error, player.note);
   return (
     <div className="flex flex-col gap-2 rounded-lg bg-layer-1 p-2.5">
       <div className="flex items-center gap-2.5">
@@ -47,6 +56,7 @@ function MiniPlayer({ station, me }: { station: string; me: Me }) {
               <span className="truncate">{track?.stream_title ?? onAir?.title ?? ""}</span>
             </p>
           )}
+          {track?.pause && <p className="truncate text-12 text-secondary">Paused by {track.pause.by.name}</p>}
           {track && !track.live && (
             <p className="truncate text-12 text-secondary tabular-nums">
               {elapsed === null ? "0:00" : clock(elapsed)}
@@ -56,13 +66,15 @@ function MiniPlayer({ station, me }: { station: string; me: Me }) {
         </div>
       </div>
       <div className="flex items-center gap-1">
-        <Button size="sm" variant="secondary" onClick={() => radioPlayer.pause()}>
+        <PauseToggle />
+        <Button size="sm" variant="secondary" onClick={() => radioPlayer.stop()}>
           <LogOut />
           Leave
         </Button>
         <VolumeControl compact />
         {data && (
-          <span className="ml-auto">
+          <span className="ml-auto flex items-center gap-1">
+            <StationPauseButton snapshot={data} me={me} size="sm" />
             <SkipButton snapshot={data} me={me} size="sm" />
           </span>
         )}
@@ -85,11 +97,13 @@ function MiniPlayer({ station, me }: { station: string; me: Me }) {
 function RoomRow({
   room,
   here,
+  paused,
   you,
   onNavigate,
 }: {
   room: RoomSummary;
   here: boolean;
+  paused: boolean;
   you: string | null;
   onNavigate: () => void;
 }) {
@@ -118,9 +132,31 @@ function RoomRow({
       />
       {room.off === null &&
         (here ? (
-          <Button size="sm" variant="secondary" onClick={() => radioPlayer.pause()}>
-            Leave
-          </Button>
+          <>
+            {paused ? (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => radioPlayer.toggle()}
+                aria-label={`Resume ${room.station.name}`}
+              >
+                <Play />
+                Paused
+              </Button>
+            ) : (
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => radioPlayer.toggle()}
+                aria-label={`Pause ${room.station.name}`}
+              >
+                <Pause />
+              </Button>
+            )}
+            <Button size="sm" variant="secondary" onClick={() => radioPlayer.stop()}>
+              Leave
+            </Button>
+          </>
         ) : (
           <Button
             size="sm"
@@ -158,25 +194,34 @@ export function RadioNavMenu() {
     if (sub) radioPlayer.use(sub);
   }, [sub]);
 
-  const inRoom =
-    player.station !== null &&
-    (player.status === "connecting" || player.status === "playing" || (player.status === "error" && player.retrying));
+  const phase = playerPhase(player);
+  const inRoom = player.station !== null && phase !== "off";
   const live = player.status === "playing";
   const person: Me | null = me.data ? { sub: me.data.sub, isAdmin: me.data.role === "admin" } : null;
 
   return (
     <>
       {player.resume !== null && <ResumeButton />}
+      {player.station !== null && <RadioMediaSession station={player.station} />}
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
-          <Button variant="ghost" size="icon" className="relative" aria-label={live ? "Radio, playing" : "Radio"}>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="relative"
+            aria-label={live ? "Radio, playing" : phase === "paused" ? "Radio, paused" : "Radio"}
+          >
             <Radio />
             {inRoom && (
               <span
                 aria-hidden
                 className={cn(
                   "absolute top-1 right-1 size-2 rounded-full ring-2 ring-surface-1",
-                  live ? "bg-success-primary motion-safe:animate-pulse" : "bg-accent-primary/40",
+                  live
+                    ? "bg-success-primary motion-safe:animate-pulse"
+                    : phase === "paused"
+                      ? "bg-warning-primary"
+                      : "bg-accent-primary/40",
                 )}
               />
             )}
@@ -196,7 +241,12 @@ export function RadioNavMenu() {
                 </Link>
               </div>
               {inRoom && person && player.station && <MiniPlayer station={player.station} me={person} />}
-              <RoomsSection here={inRoom ? player.station : null} you={sub ?? null} onNavigate={() => setOpen(false)} />
+              <RoomsSection
+                here={inRoom ? player.station : null}
+                paused={phase === "paused"}
+                you={sub ?? null}
+                onNavigate={() => setOpen(false)}
+              />
             </>
           )}
         </PopoverContent>
@@ -223,7 +273,17 @@ function ResumeButton() {
   );
 }
 
-function RoomsSection({ here, you, onNavigate }: { here: string | null; you: string | null; onNavigate: () => void }) {
+function RoomsSection({
+  here,
+  paused,
+  you,
+  onNavigate,
+}: {
+  here: string | null;
+  paused: boolean;
+  you: string | null;
+  onNavigate: () => void;
+}) {
   const { href } = usePlazaLocation();
   const rooms = useRooms();
   const list = rooms.data;
@@ -237,6 +297,7 @@ function RoomsSection({ here, you, onNavigate }: { here: string | null; you: str
             key={room.station.id}
             room={room}
             here={room.station.id === here}
+            paused={paused && room.station.id === here}
             you={you}
             onNavigate={onNavigate}
           />

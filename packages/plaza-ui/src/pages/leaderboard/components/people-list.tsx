@@ -6,6 +6,7 @@ import { Card } from "../../../components/ui/card";
 import { Hint } from "../../../components/ui/tooltip";
 import { percent } from "../api";
 import { cn } from "../../../lib/utils";
+import { PeopleStyles, PersonName as StyledPersonName } from "../../../components/cosmetics";
 import { MovementBadge } from "./movement";
 import { PersonAvatar } from "./person-avatar";
 import { PinnedBar, usePinnedRow } from "./pinned";
@@ -15,10 +16,10 @@ const rankText = (rank: number | null) => (rank === null ? "–" : String(rank))
 function PersonName({ person }: { person: BoardPerson }) {
   return (
     <div className="flex min-w-0 items-center gap-3">
-      <PersonAvatar name={person.name} url={person.avatar_url} />
+      <PersonAvatar name={person.name} url={person.avatar_url} sub={person.sub} />
       <div className="flex min-w-0 flex-col">
         <span className="truncate text-13 font-medium">
-          {person.name}
+          <StyledPersonName sub={person.sub}>{person.name}</StyledPersonName>
           {person.is_me && <Badge className="ml-2 font-regular">You</Badge>}
         </span>
         {person.division && (
@@ -68,63 +69,65 @@ export function PeopleList({
   const { ref, show } = usePinnedRow<HTMLTableRowElement>();
   if (entries.length === 0 && !me) return <Card className="text-13 text-secondary">{empty}</Card>;
   return (
-    <div className="flex flex-col gap-3">
-      {entries.length === 0 ? (
-        <Card className="text-13 text-secondary">{empty}</Card>
-      ) : (
-        <div className="overflow-hidden rounded-xl bg-layer-1">
-          <table className="w-full table-fixed text-13">
-            <caption className="sr-only">{caption}</caption>
-            <thead className="bg-layer-2/50 text-12 text-secondary">
-              <tr>
-                <th scope="col" className="w-12 py-2 pr-2 pl-3 text-left font-medium">
-                  Rank
-                </th>
-                <th scope="col" className="py-2 pr-3 text-left font-medium">
-                  Person
-                </th>
-                <th scope="col" className="hidden py-2 pr-4 text-right font-medium sm:table-cell">
-                  On time
-                </th>
-                <th scope="col" className="w-20 py-2 pr-3 text-right font-medium">
-                  XP
-                </th>
-                <th scope="col" className="w-16 py-2 pr-3 text-right font-medium">
-                  Move
-                </th>
-                {onHide && (
-                  <th scope="col" className="w-10 py-2 pr-2">
-                    <span className="sr-only">Actions</span>
+    <PeopleStyles subs={[...entries.map((entry) => entry.sub), ...(me ? [me.sub] : [])]}>
+      <div className="flex flex-col gap-3">
+        {entries.length === 0 ? (
+          <Card className="text-13 text-secondary">{empty}</Card>
+        ) : (
+          <div className="overflow-hidden rounded-xl bg-layer-1">
+            <table className="w-full table-fixed text-13">
+              <caption className="sr-only">{caption}</caption>
+              <thead className="bg-layer-2/50 text-12 text-secondary">
+                <tr>
+                  <th scope="col" className="w-12 py-2 pr-2 pl-3 text-left font-medium">
+                    Rank
                   </th>
-                )}
-              </tr>
-            </thead>
-            <tbody>
-              {entries.map((person) => (
-                <PersonRow key={person.sub} person={person} onHide={onHide} rowRef={person.is_me ? ref : undefined} />
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      {me && !own && (
-        <div className="rounded-xl bg-accent-primary/10 px-3 py-2" aria-label="Your standing">
-          <PersonLine person={me} />
-          <p className="mt-1 pl-11 text-12 text-secondary">No rank yet.</p>
-        </div>
-      )}
-      {me && level && (
-        <p className="px-3 text-12 text-secondary">
-          Boards rank work XP only. You are level {level.level} with {level.total.toLocaleString("en-US")} level XP
-          (work, achievements and games).
-        </p>
-      )}
-      {own && (
-        <PinnedBar show={show}>
-          <PersonLine person={own} />
-        </PinnedBar>
-      )}
-    </div>
+                  <th scope="col" className="py-2 pr-3 text-left font-medium">
+                    Person
+                  </th>
+                  <th scope="col" className="hidden py-2 pr-4 text-right font-medium sm:table-cell">
+                    On time
+                  </th>
+                  <th scope="col" className="w-20 py-2 pr-3 text-right font-medium">
+                    XP
+                  </th>
+                  <th scope="col" className="w-16 py-2 pr-3 text-right font-medium">
+                    Move
+                  </th>
+                  {onHide && (
+                    <th scope="col" className="w-10 py-2 pr-2">
+                      <span className="sr-only">Actions</span>
+                    </th>
+                  )}
+                </tr>
+              </thead>
+              <tbody>
+                {entries.map((person) => (
+                  <PersonRow key={person.sub} person={person} onHide={onHide} rowRef={person.is_me ? ref : undefined} />
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {me && !own && (
+          <div className="rounded-xl bg-accent-primary/10 px-3 py-2" aria-label="Your standing">
+            <PersonLine person={me} />
+            <p className="mt-1 pl-11 text-12 text-secondary">No rank yet.</p>
+          </div>
+        )}
+        {me && level && (
+          <p className="px-3 text-12 text-secondary">
+            Boards rank work XP only. You are level {level.level} with {level.total.toLocaleString("en-US")} level XP
+            (work, achievements and games).
+          </p>
+        )}
+        {own && (
+          <PinnedBar show={show}>
+            <PersonLine person={own} />
+          </PinnedBar>
+        )}
+      </div>
+    </PeopleStyles>
   );
 }
 

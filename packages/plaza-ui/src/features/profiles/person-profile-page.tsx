@@ -18,6 +18,7 @@ import { useMe } from "../../hooks/use-me";
 import { safeHref } from "../../lib/safe-href";
 import { usePlazaLocation } from "../../plaza-context";
 import { ApiError } from "../common/http";
+import { stylesOf, useOwnStyles, usePeopleStyles } from "../../components/cosmetics";
 import { ProfileCard, PublicBadge } from "./profile-card";
 import { fetchProfile, profileErrorText, profileKey, releaseProfile, takedownProfile } from "./profiles-api";
 import { Skeleton } from "../../components/ui/skeleton";
@@ -93,6 +94,11 @@ export function PersonProfilePage() {
     onSettled: () => client.invalidateQueries({ queryKey: ["profiles"] }),
   });
 
+  const sub = query.data?.sub;
+  const people = usePeopleStyles(sub ? [sub] : []);
+  const ownStyles = useOwnStyles(query.data?.is_self ? sub : undefined);
+  const styles = query.data?.is_self ? ownStyles : stylesOf(people, sub);
+
   if (query.isPending) return <Skeleton className="h-64 rounded-xl bg-layer-1" aria-label="Loading" />;
   if (query.isError)
     return (
@@ -130,6 +136,7 @@ export function PersonProfilePage() {
     <section className="flex flex-col gap-4">
       <ProfileCard
         view={view}
+        styles={styles}
         status={
           <>
             <PublicBadge isPublic={view.is_public} />

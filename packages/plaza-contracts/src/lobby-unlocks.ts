@@ -27,7 +27,8 @@ import {
   type LockedPart,
   type UnlockField,
 } from "./lobby.ts";
-import { SEASON_IDS, seasonalParts, type SeasonId } from "./seasons.ts";
+import { rulesOpen, type UnlockContext, type UnlockRule } from "./collection-unlocks.ts";
+import { SEASON_IDS, seasonalParts } from "./seasons.ts";
 import { MAX_LEVEL, xpForLevel } from "./xp.ts";
 
 /**
@@ -44,16 +45,11 @@ import { MAX_LEVEL, xpForLevel } from "./xp.ts";
  * saved may be kept), and sends what is still shut with `GET /api/lobby/me`.
  */
 
-export type UnlockRule =
-  /** Open from this Plaza level (see `levelForXp`). */
-  | { kind: "level"; level: number }
-  /**
-   * Open to everyone while this season is on. Never written in the table: every part the
-   * seasonal module lists in `SEASONAL_PARTS` (`seasonalParts(season)`) gets one automatically.
-   */
-  | { kind: "season"; season: SeasonId }
-  /** Open to whoever holds this achievement code, any tier. */
-  | { kind: "badge"; badge: string };
+/*
+ * The rules themselves (`level`, `season`, `achievement`, ...) are the shared Collection registry's
+ * (`collection-unlocks.ts`): avatar borders, name styles and profile styles read the same rules,
+ * and the server builds one context for all of them.
+ */
 
 /** Every value a field can take, `null` aside. */
 export const UNLOCK_VALUES = {
@@ -90,7 +86,7 @@ type ValueOf<F extends UnlockField> = (typeof UNLOCK_VALUES)[F][number];
  * Custom hues (any `#rrggbb` off the palette) open where the field's first gated shade does, so the
  * slider is never a way round a dye. Fields not listed take any custom hue at level 1.
  */
-export const CUSTOM_TINT_LEVEL: Partial<Record<UnlockField, number>> = { hair_color: 8, eye_color: 6 };
+export const CUSTOM_TINT_LEVEL: Partial<Record<UnlockField, number>> = { hair_color: 7, eye_color: 6 };
 
 /** Level only, as a short number in the table. */
 type Entry = number | readonly UnlockRule[];
@@ -99,18 +95,20 @@ const free = <F extends UnlockField>(field: F): Record<ValueOf<F>, Entry> =>
   Object.fromEntries(UNLOCK_VALUES[field].map((value) => [value, 1])) as Record<ValueOf<F>, Entry>;
 
 const level = (n: number): UnlockRule => ({ kind: "level", level: n });
-const badge = (code: string): UnlockRule => ({ kind: "badge", badge: code });
+const badge = (code: string): UnlockRule => ({ kind: "achievement", code });
 
 /**
  * Where a seasonal exclusive (`SEASONAL_PARTS[season].exclusive`) opens year-round. Every item must
  * open by level eventually, so a season is a shortcut; this keeps the shortcut worth having.
  */
-export const SEASONAL_LEVEL = 25;
+export const SEASONAL_LEVEL = 19;
 
 /**
- * The table. A number is "from this level"; a list is any-of. Levels run 1 to 30: the first
- * handful arrive in the first week or two of normal work (level 5 is 720 XP), the showpieces
- * (wizard hat, crown, flames, slime) take months.
+ * The table. A number is "from this level"; a list is any-of. Refit for the 2.39 level curve
+ * (`xpForLevel(n) = 12 (n² - 1)`): levels 1 to 6 kept their gates (the median active person is
+ * about level 6), everything above was squeezed from 7..30 onto 7..22, so the top of the board
+ * (about level 21) wears nearly everything and the crown sits at 22. The first handful arrive in the
+ * first days (level 5 is 288 XP); the showpieces (wizard hat, crown, flames, halo) take months.
  */
 const TABLE: { [F in UnlockField]: Record<ValueOf<F>, Entry> } = {
   color: free("color"),
@@ -143,8 +141,8 @@ const TABLE: { [F in UnlockField]: Record<ValueOf<F>, Entry> } = {
     "#6d7780": 1,
     // Fantasy irises.
     "#8a4fc8": 6,
-    "#c8324a": 12,
-    "#e0a526": [level(16), badge("pemburu-rahasia")],
+    "#c8324a": 10,
+    "#e0a526": [level(13), badge("pemburu-rahasia")],
   },
   shape: { circle: 1, blob: 1, cat: 3, bear: 5, bunny: 7 },
   eyes: {
@@ -162,7 +160,7 @@ const TABLE: { [F in UnlockField]: Record<ValueOf<F>, Entry> } = {
     cat: 2,
     wide: 3,
     sparkle: 5,
-    star: 8,
+    star: 7,
   },
   mouth: {
     smile: 1,
@@ -204,7 +202,7 @@ const TABLE: { [F in UnlockField]: Record<ValueOf<F>, Entry> } = {
     topknot: 1,
     "space-buns": 3,
     spiky: 4,
-    mohawk: 10,
+    mohawk: 9,
   },
   hair_color: {
     "#1b1612": 1,
@@ -224,14 +222,14 @@ const TABLE: { [F in UnlockField]: Record<ValueOf<F>, Entry> } = {
     "#7d2335": 1,
     // Dyes.
     "#e07aa5": 6,
-    "#3c64b1": 8,
-    "#38a3d8": 9,
-    "#b2477d": 10,
-    "#6fc9b8": 11,
-    "#7a4fa3": 12,
-    "#c9b6f0": 13,
-    "#2f7d5b": 14,
-    "#e9b824": 16,
+    "#3c64b1": 7,
+    "#38a3d8": 8,
+    "#b2477d": 9,
+    "#6fc9b8": 9,
+    "#7a4fa3": 10,
+    "#c9b6f0": 11,
+    "#2f7d5b": 11,
+    "#e9b824": 13,
   },
   outfit: {
     tee: 1,
@@ -246,7 +244,7 @@ const TABLE: { [F in UnlockField]: Record<ValueOf<F>, Entry> } = {
     tank: 4,
     vest: 5,
     labcoat: 7,
-    suit: 9,
+    suit: 8,
     cheongsam: SEASONAL_LEVEL,
     koko: SEASONAL_LEVEL,
     kebaya: SEASONAL_LEVEL,
@@ -304,12 +302,12 @@ const TABLE: { [F in UnlockField]: Record<ValueOf<F>, Entry> } = {
     hardhat: 5,
     bucket: 6,
     flower: 7,
-    beret: 9,
-    party: 11,
-    cowboy: 13,
-    tophat: 17,
-    wizard: [level(24), badge("tebakan-dewa")],
-    crown: [level(30), badge("juara-harian")],
+    beret: 8,
+    party: 9,
+    cowboy: 11,
+    tophat: 13,
+    wizard: [level(18), badge("tebakan-dewa")],
+    crown: [level(22), badge("juara-harian")],
     // Seasonal exclusives: open to everyone while their season is on (SEASON_RULES), and
     // otherwise only at SEASONAL_LEVEL, so they stay a holiday thing.
     santa: SEASONAL_LEVEL,
@@ -332,10 +330,10 @@ const TABLE: { [F in UnlockField]: Record<ValueOf<F>, Entry> } = {
     snapback: 2,
     "cat-band": 5,
     fedora: 6,
-    chef: 8,
-    grad: [level(12), badge("beres")],
-    horns: 16,
-    halo: [level(22), badge("pemburu-rahasia")],
+    chef: 7,
+    grad: [level(10), badge("beres")],
+    horns: 13,
+    halo: [level(17), badge("pemburu-rahasia")],
   },
   // Everyday glasses are free: people wear their own.
   glasses: {
@@ -349,8 +347,8 @@ const TABLE: { [F in UnlockField]: Record<ValueOf<F>, Entry> } = {
     cateye: 6,
     star: 6,
     goggles: 7,
-    visor: 8,
-    monocle: [level(15), badge("sap-ahli")],
+    visor: 7,
+    monocle: [level(12), badge("sap-ahli")],
   },
   extra: {
     none: 1,
@@ -360,8 +358,8 @@ const TABLE: { [F in UnlockField]: Record<ValueOf<F>, Entry> } = {
     headphones: 3,
     backpack: 4,
     scarf: 5,
-    bowtie: 10,
-    cape: [level(20), badge("maraton-fokus")],
+    bowtie: 9,
+    cape: [level(15), badge("maraton-fokus")],
     tote: 1,
     satchel: 1,
     necklace: 1,
@@ -371,20 +369,20 @@ const TABLE: { [F in UnlockField]: Record<ValueOf<F>, Entry> } = {
     lei: 2,
     camera: 4,
     tail: 6,
-    guitar: 8,
-    medal: [level(18), badge("juara-harian")],
-    wings: [level(24), badge("hantu-lobi")],
+    guitar: 7,
+    medal: [level(14), badge("juara-harian")],
+    wings: [level(18), badge("hantu-lobi")],
   },
-  pet: { none: 1, cat: 5, dog: 5, duck: 8, rabbit: 10, fox: 14, penguin: 18, bot: 22, slime: 26 },
+  pet: { none: 1, cat: 5, dog: 5, duck: 7, rabbit: 9, fox: 11, penguin: 14, bot: 17, slime: 19 },
   aura: {
     none: 1,
     glow: 6,
-    leaves: 9,
-    notes: 12,
-    hearts: 15,
-    sparkle: 19,
-    snow: 21,
-    flames: 28,
+    leaves: 8,
+    notes: 10,
+    hearts: 12,
+    sparkle: 15,
+    snow: 16,
+    flames: 21,
   },
 };
 
@@ -420,30 +418,9 @@ export function unlockLevel<F extends UnlockField>(field: F, value: LobbyAvatar[
   return levels.length === 0 ? null : Math.min(...levels);
 }
 
-/** Who is asking: their level, the seasons on now and the achievement codes they hold. */
-export type UnlockContext = {
-  level: number;
-  seasons?: readonly SeasonId[];
-  badges?: ReadonlySet<string> | readonly string[];
-};
-
-const hasBadge = (badges: UnlockContext["badges"], code: string) =>
-  badges === undefined
-    ? false
-    : Array.isArray(badges)
-      ? badges.includes(code)
-      : (badges as ReadonlySet<string>).has(code);
-
 /** True when `value` of `field` is open to `ctx`. */
 export function isUnlocked<F extends UnlockField>(field: F, value: LobbyAvatar[F], ctx: UnlockContext): boolean {
-  const seasons = ctx.seasons ?? [];
-  return unlockRules(field, value).some((rule) =>
-    rule.kind === "level"
-      ? ctx.level >= rule.level
-      : rule.kind === "season"
-        ? seasons.includes(rule.season)
-        : hasBadge(ctx.badges, rule.badge),
-  );
+  return rulesOpen(unlockRules(field, value), ctx);
 }
 
 /** A brand-new account: level 1, no season, no badges. `lookFor` and the free baseline use it. */
@@ -470,14 +447,14 @@ export function lockedParts(ctx: UnlockContext, badgeName: (code: string) => str
     const typed = value as LobbyAvatar[typeof field];
     if (isUnlocked(field, typed, ctx)) return [];
     const rules = unlockRules(field, typed);
-    const badgeRule = rules.find((rule) => rule.kind === "badge");
+    const badgeRule = rules.find((rule) => rule.kind === "achievement");
     return [
       {
         field,
         value,
         level: unlockLevel(field, typed),
         seasons: rules.flatMap((rule) => (rule.kind === "season" ? [rule.season] : [])),
-        badge: badgeRule ? { code: badgeRule.badge, name: badgeName(badgeRule.badge) } : null,
+        badge: badgeRule ? { code: badgeRule.code, name: badgeName(badgeRule.code) } : null,
       },
     ];
   });

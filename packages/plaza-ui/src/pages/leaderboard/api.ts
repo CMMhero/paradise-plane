@@ -1,12 +1,16 @@
 import {
+  CategoryBoard,
   Crowns,
   DepartmentBoard,
   DivisionBoard,
   HiddenAccount,
+  LeaderboardCategories,
   PeopleBoard,
   SeasonBoard,
   SeasonPodium,
   Trophies,
+  type LeaderboardCategoryId,
+  type LeaderboardPeriodId,
   type Movement,
   type QuarterId,
   type WeekId,
@@ -42,6 +46,10 @@ export const fetchTrophies = (sub?: string) =>
   request("GET", `/leaderboard/trophies${sub ? `?sub=${encodeURIComponent(sub)}` : ""}`, Trophies);
 /** Old weekly crowns, history only. */
 export const fetchCrowns = () => request("GET", "/leaderboard/crowns", Crowns);
+/** The boards beyond work XP: which categories exist and the periods each offers. */
+export const fetchCategories = () => request("GET", "/leaderboard/categories", LeaderboardCategories);
+export const fetchCategoryBoard = (category: LeaderboardCategoryId, period: LeaderboardPeriodId) =>
+  request("GET", `/leaderboard/c/${category}?period=${period}`, CategoryBoard);
 export const fetchSeason = (season: string) => request("GET", `/leaderboard/season?season=${season}`, SeasonBoard);
 export const fetchHidden = () => request("GET", "/leaderboard/hidden", z.array(HiddenAccount));
 export const hideAccount = (sub: string) => request("PUT", `/leaderboard/hidden/${encodeURIComponent(sub)}`);

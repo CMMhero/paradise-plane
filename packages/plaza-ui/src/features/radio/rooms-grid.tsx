@@ -1,5 +1,5 @@
 import { initialsOf, RoomEmoji, type RoomCreateBlock, type RoomList, type RoomSummary } from "@plaza/contracts";
-import { Headphones, LogIn, LogOut, Lock, Plus } from "lucide-react";
+import { Headphones, LogIn, LogOut, Lock, Pause, Play, Plus } from "lucide-react";
 import { useId, useState } from "react";
 import { Avatar, AvatarFallback, AvatarImage } from "../../components/ui/avatar";
 import {
@@ -19,7 +19,7 @@ import { LiveBadge } from "./live-badge";
 import { ensureLiveHeartbeat } from "./live-heartbeat";
 import { LiveStationsAdmin } from "./live-stations-admin";
 import { apiErrorCopy, OFF_COPY } from "./radio-format";
-import { radioPlayer, useRadioPlayer } from "./radio-player";
+import { playerPhase, radioPlayer, useRadioPlayer } from "./radio-player";
 import { Thumb } from "./thumb";
 import { AutoplaySelect, enabledPresets } from "./autoplay-select";
 import { useCreateRoom, usePresets } from "./use-radio";
@@ -52,7 +52,8 @@ export function RoomBadge({ emoji, className }: { emoji: string | null; classNam
 
 function RoomCard({ room, onOpen }: { room: RoomSummary; onOpen: (id: string) => void }) {
   const player = useRadioPlayer();
-  const here = player.station === room.station.id && player.status !== "idle";
+  const phase = playerPhase(player, room.station.id);
+  const here = phase !== "off" || (player.station === room.station.id && player.status !== "idle");
   const track = room.now_playing;
   return (
     <li>
@@ -69,7 +70,11 @@ function RoomCard({ room, onOpen }: { room: RoomSummary; onOpen: (id: string) =>
           <RoomBadge emoji={room.station.emoji} className="size-8 text-16" />
           <span className="min-w-0 flex-1 truncate text-16 font-semibold">{room.station.name}</span>
           {room.station.visibility === "unlisted" && <Lock className="size-3.5 text-secondary" aria-label="Unlisted" />}
-          {here && <span className="text-12 font-medium text-accent-primary">You're here</span>}
+          {here && (
+            <span className="text-12 font-medium text-accent-primary">
+              {phase === "paused" ? "Paused here" : "You're here"}
+            </span>
+          )}
         </span>
         <span className="flex items-center gap-3">
           <Thumb
@@ -130,9 +135,8 @@ function LiveStationCard({ room, onOpen }: { room: RoomSummary; onOpen: (id: str
   const player = useRadioPlayer();
   const { station } = room;
   const info = room.live_station;
-  const here =
-    player.station === station.id &&
-    (player.status === "connecting" || player.status === "playing" || (player.status === "error" && player.retrying));
+  const phase = playerPhase(player, station.id);
+  const here = phase !== "off";
   const color = info?.color ?? "#6366f1";
   return (
     <li
@@ -179,15 +183,26 @@ function LiveStationCard({ room, onOpen }: { room: RoomSummary; onOpen: (id: str
         <span className="min-w-0 flex-1 truncate">{room.listeners} listening</span>
         {room.off === null &&
           (here ? (
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={() => radioPlayer.pause()}
-              aria-label={`Leave ${station.name}`}
-            >
-              <LogOut />
-              Leave
-            </Button>
+            <>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => radioPlayer.toggle()}
+                aria-label={phase === "paused" ? `Resume ${station.name}` : `Pause ${station.name}`}
+              >
+                {phase === "paused" ? <Play /> : <Pause />}
+                {phase === "paused" ? "Paused" : "Pause"}
+              </Button>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => radioPlayer.stop()}
+                aria-label={`Leave ${station.name}`}
+              >
+                <LogOut />
+                Leave
+              </Button>
+            </>
           ) : (
             <Button
               size="sm"

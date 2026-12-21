@@ -29,6 +29,7 @@ from plane.db.models import (
     FileAsset,
     Issue,
     IssueAssignee,
+    IssueComment,
     IssueWorkLog,
     JabatanOrganisasi,
     PersetujuanPenugasan,
@@ -582,6 +583,41 @@ class TestIssue:
         assert body["completed_at"] is not None
         Project.objects.filter(pk=org.project.pk).update(archived_at=timezone.now())
         assert _kirim("GET", f"{BASE}/issues/{di_project_arsip.id}/").json()["archived"] is True
+
+    def test_komentar_dan_catatan_selalu_ada(self, plaza, org):
+        sepi = _issue(org)
+        body = _kirim("GET", f"{BASE}/issues/{sepi.id}/").json()
+        assert (body["comments"], body["worklogs"]) == ([], [])
+
+        ramai = _issue(org)
+        for n in range(52):
+            IssueComment.objects.create(
+                issue=ramai, project=org.project, workspace=org.ws, actor=org.staf, comment_stripped=f"c{n}"
+            )
+        IssueComment.objects.create(
+            issue=ramai, project=org.project, workspace=org.ws, actor=None, comment_stripped="x" * 600
+        )
+        gone = IssueComment.objects.create(
+            issue=ramai, project=org.project, workspace=org.ws, actor=org.staf, comment_stripped="gone"
+        )
+        gone.delete()
+        IssueComment.objects.create(
+            issue=ramai,
+            project=org.project,
+            workspace=org.ws,
+            actor=org.staf,
+            comment_stripped="eksternal",
+            access="EXTERNAL",
+        )
+        IssueWorkLog.objects.create(
+            issue=ramai, project=org.project, workspace=org.ws, logged_by=org.staf, duration=5, description="ok"
+        )
+        IssueWorkLog.objects.create(issue=ramai, project=org.project, workspace=org.ws, logged_by=org.staf, duration=5)
+        body = _kirim("GET", f"{BASE}/issues/{ramai.id}/").json()
+        assert len(body["comments"]) == 50
+        assert body["comments"][-1]["by"] is None and len(body["comments"][-1]["text"]) == 500
+        assert all(c["text"] not in ("gone", "eksternal") for c in body["comments"])
+        assert [w["note"] for w in body["worklogs"]] == ["ok"]
 
     def test_draf_triage_dan_terhapus_404(self, plaza, org):
         draf, triage, terhapus = _issue(org), _issue(org), _issue(org)

@@ -5,7 +5,7 @@ import { z } from "zod";
 export const Notification = z.object({
   id: z.uuid(),
   /** `reminder`, `order` and `event` belong to removed features; old rows keep those kinds. */
-  kind: z.enum(["reminder", "focus", "worklog", "profile", "order", "event"]),
+  kind: z.enum(["reminder", "focus", "worklog", "profile", "order", "event", "cards"]),
   title: z.string(),
   body: z.string().nullable(),
   /** A path inside Plaza the notification opens. */

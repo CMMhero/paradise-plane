@@ -43,7 +43,7 @@ export type NavItem = {
 export const NAV: readonly NavItem[] = [
   { path: "/arena", label: "Arena", icon: "trophy", features: ["arena"] },
   { path: "/games", label: "Games", icon: "gamepad-2", features: ["games", "sap-lab"] },
-  { path: "/cards", label: "Cards", icon: "book-marked", features: ["arena"] },
+  { path: "/collection", label: "Collection", icon: "book-marked", features: ["arena"] },
   { path: "/focus", label: "Focus", icon: "timer", features: ["focus"] },
   { path: "/lobby", label: "Lobby", icon: "users-round", features: ["lobby"] },
   { path: "/radio", label: "Radio", icon: "radio", features: ["radio"] },

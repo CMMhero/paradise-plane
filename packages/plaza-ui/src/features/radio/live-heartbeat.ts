@@ -1,11 +1,11 @@
 import { isLiveStationKey, LIVE_HEARTBEAT_MS } from "@plaza/contracts";
 import { sendLiveHeartbeat } from "./radio-api";
-import { radioPlayer, type PlayerState } from "./radio-player";
+import { isJoinedState, radioPlayer, type PlayerState } from "./radio-player";
 
 /**
  * Tells the server who listens to a 24/7 station. Those stations play straight from their source,
  * so the server never sees the stream; instead, while the player is in one (connecting, playing
- * or reconnecting), this sends "still listening" every `LIVE_HEARTBEAT_MS`, and "stopped" when the
+ * reconnecting, or paused with the stream still held), this sends "still listening" every `LIVE_HEARTBEAT_MS`, and "stopped" when the
  * player leaves it. A missed "stopped" (a closed tab) runs out on the server after `LIVE_LEASE_MS`.
  *
  * It watches the shared player from outside, so the player itself stays as it is.
@@ -22,9 +22,9 @@ export type HeartbeatDeps = {
 
 /** The 24/7 station the player is in, or null. Same rule as "joined" on the room pages. */
 export function liveStationIn(state: PlayerState): string | null {
-  const joined =
-    state.status === "connecting" || state.status === "playing" || (state.status === "error" && state.retrying);
-  return joined && state.station !== null && isLiveStationKey(state.station) ? state.station : null;
+  // A paused listener whose stream is still held keeps counting (no flapping of the listener list);
+  // once the held stream is dropped (see `PAUSE_DROP_MS`) they leave, and play joins again.
+  return isJoinedState(state) && state.station !== null && isLiveStationKey(state.station) ? state.station : null;
 }
 
 /** Starts watching. Returns the function that stops (and says "stopped" for a station still on). */

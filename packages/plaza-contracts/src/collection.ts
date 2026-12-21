@@ -1,0 +1,284 @@
+import { z } from "zod";
+import { Achievement } from "./achievements.ts";
+import { PinnedBadge } from "./public.ts";
+import { RARITIES } from "./cards.ts";
+import { PackKind } from "./card-packs.ts";
+import { OrgLevel } from "./space-api.ts";
+import { AvatarBorderId, CardStyleId, EquippedStyles, NameStyleId } from "./cosmetics.ts";
+import { LobbyAvatar } from "./lobby.ts";
+import { SEASON_IDS } from "./seasons.ts";
+
+/*
+ * The Collection hub API (`apps/server/src/modules/collection`). One read aggregates everything a
+ * person collects: cards and packs, season trophies, lobby look parts, avatar borders, name styles,
+ * profile card styles and backgrounds, badges and achievements. Presets save whole looks.
+ */
+
+const RarityEnum = z.enum(RARITIES);
+
+/** One rule, as the server sends it (the same union as `UnlockRule`). */
+export const UnlockRuleSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("always") }),
+  z.object({ kind: z.literal("level"), level: z.int() }),
+  z.object({ kind: z.literal("achievement"), code: z.string() }),
+  z.object({ kind: z.literal("cards_owned"), count: z.int() }),
+  z.object({ kind: z.literal("trophy"), place: z.union([z.literal(1), z.literal(2), z.literal(3)]) }),
+  z.object({ kind: z.literal("season_rank"), rank: z.int() }),
+  z.object({ kind: z.literal("season"), season: z.enum(SEASON_IDS) }),
+]);
+
+/** One collectible: what it is, whether the person has it, and what opens it. */
+export const CollectionItem = z.object({
+  /** Unique inside its section: a cosmetic id, or `field:value` for a lobby look part. */
+  id: z.string(),
+  name: z.string(),
+  rarity: RarityEnum,
+  owned: z.boolean(),
+  /** Worn right now. */
+  equipped: z.boolean(),
+  /** The any-of rules, so the simulation can re-evaluate them in the browser. */
+  rules: z.array(UnlockRuleSchema),
+  /** The requirement in words: "Level 12", "Achievement: Beres", "Collect 20 cards". */
+  requirement: z.string(),
+  /** Seasons this was won in, with their label ("2026-Q4 Top 10"). Season rewards only. */
+  seasons: z.array(z.object({ season: z.string(), label: z.string() })).default([]),
+  /** Kept because it was worn before it was gated (grandfathered), though the rules do not pass. */
+  grandfathered: z.boolean().default(false),
+  animated: z.boolean().default(false),
+});
+export type CollectionItem = z.infer<typeof CollectionItem>;
+
+export const CollectionSectionId = z.enum([
+  "cards",
+  "cosmetics",
+  "border",
+  "name_style",
+  "card_style",
+  "background",
+  "achievements",
+]);
+export type CollectionSectionId = z.infer<typeof CollectionSectionId>;
+
+export const CollectionProgress = z.object({ owned: z.int().nonnegative(), total: z.int().nonnegative() });
+export type CollectionProgress = z.infer<typeof CollectionProgress>;
+
+/** A season-end reward paid to the viewer. */
+export const SeasonRewardView = z.object({
+  season: z.string(),
+  /** Final rank that season. */
+  rank: z.int().positive(),
+  /** `pack:god`, `pack:premium:1`, `border:season-champion`, ... */
+  reward: z.string(),
+  label: z.string(),
+  granted_at: z.string(),
+});
+export type SeasonRewardView = z.infer<typeof SeasonRewardView>;
+
+/** `GET /api/collection/me`. */
+export const CollectionMe = z.object({
+  /** The context every `owned` above was computed with. Peak level, not this year's. */
+  context: z.object({
+    level: z.int(),
+    cards_owned: z.int().nonnegative(),
+    trophy_place: z.int().nullable(),
+    season_rank: z.int().nullable(),
+    badges: z.array(z.string()),
+    seasons: z.array(z.string()),
+  }),
+  equipped: EquippedStyles,
+  /** Per section, plus `overall` (everything counted once). */
+  progress: z.record(z.string(), CollectionProgress),
+  completion: z.number().min(0).max(1),
+  cards: z.object({
+    unique: z.int().nonnegative(),
+    total: z.int().nonnegative(),
+    slots: z.int().nonnegative(),
+    slot_total: z.int().nonnegative(),
+    packs_waiting: z.int().nonnegative(),
+    packs_by_kind: z.record(PackKind, z.int().nonnegative()),
+    trophies: z.int().nonnegative(),
+  }),
+  /** Lobby look parts that are gated (free basics are left out so the counts mean something). */
+  cosmetics: z.array(CollectionItem.extend({ field: z.string(), value: z.string() })),
+  border: z.array(CollectionItem),
+  name_style: z.array(CollectionItem),
+  card_style: z.array(CollectionItem),
+  background: z.array(CollectionItem),
+  achievements: z.array(Achievement),
+  badges: z.array(PinnedBadge),
+  season_rewards: z.array(SeasonRewardView),
+});
+export type CollectionMe = z.infer<typeof CollectionMe>;
+
+/** `PUT /api/collection/equip`. Any subset; 403 `locked` when a pick is shut (what is worn now may stay). */
+export const PutEquip = EquippedStyles.partial();
+export type PutEquip = z.infer<typeof PutEquip>;
+
+/** `GET /api/collection/styles?sub=a&sub=b`: what each person wears, for name tags and rows. */
+export const PeopleStyles = z.object({ styles: z.record(z.string(), EquippedStyles) });
+export type PeopleStyles = z.infer<typeof PeopleStyles>;
+export const MAX_STYLE_SUBS = 100;
+
+// Presets
+
+export const MAX_PRESETS = 8;
+export const PresetName = z.string().trim().min(1).max(40);
+
+/** What a preset saves: the lobby look and the three styles shown with it. */
+export const PresetLook = z.object({
+  look: LobbyAvatar,
+  border: AvatarBorderId,
+  name_style: NameStyleId,
+  card_style: CardStyleId,
+});
+export type PresetLook = z.infer<typeof PresetLook>;
+
+export const CosmeticPreset = PresetLook.extend({
+  id: z.string(),
+  name: z.string(),
+  updated_at: z.string(),
+});
+export type CosmeticPreset = z.infer<typeof CosmeticPreset>;
+
+/** `GET /api/collection/presets`. `autosave` is the last look before the latest change, for Undo. */
+export const PresetList = z.object({
+  presets: z.array(CosmeticPreset).max(MAX_PRESETS),
+  autosave: PresetLook.extend({ updated_at: z.string() }).nullable(),
+});
+export type PresetList = z.infer<typeof PresetList>;
+
+/** `POST /api/collection/presets`: 201 with the preset; 409 `full` at `MAX_PRESETS`, 409 `name_taken`. */
+export const PostPreset = PresetLook.extend({ name: PresetName });
+export type PostPreset = z.infer<typeof PostPreset>;
+
+/** `PATCH /api/collection/presets/:id`: rename, or overwrite the look with the current one. */
+export const PatchPreset = PresetLook.partial().extend({ name: PresetName.optional() });
+export type PatchPreset = z.infer<typeof PatchPreset>;
+
+/** `PUT /api/collection/presets/autosave`. 204. */
+export const PutAutosave = PresetLook;
+export type PutAutosave = z.infer<typeof PutAutosave>;
+
+// Admin
+
+/** `POST /api/collection/admin/packs` (Plaza admin): hand anyone packs of any kind. */
+export const GrantPacks = z.object({
+  sub: z.string().min(1),
+  kind: PackKind,
+  count: z.int().min(1).max(20).default(1),
+  note: z.string().max(200).optional(),
+});
+export type GrantPacks = z.infer<typeof GrantPacks>;
+
+// Gifts: packs for many people at once (God Mode > Plaza > Gift packs)
+
+export const MAX_GIFT_PER_PERSON = 50;
+export const MAX_GIFT_SUBS = 2000;
+export const GiftMessage = z.string().trim().max(200);
+
+/**
+ * Who a gift goes to. Always active members only. `org` matches anyone in any of the listed
+ * divisions, departments or levels (an empty list matches nothing on its own); `members` names
+ * people by sub.
+ */
+export const GiftRecipients = z.discriminatedUnion("mode", [
+  z.object({ mode: z.literal("all") }),
+  z.object({
+    mode: z.literal("org"),
+    division_ids: z.array(z.string().min(1)).max(200).default([]),
+    department_ids: z.array(z.string().min(1)).max(500).default([]),
+    levels: z.array(OrgLevel).max(20).default([]),
+  }),
+  z.object({ mode: z.literal("members"), subs: z.array(z.string().min(1)).min(1).max(MAX_GIFT_SUBS) }),
+]);
+export type GiftRecipients = z.infer<typeof GiftRecipients>;
+
+/**
+ * `POST /api/collection/admin/gift` (Plaza admin) and `.../gift/preview` (the same body, nothing
+ * written). `gift_id` is made by the client once per form: sending it again (a double submit, a
+ * retry after a timeout) sends nothing new and answers with the first send.
+ */
+export const GiftPacks = z.object({
+  gift_id: z.uuid(),
+  recipients: GiftRecipients,
+  kind: PackKind,
+  count: z.int().min(1).max(MAX_GIFT_PER_PERSON),
+  message: GiftMessage.optional(),
+});
+export type GiftPacks = z.infer<typeof GiftPacks>;
+
+export const GiftPerson = z.object({ sub: z.string(), name: z.string() });
+
+/** `POST .../gift/preview`. */
+export const GiftPreview = z.object({
+  recipients: z.int().nonnegative(),
+  total_packs: z.int().nonnegative(),
+  kind: PackKind,
+  count: z.int().positive(),
+  /** The first 20 recipients by name. */
+  sample: z.array(GiftPerson),
+  /** Named people (`members` mode) skipped as inactive or unknown. */
+  skipped: z.int().nonnegative(),
+  /** True when this `gift_id` was already sent: sending again changes nothing. */
+  already_sent: z.boolean(),
+});
+export type GiftPreview = z.infer<typeof GiftPreview>;
+
+/** `POST .../gift`: 201 on the first send, 200 when this `gift_id` was sent before. */
+export const GiftResult = z.object({
+  gift_id: z.uuid(),
+  recipients: z.int().nonnegative(),
+  total_packs: z.int().nonnegative(),
+  /** Packs written by this call (0 on a repeat). */
+  created: z.int().nonnegative(),
+  already_sent: z.boolean(),
+});
+export type GiftResult = z.infer<typeof GiftResult>;
+
+/** One gift in the history (`GET .../gifts`, newest first). */
+export const GiftHistoryEntry = z.object({
+  id: z.uuid(),
+  sent_by: GiftPerson,
+  kind: PackKind,
+  count: z.int().positive(),
+  message: z.string().nullable(),
+  /** "All active members", "2 divisions, 1 level", "3 people". */
+  audience: z.string(),
+  recipients: z.int().nonnegative(),
+  total_packs: z.int().nonnegative(),
+  created_at: z.iso.datetime(),
+});
+export type GiftHistoryEntry = z.infer<typeof GiftHistoryEntry>;
+export const GiftHistory = z.object({ gifts: z.array(GiftHistoryEntry) });
+export type GiftHistory = z.infer<typeof GiftHistory>;
+
+/** `GET .../gift/options`: what the recipient picker offers, active members only. */
+export const GiftOptions = z.object({
+  active_members: z.int().nonnegative(),
+  divisions: z.array(z.object({ id: z.string(), name: z.string(), emoji: z.string(), members: z.int() })),
+  departments: z.array(
+    z.object({ id: z.string(), name: z.string(), division: z.string().nullable(), members: z.int() }),
+  ),
+  levels: z.array(z.object({ level: OrgLevel, members: z.int() })),
+  members: z.array(GiftPerson.extend({ division: z.string().nullable() })),
+});
+export type GiftOptions = z.infer<typeof GiftOptions>;
+
+/** One line of a season's reward run (`GET .../season-rewards/:season` previews, `POST` pays). */
+export const SeasonRewardLine = z.object({
+  sub: z.string(),
+  name: z.string(),
+  rank: z.int().positive(),
+  xp: z.number(),
+  rewards: z.array(z.string()),
+  /** Already paid before this run. */
+  paid: z.array(z.string()),
+});
+export const SeasonRewardRun = z.object({
+  season: z.string(),
+  final: z.boolean(),
+  dry_run: z.boolean(),
+  lines: z.array(SeasonRewardLine),
+  written: z.int().nonnegative(),
+});
+export type SeasonRewardRun = z.infer<typeof SeasonRewardRun>;

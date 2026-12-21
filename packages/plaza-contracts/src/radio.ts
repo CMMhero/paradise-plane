@@ -333,6 +333,26 @@ export type QueuedTrack = z.infer<typeof QueuedTrack>;
 export const LyricsStatus = z.enum(["off", "pending", "synced", "plain", "none"]);
 export type LyricsStatus = z.infer<typeof LyricsStatus>;
 
+/**
+ * The room's owner or an admin paused the track for everyone. The worker holds the track where
+ * it is (a live item cannot be held: it rejoins the live edge on resume). `elapsed_ms` is the
+ * position it holds, so pages freeze the clock there. The pause clears by itself at `expires_at`.
+ */
+export const StationPause = z.object({
+  by: RadioPerson,
+  at: z.iso.datetime(),
+  elapsed_ms: z.int().min(0),
+  expires_at: z.iso.datetime(),
+});
+export type StationPause = z.infer<typeof StationPause>;
+
+/** A station pause clears itself after this long, so a forgotten pause cannot hold a room for good. */
+export const STATION_PAUSE_MAX_MS = 30 * 60_000;
+
+/** `POST /api/radio/stations/:id/pause` and `/resume`: whether the room is paused now. Both are idempotent. */
+export const PauseResult = z.object({ paused: z.boolean() });
+export type PauseResult = z.infer<typeof PauseResult>;
+
 /** The track on air. `started_at` is null for the second or two before the worker has audio. */
 export const NowPlaying = RadioTrack.extend({
   started_at: z.iso.datetime().nullable(),
@@ -342,6 +362,8 @@ export const NowPlaying = RadioTrack.extend({
   voters: z.array(z.string()),
   /** Nobody is listening, so the worker holds the track where it is until someone tunes in. */
   paused: z.boolean(),
+  /** Paused for everyone by the room's owner or an admin; null when not. Distinct from `paused`. */
+  pause: StationPause.nullable().default(null),
   lyrics: LyricsStatus,
   /** What a live stream says it plays now (Icecast `StreamTitle`), when it says. */
   stream_title: z.string().nullable(),
@@ -686,6 +708,8 @@ export const AuditAction = z.enum([
   "settings",
   "preset",
   "autoplay",
+  "pause",
+  "resume",
 ]);
 export type AuditAction = z.infer<typeof AuditAction>;
 export const RadioAuditEntry = z.object({
@@ -795,6 +819,8 @@ export const WorkerSyncResponse = z.object({
   max_listeners: z.int(),
   /** What to play while nothing is queued, or null for silence. */
   autoplay: WorkerAutoplay.nullable().default(null),
+  /** The owner or an admin paused the track: hold it where it is and send silence until this is false. */
+  paused: z.boolean().default(false),
   /** A live ingest with no listeners for this long is stopped, and started again with the next listener. */
   idle_s: z
     .int()

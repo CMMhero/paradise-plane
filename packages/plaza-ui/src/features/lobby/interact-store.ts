@@ -1,0 +1,104 @@
+import { useSyncExternalStore } from "react";
+import type { InteractTarget } from "./interact-targets";
+
+/**
+ * What you can act on and which one is selected (interact-targets.ts), held outside React. The
+ * canvas frame loop writes it every frame with `publish`, which tells subscribers only when the
+ * selected id or the list of ids and labels changed, never per frame. The prompt reads it with
+ * `useInteractTargets`; the page's E and Tab read `get()` on demand.
+ */
+
+export type InteractSnapshot = { targets: readonly InteractTarget[]; selectedId: string | null };
+
+type Point = { x: number; y: number };
+
+/** What the prompt needs each frame to follow the room as the camera moves: read lazily, never stored in React. */
+export type InteractView = {
+  /** Room units to stage CSS pixels. */
+  project: (p: Point) => Point;
+  /** The camera's CSS pixels per room unit. */
+  scale: number;
+  /** Your feet, in room units. */
+  self: Point | null;
+  stage: { width: number; height: number };
+};
+
+export type InteractStore = {
+  /** The snapshot React renders: its identity changes only when `publish` returns true. */
+  get: () => InteractSnapshot;
+  /** The latest list, positions included (they move every frame), for E, Tab and taps. */
+  latest: () => InteractSnapshot;
+  selected: () => InteractTarget | null;
+  /** Writes this frame's list and choice. Returns true when subscribers were told. */
+  publish: (targets: readonly InteractTarget[], selectedId: string | null) => boolean;
+  /** Holds a target against hysteresis (Tab, a tap) until you walk off `at`; null releases it. */
+  pin: (id: string | null, at?: Point | null) => void;
+  pinned: () => { id: string; at: Point | null } | null;
+  subscribe: (listener: () => void) => () => void;
+  /** The canvas supplies where things are on screen right now. */
+  setView: (read: (() => InteractView | null) | null) => void;
+  view: () => InteractView | null;
+  /** The canvas supplies the walk-up-and-pat for a pet by id (it owns the pet layer). */
+  setPatter: (pat: ((petId: string) => void) | null) => void;
+  patPet: (petId: string) => void;
+};
+
+const keyOf = (targets: readonly InteractTarget[], selectedId: string | null) =>
+  `${selectedId ?? ""}|${targets.map((target) => `${target.id}=${target.label}`).join(";")}`;
+
+const EMPTY: InteractSnapshot = { targets: [], selectedId: null };
+
+export function createInteractStore(): InteractStore {
+  let snapshot = EMPTY;
+  let fresh = EMPTY;
+  let key = keyOf([], null);
+  let pinned: { id: string; at: Point | null } | null = null;
+  let readView: (() => InteractView | null) | null = null;
+  let patter: ((petId: string) => void) | null = null;
+  const listeners = new Set<() => void>();
+  const emit = () => {
+    for (const listener of listeners) listener();
+  };
+  return {
+    get: () => snapshot,
+    latest: () => fresh,
+    selected: () => fresh.targets.find((target) => target.id === fresh.selectedId) ?? null,
+    publish: (targets, selectedId) => {
+      const next = keyOf(targets, selectedId);
+      fresh = { targets, selectedId };
+      // Positions move every frame but nothing a subscriber renders changed: keep the old snapshot, quietly.
+      if (next === key) return false;
+      key = next;
+      snapshot = targets.length === 0 ? EMPTY : { targets, selectedId };
+      emit();
+      return true;
+    },
+    pin: (id, at = null) => {
+      pinned = id ? { id, at } : null;
+      if (id && fresh.selectedId !== id && fresh.targets.some((target) => target.id === id)) {
+        // Show it at once; the next frame keeps it because it is pinned.
+        key = keyOf(fresh.targets, id);
+        fresh = snapshot = { targets: fresh.targets, selectedId: id };
+        emit();
+      }
+    },
+    pinned: () => pinned,
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    setView: (read) => {
+      readView = read;
+    },
+    view: () => readView?.() ?? null,
+    setPatter: (pat) => {
+      patter = pat;
+    },
+    patPet: (petId) => patter?.(petId),
+  };
+}
+
+/** The targets and selection for React; re-renders only when `publish` tells it something changed. */
+export function useInteractTargets(store: InteractStore): InteractSnapshot {
+  return useSyncExternalStore(store.subscribe, store.get, () => EMPTY);
+}

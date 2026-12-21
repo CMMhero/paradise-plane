@@ -135,3 +135,148 @@ export type TInstanceSettingsError = {
   errors?: Record<string, string>;
   error?: string;
 };
+
+/** Plaza card pack tiers, cheapest first. Mirrors Plaza's pack kinds. */
+export type TPlazaPackKind = "standard" | "premium" | "deluxe" | "elite" | "god";
+
+/** Org levels a gift can target. */
+export type TPlazaPackLevel =
+  | "staff"
+  | "leader"
+  | "supervisor"
+  | "assistant_manager"
+  | "manager"
+  | "branch_manager"
+  | "secretary"
+  | "director";
+
+/** `GET`/`PUT /api/instances/plaza/packs/daily/`. */
+export type TPlazaDailyPack = { enabled: boolean; base_tier: TPlazaPackKind; streak_bonus: boolean; notify: boolean };
+
+/** `GET /api/instances/plaza/packs/options/`: the choices for the gift form. */
+export type TPlazaPackOptions = {
+  active_members: number;
+  divisions: { id: string; name: string; emoji?: string | null; members: number }[];
+  departments: { id: string; name: string; division: string | null; members: number }[];
+  levels: { level: TPlazaPackLevel; members: number }[];
+  members: { sub: string; name: string; division: string | null }[];
+};
+
+export type TPlazaPackRecipients =
+  | { mode: "all" }
+  | { mode: "org"; division_ids: string[]; department_ids: string[]; levels: TPlazaPackLevel[] }
+  | { mode: "members"; subs: string[] };
+
+/** Body of the gift and preview calls. `gift_id` is made once per form and reused on retries. */
+export type TPlazaPackGift = {
+  gift_id: string;
+  recipients: TPlazaPackRecipients;
+  kind: TPlazaPackKind;
+  count: number;
+  message?: string;
+};
+
+export type TPlazaPackGiftPreview = {
+  recipients: number;
+  total_packs: number;
+  kind: TPlazaPackKind;
+  count: number;
+  sample: { sub: string; name: string }[];
+  skipped: number;
+  already_sent: boolean;
+};
+
+export type TPlazaPackGiftResult = {
+  gift_id: string;
+  recipients: number;
+  total_packs: number;
+  created: number;
+  already_sent: boolean;
+};
+
+export type TPlazaPackGiftRecord = {
+  id: string;
+  sent_by: { sub: string; name: string };
+  kind: TPlazaPackKind;
+  count: number;
+  message: string | null;
+  audience: string;
+  recipients: number;
+  total_packs: number;
+  created_at: string;
+};
+
+/** Plaza collectibles catalog categories (God Mode > Plaza > Collectibles). Mirrors Plaza's `CATALOG_CATEGORIES`. */
+export type TPlazaCatalogCategoryId =
+  | "cards"
+  | "border"
+  | "name_style"
+  | "card_style"
+  | "background"
+  | "lobby"
+  | "achievements"
+  | "trophies"
+  | "covers"
+  | "stickers"
+  | "packs"
+  | "season_rewards"
+  | "level_rewards"
+  | "daily";
+
+export type TPlazaCatalogRarity = "common" | "uncommon" | "rare" | "epic" | "legendary" | "mythic";
+
+/** One collectible. `owned_by`/`owned_pct` are null when ownership is not countable per member. */
+export type TPlazaCatalogItem = {
+  id: string;
+  category: TPlazaCatalogCategoryId;
+  group: string | null;
+  series: string | null;
+  name: string;
+  rarity: TPlazaCatalogRarity | null;
+  tier: string | null;
+  requirement: string;
+  released: boolean;
+  hidden: boolean;
+  animated: boolean;
+  owned_by: number | null;
+  owned_pct: number | null;
+  emoji: string | null;
+  note: string | null;
+  card: {
+    no: number;
+    art: string;
+    collection: string;
+    finishes: { finish: string; owned_by: number }[];
+  } | null;
+  tiers: { tier: number; threshold: number; owned_by: number }[];
+  pack: {
+    tier: string;
+    size: number;
+    rates: Record<string, number>;
+    finish: Record<string, number>;
+    floor: TPlazaCatalogRarity;
+    guaranteed: { slots: number; rarity: TPlazaCatalogRarity } | null;
+    hint: string;
+  } | null;
+};
+
+export type TPlazaCatalogCategory = {
+  id: TPlazaCatalogCategoryId;
+  label: string;
+  total: number;
+  released: number;
+  counted: number;
+  nobody: number;
+  /** Mean share of active members owning each released, countable item, 0 to 1. */
+  average_pct: number;
+};
+
+/** `GET /api/instances/plaza/catalog/?category=`. Counts are cached for `cache_seconds` by Plaza. */
+export type TPlazaCatalog = {
+  generated_at: string;
+  cache_seconds: number;
+  active_members: number;
+  categories: TPlazaCatalogCategory[];
+  series: { id: string; name: string; released: boolean; collections: { id: string; name: string; cards: number }[] }[];
+  items: TPlazaCatalogItem[];
+};

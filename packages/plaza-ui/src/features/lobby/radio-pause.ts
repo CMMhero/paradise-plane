@@ -9,8 +9,11 @@ import { playFrame, readPlay, writePlay } from "./world-play";
  * this browser session only, per person (`sessionStorage`, in memory when blocked).
  *
  * The jukebox (`prop:jukebox`) fronts the real Plaza radio (radio-player.ts, one audio element for
- * the visit). It is local too: pausing drops your stream, nobody else's. While the radio plays, the
- * jukebox pauses it; after that it resumes the station it paused; otherwise it opens the radio.
+ * the visit). It is local too: pausing pauses your listening, nobody else's. It follows the
+ * player's own states, so it stays in step with the header chip, the pages, the keyboard and the
+ * lock screen: while the radio plays (or connects, or reconnects) a press pauses it; while it is
+ * `paused` a press resumes it (the player decides between carrying on and rejoining live, see
+ * radio-player.ts); anything else opens the radio page.
  */
 
 export type DeskRadio = "off" | "on" | "paused";
@@ -74,21 +77,23 @@ export function pressDeskRadio(): DeskRadio {
 
 export type JukeboxAction = "pause" | "resume" | "open";
 
-type Player = Pick<typeof radioPlayer, "pause" | "play"> & { snapshot: () => Pick<PlayerState, "status" | "station"> };
+type JukeboxPlayerState = Pick<PlayerState, "status" | "station"> & Partial<Pick<PlayerState, "retrying">>;
+type Player = Pick<typeof radioPlayer, "pause" | "resume"> & { snapshot: () => JukeboxPlayerState };
 
-/** What the jukebox does now: pause what plays, resume what it paused, or open the radio. */
-export function jukeboxAction(player: Pick<PlayerState, "status" | "station">, paused: string | null): JukeboxAction {
-  if ((player.status === "playing" || player.status === "connecting") && player.station) return "pause";
-  return paused ? "resume" : "open";
+/** What the jukebox does now: pause what plays, resume what is paused, or open the radio. */
+export function jukeboxAction(player: JukeboxPlayerState): JukeboxAction {
+  if (!player.station) return "open";
+  if (player.status === "playing" || player.status === "connecting" || (player.status === "error" && player.retrying))
+    return "pause";
+  return player.status === "paused" ? "resume" : "open";
 }
 
 export const jukeboxVerb = (action: JukeboxAction): string =>
   action === "pause" ? "Pause the radio" : action === "resume" ? "Resume the radio" : "Pick a song";
 
-export const jukeboxNow = (player: Player = radioPlayer): JukeboxAction =>
-  jukeboxAction(player.snapshot(), readSession("jukeboxPaused"));
+export const jukeboxNow = (player: Player = radioPlayer): JukeboxAction => jukeboxAction(player.snapshot());
 
-/** The jukebox shows paused (lights still, record stopped) when it paused the radio and nothing plays. */
+/** The jukebox shows paused (lights still, record stopped) while the radio is paused, from anywhere. */
 export const jukeboxPaused = (player: Player = radioPlayer): boolean => jukeboxNow(player) === "resume";
 
 /**
@@ -97,14 +102,7 @@ export const jukeboxPaused = (player: Player = radioPlayer): boolean => jukeboxN
  */
 export function pressJukebox(player: Player = radioPlayer): JukeboxAction {
   const action = jukeboxNow(player);
-  if (action === "pause") {
-    const station = player.snapshot().station!;
-    player.pause();
-    writeSession("jukeboxPaused", station);
-  } else if (action === "resume") {
-    const station = readSession("jukeboxPaused")!;
-    writeSession("jukeboxPaused", null);
-    player.play(station);
-  }
+  if (action === "pause") player.pause();
+  else if (action === "resume") player.resume();
   return action;
 }

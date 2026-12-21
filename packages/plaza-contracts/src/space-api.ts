@@ -88,6 +88,30 @@ export type IssueEstimate = z.infer<typeof IssueEstimate>;
 const isoDate = z.iso.date();
 const isoDateTime = z.iso.datetime({ offset: true });
 
+/**
+ * A comment on an item, trimmed by Space (docs/xp-comments-spec.md). Optional on `SpaceIssue`: a
+ * Space build without it reads as no activity, so Plaza can deploy first.
+ */
+export const SpaceIssueComment = z.object({
+  /** The author's sub; null for system comments. */
+  by: z.string().nullable(),
+  at: isoDateTime,
+  /** Plain text, cut to 500 characters. */
+  text: z.string(),
+  is_bot: z.boolean().optional(),
+});
+export type SpaceIssueComment = z.infer<typeof SpaceIssueComment>;
+
+/** A time log with a note, read by Plaza as a progress update. */
+export const SpaceIssueWorklog = z.object({
+  by: z.string().nullable(),
+  at: isoDateTime,
+  minutes: z.int().nonnegative(),
+  /** Plain text, cut to 500 characters. */
+  note: z.string(),
+});
+export type SpaceIssueWorklog = z.infer<typeof SpaceIssueWorklog>;
+
 export const SpaceIssue = z.object({
   id: z.string(),
   project_id: z.string(),
@@ -119,6 +143,10 @@ export const SpaceIssue = z.object({
   approved_at: isoDateTime.nullable(),
   /** The item or its project is archived. Archived items are still returned. */
   archived: z.boolean(),
+  /** Newest 50 non-deleted comments, oldest first. Absent from a Space build that does not send them. */
+  comments: z.array(SpaceIssueComment).optional(),
+  /** Newest 30 time logs with a note, oldest first. Absent as above. */
+  worklogs: z.array(SpaceIssueWorklog).optional(),
 });
 export type SpaceIssue = z.infer<typeof SpaceIssue>;
 

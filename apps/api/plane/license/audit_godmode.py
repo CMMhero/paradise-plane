@@ -44,6 +44,8 @@ JENIS_LABEL: dict[str, str] = {
     "sign_in_method": "Sign-in method",
     "sign_in_approval": "QR sign-in",
     "kata_pipa_answers": "Plaza game answers",
+    "plaza_daily_pack": "Plaza daily pack",
+    "plaza_pack_gift": "Plaza pack gift",
 }
 
 LABEL_CADANGAN = "System setting"

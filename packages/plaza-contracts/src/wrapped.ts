@@ -1,0 +1,297 @@
+import { z } from "zod";
+
+/*
+ * Plaza Wrapped: the year in review. The window, the stats payload (what the story shows and what
+ * "Save my Wrapped" freezes) and the persona list. The server computes the stats
+ * (`apps/server/src/modules/wrapped`); the story lives in `packages/plaza-ui/src/pages/wrapped`.
+ */
+
+/** Wrapped opens on 18 December, 00:00 Asia/Jakarta. */
+export const WRAPPED_OPENS = { month: 12, day: 18 } as const;
+/** Wrapped closes after 14 January, so the last open moment is 14 January 23:59:59 Asia/Jakarta. */
+export const WRAPPED_CLOSES = { month: 1, day: 14 } as const;
+/** The first year that has a Wrapped (and a Player of the Year). */
+export const FIRST_WRAPPED_YEAR = 2026;
+
+/** Jakarta is UTC+7 all year (no daylight saving), so window bounds are fixed instants. */
+const OFFICE_OFFSET = "+07:00";
+const jakartaDate = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Asia/Jakarta",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+const pad = (n: number) => String(n).padStart(2, "0");
+
+/** 18 December of `year`, 00:00 Jakarta. */
+export const wrappedOpensAt = (year: number): Date =>
+  new Date(`${year}-${pad(WRAPPED_OPENS.month)}-${pad(WRAPPED_OPENS.day)}T00:00:00${OFFICE_OFFSET}`);
+
+/** 15 January of `year + 1`, 00:00 Jakarta: the first moment the window of `year` is shut. */
+export const wrappedClosesAt = (year: number): Date =>
+  new Date(`${year + 1}-${pad(WRAPPED_CLOSES.month)}-${pad(WRAPPED_CLOSES.day + 1)}T00:00:00${OFFICE_OFFSET}`);
+
+/** 1 January of `year + 1`, 00:00 Jakarta: the moment `year` has ended. */
+export const yearEndsAt = (year: number): Date => new Date(`${year + 1}-01-01T00:00:00${OFFICE_OFFSET}`);
+
+export const WrappedWindow = z.object({
+  /** True from 18 Dec through 14 Jan (Asia/Jakarta). */
+  open: z.boolean(),
+  /**
+   * The year the window is about: while open, the year of the 31 December it surrounds (so 18 Dec
+   * 2026 to 14 Jan 2027 is 2026). While shut, the next one to open.
+   */
+  year: z.int(),
+  /** When the window of `year` opens and shuts (exclusive), ISO instants. */
+  opens_at: z.iso.datetime({ offset: true }),
+  closes_at: z.iso.datetime({ offset: true }),
+  /** Whether `year` has ended (1 January 00:00 Jakarta has passed): its numbers are final. */
+  year_ended: z.boolean(),
+});
+export type WrappedWindow = z.infer<typeof WrappedWindow>;
+
+/**
+ * Where `now` sits against the Wrapped calendar. 18 Dec 2026 00:00 to 31 Dec 2026 shows 2026,
+ * 1 Jan to 14 Jan 2027 still shows 2026 (the year that just ended), and 15 Jan 2027 00:00 shuts
+ * it until 18 Dec 2027 opens 2027.
+ */
+export function wrappedWindow(now: Date): WrappedWindow {
+  const [y, m, d] = jakartaDate.format(now).split("-").map(Number) as [number, number, number];
+  let year: number;
+  if (m === 12 && d >= WRAPPED_OPENS.day) year = y;
+  else if (m === 1 && d <= WRAPPED_CLOSES.day) year = y - 1;
+  else year = y;
+  const opens = wrappedOpensAt(year);
+  const closes = wrappedClosesAt(year);
+  const t = now.getTime();
+  return {
+    open: t >= opens.getTime() && t < closes.getTime(),
+    year,
+    opens_at: opens.toISOString(),
+    closes_at: closes.toISOString(),
+    year_ended: t >= yearEndsAt(year).getTime(),
+  };
+}
+
+/** The personas, in the order the rules try them (first match wins; `fresh-start` always matches). */
+export const PERSONA_IDS = [
+  "streak-keeper",
+  "heavy-lifter",
+  "night-owl",
+  "early-bird",
+  "sprinter",
+  "steady-hand",
+  "collector",
+  "badge-hunter",
+  "puzzle-pro",
+  "explorer",
+  "all-rounder",
+  "rising-star",
+  "fresh-start",
+] as const;
+export const PersonaId = z.enum(PERSONA_IDS);
+export type PersonaId = z.infer<typeof PersonaId>;
+
+export const PERSONAS: Record<PersonaId, { title: string; emoji: string; blurb: string }> = {
+  "streak-keeper": { title: "Streak Keeper", emoji: "🔥", blurb: "You showed up, day after day after day." },
+  "heavy-lifter": { title: "Heavy Lifter", emoji: "🏋️", blurb: "You took the big ones. L and XL, no problem." },
+  "night-owl": { title: "Night Owl", emoji: "🦉", blurb: "Your best work came after the lights went down." },
+  "early-bird": { title: "Early Bird", emoji: "🌅", blurb: "Done before the first coffee went cold." },
+  sprinter: { title: "Sprinter", emoji: "⚡", blurb: "When you go, you go: huge days, all at once." },
+  "steady-hand": { title: "Steady Hand", emoji: "🎯", blurb: "On time, every time. Leads love you." },
+  collector: { title: "Collector", emoji: "🃏", blurb: "Packs ripped, pockets filled. The book is your trophy." },
+  "badge-hunter": { title: "Badge Hunter", emoji: "🏅", blurb: "If there was a badge, you went and got it." },
+  "puzzle-pro": { title: "Puzzle Pro", emoji: "🧩", blurb: "The daily games never stood a chance." },
+  explorer: { title: "Explorer", emoji: "🧭", blurb: "Every room, every floor, every corner of the lobby." },
+  "all-rounder": {
+    title: "All-Rounder",
+    emoji: "🌈",
+    blurb: "Work, games, badges: a bit of everything, all of it good.",
+  },
+  "rising-star": { title: "Rising Star", emoji: "🌱", blurb: "A strong start. Next year is yours." },
+  "fresh-start": { title: "Fresh Start", emoji: "✨", blurb: "Your story at Paradise is just beginning." },
+};
+
+const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const Rarity = z.enum(["common", "uncommon", "rare", "epic", "legendary", "mythic"]);
+const Finish = z.enum(["standard", "foil", "holo", "special", "rainbow"]);
+const Flange = z.union([
+  z.literal(150),
+  z.literal(300),
+  z.literal(600),
+  z.literal(900),
+  z.literal(1500),
+  z.literal(2500),
+]);
+
+/** Version of the stats shape. A saved snapshot keeps the version it was saved with. */
+export const WRAPPED_STATS_VERSION = 1;
+
+/**
+ * Everything one person's Wrapped shows for one year. Computed live while the window is open and
+ * frozen as is by "Save my Wrapped". Every number is finite; a missing figure is null, never NaN.
+ */
+export const WrappedStats = z.object({
+  v: z.literal(WRAPPED_STATS_VERSION),
+  year: z.int(),
+  generated_at: z.iso.datetime({ offset: true }),
+  person: z.object({ sub: z.string(), name: z.string(), avatar_url: z.string().nullable() }),
+  /** The year's level XP and where it came from (the same figures as the XP page). */
+  xp: z.object({
+    total: z.int().nonnegative(),
+    work: z.int().nonnegative(),
+    achievements: z.int().nonnegative(),
+    games: z.int().nonnegative(),
+  }),
+  level: z.object({
+    /** Level at the start of the year: levels start again on 1 January, so 1. */
+    start: z.int().min(1),
+    reached: z.int().min(1),
+    /** 0 to 1 inside `reached`. */
+    progress: z.number().min(0).max(1),
+    /** The level reached the year before, null without any XP that year. */
+    previous_year: z.int().min(1).nullable(),
+  }),
+  /** Level XP per calendar month, January first (12 entries). */
+  months: z.array(z.object({ month: z.int().min(1).max(12), xp: z.int().nonnegative(), items: z.int().nonnegative() })),
+  work: z.object({
+    items: z.int().nonnegative(),
+    heaviest: z.object({ name: z.string(), ref: z.string(), weight: z.int(), xp: z.int(), day: Day }).nullable(),
+    /** Busiest month by level XP, 1 to 12; null without XP. */
+    busiest_month: z.int().min(1).max(12).nullable(),
+    /** Busiest weekday by items finished, 1 Monday to 7 Sunday; null without items. */
+    busiest_weekday: z.int().min(1).max(7).nullable(),
+    best_day: z.object({ day: Day, xp: z.int().positive() }).nullable(),
+    /** On-time share of items that had a target date, 0 to 1; null when none had one. */
+    on_time_rate: z.number().min(0).max(1).nullable(),
+    /** Items that had a target date. */
+    rated: z.int().nonnegative(),
+    /** Items by size: weight 1, 2, 3, 5, 8. */
+    by_weight: z.object({ xs: z.int(), s: z.int(), m: z.int(), l: z.int(), xl: z.int() }),
+    /** Items finished 19:00 to 04:59 and 05:00 to 07:59 Jakarta. */
+    night_items: z.int().nonnegative(),
+    early_items: z.int().nonnegative(),
+  }),
+  streak: z.object({
+    /** Longest run of counted office days inside the year. */
+    longest: z.int().nonnegative(),
+    days_active: z.int().nonnegative(),
+  }),
+  /** The four quarters of the year (only those that have started). */
+  quarters: z.array(
+    z.object({
+      season: z.string(),
+      /** Rank on the people board; null without season XP. */
+      rank: z.int().positive().nullable(),
+      /** People ranked that season. */
+      of: z.int().nonnegative(),
+      flange_class: Flange,
+      season_xp: z.int().nonnegative(),
+    }),
+  ),
+  achievements: z.object({
+    earned: z.int().nonnegative(),
+    badges: z.array(z.object({ code: z.string(), tier: z.int(), name: z.string(), emoji: z.string() })),
+    /** Share of active people holding it, 0 to 1. */
+    rarest: z
+      .object({ code: z.string(), tier: z.int(), name: z.string(), emoji: z.string(), share: z.number().min(0).max(1) })
+      .nullable(),
+    first: z.object({ name: z.string(), emoji: z.string(), at: z.iso.datetime({ offset: true }) }).nullable(),
+    last: z.object({ name: z.string(), emoji: z.string(), at: z.iso.datetime({ offset: true }) }).nullable(),
+  }),
+  cards: z.object({
+    packs_opened: z.int().nonnegative(),
+    cards_pulled: z.int().nonnegative(),
+    new_cards: z.int().nonnegative(),
+    best_pull: z.object({ card_id: z.string(), rarity: Rarity, finish: Finish, serial: z.int().nullable() }).nullable(),
+    /** Different cards held now over the series size, 0 to 1. */
+    completion: z.number().min(0).max(1),
+    trophies: z.array(z.object({ season: z.string(), kind: z.enum(["person", "division"]), place: z.int() })),
+  }),
+  games: z.object({ won: z.int().nonnegative(), played: z.int().nonnegative() }),
+  /** Lobby rooms and people first met this year; null where Plaza keeps nothing per year. */
+  lobby: z.object({ rooms: z.int().nonnegative(), people_met: z.int().nonnegative() }),
+  /** "Top N%" among people with level XP this year; null with no XP or too few people to say. */
+  percentile: z.object({ top: z.int().min(1).max(100), of: z.int().positive() }).nullable(),
+  persona: PersonaId,
+  player_of_year: z.object({
+    /** True when this person is (one of) the year's highest level XP. */
+    is_winner: z.boolean(),
+    /** Everyone sharing the title (ties share it), best first; empty without any XP. */
+    winners: z.array(z.object({ sub: z.string(), name: z.string(), avatar_url: z.string().nullable(), xp: z.int() })),
+  }),
+});
+export type WrappedStats = z.infer<typeof WrappedStats>;
+
+/** `GET /api/wrapped/me?year=&as=`. */
+export const WrappedMe = z.object({
+  window: WrappedWindow,
+  year: z.int(),
+  /**
+   * `saved`: the person's frozen snapshot. `live`: computed now, inside the window. `preview`: an
+   * admin looking outside the window or as someone else (read-only). `closed`: nothing to show.
+   */
+  source: z.enum(["saved", "live", "preview", "closed"]),
+  stats: WrappedStats.nullable(),
+  saved_at: z.iso.datetime({ offset: true }).nullable(),
+  /** Whether "Save my Wrapped" is allowed now (own, live, not saved yet). */
+  can_save: z.boolean(),
+});
+export type WrappedMe = z.infer<typeof WrappedMe>;
+
+export const SavedWrapped = z.object({
+  year: z.int(),
+  saved_at: z.iso.datetime({ offset: true }),
+  persona: PersonaId,
+  level: z.int(),
+  xp: z.int(),
+});
+export type SavedWrapped = z.infer<typeof SavedWrapped>;
+
+/** `GET /api/wrapped/status`: cheap, for the banner and the entry card. */
+export const WrappedStatus = z.object({
+  window: WrappedWindow,
+  saved: z.array(SavedWrapped),
+  /** Whether the person watched (or saved) the Wrapped of `window.year` to the end. */
+  watched: z.boolean(),
+  /** Years this person was Player of the Year (awarded once the year ended). */
+  player_of_year: z.array(z.int()),
+});
+export type WrappedStatus = z.infer<typeof WrappedStatus>;
+
+/** `POST /api/wrapped/me/save`. */
+export const SaveWrapped = z.object({ year: z.int() });
+export type SaveWrapped = z.infer<typeof SaveWrapped>;
+
+/** `POST /api/wrapped/me/watched`: the person reached the last slide. */
+export const WatchedWrapped = z.object({ year: z.int() });
+export type WatchedWrapped = z.infer<typeof WatchedWrapped>;
+
+/** What the Plaza home page shows for Wrapped. */
+export type WrappedHomeMode = "modal" | "banner" | "none";
+
+/**
+ * The home page's Wrapped rule. While the window is open: the welcome overlay until the person has
+ * watched it (or saved it), unless they pressed "Later" in this browser session, in which case the
+ * replay banner shows instead; once watched, the small replay banner for the rest of the window.
+ * Outside the window: nothing (saved ones replay from the Collection and the profile).
+ */
+export function wrappedHomeMode(input: {
+  windowOpen: boolean;
+  watched: boolean;
+  dismissedThisSession: boolean;
+}): WrappedHomeMode {
+  if (!input.windowOpen) return "none";
+  if (input.watched || input.dismissedThisSession) return "banner";
+  return "modal";
+}
+
+/** `GET|POST /api/wrapped/admin/player-of-year?year=`: the winners (dry run) or what the award wrote. */
+export const PlayerOfYearRun = z.object({
+  year: z.int(),
+  ended: z.boolean(),
+  winners: z.array(z.object({ sub: z.string(), name: z.string(), xp: z.int() })),
+  written: z.int().nonnegative(),
+});
+export type PlayerOfYearRun = z.infer<typeof PlayerOfYearRun>;

@@ -25,7 +25,7 @@ beforeAll(() => {
 });
 afterAll(() => window.close());
 
-async function render({ canModerate = false, messaging = true } = {}) {
+async function render({ canModerate = false, messaging = true, hasShowcase = false } = {}) {
   const [
     { act },
     { createRoot },
@@ -61,6 +61,7 @@ async function render({ canModerate = false, messaging = true } = {}) {
               bottomInset={0}
               canInteract
               canModerate={canModerate}
+              hasShowcase={hasShowcase}
               onInteract={(action) => actions.push(action)}
               onClose={() => (closed += 1)}
             />
@@ -135,5 +136,18 @@ test("Escape closes the card, unless a menu inside already used it", async () =>
   expect(view.closed()).toBe(0);
   await view.key(button, "Escape");
   expect(view.closed()).toBe(1);
+  await view.unmount();
+});
+
+test("the Showcase button shows only for someone with pins, and opens their showcase", async () => {
+  const none = await render();
+  expect(none.card.textContent).not.toContain("Showcase");
+  await none.unmount();
+  const { inspectedShowcase, closeShowcaseInspect } = await import("../showcase-inspect");
+  const view = await render({ hasShowcase: true });
+  const button = [...view.card.querySelectorAll("button")].find((b) => b.textContent?.includes("Showcase"))!;
+  button.click();
+  expect(inspectedShowcase()).toBe("h");
+  closeShowcaseInspect();
   await view.unmount();
 });

@@ -293,13 +293,14 @@ export const WORKSPACE_SIDEBAR_STATIC_NAVIGATION_ITEMS: Record<string, IWorkspac
   },
 };
 
-export const WORKSPACE_SIDEBAR_STATIC_NAVIGATION_ITEMS_LINKS: IWorkspaceSidebarNavigationItem[] = [
-  WORKSPACE_SIDEBAR_STATIC_NAVIGATION_ITEMS["home"],
-];
-
-export const WORKSPACE_SIDEBAR_STATIC_PINNED_NAVIGATION_ITEMS_LINKS: IWorkspaceSidebarNavigationItem[] = [
-  WORKSPACE_SIDEBAR_STATIC_NAVIGATION_ITEMS["projects"],
-];
+/** Paradise: every sidebar item by its `key` (the static map uses "your-work" for `your_work`). */
+export const WORKSPACE_SIDEBAR_NAVIGATION_ITEMS_BY_KEY: Record<string, IWorkspaceSidebarNavigationItem> =
+  Object.fromEntries(
+    [
+      ...Object.values(WORKSPACE_SIDEBAR_STATIC_NAVIGATION_ITEMS),
+      ...Object.values(WORKSPACE_SIDEBAR_DYNAMIC_NAVIGATION_ITEMS),
+    ].map((item) => [item.key, item])
+  );
 
 export const IS_FAVORITE_MENU_OPEN = "is_favorite_menu_open";
 export const WORKSPACE_DEFAULT_SEARCH_RESULT: IWorkspaceSearchResults = {

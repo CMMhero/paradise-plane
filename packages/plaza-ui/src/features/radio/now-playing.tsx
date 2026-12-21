@@ -1,5 +1,5 @@
 import type { RadioSnapshot } from "@plaza/contracts";
-import { LogIn, LogOut, SkipForward, Volume2, VolumeX } from "lucide-react";
+import { LogIn, LogOut, Pause, Play, SkipForward, Volume2, VolumeX } from "lucide-react";
 import { Button } from "../../components/ui/button";
 import { Progress } from "../../components/ui/progress";
 import { Slider } from "../../components/ui/slider";
@@ -17,28 +17,62 @@ import {
   playerStatusCopy,
   progressPercent,
 } from "./radio-format";
-import { radioPlayer, useRadioPlayer } from "./radio-player";
+import { playerPhase, radioPlayer, useRadioPlayer, type PlayerPhase } from "./radio-player";
 import { Thumb } from "./thumb";
-import { usePresetEmoji, useSkip } from "./use-radio";
+import { usePresetEmoji, useSkip, useStationPause } from "./use-radio";
 
 export type Me = { sub: string; isAdmin: boolean };
 
-/** Whether this browser is in `station`: connecting, playing, or reconnecting to it. */
+/**
+ * Whether this browser is in `station`. `joined` is true while playing, connecting, reconnecting
+ * or paused; `phase` tells which (`playing` shows Pause, `paused` shows Play, both show Leave).
+ */
 export function useJoined(station: string) {
   const player = useRadioPlayer();
-  const joined =
-    player.station === station &&
-    (player.status === "connecting" || player.status === "playing" || (player.status === "error" && player.retrying));
-  return { player, joined };
+  const phase: PlayerPhase = playerPhase(player, station);
+  return { player, joined: phase !== "off", phase };
 }
 
-/** Seconds into the track on air, on the server's clock. A paused track stays where the snapshot put it. */
+/**
+ * Seconds into the track on air, on the server's clock. A track that nobody listens to stays where
+ * the snapshot put it; a track the room's owner paused stays at the position the server holds;
+ * and while this browser is paused the clock stands still at the moment of the pause.
+ */
 export function useElapsed(snapshot: RadioSnapshot | null, receivedAt: number) {
   const now = useNow(500);
+  const player = useRadioPlayer();
   const track = snapshot?.now_playing;
   if (!snapshot || !track) return null;
-  const at = track.paused ? receivedAt : now.getTime();
+  if (track.pause) {
+    const held = track.pause.elapsed_ms / 1000;
+    return track.duration_s === null ? held : Math.min(track.duration_s, held);
+  }
+  const mine = player.station === snapshot.station.id && player.status === "paused" ? player.pausedAt : null;
+  const at = track.paused ? receivedAt : (mine ?? now.getTime());
   return elapsedSeconds(track, at, clockOffset(snapshot.server_time, receivedAt));
+}
+
+/** Pause (while playing) or Play (while paused) for the room this browser is in. */
+export function PauseToggle({
+  size = "icon-sm",
+  className,
+}: {
+  size?: "icon" | "icon-sm" | "icon-xs";
+  className?: string;
+}) {
+  const player = useRadioPlayer();
+  const paused = player.status === "paused";
+  return (
+    <Button
+      variant="ghost"
+      size={size}
+      className={className}
+      onClick={() => radioPlayer.toggle()}
+      aria-label={paused ? "Resume radio" : "Pause radio"}
+    >
+      {paused ? <Play /> : <Pause />}
+    </Button>
+  );
 }
 
 export function VolumeControl({ compact = false }: { compact?: boolean }) {
@@ -105,6 +139,36 @@ export function SkipButton({
   );
 }
 
+/**
+ * Pause or resume the track for everyone in the room. Only the room's owner and admins get it
+ * (the server checks again). While paused it says who paused.
+ */
+export function StationPauseButton({
+  snapshot,
+  me,
+  size = "default",
+}: {
+  snapshot: RadioSnapshot;
+  me: Me;
+  size?: "default" | "sm";
+}) {
+  const track = snapshot.now_playing;
+  const toggle = useStationPause(snapshot.station.id);
+  if (!track || snapshot.station.kind === "live") return null;
+  if (!me.isAdmin && snapshot.station.owner?.sub !== me.sub) return null;
+  const held = track.pause !== null;
+  return (
+    <Hint label={toggle.isError ? apiErrorCopy(toggle.error) : "Pauses the track for everyone in the room"}>
+      <span className="inline-flex">
+        <Button variant="outline" size={size} disabled={toggle.isPending} onClick={() => toggle.mutate(!held)}>
+          {held ? <Play /> : <Pause />}
+          {held ? "Resume for everyone" : "Pause for everyone"}
+        </Button>
+      </span>
+    </Hint>
+  );
+}
+
 /** The room's short-lived line (stream lost, live limit, station paused) for `NOTICE_SHOW_MS` after it happened. */
 export function NoticeLine({ snapshot, receivedAt }: { snapshot: RadioSnapshot; receivedAt: number }) {
   const now = useNow(1_000);
@@ -121,10 +185,10 @@ export function NoticeLine({ snapshot, receivedAt }: { snapshot: RadioSnapshot; 
 /** The track on air (or the autoplay station), the join button and the lyrics. */
 export function NowPlayingCard({ snapshot, receivedAt, me }: { snapshot: RadioSnapshot; receivedAt: number; me: Me }) {
   const { station, now_playing: track, off, autoplay } = snapshot;
-  const { player, joined } = useJoined(station.id);
+  const { player, joined, phase } = useJoined(station.id);
   const elapsed = useElapsed(snapshot, receivedAt);
   const percent = track ? progressPercent(elapsed, track.duration_s) : 0;
-  const status = player.station === station.id ? playerStatusCopy(player.status, player.error) : null;
+  const status = player.station === station.id ? playerStatusCopy(player.status, player.error, player.note) : null;
   const emojiOf = usePresetEmoji();
   const onAir = !track && autoplay?.on_air ? autoplay : null;
 
@@ -156,7 +220,13 @@ export function NowPlayingCard({ snapshot, receivedAt, me }: { snapshot: RadioSn
                   <span>{track.duration_s === null ? "" : clock(track.duration_s)}</span>
                 </div>
               )}
-              {track.paused && <p className="text-12 text-secondary">Paused until someone joins.</p>}
+              {track.pause ? (
+                <p className="text-12 text-secondary" data-testid="station-paused">
+                  Paused by {track.pause.by.name}
+                </p>
+              ) : (
+                track.paused && <p className="text-12 text-secondary">Paused until someone joins.</p>
+              )}
             </>
           ) : onAir ? (
             <>
@@ -181,12 +251,27 @@ export function NowPlayingCard({ snapshot, receivedAt, me }: { snapshot: RadioSn
 
       {off === null && (
         <div className="flex flex-wrap items-center gap-2">
-          <Button onClick={() => (joined ? radioPlayer.pause() : radioPlayer.play(station.id))} aria-pressed={joined}>
+          {joined && (
+            <Button
+              variant="outline"
+              onClick={() => radioPlayer.toggle()}
+              aria-label={phase === "paused" ? "Resume radio" : "Pause radio"}
+            >
+              {phase === "paused" ? <Play /> : <Pause />}
+              {phase === "paused" ? "Play" : "Pause"}
+            </Button>
+          )}
+          <Button
+            onClick={() => (joined ? radioPlayer.stop() : radioPlayer.play(station.id))}
+            variant={joined ? "secondary" : "default"}
+            aria-pressed={joined}
+          >
             {joined ? <LogOut /> : <LogIn />}
             {joined ? "Leave" : "Join"}
           </Button>
           <VolumeControl />
-          <div className="ml-auto">
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            <StationPauseButton snapshot={snapshot} me={me} />
             <SkipButton snapshot={snapshot} me={me} />
           </div>
         </div>

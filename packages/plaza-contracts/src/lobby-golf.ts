@@ -20,8 +20,12 @@ import type { RoomObject } from "./lobby-objects.ts";
  * import it.
  */
 
-/** Par of each hole, in order: the straight, the dog-leg, the windmill. */
-export const GOLF_PARS = [2, 3, 3] as const;
+/**
+ * Par of each hole, in order: the straight, the dog-leg, the windmill. v2.39 made them more
+ * generous (was 2, 3, 3) alongside an easier course. Rounds already stored are strokes only, so
+ * nothing about them depends on par.
+ */
+export const GOLF_PARS = [3, 4, 4] as const;
 export const GOLF_HOLE_COUNT = GOLF_PARS.length;
 export const GOLF_PAR_TOTAL = GOLF_PARS.reduce((sum, par) => sum + par, 0);
 /** A hole ends at this many strokes (penalties included): the ball is picked up. */

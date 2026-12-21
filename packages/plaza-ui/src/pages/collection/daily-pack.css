@@ -1,0 +1,27 @@
+/* The daily pack card: a gentle glow in the tier's colour while there is a pack to claim. */
+.daily-pack[data-state="claimable"] {
+  border-color: var(--pk-glow);
+  box-shadow: 0 0 18px var(--pk-glow);
+  animation: daily-glow 2.8s ease-in-out infinite;
+}
+.daily-pack[data-state="claimed"] {
+  opacity: 0.92;
+}
+@keyframes daily-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 8px var(--pk-glow);
+  }
+  50% {
+    box-shadow: 0 0 26px var(--pk-glow);
+  }
+}
+/* Reduced motion keeps the highlight, static. */
+@media (prefers-reduced-motion: reduce) {
+  .daily-pack[data-state="claimable"] {
+    animation: none;
+  }
+}
+:root[data-gerak="kurangi"] .daily-pack[data-state="claimable"] {
+  animation: none;
+}

@@ -10,6 +10,7 @@ import {
   objectById,
   isRestSeat,
   seatOf,
+  type LobbyFloorId,
   type LobbyInteraction,
   type LobbyRoomDef,
   type LobbyRoomId,
@@ -67,17 +68,23 @@ import { drawSeasonOverlay } from "./season-decor";
 import { SeasonGreeting } from "./season-greeting";
 import { useLobbySeason } from "./use-season";
 import { WALK_KEYS } from "./shortcuts";
-import { pickInteraction } from "./world-objects";
+import { objectVerb, pickInteraction } from "./world-objects";
 import { createDoorGate, doorToEnter, resetDoorGate } from "./door-gate";
 import { PetLayer, setActivePetLayer } from "./pets-layer";
 import { stepCritters } from "./critters";
 import { pickUpPlane, stepPlay } from "./world-fx";
 import { say, setPlayFrame } from "./world-play";
+import { eggTap, stepEggs } from "./easter-eggs";
 import { golfFocus, tickGolf } from "./minigolf-game";
+import { cancelJourney, journeyAction, journeyNow } from "./map-journey";
+import type { InteractStore } from "./interact-store";
+import { collectTargets, selectTarget, targetAtTap, type InteractTarget } from "./interact-targets";
 
 const MAX_FRAME_MS = 100;
 /** Seats this close to you get a hint ring. */
 const HINT_RANGE = 150;
+/** A target pinned with Tab is let go once you walk this far from where you pinned it. */
+const PIN_RELEASE = 40;
 /** E goes through a door this close to you. */
 export const DOOR_RANGE = 70;
 /** CSS pixels at the bottom of the stage under the floating action bar: the camera keeps the room above it. */
@@ -259,6 +266,12 @@ type Props = {
   pan: PanStore;
   /** Where you are: a free seat in reach, the area and the door you stand at. Called only on change. */
   onSpot: (spot: Spot) => void;
+  /** A request for a door or the lift is out, or the fade is up (a journey from the map waits). */
+  isTravelling?: () => boolean;
+  /** A journey from the map reached the lift: ride it to `floor`. */
+  onLift?: (object: string, floor: LobbyFloorId) => void;
+  /** What you can act on from here (interact-targets.ts): the frame loop writes it, the prompt and E read it. */
+  interact?: InteractStore;
 };
 
 /**
@@ -282,6 +295,9 @@ export function LobbyCanvas({
   onSpot,
   zoom,
   pan,
+  interact,
+  isTravelling,
+  onLift,
 }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -296,9 +312,9 @@ export function LobbyCanvas({
   const pinch = useRef<{ distance: number; zoom: number } | null>(null);
   /** A flick's leftover speed after a drag, CSS px per ms; the frame loop glides the look with it. */
   const glide = useRef<Point>({ x: 0, y: 0 });
-  const live = useRef({ counts, onWalk, onSit, onDoor, onSpot, onInteract, onUseObject });
+  const live = useRef({ counts, onWalk, onSit, onDoor, onSpot, onInteract, onUseObject, isTravelling, onLift });
   useLayoutEffect(() => {
-    live.current = { counts, onWalk, onSit, onDoor, onSpot, onInteract, onUseObject };
+    live.current = { counts, onWalk, onSit, onDoor, onSpot, onInteract, onUseObject, isTravelling, onLift };
   });
   const season = useLobbySeason()?.id ?? null;
 
@@ -369,12 +385,36 @@ export function LobbyCanvas({
     glide.current = { x: 0, y: 0 };
     let lastFrame = 0;
     let spot = "";
+    /** Your feet and the pets as the last frame drew them, for the interaction prompt's anchors and pats. */
+    let shownSelf: Point | null = null;
+    let lastPets: ReturnType<PetLayer["frame"]> | undefined;
+    interact?.setView(() =>
+      view.width === 0
+        ? null
+        : {
+            project: (p) => roomToScreen(camera.current, p.x, p.y),
+            scale: camera.current.scale,
+            self: shownSelf,
+            stage: view,
+          },
+    );
+    interact?.setPatter((petId) => {
+      const d = lastPets?.items.find((item) => item.pet.id === petId);
+      const me = stateRef.current.self;
+      if (!d || !me) return;
+      controls.pendingInteract = null;
+      controls.pendingSeat = null;
+      controls.pendingUse = null;
+      pets.tap({ x: d.x, y: d.y }, me.pos, controls, Date.now());
+    });
     /**
      * When walking into a door counts (door-gate.ts): shut on every arrival (a new room state or a
      * new you in it) until you step out of every door area, and for a moment whatever you do.
      */
     const gate = createDoorGate(Date.now());
     let arrival: { state: LobbyState; self: object } | null = null;
+    /** The leg of a journey from the map last walked towards, and when (re-asked if the walk ended short). */
+    const legWalk = { key: "", at: 0 };
     let raf = 0;
 
     const frame = (ts: number) => {
@@ -414,6 +454,7 @@ export function LobbyCanvas({
           if (arrival?.state !== state || arrival.self !== self) {
             arrival = { state, self };
             resetDoorGate(gate, now);
+            legWalk.key = "";
             // A walk tapped, a seat or object picked in the last room means nothing here: left over,
             // it walked people straight into this room's doors.
             walkTo(controls, null);
@@ -421,6 +462,29 @@ export function LobbyCanvas({
             controls.pendingInteract = null;
             controls.pendingUse = null;
             pan.clear();
+          }
+          // A journey started from the map: walk to the next door or the lift, and ask for it there. The
+          // session's room-change cooldown decides when a request goes out, so asking every frame is safe.
+          const trip = journeyNow();
+          if (trip) {
+            const action = journeyAction(trip, {
+              room: room.id,
+              pos: self.pos,
+              now,
+              travelling: live.current.isTravelling?.() ?? false,
+            });
+            if (action.kind === "walk") {
+              if (legWalk.key !== action.key || (!controls.target && now - legWalk.at > 1_500)) {
+                legWalk.key = action.key;
+                legWalk.at = now;
+                controls.pendingSeat = null;
+                controls.pendingInteract = null;
+                controls.pendingUse = null;
+                walkTo(controls, action.to);
+              }
+            } else if (action.kind === "door") live.current.onDoor(action.door);
+            else if (action.kind === "lift") live.current.onLift?.(action.object, action.floor);
+            else if (action.kind === "done" || action.kind === "cancel") cancelJourney();
           }
           const reach = controls.pendingInteract;
           if (reach) {
@@ -445,13 +509,15 @@ export function LobbyCanvas({
           // Seated and not steering: stay put. Any key, stick or tap walks off the seat.
           live.current.onWalk(seated && !intent ? null : intent, dt);
           if ("dx" in (intent ?? {})) {
-            // Steering by hand ends a tapped walk: letting go must not resume the old route.
+            // Steering by hand ends a tapped walk (and a journey from the map): letting go must not resume it.
             walkTo(controls, null);
+            cancelJourney();
             controls.pendingSeat = null;
             controls.pendingInteract = null;
             controls.pendingUse = null;
             // Walking by hand brings the camera back to you after a look around.
             pan.clear();
+            interact?.pin(null);
           }
           pets.steer(self.pos, controls, intent !== null && "dx" in intent, now);
           if (controls.target) {
@@ -597,12 +663,63 @@ export function LobbyCanvas({
           pets: petFrame?.items,
           now,
         });
+        stepEggs({
+          room,
+          self: standing && self ? self.pos : null,
+          moving: self?.moving ?? false,
+          pets: petFrame?.items,
+          now,
+          reducedMotion: motion.matches,
+        });
         if (self && pickUpPlane(room, self.pos, now)) say("✈️ Picked up a paper plane", self.pos, 1_600, now);
       } catch (error) {
         // Pets, critters or the playful world broke this frame: the room is still drawn.
         reportOnce("lobby world step", error);
       }
+      shownSelf = standing ? local : null;
+      lastPets = petFrame;
+      let ringed: InteractTarget | null = null;
+      if (interact) {
+        try {
+          let targets: InteractTarget[] = [];
+          if (self && you && local && standing && state.room.id === room.id) {
+            targets = collectTargets({
+              room,
+              pos: self.pos,
+              seated: false,
+              taken,
+              people: people.map(({ entry, pos, isYou }) => ({
+                sub: entry.person.sub,
+                name: entry.person.name,
+                pos,
+                isYou,
+                showcase: entry.person.showcase?.length,
+              })),
+              pets: petFrame?.items.map((d) => ({ id: d.pet.id, name: d.pet.name, x: d.x, y: d.y })) ?? [],
+              doorRange: DOOR_RANGE,
+              verbOf: objectVerb,
+            });
+          }
+          // A pin (Tab, a tap) holds against hysteresis until its target goes, you walk off, or a tapped walk ends.
+          const pin = interact.pinned();
+          const walking = controls.target !== null || controls.pendingUse !== null || controls.pendingSeat !== null;
+          if (
+            pin &&
+            (!targets.some((target) => target.id === pin.id) ||
+              (pin.at && self && Math.hypot(self.pos.x - pin.at.x, self.pos.y - pin.at.y) > PIN_RELEASE) ||
+              (!pin.at && !walking))
+          )
+            interact.pin(null);
+          const held = interact.pinned();
+          const id = held ? held.id : self ? selectTarget(interact.latest().selectedId, targets, self.pos) : null;
+          interact.publish(targets, id);
+          ringed = targets.find((target) => target.id === id) ?? null;
+        } catch (error) {
+          reportOnce("interact targets", error);
+        }
+      }
       drawScene(ctx, {
+        interact: { target: ringed },
         room,
         art,
         camera: camera.current,
@@ -656,17 +773,23 @@ export function LobbyCanvas({
       themeWatcher.disconnect();
       resize.disconnect();
       stopFont();
+      interact?.setView(null);
+      interact?.setPatter(null);
       setActivePetLayer(null, pets);
       art.dispose();
     };
-  }, [room, stateRef, controlsRef, zoom, pan, season]);
+  }, [room, stateRef, controlsRef, zoom, pan, season, interact]);
 
   /** A tap (not a drag, not part of a pinch) at a point in the canvas, CSS pixels. */
   const tap = (px: number, py: number) => {
     const controls = controlsRef.current;
     const cam = camera.current;
     const point = screenToRoom(cam, px, py);
+    // Walking somewhere by hand ends a journey from the map.
+    cancelJourney();
     const state = stateRef.current;
+    // Easter egg props (a crack, a note, a sleeping cat) take the tap only when you are close enough for it to count.
+    if (eggTap(room, point, state.self?.pos ?? null, Date.now())) return;
     const hit = tapTarget(room, drawn.current, point, state.you, cam.scale, takenSeats(state));
     // A person (body or name tag) beats every move-to: the tap only opens their card, and you stay
     // where you are. Walking up happens only if you then pick a wave, high five or pat.
@@ -683,6 +806,25 @@ export function LobbyCanvas({
       controls.pendingSeat = null;
       controls.pendingUse = null;
       return;
+    }
+    // A door, machine or seat in reach gets a fingertip-sized target: select it and walk up (E-like).
+    const near = interact ? targetAtTap(interact.latest().targets, point, cam.scale) : null;
+    if (near) {
+      interact!.pin(near.id);
+      controls.pendingInteract = null;
+      if (near.kind === "seat") return walkToSeat(controls, near.seat);
+      controls.pendingSeat = null;
+      if (near.kind === "object") {
+        controls.pendingUse = near.object.id;
+        return walkTo(controls, near.object.stand);
+      }
+      controls.pendingUse = null;
+      return walkTo(
+        controls,
+        near.kind === "door"
+          ? freeSpot(room, { x: near.door.x + near.door.w / 2, y: near.door.y + near.door.h / 2 })
+          : near.pos,
+      );
     }
     // Walking somewhere else drops a walk up to someone.
     controls.pendingInteract = null;
