@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { lazy, Suspense, useMemo, useState, type ReactNode } from "react";
 import { Outlet, useRoutes, type RouteObject } from "react-router";
 import { BadgeToaster } from "./components/achievements/badge-toaster";
+import { XpToaster } from "./components/xp-toaster";
 import { TooltipProvider } from "./components/ui/tooltip";
 import { LobbyPage } from "./features/lobby";
 import { HostChatProvider, type HostChat } from "./host-chat";
@@ -83,6 +84,7 @@ function PlazaFrame({ wide = false }: { wide?: boolean }) {
       {features.isOn("display") && <StandbyLauncher showButton={false} />}
       <Outlet />
       <BadgeToaster />
+      <XpToaster />
       {features.isOn("lobby") && (
         <Suspense fallback={null}>
           <UnlockToaster />

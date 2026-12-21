@@ -23,17 +23,21 @@ import { Skeleton } from "../components/ui/skeleton";
 const SEASON_FORMAT = new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
 const DAY_FORMAT = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "Asia/Jakarta" });
 
-const seasonName = (season: string) => SEASON_FORMAT.format(new Date(`${season}-01T00:00:00Z`));
+/** `2026-Q4` reads "Q4 2026"; a legacy `2026-12` reads "December 2026". */
+const seasonName = (season: string) => {
+  const quarter = /^(\d{4})-Q([1-4])$/.exec(season);
+  return quarter ? `Q${quarter[2]} ${quarter[1]}` : SEASON_FORMAT.format(new Date(`${season}-01T00:00:00Z`));
+};
 
-/** The Plaza level: work, achievement and game XP together. Never resets. */
-export function LevelCard({ level }: { level: LevelXp }) {
+/** The Plaza level of one year: work, achievement and game XP together. XP restarts on 1 January; cosmetics keep the peak level. */
+export function LevelCard({ level, peakLevel }: { level: LevelXp; peakLevel?: number }) {
   return (
     <Card aria-labelledby="level-heading">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-col gap-1">
-          <Hint label="Level XP is work XP plus what achievements and won daily games paid. It never resets.">
+          <Hint label="Level XP is work XP plus what achievements and won daily games paid this year. It starts again on 1 January.">
             <h2 id="level-heading" className="text-13 font-medium text-secondary">
-              Plaza level
+              {level.year} level
             </h2>
           </Hint>
           <p className="text-24 font-semibold tracking-tight tabular-nums">
@@ -51,7 +55,7 @@ export function LevelCard({ level }: { level: LevelXp }) {
         max={100}
       />
       <p className="mt-2 text-13 text-secondary">{toNextLevel(level)}</p>
-      <dl className="mt-3 grid grid-cols-3 gap-2" aria-label="Where your level XP came from">
+      <dl className="mt-3 grid grid-cols-3 gap-2" aria-label={`Where your ${level.year} level XP came from`}>
         {levelParts(level).map((part) => (
           <div key={part.key} className="flex flex-col-reverse rounded-lg bg-layer-2/50 px-3 py-2">
             <dt className="text-12 text-secondary">{part.label}</dt>
@@ -59,6 +63,10 @@ export function LevelCard({ level }: { level: LevelXp }) {
           </div>
         ))}
       </dl>
+      <p className="mt-3 text-12 text-secondary">
+        Level XP starts again on 1 January. Your look and unlocks stay: they follow your highest level
+        {peakLevel === undefined ? "" : `, level ${peakLevel}`}.
+      </p>
     </Card>
   );
 }
@@ -69,7 +77,7 @@ function SeasonCard({ xp }: { xp: XpMe }) {
     <Card aria-labelledby="season-heading">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-col gap-1">
-          <Hint label="A season is one calendar month of work XP only. The next one starts you one class below where you finished.">
+          <Hint label="A season is one calendar quarter of work XP only. The next one starts you one class below where you finished.">
             <h2 id="season-heading" className="text-13 font-medium text-secondary">
               Season {seasonName(xp.season)}
             </h2>
@@ -126,17 +134,22 @@ function ClassLadder({ current }: { current: XpMe["flange_class"] }) {
   );
 }
 
-function GrantRow({ event }: { event: XpEvent }) {
+export function GrantRow({ event }: { event: XpEvent }) {
   const counted = event.kind !== "capped";
+  const { reason } = event;
   return (
     <li className="flex items-start justify-between gap-4 py-3">
       <div className="flex min-w-0 flex-col gap-0.5">
         <p className="truncate text-13 font-medium">
-          <span className="text-secondary">{event.reason.issue_ref}</span> {event.reason.issue_name}
+          <span className="text-secondary">{reason.issue_ref}</span> {reason.issue_name}
+        </p>
+        <p className="text-13 text-secondary">
+          Size {SIZE[reason.weight]} · {factorsText(reason)}
         </p>
         <p className="text-13 text-secondary">{describeGrant(event)}</p>
         <p className="text-12 text-secondary">
-          {DAY_FORMAT.format(new Date(event.occurred_at))} · {factorsText(event.reason)}
+          {DAY_FORMAT.format(new Date(event.occurred_at))} ·{" "}
+          {event.counts_this_season ? "Counts toward this season" : "Not in this season's XP"}
         </p>
       </div>
       <span
@@ -145,7 +158,7 @@ function GrantRow({ event }: { event: XpEvent }) {
           !counted ? "text-secondary line-through" : event.xp > 0 ? "text-accent-primary" : "text-secondary",
         )}
       >
-        {counted ? `+${event.xp}` : event.xp}
+        {counted ? `${event.xp > 0 ? "+" : ""}${event.xp} XP` : `${event.xp} XP`}
       </span>
     </li>
   );
@@ -251,7 +264,7 @@ export function XpPage() {
       )}
       {xp.data && (
         <>
-          <LevelCard level={xp.data.level} />
+          <LevelCard level={xp.data.level} peakLevel={xp.data.peak_level} />
           <SeasonCard xp={xp.data} />
           <ClassLadder current={xp.data.flange_class} />
           <RecentGrants events={xp.data.recent} />

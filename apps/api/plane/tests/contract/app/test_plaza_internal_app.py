@@ -599,6 +599,59 @@ class TestIssue:
 
 
 @pytest.mark.django_db
+class TestCompletedIssues:
+    def _selesai(self, org, n, saat):
+        hasil = []
+        for k in range(n):
+            i = _issue(org, name=f"Done {k}")
+            i.state = org.done
+            i.save()
+            Issue.objects.filter(pk=i.pk).update(completed_at=saat)
+            hasil.append(i)
+        return hasil
+
+    def test_hanya_selesai_berurutan_dan_berhalaman(self, plaza, org):
+        saat = datetime(2025, 3, 1, 2, 0, tzinfo=dt_timezone.utc)
+        selesai = self._selesai(org, 5, saat)  # satu completed_at: urutan kedua dari id
+        _issue(org, name="Open")
+        draf = self._selesai(org, 1, saat)[0]
+        Issue.objects.filter(pk=draf.pk).update(is_draft=True)
+        diarsip = self._selesai(org, 1, saat)[0]
+        Issue.objects.filter(pk=diarsip.pk).update(archived_at=date(2025, 4, 1))
+        harap = sorted(str(i.id) for i in [*selesai, diarsip])
+
+        terkumpul, path = [], f"{BASE}/issues/completed/?limit=2"
+        for _ in range(10):
+            r = _kirim("GET", path)
+            assert r.status_code == 200
+            body = r.json()
+            assert len(body["results"]) <= 2
+            terkumpul += [b["id"] for b in body["results"]]
+            if body["next"] is None:
+                break
+            path = (
+                f"{BASE}/issues/completed/?limit=2&after_at={quote(body['next']['after_at'])}"
+                f"&after_id={body['next']['after_id']}"
+            )
+        assert terkumpul == harap
+        assert all(b["state_group"] == "completed" for b in r.json()["results"])
+
+    def test_bentuk_sama_dengan_satu_tugas(self, plaza, org):
+        i = self._selesai(org, 1, datetime(2025, 1, 2, tzinfo=dt_timezone.utc))[0]
+        _assign(i, org.staf)
+        baris = _kirim("GET", f"{BASE}/issues/completed/").json()["results"][0]
+        assert baris == _kirim("GET", f"{BASE}/issues/{i.id}/").json()
+
+    @pytest.mark.parametrize("query", ["limit=abc", "after_at=2025-01-01T00:00:00Z", "after_at=bad&after_id=bad"])
+    def test_query_rusak_400(self, plaza, query):
+        assert _kirim("GET", f"{BASE}/issues/completed/?{query}").status_code == 400
+
+    def test_mati_404(self, plaza):
+        _setel(PLAZA_ENABLED="0")
+        assert _kirim("GET", f"{BASE}/issues/completed/").status_code == 404
+
+
+@pytest.mark.django_db
 class TestWorkspaceLogo:
     @pytest.mark.parametrize(
         "logo,harapan",

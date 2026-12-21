@@ -20,7 +20,7 @@ from uuid import UUID
 # Django imports
 from django.conf import settings
 from django.db import connection, transaction
-from django.db.models import Exists, OuterRef, Sum
+from django.db.models import Exists, OuterRef, Q, Sum
 from django.utils.dateparse import parse_datetime
 
 # Third party imports
@@ -307,56 +307,100 @@ def _persetujuan(issue_id):
     )
 
 
+def _rincian(issue):
+    """Bentuk satu tugas untuk Plaza (Contract 2 `GET issues/<id>/`)."""
+    titik = issue.estimate_point
+    estimate = (
+        {
+            "value": titik.value,
+            "kind": titik.estimate.type,
+            "key": titik.key,
+            "points": _angka(titik.value) if titik.estimate.type in SISTEM_ANGKA else None,
+        }
+        if titik is not None and titik.deleted_at is None and titik.estimate.deleted_at is None
+        else None
+    )
+    assignee_ids = list(
+        IssueAssignee.objects.filter(issue_id=issue.id).order_by("created_at").values_list("assignee_id", flat=True)
+    )
+    status_persetujuan, disetujui_pada = _persetujuan(issue.id)
+    return {
+        "id": str(issue.id),
+        "project_id": str(issue.project_id),
+        "ref": _ref(issue),
+        "name": issue.name,
+        "description_text": (issue.description_stripped or "").strip(),
+        "priority": issue.priority,
+        "state_group": issue.state.group if issue.state_id else None,
+        "estimate": estimate,
+        "start_date": _iso(issue.start_date),
+        "target_date": _iso(issue.target_date),
+        "completed_at": _iso(issue.completed_at),
+        "completed_by": str(issue.completed_by_id) if issue.completed_by_id else None,
+        "created_at": _iso(issue.created_at),
+        "created_by": str(issue.created_by_id) if issue.created_by_id else None,
+        "assignee_ids": [str(a) for a in assignee_ids],
+        "sub_issue_count": Issue.issue_objects.filter(parent_id=issue.id).count(),
+        "logged_minutes": IssueWorkLog.objects.filter(issue_id=issue.id).aggregate(t=Sum("duration"))["t"] or 0,
+        "approval_status": status_persetujuan,
+        "approved_at": disetujui_pada,
+        "archived": issue.archived_at is not None or issue.project.archived_at is not None,
+    }
+
+
+def _tugas_terbaca():
+    """Tugas yang boleh dibaca Plaza: termasuk arsip, tanpa draf dan triage."""
+    return (
+        Issue.objects.filter(is_draft=False)
+        .exclude(state__group="triage")
+        .select_related("project", "state", "estimate_point__estimate")
+    )
+
+
 class PlazaIssueEndpoint(PlazaView):
     """Satu tugas, termasuk yang sudah diarsipkan (Plane mengarsipkan otomatis tugas
     selesai, sedangkan XP bisa membaca ulang belakangan). Draf dan triage 404."""
 
     def get(self, request, issue_id):
-        issue = (
-            Issue.objects.filter(pk=issue_id, is_draft=False)
-            .exclude(state__group="triage")
-            .select_related("project", "state", "estimate_point__estimate")
-            .first()
-        )
+        issue = _tugas_terbaca().filter(pk=issue_id).first()
         if issue is None:
             raise NotFound()
-        titik = issue.estimate_point
-        estimate = (
-            {
-                "value": titik.value,
-                "kind": titik.estimate.type,
-                "key": titik.key,
-                "points": _angka(titik.value) if titik.estimate.type in SISTEM_ANGKA else None,
-            }
-            if titik is not None and titik.deleted_at is None and titik.estimate.deleted_at is None
-            else None
-        )
-        assignee_ids = list(
-            IssueAssignee.objects.filter(issue_id=issue.id).order_by("created_at").values_list("assignee_id", flat=True)
-        )
-        status_persetujuan, disetujui_pada = _persetujuan(issue.id)
+        return Response(_rincian(issue))
+
+
+BATAS_HALAMAN_SELESAI = 200
+MAKS_HALAMAN_SELESAI = 500
+
+
+class PlazaCompletedIssuesEndpoint(PlazaView):
+    """Semua tugas selesai sepanjang masa, berhalaman, untuk backfill XP Plaza.
+
+    Urut (completed_at, id). Halaman berikutnya: kirim `after_at` dan `after_id`
+    dari `next`. `limit` 1 sampai 500 (bawaan 200). Bentuk tiap baris sama dengan
+    `GET issues/<id>/`.
+    """
+
+    def get(self, request):
+        try:
+            batas = int(request.query_params.get("limit", BATAS_HALAMAN_SELESAI))
+        except ValueError:
+            return Response({"error": "limit must be an integer"}, status=status.HTTP_400_BAD_REQUEST)
+        batas = max(1, min(batas, MAKS_HALAMAN_SELESAI))
+        qs = _tugas_terbaca().filter(state__group="completed", completed_at__isnull=False)
+        after_at, after_id = request.query_params.get("after_at"), request.query_params.get("after_id")
+        if after_at is not None or after_id is not None:
+            waktu, kunci = _waktu(after_at), _uuid(after_id)
+            if waktu is None or kunci is None:
+                return Response({"error": "after_at and after_id go together"}, status=status.HTTP_400_BAD_REQUEST)
+            qs = qs.filter(Q(completed_at__gt=waktu) | Q(completed_at=waktu, id__gt=kunci))
+        baris = list(qs.order_by("completed_at", "id")[: batas + 1])
+        lagi = len(baris) > batas
+        baris = baris[:batas]
+        akhir = baris[-1] if lagi and baris else None
         return Response(
             {
-                "id": str(issue.id),
-                "project_id": str(issue.project_id),
-                "ref": _ref(issue),
-                "name": issue.name,
-                "description_text": (issue.description_stripped or "").strip(),
-                "priority": issue.priority,
-                "state_group": issue.state.group if issue.state_id else None,
-                "estimate": estimate,
-                "start_date": _iso(issue.start_date),
-                "target_date": _iso(issue.target_date),
-                "completed_at": _iso(issue.completed_at),
-                "completed_by": str(issue.completed_by_id) if issue.completed_by_id else None,
-                "created_at": _iso(issue.created_at),
-                "created_by": str(issue.created_by_id) if issue.created_by_id else None,
-                "assignee_ids": [str(a) for a in assignee_ids],
-                "sub_issue_count": Issue.issue_objects.filter(parent_id=issue.id).count(),
-                "logged_minutes": IssueWorkLog.objects.filter(issue_id=issue.id).aggregate(t=Sum("duration"))["t"] or 0,
-                "approval_status": status_persetujuan,
-                "approved_at": disetujui_pada,
-                "archived": issue.archived_at is not None or issue.project.archived_at is not None,
+                "results": [_rincian(i) for i in baris],
+                "next": {"after_at": _iso(akhir.completed_at), "after_id": str(akhir.id)} if akhir else None,
             }
         )
 

@@ -139,15 +139,15 @@ const clockFormat = new Intl.DateTimeFormat("en-GB", {
 });
 const clockOf = (date: Date) => clockFormat.format(date);
 
-/** Wall screen 2: this week's leaderboard, top ten and you. */
+/** Wall screen 2: this season's leaderboard, top ten and you. */
 export function LeaderboardPanel() {
   const slot = useBoard("leaderboard");
   const { href } = usePlazaLocation();
   const { top, me } = leaderRows(slot.data, 10);
   return (
-    <PanelBody heading="This week" actions={<RefreshButton board="leaderboard" slot={slot} />}>
+    <PanelBody heading="This season" actions={<RefreshButton board="leaderboard" slot={slot} />}>
       <SlotState slot={slot} off="The leaderboard is switched off." />
-      {slot.data && top.length === 0 && <p className="text-13 text-secondary">Nobody has XP this week yet.</p>}
+      {slot.data && top.length === 0 && <p className="text-13 text-secondary">Nobody has XP this season yet.</p>}
       {top.length > 0 && (
         <ol className="flex flex-col gap-1">
           {[...top, ...(me ? [me] : [])].map((row) => (

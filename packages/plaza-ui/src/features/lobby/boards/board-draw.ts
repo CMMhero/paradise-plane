@@ -237,19 +237,19 @@ const clockFormat = new Intl.DateTimeFormat("en-GB", {
 });
 const clockOf = (date: Date) => clockFormat.format(date);
 
-/** Wall screen 2: this week's top three and where you stand. */
+/** Wall screen 2: this season's top three and where you stand. */
 export function drawLeaderboard(ctx: Ctx, o: RoomObject, now: number) {
   const r = screenArea(o);
   clip(ctx, r);
   glass(ctx, r);
   const head = r.h * 0.17;
-  text(ctx, "🏆 This week", r.x + 6, r.y + 4, head, ACCENT, 700, r.w - 12);
+  text(ctx, "🏆 This season", r.x + 6, r.y + 4, head, ACCENT, 700, r.w - 12);
   const body = { x: r.x, y: r.y + head + 6, w: r.w, h: r.h - head - 8 };
   const slot = boardFeed.read("leaderboard");
   if (stateOf(ctx, body, slot, now, GLASS_DIM, "Leaderboard is off")) return;
   const { top, me } = leaderRows(slot.data, 3);
   if (top.length === 0) {
-    notice(ctx, body, "Nobody has XP this week yet", GLASS_DIM);
+    notice(ctx, body, "Nobody has XP this season yet", GLASS_DIM);
     return;
   }
   const rows = [...top, ...(me ? [me] : [])];

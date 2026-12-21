@@ -1,10 +1,10 @@
-import { levelXpFrom, type BoardPerson } from "@plaza/contracts";
+import { levelXpFrom, type BoardPerson, type XpEvent } from "@plaza/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vite-plus/test";
 import { GameXpNote } from "../components/games/result-dialog";
-import { levelParts, toNextLevel } from "../lib/xp";
+import { freshXp, levelParts, newestWritten, toNextLevel } from "../lib/xp";
 import { PeopleList } from "./leaderboard/components/people-list";
-import { LevelCard } from "./xp-page";
+import { GrantRow, LevelCard } from "./xp-page";
 
 const text = (html: string) =>
   html
@@ -13,7 +13,7 @@ const text = (html: string) =>
     .replace(/\s+/g, " ");
 
 describe("level XP on screen", () => {
-  const level = levelXpFrom({ work: 0, achievements: 35, games: 20 });
+  const level = levelXpFrom({ work: 0, achievements: 35, games: 20, year: 2026 });
 
   test("the level card shows the total, the level, what is left and where it came from", () => {
     const shown = text(renderToStaticMarkup(<LevelCard level={level} />));
@@ -21,6 +21,13 @@ describe("level XP on screen", () => {
     expect(shown).toContain("Level 1");
     expect(shown).toContain("35 XP to level 2");
     expect(shown).toMatch(/Work 0 .*Achievements 35 .*Games 20/);
+  });
+
+  test("the level card names the year, says it resets on 1 January and shows the peak level", () => {
+    const shown = text(renderToStaticMarkup(<LevelCard level={level} peakLevel={7} />));
+    expect(shown).toContain("2026 level");
+    expect(shown).toContain("starts again on 1 January");
+    expect(shown).toContain("highest level, level 7");
   });
 
   test("breakdown and next-level text", () => {
@@ -57,5 +64,69 @@ describe("level XP on screen", () => {
     expect(text(renderToStaticMarkup(<PeopleList entries={[]} me={me} caption="c" empty="e" />))).not.toContain(
       "level XP",
     );
+  });
+});
+
+const event = (patch: Partial<XpEvent> & { backfill?: boolean } = {}): XpEvent => {
+  const { backfill, ...rest } = patch;
+  return {
+    kind: "issue",
+    xp: 150,
+    occurred_at: "2026-12-10T03:00:00Z",
+    created_at: "2026-12-10T03:00:05Z",
+    counts_this_season: true,
+    reason: {
+      issue_ref: "PLZ-7",
+      issue_name: "Replace the gasket",
+      weight: 5,
+      basis: "estimate_ai_agreed",
+      estimate: null,
+      ai: null,
+      priority: "high",
+      timeliness: "on_time",
+      guard: null,
+      review: null,
+      ...(backfill && { backfill }),
+    },
+    ...rest,
+  };
+};
+
+describe("recent XP rows", () => {
+  test("show the ref, name, size, factors, amount and whether it counted this season", () => {
+    const shown = text(renderToStaticMarkup(<GrantRow event={event()} />));
+    for (const part of [
+      "PLZ-7",
+      "Replace the gasket",
+      "Size L",
+      "high priority, on time",
+      "+150 XP",
+      "Counts toward this season",
+    ])
+      expect(shown).toContain(part);
+    expect(text(renderToStaticMarkup(<GrantRow event={event({ counts_this_season: false })} />))).toContain(
+      "Not in this season's XP",
+    );
+  });
+});
+
+describe("+N XP toast", () => {
+  const since = "2026-12-10T03:00:00Z";
+
+  test("adds up the rows written after the mark", () => {
+    const found = freshXp([event({ xp: 40 }), event({ xp: 60, created_at: "2026-12-10T03:00:09Z" })], since);
+    expect(found?.xp).toBe(100);
+  });
+
+  test("skips rows already announced, backfilled, capped or empty", () => {
+    expect(freshXp([event({ created_at: since })], since)).toBeNull();
+    expect(freshXp([event({ backfill: true })], since)).toBeNull();
+    expect(freshXp([event({ kind: "capped" })], since)).toBeNull();
+    expect(freshXp([event({ xp: -20, kind: "weight_review" })], since)).toBeNull();
+  });
+
+  test("the mark moves to the newest written row", () => {
+    expect(newestWritten([event(), event({ created_at: "2026-12-11T00:00:00Z" })], since)).toBe("2026-12-11T00:00:00Z");
+    expect(newestWritten([], since)).toBe(since);
   });
 });

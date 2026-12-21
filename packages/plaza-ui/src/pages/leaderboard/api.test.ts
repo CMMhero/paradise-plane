@@ -1,17 +1,12 @@
 import { describe, expect, test } from "vite-plus/test";
-import { movementText, shiftSeason, shiftWeek, weekIdsBetween, weekLabel } from "./api";
+import { movementText, seasonAt, seasonIdsBetween, seasonLabel, shiftSeason, shiftWeek, weekLabel } from "./api";
 
-describe("week ids", () => {
+describe("old week ids", () => {
   test("shift across the ISO new year", () => {
     expect(shiftWeek("2026-W50", 1)).toBe("2026-W51");
     expect(shiftWeek("2026-W52", 1)).toBe("2026-W53");
     expect(shiftWeek("2026-W53", 1)).toBe("2027-W01");
     expect(shiftWeek("2026-W01", -1)).toBe("2025-W52");
-  });
-
-  test("list weeks newest first, down to the earliest", () => {
-    expect(weekIdsBetween("2026-W49", "2026-W51")).toEqual(["2026-W51", "2026-W50", "2026-W49"]);
-    expect(weekIdsBetween("2026-W01", "2026-W51", 3)).toEqual(["2026-W51", "2026-W50", "2026-W49"]);
   });
 
   test("label a week by its Monday to Sunday", () => {
@@ -24,13 +19,29 @@ describe("movement text", () => {
     expect(movementText({ direction: "up", by: 2 })).toEqual({ glyph: "▲ 2", spoken: "Up 2 places" });
     expect(movementText({ direction: "down", by: 1 })).toEqual({ glyph: "▼ 1", spoken: "Down 1 place" });
     expect(movementText({ direction: "new", by: 0 }).glyph).toBe("New");
-    expect(movementText({ direction: "same", by: 0 }).spoken).toBe("Same place as last week");
+    expect(movementText({ direction: "same", by: 0 }).spoken).toBe("Same place as last season");
   });
 });
 
 describe("seasons", () => {
-  test("shift by months", () => {
-    expect(shiftSeason("2026-12", 1)).toBe("2027-01");
-    expect(shiftSeason("2026-01", -1)).toBe("2025-12");
+  test("shift by quarters across the year end", () => {
+    expect(shiftSeason("2026-Q4", 1)).toBe("2027-Q1");
+    expect(shiftSeason("2026-Q1", -1)).toBe("2025-Q4");
+    expect(shiftSeason("2026-Q2", 5)).toBe("2027-Q3");
+  });
+
+  test("list seasons newest first, down to the earliest", () => {
+    expect(seasonIdsBetween("2026-Q3", "2027-Q1")).toEqual(["2027-Q1", "2026-Q4", "2026-Q3"]);
+    expect(seasonIdsBetween("2020-Q1", "2027-Q1", 2)).toEqual(["2027-Q1", "2026-Q4"]);
+  });
+
+  test("label a season by its number and months", () => {
+    expect(seasonLabel("2026-Q4")).toBe("Season 4 · Oct–Dec 2026");
+    expect(seasonLabel("2027-Q1")).toBe("Season 1 · Jan–Mar 2027");
+  });
+
+  test("the season turns at midnight in Jakarta", () => {
+    expect(seasonAt(new Date("2026-09-30T16:59:59Z"))).toBe("2026-Q3");
+    expect(seasonAt(new Date("2026-09-30T17:00:00Z"))).toBe("2026-Q4");
   });
 });

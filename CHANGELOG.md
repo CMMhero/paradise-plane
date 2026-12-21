@@ -8,6 +8,23 @@ Date format: YYYY-MM-DD. Commit references point to this repository.
 
 ## 2026-12-21
 
+### Version 2.36.0
+
+- **2.35.0 to 2.36.0, minor.** XP and seasons change shape: the Plaza level
+  resets every year, seasons are quarters with permanent trophies, the weekly
+  boards are gone, and every past work item earns XP. Space adds one internal
+  endpoint and no migration. Plaza adds migration 0028 (additive). Operator steps:
+  - Plaza first, on the commit in `packages/plaza-ui/PLAZA_REF` (checklist in
+    `docs/RELEASE-2.36.md` of the Plaza repo). Already deployed with this release.
+  - After this deploy, run the XP history backfill (`docs/xp-backfill.md` in the
+    Plaza repo): export, size the items, apply, then `xp-backfill trophies`.
+- **Space.** `GET /api/internal/plaza/issues/completed/` lists every completed
+  work item, paged by `(completed_at, id)`, with the same shape as
+  `GET issues/<id>/` (Contract 2 in `paradise/PLAZA.md`).
+- **Plaza.** Yearly level with permanent unlocks, quarterly people, division and
+  department boards, season trophies, a clearer XP page with a +XP toast, and the
+  Paradise Perkasa mark in the lobby.
+
 ### Version 2.35.0
 
 - **2.34.0 to 2.35.0, minor.** A large lobby release: four floors with fifteen

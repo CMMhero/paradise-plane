@@ -50,6 +50,8 @@ export const XpReason = z.object({
   review: z.enum(["lead_confirmed", "lead_lowered", "ai_reassessed"]).nullable(),
   /** Set on `event_bonus` rows: the sprint that paid the extra and its multiplier in percent. */
   event: z.object({ id: z.string(), title: z.string(), multiplier_pct: z.int() }).nullish(),
+  /** Set on rows a history backfill wrote. The "+N XP" toast skips them. */
+  backfill: z.boolean().nullish(),
 });
 export type XpReason = z.infer<typeof XpReason>;
 
@@ -57,7 +59,12 @@ export const XpEvent = z.object({
   kind: XpEventKind,
   /** Negative only on a `weight_review` row where a lead lowered the weight. */
   xp: z.int(),
+  /** When the work earned (completion or approval). */
   occurred_at: z.iso.datetime({ offset: true }),
+  /** When Plaza wrote the row; the "+N XP" toast keys on it. */
+  created_at: z.iso.datetime({ offset: true }),
+  /** True when the row counts in the season the viewer is in now (a `capped` row never does). */
+  counts_this_season: z.boolean(),
   reason: XpReason,
 });
 export type XpEvent = z.infer<typeof XpEvent>;
@@ -68,12 +75,13 @@ export const FLANGE_CLASSES = [150, 300, 600, 900, 1500, 2500] as const satisfie
 export const CLASS_FLOORS = [0, 500, 1500, 3000, 5000, 8000] as const;
 
 /**
- * The Plaza level: level XP on a gentle quadratic. Level XP is work XP (every counted ledger row,
- * all seasons, never reset) plus what achievement tiers paid (`ACHIEVEMENT_TIER_XP`) plus what
- * won daily games paid (`GAME_XP_STEPS`). Reaching level `n` takes `30 × (n² − 1)` level XP in
- * total, so level 2 is 90 XP, level 5 720, level 10 2,970, level 20 11,970 and level 30 26,970
- * (roughly nine months of steady work under the 400-a-day cap). Unlike the flange class it never
- * drops at a season change; only a lead lowering a weight can take XP, and so a level, back.
+ * The Plaza level: level XP on a gentle quadratic. Level XP is work XP (counted ledger rows by
+ * `day`) plus what achievement tiers paid (`ACHIEVEMENT_TIER_XP`, by award date) plus what won daily
+ * games paid (`GAME_XP_STEPS`), all earned in one calendar year (Asia/Jakarta). It starts again on
+ * 1 January; cosmetics unlocked by level keep the highest level reached in any year. Reaching
+ * level `n` takes `30 × (n² − 1)` level XP in total, so level 2 is 90 XP, level 5 720, level 10
+ * 2,970, level 20 11,970 and level 30 26,970. Unlike the flange class it never drops at a season
+ * change; within a year only a lead lowering a weight can take XP, and so a level, back.
  *
  * Season XP, the flange class and every leaderboard stay work XP only.
  */
@@ -110,7 +118,9 @@ export function gameXpFor(paidWins: number, paidXp: number): number {
 
 /** A person's level XP, where it came from, and where it puts them. */
 export const LevelXp = z.object({
-  /** `work + achievements + games`; decides the level. */
+  /** The calendar year (Asia/Jakarta) these figures cover. */
+  year: z.int(),
+  /** `work + achievements + games` of `year`; decides the level. */
   total: z.int().nonnegative(),
   work: z.int().nonnegative(),
   achievements: z.int().nonnegative(),
@@ -125,7 +135,11 @@ export const LevelXp = z.object({
 });
 export type LevelXp = z.infer<typeof LevelXp>;
 
-export function levelXpFrom(parts: { work: number; achievements: number; games: number }): LevelXp {
+const jakartaYear = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta", year: "numeric" });
+
+/** `year` defaults to the current Asia/Jakarta year. */
+export function levelXpFrom(parts: { work: number; achievements: number; games: number; year?: number }): LevelXp {
+  const year = parts.year ?? Number(jakartaYear.format(new Date()));
   const work = Math.max(0, Math.round(parts.work));
   const achievements = Math.max(0, Math.round(parts.achievements));
   const games = Math.max(0, Math.round(parts.games));
@@ -134,7 +148,7 @@ export function levelXpFrom(parts: { work: number; achievements: number; games: 
   const levelAt = xpForLevel(level);
   const nextAt = level >= MAX_LEVEL ? null : xpForLevel(level + 1);
   const progress = nextAt === null ? 1 : Math.min(1, Math.max(0, (total - levelAt) / (nextAt - levelAt)));
-  return { total, work, achievements, games, level, level_at: levelAt, next_at: nextAt, progress };
+  return { year, total, work, achievements, games, level, level_at: levelAt, next_at: nextAt, progress };
 }
 
 /** `GET /api/xp/me`. */
@@ -152,8 +166,10 @@ export const XpMe = z.object({
   /** 0 to 1 within the current class; 1 at the top class. */
   progress: z.number().min(0).max(1),
   recent: z.array(XpEvent),
-  /** Level XP (work + achievements + games) and the level it reaches. Season fields above are work only. */
+  /** This year's level XP (work + achievements + games) and the level it reaches. Season fields above are work only. */
   level: LevelXp,
+  /** The highest level reached in any year. Cosmetic unlocks use it, so they never reset. */
+  peak_level: z.int().min(1).max(MAX_LEVEL),
 });
 export type XpMe = z.infer<typeof XpMe>;
 

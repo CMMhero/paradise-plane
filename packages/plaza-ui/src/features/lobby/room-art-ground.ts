@@ -1,3 +1,4 @@
+import { MARK_RED, paintParadiseMark } from "./paradise-mark.ts";
 import { GARAGE_BLOCKS, type LobbyRoomDef, type RoomObject } from "@plaza/contracts";
 import { bigPlant, crate, hash, plant, rgba, rug, shade, sheen, type Paint, type Palette } from "./room-art-kit";
 import {
@@ -103,13 +104,9 @@ export function paintLobby(p: Paint, room: LobbyRoomDef) {
   p.box(500, 6, 320, 88, { h: ["#c9a676", OAK, "#c79f6c"] }, 3, 2);
   if (p.rich) for (let x = 506; x < 816; x += 10) p.rect(x, 8, 2, 84, "rgba(90,60,30,0.16)");
   p.box(596, 26, 128, 44, "rgba(255,255,255,0.12)", 6);
-  // The emblem: a flange ring (the company sells pipe and flanges); the name is drawn live.
-  p.ellipse(660, 36, 11, 11, { v: ["#f2d58a", "#c99a3c", "#9a6f22"] });
-  p.ellipse(660, 36, 5, 5, "#7a5422");
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2;
-    p.ellipse(660 + Math.cos(a) * 8, 36 + Math.sin(a) * 8, 1.3, 1.3, "#7a5422");
-  }
+  // The emblem: the Paradise Perkasa mark on a white plate; the name is drawn live.
+  p.box(647, 23, 26, 26, "#fffaf5", 5, 1);
+  paintParadiseMark(p, 660, 36, 17, MARK_RED, "#fffaf5");
   perforated(p, 456, 6, 38, 92);
   perforated(p, 826, 6, 38, 92);
 
