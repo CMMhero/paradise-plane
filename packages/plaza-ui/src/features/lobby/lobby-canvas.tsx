@@ -23,7 +23,21 @@ import {
   type MutableRefObject,
   type PointerEvent as ReactPointerEvent,
 } from "react";
-import { createFollow, easeZoom, follow, pinchZoom, wheelZoom, type ZoomStore } from "./camera";
+import {
+  cameraCentre,
+  clampLook,
+  createFollow,
+  decayGlide,
+  dragLook,
+  easeZoom,
+  follow,
+  GLIDE_HOLD_MS,
+  pastPanThreshold,
+  pinchZoom,
+  wheelZoom,
+  type PanStore,
+  type ZoomStore,
+} from "./camera";
 import type { CardAnchor } from "./dm/person-card";
 import { poseAt, renderTime } from "./interp";
 import { drawScene, type DoorSign, type DrawPerson } from "./lobby-draw";
@@ -42,16 +56,21 @@ import { shownAt, type Intent } from "./motion";
 import { approachPoint, isTap, tapTarget, type Placed } from "./person-pick";
 import { photoCache } from "./photo-cache";
 import { RoomLayer } from "./room-layer";
+import { watchCanvas } from "./canvas-reset";
+import { clearFigureCache } from "./figure-draw";
+import { guarded, reportOnce } from "./draw-guard";
 import { cloudCover, currentWeather } from "./weather";
 import { drawSeasonOverlay } from "./season-decor";
 import { SeasonGreeting } from "./season-greeting";
 import { useLobbySeason } from "./use-season";
 import { WALK_KEYS } from "./shortcuts";
 import { pickInteraction } from "./world-objects";
+import { createDoorGate, doorToEnter, resetDoorGate } from "./door-gate";
 import { PetLayer, setActivePetLayer } from "./pets-layer";
 import { stepCritters } from "./critters";
 import { pickUpPlane, stepPlay } from "./world-fx";
 import { say, setPlayFrame } from "./world-play";
+import { golfFocus, tickGolf } from "./minigolf-game";
 
 const MAX_FRAME_MS = 100;
 /** Seats this close to you get a hint ring. */
@@ -157,6 +176,13 @@ export type Spot = {
   restSpot: boolean;
 };
 
+/**
+ * A finger (or the mouse) down on the canvas. `drag`: it moved past `PAN_THRESHOLD` (or is a
+ * middle or right button) and pans the map; it never taps. `pinched`: it took part in a pinch and
+ * neither pans nor taps. `v` is its recent speed in CSS px per ms, `t` the time of its last move.
+ */
+type Finger = { start: Point; at: Point; drag: boolean; pinched: boolean; v: Point; t: number };
+
 /** A frame as the lobby's trace hook records it (`window.__lobbyTrace`, set by measurement scripts). */
 type TraceFrame = { t: number; p: [string, number, number][] };
 
@@ -180,6 +206,8 @@ type Props = {
   onUseObject: (object: RoomObject) => void;
   /** The zoom the person asked for; the canvas eases towards it and writes wheel and pinch into it. */
   zoom: ZoomStore;
+  /** Drag to look around (camera.ts): the canvas writes drags into it and follows you again once it clears. */
+  pan: PanStore;
   /** Where you are: a free seat in reach, the area and the door you stand at. Called only on change. */
   onSpot: (spot: Spot) => void;
 };
@@ -204,6 +232,7 @@ export function LobbyCanvas({
   onUseObject,
   onSpot,
   zoom,
+  pan,
 }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -213,9 +242,11 @@ export function LobbyCanvas({
   /** The room's cats and dogs (pets-layer.ts), for taps. */
   const petsRef = useRef<PetLayer | null>(null);
   /** Fingers (and the mouse) down on the canvas, by pointer id: where each started and is now. */
-  const pointers = useRef(new Map<number, { start: Point; at: Point }>());
+  const pointers = useRef(new Map<number, Finger>());
   /** A two-finger pinch in progress; its fingers never count as a tap. */
   const pinch = useRef<{ distance: number; zoom: number } | null>(null);
+  /** A flick's leftover speed after a drag, CSS px per ms; the frame loop glides the look with it. */
+  const glide = useRef<Point>({ x: 0, y: 0 });
   const live = useRef({ counts, onWalk, onSit, onDoor, onSpot, onInteract, onUseObject });
   useLayoutEffect(() => {
     live.current = { counts, onWalk, onSit, onDoor, onSpot, onInteract, onUseObject };
@@ -230,6 +261,8 @@ export function LobbyCanvas({
     if (!wrap || !canvas || !ctx) return;
 
     const art = new RoomLayer(room, { season, weather: () => ({ cloud: cloudCover(currentWeather()) }) });
+    // A GPU reset wipes every cached canvas: this one losing its context repaints them all.
+    watchCanvas(canvas);
     const pets = new PetLayer(room, season);
     petsRef.current = pets;
     setActivePetLayer(pets);
@@ -250,6 +283,9 @@ export function LobbyCanvas({
     const stopFont = watchFont(
       () => wrap,
       (family) => {
+        // Called again with the same family once the face has loaded: figure sprites keyed by the
+        // family name were painted in the fallback, so they repaint now.
+        if (family === font) clearFigureCache();
         font = family;
       },
     );
@@ -277,14 +313,32 @@ export function LobbyCanvas({
     let shownZoom = zoom.get();
     /** The camera glides after you with a little look-ahead (camera.ts); a fresh room starts centred on you. */
     const followCam = createFollow();
+    /** The look of the last panned frame: when the pan clears, the camera glides back from there. */
+    let lastLook: Point | null = null;
+    // A new room (or a remount) always starts on you.
+    pan.clear();
+    glide.current = { x: 0, y: 0 };
     let lastFrame = 0;
     let spot = "";
-    /** The door you stood in last frame: walking into one counts, standing in it after arriving does not. */
-    let inDoor: string | null = null;
+    /**
+     * When walking into a door counts (door-gate.ts): shut on every arrival (a new room state or a
+     * new you in it) until you step out of every door area, and for a moment whatever you do.
+     */
+    const gate = createDoorGate(Date.now());
+    let arrival: { state: LobbyState; self: object } | null = null;
     let raf = 0;
 
     const frame = (ts: number) => {
       raf = requestAnimationFrame(frame);
+      try {
+        step(ts);
+      } catch (error) {
+        // Never out of the loop: the next frame runs, and draws, whatever this one hit.
+        reportOnce("lobby frame", error);
+      }
+    };
+
+    const step = (ts: number) => {
       if (lastFrame && ts - lastFrame < frameMs()) return;
       const dt = Math.min(MAX_FRAME_MS, lastFrame ? ts - lastFrame : 16);
       lastFrame = ts;
@@ -304,55 +358,75 @@ export function LobbyCanvas({
       const you = state.you ? state.people.get(state.you) : undefined;
       const self = state.self;
       let local: Point | null = null;
-      if (you && self) {
-        const reach = controls.pendingInteract;
-        if (reach) {
-          // Follow them as they move (their last drawn spot); send once in reach.
-          const them = drawn.current.find((person) => person.sub === reach.sub)?.pos ?? null;
-          const stop = them ? approachPoint(self.pos, them) : null;
-          if (!them || !stop) {
+      // The room in `state` can run a frame ahead of this effect's `room` while React catches up
+      // with a room change: nothing is walked, used or entered against the wrong room's map.
+      if (you && self && state.room.id === room.id) {
+        try {
+          if (arrival?.state !== state || arrival.self !== self) {
+            arrival = { state, self };
+            resetDoorGate(gate, now);
+            // A walk tapped, a seat or object picked in the last room means nothing here: left over,
+            // it walked people straight into this room's doors.
+            controls.target = null;
+            controls.pendingSeat = null;
             controls.pendingInteract = null;
-            if (reach.walking) controls.target = null;
-            if (them) live.current.onInteract(reach.sub, reach.action);
-          } else {
-            reach.walking = true;
-            controls.target = stop;
+            controls.pendingUse = null;
+            pan.clear();
           }
+          const reach = controls.pendingInteract;
+          if (reach) {
+            // Follow them as they move (their last drawn spot); send once in reach.
+            const them = drawn.current.find((person) => person.sub === reach.sub)?.pos ?? null;
+            const stop = them ? approachPoint(self.pos, them) : null;
+            if (!them || !stop) {
+              controls.pendingInteract = null;
+              if (reach.walking) controls.target = null;
+              if (them) live.current.onInteract(reach.sub, reach.action);
+            } else {
+              reach.walking = true;
+              controls.target = stop;
+            }
+          }
+          const intent = intentOf(controls);
+          const seated = seatOf(room, you.person.seat) !== null;
+          // Seated and not steering: stay put. Any key, stick or tap walks off the seat.
+          live.current.onWalk(seated && !intent ? null : intent, dt);
+          if ("dx" in (intent ?? {})) {
+            // Steering by hand ends a tapped walk: letting go must not resume the old route.
+            controls.target = null;
+            controls.pendingSeat = null;
+            controls.pendingInteract = null;
+            controls.pendingUse = null;
+            // Walking by hand brings the camera back to you after a look around.
+            pan.clear();
+          }
+          pets.steer(self.pos, controls, intent !== null && "dx" in intent, now);
+          if (controls.target) {
+            const goal = clampToWalk(room, controls.target);
+            if (Math.hypot(goal.x - self.pos.x, goal.y - self.pos.y) < 0.01) controls.target = null;
+          }
+          const pending = seatOf(room, controls.pendingSeat);
+          // Claim on arrival, not before: a step sent after the claim would walk off the seat again.
+          if (pending && self.pos.x === pending.x && self.pos.y === pending.y) {
+            controls.pendingSeat = null;
+            controls.target = null;
+            live.current.onSit(pending.id);
+          }
+          const using = objectById(room, controls.pendingUse);
+          // Used on arrival at its spot, or once standing still within reach (a block cut the walk short).
+          if (using && (!controls.target || (!self.moving && inUseRange(using, self.pos)))) {
+            controls.pendingUse = null;
+            controls.target = null;
+            if (inUseRange(using, self.pos)) live.current.onUseObject(using);
+          }
+          const door = doorToEnter(gate, room, self.pos, self.moving, now);
+          if (door) live.current.onDoor(door);
+          local = shownAt(self, dt);
+        } catch (error) {
+          // Walking broke this frame: still draw the room, with you where you were.
+          reportOnce("lobby walk", error);
+          local = self.pos;
         }
-        const intent = intentOf(controls);
-        const seated = seatOf(room, you.person.seat) !== null;
-        // Seated and not steering: stay put. Any key, stick or tap walks off the seat.
-        live.current.onWalk(seated && !intent ? null : intent, dt);
-        if ("dx" in (intent ?? {})) {
-          // Steering by hand ends a tapped walk: letting go must not resume the old route.
-          controls.target = null;
-          controls.pendingSeat = null;
-          controls.pendingInteract = null;
-          controls.pendingUse = null;
-        }
-        pets.steer(self.pos, controls, intent !== null && "dx" in intent, now);
-        if (controls.target) {
-          const goal = clampToWalk(room, controls.target);
-          if (Math.hypot(goal.x - self.pos.x, goal.y - self.pos.y) < 0.01) controls.target = null;
-        }
-        const pending = seatOf(room, controls.pendingSeat);
-        // Claim on arrival, not before: a step sent after the claim would walk off the seat again.
-        if (pending && self.pos.x === pending.x && self.pos.y === pending.y) {
-          controls.pendingSeat = null;
-          controls.target = null;
-          live.current.onSit(pending.id);
-        }
-        const using = objectById(room, controls.pendingUse);
-        // Used on arrival at its spot, or once standing still within reach (a block cut the walk short).
-        if (using && (!controls.target || (!self.moving && inUseRange(using, self.pos)))) {
-          controls.pendingUse = null;
-          controls.target = null;
-          if (inUseRange(using, self.pos)) live.current.onUseObject(using);
-        }
-        const door = doorAt(room, self.pos);
-        if (door && door.id !== inDoor && self.moving) live.current.onDoor(door);
-        inDoor = door?.id ?? null;
-        local = shownAt(self, dt);
       }
 
       const standing = self !== null && !you?.person.seat;
@@ -372,7 +446,26 @@ export function LobbyCanvas({
       }
 
       shownZoom = zoom.takeInstant() ? zoom.get() : easeZoom(shownZoom, zoom.get(), dt, motion.matches);
-      camera.current = cameraFor(room, view, follow(followCam, local, dt, motion.matches), BAR_INSET, shownZoom);
+      let look = pan.get();
+      if (!look && lastLook && !motion.matches) {
+        // Recentred: glide back from where the person was looking instead of cutting.
+        followCam.x = lastLook.x;
+        followCam.y = lastLook.y;
+      }
+      const followed = follow(followCam, golfFocus(local) ?? local, dt, motion.matches);
+      camera.current = cameraFor(room, view, followed, BAR_INSET, shownZoom);
+      if (look) {
+        const v = glide.current;
+        if (v.x !== 0 || v.y !== 0) {
+          look = dragLook(look, v.x * dt, v.y * dt, camera.current.scale);
+          glide.current = motion.matches ? { x: 0, y: 0 } : decayGlide(v, dt);
+        }
+        // Kept where the camera can centre at this zoom, so a drag back from a wall answers at once.
+        look = clampLook(room.size, view, camera.current.scale, BAR_INSET, look);
+        pan.set(look);
+        camera.current = cameraFor(room, view, look, BAR_INSET, shownZoom);
+      } else glide.current = { x: 0, y: 0 };
+      lastLook = look;
       const renderT = renderTime(state.timeline, now);
       const people: DrawPerson[] = [...state.people.values()].map((entry) => {
         if (entry.person.sub === state.you && self && local)
@@ -401,46 +494,55 @@ export function LobbyCanvas({
         )
         .map((seat) => ({ seat, active: seat.id === controls.pendingSeat }));
       const cam = camera.current;
-      const petFrame =
-        pets.size > 0
-          ? pets.frame({
-              // The shared clock others are drawn at, so every screen shows the pets in the same place.
-              t: renderT || now,
-              now,
-              dtMs: dt,
-              people,
-              self: standing && self ? self.pos : null,
-              reducedMotion: motion.matches,
-              taken,
-              view: { x0: cam.x, y0: cam.y, x1: cam.x + view.width / cam.scale, y1: cam.y + view.height / cam.scale },
-            })
-          : undefined;
       const doors: DoorSign[] = room.doors.map((door) => ({ door, count: live.current.counts[door.to] ?? null }));
-      // The playful world (world-play.ts, world-fx.ts, critters.ts) reads this frame.
-      const spots = people.map((person) => person.pos);
-      setPlayFrame({
-        room,
-        you: state.you,
-        self: self ? self.pos : null,
-        moving: self?.moving ?? false,
-        facing: self?.facing ?? "down",
-        people: spots,
-        objects: state.objects,
-        now,
-        reducedMotion: motion.matches,
-        font,
-        scale: cam.scale,
-      });
-      stepCritters({ room, now, dtMs: dt, people: spots, reducedMotion: motion.matches });
-      stepPlay({
-        room,
-        self: standing && self ? self.pos : null,
-        moving: self?.moving ?? false,
-        status: you?.person.status ?? null,
-        pets: petFrame?.items,
-        now,
-      });
-      if (self && pickUpPlane(room, self.pos, now)) say("✈️ Picked up a paper plane", self.pos, 1_600, now);
+      let petFrame: ReturnType<PetLayer["frame"]> | undefined;
+      try {
+        petFrame =
+          pets.size > 0
+            ? pets.frame({
+                // The shared clock others are drawn at, so every screen shows the pets in the same place.
+                t: renderT || now,
+                now,
+                dtMs: dt,
+                people,
+                self: standing && self ? self.pos : null,
+                reducedMotion: motion.matches,
+                taken,
+                view: { x0: cam.x, y0: cam.y, x1: cam.x + view.width / cam.scale, y1: cam.y + view.height / cam.scale },
+              })
+            : undefined;
+        // The playful world (world-play.ts, world-fx.ts, critters.ts) reads this frame.
+        const spots = people.map((person) => person.pos);
+        setPlayFrame({
+          room,
+          you: state.you,
+          self: self ? self.pos : null,
+          moving: self?.moving ?? false,
+          facing: self?.facing ?? "down",
+          people: spots,
+          drawn: people,
+          objects: state.objects,
+          now,
+          reducedMotion: motion.matches,
+          font,
+          scale: cam.scale,
+        });
+        stepCritters({ room, now, dtMs: dt, people: spots, reducedMotion: motion.matches });
+        // A mini golf round (minigolf-game.ts): the walk to the ball, the swing and the rolling ball.
+        tickGolf(now);
+        stepPlay({
+          room,
+          self: standing && self ? self.pos : null,
+          moving: self?.moving ?? false,
+          status: you?.person.status ?? null,
+          pets: petFrame?.items,
+          now,
+        });
+        if (self && pickUpPlane(room, self.pos, now)) say("✈️ Picked up a paper plane", self.pos, 1_600, now);
+      } catch (error) {
+        // Pets, critters or the playful world broke this frame: the room is still drawn.
+        reportOnce("lobby world step", error);
+      }
       drawScene(ctx, {
         room,
         art,
@@ -460,16 +562,19 @@ export function LobbyCanvas({
         focusObject: next.object,
         pets: petFrame,
         dtMs: dt,
+        season,
       });
       if (season)
-        drawSeasonOverlay(ctx, {
-          season,
-          width: view.width * dpr,
-          height: view.height * dpr,
-          now,
-          reducedMotion: motion.matches,
-          dpr,
-        });
+        guarded(ctx, "season overlay", () =>
+          drawSeasonOverlay(ctx, {
+            season,
+            width: view.width * dpr,
+            height: view.height * dpr,
+            now,
+            reducedMotion: motion.matches,
+            dpr,
+          }),
+        );
     };
 
     const start = () => {
@@ -493,8 +598,9 @@ export function LobbyCanvas({
       resize.disconnect();
       stopFont();
       setActivePetLayer(null, pets);
+      art.dispose();
     };
-  }, [room, stateRef, controlsRef, zoom, season]);
+  }, [room, stateRef, controlsRef, zoom, pan, season]);
 
   /** A tap (not a drag, not part of a pinch) at a point in the canvas, CSS pixels. */
   const tap = (px: number, py: number) => {
@@ -545,38 +651,86 @@ export function LobbyCanvas({
       <canvas
         ref={canvasRef}
         tabIndex={0}
-        aria-label={`${room.name}. Walk with the arrow keys or W A S D, or tap a spot. Tap a seat to sit, E to sit, stand or go through a door. Tap someone or their name to view their profile, message them or say hi. Tap a cat or dog to pat it. Plus and minus zoom, 0 resets. Press ? for every shortcut.`}
+        aria-label={`${room.name}. Walk with the arrow keys or W A S D, or tap a spot. Tap a seat to sit, E to sit, stand or go through a door. Tap someone or their name to view their profile, message them or say hi. Tap a cat or dog to pat it. Plus and minus zoom, 0 resets. Drag the room to look around; C brings the view back to you. Press ? for every shortcut.`}
         className="block touch-none focus-visible:ring-3 focus-visible:ring-accent-strong/50 focus-visible:outline-none focus-visible:ring-inset"
         onBlur={() => controlsRef.current.keys.clear()}
+        onContextMenu={(event) => event.preventDefault()}
         onPointerDown={(event) => {
-          if (event.pointerType === "mouse" && event.button !== 0) return;
+          // Left taps and drags; the middle and right buttons pan at once and never tap.
+          const panButton = event.pointerType === "mouse" && (event.button === 1 || event.button === 2);
+          if (event.pointerType === "mouse" && event.button !== 0 && !panButton) return;
           if (event.currentTarget.getBoundingClientRect().width === 0) return;
+          if (panButton) event.preventDefault();
           const at = local(event);
-          pointers.current.set(event.pointerId, { start: at, at });
+          // Touching the map catches a flick still gliding.
+          glide.current = { x: 0, y: 0 };
+          pointers.current.set(event.pointerId, {
+            start: at,
+            at,
+            drag: panButton,
+            pinched: false,
+            v: { x: 0, y: 0 },
+            t: event.timeStamp,
+          });
           try {
             // Moves keep coming when a finger slides off the canvas onto the HUD.
             event.currentTarget.setPointerCapture(event.pointerId);
           } catch {
             // A pointer the browser no longer knows: the moves over the canvas still arrive.
           }
-          if (pointers.current.size === 2) pinch.current = { distance: spread(), zoom: zoom.get() };
+          if (pointers.current.size === 2) {
+            pinch.current = { distance: spread(), zoom: zoom.get() };
+            // A pinch owns both fingers: the one that was panning stops, and neither taps.
+            for (const finger of pointers.current.values()) finger.pinched = true;
+          }
         }}
         onPointerMove={(event) => {
           const finger = pointers.current.get(event.pointerId);
           if (!finger) return;
+          const before = finger.at;
           finger.at = local(event);
-          if (pinch.current && pointers.current.size >= 2)
+          if (pinch.current && pointers.current.size >= 2) {
             zoom.set(pinchZoom(pinch.current.zoom, pinch.current.distance, spread()), { instant: true });
+            return;
+          }
+          if (finger.pinched || pointers.current.size !== 1) return;
+          if (!finger.drag && !pastPanThreshold(finger.start, finger.at)) return;
+          // From the press, so the room catches up with the finger the moment the drag starts.
+          const from = finger.drag ? before : finger.start;
+          if (!finger.drag) {
+            finger.drag = true;
+            event.currentTarget.style.cursor = "grabbing";
+          }
+          const canvas = event.currentTarget;
+          const cam = camera.current;
+          const lookNow =
+            pan.get() ?? cameraCentre(cam, { width: canvas.clientWidth, height: canvas.clientHeight }, BAR_INSET);
+          const dx = finger.at.x - from.x;
+          const dy = finger.at.y - from.y;
+          pan.set(dragLook(lookNow, dx, dy, cam.scale));
+          const elapsed = Math.max(1, event.timeStamp - finger.t);
+          finger.v = { x: finger.v.x * 0.6 + (dx / elapsed) * 0.4, y: finger.v.y * 0.6 + (dy / elapsed) * 0.4 };
+          finger.t = event.timeStamp;
         }}
         onPointerUp={(event) => {
           const finger = pointers.current.get(event.pointerId);
           pointers.current.delete(event.pointerId);
           const pinching = pinch.current !== null;
           if (pointers.current.size === 0) pinch.current = null;
+          if (finger?.drag) {
+            event.currentTarget.style.cursor = "";
+            // A flick glides on (unless motion is reduced); a drag held still before release stops dead.
+            const still = event.timeStamp - finger.t > GLIDE_HOLD_MS;
+            const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+            if (!finger.pinched && !still && !reduced) glide.current = finger.v;
+            return;
+          }
           // Taps act on release: a finger that moved, or was part of a pinch, picks nothing.
-          if (finger && !pinching && isTap(finger.start, local(event))) tap(finger.start.x, finger.start.y);
+          if (finger && !pinching && !finger.pinched && isTap(finger.start, local(event)))
+            tap(finger.start.x, finger.start.y);
         }}
         onPointerCancel={(event) => {
+          event.currentTarget.style.cursor = "";
           pointers.current.delete(event.pointerId);
           if (pointers.current.size === 0) pinch.current = null;
         }}

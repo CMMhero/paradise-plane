@@ -6,6 +6,31 @@ Date format: YYYY-MM-DD. Commit references point to this repository.
 
 ---
 
+## 2026-12-21
+
+### Version 2.35.0
+
+- **2.34.0 to 2.35.0, minor.** A large lobby release: four floors with fifteen
+  rooms, screen sharing in the meeting room and training room, desk phone calls
+  and sticky notes wired to Space, plus new characters, rooms and props. One
+  Plaza migration (0027, additive). Operator steps:
+  - Plaza first, on the commit in `packages/plaza-ui/PLAZA_REF` (checklist in
+    `docs/RELEASE-2.35.md` of the Plaza repo). Already deployed with this release.
+  - Optional: screen sharing behind strict networks needs a TURN server
+    (`LOBBY_TURN_URLS`, `LOBBY_TURN_USER`, `LOBBY_TURN_CREDENTIAL`).
+- **Lobby.** Ground floor lobby with a receptionist, warehouse, garage with a
+  delivery loop; gym, meeting room, server room and archive; an aquarium, mini
+  golf, shoe racks and mirrors, office gadgets; smooth redrawn rooms, props and
+  seasons; a rebuilt character customiser; an achievement per secret.
+- **Space.** Desk phones start voice or video calls through chat (new endpoint
+  `GET /api/workspaces/<slug>/chat/<user_id>/ruang/` returns the DM room), and
+  sticky pads open the user's workspace stickies inside the lobby.
+- **Fixes.** One person in one room only, shared toys and machines, door
+  spacing, a canvas that repaints after a GPU reset, drag to pan the map,
+  radio pause, a People tab that shows names first.
+
+---
+
 ## 2026-12-20
 
 ### Version 2.34.0

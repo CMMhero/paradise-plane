@@ -4,9 +4,13 @@ import { GLOSSY_FLOORS, windowsOf } from "./room-art";
 import { skyAt } from "./sky";
 import { drawSunPatch, drawWindowSky } from "./window-sky";
 import { cloudCover, currentWeather } from "./weather";
+import { gymMotion } from "./gym-props";
 import { drawAmbientAbove } from "./world-ambient";
-import { chance, foundSecret, playFrame, readPlay, say, switched, writePlay } from "./world-play";
+import { chance, foundFeat, foundSecret, playFrame, readPlay, say, switched, writePlay } from "./world-play";
 import { lobbySession } from "./use-lobby-session";
+import { monitorPanel, MONITOR_WALL } from "./room-art-props";
+import { easeInOutCubic, easeInOutSine, easeOutCubic, glide, hash1, pendulum, sweep, type Glide } from "./procedural";
+import { onCanvasReset } from "./canvas-reset";
 
 /**
  * The world's per-frame play, local to this browser: the room's light level and the sun through
@@ -23,20 +27,63 @@ type Point = { x: number; y: number };
 
 /** How dark a room gets with its lights off (alpha of the night tint). */
 export const DARK_ALPHA = 0.55;
-const lightLevel = new Map<LobbyRoomId, number>();
+/** Per room: where the light fade started, toward what, and when. */
+const lightLevel = new Map<LobbyRoomId, { level: number; from: number; target: number; at: number }>();
 /** The frame `darkness` last eased, for `drawDarkness` (which keeps its old signature). */
 const lastFrame = { now: 0, still: false };
 
-/** Eases the room's darkness toward its switch: 0 lit, 1 dark, over about 0.4 s. */
+/**
+ * The room's darkness, 0 lit to 1 dark, following its switch without flicker: switched off, the
+ * lights fade out over 0.4 s; switched on, they warm up over 0.9 s, quick at first and easing in
+ * the last of the brightness, like a warming tube. A switch mid-fade starts from where it was.
+ */
 export function darkness(room: LobbyRoomDef, now: number, dtMs: number, still: boolean): number {
+  void dtMs;
   lastFrame.now = now;
   lastFrame.still = still;
   const lights = room.objects.find((object) => object.bind === "lights");
   const target = lights && switched(lights.id, now) ? 1 : 0;
-  const current = lightLevel.get(room.id) ?? target;
-  const next = still ? target : current + (target - current) * Math.min(1, dtMs / 140);
-  lightLevel.set(room.id, Math.abs(next - target) < 0.01 ? target : next);
-  return lightLevel.get(room.id)!;
+  let fade = lightLevel.get(room.id);
+  if (!fade) {
+    fade = { level: target, from: target, target, at: now };
+    lightLevel.set(room.id, fade);
+  }
+  if (fade.target !== target) {
+    fade.from = fade.level;
+    fade.target = target;
+    fade.at = now;
+  }
+  if (still) fade.level = target;
+  else {
+    const ms = target === 0 ? 900 : 400;
+    const k = Math.min(1, Math.max(0, (now - fade.at) / ms));
+    const eased = target === 0 ? easeOutCubic(k) : easeInOutSine(k);
+    fade.level = fade.from + (target - fade.from) * eased;
+  }
+  return fade.level;
+}
+
+/** Per room: how far the blinds are down (0 up, 1 shut), easing toward the switch, and when they arrived. */
+const blindLevel = new Map<LobbyRoomId, { level: number; from: number; target: number; at: number }>();
+const BLIND_MS = 1_300;
+
+function blindsDown(room: LobbyRoomDef, shut: boolean, now: number, still: boolean): { level: number; swing: number } {
+  const target = shut ? 1 : 0;
+  let b = blindLevel.get(room.id);
+  if (!b) {
+    b = { level: target, from: target, target, at: now - BLIND_MS * 4 };
+    blindLevel.set(room.id, b);
+  }
+  if (b.target !== target) {
+    b.from = b.level;
+    b.target = target;
+    b.at = now;
+  }
+  const k = Math.min(1, Math.max(0, (now - b.at) / BLIND_MS));
+  b.level = still ? target : b.from + (target - b.from) * easeInOutCubic(k);
+  // The bottom rail swings a little after the blind stops, and dies away.
+  const swing = still || k < 1 ? 0 : pendulum((now - b.at - BLIND_MS) / 1000, 0.05, 1.1, 0.6);
+  return { level: b.level, swing };
 }
 
 /**
@@ -49,23 +96,58 @@ export function drawSunlight(ctx: CanvasRenderingContext2D, room: LobbyRoomDef, 
   if (windows.length === 0) return;
   const blinds = room.objects.find((object) => object.bind === "blinds");
   const shut = blinds ? switched(blinds.id, now) : false;
+  const down = blinds ? blindsDown(room, shut, now, still) : { level: 0, swing: 0 };
   const floor = room.walk.minY - 26;
   const sky = skyAt(now, { cloud: cloudCover(currentWeather()) });
   const glossy = GLOSSY_FLOORS.has(room.id);
   for (const win of windows) {
     drawWindowSky(ctx, room, win, sky, now, still);
-    // Slats over every window: rolled up open, down when shut.
-    if (blinds) {
-      ctx.fillStyle = "#e9e4d8";
-      const drop = shut ? win.h - 8 : 4;
-      for (let y = win.y + 4; y < win.y + 4 + drop; y += 3) ctx.fillRect(win.x + 3, y, win.w - 6, 2);
-      ctx.fillStyle = "#b9ad94";
-      ctx.fillRect(win.x + 2, win.y + 2, win.w - 4, 2);
-    }
-    if (shut) continue;
+    // Slats over every window, lowering with an ease and swinging a touch when they stop.
+    if (blinds) drawBlind(ctx, win, down.level, down.swing);
+    if (down.level >= 0.99) continue;
     const shimmer = still ? 0 : Math.sin(now / 2400 + win.x) * 0.015;
+    ctx.globalAlpha = 1 - down.level;
     drawSunPatch(ctx, win, floor, sky, glossy, shimmer);
+    ctx.globalAlpha = 1;
   }
+}
+
+/** A venetian blind over `win`, `level` of the way down: slats that close as they drop, a rail, a cord. */
+function drawBlind(
+  ctx: CanvasRenderingContext2D,
+  win: { x: number; y: number; w: number; h: number },
+  level: number,
+  swing: number,
+) {
+  const top = win.y + 4;
+  const drop = 3 + level * (win.h - 9);
+  // Slats tilt open while raised and close flat once down.
+  const slat = 1 + level * 1.4;
+  ctx.save();
+  ctx.translate(win.x + win.w / 2, top);
+  ctx.rotate(swing);
+  const half = win.w / 2 - 3;
+  for (let y = 0; y < drop - 1; y += 3) {
+    ctx.fillStyle = "#ece7db";
+    ctx.fillRect(-half, y, half * 2, slat);
+    ctx.fillStyle = "rgba(120,105,80,0.25)";
+    ctx.fillRect(-half, y + slat - 0.5, half * 2, 0.5);
+  }
+  ctx.fillStyle = "#cfc6b2";
+  ctx.beginPath();
+  ctx.roundRect(-half - 1, drop - 1, half * 2 + 2, 2.4, 1);
+  ctx.fill();
+  ctx.strokeStyle = "rgba(160,150,130,0.8)";
+  ctx.lineWidth = 0.5;
+  ctx.beginPath();
+  ctx.moveTo(half - 2, 0);
+  ctx.lineTo(half - 2 + swing * 20, drop + 8);
+  ctx.stroke();
+  ctx.restore();
+  ctx.fillStyle = "#b9ad94";
+  ctx.beginPath();
+  ctx.roundRect(win.x + 2, win.y + 2, win.w - 4, 2.4, 1.2);
+  ctx.fill();
 }
 
 /**
@@ -99,11 +181,24 @@ export const CEILING_CAMERAS: Partial<Record<LobbyRoomId, readonly Point[]>> = {
     { x: 30, y: 8 },
     { x: 1570, y: 8 },
   ],
+  garage: [
+    { x: 30, y: 8 },
+    { x: 1570, y: 8 },
+  ],
+  gym: [{ x: 1250, y: 8 }],
+  meeting: [{ x: 1090, y: 8 }],
+  // v2.35's back rooms: one over the cage, two in the archive's corners.
+  server: [{ x: 1060, y: 8 }],
+  archive: [
+    { x: 30, y: 8 },
+    { x: 1124, y: 8 },
+  ],
 };
 
 /** One camera on its bracket at `x`, `y`, turning slowly, with a blinking red light. */
 export function drawCamera(ctx: CanvasRenderingContext2D, x: number, y: number, now: number, still: boolean) {
-  const angle = still ? 0.6 : 0.6 + Math.sin(now / 2600 + x) * 0.55;
+  // Sweeps side to side and dwells a moment at each end, like a real pan-tilt camera.
+  const angle = still ? 0.6 : 0.6 + sweep(now / 1000, 14, 0.55, hash1(x));
   ctx.fillStyle = "#5f6870";
   ctx.beginPath();
   ctx.roundRect(x - 2, y, 4, 7, 1.5);
@@ -136,26 +231,213 @@ export function drawCamera(ctx: CanvasRenderingContext2D, x: number, y: number, 
   ctx.restore();
 }
 
-/** The office's monitor bank: four little feeds flicker, each with a red REC dot. */
-export function drawMonitorBank(ctx: CanvasRenderingContext2D, o: RoomObject, now: number, still: boolean) {
-  const t = still ? 0 : now;
+let tileSheet: HTMLCanvasElement | null | undefined;
+const TILE_PX = 24;
+
+/**
+ * Six near-monochrome camera scenes, painted once into a small strip: warehouse racks, an aisle,
+ * a yard with trees, a loading bay, stacked pipe and the gate. The wall reuses them across its 24
+ * tiles; only the noise, the moving blobs and the REC dots are drawn per frame.
+ */
+function cameraTiles(): HTMLCanvasElement | null {
+  if (tileSheet !== undefined) return tileSheet;
+  tileSheet = null;
+  if (typeof document === "undefined") return null;
+  const canvas = document.createElement("canvas");
+  canvas.width = TILE_PX * 6 * 4;
+  canvas.height = TILE_PX * 0.6 * 4;
+  const c = canvas.getContext("2d");
+  if (!c) return null;
+  c.scale(4, 4);
+  const w = TILE_PX;
+  const h = TILE_PX * 0.6;
+  for (let i = 0; i < 6; i++) {
+    const x = i * w;
+    const sky = i === 2 || i === 5;
+    c.fillStyle = sky ? "#9aa29a" : "#8c9196";
+    c.fillRect(x, 0, w, h);
+    c.fillStyle = sky ? "#6f7a6c" : "#a7acb0";
+    c.fillRect(x, h * 0.55, w, h * 0.45);
+    c.fillStyle = "rgba(40,44,48,0.55)";
+    if (i === 0 || i === 4) for (let r = 0; r < 4; r++) c.fillRect(x + 2 + r * 6, h * 0.15, 3.5, h * 0.55);
+    if (i === 1) {
+      c.beginPath();
+      c.moveTo(x + w * 0.4, h * 0.3);
+      c.lineTo(x + w * 0.6, h * 0.3);
+      c.lineTo(x + w, h);
+      c.lineTo(x, h);
+      c.closePath();
+      c.fill();
+    }
+    if (i === 2 || i === 5)
+      for (let t = 0; t < 4; t++) {
+        c.fillStyle = "rgba(50,62,48,0.7)";
+        c.beginPath();
+        c.arc(x + 3 + t * 6, h * 0.35, 3, 0, Math.PI * 2);
+        c.fill();
+      }
+    if (i === 3) {
+      c.fillRect(x + 3, h * 0.2, w - 6, h * 0.4);
+      c.fillStyle = "rgba(200,90,60,0.6)";
+      c.fillRect(x + 6, h * 0.55, 5, 3);
+    }
+    if (i === 4) {
+      c.fillStyle = "rgba(210,215,220,0.6)";
+      for (let p = 0; p < 5; p++) c.fillRect(x + 1, h * 0.72 + p * 0.8, w - 2, 0.4);
+    }
+    c.fillStyle = "rgba(255,255,255,0.45)";
+    c.fillRect(x + 1, 1, 7, 0.9);
+  }
+  tileSheet = canvas;
+  return canvas;
+}
+
+/**
+ * The office's security wall: four big panels of six camera tiles each (warehouse and yard, near
+ * monochrome), with rolling noise, a few people and forklifts moving, a timestamp bar and a REC dot
+ * per tile, and the side monitors' slow sweep. Cheap: one image per tile and a few small fills.
+ */
+/** The wall's 24 still tiles composed once per wall size, so a frame copies one image. */
+let wallImage: { canvas: HTMLCanvasElement; key: string } | null = null;
+// A GPU reset wipes both blank (canvas-reset.ts): paint them again on the next frame.
+onCanvasReset(() => {
+  tileSheet = undefined;
+  wallImage = null;
+});
+const WALL_PX = 4;
+
+function composedWall(o: RoomObject): HTMLCanvasElement | null {
+  const key = `${o.w}x${o.h}`;
+  if (wallImage?.key === key) return wallImage.canvas;
+  const sheet = cameraTiles();
+  if (!sheet) return null;
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.ceil(o.w * WALL_PX);
+  canvas.height = Math.ceil(o.h * WALL_PX);
+  const c = canvas.getContext("2d");
+  if (!c) return null;
+  c.scale(WALL_PX, WALL_PX);
+  const { x: tx, y: ty } = MONITOR_WALL.tiles;
+  const origin = { x: 0, y: 0, w: o.w, h: o.h };
   for (let i = 0; i < 4; i++) {
-    const mx = o.x + 6 + i * ((o.w - 8) / 4);
-    const mw = (o.w - 8) / 4 - 8;
-    const mh = o.h * 0.52 - 6;
-    ctx.fillStyle = "rgba(160,220,190,0.18)";
-    ctx.fillRect(mx, o.y + 2 + ((t / 50 + i * 9) % mh), mw, 2);
-    ctx.fillStyle = "rgba(200,240,220,0.5)";
-    ctx.fillRect(mx + 3 + ((i * 7 + Math.floor(t / 900)) % (mw - 6)), o.y + mh - 4, 2, 3);
-    if (Math.floor(now / 700) % 2 === 0 || still) {
-      ctx.fillStyle = "#ff3b30";
-      ctx.fillRect(mx + mw - 3, o.y + 4, 2, 2);
+    const panel = monitorPanel(origin, i);
+    const tw = panel.w / tx;
+    const th = panel.h / ty;
+    for (let j = 0; j < tx * ty; j++) {
+      const scene = ((i * 6 + j) * 5 + 1) % 6;
+      c.drawImage(
+        sheet,
+        scene * TILE_PX * 4,
+        0,
+        TILE_PX * 4,
+        TILE_PX * 0.6 * 4,
+        panel.x + (j % tx) * tw + 0.2,
+        panel.y + Math.floor(j / tx) * th + 0.2,
+        tw - 0.4,
+        th - 0.4,
+      );
     }
   }
+  wallImage = { canvas, key };
+  return canvas;
+}
+
+export function drawMonitorBank(ctx: CanvasRenderingContext2D, o: RoomObject, now: number, still: boolean) {
+  const t = still ? 0 : now / 1000;
+  const wall = composedWall(o);
+  if (wall) ctx.drawImage(wall, o.x, o.y, o.w, o.h);
+  const { x: tx, y: ty } = MONITOR_WALL.tiles;
+  for (let i = 0; i < 4; i++) {
+    const panel = monitorPanel(o, i);
+    const tw = panel.w / tx;
+    const th = panel.h / ty;
+    for (let j = 0; j < tx * ty; j++) {
+      const n = i * 6 + j;
+      const x = panel.x + (j % tx) * tw;
+      const y = panel.y + Math.floor(j / tx) * th;
+      const scene = (n * 5 + 1) % 6;
+      if (!wall) {
+        ctx.fillStyle = "#8c9196";
+        ctx.fillRect(x + 0.2, y + 0.2, tw - 0.4, th - 0.4);
+      }
+      // Someone walking or a forklift crossing, on a seeded loop per tile.
+      const k = (((t / (9 + hash1(n) * 8) + hash1(n, 2)) % 1) + 1) % 1;
+      ctx.fillStyle = scene === 3 ? "rgba(230,150,40,0.8)" : "rgba(30,34,40,0.75)";
+      ctx.fillRect(
+        x + k * (tw - 1.4),
+        y + th * (0.5 + hash1(n, 3) * 0.3),
+        scene === 3 ? 1.6 : 0.7,
+        scene === 3 ? 1 : 1.4,
+      );
+      // The timestamp strip and the REC dot.
+      ctx.fillStyle = "rgba(255,255,255,0.35)";
+      ctx.fillRect(x + 0.8, y + 0.8, tw * 0.35, 0.5);
+      if (still || (now + n * 137) % 1400 < 900) {
+        ctx.fillStyle = "#ff3b30";
+        ctx.fillRect(x + tw - 1.6, y + 0.7, 0.8, 0.8);
+      }
+    }
+    // Rolling noise: a faint band drifting down each panel.
+    const band = ((t * 0.2 + i * 0.37) % 1) * panel.h;
+    ctx.fillStyle = "rgba(255,255,255,0.07)";
+    ctx.fillRect(panel.x, panel.y + band, panel.w, 1.2);
+    ctx.fillStyle = "rgba(255,255,255,0.05)";
+    ctx.fillRect(panel.x, panel.y, panel.w, panel.h * 0.12);
+  }
+  // Side monitors and the desk screen: a slow light sweep.
+  const mw = o.w * MONITOR_WALL.wall.x - 5;
+  for (const sx of [o.x + 2, o.x + o.w - o.w * MONITOR_WALL.wall.x + 3]) {
+    ctx.fillStyle = "rgba(160,220,190,0.2)";
+    ctx.fillRect(sx, o.y + 11 + ((t * 3 + sx) % 10), mw, 1);
+  }
+}
+
+/** Ceiling cassette air conditioners, high on the back wall (after the training room's real one). */
+export const CEILING_AC: Partial<Record<LobbyRoomId, readonly Point[]>> = {
+  training: [{ x: 1180, y: 4 }],
+  office: [{ x: 1180, y: 4 }],
+  // The server room's comfort cooling over the console (the racks have their own unit).
+  server: [{ x: 560, y: 4 }],
+};
+
+/** A cassette AC seen from below: a square grille, four louvres slowly flapping, a faint cool draught. */
+function drawAirCon(ctx: CanvasRenderingContext2D, x: number, y: number, now: number, still: boolean) {
+  const s = 26;
+  ctx.fillStyle = "rgba(24,14,30,0.12)";
+  ctx.beginPath();
+  ctx.roundRect(x - s / 2 + 1.5, y + 2, s, s * 0.42, 3);
+  ctx.fill();
+  ctx.fillStyle = "#f2f3f1";
+  ctx.beginPath();
+  ctx.roundRect(x - s / 2, y, s, s * 0.42, 3);
+  ctx.fill();
+  ctx.fillStyle = "#d9d4c4";
+  ctx.beginPath();
+  ctx.roundRect(x - s / 2 + 6, y + 2.2, s - 12, s * 0.42 - 4.4, 1.5);
+  ctx.fill();
+  ctx.fillStyle = "rgba(120,110,90,0.35)";
+  for (let gx = x - s / 2 + 7; gx < x + s / 2 - 6; gx += 1.6) ctx.fillRect(gx, y + 2.6, 0.5, s * 0.42 - 5.2);
+  // The louvre slowly sweeping, and the air it pushes.
+  const flap = still ? 0.5 : easeInOutSine((Math.sin(now / 4000) + 1) / 2);
+  ctx.fillStyle = "#c9c5b8";
+  ctx.fillRect(x - s / 2 + 2, y + s * 0.42 - 2 - flap * 1.2, s - 4, 1 + flap);
+  if (!still) {
+    ctx.fillStyle = "rgba(200,230,255,0.08)";
+    ctx.beginPath();
+    ctx.moveTo(x - s / 2 + 2, y + s * 0.42);
+    ctx.lineTo(x + s / 2 - 2, y + s * 0.42);
+    ctx.lineTo(x + s / 2 + 6 + flap * 6, y + s * 0.42 + 18);
+    ctx.lineTo(x - s / 2 - 6 - flap * 6, y + s * 0.42 + 18);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.fillStyle = "#3fe08e";
+  ctx.fillRect(x + s / 2 - 4, y + 1.5, 1, 1);
 }
 
 export function drawCeilingCameras(ctx: CanvasRenderingContext2D, room: LobbyRoomDef, now: number, still: boolean) {
   for (const spot of CEILING_CAMERAS[room.id] ?? []) drawCamera(ctx, spot.x, spot.y, now, still);
+  for (const spot of CEILING_AC[room.id] ?? []) drawAirCon(ctx, spot.x, spot.y, now, still);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -193,15 +475,28 @@ export function throwPlane(room: LobbyRoomDef, from: Point, facing: LobbyPerson[
   return { distance: Math.round(Math.hypot(to.x - from.x, to.y - from.y)), to };
 }
 
-function planeAt(plane: Plane, now: number): { p: Point; flying: boolean; heading: number } {
-  const k = Math.min(1, (now - plane.at) / plane.ms);
-  const ease = 1 - (1 - k) * (1 - k);
-  const arc = Math.sin(k * Math.PI) * 34;
-  const p = {
-    x: plane.from.x + (plane.to.x - plane.from.x) * ease,
-    y: plane.from.y + (plane.to.y - plane.from.y) * ease - arc + 20 * k,
-  };
-  return { p, flying: k < 1, heading: Math.atan2(plane.to.y - plane.from.y, plane.to.x - plane.from.x) };
+/** Launch height of a thrown plane over the floor, in room units (about hand height). */
+const LAUNCH = 20;
+const flight: Glide = { along: 0, height: 0, pitch: 0, roll: 0 };
+const at = { x: 0, y: 0, z: 0, flying: false, heading: 0, roll: 0, pitch: 0 };
+
+/**
+ * Where a plane is: its spot on the floor, its height above it and its attitude. It glides with
+ * drag bleeding its speed and lift trading with sink in a gentle bob (procedural.ts `glide`),
+ * touching down on its landing spot at the end. Writes into a shared scratch (no allocation).
+ */
+function planeAt(plane: Plane, now: number, seed: number) {
+  const k = Math.min(1, Math.max(0, (now - plane.at) / plane.ms));
+  glide(flight, k, seed);
+  const groundY = plane.from.y + LAUNCH;
+  at.x = plane.from.x + (plane.to.x - plane.from.x) * flight.along;
+  at.y = groundY + (plane.to.y - groundY) * flight.along;
+  at.z = flight.height * LAUNCH * 1.6;
+  at.flying = k < 1;
+  at.heading = Math.atan2(plane.to.y - groundY, plane.to.x - plane.from.x);
+  at.roll = flight.roll;
+  at.pitch = flight.pitch;
+  return at;
 }
 
 type Spark = { x: number; y: number; vx: number; vy: number; colour: string; at: number };
@@ -234,18 +529,33 @@ export function drawAirborne(ctx: CanvasRenderingContext2D, room: LobbyRoomDef, 
       planes.splice(i, 1);
       continue;
     }
-    const { p, flying, heading } = planeAt(plane, now);
-    if (flying) {
-      // A dotted trail behind it.
-      ctx.fillStyle = "rgba(255,255,255,0.55)";
-      for (let k = 1; k <= 4; k++) {
-        const back = planeAt(plane, now - k * 70).p;
-        ctx.fillRect(back.x - 1, back.y - 1, 2, 2);
+    const seed = plane.at % 997;
+    let p = planeAt(plane, now, seed);
+    if (p.flying) {
+      // A fading trail of air behind it.
+      ctx.strokeStyle = "rgba(255,255,255,0.4)";
+      ctx.lineWidth = 1.2;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y - p.z);
+      for (let k = 1; k <= 6; k++) {
+        const back = planeAt(plane, now - k * 45, seed);
+        ctx.lineTo(back.x, back.y - back.z);
       }
+      ctx.stroke();
+      p = planeAt(plane, now, seed);
     }
+    // Its shadow on the floor, smaller and softer the higher it flies.
+    const lift = Math.min(1, p.z / 40);
+    ctx.fillStyle = `rgba(20,16,28,${0.22 - lift * 0.12})`;
+    ctx.beginPath();
+    ctx.ellipse(p.x, p.y, 7 - lift * 2, 2.4 - lift * 0.8, p.heading, 0, Math.PI * 2);
+    ctx.fill();
     ctx.save();
-    ctx.translate(p.x, p.y);
-    ctx.rotate(flying ? heading : heading + 0.3);
+    ctx.translate(p.x, p.y - p.z);
+    ctx.rotate(p.flying ? p.heading + p.pitch * Math.sign(Math.cos(p.heading) || 1) : p.heading + 0.3);
+    // Banking: the wings foreshorten as it rolls.
+    ctx.scale(1, p.flying ? Math.max(0.35, Math.cos(p.roll)) : 1);
     ctx.fillStyle = "#fbfbf8";
     ctx.beginPath();
     ctx.moveTo(9, 0);
@@ -254,8 +564,15 @@ export function drawAirborne(ctx: CanvasRenderingContext2D, room: LobbyRoomDef, 
     ctx.lineTo(-7, 6);
     ctx.closePath();
     ctx.fill();
+    ctx.fillStyle = "rgba(180,190,200,0.6)";
+    ctx.beginPath();
+    ctx.moveTo(9, 0);
+    ctx.lineTo(-4, 0);
+    ctx.lineTo(-7, 6);
+    ctx.closePath();
+    ctx.fill();
     ctx.strokeStyle = "#b5bcc1";
-    ctx.lineWidth = 0.8;
+    ctx.lineWidth = 0.6;
     ctx.stroke();
     ctx.restore();
   }
@@ -312,7 +629,10 @@ export function activityMotion(
   if (!status || Date.parse(status.until) <= now) return null;
   if (status.kind !== "workout" && status.kind !== "playing") return null;
   const step = (value: number, size: number) => Math.round(value / size) * size;
-  switch (activityAt(room, pos)?.bind) {
+  const bind = activityAt(room, pos)?.bind;
+  const gym = gymMotion(bind, now);
+  if (gym) return gym;
+  switch (bind) {
     case "treadmill":
     case "jog":
       return { lift: step(Math.abs(Math.sin(now / 85)) * 4, 1), turn: 0 };
@@ -403,6 +723,8 @@ function listenForKonami() {
 /** How long standing still near a sleeping cat, or before the hallway painting, takes. */
 export const PURR_MS = 5_000;
 export const LOOK_MS = 4_000;
+/** Stopping this long at the reception desk gets you greeted (the Front desk feat). */
+const GREET_MS = 1_500;
 
 const still = { since: 0, at: { x: 0, y: 0 } };
 const purred = new Set<string>();
@@ -426,10 +748,22 @@ let lastStatus = "";
 /** One cup in twenty is golden: seeded by who made it and when, so it cannot be rerolled by asking again. */
 export const goldenCup = (sub: string, until: string): boolean => chance(`${sub}:${until}`) < 0.05;
 
+/** A minute of a thunderstorm spent in the lobby earns Stormproof. */
+const STORM_MS = 60_000;
+const storm = { ms: 0, last: 0 };
+function stepStorm(now: number) {
+  const dt = storm.last ? Math.min(now - storm.last, 250) : 0;
+  storm.last = now;
+  if (currentWeather().kind !== "storm") return;
+  storm.ms += dt;
+  if (storm.ms >= STORM_MS) foundFeat("storm-proof");
+}
+
 /** Per-frame play: secrets by standing still, pets, the Konami listener and holding a workout. */
 export function stepPlay({ room, self, moving, status, pets, now }: PlayStep) {
   listenForKonami();
   if (!self) return;
+  stepStorm(now);
   if (status && status.until !== lastStatus) {
     lastStatus = status.until;
     if (status.kind === "coffee" && Date.parse(status.until) > now && goldenCup(playFrame()?.you ?? "", status.until)) {
@@ -465,6 +799,11 @@ export function stepPlay({ room, self, moving, status, pets, now }: PlayStep) {
   let recent = 0;
   for (const at of pats.values()) if (now - at < 60_000) recent += 1;
   if (recent >= 3) foundSecret("pet-pals");
+  // Stop at the reception desk and the receptionist greets you.
+  const desk = room.objects.find((object) => object.bind === "reception");
+  if (desk && quiet >= GREET_MS && Math.hypot(desk.stand.x - self.x, desk.stand.y - self.y) < 60) {
+    foundFeat("find-receptionist", undefined, now);
+  }
   // Look at the hallway painting long enough and its hidden line shows.
   const painting = room.objects.find((object) => object.bind === "painting");
   if (painting && quiet >= LOOK_MS && Math.hypot(painting.stand.x - self.x, painting.stand.y - self.y) < 30) {
@@ -488,11 +827,14 @@ export function resetFx() {
   planes.length = 0;
   confetti.length = 0;
   lightLevel.clear();
+  blindLevel.clear();
   purred.clear();
   pats.clear();
   hearts.clear();
   still.since = 0;
   konamiAt = 0;
+  storm.ms = 0;
+  storm.last = 0;
   hold.object = "";
   hold.reps = 0;
   reveal.painting = -Infinity;

@@ -14,8 +14,12 @@ import {
   type Seat,
   type UseRefusal,
 } from "@plaza/contracts";
+import { aquariumUsed, setTanks } from "./aquarium-feeds";
 import { addDoodleStroke, clearDoodle, setDoodles } from "./doodle-store";
+import { noteGolfEvent } from "./minigolf-game";
+import { replayProp } from "./prop-relay";
 import { applyWatchEvent, noteWatchRefusal, setWatches } from "./watch-store";
+import { applyShareEvent, deliverShareSignal, noteShareRefusal, setShares } from "./share-store";
 import { createTrack, createTimeline, insertSample, observe, resetTrack, type Timeline, type Track } from "./interp";
 import { acknowledge, createPredictor, rejoin, type Predictor } from "./motion";
 
@@ -101,6 +105,10 @@ export function applyEvent(state: LobbyState, event: LobbyServerEvent, now: numb
       setDoodles(event.doodles);
       // And its TVs (watch together), with the server's clock to place each video's anchor.
       setWatches(event.watch, event.t, now);
+      // And its meeting screen share (screen sharing), with who you are in this room.
+      setShares(event.share, { room: state.room.id, you: event.you, t: event.t, now });
+      // And its aquariums' recent feeds (lobby-aquarium.ts).
+      setTanks(state.room.id, event.tanks, event.t, now);
       const me = state.people.get(event.you)?.person;
       if (me) {
         const ack = event.ack ?? 0;
@@ -116,10 +124,10 @@ export function applyEvent(state: LobbyState, event: LobbyServerEvent, now: numb
       return state.people.delete(event.sub) ? "roster" : "none";
     case "update": {
       const entry = state.people.get(event.person.sub);
-      if (!entry) {
-        state.people.set(event.person.sub, entryOf(event.person, now, state.timeline.renderT));
-        return "roster";
-      }
+      // The server sends `join` for anyone new to the room (an update for someone it has not seen
+      // is broadcast as a join), so an update for someone not here is stale: they left, or it came
+      // from before the snapshot. Adding them would leave a ghost nobody removes.
+      if (!entry) return "none";
       const sat = event.person.seat !== null && event.person.seat !== entry.person.seat;
       // Position belongs to ticks and the bubble to chat events, except that sitting down puts a
       // person on the seat at once.
@@ -182,6 +190,7 @@ export function applyEvent(state: LobbyState, event: LobbyServerEvent, now: numb
       // Server times, moved onto this browser's clock so a skewed clock still shows the full effect.
       const at = Date.parse(event.at);
       state.objects.set(event.object, { by: event.sub, until: localUntil(event.until, at, now) });
+      aquariumUsed(state.room, event, now, state.you);
       const entry = state.people.get(event.sub);
       if (entry) entry.person = { ...entry.person, status: event.status };
       return "roster";
@@ -195,11 +204,30 @@ export function applyEvent(state: LobbyState, event: LobbyServerEvent, now: numb
     case "doodle_clear":
       if (event.sub !== state.you) clearDoodle(event.object);
       return "none";
+    case "golf":
+      noteGolfEvent(event, state.people.get(event.sub)?.person.name ?? "", state.you, now);
+      return "none";
+    case "prop":
+      // Someone else's paper plane, squeak or dart: the same effect here (prop-relay.ts).
+      if (state.people.has(event.sub)) replayProp(state.room, event, state.you, now);
+      return "none";
+    case "moved":
+      // Handled by the session (it switches rooms); nothing in this room changes.
+      return "none";
     case "watch":
       applyWatchEvent(event.state, event.t, now);
       return "none";
     case "watch_refused":
       noteWatchRefusal(event.object, event.reason, now);
+      return "none";
+    case "share":
+      applyShareEvent(event.state, event.t, now);
+      return "none";
+    case "share_signal":
+      deliverShareSignal(event);
+      return "none";
+    case "share_refused":
+      noteShareRefusal(event.object, event.reason, now);
       return "none";
     case "door":
       return "none";

@@ -5,7 +5,10 @@ import {
   mix,
   OVERHEAD,
   partPoster,
-  plankRows,
+  brickCourses,
+  plankLayout,
+  plankStaggers,
+  PLANKS,
   POSTER_SIZE,
   recordingPaint,
   rgba,
@@ -94,17 +97,80 @@ describe("geometry", () => {
     const weak = shadowRings(box, 4, { dx: 0, dy: 1, strength: 0 });
     expect(weak[0]!.a).toBeLessThan(down[0]!.a);
   });
-  test("planks cover each row from edge to edge without gaps", () => {
-    const planks = plankRows(500, 100, 228);
+  test("planks cover each row from edge to edge without gaps, in rows of one height", () => {
+    const area = { x: 0, y: 66, w: 500, h: 200 };
+    const planks = plankLayout(area);
     const rows = new Map<number, typeof planks>();
-    for (const plank of planks) rows.set(plank.y, [...(rows.get(plank.y) ?? []), plank]);
-    expect([...rows.keys()]).toEqual([100, 132, 164, 196]);
+    for (const plank of planks) rows.set(plank.row, [...(rows.get(plank.row) ?? []), plank]);
     for (const row of rows.values()) {
-      expect(row[0]!.x).toBeLessThanOrEqual(0);
+      expect(row[0]!.x).toBe(0);
       const last = row[row.length - 1]!;
-      expect(last.x + last.w).toBeGreaterThanOrEqual(500);
+      expect(last.x + last.w).toBeCloseTo(500);
       for (let i = 1; i < row.length; i++) expect(row[i]!.x).toBeCloseTo(row[i - 1]!.x + row[i - 1]!.w);
+      // Inner rows are a full plank row high; only the area's edges cut one.
+      if (row[0]!.y > area.y && row[0]!.y + row[0]!.h < area.y + area.h) expect(row[0]!.h).toBe(PLANKS.rowH);
+      // Every plank between two joints is a full plank long.
+      for (const plank of row) if (plank.joint && plank.x + plank.w < 500) expect(plank.w).toBeCloseTo(PLANKS.length);
     }
-    expect(plankRows(500, 100, 228)).toEqual(planks);
+  });
+  test("plank layout is deterministic and lines up across area boundaries", () => {
+    const whole = plankLayout({ x: 0, y: 66, w: 1000, h: 300 });
+    expect(plankLayout({ x: 0, y: 66, w: 1000, h: 300 })).toEqual(whole);
+    // Two touching areas (split across and down) give the same planks, tones and joints.
+    const parts = [
+      ...plankLayout({ x: 0, y: 66, w: 437, h: 150 }),
+      ...plankLayout({ x: 437, y: 66, w: 563, h: 150 }),
+      ...plankLayout({ x: 0, y: 216, w: 437, h: 150 }),
+      ...plankLayout({ x: 437, y: 216, w: 563, h: 150 }),
+    ];
+    const key = (p: { row: number; col: number }) => `${p.row}:${p.col}`;
+    const merged = new Map<string, { x0: number; x1: number; y0: number; y1: number; tone: number; joint: boolean }>();
+    for (const p of parts) {
+      const m = merged.get(key(p));
+      if (!m) merged.set(key(p), { x0: p.x, x1: p.x + p.w, y0: p.y, y1: p.y + p.h, tone: p.tone, joint: p.joint });
+      else {
+        expect(p.tone).toBe(m.tone);
+        m.x0 = Math.min(m.x0, p.x);
+        m.x1 = Math.max(m.x1, p.x + p.w);
+        m.y0 = Math.min(m.y0, p.y);
+        m.y1 = Math.max(m.y1, p.y + p.h);
+        m.joint = m.x0 === p.x ? p.joint : m.joint;
+      }
+    }
+    expect(merged.size).toBe(whole.length);
+    for (const p of whole) {
+      const m = merged.get(key(p))!;
+      expect(m.x0).toBeCloseTo(p.x);
+      expect(m.x1).toBeCloseTo(p.x + p.w);
+      expect(m.y0).toBeCloseTo(p.y);
+      expect(m.y1).toBeCloseTo(p.y + p.h);
+      expect(m.tone).toBe(p.tone);
+    }
+  });
+  test("end joints stay clear of the rows above", () => {
+    const s = plankStaggers(60);
+    const dist = (a: number, b: number) => Math.min(Math.abs(a - b), 1 - Math.abs(a - b));
+    for (let r = 1; r < s.length; r++) {
+      expect(s[r]!).toBeGreaterThanOrEqual(0);
+      expect(s[r]!).toBeLessThan(1);
+      expect(dist(s[r]!, s[r - 1]!)).toBeGreaterThanOrEqual(0.25);
+    }
+    expect(plankStaggers(60)).toEqual(s);
+  });
+  test("bricks never reach past their area and the end bricks are cut to its edges", () => {
+    const area = { x: 608, y: 47, w: 144, h: 59 };
+    const bricks = brickCourses(area, 18, 8);
+    for (const b of bricks) {
+      expect(b.x).toBeGreaterThanOrEqual(area.x);
+      expect(b.y).toBeGreaterThanOrEqual(area.y);
+      expect(b.x + b.w).toBeLessThanOrEqual(area.x + area.w + 1e-9);
+      expect(b.y + b.h).toBeLessThanOrEqual(area.y + area.h + 1e-9);
+    }
+    const rows = new Set(bricks.map((b) => b.y));
+    for (const y of rows) {
+      const row = bricks.filter((b) => b.y === y);
+      expect(Math.min(...row.map((b) => b.x))).toBe(area.x);
+      expect(Math.max(...row.map((b) => b.x + b.w))).toBeCloseTo(area.x + area.w);
+    }
   });
 });

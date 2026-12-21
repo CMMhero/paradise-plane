@@ -1,4 +1,6 @@
 import type { LobbyRoomDef, SeasonId } from "@plaza/contracts";
+import { canvasEpoch, canvasUsable, releaseCanvas, watchCanvas } from "./canvas-reset";
+import { reportOnce } from "./draw-guard";
 import { canvasSize, paintRoom, roomHasSky } from "./room-art";
 import { paintSeasonDecor } from "./season-decor";
 import { skyBucket, type Weather } from "./sky";
@@ -14,6 +16,12 @@ import { skyBucket, type Weather } from "./sky";
  *   time of day reaches; windowless rooms keep steady light and never repaint for it.
  *
  * A layer never grows past `LAYER_CAPS`: at a bigger zoom it is painted at the cap and scaled up.
+ *
+ * It heals itself rather than draw nothing: a layer the GPU wiped (`canvasEpoch` moved on) or whose
+ * canvas lost its context is painted again; a paint that threw or came back unusable (no context,
+ * the wrong size: what Safari hands out once the page's canvases fill its memory cap) keeps the
+ * last good image and tries again shortly, at a smaller scale after repeated failures. A replaced
+ * layer's pixels are freed at once (`releaseCanvas`), not left for the garbage collector.
  */
 
 export const LAYER_CAPS = { maxSide: 4096, maxPixels: 8_000_000 } as const;
@@ -31,7 +39,7 @@ export function layerScale(size: { width: number; height: number }, k: number, c
   return Math.max(0.05, Math.min(k, bySide, byArea));
 }
 
-export type LayerFrame = { image: CanvasImageSource; scale: number };
+export type LayerFrame = { image: CanvasImageSource | null; scale: number };
 
 /** What drawScene draws the room from (lobby-draw.ts). */
 export type RoomArt = { frame(k: number, now: number): LayerFrame };
@@ -45,12 +53,22 @@ export type LayerOptions = {
   caps?: LayerCaps;
 };
 
+/** The wait before trying a failed paint again: doubling from a quarter second, at most eight. */
+export const retryDelay = (failures: number): number => Math.min(8_000, 250 * 2 ** Math.max(0, failures - 1));
+
+/** How long a layer that only painted at a reduced scale stays at it before trying full size again. */
+export const CEILING_MS = 30_000;
+
 export class RoomLayer implements RoomArt {
   private image: CanvasImageSource | null = null;
   private scale = 0;
   private light = "";
+  private epoch = -1;
   private pending: { scale: number; since: number } | null = null;
-  private mask: HTMLCanvasElement | null = null;
+  private failures = 0;
+  private retryAt = -Infinity;
+  /** After a paint only worked at a smaller scale: stay at most that big for a while. */
+  private ceiling: { scale: number; until: number } | null = null;
   /** How many times the layer was painted, for tests and the bench. */
   builds = 0;
   /** Milliseconds the last paint took. */
@@ -68,34 +86,81 @@ export class RoomLayer implements RoomArt {
     return roomHasSky(this.room) ? skyBucket(now, weather) : "steady";
   }
 
+  /** The canvases are ours (not a test painter's): they can be checked against the room and freed. */
+  private get own(): boolean {
+    return !this.options.paint;
+  }
+
   private paint(scale: number, now: number, weather: Weather | undefined): CanvasImageSource {
     if (this.options.paint) return this.options.paint(scale, now, weather);
     const base = paintRoom(this.room, { scale, at: now, weather });
     const season = this.options.season;
     if (!season) return base;
-    this.mask ??= paintRoom(this.room, { flat: true });
-    return paintSeasonDecor(this.room, season, base, this.mask);
+    const decorated = paintSeasonDecor(this.room, season, base);
+    if (decorated !== base) releaseCanvas(base);
+    return decorated;
   }
 
-  private build(scale: number, now: number, weather: Weather | undefined) {
+  /** A painted image that can be copied: a live context and, for our own canvases, the room's size. */
+  private usable(image: CanvasImageSource, scale: number): boolean {
+    if (!canvasUsable(image)) return false;
+    if (!this.own) return true;
+    const want = canvasSize(this.room, scale);
+    const got = image as { width?: number; height?: number };
+    return got.width === want.width && got.height === want.height;
+  }
+
+  /** Paints the layer at `scale`; on failure keeps the last image and schedules a retry. */
+  private build(scale: number, now: number, weather: Weather | undefined): void {
+    if (now < this.retryAt) return;
+    // Repeated failures are most often memory: ask for fewer pixels (drawScene scales it up).
+    const at = this.failures >= 2 ? Math.max(0.05, scale / 2 ** Math.min(3, this.failures - 1)) : scale;
     const started = typeof performance === "undefined" ? 0 : performance.now();
-    this.image = this.paint(scale, now, weather);
-    this.scale = scale;
+    let image: CanvasImageSource | null = null;
+    try {
+      image = this.paint(at, now, weather);
+    } catch (error) {
+      reportOnce("room layer paint", error);
+    }
+    if (!image || !this.usable(image, at)) {
+      if (image && this.own) releaseCanvas(image);
+      this.failures += 1;
+      this.retryAt = now + retryDelay(this.failures);
+      return;
+    }
+    if (at < scale) this.ceiling = { scale: at, until: now + CEILING_MS };
+    if (this.own && this.image && this.image !== image) releaseCanvas(this.image);
+    this.image = this.own ? watchCanvas(image) : image;
+    this.scale = at;
     this.light = this.lightKey(now, weather);
+    this.epoch = canvasEpoch();
     this.pending = null;
+    this.failures = 0;
+    this.retryAt = -Infinity;
     this.builds += 1;
     this.lastBuildMs = typeof performance === "undefined" ? 0 : performance.now() - started;
   }
 
-  /** The image to draw for display scale `k` at `now`, and the scale it was painted at. */
+  /** The image to draw for display scale `k` at `now` (null while none could be painted), and its scale. */
   frame(k: number, now: number): LayerFrame {
-    const target = layerScale(this.room.size, k, this.options.caps);
+    let target = layerScale(this.room.size, k, this.options.caps);
+    if (this.ceiling && now < this.ceiling.until) target = Math.min(target, this.ceiling.scale);
+    else this.ceiling = null;
     const weather = this.options.weather?.();
+    // Wiped by a GPU reset, or its context is gone: paint it again now rather than copy a blank.
+    if (this.image && (this.epoch !== canvasEpoch() || !canvasUsable(this.image))) {
+      if (this.own) releaseCanvas(this.image);
+      this.image = null;
+      this.retryAt = -Infinity;
+    }
     if (!this.image) {
       this.build(target, now, weather);
-      return { image: this.image!, scale: this.scale };
+      return { image: this.image, scale: this.scale };
     }
-    if (!sameScale(this.scale, target)) {
+    if (this.failures > 0) {
+      // A repaint failed: keep showing the last good layer and try again when the wait is over.
+      this.build(this.pending?.scale ?? target, now, weather);
+    } else if (!sameScale(this.scale, target)) {
       if (!this.pending || !sameScale(this.pending.scale, target)) this.pending = { scale: target, since: now };
       else if (now - this.pending.since >= SETTLE_MS) this.build(target, now, weather);
     } else {
@@ -103,6 +168,13 @@ export class RoomLayer implements RoomArt {
       if (this.light !== this.lightKey(now, weather)) this.build(target, now, weather);
     }
     return { image: this.image, scale: this.scale };
+  }
+
+  /** Frees the layer's pixels (the room was left or the canvas unmounted). */
+  dispose(): void {
+    if (this.own && this.image) releaseCanvas(this.image);
+    this.image = null;
+    this.pending = null;
   }
 }
 

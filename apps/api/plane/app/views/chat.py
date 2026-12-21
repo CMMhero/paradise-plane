@@ -1195,6 +1195,31 @@ class ChatThreadEndpoint(BaseAPIView):
         return _kirim_ke_ruang(request, slug, ruang, penerima_id=user_id)
 
 
+class ChatRuangDmEndpoint(BaseAPIView):
+    """Id ruang DM dengan satu orang, dibuat kalau belum ada.
+
+    Untuk telepon meja di lobby Plaza: panggilan DM butuh ruangnya, padahal DM
+    yang belum pernah berisi pesan tidak muncul di daftar percakapan (sengaja
+    disembunyikan di `ChatConversationsEndpoint`). Membuka thread lewat
+    `ChatThreadEndpoint` juga membuatnya, tapi sekaligus menandai terbaca dan
+    memuat seluruh isinya; di sini hanya id-nya.
+
+    Penjagaannya sama dengan thread: lawan bicara harus anggota aktif
+    workspace ini. Hak menelepon tetap diputuskan `ChatPanggilanTokenEndpoint`.
+    """
+
+    permission_classes = [WorkspaceEntityPermission]
+
+    def get(self, request, slug, user_id):
+        ruang = _ruang_dm(request, slug, user_id)
+        if ruang is None:
+            return Response(
+                {"error": "Orang itu bukan anggota aktif workspace ini."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        return Response({"ruang": str(ruang.id)}, status=status.HTTP_200_OK)
+
+
 class ChatIceEndpoint(BaseAPIView):
     """Server ICE untuk panggilan, berikut kredensial TURN berumur pendek.
 

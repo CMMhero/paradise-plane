@@ -9,6 +9,7 @@ import {
   type RoomObject,
 } from "@plaza/contracts";
 import { doodleStrokes } from "./doodle-store";
+import { onCanvasReset } from "./canvas-reset";
 
 /** The drawing board's pure parts: grid maths, stroke splitting, the send queue and painting (see panel-doodle.tsx). */
 
@@ -120,6 +121,8 @@ export function createStrokeSender(
 
 type Cached = { strokes: readonly DoodleStroke[]; canvas: HTMLCanvasElement };
 const cache = new Map<string, Cached>();
+// A GPU reset wipes the boards blank (canvas-reset.ts): repaint them from their strokes.
+onCanvasReset(() => cache.clear());
 
 /** Paints the board's strokes onto its footprint. Redrawn into a small canvas only when the strokes change. */
 export function drawDoodleBoard(ctx: CanvasRenderingContext2D, object: RoomObject, _now: number): void {

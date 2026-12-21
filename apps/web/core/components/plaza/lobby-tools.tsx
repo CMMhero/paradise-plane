@@ -7,7 +7,9 @@
  * `hostLobbyTools` untuk PlazaApp: papan widget di ruang lobby (work item
  * saya, pengumuman, stickies, tautan cepat) dan panel kerja lobby (papan Work
  * dengan detail work item Space yang lengkap, buat work item dengan formulir
- * Space yang lengkap, perpustakaan wiki, tautan cepat, work item departemen, inbox notifikasi).
+ * Space yang lengkap, perpustakaan wiki, tautan cepat, work item departemen, inbox notifikasi,
+ * telepon meja yang menelepon lewat panggilan Obrolan, lihat lobby-phone.ts, dan
+ * blok sticky di meja yang membuka stickies Space sendiri, lihat lobby-stickies.tsx).
  * Semuanya dibaca di peramban orangnya dengan sesi Space-nya sendiri lewat
  * layanan Space yang sudah ada;
  * Plaza tidak menyimpan dan tidak meneruskan satu pun ke orang lain. Hak akses
@@ -61,6 +63,8 @@ import {
   wikiCariLobby,
 } from "./lobby-tools-map";
 import { useLobbyScreen } from "./lobby-screen";
+import { usePlazaLobbyPhone } from "./lobby-phone";
+import { LobbyStickyNotes } from "./lobby-stickies";
 import { LobbyCreateWorkItem, LobbyWikiReader, LobbyWorkItemDetail } from "./lobby-work-panels";
 
 const chatService = new ChatService();
@@ -120,6 +124,8 @@ export function usePlazaLobbyTools(slug: string): HostLobbyTools | undefined {
   const pages = isModuleEnabled("pages");
   // Screen (peramban mini lobby) dan file share NAS: lobby-screen.ts.
   const layar = useLobbyScreen(slug, userId, { chat, wiki, stickies });
+  // Telepon meja: panggilan Obrolan Space (lobby-phone.ts). Objeknya stabil.
+  const phone = usePlazaLobbyPhone(slug);
 
   return useMemo(() => {
     if (!slug || !userId) return undefined;
@@ -333,8 +339,11 @@ export function usePlazaLobbyTools(slug: string): HostLobbyTools | undefined {
         const pesan = await chatService.getPesanRuang(slug, ruang.id, false);
         return pengumumanLobby(pesan, { href: `/${slug}/pengumuman`, nama: namaAnggota, teks: teksTanpaMarkdown });
       };
-    if (stickies)
+    if (stickies) {
       tools.stickies = async () => (await stickyService.getStickies(slug, "12:0:0")).results.map(stickyLobby);
+      // Blok sticky di meja lobby: widget stickies Space yang lengkap (lobby-stickies.tsx).
+      tools.StickyNotes = LobbyStickyNotes;
+    }
     if (quickLinks) tools.quickLinks = async () => (await workspaceService.fetchWorkspaceLinks(slug)).map(tautanLobby);
     if (wiki) {
       tools.searchWiki = async (kueri) => {
@@ -362,6 +371,8 @@ export function usePlazaLobbyTools(slug: string): HostLobbyTools | undefined {
       tools.WikiReader = LobbyWikiReader;
     }
 
+    if (phone) tools.phone = phone;
+
     return { ...tools, ...layar };
   }, [
     slug,
@@ -377,5 +388,6 @@ export function usePlazaLobbyTools(slug: string): HostLobbyTools | undefined {
     memberStore,
     issueProject,
     layar,
+    phone,
   ]);
 }

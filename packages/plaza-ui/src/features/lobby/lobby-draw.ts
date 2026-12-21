@@ -11,6 +11,7 @@ import {
   type RoomDoor,
   type RoomObject,
   type Seat,
+  type SeasonId,
 } from "@plaza/contracts";
 import { emoteInfo } from "./emotes";
 import {
@@ -31,9 +32,15 @@ import { drawPetFloor, drawPetOverlays, drawPetsUntil } from "./pets-draw";
 import type { PetFrame } from "./pets-layer";
 import { drawCrittersAbove, drawCrittersBelow } from "./critters";
 import { drawLying, drawObjectFocus, drawObjects, drawStatus, seatPose, tagLift } from "./world-draw";
+import { drawPlasters } from "./world-office-kit";
 import { activityMotion, darkness, drawAirborne, drawDarkness } from "./world-fx";
 import { drawSayings } from "./world-play";
+import { golfPose } from "./minigolf-game";
+import { drawPutter } from "./minigolf-draw";
+import { wardrobeMotion } from "./world-wardrobe";
 import { sameScale, type RoomArt } from "./room-layer";
+import { guarded, trackDepth, unwindTo } from "./draw-guard";
+import { drawSeasonLight, drawSeasonLive } from "./season-decor";
 
 export type DrawPerson = { entry: Entry; pos: Point; isYou: boolean; walking: boolean; facing: LobbyFacing };
 
@@ -67,6 +74,8 @@ export type Scene = {
   pets?: PetFrame;
   /** Milliseconds since the last frame, for eased effects (the lights dimming). */
   dtMs?: number;
+  /** The lobby's season, whose moving decor and light are drawn with the room (season-decor.ts). */
+  season?: SeasonId | null;
 };
 
 const FOCUS_COLOUR = "#e5533d";
@@ -93,8 +102,13 @@ function drawCharacter(ctx: CanvasRenderingContext2D, scene: Scene, drawn: DrawP
   const seed = figureSeed(person.sub);
   const bob = walking && !seated && !reducedMotion ? strideBob(walkStep(now, seed)) : 0;
   const hy = headY(seated, bob);
-  const body = reducedMotion ? null : (emoteMotion(entry, now) ?? activityMotion(room, person, pos, now));
+  const body = reducedMotion
+    ? null
+    : (emoteMotion(entry, now) ?? wardrobeMotion(person.sub, facing, now) ?? activityMotion(room, person, pos, now));
   const lean = leanFor(person.sub, pos.x, pos.y, scene.dtMs ?? 16, now, reducedMotion || seated);
+  // Mini golf: standing at the ball, the figure takes a putting stance and holds the putter.
+  const golf =
+    room.id === "garden" && !seated && !walking ? golfPose(person.sub, isYou ? person.sub : null, pos, now) : null;
 
   ctx.save();
   ctx.translate(pos.x, pos.y);
@@ -121,7 +135,7 @@ function drawCharacter(ctx: CanvasRenderingContext2D, scene: Scene, drawn: DrawP
     avatar: person.avatar,
     initials: person.initials,
     photo: person.photo,
-    facing: seated ? (seatFacing(room, person.seat) ?? facing) : facing,
+    facing: seated ? (seatFacing(room, person.seat) ?? facing) : (golf?.facing ?? facing),
     seated,
     walking,
     now,
@@ -131,7 +145,9 @@ function drawCharacter(ctx: CanvasRenderingContext2D, scene: Scene, drawn: DrawP
     seed,
     lean,
     mood: emoteMood(emoteAt(entry, now)?.emote),
+    grip: golf?.grip ?? null,
   });
+  if (golf) drawPutter(ctx, golf);
 
   // The focus ring: the person's own timer, or the room clock for someone at a desk.
   let ring: { share: number; colour: string } | null = null;
@@ -369,28 +385,42 @@ function drawAreaLabels(ctx: CanvasRenderingContext2D, scene: Scene) {
   }
 }
 
-/** One frame: the painted room, hints, people back to front, then their tags, bubbles and emotes on top. */
+/**
+ * One frame: the painted room, hints, people back to front, then their tags, bubbles and emotes on
+ * top. Every step runs guarded (draw-guard.ts): a painter that throws loses only its own part of
+ * the frame, never the rest, and never leaves canvas state behind for the frames after it.
+ */
 export function drawScene(ctx: CanvasRenderingContext2D, scene: Scene) {
   const { camera, dpr, room, view } = scene;
+  trackDepth(ctx);
+  // Anything a painter left saved in an earlier frame (outside a guard) goes before we start.
+  unwindTo(ctx, 0);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = "source-over";
   ctx.fillStyle = "#1c1f26";
   ctx.fillRect(0, 0, view.width * dpr, view.height * dpr);
   const k = camera.scale * dpr;
   // The painted room lands on whole device pixels so it never shimmers as the camera glides; the
   // people and everything else stay on the exact camera, so they move smoothly. At its own scale
   // the layer is copied pixel for pixel; mid-zoom (or past its size cap) it is scaled, smoothly.
-  const layer = scene.art.frame(k, scene.now);
-  const exact = sameScale(layer.scale, k);
-  const f = exact ? 1 : k / layer.scale;
-  ctx.setTransform(f, 0, 0, f, Math.round(-camera.x * k), Math.round(-camera.y * k));
-  ctx.imageSmoothingEnabled = !exact;
-  ctx.drawImage(layer.image, 0, 0);
+  guarded(ctx, "room layer", () => {
+    const layer = scene.art.frame(k, scene.now);
+    if (!layer.image) return;
+    const exact = sameScale(layer.scale, k);
+    const f = exact ? 1 : k / layer.scale;
+    ctx.setTransform(f, 0, 0, f, Math.round(-camera.x * k), Math.round(-camera.y * k));
+    ctx.imageSmoothingEnabled = !exact;
+    ctx.drawImage(layer.image, 0, 0);
+  });
   ctx.imageSmoothingEnabled = false;
   ctx.setTransform(k, 0, 0, k, -camera.x * k, -camera.y * k);
-  drawAreaLabels(ctx, scene);
-  for (const sign of scene.doors) drawDoorSign(ctx, scene, sign);
+  guarded(ctx, "area labels", () => drawAreaLabels(ctx, scene));
+  for (const sign of scene.doors) guarded(ctx, "door sign", () => drawDoorSign(ctx, scene, sign));
 
-  drawObjects(ctx, scene);
+  guarded(ctx, "objects", () => drawObjects(ctx, scene));
+  const season = scene.season;
+  if (season) guarded(ctx, "season decor", () => drawSeasonLive(ctx, { ...scene, season }));
   const critters = {
     room,
     now: scene.now,
@@ -398,37 +428,50 @@ export function drawScene(ctx: CanvasRenderingContext2D, scene: Scene) {
     people: scene.people.map((p) => p.pos),
     reducedMotion: scene.reducedMotion,
   };
-  drawCrittersBelow(ctx, critters);
-  for (const { seat, active } of scene.seats) drawSeatHint(ctx, scene, seat, active);
-  if (scene.target) {
-    ctx.strokeStyle = scene.accent;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.ellipse(scene.target.x, scene.target.y + R * 0.75, 8, 4, 0, 0, Math.PI * 2);
-    ctx.stroke();
-  }
+  guarded(ctx, "critters", () => drawCrittersBelow(ctx, critters));
+  for (const { seat, active } of scene.seats) guarded(ctx, "seat hint", () => drawSeatHint(ctx, scene, seat, active));
+  const target = scene.target;
+  if (target)
+    guarded(ctx, "walk target", () => {
+      ctx.strokeStyle = scene.accent;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(target.x, target.y + R * 0.75, 8, 4, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    });
 
   const people = [...scene.people].sort((a, b) => a.pos.y - b.pos.y);
   const pets = scene.pets;
-  if (pets) drawPetFloor(ctx, pets.cushions);
+  if (pets) guarded(ctx, "pet cushions", () => drawPetFloor(ctx, pets.cushions));
   let pet = 0;
   for (const person of people) {
-    if (pets) pet = drawPetsUntil(ctx, pets, pet, person.pos.y, scene.accent);
-    drawCharacter(ctx, scene, person);
+    if (pets)
+      guarded(ctx, "pets", () => {
+        pet = drawPetsUntil(ctx, pets, pet, person.pos.y, scene.accent);
+      });
+    guarded(ctx, "character", () => drawCharacter(ctx, scene, person));
   }
-  if (pets) drawPetsUntil(ctx, pets, pet, Infinity, scene.accent);
-  for (const person of people) drawStatus(ctx, scene, person);
-  drawCrittersAbove(ctx, critters);
-  drawAirborne(ctx, room, scene.now);
+  if (pets) guarded(ctx, "pets", () => void drawPetsUntil(ctx, pets, pet, Infinity, scene.accent));
+  for (const person of people) guarded(ctx, "status", () => drawStatus(ctx, scene, person));
+  // Plasters from the first aid kits, on heads (world-office-kit.ts); free while nobody wears one.
+  guarded(ctx, "plasters", () => drawPlasters(ctx, people, room, scene.now));
+  guarded(ctx, "critters", () => drawCrittersAbove(ctx, critters));
+  guarded(ctx, "airborne", () => drawAirborne(ctx, room, scene.now));
   // Lights off: the night tint goes over the room and everyone in it; labels stay bright on top.
-  drawDarkness(ctx, room, darkness(room, scene.now, scene.dtMs ?? 16, scene.reducedMotion));
-  drawObjectFocus(ctx, scene);
-  if (pets) drawPetOverlays(ctx, pets, scene);
-  drawSayings(ctx, scene.now, scene.font, (px) => screenUnits(px, scene));
-  for (const person of people) {
-    const top = drawTag(ctx, scene, person);
-    drawEmote(ctx, scene, person.entry, person.pos, top);
-    const bubble = bubbleAt(person.entry, scene.now);
-    if (bubble) drawBubble(ctx, scene, bubble, person.pos.x, top);
-  }
+  let dark = 0;
+  guarded(ctx, "darkness", () => {
+    dark = darkness(room, scene.now, scene.dtMs ?? 16, scene.reducedMotion);
+    drawDarkness(ctx, room, dark);
+  });
+  if (season) guarded(ctx, "season light", () => drawSeasonLight(ctx, { ...scene, season, dark }));
+  guarded(ctx, "object focus", () => drawObjectFocus(ctx, scene));
+  if (pets) guarded(ctx, "pet overlays", () => drawPetOverlays(ctx, pets, scene));
+  guarded(ctx, "sayings", () => drawSayings(ctx, scene.now, scene.font, (px) => screenUnits(px, scene)));
+  for (const person of people)
+    guarded(ctx, "name tag", () => {
+      const top = drawTag(ctx, scene, person);
+      drawEmote(ctx, scene, person.entry, person.pos, top);
+      const bubble = bubbleAt(person.entry, scene.now);
+      if (bubble) drawBubble(ctx, scene, bubble, person.pos.x, top);
+    });
 }

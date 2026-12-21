@@ -1,12 +1,13 @@
-import { LOBBY_ROOMS, LOBBY_SECRETS, objectKind, roomById, type RoomObject } from "@plaza/contracts";
+import { CLEAR_WEATHER, LOBBY_ROOMS, LOBBY_SECRETS, objectKind, roomById, type RoomObject } from "@plaza/contracts";
 import { afterEach, describe, expect, test } from "vite-plus/test";
 import { boardFeed } from "./boards/board-feed";
 import { THING_ART } from "./room-art-props";
 import { clockSaying, colonOn, handAngles, ledText, wishTime } from "./world-clocks";
 import { activityMotion, burst, goldenCup, konamiKey, pickUpPlane, resetFx, stepPlay, throwPlane } from "./world-fx";
 import { objectAction, objectHandler, objectVerb } from "./world-objects";
+import { setWeather } from "./weather";
 import { plantState, rcCarAt, TIPS, vaneAngle } from "./world-props";
-import { readPlay, resetPlay, setPlayFrame, setPlaySender, type PlayFrame } from "./world-play";
+import { foundFeat, readPlay, resetPlay, setPlayFrame, setPlaySender, stepFeat, type PlayFrame } from "./world-play";
 
 const NEW_KINDS = new Set(["clock", "prop", "doodle", "exercise", "play", "toggle", "camera", "tv"]);
 const things = LOBBY_ROOMS.flatMap((room) =>
@@ -203,7 +204,8 @@ describe("secrets and play in the room", () => {
 
   test("a piggy bank fills at ten coins and tells the server once", () => {
     const sent: unknown[] = [];
-    setPlaySender((data) => sent.push(data));
+    // Shared plays (`prop`, lobby-props.ts) go out on every coin; only the secret is counted here.
+    setPlaySender((data) => (data as { kind: string }).kind !== "prop" && sent.push(data));
     const cafe = roomById("cafe");
     const piggy = cafe.objects.find((object) => object.bind === "piggy")!;
     setPlayFrame(frameIn("cafe", { self: piggy.stand }));
@@ -211,6 +213,83 @@ describe("secrets and play in the room", () => {
     for (let i = 0; i < 20; i++)
       run({ object: piggy, room: cafe, openPath: () => {}, openTool: () => {}, toast: () => {} });
     expect(sent).toEqual([{ kind: "secret", id: "piggy-full" }]);
+  });
+
+  test("a feat is sent once per visit, and a counted one only when its goal is reached", () => {
+    const sent: unknown[] = [];
+    setPlaySender((data) => sent.push(data));
+    setPlayFrame(frameIn("garden", { self: { x: 10, y: 10 } }));
+    for (let i = 0; i < 4; i++) stepFeat("feed-birds", 5);
+    expect(sent).toEqual([]);
+    expect(readPlay("feat.feed-birds", 0)).toBe(4);
+    stepFeat("feed-birds", 5);
+    stepFeat("feed-birds", 5);
+    expect(sent).toEqual([{ kind: "feat", id: "feed-birds" }]);
+    // The count stops at the goal.
+    expect(readPlay("feat.feed-birds", 0)).toBe(5);
+    foundFeat("clockwork");
+    foundFeat("clockwork");
+    expect(sent).toEqual([
+      { kind: "feat", id: "feed-birds" },
+      { kind: "feat", id: "clockwork" },
+    ]);
+  });
+
+  test("feeding the tank and the pond both count for the fish feat; the bird feeder for the birds", () => {
+    const sent: unknown[] = [];
+    // Each feed is also shared with the room (`prop`); only the feats are counted here.
+    setPlaySender((data) => (data as { kind: string }).kind !== "prop" && sent.push(data));
+    const run = (roomId: "cafe" | "garden", bind: string) => {
+      const room = roomById(roomId);
+      const object = room.objects.find((candidate) => candidate.bind === bind)!;
+      setPlayFrame(frameIn(roomId, { self: object.stand }));
+      objectHandler(object)!.run!({ object, room, openPath: () => {}, openTool: () => {}, toast: () => {} });
+    };
+    // Each feed has a cooldown by the browser's clock; step the clock with fake time.
+    let t = 1_000_000;
+    const realNow = Date.now;
+    Date.now = () => (t += 20_000);
+    try {
+      run("cafe", "fishtank");
+      run("garden", "pondfeed");
+      run("cafe", "fishtank");
+      run("garden", "pondfeed");
+      expect(sent).toEqual([]);
+      run("cafe", "fishtank");
+      expect(sent).toEqual([{ kind: "feat", id: "feed-fish" }]);
+      for (let i = 0; i < 5; i++) run("garden", "feeder");
+      expect(sent).toContainEqual({ kind: "feat", id: "feed-birds" });
+    } finally {
+      Date.now = realNow;
+    }
+  });
+
+  test("the three wish minutes together are the Clockwork feat; one wish is the secret alone", () => {
+    const sent: unknown[] = [];
+    setPlaySender((data) => sent.push(data));
+    const room = roomById("hallway");
+    const clock = room.objects.find((object) => object.kind === "clock")!;
+    setPlayFrame(frameIn("hallway", { self: clock.stand }));
+    const at = (h: number, m: number) => new Date(2026, 11, 20, h, m, 5).getTime();
+    const realNow = Date.now;
+    try {
+      for (const [h, m] of [
+        [11, 11],
+        [12, 34],
+      ] as const) {
+        Date.now = () => at(h, m);
+        objectHandler(clock)!.run!({ object: clock, room, openPath: () => {}, openTool: () => {}, toast: () => {} });
+      }
+      expect(sent).toEqual([{ kind: "secret", id: "make-a-wish" }]);
+      Date.now = () => at(22, 22);
+      objectHandler(clock)!.run!({ object: clock, room, openPath: () => {}, openTool: () => {}, toast: () => {} });
+      expect(sent).toEqual([
+        { kind: "secret", id: "make-a-wish" },
+        { kind: "feat", id: "clockwork" },
+      ]);
+    } finally {
+      Date.now = realNow;
+    }
   });
 
   test("standing quietly before the hallway painting reveals its message", () => {
@@ -224,6 +303,29 @@ describe("secrets and play in the room", () => {
     expect(sent).toEqual([]);
     stepPlay({ room: hallway, self: painting.stand, moving: false, status: null, pets: [], now: 6_000 });
     expect(sent).toEqual([{ kind: "secret", id: "hidden-message" }]);
+  });
+
+  test("a storm minute and a stop at the reception desk each earn their feat", () => {
+    const sent: unknown[] = [];
+    setPlaySender((data) => sent.push(data));
+    const hallway = roomById("hallway");
+    const desk = hallway.objects.find((object) => object.bind === "reception")!;
+    setPlayFrame(frameIn("hallway", { self: desk.stand }));
+    const step = (now: number) =>
+      stepPlay({ room: hallway, self: desk.stand, moving: false, status: null, pets: [], now });
+    step(1_000);
+    step(1_200);
+    expect(sent).toEqual([]);
+    step(3_000);
+    expect(sent).toEqual([{ kind: "feat", id: "find-receptionist" }]);
+
+    setWeather({ kind: "storm", intensity: 1 } as never);
+    try {
+      for (let now = 4_000; now <= 70_000; now += 200) step(now);
+      expect(sent).toContainEqual({ kind: "feat", id: "storm-proof" });
+    } finally {
+      setWeather(CLEAR_WEATHER);
+    }
   });
 
   test("paper planes land inside the room and can be picked up there", () => {
@@ -241,13 +343,23 @@ describe("secrets and play in the room", () => {
   });
 
   test("someone on the treadmill jogs; nobody else moves", () => {
-    const rest = roomById("rest");
+    // The gym corner moved from the rest area to the gym in v2.35.
+    const rest = roomById("gym");
     const treadmill: RoomObject = rest.objects.find((object) => object.bind === "treadmill")!;
     const status = { kind: "workout" as const, until: new Date(10_000).toISOString() };
     const motion = [0, 40, 80, 120].map((now) => activityMotion(rest, { status }, treadmill.stand, now)?.lift ?? 0);
     expect(Math.max(...motion)).toBeGreaterThan(0);
     expect(activityMotion(rest, { status: null }, treadmill.stand, 40)).toBeNull();
     expect(activityMotion(rest, { status }, treadmill.stand, 20_000)).toBeNull();
+    // The newer machines move their user too: pedalling, rowing, reps.
+    for (const bind of ["bike", "rower", "benchpress", "squat", "kettlebell", "crosstrainer"]) {
+      const machine = rest.objects.find((object) => object.bind === bind)!;
+      const moves = [0, 300, 600, 900].map((now) => {
+        const m = activityMotion(rest, { status }, machine.stand, now);
+        return (m?.lift ?? 0) + Math.abs(m?.turn ?? 0);
+      });
+      expect(Math.max(...moves), bind).toBeGreaterThan(0);
+    }
   });
 });
 

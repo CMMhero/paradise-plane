@@ -1,10 +1,13 @@
 import type { LobbyRoomDef } from "@plaza/contracts";
 import { hashSeed, rand } from "./pets";
+import { feedLocalTank } from "./aquarium-feeds";
+import { drawKoi } from "./fish";
 import { critterShelter, currentWeather } from "./weather";
 
 /**
- * Ambient critters for the garden and the cafe's fish tank: birds, butterflies, bees, squirrels,
- * pond fish, frogs, ducks and tank fish. They are decoration: nobody syncs them and nothing
+ * Ambient critters for the garden: birds, butterflies, bees, squirrels, pond fish, frogs and
+ * ducks (the cafe's fish tank is an aquarium now: aquarium.ts and fish.ts). They are decoration:
+ * nobody syncs them and nothing
  * collides with them.
  *
  * Like the resident pets (pets.ts), the resting behaviour is a pure function of the clock, so
@@ -183,24 +186,6 @@ const DUCK_LOOPS: readonly Loop[] = [
   { cx: 780, cy: 495, ax: 105, ay: 38, w: -TAU / 62_000, p: 3.1, q: 0.2, fy: 1 },
 ];
 
-const TANK = { x: 900, y: 500, w: 80, h: 54, inset: 6 };
-const TANK_BOX = {
-  minX: TANK.x + TANK.inset + 3,
-  maxX: TANK.x + TANK.w - TANK.inset - 3,
-  minY: TANK.y + TANK.inset + 3,
-  maxY: TANK.y + TANK.h - TANK.inset - 2,
-};
-const TANK_LOOPS: readonly Loop[] = Array.from({ length: 5 }, (_, i) => ({
-  cx: 940 + (rnd(i, 1, 1) - 0.5) * 8,
-  cy: 528 + (rnd(i, 1, 2) - 0.5) * 6,
-  ax: 20 + rnd(i, 1, 3) * 8,
-  ay: 7 + rnd(i, 1, 4) * 5,
-  w: (i % 2 === 0 ? 1 : -1) * (TAU / (9000 + rnd(i, 1, 5) * 7000)),
-  p: rnd(i, 1, 6) * TAU,
-  q: rnd(i, 1, 7) * TAU,
-  fy: 2,
-}));
-
 const out: Pt = { x: 0, y: 0 };
 
 function loopAt(l: Loop, t: number, to: Pt) {
@@ -292,16 +277,7 @@ type Garden = {
   feederUntil: number;
 };
 
-type Cafe = {
-  stamp: number;
-  still: boolean;
-  fish: Swimmer[];
-  feedAt: number;
-  pelletX: number[];
-};
-
 let garden: Garden | null = null;
-let cafe: Cafe | null = null;
 const NEVER = -1e15;
 
 const swimmers = (n: number): Swimmer[] => Array.from({ length: n }, () => ({ x: 0, y: 0, hx: 1, hy: 0 }));
@@ -347,18 +323,9 @@ function newGarden(): Garden {
   };
 }
 
-const newCafe = (): Cafe => ({
-  stamp: NEVER,
-  still: false,
-  fish: swimmers(TANK_LOOPS.length),
-  feedAt: NEVER,
-  pelletX: [926, 940, 954],
-});
-
 /** For tests: drops all state. */
 export function resetCritters(): void {
   garden = null;
-  cafe = null;
 }
 
 function addRipple(g: Garden, x: number, y: number, now: number) {
@@ -391,17 +358,15 @@ export function feedPond(at: { x: number; y: number }, now: number): void {
   }
 }
 
-/** Pellets on the cafe tank's water; its fish rise to eat. */
+/** Flakes on the cafe tank's water (drawn by aquarium.ts; this browser only). */
 export function feedTank(now: number): void {
-  (cafe ??= newCafe()).feedAt = now;
+  feedLocalTank("cafe", "fishtank", now);
 }
 
 /** Seed on the bird feeder: birds fly in and perch/peck around it for ~20 s. */
 export function feedBirds(now: number): void {
   (garden ??= newGarden()).feederUntil = now + FEED_BIRDS_MS;
 }
-
-const TANK_FEED_MS = 6000;
 
 // ---------------------------------------------------------------------------------------------
 // Garden step
@@ -724,54 +689,20 @@ function stepGarden(g: Garden, frame: CritterFrame, dt: number) {
   }
 }
 
-// ---------------------------------------------------------------------------------------------
-// Cafe step
-
-function stepCafe(c: Cafe, frame: CritterFrame) {
-  const { now } = frame;
-  const still = frame.reducedMotion;
-  const t = still ? 0 : now;
-  c.still = still;
-  c.stamp = now;
-  const age = now - c.feedAt;
-  const feeding = !still && age >= 0 && age <= TANK_FEED_MS;
-  const swarm = feeding ? Math.min(smooth(age / 900), smooth((TANK_FEED_MS - age) / 1500)) : 0;
-  for (let i = 0; i < c.fish.length; i++) {
-    loopAt(TANK_LOOPS[i]!, t, pathA);
-    loopAt(TANK_LOOPS[i]!, t + 120, pathB);
-    let target: Pt | null = null;
-    if (swarm > 0) {
-      tgt.x = c.pelletX[i % c.pelletX.length]! + (i - 2) * 2 + 2 * Math.sin(now / 200 + i);
-      tgt.y = TANK_BOX.minY + 1 + 1.5 * Math.sin(now / 240 + i * 2);
-      target = tgt;
-    }
-    const s = c.fish[i]!;
-    placeSwimmer(s, pathA, pathB, target, swarm);
-    s.x = clamp(s.x, TANK_BOX.minX, TANK_BOX.maxX);
-    s.y = clamp(s.y, TANK_BOX.minY, TANK_BOX.maxY);
-  }
-}
-
 /** Steps the critters of `frame.room` (spooking, feeding) and keeps per-room state. Cheap no-op for rooms without critters. */
 export function stepCritters(frame: CritterFrame): void {
   const id = frame.room.id;
   const dt = clamp(frame.dtMs, 0, MAX_DT);
   if (id === "garden") stepGarden((garden ??= newGarden()), frame, dt);
-  else if (id === "cafe") stepCafe((cafe ??= newCafe()), frame);
 }
 
 /** Draw before anyone stepped this frame (or stepped another time): paint from a zero-length step. */
-function primed(frame: CritterFrame): Garden | Cafe | null {
+function primed(frame: CritterFrame): Garden | null {
   const id = frame.room.id;
   if (id === "garden") {
     const g = (garden ??= newGarden());
     if (g.stamp !== frame.now || g.still !== frame.reducedMotion) stepGarden(g, frame, 0);
     return g;
-  }
-  if (id === "cafe") {
-    const c = (cafe ??= newCafe());
-    if (c.stamp !== frame.now || c.still !== frame.reducedMotion) stepCafe(c, frame);
-    return c;
   }
   return null;
 }
@@ -804,13 +735,6 @@ const KOI: readonly (readonly [string, string])[] = [
   ["#fff4e0", "#f08a24"],
   ["#e0592a", "#f4efe6"],
 ];
-const TROPICAL: readonly (readonly [string, string])[] = [
-  ["#ffd23f", "#f08a24"],
-  ["#ff5d8f", "#ffd1e0"],
-  ["#3ec1d3", "#1c6f86"],
-  ["#ff8c42", "#fff4e0"],
-  ["#7b5cff", "#c9bcff"],
-];
 
 /**
  * The tail's swing for fish `i` at `now`, in radians: a sinuous beat, quicker for small tank fish.
@@ -823,29 +747,9 @@ export const finBeat = (i: number, now: number, koi: boolean, still: boolean): n
  * A fish pointing along (hx, hy): a tapered body that bends with the beat, a patch, a fanned tail
  * and fins. Koi sit under the water, so they are drawn a little faded.
  */
-function drawFish(ctx: Ctx, s: Swimmer, colours: readonly [string, string], beat: number, koi: boolean) {
-  const [body, patch] = colours;
-  const len = koi ? 8 : 5.5;
-  ctx.save();
-  ctx.translate(s.x, s.y);
-  ctx.rotate(Math.atan2(s.hy, s.hx) + beat * 0.25);
-  if (koi) ctx.globalAlpha = 0.88;
-  // Tail, swinging the other way to the head.
-  ctx.save();
-  ctx.translate(-len * 0.45, 0);
-  ctx.rotate(-beat);
-  ctx.fillStyle = patch;
-  ctx.beginPath();
-  ctx.moveTo(0, 0);
-  ctx.quadraticCurveTo(-len * 0.35, -len * 0.3, -len * 0.45, -len * 0.28);
-  ctx.quadraticCurveTo(-len * 0.3, 0, -len * 0.45, len * 0.28);
-  ctx.quadraticCurveTo(-len * 0.35, len * 0.3, 0, 0);
-  ctx.fill();
-  ctx.restore();
-  oval(ctx, 0, 0, len * 0.5, len * 0.2, body);
-  oval(ctx, len * 0.05, -len * 0.04, len * 0.2, len * 0.1, patch);
-  ctx.globalAlpha = 1;
-  ctx.restore();
+function drawFish(ctx: Ctx, s: Swimmer, colours: readonly [string, string], phase: number, still: boolean) {
+  // Seen from above: the procedural spine body of fish.ts, the wave running down it at the beat.
+  drawKoi(ctx, s.x, s.y, Math.atan2(s.hy, s.hx), 9, phase, still, colours);
 }
 
 function drawDuck(ctx: Ctx, d: Duck, i: number, now: number, still: boolean) {
@@ -1065,7 +969,7 @@ export function drawCrittersBelow(ctx: Ctx, frame: CritterFrame): void {
     const g = s as Garden;
     const anim = g.still ? 0 : now;
     for (let i = 0; i < g.fish.length; i++)
-      drawFish(ctx, g.fish[i]!, KOI[i % KOI.length]!, finBeat(i, now, true, g.still), true);
+      drawFish(ctx, g.fish[i]!, KOI[i % KOI.length]!, now / 210 + i * 1.3, g.still);
     const feedAge = now - g.pondFeedAt;
     if (!g.still && feedAge >= 0 && feedAge <= FEED_POND_MS) {
       // Pellets float, shrink as the koi nibble them, and are gone when the food runs out.
@@ -1080,28 +984,6 @@ export function drawCrittersBelow(ctx: Ctx, frame: CritterFrame): void {
     }
     for (let i = 0; i < g.squirrels.length; i++) drawSquirrel(ctx, g.squirrels[i]!, anim);
     return;
-  }
-  const c = s as Cafe;
-  for (let i = 0; i < c.fish.length; i++)
-    drawFish(ctx, c.fish[i]!, TROPICAL[i % TROPICAL.length]!, finBeat(i, now, false, c.still), false);
-  // Bubbles rise from the gravel, wobbling, and loop.
-  for (let i = 0; i < 3; i++) {
-    const period = 3200 + i * 700;
-    const f = c.still ? 0.3 + i * 0.2 : ((now + i * 1100) % period) / period;
-    dot(
-      ctx,
-      920 + i * 22 + (c.still ? 0 : 1.5 * Math.sin(f * TAU * 2)),
-      TANK_BOX.maxY - f * (TANK_BOX.maxY - TANK_BOX.minY),
-      0.5 + f * 0.6,
-      "#d7eefa",
-    );
-  }
-  const age = now - c.feedAt;
-  if (!c.still && age >= 0 && age <= TANK_FEED_MS) {
-    // Flakes sink slowly from the surface and are eaten away.
-    const sink = Math.min(age / 3000, 1) * 12;
-    const size = age > TANK_FEED_MS * 0.7 ? 0.6 : 1.1;
-    for (let i = 0; i < c.pelletX.length; i++) dot(ctx, c.pelletX[i]!, TANK_BOX.minY + sink, size, "#d9b36a");
   }
 }
 
@@ -1141,6 +1023,5 @@ export function critterSnapshot(): CritterProbe[] {
     garden.butterflies.forEach((b, i) => add("butterfly", i, b));
     garden.bees.forEach((b, i) => add("bee", i, b));
   }
-  if (cafe) cafe.fish.forEach((f, i) => add("tank", i, f));
   return rows;
 }

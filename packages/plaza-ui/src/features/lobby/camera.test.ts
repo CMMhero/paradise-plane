@@ -1,10 +1,16 @@
 import { roomById } from "@plaza/contracts";
 import { describe, expect, test, vi } from "vite-plus/test";
 import {
+  cameraCentre,
+  clampLook,
   clampZoom,
   createFollow,
+  createPanStore,
   createZoomStore,
+  decayGlide,
+  dragLook,
   easeZoom,
+  pastPanThreshold,
   follow,
   pinchZoom,
   readZoom,
@@ -234,5 +240,69 @@ describe("camera follow", () => {
       expect(back.x).toBeCloseTo(77.3, 9);
       expect(back.y).toBeCloseTo(211.9, 9);
     }
+  });
+});
+
+describe("drag to pan", () => {
+  const view = { width: 400, height: 300 };
+
+  test("a press becomes a drag only past the threshold", () => {
+    expect(pastPanThreshold({ x: 10, y: 10 }, { x: 14, y: 14 })).toBe(false);
+    expect(pastPanThreshold({ x: 10, y: 10 }, { x: 17, y: 10 })).toBe(true);
+  });
+
+  test("a pan starts from the middle of what you see, and that centre gives the same camera back", () => {
+    const camera = cameraFor(lounge, view, { x: 300, y: 260 }, 40, 1.5);
+    const centre = cameraCentre(camera, view, 40);
+    const again = cameraFor(lounge, view, centre, 40, 1.5);
+    expect(again.x).toBeCloseTo(camera.x, 6);
+    expect(again.y).toBeCloseTo(camera.y, 6);
+  });
+
+  test("dragging moves the look against the finger, scaled to room units", () => {
+    expect(dragLook({ x: 100, y: 100 }, 20, -10, 2)).toEqual({ x: 90, y: 105 });
+  });
+
+  test("the look is clamped to where the camera can centre, and a room smaller than the view centres", () => {
+    const size = { width: 1000, height: 800 };
+    expect(clampLook(size, view, 1, 0, { x: -500, y: 5000 })).toEqual({ x: 200, y: 650 });
+    expect(clampLook(size, view, 1, 0, { x: 500, y: 400 })).toEqual({ x: 500, y: 400 });
+    // The bar inset shrinks the shown height.
+    expect(clampLook(size, view, 1, 100, { x: 500, y: 0 }).y).toBe(100);
+    expect(clampLook({ width: 300, height: 200 }, view, 1, 0, { x: 0, y: 0 })).toEqual({ x: 150, y: 100 });
+  });
+
+  test("a clamped look never pushes the camera out of the room", () => {
+    const camera = cameraFor(lounge, view, null, 40, 2);
+    const look = clampLook(lounge.size, view, camera.scale, 40, { x: -9999, y: -9999 });
+    const at = cameraFor(lounge, view, look, 40, 2);
+    expect(at.x).toBeCloseTo(0, 6);
+    expect(at.y).toBeCloseTo(0, 6);
+  });
+
+  test("a flick glides and stops", () => {
+    let v = { x: 1, y: -0.5 };
+    v = decayGlide(v, 16);
+    expect(v.x).toBeGreaterThan(0.9);
+    expect(v.x).toBeLessThan(1);
+    for (let i = 0; i < 200; i++) v = decayGlide(v, 16);
+    expect(v).toEqual({ x: 0, y: 0 });
+  });
+
+  test("the store tells listeners only when panning starts or ends (recenter)", () => {
+    const pan = createPanStore();
+    const listener = vi.fn();
+    pan.subscribe(listener);
+    expect(pan.get()).toBeNull();
+    pan.set({ x: 10, y: 20 });
+    pan.set({ x: 11, y: 21 });
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(pan.get()).toEqual({ x: 11, y: 21 });
+    pan.set({ x: Number.NaN, y: 0 });
+    expect(pan.get()).toEqual({ x: 11, y: 21 });
+    pan.clear();
+    pan.clear();
+    expect(listener).toHaveBeenCalledTimes(2);
+    expect(pan.get()).toBeNull();
   });
 });

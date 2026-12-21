@@ -94,13 +94,14 @@ const cushion = (x: number, y: number): PetSpot => ({ x, y, kind: "cushion" });
 
 /** Rooms with pets. A room missing here has none. Coordinates are lobby units (see lobby-rooms.ts). */
 export const PET_AREAS: Partial<Record<LobbyRoomId, RoomPetArea>> = {
+  // The reception lobby (v2.35): round the front of the desk, the open floor and the waiting rug.
   hallway: {
     roam: [
-      { x: 280, y: 190, w: 520, h: 230 },
-      { x: 1120, y: 190, w: 440, h: 230 },
-      { x: 880, y: 220, w: 160, h: 240 },
+      { x: 300, y: 330, w: 520, h: 200 },
+      { x: 1120, y: 190, w: 280, h: 110 },
+      { x: 1500, y: 330, w: 140, h: 300 },
     ],
-    naps: [cushion(420, 470), { x: 960, y: 470, kind: "rug" }],
+    naps: [cushion(420, 470), { x: 1200, y: 560, kind: "rug" }],
   },
   lounge: {
     roam: [

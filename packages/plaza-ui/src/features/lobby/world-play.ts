@@ -1,5 +1,14 @@
-import { secretById, type LobbyRoomDef, type LobbySecretId, type ObjectUse, type RoomObject } from "@plaza/contracts";
+import {
+  featById,
+  secretById,
+  type LobbyFeatId,
+  type LobbyRoomDef,
+  type LobbySecretId,
+  type ObjectUse,
+  type RoomObject,
+} from "@plaza/contracts";
 import { canvasFont } from "./lobby-font";
+import type { DrawPerson } from "./lobby-draw";
 import type { Point } from "./lobby-state";
 import { lobbySession } from "./use-lobby-session";
 
@@ -22,6 +31,8 @@ export type PlayFrame = {
   facing: "up" | "down" | "left" | "right";
   /** Everyone drawn this frame (you included). */
   people: readonly Point[];
+  /** Everyone drawn this frame with their look and facing (mirrors reflect them). */
+  drawn?: readonly DrawPerson[];
   /** Objects whose effect runs (switches that are on), by id, with the browser's clock. */
   objects: ReadonlyMap<string, ObjectUse> | undefined;
   now: number;
@@ -133,9 +144,36 @@ export function foundSecret(id: LobbySecretId, at?: Point, now = Date.now()) {
   }
 }
 
+const doneNow = new Set<string>();
+
+/**
+ * You did something worth a badge (a feat, see lobby-play.ts): a label over you the first time this
+ * visit, and the server records it once for its achievement (it checks room and distance).
+ */
+export function foundFeat(id: LobbyFeatId, at?: Point, now = Date.now()) {
+  const feat = featById(id);
+  if (!feat || doneNow.has(id)) return;
+  doneNow.add(id);
+  const where = at ?? frame?.self;
+  if (where) say(`${feat.emoji} ${feat.name}`, { x: where.x, y: where.y - 40 }, 3_500, now);
+  sendPlay({ kind: "feat", id });
+}
+
+/**
+ * One more step towards a feat that wants `goal` of something (feeds, notes). The count is kept per
+ * account in this browser and stops at `goal`; the feat is reported once it is reached.
+ */
+export function stepFeat(id: LobbyFeatId, goal: number, at?: Point, now = Date.now()) {
+  const key = `feat.${id}`;
+  const steps = Math.min(goal, readPlay<number>(key, 0) + 1);
+  writePlay(key, steps);
+  if (steps >= goal) foundFeat(id, at, now);
+}
+
 /** For tests. */
 export const resetPlay = () => {
   foundNow.clear();
+  doneNow.clear();
   sayings.length = 0;
   frame = null;
   memory.clear();

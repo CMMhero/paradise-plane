@@ -6,7 +6,7 @@ import { Hint } from "../../components/ui/tooltip";
 import { cn } from "../../lib/utils";
 import { useNow } from "../common/use-now";
 import { useLobbyView } from "./use-lobby-session";
-import { sendPlay } from "./world-play";
+import { foundFeat, sendPlay } from "./world-play";
 import { subscribeWatch, useWatch, watchOf } from "./watch-store";
 import { createWatchEngine, roomTarget, type EngineView, type WatchEngine } from "./watch-sync";
 import { createYouTubePlayer, loadYouTubeApi, type PlayerLike } from "./youtube-api";
@@ -164,8 +164,11 @@ function Player({ object, compact, canControl }: Required<Props>) {
           player: created,
           now: Date.now,
           onView: (next) => !cancelled && setView(next),
-          onEnded: (uid, duration) =>
-            sendPlay({ kind: "watch_control", object, uid, action: "ended", position: Math.floor(duration) }),
+          onEnded: (uid, duration) => {
+            sendPlay({ kind: "watch_control", object, uid, action: "ended", position: Math.floor(duration) });
+            // Seen to the end with company: someone else has it open too.
+            if ((watchOf(object)?.state.watchers.length ?? 0) >= 2) foundFeat("watch-party");
+          },
         });
         engineRef.current = engine;
         timer = setInterval(() => engine.sync(target()), 1_000);

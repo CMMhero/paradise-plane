@@ -41,6 +41,28 @@ export const INPUT_EVERY_MS = 100;
 const WEAK_AFTER_MS = 900;
 /** A door request with no answer this long is given up. */
 const DOOR_TIMEOUT_MS = 5_000;
+/**
+ * A room switch the page fades over (a door, the lift) is given up after this long whatever
+ * happened (no answer, a join that failed, a snapshot that never came), so the fade always lifts.
+ */
+export const TRAVEL_MAX_MS = 8_000;
+/**
+ * Room events the snapshot already covers. Any that arrive before it (between the subscription and
+ * the snapshot, or left over from an earlier subscription to the same room) are dropped: applying
+ * them to an empty room could add someone the snapshot then has no reason to remove.
+ */
+const COVERED_BY_SNAPSHOT = new Set<LobbyServerEvent["kind"]>([
+  "join",
+  "leave",
+  "update",
+  "tick",
+  "use",
+  "doodle",
+  "doodle_clear",
+  "watch",
+  "share",
+  "prop",
+]);
 const FLUSH_MS = 120;
 const ROOM_KEY = "plaza-lobby-room";
 const PENDING = Symbol("pending");
@@ -176,6 +198,10 @@ export function createLobbySession(deps: SessionDeps) {
   /** A door asked for and not answered yet. */
   let doorAsk: { door: string; timer: unknown } | null = null;
   let travelling = false;
+  /** The fallback that lifts the fade (see `TRAVEL_MAX_MS`); only the current one acts. */
+  let travelGuard: { timer: unknown } | null = null;
+  /** Subscribed (or resubscribing after a drop) and no snapshot yet: room events wait for it. */
+  let awaitingSnapshot = false;
 
   let hold: RealtimeHold | null = null;
   let offRoom: (() => void) | null = null;
@@ -238,11 +264,14 @@ export function createLobbySession(deps: SessionDeps) {
         if (!parsed.success) return;
         const event = parsed.data;
         if (event.kind === "door") return onDoor(event);
+        if (event.kind === "moved") return onMoved(event.room);
+        if (awaitingSnapshot && COVERED_BY_SNAPSHOT.has(event.kind)) return;
         const change = applyEvent(state.current, event, now());
         if (event.kind === "snapshot") {
           phase = "in";
           triedFull = new Set();
-          travelling = false;
+          awaitingSnapshot = false;
+          endTravel();
           // Inputs walked offline or never confirmed go again, so you carry on from where you are.
           sendInputs(true);
           // Every join (a reconnect, a new room) says whether you are at the tab.
@@ -267,8 +296,14 @@ export function createLobbySession(deps: SessionDeps) {
       case "unsubscribed":
         if (message.reason === "kicked") return kicked(message.until);
         if (message.reason === "too_many") return roomFull();
+        // `moved` follows the `moved` event, which already switched rooms.
         return;
       case "error":
+        // The join itself failed: no snapshot is coming, so the fade must not wait for one.
+        if (message.code === "server_error") {
+          endTravel();
+          return changed(true);
+        }
         if (message.code === "rate_limited" || message.code === "read_only") showNotice(message.code);
         else if (message.code === "muted") {
           state.current.mutedUntil = message.until;
@@ -279,13 +314,48 @@ export function createLobbySession(deps: SessionDeps) {
   }
 
   function onDoor(event: Extract<LobbyServerEvent, { kind: "door" }>) {
+    // An answer nobody waits for (a repeat, or one after the timeout) changes nothing.
     if (!doorAsk || doorAsk.door !== event.door) return;
-    cancel(doorAsk.timer);
-    doorAsk = null;
+    dropDoorAsk();
     if (event.open) return switchTo(event.room);
-    travelling = false;
+    endTravel();
     changed(true);
     emit({ kind: "door_refused", room: event.room, reason: event.reason ?? "full" });
+  }
+
+  /** Another tab (or a reconnect) put you in `next`: this tab follows, so you are in one room. */
+  function onMoved(next: LobbyRoomId) {
+    if (next === room) return;
+    switchTo(next);
+  }
+
+  function dropDoorAsk() {
+    if (doorAsk) cancel(doorAsk.timer);
+    doorAsk = null;
+  }
+
+  /** The fade goes up; it comes down at the next snapshot, a refusal, or `TRAVEL_MAX_MS` at most. */
+  function startTravel() {
+    travelling = true;
+    if (travelGuard) cancel(travelGuard.timer);
+    const guard: { timer: unknown } = { timer: null };
+    guard.timer = schedule(() => {
+      // Assigned after `schedule` returns, so a scheduler that runs at once (tests) finds no guard.
+      if (travelGuard !== guard) return;
+      travelGuard = null;
+      if (!travelling) return;
+      dropDoorAsk();
+      travelling = false;
+      changed(true);
+      emit({ kind: "door_refused", room, reason: "timeout" });
+    }, TRAVEL_MAX_MS);
+    travelGuard = guard;
+  }
+
+  function endTravel() {
+    if (travelGuard) cancel(travelGuard.timer);
+    travelGuard = null;
+    travelling = false;
   }
 
   /** Seals what was gathered and sends what the server has not confirmed. `force` sends now, not on the beat. */
@@ -358,6 +428,7 @@ export function createLobbySession(deps: SessionDeps) {
   }
 
   function roomFull() {
+    endTravel();
     triedFull.add(room);
     offRoom?.();
     offRoom = null;
@@ -375,6 +446,7 @@ export function createLobbySession(deps: SessionDeps) {
     const self = state.current.self?.room.id === room ? state.current.self : null;
     state.current = createLobbyState(roomById(room), self);
     phase = "joining";
+    awaitingSnapshot = true;
     offRoom = hold.client.subscribe(roomChannel(room), onRoomMessage);
   }
 
@@ -384,6 +456,8 @@ export function createLobbySession(deps: SessionDeps) {
     status = hold.status();
     offStatus = hold.onStatus((next) => {
       status = next;
+      // The socket dropped: the new one subscribes again and sends a fresh snapshot to wait for.
+      if (next !== "open") awaitingSnapshot = true;
       // A new socket subscribes again by itself; the snapshot then carries on from your prediction.
       updateLink();
       changed();
@@ -402,6 +476,9 @@ export function createLobbySession(deps: SessionDeps) {
     offRoom = offDirectory = offStatus = offActivity = null;
     hold?.release();
     hold = null;
+    dropDoorAsk();
+    endTravel();
+    awaitingSnapshot = false;
     state.current = createLobbyState(roomById(room));
     phase = "off";
     status = "idle";
@@ -409,6 +486,8 @@ export function createLobbySession(deps: SessionDeps) {
   }
 
   function switchTo(next: LobbyRoomId) {
+    // The old room's answer to a door request can no longer arrive: it is not waited for.
+    dropDoorAsk();
     room = next;
     if (hold) {
       offRoom?.();
@@ -474,14 +553,14 @@ export function createLobbySession(deps: SessionDeps) {
     if (doorAsk || travelling || phase !== "in") return;
     sendInputs(true);
     if (!hold?.client.publish(roomChannel(room), request)) return;
-    travelling = true;
+    startTravel();
     changed(true);
     doorAsk = {
       door: id,
       timer: schedule(() => {
         if (!doorAsk || doorAsk.door !== id) return;
         doorAsk = null;
-        travelling = false;
+        endTravel();
         changed(true);
         emit({ kind: "door_refused", room, reason: "timeout" });
       }, DOOR_TIMEOUT_MS),

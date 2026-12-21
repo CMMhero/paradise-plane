@@ -176,3 +176,101 @@ export function createZoomStore(initial = 1, save: (zoom: number) => void = save
     },
   };
 }
+
+// ---------------------------------------------------------------------------------------------
+// Drag to pan
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * Dragging the map looks around the room without walking. While panned the camera looks at a
+ * fixed room point (the "look") instead of following you; walking by key or stick, the Recenter
+ * button (C) or a new room clears it, and the camera glides back to you. Taps still go through
+ * the same camera, so hit tests stay exact.
+ */
+
+/** CSS pixels a left press (or a finger) travels before it counts as a drag rather than a tap. */
+export const PAN_THRESHOLD = 6;
+/** How long a flick keeps gliding after release, as an exponential time constant. */
+const GLIDE_MS = 220;
+/** Under this speed (CSS px per ms) the glide stops. */
+const GLIDE_STOP = 0.01;
+/** A release this long after the last move is a hold, not a flick: no glide. */
+export const GLIDE_HOLD_MS = 80;
+
+export const pastPanThreshold = (start: Point, at: Point): boolean =>
+  Math.hypot(at.x - start.x, at.y - start.y) > PAN_THRESHOLD;
+
+type View = { width: number; height: number };
+type Cam = { scale: number; x: number; y: number };
+
+/** The room point at the middle of what the camera shows (above the bar inset): where a pan starts. */
+export function cameraCentre(camera: Cam, view: View, insetBottom = 0): Point {
+  const shown = Math.max(1, view.height - insetBottom);
+  return { x: camera.x + view.width / 2 / camera.scale, y: camera.y + shown / 2 / camera.scale };
+}
+
+/**
+ * Keeps a look point where the camera can actually centre on it at `scale`, so dragging past a
+ * wall does nothing and dragging back answers at once. A room smaller than the view centres.
+ */
+export function clampLook(size: View, view: View, scale: number, insetBottom: number, look: Point): Point {
+  const axis = (viewPx: number, length: number, centre: number) => {
+    const span = viewPx / scale;
+    if (span >= length) return length / 2;
+    return Math.min(length - span / 2, Math.max(span / 2, centre));
+  };
+  return {
+    x: axis(view.width, size.width, look.x),
+    y: axis(Math.max(1, view.height - insetBottom), size.height, look.y),
+  };
+}
+
+/** A drag of `dx`, `dy` CSS pixels moves the look the other way: the room follows the finger. */
+export const dragLook = (look: Point, dx: number, dy: number, scale: number): Point => ({
+  x: look.x - dx / scale,
+  y: look.y - dy / scale,
+});
+
+/** A flick's velocity (CSS px per ms) one frame later; zero once it is too slow to see. */
+export function decayGlide(v: Point, dtMs: number): Point {
+  const k = Math.exp(-Math.max(0, dtMs) / GLIDE_MS);
+  const x = v.x * k;
+  const y = v.y * k;
+  return Math.hypot(x, y) < GLIDE_STOP ? { x: 0, y: 0 } : { x, y };
+}
+
+/** The look while panned, or null while the camera follows you. Kept outside React like the zoom. */
+export type PanStore = {
+  get: () => Point | null;
+  set: (look: Point) => void;
+  /** Back to following you (Recenter, walking by hand, a new room). */
+  clear: () => void;
+  /** Listeners hear only the switch between following and panned, not every drag step. */
+  subscribe: (listener: () => void) => () => void;
+};
+
+export function createPanStore(): PanStore {
+  let look: Point | null = null;
+  const listeners = new Set<() => void>();
+  const notify = () => {
+    for (const listener of listeners) listener();
+  };
+  return {
+    get: () => look,
+    set: (next) => {
+      if (!Number.isFinite(next.x) || !Number.isFinite(next.y)) return;
+      const was = look;
+      look = { x: next.x, y: next.y };
+      if (was === null) notify();
+    },
+    clear: () => {
+      if (look === null) return;
+      look = null;
+      notify();
+    },
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+}

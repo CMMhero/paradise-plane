@@ -13,7 +13,7 @@ import { Progress } from "../ui/progress";
 import { Hint } from "../ui/tooltip";
 import { cn } from "../../lib/utils";
 import { ACHIEVEMENTS_KEY, fetchAchievements, putPinned, TIER_LABEL } from "../../lib/streaks-api";
-import { earnedOn, groupAchievements, isMaskedSecret, tierColumns, togglePin } from "./badge-groups";
+import { earnedOn, groupAchievements, isMaskedSecret, secretsProgress, tierColumns, togglePin } from "./badge-groups";
 import { Skeleton } from "../ui/skeleton";
 
 const percent = (share: number) => (share < 0.01 && share > 0 ? "<1%" : `${Math.round(share * 100)}%`);
@@ -225,6 +225,23 @@ function EarnedList({ title, badges }: { title: string; badges: readonly EarnedB
   );
 }
 
+/** "Lobby secrets: 7 of 31 found". Counts only; the names of the ones still hidden stay masked on their cards. */
+function SecretsStrip({ achievements }: { achievements: readonly Achievement[] }) {
+  const { found, total } = secretsProgress(achievements);
+  if (total === 0) return null;
+  return (
+    <Card className="flex flex-col gap-2">
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 className="text-14 font-semibold">Lobby secrets</h2>
+        <p className="text-13 text-secondary" role="status">
+          {found} of {total} found
+        </p>
+      </div>
+      <Progress value={Math.round((found / total) * 100)} aria-label={`${found} of ${total} lobby secrets found`} />
+    </Card>
+  );
+}
+
 export function AchievementList() {
   const client = useQueryClient();
   const query = useQuery({ queryKey: ACHIEVEMENTS_KEY, queryFn: fetchAchievements });
@@ -244,6 +261,7 @@ export function AchievementList() {
     <div className="flex flex-col gap-4">
       <Pinned data={data} />
       <PinPicker data={data} pinnedCodes={pinnedCodes} saving={pin.isPending} onToggle={toggle} />
+      <SecretsStrip achievements={data.achievements} />
       {pin.isError && <p className="text-13 text-danger-primary">That pin did not save. Try again.</p>}
       {groupAchievements(data.achievements).map((section) => (
         <Section key={section.group} title={section.title}>

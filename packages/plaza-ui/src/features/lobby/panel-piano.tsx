@@ -3,7 +3,10 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/utils";
 import { createMusicEmote, pianoKeyFor, PIANO_KEYS, type PianoKey } from "./piano-notes";
-import { readPlay, writePlay } from "./world-play";
+import { readPlay, stepFeat, writePlay } from "./world-play";
+
+/** Notes played that earn the Fingers on the keys feat. */
+const NOTES_FOR_FEAT = 30;
 
 /**
  * The lounge keyboard: ten white keys and five sharps, played by tapping or with A S D F G H J K L
@@ -69,6 +72,7 @@ export function PianoPanel() {
   const play = (piano: PianoKey) => {
     if (!muted) sound(piano.freq);
     emote.current(Date.now());
+    stepFeat("play-keys", NOTES_FOR_FEAT);
     setLit((now) => new Set(now).add(piano.note));
     window.setTimeout(
       () =>

@@ -9,6 +9,8 @@
  * which swing, are drawn live, and they are a handful of round-capped strokes.
  */
 
+import { onCanvasReset } from "./canvas-reset";
+
 type Ctx = CanvasRenderingContext2D;
 const TAU = Math.PI * 2;
 
@@ -151,6 +153,10 @@ export function spriteScale(px: number): number {
 
 /** False once a canvas could not be made, so the figure stops asking and draws everything live. */
 let canMake = true;
+// After a GPU reset (canvas-reset.ts), canvases may be made again.
+onCanvasReset(() => {
+  canMake = true;
+});
 
 function makeCanvas(ref: Ctx, w: number, h: number): { canvas: CanvasImageSource; ctx: Ctx } | null {
   if (!canMake) return null;

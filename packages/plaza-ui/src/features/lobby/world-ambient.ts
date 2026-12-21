@@ -1,10 +1,13 @@
 import type { LobbyRoomDef, LobbyRoomId, OfficeWeather, RoomObject } from "@plaza/contracts";
 import { hashSeed, rand } from "./pets";
+import { fanPower } from "./world-gadgets";
 import { windowsOf } from "./room-art";
+import { FIRE_BED, FIREBOX } from "./room-art-kit";
 import { OUTDOOR } from "./room-art-world";
 import { skyAt } from "./sky";
 import { cloudCover, currentWeather, fogAmount, FLASH_PEAK, lightningLevel, rainAmount, windLean } from "./weather";
 import { switched } from "./world-play";
+import { onCanvasReset } from "./canvas-reset";
 
 /**
  * The room's ambient life, drawn every frame over the still art: dust in the window light, plant
@@ -40,11 +43,10 @@ const MOTES_PER_WINDOW = 8;
 
 /** Potted plants (`plant` in room-art-kit.ts): leaves sway over their canopy. */
 const PLANTS: Partial<Record<LobbyRoomId, readonly Pt[]>> = {
+  // The reception lobby (v2.35): the plant by the garage door and the one on the coffee table.
   hallway: [
-    [60, 150],
-    [1850, 150],
-    [60, 540],
-    [1850, 540],
+    [1550, 300],
+    [1336, 434],
   ],
   lounge: [
     [64, 112],
@@ -90,9 +92,9 @@ const STEAM: Partial<Record<LobbyRoomId, readonly Pt[]>> = {
   ],
 };
 
-/** The lounge fireplace's opening: flames stand on y, between x0 and x1. */
-const FIRE: Partial<Record<LobbyRoomId, { x0: number; x1: number; y: number }>> = {
-  lounge: { x0: 650, x1: 710, y: 107 },
+/** The lounge fireplace: flames stand on y, between x0 and x1, clipped to the firebox opening (room-art-kit.ts). */
+const FIRE: Partial<Record<LobbyRoomId, { x0: number; x1: number; y: number; clip: typeof FIREBOX }>> = {
+  lounge: { ...FIRE_BED, clip: FIREBOX },
 };
 
 /** The lounge's arcade cabinets: screen centres. */
@@ -112,6 +114,11 @@ let sprites: {
   blot: HTMLCanvasElement;
 } | null = null;
 let spritesTried = false;
+// A GPU reset wipes them blank (canvas-reset.ts): make them again on the next frame.
+onCanvasReset(() => {
+  sprites = null;
+  spritesTried = false;
+});
 
 function canvas(w: number, h: number, paint: (g: Ctx) => void): HTMLCanvasElement | null {
   const c = document.createElement("canvas");
@@ -384,7 +391,8 @@ function drawPlants(ctx: Ctx, scene: AmbientScene, fanOn: RoomObject | null, thu
       brushed = dx * dx + dy * dy < 46 * 46;
     }
     const blown = fanOn !== null && Math.abs(fanOn.x - x) < 140 && Math.abs(fanOn.y - y) < 140;
-    r[i] = brushed ? 1 : Math.max(blown ? 0.35 : thunder * 0.4, r[i]! - dt / 1400);
+    const blow = blown && fanOn ? 0.35 * Math.max(0.2, fanPower(fanOn.id)) : 0;
+    r[i] = brushed ? 1 : Math.max(blow || thunder * 0.4, r[i]! - dt / 1400);
     if (!inView(x, y, 40)) continue;
     const t = still ? 0 : now;
     const seed = i * 1.9 + 0.7;
@@ -475,6 +483,10 @@ function drawFire(ctx: Ctx, room: LobbyRoomDef, now: number, p: AmbientPlan) {
   const t = p.sparks ? now : 0;
   const cx = (fire.x0 + fire.x1) / 2;
   ctx.save();
+  // Nothing of the fire shows outside the firebox: sparks rise into the flue and vanish.
+  ctx.beginPath();
+  ctx.rect(fire.clip.x, fire.clip.y, fire.clip.w, fire.clip.h);
+  ctx.clip();
   // Additive blending is the slow path of a CPU canvas: only the small glow uses it.
   const flicker = 0.75 + 0.25 * Math.sin(t / 90) * Math.sin(t / 137 + 1);
   if (s) {
@@ -583,12 +595,17 @@ function drawFanWind(ctx: Ctx, fan: RoomObject, now: number, still: boolean) {
   ctx.lineCap = "round";
   ctx.beginPath();
   ctx.moveTo(rx, ry);
-  for (let k = 1; k <= 4; k++) ctx.lineTo(rx + k * 3.5, ry + Math.sin(t / 45 - k * 1.2) * k * 0.6);
+  for (let k = 1; k <= 4; k++)
+    ctx.lineTo(
+      rx + k * 3.5 * (still ? 1 : fanPower(fan.id)),
+      ry + k * (1 - (still ? 1 : fanPower(fan.id))) * 1.5 + Math.sin(t / 45 - k * 1.2) * k * 0.6,
+    );
   ctx.stroke();
   // A sheet beside the fan, its far edge fluttering.
   const px = fan.x + fan.w + 6;
   const py = fan.y + fan.h - 2;
-  const lift = 2.5 + Math.sin(t / 70) * 1.5 + Math.sin(t / 37) * 0.8;
+  const power = still ? 1 : fanPower(fan.id);
+  const lift = power * (2.5 + Math.sin(t / 70) * 1.5 + Math.sin(t / 37) * 0.8);
   ctx.fillStyle = "#f6f3ec";
   ctx.beginPath();
   ctx.moveTo(px, py);
@@ -746,7 +763,8 @@ export function drawAmbientBelow(ctx: Ctx, scene: AmbientScene) {
   let fanOn: RoomObject | null = null;
   for (let i = 0; i < room.objects.length; i++) {
     const o = room.objects[i]!;
-    if (o.bind === "fan" && switched(o.id, now)) fanOn = o;
+    // The fan blows as hard as its rotor turns: it builds up and dies down (world-gadgets.ts).
+    if (o.bind === "fan" && (fanPower(o.id) > 0.05 || (still && switched(o.id, now)))) fanOn = o;
   }
   if (p.outdoor) {
     drawCloudShadows(ctx, room, now, p, still);
@@ -790,7 +808,8 @@ export function washAt(now: number, cloud: number): { colour: string; alpha: num
   }
   return wash;
 }
-const ROOM_LIT: ReadonlySet<LobbyRoomId> = new Set(["library", "hallway", "warehouse"]);
+// Windowless rooms keep their own light: the server room and the archive (v2.35) too.
+const ROOM_LIT: ReadonlySet<LobbyRoomId> = new Set(["library", "hallway", "warehouse", "server", "archive"]);
 
 /**
  * After people, under the lights-off tint: rain and fog outdoors, the time-of-day wash (greyer

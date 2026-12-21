@@ -1,20 +1,24 @@
+import { onFurniture } from "./room-art-props";
 import { doorSide, type LobbyRoomDef, type LobbyRoomId, type RoomDoor, type Seat } from "@plaza/contracts";
 import {
-  bigPlant,
   flatPaint,
   hash,
   mix,
   OVERHEAD,
-  partPoster,
-  plankRows,
+  beanBag,
+  fireplace,
   plant,
+  recordingPaint,
   rgba,
   richPaint,
   rug,
   shade,
   SHADOW,
+  snap,
+  woodFloor,
   type Light,
   type Paint,
+  type PaintCall,
   type Palette,
 } from "./room-art-kit";
 import {
@@ -27,6 +31,15 @@ import {
   WORLD_PALETTES,
   WORLD_WALL_FEATURES,
 } from "./room-art-world";
+import {
+  GROUND_DECOR,
+  GROUND_FLOORS,
+  GROUND_GRADE,
+  GROUND_PALETTES,
+  GROUND_WALL_FEATURES,
+  paintLobby,
+} from "./room-art-rooms";
+import { ANNEX_DECOR, ANNEX_FLOORS, ANNEX_GRADE, ANNEX_PALETTES, ANNEX_WALL_FEATURES } from "./room-art-annex";
 import { skyAt, type Sky, type Weather } from "./sky";
 
 /**
@@ -43,14 +56,17 @@ import { skyAt, type Sky, type Weather } from "./sky";
 export const UNIT = 2;
 
 const PALETTES: Record<LobbyRoomId, Palette> = {
-  hallway: { floorA: "#ece0c9", floorB: "#dccbab", wall: "#8f7a9e", wallTrim: "#6c5a7b", window: "#d8ecf7" },
+  // Cream stone tiles and a warm greige wall, like the office's lift lobby.
+  hallway: { floorA: "#efe6d6", floorB: "#e4d8c3", wall: "#cbbfae", wallTrim: "#a89a86", window: "#d8ecf7" },
   lounge: { floorA: "#cf9f6b", floorB: "#b8875a", wall: "#6d8fb5", wallTrim: "#4d6d93", window: "#bfe3f5" },
   library: { floorA: "#7d8f70", floorB: "#738566", wall: "#5b3f2c", wallTrim: "#432c1e", window: "#f4e4b8" },
   cafe: { floorA: "#eee3cf", floorB: "#d6c5aa", wall: "#e07a5f", wallTrim: "#b85c45", window: "#fff1c9" },
   ...WORLD_PALETTES,
+  ...GROUND_PALETTES,
+  ...ANNEX_PALETTES,
 };
 
-type FloorStyle = "tiles" | "planks" | "carpet" | "carpetTiles" | "concrete";
+type FloorStyle = "tiles" | "planks" | "carpet" | "carpetTiles" | "patchwork" | "concrete";
 const FLOORS: Record<Exclude<LobbyRoomId, "garden">, FloorStyle> = {
   hallway: "tiles",
   lounge: "planks",
@@ -59,8 +75,10 @@ const FLOORS: Record<Exclude<LobbyRoomId, "garden">, FloorStyle> = {
   pantry: "tiles",
   rest: "carpet",
   office: "carpetTiles",
-  training: "planks",
+  training: "patchwork",
   warehouse: "concrete",
+  ...GROUND_FLOORS,
+  ...ANNEX_FLOORS,
 };
 
 /** Floors that shine: the sun through a window leaves a reflection streak on them (world-fx.ts). */
@@ -78,6 +96,8 @@ const GRADE: Partial<Record<LobbyRoomId, [string, number]>> = {
   training: ["#ffe2b0", 0.03],
   warehouse: ["#bcd3e4", 0.06],
   garden: ["#fff2b0", 0.04],
+  ...GROUND_GRADE,
+  ...ANNEX_GRADE,
 };
 
 /**
@@ -88,6 +108,8 @@ const WALL_FEATURES: Partial<Record<LobbyRoomId, [number, number][]>> = {
   lounge: [[590, 770]],
   cafe: [[560, 720]],
   ...WORLD_WALL_FEATURES,
+  ...GROUND_WALL_FEATURES,
+  ...ANNEX_WALL_FEATURES,
 };
 /** Rooms without windows: the library has shelves along its wall, the hallway its doors. */
 const NO_WINDOWS: ReadonlySet<LobbyRoomId> = new Set(["library", "hallway"]);
@@ -124,6 +146,7 @@ export function lightOf(room: LobbyRoomDef, sky: Sky): Light {
 
 const BOOKS = ["#c0392b", "#2e86c1", "#27ae60", "#f1c40f", "#8e44ad", "#e67e22", "#16a085"];
 const WARM = "#ffcf7a";
+const BEAN_BAGS = ["#e2b04a", "#e07a5f", "#6fae8a", "#8b7fe0", "#4f9fd6"];
 
 function seatFurniture(p: Paint, seat: Seat, room: LobbyRoomId, index: number) {
   const { x, y } = seat;
@@ -135,6 +158,10 @@ function seatFurniture(p: Paint, seat: Seat, room: LobbyRoomId, index: number) {
         p(x - 34, y - 58, 68, 32, "#a87b51");
         p(x - 14, y - 54, 22, 16, "#cfd6dc");
         p(x - 12, y - 6, 24, 18, "#5b4636");
+        return;
+      }
+      if (room === "office") {
+        officeDesk(p, x, y);
         return;
       }
       p.contact(x, y - 24, 42, 9, 0.3);
@@ -186,8 +213,12 @@ function seatFurniture(p: Paint, seat: Seat, room: LobbyRoomId, index: number) {
         }
         return;
       }
-      // Bean bags are seats of the sofa kind; the lounge's decor paints them as bean bags.
-      if (seat.id.startsWith("beanbag")) return;
+      // Bean bags are seats of the sofa kind, in a colour of their own.
+      if (seat.id.startsWith("beanbag")) {
+        const n = Number.parseInt(seat.id.slice(seat.id.lastIndexOf("-") + 1), 10) || index;
+        beanBag(p, x, y, BEAN_BAGS[(n - 1 + BEAN_BAGS.length) % BEAN_BAGS.length]!);
+        return;
+      }
       if (seat.facing === "down") {
         p.contact(x, y + 12, 38, 10, 0.3);
         p.box(x - 30, y - 28, 60, 22, { v: [light, dark] }, 9, 5);
@@ -215,6 +246,10 @@ function seatFurniture(p: Paint, seat: Seat, room: LobbyRoomId, index: number) {
         p(x - 12, y - 4, 24, 12, "#c0392b");
         return;
       }
+      if (room === "cafe" && !seat.id.startsWith("stool")) {
+        cafeChair(p, x, y, seat.facing);
+        return;
+      }
       p.contact(x, y + 14, 16, 5, 0.32);
       p.box(x - 9, y + 3, 3, 12, "#4a382b", 1.5);
       p.box(x + 6, y + 3, 3, 12, "#4a382b", 1.5);
@@ -225,6 +260,73 @@ function seatFurniture(p: Paint, seat: Seat, room: LobbyRoomId, index: number) {
       // Benches, chairs, beds, hammocks and the presenter's spot.
       paintWorldSeat(p, seat, room, index);
   }
+}
+
+/**
+ * The monitor office's desk, after the real one: a light wood top with a drawer pedestal, a big
+ * monitor, keyboard and mouse, a desk phone and a little calendar, and a lime-green mesh chair.
+ */
+function officeDesk(p: Paint, x: number, y: number) {
+  p.contact(x, y - 22, 42, 9, 0.28);
+  p.box(x - 34, y - 58, 68, 30, { v: ["#ecdcbc", "#dcc69e", "#c9b087"] }, 3, 5);
+  p.rect(x - 32, y - 57, 64, 1, "rgba(255,255,255,0.5)");
+  p.box(x - 34, y - 30, 68, 6, { v: ["#bfa57a", "#a88d62"] }, [0, 0, 3, 3]);
+  // Drawer pedestal on the right, under the top.
+  p.box(x + 14, y - 26, 18, 14, { v: ["#d9c49e", "#bda47a"] }, [0, 0, 2, 2]);
+  p.rect(x + 20, y - 21, 6, 1.4, "#8d959c");
+  // Monitor, keyboard, mouse, phone and calendar.
+  p.box(x - 5, y - 41, 8, 5, "#3a3f46", 1);
+  p.box(x - 17, y - 58, 28, 19, { v: ["#2a2f38", "#15181e"] }, 2.5, 2);
+  p.box(x - 15, y - 56, 24, 14, { v: ["#f4f7f5", "#dfe8e2"] }, 1.5);
+  p.rect(x - 15, y - 56, 24, 2.5, "#2f9e6e");
+  for (let r = 0; r < 4; r++) p.rect(x - 13, y - 52 + r * 2.6, 20, 0.8, "rgba(60,90,120,0.35)");
+  p.box(x - 14, y - 36, 22, 5, { v: ["#4a4f58", "#2f333a"] }, 1.5);
+  p.ellipse(x + 12, y - 34, 2.4, 3, "#2f333a");
+  p.box(x + 16, y - 52, 12, 9, { v: ["#efe9da", "#d8d0bd"] }, 2);
+  p.box(x + 17, y - 51, 4, 7, "#c9c1ad", 1.5);
+  p.box(x + 23, y - 46, 4, 2.4, "#9aa3ab", 0.8);
+  p.box(x + 17, y - 42, 10, 7, "#ffffff", 1);
+  p.rect(x + 17, y - 42, 10, 2, "#e5533d");
+  // Lime-green mesh chair, back to us.
+  p.contact(x, y + 15, 17, 5, 0.3);
+  p.box(x - 13, y - 6, 26, 15, { v: ["#b8e04a", "#9ccc2e", "#7fae1c"] }, 7, 2);
+  p.stroke("rgba(40,70,0,0.25)", 0.6, (c) => {
+    for (let i = -9; i <= 9; i += 3) {
+      c.moveTo(x + i, y - 4);
+      c.lineTo(x + i, y + 7);
+    }
+  });
+  p.box(x - 11, y + 8, 22, 6, { v: ["#3a3f46", "#25282d"] }, 3);
+}
+
+/** The cafe's chair, after the real one: a mint-green moulded seat and back on thin dark legs. */
+function cafeChair(p: Paint, x: number, y: number, facing: Seat["facing"]) {
+  const mint = "#8fd6bd";
+  const side = facing === "left" || facing === "right";
+  p.contact(x, y + 14, 15, 5, 0.3);
+  p.stroke("#3a3f46", 1.4, (c) => {
+    for (const [lx, ly] of [
+      [x - 9, y + 4],
+      [x + 9, y + 4],
+    ] as const) {
+      c.moveTo(lx, ly);
+      c.lineTo(lx + (lx < x ? -1 : 1), y + 15);
+    }
+  });
+  p.box(x - 12, y - 6, 24, 16, { v: [shade(mint, 0.08), mint, shade(mint, -0.1)] }, 7);
+  p.ellipse(x - 4, y - 2, 5, 1.6, "rgba(255,255,255,0.3)");
+  if (side) {
+    const bx = facing === "right" ? x - 15 : x + 9;
+    p.box(bx, y - 12, 6, 24, { h: [shade(mint, -0.06), shade(mint, -0.16)] }, 3);
+  } else p.box(x - 12, y + 7, 24, 7, { v: [shade(mint, -0.04), shade(mint, -0.18)] }, 3.5);
+}
+
+/** A cafe table, after the real one: a dark top with two place mats. */
+function cafeTable(p: Paint, x: number, y: number, w: number, h: number) {
+  p.contact(x + w / 2, y + h + 3, w * 0.6, 7, 0.3);
+  p.box(x, y, w, h, { v: ["#4a4f56", "#33373d", "#26292e"] }, 5, 4);
+  p.rect(x + 3, y + 1.5, w - 6, 1, "rgba(255,255,255,0.18)");
+  for (const mx of [x + 3, x + w / 2 + 1]) p.box(mx, y + 5, w / 2 - 4, h - 10, "#1f2226", 2);
 }
 
 /** A wooden table seen from above, with a contact shadow and a highlight along its near edge. */
@@ -252,69 +354,9 @@ function bookRows(p: Paint, x: number, y: number, w: number) {
 }
 
 const decor: Record<LobbyRoomId, (p: Paint, room: LobbyRoomDef, palette: Palette) => void> = {
-  hallway(p) {
-    // A long runner from the entrance to the lift, the floor guide, pictures, benches' rugs and plants.
-    rug(p, 846, 150, 228, 400, ["#8e3f3a", "#b85c50", "#c96f5f", "#f2d08a"], 10);
-    if (p.rich)
-      for (let y = 196; y < 540; y += 40)
-        p.shape({ x: 952, y: y - 8, w: 16, h: 16 }, "rgba(242,208,138,0.6)", (c) => {
-          c.moveTo(960, y - 8);
-          c.lineTo(968, y);
-          c.lineTo(960, y + 8);
-          c.lineTo(952, y);
-          c.closePath();
-        });
-    rug(p, 118, 428, 154, 94, ["#557a65", "#6c8f7a", "#7fa18c", "#e8f0d8"], 12);
-    rug(p, 1618, 428, 154, 94, ["#557a65", "#6c8f7a", "#7fa18c", "#e8f0d8"], 12);
-    // The floor guide beside the lift: one coloured row per floor, top floor first.
-    p.box(1032, 20, 52, 64, "#3a4046", 5, 2);
-    for (const [i, colour] of ["#8b7fe0", "#e07a2f", "#3c64b1", "#2f9e6e"].entries()) {
-      p.box(1039, 27 + i * 13.5, 10, 10, colour, 2.5);
-      p.box(1053, 30 + i * 13.5, 24, 4, "#e9dcc4", 2);
-    }
-    // Pictures along the wall, between and beside the doors.
-    for (const [x, colours] of [
-      [610, ["#ffd7c9", "#f4a4a4", "#c77a7a"]],
-      [1250, ["#cfeaf7", "#b8e0a0", "#6fae6a"]],
-    ] as const) {
-      p.box(x, 34, 64, 44, { v: ["#a8743d", "#714a22"] }, 3, 3);
-      p.box(x + 4, 38, 56, 36, "#f4ecdb", 2);
-      p.box(x + 8, 42, 48, 28, { v: [colours[0], colours[1]] }, 2);
-      p.ellipse(x + 42, 50, 4, 4, "#fff2b0");
-      p.shape({ x: x + 8, y: 52, w: 48, h: 18 }, colours[2], (c) => {
-        c.moveTo(x + 8, 70);
-        c.quadraticCurveTo(x + 22, 50, x + 36, 62);
-        c.quadraticCurveTo(x + 46, 54, x + 56, 60);
-        c.lineTo(x + 56, 70);
-        c.closePath();
-      });
-    }
-    // The pipe shop's parts on the wall: flange, valve, elbow fitting and pipe.
-    for (const [x, kind] of [
-      [190, "flange"],
-      [330, "valve"],
-      [1390, "fitting"],
-      [1470, "pipe"],
-    ] as const)
-      partPoster(p, kind, x, 18);
-    // Wall sconces, always lit: the hallway has no windows.
-    for (const x of [140, 588, 700, 1352, 1550]) {
-      if (!p.rich) break;
-      p.box(x - 3, 46, 6, 14, "#6b5640", 2);
-      p.shape({ x: x - 9, y: 36, w: 18, h: 14 }, { v: ["#fff4d6", "#f2c879"] }, (c) => {
-        c.moveTo(x - 9, 50);
-        c.lineTo(x - 5, 36);
-        c.lineTo(x + 5, 36);
-        c.lineTo(x + 9, 50);
-        c.closePath();
-      });
-      p.glow(x, 44, 46, WARM, 0.4, 1);
-    }
-    plant(p, 60, 150);
-    plant(p, 1850, 150);
-    plant(p, 60, 540);
-    plant(p, 1850, 540);
-    bigPlant(p, 1810, 250);
+  hallway(p, room) {
+    // The reception lobby (v2.35): see room-art-ground.ts.
+    paintLobby(p, room);
   },
   lounge(p) {
     // The rug and coffee table, the fireplace, the arcade, the board-game table, bean bags, plants.
@@ -326,27 +368,9 @@ const decor: Record<LobbyRoomId, (p: Paint, room: LobbyRoomDef, palette: Palette
       p.ellipse(266, 310, 7, 5, "#f4f1ea");
       p.ellipse(266, 309, 5, 3.2, "#5a3018");
     }
-    // Hearth rug, then the fireplace.
+    // Hearth rug, then the fireplace (room-art-kit.ts; the live fire is clipped to its firebox).
     rug(p, 568, 194, 224, 116, ["#7a4a2a", "#a86a42", "#c08055", "#f2d08a"], 14);
-    p.box(598, -4, 164, 114, { v: ["#9a8b7f", "#6f6157"] }, [0, 0, 6, 6], 4);
-    if (p.rich)
-      for (let j = 0; j < 6; j++)
-        for (let i = 0; i < 6; i++) {
-          const sx = 602 + i * 27 + (j % 2) * 13;
-          if (sx > 752) continue;
-          p.box(sx, 2 + j * 17, 24, 14, shade("#857569", (hash(i, j) - 0.5) * 0.12), 5);
-        }
-    p.box(584, 32, 192, 12, { v: ["#7a5c45", "#4e3a2b"] }, 3, 3);
-    p.box(628, 58, 104, 52, "#1a110c", [26, 26, 2, 2]);
-    p.box(648, 82, 64, 26, { v: ["#ffd166", "#f08a24"] }, [16, 16, 2, 2]);
-    p.box(644, 100, 72, 7, "#3b2a20", 3);
-    p.glow(680, 110, 110, "#ff9a3c", 0.5, 0.7);
-    if (p.rich) {
-      p.box(600, 22, 6, 10, "#f4efe6", 1.5);
-      p.box(752, 20, 6, 12, "#f4efe6", 1.5);
-      p.box(700, 18, 18, 14, "#3e5f86", 2);
-      p.box(703, 21, 12, 8, "#e8c07a", 1);
-    }
+    fireplace(p);
     // Arcade cabinets.
     for (const x of [960, 1024, 1088, 1152]) {
       p.contact(x, 186, 30, 8, 0.35);
@@ -363,30 +387,29 @@ const decor: Record<LobbyRoomId, (p: Paint, room: LobbyRoomDef, palette: Palette
     table(p, 262, 624, 76, 64, 10);
     for (let i = 0; i < 4; i++)
       for (let j = 0; j < 3; j++) p.rect(284 + i * 8, 642 + j * 8, 8, 8, (i + j) % 2 ? "#3a3a3a" : "#f4f1ea");
-    // Bean bags.
-    for (const [i, x] of [980, 1080, 1180].entries()) {
-      const colour = ["#e2b04a", "#e07a5f", "#6fae8a"][i]!;
-      if (!p.rich) {
-        p(x - 24, 704, 48, 30, colour);
-        continue;
-      }
-      const y = 716;
-      p.contact(x, y + 14, 30, 9, 0.32);
-      p.shape(
-        { x: x - 30, y: y - 20, w: 60, h: 38 },
-        { v: [shade(colour, 0.15), colour, shade(colour, -0.2)] },
-        (c) => {
-          c.moveTo(x - 28, y + 10);
-          c.bezierCurveTo(x - 32, y - 14, x - 10, y - 22, x + 4, y - 18);
-          c.bezierCurveTo(x + 26, y - 16, x + 32, y + 2, x + 26, y + 12);
-          c.bezierCurveTo(x + 10, y + 20, x - 14, y + 20, x - 28, y + 10);
-        },
-      );
-      p.stroke("rgba(0,0,0,0.12)", 1.2, (c) => {
-        c.moveTo(x - 12, y - 12);
-        c.quadraticCurveTo(x - 2, y, x + 12, y - 8);
-      });
-    }
+    // A reading lamp by the armchair and a framed print beside the chimney breast.
+    p.contact(92, 252, 14, 4, 0.32);
+    p.ellipse(92, 249, 10, 4, { v: ["#6b5a4a", "#3e3328"] });
+    p.box(90.8, 198, 2.4, 50, "#4a3f36", 1);
+    p.shape({ x: 78, y: 182, w: 28, h: 20 }, { v: ["#fff1c4", "#f2c879", "#d9a24a"] }, (c) => {
+      c.moveTo(84, 182);
+      c.lineTo(100, 182);
+      c.lineTo(106, 201);
+      c.lineTo(78, 201);
+      c.closePath();
+    });
+    p.glow(92, 220, 80, WARM, 0.42, 0.7);
+    p.box(786, 12, 56, 40, { v: ["#3e3328", "#2a221b"] }, 2, 2);
+    p.box(790, 16, 48, 32, "#f4ecdb", 1);
+    p.box(794, 20, 40, 24, { v: ["#9fc9e0", "#e8d2a0"] }, 1);
+    p.shape({ x: 794, y: 30, w: 40, h: 14 }, "#5c7f6a", (c) => {
+      c.moveTo(794, 44);
+      c.lineTo(794, 36);
+      c.quadraticCurveTo(806, 28, 816, 36);
+      c.quadraticCurveTo(824, 31, 834, 35);
+      c.lineTo(834, 44);
+      c.closePath();
+    });
     plant(p, 64, 112);
     plant(p, 470, 112);
     plant(p, 860, 112);
@@ -444,12 +467,18 @@ const decor: Record<LobbyRoomId, (p: Paint, room: LobbyRoomDef, palette: Palette
     for (let i = 0; i < 4; i++) p.box(572, 30 + i * 10, 80 + ((i * 17) % 40), 4, "#e9f1f2", 2);
     for (const x of [620, 840])
       for (const y of [180, 300, 420]) {
-        table(p, x - 22, y - 20, 44, 36, 14);
-        p.ellipse(x - 1, y - 6, 5, 4, "#f4f1ea");
-        p.ellipse(x - 1, y - 6.5, 3.5, 2.6, "#6a3a1e");
+        if (p.rich) cafeTable(p, x - 22, y - 20, 44, 36);
+        else table(p, x - 22, y - 20, 44, 36, 14);
+        p.ellipse(x - 9, y - 3, 4.5, 3.6, "#f4f1ea");
+        p.ellipse(x - 9, y - 3.5, 3.1, 2.3, "#6a3a1e");
+        p.ellipse(x + 9, y + 1, 1.8, 3, "#e9eef0");
       }
-    // The booth: a bench seat and its table.
-    p.box(60, 540, 230, 40, { v: ["#4d9089", "#3d7a74", "#2e605b"] }, 10, 4);
+    // The booth: an upholstered bench with a tufted back, and its table.
+    p.shadow(60, 540, 230, 40, 4);
+    p.box(60, 540, 230, 40, { v: ["#4d9089", "#3d7a74", "#2e605b"] }, 10);
+    p.box(60, 562, 230, 18, { v: ["#3d7a74", "#2a5752"] }, [4, 4, 10, 10]);
+    if (p.rich) for (let bx = 84; bx < 290; bx += 40) p.ellipse(bx, 571, 1.6, 1.6, "rgba(0,0,0,0.25)");
+    p.rect(64, 542, 222, 1.2, "rgba(255,255,255,0.25)");
     table(p, 64, 490, 222, 22, 6);
     // Pendant lights over the counter.
     for (const x of [140, 300]) {
@@ -462,52 +491,49 @@ const decor: Record<LobbyRoomId, (p: Paint, room: LobbyRoomDef, palette: Palette
     plant(p, 980, 690);
   },
   ...WORLD_DECOR,
+  ...GROUND_DECOR,
+  ...ANNEX_DECOR,
 };
 
 // ---------------------------------------------------------------------------------------------
 // Floors, walls, doors and windows (rich build)
 // ---------------------------------------------------------------------------------------------
 
+/** The training room's carpet: muted patchwork blocks, as in the real room. */
+const PATCHWORK = ["#5f5868", "#6e5058", "#53606a", "#665f55", "#585466", "#735a60", "#56646a", "#4e4c58"];
+
 function floor(p: Paint, room: LobbyRoomDef, palette: Palette, top: number) {
   const { width, height } = room.size;
   const style = FLOORS[room.id as keyof typeof FLOORS] ?? "planks";
   const h = height - top;
+  const s = p.scale;
+  const X = (v: number) => snap(v, s);
+  const line = Math.max(1, Math.round(1.2 * s)) / s;
   switch (style) {
     case "tiles": {
+      // Square tiles on a room-wide grid, edges on whole device pixels, a thin grout line between.
       const size = room.id === "pantry" ? 48 : 64;
-      p.rect(0, top, width, h, shade(palette.floorB, -0.06));
+      p.rect(0, top, width, h, shade(palette.floorB, -0.1));
       for (let y = top, j = 0; y < height; y += size, j++)
         for (let x = 0, i = 0; x < width; x += size, i++) {
-          const base = (i + j) % 2 ? palette.floorB : palette.floorA;
-          const v = (hash(i, j) - 0.5) * 0.035;
-          p.box(x + 1, y + 1, size - 2, size - 2, shade(base, v), 4);
-          p.rect(x + 4, y + 2, size - 8, 1.2, "rgba(255,255,255,0.2)");
-          p.rect(x + 4, y + size - 6, size - 8, 4, "rgba(60,40,20,0.035)");
+          const base = shade((i + j) % 2 ? palette.floorB : palette.floorA, (hash(i, j) - 0.5) * 0.03);
+          const x0 = X(x) + line;
+          const y0 = X(y) + line;
+          const w = X(x + size) - x0;
+          const th = X(Math.min(height, y + size)) - y0;
+          p.rect(x0, y0, w, th, base);
+          p.rect(x0, y0, w, 1 / s, "rgba(255,255,255,0.28)");
+          p.rect(x0, y0 + th - 1 / s, w, 1 / s, "rgba(60,40,20,0.08)");
+          p.rect(x0 + w * 0.12, y0 + th * 0.12, w * 0.3, th * 0.3, "rgba(255,255,255,0.05)");
         }
-      p.grain(0, top, width, h, 0.06);
+      p.grain(0, top, width, h, 0.05);
       return;
     }
-    case "planks": {
-      p.rect(0, top, width, h, shade(palette.floorB, -0.12));
-      for (const plank of plankRows(width, top, height)) {
-        const base = mix(palette.floorA, palette.floorB, plank.mixT);
-        const v = plank.tone;
-        const { x, y, w } = plank;
-        p.box(x + 0.8, y + 0.8, w - 1.6, plank.h - 1.6, shade(base, v), 2.5);
-        p.rect(x + 2, y + plank.h - 7, w - 4, 5.5, rgba(shade(base, v - 0.05), 0.6));
-        p.stroke("rgba(90,50,20,0.1)", 0.8, (c) => {
-          for (let g = 0; g < 3; g++) {
-            const gy = y + 6 + g * 8 + hash(plank.seed, g) * 4;
-            c.moveTo(x + 4, gy);
-            c.bezierCurveTo(x + w * 0.3, gy + 2.5, x + w * 0.6, gy - 2.5, x + w - 4, gy + 0.5);
-          }
-        });
-        if (hash(plank.seed, 5) > 0.82) p.ellipse(x + w * hash(plank.seed, 2), y + 16, 4, 2.2, "rgba(90,50,20,0.18)");
-        p.rect(x + 2, y + 1.2, w - 4, 1, "rgba(255,240,220,0.16)");
-      }
-      p.grain(0, top, width, h, 0.06);
+    case "planks":
+      p.rect(0, top, width, h, shade(palette.floorB, -0.2));
+      woodFloor(p, { x: 0, y: top, w: width, h }, { a: palette.floorA, b: palette.floorB });
+      p.grain(0, top, width, h, 0.05);
       return;
-    }
     case "carpet": {
       p.rect(0, top, width, h, mix(palette.floorA, palette.floorB, 0.5));
       // Soft mottling, so a big carpet does not read as one flat colour.
@@ -523,11 +549,48 @@ function floor(p: Paint, room: LobbyRoomDef, palette: Palette, top: number) {
       return;
     }
     case "carpetTiles": {
+      // Grey speckled carpet tiles, the pile turned a quarter on every other tile, faint seams.
       const size = 64;
       for (let y = top, j = 0; y < height; y += size, j++)
-        for (let x = 0, i = 0; x < width; x += size, i++)
-          p.rect(x, y, size, size, shade((i + j) % 2 ? palette.floorB : palette.floorA, (hash(i, j) - 0.5) * 0.03));
-      p.grain(0, top, width, h, 0.12);
+        for (let x = 0, i = 0; x < width; x += size, i++) {
+          const x0 = X(x);
+          const y0 = X(y);
+          const w = X(x + size) - x0;
+          const th = X(Math.min(height, y + size)) - y0;
+          p.rect(x0, y0, w, th, shade((i + j) % 2 ? palette.floorB : palette.floorA, (hash(i, j) - 0.5) * 0.025));
+          p.rect(x0, y0, w, 1 / s, "rgba(40,50,60,0.12)");
+          p.rect(x0, y0, 1 / s, th, "rgba(40,50,60,0.12)");
+        }
+      p.grain(0, top, width, h, 0.2);
+      return;
+    }
+    case "patchwork": {
+      // Blocks of muted colour on a room-wide grid, each with a pale stripe, like a modular carpet.
+      const size = 64;
+      for (let y = top, j = 0; y < height; y += size, j++)
+        for (let x = 0, i = 0; x < width; x += size, i++) {
+          const x0 = X(x);
+          const y0 = X(y);
+          const w = X(x + size) - x0;
+          const th = X(Math.min(height, y + size)) - y0;
+          const colour = PATCHWORK[Math.floor(hash(i, j + 50) * PATCHWORK.length)]!;
+          p.rect(x0, y0, w, th, colour);
+          const across = hash(i + 7, j) > 0.5;
+          const band = X(size * (0.2 + hash(i, j + 3) * 0.5));
+          const bw = X(size * 0.16);
+          if (across)
+            p.rect(
+              x0,
+              Math.min(y0 + th, y0 + band),
+              w,
+              Math.max(0, Math.min(bw, th - band)),
+              rgba(shade(colour, 0.12), 0.9),
+            );
+          else p.rect(x0 + band, y0, bw, th, rgba(shade(colour, 0.12), 0.9));
+          p.rect(x0, y0, w, 1 / s, "rgba(20,10,20,0.16)");
+          p.rect(x0, y0, 1 / s, th, "rgba(20,10,20,0.16)");
+        }
+      p.grain(0, top, width, h, 0.22);
       return;
     }
     case "concrete": {
@@ -540,8 +603,15 @@ function floor(p: Paint, room: LobbyRoomDef, palette: Palette, top: number) {
           30 + hash(i, 4) * 50,
           rgba(hash(i, 5) > 0.5 ? "#8c8e88" : "#c4c6bf", 0.12),
         );
-      for (let x = 128; x < width; x += 128) p.rect(x, top, 1.2, h, "rgba(60,60,60,0.18)");
-      for (let y = top + 128; y < height; y += 128) p.rect(0, y, width, 1.2, "rgba(60,60,60,0.18)");
+      // Saw-cut joints, one device pixel dark with a pale lip, on whole pixels.
+      for (let x = 128; x < width; x += 128) {
+        p.rect(X(x), top, 1 / s, h, "rgba(60,60,60,0.28)");
+        p.rect(X(x) + 1 / s, top, 1 / s, h, "rgba(255,255,255,0.1)");
+      }
+      for (let y = top + 128; y < height; y += 128) {
+        p.rect(0, X(y), width, 1 / s, "rgba(60,60,60,0.28)");
+        p.rect(0, X(y) + 1 / s, width, 1 / s, "rgba(255,255,255,0.1)");
+      }
       p.grain(0, top, width, h, 0.14);
       return;
     }
@@ -751,11 +821,29 @@ export function paintRoom(room: LobbyRoomDef, options: PaintOptions = {}): HTMLC
   }
 
   decor[room.id](p, room, palette);
-  for (const object of room.objects) paintObject(p, object);
+  // Small gadgets stand on desks and tables, so they go on after the furniture.
+  for (const object of room.objects) if (!onFurniture(object)) paintObject(p, object);
   room.seats.forEach((seat, i) => seatFurniture(p, seat, room.id, i));
+  for (const object of room.objects) if (onFurniture(object)) paintObject(p, object);
   if (p.rich) {
     grade(ctx, room);
     flush();
   }
   return canvas;
+}
+
+/**
+ * Everything the room's painters put over its bare floor and wall (furniture, wall pieces, objects
+ * and seats), as boxes in lobby units, without painting. Seasonal decor keeps clear of these
+ * (season-decor.ts). Lamp light pools are left out: they are light, not things.
+ */
+export function roomFootprints(room: LobbyRoomDef): PaintCall[] {
+  const calls: PaintCall[] = [];
+  const p = recordingPaint(calls);
+  decor[room.id](p, room, PALETTES[room.id]);
+  // Small gadgets stand on desks and tables, so they go on after the furniture.
+  for (const object of room.objects) if (!onFurniture(object)) paintObject(p, object);
+  room.seats.forEach((seat, i) => seatFurniture(p, seat, room.id, i));
+  for (const object of room.objects) if (onFurniture(object)) paintObject(p, object);
+  return calls.filter((call) => call.op !== "glow");
 }

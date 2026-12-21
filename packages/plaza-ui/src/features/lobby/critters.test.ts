@@ -1,5 +1,6 @@
 import { roomById } from "@plaza/contracts";
 import { beforeEach, describe, expect, test } from "vite-plus/test";
+import { feedsThisHour } from "./aquarium-feeds";
 import {
   critterSnapshot,
   drawCrittersAbove,
@@ -94,20 +95,6 @@ describe("water bounds", () => {
     }
   });
 
-  test("tank fish stay inside the glass, inset", () => {
-    for (let t = 0; t < 300_000; t += 1100) {
-      stepCritters(frame({ room: CAFE, now: T0 + t, dtMs: 50 }));
-      const fish = of("tank");
-      expect(fish).toHaveLength(5);
-      for (const f of fish) {
-        expect(f.x).toBeGreaterThanOrEqual(906);
-        expect(f.x).toBeLessThanOrEqual(974);
-        expect(f.y).toBeGreaterThanOrEqual(506);
-        expect(f.y).toBeLessThanOrEqual(548);
-      }
-    }
-  });
-
   test("fish stay in bounds while swarming to food at the pond's edge", () => {
     feedPond({ x: 960, y: 500 }, T0);
     for (let t = 0; t < 9000; t += 100) {
@@ -198,11 +185,9 @@ describe("feeding", () => {
     expect(of("fish").some((f) => dist(f, at) > 40)).toBe(true);
   });
 
-  test("feedTank brings tank fish to the surface", () => {
-    stepCritters(frame({ room: CAFE }));
+  test("feedTank feeds the cafe's aquarium (aquarium.ts draws it)", () => {
     feedTank(T0);
-    run({ room: CAFE }, T0, T0 + 3000, 100);
-    for (const f of of("tank")) expect(f.y).toBeLessThan(512);
+    expect(feedsThisHour("cafe", "fishtank", T0 + 1)).toBe(1);
   });
 
   test("feedBirds sends birds to the feeder", () => {
@@ -235,11 +220,12 @@ describe("rooms and drawing", () => {
     drawCrittersAbove(ctx, g);
     expect(ctx.calls.fills).toBeGreaterThan(20);
     expect(ctx.calls.fills).toBeLessThan(250);
+    // The cafe has no critters of its own any more: its tank is an aquarium.
     const cctx = fakeContext();
     const c = frame({ room: CAFE });
     drawCrittersBelow(cctx, c);
-    expect(cctx.calls.fills).toBeGreaterThan(8);
     drawCrittersAbove(cctx, c);
+    expect(cctx.calls.fills).toBe(0);
   });
 
   test("drawing without a step primes the state", () => {

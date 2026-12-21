@@ -1,7 +1,7 @@
 import { LOBBY_ROOMS, type LobbyRoomId } from "@plaza/contracts";
 import { Window } from "happy-dom";
 import { afterAll, beforeAll, expect, test } from "vite-plus/test";
-import { createZoomStore } from "./camera";
+import { createPanStore, createZoomStore } from "./camera";
 import type { HudProps } from "./lobby-hud";
 
 const window = new Window({ url: "https://space.test/" });
@@ -114,7 +114,7 @@ async function render(overrides: Partial<HudProps> = {}) {
 
 test("the room chip is a button that opens the room picker, with each room's occupancy", async () => {
   const { act, button, picked, unmount } = await render();
-  const chip = button(/^Hallway, 3 of \d+ here\. Switch room$/)!;
+  const chip = button(/^Lobby, 3 of \d+ here\. Switch room$/)!;
   expect(chip).toBeDefined();
   expect(chip.getAttribute("aria-keyshortcuts")).toBe("R");
   expect(chip.getAttribute("aria-expanded")).toBe("false");
@@ -165,5 +165,18 @@ test("the time of day is on the walls, not in a chip over the room", async () =>
   // Only the library's room pomodoro is a timer chip; the hallway has none and no local clock.
   expect(host.querySelector('[role="timer"]')).toBeNull();
   expect(host.textContent).not.toMatch(/🕒/);
+  await unmount();
+});
+
+test("Recenter shows only while the room is dragged away from you, and brings the view back", async () => {
+  const pan = createPanStore();
+  const { button, act, unmount } = await render({ pan });
+  expect(button("Recenter on you")).toBeUndefined();
+  await act(async () => pan.set({ x: 200, y: 150 }));
+  const recenter = button("Recenter on you")!;
+  expect(recenter.getAttribute("aria-keyshortcuts")).toBe("C");
+  await act(async () => recenter.click());
+  expect(pan.get()).toBeNull();
+  expect(button("Recenter on you")).toBeUndefined();
   await unmount();
 });

@@ -1,3 +1,4 @@
+import { guarded } from "./draw-guard";
 import {
   AVATAR_RADIUS,
   floorOf,
@@ -13,11 +14,15 @@ import {
 import { drawFigure } from "./figure-draw";
 import { canvasFont } from "./lobby-font";
 import type { DrawPerson, Scene } from "./lobby-draw";
+import { drawReception } from "./reception-draw";
 import { beddingOf } from "./room-art-world";
+import { drawVehicles } from "./vehicles-draw";
+import { drawMinigolf } from "./minigolf-draw";
 import { drawAmbientBelow, drawSteam, drawWindowWeather } from "./world-ambient";
 import { drawCamera, drawCeilingCameras, drawMonitorBank, drawSunlight } from "./world-fx";
 import { objectHandler, objectVerb } from "./world-objects";
 import { isWatching } from "./watch-store";
+import { isPresenting } from "./share-store";
 
 /**
  * The moving parts of the world, drawn every frame on top of the still room art: steam from a
@@ -42,7 +47,7 @@ const seatOfPerson = (room: LobbyRoomDef, person: LobbyPerson): Seat | null =>
 const screenUnits = (px: number, scene: Pick<Scene, "camera" | "dpr">) =>
   Math.round(px * scene.dpr) / scene.dpr / scene.camera.scale;
 
-function useOf(scene: Scene, object: RoomObject): { progress: number; left: number } | null {
+function usageOf(scene: Scene, object: RoomObject): { progress: number; left: number } | null {
   const use: ObjectUse | undefined = scene.objects?.get(object.id);
   if (!use || use.until <= scene.now) return null;
   const busy = objectKind(object.kind).busyMs;
@@ -58,7 +63,7 @@ function steam(ctx: CanvasRenderingContext2D, x: number, y: number, now: number,
 function drawObjectEffect(ctx: CanvasRenderingContext2D, scene: Scene, object: RoomObject) {
   const { now, reducedMotion: still } = scene;
   const t = still ? 0 : now;
-  const use = useOf(scene, object);
+  const use = usageOf(scene, object);
   const { x, y, w, h } = object;
   switch (object.kind) {
     case "coffee":
@@ -141,24 +146,31 @@ function drawObjectEffect(ctx: CanvasRenderingContext2D, scene: Scene, object: R
   }
 }
 
+const CULL_MARGIN = 140;
+
 /** Effects of objects in use and anything handlers draw on their objects. Before people, so people stand in front. */
 export function drawObjects(ctx: CanvasRenderingContext2D, scene: Scene) {
   drawAmbientBelow(ctx, scene);
   drawSunlight(ctx, scene.room, scene.now, scene.reducedMotion);
   drawWindowWeather(ctx, scene.room, scene.now, scene.reducedMotion);
   drawCeilingCameras(ctx, scene.room, scene.now, scene.reducedMotion);
+  // The garage's trucks and forklift, the lobby's receptionist (v2.35).
+  drawVehicles(ctx, scene.room, scene.now, scene.reducedMotion);
+  drawReception(ctx, scene.room, { ...scene, people: scene.people.map((p) => p.pos) });
+  // The garden's mini golf: flags, the windmill, everyone's balls and your aim (minigolf-draw.ts).
+  drawMinigolf(ctx, scene.room, scene.now);
+  // Objects well outside the camera are skipped (the margin covers glows and light that spill out).
+  const { camera, view } = scene;
+  const x0 = camera.x - CULL_MARGIN;
+  const y0 = camera.y - CULL_MARGIN;
+  const x1 = camera.x + view.width / camera.scale + CULL_MARGIN;
+  const y1 = camera.y + view.height / camera.scale + CULL_MARGIN;
   for (const object of scene.room.objects) {
-    drawObjectEffect(ctx, scene, object);
+    if (object.x > x1 || object.y > y1 || object.x + object.w < x0 || object.y + object.h < y0) continue;
+    // A broken widget never takes the room down with it, nor leaves its canvas state behind.
+    guarded(ctx, `object ${object.kind}`, () => drawObjectEffect(ctx, scene, object));
     const draw = objectHandler(object)?.draw;
-    if (draw) {
-      ctx.save();
-      try {
-        draw(ctx, object, scene.now);
-      } catch {
-        // A broken widget never takes the room down with it.
-      }
-      ctx.restore();
-    }
+    if (draw) guarded(ctx, `object ${object.kind}`, () => draw(ctx, object, scene.now));
   }
 }
 
@@ -268,7 +280,9 @@ export function tagLift(room: LobbyRoomDef, person: LobbyPerson): number {
 export function drawStatus(ctx: CanvasRenderingContext2D, scene: Scene, drawn: DrawPerson) {
   const status = drawn.entry.person.status;
   const live = status && Date.parse(status.until) > scene.now ? status : null;
-  const glyph = live ? STATUS_INFO[live.kind].glyph : isWatching(drawn.entry.person.sub) ? "📺" : null;
+  const sub = drawn.entry.person.sub;
+  // Presenting in the meeting room outranks anything held.
+  const glyph = isPresenting(sub) ? "🖥️" : live ? STATUS_INFO[live.kind].glyph : isWatching(sub) ? "📺" : null;
   if (!glyph) return;
   if (seatPose(seatOfPerson(scene.room, drawn.entry.person)) === "lie") return;
   const bob = scene.reducedMotion ? 0 : Math.round(Math.sin(scene.now / 400) * 1.5);

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { AQUARIUM_COOLDOWN_MS, AQUARIUM_FEED_MS } from "./lobby-aquarium.ts";
 import { LobbyFloorId } from "./lobby-floors.ts";
 
 /**
@@ -48,6 +49,13 @@ export const OBJECT_KINDS = [
   "bookshelf",
   // Watch together: a TV that plays YouTube in step for the room (lobby-watch.ts).
   "tv",
+  // v2.35: a glass tank of fish to feed (lobby-aquarium.ts).
+  "aquarium",
+  // v2.35, the meeting room's screen sharing (handlers live in plaza-ui): the big wall display,
+  // the presenter's spot at the head of the table, and small screens on the table.
+  "meetingscreen",
+  "meetingpodium",
+  "sharescreen",
 ] as const;
 export const ObjectKind = z.enum(OBJECT_KINDS);
 export type ObjectKind = z.infer<typeof ObjectKind>;
@@ -97,6 +105,11 @@ export type ObjectKindDef = {
   toggle?: boolean;
   /** Counts as a workout for the lobby's exercise achievement (once per person per day). */
   workout?: boolean;
+  /**
+   * A fish tank: the server also caps feeds per tank per hour (refused as `full`) and keeps the
+   * recent feed times for the snapshot (lobby-aquarium.ts).
+   */
+  feeds?: boolean;
 };
 
 const local = (label: string, emoji: string, verb: string): ObjectKindDef => ({
@@ -170,6 +183,9 @@ export const OBJECT_KIND_INFO: Record<ObjectKind, ObjectKindDef> = {
   camera: local("Security camera", "📹", "Watch the cameras"),
   bookshelf: local("Bookshelf", "📚", "Browse the shelves"),
   tv: local("TV", "📺", "Watch together"),
+  meetingscreen: local("Meeting screen", "🖥️", "Open the meeting screen"),
+  meetingpodium: local("Presenter spot", "🎙️", "Present"),
+  sharescreen: local("Table screen", "💻", "Share your screen"),
   exercise: {
     label: "Exercise",
     emoji: "💪",
@@ -207,6 +223,19 @@ export const OBJECT_KIND_INFO: Record<ObjectKind, ObjectKindDef> = {
     status: null,
     statusMs: 0,
     toggle: true,
+  },
+  aquarium: {
+    label: "Aquarium",
+    emoji: "🐠",
+    verb: "Feed the fish",
+    mode: "server",
+    range: OBJECT_RANGE + 16,
+    busyMs: AQUARIUM_FEED_MS,
+    exclusive: false,
+    cooldownMs: AQUARIUM_COOLDOWN_MS,
+    status: null,
+    statusMs: 0,
+    feeds: true,
   },
   lift: {
     label: "Lift",
@@ -285,8 +314,11 @@ export function objectAt(room: { objects: readonly RoomObject[] }, p: { x: numbe
 /** An object's running effect: who used it and until when (ms since the epoch). */
 export type ObjectUse = { by: string; until: number };
 
-/** Why a `use` was refused. `far`: not at the object. `busy`: someone else is using it. `cooldown`: you just did. */
-export const UseRefusal = z.enum(["far", "busy", "cooldown"]);
+/**
+ * Why a `use` was refused. `far`: not at the object. `busy`: someone else is using it. `cooldown`:
+ * you just did. `full`: a fish tank already had its feeds for the hour (lobby-aquarium.ts).
+ */
+export const UseRefusal = z.enum(["far", "busy", "cooldown", "full"]);
 export type UseRefusal = z.infer<typeof UseRefusal>;
 
 const objectId = z.string().min(1).max(40);

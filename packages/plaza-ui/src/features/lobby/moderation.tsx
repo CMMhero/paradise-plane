@@ -1,5 +1,5 @@
 import type { LobbyPerson, ModerationAction, ModerationRecord } from "@plaza/contracts";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, ShieldAlert } from "lucide-react";
 import { useState } from "react";
 import { Button } from "../../components/ui/button";
 import {
@@ -18,6 +18,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
+import { cn } from "../../lib/utils";
 import { clockText } from "../common/time";
 import { useLiftModeration, useModerate, useModeration } from "./use-lobby";
 
@@ -28,8 +29,11 @@ const minutesText = (minutes: number) =>
 type Moderated = Pick<LobbyPerson, "sub" | "name">;
 type Pending = { person: Moderated; action: ModerationAction; minutes: number };
 
-/** A "Moderate" menu on one person's row, with a confirm before anything happens. */
-export function ModerateMenu({ person }: { person: Moderated }) {
+/**
+ * A "Moderate" menu for one person (an expanded people-list row, the person card), with a confirm
+ * before anything happens. `className` sizes the trigger for where it sits (44px touch target).
+ */
+export function ModerateMenu({ person, className }: { person: Moderated; className?: string }) {
   const [pending, setPending] = useState<Pending | null>(null);
   const moderate = useModerate();
   const ask = (action: ModerationAction, minutes: number) => {
@@ -41,8 +45,14 @@ export function ModerateMenu({ person }: { person: Moderated }) {
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="xs" aria-label={`Moderate ${person.name}`}>
-            Moderate <ChevronDown aria-hidden />
+          <Button
+            variant="ghost"
+            className={cn("h-11 gap-1 max-sm:h-11", className)}
+            aria-label={`Moderate ${person.name}`}
+          >
+            <ShieldAlert aria-hidden />
+            Moderate
+            <ChevronDown aria-hidden />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="min-w-48">

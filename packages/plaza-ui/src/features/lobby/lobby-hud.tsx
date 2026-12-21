@@ -15,13 +15,13 @@ import { Hint } from "../../components/ui/tooltip";
 import { cn } from "../../lib/utils";
 import { mmss } from "../common/time";
 import { useNow } from "../common/use-now";
-import type { ZoomStore } from "./camera";
+import type { PanStore, ZoomStore } from "./camera";
 import { useLobbyMessaging } from "./lobby-messaging";
 import type { LinkQuality } from "./lobby-session";
 import { RoomMenu } from "./room-picker";
 import { withKey } from "./shortcuts";
 import { objectVerb } from "./world-objects";
-import { overlayButton, ZoomControls } from "./zoom-controls";
+import { overlayButton, RecenterButton, ZoomControls } from "./zoom-controls";
 
 const INTERACTION_LABEL: Record<LobbyInteraction, string> = { wave: "Wave", "high-five": "High-five", pat: "Pat" };
 
@@ -72,6 +72,8 @@ export type HudProps = {
   clearRight: string;
   /** The room's zoom, for the small − / reset / + pill in the top right corner. */
   zoom: ZoomStore;
+  /** Drag to look around: a Recenter button shows beside the zoom while the room is panned. */
+  pan?: PanStore;
   /** Full screen, as a small button beside the zoom. */
   fullscreen: { on: boolean; toggle: () => void };
   /** The room picker behind the room chip (R opens it too). */
@@ -127,6 +129,7 @@ export function LobbyHud(props: HudProps) {
         />
         <div className="flex flex-col items-end gap-2">
           <div className="flex items-center gap-1.5">
+            {props.pan && <RecenterButton pan={props.pan} hints={props.hints} />}
             <ZoomControls zoom={props.zoom} hints={props.hints} />
             <div className="pointer-events-auto overflow-hidden rounded-full bg-surface-1/90 shadow-overlay-100">
               <Hint

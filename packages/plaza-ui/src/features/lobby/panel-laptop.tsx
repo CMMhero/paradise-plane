@@ -19,7 +19,11 @@ import {
   type TypingResult,
 } from "./laptop-apps";
 import { isApp, lastApp, type AppId } from "./laptop-draw";
-import { localDay, readPlay, writePlay } from "./world-play";
+import { foundFeat, localDay, readPlay, writePlay } from "./world-play";
+
+/** Accuracy (percent) that counts as a pass for the typing feat, and the Snake score for its feat. */
+const TYPING_PASS_ACCURACY = 90;
+const SNAKE_FEAT_SCORE = 10;
 
 /**
  * The library laptops: a typing test, Snake and a calculator in tabs. The panel root carries
@@ -48,6 +52,7 @@ function TypingApp() {
     if (next.length >= target.length) {
       const done = typingResult(target, next, now - start);
       setResult(done);
+      if (done.accuracy >= TYPING_PASS_ACCURACY) foundFeat("typing-test");
       if (done.wpm > best) {
         setBest(done.wpm);
         writePlay("laptop.type.best", done.wpm);
@@ -155,6 +160,7 @@ function SnakeApp() {
       const next = stepSnake(gameRef.current, wanted.current);
       gameRef.current = next;
       setGame(next);
+      if (next.score >= SNAKE_FEAT_SCORE) foundFeat("snake-charmer");
       if (!next.dead) return;
       setRunning(false);
       if (next.score > bestRef.current) {
