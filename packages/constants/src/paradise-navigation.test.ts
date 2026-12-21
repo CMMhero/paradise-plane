@@ -12,8 +12,19 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vite-plus/test";
 import { PARADISE_MODULE_DEFAULTS } from "./paradise-features";
-import { PARADISE_MODULES, PARADISE_NAV_ITEMS, PARADISE_NAV_PREFERENCE_KEYS } from "./paradise-navigation";
-import { WORKSPACE_SIDEBAR_DYNAMIC_NAVIGATION_ITEMS_LINKS } from "./workspace";
+import {
+  navGroupOf,
+  PARADISE_MODULES,
+  PARADISE_NAV_GROUPS,
+  PARADISE_NAV_INERT_PREFERENCE_KEYS,
+  PARADISE_NAV_ITEMS,
+  PARADISE_NAV_PREFERENCE_KEYS,
+  PARADISE_NAV_PREFERENCE_SWITCHES,
+} from "./paradise-navigation";
+import {
+  WORKSPACE_SIDEBAR_DYNAMIC_NAVIGATION_ITEMS_LINKS,
+  WORKSPACE_SIDEBAR_NAVIGATION_ITEMS_BY_KEY,
+} from "./workspace";
 
 const ROOT = new URL("../../../", import.meta.url);
 const baca = (path: string): string => readFileSync(new URL(path, ROOT), "utf8");
@@ -114,5 +125,56 @@ describe("PARADISE_NAV_ITEMS", () => {
         "titleKey" in item.palette ? item.palette.titleKey : `power_k.navigation_actions.${item.palette.id}`;
       expect(ada(k, judul), `${item.palette.id}: ${judul}`).toBe(true);
     }
+  });
+});
+
+describe("PARADISE_NAV_GROUPS", () => {
+  it("only groups real sidebar items, each item in at most one group", () => {
+    const semua = PARADISE_NAV_GROUPS.flat();
+    expect(new Set(semua).size).toBe(semua.length);
+    for (const key of semua) expect(WORKSPACE_SIDEBAR_NAVIGATION_ITEMS_BY_KEY[key], key).toBeDefined();
+  });
+
+  it("navGroupOf returns the whole group, lead first, or the key alone", () => {
+    expect(navGroupOf("drafts")).toEqual(["your_work", "drafts"]);
+    expect(navGroupOf("tugas_lintas_divisi")).toEqual(["persetujuan", "tugas_lintas_divisi"]);
+    expect(navGroupOf("wiki")).toEqual(["wiki"]);
+  });
+
+  it("keeps a group inside one sidebar section, so its tabs never cross Home and Workspace", () => {
+    const workspace = new Set(WORKSPACE_SIDEBAR_DYNAMIC_NAVIGATION_ITEMS_LINKS.map((i) => i.key));
+    for (const group of PARADISE_NAV_GROUPS) {
+      const diWorkspace = group.map((k) => workspace.has(k));
+      expect(new Set(diWorkspace).size, group.join(",")).toBe(1);
+    }
+  });
+
+  it("puts Progress report under the KPI page", () => {
+    const laporan = PARADISE_NAV_ITEMS.find((i) => i.key === "laporan_progres");
+    expect(laporan?.href).toBe("/kinerja/laporan-progres/");
+    expect(navGroupOf("laporan_progres")[0]).toBe("kinerja");
+  });
+});
+
+describe("PARADISE_NAV_PREFERENCE_SWITCHES", () => {
+  it("covers every stored key exactly once: in one switch or marked inert", () => {
+    for (const section of ["personal", "workspace"] as const) {
+      const disakelar = PARADISE_NAV_PREFERENCE_SWITCHES[section].flat();
+      const sisa = PARADISE_NAV_PREFERENCE_KEYS[section].filter((k) => !PARADISE_NAV_INERT_PREFERENCE_KEYS.includes(k));
+      expect(new Set(disakelar).size).toBe(disakelar.length);
+      expect(new Set(disakelar)).toEqual(new Set(sisa));
+    }
+  });
+
+  it("one switch per sidebar entry, merged menus together", () => {
+    expect(PARADISE_NAV_PREFERENCE_SWITCHES.personal).toEqual([["your_work", "drafts"]]);
+    expect(PARADISE_NAV_PREFERENCE_SWITCHES.workspace).toEqual([
+      ["views"],
+      ["kinerja", "laporan_progres"],
+      ["initiatives"],
+      ["persetujuan", "tugas_lintas_divisi"],
+      ["wiki"],
+      ["archives"],
+    ]);
   });
 });

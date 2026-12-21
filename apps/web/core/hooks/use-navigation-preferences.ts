@@ -12,7 +12,6 @@ import type {
   TProjectNavigationPreferences,
   TProjectNavigationMode,
   TWorkspaceNavigationPreferences,
-  TWorkspaceNavigationItemState,
   TAppRailPreferences,
   TAppRailDisplayMode,
 } from "@plane/types";
@@ -68,51 +67,26 @@ export const usePersonalNavigationPreferences = () => {
     };
   }, [storePreferences]);
 
+  /** Shows or hides one sidebar entry: every key of its menu group (`PARADISE_NAV_GROUPS`) at once. */
   const togglePersonalItem = useCallback(
-    async (key: TPersonalNavigationItemKey, enabled: boolean) => {
-      if (!workspaceSlug) return;
+    async (keys: readonly TPersonalNavigationItemKey[], enabled: boolean) => {
+      if (!workspaceSlug || keys.length === 0) return;
 
-      const currentItem = preferences.items[key] || { enabled: false, sort_order: 0 };
-
-      await updateBulkSidebarPreferences(workspaceSlug.toString(), [
-        {
+      await updateBulkSidebarPreferences(
+        workspaceSlug.toString(),
+        keys.map((key) => ({
           key,
           is_pinned: enabled,
-          sort_order: currentItem.sort_order,
-        },
-      ]);
+          sort_order: preferences.items[key]?.sort_order ?? 0,
+        }))
+      );
     },
     [workspaceSlug, preferences, updateBulkSidebarPreferences]
-  );
-
-  const updatePersonalItemOrder = useCallback(
-    async (items: Array<{ key: TPersonalNavigationItemKey; sortOrder: number }>) => {
-      if (!workspaceSlug) return;
-
-      const bulkData = items.map((item) => {
-        const currentItem = preferences.items[item.key] || { enabled: true, sort_order: 0 };
-        return {
-          key: item.key,
-          is_pinned: currentItem.enabled,
-          sort_order: item.sortOrder,
-        };
-      });
-
-      await updateBulkSidebarPreferences(workspaceSlug.toString(), bulkData);
-    },
-    [workspaceSlug, preferences, updateBulkSidebarPreferences]
-  );
-
-  const isPersonalItemEnabled = useCallback(
-    (key: TPersonalNavigationItemKey): boolean => preferences.items[key]?.enabled ?? true,
-    [preferences]
   );
 
   return {
     preferences,
     togglePersonalItem,
-    updatePersonalItemOrder,
-    isPersonalItemEnabled,
   };
 };
 
@@ -192,54 +166,32 @@ export const useWorkspaceNavigationPreferences = () => {
     };
   }, [storePreferences]);
 
+  /** Reorders sidebar entries. Each entry lists every key of its menu group; they share one order. */
   const updateWorkspaceItemOrder = useCallback(
-    async (items: Array<{ key: string; sortOrder: number }>) => {
+    async (items: Array<{ keys: readonly string[]; sortOrder: number }>) => {
       if (!workspaceSlug) return;
 
-      const bulkData = items.map((item) => {
-        const currentItem = preferences.items[item.key] || { is_pinned: true, sort_order: 0 };
-        return {
-          key: item.key,
-          is_pinned: currentItem.is_pinned,
+      const bulkData = items.flatMap((item) =>
+        item.keys.map((key) => ({
+          key,
+          is_pinned: preferences.items[key]?.is_pinned ?? true,
           sort_order: item.sortOrder,
-        };
-      });
+        }))
+      );
 
       await updateBulkSidebarPreferences(workspaceSlug.toString(), bulkData);
     },
     [workspaceSlug, preferences, updateBulkSidebarPreferences]
   );
 
-  /** Paradise: sembunyikan atau tampilkan satu menu grup Workspace (`is_pinned`). */
+  /** Paradise: sembunyikan atau tampilkan satu entri grup Workspace (`is_pinned`), semua kunci kelompoknya. */
   const toggleWorkspaceItem = useCallback(
-    async (key: string, shown: boolean) => {
-      if (!workspaceSlug) return;
-      const currentItem = preferences.items[key] || { is_pinned: true, sort_order: 0 };
-      await updateBulkSidebarPreferences(workspaceSlug.toString(), [
-        { key, is_pinned: shown, sort_order: currentItem.sort_order },
-      ]);
-    },
-    [workspaceSlug, preferences, updateBulkSidebarPreferences]
-  );
-
-  const getWorkspaceItemState = useCallback(
-    (key: string): TWorkspaceNavigationItemState => preferences.items[key] || { is_pinned: false, sort_order: 0 },
-    [preferences]
-  );
-
-  const updateWorkspaceItemSortOrder = useCallback(
-    async (key: string, sortOrder: number) => {
-      if (!workspaceSlug) return;
-
-      const currentItem = preferences.items[key] || { is_pinned: false, sort_order: 0 };
-
-      await updateBulkSidebarPreferences(workspaceSlug.toString(), [
-        {
-          key,
-          is_pinned: currentItem.is_pinned,
-          sort_order: sortOrder,
-        },
-      ]);
+    async (keys: readonly string[], shown: boolean) => {
+      if (!workspaceSlug || keys.length === 0) return;
+      await updateBulkSidebarPreferences(
+        workspaceSlug.toString(),
+        keys.map((key) => ({ key, is_pinned: shown, sort_order: preferences.items[key]?.sort_order ?? 0 }))
+      );
     },
     [workspaceSlug, preferences, updateBulkSidebarPreferences]
   );
@@ -247,8 +199,6 @@ export const useWorkspaceNavigationPreferences = () => {
   return {
     preferences,
     updateWorkspaceItemOrder,
-    updateWorkspaceItemSortOrder,
-    getWorkspaceItemState,
     toggleWorkspaceItem,
   };
 };

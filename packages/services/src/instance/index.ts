@@ -18,3 +18,5 @@ export * from "./settings.service";
 export * from "./rules.service";
 export * from "./apps.service";
 export * from "./kata-pipa.service";
+export * from "./plaza-catalog.service";
+export * from "./plaza-packs.service";

@@ -86,7 +86,7 @@ export const coreRoutes: RouteConfigEntry[] = [
         // tidak terdaftar di sidebar, tapi tanpa membuang route-nya halaman itu
         // masih bisa dibuka dengan mengetik URL.
 
-        // KPI (Paradise): satu menu dengan tiga tab. Analitik dan Dasbor Divisi memakai
+        // KPI (Paradise): satu menu dengan empat tab. Analitik dan Dasbor Divisi memakai
         // halaman lamanya sebagai isi tab; URL lamanya dialihkan di bagian REDIRECT ROUTES.
         layout("./(all)/[workspaceSlug]/(projects)/kinerja/layout.tsx", [
           route(":workspaceSlug/kinerja", "./(all)/[workspaceSlug]/(projects)/kinerja/page.tsx"),
@@ -95,11 +95,11 @@ export const coreRoutes: RouteConfigEntry[] = [
             "./(all)/[workspaceSlug]/(projects)/analytics/[tabId]/page.tsx"
           ),
           route(":workspaceSlug/kinerja/dasbor", "./(all)/[workspaceSlug]/(projects)/dashboard-divisi/page.tsx"),
-        ]),
-
-        // Laporan progres mingguan (Paradise): rangkuman Claude per orang dan rentang.
-        layout("./(all)/[workspaceSlug]/(projects)/laporan-progres/layout.tsx", [
-          route(":workspaceSlug/laporan-progres", "./(all)/[workspaceSlug]/(projects)/laporan-progres/page.tsx"),
+          // Laporan progres mingguan (rangkuman Claude per orang dan rentang), tab KPI sejak 2.39.
+          route(
+            ":workspaceSlug/kinerja/laporan-progres",
+            "./(all)/[workspaceSlug]/(projects)/laporan-progres/page.tsx"
+          ),
         ]),
 
         // Initiatives (Paradise). Selalu terdaftar; dinyalakan/dimatikan Super Admin
@@ -463,6 +463,8 @@ export const coreRoutes: RouteConfigEntry[] = [
   // /:workspaceSlug/dashboard-divisi, /:workspaceSlug/dashboards → /:workspaceSlug/kinerja/dasbor
   route(":workspaceSlug/dashboard-divisi", "routes/redirects/core/dashboard-divisi.tsx"),
   route(":workspaceSlug/dashboards", "routes/redirects/core/dashboards.tsx"),
+  // /:workspaceSlug/laporan-progres → /:workspaceSlug/kinerja/laporan-progres (tab KPI sejak 2.39)
+  route(":workspaceSlug/laporan-progres", "routes/redirects/core/laporan-progres.tsx"),
 
   // API tokens redirect: /:workspaceSlug/settings/api-tokens
   // → /settings/profile/api-tokens

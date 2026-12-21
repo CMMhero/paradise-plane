@@ -8,7 +8,7 @@ import { useMemo, useCallback } from "react";
 // plane imports
 import { EUserPermissions, EUserPermissionsLevel } from "@plane/constants";
 import { BookOpen, Stamp } from "lucide-react";
-import { CycleIcon, IntakeIcon, ModuleIcon, PageIcon, ViewsIcon, WorkItemsIcon } from "@plane/propel/icons";
+import { IntakeIcon, ModuleIcon, PageIcon, ViewsIcon, WorkItemsIcon } from "@plane/propel/icons";
 import type { EUserProjectRoles, IPartialProject } from "@plane/types";
 import type { TNavigationItem } from "@/components/navigation/tab-navigation-root";
 import { useInstance } from "@/hooks/store/use-instance";
@@ -27,6 +27,11 @@ type UseNavigationItemsProps = {
   ) => boolean;
 };
 
+/**
+ * The department tabs, in order: the header tab bar, the sidebar accordion
+ * (`ProjectNavigation`) and the default-tab picker all read this one list.
+ * Cycles are gone (KEP-53), so they have no entry.
+ */
 export const useNavigationItems = ({
   workspaceSlug,
   projectId,
@@ -52,16 +57,6 @@ export const useNavigationItems = ({
         access: [EUserPermissions.ADMIN, EUserPermissions.MEMBER, EUserPermissions.GUEST],
         shouldRender: true,
         sortOrder: 1,
-      },
-      {
-        i18n_key: "sidebar.cycles",
-        key: "cycles",
-        name: "Cycles",
-        href: `/${slug}/projects/${id}/cycles`,
-        icon: CycleIcon,
-        access: [EUserPermissions.ADMIN, EUserPermissions.MEMBER],
-        shouldRender: !!project?.cycle_view,
-        sortOrder: 2,
       },
       {
         i18n_key: "sidebar.modules",

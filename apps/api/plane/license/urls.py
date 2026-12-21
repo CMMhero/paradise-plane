@@ -52,6 +52,13 @@ from plane.license.api.views.aturan import InstanceRulesEndpoint, InstanceRulesR
 from plane.license.api.views.email_preview import InstanceEmailPreviewEndpoint, InstanceEmailPreviewSendEndpoint
 from plane.license.api.views.divisi import InstanceDivisiAnggotaEndpoint
 from plane.license.api.views.kata_pipa import InstancePlazaKataPipaAnswersEndpoint
+from plane.license.api.views.plaza_catalog import InstancePlazaCatalogEndpoint
+from plane.license.api.views.plaza_packs import (
+    InstancePlazaDailyPackEndpoint,
+    InstancePlazaPackGiftPreviewEndpoint,
+    InstancePlazaPackGiftsEndpoint,
+    InstancePlazaPackOptionsEndpoint,
+)
 from plane.license.api.views.aplikasi import (
     InstanceAppAccessEndpoint,
     InstanceAppAccessImportEndpoint,
@@ -106,6 +113,17 @@ urlpatterns = [
         InstancePlazaKataPipaAnswersEndpoint.as_view(),
         name="instance-plaza-kata-pipa-answers",
     ),
+    # Paradise: paket kartu Plaza (harian gratis + hadiah), hanya di God Mode.
+    path("plaza/packs/daily/", InstancePlazaDailyPackEndpoint.as_view(), name="instance-plaza-pack-daily"),
+    path("plaza/packs/options/", InstancePlazaPackOptionsEndpoint.as_view(), name="instance-plaza-pack-options"),
+    path("plaza/packs/gifts/", InstancePlazaPackGiftsEndpoint.as_view(), name="instance-plaza-pack-gifts"),
+    path(
+        "plaza/packs/gifts/preview/",
+        InstancePlazaPackGiftPreviewEndpoint.as_view(),
+        name="instance-plaza-pack-gift-preview",
+    ),
+    # Paradise: katalog koleksi Plaza (hanya baca), hanya di God Mode.
+    path("plaza/catalog/", InstancePlazaCatalogEndpoint.as_view(), name="instance-plaza-catalog"),
     # Paradise: aplikasi internal yang login lewat akun Space (SSO, paradise/SSO.md).
     path("apps/", InstanceAppsEndpoint.as_view(), name="instance-apps"),
     path("apps/<uuid:pk>/", InstanceAppsEndpoint.as_view(), name="instance-app"),

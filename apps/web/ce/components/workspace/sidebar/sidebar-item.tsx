@@ -4,7 +4,6 @@
  * See the LICENSE file for details.
  */
 
-import { useParams } from "next/navigation";
 import type { IWorkspaceSidebarNavigationItem } from "@plane/constants";
 import { getNumberCount } from "@plane/utils";
 import { CountChip } from "@/components/common/count-chip";
@@ -16,8 +15,6 @@ import { ChatUnreadBadge } from "./chat-unread-badge";
 type Props = {
   item: IWorkspaceSidebarNavigationItem;
 };
-
-// Persetujuan hanya bagi yang punya wewenang memutuskan (`useNavPersetujuanTerlihat`).
 
 /**
  * Menu Persetujuan hanya untuk yang punya wewenang memutuskan; staf tidak
@@ -47,11 +44,7 @@ const renderTambahan = (itemKey: string, workspaceSlug: string) => {
   return null;
 };
 
+/** Siapa yang melihat item ini diputuskan pemanggilnya lewat `useNavItemVisibility`. */
 export function SidebarItem({ item }: Props) {
-  const { workspaceSlug } = useParams();
-  const persetujuanTerlihat = useNavPersetujuanTerlihat(
-    item.key === "persetujuan" ? workspaceSlug?.toString() : undefined
-  );
-  if (item.key === "persetujuan" && !persetujuanTerlihat) return null;
   return <SidebarItemBase item={item} additionalRender={renderTambahan} />;
 }

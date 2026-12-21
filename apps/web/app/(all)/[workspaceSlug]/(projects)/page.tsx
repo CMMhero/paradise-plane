@@ -11,6 +11,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useTranslation } from "@plane/i18n";
 import { AppHeader } from "@/components/core/app-header";
 import { ContentWrapper } from "@/components/core/content-wrapper";
+import { NavGroupTabs } from "@/components/navigation/nav-group-tabs";
 import { PageHead } from "@/components/core/page-title";
 import { WorkspaceHomeView } from "@/components/home";
 // hooks
@@ -45,6 +46,7 @@ function WorkspaceDashboardPage() {
   return (
     <>
       <AppHeader header={<WorkspaceDashboardHeader />} />
+      <NavGroupTabs groupKey="home" />
       <ContentWrapper>
         <PageHead title={pageTitle} />
         <WorkspaceHomeView />

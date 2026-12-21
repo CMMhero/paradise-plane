@@ -11,27 +11,25 @@ import useSWR from "swr";
 import { plazaNavFor } from "@plaza/ui/nav";
 import type { IWorkspaceSidebarNavigationItem } from "@plane/constants";
 import {
-  EUserPermissionsLevel,
   WORKSPACE_SIDEBAR_DYNAMIC_NAVIGATION_ITEMS_LINKS,
   WORKSPACE_SIDEBAR_STATIC_NAVIGATION_ITEMS,
 } from "@plane/constants";
 import { useTranslation } from "@plane/i18n";
-import { cn, joinUrlPath } from "@plane/utils";
+import { cn } from "@plane/utils";
 // components
 import { isPlazaItemActive } from "@/components/workspace/sidebar/plaza-menu";
 import { plazaLabel } from "@/components/plaza/plaza-label";
 import { PlazaNavIcon } from "@/components/plaza/plaza-nav-icon";
 // hooks
 import { useWorkspaceNotifications } from "@/hooks/store/notifications";
-import { useUser, useUserPermissions } from "@/hooks/store/user";
-import { useIsDirektur } from "@/hooks/use-is-direktur";
-import { useParadiseModules } from "@/hooks/use-paradise-module";
+import { useUser } from "@/hooks/store/user";
+import { useNavItemVisibility } from "@/hooks/use-nav-item-visibility";
 import { usePlazaAvailability } from "@/hooks/use-plaza";
 import { plazaNavKey, STARRED_SHEET_KEY } from "@/lib/nav-config";
+import { isNavItemActive, navItemHref } from "@/lib/nav-groups";
 import { ChatService, KUNCI_BELUM_DIBACA } from "@/services/chat.service";
 // plane web imports
 import { getSidebarNavigationItemIcon } from "@/plane-web/components/workspace/sidebar/helper";
-import { useNavPersetujuanTerlihat } from "@/plane-web/components/workspace/sidebar/sidebar-item";
 import { useAntreanWorkspace } from "@/components/issues/workspace-approvals/use-antrean-workspace";
 
 const chatService = new ChatService();
@@ -65,32 +63,22 @@ const SIDEBAR_ITEMS: IWorkspaceSidebarNavigationItem[] = [
  */
 export const useNavDestinations = (workspaceSlug: string): TNavDestination[] => {
   const { t } = useTranslation();
-  const { allowPermissions } = useUserPermissions();
   const { data: user } = useUser();
-  const { isNavKeyEnabled } = useParadiseModules();
-  const { hiddenNavKeys } = useIsDirektur(workspaceSlug || undefined);
-  const persetujuanTerlihat = useNavPersetujuanTerlihat(workspaceSlug || undefined);
+  const isVisible = useNavItemVisibility(workspaceSlug || undefined);
   const { availability, features } = usePlazaAvailability();
 
   if (!workspaceSlug) return [];
 
-  const sidebar = SIDEBAR_ITEMS.filter(
-    (item) =>
-      allowPermissions(item.access, EUserPermissionsLevel.WORKSPACE, workspaceSlug) &&
-      isNavKeyEnabled(item.key) &&
-      !hiddenNavKeys.includes(item.key) &&
-      (item.key !== "persetujuan" || persetujuanTerlihat)
-  ).map((item): TNavDestination => {
-    const href =
-      item.key === "your_work" && user?.id
-        ? joinUrlPath(workspaceSlug, item.href, user.id)
-        : joinUrlPath(workspaceSlug, item.href);
+  // Every page, not only the sidebar entries: a bar slot or a favorite can point at a tab
+  // (Drafts, Announcements, ...), and keys saved before the menus merged keep working.
+  const sidebar = SIDEBAR_ITEMS.filter(isVisible).map((item): TNavDestination => {
+    const href = navItemHref(item, workspaceSlug, user?.id);
     return {
       key: item.key,
       label: t(item.labelTranslationKey),
       icon: (className) => getSidebarNavigationItemIcon(item.key, className),
       href,
-      isActive: (pathname) => item.highlight(pathname, href),
+      isActive: (pathname) => isNavItemActive(item, pathname, href),
     };
   });
 

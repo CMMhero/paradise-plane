@@ -13,11 +13,12 @@ import { PROFILE_VIEWER_TAB, PROFILE_ADMINS_TAB, EUserPermissions, EUserPermissi
 import { useTranslation } from "@plane/i18n";
 import { AppHeader } from "@/components/core/app-header";
 import { ContentWrapper } from "@/components/core/content-wrapper";
+import { NavGroupTabs } from "@/components/navigation/nav-group-tabs";
 import { ProfileSidebar } from "@/components/profile/sidebar";
 // constants
 import { USER_PROFILE_PROJECT_SEGREGATION } from "@plane/constants";
 // hooks
-import { useUserPermissions } from "@/hooks/store/user";
+import { useUser, useUserPermissions } from "@/hooks/store/user";
 import useSize from "@/hooks/use-window-size";
 // local components
 import { UserService } from "@/services/user.service";
@@ -38,6 +39,7 @@ function UseProfileLayout({ params }: Route.ComponentProps) {
   const pathname = usePathname();
   // store hooks
   const { allowPermissions } = useUserPermissions();
+  const { data: currentUser } = useUser();
   const { t } = useTranslation();
   // derived values
   const isAuthorized = allowPermissions(
@@ -85,6 +87,8 @@ function UseProfileLayout({ params }: Route.ComponentProps) {
             }
             mobileHeader={isIssuesTab && <ProfileIssuesMobileHeader />}
           />
+          {/* Paradise: Your work dan Drafts satu menu; tabnya hanya di profil sendiri. */}
+          {currentUser?.id === userId && <NavGroupTabs groupKey="your_work" />}
           <ContentWrapper>
             <div className="flex h-full w-full flex-row md:flex-col md:overflow-hidden">
               <div className="flex w-full flex-col md:h-full md:overflow-hidden">

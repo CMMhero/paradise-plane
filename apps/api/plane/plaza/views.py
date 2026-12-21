@@ -38,6 +38,7 @@ from plane.db.models import (
     DepartemenProject,
     Issue,
     IssueAssignee,
+    IssueComment,
     IssueWorkLog,
     JabatanOrganisasi,
     PersetujuanPenugasan,
@@ -307,8 +308,56 @@ def _persetujuan(issue_id):
     )
 
 
-def _rincian(issue):
+BATAS_KOMENTAR = 50
+BATAS_CATATAN = 30
+BATAS_TEKS = 500
+
+
+def _aktivitas(issue_ids):
+    """Komentar internal dan catatan waktu bercatatan per tugas, mentah, untuk bonus aktivitas Plaza.
+
+    Satu query tiap jenis untuk seluruh halaman; irisan terbaru-N per tugas diambil di memori.
+    Hasil: {issue_id: (komentar, catatan)}, tiap daftar urut lama ke baru.
+    """
+    hasil = {i: ([], []) for i in issue_ids}
+    if not hasil:
+        return hasil
+    for c in (
+        IssueComment.objects.filter(issue_id__in=hasil.keys(), access="INTERNAL")
+        .select_related("actor")
+        .order_by("issue_id", "-created_at")
+    ):
+        daftar = hasil[c.issue_id][0]
+        if len(daftar) < BATAS_KOMENTAR:
+            daftar.append(
+                {
+                    "by": str(c.actor_id) if c.actor_id else None,
+                    "at": _iso(c.created_at),
+                    "text": (c.comment_stripped or "").strip()[:BATAS_TEKS],
+                    "is_bot": bool(c.actor and c.actor.is_bot),
+                }
+            )
+    for w in (
+        IssueWorkLog.objects.filter(issue_id__in=hasil.keys())
+        .exclude(description="")
+        .order_by("issue_id", "-logged_at")
+    ):
+        daftar = hasil[w.issue_id][1]
+        if len(daftar) < BATAS_CATATAN:
+            daftar.append(
+                {
+                    "by": str(w.logged_by_id),
+                    "at": _iso(w.logged_at),
+                    "minutes": w.duration,
+                    "note": (w.description or "").strip()[:BATAS_TEKS],
+                }
+            )
+    return {i: (k[::-1], n[::-1]) for i, (k, n) in hasil.items()}
+
+
+def _rincian(issue, aktivitas=None):
     """Bentuk satu tugas untuk Plaza (Contract 2 `GET issues/<id>/`)."""
+    komentar, catatan = (aktivitas or _aktivitas([issue.id]))[issue.id]
     titik = issue.estimate_point
     estimate = (
         {
@@ -345,6 +394,8 @@ def _rincian(issue):
         "approval_status": status_persetujuan,
         "approved_at": disetujui_pada,
         "archived": issue.archived_at is not None or issue.project.archived_at is not None,
+        "comments": komentar,
+        "worklogs": catatan,
     }
 
 
@@ -396,10 +447,11 @@ class PlazaCompletedIssuesEndpoint(PlazaView):
         baris = list(qs.order_by("completed_at", "id")[: batas + 1])
         lagi = len(baris) > batas
         baris = baris[:batas]
+        aktivitas = _aktivitas([i.id for i in baris])
         akhir = baris[-1] if lagi and baris else None
         return Response(
             {
-                "results": [_rincian(i) for i in baris],
+                "results": [_rincian(i, aktivitas) for i in baris],
                 "next": {"after_at": _iso(akhir.completed_at), "after_id": str(akhir.id)} if akhir else None,
             }
         )

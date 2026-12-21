@@ -11,7 +11,7 @@
 
 import { useState } from "react";
 // plane imports
-import { PARADISE_NAV_PREFERENCE_KEYS } from "@plane/constants";
+import { PARADISE_NAV_PREFERENCE_SWITCHES } from "@plane/constants";
 import type { TMemberNavigation, TNavItemKey, TProjectNavMode, TWorkItemLayout } from "@plane/services";
 import { CustomSelect, Input } from "@plane/ui";
 import { cn } from "@plane/utils";
@@ -22,9 +22,14 @@ import { inputClass } from "@/components/common/paradise-styles";
 import { useGodmodeStrings } from "@/app/i18n/godmode";
 import { Saklar } from "./bidang-profil";
 
-/** Urutan dan kelompok dari registri yang sama dengan sidebar web (`PARADISE_NAV_PREFERENCE_KEYS`). */
-const NAV_PRIBADI: readonly TNavItemKey[] = PARADISE_NAV_PREFERENCE_KEYS.personal;
-const NAV_WORKSPACE: readonly TNavItemKey[] = PARADISE_NAV_PREFERENCE_KEYS.workspace;
+/**
+ * Satu sakelar per entri sidebar web, dari registri yang sama
+ * (`PARADISE_NAV_PREFERENCE_SWITCHES`). Menu yang digabung (mis. Your work +
+ * Drafts) disetel bersama; kunci yang tak lagi mengubah sidebar tidak ditampilkan
+ * dan nilainya dibiarkan apa adanya.
+ */
+const NAV_PRIBADI: readonly (readonly TNavItemKey[])[] = PARADISE_NAV_PREFERENCE_SWITCHES.personal;
+const NAV_WORKSPACE: readonly (readonly TNavItemKey[])[] = PARADISE_NAV_PREFERENCE_SWITCHES.workspace;
 const MODE_PROJECT: TProjectNavMode[] = ["ACCORDION", "TABBED"];
 export const TATA_LETAK: TWorkItemLayout[] = ["kanban", "list", "calendar", "spreadsheet"];
 const BATAS_PROJECT_MAKS = 50;
@@ -79,15 +84,16 @@ export function BidangNavigasi({ nilai, onUbah }: TNavProps) {
     TABBED: t.project_mode_tabbed,
   };
 
-  const kelompok = (judul: string, kunci: readonly TNavItemKey[]) => (
+  const kelompok = (judul: string, sakelar: readonly (readonly TNavItemKey[])[]) => (
     <div className="space-y-0.5">
       <span className="block text-11 font-medium text-tertiary">{judul}</span>
-      {kunci.map((k) => (
+      {sakelar.map((kunci) => (
         <Saklar
-          key={k}
-          label={t.items[k]}
-          nilai={nilai.pinned[k]}
-          onUbah={(v) => onUbah({ pinned: { ...nilai.pinned, [k]: v } })}
+          key={kunci[0]}
+          label={kunci.map((k) => t.items[k]).join(" + ")}
+          // Tampil selama satu anggota masih tersemat, sama dengan sidebar web.
+          nilai={kunci.some((k) => nilai.pinned[k])}
+          onUbah={(v) => onUbah({ pinned: { ...nilai.pinned, ...Object.fromEntries(kunci.map((k) => [k, v])) } })}
         />
       ))}
     </div>

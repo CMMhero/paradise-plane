@@ -8,6 +8,7 @@
 import { Outlet } from "react-router";
 import { AppHeader } from "@/components/core/app-header";
 import { ContentWrapper } from "@/components/core/content-wrapper";
+import { NavGroupTabs } from "@/components/navigation/nav-group-tabs";
 // local imports
 import { WorkspaceDraftHeader } from "./header";
 
@@ -15,6 +16,7 @@ export default function WorkspaceDraftLayout() {
   return (
     <>
       <AppHeader header={<WorkspaceDraftHeader />} />
+      <NavGroupTabs groupKey="your_work" />
       <ContentWrapper>
         <Outlet />
       </ContentWrapper>

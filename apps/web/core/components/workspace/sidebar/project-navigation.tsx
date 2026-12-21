@@ -4,16 +4,11 @@
  * See the LICENSE file for details.
  */
 
-import React, { useCallback, useMemo } from "react";
+import React, { useCallback } from "react";
 import { observer } from "mobx-react";
 import Link from "next/link";
 import { useParams, usePathname } from "next/navigation";
-import { EUserPermissionsLevel, EUserPermissions } from "@plane/constants";
 import { useTranslation } from "@plane/i18n";
-import { CycleIcon, IntakeIcon, ModuleIcon, PageIcon, ViewsIcon, WorkItemsIcon } from "@plane/propel/icons";
-import { BookOpen, Stamp } from "lucide-react";
-import type { EUserProjectRoles } from "@plane/types";
-// plane ui
 // components
 import { SidebarNavItem } from "@/components/sidebar/sidebar-navigation";
 // hooks
@@ -21,36 +16,28 @@ import { useAppTheme } from "@/hooks/store/use-app-theme";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useProject } from "@/hooks/store/use-project";
 import { useUserPermissions } from "@/hooks/store/user";
-import { useParadiseModules } from "@/hooks/use-paradise-module";
-import { useFolderWikiProject } from "@/hooks/use-pohon-wiki";
-import { WIKI_MATERIALS_NAV_KEY } from "@/lib/paradise-modules";
+// plane web imports
+import { useNavigationItems } from "@/plane-web/components/navigations";
 
-export type TNavigationItem = {
-  name: string;
-  href: string;
-  icon: React.ElementType;
-  access: EUserPermissions[] | EUserProjectRoles[];
-  shouldRender: boolean;
-  sortOrder: number;
-  i18n_key: string;
-  key: string;
-};
+export type { TNavigationItem } from "@/components/navigation/tab-navigation-root";
 
 type TProjectItemsProps = {
   workspaceSlug: string;
   projectId: string;
-  additionalNavigationItems?: (workspaceSlug: string, projectId: string) => TNavigationItem[];
 };
 
+/**
+ * A department's tabs inside the sidebar (accordion mode). Same list, order, module switches and
+ * access as the header tab bar (`useNavigationItems`), so the two cannot drift apart.
+ */
 export const ProjectNavigation = observer(function ProjectNavigation(props: TProjectItemsProps) {
-  const { workspaceSlug, projectId, additionalNavigationItems } = props;
+  const { workspaceSlug, projectId } = props;
   const { workItem: workItemIdentifierFromRoute } = useParams();
   // store hooks
   const { t } = useTranslation();
   const { isExtendedProjectSidebarOpened, toggleExtendedProjectSidebar, toggleSidebar } = useAppTheme();
   const { getPartialProjectById } = useProject();
   const { allowPermissions } = useUserPermissions();
-  const { isNavKeyEnabled } = useParadiseModules();
   const {
     issue: { getIssueIdByIdentifier, getIssueById },
   } = useIssueDetail();
@@ -62,7 +49,7 @@ export const ProjectNavigation = observer(function ProjectNavigation(props: TPro
     : undefined;
   const workItem = workItemId ? getIssueById(workItemId) : undefined;
   const project = getPartialProjectById(projectId);
-  const folderWiki = useFolderWikiProject(workspaceSlug, projectId, isNavKeyEnabled(WIKI_MATERIALS_NAV_KEY));
+  const navigationItems = useNavigationItems({ workspaceSlug, projectId, project, allowPermissions });
   // handlers
   const handleProjectClick = () => {
     if (window.innerWidth < 1024) {
@@ -74,116 +61,8 @@ export const ProjectNavigation = observer(function ProjectNavigation(props: TPro
     }
   };
 
-  const baseNavigation = useCallback(
-    (navWorkspaceSlug: string, navProjectId: string): TNavigationItem[] => [
-      {
-        i18n_key: "sidebar.work_items",
-        key: "work_items",
-        name: "Work items",
-        href: `/${navWorkspaceSlug}/projects/${navProjectId}/issues`,
-        icon: WorkItemsIcon,
-        access: [EUserPermissions.ADMIN, EUserPermissions.MEMBER, EUserPermissions.GUEST],
-        shouldRender: true,
-        sortOrder: 1,
-      },
-      {
-        i18n_key: "sidebar.cycles",
-        key: "cycles",
-        name: "Cycles",
-        href: `/${navWorkspaceSlug}/projects/${navProjectId}/cycles`,
-        icon: CycleIcon,
-        access: [EUserPermissions.ADMIN, EUserPermissions.MEMBER],
-        shouldRender: project?.cycle_view ?? false,
-        sortOrder: 2,
-      },
-      {
-        i18n_key: "sidebar.modules",
-        key: "modules",
-        name: "Modules",
-        href: `/${navWorkspaceSlug}/projects/${navProjectId}/modules`,
-        icon: ModuleIcon,
-        access: [EUserPermissions.ADMIN, EUserPermissions.MEMBER],
-        shouldRender: project?.module_view ?? false,
-        sortOrder: 3,
-      },
-      {
-        i18n_key: "sidebar.views",
-        key: "views",
-        name: "Views",
-        href: `/${navWorkspaceSlug}/projects/${navProjectId}/views`,
-        icon: ViewsIcon,
-        access: [EUserPermissions.ADMIN, EUserPermissions.MEMBER, EUserPermissions.GUEST],
-        shouldRender: project?.issue_views_view ?? false,
-        sortOrder: 4,
-      },
-      {
-        i18n_key: "sidebar.pages",
-        key: "pages",
-        name: "Pages",
-        href: `/${navWorkspaceSlug}/projects/${navProjectId}/pages`,
-        icon: PageIcon,
-        access: [EUserPermissions.ADMIN, EUserPermissions.MEMBER, EUserPermissions.GUEST],
-        shouldRender: project?.page_view ?? false,
-        sortOrder: 5,
-      },
-      {
-        i18n_key: "sidebar.intake",
-        key: "intake",
-        name: "Intake",
-        href: `/${navWorkspaceSlug}/projects/${navProjectId}/intake`,
-        icon: IntakeIcon,
-        access: [EUserPermissions.ADMIN, EUserPermissions.MEMBER, EUserPermissions.GUEST],
-        shouldRender: project?.inbox_view ?? false,
-        sortOrder: 6,
-      },
-      {
-        i18n_key: "sidebar.persetujuan",
-        key: "persetujuan",
-        name: "Persetujuan",
-        href: `/${navWorkspaceSlug}/projects/${navProjectId}/persetujuan`,
-        icon: Stamp,
-        access: [EUserPermissions.ADMIN, EUserPermissions.MEMBER],
-        shouldRender: true,
-        sortOrder: 7,
-      },
-      // Paradise KEP-97: cermin tab Materials di header (`use-navigation-items.ts`).
-      {
-        i18n_key: "wiki_ui.tab.title",
-        key: WIKI_MATERIALS_NAV_KEY,
-        name: "Materials",
-        href: `/${navWorkspaceSlug}/projects/${navProjectId}/materials`,
-        icon: BookOpen,
-        access: [EUserPermissions.ADMIN, EUserPermissions.MEMBER],
-        shouldRender: !!folderWiki,
-        sortOrder: 8,
-      },
-    ],
-    [project, folderWiki]
-  );
-
-  // memoized navigation items and adding additional navigation items
-  const navigationItemsMemo = useMemo(() => {
-    const navigationItems = (navWorkspaceSlug: string, navProjectId: string): TNavigationItem[] => {
-      const navItems = baseNavigation(navWorkspaceSlug, navProjectId);
-
-      if (additionalNavigationItems) {
-        navItems.push(...additionalNavigationItems(navWorkspaceSlug, navProjectId));
-      }
-
-      return navItems;
-    };
-
-    // sort navigation items by sortOrder
-    // oxlint-disable-next-line unicorn/no-array-sort -- apps/web lib is ES2022 (no toSorted); array is freshly built
-    const sortedNavigationItems = navigationItems(workspaceSlug, projectId).sort(
-      (a, b) => (a.sortOrder || 0) - (b.sortOrder || 0)
-    );
-
-    return sortedNavigationItems;
-  }, [workspaceSlug, projectId, baseNavigation, additionalNavigationItems]);
-
   const isActive = useCallback(
-    (item: TNavigationItem) => {
+    (item: (typeof navigationItems)[number]) => {
       // work item condition
       const workItemCondition = workItemId && workItem && !workItem?.is_epic && workItem?.project_id === projectId;
       // epic condition
@@ -203,12 +82,7 @@ export const ProjectNavigation = observer(function ProjectNavigation(props: TPro
 
   return (
     <>
-      {navigationItemsMemo.map((item) => {
-        if (!item.shouldRender || !isNavKeyEnabled(item.key)) return;
-
-        const hasAccess = allowPermissions(item.access, EUserPermissionsLevel.PROJECT, workspaceSlug, project.id);
-        if (!hasAccess) return null;
-
+      {navigationItems.map((item) => {
         const shouldShowCount = item.key === "intake" && (project.intake_count ?? 0) > 0;
 
         return (

@@ -79,11 +79,12 @@ export const PARADISE_NAV_ITEMS = [
     palette: { id: "nav_kinerja", titleKey: "kinerja.go_to" },
   },
   // Laporan progres mingguan yang dirangkum Claude; mengikuti sakelar modul KPI.
+  // Tab di halaman KPI sejak 2.39; /laporan-progres dialihkan ke sini.
   {
     key: "laporan_progres",
     module: "dashboards",
     labelTranslationKey: "laporan_progres.nav",
-    href: "/laporan-progres/",
+    href: "/kinerja/laporan-progres/",
     access: ANGGOTA,
     palette: { id: "nav_laporan_progres", titleKey: "laporan_progres.go_to" },
   },
@@ -157,6 +158,26 @@ export const PARADISE_NAV_ITEMS = [
  */
 export const PARADISE_TOP_NAV_KEYS: readonly string[] = ["chat", "pengumuman"];
 
+/**
+ * Menu yang digabung jadi satu entri sidebar (docs/menu-audit.md). Kunci pertama
+ * adalah pemimpinnya. Entri sidebar memakai label, ikon, tautan, dan lencana
+ * anggota PERTAMA yang boleh dibuka orangnya, jadi staf yang tak melihat
+ * Persetujuan tetap melihat "Permintaan" seperti dulu. Halaman tiap anggota
+ * menampilkan tab ke anggota lain begitu dua atau lebih terlihat. URL tiap
+ * halaman tidak berubah; hanya Laporan progres yang pindah ke bawah /kinerja.
+ */
+export const PARADISE_NAV_GROUPS = [
+  ["home", "stickies", "quick_links"],
+  ["your_work", "drafts"],
+  ["chat", "pengumuman"],
+  ["kinerja", "laporan_progres"],
+  ["persetujuan", "tugas_lintas_divisi"],
+] as const satisfies readonly (readonly string[])[];
+
+/** Anggota kelompok menu `key`, pemimpin dulu. Menu yang tak digabung: dirinya sendiri. */
+export const navGroupOf = (key: string): readonly string[] =>
+  PARADISE_NAV_GROUPS.find((group) => (group as readonly string[]).includes(key)) ?? [key];
+
 export type TParadiseNavItem = (typeof PARADISE_NAV_ITEMS)[number];
 export type TParadiseNavKey = TParadiseNavItem["key"];
 export type TParadiseNavPaletteId = NonNullable<Extract<TParadiseNavItem, { palette: unknown }>["palette"]>["id"];
@@ -189,3 +210,39 @@ export const PARADISE_NAV_PREFERENCE_KEYS = {
 export type TParadiseNavPreferenceKey =
   | (typeof PARADISE_NAV_PREFERENCE_KEYS.personal)[number]
   | (typeof PARADISE_NAV_PREFERENCE_KEYS.workspace)[number];
+
+/**
+ * Kunci yang barisnya tetap ada tapi tak lagi mengubah sidebar, jadi tidak punya
+ * sakelar di Customize navigation maupun God Mode. Nilai lamanya disimpan dan
+ * diabaikan: `departments` hanya diatur modul God Mode; `stickies`/`quick_links`
+ * kini tab Home; `analytics`/`dashboard_divisi` tab KPI; `chat`/`pengumuman`
+ * selalu tampil di grup atas.
+ */
+export const PARADISE_NAV_INERT_PREFERENCE_KEYS: readonly TParadiseNavPreferenceKey[] = [
+  "departments",
+  "stickies",
+  "quick_links",
+  "analytics",
+  "dashboard_divisi",
+  "chat",
+  "pengumuman",
+];
+
+const sakelarDari = <K extends TParadiseNavPreferenceKey>(keys: readonly K[]): K[][] => {
+  const out: K[][] = [];
+  for (const key of keys) {
+    if (PARADISE_NAV_INERT_PREFERENCE_KEYS.includes(key) || out.some((s) => s.includes(key))) continue;
+    out.push(keys.filter((k) => navGroupOf(key).includes(k)));
+  }
+  return out;
+};
+
+/**
+ * Sakelar sematan, satu per entri sidebar: kunci-kunci satu kelompok menu
+ * disetel bersama (pemimpin dulu). Dipakai Customize navigation dan God Mode >
+ * People supaya keduanya menawarkan hal yang sama dengan yang tampil di sidebar.
+ */
+export const PARADISE_NAV_PREFERENCE_SWITCHES = {
+  personal: sakelarDari(PARADISE_NAV_PREFERENCE_KEYS.personal),
+  workspace: sakelarDari(PARADISE_NAV_PREFERENCE_KEYS.workspace),
+} as const;
