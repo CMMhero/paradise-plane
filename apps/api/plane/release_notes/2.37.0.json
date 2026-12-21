@@ -1,0 +1,42 @@
+{
+  "version": "2.37.0",
+  "date": "2026-12-21",
+  "entries": [
+    {
+      "type": "Added",
+      "text": "The lobby has a Musholla on Level 3, through the east door of the Rest Area, with prayer rugs, a wudhu area and a Kiblat marker."
+    },
+    {
+      "type": "Added",
+      "text": "The gym lockers now open the outfit panel, so you can change clothes there."
+    },
+    {
+      "type": "Added",
+      "text": "Paper stacks on tables in the meeting room, library, office, cafe, pantry and lounge give you scratch paper to type or draw on. Only you see it, and it clears when you leave the room."
+    },
+    {
+      "type": "Changed",
+      "text": "Tap to walk now finds a path around desks, walls and the pond instead of walking in a straight line."
+    },
+    {
+      "type": "Changed",
+      "text": "You can zoom in much further, up to 6x."
+    },
+    {
+      "type": "Changed",
+      "text": "Characters move more smoothly: getting out of bed, working out in the gym, and waving. The receptionist no longer has extra arms."
+    },
+    {
+      "type": "Changed",
+      "text": "The mini golf panel is smaller and no longer covers the course, and you can take shot after shot without clicking the canvas again."
+    },
+    {
+      "type": "Fixed",
+      "text": "Screen sharing in the meeting and training rooms no longer sticks on Connecting. If a connection cannot be made, it now says why and lets you try again."
+    },
+    {
+      "type": "Fixed",
+      "text": "Pictures, clocks, windows and other things on the lobby walls no longer overlap each other."
+    }
+  ]
+}
