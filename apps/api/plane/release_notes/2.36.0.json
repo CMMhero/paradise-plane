@@ -1,0 +1,30 @@
+{
+  "version": "2.36.0",
+  "date": "2026-12-21",
+  "entries": [
+    {
+      "type": "Added",
+      "text": "Every work item you ever finished now earns XP, so your past work shows up on your XP page and on past season boards."
+    },
+    {
+      "type": "Added",
+      "text": "Seasons now run for a quarter. When a season ends, the top three people win gold, silver and bronze trophies, and everyone in the top division gets a division trophy. Trophies stay forever."
+    },
+    {
+      "type": "Changed",
+      "text": "Your Plaza level now counts one year of work, achievements and games, and starts again on 1 January. Looks you already unlocked stay unlocked."
+    },
+    {
+      "type": "Changed",
+      "text": "The leaderboard shows one season at a time instead of one week, with a picker for past seasons. The weekly boards are gone."
+    },
+    {
+      "type": "Changed",
+      "text": "The XP page shows each item's size, what raised or lowered it, and whether it counted this season. A small +XP note pops up when you earn XP."
+    },
+    {
+      "type": "Changed",
+      "text": "The Paradise Perkasa logo now hangs on the lobby logo wall and on the delivery truck."
+    }
+  ]
+}
