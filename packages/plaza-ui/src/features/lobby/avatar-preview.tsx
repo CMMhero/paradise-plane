@@ -1,5 +1,6 @@
 import { AVATAR_RADIUS, type LobbyAvatar, type LobbyFacing } from "@plaza/contracts";
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { requestThumb, thumbKey, type ThumbZoom } from "./avatar-thumbs";
 import { drawContactShadow, drawFigure } from "./figure-draw";
 import { FALLBACK_FONT, watchFont } from "./lobby-font";
 import { photoCache } from "./photo-cache";
@@ -17,16 +18,19 @@ export function AvatarPreview({
   initials,
   photo,
   size = 160,
+  facing = null,
 }: {
   avatar: LobbyAvatar;
   initials: string;
   photo: string | null;
   size?: number;
+  /** Hold this side to the viewer; null turns through all four. */
+  facing?: LobbyFacing | null;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const live = useRef({ avatar, initials, photo });
+  const live = useRef({ avatar, initials, photo, facing });
   useLayoutEffect(() => {
-    live.current = { avatar, initials, photo };
+    live.current = { avatar, initials, photo, facing };
   });
 
   useEffect(() => {
@@ -58,9 +62,10 @@ export function AvatarPreview({
       ctx.clearRect(0, 0, px, px);
       ctx.setTransform(k, 0, 0, k, px / 2, px * 0.68);
       drawContactShadow(ctx);
+      const { facing: held, ...look } = live.current;
       drawFigure(ctx, {
-        ...live.current,
-        facing: still ? "down" : TURN[Math.floor(now / TURN_MS) % TURN.length]!,
+        ...look,
+        facing: held ?? (still ? "down" : TURN[Math.floor(now / TURN_MS) % TURN.length]!),
         seated: false,
         walking: !still,
         now,
@@ -95,20 +100,22 @@ export function AvatarPreview({
 }
 
 /** How much of the figure a thumbnail frames: `span` lobby units tall, centred `cy` units above the feet. */
-const ZOOM = {
+const ZOOM: Record<ThumbZoom, { span: number; cy: number }> = {
   all: { span: AVATAR_RADIUS * 4.6, cy: -AVATAR_RADIUS * 0.83 },
   body: { span: AVATAR_RADIUS * 3.4, cy: -AVATAR_RADIUS * 0.7 },
   /** The hem, pants and shoes, for the pants and shoes pickers. */
   legs: { span: AVATAR_RADIUS * 1.6, cy: AVATAR_RADIUS * 0.4 },
   head: { span: AVATAR_RADIUS * 2.8, cy: -AVATAR_RADIUS * 1.2 },
   face: { span: AVATAR_RADIUS * 1.9, cy: -AVATAR_RADIUS * 0.85 },
-} as const;
-export type ThumbZoom = keyof typeof ZOOM;
+};
+export type { ThumbZoom };
 
 /**
- * One still frame of the figure, framed on the part being chosen. It draws once on mount and again
- * only when the look it shows changes (no animation loop), so a tab of thirty of them stays cheap.
- * Without a canvas context (tests, very old browsers) it stays an empty box.
+ * One still frame of the figure, framed on the part being chosen. It is painted once per look,
+ * framing and size into the shared thumbnail cache (`avatar-thumbs.ts`), in idle time and only
+ * once the tile scrolls into view, then copied into this canvas. A tab of thirty-six hats costs
+ * nothing until it is seen, and nothing again when reopened. Without a canvas (tests) it stays an
+ * empty box.
  */
 export function AvatarThumb({
   avatar,
@@ -124,33 +131,63 @@ export function AvatarThumb({
   size?: number;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  // One string stands for the whole look, so the effect redraws only when it really changes.
-  const look = JSON.stringify({ avatar, initials, photo });
+  // Without IntersectionObserver (old browsers, tests) every tile counts as seen at once.
+  const [seen, setSeen] = useState(() => typeof IntersectionObserver !== "function");
+  const dpr = typeof window === "undefined" ? 1 : Math.min(2, window.devicePixelRatio || 1);
+  const px = Math.round(size * dpr);
+  const key = thumbKey(avatar, zoom, size, dpr, initials, photo);
+  const live = useRef({ avatar, initials, photo });
+  useLayoutEffect(() => {
+    live.current = { avatar, initials, photo };
+  });
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    const ctx = canvas?.getContext("2d");
-    if (!canvas || !ctx) return;
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const px = Math.round(size * dpr);
-    canvas.width = px;
-    canvas.height = px;
-    const { span, cy } = ZOOM[zoom];
-    const k = px / span;
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.clearRect(0, 0, px, px);
-    ctx.setTransform(k, 0, 0, k, px / 2, px / 2 - cy * k);
-    drawFigure(ctx, {
-      ...(JSON.parse(look) as { avatar: LobbyAvatar; initials: string; photo: string | null }),
-      facing: "down",
-      seated: false,
-      walking: false,
-      now: 0,
-      reducedMotion: true,
-      font: FALLBACK_FONT,
-      photos: photoCache,
-    });
-  }, [look, zoom, size]);
+    if (!canvas || seen) return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setSeen(true);
+          io.disconnect();
+        }
+      },
+      { rootMargin: "120px" },
+    );
+    io.observe(canvas);
+    return () => io.disconnect();
+  }, [seen]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || !seen) return;
+    return requestThumb(
+      key,
+      px,
+      (ctx, side) => {
+        const { span, cy } = ZOOM[zoom];
+        const k = side / span;
+        ctx.setTransform(k, 0, 0, k, side / 2, side / 2 - cy * k);
+        drawFigure(ctx, {
+          ...live.current,
+          facing: "down",
+          seated: false,
+          walking: false,
+          now: 0,
+          reducedMotion: true,
+          font: FALLBACK_FONT,
+          photos: photoCache,
+          pool: "thumb",
+        });
+      },
+      (image) => {
+        const ctx = image ? canvas.getContext("2d") : null;
+        if (!ctx || !image) return;
+        canvas.width = px;
+        canvas.height = px;
+        ctx.drawImage(image, 0, 0);
+      },
+    );
+  }, [key, px, seen, zoom]);
 
   return (
     <canvas ref={canvasRef} aria-hidden className="aspect-square shrink-0" style={{ width: size, height: size }} />

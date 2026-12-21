@@ -1,473 +1,264 @@
-import type { LobbyRoomDef, SeasonId } from "@plaza/contracts";
-import { UNIT } from "./room-art";
+import { doorSide, type LobbyRoomDef, type LobbyRoomId, type SeasonId } from "@plaza/contracts";
+import { roomFootprints, windowsOf } from "./room-art";
+import { OUTDOOR } from "./room-art-world";
+import {
+  bulb,
+  flicker,
+  garlandBow,
+  garlandStill,
+  pennant,
+  PROPS,
+  spread,
+  swagCord,
+  swagNail,
+  swagPoints,
+  twinkle,
+  type Box,
+  type C,
+  type Light,
+  type Motion,
+  type PropDef,
+  type PropKind,
+  type Swag,
+} from "./season-props";
+import { skyAt } from "./sky";
+import { switched } from "./world-play";
+import { onCanvasReset } from "./canvas-reset";
 
 /**
- * Seasonal decor for the lobby. Two layers:
+ * Seasonal decor for the lobby, in three layers:
  *
- * - `seasonArt` paints the still decor (bunting, lanterns, a tree, pumpkins...) once onto a copy of
- *   the room's art, at whatever scale that art was painted (the room layer's display scale), so a
- *   frame still draws the whole room with one `drawImage`. Results are cached per room layout,
- *   season and size.
- * - `drawSeasonOverlay` draws the moving part (snow, confetti, hearts) and the ambient tint in
- *   screen space after the scene. With reduced motion only the tint is drawn.
+ * - `paintSeasonDecor` paints the still decor (a tree's boughs, banners, gift piles, the fir garland)
+ *   once onto a copy of the room's cached layer at its display scale, so a frame still draws the
+ *   room with one `drawImage`.
+ * - `drawSeasonLive` draws what moves, in room units under the people: lanterns swaying on their
+ *   cords, bunting, twinkling bulbs, candle flames, bobbing ghosts, fireworks in the windows. Moving
+ *   bodies are sprites painted once per scale; everything outside the camera is skipped.
+ * - `drawSeasonLight` goes after the lights-off tint: the season's colour tint (stronger at night)
+ *   and the glow of every lamp, flame and bulb, so they still shine with the lights off.
  *
- * Nothing here knows where furniture is. Props go where the painted room is still bare: a spot is
- * used only if its pixels are plain floor (two checker colours) or plain wall (one colour), away
- * from doors and seats. The pixels read are the room's flat build (`paintRoom(room, { flat: true })`,
- * solid colours at one pixel per `UNIT`), not the shaded art people see. New rooms and moved furniture therefore get decor without changes here.
+ * `drawSeasonOverlay` adds the drifting particles in screen space, capped at 70.
+ *
+ * Placement reads room data, not pixels: the painters' own footprints (`roomFootprints`), objects,
+ * seats, doors, windows, blocks and the spawn. Props hang on bare wall and stand along the back wall
+ * or the side walls, never on a door's way in, a seat, an object or its use spot. A room without a
+ * row in `ROOM_DECOR` still gets decor, so new rooms need nothing here.
  */
 
-type Paint = (x: number, y: number, w: number, h: number, color: string) => void;
-/** A disc, minus an optional `cut` disc (offset from the centre): rings and crescents. */
-type Disc = (cx: number, cy: number, r: number, color: string, cut?: { dx: number; dy: number; r: number }) => void;
-type Pen = { p: Paint; disc: Disc };
-type Prop = (pen: Pen, x: number, y: number) => void;
+export type ParticleKind = "confetti" | "hearts" | "petals" | "sparkle" | "leaves";
 
-export type ParticleKind = "snow" | "confetti" | "hearts" | "petals" | "sparkle" | "leaves";
+export type LineKind =
+  | { kind: "bunting"; colors: readonly string[]; shape?: "flag" | "heart" }
+  | { kind: "garland" }
+  | { kind: "lights"; colors: readonly string[] }
+  | { kind: "lanterns" };
 
 export type SeasonDecor = {
-  /** Pennants or a garland along the top of the wall. */
-  wall: { kind: "bunting"; colors: readonly string[] } | { kind: "garland" } | null;
-  /** Hung on bare wall, spread along it. `w`/`h` is the footprint in lobby units. */
-  hang: { prop: Prop; w: number; h: number; max: number } | null;
-  /** Floor props standing against the back wall, at most two per room. `tall` is how far one reaches up from its base. */
-  stand: readonly { prop: Prop; w: number; h: number; tall: number }[];
-  /** Small things dropped on bare floor tiles. */
-  scatter: { prop: Prop; count: number } | null;
+  /** Along the top of the wall, swag to swag. */
+  line: LineKind | null;
+  /** One wide piece per room on the widest bare wall (a banner), if it fits. */
+  banner: PropKind | null;
+  /** Hung on bare wall, cycled, spread along it. */
+  hang: { props: readonly PropKind[]; max: number } | null;
+  /** Floor pieces against the back or side walls, the first is the room's centrepiece. */
+  stand: readonly PropKind[];
+  /** Things that float high on the wall (bats, ghosts). */
+  float: { props: readonly PropKind[]; count: number } | null;
+  /** Small things on bare floor. */
+  scatter: { prop: PropKind; count: number } | null;
   cobwebs?: boolean;
+  /** Fireworks in the windows. */
+  windows?: "fireworks";
   particles: { kind: ParticleKind; colors: readonly string[]; density: number } | null;
-  /** Ambient colour over the whole scene, people included. */
-  tint: string | null;
+  /** Fixed looks for props with several (candles: 0 cream, 1 black and purple, 2 red). */
+  variants?: Partial<Record<PropKind, number>>;
+  /** A colour over the room and everyone in it: `alpha` by day, `night` added after dark. */
+  tint: { colour: string; alpha: number; night: number } | null;
 };
 
-// ---- props, drawn with their anchor at the bottom centre (stand, scatter) or top centre (hang) ----
-
-const tree: Prop = ({ p, disc }, x, y) => {
-  p(x - 6, y - 14, 12, 14, "#6b4423");
-  const tiers = [
-    [y - 30, 64],
-    [y - 52, 52],
-    [y - 72, 40],
-    [y - 90, 28],
-    [y - 104, 16],
-  ] as const;
-  for (const [ty, w] of tiers) {
-    p(x - w / 2, ty, w, 20, "#1f6b3a");
-    p(x - w / 2 + 4, ty + 16, w - 8, 4, "#17532d");
-  }
-  const lights = ["#ffd447", "#ff5a5a", "#5ac8ff", "#ffffff", "#ff9ff3"];
-  let i = 0;
-  for (const [ty, w] of tiers)
-    for (let lx = x - w / 2 + 6; lx < x + w / 2 - 4; lx += 12) p(lx, ty + 8 + (i % 2) * 4, 4, 4, lights[i++ % 5]!);
-  disc(x, y - 110, 6, "#ffd447");
-  p(x - 24, y - 6, 18, 12, "#c0392b");
-  p(x - 16, y - 6, 2, 12, "#f1c40f");
-  p(x + 8, y - 8, 16, 14, "#2e86c1");
-  p(x + 15, y - 8, 2, 14, "#ecf0f1");
-};
-
-const gifts: Prop = ({ p }, x, y) => {
-  const box = (bx: number, by: number, w: number, h: number, c: string, r: string) => {
-    p(bx, by - h, w, h, c);
-    p(bx + w / 2 - 2, by - h, 4, h, r);
-    p(bx, by - h + h / 2 - 2, w, 4, r);
-    p(bx + w / 2 - 6, by - h - 4, 12, 4, r);
-  };
-  box(x - 30, y, 26, 22, "#c0392b", "#f1c40f");
-  box(x - 2, y, 30, 30, "#27ae60", "#ecf0f1");
-  box(x - 18, y - 22, 20, 16, "#2e86c1", "#e74c3c");
-};
-
-const wreath: Prop = ({ p, disc }, x, y) => {
-  disc(x, y + 14, 13, "#1f6b3a", { dx: 0, dy: 0, r: 7 });
-  for (const [dx, dy] of [
-    [-8, 4],
-    [8, 6],
-    [-10, 18],
-    [9, 20],
-    [0, 26],
-  ] as const)
-    p(x + dx - 2, y + dy, 4, 4, "#e74c3c");
-  p(x - 8, y + 24, 6, 6, "#c0392b");
-  p(x + 2, y + 24, 6, 6, "#c0392b");
-};
-
-const roundLantern: Prop = ({ p, disc }, x, y) => {
-  p(x - 1, y, 2, 8, "#5a3a1a");
-  p(x - 8, y + 6, 16, 4, "#d4a017");
-  disc(x, y + 20, 11, "#d0202f");
-  p(x - 10, y + 16, 20, 2, "#a3151f");
-  p(x - 10, y + 22, 20, 2, "#a3151f");
-  p(x - 8, y + 30, 16, 4, "#d4a017");
-  p(x - 2, y + 34, 4, 8, "#f1c40f");
-};
-
-const fanous: Prop = ({ p }, x, y) => {
-  p(x - 1, y, 2, 6, "#5a3a1a");
-  p(x - 4, y + 4, 8, 4, "#b8860b");
-  p(x - 8, y + 8, 16, 4, "#d4a017");
-  p(x - 10, y + 12, 20, 18, "#d4a017");
-  p(x - 6, y + 14, 12, 14, "#ffe08a");
-  p(x - 1, y + 14, 2, 14, "#d4a017");
-  p(x - 8, y + 30, 16, 4, "#b8860b");
-  p(x - 2, y + 34, 4, 4, "#b8860b");
-};
-
-const ketupat: Prop = ({ p }, x, y) => {
-  p(x - 1, y, 2, 6, "#6b8e23");
-  const rows = [2, 6, 10, 14, 10, 6, 2];
-  rows.forEach((half, i) => {
-    for (let dx = -half; dx < half; dx += 4)
-      p(x + dx, y + 6 + i * 4, 4, 4, ((dx + half) / 4 + i) % 2 === 0 ? "#5f9e2f" : "#e3d465");
-  });
-  p(x - 6, y + 34, 2, 8, "#7cb342");
-  p(x + 4, y + 34, 2, 10, "#7cb342");
-};
-
-const crescent: Prop = ({ p, disc }, x, y) => {
-  p(x - 1, y, 2, 4, "#8a7a4a");
-  disc(x, y + 16, 11, "#f2c94c", { dx: 5, dy: -3, r: 9 });
-  p(x + 8, y + 14, 4, 4, "#f2c94c");
-  p(x + 9, y + 12, 2, 8, "#f2c94c");
-  p(x + 6, y + 15, 8, 2, "#f2c94c");
-};
-
-const heart: Prop = ({ p, disc }, x, y) => {
-  p(x - 1, y, 2, 6, "#8a4a5a");
-  disc(x - 5, y + 12, 6, "#e0457b");
-  disc(x + 5, y + 12, 6, "#e0457b");
-  for (let i = 0; i < 6; i++) p(x - 10 + i * 2, y + 14 + i * 2, 20 - i * 4, 2, "#e0457b");
-  p(x - 6, y + 9, 3, 3, "#ff9ec0");
-};
-
-const star: Prop = ({ p }, x, y) => {
-  p(x - 1, y, 2, 6, "#8a7a4a");
-  p(x - 2, y + 6, 4, 24, "#f2c94c");
-  p(x - 12, y + 16, 24, 4, "#f2c94c");
-  p(x - 6, y + 12, 12, 12, "#f2c94c");
-  p(x - 2, y + 16, 4, 4, "#fff6c9");
-};
-
-const flag: Prop = ({ p }, x, y) => {
-  p(x - 1, y, 2, 6, "#777");
-  p(x - 12, y + 6, 24, 8, "#ce1126");
-  p(x - 12, y + 14, 24, 8, "#ffffff");
-  p(x - 12, y + 22, 24, 1, "rgba(0,0,0,0.15)");
-};
-
-const flagPole: Prop = ({ p, disc }, x, y) => {
-  p(x - 10, y - 6, 20, 6, "#7f8c8d");
-  p(x - 2, y - 80, 4, 74, "#bdc3c7");
-  disc(x, y - 82, 3, "#f1c40f");
-  p(x + 2, y - 76, 36, 12, "#ce1126");
-  p(x + 2, y - 64, 36, 12, "#f5f5f5");
-};
-
-const pumpkins: Prop = ({ p, disc }, x, y) => {
-  const one = (px: number, py: number, r: number, face: boolean) => {
-    disc(px, py - r, r, "#e8731c");
-    p(px - 1, py - 2 * r, 2, 2 * r, "#c85f12");
-    p(px - 2, py - 2 * r - 5, 4, 6, "#4e6b2a");
-    if (face) {
-      p(px - r / 2 - 2, py - r - 4, 4, 4, "#3a2200");
-      p(px + r / 2 - 2, py - r - 4, 4, 4, "#3a2200");
-      p(px - r / 2, py - r + 3, r, 3, "#3a2200");
-      p(px - r / 2 - 1, py - r - 3, 2, 2, "#ffd447");
-    }
-  };
-  one(x - 14, y, 12, true);
-  one(x + 14, y, 9, false);
-  one(x + 2, y + 2, 7, false);
-};
-
-const bat: Prop = ({ p }, x, y) => {
-  p(x - 1, y, 2, 4, "#555");
-  p(x - 4, y + 4, 8, 6, "#2b2233");
-  p(x - 14, y + 4, 10, 4, "#2b2233");
-  p(x + 4, y + 4, 10, 4, "#2b2233");
-  p(x - 14, y + 8, 4, 2, "#2b2233");
-  p(x + 10, y + 8, 4, 2, "#2b2233");
-  p(x - 2, y + 5, 1, 1, "#ffd447");
-  p(x + 1, y + 5, 1, 1, "#ffd447");
-};
-
-const eggBasket: Prop = ({ p, disc }, x, y) => {
-  disc(x - 10, y - 18, 6, "#f7b2d9");
-  disc(x, y - 20, 6, "#9fd8f5");
-  disc(x + 10, y - 18, 6, "#fff08a");
-  p(x - 20, y - 16, 40, 16, "#b07b4f");
-  p(x - 20, y - 12, 40, 2, "#8a5a2b");
-  p(x - 20, y - 6, 40, 2, "#8a5a2b");
-  p(x - 22, y - 30, 2, 16, "#8a5a2b");
-  p(x + 20, y - 30, 2, 16, "#8a5a2b");
-  p(x - 22, y - 32, 44, 2, "#8a5a2b");
-};
-
-const egg: Prop = ({ p, disc }, x, y) => {
-  const colors = ["#f7b2d9", "#9fd8f5", "#fff08a", "#b8f2b0", "#d6b8ff"];
-  const c = colors[Math.abs(Math.round(x * 7 + y * 3)) % colors.length]!;
-  disc(x, y - 5, 4, c);
-  p(x - 4, y - 5, 8, 2, "#ffffff");
-};
-
-const flowerWreath: Prop = ({ disc }, x, y) => {
-  disc(x, y + 14, 12, "#5b8c3a", { dx: 0, dy: 0, r: 6 });
-  const petals = ["#ff9ec0", "#ffffff", "#ffd447", "#ff9ec0", "#d6b8ff", "#ffffff"];
-  petals.forEach((c, i) => {
-    const a = (i / petals.length) * Math.PI * 2;
-    disc(x + Math.cos(a) * 9, y + 14 + Math.sin(a) * 9, 3, c);
-  });
-};
-
-const vase: Prop = ({ p, disc }, x, y) => {
-  p(x - 8, y - 22, 16, 22, "#3d6fa8");
-  p(x - 10, y - 24, 20, 4, "#2c5486");
-  p(x - 1, y - 44, 2, 20, "#4e8b3a");
-  p(x - 8, y - 40, 2, 16, "#4e8b3a");
-  p(x + 6, y - 38, 2, 14, "#4e8b3a");
-  disc(x, y - 46, 5, "#ffffff");
-  disc(x - 8, y - 42, 4, "#ff9ec0");
-  disc(x + 7, y - 40, 4, "#ffffff");
-};
-
-const roses: Prop = ({ p, disc }, x, y) => {
-  p(x - 8, y - 20, 16, 20, "#f1f1f1");
-  p(x - 8, y - 14, 16, 3, "#e0457b");
-  for (const [dx, h] of [
-    [-6, 30],
-    [0, 38],
-    [6, 32],
-  ] as const) {
-    p(x + dx - 1, y - 20 - h + 6, 2, h - 6, "#3f7a35");
-    disc(x + dx, y - 20 - h + 4, 4, "#c8102e");
-  }
-};
-
-const balloons: Prop = ({ p, disc }, x, y) => {
-  const set = [
-    [-12, -78, "#f2c94c"],
-    [0, -92, "#c0c7d0"],
-    [12, -80, "#3c64b1"],
-    [-4, -66, "#e0457b"],
-  ] as const;
-  for (const [dx, dy] of set) p(x + dx / 2, y + dy, 1, -dy - 4, "#999999");
-  for (const [dx, dy, c] of set) {
-    disc(x + dx, y + dy, 9, c);
-    p(x + dx - 4, y + dy - 5, 3, 3, "rgba(255,255,255,0.6)");
-  }
-  p(x - 6, y - 6, 12, 6, "#7f8c8d");
-};
-
-const heartBalloons: Prop = ({ p, disc }, x, y) => {
-  for (const [dx, dy, c] of [
-    [-10, -80, "#e0457b"],
-    [8, -92, "#c8102e"],
-    [2, -70, "#ff9ec0"],
-  ] as const) {
-    p(x + dx / 2, y + dy, 1, -dy - 4, "#999999");
-    disc(x + dx - 4, y + dy - 2, 5, c);
-    disc(x + dx + 4, y + dy - 2, 5, c);
-    for (let i = 0; i < 4; i++) p(x + dx - 8 + i * 2, y + dy + i * 2, 16 - i * 4, 2, c);
-  }
-  p(x - 6, y - 6, 12, 6, "#7f8c8d");
-};
-
-const kumquat: Prop = ({ p, disc }, x, y) => {
-  p(x - 14, y - 18, 28, 18, "#c8102e");
-  p(x - 14, y - 12, 28, 3, "#d4a017");
-  disc(x, y - 40, 22, "#2f6b3a");
-  for (const [dx, dy] of [
-    [-12, -48],
-    [6, -54],
-    [14, -38],
-    [-4, -32],
-    [-16, -34],
-    [2, -44],
-    [10, -26],
-  ] as const)
-    disc(x + dx, y + dy, 3, "#f39c12");
-  p(x - 4, y - 66, 8, 10, "#d0202f");
-};
-
-const lanternStand: Prop = ({ p }, x, y) => {
-  p(x - 10, y - 4, 20, 4, "#5a3a1a");
-  p(x - 1, y - 60, 2, 56, "#5a3a1a");
-  p(x - 10, y - 62, 20, 2, "#5a3a1a");
-  fanous({ p, disc: () => {} }, x - 10, y - 62);
-  fanous({ p, disc: () => {} }, x + 10, y - 62);
-};
-
-const lotusLamp: Prop = ({ p, disc }, x, y) => {
-  p(x - 12, y - 6, 24, 6, "#8a5a2b");
-  for (const [dx, c] of [
-    [-8, "#f7b2d9"],
-    [8, "#f7b2d9"],
-    [0, "#ffd1e8"],
-  ] as const)
-    disc(x + dx, y - 12, 6, c);
-  p(x - 1, y - 24, 2, 6, "#ffffff");
-  p(x - 2, y - 30, 4, 6, "#ffd447");
-};
-
-const lotusLantern: Prop = ({ p, disc }, x, y) => {
-  p(x - 1, y, 2, 6, "#8a7a4a");
-  disc(x, y + 18, 11, "#ffd447");
-  disc(x - 6, y + 16, 5, "#ffe9a8");
-  disc(x + 6, y + 16, 5, "#ffe9a8");
-  p(x - 10, y + 24, 20, 4, "#e0a526");
-  p(x - 1, y + 28, 2, 6, "#e0a526");
-};
-
-const confettiBit: Prop = ({ p }, x, y) => {
-  const colors = ["#f2c94c", "#e0457b", "#3c64b1", "#2f9e6e", "#c0c7d0"];
-  p(x, y - 4, 4, 2, colors[Math.abs(Math.round(x + y)) % colors.length]!);
-};
-
-const petal: Prop = ({ p }, x, y) => {
-  p(x, y - 4, 4, 2, "#ff9ec0");
-  p(x + 2, y - 2, 2, 2, "#ffc4d8");
-};
-
-const smallPumpkin: Prop = ({ p, disc }, x, y) => {
-  disc(x, y - 5, 5, "#e8731c");
-  p(x - 1, y - 12, 2, 3, "#4e6b2a");
-};
-
-const RED_WHITE = ["#ce1126", "#f5f5f5"] as const;
+const RED_WHITE = ["#d8202e", "#f7f5f2"] as const;
 
 export const SEASON_DECOR: Readonly<Record<SeasonId, SeasonDecor>> = {
   christmas: {
-    wall: { kind: "garland" },
-    hang: { prop: wreath, w: 30, h: 32, max: 4 },
-    stand: [
-      { prop: tree, w: 72, h: 40, tall: 118 },
-      { prop: gifts, w: 64, h: 32, tall: 40 },
-    ],
+    line: { kind: "garland" },
+    banner: null,
+    hang: { props: ["wreath", "stocking"], max: 5 },
+    stand: ["tree", "gifts", "poinsettia", "candles", "poinsettia"],
+    variants: { candles: 0 },
+    float: null,
     scatter: null,
-    particles: { kind: "snow", colors: ["#ffffff"], density: 1 },
-    tint: "rgba(170,200,255,0.07)",
+    // Jakarta: no snow indoors. Warm motes drift instead.
+    particles: { kind: "sparkle", colors: ["#ffe08a", "#fff6d0", "#ffb36b"], density: 0.35 },
+    tint: { colour: "#ffb066", alpha: 0.04, night: 0.05 },
   },
   "new-year": {
-    wall: { kind: "bunting", colors: ["#f2c94c", "#c0c7d0", "#1f2d5a"] },
-    hang: { prop: star, w: 28, h: 32, max: 5 },
-    stand: [
-      { prop: balloons, w: 40, h: 28, tall: 102 },
-      { prop: balloons, w: 40, h: 28, tall: 102 },
-    ],
-    scatter: { prop: confettiBit, count: 26 },
-    particles: { kind: "confetti", colors: ["#f2c94c", "#e0457b", "#3c64b1", "#2f9e6e", "#ffffff"], density: 0.9 },
-    tint: null,
+    line: { kind: "bunting", colors: ["#f2c94c", "#c0c7d0", "#1f2d5a"] },
+    banner: null,
+    hang: { props: ["star", "discoBall", "star"], max: 5 },
+    stand: ["balloons", "balloons", "candles"],
+    variants: { candles: 0, balloons: 0 },
+    float: null,
+    scatter: { prop: "scatterConfetti", count: 16 },
+    windows: "fireworks",
+    particles: { kind: "confetti", colors: ["#f2c94c", "#e0457b", "#3c64b1", "#2f9e6e", "#ffffff"], density: 0.7 },
+    tint: { colour: "#4a5ad0", alpha: 0, night: 0.06 },
   },
   valentine: {
-    wall: { kind: "bunting", colors: ["#e0457b", "#ffffff", "#c8102e"] },
-    hang: { prop: heart, w: 26, h: 30, max: 6 },
-    stand: [
-      { prop: heartBalloons, w: 40, h: 28, tall: 100 },
-      { prop: roses, w: 28, h: 28, tall: 62 },
-    ],
-    scatter: { prop: petal, count: 18 },
-    particles: { kind: "hearts", colors: ["#e0457b", "#ff9ec0", "#c8102e"], density: 0.45 },
-    tint: "rgba(255,120,170,0.06)",
+    line: { kind: "bunting", colors: ["#e0457b", "#ffffff", "#c8102e"], shape: "heart" },
+    banner: null,
+    hang: { props: ["heart"], max: 6 },
+    stand: ["balloons", "roses", "candles"],
+    variants: { candles: 2, balloons: 1 },
+    float: null,
+    scatter: { prop: "scatterPetals", count: 14 },
+    particles: { kind: "hearts", colors: ["#e0457b", "#ff9ec0", "#c8102e"], density: 0.4 },
+    tint: { colour: "#ff78aa", alpha: 0.04, night: 0.05 },
   },
   imlek: {
-    wall: null,
-    hang: { prop: roundLantern, w: 26, h: 42, max: 8 },
-    stand: [
-      { prop: kumquat, w: 48, h: 28, tall: 66 },
-      { prop: kumquat, w: 48, h: 28, tall: 66 },
-    ],
+    line: { kind: "lanterns" },
+    banner: "lionBanner",
+    hang: { props: ["roundLantern", "paperCut", "angpao", "firecrackers"], max: 6 },
+    stand: ["kumquat", "kumquat"],
+    float: null,
     scatter: null,
-    particles: { kind: "sparkle", colors: ["#f2c94c", "#ffe08a"], density: 0.35 },
-    tint: "rgba(220,40,40,0.05)",
+    particles: { kind: "sparkle", colors: ["#f2c94c", "#ffe08a", "#ff6a4a"], density: 0.3 },
+    tint: { colour: "#e03a2a", alpha: 0.035, night: 0.05 },
   },
   ramadan: {
-    wall: null,
-    hang: { prop: fanous, w: 24, h: 40, max: 7 },
-    stand: [{ prop: lanternStand, w: 44, h: 24, tall: 100 }],
+    line: { kind: "lights", colors: ["#ffd66b", "#fff3c4", "#ffb86b"] },
+    banner: "mosqueBanner",
+    variants: { mosqueBanner: 0 },
+    hang: { props: ["fanous", "crescentStar"], max: 6 },
+    stand: ["floorLantern", "bedug"],
+    float: null,
     scatter: null,
-    particles: { kind: "sparkle", colors: ["#ffe08a", "#ffffff"], density: 0.3 },
-    tint: "rgba(30,50,120,0.08)",
+    particles: { kind: "sparkle", colors: ["#ffe08a", "#ffffff"], density: 0.25 },
+    tint: { colour: "#2a3c90", alpha: 0.05, night: 0.06 },
   },
   lebaran: {
-    wall: { kind: "bunting", colors: ["#1f8a5b", "#f2c94c", "#ffffff"] },
-    hang: { prop: ketupat, w: 30, h: 44, max: 7 },
-    stand: [
-      { prop: lanternStand, w: 44, h: 24, tall: 100 },
-      { prop: lanternStand, w: 44, h: 24, tall: 100 },
-    ],
+    line: { kind: "bunting", colors: ["#1f8a5b", "#f2c94c", "#ffffff"] },
+    banner: "mosqueBanner",
+    variants: { mosqueBanner: 1 },
+    hang: { props: ["ketupat", "fanous", "crescentStar"], max: 6 },
+    stand: ["bedug", "floorLantern"],
+    float: null,
     scatter: null,
-    particles: { kind: "sparkle", colors: ["#f2c94c", "#ffffff"], density: 0.3 },
-    tint: "rgba(40,140,90,0.05)",
+    particles: { kind: "sparkle", colors: ["#f2c94c", "#ffffff"], density: 0.25 },
+    tint: { colour: "#2a9a64", alpha: 0.035, night: 0.04 },
   },
   iduladha: {
-    wall: { kind: "bunting", colors: ["#2a7f62", "#f2c94c"] },
-    hang: { prop: crescent, w: 28, h: 30, max: 6 },
-    stand: [{ prop: lanternStand, w: 44, h: 24, tall: 100 }],
+    line: { kind: "bunting", colors: ["#2a7f62", "#f2c94c"] },
+    banner: "mosqueBanner",
+    variants: { mosqueBanner: 1 },
+    hang: { props: ["crescentStar", "fanous"], max: 5 },
+    stand: ["floorLantern"],
+    float: null,
     scatter: null,
     particles: null,
-    tint: "rgba(40,120,100,0.05)",
+    tint: { colour: "#2a8070", alpha: 0.035, night: 0.04 },
   },
   easter: {
-    wall: { kind: "bunting", colors: ["#f7b2d9", "#9fd8f5", "#fff08a", "#b8f2b0"] },
-    hang: { prop: flowerWreath, w: 28, h: 30, max: 5 },
-    stand: [
-      { prop: eggBasket, w: 48, h: 28, tall: 34 },
-      { prop: vase, w: 28, h: 28, tall: 52 },
-    ],
-    scatter: { prop: egg, count: 10 },
-    particles: { kind: "petals", colors: ["#ffffff", "#ffd1e8"], density: 0.3 },
-    tint: null,
-  },
-  waisak: {
-    wall: null,
-    hang: { prop: lotusLantern, w: 26, h: 36, max: 6 },
-    stand: [
-      { prop: lotusLamp, w: 28, h: 24, tall: 30 },
-      { prop: lotusLamp, w: 28, h: 24, tall: 30 },
-    ],
-    scatter: null,
-    particles: { kind: "sparkle", colors: ["#ffd447", "#fff6c9"], density: 0.3 },
-    tint: "rgba(255,190,60,0.05)",
-  },
-  kartini: {
-    wall: { kind: "bunting", colors: ["#b5487a", "#ffffff", "#f2c94c"] },
-    hang: { prop: flowerWreath, w: 28, h: 30, max: 4 },
-    stand: [{ prop: vase, w: 28, h: 28, tall: 52 }],
-    scatter: { prop: petal, count: 10 },
+    line: { kind: "bunting", colors: ["#f7b2d9", "#9fd8f5", "#fff08a", "#b8f2b0"] },
+    banner: null,
+    hang: { props: ["flowerWreath"], max: 5 },
+    variants: { flowerWreath: 0 },
+    stand: ["eggBasket", "bunny", "tulips", "bunny"],
+    float: null,
+    scatter: { prop: "scatterEgg", count: 9 },
     particles: { kind: "petals", colors: ["#ffffff", "#ffd1e8"], density: 0.25 },
     tint: null,
   },
-  merdeka: {
-    wall: { kind: "bunting", colors: RED_WHITE },
-    hang: { prop: flag, w: 28, h: 26, max: 6 },
-    stand: [
-      { prop: flagPole, w: 30, h: 24, tall: 86 },
-      { prop: flagPole, w: 30, h: 24, tall: 86 },
-    ],
+  waisak: {
+    line: { kind: "bunting", colors: ["#2a5fb0", "#f2c94c", "#d8202e", "#f7f5f2", "#f08a2a"] },
+    banner: null,
+    hang: { props: ["lotusLantern"], max: 6 },
+    stand: ["lotusLamp", "lotusLamp", "vase"],
+    float: null,
     scatter: null,
-    particles: { kind: "confetti", colors: [...RED_WHITE], density: 0.35 },
+    particles: { kind: "sparkle", colors: ["#ffd447", "#fff6c9"], density: 0.3 },
+    tint: { colour: "#ffbe3c", alpha: 0.035, night: 0.04 },
+  },
+  kartini: {
+    line: { kind: "bunting", colors: ["#b5487a", "#ffffff", "#f2c94c"] },
+    banner: "batikBanner",
+    hang: { props: ["flowerWreath"], max: 4 },
+    variants: { flowerWreath: 1 },
+    stand: ["vase", "vase"],
+    float: null,
+    scatter: { prop: "scatterPetals", count: 8 },
+    particles: { kind: "petals", colors: ["#ffffff", "#ffd1e8"], density: 0.22 },
+    tint: null,
+  },
+  merdeka: {
+    line: { kind: "bunting", colors: RED_WHITE },
+    banner: null,
+    hang: { props: ["flag", "rosette"], max: 6 },
+    stand: ["flagPole", "umbul", "flagPole", "umbul"],
+    float: null,
+    scatter: null,
+    particles: { kind: "confetti", colors: [...RED_WHITE], density: 0.3 },
     tint: null,
   },
   halloween: {
-    wall: { kind: "bunting", colors: ["#e8731c", "#2b2233", "#7d3c98"] },
-    hang: { prop: bat, w: 30, h: 14, max: 6 },
-    stand: [
-      { prop: pumpkins, w: 56, h: 30, tall: 30 },
-      { prop: pumpkins, w: 56, h: 30, tall: 30 },
-    ],
-    scatter: { prop: smallPumpkin, count: 6 },
+    line: { kind: "bunting", colors: ["#e8731c", "#2b2233", "#7d3c98"] },
+    banner: null,
+    hang: null,
+    stand: ["pumpkins", "cauldron", "candles", "pumpkins"],
+    variants: { candles: 1 },
+    float: { props: ["bat", "ghost", "bat", "ghost", "bat"], count: 5 },
+    scatter: { prop: "scatterPumpkin", count: 5 },
     cobwebs: true,
-    particles: { kind: "leaves", colors: ["#e8731c", "#a0522d", "#d4a017"], density: 0.35 },
-    tint: "rgba(30,10,60,0.24)",
+    particles: { kind: "leaves", colors: ["#e8731c", "#a0522d", "#d4a017"], density: 0.3 },
+    tint: { colour: "#2a1050", alpha: 0.14, night: 0.08 },
   },
 };
 
-// ---- placement ----
+/**
+ * Per-room tuning; a room without a row gets the defaults. `hero` is where the centrepiece prefers
+ * to stand (share of the room's width), `scale` grows props in big rooms, `wall: false` is for
+ * rooms with no wall to hang things on (the roof garden).
+ */
+type RoomPlan = { hero?: number; scale?: number; wall?: boolean };
+const ROOM_DECOR: Partial<Record<LobbyRoomId, RoomPlan>> = {
+  garden: { wall: false, scale: 1.15 },
+  warehouse: { scale: 1.15 },
+  garage: { scale: 1.15 },
+  office: { scale: 1.1 },
+};
+
+// ---------------------------------------------------------------------------------------------
+// Placement (pure, from room data)
+// ---------------------------------------------------------------------------------------------
+
+export type Placed = { prop: PropKind; x: number; y: number; s: number; seed: number; variant: number };
+export type SeasonPlan = {
+  items: Placed[];
+  swags: Swag[];
+  webs: { x: number; flip: boolean }[];
+  /** Window glass, for fireworks. `blinds` is the switch that hides it, if any. */
+  windows: (Box & { blinds: string | null })[];
+  /** Where people walk and use things, kept clear (tests check against it). */
+  clear: Box[];
+  /** Things high on the wall that a pennant or bulb must not cover. */
+  high: Box[];
+};
+
+const grow = (b: Box, m: number): Box => ({ x: b.x - m, y: b.y - m, w: b.w + m * 2, h: b.h + m * 2 });
+const overlaps = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+const around = (x: number, y: number, r: number): Box => ({ x: x - r, y: y - r, w: r * 2, h: r * 2 });
+
+/** Wall bottom as room-art paints it. */
+const wallBottomOf = (room: LobbyRoomDef) => room.walk.minY - 26;
+
+function hashSeed(text: string): number {
+  let h = 2166136261;
+  for (const ch of text) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  return (h >>> 0) / 4294967296;
+}
 
 /** Seeded so every client puts the scatter in the same places. */
 function rng(seed: string) {
-  let h = 2166136261;
-  for (const ch of seed) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  let h = Math.floor(hashSeed(seed) * 4294967296);
   return () => {
     h = Math.imul(h ^ (h >>> 15), 2246822507);
     h = Math.imul(h ^ (h >>> 13), 3266489909);
@@ -475,261 +266,683 @@ function rng(seed: string) {
   };
 }
 
-type Box = { x: number; y: number; w: number; h: number };
-
-/** Where a room's people need room: door strips and their arrival spots, and every seat. */
-function keepClear(room: LobbyRoomDef): Box[] {
-  return [
-    ...room.doors.flatMap((door) => [
-      { x: door.x - 30, y: door.y - 60, w: door.w + 60, h: door.h + 120 },
-      { x: door.arrive.x - 30, y: door.arrive.y - 30, w: 60, h: 60 },
-    ]),
-    { x: room.spawn.x - 20, y: room.spawn.y - 20, w: room.spawn.w + 40, h: room.spawn.h + 40 },
-    ...room.seats.map((seat) => ({ x: seat.x - 34, y: seat.y - 34, w: 68, h: 68 })),
-  ];
+/** The floor people need: door ways and arrival spots, the spawn, seats and where objects are used. */
+export function keepClear(room: LobbyRoomDef): Box[] {
+  const out: Box[] = [];
+  const wb = wallBottomOf(room);
+  for (const door of room.doors) {
+    const side = doorSide(room, door);
+    if (side === "top") out.push({ x: door.x - 30, y: wb - 4, w: door.w + 60, h: door.arrive.y - wb + 40 });
+    else out.push(grow(door, 36));
+    out.push(around(door.arrive.x, door.arrive.y, 36));
+  }
+  out.push(grow(room.spawn, 20));
+  for (const seat of room.seats) out.push(around(seat.x, seat.y, 30));
+  for (const o of room.objects) out.push(around(o.stand.x, o.stand.y, 28));
+  for (const b of room.blocks ?? []) out.push(grow(b, 6));
+  return out;
 }
 
-const overlaps = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
-
-/** How many colours the art has in `box` (lobby units, `px` pixels each); stops counting past `limit`. */
-function countColours(data: ImageData, box: Box, limit: number, px = 1 / UNIT): number {
-  const seen = new Set<number>();
-  const x0 = Math.max(0, Math.round(box.x * px));
-  const y0 = Math.max(0, Math.round(box.y * px));
-  const x1 = Math.min(data.width, Math.round((box.x + box.w) * px));
-  const y1 = Math.min(data.height, Math.round((box.y + box.h) * px));
-  if (x1 <= x0 || y1 <= y0) return Infinity;
-  for (let y = y0; y < y1; y++)
-    for (let x = x0; x < x1; x++) {
-      const i = (y * data.width + x) * 4;
-      seen.add((data.data[i]! << 16) | (data.data[i + 1]! << 8) | data.data[i + 2]!);
-      if (seen.size > limit) return seen.size;
-    }
-  return seen.size;
+/** Things already in the room: furniture and wall pieces, objects, door frames. Windows apart. */
+function things(room: LobbyRoomDef): Box[] {
+  const area = room.size.width * room.size.height;
+  const wb = wallBottomOf(room);
+  const out: Box[] = roomFootprints(room)
+    // Long thin bands (a trim along the whole wall, a kerb) are part of the room, not things.
+    .filter((c) => c.w > 0 && c.h > 0 && c.w * c.h < area * 0.2 && !(c.w > room.size.width * 0.5 && c.h < 16))
+    .map((c) => ({ x: c.x, y: c.y, w: c.w, h: c.h }));
+  for (const o of room.objects) out.push(grow(o, 6));
+  for (const door of room.doors) {
+    const side = doorSide(room, door);
+    if (side === "top") out.push({ x: door.x - 14, y: wb - 100, w: door.w + 28, h: 118 });
+    else if (side === "bottom") out.push({ x: door.x - 14, y: room.size.height - 34, w: door.w + 28, h: 34 });
+    else out.push({ x: door.x - 20, y: door.y - 14, w: door.w + 40, h: door.h + 28 });
+  }
+  return out;
 }
 
-/** Wall bottom as room-art paints it. */
-const wallBottomOf = (room: LobbyRoomDef) => room.walk.minY - 26;
+const plans = new Map<string, SeasonPlan>();
 
-/** A pen in lobby units onto a canvas of `k` pixels per unit. */
-function makePen(ctx: CanvasRenderingContext2D, k: number): Pen {
-  const p: Paint = (x, y, w, h, color) => {
-    ctx.fillStyle = color;
-    ctx.fillRect(Math.round(x * k), Math.round(y * k), Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k)));
+/** Where `season`'s decor goes in `room`, cached per room layout and season. */
+export function seasonPlan(room: LobbyRoomDef, season: SeasonId): SeasonPlan {
+  const key = `${room.id}:${room.layout}:${room.size.width}x${room.size.height}:${room.objects.length}:${season}`;
+  const hit = plans.get(key);
+  if (hit) return hit;
+  const plan = makePlan(room, season);
+  plans.set(key, plan);
+  return plan;
+}
+
+function boundsAt(def: PropDef, x: number, y: number, s: number): Box {
+  const b = def.bounds;
+  return { x: x + b.x * s, y: y + b.y * s, w: b.w * s, h: b.h * s };
+}
+
+function makePlan(room: LobbyRoomDef, season: SeasonId): SeasonPlan {
+  const decor = SEASON_DECOR[season];
+  const tune = ROOM_DECOR[room.id] ?? {};
+  const { width, height } = room.size;
+  const wb = wallBottomOf(room);
+  const hasWall = tune.wall ?? !OUTDOOR.has(room.id);
+  const scale = tune.scale ?? 1;
+  const clear = keepClear(room);
+  const solid = things(room);
+  const wins = windowsOf(room);
+  const winBoxes = wins.map((w) => ({ x: w.x - 16, y: 0, w: w.w + 32, h: 56 }));
+  const taken: Box[] = [];
+  const items: Placed[] = [];
+  let n = 0;
+  const seedOf = () => hashSeed(`${room.id}:${season}:${n++}`);
+  const add = (prop: PropKind, x: number, y: number, s: number) => {
+    const seed = seedOf();
+    const variants = (PROPS[prop] as PropDef).variants ?? 1;
+    const variant = decor.variants?.[prop] ?? Math.floor(seed * 997) % variants;
+    items.push({ prop, x, y, s, seed, variant });
   };
-  // At display scale a disc is a smooth path; on the small pixel canvas, whole pixels.
-  const smooth = k > 1 / UNIT && typeof ctx.arc === "function";
-  const disc: Disc = (cx, cy, r, color, cut) => {
-    ctx.fillStyle = color;
-    if (smooth) {
-      ctx.beginPath();
-      ctx.arc(cx * k, cy * k, r * k, 0, Math.PI * 2);
-      if (cut) ctx.arc((cx + cut.dx) * k, (cy + cut.dy) * k, cut.r * k, 0, Math.PI * 2);
-      ctx.fill(cut ? "evenodd" : "nonzero");
-      return;
-    }
-    const pr = r * k;
-    const pcx = Math.round(cx * k);
-    const pcy = Math.round(cy * k);
-    const span = Math.ceil(pr);
-    for (let dy = -span; dy <= span; dy++)
-      for (let dx = -span; dx <= span; dx++) {
-        if (dx * dx + dy * dy > pr * pr) continue;
-        if (cut) {
-          const ux = dx - cut.dx * k;
-          const uy = dy - cut.dy * k;
-          if (ux * ux + uy * uy <= (cut.r * k) ** 2) continue;
-        }
-        ctx.fillRect(pcx + dx, pcy + dy, 1, 1);
+  const freeOf = (box: Box, windows: boolean) =>
+    box.x >= 14 &&
+    box.x + box.w <= width - 14 &&
+    box.y >= -4 &&
+    !solid.some((b) => overlaps(b, box)) &&
+    !taken.some((b) => overlaps(b, box)) &&
+    (!windows || !winBoxes.some((b) => overlaps(b, box)));
+
+  // The banner first, high on the widest bare stretch of wall nearest the middle.
+  if (hasWall && decor.banner) {
+    const def = PROPS[decor.banner] as PropDef;
+    const top = 8;
+    const s = Math.min(1.2, (wb - 6 - top) / def.bounds.h) * scale;
+    if (s >= 0.6) {
+      const xs: number[] = [];
+      for (let x = 20; x < width - 20; x += 6) xs.push(x);
+      xs.sort((a, b) => Math.abs(a - width * 0.5) - Math.abs(b - width * 0.5));
+      for (const x of xs) {
+        const box = grow(boundsAt(def, x, top, s), 6);
+        if (!freeOf(box, true)) continue;
+        add(decor.banner, x, top, s);
+        taken.push(grow(box, 10));
+        break;
       }
-  };
-  return { p, disc };
-}
-
-/** Props are drawn this much larger than their numbers say, so they read at lobby zoom. */
-const PROP_SCALE = 1.6;
-/** Standing props are tall already (a tree reaches up the wall), so they grow less. */
-const STAND_SCALE = 1.3;
-
-/** `pen` scaled by `k` around the anchor (`ax`, `ay`). */
-function scaled(pen: Pen, ax: number, ay: number, k: number): Pen {
-  const sx = (x: number) => ax + (x - ax) * k;
-  const sy = (y: number) => ay + (y - ay) * k;
-  return {
-    p: (x, y, w, h, color) => pen.p(sx(x), sy(y), w * k, h * k, color),
-    disc: (cx, cy, r, color, cut) =>
-      pen.disc(sx(cx), sy(cy), r * k, color, cut && { dx: cut.dx * k, dy: cut.dy * k, r: cut.r * k }),
-  };
-}
-
-function bunting(pen: Pen, width: number, colors: readonly string[]) {
-  const top = 4;
-  pen.p(0, top, width, 2, "#4a3b2a");
-  let i = 0;
-  for (let x = 6; x < width - 20; x += 24, i++) {
-    const c = colors[i % colors.length]!;
-    for (let r = 0; r < 6; r++) pen.p(x + r * 1.5, top + 2 + r * 2, 18 - r * 3, 2, c);
-  }
-}
-
-function garland(pen: Pen, width: number) {
-  for (let x = 0; x < width; x += 4) {
-    const sag = Math.sin(((x % 96) / 96) * Math.PI) * 10;
-    pen.p(x, 4 + sag, 4, 6, (x / 4) % 3 === 0 ? "#17532d" : "#1f6b3a");
-  }
-  const baubles = ["#e74c3c", "#f1c40f", "#3498db"];
-  let i = 0;
-  for (let x = 48; x < width; x += 96) {
-    pen.disc(x, 22, 4, baubles[i++ % 3]!);
-    pen.p(x - 1, 14, 2, 4, "#c9a227");
-  }
-}
-
-function cobweb(pen: Pen, x: number, y: number, flip: boolean) {
-  const s = flip ? -1 : 1;
-  const c = "rgba(235,235,245,0.75)";
-  for (let i = 0; i < 40; i += 2) {
-    pen.p(x + s * i - (flip ? 2 : 0), y + i, 2, 2, c);
-    pen.p(x + s * i * 0.4 - (flip ? 2 : 0), y + i, 2, 2, c);
-  }
-  for (let i = 0; i < 40; i += 2) pen.p(x + (flip ? -i - 2 : i), y + 2, 2, 2, c);
-  for (const r of [14, 26, 38])
-    for (let a = 0; a <= 8; a++) {
-      const t = (a / 8) * (Math.PI / 2);
-      pen.p(x + s * Math.cos(t) * r - (flip ? 2 : 0), y + Math.sin(t) * r, 2, 2, c);
     }
+  }
+
+  // Lines: along every bare stretch of the top of the wall, cut into swags of about 100 units.
+  // Only the cord must be clear; pennants and bulbs that would cover a thing are left off.
+  const swags: Swag[] = [];
+  if (hasWall && decor.line) {
+    const sag = Math.min(9, Math.max(5, (wb - 20) * 0.16));
+    const blockedAt = (x: number) => {
+      const band = { x: x - 2, y: 0, w: 4, h: sag + 5 };
+      return solid.some((b) => overlaps(b, band)) || taken.some((b) => overlaps(b, band));
+    };
+    let start: number | null = null;
+    for (let x = 14; x <= width - 14; x += 4) {
+      const end = x + 4 > width - 14 || blockedAt(x);
+      if (start === null && !blockedAt(x)) start = x;
+      if (start !== null && end) {
+        const stop = blockedAt(x) ? x - 6 : x;
+        const run = stop - start;
+        if (run >= 48) {
+          const count = Math.max(1, Math.round(run / 100));
+          const step = run / count;
+          for (let i = 0; i < count; i++)
+            swags.push({ x0: start + i * step, x1: start + (i + 1) * step, y: 4, sag: sag * Math.min(1, step / 90) });
+        }
+        start = null;
+      }
+    }
+    for (const swag of swags) {
+      taken.push({ x: swag.x0, y: 0, w: swag.x1 - swag.x0, h: swag.sag + 12 });
+      if (decor.line.kind === "lanterns")
+        for (const pt of swagPoints(swag, 56))
+          if (!solid.some((b) => overlaps(b, grow(boundsAt(PROPS.smallLantern, pt.x, pt.y + 1, 0.85), 2))))
+            add("smallLantern", pt.x, pt.y + 1, 0.85);
+    }
+  }
+  const hook = swags.length > 0 ? 20 : 12;
+  const room4wall = wb - 8 - hook;
+
+  // Hung props: every bare spot, then an even pick from them, at most `max`.
+  if (hasWall && decor.hang) {
+    const kinds = decor.hang.props;
+    const left = Math.min(...kinds.map((k) => (PROPS[k] as PropDef).bounds.x));
+    const right = Math.max(...kinds.map((k) => (PROPS[k] as PropDef).bounds.x + (PROPS[k] as PropDef).bounds.w));
+    const widest = right - left;
+    const tallest = Math.max(...kinds.map((k) => (PROPS[k] as PropDef).bounds.h));
+    const s = Math.min(1.25, room4wall / tallest) * scale;
+    if (s >= 0.6) {
+      const spots: number[] = [];
+      for (let x = 20; x < width - 20; x += 4) {
+        const box = grow({ x: x + left * s, y: hook - 4, w: widest * s, h: tallest * s + 4 }, 3);
+        if (!freeOf(box, true)) continue;
+        if (spots.length === 0 || x - spots[spots.length - 1]! >= widest * s + 50) spots.push(x);
+      }
+      const max = Math.min(decor.hang.max, spots.length);
+      for (let i = 0; i < max; i++) {
+        const x = spots[Math.floor(((i + 0.5) * spots.length) / max)]!;
+        const prop = kinds[i % kinds.length]!;
+        const def = PROPS[prop] as PropDef;
+        add(prop, x, hook, s);
+        taken.push(grow(boundsAt(def, x, hook, s), 4));
+      }
+    }
+  }
+
+  // Floats: high on bare wall, with room to drift.
+  if (decor.float) {
+    const kinds = decor.float.props;
+    const s = Math.min(1.2, Math.max(0.8, room4wall / 34)) * scale;
+    let placed = 0;
+    for (let i = 0; i < 40 && placed < decor.float.count; i++) {
+      const prop = kinds[placed % kinds.length]!;
+      const def = PROPS[prop] as PropDef;
+      const x = 40 + spread(i, 5) * (width - 80);
+      const y = hook + 6 - def.bounds.y * s;
+      // High on bare wall if there is room, else hovering over the floor near the back wall.
+      let fy = y;
+      let box = grow(boundsAt(def, x, fy, s), 10);
+      if (box.y + box.h > wb || !freeOf(box, true)) {
+        fy = wb + 30 + spread(i, 9) * 60;
+        box = grow(boundsAt(def, x, fy, s), 10);
+        if (clear.some((b) => overlaps(b, box)) || !freeOf(box, false)) continue;
+      }
+      add(prop, x, fy, s);
+      taken.push(box);
+      placed += 1;
+    }
+  }
+
+  // Floor props: along the back wall first (nearest their target), else along a side wall.
+  const targets = [tune.hero ?? 0.86, 0.14, 0.62, 0.38, 0.95, 0.05];
+  decor.stand.forEach((prop, i) => {
+    const def = PROPS[prop] as PropDef;
+    const foot = def.foot ?? def.bounds;
+    const s0 = 1.15 * scale;
+    const fits = (x: number, y: number, s: number, windows: boolean) => {
+      const f = { x: x + foot.x * s, y: y + foot.y * s, w: foot.w * s, h: foot.h * s };
+      if (f.y + f.h > room.walk.maxY + 10 || clear.some((b) => overlaps(b, f))) return false;
+      return freeOf(grow(boundsAt(def, x, y, s), 4), windows);
+    };
+    const target = width * targets[i % targets.length]!;
+    const xs: number[] = [];
+    for (let x = 30; x < width - 30; x += 6) xs.push(x);
+    xs.sort((a, b) => Math.abs(a - target) - Math.abs(b - target));
+    // Rows a little way out from the wall: a tall prop that cannot fit its height against the wall
+    // stands further out rather than shrinking to a toy.
+    for (const windows of [true, false])
+      for (const out of [0, 22, 46, 72, 100, 130]) {
+        const y = wb + 6 + foot.h * s0 + out;
+        // Tall props stay under the swags along the top of the wall.
+        const s = Math.min(s0, (y - hook - 2) / -def.bounds.y);
+        if (s < 0.75 * scale) continue;
+        for (const x of xs)
+          if (fits(x, y, s, windows)) {
+            add(prop, x, y, s);
+            taken.push(grow(boundsAt(def, x, y, s), 14));
+            return;
+          }
+      }
+    const s = s0;
+    // Side walls, front half first so the back stays airy.
+    const half = (Math.max(foot.w, def.bounds.w) * s) / 2 + 22;
+    for (let yy = height - 40; yy > wb + 60; yy -= 8)
+      for (const x of [half, width - half])
+        if (fits(x, yy, s, false)) {
+          add(prop, x, yy, s);
+          taken.push(grow(boundsAt(def, x, yy, s), 14));
+          return;
+        }
+  });
+
+  // Scatter: seeded spots on bare floor, off every path.
+  if (decor.scatter) {
+    const def = PROPS[decor.scatter.prop] as PropDef;
+    const random = rng(`${room.id}:${season}`);
+    let placed = 0;
+    for (let tries = 0; tries < decor.scatter.count * 40 && placed < decor.scatter.count; tries++) {
+      const x = 40 + random() * (width - 80);
+      const y = wb + 40 + random() * (height - wb - 70);
+      const box = grow(boundsAt(def, x, y, 1.2), 4);
+      if (clear.some((b) => overlaps(b, box)) || !freeOf(box, false)) continue;
+      add(decor.scatter.prop, x, y, 1.2);
+      taken.push(grow(box, 20));
+      placed += 1;
+    }
+  }
+
+  const webs: { x: number; flip: boolean }[] = [];
+  if (hasWall && decor.cobwebs)
+    for (const flip of [false, true]) {
+      const box = flip ? { x: width - 60, y: 0, w: 46, h: 46 } : { x: 14, y: 0, w: 46, h: 46 };
+      if (!solid.some((b) => overlaps(b, box))) webs.push({ x: flip ? width - 14 : 14, flip });
+    }
+
+  const windows = wins.map((w) => ({
+    x: w.x + 4,
+    y: w.y + 4,
+    w: w.w - 8,
+    h: Math.max(4, w.h - 8),
+    blinds: room.objects.find((o) => o.bind === "blinds")?.id ?? null,
+  }));
+  return { items, swags, webs, windows, clear, high: solid.filter((b) => b.y < 40) };
 }
 
-const cache = new Map<string, HTMLCanvasElement>();
+// ---------------------------------------------------------------------------------------------
+// The still layer
+// ---------------------------------------------------------------------------------------------
+
+function cobweb(c: C, x: number, flip: boolean) {
+  const s = flip ? -1 : 1;
+  c.strokeStyle = "rgba(235,235,245,0.55)";
+  c.lineWidth = 0.6;
+  c.lineCap = "round";
+  c.beginPath();
+  const spokes = 6;
+  for (let i = 0; i <= spokes; i++) {
+    const a = (i / spokes) * (Math.PI / 2);
+    c.moveTo(x, 0);
+    c.lineTo(x + s * Math.cos(a) * 44, Math.sin(a) * 44);
+  }
+  for (const r of [10, 19, 28, 37]) {
+    for (let i = 0; i < spokes; i++) {
+      const a0 = (i / spokes) * (Math.PI / 2);
+      const a1 = ((i + 1) / spokes) * (Math.PI / 2);
+      const mid = (a0 + a1) / 2;
+      const p0 = { x: x + s * Math.cos(a0) * r, y: Math.sin(a0) * r };
+      const p1 = { x: x + s * Math.cos(a1) * r, y: Math.sin(a1) * r };
+      if (i === 0) c.moveTo(p0.x, p0.y);
+      c.quadraticCurveTo(x + s * Math.cos(mid) * r * 0.86, Math.sin(mid) * r * 0.86, p1.x, p1.y);
+    }
+  }
+  c.stroke();
+}
+
+function lineStill(c: C, line: LineKind, swags: readonly Swag[]) {
+  for (const swag of swags) {
+    if (line.kind === "garland") {
+      garlandStill(c, swag);
+      continue;
+    }
+    if (line.kind === "lanterns") swagCord(c, swag, "#b3121f", 1.1);
+    else if (line.kind === "lights") swagCord(c, swag, "#3a3a3a", 0.8);
+    else swagCord(c, swag, "rgba(70,55,40,0.85)", 0.8);
+  }
+  for (const swag of swags) {
+    if (line.kind === "garland") {
+      garlandBow(c, swag.x0, swag.y);
+      garlandBow(c, swag.x1, swag.y);
+    } else {
+      const colour = line.kind === "bunting" ? line.colors[0]! : "#d4a017";
+      swagNail(c, swag.x0, swag.y, colour);
+      swagNail(c, swag.x1, swag.y, colour);
+    }
+  }
+}
+
+function drawStill(c: C, it: Placed) {
+  const def = PROPS[it.prop] as PropDef;
+  if (!def.still) return;
+  c.save();
+  c.translate(it.x, it.y);
+  c.scale(it.s, it.s);
+  def.still(c, it.variant);
+  c.restore();
+}
 
 /**
- * The room's art with `season`'s still decor painted on, as one canvas. `base` is `paintRoom(room)`
- * at any scale; `mask` is its flat build for finding bare spots (defaults to `base`). Cached per room
- * id, layout, season and canvas size, so repeated calls cost one map lookup.
+ * The room's art with `season`'s still decor painted on, as a new canvas the size of `base`
+ * (`paintRoom(room)` at any scale). The room layer caches the result.
  */
-export function seasonArt(
-  room: LobbyRoomDef,
-  season: SeasonId,
-  base: HTMLCanvasElement,
-  mask: HTMLCanvasElement = base,
-): HTMLCanvasElement {
-  const key = `${room.id}:${room.layout}:${room.size.width}x${room.size.height}:${season}:${base.width}x${base.height}`;
-  const hit = cache.get(key);
-  if (hit) return hit;
-  const canvas = paintSeasonDecor(room, season, base, mask);
-  cache.set(key, canvas);
-  return canvas;
-}
-
-/** Uncached `seasonArt` (the room layer caches its own result), for tests and previews. */
-export function paintSeasonDecor(
-  room: LobbyRoomDef,
-  season: SeasonId,
-  base: HTMLCanvasElement,
-  mask: HTMLCanvasElement = base,
-): HTMLCanvasElement {
+export function paintSeasonDecor(room: LobbyRoomDef, season: SeasonId, base: HTMLCanvasElement): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
   canvas.width = base.width;
   canvas.height = base.height;
   const ctx = canvas.getContext("2d");
   if (!ctx) return base;
   ctx.drawImage(base, 0, 0);
-  let data: ImageData;
-  try {
-    const source = mask === base ? ctx : mask.getContext("2d", { willReadFrequently: true });
-    if (!source) return base;
-    data = source.getImageData(0, 0, mask.width, mask.height);
-  } catch {
-    return base;
-  }
-  /** Mask pixels per unit, for reading; canvas pixels per unit, for painting. */
-  const maskPx = mask.width / room.size.width;
-  const colours = (d: ImageData, box: Box, limit: number) => countColours(d, box, limit, maskPx);
+  const k = base.width / room.size.width;
+  ctx.setTransform(k, 0, 0, k, 0, 0);
+  const plan = seasonPlan(room, season);
   const decor = SEASON_DECOR[season];
-  const pen = makePen(ctx, base.width / room.size.width);
-  const { width, height } = room.size;
-  const wallBottom = wallBottomOf(room);
-  const blocked = keepClear(room);
-  const taken: Box[] = [];
-  /** Wall columns a tall standing prop reaches into; nothing is hung there. */
-  const columns: Box[] = [];
-  const free = (box: Box, limit: number) =>
-    !blocked.some((b) => overlaps(b, box)) &&
-    !taken.some((b) => overlaps(b, box)) &&
-    colours(data, box, limit) <= limit;
-
-  // Standing against the back wall: the bare floor spots nearest a quarter in from each side.
-  const standY = wallBottom + 8;
-  const candidates: number[] = [];
-  for (let x = 24; x < width - 24; x += 8) candidates.push(x);
-  decor.stand.forEach(({ prop, tall, ...size }, i) => {
-    // Shrink a tall prop so its top stays below the top of a low wall.
-    const k = Math.max(0.8, Math.min(STAND_SCALE, (standY + size.h * STAND_SCALE - 22) / tall));
-    const w = size.w * k;
-    const h = size.h * k;
-    const target = i === 0 ? width * 0.86 : width * 0.14;
-    const order = [...candidates].sort((a, b) => Math.abs(a - target) - Math.abs(b - target));
-    const reachesWall = tall * k > h + 16;
-    // First look for a spot with bare wall behind (no window, board or door); else take bare floor.
-    for (const strict of [true, false])
-      for (const cx of order) {
-        const box = { x: cx - w / 2, y: standY, w, h };
-        if (!free(box, 2)) continue;
-        const top = Math.max(16, standY + h - 4 - tall * k);
-        const behind = { x: box.x + w * 0.2, y: top, w: w * 0.6, h: wallBottom - 10 - top };
-        if (strict && reachesWall && behind.h > 0 && colours(data, behind, 1) > 1) continue;
-        taken.push({ x: box.x - 40, y: box.y, w: box.w + 80, h: box.h });
-        if (reachesWall) columns.push({ x: box.x - 10, y: 0, w: box.w + 20, h: wallBottom });
-        prop(scaled(pen, cx, standY + h - 4, k), cx, standY + h - 4);
-        return;
-      }
-  });
-
-  // Hung on the wall: bare wall only, spread out, left to right.
-  if (decor.hang) {
-    const { prop, max } = decor.hang;
-    const w = decor.hang.w * PROP_SCALE;
-    const h = decor.hang.h * PROP_SCALE;
-    const top = Math.max(18, wallBottom - 14 - h - 20);
-    const spots: number[] = [];
-    for (let x = 24; x < width - 24 - w; x += 8) {
-      const box = { x, y: top, w, h };
-      const clear = colours(data, box, 1) <= 1 && !columns.some((c) => overlaps(c, box));
-      if (clear && (spots.length === 0 || x - spots.at(-1)! >= w + 70)) spots.push(x);
-    }
-    const step = Math.max(1, spots.length / max);
-    for (let i = 0; i < max && Math.floor(i * step) < spots.length; i++) {
-      const x = spots[Math.floor(i * step)]!;
-      // String from the top of the wall down to the item.
-      pen.p(x + w / 2 - 1, 0, 2, top, "rgba(60,45,30,0.6)");
-      prop(scaled(pen, x + w / 2, top, PROP_SCALE), x + w / 2, top);
-    }
-  }
-
-  if (decor.wall?.kind === "bunting") bunting(pen, width, decor.wall.colors);
-  if (decor.wall?.kind === "garland") garland(pen, width);
-  if (decor.cobwebs) {
-    cobweb(pen, 12, 0, false);
-    cobweb(pen, width - 12, 0, true);
-  }
-
-  if (decor.scatter) {
-    const random = rng(`${room.id}:${season}`);
-    let placed = 0;
-    for (let tries = 0; tries < decor.scatter.count * 30 && placed < decor.scatter.count; tries++) {
-      const x = 40 + random() * (width - 80);
-      const y = wallBottom + 40 + random() * (height - wallBottom - 80);
-      const box = { x: x - 10, y: y - 16, w: 20, h: 18 };
-      if (!free(box, 2)) continue;
-      decor.scatter.prop(scaled(pen, x, y, 1.3), x, y);
-      taken.push(box);
-      placed += 1;
-    }
-  }
+  for (const web of plan.webs) cobweb(ctx, web.x, web.flip);
+  if (decor.line) lineStill(ctx, decor.line, plan.swags);
+  const byDepth = [...plan.items].sort((a, b) => a.y - b.y);
+  for (const it of byDepth) drawStill(ctx, it);
   return canvas;
 }
 
-// ---- moving overlay ----
+const cache = new Map<string, HTMLCanvasElement>();
+
+/** `paintSeasonDecor`, cached per room, season and canvas size. */
+export function seasonArt(room: LobbyRoomDef, season: SeasonId, base: HTMLCanvasElement): HTMLCanvasElement {
+  const key = `${room.id}:${room.layout}:${room.size.width}x${room.size.height}:${season}:${base.width}x${base.height}`;
+  const hit = cache.get(key);
+  if (hit) return hit;
+  const canvas = paintSeasonDecor(room, season, base);
+  if (cache.size > 24) cache.clear();
+  cache.set(key, canvas);
+  return canvas;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Sprites: moving bodies painted once per scale
+// ---------------------------------------------------------------------------------------------
+
+const sprites = new Map<string, HTMLCanvasElement | null>();
+
+function spriteOf(key: string, scale: number, b: Box, draw: (c: C) => void): HTMLCanvasElement | null {
+  const q = Math.max(0.5, Math.round(scale * 4) / 4);
+  const id = `${key}@${q}`;
+  const hit = sprites.get(id);
+  if (hit !== undefined) return hit;
+  if (sprites.size > 240) sprites.clear();
+  let canvas: HTMLCanvasElement | null = null;
+  if (typeof document !== "undefined") {
+    canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.ceil(b.w * q));
+    canvas.height = Math.max(1, Math.ceil(b.h * q));
+    const g = canvas.getContext?.("2d") ?? null;
+    if (g && typeof g.setTransform === "function") {
+      g.setTransform(q, 0, 0, q, -b.x * q, -b.y * q);
+      draw(g);
+    } else canvas = null;
+  }
+  sprites.set(id, canvas);
+  return canvas;
+}
+
+/** Device pixels per unit of the current transform. */
+function deviceScale(ctx: C): number {
+  const m = typeof ctx.getTransform === "function" ? ctx.getTransform() : null;
+  return m ? Math.hypot(m.a, m.b) || 1 : 1;
+}
+
+function blit(ctx: C, key: string, scale: number, b: Box, draw: (c: C) => void) {
+  const pad = { x: b.x - 2, y: b.y - 2, w: b.w + 4, h: b.h + 4 };
+  const s = spriteOf(key, scale, pad, draw);
+  if (s) ctx.drawImage(s, pad.x, pad.y, pad.w, pad.h);
+  else draw(ctx);
+}
+
+const glows = new Map<string, HTMLCanvasElement | null>();
+// A GPU reset wipes these blank (canvas-reset.ts); failed (null) sprites get another try too.
+onCanvasReset(() => {
+  cache.clear();
+  sprites.clear();
+  glows.clear();
+});
+function glowSprite(colour: string): HTMLCanvasElement | null {
+  const hit = glows.get(colour);
+  if (hit !== undefined) return hit;
+  let canvas: HTMLCanvasElement | null = null;
+  if (typeof document !== "undefined") {
+    canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 64;
+    const g = canvas.getContext?.("2d") ?? null;
+    if (g && typeof g.createRadialGradient === "function") {
+      const r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+      r.addColorStop(0, "rgba(255,255,255,0.9)");
+      r.addColorStop(0.18, colour);
+      r.addColorStop(0.5, colour.startsWith("#") ? `${colour}55` : colour);
+      r.addColorStop(1, colour.startsWith("#") ? `${colour}00` : "rgba(0,0,0,0)");
+      g.fillStyle = r;
+      g.fillRect(0, 0, 64, 64);
+    } else canvas = null;
+  }
+  glows.set(colour, canvas);
+  return canvas;
+}
+
+// ---------------------------------------------------------------------------------------------
+// The live layer
+// ---------------------------------------------------------------------------------------------
+
+export type SeasonFrame = {
+  room: LobbyRoomDef;
+  season: SeasonId;
+  now: number;
+  reducedMotion: boolean;
+  /** CSS pixels per unit and the top-left corner, as the scene's camera. */
+  camera: { x: number; y: number; scale: number };
+  view: { width: number; height: number };
+};
+
+type Rect = { x0: number; y0: number; x1: number; y1: number };
+const viewOf = (f: SeasonFrame): Rect => ({
+  x0: f.camera.x,
+  y0: f.camera.y,
+  x1: f.camera.x + f.view.width / f.camera.scale,
+  y1: f.camera.y + f.view.height / f.camera.scale,
+});
+const inView = (v: Rect, b: Box) => b.x < v.x1 && b.x + b.w > v.x0 && b.y < v.y1 && b.y + b.h > v.y0;
+
+const STILL_MOTION: Motion = { dx: 0, dy: 0, rot: 0 };
+
+function motionOf(def: PropDef, t: number, it: Placed, still: boolean): Motion {
+  return def.motion && !still ? def.motion(t, it.seed) : STILL_MOTION;
+}
+
+function bunting(
+  ctx: C,
+  line: Extract<LineKind, { kind: "bunting" }>,
+  plan: SeasonPlan,
+  t: number,
+  still: boolean,
+  v: Rect,
+) {
+  const k = deviceScale(ctx);
+  const shape = line.shape ?? "flag";
+  let i = 0;
+  for (const swag of plan.swags) {
+    const pts = swagPoints(swag, 16);
+    if (swag.x1 < v.x0 || swag.x0 > v.x1) {
+      i += pts.length;
+      continue;
+    }
+    for (const pt of pts) {
+      const colour = line.colors[i % line.colors.length]!;
+      if (!hangsFree(plan, pt.x, pt.y)) {
+        i += 1;
+        continue;
+      }
+      const rot = still ? 0 : Math.sin(t * 1.4 + i * 0.7) * 0.09 + Math.sin(t * 0.6 + swag.x0) * 0.04;
+      ctx.save();
+      ctx.translate(pt.x, pt.y);
+      ctx.rotate(rot + (pt.u - 0.5) * 0.25 * (swag.sag / 9));
+      blit(ctx, `pennant:${shape}:${colour}`, k, { x: -7, y: -1, w: 14, h: 16 }, (c) => pennant(c, colour, shape));
+      ctx.restore();
+      i += 1;
+    }
+  }
+}
+
+/** Whether a pennant or bulb hanging at `x`, `y` stays clear of the wall's things. */
+const hangsFree = (plan: SeasonPlan, x: number, y: number) => {
+  const box = { x: x - 7, y, w: 14, h: 15 };
+  return !plan.high.some((b) => overlaps(b, box));
+};
+
+function bulbsOf(plan: SeasonPlan, step: number): { x: number; y: number }[] {
+  const out: { x: number; y: number }[] = [];
+  for (const swag of plan.swags)
+    for (const pt of swagPoints(swag, step)) if (hangsFree(plan, pt.x, pt.y + 1)) out.push({ x: pt.x, y: pt.y + 1 });
+  return out;
+}
+
+function lineBulbs(ctx: C, line: LineKind, plan: SeasonPlan, t: number, still: boolean, v: Rect) {
+  const colours = line.kind === "lights" ? line.colors : ["#ffd66b", "#ff6b6b", "#7fd0ff", "#fff3c4", "#ffb0e0"];
+  const pts = bulbsOf(plan, line.kind === "garland" ? 20 : 15);
+  pts.forEach((pt, i) => {
+    if (pt.x < v.x0 - 6 || pt.x > v.x1 + 6) return;
+    bulb(ctx, pt.x, pt.y, colours[i % colours.length]!, still ? 0.8 : twinkle(t, spread(i, 7), 0.2));
+  });
+}
+
+const FIREWORK = ["#ffd66b", "#ff6b9a", "#7fd0ff", "#9dff8a", "#ffffff"];
+
+/** Fireworks over the skyline in a window: two bursts on a loop, brighter after dark. */
+function fireworks(ctx: C, win: Box, t: number, night: number, seed: number) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(win.x, win.y, win.w, win.h);
+  ctx.clip();
+  for (let b = 0; b < 2; b++) {
+    const period = 2.8 + b * 0.7;
+    const phase = (t / period + seed + b * 0.5) % 1;
+    const cycle = Math.floor(t / period + seed + b * 0.5);
+    const cx = win.x + win.w * (0.25 + spread(cycle, b + seed * 10) * 0.5);
+    const cy = win.y + win.h * (0.3 + spread(cycle, b + 3) * 0.2);
+    const colour = FIREWORK[(cycle + b) % FIREWORK.length]!;
+    ctx.fillStyle = colour;
+    if (phase < 0.25) {
+      const u = phase / 0.25;
+      ctx.globalAlpha = 0.8;
+      ctx.fillRect(cx - 0.4, win.y + win.h - (win.y + win.h - cy) * u, 0.8, 2.4);
+    } else {
+      const u = (phase - 0.25) / 0.75;
+      const r = Math.sqrt(u) * win.h * 0.42;
+      ctx.globalAlpha = (1 - u) * (0.45 + 0.55 * night);
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        const x = cx + Math.cos(a) * r;
+        const y = cy + Math.sin(a) * r + u * u * 3;
+        ctx.beginPath();
+        ctx.arc(x, y, 0.7 + (1 - u) * 0.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+  ctx.globalAlpha = 1;
+  ctx.restore();
+}
+
+/** Night level from the office sky, recomputed once a minute. */
+const nightCache = { minute: -1, night: 0 };
+function nightAt(now: number): number {
+  const minute = Math.floor(now / 60_000);
+  if (minute !== nightCache.minute) {
+    nightCache.minute = minute;
+    nightCache.night = skyAt(now).night;
+  }
+  return nightCache.night;
+}
+
+/** Under the people: everything that moves. Call in room units (the scene's camera transform). */
+export function drawSeasonLive(ctx: CanvasRenderingContext2D, f: SeasonFrame): void {
+  const plan = seasonPlan(f.room, f.season);
+  const decor = SEASON_DECOR[f.season];
+  const still = f.reducedMotion;
+  const t = still ? 0 : f.now / 1000;
+  const v = viewOf(f);
+  const k = deviceScale(ctx);
+
+  if (decor.windows === "fireworks" && !still) {
+    const night = nightAt(f.now);
+    plan.windows.forEach((win, i) => {
+      if (!inView(v, win) || (win.blinds && switched(win.blinds, f.now))) return;
+      fireworks(ctx, win, t, night, spread(i, 11));
+    });
+  }
+  if (decor.line?.kind === "bunting") bunting(ctx, decor.line, plan, t, still, v);
+  if (decor.line?.kind === "garland" || decor.line?.kind === "lights")
+    lineBulbs(ctx, decor.line, plan, f.now / 1000, still, v);
+
+  for (const it of plan.items) {
+    const def = PROPS[it.prop] as PropDef;
+    if (!def.body && !def.live) continue;
+    if (!inView(v, grow(boundsAt(def, it.x, it.y, it.s), 12))) continue;
+    const m = motionOf(def, t, it, still);
+    ctx.save();
+    ctx.translate(it.x, it.y);
+    ctx.scale(it.s, it.s);
+    ctx.rotate(m.rot);
+    ctx.translate(m.dx, m.dy);
+    if (def.body) {
+      const body = def.body;
+      blit(ctx, `${it.prop}:${it.variant}`, k * it.s, def.bounds, (c) => body(c, it.variant));
+    }
+    if (def.live) def.live(ctx, still ? 0 : t, it.seed, it.variant);
+    ctx.restore();
+  }
+}
+
+export type LightFrame = SeasonFrame & {
+  /** The lights-off level, 0 to 1 (world-fx.ts `darkness`). */
+  dark: number;
+};
+
+/** How bright a light is at `t`. */
+export function lightLevel(l: Light, t: number, seed: number, still: boolean): number {
+  if (still || l.mode === "steady") return l.a;
+  return l.a * (l.mode === "flicker" ? flicker(t, seed) : twinkle(t, seed, 0.25));
+}
+
+/**
+ * After the lights-off tint: the season's colour over the room (stronger at night) and the glow of
+ * every flame, lantern and bulb, which brightens as the room darkens.
+ */
+export function drawSeasonLight(ctx: CanvasRenderingContext2D, f: LightFrame): void {
+  const plan = seasonPlan(f.room, f.season);
+  const decor = SEASON_DECOR[f.season];
+  const v = viewOf(f);
+  const night = nightAt(f.now);
+  const still = f.reducedMotion;
+  const t = f.now / 1000;
+  if (decor.tint) {
+    const alpha = Math.min(0.3, decor.tint.alpha + decor.tint.night * Math.max(night, f.dark));
+    if (alpha > 0.002) {
+      ctx.fillStyle = decor.tint.colour;
+      ctx.globalAlpha = alpha;
+      ctx.fillRect(
+        Math.max(0, v.x0),
+        Math.max(0, v.y0),
+        Math.min(f.room.size.width, v.x1) - Math.max(0, v.x0),
+        Math.min(f.room.size.height, v.y1) - Math.max(0, v.y0),
+      );
+      ctx.globalAlpha = 1;
+    }
+  }
+  const boost = 0.55 + 0.45 * Math.max(night, f.dark);
+  const prev = ctx.globalCompositeOperation;
+  ctx.globalCompositeOperation = "lighter";
+  const glowAt = (x: number, y: number, r: number, colour: string, a: number) => {
+    if (a <= 0.01 || x + r < v.x0 || x - r > v.x1 || y + r < v.y0 || y - r > v.y1) return;
+    const s = glowSprite(colour);
+    ctx.globalAlpha = Math.min(1, a * boost);
+    if (s) ctx.drawImage(s, x - r, y - r, r * 2, r * 2);
+    else {
+      ctx.fillStyle = colour;
+      ctx.fillRect(x - r * 0.3, y - r * 0.3, r * 0.6, r * 0.6);
+    }
+  };
+  if (decor.line && (decor.line.kind === "lights" || decor.line.kind === "garland")) {
+    const colours =
+      decor.line.kind === "lights" ? decor.line.colors : ["#ffd66b", "#ff6b6b", "#7fd0ff", "#fff3c4", "#ffb0e0"];
+    bulbsOf(plan, decor.line.kind === "garland" ? 20 : 15).forEach((pt, i) =>
+      glowAt(pt.x, pt.y + 2, 9, colours[i % colours.length]!, 0.32 * (still ? 0.8 : twinkle(t, spread(i, 7), 0.2))),
+    );
+  }
+  for (const it of plan.items) {
+    const def = PROPS[it.prop] as PropDef;
+    if (!def.lights) continue;
+    const m = motionOf(def, still ? 0 : t, it, still);
+    const cos = Math.cos(m.rot);
+    const sin = Math.sin(m.rot);
+    def.lights(it.variant).forEach((l, i) => {
+      const lx = l.x + m.dx;
+      const ly = l.y + m.dy;
+      const x = it.x + (lx * cos - ly * sin) * it.s;
+      const y = it.y + (lx * sin + ly * cos) * it.s;
+      glowAt(x, y, l.r * it.s, l.colour, lightLevel(l, t, (it.seed + i * 0.137) % 1, still));
+    });
+  }
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = prev;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Particles, in screen space
+// ---------------------------------------------------------------------------------------------
 
 export type OverlayFrame = {
   season: SeasonId;
@@ -742,83 +955,76 @@ export type OverlayFrame = {
   dpr?: number;
 };
 
-/** Golden-ratio spread so particles never line up. */
-const spread = (i: number, salt: number) => (((i * 0.6180339887 + salt * 0.7548776662) % 1) + 1) % 1;
+/** At most this many particles on screen. */
+export const MAX_PARTICLES = 70;
 
 /**
- * The tint and the falling (or rising, or twinkling) particles, in screen space. Call after the
- * scene with the transform reset. At most 70 small shapes, so it fits easily in a frame.
+ * The drifting particles (confetti, petals, hearts, leaves, warm sparkles) in screen space, after
+ * the scene with the transform reset. Nothing with reduced motion.
  */
 export function drawSeasonOverlay(ctx: CanvasRenderingContext2D, frame: OverlayFrame): void {
-  const decor = SEASON_DECOR[frame.season];
+  const particles = SEASON_DECOR[frame.season].particles;
+  if (!particles || frame.reducedMotion) return;
   const { width, height, now } = frame;
   const dpr = frame.dpr ?? 1;
+  const area = (width / dpr) * (height / dpr);
+  const count = Math.min(MAX_PARTICLES, Math.round((area / 16_000) * particles.density));
+  const t = now / 1000;
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  if (decor.tint) {
-    ctx.fillStyle = decor.tint;
-    ctx.fillRect(0, 0, width, height);
-  }
-  const particles = decor.particles;
-  if (!particles || frame.reducedMotion) {
-    ctx.restore();
-    return;
-  }
-  const area = (width / dpr) * (height / dpr);
-  const count = Math.min(70, Math.round((area / 16_000) * particles.density));
-  const t = now / 1000;
   for (let i = 0; i < count; i++) {
     const seedX = spread(i, 1);
     const seedY = spread(i, 2);
     const speed = 0.5 + spread(i, 3);
-    const color = particles.colors[i % particles.colors.length]!;
-    const size = (2 + Math.floor(spread(i, 4) * 3)) * dpr;
-    ctx.fillStyle = color;
-    switch (particles.kind) {
-      case "snow":
-      case "confetti":
-      case "petals":
-      case "leaves": {
-        const fall = particles.kind === "confetti" ? 50 : particles.kind === "snow" ? 28 : 20;
-        const y = ((seedY * (height + 40) + t * fall * speed * dpr) % (height + 40)) - 20;
-        const sway = Math.sin(t * (0.6 + speed) + i) * 12 * dpr;
-        const x = (((seedX * width + sway) % width) + width) % width;
-        if (particles.kind === "snow") {
-          ctx.globalAlpha = 0.85;
-          ctx.fillRect(x, y, size, size);
-        } else if (particles.kind === "confetti") {
-          const flip = Math.abs(Math.sin(t * 3 * speed + i));
-          ctx.fillRect(x, y, size * 1.6, Math.max(dpr, size * flip));
-        } else {
-          ctx.globalAlpha = 0.8;
-          ctx.fillRect(x, y, size * 1.5, size);
-          ctx.fillRect(x + size * 0.5, y + size, size, size * 0.6);
-        }
-        break;
-      }
-      case "hearts": {
-        const y = height + 20 - ((seedY * (height + 40) + t * 18 * speed * dpr) % (height + 40));
-        const x = seedX * width + Math.sin(t + i) * 10 * dpr;
-        const s = size * 0.8;
-        ctx.globalAlpha = 0.7;
-        ctx.fillRect(x - s, y - s, s, s);
-        ctx.fillRect(x + s * 0.2, y - s, s, s);
-        ctx.fillRect(x - s * 1.2, y - s * 0.4, s * 2.6, s);
-        ctx.fillRect(x - s * 0.6, y + s * 0.4, s * 1.4, s * 0.8);
-        break;
-      }
-      case "sparkle": {
-        const phase = (t * 0.8 * speed + seedY * 10) % 1;
-        const alpha = Math.max(0, Math.sin(phase * Math.PI));
-        const x = seedX * width;
-        const y = seedY * height;
-        ctx.globalAlpha = alpha * 0.9;
-        ctx.fillRect(x - size, y, size * 3, dpr * 1.5);
-        ctx.fillRect(x, y - size, dpr * 1.5, size * 3);
-        break;
-      }
+    const colour = particles.colors[i % particles.colors.length]!;
+    const size = (2.2 + spread(i, 4) * 2.4) * dpr;
+    ctx.fillStyle = colour;
+    if (particles.kind === "sparkle") {
+      // Motes drifting slowly up, swelling and fading on a smooth curve.
+      const life = (t * 0.12 * speed + seedY) % 1;
+      const y = height * (1.05 - life * 1.1);
+      const x = seedX * width + Math.sin(t * 0.5 + i) * 14 * dpr;
+      const a = Math.sin(life * Math.PI);
+      ctx.globalAlpha = a * a * 0.8;
+      ctx.beginPath();
+      ctx.arc(x, y, size * 0.55, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = a * a * 0.22;
+      ctx.beginPath();
+      ctx.arc(x, y, size * 1.6, 0, Math.PI * 2);
+      ctx.fill();
+      continue;
     }
-    ctx.globalAlpha = 1;
+    const rising = particles.kind === "hearts";
+    const fall = particles.kind === "confetti" ? 42 : rising ? 16 : 20;
+    const travel = (seedY * (height + 40) + t * fall * speed * dpr) % (height + 40);
+    const y = rising ? height + 20 - travel : travel - 20;
+    const x = (((seedX * width + Math.sin(t * (0.5 + speed * 0.4) + i) * 14 * dpr) % width) + width) % width;
+    const rot = t * (0.8 + speed) + i;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rising ? Math.sin(t + i) * 0.3 : rot);
+    ctx.globalAlpha = particles.kind === "confetti" ? 0.95 : 0.8;
+    ctx.beginPath();
+    if (particles.kind === "confetti") {
+      const flip = Math.abs(Math.sin(t * 3 * speed + i));
+      ctx.roundRect(-size * 0.8, -size * 0.4 * flip, size * 1.6, Math.max(dpr * 0.6, size * 0.8 * flip), dpr * 0.6);
+    } else if (particles.kind === "hearts") {
+      const s = size * 0.75;
+      ctx.moveTo(0, s * 0.95);
+      ctx.bezierCurveTo(-s * 1.25, s * 0.1, -s * 0.95, -s * 0.95, 0, -s * 0.35);
+      ctx.bezierCurveTo(s * 0.95, -s * 0.95, s * 1.25, s * 0.1, 0, s * 0.95);
+    } else if (particles.kind === "petals") {
+      ctx.ellipse(0, 0, size, size * 0.55, 0, 0, Math.PI * 2);
+    } else {
+      // A leaf: pointed both ends, with a vein.
+      ctx.moveTo(-size * 1.2, 0);
+      ctx.quadraticCurveTo(0, -size * 0.8, size * 1.2, 0);
+      ctx.quadraticCurveTo(0, size * 0.8, -size * 1.2, 0);
+    }
+    ctx.fill();
+    ctx.restore();
   }
+  ctx.globalAlpha = 1;
   ctx.restore();
 }

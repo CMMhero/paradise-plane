@@ -36,12 +36,14 @@ function useClock(): number {
 type CameraProps = {
   room: LobbyRoomId;
   people: readonly LobbyPeekPerson[];
+  /** Someone shares a screen there: the camera says so, it never shows the picture. */
+  presenting?: boolean;
   big?: boolean;
   still: boolean;
   now: number;
 };
 
-function Camera({ room, people, big, still, now }: CameraProps) {
+function Camera({ room, people, presenting, big, still, now }: CameraProps) {
   const def = roomById(room);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const width = big ? 720 : 360;
@@ -96,6 +98,7 @@ function Camera({ room, people, big, still, now }: CameraProps) {
       </div>
       <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between px-2 py-1 font-mono text-12">
         <span>{stampOf(now)}</span>
+        {presenting && <span className="rounded bg-black/60 px-1">🖥️ Presenting</span>}
         <span>
           {live} {live === 1 ? "person" : "people"}
           {people.length > live ? ` (+${people.length - live} away)` : ""}
@@ -132,7 +135,14 @@ export function CctvPanel({ onClose }: ObjectPanelProps) {
               Go there
             </Button>
           </div>
-          <Camera room={selected.room} people={selected.people} big still={still} now={now} />
+          <Camera
+            room={selected.room}
+            people={selected.people}
+            presenting={selected.presenting}
+            big
+            still={still}
+            now={now}
+          />
         </>
       ) : (
         <>
@@ -153,7 +163,7 @@ export function CctvPanel({ onClose }: ObjectPanelProps) {
                 aria-label={`Enlarge ${roomById(entry.room).name}`}
                 onClick={() => setOpen(entry.room)}
               >
-                <Camera room={entry.room} people={entry.people} still={still} now={now} />
+                <Camera room={entry.room} people={entry.people} presenting={entry.presenting} still={still} now={now} />
               </Button>
             ))}
           </div>

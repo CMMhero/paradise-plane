@@ -1,5 +1,6 @@
 import type { RoomObject } from "@plaza/contracts";
 import { feedBirds, feedPond, feedTank } from "./critters";
+import { drawCafeTank } from "./aquarium";
 import { canvasFont } from "./lobby-font";
 import { boardFeed } from "./boards/board-feed";
 import { badgeLabel } from "./boards/inbox-format";
@@ -9,6 +10,7 @@ import { burst, personalBest, reveal, throwPlane } from "./world-fx";
 import { TV_CHANNELS as CHANNELS } from "./watch-draw";
 import {
   chance,
+  foundFeat,
   foundSecret,
   localDay,
   markUse,
@@ -16,17 +18,36 @@ import {
   playFrame,
   readPlay,
   say,
+  sendPlay,
   sinceUse,
+  stepFeat,
   switched,
   writePlay,
 } from "./world-play";
+import * as gadgets from "./world-gadgets";
+import { CUBE, rcCarAt } from "./world-gadgets";
 import { registerObjectHandler, type ObjectHandler, type ObjectRunContext } from "./world-objects";
+import { registerPropReplay, type PropPlay } from "./prop-relay";
+import {
+  deskRadio,
+  deskRadioLine,
+  deskRadioVerb,
+  jukeboxNow,
+  jukeboxPaused,
+  jukeboxVerb,
+  pressDeskRadio,
+  pressJukebox,
+} from "./radio-pause";
 
 /**
  * The playful objects of v2.33, by `kind:bind`: what E or a tap does, the verb on the button, and
- * what moves on them every frame (their still art is in room-art-props.ts). Everything happens in
- * this browser except the switches, gym kit and game tables, which are server objects everyone
- * sees (see lobby-objects.ts). World-objects.ts calls `registerPropHandlers` once.
+ * what moves on them every frame (their still art is in room-art-props.ts). The switches, gym kit
+ * and game tables are server objects everyone sees (see lobby-objects.ts). The rest run here at
+ * once and are shared (contracts lobby-props.ts): a play sends a `prop` event with its seed, and
+ * everyone else in the room replays the same effect from `propReplays` (the same plane flight,
+ * squeak, dart or city). Only what is yours alone stays private: the mail, the pretend TV
+ * channels, the radio "only for you", the labels you read. World-objects.ts calls
+ * `registerPropHandlers` once.
  *
  * Secrets are listed in docs/lobby-design.md for maintainers; the page only says secrets exist.
  */
@@ -43,6 +64,18 @@ function running(object: RoomObject, now: number, busyMs: number): number | null
   const use = playFrame()?.objects?.get(object.id);
   if (!use || use.until <= now) return null;
   return Math.min(1, Math.max(0, 1 - (use.until - now) / busyMs));
+}
+
+/** How hard the room's nearest running desk fan blows on `object`, 0..1 (by its rotor speed). */
+function fanNear(object: RoomObject, now: number): number {
+  let best = 0;
+  for (const other of playFrame()?.room.objects ?? []) {
+    if (other.bind !== "fan") continue;
+    const d = Math.hypot(other.x - object.x, other.y - object.y);
+    if (d < 160) best = Math.max(best, gadgets.fanPower(other.id) * (1 - d / 160));
+  }
+  void now;
+  return best;
 }
 
 const since = sinceUse;
@@ -113,103 +146,17 @@ const CITIES = ["Jakarta", "Surabaya", "Medan", "Makassar", "Tokyo", "Lagos", "L
 // Live drawing on the objects
 // ---------------------------------------------------------------------------------------------
 
-const drawFan: Draw = (ctx, o, now) => {
-  const on = switched(o.id, now);
-  const cx = o.x + o.w / 2;
-  const cy = o.y + o.h * 0.38;
-  const r = o.w * 0.48;
-  ctx.fillStyle = "rgba(200,210,220,0.35)";
-  ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI * 2);
-  ctx.fill();
-  const angle = on ? anim(now) / 40 : 0.4;
-  ctx.fillStyle = "#e9edf0";
-  for (let i = 0; i < 3; i++) {
-    const a = angle + (i * Math.PI * 2) / 3;
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.rotate(a);
-    ctx.fillRect(0, -1.5, r * 0.9, 3);
-    ctx.restore();
-  }
-  ctx.strokeStyle = "#5f6870";
-  ctx.lineWidth = 0.8;
-  ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI * 2);
-  ctx.stroke();
-  if (on && !reduced()) {
-    // A breeze: lines drifting off, and a page fluttering beside it.
-    ctx.fillStyle = "rgba(255,255,255,0.5)";
-    for (let i = 0; i < 3; i++) {
-      const k = (((now / 600 + i / 3) % 1) + 1) % 1;
-      ctx.fillRect(cx + r + k * 26, cy - 4 + i * 4, 6 * (1 - k) + 2, 1);
-    }
-    ctx.save();
-    ctx.translate(cx + r + 10, o.y + o.h - 2);
-    ctx.rotate(Math.sin(now / 140) * 0.35);
-    ctx.fillStyle = "#fbfbf8";
-    ctx.fillRect(0, -3, 8, 6);
-    ctx.restore();
-  }
-};
+const drawFan: Draw = gadgets.drawFan;
 
-const drawLightSwitch: Draw = (ctx, o, now) => {
-  const off = switched(o.id, now);
-  ctx.fillStyle = off ? "#5f6870" : "#f2d06b";
-  ctx.fillRect(o.x + o.w / 2 - 2, off ? o.y + o.h / 2 : o.y + 4, 4, o.h / 2 - 4);
-};
+const drawLightSwitch: Draw = gadgets.drawLightSwitch;
 
-const drawTreadmill: Draw = (ctx, o, now) => {
-  const k = running(o, now, 8_000);
-  const shift = k === null ? 0 : (anim(now) / 30) % 10;
-  ctx.fillStyle = "#5a6168";
-  for (let y = o.y + 18 + shift; y < o.y + o.h - 8; y += 10) ctx.fillRect(o.x + 10, y, o.w - 20, 2);
-  ctx.fillStyle = k === null ? "#1b1f27" : "#3fb68b";
-  ctx.fillRect(o.x + o.w / 2 - 8, o.y + 3, 16, 4);
-};
+const drawTreadmill: Draw = (ctx, o, now) => gadgets.drawTreadmill(ctx, o, now, running(o, now, 8_000) !== null);
 
-const drawPunchbag: Draw = (ctx, o, now) => {
-  const k = running(o, now, 8_000);
-  const swing = k === null ? Math.sin(anim(now) / 1600) * 0.03 : Math.sin(anim(now) / 130) * 0.2;
-  ctx.save();
-  ctx.translate(o.x + o.w / 2, o.y + 12);
-  ctx.rotate(swing);
-  ctx.fillStyle = "#c81e2c";
-  ctx.fillRect(-o.w / 2, 0, o.w, 58);
-  ctx.fillStyle = "#a0161f";
-  ctx.fillRect(-o.w / 2, 0, o.w, 6);
-  ctx.fillRect(-o.w / 2, 50, o.w, 8);
-  ctx.restore();
-};
+const drawPunchbag: Draw = (ctx, o, now) => gadgets.drawPunchbag(ctx, o, now, running(o, now, 8_000) !== null);
 
-const drawPingpong: Draw = (ctx, o, now) => {
-  const k = running(o, now, 8_000);
-  if (k === null) return;
-  const t = anim(now) / 420;
-  const x = o.x + 8 + ((Math.sin(t) + 1) / 2) * (o.w - 16);
-  const hop = Math.abs(Math.sin(t * 2)) * 10;
-  ctx.fillStyle = "#fff";
-  ctx.beginPath();
-  ctx.arc(x, o.y + o.h / 2 - hop, 2.5, 0, Math.PI * 2);
-  ctx.fill();
-};
+const drawPingpong: Draw = (ctx, o, now) => gadgets.drawPingpong(ctx, o, now, running(o, now, 8_000) !== null);
 
-const drawFoosball: Draw = (ctx, o, now) => {
-  const k = running(o, now, 8_000);
-  const t = k === null ? 0 : anim(now);
-  for (let i = 0; i < 4; i++) {
-    const rx = o.x + 16 + i * ((o.w - 32) / 3);
-    const slide = Math.sin(t / 160 + i) * 6;
-    ctx.fillStyle = "#c4cad0";
-    ctx.fillRect(rx, o.y + 2, 2, o.h - 4);
-    ctx.fillStyle = i % 2 ? "#3c64b1" : "#c81e2c";
-    for (let j = 0; j < 3; j++) ctx.fillRect(rx - 2, o.y + 12 + j * 14 + slide, 6, 5);
-  }
-  if (k !== null) {
-    ctx.fillStyle = "#fff";
-    ctx.fillRect(o.x + o.w / 2 + Math.sin(t / 300) * (o.w * 0.35), o.y + o.h / 2 + Math.cos(t / 210) * 8, 3, 3);
-  }
-};
+const drawFoosball: Draw = (ctx, o, now) => gadgets.drawFoosball(ctx, o, now, running(o, now, 8_000) !== null);
 
 /** The arcade cabinet's screen: an attract mode, and fireworks after the secret combo. */
 const drawArcade: Draw = (ctx, o, now) => {
@@ -234,91 +181,43 @@ const drawArcade: Draw = (ctx, o, now) => {
   }
 };
 
-const drawJukebox: Draw = (ctx, o, now) => {
-  const t = anim(now);
-  const colours = ["#e5533d", "#f2d06b", "#3fb68b", "#38a3d8", "#8b7fe0"];
-  for (let i = 0; i < 5; i++) {
-    ctx.fillStyle = colours[(i + Math.floor(t / 300)) % colours.length]!;
-    ctx.fillRect(o.x + 6 + i * ((o.w - 12) / 5), o.y + 3, (o.w - 12) / 5 - 1, 5);
-  }
-};
+const drawJukebox: Draw = (ctx, o, now) => gadgets.drawJukebox(ctx, o, now, jukeboxPaused());
 
-const drawDartboard: Draw = (ctx, o, now) => {
-  const hit = readPlay<{ dx: number; dy: number; at: number } | null>("dart", null);
-  if (!hit || now - hit.at > 6_000) return;
-  ctx.fillStyle = "#2b2b33";
-  ctx.fillRect(o.x + o.w / 2 + hit.dx - 1, o.y + o.h / 2 + hit.dy - 1, 3, 3);
-  ctx.fillStyle = "#f2d06b";
-  ctx.fillRect(o.x + o.w / 2 + hit.dx + 1, o.y + o.h / 2 + hit.dy + 1, 4, 1);
-};
+type Dart = { dx: number; dy: number; at: number };
+/** The last dart thrown at each board this visit, by anyone in the room (yours or a replay). */
+const darts = new Map<string, Dart>();
+const drawDartboard: Draw = (ctx, o, now) =>
+  gadgets.drawDart(ctx, o, darts.get(o.id) ?? readPlay<Dart | null>("dart", null), now);
 
-const drawPhotoBooth: Draw = (ctx, o, now) => {
-  const flash = since(o.id, now);
-  if (flash < 300) {
-    ctx.fillStyle = `rgba(255,255,255,${0.8 * (1 - flash / 300)})`;
-    ctx.fillRect(o.x - 20, o.y - 20, o.w + 40, o.h + 40);
-  }
-};
+const drawPhotoBooth: Draw = gadgets.drawPhotoBooth;
 
 /** Twists so far, and the cube's faces: scrambled by the twist count, solved every 12. */
 const RUBIK_SOLVE = 12;
-const CUBE = ["#f4f1ea", "#c81e2c", "#2563eb", "#f59e0b", "#16a34a", "#f2d06b"];
+/** Feeds (fish, birds) that earn a feat. */
+const FEEDS = 5;
+/** A paper plane this far is a long haul (the farthest throw is about 620). */
+const LONG_FLIGHT = 500;
+
+/** Remembers which of the wish minutes you checked a clock at; all three is the Clockwork feat. */
+function noteWishTime(at: Date, where: { x: number; y: number }, now: number) {
+  const minute = `${String(at.getHours()).padStart(2, "0")}:${String(at.getMinutes()).padStart(2, "0")}`;
+  const seen = readPlay<string[]>("wishes", []);
+  if (!seen.includes(minute)) {
+    seen.push(minute);
+    writePlay("wishes", seen);
+  }
+  if (seen.length >= 3) foundFeat("clockwork", where, now);
+}
 const drawRubik: Draw = (ctx, o, now) => {
   const twists = readPlay<number>("rubik", 0);
   const solved = twists % RUBIK_SOLVE === 0;
-  const turning = since(o.id, now) < 300 && !reduced();
-  ctx.save();
-  ctx.translate(o.x + o.w / 2, o.y + o.h / 2);
-  if (turning) ctx.rotate((since(o.id, now) / 300) * (Math.PI / 2));
-  ctx.fillStyle = "#1b1b1f";
-  ctx.fillRect(-7, -7, 14, 14);
-  for (let i = 0; i < 9; i++) {
-    const colour = solved ? CUBE[0]! : CUBE[Math.floor(chance(`${twists}:${i}`) * 6)]!;
-    ctx.fillStyle = colour;
-    ctx.fillRect(-6 + (i % 3) * 4.2, -6 + Math.floor(i / 3) * 4.2, 3.6, 3.6);
-  }
-  ctx.restore();
+  gadgets.drawCube(ctx, o, (i) => (solved ? CUBE[0]! : CUBE[Math.floor(chance(`${twists}:${i}`) * 6)]!), now);
 };
 
 /** The RC car: parked at the mat's corner, or driving its loop for six seconds after a use. */
-const RC_MS = 6_000;
-export function rcCarAt(o: RoomObject, k: number): { x: number; y: number; heading: number } {
-  // A rounded-rectangle loop inset in the mat; k 0..1 is one lap.
-  const x0 = o.x + 13;
-  const y0 = o.y + 13;
-  const w = o.w - 26;
-  const h = o.h - 26;
-  const perimeter = 2 * (w + h);
-  let d = (((k % 1) + 1) % 1) * perimeter;
-  if (d < w) return { x: x0 + d, y: y0, heading: 0 };
-  d -= w;
-  if (d < h) return { x: x0 + w, y: y0 + d, heading: Math.PI / 2 };
-  d -= h;
-  if (d < w) return { x: x0 + w - d, y: y0 + h, heading: Math.PI };
-  d -= w;
-  return { x: x0, y: y0 + h - d, heading: -Math.PI / 2 };
-}
-const drawRcCar: Draw = (ctx, o, now) => {
-  const driving = since(o.id, now) < RC_MS;
-  const k = driving ? (since(o.id, now) / RC_MS) * 2 : 0;
-  const car = rcCarAt(o, k);
-  ctx.save();
-  ctx.translate(car.x, car.y);
-  ctx.rotate(car.heading);
-  ctx.fillStyle = "#e5533d";
-  ctx.fillRect(-6, -3.5, 12, 7);
-  ctx.fillStyle = "#9fd3e8";
-  ctx.fillRect(-1, -2.5, 4, 5);
-  ctx.fillStyle = "#1b1b1f";
-  for (const [wx, wy] of [
-    [-5, -4.5],
-    [3, -4.5],
-    [-5, 3.5],
-    [3, 3.5],
-  ] as const)
-    ctx.fillRect(wx, wy, 3, 1.5);
-  ctx.restore();
-};
+/** The RC car drives its rounded loop (world-gadgets.ts). */
+export { rcCarAt };
+const drawRcCar: Draw = gadgets.drawRcCar;
 
 const drawBook: Draw = (ctx, o, now) => {
   const open = since(o.id, now) < 20_000;
@@ -340,20 +239,7 @@ const drawBook: Draw = (ctx, o, now) => {
   ctx.fill();
 };
 
-const drawGlobe: Draw = (ctx, o, now) => {
-  const spin = anim(now) / (since(o.id, now) < 3_000 ? 60 : 900);
-  const cx = o.x + o.w / 2;
-  const cy = o.y + o.h / 2 - 3;
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(cx, cy, 7, 0, Math.PI * 2);
-  ctx.clip();
-  ctx.fillStyle = "#3d84bb";
-  ctx.fillRect(cx - 7, cy - 7, 14, 14);
-  ctx.fillStyle = "#4fa66b";
-  for (let i = 0; i < 3; i++) ctx.fillRect(cx - 7 + ((spin * 3 + i * 6) % 18) - 2, cy - 4 + i * 3, 5, 3);
-  ctx.restore();
-};
+const drawGlobe: Draw = gadgets.drawGlobe;
 
 /** The host's unread inbox count, or null when the host serves no inbox here. */
 const inboxUnread = (): number | null => {
@@ -377,19 +263,12 @@ const drawMailbox: Draw = (ctx, o, now) => {
   const unread = inboxUnread();
   if (unread !== null) {
     // The host's mail: the flag is up while there is unread mail, with its count on top.
-    if (unread > 0) {
-      ctx.fillStyle = "#f2d06b";
-      ctx.fillRect(o.x + o.w - 2, o.y + 4, 2, 12);
-      ctx.fillRect(o.x + o.w, o.y + 4, 6, 4);
-    }
+    gadgets.drawMailFlag(ctx, o, unread > 0, now);
     drawInboxBadge(ctx, o, unread);
     return;
   }
   // The red flag is up until you check today's mail.
-  if (readPlay<string>("mail", "") === localDay(now)) return;
-  ctx.fillStyle = "#f2d06b";
-  ctx.fillRect(o.x + o.w - 2, o.y + 4, 2, 12);
-  ctx.fillRect(o.x + o.w, o.y + 4, 6, 4);
+  gadgets.drawMailFlag(ctx, o, readPlay<string>("mail", "") !== localDay(now), now);
 };
 
 const drawInboxTray: Draw = (ctx, o) => {
@@ -418,12 +297,7 @@ const drawTips: Draw = (ctx, o, now) => {
   text(ctx, tip.length > 26 ? `${tip.slice(0, 25)}…` : tip, o.x + o.w / 2 + 4, o.y + o.h - 9, 4.2, "#2d3557", 600);
 };
 
-const drawPiggy: Draw = (ctx, o, now) => {
-  const k = since(o.id, now) / 500;
-  if (k >= 1) return;
-  ctx.fillStyle = "#f2d06b";
-  ctx.fillRect(o.x + o.w / 2 - 2, o.y - 14 + k * 14, 5, 5);
-};
+const drawPiggy: Draw = gadgets.drawCoin;
 
 /** The planter's three herbs: taller with every day watered (up to five), drooping and brown after two dry days. */
 type Garden = { days: string[] };
@@ -439,129 +313,36 @@ export function plantState(garden: Garden, today: string): { stage: number; wilt
 }
 const drawPlanter: Draw = (ctx, o, now) => {
   const { stage, wilted } = plantState(readPlay<Garden>("planter", { days: [] }), localDay(now));
-  const sway = reduced() ? 0 : Math.sin(now / 1200) * 1;
-  for (let i = 0; i < 3; i++) {
-    const px = o.x + 22 + i * 38;
-    const base = o.y + o.h * 0.4;
-    const height = 6 + stage * 5 + (i === 1 ? 3 : 0);
-    ctx.fillStyle = wilted ? "#8a7a3a" : "#3f8f5a";
-    ctx.fillRect(px + (wilted ? 2 : sway), base - height, 3, height);
-    ctx.fillStyle = wilted ? "#a8954a" : "#4fa66b";
-    ctx.fillRect(px - 4 + (wilted ? 5 : sway), base - height + (wilted ? 6 : 0), 5, 4);
-    ctx.fillRect(px + 2 + (wilted ? 3 : sway), base - height * 0.6, 5, 4);
-    if (stage >= 4 && !wilted) {
-      ctx.fillStyle = i === 1 ? "#f2d06b" : "#e879a8";
-      ctx.fillRect(px - 1 + sway, base - height - 4, 5, 4);
-    }
-  }
+  gadgets.drawHerbs(ctx, o, stage, wilted, now);
   const drip = since(o.id, now);
   if (drip < 1_600) {
+    // Water from the can: drops falling with gravity onto the soil.
     ctx.fillStyle = "#7cc4ea";
-    for (let i = 0; i < 4; i++) ctx.fillRect(o.x + 30 + i * 18, o.y - 10 + ((drip / 8 + i * 9) % 26), 2, 4);
+    for (let i = 0; i < 4; i++) {
+      const k = (((drip / 520 + i * 0.27) % 1) + 1) % 1;
+      ctx.beginPath();
+      ctx.ellipse(o.x + 30 + i * 18, o.y - 10 + k * k * 26, 1, 1.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 };
 
-const drawDuck: Draw = (ctx, o, now) => {
-  const t = anim(now);
-  const bob = Math.sin(t / 600) * 1.2;
-  const x = o.x + 4 + Math.sin(t / 4000) * 10;
-  const spin = since(o.id, now) < 800 ? since(o.id, now) / 800 : 0;
-  ctx.save();
-  ctx.translate(x + 6, o.y + 8 + bob);
-  if (spin) ctx.rotate(spin * Math.PI * 2);
-  ctx.fillStyle = "#f2d06b";
-  ctx.fillRect(-6, -2, 12, 6);
-  ctx.fillRect(1, -7, 6, 6);
-  ctx.fillStyle = "#f08a24";
-  ctx.fillRect(7, -5, 3, 2);
-  ctx.fillStyle = "#1b1b1f";
-  ctx.fillRect(4, -6, 1, 1);
-  ctx.restore();
-};
+const drawDuck: Draw = gadgets.drawDuck;
 
 /** The vane turns once every ten minutes with a little gusting: north lines up for about 20 s a turn. */
 export const vaneAngle = (now: number): number => ((now / 600_000) % 1) * Math.PI * 2 + Math.sin(now / 7_000) * 0.08;
 const drawVane: Draw = (ctx, o, now) => {
-  const angle = vaneAngle(reduced() ? 0 : now);
-  const cx = o.x + o.w / 2;
-  const cy = o.y + 14;
-  ctx.save();
-  ctx.translate(cx, cy);
-  // Seen from above-ish: the arrow is drawn flattened.
-  ctx.scale(1, 0.55);
-  ctx.rotate(angle);
-  ctx.fillStyle = "#2b2b33";
-  ctx.fillRect(-1, -14, 2, 22);
-  ctx.beginPath();
-  ctx.moveTo(0, -18);
-  ctx.lineTo(-4, -11);
-  ctx.lineTo(4, -11);
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillRect(-5, 6, 10, 4);
-  ctx.restore();
-  text(ctx, "N", cx, o.y + 2, 5, "#c81e2c");
+  gadgets.drawVane(ctx, o, vaneAngle(reduced() ? 0 : now), now);
+  text(ctx, "N", o.x + o.w / 2, o.y + 2, 5, "#c81e2c");
 };
 
-const drawFern: Draw = (ctx, o, now) => {
-  const sway = reduced() ? 0 : Math.sin(now / 900) * 2;
-  const happy = since(o.id, now) < 1_200 ? 3 : 0;
-  const leaves: [number, number, number, number, string][] = [
-    [6, 14, 12, 34, "#2f7d4a"],
-    [22, 10, 12, 38, "#3f8f5a"],
-    [14, 2, 12, 40, "#4fa66b"],
-    [2, 26, 10, 22, "#357a4c"],
-    [28, 24, 10, 24, "#357a4c"],
-  ];
-  for (const [lx, ly, lw, lh, colour] of leaves) {
-    ctx.fillStyle = colour;
-    ctx.fillRect(o.x + lx + sway * (ly < 12 ? 1 : 0.5), o.y + ly - happy, lw, lh);
-  }
-};
+const drawFern: Draw = (ctx, o, now) => gadgets.drawFern(ctx, o, now, fanNear(o, now));
 
-const drawLavaLamp: Draw = (ctx, o, now) => {
-  const t = anim(now);
-  ctx.fillStyle = "#ff7a59";
-  for (let i = 0; i < 3; i++) {
-    const k = (Math.sin(t / (1800 + i * 500) + i * 2) + 1) / 2;
-    ctx.fillRect(o.x + 5 + (i % 2) * 2, o.y + 4 + k * (o.h - 14), 4, 4);
-  }
-};
+const drawLavaLamp: Draw = gadgets.drawLavaLamp;
 
-const drawNewton: Draw = (ctx, o, now) => {
-  const k = since(o.id, now) < 8_000 && !reduced() ? Math.sin(now / 160) : 0;
-  for (let i = 0; i < 4; i++) {
-    let dx = 0;
-    if (i === 0 && k < 0) dx = k * 4;
-    if (i === 3 && k > 0) dx = k * 4;
-    const bx = o.x + 3.5 + i * 3 + dx;
-    ctx.strokeStyle = "#c4cad0";
-    ctx.lineWidth = 0.4;
-    ctx.beginPath();
-    ctx.moveTo(o.x + 4.5 + i * 3, o.y + 1);
-    ctx.lineTo(bx + 1, o.y + o.h - 7);
-    ctx.stroke();
-    ctx.fillStyle = "#d5dadd";
-    ctx.fillRect(bx, o.y + o.h - 8, 2.6, 2.6);
-  }
-};
+const drawNewton: Draw = gadgets.drawNewton;
 
-const drawSpinner: Draw = (ctx, o, now) => {
-  const spun = since(o.id, now);
-  const speed = spun < 6_000 ? (1 - spun / 6_000) * 0.05 : 0;
-  const angle = reduced() ? 0 : spun < 6_000 ? spun * speed : 0.3;
-  ctx.save();
-  ctx.translate(o.x + o.w / 2, o.y + o.h / 2);
-  ctx.rotate(angle);
-  ctx.fillStyle = "#38a3d8";
-  for (let i = 0; i < 3; i++) {
-    const a = (i * Math.PI * 2) / 3;
-    ctx.fillRect(Math.cos(a) * 4 - 2, Math.sin(a) * 4 - 2, 4, 4);
-  }
-  ctx.fillStyle = "#1b1f27";
-  ctx.fillRect(-1.5, -1.5, 3, 3);
-  ctx.restore();
-};
+const drawSpinner: Draw = gadgets.drawSpinner;
 
 const drawCalendar: Draw = (ctx, o, now) => {
   const d = new Date(now);
@@ -582,42 +363,17 @@ const calendarHandler = (draw: Draw): ObjectHandler => ({
   draw,
 });
 
-const drawSnowGlobe: Draw = (ctx, o, now) => {
-  const shaken = since(o.id, now);
-  if (shaken > 6_000) return;
-  ctx.fillStyle = "#ffffff";
-  for (let i = 0; i < 6; i++) {
-    const fall = ((shaken / 1200 + i / 6) % 1) * (o.h - 10);
-    ctx.fillRect(o.x + 3 + ((i * 5) % (o.w - 6)), o.y + 3 + fall, 1.2, 1.2);
-  }
-};
+const drawSnowGlobe: Draw = gadgets.drawSnowGlobe;
 
 const drawRadio: Draw = (ctx, o, now) => {
-  if (!readPlay<boolean>("radioOn", false)) return;
-  ctx.fillStyle = "#3fb68b";
-  for (let i = 0; i < 3; i++) {
-    const h = reduced() ? 3 : 1 + Math.abs(Math.sin(now / 180 + i)) * 5;
-    ctx.fillRect(o.x + 3 + i * 2, o.y + o.h - 3 - h, 1.4, h);
-  }
-  if (!reduced()) text(ctx, "♪", o.x + o.w / 2 + Math.sin(now / 500) * 3, o.y - 4 - ((now / 60) % 10), 6, "#f2d06b");
+  const state = deskRadio();
+  gadgets.drawRadio(ctx, o, state !== "off", now, state === "paused");
 };
 
 /** The mini plant needs light: upright in a lit room, drooping with the lights off. */
 const drawMiniPlant: Draw = (ctx, o, now) => {
-  const room = playFrame()?.room;
-  const lights = room?.objects.find((object) => object.bind === "lights");
-  const dark = lights ? switched(lights.id, now) : false;
-  const colour = dark ? "#6f8f4a" : "#4fa66b";
-  ctx.fillStyle = colour;
-  if (dark) {
-    ctx.fillRect(o.x + 3, o.y + 6, 4, 3);
-    ctx.fillRect(o.x + 9, o.y + 7, 4, 3);
-    ctx.fillRect(o.x + 7, o.y + 4, 2, 6);
-  } else {
-    ctx.fillRect(o.x + 6, o.y, 3, 11);
-    ctx.fillRect(o.x + 2, o.y + 2, 4, 3);
-    ctx.fillRect(o.x + 9, o.y + 3, 4, 3);
-  }
+  const lights = playFrame()?.room.objects.find((object) => object.bind === "lights");
+  gadgets.drawMiniPlant(ctx, o, lights ? switched(lights.id, now) : false, now);
 };
 
 // ---------------------------------------------------------------------------------------------
@@ -626,34 +382,59 @@ const drawMiniPlant: Draw = (ctx, o, now) => {
 
 type Run = (context: ObjectRunContext, now: number) => void;
 
+/** Tells the room you played with `object` (lobby-props.ts); others replay it from `seed` and `n`. */
+function share(object: RoomObject, seed: string, n?: number) {
+  sendPlay({ kind: "prop", object: object.id, seed, ...(n === undefined ? {} : { n }) });
+}
+
+/** The arcade's score for a play by `sub` with `seed`, and the fireworks of the secret combo. */
+function showArcade(object: RoomObject, sub: string, seed: string, combo: boolean, now: number) {
+  say(`🕹️ Score ${Math.floor(chance(`${sub}:${seed}`) * 9000) + 1000}`, over(object), 1_800, now);
+  if (!combo) return;
+  start(object.id, now);
+  burst(over(object), now, 30);
+}
+
 const runArcade: Run = ({ object }, now) => {
-  say(`🕹️ Score ${Math.floor(chance(`${you()}:${now}`) * 9000) + 1000}`, over(object), 1_800, now);
-  if (combo(object.id, now, 3, 6_000)) {
-    start(object.id, now);
-    burst(over(object), now, 30);
-    foundSecret("arcade-combo", over(object), now);
-  }
+  const hit = combo(object.id, now, 3, 6_000);
+  showArcade(object, you(), String(now), hit, now);
+  share(object, String(now), hit ? 1 : 0);
+  if (hit) foundSecret("arcade-combo", over(object), now);
 };
 
-const runDarts: Run = ({ object }, now) => {
-  const seed = `${you()}:${Math.floor(now / 1000)}`;
-  const bull = chance(seed) < 0.125;
-  const a = chance(`${seed}:a`) * Math.PI * 2;
-  const r = bull ? 0 : 4 + chance(`${seed}:r`) * 12;
-  writePlay("dart", { dx: Math.cos(a) * r, dy: Math.sin(a) * r, at: now });
+/** Where a dart thrown by `sub` with `seed` lands (stuck in the board for everyone) and what it scores. */
+function showDart(object: RoomObject, sub: string, seed: string, now: number): boolean {
+  const key = `${sub}:${seed}`;
+  const bull = chance(key) < 0.125;
+  const a = chance(`${key}:a`) * Math.PI * 2;
+  const r = bull ? 0 : 4 + chance(`${key}:r`) * 12;
+  darts.set(object.id, { dx: Math.cos(a) * r, dy: Math.sin(a) * r, at: now });
   const score = bull ? 50 : Math.max(1, Math.round(20 - r));
   say(bull ? "🎯 Bullseye!" : `🎯 ${score}`, over(object), 2_000, now);
+  return bull;
+}
+
+const runDarts: Run = ({ object }, now) => {
+  const seed = String(Math.floor(now / 1000));
+  const bull = showDart(object, you(), seed, now);
+  writePlay("dart", darts.get(object.id));
+  share(object, seed);
   if (bull) foundSecret("bullseye", over(object), now);
 };
+
+/** The cube's twist `twists` (your count, or the count of whoever twisted it). */
+function showTwist(object: RoomObject, twists: number, now: number) {
+  start(object.id, now);
+  if (twists % RUBIK_SOLVE === 0) say("🧊 Solved!", over(object), 2_400, now);
+  else say(`Twist ${twists % RUBIK_SOLVE}/${RUBIK_SOLVE}`, over(object), 1_000, now);
+}
 
 const runRubik: Run = ({ object }, now) => {
   const twists = readPlay<number>("rubik", 0) + 1;
   writePlay("rubik", twists);
-  start(object.id, now);
-  if (twists % RUBIK_SOLVE === 0) {
-    say("🧊 Solved!", over(object), 2_400, now);
-    foundSecret("rubik-solved", over(object), now);
-  } else say(`Twist ${twists % RUBIK_SOLVE}/${RUBIK_SOLVE}`, over(object), 1_000, now);
+  showTwist(object, twists, now);
+  share(object, String(now), twists);
+  if (twists % RUBIK_SOLVE === 0) foundSecret("rubik-solved", over(object), now);
 };
 
 /** The remote flips through the pretend channels for you alone: off, 1 to 5, off. A video for the room shows over them. */
@@ -670,18 +451,20 @@ const runRemote: Run = ({ object, room }, now) => {
   say(`📺 ${channel + 1}: ${CHANNELS[channel]}`, over(tv), 1_800, now);
 };
 
+/** A coin dropped in: `coins` in the piggy now (ten fills it). */
+function showCoin(object: RoomObject, coins: number, now: number) {
+  start(object.id, now);
+  if (coins >= 10) say("🐷 Oink! The piggy is full.", over(object), 2_400, now);
+  else say(`🪙 ${coins}/10`, over(object), 1_200, now);
+}
+
 const runPiggy: Run = ({ object }, now) => {
   // The coins are capped: the piggy is full at ten and starts again.
   const coins = readPlay<number>("piggy", 0) + 1;
-  start(object.id, now);
-  if (coins >= 10) {
-    writePlay("piggy", 0);
-    say("🐷 Oink! The piggy is full.", over(object), 2_400, now);
-    foundSecret("piggy-full", over(object), now);
-  } else {
-    writePlay("piggy", coins);
-    say(`🪙 ${coins}/10`, over(object), 1_200, now);
-  }
+  writePlay("piggy", coins >= 10 ? 0 : coins);
+  showCoin(object, coins, now);
+  share(object, String(now), Math.min(coins, 10));
+  if (coins >= 10) foundSecret("piggy-full", over(object), now);
 };
 
 const runPlanter: Run = ({ object }, now) => {
@@ -690,23 +473,90 @@ const runPlanter: Run = ({ object }, now) => {
   if (garden.days[garden.days.length - 1] === today) return say("🌱 Already watered today.", over(object), 1_800, now);
   const days = [...garden.days, today].slice(-30);
   writePlay("planter", { days });
-  start(object.id, now);
   const { stage } = plantState({ days }, today);
-  say(stage >= 5 ? "🌼 In full bloom!" : `💧 Watered. Growth ${stage}/5`, over(object), 2_000, now);
+  showWatered(object, stage, now);
+  share(object, today.replaceAll("-", ""), stage);
+  if (stage >= 5) foundFeat("full-bloom", over(object), now);
 };
+
+/** Water from the can, and how far the herbs have grown (`stage` of five). */
+function showWatered(object: RoomObject, stage: number, now: number) {
+  start(object.id, now);
+  say(stage >= 5 ? "🌼 In full bloom!" : `💧 Watered. Growth ${stage}/5`, over(object), 2_000, now);
+}
 
 const runPlanes: Run = ({ object, room }, now) => {
   const frame = playFrame();
   if (!frame?.self) return;
   const { distance } = throwPlane(room, frame.self, frame.facing, `${you()}:${now}`, now);
+  // Others see the same flight: the same seed, from where the server says you stand and face.
+  share(object, String(now));
   const record = personalBest("planeBest", distance);
   say(record ? `✈️ ${distance} — new record!` : `✈️ ${distance}`, over(object), 2_200, now);
+  if (distance >= LONG_FLIGHT) foundFeat("long-flight", over(object), now);
 };
+
+/** Water and pellets for the cafe tank, the pond and the bird feeder: what everyone sees of a feed. */
+const FEEDS_SHOWN: Record<string, { words: string; feed: (object: RoomObject, now: number) => void }> = {
+  fishtank: { words: "🐠 Dinner time!", feed: (_object, now) => feedTank(now) },
+  pondfeed: { words: "🐟 Pellets in!", feed: (object, now) => feedPond({ x: object.x - 50, y: object.y + 30 }, now) },
+  feeder: { words: "🐦 Seeds out!", feed: (_object, now) => feedBirds(now) },
+};
+function showFeed(object: RoomObject, now: number) {
+  const shown = object.bind ? FEEDS_SHOWN[object.bind] : undefined;
+  if (!shown) return;
+  start(object.id, now);
+  shown.feed(object, now);
+  say(shown.words, over(object), 1_600, now);
+}
+
+/** Just the object's own motion (the RC car's lap, the cradle's swing, the snow). */
+function showMotion({ object, now }: PropPlay) {
+  start(object.id, now);
+}
+function showSaying(words: (play: PropPlay) => string, ms = 2_000, moves = true) {
+  return (play: PropPlay) => {
+    if (moves) start(play.object.id, play.now);
+    say(words(play), over(play.object), ms, play.now);
+  };
+}
+
+/**
+ * What everyone else in the room sees when someone plays with a prop, by `kind:bind` (prop-relay.ts).
+ * The words come from the same tables, the outcome from the same seed, so it matches their screen.
+ * Built inside a function for the same import-cycle reason as `propHandlers`.
+ */
+export const propReplays = (): Record<string, (play: PropPlay) => void> => ({
+  "prop:arcade": ({ object, sub, seed, n, now }) => showArcade(object, sub, seed, n === 1, now),
+  "prop:dartboard": ({ object, sub, seed, now }) => void showDart(object, sub, seed, now),
+  "prop:rubik": ({ object, n, now }) => showTwist(object, n ?? 1, now),
+  "prop:piggy": ({ object, n, now }) => showCoin(object, n ?? 1, now),
+  "prop:planter": ({ object, n, now }) => showWatered(object, n ?? 1, now),
+  "prop:planes": ({ room, sub, seed, from, facing, now }) => void throwPlane(room, from, facing, `${sub}:${seed}`, now),
+  "prop:fishtank": ({ object, now }) => showFeed(object, now),
+  "prop:pondfeed": ({ object, now }) => showFeed(object, now),
+  "prop:feeder": ({ object, now }) => showFeed(object, now),
+  "prop:rccar": showMotion,
+  "prop:newton": showMotion,
+  "prop:spinner": showMotion,
+  "prop:snowglobe": showMotion,
+  "prop:book": showSaying(() => "📕 Click. Something moved…", 2_400),
+  "prop:duck": showSaying(() => "🦆 Squeak!", 1_400),
+  "prop:gnome": showSaying(() => "🧙 …it winked.", 2_000, false),
+  "prop:globe": showSaying(({ sub, seed }) => `🌍 It stops on ${pick(CITIES, `${sub}:${seed}`)}`, 2_200),
+  "prop:fern": showSaying(({ seed }) => `🌿 ${pick(FERN, seed)}`),
+});
 
 const sayAt =
   (words: (object: RoomObject, now: number) => string, ms = 2_400): Run =>
   ({ object }, now) =>
     say(words(object, now), over(object), ms, now);
+
+/** A toy's own motion here, shared with the room. */
+function motion(object: RoomObject, now: number) {
+  start(object.id, now);
+  share(object, String(now));
+}
 
 /** Handlers by key. Built inside a function: the import cycle with world-objects.ts may call it before this module's top level ran. */
 function propHandlers(): [Key, ObjectHandler][] {
@@ -728,7 +578,10 @@ function propHandlers(): [Key, ObjectHandler][] {
           const now = Date.now();
           const at = new Date(now);
           say(clockSaying(at), over(object), 4_000, now);
-          if (wishTime(at)) foundSecret("make-a-wish", over(object), now);
+          if (wishTime(at)) {
+            foundSecret("make-a-wish", over(object), now);
+            noteWishTime(at, over(object), now);
+          }
         },
         draw: (ctx, object, now) =>
           object.bind === "digital"
@@ -751,19 +604,26 @@ function propHandlers(): [Key, ObjectHandler][] {
     ["prop:arcade", local("Play the arcade", runArcade, drawArcade)],
     [
       "prop:jukebox",
-      local(
-        "Pick a song",
-        ({ object, openPath }, now) => {
-          say("🎵 Tuning in…", over(object), 1_400, now);
-          openPath("/radio");
+      {
+        // While the radio plays the jukebox pauses it; then it resumes what it paused (radio-pause.ts).
+        verb: () => jukeboxVerb(jukeboxNow()),
+        run: ({ object, openPath }) => {
+          const now = Date.now();
+          const did = pressJukebox();
+          if (did === "pause") say("⏸ Radio paused.", over(object), 1_600, now);
+          else if (did === "resume") say("🎵 Back on air.", over(object), 1_600, now);
+          else {
+            say("🎵 Tuning in…", over(object), 1_400, now);
+            openPath("/radio");
+          }
         },
-        drawJukebox,
-      ),
+        draw: drawJukebox,
+      },
     ],
     ["prop:dartboard", local("Throw a dart", runDarts, drawDartboard)],
     ["prop:photobooth", { verb: () => "Take a photo", Panel: PhotoBoothPanel, draw: drawPhotoBooth }],
     ["prop:rubik", local("Twist the cube", runRubik, drawRubik)],
-    ["prop:rccar", local("Drive the RC car", ({ object }, now) => start(object.id, now), drawRcCar)],
+    ["prop:rccar", local("Drive the RC car", ({ object }, now) => motion(object, now), drawRcCar)],
     ["prop:remote", local("Use the remote", runRemote)],
     [
       "prop:book",
@@ -772,6 +632,7 @@ function propHandlers(): [Key, ObjectHandler][] {
         ({ object }, now) => {
           start(object.id, now);
           say("📕 Click. Something moved…", over(object), 2_400, now);
+          share(object, String(now));
           foundSecret("secret-shelf", over(object), now);
         },
         drawBook,
@@ -782,8 +643,10 @@ function propHandlers(): [Key, ObjectHandler][] {
       local(
         "Spin the globe",
         ({ object }, now) => {
+          const seed = String(Math.floor(now / 1000));
           start(object.id, now);
-          say(`🌍 It stops on ${pick(CITIES, `${you()}:${Math.floor(now / 1000)}`)}`, over(object), 2_200, now);
+          say(`🌍 It stops on ${pick(CITIES, `${you()}:${seed}`)}`, over(object), 2_200, now);
+          share(object, seed);
         },
         drawGlobe,
       ),
@@ -834,21 +697,25 @@ function propHandlers(): [Key, ObjectHandler][] {
     ["prop:piggy", local("Drop a coin", runPiggy, drawPiggy)],
     [
       "prop:fishtank",
-      local("Feed the fish", ({ object }, now) => {
-        if (since(object.id, now) < 5_000) return;
-        start(object.id, now);
-        feedTank(now);
-        say("🐠 Dinner time!", over(object), 1_600, now);
-      }),
+      local(
+        "Feed the fish",
+        ({ object }, now) => {
+          if (since(object.id, now) < 5_000) return;
+          showFeed(object, now);
+          share(object, String(now));
+          stepFeat("feed-fish", FEEDS, over(object), now);
+        },
+        drawCafeTank,
+      ),
     ],
     ["prop:planter", local("Water the herbs", runPlanter, drawPlanter)],
     [
       "prop:pondfeed",
       local("Feed the fish", ({ object }, now) => {
         if (since(object.id, now) < 5_000) return;
-        start(object.id, now);
-        feedPond({ x: object.x - 50, y: object.y + 30 }, now);
-        say("🐟 Pellets in!", over(object), 1_600, now);
+        showFeed(object, now);
+        share(object, String(now));
+        stepFeat("feed-fish", FEEDS, over(object), now);
       }),
     ],
     [
@@ -858,6 +725,7 @@ function propHandlers(): [Key, ObjectHandler][] {
         ({ object }, now) => {
           start(object.id, now);
           say("🦆 Squeak!", over(object), 1_400, now);
+          share(object, String(now));
           foundSecret("rubber-duck", over(object), now);
         },
         drawDuck,
@@ -867,15 +735,16 @@ function propHandlers(): [Key, ObjectHandler][] {
       "prop:feeder",
       local("Fill the feeder", ({ object }, now) => {
         if (since(object.id, now) < 8_000) return;
-        start(object.id, now);
-        feedBirds(now);
-        say("🐦 Seeds out!", over(object), 1_600, now);
+        showFeed(object, now);
+        share(object, String(now));
+        stepFeat("feed-birds", FEEDS, over(object), now);
       }),
     ],
     [
       "prop:gnome",
       local("Say hi to the gnome", ({ object }, now) => {
         say("🧙 …it winked.", over(object), 2_000, now);
+        share(object, String(now));
         foundSecret("garden-gnome", over(object), now);
       }),
     ],
@@ -899,6 +768,7 @@ function propHandlers(): [Key, ObjectHandler][] {
         ({ object }, now) => {
           start(object.id, now);
           say(`🌿 ${pick(FERN, `${now}`)}`, over(object), 2_000, now);
+          share(object, String(now));
           if (combo(`${object.id}:talk`, now, 5, 60_000)) foundSecret("plant-whisperer", over(object), now);
         },
         drawFern,
@@ -912,22 +782,22 @@ function propHandlers(): [Key, ObjectHandler][] {
         drawLavaLamp,
       ),
     ],
-    ["prop:newton", local("Swing the balls", ({ object }, now) => start(object.id, now), drawNewton)],
-    ["prop:spinner", local("Spin it", ({ object }, now) => start(object.id, now), drawSpinner)],
+    ["prop:newton", local("Swing the balls", ({ object }, now) => motion(object, now), drawNewton)],
+    ["prop:spinner", local("Spin it", ({ object }, now) => motion(object, now), drawSpinner)],
     ["prop:calendar", calendarHandler(drawCalendar)],
     ["prop:wallcalendar", calendarHandler(drawWallCalendar)],
-    ["prop:snowglobe", local("Shake the snow globe", ({ object }, now) => start(object.id, now), drawSnowGlobe)],
+    ["prop:snowglobe", local("Shake the snow globe", ({ object }, now) => motion(object, now), drawSnowGlobe)],
     [
       "prop:radio",
-      local(
-        "Turn the radio on or off",
-        ({ object }, now) => {
-          const on = !readPlay<boolean>("radioOn", false);
-          writePlay("radioOn", on);
-          say(on ? "📻 Soft music plays (only for you)." : "📻 Off.", over(object), 1_800, now);
+      {
+        // Off turns on, then each press pauses or resumes; paused lasts the session (radio-pause.ts).
+        verb: () => deskRadioVerb(deskRadio()),
+        run: ({ object }) => {
+          const now = Date.now();
+          say(deskRadioLine(pressDeskRadio()), over(object), 1_800, now);
         },
-        drawRadio,
-      ),
+        draw: drawRadio,
+      },
     ],
     [
       "prop:miniplant",
@@ -951,9 +821,11 @@ function propHandlers(): [Key, ObjectHandler][] {
 
 export function registerPropHandlers() {
   for (const [key, handler] of propHandlers()) registerObjectHandler(key, handler);
+  for (const [key, replay] of Object.entries(propReplays())) registerPropReplay(key, replay);
 }
 
 /** For tests. */
 export const resetProps = () => {
   presses.clear();
+  darts.clear();
 };

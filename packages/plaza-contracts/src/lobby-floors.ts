@@ -30,25 +30,25 @@ const FLOOR_INFO: Readonly<Record<LobbyFloorId, Omit<LobbyFloor, "id">>> = {
   ground: {
     name: "Ground floor",
     short: "G",
-    blurb: "Hallway, lounge and cafe.",
+    blurb: "The reception lobby, the warehouse, the garage yard and the archive.",
     landing: "hallway",
   },
   l1: {
     name: "Level 1",
     short: "1",
-    blurb: "Monitor office, training room and the focus library.",
+    blurb: "Monitor office, meeting room, training room, the focus library and the server room.",
     landing: "office",
   },
   l2: {
     name: "Level 2",
     short: "2",
-    blurb: "The warehouse, with its stock racks and terminal, and the pantry.",
-    landing: "warehouse",
+    blurb: "The cafe by the lift, the lounge and the pantry.",
+    landing: "cafe",
   },
   l3: {
     name: "Level 3",
     short: "3",
-    blurb: "The roof: rest area and the roof garden.",
+    blurb: "The roof: rest area, gym and the roof garden.",
     landing: "rest",
   },
 };
@@ -62,14 +62,19 @@ export const LOBBY_FLOORS: readonly LobbyFloor[] = LOBBY_FLOOR_IDS.map((id) => (
  */
 export const ROOM_FLOOR: Readonly<Record<LobbyRoomId, LobbyFloorId>> = {
   hallway: "ground",
-  lounge: "ground",
-  cafe: "ground",
+  warehouse: "ground",
+  garage: "ground",
+  archive: "ground",
   office: "l1",
+  meeting: "l1",
   training: "l1",
   library: "l1",
-  warehouse: "l2",
+  server: "l1",
+  cafe: "l2",
+  lounge: "l2",
   pantry: "l2",
   rest: "l3",
+  gym: "l3",
   garden: "l3",
 };
 

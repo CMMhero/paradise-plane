@@ -1,0 +1,38 @@
+{
+  "version": "2.35.0",
+  "date": "2026-12-21",
+  "entries": [
+    {
+      "type": "Added",
+      "text": "The lobby now has four floors and fifteen rooms: a reception lobby, a warehouse and a garage with delivery trucks on the ground floor, plus a gym, a meeting room, a server room with live server status, and an archive."
+    },
+    {
+      "type": "Added",
+      "text": "Share your screen in the meeting room or on the big training room TV, and everyone in the room sees it."
+    },
+    {
+      "type": "Added",
+      "text": "Desk phones call coworkers through Space chat, and sticky note pads open your own stickies."
+    },
+    {
+      "type": "Added",
+      "text": "Feed the fish in the aquarium, play mini golf on the roof garden, change shoes at the shoe rack and check yourself in the mirror."
+    },
+    {
+      "type": "Added",
+      "text": "A much bigger character customiser with many more hairstyles, eyes, faces, clothes and hats, and an achievement for every lobby secret."
+    },
+    {
+      "type": "Changed",
+      "text": "Rooms, props and seasonal decorations are redrawn in a smoother style, based on photos of the real office. The People tab shows names first and opens actions when you tap a person."
+    },
+    {
+      "type": "Changed",
+      "text": "You can drag the lobby map to look around without moving your character, and pause the radio."
+    },
+    {
+      "type": "Fixed",
+      "text": "A person can no longer show up in two rooms at once, toys and gym machines show for everyone, walking through a door no longer bounces you into the next room, and props no longer go missing until you refresh."
+    }
+  ]
+}

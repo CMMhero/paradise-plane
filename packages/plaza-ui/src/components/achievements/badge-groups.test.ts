@@ -1,6 +1,6 @@
 import { TIER_LABEL, type Achievement } from "@plaza/contracts";
 import { describe, expect, test } from "vite-plus/test";
-import { earnedOn, groupAchievements, isMaskedSecret, tierColumns, togglePin } from "./badge-groups";
+import { earnedOn, groupAchievements, isMaskedSecret, secretsProgress, tierColumns, togglePin } from "./badge-groups";
 
 const make = (code: string, group: Achievement["group"]): Achievement =>
   ({
@@ -58,5 +58,26 @@ describe("new sections and secrets", () => {
   test("the tier row has one column per tier", () => {
     expect(tierColumns(1)).toBe("grid-cols-1");
     expect(tierColumns(3)).toBe("grid-cols-3");
+  });
+});
+
+describe("secrets progress", () => {
+  const secret = (code: string, group: Achievement["group"], earned: boolean): Achievement =>
+    ({
+      ...make(code, group),
+      hidden: true,
+      tiers: [{ tier: 40, threshold: 1, awarded_at: earned ? "2026-12-17T20:00:00Z" : null, held_by: 0 }],
+    }) as unknown as Achievement;
+
+  test("counts the lobby's earned secrets out of all of them and ignores everything else", () => {
+    const list = [
+      secret("a", "lobby", true),
+      secret("b", "lobby", false),
+      secret("c", "lobby", false),
+      secret("d", "games", true),
+      make("e", "lobby"),
+    ];
+    expect(secretsProgress(list)).toEqual({ found: 1, total: 3 });
+    expect(secretsProgress([make("x", "work")])).toEqual({ found: 0, total: 0 });
   });
 });

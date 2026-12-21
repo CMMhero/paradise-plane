@@ -3,6 +3,7 @@ import type {
   LOBBY_BEARDS,
   LOBBY_BROWS,
   LOBBY_CHEEKS,
+  LOBBY_EARS,
   LOBBY_EXTRAS,
   LOBBY_EYES,
   LOBBY_GLASSES,
@@ -15,6 +16,7 @@ import type {
   LOBBY_PETS,
   LOBBY_SHOES,
   LobbyColor,
+  LobbyEyeColor,
   LobbyHairColor,
   LobbyShape,
   LobbySkin,
@@ -61,6 +63,15 @@ export const SKIN_NAMES: Record<LobbySkin, string> = {
   "#935d38": "Brown",
   "#6b4226": "Deep brown",
   "#4a2c1a": "Espresso",
+  "#fbe4da": "Rosy fair",
+  "#f2c9b1": "Rosy light",
+  "#ecc596": "Golden light",
+  "#cfa57a": "Olive",
+  "#c08460": "Golden tan",
+  "#a3673f": "Bronze",
+  "#7a4a33": "Chestnut",
+  "#5a3424": "Cocoa",
+  "#3a2117": "Ebony",
 };
 
 export const HAIR_COLOR_NAMES: Record<LobbyHairColor, string> = {
@@ -76,6 +87,33 @@ export const HAIR_COLOR_NAMES: Record<LobbyHairColor, string> = {
   "#b2477d": "Pink",
   "#7a4fa3": "Purple",
   "#2f7d5b": "Green",
+  "#4e3121": "Chestnut",
+  "#8a4b2a": "Auburn",
+  "#c05c2f": "Copper",
+  "#c8925a": "Honey",
+  "#ecd9a8": "Platinum",
+  "#5e6369": "Ash",
+  "#7d2335": "Burgundy",
+  "#e07aa5": "Bubblegum",
+  "#38a3d8": "Sky blue",
+  "#6fc9b8": "Mint",
+  "#c9b6f0": "Lavender",
+  "#e9b824": "Sunshine",
+};
+
+export const EYE_COLOR_NAMES: Record<LobbyEyeColor, string> = {
+  "#3a2618": "Dark brown",
+  "#6b4423": "Brown",
+  "#8a6a2f": "Hazel",
+  "#b5832f": "Amber",
+  "#4f7a3a": "Green",
+  "#2f8a7a": "Teal",
+  "#3a78c2": "Blue",
+  "#86b6e0": "Light blue",
+  "#6d7780": "Grey",
+  "#8a4fc8": "Violet",
+  "#c8324a": "Ruby",
+  "#e0a526": "Gold",
 };
 
 /** Every part and the words for its choices. The tabs and the labels read this; keys match the look's fields. */
@@ -87,6 +125,7 @@ export const PARTS = {
     bear: "Bear ears",
     bunny: "Bunny ears",
   },
+  ears: { round: "Round", small: "Small", big: "Big", pointy: "Pointy", none: "Hidden" },
   hair: {
     none: "Bald",
     buzz: "Buzz cut",
@@ -100,6 +139,19 @@ export const PARTS = {
     bun: "Bun",
     afro: "Afro",
     mohawk: "Mohawk",
+    fringe: "Fringe",
+    wavy: "Wavy",
+    pigtails: "Pigtails",
+    braids: "Braids",
+    locs: "Locs",
+    cornrows: "Cornrows",
+    undercut: "Undercut",
+    pixie: "Pixie",
+    curtains: "Curtains",
+    "space-buns": "Space buns",
+    quiff: "Quiff",
+    slick: "Slicked back",
+    topknot: "Top knot",
   },
   eyes: {
     dots: "Dots",
@@ -110,9 +162,36 @@ export const PARTS = {
     lashes: "Lashes",
     wide: "Wide",
     star: "Stars",
+    almond: "Almond",
+    sharp: "Sharp",
+    cat: "Cat",
+    doe: "Doe",
+    hooded: "Hooded",
+    sparkle: "Sparkle",
+    calm: "Calm",
   },
-  brows: { none: "None", soft: "Soft", thick: "Thick", angry: "Angry", raised: "Raised" },
-  nose: { none: "None", dot: "Dot", button: "Button", pointy: "Pointy" },
+  brows: {
+    none: "None",
+    soft: "Soft",
+    thick: "Thick",
+    angry: "Angry",
+    raised: "Raised",
+    thin: "Thin",
+    arched: "Arched",
+    straight: "Straight",
+    bushy: "Bushy",
+    worried: "Worried",
+    dots: "Dots",
+  },
+  nose: {
+    none: "None",
+    dot: "Dot",
+    button: "Button",
+    pointy: "Pointy",
+    line: "Line",
+    wide: "Wide",
+    snub: "Snub",
+  },
   mouth: {
     smile: "Smile",
     grin: "Grin",
@@ -121,9 +200,45 @@ export const PARTS = {
     smirk: "Smirk",
     tongue: "Tongue out",
     oh: "Oh",
+    teeth: "Toothy",
+    cat: "Cat",
+    pout: "Pout",
+    fang: "Fang",
+    lips: "Lips",
+    small: "Small",
   },
-  cheeks: { none: "None", blush: "Blush", freckles: "Freckles" },
-  beard: { none: "None", stubble: "Stubble", moustache: "Moustache", goatee: "Goatee", beard: "Full beard" },
+  cheeks: {
+    none: "None",
+    blush: "Blush",
+    freckles: "Freckles",
+    "blush-freckles": "Blush and freckles",
+    mole: "Mole",
+    "beauty-mark": "Beauty mark",
+    scar: "Scar",
+    eyeshadow: "Eyeshadow",
+    liner: "Eyeliner",
+    facepaint: "Face paint",
+    hearts: "Heart stickers",
+    stars: "Star stickers",
+    bandage: "Bandage",
+    eyepatch: "Eyepatch",
+    whiskers: "Whiskers",
+  },
+  beard: {
+    none: "None",
+    stubble: "Stubble",
+    moustache: "Moustache",
+    goatee: "Goatee",
+    beard: "Full beard",
+    "short-beard": "Short beard",
+    "long-beard": "Long beard",
+    chinstrap: "Chinstrap",
+    handlebar: "Handlebar",
+    pencil: "Pencil moustache",
+    walrus: "Walrus",
+    sideburns: "Sideburns",
+    "soul-patch": "Soul patch",
+  },
   outfit: {
     tee: "T-shirt",
     hoodie: "Hoodie",
@@ -141,6 +256,16 @@ export const PARTS = {
     cheongsam: "Cheongsam",
     koko: "Baju koko",
     kebaya: "Kebaya",
+    turtleneck: "Turtleneck",
+    blouse: "Blouse",
+    cardigan: "Cardigan",
+    flannel: "Flannel",
+    stripes: "Striped tee",
+    jersey: "Jersey",
+    denim: "Denim jacket",
+    puffer: "Puffer",
+    apron: "Apron",
+    raincoat: "Raincoat",
   },
   pants: {
     none: "Original",
@@ -150,6 +275,12 @@ export const PARTS = {
     skirt: "Skirt",
     joggers: "Joggers",
     cargo: "Cargo",
+    wide: "Wide leg",
+    leggings: "Leggings",
+    "long-skirt": "Long skirt",
+    pleated: "Pleated skirt",
+    sarong: "Sarong",
+    culottes: "Culottes",
   },
   shoes: {
     none: "Original",
@@ -158,6 +289,17 @@ export const PARTS = {
     sandals: "Sandals",
     loafers: "Loafers",
     heels: "Heels",
+    hightops: "High-tops",
+    flipflops: "Flip-flops",
+    flats: "Flats",
+    rainboots: "Rain boots",
+    runners: "Runners",
+    platforms: "Platforms",
+    oxfords: "Oxfords",
+    slippers: "Slippers",
+    clogs: "Clogs",
+    safetyboots: "Safety boots",
+    guest: "Guest sandals",
   },
   hat: {
     none: "None",
@@ -184,6 +326,18 @@ export const PARTS = {
     "merdeka-band": "Merah putih band",
     witch: "Witch hat",
     pumpkin: "Pumpkin hat",
+    hijab: "Hijab",
+    turban: "Turban",
+    kopiah: "Kopiah",
+    bandana: "Bandana",
+    snapback: "Snapback",
+    fedora: "Fedora",
+    straw: "Straw hat",
+    chef: "Chef hat",
+    grad: "Graduation cap",
+    "cat-band": "Cat ear band",
+    halo: "Halo",
+    horns: "Horns",
   },
   glasses: {
     none: "None",
@@ -193,6 +347,11 @@ export const PARTS = {
     square: "Square",
     cateye: "Cat-eye",
     monocle: "Monocle",
+    aviator: "Aviators",
+    half: "Half-rim",
+    heart: "Heart shades",
+    star: "Star shades",
+    goggles: "Goggles",
   },
   extra: {
     none: "None",
@@ -204,6 +363,18 @@ export const PARTS = {
     cape: "Cape",
     earrings: "Earrings",
     mask: "Face mask",
+    tote: "Tote bag",
+    satchel: "Satchel",
+    necklace: "Necklace",
+    pearls: "Pearls",
+    pin: "Pin",
+    tie: "Tie",
+    medal: "Medal",
+    camera: "Camera",
+    guitar: "Guitar",
+    wings: "Wings",
+    tail: "Tail",
+    lei: "Flower lei",
   },
   pet: {
     none: "None",
@@ -228,6 +399,7 @@ export const PARTS = {
   },
 } as const satisfies {
   shape: Record<LobbyShape, string>;
+  ears: Record<(typeof LOBBY_EARS)[number], string>;
   hair: Record<(typeof LOBBY_HAIR_STYLES)[number], string>;
   eyes: Record<(typeof LOBBY_EYES)[number], string>;
   brows: Record<(typeof LOBBY_BROWS)[number], string>;
@@ -260,11 +432,13 @@ export const FIELD_NOUN: Record<UnlockField, string> = {
   skin: "skin tone",
   hair: "hair",
   hair_color: "hair colour",
+  eye_color: "eye colour",
+  ears: "ears",
   eyes: "eyes",
   brows: "eyebrows",
   nose: "nose",
   mouth: "mouth",
-  cheeks: "cheeks",
+  cheeks: "face extra",
   beard: "facial hair",
   pants: "pants",
   pants_color: "pants colour",
@@ -272,21 +446,30 @@ export const FIELD_NOUN: Record<UnlockField, string> = {
   shoes_color: "shoe colour",
 };
 
-const COLOR_FIELDS: Partial<Record<UnlockField, Record<string, string>>> = {
+/** The palette names for each colour field. */
+export const COLOR_FIELDS: Partial<Record<UnlockField, Record<string, string>>> = {
   color: COLOR_NAMES,
   outfit_color: COLOR_NAMES,
   pants_color: COLOR_NAMES,
   shoes_color: COLOR_NAMES,
   skin: SKIN_NAMES,
   hair_color: HAIR_COLOR_NAMES,
+  eye_color: EYE_COLOR_NAMES,
 };
 
-/** A value's words with its part: "Crown hat", "Wizard hat" (not "Wizard hat hat"), "Blue hair colour". */
-export function partLabel(field: UnlockField, value: string): string {
+const HEX = /^#[0-9a-f]{6}$/;
+
+/** The words for one value alone: "Crown", "Blue", "Custom" for an off-palette hue. */
+export function valueLabel(field: UnlockField, value: string): string {
   const names = (field in PARTS ? PARTS[field as keyof typeof PARTS] : COLOR_FIELDS[field]) as
     | Record<string, string>
     | undefined;
-  const label = names?.[value] ?? value;
+  return names?.[value] ?? (HEX.test(value) && COLOR_FIELDS[field] ? "Custom" : value);
+}
+
+/** A value's words with its part: "Crown hat", "Wizard hat" (not "Wizard hat hat"), "Blue hair colour". */
+export function partLabel(field: UnlockField, value: string): string {
+  const label = valueLabel(field, value);
   const noun = FIELD_NOUN[field];
   return label.toLowerCase().includes(noun) ? label : `${label} ${noun}`;
 }

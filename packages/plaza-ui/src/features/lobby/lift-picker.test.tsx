@@ -67,7 +67,7 @@ test("the lift panel lists all four floors top first, your own floor lit and dis
   const here = buttons[1]!;
   expect(here.disabled).toBe(true);
   expect(here.getAttribute("aria-current")).toBe("location");
-  expect(here.textContent).toContain("Warehouse");
+  expect(here.textContent).toContain("Cafe");
   expect(here.textContent).toContain("Pantry");
   expect(buttons[0]!.textContent).toContain("3 up there");
   await view.click(buttons[0]!);
@@ -76,13 +76,13 @@ test("the lift panel lists all four floors top first, your own floor lit and dis
   await view.unmount();
 });
 
-test("the room picker groups the ten rooms by floor, your floor first, then bottom up", async () => {
+test("the room picker groups the fifteen rooms by floor, your floor first, then bottom up", async () => {
   const { RoomPicker } = await import("./room-picker");
   const picked: LobbyRoomId[] = [];
   const view = await mount(() => <RoomPicker current="library" counts={{}} onPick={(room) => picked.push(room)} />);
   const headings = [...view.host.querySelectorAll("h2")].map((h) => h.textContent);
   expect(headings).toEqual(["Level 1 · this floor", "Ground floor", "Level 2", "Level 3"]);
   const groups = [...view.host.querySelectorAll("ul")].map((list) => list.querySelectorAll("li").length);
-  expect(groups).toEqual([3, 3, 2, 2]);
+  expect(groups).toEqual([5, 4, 3, 3]);
   await view.unmount();
 });

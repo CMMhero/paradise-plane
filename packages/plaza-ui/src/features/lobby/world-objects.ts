@@ -11,10 +11,15 @@ import {
 } from "@plaza/contracts";
 import type { ComponentType } from "react";
 import type { ToolSection } from "./boards/lobby-tools-panel";
+import { registerAquariumHandlers } from "./aquarium";
+import { registerAnnexHandlers } from "./world-handlers-annex";
+import { registerGymHandlers } from "./gym-props";
 import { registerBoardHandlers } from "./world-handlers-boards";
 import { registerPanelHandlers } from "./world-handlers-panels";
+import { registerRoomHandlers } from "./world-handlers-rooms";
 import { registerWarehouseHandlers } from "./world-handlers-warehouse";
 import { registerPropHandlers } from "./world-props";
+import { registerOfficeKitHandlers } from "./world-office-kit";
 
 /**
  * What using a room object does in the browser, and the registry later features plug into.
@@ -32,7 +37,13 @@ import { registerPropHandlers } from "./world-props";
  * Unregistered local objects open a small placeholder panel saying nothing is set up there yet.
  */
 
-export type ObjectPanelProps = { object: RoomObject; room: LobbyRoomDef; onClose: () => void };
+export type ObjectPanelProps = {
+  object: RoomObject;
+  room: LobbyRoomDef;
+  onClose: () => void;
+  /** Switches room like the room picker (the reception's Go there). Missing where there is no session. */
+  goToRoom?: (room: LobbyRoomDef["id"]) => void;
+};
 
 export type ObjectRunContext = {
   object: RoomObject;
@@ -151,4 +162,10 @@ export function nearestRestSeat(
 registerBoardHandlers(registerObjectHandler);
 registerWarehouseHandlers();
 registerPropHandlers();
+registerAquariumHandlers(registerObjectHandler);
 registerPanelHandlers(registerObjectHandler);
+registerRoomHandlers(registerObjectHandler);
+registerGymHandlers(registerObjectHandler);
+// The server room and the archive (world-handlers-annex.tsx).
+registerAnnexHandlers(registerObjectHandler);
+registerOfficeKitHandlers(registerObjectHandler);

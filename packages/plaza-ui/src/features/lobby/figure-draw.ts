@@ -2,24 +2,29 @@ import {
   AVATAR_RADIUS,
   type LobbyAura,
   type LobbyAvatar,
-  type LobbyBeard,
-  type LobbyBrows,
-  type LobbyCheeks,
   type LobbyEmote,
   type LobbyExtra,
-  type LobbyEyes,
   type LobbyFacing,
   type LobbyGlasses,
-  type LobbyHair,
   type LobbyHat,
-  type LobbyMouth,
-  type LobbyNose,
   type LobbyOutfit,
   type LobbyPants,
   type LobbyPet,
   type LobbyShoes,
   WALK_SPEED,
 } from "@plaza/contracts";
+import {
+  drawDrawnFace,
+  faceOf,
+  HAIR,
+  hairBack,
+  hairFront,
+  hairOf,
+  humanEars,
+  profileEar,
+  type Face,
+} from "./figure-head";
+import { HIDES_EARS, HIDES_HAIR, NEW_EXTRAS, NEW_GLASSES, NEW_HATS } from "./figure-wear";
 import { damp } from "./interp";
 import { canvasFont } from "./lobby-font";
 import type { PhotoCache } from "./photo-cache";
@@ -40,6 +45,7 @@ import {
   type Box,
   type Look,
 } from "./figure-kit";
+import { onCanvasReset } from "./canvas-reset";
 
 export { shade } from "./figure-kit";
 
@@ -93,6 +99,13 @@ export type Figure = {
   lean?: number;
   /** An expression on a drawn face while an emote plays (`emoteMood`); none when omitted. */
   mood?: FigureMood | null;
+  /** Both hands on a putter's grip at this point (feet at the origin), standing only (mini golf). */
+  grip?: { x: number; y: number } | null;
+  /**
+   * Which sprite pool to use: the room's (default) or the customiser thumbnails' own, so a grid of
+   * thirty hat previews never pushes the people in the room out of their cache.
+   */
+  pool?: "room" | "thumb";
 };
 
 type Ctx = CanvasRenderingContext2D;
@@ -149,7 +162,7 @@ function ears(ctx: Ctx, shape: LobbyAvatar["shape"], r: number, fill: string) {
 // Outfits
 
 /** The torso box every outfit draws into. `skin` is set only when the look has a skin tone. */
-type Torso = {
+export type Torso = {
   x: number;
   y: number;
   w: number;
@@ -228,6 +241,16 @@ const SLEEVES: Record<LobbyOutfit, Sleeve> = {
   cheongsam: { cover: SHORT, fill: "cloth", cuff: GOLD },
   koko: { cover: LONG, fill: "cloth", cuff: "dark" },
   kebaya: { cover: LONG, fill: "cloth", cuff: "lace" },
+  turtleneck: { cover: LONG, fill: "cloth", cuff: "dark" },
+  blouse: { cover: 0.62, fill: "cloth", cuff: "lace" },
+  cardigan: { cover: LONG, fill: "cloth", cuff: "dark" },
+  flannel: { cover: LONG, fill: "cloth", cuff: "dark" },
+  stripes: { cover: SHORT, fill: "cloth", cuff: CREAM },
+  jersey: { cover: SHORT, fill: "cloth", cuff: CREAM },
+  denim: { cover: LONG, fill: "#4a6fa5", cuff: "#3a5784" },
+  puffer: { cover: LONG, fill: "cloth", cuff: "dark" },
+  apron: { cover: SHORT, fill: CREAM, cuff: null },
+  raincoat: { cover: LONG, fill: "cloth", cuff: "dark" },
 };
 
 const OUTFITS: Record<LobbyOutfit, (ctx: Ctx, t: Torso) => void> = {
@@ -237,9 +260,28 @@ const OUTFITS: Record<LobbyOutfit, (ctx: Ctx, t: Torso) => void> = {
   },
   hoodie(ctx, t) {
     torso(ctx, t, t.colour);
-    rect(ctx, t.x + t.w * 0.25, t.y + t.h * 0.55, t.w * 0.5, t.h * 0.3, t.dark);
-    rect(ctx, t.x + t.w * 0.38, t.y + 1, 1.5, t.h * 0.35, CREAM);
-    rect(ctx, t.x + t.w * 0.6, t.y + 1, 1.5, t.h * 0.35, CREAM);
+    fold(ctx, t);
+    // The kangaroo pocket: a soft pouch a shade deeper, with a seam and open sides.
+    const px = t.x + t.w * 0.22;
+    const py = t.y + t.h * 0.56;
+    const pw = t.w * 0.56;
+    const ph = t.h * 0.3;
+    ctx.fillStyle = shade(t.colour, -0.07);
+    ctx.beginPath();
+    ctx.moveTo(px + 2, py);
+    ctx.lineTo(px + pw - 2, py);
+    ctx.quadraticCurveTo(px + pw + 0.5, py + ph * 0.5, px + pw, py + ph);
+    ctx.lineTo(px, py + ph);
+    ctx.quadraticCurveTo(px - 0.5, py + ph * 0.5, px + 2, py);
+    ctx.fill();
+    ctx.strokeStyle = alpha(t.dark, 0.55);
+    ctx.lineWidth = 0.6;
+    ctx.stroke();
+    // Drawstrings with aglets.
+    for (const dx of [-2.2, 2.2]) {
+      rect(ctx, t.x + t.w / 2 + dx - 0.45, t.y + 0.5, 0.9, t.h * 0.34, CREAM);
+      rect(ctx, t.x + t.w / 2 + dx - 0.6, t.y + t.h * 0.34, 1.2, 1.2, "#c9c4b8");
+    }
   },
   shirt(ctx, t) {
     torso(ctx, t, t.colour);
@@ -492,6 +534,234 @@ const OUTFITS: Record<LobbyOutfit, (ctx: Ctx, t: Torso) => void> = {
     // A lace trim along the hem.
     for (let i = 0; i < 6; i++) dot(ctx, t.x + 2 + i * ((t.w - 4) / 5), t.y + t.h - 0.6, 0.8, lace);
   },
+  // Phase 3.
+  turtleneck(ctx, t) {
+    const cx = t.x + t.w / 2;
+    torso(ctx, t, t.colour);
+    fold(ctx, t);
+    // The rolled neck, and ribbing at the hem.
+    ctx.fillStyle = clothFill(ctx, t, t.colour, t.y - 2.5, t.y + 1.5);
+    ctx.beginPath();
+    ctx.roundRect(cx - t.w * 0.24, t.y - 2.5, t.w * 0.48, 3.6, 1.6);
+    ctx.fill();
+    ctx.strokeStyle = alpha(t.dark, 0.5);
+    ctx.lineWidth = 0.5;
+    ctx.beginPath();
+    for (let i = 1; i < 6; i++) {
+      const x = cx - t.w * 0.24 + (t.w * 0.48 * i) / 6;
+      ctx.moveTo(x, t.y - 2);
+      ctx.lineTo(x, t.y + 0.8);
+    }
+    for (let i = 1; i < 10; i++) {
+      const x = t.x + (t.w * i) / 10;
+      ctx.moveTo(x, t.y + t.h - 2.2);
+      ctx.lineTo(x, t.y + t.h - 0.6);
+    }
+    ctx.stroke();
+  },
+  blouse(ctx, t) {
+    const cx = t.x + t.w / 2;
+    torso(ctx, t, t.colour);
+    fold(ctx, t);
+    // A round Peter Pan collar and a row of pearl buttons.
+    ctx.fillStyle = CREAM;
+    ctx.strokeStyle = alpha(t.dark, 0.4);
+    ctx.lineWidth = 0.5;
+    for (const side of SIDES) {
+      ctx.beginPath();
+      ctx.ellipse(cx + side * 2.6, t.y + 1.2, 3, 2, side * 0.35, 0, TAU);
+      ctx.fill();
+      ctx.stroke();
+    }
+    for (let i = 0; i < 3; i++) dot(ctx, cx, t.y + t.h * (0.35 + i * 0.2), 0.7, CREAM);
+    // A gathered waist.
+    ctx.strokeStyle = alpha(t.dark, 0.35);
+    ctx.beginPath();
+    for (let i = 1; i < 7; i++) {
+      const x = t.x + (t.w * i) / 7;
+      ctx.moveTo(x, t.y + t.h * 0.72);
+      ctx.lineTo(x + 0.4, t.y + t.h - 0.8);
+    }
+    ctx.stroke();
+  },
+  cardigan(ctx, t) {
+    const cx = t.x + t.w / 2;
+    torso(ctx, t, CREAM);
+    // Two knitted fronts over a cream tee, open in a V, with buttons and pockets.
+    ctx.fillStyle = clothFill(ctx, t, t.colour);
+    ctx.beginPath();
+    for (const side of SIDES) {
+      const edge = side < 0 ? t.x : t.x + t.w;
+      ctx.moveTo(edge, t.y + 3);
+      ctx.quadraticCurveTo(edge, t.y, cx + side * 4.5, t.y);
+      ctx.lineTo(cx + side * 1.2, t.y + t.h * 0.5);
+      ctx.lineTo(cx + side * 1.2, t.y + t.h);
+      ctx.lineTo(edge + -side * 2, t.y + t.h);
+      ctx.quadraticCurveTo(edge, t.y + t.h, edge, t.y + t.h - 2);
+    }
+    ctx.fill();
+    ctx.strokeStyle = t.line;
+    ctx.lineWidth = 0.6;
+    ctx.stroke();
+    for (let i = 0; i < 3; i++) dot(ctx, cx - 2.4, t.y + t.h * (0.55 + i * 0.15), 0.6, t.light);
+    for (const side of SIDES) {
+      ctx.strokeStyle = alpha(t.dark, 0.6);
+      ctx.strokeRect(cx + side * t.w * 0.3 - 2.2, t.y + t.h * 0.62, 4.4, 3.2);
+    }
+  },
+  flannel(ctx, t) {
+    const cx = t.x + t.w / 2;
+    torso(ctx, t, t.colour);
+    // A tartan check: dark bands both ways and a thin light line.
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(t.x, t.y, t.w, t.h, TORSO_CORNERS);
+    ctx.clip();
+    ctx.fillStyle = alpha(t.dark, 0.45);
+    for (let x = t.x + 1; x < t.x + t.w; x += 5) ctx.fillRect(x, t.y, 2.2, t.h);
+    for (let y = t.y + 1; y < t.y + t.h; y += 5) ctx.fillRect(t.x, y, t.w, 2.2);
+    ctx.fillStyle = alpha(CREAM, 0.35);
+    for (let x = t.x + 3.6; x < t.x + t.w; x += 5) ctx.fillRect(x, t.y, 0.45, t.h);
+    ctx.restore();
+    // Collar, placket and two chest pockets with flaps.
+    ctx.fillStyle = t.dark;
+    ctx.beginPath();
+    ctx.moveTo(cx, t.y + 2.6);
+    ctx.lineTo(cx - 5, t.y - 0.6);
+    ctx.lineTo(cx - 1.6, t.y - 0.6);
+    ctx.closePath();
+    ctx.moveTo(cx, t.y + 2.6);
+    ctx.lineTo(cx + 5, t.y - 0.6);
+    ctx.lineTo(cx + 1.6, t.y - 0.6);
+    ctx.closePath();
+    ctx.fill();
+    rect(ctx, cx - 0.4, t.y + 2, 0.8, t.h - 2.5, alpha(t.dark, 0.8));
+    for (const side of SIDES) rect(ctx, cx + side * 4.5 - 2, t.y + t.h * 0.28, 4, 1.3, t.dark);
+  },
+  stripes(ctx, t) {
+    torso(ctx, t, CREAM);
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(t.x, t.y, t.w, t.h, TORSO_CORNERS);
+    ctx.clip();
+    ctx.fillStyle = t.colour;
+    for (let y = t.y + 1.2; y < t.y + t.h; y += 3.4) ctx.fillRect(t.x, y, t.w, 1.7);
+    ctx.restore();
+    fold(ctx, t);
+    // A crew neck.
+    ctx.strokeStyle = t.dark;
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.arc(t.x + t.w / 2, t.y - 1.5, t.w * 0.2, 0.35, Math.PI - 0.35);
+    ctx.stroke();
+  },
+  jersey(ctx, t) {
+    const cx = t.x + t.w / 2;
+    torso(ctx, t, t.colour);
+    fold(ctx, t);
+    // Side panels, a V neck and a big number.
+    rect(ctx, t.x + 0.6, t.y + 3, 2.2, t.h - 4, CREAM);
+    rect(ctx, t.x + t.w - 2.8, t.y + 3, 2.2, t.h - 4, CREAM);
+    ctx.strokeStyle = CREAM;
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(cx - 3.5, t.y);
+    ctx.lineTo(cx, t.y + 3);
+    ctx.lineTo(cx + 3.5, t.y);
+    ctx.stroke();
+    ctx.fillStyle = CREAM;
+    ctx.font = "700 6px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("10", cx, t.y + t.h * 0.6);
+  },
+  denim(ctx, t) {
+    const cx = t.x + t.w / 2;
+    const blue = "#4a6fa5";
+    torso(ctx, t, CREAM);
+    // A jean jacket open over the outfit colour, with copper stitching and chest pockets.
+    rect(ctx, cx - t.w * 0.14, t.y + 0.5, t.w * 0.28, t.h - 1, t.colour);
+    ctx.fillStyle = clothFill(ctx, t, blue);
+    ctx.beginPath();
+    for (const side of SIDES) {
+      const edge = side < 0 ? t.x : t.x + t.w;
+      ctx.moveTo(edge, t.y + 3);
+      ctx.quadraticCurveTo(edge, t.y, cx + side * 4, t.y);
+      ctx.lineTo(cx + side * t.w * 0.14, t.y + t.h);
+      ctx.lineTo(edge - side * 2, t.y + t.h);
+      ctx.quadraticCurveTo(edge, t.y + t.h, edge, t.y + t.h - 2);
+    }
+    ctx.fill();
+    ctx.strokeStyle = "#c8873a";
+    ctx.lineWidth = 0.45;
+    ctx.stroke();
+    for (const side of SIDES) {
+      ctx.strokeRect(cx + side * t.w * 0.3 - 2.3, t.y + t.h * 0.25, 4.6, 3.4);
+      dot(ctx, cx + side * t.w * 0.3, t.y + t.h * 0.25 + 1, 0.5, "#c8873a");
+    }
+    rect(ctx, t.x + 1, t.y + t.h - 2.4, t.w - 2, 0.45, "#c8873a");
+  },
+  puffer(ctx, t) {
+    // Quilted baffles: each a soft roll with a highlight on top.
+    const rows = 4;
+    const h = (t.h + 2) / rows;
+    for (let i = rows - 1; i >= 0; i--) {
+      const y = t.y - 1 + i * h;
+      ctx.fillStyle = clothFill(ctx, t, t.colour, y, y + h);
+      ctx.beginPath();
+      ctx.roundRect(t.x - 1, y, t.w + 2, h + 0.8, h * 0.5);
+      ctx.fill();
+      ctx.strokeStyle = t.line;
+      ctx.lineWidth = 0.6;
+      ctx.stroke();
+      ctx.fillStyle = alpha(t.light, 0.6);
+      ctx.fillRect(t.x + 2, y + 0.9, t.w - 4, 0.8);
+    }
+    rect(ctx, t.x + t.w / 2 - 0.5, t.y - 1, 1, t.h + 2, t.dark);
+    rect(ctx, t.x + t.w / 2 - 1, t.y + 1, 2, 1.6, "#c9c4b8");
+  },
+  apron(ctx, t) {
+    const cx = t.x + t.w / 2;
+    torso(ctx, t, CREAM);
+    fold(ctx, t, "#c9c4b8");
+    // A bib apron with a neck strap, ties and a front pocket.
+    ctx.fillStyle = clothFill(ctx, t, t.colour, t.y, t.y + t.h + 2);
+    ctx.beginPath();
+    ctx.moveTo(cx - t.w * 0.26, t.y + 1.5);
+    ctx.lineTo(cx + t.w * 0.26, t.y + 1.5);
+    ctx.lineTo(cx + t.w * 0.26, t.y + t.h * 0.42);
+    ctx.lineTo(t.x + t.w - 1.5, t.y + t.h * 0.48);
+    ctx.lineTo(t.x + t.w - 2, t.y + t.h + 2);
+    ctx.lineTo(t.x + 2, t.y + t.h + 2);
+    ctx.lineTo(t.x + 1.5, t.y + t.h * 0.48);
+    ctx.lineTo(cx - t.w * 0.26, t.y + t.h * 0.42);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = t.line;
+    ctx.lineWidth = 0.6;
+    ctx.stroke();
+    rect(ctx, cx - t.w * 0.26, t.y - 1, 1, 3, t.colour);
+    rect(ctx, cx + t.w * 0.26 - 1, t.y - 1, 1, 3, t.colour);
+    ctx.strokeStyle = alpha(t.dark, 0.7);
+    ctx.strokeRect(cx - 3, t.y + t.h * 0.62, 6, 3.4);
+  },
+  raincoat(ctx, t) {
+    const cx = t.x + t.w / 2;
+    // A glossy slicker, longer than the torso, with toggles and a big shine.
+    ctx.fillStyle = clothFill(ctx, t, t.colour, t.y, t.y + t.h + 3);
+    ctx.strokeStyle = t.line;
+    ctx.lineWidth = OUTLINE;
+    ctx.beginPath();
+    ctx.roundRect(t.x - 0.8, t.y, t.w + 1.6, t.h + 3, TORSO_CORNERS);
+    ctx.fill();
+    ctx.stroke();
+    rect(ctx, cx - 0.4, t.y + 1, 0.8, t.h + 1.5, t.dark);
+    for (let i = 0; i < 3; i++) rect(ctx, cx - 1.6, t.y + t.h * (0.3 + i * 0.25), 3.2, 1, "#f4f1ea");
+    ctx.fillStyle = "rgba(255,255,255,0.35)";
+    ctx.beginPath();
+    ctx.ellipse(t.x + t.w * 0.25, t.y + t.h * 0.4, 1.2, t.h * 0.3, 0.1, 0, TAU);
+    ctx.fill();
+  },
 };
 
 // ---------------------------------------------------------------------------------------------
@@ -534,13 +804,33 @@ const PANTS_COLOURS: Record<Exclude<LobbyPants, "none">, string> = {
   skirt: "#2a3550",
   joggers: "#6b7280",
   cargo: "#5f6b3a",
+  wide: "#d9c3a0",
+  leggings: "#1f2937",
+  "long-skirt": "#7c2d12",
+  pleated: "#1e3a8a",
+  sarong: "#8a5a2b",
+  culottes: "#4b5563",
 };
+/** Pants that are really a skirt over the hips (drawn with the torso), and how far down it falls. */
+const SKIRT_DROP: Partial<Record<LobbyPants, number>> = { skirt: 4.8, pleated: 5.4, "long-skirt": 13, sarong: 12.5 };
 const SHOE_COLOURS: Record<Exclude<LobbyShoes, "none">, string> = {
   sneakers: "#e5533d",
   boots: "#5b3a24",
   sandals: "#8a5a2b",
   loafers: "#3b2416",
   heels: "#b3202d",
+  hightops: "#1f2937",
+  flipflops: "#38a3d8",
+  flats: "#e879a8",
+  rainboots: "#e9b824",
+  runners: "#3fb68b",
+  platforms: "#f4f1ea",
+  oxfords: "#5b3a24",
+  // The shoe racks (world-wardrobe.tsx).
+  slippers: "#e3d3b5",
+  clogs: "#3fa7a0",
+  safetyboots: "#2b2b33",
+  guest: "#e3d3b5",
 };
 
 /** Everything the live limbs need, worked out once per look (kept on its cache entry). */
@@ -610,20 +900,46 @@ function drawLeg(
   const k = far ? 1 : 0;
   const bare = m.bare[k]!;
   const leg = m.leg[k]!;
-  if (bareShin || m.pants === "skirt") {
+  if (bareShin || m.pants === "skirt" || m.pants === "pleated") {
     capsule(ctx, hx, hy, fx, fy, LEG_W * 0.9, bare.base, bare.light);
     return;
   }
-  if (m.pants === "shorts") {
+  if (m.pants === "shorts" || m.pants === "culottes") {
     capsule(ctx, hx, hy, fx, fy, LEG_W * 0.9, bare.base, bare.light);
-    const ex = lerp(hx, fx, 0.42);
-    const ey = lerp(hy, fy, 0.42);
+    const knee = m.pants === "culottes" ? 0.72 : 0.42;
+    const ex = lerp(hx, fx, knee);
+    const ey = lerp(hy, fy, knee);
     capsule(ctx, hx, hy, ex, ey, LEG_W + 1, leg.base, leg.light);
-    capsule(ctx, lerp(hx, fx, 0.36), lerp(hy, fy, 0.36), ex, ey, LEG_W + 1, leg.dark);
+    capsule(
+      ctx,
+      lerp(hx, fx, knee - 0.06),
+      lerp(hy, fy, knee - 0.06),
+      ex,
+      ey,
+      LEG_W + (knee > 0.5 ? 1.8 : 1),
+      leg.dark,
+    );
     return;
   }
-  capsule(ctx, hx, hy, fx, fy, LEG_W, leg.base, leg.light);
+  const w = m.pants === "leggings" ? LEG_W * 0.86 : m.pants === "wide" ? LEG_W + 1 : LEG_W;
+  capsule(ctx, hx, hy, fx, fy, w, leg.base, leg.light);
   switch (m.pants) {
+    case "wide":
+      // The leg flares toward the hem.
+      capsule(ctx, lerp(hx, fx, 0.6), lerp(hy, fy, 0.6), fx, fy, LEG_W + 2.4, leg.base);
+      capsule(ctx, lerp(hx, fx, 0.92), lerp(hy, fy, 0.92), fx, fy, LEG_W + 2.6, leg.dark);
+      break;
+    case "leggings":
+      capsule(
+        ctx,
+        lerp(hx, fx, 0.15),
+        lerp(hy, fy, 0.15),
+        lerp(hx, fx, 0.8),
+        lerp(hy, fy, 0.8),
+        0.5,
+        alpha(CREAM, 0.35),
+      );
+      break;
     case "jeans":
       // A rolled cuff and a seam down the outside.
       capsule(ctx, lerp(hx, fx, 0.84), lerp(hy, fy, 0.84), fx, fy, LEG_W + 0.7, shade(leg.base, 0.12));
@@ -696,6 +1012,89 @@ function drawShoe(ctx: Ctx, m: FigureModel, far: boolean, x: number, ground: num
       capsule(ctx, sx - toe * 2.4, cy - 1.3, sx + toe * 1.8, cy + 0.6, 2.4, s.base);
       ball(ctx, sx + toe * 1.9, cy + 0.5, 2.3, 1.6, s.base, glint);
       return;
+    case "hightops":
+      ball(ctx, sx, cy + 0.7, rx + 0.4, 1.2, CREAM, null);
+      capsule(ctx, x, cy - 3, x, cy - 0.5, LEG_W + 1, s.base, s.light);
+      ball(ctx, sx, cy - 0.3, rx + 0.1, SHOE_RY * 0.95, s.base, glint);
+      if (!back) capsule(ctx, x - 1, cy - 2.6, x + 1, cy - 2.6, 0.7, CREAM);
+      if (!back && toe !== 0) ball(ctx, sx + toe * (rx - 1.2), cy + 0.1, 1.3, 1.1, CREAM, null);
+      return;
+    case "runners":
+      ball(ctx, sx, cy + 0.7, rx + 0.5, 1.1, "#f4f1ea", null);
+      ball(ctx, sx, cy - 0.35, rx, SHOE_RY * 0.88, s.base, glint);
+      if (!back) capsule(ctx, sx - rx * 0.6, cy - 0.2, sx + rx * 0.5, cy - 1.2, 0.7, "#f4f1ea");
+      return;
+    case "flipflops":
+      ball(ctx, sx, cy + 1.3, rx + 0.2, 0.9, s.base, null);
+      ball(ctx, sx, cy - 0.1, rx - 0.6, SHOE_RY * 0.75, m.bare[far ? 1 : 0]!.base, null);
+      if (!back) {
+        capsule(ctx, sx + toe * 1.2, cy - 0.2, sx - 1.4, cy + 0.6, 0.6, s.dark);
+        capsule(ctx, sx + toe * 1.2, cy - 0.2, sx + 1.4, cy + 0.6, 0.6, s.dark);
+      }
+      return;
+    case "flats":
+      ball(ctx, sx, cy + 0.9, rx, 0.9, s.dark, null);
+      ball(ctx, sx, cy + 0.1, rx - 0.2, SHOE_RY * 0.72, s.base, glint);
+      if (!back) ball(ctx, sx + toe * 1.6, cy - 0.6, 0.9, 0.55, lighten(s.base, 0.4), null);
+      return;
+    case "rainboots":
+      ball(ctx, sx, cy + 0.9, rx + 0.4, 1.3, shade(s.base, -0.3), null);
+      capsule(ctx, x, cy - 5, x, cy - 0.6, LEG_W + 1.6, s.base, s.light);
+      ball(ctx, sx, cy, rx + 0.2, SHOE_RY, s.base, glint);
+      capsule(ctx, x - 0.01, cy - 5.3, x + 0.01, cy - 5.3, LEG_W + 1.8, shade(s.base, -0.12));
+      return;
+    case "platforms":
+      ball(ctx, sx, cy + 0.6, rx + 0.4, 2, "#e8dfcf", null);
+      ctx.fillStyle = "#c9b99f";
+      ctx.fillRect(sx - rx, cy + 0.9, rx * 2, 0.45);
+      ball(ctx, sx, cy - 1.3, rx, SHOE_RY * 0.8, s.base === "#f4f1ea" ? "#e879a8" : s.base, glint);
+      return;
+    case "oxfords":
+      ball(ctx, sx, cy + 0.8, rx + 0.2, 1.1, "#24160c", null);
+      ball(ctx, sx, cy - 0.2, rx, SHOE_RY * 0.85, s.base, glint);
+      if (!back) {
+        capsule(ctx, sx - 0.9 + toe * 0.5, cy - 1.1, sx + 0.9 + toe * 0.5, cy - 1.1, 0.5, alpha(CREAM, 0.7));
+        capsule(
+          ctx,
+          sx + toe * (rx - 1.6) - 0.8,
+          cy - 0.3,
+          sx + toe * (rx - 1.6) + 0.8,
+          cy - 0.3,
+          0.4,
+          alpha("#000000", 0.3),
+        );
+      }
+      return;
+    // The shoe racks (world-wardrobe.tsx).
+    case "slippers":
+      // A soft closed slipper on a pale sole, a fluffy band across the top.
+      ball(ctx, sx, cy + 0.9, rx + 0.4, 1.2, "#efe6d6", null);
+      ball(ctx, sx, cy - 0.1, rx + 0.1, SHOE_RY * 0.9, s.base, glint);
+      if (!back) capsule(ctx, sx - rx * 0.6, cy - 1.2, sx + rx * 0.6, cy - 1.2, 1, lighten(s.base, 0.35));
+      return;
+    case "clogs":
+      // A chunky round clog with a thick sole and two vent dots.
+      ball(ctx, sx, cy + 0.9, rx + 0.5, 1.4, shade(s.base, -0.25), null);
+      ball(ctx, sx, cy - 0.4, rx + 0.3, SHOE_RY * 1.05, s.base, glint);
+      if (back) return;
+      ball(ctx, sx - 0.9 + toe, cy - 1, 0.45, 0.45, s.dark, null);
+      ball(ctx, sx + 0.9 + toe, cy - 1, 0.45, 0.45, s.dark, null);
+      return;
+    case "safetyboots":
+      // A work boot: dark leather, a steel toe cap and a bright stitched band.
+      ball(ctx, sx, cy + 0.9, rx + 0.5, 1.4, "#1b1b20", null);
+      capsule(ctx, x, cy - 3.6, x, cy - 0.6, LEG_W + 1.2, s.base, s.light);
+      ball(ctx, sx, cy, rx + 0.3, SHOE_RY, s.base, glint);
+      capsule(ctx, x - 0.01, cy - 2.4, x + 0.01, cy - 2.4, LEG_W + 1.3, "#e9b824");
+      if (!back) ball(ctx, sx + toe * (rx - 1.4), cy - 0.2, 1.6, 1.2, "#9aa3ab", null);
+      return;
+    case "guest": {
+      // The rack's visitor sandals: a beige footbed with a teal strap, bare toes showing.
+      ball(ctx, sx, cy + 1.2, rx + 0.3, 1.1, s.base, null);
+      ball(ctx, sx, cy - 0.1, rx - 0.4, SHOE_RY * 0.8, m.bare[far ? 1 : 0]!.base, null);
+      capsule(ctx, sx - rx * 0.6, cy - 0.4, sx + rx * 0.6, cy - 0.4, 1.3, "#3fa7a0");
+      return;
+    }
   }
 }
 
@@ -718,8 +1117,8 @@ function drawLegs(ctx: Ctx, m: FigureModel, facing: LobbyFacing, step: number) {
 }
 
 /** The skirt over the hips, drawn under the torso so its top hides beneath the hem. */
-function skirt(ctx: Ctx, t: Torso, colour: string) {
-  const bottom = t.y + t.h + 4.8;
+function skirt(ctx: Ctx, t: Torso, colour: string, kind: LobbyPants = "skirt") {
+  const bottom = t.y + t.h + (SKIRT_DROP[kind] ?? 4.8);
   const top = t.y + t.h - 3;
   const g = ctx.createLinearGradient(0, top, 0, bottom);
   g.addColorStop(0, colour);
@@ -748,6 +1147,27 @@ function skirt(ctx: Ctx, t: Torso, colour: string) {
       shade(colour, -0.25),
     );
   ctx.globalAlpha = 1;
+  if (kind === "pleated") {
+    ctx.strokeStyle = alpha(shade(colour, -0.35), 0.7);
+    ctx.lineWidth = 0.5;
+    ctx.beginPath();
+    for (let i = 1; i < 7; i++) {
+      const x = t.x - 1.5 + ((t.w + 3) * i) / 7;
+      ctx.moveTo(lerp(x, 0, 0.12), top + 1);
+      ctx.lineTo(x, bottom);
+    }
+    ctx.stroke();
+  } else if (kind === "sarong") {
+    // The wrap: a diagonal fold and a printed border.
+    ctx.strokeStyle = alpha(shade(colour, -0.4), 0.8);
+    ctx.lineWidth = 0.7;
+    ctx.beginPath();
+    ctx.moveTo(t.x + t.w * 0.7, top);
+    ctx.quadraticCurveTo(t.x + t.w * 0.55, (top + bottom) / 2, t.x + t.w * 0.62, bottom);
+    ctx.stroke();
+    ctx.fillStyle = alpha(lighten(colour, 0.45), 0.8);
+    for (let i = 0; i < 5; i++) ctx.fillRect(t.x - 1 + i * ((t.w + 2) / 5), bottom - 2.2, 1.4, 1.4);
+  }
 }
 
 /**
@@ -790,6 +1210,26 @@ function drawArms(ctx: Ctx, m: FigureModel, facing: LobbyFacing, step: number, d
   drawArm(ctx, m, !near, sx, sy, sx - toe * dir * step * 5, rest - Math.abs(step) * 0.6);
 }
 
+/** Standing arms reaching for one point (a putter's grip): both from the front, far and near side on. */
+function drawGripArms(
+  ctx: Ctx,
+  m: FigureModel,
+  facing: LobbyFacing,
+  grip: { x: number; y: number },
+  dy: number,
+  near: boolean,
+) {
+  const toe = facing === "left" ? -1 : facing === "right" ? 1 : 0;
+  const sy = TORSO_Y + 3.4 + dy;
+  if (toe === 0) {
+    if (!near) return;
+    for (const dir of SIDES) drawArm(ctx, m, false, dir * (TORSO_W / 2 - 1.8), sy, grip.x + dir * 1.2, grip.y + dy);
+    return;
+  }
+  const dir = near ? 1 : -1;
+  drawArm(ctx, m, !near, -toe * 0.5 + dir * 1.5, sy, grip.x, grip.y + dy);
+}
+
 /**
  * Seated legs and the hands resting on the lap, drawn over the outfit. From the front the thighs
  * come toward us as knees over the hem and the shins hang below; side on the thigh points forward
@@ -800,7 +1240,7 @@ function drawSeatedLegs(ctx: Ctx, m: FigureModel, t: Torso, facing: LobbyFacing)
   const hem = t.y + t.h;
   const toe = facing === "left" ? -1 : facing === "right" ? 1 : 0;
   // Shorts and skirts cover the thighs but leave the shins bare; a dress drapes over the lap.
-  const bareShin = m.pants === "shorts" || m.pants === "skirt";
+  const bareShin = m.pants === "shorts" || m.pants === "skirt" || m.pants === "pleated" || m.pants === "culottes";
   const shinEnd = SEATED_GROUND - SHOE_RY * 2 + 0.7;
   for (const leg of SIDES) {
     const far = toe !== 0 && leg < 0;
@@ -863,6 +1303,7 @@ function sparkle(ctx: Ctx, x: number, y: number, s: number) {
  * `facing` lets a hat with a front (a tiara's jewels, a carved pumpkin) hide it from behind.
  */
 const HATS: Record<Exclude<LobbyHat, "none">, (ctx: Ctx, r: number, side: number, facing: LobbyFacing) => void> = {
+  ...NEW_HATS,
   cap(ctx, r, side) {
     ctx.fillStyle = "#c81e2c";
     ctx.beginPath();
@@ -1295,6 +1736,7 @@ const HATS: Record<Exclude<LobbyHat, "none">, (ctx: Ctx, r: number, side: number
 // Glasses
 
 const GLASSES: Record<Exclude<LobbyGlasses, "none">, (ctx: Ctx, r: number, dx: number) => void> = {
+  ...NEW_GLASSES,
   round(ctx, r, dx) {
     ctx.strokeStyle = "#1f2937";
     ctx.lineWidth = 1.4;
@@ -1369,7 +1811,7 @@ const GLASSES: Record<Exclude<LobbyGlasses, "none">, (ctx: Ctx, r: number, dx: n
 // ---------------------------------------------------------------------------------------------
 // Extras
 
-type ExtraLayer = {
+export type ExtraLayer = {
   /** Behind the torso. */
   back?: (ctx: Ctx, t: Torso, hy: number) => void;
   /** `back` goes under the legs too (a cape hangs behind them). */
@@ -1384,6 +1826,7 @@ type ExtraLayer = {
 };
 
 const EXTRAS: Record<Exclude<LobbyExtra, "none">, ExtraLayer> = {
+  ...NEW_EXTRAS,
   headphones: {
     over(ctx, _t, hy) {
       ctx.strokeStyle = "#1f2937";
@@ -1705,673 +2148,6 @@ const AURAS: Record<Exclude<LobbyAura, "none">, (ctx: Ctx, f: Figure, t: number)
   },
 };
 
-// ---------------------------------------------------------------------------------------------
-// Hair
-
-type Hair = {
-  r: number;
-  /** Radius the hair cap follows: a bit past the head so the outline is covered. */
-  rr: number;
-  /** -1 facing left, 1 otherwise. */
-  side: number;
-  sideways: boolean;
-  /** A hat covers the crown. */
-  capped: boolean;
-  fill: string;
-  dark: string;
-  light: string;
-  /** The fill as drawn: lit from above, deeper toward the ends. */
-  grad: string | CanvasGradient;
-  /** The soft edge. */
-  line: string;
-};
-
-/**
- * The hair over the top of the head, down to `yl`/`yr` (in head radii) at the left and right
- * edges, with the fringe running back from right to left through `fringe` (x, y pairs in head
- * radii). In profile the fringe is pushed toward the face and the back of the head is covered
- * down to `nape`.
- */
-function cap(ctx: Ctx, h: Hair, yl: number, yr: number, nape: number, fringe: readonly number[]) {
-  const { r, rr, side, sideways } = h;
-  const left = (sideways && side > 0 ? nape : yl) * r;
-  const right = (sideways && side < 0 ? nape : yr) * r;
-  const xl = -Math.sqrt(Math.max(0, rr * rr - left * left));
-  const xr = Math.sqrt(Math.max(0, rr * rr - right * right));
-  ctx.beginPath();
-  ctx.moveTo(xl, left);
-  ctx.arc(0, 0, rr, Math.atan2(left, xl), Math.atan2(right, xr));
-  if (sideways && side < 0) ctx.lineTo(r * 0.42, nape * r);
-  for (let i = 0; i + 1 < fringe.length; i += 2) {
-    const fx = fringe[i]!;
-    ctx.lineTo((sideways ? side * 0.3 + fx * 0.62 : fx) * r, fringe[i + 1]! * r);
-  }
-  if (sideways && side > 0) ctx.lineTo(-r * 0.42, nape * r);
-  ctx.closePath();
-  paint(ctx, h);
-}
-
-function paint(ctx: Ctx, h: Hair) {
-  ctx.fillStyle = h.grad;
-  ctx.fill();
-  ctx.strokeStyle = h.line;
-  ctx.lineWidth = 0.8;
-  ctx.stroke();
-}
-
-/** The back of the head, seen from behind: hair down to `nape` with a soft curve at the neck. */
-function backCover(ctx: Ctx, h: Hair, nape: number) {
-  const { r, rr } = h;
-  const y = nape * r;
-  if (y >= rr) {
-    ctx.beginPath();
-    ctx.arc(0, 0, rr, 0, TAU);
-  } else {
-    const x = Math.sqrt(rr * rr - y * y);
-    ctx.beginPath();
-    ctx.moveTo(-x, y);
-    ctx.arc(0, 0, rr, Math.atan2(y, -x), Math.atan2(y, x));
-    ctx.quadraticCurveTo(0, y + r * 0.22, -x, y);
-  }
-  paint(ctx, h);
-}
-
-/** Hair hanging from the crown to `bottom`, `width` head radii either side of `x`. */
-function drape(ctx: Ctx, h: Hair, x: number, bottom: number, width: number) {
-  const { r, rr } = h;
-  const b = bottom * r;
-  const w = width * r;
-  ctx.beginPath();
-  ctx.arc(x, 0, rr, Math.PI * 0.95, Math.PI * 0.05 + TAU);
-  ctx.lineTo(x + w, b - r * 0.35);
-  ctx.quadraticCurveTo(x + w, b, x + w - r * 0.4, b);
-  ctx.lineTo(x - w + r * 0.4, b);
-  ctx.quadraticCurveTo(x - w, b, x - w, b - r * 0.35);
-  ctx.closePath();
-  paint(ctx, h);
-}
-
-type HairStyle = {
-  /** How far down the back of the head the hair reaches, in head radii. */
-  nape: number;
-  /** Behind the head. */
-  back?: (ctx: Ctx, h: Hair, facing: LobbyFacing) => void;
-  /** Seen from behind, `back` hangs over the head and neck instead of behind them. */
-  overFromBehind?: boolean;
-  /** Sticks up above the head (left out under a hat). Drawn before the fringe. */
-  top?: (ctx: Ctx, h: Hair) => void;
-  /** Over the forehead, facing down, left or right. */
-  front?: (ctx: Ctx, h: Hair) => void;
-};
-
-const F_BUZZ = [0.84, -0.22, 0.45, -0.46, 0, -0.56, -0.45, -0.46, -0.84, -0.22] as const;
-const F_SHORT = [
-  0.84, 0.08, 0.8, -0.3, 0.5, -0.42, 0.22, -0.3, -0.08, -0.46, -0.42, -0.36, -0.8, -0.3, -0.84, 0.08,
-] as const;
-const F_SIDE = [0.86, -0.1, 0.72, -0.5, 0.3, -0.6, -0.1, -0.42, -0.5, -0.18, -0.8, 0.18] as const;
-const F_SPIKY = [0.86, -0.05, 0.62, -0.42, 0.35, -0.24, 0.08, -0.48, -0.2, -0.28, -0.5, -0.45, -0.86, -0.05] as const;
-const F_CURLY = [
-  0.86, 0.15, 0.78, -0.28, 0.52, -0.4, 0.3, -0.3, 0.08, -0.42, -0.16, -0.32, -0.4, -0.44, -0.66, -0.32, -0.86, 0.15,
-] as const;
-const F_LONG = [
-  0.74, 0.55, 0.72, -0.05, 0.5, -0.42, 0.06, -0.6, 0, -0.5, -0.06, -0.6, -0.5, -0.42, -0.72, -0.05, -0.74, 0.55,
-] as const;
-const F_BOB = [0.78, 0.6, 0.76, -0.28, 0.4, -0.32, 0, -0.27, -0.4, -0.32, -0.76, -0.28, -0.78, 0.6] as const;
-const F_SLEEK = [0.88, -0.1, 0.55, -0.45, 0, -0.55, -0.55, -0.45, -0.88, -0.1] as const;
-const F_AFRO = [
-  0.84, 0.45, 0.8, -0.3, 0.5, -0.42, 0.2, -0.34, -0.15, -0.45, -0.5, -0.36, -0.8, -0.3, -0.84, 0.45,
-] as const;
-/** Angles round the crown for spikes and curls. */
-const SPIKES = [-2.65, -2.1, -1.57, -1.04, -0.5] as const;
-const AFRO = [-3.0, -2.45, -1.9, -1.35, -0.8, -0.25, 0.3, 0.85, 1.3, 1.85, 2.3, 2.75] as const;
-const CURLS = [-2.95, -2.5, -2.05, -1.57, -1.1, -0.65, -0.2] as const;
-const MOHAWK_FRONT = [-0.24, -0.5, -0.26, -1.15, -0.1, -1.0, 0, -1.48, 0.1, -1.0, 0.26, -1.15, 0.24, -0.5] as const;
-const MOHAWK = [-0.8, -0.5, -0.65, -1.2, -0.35, -1.1, -0.1, -1.5, 0.15, -1.25, 0.35, -1.38, 0.5, -0.55] as const;
-
-const HAIR: Record<Exclude<LobbyHair, "none">, HairStyle> = {
-  buzz: {
-    nape: 0.35,
-    front(ctx, h) {
-      ctx.globalAlpha = 0.8;
-      cap(ctx, h, -0.22, -0.22, 0.25, F_BUZZ);
-      ctx.globalAlpha = 1;
-    },
-  },
-  short: {
-    nape: 0.5,
-    front(ctx, h) {
-      cap(ctx, h, 0.08, 0.08, 0.45, F_SHORT);
-    },
-  },
-  side: {
-    nape: 0.5,
-    front(ctx, h) {
-      cap(ctx, h, 0.18, -0.1, 0.45, F_SIDE);
-    },
-  },
-  spiky: {
-    nape: 0.45,
-    top(ctx, h) {
-      const { r } = h;
-      ctx.beginPath();
-      for (const a of SPIKES) {
-        ctx.moveTo(Math.cos(a - 0.3) * r * 0.75, Math.sin(a - 0.3) * r * 0.75);
-        ctx.lineTo(Math.cos(a) * r * 1.42, Math.sin(a) * r * 1.42);
-        ctx.lineTo(Math.cos(a + 0.3) * r * 0.75, Math.sin(a + 0.3) * r * 0.75);
-      }
-      paint(ctx, h);
-    },
-    front(ctx, h) {
-      cap(ctx, h, -0.05, -0.05, 0.4, F_SPIKY);
-    },
-  },
-  curly: {
-    nape: 0.6,
-    top(ctx, h) {
-      ctx.beginPath();
-      for (const a of CURLS) {
-        const x = Math.cos(a) * h.r * 0.95;
-        const y = Math.sin(a) * h.r * 0.95;
-        ctx.moveTo(x + h.r * 0.3, y);
-        ctx.arc(x, y, h.r * 0.3, 0, TAU);
-      }
-      paint(ctx, h);
-    },
-    front(ctx, h) {
-      cap(ctx, h, 0.15, 0.15, 0.6, F_CURLY);
-      dot(ctx, -h.r * 0.3, -h.r * 0.7, 0.8, alpha(h.light, 0.8));
-      dot(ctx, h.r * 0.25, -h.r * 0.63, 0.8, alpha(h.light, 0.8));
-    },
-  },
-  long: {
-    nape: 1.1,
-    overFromBehind: true,
-    back(ctx, h, facing) {
-      const { r } = h;
-      const x = facing === "left" ? r * 0.2 : facing === "right" ? -r * 0.2 : 0;
-      ctx.beginPath();
-      drape(ctx, h, x, facing === "up" ? 1.45 : 1.15, 1.12);
-      if (facing === "up") {
-        capsule(ctx, -r * 0.35, r * 0.25, -r * 0.38, r * 1.25, 0.8, alpha(h.dark, 0.6));
-        capsule(ctx, r * 0.3, r * 0.35, r * 0.33, r * 1.25, 0.8, alpha(h.dark, 0.6));
-      }
-    },
-    front(ctx, h) {
-      cap(ctx, h, 0.55, 0.55, 0.9, F_LONG);
-    },
-  },
-  bob: {
-    nape: 0.8,
-    overFromBehind: true,
-    back(ctx, h, facing) {
-      const { r } = h;
-      const x = facing === "left" ? r * 0.15 : facing === "right" ? -r * 0.15 : 0;
-      drape(ctx, h, x, 0.8, 1.14);
-    },
-    front(ctx, h) {
-      cap(ctx, h, 0.6, 0.6, 0.75, F_BOB);
-    },
-  },
-  ponytail: {
-    nape: 0.55,
-    overFromBehind: true,
-    back(ctx, h, facing) {
-      const { r } = h;
-      ctx.beginPath();
-      if (facing === "up") ctx.ellipse(0, r * 0.85, r * 0.28, r * 0.62, 0, 0, TAU);
-      else if (facing === "down") ctx.ellipse(r * 0.95, r * 0.35, r * 0.26, r * 0.55, -0.35, 0, TAU);
-      else ctx.ellipse(-h.side * r * 1.08, r * 0.2, r * 0.28, r * 0.6, h.side * 0.6, 0, TAU);
-      paint(ctx, h);
-      if (facing === "up") rect(ctx, -r * 0.2, r * 0.3, r * 0.4, 1.6, "#e5533d");
-    },
-    front(ctx, h) {
-      cap(ctx, h, -0.1, -0.1, 0.45, F_SLEEK);
-    },
-  },
-  bun: {
-    nape: 0.55,
-    back(ctx, h, facing) {
-      if (h.capped) return;
-      const { r } = h;
-      ctx.beginPath();
-      ctx.arc(facing === "left" ? r * 0.25 : facing === "right" ? -r * 0.25 : 0, -r * 1.0, r * 0.42, 0, TAU);
-      paint(ctx, h);
-    },
-    front(ctx, h) {
-      cap(ctx, h, -0.1, -0.1, 0.45, F_SLEEK);
-    },
-  },
-  afro: {
-    nape: 0.85,
-    back(ctx, h) {
-      const { r } = h;
-      ctx.fillStyle = h.dark;
-      ctx.beginPath();
-      for (const a of AFRO) {
-        const x = Math.cos(a) * r * 1.12;
-        const y = -r * 0.2 + Math.sin(a) * r * 1.12;
-        ctx.moveTo(x + r * 0.36, y);
-        ctx.arc(x, y, r * 0.36, 0, TAU);
-      }
-      ctx.fill();
-      ctx.fillStyle = h.grad;
-      ctx.beginPath();
-      for (const a of AFRO) {
-        const x = Math.cos(a) * r * 1.08;
-        const y = -r * 0.2 + Math.sin(a) * r * 1.08;
-        ctx.moveTo(x + r * 0.33, y);
-        ctx.arc(x, y, r * 0.33, 0, TAU);
-      }
-      ctx.moveTo(r * 1.15, -r * 0.2);
-      ctx.arc(0, -r * 0.2, r * 1.15, 0, TAU);
-      ctx.fill();
-      dot(ctx, -h.r * 0.82, -h.r * 0.98, 0.9, alpha(h.light, 0.7));
-      dot(ctx, h.r * 0.82, -h.r * 0.82, 0.9, alpha(h.light, 0.7));
-      dot(ctx, -h.r * 0.12, -h.r * 1.32, 0.9, alpha(h.light, 0.7));
-    },
-    front(ctx, h) {
-      cap(ctx, h, 0.45, 0.45, 0.85, F_AFRO);
-    },
-  },
-  mohawk: {
-    nape: 0.3,
-    top(ctx, h) {
-      const { r } = h;
-      ctx.beginPath();
-      if (h.sideways) {
-        for (let i = 0; i + 1 < MOHAWK.length; i += 2) ctx.lineTo(MOHAWK[i]! * h.side * r, MOHAWK[i + 1]! * r);
-        ctx.closePath();
-      } else {
-        for (let i = 0; i + 1 < MOHAWK_FRONT.length; i += 2) ctx.lineTo(MOHAWK_FRONT[i]! * r, MOHAWK_FRONT[i + 1]! * r);
-        ctx.closePath();
-      }
-      paint(ctx, h);
-    },
-    front(ctx, h) {
-      ctx.globalAlpha = 0.35;
-      cap(ctx, h, -0.3, -0.3, 0.2, F_BUZZ);
-      ctx.globalAlpha = 1;
-    },
-  },
-};
-
-/** Behind the head (or, seen from behind, over it for styles that hang down). */
-function hairBack(ctx: Ctx, style: HairStyle, h: Hair, facing: LobbyFacing) {
-  if (style.back && !(facing === "up" && style.overFromBehind)) style.back(ctx, h, facing);
-}
-
-/** Over the head: the back of the head from behind, or the fringe. */
-function hairFront(ctx: Ctx, style: HairStyle, h: Hair, facing: LobbyFacing) {
-  if (facing === "up") {
-    if (style.top && !h.capped) style.top(ctx, h);
-    if (style === HAIR.mohawk) {
-      ctx.globalAlpha = 0.35;
-      backCover(ctx, h, 0.5);
-      ctx.globalAlpha = 1;
-      ctx.beginPath();
-      ctx.roundRect(-h.r * 0.2, -h.r * (h.capped ? 0.9 : 1.25), h.r * 0.4, h.r * (h.capped ? 1.5 : 1.85), h.r * 0.2);
-      paint(ctx, h);
-      return;
-    }
-    backCover(ctx, h, style.nape);
-    if (style.overFromBehind) style.back?.(ctx, h, facing);
-    return;
-  }
-  if (style.top && !h.capped) style.top(ctx, h);
-  style.front?.(ctx, h);
-}
-
-// ---------------------------------------------------------------------------------------------
-// The drawn face
-
-/** Colours for one drawn face. */
-type Face = {
-  r: number;
-  dx: number;
-  /** Lines and pupils: dark on a light head, light on a deep skin tone. */
-  ink: string;
-  /** Deep skin: pupils get a catch-light so they still read. */
-  deep: boolean;
-  head: string;
-  brow: string;
-  hair: string;
-  /** Mouth lines: the ink, or light over a dark beard. */
-  lips: string;
-  /** How shut the eyes are mid-blink, 0 (open) to 1 (`blinkOf`). */
-  blink: number;
-};
-
-/** Eyes drawn already shut or as lines: a blink would change nothing. */
-const NO_BLINK: ReadonlySet<LobbyEyes> = new Set(["happy", "sleepy"]);
-
-/** One eye mid-blink: squeezed shut around its centre, then a soft closed lid. */
-function blinkingEye(ctx: Ctx, fc: Face, eyes: LobbyEyes, x: number, y: number, s: number, side: number) {
-  if (fc.blink > 0.6) {
-    lidArc(ctx, fc, x, y - s * 0.3, s, true);
-    return;
-  }
-  ctx.save();
-  ctx.translate(0, y);
-  ctx.scale(1, 1 - fc.blink);
-  ctx.translate(0, -y);
-  EYES[eyes](ctx, fc, x, y, s, side);
-  ctx.restore();
-}
-
-const PUPIL = "#1a0f0a";
-const MOUTH = "#6b1d2a";
-const TONGUE = "#f2788f";
-
-function eyeX(fc: Face, side: number) {
-  return fc.dx * 1.15 + side * fc.r * (fc.dx === 0 ? 0.36 : 0.3);
-}
-const EYE_Y = 0.04;
-
-/** A glossy eye: a tall dark oval with a catch-light, which also keeps it readable on deep skin. */
-function pupil(ctx: Ctx, fc: Face, x: number, y: number, s: number) {
-  const k = fc.deep ? 1.12 : 1;
-  ctx.fillStyle = PUPIL;
-  ctx.beginPath();
-  ctx.ellipse(x, y, s * 0.92 * k, s * 1.3 * k, 0, 0, TAU);
-  ctx.fill();
-  dot(ctx, x + s * 0.34, y - s * 0.48, s * 0.4, "#ffffff");
-}
-
-function lidArc(ctx: Ctx, fc: Face, x: number, y: number, s: number, down: boolean) {
-  ctx.strokeStyle = fc.ink;
-  ctx.lineWidth = 1.3;
-  ctx.lineCap = "round";
-  ctx.beginPath();
-  if (down) ctx.arc(x, y - s * 0.6, s * 1.1, Math.PI * 0.15, Math.PI * 0.85);
-  else ctx.arc(x, y + s * 0.6, s * 1.1, Math.PI * 1.15, Math.PI * 1.85);
-  ctx.stroke();
-  ctx.lineCap = "butt";
-}
-
-/** One eye at (x, y); `side` is -1 for the left eye. `s` is the eye's radius. */
-const EYES: Record<LobbyEyes, (ctx: Ctx, fc: Face, x: number, y: number, s: number, side: number) => void> = {
-  dots(ctx, fc, x, y, s) {
-    pupil(ctx, fc, x, y, s);
-  },
-  round(ctx, fc, x, y, s) {
-    dot(ctx, x, y, s * 1.45, "#ffffff");
-    ctx.strokeStyle = fc.deep ? "#fbf5ee" : fc.ink;
-    ctx.lineWidth = 0.7;
-    ctx.stroke();
-    dot(ctx, x + fc.dx * 0.12, y + 0.2, s * 0.95, PUPIL);
-    dot(ctx, x + fc.dx * 0.12 + s * 0.32, y - s * 0.3, s * 0.36, "#ffffff");
-  },
-  happy(ctx, fc, x, y, s) {
-    lidArc(ctx, fc, x, y, s, false);
-  },
-  sleepy(ctx, fc, x, y, s) {
-    lidArc(ctx, fc, x, y - s * 0.3, s, true);
-    rect(ctx, x - s * 1.1, y - s * 0.75, s * 2.2, 1, fc.ink);
-  },
-  wink(ctx, fc, x, y, s, side) {
-    if (side > 0) lidArc(ctx, fc, x, y, s, false);
-    else pupil(ctx, fc, x, y, s);
-  },
-  lashes(ctx, fc, x, y, s, side) {
-    pupil(ctx, fc, x, y, s);
-    ctx.strokeStyle = fc.ink;
-    ctx.lineWidth = 0.9;
-    ctx.beginPath();
-    ctx.moveTo(x + side * s * 0.6, y - s * 0.8);
-    ctx.lineTo(x + side * s * 1.6, y - s * 1.5);
-    ctx.moveTo(x + side * s * 1.0, y - s * 0.2);
-    ctx.lineTo(x + side * s * 2.0, y - s * 0.6);
-    ctx.stroke();
-  },
-  wide(ctx, fc, x, y, s) {
-    dot(ctx, x, y, s * 1.75, "#ffffff");
-    ctx.strokeStyle = fc.deep ? "#fbf5ee" : fc.ink;
-    ctx.lineWidth = 0.8;
-    ctx.stroke();
-    dot(ctx, x + fc.dx * 0.15, y, s * 0.7, PUPIL);
-    dot(ctx, x + fc.dx * 0.15 + s * 0.25, y - s * 0.28, s * 0.26, "#ffffff");
-  },
-  star(ctx, fc, x, y, s) {
-    const o = s * 1.6;
-    const i = s * 0.55;
-    ctx.fillStyle = "#f2b705";
-    ctx.strokeStyle = fc.deep ? "#fbf5ee" : "#8a5a00";
-    ctx.lineWidth = 0.6;
-    ctx.beginPath();
-    ctx.moveTo(x, y - o);
-    ctx.lineTo(x + i, y - i);
-    ctx.lineTo(x + o, y);
-    ctx.lineTo(x + i, y + i);
-    ctx.lineTo(x, y + o);
-    ctx.lineTo(x - i, y + i);
-    ctx.lineTo(x - o, y);
-    ctx.lineTo(x - i, y - i);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-  },
-};
-
-const BROW_Y = -0.36;
-
-const BROWS: Record<Exclude<LobbyBrows, "none">, (ctx: Ctx, fc: Face, x: number, y: number, side: number) => void> = {
-  soft(ctx, fc, x, y) {
-    ctx.strokeStyle = fc.brow;
-    ctx.lineWidth = 1.1;
-    ctx.beginPath();
-    ctx.arc(x, y + fc.r * 0.2, fc.r * 0.2, Math.PI * 1.22, Math.PI * 1.78);
-    ctx.stroke();
-  },
-  thick(ctx, fc, x, y) {
-    rect(ctx, x - fc.r * 0.17, y - 1, fc.r * 0.34, 2, fc.brow);
-  },
-  angry(ctx, fc, x, y, side) {
-    ctx.strokeStyle = fc.brow;
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.moveTo(x + side * fc.r * 0.18, y - 1.4);
-    ctx.lineTo(x - side * fc.r * 0.16, y + 1);
-    ctx.stroke();
-  },
-  raised(ctx, fc, x, y) {
-    ctx.strokeStyle = fc.brow;
-    ctx.lineWidth = 1.1;
-    ctx.beginPath();
-    ctx.arc(x, y + fc.r * 0.08, fc.r * 0.17, Math.PI * 1.15, Math.PI * 1.85);
-    ctx.stroke();
-  },
-};
-
-const NOSES: Record<Exclude<LobbyNose, "none">, (ctx: Ctx, fc: Face, x: number, y: number) => void> = {
-  dot(ctx, fc, x, y) {
-    rect(ctx, x - 0.7, y - 0.5, 1.4, 1.1, shade(fc.head, -0.28));
-  },
-  button(ctx, fc, x, y) {
-    dot(ctx, x, y, fc.r * 0.11, shade(fc.head, -0.12));
-    rect(ctx, x - 0.8, y - 0.9, 0.8, 0.8, shade(fc.head, 0.12));
-  },
-  pointy(ctx, fc, x, y) {
-    const dir = fc.dx < 0 ? -1 : 1;
-    ctx.strokeStyle = shade(fc.head, -0.32);
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(x, y - 2.2);
-    ctx.lineTo(x + dir * 1.4, y + 0.8);
-    ctx.lineTo(x - dir * 0.5, y + 0.9);
-    ctx.stroke();
-  },
-};
-
-const MOUTHS: Record<LobbyMouth, (ctx: Ctx, fc: Face, x: number, y: number, w: number) => void> = {
-  smile(ctx, fc, x, y, w) {
-    ctx.strokeStyle = fc.lips;
-    ctx.lineWidth = 1.3;
-    ctx.lineCap = "round";
-    ctx.beginPath();
-    ctx.arc(x, y - w * 0.6, w, Math.PI * 0.22, Math.PI * 0.78);
-    ctx.stroke();
-    ctx.lineCap = "butt";
-  },
-  grin(ctx, _fc, x, y, w) {
-    ctx.fillStyle = MOUTH;
-    ctx.beginPath();
-    ctx.arc(x, y - w * 0.35, w * 1.05, 0, Math.PI);
-    ctx.closePath();
-    ctx.fill();
-    rect(ctx, x - w * 0.85, y - w * 0.35, w * 1.7, w * 0.35, "#ffffff");
-  },
-  open(ctx, _fc, x, y, w) {
-    ctx.fillStyle = MOUTH;
-    ctx.beginPath();
-    ctx.ellipse(x, y, w * 0.6, w * 0.72, 0, 0, TAU);
-    ctx.fill();
-    ctx.fillStyle = TONGUE;
-    ctx.beginPath();
-    ctx.ellipse(x, y + w * 0.35, w * 0.4, w * 0.28, 0, 0, TAU);
-    ctx.fill();
-  },
-  flat(_ctx, fc, x, y, w) {
-    rect(_ctx, x - w * 0.7, y - 0.4, w * 1.4, 1.3, fc.lips);
-  },
-  smirk(ctx, fc, x, y, w) {
-    ctx.strokeStyle = fc.lips;
-    ctx.lineWidth = 1.3;
-    ctx.lineCap = "round";
-    ctx.beginPath();
-    ctx.moveTo(x - w * 0.8, y);
-    ctx.quadraticCurveTo(x + w * 0.2, y + w * 0.45, x + w * 0.9, y - w * 0.45);
-    ctx.stroke();
-    ctx.lineCap = "butt";
-  },
-  tongue(ctx, fc, x, y, w) {
-    ctx.fillStyle = TONGUE;
-    ctx.beginPath();
-    ctx.roundRect(x - w * 0.35, y, w * 0.7, w * 0.75, w * 0.3);
-    ctx.fill();
-    MOUTHS.smile(ctx, fc, x, y, w);
-  },
-  oh(ctx, fc, x, y, w) {
-    ctx.fillStyle = MOUTH;
-    ctx.strokeStyle = fc.lips;
-    ctx.lineWidth = 0.8;
-    ctx.beginPath();
-    ctx.ellipse(x, y + 0.3, w * 0.4, w * 0.48, 0, 0, TAU);
-    ctx.fill();
-    ctx.stroke();
-  },
-};
-
-const FRECKLES = [-0.1, -0.04, 0.06, 0.05, -0.02, 0.12] as const;
-
-const CHEEKS: Record<Exclude<LobbyCheeks, "none">, (ctx: Ctx, fc: Face, x: number, y: number) => void> = {
-  blush(ctx, fc, x, y) {
-    ctx.fillStyle = "rgba(240,100,130,0.38)";
-    ctx.beginPath();
-    ctx.ellipse(x, y, fc.r * 0.17, fc.r * 0.1, 0, 0, TAU);
-    ctx.fill();
-  },
-  freckles(ctx, fc, x, y) {
-    const c = shade(fc.head, -0.25);
-    for (let i = 0; i + 1 < FRECKLES.length; i += 2)
-      rect(ctx, x + FRECKLES[i]! * fc.r * 2 - 0.45, y + FRECKLES[i + 1]! * fc.r * 2 - 0.45, 0.9, 0.9, c);
-  },
-};
-
-const STUBBLE = [
-  -0.62, 0.42, -0.5, 0.58, -0.34, 0.7, -0.16, 0.78, 0, 0.8, 0.16, 0.78, 0.34, 0.7, 0.5, 0.58, 0.62, 0.42, -0.42, 0.5,
-  -0.24, 0.62, 0.24, 0.62, 0.42, 0.5, -0.08, 0.68, 0.08, 0.68,
-] as const;
-
-function moustache(ctx: Ctx, fc: Face, x: number) {
-  ctx.fillStyle = fc.hair;
-  ctx.beginPath();
-  ctx.ellipse(x - fc.r * 0.15, fc.r * 0.33, fc.r * 0.19, fc.r * 0.085, 0.3, 0, TAU);
-  ctx.ellipse(x + fc.r * 0.15, fc.r * 0.33, fc.r * 0.19, fc.r * 0.085, -0.3, 0, TAU);
-  ctx.fill();
-}
-
-/** In the hair colour, under the mouth. */
-const BEARDS: Record<Exclude<LobbyBeard, "none">, (ctx: Ctx, fc: Face) => void> = {
-  stubble(ctx, fc) {
-    ctx.globalAlpha = 0.55;
-    for (let i = 0; i + 1 < STUBBLE.length; i += 2)
-      rect(ctx, fc.dx * 0.8 + STUBBLE[i]! * fc.r - 0.5, STUBBLE[i + 1]! * fc.r - 0.5, 1, 1, fc.hair);
-    ctx.globalAlpha = 1;
-  },
-  moustache(ctx, fc) {
-    moustache(ctx, fc, fc.dx * 1.15);
-  },
-  goatee(ctx, fc) {
-    const x = fc.dx * 1.15;
-    moustache(ctx, fc, x);
-    ctx.beginPath();
-    ctx.roundRect(x - fc.r * 0.17, fc.r * 0.64, fc.r * 0.34, fc.r * 0.3, 1.5);
-    ctx.fill();
-  },
-  beard(ctx, fc) {
-    const { r } = fc;
-    const x = fc.dx * 1.15;
-    ctx.fillStyle = fc.hair;
-    ctx.beginPath();
-    ctx.arc(0, 0, r * 1.02, Math.PI - 0.12, 0.12, true);
-    ctx.lineTo(x + r * 0.62, r * 0.16);
-    ctx.quadraticCurveTo(x + r * 0.5, r * 0.66, x, r * 0.68);
-    ctx.quadraticCurveTo(x - r * 0.5, r * 0.66, x - r * 0.62, r * 0.16);
-    ctx.closePath();
-    ctx.fill();
-    moustache(ctx, fc, x);
-  },
-};
-
-/** The face parts a mood swaps in for a moment; the rest of the face stays the person's own. */
-function withMood(a: LobbyAvatar, mood: FigureMood): LobbyAvatar {
-  switch (mood) {
-    case "happy":
-      return { ...a, mouth: "grin" };
-    case "laugh":
-      return { ...a, eyes: "happy", mouth: "open" };
-    case "surprised":
-      return { ...a, eyes: "wide", brows: "raised", mouth: "oh" };
-    case "sad":
-      return { ...a, brows: "raised", mouth: "flat" };
-    case "angry":
-      return { ...a, brows: "angry", mouth: "flat" };
-    case "sleep":
-      return { ...a, eyes: "sleepy", mouth: "flat" };
-  }
-}
-
-/** A frown, for the sad mood. */
-function frown(ctx: Ctx, fc: Face, x: number, y: number, w: number) {
-  ctx.strokeStyle = fc.lips;
-  ctx.lineWidth = 1.3;
-  ctx.lineCap = "round";
-  ctx.beginPath();
-  ctx.arc(x, y + w * 0.9, w * 0.8, Math.PI * 1.25, Math.PI * 1.75);
-  ctx.stroke();
-  ctx.lineCap = "butt";
-}
-
-function drawDrawnFace(ctx: Ctx, own: LobbyAvatar, fc: Face, mood: FigureMood | null) {
-  const a = mood ? withMood(own, mood) : own;
-  const { r, dx } = fc;
-  const s = r * 0.13;
-  const ey = r * EYE_Y;
-  if (a.cheeks !== "none")
-    for (const side of SIDES) CHEEKS[a.cheeks](ctx, fc, eyeX(fc, side) + side * r * 0.2, r * 0.32);
-  if (a.beard !== "none") BEARDS[a.beard](ctx, fc);
-  const blinking = fc.blink > 0 && !NO_BLINK.has(a.eyes);
-  for (const side of SIDES) {
-    // A wink keeps its closed eye; only the open one blinks.
-    if (blinking && !(a.eyes === "wink" && side > 0)) blinkingEye(ctx, fc, a.eyes, eyeX(fc, side), ey, s, side);
-    else EYES[a.eyes](ctx, fc, eyeX(fc, side), ey, s, side);
-  }
-  if (a.brows !== "none") for (const side of SIDES) BROWS[a.brows](ctx, fc, eyeX(fc, side), r * BROW_Y, side);
-  if (a.nose !== "none") NOSES[a.nose](ctx, fc, dx * 1.3, r * 0.24);
-  if (mood === "sad") frown(ctx, fc, dx * 1.2, r * 0.5, r * 0.26);
-  else MOUTHS[a.mouth](ctx, fc, dx * 1.2, r * 0.5, r * 0.26);
-}
-
 /** The face inside the head: photo (clipped), emoji, initials or drawn. Nothing from behind. */
 function drawFace(ctx: Ctx, f: Figure, r: number, dx: number, fc: Face | null, mood: FigureMood | null) {
   if (f.facing === "up") return;
@@ -2672,7 +2448,7 @@ function paintTorso(c: Ctx, f: Figure, m: FigureModel, lit: boolean) {
   const extra = extraOf(a);
   const onTop = backOnTop(a, facing);
   const toe = facing === "left" ? -1 : facing === "right" ? 1 : 0;
-  if (!seated && m.pants === "skirt") skirt(c, t, m.leg[0]!.base);
+  if (!seated && SKIRT_DROP[m.pants] !== undefined) skirt(c, t, m.leg[0]!.base, m.pants);
   if (a.outfit === "hoodie" && facing !== "up") {
     c.fillStyle = t.dark;
     c.beginPath();
@@ -2698,19 +2474,6 @@ function paintTop(c: Ctx, f: Figure, m: FigureModel, lit: boolean) {
   if (lit) lightPass(c, BODY_BOX.x, hy, BODY_BOX.w, 50, t.x + t.w * 0.25, t.y + 1, t.w * 0.85, 0.8);
 }
 
-/** Small human ears for round and blob heads, peeking out at the sides (only the far one side on). */
-function humanEars(c: Ctx, shape: LobbyAvatar["shape"], facing: LobbyFacing, head: string) {
-  if ((shape !== "circle" && shape !== "blob") || facing === "up") return;
-  const side = facing === "left" ? -1 : facing === "right" ? 1 : 0;
-  const x = shape === "blob" ? HEAD_R * 1.0 : HEAD_R * 0.96;
-  for (const e of SIDES) {
-    if (side !== 0 && e === side) continue;
-    const ex = side === 0 ? e * x : e * HEAD_R * 0.86;
-    ball(c, ex, HEAD_R * 0.14, HEAD_R * 0.21, HEAD_R * 0.24, shade(head, -0.06), null);
-    ball(c, ex, HEAD_R * 0.16, HEAD_R * 0.1, HEAD_R * 0.13, shade(head, -0.16), null);
-  }
-}
-
 /**
  * The head part, its centre at the origin: hair behind, ears, the shaded head, hair in front, the
  * crown's shine, the face, then mask or earrings, glasses, hat and headphones. `blink` 0 is open,
@@ -2721,7 +2484,6 @@ function paintHead(c: Ctx, f: Figure, blink: number, mood: FigureMood | null, li
   const r = HEAD_R;
   const body = avatar.color;
   const side = facing === "left" ? -1 : 1;
-  const sideways = facing === "left" || facing === "right";
   const fromBehind = facing === "up";
   const faceDx = facing === "left" ? -r * 0.18 : facing === "right" ? r * 0.18 : 0;
   const drawn = avatar.face === "drawn";
@@ -2729,34 +2491,13 @@ function paintHead(c: Ctx, f: Figure, blink: number, mood: FigureMood | null, li
   // its dark features read).
   const head = avatar.skin ?? (drawn ? lighten(body, 0.5) : body);
   const base = head === body ? shade(body, 0.1) : head;
-  const style = avatar.hair === "none" ? null : HAIR[avatar.hair];
-  let hair: Hair | null = null;
-  if (style) {
-    const fill = avatar.hair_color;
-    const dark = shade(fill, -0.22);
-    const light = shade(fill, 0.2);
-    const grad = c.createLinearGradient(0, -r * 1.5, 0, r * 1.5);
-    grad.addColorStop(0, shade(fill, 0.14));
-    grad.addColorStop(0.45, fill);
-    grad.addColorStop(1, shade(fill, -0.16));
-    hair = {
-      r,
-      rr: avatar.shape === "blob" ? r * 1.17 : r + 1,
-      side,
-      sideways,
-      capped: HAT_COVERS.has(avatar.hat),
-      fill,
-      dark,
-      light,
-      grad,
-      line: alpha(dark, 0.55),
-    };
-  }
-
-  if (style && hair) hairBack(c, style, hair, facing);
+  const covered = HIDES_HAIR.has(avatar.hat);
+  const style = avatar.hair === "none" || covered ? null : HAIR[avatar.hair];
+  const hair = style ? hairOf(c, avatar.hair_color, avatar.shape, facing, HAT_COVERS.has(avatar.hat), base) : null;
+  if (style && hair) hairBack(c, style, hair);
   ears(c, avatar.shape, r, shade(head, -0.08));
   if (avatar.shape === "cat" || avatar.shape === "bunny") innerEars(c, avatar.shape, r, head);
-  humanEars(c, avatar.shape, facing, base);
+  if (!HIDES_EARS.has(avatar.hat)) humanEars(c, avatar.shape, avatar.ears, facing, base);
   const g = c.createRadialGradient(faceDx * 0.3 - r * 0.38, -r * 0.45, r * 0.08, 0, 0, r * 1.22);
   g.addColorStop(0, shade(base, fromBehind ? 0.04 : 0.11));
   g.addColorStop(0.55, fromBehind ? shade(base, -0.03) : base);
@@ -2767,7 +2508,8 @@ function paintHead(c: Ctx, f: Figure, blink: number, mood: FigureMood | null, li
   headPath(c, avatar.shape, r);
   c.fill();
   c.stroke();
-  if (style && hair) hairFront(c, style, hair, facing);
+  if (!HIDES_EARS.has(avatar.hat)) profileEar(c, avatar.shape, avatar.ears, facing, base);
+  if (style && hair) hairFront(c, style, hair);
   // The crown's shine, on hair or skin alike.
   c.strokeStyle = "rgba(255,255,255,0.3)";
   c.lineWidth = 1.4;
@@ -2776,22 +2518,7 @@ function paintHead(c: Ctx, f: Figure, blink: number, mood: FigureMood | null, li
   c.arc(0, 0, r - 2.4, Math.PI * 1.15, Math.PI * 1.45);
   c.stroke();
   c.lineCap = "butt";
-  let fc: Face | null = null;
-  if (drawn && !fromBehind) {
-    const deep = lum(head) < 0.36;
-    const ink = deep ? "#fbeee2" : "#2b1b14";
-    fc = {
-      r,
-      dx: faceDx,
-      ink,
-      deep,
-      head,
-      brow: Math.abs(lum(avatar.hair_color) - lum(head)) > 0.3 ? avatar.hair_color : deep ? PUPIL : ink,
-      hair: avatar.hair_color,
-      lips: avatar.beard !== "none" && avatar.beard !== "stubble" && lum(avatar.hair_color) < 0.35 ? "#fbeee2" : ink,
-      blink,
-    };
-  }
+  const fc = drawn && !fromBehind ? faceOf(avatar, head, faceDx, blink) : null;
   drawFace(c, f, r, faceDx, fc, mood);
   const extra = extraOf(avatar);
   extra?.head?.(c, r, faceDx, facing);
@@ -2837,6 +2564,7 @@ function paintPart(
 }
 
 const looks = new LookCache<FigureModel>();
+const thumbLooks = new LookCache<FigureModel>();
 const lookKeys = new WeakMap<LobbyAvatar, { key: string; initials: string; photo: string | null; font: string }>();
 
 /**
@@ -2854,7 +2582,13 @@ export function lookKey(f: Pick<Figure, "avatar" | "initials" | "photo" | "font"
 /** Drops every cached sprite (tests, or after a theme change that alters nothing drawn here). */
 export function clearFigureCache() {
   looks.clear();
+  thumbLooks.clear();
 }
+// A GPU reset wipes the sprites blank (canvas-reset.ts): bodies and heads repaint on the next frame.
+onCanvasReset(() => {
+  clearFigureCache();
+  shadowSprite = undefined;
+});
 
 /** How many looks hold sprites now (tests and the bench). */
 export const cachedLooks = () => looks.size;
@@ -2937,7 +2671,7 @@ export function drawFigure(ctx: Ctx, f: Figure) {
 
   const scale = spriteScale(pixelScale(ctx));
   const photo = avatar.face === "photo" ? f.photos.get(f.photo) : null;
-  const look = scale > 0 ? looks.get(lookKey(f), scale, photo) : null;
+  const look = scale > 0 ? (f.pool === "thumb" ? thumbLooks : looks).get(lookKey(f), scale, photo) : null;
   let m: FigureModel;
   if (look) m = look.model ??= modelOf(avatar);
   else m = modelOf(avatar);
@@ -2949,10 +2683,14 @@ export function drawFigure(ctx: Ctx, f: Figure) {
   if (avatar.extra !== "none" && EXTRAS[avatar.extra].low && !onTop) layer(ctx, look, PART_UNDER, f, m, 0, null, -bob);
   if (!seated) {
     drawLegs(ctx, m, facing, step);
-    drawArms(ctx, m, facing, step, -bob, false);
+    if (f.grip) drawGripArms(ctx, m, facing, f.grip, -bob, false);
+    else drawArms(ctx, m, facing, step, -bob, false);
   }
   layer(ctx, look, PART_TORSO, f, m, 0, null, -bob);
-  if (!seated) drawArms(ctx, m, facing, step, -bob, true);
+  if (!seated) {
+    if (f.grip) drawGripArms(ctx, m, facing, f.grip, -bob, true);
+    else drawArms(ctx, m, facing, step, -bob, true);
+  }
   if (onTop) layer(ctx, look, PART_TOP, f, m, 0, null, -bob);
   // The head trails the body a little on each step (cos 2θ from the stride's sin θ, no trig).
   const lag = striding ? (2 * step * step - 1) * 0.5 : 0;

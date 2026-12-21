@@ -57,6 +57,8 @@ export const RealtimeErrorCode = z.enum([
   "too_many",
   /** The server failed while handling the message; the client may try again. */
   "server_error",
+  /** The person joined another room of the same channel family (the lobby): this subscription ends. */
+  "moved",
 ]);
 export type RealtimeErrorCode = z.infer<typeof RealtimeErrorCode>;
 

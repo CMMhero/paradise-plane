@@ -4,7 +4,9 @@ import {
   LOBBY_BROWS,
   LOBBY_CHEEKS,
   LOBBY_COLORS,
+  LOBBY_EARS,
   LOBBY_EMOJI,
+  LOBBY_EYE_COLORS,
   LOBBY_EXTRAS,
   LOBBY_EYES,
   LOBBY_GLASSES,
@@ -47,14 +49,37 @@ export function seededRandom(seed: string): Rand {
 const pick = <T>(rand: Rand, list: readonly T[]): T => list[Math.floor(rand() * list.length)]!;
 
 /**
+ * How many entries each list had before phase 3 added more. `lookFor` picks from these only, so a
+ * person who never chose a look keeps the default they had (same seed, same lists, same picks).
+ */
+const LEGACY: Record<string, number> = {
+  outfit: 16,
+  hat: 24,
+  glasses: 7,
+  extra: 9,
+  skin: 8,
+  hair: 12,
+  hair_color: 12,
+  eyes: 8,
+  brows: 5,
+  nose: 4,
+  mouth: 7,
+  cheeks: 3,
+  beard: 5,
+  pants: 7,
+  shoes: 6,
+};
+
+/**
  * A whole random character: skin, hair, a drawn face, clothes, shoes and sometimes a hat, pet or
  * aura. Used by the Randomise button (`Math.random`) and as the default for people who have not
  * picked a look yet (`lookFor`). With `canPhoto` the face may be the profile photo. `allow` keeps
  * the picks to what the person has unlocked (see `lobby-unlocks.ts`); every list keeps at least
  * its free first entries, so it never runs dry.
  */
-export function randomLook(rand: Rand, canPhoto = false, allow: PartFilter = () => true): LobbyAvatar {
-  const open = <F extends Parameters<PartFilter>[0], T extends string>(field: F, list: readonly T[]): T[] => {
+export function randomLook(rand: Rand, canPhoto = false, allow: PartFilter = () => true, legacy = false): LobbyAvatar {
+  const open = <F extends Parameters<PartFilter>[0], T extends string>(field: F, all: readonly T[]): T[] => {
+    const list = legacy && LEGACY[field] !== undefined ? all.slice(0, LEGACY[field]) : all;
     const kept = list.filter((value) => allow(field, value as never));
     return kept.length > 0 ? kept : [list[0]!];
   };
@@ -73,7 +98,7 @@ export function randomLook(rand: Rand, canPhoto = false, allow: PartFilter = () 
   const outfitColors = open("outfit_color", LOBBY_COLORS);
   const pantsColors = open("pants_color", LOBBY_COLORS);
   const shoesColors = open("shoes_color", LOBBY_COLORS);
-  return {
+  const look: LobbyAvatar = {
     color: pick(rand, colors),
     shape: rand() < 0.65 ? "circle" : pick(rand, open("shape", LobbyShape.options)),
     face,
@@ -97,7 +122,14 @@ export function randomLook(rand: Rand, canPhoto = false, allow: PartFilter = () 
     pants_color: rand() < 0.4 ? null : pick(rand, pantsColors),
     shoes: real(open("shoes", LOBBY_SHOES)),
     shoes_color: rand() < 0.4 ? null : pick(rand, shoesColors),
+    eye_color: null,
+    ears: "round",
   };
+  if (legacy) return look;
+  // Drawn after the original fields, so the rolls above stay in the same order.
+  look.eye_color = rand() < 0.35 ? null : pick(rand, open("eye_color", LOBBY_EYE_COLORS));
+  look.ears = rand() < 0.75 ? "round" : pick(rand, open("ears", LOBBY_EARS));
+  return look;
 }
 
 /**
@@ -105,4 +137,4 @@ export function randomLook(rand: Rand, canPhoto = false, allow: PartFilter = () 
  * `sub`. Never the photo, and only free (level 1) parts, so saving it as-is always passes.
  */
 export const lookFor = (sub: string): LobbyAvatar =>
-  randomLook(seededRandom(`plaza-look:${sub}`), false, unlockedFilter(FREE_CONTEXT));
+  randomLook(seededRandom(`plaza-look:${sub}`), false, unlockedFilter(FREE_CONTEXT), true);

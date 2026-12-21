@@ -5,7 +5,14 @@ import { drawLaptop } from "./laptop-draw";
 import { LaptopPanel } from "./panel-laptop";
 import { PianoPanel } from "./panel-piano";
 import { WatchPanel } from "./panel-watch";
+import { SharePanel } from "./panel-share";
+import { drawShareScreen } from "./share-draw";
 import { drawTv } from "./watch-draw";
+import { trainingTvHandler } from "./training-tv";
+import { wardrobeHandlers } from "./world-wardrobe";
+import { phoneHandlers } from "./world-phone";
+import { stickyHandlers } from "./world-stickies";
+import { golfHandlers } from "./panel-minigolf";
 import type { ObjectHandler, registerObjectHandler } from "./world-objects";
 
 /**
@@ -24,6 +31,20 @@ export function panelHandlers() {
     doodle: { verb: () => "Draw on the board", Panel: DoodlePanel, draw: drawDoodleBoard },
     // Watch together: the lounge TV and the training room's TV play YouTube in step for the room.
     tv: { verb: () => "Watch together", Panel: WatchPanel, draw: drawTv },
+    // Meeting room screen share: the wall display, the presenter spot and the table screens all open it.
+    meetingscreen: { verb: () => "Open the meeting screen", Panel: SharePanel, draw: drawShareScreen },
+    // The training room's big TV: watch together, and its share screen (training-tv.tsx). The lectern is a `meetingpodium`.
+    "tv:training-display": trainingTvHandler,
+    meetingpodium: { verb: () => "Present", Panel: SharePanel },
+    sharescreen: { verb: () => "Share your screen", Panel: SharePanel },
+    // Shoe racks and mirrors (world-wardrobe.tsx).
+    ...wardrobeHandlers(),
+    // Desk phones: call a coworker through the host (world-phone.tsx).
+    ...phoneHandlers(),
+    // Sticky note pads: your stickies from the host (world-stickies.tsx).
+    ...stickyHandlers(),
+    // Mini golf in the garden: the putter rack starts a round, the board shows your bests.
+    ...golfHandlers(),
   } satisfies Record<string, ObjectHandler>;
 }
 

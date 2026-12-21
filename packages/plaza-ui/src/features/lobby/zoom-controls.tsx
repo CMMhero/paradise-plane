@@ -1,9 +1,9 @@
-import { Minus, Plus } from "lucide-react";
+import { LocateFixed, Minus, Plus } from "lucide-react";
 import { useSyncExternalStore } from "react";
 import { Button } from "../../components/ui/button";
 import { Hint } from "../../components/ui/tooltip";
 import { cn } from "../../lib/utils";
-import { stepZoom, ZOOM_MAX, ZOOM_MIN, type ZoomStore } from "./camera";
+import { stepZoom, ZOOM_MAX, ZOOM_MIN, type PanStore, type ZoomStore } from "./camera";
 import { shortcut } from "./shortcuts";
 
 const zoomText = (zoom: number) => `${Math.round(zoom * 100)}%`;
@@ -62,6 +62,36 @@ export function ZoomControls({ zoom, hints }: { zoom: ZoomStore; hints: boolean 
           onClick={() => zoom.set(stepZoom(zoom.get(), 1))}
         >
           <Plus aria-hidden />
+        </Button>
+      </Hint>
+    </div>
+  );
+}
+
+/**
+ * Back to you after dragging the room to look around: a round button beside the zoom pill, shown
+ * only while the room is panned. C does the same.
+ */
+export function RecenterButton({ pan, hints }: { pan: PanStore; hints: boolean }) {
+  const panned = useSyncExternalStore(
+    pan.subscribe,
+    () => pan.get() !== null,
+    () => false,
+  );
+  if (!panned) return null;
+  const label = "Recenter on you";
+  return (
+    <div className="pointer-events-auto overflow-hidden rounded-full bg-surface-1/90 shadow-overlay-100">
+      <Hint label={hints ? `${label} (${shortcut("recenter").label})` : label}>
+        <Button
+          variant="ghost"
+          size="icon"
+          className={overlayButton}
+          aria-label={label}
+          aria-keyshortcuts="C"
+          onClick={() => pan.clear()}
+        >
+          <LocateFixed aria-hidden />
         </Button>
       </Hint>
     </div>

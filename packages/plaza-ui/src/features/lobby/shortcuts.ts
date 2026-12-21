@@ -25,6 +25,7 @@ export type ShortcutId =
   | "zoomIn"
   | "zoomOut"
   | "zoomReset"
+  | "recenter"
   | "close";
 
 export type Shortcut = {
@@ -53,11 +54,12 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { id: "look", key: "l", shift: false, label: "L", action: "Look and settings" },
   { id: "emotes", key: "x", shift: false, label: "X", action: "Emotes" },
   { id: "fullscreen", key: "f", shift: false, label: "F", action: "Full screen" },
-  { id: "hallway", key: "h", shift: false, label: "H", action: "Back to the Hallway" },
+  { id: "hallway", key: "h", shift: false, label: "H", action: "Back to the Lobby" },
   { id: "help", key: "?", shift: true, anyShift: true, label: "?", action: "Show these shortcuts" },
   { id: "zoomIn", key: "+", shift: false, anyShift: true, also: ["="], label: "+", action: "Zoom in" },
   { id: "zoomOut", key: "-", shift: false, anyShift: true, also: ["_"], label: "−", action: "Zoom out" },
   { id: "zoomReset", key: "0", shift: false, label: "0", action: "Reset the zoom" },
+  { id: "recenter", key: "c", shift: false, label: "C", action: "Bring the view back to you after dragging the room" },
   { id: "close", key: "escape", shift: false, label: "Esc", action: "Close the open panel" },
 ];
 

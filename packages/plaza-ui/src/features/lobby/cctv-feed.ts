@@ -4,6 +4,7 @@ import { ApiError } from "../common/http";
 import { fetchLobbyPeek } from "./lobby-api";
 import { petsInRoom, petStateAt } from "./pets";
 import { paintRoom } from "./room-art";
+import { onCanvasReset } from "./canvas-reset";
 
 /** The security monitors' polling and drawing (see panel-cctv.tsx). Privacy: names and positions only, nothing said. */
 
@@ -15,6 +16,8 @@ export const pollDelay = (failures: number): number =>
   failures <= 0 ? POLL_MS : Math.min(MAX_BACKOFF_MS, POLL_MS * 2 ** failures);
 
 export const art = new Map<LobbyRoomId, HTMLCanvasElement>();
+// A GPU reset wipes the rooms' pictures blank (canvas-reset.ts).
+onCanvasReset(() => art.clear());
 export const artOf = (room: LobbyRoomId): HTMLCanvasElement => {
   let canvas = art.get(room);
   if (!canvas) {

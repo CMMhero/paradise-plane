@@ -27,10 +27,11 @@ type Props = {
   closeTitle: string;
   /** A short stage (a phone on its side, full screen): a tighter header, the close button stays. */
   compact: boolean;
+  goToRoom?: ObjectPanelProps["goToRoom"];
 };
 
 /** The side panel (or sheet) of a room object you used: the registered handler's panel, or a placeholder. */
-export function ObjectPanel({ object, room, onClose, closeTitle, compact }: Props) {
+export function ObjectPanel({ object, room, onClose, closeTitle, compact, goToRoom }: Props) {
   const Body = objectHandler(object)?.Panel ?? Placeholder;
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -46,7 +47,7 @@ export function ObjectPanel({ object, room, onClose, closeTitle, compact }: Prop
         compact={compact}
       />
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <Body object={object} room={room} onClose={onClose} />
+        <Body object={object} room={room} onClose={onClose} goToRoom={goToRoom} />
       </div>
     </div>
   );

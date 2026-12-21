@@ -32,12 +32,14 @@ import { clockText } from "../common/time";
 import { useNow } from "../common/use-now";
 import { useFocus, useStartFocus } from "../focus/use-focus";
 import { appForPath, LobbyAppPanel, lobbyApp, useLobbyApps, type LobbyAppId } from "./apps";
-import { AvatarCustomiser } from "./avatar-customiser";
+import { AvatarCustomiser, lookHasUnsavedChanges } from "./avatar-customiser";
+import { OPEN_LOOK_EVENT } from "./world-wardrobe";
 import { BoardFeedBridge } from "./boards/board-bridge";
+import { PhoneBridge } from "./world-phone";
 import { InboxBadge, useInboxUnread } from "./boards/inbox-panel";
 import { lobbyTool, useLobbyTools, WorkPanel, type ToolSection } from "./boards/work-panel";
 import { computerAt } from "./boards/screen-tabs";
-import { createZoomStore, readZoom, stepZoom } from "./camera";
+import { createPanStore, createZoomStore, readZoom, stepZoom } from "./camera";
 import { ChatBox } from "./chat-box";
 import { MessageToast, useMessageToast } from "./dm/dm-toast";
 import { messagesFromUrl } from "./dm/inbox";
@@ -56,15 +58,20 @@ import { createAppFocus, escapeAction, useOutsideClose } from "./lobby-layers";
 import { ObjectPanel } from "./object-panel";
 import { PanelHeader } from "./panel-header";
 import { WatchDock } from "./watch-dock";
+import { ShareDock } from "./share-dock";
+import { MinigolfOverlay } from "./panel-minigolf";
+import { golfActive, quitRound } from "./minigolf-game";
 import { ModerationPanel } from "./moderation";
 import { SeasonAdminPanel } from "./season-admin";
 import { PresenceList } from "./presence-list";
+import { dedupeOnline } from "./presence-order";
 import { bindShortcut, boundShortcut, meaningOf, shortcut, SHORTCUTS, withKey, type ShortcutId } from "./shortcuts";
 import { SocialPanel, type SocialTab } from "./social-panel";
 import { lobbySession, useHoldLobby, useLobbyEvents, useLobbyView, useReadingChat } from "./use-lobby-session";
 import { useFullscreen } from "./use-fullscreen";
 import { joystickLayout } from "./touch-layout";
 import { useStageLayout } from "./use-stage-layout";
+import { aquariumRefusal } from "./aquarium-feeds";
 import { nearestRestSeat, objectAction, objectHandler, pickInteraction } from "./world-objects";
 import { patPetNear } from "./pets-layer";
 import { useOfficeWeather } from "./use-office-weather";
@@ -111,6 +118,7 @@ const USE_REFUSED: Record<UseRefusal, (thing: string) => string> = {
   far: (thing) => `Step up to the ${thing.toLowerCase()} first.`,
   busy: (thing) => `Someone is using the ${thing.toLowerCase()}. Wait a moment.`,
   cooldown: () => "You just had one. Give it a minute.",
+  full: (thing) => `The ${thing.toLowerCase()} has had enough for now. Try again later.`,
 };
 
 const DOOR_REFUSED = {
@@ -303,6 +311,8 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
   const [liftOpen, setLiftOpen] = useState<string | null>(null);
   const [interactWith, setInteractWith] = useState<{ sub: string; name: string; at: CardAnchor } | null>(null);
   const [zoom] = useState(() => createZoomStore(readZoom()));
+  /** Where the person dragged the room to look (camera.ts); null while the camera follows them. */
+  const [pan] = useState(createPanStore);
   const barRef = useRef<HTMLElement>(null);
   const pickerRef = useRef<HTMLDivElement>(null);
   // A tap on the room (or anywhere off the picker) puts the emote picker away; its bar button toggles it.
@@ -356,7 +366,10 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
     else if (event.kind === "door_refused") showToast(DOOR_REFUSED[event.reason](roomById(event.room).name));
     else if (event.kind === "use_refused") {
       const object = objectById(session.state.current.room, event.object);
-      showToast(USE_REFUSED[event.reason](object ? objectLabel(object) : "machine"));
+      showToast(
+        aquariumRefusal(session.state.current.room, event.object, event.reason) ??
+          USE_REFUSED[event.reason](object ? objectLabel(object) : "machine"),
+      );
     } else if (event.interaction.to === session.state.current.you)
       showToast(`${event.interaction.fromName} ${INTERACTION_TEXT[event.interaction.action]}`);
   });
@@ -374,7 +387,8 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
   const counts: Partial<Record<LobbyRoomId, number>> = Object.fromEntries(
     (view.directory?.rooms ?? []).map((entry) => [entry.id, entry.count]),
   );
-  const onlineList = view.directory?.online ?? [];
+  // One entry per person: a ghost session left in another room must not list you (or anyone) twice.
+  const onlineList = dedupeOnline(view.directory?.online ?? [], view.you, view.room);
   const division = onlineList.find((person) => person.sub === view.you)?.badge?.code ?? null;
   const publish = (data: unknown) => session.publish(data);
   const otherRoom: LobbyRoomId = view.room === "hallway" ? "lounge" : "hallway";
@@ -391,10 +405,18 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
     focusRoom();
   };
   const close = useCallback(() => {
+    // The look editor keeps a draft until Save: ask before throwing it away.
+    if (lookHasUnsavedChanges() && !window.confirm("Close without saving your look changes?")) return;
     setPanel(null);
     focusRoom();
   }, [focusRoom, setPanel]);
   const toggle = (next: Panel) => setPanel((current) => (samePanel(current, next) ? null : next));
+  // "Open full customiser" from the shoe rack and mirror panels (world-wardrobe.tsx).
+  useEffect(() => {
+    const open = () => setPanel({ kind: "look" });
+    window.addEventListener(OPEN_LOOK_EVENT, open);
+    return () => window.removeEventListener(OPEN_LOOK_EVENT, open);
+  }, [setPanel]);
   const openPath = useCallback(
     (path: string) => {
       const app = appForPath(path);
@@ -512,8 +534,10 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
     zoomIn: () => zoom.set(stepZoom(zoom.get(), 1)),
     zoomOut: () => zoom.set(stepZoom(zoom.get(), -1)),
     zoomReset: () => zoom.set(1),
+    recenter: () => pan.clear(),
     close: () => {
       if (help) return setHelp(false);
+      if (golfActive()) return quitRound();
       if (liftOpen) return setLiftOpen(null);
       if (roomsOpen) return setRoomsOpen(false);
       if (picker) return setPicker(false);
@@ -679,7 +703,14 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
       (() => {
         const object = objectById(room, panel.object);
         return object ? (
-          <ObjectPanel object={object} room={room} onClose={close} closeTitle={closeTitle} compact={layout.short} />
+          <ObjectPanel
+            object={object}
+            room={room}
+            onClose={close}
+            closeTitle={closeTitle}
+            compact={layout.short}
+            goToRoom={pickRoom}
+          />
         ) : null;
       })()
     ) : panel.kind === "tools" ? (
@@ -724,6 +755,7 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
   return (
     <LobbyMessagingProvider value={{ onMessagePerson: messagePerson }}>
       <BoardFeedBridge />
+      <PhoneBridge />
       <div
         ref={stageRef}
         data-fullscreen={fullscreen.on || undefined}
@@ -743,6 +775,7 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
           onDoor={(door) => session.enterDoor(door.id)}
           onSpot={setSpot}
           zoom={zoom}
+          pan={pan}
           onPersonTap={(sub, at) => {
             const person = session.state.current.people.get(sub)?.person;
             if (person) setInteractWith({ sub, name: person.name, at });
@@ -770,6 +803,7 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
           clearLeft={layout.coarse ? joystick.clearLeft : "0.75rem"}
           clearRight={layout.side && panelView ? `calc(${sideWidth} + 1.25rem)` : "0.75rem"}
           zoom={zoom}
+          pan={pan}
           fullscreen={fullscreen}
           rooms={{ open: roomsOpen, onOpenChange: setRoomsOpen, counts, onPick: pickRoom }}
           toast={toast ?? (statusText || null)}
@@ -802,6 +836,7 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
             at={interactWith.at}
             bottomInset={BAR_PX}
             canInteract={!disabled}
+            canModerate={isAdmin}
             onInteract={(action) => {
               // Out of reach, you walk up first and it is sent on arrival (see `queueInteraction`).
               queueInteraction(controlsRef.current, interactWith.sub, action);
@@ -855,6 +890,16 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
           bottom={BAR_SPACE}
           onOpen={(object) => setPanel({ kind: "object", object: object.id })}
         />
+
+        {/* Screen share: the "You are sharing" bar and the mini player; closes on leaving the room. */}
+        <ShareDock
+          room={view.room}
+          bottom={BAR_SPACE}
+          onOpen={(object) => setPanel({ kind: "object", object: object.id })}
+        />
+
+        {/* Mini golf: the aiming layer and scorecard over the garden while a round runs. */}
+        <MinigolfOverlay room={view.room} controls={controlsRef} closeTitle={closeTitle} compact={layout.short} />
 
         {panelView &&
           (layout.side ? (

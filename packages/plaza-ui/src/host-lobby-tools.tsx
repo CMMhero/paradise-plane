@@ -75,6 +75,9 @@ export type HostWikiFolder = {
 /** What the host's own create form gets: call `onCreated` after each work item it creates. */
 export type HostCreateWorkItemProps = { onCreated: (item: HostWorkItem) => void };
 
+/** What the host's own stickies get: `onClose` closes the Stickies panel (after opening a note's full page, say). */
+export type HostStickyNotesProps = { onClose: () => void };
+
 /** What the host's own reader gets: the page or material the person opened from the library. */
 export type HostWikiReaderProps = { page: HostWikiPage };
 
@@ -188,6 +191,13 @@ export type HostLobbyTools = {
   announcements?: () => Promise<readonly HostAnnouncement[]>;
   /** The person's stickies, newest first. Editing them happens in the host's own widget. */
   stickies?: () => Promise<readonly HostSticky[]>;
+  /**
+   * The host's own stickies (list, add, edit, colour, delete, all on the person's real notes),
+   * mounted in the Stickies panel that the sticky note pads on the desks open. Without it the
+   * panel lists `stickies` read-only with a link to the host, and without that it says stickies
+   * are available inside the host. The lobby keeps the room's keys away while it has focus.
+   */
+  StickyNotes?: ComponentType<HostStickyNotesProps>;
   quickLinks?: () => Promise<readonly HostQuickLink[]>;
   /**
    * The person's inbox, unread first then newest first, for the Inbox panel (and the mailbox in
@@ -270,6 +280,116 @@ export type HostLobbyTools = {
   nas?: HostNas;
   /** The host's own NAS browser, shown instead of the lobby's when given. */
   NasBrowser?: ComponentType;
+  /**
+   * Voice and video calls through the host's own chat calls, for the desk phones in the rooms.
+   * Without it a phone says calls are only available inside the host.
+   */
+  phone?: HostPhone;
+  /**
+   * The host's own infrastructure numbers for the server room's Server status panel, shown as an
+   * extra tab beside Plaza's own server. Read in the person's browser; the host decides who may see
+   * what. Without it the panel shows Plaza's server only.
+   */
+  serverStats?: HostServerStats;
+  /**
+   * The host's archived work (closed work items, archived pages) for the archive room's index
+   * terminal, shown as an extra tab beside Plaza's own archive. Without it that tab says the
+   * archive of work lives in the host.
+   */
+  archive?: HostArchive;
+};
+
+/** One number on the host's server tab: a gauge when `max` is given, else a plain value. */
+export type HostServerMetric = {
+  id: string;
+  /** "API p95", "Database CPU". */
+  label: string;
+  value: number;
+  /** Shown after the value: "%", "ms", "req/s". */
+  unit?: string;
+  /** The gauge's full scale (100 for a percentage); null or missing for a plain number. */
+  max?: number | null;
+  /** The host's own judgement; the lobby colours the light by it (missing: no light). */
+  level?: "ok" | "warn" | "alarm";
+  /** A group heading the metric sits under ("Web", "Database"); missing: "Other". */
+  group?: string;
+};
+
+export type HostServerStats = {
+  /** The tab's name: "Space". */
+  name: string;
+  /** The numbers now. The lobby polls it while the panel is open (about every 10 seconds). Throws when it cannot. */
+  read: () => Promise<readonly HostServerMetric[]>;
+};
+
+export type HostArchiveItem = {
+  id: string;
+  title: string;
+  kind: "work-item" | "page" | "other";
+  /** A short line under the title: a project, a key, who archived it. */
+  detail?: string | null;
+  /** When it was archived or closed (ISO time), or null. */
+  archivedAt: string | null;
+  /** The host's own page for it, opened in a new tab. */
+  href: string;
+};
+
+export type HostArchive = {
+  /** The tab's name: "Space". */
+  name: string;
+  /** Archived things matching `query`; an empty query answers with the most recently archived. */
+  search: (query: string) => Promise<readonly HostArchiveItem[]>;
+};
+
+export type HostCallKind = "voice" | "video";
+
+/**
+ * Where the person's call stands, as the host's call feature sees it: `calling` (they rang
+ * someone, it rings there), `ringing` (someone rings them), `connecting`, `connected`, or `idle`.
+ */
+export type HostCallStatus = "idle" | "calling" | "ringing" | "connecting" | "connected";
+
+export type HostCallState = {
+  status: HostCallStatus;
+  /** The other person (the host's user id, the same as their Plaza `sub`), or null. */
+  with: string | null;
+  /** Their name for the panel, or null when the host does not know it. */
+  name: string | null;
+  video: boolean;
+};
+
+/** Someone the phone can call: a coworker in the host (offline people too). */
+export type HostPhoneContact = {
+  /** The host's user id, the same as their Plaza `sub`. */
+  id: string;
+  name: string;
+  /** An `https:` URL or host path, or null for initials. */
+  avatar: string | null;
+  /** A short line under the name (a department, a job title), or null. */
+  detail?: string | null;
+};
+
+/**
+ * The host's calls. The call itself (ringing, the call screen, the camera and microphone) is the
+ * host's own and shows over the lobby; the lobby only dials, mirrors the state on the desk phones
+ * (the handset lifts, the phone rings) and offers answer and hang up.
+ */
+export type HostPhone = {
+  /**
+   * Rings `personId` (a host user id). Resolves once the call is placed; the host shows the call.
+   * Throws with a readable message when it cannot (no connection, already in a call, not allowed).
+   */
+  call: (personId: string, kind: HostCallKind) => Promise<void>;
+  /** Everyone the person may call, for the contact list; the lobby adds who is online. */
+  contacts?: () => Promise<readonly HostPhoneContact[]>;
+  /** The call state now: the same object until it changes (React reads it as a store snapshot). */
+  state: () => HostCallState;
+  /** Calls `listener` on every change of the call state. Returns the unsubscribe. */
+  subscribe: (listener: () => void) => () => void;
+  /** Picks up a ringing call. */
+  answer?: (video: boolean) => void;
+  /** Ends the call, or declines a ringing one. */
+  hangUp?: () => void;
 };
 
 /**

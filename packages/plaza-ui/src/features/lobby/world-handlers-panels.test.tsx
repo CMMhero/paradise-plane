@@ -99,11 +99,26 @@ const person = (sub: string, name: string, patch: Partial<LobbyPeekPerson> = {})
 
 test("every panel handler names objects that exist, and the verbs are the asked ones", () => {
   const handlers = panelHandlers();
-  expect(Object.keys(handlers).sort()).toEqual(["camera", "doodle", "prop:laptop", "prop:piano", "tv"]);
+  // Feature tables spread in (wardrobe, golf) add their own keys; these must all be there.
+  expect(Object.keys(handlers)).toEqual(
+    expect.arrayContaining([
+      "camera",
+      "doodle",
+      "prop:laptop",
+      "prop:mirror",
+      "prop:piano",
+      "prop:shoerack",
+      "prop:shoerack-small",
+      "prop:vanity",
+      "tv",
+      "tv:training-display",
+    ]),
+  );
   expect(handlers.tv.verb()).toBe("Watch together");
   expect(objects.filter(({ object }) => object.kind === "tv").map(({ object }) => object.id)).toEqual([
     "tv",
     "tv-training",
+    "tv-gym",
   ]);
   // The library laptops (bind "laptop") come from the contracts' room data; the handler key is what matters here.
   expect(withBind("laptop").length === 0 || withBind("laptop").every(({ object }) => object.kind === "prop")).toBe(

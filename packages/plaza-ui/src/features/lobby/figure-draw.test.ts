@@ -5,9 +5,12 @@ import {
   LOBBY_BEARDS,
   LOBBY_BROWS,
   LOBBY_CHEEKS,
+  LOBBY_EARS,
   LOBBY_EXTRAS,
+  LOBBY_EYE_COLORS,
   LOBBY_EYES,
   LOBBY_GLASSES,
+  LOBBY_HAIR_COLORS,
   LOBBY_HAIR_STYLES,
   LOBBY_HATS,
   LOBBY_MOUTHS,
@@ -17,13 +20,14 @@ import {
   LOBBY_PETS,
   LOBBY_SHOES,
   LOBBY_SKINS,
+  LobbyAvatar,
   LobbyShape,
   randomLook,
   seededRandom,
-  type LobbyAvatar,
   type LobbyFacing,
 } from "@plaza/contracts";
 import { describe, expect, test } from "vite-plus/test";
+import { HAIR, profileOf } from "./figure-head";
 import { LookCache, MAX_LOOKS, spriteScale } from "./figure-kit";
 import {
   ARM_W,
@@ -137,6 +141,41 @@ describe("drawFigure", () => {
   drawsEvery("pants", LOBBY_PANTS);
   drawsEvery("shoes", LOBBY_SHOES);
   drawsEvery("shape", LobbyShape.options);
+  drawsEvery("ears", LOBBY_EARS);
+  drawsEvery("eye_color", [null, ...LOBBY_EYE_COLORS, "#123abc"]);
+  drawsEvery("hair_color", [...LOBBY_HAIR_COLORS, "#ff00aa"]);
+
+  test("an older saved look (no eye colour or ears keys) still parses and draws", () => {
+    const { eye_color: _e, ears: _r, ...old } = { ...drawnBase, hair: "long" as const };
+    const look = LobbyAvatar.parse(old);
+    expect(look.eye_color).toBeNull();
+    expect(look.ears).toBe("round");
+    for (const facing of FACINGS) {
+      const { ctx } = fakeContext();
+      expect(() => drawFigure(ctx, figure(look, facing))).not.toThrow();
+    }
+  });
+
+  test("head coverings hide the hair and ears they cover", () => {
+    const covered = fakeContext();
+    const open = fakeContext();
+    drawFigure(covered.ctx, figure({ ...drawnBase, hair: "afro", hat: "hijab" }, "down"));
+    drawFigure(open.ctx, figure({ ...drawnBase, hair: "afro", hat: "kopiah" }, "down"));
+    expect(covered.calls.get("arc") ?? 0).toBeLessThan(open.calls.get("arc") ?? 0);
+  });
+
+  test("hairlines: every style has whole points, and the side-on line runs round to the nape", () => {
+    for (const [name, style] of Object.entries(HAIR)) {
+      expect(style.line.length % 2, name).toBe(0);
+      expect(style.line.length, name).toBeGreaterThanOrEqual(6);
+      const side = profileOf(style);
+      expect(side.length % 2, name).toBe(0);
+      // Starts toward the face (positive x), ends at the back of the head at the nape.
+      expect(side[0]!, name).toBeGreaterThan(0);
+      expect(side[side.length - 2]!, name).toBeLessThan(-0.9);
+      expect(side[side.length - 1]!, name).toBeCloseTo(style.nape + 0.05);
+    }
+  });
 
   test("hair under a covering hat leaves out what would poke through", () => {
     for (const hair of LOBBY_HAIR_STYLES)

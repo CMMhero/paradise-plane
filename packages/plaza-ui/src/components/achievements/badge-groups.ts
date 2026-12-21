@@ -26,6 +26,15 @@ const GROUP_ORDER: readonly AchievementGroup[] = [
 export const isMaskedSecret = (achievement: Pick<Achievement, "hidden" | "tiers">) =>
   achievement.hidden && achievement.tiers.every((tier) => tier.awarded_at === null);
 
+/**
+ * How many of the lobby's hidden achievements are earned, out of all of them. Names stay masked:
+ * the strip only counts. Hidden achievements in other sections do not count.
+ */
+export function secretsProgress(achievements: readonly Achievement[]): { found: number; total: number } {
+  const secrets = achievements.filter((achievement) => achievement.hidden && achievement.group === "lobby");
+  return { found: secrets.filter((achievement) => !isMaskedSecret(achievement)).length, total: secrets.length };
+}
+
 /** Tailwind columns for a card's tier row: one per tier. */
 export const tierColumns = (count: number) =>
   count === 1 ? "grid-cols-1" : count === 2 ? "grid-cols-2" : "grid-cols-3";
