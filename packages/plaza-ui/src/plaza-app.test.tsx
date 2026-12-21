@@ -226,11 +226,12 @@ describe("PlazaApp under React 18", () => {
 });
 
 describe("plazaNav", () => {
-  test("lists the seven areas, no Home, with a key, label, path under the mount, a Lucide icon name and its features", async () => {
+  test("lists the eight areas, no Home, with a key, label, path under the mount, a Lucide icon name and its features", async () => {
     const { plazaNav } = await import("./index");
     expect(plazaNav.map((item) => item.key)).toEqual([
       "arena",
       "games",
+      "cards",
       "focus",
       "lobby",
       "radio",
@@ -249,9 +250,11 @@ describe("plazaNav", () => {
 
   test("plazaNavFor hides areas whose features are all off", async () => {
     const { plazaNavFor } = await import("./index");
-    expect(plazaNavFor(undefined)).toHaveLength(7);
-    expect(plazaNavFor(null)).toHaveLength(7);
-    expect(plazaNavFor([])).toEqual([]);
+    expect(plazaNavFor(undefined)).toHaveLength(8);
+    expect(plazaNavFor(null)).toHaveLength(8);
+    // Cards rides on the Arena switch, like the server's cards module.
+    expect(plazaNavFor([]).map((item) => item.key)).toEqual([]);
     expect(plazaNavFor(["sap-lab", "radio"]).map((item) => item.key)).toEqual(["games", "radio"]);
+    expect(plazaNavFor(["arena"]).map((item) => item.key)).toEqual(["arena", "cards"]);
   });
 });

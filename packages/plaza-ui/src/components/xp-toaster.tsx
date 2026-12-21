@@ -36,12 +36,13 @@ export function XpToaster() {
     refetchOnWindowFocus: true,
   });
   const [queue, setQueue] = useState<Shown[]>([]);
-  const since = useRef<string | null>(read());
+  const since = useRef<string | null | undefined>(undefined);
   const counter = useRef(0);
 
   useEffect(() => {
     const recent = query.data?.recent;
     if (!recent) return;
+    if (since.current === undefined) since.current = read();
     const mark = since.current;
     since.current = newestWritten(recent, mark ?? new Date().toISOString());
     write(since.current);
@@ -49,7 +50,9 @@ export function XpToaster() {
     const fresh = freshXp(recent, mark);
     if (!fresh) return;
     const label = fresh.first.reason.issue_name;
-    setQueue((current) => [...current, { id: (counter.current += 1), xp: fresh.xp, label }]);
+    counter.current += 1;
+    const shown = { id: counter.current, xp: fresh.xp, label };
+    setQueue((current) => [...current, shown]);
   }, [query.data]);
 
   return (

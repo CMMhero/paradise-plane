@@ -1,0 +1,112 @@
+import type { SeasonTrophy } from "@plaza/contracts";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, test } from "vite-plus/test";
+import { elbow, gateValve } from "../../components/cards/fixtures";
+import { gainedPacks } from "../../components/cards/pack-toaster";
+import { packsLabel } from "../../components/cards/open-packs-cta";
+import type { CardsMe } from "../../lib/cards-api";
+import { CoverPicker } from "./cover-picker";
+import { Pocket } from "./pocket";
+import { quarterLabel, trophyView, TrophyShelf } from "./trophy-shelf";
+
+const covers: CardsMe["covers"] = [
+  { id: "bara", name: "Bara", unlocked: true, requirement: "Free" },
+  { id: "leather", name: "Leather", unlocked: false, requirement: "Reach level 10" },
+  { id: "gold", name: "Gold", unlocked: false, requirement: "Coming with Wrapped" },
+];
+
+describe("covers", () => {
+  test("a locked cover is disabled and shows what unlocks it; the picked one is pressed", () => {
+    const html = renderToStaticMarkup(<CoverPicker covers={covers} selected="bara" onPick={() => {}} />);
+    expect(html).toMatch(/<button[^>]*aria-pressed="true"[^>]*data-cover="bara"/);
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*data-cover="leather"[^>]*data-locked="true"/);
+    expect(html).toContain("Reach level 10");
+    expect(html).toContain("Coming with Wrapped");
+    expect(html).not.toMatch(/data-cover="bara"[^>]*disabled/);
+  });
+
+  test("a failed pick shows its message", () => {
+    expect(
+      renderToStaticMarkup(
+        <CoverPicker covers={covers} selected="bara" error="That cover is still locked." onPick={() => {}} />,
+      ),
+    ).toContain("still locked");
+  });
+});
+
+describe("pockets", () => {
+  test("an owned card shows the card with its finish and a count; a missing one shows number and silhouette", () => {
+    const own = renderToStaticMarkup(
+      <Pocket
+        slot={{
+          key: "a",
+          card: gateValve,
+          finish: "special",
+          owned: { card_id: gateValve.id, finish: "special", count: 2, first_at: "", serials: [12, 7] },
+        }}
+        total={412}
+        onInspect={() => {}}
+      />,
+    );
+    expect(own).toContain('data-slot-state="owned"');
+    expect(own).toContain("SE 07/50");
+    expect(own).toContain("×2");
+    const missing = renderToStaticMarkup(
+      <Pocket slot={{ key: "b", card: elbow, finish: "standard", owned: null }} total={412} onInspect={() => {}} />,
+    );
+    expect(missing).toContain('data-slot-state="missing"');
+    expect(missing).toContain("014/412");
+    expect(missing).toContain("/public/cards/art/elbow-cs.webp");
+    expect(missing).not.toContain("tcg-card");
+  });
+
+  test("an empty pocket for a finish names the finish", () => {
+    const html = renderToStaticMarkup(
+      <Pocket slot={{ key: "c", card: elbow, finish: "foil", owned: null }} total={412} onInspect={() => {}} />,
+    );
+    expect(html).toContain("FOIL");
+  });
+});
+
+describe("trophy shelf", () => {
+  const trophy = (over: Partial<SeasonTrophy>): SeasonTrophy => ({
+    season: "2026-Q3",
+    kind: "person",
+    place: 1,
+    score: 1234,
+    division: null,
+    awarded_at: "2026-10-01T00:00:00+07:00",
+    ...over,
+  });
+
+  test("gold, silver and bronze cups for places 1 to 3, a pink one for the division", () => {
+    expect(trophyView(trophy({ place: 1 })).tone).toBe("gold");
+    expect(trophyView(trophy({ place: 2 })).tone).toBe("silver");
+    expect(trophyView(trophy({ place: 3 })).tone).toBe("bronze");
+    expect(trophyView(trophy({ kind: "division" })).tone).toBe("division");
+    expect(trophyView(trophy({ place: 1 })).detail).toBe("Q3 2026 · 1,234 XP");
+    expect(quarterLabel("2026-Q4")).toBe("Q4 2026");
+  });
+
+  test("the shelf draws one cup per trophy and explains an empty shelf", () => {
+    const full = renderToStaticMarkup(<TrophyShelf trophies={[trophy({}), trophy({ season: "2026-Q2", place: 2 })]} />);
+    expect(full.match(/tcg-trophy"/g)).toHaveLength(2);
+    expect(full).toContain("Season champion");
+    expect(full).toContain("Runner-up");
+    expect(renderToStaticMarkup(<TrophyShelf trophies={[]} />)).toContain("No trophies yet");
+  });
+});
+
+describe("pack call to action and toast", () => {
+  test("the button says how many packs wait", () => {
+    expect(packsLabel(3)).toBe("Open packs (3)");
+  });
+
+  test("the toast fires only when the pack count grows past the last seen one", () => {
+    expect(gainedPacks(null, 4)).toBe(false);
+    expect(gainedPacks(2, 3)).toBe(true);
+    expect(gainedPacks(3, 3)).toBe(false);
+    expect(gainedPacks(5, 1)).toBe(false);
+    expect(gainedPacks(Number.NaN, 2)).toBe(false);
+  });
+});
