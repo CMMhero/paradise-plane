@@ -79,13 +79,13 @@ export function drawReception(
   const pose = receptionistPose(now, frame.people, reducedMotion);
   // The name on the logo wall, in brushed gold.
   ctx.save();
-  ctx.font = canvasFont(font, 15, 800);
+  ctx.font = canvasFont(font, 13, 800);
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillStyle = "rgba(60,40,10,0.35)";
-  ctx.fillText("PARADISE", 661, 64);
+  ctx.fillText("PARADISE PERKASA", 661, 64);
   ctx.fillStyle = "#c99a3c";
-  ctx.fillText("PARADISE", 660, 63);
+  ctx.fillText("PARADISE PERKASA", 660, 63);
   ctx.font = canvasFont(font, 6, 600);
   ctx.fillStyle = "#6b4a1e";
   ctx.fillText("PIPES · FLANGES · FITTINGS", 660, 78);

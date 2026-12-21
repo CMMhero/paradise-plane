@@ -1,39 +1,32 @@
-import type { WeekId } from "@plaza/contracts";
+import type { QuarterId } from "@plaza/contracts";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
-import { CrownsCard } from "./components/crowns-card";
 import { DivisionsList } from "./components/divisions-list";
 import { HiddenAccounts } from "./components/hidden-accounts";
 import { PeopleList } from "./components/people-list";
 import { SeasonView } from "./components/season-view";
-import { WeekPicker } from "./components/week-picker";
-import { Button } from "../../components/ui/button";
+import { SeasonPicker } from "./components/season-picker";
+import { TrophiesCard } from "./components/trophies-card";
 import { Card } from "../../components/ui/card";
 import { Label } from "../../components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../components/ui/tabs";
 import {
-  fetchCrowns,
   fetchDepartment,
   fetchDivisions,
   fetchHidden,
   fetchPeople,
+  fetchPodium,
   fetchSeason,
+  fetchTrophies,
   hideAccount,
+  seasonAt,
   seasonLabel,
-  shiftSeason,
-  weekLabel,
 } from "./api";
 import { Skeleton } from "../../components/ui/skeleton";
 import { fetchXpMe } from "../../lib/xp";
 
 type Tab = "people" | "divisions" | "department" | "season";
-
-const currentSeason = () =>
-  new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta", year: "numeric", month: "2-digit" })
-    .format(new Date())
-    .slice(0, 7);
 
 const keep = { placeholderData: keepPreviousData } as const;
 
@@ -46,36 +39,39 @@ function Status({ pending, failed }: { pending: boolean; failed: boolean }) {
 export function LeaderboardPage() {
   const queryClient = useQueryClient();
   const [tab, setTab] = useState<Tab>("people");
-  const [week, setWeek] = useState<WeekId | null>(null);
+  const [season, setSeason] = useState<QuarterId | null>(null);
+  const [today] = useState(() => seasonAt(new Date()));
   const [department, setDepartment] = useState<string | null>(null);
-  const [season, setSeason] = useState(currentSeason);
 
   // Only admins can read the hidden list, so a 200 here is what tells the page the viewer is one.
   const hiddenList = useQuery({ queryKey: ["leaderboard", "hidden"], queryFn: fetchHidden, retry: false });
   const admin = hiddenList.isSuccess;
-  const crowns = useQuery({ queryKey: ["leaderboard", "crowns"], queryFn: fetchCrowns, retry: false });
+  const podium = useQuery({ queryKey: ["leaderboard", "podium"], queryFn: () => fetchPodium(), retry: false });
+  const trophies = useQuery({ queryKey: ["leaderboard", "trophies"], queryFn: () => fetchTrophies(), retry: false });
   const level = useQuery({ queryKey: ["xp", "me"], queryFn: fetchXpMe, retry: false }).data?.level;
   const people = useQuery({
-    queryKey: ["leaderboard", "people", week],
-    queryFn: () => fetchPeople(week),
-    enabled: tab === "people",
+    queryKey: ["leaderboard", "people", season],
+    queryFn: () => fetchPeople(season),
+    // The season tab reads the bounds for the picker from this board.
+    enabled: tab === "people" || tab === "season",
     ...keep,
   });
   const divisions = useQuery({
-    queryKey: ["leaderboard", "divisions", week],
-    queryFn: () => fetchDivisions(week),
+    queryKey: ["leaderboard", "divisions", season],
+    queryFn: () => fetchDivisions(season),
     enabled: tab === "divisions",
     ...keep,
   });
   const dept = useQuery({
-    queryKey: ["leaderboard", "department", week, department],
-    queryFn: () => fetchDepartment(week, department),
+    queryKey: ["leaderboard", "department", season, department],
+    queryFn: () => fetchDepartment(season, department),
     enabled: tab === "department",
     ...keep,
   });
+  const classSeason = season ?? today;
   const seasonBoard = useQuery({
-    queryKey: ["leaderboard", "season", season],
-    queryFn: () => fetchSeason(season),
+    queryKey: ["leaderboard", "season", classSeason],
+    queryFn: () => fetchSeason(classSeason),
     enabled: tab === "season",
     ...keep,
   });
@@ -84,11 +80,11 @@ export function LeaderboardPage() {
     onSettled: () => queryClient.invalidateQueries({ queryKey: ["leaderboard"] }),
   });
 
-  const weekInfo = { people, divisions, department: dept }[tab as "people" | "divisions" | "department"]?.data?.week;
+  const info = { people, divisions, department: dept, season: people }[tab]?.data?.season;
 
   return (
     <section className="flex flex-col gap-4">
-      {crowns.data && <CrownsCard crowns={crowns.data} />}
+      {podium.data && <TrophiesCard podium={podium.data} mine={trophies.data?.trophies ?? []} />}
 
       <Tabs value={tab} onValueChange={(value) => setTab(value as Tab)}>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -98,32 +94,7 @@ export function LeaderboardPage() {
             <TabsTrigger value="department">My department</TabsTrigger>
             <TabsTrigger value="season">Season</TabsTrigger>
           </TabsList>
-          {tab === "season" ? (
-            <div className="flex items-center gap-2 self-start">
-              <Button
-                size="icon"
-                variant="outline"
-                aria-label="Previous month"
-                onClick={() => setSeason(shiftSeason(season, -1))}
-              >
-                <ChevronLeft aria-hidden />
-              </Button>
-              <span className="min-w-32 text-center text-13 font-medium" aria-live="polite">
-                {seasonLabel(season)}
-              </span>
-              <Button
-                size="icon"
-                variant="outline"
-                aria-label="Next month"
-                disabled={season >= currentSeason()}
-                onClick={() => setSeason(shiftSeason(season, 1))}
-              >
-                <ChevronRight aria-hidden />
-              </Button>
-            </div>
-          ) : (
-            weekInfo && <WeekPicker week={weekInfo} onChange={setWeek} />
-          )}
+          {info && <SeasonPicker season={info} onChange={setSeason} />}
         </div>
 
         <TabsContent value="people">
@@ -132,8 +103,10 @@ export function LeaderboardPage() {
             <PeopleList
               entries={people.data.entries}
               me={people.data.me}
-              caption={`People ranked by XP, ${weekLabel(people.data.week.id)}`}
-              empty={people.data.week.closed ? "Nobody earned XP that week." : "Nobody has earned XP yet this week."}
+              caption={`People ranked by XP, ${seasonLabel(people.data.season.id)}`}
+              empty={
+                people.data.season.closed ? "Nobody earned XP that season." : "Nobody has earned XP yet this season."
+              }
               onHide={admin ? hide.mutate : undefined}
               level={level}
             />
@@ -172,7 +145,7 @@ export function LeaderboardPage() {
                 <PeopleList
                   entries={dept.data.entries}
                   me={dept.data.me}
-                  caption={`${dept.data.department.nama}, ${weekLabel(dept.data.week.id)}`}
+                  caption={`${dept.data.department.nama}, ${seasonLabel(dept.data.season.id)}`}
                   empty="Nobody in this department yet."
                   onHide={admin ? hide.mutate : undefined}
                   level={level}

@@ -5,7 +5,10 @@ import {
   HiddenAccount,
   PeopleBoard,
   SeasonBoard,
+  SeasonPodium,
+  Trophies,
   type Movement,
+  type QuarterId,
   type WeekId,
 } from "@plaza/contracts";
 import { z } from "zod";
@@ -19,18 +22,25 @@ async function request<T>(method: "GET" | "PUT" | "DELETE", path: string, schema
   return (schema ? schema.parse(await response.json()) : undefined) as T;
 }
 
-const weekQuery = (week: WeekId | null) => (week ? `&week=${week}` : "");
+const seasonQuery = (season: QuarterId | null) => (season ? `&season=${season}` : "");
 
-export const fetchPeople = (week: WeekId | null) =>
-  request("GET", `/leaderboard?scope=people${weekQuery(week)}`, PeopleBoard);
-export const fetchDivisions = (week: WeekId | null) =>
-  request("GET", `/leaderboard?scope=divisions${weekQuery(week)}`, DivisionBoard);
-export const fetchDepartment = (week: WeekId | null, department: string | null) =>
+export const fetchPeople = (season: QuarterId | null) =>
+  request("GET", `/leaderboard?scope=people${seasonQuery(season)}`, PeopleBoard);
+export const fetchDivisions = (season: QuarterId | null) =>
+  request("GET", `/leaderboard?scope=divisions${seasonQuery(season)}`, DivisionBoard);
+export const fetchDepartment = (season: QuarterId | null, department: string | null) =>
   request(
     "GET",
-    `/leaderboard?scope=department${weekQuery(week)}${department ? `&department=${encodeURIComponent(department)}` : ""}`,
+    `/leaderboard?scope=department${seasonQuery(season)}${department ? `&department=${encodeURIComponent(department)}` : ""}`,
     DepartmentBoard,
   );
+/** The latest season that has trophies, or the one given. */
+export const fetchPodium = (season?: QuarterId) =>
+  request("GET", `/leaderboard/podium${season ? `?season=${season}` : ""}`, SeasonPodium);
+/** The trophies a person holds; the viewer's own without `sub`. */
+export const fetchTrophies = (sub?: string) =>
+  request("GET", `/leaderboard/trophies${sub ? `?sub=${encodeURIComponent(sub)}` : ""}`, Trophies);
+/** Old weekly crowns, history only. */
 export const fetchCrowns = () => request("GET", "/leaderboard/crowns", Crowns);
 export const fetchSeason = (season: string) => request("GET", `/leaderboard/season?season=${season}`, SeasonBoard);
 export const fetchHidden = () => request("GET", "/leaderboard/hidden", z.array(HiddenAccount));
@@ -60,16 +70,6 @@ function idOfMonday(monday: number): WeekId {
 
 export const shiftWeek = (id: WeekId, weeks: number): WeekId => idOfMonday(mondayOf(id) + weeks * 7 * DAY_MS);
 
-/** Week ids from `earliest` to `latest`, newest first, at most `limit` of them. */
-export function weekIdsBetween(earliest: WeekId, latest: WeekId, limit = 52): WeekId[] {
-  const ids: WeekId[] = [];
-  for (let id = latest; ids.length < limit; id = shiftWeek(id, -1)) {
-    ids.push(id);
-    if (id <= earliest) break;
-  }
-  return ids;
-}
-
 const DAY = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 
 /** `7 Dec to 13 Dec` for a week id. */
@@ -91,17 +91,55 @@ export function movementText(movement: Movement): { glyph: string; spoken: strin
     case "new":
       return { glyph: "New", spoken: "New on the board" };
     case "same":
-      return { glyph: "–", spoken: "Same place as last week" };
+      return { glyph: "–", spoken: "Same place as last season" };
   }
 }
 
-const SEASON_FORMAT = new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
-export const seasonLabel = (season: string) => SEASON_FORMAT.format(new Date(`${season}-01T00:00:00Z`));
+function parseSeason(id: string): { year: number; quarter: number } {
+  const [year, quarter] = id.split("-Q").map(Number) as [number, number];
+  return { year, quarter };
+}
 
-export function shiftSeason(season: string, months: number): string {
-  const [year, month] = season.split("-").map(Number) as [number, number];
-  const index = year * 12 + (month - 1) + months;
-  return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, "0")}`;
+const MONTH = new Intl.DateTimeFormat("en-GB", { month: "short", timeZone: "UTC" });
+
+/** `Oct–Dec 2026` for a season id. */
+export function seasonRangeLabel(id: string): string {
+  const { year, quarter } = parseSeason(id);
+  const first = Date.UTC(year, (quarter - 1) * 3, 1);
+  const last = Date.UTC(year, (quarter - 1) * 3 + 2, 1);
+  return `${MONTH.format(first)}–${MONTH.format(last)} ${year}`;
+}
+
+/** `Season 4 · Oct–Dec 2026`. */
+export const seasonLabel = (id: string): string => `Season ${parseSeason(id).quarter} · ${seasonRangeLabel(id)}`;
+
+export function shiftSeason(id: string, quarters: number): QuarterId {
+  const { year, quarter } = parseSeason(id);
+  const index = year * 4 + (quarter - 1) + quarters;
+  return `${Math.floor(index / 4)}-Q${(index % 4) + 1}`;
+}
+
+/** Season ids from `earliest` to `latest`, newest first, at most `limit` of them. */
+export function seasonIdsBetween(earliest: string, latest: string, limit = 12): QuarterId[] {
+  const ids: QuarterId[] = [];
+  for (let id = latest as QuarterId; ids.length < limit; id = shiftSeason(id, -1)) {
+    ids.push(id);
+    if (id <= earliest) break;
+  }
+  return ids;
+}
+
+/** The season containing `at`, read in Jakarta. */
+export function seasonAt(at: Date): QuarterId {
+  const [year, month] = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Jakarta",
+    year: "numeric",
+    month: "2-digit",
+  })
+    .format(at)
+    .split("-")
+    .map(Number) as [number, number];
+  return `${year}-Q${Math.ceil(month / 3)}`;
 }
 
 export const percent = (rate: number | null) => (rate === null ? "–" : `${Math.round(rate * 100)}%`);

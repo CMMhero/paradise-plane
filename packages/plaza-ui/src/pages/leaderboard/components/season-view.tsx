@@ -3,7 +3,7 @@ import { Card, Section } from "../../../components/ui/card";
 import { PersonAvatar } from "./person-avatar";
 import { cn } from "../../../lib/utils";
 
-/** The month's season by flange class, highest class first. Read from the XP ledger; the XP page shows your own progress. */
+/** The quarter's season by flange class, highest class first. Read from the XP ledger; the XP page shows your own progress. */
 export function SeasonView({ board }: { board: SeasonBoard }) {
   if (board.classes.length === 0) {
     return <Card className="text-13 text-secondary">No XP this season yet.</Card>;

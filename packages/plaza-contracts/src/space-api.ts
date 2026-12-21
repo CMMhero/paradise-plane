@@ -122,6 +122,16 @@ export const SpaceIssue = z.object({
 });
 export type SpaceIssue = z.infer<typeof SpaceIssue>;
 
+/**
+ * `GET issues/completed/?limit=&after_at=&after_id=`: completed items ordered by (completed_at, id),
+ * each with the shape of `GET issues/<id>/`. `next` is the cursor for the following page, null on the last.
+ */
+export const SpaceCompletedIssuePage = z.object({
+  results: z.array(SpaceIssue),
+  next: z.object({ after_at: z.string(), after_id: z.string() }).nullable(),
+});
+export type SpaceCompletedIssuePage = z.infer<typeof SpaceCompletedIssuePage>;
+
 /** `GET users/<sub>/issues/?open=1`: open items assigned to the person, closest due date first, at most 200. */
 export const SpaceOpenIssue = z.object({
   id: z.string(),

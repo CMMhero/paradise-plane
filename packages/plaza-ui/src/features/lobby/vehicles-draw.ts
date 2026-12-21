@@ -1,3 +1,4 @@
+import { drawParadiseMark, MARK_RED } from "./paradise-mark.ts";
 import type { LobbyRoomDef } from "@plaza/contracts";
 import { skyAt } from "./sky";
 import { CYCLE_S, LENGTH, vehiclesIn, WHEEL_R, type VehiclePose } from "./vehicles";
@@ -205,14 +206,7 @@ function boxTruck(ctx: Ctx, v: VehiclePose, lights: Lights) {
   ctx.beginPath();
   ctx.arc(rear + 136, -90, 13, 0, TAU);
   ctx.fill();
-  ctx.fillStyle = v.colour;
-  ctx.beginPath();
-  ctx.arc(rear + 136, -90, 9, 0, TAU);
-  ctx.fill();
-  ctx.fillStyle = "#ffffff";
-  ctx.beginPath();
-  ctx.arc(rear + 136, -90, 3.5, 0, TAU);
-  ctx.fill();
+  drawParadiseMark(ctx, rear + 136, -90, 14, MARK_RED);
   // The back: open doors show the crates still inside.
   if (v.doors > 0) {
     rounded(ctx, rear, boxTop + 10, 30, 106, 3, "#2a2b2f");

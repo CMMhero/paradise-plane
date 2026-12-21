@@ -5,13 +5,13 @@ import { Input } from "../../components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../components/ui/tabs";
 import { useHostLobbyTools, type HostArchive, type HostArchiveItem } from "../../host-lobby-tools";
 import { safeHref } from "../../lib/safe-href";
-import { seasonLabel, shiftSeason, shiftWeek, weekLabel } from "../../pages/leaderboard/api";
+import { seasonAt, seasonLabel, shiftSeason, shiftWeek, weekLabel } from "../../pages/leaderboard/api";
 import { apiJson } from "../common/http";
 
 /**
  * The archive's index terminal: what Plaza already keeps of the past, read from the routes that
  * serve it elsewhere. Past weeks' crowns (`GET /api/leaderboard/crowns?week=`, written by the
- * crown job) and past seasons' class boards (`GET /api/leaderboard/season?season=`). A host that
+ * crown job, retired in 2.36: history only) and past seasons' class boards (`GET /api/leaderboard/season?season=`). A host that
  * offers `archive` (archived work items and pages) gets an extra tab; Plaza on its own says
  * where archived work lives. Nothing here writes anything.
  */
@@ -52,9 +52,9 @@ export async function loadCrownWeeks(weeks = ARCHIVE_WEEKS): Promise<Crowns[]> {
   );
 }
 
-/** The seasons before this month's, newest first; a season nobody played is left out. */
+/** The seasons (quarters) before the current one, newest first; a season nobody played is left out. */
 export async function loadPastSeasons(now = new Date(), count = ARCHIVE_SEASONS): Promise<SeasonBoard[]> {
-  const current = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}`;
+  const current = seasonAt(now);
   const boards = await Promise.all(
     Array.from({ length: count }, (_, i) =>
       apiJson(SeasonBoard, `/leaderboard/season?season=${shiftSeason(current, -(i + 1))}`).catch(() => null),

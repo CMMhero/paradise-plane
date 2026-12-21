@@ -166,7 +166,7 @@ function Leaderboard({ w, h }: Props) {
   const me = board.data.me;
   if (w === 1 && h === 1) {
     return (
-      <Shell label="This week">
+      <Shell label="This season">
         <span className="sb-big">{me?.rank ? `#${me.rank}` : "–"}</span>
         <span className="sb-muted sb-clip">
           {me ? `${me.xp} XP` : ""}
@@ -178,9 +178,9 @@ function Leaderboard({ w, h }: Props) {
   const top = ranked.slice(0, h >= 2 || w >= 2 ? 5 : 3);
   if (h === 1 && w >= 2) {
     return (
-      <Shell label="Top five this week" more={{ to: "/arena?tab=leaderboard", text: "All" }}>
+      <Shell label="Top five this season" more={{ to: "/arena?tab=leaderboard", text: "All" }}>
         {top.length === 0 ? (
-          <p className="sb-muted">Nobody has XP this week yet.</p>
+          <p className="sb-muted">Nobody has XP this season yet.</p>
         ) : (
           <ol className="sb-podium">
             {top.map((person) => (
@@ -198,9 +198,9 @@ function Leaderboard({ w, h }: Props) {
     );
   }
   return (
-    <Shell label="This week" more={{ to: "/arena?tab=leaderboard", text: "All" }}>
+    <Shell label="This season" more={{ to: "/arena?tab=leaderboard", text: "All" }}>
       {top.length === 0 ? (
-        <p className="sb-muted">Nobody has XP this week yet.</p>
+        <p className="sb-muted">Nobody has XP this season yet.</p>
       ) : (
         <ol className="sb-list">
           {top.map((person) => (

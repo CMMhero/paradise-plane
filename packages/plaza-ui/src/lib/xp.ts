@@ -82,3 +82,16 @@ const TIMELINESS: Record<XpReason["timeliness"], string> = {
 
 export const factorsText = (reason: XpReason) =>
   `${reason.priority === "none" ? "no" : reason.priority} priority, ${TIMELINESS[reason.timeliness]}`;
+
+/** What the "+N XP" toast shows for the rows written since `since` (an ISO time). Backfilled, capped and zero rows stay silent. */
+export function freshXp(events: readonly XpEvent[], since: string): { xp: number; first: XpEvent } | null {
+  const fresh = events.filter(
+    (event) => event.created_at > since && event.kind !== "capped" && event.xp > 0 && !event.reason.backfill,
+  );
+  const first = fresh[0];
+  return first ? { xp: fresh.reduce((sum, event) => sum + event.xp, 0), first } : null;
+}
+
+/** The newest `created_at` in the list, or `fallback` when it is empty. */
+export const newestWritten = (events: readonly XpEvent[], fallback: string) =>
+  events.reduce((latest, event) => (event.created_at > latest ? event.created_at : latest), fallback);
