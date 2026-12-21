@@ -1,0 +1,55 @@
+import { Dialog } from "radix-ui";
+import { Button } from "../ui/button";
+import { finishLabel, RARITY_INFO, type CardDef, type Finish, type Rarity } from "./card-model";
+import { TcgCard } from "./tcg-card";
+
+export type Inspected = { card: CardDef; rarity?: Rarity; finish?: Finish; serial?: number | null; total?: number };
+
+/** A card up close on a dimmed backdrop, with stronger tilt. Opened from the book and from a pack summary. */
+export function CardInspector({ inspected, onClose }: { inspected: Inspected | null; onClose: () => void }) {
+  return (
+    <Dialog.Root open={inspected !== null} onOpenChange={(open) => !open && onClose()}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="tcg-root fixed inset-0 z-50 bg-black/80 backdrop-blur-sm" />
+        <Dialog.Content
+          className="tcg-root tcg-nosel fixed inset-0 z-50 grid place-items-center p-4 outline-none"
+          onClick={(event) => event.target === event.currentTarget && onClose()}
+        >
+          {inspected && (
+            <>
+              <Dialog.Title className="sr-only">
+                {inspected.card.name}, {RARITY_INFO[inspected.rarity ?? inspected.card.rarity].label}
+                {inspected.finish && inspected.finish !== "standard"
+                  ? `, ${finishLabel(inspected.finish, inspected.serial)}`
+                  : ""}
+              </Dialog.Title>
+              <Dialog.Description className="sr-only">
+                Move your cursor or finger across the card to tilt it.
+              </Dialog.Description>
+              <TcgCard
+                card={inspected.card}
+                rarity={inspected.rarity}
+                finish={inspected.finish}
+                serial={inspected.serial}
+                total={inspected.total}
+                tilt={1.2}
+                className="tcg-inspect"
+              />
+              <p className="pointer-events-none absolute inset-x-0 bottom-5 text-center text-13 text-white/60">
+                Move your cursor or finger across the card
+              </p>
+            </>
+          )}
+          <Dialog.Close asChild>
+            <Button
+              variant="outline"
+              className="absolute top-4 right-4 border-white/20 bg-transparent text-white hover:bg-white/10"
+            >
+              Close
+            </Button>
+          </Dialog.Close>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}

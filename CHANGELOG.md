@@ -8,6 +8,18 @@ Date format: YYYY-MM-DD. Commit references point to this repository.
 
 ## 2026-12-21
 
+### Version 2.38.0
+
+- **2.37.0 to 2.38.0, minor.** A new Plaza module, Paradise TCG: a pack for
+  every level-up, 412 cards, pack opening and a collection book. The 10-minute
+  quick-close XP guard is retired for past and future work. No Space migration;
+  Plaza migration 0029 (additive). Operator steps:
+  - Plaza first, on the commit in `packages/plaza-ui/PLAZA_REF` (checklist in
+    `docs/RELEASE-2.38.md` of the Plaza repo). Already deployed with this
+    release, including `xp-backfill pay-quick-closes` and `xp-backfill trophies`.
+- **Plaza.** Cards under the Arena switch, card art from Plaza's public path,
+  the book in Space's look with covers and the trophy shelf.
+
 ### Version 2.37.0
 
 - **2.36.0 to 2.37.0, minor.** A lobby pass: a new Musholla room, gym lockers

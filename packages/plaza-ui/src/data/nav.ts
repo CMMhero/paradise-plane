@@ -1,5 +1,6 @@
 import { isFeatureOn, type PlazaFeature } from "@plaza/contracts";
 import {
+  BookMarked,
   Gamepad2,
   MonitorSmartphone,
   Radio,
@@ -13,6 +14,7 @@ import {
 /** Lucide icon names (kebab case) Plaza's areas use. Space draws them with its own Lucide. */
 export const ICONS = {
   trophy: Trophy,
+  "book-marked": BookMarked,
   "gamepad-2": Gamepad2,
   timer: Timer,
   "users-round": UsersRound,
@@ -41,6 +43,7 @@ export type NavItem = {
 export const NAV: readonly NavItem[] = [
   { path: "/arena", label: "Arena", icon: "trophy", features: ["arena"] },
   { path: "/games", label: "Games", icon: "gamepad-2", features: ["games", "sap-lab"] },
+  { path: "/cards", label: "Cards", icon: "book-marked", features: ["arena"] },
   { path: "/focus", label: "Focus", icon: "timer", features: ["focus"] },
   { path: "/lobby", label: "Lobby", icon: "users-round", features: ["lobby"] },
   { path: "/radio", label: "Radio", icon: "radio", features: ["radio"] },

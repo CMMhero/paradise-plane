@@ -1,0 +1,99 @@
+import type { Finish, Rarity } from "../../components/cards/card-model";
+import { RARITY_ORDER } from "../../components/cards/card-model";
+
+/** One card of an opened pack, as `POST /api/cards/packs/:id/open` returns it (slot order = reveal order). */
+export type Pull = {
+  slot: number;
+  card_id: string;
+  rarity: Rarity;
+  finish: Finish;
+  serial: number | null;
+  is_new: boolean;
+};
+
+/** [duration, peak] in ms of the entrance of a rare pull. Taps are ignored until the duration has passed. */
+export const ENTRANCE: Partial<Record<Rarity, readonly [number, number]>> = {
+  rare: [800, 520],
+  epic: [1150, 700],
+  legendary: [1900, 1380],
+  mythic: [2300, 1650],
+};
+
+/** 0 for a rare, up to 3 for a mythic; -1 for the commons, which only slide in. */
+export const rareLevel = (rarity: Rarity) => RARITY_ORDER.indexOf(rarity) - 2;
+
+export const entranceMs = (rarity: Rarity) => ENTRANCE[rarity]?.[0] ?? 0;
+
+/** Time the dealt stack takes to rise before the top card can be touched. */
+export const DEAL_MS = 800;
+/** Time the top card takes to fly off after a tap. */
+export const LEAVE_MS = 400;
+
+export type PackFlow =
+  | { phase: "sealed" }
+  | { phase: "ripping" }
+  | {
+      phase: "reveal";
+      cards: readonly Pull[];
+      /** The card on top of the stack. */
+      index: number;
+      /** Taps before this moment (ms, same clock as the events) do nothing: the entrance is still playing. */
+      busyUntil: number;
+      /** The top card is flying off; `advance` follows after `LEAVE_MS`. */
+      leaving: boolean;
+    }
+  | { phase: "summary"; cards: readonly Pull[] };
+
+export type PackFlowEvent =
+  | { type: "rip" }
+  | { type: "dealt"; cards: readonly Pull[]; now: number }
+  | { type: "tap"; now: number }
+  | { type: "advance"; now: number }
+  | { type: "reset" };
+
+export const initialFlow: PackFlow = { phase: "sealed" };
+
+/** Whether a tap at `now` would send the top card away. */
+export const canAdvance = (state: PackFlow, now: number) =>
+  state.phase === "reveal" && !state.leaving && now >= state.busyUntil;
+
+/**
+ * The pack flow as a pure state machine, so the timing rules are testable without a browser.
+ * `rip` tears the pack; `dealt` arrives once the open call is back and the wrapper is off, and the
+ * first card is locked for the rise plus its own entrance. A `tap` starts the exit of the top
+ * card unless it is locked or already leaving; `advance` (after `LEAVE_MS`) shows the next card
+ * and locks it for its entrance, or ends in the summary after the last one.
+ */
+export function packFlowReducer(state: PackFlow, event: PackFlowEvent): PackFlow {
+  switch (event.type) {
+    case "rip":
+      return state.phase === "sealed" ? { phase: "ripping" } : state;
+    case "dealt": {
+      if (state.phase !== "ripping") return state;
+      const first = event.cards[0];
+      if (!first) return { phase: "summary", cards: event.cards };
+      return {
+        phase: "reveal",
+        cards: event.cards,
+        index: 0,
+        busyUntil: event.now + DEAL_MS + entranceMs(first.rarity),
+        leaving: false,
+      };
+    }
+    case "tap":
+      return canAdvance(state, event.now) && state.phase === "reveal" ? { ...state, leaving: true } : state;
+    case "advance": {
+      if (state.phase !== "reveal" || !state.leaving) return state;
+      const next = state.cards[state.index + 1];
+      if (!next) return { phase: "summary", cards: state.cards };
+      return {
+        ...state,
+        index: state.index + 1,
+        leaving: false,
+        busyUntil: event.now + entranceMs(next.rarity),
+      };
+    }
+    case "reset":
+      return initialFlow;
+  }
+}

@@ -1,6 +1,7 @@
 import { CLASS_FLOORS, FLANGE_CLASSES, type LevelXp, type ReviewItem, type XpEvent, type XpMe } from "@plaza/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check } from "lucide-react";
+import { OpenPacksCta } from "../components/cards/open-packs-cta";
 import { Button } from "../components/ui/button";
 import { Badge } from "../components/ui/badge";
 import { Card, Section } from "../components/ui/card";
@@ -265,6 +266,7 @@ export function XpPage() {
       {xp.data && (
         <>
           <LevelCard level={xp.data.level} peakLevel={xp.data.peak_level} />
+          <OpenPacksCta />
           <SeasonCard xp={xp.data} />
           <ClassLadder current={xp.data.flange_class} />
           <RecentGrants events={xp.data.recent} />

@@ -1,0 +1,26 @@
+{
+  "version": "2.38.0",
+  "date": "2026-12-21",
+  "entries": [
+    {
+      "type": "Added",
+      "text": "Paradise TCG: every time you level up in Plaza you get a pack of five collectible cards. Find it under Cards in Plaza."
+    },
+    {
+      "type": "Added",
+      "text": "412 cards of the items in our yard, from elbows and flanges to valves, containers and pallets. Rarer materials make rarer cards, and any card can come as Foil, Holo, a numbered full-art Special Edition, or Rainbow."
+    },
+    {
+      "type": "Added",
+      "text": "Tear the pack open and tap through your cards. Rare pulls get a bigger entrance."
+    },
+    {
+      "type": "Added",
+      "text": "A collection book keeps every card and finish you own, with covers to pick and a shelf for your season trophies. Nothing in it ever resets."
+    },
+    {
+      "type": "Changed",
+      "text": "Every finished work item now earns XP, even one you closed right after creating it, and past items that earned nothing for that reason now have their XP."
+    }
+  ]
+}

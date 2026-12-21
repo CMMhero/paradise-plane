@@ -6,6 +6,8 @@ import { RadioPage } from "./features/radio";
 import { ArenaArea } from "./pages/areas/arena-area";
 import { FocusArea } from "./pages/areas/focus-area";
 import { GamesArea } from "./pages/areas/games-area";
+import { CardsPage } from "./pages/cards/cards-page";
+import { OpenPacksPage } from "./pages/cards/open-packs-page";
 import { FittingFitPage } from "./pages/games/fitting-fit-page";
 import { GroupUpPage } from "./pages/games/group-up-page";
 import { KataPipaPage } from "./pages/games/kata-pipa-page";
@@ -41,6 +43,8 @@ export const PLAZA_PAGE_ROUTES: RouteObject[] = [
   gated("games/fitting-fit", "games", <FittingFitPage />),
   gated("sap-lab/daily", "sap-lab", <SapDailyPage />),
   gated("sap-lab/practice/:track", "sap-lab", <SapPracticePage />),
+  gated("cards", "arena", <CardsPage />),
+  gated("cards/open", "arena", <OpenPacksPage />),
   { path: "focus", element: <FocusArea /> },
   gated("radio", "radio", <RadioPage />),
   gated("display", "display", <StandbyDevicesPage />),

@@ -1,0 +1,71 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, test } from "vite-plus/test";
+import { cardNumber, finishLabel, FINISH_ORDER } from "./card-model";
+import { ballValve, elbow, gateValve } from "./fixtures";
+import { TcgCard } from "./tcg-card";
+
+describe("TcgCard", () => {
+  test.each(FINISH_ORDER)("renders the %s finish with its class and data attribute", (finish) => {
+    const html = renderToStaticMarkup(<TcgCard card={gateValve} finish={finish} serial={7} />);
+    expect(html).toContain(`tcg-ed-${finish}`);
+    expect(html).toContain(`data-finish="${finish}"`);
+    expect(html).toContain("tcg-r-legendary");
+    expect(html).toContain("tcg-col-valves");
+  });
+
+  test("a card carries its face: name, stat, art, moves, flavor and footer", () => {
+    const html = renderToStaticMarkup(<TcgCard card={gateValve} total={412} />);
+    expect(html).toContain("Gate Valve");
+    expect(html).toContain("1500#");
+    expect(html).toContain("/public/cards/art/gate-valve-duplex.webp");
+    expect(html).toContain("Shut-Off");
+    expect(html).toContain("Handwheel");
+    expect(html).toContain("favourite");
+    expect(html).toContain("131/412");
+    expect(html).toContain("1st");
+  });
+
+  test("the footer pill names the finish; a standard card leaves it empty", () => {
+    expect(finishLabel("standard")).toBe("");
+    expect(finishLabel("foil")).toBe("FOIL");
+    expect(finishLabel("holo")).toBe("HOLO");
+    expect(finishLabel("rainbow")).toBe("RAINBOW");
+    expect(renderToStaticMarkup(<TcgCard card={elbow} />)).toContain('<span class="tcg-c-ed"></span>');
+    expect(renderToStaticMarkup(<TcgCard card={elbow} finish="holo" />)).toContain(
+      '<span class="tcg-c-ed">HOLO</span>',
+    );
+  });
+
+  test("a Special Edition shows its serial out of 50", () => {
+    expect(finishLabel("special", 7)).toBe("SE 07/50");
+    expect(finishLabel("special", 50)).toBe("SE 50/50");
+    expect(renderToStaticMarkup(<TcgCard card={gateValve} finish="special" serial={7} />)).toContain("SE 07/50");
+  });
+
+  test("the pulled rarity wins over the card's own, and a mythic rainbow reads as one", () => {
+    const html = renderToStaticMarkup(<TcgCard card={ballValve} rarity="mythic" finish="rainbow" />);
+    expect(html).toContain("tcg-r-mythic");
+    expect(html).toContain("tcg-ed-rainbow");
+    expect(html).toContain("RAINBOW");
+    expect(renderToStaticMarkup(<TcgCard card={elbow} rarity="rare" />)).toContain("tcg-r-rare");
+  });
+
+  test("the back face carries the Paradise Perkasa mark, and a face-down card says so", () => {
+    const html = renderToStaticMarkup(<TcgCard card={elbow} down />);
+    expect(html).toContain("tcg-back-emb");
+    expect(html).toContain("PARADISE PERKASA");
+    expect(html).toContain("tcg-flip tcg-down");
+    expect(html).toContain("face down");
+    expect(renderToStaticMarkup(<TcgCard card={elbow} />)).not.toContain("tcg-down");
+  });
+
+  test("a clickable card is a focusable button; a plain one is an image", () => {
+    expect(renderToStaticMarkup(<TcgCard card={elbow} onClick={() => {}} />)).toMatch(/role="button"[^>]*tabindex="0"/);
+    expect(renderToStaticMarkup(<TcgCard card={elbow} />)).toContain('role="img"');
+  });
+
+  test("card numbers are padded", () => {
+    expect(cardNumber(4)).toBe("004");
+    expect(cardNumber(412)).toBe("412");
+  });
+});
