@@ -674,7 +674,50 @@ export const createPetState = (): PetState => ({
   ballY: 0,
 });
 
-/** Writes the position `share` (0 to 1) of the way along `points` into `out`, and the piece's facing. */
+/** How much of a move is spent getting up to speed (and, at the end, slowing to a stop). */
+const RAMP = 0.1;
+/** Corners on a route are cut with a curve this far (units) either side of the turn, at most. */
+const CORNER = 6;
+
+/**
+ * How far along a move (0 to 1) a pet is `u` (0 to 1) of the way through its time: it speeds up
+ * over the first tenth, holds its pace, and slows to a stop over the last tenth, so it neither
+ * starts nor stops dead. The area under the speed curve is 1, so the move still takes the same time
+ * (the middle is `1 / (1 - RAMP)` times the plain pace).
+ */
+export function easedShare(u: number): number {
+  const k = Math.min(1, Math.max(0, u));
+  const top = 1 / (1 - RAMP);
+  if (k < RAMP) return (top * k * k) / (2 * RAMP);
+  if (k > 1 - RAMP) return 1 - (top * (1 - k) * (1 - k)) / (2 * RAMP);
+  return top * (RAMP / 2 + (k - RAMP));
+}
+
+/**
+ * The curve through the corner `b` between `a` and `c`: a quadratic from `r` before `b` to `r` after
+ * it (`r` is capped by both pieces). `dist` is how far the pet is from `b` along its piece, on the
+ * `approach` to the corner or just after it; nothing changes beyond `r`.
+ */
+function round(a: Point, b: Point, c: Point, dist: number, approach: boolean, out: PetState): void {
+  const first = Math.hypot(b.x - a.x, b.y - a.y);
+  const second = Math.hypot(c.x - b.x, c.y - b.y);
+  const r = Math.min(CORNER, first / 2, second / 2);
+  if (r <= 0.5 || dist >= r) return;
+  const t = approach ? 0.5 * (1 - dist / r) : 0.5 + 0.5 * (dist / r);
+  const p0x = b.x + ((a.x - b.x) / first) * r;
+  const p0y = b.y + ((a.y - b.y) / first) * r;
+  const p2x = b.x + ((c.x - b.x) / second) * r;
+  const p2y = b.y + ((c.y - b.y) / second) * r;
+  const u = 1 - t;
+  out.x = u * u * p0x + 2 * u * t * b.x + t * t * p2x;
+  out.y = u * u * p0y + 2 * u * t * b.y + t * t * p2y;
+}
+
+/**
+ * Writes the position `share` (0 to 1) of the way along `points` into `out`, and the piece's
+ * facing. A corner is rounded off with a small curve (`CORNER`) so a pet turns through it instead
+ * of pivoting on the spot; the facing stays that of the piece the pet is on.
+ */
 function along(points: readonly Point[], length: number, share: number, out: PetState): void {
   let left = Math.min(1, Math.max(0, share)) * length;
   for (let i = 1; i < points.length; i++) {
@@ -685,6 +728,11 @@ function along(points: readonly Point[], length: number, share: number, out: Pet
       const s = piece === 0 ? 1 : Math.min(1, left / piece);
       out.x = a.x + (b.x - a.x) * s;
       out.y = a.y + (b.y - a.y) * s;
+      const into = piece === 0 ? 0 : left;
+      const next = points[i + 1];
+      const before = points[i - 2];
+      if (next && piece - into < CORNER) round(a, b, next, piece - into, true, out);
+      else if (before && into < CORNER) round(before, a, b, into, false, out);
       out.facing = facingOfStep(a, b) ?? out.facing;
       return;
     }
@@ -710,7 +758,7 @@ export function stateInPlan(plan: SegmentPlan, t: number, out: PetState = create
     out.x = leg.points[0]!.x;
     out.y = leg.points[0]!.y;
   } else {
-    along(leg.points, leg.length, (into - leg.from) / (leg.to - leg.from), out);
+    along(leg.points, leg.length, easedShare((into - leg.from) / (leg.to - leg.from)), out);
   }
   if (leg.ball === "rolling" && leg.ballPath) {
     // The ball rolls ahead of the dog and comes to rest before the dog reaches it.

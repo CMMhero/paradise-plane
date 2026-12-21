@@ -10,6 +10,8 @@ let blocked: RoomList["create_blocked"] = null;
 let liveNow = false;
 let autoplayOn = false;
 let notice: RadioSnapshot["notice"] = null;
+/** The room is paused for everyone by this person (the server's station pause). */
+let stationPause: string | null = null;
 const calls: { url: string; method: string; body: unknown }[] = [];
 const presets: RadioPreset[] = [
   {
@@ -80,6 +82,14 @@ const snapshot = (): RadioSnapshot => ({
         votes_needed: 2,
         voters: [],
         paused: false,
+        pause: stationPause
+          ? {
+              by: { sub: "u-9", name: stationPause, avatar_url: null },
+              at: new Date().toISOString(),
+              elapsed_ms: 42_000,
+              expires_at: new Date(Date.now() + 30 * 60_000).toISOString(),
+            }
+          : null,
         lyrics: "none",
         stream_title: liveNow ? "Artist - Track" : null,
       },
@@ -127,6 +137,14 @@ beforeAll(() => {
       if (url.endsWith("/radio/stations")) return Response.json([snapshot().station]);
       if (url.endsWith("/radio/rooms")) return Response.json(rooms());
       if (url.endsWith("/radio/stations/main")) return Response.json(snapshot());
+      if (url.endsWith("/radio/stations/main/pause") && init?.method === "POST") {
+        stationPause = "Ana";
+        return Response.json({ paused: true });
+      }
+      if (url.endsWith("/radio/stations/main/resume") && init?.method === "POST") {
+        stationPause = null;
+        return Response.json({ paused: false });
+      }
       return new Response(null, { status: 503 });
     },
   });
@@ -205,6 +223,7 @@ const reset = () => {
   liveNow = false;
   autoplayOn = false;
   notice = null;
+  stationPause = null;
   calls.length = 0;
 };
 
@@ -406,5 +425,109 @@ describe("Radio page", () => {
     expect(container.textContent).toContain("Radio stream");
     expect(container.textContent).toContain("LIVE");
     await unmount();
+  });
+
+  test("Pause keeps the room: a Paused line, Play instead of Pause, and Space or Leave from there", async () => {
+    reset();
+    const { radioPlayer } = await import("./radio-player");
+    const React = await import("react");
+    const { container, unmount } = await render();
+    const click = async (label: string) => {
+      const button = [...container.querySelectorAll("button")].find(
+        (b) => (b.getAttribute("aria-label") ?? b.textContent) === label || b.textContent === label,
+      ) as unknown as HTMLElement | undefined;
+      expect(button, label).toBeDefined();
+      await React.act(async () => {
+        button!.click();
+        await new Promise((resolve) => setTimeout(resolve, 30));
+      });
+    };
+    const card = () => container.querySelector('[aria-label="Now playing"]')!;
+    try {
+      await click("Join");
+      // The test server has no stream: the player is reconnecting, which counts as listening.
+      expect(card().querySelector('[aria-label="Pause radio"]')).not.toBeNull();
+      expect(labels(container)).toContain("Leave");
+
+      await click("Pause radio");
+      expect(card().textContent).toContain("Paused");
+      expect(card().querySelector('[aria-label="Resume radio"]')).not.toBeNull();
+      expect(card().querySelector('[aria-label="Pause radio"]')).toBeNull();
+      expect(labels(container)).toContain("Leave");
+      expect(radioPlayer.snapshot()).toMatchObject({ status: "paused", station: "main" });
+
+      // Space toggles from anywhere on the page that is not a control.
+      await React.act(async () => {
+        (window.document.body as unknown as Element).dispatchEvent(
+          new window.KeyboardEvent("keydown", { key: " ", code: "Space", bubbles: true }) as unknown as Event,
+        );
+        await new Promise((resolve) => setTimeout(resolve, 30));
+      });
+      expect(radioPlayer.snapshot().status).not.toBe("paused");
+      expect(card().querySelector('[aria-label="Pause radio"]')).not.toBeNull();
+
+      await click("Pause radio");
+      await click("Leave");
+      expect(radioPlayer.snapshot().status).toBe("idle");
+      expect(labels(container)).toContain("Join");
+    } finally {
+      radioPlayer.stop();
+      await unmount();
+    }
+  });
+
+  test("Space is left alone while typing in the add box", async () => {
+    reset();
+    const { radioPlayer } = await import("./radio-player");
+    const React = await import("react");
+    const { container, unmount } = await render();
+    try {
+      radioPlayer.play("main");
+      await React.act(async () => new Promise((resolve) => setTimeout(resolve, 30)));
+      const input = container.querySelector('input[type="text"]') as unknown as HTMLElement;
+      await React.act(async () => {
+        input.dispatchEvent(
+          new window.KeyboardEvent("keydown", { key: " ", code: "Space", bubbles: true }) as unknown as Event,
+        );
+      });
+      expect(radioPlayer.snapshot().status).not.toBe("paused");
+    } finally {
+      radioPlayer.stop();
+      await unmount();
+    }
+  });
+
+  test("only the room's owner or an admin sees Pause for everyone; it posts, then shows who paused", async () => {
+    reset();
+    const member = await render();
+    expect(labels(member.container).some((text) => text.includes("for everyone"))).toBe(false);
+    await member.unmount();
+
+    role = "admin";
+    const admin = await render();
+    const React = await import("react");
+    const button = [...admin.container.querySelectorAll("button")].find((b) =>
+      b.textContent?.includes("Pause for everyone"),
+    ) as unknown as HTMLElement;
+    expect(button).toBeDefined();
+    await React.act(async () => {
+      button.click();
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    });
+    expect(calls.some((call) => call.url.endsWith("/stations/main/pause") && call.method === "POST")).toBe(true);
+    expect(admin.container.querySelector('[data-testid="station-paused"]')?.textContent).toBe("Paused by Ana");
+    // The clock stands at the 42 s the server holds, not at the 30 s the snapshot started 30 s ago.
+    expect(admin.container.querySelector('[aria-label="Now playing"]')?.textContent).toContain("0:42");
+    const resume = [...admin.container.querySelectorAll("button")].find((b) =>
+      b.textContent?.includes("Resume for everyone"),
+    ) as unknown as HTMLElement;
+    expect(resume).toBeDefined();
+    await React.act(async () => {
+      resume.click();
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    });
+    expect(calls.some((call) => call.url.endsWith("/stations/main/resume") && call.method === "POST")).toBe(true);
+    expect(admin.container.querySelector('[data-testid="station-paused"]')).toBeNull();
+    await admin.unmount();
   });
 });

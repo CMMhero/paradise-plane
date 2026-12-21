@@ -325,3 +325,19 @@ describe("gym motion", () => {
     expect(deep.hands!.ry).toBeCloseTo(SHOULDER_Y - 1 + deep.crouch!, 6);
   });
 });
+
+describe("bad frame times", () => {
+  test("a NaN, negative or huge dt never poisons the pose", () => {
+    const key = `nan-${Math.random()}`;
+    let x = 0;
+    for (const dtMs of [16, Number.NaN, -40, 16, 600_000, Infinity, 16]) {
+      x += 3;
+      const input = animInput(x, 10, 1000 + x, dtMs, false);
+      input.walking = true;
+      const out = animateFigure(key, input, 5);
+      expect(Number.isFinite(out.pose.stride) && Number.isFinite(out.pose.phase), String(dtMs)).toBe(true);
+      expect(Number.isFinite(out.x) && Number.isFinite(out.pose.gestureMs), String(dtMs)).toBe(true);
+    }
+    forgetFigureAnim(key);
+  });
+});

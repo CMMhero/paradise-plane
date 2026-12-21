@@ -1,6 +1,5 @@
 import {
   AVATAR_RADIUS,
-  type LobbyAura,
   type LobbyAvatar,
   type LobbyEmote,
   type LobbyExtra,
@@ -9,7 +8,6 @@ import {
   type LobbyHat,
   type LobbyOutfit,
   type LobbyPants,
-  type LobbyPet,
   type LobbyShoes,
   WALK_SPEED,
 } from "@plaza/contracts";
@@ -26,6 +24,8 @@ import {
 } from "./figure-head";
 import { HIDES_EARS, HIDES_HAIR, NEW_EXTRAS, NEW_GLASSES, NEW_HATS } from "./figure-wear";
 import { damp } from "./interp";
+import { turnOf, turnScale } from "./figure-turn";
+import { drawAuraBack, drawAuraFront, drawCompanion } from "./figure-companion";
 import { canvasFont } from "./lobby-font";
 import type { PhotoCache } from "./photo-cache";
 
@@ -98,6 +98,8 @@ export type Figure = {
   seed?: number;
   /** Lean in radians, into the walking direction (`leanFor`); 0 when omitted. */
   lean?: number;
+  /** Lying across a hammock (the figure is turned on its side): no companion pet beside it. */
+  lying?: boolean;
   /** An expression on a drawn face while an emote plays (`emoteMood`); none when omitted. */
   mood?: FigureMood | null;
   /** Both hands on a putter's grip at this point (feet at the origin), standing only (mini golf). */
@@ -2222,99 +2224,6 @@ const EXTRAS: Record<Exclude<LobbyExtra, "none">, ExtraLayer> = {
   },
 };
 
-// ---------------------------------------------------------------------------------------------
-// Pets
-
-/** Pets are drawn beside the feet, facing right, in a few pixels. `t` is 0 under reduced motion. */
-const PETS: Record<Exclude<LobbyPet, "none">, (ctx: Ctx, t: number) => void> = {
-  cat(ctx) {
-    rect(ctx, -5, -4, 10, 6, "#e08a3c");
-    rect(ctx, 3, -9, 6, 6, "#e08a3c");
-    rect(ctx, 3, -11, 2, 2, "#e08a3c");
-    rect(ctx, 7, -11, 2, 2, "#e08a3c");
-    rect(ctx, -8, -7, 3, 2, "#e08a3c");
-    rect(ctx, 5, -7, 1, 1, "#111");
-    rect(ctx, 7, -7, 1, 1, "#111");
-  },
-  dog(ctx) {
-    rect(ctx, -6, -4, 11, 6, "#a0703f");
-    rect(ctx, 3, -10, 7, 7, "#a0703f");
-    rect(ctx, 2, -9, 2, 5, "#6b4423");
-    rect(ctx, 9, -9, 2, 5, "#6b4423");
-    rect(ctx, 6, -7, 1, 1, "#111");
-    rect(ctx, 8, -5, 2, 1.5, "#111");
-    rect(ctx, -8, -6, 2, 3, "#a0703f");
-  },
-  duck(ctx) {
-    rect(ctx, -5, -5, 9, 6, "#f5d33b");
-    rect(ctx, 1, -10, 6, 6, "#f5d33b");
-    rect(ctx, 7, -8, 3, 2, "#f08a24");
-    rect(ctx, 4, -8, 1, 1, "#111");
-  },
-  bot(ctx) {
-    rect(ctx, -5, -10, 10, 9, "#9aa3ab");
-    rect(ctx, -3, -7, 2, 2, "#38bdf8");
-    rect(ctx, 1, -7, 2, 2, "#38bdf8");
-    rect(ctx, -0.5, -13, 1, 3, "#6b7280");
-    rect(ctx, -1.5, -14, 3, 2, "#e5533d");
-    rect(ctx, -4, -1, 8, 2, "#6b7280");
-  },
-  rabbit(ctx) {
-    rect(ctx, -5, -5, 9, 7, "#ece7de");
-    rect(ctx, 2, -10, 6, 6, "#ece7de");
-    rect(ctx, 2.5, -16, 2, 6.5, "#ece7de");
-    rect(ctx, 5.5, -15, 2, 5.5, "#ece7de");
-    rect(ctx, 3, -15, 1, 4, "#f4a6b7");
-    rect(ctx, 6, -14, 1, 3, "#f4a6b7");
-    rect(ctx, 5.5, -8, 1, 1, "#111");
-    rect(ctx, 7.5, -6.5, 1, 1, "#f4a6b7");
-    rect(ctx, -7.5, -4, 3, 3, "#ffffff");
-    rect(ctx, -4, 1, 3, 1, "#cfc6b8");
-    rect(ctx, 1, 1, 3, 1, "#cfc6b8");
-  },
-  fox(ctx) {
-    rect(ctx, -11, -7, 6, 4, "#e2702a");
-    rect(ctx, -12, -8, 2.5, 3, "#f8efe0");
-    rect(ctx, -5, -4, 10, 5, "#e2702a");
-    rect(ctx, -4, 1, 1.5, 1.5, "#3a2416");
-    rect(ctx, 3, 1, 1.5, 1.5, "#3a2416");
-    rect(ctx, 3, -9, 6, 5, "#e2702a");
-    rect(ctx, 3, -11, 2, 2, "#e2702a");
-    rect(ctx, 7, -11, 2, 2, "#e2702a");
-    rect(ctx, 3.5, -10.5, 1, 1, "#3a2416");
-    rect(ctx, 7.5, -10.5, 1, 1, "#3a2416");
-    rect(ctx, 6, -6.5, 4, 2.5, "#f8efe0");
-    rect(ctx, 9.5, -6.5, 1, 1, "#111");
-    rect(ctx, 6, -8, 1, 1, "#111");
-    rect(ctx, 4, -3.5, 3, 2.5, "#f8efe0");
-  },
-  penguin(ctx) {
-    rect(ctx, -4, -12, 8, 13, "#1f2937");
-    rect(ctx, -3, -13, 6, 1, "#1f2937");
-    rect(ctx, -0.5, -9, 4, 9, "#f4f1ea");
-    rect(ctx, 1, -10.5, 1.5, 1.5, "#ffffff");
-    rect(ctx, 1.6, -10, 0.9, 0.9, "#111");
-    rect(ctx, 4, -9, 2.5, 1.5, "#f08a24");
-    rect(ctx, -5.5, -7, 1.6, 5, "#111827");
-    rect(ctx, -3, 1, 3, 1.3, "#f08a24");
-    rect(ctx, 1, 1, 3, 1.3, "#f08a24");
-  },
-  slime(ctx, t) {
-    const w = Math.sin(t / 260) * 0.9;
-    ctx.fillStyle = "rgba(94,196,106,0.88)";
-    ctx.beginPath();
-    ctx.roundRect(-6 - w, -8 + w, 12 + w * 2, 10 - w, 5);
-    ctx.fill();
-    rect(ctx, -5, 0.6, 10, 1.4, "#3f9a4e");
-    rect(ctx, -3.8, -6 + w, 2, 2, "rgba(255,255,255,0.7)");
-    rect(ctx, 0.5, -4.5 + w, 1.3, 2, "#1b3a22");
-    rect(ctx, 3.2, -4.5 + w, 1.3, 2, "#1b3a22");
-  },
-};
-
-// ---------------------------------------------------------------------------------------------
-// Auras
-
 function heart(ctx: Ctx, x: number, y: number, s: number) {
   ctx.beginPath();
   ctx.moveTo(x, y + s * 0.3);
@@ -2324,91 +2233,6 @@ function heart(ctx: Ctx, x: number, y: number, s: number) {
   ctx.bezierCurveTo(x + s * 0.5, y, x, y, x, y + s * 0.3);
   ctx.fill();
 }
-
-function flame(ctx: Ctx, x: number, y: number, w: number, h: number) {
-  ctx.beginPath();
-  ctx.moveTo(x, y - h);
-  ctx.quadraticCurveTo(x + w, y - h * 0.35, x, y);
-  ctx.quadraticCurveTo(x - w, y - h * 0.35, x, y - h);
-  ctx.fill();
-}
-
-const AURAS: Record<Exclude<LobbyAura, "none">, (ctx: Ctx, f: Figure, t: number) => void> = {
-  glow(ctx, f) {
-    const g = ctx.createRadialGradient(0, -R * 0.3, R * 0.2, 0, -R * 0.3, R * 1.6);
-    g.addColorStop(0, `${f.avatar.color}66`);
-    g.addColorStop(1, `${f.avatar.color}00`);
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(0, -R * 0.3, R * 1.6, 0, TAU);
-    ctx.fill();
-  },
-  sparkle(ctx, _f, t) {
-    ctx.fillStyle = "#fde68a";
-    for (let i = 0; i < 4; i++) {
-      const a = t / 900 + (i * Math.PI) / 2;
-      const s = 1.5 + ((i + Math.floor(t / 300)) % 2);
-      sparkle(ctx, Math.cos(a) * R * 1.25, -R * 0.3 + Math.sin(a) * R * 0.7, s);
-    }
-  },
-  hearts(ctx, _f, t) {
-    ctx.fillStyle = "rgba(244,114,182,0.9)";
-    for (let i = 0; i < 3; i++) {
-      const phase = (((t / 1600 + i / 3) % 1) + 1) % 1;
-      heart(ctx, (i - 1) * R * 0.9, -R * 0.2 - phase * R * 1.6, 5 * (1 - phase * 0.4));
-    }
-  },
-  leaves(ctx, _f, t) {
-    ctx.fillStyle = "#4fa66b";
-    for (let i = 0; i < 3; i++) {
-      const a = t / 1200 + (i * TAU) / 3;
-      ctx.beginPath();
-      ctx.ellipse(Math.cos(a) * R * 1.2, R * 0.2 + Math.sin(a) * R * 0.35, 3.5, 1.8, a, 0, TAU);
-      ctx.fill();
-    }
-  },
-  flames(ctx, _f, t) {
-    for (let i = 0; i < 5; i++) {
-      const k = i - 2;
-      const x = k * R * 0.6;
-      const y = R * 0.8 - Math.abs(k) * R * 0.12;
-      const h = 10 + Math.sin(t / 110 + i * 1.9) * 2.5 + (Math.abs(k) === 1 ? 2 : 0);
-      ctx.fillStyle = "#f97316";
-      flame(ctx, x, y, 4.2, h);
-      ctx.fillStyle = "#fde047";
-      flame(ctx, x, y, 2, h * 0.55);
-    }
-  },
-  notes(ctx, _f, t) {
-    for (let i = 0; i < 3; i++) {
-      const phase = (((t / 1800 + i / 3) % 1) + 1) % 1;
-      const x = (i - 1) * R * 1.05 + Math.sin(phase * TAU) * 2;
-      const y = -R * 0.2 - phase * R * 1.7;
-      const c = i % 2 ? "#38a3d8" : "#8b7fe0";
-      ctx.globalAlpha = 1 - phase * 0.5;
-      ctx.fillStyle = c;
-      ctx.beginPath();
-      ctx.ellipse(x, y, 2.3, 1.7, -0.4, 0, TAU);
-      ctx.fill();
-      rect(ctx, x + 1.4, y - 6.5, 1.1, 6.5, c);
-      rect(ctx, x + 1.4, y - 6.5, 3.2, 1.3, c);
-      rect(ctx, x + 3.4, y - 6.5, 1.1, 2.6, c);
-    }
-    ctx.globalAlpha = 1;
-  },
-  snow(ctx, _f, t) {
-    for (let i = 0; i < 7; i++) {
-      const phase = (((t / 2600 + i * 0.37) % 1) + 1) % 1;
-      const x = Math.sin(i * 2.3) * R * 1.35 + Math.sin(t / 700 + i) * 2;
-      const y = -R * 2.1 + phase * R * 2.8;
-      const s = i % 3 ? 1 : 1.4;
-      ctx.fillStyle = "#7cb8e8";
-      sparkle(ctx, x, y, s + 0.8);
-      ctx.fillStyle = "#f0f9ff";
-      sparkle(ctx, x, y, s);
-    }
-  },
-};
 
 /** The face inside the head: photo (clipped), emoji, initials or drawn. Nothing from behind. */
 function drawFace(ctx: Ctx, f: Figure, r: number, dx: number, fc: Face | null, mood: FigureMood | null) {
@@ -2528,7 +2352,9 @@ let sweepAt = 0;
  * swings through upright to the other side. `still` (seated, reduced motion) eases back upright.
  * A jump (a seat, a door) does not count as speed.
  */
-export function leanFor(key: string, x: number, y: number, dtMs: number, now: number, still: boolean): number {
+export function leanFor(key: string, x: number, y: number, frameMs: number, now: number, still: boolean): number {
+  // A stalled frame (a hidden tab) or a bad clock must not poison the easing with NaN.
+  const dtMs = Number.isFinite(frameMs) ? Math.min(100, Math.max(0, frameMs)) : 0;
   let life = lives.get(key);
   if (!life) {
     life = { x, y, vx: 0, lean: 0, seen: now };
@@ -2900,6 +2726,10 @@ export function drawFigure(ctx: Ctx, input: Figure) {
   } else if (pose && pose.sit >= 1 !== f.seated) {
     f = { ...f, seated: pose.sit >= 1 };
   }
+  // A change of facing narrows the body and swaps the sprite at the narrowest moment.
+  const turn = turnOf(f.seed ?? 0, f.facing, f.now, f.reducedMotion || f.seated || (pose?.sit ?? 0) > 0.001);
+  if (turn && turn.shown !== f.facing) f = { ...f, facing: turn.shown };
+  const turnX = turn && turn.open < 1 ? turnScale(turn.open) : 1;
   const { avatar, seated, walking, now, reducedMotion, facing } = f;
   const seed = f.seed ?? 0;
   const t = reducedMotion ? 0 : now;
@@ -2912,30 +2742,25 @@ export function drawFigure(ctx: Ctx, input: Figure) {
   const crouch = !seated && pose ? pose.crouch : 0;
   const side = facing === "left" ? -1 : 1;
 
-  if (avatar.aura !== "none") {
-    ctx.save();
-    AURAS[avatar.aura](ctx, f, t);
-    ctx.restore();
-  }
+  if (avatar.aura !== "none") drawAuraBack(ctx, avatar.aura, avatar.color, t, seed);
 
-  if (avatar.pet !== "none") {
-    // Hops along while the stride lasts, settling as it fades.
-    const strut = reducedMotion ? 0 : pose ? pose.stride : walking ? 1 : 0;
-    const hop = strut > 0 ? Math.abs(Math.sin(now / 110)) * 2.5 * Math.min(1, strut) : 0;
-    ctx.save();
-    ctx.translate(-side * R * 1.45, R * 0.75 - hop);
-    if (side < 0) ctx.scale(-1, 1);
-    ctx.fillStyle = "rgba(0,0,0,0.18)";
-    ctx.beginPath();
-    ctx.ellipse(0, 2 + hop, 7, 2.2, 0, 0, TAU);
-    ctx.fill();
-    PETS[avatar.pet](ctx, t);
-    ctx.restore();
+  if (avatar.pet !== "none" && !f.lying) {
+    drawCompanion(ctx, {
+      pet: avatar.pet,
+      side,
+      t,
+      now,
+      seed,
+      stride: reducedMotion || seated ? 0 : pose ? pose.stride : walking ? 1 : 0,
+      seated,
+      reducedMotion,
+    });
   }
 
   // Squash and stretch on the stride, a breath at rest, a lean into the walk: one transform about
   // the feet (or the seat), so every part below follows and the feet stay planted.
   ctx.save();
+  if (turnX !== 1) ctx.scale(turnX, 1);
   ctx.lineJoin = "round";
   if (sitShift !== 0) ctx.translate(0, sitShift);
   if (!reducedMotion) {
@@ -2987,6 +2812,7 @@ export function drawFigure(ctx: Ctx, input: Figure) {
   rig.pose = null;
   rig.grip = null;
   ctx.restore();
+  if (avatar.aura === "sparkle" || avatar.aura === "leaves") drawAuraFront(ctx, avatar.aura, avatar.color, t, seed);
 }
 
 /** The stride a pose (or the clock) gives at `now`, for callers placing things on the body (name ring, shadow). */

@@ -31,8 +31,14 @@ describe("lobby shortcuts", () => {
     expect(press("q")).toBeNull();
   });
 
+  test("Tab and Shift+Tab both cycle the targets in reach", () => {
+    expect(press("Tab")).toEqual({ kind: "shortcut", id: "cycle" });
+    expect(press("Tab", { shiftKey: true })).toEqual({ kind: "shortcut", id: "cycle" });
+  });
+
   test("the chat panel's tabs, the room picker, full screen and the cheat sheet keep their keys", () => {
-    expect(press("m")).toEqual({ kind: "shortcut", id: "messages" });
+    expect(press("g")).toEqual({ kind: "shortcut", id: "messages" });
+    expect(press("m")).toEqual({ kind: "shortcut", id: "map" });
     expect(press("p")).toEqual({ kind: "shortcut", id: "people" });
     expect(press("r")).toEqual({ kind: "shortcut", id: "rooms" });
     expect(press("f")).toEqual({ kind: "shortcut", id: "fullscreen" });

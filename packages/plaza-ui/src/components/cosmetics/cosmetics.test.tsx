@@ -1,0 +1,73 @@
+import { readFileSync } from "node:fs";
+import { COSMETICS, COSMETIC_DEFAULTS, COSMETIC_KINDS, type CosmeticKind } from "@plaza/contracts";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, test } from "vite-plus/test";
+import { AvatarBorder } from "./avatar-border";
+import { nameStyleCanvas } from "./name-style-canvas";
+import { ProfileFrame } from "./profile-frame";
+import { StyledName } from "./styled-name";
+
+const css = readFileSync(new URL("./cosmetics.css", import.meta.url), "utf8");
+const PREFIX: Record<CosmeticKind, string> = {
+  border: "pz-border--",
+  name_style: "pz-name--",
+  card_style: "pz-card--",
+  background: "pz-bg--",
+};
+
+describe("cosmetics.css", () => {
+  for (const kind of COSMETIC_KINDS) {
+    // A kind's default paints nothing (no wrapper), so it needs no class.
+    test.each(COSMETICS[kind].map((def) => def.id).filter((id) => id !== COSMETIC_DEFAULTS[kind]))(
+      `${kind} %s has a class`,
+      (id) => {
+        expect(css).toContain(`.${PREFIX[kind]}${id}`);
+      },
+    );
+  }
+
+  test("everything animated stops under reduced motion", () => {
+    expect(css).toMatch(/prefers-reduced-motion: reduce[\s\S]*animation: none/);
+  });
+});
+
+describe("renderers", () => {
+  test("AvatarBorder wraps in the ring class; none leaves the avatar alone", () => {
+    expect(renderToStaticMarkup(<AvatarBorder border="flame">x</AvatarBorder>)).toContain("pz-border--flame");
+    expect(renderToStaticMarkup(<AvatarBorder border="none">x</AvatarBorder>)).toBe("x");
+  });
+
+  test("StyledName carries its class and tag; plain adds none", () => {
+    const html = renderToStaticMarkup(
+      <StyledName nameStyle="neon" as="strong">
+        Rina
+      </StyledName>,
+    );
+    expect(html).toContain("<strong");
+    expect(html).toContain("pz-name--neon");
+    expect(renderToStaticMarkup(<StyledName nameStyle="plain">Rina</StyledName>)).not.toContain("pz-name");
+  });
+
+  test("ProfileFrame applies the card frame and background", () => {
+    const html = renderToStaticMarkup(
+      <ProfileFrame cardStyle="gold" background="dots">
+        hi
+      </ProfileFrame>,
+    );
+    expect(html).toContain("pz-card--gold");
+    expect(html).toContain("pz-bg--dots");
+    expect(
+      renderToStaticMarkup(
+        <ProfileFrame cardStyle="default" background="none">
+          hi
+        </ProfileFrame>,
+      ),
+    ).not.toContain("pz-");
+  });
+
+  test("the canvas helper knows every styled name, and only those", () => {
+    for (const def of COSMETICS.name_style) {
+      expect(nameStyleCanvas(def.id) === null).toBe(def.id === "plain");
+    }
+  });
+});

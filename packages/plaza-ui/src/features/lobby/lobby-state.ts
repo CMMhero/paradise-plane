@@ -1,6 +1,7 @@
 import {
   AVATAR_RADIUS,
   BUBBLE_MS,
+  TYPING_EXPIRE_MS,
   EMOTE_GLYPH,
   INTERACTION_GLYPH,
   SIT_RANGE,
@@ -34,6 +35,8 @@ export type Entry = {
   /** Where the server said they were, by server time; others are drawn from it. */
   track: Track;
   bubble: { text: string; until: number } | null;
+  /** Typing a chat line: the "..." bubble shows until then (renewed by each message, cleared by a line). */
+  typing: { until: number } | null;
   /** An emote of theirs, or what someone did to them: drawn as a floating glyph. `emote` is set for emotes. */
   emote: { glyph: string; emote: LobbyEmote | null; until: number } | null;
 };
@@ -62,6 +65,8 @@ export type Change =
   | "none"
   | { chat: ChatLine }
   | { seatTaken: string }
+  /** Someone is typing a direct message to you, or stopped. */
+  | { dmTyping: { sub: string; on: boolean } }
   | { interaction: Interaction }
   | { useRefused: { object: string; reason: UseRefusal } };
 
@@ -87,6 +92,7 @@ function entryOf(person: LobbyPerson, now: number, t: number): Entry {
     person,
     track: createTrack({ t, x: person.x, y: person.y, f: person.facing }),
     bubble: bubbleOf(person, now),
+    typing: null,
     emote: null,
   };
 }
@@ -166,7 +172,11 @@ export function applyEvent(state: LobbyState, event: LobbyServerEvent, now: numb
     }
     case "chat": {
       const entry = state.people.get(event.sub);
-      if (entry) entry.bubble = { text: event.text, until: now + BUBBLE_MS };
+      if (entry) {
+        entry.bubble = { text: event.text, until: now + BUBBLE_MS };
+        // The line replaces the "..." bubble.
+        entry.typing = null;
+      }
       return { chat: { id: event.id, sub: event.sub, name: event.name, text: event.text, at: event.at } };
     }
     case "emote": {
@@ -183,6 +193,13 @@ export function applyEvent(state: LobbyState, event: LobbyServerEvent, now: numb
       return {
         interaction: { from: event.from, to: event.to, action: event.action, fromName: from?.person.name ?? "Someone" },
       };
+    }
+    case "typing": {
+      // A direct-message ping is for the conversation header, not a bubble over a figure.
+      if (event.dm) return { dmTyping: { sub: event.sub, on: event.on } };
+      const entry = state.people.get(event.sub);
+      if (entry) entry.typing = event.on ? { until: now + TYPING_EXPIRE_MS } : null;
+      return "none";
     }
     case "seat_taken":
       return { seatTaken: event.seat };
@@ -234,6 +251,10 @@ export function applyEvent(state: LobbyState, event: LobbyServerEvent, now: numb
       return "none";
     case "door":
       return "none";
+    // The photo studio keeps its own state (photobooth/booth-store.ts); the session forwards these.
+    case "photo_session":
+    case "photo_refused":
+      return "none";
   }
 }
 
@@ -259,6 +280,9 @@ export function objectUseAt(
 export function bubbleAt(entry: Entry, now: number): string | null {
   return entry.bubble && entry.bubble.until > now ? entry.bubble.text : null;
 }
+
+/** Whether `entry` shows the typing bubble now. Expires by itself, so a lost "stopped" never leaves it stuck. */
+export const typingAt = (entry: Entry, now: number): boolean => entry.typing !== null && entry.typing.until > now;
 
 export function emoteAt(entry: Entry, now: number): { glyph: string; emote: LobbyEmote | null; age: number } | null {
   return entry.emote && entry.emote.until > now

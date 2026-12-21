@@ -1,5 +1,6 @@
 import {
   FLANGE_CLASSES,
+  PACK_SPECS,
   isAway,
   LOBBY_CHANNEL,
   LobbyDirectoryEvent,
@@ -15,6 +16,8 @@ import { Heatmap } from "../components/streak/heatmap";
 import { useCountdown, useStartFocus, useTimerAction } from "../features/focus/use-focus";
 import { useGames } from "../hooks/use-games";
 import { useSapDaily } from "../hooks/use-sap-lab";
+import { useDailyPack } from "../lib/cards-api";
+import { bonusLine, streakLine, useClaimDailyPack, useResetCountdown } from "../pages/collection/daily-pack";
 import { useChannel } from "../lib/realtime-context";
 import { ACHIEVEMENTS_KEY, fetchAchievements, fetchStreak, STREAK_KEY } from "../lib/streaks-api";
 import { fetchXpMe } from "../lib/xp";
@@ -26,7 +29,7 @@ import { pad2 } from "./lib";
 /** Widgets that read the person's own Plaza APIs. */
 export type SessionWidgetKey = Extract<
   WidgetKey,
-  "focus" | "streak" | "xp" | "leaderboard" | "badges" | "games" | "sap" | "lobby"
+  "focus" | "streak" | "xp" | "leaderboard" | "badges" | "games" | "daily_pack" | "sap" | "lobby"
 >;
 type Props = { w: number; h: number; surface: Surface };
 
@@ -281,6 +284,58 @@ function Games({ w, h }: Props) {
   );
 }
 
+/** The free daily pack: claim it, or count down to the next one. Compact; the Collection page has the full card. */
+function DailyPack({ w }: Props) {
+  const { href } = usePlazaLocation();
+  const daily = useDailyPack();
+  const claim = useClaimDailyPack();
+  const left = useResetCountdown(daily.data, () => void daily.refetch());
+  const status = daily.data;
+  if (!status) return <Loading label="Daily pack" error={daily.error} />;
+  if (!status.enabled)
+    return (
+      <Shell label="Daily pack">
+        <p className="sb-muted">Daily packs are switched off.</p>
+      </Shell>
+    );
+  const spec = PACK_SPECS[status.tier_today];
+  const bonus = bonusLine(status);
+  return (
+    <Shell label="Daily pack" more={{ to: "/collection", text: "Collection" }}>
+      <div className="sb-row" data-state={status.claimed ? "claimed" : "claimable"}>
+        {status.claimed ? (
+          <>
+            <span className="sb-big" role="timer" aria-label="Time until the next pack">
+              {left}
+            </span>
+            <span className="sb-muted">Claimed. Next pack</span>
+            {!status.claimed.opened && (
+              <Link className="sb-btn" to={href("/collection/open")}>
+                Open it
+              </Link>
+            )}
+          </>
+        ) : (
+          <>
+            <span className="sb-big">{spec.tier}</span>
+            {/* oxlint-disable-next-line react/forbid-elements -- Display tile: bespoke full-screen markup */}
+            <button type="button" className="sb-btn" disabled={claim.pending} onClick={claim.claim}>
+              {claim.pending ? "Claiming…" : "Claim"}
+            </button>
+          </>
+        )}
+      </div>
+      {claim.message && <span className="sb-muted">{claim.message}</span>}
+      {w >= 2 && (
+        <span className="sb-muted">
+          {spec.hint} · {streakLine(status)}
+          {bonus ? ` · ${bonus}` : ""}
+        </span>
+      )}
+    </Shell>
+  );
+}
+
 function Sap() {
   const { href } = usePlazaLocation();
   const daily = useSapDaily();
@@ -333,6 +388,7 @@ export const SESSION_RENDERERS: { [K in SessionWidgetKey]: (props: Props) => Rea
   leaderboard: Leaderboard,
   badges: Badges,
   games: Games,
+  daily_pack: DailyPack,
   sap: Sap,
   lobby: Lobby,
 };

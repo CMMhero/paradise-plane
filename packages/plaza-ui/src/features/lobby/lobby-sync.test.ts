@@ -1,4 +1,4 @@
-import { DEFAULT_AVATAR, roomById, type LobbyMe, type LobbyPerson } from "@plaza/contracts";
+import { DEFAULT_AVATAR, ROOM_CHANGE_COOLDOWN_MS, roomById, type LobbyMe, type LobbyPerson } from "@plaza/contracts";
 import { describe, expect, test } from "vite-plus/test";
 import type { ChannelMessage, RealtimeClient, RealtimeStatus } from "../../lib/realtime";
 import { createLobbySession, TRAVEL_MAX_MS, type RealtimeHold, type SessionEvent } from "./lobby-session";
@@ -214,6 +214,7 @@ describe("the door's fade always lifts", () => {
     expect(t.session.getView().travelling).toBe(false);
 
     t.event("lobby:hallway", { kind: "snapshot", you: "ana", people: [person("ana")], muted_until: null });
+    t.advance(ROOM_CHANGE_COOLDOWN_MS);
     t.session.enterDoor("lounge");
     t.event("lobby:hallway", { kind: "door", door: "lounge", room: "lounge", open: true, reason: null });
     t.send("lobby:lounge", { type: "unsubscribed", reason: "too_many", until: null });
@@ -232,6 +233,7 @@ describe("the door's fade always lifts", () => {
     expect([...t.channels.keys()].sort()).toEqual(subscribed);
     t.snapshot("hallway", "ana");
 
+    t.advance(ROOM_CHANGE_COOLDOWN_MS);
     t.session.enterDoor("lounge");
     t.advance(6_000);
     expect(t.events.at(-1)).toEqual({ kind: "door_refused", room: "hallway", reason: "timeout" });

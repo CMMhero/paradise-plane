@@ -52,7 +52,7 @@
 .tcg-pk {
   position: absolute;
   inset: 0;
-  background: linear-gradient(160deg, #0e2a4a, #163f6e 35%, #0a1a30 70%, #1d4d84);
+  background: var(--pk-bg);
   filter: drop-shadow(0 26px 30px rgba(0, 0, 0, 0.55));
 }
 .tcg-pk::before {
@@ -60,7 +60,7 @@
   position: absolute;
   inset: 0;
   mix-blend-mode: color-dodge;
-  opacity: 0.5;
+  opacity: var(--pk-foil, 0.5);
   background: repeating-linear-gradient(
     115deg,
     #ff2a6d 0%,
@@ -72,7 +72,7 @@
   );
   background-size: 300% 300%;
   background-position: calc(var(--px)*100%) calc(var(--py)*100%);
-  filter: brightness(0.45) contrast(1.6);
+  filter: var(--pk-foil-filter, brightness(0.45) contrast(1.6));
 }
 /* plastic: pillowed edges, glossy streaks that follow the tilt, wrinkles near the seals */
 .tcg-plastic {
@@ -157,8 +157,8 @@
   position: absolute;
   left: 0;
   right: 0;
-  top: 118px;
-  height: 180px;
+  top: 112px;
+  height: 170px;
   display: grid;
   place-items: center;
   z-index: 1;
@@ -180,27 +180,28 @@
 .tcg-pk-logo b {
   font: 800 34px/1 var(--tcg-cond);
   letter-spacing: 0.06em;
-  color: #ffe29a;
+  color: var(--pk-title);
   text-shadow:
-    0 2px 0 #7a5410,
-    0 0 18px rgba(240, 185, 74, 0.5);
+    0 2px 0 var(--pk-title-sh),
+    0 -1px 0 rgba(255, 255, 255, 0.35),
+    0 0 18px var(--pk-glow);
 }
 .tcg-pk-logo small {
   display: block;
   font: 700 10px/1 var(--tcg-sans);
   letter-spacing: 0.3em;
-  color: #cfe0ff;
+  color: var(--pk-sub);
   margin-top: 6px;
 }
 .tcg-pk-foot {
   position: absolute;
-  bottom: 48px;
+  bottom: 40px;
   left: 0;
   right: 0;
   text-align: center;
   font: 700 11px/1.4 var(--tcg-sans);
   letter-spacing: 0.2em;
-  color: #cfe0ff;
+  color: var(--pk-sub);
   z-index: 1;
 }
 .tcg-pk-foot span {
@@ -209,7 +210,7 @@
   padding: 5px 10px;
   border-radius: 99px;
   background: rgba(0, 0, 0, 0.35);
-  color: #ffe29a;
+  color: var(--pk-title);
   letter-spacing: 0.1em;
 }
 .tcg-tear-notch {
@@ -657,4 +658,311 @@
   height: 100%;
   z-index: 45;
   pointer-events: none;
+}
+
+/*
+ * Pack tiers, a ladder of materials: standard is bronze, premium silver (a violet cast), deluxe gold,
+ * elite platinum (ice white with a prismatic foil), the God Pack a rainbow cosmos. Each kind only
+ * sets variables; the rules below read them, for the stage's wrapper and the small `.pk-mini`.
+ * Motion scales with the tier: lower tiers fade in, higher ones flare, glow and sweep.
+ */
+.tcg-pack,
+.pk-mini,
+.daily-pack {
+  --pk-bg: linear-gradient(160deg, #3a2210, #8a5326 35%, #2c1a0c 70%, #b4733a);
+  --pk-title: #ffe0b8;
+  --pk-title-sh: #5a3210;
+  --pk-sub: #f0d2b0;
+  --pk-glow: rgba(205, 127, 50, 0.5);
+  --pk-badge: linear-gradient(90deg, #d99a5b, #f6c995, #d99a5b);
+  --pk-badge-fg: #2a1608;
+  --pk-foil: 0.3;
+  --pk-in: 0.45s;
+  --pk-from: 0.92;
+  --pk-over: 1;
+  --pk-flare: 1;
+  --pk-rest: 8px;
+}
+.tcg-pack[data-kind="premium"],
+.pk-mini[data-kind="premium"],
+.daily-pack[data-kind="premium"] {
+  --pk-bg: linear-gradient(160deg, #2a2347, #7d78a8 35%, #241d3f 70%, #b9b4d8);
+  --pk-title: #eef0ff;
+  --pk-title-sh: #4a3d7a;
+  --pk-sub: #d9ccff;
+  --pk-glow: rgba(190, 170, 255, 0.55);
+  --pk-badge: linear-gradient(90deg, #e9edf5, #c9b8ff, #e9edf5);
+  --pk-badge-fg: #1a1d22;
+  --pk-foil: 0.5;
+  --pk-in: 0.8s;
+  --pk-from: 0.85;
+  --pk-rest: 10px;
+}
+.tcg-pack[data-kind="deluxe"],
+.pk-mini[data-kind="deluxe"],
+.daily-pack[data-kind="deluxe"] {
+  --pk-bg: linear-gradient(160deg, #4a2f05, #c98a10 32%, #5a3a06 68%, #f3c453);
+  --pk-title: #fff6d2;
+  --pk-title-sh: #7a5410;
+  --pk-sub: #fff0b8;
+  --pk-glow: rgba(255, 214, 102, 0.7);
+  --pk-badge: linear-gradient(90deg, #ffd86b, #fff3c4, #ffb36b, #fff3c4, #ffd86b);
+  --pk-badge-fg: #3a2504;
+  --pk-foil: 0.6;
+  --pk-foil-filter: brightness(0.6) contrast(1.5) saturate(1.3);
+  --pk-in: 1s;
+  --pk-from: 0.7;
+  --pk-over: 1.08;
+  --pk-flare: 1.8;
+  --pk-rest: 16px;
+  --pk-pulse: 3.2s;
+  --pk-glow-lo: 8px;
+  --pk-glow-hi: 24px;
+}
+.tcg-pack[data-kind="elite"],
+.pk-mini[data-kind="elite"],
+.daily-pack[data-kind="elite"] {
+  --pk-bg: linear-gradient(160deg, #1b2a3a, #9fb8cc 30%, #2a3a4c 62%, #e8f4ff);
+  --pk-title: #f4fbff;
+  --pk-title-sh: #3d5a74;
+  --pk-sub: #dff1ff;
+  --pk-glow: rgba(170, 225, 255, 0.75);
+  --pk-badge: linear-gradient(90deg, #f4fbff, #aee3ff, #d9c8ff, #aee3ff, #f4fbff);
+  --pk-badge-fg: #10202e;
+  --pk-foil: 0.85;
+  --pk-foil-filter: brightness(0.7) contrast(1.4) saturate(1.2);
+  --pk-in: 1.2s;
+  --pk-from: 0.6;
+  --pk-over: 1.1;
+  --pk-flare: 2.2;
+  --pk-rest: 20px;
+  --pk-pulse: 2.9s;
+  --pk-glow-lo: 12px;
+  --pk-glow-hi: 32px;
+}
+.tcg-pack[data-kind="god"],
+.pk-mini[data-kind="god"],
+.daily-pack[data-kind="god"] {
+  --pk-bg: linear-gradient(160deg, #10062a, #3a1f8a 30%, #0b1030 62%, #5a2a9a);
+  --pk-title: #fff6d2;
+  --pk-title-sh: #7a5410;
+  --pk-sub: #ffe9ff;
+  --pk-glow: rgba(255, 214, 102, 0.8);
+  --pk-badge: linear-gradient(90deg, #ff6a9d, #ffd86b, #6affc0, #6ad0ff, #c58aff, #ff6a9d);
+  --pk-badge-fg: #1a0b30;
+  --pk-foil: 0.9;
+  --pk-foil-filter: brightness(0.75) contrast(1.5) saturate(1.5);
+  --pk-in: 1.5s;
+  --pk-from: 0.4;
+  --pk-over: 1.14;
+  --pk-flare: 3;
+  --pk-rest: 22px;
+  --pk-pulse: 2.6s;
+  --pk-glow-lo: 14px;
+  --pk-glow-hi: 36px;
+}
+.tcg-pk-kind {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 3px 10px;
+  border-radius: 99px;
+  font: 800 11px/1.2 var(--tcg-sans);
+  font-style: normal;
+  letter-spacing: 0.24em;
+  color: var(--pk-badge-fg);
+  background: var(--pk-badge);
+  box-shadow: 0 0 14px var(--pk-glow);
+}
+/* the crest: a big embossed watermark behind the art, and a count medallion in the corner */
+.tcg-pk-crest {
+  color: var(--pk-title);
+  filter: drop-shadow(0 -1px 0 rgba(255, 255, 255, 0.5)) drop-shadow(0 2px 1px rgba(0, 0, 0, 0.55));
+}
+.tcg-pk > .tcg-pk-crest {
+  position: absolute;
+  left: 50%;
+  top: 124px;
+  width: 150px;
+  height: 150px;
+  margin-left: -75px;
+  opacity: 0.2;
+  z-index: 0;
+}
+.tcg-pk-count {
+  position: absolute;
+  top: 44px;
+  right: 16px;
+  z-index: 2;
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  border-radius: 50%;
+  color: var(--pk-badge-fg);
+  background: var(--pk-badge);
+  box-shadow:
+    inset 0 -2px 3px rgba(0, 0, 0, 0.3),
+    inset 0 2px 2px rgba(255, 255, 255, 0.5),
+    0 0 12px var(--pk-glow);
+  font: 800 17px/1 var(--tcg-cond);
+}
+.tcg-pk-count small {
+  font: 700 6px/1 var(--tcg-sans);
+  letter-spacing: 0.1em;
+}
+.tcg-pk-hint {
+  display: block;
+  font-style: normal;
+  font: 600 10px/1.4 var(--tcg-sans);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--pk-sub);
+  opacity: 0.9;
+}
+/* foil sheen sweeping across the wrapper, from deluxe up */
+.tcg-pack[data-tier="3"] .tcg-pk::after,
+.tcg-pack[data-tier="4"] .tcg-pk::after,
+.tcg-pack[data-tier="5"] .tcg-pk::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  mix-blend-mode: overlay;
+  background: linear-gradient(115deg, transparent 38%, rgba(255, 255, 255, 0.55) 50%, transparent 62%);
+  background-size: 260% 100%;
+  animation: tcg-sheen 3.6s ease-in-out infinite;
+}
+.tcg-pack[data-tier="5"] .tcg-pk::before {
+  animation: tcg-cosmos 7s linear infinite;
+}
+.tcg-pack:not(.tcg-ripped) .tcg-tilt {
+  animation: tcg-pkIn var(--pk-in) cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.tcg-pack[data-tier="3"]:not(.tcg-ripped) .tcg-tilt,
+.tcg-pack[data-tier="4"]:not(.tcg-ripped) .tcg-tilt,
+.tcg-pack[data-tier="5"]:not(.tcg-ripped) .tcg-tilt {
+  animation:
+    tcg-pkIn var(--pk-in) cubic-bezier(0.16, 1, 0.3, 1) both,
+    tcg-pkGlow var(--pk-pulse) ease-in-out var(--pk-in) infinite;
+}
+.tcg-pack[data-tier="4"].tcg-ripped .tcg-pk-top,
+.tcg-pack[data-tier="5"].tcg-ripped .tcg-pk-top {
+  animation-duration: 0.9s;
+}
+@keyframes tcg-pkIn {
+  0% {
+    scale: var(--pk-from);
+    opacity: 0;
+    filter: brightness(var(--pk-flare)) drop-shadow(0 0 50px var(--pk-glow));
+  }
+  55% {
+    scale: var(--pk-over);
+    opacity: 1;
+    filter: brightness(1.3) drop-shadow(0 0 40px var(--pk-glow));
+  }
+  100% {
+    scale: 1;
+    opacity: 1;
+    filter: brightness(1) drop-shadow(0 0 var(--pk-rest) var(--pk-glow));
+  }
+}
+@keyframes tcg-pkGlow {
+  0%,
+  100% {
+    filter: drop-shadow(0 0 var(--pk-glow-lo) var(--pk-glow));
+  }
+  50% {
+    filter: drop-shadow(0 0 var(--pk-glow-hi) var(--pk-glow));
+  }
+}
+@keyframes tcg-sheen {
+  0%,
+  35% {
+    background-position: 130% 0;
+  }
+  70%,
+  100% {
+    background-position: -30% 0;
+  }
+}
+@keyframes tcg-cosmos {
+  to {
+    filter: var(--pk-foil-filter) hue-rotate(360deg);
+  }
+}
+
+/* the mini pack: the same materials, flat, for lists and cards */
+.pk-mini {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 76px;
+  aspect-ratio: 5 / 8;
+  container-type: inline-size;
+  flex: none;
+  border-radius: 6px;
+  padding: 6px 4px;
+  text-align: center;
+  background: var(--pk-bg);
+  color: var(--pk-title);
+  box-shadow:
+    0 6px 14px rgba(0, 0, 0, 0.4),
+    0 0 12px var(--pk-glow),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+.pk-mini::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(115deg, transparent 38%, rgba(255, 255, 255, 0.28) 50%, transparent 62%);
+}
+.pk-mini::after {
+  /* crimped top and bottom edges */
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.2) 0 1px, transparent 1px 3px) top / 100% 5px no-repeat,
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.2) 0 1px, transparent 1px 3px) bottom / 100% 5px no-repeat;
+}
+.pk-mini .tcg-pk-crest {
+  width: 46%;
+  height: auto;
+}
+.pk-mini b {
+  font: 800 13cqw/1 var(--tcg-cond, "Barlow Condensed", "Arial Narrow", sans-serif);
+  letter-spacing: 0.1em;
+  text-shadow: 0 1px 0 var(--pk-title-sh);
+}
+.pk-mini span {
+  font: 600 10.5cqw/1 var(--tcg-sans, system-ui, sans-serif);
+  color: var(--pk-sub);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tcg-pack:not(.tcg-ripped) .tcg-tilt {
+    animation: none !important;
+    filter: drop-shadow(0 0 var(--pk-rest) var(--pk-glow));
+  }
+  .tcg-pack .tcg-pk::before,
+  .tcg-pack .tcg-pk::after {
+    animation: none !important;
+  }
+}
+:root[data-gerak="kurangi"] .tcg-pack:not(.tcg-ripped) .tcg-tilt {
+  animation: none !important;
+  filter: drop-shadow(0 0 var(--pk-rest) var(--pk-glow));
+}
+:root[data-gerak="kurangi"] .tcg-pack .tcg-pk::before,
+:root[data-gerak="kurangi"] .tcg-pack .tcg-pk::after {
+  animation: none !important;
 }

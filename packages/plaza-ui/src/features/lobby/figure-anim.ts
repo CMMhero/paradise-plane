@@ -150,7 +150,9 @@ export function animateFigure(key: string, input: AnimInput, seed = 0): FigureAn
     st = create(input, seed);
     states.set(key, st);
   }
-  const dt = Math.max(0, input.dtMs) / 1000;
+  // A bad or stalled frame time must not poison the springs with NaN (smoothDamp caps the step itself).
+  const frameMs = Number.isFinite(input.dtMs) ? Math.max(0, input.dtMs) : 0;
+  const dt = frameMs / 1000;
   const still = input.reducedMotion;
   const out = st.out;
   const pose = out.pose;
@@ -224,7 +226,7 @@ export function animateFigure(key: string, input: AnimInput, seed = 0): FigureAn
     }
   }
   if (input.gesture && input.gesture === pose.gesture) pose.gestureMs = input.gestureMs;
-  else pose.gestureMs += input.dtMs;
+  else pose.gestureMs += frameMs;
   ease(st.gestureK, gestureTarget, gestureTarget ? GESTURE_IN_S : GESTURE_OUT_S, dt, still);
   pose.gestureK = st.gestureK.x;
   if (pose.gestureK <= 0 && !input.gesture) pose.gesture = null;

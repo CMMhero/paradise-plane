@@ -156,7 +156,13 @@ export const OFF_COPY: Record<RadioOffReason, string> = {
 };
 
 /** The line under the play button for what the player is doing, or null when there is nothing to say. */
-export function playerStatusCopy(status: "idle" | "connecting" | "playing" | "error", error: PlayerError | null) {
+export function playerStatusCopy(
+  status: "idle" | "connecting" | "playing" | "paused" | "error",
+  error: PlayerError | null,
+  note: "back_to_live" | null = null,
+) {
+  if (status === "paused") return "Paused";
+  if (status === "playing" && note === "back_to_live") return "Back to live";
   if (status === "connecting") return "Connecting…";
   if (error === "radio_off") return "Radio is off";
   if (error === "closed") return "This room closed";
@@ -180,6 +186,8 @@ export const AUDIT_COPY: Record<AuditAction, string> = {
   banned_removed: "a banned song was removed",
   room_open: "opened a room",
   room_close: "closed a room",
+  pause: "paused the room",
+  resume: "resumed the room",
   upvote: "upvoted a song",
   settings: "changed radio settings",
   preset: "changed a station",

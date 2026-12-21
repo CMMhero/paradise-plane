@@ -9,9 +9,10 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
+import { PACK_SPECS, packTier, type PackKind } from "@plaza/contracts";
 import { CardInspector, type Inspected } from "../../components/cards/card-inspector";
 import { finishLabel, RARE_GLOW, RARITY_INFO, type CardDef } from "../../components/cards/card-model";
-import { CARD_BY_ID, FINISH_RATES, RARITY_RATES, SERIES_1, SERIES_TOTAL } from "../../components/cards/catalog";
+import { CARD_BY_ID, SERIES_1, SERIES_TOTAL } from "../../components/cards/catalog";
 import { chime, crackle, rip, riser, thump, unlockAudio, whoosh } from "../../components/cards/card-sounds";
 import { ParadiseMark } from "../../components/cards/paradise-mark";
 import { TcgCard } from "../../components/cards/tcg-card";
@@ -20,6 +21,7 @@ import { Button } from "../../components/ui/button";
 import { CARDS_ME_KEY, openPack } from "../../lib/cards-api";
 import { cardArtUrl } from "../../components/cards/card-art";
 import { createParticles } from "./pack-fx";
+import { PACK_FACE, PackCrest } from "./pack-face";
 import {
   canAdvance,
   ENTRANCE,
@@ -32,7 +34,25 @@ import {
 } from "./pack-flow";
 import "./pack-stage.css";
 
-const RARITY_LINES = Object.entries(RARITY_RATES) as [keyof typeof RARITY_INFO, number][];
+/** The rarity odds of a pack kind, without the rarities it never rolls. */
+const rarityLines = (kind: PackKind) =>
+  (Object.entries(PACK_SPECS[kind].rates) as [keyof typeof RARITY_INFO, number][]).filter(([, rate]) => rate > 0);
+
+export { PACK_FACE };
+
+/** The pulls of a locally rolled (simulated) pack, in the shape the open call returns them. */
+export function localPulls(
+  rolled: readonly { cardId: string; rarity: Pull["rarity"]; finish: Pull["finish"] }[],
+): Pull[] {
+  return rolled.map((pull, slot) => ({
+    slot,
+    card_id: pull.cardId,
+    rarity: pull.rarity,
+    finish: pull.finish,
+    serial: null,
+    is_new: false,
+  }));
+}
 
 type Dealt = { pull: Pull; card: CardDef };
 
@@ -80,7 +100,18 @@ function makeClips() {
 }
 
 /** One sealed pack: the plastic wrapper, torn open by dragging along the dashed line (or by the button). */
-function SealedPack({ onTear, ripped }: { onTear: () => void; ripped: boolean }) {
+function SealedPack({
+  onTear,
+  ripped,
+  kind,
+  note,
+}: {
+  onTear: () => void;
+  ripped: boolean;
+  kind: PackKind;
+  note: string | null;
+}) {
+  const face_ = PACK_FACE[kind];
   const ref = useRef<HTMLDivElement>(null);
   const tearRef = useRef<HTMLDivElement>(null);
   const drag = useRef({ tearing: false, startX: 0, last: 0 });
@@ -91,18 +122,28 @@ function SealedPack({ onTear, ripped }: { onTear: () => void; ripped: boolean })
 
   const face = (
     <>
+      <PackCrest kind={kind} />
       <div className="tcg-pk-mark">
         <ParadiseMark fill="#fff" />
+      </div>
+      <div className="tcg-pk-count" aria-hidden>
+        {PACK_SPECS[kind].size}
+        <small>CARDS</small>
       </div>
       <div className="tcg-pk-logo">
         <b>PARADISE TCG</b>
         <small>SERIES 1 · STOCKYARD</small>
+        <em className="tcg-pk-kind" data-testid="pack-tier">
+          {face_.badge}
+        </em>
       </div>
       <div className="tcg-pk-art">{art && <img src={cardArtUrl(art.art)} alt="" draggable={false} />}</div>
       <div className="tcg-pk-foot">
-        5 CARDS PER PACK
-        <br />
-        <span>1 PACK EVERY LEVEL</span>
+        {PACK_SPECS[kind].size} CARDS PER PACK
+        <i className="tcg-pk-hint" data-testid="pack-hint">
+          {PACK_SPECS[kind].hint}
+        </i>
+        <span>{note ?? face_.foot}</span>
       </div>
       <div className="tcg-plastic" />
       <div className="tcg-crimp tcg-t" />
@@ -167,6 +208,8 @@ function SealedPack({ onTear, ripped }: { onTear: () => void; ripped: boolean })
       className={`tcg-pack${ripped ? " tcg-ripped" : ""}`}
       style={{ "--px": 0.5, "--py": 0.5 } as CSSProperties}
       data-testid="sealed-pack"
+      data-kind={kind}
+      data-tier={packTier(kind)}
       onPointerDown={down}
       onPointerMove={move}
       onPointerUp={end}
@@ -297,7 +340,20 @@ function StackCard({
  * `POST /cards/packs/:id/open`, which the pack tear starts; the stack is dealt once both the wrapper
  * is off and the answer is in. Rare pulls get an entrance that grows with rarity and locks taps until it ends.
  */
-export function PackStage({ packId, onFinished }: { packId: string; onFinished: (pulls: readonly Pull[]) => void }) {
+export function PackStage({
+  packId,
+  kind = "standard",
+  note = null,
+  local,
+  onFinished,
+}: {
+  packId: string;
+  kind?: PackKind;
+  note?: string | null;
+  /** Simulation: these pulls are dealt instead of calling the open API, and nothing is saved or refetched. */
+  local?: readonly Pull[];
+  onFinished: (pulls: readonly Pull[]) => void;
+}) {
   const queries = useQueryClient();
   const [flow, dispatch] = useReducer(packFlowReducer, initialFlow);
   const flowRef = useRef(flow);
@@ -323,7 +379,9 @@ export function PackStage({ packId, onFinished }: { packId: string; onFinished: 
     timers.current.push(setTimeout(fn, ms));
   }, []);
 
-  const opening = useMutation({ mutationFn: () => openPack(packId) });
+  const opening = useMutation({
+    mutationFn: () => (local ? Promise.resolve({ pack_id: packId, cards: [...local] }) : openPack(packId)),
+  });
 
   useEffect(() => {
     if (fxRef.current) particles.current = createParticles(fxRef.current, reduced);
@@ -340,10 +398,18 @@ export function PackStage({ packId, onFinished }: { packId: string; onFinished: 
     rip(1, 0.45);
     dispatch({ type: "rip" });
     opening.mutate();
+    // The tear scales with the tier: a few sparks for bronze, a flash and a shower from gold up.
+    const { burst } = PACK_FACE[kind];
+    later(() => particles.current?.burst(burst.colors, burst.count, burst.power), 360);
+    if (!reduced && packTier(kind) >= 3) {
+      const flash = flashRef.current;
+      flash?.style.setProperty("--fc", burst.colors[0] ?? "#fff");
+      restart(flash, "tcg-go");
+    }
     later(() => whoosh(true), 380);
     later(() => setWrapperOff(true), 420);
     later(() => setPackGone(true), 1300);
-  }, [later, opening]);
+  }, [later, opening, kind, reduced]);
 
   const dealt = useMemo(
     () => (opening.data ? dealtCards([...opening.data.cards].sort((a, b) => a.slot - b.slot)) : []),
@@ -421,8 +487,8 @@ export function PackStage({ packId, onFinished }: { packId: string; onFinished: 
   useEffect(() => {
     if (!finished) return;
     onFinished(dealt.map((d) => d.pull));
-    void queries.invalidateQueries({ queryKey: CARDS_ME_KEY });
-  }, [finished, dealt, onFinished, queries]);
+    if (!local) void queries.invalidateQueries({ queryKey: CARDS_ME_KEY });
+  }, [finished, dealt, onFinished, queries, local]);
 
   const revealIndex = flow.phase === "reveal" ? flow.index : dealt.length;
   const stack = flow.phase === "reveal" ? dealt.slice(flow.index) : [];
@@ -470,20 +536,28 @@ export function PackStage({ packId, onFinished }: { packId: string; onFinished: 
   };
 
   return (
-    <div className="tcg-stage tcg-nosel" data-testid="pack-stage" data-phase={flow.phase} {...preventStageDefaults}>
+    <div
+      className="tcg-stage tcg-nosel"
+      data-testid="pack-stage"
+      data-phase={flow.phase}
+      data-kind={kind}
+      {...preventStageDefaults}
+    >
       <div className="tcg-hint" aria-live="polite">
         {shownHint}
       </div>
       <div className="tcg-rate" aria-label="Pull rates">
         <b>Pull rates (every card)</b>
         <br />
-        {RARITY_LINES.map(([rarity, rate]) => `${RARITY_INFO[rarity].label} ${rate}%`).join(" · ")}
+        {rarityLines(kind)
+          .map(([rarity, rate]) => `${RARITY_INFO[rarity].label} ${rate}%`)
+          .join(" · ")}
         <br />
         <b>Finish (every card)</b>
         <br />
-        Foil {FINISH_RATES.foil}% · Holo {FINISH_RATES.holo}%
+        Foil {PACK_SPECS[kind].finish.foil}% · Holo {PACK_SPECS[kind].finish.holo}%
         <br />
-        Special Edition (full art) {FINISH_RATES.special}% · Rainbow on mythic
+        Special Edition (full art) {PACK_SPECS[kind].finish.special}% · Rainbow on mythic
       </div>
       <div className="tcg-dim" ref={dimRef} />
       <div className="tcg-rays" ref={raysRef} />
@@ -491,7 +565,7 @@ export function PackStage({ packId, onFinished }: { packId: string; onFinished: 
       <canvas className="tcg-fx" ref={fxRef} />
 
       {(flow.phase === "sealed" || flow.phase === "ripping") && !packGone && (
-        <SealedPack onTear={tear} ripped={flow.phase === "ripping"} />
+        <SealedPack onTear={tear} ripped={flow.phase === "ripping"} kind={kind} note={note} />
       )}
 
       {flow.phase === "reveal" && (

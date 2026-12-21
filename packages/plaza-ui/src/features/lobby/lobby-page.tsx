@@ -1,5 +1,7 @@
 import {
+  freeSpot,
   initialsOf,
+  inUseRange,
   isRestSeat,
   objectById,
   objectLabel,
@@ -11,7 +13,7 @@ import {
   type RoomObject,
   type UseRefusal,
 } from "@plaza/contracts";
-import { LayoutGrid, MessagesSquare, Shirt, Smile, UsersRound, type LucideIcon } from "lucide-react";
+import { LayoutGrid, Map as MapIcon, MessagesSquare, Shirt, Smile, UsersRound, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "../../components/ui/dialog";
@@ -48,7 +50,21 @@ import { PersonCard, type CardAnchor } from "./dm/person-card";
 import { EmotePicker } from "./emote-picker";
 import { readFavourites, saveFavourites } from "./emotes";
 import { Joystick } from "./joystick";
-import { DOOR_RANGE, LobbyCanvas, queueInteraction, useControls, walkToSeat, type Spot } from "./lobby-canvas";
+import { InteractPrompt } from "./interact-prompt";
+import { createInteractStore } from "./interact-store";
+import { cycle, type InteractTarget } from "./interact-targets";
+import { DOOR_RANGE, LobbyCanvas, queueInteraction, useControls, walkTo, walkToSeat, type Spot } from "./lobby-canvas";
+import { openShowcaseInspect } from "./showcase-inspect";
+import { ShowcaseSection } from "./showcase-dialog";
+import { ShowcaseInspector } from "./showcase-popover";
+import { eggKey, eggObjectUsed } from "./easter-eggs";
+import { PhotoInvitePrompt } from "./photobooth/invite-prompt";
+import { Minimap } from "./minimap";
+import { LobbyMap } from "./lobby-map";
+import { cancelJourney, startJourney, type JourneyTarget } from "./map-journey";
+import { loadVisited, markVisited, useVisitedRooms } from "./map-visited";
+import { useBoothListener } from "./photobooth/booth-hooks";
+import { useLobbyNameStyles } from "../../components/cosmetics";
 import { LobbyHud } from "./lobby-hud";
 import { LiftPicker } from "./lift-picker";
 import { LobbyMessagingProvider } from "./lobby-messaging";
@@ -124,6 +140,7 @@ const USE_REFUSED: Record<UseRefusal, (thing: string) => string> = {
 const DOOR_REFUSED = {
   full: (room: string) => `${room} is full right now.`,
   far: () => "Step right up to the door first.",
+  cooldown: () => "One door at a time. Give it a moment.",
   timeout: () => "The door didn't open. Try again.",
 } as const;
 
@@ -302,6 +319,7 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
   const [docked, setDocked] = useState(false);
   const [picker, setPicker] = useState(false);
   const [roomsOpen, setRoomsOpen] = useState(false);
+  const [mapOpen, setMapOpen] = useState(false);
   const [appsOpen, setAppsOpen] = useState(false);
   const [help, setHelp] = useState(false);
   const [favourites, setFavourites] = useState<LobbyEmote[]>(readFavourites);
@@ -311,6 +329,8 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
   const [liftOpen, setLiftOpen] = useState<string | null>(null);
   const [interactWith, setInteractWith] = useState<{ sub: string; name: string; at: CardAnchor } | null>(null);
   const [zoom] = useState(() => createZoomStore(readZoom()));
+  /** What you can act on from where you stand and which one E would take (interact-targets.ts); the canvas writes it. */
+  const [interactStore] = useState(createInteractStore);
   /** Where the person dragged the room to look (camera.ts); null while the camera follows them. */
   const [pan] = useState(createPanStore);
   const barRef = useRef<HTMLElement>(null);
@@ -389,6 +409,9 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
   );
   // One entry per person: a ghost session left in another room must not list you (or anyone) twice.
   const onlineList = dedupeOnline(view.directory?.online ?? [], view.you, view.room);
+  // Equipped name styles for the tags drawn over the room, and the photo studio's invitations.
+  useLobbyNameStyles(onlineList.map((person) => person.sub));
+  useBoothListener();
   const division = onlineList.find((person) => person.sub === view.you)?.badge?.code ?? null;
   const publish = (data: unknown) => session.publish(data);
   const otherRoom: LobbyRoomId = view.room === "hallway" ? "lounge" : "hallway";
@@ -410,6 +433,30 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
     setPanel(null);
     focusRoom();
   }, [focusRoom, setPanel]);
+  const visited = useVisitedRooms();
+  // The rooms this browser has been in, for the map's "new" dots.
+  useEffect(() => {
+    loadVisited(view.you);
+    if (view.phase === "in" && view.you) markVisited(view.you, view.room);
+  }, [view.you, view.room, view.phase]);
+  /** Walks to a spot of this room from the minimap: drops whatever else was pending, like a tap on the floor. */
+  const walkToPoint = (point: { x: number; y: number }) => {
+    const controls = controlsRef.current;
+    cancelJourney();
+    controls.pendingSeat = null;
+    controls.pendingInteract = null;
+    controls.pendingUse = null;
+    walkTo(controls, freeSpot(room, point));
+  };
+  /** A walk across the building from the map; false (with a toast) when there is no way. */
+  const startWalk = (target: JourneyTarget): boolean => {
+    if (!startJourney(target, view.room, Date.now())) {
+      showToast(`No way to ${target.label} from here.`);
+      return false;
+    }
+    showToast(`Walking to ${target.label}…`);
+    return true;
+  };
   const toggle = (next: Panel) => setPanel((current) => (samePanel(current, next) ? null : next));
   // "Open full customiser" from the shoe rack and mirror panels (world-wardrobe.tsx).
   useEffect(() => {
@@ -456,6 +503,7 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
    * the object whose panel is open (E or a tap again) closes it.
    */
   const useObject = (object: RoomObject) => {
+    eggObjectUsed(object, room.id);
     switch (objectAction(object)) {
       case "use":
         session.useObject(object.id);
@@ -480,12 +528,48 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
         toggle({ kind: "object", object: object.id });
     }
   };
-  /** E and the action button: stand up, a door, or the nearer of an object and a free seat. */
+  /** Acts on one target of the prompt: a door, a machine or seat (walking up first), a pet, someone, a showcase. */
+  const activate = (target: InteractTarget) => {
+    const controls = controlsRef.current;
+    const self = session.state.current.self;
+    switch (target.kind) {
+      case "door":
+        return session.enterDoor(target.door.id);
+      case "object":
+        if (!self || inUseRange(target.object, self.pos)) return useObject(target.object);
+        // Out of reach: walk to its spot; the canvas uses it on arrival.
+        controls.pendingInteract = null;
+        controls.pendingSeat = null;
+        controls.pendingUse = target.object.id;
+        return walkTo(controls, target.object.stand);
+      case "seat":
+        return walkToSeat(controls, target.seat);
+      case "pet":
+        return interactStore.patPet(target.petId);
+      case "person":
+        // Walks up first when they are out of reach, then waves.
+        if (!disabled) queueInteraction(controls, target.sub, "wave");
+        return;
+      case "showcase":
+        return openShowcaseInspect(target.sub);
+    }
+  };
+  /** Tab and Shift+Tab: pick the next target in reach. False when there is nothing to choose between. */
+  const cycleTarget = (dir: 1 | -1): boolean => {
+    const { targets, selectedId } = interactStore.latest();
+    if (targets.length < 2) return false;
+    const id = cycle(targets, selectedId, dir);
+    if (id) interactStore.pin(id, session.state.current.self?.pos ?? null);
+    return id !== null;
+  };
+  /** E and the action button: the selected target, else stand up, a door, or the nearer of an object and a free seat. */
   const interact = () => {
     const state = session.state.current;
     const self = state.self;
     const you = state.you ? state.people.get(state.you) : undefined;
     if (!self || !you) return;
+    const selected = you.person.seat === null ? interactStore.selected() : null;
+    if (selected) return activate(selected);
     const choice = pickInteraction(
       room,
       self.pos,
@@ -521,8 +605,11 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
   const actions: Record<ShortcutId, () => void> = {
     chat: openChat,
     interact,
+    // Tab itself is handled in the key handler, which knows Shift and where focus is.
+    cycle: () => {},
     rest,
     rooms: () => setRoomsOpen((open) => !open),
+    map: () => setMapOpen((open) => !open),
     people: () => toggle(social("people")),
     messages: () => boundShortcut("messages")?.(),
     apps: () => (apps.length > 0 || workTools.length > 0) && setAppsOpen((open) => !open),
@@ -537,6 +624,7 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
     recenter: () => pan.clear(),
     close: () => {
       if (help) return setHelp(false);
+      if (mapOpen) return setMapOpen(false);
       if (golfActive()) return quitRound();
       if (liftOpen) return setLiftOpen(null);
       if (roomsOpen) return setRoomsOpen(false);
@@ -563,9 +651,9 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
     if (!active || active === document.body) focusRoom();
   }, [view.room, focusRoom]);
 
-  const live = useRef({ actions, favourites, playEmote });
+  const live = useRef({ actions, favourites, playEmote, cycleTarget });
   useLayoutEffect(() => {
-    live.current = { actions, favourites, playEmote };
+    live.current = { actions, favourites, playEmote, cycleTarget };
   });
 
   useEffect(() => {
@@ -598,11 +686,19 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
       const where = target instanceof Element ? target : null;
       const inStage = !where || where === document.body || stage.contains(where);
       if (!inStage || where?.closest("[data-lobby-app]")) return;
+      // Easter egg key codes (the TV code, the fountain jump) read the key without consuming it.
+      eggKey(event.key, { repeat: event.repeat });
       const meaning = meaningOf(event);
       if (!meaning) return;
       if (meaning.kind === "walk") {
         event.preventDefault();
         controlsRef.current.keys.add(meaning.key);
+        return;
+      }
+      if (meaning.kind === "shortcut" && meaning.id === "cycle") {
+        // Only with the room itself focused (or nothing): Tab anywhere else moves focus as usual.
+        const onRoom = !where || where === document.body || where.tagName === "CANVAS";
+        if (onRoom && live.current.cycleTarget(event.shiftKey ? -1 : 1)) event.preventDefault();
         return;
       }
       if (event.repeat) return;
@@ -655,6 +751,7 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
           online={joined}
           autoFocus={!layout.coarse}
           onSend={(text) => publish({ kind: "chat", text })}
+          onTyping={(on) => session.typing(on)}
           onClose={close}
           className="h-full"
         />
@@ -667,6 +764,8 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
             you={view.you}
             openWith={current.with}
             onOpen={(sub) => setPanel(social("messages", sub))}
+            onTyping={(on, sub) => session.typing(on, sub)}
+            typing={view.dmTyping}
             blocked={muted ? `You're muted in the lobby until ${clockText(new Date(view.mutedUntil!))}.` : null}
           />
         ) : null
@@ -730,6 +829,7 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
                 unlocks={view.me.unlocks}
               />
               <SettingsSwitch view={view} />
+              <ShowcaseSection />
             </div>
           )}
         </div>
@@ -774,6 +874,9 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
           onSit={(seatId) => publish({ kind: "sit", seat: seatId })}
           onDoor={(door) => session.enterDoor(door.id)}
           onSpot={setSpot}
+          isTravelling={() => session.getView().travelling}
+          onLift={(object, floor) => session.rideLift(object, floor)}
+          interact={interactStore}
           zoom={zoom}
           pan={pan}
           onPersonTap={(sub, at) => {
@@ -783,6 +886,33 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
           onInteract={(sub, action) => publish({ kind: "interact", to: sub, action })}
           onUseObject={useObject}
         />
+
+        <InteractPrompt
+          store={interactStore}
+          hidden={
+            panel !== null ||
+            liftOpen !== null ||
+            interactWith !== null ||
+            help ||
+            picker ||
+            roomsOpen ||
+            view.travelling
+          }
+          coarse={layout.coarse}
+          onActivate={activate}
+          onSelect={(id) => interactStore.pin(id, session.state.current.self?.pos ?? null)}
+        />
+
+        {/* The minimap sits under the room chip, clear of the chat panel, the prompt and the action bar. */}
+        <div className="pointer-events-none absolute top-[3.75rem] left-3 z-10">
+          <Minimap
+            room={room}
+            stateRef={session.state}
+            defaultOpen={!layout.coarse}
+            onOpenMap={() => setMapOpen(true)}
+            onWalkTo={walkToPoint}
+          />
+        </div>
 
         <LobbyHud
           room={room}
@@ -828,6 +958,25 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
           onOpenLink={openPath}
         />
 
+        <ShowcaseInspector />
+        <LobbyMap
+          open={mapOpen}
+          onClose={() => {
+            setMapOpen(false);
+            focusRoom();
+          }}
+          room={view.room}
+          you={view.you}
+          counts={counts}
+          online={onlineList}
+          visited={visited}
+          positionOf={(sub) => {
+            const person = session.state.current.people.get(sub)?.person;
+            return person ? { x: person.x, y: person.y } : null;
+          }}
+          onGo={startWalk}
+        />
+        <PhotoInvitePrompt />
         {interactWith && (
           <PersonCard
             sub={interactWith.sub}
@@ -837,6 +986,7 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
             bottomInset={BAR_PX}
             canInteract={!disabled}
             canModerate={isAdmin}
+            hasShowcase={(session.state.current.people.get(interactWith.sub)?.person.showcase?.length ?? 0) > 0}
             onInteract={(action) => {
               // Out of reach, you walk up first and it is sent on arrival (see `queueInteraction`).
               queueInteraction(controlsRef.current, interactWith.sub, action);
@@ -1001,6 +1151,15 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
               badge={socialBadge}
               aria-haspopup="dialog"
               onClick={() => (panel?.kind === "social" ? close() : openSocial())}
+            />
+            <BarButton
+              label="Map"
+              icon={MapIcon}
+              keyId="map"
+              hints={hints}
+              active={mapOpen}
+              aria-haspopup="dialog"
+              onClick={() => setMapOpen((open) => !open)}
             />
             <BarButton
               label="Emote"

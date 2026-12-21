@@ -28,7 +28,7 @@ export function OpenPacksCta() {
         </div>
       </div>
       <Button asChild>
-        <Link to={href("/cards/open")}>{packsLabel(count)}</Link>
+        <Link to={href("/collection/open")}>{packsLabel(count)}</Link>
       </Button>
     </Card>
   );

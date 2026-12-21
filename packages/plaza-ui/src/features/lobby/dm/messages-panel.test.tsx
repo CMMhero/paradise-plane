@@ -60,9 +60,10 @@ const online = [
 ];
 
 async function render(openWith: string | null, blocked: string | null = null) {
-  const [{ act }, { createRoot }, { MessagesPanel }] = await Promise.all([
+  const [{ act }, { createRoot }, { QueryClient, QueryClientProvider }, { MessagesPanel }] = await Promise.all([
     import("react"),
     import("react-dom/client"),
+    import("@tanstack/react-query"),
     import("./messages-panel"),
   ]);
   const host = document.createElement("div");
@@ -71,14 +72,16 @@ async function render(openWith: string | null, blocked: string | null = null) {
   const root = createRoot(host);
   await act(async () =>
     root.render(
-      <MessagesPanel
-        chat={chat}
-        online={online}
-        you="a"
-        openWith={openWith}
-        onOpen={(sub) => opened.push(sub)}
-        blocked={blocked}
-      />,
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MessagesPanel
+          chat={chat}
+          online={online}
+          you="a"
+          openWith={openWith}
+          onOpen={(sub) => opened.push(sub)}
+          blocked={blocked}
+        />
+      </QueryClientProvider>,
     ),
   );
   return { host, opened, unmount: () => act(() => root.unmount()) };

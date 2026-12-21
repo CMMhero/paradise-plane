@@ -6,6 +6,19 @@ Date format: YYYY-MM-DD. Commit references point to this repository.
 
 ---
 
+## 2026-12-22
+
+### Version 2.39.0
+
+- **2.38.0 to 2.39.0, minor.** Plaza 2.39 (collection hub, XP rebalance, Series 2
+  cards, Wrapped, photo booth, daily and gifted packs) vendored into Space, a
+  favorites-first sidebar with merged menus, God Mode pack gifting and a
+  collectibles catalog, and comments and progress notes added to Plaza's
+  Contract 2. No Space migration. Operator steps:
+  - Plaza first (`docs/RELEASE-2.39.md` of the Plaza repo): migrations 0030 to
+    0080, then `xp-dedupe report` and `apply`. Already deployed with this release.
+  - In God Mode, Plaza tab: set the daily pack and gift packs if wanted.
+
 ## 2026-12-21
 
 ### Version 2.38.0

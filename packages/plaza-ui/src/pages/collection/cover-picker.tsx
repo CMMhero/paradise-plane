@@ -2,7 +2,7 @@ import { SkinButton } from "../../components/cards/skin-button";
 import { Hint } from "../../components/ui/tooltip";
 import type { CardsMe, CoverId } from "../../lib/cards-api";
 
-const COVER_COLOR: Record<CoverId, string> = {
+export const COVER_COLOR: Record<CoverId, string> = {
   bara: "#e0352b",
   senja: "#b26ad9",
   sumi: "#4c66cc",

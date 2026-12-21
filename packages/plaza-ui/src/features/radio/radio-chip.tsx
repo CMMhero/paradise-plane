@@ -1,10 +1,10 @@
-import { Pause } from "lucide-react";
+import { Pause, Play, X } from "lucide-react";
 import { Link } from "react-router";
 import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/utils";
 import { usePlazaLocation } from "../../plaza-context";
 import { LiveBadge } from "./live-badge";
-import { radioPlayer, useRadioPlayer } from "./radio-player";
+import { playerPhase, radioPlayer, useRadioPlayer, type PlayerPhase } from "./radio-player";
 import { useRadioSnapshot } from "./use-radio";
 
 const BAR_DELAYS = ["0ms", "200ms", "400ms"] as const;
@@ -29,7 +29,7 @@ function Equalizer({ live }: { live: boolean }) {
 }
 
 /** Subscribes to the station only while the chip is on screen. */
-function ChipBody({ station, connected }: { station: string; connected: boolean }) {
+function ChipBody({ station, connected, phase }: { station: string; connected: boolean; phase: PlayerPhase }) {
   const { href } = usePlazaLocation();
   const data = useRadioSnapshot(station).data;
   const track = data?.now_playing ?? null;
@@ -40,34 +40,46 @@ function ChipBody({ station, connected }: { station: string; connected: boolean 
     <div className="flex h-8 max-w-64 items-center rounded-full border border-accent-strong/40 pr-1 pl-3 text-14 text-accent-primary">
       <Link
         to={`${href("/radio")}?room=${encodeURIComponent(station)}`}
-        aria-label={`Radio${title ? `: ${title}` : ""}. Open the radio page`}
+        aria-label={`Radio${phase === "paused" ? " (paused)" : ""}${title ? `: ${title}` : ""}. Open the radio page`}
         className="flex min-w-0 items-center gap-2 rounded-full outline-none focus-visible:ring-3 focus-visible:ring-accent-strong/50"
       >
         <Equalizer live={connected} />
         <span className="truncate" aria-hidden>
           {title ?? "Radio"}
         </span>
-        {live && <LiveBadge aria-hidden />}
+        {phase === "paused" ? (
+          <span className="text-12 text-secondary" aria-hidden>
+            Paused
+          </span>
+        ) : (
+          live && <LiveBadge aria-hidden />
+        )}
       </Link>
       <Button
         variant="ghost"
         size="icon-xs"
-        onClick={() => radioPlayer.pause()}
-        aria-label="Pause radio"
+        onClick={() => radioPlayer.toggle()}
+        aria-label={phase === "paused" ? "Resume radio" : "Pause radio"}
         className="ml-1"
       >
-        <Pause />
+        {phase === "paused" ? <Play /> : <Pause />}
       </Button>
+      {phase === "paused" && (
+        <Button variant="ghost" size="icon-xs" onClick={() => radioPlayer.stop()} aria-label="Leave radio">
+          <X />
+        </Button>
+      )}
     </div>
   );
 }
 
-/** Shows only while the radio is connecting, playing or reconnecting. The sound itself comes from the player singleton. */
+/**
+ * Shows while the radio is connecting, playing, reconnecting or paused (with a Play button and a
+ * way to leave). The sound itself comes from the player singleton.
+ */
 export function RadioChip() {
   const player = useRadioPlayer();
-  const visible =
-    player.station !== null &&
-    (player.status === "connecting" || player.status === "playing" || (player.status === "error" && player.retrying));
-  if (!visible || player.station === null) return null;
-  return <ChipBody station={player.station} connected={player.status === "playing"} />;
+  const phase = playerPhase(player);
+  if (phase === "off" || player.station === null) return null;
+  return <ChipBody station={player.station} connected={player.status === "playing"} phase={phase} />;
 }

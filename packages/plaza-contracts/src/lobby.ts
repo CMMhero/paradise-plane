@@ -32,6 +32,8 @@ import { stickyPadObjects } from "./lobby-stickies.ts";
 import { officeKitObjects } from "./lobby-office-kit.ts";
 import { LobbyGolfDoneRequest, LobbyGolfEvent, LobbyGolfRequest } from "./lobby-golf.ts";
 import { LobbyPropEvent, LobbyPropRequest } from "./lobby-props.ts";
+import { LobbyTypingEvent, LobbyTypingRequest, ShowcaseItem, SHOWCASE_MAX } from "./lobby-gameplay.ts";
+import { LobbyDeedRequest } from "./lobby-deeds.ts";
 import {
   LobbyDoodleClearEvent,
   LobbyDoodleClearRequest,
@@ -62,6 +64,7 @@ import {
   LobbyShareWatchRequest,
   ShareState,
 } from "./lobby-share.ts";
+import { LobbyPhotoEvent, LobbyPhotoRefusedEvent, PHOTO_REQUESTS, PhotoSessionState } from "./photos.ts";
 
 /**
  * The lobby (module M7): small shared rooms on the realtime hub. Each room is its own channel
@@ -942,7 +945,8 @@ export const LOBBY_ROOMS: readonly LobbyRoomDef[] = [
       thing("prop", "arcade", "Arcade cabinet", [1130, 106, 44, 76], { x: 1206, y: 200 }),
       thing("prop", "jukebox", "Jukebox", [510, 30, 40, 70], { x: 530, y: 140 }),
       thing("prop", "dartboard", "Dartboard", [396, 14, 36, 36], { x: 414, y: 140 }),
-      thing("prop", "photobooth", "Photo booth", [1150, 460, 70, 90], { x: 1185, y: 590 }),
+      // The photo studio corner (v2.40): a backdrop wall with the booth at its side; up to eight stand in front of it.
+      thing("prop", "photobooth", "Photo studio", [1056, 436, 184, 112], { x: 1148, y: 596 }),
       thing("prop", "rubik", "Rubik's cube", [330, 298, 16, 16], { x: 420, y: 320 }),
       thing("prop", "rccar", "RC car", [450, 660, 110, 100], { x: 505, y: 640 }),
       thing("play", "pingpong", "Ping-pong table", [560, 430, 140, 80], { x: 630, y: 540 }),
@@ -1174,6 +1178,8 @@ export const LobbyPerson = z.object({
   bubble: z.object({ text: z.string(), at: z.iso.datetime() }).nullable(),
   /** What they hold after using something (a coffee) until `until`. Optional: older servers send none. */
   status: LobbyStatus.nullable().optional(),
+  /** What they pinned beside their figure (lobby-gameplay.ts). Optional: older servers send none. */
+  showcase: z.array(ShowcaseItem).max(SHOWCASE_MAX).optional(),
 });
 export type LobbyPerson = z.infer<typeof LobbyPerson>;
 
@@ -1212,6 +1218,10 @@ export const LobbyClientEvent = z.discriminatedUnion("kind", [
   /** A secret found, or a feat done (see lobby-play.ts). Recorded once; answered with nothing. */
   LobbySecretRequest,
   LobbyFeatRequest,
+  /** An easter egg found or a counted deed done (see lobby-deeds.ts). Recorded with checks; answered with nothing. */
+  LobbyDeedRequest,
+  /** I am typing, or stopped (see lobby-gameplay.ts). Relayed, never kept. */
+  LobbyTypingRequest,
   /** A stroke on the drawing board, or wiping it (see lobby-play.ts). */
   LobbyDoodleRequest,
   LobbyDoodleClearRequest,
@@ -1232,6 +1242,8 @@ export const LobbyClientEvent = z.discriminatedUnion("kind", [
   LobbyShareTakeoverRequest,
   LobbyShareHandoverRequest,
   LobbyShareSignalRequest,
+  /** The photo studio: open, join, pose, configure, countdown (see photos.ts). */
+  ...PHOTO_REQUESTS,
 ]);
 export type LobbyClientEvent = z.infer<typeof LobbyClientEvent>;
 
@@ -1270,6 +1282,8 @@ export const LobbyServerEvent = z.discriminatedUnion("kind", [
     watch: z.array(WatchState).optional(),
     /** The room's meeting screens with someone presenting (see lobby-share.ts). Older servers send none. */
     share: z.array(ShareState).optional(),
+    /** The room's photo studio sessions (see photos.ts). Older servers send none. */
+    photo: z.array(PhotoSessionState).optional(),
     /** The room's aquariums fed lately (see lobby-aquarium.ts). Older servers send none. */
     tanks: z.array(LobbyTankState).optional(),
   }),
@@ -1293,7 +1307,7 @@ export const LobbyServerEvent = z.discriminatedUnion("kind", [
     door: z.string(),
     room: LobbyRoomId,
     open: z.boolean(),
-    reason: z.enum(["full", "far"]).nullable(),
+    reason: z.enum(["full", "far", "cooldown"]).nullable(),
   }),
   z.object({
     kind: z.literal("chat"),
@@ -1319,6 +1333,8 @@ export const LobbyServerEvent = z.discriminatedUnion("kind", [
     action: LobbyInteraction,
     at: z.iso.datetime(),
   }),
+  /** Someone started or stopped typing (see lobby-gameplay.ts). */
+  LobbyTypingEvent,
   /** Someone drew on a board, or wiped it. */
   LobbyDoodleEvent,
   LobbyDoodleClearEvent,
@@ -1333,6 +1349,9 @@ export const LobbyServerEvent = z.discriminatedUnion("kind", [
   LobbyShareEvent,
   LobbyShareSignalEvent,
   LobbyShareRefusedEvent,
+  /** The photo studio: a session changed; a request of yours was refused (see photos.ts). */
+  LobbyPhotoEvent,
+  LobbyPhotoRefusedEvent,
 ]);
 export type LobbyServerEvent = z.infer<typeof LobbyServerEvent>;
 

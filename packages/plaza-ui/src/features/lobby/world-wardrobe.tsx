@@ -29,6 +29,8 @@ import type { PhotoCache } from "./photo-cache";
 import { photoCache } from "./photo-cache";
 import { mirrorGlass, sheenPath } from "./room-art-wardrobe";
 import { lobbySession, useLobbyView } from "./use-lobby-session";
+import { stashLastLook } from "./use-look-autosave";
+import { simStore } from "../../lib/collection-sim";
 import {
   blockedPick,
   changedFields,
@@ -97,6 +99,11 @@ let pending: LobbyAvatar | null = null;
  * server refuses (a lock moved, a bad value): the room and the session go back to the saved look.
  */
 export function wearLook(next: LobbyAvatar, onFail?: () => void) {
+  // The admin simulation writes nothing, not even from the mirror.
+  if (simStore.get().active) {
+    onFail?.();
+    return;
+  }
   showInRoom(next);
   pending = next;
   clearTimeout(timer);
@@ -104,8 +111,10 @@ export function wearLook(next: LobbyAvatar, onFail?: () => void) {
     const look = pending;
     pending = null;
     if (!look) return;
-    lobbySession()
-      .saveAvatar(look)
+    // The look being replaced goes to the "Autosaved last look" slot first (once per mirror session).
+    const before = lobbySession().getView().me?.avatar;
+    (before ? stashLastLook(before) : Promise.resolve(false))
+      .then(() => lobbySession().saveAvatar(look))
       .catch(() => {
         const saved = lobbySession().getView().me?.avatar;
         if (saved) showInRoom(saved);

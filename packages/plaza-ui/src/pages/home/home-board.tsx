@@ -44,6 +44,7 @@ import { WidgetBoard } from "../../standby/widget-board";
 import "../../standby/standby.css";
 import "./home-board.css";
 import { WidgetsSheet } from "./widgets-sheet";
+import { WrappedHome } from "../wrapped/wrapped-home";
 
 const PHONE_QUERY = "(max-width: 639px)";
 
@@ -224,6 +225,7 @@ export function HomeBoardView({ hostEnabled = [], fallback, customizing, onCusto
 
   return (
     <section className="flex flex-col gap-3" aria-label="Home widgets">
+      {!draft && <WrappedHome />}
       {(draft || ownButton) && (
         <header className="flex flex-wrap items-center justify-end gap-2">
           {draft ? (

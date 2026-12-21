@@ -58,6 +58,7 @@ import { ToggleGroup, ToggleGroupItem } from "../../components/ui/toggle-group";
 import { Hint } from "../../components/ui/tooltip";
 import { usePlazaLocation } from "../../plaza-context";
 import { ApiError } from "../common/http";
+import { useOwnStyles } from "../../components/cosmetics";
 import { ProfileCard, ProfileFace, PublicBadge } from "./profile-card";
 import {
   forAudience,
@@ -739,13 +740,14 @@ function Preview({
   onAudience: (audience: Audience) => void;
 }) {
   const shown = forAudience(previewOf(view, draft, own), audience);
+  const styles = useOwnStyles(own.sub);
   return (
     <div className="flex flex-col gap-3" aria-label="Preview" role="region">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-14 font-semibold">Preview</h2>
         <Segmented label="Preview as" value={audience} options={AUDIENCES} onChange={onAudience} />
       </div>
-      <ProfileCard view={shown} showEmpty={audience !== "public"} />
+      <ProfileCard view={shown} showEmpty={audience !== "public"} styles={audience === "public" ? undefined : styles} />
       {audience === "public" && !own.is_public && (
         <p className="text-12 text-secondary">Not published yet, so nobody outside Space can see this.</p>
       )}

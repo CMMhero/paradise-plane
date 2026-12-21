@@ -242,7 +242,8 @@ describe("live drawing", () => {
       drawServerRack(ctx, obj(server, "rack-1"), 10_000);
       drawStatusWall(ctx, obj(server, "status-wall"), 10_000);
       drawConsole(ctx, obj(server, "console"), 10_000);
-      expect(calls.filter((c) => c === "fillRect").length, state).toBeGreaterThan(20);
+      // Rects and rounded rects: the LEDs, bars and screens.
+      expect(calls.filter((c) => c === "fillRect" || c === "roundRect").length, state).toBeGreaterThan(20);
     }
   });
 

@@ -1,6 +1,7 @@
 import type { QuarterId } from "@plaza/contracts";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { CategoryBoards } from "./components/category-boards";
 import { DivisionsList } from "./components/divisions-list";
 import { HiddenAccounts } from "./components/hidden-accounts";
 import { PeopleList } from "./components/people-list";
@@ -26,7 +27,7 @@ import {
 import { Skeleton } from "../../components/ui/skeleton";
 import { fetchXpMe } from "../../lib/xp";
 
-type Tab = "people" | "divisions" | "department" | "season";
+type Tab = "people" | "divisions" | "department" | "season" | "more";
 
 const keep = { placeholderData: keepPreviousData } as const;
 
@@ -80,7 +81,7 @@ export function LeaderboardPage() {
     onSettled: () => queryClient.invalidateQueries({ queryKey: ["leaderboard"] }),
   });
 
-  const info = { people, divisions, department: dept, season: people }[tab]?.data?.season;
+  const info = tab === "more" ? undefined : { people, divisions, department: dept, season: people }[tab]?.data?.season;
 
   return (
     <section className="flex flex-col gap-4">
@@ -93,6 +94,7 @@ export function LeaderboardPage() {
             <TabsTrigger value="divisions">Divisions</TabsTrigger>
             <TabsTrigger value="department">My department</TabsTrigger>
             <TabsTrigger value="season">Season</TabsTrigger>
+            <TabsTrigger value="more">More boards</TabsTrigger>
           </TabsList>
           {info && <SeasonPicker season={info} onChange={setSeason} />}
         </div>
@@ -160,6 +162,10 @@ export function LeaderboardPage() {
         <TabsContent value="season">
           <Status pending={seasonBoard.isPending} failed={seasonBoard.isError} />
           {seasonBoard.data && <SeasonView board={seasonBoard.data} />}
+        </TabsContent>
+
+        <TabsContent value="more">
+          <CategoryBoards />
         </TabsContent>
       </Tabs>
 

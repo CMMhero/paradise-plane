@@ -10,9 +10,13 @@ import {
   clubOffset,
   GOLF_HOLES,
   isFinal,
+  MAX_ROLL_MS,
+  MIN_POWER,
   normalAngle,
   NO_BESTS,
   puttPose,
+  quantizePower,
+  restBall,
   restingBall,
   roundSummary,
   scoreLabel,
@@ -57,6 +61,8 @@ type Game = {
   swingPower: number;
   /** The physics clock: shared-clock time of the last integrated step. */
   physicsAt: number;
+  /** When the ball left the club (a roll never runs past `MAX_ROLL_MS` from here). */
+  rollStart: number;
   popup: GolfPopup | null;
   firstSwingAt: number | null;
   bests: GolfBests;
@@ -80,19 +86,24 @@ export type GolfView = {
   bests: GolfBests;
   best: { hole: boolean; round: boolean };
   sound: boolean;
+  /** The beginner aim guide: the dotted line follows the real roll through the first bounce. */
+  assist: boolean;
 };
 
 /** The canvas's walk target, set by the overlay (lobby-canvas `Controls`). */
-export type GolfWalker = { target: { x: number; y: number } | null };
+/** What the golf round steers: the lobby's `Controls` (target, and the route and aim planned from it). */
+export type GolfWalker = { target: { x: number; y: number } | null; route?: unknown; aim?: unknown };
 
 let game: Game | null = null;
 let view: GolfView | null = null;
 let walker: GolfWalker | null = null;
 let sound = false;
+let assist = true;
 const listeners = new Set<() => void>();
 
 const BESTS_KEY = "golfBests";
 const SOUND_KEY = "golfSound";
+const ASSIST_KEY = "golfAssist";
 /** Relay pacing: ball positions while rolling, aim changes while aiming. */
 const ROLL_EVERY_MS = 100;
 const AIM_EVERY_MS = 300;
@@ -116,6 +127,7 @@ function publish() {
         bests: game.bests,
         best: game.best,
         sound,
+        assist,
       }
     : null;
   for (const listener of listeners) listener();
@@ -126,6 +138,7 @@ export const subscribeGolf = (listener: () => void) => {
   return () => void listeners.delete(listener);
 };
 export const golfView = (): GolfView | null => view;
+export const golfAssistOn = (): boolean => assist;
 export const golfActive = (): boolean => game !== null;
 /** The live round, for drawing (read only). */
 export const golfGame = (): Readonly<Game> | null => game;
@@ -174,6 +187,7 @@ function placeOnTee(hole: number, now: number) {
 /** Starts a round at the first tee. Your bests are read from this browser. */
 export function startRound(now = Date.now()) {
   sound = readPlay<boolean>(SOUND_KEY, false);
+  assist = readPlay<boolean>(ASSIST_KEY, true) !== false;
   const stored = readPlay<GolfBests>(BESTS_KEY, NO_BESTS);
   game = {
     hole: 0,
@@ -187,6 +201,7 @@ export function startRound(now = Date.now()) {
     swingAt: 0,
     swingPower: 0,
     physicsAt: now,
+    rollStart: now,
     popup: null,
     firstSwingAt: null,
     bests: { ...NO_BESTS, ...stored },
@@ -226,6 +241,13 @@ export function setGolfSound(on: boolean) {
   publish();
 }
 
+/** The beginner aim guide, on by default; the choice is kept in this browser. */
+export function setGolfAssist(on: boolean) {
+  assist = on;
+  writePlay(ASSIST_KEY, on);
+  publish();
+}
+
 /** Turns the aim (radians, canvas axes) while aiming. */
 export function setAim(angle: number) {
   if (!game || (game.step !== "aim" && game.step !== "walk")) return;
@@ -233,18 +255,19 @@ export function setAim(angle: number) {
   publish();
 }
 
-/** The guide's power while dragging or charging (0 to 1). */
+/** The guide's power while dragging or charging: a whole percent, 0 to 1 (the number the shot will use). */
 export function setPower(power: number) {
   if (!game || game.step !== "aim") return;
-  game.power = Math.max(0, Math.min(1, power));
+  game.power = quantizePower(power);
   publish();
 }
 
 /** Putts along the current aim at `power`: the backswing starts; the ball leaves at the strike. */
 export function shoot(power: number, now = Date.now()) {
-  if (!game || game.step !== "aim" || power <= 0.02) return;
+  const shot = quantizePower(power);
+  if (!game || game.step !== "aim" || shot < MIN_POWER) return;
   game.swingAt = now;
-  game.swingPower = Math.min(1, power);
+  game.swingPower = shot;
   game.power = 0;
   setStep("swing", now);
   relay("swing", now, game.swingPower);
@@ -323,6 +346,9 @@ export function tickGolf(now = Date.now()) {
       const stance = stanceFor(g.ball, g.aim);
       if (!g.walking && walker) {
         walker.target = { x: stance.x, y: stance.y };
+        // A target set directly skips `walkTo`: drop the old route so it is planned afresh.
+        walker.route = null;
+        walker.aim = null;
         g.walking = true;
       }
       const there = self !== null && Math.hypot(self.x - stance.x, self.y - stance.y) < 6;
@@ -343,6 +369,7 @@ export function tickGolf(now = Date.now()) {
         g.rest = { x: g.ball.x, y: g.ball.y };
         g.ball = strike({ ...g.ball, t: at }, g.aim, g.swingPower);
         g.physicsAt = at;
+        g.rollStart = at;
         g.strokes[g.hole]! += 1;
         g.firstSwingAt ??= now;
         setStep("roll", now);
@@ -354,8 +381,11 @@ export function tickGolf(now = Date.now()) {
       while (g.physicsAt + STEP_MS <= now && steps < MAX_STEPS) {
         steps += 1;
         g.physicsAt += STEP_MS;
-        const next = stepBall(hole, g.ball, still());
-        g.ball = next.ball;
+        let next = stepBall(hole, g.ball, still());
+        // Safety net: friction ends every roll in seconds; none may run on past the limit.
+        if (!isFinal(next.event) && g.physicsAt - g.rollStart > MAX_ROLL_MS)
+          next = { ball: { ...next.ball, vx: 0, vy: 0 }, event: "stop" };
+        g.ball = next.event === "stop" ? restBall(hole, next.ball) : next.ball;
         if (!isFinal(next.event)) continue;
         if (next.event === "sink") {
           setStep("sink", now);

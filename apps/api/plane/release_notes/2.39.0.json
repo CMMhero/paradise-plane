@@ -1,0 +1,30 @@
+{
+  "version": "2.39.0",
+  "date": "2026-12-22",
+  "entries": [
+    {
+      "type": "Added",
+      "text": "Plaza has a Collection hub: every card, lobby look, avatar border, name style, background, badge, achievement and season reward in one place, with search and a show-unlocked-only filter."
+    },
+    {
+      "type": "Added",
+      "text": "Series 2 of the Plaza cards (173 new office items), a free daily pack you claim on Space, and premium packs every 5 levels. Admins can gift packs to everyone from God Mode."
+    },
+    {
+      "type": "Added",
+      "text": "Plaza Wrapped, a replayable year in review you can save, shown on the home page during the two weeks around New Year. Also a lobby minimap, a photo booth with poses and saved pictures, an arena leaderboard, radio pause and many new achievements and easter eggs."
+    },
+    {
+      "type": "Changed",
+      "text": "XP, levels and classes were rebalanced against real work history, and finished work is weighted by its comments and progress notes. Duplicate XP on repeated work items was removed."
+    },
+    {
+      "type": "Changed",
+      "text": "The sidebar now starts with Favorites and every menu opens expanded. Duplicate menus were merged."
+    },
+    {
+      "type": "Changed",
+      "text": "Minigolf is easier: a smaller ball, a bigger hole and an accurate power indicator."
+    }
+  ]
+}

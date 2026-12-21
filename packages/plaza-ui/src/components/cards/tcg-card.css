@@ -119,19 +119,38 @@
   opacity: 0;
 }
 
+/* Type, moves, flavor and footer live in one block: the lower half of the paper frame, the text panel of a full art card. */
+.tcg-c-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1.6cqw;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+/* Text always sits above the shine layers (.tcg-shine is z 2), so a foil or gold sheen never washes it out. */
+.tcg-c-head,
+.tcg-c-body {
+  position: relative;
+  z-index: 3;
+}
 .tcg-c-head {
   display: flex;
-  align-items: baseline;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 2cqw;
 }
 .tcg-c-name {
-  font: 800 7.6cqw/1 var(--tcg-cond);
+  /* Size and line count come from the fit (card-fit.ts): one line down to 4.5cqw, then two, ellipsis as a last resort. */
+  font: 800 var(--f-name, 7.6cqw) / 1.02 var(--tcg-cond);
   text-transform: uppercase;
   letter-spacing: 0.01em;
-  white-space: nowrap;
+  min-width: 0;
+  padding-top: calc((7.6cqw - var(--f-name, 7.6cqw)) * 0.8);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--l-name, 1);
   overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 .tcg-c-stat {
   font: 800 7.6cqw/1 var(--tcg-cond);
@@ -201,15 +220,17 @@
   box-shadow: 0 0 0 0.5cqw #fff;
 }
 .tcg-c-type {
-  font: 600 3.5cqw/1.2 var(--tcg-sans);
+  font: 600 var(--f-type, 3.5cqw) / 1.2 var(--tcg-sans);
   background: linear-gradient(90deg, rgba(0, 0, 0, 0.08), rgba(0, 0, 0, 0.02));
   padding: 1.2cqw 2cqw;
   border-radius: 1cqw;
   color: #3a404b;
   letter-spacing: 0.01em;
-  white-space: nowrap;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--l-type, 2);
   overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 .tcg-c-moves {
   display: flex;
@@ -243,10 +264,17 @@
   font: 700 4.3cqw/1.1 var(--tcg-cond);
   text-transform: uppercase;
   letter-spacing: 0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .tcg-mv-t i {
-  display: block;
-  font: 400 3.1cqw/1.25 var(--tcg-sans);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--l-mv, 3);
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font: 400 var(--f-mv, 3.1cqw) / 1.25 var(--tcg-sans);
   font-style: normal;
   color: #4a515d;
 }
@@ -255,10 +283,15 @@
 }
 .tcg-c-flavor {
   margin: auto 0 0;
-  font: italic 400 3.05cqw/1.35 var(--tcg-sans);
+  font: italic 400 var(--f-flv, 3.05cqw) / 1.35 var(--tcg-sans);
   color: #5a6170;
   border-top: 0.3cqw solid rgba(0, 0, 0, 0.12);
   padding-top: 1.4cqw;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--l-flv, 4);
+  overflow: hidden;
+  overflow-wrap: anywhere;
 }
 .tcg-c-foot {
   display: flex;
@@ -405,6 +438,10 @@
     calc(var(--px)*100%) calc(var(--py)*100%);
   filter: brightness(0.55) contrast(1.4);
 }
+.tcg-ed-foil .tcg-mv-t i,
+.tcg-ed-foil .tcg-c-flavor {
+  color: #454c58;
+}
 .tcg-ed-foil .tcg-art,
 .tcg-ed-foil .tcg-c-ed {
   position: relative;
@@ -436,22 +473,18 @@
   );
 }
 
-/* SPECIAL EDITION FULL ART */
+/*
+ * SPECIAL EDITION FULL ART.
+ * The art fills the card but never sits under the words: the picture is boxed between the header and a text panel
+ * (.tcg-c-body) whose height the fit computed (--fit-panel, an upper bound). The panel is a frosted dark plate
+ * (>= 0.88 opaque), so every text colour below keeps >= 7:1 against even a white picture; the header has its own
+ * darkened band. Shine layers are z 2, the text z 3, and every overlay is pointer-events: none.
+ */
 .tcg-ed-special .tcg-frame {
+  --panel-h: var(--fit-panel, 62cqw);
   background: var(--ab);
   color: #fff7e2;
   overflow: hidden;
-}
-.tcg-ed-special .tcg-frame::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 52%;
-  z-index: 2;
-  pointer-events: none;
-  background: linear-gradient(180deg, transparent, rgba(24, 14, 3, 0.78) 22%, rgba(24, 14, 3, 0.92));
 }
 .tcg-ed-special .tcg-art {
   position: absolute;
@@ -467,9 +500,11 @@
   background: radial-gradient(circle at 50% 34%, rgba(255, 236, 180, 0.45), transparent 55%);
 }
 .tcg-ed-special .tcg-art img {
-  top: 9%;
-  height: 50%;
-  transform: scale(1.12);
+  /* A replaced element does not stretch between top and bottom, so the height is stated: frame 132.9cqw. */
+  top: 11cqw;
+  bottom: auto;
+  width: 100%;
+  height: calc(132.9cqw - 11cqw - var(--panel-h));
   filter: drop-shadow(0 3cqw 3cqw rgba(0, 0, 0, 0.55));
 }
 .tcg-ed-special .tcg-c-mat {
@@ -477,25 +512,39 @@
   bottom: auto;
   right: 2cqw;
 }
-.tcg-ed-special .tcg-c-head,
-.tcg-ed-special .tcg-c-type,
-.tcg-ed-special .tcg-c-moves,
-.tcg-ed-special .tcg-c-flavor,
-.tcg-ed-special .tcg-c-foot {
-  position: relative;
-  z-index: 3;
-}
 .tcg-ed-special .tcg-c-head {
   margin: -2.6cqw -3cqw 0;
   padding: 2.6cqw 3cqw 5cqw;
-  background: linear-gradient(180deg, rgba(24, 14, 3, 0.7), transparent);
+  background: linear-gradient(180deg, rgba(24, 14, 3, 0.88), rgba(24, 14, 3, 0.8) 55%, transparent);
 }
 .tcg-ed-special .tcg-c-name {
   color: #fff;
   text-shadow: 0 0.4cqw 0 rgba(0, 0, 0, 0.5);
 }
+.tcg-ed-special .tcg-c-body {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  flex: none;
+  padding: 3.4cqw 3cqw 2.2cqw;
+  background: linear-gradient(180deg, rgba(24, 14, 3, 0.88), rgba(24, 14, 3, 0.94));
+  border-top: 0.3cqw solid rgba(255, 215, 130, 0.35);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+/* Soft edge where the plate meets the picture; decorative, holds no text. */
+.tcg-ed-special .tcg-c-body::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  height: 5cqw;
+  pointer-events: none;
+  background: linear-gradient(180deg, transparent, rgba(24, 14, 3, 0.55));
+}
 .tcg-ed-special .tcg-c-type {
-  margin-top: auto;
   background: rgba(255, 215, 130, 0.16);
   color: #ffe7b0;
 }
@@ -576,6 +625,9 @@
     calc(var(--px)*100%) calc(var(--py)*100%),
     0 0;
   filter: brightness(0.6) contrast(1.5) saturate(1.4);
+  /* Full strength over the picture, 25% over the text block, so the colour-dodge never bleaches the words. */
+  -webkit-mask-image: linear-gradient(180deg, #000 0, #000 77cqw, rgba(0, 0, 0, 0.25) 81cqw);
+  mask-image: linear-gradient(180deg, #000 0, #000 77cqw, rgba(0, 0, 0, 0.25) 81cqw);
 }
 
 /* card back: the Paradise Perkasa mark */
@@ -656,6 +708,31 @@
   .tcg-tilt,
   .tcg-flip {
     transition: none !important;
+  }
+}
+/*
+ * Thumbnails (a binder pocket on a phone, the pulled-card strip): the text is under ~5px there, so it is dropped
+ * rather than shown clipped. The picture takes the room; the number, finish pill and rarity stay.
+ */
+@container (max-width: 128px) {
+  .tcg-c-type,
+  .tcg-c-moves,
+  .tcg-c-flavor {
+    display: none;
+  }
+  .tcg-ed-special .tcg-frame {
+    --panel-h: 11cqw;
+  }
+  .tcg-art {
+    flex: 1 1 auto;
+    aspect-ratio: auto;
+    min-height: 0;
+  }
+  .tcg-c-body {
+    flex: none;
+  }
+  .tcg-c-stat small {
+    display: none;
   }
 }
 .tcg-card.tcg-inspect {

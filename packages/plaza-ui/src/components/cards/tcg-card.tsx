@@ -10,18 +10,12 @@ import {
   type Finish,
   type Rarity,
 } from "./card-model";
+import { fitCard, fitStyle, layoutOf } from "./card-fit";
 import { ParadiseMark } from "./paradise-mark";
 import { useTilt } from "./use-tilt";
 import "./tcg-card.css";
 
-/**
- * Name size in `cqw`: the design's 7.6 for short names, smaller when the name and the stat badge
- * would not share one header line (a 28-letter name still fits instead of ending in an ellipsis).
- */
-export function nameSize(name: string, statLabel: string, statValue: string | number): number {
-  const statWidth = 5.1 * String(statValue).length + 4 * statLabel.length + 10;
-  return Math.max(2.8, Math.min(7.6, ((100 - statWidth) / (0.46 * name.length)) * 0.96));
-}
+export { nameSize } from "./card-fit";
 
 export type TcgCardProps = {
   card: CardDef;
@@ -72,6 +66,7 @@ export const TcgCard = forwardRef<HTMLDivElement, TcgCardProps>(function TcgCard
   const inner = useRef<HTMLDivElement | null>(null);
   useTilt(inner, tilt, interactive);
   const info = RARITY_INFO[rarity];
+  const fit = fitCard(card, layoutOf(finish));
   const label = finishLabel(finish, serial);
   const tabbable = focusable ?? Boolean(onClick);
   const setRef = (node: HTMLDivElement | null) => {
@@ -103,12 +98,18 @@ export const TcgCard = forwardRef<HTMLDivElement, TcgCardProps>(function TcgCard
       <div className="tcg-tilt">
         <div className={cn("tcg-flip", down && "tcg-down")}>
           <div className="tcg-face tcg-front">
-            <div className="tcg-frame">
+            <div
+              className="tcg-frame"
+              style={fitStyle(fit)}
+              data-fit-tier={fit.tier}
+              data-clamped={fit.clamped ? "" : undefined}
+            >
               <div className="tcg-shine" />
               <header className="tcg-c-head">
                 <span
                   className="tcg-c-name"
-                  style={{ fontSize: `${nameSize(card.name, card.stat.label, card.stat.value).toFixed(2)}cqw` }}
+                  // oxlint-disable-next-line react/forbid-dom-props -- last-resort full text of a cut name; a Hint would need a portal per card
+                  title={fit.name.clamped ? card.name : undefined}
                 >
                   {card.name}
                 </span>
@@ -123,33 +124,52 @@ export const TcgCard = forwardRef<HTMLDivElement, TcgCardProps>(function TcgCard
                 {card.firstEdition && <span className="tcg-c-first">1st</span>}
                 <span className="tcg-c-mat">{card.material}</span>
               </div>
-              <div className="tcg-c-type">{card.typeLine}</div>
-              <div className="tcg-c-moves">
-                {card.moves.map((move) => (
-                  <div className="tcg-mv" key={move.name}>
-                    <span className="tcg-mv-ico">{move.icon}</span>
-                    <span className="tcg-mv-t">
-                      <b>{move.name}</b>
-                      <i>{move.text}</i>
-                    </span>
-                    <span className="tcg-mv-v">{move.value}</span>
-                  </div>
-                ))}
+              <div className="tcg-c-body">
+                <div
+                  className="tcg-c-type"
+                  // oxlint-disable-next-line react/forbid-dom-props -- last-resort full text of a cut line
+                  title={fit.type.clamped ? card.typeLine : undefined}
+                >
+                  {card.typeLine}
+                </div>
+                <div className="tcg-c-moves">
+                  {card.moves.map((move, i) => (
+                    <div className="tcg-mv" key={move.name}>
+                      <span className="tcg-mv-ico">{move.icon}</span>
+                      <span className="tcg-mv-t">
+                        <b>{move.name}</b>
+                        <i
+                          // oxlint-disable-next-line react/forbid-dom-props -- last-resort full text of a cut line
+                          title={fit.moves[i]?.clamped ? move.text : undefined}
+                        >
+                          {move.text}
+                        </i>
+                      </span>
+                      <span className="tcg-mv-v">{move.value}</span>
+                    </div>
+                  ))}
+                </div>
+                <p
+                  className="tcg-c-flavor"
+                  // oxlint-disable-next-line react/forbid-dom-props -- last-resort full text of a cut line
+                  title={fit.flavor.clamped ? card.flavor : undefined}
+                >
+                  {card.flavor}
+                </p>
+                <footer className="tcg-c-foot">
+                  <span className="tcg-c-set">
+                    <svg
+                      viewBox="0 0 24 24"
+                      aria-hidden
+                      dangerouslySetInnerHTML={{ __html: COLLECTION_ICON[card.collection] }}
+                    />
+                    {cardNumber(card.no)}
+                    {total ? `/${total}` : ""}
+                  </span>
+                  <span className="tcg-c-ed">{label}</span>
+                  <span className="tcg-c-rar">{info.glyph}</span>
+                </footer>
               </div>
-              <p className="tcg-c-flavor">{card.flavor}</p>
-              <footer className="tcg-c-foot">
-                <span className="tcg-c-set">
-                  <svg
-                    viewBox="0 0 24 24"
-                    aria-hidden
-                    dangerouslySetInnerHTML={{ __html: COLLECTION_ICON[card.collection] }}
-                  />
-                  {cardNumber(card.no)}
-                  {total ? `/${total}` : ""}
-                </span>
-                <span className="tcg-c-ed">{label}</span>
-                <span className="tcg-c-rar">{info.glyph}</span>
-              </footer>
             </div>
             <div className="tcg-holo-all" />
             <div className="tcg-glare" />

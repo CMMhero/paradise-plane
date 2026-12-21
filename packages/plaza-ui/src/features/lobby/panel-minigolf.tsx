@@ -10,6 +10,8 @@ import {
   aimFromDrag,
   chargePower,
   NO_BESTS,
+  powerLabel,
+  pxToWorld,
   rotateAim,
   roundSummary,
   scoreLabel,
@@ -23,6 +25,7 @@ import {
   quitRound,
   restartHole,
   setAim,
+  setGolfAssist,
   setGolfSound,
   setGolfWalker,
   setPower,
@@ -32,12 +35,14 @@ import {
   type GolfView,
   type GolfWalker,
 } from "./minigolf-game";
-import { over, readPlay, say } from "./world-play";
+import { over, playFrame, readPlay, say } from "./world-play";
 import type { ObjectHandler } from "./world-objects";
 
 /**
  * Mini golf's controls over the room while a round runs: a slingshot drag anywhere on the stage
- * aims (pull back from the ball; the ball goes the other way, harder the longer the pull), or on a
+ * aims (pull back from where you pressed; the ball goes the other way, harder the longer the pull,
+ * measured in world units so zoom and pixel ratio change nothing; pulling back to where you started
+ * cancels the shot), or on a
  * keyboard the arrows or A and D turn the aim and holding Space or Enter (or a press without
  * dragging) charges the power. A slim translucent pill in the bottom-left corner (a bar along the
  * top on a phone) shows hole, par and strokes with a close button; the round total, restart and
@@ -242,11 +247,11 @@ export function MinigolfOverlay({
     const dy = event.clientY - p.y;
     if (!p.drag && Math.hypot(dx, dy) > DRAG_START_PX) p.drag = true;
     if (!p.drag) return;
-    const aim = aimFromDrag(dx, dy);
+    const aim = dragAim(dx, dy);
     if (aim) {
       setAim(aim.angle);
       setPower(aim.power);
-    }
+    } else setPower(0);
   };
   const onPointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
     const p = press.current;
@@ -255,9 +260,12 @@ export function MinigolfOverlay({
     refocus();
     if (!p || p.id !== event.pointerId) return;
     if (p.drag) {
-      const aim = aimFromDrag(event.clientX - p.x, event.clientY - p.y);
-      if (aim) shoot(aim.power);
-      else setPower(0);
+      // The release point is what counts: the same angle and power the guide last showed.
+      const aim = dragAim(event.clientX - p.x, event.clientY - p.y);
+      if (aim) {
+        setAim(aim.angle);
+        shoot(aim.power);
+      } else setPower(0);
     } else if (performance.now() - p.at >= CHARGE_MIN_MS) {
       setPower(chargePower(performance.now() - p.at - CHARGE_MIN_MS));
       shoot(golfView()?.power ?? 0);
@@ -295,6 +303,12 @@ export function MinigolfOverlay({
       {view.step === "done" && <Scorecard view={view} compact={compact} />}
     </div>
   );
+}
+
+/** A drag in CSS px as an aim: converted to world units first, so the camera zoom does not matter. */
+function dragAim(dxPx: number, dyPx: number) {
+  const scale = playFrame()?.scale ?? 1;
+  return aimFromDrag(pxToWorld(dxPx, scale), pxToWorld(dyPx, scale));
 }
 
 /** A HUD button that never takes keyboard focus: the keys stay with the game. */
@@ -339,6 +353,17 @@ function GolfCard({
           <span className="tabular-nums">{view.strokes[view.hole]}</span>
           <span className="sr-only"> strokes</span>
         </span>
+        {view.power > 0 && (
+          <span
+            data-golf-power
+            className={cn(
+              "shrink-0 rounded-full px-1.5 text-12 font-bold tabular-nums",
+              view.power >= 1 ? "bg-danger-primary text-white" : "bg-surface-2 text-primary",
+            )}
+          >
+            {powerLabel(view.power)}
+          </span>
+        )}
         <Button
           {...noFocus}
           variant="ghost"
@@ -371,7 +396,7 @@ function GolfCard({
           <div
             className={cn(
               "h-full",
-              view.power > 0.8 ? "bg-danger-primary" : view.power > 0.5 ? "bg-warning-primary" : "bg-success-primary",
+              view.power >= 1 ? "bg-danger-primary" : view.power > 0.5 ? "bg-warning-primary" : "bg-success-primary",
             )}
             style={{ width: `${Math.round(view.power * 100)}%` }}
           />
@@ -401,13 +426,27 @@ function GolfCard({
             {view.step === "walk"
               ? "Walking to your ball…"
               : view.step === "aim"
-                ? "Drag back to aim, let go to putt. Keys: ← → and hold Space."
+                ? "Drag back to aim, let go to putt (drag back to the start to cancel). Keys: ← → and hold Space."
                 : view.step === "sink"
                   ? "In the hole!"
                   : view.step === "done"
                     ? ""
                     : "Rolling…"}
           </p>
+          <div className="flex items-center gap-2">
+            <Switch
+              {...noFocus}
+              id="golf-assist"
+              checked={view.assist}
+              onCheckedChange={(on) => {
+                setGolfAssist(on);
+                refocus();
+              }}
+            />
+            <Label htmlFor="golf-assist" className="text-12">
+              Aim guide (shows the first bounce)
+            </Label>
+          </div>
           <div className="flex items-center gap-2">
             <Switch
               {...noFocus}

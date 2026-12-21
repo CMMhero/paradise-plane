@@ -6,6 +6,10 @@ import {
   lastListenKey,
   parseLastListen,
   parseVolume,
+  NOTE_MS,
+  PAUSE_DROP_MS,
+  PAUSE_WINDOW_MS,
+  isJoinedState,
   RESUME_MAX_AGE_MS,
   RETRY_DELAYS_MS,
   STALL_MS,
@@ -139,13 +143,13 @@ describe("state transitions", () => {
     expect(player.snapshot()).toMatchObject({ status: "playing", error: null, retrying: false });
   });
 
-  test("pause drops the stream and play fetches a new token", async () => {
+  test("stop drops the stream and play fetches a new token", async () => {
     let n = 0;
     const { player, audio, fetchGrant } = setup(async () => ({ url: `/stream?token=${++n}`, expires_at: future() }));
     player.play("main");
     await settle();
     audio.emit("playing");
-    player.pause();
+    player.stop();
     expect(player.snapshot().status).toBe("idle");
     expect(audio.src).toBe("");
     expect(audio.loads).toBeGreaterThan(0);
@@ -155,7 +159,7 @@ describe("state transitions", () => {
     expect(audio.src).toBe("/stream?token=2");
   });
 
-  test("a pause while the token is on its way wins", async () => {
+  test("a pause while the token is on its way wins, and keeps the room selected", async () => {
     let release: (grant: { url: string; expires_at: string }) => void = () => {};
     const { player, audio } = setup(() => new Promise((resolve) => (release = resolve)));
     player.play("main");
@@ -163,7 +167,7 @@ describe("state transitions", () => {
     release({ url: "/late", expires_at: future() });
     await settle();
     expect(audio.src).toBe("");
-    expect(player.snapshot().status).toBe("idle");
+    expect(player.snapshot()).toMatchObject({ status: "paused", station: "main", held: false });
   });
 
   test("the browser refusing to play stops without retrying", async () => {
@@ -269,7 +273,7 @@ describe("retry", () => {
     const { player, audio } = setup();
     player.play("main");
     await settle();
-    player.pause();
+    player.stop();
     audio.emit("error");
     expect(player.snapshot().status).toBe("idle");
   });
@@ -317,7 +321,7 @@ describe("priming for Safari", () => {
     await settle();
     expect(fetchGrant).toHaveBeenCalledTimes(2);
     expect(audio.src).toBe("/s?token=2");
-    player.pause();
+    player.stop();
     player.prime("other");
     await settle();
     player.play("main");
@@ -403,7 +407,7 @@ describe("remembered room", () => {
     await settle();
     expect(JSON.parse(page.storage.getItem(lastListenKey("ana"))!)).toEqual({ station: "main", at: NOW });
     expect(page.storage.getItem(lastListenKey("budi"))).toBeNull();
-    page.player.pause();
+    page.player.stop();
     expect(page.storage.getItem(lastListenKey("ana"))).toBeFalsy();
   });
 
@@ -469,7 +473,7 @@ describe("remembered room", () => {
     const next = reload(first.storage, { blocked: true });
     next.player.use("ana");
     await settle();
-    next.player.pause();
+    next.player.stop();
     expect(next.waiting()).toBe(false);
     expect(next.player.snapshot().resume).toBeNull();
     expect(next.storage.getItem(lastListenKey("ana"))).toBeFalsy();
@@ -511,5 +515,260 @@ describe("remembered room", () => {
     page.storage.setItem(lastListenKey("ana"), JSON.stringify({ station: "main", at: NOW - 1 }));
     page.pageHide();
     expect(JSON.parse(page.storage.getItem(lastListenKey("ana"))!).at).toBe(NOW);
+  });
+});
+
+describe("pause", () => {
+  /** A player for `ana`; pass the storage of an earlier page to simulate a reload. */
+  function page(storage = new MemoryStorage()) {
+    const audio = new FakeAudio();
+    let n = 0;
+    const fetchGrant = vi.fn(async () => ({ url: `/stream?token=${++n}`, expires_at: future() }));
+    const player = createRadioPlayer({
+      createAudio: () => audio,
+      fetchGrant,
+      storage: () => storage,
+      setTimer: (run, ms) => setTimeout(run, ms),
+      clearTimer: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
+    });
+    player.use("ana");
+    return { audio, storage, fetchGrant, player };
+  }
+
+  async function playing(p = page(), station = "main") {
+    p.player.play(station);
+    await settle();
+    p.audio.emit("playing");
+    return p;
+  }
+
+  test("keeps the room and the stream: paused, still joined, element paused not dropped", async () => {
+    const { player, audio, fetchGrant } = await playing();
+    player.pause();
+    expect(player.snapshot()).toMatchObject({ status: "paused", station: "main", held: true, error: null });
+    expect(player.snapshot().pausedAt).not.toBeNull();
+    expect(isJoinedState(player.snapshot())).toBe(true);
+    expect(audio.pause).toHaveBeenCalled();
+    expect(audio.src).toBe("/stream?token=1");
+    expect(fetchGrant).toHaveBeenCalledTimes(1);
+  });
+
+  test("pressing pause with nothing playing does nothing", () => {
+    const { player } = page();
+    player.pause();
+    expect(player.snapshot().status).toBe("idle");
+    player.resume();
+    expect(player.snapshot().status).toBe("idle");
+  });
+
+  test("resume inside the window carries on from the buffer: same stream, no new token, no note", async () => {
+    const { player, audio, fetchGrant } = await playing();
+    player.pause();
+    await vi.advanceTimersByTimeAsync(PAUSE_WINDOW_MS - 1_000);
+    const plays = audio.play.mock.calls.length;
+    player.resume();
+    expect(player.snapshot()).toMatchObject({ status: "connecting", held: false, pausedAt: null });
+    await settle();
+    audio.emit("playing");
+    expect(player.snapshot()).toMatchObject({ status: "playing", note: null });
+    expect(audio.play.mock.calls.length).toBe(plays + 1);
+    expect(audio.src).toBe("/stream?token=1");
+    expect(fetchGrant).toHaveBeenCalledTimes(1);
+  });
+
+  test("resume after the window opens a fresh stream at the live edge and says so, then the note fades", async () => {
+    const { player, audio, fetchGrant } = await playing();
+    player.pause();
+    await vi.advanceTimersByTimeAsync(PAUSE_WINDOW_MS + 1_000);
+    // The stream is still held for presence, but what it buffered is stale.
+    expect(player.snapshot()).toMatchObject({ status: "paused", held: true });
+    player.resume();
+    await settle();
+    expect(fetchGrant).toHaveBeenCalledTimes(2);
+    expect(audio.src).toBe("/stream?token=2");
+    audio.emit("playing");
+    expect(player.snapshot()).toMatchObject({ status: "playing", note: "back_to_live", error: null });
+    await vi.advanceTimersByTimeAsync(NOTE_MS + 1);
+    expect(player.snapshot().note).toBeNull();
+  });
+
+  test("a live feed never resumes in place, even straight away", async () => {
+    const { player, audio, fetchGrant } = await playing();
+    player.noteLive("main", true);
+    player.pause();
+    player.resume();
+    await settle();
+    expect(fetchGrant).toHaveBeenCalledTimes(2);
+    audio.emit("playing");
+    expect(player.snapshot().note).toBe("back_to_live");
+    // The flag is per station and can be switched off again.
+    player.noteLive("main", false);
+    player.pause();
+    player.resume();
+    await settle();
+    expect(fetchGrant).toHaveBeenCalledTimes(2);
+  });
+
+  test("a long pause drops the stream but stays paused; one click joins the live edge", async () => {
+    const { player, audio, fetchGrant } = await playing();
+    player.pause();
+    await vi.advanceTimersByTimeAsync(PAUSE_DROP_MS + 1_000);
+    expect(player.snapshot()).toMatchObject({ status: "paused", station: "main", held: false });
+    expect(isJoinedState(player.snapshot())).toBe(false);
+    expect(audio.src).toBe("");
+    player.resume();
+    await settle();
+    expect(fetchGrant).toHaveBeenCalledTimes(2);
+    audio.emit("playing");
+    expect(player.snapshot()).toMatchObject({ status: "playing", note: "back_to_live" });
+  });
+
+  test("the stream breaking while paused is no error and no retry; resume rejoins live", async () => {
+    const { player, audio, fetchGrant } = await playing();
+    player.pause();
+    audio.emit("error");
+    audio.emit("ended");
+    expect(player.snapshot()).toMatchObject({ status: "paused", held: false, error: null, retrying: false });
+    await vi.advanceTimersByTimeAsync(PAUSE_DROP_MS);
+    expect(fetchGrant).toHaveBeenCalledTimes(1);
+    expect(player.snapshot().status).toBe("paused");
+    player.resume();
+    await settle();
+    expect(fetchGrant).toHaveBeenCalledTimes(2);
+    audio.emit("playing");
+    expect(player.snapshot()).toMatchObject({ status: "playing", note: "back_to_live" });
+  });
+
+  test("a stream that runs out after an in-place resume reconnects and says it is back to live", async () => {
+    const { player, audio } = await playing();
+    player.pause();
+    player.resume();
+    await settle();
+    audio.emit("playing");
+    audio.emit("ended");
+    await vi.advanceTimersByTimeAsync(RETRY_DELAYS_MS[0]);
+    audio.emit("playing");
+    expect(player.snapshot()).toMatchObject({ status: "playing", note: "back_to_live" });
+  });
+
+  test("resume that the element refuses falls back to a fresh stream", async () => {
+    const { player, audio, fetchGrant } = await playing();
+    player.pause();
+    audio.play.mockRejectedValueOnce(Object.assign(new Error("x"), { name: "NotSupportedError" }));
+    player.resume();
+    await settle();
+    expect(fetchGrant).toHaveBeenCalledTimes(2);
+    audio.emit("playing");
+    expect(player.snapshot()).toMatchObject({ status: "playing", note: "back_to_live" });
+  });
+
+  test("pausing while reconnecting stops the retries and stays paused", async () => {
+    const { player, audio, fetchGrant } = await playing();
+    audio.emit("error");
+    expect(player.snapshot()).toMatchObject({ status: "error", retrying: true });
+    player.pause();
+    expect(player.snapshot()).toMatchObject({ status: "paused", retrying: false, held: false });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(fetchGrant).toHaveBeenCalledTimes(1);
+  });
+
+  test("play on the paused room is a resume; toggle cycles pause and resume", async () => {
+    const { player, audio, fetchGrant } = await playing();
+    player.toggle();
+    expect(player.snapshot().status).toBe("paused");
+    player.play("main");
+    await settle();
+    audio.emit("playing");
+    expect(player.snapshot().status).toBe("playing");
+    expect(fetchGrant).toHaveBeenCalledTimes(1);
+    player.toggle();
+    expect(player.snapshot().status).toBe("paused");
+    player.toggle();
+    await settle();
+    audio.emit("playing");
+    expect(player.snapshot().status).toBe("playing");
+  });
+
+  test("toggle on an idle player plays the room it is given", async () => {
+    const { player, fetchGrant } = page();
+    player.toggle("main");
+    await settle();
+    expect(fetchGrant).toHaveBeenCalledWith("main");
+    expect(player.snapshot()).toMatchObject({ station: "main", status: "connecting" });
+  });
+
+  test("playing another room while paused leaves the paused one", async () => {
+    const { player, audio, storage } = await playing();
+    player.pause();
+    player.play("other");
+    await settle();
+    expect(audio.src).toBe("/stream?token=2");
+    expect(player.snapshot()).toMatchObject({ station: "other", status: "connecting", held: false, pausedAt: null });
+    expect(JSON.parse(storage.getItem(lastListenKey("ana"))!)).toMatchObject({ station: "other" });
+  });
+
+  test("stop from paused forgets the room", async () => {
+    const { player, storage } = await playing();
+    player.pause();
+    player.stop();
+    expect(player.snapshot()).toMatchObject({ status: "idle", held: false, pausedAt: null });
+    expect(storage.getItem(lastListenKey("ana"))).toBeFalsy();
+  });
+
+  test("a room that closes or goes off while paused is dropped with the reason", async () => {
+    const closed = await playing();
+    closed.player.pause();
+    closed.player.noteClosed("main");
+    expect(closed.player.snapshot()).toMatchObject({ status: "error", error: "closed", held: false });
+    expect(closed.storage.getItem(lastListenKey("ana"))).toBeFalsy();
+
+    const off = await playing();
+    off.player.pause();
+    off.player.noteOff("main", "station_off");
+    expect(off.player.snapshot()).toMatchObject({ status: "error", error: "radio_off" });
+  });
+
+  test("remembered across a reload while paused: shows paused, plays nothing, a click resumes", async () => {
+    const first = await playing();
+    first.player.pause();
+    expect(JSON.parse(first.storage.getItem(lastListenKey("ana"))!)).toMatchObject({ station: "main", paused: true });
+
+    const next = page(first.storage);
+    await settle();
+    expect(next.player.snapshot()).toMatchObject({ status: "paused", station: "main", held: false });
+    expect(next.audio.play).not.toHaveBeenCalled();
+    expect(isJoinedState(next.player.snapshot())).toBe(false);
+
+    next.player.resume();
+    await settle();
+    expect(next.audio.play).toHaveBeenCalledTimes(1);
+    next.audio.emit("playing");
+    expect(next.player.snapshot()).toMatchObject({ status: "playing", note: "back_to_live" });
+    // Playing again clears the paused mark.
+    expect(JSON.parse(next.storage.getItem(lastListenKey("ana"))!).paused).toBeUndefined();
+  });
+
+  test("a stored pause is parsed, and pausing again stamps it when the page goes away", () => {
+    const NOW = Date.parse("2026-12-20T09:00:00Z");
+    expect(parseLastListen(JSON.stringify({ station: "main", at: NOW, paused: true }), NOW)).toEqual({
+      station: "main",
+      at: NOW,
+      paused: true,
+    });
+    expect(parseLastListen(JSON.stringify({ station: "main", at: NOW, paused: "yes" }), NOW)).toEqual({
+      station: "main",
+      at: NOW,
+    });
+  });
+
+  test("joined means playing, connecting, reconnecting or paused with the stream held", () => {
+    const base = { retrying: false, held: false };
+    expect(isJoinedState({ ...base, status: "playing" })).toBe(true);
+    expect(isJoinedState({ ...base, status: "connecting" })).toBe(true);
+    expect(isJoinedState({ ...base, status: "error", retrying: true })).toBe(true);
+    expect(isJoinedState({ ...base, status: "error" })).toBe(false);
+    expect(isJoinedState({ ...base, status: "idle" })).toBe(false);
+    expect(isJoinedState({ ...base, status: "paused", held: true })).toBe(true);
+    expect(isJoinedState({ ...base, status: "paused" })).toBe(false);
   });
 });

@@ -2,6 +2,7 @@ import {
   BanInput,
   LiveHeartbeatResult,
   LiveStation,
+  PauseResult,
   QueueResult,
   RadioAuditEntry,
   RadioBan,
@@ -79,6 +80,10 @@ export const removeTrack = (trackId: number) =>
   apiJson(z.undefined(), `/radio/tracks/${trackId}`, { method: "DELETE" });
 export const skipTrack = (id: string, trackId: number) =>
   apiJson(SkipResult, `${station(id)}/skip`, { method: "POST", body: { track_id: trackId } });
+
+/** Pause or resume the track for everyone in the room: the room's owner or an admin. Both are idempotent. */
+export const pauseStation = (id: string) => apiJson(PauseResult, `${station(id)}/pause`, { method: "POST" });
+export const resumeStation = (id: string) => apiJson(PauseResult, `${station(id)}/resume`, { method: "POST" });
 
 export const patchStation = (id: string, patch: StationPatch) =>
   apiJson(RadioStation, station(id), { method: "PATCH", body: patch });

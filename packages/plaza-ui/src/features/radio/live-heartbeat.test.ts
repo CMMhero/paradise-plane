@@ -11,6 +11,9 @@ const idle: PlayerState = {
   error: null,
   retrying: false,
   resume: null,
+  held: false,
+  pausedAt: null,
+  note: null,
 };
 
 /** A player whose state the test sets, and timers the test fires. */
@@ -101,5 +104,28 @@ describe("watchLiveListening", () => {
     expect(r.sent).toEqual(["beat live-jazz"]);
     r.stop();
     expect(r.sent).toEqual(["beat live-jazz", "stop live-jazz"]);
+  });
+});
+
+describe("a paused listener of a 24/7 station", () => {
+  test("keeps beating while the held stream lasts, leaves when it is dropped, joins again on play", () => {
+    const r = rig();
+    r.set({ station: "live-jazz", status: "playing" });
+    r.set({ status: "paused", held: true, pausedAt: 1 });
+    // Still joined: no stop, the lease keeps being renewed, so the listener list does not flap.
+    expect(r.sent).toEqual(["beat live-jazz"]);
+    r.tick();
+    expect(r.sent).toEqual(["beat live-jazz", "beat live-jazz"]);
+    // After the long pause the stream is dropped; the paused state stays but the listener is gone.
+    r.set({ held: false });
+    expect(r.sent.at(-1)).toBe("stop live-jazz");
+    expect(r.timers.size).toBe(0);
+    r.set({ status: "connecting", pausedAt: null });
+    expect(r.sent.at(-1)).toBe("beat live-jazz");
+  });
+
+  test("liveStationIn follows the held flag", () => {
+    expect(liveStationIn({ ...idle, station: "live-jazz", status: "paused", held: true })).toBe("live-jazz");
+    expect(liveStationIn({ ...idle, station: "live-jazz", status: "paused", held: false })).toBeNull();
   });
 });

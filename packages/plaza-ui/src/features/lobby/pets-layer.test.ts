@@ -65,6 +65,35 @@ describe("PetLayer", () => {
     }
   });
 
+  test("a following pet stays finite across stalled frames (a hidden tab)", () => {
+    const layer = new PetLayer(roomById("lounge"));
+    const first = layer.frameData.items[0]!;
+    let at = T0;
+    let prev = { x: 0, y: 0 };
+    let primed = false;
+    for (let i = 0; i < 4_000; i++) {
+      const s = petStateAt(first.pet, at);
+      const stall = i % 500 === 499;
+      const dt = stall ? 60_000 : 16;
+      at += dt;
+      const frame = layer.frame({
+        t: at,
+        now: at,
+        dtMs: dt,
+        people: [personAt(s.x + 70, s.y + 10)],
+        self: null,
+        reducedMotion: false,
+        taken: new Set(),
+        view: WIDE,
+      });
+      const d = frame.items.find((item) => item.pet === first.pet)!;
+      expect(Number.isFinite(d.x) && Number.isFinite(d.y)).toBe(true);
+      prev = { x: d.x, y: d.y };
+      primed = true;
+    }
+    expect(primed && prev.x >= 0).toBe(true);
+  });
+
   test("pets that follow someone stay on a short leash, on the floor and out of blocks", () => {
     for (const id of Object.keys(PET_AREAS) as LobbyRoomId[]) {
       const room = roomById(id);
@@ -130,7 +159,11 @@ describe("PetLayer", () => {
     const layer = new PetLayer(roomById("lounge"));
     run(layer, T0, 100, []);
     const d = layer.frameData.items[0]!;
-    const controls = { target: null as { x: number; y: number } | null };
+    const controls = {
+      target: null as { x: number; y: number } | null,
+      route: null as unknown,
+      aim: null as { x: number; y: number } | null,
+    };
     expect(layer.tap({ x: d.x + 2, y: d.y - 8 }, { x: d.x + 20, y: d.y }, controls, T0)).toBe(true);
     expect(controls.target).toBeNull();
     expect(
@@ -160,7 +193,11 @@ describe("PetLayer", () => {
     const layer = new PetLayer(roomById("lounge"));
     run(layer, T0, 100, []);
     const d = layer.frameData.items[0]!;
-    const controls = { target: null as { x: number; y: number } | null };
+    const controls = {
+      target: null as { x: number; y: number } | null,
+      route: null as unknown,
+      aim: null as { x: number; y: number } | null,
+    };
     layer.tap({ x: d.x, y: d.y - 8 }, { x: d.x + 400, y: d.y }, controls, T0);
     const target = controls.target;
     layer.steer({ x: d.x + 390, y: d.y }, controls, true, T0 + 30);

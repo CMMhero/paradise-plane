@@ -1,5 +1,6 @@
 import type { SeasonBoard } from "@plaza/contracts";
 import { Card, Section } from "../../../components/ui/card";
+import { PeopleStyles, PersonName as StyledPersonName } from "../../../components/cosmetics";
 import { PersonAvatar } from "./person-avatar";
 import { cn } from "../../../lib/utils";
 
@@ -9,33 +10,40 @@ export function SeasonView({ board }: { board: SeasonBoard }) {
     return <Card className="text-13 text-secondary">No XP this season yet.</Card>;
   }
   return (
-    <div className="flex flex-col gap-4">
-      {board.classes.map((group) => (
-        <Section
-          key={group.flange_class}
-          title={
-            <>
-              Class {group.flange_class} <span className="font-regular text-secondary">({group.members.length})</span>
-            </>
-          }
-        >
-          <ul className="grid grid-cols-1 gap-1 sm:grid-cols-2">
-            {group.members.map((person) => (
-              <li
-                key={person.sub}
-                aria-current={person.is_me ? "true" : undefined}
-                className={cn("flex items-center gap-3 rounded-lg px-2 py-1.5", person.is_me && "bg-accent-primary/10")}
-              >
-                <PersonAvatar name={person.name} url={person.avatar_url} size="sm" />
-                <span className="min-w-0 flex-1 truncate text-13 font-medium">{person.name}</span>
-                <span className="text-13 text-secondary tabular-nums">
-                  {person.season_xp.toLocaleString("en-US")} XP
-                </span>
-              </li>
-            ))}
-          </ul>
-        </Section>
-      ))}
-    </div>
+    <PeopleStyles subs={board.classes.flatMap((group) => group.members.map((person) => person.sub))}>
+      <div className="flex flex-col gap-4">
+        {board.classes.map((group) => (
+          <Section
+            key={group.flange_class}
+            title={
+              <>
+                Class {group.flange_class} <span className="font-regular text-secondary">({group.members.length})</span>
+              </>
+            }
+          >
+            <ul className="grid grid-cols-1 gap-1 sm:grid-cols-2">
+              {group.members.map((person) => (
+                <li
+                  key={person.sub}
+                  aria-current={person.is_me ? "true" : undefined}
+                  className={cn(
+                    "flex items-center gap-3 rounded-lg px-2 py-1.5",
+                    person.is_me && "bg-accent-primary/10",
+                  )}
+                >
+                  <PersonAvatar name={person.name} url={person.avatar_url} size="sm" sub={person.sub} />
+                  <span className="min-w-0 flex-1 truncate text-13 font-medium">
+                    <StyledPersonName sub={person.sub}>{person.name}</StyledPersonName>
+                  </span>
+                  <span className="text-13 text-secondary tabular-nums">
+                    {person.season_xp.toLocaleString("en-US")} XP
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </Section>
+        ))}
+      </div>
+    </PeopleStyles>
   );
 }

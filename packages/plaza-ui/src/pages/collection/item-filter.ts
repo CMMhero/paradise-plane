@@ -1,0 +1,170 @@
+import type { Achievement } from "@plaza/contracts";
+import { RARITY_INFO, RARITY_ORDER, type Rarity } from "../../components/cards/card-model";
+import type { ViewItem } from "./collection-model";
+import {
+  asRecord,
+  asString,
+  asStringList,
+  joinList,
+  mergeParams,
+  normalizeText,
+  ownedFromParam,
+  ownedToParam,
+  parseList,
+  type OwnedMode,
+} from "./filter-state";
+
+/** Filters for the non-card sections (lobby look, borders, name styles, card styles, backgrounds, achievements). */
+
+export const ITEM_SORTS = ["default", "name", "rarity", "owned"] as const;
+export type ItemSort = (typeof ITEM_SORTS)[number];
+export const ITEM_SORT_LABEL: Record<ItemSort, string> = {
+  default: "Default order",
+  name: "Name A to Z",
+  rarity: "Rarity, rarest first",
+  owned: "Unlocked first",
+};
+
+export type ItemFilter = {
+  q: string;
+  owned: OwnedMode;
+  rarity: Rarity[];
+  /** Lobby look field, or achievement group. */
+  category: string[];
+  /** Achievements: how many tiers are earned (`0`..`3`). */
+  tier: string[];
+  sort: ItemSort;
+};
+
+export const DEFAULT_ITEM_FILTER: ItemFilter = {
+  q: "",
+  owned: "all",
+  rarity: [],
+  category: [],
+  tier: [],
+  sort: "default",
+};
+
+/** What the filter needs to know about any item, whatever section it comes from. */
+export type ItemMeta = {
+  name: string;
+  /** More searchable words: requirement, description, season labels. */
+  text: string;
+  rarity: Rarity | null;
+  owned: boolean;
+  category: string | null;
+  tier: number | null;
+};
+
+export const viewItemMeta = (item: ViewItem): ItemMeta => ({
+  name: item.name,
+  text: [
+    item.requirement,
+    item.field ?? "",
+    item.seasons.map((s) => s.label).join(" "),
+    item.animated ? "animated" : "",
+  ].join(" "),
+  rarity: item.rarity,
+  owned: item.owned,
+  category: item.field ?? null,
+  tier: null,
+});
+
+export const achievementMeta =
+  (held: (a: Achievement) => boolean) =>
+  (a: Achievement): ItemMeta => ({
+    name: a.name,
+    text: `${a.description} ${a.unit} ${a.group}`,
+    rarity: null,
+    owned: held(a),
+    category: a.group,
+    tier: a.tiers.filter((t) => t.awarded_at !== null).length,
+  });
+
+export function activeItemCount(filter: ItemFilter): number {
+  return (
+    (filter.q.trim() ? 1 : 0) +
+    (filter.owned !== "all" ? 1 : 0) +
+    (filter.rarity.length ? 1 : 0) +
+    (filter.category.length ? 1 : 0) +
+    (filter.tier.length ? 1 : 0) +
+    (filter.sort !== "default" ? 1 : 0)
+  );
+}
+
+export type ItemResult<T> = { items: T[]; total: number; shown: number; owned: number };
+
+/** Filters and sorts `items`, keeping the original order for ties (so "default" is the section's own order). */
+export function filterItems<T>(items: readonly T[], metaOf: (item: T) => ItemMeta, filter: ItemFilter): ItemResult<T> {
+  const tokens = normalizeText(filter.q).split(" ").filter(Boolean);
+  const rarity = new Set<string>(filter.rarity);
+  const category = new Set(filter.category);
+  const tier = new Set(filter.tier);
+  const rows = items.map((item, index) => ({ item, index, meta: metaOf(item) }));
+  const kept = rows.filter(({ meta }) => {
+    if (filter.owned === "owned" && !meta.owned) return false;
+    if (filter.owned === "missing" && meta.owned) return false;
+    if (rarity.size && !(meta.rarity && rarity.has(meta.rarity))) return false;
+    if (category.size && !(meta.category && category.has(meta.category))) return false;
+    if (tier.size && !(meta.tier !== null && tier.has(String(meta.tier)))) return false;
+    if (tokens.length) {
+      const text = normalizeText(`${meta.name} ${meta.text} ${meta.rarity ? RARITY_INFO[meta.rarity].label : ""}`);
+      for (const token of tokens) if (!text.includes(token)) return false;
+    }
+    return true;
+  });
+  const rank = (r: Rarity | null) => (r ? RARITY_ORDER.indexOf(r) : -1);
+  const compare: Record<ItemSort, (a: (typeof rows)[number], b: (typeof rows)[number]) => number> = {
+    default: (a, b) => a.index - b.index,
+    name: (a, b) => a.meta.name.localeCompare(b.meta.name, "en", { sensitivity: "base" }) || a.index - b.index,
+    rarity: (a, b) => rank(b.meta.rarity) - rank(a.meta.rarity) || a.index - b.index,
+    owned: (a, b) => Number(b.meta.owned) - Number(a.meta.owned) || a.index - b.index,
+  };
+  kept.sort(compare[filter.sort]);
+  return {
+    items: kept.map((row) => row.item),
+    total: items.length,
+    shown: kept.length,
+    owned: rows.reduce((n, row) => n + (row.meta.owned ? 1 : 0), 0),
+  };
+}
+
+export const ITEM_PARAM_KEYS = ["q", "owned", "rarity", "cat", "tier", "sort"] as const;
+
+export const itemFilterToParams = (f: ItemFilter): Record<string, string | undefined> => ({
+  q: f.q.trim() || undefined,
+  owned: ownedToParam(f.owned),
+  rarity: joinList(f.rarity),
+  cat: joinList(f.category),
+  tier: joinList(f.tier),
+  sort: f.sort === "default" ? undefined : f.sort,
+});
+
+export const itemFilterToSearch = (f: ItemFilter, current = new URLSearchParams()): URLSearchParams =>
+  mergeParams(current, ITEM_PARAM_KEYS, itemFilterToParams(f));
+
+export function itemFilterFromParams(params: URLSearchParams): ItemFilter {
+  const sort = params.get("sort") as ItemSort | null;
+  return {
+    q: params.get("q")?.slice(0, 80) ?? "",
+    owned: ownedFromParam(params.get("owned")),
+    rarity: parseList(params.get("rarity"), RARITY_ORDER),
+    category: parseList(params.get("cat")),
+    tier: parseList(params.get("tier"), ["0", "1", "2", "3"] as const),
+    sort: sort && ITEM_SORTS.includes(sort) ? sort : "default",
+  };
+}
+
+export function itemFilterFromStored(value: unknown): ItemFilter {
+  const raw = asRecord(value);
+  const sort = asString(raw.sort) as ItemSort;
+  const owned = asString(raw.owned);
+  return {
+    q: asString(raw.q).slice(0, 80),
+    owned: owned === "owned" || owned === "missing" ? owned : "all",
+    rarity: asStringList(raw.rarity, RARITY_ORDER),
+    category: asStringList(raw.category),
+    tier: asStringList(raw.tier, ["0", "1", "2", "3"] as const),
+    sort: ITEM_SORTS.includes(sort) ? sort : "default",
+  };
+}

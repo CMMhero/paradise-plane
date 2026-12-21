@@ -228,3 +228,72 @@ describe("routing", () => {
 test("the reduced-motion spot is somewhere a pet may stand", () => {
   for (const pet of ROOM_PETS) expect(petMayStand(roomById(pet.room), restingSpot(pet).at), pet.id).toBe(true);
 });
+
+describe("smooth walking", () => {
+  test("a move starts and stops slowly and still takes the same time", async () => {
+    const { easedShare } = await import("./pets");
+    expect(easedShare(0)).toBe(0);
+    expect(easedShare(1)).toBeCloseTo(1, 10);
+    expect(easedShare(0.05)).toBeLessThan(0.05);
+    expect(easedShare(0.95)).toBeGreaterThan(0.95);
+    let last = 0;
+    for (let u = 0; u <= 1; u += 0.01) {
+      const v = easedShare(u);
+      expect(v).toBeGreaterThanOrEqual(last - 1e-12);
+      last = v;
+    }
+    // Continuous where the ramps meet the steady pace.
+    expect(Math.abs(easedShare(0.1 + 1e-6) - easedShare(0.1 - 1e-6))).toBeLessThan(1e-4);
+    expect(Math.abs(easedShare(0.9 + 1e-6) - easedShare(0.9 - 1e-6))).toBeLessThan(1e-4);
+  });
+
+  test("a route's corners are rounded: no sudden turn between samples", () => {
+    const out = createPetState();
+    const plan = {
+      k: 0,
+      start: { x: 0, y: 0 },
+      end: { x: 100, y: 100 },
+      routed: true,
+      legs: [
+        {
+          from: 0,
+          to: 10_000,
+          pose: "walk" as const,
+          points: [
+            { x: 0, y: 0 },
+            { x: 100, y: 0 },
+            { x: 100, y: 100 },
+          ],
+          length: 200,
+          facing: "right" as const,
+          ball: "none" as const,
+          ballPath: null,
+        },
+      ],
+    };
+    let px = 0;
+    let py = 0;
+    let turn = 0;
+    let pvx = 1;
+    let pvy = 0;
+    for (let t = 0; t <= 10_000; t += 20) {
+      stateInPlan(plan, t, out);
+      const vx = out.x - px;
+      const vy = out.y - py;
+      if (t > 0 && Math.hypot(vx, vy) > 1e-6 && Math.hypot(pvx, pvy) > 1e-6) {
+        const cos = (vx * pvx + vy * pvy) / (Math.hypot(vx, vy) * Math.hypot(pvx, pvy));
+        turn = Math.max(turn, Math.acos(Math.min(1, Math.max(-1, cos))));
+      }
+      if (Math.hypot(vx, vy) > 1e-6) {
+        pvx = vx;
+        pvy = vy;
+      }
+      px = out.x;
+      py = out.y;
+    }
+    // A square corner would turn 90 degrees in one sample.
+    expect(turn).toBeLessThan(Math.PI / 4);
+    expect(out.x).toBeCloseTo(100, 3);
+    expect(out.y).toBeCloseTo(100, 3);
+  });
+});

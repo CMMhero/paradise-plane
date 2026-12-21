@@ -13,6 +13,7 @@ import {
   type Seat,
   type SeasonId,
 } from "@plaza/contracts";
+import { applyNameFill, clearNameFill, lobbyNameStyle } from "../../components/cosmetics/name-style-canvas";
 import { emoteInfo, gestureOf } from "./emotes";
 import { animateFigure, animInput, type HandTargets } from "./figure-anim";
 import type { GymMotion } from "./gym-props";
@@ -28,15 +29,19 @@ import {
   strideOf,
 } from "./figure-draw";
 import { canvasFont } from "./lobby-font";
-import { bubbleAt, emoteAt, EMOTE_MS, type Camera, type Entry, type Point } from "./lobby-state";
+import { bubbleAt, emoteAt, EMOTE_MS, typingAt, type Camera, type Entry, type Point } from "./lobby-state";
 import type { PhotoCache } from "./photo-cache";
 import { drawPetFloor, drawPetOverlays, drawPetsUntil } from "./pets-draw";
 import type { PetFrame } from "./pets-layer";
 import { drawCrittersAbove, drawCrittersBelow } from "./critters";
+import { drawInteractOutline } from "./interact-outline";
+import type { InteractTarget } from "./interact-targets";
 import { drawLying, drawObjectFocus, drawObjects, drawStatus, restSpotOf, seatPose, tagLift } from "./world-draw";
 import { drawPlasters } from "./world-office-kit";
 import { activityMotion, darkness, drawAirborne, drawDarkness } from "./world-fx";
 import { drawSayings } from "./world-play";
+import { drawShowcase } from "./showcase-draw";
+import { drawEggsBelow } from "./easter-eggs";
 import { golfPose } from "./minigolf-game";
 import { drawPutter } from "./minigolf-draw";
 import { wardrobeMotion } from "./world-wardrobe";
@@ -72,6 +77,8 @@ export type Scene = {
   objects?: ReadonlyMap<string, ObjectUse>;
   /** The object E would use where you stand: outlined, with its verb. */
   focusObject?: RoomObject | null;
+  /** The target the interaction prompt selected (interact-targets.ts): ringed in the room. */
+  interact?: { target: InteractTarget | null };
   /** The room's cats and dogs this frame (pets-layer.ts), drawn in among the people by `y`. */
   pets?: PetFrame;
   /** Milliseconds since the last frame, for eased effects (the lights dimming). */
@@ -280,7 +287,10 @@ function drawTag(ctx: CanvasRenderingContext2D, scene: Scene, { entry, pos, isYo
   ctx.fillStyle = "#fff";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
+  // The Collection name style they wear (components/cosmetics), plain white when none.
+  const styled = applyNameFill(ctx, lobbyNameStyle(person.sub), pos.x, w, scene.now, scene.reducedMotion);
   ctx.fillText(tag, pos.x, top + h / 2 + size * 0.05);
+  if (styled) clearNameFill(ctx);
   ctx.globalAlpha = 1;
   return top;
 }
@@ -329,6 +339,40 @@ function drawBubble(ctx: CanvasRenderingContext2D, scene: Scene, text: string, x
   ctx.textAlign = "left";
   ctx.textBaseline = "top";
   lines.forEach((line, i) => ctx.fillText(line, left + padX, top + padY + i * size * 1.25));
+}
+
+/**
+ * The "..." bubble over someone typing: three dots that bob one after another (all still, full
+ * strength, with reduced motion). Sits where the chat bubble would, above the name tag.
+ */
+function drawTyping(ctx: CanvasRenderingContext2D, scene: Scene, x: number, bottom: number) {
+  const size = screenUnits(12, scene);
+  const w = size * 3.4;
+  const h = size * 1.9;
+  const left = Math.min(Math.max(x - w / 2, 4), scene.room.size.width - w - 4);
+  const top = bottom - h - size * 0.6;
+  ctx.fillStyle = "#fff";
+  ctx.strokeStyle = "rgba(0,0,0,0.25)";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.roundRect(left, top, w, h, h / 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(x - size * 0.4, top + h - 0.5);
+  ctx.lineTo(x, top + h + size * 0.5);
+  ctx.lineTo(x + size * 0.4, top + h - 0.5);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = "#171717";
+  for (let i = 0; i < 3; i++) {
+    const phase = scene.reducedMotion ? 0 : Math.max(0, Math.sin(scene.now / 180 - i * 0.9));
+    ctx.globalAlpha = scene.reducedMotion ? 1 : 0.45 + 0.55 * phase;
+    ctx.beginPath();
+    ctx.arc(left + w / 2 + (i - 1) * size * 0.8, top + h / 2 - phase * size * 0.18, size * 0.22, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
 }
 
 function drawEmote(ctx: CanvasRenderingContext2D, scene: Scene, entry: Entry, pos: Point, top: number) {
@@ -448,6 +492,7 @@ export function drawScene(ctx: CanvasRenderingContext2D, scene: Scene) {
   for (const sign of scene.doors) guarded(ctx, "door sign", () => drawDoorSign(ctx, scene, sign));
 
   guarded(ctx, "objects", () => drawObjects(ctx, scene));
+  guarded(ctx, "easter eggs", () => drawEggsBelow(ctx, scene));
   const season = scene.season;
   if (season) guarded(ctx, "season decor", () => drawSeasonLive(ctx, { ...scene, season }));
   const critters = {
@@ -479,6 +524,7 @@ export function drawScene(ctx: CanvasRenderingContext2D, scene: Scene) {
         pet = drawPetsUntil(ctx, pets, pet, person.pos.y, scene.accent);
       });
     guarded(ctx, "character", () => drawCharacter(ctx, scene, person));
+    guarded(ctx, "showcase", () => drawShowcase(ctx, scene, person));
   }
   if (pets) guarded(ctx, "pets", () => void drawPetsUntil(ctx, pets, pet, Infinity, scene.accent));
   for (const person of people) guarded(ctx, "status", () => drawStatus(ctx, scene, person));
@@ -494,6 +540,15 @@ export function drawScene(ctx: CanvasRenderingContext2D, scene: Scene) {
   });
   if (season) guarded(ctx, "season light", () => drawSeasonLight(ctx, { ...scene, season, dark }));
   guarded(ctx, "object focus", () => drawObjectFocus(ctx, scene));
+  if (scene.interact?.target)
+    guarded(ctx, "interact outline", () =>
+      drawInteractOutline(ctx, {
+        target: scene.interact!.target,
+        now: scene.now,
+        reducedMotion: scene.reducedMotion,
+        accent: scene.accent,
+      }),
+    );
   if (pets) guarded(ctx, "pet overlays", () => drawPetOverlays(ctx, pets, scene));
   guarded(ctx, "sayings", () => drawSayings(ctx, scene.now, scene.font, (px) => screenUnits(px, scene)));
   for (const person of people)
@@ -502,5 +557,6 @@ export function drawScene(ctx: CanvasRenderingContext2D, scene: Scene) {
       drawEmote(ctx, scene, person.entry, person.pos, top);
       const bubble = bubbleAt(person.entry, scene.now);
       if (bubble) drawBubble(ctx, scene, bubble, person.pos.x, top);
+      else if (typingAt(person.entry, scene.now)) drawTyping(ctx, scene, person.pos.x, top);
     });
 }

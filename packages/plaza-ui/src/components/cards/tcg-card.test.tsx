@@ -68,4 +68,16 @@ describe("TcgCard", () => {
     expect(cardNumber(4)).toBe("004");
     expect(cardNumber(412)).toBe("412");
   });
+
+  test("the text block is one wrapper, the fit sets its sizes, and a cut text keeps its full copy in a title", () => {
+    const html = renderToStaticMarkup(<TcgCard card={gateValve} finish="special" serial={7} />);
+    expect(html).toContain("tcg-c-body");
+    expect(html).toMatch(/--f-flv:[\d.]+cqw/);
+    expect(html).toContain('data-fit-tier="0"');
+    expect(html).not.toContain("title=");
+    const long = { ...gateValve, flavor: "Very long flavor text goes on and on about nothing. ".repeat(9) };
+    const cut = renderToStaticMarkup(<TcgCard card={long} />);
+    expect(cut).toContain("data-clamped");
+    expect(cut).toContain("title=");
+  });
 });

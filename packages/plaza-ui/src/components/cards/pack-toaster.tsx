@@ -61,7 +61,7 @@ export function PackToaster() {
         </div>
         <Toast.Action altText="Open the pack" asChild>
           <Button asChild size="sm">
-            <Link to={href("/cards/open")} onClick={() => setOpen(false)}>
+            <Link to={href("/collection/open")} onClick={() => setOpen(false)}>
               Open it
             </Link>
           </Button>

@@ -48,12 +48,32 @@ function estimateText(estimate: NonNullable<XpReason["estimate"]>): string {
   return estimate.label;
 }
 
+/** Why a repeated item paid less: the same name finished again by the same person. */
+function describeDuplicate(reason: XpReason): string {
+  if (reason.repeat === "within_week") return "Same item name again within 7 days: pays at most half the first one";
+  return "Same item name already paid today: no XP for the repeat";
+}
+
+/** ": 3 comments by 2 people, 1 progress update", or "" without any. */
+function activityDetail(reason: XpReason): string {
+  const a = reason.activity;
+  if (!a) return "";
+  const parts = [
+    a.comments > 0 &&
+      `${a.comments} ${a.comments === 1 ? "comment" : "comments"} by ${a.commenters} ${a.commenters === 1 ? "person" : "people"}`,
+    a.updates > 0 && `${a.updates} progress ${a.updates === 1 ? "update" : "updates"}`,
+  ].filter(Boolean);
+  return parts.length > 0 ? `: ${parts.join(", ")}` : "";
+}
+
 /** One line on how a grant's amount came about, for example "Estimate M, AI agreed". */
 export function describeGrant(event: Pick<XpEvent, "kind" | "reason">): string {
   const { reason } = event;
   if (event.kind === "capped") return "Over the 400 XP daily cap, kept for the record";
   if (event.kind === "event_bonus" && reason.event)
     return `${reason.event.title}: ${reason.event.multiplier_pct / 100}× bonus on this item`;
+  if (reason.review === "duplicate_removed" || reason.guard === "duplicate") return describeDuplicate(reason);
+  if (reason.review === "activity_bonus") return `Bonus for discussion and progress updates${activityDetail(reason)}`;
   if (reason.review === "lead_confirmed") return `Lead confirmed size ${SIZE[reason.weight]}`;
   if (reason.review === "lead_lowered") return `Lead lowered the size to ${SIZE[reason.weight]}`;
   if (reason.review === "ai_reassessed") return `AI checked it later: size ${SIZE[reason.weight]}`;
@@ -70,7 +90,11 @@ export function describeGrant(event: Pick<XpEvent, "kind" | "reason">): string {
     fallback_ai_unavailable: "No estimate, counted as S until the AI checks it",
     not_assessed: "Not sized",
   }[reason.basis];
-  return reason.guard === "daily_cap" ? `${line}. Part of it went over the daily cap` : line;
+  const withBonus =
+    reason.activity && reason.activity.bonus > 0
+      ? `${line}. Includes +${reason.activity.bonus} XP bonus for discussion and progress updates${activityDetail(reason)}`
+      : line;
+  return reason.guard === "daily_cap" ? `${withBonus}. Part of it went over the daily cap` : withBonus;
 }
 
 const TIMELINESS: Record<XpReason["timeliness"], string> = {

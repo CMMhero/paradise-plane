@@ -62,6 +62,7 @@ export function drawResting(
     font: scene.font,
     photos: scene.photos,
     seed: figureSeed(person.sub),
+    lying: rest.kind === "hammock" && e > 0.05,
     mood: e > 0.7 ? ("sleep" as const) : null,
     pose: shown,
   };
@@ -141,21 +142,72 @@ function blanket(ctx: CanvasRenderingContext2D, index: number, cover: number) {
   if (cover <= 0) return;
   const fold = (1 - cover) * 40;
   const top = PILLOW_DY + 4 + fold;
-  ctx.fillStyle = beddingOf(index);
-  ctx.fillRect(-28, top, 56, 52 - fold);
+  const h = 52 - fold;
+  const colour = beddingOf(index);
+  // A soft shadow where it lies on the mattress, then the cloth with rounded corners.
+  ctx.fillStyle = "rgba(20,12,30,0.16)";
+  ctx.beginPath();
+  ctx.roundRect(-28, top + 2.5, 56, h, 6);
+  ctx.fill();
+  ctx.fillStyle = colour;
+  ctx.beginPath();
+  ctx.roundRect(-28, top, 56, h, [4, 4, 7, 7]);
+  ctx.fill();
+  // Light on the top edge and a darker fall at the foot.
+  ctx.fillStyle = "rgba(255,255,255,0.14)";
+  ctx.beginPath();
+  ctx.roundRect(-26, top + 1, 52, Math.max(2, h * 0.3), 4);
+  ctx.fill();
+  ctx.fillStyle = "rgba(20,12,30,0.12)";
+  ctx.beginPath();
+  ctx.roundRect(-28, top + h * 0.72, 56, h * 0.28, [0, 0, 7, 7]);
+  ctx.fill();
+  // The turned-down hem and two quilting lines.
   ctx.fillStyle = "#f4f1ea";
-  ctx.fillRect(-28, top, 56, 6);
+  ctx.beginPath();
+  ctx.roundRect(-28, top, 56, 6.5, 3.5);
+  ctx.fill();
+  ctx.fillStyle = "rgba(20,12,30,0.1)";
+  ctx.fillRect(-27, top + 6.5, 54, 1);
+  ctx.strokeStyle = "rgba(255,255,255,0.18)";
+  ctx.lineWidth = 0.8;
+  for (const k of [0.45, 0.7]) {
+    ctx.beginPath();
+    ctx.moveTo(-24, top + h * k);
+    ctx.quadraticCurveTo(0, top + h * k + 1.6, 24, top + h * k);
+    ctx.stroke();
+  }
 }
 
-/** The hammock's cloth over a sleeper, fading in as they settle. */
+/** The hammock's cloth over a sleeper, fading in as they settle: a sling that sags in the middle. */
 function hammock(ctx: CanvasRenderingContext2D, e: number) {
   const k = clamp01((e - 0.25) / 0.75);
   if (k <= 0) return;
   const base = ctx.globalAlpha;
   ctx.globalAlpha = base * k;
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(-6, -12);
+  ctx.quadraticCurveTo(19, -6, 44, -12);
+  ctx.lineTo(44, 4);
+  ctx.quadraticCurveTo(19, 22, -6, 4);
+  ctx.closePath();
   ctx.fillStyle = "#e5533d";
-  ctx.fillRect(-6, -12, 50, 26);
+  ctx.fill();
+  ctx.clip();
   ctx.fillStyle = "#e9b824";
-  for (let i = 0; i < 3; i++) ctx.fillRect(-6, -8 + i * 8, 50, 3);
+  for (let i = 0; i < 3; i++) {
+    ctx.beginPath();
+    ctx.moveTo(-6, -9 + i * 6.5);
+    ctx.quadraticCurveTo(19, -3 + i * 6.5 + 3, 44, -9 + i * 6.5);
+    ctx.lineTo(44, -6 + i * 6.5);
+    ctx.quadraticCurveTo(19, i * 6.5 + 6, -6, -6 + i * 6.5);
+    ctx.fill();
+  }
+  ctx.fillStyle = "rgba(255,255,255,0.16)";
+  ctx.fillRect(-6, -13, 50, 5);
+  ctx.fillStyle = "rgba(20,12,30,0.16)";
+  ctx.fillRect(-6, 8, 50, 14);
+  ctx.restore();
   ctx.globalAlpha = base;
 }

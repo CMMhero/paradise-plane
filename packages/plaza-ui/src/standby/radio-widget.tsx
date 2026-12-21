@@ -78,9 +78,17 @@ function PlayButton({ room }: { room: string }) {
       type="button"
       className="sb-btn sb-radio-play"
       aria-pressed={here}
-      onClick={() => (here ? radioPlayer.pause() : radioPlayer.play(room))}
+      onClick={() =>
+        player.status === "paused" && here ? radioPlayer.resume() : here ? radioPlayer.stop() : radioPlayer.play(room)
+      }
     >
-      {here ? (player.status === "connecting" ? "Connecting…" : "Stop") : "Listen"}
+      {here
+        ? player.status === "connecting"
+          ? "Connecting…"
+          : player.status === "paused"
+            ? "Resume"
+            : "Stop"
+        : "Listen"}
     </button>
   );
 }

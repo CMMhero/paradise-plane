@@ -1,6 +1,7 @@
 import {
   CUSTOM_TINT_LEVEL,
   DEFAULT_AVATAR,
+  DEFAULT_STYLES,
   LOBBY_AURAS,
   LOBBY_BEARDS,
   LOBBY_BROWS,
@@ -24,14 +25,20 @@ import {
   LOBBY_SKINS,
   LobbyShape,
   randomLook,
+  isUnlocked,
+  AVATAR_BORDERS,
+  NAME_STYLES,
+  type CosmeticDef,
   type AvatarUnlocks,
   type LobbyAvatar,
   type LobbyFace,
   type LobbyFacing,
+  type PresetLook,
   type LockedPart,
   type UnlockField,
 } from "@plaza/contracts";
-import { ChevronLeft, ChevronRight, Dices, Lock, RotateCcw, Save, Search, Undo2 } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { ChevronLeft, ChevronRight, Dices, FlaskConical, Lock, RotateCcw, Search, Undo2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
@@ -40,6 +47,9 @@ import { Slider } from "../../components/ui/slider";
 import { Switch } from "../../components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../components/ui/tabs";
 import { Hint } from "../../components/ui/tooltip";
+import { useMe } from "../../hooks/use-me";
+import { COLLECTION_ME_KEY, PRESETS_KEY, putEquip, useCollectionMe } from "../../lib/collection-api";
+import { realContext, useCollectionSim } from "../../lib/collection-sim";
 import { cn } from "../../lib/utils";
 import { applyPreset, LOOK_PRESETS } from "./avatar-looks";
 import {
@@ -53,6 +63,17 @@ import {
   SKIN_NAMES,
 } from "./avatar-parts";
 import { AvatarPreview, AvatarThumb, type ThumbZoom } from "./avatar-preview";
+import { AutosaveSlot, PresetList } from "./look-presets";
+import { StylePicks, type StyleOption } from "./look-styles";
+import {
+  AUTOSAVE_MS,
+  markStashed,
+  refusalText,
+  resetStash,
+  stashLastLook,
+  styleTriple,
+  type StyleTriple,
+} from "./use-look-autosave";
 import { lobbySession } from "./use-lobby-session";
 
 type PartField = keyof typeof PARTS;
@@ -66,6 +87,7 @@ const TABS = [
   ["clothes", "Clothes"],
   ["wear", "Wear"],
   ["fun", "Pet & aura"],
+  ["styles", "Styles"],
 ] as const;
 
 /** Every part chooser: its field, legend, options, framing and the tab it lives on (search reads this). */
@@ -152,9 +174,11 @@ const lightness = (hex: string) => {
   return (0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255;
 };
 
-/** Is a look still unsaved? Read by the panel's close button (lobby-page) to ask first. */
-let dirtyNow = false;
-export const lookHasUnsavedChanges = () => dirtyNow;
+/**
+ * Kept for the panel's close button (lobby-page). Picks now save by themselves, and closing the
+ * panel sends whatever is still waiting, so there is never anything to ask about.
+ */
+export const lookHasUnsavedChanges = () => false;
 
 const option =
   "relative grid min-h-10 cursor-pointer place-items-center rounded-lg border bg-surface-1 px-3 text-14 transition-colors hover:bg-layer-1-hover has-checked:border-accent-strong has-checked:bg-accent-subtle has-checked:font-medium has-focus-visible:ring-3 has-focus-visible:ring-accent-strong/50";
@@ -455,15 +479,24 @@ const same = (a: LobbyAvatar, b: LobbyAvatar) => JSON.stringify(a) === JSON.stri
 
 /**
  * The look editor: a large live preview that turns (or holds a side), the parts in tabs, a search
- * across every part, one-tap outfits and recently used picks. Picks change a draft; Save sends it,
- * Undo steps back, Reset drops the draft. A bar with Save stays in view on short screens, and the
- * panel asks before closing on unsaved changes (`lookHasUnsavedChanges`).
+ * across every part, one-tap outfits and recently used picks. Every pick saves by itself 600 ms
+ * after the last one (the look through the session, the border and name style through the
+ * collection API). The first save of a session keeps the look you had in the "Autosaved last look"
+ * slot, and Undo there brings it back. Saved looks hold up to eight whole looks. For admins the
+ * simulation previews anything and writes nothing. Closing the panel sends what is still waiting.
  */
 export function AvatarCustomiser({ avatar, initials, photoUrl, unlocks }: Props) {
+  const client = useQueryClient();
+  const sim = useCollectionSim();
+  const me = useMe().data;
+  const isAdmin = me?.role === "admin";
+  const collection = useCollectionMe();
+  const equipped = collection.data?.equipped;
   const [draft, setDraft] = useState(avatar);
+  const [picked, setPicked] = useState<Partial<StyleTriple>>({});
   const [history, setHistory] = useState<LobbyAvatar[]>([]);
-  const [failed, setFailed] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">("idle");
   const [peeking, setPeeking] = useState<Peek>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [onlyOpen, setOnlyOpen] = useState(false);
@@ -471,28 +504,130 @@ export function AvatarCustomiser({ avatar, initials, photoUrl, unlocks }: Props)
   const [facing, setFacing] = useState<LobbyFacing | null>(null);
   const [recent, setRecent] = useState<Recent[]>(() => readRecent());
   const based = useRef(avatar);
-  const dirty = !same(draft, avatar);
+
+  // The latest values for the debounced save, which outlives the render that scheduled it.
+  const draftRef = useRef(draft);
+  const pickedRef = useRef(picked);
+  const equippedRef = useRef(equipped);
+  const simRef = useRef(sim.active);
+  draftRef.current = draft;
+  pickedRef.current = picked;
+  equippedRef.current = equipped;
+  simRef.current = sim.active;
+  /** The look the server holds, the one the draft goes back to when a save is refused. */
+  const savedLook = useRef(avatar);
+  /** What this editing session opened with: the autosave slot's content. */
+  const openLook = useRef(avatar);
+  const openStyles = useRef<StyleTriple | null>(null);
+  if (equipped && !openStyles.current) openStyles.current = styleTriple(equipped);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const queue = useRef<Promise<void>>(Promise.resolve());
+  useEffect(() => {
+    resetStash();
+  }, []);
+
+  const worn: StyleTriple = { ...(equipped ? styleTriple(equipped) : styleTriple(DEFAULT_STYLES)), ...picked };
+  const lookDirty = !same(draft, savedLook.current);
+  const stylesDirty = Object.entries(picked).some(([key, value]) => value !== equipped?.[key as keyof StyleTriple]);
+  const pending = !sim.active && (lookDirty || stylesDirty);
 
   // A save from another tab or the server's answer: follow it unless there are unsaved picks.
   useEffect(() => {
-    if (same(draft, based.current)) setDraft(avatar);
+    if (same(draft, based.current)) {
+      setDraft(avatar);
+      savedLook.current = avatar;
+    }
     based.current = avatar;
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- only a new saved look should move the draft
   }, [avatar]);
   useEffect(() => {
-    dirtyNow = dirty;
-    if (!dirty) return;
+    if (!pending) return;
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
-  useEffect(() => () => void (dirtyNow = false), []);
+  }, [pending]);
+
+  /** Sends what differs from the server: the autosave slot first (once per session), then the look, then the styles. */
+  const run = async () => {
+    const look = draftRef.current;
+    const want = pickedRef.current;
+    const patch: Partial<StyleTriple> = {};
+    for (const key of Object.keys(want) as (keyof StyleTriple)[])
+      if (want[key] !== undefined && want[key] !== equippedRef.current?.[key])
+        Object.assign(patch, { [key]: want[key] });
+    const lookChanged = !same(look, savedLook.current);
+    const stylesChanged = Object.keys(patch).length > 0;
+    if (!lookChanged && !stylesChanged) return;
+    setSaveState("saving");
+    if (await stashLastLook(openLook.current, openStyles.current ?? undefined, Number.POSITIVE_INFINITY))
+      void client.invalidateQueries({ queryKey: PRESETS_KEY });
+    try {
+      if (lookChanged) {
+        await lobbySession().saveAvatar(look);
+        savedLook.current = look;
+      }
+      if (stylesChanged) {
+        const result = await putEquip(patch);
+        client.setQueryData(COLLECTION_ME_KEY, (old: typeof collection.data) =>
+          old ? { ...old, equipped: { ...old.equipped, ...result } } : old,
+        );
+        void client.invalidateQueries({ queryKey: COLLECTION_ME_KEY });
+      }
+      setSaveState("saved");
+    } catch (err) {
+      // The locks moved under us (a level lost, a season over): back to what is saved, and say why.
+      draftRef.current = savedLook.current;
+      pickedRef.current = {};
+      setDraft(savedLook.current);
+      setPicked({});
+      setHistory([]);
+      setSaveState("idle");
+      setFailure(refusalText(err));
+      void lobbySession().refreshMe?.();
+      void client.invalidateQueries({ queryKey: COLLECTION_ME_KEY });
+    }
+  };
+  const runRef = useRef(run);
+  runRef.current = run;
+  /** Saves now, after anything already on its way. */
+  const flush = () => {
+    clearTimeout(timer.current);
+    if (simRef.current) return;
+    queue.current = queue.current.then(() => runRef.current());
+  };
+  useEffect(() => {
+    if (!pending) return;
+    timer.current = setTimeout(flush, AUTOSAVE_MS);
+    return () => clearTimeout(timer.current);
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- a new draft or pick restarts the wait
+  }, [draft, picked, pending, equipped]);
+  // Closing the panel sends what is still waiting.
+  useEffect(
+    () => () => {
+      clearTimeout(timer.current);
+      flush();
+    },
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- only on unmount
+    [],
+  );
+  // Leaving the simulation puts the real look back on the preview.
+  const wasSim = useRef(sim.active);
+  useEffect(() => {
+    if (wasSim.current && !sim.active) {
+      draftRef.current = savedLook.current;
+      setDraft(savedLook.current);
+      setPicked({});
+      setHistory([]);
+      setNotice("Back to your real look.");
+    }
+    wasSim.current = sim.active;
+  }, [sim.active]);
 
   const change = (next: LobbyAvatar, pick?: Recent) => {
     if (same(next, draft)) return;
     setHistory((list) => [...list.slice(-49), draft]);
     setDraft(next);
-    setFailed(false);
+    setFailure(null);
     setNotice(null);
     setPeeking(null);
     if (pick) {
@@ -506,32 +641,38 @@ export function AvatarCustomiser({ avatar, initials, photoUrl, unlocks }: Props)
     if (!prev) return;
     setHistory((list) => list.slice(0, -1));
     setDraft(prev);
-    setNotice("Undone.");
+    setNotice("Stepped back.");
   };
-  const save = () => {
-    setSaving(true);
-    setFailed(false);
-    lobbySession()
-      .saveAvatar(draft)
-      .then(() => setNotice("Saved."))
-      .catch(() => {
-        setFailed(true);
-        // A 403 means the locks moved under us (a level lost, a season over): fetch them again.
-        void lobbySession().refreshMe?.();
-      })
-      .finally(() => setSaving(false));
+  /** Wears a whole look (a saved look, or the autosave slot) and saves it now, not after the wait. */
+  const wear = (next: PresetLook, message: string) => {
+    setHistory((list) => [...list.slice(-49), draft]);
+    draftRef.current = next.look;
+    pickedRef.current = styleTriple(next);
+    setDraft(next.look);
+    setPicked(styleTriple(next));
+    setFailure(null);
+    setNotice(sim.active ? `${message} (simulation, not saved)` : message);
+    if (sim.active) sim.store.equip(styleTriple(next));
+    flush();
   };
   const locks = useMemo(
     () => new Map((unlocks?.locked ?? []).map((part) => [`${part.field}:${part.value}`, part])),
     [unlocks],
   );
   /** Shut and not already saved: what the server would refuse. Custom hues are checked by level here. */
+  const real = collection.data ? realContext(collection.data) : null;
+  /** The level locks are judged at: the simulation's pretend one while it is on. */
+  const levelNow = sim.active && real ? sim.context(real).level : unlocks?.level;
   const lockOf = (field: UnlockField, value: string): LockedPart | null => {
     if (String(avatar[field]) === value) return null;
+    if (sim.active && sim.unlockAll) return null;
     const listed = locks.get(`${field}:${value}`);
-    if (listed) return listed;
+    if (listed) {
+      if (sim.active && real && isUnlocked(field, value as never, sim.context(real))) return null;
+      return listed;
+    }
     const need = CUSTOM_TINT_LEVEL[field];
-    if (unlocks && need !== undefined && /^#[0-9a-f]{6}$/.test(value) && unlocks.level < need) {
+    if (unlocks && levelNow !== undefined && need !== undefined && /^#[0-9a-f]{6}$/.test(value) && levelNow < need) {
       const palette = field === "hair_color" ? LOBBY_HAIR_COLORS : field === "eye_color" ? LOBBY_EYE_COLORS : [];
       if (!(palette as readonly string[]).includes(value))
         return { field, value, level: need, seasons: [], badge: null };
@@ -550,7 +691,10 @@ export function AvatarCustomiser({ avatar, initials, photoUrl, unlocks }: Props)
   };
   const customLock = (field: UnlockField) => {
     const need = CUSTOM_TINT_LEVEL[field];
-    return unlocks && need !== undefined && unlocks.level < need ? `Custom from level ${need}` : null;
+    if (sim.active && sim.unlockAll) return null;
+    return unlocks && levelNow !== undefined && need !== undefined && levelNow < need
+      ? `Custom from level ${need}`
+      : null;
   };
   const shown = peeking ? ({ ...draft, [peeking.field]: peeking.value } as LobbyAvatar) : draft;
   const set =
@@ -608,14 +752,38 @@ export function AvatarCustomiser({ avatar, initials, photoUrl, unlocks }: Props)
       undo();
     }
   };
-  const status = failed
-    ? "That did not save. Try again."
-    : (notice ??
-      (peeking
-        ? `Previewing ${partLabel(peeking.field, peeking.value)}.`
-        : dirty
-          ? "Unsaved changes."
-          : "Pick anything; Save keeps it."));
+  const busy = pending || saveState === "saving";
+  const status =
+    failure ??
+    (busy ? "Saving…" : null) ??
+    notice ??
+    (peeking
+      ? `Previewing ${partLabel(peeking.field, peeking.value)}.`
+      : sim.active
+        ? "Simulation: nothing is saved."
+        : saveState === "saved"
+          ? "Saved"
+          : "Picks save by themselves.");
+
+  /** Border and name style picks: what the person may wear, or in the simulation what its context opens. */
+  const styleOption =
+    (kind: "border" | "name_style") =>
+    (id: string): StyleOption => {
+      const def: CosmeticDef = (kind === "border" ? AVATAR_BORDERS : NAME_STYLES).find((d) => d.id === id)!;
+      const item = collection.data?.[kind].find((entry) => entry.id === id);
+      const open = sim.active
+        ? sim.unlockAll || (real !== null && sim.open(def.rules, real))
+        : item
+          ? item.owned || item.grandfathered
+          : false;
+      return { def, locked: !open, requirement: item?.requirement ?? "Locked" };
+    };
+  const pickStyle = (key: "border" | "name_style") => (id: string) => {
+    setFailure(null);
+    setNotice(null);
+    setPicked((now) => ({ ...now, [key]: id }));
+    if (sim.active) sim.store.equip({ [key]: id });
+  };
 
   return (
     <section
@@ -623,6 +791,29 @@ export function AvatarCustomiser({ avatar, initials, photoUrl, unlocks }: Props)
       className="flex min-w-0 flex-col gap-4 [@media(max-height:480px)]:gap-2"
       onKeyDown={onKeyDown}
     >
+      {sim.active && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center gap-2 rounded-lg border border-dashed border-accent-strong bg-accent-subtle px-3 py-2"
+        >
+          <FlaskConical aria-hidden className="size-4 shrink-0" />
+          <p className="min-w-0 flex-1 text-13 font-medium">Simulation, nothing is saved</p>
+          <Button
+            variant="outline"
+            className="h-8"
+            onClick={() => {
+              draftRef.current = savedLook.current;
+              setDraft(savedLook.current);
+              setPicked({});
+              setHistory([]);
+              sim.store.update({ equipped: {} });
+              setNotice("Back to your real look.");
+            }}
+          >
+            Reset
+          </Button>
+        </div>
+      )}
       <div className="flex items-center gap-4 [@media(max-height:480px)]:gap-2">
         <div className="flex shrink-0 flex-col items-center gap-1">
           <AvatarPreview avatar={shown} initials={initials} photo={photoUrl} size={128} facing={facing} />
@@ -671,6 +862,18 @@ export function AvatarCustomiser({ avatar, initials, photoUrl, unlocks }: Props)
               Plain look
             </Button>
           </div>
+          {isAdmin && (
+            <Label className="min-h-8 cursor-pointer items-center gap-2 font-regular">
+              <Switch
+                checked={sim.active}
+                onCheckedChange={(on) => {
+                  if (on) flush();
+                  sim.store.setActive(on);
+                }}
+              />
+              <span className="text-12">Simulation</span>
+            </Label>
+          )}
         </div>
       </div>
 
@@ -723,6 +926,22 @@ export function AvatarCustomiser({ avatar, initials, photoUrl, unlocks }: Props)
           </TabsList>
 
           <TabsContent value="looks" className="flex flex-col gap-4">
+            <AutosaveSlot
+              initials={initials}
+              photo={photoUrl}
+              disabled={sim.active}
+              onUndo={(slot) => {
+                markStashed();
+                wear(slot, "Put your earlier look back.");
+              }}
+            />
+            <PresetList
+              current={{ look: draft, ...worn }}
+              initials={initials}
+              photo={photoUrl}
+              readOnly={sim.active}
+              onApply={(preset) => wear(preset, `Wearing ${preset.name}.`)}
+            />
             <fieldset className="flex min-w-0 flex-col gap-2">
               <legend className={legendClass}>Outfits</legend>
               <div className="grid grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-2">
@@ -915,6 +1134,25 @@ export function AvatarCustomiser({ avatar, initials, photoUrl, unlocks }: Props)
             {parts("pet")}
             {parts("aura")}
           </TabsContent>
+
+          <TabsContent value="styles" className="flex flex-col gap-4">
+            {collection.data || sim.active ? (
+              <StylePicks
+                border={worn.border}
+                nameStyle={worn.name_style}
+                options={{ border: styleOption("border"), name_style: styleOption("name_style") }}
+                look={draft}
+                initials={initials}
+                photo={photoUrl}
+                name={me?.name ?? initials}
+                onBorder={pickStyle("border")}
+                onNameStyle={pickStyle("name_style")}
+                onRefuse={(def, requirement) => setNotice(`${def.name} is locked. ${requirement}.`)}
+              />
+            ) : (
+              <p className="text-12 text-secondary">Loading your styles…</p>
+            )}
+          </TabsContent>
         </Tabs>
       )}
 
@@ -932,14 +1170,7 @@ export function AvatarCustomiser({ avatar, initials, photoUrl, unlocks }: Props)
           aria-keyshortcuts="Control+Z"
         >
           <Undo2 aria-hidden />
-          Undo
-        </Button>
-        <Button variant="ghost" className="h-9" disabled={!dirty} onClick={() => change(avatar)}>
-          Reset
-        </Button>
-        <Button className="h-9" disabled={!dirty || saving} onClick={save}>
-          <Save aria-hidden />
-          {saving ? "Saving…" : "Save"}
+          Step back
         </Button>
       </div>
     </section>

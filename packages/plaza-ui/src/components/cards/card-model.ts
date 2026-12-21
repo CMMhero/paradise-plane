@@ -54,6 +54,17 @@ export const COLLECTION_ICON: Record<CollectionId, string> = {
   yard: '<path d="M3 6h18v12H3z" fill="none" stroke="currentColor" stroke-width="3"/><path d="M8 6v12M13 6v12M18 6v12" stroke="currentColor" stroke-width="1.6"/>',
   office:
     '<path d="M5 3h10l4 4v14H5z" fill="none" stroke="currentColor" stroke-width="3"/><path d="M8 12h8M8 16h6" stroke="currentColor" stroke-width="2"/>',
+  deskgear:
+    '<rect x="3" y="5" width="18" height="11" rx="1.5" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M8 20h8M12 16v4" stroke="currentColor" stroke-width="2.5"/>',
+  stationery: '<path d="M4 20l1-5L17 3l4 4L9 19z" fill="currentColor"/>',
+  paperwork: '<path d="M3 8h7l2 2h9v10H3z" fill="none" stroke="currentColor" stroke-width="2.5"/>',
+  tools: '<path d="M14 4a5 5 0 0 0-4 7L3 18l3 3 7-7a5 5 0 0 0 7-4l-3 3-3-1-1-3z" fill="currentColor"/>',
+  safety:
+    '<path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M12 8v8M8 12h8" stroke="currentColor" stroke-width="2.5"/>',
+  breakroom:
+    '<path d="M5 8h12v7a5 5 0 0 1-5 5h-2a5 5 0 0 1-5-5z" fill="currentColor"/><path d="M17 10h2a2 2 0 0 1 0 5h-2" fill="none" stroke="currentColor" stroke-width="2.5"/>',
+  deskfun:
+    '<rect x="4" y="4" width="16" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M4 12h16M12 4v16" stroke="currentColor" stroke-width="2"/>',
 };
 
 /** The colour the pack stage glows for a rare pull; mythic cycles through the rainbow. */

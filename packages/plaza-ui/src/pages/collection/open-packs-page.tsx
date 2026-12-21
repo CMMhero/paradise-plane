@@ -1,3 +1,4 @@
+import type { PackKind } from "@plaza/contracts";
 import { useCallback, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { Button } from "../../components/ui/button";
@@ -8,6 +9,9 @@ import { useCardsMe } from "../../lib/cards-api";
 import { usePlazaLocation } from "../../plaza-context";
 import { PackStage } from "./pack-opening";
 
+type Pinned = { id: string; kind: PackKind; note: string | null };
+const pin = ({ id, kind, note }: Pinned): Pinned => ({ id, kind, note });
+
 /**
  * Opens packs one at a time, oldest first. The pack on the stage is pinned by id: opening it makes
  * the server drop it from `packs`, and the stage must stay on its summary until the person asks
@@ -16,20 +20,21 @@ import { PackStage } from "./pack-opening";
 export function OpenPacksPage() {
   const { href } = usePlazaLocation();
   const me = useCardsMe({ poll: false });
-  const [currentId, setCurrentId] = useState<string | null>(null);
+  // The pack on the stage, pinned with its kind and note: opening it drops it from `packs`.
+  const [current, setCurrent] = useState<Pinned | null>(null);
   const [finished, setFinished] = useState(false);
   const packs = useMemo(() => me.data?.packs ?? [], [me.data]);
 
   // Pin the first pack as soon as it is known (set during render, guarded, so there is no frame without it).
-  if (currentId === null && packs[0]) setCurrentId(packs[0].id);
+  if (current === null && packs[0]) setCurrent(pin(packs[0]));
 
   const onFinished = useCallback(() => setFinished(true), []);
-  const nextPack = packs.find((pack) => pack.id !== currentId);
-  const left = packs.filter((pack) => pack.id !== currentId).length;
+  const nextPack = packs.find((pack) => pack.id !== current?.id);
+  const left = packs.filter((pack) => pack.id !== current?.id).length;
 
   return (
     <div className="tcg-root flex flex-col gap-3">
-      <PageHeader title="Open a pack" back={{ to: href("/cards"), label: "Cards" }} />
+      <PageHeader title="Open a pack" back={{ to: href("/collection"), label: "Collection" }} />
       {me.isPending && <Skeleton className="h-[620px] rounded-xl bg-layer-1" aria-label="Loading" />}
       {me.isError && (
         <Card>
@@ -39,29 +44,37 @@ export function OpenPacksPage() {
           </Button>
         </Card>
       )}
-      {me.data && currentId === null && (
+      {me.data && current === null && (
         <Card className="flex flex-col items-start gap-3">
           <p className="text-14">No packs waiting. Every level-up drops one.</p>
           <Button asChild variant="outline">
-            <Link to={href("/cards")}>Back to the collection</Link>
+            <Link to={href("/collection")}>Back to the collection</Link>
           </Button>
         </Card>
       )}
-      {currentId !== null && <PackStage key={currentId} packId={currentId} onFinished={onFinished} />}
+      {current && (
+        <PackStage
+          key={current.id}
+          packId={current.id}
+          kind={current.kind}
+          note={current.note}
+          onFinished={onFinished}
+        />
+      )}
       {finished && (
         <div className="flex flex-wrap items-center justify-center gap-2">
           {nextPack && (
             <Button
               onClick={() => {
                 setFinished(false);
-                setCurrentId(nextPack.id);
+                setCurrent(pin(nextPack));
               }}
             >
               Open another pack ({left} left)
             </Button>
           )}
           <Button asChild variant="outline">
-            <Link to={href("/cards")}>See the collection</Link>
+            <Link to={href("/collection")}>See the collection</Link>
           </Button>
         </div>
       )}

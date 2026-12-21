@@ -1,4 +1,4 @@
-import { ArrowLeft, ExternalLink, LogIn, LogOut } from "lucide-react";
+import { ArrowLeft, ExternalLink, LogIn, LogOut, Pause, Play } from "lucide-react";
 import { useEffect } from "react";
 import { Button } from "../../components/ui/button";
 import { safeHref } from "../../lib/safe-href";
@@ -18,7 +18,7 @@ export function LiveStationView({ station, me, onBack }: { station: string; me: 
   const snapshot = useRadioSnapshot(station);
   // The room list carries the card details (description, source, colour); it is usually cached already.
   const info = useRooms().data?.rooms.find((room) => room.station.id === station)?.live_station ?? null;
-  const { player, joined } = useJoined(station);
+  const { player, joined, phase } = useJoined(station);
   const data = snapshot.data;
   const off = data?.off ?? null;
 
@@ -45,7 +45,7 @@ export function LiveStationView({ station, me, onBack }: { station: string; me: 
         </p>
       </div>
     );
-  const status = player.station === station ? playerStatusCopy(player.status, player.error) : null;
+  const status = player.station === station ? playerStatusCopy(player.status, player.error, player.note) : null;
   const color = info?.color ?? "#6366f1";
   return (
     <div className="flex flex-col gap-4">
@@ -93,10 +93,20 @@ export function LiveStationView({ station, me, onBack }: { station: string; me: 
           ) : (
             <div className="flex flex-wrap items-center gap-2">
               {joined ? (
-                <Button variant="secondary" onClick={() => radioPlayer.pause()}>
-                  <LogOut />
-                  Leave
-                </Button>
+                <>
+                  <Button
+                    variant="outline"
+                    onClick={() => radioPlayer.toggle()}
+                    aria-label={phase === "paused" ? "Resume radio" : "Pause radio"}
+                  >
+                    {phase === "paused" ? <Play /> : <Pause />}
+                    {phase === "paused" ? "Play" : "Pause"}
+                  </Button>
+                  <Button variant="secondary" onClick={() => radioPlayer.stop()}>
+                    <LogOut />
+                    Leave
+                  </Button>
+                </>
               ) : (
                 <Button onClick={() => radioPlayer.play(station)}>
                   <LogIn />

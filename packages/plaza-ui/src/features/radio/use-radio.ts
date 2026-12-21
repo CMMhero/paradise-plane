@@ -38,10 +38,12 @@ import {
   patchPreset,
   patchSettings,
   patchStation,
+  pauseStation,
   queuePreset,
   queueTracks,
   removeBan,
   removeTrack,
+  resumeStation,
   setAutoplay,
   setUpvote,
   skipTrack,
@@ -91,6 +93,17 @@ export function useRadioSnapshot(station: string) {
   useEffect(() => {
     radioPlayer.noteOff(station, off);
   }, [station, off]);
+  // A live feed (a live item, the autoplay station, a 24/7 station) has no place to resume in
+  // after a pause, so the player rejoins its live edge.
+  const loaded = query.data !== undefined;
+  const live =
+    loaded &&
+    (query.data.station.kind === "live" ||
+      query.data.now_playing?.live === true ||
+      query.data.autoplay?.on_air === true);
+  useEffect(() => {
+    if (loaded) radioPlayer.noteLive(station, live);
+  }, [station, live, loaded]);
   return query;
 }
 
@@ -236,6 +249,15 @@ export function useUpvote(station: string) {
 export function useSkip(station: string) {
   const refresh = useRefreshStation(station);
   return useMutation({ mutationFn: (trackId: number) => skipTrack(station, trackId), onSettled: refresh });
+}
+
+/** Pause or resume the track for everyone: the room's owner or an admin. The snapshot channel brings the new state. */
+export function useStationPause(station: string) {
+  const refresh = useRefreshStation(station);
+  return useMutation({
+    mutationFn: (paused: boolean) => (paused ? pauseStation(station) : resumeStation(station)),
+    onSettled: refresh,
+  });
 }
 
 export const RESOLVE_POLL_MS = 1_000;

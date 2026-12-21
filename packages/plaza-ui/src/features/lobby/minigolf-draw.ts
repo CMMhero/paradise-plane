@@ -1,6 +1,20 @@
 import type { LobbyRoomDef, RoomObject } from "@plaza/contracts";
 import { canvasFont } from "./lobby-font";
-import { BALL_R, CUP_R, GOLF_HOLES, guideLine, windmillAngle, type GolfHole, type Rect, type Vec } from "./minigolf";
+import {
+  BALL_R,
+  CUP_R,
+  GOLF_HOLES,
+  guidePath,
+  pointAlong,
+  powerLabel,
+  RAIL_WIDTH,
+  TICK_UNITS,
+  windmillAngle,
+  type GolfHole,
+  type GuidePath,
+  type Rect,
+  type Vec,
+} from "./minigolf";
 import { ghostsAt, golfGame, golfView, type GolfPose } from "./minigolf-game";
 import { shade, type Paint, type PathPen } from "./room-art-kit";
 import { playFrame, readPlay } from "./world-play";
@@ -80,7 +94,8 @@ function paintHole(p: Paint, hole: GolfHole) {
       hole.outline.map((v) => ({ x: v.x + 1.5, y: v.y + 2.5 })),
     ),
   );
-  p.stroke(RAIL_DARK, 7, (c) => tracePoly(c, hole.outline));
+  // The dark rail is RAIL_WIDTH wide, so its inner edge is exactly where the ball bounces.
+  p.stroke(RAIL_DARK, RAIL_WIDTH, (c) => tracePoly(c, hole.outline));
   p.stroke(RAIL, 4.5, (c) => tracePoly(c, hole.outline));
   for (const bumper of hole.bumpers) {
     p.contact(bumper.x + 1, bumper.y + 3, bumper.r + 3, bumper.r * 0.6, 0.35);
@@ -97,8 +112,10 @@ function paintHole(p: Paint, hole: GolfHole) {
   // Tee mat and cup.
   p.box(hole.tee.x - 14, hole.tee.y - 10, 28, 20, { v: ["#3d8f3a", "#2f7a2e"] }, 4);
   p.ellipse(hole.tee.x, hole.tee.y, 2.2, 2.2, "#f4efe4");
-  p.ellipse(hole.cup.x, hole.cup.y + 0.8, CUP_R + 1.6, CUP_R + 1.2, "rgba(255,255,255,0.55)");
-  p.ellipse(hole.cup.x, hole.cup.y, CUP_R, CUP_R * 0.92, { v: ["#0d1410", "#26332a"] });
+  // The cup is a true circle of CUP_R: the ball drops when its centre is inside it. The pale lip
+  // is drawn inside that radius, so the dark hole itself is exactly the physical one.
+  p.ellipse(hole.cup.x, hole.cup.y, CUP_R, CUP_R, "rgba(255,255,255,0.55)");
+  p.ellipse(hole.cup.x, hole.cup.y, CUP_R - 1, CUP_R - 1, { v: ["#0d1410", "#26332a"] });
   const mill = hole.windmill;
   if (mill) paintWindmillHouse(p, mill.house, mill.gate.ay, mill.gate.by);
 }
@@ -174,32 +191,32 @@ export function paintMinigolf(p: Paint, rack: RoomObject) {
     // The ball return: a pipe from the last cup along the bottom edge to the rack's tray.
     const last = GOLF_HOLES[GOLF_HOLES.length - 1]!.cup;
     p.stroke("rgba(0,0,0,0.18)", 7, (c) => {
-      c.moveTo(last.x + 2, 897);
-      c.lineTo(1582, 897);
-      c.quadraticCurveTo(1566, 897, 1566, 880);
+      c.moveTo(last.x + 2, 900);
+      c.lineTo(1582, 900);
+      c.quadraticCurveTo(1566, 900, 1566, 880);
       c.lineTo(1566, rack.y + rack.h + 6);
     });
     p.stroke("#9aa3ab", 5, (c) => {
-      c.moveTo(last.x, 894);
-      c.lineTo(1580, 894);
-      c.quadraticCurveTo(1563, 894, 1563, 878);
+      c.moveTo(last.x, 897);
+      c.lineTo(1580, 897);
+      c.quadraticCurveTo(1563, 897, 1563, 878);
       c.lineTo(1563, rack.y + rack.h + 4);
     });
     p.stroke("rgba(255,255,255,0.45)", 1.2, (c) => {
-      c.moveTo(last.x, 892.5);
-      c.lineTo(1580, 892.5);
+      c.moveTo(last.x, 895.5);
+      c.lineTo(1580, 895.5);
     });
     // The dog-leg's pocket: a little rock garden with shrubs and a sign.
-    p.box(1626, 382, 290, 168, { v: ["#d9cfb6", "#c9bd9f"] }, 18);
+    p.box(1626, 398, 254, 152, { v: ["#d9cfb6", "#c9bd9f"] }, 18);
     p.clip(
-      (c) => c.roundRect(1626, 382, 290, 168, 18),
-      () => p.grain(1626, 382, 290, 168, 0.2),
+      (c) => c.roundRect(1626, 398, 254, 152, 18),
+      () => p.grain(1626, 398, 254, 152, 0.2),
     );
     for (const [rx, ry, r] of [
       [1676, 430, 16],
       [1700, 446, 10],
-      [1850, 500, 18],
-      [1822, 512, 9],
+      [1842, 500, 18],
+      [1816, 514, 9],
       [1760, 470, 7],
     ] as const) {
       p.contact(rx + 2, ry + r * 0.6, r * 1.1, r * 0.4, 0.3);
@@ -207,7 +224,7 @@ export function paintMinigolf(p: Paint, rack: RoomObject) {
       p.ellipse(rx - r * 0.3, ry - r * 0.3, r * 0.35, r * 0.18, "rgba(255,255,255,0.35)");
     }
     for (const [bx, by] of [
-      [1880, 420],
+      [1850, 430],
       [1650, 520],
       [1780, 410],
     ] as const) {
@@ -322,7 +339,7 @@ export function drawBall(ctx: CanvasRenderingContext2D, x: number, y: number, sc
   ctx.globalAlpha = ghost ? 0.6 : 1;
   ctx.fillStyle = "rgba(10,30,10,0.3)";
   ctx.beginPath();
-  ctx.ellipse(x + 1.4, y + 2.2, r * 1.05, r * 0.7, 0, 0, Math.PI * 2);
+  ctx.ellipse(x + r * 0.3, y + r * 0.5, r * 1.05, r * 0.7, 0, 0, Math.PI * 2);
   ctx.fill();
   const g = ctx.createRadialGradient(x - r * 0.4, y - r * 0.45, r * 0.1, x, y, r);
   g.addColorStop(0, "#ffffff");
@@ -339,24 +356,82 @@ export function drawBall(ctx: CanvasRenderingContext2D, x: number, y: number, sc
   ctx.globalAlpha = 1;
 }
 
-function drawGuide(ctx: CanvasRenderingContext2D, ball: Vec, angle: number, power: number, now: number) {
-  const { from, to } = guideLine(ball, angle, power);
-  const hue = 120 - power * 120;
-  ctx.strokeStyle = `hsla(${hue}, 85%, 96%, 0.95)`;
-  ctx.lineWidth = 2;
+const guideMemo: { key: string; path: GuidePath | null } = { key: "", path: null };
+
+/**
+ * The aim line, in world units (so it is the same length at any zoom or pixel ratio). It is as long
+ * as the ball would roll on flat turf at this power (`shotRange`); with the beginner guide on, it
+ * follows the real roll through the first bounce. Ticks every `TICK_UNITS`, the readout at the end
+ * ("68%", or MAX at full power), and a faint ghost of the full-power range so the end is readable.
+ */
+function drawGuide(
+  ctx: CanvasRenderingContext2D,
+  hole: GolfHole,
+  ball: Vec,
+  angle: number,
+  power: number,
+  assist: boolean,
+  now: number,
+) {
+  const scale = playFrame()?.scale ?? 1;
+  const font = playFrame()?.font ?? "sans-serif";
+  const u = 1 / scale;
+  if (power <= 0) {
+    // Nothing pulled yet: a short pointer for the direction only.
+    const tipX = ball.x + Math.cos(angle) * 22;
+    const tipY = ball.y + Math.sin(angle) * 22;
+    ctx.strokeStyle = "rgba(255,255,255,0.7)";
+    ctx.lineWidth = 1.5;
+    ctx.lineCap = "round";
+    ctx.setLineDash([0.1, 5]);
+    ctx.beginPath();
+    ctx.moveTo(ball.x + Math.cos(angle) * 8, ball.y + Math.sin(angle) * 8);
+    ctx.lineTo(tipX, tipY);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    return;
+  }
+  const key = `${hole.index}|${ball.x}|${ball.y}|${angle}|${power}|${assist}`;
+  if (guideMemo.key !== key) {
+    guideMemo.key = key;
+    guideMemo.path = guidePath(hole, ball, angle, power, assist);
+  }
+  const path = guideMemo.path!;
+  const max = power >= 1;
+  const hue = max ? 0 : 120 - power * 120;
+  const colour = `hsl(${hue}, 80%, 55%)`;
   ctx.lineCap = "round";
-  ctx.setLineDash([0.1, 6]);
+  ctx.lineJoin = "round";
+  // The line itself, dotted.
+  ctx.strokeStyle = `hsla(${hue}, 85%, 96%, 0.95)`;
+  ctx.lineWidth = 1.6;
+  ctx.setLineDash([0.1, 5]);
   ctx.lineDashOffset = reduced() ? 0 : -now / 40;
   ctx.beginPath();
-  ctx.moveTo(from.x, from.y);
-  ctx.lineTo(to.x, to.y);
+  path.points.forEach((v, i) => (i === 0 ? ctx.moveTo(v.x, v.y) : ctx.lineTo(v.x, v.y)));
   ctx.stroke();
   ctx.setLineDash([]);
-  // An arrow head, and a ring round the ball that fills with power.
-  ctx.fillStyle = `hsl(${hue}, 80%, 55%)`;
+  // Ticks every TICK_UNITS of distance along the line.
+  ctx.strokeStyle = colour;
+  ctx.lineWidth = 1.4;
+  for (let d = TICK_UNITS; d < path.length - 3; d += TICK_UNITS) {
+    const t = pointAlong(path, d);
+    if (!t) break;
+    const major = Math.round(d / TICK_UNITS) % 5 === 0;
+    const half = major ? 4.5 : 3;
+    ctx.beginPath();
+    ctx.moveTo(t.x - t.dy * half, t.y + t.dx * half);
+    ctx.lineTo(t.x + t.dy * half, t.y - t.dx * half);
+    ctx.stroke();
+  }
+  // The end: an arrow head where the ball would come to rest (or where the guide stops).
+  const last = path.points[path.points.length - 1]!;
+  const before = path.points[path.points.length - 2] ?? ball;
+  const headAngle = Math.atan2(last.y - before.y, last.x - before.x);
+  ctx.fillStyle = colour;
   ctx.save();
-  ctx.translate(to.x, to.y);
-  ctx.rotate(angle);
+  ctx.translate(last.x, last.y);
+  ctx.rotate(headAngle);
   ctx.beginPath();
   ctx.moveTo(5, 0);
   ctx.lineTo(-3, -4);
@@ -364,13 +439,34 @@ function drawGuide(ctx: CanvasRenderingContext2D, ball: Vec, angle: number, powe
   ctx.closePath();
   ctx.fill();
   ctx.restore();
-  if (power > 0) {
-    ctx.strokeStyle = `hsl(${hue}, 80%, 55%)`;
-    ctx.lineWidth = 2;
+  // A marker where the first bounce lands.
+  if (path.bounce !== null) {
+    const b = path.points[path.bounce]!;
     ctx.beginPath();
-    ctx.arc(ball.x, ball.y, 9, -Math.PI / 2, -Math.PI / 2 + power * Math.PI * 2);
+    ctx.arc(b.x, b.y, 2.2, 0, Math.PI * 2);
     ctx.stroke();
   }
+  // A ring round the ball that fills with power, full (and red) at MAX.
+  ctx.strokeStyle = colour;
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.arc(ball.x, ball.y, BALL_R + 3.5, -Math.PI / 2, -Math.PI / 2 + Math.min(1, power) * Math.PI * 2);
+  ctx.stroke();
+  // The readout, by the arrow head, sized in screen terms.
+  const size = 11 * u;
+  ctx.font = canvasFont(font, size, 800);
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  const text = powerLabel(power);
+  const w = ctx.measureText(text).width + size;
+  const tx = last.x + Math.cos(headAngle) * (w / 2 + 6 * u);
+  const ty = last.y + Math.sin(headAngle) * (size + 4 * u);
+  ctx.fillStyle = max ? "rgba(190,30,30,0.9)" : "rgba(22,24,32,0.72)";
+  ctx.beginPath();
+  ctx.roundRect(tx - w / 2, ty - size * 0.8, w, size * 1.6, size * 0.8);
+  ctx.fill();
+  ctx.fillStyle = "#fff";
+  ctx.fillText(text, tx, ty);
 }
 
 /**
@@ -416,7 +512,10 @@ export function drawMinigolf(ctx: CanvasRenderingContext2D, room: Pick<LobbyRoom
     return;
   }
   if (game.step === "result" && game.popup?.tone !== "out") return;
-  if (game.step === "aim") drawGuide(ctx, game.ball, game.aim, golfView()?.power ?? 0, now);
+  if (game.step === "aim") {
+    const view = golfView();
+    drawGuide(ctx, GOLF_HOLES[game.hole]!, game.ball, game.aim, view?.power ?? 0, view?.assist ?? true, now);
+  }
   drawBall(ctx, game.ball.x, game.ball.y);
 }
 

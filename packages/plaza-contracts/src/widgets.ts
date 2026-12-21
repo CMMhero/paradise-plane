@@ -442,6 +442,15 @@ export const WIDGETS = {
     defaultSize: "2x1",
     feature: "arena",
   },
+  daily_pack: {
+    ...session,
+    name: "Daily pack",
+    description: "Claim your free daily card pack, see your streak and the time until the next one.",
+    minSize: "1x1",
+    maxSize: "4x4",
+    defaultSize: "2x1",
+    feature: "arena",
+  },
   games: {
     ...session,
     name: "Daily games",

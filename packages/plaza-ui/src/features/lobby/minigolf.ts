@@ -16,7 +16,8 @@ import { GOLF_MAX_STROKES, GOLF_PAR_TOTAL, GOLF_PARS, type LobbyFacing } from "@
  */
 
 export type Vec = { x: number; y: number };
-export type Seg = { ax: number; ay: number; bx: number; by: number };
+/** A rail. `half` is the visible rail's half thickness: the ball's edge meets the drawn rail, not its centre line. */
+export type Seg = { ax: number; ay: number; bx: number; by: number; half?: number };
 export type Rect = { x: number; y: number; w: number; h: number };
 export type Bumper = { x: number; y: number; r: number };
 
@@ -46,28 +47,42 @@ export type GolfHole = {
   windmill: Windmill | null;
 };
 
-export const BALL_R = 4.5;
-export const CUP_R = 7.5;
+// ---- Sizes (v2.39: ball 4.5 -> 2.9 = 64%, cup 7.5 -> 12.5 = 1.67x). One place; drawing, collision and the
+// cup all read these, so what you see is what the physics uses: no hidden padding anywhere.
+/** The ball's radius, drawn and physical. */
+export const BALL_R = 2.9;
+/** The cup's radius, drawn and physical: the ball drops when its centre is inside it (and slow enough). */
+export const CUP_R = 12.5;
+/** Half the drawn rail's width (the 7 unit dark stroke): the ball bounces off the rail's visible edge. */
+export const RAIL_HALF = 3.5;
+export const RAIL_WIDTH = RAIL_HALF * 2;
+
+// ---- Physics (fixed step; same numbers for the aim guide, the shot and the tests).
 export const STEP_MS = 1000 / 120;
-/** Ball speed of a full-power putt, units a second. */
-export const MAX_SPEED = 520;
-/** Constant rolling friction (units a second, per second) and drag (per second). */
-export const FRICTION = 110;
-export const DRAG = 0.3;
-/** Sand multiplies both. */
-export const SAND_FACTOR = 5;
-export const WALL_RESTITUTION = 0.72;
-export const BUMPER_RESTITUTION = 0.9;
-/** Bumpers push back this much extra speed along their normal. */
-export const BUMPER_KICK = 40;
-export const STOP_SPEED = 5;
-/** A ball over the cup's middle drops at this speed or slower; over its rim, at a little over half of it. */
-export const CAPTURE_SPEED = 170;
-/** Between the capture speed and this many times it, the ball lips out; faster, it runs over. */
-export const LIP_FACTOR = 1.8;
-/** Windmill: radians a second, and how far either side of straight down a blade blocks the tunnel. */
-export const WINDMILL_SPEED = 1.6;
-export const GATE_HALF = 0.3;
+/** Ball speed of a full-power putt, units a second. Speed is exactly `power * MAX_SPEED`. */
+export const MAX_SPEED = 460;
+/** Constant rolling friction (units a second, per second) and drag (per second): v' = -(FRICTION + DRAG v). */
+export const FRICTION = 90;
+export const DRAG = 0.35;
+/** Sand multiplies both (was 5: a dead zone; now 2). */
+export const SAND_FACTOR = 2;
+export const WALL_RESTITUTION = 0.8;
+export const BUMPER_RESTITUTION = 0.8;
+/** Bumpers push back this much extra speed along their normal (was 40). */
+export const BUMPER_KICK = 15;
+/** Below this speed the ball is at rest (was 5): it rolls nearly to a standstill, never stalls early. */
+export const STOP_SPEED = 3;
+/** A ball over the cup's middle drops at this speed or slower; over its rim, at 55% of it (was 170). */
+export const CAPTURE_SPEED = 230;
+/** Between the capture speed and this many times it, the ball lips out; faster, it runs over (was 1.8). */
+export const LIP_FACTOR = 1.35;
+/** Windmill: radians a second (was 1.6), and how far either side of straight down a blade blocks the tunnel (was 0.3). */
+export const WINDMILL_SPEED = 1.3;
+export const GATE_HALF = 0.2;
+/** A ball is never left rolling longer than this (a safety net: friction ends every roll in seconds). */
+export const MAX_ROLL_MS = 20_000;
+/** A resting ball is moved this far clear of rails and bumpers it touches (the unstick rule). */
+export const UNSTICK_PAD = 3;
 
 const seg = (ax: number, ay: number, bx: number, by: number): Seg => ({ ax, ay, bx, by });
 
@@ -89,8 +104,13 @@ function houseRails(house: Rect, tunnel: { y0: number; y1: number }): Seg[] {
 }
 
 const MILL_HOUSE: Rect = { x: 1780, y: 704, w: 64, h: 100 };
-const MILL_TUNNEL = { y0: 738, y1: 770 };
+const MILL_TUNNEL = { y0: 734, y1: 774 };
 
+/*
+ * v2.39 layout: every fairway is about 20% wider (hole 1: 110 -> 130, the dog-leg's corridor 100 ->
+ * 128 and its leg 110 -> 150, hole 3: 264 -> 272 tall with a 40 wide tunnel, was 32), the bumpers are
+ * fewer and sit off the line, sand and water are smaller and tucked into corners.
+ */
 export const GOLF_HOLES: readonly GolfHole[] = [
   {
     index: 0,
@@ -99,15 +119,16 @@ export const GOLF_HOLES: readonly GolfHole[] = [
     tee: { x: 1646, y: 151 },
     cup: { x: 2004, y: 151 },
     outline: [
-      { x: 1606, y: 96 },
-      { x: 2050, y: 96 },
-      { x: 2050, y: 206 },
-      { x: 1606, y: 206 },
+      { x: 1606, y: 86 },
+      { x: 2050, y: 86 },
+      { x: 2050, y: 216 },
+      { x: 1606, y: 216 },
     ],
     walls: [],
+    // Two soft bumpers off the middle lane (it is 64 wide between them).
     bumpers: [
-      { x: 1828, y: 116, r: 9 },
-      { x: 1828, y: 186, r: 9 },
+      { x: 1828, y: 112, r: 7 },
+      { x: 1828, y: 190, r: 7 },
     ],
     sand: [],
     water: [],
@@ -118,19 +139,20 @@ export const GOLF_HOLES: readonly GolfHole[] = [
     name: "The Dog-leg",
     par: GOLF_PARS[1],
     tee: { x: 1646, y: 312 },
-    cup: { x: 1995, y: 522 },
+    cup: { x: 1975, y: 530 },
     // Right along the top, then down: the cut corner banks a firm putt round the bend.
     outline: [
-      { x: 1606, y: 262 },
-      { x: 2002, y: 262 },
-      { x: 2050, y: 310 },
-      { x: 2050, y: 566 },
-      { x: 1940, y: 566 },
-      { x: 1940, y: 362 },
-      { x: 1606, y: 362 },
+      { x: 1606, y: 248 },
+      { x: 2000, y: 248 },
+      { x: 2050, y: 298 },
+      { x: 2050, y: 580 },
+      { x: 1900, y: 580 },
+      { x: 1900, y: 376 },
+      { x: 1606, y: 376 },
     ],
     walls: [],
-    bumpers: [{ x: 1940, y: 362, r: 8 }],
+    // A small round post that softens the inner corner.
+    bumpers: [{ x: 1900, y: 376, r: 6 }],
     sand: [],
     water: [],
     windmill: null,
@@ -142,18 +164,15 @@ export const GOLF_HOLES: readonly GolfHole[] = [
     tee: { x: 1646, y: 754 },
     cup: { x: 2008, y: 754 },
     outline: [
-      { x: 1606, y: 622 },
-      { x: 2050, y: 622 },
-      { x: 2050, y: 886 },
-      { x: 1606, y: 886 },
+      { x: 1606, y: 618 },
+      { x: 2050, y: 618 },
+      { x: 2050, y: 890 },
+      { x: 1606, y: 890 },
     ],
     walls: houseRails(MILL_HOUSE, MILL_TUNNEL),
-    bumpers: [
-      { x: 1716, y: 664, r: 10 },
-      { x: 1716, y: 844, r: 10 },
-    ],
-    sand: [{ x: 1872, y: 812, w: 124, h: 58 }],
-    water: [{ x: 1884, y: 636, w: 104, h: 56 }],
+    bumpers: [],
+    sand: [{ x: 1890, y: 820, w: 90, h: 40 }],
+    water: [{ x: 1900, y: 632, w: 80, h: 40 }],
     windmill: {
       hub: { x: MILL_HOUSE.x - 2, y: 754 },
       house: MILL_HOUSE,
@@ -163,13 +182,14 @@ export const GOLF_HOLES: readonly GolfHole[] = [
   },
 ];
 
+/** The outline's rails carry the drawn rail's thickness; extra walls (the windmill house) are bare edges. */
 export const holeRails = (hole: GolfHole): Seg[] => {
   const rails: Seg[] = [];
   const n = hole.outline.length;
   for (let i = 0; i < n; i++) {
     const a = hole.outline[i]!;
     const b = hole.outline[(i + 1) % n]!;
-    rails.push(seg(a.x, a.y, b.x, b.y));
+    rails.push({ ...seg(a.x, a.y, b.x, b.y), half: RAIL_HALF });
   }
   return rails.concat(hole.walls);
 };
@@ -273,7 +293,8 @@ function bounceSeg(b: Ball, s: Seg, restitution: number): boolean {
   let nx = b.x - c.x;
   let ny = b.y - c.y;
   const d = Math.hypot(nx, ny);
-  if (d >= BALL_R) return false;
+  const reach = BALL_R + (s.half ?? 0);
+  if (d >= reach) return false;
   if (d === 0) {
     // Dead on the line: push out along the rail's normal.
     const len = Math.hypot(s.bx - s.ax, s.by - s.ay) || 1;
@@ -283,8 +304,8 @@ function bounceSeg(b: Ball, s: Seg, restitution: number): boolean {
     nx /= d;
     ny /= d;
   }
-  b.x = c.x + nx * BALL_R;
-  b.y = c.y + ny * BALL_R;
+  b.x = c.x + nx * reach;
+  b.y = c.y + ny * reach;
   const vn = b.vx * nx + b.vy * ny;
   if (vn >= 0) return false;
   b.vx -= (1 + restitution) * vn * nx;
@@ -342,12 +363,15 @@ export function stepBall(hole: GolfHole, ball: Ball, still = false): { ball: Bal
   const sandy = hole.sand.some((r) => inRect(r, b.x, b.y));
   const k = sandy ? SAND_FACTOR : 1;
   const s1 = Math.max(0, s0 - (FRICTION * k + DRAG * k * s0) * dt);
+  const vx0 = b.vx;
+  const vy0 = b.vy;
   if (s0 > 0) {
     b.vx *= s1 / s0;
     b.vy *= s1 / s0;
   }
-  b.x += b.vx * dt;
-  b.y += b.vy * dt;
+  // Trapezoid position update: the distance rolled matches the analytic `rolloutDistance`.
+  b.x += ((vx0 + b.vx) / 2) * dt;
+  b.y += ((vy0 + b.vy) / 2) * dt;
 
   for (const rail of RAILS[hole.index] ?? holeRails(hole)) if (bounceSeg(b, rail, WALL_RESTITUTION)) event = "wall";
   for (const bumper of hole.bumpers) if (bounceBumper(b, bumper)) event = "bumper";
@@ -398,7 +422,51 @@ export function stepBall(hole: GolfHole, ball: Ball, still = false): { ball: Bal
 export const isFinal = (event: BallEvent | null): boolean =>
   event === "sink" || event === "water" || event === "out" || event === "stop";
 
-/** Runs a putt to its end (or `maxMs`): the final ball, the last event and every event on the way. */
+/**
+ * The unstick rule: a ball that comes to rest touching a rail, a corner or a bumper is moved
+ * `UNSTICK_PAD` clear of them, so no aim is ever blocked by the ball sitting in the wood. A ball
+ * on open turf is returned as it is. Never moves it onto water, out of the fairway or into a wall.
+ */
+export function unstick(hole: GolfHole, at: Vec): Vec {
+  const rails = RAILS[hole.index] ?? holeRails(hole);
+  let { x, y } = at;
+  let moved = false;
+  for (let pass = 0; pass < 6; pass++) {
+    let pushed = false;
+    for (const rail of rails) {
+      const reach = BALL_R + (rail.half ?? 0) + UNSTICK_PAD;
+      const c = closest(rail, x, y);
+      const d = Math.hypot(x - c.x, y - c.y);
+      if (d >= reach - 1e-9) continue;
+      const len = Math.hypot(rail.bx - rail.ax, rail.by - rail.ay) || 1;
+      const nx = d === 0 ? -(rail.by - rail.ay) / len : (x - c.x) / d;
+      const ny = d === 0 ? (rail.bx - rail.ax) / len : (y - c.y) / d;
+      x = c.x + nx * reach;
+      y = c.y + ny * reach;
+      pushed = true;
+    }
+    for (const bumper of hole.bumpers) {
+      const reach = BALL_R + bumper.r + UNSTICK_PAD;
+      const d = Math.hypot(x - bumper.x, y - bumper.y);
+      if (d >= reach - 1e-9) continue;
+      const nx = d === 0 ? 1 : (x - bumper.x) / d;
+      const ny = d === 0 ? 0 : (y - bumper.y) / d;
+      x = bumper.x + nx * reach;
+      y = bumper.y + ny * reach;
+      pushed = true;
+    }
+    if (!pushed) break;
+    moved = true;
+  }
+  if (!moved) return { x: at.x, y: at.y };
+  const free = onFairway(hole, x, y) && !hole.water.some((r) => inRect(r, x, y));
+  return free ? { x, y } : { x: at.x, y: at.y };
+}
+
+/** A ball that has stopped, settled by the unstick rule. */
+export const restBall = (hole: GolfHole, ball: Ball): Ball => ({ ...ball, ...unstick(hole, ball), vx: 0, vy: 0 });
+
+/** Runs a putt to its end (or `maxMs`): the final ball (settled), the last event and every event on the way. */
 export function simulate(
   hole: GolfHole,
   start: Ball,
@@ -406,14 +474,15 @@ export function simulate(
 ): { ball: Ball; end: BallEvent; events: BallEvent[]; steps: number } {
   let ball = start;
   const events: BallEvent[] = [];
-  const max = Math.ceil((options.maxMs ?? 30_000) / STEP_MS);
+  const max = Math.ceil((options.maxMs ?? MAX_ROLL_MS) / STEP_MS);
   for (let i = 0; i < max; i++) {
     const next = stepBall(hole, ball, options.still);
     ball = next.ball;
     if (next.event) events.push(next.event);
-    if (isFinal(next.event)) return { ball, end: next.event!, events, steps: i + 1 };
+    if (isFinal(next.event))
+      return { ball: next.event === "stop" ? restBall(hole, ball) : ball, end: next.event!, events, steps: i + 1 };
   }
-  return { ball: { ...ball, vx: 0, vy: 0 }, end: "stop", events, steps: max };
+  return { ball: restBall(hole, { ...ball, vx: 0, vy: 0 }), end: "stop", events, steps: max };
 }
 
 /** Kinetic energy, per unit mass (for tests: it never grows except off a bumper). */
@@ -423,15 +492,73 @@ export const energyOf = (ball: Ball): number => (ball.vx * ball.vx + ball.vy * b
 // Aiming
 // ---------------------------------------------------------------------------------------------
 
-/** A drag shorter than this (CSS px) aims nothing; this long is full power. */
-export const DRAG_DEAD_PX = 8;
-export const DRAG_FULL_PX = 150;
+/**
+ * The power model, in one place. Power is a whole percent, 0 to 1 in steps of 0.01 (`quantizePower`);
+ * every input (mouse or touch drag, held Space, the tests) produces that same number, the shot
+ * leaves at exactly `power * MAX_SPEED`, and the guide and the power readout show the same number.
+ * Distances are world (room) units, so camera zoom and the screen's pixel ratio change nothing.
+ */
+export const MIN_POWER = 0.05;
+export const quantizePower = (power: number): number => Math.round(Math.max(0, Math.min(1, power)) * 100) / 100;
+/** Speed a putt of `power` leaves at: linear in power. */
+export const shotSpeed = (power: number): number => quantizePower(power) * MAX_SPEED;
 
-/** Slingshot: dragging back from the ball aims the other way, harder the longer the pull. */
-export function aimFromDrag(dx: number, dy: number, full = DRAG_FULL_PX): { angle: number; power: number } | null {
+/**
+ * How far a ball rolls from speed `speed` on flat turf (`k` 1; sand 2) before it stops: the integral
+ * of v' = -(F + D v) from `speed` to 0, which is speed/D - (F/D^2) ln(1 + D speed / F).
+ */
+export function rolloutDistance(speed: number, k = 1): number {
+  if (speed <= 0) return 0;
+  const f = FRICTION * k;
+  const d = DRAG * k;
+  return speed / d - (f / (d * d)) * Math.log(1 + (d * speed) / f);
+}
+
+/** How far a putt of `power` rolls on flat ground: the length the aim line shows. */
+export const shotRange = (power: number): number => rolloutDistance(shotSpeed(power));
+/** The range of a full-power putt: the aim line's longest. */
+export const MAX_RANGE = shotRange(1);
+
+/** The power (whole percent) whose flat range is closest to `distance`, 0 when it needs less than the minimum. */
+export function powerForRange(distance: number): number {
+  let lo = 0;
+  let hi = 100;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (shotRange(mid / 100) < distance) lo = mid + 1;
+    else hi = mid;
+  }
+  const best = lo > 0 && distance - shotRange((lo - 1) / 100) < shotRange(lo / 100) - distance ? lo - 1 : lo;
+  return best / 100;
+}
+
+/** Tick marks along the aim line every this many units, and the readout's text. */
+export const TICK_UNITS = 40;
+export const powerLabel = (power: number): string =>
+  quantizePower(power) >= 1 ? "MAX" : `${Math.round(quantizePower(power) * 100)}%`;
+
+/** Slingshot: world distance pulled back that makes full power (was 150 screen px). */
+export const DRAG_FULL_WORLD = 110;
+/** Shortest pull that aims anything: exactly the minimum power's length. */
+export const DRAG_DEAD_WORLD = MIN_POWER * DRAG_FULL_WORLD;
+
+/** CSS pixels to world units at camera `scale` (room units per CSS pixel are 1 / scale). */
+export const pxToWorld = (px: number, scale: number): number => px / (scale > 0 ? scale : 1);
+
+/**
+ * Slingshot: dragging back from where you pressed aims the other way, harder the longer the pull.
+ * `dx`, `dy` are the drag in WORLD units. A pull that comes back to the start (under the minimum
+ * power) aims nothing: null cancels the shot.
+ */
+export function aimFromDrag(
+  dx: number,
+  dy: number,
+  full = DRAG_FULL_WORLD,
+): { angle: number; power: number; max: boolean } | null {
   const len = Math.hypot(dx, dy);
-  if (len < DRAG_DEAD_PX) return null;
-  return { angle: Math.atan2(-dy, -dx), power: Math.min(1, len / full) };
+  const power = quantizePower(len / full);
+  if (power < MIN_POWER) return null;
+  return { angle: Math.atan2(-dy, -dx), power, max: len >= full };
 }
 
 /** Keyboard aim: radians a second while an arrow or A/D is held. */
@@ -450,16 +577,84 @@ export const CHARGE_CYCLE_MS = 1800;
 export function chargePower(heldMs: number): number {
   const phase = ((heldMs % CHARGE_CYCLE_MS) + CHARGE_CYCLE_MS) % CHARGE_CYCLE_MS;
   const half = CHARGE_CYCLE_MS / 2;
-  return phase <= half ? phase / half : 2 - phase / half;
+  return quantizePower(phase <= half ? phase / half : 2 - phase / half);
 }
 
 export const angleTo = (from: Vec, to: Vec): number => Math.atan2(to.y - from.y, to.x - from.x);
 
-/** The dotted guide from the ball: where it starts and ends, longer with more power. */
-export function guideLine(ball: Vec, angle: number, power: number): { from: Vec; to: Vec } {
-  const len = 22 + power * 130;
-  const from = { x: ball.x + Math.cos(angle) * 9, y: ball.y + Math.sin(angle) * 9 };
-  return { from, to: { x: ball.x + Math.cos(angle) * len, y: ball.y + Math.sin(angle) * len } };
+export type GuidePath = {
+  /** The line to draw, from the ball. */
+  points: Vec[];
+  /** Distance along the line at each point (world units). */
+  at: number[];
+  /** Total length: with the guide off, exactly `shotRange(power)`. */
+  length: number;
+  /** Where the first bounce is, an index into `points`, or null. */
+  bounce: number | null;
+  /** The line's last point is where the ball would stop (true), or only where the guide ends. */
+  rests: boolean;
+};
+
+/**
+ * The aim line. With the beginner aim guide off it is the straight flat-ground range of the power:
+ * `shotRange(power)` long, ticks every `TICK_UNITS`. With it on, it is the real roll (the same
+ * physics, blades held open) up to the end of the first bounce off a rail or bumper, so a bank shot
+ * is visible; its length along the line still counts the same units.
+ */
+export function guidePath(hole: GolfHole, from: Vec, angle: number, power: number, assist: boolean): GuidePath {
+  const dir = { x: Math.cos(angle), y: Math.sin(angle) };
+  const range = shotRange(power);
+  if (!assist || range <= 0) {
+    const to = { x: from.x + dir.x * range, y: from.y + dir.y * range };
+    return { points: [from, to], at: [0, range], length: range, bounce: null, rests: true };
+  }
+  const points: Vec[] = [{ x: from.x, y: from.y }];
+  const at: number[] = [0];
+  let ball = strike(restingBall(from), angle, power);
+  let length = 0;
+  let bounces = 0;
+  let bounce: number | null = null;
+  let rests = false;
+  const push = () => {
+    const last = points[points.length - 1]!;
+    const d = Math.hypot(ball.x - last.x, ball.y - last.y);
+    if (d < 1e-9) return;
+    length += d;
+    points.push({ x: ball.x, y: ball.y });
+    at.push(length);
+  };
+  for (let i = 0; i < 2_400; i++) {
+    const next = stepBall(hole, ball, true);
+    ball = next.ball;
+    const hit = next.event === "wall" || next.event === "bumper" || next.event === "blade";
+    if (hit) {
+      bounces += 1;
+      push();
+      if (bounces === 1) bounce = points.length - 1;
+    } else if (i % 4 === 3) push();
+    if (isFinal(next.event)) {
+      push();
+      rests = next.event === "stop" || next.event === "sink";
+      break;
+    }
+    if (bounces >= 2) break;
+  }
+  return { points, at, length, bounce, rests };
+}
+
+/** The point `d` along a guide path, and the direction there (for ticks). */
+export function pointAlong(path: GuidePath, d: number): { x: number; y: number; dx: number; dy: number } | null {
+  if (d < 0 || d > path.length) return null;
+  for (let i = 1; i < path.points.length; i++) {
+    if (d > path.at[i]!) continue;
+    const a = path.points[i - 1]!;
+    const b = path.points[i]!;
+    const span = path.at[i]! - path.at[i - 1]!;
+    const k = span === 0 ? 0 : (d - path.at[i - 1]!) / span;
+    const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, dx: (b.x - a.x) / len, dy: (b.y - a.y) / len };
+  }
+  return null;
 }
 
 // ---------------------------------------------------------------------------------------------

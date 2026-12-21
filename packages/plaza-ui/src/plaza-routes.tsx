@@ -6,8 +6,8 @@ import { RadioPage } from "./features/radio";
 import { ArenaArea } from "./pages/areas/arena-area";
 import { FocusArea } from "./pages/areas/focus-area";
 import { GamesArea } from "./pages/areas/games-area";
-import { CardsPage } from "./pages/cards/cards-page";
-import { OpenPacksPage } from "./pages/cards/open-packs-page";
+import { CollectionPage } from "./pages/collection/collection-page";
+import { OpenPacksPage } from "./pages/collection/open-packs-page";
 import { FittingFitPage } from "./pages/games/fitting-fit-page";
 import { GroupUpPage } from "./pages/games/group-up-page";
 import { KataPipaPage } from "./pages/games/kata-pipa-page";
@@ -19,6 +19,7 @@ import { ProfilePage } from "./pages/profile/profile-page";
 import { SapDailyPage, SapPracticePage } from "./pages/sap-lab";
 import { Gate, Moved, ToHostHome } from "./route-guards";
 import { StandbyDevicesPage } from "./standby/devices-page";
+import { WrappedPage } from "./pages/wrapped";
 import { PairPage } from "./standby/pair-page";
 
 /** A route that shows `page` while `feature` is on, and the not-found page otherwise. */
@@ -43,8 +44,10 @@ export const PLAZA_PAGE_ROUTES: RouteObject[] = [
   gated("games/fitting-fit", "games", <FittingFitPage />),
   gated("sap-lab/daily", "sap-lab", <SapDailyPage />),
   gated("sap-lab/practice/:track", "sap-lab", <SapPracticePage />),
-  gated("cards", "arena", <CardsPage />),
-  gated("cards/open", "arena", <OpenPacksPage />),
+  gated("collection", "arena", <CollectionPage />),
+  gated("collection/open", "arena", <OpenPacksPage />),
+  gated("wrapped", "arena", <WrappedPage />),
+  gated("wrapped/:year", "arena", <WrappedPage />),
   { path: "focus", element: <FocusArea /> },
   gated("radio", "radio", <RadioPage />),
   gated("display", "display", <StandbyDevicesPage />),
@@ -55,6 +58,8 @@ export const PLAZA_PAGE_ROUTES: RouteObject[] = [
   gated("profile/:key", "profiles", <PersonProfilePage />),
   { path: "office-calendar", element: <OfficeCalendarPage /> },
   // Paths from before the menus were merged.
+  { path: "cards", element: <Moved to="/collection" /> },
+  { path: "cards/open", element: <Moved to="/collection/open" /> },
   { path: "xp", element: <Moved to="/arena?tab=xp" /> },
   { path: "leaderboard", element: <Moved to="/arena?tab=leaderboard" /> },
   { path: "sap-lab", element: <Moved to="/games?tab=sap-lab" /> },

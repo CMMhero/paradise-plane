@@ -1,4 +1,6 @@
 import { levelXpFrom, type BoardPerson, type XpEvent } from "@plaza/contracts";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vite-plus/test";
 import { GameXpNote } from "../components/games/result-dialog";
@@ -18,8 +20,8 @@ describe("level XP on screen", () => {
   test("the level card shows the total, the level, what is left and where it came from", () => {
     const shown = text(renderToStaticMarkup(<LevelCard level={level} />));
     expect(shown).toContain("55 level XP");
-    expect(shown).toContain("Level 1");
-    expect(shown).toContain("35 XP to level 2");
+    expect(shown).toContain("Level 2");
+    expect(shown).toContain("41 XP to level 3");
     expect(shown).toMatch(/Work 0 .*Achievements 35 .*Games 20/);
   });
 
@@ -58,12 +60,13 @@ describe("level XP on screen", () => {
       movement: { direction: "new", by: 0 },
       is_me: true,
     };
-    const shown = text(renderToStaticMarkup(<PeopleList entries={[]} me={me} caption="c" empty="e" level={level} />));
+    // PeopleList mounts the cosmetics lookups, which need a query client.
+    const withClient = (node: ReactNode) =>
+      renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}>{node}</QueryClientProvider>);
+    const shown = text(withClient(<PeopleList entries={[]} me={me} caption="c" empty="e" level={level} />));
     expect(shown).toContain("Boards rank work XP only");
-    expect(shown).toContain("level 1 with 55 level XP");
-    expect(text(renderToStaticMarkup(<PeopleList entries={[]} me={me} caption="c" empty="e" />))).not.toContain(
-      "level XP",
-    );
+    expect(shown).toContain("level 2 with 55 level XP");
+    expect(text(withClient(<PeopleList entries={[]} me={me} caption="c" empty="e" />))).not.toContain("level XP");
   });
 });
 
