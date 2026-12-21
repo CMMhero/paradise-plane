@@ -170,6 +170,25 @@ test("the mirror tries things on without saving, then saves or reverts", async (
   expect(session.saveAvatar.mock.calls[0]![0]).toMatchObject({ outfit: "cardigan", shoes: "flats" });
 });
 
+test("the gym lockers open the same outfit panel, and the Sporty look saves from there", async () => {
+  const gym = roomById("gym");
+  const locker = gym.objects.find((o) => o.bind === "locker")!;
+  expect(objectAction(locker)).toBe("panel");
+  expect(objectVerb(locker)).toBe("Change clothes");
+  // The same panel as the mirror's: the registry hands back one component for both.
+  const { objectHandler } = await import("./world-objects");
+  expect(objectHandler(locker)?.Panel).toBe(objectHandler(mirror)?.Panel);
+  const { MirrorPanel } = await import("./world-wardrobe");
+  const { host, act } = await mount((React) =>
+    React.createElement(MirrorPanel, { object: locker, room: gym, onClose: () => {} }),
+  );
+  await act(() => buttonNamed(host, "Sporty")!.click());
+  await act(() => buttonNamed(host, "Save")!.click());
+  await act(() => void vi.advanceTimersByTime(400));
+  expect(session.saveAvatar).toHaveBeenCalledTimes(1);
+  expect(session.saveAvatar.mock.calls[0]![0]).toMatchObject({ outfit: "jersey", pants: "joggers", shoes: "runners" });
+});
+
 /** A 2D context that accepts every call, with a camera transform. */
 function fakeCtx(e: number, f: number): CanvasRenderingContext2D {
   const transform = { a: 2, b: 0, c: 0, d: 2, e, f };

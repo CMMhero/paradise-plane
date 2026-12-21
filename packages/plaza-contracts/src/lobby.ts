@@ -25,7 +25,9 @@ import {
 } from "./lobby-rooms.ts";
 import { wardrobeObjects } from "./lobby-wardrobe.ts";
 import { ANNEX_ROOMS } from "./lobby-rooms-annex.ts";
+import { MUSHOLLA_ROOMS } from "./lobby-musholla.ts";
 import { phoneObjects } from "./lobby-phone.ts";
+import { paperStackObjects } from "./lobby-paper.ts";
 import { stickyPadObjects } from "./lobby-stickies.ts";
 import { officeKitObjects } from "./lobby-office-kit.ts";
 import { LobbyGolfDoneRequest, LobbyGolfEvent, LobbyGolfRequest } from "./lobby-golf.ts";
@@ -702,6 +704,8 @@ export const LOBBY_ROOM_IDS = [
   // v2.35: the server room off the office, the archive off the warehouse (lobby-rooms-annex.ts).
   "server",
   "archive",
+  // v2.36: the musholla off the rest area (lobby-musholla.ts).
+  "musholla",
 ] as const;
 export const LobbyRoomId = z.enum(LOBBY_ROOM_IDS);
 export type LobbyRoomId = z.infer<typeof LobbyRoomId>;
@@ -849,11 +853,13 @@ export const LOBBY_ROOMS: readonly LobbyRoomDef[] = [
         h: 64,
         stand: { x: 1640, y: 172 },
       },
-      wallClock("clock", 1740, 50, 172),
+      // Hung a little low so the AC cassette above it keeps clear (wall-items.test.ts).
+      wallClock("clock", 1740, 54, 172),
       wallClock("clock-digital", 1240, 48, 172, "digital"),
       thing("prop", "mailbox", "Mailbox", [196, 36, 28, 40], { x: 210, y: 172 }),
-      thing("prop", "painting", "Painting", [1310, 34, 64, 44], { x: 1342, y: 172 }),
-      thing("prop", "wallcalendar", "Wall calendar", [440, 32, 44, 56], { x: 462, y: 172 }),
+      thing("prop", "painting", "Painting", [1310, 40, 64, 44], { x: 1342, y: 172 }),
+      // Left of the mailbox: the old spot behind the reception's left light column overlapped it.
+      thing("prop", "wallcalendar", "Wall calendar", [124, 38, 44, 56], { x: 146, y: 172 }),
       {
         id: "drinks",
         kind: "vending",
@@ -930,6 +936,7 @@ export const LOBBY_ROOMS: readonly LobbyRoomDef[] = [
       { id: "beanbags", name: "Bean bags", emoji: "🫘", x: 920, y: 620, w: 320, h: 160, link: null },
     ],
     objects: [
+      ...paperStackObjects("lounge"),
       wallClock("clock", 904, 34, 140),
       lightSwitch(146, { x: 146, y: 140 }),
       thing("prop", "arcade", "Arcade cabinet", [1130, 106, 44, 76], { x: 1206, y: 200 }),
@@ -987,6 +994,7 @@ export const LOBBY_ROOMS: readonly LobbyRoomDef[] = [
       { id: "nook", name: "Reading nook", emoji: "📖", x: 910, y: 140, w: 200, h: 360, link: null },
     ],
     objects: [
+      ...paperStackObjects("library"),
       {
         // Four of the wall's shelves, over the study table: the wiki's library (plaza-ui opens it).
         id: "bookshelf",
@@ -1055,6 +1063,7 @@ export const LOBBY_ROOMS: readonly LobbyRoomDef[] = [
       { id: "booth", name: "Booth", emoji: "🪑", x: 40, y: 440, w: 280, h: 150, link: null },
     ],
     objects: [
+      ...paperStackObjects("cafe"),
       liftAt(905, 92),
       { id: "coffee", kind: "coffee", x: 66, y: 78, w: 42, h: 32, stand: { x: 87, y: 146 } },
       {
@@ -1079,6 +1088,7 @@ export const LOBBY_ROOMS: readonly LobbyRoomDef[] = [
   },
   ...WORLD_ROOMS,
   ...ANNEX_ROOMS,
+  ...MUSHOLLA_ROOMS,
 ];
 
 export const roomChannel = (id: LobbyRoomId) => `${LOBBY_CHANNEL}:${id}`;

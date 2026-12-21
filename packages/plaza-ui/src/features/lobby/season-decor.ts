@@ -394,9 +394,12 @@ function makePlan(room: LobbyRoomDef, season: SeasonId): SeasonPlan {
     for (const swag of swags) {
       taken.push({ x: swag.x0, y: 0, w: swag.x1 - swag.x0, h: swag.sag + 12 });
       if (decor.line.kind === "lanterns")
-        for (const pt of swagPoints(swag, 56))
-          if (!solid.some((b) => overlaps(b, grow(boundsAt(PROPS.smallLantern, pt.x, pt.y + 1, 0.85), 2))))
+        for (const pt of swagPoints(swag, 56)) {
+          // The cord may cross a window; a lantern hanging over the glass may not.
+          const box = grow(boundsAt(PROPS.smallLantern, pt.x, pt.y + 1, 0.85), 2);
+          if (!solid.some((b) => overlaps(b, box)) && !winBoxes.some((b) => overlaps(b, box)))
             add("smallLantern", pt.x, pt.y + 1, 0.85);
+        }
     }
   }
   const hook = swags.length > 0 ? 20 : 12;

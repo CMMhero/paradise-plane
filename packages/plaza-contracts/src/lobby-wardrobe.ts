@@ -19,13 +19,18 @@ import type { RoomObject } from "./lobby-objects.ts";
 
 export const SHOE_RACK_BINDS = ["shoerack", "shoerack-small"] as const;
 export const MIRROR_BINDS = ["mirror", "vanity"] as const;
+/**
+ * The gym's row of lockers (v2.36). It opens the same outfit panel as the mirrors (the try-on and
+ * save one in world-wardrobe.tsx), so you can change into or out of your workout clothes there.
+ */
+export const LOCKER_BINDS = ["locker"] as const;
 
 /** Rooms where the optional auto-swap puts slippers on (and takes them off again when you leave). */
-export const COSY_ROOMS: readonly LobbyRoomId[] = ["rest", "garden"];
+export const COSY_ROOMS: readonly LobbyRoomId[] = ["rest", "garden", "musholla"];
 
 /** A rack or mirror (a local `prop`); like `thing` in lobby-rooms.ts, but kept here so the two files never import each other. */
 const item = (
-  bind: (typeof SHOE_RACK_BINDS)[number] | (typeof MIRROR_BINDS)[number],
+  bind: (typeof SHOE_RACK_BINDS)[number] | (typeof MIRROR_BINDS)[number] | (typeof LOCKER_BINDS)[number],
   label: string,
   [x, y, w, h]: readonly [number, number, number, number],
   stand: { x: number; y: number },
@@ -47,6 +52,10 @@ const WARDROBE: Partial<Record<LobbyRoomId, readonly RoomObject[]>> = {
   garden: [item("shoerack-small", "Shoe rack", [46, 300, 104, 46], { x: 98, y: 376 })],
   // Over the counter, between the coffee machine and the water dispenser.
   pantry: [item("vanity", "Vanity mirror", [150, 30, 40, 48], { x: 170, y: 172 })],
+  // The musholla's entrance (v2.36): shoes come off here, left of the door's mat.
+  musholla: [item("shoerack-small", "Shoe rack", [50, 592, 112, 50], { x: 106, y: 566 })],
+  // The gym's locker row on the right wall, over the bench seats; used from the aisle below the bench.
+  gym: [item("locker", "Locker", [962, 540, 258, 122], { x: 1090, y: 690 })],
 };
 
 /** The shoe racks and mirrors of room `id`, spread into its `objects`. */
@@ -54,5 +63,7 @@ export const wardrobeObjects = (id: LobbyRoomId): readonly RoomObject[] => WARDR
 
 export const isShoeRack = (object: Pick<RoomObject, "kind" | "bind">): boolean =>
   object.kind === "prop" && (SHOE_RACK_BINDS as readonly (string | undefined)[]).includes(object.bind);
+export const isLocker = (object: Pick<RoomObject, "kind" | "bind">): boolean =>
+  object.kind === "prop" && (LOCKER_BINDS as readonly (string | undefined)[]).includes(object.bind);
 export const isMirror = (object: Pick<RoomObject, "kind" | "bind">): boolean =>
   object.kind === "prop" && (MIRROR_BINDS as readonly (string | undefined)[]).includes(object.bind);

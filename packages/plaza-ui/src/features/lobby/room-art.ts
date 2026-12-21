@@ -30,6 +30,7 @@ import {
   WORLD_DECOR,
   WORLD_PALETTES,
   WORLD_WALL_FEATURES,
+  type DecorPainter,
 } from "./room-art-world";
 import {
   GROUND_DECOR,
@@ -39,8 +40,10 @@ import {
   GROUND_WALL_FEATURES,
   paintLobby,
 } from "./room-art-rooms";
+import { MUSHOLLA_GRADE, MUSHOLLA_PALETTE, paintMusholla } from "./room-art-musholla";
 import { ANNEX_DECOR, ANNEX_FLOORS, ANNEX_GRADE, ANNEX_PALETTES, ANNEX_WALL_FEATURES } from "./room-art-annex";
 import { skyAt, type Sky, type Weather } from "./sky";
+import { objectReach, topDoorFrames } from "./wall-slots";
 
 /**
  * The still part of each room, painted once. Two builds (see room-art-kit.ts):
@@ -64,6 +67,7 @@ const PALETTES: Record<LobbyRoomId, Palette> = {
   ...WORLD_PALETTES,
   ...GROUND_PALETTES,
   ...ANNEX_PALETTES,
+  musholla: MUSHOLLA_PALETTE,
 };
 
 type FloorStyle = "tiles" | "planks" | "carpet" | "carpetTiles" | "patchwork" | "concrete";
@@ -79,6 +83,7 @@ const FLOORS: Record<Exclude<LobbyRoomId, "garden">, FloorStyle> = {
   warehouse: "concrete",
   ...GROUND_FLOORS,
   ...ANNEX_FLOORS,
+  musholla: "tiles",
 };
 
 /** Floors that shine: the sun through a window leaves a reflection streak on them (world-fx.ts). */
@@ -98,6 +103,7 @@ const GRADE: Partial<Record<LobbyRoomId, [string, number]>> = {
   garden: ["#fff2b0", 0.04],
   ...GROUND_GRADE,
   ...ANNEX_GRADE,
+  musholla: MUSHOLLA_GRADE,
 };
 
 /**
@@ -110,6 +116,8 @@ const WALL_FEATURES: Partial<Record<LobbyRoomId, [number, number][]>> = {
   ...WORLD_WALL_FEATURES,
   ...GROUND_WALL_FEATURES,
   ...ANNEX_WALL_FEATURES,
+  // The musholla has no windows: its back wall is the mihrab, the shelf, the clock and the boards.
+  musholla: [[0, 1088]],
 };
 /** Rooms without windows: the library has shelves along its wall, the hallway its doors. */
 const NO_WINDOWS: ReadonlySet<LobbyRoomId> = new Set(["library", "hallway"]);
@@ -118,7 +126,12 @@ const CURTAINS: Partial<Record<LobbyRoomId, string>> = { lounge: "#d9776b", cafe
 
 const wallTaken = (room: LobbyRoomDef, wallBottom: number): [number, number][] => [
   ...(WALL_FEATURES[room.id] ?? []),
-  ...room.objects.filter((object) => object.y < wallBottom).map((o): [number, number] => [o.x - 16, o.x + o.w + 16]),
+  ...room.objects
+    .filter((object) => object.y < wallBottom)
+    .map(objectReach)
+    .map((o): [number, number] => [o.x - 16, o.x + o.w + 16]),
+  // A window never cuts into a top door's frame (the warehouse's door to the lobby).
+  ...topDoorFrames(room).map((frame): [number, number] => [frame.x - 16, frame.x + frame.w + 16]),
 ];
 /** The room's windows in the top wall (none outdoors, in the library or the hallway). Blinds and light shafts use them too. */
 export function windowsOf(room: LobbyRoomDef): { x: number; y: number; w: number; h: number }[] {
@@ -149,6 +162,8 @@ const WARM = "#ffcf7a";
 const BEAN_BAGS = ["#e2b04a", "#e07a5f", "#6fae8a", "#8b7fe0", "#4f9fd6"];
 
 function seatFurniture(p: Paint, seat: Seat, room: LobbyRoomId, index: number) {
+  // The musholla's seats are sajadah, painted by the room's decor (room-art-musholla.ts).
+  if (room === "musholla") return;
   const { x, y } = seat;
   switch (seat.kind) {
     case "desk": {
@@ -353,7 +368,7 @@ function bookRows(p: Paint, x: number, y: number, w: number) {
   }
 }
 
-const decor: Record<LobbyRoomId, (p: Paint, room: LobbyRoomDef, palette: Palette) => void> = {
+const decor: Record<LobbyRoomId, DecorPainter> = {
   hallway(p, room) {
     // The reception lobby (v2.35): see room-art-ground.ts.
     paintLobby(p, room);
@@ -417,9 +432,11 @@ const decor: Record<LobbyRoomId, (p: Paint, room: LobbyRoomDef, palette: Palette
     plant(p, 60, 790);
     plant(p, 1236, 600);
   },
-  library(p) {
-    // Shelves along the wall, a rug under the desks, the study table, the nook's lamps, plants.
-    for (let x = 40; x < 880; x += 64) bookRows(p, x, 30, 56);
+  library(p, room) {
+    // Shelves along the wall (the wiki bookshelf object paints its own stretch), a rug under the
+    // desks, the study table, the nook's lamps, plants.
+    const wiki = room.objects.filter((object) => object.kind === "bookshelf");
+    for (let x = 40; x < 880; x += 64) if (!wiki.some((o) => x + 56 > o.x && x < o.x + o.w)) bookRows(p, x, 30, 56);
     rug(p, 70, 150, 460, 340, ["#5a6a50", "#6a7a5f", "#738566", "#d8e0c0"], 16);
     table(p, 706, 214, 88, 160, 8);
     p.box(728, 240, 16, 10, "#c0392b", 1.5);
@@ -493,6 +510,7 @@ const decor: Record<LobbyRoomId, (p: Paint, room: LobbyRoomDef, palette: Palette
   ...WORLD_DECOR,
   ...GROUND_DECOR,
   ...ANNEX_DECOR,
+  musholla: (p, room) => paintMusholla(p, room),
 };
 
 // ---------------------------------------------------------------------------------------------
@@ -820,7 +838,7 @@ export function paintRoom(room: LobbyRoomDef, options: PaintOptions = {}): HTMLC
       bottomDoor(p, room.spawn.x, room.spawn.w, height);
   }
 
-  decor[room.id](p, room, palette);
+  decor[room.id](p, room, palette, windowBoxes(room));
   // Small gadgets stand on desks and tables, so they go on after the furniture.
   for (const object of room.objects) if (!onFurniture(object)) paintObject(p, object);
   room.seats.forEach((seat, i) => seatFurniture(p, seat, room.id, i));
@@ -840,10 +858,26 @@ export function paintRoom(room: LobbyRoomDef, options: PaintOptions = {}): HTMLC
 export function roomFootprints(room: LobbyRoomDef): PaintCall[] {
   const calls: PaintCall[] = [];
   const p = recordingPaint(calls);
-  decor[room.id](p, room, PALETTES[room.id]);
+  decor[room.id](p, room, PALETTES[room.id], windowBoxes(room));
   // Small gadgets stand on desks and tables, so they go on after the furniture.
   for (const object of room.objects) if (!onFurniture(object)) paintObject(p, object);
   room.seats.forEach((seat, i) => seatFurniture(p, seat, room.id, i));
   for (const object of room.objects) if (onFurniture(object)) paintObject(p, object);
   return calls.filter((call) => call.op !== "glow");
+}
+
+/** Where the top wall meets the floor: wall things are drawn above it. */
+export const wallBottomOf = (room: Pick<LobbyRoomDef, "walk">): number => room.walk.minY - 26;
+
+/** The boxes the painted window frames cover (frame, sill and curtains), without the blinds' own window (an object). */
+export function windowBoxes(room: LobbyRoomDef): { x: number; y: number; w: number; h: number }[] {
+  const curtains = CURTAINS[room.id] !== undefined;
+  return windowsOf(room)
+    .filter(({ x }) => !room.objects.some((object) => object.bind === "blinds" && object.x === x))
+    .map(({ x, w }) => (curtains ? { x: x - 12, y: 4, w: w + 24, h: 50 } : { x: x - 6, y: 10, w: w + 12, h: 40 }));
+}
+
+/** Paints just the room's decor function (its furniture and wall pieces, no floor, walls, objects or seats). For the wall audit (wall-items.test.ts). */
+export function paintDecor(p: Paint, room: LobbyRoomDef): void {
+  decor[room.id](p, room, PALETTES[room.id], windowBoxes(room));
 }

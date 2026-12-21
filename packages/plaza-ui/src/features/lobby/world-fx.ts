@@ -4,7 +4,7 @@ import { GLOSSY_FLOORS, windowsOf } from "./room-art";
 import { skyAt } from "./sky";
 import { drawSunPatch, drawWindowSky } from "./window-sky";
 import { cloudCover, currentWeather } from "./weather";
-import { gymMotion } from "./gym-props";
+import { gymMotion, type GymMotion } from "./gym-props";
 import { drawAmbientAbove } from "./world-ambient";
 import { chance, foundFeat, foundSecret, playFrame, readPlay, say, switched, writePlay } from "./world-play";
 import { lobbySession } from "./use-lobby-session";
@@ -624,7 +624,7 @@ export function activityMotion(
   person: Pick<LobbyPerson, "status">,
   pos: Point,
   now: number,
-): { lift: number; turn: number } | null {
+): GymMotion | null {
   const status = person.status;
   if (!status || Date.parse(status.until) <= now) return null;
   if (status.kind !== "workout" && status.kind !== "playing") return null;

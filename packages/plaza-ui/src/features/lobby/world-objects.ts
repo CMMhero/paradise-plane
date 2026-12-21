@@ -20,6 +20,7 @@ import { registerRoomHandlers } from "./world-handlers-rooms";
 import { registerWarehouseHandlers } from "./world-handlers-warehouse";
 import { registerPropHandlers } from "./world-props";
 import { registerOfficeKitHandlers } from "./world-office-kit";
+import { registerMushollaHandlers } from "./world-musholla";
 
 /**
  * What using a room object does in the browser, and the registry later features plug into.
@@ -169,3 +170,5 @@ registerGymHandlers(registerObjectHandler);
 // The server room and the archive (world-handlers-annex.tsx).
 registerAnnexHandlers(registerObjectHandler);
 registerOfficeKitHandlers(registerObjectHandler);
+// The musholla (world-musholla.ts).
+registerMushollaHandlers(registerObjectHandler);

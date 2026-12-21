@@ -8,7 +8,13 @@ import { damp } from "./interp";
  */
 
 export const ZOOM_MIN = 0.6;
-export const ZOOM_MAX = 2.5;
+/**
+ * Six times the fit-to-stage scale. People, props and labels are drawn live, so they stay sharp at
+ * any zoom; only the cached still layer (room-layer.ts, capped in pixels so a phone never holds a
+ * giant canvas) is scaled up past its cap, which looks soft rather than costing memory or repaints.
+ * Eight steps of `ZOOM_STEP` from 1 land on this.
+ */
+export const ZOOM_MAX = 6;
 /** One press of + or −, or one button tap. */
 export const ZOOM_STEP = 1.25;
 /** How fast the shown zoom catches up with the asked one, as an exponential time constant. */
@@ -72,7 +78,19 @@ export type Follow = {
 
 export const createFollow = (): Follow => ({ x: 0, y: 0, vx: 0, vy: 0, lastX: 0, lastY: 0, ready: false });
 
-const clampLead = (v: number) => Math.max(-LEAD_MAX, Math.min(LEAD_MAX, v * LEAD_S));
+const clampLead = (v: number, max: number) => Math.max(-max, Math.min(max, v * LEAD_S));
+
+/** Share of the shorter view side the camera may lead you by, so you never walk out of frame. */
+const LEAD_VIEW_SHARE = 0.15;
+
+/**
+ * The most the camera may aim ahead of you, in room units. Zoomed far in the view spans only a few
+ * dozen units (a phone at 6x shows about 65), so the fixed 64 would push you off screen.
+ */
+export const leadLimit = (view: { width: number; height: number }, insetBottom: number, scale: number): number =>
+  scale > 0 && Number.isFinite(scale)
+    ? Math.min(LEAD_MAX, (Math.min(view.width, Math.max(1, view.height - insetBottom)) * LEAD_VIEW_SHARE) / scale)
+    : LEAD_MAX;
 
 /**
  * Where the camera looks this frame, for `cameraFor`: eased towards `target` (you) plus a little of
@@ -80,7 +98,13 @@ const clampLead = (v: number) => Math.max(-LEAD_MAX, Math.min(LEAD_MAX, v * LEAD
  * Reduced motion looks straight at you, as before. Returns `f` itself (it is a point), so a frame
  * allocates nothing. The camera it feeds is the one taps go through, so hit tests stay exact.
  */
-export function follow(f: Follow, target: Point | null, dtMs: number, reducedMotion: boolean): Point | null {
+export function follow(
+  f: Follow,
+  target: Point | null,
+  dtMs: number,
+  reducedMotion: boolean,
+  maxLead = LEAD_MAX,
+): Point | null {
   if (!target) {
     f.ready = false;
     return null;
@@ -101,8 +125,8 @@ export function follow(f: Follow, target: Point | null, dtMs: number, reducedMot
     f.x = target.x;
     f.y = target.y;
   } else {
-    f.x = damp(f.x, target.x + clampLead(f.vx), FOLLOW_RATE, dtMs);
-    f.y = damp(f.y, target.y + clampLead(f.vy), FOLLOW_RATE, dtMs);
+    f.x = damp(f.x, target.x + clampLead(f.vx, maxLead), FOLLOW_RATE, dtMs);
+    f.y = damp(f.y, target.y + clampLead(f.vy, maxLead), FOLLOW_RATE, dtMs);
   }
   return f;
 }

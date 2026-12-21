@@ -20,6 +20,13 @@ import {
   stepSpin,
   stepSpring,
   sweep,
+  blendPose,
+  gait,
+  GAIT_MAX,
+  limb,
+  poseBlend,
+  stepGait,
+  twoBoneIK,
   type Blob,
   type Flake,
   type Glide,
@@ -216,5 +223,92 @@ describe("determinism and settings", () => {
   test("reduced motion freezes the decorative clock", () => {
     expect(motionClock(123_456, true)).toBe(0);
     expect(motionClock(123_456, false)).toBeCloseTo(123.456, 6);
+  });
+});
+
+describe("character animation helpers", () => {
+  test("two-bone IK: bones keep their lengths, the hand lands on a reachable target, the joint bends to its side", () => {
+    const out = limb();
+    for (const [tx, ty] of [
+      [3, 5],
+      [-4, 6],
+      [0, 7.5],
+      [6, -2],
+    ] as const) {
+      twoBoneIK(out, 0, 0, tx, ty, 4, 4, 1, 0);
+      expect(Math.hypot(out.ex, out.ey)).toBeCloseTo(4, 5);
+      expect(Math.hypot(out.hx - out.ex, out.hy - out.ey)).toBeCloseTo(4, 5);
+      expect(out.hx).toBeCloseTo(tx, 4);
+      expect(out.hy).toBeCloseTo(ty, 4);
+    }
+    // Straight down with the bend to the right: the elbow sits right of the line.
+    twoBoneIK(out, 0, 0, 0, 6, 4, 4, 1, 0);
+    expect(out.ex).toBeGreaterThan(0);
+    twoBoneIK(out, 0, 0, 0, 6, 4, 4, -1, 0);
+    expect(out.ex).toBeLessThan(0);
+  });
+
+  test("two-bone IK: out of reach the limb straightens (stretching no further than allowed) toward the target", () => {
+    const out = limb();
+    twoBoneIK(out, 0, 0, 20, 0, 4, 4, 0, 1);
+    expect(out.reach).toBeCloseTo(2.5, 5);
+    expect(Math.hypot(out.hx, out.hy)).toBeLessThanOrEqual(8 + 1e-3);
+    expect(out.hy).toBeCloseTo(0, 2);
+    twoBoneIK(out, 0, 0, 20, 0, 4, 4, 0, 1, 1.5);
+    expect(Math.hypot(out.hx, out.hy)).toBeCloseTo(12, 2);
+    twoBoneIK(out, 0, 0, 10, 0, 4, 4, 0, 1, 1.5);
+    expect(out.hx).toBeCloseTo(10, 2);
+    // On the root: folded, no NaN.
+    twoBoneIK(out, 2, 2, 2, 2, 4, 4, 1, 0);
+    for (const v of [out.ex, out.ey, out.hx, out.hy]) expect(Number.isFinite(v)).toBe(true);
+  });
+
+  test("pose blend: the frame a pose switches shows exactly the previous frame, then eases to the new pose", () => {
+    const b = poseBlend(3);
+    const a = [0, 10, -5];
+    const c = [4, -2, 5];
+    let prev = Array.from(blendPose(b, "stand", a, 0, 250));
+    expect(prev).toEqual(a);
+    // Halfway through one switch, switch again: still no jump.
+    for (const [id, target, start] of [
+      ["sit", c, 100],
+      ["stand", a, 220],
+    ] as const) {
+      const at = Array.from(blendPose(b, id, target, start, 250));
+      for (let i = 0; i < 3; i++) expect(at[i]).toBeCloseTo(prev[i]!, 5);
+      let last = at;
+      for (let now = start + 16; now < start + 120; now += 16) {
+        const next = Array.from(blendPose(b, id, target, now, 250));
+        for (let i = 0; i < 3; i++) expect(Math.abs(next[i]! - last[i]!)).toBeLessThan(2);
+        last = next;
+      }
+      prev = last;
+    }
+    const done = Array.from(blendPose(b, "stand", a, 1000, 250));
+    for (let i = 0; i < 3; i++) expect(done[i]).toBeCloseTo(a[i]!, 5);
+    // Zero duration (reduced motion) snaps.
+    expect(Array.from(blendPose(b, "sit", c, 1001, 0))).toEqual(c);
+  });
+
+  test("gait: the phase never goes back or jumps across a stop and a start, and a stop plants the feet", () => {
+    const g = gait(1.3);
+    const dt = 1 / 60;
+    let last = g.phase;
+    const moving = (i: number) => i < 50 || (i >= 90 && i < 95) || i >= 140;
+    for (let i = 0; i < 260; i++) {
+      stepGait(g, 234, moving(i), dt);
+      const d = g.phase - last;
+      expect(d).toBeGreaterThanOrEqual(0);
+      expect(d).toBeLessThanOrEqual(GAIT_MAX * dt + 1e-9);
+      expect(g.amount.x).toBeGreaterThanOrEqual(-1e-3);
+      expect(g.amount.x).toBeLessThanOrEqual(1 + 1e-3);
+      last = g.phase;
+      if (i === 89 || i === 139) {
+        // Stood still: the stride has faded and the feet are together (step = sin(phase) = 0).
+        expect(g.amount.x).toBeLessThan(0.01);
+        expect(Math.abs(Math.sin(g.phase))).toBeLessThan(1e-6);
+      }
+    }
+    expect(g.amount.x).toBeGreaterThan(0.99);
   });
 });

@@ -16,6 +16,7 @@ import {
 } from "@plaza/contracts";
 import { aquariumUsed, setTanks } from "./aquarium-feeds";
 import { addDoodleStroke, clearDoodle, setDoodles } from "./doodle-store";
+import { enterPaperRoom } from "./paper-store";
 import { noteGolfEvent } from "./minigolf-game";
 import { replayProp } from "./prop-relay";
 import { applyWatchEvent, noteWatchRefusal, setWatches } from "./watch-store";
@@ -103,6 +104,8 @@ export function applyEvent(state: LobbyState, event: LobbyServerEvent, now: numb
       );
       // A new room: its drawing boards replace the last room's.
       setDoodles(event.doodles);
+      // Scratch paper on the paper stacks goes when you leave the room (paper-store.ts).
+      enterPaperRoom(state.room.id);
       // And its TVs (watch together), with the server's clock to place each video's anchor.
       setWatches(event.watch, event.t, now);
       // And its meeting screen share (screen sharing), with who you are in this room.

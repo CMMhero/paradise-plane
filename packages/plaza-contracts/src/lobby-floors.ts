@@ -48,7 +48,7 @@ const FLOOR_INFO: Readonly<Record<LobbyFloorId, Omit<LobbyFloor, "id">>> = {
   l3: {
     name: "Level 3",
     short: "3",
-    blurb: "The roof: rest area, gym and the roof garden.",
+    blurb: "The roof: rest area, gym, the musholla and the roof garden.",
     landing: "rest",
   },
 };
@@ -76,6 +76,7 @@ export const ROOM_FLOOR: Readonly<Record<LobbyRoomId, LobbyFloorId>> = {
   rest: "l3",
   gym: "l3",
   garden: "l3",
+  musholla: "l3",
 };
 
 export const floorOf = (room: LobbyRoomId): LobbyFloorId => ROOM_FLOOR[room];

@@ -46,6 +46,7 @@ import {
   type Look,
 } from "./figure-kit";
 import { onCanvasReset } from "./canvas-reset";
+import { limb, smoothstep, twoBoneIK } from "./procedural";
 
 export { shade } from "./figure-kit";
 
@@ -106,7 +107,61 @@ export type Figure = {
    * thirty hat previews never pushes the people in the room out of their cache.
    */
   pool?: "room" | "thumb";
+  /**
+   * The blended pose from the animation layer (`figure-anim.ts`): stride, sitting, gestures, hands
+   * reaching for things, a crouch and pedalling. Without it the figure animates from the clock
+   * alone (`walking`, `seated`, `grip`), as the customiser and the receptionist's tests do.
+   */
+  pose?: FigurePose | null;
 };
+
+/** An arm gesture: one arm (or both) replaces its resting arm, never adds to it. */
+export type GestureKind = "wave" | "high-five" | "pat" | "cheer" | "salute" | "clap";
+
+/**
+ * Everything about a figure's pose that blends: numbers only, so a crossfade or a spring can move
+ * any of it continuously. Hands are in figure space (feet at the origin); `lx`/`ly` is the hand on
+ * the screen's left from the front (the far hand side on), `rx`/`ry` the other.
+ */
+export type FigurePose = {
+  /** Stride strength 0..1 and the stride's phase in radians: the step is `sin(phase) * stride`. */
+  stride: number;
+  phase: number;
+  /** 0 standing, 1 seated; between, the head travels smoothly from one height to the other. */
+  sit: number;
+  /** The arm gesture playing, how far it has blended in (0..1) and how long it has played (ms). */
+  gesture: GestureKind | null;
+  gestureK: number;
+  gestureMs: number;
+  /** How far the hands have moved to `lx, ly, rx, ry` (0 resting, 1 there). */
+  reach: number;
+  lx: number;
+  ly: number;
+  rx: number;
+  ry: number;
+  /** Hips lowered this far with the feet planted (a squat): the knees bend. */
+  crouch: number;
+  /** Feet on pedals (0..1) turning at `pedalPhase` radians. */
+  pedal: number;
+  pedalPhase: number;
+};
+
+export const restPose = (): FigurePose => ({
+  stride: 0,
+  phase: 0,
+  sit: 0,
+  gesture: null,
+  gestureK: 0,
+  gestureMs: 0,
+  reach: 0,
+  lx: 0,
+  ly: 0,
+  rx: 0,
+  ry: 0,
+  crouch: 0,
+  pedal: 0,
+  pedalPhase: 0,
+});
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -1102,19 +1157,50 @@ function drawShoe(ctx: Ctx, m: FigureModel, far: boolean, x: number, ground: num
  * Standing legs, drawn live. From the front they stand apart and the stepping foot lifts; side on
  * they overlap, the far one a shade darker, and swing forward and back from the hip.
  */
-function drawLegs(ctx: Ctx, m: FigureModel, facing: LobbyFacing, step: number) {
+function drawLegs(ctx: Ctx, m: FigureModel, facing: LobbyFacing, step: number, pose: FigurePose | null) {
   const toe = facing === "left" ? -1 : facing === "right" ? 1 : 0;
   const back = facing === "up";
+  const crouch = pose ? pose.crouch : 0;
+  const pedal = pose ? pose.pedal : 0;
+  const hipY = HIP_Y + crouch;
   for (const leg of SIDES) {
     const phase = leg * step;
     const far = toe !== 0 && leg < 0;
     const hx = toe === 0 ? leg * R * 0.21 : leg * 1.2;
-    const fx = toe === 0 ? hx : hx + toe * phase * 5.2;
+    let fx = toe === 0 ? hx : hx + toe * phase * 5.2;
     const lift = toe === 0 ? Math.max(0, phase) * 2.6 : Math.max(0, toe * phase) * 2.2;
-    drawLeg(ctx, m, far, hx, HIP_Y, fx, ANKLE_Y - lift);
-    drawShoe(ctx, m, far, fx, FEET_Y - lift, toe, back);
+    let ankle = ANKLE_Y - lift;
+    if (pedal > 0) {
+      // Feet on the cranks: opposite each other on a small circle, seen edge on from the front.
+      const a = pose!.pedalPhase + (leg < 0 ? Math.PI : 0);
+      const px = toe === 0 ? hx : toe * PEDAL_R * 0.6 + Math.cos(a) * PEDAL_R * toe + leg * 0.6;
+      const py = PEDAL_Y + Math.sin(a) * PEDAL_R;
+      fx += (px - fx) * pedal;
+      ankle += (py - ankle) * pedal;
+    }
+    const ground = ankle + (FEET_Y - ANKLE_Y);
+    if (crouch > 0.3 || pedal > 0.02) {
+      // The knee bends to keep the foot where it is: forward side on, out to the side from the front.
+      twoBoneIK(knee, hx, hipY, fx, ankle, LEG_UP, LEG_LO, toe === 0 ? leg : toe, 0, 1.15);
+      drawLeg(ctx, m, far, hx, hipY, knee.ex, knee.ey);
+      drawLeg(ctx, m, far, knee.ex, knee.ey, knee.hx, knee.hy, BARE_SHIN.has(m.pants));
+      drawShoe(ctx, m, far, knee.hx, knee.hy + (FEET_Y - ANKLE_Y), toe, back);
+    } else {
+      drawLeg(ctx, m, far, hx, hipY, fx, ankle);
+      drawShoe(ctx, m, far, fx, ground, toe, back);
+    }
   }
 }
+
+/** Pants that leave the shin bare (the lower half of a bent leg is skin). */
+const BARE_SHIN: ReadonlySet<LobbyPants> = new Set(["shorts", "skirt", "pleated", "culottes"]);
+/** Thigh and shin: together a little longer than hip to ankle standing, so a straight leg is straight. */
+const LEG_UP = 3.95;
+const LEG_LO = 3.95;
+/** The pedals: their axle's height (feet at the origin) and crank radius. */
+export const PEDAL_Y = ANKLE_Y - 1.8;
+export const PEDAL_R = 1.8;
+const knee = limb();
 
 /** The skirt over the hips, drawn under the torso so its top hides beneath the hem. */
 function skirt(ctx: Ctx, t: Torso, colour: string, kind: LobbyPants = "skirt") {
@@ -1189,45 +1275,225 @@ function drawArm(ctx: Ctx, m: FigureModel, far: boolean, sx: number, sy: number,
 }
 
 /**
- * Standing arms, drawn live: they swing against the legs. From the front both hang at the sides
- * and the forward hand rises a little; side on the far arm goes behind the torso (`near` false)
- * and the near one in front, swinging forward and back.
+ * One arm bent at the elbow: the upper arm and forearm as two capsules, the sleeve running down
+ * the chain as far as it covers, and the hand. A nearly straight arm is drawn as one capsule
+ * (`drawArm`), exactly as before.
  */
-function drawArms(ctx: Ctx, m: FigureModel, facing: LobbyFacing, step: number, dy: number, near: boolean) {
-  const toe = facing === "left" ? -1 : facing === "right" ? 1 : 0;
-  const sy = TORSO_Y + 3.4 + dy;
-  const rest = TORSO_Y + TORSO_H * 0.86 + dy;
-  if (toe === 0) {
-    if (!near) return;
-    for (const dir of SIDES) {
+function drawBentArm(
+  ctx: Ctx,
+  m: FigureModel,
+  far: boolean,
+  sx: number,
+  sy: number,
+  ex: number,
+  ey: number,
+  hx: number,
+  hy: number,
+) {
+  const l1 = Math.hypot(ex - sx, ey - sy);
+  const l2 = Math.hypot(hx - ex, hy - ey);
+  const total = l1 + l2;
+  const chord = Math.hypot(hx - sx, hy - sy);
+  if (total - chord < 0.25 || l1 < 0.01 || l2 < 0.01) {
+    drawArm(ctx, m, far, sx, sy, hx, hy);
+    return;
+  }
+  const k = far ? 1 : 0;
+  const bare = m.bare[k]!;
+  if (m.cover < 1) {
+    capsule(ctx, sx, sy, ex, ey, ARM_W * 0.86, bare.base, bare.light);
+    capsule(ctx, ex, ey, hx, hy, ARM_W * 0.86, bare.base, bare.light);
+  }
+  const sleeve = m.sleeve?.[k];
+  if (sleeve) {
+    const cover = m.cover * total;
+    if (cover <= l1) {
+      capsule(ctx, sx, sy, lerp(sx, ex, cover / l1), lerp(sy, ey, cover / l1), ARM_W, sleeve.base, sleeve.light);
+    } else {
+      const u = (cover - l1) / l2;
+      capsule(ctx, sx, sy, ex, ey, ARM_W, sleeve.base, sleeve.light);
+      capsule(ctx, ex, ey, lerp(ex, hx, u), lerp(ey, hy, u), ARM_W, sleeve.base, sleeve.light);
+    }
+    if (m.cuff) {
+      // The cuff: the last stretch of the sleeve, on whichever bone it ends.
+      const c0 = Math.max(0, cover - total * 0.12);
+      const p0x = c0 <= l1 ? lerp(sx, ex, c0 / l1) : lerp(ex, hx, (c0 - l1) / l2);
+      const p0y = c0 <= l1 ? lerp(sy, ey, c0 / l1) : lerp(ey, hy, (c0 - l1) / l2);
+      const p1x = cover <= l1 ? lerp(sx, ex, cover / l1) : lerp(ex, hx, (cover - l1) / l2);
+      const p1y = cover <= l1 ? lerp(sy, ey, cover / l1) : lerp(ey, hy, (cover - l1) / l2);
+      capsule(ctx, p0x, p0y, p1x, p1y, ARM_W + 0.2, m.cuff);
+    }
+  }
+  ball(ctx, hx, hy, HAND_R, HAND_R, bare.base, bare.light);
+}
+
+/** Upper arm and forearm: together just longer than a hanging arm, so a resting arm hangs straight. */
+const ARM_UP = 4.15;
+const ARM_LO = 4.15;
+/** How far an arm may stretch to reach (cartoon arms): a wave, a bar overhead, a keyboard. */
+const ARM_STRETCH = 1.5;
+/** Shoulders, feet at the origin: exported for props held in the hands (gym-props.ts). */
+export const SHOULDER_Y = TORSO_Y + 3.4;
+export const SHOULDER_X = TORSO_W / 2 - 1.8;
+/** A standing figure's resting hand, from the front (x on the right; mirror for the left). */
+export const HAND_REST_X = TORSO_W / 2 + 0.9;
+export const HAND_REST_Y = TORSO_Y + TORSO_H * 0.86;
+
+/** What the arms need this frame; one shared object, so a frame allocates nothing. */
+const rig = {
+  toe: 0 as -1 | 0 | 1,
+  seated: false,
+  /** Seen from behind. */
+  back: false,
+  /** The upper body's offset: the stride's bob, a crouch. */
+  dy: 0,
+  step: 0,
+  pose: null as FigurePose | null,
+  grip: null as { x: number; y: number } | null,
+};
+const reachTo = { x: 0, y: 0 };
+const armIK = limb();
+
+/** Which arm slots a gesture takes: the right-hand one from the front, the near one side on; some take both. */
+function gestureTakes(kind: GestureKind, slot: 0 | 1): boolean {
+  return kind === "cheer" || kind === "clap" || slot === 1;
+}
+
+/**
+ * Where a gesture puts the hand of the arm in `slot` (0 the screen-left or far arm, 1 the other),
+ * `ms` into it, with the shoulder at (`sx`, `sy`). Writes into `reachTo`.
+ */
+function gestureHand(kind: GestureKind, ms: number, slot: 0 | 1, sx: number, sy: number) {
+  const toe = rig.toe;
+  const dir = slot === 0 ? -1 : 1;
+  // Side on, "out" is forward; from the front it is away from the body.
+  const out = toe === 0 ? dir : toe;
+  switch (kind) {
+    case "wave": {
+      const swing = Math.sin(ms / 150);
+      reachTo.x = toe === 0 ? dir * (SHOULDER_X + 2.6 + swing * 2.6) : sx + toe * (2 + swing * 2.4);
+      reachTo.y = sy - 10.5 + Math.abs(swing) * 0.8;
+      return;
+    }
+    case "high-five": {
+      const push = Math.max(0, Math.sin(ms / 190)) * 1.4;
+      reachTo.x = toe === 0 ? dir * (SHOULDER_X + 1.8) : sx + toe * (5 + push);
+      reachTo.y = sy - 11 + push * 0.5;
+      return;
+    }
+    case "pat": {
+      const pat = Math.max(0, Math.sin(ms / 130)) * 2.2;
+      reachTo.x = sx + out * 10.5;
+      reachTo.y = sy - 1.5 + pat;
+      return;
+    }
+    case "cheer": {
+      const shake = Math.sin(ms / 110 + slot * 1.3) * 1.1;
+      reachTo.x = toe === 0 ? dir * (SHOULDER_X + 2 + shake) : sx + toe * (1.5 + shake);
+      reachTo.y = sy - 11.5 - Math.abs(shake) * 0.4;
+      return;
+    }
+    case "salute":
+      reachTo.x = toe === 0 ? dir * 4.6 : toe * 5;
+      reachTo.y = headY(rig.seated, 0) - HEAD_R * 0.18 + (rig.seated ? 0 : rig.dy);
+      return;
+    case "clap": {
+      const open = (1 + Math.sin(ms / 95)) * 1.6;
+      reachTo.x = toe === 0 ? dir * (1.4 + open) : toe * 6.5 + (slot === 0 ? -open : open) * 0.4 * toe;
+      reachTo.y = sy + 3.6;
+      return;
+    }
+  }
+}
+
+/**
+ * One arm, standing or seated: its resting hand (swinging with the stride), moved toward the
+ * hands' targets by `reach` and toward a gesture by `gestureK`, then bent at the elbow to get
+ * there. Slot 0 is the screen-left arm from the front, the far arm side on; slot 1 the other.
+ * `late` picks the pass: a hand raised past the shoulders is drawn after the head, so the head
+ * does not cover it; everything else is drawn in its usual place. Either way each slot is drawn
+ * once a frame, so a figure never shows two arms on one side.
+ */
+function drawArmSlot(ctx: Ctx, m: FigureModel, slot: 0 | 1, late: boolean) {
+  const { toe, seated, dy, step, pose } = rig;
+  const dir = slot === 0 ? -1 : 1;
+  const gesture = pose && pose.gesture && pose.gestureK > 0.001 && gestureTakes(pose.gesture, slot) ? pose : null;
+  // Seated from behind, the chair hides the arms unless one is up in a gesture.
+  if (seated && rig.back && !gesture) return;
+  let sx: number;
+  let sy: number;
+  let hx: number;
+  let hy: number;
+  if (seated) {
+    const top = SEATED_Y;
+    const hem = SEATED_Y + SEATED_H;
+    sy = top + 3.4;
+    if (toe === 0) {
+      sx = dir * (TORSO_W / 2 - 1.8);
+      hx = dir * 5.4;
+      hy = hem - 1.6;
+    } else {
+      sx = -toe * 0.5 + dir * 1.5;
+      hx = slot === 1 ? toe * 6.5 : toe * 5;
+      hy = slot === 1 ? hem - 2.2 : hem - 2.8;
+    }
+  } else {
+    sy = SHOULDER_Y + dy;
+    const rest = TORSO_Y + TORSO_H * 0.86 + dy;
+    if (toe === 0) {
       const fwd = Math.max(0, -dir * step);
-      drawArm(ctx, m, false, dir * (TORSO_W / 2 - 1.8), sy, dir * (TORSO_W / 2 + 0.9 - fwd * 0.8), rest - fwd * 1.8);
+      sx = dir * SHOULDER_X;
+      hx = dir * (TORSO_W / 2 + 0.9 - fwd * 0.8);
+      hy = rest - fwd * 1.8;
+    } else {
+      sx = -toe * 0.5 + dir * 1.5;
+      hx = sx - toe * dir * step * 5;
+      hy = rest - Math.abs(step) * 0.6;
+    }
+  }
+  // Hands reaching for something: a putter's grip, a bar, handlebars, a keyboard.
+  const grip = rig.grip;
+  if (grip && !(pose && pose.reach > 0)) {
+    hx = toe === 0 ? grip.x + dir * 1.2 : grip.x;
+    hy = grip.y + dy;
+  } else if (pose && pose.reach > 0.001) {
+    const k = pose.reach > 1 ? 1 : pose.reach;
+    hx += ((slot === 0 ? pose.lx : pose.rx) - hx) * k;
+    hy += ((slot === 0 ? pose.ly : pose.ry) - hy) * k;
+  }
+  let raised = false;
+  if (gesture) {
+    gestureHand(gesture.gesture!, gesture.gestureMs, slot, sx, sy);
+    const k = smoothstep(gesture.gestureK);
+    hx += (reachTo.x - hx) * k;
+    hy += (reachTo.y - hy) * k;
+    raised = reachTo.y < sy - 4;
+  }
+  if (raised !== late) return;
+  // Elbows bend outward from the front, back and down side on.
+  const bendX = toe === 0 ? dir : -toe;
+  twoBoneIK(armIK, sx, sy, hx, hy, ARM_UP, ARM_LO, bendX, 0.35, ARM_STRETCH);
+  drawBentArm(ctx, m, toe !== 0 && slot === 0, sx, sy, armIK.ex, armIK.ey, armIK.hx, armIK.hy);
+}
+
+/**
+ * The arms for one pass: `before` the torso (the far arm side on), after it (both from the front,
+ * the near arm side on), or `late`, after the head (hands raised in a gesture).
+ */
+function drawArmsPass(ctx: Ctx, m: FigureModel, pass: "before" | "after" | "late") {
+  if (pass === "late") {
+    drawArmSlot(ctx, m, 0, true);
+    drawArmSlot(ctx, m, 1, true);
+    return;
+  }
+  if (rig.toe === 0) {
+    if (pass === "after") {
+      drawArmSlot(ctx, m, 0, false);
+      drawArmSlot(ctx, m, 1, false);
     }
     return;
   }
-  const dir = near ? 1 : -1;
-  const sx = -toe * 0.5 + dir * 1.5;
-  drawArm(ctx, m, !near, sx, sy, sx - toe * dir * step * 5, rest - Math.abs(step) * 0.6);
-}
-
-/** Standing arms reaching for one point (a putter's grip): both from the front, far and near side on. */
-function drawGripArms(
-  ctx: Ctx,
-  m: FigureModel,
-  facing: LobbyFacing,
-  grip: { x: number; y: number },
-  dy: number,
-  near: boolean,
-) {
-  const toe = facing === "left" ? -1 : facing === "right" ? 1 : 0;
-  const sy = TORSO_Y + 3.4 + dy;
-  if (toe === 0) {
-    if (!near) return;
-    for (const dir of SIDES) drawArm(ctx, m, false, dir * (TORSO_W / 2 - 1.8), sy, grip.x + dir * 1.2, grip.y + dy);
-    return;
-  }
-  const dir = near ? 1 : -1;
-  drawArm(ctx, m, !near, -toe * 0.5 + dir * 1.5, sy, grip.x, grip.y + dy);
+  drawArmSlot(ctx, m, pass === "before" ? 0 : 1, false);
 }
 
 /**
@@ -1257,12 +1523,8 @@ function drawSeatedLegs(ctx: Ctx, m: FigureModel, t: Torso, facing: LobbyFacing)
       drawShoe(ctx, m, far, kx + toe * 0.6, SEATED_GROUND, toe, false);
     }
   }
-  // Hands rest on the lap.
-  if (toe === 0) {
-    for (const dir of SIDES) drawArm(ctx, m, false, dir * (t.w / 2 - 1.8), t.y + 3.4, dir * 5.4, hem - 1.6);
-  } else {
-    drawArm(ctx, m, false, -toe * 0.5 + 1.5, t.y + 3.4, toe * 6.5, hem - 2.2);
-  }
+  // The arms (hands resting on the lap) are drawn live over this (`drawArmSlot`), so a seated
+  // figure can wave or type with the same arm instead of growing a second one.
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -2447,7 +2709,6 @@ function paintTorso(c: Ctx, f: Figure, m: FigureModel, lit: boolean) {
   const hy = headY(seated, 0);
   const extra = extraOf(a);
   const onTop = backOnTop(a, facing);
-  const toe = facing === "left" ? -1 : facing === "right" ? 1 : 0;
   if (!seated && SKIRT_DROP[m.pants] !== undefined) skirt(c, t, m.leg[0]!.base, m.pants);
   if (a.outfit === "hoodie" && facing !== "up") {
     c.fillStyle = t.dark;
@@ -2456,7 +2717,6 @@ function paintTorso(c: Ctx, f: Figure, m: FigureModel, lit: boolean) {
     c.fill();
   }
   if (!onTop && !extra?.low) extra?.back?.(c, t, hy);
-  if (seated && toe !== 0) drawArm(c, m, true, -toe * 0.5 - 1.5, t.y + 3.4, toe * 5, t.y + t.h - 2.8);
   OUTFITS[a.outfit](c, t);
   if (lit) chinShade(c, hy);
   if (seated) drawSeatedLegs(c, m, t, facing);
@@ -2627,13 +2887,29 @@ function layer(
 // ---------------------------------------------------------------------------------------------
 
 /** Draws the figure with its feet at the current origin. */
-export function drawFigure(ctx: Ctx, f: Figure) {
+export function drawFigure(ctx: Ctx, input: Figure) {
+  let f = input;
+  const pose = f.pose ?? null;
+  // A sit or stand in progress: the sprite flips halfway, and the whole figure is shifted so the
+  // head moves smoothly from one height to the other instead of jumping.
+  let sitShift = 0;
+  if (pose && pose.sit > 0 && pose.sit < 1) {
+    const seatedNow = pose.sit >= 0.5;
+    if (seatedNow !== f.seated) f = { ...f, seated: seatedNow };
+    sitShift = lerp(headY(false, 0), headY(true, 0), smoothstep(pose.sit)) - headY(seatedNow, 0);
+  } else if (pose && pose.sit >= 1 !== f.seated) {
+    f = { ...f, seated: pose.sit >= 1 };
+  }
   const { avatar, seated, walking, now, reducedMotion, facing } = f;
   const seed = f.seed ?? 0;
   const t = reducedMotion ? 0 : now;
-  const striding = walking && !seated && !reducedMotion;
-  const step = striding ? walkStep(now, seed) : 0;
+  // The stride: from the animation layer's gait (its phase never resets and it fades in and out),
+  // else straight from the clock.
+  const stride = seated || reducedMotion ? 0 : pose ? pose.stride : walking ? 1 : 0;
+  const striding = stride > 0.001;
+  const step = !striding ? 0 : pose ? Math.sin(pose.phase) * stride : walkStep(now, seed);
   const bob = striding ? strideBob(step) : 0;
+  const crouch = !seated && pose ? pose.crouch : 0;
   const side = facing === "left" ? -1 : 1;
 
   if (avatar.aura !== "none") {
@@ -2643,7 +2919,9 @@ export function drawFigure(ctx: Ctx, f: Figure) {
   }
 
   if (avatar.pet !== "none") {
-    const hop = walking && !reducedMotion ? Math.abs(Math.sin(now / 110)) * 2.5 : 0;
+    // Hops along while the stride lasts, settling as it fades.
+    const strut = reducedMotion ? 0 : pose ? pose.stride : walking ? 1 : 0;
+    const hop = strut > 0 ? Math.abs(Math.sin(now / 110)) * 2.5 * Math.min(1, strut) : 0;
     ctx.save();
     ctx.translate(-side * R * 1.45, R * 0.75 - hop);
     if (side < 0) ctx.scale(-1, 1);
@@ -2659,8 +2937,11 @@ export function drawFigure(ctx: Ctx, f: Figure) {
   // the feet (or the seat), so every part below follows and the feet stay planted.
   ctx.save();
   ctx.lineJoin = "round";
+  if (sitShift !== 0) ctx.translate(0, sitShift);
   if (!reducedMotion) {
-    const sy = striding ? squashOf(step) : breathOf(now, seed);
+    // The stride's squash fades into the breath as the stride fades, so stopping never pops.
+    const breath = breathOf(now, seed);
+    const sy = striding ? lerp(breath, squashOf(step), Math.min(1, stride)) : breath;
     const lean = f.lean ?? 0;
     const pivot = seated ? SEATED_GROUND : FEET_Y;
     ctx.translate(0, pivot);
@@ -2680,21 +2961,36 @@ export function drawFigure(ctx: Ctx, f: Figure) {
   const blink = blinkOf(now, seed);
   const onTop = backOnTop(avatar, facing);
 
-  if (avatar.extra !== "none" && EXTRAS[avatar.extra].low && !onTop) layer(ctx, look, PART_UNDER, f, m, 0, null, -bob);
-  if (!seated) {
-    drawLegs(ctx, m, facing, step);
-    if (f.grip) drawGripArms(ctx, m, facing, f.grip, -bob, false);
-    else drawArms(ctx, m, facing, step, -bob, false);
-  }
-  layer(ctx, look, PART_TORSO, f, m, 0, null, -bob);
-  if (!seated) {
-    if (f.grip) drawGripArms(ctx, m, facing, f.grip, -bob, true);
-    else drawArms(ctx, m, facing, step, -bob, true);
-  }
-  if (onTop) layer(ctx, look, PART_TOP, f, m, 0, null, -bob);
-  // The head trails the body a little on each step (cos 2θ from the stride's sin θ, no trig).
-  const lag = striding ? (2 * step * step - 1) * 0.5 : 0;
-  ctx.translate(0, headY(seated, bob) + lag);
+  // The upper body rides the stride's bob and sinks with a crouch; the feet stay put.
+  const dy = -bob + crouch;
+  rig.toe = facing === "left" ? -1 : facing === "right" ? 1 : 0;
+  rig.seated = seated;
+  rig.back = facing === "up";
+  rig.dy = seated ? 0 : dy;
+  rig.step = step;
+  rig.pose = pose;
+  rig.grip = seated ? null : (f.grip ?? null);
+  if (avatar.extra !== "none" && EXTRAS[avatar.extra].low && !onTop) layer(ctx, look, PART_UNDER, f, m, 0, null, dy);
+  if (!seated) drawLegs(ctx, m, facing, step, pose);
+  drawArmsPass(ctx, m, "before");
+  layer(ctx, look, PART_TORSO, f, m, 0, null, dy);
+  drawArmsPass(ctx, m, "after");
+  if (onTop) layer(ctx, look, PART_TOP, f, m, 0, null, dy);
+  // The head trails the body a little on each step (cos 2θ from the stride's sin θ, no trig),
+  // scaled by the stride so it settles as the walk fades.
+  const lag = striding ? (2 * step * step - 1) * 0.5 * Math.min(1, stride) : 0;
+  ctx.translate(0, headY(seated, bob) + lag + crouch);
   layer(ctx, look, PART_HEAD, f, m, blink, mood, 0);
+  ctx.translate(0, -(headY(seated, bob) + lag + crouch));
+  // Hands raised in a gesture go over the head.
+  if (pose && pose.gesture && pose.gestureK > 0.001) drawArmsPass(ctx, m, "late");
+  rig.pose = null;
+  rig.grip = null;
   ctx.restore();
+}
+
+/** The stride a pose (or the clock) gives at `now`, for callers placing things on the body (name ring, shadow). */
+export function strideOf(pose: FigurePose | null | undefined, walking: boolean, now: number, seed: number): number {
+  if (pose) return pose.stride > 0.001 ? Math.sin(pose.phase) * pose.stride : 0;
+  return walking ? walkStep(now, seed) : 0;
 }

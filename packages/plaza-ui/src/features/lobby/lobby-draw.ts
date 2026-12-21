@@ -13,7 +13,9 @@ import {
   type Seat,
   type SeasonId,
 } from "@plaza/contracts";
-import { emoteInfo } from "./emotes";
+import { emoteInfo, gestureOf } from "./emotes";
+import { animateFigure, animInput, type HandTargets } from "./figure-anim";
+import type { GymMotion } from "./gym-props";
 import {
   drawContactShadow,
   drawFigure,
@@ -23,7 +25,7 @@ import {
   headY,
   leanFor,
   strideBob,
-  walkStep,
+  strideOf,
 } from "./figure-draw";
 import { canvasFont } from "./lobby-font";
 import { bubbleAt, emoteAt, EMOTE_MS, type Camera, type Entry, type Point } from "./lobby-state";
@@ -31,7 +33,7 @@ import type { PhotoCache } from "./photo-cache";
 import { drawPetFloor, drawPetOverlays, drawPetsUntil } from "./pets-draw";
 import type { PetFrame } from "./pets-layer";
 import { drawCrittersAbove, drawCrittersBelow } from "./critters";
-import { drawLying, drawObjectFocus, drawObjects, drawStatus, seatPose, tagLift } from "./world-draw";
+import { drawLying, drawObjectFocus, drawObjects, drawStatus, restSpotOf, seatPose, tagLift } from "./world-draw";
 import { drawPlasters } from "./world-office-kit";
 import { activityMotion, darkness, drawAirborne, drawDarkness } from "./world-fx";
 import { drawSayings } from "./world-play";
@@ -92,29 +94,48 @@ function ringShare(endsAt: number, plannedMs: number, now: number) {
 }
 
 function drawCharacter(ctx: CanvasRenderingContext2D, scene: Scene, drawn: DrawPerson) {
-  // Asleep in a bed or hammock: drawn lying down instead.
-  if (drawLying(ctx, scene, drawn)) return;
   const { entry, pos, isYou, walking, facing } = drawn;
   const { now, reducedMotion, room } = scene;
   const person: LobbyPerson = entry.person;
-  // The presenter's spot is a seat they stand on.
-  const seated = person.seat !== null && seatPose(room.seats.find((seat) => seat.id === person.seat)) !== "stand";
+  // The presenter's spot is a seat they stand on; a bed or hammock is lying, not sitting.
+  const pose = seatPose(room.seats.find((seat) => seat.id === person.seat));
+  const seated = person.seat !== null && pose !== "stand";
   const seed = figureSeed(person.sub);
-  const bob = walking && !seated && !reducedMotion ? strideBob(walkStep(now, seed)) : 0;
-  const hy = headY(seated, bob);
+  const shown = emoteAt(entry, now);
   const body = reducedMotion
     ? null
     : (emoteMotion(entry, now) ?? wardrobeMotion(person.sub, facing, now) ?? activityMotion(room, person, pos, now));
-  const lean = leanFor(person.sub, pos.x, pos.y, scene.dtMs ?? 16, now, reducedMotion || seated);
+  const gym: GymMotion | null = body;
   // Mini golf: standing at the ball, the figure takes a putting stance and holds the putter.
   const golf =
     room.id === "garden" && !seated && !walking ? golfPose(person.sub, isYou ? person.sub : null, pos, now) : null;
+  // The animation layer (figure-anim.ts) blends every change of pose: walking, sitting, lying,
+  // gestures, hands on a machine.
+  const input = animInput(pos.x, pos.y, now, scene.dtMs ?? 16, reducedMotion);
+  input.walking = walking;
+  input.seated = seated && pose !== "lie";
+  input.rest = restSpotOf(room, person);
+  input.seat = person.seat;
+  input.gesture = gestureOf(shown);
+  input.gestureMs = shown?.age ?? 0;
+  input.hands = golf ? gripHands(golf.grip) : (gym?.hands ?? null);
+  input.crouch = gym?.crouch ?? 0;
+  input.pedal = gym?.pedal ?? null;
+  input.run = gym?.run ?? null;
+  input.lift = body?.lift ?? 0;
+  input.turn = body?.turn ?? 0;
+  const anim = animateFigure(person.sub, input, seed);
+  // In a bed or hammock, or on the way in or out: drawn lying down instead.
+  if (drawLying(ctx, scene, drawn, anim)) return;
+  const bob = strideBob(strideOf(anim.pose, walking, now, seed));
+  const hy = headY(seated, bob);
+  const lean = leanFor(person.sub, anim.x, anim.y, scene.dtMs ?? 16, now, reducedMotion || seated);
 
   ctx.save();
-  ctx.translate(pos.x, pos.y);
+  ctx.translate(anim.x, anim.y);
   if (isAway(person)) ctx.globalAlpha = 0.55;
 
-  drawContactShadow(ctx, bob + (body?.lift ?? 0));
+  drawContactShadow(ctx, bob + anim.lift);
   if (isYou) {
     ctx.strokeStyle = scene.accent;
     ctx.lineWidth = 2.5;
@@ -123,19 +144,17 @@ function drawCharacter(ctx: CanvasRenderingContext2D, scene: Scene, drawn: DrawP
     ctx.stroke();
   }
 
-  if (body) {
-    ctx.translate(0, -body.lift);
-    if (body.turn) {
-      ctx.translate(0, R * 0.2);
-      ctx.rotate(body.turn);
-      ctx.translate(0, -R * 0.2);
-    }
+  if (anim.lift !== 0) ctx.translate(0, -anim.lift);
+  if (anim.turn !== 0) {
+    ctx.translate(0, R * 0.2);
+    ctx.rotate(anim.turn);
+    ctx.translate(0, -R * 0.2);
   }
   drawFigure(ctx, {
     avatar: person.avatar,
     initials: person.initials,
     photo: person.photo,
-    facing: seated ? (seatFacing(room, person.seat) ?? facing) : (golf?.facing ?? facing),
+    facing: seated ? (seatFacing(room, person.seat) ?? facing) : (golf?.facing ?? gym?.facing ?? facing),
     seated,
     walking,
     now,
@@ -144,8 +163,8 @@ function drawCharacter(ctx: CanvasRenderingContext2D, scene: Scene, drawn: DrawP
     photos: scene.photos,
     seed,
     lean,
-    mood: emoteMood(emoteAt(entry, now)?.emote),
-    grip: golf?.grip ?? null,
+    mood: emoteMood(shown?.emote),
+    pose: anim.pose,
   });
   if (golf) drawPutter(ctx, golf);
 
@@ -211,6 +230,16 @@ function emoteMotion(entry: Entry, now: number): { lift: number; turn: number } 
     case "still":
       return null;
   }
+}
+
+const grip: HandTargets = { lx: 0, ly: 0, rx: 0, ry: 0 };
+/** Both hands on a putter's grip (figure space). */
+function gripHands(point: { x: number; y: number }): HandTargets {
+  grip.lx = point.x - 1.2;
+  grip.ly = point.y;
+  grip.rx = point.x + 1.2;
+  grip.ry = point.y;
+  return grip;
 }
 
 /** A seated person looks towards the furniture: at a desk we see their back. */

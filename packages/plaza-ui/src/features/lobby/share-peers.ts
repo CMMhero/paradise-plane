@@ -16,23 +16,51 @@ import {
  * candidates are batched for `CANDIDATE_BATCH_MS` and travel as one `candidates` signal; candidates
  * that arrive before the remote description is set are queued and added right after it.
  *
- * A connection that fails is rebuilt by the presenter once (a fresh connection and offer). A second
- * failure ends that viewer's connection with a `bye`, and the viewer may ask again (`restart`).
+ * Every offer carries a connection number (`conn`); the answer, candidates and `bye` carry it
+ * back. A signal for a connection that was rebuilt since is dropped, so an answer that crossed a
+ * rebuild never lands on the new connection.
+ *
+ * Recovery. The presenter rebuilds a connection that fails, or stays `disconnected` for
+ * `DISCONNECT_GRACE_MS` (a fresh connection is a full ICE restart), once; the budget refills when a
+ * connection gets through. After that the viewer hears `bye`. The viewer runs a watchdog: no offer
+ * within `OFFER_WAIT_MS`, or no picture within `CONNECT_TIMEOUT_MS` of an offer, and it asks for a
+ * fresh one (`restart`), `VIEWER_RESTARTS` times, then stops with a reason (`ViewerFailure`)
+ * instead of showing "Connecting" for ever. The presenter ignores a `restart` that crossed its own
+ * unanswered offer younger than `OFFER_STALE_MS`, so a slow, paced offer does not start a storm.
  *
  * Nothing here logs: SDP and candidates carry addresses.
  */
 
 export type PeerFactory = (config: RTCConfiguration) => RTCPeerConnection;
-/** Sends one signal (the caller splits it into parts). */
-export type SignalOut = (to: string, type: ShareSignalType, data: string) => void;
+/** Sends one signal (the caller splits it into parts), tagged with its connection number. */
+export type SignalOut = (to: string, type: ShareSignalType, data: string, conn?: number) => void;
 export type Scheduler = {
   schedule: (fn: () => void, ms: number) => unknown;
   cancel: (handle: unknown) => void;
 };
 
 export const CANDIDATE_BATCH_MS = 150;
-/** Rebuilds of a failed connection before giving up on that viewer. */
+/** Rebuilds of a failed connection before giving up on that viewer (refilled once one connects). */
 export const SHARE_RETRIES = 1;
+/** A connection `disconnected` this long is rebuilt (most come back by themselves within seconds). */
+export const DISCONNECT_GRACE_MS = 5_000;
+/** A viewer with no offer this long after it was listed (or asked again) asks for one. */
+export const OFFER_WAIT_MS = 6_000;
+/** A viewer with an offer but no picture this long asks for a fresh connection. */
+export const CONNECT_TIMEOUT_MS = 15_000;
+/** Times a viewer asks again by itself before it shows why it could not connect. */
+export const VIEWER_RESTARTS = 2;
+/** A presenter's unanswered offer younger than this may still be on its way: a crossing `restart` is ignored. */
+export const OFFER_STALE_MS = 10_000;
+
+/** Why a viewer gave up: no offer ever came, or the network path never opened (with or without a TURN relay). */
+export type ViewerFailure = "no_offer" | "blocked" | "relay_blocked";
+
+/** Whether the ICE servers include a TURN relay. */
+export const hasRelay = (servers: readonly RTCIceServer[]) =>
+  servers.some((server) =>
+    (Array.isArray(server.urls) ? server.urls : [server.urls]).some((url) => /^turns?:/i.test(url)),
+  );
 
 const defaultScheduler: Scheduler = {
   schedule: (fn, ms) => setTimeout(fn, ms),
@@ -119,6 +147,13 @@ export type PresenterPeerState = "connecting" | "live" | "failed";
 
 type PresenterPeer = {
   pc: RTCPeerConnection;
+  /** This connection's number, sent with every signal about it. */
+  conn: number;
+  /** When the connection was made, and whether the viewer answered its offer. */
+  at: number;
+  answered: boolean;
+  /** The pending rebuild of a connection that went `disconnected`. */
+  grace: unknown;
   quality: ShareQuality;
   retries: number;
   queue: ReturnType<typeof candidateQueue>;
@@ -141,10 +176,13 @@ export function createPresenterPeers(options: {
   autoBitrate?: number;
   onChange?: () => void;
   scheduler?: Scheduler;
+  now?: () => number;
 }) {
   const { createPeer, iceServers, stream, send } = options;
   const scheduler = options.scheduler ?? defaultScheduler;
+  const now = options.now ?? Date.now;
   const peers = new Map<string, PresenterPeer>();
+  let lastConn = 0;
   let quality: ShareQuality = options.quality ?? "auto";
   let paused = false;
   let closed = false;
@@ -167,14 +205,25 @@ export function createPresenterPeers(options: {
     }
   }
 
+  const cancelGrace = (peer: PresenterPeer) => {
+    if (peer.grace !== null) scheduler.cancel(peer.grace);
+    peer.grace = null;
+  };
+
   async function connect(sub: string, retries: number, peerQuality: ShareQuality) {
     const pc = createPeer({ iceServers });
+    lastConn = (lastConn % 2 ** 31) + 1;
+    const conn = lastConn;
     const peer: PresenterPeer = {
       pc,
+      conn,
+      at: now(),
+      answered: false,
+      grace: null,
       quality: peerQuality,
       retries,
       queue: candidateQueue(pc),
-      batcher: candidateBatcher((data) => send(sub, "candidates", data), scheduler),
+      batcher: candidateBatcher((data) => send(sub, "candidates", data, conn), scheduler),
       state: "connecting",
       senders: [],
     };
@@ -184,19 +233,29 @@ export function createPresenterPeers(options: {
     pc.onicecandidate = (event) => peer.batcher.add(event.candidate);
     pc.onconnectionstatechange = () => {
       if (peers.get(sub) !== peer) return;
-      if (pc.connectionState === "connected") {
+      const state = pc.connectionState;
+      if (state === "connected") {
+        cancelGrace(peer);
         peer.state = "live";
+        // It got through: a later drop may be rebuilt again.
+        peer.retries = 0;
         applyEncoding(peer);
         changed();
-      } else if (pc.connectionState === "failed") {
+      } else if (state === "failed") {
         fail(sub, peer);
+      } else if (state === "disconnected" && peer.grace === null) {
+        // Often back by itself within seconds; if not, a fresh connection (a full ICE restart).
+        peer.grace = scheduler.schedule(() => {
+          peer.grace = null;
+          if (peers.get(sub) === peer && pc.connectionState !== "connected") fail(sub, peer);
+        }, DISCONNECT_GRACE_MS);
       }
     };
     try {
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
       if (peers.get(sub) !== peer || closed) return;
-      send(sub, "offer", pc.localDescription?.sdp ?? offer.sdp ?? "");
+      send(sub, "offer", pc.localDescription?.sdp ?? offer.sdp ?? "", conn);
       applyEncoding(peer);
     } catch {
       if (peers.get(sub) === peer) fail(sub, peer);
@@ -208,6 +267,7 @@ export function createPresenterPeers(options: {
     const peer = peers.get(sub);
     if (!peer) return;
     peers.delete(sub);
+    cancelGrace(peer);
     peer.batcher.stop();
     peer.pc.onicecandidate = null;
     peer.pc.onconnectionstatechange = null;
@@ -222,7 +282,7 @@ export function createPresenterPeers(options: {
       void connect(sub, peer.retries + 1, peer.quality);
       return;
     }
-    send(sub, "bye", "failed");
+    send(sub, "bye", "failed", peer.conn);
     changed();
   }
 
@@ -240,25 +300,38 @@ export function createPresenterPeers(options: {
         changed();
       }
     },
-    async onSignal(from: string, type: ShareSignalType, data: string) {
+    /** `conn`: the connection the signal is about (absent from an older browser: the current one). */
+    async onSignal(from: string, type: ShareSignalType, data: string, conn?: number) {
       if (closed) return;
       const peer = peers.get(from);
+      // About a connection rebuilt since: dropped.
+      const current = !!peer && (conn === undefined || conn === peer.conn);
       switch (type) {
         case "answer": {
-          if (!peer || peer.pc.signalingState !== "have-local-offer") return;
+          if (!peer || !current || peer.pc.signalingState !== "have-local-offer") return;
+          peer.answered = true;
           try {
             await peer.pc.setRemoteDescription({ type: "answer", sdp: data });
             peer.queue.drain();
           } catch {
-            fail(from, peer);
+            if (peers.get(from) === peer) fail(from, peer);
           }
           return;
         }
         case "candidates":
-          peer?.queue.push(unpackCandidates(data));
+          if (current) peer.queue.push(unpackCandidates(data));
           return;
         case "restart":
-          // The viewer asks again (after a `bye`, or a stuck connection): a fresh connection, retries reset.
+          // Crossed our own offer, which is still on its way: that offer will do.
+          if (
+            peer &&
+            !peer.answered &&
+            peer.state === "connecting" &&
+            (conn ?? 0) < peer.conn &&
+            now() - peer.at < OFFER_STALE_MS
+          )
+            return;
+          // The viewer asks again (after a `bye`, a refresh, a stuck connection): a fresh connection, retries reset.
           drop(from);
           void connect(from, 0, peer?.quality ?? quality);
           return;
@@ -308,23 +381,58 @@ export function createViewerPeer(options: {
   presenter: string;
   send: SignalOut;
   onStream: (stream: MediaStream | null) => void;
-  onStatus: (status: ViewerStatus) => void;
+  /** `failure` is set with `failed` (why), else null. */
+  onStatus: (status: ViewerStatus, failure: ViewerFailure | null) => void;
   scheduler?: Scheduler;
 }) {
   const { createPeer, iceServers, presenter, send } = options;
   const scheduler = options.scheduler ?? defaultScheduler;
   let pc: RTCPeerConnection | null = null;
   let queue: ReturnType<typeof candidateQueue> | null = null;
-  /** Candidates heard before any offer. */
-  let early: RTCIceCandidateInit[] = [];
+  /** The connection number of the offer `pc` answers (0: none yet). */
+  let conn = 0;
+  /** Candidates heard before their offer, with the connection they belong to. */
+  let early: { conn: number | undefined; candidates: RTCIceCandidateInit[] }[] = [];
   let batcher: ReturnType<typeof candidateBatcher> | null = null;
   let status: ViewerStatus = "waiting";
+  let failure: ViewerFailure | null = null;
   let closed = false;
-  const setStatus = (next: ViewerStatus) => {
-    if (next === status) return;
+  /** The watchdog, how often it asked again since the last success or Try again, and whether any offer came. */
+  let watchdog: unknown = null;
+  let restarts = 0;
+  let offered = false;
+  const setStatus = (next: ViewerStatus, why: ViewerFailure | null = null) => {
+    if (next === status && why === failure) return;
     status = next;
-    options.onStatus(next);
+    failure = why;
+    options.onStatus(next, why);
   };
+
+  function disarm() {
+    if (watchdog !== null) scheduler.cancel(watchdog);
+    watchdog = null;
+  }
+  function arm(ms: number) {
+    disarm();
+    watchdog = scheduler.schedule(() => {
+      watchdog = null;
+      if (closed || status === "live") return;
+      if (restarts < VIEWER_RESTARTS) {
+        restarts += 1;
+        return ask();
+      }
+      teardown();
+      options.onStream(null);
+      setStatus("failed", !offered ? "no_offer" : hasRelay(iceServers) ? "relay_blocked" : "blocked");
+    }, ms);
+  }
+  /** Ask the presenter for a fresh connection, saying which offer we last had. */
+  function ask() {
+    teardown();
+    setStatus("connecting");
+    send(presenter, "restart", "", conn);
+    arm(OFFER_WAIT_MS);
+  }
 
   function teardown() {
     batcher?.stop();
@@ -339,13 +447,18 @@ export function createViewerPeer(options: {
     batcher = null;
   }
 
-  async function onOffer(sdp: string) {
+  async function onOffer(sdp: string, offerConn: number | undefined) {
+    // An older offer than the one we answer (it crossed a rebuild): dropped.
+    if (offerConn !== undefined && offerConn <= conn) return;
     // A new offer (the presenter rebuilt the connection) replaces the old connection.
     teardown();
+    if (offerConn !== undefined) conn = offerConn;
+    offered = true;
+    arm(CONNECT_TIMEOUT_MS);
     const next = createPeer({ iceServers });
     pc = next;
     queue = candidateQueue(next);
-    batcher = candidateBatcher((data) => send(presenter, "candidates", data), scheduler);
+    batcher = candidateBatcher((data) => send(presenter, "candidates", data, offerConn), scheduler);
     const own = batcher;
     const stream = new MediaStream();
     next.ontrack = (event) => {
@@ -357,54 +470,74 @@ export function createViewerPeer(options: {
     next.onicecandidate = (event) => own.add(event.candidate);
     next.onconnectionstatechange = () => {
       if (pc !== next) return;
-      if (next.connectionState === "connected") setStatus("live");
-      // The presenter rebuilds a failed connection; until its new offer, show "connecting".
-      else if (next.connectionState === "failed" || next.connectionState === "disconnected") setStatus("connecting");
+      if (next.connectionState === "connected") {
+        disarm();
+        restarts = 0;
+        setStatus("live");
+      }
+      // The presenter rebuilds a failed connection; until its new offer, show "connecting", and if
+      // none comes the watchdog asks for one.
+      else if (next.connectionState === "failed" || next.connectionState === "disconnected") {
+        setStatus("connecting");
+        if (watchdog === null) arm(CONNECT_TIMEOUT_MS);
+      }
     };
     setStatus("connecting");
     try {
       await next.setRemoteDescription({ type: "offer", sdp });
       if (pc !== next) return;
-      const waiting = early;
-      early = [];
-      queue.push(waiting);
+      const waiting = early.filter((entry) => entry.conn === undefined || entry.conn === offerConn);
+      early = early.filter((entry) => entry.conn !== undefined && offerConn !== undefined && entry.conn > offerConn);
+      for (const entry of waiting) queue.push(entry.candidates);
       queue.drain();
       const answer = await next.createAnswer();
       await next.setLocalDescription(answer);
       if (pc !== next || closed) return;
-      send(presenter, "answer", next.localDescription?.sdp ?? answer.sdp ?? "");
+      send(presenter, "answer", next.localDescription?.sdp ?? answer.sdp ?? "", offerConn);
     } catch {
-      if (pc === next) setStatus("failed");
+      // A broken offer: ask for a fresh one (the watchdog counts it), never sit at "connecting".
+      if (pc === next) {
+        teardown();
+        arm(0);
+      }
     }
   }
 
+  // Waiting for the presenter's offer from the start: if none comes, ask.
+  arm(OFFER_WAIT_MS);
+
   return {
-    async onSignal(type: ShareSignalType, data: string) {
+    /** `signalConn`: the connection the signal is about (absent from an older browser: the current one). */
+    async onSignal(type: ShareSignalType, data: string, signalConn?: number) {
       if (closed) return;
       switch (type) {
         case "offer":
-          return onOffer(data);
+          return onOffer(data, signalConn);
         case "candidates": {
           const candidates = unpackCandidates(data);
-          if (queue) queue.push(candidates);
-          else early.push(...candidates);
+          if (signalConn !== undefined && signalConn < conn) return;
+          if (queue && (signalConn === undefined || signalConn === conn)) queue.push(candidates);
+          else early.push({ conn: signalConn, candidates });
           return;
         }
         case "bye":
+          // For a connection rebuilt since: not ours to act on.
+          if (signalConn !== undefined && signalConn < conn) return;
+          disarm();
           teardown();
           options.onStream(null);
-          setStatus("failed");
+          setStatus("failed", hasRelay(iceServers) ? "relay_blocked" : "blocked");
           return;
         default:
           return;
       }
     },
-    /** Ask the presenter for a fresh connection (after a failure). */
+    /** Ask the presenter for a fresh connection (Try again after a failure): the watchdog starts over. */
     retry() {
       if (closed) return;
-      teardown();
-      setStatus("connecting");
-      send(presenter, "restart", "");
+      restarts = 0;
+      offered = false;
+      ask();
     },
     setQuality(quality: ShareQuality) {
       if (!closed) send(presenter, "quality", quality);
@@ -412,11 +545,15 @@ export function createViewerPeer(options: {
     get status() {
       return status;
     },
+    get failure() {
+      return failure;
+    },
     get presenter() {
       return presenter;
     },
     close() {
       closed = true;
+      disarm();
       teardown();
       early = [];
       options.onStream(null);

@@ -8,6 +8,18 @@ Date format: YYYY-MM-DD. Commit references point to this repository.
 
 ## 2026-12-21
 
+### Version 2.37.0
+
+- **2.36.0 to 2.37.0, minor.** A lobby pass: a new Musholla room, gym lockers
+  that open the outfit panel, route-planned walking, scratch paper on tables,
+  zoom to 6x, a screen share that recovers instead of hanging on Connecting,
+  smoother figure animation, and a wall-decor overlap fix. Space changes only
+  by vendoring Plaza 2.37 (`packages/plaza-ui/PLAZA_REF`). No migration in
+  Space or Plaza and no new environment variable. Operator step: Plaza first,
+  on the commit in `PLAZA_REF` (already deployed with this release). People on
+  strict networks still need a TURN server to see a screen share
+  (`docs/screen-share.md` in the Plaza repo).
+
 ### Version 2.36.0
 
 - **2.35.0 to 2.36.0, minor.** XP and seasons change shape: the Plaza level

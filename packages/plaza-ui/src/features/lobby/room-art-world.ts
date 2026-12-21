@@ -39,6 +39,7 @@ import {
   wrappedBundle,
 } from "./room-art-site";
 import { meetingChair } from "./room-art-upstairs";
+import { wallBoxes, type WallBox } from "./wall-slots";
 
 /**
  * The still art of the rooms added with the world foundation (pantry, rest area, garden, monitor
@@ -61,6 +62,9 @@ export const WORLD_PALETTES: Record<WorldRoomId, Palette> = {
   warehouse: { floorA: "#aeafa8", floorB: "#a7a8a1", wall: "#7d8a96", wallTrim: "#5b6671", window: "#cfe0ea" },
 };
 
+/** The warehouse's yellow steel columns on the back wall (left edges, 14 wide); the last stands left of the end window. */
+const WAREHOUSE_COLUMNS = [220, 760, 1180, 1440] as const;
+
 /** Stretches of wall with cabinets or signs on them, where no window goes (objects keep their own clear). */
 export const WORLD_WALL_FEATURES: Partial<Record<WorldRoomId, [number, number][]>> = {
   pantry: [[360, 720]],
@@ -68,6 +72,8 @@ export const WORLD_WALL_FEATURES: Partial<Record<WorldRoomId, [number, number][]
   warehouse: [
     [240, 290],
     [330, 720],
+    // The steel columns (painted 3 past each side with their base plates).
+    ...WAREHOUSE_COLUMNS.map((x): [number, number] => [x - 3, x + 17]),
   ],
 };
 
@@ -1048,7 +1054,10 @@ function pond(p: Paint) {
   for (let x = 596; x < 920; x += 46) p(x, 398, 18, 8, "#c4c0b6");
 }
 
-export const WORLD_DECOR: Record<WorldRoomId, (p: Paint, room: LobbyRoomDef, palette: Palette) => void> = {
+/** A room's decor painter. `windows` are the painted window frames (room-art.ts `windowBoxes`), for wall pieces that keep off them. */
+export type DecorPainter = (p: Paint, room: LobbyRoomDef, palette: Palette, windows: readonly WallBox[]) => void;
+
+export const WORLD_DECOR: Record<WorldRoomId, DecorPainter> = {
   pantry(p) {
     // Subway-tile splashback, upper cabinets, the counter with a sink, the fridge, two tables with
     // pendant lights, a pedal bin and plants.
@@ -1129,12 +1138,14 @@ export const WORLD_DECOR: Record<WorldRoomId, (p: Paint, room: LobbyRoomDef, pal
     plant(p, 900, 600);
     bigPlant(p, 900, 220);
   },
-  rest(p) {
-    // Stars on the night-blue wall, the house tips board, nightstands with lamps, a rug and table by
-    // the sofas, an arc lamp by the hammocks, plants.
+  rest(p, room, _palette, windows) {
+    // Stars on the night-blue wall (not on the windows or behind what hangs there), the house tips
+    // board, nightstands with lamps, a rug and table by the sofas, an arc lamp by the hammocks, plants.
+    const hung = [...windows, ...wallBoxes(room)];
     for (let i = 0; i < 26; i++) {
       const sx = 20 + ((i * 97) % 1100);
       const sy = 8 + ((i * 53) % 62);
+      if (hung.some((b) => sx + 7 > b.x && sx - 7 < b.x + b.w && sy + 7 > b.y && sy - 7 < b.y + b.h)) continue;
       const gold = i % 3 === 0;
       if (i % 5 === 0 && p.rich)
         p.shape({ x: sx - 4, y: sy - 4, w: 8, h: 8 }, gold ? "#f2d06b" : "#e9e4d8", (c) => {
@@ -1360,7 +1371,7 @@ export const WORLD_DECOR: Record<WorldRoomId, (p: Paint, room: LobbyRoomDef, pal
     for (let x = 0; x < width; x += 16) p(x, 0, 6, 96, "rgba(0,0,0,0.08)");
     // Steel columns on the wall, yellow with blue base plates, as in the yard sheds.
     if (p.rich)
-      for (const x of [220, 760, 1180, 1500]) {
+      for (const x of WAREHOUSE_COLUMNS) {
         p.box(x, 4, 14, 92, { h: ["#c99a12", "#f2c94c", "#d4a418"] }, 2);
         p.box(x - 3, 86, 20, 10, { v: ["#3a6fb5", "#2a5596"] }, 2);
       }

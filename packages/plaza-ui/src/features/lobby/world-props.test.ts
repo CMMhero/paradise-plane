@@ -356,7 +356,7 @@ describe("secrets and play in the room", () => {
       const machine = rest.objects.find((object) => object.bind === bind)!;
       const moves = [0, 300, 600, 900].map((now) => {
         const m = activityMotion(rest, { status }, machine.stand, now);
-        return (m?.lift ?? 0) + Math.abs(m?.turn ?? 0);
+        return (m?.lift ?? 0) + Math.abs(m?.turn ?? 0) + (m?.crouch ?? 0);
       });
       expect(Math.max(...moves), bind).toBeGreaterThan(0);
     }

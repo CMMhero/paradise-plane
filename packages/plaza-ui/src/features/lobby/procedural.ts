@@ -328,6 +328,150 @@ export function glide(out: Glide, k: number, seed = 0, drag = 1.6): Glide {
 }
 
 // ---------------------------------------------------------------------------------------------
+// Characters: two-bone IK, a pose crossfade and a walk cycle that keeps its phase
+// ---------------------------------------------------------------------------------------------
+
+/** Where a two-bone limb ends up: the elbow (or knee), the hand (or foot) and how far it reached. */
+export type Limb = { ex: number; ey: number; hx: number; hy: number; reach: number };
+export const limb = (): Limb => ({ ex: 0, ey: 0, hx: 0, hy: 0, reach: 0 });
+
+/**
+ * A two-bone limb from the root (sx, sy) toward (tx, ty) with bones `upper` and `lower` long. The
+ * middle joint bends toward the side of `bendX, bendY` (an elbow out, a knee forward). A target out
+ * of reach is reached by stretching the bones up to `stretch` times their length (a cartoon arm),
+ * then the hand stops short on the line to it; a target too close folds the limb as far as it goes.
+ * `reach` is the distance to the target over the limb's rest length. Writes into `out`.
+ */
+export function twoBoneIK(
+  out: Limb,
+  sx: number,
+  sy: number,
+  tx: number,
+  ty: number,
+  upper: number,
+  lower: number,
+  bendX: number,
+  bendY: number,
+  stretch = 1,
+): Limb {
+  let dx = tx - sx;
+  let dy = ty - sy;
+  let dist = Math.sqrt(dx * dx + dy * dy);
+  const rest = upper + lower;
+  out.reach = rest > 0 ? dist / rest : 0;
+  if (dist < 1e-6) {
+    // On the root: hang the limb along the bend side.
+    const b = Math.sqrt(bendX * bendX + bendY * bendY) || 1;
+    dx = bendX / b;
+    dy = bendY / b;
+    dist = 0;
+  } else {
+    dx /= dist;
+    dy /= dist;
+  }
+  // Stretch toward a far target, never past `stretch`.
+  const k = dist > rest ? Math.min(dist / rest, Math.max(1, stretch)) : 1;
+  const a = upper * k;
+  const b = lower * k;
+  const d = clamp(dist, Math.abs(a - b) + 1e-6, a + b - 1e-6);
+  // Law of cosines: how far along the line the joint's foot is, and how far off the line it bends.
+  const along = (a * a - b * b + d * d) / (2 * d);
+  const off = Math.sqrt(Math.max(0, a * a - along * along));
+  // The perpendicular on the bend side.
+  let px = -dy;
+  let py = dx;
+  if (px * bendX + py * bendY < 0) {
+    px = -px;
+    py = -py;
+  }
+  out.ex = sx + dx * along + px * off;
+  out.ey = sy + dy * along + py * off;
+  out.hx = sx + dx * d;
+  out.hy = sy + dy * d;
+  return out;
+}
+
+/**
+ * A crossfade between poses, each a short list of numbers. Feed it the target pose every frame;
+ * when its id changes, what was shown that frame becomes the start of a blend to the new pose over
+ * `durMs`, eased in and out. A change mid-blend starts from wherever the blend had got to, so the
+ * output never jumps: on the frame of a switch it equals the previous frame's output.
+ */
+export type PoseBlend = {
+  id: string | number | null;
+  from: Float32Array;
+  out: Float32Array;
+  start: number;
+  dur: number;
+};
+
+export const poseBlend = (size: number): PoseBlend => ({
+  id: null,
+  from: new Float32Array(size),
+  out: new Float32Array(size),
+  start: 0,
+  dur: 0,
+});
+
+/** Blends toward `target` (pose `id`) at `now` ms; returns `b.out`. `durMs` 0 (reduced motion) snaps. */
+export function blendPose(
+  b: PoseBlend,
+  id: string | number,
+  target: ArrayLike<number>,
+  now: number,
+  durMs: number,
+): Float32Array {
+  const n = b.out.length;
+  if (b.id === null) {
+    b.id = id;
+    for (let i = 0; i < n; i++) b.out[i] = target[i] ?? 0;
+    b.dur = 0;
+    return b.out;
+  }
+  if (id !== b.id) {
+    b.id = id;
+    b.from.set(b.out);
+    b.start = now;
+    b.dur = Math.max(0, durMs);
+  }
+  const k = b.dur > 0 ? easeInOutSine((now - b.start) / b.dur) : 1;
+  for (let i = 0; i < n; i++) b.out[i] = lerp(b.from[i]!, target[i] ?? 0, k);
+  return b.out;
+}
+
+/**
+ * A walk cycle that keeps its phase: the phase (radians) only ever moves forward, at a cadence
+ * that follows the speed, so starting and stopping never resets the legs. `amount` (0..1) fades the
+ * stride in and out; stopping lets the cycle run on to the next moment both feet are together
+ * (phase a multiple of π), so the feet plant instead of snapping back.
+ */
+export type Gait = { phase: number; amount: Spring };
+export const gait = (phase = 0): Gait => ({ phase, amount: spring(0) });
+
+/** The slowest and quickest stride, radians per second (a stroll to a hurry). */
+export const GAIT_MIN = 7;
+export const GAIT_MAX = 16;
+
+export function stepGait(g: Gait, speed: number, moving: boolean, dt: number, unitsPerRadian = 26): Gait {
+  const step = safeDt(dt);
+  const cadence = clamp(Math.abs(speed) / Math.max(1e-3, unitsPerRadian), GAIT_MIN, GAIT_MAX);
+  smoothDamp(g.amount, moving ? 1 : 0, moving ? 0.06 : 0.09, step);
+  if (g.amount.x < 1e-3 && !moving) {
+    g.amount.x = 0;
+    g.amount.v = 0;
+  }
+  if (moving) g.phase += cadence * step;
+  else {
+    // Run on to the next footfall and hold there.
+    const rest = Math.ceil(g.phase / Math.PI - 1e-9) * Math.PI;
+    g.phase = Math.min(rest, g.phase + cadence * step);
+  }
+  // Keep the number small without a jump in sin/cos (whole turns only).
+  if (g.phase > 1e4) g.phase -= Math.floor(g.phase / TAU) * TAU;
+  return g;
+}
+
+// ---------------------------------------------------------------------------------------------
 // Motion settings
 // ---------------------------------------------------------------------------------------------
 

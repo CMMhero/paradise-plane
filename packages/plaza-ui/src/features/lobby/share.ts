@@ -19,6 +19,7 @@ import {
   type PeerFactory,
   type PresenterPeers,
   type Scheduler,
+  type ViewerFailure,
   type ViewerPeer,
   type ViewerStatus,
 } from "./share-peers";
@@ -47,6 +48,11 @@ import { sendPlay } from "./world-play";
  * - Watching: everyone in the room watches by default (so the wall shows the picture), up to the
  *   screen's viewer cap (`shareViewerCap`), unless they press "Stop watching" for this share.
  *   Someone turned away as "full" asks again when a seat frees.
+ * - Connecting: the viewer's connection is made once the ICE servers are known. Signals from the
+ *   presenter that land before that (the offer often does, on the first share of a tab) are kept
+ *   and handed over in order, never dropped. The ICE fetch gives up after `ICE_TIMEOUT_MS` and
+ *   uses the default STUN server. A connection that does not come up asks again and then says
+ *   why (share-peers.ts), so the panel never shows "Connecting" for ever.
  *
  * No recording happens here; nothing here logs signals.
  */
@@ -71,7 +77,8 @@ export type ShareLocal = {
   paused: boolean;
   quality: ShareQuality;
   hasAudio: boolean;
-  viewer: { sid: string; status: ViewerStatus; stream: MediaStream | null } | null;
+  /** `failure`: why the connection gave up (with `failed`), for the panel to say plainly. */
+  viewer: { sid: string; status: ViewerStatus; failure: ViewerFailure | null; stream: MediaStream | null } | null;
   /** You pressed "Stop watching" for this share. */
   optedOut: string | null;
   error: ShareErrorCode | null;
@@ -90,6 +97,10 @@ export type ShareDeps = {
 export const WATCH_RETRY_MS = 2_000;
 /** How long `share_start` may go unanswered before the capture is dropped. */
 export const START_TIMEOUT_MS = 8_000;
+/** How long `GET /api/lobby/ice` may take before the default STUN server is used instead. */
+export const ICE_TIMEOUT_MS = 5_000;
+/** Signals kept for a viewer connection still waiting for its ICE servers. */
+const PENDING_SIGNALS = 64;
 /** Signal parts sent at once, then per second (under the server's own limit). */
 const PACE_BURST = 24;
 const PACE_PER_S = 8;
@@ -164,6 +175,13 @@ export function createShareController(deps: ShareDeps) {
   let watchAsked: string | null = null;
   let watchAskedAt = 0;
   let iceServers: RTCIceServer[] | null = null;
+  let iceLoading: Promise<RTCIceServer[]> | null = null;
+  /** Signals from the presenter that came before the viewer connection was made (it waits for ICE servers). */
+  let pending: {
+    sid: string;
+    presenter: string;
+    signals: { type: ShareSignalType; data: string; conn?: number }[];
+  } | null = null;
   let msg = 0;
   /** When the last start or take-over ask went out (refusals older than that are not ours). */
   let startedAt = 0;
@@ -176,23 +194,53 @@ export function createShareController(deps: ShareDeps) {
     for (const listener of listeners) listener();
   };
 
-  async function ice(): Promise<RTCIceServer[]> {
-    if (iceServers) return iceServers;
-    try {
-      iceServers = await deps.fetchIce();
-    } catch {
-      // Not cached: the next share asks again.
-      return [{ urls: [...DEFAULT_STUN_URLS] }];
-    }
-    return iceServers;
+  /** The ICE servers: fetched once (callers share the request), the default STUN server if it fails or hangs. */
+  function ice(): Promise<RTCIceServer[]> {
+    if (iceServers) return Promise.resolve(iceServers);
+    if (iceLoading) return iceLoading;
+    const loading = new Promise<RTCIceServer[]>((resolve) => {
+      let done = false;
+      const finish = (servers: RTCIceServer[]) => {
+        if (done) return;
+        done = true;
+        scheduler.cancel(timer);
+        iceLoading = null;
+        resolve(servers);
+      };
+      const fallback = (): RTCIceServer[] => [{ urls: [...DEFAULT_STUN_URLS] }];
+      const timer = scheduler.schedule(() => finish(fallback()), ICE_TIMEOUT_MS);
+      deps.fetchIce().then(
+        (servers) => {
+          // Kept even when it came too late for this connection: the next one uses it.
+          iceServers = servers;
+          finish(servers);
+        },
+        // Not cached: the next connection asks again.
+        () => finish(fallback()),
+      );
+    });
+    iceLoading = loading;
+    return loading;
   }
 
-  function signal(object: string, sid: string, to: string, type: ShareSignalType, data: string) {
+  function signal(object: string, sid: string, to: string, type: ShareSignalType, data: string, conn?: number) {
     const parts = chunkSignal(data);
     if (!parts) return;
     msg = (msg + 1) % 2 ** 31;
+    const tag = conn === undefined ? {} : { conn };
     parts.forEach((part, index) =>
-      pacer.push({ kind: "share_signal", object, sid, to, type, msg, part: index, parts: parts.length, data: part }),
+      pacer.push({
+        kind: "share_signal",
+        object,
+        sid,
+        to,
+        type,
+        msg,
+        part: index,
+        parts: parts.length,
+        data: part,
+        ...tag,
+      }),
     );
   }
 
@@ -260,8 +308,9 @@ export function createShareController(deps: ShareDeps) {
       stream,
       quality: local.quality,
       autoBitrate: shareScreenDef(localRoom ?? shareRoom() ?? "", object)?.autoBitrate,
-      send: (to, type, data) => signal(object, sid, to, type, data),
+      send: (to, type, data, conn) => signal(object, sid, to, type, data, conn),
       scheduler,
+      now,
       onChange: () => set({}),
     });
     reconcile();
@@ -270,25 +319,33 @@ export function createShareController(deps: ShareDeps) {
   function closeViewer() {
     viewer?.close();
     viewer = null;
+    pending = null;
     joiner.clear();
     if (local.viewer) set({ viewer: null });
   }
 
   async function openViewer(object: string, sid: string, presenter: string) {
     if (!deps.createPeer) return;
-    set({ viewer: { sid, status: "waiting", stream: null } });
+    set({ viewer: { sid, status: "waiting", failure: null, stream: null } });
+    // From here the presenter's signals are kept until the connection exists.
+    pending = { sid, presenter, signals: [] };
     const servers = await ice();
-    if (local.viewer?.sid !== sid || viewer) return;
-    viewer = createViewerPeer({
+    if (local.viewer?.sid !== sid || viewer || pending?.sid !== sid) return;
+    const early = pending.signals;
+    pending = null;
+    const peer = createViewerPeer({
       createPeer: deps.createPeer,
       iceServers: servers,
       presenter,
-      send: (to, type, data) => signal(object, sid, to, type, data),
+      send: (to, type, data, conn) => signal(object, sid, to, type, data, conn),
       scheduler,
       onStream: (stream) => local.viewer?.sid === sid && set({ viewer: { ...local.viewer, stream } }),
-      onStatus: (status) => local.viewer?.sid === sid && set({ viewer: { ...local.viewer, status } }),
+      onStatus: (status, failure) => local.viewer?.sid === sid && set({ viewer: { ...local.viewer, status, failure } }),
     });
-    if (local.quality !== "auto") viewer.setQuality(local.quality);
+    viewer = peer;
+    if (local.quality !== "auto") peer.setQuality(local.quality);
+    // In the order they came: the offer first, then its candidates.
+    for (const held of early) void peer.onSignal(held.type, held.data, held.conn);
   }
 
   /** Brings the connections in line with the server's state. Runs on every store change. */
@@ -327,6 +384,8 @@ export function createShareController(deps: ShareDeps) {
       closeViewer();
       return;
     }
+    // Fetch the ICE servers now, while the watch ask travels, so the offer finds a connection ready.
+    if (deps.createPeer && local.optedOut !== heard.sid) void ice();
     if (local.viewer && local.viewer.sid !== heard.sid) closeViewer();
     if (local.optedOut === heard.sid) return closeViewer();
     if (!heard.viewers.includes(me)) {
@@ -357,10 +416,19 @@ export function createShareController(deps: ShareDeps) {
     const data = joiner.push(event);
     if (data === null) return;
     if (local.phase === "presenting" && event.sid === local.sid) {
-      void peers?.onSignal(event.from, event.type, data);
+      void peers?.onSignal(event.from, event.type, data, event.conn);
       return;
     }
-    if (local.viewer?.sid === event.sid && viewer?.presenter === event.from) void viewer.onSignal(event.type, data);
+    if (local.viewer?.sid !== event.sid) return;
+    if (viewer) {
+      if (viewer.presenter === event.from) void viewer.onSignal(event.type, data, event.conn);
+    } else if (
+      pending?.sid === event.sid &&
+      pending.presenter === event.from &&
+      pending.signals.length < PENDING_SIGNALS
+    ) {
+      pending.signals.push({ type: event.type, data, ...(event.conn === undefined ? {} : { conn: event.conn }) });
+    }
   }
 
   const offStore = subscribeShare(reconcile);
@@ -471,6 +539,8 @@ export function createShareController(deps: ShareDeps) {
       closeViewer();
     },
   };
+  // The store may already hold a share (the controller is made on first use): act on it now.
+  reconcile();
   return controller;
 }
 
