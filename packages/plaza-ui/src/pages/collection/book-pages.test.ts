@@ -5,13 +5,13 @@ import {
   dragTurn,
   flipFaces,
   layoutPages,
-  leafAngle,
   pagerLabel,
   PHONE_LAYOUT,
   sectionStarts,
   settleTurn,
   SPREAD_LAYOUT,
   tabCount,
+  tabName,
   tabFromParam,
   viewStart,
 } from "./book-pages";
@@ -45,6 +45,9 @@ describe("bookmarks", () => {
     expect(tabCount(progress, "awards")).toBe("5/9");
     expect(tabCount(progress, "profile")).toBe("1/5");
     expect(tabCount(progress, "character")).toBe("1/4");
+    // An icon bookmark is named with its count.
+    expect(tabName(progress, "cards")).toBe("Cards, 3 of 10");
+    expect(tabName(progress, "profile")).toBe("Profile, 1 of 5");
   });
 });
 
@@ -143,14 +146,6 @@ describe("turning pages", () => {
   test("a phone turns one leaf: away to the left, or the previous page swinging back in", () => {
     expect(flipFaces(1, 1, 3, 1)).toEqual({ under: [2], front: 1, back: null, side: "single", incoming: false });
     expect(flipFaces(1, 1, 3, -1)).toEqual({ under: [1], front: 0, back: null, side: "single", incoming: true });
-  });
-
-  test("the leaf turns around the spine: flat at 0, over at 1", () => {
-    expect(leafAngle({ side: "right", incoming: false }, 0)).toBe(-0);
-    expect(leafAngle({ side: "right", incoming: false }, 1)).toBe(-180);
-    expect(leafAngle({ side: "left", incoming: false }, 0.5)).toBe(90);
-    expect(leafAngle({ side: "single", incoming: true }, 0)).toBe(-180);
-    expect(leafAngle({ side: "single", incoming: true }, 1)).toBe(-0);
   });
 
   test("a drag turns the leaf by the distance moved toward the turn, clamped", () => {

@@ -10,7 +10,17 @@ import {
 import { afterEach, describe, expect, test } from "vite-plus/test";
 import { collectTargets, ITEM_BIAS, isSelfTarget, selectTarget, targetDistance } from "./interact-targets";
 import { readPlay, resetPlay, setPlayFrame, setPlaySender, type PlayFrame } from "./world-play";
-import { carAt, CUBE_SOLVE, itemVerb, liveItem, playCarried, replayItem, resetItems, SHOW_MS } from "./world-items";
+import {
+  carAt,
+  CUBE_SOLVE,
+  heldCube,
+  itemVerb,
+  liveItem,
+  playCarried,
+  replayItem,
+  resetItems,
+  SHOW_MS,
+} from "./world-items";
 
 const lounge = roomById("lounge");
 const frame = (extra: Partial<PlayFrame> = {}): PlayFrame => ({
@@ -92,6 +102,12 @@ describe("playing the carried item", () => {
     for (let i = 1; i <= CUBE_SOLVE; i++) playCarried("rubik-cube", "use", i * 1_000);
     expect(sent.map((s) => s.n)).toEqual(Array.from({ length: CUBE_SOLVE }, (_, i) => i + 1));
     expect(readPlay("item.cube.solves", 0)).toBe(1);
+    // One scramble seed per cycle travels with every twist; the model in hand ends solved.
+    const seeds = (sent as { seed?: string }[]).map((s) => s.seed);
+    expect(new Set(seeds).size).toBe(1);
+    const cube = heldCube(frame().you!);
+    expect(cube.solved()).toBe(true);
+    expect(cube.turning(CUBE_SOLVE * 1_000 + 50, false)).toBe(true);
     expect(playCarried("sketch-pad", "use", 99_000)).toBe("pad");
     expect(playCarried("sketch-pad", "show", 100_000)).toBe("done");
   });

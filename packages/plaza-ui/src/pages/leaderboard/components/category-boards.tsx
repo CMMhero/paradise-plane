@@ -102,7 +102,7 @@ const emptyText = (category: LeaderboardCategoryId, period: LeaderboardPeriodId)
     case "collection":
       return `Nobody has found a card ${when}.`;
     case "achievements":
-      return `Nobody has earned a badge ${when}.`;
+      return `Nobody has earned an achievement ${when}.`;
     case "games":
       return `Nobody has won a daily game ${when}.`;
     case "streaks":

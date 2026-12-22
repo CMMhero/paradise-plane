@@ -1,23 +1,26 @@
 import type { CollectionMe, PutEquip } from "@plaza/contracts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { IdCard, Layers, Shirt, Trophy, type LucideIcon } from "lucide-react";
+import { useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
 import { PageHeader } from "../../components/ui/page-header";
 import { Skeleton } from "../../components/ui/skeleton";
 import { Tabs, TabsContent } from "../../components/ui/tabs";
+import { Hint } from "../../components/ui/tooltip";
 import { Tabs as TabsPrimitive } from "radix-ui";
 import { useMe } from "../../hooks/use-me";
 import { useCardsMe } from "../../lib/cards-api";
 import { COLLECTION_ME_KEY, CollectionApiError, putEquip, useCollectionMe } from "../../lib/collection-api";
-import { BOOK_TABS, tabCount, tabFromParam } from "./book-pages";
+import { BOOK_TABS, tabCount, tabFromParam, tabName, type BookTab } from "./book-pages";
 import { AwardsBook, CharacterBook, ProfileBook } from "./book-sections";
 import { CardsTab } from "./cards-tab";
 import { CollectionProvider } from "./collection-context";
 import { CoverButton } from "./cover-picker";
 import { ALL_FILTER_KEYS } from "./filter-state";
-import { BookPagerExtra, useNarrow } from "./flip-book";
+import { BookModeContext, useMeasuredBookMode } from "./book-mode";
+import { BookPagerExtra } from "./flip-book";
 import { PacksRow } from "./packs-row";
 import { PROGRESS_SECTIONS, percent, type StyleKind } from "./collection-model";
 import { ProgressRing } from "./progress-ring";
@@ -31,6 +34,9 @@ export function equipErrorMessage(error: unknown): string {
   }
   return "Could not change that. Try again.";
 }
+
+/** Each bookmark's icon; its name and count are the tab's aria-label and tooltip. */
+const MARK_ICON: Record<BookTab, LucideIcon> = { cards: Layers, awards: Trophy, profile: IdCard, character: Shirt };
 
 /** Collection: everything the person collects, in one place. */
 export function CollectionPage() {
@@ -60,7 +66,7 @@ export function CollectionPage() {
  */
 function HubSkeleton() {
   return (
-    <div className="flex flex-col gap-4" aria-busy="true" aria-label="Loading" data-testid="collection-skeleton">
+    <div className="cb-hub flex flex-col gap-4" aria-busy="true" aria-label="Loading" data-testid="collection-skeleton">
       <PageHeader
         title="Collection"
         subtitle="Everything you collect in Plaza: cards, looks, borders, styles and achievements."
@@ -85,7 +91,11 @@ export function CollectionHub({ data, name }: { data: CollectionMe; name: string
   const [params, setParams] = useSearchParams();
   const requested = params.get("tab");
   const tab = tabFromParam(requested);
-  const narrow = useNarrow();
+  // The hub's own width picks one page or a spread (the lobby panel is narrow on a wide screen), in step with the
+  // `cb-hub` container queries in flip-book.css.
+  const hubRef = useRef<HTMLDivElement>(null);
+  const mode = useMeasuredBookMode(hubRef);
+  const narrow = mode === "single";
   // The book's cover is the card book's cover, so every bookmark opens the same binder.
   const cardsMe = useCardsMe().data;
   const cover = cardsMe?.cover ?? "bara";
@@ -122,55 +132,73 @@ export function CollectionHub({ data, name }: { data: CollectionMe; name: string
 
   return (
     <CollectionProvider name={name} wearing={wearing} onEquip={onEquip} equipPending={write.isPending}>
-      <div className="flex flex-col gap-4" data-testid="collection-hub">
-        <PageHeader
-          title="Collection"
-          subtitle="Everything you collect in Plaza: cards, looks, borders, styles and achievements."
-          actions={
-            <div className="flex items-center gap-3 pr-2" data-testid="overall">
-              <ProgressRing value={completion} size={48} label={`${ownedAll} of ${totalAll} collected`} />
-              <span className="flex flex-col text-12 leading-tight text-secondary">
-                <b className="text-14 text-primary">{percent(completion)}</b>
-                complete
-              </span>
-            </div>
-          }
-        />
-        <PacksRow packsByKind={data.cards.packs_by_kind} />
-        <BookPagerExtra.Provider value={cardsMe ? <CoverButton me={cardsMe} /> : null}>
-          <Tabs
-            value={tab}
-            onValueChange={selectTab}
-            orientation={narrow ? "horizontal" : "vertical"}
-            className="block"
-          >
-            {/* One book: the bookmarks stick out of its right edge (along its top on a phone); each panel lays its
+      <BookModeContext.Provider value={mode}>
+        <div ref={hubRef} className="cb-hub flex flex-col gap-4" data-testid="collection-hub" data-mode={mode}>
+          <PageHeader
+            title="Collection"
+            subtitle="Everything you collect in Plaza: cards, looks, borders, styles and achievements."
+            actions={
+              <div className="flex items-center gap-3 pr-2" data-testid="overall">
+                <ProgressRing value={completion} size={48} label={`${ownedAll} of ${totalAll} collected`} />
+                <span className="flex flex-col text-12 leading-tight text-secondary">
+                  <b className="text-14 text-primary">{percent(completion)}</b>
+                  complete
+                </span>
+              </div>
+            }
+          />
+          <PacksRow packsByKind={data.cards.packs_by_kind} />
+          <BookPagerExtra.Provider value={cardsMe ? <CoverButton me={cardsMe} /> : null}>
+            <Tabs
+              value={tab}
+              onValueChange={selectTab}
+              orientation={narrow ? "horizontal" : "vertical"}
+              className="block"
+            >
+              {/* One book: the bookmarks stick out of its right edge (along its top on a phone); each panel lays its
               tools over the book and its pages inside it (the panel is display: contents in the frame's grid). */}
-            <div className="cb-frame tcg-root" data-cover={cover} data-testid="collection-book">
-              <TabsPrimitive.List aria-label="Collection" className="cb-marks">
-                {BOOK_TABS.map((entry) => (
-                  <TabsPrimitive.Trigger key={entry.key} value={entry.key} className="cb-mark" data-mark={entry.key}>
-                    {entry.label}
-                    <small data-testid={`count-${entry.key}`}>{tabCount(progress, entry.key)}</small>
-                  </TabsPrimitive.Trigger>
-                ))}
-              </TabsPrimitive.List>
-              <TabsContent value="cards" className="contents">
-                <CardsTab />
-              </TabsContent>
-              <TabsContent value="awards" className="contents">
-                <AwardsBook data={data} />
-              </TabsContent>
-              <TabsContent value="profile" className="contents">
-                <ProfileBook data={data} equipError={equipError} />
-              </TabsContent>
-              <TabsContent value="character" className="contents">
-                <CharacterBook items={data.cosmetics} />
-              </TabsContent>
-            </div>
-          </Tabs>
-        </BookPagerExtra.Provider>
-      </div>
+              <div className="cb-frame tcg-root" data-cover={cover} data-testid="collection-book">
+                <TabsPrimitive.List aria-label="Collection" className="cb-marks">
+                  {BOOK_TABS.map((entry) => {
+                    const Icon = MARK_ICON[entry.key];
+                    return (
+                      <Hint
+                        key={entry.key}
+                        label={`${entry.label} · ${tabCount(progress, entry.key)}`}
+                        side={narrow ? "top" : "right"}
+                      >
+                        <TabsPrimitive.Trigger
+                          value={entry.key}
+                          className="cb-mark"
+                          data-mark={entry.key}
+                          aria-label={tabName(progress, entry.key)}
+                        >
+                          <Icon className="cb-mark-icon" aria-hidden />
+                          <small className="sr-only" data-testid={`count-${entry.key}`}>
+                            {tabCount(progress, entry.key)}
+                          </small>
+                        </TabsPrimitive.Trigger>
+                      </Hint>
+                    );
+                  })}
+                </TabsPrimitive.List>
+                <TabsContent value="cards" className="contents">
+                  <CardsTab />
+                </TabsContent>
+                <TabsContent value="awards" className="contents">
+                  <AwardsBook data={data} />
+                </TabsContent>
+                <TabsContent value="profile" className="contents">
+                  <ProfileBook data={data} equipError={equipError} />
+                </TabsContent>
+                <TabsContent value="character" className="contents">
+                  <CharacterBook items={data.cosmetics} />
+                </TabsContent>
+              </div>
+            </Tabs>
+          </BookPagerExtra.Provider>
+        </div>
+      </BookModeContext.Provider>
     </CollectionProvider>
   );
 }

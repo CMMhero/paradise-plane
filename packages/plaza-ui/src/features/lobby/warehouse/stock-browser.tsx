@@ -65,8 +65,8 @@ function Row({ item, showCategory }: { item: WarehouseItem; showCategory: boolea
   const band = bandOf(item.qty_free);
   return (
     <tr className="align-top">
-      <td className="py-2 pr-2">
-        <div className="text-13 leading-snug font-medium break-words">{item.description || item.material_code}</div>
+      <td className="min-w-0 py-2 pr-2 [overflow-wrap:anywhere]">
+        <div className="text-13 leading-snug font-medium">{item.description || item.material_code}</div>
         <div className="mt-0.5 flex flex-wrap items-center gap-1 text-12 text-secondary">
           <span className="font-mono">{item.material_code}</span>
           {showCategory && <span>· {WAREHOUSE_CATEGORY_INFO[item.category].label}</span>}

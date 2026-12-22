@@ -48,7 +48,7 @@ function DialogContent({
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(
-          "fixed inset-x-0 bottom-0 z-50 grid max-h-[90dvh] w-full gap-4 overflow-y-auto rounded-t-2xl bg-surface-1 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-13 text-primary shadow-overlay-200 duration-100 outline-none sm:inset-x-auto sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:max-w-sm sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl sm:pb-4",
+          "fixed inset-x-0 bottom-0 z-50 grid max-h-[90dvh] w-full min-w-0 grid-cols-[minmax(0,1fr)] gap-4 overflow-x-hidden overflow-y-auto overscroll-contain [overflow-wrap:anywhere] rounded-t-2xl bg-surface-1 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-13 text-primary shadow-overlay-200 duration-100 outline-none sm:inset-x-auto sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:w-[calc(100vw-2rem)] sm:max-w-sm sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl sm:pb-4",
           className,
         )}
         {...props}
@@ -83,7 +83,7 @@ function DialogFooter({
     <div
       data-slot="dialog-footer"
       className={cn(
-        "-mx-4 -mb-4 flex flex-col-reverse gap-2 bg-surface-2 p-4 sm:flex-row sm:justify-end sm:rounded-b-2xl",
+        "-mx-4 -mb-4 flex flex-col-reverse gap-2 bg-surface-2 p-4 sm:flex-row sm:flex-wrap sm:justify-end sm:rounded-b-2xl",
         className,
       )}
       {...props}
@@ -102,7 +102,7 @@ function DialogTitle({ className, ...props }: React.ComponentProps<typeof Dialog
   return (
     <DialogPrimitive.Title
       data-slot="dialog-title"
-      className={cn("font-heading text-16 leading-none font-medium", className)}
+      className={cn("pr-8 font-heading text-16 leading-snug font-medium [overflow-wrap:anywhere]", className)}
       {...props}
     />
   );
@@ -113,7 +113,7 @@ function DialogDescription({ className, ...props }: React.ComponentProps<typeof 
     <DialogPrimitive.Description
       data-slot="dialog-description"
       className={cn(
-        "text-14 text-secondary *:[a]:underline *:[a]:underline-offset-3 *:[a]:hover:text-primary",
+        "text-14 text-secondary [overflow-wrap:anywhere] *:[a]:underline *:[a]:underline-offset-3 *:[a]:hover:text-primary",
         className,
       )}
       {...props}

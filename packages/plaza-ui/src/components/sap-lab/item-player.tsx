@@ -5,6 +5,7 @@ import { cn } from "../../lib/utils";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
+import { TableScroll } from "../ui/table-scroll";
 import { RadioGroup, RadioGroupItem } from "../ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
 
@@ -30,32 +31,34 @@ function Exhibits({ tables }: { tables: Extract<SapItemView, { kind: "choice" | 
   return (
     <div className="flex flex-col gap-3">
       {tables.map((exhibit) => (
-        <figure key={exhibit.title} className="overflow-x-auto rounded-lg bg-layer-2">
-          <figcaption className="bg-layer-2/50 px-3 py-1.5 text-12 font-semibold text-secondary">
+        <figure key={exhibit.title} className="min-w-0 rounded-lg bg-layer-2">
+          <figcaption className="bg-layer-2/50 px-3 py-1.5 text-12 font-semibold text-secondary [overflow-wrap:anywhere]">
             {exhibit.title}
           </figcaption>
-          <table className="w-full text-14">
-            <thead className="text-left text-12 text-secondary">
-              <tr>
-                {exhibit.columns.map((column) => (
-                  <th key={column} scope="col" className="px-3 py-1.5 font-medium">
-                    {column}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {exhibit.rows.map((row, i) => (
-                <tr key={i} className="odd:bg-layer-transparent-hover">
-                  {row.map((cell, j) => (
-                    <td key={j} className="px-3 py-1.5 tabular-nums">
-                      {cell || "-"}
-                    </td>
+          <TableScroll label={exhibit.title}>
+            <table className="w-full text-14">
+              <thead className="text-left text-12 text-secondary">
+                <tr>
+                  {exhibit.columns.map((column) => (
+                    <th key={column} scope="col" className="px-3 py-1.5 font-medium">
+                      {column}
+                    </th>
                   ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {exhibit.rows.map((row, i) => (
+                  <tr key={i} className="odd:bg-layer-transparent-hover">
+                    {row.map((cell, j) => (
+                      <td key={j} className="px-3 py-1.5 tabular-nums">
+                        {cell || "-"}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableScroll>
         </figure>
       ))}
     </div>

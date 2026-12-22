@@ -186,7 +186,7 @@ describe("PlazaApp under React 18", () => {
     const page = await render("/acme/plaza/arena?tab=leaderboard");
     // The leaderboard has tabs of its own inside this one.
     const tabs = [...page.container.querySelectorAll('[role="tablist"][aria-label="Arena"] > [role="tab"]')];
-    expect(tabs.map((tab) => tab.textContent)).toEqual(["XP", "Leaderboard", "Badges"]);
+    expect(tabs.map((tab) => tab.textContent)).toEqual(["XP", "Leaderboard", "Achievements"]);
     expect(tabs.find((tab) => tab.getAttribute("data-state") === "active")?.textContent).toBe("Leaderboard");
     expect(page.container.querySelector('[role="tablist"]')?.className).toContain("overflow-x-auto");
     await page.unmount();

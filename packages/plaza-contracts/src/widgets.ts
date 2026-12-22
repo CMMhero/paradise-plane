@@ -435,8 +435,8 @@ export const WIDGETS = {
   },
   badges: {
     ...session,
-    name: "Badges",
-    description: "The badges you pinned to your profile, or your latest.",
+    name: "Achievements",
+    description: "The achievements you pinned to your profile, or your latest.",
     minSize: "1x1",
     maxSize: "4x4",
     defaultSize: "2x1",

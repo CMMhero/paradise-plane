@@ -26,7 +26,8 @@
   animation: none;
 }
 
-/* The packs row over the book: the daily pack and the packs waiting side by side, stacked on a phone. */
+/* The packs row over the book: the daily pack and the packs waiting side by side, stacked in a narrow hub (a phone,
+   the lobby panel). The hub is the `cb-hub` container (flip-book.css). */
 .cb-packs {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -36,7 +37,7 @@
 .cb-packs .pk-mini {
   width: 44px;
 }
-@media (min-width: 640px) {
+@container cb-hub (width > 544px) {
   .cb-packs .pk-mini {
     width: 60px;
   }

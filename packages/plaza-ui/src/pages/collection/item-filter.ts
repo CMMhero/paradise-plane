@@ -155,13 +155,15 @@ export function filterItems<T>(items: readonly T[], metaOf: (item: T) => ItemMet
   };
 }
 
-export const ITEM_PARAM_KEYS = ["q", "owned", "rarity", "cat", "tier", "sort"] as const;
+/** `category` is read (an old long name for `cat`) and cleared on the next write, never written. */
+export const ITEM_PARAM_KEYS = ["q", "owned", "rarity", "cat", "category", "tier", "sort"] as const;
 
 export const itemFilterToParams = (f: ItemFilter): Record<string, string | undefined> => ({
   q: f.q.trim() || undefined,
   owned: ownedToParam(f.owned),
   rarity: joinList(f.rarity),
   cat: joinList(f.category),
+  category: undefined,
   tier: joinList(f.tier),
   sort: f.sort === "default" ? undefined : f.sort,
 });
@@ -169,28 +171,45 @@ export const itemFilterToParams = (f: ItemFilter): Record<string, string | undef
 export const itemFilterToSearch = (f: ItemFilter, current = new URLSearchParams()): URLSearchParams =>
   mergeParams(current, ITEM_PARAM_KEYS, itemFilterToParams(f));
 
+/**
+ * Category values that no longer exist. Awards had a "badges" kind until badges and achievements became one list
+ * (2.41.2): an old link or saved filter with it lands on the earned achievements instead of an empty book.
+ */
+const LEGACY_CATEGORIES = new Set(["badges"]);
+
+/** Drops retired categories; a filter that asked for badges asks for what is earned instead. */
+export function migrateItemFilter(filter: ItemFilter): ItemFilter {
+  if (!filter.category.some((value) => LEGACY_CATEGORIES.has(value))) return filter;
+  return {
+    ...filter,
+    category: filter.category.filter((value) => !LEGACY_CATEGORIES.has(value)),
+    owned: filter.owned === "all" ? "owned" : filter.owned,
+  };
+}
+
 export function itemFilterFromParams(params: URLSearchParams): ItemFilter {
   const sort = params.get("sort") as ItemSort | null;
-  return {
+  return migrateItemFilter({
     q: params.get("q")?.slice(0, 80) ?? "",
     owned: ownedFromParam(params.get("owned")),
     rarity: parseList(params.get("rarity"), RARITY_ORDER),
-    category: parseList(params.get("cat")),
+    // `category` is the long name some old links used for `cat`.
+    category: parseList(params.get("cat") ?? params.get("category")),
     tier: parseList(params.get("tier"), ["0", "1", "2", "3"] as const),
     sort: sort && ITEM_SORTS.includes(sort) ? sort : "default",
-  };
+  });
 }
 
 export function itemFilterFromStored(value: unknown): ItemFilter {
   const raw = asRecord(value);
   const sort = asString(raw.sort) as ItemSort;
   const owned = asString(raw.owned);
-  return {
+  return migrateItemFilter({
     q: asString(raw.q).slice(0, 80),
     owned: owned === "owned" || owned === "missing" ? owned : "all",
     rarity: asStringList(raw.rarity, RARITY_ORDER),
     category: asStringList(raw.category),
     tier: asStringList(raw.tier, ["0", "1", "2", "3"] as const),
     sort: ITEM_SORTS.includes(sort) ? sort : "default",
-  };
+  });
 }

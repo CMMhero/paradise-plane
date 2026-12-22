@@ -371,7 +371,7 @@ test("locked parts show a lock and their level, explain themselves and do not ch
   const crown = tileOf(host, "Hat", "Crown");
   expect(crown.hasAttribute("data-locked")).toBe(true);
   expect(crown.textContent).toContain("Lv 22");
-  expect(crown.textContent).toContain("Unlocks at level 22, or with the Juara Harian badge");
+  expect(crown.textContent).toContain("Unlocks at level 22, or with the Juara Harian achievement");
   const input = crown.querySelector("input")!;
   expect(input.getAttribute("aria-disabled")).toBe("true");
   expect(input.disabled).toBe(false);
@@ -380,7 +380,7 @@ test("locked parts show a lock and their level, explain themselves and do not ch
   await flush();
   expect(saveAvatar).not.toHaveBeenCalled();
   expect(host.querySelector('[role="status"]')!.textContent).toBe(
-    "Crown hat is locked. Unlocks at level 22, or with the Juara Harian badge.",
+    "Crown hat is locked. Unlocks at level 22, or with the Juara Harian achievement.",
   );
   const round = tileOf(host, "Glasses", "Round");
   expect(round.hasAttribute("data-locked")).toBe(false);

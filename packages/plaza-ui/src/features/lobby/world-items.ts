@@ -12,7 +12,7 @@ import {
 import { easeInOutCubic, easeOutBack } from "./procedural";
 import { HAND_REST_X, HAND_REST_Y } from "./figure-draw";
 import type { throwPlane as ThrowPlane } from "./world-fx";
-import { CUBE } from "./world-gadgets";
+import { CUBE_CYCLE, drawCubeState, nextCubeTwist, RubikCube, solvedState, storedTwist } from "./rubik-cube";
 import { chance, playFrame, readPlay, say, sendPlay, writePlay } from "./world-play";
 
 /**
@@ -47,13 +47,12 @@ export const SHOW_MS = 2_400;
 export const CAR_MS = 6_000;
 export const FAN_MS = 5_000;
 const SQUEEZE_MS = 500;
-const TWIST_MS = 420;
 const SPIN_MS = 3_000;
 const SHAKE_MS = 1_600;
 const DOODLE_MS = 4_000;
 const PLANE_GONE_MS = 1_600;
 /** Twists to solve the cube again (the same as the lounge's cube). */
-export const CUBE_SOLVE = 12;
+export const CUBE_SOLVE = CUBE_CYCLE;
 /** Your own plays are spaced at least this far apart (the server allows one a second after a burst). */
 const LOCAL_GAP_MS = 400;
 
@@ -111,7 +110,36 @@ export const resetItems = () => {
   live.clear();
   lastSent = -Infinity;
   sprites.clear();
+  cubes.clear();
 };
+
+// ---------------------------------------------------------------------------------------------
+// Cubes in hand (rubik-cube.ts): one per person, kept between plays
+// ---------------------------------------------------------------------------------------------
+
+const cubes = new Map<string, RubikCube>();
+/** The cube `sub` holds; yours starts from this browser's count, someone else's solved until they twist. */
+export function heldCube(sub: string): RubikCube {
+  let cube = cubes.get(sub);
+  if (!cube) {
+    cube = new RubikCube();
+    if (sub === playFrame()?.you) {
+      const { seed, twists } = storedTwist("item.cube");
+      cube.setTwist(seed, twists);
+    }
+    cubes.set(sub, cube);
+  }
+  return cube;
+}
+/** Your cube, for the inventory panel (before you are in a room it is the one in this browser). */
+export const yourCube = (): RubikCube => heldCube(playFrame()?.you ?? "you");
+
+const twistListeners = new Set<() => void>();
+/** Calls `listener` after each of your own twists (the panel repaints its preview). */
+export function onCubeTwist(listener: () => void): () => void {
+  twistListeners.add(listener);
+  return () => void twistListeners.delete(listener);
+}
 
 // ---------------------------------------------------------------------------------------------
 // Sound: one short squeak, synthesised (no files). Sound is a bonus, never a requirement.
@@ -184,7 +212,9 @@ function run(play: Play) {
       return;
     case "cube": {
       const twists = n ?? 1;
-      if (twists % CUBE_SOLVE === 0) say("🧊 Solved!", overHead(from), 2_400, now);
+      const cube = heldCube(sub);
+      cube.setTwist(seed, twists, now);
+      if (cube.solved()) say("🧊 Solved!", overHead(from), 2_400, now);
       else say(`Twist ${twists % CUBE_SOLVE}/${CUBE_SOLVE}`, overHead(from), 1_000, now);
       return;
     }
@@ -217,16 +247,16 @@ export function playCarried(id: string | null | undefined, act: ItemAct, now = D
   if (now - lastSent < LOCAL_GAP_MS) return null;
   lastSent = now;
   let n: number | undefined;
-  if (act === "use" && item.play === "cube") {
-    n = readPlay<number>("item.cube", 0) + 1;
-    writePlay("item.cube", n);
-    if (n % CUBE_SOLVE === 0) {
-      // Your own tally of solves, kept in this browser like the lounge cube's twists.
-      const solves = readPlay<number>("item.cube.solves", 0) + 1;
-      writePlay("item.cube.solves", solves);
-    }
+  let seed = String(now);
+  const twist = act === "use" && item.play === "cube";
+  if (twist) {
+    // Your cube in hand is made from the stored count before it moves on, so the first twist turns too.
+    heldCube(frame.you);
+    // The cycle's seed travels with the count, so every screen turns the same layer.
+    const next = nextCubeTwist("item.cube", now);
+    seed = next.seed;
+    n = next.twists;
   }
-  const seed = String(now);
   run({
     item,
     act,
@@ -238,6 +268,11 @@ export function playCarried(id: string | null | undefined, act: ItemAct, now = D
     room: frame.room,
     now,
   });
+  if (twist && heldCube(frame.you).solved()) {
+    // Your own tally of solves, kept in this browser like the lounge cube's twists.
+    writePlay("item.cube.solves", readPlay<number>("item.cube.solves", 0) + 1);
+  }
+  if (twist) for (const listener of twistListeners) listener();
   sendPlay({ kind: "item", item: item.id, act, seed, ...(n === undefined ? {} : { n }) });
   return act === "use" && item.play === "paper" ? "pad" : "done";
 }
@@ -279,17 +314,14 @@ const round = (ctx: Ctx, x: number, y: number, w: number, h: number, r: number) 
   ctx.fill();
 };
 
-/** A scrambled cube's sticker `i` after `twists` (the same on every screen). */
-const sticker = (twists: number, i: number) => CUBE[Math.floor(chance(`${twists}:${i}`) * 6)]!;
-/** A solved cube's top face reads as three bands, so a solve is plain at a glance. */
-const SOLVED = [1, 1, 1, 2, 2, 2, 3, 3, 3] as const;
+/** A solved cube, for the item's still art (made on first use: rubik-cube.ts sits in an import cycle via world-play.ts). */
+let solvedCube: Uint8Array | null = null;
 
 /**
- * Paints `item` in a 24-unit box centred on the origin. `t` is 0..1 through a play (a twist, a
- * spin) or 0 at rest; `n` the cube's twist count. Used for the sprites, the live frames and the
- * panel's previews.
+ * Paints `item` in a 24-unit box centred on the origin. `t` is 0..1 through a play (a squeeze, a
+ * spin) or 0 at rest. Used for the sprites, the live frames and the panel's previews.
  */
-export function paintItem(ctx: Ctx, item: Pick<InventoryItemDef, "id" | "play">, t = 0, n = 0) {
+export function paintItem(ctx: Ctx, item: Pick<InventoryItemDef, "id" | "play">, t = 0) {
   switch (item.play) {
     case "duck": {
       const gold = item.id === "golden-duck";
@@ -318,26 +350,10 @@ export function paintItem(ctx: Ctx, item: Pick<InventoryItemDef, "id" | "play">,
       ctx.restore();
       return;
     }
-    case "cube": {
-      const turn = t > 0 ? (1 - easeOutBack(easeInOutCubic(t), 1.2)) * (Math.PI / 2) : 0;
-      ctx.fillStyle = "rgba(0,0,0,0.25)";
-      round(ctx, -8.4, -7.4, 18, 18, 4);
-      ctx.fillStyle = "#1b1b1f";
-      round(ctx, -9, -9, 18, 18, 4);
-      for (let i = 0; i < 9; i++) {
-        const row = Math.floor(i / 3);
-        ctx.save();
-        if (row === 0 && turn !== 0) {
-          ctx.translate(0, -5.4);
-          ctx.rotate(turn);
-          ctx.translate(0, 5.4);
-        }
-        ctx.fillStyle = n % CUBE_SOLVE === 0 ? CUBE[SOLVED[i]!]! : sticker(n, i);
-        round(ctx, -7.6 + (i % 3) * 5.4, -7.6 + row * 5.4, 4.6, 4.6, 1.1);
-        ctx.restore();
-      }
+    case "cube":
+      // The live cube in a hand is drawn by `heldCube`; this is the still art (a solved cube).
+      drawCubeState(ctx, (solvedCube ??= solvedState()), 0, 0, 22);
       return;
-    }
     case "car": {
       ctx.fillStyle = "#1b1b1f";
       for (const [x, y] of [
@@ -505,17 +521,15 @@ function motionOf(entry: Live | null, item: InventoryItemDef, now: number, reduc
   const span =
     item.play === "duck"
       ? SQUEEZE_MS
-      : item.play === "cube"
-        ? TWIST_MS
-        : item.play === "spin"
-          ? SPIN_MS
-          : item.play === "snow"
-            ? SHAKE_MS
-            : item.play === "fan"
-              ? FAN_MS
-              : item.play === "paper"
-                ? DOODLE_MS
-                : 0;
+      : item.play === "spin"
+        ? SPIN_MS
+        : item.play === "snow"
+          ? SHAKE_MS
+          : item.play === "fan"
+            ? FAN_MS
+            : item.play === "paper"
+              ? DOODLE_MS
+              : 0;
   return span > 0 && since < span ? Math.max(0.001, since / span) : 0;
 }
 
@@ -545,19 +559,22 @@ export function drawHeldItem(ctx: Ctx, sub: string, carry: string, facing: Lobby
     y += (-R * 2.9 - y) * up;
     scale = 1 + 0.6 * pop * up;
   }
-  const t = motionOf(playing, item, now, reduced);
   const size = SIZE * scale;
+  if (item.play === "cube") {
+    // The cube is a real one (rubik-cube.ts): a cached sprite at rest, the layer turning live. The
+    // sprite's density ignores the show pop's scale, so the pop does not rebuild it.
+    const density = (playFrame()?.scale ?? 2) * (typeof window === "undefined" ? 1 : window.devicePixelRatio || 1);
+    heldCube(sub).draw(ctx, x, y, size * 0.92, now, reduced, density / scale);
+    return;
+  }
+  const t = motionOf(playing, item, now, reduced);
   ctx.save();
   ctx.translate(x, y);
   if (item.play === "snow" && t > 0) ctx.translate(Math.sin(t * TAU * 5) * 1.6, 0);
   if (t > 0) {
     // Mid-play: drawn live for its few hundred milliseconds.
     ctx.scale(size / 24, size / 24);
-    paintItem(ctx, item, t, playing?.n ?? 0);
-  } else if (item.play === "cube" && playing?.n) {
-    // The cube keeps its last twist on screen.
-    ctx.scale(size / 24, size / 24);
-    paintItem(ctx, item, 0, playing.n);
+    paintItem(ctx, item, t);
   } else {
     const sprite = spriteOf(item);
     if (sprite) ctx.drawImage(sprite, -size / 2, -size / 2, size, size);

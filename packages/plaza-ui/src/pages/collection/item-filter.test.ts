@@ -148,4 +148,19 @@ describe("item filter state", () => {
     expect(itemFilterFromStored(null)).toEqual(DEFAULT_ITEM_FILTER);
     expect(itemFilterFromStored({ sort: "zzz", owned: 9, rarity: ["nope"] })).toEqual(DEFAULT_ITEM_FILTER);
   });
+  test("the retired badges category lands on earned achievements, from a link or from storage", () => {
+    const earned = { ...DEFAULT_ITEM_FILTER, owned: "owned" as const };
+    expect(itemFilterFromParams(new URLSearchParams("cat=badges"))).toEqual(earned);
+    expect(itemFilterFromParams(new URLSearchParams("category=badges"))).toEqual(earned);
+    expect(itemFilterFromParams(new URLSearchParams("cat=trophies,badges&owned=0"))).toEqual({
+      ...DEFAULT_ITEM_FILTER,
+      owned: "missing",
+      category: ["trophies"],
+    });
+    expect(itemFilterFromStored({ category: ["badges"] })).toEqual(earned);
+    // The long key is never written back: the next change clears it from the address.
+    expect(itemFilterToSearch(earned, new URLSearchParams("category=badges&tab=awards")).toString()).toBe(
+      "tab=awards&owned=1",
+    );
+  });
 });

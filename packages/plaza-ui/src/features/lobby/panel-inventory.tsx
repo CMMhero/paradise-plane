@@ -17,7 +17,8 @@ import { useCarry, useInventory } from "./inventory-api";
 import { PanelHeader } from "./panel-header";
 import { PanelPaper } from "./panel-paper";
 import { toneColour } from "./showcase-draw";
-import { cubeSolves, itemVerb, paintItem, playCarried } from "./world-items";
+import { cubeSolves, itemVerb, onCubeTwist, paintItem, playCarried, yourCube } from "./world-items";
+import { playFrame } from "./world-play";
 
 /**
  * The Inventory panel (Apps > You > Inventory, or I): every item you own with its picture, name and
@@ -42,6 +43,53 @@ export const PAD_OBJECT: RoomObject = {
   h: 12,
   stand: { x: 0, y: 0 },
 };
+
+/**
+ * Your own cube, large, in the state your twists left it (rubik-cube.ts). It paints once, and only
+ * runs frames while a layer turns after a twist (none under reduced motion: the turn is instant).
+ */
+function CubePreview({ item, size = 72 }: { item: InventoryItemDef; size?: number }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const [painted, setPainted] = useState(false);
+  useEffect(() => {
+    const canvas = ref.current;
+    const ctx = canvas?.getContext?.("2d");
+    if (!canvas || !ctx) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = size * dpr;
+    canvas.height = size * dpr;
+    const reduced = () =>
+      playFrame()?.reducedMotion ?? window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+    let frame = 0;
+    const draw = () => {
+      const now = Date.now();
+      const cube = yourCube();
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, size, size);
+      cube.paint(ctx, size / 2, size / 2, size * 0.78, now, reduced());
+      frame = cube.turning(now, reduced()) ? requestAnimationFrame(draw) : 0;
+    };
+    draw();
+    setPainted(true);
+    const stop = onCubeTwist(() => {
+      if (!frame) draw();
+    });
+    return () => {
+      stop();
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, [size]);
+  return (
+    <span
+      className="relative grid shrink-0 place-items-center rounded-lg bg-layer-2"
+      style={{ width: size, height: size, boxShadow: `inset 0 0 0 2px ${toneColour(item.rarity)}` }}
+      aria-hidden
+    >
+      <canvas ref={ref} style={{ width: size, height: size }} className={cn(!painted && "hidden")} />
+      {!painted && <span className="text-24">{item.emoji}</span>}
+    </span>
+  );
+}
 
 /** The item's own art on a small canvas, or its emoji where there is no canvas. */
 export function ItemPreview({ item, size = 48 }: { item: InventoryItemDef; size?: number }) {
@@ -161,7 +209,7 @@ export function InventoryPanel({
               {carried ? (
                 <div className="flex flex-col gap-3">
                   <div className="flex items-center gap-3">
-                    <ItemPreview item={carried} />
+                    {carried.play === "cube" ? <CubePreview item={carried} /> : <ItemPreview item={carried} />}
                     <div className="min-w-0">
                       <p className="truncate font-medium">{carried.name}</p>
                       <p className="text-12 text-secondary">

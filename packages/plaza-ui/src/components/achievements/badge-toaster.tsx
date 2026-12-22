@@ -1,6 +1,7 @@
 import type { EarnedBadge } from "@plaza/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { Toast } from "radix-ui";
+import { TOAST_ROOT_CLASS, ToastStackViewport } from "../ui/toast-stack";
 import { useEffect, useRef, useState } from "react";
 import { ACHIEVEMENTS_KEY, fetchAchievements, postSeen, TIER_LABEL } from "../../lib/streaks-api";
 
@@ -34,7 +35,7 @@ export function BadgeToaster() {
           onOpenChange={(open) => {
             if (!open) setQueue((current) => current.filter((item) => key(item) !== key(badge)));
           }}
-          className="flex items-center gap-3 rounded-xl bg-surface-1 p-4 text-primary shadow-overlay-100"
+          className={TOAST_ROOT_CLASS}
         >
           <span
             className="grid size-10 shrink-0 place-items-center rounded-lg bg-accent-primary/10 text-24"
@@ -42,15 +43,15 @@ export function BadgeToaster() {
           >
             {badge.emoji}
           </span>
-          <div className="flex flex-col gap-0.5">
-            <Toast.Title className="text-14 font-semibold">Badge earned</Toast.Title>
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <Toast.Title className="text-14 font-semibold">Achievement earned</Toast.Title>
             <Toast.Description className="text-14 text-secondary">
               {badge.name} · {TIER_LABEL(badge.tier)}
             </Toast.Description>
           </div>
         </Toast.Root>
       ))}
-      <Toast.Viewport className="fixed right-0 bottom-0 z-50 flex w-full max-w-sm flex-col gap-2 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] outline-none" />
+      <ToastStackViewport order={3} />
     </Toast.Provider>
   );
 }

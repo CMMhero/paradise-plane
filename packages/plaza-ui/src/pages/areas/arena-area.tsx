@@ -11,7 +11,7 @@ export function ArenaArea() {
       tabs={[
         { key: "xp", label: "XP", feature: "arena", content: <XpPage /> },
         { key: "leaderboard", label: "Leaderboard", feature: "arena", content: <LeaderboardPage /> },
-        { key: "badges", label: "Badges", feature: "arena", content: <AchievementList /> },
+        { key: "badges", label: "Achievements", feature: "arena", content: <AchievementList /> },
       ]}
     />
   );

@@ -15,7 +15,7 @@ export function GameStatsPanel({ stats, highlight }: { stats: GameStats; highlig
 
   return (
     <div className="flex flex-col gap-4">
-      <dl className="grid grid-cols-4 gap-2 text-center">
+      <dl className="grid grid-cols-2 gap-2 text-center min-[360px]:grid-cols-4">
         {figures.map(([label, value]) => (
           <div key={label} className="flex flex-col-reverse gap-0.5">
             <dt className="text-12 text-secondary">{label}</dt>

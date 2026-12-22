@@ -8,6 +8,18 @@ Date format: YYYY-MM-DD. Commit references point to this repository.
 
 ## 2026-12-22
 
+### Version 2.41.2
+
+- **2.41.1 to 2.41.2, patch.** Plaza 2.41.2 vendored into Space plus small-screen
+  fixes. No migration, no operator step beyond the Plaza deploy. Why patch:
+  polish and fixes on top of 2.41.1.
+  - Collection book: container-width layout (fits the lobby panel), scrollable
+    ribbon, icon bookmarks, corner page curl; badges and achievements are one list.
+  - Lobby: isometric 3D Rubik's cube with exact layer turns.
+  - Profile card plates; division dashboard headline without the accent line.
+  - Text and GUI overflow fixes for popups, sidebar, chat, tables and toasts in
+    Space, God Mode and Plaza.
+
 ### Version 2.41.1
 
 - **2.41.0 to 2.41.1, patch.** One patch after 2.41.0 shipped: Plaza 2.41.1
