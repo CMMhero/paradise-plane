@@ -25,10 +25,9 @@ type Props = { workspaceSlug: string; features: string[] | undefined; fallback: 
 export const PlazaHome = observer(function PlazaHome({ workspaceSlug, features, fallback, loading }: Props) {
   const { showWidgetSettings, toggleWidgetSettings } = useHome();
   const host = useHomeHostWidgets(workspaceSlug);
-  // data-space-home-board: globals.css hides Plaza's own Wrapped banner and overlay inside it, so
-  // Space's WrappedBanner (home/root.tsx) is the only Wrapped indicator on the home page.
+  // hideWrapped: Space's WrappedBanner (home/root.tsx) is the only Wrapped indicator on the home page.
   return (
-    <div data-space-home-board>
+    <div>
       <Suspense fallback={loading}>
         <PlazaHomeBoard
           basePath={`/${workspaceSlug}/plaza`}
@@ -40,6 +39,7 @@ export const PlazaHome = observer(function PlazaHome({ workspaceSlug, features, 
           fallback={fallback}
           customizing={showWidgetSettings}
           onCustomizingChange={toggleWidgetSettings}
+          hideWrapped
         />
       </Suspense>
     </div>

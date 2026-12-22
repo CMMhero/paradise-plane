@@ -19,7 +19,17 @@ Date format: YYYY-MM-DD. Commit references point to this repository.
   - One interaction prompt in the lobby; the old action-bar buttons are gone.
   - Collection: a preview and detail dialog for every collectible, a Showcase
     strip, "Show off" on every owned item, a phone menu and filter sheet.
-  - Operator step: Plaza first, migration 0090 (showcase kinds), then Space.
+  - Packs are now size x category: XS to XL (3, 5, 8, 12, 20 cards) and a
+    category such as Flange, Pipe or Valve (or Mixed). God Mode gifts and the
+    daily pack can pick both.
+  - Wrapped has division and department, work items by status, approvals,
+    rhythm (days, streaks) and Plaza stats. Space gains the signed endpoint
+    `users/<sub>/work-year/`. Space's home page shows one Wrapped card.
+  - People lists in Plaza show the real Space profile picture.
+  - Easter egg: a plane crosses the sky now and then (seen through lobby
+    windows; only its shadow on the garden grass).
+  - Operator steps: Plaza first, migrations 0090 (showcase kinds) and 0100
+    (pack categories), then Space (no Space migration).
 
 ### Version 2.39.0
 

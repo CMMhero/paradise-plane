@@ -20,7 +20,7 @@ export type PlazaHomeBoardProps = {
   hostWidgets?: HostWidgets;
   /** The host widgets the person has switched on, top to bottom: the top of the default Home. */
   hostEnabled?: readonly HostWidgetKey[];
-} & Pick<HomeBoardViewProps, "fallback" | "customizing" | "onCustomizingChange">;
+} & Pick<HomeBoardViewProps, "fallback" | "customizing" | "onCustomizingChange" | "hideWrapped">;
 
 /**
  * The home page's one widget grid for the host (Space): the host's own widgets and Plaza's in one
@@ -38,6 +38,7 @@ export function PlazaHomeBoard({
   fallback,
   customizing,
   onCustomizingChange,
+  hideWrapped,
 }: PlazaHomeBoardProps) {
   return (
     <PlazaRoot
@@ -53,6 +54,7 @@ export function PlazaHomeBoard({
             fallback={fallback}
             customizing={customizing}
             onCustomizingChange={onCustomizingChange}
+            hideWrapped={hideWrapped}
           />
         </div>
       </HostWidgetsProvider>
