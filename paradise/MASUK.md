@@ -247,8 +247,8 @@ God Mode (`/god-mode/`) offers the same methods as Space, in this order:
 1. **Continue as \<name\>**, when this browser already has a Space session for a
    Super Admin. One click, no second sign-in.
 2. **Sign in with a passkey**, the same passkeys people add in Space.
-3. **Email**, then one of: email code, authenticator app, recovery code, or
-   password.
+3. **Email**, then the password. The form opens on the password; the email
+   code, authenticator app and recovery code sit under "Other ways".
 
 QR sign-in is not offered. A QR session proves nothing about the computer
 itself, and Space already makes such sessions confirm before sensitive changes;

@@ -90,7 +90,10 @@ export function godModeAddress(origin: string, basePath: string | undefined): st
   return `${origin.replace(/\/+$/, "")}${jalur === "//" ? "/" : jalur}`;
 }
 
-/** Methods offered under the email field, in this order. Password is always last: it is the fallback. */
+/** What the screen opens on under the email field: the password form. The other methods sit under "Other ways". */
+export const DEFAULT_SIGN_IN_METHOD: TSignInMethod = "password";
+
+/** Methods offered under the email field, in this order. Password is always last in the list: it is the fallback. */
 export function codeMethods(options: TGodModeSignInOptions | undefined): TSignInMethod[] {
   const cara: TSignInMethod[] = [];
   if (options?.email_code) cara.push("email");

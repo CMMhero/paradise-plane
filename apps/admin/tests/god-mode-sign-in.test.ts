@@ -6,7 +6,7 @@
  */
 
 import { describe, expect, it } from "vite-plus/test";
-import { codeMethods, errorKey, godModeAddress, passkeyState } from "@/lib/masuk/god-mode-sign-in";
+import { codeMethods, DEFAULT_SIGN_IN_METHOD, errorKey, godModeAddress, passkeyState } from "@/lib/masuk/god-mode-sign-in";
 import type { TGodModeSignInOptions } from "@/lib/masuk/god-mode-sign-in";
 
 const OPSI: TGodModeSignInOptions = {
@@ -39,6 +39,11 @@ describe("passkeyState", () => {
 });
 
 describe("codeMethods", () => {
+  test("the screen opens on the password, which is always one of the methods", () => {
+    expect(DEFAULT_SIGN_IN_METHOD).toBe("password");
+    expect(codeMethods(OPSI)).toContain(DEFAULT_SIGN_IN_METHOD);
+  });
+
   it("keeps the password last, always", () => {
     expect(codeMethods(OPSI)).toEqual(["email", "totp", "recovery", "password"]);
     expect(codeMethods({ ...OPSI, email_code: false, totp: false, recovery: false })).toEqual(["password"]);

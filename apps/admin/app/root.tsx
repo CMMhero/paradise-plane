@@ -18,6 +18,17 @@ import type { Route } from "./+types/root";
 // fonts (side-effect imports, memuat font global)
 // oxlint-disable no-unassigned-import
 import "@fontsource-variable/plus-jakarta-sans";
+// The fonts people pick in Space Preferences (KEP-64): God Mode follows the same `data-font` choice, so it needs
+// the same @font-face rules. Only @font-face here; a file downloads only when that font is in use.
+import "@fontsource-variable/inter";
+import "@fontsource-variable/geist";
+import "@fontsource-variable/figtree";
+import "@fontsource-variable/bricolage-grotesque";
+import "@fontsource-variable/archivo";
+import "@fontsource-variable/sora";
+import "@fontsource-variable/shantell-sans";
+import "@fontsource-variable/jetbrains-mono";
+import "@fontsource-variable/source-serif-4";
 import uiFontWoff2 from "@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2?url";
 // Berat 400 SAJA, bukan seluruh paket.
 //
