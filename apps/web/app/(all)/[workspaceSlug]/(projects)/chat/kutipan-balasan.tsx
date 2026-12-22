@@ -51,7 +51,13 @@ export function KutipanBalasan(props: Props) {
         {ikon}
         <span className="truncate">{nama}</span>
       </span>
-      <span className={cn("line-clamp-2 text-12", terang ? "text-on-color/70" : "text-tertiary", miring && "italic")}>
+      <span
+        className={cn(
+          "line-clamp-2 text-12 [overflow-wrap:anywhere]",
+          terang ? "text-on-color/70" : "text-tertiary",
+          miring && "italic"
+        )}
+      >
         {isi}
       </span>
     </>

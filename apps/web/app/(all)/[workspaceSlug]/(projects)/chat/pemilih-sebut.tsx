@@ -160,7 +160,7 @@ export function DaftarSebut({ cocok, sorot, onSorot, onPilih }: TDaftarProps) {
       // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
       role="listbox"
       aria-label={t("chatkartu_ui.mention_label")}
-      className="absolute right-0 bottom-full left-0 z-20 mb-1 max-h-64 overflow-y-auto rounded-popover border border-subtle bg-surface-1 py-1 shadow-overlay-200"
+      className="absolute right-0 bottom-full left-0 z-20 mb-1 max-h-[min(16rem,40dvh)] overflow-y-auto rounded-popover border border-subtle bg-surface-1 py-1 shadow-overlay-200"
     >
       {cocok.length === 0 ? (
         <p className="px-3 py-2 text-12 text-tertiary">{t("chatkartu_ui.mention_none")}</p>

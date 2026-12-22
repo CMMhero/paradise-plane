@@ -952,7 +952,7 @@ function ChatPage() {
                       ini, lalu mereka memutuskan sendiri mau gabung atau tidak.
                       Meneleponkan dering ke belasan orang sekaligus akan jadi
                       gangguan, bukan fitur. */}
-                  <div className="ml-auto flex items-center gap-1">
+                  <div className="ml-auto flex shrink-0 items-center gap-1">
                     <IconButton
                       type="button"
                       onClick={() => mulaiKonferensi(false)}
@@ -1028,7 +1028,9 @@ function ChatPage() {
                       dan yang menekan cuma menunggu tanpa tahu sebabnya.
                       Tidak ada tombol sama sekali di catatan diri sendiri:
                       menelepon diri sendiri cuma berdering tanpa ujung. */}
-                  <div className={cn("ml-auto flex items-center gap-1", dengan === currentUser?.id && "hidden")}>
+                  <div
+                    className={cn("ml-auto flex shrink-0 items-center gap-1", dengan === currentUser?.id && "hidden")}
+                  >
                     <IconButton
                       type="button"
                       onClick={() => telepon(false)}
