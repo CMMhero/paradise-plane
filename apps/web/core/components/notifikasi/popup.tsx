@@ -11,6 +11,8 @@ import { useTranslation } from "@plane/i18n";
 import { IconButton } from "@plane/propel/icon-button";
 import { Avatar } from "@plane/ui";
 import { cn, getFileURL } from "@plane/utils";
+// components
+import { PlazaAvatarBorder } from "@/components/plaza/plaza-cosmetics";
 
 export type TPopup = {
   /** Unik per kemunculan, bukan per pengirim: dua pesan dari orang yang sama
@@ -19,6 +21,8 @@ export type TPopup = {
   jenis: "pesan" | "kanal" | "tugas";
   judul: string;
   isi: string;
+  /** Pemilik `namaOrang`/`avatarUrl`, untuk gaya Plaza-nya. */
+  idOrang?: string | undefined;
   namaOrang?: string | undefined;
   avatarUrl?: string | undefined;
   tautan: string;
@@ -129,7 +133,9 @@ const KartuPopup = ({
       >
         <span className="relative mt-0.5 shrink-0">
           {punyaAvatar ? (
-            <Avatar name={data.namaOrang} src={getFileURL(data.avatarUrl ?? "")} size={36} shape="circle" />
+            <PlazaAvatarBorder userId={data.idOrang} size={36}>
+              <Avatar name={data.namaOrang} src={getFileURL(data.avatarUrl ?? "")} size={36} shape="circle" />
+            </PlazaAvatarBorder>
           ) : (
             <span className="grid size-9 place-items-center rounded-control bg-accent-primary/10">
               <Ikon className="size-4 text-accent-primary" />

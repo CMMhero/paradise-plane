@@ -134,7 +134,15 @@ const wallTaken = (room: LobbyRoomDef, wallBottom: number): [number, number][] =
   ...topDoorFrames(room).map((frame): [number, number] => [frame.x - 16, frame.x + frame.w + 16]),
 ];
 /** The room's windows in the top wall (none outdoors, in the library or the hallway). Blinds and light shafts use them too. */
-export function windowsOf(room: LobbyRoomDef): { x: number; y: number; w: number; h: number }[] {
+export function windowsOf(room: LobbyRoomDef): readonly WindowRect[] {
+  let found = WINDOWS.get(room);
+  if (!found) WINDOWS.set(room, (found = computeWindows(room)));
+  return found;
+}
+type WindowRect = { x: number; y: number; w: number; h: number };
+/** A room never changes after load, and the frame loop asks for its windows several times a frame. */
+const WINDOWS = new WeakMap<LobbyRoomDef, readonly WindowRect[]>();
+function computeWindows(room: LobbyRoomDef): WindowRect[] {
   if (NO_WINDOWS.has(room.id) || OUTDOOR.has(room.id)) return [];
   const taken = wallTaken(room, room.walk.minY - 26);
   const out: { x: number; y: number; w: number; h: number }[] = [];

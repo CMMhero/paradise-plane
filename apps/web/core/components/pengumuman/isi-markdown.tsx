@@ -22,6 +22,7 @@ import type { Components } from "react-markdown";
 import { cn } from "@plane/utils";
 // components
 import { MemberProfileTrigger } from "@/components/member-profile";
+import { PlazaName } from "@/components/plaza/plaza-cosmetics";
 import { KOMPONEN_MARKDOWN } from "@/components/wiki/pratinjau/teks";
 // lib
 import { PLUGIN_DIALEK, bolehDiklik, remarkBarisBaru, siapkanMarkdown } from "@/lib/markdown/pesan";
@@ -37,7 +38,7 @@ const pilBawaan = (pil: TPil): ReactNode =>
   pil.jenis === "sebut" ? (
     <MemberProfileTrigger userId={pil.id} className="align-baseline" openOnHover>
       <span className="rounded-sm bg-accent-subtle px-1 font-semibold text-accent-primary hover:opacity-85">
-        {pil.isi}
+        <PlazaName userId={pil.id}>{pil.isi}</PlazaName>
       </span>
     </MemberProfileTrigger>
   ) : (

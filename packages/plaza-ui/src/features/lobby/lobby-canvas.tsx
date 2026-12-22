@@ -769,7 +769,7 @@ export function LobbyCanvas({
         }
       }
       drawScene(ctx, {
-        interact: { target: ringed },
+        interact: { target: interact?.dormant() ? null : ringed },
         room,
         art,
         camera: camera.current,
@@ -851,7 +851,7 @@ export function LobbyCanvas({
       }
       selfTap.current = at;
     }
-    const hit = tapTarget(room, drawn.current, point, state.you, cam.scale, takenSeats(state));
+    const hit = tapTarget(room, drawn.current, point, null, cam.scale, takenSeats(state));
     // A person (body or name tag) beats every move-to: the tap only opens their card, and you stay
     // where you are. Walking up happens only if you then pick a wave, high five or pat.
     if (hit.kind === "person") {

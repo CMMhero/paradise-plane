@@ -137,7 +137,9 @@ export function InteractPrompt({ store, hidden, coarse, onActivate, onSelect }: 
       }
       const near = pointer !== null && Math.hypot(pointer.x - anchor.x, pointer.y - anchor.y) < WAKE_PX;
       if (near || el.matches(":hover, :focus-within")) idleSince = now;
-      el.dataset.state = now - idleSince > IDLE_MS ? "dormant" : near ? "active" : "idle";
+      const state = now - idleSince > IDLE_MS ? "dormant" : near ? "active" : "idle";
+      el.dataset.state = state;
+      store.setDormant(state === "dormant");
       const me = view.self ? view.project(view.self) : null;
       const selfTag: Rect | null = me
         ? {
@@ -164,6 +166,7 @@ export function InteractPrompt({ store, hidden, coarse, onActivate, onSelect }: 
     place();
     return () => {
       cancelAnimationFrame(raf);
+      store.setDormant(false);
       stage?.removeEventListener("pointermove", track);
       stage?.removeEventListener("pointerdown", track);
     };

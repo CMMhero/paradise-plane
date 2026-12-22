@@ -15,6 +15,7 @@ import { Avatar } from "@plane/ui";
 import { cn, getFileURL } from "@plane/utils";
 // components
 import { MemberProfileTrigger } from "@/components/member-profile";
+import { PlazaAvatarBorder, PlazaName } from "@/components/plaza/plaza-cosmetics";
 // hooks
 import { useMember } from "@/hooks/store/use-member";
 
@@ -33,9 +34,13 @@ export const ApprovalCreator = observer(function ApprovalCreator({ userId, class
     <span className={cn("flex min-w-0 items-center gap-1.5 text-12 text-tertiary", className)}>
       <span className="shrink-0">{t("common.created_by")}</span>
       <MemberProfileTrigger userId={userId} className="rounded-full">
-        <Avatar name={user.display_name} src={getFileURL(user.avatar_url ?? "")} showTooltip={false} />
+        <PlazaAvatarBorder userId={userId} size={20}>
+          <Avatar name={user.display_name} src={getFileURL(user.avatar_url ?? "")} showTooltip={false} />
+        </PlazaAvatarBorder>
       </MemberProfileTrigger>
-      <span className="truncate text-secondary">{user.display_name}</span>
+      <PlazaName userId={userId} className="truncate text-secondary">
+        {user.display_name}
+      </PlazaName>
     </span>
   );
 });

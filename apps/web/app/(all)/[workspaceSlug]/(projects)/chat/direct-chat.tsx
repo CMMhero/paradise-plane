@@ -272,6 +272,7 @@ export const DirectChat = observer(function DirectChat({ slug, userId, blocked }
         <div className="flex flex-col gap-2 border-t border-subtle p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
           {membalas ? (
             <KutipanBalasan
+              idPengirim={membalas.pengirim}
               nama={membalas.pengirim === meId ? t("chat_ui.you") : namaOrang(membalas.pengirim ?? "")}
               isi={teksTanpaMarkdown(membalas.isi) || t("chat_ui.attachment")}
               labelBatal={t("cancel")}

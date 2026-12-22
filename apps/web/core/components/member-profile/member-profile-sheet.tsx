@@ -40,7 +40,7 @@ export const loadPlazaProfileView = () => (plazaProfileView ??= import("@/compon
 const LazyPlazaProfileView = lazy(loadPlazaProfileView);
 
 /** Chunk yang gagal dimuat (jaringan putus saat deploy) = kartu ringkas Space, bukan layar rusak. */
-class OnChunkError extends Component<{ onError: () => void; children: ReactNode }, { failed: boolean }> {
+export class OnChunkError extends Component<{ onError: () => void; children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() {
     return { failed: true };

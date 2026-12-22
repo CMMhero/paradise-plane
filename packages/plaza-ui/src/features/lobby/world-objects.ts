@@ -54,6 +54,8 @@ export type ObjectRunContext = {
   /** Opens one of the lobby's work panels (the wiki library, the work board) beside the room. */
   openTool: (tool: ToolSection) => void;
   toast: (text: string) => void;
+  /** Opens one of your own panels beside the room (a display case, a pack box). Missing where there is no lobby page. */
+  openPanel?: (panel: "showcase" | "collection" | "packs" | "inventory") => void;
 };
 
 export type ObjectHandler = {

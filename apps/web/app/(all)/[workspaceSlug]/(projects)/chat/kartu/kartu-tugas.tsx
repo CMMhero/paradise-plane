@@ -13,6 +13,7 @@ import { Button, getButtonStyling } from "@plane/propel/button";
 import { TOAST_TYPE, setToast } from "@plane/propel/toast";
 import { Avatar, TextArea } from "@plane/ui";
 import { cn, getFileURL, renderFormattedDate } from "@plane/utils";
+import { PlazaAvatarBorder } from "@/components/plaza/plaza-cosmetics";
 import { getRujukanLabel } from "@/hooks/editor/rujukan-label-cache";
 import { useMember } from "@/hooks/store/use-member";
 import { PersetujuanService } from "@/services/persetujuan.service";
@@ -170,13 +171,14 @@ export const KartuTugas = observer(function KartuTugas({ pesan, namaOrang, teran
                   {tugas.assignees.map((id) => {
                     const anggota = getWorkspaceMemberDetails(id)?.member;
                     return (
-                      <Avatar
-                        key={id}
-                        name={anggota?.display_name}
-                        src={getFileURL(anggota?.avatar_url ?? "")}
-                        size={20}
-                        shape="circle"
-                      />
+                      <PlazaAvatarBorder key={id} userId={id} size={20}>
+                        <Avatar
+                          name={anggota?.display_name}
+                          src={getFileURL(anggota?.avatar_url ?? "")}
+                          size={20}
+                          shape="circle"
+                        />
+                      </PlazaAvatarBorder>
                     );
                   })}
                 </span>

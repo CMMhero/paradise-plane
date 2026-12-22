@@ -1,6 +1,6 @@
 {
   "name": "@plane/services",
-  "version": "2.41.4",
+  "version": "2.42.0",
   "private": true,
   "license": "AGPL-3.0",
   "type": "module",

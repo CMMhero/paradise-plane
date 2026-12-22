@@ -41,10 +41,18 @@ export type InteractStore = {
   /** The canvas supplies the walk-up-and-pat for a pet by id (it owns the pet layer). */
   setPatter: (pat: ((petId: string) => void) | null) => void;
   patPet: (petId: string) => void;
+  /** The prompt faded away unused: the canvas drops the target ring with it. */
+  dormant: () => boolean;
+  setDormant: (value: boolean) => void;
 };
 
 const keyOf = (targets: readonly InteractTarget[], selectedId: string | null) =>
   `${selectedId ?? ""}|${targets.map((target) => `${target.id}=${target.label}`).join(";")}`;
+/** The per-frame check: same choice and the same ids and labels as `key` was built from, without building a string. */
+const same = (a: InteractSnapshot, targets: readonly InteractTarget[], selectedId: string | null) =>
+  a.selectedId === selectedId &&
+  a.targets.length === targets.length &&
+  a.targets.every((t, i) => t.id === targets[i]!.id && t.label === targets[i]!.label);
 
 const EMPTY: InteractSnapshot = { targets: [], selectedId: null };
 
@@ -55,6 +63,7 @@ export function createInteractStore(): InteractStore {
   let pinned: { id: string; at: Point | null } | null = null;
   let readView: (() => InteractView | null) | null = null;
   let patter: ((petId: string) => void) | null = null;
+  let dormant = false;
   const listeners = new Set<() => void>();
   const emit = () => {
     for (const listener of listeners) listener();
@@ -64,6 +73,11 @@ export function createInteractStore(): InteractStore {
     latest: () => fresh,
     selected: () => fresh.targets.find((target) => target.id === fresh.selectedId) ?? null,
     publish: (targets, selectedId) => {
+      // `key` always describes `fresh`, so an unchanged list needs no string (this runs every frame).
+      if (same(fresh, targets, selectedId)) {
+        fresh = { targets, selectedId };
+        return false;
+      }
       const next = keyOf(targets, selectedId);
       fresh = { targets, selectedId };
       // Positions move every frame but nothing a subscriber renders changed: keep the old snapshot, quietly.
@@ -95,6 +109,10 @@ export function createInteractStore(): InteractStore {
       patter = pat;
     },
     patPet: (petId) => patter?.(petId),
+    dormant: () => dormant,
+    setDormant: (value) => {
+      dormant = value;
+    },
   };
 }
 

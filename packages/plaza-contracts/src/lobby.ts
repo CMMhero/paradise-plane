@@ -969,6 +969,11 @@ export const LOBBY_ROOMS: readonly LobbyRoomDef[] = [
       thing("tv", "tv", "TV", [214, 8, 120, 52], { x: 274, y: 150 }),
       thing("prop", "remote", "TV remote", [290, 316, 14, 8], { x: 300, y: 340 }),
       thing("prop", "piano", "Keyboard", [50, 680, 120, 40], { x: 110, y: 740 }),
+      // Your own things, as furniture (v2.42): each opens the panel it is named for.
+      thing("prop", "vitrine", "Display case", [38, 150, 56, 80], { x: 116, y: 232 }),
+      thing("prop", "albumshelf", "Collection shelf", [38, 350, 52, 74], { x: 116, y: 420 }),
+      thing("prop", "packbox", "Pack box", [1198, 306, 46, 44], { x: 1154, y: 330 }),
+      thing("prop", "cabinet", "Inventory cabinet", [1192, 358, 52, 74], { x: 1150, y: 398 }),
     ],
     pomodoro: false,
   },

@@ -431,3 +431,24 @@ describe("the inbox in the rooms", () => {
     expect(texts).toEqual([]);
   });
 });
+
+describe("your own furniture", () => {
+  test("each piece opens the panel it is named for", () => {
+    const lounge = roomById("lounge");
+    const expected = { vitrine: "showcase", albumshelf: "collection", packbox: "packs", cabinet: "inventory" } as const;
+    for (const [bind, panel] of Object.entries(expected)) {
+      const object = lounge.objects.find((one) => one.bind === bind)!;
+      expect(object, bind).toBeDefined();
+      const opened: string[] = [];
+      objectHandler(object)!.run!({
+        object,
+        room: lounge,
+        openPath: () => {},
+        openTool: () => {},
+        toast: () => {},
+        openPanel: (which) => void opened.push(which),
+      });
+      expect(opened, bind).toEqual([panel]);
+    }
+  });
+});

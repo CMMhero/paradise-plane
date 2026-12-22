@@ -8,6 +8,21 @@ Date format: YYYY-MM-DD. Commit references point to this repository.
 
 ## 2026-12-22
 
+### Version 2.42.0
+
+- **2.41.4 to 2.42.0, minor.** Plaza lobby: your own panels become furniture.
+  No migration, no operator step. Why minor: new interactive objects in the
+  Lounge on top of the interaction fixes.
+  - Plaza: Lounge gets a display case (Showcase), a collection shelf (Collection),
+    a pack box (Open packs) and an inventory cabinet (Inventory). Each opens its panel.
+  - Plaza: Inventory has its own button on the lobby toolbar.
+  - Plaza: the target ring around what you can interact with fades away together
+    with its prompt when you are idle, instead of staying on screen.
+  - Plaza: tap your own figure to open your card (View profile and Showcase only).
+  - Plaza: showcase chips no longer float beside people in the room; the
+    Showcase button on the card still opens them.
+  - Plaza: the lobby Apps menu no longer lists Collection twice.
+
 ### Version 2.41.4
 
 - **2.41.3 to 2.41.4, patch.** Plaza 2.41.4 vendored into Space. No Space

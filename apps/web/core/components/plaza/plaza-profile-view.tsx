@@ -19,7 +19,7 @@ import { useEffect } from "react";
 import type { ReactNode } from "react";
 import useSWR from "swr";
 import { PlazaRoot } from "@plaza/ui/root";
-import { ProfileCard } from "@plaza/ui/profile-card";
+import { modelOf, ProfileCard, ProfileHeader } from "@plaza/ui/profile-card";
 import { ProfileShowcase } from "@plaza/ui/profile-showcase";
 import { fetchProfile } from "@plaza/ui/profiles-api";
 import type { ProfileView } from "@plaza/contracts";
@@ -34,11 +34,13 @@ type BodyProps = {
   /** Di kepala kartu, tempat ProfilePopup Plaza menaruh "Open full page". */
   headerActions: ReactNode;
   loading: ReactNode;
+  /** Popup kecil: hanya kepala kartu (sampul, avatar, nama, level), tanpa bagian dan showcase. */
+  headerOnly?: boolean;
   /** Profil tak ada (404, ditahan) atau gagal dimuat: dialog beralih ke kartu ringkas Space. */
   onUnavailable: () => void;
 };
 
-function PlazaProfileBody({ userId, headerActions, loading, onUnavailable }: BodyProps) {
+function PlazaProfileBody({ userId, headerActions, loading, headerOnly, onUnavailable }: BodyProps) {
   const styles = usePlazaStyles(userId);
   const { data, error } = useSWR<ProfileView>([PLAZA_PROFILE_KEY, userId], () => fetchProfile(userId), {
     revalidateOnFocus: false,
@@ -52,6 +54,12 @@ function PlazaProfileBody({ userId, headerActions, loading, onUnavailable }: Bod
   }, [failed, onUnavailable]);
 
   if (failed || !data) return <>{loading}</>;
+  if (headerOnly)
+    return (
+      <div className="min-w-0" data-testid="plaza-profile-header">
+        <ProfileHeader card={modelOf(data)} styles={styles} actions={headerActions} />
+      </div>
+    );
   return (
     <div className="flex min-w-0 flex-col gap-3" data-testid="plaza-profile">
       <ProfileCard view={data} styles={styles} actions={headerActions} />

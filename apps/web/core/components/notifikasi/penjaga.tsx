@@ -191,6 +191,7 @@ export function PenjagaNotifikasi({ workspaceSlug }: { workspaceSlug: string }) 
             jenis: ringkas.lawanBicara ? "pesan" : "kanal",
             judul: ringkas.judul,
             isi: ringkas.isi,
+            idOrang: pengirim?.id,
             namaOrang: pengirim?.display_name,
             avatarUrl: pengirim?.avatar_url,
             tautan: ringkas.lawanBicara
@@ -238,6 +239,7 @@ export function PenjagaNotifikasi({ workspaceSlug }: { workspaceSlug: string }) 
             jenis: "tugas",
             judul: ringkas.judul,
             isi: ringkas.isi,
+            idOrang: pemicu?.id,
             namaOrang: pemicu?.is_bot ? pemicu?.first_name : pemicu?.display_name,
             avatarUrl: pemicu?.avatar_url,
             tautan: `/${workspaceSlug}/notifications`,

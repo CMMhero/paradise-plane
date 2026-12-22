@@ -29,6 +29,20 @@ declare module "@plaza/ui/profile-card" {
   import type { ReactNode } from "react";
   import type { EquippedStyles, ProfileView } from "@plaza/contracts";
 
+  const cardModelBrand: unique symbol;
+  /** Opaque: only `modelOf` makes one and only `ProfileHeader` reads it. */
+  export type CardModel = { readonly [cardModelBrand]: true };
+
+  export function modelOf(view: ProfileView, showEmpty?: boolean): CardModel;
+
+  /** The hero alone: cover, avatar border, name style, level, bio. No sections. */
+  export function ProfileHeader(props: {
+    card: CardModel;
+    status?: ReactNode;
+    actions?: ReactNode;
+    styles?: EquippedStyles;
+  }): ReactNode;
+
   export function ProfileCard(props: {
     view: ProfileView;
     status?: ReactNode;

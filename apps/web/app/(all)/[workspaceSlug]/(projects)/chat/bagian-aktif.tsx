@@ -9,6 +9,7 @@ import { useTranslation } from "@plane/i18n";
 import { Avatar } from "@plane/ui";
 import { getFileURL } from "@plane/utils";
 import { DenganKehadiran } from "@/components/chat/titik-kehadiran";
+import { PlazaAvatarBorder } from "@/components/plaza/plaza-cosmetics";
 import type { TAnggotaHadir } from "./anggota-hadir";
 
 type TProps = {
@@ -46,7 +47,9 @@ export function BagianAktif({ anggota, onBukaDM }: TProps) {
                   className="flex size-10 items-center justify-center rounded-full sentuh:size-11"
                 >
                   <DenganKehadiran userId={a.id}>
-                    <Avatar name={a.nama} src={getFileURL(a.avatar ?? "")} size={40} shape="circle" />
+                    <PlazaAvatarBorder userId={a.id} size={40}>
+                      <Avatar name={a.nama} src={getFileURL(a.avatar ?? "")} size={40} shape="circle" />
+                    </PlazaAvatarBorder>
                   </DenganKehadiran>
                 </button>
               </li>
