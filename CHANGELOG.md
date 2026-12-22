@@ -23,6 +23,9 @@ Date format: YYYY-MM-DD. Commit references point to this repository.
     off, which marked such items late), and Plaza's XP timeliness uses the same
     rule. Past XP rows were relabelled once on production (XP amounts unchanged).
   - Plaza Recent XP shows one row per work item instead of one per ledger row.
+  - Arena's Achievements tab is gone: the Collection > Awards bookmark holds the
+    achievements with SCH 40/80/160 tiers, the tier ladder and progress, and
+    pinning to the profile. Old Arena links redirect there.
 
 ### Version 2.41.3
 

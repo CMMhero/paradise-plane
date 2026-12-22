@@ -58,7 +58,7 @@ export const LOBBY_APPS: readonly LobbyApp[] = [
     icon: ICONS["book-marked"],
     features: ["arena"],
     start: "/collection",
-    // Packs open in the panel too; `?tab=` deep-links the sections (cards, cosmetics, borders, profile, achievements).
+    // Packs open in the panel too; `?tab=` deep-links the bookmarks (cards, awards, profile, character); achievements are on awards.
     paths: ["/collection"],
   },
   {

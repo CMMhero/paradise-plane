@@ -16,7 +16,8 @@ import { isPinned, saveHome, togglePin, useHome, useHomeWrite } from "./home-api
 export const PAGE_WIDGETS: readonly { path: string; tab?: string; widget: WidgetKey }[] = [
   { path: "/arena", tab: "xp", widget: "xp" },
   { path: "/arena", tab: "leaderboard", widget: "leaderboard" },
-  { path: "/arena", tab: "badges", widget: "badges" },
+  { path: "/collection", tab: "cards", widget: "daily_pack" },
+  { path: "/collection", tab: "awards", widget: "badges" },
   { path: "/games", tab: "daily", widget: "games" },
   { path: "/games", tab: "sap-lab", widget: "sap" },
   { path: "/games/kata-pipa", widget: "games" },

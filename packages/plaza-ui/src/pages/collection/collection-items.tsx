@@ -1,3 +1,4 @@
+import { Pin } from "lucide-react";
 import { Link } from "react-router";
 import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/utils";
@@ -25,6 +26,7 @@ export function CollectTile({
   onOpen,
   testId = "collection-item",
   data,
+  pinned = false,
 }: {
   preview: React.ReactNode;
   /** The tile's name line. */
@@ -40,12 +42,15 @@ export function CollectTile({
   onOpen: () => void;
   testId?: string;
   data?: Record<string, string | boolean | undefined>;
+  /** Pinned to the profile (achievements): a small pin before the state word. */
+  pinned?: boolean;
 }) {
   const attrs = Object.fromEntries(Object.entries(data ?? {}).map(([key, value]) => [`data-${key}`, value]));
   return (
     <li
       data-testid={testId}
       data-state={state}
+      data-pinned={pinned || undefined}
       {...attrs}
       className="min-w-0 [contain-intrinsic-size:auto_170px] [content-visibility:auto]"
     >
@@ -53,7 +58,7 @@ export function CollectTile({
       <button
         type="button"
         onClick={onOpen}
-        aria-label={`${label}. Open details`}
+        aria-label={`${label}${pinned ? ", pinned to profile" : ""}. Open details`}
         className={cn(
           "flex h-full w-full min-w-0 flex-col gap-2 rounded-xl bg-layer-transparent-hover p-2 text-left outline-none transition-colors hover:bg-layer-transparent-active focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-strong sm:p-2.5",
           // Inset: the list item paints with containment (content-visibility), which cut a ring drawn outside the tile.
@@ -74,6 +79,7 @@ export function CollectTile({
                 ·
               </span>
             )}
+            {pinned && <Pin aria-hidden data-testid="pinned-marker" className="size-3 shrink-0 text-accent-primary" />}
             <span className={cn("shrink-0", state === "worn" && "font-semibold text-accent-primary")}>
               {stateLabel ?? STATE_LABEL[state]}
             </span>

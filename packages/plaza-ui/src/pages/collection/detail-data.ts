@@ -1,4 +1,10 @@
-import type { Achievement, CollectionBadge, SeasonTrophy, UnlockRule } from "@plaza/contracts";
+import {
+  TIER_LABEL,
+  type Achievement,
+  type CollectionBadge,
+  type SeasonTrophy,
+  type UnlockRule,
+} from "@plaza/contracts";
 import type { CardsMe } from "../../lib/cards-api";
 import type { CupTone } from "../../components/cards/trophy-cup";
 import type { DetailData } from "./collectible-detail";
@@ -71,12 +77,8 @@ export const topTier = (achievement: Achievement): number | null => {
   return held.length > 0 ? Math.max(...held) : null;
 };
 
-const TIER_NAME: Record<number, string> = { 40: "Bronze", 80: "Silver", 160: "Gold" };
-/** A tier's medal name: Bronze, Silver or Gold. */
-export const tierName = (tier: number): string => TIER_NAME[tier] ?? "Earned";
-
 /**
- * The one line under an achievement tile: the best tier and the way to the next one ("Silver · 12 / 20"), the
+ * The one line under an achievement tile: the best tier and the way to the next one ("SCH 80 · 12 / 20"), the
  * best tier alone once the top is reached, or just the progress while nothing is earned. A locked secret says
  * nothing, so it does not give the count away.
  */
@@ -85,18 +87,16 @@ export function achievementCaption(achievement: Achievement): string | undefined
   const next = achievement.tiers.find((tier) => tier.awarded_at === null);
   const progress = next ? `${achievement.value} / ${next.threshold}` : null;
   if (best === null) return achievement.hidden ? undefined : (progress ?? undefined);
-  return progress ? `${tierName(best)} · ${progress}` : tierName(best);
+  return progress ? `${TIER_LABEL(best)} · ${progress}` : TIER_LABEL(best);
 }
 
 /** An achievement: the medal in its best tier, what it asks for, and where the person is. */
 export function achievementDetail(achievement: Achievement): DetailData {
   const held = achievementHeld(achievement);
   const best = topTier(achievement);
-  const next = achievement.tiers.find((tier) => tier.awarded_at === null);
+  // The way to the next tier is on the ladder (`TierLadder`), which the Awards book adds.
   const more: string[] = [];
-  if (best !== null) more.push(`${tierName(best)} tier earned.`);
-  if (!achievement.hidden || held)
-    if (next) more.push(`Next tier: ${achievement.value} / ${next.threshold} ${achievement.unit}.`);
+  if (best !== null) more.push(`${TIER_LABEL(best)} tier earned.`);
   return {
     title: held || !achievement.hidden ? achievement.name : "Secret achievement",
     subject: { kind: "medal", emoji: achievement.emoji, tone: best === null ? undefined : String(best) },
@@ -121,7 +121,7 @@ export function eventDetail(badge: CollectionBadge): DetailData {
     owned: true,
     badges: ["Event"],
     how: "An event achievement, given for taking part or placing.",
-    more: [`${tierName(badge.tier)} tier earned.`],
+    more: [`${TIER_LABEL(badge.tier)} tier earned.`],
     show: { kind: "badge", ref: badge.code },
     unlockedAt: badge.unlocked_at,
   };

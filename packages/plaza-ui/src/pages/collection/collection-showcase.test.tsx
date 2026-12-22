@@ -14,6 +14,24 @@ vi.mock("../../features/lobby/showcase-api", () => ({
   useShowcaseOf: () => ({ data: undefined }),
   useSaveShowcase: () => ({ mutate: save, isPending: state.pending, isError: false, error: null }),
 }));
+// Profile pins (Pin to profile in an achievement's dialog) read and save through streaks-api.
+const pinned = vi.hoisted(() => ({ codes: [] as string[], put: vi.fn() }));
+vi.mock("../../lib/streaks-api", async (actual) => ({
+  ...(await actual<typeof import("../../lib/streaks-api")>()),
+  fetchAchievements: async () => ({
+    achievements: [],
+    pinned: pinned.codes.map((code) => ({ code, name: code, emoji: "x", tier: 80 })),
+    pinned_is_default: false,
+    unseen: [],
+    registered: [],
+    crowns: [],
+    held: [{ code: "tepat-waktu", name: "On time", emoji: "⏰", tier: 80 }],
+  }),
+  putPinned: async (codes: string[]) => {
+    pinned.put(codes);
+    return [];
+  },
+}));
 vi.mock("../../features/lobby/use-lobby", () => ({ useLobbyMe: () => ({ data: undefined }) }));
 vi.mock("../wrapped/wrapped-entry-card", () => ({ WrappedEntryCard: () => null }));
 
@@ -59,6 +77,8 @@ beforeAll(() => import("./collection-page"), 60_000);
 afterAll(() => window.close());
 beforeEach(() => {
   save.mockClear();
+  pinned.codes = [];
+  pinned.put.mockClear();
   state.pins = [];
   state.pending = false;
 });
@@ -242,10 +262,90 @@ describe("tiles and detail dialogs", () => {
     save.mockClear();
     const ach = await render("/collection?tab=awards");
     await ach.click(ach.host.querySelector('[data-testid="achievement"] button')!);
-    expect(text(ach.dialog())).toContain("Next tier");
+    expect(text(ach.dialog())).toContain("9 / 40 items to SCH 160");
     await ach.click(ach.dialog()!.querySelector('[data-testid="show-off"]')!);
     expect(save).toHaveBeenCalledWith([{ kind: "achievement", ref: "tepat-waktu:80" }]);
     await ach.unmount();
+  });
+});
+
+describe("achievements in Awards (the old Arena tab)", () => {
+  const settle = async (view: Awaited<ReturnType<typeof render>>) => {
+    for (let i = 0; i < 5; i += 1) await view.act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
+  };
+  const open = async (view: Awaited<ReturnType<typeof render>>) => {
+    await view.click(view.host.querySelector('[data-testid="achievement"] button')!);
+    return view.dialog()!;
+  };
+
+  test("the dialog shows the SCH tier ladder with dates, 'not yet' and the share of people", async () => {
+    const view = await render("/collection?tab=awards");
+    const dialog = await open(view);
+    const rows = [...dialog.querySelectorAll('[data-testid="tier-row"]')].map(text);
+    expect(rows).toHaveLength(3);
+    expect(rows[0]).toContain("SCH 40");
+    expect(rows[0]).toContain("10 items");
+    expect(rows[0]).toContain("1 Jan 2026");
+    expect(rows[2]).toContain("SCH 160");
+    expect(rows[2]).toContain("not yet");
+    expect(rows[2]).toContain("20% of people have this");
+    expect(text(dialog)).not.toMatch(/Bronze|Silver|Gold/);
+    expect(text(dialog.querySelector('[data-testid="tier-progress"]'))).toBe("9 / 40 items to SCH 160");
+    await view.unmount();
+  });
+
+  test("Pin to profile saves the pin; a pinned one says Unpin, carries a marker, and the Pinned chip keeps it", async () => {
+    const view = await render("/collection?tab=awards");
+    await settle(view);
+    const dialog = await open(view);
+    const button = dialog.querySelector<HTMLButtonElement>('[data-testid="profile-pin"]')!;
+    expect(button.textContent).toContain("Pin to profile");
+    expect(button.disabled).toBe(false);
+    await view.click(button);
+    expect(pinned.put).toHaveBeenCalledWith(["tepat-waktu"]);
+    // Show off stays beside it.
+    expect(dialog.querySelector('[data-testid="show-off"]')).not.toBeNull();
+    await view.unmount();
+
+    pinned.codes = ["tepat-waktu"];
+    const again = await render("/collection?tab=awards");
+    await settle(again);
+    const tile = again.host.querySelector('[data-testid="achievement"]')!;
+    expect(tile.getAttribute("data-pinned")).toBe("true");
+    expect(tile.querySelector('[data-testid="pinned-marker"]')).not.toBeNull();
+    // The Pinned chip sits with the other filters, in the Filters sheet.
+    await again.click(again.host.querySelector('[data-testid="filter-open"]')!);
+    expect(text(document.querySelector('[data-testid="filter-profile"]'))).toContain("Pinned (1/3)");
+    await again.act(async () => {
+      document.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }) as never);
+    });
+    const unpin = (await open(again)).querySelector<HTMLButtonElement>('[data-testid="profile-pin"]')!;
+    expect(unpin.textContent).toContain("Unpin");
+    await again.click(unpin);
+    expect(pinned.put).toHaveBeenLastCalledWith([]);
+    await again.unmount();
+  });
+
+  test("?pinned=1 keeps only what is pinned to the profile", async () => {
+    const none = await render("/collection?tab=awards&pinned=1");
+    await settle(none);
+    expect(none.host.querySelector('[data-testid="achievement"]')).toBeNull();
+    await none.unmount();
+    pinned.codes = ["tepat-waktu"];
+    const one = await render("/collection?tab=awards&pinned=1");
+    await settle(one);
+    expect(one.host.querySelectorAll('[data-testid="achievement"]')).toHaveLength(1);
+    await one.unmount();
+  });
+
+  test("at the limit Pin to profile is disabled and says why", async () => {
+    pinned.codes = ["a", "b", "c"];
+    const view = await render("/collection?tab=awards");
+    await settle(view);
+    const dialog = await open(view);
+    expect(dialog.querySelector<HTMLButtonElement>('[data-testid="profile-pin"]')!.disabled).toBe(true);
+    expect(text(dialog.querySelector('[data-testid="profile-pin-reason"]'))).toContain("You can pin 3");
+    await view.unmount();
   });
 });
 
@@ -301,8 +401,9 @@ describe("bookmarks", () => {
     expect(view.host.querySelector('[role="tablist"][aria-label="Collection"]')?.getAttribute("aria-orientation")).toBe(
       "vertical",
     );
-    // Awards holds the shelf, achievements (badges among them, not a section of their own) and season rewards.
-    for (const key of ["trophies", "achievements", "season-rewards"])
+    // Awards holds the shelf, achievements under their group headings (badges among them, not a section of their
+    // own) and season rewards.
+    for (const key of ["trophies", "achievements-work", "season-rewards"])
       expect(view.host.querySelector(`[data-testid="section-${key}"]`)).not.toBeNull();
     expect(view.host.querySelector('[data-testid="section-badges"]')).toBeNull();
     await view.unmount();

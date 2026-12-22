@@ -80,7 +80,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { id: "look", key: "l", shift: false, label: "L", action: "Look and settings" },
   { id: "showcase", key: "v", shift: false, label: "V", action: "Showcase: pin what you own beside your figure" },
   // Not B: the Konami code ends in B A, and B would open the panel halfway through it.
-  { id: "collection", key: "k", shift: false, label: "K", action: "Collection: your cards and items" },
+  { id: "collection", key: "k", shift: false, label: "K", action: "Collection: your cards, items and achievements" },
   { id: "packs", key: "o", shift: false, label: "O", action: "Open your waiting packs" },
   { id: "inventory", key: "i", shift: false, label: "I", action: "Inventory: carry, use and show off your items" },
   { id: "emotes", key: "x", shift: false, label: "X", action: "Emotes" },

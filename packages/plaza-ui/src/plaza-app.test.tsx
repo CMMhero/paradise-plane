@@ -156,6 +156,9 @@ describe("PlazaApp under React 18", () => {
       ["/acme/plaza/sap-lab", "/acme/plaza/games?tab=sap-lab"],
       ["/acme/plaza/notes", "/acme/plaza/focus"],
       ["/acme/plaza/standby/devices", "/acme/plaza/display"],
+      // The Arena's Achievements tab moved into the Collection's Awards (2.41.4).
+      ["/acme/plaza/arena?tab=badges", "/acme/plaza/collection?tab=awards"],
+      ["/acme/plaza/arena?tab=achievements", "/acme/plaza/collection?tab=awards"],
     ];
     for (const [from, to] of cases) {
       const page = await render(from);
@@ -186,7 +189,7 @@ describe("PlazaApp under React 18", () => {
     const page = await render("/acme/plaza/arena?tab=leaderboard");
     // The leaderboard has tabs of its own inside this one.
     const tabs = [...page.container.querySelectorAll('[role="tablist"][aria-label="Arena"] > [role="tab"]')];
-    expect(tabs.map((tab) => tab.textContent)).toEqual(["XP", "Leaderboard", "Achievements"]);
+    expect(tabs.map((tab) => tab.textContent)).toEqual(["XP", "Leaderboard"]);
     expect(tabs.find((tab) => tab.getAttribute("data-state") === "active")?.textContent).toBe("Leaderboard");
     expect(page.container.querySelector('[role="tablist"]')?.className).toContain("overflow-x-auto");
     await page.unmount();

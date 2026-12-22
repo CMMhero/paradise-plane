@@ -194,7 +194,8 @@ describe("pinning", () => {
   test("each page pins its own widget, the default tab stands for the page, and switched-off widgets pin nothing", () => {
     const all = () => true;
     expect(widgetForPage("/arena", null, all)).toBe("xp");
-    expect(widgetForPage("/arena", "badges", all)).toBe("badges");
+    expect(widgetForPage("/collection", "awards", all)).toBe("badges");
+    expect(widgetForPage("/collection", null, all)).toBe("daily_pack");
     expect(widgetForPage("/focus", "stickies", all)).toBe("host:my_stickies");
     expect(widgetForPage("/games", null, (f) => f !== "games")).toBe("sap");
     expect(widgetForPage("/radio", null, (f) => f !== "radio")).toBeNull();

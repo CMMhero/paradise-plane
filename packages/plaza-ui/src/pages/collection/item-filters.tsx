@@ -1,3 +1,4 @@
+import { TIER_LABEL } from "@plaza/contracts";
 import { useMemo } from "react";
 import { RARITY_INFO, RARITY_ORDER } from "../../components/cards/card-model";
 import { ChipGroup, FilterBar, SortSelect, type ChipOption } from "./filter-toolbar";
@@ -35,11 +36,12 @@ const SORT_OPTIONS: readonly ChipOption<ItemFilter["sort"]>[] = ITEM_SORTS.map((
   value: s,
   label: ITEM_SORT_LABEL[s],
 }));
-const TIER_OPTIONS: readonly ChipOption<string>[] = [
+/** Tier chips name the pipe schedules, as the tiers themselves do (a step is the best tier earned). */
+export const TIER_OPTIONS: readonly ChipOption<string>[] = [
   { value: "0", label: "Not started" },
-  { value: "1", label: "Tier 1" },
-  { value: "2", label: "Tier 2" },
-  { value: "3", label: "Tier 3" },
+  { value: "1", label: TIER_LABEL(40) },
+  { value: "2", label: TIER_LABEL(80) },
+  { value: "3", label: TIER_LABEL(160) },
 ];
 
 type ItemFilterOptions<T> = {
@@ -52,6 +54,8 @@ type ItemFilterOptions<T> = {
   categoryLabel?: string;
   /** Names a category chip; defaults to the field title. */
   categoryName?: (value: string) => string;
+  /** Awards: a "Pinned (n/max)" chip that keeps only what `metaOf` marks pinned. */
+  pins?: { count: number; max: number };
 };
 
 /**
@@ -68,6 +72,7 @@ export function useItemFilter<T>({
   tiers = false,
   categoryLabel = "Category",
   categoryName = fieldTitle,
+  pins,
 }: ItemFilterOptions<T>) {
   const { filter, applied, patch, reset, active, pending } = useFilterState(section, ITEM_CODEC);
   const result = useMemo(() => filterItems(items, metaOf, applied), [items, metaOf, applied]);
@@ -110,6 +115,14 @@ export function useItemFilter<T>({
       )}
       {tiers && (
         <ChipGroup label="Tier" options={TIER_OPTIONS} selected={filter.tier} onChange={(tier) => patch({ tier })} />
+      )}
+      {pins && (
+        <ChipGroup
+          label="Profile"
+          options={[{ value: "pinned", label: `Pinned (${pins.count}/${pins.max})` }]}
+          selected={filter.pinned ? ["pinned"] : []}
+          onChange={(next) => patch({ pinned: next.length > 0 })}
+        />
       )}
       {categories.length > 1 && (
         <ChipGroup

@@ -19,6 +19,10 @@
       "text": "Work you add to Space late and close the same day now counts as on time, for new and past work items, and the leaderboard's on-time percentage follows. Recent XP shows one row per work item."
     },
     {
+      "type": "Changed",
+      "text": "The Arena Achievements page moved into your Collection, under Awards. Open an achievement to see its SCH 40, 80 and 160 tiers, your progress and when you earned each tier, and pin up to three to your profile."
+    },
+    {
       "type": "Fixed",
       "text": "The worn ring in the Collection is no longer cut off, and the Pixel ring avatar border is a circle."
     }

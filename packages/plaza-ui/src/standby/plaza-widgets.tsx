@@ -26,6 +26,7 @@ import { usePlazaLocation } from "../plaza-context";
 import { Hint } from "../components/ui/tooltip";
 import { pad2 } from "./lib";
 import { OpenProfile, PersonLink } from "../features/profiles/profile-popup";
+import { AWARDS_HREF } from "../pages/areas/arena-tabs";
 
 /** Widgets that read the person's own Plaza APIs. */
 export type SessionWidgetKey = Extract<
@@ -258,7 +259,7 @@ function Badges() {
   const badges = useQuery({ queryKey: ACHIEVEMENTS_KEY, queryFn: fetchAchievements });
   if (!badges.data) return <Loading label="Achievements" error={badges.error} />;
   return (
-    <Shell label="Achievements" more={{ to: "/arena?tab=badges", text: "All" }}>
+    <Shell label="Achievements" more={{ to: AWARDS_HREF, text: "All" }}>
       {badges.data.pinned.length === 0 ? (
         <p className="sb-muted">Earn an achievement and it shows here.</p>
       ) : (
