@@ -582,6 +582,7 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
     [setPanel],
   );
   const hasCollection = apps.some((app) => app.id === "collection");
+  const otherApps = apps.filter((app) => app.id !== "collection");
   /** The Collection (or, with `packs`, its pack opening) in the side panel; false when the host has it off. */
   const openCollection = (packs = false, toggling = false): boolean => {
     if (!hasCollection) return false;
@@ -660,6 +661,11 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
           },
           openTool: (tool) => openTool(tool, true),
           toast: showToast,
+          openPanel: (which) => {
+            if (which === "showcase") toggle({ kind: "showcase" });
+            else if (which === "inventory") toggle({ kind: "inventory" });
+            else if (!openCollection(which === "packs", true)) showToast("The Collection is not available here.");
+          },
         });
         return;
       case "panel":
@@ -1570,6 +1576,15 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
               data-emote-toggle
               onClick={() => setPicker(!picker)}
             />
+            <BarButton
+              label="Inventory"
+              icon={Backpack}
+              keyId="inventory"
+              hints={hints}
+              active={panel?.kind === "inventory"}
+              aria-haspopup="dialog"
+              onClick={() => toggle({ kind: "inventory" })}
+            />
             {/* Always there: the Showcase menu lives in it, whatever apps the host serves. */}
             <DropdownMenu open={appsOpen} onOpenChange={setAppsOpen}>
               <Hint label={hints ? withKey("Apps", "apps") : "Apps"}>
@@ -1624,8 +1639,9 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
                   Inventory
                   {hints && <DropdownMenuShortcut>{shortcut("inventory").label}</DropdownMenuShortcut>}
                 </DropdownMenuItem>
-                {apps.length > 0 && <DropdownMenuLabel>Open in the lobby</DropdownMenuLabel>}
-                {apps.map((app) => (
+                {/* Collection has its own rows above; listing it here again was a duplicate. */}
+                {otherApps.length > 0 && <DropdownMenuLabel>Open in the lobby</DropdownMenuLabel>}
+                {otherApps.map((app) => (
                   <DropdownMenuItem
                     key={app.id}
                     className="min-h-11"
