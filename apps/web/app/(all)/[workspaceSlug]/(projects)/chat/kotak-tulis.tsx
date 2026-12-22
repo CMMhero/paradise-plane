@@ -162,7 +162,7 @@ export function KotakTulis({
           }}
           label={
             <span
-              className="flex size-9 items-center justify-center rounded-button text-secondary hover:bg-layer-transparent-hover"
+              className="flex size-9 shrink-0 items-center justify-center rounded-button text-secondary hover:bg-layer-transparent-hover"
               aria-label={t("chat_ui.insert_emoji")}
             >
               <SmilePlus className="size-4" />
@@ -244,12 +244,13 @@ export function KotakTulis({
             aria-controls={idDaftarAktif}
             aria-autocomplete="list"
             aria-activedescendant={idOpsiAktif}
-            className="block min-h-9 w-full resize-none rounded-overlay border border-subtle bg-layer-1 px-3.5 py-2 text-13 text-primary outline-none placeholder:text-placeholder focus:border-accent-strong"
+            className="block max-h-[35dvh] min-h-9 w-full resize-none rounded-overlay border border-subtle bg-layer-1 px-3.5 py-2 text-13 text-primary outline-none placeholder:text-placeholder focus:border-accent-strong"
           />
         </div>
         <IconButton
           variant="primary"
           size="xl"
+          className="shrink-0"
           icon={Send}
           onClick={kirimAtauSimpan}
           disabled={sibuk || (menyunting ? isi.length === 0 : isi.length === 0 && !adaLampiran)}

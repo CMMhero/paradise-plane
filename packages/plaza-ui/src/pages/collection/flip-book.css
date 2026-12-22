@@ -1,5 +1,12 @@
 /* The Collection book: one binder with side bookmarks and pages that turn like paper. */
 
+/* The hub is the query container: the book follows the width it is given (a desk page, the lobby's side panel, a
+   phone), never the screen's. Two modes, one set of size variables each: a spread above 544px (34rem at 16px), one
+   page at or under it. book-mode.ts picks the same mode in script (pages per view, tiles per page). */
+.cb-hub {
+  container: cb-hub / inline-size;
+}
+
 /* ---------- covers: the frame carries the palette, so the book and its bookmarks share it ---------- */
 .cb-frame {
   --cover: linear-gradient(160deg, #2f211b, #1a120f);
@@ -9,7 +16,7 @@
   --ink: #2b211c;
   --sub: #8a7465;
   --pock: rgba(60, 35, 20, 0.06);
-  /* The book's one size per breakpoint. Every part has a set height, so the book never grows or shrinks with what a
+  /* The book's one size per mode. Every part has a set height, so the book never grows or shrinks with what a
      page holds, which bookmark is open, a filter or an empty state: a short page simply leaves paper. The tile rows
      per page (SPREAD_LAYOUT, PHONE_LAYOUT in book-pages.ts) are chosen to fit --cb-page-h. */
   --cb-pad-y: 16px;
@@ -144,6 +151,9 @@
   min-width: 0;
   max-width: 100%;
 }
+.cb-strip > .cb-chips {
+  max-width: calc(100% + 8px);
+}
 .cb-title-row {
   display: flex;
   flex: 1;
@@ -226,15 +236,14 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   grid-template-rows: minmax(0, 1fr);
-  perspective: 2600px;
   border-radius: 12px;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  /* A peeled corner swings past the page's top or bottom mid-turn (and past the binder on one page): it is cut at
+     the pages' own edges, never drawn over the title or the pager. */
+  overflow: clip;
 }
 .cb-spread[data-view="single"] {
   grid-template-columns: 1fr;
-  perspective: 2200px;
-  /* One page has no facing page to land on: the leaf is cut at the page's own edges, never over the title. */
-  overflow: clip;
 }
 .cb-slot {
   grid-row: 1;
@@ -256,8 +265,10 @@
   height: 100%;
   min-height: 0;
   overflow: hidden;
-  /* Pockets size themselves to the page (cqw / cqh), so nine cards always fit the fixed page. */
+  /* Pockets size themselves to the page (cqw / cqh), so nine cards always fit the fixed page. Size containment plus
+     paint containment: nothing on a page can push or repaint anything outside it. */
   container-type: size;
+  contain: layout paint style;
   padding: 14px 14px 30px;
   color: var(--ink);
   background: var(--page);
@@ -285,103 +296,98 @@
   color: var(--sub);
 }
 
-/* The leaf: one sheet with a page on each face, turning around the spine. */
+/* The turning page, peeled from its corner (page-curl.ts, painted per frame in flip-book.tsx). It covers the page it
+   turns; the folded part is carried past it, over the facing page (a spread) or out past the binder (one page, cut
+   by the spread's clip). Only clip-path, transform and opacity change while it turns, and it exists only then. */
 .cb-leaf {
   grid-row: 1;
   position: relative;
   z-index: 3;
-  display: grid;
   min-width: 0;
-  transform-style: preserve-3d;
   pointer-events: none;
-  will-change: transform;
 }
 .cb-leaf[data-side="right"] {
   grid-column: 2;
-  transform-origin: left center;
 }
-.cb-leaf[data-side="left"] {
-  grid-column: 1;
-  transform-origin: right center;
-}
+.cb-leaf[data-side="left"],
 .cb-leaf[data-side="single"] {
   grid-column: 1;
-  transform-origin: left center;
 }
-.cb-face {
-  grid-area: 1 / 1;
+.cb-face,
+.cb-curl-cast {
+  position: absolute;
+  inset: 0;
   display: grid;
   min-width: 0;
   min-height: 0;
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
   overflow: hidden;
 }
-.cb-face > .cb-page {
-  box-shadow: 0 0 18px rgba(0, 0, 0, 0.18);
+/* The flat part keeps its page; the gutter shading stays where it is. */
+.cb-front {
+  z-index: 2;
 }
+/* The back of the paper, carried by a matrix from its top-left corner. A faint edge line gives the sheet thickness;
+   the back reads a touch cooler than the front, as paper turned from the light does. */
 .cb-back {
-  transform: rotateY(180deg);
+  z-index: 3;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+.cb-back > .cb-page {
+  box-shadow:
+    inset 0 0 0 1px rgba(60, 40, 25, 0.16),
+    inset 0 0 22px rgba(60, 40, 25, 0.1);
 }
 .cb-leaf[data-side="single"] .cb-back > .cb-page {
   background: linear-gradient(270deg, var(--page2), var(--page) 10%);
 }
-/* The face turned away from the light darkens toward its free edge; the curl's sheen sweeps across it. */
-.cb-shade {
-  position: absolute;
-  inset: 0;
+/* The page beneath, where the fold lifted off it: shaded deepest at the crease. */
+.cb-curl-cast {
+  z-index: 1;
   opacity: 0;
-  pointer-events: none;
-  border-radius: inherit;
+  overflow: visible;
 }
-.cb-leaf[data-side="right"] .cb-shade[data-face="front"],
-.cb-leaf[data-side="single"] .cb-shade[data-face="front"],
-.cb-leaf[data-side="left"] .cb-shade[data-face="back"] {
-  background: linear-gradient(90deg, rgba(40, 25, 15, 0.05), rgba(40, 25, 15, 0.45));
-}
-.cb-leaf[data-side="left"] .cb-shade[data-face="front"],
-.cb-leaf[data-side="right"] .cb-shade[data-face="back"],
-.cb-leaf[data-side="single"] .cb-shade[data-face="back"] {
-  background: linear-gradient(270deg, rgba(40, 25, 15, 0.05), rgba(40, 25, 15, 0.45));
-}
-.cb-sheen {
+/* A tall band laid along the crease (bandCss); its width runs away from the crease. Its own height is centred on
+   the crease, long enough to cover the page's diagonal at any angle. */
+.cb-curl-band {
   position: absolute;
   top: 0;
-  bottom: 0;
   left: 0;
-  width: 45%;
-  opacity: 0;
+  width: 46%;
+  height: 400%;
+  transform-origin: 0 0;
   pointer-events: none;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.5) 45%, rgba(0, 0, 0, 0.12) 60%, transparent);
-  will-change: transform, opacity;
 }
-/* The shadow the lifted leaf casts on the pages beneath, deepest at the spine. */
-.cb-cast {
-  grid-row: 1;
-  grid-column: 1 / -1;
-  position: relative;
-  z-index: 2;
-  opacity: 0;
-  pointer-events: none;
+.cb-curl-band[data-band="cast"] {
+  width: 38%;
   background: linear-gradient(
     90deg,
-    transparent 22%,
-    rgba(30, 18, 10, 0.28) 46%,
-    rgba(30, 18, 10, 0.4) 50%,
-    rgba(30, 18, 10, 0.28) 54%,
-    transparent 78%
+    rgba(30, 18, 10, 0.42),
+    rgba(30, 18, 10, 0.2) 14%,
+    rgba(30, 18, 10, 0.06) 45%,
+    transparent
   );
 }
-.cb-cast[data-side="single"] {
-  background: linear-gradient(90deg, rgba(30, 18, 10, 0.4), transparent 55%);
+/* The bend: a bright line right at the fold, a soft shade just past it (the paper curving away), then the flat
+   back of the page. */
+.cb-curl-band[data-band="shine"] {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.7),
+    rgba(255, 255, 255, 0.32) 4%,
+    rgba(40, 25, 15, 0.14) 13%,
+    rgba(255, 255, 255, 0.16) 30%,
+    rgba(255, 255, 255, 0) 70%
+  );
 }
 
-/* A page edge to grab: click turns, a drag pulls the leaf over. The corner shows a small curl. */
+/* A page edge to grab: click turns, a drag peels the page from the corner nearer the finger. The bottom corner
+   shows a small peel that lifts further on hover (scaled, so the hint never re-lays out). */
 .cb-edge {
   grid-row: 1;
   position: relative;
   z-index: 4;
-  width: 22px;
+  width: 26px;
   cursor: grab;
   touch-action: pan-y;
 }
@@ -397,26 +403,26 @@
   content: "";
   position: absolute;
   bottom: 0;
-  width: 22px;
-  height: 22px;
+  width: 36px;
+  height: 36px;
   opacity: 0.85;
-  transition:
-    width 0.18s ease,
-    height 0.18s ease;
+  transform: scale(0.6);
+  transition: transform 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.2);
 }
 .cb-edge[data-dir="next"]::after {
   right: 0;
+  transform-origin: 100% 100%;
   border-radius: 0 0 12px 0;
   background: linear-gradient(315deg, var(--cover) 0 45%, rgba(0, 0, 0, 0.18) 50%, var(--page2) 52%, var(--page) 100%);
 }
 .cb-edge[data-dir="prev"]::after {
   left: 0;
+  transform-origin: 0 100%;
   border-radius: 0 0 0 12px;
   background: linear-gradient(45deg, var(--cover) 0 45%, rgba(0, 0, 0, 0.18) 50%, var(--page2) 52%, var(--page) 100%);
 }
 .cb-edge:hover::after {
-  width: 34px;
-  height: 34px;
+  transform: scale(1);
 }
 .cb-spread[data-turning] .cb-edge::after {
   opacity: 0;
@@ -495,20 +501,58 @@
   outline: 2px solid #fff;
   outline-offset: 2px;
 }
-/* One row that scrolls sideways: the strip has one height on every bookmark. */
+/* One row that scrolls sideways (chip-strip.tsx): the strip has one height on every bookmark, so the row never wraps.
+   It snaps to chips, hides its scrollbar and fades at an edge with more past it. The 4px of padding keeps a chip's
+   focus ring inside the row's clip; the negative margin keeps the row's box the strip's height. */
 .cb-chips {
+  --fade-start: 0px;
+  --fade-end: 0px;
   display: flex;
   align-items: center;
   gap: 6px;
   flex-wrap: nowrap;
+  padding: 4px 4px;
+  margin: -4px -4px;
   overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: 24px;
   scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x pan-y;
+  -webkit-mask-image: linear-gradient(
+    90deg,
+    transparent,
+    #000 var(--fade-start),
+    #000 calc(100% - var(--fade-end)),
+    transparent
+  );
+  mask-image: linear-gradient(
+    90deg,
+    transparent,
+    #000 var(--fade-start),
+    #000 calc(100% - var(--fade-end)),
+    transparent
+  );
+}
+.cb-chips[data-more-start] {
+  --fade-start: 28px;
+}
+.cb-chips[data-more-end] {
+  --fade-end: 28px;
+}
+/* A mouse drag moves the row 1:1; snapping would fight the hand until it lets go. */
+.cb-chips[data-dragging] {
+  scroll-snap-type: none;
+  cursor: grabbing;
 }
 .cb-chips::-webkit-scrollbar {
   display: none;
 }
 .cb-chip {
   flex: none;
+  scroll-snap-align: start;
 }
 .cb-chip[aria-current="true"] {
   background: rgba(255, 255, 255, 0.24);
@@ -521,32 +565,30 @@
   text-overflow: ellipsis;
 }
 
-/* ---------- the bookmarks: ribbons out of the right edge; along the top on a phone ---------- */
+/* ---------- the bookmarks: icon tabs out of the right edge; along the top in a narrow hub ----------
+   Each tab is an icon (its name and count are the aria-label and the tooltip). On the side a tab shows 36 x 44px
+   (the rest tucks under the cover) and the open one slides out 8px more; on top it shows 44 x 40px. Selection is
+   read from aria-selected: the tooltip trigger around each tab also writes data-state. */
 .cb-marks {
   grid-area: marks;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
   padding-top: 56px;
   margin-left: -10px;
 }
 .cb-mark {
   --mark: var(--trim);
   position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  gap: 2px;
-  min-width: 112px;
-  min-height: 52px;
-  padding: 8px 14px 8px 20px;
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 44px;
+  padding: 0 0 0 18px;
   border: 0;
   border-radius: 0 10px 10px 0;
   background: color-mix(in srgb, var(--mark) 70%, #1a120f);
-  color: rgba(255, 255, 255, 0.85);
-  font: 700 13px/1.1 var(--tcg-jak);
-  text-align: left;
+  color: rgba(255, 255, 255, 0.78);
   cursor: pointer;
   box-shadow:
     inset 8px 0 10px -6px rgba(0, 0, 0, 0.5),
@@ -556,15 +598,15 @@
     transform 0.2s ease,
     background-color 0.2s ease;
 }
-.cb-mark small {
-  font: 600 11px/1 var(--tcg-jak);
-  font-variant-numeric: tabular-nums;
-  opacity: 0.75;
+.cb-mark-icon {
+  width: 18px;
+  height: 18px;
+  stroke-width: 2.25;
 }
 .cb-mark:hover {
-  transform: translateX(-3px);
+  transform: translateX(-4px);
 }
-.cb-mark[data-state="active"] {
+.cb-mark[aria-selected="true"] {
   z-index: 2;
   background: var(--mark);
   color: #fff;
@@ -582,7 +624,17 @@
 .cb-mark[data-mark="character"] {
   --mark: #4f9a5a;
 }
-@media (max-width: 820px) {
+/* A spread in a hub not much wider than one page: the title row keeps the count and bar, drops the extra line. */
+@container cb-hub (width <= 760px) {
+  .cb-prog-sub {
+    display: none;
+  }
+  .cb-bar {
+    width: 90px;
+  }
+}
+/* One page (a narrow hub: phone, lobby panel). Keep in step with SINGLE_MAX_PX in book-mode.ts. */
+@container cb-hub (width <= 544px) {
   .cb-frame {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas:
@@ -601,7 +653,7 @@
     margin-bottom: 16px;
   }
   .cb-book-ghost {
-    margin-top: 44px;
+    margin-top: 40px;
   }
   .cb-title-row {
     flex-direction: column;
@@ -628,19 +680,11 @@
     gap: 4px;
     padding: 0 12px;
     margin: 0 0 -8px;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-  .cb-marks::-webkit-scrollbar {
-    display: none;
   }
   .cb-mark {
-    flex: 1 0 auto;
-    min-width: 72px;
-    min-height: 52px;
-    padding: 6px 10px 14px;
-    align-items: center;
-    text-align: center;
+    width: 44px;
+    height: 48px;
+    padding: 0 0 8px;
     border-radius: 10px 10px 0 0;
     box-shadow:
       inset 0 -8px 10px -6px rgba(0, 0, 0, 0.5),
@@ -650,8 +694,14 @@
   .cb-mark:hover {
     transform: translateY(3px);
   }
-  .cb-mark[data-state="active"] {
+  .cb-mark[aria-selected="true"] {
     transform: translateY(0);
+  }
+  /* A tucked tab shows 34px; its touch target reaches up to 44px over the gap above. */
+  .cb-mark::after {
+    content: "";
+    position: absolute;
+    inset: -10px 0 0;
   }
   .cb-book {
     padding: var(--cb-pad-y) 10px var(--cb-pad-y) 20px;
@@ -677,6 +727,15 @@
   .cb-turn,
   .cb-chip {
     min-height: 44px;
+  }
+  /* A side tab shows 28-36px wide: its touch target reaches 44px into the room kept beside it. */
+  .cb-marks {
+    padding-right: 8px;
+  }
+  .cb-mark::after {
+    content: "";
+    position: absolute;
+    inset: 0 -8px 0 0;
   }
 }
 @media (prefers-reduced-motion: reduce) {

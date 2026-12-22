@@ -57,9 +57,11 @@ export const SidebarUserMenuItem = observer(function SidebarUserMenuItem(props: 
   return (
     <Link href={item.href} onClick={handleLinkClick}>
       <SidebarNavItem isActive={isActive}>
-        <div className="flex items-center gap-1.5 py-[1px]">
+        <div className="flex min-w-0 items-center gap-1.5 py-[1px]">
           <item.Icon className="size-4 flex-shrink-0" />
-          <p className="text-13 leading-5 font-medium">{t(item.labelTranslationKey)}</p>
+          <p className="truncate text-13 leading-5 font-medium" title={t(item.labelTranslationKey)}>
+            {t(item.labelTranslationKey)}
+          </p>
         </div>
         {item.key === "notifications" && <NotificationAppSidebarOption workspaceSlug={workspaceSlug.toString()} />}
       </SidebarNavItem>

@@ -112,7 +112,7 @@ const KartuPopup = ({
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setTerfokus(false);
       }}
       className={cn(
-        "group pointer-events-auto relative w-full overflow-hidden rounded-popover sm:w-[22rem]",
+        "group pointer-events-auto relative w-full max-w-full overflow-hidden rounded-popover sm:w-[22rem]",
         "border border-subtle bg-surface-1 shadow-overlay-200",
         "transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]",
         "motion-reduce:translate-x-0 motion-reduce:transition-opacity",
@@ -142,9 +142,11 @@ const KartuPopup = ({
           </span>
         </span>
 
-        <span className="min-w-0 flex-1">
+        <span className="min-w-0 flex-1 pr-6">
           <span className="block truncate text-13 leading-5 font-semibold text-primary">{data.judul}</span>
-          <span className="mt-0.5 line-clamp-2 block text-12 leading-4 text-tertiary">{data.isi}</span>
+          <span className="mt-0.5 line-clamp-2 block text-12 leading-4 [overflow-wrap:anywhere] text-tertiary">
+            {data.isi}
+          </span>
         </span>
       </button>
 

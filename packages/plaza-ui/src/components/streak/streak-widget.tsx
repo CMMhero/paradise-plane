@@ -118,7 +118,7 @@ export function StreakWidget() {
           Streak
         </h2>
         <Link to={href("/profile")} className="text-14 font-medium text-accent-primary hover:underline">
-          Badges and heatmap
+          Achievements and heatmap
         </Link>
       </div>
       {streak.isPending && <Skeleton className="h-32 rounded-lg" aria-label="Loading" />}

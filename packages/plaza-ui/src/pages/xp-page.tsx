@@ -58,7 +58,10 @@ export function LevelCard({ level, peakLevel }: { level: LevelXp; peakLevel?: nu
         max={100}
       />
       <p className="mt-2 text-13 text-secondary">{toNextLevel(level)}</p>
-      <dl className="mt-3 grid grid-cols-3 gap-2" aria-label={`Where your ${level.year} level XP came from`}>
+      <dl
+        className="mt-3 grid grid-cols-1 gap-2 min-[360px]:grid-cols-3"
+        aria-label={`Where your ${level.year} level XP came from`}
+      >
         {levelParts(level).map((part) => (
           <div key={part.key} className="flex flex-col-reverse rounded-lg bg-layer-2/50 px-3 py-2">
             <dt className="text-12 text-secondary">{part.label}</dt>

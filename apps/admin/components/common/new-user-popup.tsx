@@ -19,15 +19,15 @@ export const NewUserPopup = observer(function NewUserPopup() {
 
   if (!isNewUserPopup) return <></>;
   return (
-    <div className="absolute right-8 bottom-8 w-96 rounded-card border border-subtle bg-surface-1 p-6">
+    <div className="absolute right-4 bottom-4 max-h-[calc(100dvh-2rem)] w-96 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-card border border-subtle bg-surface-1 p-4 sm:right-8 sm:bottom-8 sm:p-6">
       <div className="flex gap-4">
-        <div className="grow">
+        <div className="min-w-0 grow">
           <div className="text-14 font-semibold">Create workspace</div>
           <div className="py-2 text-13 font-medium text-tertiary">
             Instance setup done! Welcome to Paradise Task Tracker instance portal. Start your journey by creating your
             first workspace.
           </div>
-          <div className="flex items-center gap-4 pt-2">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-2">
             <Link href="/general/workspaces/create" className={getButtonStyling("primary", "lg")}>
               Create workspace
             </Link>

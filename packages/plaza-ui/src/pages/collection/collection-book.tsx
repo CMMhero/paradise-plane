@@ -7,6 +7,7 @@ import { SkinButton } from "../../components/cards/skin-button";
 import type { CardsMe } from "../../lib/cards-api";
 import { CardFilterBar, useCardFilter } from "./book-filters";
 import { bookSlots, paginate, type BookSlot } from "./book-slots";
+import { ChipStrip } from "./chip-strip";
 import { ShowOffButton } from "./collectible-detail";
 import { EmptyFilter } from "./filter-toolbar";
 import { BookHead, FlipBook } from "./flip-book";
@@ -54,7 +55,7 @@ export function CollectionBook({ me }: { me: CardsMe }) {
   const strip = filters.grid ? (
     <span className="cb-strip-note">Matching cards from every collection</span>
   ) : (
-    <div className="cb-chips">
+    <ChipStrip active={collection}>
       <div className="contents" role="tablist" aria-label="Collections">
         {COLLECTIONS.map((item) => {
           const count = me.totals.by_collection[item.id];
@@ -74,7 +75,7 @@ export function CollectionBook({ me }: { me: CardsMe }) {
       <SkinButton className="cb-chip" aria-pressed={allFinishes} onClick={() => setAllFinishes((on) => !on)}>
         {allFinishes ? "Hide empty finishes" : "Show every finish"}
       </SkinButton>
-    </div>
+    </ChipStrip>
   );
 
   return (

@@ -474,22 +474,22 @@ export function partLabel(field: UnlockField, value: string): string {
   return label.toLowerCase().includes(noun) ? label : `${label} ${noun}`;
 }
 
-/** The short badge on a locked tile: "Lv 30", "Season", "Badge". */
+/** The short label on a locked tile: "Lv 30", "Season", "Achievement". */
 export function lockShort(part: LockedPart): string {
   if (part.level !== null) return `Lv ${part.level}`;
-  return part.seasons.length > 0 ? "Season" : "Badge";
+  return part.seasons.length > 0 ? "Season" : "Achievement";
 }
 
-/** The full reason, for the tooltip and screen readers: "Unlocks at level 30, or with the Juara Harian badge". */
+/** The full reason, for the tooltip and screen readers: "Unlocks at level 30, or with the Juara Harian achievement". */
 export function lockReason(part: LockedPart): string {
   const ways = [
     ...(part.level !== null ? [`at level ${part.level}`] : []),
     ...(part.seasons.length > 0
       ? [`during ${part.seasons.map((id) => SEASONS[id as SeasonId]?.name ?? id).join(" or ")}`]
       : []),
-    ...(part.badge ? [`with the ${part.badge.name} badge`] : []),
+    ...(part.badge ? [`with the ${part.badge.name} achievement`] : []),
   ];
   if (part.level === null && part.badge === null && part.seasons.length > 0) return `Season only: ${ways[0]}`;
-  if (part.level === null && part.badge !== null && part.seasons.length === 0) return `Badge: ${part.badge.name}`;
+  if (part.level === null && part.badge !== null && part.seasons.length === 0) return `Achievement: ${part.badge.name}`;
   return `Unlocks ${ways.join(", or ")}`;
 }

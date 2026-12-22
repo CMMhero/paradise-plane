@@ -143,12 +143,12 @@ export const KartuTugas = observer(function KartuTugas({ pesan, namaOrang, teran
 
   return (
     <div className="flex w-72 max-w-full flex-col gap-2">
-      <p className={cn("text-12", warna.sekunder)}>{judul}</p>
+      <p className={cn("text-12 [overflow-wrap:anywhere]", warna.sekunder)}>{judul}</p>
 
       <div className={cn("flex flex-col gap-1 rounded-control border px-2.5 py-2", warna.kotak)}>
         {tugas ? (
           <>
-            <p className={cn("text-12", warna.redup)}>
+            <p className={cn("text-12 [overflow-wrap:anywhere]", warna.redup)}>
               {tugas.nomor}
               {project.nama ? ` · ${project.nama}` : ""}
             </p>
@@ -157,14 +157,16 @@ export const KartuTugas = observer(function KartuTugas({ pesan, namaOrang, teran
             </p>
             <div className={cn("flex flex-wrap items-center gap-1.5 text-12", warna.redup)}>
               {tugas.state ? (
-                <span className={cn("rounded-control px-1.5 py-px", warna.chip)}>{tugas.state}</span>
+                <span className={cn("max-w-full truncate rounded-control px-1.5 py-px", warna.chip)}>
+                  {tugas.state}
+                </span>
               ) : null}
               {tugas.tenggat ? (
                 <span>{t("chatkartu_ui.due", { date: renderFormattedDate(tugas.tenggat) })}</span>
               ) : null}
               <ChipStatus status={status} />
               {tugas.assignees.length > 0 ? (
-                <span className="ml-auto flex -space-x-1.5">
+                <span className="ml-auto flex shrink-0 -space-x-1.5">
                   {tugas.assignees.map((id) => {
                     const anggota = getWorkspaceMemberDetails(id)?.member;
                     return (
@@ -182,7 +184,7 @@ export const KartuTugas = observer(function KartuTugas({ pesan, namaOrang, teran
             </div>
           </>
         ) : (
-          <p className={cn("text-13 font-medium", warna.utama)}>{project.nama}</p>
+          <p className={cn("text-13 font-medium [overflow-wrap:anywhere]", warna.utama)}>{project.nama}</p>
         )}
         {/* Kabar lebur (gabung_kabar.py): kartu ini disunting di tempat tiap kali
             pelaku yang sama mengubah work item yang sama di dalam satu jendela. */}

@@ -1,4 +1,4 @@
-import type { Achievement, SeasonTrophy, UnlockRule } from "@plaza/contracts";
+import type { Achievement, CollectionBadge, SeasonTrophy, UnlockRule } from "@plaza/contracts";
 import type { CardsMe } from "../../lib/cards-api";
 import type { CupTone } from "../../components/cards/trophy-cup";
 import type { DetailData } from "./collectible-detail";
@@ -72,6 +72,21 @@ export const topTier = (achievement: Achievement): number | null => {
 };
 
 const TIER_NAME: Record<number, string> = { 40: "Bronze", 80: "Silver", 160: "Gold" };
+/** A tier's medal name: Bronze, Silver or Gold. */
+export const tierName = (tier: number): string => TIER_NAME[tier] ?? "Earned";
+
+/**
+ * The one line under an achievement tile: the best tier and the way to the next one ("Silver · 12 / 20"), the
+ * best tier alone once the top is reached, or just the progress while nothing is earned. A locked secret says
+ * nothing, so it does not give the count away.
+ */
+export function achievementCaption(achievement: Achievement): string | undefined {
+  const best = topTier(achievement);
+  const next = achievement.tiers.find((tier) => tier.awarded_at === null);
+  const progress = next ? `${achievement.value} / ${next.threshold}` : null;
+  if (best === null) return achievement.hidden ? undefined : (progress ?? undefined);
+  return progress ? `${tierName(best)} · ${progress}` : tierName(best);
+}
 
 /** An achievement: the medal in its best tier, what it asks for, and where the person is. */
 export function achievementDetail(achievement: Achievement): DetailData {
@@ -79,7 +94,7 @@ export function achievementDetail(achievement: Achievement): DetailData {
   const best = topTier(achievement);
   const next = achievement.tiers.find((tier) => tier.awarded_at === null);
   const more: string[] = [];
-  if (best !== null) more.push(`${TIER_NAME[best] ?? "Earned"} tier earned.`);
+  if (best !== null) more.push(`${tierName(best)} tier earned.`);
   if (!achievement.hidden || held)
     if (next) more.push(`Next tier: ${achievement.value} / ${next.threshold} ${achievement.unit}.`);
   return {
@@ -92,6 +107,23 @@ export function achievementDetail(achievement: Achievement): DetailData {
     show: best === null ? null : { kind: "achievement", ref: `${achievement.code}:${best}` },
     // Every award keeps its time, so a held achievement always has one.
     unlockedAt: held ? firstAwardOf(achievement) : undefined,
+  };
+}
+
+/**
+ * An event achievement: an event badge or a leaderboard crown, held but not in the catalog. Same medal and dialog
+ * as a catalog achievement, flagged Event; it is shown off as itself (`badge` on the server).
+ */
+export function eventDetail(badge: CollectionBadge): DetailData {
+  return {
+    title: badge.name,
+    subject: { kind: "medal", emoji: badge.emoji, tone: String(badge.tier) },
+    owned: true,
+    badges: ["Event"],
+    how: "An event achievement, given for taking part or placing.",
+    more: [`${tierName(badge.tier)} tier earned.`],
+    show: { kind: "badge", ref: badge.code },
+    unlockedAt: badge.unlocked_at,
   };
 }
 

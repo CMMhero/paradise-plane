@@ -50,11 +50,11 @@ export function ProgressBar({ percent, health }: { percent: number | null; healt
   );
 }
 
-/** Pita peringatan: permukaan netral + garis kiri berwarna, jadi sama terbacanya di tema terang dan gelap. */
-export const ALERT_BANNER: Record<TDashboardHealth, string> = {
-  lancar: "border-l-success-strong",
-  perhatian: "border-l-warning-strong",
-  kritis: "border-l-danger-strong",
+/** Titik status di depan pita peringatan (tanpa garis aksen di tepi): terbaca sama di tema terang dan gelap. */
+export const ALERT_DOT: Record<TDashboardHealth, string> = {
+  lancar: "bg-success-strong",
+  perhatian: "bg-warning-strong",
+  kritis: "bg-danger-strong",
 };
 
 const TONE_CLASS: Record<TTrendTone, string> = {

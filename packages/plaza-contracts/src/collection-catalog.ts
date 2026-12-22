@@ -37,7 +37,7 @@ export const CATALOG_CATEGORY_LABEL: Record<CatalogCategoryId, string> = {
   card_style: "Profile card styles",
   background: "Profile backgrounds",
   lobby: "Lobby look parts",
-  achievements: "Achievements and badges",
+  achievements: "Achievements",
   trophies: "Trophies",
   covers: "Book covers",
   stickers: "Photo booth stickers",

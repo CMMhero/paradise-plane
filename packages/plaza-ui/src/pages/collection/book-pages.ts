@@ -32,15 +32,31 @@ export const TAB_PROGRESS: Record<BookTab, readonly string[]> = {
   character: ["cosmetics"],
 };
 
-/** `owned/total` over a bookmark's sections. */
-export function tabCount(progress: Record<string, CollectionProgress | undefined>, tab: BookTab): string {
+/** Owned and total over a bookmark's sections. */
+export function tabProgress(
+  progress: Record<string, CollectionProgress | undefined>,
+  tab: BookTab,
+): { owned: number; total: number } {
   let owned = 0;
   let total = 0;
   for (const key of TAB_PROGRESS[tab]) {
     owned += progress[key]?.owned ?? 0;
     total += progress[key]?.total ?? 0;
   }
+  return { owned, total };
+}
+
+/** `owned/total` over a bookmark's sections. */
+export function tabCount(progress: Record<string, CollectionProgress | undefined>, tab: BookTab): string {
+  const { owned, total } = tabProgress(progress, tab);
   return `${owned}/${total}`;
+}
+
+/** An icon bookmark's accessible name: `Cards, 12 of 80`. */
+export function tabName(progress: Record<string, CollectionProgress | undefined>, tab: BookTab): string {
+  const { owned, total } = tabProgress(progress, tab);
+  const label = BOOK_TABS.find((entry) => entry.key === tab)!.label;
+  return `${label}, ${owned} of ${total}`;
 }
 
 /** How many tiles one page holds: `cols` across, `rows` down. */
@@ -50,7 +66,7 @@ export type PageLayout = { cols: number; rows: number };
  * fixed height (`--cb-page-h` in flip-book.css), so these rows must fit it; a short page leaves paper, never shrinks.
  */
 export const SPREAD_LAYOUT: PageLayout = { cols: 3, rows: 3 };
-/** The single page on a phone (`--cb-page-h` under 820px): four tiles. */
+/** The single page of a narrow hub (a phone, the lobby panel; `--cb-page-h` at or under 544px): four tiles. */
 export const PHONE_LAYOUT: PageLayout = { cols: 2, rows: 2 };
 
 export type PageSection<T> = {
@@ -190,13 +206,6 @@ export function flipFaces(start: number, perView: 1 | 2, count: number, dir: 1 |
         side: "left",
         incoming: false,
       };
-}
-
-/** The leaf's angle in degrees at turn `t` (0 resting, 1 turned over). */
-export function leafAngle(faces: Pick<FlipFaces, "side" | "incoming">, t: number): number {
-  if (faces.side === "left") return 180 * t;
-  if (faces.incoming) return -180 * (1 - t);
-  return -180 * t;
 }
 
 /**

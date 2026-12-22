@@ -11,7 +11,7 @@ const entry = (over: Partial<CategoryEntry>): CategoryEntry => ({
   division: null,
   value: 10,
   display: "10 pts",
-  detail: "1 badge · 0 gold",
+  detail: "1 tier · 0 gold",
   movement: null,
   is_me: false,
   ...over,
@@ -20,7 +20,7 @@ const entry = (over: Partial<CategoryEntry>): CategoryEntry => ({
 const board = (entries: CategoryEntry[], me: CategoryEntry | null): CategoryBoard => ({
   category: {
     id: "achievements",
-    label: "Badges",
+    label: "Achievements",
     description: "",
     periods: [{ id: "all", label: "All time" }],
     default_period: "all",
@@ -44,7 +44,7 @@ describe("category list", () => {
       />,
     );
     expect(html).toContain("Ann");
-    expect(html).toContain("1 badge · 0 gold");
+    expect(html).toContain("1 tier · 0 gold");
     expect(html).toContain("10 pts");
     expect(html).toContain('aria-current="true"');
     expect(html).toContain("You");
@@ -80,9 +80,9 @@ describe("own rank card", () => {
   test("says where the viewer stands, or that they are not on the board", () => {
     const ranked = entry({ rank: 3, is_me: true, name: "Me" });
     const a = renderToStaticMarkup(<OwnRankCard board={{ ...board([], ranked), ranked_count: 12 }} />);
-    expect(a).toContain("You are 3 of 12 on badges");
+    expect(a).toContain("You are 3 of 12 on achievements");
     const b = renderToStaticMarkup(<OwnRankCard board={board([], entry({ rank: null, is_me: true, display: "–" }))} />);
-    expect(b).toContain("not on the badges board yet");
+    expect(b).toContain("not on the achievements board yet");
     expect(renderToStaticMarkup(<OwnRankCard board={board([], null)} />)).toBe("");
   });
 });

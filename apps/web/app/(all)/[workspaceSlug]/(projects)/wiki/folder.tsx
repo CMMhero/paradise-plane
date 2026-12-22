@@ -37,8 +37,8 @@ import { KelolaFolder } from "./kelola";
 /** Judul satu bagian halaman: nama dan angka. Seragam supaya bagiannya mudah dipindai. */
 function JudulBagian({ judul, angka }: { judul: string; angka?: number }) {
   return (
-    <div className="flex items-baseline gap-2">
-      <h2 className="text-14 font-semibold text-primary">{judul}</h2>
+    <div className="flex min-w-0 items-baseline gap-2">
+      <h2 className="min-w-0 text-14 font-semibold [overflow-wrap:anywhere] text-primary">{judul}</h2>
       {angka !== undefined && (
         <span className="rounded-control bg-layer-3 px-2 py-0.5 text-11 text-tertiary">{angka}</span>
       )}
@@ -47,7 +47,11 @@ function JudulBagian({ judul, angka }: { judul: string; angka?: number }) {
 }
 
 function Chip({ children }: { children: ReactNode }) {
-  return <span className="rounded-control bg-layer-3 px-2.5 py-1 text-12 font-medium text-secondary">{children}</span>;
+  return (
+    <span className="max-w-full rounded-control bg-layer-3 px-2.5 py-1 text-12 font-medium [overflow-wrap:anywhere] text-secondary">
+      {children}
+    </span>
+  );
 }
 
 /**
@@ -184,7 +188,7 @@ function WikiFolderPage() {
               <div className="min-w-0 flex-1">
                 <h1 className="truncate text-24 font-semibold tracking-tight text-primary">{judul}</h1>
                 {(folder?.keterangan || folder?.umum) && (
-                  <p className="mt-1 max-w-3xl text-13 text-tertiary">
+                  <p className="mt-1 max-w-3xl text-13 [overflow-wrap:anywhere] text-tertiary">
                     {folder.keterangan || t("wiki_ui.folder.access_general")}
                   </p>
                 )}
@@ -198,7 +202,7 @@ function WikiFolderPage() {
                   {namaEditor.length > 0 && (
                     <span
                       title={t("wiki_editor.badge_tooltip", { names: namaEditor.join(", ") })}
-                      className="flex items-center gap-1.5 rounded-control bg-layer-3 px-2.5 py-1 text-12 font-medium text-secondary"
+                      className="flex max-w-full min-w-0 items-center gap-1.5 rounded-control bg-layer-3 px-2.5 py-1 text-12 font-medium [overflow-wrap:anywhere] text-secondary"
                     >
                       <Lock className="size-3" />
                       {t("wiki_editor.badge", {

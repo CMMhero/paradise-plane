@@ -28,7 +28,7 @@ export function PersetujuanBadge({ workspaceSlug }: { workspaceSlug: string }) {
   const jumlah = useAntreanWorkspace(workspaceSlug).data?.jumlah ?? 0;
   if (jumlah <= 0) return null;
   return (
-    <div className="ml-auto">
+    <div className="ml-auto shrink-0">
       <CountChip count={getNumberCount(jumlah)} />
     </div>
   );

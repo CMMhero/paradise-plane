@@ -59,8 +59,8 @@ export const SidebarWrapper = observer(function SidebarWrapper(props: TSidebarWr
           {/* Workspace switcher and settings */}
 
           <div className="flex items-center justify-between gap-2 px-2">
-            <span className="pt-1 text-16 font-medium text-primary">{title}</span>
-            <div className="flex items-center gap-2">
+            <span className="min-w-0 truncate pt-1 text-16 font-medium text-primary">{title}</span>
+            <div className="flex shrink-0 items-center gap-2">
               {title === "Departments" && (
                 <IconButton
                   size="base"

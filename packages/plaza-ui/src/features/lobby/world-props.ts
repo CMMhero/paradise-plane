@@ -26,7 +26,8 @@ import {
   writePlay,
 } from "./world-play";
 import * as gadgets from "./world-gadgets";
-import { CUBE, rcCarAt } from "./world-gadgets";
+import { rcCarAt } from "./world-gadgets";
+import { CUBE_CYCLE, nextCubeTwist, RubikCube, storedTwist } from "./rubik-cube";
 import { registerObjectHandler, type ObjectHandler, type ObjectRunContext } from "./world-objects";
 import { registerPropReplay, type PropPlay } from "./prop-relay";
 import {
@@ -192,8 +193,8 @@ const drawDartboard: Draw = (ctx, o, now) =>
 
 const drawPhotoBooth: Draw = gadgets.drawPhotoBooth;
 
-/** Twists so far, and the cube's faces: scrambled by the twist count, solved every 12. */
-const RUBIK_SOLVE = 12;
+/** Twists in a scramble-and-solve cycle of the lounge cube (rubik-cube.ts). */
+const RUBIK_SOLVE = CUBE_CYCLE;
 /** Feeds (fish, birds) that earn a feat. */
 const FEEDS = 5;
 /** A paper plane this far is a long haul (the farthest throw is about 620). */
@@ -209,11 +210,26 @@ function noteWishTime(at: Date, where: { x: number; y: number }, now: number) {
   }
   if (seen.length >= 3) foundFeat("clockwork", where, now);
 }
-const drawRubik: Draw = (ctx, o, now) => {
-  const twists = readPlay<number>("rubik", 0);
-  const solved = twists % RUBIK_SOLVE === 0;
-  gadgets.drawCube(ctx, o, (i) => (solved ? CUBE[0]! : CUBE[Math.floor(chance(`${twists}:${i}`) * 6)]!), now);
-};
+/**
+ * The lounge cube as last twisted by anyone in the room (you, or a replay). Before anyone twists it
+ * this visit it shows your own cube from this browser.
+ */
+const rubiks = new Map<string, RubikCube>();
+function rubikOf(id: string): RubikCube {
+  let cube = rubiks.get(id);
+  if (!cube) {
+    cube = new RubikCube();
+    const { seed, twists } = storedTwist("rubik");
+    cube.setTwist(seed, twists);
+    rubiks.set(id, cube);
+  }
+  return cube;
+}
+/** Device pixels per room unit this frame, for the cube's sprite. */
+const pixelsPerUnit = () =>
+  (playFrame()?.scale ?? 2) * (typeof window === "undefined" ? 1 : Math.min(3, window.devicePixelRatio || 1));
+const drawRubik: Draw = (ctx, o, now) =>
+  rubikOf(o.id).draw(ctx, o.x + o.w / 2, o.y + o.h / 2 - 1, o.h * 0.95, now, reduced(), pixelsPerUnit());
 
 /** The RC car: parked at the mat's corner, or driving its loop for six seconds after a use. */
 /** The RC car drives its rounded loop (world-gadgets.ts). */
@@ -429,19 +445,26 @@ const runDarts: Run = ({ object }, now) => {
   if (bull) foundSecret("bullseye", over(object), now);
 };
 
-/** The cube's twist `twists` (your count, or the count of whoever twisted it). */
-function showTwist(object: RoomObject, twists: number, now: number) {
+/**
+ * Twist `twists` of the cycle from `seed` (yours, or whoever twisted it): the layer turns on the
+ * table and the saying reads the model. Returns whether the cube is solved now.
+ */
+function showTwist(object: RoomObject, seed: string, twists: number, now: number): boolean {
   start(object.id, now);
-  if (twists % RUBIK_SOLVE === 0) say("🧊 Solved!", over(object), 2_400, now);
+  const cube = rubikOf(object.id);
+  cube.setTwist(seed, twists, now);
+  const solved = twists > 0 && cube.solved();
+  if (solved) say("🧊 Solved!", over(object), 2_400, now);
   else say(`Twist ${twists % RUBIK_SOLVE}/${RUBIK_SOLVE}`, over(object), 1_000, now);
+  return solved;
 }
 
 const runRubik: Run = ({ object }, now) => {
-  const twists = readPlay<number>("rubik", 0) + 1;
-  writePlay("rubik", twists);
-  showTwist(object, twists, now);
-  share(object, String(now), twists);
-  if (twists % RUBIK_SOLVE === 0) foundSecret("rubik-solved", over(object), now);
+  rubikOf(object.id); // From the stored count, before it moves on.
+  const { seed, twists } = nextCubeTwist("rubik", now);
+  const solved = showTwist(object, seed, twists, now);
+  share(object, seed, twists);
+  if (solved) foundSecret("rubik-solved", over(object), now);
 };
 
 /** The remote flips through the pretend channels for you alone: off, 1 to 5, off. A video for the room shows over them. */
@@ -536,7 +559,7 @@ function showSaying(words: (play: PropPlay) => string, ms = 2_000, moves = true)
 export const propReplays = (): Record<string, (play: PropPlay) => void> => ({
   "prop:arcade": ({ object, sub, seed, n, now }) => showArcade(object, sub, seed, n === 1, now),
   "prop:dartboard": ({ object, sub, seed, now }) => void showDart(object, sub, seed, now),
-  "prop:rubik": ({ object, n, now }) => showTwist(object, n ?? 1, now),
+  "prop:rubik": ({ object, seed, n, now }) => void showTwist(object, seed, n ?? 1, now),
   "prop:piggy": ({ object, n, now }) => showCoin(object, n ?? 1, now),
   "prop:planter": ({ object, n, now }) => showWatered(object, n ?? 1, now),
   "prop:planes": ({ room, sub, seed, from, facing, now }) => void throwPlane(room, from, facing, `${sub}:${seed}`, now),

@@ -6,6 +6,7 @@ import { usePlazaLocation } from "../../plaza-context";
 import { ApiError } from "../common/http";
 import { fetchProfileAudit, PROFILE_AUDIT_KEY, profileErrorText } from "./profiles-api";
 import { Skeleton } from "../../components/ui/skeleton";
+import { TableScroll } from "../../components/ui/table-scroll";
 
 const WHEN = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jakarta" });
 const ACTION: Record<ProfileAuditAction, string> = {
@@ -41,8 +42,8 @@ export function ProfileAuditPage() {
         </p>
       )}
       {query.data && (
-        <div className="overflow-x-auto rounded-xl bg-layer-1">
-          <table className="w-full text-left text-14">
+        <TableScroll label="Profile changes" className="rounded-xl bg-layer-1">
+          <table className="w-full min-w-[22rem] text-left text-14">
             <thead className="text-12 text-secondary">
               <tr>
                 <th scope="col" className="px-4 py-2 font-medium">
@@ -85,12 +86,12 @@ export function ProfileAuditPage() {
                       : ""}
                   </td>
                   <td className="px-4 py-2">{entry.actor_name}</td>
-                  <td className="px-4 py-2 break-words">{entry.reason ?? ""}</td>
+                  <td className="min-w-48 px-4 py-2 [overflow-wrap:anywhere]">{entry.reason ?? ""}</td>
                 </tr>
               ))}
             </tbody>
           </table>
-        </div>
+        </TableScroll>
       )}
     </section>
   );

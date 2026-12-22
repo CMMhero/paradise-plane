@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type PointerEvent as
 import { Button } from "../../components/ui/button";
 import { Label } from "../../components/ui/label";
 import { Switch } from "../../components/ui/switch";
+import { TableScroll } from "../../components/ui/table-scroll";
 import { Hint } from "../../components/ui/tooltip";
 import { cn } from "../../lib/utils";
 import {
@@ -497,49 +498,51 @@ function Scorecard({ view, compact }: { view: GolfView; compact: boolean }) {
         <h3 className="text-16 font-semibold">
           Round over: {summary.total} ({summary.toPar}){view.best.round ? " · new best!" : ""}
         </h3>
-        <table className="mt-2 w-full text-14 tabular-nums">
-          <thead className="text-secondary">
-            <tr>
-              <th className="text-left font-medium">Hole</th>
-              {GOLF_PARS.map((_, i) => (
-                <th key={i} className="font-medium">
-                  {i + 1}
-                </th>
-              ))}
-              <th className="font-medium">Total</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td className="text-secondary">Par</td>
-              {GOLF_PARS.map((par, i) => (
-                <td key={i} className="text-center">
-                  {par}
-                </td>
-              ))}
-              <td className="text-center">{GOLF_PAR_TOTAL}</td>
-            </tr>
-            <tr>
-              <td className="text-secondary">You</td>
-              {view.strokes.map((n, i) => (
-                <td key={i} className="text-center font-semibold">
-                  {n}
-                  <span className="sr-only"> ({scoreLabel(n, GOLF_PARS[i] ?? 0).label})</span>
-                </td>
-              ))}
-              <td className="text-center font-semibold">{summary.total}</td>
-            </tr>
-            <tr>
-              <td className="text-secondary">Best</td>
-              {view.bests.holes.map((n, i) => (
-                <td key={i} className="text-center text-secondary">
-                  {n ?? "–"}
-                </td>
-              ))}
-              <td className="text-center text-secondary">{view.bests.round ?? "–"}</td>
-            </tr>
-          </tbody>
-        </table>
+        <TableScroll label="Scorecard holes" className="mt-2">
+          <table className="w-full text-14 tabular-nums">
+            <thead className="text-secondary">
+              <tr>
+                <th className="text-left font-medium">Hole</th>
+                {GOLF_PARS.map((_, i) => (
+                  <th key={i} className="font-medium">
+                    {i + 1}
+                  </th>
+                ))}
+                <th className="font-medium">Total</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td className="text-secondary">Par</td>
+                {GOLF_PARS.map((par, i) => (
+                  <td key={i} className="text-center">
+                    {par}
+                  </td>
+                ))}
+                <td className="text-center">{GOLF_PAR_TOTAL}</td>
+              </tr>
+              <tr>
+                <td className="text-secondary">You</td>
+                {view.strokes.map((n, i) => (
+                  <td key={i} className="text-center font-semibold">
+                    {n}
+                    <span className="sr-only"> ({scoreLabel(n, GOLF_PARS[i] ?? 0).label})</span>
+                  </td>
+                ))}
+                <td className="text-center font-semibold">{summary.total}</td>
+              </tr>
+              <tr>
+                <td className="text-secondary">Best</td>
+                {view.bests.holes.map((n, i) => (
+                  <td key={i} className="text-center text-secondary">
+                    {n ?? "–"}
+                  </td>
+                ))}
+                <td className="text-center text-secondary">{view.bests.round ?? "–"}</td>
+              </tr>
+            </tbody>
+          </table>
+        </TableScroll>
         <p className="mt-1 text-12 text-secondary">
           {summary.aces > 0 ? `${summary.aces} hole${summary.aces > 1 ? "s" : ""} in one! ` : ""}
           {summary.under ? `Under par (${toPar(summary.total, GOLF_PAR_TOTAL)}). ` : ""}

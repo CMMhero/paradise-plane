@@ -77,7 +77,7 @@ export const UserMenuRoot = observer(function UserMenuRoot() {
       onMenuClose={() => setIsUserMenuOpen(false)}
       placement="bottom-end"
       maxHeight="2xl"
-      optionsClassName="w-72 p-3 flex flex-col gap-y-3"
+      optionsClassName="w-72 max-w-[calc(100vw-1rem)] p-3 flex flex-col gap-y-3"
       closeOnSelect
     >
       <div className="relative h-29 w-full rounded-lg">
@@ -88,7 +88,7 @@ export const UserMenuRoot = observer(function UserMenuRoot() {
           showDefaultWhenEmpty
         />
         <div className="absolute inset-0 bg-layer-1/50" />
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2">
+        <div className="absolute top-1/2 left-1/2 w-full -translate-x-1/2 -translate-y-1/2 px-2">
           <div className="flex flex-col items-center gap-y-2">
             <div>
               <Avatar
@@ -99,11 +99,11 @@ export const UserMenuRoot = observer(function UserMenuRoot() {
                 className="text-18 font-medium"
               />
             </div>
-            <div className="text-center">
-              <p className="text-body-sm-medium">
+            <div className="min-w-0 text-center">
+              <p className="text-body-sm-medium [overflow-wrap:anywhere]">
                 {currentUser?.first_name} {currentUser?.last_name}
               </p>
-              <p className="text-caption-md-regular">{currentUser?.email}</p>
+              <p className="text-caption-md-regular [overflow-wrap:anywhere]">{currentUser?.email}</p>
             </div>
           </div>
         </div>

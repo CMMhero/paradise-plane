@@ -103,7 +103,7 @@ export function SortSelect<V extends string>({
   return (
     <Select value={value} onValueChange={(next) => onChange(next as V)}>
       <SelectTrigger aria-label="Sort by" size="sm" className="w-auto shrink-0 max-sm:h-11">
-        <span className="text-secondary max-sm:hidden">Sort:</span>
+        <span className="text-secondary max-sm:hidden @max-[545px]/cb-hub:hidden">Sort:</span>
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
@@ -180,7 +180,7 @@ export function FilterBar({
               aria-label={active > 0 ? `Filters, ${active} on` : "Filters"}
             >
               <SlidersHorizontal />
-              <span className="max-sm:hidden">Filters</span>
+              <span className="max-sm:hidden @max-[545px]/cb-hub:hidden">Filters</span>
               {active > 0 && <Badge className="ml-0.5">{active}</Badge>}
             </Button>
           </SheetTrigger>

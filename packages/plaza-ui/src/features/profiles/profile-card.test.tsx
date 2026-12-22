@@ -246,3 +246,19 @@ describe("profile card body", () => {
     );
   });
 });
+
+describe("profile card plates", () => {
+  test("without a card frame the plates are raised on a darker tray; with one the gaps match the plates", () => {
+    const plain = renderToStaticMarkup(<ProfileCard view={view()} />);
+    expect(plain).toContain("bg-layer-2");
+    expect(plain).toContain("bg-surface-1");
+    expect(plain).toContain("data-plate");
+    const framed = renderToStaticMarkup(
+      <ProfileCard
+        view={view()}
+        styles={{ border: "none", name_style: "plain", card_style: "blueprint", background: "none" }}
+      />,
+    );
+    expect(framed).toContain('data-framed="true"');
+  });
+});

@@ -43,7 +43,7 @@ export function TugasPreviewCard({ id }: { id: string }) {
         <span className="font-medium">{info.nomor}</span>
         {info.project_nama ? ` · ${info.project_nama}` : null}
       </p>
-      <p className="line-clamp-2 text-13 font-medium break-words text-primary">{info.judul}</p>
+      <p className="line-clamp-2 text-13 font-medium [overflow-wrap:anywhere] text-primary">{info.judul}</p>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-12 text-secondary">
         {info.state_nama ? (
           <span className="flex min-w-0 items-center gap-1.5">

@@ -39,10 +39,11 @@ export type TMemberProfileFieldLabels = {
   notSet: string;
 };
 
-const POPOVER_PANEL_CLASS = "w-72 rounded-popover border-[0.5px] border-strong bg-surface-1 p-4 shadow-raised-200";
+const POPOVER_PANEL_CLASS =
+  "w-72 max-w-[calc(100vw-1rem)] rounded-popover border-[0.5px] border-strong bg-surface-1 p-4 shadow-raised-200";
 /** Panel without width or padding: the `frame` slot owns both, so a styled frame can reach the panel's edge. */
 const POPOVER_FRAMED_PANEL_CLASS =
-  "max-w-[calc(100vw-1rem)] overflow-hidden rounded-popover border-[0.5px] border-strong bg-surface-1 shadow-raised-200";
+  "max-w-[calc(100vw-1rem)] overflow-x-hidden overflow-y-auto rounded-popover border-[0.5px] border-strong bg-surface-1 shadow-raised-200";
 
 /** Satu baris data profil. Nama datanya jadi tooltip ikon, bukan teks. */
 export function MemberProfileDetailRow({
@@ -62,7 +63,7 @@ export function MemberProfileDetailRow({
           <span className="sr-only">{label}</span>
         </span>
       </Tooltip>
-      <div className="min-w-0 flex-1 break-words">{children}</div>
+      <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">{children}</div>
     </div>
   );
 }
@@ -73,7 +74,9 @@ const PLACEMENT_VISIBLE_LIMIT = 3;
 /** Satu baris unit. Tanpa label jenjang: ikon gedung di baris induk sudah menandai penempatan. */
 function PlacementUnitRow({ name, isPrimary }: { name: string; isPrimary: boolean }) {
   return (
-    <span className={cn("min-w-0 break-words", isPrimary ? "font-medium text-primary" : "text-secondary")}>{name}</span>
+    <span className={cn("min-w-0 [overflow-wrap:anywhere]", isPrimary ? "font-medium text-primary" : "text-secondary")}>
+      {name}
+    </span>
   );
 }
 
@@ -108,7 +111,7 @@ function PlacementList({
       {!isExpanded && hiddenCount > 0 ? (
         <button
           type="button"
-          className="self-start rounded-control px-1 text-12 text-secondary outline-none hover:text-primary focus-visible:text-primary"
+          className="self-start rounded-control px-1 text-left text-12 text-secondary outline-none hover:text-primary focus-visible:text-primary"
           onClick={() => setIsExpanded(true)}
         >
           {labels.morePlacements(hiddenCount)}
@@ -187,11 +190,13 @@ export function MemberProfileHeader({
 }) {
   return (
     <div className="flex items-center gap-3">
-      {avatar}
-      <div className="min-w-0">
-        <p className="truncate text-14 font-semibold text-primary">{fullName}</p>
-        <p className="flex items-center gap-1.5 truncate text-12 text-secondary">
-          <span className="truncate">@{handle}</span>
+      <div className="shrink-0">{avatar}</div>
+      <div className="min-w-0 flex-1">
+        <p className="text-14 font-semibold [overflow-wrap:anywhere] text-primary">{fullName}</p>
+        <p className="flex min-w-0 items-center gap-1.5 text-12 text-secondary">
+          <span className="min-w-0 truncate" title={`@${handle}`}>
+            @{handle}
+          </span>
           {badges}
         </p>
       </div>
@@ -210,7 +215,7 @@ export function MemberProfileBadge({
   return (
     <span
       className={cn(
-        "rounded-sm px-1 text-11",
+        "shrink-0 rounded-sm px-1 text-11 whitespace-nowrap",
         tone === "danger" ? "bg-danger-subtle text-danger-primary" : "bg-layer-1 text-tertiary"
       )}
     >

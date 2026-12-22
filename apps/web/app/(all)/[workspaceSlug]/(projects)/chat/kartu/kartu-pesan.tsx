@@ -58,7 +58,7 @@ function KartuPanggilan({
         <Ikon className="size-4" />
       </span>
       <div className="min-w-0 flex-1">
-        <p className={cn("text-13 font-medium", warna.utama)}>{judul}</p>
+        <p className={cn("text-13 font-medium [overflow-wrap:anywhere]", warna.utama)}>{judul}</p>
         <p className={cn("truncate text-12", warna.redup)}>
           {[log.oleh ? t("chatkartu_ui.started_by", { name: namaOrang(log.oleh) }) : "", keterangan]
             .filter(Boolean)
@@ -98,6 +98,10 @@ export function KartuPesan({ pesan, namaOrang, onTelepon, terang = false, sayaId
     case "pembaruan":
       return <KartuTugas pesan={pesan} namaOrang={namaOrang} terang={terang} sayaId={sayaId} />;
     default:
-      return <p className={cn("text-13 whitespace-pre-wrap", warnaKartu(terang).utama)}>{pesan.isi}</p>;
+      return (
+        <p className={cn("text-13 [overflow-wrap:anywhere] whitespace-pre-wrap", warnaKartu(terang).utama)}>
+          {pesan.isi}
+        </p>
+      );
   }
 }

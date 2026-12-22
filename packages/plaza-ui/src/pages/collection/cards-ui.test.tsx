@@ -8,7 +8,7 @@ import { packsLabel } from "../../components/cards/open-packs-cta";
 import type { CardsMe } from "../../lib/cards-api";
 import { CoverPicker } from "./cover-picker";
 import { Pocket } from "./pocket";
-import { awardEntries, awardMeta } from "./book-sections";
+import { achievementCountLabel, achievementCounts, awardEntries, awardMeta, eventAchievements } from "./book-sections";
 import { quarterLabel, trophyView } from "./trophy-shelf";
 
 const covers: CardsMe["covers"] = [
@@ -96,49 +96,72 @@ describe("trophy shelf", () => {
     expect(quarterLabel("2026-Q4")).toBe("Q4 2026");
   });
 
-  test("the awards list the shelf oldest season first, then badges, achievements earned first, season rewards", () => {
-    const tier = (awarded: boolean) => ({
-      tier: 40,
-      threshold: 1,
-      awarded_at: awarded ? "2026-01-01" : null,
-      held_by: 0,
-    });
-    const achievement = (code: string, held: boolean) =>
-      ({
-        code,
-        group: "work",
-        name: code,
-        emoji: "x",
-        description: "",
-        unit: "",
-        value: 0,
-        hidden: false,
-        tiers: [tier(held)],
-      }) as never;
+  const tier = (awarded: boolean, value = 40) => ({
+    tier: value,
+    threshold: 1,
+    awarded_at: awarded ? "2026-01-01" : null,
+    held_by: 0,
+  });
+  const achievement = (code: string, held: boolean) =>
+    ({
+      code,
+      group: "work",
+      name: code,
+      emoji: "x",
+      description: "",
+      unit: "",
+      value: 0,
+      hidden: false,
+      tiers: [tier(held)],
+    }) as never;
+
+  test("the awards list the shelf oldest season first, then achievements (earned, event, the rest), season rewards", () => {
     const entries = awardEntries(
       [trophy({ season: "2026-Q3" }), trophy({ season: "2026-Q2", place: 2 })],
-      [{ code: "crown", name: "Crown", emoji: "👑", tier: 1 } as never],
+      [{ code: "crown", name: "Crown", emoji: "👑", tier: 160 } as never],
       [achievement("late", false), achievement("early", true)],
       [{ season: "2026-Q2", reward: "border", label: "Top 10 ring", rank: 4 } as never],
     );
     expect(entries.map((entry) => entry.key)).toEqual([
       "trophy:2026-Q2:person",
       "trophy:2026-Q3:person",
-      "badge:crown:1",
       "achievement:early",
+      "event:crown",
       "achievement:late",
       "reward:2026-Q2:border",
     ]);
     expect(entries.map((entry) => awardMeta(entry).category)).toEqual([
       "trophies",
       "trophies",
-      "badges",
       "work",
+      "event",
       "work",
       "season_rewards",
     ]);
     expect(awardMeta(entries[0]!)).toMatchObject({ name: "Runner-up", owned: true, tier: null });
+    expect(awardMeta(entries[3]!)).toMatchObject({ name: "Crown", owned: true, tier: 3 });
     expect(awardMeta(entries[4]!).owned).toBe(false);
+  });
+
+  test("badges and achievements are one list: a catalog badge is its achievement once, an event badge joins as Event", () => {
+    const badges = [
+      // A catalog tier the person holds: already the "early" achievement, never a second tile.
+      { code: "early", name: "early", emoji: "x", tier: 40 },
+      // An event badge held at two tiers (or sent twice): one tile at the best tier.
+      { code: "hackday", name: "Hackday", emoji: "🎯", tier: 40 },
+      { code: "hackday", name: "Hackday", emoji: "🎯", tier: 80 },
+    ] as never[];
+    const achievements = [achievement("early", true), achievement("late", false)];
+    const entries = awardEntries([], badges, achievements, []);
+    expect(entries.map((entry) => entry.key)).toEqual(["achievement:early", "event:hackday", "achievement:late"]);
+    const event = entries[1]!;
+    expect(event.kind === "event" && event.badge.tier).toBe(80);
+    expect(new Set(entries.map((entry) => entry.key)).size).toBe(entries.length);
+    expect(eventAchievements(badges, achievements).map((badge) => badge.code)).toEqual(["hackday"]);
+    const counts = achievementCounts(badges, achievements);
+    expect(counts).toEqual({ earned: 1, total: 2, events: 1 });
+    expect(achievementCountLabel(counts)).toBe("1 of 2 + 1 event");
+    expect(achievementCountLabel({ earned: 3, total: 40, events: 0 })).toBe("3 of 40");
   });
 });
 

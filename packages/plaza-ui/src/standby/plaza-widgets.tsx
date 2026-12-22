@@ -136,7 +136,7 @@ function Streak({ w, h }: Props) {
   if (!streak.data) return <Loading label="Streak" error={streak.error} />;
   const { current, best, week } = streak.data;
   return (
-    <Shell label="Streak" more={{ to: "/profile", text: "Badges" }}>
+    <Shell label="Streak" more={{ to: "/profile", text: "Achievements" }}>
       <div className="sb-row">
         <span className="sb-big">🔥 {current}</span>
         <span className="sb-muted">best {best}</span>
@@ -256,11 +256,11 @@ function Leaderboard({ w, h, surface }: Props) {
 
 function Badges() {
   const badges = useQuery({ queryKey: ACHIEVEMENTS_KEY, queryFn: fetchAchievements });
-  if (!badges.data) return <Loading label="Badges" error={badges.error} />;
+  if (!badges.data) return <Loading label="Achievements" error={badges.error} />;
   return (
-    <Shell label="Badges" more={{ to: "/arena?tab=badges", text: "All" }}>
+    <Shell label="Achievements" more={{ to: "/arena?tab=badges", text: "All" }}>
       {badges.data.pinned.length === 0 ? (
-        <p className="sb-muted">Earn a badge and it shows here.</p>
+        <p className="sb-muted">Earn an achievement and it shows here.</p>
       ) : (
         <ul className="sb-badges">
           {badges.data.pinned.map((badge) => (

@@ -15,6 +15,7 @@ import {
 import { ArrowDown, ArrowUp, Lock } from "lucide-react";
 import { cn } from "../../lib/utils";
 import { Label } from "../ui/label";
+import { TableScroll } from "../ui/table-scroll";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
 import "./minigames.css";
 
@@ -101,7 +102,7 @@ export function ClueKey() {
         />
         <div className="flex flex-col gap-1.5">
           <h3 className="font-semibold">Steel, by what the part is</h3>
-          <div className="overflow-x-auto">
+          <TableScroll label="Steel, by what the part is">
             <table className="w-full min-w-[20rem] text-left text-12">
               <thead className="text-secondary">
                 <tr>
@@ -126,7 +127,7 @@ export function ClueKey() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </TableScroll>
         </div>
         <KeyTable
           title="The joint"

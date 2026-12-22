@@ -6,7 +6,6 @@ import {
   coast,
   cradle,
   easeInOutCubic,
-  easeOutBack,
   easeOutCubic,
   flutter,
   lavaBlob,
@@ -402,41 +401,6 @@ export function drawPhotoBooth(ctx: Ctx, o: RoomObject, now: number) {
   ctx.fillStyle = "rgba(255,255,255,0.12)";
   const cur = cw * 0.62;
   for (let i = 1; i < 5; i++) ctx.fillRect(bx + 6 + (i * cur) / 5 + swing * (i / 5), o.y + 17, 1, o.h - 24);
-}
-
-export const CUBE = ["#f4f1ea", "#c81e2c", "#2563eb", "#f59e0b", "#16a34a", "#f2d06b"];
-
-/**
- * The Rubik's cube from above: nine stickers on a rounded black body. A twist turns one face a
- * quarter turn with an ease-in-out, settling with a tiny overshoot; `colours` are the nine stickers
- * after it.
- */
-export function drawCube(ctx: Ctx, o: RoomObject, colours: (i: number) => string, now: number) {
-  const since = sinceUse(o.id, now);
-  const k = reduced() || since >= 420 ? 1 : easeOutBack(easeInOutCubic(since / 420), 1.2);
-  const angle = (1 - k) * (Math.PI / 2);
-  ctx.save();
-  ctx.translate(o.x + o.w / 2, o.y + o.h / 2);
-  ctx.fillStyle = "rgba(0,0,0,0.25)";
-  round(ctx, -6.4, -5.4, 14, 14, 3);
-  ctx.fillStyle = "#1b1b1f";
-  round(ctx, -7, -7, 14, 14, 3);
-  // The top row turns as one layer; the rest of the face waits.
-  for (let i = 0; i < 9; i++) {
-    const row = Math.floor(i / 3);
-    ctx.save();
-    if (row === 0 && angle !== 0) {
-      ctx.translate(0, -4.2);
-      ctx.rotate(angle);
-      ctx.translate(0, 4.2);
-    }
-    ctx.fillStyle = colours(i);
-    round(ctx, -6 + (i % 3) * 4.2, -6 + row * 4.2, 3.6, 3.6, 0.9);
-    ctx.restore();
-  }
-  ctx.fillStyle = "rgba(255,255,255,0.22)";
-  round(ctx, -6, -6, 12, 2, 1);
-  ctx.restore();
 }
 
 /**

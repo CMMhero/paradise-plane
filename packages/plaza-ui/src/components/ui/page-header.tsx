@@ -16,21 +16,21 @@ type Props = {
 /** The one page header: a compact title row with room for actions on the right (below it on a phone). */
 export function PageHeader({ title, subtitle, back, actions, className }: Props) {
   return (
-    <header className={cn("flex flex-col gap-1", className)}>
+    <header className={cn("flex min-w-0 flex-col gap-1", className)}>
       {back && (
         <Link
           to={back.to}
-          className="-ml-1 inline-flex h-10 w-fit items-center gap-0.5 rounded-md px-1 text-13 sm:h-8 text-secondary hover:text-primary"
+          className="-ml-1 inline-flex h-10 w-fit max-w-full min-w-0 items-center gap-0.5 rounded-md px-1 text-13 sm:h-8 text-secondary hover:text-primary"
         >
-          <ChevronLeft className="size-4" aria-hidden />
-          {back.label}
+          <ChevronLeft className="size-4 shrink-0" aria-hidden />
+          <span className="truncate">{back.label}</span>
         </Link>
       )}
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <h1 className="min-w-0 text-18 leading-7 font-semibold tracking-tight">{title}</h1>
-        {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+        <h1 className="min-w-0 text-18 leading-7 font-semibold tracking-tight [overflow-wrap:anywhere]">{title}</h1>
+        {actions && <div className="flex max-w-full min-w-0 flex-wrap items-center gap-2">{actions}</div>}
       </div>
-      {subtitle && <p className="text-13 text-secondary">{subtitle}</p>}
+      {subtitle && <p className="text-13 text-secondary [overflow-wrap:anywhere]">{subtitle}</p>}
     </header>
   );
 }

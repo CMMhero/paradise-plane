@@ -123,11 +123,15 @@ describe("filters", () => {
         "c1:holo",
       ]);
       expect(filterCandidates(owned, { ...NO_FILTER, kind: "trophy" })).toHaveLength(1);
+      expect(filterCandidates(owned, { ...NO_FILTER, kind: "achievement" }).map((i) => i.ref)).toEqual([
+        "tepat-waktu:80",
+        "event-1",
+      ]);
       expect(kindCounts(owned).map((k) => [k.title, k.count])).toEqual([
         ["Cards", 3],
         ["Trophies", 1],
-        ["Achievements", 1],
-        ["Badges", 1],
+        // An event badge counts under Achievements: one kind, not two.
+        ["Achievements", 2],
         ["Borders", 1],
         ["Name styles", 1],
       ]);

@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import { cn } from "../lib/utils";
 import { Button } from "./ui/button";
 import { PopoverClose, PopoverContent } from "./ui/popover";
+import { Hint } from "./ui/tooltip";
 
 /**
  * The pieces every Plaza widget in Space's top bar is built from (radio, focus timer, lobby), so
@@ -133,18 +134,20 @@ export function HeaderWidgetHeader({
   return (
     <div className="flex items-center gap-2" data-slot="header-widget-header">
       <div className="min-w-0 flex-1">
-        <p className="truncate text-14 font-semibold">{heading}</p>
+        <p className="line-clamp-2 text-14 font-semibold [overflow-wrap:anywhere]">{heading}</p>
         {subtitle && (
-          <p className="truncate text-12 text-secondary" role="status">
-            {subtitle}
-          </p>
+          <Hint label={typeof subtitle === "string" ? subtitle : undefined}>
+            <p className="truncate text-12 text-secondary" role="status">
+              {subtitle}
+            </p>
+          </Hint>
         )}
       </div>
       {link && (
         <Link
           to={link.to}
           onClick={onNavigate}
-          className="inline-flex h-8 shrink-0 items-center rounded-lg px-2 text-12 font-medium text-accent-primary outline-none hover:bg-layer-1 focus-visible:ring-2 focus-visible:ring-accent-strong max-sm:h-10"
+          className="inline-flex h-8 max-w-[45%] shrink-0 items-center truncate rounded-lg px-2 text-12 font-medium text-accent-primary outline-none hover:bg-layer-1 focus-visible:ring-2 focus-visible:ring-accent-strong max-sm:h-10"
         >
           {link.label}
         </Link>
@@ -173,8 +176,10 @@ export function HeaderWidgetSection({
   return (
     <section className={cn("flex flex-col gap-1.5", className)} data-slot="header-widget-section">
       {(heading || aside) && (
-        <div className="flex items-baseline justify-between gap-2 px-1">
-          {heading && <h3 className="text-12 font-medium text-secondary">{heading}</h3>}
+        <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 px-1">
+          {heading && (
+            <h3 className="min-w-0 text-12 font-medium text-secondary [overflow-wrap:anywhere]">{heading}</h3>
+          )}
           {aside}
         </div>
       )}
@@ -185,7 +190,7 @@ export function HeaderWidgetSection({
 
 /** The tinted card a widget puts its main thing in (the mini player, the timer, a notice). */
 export function HeaderWidgetCard({ className, ...props }: React.ComponentProps<"div">) {
-  return <div className={cn("flex flex-col gap-2 rounded-lg bg-layer-1 p-3", className)} {...props} />;
+  return <div className={cn("flex min-w-0 flex-col gap-2 rounded-lg bg-layer-1 p-3", className)} {...props} />;
 }
 
 /** A list row: no divider lines, a soft background on hover, and on the active row. */

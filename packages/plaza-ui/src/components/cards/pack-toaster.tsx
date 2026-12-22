@@ -1,4 +1,5 @@
 import { Toast } from "radix-ui";
+import { TOAST_ROOT_CLASS, ToastStackViewport } from "../ui/toast-stack";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { useCardsMe } from "../../lib/cards-api";
@@ -48,12 +49,8 @@ export function PackToaster() {
 
   return (
     <Toast.Provider swipeDirection="right" duration={10_000}>
-      <Toast.Root
-        open={open}
-        onOpenChange={setOpen}
-        className="flex items-center gap-3 rounded-xl bg-surface-1 p-4 text-primary shadow-overlay-100"
-      >
-        <div className="flex flex-col gap-0.5">
+      <Toast.Root open={open} onOpenChange={setOpen} className={TOAST_ROOT_CLASS}>
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <Toast.Title className="text-14 font-semibold text-accent-primary">Level up! You got a pack</Toast.Title>
           <Toast.Description className="text-14 text-secondary">
             {count === 1 ? "1 pack is waiting." : `${count ?? 0} packs are waiting.`}
@@ -67,7 +64,7 @@ export function PackToaster() {
           </Button>
         </Toast.Action>
       </Toast.Root>
-      <Toast.Viewport className="fixed right-0 bottom-40 z-50 flex w-full max-w-sm flex-col gap-2 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] outline-none" />
+      <ToastStackViewport order={1} />
     </Toast.Provider>
   );
 }

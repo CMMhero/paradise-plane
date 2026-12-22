@@ -24,7 +24,7 @@ export const PersetujuanDivisiHeader = observer(function PersetujuanDivisiHeader
   return (
     <Header>
       <Header.LeftItem>
-        <div className="flex flex-grow items-center gap-4">
+        <div className="flex min-w-0 flex-grow items-center gap-4">
           <Breadcrumbs>
             <CommonProjectBreadcrumbs workspaceSlug={workspaceSlug?.toString()} projectId={projectId?.toString()} />
             <Breadcrumbs.Item

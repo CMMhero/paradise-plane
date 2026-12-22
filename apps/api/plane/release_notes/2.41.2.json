@@ -1,0 +1,26 @@
+{
+  "version": "2.41.2",
+  "date": "2026-12-22",
+  "entries": [
+    {
+      "type": "Added",
+      "text": "The Collection book turns pages with a corner curl you can drag, scrolls its filter ribbon sideways, and uses small icon bookmarks. It now fits the lobby side panel too."
+    },
+    {
+      "type": "Changed",
+      "text": "Badges and achievements are now one list called Achievements, in the Collection, your profile, the showcase and the leaderboard."
+    },
+    {
+      "type": "Changed",
+      "text": "The Rubik's cube in the lobby is a 3D isometric cube with real layer turns. Everyone in the room sees the same scramble, and the solve plays out until the cube is solved."
+    },
+    {
+      "type": "Changed",
+      "text": "Profile cards show their sections as clear plates, and the division dashboard headline no longer has an accent line."
+    },
+    {
+      "type": "Fixed",
+      "text": "Popups, menus, the sidebar, tables, toasts and chat no longer overflow or overlap on small screens."
+    }
+  ]
+}

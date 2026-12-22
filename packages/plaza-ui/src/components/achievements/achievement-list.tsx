@@ -131,7 +131,7 @@ function Pinned({ data }: { data: AchievementsMe }) {
     >
       <div className="flex flex-wrap gap-2">
         {data.pinned.length === 0 ? (
-          <p className="text-13 text-secondary">No badges yet.</p>
+          <p className="text-13 text-secondary">No achievements yet.</p>
         ) : (
           data.pinned.map((badge) => <BadgeChip key={badge.code} badge={badge} />)
         )}
@@ -253,7 +253,7 @@ export function AchievementList() {
   });
 
   if (query.isPending) return <Skeleton className="h-48 rounded-xl bg-layer-1" aria-label="Loading" />;
-  if (query.isError) return <Card className="text-13 text-danger-primary">Could not load your badges.</Card>;
+  if (query.isError) return <Card className="text-13 text-danger-primary">Could not load your achievements.</Card>;
 
   const data = query.data;
   const pinnedCodes = data.pinned.map((badge) => badge.code);

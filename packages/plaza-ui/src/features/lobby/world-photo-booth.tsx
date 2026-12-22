@@ -188,7 +188,7 @@ export function PhotoBoothPanel({ object }: ObjectPanelProps) {
 
   const galleryDialog = (
     <Dialog open={gallery} onOpenChange={setGallery}>
-      <DialogContent className="max-h-[85vh] max-w-3xl overflow-y-auto">
+      <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-3xl">
         <DialogTitle>My photos</DialogTitle>
         <PhotoGallery />
       </DialogContent>

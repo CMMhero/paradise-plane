@@ -209,7 +209,7 @@ function LaporanProgresPage() {
         <div className="flex flex-col gap-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0 text-12 text-tertiary">
-              <p className="text-13 text-secondary">
+              <p className="text-13 [overflow-wrap:anywhere] text-secondary">
                 {t("laporan_progres.meta", {
                   name: done.member.display_name,
                   start: formatDay(done.start, currentLocale),

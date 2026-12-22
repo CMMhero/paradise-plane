@@ -148,6 +148,7 @@ export function ProfileHeader({
   const colour = card.accent.color;
   return (
     <section
+      data-plate
       className={`@container overflow-hidden rounded-xl ${SURFACE[card.cardStyle]}`}
       style={surfaceStyle(card)}
       aria-label="Profile"
@@ -169,12 +170,12 @@ export function ProfileHeader({
         </div>
         <div className="flex flex-col gap-1.5 @min-[40rem]:flex-row @min-[40rem]:items-end @min-[40rem]:justify-between @min-[40rem]:gap-6">
           <div className="flex min-w-0 flex-col gap-1">
-            <h1 className="text-28 leading-tight font-bold tracking-tight break-words">
+            <h1 className="text-28 leading-tight font-bold tracking-tight [overflow-wrap:anywhere]">
               <StyledName nameStyle={styles.name_style}>{card.displayName}</StyledName>
             </h1>
             {card.fullName && <p className="text-14 break-words text-secondary">{card.fullName}</p>}
             {card.email && (
-              <p className="text-14 break-all text-secondary">
+              <p className="text-14 text-secondary [overflow-wrap:anywhere]">
                 <a href={`mailto:${card.email}`} className="text-accent-primary hover:underline">
                   {card.email}
                 </a>
@@ -269,8 +270,8 @@ function LinksBody({ links, card }: { links: CardLink[]; card: CardModel }) {
             >
               <LinkIcon link={link} />
               <span className="flex min-w-0 flex-col leading-tight">
-                <span className="break-words">{link.primary}</span>
-                <span className="text-12 font-regular break-all opacity-75">{link.secondary}</span>
+                <span className="[overflow-wrap:anywhere]">{link.primary}</span>
+                <span className="text-12 font-regular opacity-75 [overflow-wrap:anywhere]">{link.secondary}</span>
               </span>
               <ExternalLink className="ml-auto size-4 shrink-0 opacity-70" aria-hidden />
             </a>
@@ -445,7 +446,7 @@ function SectionBody({ section, card }: { section: CardSection; card: CardModel 
                 draggable={false}
                 className="aspect-[5/7] w-full rounded-lg bg-layer-2 object-contain text-10 text-secondary"
               />
-              <span className="truncate text-12 font-medium">{entry.name}</span>
+              <span className="line-clamp-2 text-12 font-medium [overflow-wrap:anywhere]">{entry.name}</span>
             </li>
           ))}
         </ul>
@@ -471,7 +472,7 @@ function SectionBody({ section, card }: { section: CardSection; card: CardModel 
                 <MedalPreview emoji={item.emoji} tone={TONE_COLOUR[item.tone]} size="chip" />
               </span>
               <span className="flex min-w-0 flex-col leading-tight">
-                <span className="truncate text-14 font-medium">{item.name}</span>
+                <span className="line-clamp-2 text-14 font-medium [overflow-wrap:anywhere]">{item.name}</span>
                 <span className="text-12 text-secondary">
                   {item.tier} · {item.date}
                 </span>
@@ -486,10 +487,10 @@ function SectionBody({ section, card }: { section: CardSection; card: CardModel 
           {section.rows.map((row) => (
             <li
               key={row.season}
-              className="grid grid-cols-[1fr_auto_5rem] items-center gap-3 rounded-lg px-2 py-1.5 text-14 tabular-nums"
+              className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 rounded-lg px-2 py-1.5 text-14 tabular-nums"
             >
-              <span className="flex items-center gap-1.5 font-medium">
-                <CalendarRange className="size-3.5 text-secondary" aria-hidden /> {row.label}
+              <span className="flex min-w-0 items-center gap-1.5 font-medium [overflow-wrap:anywhere]">
+                <CalendarRange className="size-3.5 shrink-0 text-secondary" aria-hidden /> {row.label}
               </span>
               <span>{row.xp}</span>
               <span className={cn("text-right text-12", row.current ? "text-accent-primary" : "text-secondary")}>
@@ -593,6 +594,7 @@ export function ProfileSections({ card }: { card: CardModel }) {
         {card.sections.map((section) => (
           <section
             key={section.key}
+            data-plate
             className={cn("rounded-xl", sectionPadding(section), SURFACE[card.cardStyle], BENTO_CELL)}
             style={{ ...surfaceStyle(card), ...bentoStyle(section) }}
             aria-labelledby={`block-${section.key}`}
@@ -643,10 +645,21 @@ export function ProfileCard({
   styles?: EquippedStyles;
 }) {
   const card = modelOf(view, showEmpty);
+  const framed = styles.card_style !== DEFAULT_STYLES.card_style;
   return (
     <ProfileFrame cardStyle={styles.card_style} background={styles.background}>
-      {/* The gaps between the plates are the plate colour, not the card frame's: the frame is only the rim. */}
-      <div className="flex flex-col gap-4 rounded-xl bg-layer-1 p-px" data-testid="profile-body">
+      {/* With a card frame the gaps between the plates are the plate colour (the frame is only the rim). Without one
+          the plates must stand out on their own: a tray one step darker, raised white plates on it. */}
+      <div
+        className={cn(
+          "flex flex-col gap-4 rounded-xl",
+          framed
+            ? "bg-layer-1 p-px"
+            : "bg-layer-2 p-3 [&_[data-plate]]:bg-surface-1 [&_[data-plate]]:shadow-raised-100 [&_[data-plate]]:border-transparent",
+        )}
+        data-testid="profile-body"
+        data-framed={framed || undefined}
+      >
         <ProfileHeader card={card} status={status} actions={actions} styles={styles} />
         <ProfileSections card={card} />
       </div>

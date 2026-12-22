@@ -76,7 +76,7 @@ function Intro({ stats }: SlideProps) {
 function Xp({ stats, reduced, fx }: SlideProps) {
   const parts = [
     { label: "Work", value: stats.xp.work, color: "var(--wr-a)" },
-    { label: "Badges", value: stats.xp.achievements, color: "var(--wr-b)" },
+    { label: "Achievements", value: stats.xp.achievements, color: "var(--wr-b)" },
     { label: "Games", value: stats.xp.games, color: "var(--wr-c)" },
   ].filter((p) => p.value > 0);
   return (
@@ -533,7 +533,7 @@ function Badges({ stats, fx }: SlideProps) {
   return (
     <div className="wr-center">
       <In i={0} className="wr-kicker">
-        Badges earned
+        Achievements earned
       </In>
       <In i={1} as="h2" className="wr-big">
         {formatNumber(stats.achievements.earned)}

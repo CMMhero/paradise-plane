@@ -515,7 +515,7 @@ export function MemberEditor({
               </p>
               <div className="flex flex-wrap items-center gap-2">
                 <Input
-                  className="min-w-[220px] flex-1"
+                  className="min-w-[min(220px,100%)] flex-1"
                   type="text"
                   autoComplete="off"
                   placeholder={s.editor.confirm_phrase}
@@ -689,7 +689,7 @@ function ZonaHapus({
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <Input
-              className="min-w-[220px] flex-1"
+              className="min-w-[min(220px,100%)] flex-1"
               placeholder={member.display_name}
               aria-label={member.display_name}
               value={ketikan}

@@ -50,10 +50,10 @@ export function Section({
   return (
     <section aria-labelledby={id} className="flex flex-col gap-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id={id} className="text-14 font-semibold text-primary">
+        <h2 id={id} className="min-w-0 text-14 font-semibold [overflow-wrap:anywhere] text-primary">
           {title}
         </h2>
-        {hint && <span className="text-12 text-tertiary">{hint}</span>}
+        {hint && <span className="min-w-0 text-12 [overflow-wrap:anywhere] text-tertiary">{hint}</span>}
       </div>
       {children}
     </section>

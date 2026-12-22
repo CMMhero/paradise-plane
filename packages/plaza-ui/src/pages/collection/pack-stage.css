@@ -1,8 +1,12 @@
 /* Pack stage, ported from docs/design/cards-preview.html. */
 /* ---------- pack stage ---------- */
+/* The stage is the size container for what it holds (cqw, cqh; its height is set), so a stage in the lobby's narrow side panel sizes its
+   pack and cards from its own width, not the screen's. Its height fits the viewport it is seen in (a short laptop,
+   the lobby panel, a phone) between a floor that still holds the pack and its buttons and the full 620px. */
 .tcg-stage {
   position: relative;
-  height: 620px;
+  container-type: size;
+  height: clamp(420px, 100dvh - 180px, 620px);
   margin-top: 20px;
   border: 1px solid #232b38;
   border-radius: 20px;
@@ -45,7 +49,7 @@
   position: absolute;
   left: 50%;
   top: calc(50% + 2px);
-  height: min(520px, 100% - 170px, (100vw - 72px) * 42 / 23);
+  height: min(520px, 100% - 170px, (100cqw - 72px) * 42 / 23);
   aspect-ratio: 23 / 42;
   translate: -50% -50%;
   container-type: size;
@@ -331,7 +335,7 @@
   position: absolute;
   left: 50%;
   top: 50%;
-  width: min(270px, 70vw);
+  width: min(270px, 70cqw, (100cqh - 170px) * 63 / 88);
   aspect-ratio: 63/88;
   transform: translate(-50%, -54%);
   z-index: 30;
@@ -613,7 +617,7 @@
 }
 .tcg-summary-item {
   position: relative;
-  width: min(148px, 28vw);
+  width: min(148px, 28cqw);
 }
 .tcg-summary-item .tcg-card {
   width: 100%;
@@ -695,7 +699,7 @@
 }
 @media (max-width: 640px) {
   .tcg-stage {
-    height: 600px;
+    height: clamp(400px, 100dvh - 160px, 600px);
   }
 }
 .tcg-hint b {

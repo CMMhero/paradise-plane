@@ -21,7 +21,6 @@ export const KIND_TITLES: { kind: ShowcaseKind; title: string }[] = [
   { kind: "card", title: "Cards" },
   { kind: "trophy", title: "Trophies" },
   { kind: "achievement", title: "Achievements" },
-  { kind: "badge", title: "Badges" },
   { kind: "look", title: "Looks" },
   { kind: "border", title: "Borders" },
   { kind: "name_style", title: "Name styles" },
@@ -32,6 +31,12 @@ export const KIND_TITLES: { kind: ShowcaseKind; title: string }[] = [
 ];
 const KIND_TITLE = new Map(KIND_TITLES.map((entry) => [entry.kind, entry.title]));
 
+/**
+ * The chip a kind sits under. Event badges and crowns (`badge`) are achievements to the person, so they share the
+ * Achievements chip; the server still stores and resolves both kinds as they are.
+ */
+export const kindGroup = (kind: ShowcaseKind): ShowcaseKind => (kind === "badge" ? "achievement" : kind);
+
 export type CandidateFilter = { q: string; kind: ShowcaseKind | "all"; finish: string };
 export const NO_FILTER: CandidateFilter = { q: "", kind: "all", finish: "all" };
 
@@ -41,12 +46,12 @@ const fold = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLo
 export function filterCandidates(list: readonly ShowcaseItem[], filter: CandidateFilter): ShowcaseItem[] {
   const words = fold(filter.q).split(/\s+/).filter(Boolean);
   return list.filter((item) => {
-    if (filter.kind !== "all" && item.kind !== filter.kind) return false;
+    if (filter.kind !== "all" && kindGroup(item.kind) !== filter.kind) return false;
     if (filter.kind === "card" && filter.finish !== "all" && (item.finish ?? "standard") !== filter.finish)
       return false;
     if (words.length === 0) return true;
     const text = fold(
-      `${item.label} ${item.detail} ${KIND_TITLE.get(item.kind) ?? ""} ${item.finish ?? ""} ${item.tone}`,
+      `${item.label} ${item.detail} ${KIND_TITLE.get(kindGroup(item.kind)) ?? ""} ${item.finish ?? ""} ${item.tone}`,
     );
     return words.every((word) => text.includes(word));
   });
@@ -55,7 +60,7 @@ export function filterCandidates(list: readonly ShowcaseItem[], filter: Candidat
 /** How many candidates each kind has; kinds with none are left out. */
 export function kindCounts(list: readonly ShowcaseItem[]) {
   const counts = new Map<ShowcaseKind, number>();
-  for (const item of list) counts.set(item.kind, (counts.get(item.kind) ?? 0) + 1);
+  for (const item of list) counts.set(kindGroup(item.kind), (counts.get(kindGroup(item.kind)) ?? 0) + 1);
   return KIND_TITLES.filter((entry) => counts.has(entry.kind)).map((entry) => ({
     ...entry,
     count: counts.get(entry.kind)!,

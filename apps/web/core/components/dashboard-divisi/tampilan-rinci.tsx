@@ -110,12 +110,12 @@ function DivisionRow({ division, isOpen, onToggle, isTimeTrackingEnabled }: TDiv
   const Chevron = isOpen ? ChevronDown : ChevronRight;
   return (
     <tr className="border-b border-subtle bg-layer-1 font-semibold">
-      <td className="px-3 py-2">
+      <td className="max-w-[20rem] px-3 py-2">
         <button
           type="button"
           onClick={onToggle}
           aria-expanded={isOpen}
-          className="flex items-center gap-1.5 text-left text-primary hover:text-secondary"
+          className="flex min-w-0 items-center gap-1.5 text-left [overflow-wrap:anywhere] text-primary hover:text-secondary"
         >
           <Chevron className="size-3.5 shrink-0 text-tertiary" />
           {divisionLabel(division.name, t)}
@@ -138,8 +138,11 @@ function ProjectRow({ project, workspaceSlug, isTimeTrackingEnabled }: TProjectR
   const { t } = useTranslation();
   return (
     <tr className="border-b border-subtle text-secondary last:border-0 hover:bg-layer-2">
-      <td className="py-2 pr-3 pl-9">
-        <Link href={`/${workspaceSlug}/projects/${project.id}/issues`} className="hover:underline">
+      <td className="max-w-[20rem] py-2 pr-3 pl-9">
+        <Link
+          href={`/${workspaceSlug}/projects/${project.id}/issues`}
+          className="[overflow-wrap:anywhere] hover:underline"
+        >
           <span className="text-primary">{project.department?.name ?? project.name}</span>{" "}
           <span className="text-12 text-tertiary">({project.department?.code ?? project.identifier})</span>
         </Link>

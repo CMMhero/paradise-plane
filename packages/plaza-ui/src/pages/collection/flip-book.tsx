@@ -12,21 +12,14 @@ import {
   type ReactNode,
 } from "react";
 import { SkinButton } from "../../components/cards/skin-button";
-import {
-  canTurn,
-  dragTurn,
-  flipFaces,
-  leafAngle,
-  pagerLabel,
-  settleTurn,
-  viewStart,
-  type SectionStart,
-} from "./book-pages";
+import { canTurn, dragTurn, flipFaces, pagerLabel, settleTurn, viewStart, type SectionStart } from "./book-pages";
+import { perViewOf, useBookMode } from "./book-mode";
+import { ChipStrip } from "./chip-strip";
+import { bandCss, cornerXAt, cornerYAt, createCurlFrame, matrixCss, polygonCss, solveCurl } from "./page-curl";
 import "./flip-book.css";
 
-/** One full turn of a leaf. */
-export const FLIP_MS = 700;
-const NARROW = "(max-width: 820px)";
+/** The longest automatic turn of a leaf; each one runs 72-100% of it (650-900ms), so no two turns are identical. */
+export const FLIP_MS = 900;
 const REDUCED = "(prefers-reduced-motion: reduce)";
 /** A pointer that moves less than this is a click on the page edge, not a drag. */
 const DRAG_SLOP = 6;
@@ -48,8 +41,11 @@ function useMedia(query: string): boolean {
   return matches;
 }
 
-/** True on phone-width screens: the book shows one page at a time and the bookmarks run along its top. */
-export const useNarrow = () => useMedia(NARROW);
+/**
+ * True when the hub is narrow (a phone, the lobby's side panel): the book shows one page at a time and the bookmarks
+ * run along its top. Decided by the hub's width, not the screen's (book-mode.ts).
+ */
+export const useNarrow = () => useBookMode() === "single";
 export const useReducedMotion = () => useMedia(REDUCED);
 
 /**
@@ -58,23 +54,58 @@ export const useReducedMotion = () => useMedia(REDUCED);
  */
 export const BookPagerExtra = createContext<ReactNode>(null);
 
-/** Gentle in and out for a full turn; a turn picked up mid-way (a drag let go, a reversal) only eases out. */
+/** Gentle in and out for a full turn. */
 const easeInOut = (p: number) => (p < 0.5 ? 4 * p * p * p : 1 - (-2 * p + 2) ** 3 / 2);
-const easeOut = (p: number) => 1 - (1 - p) ** 3;
-
-type Flip = { dir: 1 | -1; id: number };
-type Drag = { dir: 1 | -1; pointer: number; x0: number; started: boolean; t: number; at: number; v: number };
+/**
+ * A turn let go mid-way (a drag released, a reversal) springs home: it carries on fast, passes the rest point a
+ * little and settles. Past a resting point the paper simply lies flat, so the overshoot reads as a small bounce.
+ */
+const springOut = (p: number) => 1 - (1 - p) * Math.exp(-5 * p) * Math.cos(2.2 * Math.PI * p);
 
 /**
- * A book of pages that turn like paper. Two pages side by side on a wide screen, one on a phone. A turn lifts one
- * leaf around the spine (CSS 3D, transform and opacity only, driven per frame so it can be dragged, reversed or
- * hurried mid-turn). Arrow keys, the pager buttons, a click on a page edge and a drag from a page edge all turn
- * it. Reduced motion swaps the turn for a quick fade.
+ * The corner's height under a finger at `handY`: the finger's, eased in over the first and last bit of the turn so
+ * the corner leaves and reaches the page's edge smoothly instead of jumping to the finger.
+ */
+const heldCornerY = (p: number, h: number, handY: number) =>
+  h - (h - handY) * Math.max(0, Math.min(1, p * 6, (1 - p) * 6));
+
+/** The finger's height (`y` down the page) as the corner's, in the turn's own frame (the corner starts at y = h). */
+const fingerY = ({ h, top }: Pick<Turn, "h" | "top">, y: number) => Math.min(h, Math.max(h * 0.5, top ? h - y : y));
+
+/**
+ * One frame of curl geometry, shared by every book: `paint` solves and applies it in one synchronous step, so no
+ * two books can interleave, and an animation frame allocates nothing for it.
+ */
+const curl = createCurlFrame();
+
+type Flip = { dir: 1 | -1; id: number };
+type Drag = {
+  dir: 1 | -1;
+  pointer: number;
+  x0: number;
+  /** The page box's top on screen, read once when the finger lands. */
+  top0: number;
+  started: boolean;
+  t: number;
+  at: number;
+  v: number;
+};
+/** One turn's character: the page size it was measured at, which corner leads, how high it lifts, how long. */
+type Turn = { w: number; h: number; top: boolean; lift: number; duration: number; handY: number | null };
+
+/**
+ * A book of pages that turn like paper. Two pages side by side in a wide hub, one in a narrow one (a phone, the
+ * lobby's side panel): the hub's width decides, through `BookModeContext`. A turn peels the page from its corner
+ * (page-curl.ts): the corner lifts and sweeps over the spine, the paper folds along an angled crease, the folded
+ * part shows the back of the page with a bend highlight, and the page under it is shaded along the crease. Driven
+ * per frame with clip-path and transform only (no layout reads in the loop), so a finger on the corner drags it,
+ * and a turn can be reversed or hurried mid-way. Arrow keys, the pager buttons, a click on a page edge and a drag
+ * from a page edge all turn it. Reduced motion swaps the turn for a quick fade.
  *
  * `pages` are built by the caller; only the pages in view (and the two a turning leaf shows) are mounted.
  * A new `resetKey` (another filter, another collection) opens the book at its first page again.
  *
- * The book is one fixed size per breakpoint (flip-book.css, `--cb-book-h`): the title row, the strip, the page and
+ * The book is one fixed size per mode (flip-book.css, `--cb-book-h`): the title row, the strip, the page and
  * the pager each have a set height, so a short page, an empty one or another bookmark never moves anything.
  */
 export function FlipBook({
@@ -96,7 +127,7 @@ export function FlipBook({
   /** Shortcuts for the strip: one chip per section that opens the book where it starts. */
   sections?: readonly SectionStart[];
 }) {
-  const perView: 1 | 2 = useNarrow() ? 1 : 2;
+  const perView = perViewOf(useBookMode());
   const pagerExtra = useContext(BookPagerExtra);
   const reduced = useReducedMotion();
   const count = Math.max(1, pages.length);
@@ -107,12 +138,13 @@ export function FlipBook({
   const [fade, setFade] = useState(0);
 
   const spreadRef = useRef<HTMLDivElement>(null);
-  const leafRef = useRef<HTMLDivElement>(null);
-  const frontShadeRef = useRef<HTMLDivElement>(null);
-  const backShadeRef = useRef<HTMLDivElement>(null);
-  const sheenRef = useRef<HTMLDivElement>(null);
+  const frontRef = useRef<HTMLDivElement>(null);
+  const backRef = useRef<HTMLDivElement>(null);
+  const shineRef = useRef<HTMLDivElement>(null);
   const castRef = useRef<HTMLDivElement>(null);
+  const castBandRef = useRef<HTMLDivElement>(null);
   const anim = useRef({ t: 0, target: 0 as 0 | 1, raf: 0 });
+  const shape = useRef<Turn>({ w: 0, h: 0, top: false, lift: 0.15, duration: FLIP_MS, handY: null });
   const drag = useRef<Drag | null>(null);
   const faces = flip ? flipFaces(start, perView, count, flip.dir) : null;
   // The latest values for callbacks that outlive a render (animation frames, pointer moves).
@@ -121,30 +153,45 @@ export function FlipBook({
     live.current = { ...live.current, start, perView, count, resetKey, flip, faces };
   });
 
-  /** Draws the leaf at turn `t`: its angle, the shade on the face turned from the light, the sheen, the cast shadow. */
+  /**
+   * Draws the turning page at `t`: the flat part clipped at the crease, the back of the folded part carried over
+   * it, the bend highlight on the fold and the shadow it casts on the page beneath. Writes styles only.
+   */
   const paint = useCallback((t: number) => {
     const current = live.current.faces;
-    const leaf = leafRef.current;
-    if (!current || !leaf) return;
-    const angle = leafAngle(current, t);
-    const lift = Math.abs(Math.sin((angle * Math.PI) / 180));
-    leaf.style.transform = `rotateY(${angle}deg)`;
-    if (frontShadeRef.current) frontShadeRef.current.style.opacity = String(lift * 0.6);
-    if (backShadeRef.current) backShadeRef.current.style.opacity = String(lift * 0.6);
-    if (sheenRef.current) {
-      const along = current.incoming ? 1 - t : t;
-      sheenRef.current.style.transform = `translateX(${(1 - along * 2.2) * 100}%)`;
-      sheenRef.current.style.opacity = String(lift);
+    const front = frontRef.current;
+    const back = backRef.current;
+    if (!current || !front || !back) return;
+    const { w, h, top, lift, handY } = shape.current;
+    const p = current.incoming ? 1 - t : t;
+    const y = handY === null ? cornerYAt(p, h, lift) : heldCornerY(p, h, handY);
+    solveCurl(curl, cornerXAt(p, w), y, w, h, current.side, top);
+    front.style.clipPath = polygonCss(curl.front);
+    back.style.clipPath = polygonCss(curl.back);
+    back.style.transform = matrixCss(curl.matrix);
+    // Strongest mid-turn, gone as the page lands flat either way.
+    const raised = Math.sin(Math.PI * Math.min(1, Math.max(0, p)));
+    if (shineRef.current) {
+      shineRef.current.style.transform = bandCss(curl.backX, curl.backY, curl.backNormalX, curl.backNormalY);
+      shineRef.current.style.opacity = String(0.4 + 0.6 * raised);
     }
-    if (castRef.current) castRef.current.style.opacity = String(lift * 0.9);
+    if (castRef.current) {
+      castRef.current.style.clipPath = polygonCss(curl.flap);
+      castRef.current.style.opacity = String(raised);
+    }
+    if (castBandRef.current)
+      castBandRef.current.style.transform = bandCss(curl.creaseX, curl.creaseY, -curl.normalX, -curl.normalY);
   }, []);
 
-  const commit = useCallback((dir: 1 | -1) => {
-    const { start: from, perView: per, resetKey: key } = live.current;
-    const next = from + dir * per;
-    live.current.start = next;
-    setView({ key, page: next });
-  }, []);
+  const commit = useCallback(
+    (dir: 1 | -1) => {
+      const { start: from, perView: per, resetKey: key } = live.current;
+      const next = from + dir * per;
+      live.current.start = next;
+      setView({ key, page: next });
+    },
+    [setView],
+  );
 
   /** Runs the leaf toward `target` from wherever it is now, then lands it (turned over: the next view is shown). */
   const run = useCallback(
@@ -154,8 +201,9 @@ export function FlipBook({
       state.target = target;
       const from = state.t;
       const distance = Math.abs(target - from);
-      const duration = FLIP_MS * Math.max(0.3, distance);
-      const ease = from === 0 && target === 1 ? easeInOut : easeOut;
+      const whole = from === 0 && target === 1;
+      const duration = whole ? shape.current.duration : FLIP_MS * Math.max(0.4, distance);
+      const ease = whole ? easeInOut : springOut;
       const begin = performance.now();
       const land = () => {
         state.t = 0;
@@ -173,15 +221,32 @@ export function FlipBook({
       };
       state.raf = requestAnimationFrame(step);
     },
-    [commit, paint],
+    [commit, paint, setFlip],
   );
 
-  const begin = useCallback((dir: 1 | -1) => {
-    anim.current.t = 0;
-    anim.current.target = 1;
-    setFade(0);
-    setFlip((current) => ({ dir, id: (current?.id ?? 0) + 1 }));
-  }, []);
+  /**
+   * Lifts a leaf. The page is measured here (a layout read per turn, never per frame); a top-corner peel and the
+   * lift height and pace vary a little so no two turns look stamped out.
+   */
+  const begin = useCallback(
+    (dir: 1 | -1, corner?: { top?: boolean; handY?: number | null }) => {
+      const box = spreadRef.current?.getBoundingClientRect();
+      const per = live.current.perView;
+      shape.current = {
+        w: box ? box.width / per : 0,
+        h: box?.height ?? 0,
+        top: corner?.top ?? false,
+        lift: 0.1 + Math.random() * 0.1,
+        duration: FLIP_MS * (0.72 + Math.random() * 0.28),
+        handY: corner?.handY ?? null,
+      };
+      anim.current.t = 0;
+      anim.current.target = 1;
+      setFade(0);
+      setFlip((current) => ({ dir, id: (current?.id ?? 0) + 1 }));
+    },
+    [setFade, setFlip],
+  );
 
   // A new leaf: paint it flat before the browser shows it, then turn it (unless a finger is holding it).
   useLayoutEffect(() => {
@@ -191,6 +256,17 @@ export function FlipBook({
   }, [flip, paint, run]);
 
   useEffect(() => () => cancelAnimationFrame(anim.current.raf), []);
+
+  // The hub crossed the breakpoint (a resized window or panel): a leaf lifted for the old layout is dropped.
+  const lastPerView = useRef(perView);
+  useLayoutEffect(() => {
+    if (lastPerView.current === perView) return;
+    lastPerView.current = perView;
+    cancelAnimationFrame(anim.current.raf);
+    anim.current.t = 0;
+    drag.current = null;
+    setFlip(null);
+  }, [perView]);
 
   /** Turn a page: the keyboard, the pager, a click on an edge. Mid-turn, the same way hurries on; the other way reverses. */
   const turn = useCallback(
@@ -219,21 +295,24 @@ export function FlipBook({
         setFlip(null);
       }
     },
-    [reduced, begin, commit, run],
+    [reduced, begin, commit, run, setFade, setFlip],
   );
 
   /** Opens the book at `page` straight away (a section shortcut): no leaf, a quick fade. */
-  const goTo = useCallback((page: number) => {
-    cancelAnimationFrame(anim.current.raf);
-    anim.current.t = 0;
-    drag.current = null;
-    setFlip(null);
-    const { resetKey: key, perView: per } = live.current;
-    const next = viewStart(page, per);
-    live.current.start = next;
-    setView({ key, page: next });
-    setFade((n) => n + 1);
-  }, []);
+  const goTo = useCallback(
+    (page: number) => {
+      cancelAnimationFrame(anim.current.raf);
+      anim.current.t = 0;
+      drag.current = null;
+      setFlip(null);
+      const { resetKey: key, perView: per } = live.current;
+      const next = viewStart(page, per);
+      live.current.start = next;
+      setView({ key, page: next });
+      setFade((n) => n + 1);
+    },
+    [setFade, setFlip, setView],
+  );
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
@@ -255,11 +334,18 @@ export function FlipBook({
     onPointerDown: (event: PointerEvent<HTMLDivElement>) => {
       if (event.button !== 0 || drag.current || live.current.flip) return;
       if (!canTurn(live.current.start, live.current.perView, live.current.count, dir)) return;
-      event.currentTarget.setPointerCapture?.(event.pointerId);
+      // A pointer the browser no longer tracks (a synthetic one, a cancelled touch) cannot be captured; the drag
+      // still works without it while the pointer stays over the edge.
+      try {
+        event.currentTarget.setPointerCapture?.(event.pointerId);
+      } catch {
+        // not capturable
+      }
       drag.current = {
         dir,
         pointer: event.pointerId,
         x0: event.clientX,
+        top0: spreadRef.current?.getBoundingClientRect().top ?? 0,
         started: false,
         t: 0,
         at: event.timeStamp,
@@ -272,8 +358,12 @@ export function FlipBook({
       if (!held.started) {
         if (reduced || Math.abs(event.clientX - held.x0) < DRAG_SLOP) return;
         held.started = true;
-        begin(dir);
+        const height = spreadRef.current?.clientHeight ?? 0;
+        // The corner nearer the finger leads: grabbed in the top half, the top corner peels.
+        const top = event.clientY - held.top0 < height / 2;
+        begin(dir, { top });
       }
+      shape.current.handY = fingerY(shape.current, event.clientY - held.top0);
       const t = dragTurn(held.x0, event.clientX, dir, span());
       const elapsed = Math.max(1, event.timeStamp - held.at);
       held.v = (t - held.t) / elapsed;
@@ -286,12 +376,28 @@ export function FlipBook({
       const held = drag.current;
       if (!held || held.pointer !== event.pointerId) return;
       drag.current = null;
-      if (!held.started) return turn(dir);
+      if (!held.started) {
+        // A click on the edge peels from the corner nearer it.
+        const height = spreadRef.current?.clientHeight ?? 0;
+        if (height && event.clientY - held.top0 < height / 2 && !live.current.flip && !reduced)
+          begin(dir, { top: true });
+        else turn(dir);
+        return;
+      }
+      // Let go: the corner springs on from where the finger left it, along an automatic path through that point.
+      const turnShape = shape.current;
+      if (turnShape.handY !== null && turnShape.h > 0) {
+        const p = live.current.faces?.incoming ? 1 - held.t : held.t;
+        const raisedBy = turnShape.h - heldCornerY(p, turnShape.h, turnShape.handY);
+        turnShape.lift = Math.min(0.4, raisedBy / (turnShape.h * Math.max(0.15, Math.sin(Math.PI * p))));
+      }
+      turnShape.handY = null;
       run(settleTurn(held.t, held.v));
     },
     onPointerCancel: () => {
       const held = drag.current;
       drag.current = null;
+      shape.current.handY = null;
       if (held?.started) run(0);
     },
   });
@@ -328,7 +434,7 @@ export function FlipBook({
       <div className="cb-strip" data-testid="book-strip">
         {strip ??
           (sections && sections.length > 1 && (
-            <div className="cb-chips" role="group" aria-label={`${label} sections`}>
+            <ChipStrip role="group" aria-label={`${label} sections`} active={currentSection}>
               {sections.map((section) => (
                 <SkinButton
                   key={section.key}
@@ -339,7 +445,7 @@ export function FlipBook({
                   {section.title}
                 </SkinButton>
               ))}
-            </div>
+            </ChipStrip>
           ))}
       </div>
       <div
@@ -355,28 +461,19 @@ export function FlipBook({
           </div>
         ))}
         {faces && (
-          <>
-            <div ref={castRef} className="cb-cast" data-side={faces.side} aria-hidden />
-            <div ref={leafRef} className="cb-leaf" data-side={faces.side} aria-hidden>
-              <div className="cb-face cb-front">
-                {sheet(
-                  faces.front,
-                  faces.side,
-                  <>
-                    <div ref={sheenRef} className="cb-sheen" />
-                    <div ref={frontShadeRef} className="cb-shade" data-face="front" />
-                  </>,
-                )}
-              </div>
-              <div className="cb-face cb-back">
-                {sheet(
-                  faces.back,
-                  faces.side === "right" ? "left" : faces.side === "left" ? "right" : "single",
-                  <div ref={backShadeRef} className="cb-shade" data-face="back" />,
-                )}
-              </div>
+          <div className="cb-leaf" data-side={faces.side} aria-hidden>
+            {/* The page under the fold, shaded along the crease; then the flat part; then the folded back. */}
+            <div ref={castRef} className="cb-curl-cast">
+              <div ref={castBandRef} className="cb-curl-band" data-band="cast" />
             </div>
-          </>
+            <div ref={frontRef} className="cb-face cb-front">
+              {sheet(faces.front, faces.side)}
+            </div>
+            <div ref={backRef} className="cb-face cb-back">
+              {sheet(faces.back, faces.side === "right" ? "left" : faces.side === "left" ? "right" : "single")}
+              <div ref={shineRef} className="cb-curl-band" data-band="shine" />
+            </div>
+          </div>
         )}
         {canBack && <div className="cb-edge" data-dir="prev" aria-hidden {...edge(-1)} />}
         {canNext && <div className="cb-edge" data-dir="next" aria-hidden {...edge(1)} />}

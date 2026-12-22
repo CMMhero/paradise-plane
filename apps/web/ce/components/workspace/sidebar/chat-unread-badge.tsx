@@ -40,7 +40,7 @@ export const ChatUnreadBadge = observer(function ChatUnreadBadge({ workspaceSlug
   if (jumlah <= 0) return <></>;
 
   return (
-    <div className="ml-auto">
+    <div className="ml-auto shrink-0">
       <CountChip variant="unread" count={getNumberCount(jumlah)} />
     </div>
   );

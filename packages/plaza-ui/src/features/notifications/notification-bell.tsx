@@ -43,8 +43,8 @@ export function NotificationBell() {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-80 max-w-[calc(100vw-2rem)]">
-        <div className="flex items-center justify-between pr-1">
-          <DropdownMenuLabel>Notifications</DropdownMenuLabel>
+        <div className="flex flex-wrap items-center justify-between gap-x-2 pr-1">
+          <DropdownMenuLabel className="min-w-0">Notifications</DropdownMenuLabel>
           {unread > 0 && (
             <Button variant="ghost" size="xs" onClick={() => read.mutate({ all: true })}>
               Mark all read
@@ -55,12 +55,12 @@ export function NotificationBell() {
         {items.length === 0 ? (
           <p className="px-2 py-6 text-center text-14 text-secondary">Nothing yet.</p>
         ) : (
-          <div className="max-h-96 overflow-y-auto">
+          <div className="max-h-[min(24rem,60dvh)] overflow-y-auto overscroll-contain">
             {items.map((item) => {
               const body = (
                 <span className="flex min-w-0 flex-col gap-0.5">
-                  <span className={cn("truncate", item.read_at === null && "font-semibold")}>{item.title}</span>
-                  {item.body && <span className="truncate text-12 text-secondary">{item.body}</span>}
+                  <span className={cn("line-clamp-2", item.read_at === null && "font-semibold")}>{item.title}</span>
+                  {item.body && <span className="line-clamp-2 text-12 text-secondary">{item.body}</span>}
                   <span className="text-12 text-secondary">{describeDue(new Date(item.created_at), new Date())}</span>
                 </span>
               );

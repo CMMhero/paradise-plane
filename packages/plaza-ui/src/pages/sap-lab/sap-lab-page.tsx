@@ -34,7 +34,7 @@ function TrackTile({ progress }: { progress: SapTrackProgress }) {
         <p className="text-13 text-secondary">{info.blurb}</p>
       </div>
       <Bar progress={progress} />
-      <dl className="grid grid-cols-4 gap-2 text-center">
+      <dl className="grid grid-cols-2 gap-2 text-center min-[360px]:grid-cols-4">
         {(
           [
             ["Items", progress.total],

@@ -282,24 +282,53 @@ describe("unlocked date", () => {
 });
 
 describe("bookmarks", () => {
-  test("four bookmarks on the book's edge with a count each, deep-linked by ?tab= (old keys still land)", async () => {
+  test("four icon bookmarks on the book's edge, named with their count, deep-linked by ?tab= (old keys still land)", async () => {
     const view = await render("/collection?tab=achievements");
     const marks = [...view.host.querySelectorAll<HTMLElement>("[data-mark]")];
     expect(marks.map((mark) => mark.getAttribute("role"))).toEqual(["tab", "tab", "tab", "tab"]);
-    expect(marks.map((mark) => mark.textContent?.replace(/\d+\/\d+$/, ""))).toEqual([
+    // Icon only: the name and count are the accessible name (and the tooltip), the count stays in the DOM.
+    expect(marks.map((mark) => mark.getAttribute("aria-label")?.replace(/, \d+ of \d+$/, ""))).toEqual([
       "Cards",
       "Awards",
       "Profile",
       "Character",
     ]);
-    expect(marks.find((mark) => mark.getAttribute("aria-selected") === "true")?.textContent).toContain("Awards");
+    expect(marks[1]!.getAttribute("aria-label")).toMatch(/^Awards, \d+ of \d+$/);
+    expect(marks.every((mark) => mark.querySelector("svg") !== null)).toBe(true);
+    expect(marks.find((mark) => mark.getAttribute("aria-selected") === "true")?.getAttribute("data-mark")).toBe(
+      "awards",
+    );
     expect(view.host.querySelector('[role="tablist"][aria-label="Collection"]')?.getAttribute("aria-orientation")).toBe(
       "vertical",
     );
-    // Awards holds the shelf, badges, achievements and season rewards on its pages.
-    for (const key of ["trophies", "badges", "achievements", "season-rewards"])
+    // Awards holds the shelf, achievements (badges among them, not a section of their own) and season rewards.
+    for (const key of ["trophies", "achievements", "season-rewards"])
       expect(view.host.querySelector(`[data-testid="section-${key}"]`)).not.toBeNull();
+    expect(view.host.querySelector('[data-testid="section-badges"]')).toBeNull();
     await view.unmount();
+  });
+
+  test("in a narrow container (the lobby side panel) on a wide screen the hub shows one page, bookmarks on top", async () => {
+    // The screen is wide; only the hub is narrow, as in the lobby's 24-28rem side panel.
+    const proto = window.HTMLElement.prototype as unknown as { getBoundingClientRect: () => DOMRect };
+    const real = proto.getBoundingClientRect;
+    proto.getBoundingClientRect = function (this: HTMLElement) {
+      if (this.dataset.testid !== "collection-hub") return real.call(this);
+      const width = 416;
+      return { x: 0, y: 0, top: 0, left: 0, right: width, bottom: 0, width, height: 0, toJSON: () => ({}) } as DOMRect;
+    };
+    try {
+      const view = await render("/collection?tab=profile");
+      expect(view.host.querySelector('[data-testid="collection-hub"]')?.getAttribute("data-mode")).toBe("single");
+      expect(view.host.querySelector(".cb-spread")?.getAttribute("data-view")).toBe("single");
+      expect(view.host.querySelector('[data-testid="book-pager"]')?.textContent).toMatch(/^Page 1 of/);
+      expect(
+        view.host.querySelector('[role="tablist"][aria-label="Collection"]')?.getAttribute("aria-orientation"),
+      ).toBe("horizontal");
+      await view.unmount();
+    } finally {
+      proto.getBoundingClientRect = real;
+    }
   });
 
   test("a bookmark opens its own book, with its tools above the pages", async () => {

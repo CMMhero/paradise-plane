@@ -6,11 +6,12 @@ import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
 
 const window = new Window({ url: "https://space.test/", width: 1280, height: 900 });
 const media = { reduced: false, narrow: false };
+// The hub's measured mode, given to the book the way the hub gives it (BookModeContext).
 const frames: FrameRequestCallback[] = [];
 beforeAll(() => {
   Object.assign(window, {
     matchMedia: (query: string) => ({
-      matches: query.includes("reduced-motion") ? media.reduced : media.narrow,
+      matches: query.includes("reduced-motion") ? media.reduced : false,
       media: query,
       addEventListener() {},
       removeEventListener() {},
@@ -33,10 +34,11 @@ beforeAll(() => {
 afterAll(() => window.close());
 
 async function render(extra: { sections?: { key: string; title: string; page: number }[]; pager?: string } = {}) {
-  const [{ act }, { createRoot }, { BookPagerExtra, FlipBook, FLIP_MS }] = await Promise.all([
+  const [{ act }, { createRoot }, { BookPagerExtra, FlipBook, FLIP_MS }, { BookModeContext }] = await Promise.all([
     import("react"),
     import("react-dom/client"),
     import("./flip-book"),
+    import("./book-mode"),
   ]);
   const host = document.createElement("div");
   document.body.append(host);
@@ -44,9 +46,11 @@ async function render(extra: { sections?: { key: string; title: string; page: nu
   const pages = ["one", "two", "three", "four", "five"].map((word) => <p key={word}>{word}</p>);
   await act(async () =>
     root.render(
-      <BookPagerExtra.Provider value={extra.pager ? <button type="button">{extra.pager}</button> : null}>
-        <FlipBook label="Test" pages={pages} sections={extra.sections} />
-      </BookPagerExtra.Provider>,
+      <BookModeContext.Provider value={media.narrow ? "single" : "spread"}>
+        <BookPagerExtra.Provider value={extra.pager ? <button type="button">{extra.pager}</button> : null}>
+          <FlipBook label="Test" pages={pages} sections={extra.sections} />
+        </BookPagerExtra.Provider>
+      </BookModeContext.Provider>,
     ),
   );
   /** Runs `count` animation frames, each far enough on to be a given share of a turn. */
@@ -77,7 +81,7 @@ async function render(extra: { sections?: { key: string; title: string; page: nu
 }
 
 describe("flip book", () => {
-  test("Next lifts the right page as a leaf showing the next left page on its back, then lands on the next spread", async () => {
+  test("Next peels the right page showing the next left page on its back, then lands on the next spread", async () => {
     media.reduced = false;
     const book = await render();
     expect(book.visible()).toEqual(["one", "two"]);
@@ -89,7 +93,12 @@ describe("flip book", () => {
     expect(leaf.querySelector(".cb-back p")?.textContent).toBe("three");
     expect(book.visible()).toEqual(["one", "four"]);
     await book.frame(0.5);
-    expect(leaf.style.transform).toMatch(/rotateY\(-\d+/);
+    // Peeled from the corner: the flat part is clipped at the crease, the back of the fold is carried by a matrix.
+    const front = leaf.querySelector<HTMLElement>(".cb-front")!;
+    const back = leaf.querySelector<HTMLElement>(".cb-back")!;
+    expect(front.style.clipPath).toMatch(/^polygon\(/);
+    expect(back.style.clipPath).toMatch(/^polygon\(/);
+    expect(back.style.transform).toMatch(/^matrix\(/);
     await book.frame(2);
     expect(book.leaf()).toBeNull();
     expect(book.pager()).toBe("Pages 3–4 of 5");
@@ -135,7 +144,7 @@ describe("flip book", () => {
     media.reduced = false;
   });
 
-  test("a phone shows one page and turns a single leaf away", async () => {
+  test("a narrow hub (phone, lobby panel) shows one page and turns a single leaf away", async () => {
     media.narrow = true;
     const book = await render();
     expect(book.visible()).toEqual(["one"]);
@@ -182,8 +191,9 @@ describe("flip book", () => {
 });
 
 describe("fixed book size", () => {
-  test("the book, its parts and the page are set heights per breakpoint, from one set of variables", async () => {
+  test("the book, its parts and the page are set heights per mode, from one set of variables", async () => {
     const { readFileSync } = await import("node:fs");
+    const { SINGLE_MAX_PX } = await import("./book-mode");
     const css = readFileSync(new URL("./flip-book.css", import.meta.url), "utf8");
     // Every top-level rule whose selector ends with `selector`, bodies joined.
     const rule = (selector: string) =>
@@ -197,8 +207,12 @@ describe("fixed book size", () => {
     expect(rule(".cb-pager")).toContain("height: var(--cb-pager-h)");
     expect(rule(".cb-book-ghost")).toContain("height: var(--cb-book-h)");
     expect(rule(".cb-page")).toContain("overflow: hidden");
-    // The phone breakpoint redefines the same variables, so both sizes come from one formula.
-    const phone = css.slice(css.indexOf("@media (max-width: 820px)"));
-    for (const name of ["--cb-page-h", "--cb-head-h", "--cb-strip-h"]) expect(phone).toContain(`${name}:`);
+    // The hub, not the viewport, is the query container; its one-page mode redefines the same variables, so both
+    // sizes come from one formula. No viewport width query is left to put a spread in a narrow panel.
+    expect(css).toMatch(/\.cb-hub \{\s*container: cb-hub \/ inline-size;/);
+    expect(css).not.toMatch(/@media[^{]*width/);
+    const single = css.slice(css.indexOf(`@container cb-hub (width <= ${SINGLE_MAX_PX}px)`));
+    expect(single.length).toBeLessThan(css.length);
+    for (const name of ["--cb-page-h", "--cb-head-h", "--cb-strip-h"]) expect(single).toContain(`${name}:`);
   });
 });

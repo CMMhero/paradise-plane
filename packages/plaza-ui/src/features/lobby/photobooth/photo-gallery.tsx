@@ -26,7 +26,7 @@ function Viewer({ photo, onClose }: { photo: PhotoItem; onClose: () => void }) {
   const [confirm, setConfirm] = useState(false);
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="sm:max-w-lg">
         <DialogTitle className="sr-only">Photo</DialogTitle>
         {url ? (
           <img

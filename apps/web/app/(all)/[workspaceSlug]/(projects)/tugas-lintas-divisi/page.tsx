@@ -201,11 +201,15 @@ function TabelPermintaan({ baris: daftar, workspaceSlug, tampilkanPeminta = fals
         <tbody>
           {daftar.map((baris) => (
             <tr key={baris.id} className="border-b border-subtle last:border-0 hover:bg-layer-2">
-              <td className="px-3 py-2">
+              <td className="max-w-[20rem] px-3 py-2 [overflow-wrap:anywhere]">
                 <span className="font-medium text-primary">{baris.judul ?? "—"}</span>
                 {baris.catatan && <p className="text-11 text-tertiary">{baris.catatan}</p>}
               </td>
-              {tampilkanPeminta && <td className="px-3 py-2 text-secondary">{baris.peminta ?? "—"}</td>}
+              {tampilkanPeminta && (
+                <td className="max-w-[14rem] px-3 py-2 [overflow-wrap:anywhere] text-secondary">
+                  {baris.peminta ?? "—"}
+                </td>
+              )}
               <td className="px-3 py-2 text-secondary">
                 {baris.asal.identifier} → {baris.tujuan.identifier}
               </td>
@@ -214,7 +218,7 @@ function TabelPermintaan({ baris: daftar, workspaceSlug, tampilkanPeminta = fals
                   {labelStatusPermintaan(baris.status_permintaan, t)}
                 </Badge>
                 {baris.alasan_tolak && (
-                  <p className="mt-1 text-11 text-tertiary">
+                  <p className="mt-1 max-w-[16rem] text-11 [overflow-wrap:anywhere] text-tertiary">
                     {t("persetujuan_p29.decline_reason", { reason: baris.alasan_tolak })}
                   </p>
                 )}
