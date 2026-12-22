@@ -1,6 +1,10 @@
+import { useState } from "react";
 import { SkinButton } from "../../components/cards/skin-button";
-import { Hint } from "../../components/ui/tooltip";
+import { Button } from "../../components/ui/button";
 import type { CardsMe, CoverId } from "../../lib/cards-api";
+import { CollectibleDetail } from "./collectible-detail";
+import { coverDetail } from "./detail-data";
+import { ItemPreview } from "./item-preview";
 
 export const COVER_COLOR: Record<CoverId, string> = {
   bara: "#e0352b",
@@ -11,7 +15,11 @@ export const COVER_COLOR: Record<CoverId, string> = {
   gold: "#d9a93c",
 };
 
-/** The cover swatches. A locked cover is disabled and says what unlocks it, in the label and on hover. */
+/**
+ * The book covers as small tiles with the real cover drawn on them. Tap one to open it up close
+ * (what it takes to unlock, Use, Show off); an unlocked one also has a one-tap Use under it. A locked
+ * cover is dimmed with its requirement, never hidden.
+ */
 export function CoverPicker({
   covers,
   selected,
@@ -23,35 +31,55 @@ export function CoverPicker({
   error?: string | null;
   onPick: (cover: CoverId) => void;
 }) {
+  const [open, setOpen] = useState<CoverId | null>(null);
+  const current = covers.find((cover) => cover.id === open) ?? null;
+  const use = (cover: CardsMe["covers"][number]) => (
+    <Button
+      disabled={!cover.unlocked || selected === cover.id}
+      onClick={() => {
+        onPick(cover.id);
+        setOpen(null);
+      }}
+    >
+      {selected === cover.id ? "In use" : "Use this cover"}
+    </Button>
+  );
   return (
     <div className="tcg-covers tcg-root" role="group" aria-label="Book cover">
-      <span className="text-13 text-secondary">Cover:</span>
-      {covers.map((item) => {
-        const swatch = (
-          <SkinButton
-            className="tcg-swatch"
-            aria-pressed={selected === item.id}
-            disabled={!item.unlocked}
-            onClick={() => onPick(item.id)}
-            data-cover={item.id}
-            data-locked={!item.unlocked || undefined}
-          >
-            <i style={{ background: COVER_COLOR[item.id] }} />
-            {item.name}
-            {!item.unlocked && <small>· {item.requirement}</small>}
-          </SkinButton>
-        );
-        return item.unlocked ? (
-          <span key={item.id} className="inline-flex">
-            {swatch}
-          </span>
-        ) : (
-          <Hint key={item.id} label={item.requirement}>
-            <span className="inline-flex">{swatch}</span>
-          </Hint>
-        );
-      })}
+      <span className="tcg-covers-t">Cover</span>
+      <ul className="tcg-cover-row">
+        {covers.map((cover) => (
+          <li key={cover.id} className="tcg-cover-tile">
+            <SkinButton
+              className="tcg-cover-open"
+              aria-pressed={selected === cover.id}
+              aria-label={`${cover.name} cover${cover.unlocked ? "" : `, locked: ${cover.requirement}`}. Open details`}
+              onClick={() => setOpen(cover.id)}
+              data-cover={cover.id}
+              data-locked={!cover.unlocked || undefined}
+            >
+              <ItemPreview
+                subject={{ kind: "cover", id: cover.id }}
+                name=""
+                locked={!cover.unlocked}
+                className="h-24 bg-transparent"
+              />
+              <span className="tcg-cover-name">{cover.name}</span>
+              {!cover.unlocked && <small>{cover.requirement}</small>}
+            </SkinButton>
+            {cover.unlocked && selected !== cover.id && (
+              <SkinButton className="tcg-cover-use" onClick={() => onPick(cover.id)}>
+                Use
+              </SkinButton>
+            )}
+          </li>
+        ))}
+      </ul>
       {error && <span className="text-13 text-danger-primary">{error}</span>}
+      <CollectibleDetail
+        data={current && coverDetail(current, selected === current.id, current.unlocked ? use(current) : undefined)}
+        onClose={() => setOpen(null)}
+      />
     </div>
   );
 }

@@ -40,20 +40,6 @@ const rarityLines = (kind: PackKind) =>
 
 export { PACK_FACE };
 
-/** The pulls of a locally rolled (simulated) pack, in the shape the open call returns them. */
-export function localPulls(
-  rolled: readonly { cardId: string; rarity: Pull["rarity"]; finish: Pull["finish"] }[],
-): Pull[] {
-  return rolled.map((pull, slot) => ({
-    slot,
-    card_id: pull.cardId,
-    rarity: pull.rarity,
-    finish: pull.finish,
-    serial: null,
-    is_new: false,
-  }));
-}
-
 type Dealt = { pull: Pull; card: CardDef };
 
 /** Pairs each pull with its catalog card; a pull whose card this build does not know is dropped, not shown broken. */
@@ -344,14 +330,11 @@ export function PackStage({
   packId,
   kind = "standard",
   note = null,
-  local,
   onFinished,
 }: {
   packId: string;
   kind?: PackKind;
   note?: string | null;
-  /** Simulation: these pulls are dealt instead of calling the open API, and nothing is saved or refetched. */
-  local?: readonly Pull[];
   onFinished: (pulls: readonly Pull[]) => void;
 }) {
   const queries = useQueryClient();
@@ -380,7 +363,7 @@ export function PackStage({
   }, []);
 
   const opening = useMutation({
-    mutationFn: () => (local ? Promise.resolve({ pack_id: packId, cards: [...local] }) : openPack(packId)),
+    mutationFn: () => openPack(packId),
   });
 
   useEffect(() => {
@@ -487,8 +470,8 @@ export function PackStage({
   useEffect(() => {
     if (!finished) return;
     onFinished(dealt.map((d) => d.pull));
-    if (!local) void queries.invalidateQueries({ queryKey: CARDS_ME_KEY });
-  }, [finished, dealt, onFinished, queries, local]);
+    void queries.invalidateQueries({ queryKey: CARDS_ME_KEY });
+  }, [finished, dealt, onFinished, queries]);
 
   const revealIndex = flow.phase === "reveal" ? flow.index : dealt.length;
   const stack = flow.phase === "reveal" ? dealt.slice(flow.index) : [];
@@ -635,12 +618,12 @@ export function PackStage({
 
       <div className="tcg-stage-ui">
         {flow.phase === "sealed" && (
-          <Button variant="default" onClick={tear}>
+          <Button variant="default" className="max-sm:h-11" onClick={tear}>
             Open without dragging
           </Button>
         )}
         {opening.isError && (
-          <Button variant="default" onClick={() => opening.mutate()}>
+          <Button variant="default" className="max-sm:h-11" onClick={() => opening.mutate()}>
             Could not open the pack. Try again
           </Button>
         )}

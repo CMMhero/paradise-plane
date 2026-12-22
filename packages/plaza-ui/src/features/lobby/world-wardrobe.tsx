@@ -30,7 +30,6 @@ import { photoCache } from "./photo-cache";
 import { mirrorGlass, sheenPath } from "./room-art-wardrobe";
 import { lobbySession, useLobbyView } from "./use-lobby-session";
 import { stashLastLook } from "./use-look-autosave";
-import { simStore } from "../../lib/collection-sim";
 import {
   blockedPick,
   changedFields,
@@ -99,11 +98,6 @@ let pending: LobbyAvatar | null = null;
  * server refuses (a lock moved, a bad value): the room and the session go back to the saved look.
  */
 export function wearLook(next: LobbyAvatar, onFail?: () => void) {
-  // The admin simulation writes nothing, not even from the mirror.
-  if (simStore.get().active) {
-    onFail?.();
-    return;
-  }
   showInRoom(next);
   pending = next;
   clearTimeout(timer);

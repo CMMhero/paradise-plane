@@ -61,13 +61,31 @@ export const LobbyTypingEvent = z.object({
 export const SHOWCASE_MAX = 3;
 
 /**
- * What can be pinned. `ref` is what the server stores per kind:
+ * What can be pinned: anything the person owns in Plaza. `ref` is what the server stores per kind:
  * - `card`: `<card id>:<finish>`, a card the person owns (`card_owned`)
  * - `trophy`: `<season trophy code>:<season id>`, a season trophy they were awarded
  * - `badge`: the code of a held event badge or crown (`dynamic_badge`, `CROWN_DEFS`)
- * - `achievement`: `<achievement code>:<tier>`, an earned catalog tier (`badge_award`)
+ * - `achievement`: `<achievement code>:<tier>`, an earned catalog tier (`badge_award`). Hidden egg
+ *   achievements (`telur-<id>`, the lobby deeds) are in this kind too.
+ * - `look`: `<field>:<value>`, a gated lobby look part (hat, pet, aura, outfit...) the person has
+ *   unlocked or wears
+ * - `border`, `name_style`, `card_style`, `background`: the cosmetic id, unlocked or worn
+ * - `cover`: a card book cover id, unlocked
+ * Free basics (always open, level 1) are not pinnable: they are not something one owns.
  */
-export const ShowcaseKind = z.enum(["card", "trophy", "badge", "achievement"]);
+export const SHOWCASE_KINDS = [
+  "card",
+  "trophy",
+  "badge",
+  "achievement",
+  "look",
+  "border",
+  "name_style",
+  "card_style",
+  "background",
+  "cover",
+] as const;
+export const ShowcaseKind = z.enum(SHOWCASE_KINDS);
 export type ShowcaseKind = z.infer<typeof ShowcaseKind>;
 
 /** The stored pick: kind and ref only. The server resolves the rest from what the person owns. */
@@ -76,8 +94,10 @@ export type ShowcaseRef = z.infer<typeof ShowcaseRef>;
 
 /**
  * A pinned item as others see it (in presence, so keep it small). `art` is a card id for cards
- * (the browser draws the card from `CARD_BY_ID`) and null for everything else; `tone` is the
- * rarity (cards) or the tier word (`bronze`, `silver`, `gold`) used to tint the chip.
+ * (the browser draws the card from `CARD_BY_ID`), the cosmetic id for `border`, `name_style`,
+ * `card_style`, `background` and `cover`, `<field>:<value>` for `look`, and null for the rest;
+ * `tone` is the rarity (cards, styles, looks) or the tier word (`bronze`, `silver`, `gold`) used to
+ * tint the chip.
  */
 export const ShowcaseItem = z.object({
   kind: ShowcaseKind,

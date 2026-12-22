@@ -9,7 +9,7 @@ import { packCounts } from "./collection-model";
 const sealed = (kind: (typeof PACK_KINDS)[number], note: string | null = null) =>
   renderToStaticMarkup(
     <QueryClientProvider client={new QueryClient()}>
-      <PackStage packId="p1" kind={kind} note={note} local={[]} onFinished={() => undefined} />
+      <PackStage packId="p1" kind={kind} note={note} onFinished={() => undefined} />
     </QueryClientProvider>,
   );
 

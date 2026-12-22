@@ -75,7 +75,6 @@ export type Poi = {
   id: string;
   kind: PoiKind;
   label: string;
-  emoji: string;
   room: LobbyRoomId;
   /** Where the icon sits, and where a walk there ends (the object's stand spot). */
   at: Point;
@@ -95,18 +94,20 @@ export const POI_LABEL: Record<PoiKind, string> = {
   aquarium: "Aquarium",
 };
 
-const POI_LOOK: Record<PoiKind, { emoji: string; label: string }> = {
-  computer: { emoji: "🖥️", label: "Computer" },
-  tv: { emoji: "📺", label: "TV" },
-  minigolf: { emoji: "⛳", label: "Mini golf" },
-  reception: { emoji: "🛎️", label: "Reception" },
-  photo: { emoji: "📸", label: "Photo studio" },
-  lift: { emoji: "🛗", label: "Lift" },
-  meeting: { emoji: "🧑‍💼", label: "Meeting screen" },
-  gym: { emoji: "🏋️", label: "Gym" },
-  coffee: { emoji: "☕", label: "Coffee" },
-  piano: { emoji: "🎹", label: "Piano" },
-  aquarium: { emoji: "🐠", label: "Aquarium" },
+/** How a kind of place is drawn on the map: a colour and a shape (never an emoji). */
+export type PoiShape = "dot" | "square" | "diamond" | "ring";
+export const POI_STYLE: Record<PoiKind, { colour: string; shape: PoiShape }> = {
+  computer: { colour: "#4f7fc4", shape: "square" },
+  tv: { colour: "#9a7bd1", shape: "square" },
+  minigolf: { colour: "#4aa55f", shape: "ring" },
+  reception: { colour: "#d6a13a", shape: "diamond" },
+  photo: { colour: "#d06a9c", shape: "ring" },
+  lift: { colour: "#e8ecf3", shape: "diamond" },
+  meeting: { colour: "#3fa8a0", shape: "square" },
+  gym: { colour: "#d5533d", shape: "dot" },
+  coffee: { colour: "#c9784a", shape: "dot" },
+  piano: { colour: "#b5695a", shape: "ring" },
+  aquarium: { colour: "#5bb8e8", shape: "dot" },
 };
 
 /** What an object is worth marking as, or null. By id first (named props), then by kind. */
@@ -145,12 +146,10 @@ export function poisOf(room: Pick<LobbyRoomDef, "id" | "objects">): Poi[] {
     // Repeats of a kind within 160 units of one already marked collapse into it.
     if (out.some((poi) => poi.kind === kind && Math.hypot(poi.at.x - object.stand.x, poi.at.y - object.stand.y) < 160))
       continue;
-    const look = POI_LOOK[kind];
     out.push({
       id: `${room.id}:${object.id}`,
       kind,
-      label: object.label ?? (objectKind(object.kind).label || look.label),
-      emoji: look.emoji,
+      label: object.label ?? (objectKind(object.kind).label || POI_LABEL[kind]),
       room: room.id,
       at: { x: object.stand.x, y: object.stand.y },
     });
@@ -216,7 +215,8 @@ export function roomRoute(from: LobbyRoomId, to: LobbyRoomId): Hop[] | null {
 // The full map's layout and hit testing
 // ---------------------------------------------------------------------------------------------
 
-export type Tile = { room: LobbyRoomId; x: number; y: number; w: number; h: number };
+/** `scale` is this tile's own map pixels per world unit (a small room is enlarged to `MIN_TILE`, same proportions). */
+export type Tile = { room: LobbyRoomId; x: number; y: number; w: number; h: number; scale: number };
 export type FloorBlock = {
   floor: LobbyFloorId;
   name: string;
@@ -233,6 +233,8 @@ export type MapLayout = { scale: number; width: number; height: number; floors: 
 export const TILE_GAP = 8;
 export const FLOOR_TITLE = 22;
 const FLOOR_GAP = 14;
+/** No tile is smaller than this across its short side: a finger can land on it (44, the touch minimum). */
+export const MIN_TILE = 44;
 
 /**
  * Lays the floors out top floor first, each floor's rooms as tiles in proportion to their real
@@ -255,14 +257,15 @@ export function layoutMap(
     let rowH = 0;
     for (const roomId of roomsOnFloor(id)) {
       const size = roomById(roomId).size;
-      const w = Math.round(size.width * scale);
-      const h = Math.round(size.height * scale);
+      const own = scale * Math.max(1, MIN_TILE / (Math.min(size.width, size.height) * scale));
+      const w = Math.round(size.width * own);
+      const h = Math.round(size.height * own);
       if (x > 0 && x + w > width) {
         x = 0;
         rowY += rowH + TILE_GAP;
         rowH = 0;
       }
-      tiles.push({ room: roomId, x, y: rowY, w, h });
+      tiles.push({ room: roomId, x, y: rowY, w, h, scale: own });
       x += w + TILE_GAP;
       rowH = Math.max(rowH, h);
     }
@@ -285,7 +288,7 @@ export const POI_HIT = 22;
 /** Where a poi's icon sits on the layout's page, or null when its floor is not drawn. */
 export function poiSpot(layout: MapLayout, poi: Poi): Point | null {
   const tile = tilesOf(layout).find((candidate) => candidate.room === poi.room);
-  return tile ? { x: tile.x + poi.at.x * layout.scale, y: tile.y + poi.at.y * layout.scale } : null;
+  return tile ? { x: tile.x + poi.at.x * tile.scale, y: tile.y + poi.at.y * tile.scale } : null;
 }
 
 /**

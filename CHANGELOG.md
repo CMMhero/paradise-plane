@@ -8,6 +8,19 @@ Date format: YYYY-MM-DD. Commit references point to this repository.
 
 ## 2026-12-22
 
+### Version 2.40.0
+
+- **2.39.0 to 2.40.0, minor.** Plaza 2.40 vendored into Space. Why minor: a new
+  data kind (the showcase takes anything a person owns) and a menu and layout
+  change across the Collection, plus a God Mode screen. No Space migration.
+  - Pack simulation and admin tools left the Collection (Plaza and Space). The
+    pack simulator now lives only in God Mode, Plaza tab.
+  - Lobby building map and corner map draw the real rooms, not emoji tiles.
+  - One interaction prompt in the lobby; the old action-bar buttons are gone.
+  - Collection: a preview and detail dialog for every collectible, a Showcase
+    strip, "Show off" on every owned item, a phone menu and filter sheet.
+  - Operator step: Plaza first, migration 0090 (showcase kinds), then Space.
+
 ### Version 2.39.0
 
 - **2.38.0 to 2.39.0, minor.** Plaza 2.39 (collection hub, XP rebalance, Series 2

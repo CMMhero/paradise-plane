@@ -4,7 +4,6 @@ import {
   EquippedStyles,
   PeopleStyles,
   PresetList,
-  type PackKind,
   type PatchPreset,
   type PostPreset,
   type PresetLook,
@@ -15,7 +14,6 @@ import { apiFetch } from "./api-client";
 
 /*
  * The Collection API (`apps/server/src/modules/collection`). Schemas come from `@plaza/contracts`.
- * Every write here is a real write: the simulation (`collection-sim.tsx`) must never call these.
  */
 
 export const COLLECTION_ME_KEY = ["collection", "me"] as const;
@@ -84,7 +82,3 @@ export const deletePreset = (id: string) =>
 
 export const putAutosave = (body: PresetLook) =>
   call<void>("/collection/presets/autosave", { method: "PUT", body: JSON.stringify(body) });
-
-/** Admin: hand packs to anyone. */
-export const grantPacks = (body: { sub: string; kind: PackKind; count: number; note?: string }) =>
-  call("/collection/admin/packs", { method: "POST", body: JSON.stringify(body) }, (b) => b as { granted: number });

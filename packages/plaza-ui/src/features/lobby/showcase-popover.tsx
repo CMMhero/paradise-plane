@@ -3,15 +3,19 @@ import { RARITY_INFO, FINISH_ORDER, type Finish } from "../../components/cards/c
 import { TcgCard } from "../../components/cards/tcg-card";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { Skeleton } from "../../components/ui/skeleton";
+import { ItemPreview, showcaseSubject } from "../../pages/collection/item-preview";
 import { useShowcaseOf } from "./showcase-api";
 import { closeShowcaseInspect, useShowcaseInspect } from "./showcase-inspect";
 import { toneColour } from "./showcase-draw";
+
+/** Kinds drawn by the Collection previews (a border on an avatar, a name style on a name...). */
+const PREVIEWED = new Set<string>(["look", "border", "name_style", "card_style", "background", "cover"]);
 
 const finishOf = (finish: string | null): Finish =>
   FINISH_ORDER.includes(finish as Finish) ? (finish as Finish) : "standard";
 
 /** One pinned item at full size: the real card for a card, a big plate for everything else. */
-export function ShowcaseItemView({ item }: { item: ShowcaseItem }) {
+export function ShowcaseItemView({ item, name = "" }: { item: ShowcaseItem; name?: string }) {
   const card = item.kind === "card" && item.art ? ALL_CARD_BY_ID.get(item.art) : undefined;
   const tint = toneColour(item.tone);
   return (
@@ -24,6 +28,8 @@ export function ShowcaseItemView({ item }: { item: ShowcaseItem }) {
         <div className="tcg-root tcg-nosel">
           <TcgCard card={card} finish={finishOf(item.finish)} tilt={1.1} />
         </div>
+      ) : PREVIEWED.has(item.kind) ? (
+        <ItemPreview subject={showcaseSubject(item)} name={name} size="large" className="max-w-60" />
       ) : (
         <div
           aria-hidden
@@ -60,7 +66,7 @@ export function ShowcaseInspector() {
       <DialogContent aria-describedby="showcase-inspect-description" className="sm:max-w-2xl" data-lobby-showcase>
         <DialogTitle>{name ? `${name}'s showcase` : "Showcase"}</DialogTitle>
         <DialogDescription id="showcase-inspect-description" className="sr-only">
-          The trophies, badges and cards this person pinned beside their figure.
+          The things this person pinned beside their figure.
         </DialogDescription>
         {query.isPending ? (
           <div role="status" aria-label="Loading the showcase" className="flex flex-wrap justify-center gap-4">
@@ -76,7 +82,7 @@ export function ShowcaseInspector() {
           <ul className="flex flex-wrap items-start justify-center gap-5 py-2">
             {items.map((item) => (
               <li key={`${item.kind}:${item.ref}`} className="flex justify-center">
-                <ShowcaseItemView item={item} />
+                <ShowcaseItemView item={item} name={name} />
               </li>
             ))}
           </ul>

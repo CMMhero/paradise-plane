@@ -32,9 +32,15 @@ const GROUPS: { kind: ShowcaseKind; title: string }[] = [
   { kind: "trophy", title: "Trophies" },
   { kind: "badge", title: "Badges" },
   { kind: "achievement", title: "Achievements" },
+  { kind: "look", title: "Look parts" },
+  { kind: "border", title: "Avatar borders" },
+  { kind: "name_style", title: "Name styles" },
+  { kind: "card_style", title: "Card styles" },
+  { kind: "background", title: "Backgrounds" },
+  { kind: "cover", title: "Book covers" },
 ];
 
-/** The candidates in the four groups, empty groups left out. */
+/** The candidates in their groups, empty groups left out. */
 export function groupCandidates(candidates: readonly ShowcaseItem[]) {
   return GROUPS.map((group) => ({ ...group, items: candidates.filter((item) => item.kind === group.kind) })).filter(
     (group) => group.items.length > 0,
@@ -194,7 +200,7 @@ export function ShowcaseSection() {
             Showcase
           </h3>
           <span className="text-12 text-secondary">
-            Up to {SHOWCASE_MAX} cards, trophies or badges that float beside your figure.
+            Up to {SHOWCASE_MAX} things you own that float beside your figure. Reorder them in the Collection.
           </span>
         </span>
         <Button variant="outline" size="sm" className="shrink-0" onClick={() => setOpen(true)}>

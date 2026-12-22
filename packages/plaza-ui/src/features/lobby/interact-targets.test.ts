@@ -1,8 +1,9 @@
-import { objectKind, roomById, type LobbyRoomDef } from "@plaza/contracts";
+import { isRestSeat, LOBBY_ROOMS, objectKind, roomById, type LobbyRoomDef } from "@plaza/contracts";
 import { describe, expect, test } from "vite-plus/test";
 import {
   collectTargets,
   cycle,
+  isSelfTarget,
   selectTarget,
   targetAtTap,
   targetDistance,
@@ -34,7 +35,7 @@ const twoThings = (gap: number): InteractTarget[] => {
 const base = (over: Partial<CollectInput> = {}): CollectInput => ({
   room: pantry,
   pos: coffee.stand,
-  seated: false,
+  seat: null,
   taken: new Set(),
   people: [],
   pets: [],
@@ -103,8 +104,7 @@ describe("collectTargets", () => {
     expect(targets.find((target) => target.id === "showcase:b")?.verb).toBe("Inspect showcase");
   });
 
-  test("seated people get nothing, and the order is stable", () => {
-    expect(collectTargets(base({ seated: true }))).toEqual([]);
+  test("the order is stable", () => {
     const a = collectTargets(base({ pets: [{ id: "z", name: "Z", x: coffee.stand.x, y: coffee.stand.y }] }));
     const b = collectTargets(base({ pets: [{ id: "z", name: "Z", x: coffee.stand.x, y: coffee.stand.y }] }));
     expect(a.map((target) => target.id)).toEqual(b.map((target) => target.id));
@@ -195,5 +195,99 @@ describe("targetAtTap", () => {
   test("people and pets keep their own taps", () => {
     const [pet] = twoThings(5);
     expect(targetAtTap([pet!], pet!.pos, 1)).toBeNull();
+  });
+});
+
+describe("sitting, and what the old buttons offered", () => {
+  const withLink = LOBBY_ROOMS.find((room) => room.areas.some((area) => area.link))!;
+  const area = withLink.areas.find((candidate) => candidate.link)!;
+  const inArea = { x: area.x + area.w / 2, y: area.y + area.h / 2 };
+  const desk = LOBBY_ROOMS.flatMap((room) => room.seats.map((seat) => ({ room, seat }))).find(
+    ({ seat }) => seat.kind === "desk",
+  )!;
+  const bed = LOBBY_ROOMS.flatMap((room) => room.seats.map((seat) => ({ room, seat }))).find(({ seat }) =>
+    isRestSeat(seat),
+  )!;
+
+  test("seated, you can stand up first, then the desk's computer and a focus block", () => {
+    const list = collectTargets({
+      room: desk.room,
+      pos: desk.seat,
+      seat: desk.seat,
+      taken: new Set(),
+      people: [],
+      pets: [],
+      computer: "Use the computer",
+      focus: true,
+    });
+    expect(list.map((target) => target.kind).slice(0, 3)).toEqual(["stand", "computer", "focus"]);
+    expect(list[0]!.label).toBe("Stand up");
+    // Nothing in the room is listed while you sit: no door, machine, seat or person.
+    expect(list.every(isSelfTarget)).toBe(true);
+    // Standing up is what E does: it wins the tie they all have on distance.
+    expect(selectTarget(null, list, desk.seat)).toBe(`stand:${desk.seat.id}`);
+  });
+
+  test("lying in a bed or hammock reads Wake up; with no offers it is the only thing listed", () => {
+    const list = collectTargets({
+      room: bed.room,
+      pos: bed.seat,
+      seat: bed.seat,
+      taken: new Set(),
+      people: [],
+      pets: [],
+    });
+    expect(list.filter((target) => target.kind !== "link").map((target) => target.label)).toEqual(["Wake up"]);
+  });
+
+  test("an area's link is offered where you stand and while you sit, and never beats something nearer", () => {
+    const standing = collectTargets({
+      room: withLink,
+      pos: inArea,
+      seat: null,
+      area,
+      taken: new Set(),
+      people: [],
+      pets: [],
+    });
+    const link = standing.find((target) => target.kind === "link")!;
+    expect(link).toMatchObject({ label: area.link!.label, path: area.link!.path });
+    const sitting = collectTargets({
+      room: withLink,
+      pos: inArea,
+      seat: withLink.seats[0] ?? null,
+      area,
+      taken: new Set(),
+      people: [],
+      pets: [],
+    });
+    expect(sitting.some((target) => target.kind === "link")).toBe(true);
+    // With nothing else around, E takes the link; any machine in reach wins over it.
+    if (standing.length === 1) expect(selectTarget(null, standing, inArea)).toBe(link.id);
+    const near = collectTargets({
+      room: pantry,
+      pos: coffee.stand,
+      seat: null,
+      area,
+      taken: new Set(),
+      people: [],
+      pets: [],
+    });
+    const picked = near.find((target) => target.id === selectTarget(null, near, coffee.stand))!;
+    expect(picked.kind).not.toBe("link");
+  });
+
+  test("a tap on the room never picks the targets about you", () => {
+    const list = collectTargets({
+      room: desk.room,
+      pos: desk.seat,
+      seat: desk.seat,
+      taken: new Set(),
+      people: [],
+      pets: [],
+      computer: "Use the computer",
+      focus: true,
+    });
+    expect(targetAtTap(list, desk.seat, 1)).toBeNull();
   });
 });

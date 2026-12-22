@@ -4,7 +4,6 @@ import {
   type CollectionItem,
   type CollectionProgress,
   type PackKind,
-  type UnlockRule,
 } from "@plaza/contracts";
 import { RARITY_INFO, type Rarity } from "../../components/cards/card-model";
 
@@ -22,32 +21,12 @@ export const PROGRESS_SECTIONS = [
   "achievements",
 ] as const;
 
-/** An item with its owned/worn state resolved for what is on screen (real, or simulated). */
+/** A collection item as the hub shows it. */
 export type ViewItem = CollectionItem & { field?: string; value?: string };
 
-/**
- * Re-judges items. In the simulation `isOpen` (the simulated context) decides `owned`; otherwise the
- * server's answer stands. `wornId`, when given, replaces the server's `equipped` flag.
- */
-export function resolveItems<T extends CollectionItem>(
-  items: readonly T[],
-  options: { simulated: boolean; isOpen: (rules: readonly UnlockRule[]) => boolean; wornId?: string },
-): T[] {
-  return items.map((item) => ({
-    ...item,
-    owned: options.simulated ? options.isOpen(item.rules) : item.owned,
-    equipped: options.wornId === undefined ? item.equipped : item.id === options.wornId,
-  }));
-}
-
-/** Whether the person holds an achievement (its first tier), or pretends to in the simulation. */
-export function achievementHeld(
-  achievement: Achievement,
-  sim: { active: boolean; unlockAll: boolean; badges: readonly string[] },
-): boolean {
-  if (achievement.tiers.some((tier) => tier.awarded_at !== null)) return true;
-  return sim.active && (sim.unlockAll || sim.badges.includes(achievement.code));
-}
+/** Whether the person holds an achievement (any tier awarded). */
+export const achievementHeld = (achievement: Achievement): boolean =>
+  achievement.tiers.some((tier) => tier.awarded_at !== null);
 
 export const countOwned = (items: readonly { owned: boolean }[]): CollectionProgress => ({
   owned: items.filter((item) => item.owned).length,

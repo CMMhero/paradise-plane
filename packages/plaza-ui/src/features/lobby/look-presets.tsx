@@ -33,12 +33,7 @@ function presetError(err: unknown): string {
 }
 
 /** The "Autosaved last look" slot: the look from before the latest change, with Undo. */
-export function AutosaveSlot({
-  initials,
-  photo,
-  onUndo,
-  disabled,
-}: Shared & { onUndo: (slot: PresetLook) => void; disabled: boolean }) {
+export function AutosaveSlot({ initials, photo, onUndo }: Shared & { onUndo: (slot: PresetLook) => void }) {
   const slot = usePresets().data?.autosave ?? null;
   return (
     <fieldset className="flex min-w-0 flex-col gap-2">
@@ -49,7 +44,7 @@ export function AutosaveSlot({
           <p className="min-w-0 flex-1 text-12 text-secondary">
             Your look from before your latest changes. Undo puts it back.
           </p>
-          <Button variant="outline" className="h-9" disabled={disabled} onClick={() => onUndo(slot)}>
+          <Button variant="outline" className="h-9" onClick={() => onUndo(slot)}>
             <Undo2 aria-hidden />
             Undo
           </Button>
@@ -63,18 +58,15 @@ export function AutosaveSlot({
 
 /**
  * Up to `MAX_PRESETS` named looks (appearance, outfit, border, name style, card style): save the
- * current one, apply with one tap, rename, overwrite or delete. `readOnly` (the admin simulation)
- * keeps the list visible but writes nothing.
+ * current one, apply with one tap, rename, overwrite or delete.
  */
 export function PresetList({
   current,
   initials,
   photo,
-  readOnly,
   onApply,
 }: Shared & {
   current: CurrentLook;
-  readOnly: boolean;
   onApply: (preset: CosmeticPreset) => void;
 }) {
   const client = useQueryClient();
@@ -102,7 +94,7 @@ export function PresetList({
   const create = (event: FormEvent) => {
     event.preventDefault();
     const trimmed = name.trim();
-    if (readOnly || trimmed === "") return;
+    if (trimmed === "") return;
     void run(
       () => createPreset({ ...current, name: trimmed }),
       () => setName(""),
@@ -125,7 +117,7 @@ export function PresetList({
                 onSubmit={(event) => {
                   event.preventDefault();
                   const next = renaming.name.trim();
-                  if (next === "" || readOnly) return;
+                  if (next === "") return;
                   void run(
                     () => updatePreset(preset.id, { name: next }),
                     () => setRenaming(null),
@@ -163,7 +155,7 @@ export function PresetList({
                 <Button
                   variant="destructive"
                   className="h-8"
-                  disabled={busy || readOnly}
+                  disabled={busy}
                   onClick={() =>
                     void run(
                       () => deletePreset(preset.id),
@@ -189,7 +181,7 @@ export function PresetList({
                     size="icon"
                     className="size-8"
                     aria-label={`Rename ${preset.name}`}
-                    disabled={busy || readOnly}
+                    disabled={busy}
                     onClick={() => setRenaming({ id: preset.id, name: preset.name })}
                   >
                     <Pencil aria-hidden />
@@ -201,7 +193,7 @@ export function PresetList({
                     size="icon"
                     className="size-8"
                     aria-label={`Overwrite ${preset.name} with the current look`}
-                    disabled={busy || readOnly}
+                    disabled={busy}
                     onClick={() => void run(() => updatePreset(preset.id, current))}
                   >
                     <RefreshCw aria-hidden />
@@ -213,7 +205,7 @@ export function PresetList({
                     size="icon"
                     className="size-8"
                     aria-label={`Delete ${preset.name}`}
-                    disabled={busy || readOnly}
+                    disabled={busy}
                     onClick={() => setDeleting(preset.id)}
                   >
                     <Trash2 aria-hidden />
@@ -230,10 +222,9 @@ export function PresetList({
           placeholder="Name this look"
           value={name}
           maxLength={40}
-          disabled={readOnly}
           onChange={(event) => setName(event.target.value)}
         />
-        <Button type="submit" className="h-9 shrink-0" disabled={busy || readOnly || name.trim() === ""}>
+        <Button type="submit" className="h-9 shrink-0" disabled={busy || name.trim() === ""}>
           Save look
         </Button>
       </form>
@@ -242,7 +233,6 @@ export function PresetList({
           {error}
         </p>
       )}
-      {readOnly && <p className="text-12 text-secondary">Simulation: saved looks are read only.</p>}
     </fieldset>
   );
 }

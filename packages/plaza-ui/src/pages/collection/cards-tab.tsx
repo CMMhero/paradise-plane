@@ -6,24 +6,15 @@ import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
 import { Skeleton } from "../../components/ui/skeleton";
 import { useCardsMe } from "../../lib/cards-api";
-import { SIM_TROPHIES, simulateCardsMe } from "../../lib/collection-sim-cards";
 import { usePlazaLocation } from "../../plaza-context";
 import { fetchTrophies } from "../leaderboard/api";
 import { CollectionBook } from "./collection-book";
 import { DailyPackCard } from "./daily-pack";
 import { packTitle, PackMini } from "./pack-face";
 import { packCounts } from "./collection-model";
-import { SimSeriesPreview } from "./sim-series-preview";
 
 /** Cards: the collection book with its cover, collections and trophy shelf, and the packs waiting by kind. */
-export function CardsTab({
-  packsByKind,
-  simulated = false,
-}: {
-  packsByKind?: CollectionMe["cards"]["packs_by_kind"];
-  /** God-mode "Unlock everything": a full book, every cover open, a full shelf and the unreleased series. */
-  simulated?: boolean;
-}) {
+export function CardsTab({ packsByKind }: { packsByKind?: CollectionMe["cards"]["packs_by_kind"] }) {
   const { href } = usePlazaLocation();
   const me = useCardsMe();
   const trophies = useQuery({ queryKey: ["cards", "trophies"], queryFn: () => fetchTrophies() });
@@ -60,14 +51,7 @@ export function CardsTab({
           </Button>
         </Card>
       )}
-      {me.data && (
-        <CollectionBook
-          me={simulated ? simulateCardsMe(me.data) : me.data}
-          trophies={simulated ? SIM_TROPHIES : trophies.data?.trophies}
-          simulated={simulated}
-        />
-      )}
-      {simulated && <SimSeriesPreview />}
+      {me.data && <CollectionBook me={me.data} trophies={trophies.data?.trophies} />}
     </div>
   );
 }

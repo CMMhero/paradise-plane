@@ -396,37 +396,122 @@
 }
 .tcg-covers {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
+  flex-direction: column;
+  gap: 6px;
 }
-.tcg-swatch {
-  display: inline-flex;
-  align-items: center;
+.tcg-covers-t {
+  font-size: 13px;
+  opacity: 0.7;
+}
+/* A scrolling strip on a phone, a wrapping row from tablets up. */
+.tcg-cover-row {
+  display: flex;
   gap: 8px;
-  padding: 8px 12px;
-  border-radius: 999px;
+  margin: 0;
+  padding: 0 0 4px;
+  list-style: none;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
+}
+@media (min-width: 640px) {
+  .tcg-cover-row {
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+}
+.tcg-cover-tile {
+  flex: 0 0 auto;
+  width: 96px;
+  scroll-snap-align: start;
+}
+.tcg-cover-open {
+  display: flex;
+  width: 100%;
+  min-height: 44px;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
   border: 1px solid rgba(127, 127, 127, 0.35);
   background: transparent;
   color: inherit;
-  font: 500 13px/1 var(--tcg-sans);
+  font: 500 12px/1.2 var(--tcg-sans);
   cursor: pointer;
 }
-.tcg-swatch[aria-pressed="true"] {
+.tcg-cover-open[aria-pressed="true"] {
   border-color: #e0352b;
   box-shadow: 0 0 0 1px #e0352b;
 }
-.tcg-swatch:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
+.tcg-cover-open:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
 }
-.tcg-swatch i {
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  display: inline-block;
-}
-.tcg-swatch small {
+.tcg-cover-open small {
   opacity: 0.7;
-  font-size: 11px;
+  font-size: 10px;
+  text-align: center;
+}
+.tcg-cover-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.tcg-cover-use {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(127, 127, 127, 0.5);
+  background: transparent;
+  color: inherit;
+  font: 600 13px/1 var(--tcg-sans);
+  cursor: pointer;
+}
+.tcg-cover-use:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* A trophy is a button (tap for its detail and Show off). */
+button.tcg-trophy {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  border: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+button.tcg-trophy:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+/* Touch: every book control is at least 44px tall, and the collection tabs scroll in one row instead of wrapping. */
+@media (max-width: 820px), (pointer: coarse) {
+  .tcg-tab,
+  .tcg-page-btn,
+  .tcg-cover-use {
+    min-height: 44px;
+    padding-inline: 14px;
+  }
+  .tcg-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  .tcg-tabs::-webkit-scrollbar {
+    display: none;
+  }
+  .tcg-pager {
+    gap: 8px;
+  }
+}
+
+/* Cards in the book must not swallow a scroll drag: a page of nine cards fills a phone, so the finger
+   has to be able to scroll the page from any pocket. Tap and the tilt on a held press still work. */
+.tcg-pocket .tcg-card {
+  touch-action: pan-y;
 }

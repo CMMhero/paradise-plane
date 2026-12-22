@@ -10,6 +10,7 @@ import { fetchOwnProfile, fetchProfile, OWN_PROFILE_KEY, profileKey } from "../.
 import { useMe } from "../../hooks/use-me";
 import { fetchStreak, STREAK_KEY } from "../../lib/streaks-api";
 import { usePlazaLocation } from "../../plaza-context";
+import { ProfileShowcase } from "../collection/showcase-strip";
 import { Skeleton } from "../../components/ui/skeleton";
 
 /** Your own profile: how your page looks, your streak in full, the heatmap and pinned badges. */
@@ -51,6 +52,7 @@ export function ProfilePage() {
           />
         </ProfileFrame>
       )}
+      {sub && <ProfileShowcase sub={sub} name={own.data?.name ?? me.data?.name ?? "You"} />}
       {isAdmin && (
         <nav className="flex flex-wrap gap-4" aria-label="Admin">
           <Link

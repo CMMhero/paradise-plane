@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { ICONS } from "../../../data/nav";
 import { useFeatures } from "../../../hooks/use-features";
 
-export type LobbyAppId = "radio" | "games" | "focus" | "leaderboard" | "display";
+export type LobbyAppId = "radio" | "games" | "focus" | "leaderboard" | "collection" | "display";
 
 /** A Plaza area the lobby opens in its side panel instead of leaving the room. */
 export type LobbyApp = {
@@ -51,6 +51,15 @@ export const LOBBY_APPS: readonly LobbyApp[] = [
     features: ["arena"],
     start: "/arena?tab=leaderboard",
     paths: ["/arena", "/leaderboard", "/xp"],
+  },
+  {
+    id: "collection",
+    label: "Collection",
+    icon: ICONS["book-marked"],
+    features: ["arena"],
+    start: "/collection",
+    // Packs open in the panel too; `?tab=` deep-links the sections (cards, cosmetics, borders, profile, achievements).
+    paths: ["/collection"],
   },
   {
     id: "display",

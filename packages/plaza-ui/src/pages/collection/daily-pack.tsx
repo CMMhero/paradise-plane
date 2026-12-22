@@ -123,9 +123,11 @@ function ClaimedDialog({ claim, onClose }: { claim: DailyPackClaim | null; onClo
             </div>
             <DialogFooter>
               <DialogClose asChild>
-                <Button variant="outline">Later</Button>
+                <Button variant="outline" className="max-sm:h-11">
+                  Later
+                </Button>
               </DialogClose>
-              <Button asChild>
+              <Button asChild className="max-sm:h-11">
                 <Link to={href("/collection/open")} onClick={onClose}>
                   Open it now
                 </Link>
@@ -194,12 +196,12 @@ export function DailyPackCard() {
           )}
         </div>
         {!status.claimed && (
-          <Button size="lg" disabled={claim.pending} onClick={claim.claim}>
+          <Button size="lg" className="max-sm:h-11" disabled={claim.pending} onClick={claim.claim}>
             {claim.pending ? "Claiming…" : "Claim pack"}
           </Button>
         )}
         {status.claimed && !status.claimed.opened && (
-          <Button asChild size="lg">
+          <Button asChild size="lg" className="max-sm:h-11">
             <Link to={href("/collection/open")}>Open it</Link>
           </Button>
         )}

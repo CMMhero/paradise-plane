@@ -1,13 +1,9 @@
 import {
   INTERACTION_GLYPH,
-  objectKind,
   pomodoroAt,
-  roomById,
   type LobbyInteraction,
   type LobbyRoomDef,
   type LobbyRoomId,
-  type RoomDoor,
-  type RoomObject,
 } from "@plaza/contracts";
 import { Maximize2, Minimize2, Wifi, WifiOff, X } from "lucide-react";
 import { Button } from "../../components/ui/button";
@@ -20,7 +16,6 @@ import { useLobbyMessaging } from "./lobby-messaging";
 import type { LinkQuality } from "./lobby-session";
 import { RoomMenu } from "./room-picker";
 import { withKey } from "./shortcuts";
-import { objectVerb } from "./world-objects";
 import { overlayButton, RecenterButton, ZoomControls } from "./zoom-controls";
 
 const INTERACTION_LABEL: Record<LobbyInteraction, string> = { wave: "Wave", "high-five": "High-five", pat: "Pat" };
@@ -50,17 +45,6 @@ export type HudProps = {
   /** Socket open and you are in the room. */
   online: boolean;
   muted: boolean;
-  seated: boolean;
-  nearSeat: boolean;
-  /** The door you stand at, offered as "Enter". */
-  door: RoomDoor | null;
-  /** The object E would use where you stand (a coffee machine, the lift), offered by its verb. */
-  object?: RoomObject | null;
-  onUseObject?: () => void;
-  /** Seated on a bed or hammock ("Wake up"), or the free seat in reach is one ("Lie down"). */
-  lying?: boolean;
-  restSpot?: boolean;
-  area: string | null;
   link: LinkQuality;
   /** Show shortcut keys (a keyboard is at hand). */
   hints: boolean;
@@ -85,31 +69,23 @@ export type HudProps = {
   };
   /** A line about what just happened, such as someone high-fiving you. */
   toast: string | null;
-  /** Shown when you sit at a desk with no timer of your own running. */
-  focusOffer: { pending: boolean; onStart: () => void } | null;
-  /** Seated at a desk or the stage: its computer opens the Screen ("Use the computer"). */
-  computerOffer?: { label: string; onUse: () => void } | null;
   /** Completed focus blocks today, from the focus timer. */
   todayBlocks: number | null;
   interactWith: { sub: string; name: string; at: { x: number; y: number } } | null;
   onInteract: (action: LobbyInteraction) => void;
   onCloseInteract: () => void;
-  onSitOrStand: () => void;
-  /** An area's link: opens that Plaza feature in the lobby's side panel. */
-  onOpenLink: (path: string) => void;
 };
 
 /**
  * Everything drawn over the room in HTML: the room chip (a button that opens the room picker) top
- * left, zoom and full screen top right with the status and clock chips under them, what you can do
- * where you stand, and the interaction menu.
+ * left, zoom and full screen top right with the status and clock chips under them, a line about
+ * what just happened, and the interaction menu. What you can do where you stand is not here: the
+ * one prompt over the room (interact-prompt.tsx) offers it.
  */
 export function LobbyHud(props: HudProps) {
-  const { room, area: areaId, interactWith } = props;
-  const area = room.areas.find((candidate) => candidate.id === areaId) ?? null;
+  const { room, interactWith } = props;
   const disabled = !props.online || props.muted;
   const { onMessagePerson } = useLobbyMessaging();
-  const doorTo = props.door ? roomById(props.door.to) : null;
 
   return (
     <>
@@ -184,66 +160,6 @@ export function LobbyHud(props: HudProps) {
             {props.toast}
           </p>
         )}
-        <div className="flex flex-wrap items-center justify-center gap-2">
-          {area?.link && (
-            <Button
-              variant="secondary"
-              className="pointer-events-auto h-11 max-sm:h-11 rounded-full px-4 shadow-overlay-100"
-              onClick={() => props.onOpenLink(area.link!.path)}
-            >
-              {area.emoji} {area.link.label}
-            </Button>
-          )}
-          {props.computerOffer && (
-            <Button
-              variant="secondary"
-              className="pointer-events-auto h-11 max-sm:h-11 rounded-full px-4 shadow-overlay-100"
-              onClick={props.computerOffer.onUse}
-            >
-              🖥️ {props.computerOffer.label}
-            </Button>
-          )}
-          {props.focusOffer && (
-            <Button
-              className="pointer-events-auto h-11 max-sm:h-11 rounded-full px-4 shadow-overlay-100"
-              disabled={props.focusOffer.pending}
-              onClick={props.focusOffer.onStart}
-            >
-              🍅 Start a focus block
-            </Button>
-          )}
-          {doorTo && !props.seated && (
-            <Button
-              variant="secondary"
-              className="pointer-events-auto h-11 max-sm:h-11 rounded-full px-4 shadow-overlay-100"
-              disabled={!props.online}
-              onClick={props.onSitOrStand}
-            >
-              {doorTo.emoji} Enter {doorTo.name}
-              {props.hints && <kbd className="ml-1 rounded border border-subtle px-1 text-12 opacity-70">E</kbd>}
-            </Button>
-          )}
-          {!doorTo && !props.seated && props.object && (
-            <Button
-              className="pointer-events-auto h-11 max-sm:h-11 rounded-full px-5 shadow-overlay-100"
-              disabled={!props.online}
-              onClick={props.onUseObject}
-            >
-              {objectKind(props.object.kind).emoji} {objectVerb(props.object)}
-              {props.hints && <kbd className="ml-1 rounded border border-subtle px-1 text-12 opacity-70">E</kbd>}
-            </Button>
-          )}
-          {!doorTo && (props.seated || (props.nearSeat && !props.object)) && (
-            <Button
-              className="pointer-events-auto h-11 max-sm:h-11 rounded-full px-5 shadow-overlay-100"
-              disabled={!props.online}
-              onClick={props.onSitOrStand}
-            >
-              {props.seated ? (props.lying ? "Wake up" : "Stand up") : props.restSpot ? "Lie down" : "Sit"}
-              {props.hints && <kbd className="ml-1 rounded border border-subtle px-1 text-12 opacity-70">E</kbd>}
-            </Button>
-          )}
-        </div>
       </div>
 
       {interactWith && (

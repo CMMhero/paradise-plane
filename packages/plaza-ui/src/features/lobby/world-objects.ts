@@ -99,12 +99,6 @@ export function objectAction(object: RoomObject): "use" | "lift" | "panel" | "ru
   return handler?.run && !handler.Panel ? "run" : "panel";
 }
 
-/** The prompt over the room: "Press E to make coffee" on a keyboard, the verb alone on touch. */
-export function objectPrompt(object: RoomObject, keyboard: boolean): string {
-  const verb = objectVerb(object);
-  return keyboard ? `Press E to ${verb.charAt(0).toLowerCase()}${verb.slice(1)}` : verb;
-}
-
 /** What E (or the action button) does where you stand, in order: stand up, a door, the nearer of an object and a seat. */
 export type Interaction =
   | { kind: "stand" }

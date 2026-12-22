@@ -7,11 +7,12 @@ import {
   type LobbyOnline,
   type LobbyRoomId,
 } from "@plaza/contracts";
-import { Search } from "lucide-react";
+import { Search, User } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { Input } from "../../components/ui/input";
 import { cn } from "../../lib/utils";
+import { POI_ICON } from "./map-icons";
 import type { JourneyTarget } from "./map-journey";
 import {
   allPois,
@@ -20,15 +21,19 @@ import {
   matchesQuery,
   poiSpot,
   POI_LABEL,
+  POI_STYLE,
   ROOM_TONE,
   tilesOf,
   type MapHit,
   type Poi,
+  type PoiKind,
 } from "./map-model";
+import { RoomThumb } from "./room-thumb-canvas";
 
 /**
  * The whole building on one page: every floor, every room as a tile in proportion to its real
- * size, with its places marked. Press a room or a place (or pick it from the list below, which is
+ * size and drawn as a small picture of the real room (`room-thumb.ts`, drawn by `room-thumb-canvas.tsx`), with its places marked as
+ * pins (colour and shape tell the kinds apart; the name shows on hover and is the pin's label). Press a room or a place (or pick it from the list below, which is
  * also the keyboard way in) and the person walks there: doors and the lift are planned by
  * `map-journey.ts`. A search box filters rooms, places and coworkers ("go to Sari"). Esc closes
  * (a Radix dialog: it traps focus too). "You are here" pulses unless motion is reduced; rooms not
@@ -53,15 +58,16 @@ export type LobbyMapProps = {
 };
 
 type Entry =
-  | { kind: "room"; key: string; label: string; detail: string; emoji: string; room: LobbyRoomId }
-  | { kind: "poi"; key: string; label: string; detail: string; emoji: string; poi: Poi }
-  | { kind: "person"; key: string; label: string; detail: string; emoji: string; person: LobbyOnline };
+  | { kind: "room"; key: string; label: string; detail: string; room: LobbyRoomId }
+  | { kind: "poi"; key: string; label: string; detail: string; poi: Poi }
+  | { kind: "person"; key: string; label: string; detail: string; person: LobbyOnline };
 
 export function LobbyMap(props: LobbyMapProps) {
   const { open, onClose, room, you, counts, online, visited, positionOf, onGo } = props;
   const [query, setQuery] = useState("");
   const [floor, setFloor] = useState<LobbyFloorId>(floorOf(room));
   const [width, setWidth] = useState(640);
+  const [hover, setHover] = useState<{ poi: Poi; x: number; y: number } | null>(null);
   const surfaceRef = useRef<HTMLDivElement>(null);
   const holderRef = useRef<HTMLDivElement | null>(null);
   const pois = useMemo(allPois, []);
@@ -101,7 +107,6 @@ export function LobbyMap(props: LobbyMapProps) {
           key: `room:${id}`,
           label: def.name,
           detail: `${info.name}${counts[id] ? `, ${counts[id]} here` : ""}`,
-          emoji: def.emoji,
           room: id,
         });
       }
@@ -112,7 +117,6 @@ export function LobbyMap(props: LobbyMapProps) {
         key: `poi:${poi.id}`,
         label: poi.label,
         detail: roomById(poi.room).name,
-        emoji: poi.emoji,
         poi,
       });
     for (const person of online)
@@ -122,7 +126,6 @@ export function LobbyMap(props: LobbyMapProps) {
           key: `person:${person.sub}`,
           label: person.name,
           detail: `Go to ${person.name}, in the ${roomById(person.room).name}`,
-          emoji: "🧍",
           person,
         });
     return list;
@@ -202,6 +205,16 @@ export function LobbyMap(props: LobbyMapProps) {
             ref={surfaceRef}
             className="relative cursor-pointer select-none"
             style={{ width: layout.width, height: layout.height }}
+            onPointerMove={(event) => {
+              if (event.pointerType === "touch") return;
+              const rect = event.currentTarget.getBoundingClientRect();
+              const hit = hitMap(layout, { x: event.clientX - rect.left, y: event.clientY - rect.top }, pois);
+              const spot = hit?.kind === "poi" ? poiSpot(layout, hit.poi) : null;
+              setHover((was) =>
+                hit?.kind === "poi" && spot ? (was?.poi.id === hit.poi.id ? was : { poi: hit.poi, ...spot }) : null,
+              );
+            }}
+            onPointerLeave={() => setHover(null)}
             onClick={(event) => {
               const rect = event.currentTarget.getBoundingClientRect();
               goHit(hitMap(layout, { x: event.clientX - rect.left, y: event.clientY - rect.top }, pois));
@@ -230,12 +243,13 @@ export function LobbyMap(props: LobbyMapProps) {
                     top: tile.y,
                     width: tile.w,
                     height: tile.h,
-                    background: `${ROOM_TONE[tile.room]}40`,
+                    background: `${ROOM_TONE[tile.room]}55`,
                     outline: `${here ? 2 : 1}px solid ${ROOM_TONE[tile.room]}`,
                   }}
                 >
-                  <span className="absolute top-1 left-1.5 max-w-[calc(100%-1rem)] truncate text-12 font-medium">
-                    {def.emoji} {def.name}
+                  <RoomThumb room={def} width={tile.w} height={tile.h} className="absolute inset-0" />
+                  <span className="absolute top-1 left-1 max-w-[calc(100%-1.5rem)] truncate rounded bg-surface-1/80 px-1.5 text-12 font-medium">
+                    {def.name}
                   </span>
                   {counts[tile.room] ? (
                     <span className="absolute right-1 bottom-1 rounded-full bg-surface-1/80 px-1.5 text-11 tabular-nums">
@@ -269,16 +283,24 @@ export function LobbyMap(props: LobbyMapProps) {
               return spot ? (
                 <span
                   key={poi.id}
-                  aria-hidden
-                  // oxlint-disable-next-line react/forbid-dom-props -- custom game chrome, styled by hand; Button/Hint/Label/Input do not fit
-                  title={`${poi.label}, ${roomById(poi.room).name}`}
-                  className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 text-12 leading-none"
+                  role="img"
+                  aria-label={`${poi.label}, ${roomById(poi.room).name}`}
+                  className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2"
                   style={{ left: spot.x, top: spot.y }}
                 >
-                  {poi.emoji}
+                  <PoiMark kind={poi.kind} />
                 </span>
               ) : null;
             })}
+            {hover && (
+              <span
+                role="status"
+                className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-full rounded bg-surface-1 px-1.5 py-0.5 text-12 whitespace-nowrap shadow-overlay-100"
+                style={{ left: Math.min(Math.max(hover.x, 40), layout.width - 40), top: Math.max(hover.y - 10, 16) }}
+              >
+                {hover.poi.label}
+              </span>
+            )}
           </div>
         </div>
 
@@ -290,8 +312,8 @@ export function LobbyMap(props: LobbyMapProps) {
             <span aria-hidden className="size-2 rounded-full bg-accent-primary opacity-60" /> New room
           </li>
           {legend().map((poi) => (
-            <li key={poi.kind}>
-              <span aria-hidden>{poi.emoji}</span> {poi.label}
+            <li key={poi.kind} className="flex items-center gap-1">
+              <PoiMark kind={poi.kind} /> {poi.label}
             </li>
           ))}
         </ul>
@@ -309,9 +331,7 @@ export function LobbyMap(props: LobbyMapProps) {
                 onClick={() => goEntry(entry)}
                 className="flex min-h-11 w-full items-center gap-2 rounded-lg px-2 text-left hover:bg-layer-1 focus-visible:ring-2 focus-visible:ring-accent-strong/60 focus-visible:outline-none"
               >
-                <span aria-hidden className="text-16">
-                  {entry.emoji}
-                </span>
+                <EntryMark entry={entry} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-14 font-medium">{entry.label}</span>
                   <span className="block truncate text-12 text-secondary">{entry.detail}</span>
@@ -329,9 +349,56 @@ export function LobbyMap(props: LobbyMapProps) {
 }
 
 /** One legend entry per kind of place the building has. */
-function legend(): { kind: string; emoji: string; label: string }[] {
-  const seen = new Map<string, { kind: string; emoji: string; label: string }>();
+function legend(): { kind: PoiKind; label: string }[] {
+  const seen = new Map<PoiKind, { kind: PoiKind; label: string }>();
   for (const poi of allPois())
-    if (!seen.has(poi.kind)) seen.set(poi.kind, { kind: poi.kind, emoji: poi.emoji, label: POI_LABEL[poi.kind] });
+    if (!seen.has(poi.kind)) seen.set(poi.kind, { kind: poi.kind, label: POI_LABEL[poi.kind] });
   return [...seen.values()];
+}
+
+/** A pin: a small shape in the kind's colour with a pale rim, so it reads over any room art. */
+function PoiMark({ kind }: { kind: PoiKind }) {
+  const { colour, shape } = POI_STYLE[kind];
+  const ring = shape === "ring";
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "block size-3 shadow-[0_0_0_1.5px_rgba(255,255,255,0.92),0_1px_3px_rgba(0,0,0,0.5)]",
+        shape === "square" && "rounded-[2px]",
+        shape === "diamond" && "rotate-45 rounded-[2px]",
+        (shape === "dot" || ring) && "rounded-full",
+        ring && "border-[2.5px] bg-transparent",
+      )}
+      style={ring ? { borderColor: colour } : { background: colour }}
+    />
+  );
+}
+
+const THUMB_ROW = 44;
+
+/** The mark in front of a result: the room's picture, a place's icon, or a person. */
+function EntryMark({ entry }: { entry: Entry }) {
+  if (entry.kind === "room") {
+    const def = roomById(entry.room);
+    return (
+      <span
+        aria-hidden
+        className="shrink-0 overflow-hidden rounded"
+        style={{ outline: `1px solid ${ROOM_TONE[entry.room]}` }}
+      >
+        <RoomThumb room={def} width={THUMB_ROW} height={Math.round((THUMB_ROW * def.size.height) / def.size.width)} />
+      </span>
+    );
+  }
+  const Icon = entry.kind === "poi" ? POI_ICON[entry.poi.kind] : User;
+  return (
+    <span
+      aria-hidden
+      className="grid shrink-0 place-items-center text-secondary"
+      style={{ width: THUMB_ROW, height: 28 }}
+    >
+      <Icon className="size-5" />
+    </span>
+  );
 }

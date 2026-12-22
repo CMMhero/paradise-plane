@@ -53,7 +53,15 @@ import { Joystick } from "./joystick";
 import { InteractPrompt } from "./interact-prompt";
 import { createInteractStore } from "./interact-store";
 import { cycle, type InteractTarget } from "./interact-targets";
-import { DOOR_RANGE, LobbyCanvas, queueInteraction, useControls, walkTo, walkToSeat, type Spot } from "./lobby-canvas";
+import {
+  DOOR_RANGE,
+  LobbyCanvas,
+  queueInteraction,
+  useControls,
+  walkTo,
+  walkToSeat,
+  type SeatOffers,
+} from "./lobby-canvas";
 import { openShowcaseInspect } from "./showcase-inspect";
 import { ShowcaseSection } from "./showcase-dialog";
 import { ShowcaseInspector } from "./showcase-popover";
@@ -324,7 +332,6 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
   const [help, setHelp] = useState(false);
   const [favourites, setFavourites] = useState<LobbyEmote[]>(readFavourites);
   const [toast, setToast] = useState<string | null>(null);
-  const [spot, setSpot] = useState<Spot>({ nearSeat: false, area: null, door: null, object: null, restSpot: false });
   /** The lift whose floor picker is open. */
   const [liftOpen, setLiftOpen] = useState<string | null>(null);
   const [interactWith, setInteractWith] = useState<{ sub: string; name: string; at: CardAnchor } | null>(null);
@@ -415,9 +422,11 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
   const division = onlineList.find((person) => person.sub === view.you)?.badge?.code ?? null;
   const publish = (data: unknown) => session.publish(data);
   const otherRoom: LobbyRoomId = view.room === "hallway" ? "lounge" : "hallway";
-  // What the action button offers where you stand (the canvas picks it, see `pickInteraction`).
-  const hudObject = spot.object;
-  const restSpot = spot.restSpot;
+  // What the prompt offers beside getting up while you sit: the desk's computer, a focus block.
+  const offers: SeatOffers = {
+    computer: computerAt(seat) && workTools.some((tool) => tool.id === "screen") ? computerAt(seat) : null,
+    focus: seat?.kind === "desk" && !!focus.data && !timerRunning,
+  };
 
   const focusRoom = useCallback(() => {
     stageRef.current?.querySelector("canvas")?.focus({ preventScroll: true });
@@ -528,7 +537,7 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
         toggle({ kind: "object", object: object.id });
     }
   };
-  /** Acts on one target of the prompt: a door, a machine or seat (walking up first), a pet, someone, a showcase. */
+  /** Acts on one target of the prompt: a door, a machine or seat (walking up first), a pet, someone, a showcase, getting up, a desk's computer or focus block, an area's link. */
   const activate = (target: InteractTarget) => {
     const controls = controlsRef.current;
     const self = session.state.current.self;
@@ -552,6 +561,14 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
         return;
       case "showcase":
         return openShowcaseInspect(target.sub);
+      case "stand":
+        return publish({ kind: "stand" });
+      case "computer":
+        return openTool("screen");
+      case "focus":
+        return startFocus.isPending ? undefined : startFocus.mutate(null);
+      case "link":
+        return openPath(target.path);
     }
   };
   /** Tab and Shift+Tab: pick the next target in reach. False when there is nothing to choose between. */
@@ -568,7 +585,7 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
     const self = state.self;
     const you = state.you ? state.people.get(state.you) : undefined;
     if (!self || !you) return;
-    const selected = you.person.seat === null ? interactStore.selected() : null;
+    const selected = interactStore.selected();
     if (selected) return activate(selected);
     const choice = pickInteraction(
       room,
@@ -873,7 +890,7 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
           onWalk={(intent, dt) => session.walk(intent, dt)}
           onSit={(seatId) => publish({ kind: "sit", seat: seatId })}
           onDoor={(door) => session.enterDoor(door.id)}
-          onSpot={setSpot}
+          offers={offers}
           isTravelling={() => session.getView().travelling}
           onLift={(object, floor) => session.rideLift(object, floor)}
           interact={interactStore}
@@ -919,14 +936,6 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
           count={view.people.length}
           online={joined}
           muted={muted}
-          seated={seat !== null}
-          nearSeat={spot.nearSeat}
-          door={spot.door}
-          object={hudObject}
-          onUseObject={() => hudObject && useObject(hudObject)}
-          lying={isRestSeat(seat)}
-          restSpot={restSpot}
-          area={spot.area}
           link={view.link}
           hints={hints}
           bottom={BAR_SPACE}
@@ -937,16 +946,6 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
           fullscreen={fullscreen}
           rooms={{ open: roomsOpen, onOpenChange: setRoomsOpen, counts, onPick: pickRoom }}
           toast={toast ?? (statusText || null)}
-          computerOffer={
-            computerAt(seat) && workTools.some((tool) => tool.id === "screen")
-              ? { label: computerAt(seat)!, onUse: () => openTool("screen") }
-              : null
-          }
-          focusOffer={
-            seat?.kind === "desk" && focus.data && !timerRunning
-              ? { pending: startFocus.isPending, onStart: () => startFocus.mutate(null) }
-              : null
-          }
           todayBlocks={focus.data?.today.blocks ?? null}
           interactWith={null}
           onCloseInteract={() => setInteractWith(null)}
@@ -954,8 +953,6 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
             if (interactWith) publish({ kind: "interact", to: interactWith.sub, action });
             setInteractWith(null);
           }}
-          onSitOrStand={interact}
-          onOpenLink={openPath}
         />
 
         <ShowcaseInspector />
