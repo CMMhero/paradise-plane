@@ -239,6 +239,78 @@ const piano: Painter = (p, { x, y, w, h }) => {
   }
 };
 
+/** A glass display case on a wooden plinth, a gold trophy and a ribbon inside. */
+const vitrine: Painter = (p, { x, y, w, h }) => {
+  foot(p, x + 2, y + h + 1, w - 4, 5, 0.34);
+  p.shadow(x, y, w, h, 3);
+  p.box(x, y + h - 22, w, 22, lit(WOOD, 0.06), 2);
+  p.box(x + 2, y + h - 20, w - 4, 2, WOOD_LIGHT, 1);
+  p.box(x, y, w, h - 20, METAL, 3);
+  p.box(x + 3, y + 3, w - 6, h - 26, v("#cfe9f5", "#a8cfe2", "#8fb9d0"), 2);
+  p.box(x + 3, y + h - 36, w - 6, 3, WOOD_DARK, 1);
+  p.box(x + w / 2 - 5, y + h - 41, 10, 5, "#d9a93a", 1);
+  p.box(x + w / 2 - 1.5, y + h - 48, 3, 8, "#d9a93a", 1);
+  p.ellipse(x + w / 2, y + h - 55, 8, 6.5, v("#ffe08a", "#d9a93a"));
+  p.ellipse(x + w / 2, y + 18, 3.2, 3.2, "#e5533d");
+  p.stroke(white(0.55), 1, (c) => {
+    c.moveTo(x + 8, y + 6);
+    c.lineTo(x + 18, y + 6);
+  });
+  gloss(p, x + 3, y + 3, w - 6, h - 28, 2, 0.2);
+};
+
+/** A bookcase of albums: coloured spines on three shelves. */
+const albumshelf: Painter = (p, { x, y, w, h }) => {
+  foot(p, x + 2, y + h + 1, w - 4, 5, 0.32);
+  p.shadow(x, y, w, h, 3);
+  p.box(x, y, w, h, lit(WOOD_DARK, 0.05), 3);
+  const colours = ["#4b8fe0", "#e5533d", "#4fae7a", "#f0b94a", "#a46be8", "#ff9ad5"];
+  const rows = 3;
+  const rowH = (h - 8) / rows;
+  for (let r = 0; r < rows; r++) {
+    const top = y + 4 + r * rowH;
+    p.box(x + 3, top, w - 6, rowH - 2, dark(0.35), 1.5);
+    let bx = x + 4.5;
+    for (let i = 0; bx < x + w - 8; i++) {
+      const bw = 5 + ((i + r) % 3);
+      const bh = rowH - 5 - ((i * 2 + r) % 4);
+      p.box(bx, top + rowH - 2.5 - bh, bw, bh, lit(colours[(i + r * 2) % colours.length]!, 0.06), 1);
+      bx += bw + 0.8;
+    }
+    p.box(x + 2, top + rowH - 2.5, w - 4, 2, WOOD_LIGHT, 1);
+  }
+  gloss(p, x, y, w, 3, 3, 0.2);
+};
+
+/** A wooden crate with a lid ajar and a card pack standing in it. */
+const packbox: Painter = (p, { x, y, w, h }) => {
+  foot(p, x + 2, y + h + 1, w - 4, 5, 0.32);
+  p.shadow(x, y + 10, w, h - 10, 3);
+  p.box(x + w / 2 - 9, y, 18, 22, v("#ff9ad5", "#a46be8"), 2);
+  p.ellipse(x + w / 2, y + 10, 4, 4, "#fff4b0");
+  p.box(x, y + 14, w, h - 14, lit(WOOD, 0.06), 3);
+  p.box(x + 3, y + 18, w - 6, 3, dark(0.35), 1);
+  p.box(x + 3, y + h - 12, w - 6, 3, WOOD_DARK, 1);
+  p.box(x - 1, y + 12, w + 2, 5, WOOD_LIGHT, 2);
+  gloss(p, x, y + 14, w, 3, 3, 0.2);
+};
+
+/** A tall filing cabinet with four drawers, handles and name slots. */
+const cabinet: Painter = (p, { x, y, w, h }) => {
+  foot(p, x + 2, y + h + 1, w - 4, 5, 0.34);
+  p.shadow(x, y, w, h, 3);
+  p.box(x, y, w, h, lit("#6f8aa6", 0.07), 3);
+  const drawers = 4;
+  const dh = (h - 8) / drawers;
+  for (let i = 0; i < drawers; i++) {
+    const top = y + 4 + i * dh;
+    p.box(x + 4, top, w - 8, dh - 2.5, lit("#8aa4be", 0.07), 2);
+    p.box(x + w / 2 - 7, top + dh / 2 - 3, 14, 3, METAL, 1.5);
+    p.box(x + w / 2 - 6, top + 2.5, 12, 4, "#f1eee6", 1);
+  }
+  gloss(p, x, y, w, 3, 3, 0.2);
+};
+
 const jukebox: Painter = (p, { x, y, w, h }) => {
   foot(p, x + 2, y + h + 1, w - 4, 5, 0.34);
   p.shadow(x, y + 8, w, h - 8, 4);
@@ -796,6 +868,10 @@ const PAINTERS: Record<string, Painter> = {
   "cctv-wall": cctvWall,
   drawing,
   jukebox,
+  vitrine,
+  albumshelf,
+  packbox,
+  cabinet,
   dartboard,
   photobooth,
   rccar,
