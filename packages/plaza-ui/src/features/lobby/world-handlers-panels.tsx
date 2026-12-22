@@ -3,7 +3,9 @@ import { DoodlePanel } from "./panel-doodle";
 import { CctvPanel } from "./panel-cctv";
 import { drawLaptop } from "./laptop-draw";
 import { LaptopPanel } from "./panel-laptop";
+import { ArcadePanel } from "./panel-arcade";
 import { PianoPanel } from "./panel-piano";
+import { arcade } from "./arcade-bridge";
 import { WatchPanel } from "./panel-watch";
 import { SharePanel } from "./panel-share";
 import { drawShareScreen } from "./share-draw";
@@ -28,6 +30,7 @@ export function panelHandlers() {
     // Kind level: the hallway camera and the office's monitor wall both open the cameras.
     camera: { verb: () => "Watch the cameras", Panel: CctvPanel },
     "prop:laptop": { verb: () => "Use the laptop", Panel: LaptopPanel, draw: drawLaptop },
+    "prop:arcade": { verb: () => "Play the arcade", Panel: ArcadePanel, draw: arcade.draw },
     "prop:piano": { verb: () => "Play the keyboard", Panel: PianoPanel },
     doodle: { verb: () => "Draw on the board", Panel: DoodlePanel, draw: drawDoodleBoard },
     // Watch together: the lounge TV and the training room's TV play YouTube in step for the room.

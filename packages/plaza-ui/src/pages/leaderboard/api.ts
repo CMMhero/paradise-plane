@@ -3,27 +3,26 @@ import {
   Crowns,
   DepartmentBoard,
   DivisionBoard,
-  HiddenAccount,
   LeaderboardCategories,
   PeopleBoard,
   SeasonBoard,
-  SeasonPodium,
   Trophies,
   type LeaderboardCategoryId,
   type LeaderboardPeriodId,
   type Movement,
   type QuarterId,
+  type QuarterInfo,
   type WeekId,
 } from "@plaza/contracts";
-import { z } from "zod";
+import type { z } from "zod";
 import { apiFetch } from "../../lib/api-client";
 
 /** Where the Plaza API lives. One place to change when the API moves under a base path and takes Bearer auth. */
 
-async function request<T>(method: "GET" | "PUT" | "DELETE", path: string, schema?: z.ZodType<T>): Promise<T> {
+async function request<T>(method: "GET", path: string, schema: z.ZodType<T>): Promise<T> {
   const response = await apiFetch(path, { method, headers: { Accept: "application/json" } });
   if (!response.ok) throw new Error(`${method} ${path} returned ${response.status}`);
-  return (schema ? schema.parse(await response.json()) : undefined) as T;
+  return schema.parse(await response.json());
 }
 
 const seasonQuery = (season: QuarterId | null) => (season ? `&season=${season}` : "");
@@ -38,9 +37,6 @@ export const fetchDepartment = (season: QuarterId | null, department: string | n
     `/leaderboard?scope=department${seasonQuery(season)}${department ? `&department=${encodeURIComponent(department)}` : ""}`,
     DepartmentBoard,
   );
-/** The latest season that has trophies, or the one given. */
-export const fetchPodium = (season?: QuarterId) =>
-  request("GET", `/leaderboard/podium${season ? `?season=${season}` : ""}`, SeasonPodium);
 /** The trophies a person holds; the viewer's own without `sub`. */
 export const fetchTrophies = (sub?: string) =>
   request("GET", `/leaderboard/trophies${sub ? `?sub=${encodeURIComponent(sub)}` : ""}`, Trophies);
@@ -51,9 +47,6 @@ export const fetchCategories = () => request("GET", "/leaderboard/categories", L
 export const fetchCategoryBoard = (category: LeaderboardCategoryId, period: LeaderboardPeriodId) =>
   request("GET", `/leaderboard/c/${category}?period=${period}`, CategoryBoard);
 export const fetchSeason = (season: string) => request("GET", `/leaderboard/season?season=${season}`, SeasonBoard);
-export const fetchHidden = () => request("GET", "/leaderboard/hidden", z.array(HiddenAccount));
-export const hideAccount = (sub: string) => request("PUT", `/leaderboard/hidden/${encodeURIComponent(sub)}`);
-export const unhideAccount = (sub: string) => request("DELETE", `/leaderboard/hidden/${encodeURIComponent(sub)}`);
 
 const DAY_MS = 86_400_000;
 
@@ -151,3 +144,23 @@ export function seasonAt(at: Date): QuarterId {
 }
 
 export const percent = (rate: number | null) => (rate === null ? "–" : `${Math.round(rate * 100)}%`);
+
+const LAST_DAY = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  timeZone: "Asia/Jakarta",
+});
+
+/** The header line for a season: `Ends in 9 days`, `Last day`, or `Final, ended 31 Dec 2026`. */
+export function seasonStatus(season: QuarterInfo, now: Date): { live: boolean; text: string } {
+  const end = Date.parse(season.end);
+  const left = end - now.getTime();
+  if (season.closed || left <= 0) return { live: false, text: `Final, ended ${LAST_DAY.format(end - 1)}` };
+  const days = Math.ceil(left / DAY_MS);
+  return { live: true, text: days <= 1 ? "Last day" : `Ends in ${days} days` };
+}
+
+/** The top three places of a ranked board, at most three people; people tied on a place share it. */
+export const podiumFrom = <T extends { rank: number | null }>(entries: readonly T[]): T[] =>
+  entries.filter((entry) => entry.rank !== null && entry.rank <= 3).slice(0, 3);

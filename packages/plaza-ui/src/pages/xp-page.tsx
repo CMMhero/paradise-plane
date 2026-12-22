@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { CLASS_FLOORS, FLANGE_CLASSES, type LevelXp, type ReviewItem, type XpEvent, type XpMe } from "@plaza/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check } from "lucide-react";
@@ -20,6 +21,7 @@ import {
   toNextLevel,
 } from "../lib/xp";
 import { Skeleton } from "../components/ui/skeleton";
+import { PersonLink } from "../features/profiles/profile-popup";
 
 const SEASON_FORMAT = new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
 const DAY_FORMAT = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "Asia/Jakarta" });
@@ -207,8 +209,15 @@ function ReviewRow({ item }: { item: ReviewItem }) {
         </p>
         <p className="text-13 text-secondary">AI: "{item.ai.reason}"</p>
         <p className="text-12 text-secondary">
-          {item.recipients.map((person) => person.name).join(", ") || "Nobody earned"} ·{" "}
-          {DAY_FORMAT.format(new Date(item.earned_at))}
+          {item.recipients.length === 0
+            ? "Nobody earned"
+            : item.recipients.map((person, index) => (
+                <Fragment key={person.sub}>
+                  {index > 0 && ", "}
+                  <PersonLink sub={person.sub} name={person.name} />
+                </Fragment>
+              ))}{" "}
+          · {DAY_FORMAT.format(new Date(item.earned_at))}
         </p>
         {decide.isError && <p className="text-13 text-danger-primary">That did not save. Try again.</p>}
       </div>

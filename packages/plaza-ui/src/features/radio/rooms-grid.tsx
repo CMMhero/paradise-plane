@@ -23,6 +23,7 @@ import { playerPhase, radioPlayer, useRadioPlayer } from "./radio-player";
 import { Thumb } from "./thumb";
 import { AutoplaySelect, enabledPresets } from "./autoplay-select";
 import { useCreateRoom, usePresets } from "./use-radio";
+import { OpenProfile } from "../profiles/profile-popup";
 
 // Whoever shows the rooms (this page or the header button) also reports listening to 24/7 stations.
 ensureLiveHeartbeat();
@@ -174,10 +175,12 @@ function LiveStationCard({ room, onOpen }: { room: RoomSummary; onOpen: (id: str
       <span className="flex items-center gap-2 text-12 text-secondary">
         <span className="flex -space-x-1.5">
           {room.faces.map((face) => (
-            <Avatar key={face.sub} size="sm" className="ring-2 ring-layer-1">
-              {face.avatar_url && <AvatarImage src={face.avatar_url} alt="" />}
-              <AvatarFallback>{initialsOf(face.name)}</AvatarFallback>
-            </Avatar>
+            <OpenProfile key={face.sub} sub={face.sub} name={face.name} variant="face">
+              <Avatar size="sm" className="ring-2 ring-layer-1">
+                {face.avatar_url && <AvatarImage src={face.avatar_url} alt="" />}
+                <AvatarFallback>{initialsOf(face.name)}</AvatarFallback>
+              </Avatar>
+            </OpenProfile>
           ))}
         </span>
         <span className="min-w-0 flex-1 truncate">{room.listeners} listening</span>

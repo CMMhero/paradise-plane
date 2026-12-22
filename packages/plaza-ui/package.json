@@ -1,6 +1,6 @@
 {
   "name": "@plaza/ui",
-  "version": "2.40.1",
+  "version": "2.41.0",
   "private": true,
   "description": "Plaza's pages for Space. Space copies this source in with `pnpm plaza:sync` and compiles it; see README.",
   "type": "module",

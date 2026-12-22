@@ -119,7 +119,7 @@ function CoverPreview({ id, size }: { id: string; size: PreviewSize }) {
 }
 
 /** An achievement or badge: its emoji on a medal ringed in the tier colour. */
-function MedalPreview({ emoji, tone, size }: { emoji: string; tone?: string; size: PreviewSize }) {
+export function MedalPreview({ emoji, tone, size }: { emoji: string; tone?: string; size: PreviewSize }) {
   const ring = tone ? (TIER_TONE[tone] ?? tone) : "#8f98a6";
   return (
     <span

@@ -4,8 +4,8 @@ import type { DrawPerson, Scene } from "./lobby-draw";
 import { seatPose } from "./world-draw";
 
 /**
- * The player showcase beside the figure: up to three small chips (an emoji on a tinted disc, or a
- * tiny card back for a card) hovering at the figure's right. They drift round a small ellipse while
+ * The player showcase beside the figure: up to `SHOWCASE_MAX` (six) small chips (an emoji on a tinted
+ * disc, or a tiny card back for a card) hovering at the figure's right, three to a row. They drift round a small ellipse while
  * the person stands still, and rest in a neat row while they walk or sit (and always when motion is
  * reduced). They sit at body height, well under the name tag, which is drawn later on top anyway.
  * No allocation per chip except the ease record kept once per person.
@@ -35,9 +35,13 @@ const settled = new Map<string, number>();
 /** Chip radius in room units: a little larger when the camera is zoomed out so it stays readable. */
 export const chipRadius = (cameraScale: number): number => 8 / Math.min(1.4, Math.max(0.78, cameraScale));
 
+/** Chips per row: past three the rest stack in a second row under the first, so six stay compact. */
+export const CHIPS_PER_ROW = 3;
+
 /**
- * Where chip `index` of `count` is centred: the row's spot at the figure's right, plus the orbit
- * offset (an ellipse, 120 degrees apart) scaled by `orbit`, 0 to 1.
+ * Where chip `index` of `count` is centred: its spot in the rows at the figure's right (three to a
+ * row, the rows centred on body height), plus the orbit offset (an ellipse, spread evenly round it)
+ * scaled by `orbit`, 0 to 1.
  */
 export function chipSpot(
   pos: { x: number; y: number },
@@ -48,8 +52,10 @@ export function chipSpot(
   orbit: number,
 ): { x: number; y: number } {
   const gap = radius * 2.3;
-  const rowX = pos.x + R * 1.5 + radius + index * gap;
-  const rowY = pos.y - R * 0.35;
+  const rows = Math.ceil(Math.max(1, count) / CHIPS_PER_ROW);
+  const line = Math.floor(index / CHIPS_PER_ROW);
+  const rowX = pos.x + R * 1.5 + radius + (index % CHIPS_PER_ROW) * gap;
+  const rowY = pos.y - R * 0.35 + (line - (rows - 1) / 2) * gap;
   if (orbit <= 0) return { x: rowX, y: rowY };
   const angle = (now / ORBIT_MS) * Math.PI * 2 + (index / Math.max(1, count)) * Math.PI * 2;
   return {

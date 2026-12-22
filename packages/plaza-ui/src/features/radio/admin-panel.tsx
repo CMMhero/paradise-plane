@@ -39,6 +39,7 @@ import {
   useRadioSettings,
   useRemoveBan,
 } from "./use-radio";
+import { PersonLink } from "../profiles/profile-popup";
 
 type ConfirmProps = {
   open: boolean;
@@ -457,7 +458,8 @@ function BansTab() {
                   {ban.pattern}
                 </span>
                 <span className="block truncate text-12 text-secondary">
-                  {ban.reason ? `${ban.reason} · ` : ""}by {ban.created_by.name}
+                  {ban.reason ? `${ban.reason} · ` : ""}by{" "}
+                  <PersonLink sub={ban.created_by.sub} name={ban.created_by.name} />
                 </span>
               </span>
               <Button

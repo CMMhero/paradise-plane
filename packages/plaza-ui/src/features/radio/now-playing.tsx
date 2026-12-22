@@ -20,6 +20,7 @@ import {
 import { playerPhase, radioPlayer, useRadioPlayer, type PlayerPhase } from "./radio-player";
 import { Thumb } from "./thumb";
 import { usePresetEmoji, useSkip, useStationPause } from "./use-radio";
+import { PersonLink } from "../profiles/profile-popup";
 
 export type Me = { sub: string; isAdmin: boolean };
 
@@ -206,7 +207,8 @@ export function NowPlayingCard({ snapshot, receivedAt, me }: { snapshot: RadioSn
             <>
               <p className="line-clamp-2 text-16 font-semibold">{track.title}</p>
               <p className="truncate text-14 text-secondary">
-                {track.channel ?? track.stream_host ?? "Unknown artist"} · {track.requested_by.name}
+                {track.channel ?? track.stream_host ?? "Unknown artist"} ·{" "}
+                <PersonLink sub={track.requested_by.sub} name={track.requested_by.name} />
               </p>
               {track.live ? (
                 <div className="mt-1 flex min-w-0 items-center gap-2 text-12 text-secondary">
@@ -222,7 +224,7 @@ export function NowPlayingCard({ snapshot, receivedAt, me }: { snapshot: RadioSn
               )}
               {track.pause ? (
                 <p className="text-12 text-secondary" data-testid="station-paused">
-                  Paused by {track.pause.by.name}
+                  Paused by <PersonLink sub={track.pause.by.sub} name={track.pause.by.name} />
                 </p>
               ) : (
                 track.paused && <p className="text-12 text-secondary">Paused until someone joins.</p>

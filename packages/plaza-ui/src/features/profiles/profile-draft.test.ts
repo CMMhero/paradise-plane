@@ -18,7 +18,7 @@ import {
 } from "./profile-draft";
 
 const data: ProfileBlockData[] = [
-  { key: "badges", pinned: [], held: [] },
+  { key: "achievements", pinned: [], held: [] },
   { key: "streak", current: 3, best: 9 },
   { key: "xp", season: "2026-12", season_xp: 40, flange_class: 150 },
   { key: "heatmap", today: "2026-12-17", days: [] },
@@ -149,10 +149,10 @@ describe("draft to preview", () => {
 
   test("theme and card widths come from the draft", () => {
     const theme = { banner: { kind: "gradient", preset: "laut" }, hue: null, card: "tinted" } as const;
-    const blocks = DEFAULT_PROFILE_BLOCKS.map((block) => (block.key === "badges" ? { ...block, w: 4 } : block));
+    const blocks = DEFAULT_PROFILE_BLOCKS.map((block) => (block.key === "achievements" ? { ...block, w: 4 } : block));
     const preview = previewOf(view(), { ...draft(), theme, blocks }, own());
     expect(preview.theme).toEqual(theme);
-    expect(preview.blocks.find((block) => block.key === "badges")).toMatchObject({ w: 4 });
+    expect(preview.blocks.find((block) => block.key === "achievements")).toMatchObject({ w: 4 });
   });
 });
 
@@ -193,7 +193,7 @@ describe("privacy in the preview", () => {
 
   test("the public preview drops division until opted in, and never shows the photo or level", () => {
     const shown = forAudience(preview(false), "public");
-    expect(shown.blocks.map((block) => block.key)).toEqual(["badges", "streak", "xp", "links"]);
+    expect(shown.blocks.map((block) => block.key)).toEqual(["streak", "xp", "achievements", "links"]);
     expect(shown.avatar_url).toBeNull();
     expect(shown.level).toBeNull();
   });

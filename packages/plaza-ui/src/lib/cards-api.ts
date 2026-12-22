@@ -48,7 +48,16 @@ export const CardsMe = z.object({
     by_collection: z.record(z.string(), z.object({ owned: z.number(), total: z.number() })),
   }),
   cover: CoverEnum,
-  covers: z.array(z.object({ id: CoverEnum, name: z.string(), unlocked: z.boolean(), requirement: z.string() })),
+  covers: z.array(
+    z.object({
+      id: CoverEnum,
+      name: z.string(),
+      unlocked: z.boolean(),
+      requirement: z.string(),
+      /** When a gated cover opened (ISO); null without a record; missing from older servers. */
+      unlocked_at: z.string().nullable().optional(),
+    }),
+  ),
 });
 export type CardsMe = z.infer<typeof CardsMe>;
 export type OwnedCard = CardsMe["owned"][number];

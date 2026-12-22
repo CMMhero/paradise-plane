@@ -711,6 +711,10 @@ export const LOBBY_ROOM_IDS = [
   "musholla",
 ] as const;
 export const LobbyRoomId = z.enum(LOBBY_ROOM_IDS);
+
+/** Rooms only admins may enter (the server room). The server refuses everyone else at the door and on joining. */
+export const ADMIN_ONLY_ROOMS: readonly string[] = ["server"];
+export const adminOnlyRoom = (room: string): boolean => ADMIN_ONLY_ROOMS.includes(room);
 export type LobbyRoomId = z.infer<typeof LobbyRoomId>;
 
 /**
@@ -1312,7 +1316,7 @@ export const LobbyServerEvent = z.discriminatedUnion("kind", [
     door: z.string(),
     room: LobbyRoomId,
     open: z.boolean(),
-    reason: z.enum(["full", "far", "cooldown"]).nullable(),
+    reason: z.enum(["full", "far", "cooldown", "admins"]).nullable(),
   }),
   z.object({
     kind: z.literal("chat"),

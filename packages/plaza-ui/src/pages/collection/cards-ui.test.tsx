@@ -8,7 +8,8 @@ import { packsLabel } from "../../components/cards/open-packs-cta";
 import type { CardsMe } from "../../lib/cards-api";
 import { CoverPicker } from "./cover-picker";
 import { Pocket } from "./pocket";
-import { quarterLabel, trophyView, TrophyShelf } from "./trophy-shelf";
+import { awardEntries, awardMeta } from "./book-sections";
+import { quarterLabel, trophyView } from "./trophy-shelf";
 
 const covers: CardsMe["covers"] = [
   { id: "bara", name: "Bara", unlocked: true, requirement: "Free" },
@@ -95,12 +96,49 @@ describe("trophy shelf", () => {
     expect(quarterLabel("2026-Q4")).toBe("Q4 2026");
   });
 
-  test("the shelf draws one cup per trophy and explains an empty shelf", () => {
-    const full = renderToStaticMarkup(<TrophyShelf trophies={[trophy({}), trophy({ season: "2026-Q2", place: 2 })]} />);
-    expect(full.match(/tcg-trophy"/g)).toHaveLength(2);
-    expect(full).toContain("Season champion");
-    expect(full).toContain("Runner-up");
-    expect(renderToStaticMarkup(<TrophyShelf trophies={[]} />)).toContain("No trophies yet");
+  test("the awards list the shelf oldest season first, then badges, achievements earned first, season rewards", () => {
+    const tier = (awarded: boolean) => ({
+      tier: 40,
+      threshold: 1,
+      awarded_at: awarded ? "2026-01-01" : null,
+      held_by: 0,
+    });
+    const achievement = (code: string, held: boolean) =>
+      ({
+        code,
+        group: "work",
+        name: code,
+        emoji: "x",
+        description: "",
+        unit: "",
+        value: 0,
+        hidden: false,
+        tiers: [tier(held)],
+      }) as never;
+    const entries = awardEntries(
+      [trophy({ season: "2026-Q3" }), trophy({ season: "2026-Q2", place: 2 })],
+      [{ code: "crown", name: "Crown", emoji: "👑", tier: 1 } as never],
+      [achievement("late", false), achievement("early", true)],
+      [{ season: "2026-Q2", reward: "border", label: "Top 10 ring", rank: 4 } as never],
+    );
+    expect(entries.map((entry) => entry.key)).toEqual([
+      "trophy:2026-Q2:person",
+      "trophy:2026-Q3:person",
+      "badge:crown:1",
+      "achievement:early",
+      "achievement:late",
+      "reward:2026-Q2:border",
+    ]);
+    expect(entries.map((entry) => awardMeta(entry).category)).toEqual([
+      "trophies",
+      "trophies",
+      "badges",
+      "work",
+      "work",
+      "season_rewards",
+    ]);
+    expect(awardMeta(entries[0]!)).toMatchObject({ name: "Runner-up", owned: true, tier: null });
+    expect(awardMeta(entries[4]!).owned).toBe(false);
   });
 });
 

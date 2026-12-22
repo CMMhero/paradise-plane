@@ -15,7 +15,7 @@ import { modelOf, ProfileCard } from "./profile-card";
 const AVATAR = "https://space.test/a.png";
 const data: ProfileBlockData[] = [
   { key: "avatar", url: AVATAR },
-  { key: "badges", pinned: [], held: [{ code: "w", tier: 40, emoji: "🔧", name: "Welder" }] },
+  { key: "achievements", pinned: [], held: [{ code: "w", tier: 40, emoji: "🔧", name: "Welder" }] },
   { key: "streak", current: 3, best: 9 },
   { key: "xp", season: "2026-12", season_xp: 1200, flange_class: 150 },
   { key: "heatmap", today: "2026-12-17", days: [{ date: "2026-12-16", count: 2 }] },
@@ -98,7 +98,7 @@ describe("the preview matches the public page's rules", () => {
     const own = { slug: "rina", is_public: true, public_url: null };
     const off = previewOf(
       view(),
-      { ...draft, blocks: DEFAULT_PROFILE_BLOCKS.map((b) => ({ ...b, on: b.key === "badges" })) },
+      { ...draft, blocks: DEFAULT_PROFILE_BLOCKS.map((b) => ({ ...b, on: b.key === "achievements" })) },
       own,
     );
     const publicOff = modelOf(forAudience(off, "public"), false);
@@ -177,5 +177,58 @@ describe("bento, banner and links in Space", () => {
     expect(markup).toContain('src="/plaza/api/public/profiles/icons/instagram.com"');
     expect(markup).not.toContain("blog.example.com/favicon");
     expect(markup).toMatch(/rel="noopener noreferrer nofollow ugc"/);
+  });
+});
+
+describe("the 2.41 layout", () => {
+  const many = Array.from({ length: 20 }, (_, i) => ({
+    code: `a${i}`,
+    tier: 40 as const,
+    emoji: "⭐",
+    name: `Badge ${i}`,
+  }));
+
+  test("the display name is the big styled name, the full name sits under it", () => {
+    const text = textOf(renderToStaticMarkup(<ProfileCard view={view({ display_name: "rina" })} />));
+    expectInOrder(text, ["rina", "Rina Wulandari", "rina@paradise.test"]);
+  });
+
+  test("achievements show nine medals and fold the rest behind a button", () => {
+    const v = view({
+      blocks: [{ key: "achievements", pinned: [], held: many, total: 80, on: true }],
+    });
+    const markup = renderToStaticMarkup(<ProfileCard view={v} />);
+    expect(markup.match(/data-medal="a\d+"/g)).toHaveLength(9);
+    expect(textOf(markup)).toContain("11 more");
+    expect(textOf(markup)).toContain("20 of 80 earned");
+  });
+
+  test("stat tiles, collection rings, level bar and card art render from their blocks", () => {
+    const v = view({
+      blocks: [
+        { key: "level", level: 12, xp: 1906, level_at: 1716, next_at: 2016, on: true },
+        { key: "cards_owned", unique: 4, total: 160, slots: 5, slot_total: 400, on: true },
+        {
+          key: "collection",
+          parts: [{ id: "cards", owned: 4, total: 160 }],
+          trophies: 1,
+          pet: "Cat",
+          on: true,
+        },
+        {
+          key: "cards",
+          cards: [{ id: "c1", name: "Elbow", rarity: "rare", finish: "foil", art: "c1.webp" }],
+          on: true,
+        },
+      ],
+    });
+    const markup = renderToStaticMarkup(<ProfileCard view={v} />);
+    expect(markup).toContain('data-testid="profile-level"');
+    expect(markup).toContain('aria-label="110 XP to level 13"');
+    expect(markup).toContain('aria-label="Cards: 4 of 160"');
+    expect(markup).toMatch(
+      /<img [^>]*src="[^"]*\/public\/cards\/art\/c1\.webp"[^>]*alt="Elbow, rare, foil"|alt="Elbow, rare, foil"[^>]*src="[^"]*c1\.webp"/,
+    );
+    expect(textOf(markup)).toContain("Lobby pet");
   });
 });

@@ -1,27 +1,32 @@
 import type { RadioPerson } from "@plaza/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vite-plus/test";
+import { PlazaFeaturesContext } from "../../plaza-context";
 import { ListenerFaces, ListenersList } from "./listeners-list";
 
-const person = (sub: string, name: string): RadioPerson => ({ sub, name, avatar_url: null });
-const people = [person("citra", "Citra"), person("ana", "Ana"), person("budi", "Budi")];
+const people: RadioPerson[] = [
+  { sub: "b", name: "Budi", avatar_url: null },
+  { sub: "a", name: "Ani", avatar_url: null },
+];
 
-describe("listeners", () => {
-  test("the Radio page list shows everyone tuned in, you first and marked", () => {
-    const html = renderToStaticMarkup(<ListenersList listeners={people} you="budi" />);
-    expect(html).toContain("Listening (3)");
-    expect(html.indexOf("Budi")).toBeLessThan(html.indexOf("Ana"));
-    expect(html.indexOf("Ana")).toBeLessThan(html.indexOf("Citra"));
+describe("radio listeners open profiles", () => {
+  test("each listener row is one button for their profile, you first", () => {
+    const html = renderToStaticMarkup(<ListenersList listeners={people} you="b" />);
+    const labels = [...html.matchAll(/aria-label="([^"]+)"/g)].map((match) => match[1]);
+    expect(labels).toEqual(["Open Budi&#x27;s profile", "Open Ani&#x27;s profile"]);
     expect(html).toContain("(you)");
   });
 
-  test("faces show a few with the rest counted, and nothing for an empty room", () => {
-    const html = renderToStaticMarkup(<ListenerFaces listeners={people} you="ana" total={7} max={2} />);
-    expect(html).toContain('aria-label="Listening: 7"');
-    expect(html).toContain("Ana (you)");
-    expect(html).toContain("Budi");
-    expect(html).not.toContain("Citra");
-    expect(html).toContain("+5");
-    expect(renderToStaticMarkup(<ListenerFaces listeners={[]} you="ana" />)).toBe("");
+  test("the faces row opens profiles too, and stays plain text when profiles are off", () => {
+    expect(renderToStaticMarkup(<ListenerFaces listeners={people} you={null} />)).toContain(
+      'aria-label="Open Ani&#x27;s profile"',
+    );
+    const off = renderToStaticMarkup(
+      <PlazaFeaturesContext.Provider value={["radio"]}>
+        <ListenerFaces listeners={people} you={null} />
+      </PlazaFeaturesContext.Provider>,
+    );
+    expect(off).not.toContain("<button");
+    expect(off).toContain("Ani");
   });
 });

@@ -8,6 +8,8 @@ beforeAll(() => {
     window,
     document: window.document,
     HTMLElement: window.HTMLElement,
+    MutationObserver: window.MutationObserver,
+    NodeFilter: window.NodeFilter,
     Element: window.Element,
     Node: window.Node,
     getComputedStyle: window.getComputedStyle.bind(window),
@@ -20,7 +22,7 @@ beforeAll(() => {
     IS_REACT_ACT_ENVIRONMENT: true,
     fetch: () => Promise.reject(new Error("no network in tests")),
   });
-  for (const name of ["navigator", "Event", "MouseEvent", "KeyboardEvent"] as const)
+  for (const name of ["navigator", "Event", "CustomEvent", "MouseEvent", "KeyboardEvent", "FocusEvent"] as const)
     Object.defineProperty(globalThis, name, { value: window[name], configurable: true });
 });
 afterAll(() => window.close());
@@ -88,13 +90,24 @@ test("name first, then Message and View profile as two equal, styled buttons", a
   const [message, profile] = [...pair.children] as HTMLElement[];
   expect(message!.textContent).toBe("Message");
   expect(profile!.textContent).toBe("View profile");
-  // The profile link is styled as a button (it used to lose its classes and stack icon over text).
-  expect(profile!.tagName).toBe("A");
+  // View profile opens a popup over the room instead of leaving the lobby.
+  expect(profile!.tagName).toBe("BUTTON");
+  expect(profile!.getAttribute("aria-haspopup")).toBe("dialog");
   for (const button of [message!, profile!]) {
     expect(button.dataset.slot).toBe("button");
     expect(button.className).toContain("h-11");
     expect(button.className).toContain("min-w-0");
   }
+  await view.unmount();
+});
+
+test("View profile opens the profile popup and keeps the card open under it", async () => {
+  const { act } = await import("react");
+  const view = await render();
+  const profile = view.card.querySelector<HTMLElement>('[aria-label="View Herlambang\'s profile"]')!;
+  await act(async () => profile.click());
+  expect(document.querySelector("[data-testid=profile-popup]")).not.toBeNull();
+  expect(view.closed()).toBe(0);
   await view.unmount();
 });
 

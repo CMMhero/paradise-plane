@@ -44,6 +44,10 @@ describe("pack designs", () => {
     expect(html).not.toContain(PACK_FACE.deluxe.foot);
   });
 
+  test("a sealed pack can be opened instantly, without the show", () => {
+    expect(sealed("standard")).toContain('data-testid="pack-open-instant"');
+  });
+
   test("the stage has a full screen button", () => {
     const html = sealed("standard");
     expect(html).toContain('data-testid="pack-fullscreen"');

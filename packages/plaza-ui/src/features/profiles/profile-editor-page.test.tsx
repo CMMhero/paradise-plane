@@ -46,7 +46,7 @@ const view = () => ({
   hold: null,
   blocks: [
     { key: "avatar", url: null, on: true },
-    { key: "badges", pinned: [], held: [], on: true },
+    { key: "achievements", pinned: [], held: [], on: true },
     { key: "streak", current: 2, best: 5, on: true },
     { key: "xp", season: "2026-12", season_xp: 10, flange_class: 150, on: true },
     { key: "heatmap", today: "2026-12-20", days: [], on: false },
@@ -185,7 +185,9 @@ describe("the profile editor's public page card", () => {
 
   test("a card's width snaps within its range and is saved with the blocks", async () => {
     const page = await render();
-    const wider = page.container.querySelector('button[aria-label="Wider Badges"]') as unknown as HTMLButtonElement;
+    const wider = page.container.querySelector(
+      'button[aria-label="Wider Achievements"]',
+    ) as unknown as HTMLButtonElement;
     await page.click(wider);
     await page.click(wider);
     await page.click(wider);

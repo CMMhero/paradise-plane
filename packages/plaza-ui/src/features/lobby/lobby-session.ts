@@ -114,7 +114,7 @@ export type SessionView = {
 export type SessionEvent =
   | { kind: "seat_taken" }
   | { kind: "interaction"; interaction: Interaction }
-  | { kind: "door_refused"; room: LobbyRoomId; reason: "full" | "far" | "cooldown" | "timeout" }
+  | { kind: "door_refused"; room: LobbyRoomId; reason: "full" | "far" | "cooldown" | "admins" | "timeout" }
   /** The server said no to using an object (see lobby-objects.ts). */
   | { kind: "use_refused"; object: string; reason: UseRefusal };
 

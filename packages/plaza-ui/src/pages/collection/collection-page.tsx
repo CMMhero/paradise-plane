@@ -6,34 +6,20 @@ import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
 import { PageHeader } from "../../components/ui/page-header";
 import { Skeleton } from "../../components/ui/skeleton";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../components/ui/tabs";
+import { Tabs, TabsContent } from "../../components/ui/tabs";
+import { Tabs as TabsPrimitive } from "radix-ui";
 import { useMe } from "../../hooks/use-me";
+import { useCardsMe } from "../../lib/cards-api";
 import { COLLECTION_ME_KEY, CollectionApiError, putEquip, useCollectionMe } from "../../lib/collection-api";
 import { WrappedEntryCard } from "../wrapped/wrapped-entry-card";
-import { AchievementsSection, BadgesSection, SeasonRewardsSection } from "./achievements-section";
+import { BOOK_TABS, tabCount, tabFromParam } from "./book-pages";
+import { AwardsBook, CharacterBook, ProfileBook } from "./book-sections";
 import { CardsTab } from "./cards-tab";
 import { CollectionProvider } from "./collection-context";
-import { ShowcaseStrip } from "./showcase-strip";
-import { InlineError, LookSection, StyleSection } from "./collection-items";
 import { ALL_FILTER_KEYS } from "./filter-state";
-import { FilteredItems } from "./item-filters";
-import { achievementMeta, viewItemMeta } from "./item-filter";
-import { achievementHeld, PROGRESS_SECTIONS, percent, type StyleKind, type ViewItem } from "./collection-model";
+import { useNarrow } from "./flip-book";
+import { PROGRESS_SECTIONS, percent, type StyleKind } from "./collection-model";
 import { ProgressRing } from "./progress-ring";
-import { STYLE_TITLE } from "./style-labels";
-
-const TABS = [
-  { key: "cards", label: "Cards" },
-  { key: "cosmetics", label: "Cosmetics" },
-  { key: "borders", label: "Borders" },
-  { key: "profile", label: "Profile" },
-  { key: "achievements", label: "Achievements" },
-] as const;
-type TabKey = (typeof TABS)[number]["key"];
-
-const PROFILE_KINDS = ["name_style", "card_style", "background"] as const;
-/** A profile style with its kind as the filter category (the kind chips). */
-const profileMeta = (row: { kind: StyleKind; item: ViewItem }) => ({ ...viewItemMeta(row.item), category: row.kind });
 
 /** The server's message for a refused pick, or a plain fallback. */
 export function equipErrorMessage(error: unknown): string {
@@ -72,16 +58,12 @@ export function CollectionHub({ data, name }: { data: CollectionMe; name: string
   const queries = useQueryClient();
   const [params, setParams] = useSearchParams();
   const requested = params.get("tab");
-  const tab: TabKey = TABS.find((entry) => entry.key === requested)?.key ?? "cards";
+  const tab = tabFromParam(requested);
+  const narrow = useNarrow();
+  // The book's cover is the card book's cover, so every bookmark opens the same binder.
+  const cover = useCardsMe().data?.cover ?? "bara";
   const [equipError, setEquipError] = useState<string | null>(null);
 
-  const sections = {
-    border: data.border,
-    name_style: data.name_style,
-    card_style: data.card_style,
-    background: data.background,
-  } as const;
-  const cosmetics = data.cosmetics;
   const wearing = data.equipped;
   const progress = data.progress;
   const completion = data.completion;
@@ -111,22 +93,6 @@ export function CollectionHub({ data, name }: { data: CollectionMe; name: string
       { replace: false },
     );
 
-  const styleSection = (kind: StyleKind, shown?: readonly ViewItem[]) => (
-    <StyleSection
-      key={kind}
-      kind={kind}
-      heading={STYLE_TITLE[kind]}
-      items={shown ?? sections[kind]}
-      all={sections[kind]}
-    />
-  );
-  const profileRows = PROFILE_KINDS.flatMap((kind) => sections[kind].map((item) => ({ kind, item })));
-  const achievementMetaOf = achievementMeta(achievementHeld);
-  const tabCount = (keys: readonly (keyof typeof progress)[]) =>
-    keys.reduce((sum, key) => sum + (progress[key]?.owned ?? 0), 0) +
-    "/" +
-    keys.reduce((sum, key) => sum + (progress[key]?.total ?? 0), 0);
-
   return (
     <CollectionProvider name={name} wearing={wearing} onEquip={onEquip} equipPending={write.isPending}>
       <div className="flex flex-col gap-4" data-testid="collection-hub">
@@ -144,96 +110,31 @@ export function CollectionHub({ data, name }: { data: CollectionMe; name: string
           }
         />
         <WrappedEntryCard />
-        <ShowcaseStrip />
-        <Tabs value={tab} onValueChange={selectTab}>
-          {/* The section menu: one scrolling row of 48px tabs (label over count on a phone). The row scrolls, never the page. */}
-          <div className="-mx-4 px-4 sm:mx-0 sm:px-0">
-            <TabsList
-              aria-label="Collection"
-              className="w-full snap-x snap-proximity justify-start overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-            >
-              {TABS.map((entry) => (
-                <TabsTrigger
-                  key={entry.key}
-                  value={entry.key}
-                  className="h-12 min-w-[5.5rem] flex-none snap-start flex-col gap-0 px-3 sm:h-10 sm:min-w-0 sm:flex-row sm:gap-1.5"
-                >
+        <Tabs value={tab} onValueChange={selectTab} orientation={narrow ? "horizontal" : "vertical"} className="block">
+          {/* One book: the bookmarks stick out of its right edge (along its top on a phone); each panel lays its
+              tools over the book and its pages inside it (the panel is display: contents in the frame's grid). */}
+          <div className="cb-frame tcg-root" data-cover={cover} data-testid="collection-book">
+            <TabsPrimitive.List aria-label="Collection" className="cb-marks">
+              {BOOK_TABS.map((entry) => (
+                <TabsPrimitive.Trigger key={entry.key} value={entry.key} className="cb-mark" data-mark={entry.key}>
                   {entry.label}
-                  <span className="text-12 text-secondary tabular-nums" data-testid={`count-${entry.key}`}>
-                    {entry.key === "cards"
-                      ? tabCount(["cards"])
-                      : entry.key === "cosmetics"
-                        ? tabCount(["cosmetics"])
-                        : entry.key === "borders"
-                          ? tabCount(["border"])
-                          : entry.key === "profile"
-                            ? tabCount(["name_style", "card_style", "background"])
-                            : tabCount(["achievements"])}
-                  </span>
-                </TabsTrigger>
+                  <small data-testid={`count-${entry.key}`}>{tabCount(progress, entry.key)}</small>
+                </TabsPrimitive.Trigger>
               ))}
-            </TabsList>
+            </TabsPrimitive.List>
+            <TabsContent value="cards" className="contents">
+              <CardsTab packsByKind={data.cards.packs_by_kind} />
+            </TabsContent>
+            <TabsContent value="awards" className="contents">
+              <AwardsBook data={data} />
+            </TabsContent>
+            <TabsContent value="profile" className="contents">
+              <ProfileBook data={data} equipError={equipError} />
+            </TabsContent>
+            <TabsContent value="character" className="contents">
+              <CharacterBook items={data.cosmetics} />
+            </TabsContent>
           </div>
-          <TabsContent value="cards">
-            <CardsTab packsByKind={data.cards.packs_by_kind} />
-          </TabsContent>
-          <TabsContent value="cosmetics">
-            <FilteredItems
-              section="cosmetics"
-              label="Lobby look"
-              what="lobby look parts"
-              items={cosmetics}
-              metaOf={viewItemMeta}
-              categoryLabel="Part"
-            >
-              {(shown) => <LookSection items={shown} all={cosmetics} />}
-            </FilteredItems>
-          </TabsContent>
-          <TabsContent value="borders">
-            <FilteredItems
-              section="borders"
-              label="Borders"
-              what="borders"
-              items={sections.border}
-              metaOf={viewItemMeta}
-            >
-              {(shown) => styleSection("border", shown)}
-            </FilteredItems>
-            <InlineError message={equipError} />
-          </TabsContent>
-          <TabsContent value="profile">
-            <BadgesSection badges={data.badges} achievements={data.achievements} />
-            <FilteredItems
-              section="profile"
-              label="Profile styles"
-              what="styles"
-              items={profileRows}
-              metaOf={profileMeta}
-            >
-              {(shown) =>
-                PROFILE_KINDS.map((kind) => {
-                  const part = shown.filter((row) => row.kind === kind).map((row) => row.item);
-                  // While a filter narrows the list, a style kind with nothing left is not shown as an empty block.
-                  return part.length === 0 && shown.length < profileRows.length ? null : styleSection(kind, part);
-                })
-              }
-            </FilteredItems>
-            <InlineError message={equipError} />
-            <SeasonRewardsSection rewards={data.season_rewards} />
-          </TabsContent>
-          <TabsContent value="achievements">
-            <FilteredItems
-              section="achievements"
-              label="Achievements"
-              what="achievements"
-              items={data.achievements}
-              metaOf={achievementMetaOf}
-              tiers
-              categoryLabel="Group"
-            >
-              {(shown) => <AchievementsSection achievements={shown} all={data.achievements} />}
-            </FilteredItems>
-          </TabsContent>
         </Tabs>
       </div>
     </CollectionProvider>

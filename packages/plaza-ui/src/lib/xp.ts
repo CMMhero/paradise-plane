@@ -50,6 +50,7 @@ function estimateText(estimate: NonNullable<XpReason["estimate"]>): string {
 
 /** Why a repeated item paid less: the same name finished again by the same person. */
 function describeDuplicate(reason: XpReason): string {
+  if (reason.repeat === "earlier") return "Same item name already paid before: a job pays once";
   if (reason.repeat === "within_week") return "Same item name again within 7 days: pays at most half the first one";
   return "Same item name already paid today: no XP for the repeat";
 }

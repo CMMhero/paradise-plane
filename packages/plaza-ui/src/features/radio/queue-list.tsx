@@ -8,6 +8,7 @@ import { LiveBadge } from "./live-badge";
 import { apiErrorCopy, lengthLabel, queueLength } from "./radio-format";
 import { Thumb } from "./thumb";
 import { usePresetEmoji, useRemoveTrack, useUpvote } from "./use-radio";
+import { PersonLink } from "../profiles/profile-popup";
 
 /**
  * Up next, in play order. People in the room upvote songs to play them sooner. People remove
@@ -71,7 +72,7 @@ export function QueueList({ snapshot, me }: { snapshot: RadioSnapshot; me: Me })
                 <span className="min-w-0 flex-1 text-14">
                   <span className="block truncate font-medium">{track.title}</span>
                   <span className="flex items-center gap-1.5 truncate text-12 text-secondary">
-                    <span className="truncate">{track.requested_by.name}</span>
+                    <PersonLink sub={track.requested_by.sub} name={track.requested_by.name} />
                     {track.live ? <LiveBadge /> : <span>· {lengthLabel(track)}</span>}
                   </span>
                 </span>

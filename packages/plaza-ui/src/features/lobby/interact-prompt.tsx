@@ -18,6 +18,10 @@ const TAG_BOTTOM_R = 1.75;
 /** Kept clear at the bottom of the stage for the action bar. */
 const BOTTOM_INSET = 72;
 const EDGE = 8;
+/** The prompt fades to a faint hint, then away, when you do not use it: how long it stays before that. */
+const IDLE_MS = 3500;
+/** Hovering (or touching) within this many CSS pixels of the target wakes the prompt again. */
+const WAKE_PX = 72;
 
 type Rect = { x0: number; y0: number; x1: number; y1: number };
 const overlaps = (a: Rect, b: Rect) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0;
@@ -104,6 +108,18 @@ export function InteractPrompt({ store, hidden, coarse, onActivate, onSelect }: 
   useEffect(() => {
     if (!shown) return;
     let raf = 0;
+    // Quiet by default: faint while idle, gone after IDLE_MS without action, back when the target changes
+    // or the pointer comes close to it again. The E key keeps working while it is hidden.
+    let idleSince = performance.now();
+    let lastId = "";
+    let pointer: Point | null = null;
+    const stage = ref.current?.parentElement ?? null;
+    const track = (event: PointerEvent) => {
+      const box = stage?.getBoundingClientRect();
+      if (box) pointer = { x: event.clientX - box.left, y: event.clientY - box.top };
+    };
+    stage?.addEventListener("pointermove", track);
+    stage?.addEventListener("pointerdown", track);
     const place = () => {
       raf = requestAnimationFrame(place);
       const el = ref.current;
@@ -114,6 +130,14 @@ export function InteractPrompt({ store, hidden, coarse, onActivate, onSelect }: 
         return;
       }
       const anchor = view.project(target.pos);
+      const now = performance.now();
+      if (target.id !== lastId) {
+        lastId = target.id;
+        idleSince = now;
+      }
+      const near = pointer !== null && Math.hypot(pointer.x - anchor.x, pointer.y - anchor.y) < WAKE_PX;
+      if (near || el.matches(":hover, :focus-within")) idleSince = now;
+      el.dataset.state = now - idleSince > IDLE_MS ? "dormant" : near ? "active" : "idle";
       const me = view.self ? view.project(view.self) : null;
       const selfTag: Rect | null = me
         ? {
@@ -138,7 +162,11 @@ export function InteractPrompt({ store, hidden, coarse, onActivate, onSelect }: 
       el.style.visibility = "visible";
     };
     place();
-    return () => cancelAnimationFrame(raf);
+    return () => {
+      cancelAnimationFrame(raf);
+      stage?.removeEventListener("pointermove", track);
+      stage?.removeEventListener("pointerdown", track);
+    };
   }, [shown, store]);
 
   if (!shown || !selected) return null;
@@ -150,8 +178,14 @@ export function InteractPrompt({ store, hidden, coarse, onActivate, onSelect }: 
       role="status"
       aria-live="polite"
       data-interact-prompt
+      data-state="idle"
       style={{ visibility: "hidden" }}
-      className="pointer-events-none absolute top-0 left-0 z-10 flex flex-col items-center gap-1"
+      className={cn(
+        "pointer-events-none absolute top-0 left-0 z-10 flex flex-col items-center gap-1",
+        // Faint until you point at it, gone when ignored; a hidden prompt takes no taps.
+        "data-[state=idle]:opacity-60 data-[state=dormant]:opacity-0 data-[state=dormant]:[&_*]:pointer-events-none",
+        !reduced && "transition-opacity duration-300",
+      )}
     >
       {/* oxlint-disable-next-line react/forbid-elements -- custom game chrome, styled by hand; Button/Hint/Label/Input do not fit */}
       <button

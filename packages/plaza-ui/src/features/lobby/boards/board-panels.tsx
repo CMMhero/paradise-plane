@@ -28,6 +28,7 @@ import {
   STATE_LABEL,
   STICKY_PAPER,
 } from "./board-format";
+import { PersonLink } from "../../profiles/profile-popup";
 
 /**
  * The full views the widget screens open in the lobby's side panel. Where the host already has
@@ -159,7 +160,11 @@ export function LeaderboardPanel() {
               )}
             >
               <span className="w-8 tabular-nums text-secondary">{row.rank ? `#${row.rank}` : "–"}</span>
-              <span className="min-w-0 flex-1 truncate">{row.isMe ? `${row.name} (you)` : row.name}</span>
+              <span className="min-w-0 flex-1 truncate">
+                <PersonLink sub={row.sub} name={row.name}>
+                  {row.isMe ? `${row.name} (you)` : row.name}
+                </PersonLink>
+              </span>
               <span className="tabular-nums text-secondary">{row.xp} XP</span>
             </li>
           ))}

@@ -1,9 +1,10 @@
-import type { Achievement, SeasonTrophy } from "@plaza/contracts";
+import type { Achievement, SeasonTrophy, UnlockRule } from "@plaza/contracts";
 import type { CardsMe } from "../../lib/cards-api";
 import type { CupTone } from "../../components/cards/trophy-cup";
 import type { DetailData } from "./collectible-detail";
 import type { StyleKind, ViewItem } from "./collection-model";
 import { achievementHeld } from "./collection-model";
+import { firstAwardOf } from "./item-filter";
 import { STYLE_SINGULAR } from "./style-labels";
 import { trophyView } from "./trophy-shelf";
 import type { ReactNode } from "react";
@@ -15,6 +16,22 @@ const itemBadges = (item: ViewItem) => [
   ...(item.animated ? ["Animated"] : []),
   ...(item.grandfathered ? ["Kept from before"] : []),
 ];
+
+/**
+ * A free item, or one a season on now opens: nothing records when it "unlocked", so no line shows
+ * (not even "before tracking").
+ */
+const undatable = (rules: readonly UnlockRule[]) =>
+  rules.length === 0 ||
+  rules.some((r) => r.kind === "always" || r.kind === "season" || (r.kind === "level" && r.level <= 1));
+
+/** What the detail says about when: the server's date, or null for "before tracking" (never for free things). */
+const itemUnlockedAt = (item: ViewItem): string | null | undefined =>
+  item.unlocked_at === undefined
+    ? undefined
+    : item.unlocked_at === null && undatable(item.rules) && !item.grandfathered
+      ? undefined
+      : item.unlocked_at;
 
 /** A border, name style, card style or background. */
 export function styleDetail(kind: StyleKind, item: ViewItem, actions?: ReactNode): DetailData {
@@ -28,6 +45,7 @@ export function styleDetail(kind: StyleKind, item: ViewItem, actions?: ReactNode
     more: [`A ${STYLE_SINGULAR[kind]} for your profile.`, ...seasonLines(item)],
     show: { kind, ref: item.id },
     actions,
+    unlockedAt: itemUnlockedAt(item),
   };
 }
 
@@ -43,6 +61,7 @@ export function lookDetail(item: ViewItem, actions?: ReactNode): DetailData {
     more: ["Worn in the lobby customiser."],
     show: { kind: "look", ref: item.id },
     actions,
+    unlockedAt: itemUnlockedAt(item),
   };
 }
 
@@ -71,6 +90,8 @@ export function achievementDetail(achievement: Achievement): DetailData {
     how: achievement.description,
     more,
     show: best === null ? null : { kind: "achievement", ref: `${achievement.code}:${best}` },
+    // Every award keeps its time, so a held achievement always has one.
+    unlockedAt: held ? firstAwardOf(achievement) : undefined,
   };
 }
 
@@ -85,6 +106,8 @@ export function coverDetail(cover: CardsMe["covers"][number], selected: boolean,
     more: ["The cover of your collection book."],
     show: { kind: "cover", ref: cover.id },
     actions,
+    // Free covers carry no date; a gated one may lack one when the ledger does not show the level.
+    unlockedAt: cover.unlocked_at ?? undefined,
   };
 }
 
@@ -100,5 +123,6 @@ export function trophyDetail(trophy: SeasonTrophy): DetailData {
       kind: "trophy",
       ref: `${trophy.kind === "division" ? "trophy_division_season" : "trophy_season"}:${trophy.season}`,
     },
+    unlockedAt: trophy.awarded_at,
   };
 }

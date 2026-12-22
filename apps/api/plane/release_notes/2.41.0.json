@@ -1,0 +1,42 @@
+{
+  "version": "2.41.0",
+  "date": "2026-12-22",
+  "entries": [
+    {
+      "type": "Added",
+      "text": "Your Plaza Collection is now one book: pages turn like paper and four bookmarks on the side hold Cards, Awards, Profile and Character. Each item shows when you unlocked it."
+    },
+    {
+      "type": "Added",
+      "text": "The showcase moved to the lobby. Open it from the Apps menu to pin up to six things you own, from cards to trophies to profile styles."
+    },
+    {
+      "type": "Added",
+      "text": "Everyone's profile look now shows across Space: hover cards, mentions, profile pages and member lists use each person's card style, border and name style. Names and faces in Plaza open a profile popup."
+    },
+    {
+      "type": "Added",
+      "text": "Opening packs is faster: open instantly, skip the animation, open all at once, or go full screen. Pull rates sit behind a ? button."
+    },
+    {
+      "type": "Added",
+      "text": "The lounge arcade is a real game now. Press Space to jump the valves."
+    },
+    {
+      "type": "Changed",
+      "text": "Comments, progress updates, attachments and new tasks all keep your work streak going. The daily pack streak now freezes on weekends and holidays."
+    },
+    {
+      "type": "Changed",
+      "text": "The public profile page has a new layout with Achievements, Collection and more blocks to show. The leaderboard shows this season's live podium."
+    },
+    {
+      "type": "Changed",
+      "text": "A job pays XP only once per person, even when the same title comes up again later. The lobby server room is for admins only."
+    },
+    {
+      "type": "Fixed",
+      "text": "God Mode now uses the font you picked in Space and opens its sign-in on the password. Opening a page from Favorites no longer scrolls or highlights the project list."
+    }
+  ]
+}

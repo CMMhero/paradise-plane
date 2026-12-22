@@ -10,6 +10,7 @@ import { useFeatures } from "../../hooks/use-features";
 import { unreadOf, useHostChat } from "../../host-chat";
 import { cn } from "../../lib/utils";
 import { usePlazaLocation } from "../../plaza-context";
+import { OpenProfile } from "../profiles/profile-popup";
 import { MESSAGES_PARAM } from "./dm/inbox";
 import { ChatBox } from "./chat-box";
 import { lobbySession, useHoldLobby, useLobbyView, useReadingChat } from "./use-lobby-session";
@@ -123,17 +124,19 @@ function PresenceButton() {
               <ul className="flex items-center gap-1" aria-label={`People in the ${room.name}`}>
                 {here.slice(0, FACES).map((person) => (
                   <Hint key={person.sub} label={person.name}>
-                    <li className={cn(isAway(person) && "opacity-50")}>
-                      <PersonAvatar
-                        name={person.name}
-                        url={person.picture ?? person.photo}
-                        sub={person.sub}
-                        size={28}
-                      />
-                      <span className="sr-only">
-                        {person.name}
-                        {isAway(person) ? ", away" : ""}
-                      </span>
+                    <li className={cn("flex", isAway(person) && "opacity-50")}>
+                      <OpenProfile sub={person.sub} name={person.name} variant="face">
+                        <PersonAvatar
+                          name={person.name}
+                          url={person.picture ?? person.photo}
+                          sub={person.sub}
+                          size={28}
+                        />
+                        <span className="sr-only">
+                          {person.name}
+                          {isAway(person) ? ", away" : ""}
+                        </span>
+                      </OpenProfile>
                     </li>
                   </Hint>
                 ))}

@@ -53,9 +53,9 @@ export const XpReason = z.object({
   review: z.enum(["lead_confirmed", "lead_lowered", "ai_reassessed", "duplicate_removed", "activity_bonus"]).nullable(),
   /**
    * Set with `guard: "duplicate"`: `same_day` paid nothing (the same item name already paid this
-   * person that office day), `within_week` paid at most half of the first one (same name within 7 days).
+   * person that office day), `earlier` paid 0 because the same name was paid on another day (v2.41), and `within_week` is the old rule: half of the first one (rows written before 2.41).
    */
-  repeat: z.enum(["same_day", "within_week"]).nullish(),
+  repeat: z.enum(["same_day", "earlier", "within_week"]).nullish(),
   /**
    * Bonus for discussion and progress updates on the item (docs/xp-curve.md, "Activity bonus"):
    * the substantive comments, distinct commenters and progress updates counted, and the XP the

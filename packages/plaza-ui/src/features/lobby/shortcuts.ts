@@ -20,6 +20,7 @@ export type ShortcutId =
   | "map"
   | "apps"
   | "look"
+  | "showcase"
   | "emotes"
   | "fullscreen"
   | "hallway"
@@ -63,6 +64,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { id: "map", key: "m", shift: false, label: "M", action: "Map of the building: tap a room to walk there" },
   { id: "apps", key: "a", shift: true, label: "⇧A", action: "Apps" },
   { id: "look", key: "l", shift: false, label: "L", action: "Look and settings" },
+  { id: "showcase", key: "v", shift: false, label: "V", action: "Showcase: pin what you own beside your figure" },
   { id: "emotes", key: "x", shift: false, label: "X", action: "Emotes" },
   { id: "fullscreen", key: "f", shift: false, label: "F", action: "Full screen" },
   { id: "hallway", key: "h", shift: false, label: "H", action: "Back to the Lobby" },

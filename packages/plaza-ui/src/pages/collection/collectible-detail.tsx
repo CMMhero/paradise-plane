@@ -25,7 +25,27 @@ export type DetailData = {
   show?: ShowcaseRef | null;
   /** The item's own buttons (Equip, Wear in lobby, Use cover), rendered before Show off. */
   actions?: ReactNode;
+  /**
+   * When the person got it (ISO). Null: owned, but nothing stored says when (shown as "Unlocked before
+   * tracking"). Undefined: say nothing (free items, an older server, or a rule with no record).
+   */
+  unlockedAt?: string | null;
 };
+
+const UNLOCK_DAY = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  timeZone: "Asia/Jakarta",
+});
+
+/** "Unlocked 3 Nov 2026", "Unlocked before tracking", or null when nothing should show. */
+export function unlockedText(owned: boolean, unlockedAt: string | null | undefined): string | null {
+  if (!owned || unlockedAt === undefined) return null;
+  if (unlockedAt === null) return "Unlocked before tracking";
+  const at = new Date(unlockedAt);
+  return Number.isNaN(at.getTime()) ? null : `Unlocked ${UNLOCK_DAY.format(at)}`;
+}
 
 /** "Show off" / "Remove from showcase" for one owned item. */
 export function ShowOffButton({ item, className }: { item: ShowcaseRef; className?: string }) {
@@ -47,7 +67,7 @@ export function ShowOffButton({ item, className }: { item: ShowcaseRef; classNam
       </Button>
       {blocked && (
         <p className="w-full text-12 text-secondary">
-          Your showcase is full ({pins.max} of {pins.max}). Remove one first.
+          Your showcase is full ({pins.max} of {pins.max}). Remove one first, here or in the lobby's Showcase menu.
         </p>
       )}
       {pins.error && (
@@ -76,6 +96,7 @@ export function CollectibleDetail({ data, onClose }: { data: DetailData | null; 
 /** Mounted only while the dialog is open, so a closed dialog needs no `CollectionProvider`. */
 function DetailBody({ data }: { data: DetailData }) {
   const { name, wearing } = useCollectionActions();
+  const unlocked = unlockedText(data.owned, data.unlockedAt);
   return (
     <>
       <DialogHeader>
@@ -102,6 +123,11 @@ function DetailBody({ data }: { data: DetailData }) {
         <p className="text-14" data-testid="detail-how">
           {data.how}
         </p>
+        {unlocked && (
+          <p className="text-13 text-secondary" data-testid="detail-unlocked">
+            {unlocked}
+          </p>
+        )}
         {data.more?.map((line) => (
           <p key={line} className="text-13 text-secondary">
             {line}

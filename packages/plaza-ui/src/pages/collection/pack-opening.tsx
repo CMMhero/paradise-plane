@@ -406,6 +406,8 @@ export function PackStage({
   const [doneIndex, setDoneIndex] = useState(-1);
   const [peakIndex, setPeakIndex] = useState(-1);
   const [inspected, setInspected] = useState<Inspected | null>(null);
+  // "Open instantly": the pack is torn and dealt without the show, and lands on the summary.
+  const [instant, setInstant] = useState(false);
   const reduced = useMemo(() => prefersReducedMotion(), []);
 
   const stageRef = useRef<HTMLDivElement>(null);
@@ -433,24 +435,33 @@ export function PackStage({
     };
   }, [reduced]);
 
-  const tear = useCallback(() => {
-    if (flowRef.current.phase !== "sealed") return;
-    unlockAudio();
-    rip(1, 0.45);
-    dispatch({ type: "rip" });
-    opening.mutate();
-    // The tear scales with the tier: a few sparks for bronze, a flash and a shower from gold up.
-    const { burst } = PACK_FACE[kind];
-    later(() => particles.current?.burst(burst.colors, burst.count, burst.power), 360);
-    if (!reduced && packTier(kind) >= 3) {
-      const flash = flashRef.current;
-      flash?.style.setProperty("--fc", burst.colors[0] ?? "#fff");
-      restart(flash, "tcg-go");
-    }
-    later(() => whoosh(true), 380);
-    later(() => setWrapperOff(true), 420);
-    later(() => setPackGone(true), 1300);
-  }, [later, opening, kind, reduced]);
+  const tear = useCallback(
+    (skip = false) => {
+      if (flowRef.current.phase !== "sealed") return;
+      if (skip) {
+        setInstant(true);
+        setWrapperOff(true);
+        setPackGone(true);
+      }
+      unlockAudio();
+      rip(1, 0.45);
+      dispatch({ type: "rip" });
+      opening.mutate();
+      // The tear scales with the tier: a few sparks for bronze, a flash and a shower from gold up.
+      const { burst } = PACK_FACE[kind];
+      later(() => particles.current?.burst(burst.colors, burst.count, burst.power), 360);
+      if (!reduced && packTier(kind) >= 3) {
+        const flash = flashRef.current;
+        flash?.style.setProperty("--fc", burst.colors[0] ?? "#fff");
+        restart(flash, "tcg-go");
+      }
+      later(() => whoosh(true), 380);
+      later(() => setWrapperOff(true), 420);
+      later(() => setPackGone(true), 1300);
+    },
+    [later, opening, kind, reduced],
+  );
+  const tearWithShow = useCallback(() => tear(false), [tear]);
 
   const dealt = useMemo(
     () => (opening.data ? dealtCards([...opening.data.cards].sort((a, b) => a.slot - b.slot)) : []),
@@ -459,10 +470,11 @@ export function PackStage({
 
   // The stack is dealt once the wrapper is off and the server has answered.
   useEffect(() => {
-    if (flow.phase !== "ripping" || !wrapperOff || !opening.data) return;
+    if (flow.phase !== "ripping" || !opening.data || (!wrapperOff && !instant)) return;
     dispatch({ type: "dealt", cards: dealt.map((d) => d.pull), now: performance.now() });
-    later(() => setRisen(true), DEAL_MS);
-  }, [flow.phase, wrapperOff, opening.data, dealt, later]);
+    if (instant) dispatch({ type: "skip" });
+    else later(() => setRisen(true), DEAL_MS);
+  }, [flow.phase, wrapperOff, instant, opening.data, dealt, later]);
 
   // A new top card: play its side effects (rays, dim, riser, chime, flash, burst). The entrance itself is
   // a class on the card, derived from `doneIndex`, so it starts with the card's first paint.
@@ -610,7 +622,13 @@ export function PackStage({
       <canvas className="tcg-fx" ref={fxRef} />
 
       {(flow.phase === "sealed" || flow.phase === "ripping") && !packGone && (
-        <SealedPack onTear={tear} ripped={flow.phase === "ripping"} kind={kind} category={category} note={note} />
+        <SealedPack
+          onTear={tearWithShow}
+          ripped={flow.phase === "ripping"}
+          kind={kind}
+          category={category}
+          note={note}
+        />
       )}
 
       {flow.phase === "reveal" && (
@@ -680,8 +698,28 @@ export function PackStage({
 
       <div className="tcg-stage-ui">
         {flow.phase === "sealed" && (
-          <Button variant="default" className="max-sm:h-11" onClick={tear}>
-            Open without dragging
+          <>
+            <Button variant="default" className="max-sm:h-11" onClick={tearWithShow}>
+              Open without dragging
+            </Button>
+            <Button
+              variant="outline"
+              className="max-sm:h-11"
+              data-testid="pack-open-instant"
+              onClick={() => tear(true)}
+            >
+              Open instantly
+            </Button>
+          </>
+        )}
+        {flow.phase === "reveal" && (
+          <Button
+            variant="outline"
+            className="max-sm:h-11"
+            data-testid="pack-skip"
+            onClick={() => dispatch({ type: "skip" })}
+          >
+            Skip animation
           </Button>
         )}
         {opening.isError && (

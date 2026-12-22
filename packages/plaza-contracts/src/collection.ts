@@ -45,6 +45,13 @@ export const CollectionItem = z.object({
   /** Kept because it was worn before it was gated (grandfathered), though the rules do not pass. */
   grandfathered: z.boolean().default(false),
   animated: z.boolean().default(false),
+  /**
+   * When the person got it (ISO), read from what the server stored: the achievement award, the
+   * card, trophy or season reward row, or the ledger moment their level XP first crossed the level.
+   * Null when not owned, free, kept from before (grandfathered), or owned by a rule with no stored
+   * date (a season on now). Undefined from older servers: say nothing then.
+   */
+  unlocked_at: z.string().nullable().optional(),
 });
 export type CollectionItem = z.infer<typeof CollectionItem>;
 
@@ -73,6 +80,13 @@ export const SeasonRewardView = z.object({
   granted_at: z.string(),
 });
 export type SeasonRewardView = z.infer<typeof SeasonRewardView>;
+
+/** `unlocked_at` on the hub's achievements and badges: the first award of any tier, null when not held. */
+const UnlockedAt = { unlocked_at: z.string().nullable().optional() };
+export const CollectionAchievement = Achievement.extend(UnlockedAt);
+export type CollectionAchievement = z.infer<typeof CollectionAchievement>;
+export const CollectionBadge = PinnedBadge.extend(UnlockedAt);
+export type CollectionBadge = z.infer<typeof CollectionBadge>;
 
 /** `GET /api/collection/me`. */
 export const CollectionMe = z.object({
@@ -104,8 +118,8 @@ export const CollectionMe = z.object({
   name_style: z.array(CollectionItem),
   card_style: z.array(CollectionItem),
   background: z.array(CollectionItem),
-  achievements: z.array(Achievement),
-  badges: z.array(PinnedBadge),
+  achievements: z.array(CollectionAchievement),
+  badges: z.array(CollectionBadge),
   season_rewards: z.array(SeasonRewardView),
 });
 export type CollectionMe = z.infer<typeof CollectionMe>;

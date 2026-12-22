@@ -55,6 +55,40 @@ describe("filterItems", () => {
     expect(run({ q: "animated" }).items.map((i) => i.id)).toEqual(["c"]);
     expect(run({ q: "epic" }).items.map((i) => i.id)).toEqual(["b"]);
   });
+  test("recently unlocked: newest first, owned without a date next, locked last", () => {
+    const dated = [
+      it("old", "Old", "rare", true, { unlocked_at: "2026-01-05T00:00:00Z" }),
+      it("none", "No date", "rare", true, { unlocked_at: null }),
+      it("locked", "Locked", "rare", false, { unlocked_at: "2026-12-01T00:00:00Z" }),
+      it("new", "New", "rare", true, { unlocked_at: "2026-11-30T00:00:00Z" }),
+    ];
+    const sorted = filterItems(dated, viewItemMeta, { ...DEFAULT_ITEM_FILTER, sort: "recent" });
+    expect(sorted.items.map((i) => i.id)).toEqual(["new", "old", "none", "locked"]);
+    const ach = (code: string, awarded: (string | null)[]): Achievement =>
+      ({
+        code,
+        group: "work",
+        name: code,
+        emoji: "x",
+        description: "",
+        unit: "items",
+        value: 0,
+        tiers: awarded.map((at, i) => ({ tier: [40, 80, 160][i], threshold: 1, awarded_at: at, held_by: 0 })),
+        hidden: false,
+      }) as Achievement;
+    const meta = achievementMeta((a) => a.tiers.some((t) => t.awarded_at !== null));
+    const list = [
+      ach("a", ["2026-02-01T00:00:00Z", "2026-09-01T00:00:00Z"]),
+      ach("b", ["2026-05-01T00:00:00Z"]),
+      ach("c", [null]),
+    ];
+    expect(filterItems(list, meta, { ...DEFAULT_ITEM_FILTER, sort: "recent" }).items.map((a) => a.code)).toEqual([
+      "b",
+      "a",
+      "c",
+    ]);
+    expect(itemFilterFromParams(new URLSearchParams("sort=recent")).sort).toBe("recent");
+  });
   test("sorts, ties keep the original order", () => {
     expect(run({ sort: "name" }).items.map((i) => i.id)).toEqual(["b", "c", "a"]);
     expect(run({ sort: "rarity" }).items.map((i) => i.id)).toEqual(["b", "a", "c"]);

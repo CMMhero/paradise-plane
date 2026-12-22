@@ -24,6 +24,7 @@ import { type Scene } from "./photobooth/scene";
 import { useLobbyView } from "./use-lobby-session";
 import type { ObjectPanelProps } from "./world-objects";
 import { markUse } from "./world-play";
+import { PersonLink } from "../profiles/profile-popup";
 
 const LAYOUT_NAMES = { single: "Single", grid4: "2x2 strip", vertical4: "4 in a column", wide: "Wide group" } as const;
 const FILTER_NAMES = {
@@ -318,8 +319,8 @@ export function PhotoBoothPanel({ object }: ObjectPanelProps) {
 
       <ol className="flex flex-wrap gap-1 text-12" aria-label="People in the studio">
         {people.map((p, i) => (
-          <li key={p.sub} className="rounded-full bg-layer-2 px-2 py-0.5">
-            {i + 1}. {p.name}
+          <li key={p.sub} className="max-w-full truncate rounded-full bg-layer-2 px-2 py-0.5">
+            {i + 1}. <PersonLink sub={p.sub} name={p.name} />
             {p.sub === view.session?.host ? " ★" : ""}
           </li>
         ))}

@@ -75,7 +75,8 @@ describe("helpers", () => {
     const d = { kind: "look", ref: "d" } as const;
     expect(toggled([a], b)).toEqual([a, b]);
     expect(toggled([a, b], a)).toEqual([b]);
-    expect(toggled([a, b, c], d)).toEqual([a, b, c]);
+    expect(toggled([a, b, c], d, 3)).toEqual([a, b, c]);
+    expect(toggled([a, b, c], d)).toEqual([a, b, c, d]);
     expect(moved([a, b, c], 0, 1)).toEqual([b, a, c]);
     expect(moved([a, b, c], 2, 1)).toEqual([a, b, c]);
     expect(moved([a, b, c], 0, -1)).toEqual([a, b, c]);

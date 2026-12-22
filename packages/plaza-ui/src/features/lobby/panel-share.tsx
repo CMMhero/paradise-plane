@@ -19,6 +19,7 @@ import { ShareScreen } from "./share-screen";
 import { setShareDock, shareDock, useShare, useShareDock } from "./share-store";
 import { useLobbyView } from "./use-lobby-session";
 import type { ObjectPanelProps } from "./world-objects";
+import { PersonLink } from "../profiles/profile-popup";
 
 /**
  * The Share panel of the meeting room and the training room (lobby-share.ts): the shared screen,
@@ -244,7 +245,9 @@ export function SharePanel({ object, room, onClose }: ObjectPanelProps) {
               .map((person) => (
                 <li key={person.sub} className="flex items-center gap-2">
                   <span aria-hidden>{state.viewers.includes(person.sub) ? "👀" : "·"}</span>
-                  <span className="truncate">{names.get(person.sub) ?? "Someone"}</span>
+                  <span className="min-w-0 truncate">
+                    <PersonLink sub={person.sub} name={names.get(person.sub) ?? "Someone"} />
+                  </span>
                   {!state.viewers.includes(person.sub) && <span className="text-12 text-tertiary">not watching</span>}
                 </li>
               ))}

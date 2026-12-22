@@ -81,6 +81,8 @@ export const CardCover = z.object({
   name: z.string(),
   unlocked: z.boolean(),
   requirement: z.string(),
+  /** When a gated cover opened (ISO, from the level XP ledger); null for free covers, locked ones or no stored date. */
+  unlocked_at: z.string().nullable().optional(),
 });
 export type CardCover = z.infer<typeof CardCover>;
 

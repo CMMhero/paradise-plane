@@ -152,7 +152,7 @@ describe("leaderboard rows", () => {
     };
     const rows = leaderRows(board, 3);
     expect(rows.top.map((row) => row.name)).toEqual(["Budi", "Citra", "Dewi"]);
-    expect(rows.me).toEqual({ rank: 7, name: "Ana", xp: 40, isMe: true });
+    expect(rows.me).toEqual({ rank: 7, sub: "Ana", name: "Ana", xp: 40, isMe: true });
   });
 
   test("no separate row when you are in the top", () => {

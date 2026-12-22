@@ -52,7 +52,7 @@ const fixture = {
 const html = () =>
   renderToStaticMarkup(
     <QueryClientProvider client={new QueryClient()}>
-      <MemoryRouter initialEntries={["/collection?tab=borders"]}>
+      <MemoryRouter initialEntries={["/collection?tab=profile"]}>
         <CollectionHub data={fixture} name="Ana Test" />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -62,7 +62,8 @@ describe("collection hub", () => {
   test("shows counts and one quiet line per tile: rarity and state, with the detail left to the dialog", () => {
     const out = html();
     expect(out).toContain("Collection");
-    expect(out).toContain("1 of 3 collected");
+    expect(out).toContain("1 / 3 collected");
+    expect(out).toMatch(/Avatar borders.*1\/3/);
     expect(out).toContain("Worn");
     expect(out).toContain("Locked");
     // Requirements, season labels and the kept-from-before mark belong to the detail dialog, not the tile.

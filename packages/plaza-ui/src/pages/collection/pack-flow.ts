@@ -49,6 +49,8 @@ export type PackFlowEvent =
   | { type: "dealt"; cards: readonly Pull[]; now: number }
   | { type: "tap"; now: number }
   | { type: "advance"; now: number }
+  /** Skip the animation: straight to the summary. */
+  | { type: "skip" }
   | { type: "reset" };
 
 export const initialFlow: PackFlow = { phase: "sealed" };
@@ -93,6 +95,8 @@ export function packFlowReducer(state: PackFlow, event: PackFlowEvent): PackFlow
         busyUntil: event.now + entranceMs(next.rarity),
       };
     }
+    case "skip":
+      return state.phase === "reveal" ? { phase: "summary", cards: state.cards } : state;
     case "reset":
       return initialFlow;
   }

@@ -25,6 +25,7 @@ import { RadioMediaSession } from "./use-radio-controls";
 import { createBlockCopy, RoomBadge } from "./rooms-grid";
 import { Thumb } from "./thumb";
 import { useRadioSnapshot, useRooms } from "./use-radio";
+import { PersonLink } from "../profiles/profile-popup";
 
 /** The room you are in: what plays, how far along, Leave, volume and skip. */
 function MiniPlayer({ station, me }: { station: string; me: Me }) {
@@ -56,7 +57,11 @@ function MiniPlayer({ station, me }: { station: string; me: Me }) {
               <span className="truncate">{track?.stream_title ?? onAir?.title ?? ""}</span>
             </p>
           )}
-          {track?.pause && <p className="truncate text-12 text-secondary">Paused by {track.pause.by.name}</p>}
+          {track?.pause && (
+            <p className="truncate text-12 text-secondary">
+              Paused by <PersonLink sub={track.pause.by.sub} name={track.pause.by.name} />
+            </p>
+          )}
           {track && !track.live && (
             <p className="truncate text-12 text-secondary tabular-nums">
               {elapsed === null ? "0:00" : clock(elapsed)}

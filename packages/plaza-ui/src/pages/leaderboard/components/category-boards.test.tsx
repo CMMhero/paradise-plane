@@ -69,9 +69,10 @@ describe("category list", () => {
         empty="x"
       />,
     );
-    expect(html.match(/bg-warning-primary\/25/g)).toHaveLength(1);
-    expect(html.match(/bg-layer-3 text-secondary/g)).toHaveLength(1);
-    expect(html.match(/bg-\[#ea580c\]\/20/g)).toHaveLength(1);
+    expect(html.match(/background-color:#f0b94a/g)).toHaveLength(1);
+    expect(html.match(/background-color:#cfd6df/g)).toHaveLength(1);
+    expect(html.match(/background-color:#c0763a/g)).toHaveLength(1);
+    expect(html.match(/bg-layer-2 text-secondary/g)).toHaveLength(1);
   });
 });
 

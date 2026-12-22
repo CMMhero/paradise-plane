@@ -142,6 +142,10 @@ test("lists coworkers online first, dials through the host and remembers the cal
   const { host, act } = await mount({ account: "me", phone });
   const names = [...host.querySelectorAll("li span.font-medium")].map((n) => n.textContent);
   expect(names).toEqual(["Budi", "Ani"]);
+  // Face and name open their profile; the dial buttons sit beside it, never inside.
+  const profile = button(host, "Open Ani's profile")!;
+  expect(profile.textContent).toContain("Ani");
+  expect(profile.querySelector("button")).toBeNull();
   await act(() => button(host, "Video call Ani")!.click());
   expect(phone.call).toHaveBeenCalledWith("a", "video");
   expect(host.textContent).toContain("Recent calls");
