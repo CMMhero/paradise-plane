@@ -4,8 +4,8 @@
 # See the LICENSE file for details.
 """Tes aturan tepat waktu / terlambat (`plane/utils/ketepatan_waktu.py`).
 
-    tenggat efektif = max(Due date, hari kantor tugas dicatat)
-    terlambat      = hari kantor selesai > tenggat efektif
+    dicatat sesudah Due date -> tidak pernah terlambat
+    selain itu               -> terlambat = hari kantor diajukan > Due date
 
 Kasus yang memicu aturan ini: staf lupa membuat work item, mengerjakannya tepat
 waktu, lalu mencatatnya sepekan kemudian dengan Due date asli dan langsung
@@ -45,7 +45,6 @@ from plane.utils.ketepatan_waktu import (
     TEPAT_WAKTU,
     TERLAMBAT,
     ketepatan,
-    tenggat_efektif,
 )
 from plane.utils.laporan_selesai import PERIODE_30_HARI, susun_laporan
 from plane.utils.tanggal_otomatis import tanggal_lokal
@@ -65,31 +64,20 @@ TENGGAT = date(2026, 11, 10)
 @pytest.mark.unit
 class TestAturanMurni:
     def test_tugas_biasa_tepat_waktu(self):
-        # Dicatat 1 Nov, tenggat 10 Nov, selesai 9 Nov.
-        assert ketepatan(date(2026, 11, 9), TENGGAT, date(2026, 11, 1)) == TEPAT_WAKTU
+        assert ketepatan(date(2026, 11, 9), TENGGAT) == TEPAT_WAKTU
 
     def test_selesai_di_hari_tenggat_masih_tepat_waktu(self):
-        assert ketepatan(TENGGAT, TENGGAT, date(2026, 11, 1)) == TEPAT_WAKTU
+        assert ketepatan(TENGGAT, TENGGAT) == TEPAT_WAKTU
 
     def test_tugas_biasa_terlambat(self):
-        assert ketepatan(date(2026, 11, 12), TENGGAT, date(2026, 11, 1)) == TERLAMBAT
+        assert ketepatan(date(2026, 11, 11), TENGGAT) == TERLAMBAT
 
-    def test_dicatat_sesudah_tenggat_dan_selesai_hari_itu_tepat_waktu(self):
-        # Lupa dicatat: dibuat 17 Nov dengan tenggat asli 10 Nov, diajukan 17 Nov.
-        assert tenggat_efektif(TENGGAT, date(2026, 11, 17)) == date(2026, 11, 17)
-        assert ketepatan(date(2026, 11, 17), TENGGAT, date(2026, 11, 17)) == TEPAT_WAKTU
-
-    def test_dicatat_sesudah_tenggat_tapi_diajukan_belakangan_terlambat(self):
-        # Pengecualian hanya untuk jeda tenggat -> pencatatan, bukan sesudahnya.
-        assert ketepatan(date(2026, 11, 19), TENGGAT, date(2026, 11, 17)) == TERLAMBAT
-
-    def test_tanpa_tanggal_dibuat_sama_dengan_aturan_lama(self):
-        assert ketepatan(date(2026, 11, 12), TENGGAT) == TERLAMBAT
-        assert ketepatan(date(2026, 11, 10), TENGGAT) == TEPAT_WAKTU
+    def test_dicatat_sesudah_tenggat_tidak_pernah_terlambat(self):
+        assert ketepatan(date(2026, 11, 17), TENGGAT, dicatat_belakangan=True) == TEPAT_WAKTU
+        assert ketepatan(date(2026, 12, 30), TENGGAT, dicatat_belakangan=True) == TEPAT_WAKTU
 
     def test_tanpa_tenggat(self):
-        assert tenggat_efektif(None, date(2026, 11, 17)) is None
-        assert ketepatan(date(2026, 11, 17), None, date(2026, 11, 17)) == TANPA_TENGGAT
+        assert ketepatan(date(2026, 11, 17), None) == TANPA_TENGGAT
 
 
 # ---------------------------------------------------------------------------
@@ -244,11 +232,41 @@ class TestKetepatanAlurPersetujuan:
         assert _ketepatan_di_laporan(bos, workspace, issue_id) == (TERLAMBAT, 0, 1)
 
     @pytest.mark.django_db
-    def test_dicatat_belakangan_tapi_diajukan_beberapa_hari_sesudahnya_terlambat(self, workspace, staf, bos, divisi):
-        # Pengecualian hanya menutup jeda tenggat -> pencatatan. Dicatat 3 hari lalu
-        # (tenggat 10 hari lalu), diajukan hari ini: terlambat 3 hari dari pencatatan.
+    def test_dicatat_belakangan_dan_diajukan_beberapa_hari_sesudahnya_tetap_tepat_waktu(
+        self, workspace, staf, bos, divisi
+    ):
+        # Dicatat 3 hari lalu dengan tenggat 10 hari lalu, baru diajukan hari ini.
         issue_id = _buat(staf, workspace, divisi, _hari_ini() - timedelta(days=10), dibuat_hari_lalu=3)
         _setujui(bos, workspace, divisi, _ajukan(staf, workspace, divisi, issue_id))
+
+        assert _ketepatan_di_laporan(bos, workspace, issue_id) == (TEPAT_WAKTU, 1, 0)
+
+    @pytest.mark.django_db
+    def test_dicatat_di_hari_tenggat_masih_bisa_terlambat(self, workspace, staf, bos, divisi):
+        issue_id = _buat(staf, workspace, divisi, _hari_ini() - timedelta(days=3), dibuat_hari_lalu=3)
+        _setujui(bos, workspace, divisi, _ajukan(staf, workspace, divisi, issue_id))
+
+        assert _ketepatan_di_laporan(bos, workspace, issue_id) == (TERLAMBAT, 0, 1)
+
+    @pytest.mark.django_db
+    def test_completed_at_saat_disetujui_tetap_memakai_hari_diajukan(self, workspace, staf, bos, divisi):
+        # APPROVAL_FINISH_TIME = saat disetujui, atau tugas dari sebelum KEP-84.
+        issue_id = _buat(staf, workspace, divisi, _hari_ini() - timedelta(days=3), dibuat_hari_lalu=10)
+        baris = _ajukan(staf, workspace, divisi, issue_id, hari_lalu=5)
+        _setujui(bos, workspace, divisi, baris)
+        baris.refresh_from_db()
+        Issue.objects.filter(pk=issue_id).update(completed_at=baris.diputuskan_pada + timedelta(seconds=1))
+
+        assert _ketepatan_di_laporan(bos, workspace, issue_id) == (TEPAT_WAKTU, 1, 0)
+
+    @pytest.mark.django_db
+    def test_pengajuan_sebelum_dibuka_lagi_tidak_dipakai(self, workspace, staf, bos, divisi):
+        # Disetujui 5 hari lalu, dibuka lagi, lalu selesai hari ini tanpa pengajuan baru.
+        issue_id = _buat(staf, workspace, divisi, _hari_ini() - timedelta(days=3), dibuat_hari_lalu=10)
+        baris = _ajukan(staf, workspace, divisi, issue_id, hari_lalu=6)
+        _setujui(bos, workspace, divisi, baris)
+        PersetujuanPenugasan.objects.filter(pk=baris.pk).update(diputuskan_pada=timezone.now() - timedelta(days=5))
+        Issue.objects.filter(pk=issue_id).update(completed_at=timezone.now())
 
         assert _ketepatan_di_laporan(bos, workspace, issue_id) == (TERLAMBAT, 0, 1)
 

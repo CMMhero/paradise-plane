@@ -237,6 +237,41 @@ class TestAngkaSatuOrang:
         assert tren["points"][1]["start"] == date(2026, 10, 5)
         assert sum(t["completed"] for t in tren["points"]) == 5
 
+    def test_dicatat_sesudah_tenggat_tidak_pernah_terlambat(self, org, workspace):
+        states = {st.group: st for st in org["project"].project_state.all()}
+        a = org["staf_a"]
+        sebelum = _ambil(a, workspace.slug, periode="this_month").data
+        # Due date 2 Nov, dicatat 4 Nov: satu selesai 9 Nov, satu masih terbuka.
+        _tugas(org["project"], states, SELESAI, [a], "Susulan", date(2026, 11, 2), _wib(11, 9), dibuat=_wib(11, 4))
+        _tugas(org["project"], states, JALAN, [a], "Susulan terbuka", date(2026, 11, 2), dibuat=_wib(11, 4))
+
+        data = _ambil(a, workspace.slug, periode="this_month").data
+        assert data["values"]["completed"] == sebelum["values"]["completed"] + 1
+        assert data["values"]["completed_late"] == sebelum["values"]["completed_late"]
+        assert data["values"]["on_time_rate"] == 75
+        assert data["values"]["overdue"] == sebelum["values"]["overdue"]
+        assert [t["name"] for t in data["items"]["overdue"]] == ["Lewat tenggat"]
+        assert next(t for t in data["items"]["completed"] if t["name"] == "Susulan")["timing"] == "on_time"
+        telat = {t["start"]: t["became_overdue"] for t in data["trend"]["points"] if t["became_overdue"]}
+        assert telat == {date(2026, 11, 6): 1, date(2026, 11, 11): 1}
+
+    def test_hari_diajukan_yang_dihitung_bukan_hari_disetujui(self, org, workspace):
+        states = {st.group: st for st in org["project"].project_state.all()}
+        a = org["staf_a"]
+        # Due date 5 Nov, diajukan 4 Nov, disetujui 9 Nov; `completed_at` = saat disetujui.
+        tugas = _tugas(
+            org["project"], states, SELESAI, [a], "Disetujui lambat", date(2026, 11, 5), _wib(11, 9), dibuat=_wib(11, 2)
+        )
+        baris = _persetujuan(tugas, a, org["spv"], STATUS_PERSETUJUAN_DISETUJUI, _wib(11, 9))
+        PersetujuanPenugasan.objects.filter(pk=baris.pk).update(created_at=_wib(11, 4))
+
+        data = _ambil(a, workspace.slug, periode="this_month").data
+        assert data["values"]["completed_late"] == 1
+        selesai = next(t for t in data["items"]["completed"] if t["name"] == "Disetujui lambat")
+        assert (selesai["timing"], selesai["completed_date"]) == ("on_time", date(2026, 11, 9))
+        # Hanya "Telat" yang mulai terlambat pada 6 November.
+        assert next(t for t in data["trend"]["points"] if t["start"] == date(2026, 11, 6))["became_overdue"] == 1
+
     def test_daftar_tugas_orang(self, org, workspace):
         daftar = _ambil(org["staf_a"], workspace.slug).data["items"]
         assert [t["name"] for t in daftar["overdue"]] == ["Lewat tenggat"]

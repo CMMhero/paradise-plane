@@ -28,9 +28,11 @@ tidak punya daftar kedua yang bisa melenceng.
 
 - **Hari = hari kantor** (`zona_kantor`), sama dengan laporan selesai (KEP-62).
 - **Selesai, tepat waktu, terlambat, tanpa tenggat**: aturan `ketepatan` di
-  `utils/ketepatan_waktu.py` (tenggat efektif = max(Due date, hari dicatat)).
+  `utils/ketepatan_waktu.py` (dicatat sesudah Due date = tidak pernah terlambat;
+  selain itu hari diajukan yang dibandingkan, bukan hari disetujui).
 - **Terlambat sekarang**: aturan `_angka_tugas` di `utils/ringkasan_divisi.py`
-  (tenggang `OVERDUE_GRACE_DAYS`, yang menunggu persetujuan tidak dihitung).
+  (tenggang `OVERDUE_GRACE_DAYS`, yang menunggu persetujuan tidak dihitung), tanpa
+  tugas yang dicatat sesudah Due date-nya.
 - **Waktu siklus** = `completed_at` dikurangi Start date (awal hari kantor), atau
   waktu dibuat kalau Start date kosong.
 - **Banyak penanggung jawab**: tiap orang mendapat kredit penuh. Di angka
@@ -52,6 +54,7 @@ from typing import Callable
 from django.db.models import (
     Aggregate,
     Avg,
+    BooleanField,
     Count,
     DateTimeField,
     DurationField,
@@ -92,7 +95,13 @@ from plane.utils.akses_privat import saring_tugas_privat
 from plane.utils.aturan.area_visibilitas import KPI_TEAM_MIN_LEVEL, KPI_WORKSPACE_ADMINS_SEE_ALL
 from plane.utils.aturan.area_tampilan import KPI_DEFAULT_PERIOD, KPI_LIST_SIZE
 from plane.utils.hierarki import _bawahan_ids, adalah_admin_penuh, divisi_diawasi
-from plane.utils.ketepatan_waktu import anotasi_ketepatan, dibuat_dihitung, ketepatan, q_tepat_waktu, q_terlambat
+from plane.utils.ketepatan_waktu import (
+    anotasi_ketepatan,
+    ketepatan_tugas,
+    q_dicatat_sebelum_tenggat,
+    q_tepat_waktu,
+    q_terlambat,
+)
 from plane.utils.menunggu_persetujuan import q_bisa_terlambat
 from plane.utils.setelan_instance import hari_ini_kantor, zona_kantor
 from plane.utils.tanggal_otomatis import batas_terlambat
@@ -504,8 +513,16 @@ def _tugas(workspace_id):
     zona = zona_kantor()
     mulai = Coalesce(_AwalHariKantor(Value(zona.key), F("start_date")), F("created_at"))
     lama = ExpressionWrapper(F("completed_at") - mulai, output_field=DurationField())
+    bisa_terlambat = q_bisa_terlambat()
     return Issue.issue_objects.filter(workspace_id=workspace_id).annotate(
         **anotasi_ketepatan(),
+        # Anotasi, bukan syarat di dalam agregat: `hari_diajukan` berisi subkueri, jadi
+        # Django membungkus kuerinya dan Exists di dalam agregat kehilangan tabelnya.
+        tidak_menunggu=(
+            ExpressionWrapper(bisa_terlambat, output_field=BooleanField())
+            if bisa_terlambat
+            else Value(True, output_field=BooleanField())
+        ),
         hari_siklus=Greatest(
             ExpressionWrapper(Extract(lama, "epoch") / Value(86400.0), output_field=FloatField()), Value(0.0)
         ),
@@ -526,6 +543,11 @@ def _q_selesai(awal, akhir):
 _BELUM_TUNTAS = ~Q(state__group__in=[_SELESAI, _BATAL])
 
 
+def _q_bisa_terlambat():
+    """Tidak menunggu persetujuan, dan tidak dicatat sesudah Due date-nya. Butuh `_tugas()`."""
+    return Q(tidak_menunggu=True) & q_dicatat_sebelum_tenggat()
+
+
 def _agregat_tugas(jendela, jendela_lalu, hari_ini, dengan_siklus):
     """Agregat bersyarat untuk periode ini dan pembandingnya, dalam satu kueri.
 
@@ -536,14 +558,14 @@ def _agregat_tugas(jendela, jendela_lalu, hari_ini, dengan_siklus):
     def hitung(syarat):
         return Count("id", filter=syarat, distinct=True)
 
-    bisa_terlambat = q_bisa_terlambat()
+    bisa_terlambat = _q_bisa_terlambat()
     agregat = {
         "overdue": hitung(Q(target_date__lt=batas_terlambat(hari_ini)) & _BELUM_TUNTAS & bisa_terlambat),
         # Sudah lewat tenggat di awal periode dan saat itu belum selesai.
         "overdue_lalu": hitung(
             Q(target_date__lt=batas_terlambat(jendela[0]))
             & ~Q(state__group=_BATAL)
-            & (Q(completed_at__isnull=True) | Q(completed_at__gte=_ke_waktu(jendela[0])))
+            & (Q(completed_at__isnull=True) | Q(hari_diajukan__gte=jendela[0]))
             & bisa_terlambat
         ),
         "open": hitung(_BELUM_TUNTAS),
@@ -651,18 +673,17 @@ def _tren(qs, jendela, hari_ini):
         t["on_time"] += b["on_time"]
 
     # Tugas bertenggat T mulai terlambat pada hari T + tenggang + 1, yaitu hari
-    # pertama `T < batas_terlambat(hari)`. T = tenggat efektif: tugas yang dicatat
-    # sesudah Due date-nya tidak mungkin sudah terlambat sebelum ia ada.
+    # pertama `T < batas_terlambat(hari)`. Yang dicatat sesudah T tidak pernah terlambat.
     geser = hari_ini - batas_terlambat(hari_ini) + timedelta(days=1)
     terakhir = min(akhir, hari_ini + timedelta(days=1))
     for b in (
-        qs.filter(tenggat_efektif__gte=awal - geser, tenggat_efektif__lt=terakhir - geser)
-        .filter(~Q(state__group=_BATAL) & q_bisa_terlambat())
-        .filter(Q(completed_at__isnull=True) | Q(tanggal_selesai__gte=F("tenggat_efektif") + geser))
-        .values("tenggat_efektif")
+        qs.filter(target_date__gte=awal - geser, target_date__lt=terakhir - geser)
+        .filter(~Q(state__group=_BATAL) & _q_bisa_terlambat())
+        .filter(Q(completed_at__isnull=True) | Q(hari_diajukan__gte=F("target_date") + geser))
+        .values("target_date")
         .annotate(n=Count("id"))
     ):
-        titik[ember(b["tenggat_efektif"] + geser)]["became_overdue"] += b["n"]
+        titik[ember(b["target_date"] + geser)]["became_overdue"] += b["n"]
 
     return {
         "bucket": "day" if harian else "week",
@@ -701,18 +722,14 @@ def _baris_tugas(issue):
         "priority": issue.priority,
         "target_date": issue.target_date,
         "completed_date": issue.tanggal_selesai,
-        "timing": (
-            ketepatan(issue.tanggal_selesai, issue.target_date, dibuat_dihitung(issue.created_at))
-            if issue.tanggal_selesai
-            else None
-        ),
+        "timing": ketepatan_tugas(issue) if issue.tanggal_selesai else None,
     }
 
 
 def _daftar(penonton, qs, jendela, hari_ini):
     terlihat = _tugas_terlihat(penonton, qs).select_related("project")
     terlambat = terlihat.filter(
-        Q(target_date__lt=batas_terlambat(hari_ini)) & _BELUM_TUNTAS & q_bisa_terlambat()
+        Q(target_date__lt=batas_terlambat(hari_ini)) & _BELUM_TUNTAS & _q_bisa_terlambat()
     ).order_by("target_date", "sequence_id")
     selesai = terlihat.filter(_q_selesai(*jendela)).order_by("-completed_at", "-sequence_id")
     batas = aturan.get_int(KPI_LIST_SIZE)

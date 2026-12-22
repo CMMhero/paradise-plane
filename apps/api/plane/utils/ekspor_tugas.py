@@ -53,7 +53,7 @@ from plane.utils.daftar_tugas import DaftarTugas
 from plane.utils.email_merek import bahasa_penerima
 from plane.utils.ekspor_riwayat import FIELD_TERSEMBUNYI, merujuk_tugas, uraikan
 from plane.utils.email_teks import PRIORITAS
-from plane.utils.ketepatan_waktu import TANPA_TENGGAT, TEPAT_WAKTU, TERLAMBAT, anotasi_ketepatan, ketepatan
+from plane.utils.ketepatan_waktu import TANPA_TENGGAT, TEPAT_WAKTU, TERLAMBAT, anotasi_ketepatan, ketepatan_tugas
 from plane.utils.paginator import OffsetPaginator
 from plane.utils.teks_html import sebutan_massal, teks_dokumen
 
@@ -163,9 +163,9 @@ def _ketepatan(b: Baris, k: Konteks) -> str:
     tugas = b.tugas
     if not tugas.state or tugas.state.group != "completed" or not tugas.completed_at:
         return ""
-    # `tanggal_selesai` dan `tenggat_efektif` dihitung SQL (`anotasi_ketepatan`):
-    # membaca zona kantor per baris berarti satu kueri per baris.
-    return KETEPATAN[k.bahasa][ketepatan(tugas.tanggal_selesai, tugas.tenggat_efektif)]
+    # Harinya dihitung SQL (`anotasi_ketepatan`): membaca zona kantor per baris
+    # berarti satu kueri per baris.
+    return KETEPATAN[k.bahasa][ketepatan_tugas(tugas)]
 
 
 def _estimasi(b: Baris, k: Konteks) -> str:

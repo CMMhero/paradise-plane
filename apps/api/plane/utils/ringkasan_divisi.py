@@ -125,8 +125,8 @@ def _angka_tugas(project_ids, hari_ini, sekarang, jendela_tepat_waktu, cakupan):
     terlambat = Q(target_date__lt=batas_terlambat(hari_ini)) & belum_tuntas & bisa_terlambat
     selesai = Q(state__group=_SELESAI)
     selesai_bertenggat = selesai & Q(completed_at__gte=awal_jendela, target_date__isnull=False)
-    # Tepat waktu = tanggal selesai (hari kantor, BUKAN hari UTC) <= tenggat
-    # efektif, aturan bersama di `utils/ketepatan_waktu.py`.
+    # Tepat waktu (hari kantor, BUKAN hari UTC): aturan bersama di
+    # `utils/ketepatan_waktu.py`.
     tepat_waktu = selesai_bertenggat & q_tepat_waktu()
     awal_sepekan_lalu = datetime.combine(sepekan_lalu, time.min, tzinfo=zona_kantor())
 

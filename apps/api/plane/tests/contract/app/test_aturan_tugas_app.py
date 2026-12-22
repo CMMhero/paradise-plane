@@ -46,7 +46,7 @@ from plane.utils.aturan import area_tugas as B
 from plane.utils.aturan.jenis import ke_teks
 from plane.utils.atasan import PESAN_ATASAN
 from plane.utils.hierarki import FLAG_GERBANG, direktur_ikut_memutuskan
-from plane.utils.ketepatan_waktu import anotasi_ketepatan, dibuat_dihitung, q_terlambat
+from plane.utils.ketepatan_waktu import anotasi_ketepatan, q_terlambat
 from plane.utils.naik_assignee import naikkan_assignee
 from plane.utils.task_access import bisa_ganti_tenggat_intake
 
@@ -300,7 +300,5 @@ class TestLainnya:
 
         # The default: work recorded today with a past due date and closed today is on time.
         assert terlambat() is False
-        assert dibuat_dihitung(sekarang) == sekarang
         _atur(B.LATE_FROM_RECORDED_DAY, False)
         assert terlambat() is True
-        assert dibuat_dihitung(sekarang) is None
