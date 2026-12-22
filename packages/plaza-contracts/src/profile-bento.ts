@@ -21,10 +21,18 @@ export const BENTO_BREAKPOINTS_REM = { 4: 40, 2: 24 } as const;
 
 /** Spans a card may take, in columns of the 4-column grid. The owner picks within `min..max`. */
 export const SECTION_SPANS = {
-  badges: { min: 1, max: 4, initial: 2 },
   streak: { min: 1, max: 4, initial: 1 },
   xp: { min: 1, max: 4, initial: 1 },
+  level: { min: 1, max: 4, initial: 1 },
+  cards_owned: { min: 1, max: 4, initial: 1 },
+  achievements: { min: 1, max: 4, initial: 2 },
+  collection: { min: 1, max: 4, initial: 2 },
+  cards: { min: 2, max: 4, initial: 4 },
+  trophies: { min: 1, max: 4, initial: 2 },
+  recent: { min: 1, max: 4, initial: 2 },
+  seasons: { min: 1, max: 4, initial: 2 },
   heatmap: { min: 2, max: 4, initial: 4 },
+  about: { min: 1, max: 4, initial: 4 },
   links: { min: 1, max: 4, initial: 4 },
 } as const;
 export type BentoKey = keyof typeof SECTION_SPANS;

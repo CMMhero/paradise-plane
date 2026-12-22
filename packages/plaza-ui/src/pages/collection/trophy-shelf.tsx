@@ -1,9 +1,5 @@
 import type { SeasonTrophy } from "@plaza/contracts";
-import { useState } from "react";
-import { SkinButton } from "../../components/cards/skin-button";
-import { TrophyCup, type CupTone } from "../../components/cards/trophy-cup";
-import { CollectibleDetail } from "./collectible-detail";
-import { trophyDetail } from "./detail-data";
+import type { CupTone } from "../../components/cards/trophy-cup";
 
 /** `2026-Q4` → `Q4 2026`. */
 export const quarterLabel = (season: string) => {
@@ -26,40 +22,4 @@ export function trophyView(trophy: SeasonTrophy) {
     detail: `${quarterLabel(trophy.season)} · ${Math.round(trophy.score).toLocaleString("en-US")} XP`,
     glow: GLOW[tone],
   };
-}
-
-/** The shelf under the book: one cup per season trophy, gold, silver or bronze, oldest season first (as on a real shelf). */
-export function TrophyShelf({ trophies }: { trophies: readonly SeasonTrophy[] | undefined }) {
-  const [open, setOpen] = useState<SeasonTrophy | null>(null);
-  const sorted = [...(trophies ?? [])].sort(
-    (a, b) => a.season.localeCompare(b.season) || Number(a.kind === "division") - Number(b.kind === "division"),
-  );
-  const views = sorted.map((trophy) => ({ trophy, ...trophyView(trophy) }));
-  return (
-    <div className="tcg-shelf" data-testid="trophy-shelf">
-      <div className="tcg-shelf-t">TROPHY SHELF · SEASON WINNERS</div>
-      {views.length === 0 ? (
-        <p className="tcg-shelf-empty">
-          {trophies ? "No trophies yet. The top three of each quarter get a cup, gold, silver or bronze." : "Loading…"}
-        </p>
-      ) : (
-        <div className="tcg-trophies">
-          {views.map((view) => (
-            <SkinButton
-              className="tcg-trophy"
-              key={view.key}
-              style={{ ["--tg" as string]: view.glow }}
-              aria-label={`${view.title}, ${view.detail}. Open details`}
-              onClick={() => setOpen(view.trophy)}
-            >
-              <TrophyCup tone={view.tone} className="tcg-cup" />
-              <b>{view.title}</b>
-              <small>{view.detail}</small>
-            </SkinButton>
-          ))}
-        </div>
-      )}
-      <CollectibleDetail data={open && trophyDetail(open)} onClose={() => setOpen(null)} />
-    </div>
-  );
 }

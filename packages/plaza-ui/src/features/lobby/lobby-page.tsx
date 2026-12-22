@@ -13,7 +13,16 @@ import {
   type RoomObject,
   type UseRefusal,
 } from "@plaza/contracts";
-import { LayoutGrid, Map as MapIcon, MessagesSquare, Shirt, Smile, UsersRound, type LucideIcon } from "lucide-react";
+import {
+  LayoutGrid,
+  Map as MapIcon,
+  MessagesSquare,
+  Shirt,
+  Smile,
+  Sparkles,
+  UsersRound,
+  type LucideIcon,
+} from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "../../components/ui/dialog";
@@ -22,6 +31,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
 import { Label } from "../../components/ui/label";
@@ -63,7 +73,7 @@ import {
   type SeatOffers,
 } from "./lobby-canvas";
 import { openShowcaseInspect } from "./showcase-inspect";
-import { ShowcaseSection } from "./showcase-dialog";
+import { ShowcasePanel, ShowcaseSection } from "./showcase-panel";
 import { ShowcaseInspector } from "./showcase-popover";
 import { eggKey, eggObjectUsed } from "./easter-eggs";
 import { PhotoInvitePrompt } from "./photobooth/invite-prompt";
@@ -149,6 +159,7 @@ const DOOR_REFUSED = {
   full: (room: string) => `${room} is full right now.`,
   far: () => "Step right up to the door first.",
   cooldown: () => "One door at a time. Give it a moment.",
+  admins: (room: string) => `${room} is for admins only.`,
   timeout: () => "The door didn't open. Try again.",
 } as const;
 
@@ -159,6 +170,8 @@ const DOOR_REFUSED = {
 export type Panel =
   | { kind: "social"; tab: SocialTab; with: string | null }
   | { kind: "look" }
+  /** The Showcase menu: pin what you own beside your figure (showcase-panel.tsx). */
+  | { kind: "showcase" }
   | { kind: "app"; app: LobbyAppId; path?: string }
   /** A screen, board, rack or terminal you used (see world-objects.ts). */
   | { kind: "object"; object: string }
@@ -629,8 +642,9 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
     map: () => setMapOpen((open) => !open),
     people: () => toggle(social("people")),
     messages: () => boundShortcut("messages")?.(),
-    apps: () => (apps.length > 0 || workTools.length > 0) && setAppsOpen((open) => !open),
+    apps: () => setAppsOpen((open) => !open),
     look: () => toggle({ kind: "look" }),
+    showcase: () => toggle({ kind: "showcase" }),
     emotes: () => setPicker((open) => !open),
     fullscreen: () => fullscreen.toggle(),
     hallway: () => view.room !== "hallway" && pickRoom("hallway"),
@@ -833,6 +847,8 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
       <WorkPanel tool={panel.tool} onClose={close} closeTitle={closeTitle} compact={layout.short} />
     ) : panel.kind === "social" ? (
       socialView(panel)
+    ) : panel.kind === "showcase" ? (
+      <ShowcasePanel name={name} onClose={close} closeTitle={closeTitle} compact={layout.short} />
     ) : (
       <div className="flex h-full min-h-0 flex-col">
         <PanelHeader heading="Look and settings" onClose={close} closeTitle={closeTitle} compact={layout.short} />
@@ -846,7 +862,7 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
                 unlocks={view.me.unlocks}
               />
               <SettingsSwitch view={view} />
-              <ShowcaseSection />
+              <ShowcaseSection onOpen={() => setPanel({ kind: "showcase" })} />
             </div>
           )}
         </div>
@@ -862,8 +878,10 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
           ? (objectById(room, panel.object)?.label ?? "Object")
           : panel.kind === "tools"
             ? lobbyTool(panel.tool).label
-            : "Look and settings";
-  const wide = panel?.kind === "app" || panel?.kind === "tools";
+            : panel.kind === "showcase"
+              ? "Showcase"
+              : "Look and settings";
+  const wide = panel?.kind === "app" || panel?.kind === "tools" || panel?.kind === "showcase";
   const sideWidth = panel?.kind === "tools" ? SIDE_WORK_WIDTH : wide ? SIDE_WIDE_WIDTH : SIDE_WIDTH;
   const socialLabel = chat ? "Chat, messages and people" : "Chat and people";
   const socialBadge = chatUnread + (socialTab === "messages" ? 0 : dmUnread);
@@ -1168,55 +1186,60 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
               data-emote-toggle
               onClick={() => setPicker(!picker)}
             />
-            {(apps.length > 0 || workTools.length > 0) && (
-              <DropdownMenu open={appsOpen} onOpenChange={setAppsOpen}>
-                <Hint label={hints ? withKey("Apps", "apps") : "Apps"}>
-                  <DropdownMenuTrigger asChild>
-                    <Button
-                      variant={panel?.kind === "app" || panel?.kind === "tools" ? "secondary" : "ghost"}
-                      className="relative size-11 shrink-0 rounded-full p-0 max-sm:size-11 @3xl:w-auto @3xl:px-3"
-                      aria-label="Apps"
-                      aria-keyshortcuts="Shift+A"
-                    >
-                      <LayoutGrid className="size-5" aria-hidden />
-                      <span className="hidden text-13 @3xl:inline">Apps</span>
-                      {inboxUnread > 0 && (
-                        <span
-                          aria-hidden
-                          className="absolute top-0 right-0 size-3 rounded-full bg-danger-primary ring-2 ring-surface-1"
-                        />
-                      )}
-                      <KeyHint id="apps" show={hints} />
-                    </Button>
-                  </DropdownMenuTrigger>
-                </Hint>
-                <DropdownMenuContent side="top" align="center" className="min-w-48">
-                  <DropdownMenuLabel>Open in the lobby</DropdownMenuLabel>
-                  {apps.map((app) => (
-                    <DropdownMenuItem
-                      key={app.id}
-                      className="min-h-11"
-                      onSelect={() => setPanel({ kind: "app", app: app.id })}
-                    >
-                      <app.icon aria-hidden />
-                      {app.label}
-                    </DropdownMenuItem>
-                  ))}
-                  {workTools.length > 0 && <DropdownMenuLabel>Work</DropdownMenuLabel>}
-                  {workTools.map((tool) => (
-                    <DropdownMenuItem
-                      key={tool.id}
-                      className="min-h-11"
-                      onSelect={() => setPanel({ kind: "tools", tool: tool.id })}
-                    >
-                      <tool.icon aria-hidden />
-                      {tool.label}
-                      {tool.id === "inbox" && <InboxBadge count={inboxUnread} className="ml-auto" />}
-                    </DropdownMenuItem>
-                  ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            )}
+            {/* Always there: the Showcase menu lives in it, whatever apps the host serves. */}
+            <DropdownMenu open={appsOpen} onOpenChange={setAppsOpen}>
+              <Hint label={hints ? withKey("Apps", "apps") : "Apps"}>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant={panel?.kind === "app" || panel?.kind === "tools" ? "secondary" : "ghost"}
+                    className="relative size-11 shrink-0 rounded-full p-0 max-sm:size-11 @3xl:w-auto @3xl:px-3"
+                    aria-label="Apps"
+                    aria-keyshortcuts="Shift+A"
+                  >
+                    <LayoutGrid className="size-5" aria-hidden />
+                    <span className="hidden text-13 @3xl:inline">Apps</span>
+                    {inboxUnread > 0 && (
+                      <span
+                        aria-hidden
+                        className="absolute top-0 right-0 size-3 rounded-full bg-danger-primary ring-2 ring-surface-1"
+                      />
+                    )}
+                    <KeyHint id="apps" show={hints} />
+                  </Button>
+                </DropdownMenuTrigger>
+              </Hint>
+              <DropdownMenuContent side="top" align="center" className="min-w-48">
+                <DropdownMenuLabel>You</DropdownMenuLabel>
+                <DropdownMenuItem className="min-h-11" onSelect={() => setPanel({ kind: "showcase" })}>
+                  <Sparkles aria-hidden />
+                  Showcase
+                  {hints && <DropdownMenuShortcut>{shortcut("showcase").label}</DropdownMenuShortcut>}
+                </DropdownMenuItem>
+                {apps.length > 0 && <DropdownMenuLabel>Open in the lobby</DropdownMenuLabel>}
+                {apps.map((app) => (
+                  <DropdownMenuItem
+                    key={app.id}
+                    className="min-h-11"
+                    onSelect={() => setPanel({ kind: "app", app: app.id })}
+                  >
+                    <app.icon aria-hidden />
+                    {app.label}
+                  </DropdownMenuItem>
+                ))}
+                {workTools.length > 0 && <DropdownMenuLabel>Work</DropdownMenuLabel>}
+                {workTools.map((tool) => (
+                  <DropdownMenuItem
+                    key={tool.id}
+                    className="min-h-11"
+                    onSelect={() => setPanel({ kind: "tools", tool: tool.id })}
+                  >
+                    <tool.icon aria-hidden />
+                    {tool.label}
+                    {tool.id === "inbox" && <InboxBadge count={inboxUnread} className="ml-auto" />}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
             <BarButton
               label="Look"
               icon={Shirt}

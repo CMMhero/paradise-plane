@@ -85,13 +85,6 @@
       "cycles": "활성 사이클",
       "cycles_empty": "진행 중인 사이클이 없습니다.",
       "view_all": "모두 보기"
-    },
-    "wrapped": {
-      "title": "{year} Wrapped가 준비되었습니다",
-      "description": "Paradise에서의 한 해를 열두 장의 슬라이드로. XP, 최고의 카드, 나의 페르소나.",
-      "cta": "지금 보기",
-      "dismiss": "닫기",
-      "region": "Plaza Wrapped {year}"
     }
   }
 }

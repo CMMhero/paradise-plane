@@ -14,6 +14,7 @@ import {
   type ProfileLink,
 } from "./profiles.ts";
 import { TIER_LABEL } from "./public.ts";
+import { CLASS_FLOORS, FLANGE_CLASSES } from "./xp.ts";
 import { iconHostOf, SOCIAL_PLATFORMS, socialAccount, type SocialPlatform } from "./social-links.ts";
 
 /**
@@ -22,9 +23,11 @@ import { iconHostOf, SOCIAL_PLATFORMS, socialAccount, type SocialPlatform } from
  * which blocks become sections and what each says, how big the photo and cover are. A renderer
  * only turns the model into markup. `profile-card-model.test.ts` fixes the output.
  *
- * Header order: photo, name, email, division and department chips (each once), headline, bio.
- * Email, division and department are header lines, not sections. Badges, streak, season, heatmap
- * and links are cards in a bento grid (`profile-bento.ts`), each with its place at every width.
+ * Header order: photo, display name (styled), full name, email, division and department chips
+ * (each once), headline, level with its XP bar, bio. Email, division and department are header
+ * lines, not sections. Every other block is a card in a bento grid (`profile-bento.ts`), each with
+ * its place at every width: stat tiles (streak, season, level, cards) one column wide, achievements
+ * and collection side by side, then the showcase cards, trophies and the rest.
  */
 
 const graphemes = new Intl.Segmenter("id", { granularity: "grapheme" });
@@ -63,14 +66,74 @@ export type CardLink = {
   icon: string | null;
 };
 
+/** Medal colour per tier: bronze, silver, gold. The Collection's medals use the same. */
+export const TIER_COLOUR: Readonly<Record<number, string>> = { 40: "#c98a55", 80: "#b9c2cf", 160: "#f2c14e" };
+export type MedalTone = "bronze" | "silver" | "gold";
+export const toneOfTier = (tier: number): MedalTone => (tier >= 160 ? "gold" : tier >= 80 ? "silver" : "bronze");
+export const toneOfPlace = (place: number): MedalTone => (place === 1 ? "gold" : place === 2 ? "silver" : "bronze");
+/** The colour of a tone, for renderers. */
+export const TONE_COLOUR: Readonly<Record<MedalTone, string>> = {
+  bronze: TIER_COLOUR[40]!,
+  silver: TIER_COLOUR[80]!,
+  gold: TIER_COLOUR[160]!,
+};
+
+/** One achievement on the shelf: one medal per achievement, at the best tier held. */
+export type CardMedal = { code: string; emoji: string; name: string; tier: string; tone: MedalTone; pinned: boolean };
+
+/** How many medals show before the rest fold under "n more". */
+export const MEDALS_SHOWN = 9;
+
+/** The stat tiles: one big value, a line under it, and a bar when there is a goal to fill. */
+export type StatKey = "streak" | "xp" | "level" | "cards_owned";
+export const STAT_KEYS: readonly StatKey[] = ["streak", "xp", "level", "cards_owned"];
+
 type SectionBody =
   | {
-      key: "badges";
+      key: "achievements";
       title: string;
-      badges: { code: string; emoji: string; name: string; tier: string }[];
+      medals: CardMedal[];
+      /** Medals shown before the rest fold away (`MEDALS_SHOWN`, or all when only a few more). */
+      shown: number;
+      /** "14 achievements · 3 gold" */
+      summary: string;
       empty: boolean;
     }
-  | { key: "streak" | "xp"; title: string; stats: { label: string; value: string }[] }
+  | {
+      key: StatKey;
+      title: string;
+      value: string;
+      detail: string;
+      /** 0 to 1 toward the next step, or null when the tile has no goal. */
+      progress: number | null;
+      /** The bar in words, for screen readers. */
+      progressLabel: string | null;
+    }
+  | {
+      key: "collection";
+      title: string;
+      /** Completion rings, in this order: cards, styles, looks, achievements. */
+      rings: { id: string; label: string; owned: number; total: number; share: number }[];
+      facts: { label: string; value: string }[];
+      summary: string;
+    }
+  | {
+      key: "cards";
+      title: string;
+      cards: { id: string; name: string; rarity: string; finish: string; art: string; label: string }[];
+    }
+  | { key: "trophies"; title: string; trophies: { label: string; detail: string; tone: MedalTone }[] }
+  | {
+      key: "recent";
+      title: string;
+      items: { emoji: string; name: string; tier: string; tone: MedalTone; date: string }[];
+    }
+  | {
+      key: "seasons";
+      title: string;
+      rows: { season: string; label: string; xp: string; rank: string; current: boolean }[];
+    }
+  | { key: "about"; title: string; text: string }
   | {
       key: "heatmap";
       title: string;
@@ -93,7 +156,14 @@ export type CardModel = {
   banner: BannerPaint;
   cardStyle: ProfileCardStyle;
   avatar: { url: string | null; initials: string; size: "lg" | "sm"; ring: boolean };
+  /** The full name: the page title and the photo's alt text. */
   name: string;
+  /** The big styled name: the Space display name, or the full name without one. */
+  displayName: string;
+  /** The full name under the display name, when it says something the display name doesn't. */
+  fullName: string | null;
+  /** Level chip and XP bar in the header, from the level block. */
+  level: { level: number; progress: number; caption: string } | null;
   email: string | null;
   /** Division first, then departments; each named once. */
   placement: string[];
@@ -105,6 +175,8 @@ export type CardModel = {
 
 export type CardInput = {
   name: string;
+  /** The Space display name; the styled name on the card. Falls back to `name`. */
+  displayName?: string | undefined;
   headline: string;
   bio: string;
   links: readonly ProfileLink[];
@@ -122,7 +194,7 @@ export type CardInput = {
    * blocks are read from here; the links card shows only while its block is here.
    */
   blocks: readonly (ProfileBlockData & { w?: number })[];
-  /** Colleagues see a "No badges yet" card; a public page drops an empty one. */
+  /** Colleagues see a "No achievements yet" card; a public page drops an empty one. */
   showEmpty: boolean;
 };
 
@@ -141,25 +213,49 @@ function cardLink(link: ProfileLink, icons: Readonly<Record<string, string>>): C
   };
 }
 
+const number = (value: number) => value.toLocaleString("en-US");
+const share = (owned: number, total: number) => (total <= 0 ? 0 : Math.min(1, Math.max(0, owned / total)));
+const ORDINAL = ["", "1st", "2nd", "3rd"];
+const placeWord = (place: number) => `${ORDINAL[place] ?? `${place}th`} place`;
+
+/** `2026-12-21T…` as `21 Dec 2026`, read in UTC so every renderer and test agrees. */
+export const shortDate = (iso: string) => {
+  const [year, month, day] = iso.slice(0, 10).split("-");
+  return `${Number(day)} ${MONTHS[Number(month) - 1] ?? month} ${year}`;
+};
+
+const COLLECTION_PART_LABEL = { cards: "Cards", styles: "Styles", looks: "Looks", achievements: "Achievements" };
+
 function section(
   data: ProfileBlockData,
-  input: Pick<CardInput, "showEmpty" | "links" | "linkIcons">,
+  input: Pick<CardInput, "showEmpty" | "links" | "linkIcons" | "bio">,
 ): SectionBody | null {
   const { showEmpty } = input;
   switch (data.key) {
-    case "badges": {
+    case "achievements": {
       if (data.held.length === 0 && !showEmpty) return null;
       const pinned = new Set(data.pinned.map((badge) => badge.code));
-      const ordered = [...data.pinned, ...data.held.filter((badge) => !pinned.has(badge.code))];
+      // Pins first, then gold before silver before bronze, each in catalog order.
+      const rest = data.held.filter((badge) => !pinned.has(badge.code)).sort((a, b) => b.tier - a.tier);
+      const ordered = [...data.pinned, ...rest];
+      const gold = ordered.filter((badge) => badge.tier >= 160).length;
+      const count = ordered.length;
       return {
-        key: "badges",
-        title: "Badges",
-        empty: ordered.length === 0,
-        badges: ordered.map((badge) => ({
+        key: "achievements",
+        title: "Achievements",
+        empty: count === 0,
+        shown: count <= MEDALS_SHOWN + 2 ? count : MEDALS_SHOWN,
+        summary:
+          count === 0
+            ? "No achievements yet."
+            : `${count}${data.total ? ` of ${data.total}` : ""} earned${gold > 0 ? ` · ${gold} gold` : ""}`,
+        medals: ordered.map((badge) => ({
           code: badge.code,
           emoji: badge.emoji,
           name: badge.name,
           tier: TIER_LABEL(badge.tier),
+          tone: toneOfTier(badge.tier),
+          pinned: pinned.has(badge.code),
         })),
       };
     }
@@ -167,28 +263,124 @@ function section(
       return {
         key: "streak",
         title: "Work-day streak",
-        stats: [
-          { label: "Current", value: days(data.current) },
-          { label: "Best", value: days(data.best) },
-        ],
+        value: days(data.current),
+        detail: `Best ${days(data.best)}`,
+        progress: null,
+        progressLabel: null,
       };
-    case "xp":
+    case "xp": {
+      const index = FLANGE_CLASSES.indexOf(data.flange_class);
+      const floor = CLASS_FLOORS[index] ?? 0;
+      const next = index >= 0 && index < FLANGE_CLASSES.length - 1 ? CLASS_FLOORS[index + 1]! : null;
       return {
         key: "xp",
         title: `Season ${seasonLabel(data.season)}`,
-        stats: [
-          { label: "Flange class", value: String(data.flange_class) },
-          { label: "Season XP", value: data.season_xp.toLocaleString("en-US") },
-          ...(data.level === undefined
-            ? []
-            : [
-                {
-                  label: `Level · ${(data.level_xp ?? 0).toLocaleString("en-US")} level XP`,
-                  value: String(data.level),
-                },
-              ]),
+        value: `${number(data.season_xp)} XP`,
+        detail: next === null ? `Flange class ${data.flange_class}, the top` : `Flange class ${data.flange_class}`,
+        progress: next === null ? 1 : share(data.season_xp - floor, next - floor),
+        progressLabel:
+          next === null
+            ? "Top flange class"
+            : `${number(Math.max(0, next - data.season_xp))} XP to class ${FLANGE_CLASSES[index + 1]}`,
+      };
+    }
+    case "level": {
+      const into = data.xp - data.level_at;
+      const span = data.next_at === null ? null : data.next_at - data.level_at;
+      return {
+        key: "level",
+        title: "Level",
+        value: String(data.level),
+        detail: span === null ? `${number(data.xp)} XP, top level` : `${number(into)} / ${number(span)} XP`,
+        progress: span === null ? 1 : share(into, span),
+        progressLabel:
+          span === null ? "Top level" : `${number(Math.max(0, span - into))} XP to level ${data.level + 1}`,
+      };
+    }
+    case "cards_owned":
+      return {
+        key: "cards_owned",
+        title: "Cards owned",
+        value: number(data.unique),
+        detail: `of ${number(data.total)} · ${number(data.slots)} pockets`,
+        progress: share(data.unique, data.total),
+        progressLabel: `${number(data.unique)} of ${number(data.total)} cards`,
+      };
+    case "collection": {
+      const rings = data.parts
+        .filter((part) => part.total > 0)
+        .map((part) => ({
+          id: part.id,
+          label: COLLECTION_PART_LABEL[part.id],
+          owned: part.owned,
+          total: part.total,
+          share: share(part.owned, part.total),
+        }));
+      const overall = rings.length === 0 ? 0 : rings.reduce((sum, ring) => sum + ring.share, 0) / rings.length;
+      return {
+        key: "collection",
+        title: "Collection",
+        rings,
+        summary: `${Math.round(overall * 100)}% complete`,
+        facts: [
+          { label: "Trophies", value: number(data.trophies) },
+          ...(data.pet ? [{ label: "Lobby pet", value: data.pet }] : []),
         ],
       };
+    }
+    case "cards":
+      return data.cards.length === 0
+        ? null
+        : {
+            key: "cards",
+            title: "Card showcase",
+            cards: data.cards.map((card) => ({
+              ...card,
+              label: `${card.name}, ${card.rarity}${card.finish === "standard" ? "" : `, ${card.finish}`}`,
+            })),
+          };
+    case "trophies":
+      return data.trophies.length === 0
+        ? null
+        : {
+            key: "trophies",
+            title: "Trophy shelf",
+            trophies: data.trophies.map((trophy) => ({
+              label: trophy.kind === "division" ? `Division ${placeWord(trophy.place)}` : placeWord(trophy.place),
+              detail: `Season ${seasonLabel(trophy.season)}${trophy.division ? ` · ${trophy.division}` : ""}`,
+              tone: toneOfPlace(trophy.place),
+            })),
+          };
+    case "recent":
+      return data.items.length === 0
+        ? null
+        : {
+            key: "recent",
+            title: "Recent unlocks",
+            items: data.items.map((item) => ({
+              emoji: item.emoji,
+              name: item.name,
+              tier: TIER_LABEL(item.tier),
+              tone: toneOfTier(item.tier),
+              date: shortDate(item.awarded_at),
+            })),
+          };
+    case "seasons":
+      return data.rows.length === 0
+        ? null
+        : {
+            key: "seasons",
+            title: "Season history",
+            rows: data.rows.map((row) => ({
+              season: row.season,
+              label: seasonLabel(row.season),
+              xp: `${number(row.xp)} XP`,
+              rank: row.season === data.current ? "Running" : row.rank === null ? "Unranked" : `#${row.rank}`,
+              current: row.season === data.current,
+            })),
+          };
+    case "about":
+      return input.bio.trim() === "" ? null : { key: "about", title: "About", text: input.bio };
     case "heatmap": {
       const total = data.days.filter((day) => day.date <= data.today).reduce((sum, day) => sum + day.count, 0);
       return {
@@ -206,6 +398,23 @@ function section(
     default:
       return null;
   }
+}
+
+/** The header's level chip and bar, from the level block when this audience gets it. */
+function headerLevel(blocks: CardInput["blocks"]): CardModel["level"] {
+  const own = blocks.find((block): block is Of<"level"> => block.key === "level");
+  if (own) {
+    const span = own.next_at === null ? null : own.next_at - own.level_at;
+    return {
+      level: own.level,
+      progress: span === null ? 1 : share(own.xp - own.level_at, span),
+      caption:
+        span === null
+          ? `${number(own.xp)} XP`
+          : `${number(Math.max(0, own.next_at! - own.xp))} XP to level ${own.level + 1}`,
+    };
+  }
+  return null;
 }
 
 /** A name once, whatever its case or spacing, so a department named like its division is not repeated. */
@@ -228,6 +437,7 @@ export function cardModel(input: CardInput): CardModel {
   const minimal = input.layout === "minimal";
   const theme = input.theme ?? DEFAULT_PROFILE_THEME;
   const accent = accentColours(input.accent, theme.hue);
+  const aboutCard = input.blocks.some((block) => block.key === "about") && input.bio.trim() !== "";
   const bodies = input.blocks.flatMap((block) => {
     const body = section(block, input);
     return body ? [{ body, w: block.w }] : [];
@@ -246,10 +456,14 @@ export function cardModel(input: CardInput): CardModel {
       ring: !minimal,
     },
     name: input.name,
+    displayName: input.displayName?.trim() || input.name,
+    fullName: input.displayName?.trim() && key(input.displayName) !== key(input.name) ? input.name : null,
+    level: headerLevel(input.blocks),
     email: find("email")?.address || null,
     placement: [...(division ? [division] : []), ...departments],
     headline: input.headline,
-    bio: input.bio,
+    // With the About card on, the bio lives there instead of the header.
+    bio: aboutCard ? "" : input.bio,
     linkStyle: input.layout === "bold" ? "solid" : minimal ? "outline" : "soft",
     sections: bodies.map(({ body }) => ({ ...body, place: places.get(body.key as BentoKey)! })),
   };
@@ -261,18 +475,39 @@ export function cardModel(input: CardInput): CardModel {
  */
 export function cardTextOrder(card: CardModel): string[] {
   return [
-    card.name,
+    card.displayName,
+    ...(card.fullName ? [card.fullName] : []),
     ...(card.email ? [card.email] : []),
     ...card.placement,
     ...(card.headline ? [card.headline] : []),
+    ...(card.level ? [`Level ${card.level.level}`, card.level.caption] : []),
     ...(card.bio ? [card.bio] : []),
     ...card.sections.flatMap((section) => {
       switch (section.key) {
-        case "badges":
-          return [section.title, ...(section.empty ? ["No badges yet."] : section.badges.map((badge) => badge.name))];
+        case "achievements":
+          return [section.title, section.summary, ...section.medals.slice(0, section.shown).map((medal) => medal.name)];
         case "streak":
         case "xp":
-          return [section.title, ...section.stats.flatMap((stat) => [stat.label, stat.value])];
+        case "level":
+        case "cards_owned":
+          return [section.title, section.value, section.detail];
+        case "collection":
+          return [
+            section.title,
+            section.summary,
+            ...section.rings.map((ring) => ring.label),
+            ...section.facts.flatMap((fact) => [fact.label, fact.value]),
+          ];
+        case "cards":
+          return [section.title];
+        case "trophies":
+          return [section.title, ...section.trophies.flatMap((trophy) => [trophy.label, trophy.detail])];
+        case "recent":
+          return [section.title, ...section.items.map((item) => item.name)];
+        case "seasons":
+          return [section.title, ...section.rows.flatMap((row) => [row.label, row.xp, row.rank])];
+        case "about":
+          return [section.title, section.text];
         case "heatmap":
           return [section.title, section.caption];
         case "links":

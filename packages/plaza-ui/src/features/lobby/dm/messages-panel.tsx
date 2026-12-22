@@ -5,6 +5,7 @@ import { Button } from "../../../components/ui/button";
 import { Badge } from "../../../components/ui/badge";
 import type { HostChat } from "../../../host-chat";
 import { cn } from "../../../lib/utils";
+import { OpenProfile, PersonLink } from "../../profiles/profile-popup";
 import { inboxOf, nameOf, type InboxRow } from "./inbox";
 import { PersonFace } from "./person-face";
 
@@ -90,10 +91,12 @@ function MessagesBody({ chat, online, you, openWith, onOpen, blocked, onTyping, 
           >
             <ArrowLeft aria-hidden />
           </Button>
-          <PersonFace sub={openWith} name={name} avatarUrl={avatarUrl} online={person} size={28} />
+          <OpenProfile sub={openWith} name={name} variant="face">
+            <PersonFace sub={openWith} name={name} avatarUrl={avatarUrl} online={person} size={28} />
+          </OpenProfile>
           <span className="min-w-0 flex-1">
             <span className="block truncate text-14 font-medium">
-              <PersonName sub={openWith}>{name}</PersonName>
+              <PersonLink sub={openWith} name={name} />
             </span>
             <span className="block truncate text-12 text-secondary">
               {typing.includes(openWith) ? (

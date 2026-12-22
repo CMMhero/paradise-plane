@@ -57,8 +57,8 @@ export const LobbyTypingEvent = z.object({
 // Showcase
 // ---------------------------------------------------------------------------------------------
 
-/** Items a person may pin beside their figure. */
-export const SHOWCASE_MAX = 3;
+/** Items a person may pin beside their figure (slots 0 to 5 in `lobby_showcase`, migration 0110). */
+export const SHOWCASE_MAX = 6;
 
 /**
  * What can be pinned: anything the person owns in Plaza. `ref` is what the server stores per kind:

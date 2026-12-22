@@ -18,6 +18,7 @@ import { useProject } from "@/hooks/store/use-project";
 import { useUserPermissions } from "@/hooks/store/user";
 // plane web imports
 import { useNavigationItems } from "@/plane-web/components/navigations";
+import { useOpenedFromFavorite } from "@/lib/favorite-origin";
 
 export type { TNavigationItem } from "@/components/navigation/tab-navigation-root";
 
@@ -43,6 +44,8 @@ export const ProjectNavigation = observer(function ProjectNavigation(props: TPro
   } = useIssueDetail();
   // pathname
   const pathname = usePathname();
+  // A page opened from Favorites does not light up its own tab in the project list.
+  const fromFavorite = useOpenedFromFavorite();
   // derived values
   const workItemId = workItemIdentifierFromRoute
     ? getIssueIdByIdentifier(workItemIdentifierFromRoute?.toString())
@@ -63,6 +66,7 @@ export const ProjectNavigation = observer(function ProjectNavigation(props: TPro
 
   const isActive = useCallback(
     (item: (typeof navigationItems)[number]) => {
+      if (fromFavorite) return false;
       // work item condition
       const workItemCondition = workItemId && workItem && !workItem?.is_epic && workItem?.project_id === projectId;
       // epic condition
@@ -75,7 +79,7 @@ export const ProjectNavigation = observer(function ProjectNavigation(props: TPro
       // return
       return isWorkItemActive || isEpicActive || isPathnameActive;
     },
-    [pathname, workItem, workItemId, projectId]
+    [pathname, workItem, workItemId, projectId, fromFavorite]
   );
 
   if (!project) return null;

@@ -18,6 +18,7 @@ import { radioPlayer } from "./radio-player";
 import { RoomBadge, RoomsGrid } from "./rooms-grid";
 import { useCloseRoom, useRadioSnapshot, useRooms } from "./use-radio";
 import { useRadioKeys } from "./use-radio-controls";
+import { PersonLink } from "../profiles/profile-popup";
 
 function Status({ children, error = false }: { children: string; error?: boolean }) {
   return (
@@ -97,7 +98,11 @@ function RoomView({ station, me, onBack }: { station: string; me: Me; onBack: ()
         </h2>
         <CloseRoomButton snapshot={data} me={me} onClosed={onBack} />
       </div>
-      {data.station.owner && <p className="-mt-2 text-12 text-secondary">Opened by {data.station.owner.name}</p>}
+      {data.station.owner && (
+        <p className="-mt-2 text-12 text-secondary">
+          Opened by <PersonLink sub={data.station.owner.sub} name={data.station.owner.name} />
+        </p>
+      )}
       {data.off && <Status>{`${OFF_COPY[data.off]}.`}</Status>}
       <div className={cn("grid gap-4", !embedded && "lg:grid-cols-[minmax(0,1fr)_18rem]")}>
         <div className="flex min-w-0 flex-col gap-4">

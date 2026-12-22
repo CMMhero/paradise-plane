@@ -12,15 +12,18 @@ export function CardInspector({
   inspected,
   onClose,
   footer,
+  container,
 }: {
   inspected: Inspected | null;
   onClose: () => void;
   /** Extra actions for the open card, top left (the Collection's Show off). */
   footer?: (inspected: Inspected) => ReactNode;
+  /** Where the dialog mounts. A full-screen element shows only its own children, so the pack stage passes itself. */
+  container?: HTMLElement | null;
 }) {
   return (
     <Dialog.Root open={inspected !== null} onOpenChange={(open) => !open && onClose()}>
-      <Dialog.Portal>
+      <Dialog.Portal container={container ?? undefined}>
         <Dialog.Overlay className="tcg-root fixed inset-0 z-50 bg-black/80 backdrop-blur-sm" />
         <Dialog.Content
           className="tcg-root tcg-nosel fixed inset-0 z-50 grid place-items-center p-4 outline-none"

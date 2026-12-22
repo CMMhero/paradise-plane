@@ -29,6 +29,7 @@ import { useLobbyView } from "./use-lobby-session";
 import { onCanvas } from "./wardrobe";
 import type { ObjectHandler, ObjectPanelProps } from "./world-objects";
 import { over, playFrame, readPlay, say, writePlay } from "./world-play";
+import { OpenProfile, PersonLink } from "../profiles/profile-popup";
 
 /**
  * The desk phones (v2.35): their panel, the live handset and the ring. Placements are in contracts
@@ -426,7 +427,7 @@ function Dialer({ phone, at }: { phone: HostPhone; at: string }) {
                   <Phone aria-hidden className="size-4 text-secondary" />
                 )}
                 <span className="min-w-0 flex-1 text-14">
-                  <span className="block truncate">{entry.name}</span>
+                  <PersonLink sub={entry.id} name={entry.name} className="block" />
                   <span className="block text-12 text-secondary">{ago(entry.at, now)}</span>
                 </span>
                 <DialButtons name={entry.name} disabled={busy} onDial={(kind) => void dial(entry, kind)} />
@@ -462,13 +463,15 @@ function Dialer({ phone, at }: { phone: HostPhone; at: string }) {
           <ul className="flex flex-col gap-1">
             {contacts.map((contact) => (
               <li key={contact.id} className="flex min-h-10 items-center gap-2">
-                <ContactFace contact={contact} />
-                <span className="min-w-0 flex-1 text-14">
-                  <span className="block truncate font-medium">{contact.name}</span>
-                  <span className="block truncate text-12 text-secondary">
-                    {dialing === contact.id ? "Dialling…" : (contact.detail ?? PRESENCE_WORDS[contact.presence])}
+                <OpenProfile sub={contact.id} name={contact.name} className="flex-1 gap-2 self-stretch px-1">
+                  <ContactFace contact={contact} />
+                  <span className="min-w-0 flex-1 text-14">
+                    <span className="block truncate font-medium">{contact.name}</span>
+                    <span className="block truncate text-12 text-secondary">
+                      {dialing === contact.id ? "Dialling…" : (contact.detail ?? PRESENCE_WORDS[contact.presence])}
+                    </span>
                   </span>
-                </span>
+                </OpenProfile>
                 <DialButtons name={contact.name} disabled={busy} onDial={(kind) => void dial(contact, kind)} />
               </li>
             ))}

@@ -189,6 +189,9 @@ export function DailyPackCard() {
             {streakLine(status)}
             {bonus ? ` · ${bonus}` : ""}
           </p>
+          <p className="text-12 text-secondary" data-testid="streak-freeze">
+            Weekends and holidays freeze your streak: skip them and it keeps going.
+          </p>
           {claim.message && (
             <p role="alert" className="text-13 text-danger-primary">
               {claim.message}

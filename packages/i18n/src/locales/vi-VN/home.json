@@ -85,13 +85,6 @@
       "cycles": "Chu kỳ đang hoạt động",
       "cycles_empty": "Không có chu kỳ nào đang chạy.",
       "view_all": "Xem tất cả"
-    },
-    "wrapped": {
-      "title": "Wrapped {year} của bạn đã sẵn sàng",
-      "description": "Một năm của bạn tại Paradise qua hơn chục trang: XP, lá bài hay nhất và persona của bạn.",
-      "cta": "Xem ngay",
-      "dismiss": "Đóng",
-      "region": "Plaza Wrapped {year}"
     }
   }
 }

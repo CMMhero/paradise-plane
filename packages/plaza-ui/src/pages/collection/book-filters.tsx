@@ -1,9 +1,7 @@
 import { RELEASED_SERIES } from "@plaza/contracts";
-import { memo, useMemo, useState } from "react";
-import type { Inspected } from "../../components/cards/card-inspector";
+import { useMemo, useState } from "react";
 import { FINISH_ORDER, RARITY_INFO, RARITY_ORDER } from "../../components/cards/card-model";
-import { ACTIVE_CARDS, COLLECTIONS, SERIES_TOTAL } from "../../components/cards/catalog";
-import { SkinButton } from "../../components/cards/skin-button";
+import { ACTIVE_CARDS, COLLECTIONS } from "../../components/cards/catalog";
 import type { CardsMe } from "../../lib/cards-api";
 import { bookSlots } from "./book-slots";
 import {
@@ -19,12 +17,9 @@ import {
   filterSlots,
   isFiltering,
   type CardFilter,
-  type FilterResult,
 } from "./book-filter";
-import { Chip, ChipGroup, EmptyFilter, FilterBar, SortSelect, type ChipOption } from "./filter-toolbar";
-import { Pocket } from "./pocket";
+import { Chip, ChipGroup, FilterBar, SortSelect, type ChipOption } from "./filter-toolbar";
 import { useFilterState, type FilterCodec } from "./use-filter-state";
-import "./book-filters.css";
 
 const CARD_CODEC: FilterCodec<CardFilter> = {
   defaults: DEFAULT_CARD_FILTER,
@@ -91,7 +86,8 @@ export function CardFilterBar({ state }: { state: CardFilterState }) {
       active={active}
       onReset={reset}
       summary={pending ? "Searching..." : countLine(result)}
-      sort={
+      sort={<SortSelect value={filter.sort} onChange={(sort) => patch({ sort })} options={SORT_OPTIONS} />}
+      extra={
         <>
           <Chip pressed={filter.duplicates} onClick={() => patch({ duplicates: !filter.duplicates })}>
             Duplicates
@@ -99,7 +95,6 @@ export function CardFilterBar({ state }: { state: CardFilterState }) {
           <Chip pressed={filter.fresh} onClick={() => patch({ fresh: !filter.fresh })}>
             New this week
           </Chip>
-          <SortSelect value={filter.sort} onChange={(sort) => patch({ sort })} options={SORT_OPTIONS} />
         </>
       }
     >
@@ -130,45 +125,5 @@ export function CardFilterBar({ state }: { state: CardFilterState }) {
         onChange={(collection) => patch({ collection })}
       />
     </FilterBar>
-  );
-}
-
-const MemoPocket = memo(Pocket);
-const PAGE = 36;
-
-/**
- * The filtered view: a grid of pockets in place of the page spreads. Opening a card works as in the book. Only the
- * first `PAGE` pockets mount (600+ card faces at once would stall a phone); "Show more" adds the next batch, and the
- * pockets are memoised so typing in the search box never re-renders a card.
- */
-export function FilteredGrid({
-  result,
-  onInspect,
-  onClear,
-}: {
-  result: FilterResult;
-  onInspect: (inspected: Inspected) => void;
-  onClear: () => void;
-}) {
-  // The batch size belongs to one result list: a new filter result starts again at the first batch.
-  const [grown, setGrown] = useState({ list: result.slots, limit: PAGE });
-  const limit = grown.list === result.slots ? grown.limit : PAGE;
-  if (result.slots.length === 0) return <EmptyFilter what="cards" onClear={onClear} />;
-  const visible = result.slots.slice(0, limit);
-  return (
-    <div className="flex flex-col gap-3" data-testid="book-filtered">
-      <div className="tcg-filtered">
-        {visible.map((slot) => (
-          <MemoPocket key={slot.key} slot={slot} total={SERIES_TOTAL} onInspect={onInspect} />
-        ))}
-      </div>
-      {limit < result.slots.length && (
-        <div className="flex justify-center">
-          <SkinButton className="tcg-page-btn" onClick={() => setGrown({ list: result.slots, limit: limit + PAGE })}>
-            Show more ({result.slots.length - limit} left)
-          </SkinButton>
-        </div>
-      )}
-    </div>
   );
 }

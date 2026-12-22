@@ -1,6 +1,7 @@
 import { initialsOf, type RadioPerson } from "@plaza/contracts";
 import { Avatar, AvatarFallback, AvatarImage } from "../../components/ui/avatar";
 import { Hint } from "../../components/ui/tooltip";
+import { OpenProfile } from "../profiles/profile-popup";
 
 const byYouThenName = (listeners: readonly RadioPerson[], you: string | null) =>
   [...listeners].sort((a, b) => Number(b.sub === you) - Number(a.sub === you) || a.name.localeCompare(b.name));
@@ -21,15 +22,17 @@ export function ListenersList({ listeners, you }: { listeners: RadioPerson[]; yo
           className="flex max-h-72 flex-col gap-2 overflow-y-auto rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-accent-strong/50"
         >
           {byYouThenName(listeners, you).map((person) => (
-            <li key={person.sub} className="flex items-center gap-3">
-              <Avatar size="sm">
-                {person.avatar_url && <AvatarImage src={person.avatar_url} alt="" />}
-                <AvatarFallback>{initialsOf(person.name)}</AvatarFallback>
-              </Avatar>
-              <span className="min-w-0 flex-1 truncate text-14 font-medium">
-                {person.name}
-                {person.sub === you && <span className="font-regular text-secondary"> (you)</span>}
-              </span>
+            <li key={person.sub} className="flex">
+              <OpenProfile sub={person.sub} name={person.name} className="flex-1 p-0.5">
+                <Avatar size="sm">
+                  {person.avatar_url && <AvatarImage src={person.avatar_url} alt="" />}
+                  <AvatarFallback>{initialsOf(person.name)}</AvatarFallback>
+                </Avatar>
+                <span className="min-w-0 flex-1 truncate text-14 font-medium">
+                  {person.name}
+                  {person.sub === you && <span className="font-regular text-secondary"> (you)</span>}
+                </span>
+              </OpenProfile>
             </li>
           ))}
         </ul>
@@ -64,12 +67,14 @@ export function ListenerFaces({
     <ul className="flex items-center -space-x-1.5" aria-label={`${label}: ${total}`}>
       {shown.map((person) => (
         <Hint key={person.sub} label={nameOf(person)}>
-          <li className="rounded-full ring-2 ring-surface-1">
-            <Avatar size="sm">
-              {person.avatar_url && <AvatarImage src={person.avatar_url} alt="" />}
-              <AvatarFallback>{initialsOf(person.name)}</AvatarFallback>
-            </Avatar>
-            <span className="sr-only">{nameOf(person)}</span>
+          <li className="flex rounded-full ring-2 ring-surface-1">
+            <OpenProfile sub={person.sub} name={person.name} variant="face">
+              <Avatar size="sm">
+                {person.avatar_url && <AvatarImage src={person.avatar_url} alt="" />}
+                <AvatarFallback>{initialsOf(person.name)}</AvatarFallback>
+              </Avatar>
+              <span className="sr-only">{nameOf(person)}</span>
+            </OpenProfile>
           </li>
         </Hint>
       ))}

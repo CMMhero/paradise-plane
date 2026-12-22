@@ -9,7 +9,10 @@ export type Role = z.infer<typeof Role>;
 export const SessionUser = z.object({
   sub: z.string(),
   email: z.string(),
+  /** Full name, falling back to the display name. */
   name: z.string(),
+  /** The short name the person goes by in Space. Missing from servers older than 2.41. */
+  display_name: z.string().optional(),
   avatar_url: z.string().nullable(),
   role: Role,
 });

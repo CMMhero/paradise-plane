@@ -5,7 +5,7 @@ import { Heatmap } from "../../components/streak/heatmap";
 import { StreakSummary } from "../../components/streak/streak-widget";
 import { Button } from "../../components/ui/button";
 import { ProfileFrame, useOwnStyles } from "../../components/cosmetics";
-import { modelOf, ProfileHeader, PublicBadge } from "../../features/profiles/profile-card";
+import { modelOf, ProfileHeader, ProfileSections, PublicBadge } from "../../features/profiles/profile-card";
 import { fetchOwnProfile, fetchProfile, OWN_PROFILE_KEY, profileKey } from "../../features/profiles/profiles-api";
 import { useMe } from "../../hooks/use-me";
 import { fetchStreak, STREAK_KEY } from "../../lib/streaks-api";
@@ -13,7 +13,7 @@ import { usePlazaLocation } from "../../plaza-context";
 import { ProfileShowcase } from "../collection/showcase-strip";
 import { Skeleton } from "../../components/ui/skeleton";
 
-/** Your own profile: how your page looks, your streak in full, the heatmap and pinned badges. */
+/** Your own profile: your page as colleagues see it (header and every block), your showcase, and your streak in full. */
 export function ProfilePage() {
   const { href } = usePlazaLocation();
   const me = useMe();
@@ -33,23 +33,26 @@ export function ProfilePage() {
       {own.isError && <p className="text-14 text-danger-primary">Could not load your profile.</p>}
       {own.data && view.data && (
         <ProfileFrame cardStyle={styles.card_style} background={styles.background}>
-          <ProfileHeader
-            styles={styles}
-            card={modelOf(view.data)}
-            status={<PublicBadge isPublic={own.data.is_public} />}
-            actions={
-              <>
-                <Button asChild>
-                  <Link to={href("/profile/edit")}>Edit page</Link>
-                </Button>
-                <Button asChild variant="outline">
-                  <Link to={href(`/profile/${encodeURIComponent(own.data.slug ?? own.data.sub)}`)}>
-                    As colleagues see it
-                  </Link>
-                </Button>
-              </>
-            }
-          />
+          <div className="flex flex-col gap-4">
+            <ProfileHeader
+              styles={styles}
+              card={modelOf(view.data)}
+              status={<PublicBadge isPublic={own.data.is_public} />}
+              actions={
+                <>
+                  <Button asChild>
+                    <Link to={href("/profile/edit")}>Edit page</Link>
+                  </Button>
+                  <Button asChild variant="outline">
+                    <Link to={href(`/profile/${encodeURIComponent(own.data.slug ?? own.data.sub)}`)}>
+                      As colleagues see it
+                    </Link>
+                  </Button>
+                </>
+              }
+            />
+            <ProfileSections card={modelOf(view.data)} />
+          </div>
         </ProfileFrame>
       )}
       {sub && <ProfileShowcase sub={sub} name={own.data?.name ?? me.data?.name ?? "You"} />}

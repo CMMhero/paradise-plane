@@ -85,13 +85,6 @@
       "cycles": "Aktive Zyklen",
       "cycles_empty": "Es läuft kein Zyklus.",
       "view_all": "Alle anzeigen"
-    },
-    "wrapped": {
-      "title": "Dein Wrapped {year} ist fertig",
-      "description": "Dein Jahr im Paradise in einem Dutzend Folien: XP, bester Zug und deine Persona.",
-      "cta": "Jetzt ansehen",
-      "dismiss": "Schließen",
-      "region": "Plaza Wrapped {year}"
     }
   }
 }

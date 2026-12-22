@@ -15,45 +15,30 @@ import { cn } from "../../../lib/utils";
 import { fetchCategories, fetchCategoryBoard } from "../api";
 import { PeopleStyles, PersonName as StyledPersonName } from "../../../components/cosmetics";
 import { MovementBadge } from "./movement";
+import { OpenProfile } from "../../../features/profiles/profile-popup";
 import { PersonAvatar } from "../../../components/person-avatar";
 import { PinnedBar, usePinnedRow } from "./pinned";
-
-/** Top three get a coloured rank chip; the rest show the plain number. Ties share the chip. */
-const PODIUM = [
-  "bg-warning-primary/25 text-warning-primary",
-  "bg-layer-3 text-secondary",
-  "bg-[#ea580c]/20 text-warning-primary",
-] as const;
-
-const rankText = (rank: number | null) => (rank === null ? "–" : String(rank));
-
-function RankChip({ rank }: { rank: number | null }) {
-  const podium = rank !== null && rank <= 3 ? PODIUM[rank - 1] : undefined;
-  return (
-    <span
-      className={cn(
-        "inline-flex size-7 shrink-0 items-center justify-center rounded-full text-13 font-semibold tabular-nums",
-        podium,
-      )}
-    >
-      {rankText(rank)}
-    </span>
-  );
-}
+import { RankChip } from "./rank-chip";
 
 /** One line of a category board: rank, who, the number behind it, and the rank movement when there is one. */
 export function CategoryLine({ entry }: { entry: CategoryEntry }) {
   return (
-    <div className="flex items-center gap-3">
+    <div className="flex min-h-11 items-center gap-3">
       <RankChip rank={entry.rank} />
-      <PersonAvatar name={entry.name} url={entry.avatar_url} sub={entry.sub} />
-      <div className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate text-13 font-medium">
-          <StyledPersonName sub={entry.sub}>{entry.name}</StyledPersonName>
-          {entry.is_me && <Badge className="ml-2 font-regular">You</Badge>}
-        </span>
-        {entry.detail && <span className="truncate text-12 text-secondary">{entry.detail}</span>}
-      </div>
+      <OpenProfile
+        sub={entry.sub}
+        name={entry.name}
+        className="-my-1 flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-lg py-1 pr-1 text-left outline-none hover:bg-layer-2/60 focus-visible:ring-2 focus-visible:ring-accent-strong/60"
+      >
+        <PersonAvatar name={entry.name} url={entry.avatar_url} sub={entry.sub} />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <span className="truncate text-13 font-medium">
+            <StyledPersonName sub={entry.sub}>{entry.name}</StyledPersonName>
+            {entry.is_me && <Badge className="ml-2 font-regular">You</Badge>}
+          </span>
+          {entry.detail && <span className="truncate text-12 text-secondary">{entry.detail}</span>}
+        </div>
+      </OpenProfile>
       <span className="shrink-0 text-14 font-semibold tabular-nums">{entry.display}</span>
       {entry.movement && <MovementBadge movement={entry.movement} />}
     </div>
@@ -92,9 +77,8 @@ export function CategoryList({ board, empty }: { board: CategoryBoard; empty: st
             ref={entry.is_me ? ref : undefined}
             aria-current={entry.is_me ? "true" : undefined}
             className={cn(
-              "border-t px-3 py-2.5 first:border-t-0",
-              entry.is_me && "bg-accent-primary/10",
-              !entry.is_me && entry.rank !== null && entry.rank <= 3 && "bg-layer-2/40",
+              "border-t border-subtle px-3 py-2 first:border-t-0",
+              entry.is_me && "bg-accent-primary/10 shadow-[inset_3px_0_0] shadow-accent-primary",
             )}
           >
             <CategoryLine entry={entry} />

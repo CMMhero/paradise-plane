@@ -2,8 +2,9 @@ import type { CollectionMe, ShowcaseItem } from "@plaza/contracts";
 import { Window } from "happy-dom";
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 
-// The Collection hub in a real DOM: tiles open a detail dialog, Show off and the showcase strip save
-// through `useSaveShowcase` (mocked here, so no network).
+// The Collection hub in a real DOM: tiles open a detail dialog with when the item was unlocked, and
+// Show off saves through `useSaveShowcase` (mocked here, so no network). Arranging the pins lives in
+// the lobby's Showcase menu (features/lobby/showcase-panel.test.tsx).
 
 const save = vi.hoisted(() => vi.fn());
 const state = vi.hoisted(() => ({ pins: [] as ShowcaseItem[], pending: false }));
@@ -53,6 +54,8 @@ beforeAll(() => {
   ] as const)
     Object.defineProperty(globalThis, name, { value: window[name], configurable: true });
 });
+// The hub's module graph is large: load it once up front so the first test's clock does not pay for it.
+beforeAll(() => import("./collection-page"), 60_000);
 afterAll(() => window.close());
 beforeEach(() => {
   save.mockClear();
@@ -154,13 +157,14 @@ async function render(url: string) {
 const text = (el: Element | null) => el?.textContent ?? "";
 
 describe("tiles and detail dialogs", () => {
-  test("a border tile draws the ring on an avatar; a locked one is dimmed with its requirement", async () => {
-    const view = await render("/collection?tab=borders");
+  test("a border tile draws the ring on an avatar; a locked one is dimmed and says Locked", async () => {
+    const view = await render("/collection?tab=profile");
     const owned = view.host.querySelector('[data-item="shimmer"]')!;
     expect(owned.querySelector('[data-preview="border"] .pz-border--shimmer')).not.toBeNull();
     const locked = view.host.querySelector('[data-item="holo"]')!;
     expect(locked.querySelector('[data-preview="border"]')?.getAttribute("data-locked")).toBe("true");
-    expect(text(locked)).toContain("Locked: Reach level 11");
+    expect(text(locked)).toContain("Locked");
+    expect(text(locked)).not.toContain("Reach level 11");
     await view.unmount();
   });
 
@@ -173,7 +177,7 @@ describe("tiles and detail dialogs", () => {
   });
 
   test("tapping a tile opens a dialog with a large preview, rarity, how to get it and Show off", async () => {
-    const view = await render("/collection?tab=borders");
+    const view = await render("/collection?tab=profile");
     await view.click(view.tile("shimmer"));
     const dialog = view.dialog()!;
     expect(dialog).not.toBeNull();
@@ -187,7 +191,7 @@ describe("tiles and detail dialogs", () => {
   });
 
   test("a locked item's dialog says how to get it, shows the dimmed preview and offers no Show off or Equip", async () => {
-    const view = await render("/collection?tab=borders");
+    const view = await render("/collection?tab=profile");
     await view.click(view.tile("holo"));
     const dialog = view.dialog()!;
     expect(text(dialog)).toContain("How to get it");
@@ -198,8 +202,8 @@ describe("tiles and detail dialogs", () => {
     await view.unmount();
   });
 
-  test("Show off pins the item, Remove takes it off, and a full showcase blocks a fourth", async () => {
-    const view = await render("/collection?tab=borders");
+  test("Show off pins the item, Remove takes it off, and a full showcase blocks a seventh", async () => {
+    const view = await render("/collection?tab=profile");
     await view.click(view.tile("shimmer"));
     await view.click(view.dialog()!.querySelector('[data-testid="show-off"]')!);
     expect(save).toHaveBeenCalledWith([{ kind: "border", ref: "shimmer" }]);
@@ -207,7 +211,7 @@ describe("tiles and detail dialogs", () => {
 
     save.mockClear();
     state.pins = [pin("border", "shimmer"), pin("card", "c1:holo"), pin("trophy", "trophy_season:2026-Q4")];
-    const second = await render("/collection?tab=borders");
+    const second = await render("/collection?tab=profile");
     await second.click(second.tile("shimmer"));
     const off = second.dialog()!.querySelector<HTMLButtonElement>('[data-testid="show-off"]')!;
     expect(off.textContent).toContain("Remove from showcase");
@@ -218,8 +222,8 @@ describe("tiles and detail dialogs", () => {
     ]);
     await second.unmount();
 
-    state.pins = [pin("card", "a:foil"), pin("card", "b:foil"), pin("card", "c:foil")];
-    const full = await render("/collection?tab=borders");
+    state.pins = ["a", "b", "c", "d", "e", "f"].map((id) => pin("card", `${id}:foil`));
+    const full = await render("/collection?tab=profile");
     await full.click(full.tile("shimmer"));
     const blocked = full.dialog()!.querySelector<HTMLButtonElement>('[data-testid="show-off"]')!;
     expect(blocked.disabled).toBe(true);
@@ -228,7 +232,7 @@ describe("tiles and detail dialogs", () => {
   });
 
   test("a lobby look part and an achievement tile open and can be shown off (the achievement at its best tier)", async () => {
-    const look = await render("/collection?tab=cosmetics");
+    const look = await render("/collection?tab=character");
     expect(look.host.querySelector('[data-item="hat:crown"] [data-preview="look"]')).not.toBeNull();
     await look.click(look.tile("hat:crown"));
     await look.click(look.dialog()!.querySelector('[data-testid="show-off"]')!);
@@ -236,7 +240,7 @@ describe("tiles and detail dialogs", () => {
     await look.unmount();
 
     save.mockClear();
-    const ach = await render("/collection?tab=achievements");
+    const ach = await render("/collection?tab=awards");
     await ach.click(ach.host.querySelector('[data-testid="achievement"] button')!);
     expect(text(ach.dialog())).toContain("Next tier");
     await ach.click(ach.dialog()!.querySelector('[data-testid="show-off"]')!);
@@ -245,46 +249,71 @@ describe("tiles and detail dialogs", () => {
   });
 });
 
-describe("showcase strip", () => {
-  test("lists the pins in order, three slots, with 44px move and remove buttons", async () => {
-    state.pins = [pin("border", "shimmer", "Shimmer"), pin("name_style", "gold", "Gold name")];
-    const view = await render("/collection");
-    const strip = view.host.querySelector('[data-testid="showcase-strip"]')!;
-    expect(text(strip.querySelector('[data-testid="showcase-count"]'))).toBe("2 of 3");
-    expect(
-      [...strip.querySelectorAll('[data-testid="showcase-pin"]')].map((el) => el.getAttribute("data-kind")),
-    ).toEqual(["border", "name_style"]);
-    expect(strip.querySelectorAll('[data-testid="showcase-empty"]')).toHaveLength(1);
-    const up = strip.querySelector<HTMLButtonElement>('button[aria-label="Move Shimmer up"]')!;
-    const down = strip.querySelector<HTMLButtonElement>('button[aria-label="Move Shimmer down"]')!;
-    expect(up.disabled).toBe(true);
-    expect(down.className).toContain("size-11");
-    await view.click(down);
-    expect(save).toHaveBeenCalledWith([
-      { kind: "name_style", ref: "gold" },
-      { kind: "border", ref: "shimmer" },
-    ]);
-    save.mockClear();
-    await view.click(strip.querySelector('button[aria-label="Remove Gold name from showcase"]')!);
-    expect(save).toHaveBeenCalledWith([{ kind: "border", ref: "shimmer" }]);
+describe("unlocked date", () => {
+  test("an owned item says the day it was unlocked; one with no record says before tracking; locked says nothing", async () => {
+    const shimmer = fixture.border[0]!;
+    const before = shimmer.unlocked_at;
+    shimmer.unlocked_at = "2026-11-02T20:00:00.000Z";
+    const view = await render("/collection?tab=borders");
+    await view.click(view.tile("shimmer"));
+    // 20:00 UTC on 2 November is 3 November in Jakarta.
+    expect(text(view.dialog()!.querySelector('[data-testid="detail-unlocked"]'))).toBe("Unlocked 3 Nov 2026");
+    await view.unmount();
+
+    shimmer.unlocked_at = null;
+    const undated = await render("/collection?tab=borders");
+    await undated.click(undated.tile("shimmer"));
+    expect(text(undated.dialog()!.querySelector('[data-testid="detail-unlocked"]'))).toBe("Unlocked before tracking");
+    await undated.unmount();
+
+    const locked = await render("/collection?tab=borders");
+    await locked.click(locked.tile("holo"));
+    expect(locked.dialog()!.querySelector('[data-testid="detail-unlocked"]')).toBeNull();
+    await locked.unmount();
+    shimmer.unlocked_at = before;
+  });
+
+  test("an achievement dates from its first award, even from an older server", async () => {
+    const view = await render("/collection?tab=achievements");
+    await view.click(view.host.querySelector('[data-testid="achievement"] button')!);
+    expect(text(view.dialog()!.querySelector('[data-testid="detail-unlocked"]'))).toBe("Unlocked 1 Jan 2026");
     await view.unmount();
   });
 });
 
-describe("section menu", () => {
-  test("a scrolling row of tabs with a count each, deep-linked by ?tab=, 48px tall on a phone", async () => {
+describe("bookmarks", () => {
+  test("four bookmarks on the book's edge with a count each, deep-linked by ?tab= (old keys still land)", async () => {
     const view = await render("/collection?tab=achievements");
-    const tabs = [...view.host.querySelectorAll<HTMLElement>('[role="tab"]')];
-    expect(tabs.map((t) => t.textContent?.replace(/\d+\/\d+$/, ""))).toEqual([
+    const marks = [...view.host.querySelectorAll<HTMLElement>("[data-mark]")];
+    expect(marks.map((mark) => mark.getAttribute("role"))).toEqual(["tab", "tab", "tab", "tab"]);
+    expect(marks.map((mark) => mark.textContent?.replace(/\d+\/\d+$/, ""))).toEqual([
       "Cards",
-      "Cosmetics",
-      "Borders",
+      "Awards",
       "Profile",
-      "Achievements",
+      "Character",
     ]);
-    expect(tabs.find((t) => t.getAttribute("aria-selected") === "true")?.textContent).toContain("Achievements");
-    for (const tab of tabs) expect(tab.className).toContain("h-12");
-    expect(view.host.querySelector('[role="tablist"]')?.className).toContain("overflow-x-auto");
+    expect(marks.find((mark) => mark.getAttribute("aria-selected") === "true")?.textContent).toContain("Awards");
+    expect(view.host.querySelector('[role="tablist"][aria-label="Collection"]')?.getAttribute("aria-orientation")).toBe(
+      "vertical",
+    );
+    // Awards holds the shelf, badges, achievements and season rewards on its pages.
+    for (const key of ["trophies", "badges", "achievements", "season-rewards"])
+      expect(view.host.querySelector(`[data-testid="section-${key}"]`)).not.toBeNull();
+    await view.unmount();
+  });
+
+  test("a bookmark opens its own book, with its tools above the pages", async () => {
+    const view = await render("/collection?tab=profile");
+    const book = () => view.host.querySelector('[data-testid="flip-book"]')!;
+    expect(book().getAttribute("aria-label")).toBe("Profile");
+    await view.act(async () => {
+      view.host
+        .querySelector('[data-mark="character"]')!
+        .dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
+    });
+    expect(book().getAttribute("aria-label")).toBe("Character");
+    expect(book().querySelector('[data-item="hat:crown"]')).not.toBeNull();
+    expect(view.host.querySelector('.cb-tools [data-testid="filter-bar"]')).not.toBeNull();
     await view.unmount();
   });
 });

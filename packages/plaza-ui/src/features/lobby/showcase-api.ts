@@ -2,7 +2,7 @@ import { PutShowcase, ShowcaseCandidates, ShowcaseMe, ShowcaseOf, type ShowcaseR
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiJson } from "../common/http";
 
-/** The player showcase: up to three things pinned beside the figure (contracts: lobby-gameplay.ts). */
+/** The player showcase: up to `SHOWCASE_MAX` (six) things pinned beside the figure (contracts: lobby-gameplay.ts). */
 
 export const fetchShowcase = () => apiJson(ShowcaseMe, "/lobby/showcase");
 export const fetchShowcaseCandidates = () => apiJson(ShowcaseCandidates, "/lobby/showcase/candidates");

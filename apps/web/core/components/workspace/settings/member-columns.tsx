@@ -6,6 +6,7 @@
 
 import { observer } from "mobx-react";
 import { MemberProfileTrigger } from "@/components/member-profile";
+import { PlazaName } from "@/components/plaza/plaza-cosmetics";
 import { Controller, useForm } from "react-hook-form";
 
 import { Disclosure } from "@headlessui/react";
@@ -84,7 +85,9 @@ export function NameColumn(props: NameProps) {
               ) : (
                 <MemberProfileTrigger userId={id} className="min-w-0">
                   <span className="truncate hover:underline" title={`${first_name} ${last_name}`}>
-                    {first_name} {last_name}
+                    <PlazaName userId={id}>
+                      {first_name} {last_name}
+                    </PlazaName>
                   </span>
                 </MemberProfileTrigger>
               )}

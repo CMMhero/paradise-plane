@@ -16,13 +16,14 @@ import {
 
 /** Filters for the non-card sections (lobby look, borders, name styles, card styles, backgrounds, achievements). */
 
-export const ITEM_SORTS = ["default", "name", "rarity", "owned"] as const;
+export const ITEM_SORTS = ["default", "name", "rarity", "owned", "recent"] as const;
 export type ItemSort = (typeof ITEM_SORTS)[number];
 export const ITEM_SORT_LABEL: Record<ItemSort, string> = {
   default: "Default order",
   name: "Name A to Z",
   rarity: "Rarity, rarest first",
   owned: "Unlocked first",
+  recent: "Recently unlocked",
 };
 
 export type ItemFilter = {
@@ -54,6 +55,24 @@ export type ItemMeta = {
   owned: boolean;
   category: string | null;
   tier: number | null;
+  /** When the person got it (ms since epoch), for "Recently unlocked"; null or missing when not known. */
+  unlockedAt?: number | null;
+};
+
+/** An ISO time as ms, or null (missing, null or unreadable). */
+export const timeOf = (iso: string | null | undefined): number | null => {
+  if (!iso) return null;
+  const ms = Date.parse(iso);
+  return Number.isNaN(ms) ? null : ms;
+};
+
+/** The first tier an achievement was awarded, as ISO, or null. */
+export const firstAwardOf = (a: Pick<Achievement, "tiers">): string | null => {
+  let first: string | null = null;
+  for (const t of a.tiers)
+    if (t.awarded_at !== null && (first === null || (timeOf(t.awarded_at) ?? 0) < (timeOf(first) ?? 0)))
+      first = t.awarded_at;
+  return first;
 };
 
 export const viewItemMeta = (item: ViewItem): ItemMeta => ({
@@ -68,6 +87,7 @@ export const viewItemMeta = (item: ViewItem): ItemMeta => ({
   owned: item.owned,
   category: item.field ?? null,
   tier: null,
+  unlockedAt: item.owned ? timeOf(item.unlocked_at) : null,
 });
 
 export const achievementMeta =
@@ -79,6 +99,7 @@ export const achievementMeta =
     owned: held(a),
     category: a.group,
     tier: a.tiers.filter((t) => t.awarded_at !== null).length,
+    unlockedAt: timeOf(firstAwardOf(a)),
   });
 
 export function activeItemCount(filter: ItemFilter): number {
@@ -119,6 +140,11 @@ export function filterItems<T>(items: readonly T[], metaOf: (item: T) => ItemMet
     name: (a, b) => a.meta.name.localeCompare(b.meta.name, "en", { sensitivity: "base" }) || a.index - b.index,
     rarity: (a, b) => rank(b.meta.rarity) - rank(a.meta.rarity) || a.index - b.index,
     owned: (a, b) => Number(b.meta.owned) - Number(a.meta.owned) || a.index - b.index,
+    // Newest first; owned without a date next, then the rest, each in the section's own order.
+    recent: (a, b) =>
+      (b.meta.unlockedAt ?? -Infinity) - (a.meta.unlockedAt ?? -Infinity) ||
+      Number(b.meta.owned) - Number(a.meta.owned) ||
+      a.index - b.index,
   };
   kept.sort(compare[filter.sort]);
   return {

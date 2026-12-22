@@ -18,6 +18,7 @@ import { calculateTimeAgo, cn, getFileURL, renderFormattedDate, renderFormattedT
 // components
 import { LiteTextEditor } from "@/components/editor/lite-text";
 import { MemberProfileTrigger } from "@/components/member-profile";
+import { PlazaName } from "@/components/plaza/plaza-cosmetics";
 import { PratinjauTautanHtml } from "@/components/pratinjau-tautan/kartu";
 // local imports
 import { CommentReactions } from "../comment-reaction";
@@ -125,7 +126,9 @@ export const CommentCardDisplay = observer(function CommentCardDisplay(props: TC
         </MemberProfileTrigger>
         <div className="flex flex-1 flex-wrap items-center gap-1">
           <MemberProfileTrigger userId={comment?.actor}>
-            <span className="text-caption-sm-medium hover:underline">{displayName}</span>
+            <PlazaName userId={comment?.actor} className="text-caption-sm-medium hover:underline">
+              {displayName}
+            </PlazaName>
           </MemberProfileTrigger>
           <div className="text-caption-sm-regular text-tertiary">
             commented{" "}

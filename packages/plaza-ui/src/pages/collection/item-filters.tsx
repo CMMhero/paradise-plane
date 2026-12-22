@@ -1,6 +1,6 @@
-import { useMemo, type ReactNode } from "react";
+import { useMemo } from "react";
 import { RARITY_INFO, RARITY_ORDER } from "../../components/cards/card-model";
-import { ChipGroup, EmptyFilter, FilterBar, SortSelect, type ChipOption } from "./filter-toolbar";
+import { ChipGroup, FilterBar, SortSelect, type ChipOption } from "./filter-toolbar";
 import {
   activeItemCount,
   DEFAULT_ITEM_FILTER,
@@ -42,32 +42,33 @@ const TIER_OPTIONS: readonly ChipOption<string>[] = [
   { value: "3", label: "Tier 3" },
 ];
 
-/**
- * A search + filter toolbar over any list of items, with the list itself handed to `children` already filtered and
- * sorted. Rarity chips appear when the items have a rarity, a category row when they have categories (lobby look
- * fields, achievement groups), and tier chips for achievements.
- */
-export function FilteredItems<T>({
-  section,
-  label,
-  what,
-  items,
-  metaOf,
-  tiers = false,
-  categoryLabel = "Category",
-  children,
-}: {
-  /** Storage key and the toolbar's name: `borders`, `profile`, `cosmetics`, `achievements`. */
+type ItemFilterOptions<T> = {
+  /** Storage key and the toolbar's name: `profile`, `character`, `awards`. */
   section: string;
   label: string;
-  /** Plural noun for the empty state. */
-  what: string;
   items: readonly T[];
   metaOf: (item: T) => ItemMeta;
   tiers?: boolean;
   categoryLabel?: string;
-  children: (shown: T[]) => ReactNode;
-}) {
+  /** Names a category chip; defaults to the field title. */
+  categoryName?: (value: string) => string;
+};
+
+/**
+ * A section's search + filter toolbar and its result: `bar` is the toolbar, `shown` the items already filtered and
+ * sorted, `empty` true when a filter leaves nothing of a non-empty list, `key` changes with every applied filter (a
+ * book opens at its first page again). Rarity chips appear when the items have a rarity, a category row when they
+ * have categories, and tier chips for achievements.
+ */
+export function useItemFilter<T>({
+  section,
+  label,
+  items,
+  metaOf,
+  tiers = false,
+  categoryLabel = "Category",
+  categoryName = fieldTitle,
+}: ItemFilterOptions<T>) {
   const { filter, applied, patch, reset, active, pending } = useFilterState(section, ITEM_CODEC);
   const result = useMemo(() => filterItems(items, metaOf, applied), [items, metaOf, applied]);
   const { hasRarity, categories } = useMemo(() => {
@@ -80,47 +81,52 @@ export function FilteredItems<T>({
     }
     return {
       hasRarity: rarity,
-      categories: [...seen].map((value) => ({ value, label: fieldTitle(value) })) as ChipOption<string>[],
+      categories: [...seen].map((value) => ({ value, label: categoryName(value) })) as ChipOption<string>[],
     };
-  }, [items, metaOf]);
-  return (
-    <div className="flex flex-col gap-4">
-      <FilterBar
-        label={label}
-        text={filter.q}
-        onText={(q) => patch({ q })}
-        owned={filter.owned}
-        onOwned={(owned) => patch({ owned })}
-        active={active}
-        onReset={reset}
-        summary={
-          pending
-            ? "Searching..."
-            : `Showing ${result.shown} of ${result.total}, ${result.owned} ${tiers ? "earned" : "owned"}`
-        }
-        sort={<SortSelect value={filter.sort} onChange={(sort) => patch({ sort })} options={SORT_OPTIONS} />}
-      >
-        {hasRarity && (
-          <ChipGroup
-            label="Rarity"
-            options={RARITY_OPTIONS}
-            selected={filter.rarity}
-            onChange={(rarity) => patch({ rarity })}
-          />
-        )}
-        {tiers && (
-          <ChipGroup label="Tier" options={TIER_OPTIONS} selected={filter.tier} onChange={(tier) => patch({ tier })} />
-        )}
-        {categories.length > 1 && (
-          <ChipGroup
-            label={categoryLabel}
-            options={categories}
-            selected={filter.category}
-            onChange={(category) => patch({ category })}
-          />
-        )}
-      </FilterBar>
-      {result.shown === 0 && result.total > 0 ? <EmptyFilter what={what} onClear={reset} /> : children(result.items)}
-    </div>
+  }, [items, metaOf, categoryName]);
+  const bar = (
+    <FilterBar
+      label={label}
+      text={filter.q}
+      onText={(q) => patch({ q })}
+      owned={filter.owned}
+      onOwned={(owned) => patch({ owned })}
+      active={active}
+      onReset={reset}
+      summary={
+        pending
+          ? "Searching..."
+          : `Showing ${result.shown} of ${result.total}, ${result.owned} ${tiers ? "earned" : "owned"}`
+      }
+      sort={<SortSelect value={filter.sort} onChange={(sort) => patch({ sort })} options={SORT_OPTIONS} />}
+    >
+      {hasRarity && (
+        <ChipGroup
+          label="Rarity"
+          options={RARITY_OPTIONS}
+          selected={filter.rarity}
+          onChange={(rarity) => patch({ rarity })}
+        />
+      )}
+      {tiers && (
+        <ChipGroup label="Tier" options={TIER_OPTIONS} selected={filter.tier} onChange={(tier) => patch({ tier })} />
+      )}
+      {categories.length > 1 && (
+        <ChipGroup
+          label={categoryLabel}
+          options={categories}
+          selected={filter.category}
+          onChange={(category) => patch({ category })}
+        />
+      )}
+    </FilterBar>
   );
+  return {
+    bar,
+    shown: result.items,
+    empty: result.shown === 0 && result.total > 0,
+    filtering: active > 0,
+    reset,
+    key: JSON.stringify(applied),
+  };
 }

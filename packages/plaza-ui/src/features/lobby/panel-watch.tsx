@@ -20,6 +20,7 @@ import { WatchScreen } from "./watch-screen";
 import { setWatchDock, useWatch, useWatchDock, useWatchRefusal } from "./watch-store";
 import type { ObjectPanelProps } from "./world-objects";
 import { sendPlay } from "./world-play";
+import { PersonLink } from "../profiles/profile-popup";
 
 /**
  * The Watch panel of a TV (watch together, lobby-watch.ts): what is on and who added it, the
@@ -103,7 +104,9 @@ export function WatchPanel({ object, room, onClose }: ObjectPanelProps) {
           <div className="min-w-0 flex-1">
             <p className="text-12 text-secondary">Now playing{state?.playing ? "" : " (paused)"}</p>
             <p className="line-clamp-2 text-14 font-medium">{titleOf(current)}</p>
-            <p className="text-12 text-secondary">Added by {current.by_name}</p>
+            <p className="text-12 text-secondary">
+              Added by <PersonLink sub={current.by} name={current.by_name} />
+            </p>
           </div>
           {dock?.object !== object.id && (
             <Hint label="Keep watching in a corner while you walk">
@@ -185,7 +188,9 @@ export function WatchPanel({ object, room, onClose }: ObjectPanelProps) {
                 <Thumb id={item.id} />
                 <div className="min-w-0">
                   <p className="truncate text-13">{titleOf(item)}</p>
-                  <p className="text-12 text-secondary">{item.by_name}</p>
+                  <p className="text-12 text-secondary">
+                    <PersonLink sub={item.by} name={item.by_name} />
+                  </p>
                 </div>
               </li>
             ))}

@@ -25,6 +25,7 @@ import { fetchPeople } from "../pages/leaderboard/api";
 import { usePlazaLocation } from "../plaza-context";
 import { Hint } from "../components/ui/tooltip";
 import { pad2 } from "./lib";
+import { OpenProfile, PersonLink } from "../features/profiles/profile-popup";
 
 /** Widgets that read the person's own Plaza APIs. */
 export type SessionWidgetKey = Extract<
@@ -47,6 +48,29 @@ function Shell({ label, more, children }: { label: string; more?: { to: string; 
       </span>
       {children}
     </div>
+  );
+}
+
+/**
+ * A name in a tile. On Home it opens that person's profile popup; on a wall display (nobody at the
+ * keyboard, often a paired screen without a session) it stays plain text.
+ */
+function TileName({
+  sub,
+  name,
+  surface,
+  children,
+}: {
+  sub: string;
+  name: string;
+  surface: Surface;
+  children?: ReactNode;
+}) {
+  if (surface !== "home") return <>{children ?? name}</>;
+  return (
+    <PersonLink sub={sub} name={name}>
+      {children ?? name}
+    </PersonLink>
   );
 }
 
@@ -162,7 +186,7 @@ function Xp({ w }: Props) {
 }
 
 /** 1x1: where you stand. One row: the top five side by side. Taller: the top five as a list. */
-function Leaderboard({ w, h }: Props) {
+function Leaderboard({ w, h, surface }: Props) {
   const board = useQuery({ queryKey: ["leaderboard", "people", null], queryFn: () => fetchPeople(null) });
   if (!board.data) return <Loading label="Leaderboard" error={board.error} />;
   const ranked = board.data.entries.filter((p) => p.rank !== null);
@@ -190,7 +214,11 @@ function Leaderboard({ w, h }: Props) {
               <Hint key={person.sub} label={person.name}>
                 <li data-me={person.is_me}>
                   <b>{person.rank}</b>
-                  <span>{person.name.split(" ")[0]}</span>
+                  <span>
+                    <TileName sub={person.sub} name={person.name} surface={surface}>
+                      {person.name.split(" ")[0]}
+                    </TileName>
+                  </span>
                   <em>{person.xp}</em>
                 </li>
               </Hint>
@@ -209,7 +237,9 @@ function Leaderboard({ w, h }: Props) {
           {top.map((person) => (
             <li key={person.sub} data-me={person.is_me}>
               <b>{person.rank}</b>
-              <span>{person.name}</span>
+              <span>
+                <TileName sub={person.sub} name={person.name} surface={surface} />
+              </span>
               <em>{person.xp} XP</em>
             </li>
           ))}
@@ -354,7 +384,7 @@ function Sap() {
   );
 }
 
-function Lobby({ w }: Props) {
+function Lobby({ w, surface }: Props) {
   const [directory, setDirectory] = useState<LobbyDirectoryEvent | null>(null);
   useChannel(LOBBY_CHANNEL, (message) => {
     if (message.type !== "event") return;
@@ -372,7 +402,20 @@ function Lobby({ w }: Props) {
         <ul className="sb-faces" aria-label="Online now">
           {online.slice(0, 8).map((person) => (
             <Hint key={person.sub} label={person.name}>
-              <li data-idle={isAway(person)}>{person.initials}</li>
+              <li data-idle={isAway(person)}>
+                {surface === "home" ? (
+                  <OpenProfile
+                    sub={person.sub}
+                    name={person.name}
+                    variant="face"
+                    className="size-full items-center justify-center"
+                  >
+                    {person.initials}
+                  </OpenProfile>
+                ) : (
+                  person.initials
+                )}
+              </li>
             </Hint>
           ))}
         </ul>

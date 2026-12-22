@@ -314,6 +314,22 @@ export const jakartaDay = (at: Date): string => new Date(at.getTime() + JAKARTA_
 export const dayBefore = (day: string): string =>
   new Date(Date.parse(`${day}T00:00:00Z`) - DAY_MS).toISOString().slice(0, 10);
 
+/**
+ * Whether a daily-pack streak that last claimed on `last` is still running when claiming on `day`: yes when every
+ * day between them is a rest day (a Saturday, a Sunday, or one of `holidays`). Weekends and holidays freeze the
+ * streak, so Friday then Monday is day two, not a reset. Claiming on a rest day is still allowed and counts.
+ */
+export function dailyStreakContinues(last: string, day: string, holidays: ReadonlySet<string> = new Set()): boolean {
+  if (last >= day) return false;
+  for (let between = dayAfter(last); between < day; between = dayAfter(between)) {
+    const weekday = new Date(`${between}T00:00:00Z`).getUTCDay();
+    if (weekday !== 0 && weekday !== 6 && !holidays.has(between)) return false;
+  }
+  return true;
+}
+
+const dayAfter = (day: string): string => new Date(Date.parse(`${day}T00:00:00Z`) + DAY_MS).toISOString().slice(0, 10);
+
 /** The instant the next Jakarta day starts (00:00 UTC+7, which is 17:00 UTC the day before). */
 export function nextJakartaMidnight(at: Date): Date {
   const start = Date.parse(`${jakartaDay(at)}T00:00:00Z`) - JAKARTA_OFFSET_MS;

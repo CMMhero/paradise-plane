@@ -14,6 +14,7 @@ export function SeasonPicker({ season, onChange }: { season: QuarterInfo; onChan
       <Button
         size="icon"
         variant="outline"
+        className="max-sm:size-11"
         aria-label="Previous season"
         disabled={!canGoBack}
         onClick={() => onChange(shiftSeason(season.id, -1))}
@@ -22,7 +23,7 @@ export function SeasonPicker({ season, onChange }: { season: QuarterInfo; onChan
       </Button>
       <div className="flex min-w-0 flex-1 flex-col text-12 text-secondary sm:flex-none">
         <Select value={season.id} onValueChange={(value) => onChange(value as QuarterId)}>
-          <SelectTrigger aria-label="Season" size="sm" className="w-full">
+          <SelectTrigger aria-label="Season" size="sm" className="w-full max-sm:h-11 sm:min-w-56">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -38,6 +39,7 @@ export function SeasonPicker({ season, onChange }: { season: QuarterInfo; onChan
       <Button
         size="icon"
         variant="outline"
+        className="max-sm:size-11"
         aria-label="Next season"
         disabled={!canGoForward}
         onClick={() => onChange(shiftSeason(season.id, 1))}

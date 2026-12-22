@@ -273,16 +273,48 @@ export function accentColours(accent: string, hue: number | null | undefined): {
 export const ProfileLayout = z.enum(["card", "minimal", "bold"]);
 export type ProfileLayout = z.infer<typeof ProfileLayout>;
 
-/** The blocks a profile shows, below the name and bio. */
-export const ProfileBlockKey = z.enum(["avatar", "badges", "streak", "xp", "heatmap", "links", "department", "email"]);
+/**
+ * The blocks a profile shows, below the name and bio. `badges` was renamed `achievements` (2.41):
+ * a stored or sent `badges` reads as `achievements` (`ProfileBlock`), so saved pages keep their
+ * choice, width and place.
+ */
+export const ProfileBlockKey = z.enum([
+  "avatar",
+  "streak",
+  "xp",
+  "level",
+  "cards_owned",
+  "achievements",
+  "collection",
+  "cards",
+  "trophies",
+  "recent",
+  "seasons",
+  "heatmap",
+  "about",
+  "links",
+  "department",
+  "email",
+]);
 export type ProfileBlockKey = z.infer<typeof ProfileBlockKey>;
+
+/** Block keys that were renamed, old to new. Applied wherever blocks are read. */
+export const RENAMED_BLOCKS: Readonly<Record<string, ProfileBlockKey>> = { badges: "achievements" };
 
 export const PROFILE_BLOCK_LABEL: Record<ProfileBlockKey, string> = {
   avatar: "Profile picture",
-  badges: "Badges",
   streak: "Work-day streak",
-  xp: "Flange class and season XP",
+  xp: "Season XP and flange class",
+  level: "Level and XP progress",
+  cards_owned: "Cards owned",
+  achievements: "Achievements",
+  collection: "Collection progress",
+  cards: "Card showcase",
+  trophies: "Trophy shelf",
+  recent: "Recent unlocks",
+  seasons: "Season history",
   heatmap: "Finished-work heatmap",
+  about: "About (bio as a card)",
   links: "Links",
   department: "Division and department",
   email: "Email",
@@ -292,31 +324,63 @@ export const PROFILE_BLOCK_LABEL: Record<ProfileBlockKey, string> = {
 export const HEADER_BLOCKS: readonly ProfileBlockKey[] = ["avatar", "email", "department"];
 
 /** Blocks that are cards in the bento grid (the rest sit in the header). */
-export const CARD_BLOCKS = ["badges", "streak", "xp", "heatmap", "links"] as const satisfies readonly ProfileBlockKey[];
+export const CARD_BLOCKS = [
+  "streak",
+  "xp",
+  "level",
+  "cards_owned",
+  "achievements",
+  "collection",
+  "cards",
+  "trophies",
+  "recent",
+  "seasons",
+  "heatmap",
+  "about",
+  "links",
+] as const satisfies readonly ProfileBlockKey[];
 
 /**
  * Display order, and `on` for whether the block shows on the public page. The internal page
  * shows every block in this order. Department and email are off by default: division internals
  * and the address stay inside Space unless the owner opts in. The photo is on for a new page; a
  * page saved before the photo existed keeps it off until the owner turns it on. Links are on: they
- * were always public before they became a block.
+ * were always public before they became a block. Blocks added later (level, collection, trophies
+ * and the rest) are on for a new page and off on the public page of one saved before them.
  *
  * `w` is a card's width in columns of the 4-column bento (`SECTION_SPANS` sets each card's range;
  * missing means the card's usual width). Header blocks ignore it.
  */
-export const ProfileBlock = z.object({ key: ProfileBlockKey, on: z.boolean(), w: z.int().min(1).max(4).optional() });
+export const ProfileBlock = z.object({
+  key: z.preprocess((key) => (typeof key === "string" ? (RENAMED_BLOCKS[key] ?? key) : key), ProfileBlockKey),
+  on: z.boolean(),
+  w: z.int().min(1).max(4).optional(),
+});
 export type ProfileBlock = z.infer<typeof ProfileBlock>;
 
 export const DEFAULT_PROFILE_BLOCKS: readonly ProfileBlock[] = [
   { key: "avatar", on: true },
-  { key: "badges", on: true },
   { key: "streak", on: true },
   { key: "xp", on: true },
+  { key: "level", on: true },
+  { key: "cards_owned", on: true },
+  { key: "achievements", on: true },
+  { key: "collection", on: true },
+  { key: "cards", on: true },
+  { key: "trophies", on: true },
+  { key: "recent", on: true },
+  { key: "seasons", on: true },
   { key: "heatmap", on: false },
+  { key: "about", on: true },
   { key: "links", on: true },
   { key: "department", on: false },
   { key: "email", on: false },
 ];
+
+/** The default order before 2.41, when a profile had eight blocks. A page still in it never chose an order. */
+const LEGACY_ORDER = ["avatar", "achievements", "streak", "xp", "heatmap", "links", "department", "email"];
+/** Blocks every page saved before 2.41 already had; the rest are new to such a page. */
+const LEGACY_KEYS = new Set<string>([...LEGACY_ORDER, "badges"]);
 
 /** Each block at most once, in the order the owner chose. Missing ones are added back with their defaults. */
 export const ProfileBlocks = z
@@ -326,7 +390,13 @@ export const ProfileBlocks = z
     message: "Each block must appear once.",
   });
 
-/** Blocks as stored, made whole: unknown keys dropped, missing ones appended with their defaults. */
+/**
+ * Blocks as stored, made whole: renamed keys read as their new name, unknown keys dropped, missing
+ * ones put back with their defaults. A missing block goes right after the last stored block that
+ * comes before it in `DEFAULT_PROFILE_BLOCKS`, so new blocks land beside their kin instead of at the bottom. A page
+ * still in the old default order (the owner never moved a block) gets the new default order, with
+ * every switch and width it had.
+ */
 export function normalizeBlocks(stored: readonly unknown[] | null | undefined): ProfileBlock[] {
   const seen = new Set<ProfileBlockKey>();
   const blocks: ProfileBlock[] = [];
@@ -337,11 +407,26 @@ export function normalizeBlocks(stored: readonly unknown[] | null | undefined): 
     const { w, ...rest } = parsed.data;
     blocks.push(w === undefined ? rest : { ...rest, w });
   }
-  // A page that already had blocks before the photo existed must not start showing one.
+  // A page that already had blocks before the photo existed must not start showing one, and a page
+  // saved before the newer blocks existed must not publish them until the owner switches them on.
   const legacy = blocks.length > 0;
-  for (const block of DEFAULT_PROFILE_BLOCKS)
-    if (!seen.has(block.key))
-      blocks.push(block.key === "avatar" && legacy ? { key: "avatar", on: false } : { ...block });
+  const fresh = (block: ProfileBlock): ProfileBlock =>
+    legacy && (block.key === "avatar" || !LEGACY_KEYS.has(block.key)) ? { ...block, on: false } : { ...block };
+  const storedOrder = blocks.map((block) => block.key);
+  const untouched =
+    blocks.length >= 6 && storedOrder.join() === LEGACY_ORDER.filter((key) => seen.has(key as ProfileBlockKey)).join();
+  if (untouched) {
+    const own = new Map(blocks.map((block) => [block.key, block]));
+    return DEFAULT_PROFILE_BLOCKS.map((block) => own.get(block.key) ?? fresh(block));
+  }
+  DEFAULT_PROFILE_BLOCKS.forEach((block, index) => {
+    if (seen.has(block.key)) return;
+    let at = 0;
+    for (const other of DEFAULT_PROFILE_BLOCKS.slice(0, index))
+      if (seen.has(other.key)) at = Math.max(at, blocks.findIndex((placed) => placed.key === other.key) + 1);
+    blocks.splice(at, 0, fresh(block));
+    seen.add(block.key);
+  });
   return blocks;
 }
 
@@ -390,11 +475,20 @@ const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 export const ProfileBlockData = z.discriminatedUnion("key", [
   /** The Space photo, already checked to come from Space's own origin; null when there is none. */
   z.object({ key: z.literal("avatar"), url: z.string().nullable() }),
-  z.object({ key: z.literal("badges"), pinned: z.array(PinnedBadge), held: z.array(PinnedBadge) }),
+  /**
+   * Every badge held, one per achievement at its best tier (`held`, catalog order), and the pins
+   * that go first. `total` is how many fixed achievements exist, for "12 of 80".
+   */
+  z.object({
+    key: z.literal("achievements"),
+    pinned: z.array(PinnedBadge),
+    held: z.array(PinnedBadge),
+    total: z.int().nonnegative().optional(),
+  }),
   z.object({ key: z.literal("streak"), current: z.int().nonnegative(), best: z.int().nonnegative() }),
   z.object({
     key: z.literal("xp"),
-    /** `YYYY-MM`, the monthly season. */
+    /** The season id (`2026-Q4`). */
     season: z.string(),
     season_xp: z.int(),
     flange_class: FlangeClass,
@@ -402,6 +496,76 @@ export const ProfileBlockData = z.discriminatedUnion("key", [
     level: z.int().min(1).optional(),
     level_xp: z.int().nonnegative().optional(),
   }),
+  /** The Plaza level this calendar year and how far into it: `level_at` to `next_at` (null at the top). */
+  z.object({
+    key: z.literal("level"),
+    level: z.int().min(1),
+    xp: z.int().nonnegative(),
+    level_at: z.int().nonnegative(),
+    next_at: z.int().positive().nullable(),
+  }),
+  /** Different cards in the book of the released series, and pockets (card and finish) filled. */
+  z.object({
+    key: z.literal("cards_owned"),
+    unique: z.int().nonnegative(),
+    total: z.int().nonnegative(),
+    slots: z.int().nonnegative(),
+    slot_total: z.int().nonnegative(),
+  }),
+  /** Collection completion per part, as the Collection page counts it. */
+  z.object({
+    key: z.literal("collection"),
+    parts: z.array(
+      z.object({
+        id: z.enum(["cards", "styles", "looks", "achievements"]),
+        owned: z.int().nonnegative(),
+        total: z.int().nonnegative(),
+      }),
+    ),
+    trophies: z.int().nonnegative(),
+    /** The lobby pet they walk with, as words (`Cat`); null without one. */
+    pet: z.string().nullable(),
+  }),
+  /** Showcase cards with their art: the cards they pinned, else their rarest. At most `PROFILE_CARDS_MAX`. */
+  z.object({
+    key: z.literal("cards"),
+    cards: z.array(
+      z.object({
+        id: z.string(),
+        name: z.string(),
+        rarity: z.string(),
+        finish: z.string(),
+        /** The art file under `/api/public/cards/art/`. */
+        art: z.string(),
+      }),
+    ),
+  }),
+  /** Season trophies (podium places), newest season first. */
+  z.object({
+    key: z.literal("trophies"),
+    trophies: z.array(
+      z.object({
+        season: z.string(),
+        kind: z.enum(["person", "division"]),
+        place: z.int().positive(),
+        /** The division a division trophy went to. */
+        division: z.string().nullable(),
+      }),
+    ),
+  }),
+  /** The newest badges earned, newest first. */
+  z.object({
+    key: z.literal("recent"),
+    items: z.array(PinnedBadge.extend({ awarded_at: z.iso.datetime({ offset: true }) })),
+  }),
+  /** Season XP and final rank per season, newest first (the current season is still running). */
+  z.object({
+    key: z.literal("seasons"),
+    current: z.string(),
+    rows: z.array(z.object({ season: z.string(), xp: z.int(), rank: z.int().positive().nullable() })),
+  }),
+  /** The bio as a card; the bio then leaves the header. */
+  z.object({ key: z.literal("about") }),
   z.object({
     key: z.literal("heatmap"),
     today: isoDate,
@@ -419,10 +583,18 @@ export const ProfileBlockData = z.discriminatedUnion("key", [
 ]);
 export type ProfileBlockData = z.infer<typeof ProfileBlockData>;
 
+/** At most this many cards in the card showcase block. */
+export const PROFILE_CARDS_MAX = 6;
+/** At most this many entries in the recent unlocks and season history blocks. */
+export const PROFILE_RECENT_MAX = 5;
+
 const ProfileFace = z.object({
   /** The address: the Space display name as a slug (`marvel`). Null until the server assigned one. */
   slug: z.string().nullable(),
+  /** The full name from Space. */
   name: z.string(),
+  /** The Space display name (`marvel`): the styled name on the card. Missing from older servers. */
+  display_name: z.string().optional(),
   headline: z.string(),
   bio: z.string(),
   links: z.array(ProfileLink),

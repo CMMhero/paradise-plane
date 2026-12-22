@@ -21,6 +21,7 @@ import {
   saveHoliday,
   STREAK_KEY,
 } from "../../lib/streaks-api";
+import { PersonLink } from "../../features/profiles/profile-popup";
 
 const KIND_LABEL: Record<HolidayKind, string> = {
   national: "National holiday",
@@ -212,7 +213,9 @@ function Leave() {
         {(book.data?.leave ?? []).map((leave) => (
           <li key={leave.id} className="flex items-center justify-between gap-3 py-2">
             <div className="min-w-0">
-              <p className="truncate text-13 font-medium">{leave.name}</p>
+              <p className="truncate text-13 font-medium">
+                <PersonLink sub={leave.user_sub} name={leave.name} />
+              </p>
               <p className="text-12 text-secondary">
                 {formatDate(leave.start)}
                 {leave.end !== leave.start && ` to ${formatDate(leave.end)}`}

@@ -6,6 +6,7 @@
 
 import { observer } from "mobx-react";
 import { MemberProfileTrigger } from "@/components/member-profile";
+import { PlazaName } from "@/components/plaza/plaza-cosmetics";
 import { Controller, useForm } from "react-hook-form";
 import { CircleMinus } from "lucide-react";
 import { Disclosure } from "@headlessui/react";
@@ -69,9 +70,9 @@ export function NameColumn(props: NameProps) {
                 </MemberProfileTrigger>
               )}
               <MemberProfileTrigger userId={id}>
-                <span className="hover:underline">
+                <PlazaName userId={id} className="hover:underline">
                   {first_name} {last_name}
-                </span>
+                </PlazaName>
               </MemberProfileTrigger>
             </div>
             {(isAdmin || id === currentUser?.id) && (

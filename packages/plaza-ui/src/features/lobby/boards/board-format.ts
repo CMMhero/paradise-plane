@@ -183,7 +183,7 @@ function mmssOf(totalSeconds: number): string {
   return `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
-export type LeaderRow = { rank: number | null; name: string; xp: number; isMe: boolean };
+export type LeaderRow = { rank: number | null; sub: string; name: string; xp: number; isMe: boolean };
 
 /**
  * The leaderboard screen's rows: the top `count` ranked people, and your own row after them when
@@ -199,6 +199,7 @@ export function leaderRows(
   if (!board) return { top: [], me: null };
   const row = (p: PeopleBoard["entries"][number]): LeaderRow => ({
     rank: p.rank,
+    sub: p.sub,
     name: p.name,
     xp: p.xp,
     isMe: p.is_me,

@@ -12,6 +12,8 @@
 import { observer } from "mobx-react";
 import { Avatar } from "@plane/ui";
 import { cn, getFileURL } from "@plane/utils";
+// components
+import { PlazaAvatarBorder, PlazaName } from "@/components/plaza/plaza-cosmetics";
 // hooks
 import { useMember } from "@/hooks/store/use-member";
 // local
@@ -29,8 +31,12 @@ export const MemberNameChip = observer(function MemberNameChip({ userId, classNa
   return (
     <MemberProfileTrigger userId={userId} className={cn("min-w-0", className)}>
       <span className="flex min-w-0 items-center gap-1.5 rounded-sm px-1 py-0.5 hover:bg-layer-transparent-hover">
-        <Avatar src={getFileURL(user.avatar_url ?? "")} name={user.display_name} size="md" showTooltip={false} />
-        <span className="truncate text-body-xs-medium leading-5 text-primary">{user.display_name}</span>
+        <PlazaAvatarBorder userId={userId} size={20}>
+          <Avatar src={getFileURL(user.avatar_url ?? "")} name={user.display_name} size="md" showTooltip={false} />
+        </PlazaAvatarBorder>
+        <PlazaName userId={userId} className="truncate text-body-xs-medium leading-5 text-primary">
+          {user.display_name}
+        </PlazaName>
       </span>
     </MemberProfileTrigger>
   );

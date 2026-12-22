@@ -97,6 +97,12 @@ describe("pack flow", () => {
     expect(packFlowReducer(state, { type: "reset" })).toEqual(initialFlow);
   });
 
+  test("skip jumps from the reveal straight to the summary with every card, and does nothing elsewhere", () => {
+    const state = dealt(pack, 0);
+    expect(packFlowReducer(state, { type: "skip" })).toEqual({ phase: "summary", cards: pack });
+    expect(packFlowReducer(initialFlow, { type: "skip" })).toBe(initialFlow);
+  });
+
   test("rare level grows with rarity; commons are below zero", () => {
     expect(
       ["common", "uncommon", "rare", "epic", "legendary", "mythic"].map((r) => rareLevel(r as Pull["rarity"])),

@@ -63,6 +63,16 @@ describe("chipSpot", () => {
     expect(b.x).toBeGreaterThan(a.x);
     expect(b.y).toBe(a.y);
   });
+  test("past three, chips wrap into a second row under the first", () => {
+    const first = chipSpot({ x: 0, y: 0 }, 0, 6, 8, 0, 0);
+    const third = chipSpot({ x: 0, y: 0 }, 2, 6, 8, 0, 0);
+    const fourth = chipSpot({ x: 0, y: 0 }, 3, 6, 8, 0, 0);
+    expect(fourth.x).toBe(first.x);
+    expect(fourth.y).toBeGreaterThan(first.y);
+    expect(third.y).toBe(first.y);
+    // Three or fewer: one row at body height, as before.
+    expect(chipSpot({ x: 0, y: 0 }, 0, 3, 8, 0, 0).y).toBeGreaterThan(first.y);
+  });
   test("orbit stays inside a small ellipse and moves over time", () => {
     const rest = chipSpot({ x: 0, y: 0 }, 0, 3, 8, 0, 0);
     const p1 = chipSpot({ x: 0, y: 0 }, 0, 3, 8, 0, 1);
@@ -87,12 +97,20 @@ describe("drawShowcase", () => {
     drawShowcase(ctx, scene(), drawn([]));
     expect(calls.arcs + calls.rects + calls.texts.length).toBe(0);
   });
-  test("draws at most three chips: discs for emoji, card backs for cards", () => {
+  test("draws at most six chips: discs for emoji, card backs for cards", () => {
     const { ctx, calls } = fakeContext();
-    const four = [item("trophy", "gold"), item("badge", "silver"), item("card", "rare"), item("achievement", "bronze")];
-    drawShowcase(ctx, scene(), drawn(four));
-    // trophy + badge: 2 discs (2 arcs each: fill + ring); card: 2 rounded rects.
-    expect(calls.arcs).toBe(4);
+    const seven = [
+      item("trophy", "gold"),
+      item("badge", "silver"),
+      item("card", "rare"),
+      item("achievement", "bronze"),
+      item("achievement", "gold"),
+      item("badge", "gold"),
+      item("trophy", "silver"),
+    ];
+    drawShowcase(ctx, scene(), drawn(seven));
+    // Five discs (2 arcs each: fill + ring) and one card (2 rounded rects); the seventh is not drawn.
+    expect(calls.arcs).toBe(10);
     expect(calls.rects).toBe(2);
     expect(calls.texts).toContain("🏆");
   });

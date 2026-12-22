@@ -1,4 +1,5 @@
 import type { RoomObject } from "@plaza/contracts";
+import { arcade } from "./arcade-bridge";
 import { feedBirds, feedPond, feedTank } from "./critters";
 import { drawCafeTank } from "./aquarium";
 import { canvasFont } from "./lobby-font";
@@ -395,12 +396,18 @@ function showArcade(object: RoomObject, sub: string, seed: string, combo: boolea
   burst(over(object), now, 30);
 }
 
-const runArcade: Run = ({ object }, now) => {
-  const hit = combo(object.id, now, 3, 6_000);
-  showArcade(object, you(), String(now), hit, now);
-  share(object, String(now), hit ? 1 : 0);
-  if (hit) foundSecret("arcade-combo", over(object), now);
-};
+/** A round of the arcade game starts: three in six seconds is the secret combo (fireworks, a feat, for the room). */
+function playArcade(object: RoomObject, now = Date.now()) {
+  if (!combo(object.id, now, 3, 6_000)) return;
+  showArcade(object, you(), String(now), true, now);
+  share(object, String(now), 1);
+  foundSecret("arcade-combo", over(object), now);
+}
+
+/** A round ends: your score floats over the cabinet. */
+function finishArcade(object: RoomObject, score: number, now = Date.now()) {
+  say(`🕹️ Score ${score}`, over(object), 2_400, now);
+}
 
 /** Where a dart thrown by `sub` with `seed` lands (stuck in the board for everyone) and what it scores. */
 function showDart(object: RoomObject, sub: string, seed: string, now: number): boolean {
@@ -560,6 +567,7 @@ function motion(object: RoomObject, now: number) {
 
 /** Handlers by key. Built inside a function: the import cycle with world-objects.ts may call it before this module's top level ran. */
 function propHandlers(): [Key, ObjectHandler][] {
+  arcade.set({ play: (o) => playArcade(o), finish: (o, score) => finishArcade(o, score), draw: drawArcade });
   const local = (verb: string, run: Run, draw?: Draw): ObjectHandler => ({
     verb: () => verb,
     run: (context) => run(context, Date.now()),
@@ -601,7 +609,6 @@ function propHandlers(): [Key, ObjectHandler][] {
     ["exercise:pullup", { verb: () => "Do pull-ups" }],
     ["play:pingpong", { verb: () => "Play ping-pong", draw: drawPingpong }],
     ["play:foosball", { verb: () => "Play foosball", draw: drawFoosball }],
-    ["prop:arcade", local("Play the arcade", runArcade, drawArcade)],
     [
       "prop:jukebox",
       {

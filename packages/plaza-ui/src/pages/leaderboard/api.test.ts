@@ -1,5 +1,14 @@
 import { describe, expect, test } from "vite-plus/test";
-import { movementText, seasonAt, seasonIdsBetween, seasonLabel, shiftSeason, shiftWeek, weekLabel } from "./api";
+import {
+  movementText,
+  podiumFrom,
+  seasonAt,
+  seasonIdsBetween,
+  seasonLabel,
+  shiftSeason,
+  shiftWeek,
+  weekLabel,
+} from "./api";
 
 describe("old week ids", () => {
   test("shift across the ISO new year", () => {
@@ -43,5 +52,13 @@ describe("seasons", () => {
   test("the season turns at midnight in Jakarta", () => {
     expect(seasonAt(new Date("2026-09-30T16:59:59Z"))).toBe("2026-Q3");
     expect(seasonAt(new Date("2026-09-30T17:00:00Z"))).toBe("2026-Q4");
+  });
+});
+
+describe("podium", () => {
+  test("takes at most three people placed first to third, ties sharing a place", () => {
+    const rows = [{ rank: 1 }, { rank: 1 }, { rank: 3 }, { rank: 3 }, { rank: 5 }];
+    expect(podiumFrom(rows)).toEqual([{ rank: 1 }, { rank: 1 }, { rank: 3 }]);
+    expect(podiumFrom([{ rank: 4 }, { rank: null }])).toEqual([]);
   });
 });

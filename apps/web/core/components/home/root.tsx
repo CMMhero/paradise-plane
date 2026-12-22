@@ -22,7 +22,6 @@ import { useProject } from "@/hooks/store/use-project";
 import { DashboardWidgets } from "./home-dashboard-widgets";
 import { HomeLoader, NoProjectsEmptyState } from "./widgets";
 import { UserGreetingsView } from "./user-greetings";
-import { WrappedBanner } from "./wrapped-banner";
 
 export const WorkspaceHomeView = observer(function WorkspaceHomeView() {
   // store hooks
@@ -57,7 +56,6 @@ export const WorkspaceHomeView = observer(function WorkspaceHomeView() {
         <HomePeekOverviewsRoot />
         <ContentWrapper className="mx-auto scrollbar-hide gap-6 bg-surface-1 px-page-x">
           <div className={board || !ready ? "mx-auto w-full max-w-5xl pb-6" : "mx-auto w-full max-w-[800px]"}>
-            {board && <WrappedBanner workspaceSlug={slug} userId={currentUser?.id} features={features} />}
             {currentUser && <UserGreetingsView user={currentUser} />}
             {!ready && <HomeLoader />}
             {ready && !board && <DashboardWidgets />}

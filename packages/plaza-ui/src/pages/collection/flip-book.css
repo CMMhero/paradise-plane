@@ -1,0 +1,611 @@
+/* The Collection book: one binder with side bookmarks and pages that turn like paper. */
+
+/* ---------- covers: the frame carries the palette, so the book and its bookmarks share it ---------- */
+.cb-frame {
+  --cover: linear-gradient(160deg, #2f211b, #1a120f);
+  --trim: #e0352b;
+  --page: #f7f1e9;
+  --page2: #efe6da;
+  --ink: #2b211c;
+  --sub: #8a7465;
+  --pock: rgba(60, 35, 20, 0.06);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "tools tools"
+    "book marks";
+  row-gap: 16px;
+  align-items: start;
+}
+.cb-frame[data-cover="senja"] {
+  --cover: linear-gradient(160deg, #2c2338, #1a1524);
+  --trim: #b26ad9;
+  --page: #f5f1f8;
+  --page2: #ebe4f1;
+  --sub: #7d6d8c;
+}
+.cb-frame[data-cover="sumi"] {
+  --cover: linear-gradient(160deg, #1d2638, #121826);
+  --trim: #4c66cc;
+  --page: #f4f3ee;
+  --page2: #e8e6dd;
+  --sub: #6c7284;
+}
+.cb-frame[data-cover="hutan"] {
+  --cover: linear-gradient(160deg, #22302a, #141d18);
+  --trim: #5c9d5d;
+  --page: #f2f4ec;
+  --page2: #e5e9dc;
+  --sub: #6c7c6d;
+}
+.cb-frame[data-cover="leather"] {
+  --cover: repeating-radial-gradient(circle at 30% 20%, #4a2c16 0 2px, #42270f 2px 4px), #3f2510;
+  --trim: #d9a54a;
+  --page: #f6eedf;
+  --page2: #ece0c9;
+}
+.cb-frame[data-cover="gold"] {
+  --cover: linear-gradient(135deg, #7a5410, #f0cf7a 30%, #9b6d16 55%, #f9e3a6 80%, #8a6012);
+  --trim: #e0352b;
+  --page: #fbf5e4;
+  --page2: #f1e6c6;
+}
+
+/* The active panel's tools and book are the frame's grid items. */
+.cb-tools {
+  grid-area: tools;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+/* ---------- the book ---------- */
+.cb-book {
+  grid-area: book;
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  font-family: var(--tcg-jak);
+  border-radius: 16px;
+  padding: 16px 18px 16px 30px;
+  background: var(--cover);
+  /* A leaf turned away on a phone swings past the cover's edge; it must never widen the page. */
+  overflow: clip;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.06),
+    0 30px 60px rgba(0, 0, 0, 0.45);
+  -webkit-user-select: none;
+  user-select: none;
+}
+.cb-book::before {
+  content: "";
+  position: absolute;
+  left: 10px;
+  top: 14px;
+  bottom: 14px;
+  width: 6px;
+  border-radius: 3px;
+  background: var(--trim);
+  box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.25);
+}
+.cb-book::after {
+  content: "";
+  position: absolute;
+  left: 22px;
+  top: 18px;
+  bottom: 18px;
+  border-left: 2px dashed rgba(255, 255, 255, 0.14);
+  pointer-events: none;
+}
+.cb-head {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 2px 4px 12px;
+}
+.cb-title-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.cb-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.cb-mk {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 10px;
+  background: #fffaf5;
+  display: grid;
+  place-items: center;
+  font-size: 20px;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.3);
+}
+.cb-mk svg {
+  width: 24px;
+  height: auto;
+}
+.cb-title {
+  font: 800 18px/1.1 var(--tcg-jak);
+  color: #fff;
+}
+.cb-title small {
+  display: block;
+  font: 600 11px/1.3 var(--tcg-jak);
+  color: rgba(255, 255, 255, 0.6);
+  letter-spacing: 0.04em;
+  margin-top: 2px;
+}
+.cb-prog {
+  font: 600 12px/1 var(--tcg-jak);
+  color: #fff;
+  opacity: 0.9;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+}
+.cb-bar {
+  width: 140px;
+  height: 8px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+.cb-bar i {
+  display: block;
+  height: 100%;
+  background: var(--trim);
+  border-radius: 99px;
+}
+.cb-prog-sub {
+  font: 600 11px/1.3 var(--tcg-jak);
+  color: rgba(255, 255, 255, 0.6);
+}
+
+/* ---------- the spread: still pages, the turning leaf and the edges all share one grid cell per column ---------- */
+.cb-spread {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  perspective: 2600px;
+  border-radius: 12px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+}
+.cb-spread[data-view="single"] {
+  grid-template-columns: 1fr;
+  perspective: 2200px;
+  /* One page has no facing page to land on: the leaf is cut at the page's own edges, never over the title. */
+  overflow: clip;
+}
+.cb-slot {
+  grid-row: 1;
+  display: grid;
+  min-width: 0;
+}
+.cb-slot[data-col="left"],
+.cb-slot[data-col="single"] {
+  grid-column: 1;
+}
+.cb-slot[data-col="right"] {
+  grid-column: 2;
+}
+
+.cb-page {
+  position: relative;
+  min-width: 0;
+  min-height: 100%;
+  padding: 14px 14px 30px;
+  color: var(--ink);
+  background: var(--page);
+}
+/* The gutter darkens toward the spine; on a phone the spine is the binder rings on the left. */
+.cb-page[data-side="left"] {
+  border-radius: 12px 0 0 12px;
+  background: linear-gradient(270deg, var(--page2), var(--page) 7%);
+}
+.cb-page[data-side="right"] {
+  border-radius: 0 12px 12px 0;
+  background: linear-gradient(90deg, var(--page2), var(--page) 7%);
+}
+.cb-page[data-side="single"] {
+  border-radius: 12px;
+  background: linear-gradient(90deg, var(--page2), var(--page) 5%);
+}
+.cb-page-no {
+  position: absolute;
+  bottom: 9px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font: 600 11px/1 var(--tcg-jak);
+  color: var(--sub);
+}
+
+/* The leaf: one sheet with a page on each face, turning around the spine. */
+.cb-leaf {
+  grid-row: 1;
+  position: relative;
+  z-index: 3;
+  display: grid;
+  min-width: 0;
+  transform-style: preserve-3d;
+  pointer-events: none;
+  will-change: transform;
+}
+.cb-leaf[data-side="right"] {
+  grid-column: 2;
+  transform-origin: left center;
+}
+.cb-leaf[data-side="left"] {
+  grid-column: 1;
+  transform-origin: right center;
+}
+.cb-leaf[data-side="single"] {
+  grid-column: 1;
+  transform-origin: left center;
+}
+.cb-face {
+  grid-area: 1 / 1;
+  display: grid;
+  min-width: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  overflow: hidden;
+}
+.cb-face > .cb-page {
+  box-shadow: 0 0 18px rgba(0, 0, 0, 0.18);
+}
+.cb-back {
+  transform: rotateY(180deg);
+}
+.cb-leaf[data-side="single"] .cb-back > .cb-page {
+  background: linear-gradient(270deg, var(--page2), var(--page) 10%);
+}
+/* The face turned away from the light darkens toward its free edge; the curl's sheen sweeps across it. */
+.cb-shade {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  border-radius: inherit;
+}
+.cb-leaf[data-side="right"] .cb-shade[data-face="front"],
+.cb-leaf[data-side="single"] .cb-shade[data-face="front"],
+.cb-leaf[data-side="left"] .cb-shade[data-face="back"] {
+  background: linear-gradient(90deg, rgba(40, 25, 15, 0.05), rgba(40, 25, 15, 0.45));
+}
+.cb-leaf[data-side="left"] .cb-shade[data-face="front"],
+.cb-leaf[data-side="right"] .cb-shade[data-face="back"],
+.cb-leaf[data-side="single"] .cb-shade[data-face="back"] {
+  background: linear-gradient(270deg, rgba(40, 25, 15, 0.05), rgba(40, 25, 15, 0.45));
+}
+.cb-sheen {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 45%;
+  opacity: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.5) 45%, rgba(0, 0, 0, 0.12) 60%, transparent);
+  will-change: transform, opacity;
+}
+/* The shadow the lifted leaf casts on the pages beneath, deepest at the spine. */
+.cb-cast {
+  grid-row: 1;
+  grid-column: 1 / -1;
+  position: relative;
+  z-index: 2;
+  opacity: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 22%,
+    rgba(30, 18, 10, 0.28) 46%,
+    rgba(30, 18, 10, 0.4) 50%,
+    rgba(30, 18, 10, 0.28) 54%,
+    transparent 78%
+  );
+}
+.cb-cast[data-side="single"] {
+  background: linear-gradient(90deg, rgba(30, 18, 10, 0.4), transparent 55%);
+}
+
+/* A page edge to grab: click turns, a drag pulls the leaf over. The corner shows a small curl. */
+.cb-edge {
+  grid-row: 1;
+  position: relative;
+  z-index: 4;
+  width: 22px;
+  cursor: grab;
+  touch-action: pan-y;
+}
+.cb-edge[data-dir="prev"] {
+  grid-column: 1;
+  justify-self: start;
+}
+.cb-edge[data-dir="next"] {
+  grid-column: -2;
+  justify-self: end;
+}
+.cb-edge::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  width: 22px;
+  height: 22px;
+  opacity: 0.85;
+  transition:
+    width 0.18s ease,
+    height 0.18s ease;
+}
+.cb-edge[data-dir="next"]::after {
+  right: 0;
+  border-radius: 0 0 12px 0;
+  background: linear-gradient(315deg, var(--cover) 0 45%, rgba(0, 0, 0, 0.18) 50%, var(--page2) 52%, var(--page) 100%);
+}
+.cb-edge[data-dir="prev"]::after {
+  left: 0;
+  border-radius: 0 0 0 12px;
+  background: linear-gradient(45deg, var(--cover) 0 45%, rgba(0, 0, 0, 0.18) 50%, var(--page2) 52%, var(--page) 100%);
+}
+.cb-edge:hover::after {
+  width: 34px;
+  height: 34px;
+}
+.cb-spread[data-turning] .cb-edge::after {
+  opacity: 0;
+}
+
+/* Reduced motion: no leaf, the new pages fade in. Two names so every turn restarts the animation. */
+.cb-spread[data-fade="0"] .cb-slot {
+  animation: cb-fade-a 160ms ease-out;
+}
+.cb-spread[data-fade="1"] .cb-slot {
+  animation: cb-fade-b 160ms ease-out;
+}
+@keyframes cb-fade-a {
+  from {
+    opacity: 0.2;
+  }
+}
+@keyframes cb-fade-b {
+  from {
+    opacity: 0.2;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cb-edge::after {
+    transition: none;
+  }
+}
+
+/* ---------- pager ---------- */
+.cb-pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  margin-top: 12px;
+  font: 600 12px/1 var(--tcg-jak);
+  color: rgba(255, 255, 255, 0.8);
+}
+.cb-turn,
+.cb-chip {
+  border: 0;
+  border-radius: 999px;
+  padding: 8px 14px;
+  min-height: 36px;
+  white-space: nowrap;
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  font: 600 12px/1 var(--tcg-jak);
+  cursor: pointer;
+}
+.cb-turn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.cb-chip[aria-selected="true"],
+.cb-chip[aria-pressed="true"] {
+  background: var(--trim);
+}
+.cb-turn:focus-visible,
+.cb-chip:focus-visible,
+.cb-mark:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+.cb-chips {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+/* ---------- the bookmarks: ribbons out of the right edge; along the top on a phone ---------- */
+.cb-marks {
+  grid-area: marks;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 56px;
+  margin-left: -10px;
+}
+.cb-mark {
+  --mark: var(--trim);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  min-width: 112px;
+  min-height: 52px;
+  padding: 8px 14px 8px 20px;
+  border: 0;
+  border-radius: 0 10px 10px 0;
+  background: color-mix(in srgb, var(--mark) 70%, #1a120f);
+  color: rgba(255, 255, 255, 0.85);
+  font: 700 13px/1.1 var(--tcg-jak);
+  text-align: left;
+  cursor: pointer;
+  box-shadow:
+    inset 8px 0 10px -6px rgba(0, 0, 0, 0.5),
+    0 4px 10px rgba(0, 0, 0, 0.25);
+  transform: translateX(-8px);
+  transition:
+    transform 0.2s ease,
+    background-color 0.2s ease;
+}
+.cb-mark small {
+  font: 600 11px/1 var(--tcg-jak);
+  font-variant-numeric: tabular-nums;
+  opacity: 0.75;
+}
+.cb-mark:hover {
+  transform: translateX(-3px);
+}
+.cb-mark[data-state="active"] {
+  z-index: 2;
+  background: var(--mark);
+  color: #fff;
+  transform: translateX(0);
+}
+.cb-mark[data-mark="cards"] {
+  --mark: #e0352b;
+}
+.cb-mark[data-mark="awards"] {
+  --mark: #c9952c;
+}
+.cb-mark[data-mark="profile"] {
+  --mark: #4c66cc;
+}
+.cb-mark[data-mark="character"] {
+  --mark: #4f9a5a;
+}
+@media (max-width: 820px) {
+  .cb-frame {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "tools"
+      "marks"
+      "book";
+    row-gap: 0;
+  }
+  .cb-tools {
+    margin-bottom: 16px;
+  }
+  .cb-marks {
+    flex-direction: row;
+    gap: 4px;
+    padding: 0 12px;
+    margin: 0 0 -8px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .cb-marks::-webkit-scrollbar {
+    display: none;
+  }
+  .cb-mark {
+    flex: 1 0 auto;
+    min-width: 72px;
+    min-height: 52px;
+    padding: 6px 10px 14px;
+    align-items: center;
+    text-align: center;
+    border-radius: 10px 10px 0 0;
+    box-shadow:
+      inset 0 -8px 10px -6px rgba(0, 0, 0, 0.5),
+      0 -2px 8px rgba(0, 0, 0, 0.18);
+    transform: translateY(6px);
+  }
+  .cb-mark:hover {
+    transform: translateY(3px);
+  }
+  .cb-mark[data-state="active"] {
+    transform: translateY(0);
+  }
+  .cb-book {
+    padding: 12px 10px 12px 20px;
+  }
+  .cb-book::before {
+    left: 6px;
+  }
+  .cb-book::after {
+    left: 15px;
+  }
+  .cb-page {
+    padding: 12px 10px 28px;
+  }
+  .cb-turn,
+  .cb-chip {
+    min-height: 44px;
+  }
+  .cb-chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+}
+@media (pointer: coarse) {
+  .cb-turn,
+  .cb-chip {
+    min-height: 44px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cb-mark {
+    transition: none;
+  }
+}
+
+/* ---------- a page of tiles ---------- */
+.cb-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.cb-sheet-h {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  font: 800 13px/1.2 var(--tcg-jak);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+.cb-sheet-h small {
+  font: 600 11px/1 var(--tcg-jak);
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--sub);
+  font-variant-numeric: tabular-nums;
+}
+.cb-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cb-grid-cards {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.cb-note {
+  margin: 0;
+  font: 500 12px/1.4 var(--tcg-jak);
+  color: var(--sub);
+}

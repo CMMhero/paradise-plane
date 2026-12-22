@@ -45,6 +45,7 @@ import { useParadiseModules } from "@/hooks/use-paradise-module";
 // plane web imports
 import { useNavigationItems } from "@/plane-web/components/navigations";
 import { ProjectNavigationRoot } from "@/plane-web/components/sidebar";
+import { useOpenedFromFavorite } from "@/lib/favorite-origin";
 // local imports
 import { HIGHLIGHT_CLASS, highlightIssueOnDrop } from "../../issues/issue-layouts/utils";
 
@@ -259,10 +260,13 @@ export const SidebarProjectsListItem = observer(function SidebarProjectsListItem
   useOutsideClickDetector(actionSectionRef, () => setIsMenuActive(false));
   useOutsideClickDetector(projectRef, () => projectRef?.current?.classList?.remove(HIGHLIGHT_CLASS));
 
+  const fromFavorite = useOpenedFromFavorite();
+
   useEffect(() => {
     let timeoutId: ReturnType<typeof setTimeout> | undefined;
 
-    if (URLProjectId === project?.id) {
+    // Opened from Favorites: leave the project list as it is (no opening, no scrolling).
+    if (URLProjectId === project?.id && !fromFavorite) {
       setIsProjectListOpen(true);
       // Scroll to active project
       if (projectRef.current) {
@@ -283,7 +287,7 @@ export const SidebarProjectsListItem = observer(function SidebarProjectsListItem
         clearTimeout(timeoutId);
       }
     };
-  }, [URLProjectId, project?.id, setIsProjectListOpen]);
+  }, [URLProjectId, project?.id, setIsProjectListOpen, fromFavorite]);
 
   if (!project) return null;
 

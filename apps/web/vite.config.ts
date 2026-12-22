@@ -49,6 +49,10 @@ export default defineConfig(() => ({
       // Idle detector and settings of the screensaver, mounted in every workspace page. The
       // Display itself loads on first show (core/components/plaza/screensaver.tsx).
       "@plaza/ui/screensaver": path.resolve(__dirname, "../../packages/plaza-ui/src/screensaver/index.ts"),
+      // Plaza's cosmetics alone (styled names, avatar rings, card frames) for people shown
+      // anywhere in Space. Loaded on first sight of a non-default style
+      // (core/components/plaza/plaza-cosmetics.tsx). Types: app/types/plaza-ui-cosmetics.d.ts.
+      "@plaza/ui/cosmetics": path.resolve(__dirname, "../../packages/plaza-ui/src/components/cosmetics/index.ts"),
     },
     // react-router: PlazaApp (packages/plaza-ui) merender <Routes> di dalam router Space.
     dedupe: ["react", "react-dom", "react-router", "@headlessui/react"],

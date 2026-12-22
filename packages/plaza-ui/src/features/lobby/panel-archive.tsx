@@ -7,6 +7,7 @@ import { useHostLobbyTools, type HostArchive, type HostArchiveItem } from "../..
 import { safeHref } from "../../lib/safe-href";
 import { seasonAt, seasonLabel, shiftSeason, shiftWeek, weekLabel } from "../../pages/leaderboard/api";
 import { apiJson } from "../common/http";
+import { PersonLink } from "../profiles/profile-popup";
 
 /**
  * The archive's index terminal: what Plaza already keeps of the past, read from the routes that
@@ -96,7 +97,9 @@ function CrownsShelf() {
             {week.people.map((person) => (
               <li key={person.sub} className="flex items-center gap-2">
                 <span aria-label={`Place ${person.place}`}>{MEDAL[person.place - 1]}</span>
-                <span className="min-w-0 flex-1 truncate">{person.name}</span>
+                <span className="min-w-0 flex-1 truncate">
+                  <PersonLink sub={person.sub} name={person.name} />
+                </span>
                 <span className="text-12 text-secondary tabular-nums">{person.xp} XP</span>
               </li>
             ))}

@@ -18,7 +18,7 @@ import { Input, Spinner } from "@plane/ui";
 // components
 import { Banner } from "@/components/common/banner";
 import { useGodmodeStrings } from "@/app/i18n/godmode";
-import { codeMethods, godModeSignIn, passkeyState } from "@/lib/masuk/god-mode-sign-in";
+import { codeMethods, DEFAULT_SIGN_IN_METHOD, godModeSignIn, passkeyState } from "@/lib/masuk/god-mode-sign-in";
 import type { TSignInMethod } from "@/lib/masuk/god-mode-sign-in";
 // local components
 import { AuthBanner } from "./auth-banner";
@@ -42,8 +42,9 @@ enum EErrorCodes {
  * Paradise: God Mode signs in like Space (paradise/MASUK.md, "God Mode sign-in"):
  * "Continue as" with the Space session already open, a passkey, an email code, an
  * authenticator or recovery code. The server only makes an admin session for a Super
- * Admin. The password stays as the last method: Space still accepts passwords, and it
- * is the way back in when email, passkeys and the authenticator are all unavailable.
+ * Admin. The email field opens on the password, the usual way in; the code methods sit
+ * under "Other ways", and the password is also the way back in when email, passkeys and
+ * the authenticator are all unavailable.
  */
 export function InstanceSignInForm() {
   const { s } = useGodmodeStrings();
@@ -62,8 +63,9 @@ export function InstanceSignInForm() {
   const [email, setEmail] = useState("");
   const [chosen, setChosen] = useState<TSignInMethod | undefined>(undefined);
   const [errorInfo, setErrorInfo] = useState<TAdminAuthErrorInfo | undefined>(undefined);
-  // A password error in the URL opens the password method again.
-  const method: TSignInMethod = chosen ?? (errorCode ? "password" : methods[0]);
+  // The form opens on the password; a person picks another way under "Other ways". A password error in the URL
+  // opens the password again too, even after another method was picked before the page reloaded.
+  const method: TSignInMethod = chosen ?? DEFAULT_SIGN_IN_METHOD;
 
   useEffect(() => {
     // oxlint-disable-next-line react/set-state-in-effect -- one-shot sync of URL/query param into form state

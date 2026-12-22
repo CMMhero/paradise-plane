@@ -54,7 +54,7 @@ describe("props everyone sees", () => {
   test("playing with a toy runs here and tells the room, with no free text", () => {
     const sent: unknown[] = [];
     setPlaySender((data) => sent.push(data));
-    for (const bind of ["duck", "rccar", "planes", "dartboard", "globe", "rubik", "arcade"]) {
+    for (const bind of ["duck", "rccar", "planes", "dartboard", "globe", "rubik"]) {
       const { room, object } = propOf(bind);
       setPlayFrame(frameIn(room, { self: object.stand }));
       sent.length = 0;

@@ -21,21 +21,38 @@ describe("pack designs", () => {
     expect(new Set(counts).size).toBe(PACK_KINDS.length);
   });
 
-  test.each(PACK_KINDS)("the sealed %s pack shows its tier badge, card count and odds hint", (kind) => {
-    const html = sealed(kind);
-    expect(html).toContain(`data-kind="${kind}"`);
-    expect(html).toContain(`data-tier="${packTier(kind)}"`);
-    expect(html).toContain(PACK_FACE[kind].badge);
-    expect(html).toContain(PACK_SPECS[kind].hint);
-    expect(html).toContain(`${PACK_SPECS[kind].size} CARDS PER PACK`);
-    expect(html).toContain("tcg-pk-crest");
-  });
+  test.each(PACK_KINDS)(
+    "the sealed %s pack shows its tier badge and card count, with the odds behind a ? button",
+    (kind) => {
+      const html = sealed(kind);
+      expect(html).toContain(`data-kind="${kind}"`);
+      expect(html).toContain(`data-tier="${packTier(kind)}"`);
+      expect(html).toContain(PACK_FACE[kind].badge);
+      // The odds are not printed on the stage any more: a ? button holds them (the tip opens on hover).
+      expect(html).not.toContain(PACK_SPECS[kind].hint);
+      expect(html).not.toContain("Pull rates (every card)");
+      expect(html).toContain('data-testid="pack-rates"');
+      expect(html).toContain('aria-label="Pull rates"');
+      expect(html).toContain(`${PACK_SPECS[kind].size} CARDS PER PACK`);
+      expect(html).toContain("tcg-pk-crest");
+    },
+  );
 
-  test("a note replaces the foot line but never the hint", () => {
+  test("a note replaces the foot line", () => {
     const html = sealed("deluxe", "Level 10");
     expect(html).toContain("Level 10");
     expect(html).not.toContain(PACK_FACE.deluxe.foot);
-    expect(html).toContain(PACK_SPECS.deluxe.hint);
+  });
+
+  test("a sealed pack can be opened instantly, without the show", () => {
+    expect(sealed("standard")).toContain('data-testid="pack-open-instant"');
+  });
+
+  test("the stage has a full screen button", () => {
+    const html = sealed("standard");
+    expect(html).toContain('data-testid="pack-fullscreen"');
+    expect(html).toContain('aria-label="Full screen"');
+    expect(html).toContain('aria-pressed="false"');
   });
 
   test("titles and mini packs name the tier", () => {

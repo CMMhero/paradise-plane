@@ -8,6 +8,27 @@ Date format: YYYY-MM-DD. Commit references point to this repository.
 
 ## 2026-12-22
 
+### Version 2.41.0
+
+- **2.40.0 to 2.41.0, minor.** Plaza 2.41 vendored into Space. Why minor: a
+  rebuilt Collection (one book, bookmarks), the showcase moves to the lobby, a
+  streak and XP rule change, a new profile layout and profile styles across
+  Space. Operator step: Plaza deploy with its migrations `0110` and `0111`
+  (Plaza repo); no Space migration.
+  - Collection is one book with page turns and four bookmarks; unlock dates;
+    quiet filter toolbar and one tile for every list.
+  - Showcase is a lobby menu (six slots). Profile popup from names and faces.
+  - Everyone's Plaza profile look shows in Space hover cards, mentions, profile
+    pages and member lists (Arena feature gates it).
+  - Packs: open instantly, skip, open all, full screen, ? for pull rates.
+  - Streak: comments, progress updates, attachments and new tasks count; the
+    daily pack streak freezes on weekends and holidays. A job pays XP once.
+  - Leaderboard live podium; public profile redesign; arcade game; server room
+    admins only; quieter lobby prompt.
+  - Home shows Plaza's Wrapped card again (the Space-only banner is gone).
+  - God Mode loads Space's font choices and opens sign-in on the password.
+  - Favorites no longer scroll or highlight the project list.
+
 ### Version 2.40.0
 
 - **2.39.0 to 2.40.0, minor.** Plaza 2.40 vendored into Space. Why minor: a new

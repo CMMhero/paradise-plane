@@ -1,13 +1,10 @@
 import { MessageSquare, UserRound } from "lucide-react";
-import { Link } from "react-router";
+import { useState } from "react";
 import { Button } from "../../components/ui/button";
 import { useFeatures } from "../../hooks/use-features";
 import { cn } from "../../lib/utils";
-import { usePlazaLocation } from "../../plaza-context";
+import { ProfilePopup } from "../profiles/profile-popup";
 import { useLobbyMessaging } from "./lobby-messaging";
-
-/** A colleague's Plaza profile page, under the mount (`/profile/<sub>`; the page takes a sub or a handle). */
-const profilePath = (sub: string) => `/profile/${encodeURIComponent(sub)}`;
 
 /** One labelled action: 44px tall, icon on the left, and it shrinks with its column instead of overflowing. */
 export const ACTION_BUTTON = "h-11 min-w-0 gap-1.5 px-3 max-sm:h-11 [&>span]:truncate";
@@ -22,7 +19,7 @@ type Props = {
   variant: "card" | "row";
   /** Leave out Message (your own row: you cannot message yourself). */
   self?: boolean;
-  /** After either action, for the caller to close its card. */
+  /** After Message, for the caller to close its card (View profile keeps it open under the popup). */
   onDone?: () => void;
 };
 
@@ -33,11 +30,12 @@ type Props = {
  * - Message opens the lobby's Messages panel on them (the host's own direct messages, Space's
  *   Chat), through `LobbyMessagingProvider`. Without a host chat (Plaza on its own, or Chat off)
  *   the button is left out.
- * - View profile goes to their Plaza profile through the host's router (a `Link` under the Plaza
- *   mount, like every other Plaza page link), shown only while the `profiles` feature is on.
+ * - View profile opens their profile in a popup over the room (`ProfilePopup`), so nobody leaves
+ *   the lobby to look; the popup links on to the full page. Shown only while `profiles` is on.
+ *   Closing the popup puts focus back on the button and leaves the card open.
  */
 export function PersonActions({ sub, name, variant, self = false, onDone }: Props) {
-  const { href } = usePlazaLocation();
+  const [viewing, setViewing] = useState(false);
   const profiles = useFeatures().isOn("profiles");
   const { onMessagePerson } = useLobbyMessaging();
   const message = self ? null : onMessagePerson;
@@ -64,13 +62,18 @@ export function PersonActions({ sub, name, variant, self = false, onDone }: Prop
         </Button>
       )}
       {profiles && (
-        <Button asChild variant="outline" className={ACTION_BUTTON}>
-          <Link to={href(profilePath(sub))} aria-label={`View ${name}'s profile`} onClick={onDone}>
-            <UserRound aria-hidden />
-            <span>View profile</span>
-          </Link>
+        <Button
+          variant="outline"
+          className={ACTION_BUTTON}
+          aria-label={`View ${name}'s profile`}
+          aria-haspopup="dialog"
+          onClick={() => setViewing(true)}
+        >
+          <UserRound aria-hidden />
+          <span>View profile</span>
         </Button>
       )}
+      {viewing && <ProfilePopup sub={sub} name={name} onClose={() => setViewing(false)} />}
     </div>
   );
 }
