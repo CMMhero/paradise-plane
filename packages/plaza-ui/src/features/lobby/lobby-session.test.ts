@@ -240,6 +240,23 @@ describe("presence", () => {
     expect(activity.listeners.size).toBe(0);
   });
 
+  test("/afk holds you away until you move your character", async () => {
+    const activity = fakeActivity();
+    const { session, realtime, flush, joinAs } = await setup(ME, undefined, activity.source);
+    const header = session.hold("presence");
+    await flush();
+    joinAs("ana");
+    session.setAway(true);
+    expect(presenceSent(realtime.published).at(-1)?.data).toEqual({ kind: "presence", away: true });
+    // Standing still keeps you away.
+    session.walk(null, 16);
+    expect(presenceSent(realtime.published).at(-1)?.data).toEqual({ kind: "presence", away: true });
+    // The first step brings you back.
+    session.walk({ dx: 1, dy: 0 }, 16);
+    expect(presenceSent(realtime.published).at(-1)?.data).toEqual({ kind: "presence", away: false });
+    header();
+  });
+
   test("the page and the header together listen once and report once", async () => {
     const activity = fakeActivity();
     const { session, realtime, flush, joinAs } = await setup(ME, undefined, activity.source);

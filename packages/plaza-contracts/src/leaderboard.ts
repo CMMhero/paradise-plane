@@ -102,7 +102,24 @@ export const DepartmentBoard = z.object({
 });
 export type DepartmentBoard = z.infer<typeof DepartmentBoard>;
 
-export const Leaderboard = z.discriminatedUnion("scope", [PeopleBoard, DivisionBoard, DepartmentBoard]);
+/** The people of the caller's own division, ranked by XP like the department board. */
+export const MyDivisionBoard = z.object({
+  scope: z.literal("division"),
+  season: QuarterInfo,
+  /** The caller's division; null when they have none. */
+  division: SpaceDivision.nullable(),
+  /** Every active member of the division, ranked by XP; members without XP follow, unranked. */
+  entries: z.array(BoardPerson),
+  me: BoardPerson.nullable(),
+});
+export type MyDivisionBoard = z.infer<typeof MyDivisionBoard>;
+
+export const Leaderboard = z.discriminatedUnion("scope", [
+  PeopleBoard,
+  DivisionBoard,
+  MyDivisionBoard,
+  DepartmentBoard,
+]);
 export type Leaderboard = z.infer<typeof Leaderboard>;
 
 export const TrophyPlace = z.union([z.literal(1), z.literal(2), z.literal(3)]);

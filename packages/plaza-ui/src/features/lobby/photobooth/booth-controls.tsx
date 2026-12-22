@@ -13,26 +13,13 @@ import {
   type PhotoPerson,
   type PhotoPose,
 } from "@plaza/contracts";
-import {
-  Blend,
-  Crown,
-  Frame,
-  Image,
-  Images,
-  LayoutGrid,
-  LogOut,
-  PersonStanding,
-  Smile,
-  Sparkles,
-  Users,
-  Volume2,
-  VolumeX,
-} from "lucide-react";
+import { Blend, Crown, Frame, Image, LayoutGrid, LogOut, PersonStanding, Smile, Sparkles, Users } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { PersonLink } from "../../profiles/profile-popup";
 import { BACKDROP_NAMES, FRAME_NAMES } from "./looks";
 import { EXPRESSIONS, POSES } from "./poses";
-import { BoothToolbar, OptionChip, OptionGroup, ToolbarMenu, ToolbarPill } from "./booth-toolbar";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../../components/ui/tabs";
+import { OptionChip, OptionGroup, ToolbarPill } from "./booth-toolbar";
 
 export const LAYOUT_NAMES = {
   single: "Single",
@@ -65,32 +52,27 @@ export type BoothControlsProps = {
   /** You, in the session (your pose and face), or undefined. */
   me: PhotoPerson | undefined;
   config: PhotoConfig | undefined;
-  muted: boolean;
   onPose: (pose: PhotoPose) => void;
   onExpression: (expression: PhotoExpression) => void;
   onConfig: (patch: Partial<PhotoConfig>) => void;
-  onMuted: (muted: boolean) => void;
-  onGallery: () => void;
   /** Close the studio (host) or leave it (guest). */
   onExit: () => void;
 };
 
-/** One control of the toolbar: what it is called and what its panel holds (none: it acts on tap). */
+/** One tab of the dock: what it is called and what its options are. */
 export type BoothControl = {
   id: string;
   name: string;
   text: string;
   icon: ReactNode;
-  /** The panel's options; absent for a pill that acts on tap. */
-  panel?: ReactNode;
-  onClick?: () => void;
+  /** The tab's options. */
+  panel: ReactNode;
   on?: boolean;
 };
 
 /**
- * Every setting of the studio as toolbar controls, in the order people reach for them: who is in,
- * your pose and face, then (host only) the look of the picture, then sound, your photos and the
- * way out. Each opens a small panel or acts on tap; nothing the old option list had is gone.
+ * Every setting of the studio as a dock tab: who is in, your pose and face, then (host only) the
+ * look of the picture. Sound and My photos live in the panel header, the way out in the dock.
  */
 export function boothControls(p: BoothControlsProps): BoothControl[] {
   const controls: BoothControl[] = [
@@ -247,60 +229,71 @@ export function boothControls(p: BoothControlsProps): BoothControl[] {
     );
   }
 
-  controls.push(
-    {
-      id: "sound",
-      name: p.muted
-        ? "Sounds off: turn the countdown and shutter sounds on"
-        : "Sounds on: mute the countdown and shutter",
-      text: "",
-      icon: p.muted ? <VolumeX /> : <Volume2 />,
-      on: !p.muted,
-      onClick: () => p.onMuted(!p.muted),
-    },
-    { id: "photos", name: "My photos", text: "Photos", icon: <Images />, onClick: p.onGallery },
-    {
-      id: "exit",
-      name: p.host ? "Close studio" : "Leave the studio",
-      text: p.host ? "Close" : "Leave",
-      icon: <LogOut />,
-      onClick: p.onExit,
-    },
-  );
   return controls;
 }
 
-/** The studio's settings in one scrolling row. */
-export function BoothControls(props: BoothControlsProps) {
+/** The dock's tab order: what people reach for first, the people list last. */
+const DOCK_ORDER = ["pose", "face", "layout", "backdrop", "frame", "filter", "props", "people"];
+
+/**
+ * The studio's settings as a tabbed dock: a tab row that scrolls sideways (with the way out at its
+ * end) over the active tab's options, shown inline. Radix Tabs gives the tablist/tab/tabpanel
+ * roles, roving focus and arrow keys. Guests only get the tabs they could use before.
+ */
+export function BoothDock(props: BoothControlsProps) {
+  const tabs = boothControls(props).sort((a, b) => DOCK_ORDER.indexOf(a.id) - DOCK_ORDER.indexOf(b.id));
+  const [picked, setPicked] = useState(DOCK_ORDER[0]);
+  const active = tabs.some((t) => t.id === picked) ? picked : (tabs[0]?.id ?? "");
   return (
-    <BoothToolbar label="Photo settings">
-      {boothControls(props).map((c) =>
-        c.panel ? (
-          <ToolbarMenu
-            key={c.id}
-            icon={c.icon}
-            text={c.text}
-            name={c.name}
-            on={c.on}
-            heading={panelTitle(c.id)}
-            testId={c.id}
-          >
-            {c.panel}
-          </ToolbarMenu>
-        ) : (
+    <Tabs
+      value={active}
+      onValueChange={setPicked}
+      data-testid="booth-dock"
+      className="h-full min-h-0 gap-0 border-t border-subtle bg-surface-1"
+    >
+      <div className="flex shrink-0 items-center">
+        <TabsList
+          aria-label="Photo settings"
+          data-testid="booth-tabs"
+          className="h-11 min-w-0 flex-1 flex-nowrap gap-1 overflow-y-hidden rounded-none bg-transparent px-3 py-0 [scrollbar-width:none] sm:w-auto [&::-webkit-scrollbar]:hidden"
+        >
+          {tabs.map((c) => (
+            <TabsTrigger
+              key={c.id}
+              value={c.id}
+              aria-label={c.name}
+              data-testid={`booth-tool-${c.id}`}
+              className={`h-8 flex-none gap-1.5 rounded-full px-2.5 text-12 data-[state=active]:shadow-none data-[state=active]:bg-accent-subtle data-[state=active]:text-accent-primary sm:h-8 ${c.on ? "text-accent-primary" : ""}`}
+            >
+              <span aria-hidden className="flex size-4 items-center justify-center [&>svg]:size-4">
+                {c.icon}
+              </span>
+              <span className="max-w-28 truncate">{c.text}</span>
+            </TabsTrigger>
+          ))}
+        </TabsList>
+        <div className="shrink-0 pr-3 pl-1">
           <ToolbarPill
-            key={c.id}
-            icon={c.icon}
-            text={c.text}
-            name={c.name}
-            on={c.on}
-            aria-pressed={c.id === "sound" ? c.on : undefined}
-            data-testid={`booth-tool-${c.id}`}
-            onClick={c.onClick}
+            icon={<LogOut />}
+            text={props.host ? "Close" : "Leave"}
+            name={props.host ? "Close studio" : "Leave the studio"}
+            data-testid="booth-tool-exit"
+            onClick={props.onExit}
           />
-        ),
-      )}
-    </BoothToolbar>
+        </div>
+      </div>
+      {tabs.map((c) => (
+        <TabsContent
+          key={c.id}
+          value={c.id}
+          aria-label={panelTitle(c.id)}
+          data-testid={`booth-panel-${c.id}`}
+          className="min-h-0 flex-1 gap-0 overflow-y-auto px-3 pt-1 pb-3"
+        >
+          {c.panel}
+        </TabsContent>
+      ))}
+    </Tabs>
   );
 }
 

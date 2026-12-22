@@ -1,16 +1,27 @@
-import { Volume2, VolumeX } from "lucide-react";
+import { Minus, Plus, Volume2, VolumeX } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/utils";
-import { createMusicEmote, pianoKeyFor, PIANO_KEYS, type PianoKey } from "./piano-notes";
+import {
+  clampOctave,
+  createMusicEmote,
+  keyLabel,
+  MAX_OCTAVE_SHIFT,
+  pianoKeyFor,
+  PIANO_KEYS,
+  shiftedFreq,
+  shiftedNote,
+  type PianoKey,
+} from "./piano-notes";
 import { readPlay, stepFeat, writePlay } from "./world-play";
 
 /** Notes played that earn the Fingers on the keys feat. */
 const NOTES_FOR_FEAT = 30;
 
 /**
- * The lounge keyboard: ten white keys and five sharps, played by tapping or with A S D F G H J K L
- * (white) and W E T Y U (sharp) while the panel has focus. Sound is WebAudio, created on the first
+ * The lounge keyboard: two octaves (C4 to B5), played by tapping or from the computer keyboard while the panel
+ * has focus: A S D F G H J K L ; ' and Enter are the white keys, W E T Y U O P [ ] \ the sharps. Z and X (or the
+ * octave buttons) move the whole keyboard down or up to two octaves. Sound is WebAudio, created on the first
  * key (a user gesture); the mute switch is kept per account. While you play, at most once every
  * `EMOTE_EVERY_MS` the existing `music` emote goes out, so people nearby see notes float up: no
  * new network, nothing else is sent.
@@ -63,6 +74,8 @@ function useAudio() {
 export function PianoPanel() {
   const [muted, setMuted] = useState(() => readPlay("piano.muted", false));
   const [lit, setLit] = useState<ReadonlySet<string>>(new Set());
+  const [octave, setOctave] = useState(0);
+  const octaveRef = useRef(0);
   const rootRef = useRef<HTMLDivElement>(null);
   const emote = useRef(createMusicEmote());
   const sound = useAudio();
@@ -70,7 +83,7 @@ export function PianoPanel() {
   useEffect(() => rootRef.current?.focus({ preventScroll: true }), []);
 
   const play = (piano: PianoKey) => {
-    if (!muted) sound(piano.freq);
+    if (!muted) sound(shiftedFreq(piano, octaveRef.current));
     emote.current(Date.now());
     stepFeat("play-keys", NOTES_FOR_FEAT);
     setLit((now) => new Set(now).add(piano.note));
@@ -86,10 +99,20 @@ export function PianoPanel() {
   };
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.repeat || event.metaKey || event.ctrlKey || event.altKey) return;
+    const lower = event.key.toLowerCase();
+    if (lower === "z" || lower === "x") {
+      event.preventDefault();
+      moveOctave(lower === "z" ? -1 : 1);
+      return;
+    }
     const piano = pianoKeyFor(event.key);
     if (!piano) return;
     event.preventDefault();
     play(piano);
+  };
+  const moveOctave = (by: number) => {
+    octaveRef.current = clampOctave(octaveRef.current + by);
+    setOctave(octaveRef.current);
   };
   const toggleMute = () => {
     setMuted(!muted);
@@ -114,16 +137,41 @@ export function PianoPanel() {
       aria-label="Keyboard"
     >
       <div className="flex items-center justify-between">
-        <p className="text-12 text-secondary">Tap the keys, or press A S D F G H J K L (W E T Y U for sharps).</p>
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label={muted ? "Turn sound on" : "Mute"}
-          aria-pressed={muted}
-          onClick={toggleMute}
-        >
-          {muted ? <VolumeX aria-hidden /> : <Volume2 aria-hidden />}
-        </Button>
+        <p className="text-12 text-secondary">
+          Tap the keys, or press A to &apos; and Enter (W to \ for sharps). Z and X change octave.
+        </p>
+        <div className="flex items-center gap-1">
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Octave down (Z)"
+            disabled={octave <= -MAX_OCTAVE_SHIFT}
+            onClick={() => moveOctave(-1)}
+          >
+            <Minus aria-hidden />
+          </Button>
+          <span className="min-w-14 text-center text-12 text-secondary tabular-nums" aria-live="polite">
+            {shiftedNote(PIANO_KEYS[0]!, octave)} to {shiftedNote(PIANO_KEYS.at(-1)!, octave)}
+          </span>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Octave up (X)"
+            disabled={octave >= MAX_OCTAVE_SHIFT}
+            onClick={() => moveOctave(1)}
+          >
+            <Plus aria-hidden />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={muted ? "Turn sound on" : "Mute"}
+            aria-pressed={muted}
+            onClick={toggleMute}
+          >
+            {muted ? <VolumeX aria-hidden /> : <Volume2 aria-hidden />}
+          </Button>
+        </div>
       </div>
       <div className="relative flex h-40 select-none">
         {whites.map((piano) => (
@@ -131,7 +179,7 @@ export function PianoPanel() {
             variant="ghost"
             key={piano.note}
             type="button"
-            aria-label={piano.note}
+            aria-label={shiftedNote(piano, octave)}
             onPointerDown={(event) => {
               event.preventDefault();
               play(piano);
@@ -142,7 +190,7 @@ export function PianoPanel() {
               lit.has(piano.note) && "bg-accent-primary/30",
             )}
           >
-            {piano.key.toUpperCase()}
+            {keyLabel(piano)}
           </Button>
         ))}
         {sharps.map((piano) => (
@@ -150,7 +198,7 @@ export function PianoPanel() {
             variant="ghost"
             key={piano.note}
             type="button"
-            aria-label={piano.note}
+            aria-label={shiftedNote(piano, octave)}
             onPointerDown={(event) => {
               event.preventDefault();
               play(piano);
@@ -162,7 +210,7 @@ export function PianoPanel() {
               lit.has(piano.note) && "bg-accent-primary",
             )}
           >
-            <span className="mt-auto flex h-full items-end justify-center pb-1">{piano.key.toUpperCase()}</span>
+            <span className="mt-auto flex h-full items-end justify-center pb-1">{keyLabel(piano)}</span>
           </Button>
         ))}
       </div>

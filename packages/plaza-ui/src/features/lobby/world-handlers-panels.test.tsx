@@ -13,7 +13,15 @@ import {
 import { Window } from "happy-dom";
 import { afterAll, afterEach, beforeAll, expect, test, vi } from "vite-plus/test";
 import { addDoodleStroke, clearDoodle, doodleStrokes, setDoodles } from "./doodle-store";
-import { createMusicEmote, EMOTE_EVERY_MS, pianoKeyFor, PIANO_KEYS } from "./piano-notes";
+import {
+  clampOctave,
+  createMusicEmote,
+  EMOTE_EVERY_MS,
+  pianoKeyFor,
+  PIANO_KEYS,
+  shiftedFreq,
+  shiftedNote,
+} from "./piano-notes";
 import { createStrokeSender, splitStroke, toGrid } from "./doodle-board";
 import { pollDelay, POLL_MS, stampOf } from "./cctv-feed";
 import { panelHandlers } from "./world-handlers-panels";
@@ -238,7 +246,19 @@ test("piano keys map to notes and the emote goes out at most every four seconds"
   expect(pianoKeyFor("l")?.note).toBe("D5");
   expect(pianoKeyFor("w")?.note).toBe("C#4");
   expect(["w", "e", "t", "y", "u"].map((k) => pianoKeyFor(k)?.sharp)).toEqual([true, true, true, true, true]);
+  expect(pianoKeyFor("k")?.note).toBe("C5");
+  expect(pianoKeyFor(";")?.note).toBe("E5");
+  expect(pianoKeyFor("'")?.note).toBe("F5");
+  expect(pianoKeyFor("Enter")?.note).toBe("G5");
+  expect(["o", "p", "[", "]", "\\"].map((k) => pianoKeyFor(k)?.note)).toEqual(["C#5", "D#5", "F#5", "G#5", "A#5"]);
   expect(pianoKeyFor("z")).toBeNull();
+  expect(pianoKeyFor("")).toBeNull();
+  const top = PIANO_KEYS.at(-1)!;
+  expect(top.note).toBe("B5");
+  expect(shiftedNote(top, 1)).toBe("B6");
+  expect(shiftedFreq(top, -1)).toBeCloseTo(top.freq / 2, 5);
+  expect(clampOctave(5)).toBe(2);
+  expect(clampOctave(-9)).toBe(-2);
   const freqs = PIANO_KEYS.map((key) => key.freq);
   expect(freqs).toEqual([...freqs].sort((a, b) => a - b));
   expect(PIANO_KEYS.find((key) => key.note === "A4")!.freq).toBeCloseTo(440, 0);

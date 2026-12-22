@@ -101,6 +101,7 @@ import { PhotoInvitePrompt } from "./photobooth/invite-prompt";
 import { Minimap } from "./minimap";
 import { LobbyMap } from "./lobby-map";
 import { cancelJourney, startJourney, type JourneyTarget } from "./map-journey";
+import { createPreviousPlace, type Place } from "./previous-place";
 import { loadVisited, markVisited, useVisitedRooms } from "./map-visited";
 import { useBoothListener } from "./photobooth/booth-hooks";
 import { useLobbyNameStyles } from "../../components/cosmetics";
@@ -558,12 +559,54 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
   );
   // Leaving the lobby page ends a follow: nobody to walk behind.
   useEffect(() => () => void stopFollow("asked"), []);
+  /** Where /back goes: the spot before your last jump (room picker, map walk, /tp, /room). */
+  const [previousPlace] = useState(createPreviousPlace);
+  /** A /back into another room: walk to this spot once you are in it. */
+  const pendingBack = useRef<Place | null>(null);
+  const herePlace = (): Place | null => {
+    const self = session.state.current.self;
+    return self ? { room: view.room, pos: self.pos } : null;
+  };
+  const rememberHere = () => previousPlace.remember(herePlace());
+  const goBack = (): boolean => {
+    const target = previousPlace.back(herePlace());
+    if (!target) return false;
+    cancelJourney();
+    stopFollow("asked");
+    if (target.room === view.room) walkTo(controlsRef.current, target.pos);
+    else {
+      pendingBack.current = target;
+      session.pickRoom(target.room);
+    }
+    return true;
+  };
+  useEffect(() => {
+    if (!pendingBack.current) return;
+    const timer = window.setInterval(() => {
+      const target = pendingBack.current;
+      if (!target) return window.clearInterval(timer);
+      if (target.room === view.room && view.phase === "in" && session.state.current.self) {
+        pendingBack.current = null;
+        walkTo(controlsRef.current, target.pos);
+        window.clearInterval(timer);
+      }
+    }, 250);
+    const give = window.setTimeout(() => {
+      pendingBack.current = null;
+    }, 10_000);
+    return () => {
+      window.clearInterval(timer);
+      window.clearTimeout(give);
+    };
+  }, [view.room, view.phase, session]);
   /** A walk across the building from the map; false (with a toast) when there is no way. */
   const startWalk = (target: JourneyTarget): boolean => {
+    const from = herePlace();
     if (!startJourney(target, view.room, Date.now())) {
       showToast(`No way to ${target.label} from here.`);
       return false;
     }
+    previousPlace.remember(from);
     showToast(`Walking to ${target.label}…`);
     return true;
   };
@@ -604,6 +647,7 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
     else setPanel({ kind: "tools", tool });
   };
   const pickRoom = (next: LobbyRoomId) => {
+    if (next !== view.room) rememberHere();
     session.pickRoom(next);
     setRoomsOpen(false);
     if (!layout.side) setPanel(null);
@@ -843,7 +887,9 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
       clearLog: () => session.clearLog(),
       remember: rememberPerson,
       rememberNote,
-      setAway: (on) => session.setAway(on),
+      toggleAway: () => session.toggleAway(),
+      rememberPlace: rememberHere,
+      goBack,
       open: (which) => {
         if (which === "look" || which === "showcase") return setPanel({ kind: which });
         if (!openCollection(which === "pack")) session.say("The Collection is not switched on here.");
@@ -1240,6 +1286,7 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
           isTravelling={() => session.getView().travelling}
           onLift={(object, floor) => session.rideLift(object, floor)}
           interact={interactStore}
+          ringHidden={panel !== null || liftOpen !== null || interactWith !== null || help || picker || roomsOpen}
           zoom={zoom}
           pan={pan}
           onPersonTap={(sub, at) => {

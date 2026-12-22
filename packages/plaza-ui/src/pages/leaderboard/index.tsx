@@ -10,11 +10,20 @@ import { Card } from "../../components/ui/card";
 import { Label } from "../../components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../components/ui/tabs";
-import { fetchDepartment, fetchDivisions, fetchPeople, fetchSeason, fetchTrophies, seasonAt, seasonLabel } from "./api";
+import {
+  fetchDepartment,
+  fetchDivisions,
+  fetchMyDivision,
+  fetchPeople,
+  fetchSeason,
+  fetchTrophies,
+  seasonAt,
+  seasonLabel,
+} from "./api";
 import { Skeleton } from "../../components/ui/skeleton";
 import { fetchXpMe } from "../../lib/xp";
 
-type Tab = "people" | "divisions" | "department" | "classes" | "more";
+type Tab = "people" | "divisions" | "division" | "department" | "classes" | "more";
 
 /** Tabs reach 44px on phones. */
 const TAB = "max-sm:h-11";
@@ -50,6 +59,12 @@ export function LeaderboardPage() {
   const divisions = useQuery({
     queryKey: ["leaderboard", "divisions", season],
     queryFn: () => fetchDivisions(season),
+    ...keep,
+  });
+  const myDivision = useQuery({
+    queryKey: ["leaderboard", "my-division", season],
+    queryFn: () => fetchMyDivision(season),
+    enabled: tab === "division",
     ...keep,
   });
   const dept = useQuery({
@@ -93,6 +108,9 @@ export function LeaderboardPage() {
           <TabsTrigger className={TAB} value="divisions">
             Divisions
           </TabsTrigger>
+          <TabsTrigger className={TAB} value="division">
+            My division
+          </TabsTrigger>
           <TabsTrigger className={TAB} value="department">
             My department
           </TabsTrigger>
@@ -122,6 +140,22 @@ export function LeaderboardPage() {
         <TabsContent value="divisions">
           <Status pending={divisions.isPending} failed={divisions.isError} />
           {divisions.data && <DivisionsList entries={divisions.data.entries} empty="No divisions to show yet." />}
+        </TabsContent>
+
+        <TabsContent value="division">
+          <Status pending={myDivision.isPending} failed={myDivision.isError} />
+          {myDivision.data &&
+            (myDivision.data.division ? (
+              <PeopleList
+                entries={myDivision.data.entries}
+                me={myDivision.data.me}
+                caption={`${myDivision.data.division.nama}, ${seasonLabel(myDivision.data.season.id)}`}
+                empty="Nobody in this division yet."
+                level={level}
+              />
+            ) : (
+              <Card className="text-13 text-secondary">You are not in a division in Space yet.</Card>
+            ))}
         </TabsContent>
 
         <TabsContent value="department">

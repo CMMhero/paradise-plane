@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vite-plus/test";
 import { BoothStage, type BoothStageProps } from "./booth-stage";
@@ -6,7 +7,8 @@ import { captureSequence } from "./sequence";
 const single = captureSequence({ layout: "single", phase: "posing", captured: [], retake: null });
 const base: BoothStageProps = {
   preview: <canvas aria-label="Live preview of the photo" />,
-  toolbar: <div role="toolbar" data-testid="booth-toolbar" />,
+  header: <div data-testid="booth-header" />,
+  dock: <div data-testid="booth-dock" />,
   phase: "posing",
   host: true,
   people: 1,
@@ -17,18 +19,27 @@ const base: BoothStageProps = {
 const html = (patch: Partial<BoothStageProps> = {}) => renderToStaticMarkup(<BoothStage {...base} {...patch} />);
 
 describe("BoothStage", () => {
-  test("is pinned to the top: preview first, then one row with the shutter and the toolbar", () => {
+  test("stacks header, preview and the shutter row, with the dock fixed at the bottom", () => {
     const out = html();
-    expect(out).toContain("sticky top-0");
+    expect(out.indexOf("booth-header")).toBeLessThan(out.indexOf("booth-preview"));
     expect(out.indexOf("booth-preview")).toBeLessThan(out.indexOf("booth-row"));
-    const row = out.slice(out.indexOf('data-testid="booth-row"'));
-    expect(row.indexOf("booth-shutter")).toBeLessThan(row.indexOf("booth-toolbar"));
+    expect(out.indexOf("booth-row")).toBeLessThan(out.indexOf("booth-dock"));
+    expect(out).toMatch(/class="[^"]*\bh-50\b[^"]*"[^>]*><div data-testid="booth-dock"/);
+    expect(out).not.toContain("sticky");
+    expect(out).not.toContain("booth-gallery");
+    expect(out).toContain("[@media(max-height:500px)]:flex-row");
     expect(out).toContain('aria-label="Take photo"');
   });
 
   test("the row is one 44px line and the shutter is 44px tall", () => {
     expect(html()).toMatch(/data-testid="booth-row" class="[^"]*\bh-11\b/);
     expect(html()).toMatch(/class="[^"]*\bh-11\b[^"]*"[^>]*data-testid="booth-shutter"/);
+  });
+
+  test("the studio view no longer carries the inline gallery (it stays in the header dialog)", () => {
+    const panel = readFileSync(new URL("../world-photo-booth.tsx", import.meta.url), "utf8");
+    expect(panel).not.toContain("booth-gallery");
+    expect(panel).toContain("<DialogTitle>My photos</DialogTitle>");
   });
 
   test("a group shot says so", () => {

@@ -13,7 +13,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { describe, expect, test } from "vite-plus/test";
 import {
-  BoothControls,
+  BoothDock,
   boothControls,
   FILTER_NAMES,
   LAYOUT_NAMES,
@@ -33,77 +33,47 @@ const props = (over: Partial<BoothControlsProps> = {}): BoothControlsProps => ({
   people,
   me: people[0],
   config: { ...DEFAULT_PHOTO_CONFIG, stickers: ["speech"] },
-  muted: false,
   onPose: () => {},
   onExpression: () => {},
   onConfig: () => {},
-  onMuted: () => {},
-  onGallery: () => {},
   onExit: () => {},
   ...over,
 });
 const render = (node: React.ReactNode) => renderToStaticMarkup(<MemoryRouter>{node}</MemoryRouter>);
 
-describe("BoothControls toolbar", () => {
-  test("is one horizontal row that scrolls sideways and never wraps", () => {
-    const out = render(<BoothControls {...props()} />);
-    const open = out.match(/<div role="toolbar"[^>]*>/)![0];
-    expect(open).toContain('aria-orientation="horizontal"');
-    expect(open).toContain("overflow-x-auto");
-    expect(open).toContain("flex-nowrap");
-    expect(open).toContain("snap-x");
-    expect(open).toContain("[scrollbar-width:none]");
-    expect(open).toContain("mask-image");
-    expect(open).not.toContain("flex-wrap ");
-    expect(out.match(/role="toolbar"/g)).toHaveLength(1);
+describe("BoothDock", () => {
+  test("is a tablist that scrolls sideways, with a tabpanel for the active tab only", () => {
+    const out = render(<BoothDock {...props()} />);
+    const list = out.match(/<div[^>]*role="tablist"[^>]*>/)![0];
+    expect(list).toContain("overflow-x-auto");
+    expect(list).toContain("flex-nowrap");
+    expect(list).toContain("[scrollbar-width:none]");
+    // Radix marks the inactive panels hidden; exactly one is shown, the first tab's.
+    const shown = out.match(/<div[^>]*role="tabpanel"[^>]*>/g)!.filter((p) => !p.includes(" hidden"));
+    expect(shown).toHaveLength(1);
+    expect(shown[0]).toContain('data-testid="booth-panel-pose"');
   });
 
-  test("the host gets every control; each pill has an accessible name and a 44px hit area", () => {
-    const out = render(<BoothControls {...props()} />);
-    for (const id of [
-      "people",
-      "pose",
-      "face",
-      "layout",
-      "backdrop",
-      "frame",
-      "filter",
-      "props",
-      "sound",
-      "photos",
-      "exit",
-    ])
-      expect(out).toContain(`data-testid="booth-tool-${id}"`);
-    const pills = out.match(/<button[^>]*data-testid="booth-tool-[^"]*"[^>]*>/g)!;
-    for (const pill of pills) {
-      expect(pill).toMatch(/aria-label="[^"]+"/);
-      expect(pill).toContain("after:-inset-y-1.5");
-      expect(pill).toContain("h-8");
-    }
+  test("the host gets every tab in dock order, plus the way out; each tab has an accessible name", () => {
+    const out = render(<BoothDock {...props()} />);
+    const order = [...out.matchAll(/role="tab"[^>]*data-testid="booth-tool-(\w+)"/g)].map((m) => m[1]);
+    expect(order).toEqual(["pose", "face", "layout", "backdrop", "frame", "filter", "props", "people"]);
+    expect(out).toContain('data-testid="booth-tool-exit"');
     expect(out).toContain('aria-label="Your pose: Wave"');
     expect(out).toContain('aria-label="Close studio"');
+    expect(out).not.toContain("booth-tool-sound");
+    expect(out).not.toContain("booth-tool-photos");
   });
 
-  test("a guest gets pose, face, people, sound, photos and Leave, not the look of the picture", () => {
-    const out = render(<BoothControls {...props({ host: false, me: people[1] })} />);
-    for (const id of ["people", "pose", "face", "sound", "photos", "exit"]) expect(out).toContain(`booth-tool-${id}"`);
+  test("a guest gets pose, face, people and Leave, not the look of the picture", () => {
+    const out = render(<BoothDock {...props({ host: false, me: people[1] })} />);
+    for (const id of ["people", "pose", "face", "exit"]) expect(out).toContain(`booth-tool-${id}"`);
     for (const id of ["layout", "backdrop", "frame", "filter", "props"]) expect(out).not.toContain(`booth-tool-${id}"`);
     expect(out).toContain('aria-label="Leave the studio"');
   });
 
-  test("sound toggles on tap and says its state", () => {
-    let muted: boolean | null = null;
-    const sound = boothControls(props({ onMuted: (m) => (muted = m) })).find((c) => c.id === "sound")!;
-    expect(sound.panel).toBeUndefined();
-    sound.onClick!();
-    expect(muted).toBe(true);
-    expect(render(<BoothControls {...props({ muted: true })} />)).toMatch(
-      /aria-pressed="false"[^>]*booth-tool-sound|booth-tool-sound[^>]*aria-pressed="false"/,
-    );
-  });
-
-  test("every option of the old list is in a panel", () => {
-    const panels = Object.fromEntries(boothControls(props()).map((c) => [c.id, c.panel ? render(c.panel) : ""]));
+  test("every option of the old list is in a tab", () => {
+    const panels = Object.fromEntries(boothControls(props()).map((c) => [c.id, render(c.panel)]));
     for (const id of PHOTO_POSES) expect(panels.pose).toContain(POSES[id].name);
     for (const id of PHOTO_EXPRESSIONS) expect(panels.face).toContain(EXPRESSIONS[id].name);
     for (const id of PHOTO_LAYOUTS) expect(panels.layout).toContain(LAYOUT_NAMES[id]);

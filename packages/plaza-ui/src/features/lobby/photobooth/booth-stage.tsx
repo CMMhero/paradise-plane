@@ -7,8 +7,10 @@ import type { Sequence } from "./sequence";
 export type BoothStageProps = {
   /** The live preview canvas with its cell marks. */
   preview: ReactNode;
-  /** The one-row settings toolbar (`BoothControls`). */
-  toolbar: ReactNode;
+  /** The panel header: head count, sound, My photos. */
+  header: ReactNode;
+  /** The tabbed settings dock (`BoothDock`). */
+  dock: ReactNode;
   phase: string;
   host: boolean;
   people: number;
@@ -18,12 +20,22 @@ export type BoothStageProps = {
 };
 
 /**
- * The pinned top of the studio panel: the live preview, a thin progress bar for a strip, then one
- * row with the shutter and every setting. It sticks to the top of the panel's scroller so the
- * gallery below scrolls underneath it, and its chrome stays under ~70 px so the preview is large
- * while people pose. On a short landscape phone the preview and the row sit side by side.
+ * The studio view: header, then a preview that takes the remaining height with a slim row (the
+ * shutter, or the guest's wait note) and the shot progress under it, then the fixed-height dock
+ * with every setting at the bottom. Nothing here scrolls the page. On a short landscape phone the
+ * preview column and the dock sit side by side.
  */
-export function BoothStage({ preview, toolbar, phase, host, people, sequence, onStart, onCancel }: BoothStageProps) {
+export function BoothStage({
+  preview,
+  header,
+  dock,
+  phase,
+  host,
+  people,
+  sequence,
+  onStart,
+  onCancel,
+}: BoothStageProps) {
   const counting = phase === "countdown";
   const composing = phase === "composing";
   const busy = counting || composing;
@@ -36,76 +48,74 @@ export function BoothStage({ preview, toolbar, phase, host, people, sequence, on
       : "";
   const shootName = people > 1 ? "Take photo for everyone" : "Take photo";
   return (
-    <div
-      data-testid="booth-stage"
-      className="sticky top-0 z-10 flex flex-col gap-2 bg-surface-1 px-4 pt-3 pb-2 [@media(max-height:500px)]:flex-row [@media(max-height:500px)]:items-center"
-    >
-      <div className="flex min-w-0 flex-col gap-1.5 [@media(max-height:500px)]:max-w-[45%]">
-        <div
-          data-testid="booth-preview"
-          className="relative mx-auto flex w-full max-w-96 justify-center [@media(max-height:500px)]:mx-0"
-        >
-          {preview}
-          {composing ? (
-            <div
-              data-testid="booth-developing"
-              role="status"
-              className="absolute inset-0 flex items-center justify-center rounded-md bg-black/40 text-14 text-white"
-            >
-              Developing...
-            </div>
-          ) : null}
-          {phase === "error" ? (
-            <p
-              role="alert"
-              className="absolute inset-0 flex items-center justify-center rounded-md bg-black/60 p-4 text-center text-14 text-white"
-            >
-              The picture could not be made in this browser.
-            </p>
-          ) : null}
+    <div data-testid="booth-stage" className="flex h-full min-h-0 flex-col [@media(max-height:500px)]:flex-row">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 px-4 pt-3 pb-2">
+        {header}
+        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-1.5">
+          <div data-testid="booth-preview" className="relative flex min-h-0 w-full max-w-96 justify-center">
+            {preview}
+            {composing ? (
+              <div
+                data-testid="booth-developing"
+                role="status"
+                className="absolute inset-0 flex items-center justify-center rounded-md bg-black/40 text-14 text-white"
+              >
+                Developing...
+              </div>
+            ) : null}
+            {phase === "error" ? (
+              <p
+                role="alert"
+                className="absolute inset-0 flex items-center justify-center rounded-md bg-black/60 p-4 text-center text-14 text-white"
+              >
+                The picture could not be made in this browser.
+              </p>
+            ) : null}
+          </div>
+          <ShotProgress sequence={sequence} />
         </div>
-        <ShotProgress sequence={sequence} />
-      </div>
-
-      <div data-testid="booth-row" className="flex h-11 min-w-0 items-center gap-1 [@media(max-height:500px)]:flex-1">
-        {host ? (
-          busy && counting ? (
-            <Button
-              data-testid="booth-stop"
-              variant="secondary"
-              className="h-11 min-h-11 shrink-0 gap-1.5 rounded-full px-4 text-14 max-sm:h-11"
-              onClick={onCancel}
-            >
-              <Square aria-hidden className="size-3.5 fill-current" />
-              Stop
-            </Button>
+        <div data-testid="booth-row" className="flex h-11 shrink-0 items-center justify-center gap-1">
+          {host ? (
+            busy && counting ? (
+              <Button
+                data-testid="booth-stop"
+                variant="secondary"
+                className="h-11 min-h-11 shrink-0 gap-1.5 rounded-full px-4 text-14 max-sm:h-11"
+                onClick={onCancel}
+              >
+                <Square aria-hidden className="size-3.5 fill-current" />
+                Stop
+              </Button>
+            ) : (
+              <Button
+                data-testid="booth-shutter"
+                aria-label={shootName}
+                className="h-11 min-h-11 shrink-0 gap-1.5 rounded-full px-4 text-14 font-semibold max-sm:h-11"
+                disabled={busy}
+                aria-busy={busy}
+                onClick={onStart}
+              >
+                <Camera aria-hidden className="size-4.5" />
+                {composing ? "Wait" : sequence.total > 1 ? `Take ${sequence.total}` : "Take"}
+              </Button>
+            )
           ) : (
-            <Button
-              data-testid="booth-shutter"
-              aria-label={shootName}
-              className="h-11 min-h-11 shrink-0 gap-1.5 rounded-full px-4 text-14 font-semibold max-sm:h-11"
-              disabled={busy}
-              aria-busy={busy}
-              onClick={onStart}
+            <p
+              data-testid="booth-wait"
+              className="flex h-8 shrink-0 items-center gap-1 rounded-full bg-layer-2 px-2.5 text-12 text-secondary"
             >
-              <Camera aria-hidden className="size-4.5" />
-              {composing ? "Wait" : sequence.total > 1 ? `Take ${sequence.total}` : "Take"}
-            </Button>
-          )
-        ) : (
-          <p
-            data-testid="booth-wait"
-            className="flex h-8 shrink-0 items-center gap-1 rounded-full bg-layer-2 px-2.5 text-12 text-secondary"
-          >
-            <Hourglass aria-hidden className="size-3.5" />
-            Host shoots
-            <span className="sr-only">: the host starts the countdown.</span>
+              <Hourglass aria-hidden className="size-3.5" />
+              Host shoots
+              <span className="sr-only">: the host starts the countdown.</span>
+            </p>
+          )}
+          <p className="sr-only" role="status" data-testid="booth-status">
+            {status}
           </p>
-        )}
-        {toolbar}
-        <p className="sr-only" role="status" data-testid="booth-status">
-          {status}
-        </p>
+        </div>
+      </div>
+      <div className="h-50 shrink-0 [@media(max-height:500px)]:h-auto [@media(max-height:500px)]:w-[min(24rem,50%)]">
+        {dock}
       </div>
     </div>
   );

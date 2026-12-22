@@ -81,8 +81,8 @@ export const COMMANDS: readonly CommandSpec[] = [
     description: "A short note beside your name; empty clears it",
     args: [{ kind: "note", name: "note", optional: true }],
   },
-  { name: "away", category: "status", description: "Show as away", args: [] },
-  { name: "back", category: "status", description: "Show as here again", args: [] },
+  { name: "afk", category: "status", description: "Switch between away and here", args: [] },
+  { name: "back", category: "status", description: "Go back to where you were before you jumped", args: [] },
   { name: "help", category: "panels", description: "List the commands you can use", args: [], shortcut: "help" },
   { name: "collection", category: "panels", description: "Open your Collection", args: [], shortcut: "collection" },
   { name: "pack", category: "panels", description: "Open your waiting packs", args: [], shortcut: "packs" },
@@ -557,7 +557,7 @@ export type ParsedCommand =
   | {
       name:
         | "help"
-        | "away"
+        | "afk"
         | "back"
         | "seat"
         | "stand"
@@ -651,7 +651,7 @@ export function parseCommand(input: string, ctx: CommandContext): ParseResult {
   if (emote) return { ok: true, command: { name: "emote", emote } };
   switch (spec.name) {
     case "help":
-    case "away":
+    case "afk":
     case "back":
     case "seat":
     case "stand":

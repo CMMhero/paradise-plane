@@ -1,0 +1,25 @@
+{
+  "version": "2.42.1",
+  "date": "2026-12-22",
+  "entries": [
+    {
+      "type": "Added",
+      "text": "Leaderboard has a My division tab, so you can see who in your division is ahead this season."
+    },
+    {
+      "type": "Changed",
+      "text": "In the photo booth, pose, layout, filter and the other settings now sit in tabs at the bottom. Your photos are behind the My photos button."
+    },
+    {
+      "type": "Changed",
+      "text": "In the lobby, /away is now /afk. Type it again or move your character to come back."
+    },
+    {
+      "type": "Changed",
+      "text": "/back now takes you to where you were before you jumped with the room list, the map or a command."
+    },
+    { "type": "Added", "text": "The lounge piano has two octaves and more keys. Z and X change the octave." },
+    { "type": "Changed", "text": "Your own row on the leaderboard no longer has a line down its left side." },
+    { "type": "Fixed", "text": "The ring around an object in the lobby now hides while an app or panel is open." }
+  ]
+}
