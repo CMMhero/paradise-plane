@@ -28,6 +28,7 @@ from rest_framework.test import APIClient
 from plane.db.models import (
     DEFAULT_STATES,
     Issue,
+    IssueActivity,
     JabatanOrganisasi,
     PersetujuanPenugasan,
     Project,
@@ -240,6 +241,27 @@ class TestKetepatanAlurPersetujuan:
         _setujui(bos, workspace, divisi, _ajukan(staf, workspace, divisi, issue_id))
 
         assert _ketepatan_di_laporan(bos, workspace, issue_id) == (TEPAT_WAKTU, 1, 0)
+
+    @pytest.mark.django_db
+    def test_due_date_dimundurkan_ke_sebelum_dibuat_tetap_terlambat(self, workspace, staf, bos, divisi):
+        # Tenggat hidup 3 hari lalu, lalu dimundurkan ke sebelum tugas dibuat.
+        tenggat = _hari_ini() - timedelta(days=3)
+        issue_id = _buat(staf, workspace, divisi, tenggat, dibuat_hari_lalu=5)
+        mundur = _hari_ini() - timedelta(days=9)
+        issue = Issue.objects.get(pk=issue_id)
+        IssueActivity.objects.create(
+            issue=issue,
+            project=issue.project,
+            workspace=issue.workspace,
+            actor=staf,
+            field="target_date",
+            old_value=str(tenggat),
+            new_value=str(mundur),
+        )
+        Issue.objects.filter(pk=issue_id).update(target_date=mundur)
+        _setujui(bos, workspace, divisi, _ajukan(staf, workspace, divisi, issue_id))
+
+        assert _ketepatan_di_laporan(bos, workspace, issue_id) == (TERLAMBAT, 0, 1)
 
     @pytest.mark.django_db
     def test_dicatat_di_hari_tenggat_masih_bisa_terlambat(self, workspace, staf, bos, divisi):

@@ -16,7 +16,8 @@ tiap modul menulis `tanggal_selesai <= target_date` sendiri.
 Tugas yang dibuat sesudah Due date-nya adalah pekerjaan yang lupa dicatat: yang
 terlambat pencatatannya, bukan pekerjaannya. Ia tepat waktu, kapan pun kemudian
 diajukan atau disetujui. Tugas yang dibuat pada atau sebelum Due date memakai Due
-date itu apa adanya.
+date itu apa adanya, dan tidak bisa dilepas dengan memundurkan Due date ke hari
+sebelum tugas dibuat: yang tetap dinilai adalah Due date sebelum dimundurkan.
 
 "Diajukan" = saat pengajuan yang disetujui dibuat, untuk tugas lewat persetujuan;
 `completed_at` untuk yang lain. Persetujuan yang lambat tidak pernah membuat tugas
@@ -40,7 +41,7 @@ from datetime import date, timedelta
 
 # Django imports
 from django.db.models import BooleanField, DateField, F, OuterRef, Q, Subquery, Value
-from django.db.models.functions import Cast, Coalesce, TruncDate
+from django.db.models.functions import Cast, Coalesce, Now, NullIf, TruncDate
 
 # Module imports
 from plane.utils import aturan
@@ -64,7 +65,7 @@ def ketepatan(hari_diajukan: date, target_date: date | None, dicatat_belakangan:
 
 def ketepatan_tugas(issue) -> str:
     """`ketepatan` untuk Issue selesai yang dimuat dengan `anotasi_ketepatan()`."""
-    return ketepatan(issue.hari_diajukan, issue.target_date, issue.dicatat_belakangan)
+    return ketepatan(issue.hari_diajukan, issue.tenggat_dinilai if issue.target_date else None, issue.dicatat_belakangan)
 
 
 def _saat_diajukan():
@@ -83,6 +84,29 @@ def _saat_diajukan():
     )
 
 
+def _tenggat_sebelum_dimundurkan(zona):
+    """Due date yang masih berlaku saat seseorang memundurkannya ke sebelum hari tugas
+    dibuat (sebelum tugas selesai); NULL kalau tidak pernah. `old_value` kosong = ""."""
+    from plane.db.models import IssueActivity  # noqa: PLC0415
+
+    return Subquery(
+        IssueActivity.objects.filter(
+            issue_id=OuterRef("pk"),
+            field="target_date",
+            created_at__lt=Coalesce(OuterRef("completed_at"), Now()),
+        )
+        .annotate(
+            dari=Cast(NullIf("old_value", Value("")), DateField()),
+            ke=Cast(NullIf("new_value", Value("")), DateField()),
+            hari_dibuat=TruncDate("issue__created_at", tzinfo=zona, output_field=DateField()),
+        )
+        .filter(dari__gte=F("hari_dibuat"), ke__lt=F("hari_dibuat"))
+        .order_by("created_at")
+        .values("dari")[:1],
+        output_field=DateField(),
+    )
+
+
 def anotasi_ketepatan() -> dict:
     """Anotasi Issue yang dibutuhkan `ketepatan_tugas` dan semua `q_*` di bawah.
 
@@ -92,12 +116,15 @@ def anotasi_ketepatan() -> dict:
     """
     zona = zona_kantor()
     if aturan.get_bool(LATE_FROM_RECORDED_DAY):
+        tenggat_dinilai = Coalesce(_tenggat_sebelum_dimundurkan(zona), F("target_date"), output_field=DateField())
         dicatat_belakangan = Coalesce(
-            Cast(Q(target_date__lt=TruncDate("created_at", tzinfo=zona)), BooleanField()), Value(False)
+            Cast(Q(tenggat_dinilai__lt=TruncDate("created_at", tzinfo=zona)), BooleanField()), Value(False)
         )
     else:
+        tenggat_dinilai = F("target_date")
         dicatat_belakangan = Value(False, output_field=BooleanField())
     return {
+        "tenggat_dinilai": tenggat_dinilai,
         "tanggal_selesai": TruncDate("completed_at", tzinfo=zona),
         "hari_diajukan": TruncDate(
             Coalesce(_saat_diajukan(), F("completed_at")), tzinfo=zona, output_field=DateField()
@@ -113,9 +140,9 @@ def q_dicatat_sebelum_tenggat() -> Q:
 
 def q_tepat_waktu() -> Q:
     """Dicatat belakangan, atau diajukan pada/sebelum Due date. Butuh `anotasi_ketepatan()`."""
-    return Q(target_date__isnull=False) & (Q(dicatat_belakangan=True) | Q(hari_diajukan__lte=F("target_date")))
+    return Q(target_date__isnull=False) & (Q(dicatat_belakangan=True) | Q(hari_diajukan__lte=F("tenggat_dinilai")))
 
 
 def q_terlambat() -> Q:
     """Diajukan sesudah Due date yang berlaku. Butuh `anotasi_ketepatan()`."""
-    return Q(target_date__isnull=False, dicatat_belakangan=False, hari_diajukan__gt=F("target_date"))
+    return Q(target_date__isnull=False, dicatat_belakangan=False, hari_diajukan__gt=F("tenggat_dinilai"))
