@@ -198,7 +198,8 @@ class TestWorkYear:
         assert staf["decided"] == {"total": 0, "approved": 0, "rejected": 0, "avg_hours": None}
         manager = _tahun(org, org.manager).json()["approvals"]
         assert manager["requested"]["total"] == 0
-        assert (manager["decided"]["total"], manager["decided"]["approved"], manager["decided"]["rejected"]) == (2, 1, 1)
+        decided = manager["decided"]
+        assert (decided["total"], decided["approved"], decided["rejected"]) == (2, 1, 1)
         assert manager["decided"]["avg_hours"] == 1.0  # 2 jam dan 0 jam
 
     def test_komentar_catatan_waktu_dan_irama(self, plaza, org):
@@ -253,7 +254,8 @@ class TestWorkYear:
 
     def test_departemen_tanpa_tugas_selesai_tanpa_peringkat(self, plaza, org):
         dep = _tahun(org, org.staf).json()["organization"]["departments"][0]
-        assert (dep["completed_items"], dep["my_completed"], dep["share"], dep["rank"], dep["of"]) == (0, 0, None, None, 0)
+        got = (dep["completed_items"], dep["my_completed"], dep["share"], dep["rank"], dep["of"])
+        assert got == (0, 0, None, None, 0)
 
     def test_draf_dan_triage_tidak_dihitung(self, plaza, org):
         triage = State.objects.create(

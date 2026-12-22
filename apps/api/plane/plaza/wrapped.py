@@ -239,13 +239,15 @@ class PlazaWorkYearEndpoint(PlazaView):
         selesai_qs = dasar.filter(selesai)
         tanggal_selesai = TruncDate("completed_at", tzinfo=JAKARTA)
         # Tanggal selesai dihitung di zona Jakarta (bukan zona aktif Django).
-        tepat = selesai_qs.filter(target_date__isnull=False).annotate(hari=tanggal_selesai).aggregate(
-            rated=Count("id", distinct=True),
-            on_time=Count("id", distinct=True, filter=Q(hari__lte=F("target_date"))),
+        tepat = (
+            selesai_qs.filter(target_date__isnull=False)
+            .annotate(hari=tanggal_selesai)
+            .aggregate(
+                rated=Count("id", distinct=True),
+                on_time=Count("id", distinct=True, filter=Q(hari__lte=F("target_date"))),
+            )
         )
-        tercepat = (
-            selesai_qs.select_related("project").annotate(lama=durasi).order_by("lama", "id").first()
-        )
+        tercepat = selesai_qs.select_related("project").annotate(lama=durasi).order_by("lama", "id").first()
         terlama = (
             selesai_qs.select_related("project").annotate(lama=durasi).order_by("-lama", "-id").first()
             if tercepat
@@ -311,16 +313,25 @@ class PlazaWorkYearEndpoint(PlazaView):
         # Irama: jumlah kejadian per hari Jakarta dari tiga sumber (dibuat, selesai, komentar).
         per_hari = defaultdict(int)
         for hari, n in (
-            pernah.annotate(hari=TruncDate("created_at", tzinfo=JAKARTA)).order_by().values_list("hari").annotate(n=Count("id"))
+            pernah.annotate(hari=TruncDate("created_at", tzinfo=JAKARTA))
+            .order_by()
+            .values_list("hari")
+            .annotate(n=Count("id"))
         ):
             per_hari[hari] += n
         for hari, n in (
-            selesai_qs.annotate(hari=tanggal_selesai).order_by().values_list("hari").annotate(n=Count("id", distinct=True))
+            selesai_qs.annotate(hari=tanggal_selesai)
+            .order_by()
+            .values_list("hari")
+            .annotate(n=Count("id", distinct=True))
         ):
             per_hari[hari] += n
         jumlah_komentar = 0
         for hari, n in (
-            komentar_qs.annotate(hari=TruncDate("created_at", tzinfo=JAKARTA)).order_by().values_list("hari").annotate(n=Count("id"))
+            komentar_qs.annotate(hari=TruncDate("created_at", tzinfo=JAKARTA))
+            .order_by()
+            .values_list("hari")
+            .annotate(n=Count("id"))
         ):
             per_hari[hari] += n
             jumlah_komentar += n
