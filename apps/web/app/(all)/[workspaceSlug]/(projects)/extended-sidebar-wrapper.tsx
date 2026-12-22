@@ -52,8 +52,10 @@ export const ExtendedSidebarWrapper = observer(function ExtendedSidebarWrapper(p
         className
       )}
       style={{
-        left: `${storedValue ?? SIDEBAR_WIDTH}px`,
-        width: `${EXTENDED_SIDEBAR_WIDTH}px`,
+        // Panel ini melayang di sebelah sidebar utama. Di layar sempit ia bergeser ke kiri, menutup
+        // sebagian sidebar, alih-alih melewati tepi kanan atau menyusut jadi celah yang tak terpakai.
+        left: `max(0px, min(${storedValue ?? SIDEBAR_WIDTH}px, calc(100vw - ${EXTENDED_SIDEBAR_WIDTH}px)))`,
+        width: `min(${EXTENDED_SIDEBAR_WIDTH}px, 100vw)`,
       }}
     >
       {children}

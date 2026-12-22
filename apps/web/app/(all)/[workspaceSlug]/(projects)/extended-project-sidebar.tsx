@@ -99,7 +99,7 @@ export const ExtendedProjectSidebar = observer(function ExtendedProjectSidebar()
             <span className="py-1.5 text-13 font-semibold text-tertiary">Departments</span>
           </div>
           <div className="ml-auto flex w-full items-center gap-1.5 rounded-md border border-subtle bg-surface-1 px-2.5 py-1">
-            <SearchIcon className="h-3.5 w-3.5 text-placeholder" />
+            <SearchIcon className="h-3.5 w-3.5 shrink-0 text-placeholder" />
             <Input
               mode="true-transparent"
               className="w-full max-w-[234px] p-0 placeholder:text-placeholder"

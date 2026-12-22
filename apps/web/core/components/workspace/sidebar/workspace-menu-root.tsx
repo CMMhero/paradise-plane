@@ -158,13 +158,16 @@ export const WorkspaceMenuRoot = observer(function WorkspaceMenuRoot(props: Work
                   className={cn(
                     "fixed z-21 mt-1 flex w-[19rem] origin-top-left flex-col divide-y divide-subtle rounded-popover border-[0.5px] border-strong bg-surface-1 shadow-raised-200 outline-none",
                     {
-                      "top-11 left-14": variant === "sidebar",
-                      "top-10 left-4": variant === "top-navigation",
+                      "top-11 left-14 max-w-[calc(100vw-4.5rem)]": variant === "sidebar",
+                      "top-10 left-4 max-w-[calc(100vw-2rem)]": variant === "top-navigation",
                     }
                   )}
                 >
-                  <div className="vertical-scrollbar flex scrollbar-sm max-h-96 flex-col items-start justify-start overflow-x-hidden overflow-y-scroll">
-                    <span className="sticky top-0 z-21 h-full w-full flex-shrink-0 truncate rounded-md bg-surface-1 px-4 pt-3 pb-1 text-left text-13 font-medium text-placeholder">
+                  <div className="vertical-scrollbar flex scrollbar-sm max-h-[min(24rem,70dvh)] flex-col items-start justify-start overflow-x-hidden overflow-y-scroll">
+                    <span
+                      className="sticky top-0 z-21 h-full w-full flex-shrink-0 truncate rounded-md bg-surface-1 px-4 pt-3 pb-1 text-left text-13 font-medium text-placeholder"
+                      title={currentUser?.email}
+                    >
                       {currentUser?.email}
                     </span>
                     {workspacesList ? (

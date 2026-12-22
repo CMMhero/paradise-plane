@@ -212,9 +212,10 @@ export function ResizableSidebar({
           className
         )}
         style={{
-          width: `${isCollapsed ? 0 : width}px`,
-          minWidth: `${isCollapsed ? 0 : width}px`,
-          maxWidth: `${isCollapsed ? 0 : width}px`,
+          // `min(..., 100vw - 2rem)`: lebar tersimpan (sampai 350px) tak boleh melebihi layar 320px.
+          width: isCollapsed ? "0px" : `min(${width}px, calc(100vw - 2rem))`,
+          minWidth: isCollapsed ? "0px" : `min(${width}px, calc(100vw - 2rem))`,
+          maxWidth: isCollapsed ? "0px" : `min(${width}px, calc(100vw - 2rem))`,
         }}
         aria-label="Main sidebar"
         data-prevent-outside-click={isLayarSempit}
@@ -268,7 +269,7 @@ export function ResizableSidebar({
           !showPeek ? "w-0" : "w-full"
         )}
         style={{
-          width: `${width}px`,
+          width: `min(${width}px, calc(100vw - 2rem))`,
         }}
         onMouseEnter={handlePeekEnter}
         onMouseLeave={handlePeekLeave}

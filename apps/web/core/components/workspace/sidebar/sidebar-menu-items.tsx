@@ -92,7 +92,7 @@ export const SidebarMenuItems = observer(function SidebarMenuItems() {
           <Disclosure.Button
             as="button"
             type="button"
-            className="flex w-full items-center gap-1 text-left text-13 font-semibold whitespace-nowrap text-placeholder"
+            className="flex min-w-0 flex-1 items-center gap-1 text-left text-13 font-semibold whitespace-nowrap text-placeholder"
             onClick={() => toggleListDisclosure(!isWorkspaceMenuOpen)}
           >
             {/* TANPA aria-label, dan itu disengaja. Tombol ini sudah punya teks
@@ -101,7 +101,7 @@ export const SidebarMenuItems = observer(function SidebarMenuItems() {
                 ada di locale mana pun, jadi yang dibacakan pembaca layar adalah
                 nama kunci mentah, bukan nama tombolnya. Keadaan buka/tutup sudah
                 disampaikan `aria-expanded` yang dipasang Headless UI sendiri. */}
-            <span className="text-13 font-semibold">{t("common.workspace")}</span>
+            <span className="truncate text-13 font-semibold">{t("common.workspace")}</span>
           </Disclosure.Button>
           <div className="pointer-events-none flex items-center opacity-0 group-hover:pointer-events-auto group-hover:opacity-100">
             <Disclosure.Button

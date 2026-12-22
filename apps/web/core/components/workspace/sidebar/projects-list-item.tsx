@@ -382,18 +382,22 @@ export const SidebarProjectsListItem = observer(function SidebarProjectsListItem
                     <div className="grid size-4 flex-shrink-0 place-items-center">
                       <Logo logo={project.logo_props} size={16} />
                     </div>
-                    <p className="truncate text-13 font-medium text-secondary">{project.name}</p>
+                    <p className="truncate text-13 font-medium text-secondary" title={project.name}>
+                      {project.name}
+                    </p>
                   </Disclosure.Button>
                 ) : (
                   <div className="flex w-full flex-grow items-center gap-1.5 text-left select-none">
                     <div className="grid size-4 flex-shrink-0 place-items-center">
                       <Logo logo={project.logo_props} size={16} />
                     </div>
-                    <p className="truncate text-13 font-medium text-secondary">{project.name}</p>
+                    <p className="truncate text-13 font-medium text-secondary" title={project.name}>
+                      {project.name}
+                    </p>
                   </div>
                 )}
               </ControlLink>
-              <div className="flex items-center gap-1">
+              <div className="flex shrink-0 items-center gap-1">
                 <CustomMenu
                   customButton={
                     <MenuTriggerIcon

@@ -169,7 +169,7 @@ export const SidebarProjectsList = observer(function SidebarProjectsList() {
               <Disclosure.Button
                 as="button"
                 type="button"
-                className="flex w-full items-center gap-1 text-left text-13 font-semibold whitespace-nowrap text-placeholder"
+                className="flex min-w-0 flex-1 items-center gap-1 text-left text-13 font-semibold whitespace-nowrap text-placeholder"
                 onClick={() => toggleListDisclosure(!isAllProjectsListOpen)}
                 aria-label={t(
                   isAllProjectsListOpen
@@ -177,9 +177,9 @@ export const SidebarProjectsList = observer(function SidebarProjectsList() {
                     : "aria_labels.projects_sidebar.open_projects_menu"
                 )}
               >
-                <span className="text-13 font-semibold">{t("projects")}</span>
+                <span className="truncate text-13 font-semibold">{t("projects")}</span>
               </Disclosure.Button>
-              <div className="flex items-center gap-1">
+              <div className="flex shrink-0 items-center gap-1">
                 <IconButton
                   variant="ghost"
                   size="sm"

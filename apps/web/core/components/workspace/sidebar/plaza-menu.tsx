@@ -73,10 +73,10 @@ export const SidebarPlazaMenu = observer(function SidebarPlazaMenu() {
         <Disclosure.Button
           as="button"
           type="button"
-          className="flex w-full items-center gap-1 text-left text-13 font-semibold whitespace-nowrap text-placeholder"
+          className="flex min-w-0 flex-1 items-center gap-1 text-left text-13 font-semibold whitespace-nowrap text-placeholder"
           onClick={() => setOpen(!isOpen)}
         >
-          <span className="text-13 font-semibold">{t("plaza.title")}</span>
+          <span className="truncate text-13 font-semibold">{t("plaza.title")}</span>
         </Disclosure.Button>
         <div className="pointer-events-none flex items-center opacity-0 group-hover:pointer-events-auto group-hover:opacity-100">
           <Disclosure.Button
@@ -105,9 +105,13 @@ export const SidebarPlazaMenu = observer(function SidebarPlazaMenu() {
               <div key={item.key} className="group/nav-row flex items-center gap-0.5">
                 <Link href={`${base}${item.path}`} onClick={handleLinkClick} className="min-w-0 flex-1">
                   <SidebarNavItem isActive={isPlazaItemActive(pathname, base, item.path)}>
-                    <div className="flex items-center gap-1.5 py-[1px]">
-                      <PlazaNavIcon name={item.icon} />
-                      <p className="text-13 leading-5 font-medium">{plazaLabel(t, item)}</p>
+                    <div className="flex min-w-0 items-center gap-1.5 py-[1px]">
+                      <span className="flex shrink-0 items-center">
+                        <PlazaNavIcon name={item.icon} />
+                      </span>
+                      <p className="truncate text-13 leading-5 font-medium" title={plazaLabel(t, item)}>
+                        {plazaLabel(t, item)}
+                      </p>
                     </div>
                   </SidebarNavItem>
                 </Link>

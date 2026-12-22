@@ -51,7 +51,7 @@ const SidebarDropdownItem = observer(function SidebarDropdownItem(props: TProps)
         })}
       >
         <div className="flex items-center justify-between gap-1 rounded-sm p-1 text-13 text-primary">
-          <div className="relative flex w-[80%] items-center justify-start gap-2.5">
+          <div className="relative flex min-w-0 flex-1 items-center justify-start gap-2.5">
             <span
               className={`relative flex h-8 w-8 flex-shrink-0 items-center justify-center border-subtle p-2 text-14 font-medium uppercase ${
                 !workspace?.logo_url && "rounded-md bg-[#026292] text-on-color"
@@ -67,13 +67,13 @@ const SidebarDropdownItem = observer(function SidebarDropdownItem(props: TProps)
                 (workspace?.name?.[0] ?? "...")
               )}
             </span>
-            <div className="w-[inherit]">
+            <div className="min-w-0 flex-1">
               <div
                 className={`truncate text-left text-13 font-medium text-ellipsis ${workspaceSlug === workspace.slug ? "" : "text-secondary"}`}
               >
                 {workspace.name}
               </div>
-              <div className="flex w-fit gap-2 text-13 text-tertiary capitalize">
+              <div className="flex w-fit max-w-full gap-2 text-13 text-tertiary capitalize">
                 <span>{getUserRole(workspace.role)?.toLowerCase() || "guest"}</span>
                 <div className="m-auto h-1 w-1 rounded-full bg-layer-1/50" />
                 <span className="capitalize">{t("member", { count: workspace.total_members || 0 })}</span>
@@ -90,7 +90,7 @@ const SidebarDropdownItem = observer(function SidebarDropdownItem(props: TProps)
         </div>
         {workspace.id === activeWorkspace?.id && (
           <>
-            <div className="mt-2 mb-1 flex gap-2">
+            <div className="mt-2 mb-1 flex flex-wrap gap-2">
               {[EUserPermissions.ADMIN, EUserPermissions.MEMBER].includes(workspace?.role) && (
                 <Link
                   href={`/${workspace.slug}/settings`}

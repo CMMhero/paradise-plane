@@ -53,9 +53,11 @@ export const SidebarItemBase = observer(function SidebarItemBase({ item, additio
     <div className="group/nav-row flex items-center gap-0.5">
       <Link href={itemHref} onClick={handleLinkClick} className="min-w-0 flex-1">
         <SidebarNavItem isActive={!fromFavorite && item.highlight(pathname, itemHref)}>
-          <div className="flex items-center gap-1.5 py-[1px]">
-            {icon}
-            <p className="text-13 leading-5 font-medium">{label}</p>
+          <div className="flex min-w-0 items-center gap-1.5 py-[1px]">
+            <span className="flex shrink-0 items-center">{icon}</span>
+            <p className="truncate text-13 leading-5 font-medium" title={label}>
+              {label}
+            </p>
           </div>
           {additionalRender?.(item.key, slug)}
         </SidebarNavItem>
