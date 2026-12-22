@@ -1,10 +1,10 @@
 import { isAway, LOBBY_ROOMS, type LobbyOnline, type LobbyRoomId } from "@plaza/contracts";
 import { ChevronDown, DoorOpen, Search } from "lucide-react";
 import { useId, useRef, useState, type KeyboardEvent } from "react";
+import { PersonAvatar, StatusDot } from "../../components/person-avatar";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { cn } from "../../lib/utils";
-import { AvatarSwatch } from "./avatar-swatch";
 import { ModerateMenu } from "./moderation";
 import { ACTION_BUTTON, PersonActions } from "./person-actions";
 import { dedupeOnline, peopleSections } from "./presence-order";
@@ -187,17 +187,12 @@ function PersonRow({
         onFocus={onFocus}
         className="h-auto min-h-11 w-full justify-start gap-3 px-2 py-1.5 text-left font-regular whitespace-normal hover:bg-layer-transparent-hover aria-expanded:bg-transparent active:not-aria-[haspopup]:translate-y-0 max-sm:h-auto"
       >
-        <span className="relative shrink-0">
-          <AvatarSwatch avatar={person.avatar} initials={person.initials} photo={person.photo} size={32} />
-          <span
-            role="img"
-            aria-label={away ? "Away" : "Online"}
-            className={cn(
-              "absolute -right-0.5 -bottom-0.5 size-3 rounded-full ring-2 ring-surface-1",
-              away ? "bg-warning-primary" : "bg-success-primary",
-            )}
-          />
-        </span>
+        <PersonAvatar
+          name={person.name}
+          url={person.picture ?? person.photo}
+          sub={person.sub}
+          dot={<StatusDot status={away ? "away" : "online"} />}
+        />
         <span className="min-w-0 flex-1">
           <span className="flex min-w-0 items-baseline gap-1 text-14">
             <span data-person-name className="min-w-0 truncate font-medium">

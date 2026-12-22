@@ -85,6 +85,13 @@
       "cycles": "進行中的週期",
       "cycles_empty": "沒有正在進行的週期。",
       "view_all": "查看全部"
+    },
+    "wrapped": {
+      "title": "你的 {year} Wrapped 已準備好",
+      "description": "你在 Paradise 的一年，十幾張投影片：經驗值、最佳卡牌和你的人設。",
+      "cta": "立即觀看",
+      "dismiss": "關閉",
+      "region": "Plaza Wrapped {year}"
     }
   }
 }

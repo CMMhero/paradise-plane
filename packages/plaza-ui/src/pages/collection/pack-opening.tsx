@@ -9,7 +9,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
-import { PACK_SPECS, packTier, type PackKind } from "@plaza/contracts";
+import { PACK_SPECS, packCategoryName, packTier, type PackCategory, type PackKind } from "@plaza/contracts";
 import { CardInspector, type Inspected } from "../../components/cards/card-inspector";
 import { finishLabel, RARE_GLOW, RARITY_INFO, type CardDef } from "../../components/cards/card-model";
 import { CARD_BY_ID, SERIES_1, SERIES_TOTAL } from "../../components/cards/catalog";
@@ -39,20 +39,6 @@ const rarityLines = (kind: PackKind) =>
   (Object.entries(PACK_SPECS[kind].rates) as [keyof typeof RARITY_INFO, number][]).filter(([, rate]) => rate > 0);
 
 export { PACK_FACE };
-
-/** The pulls of a locally rolled (simulated) pack, in the shape the open call returns them. */
-export function localPulls(
-  rolled: readonly { cardId: string; rarity: Pull["rarity"]; finish: Pull["finish"] }[],
-): Pull[] {
-  return rolled.map((pull, slot) => ({
-    slot,
-    card_id: pull.cardId,
-    rarity: pull.rarity,
-    finish: pull.finish,
-    serial: null,
-    is_new: false,
-  }));
-}
 
 type Dealt = { pull: Pull; card: CardDef };
 
@@ -104,11 +90,13 @@ function SealedPack({
   onTear,
   ripped,
   kind,
+  category,
   note,
 }: {
   onTear: () => void;
   ripped: boolean;
   kind: PackKind;
+  category: PackCategory;
   note: string | null;
 }) {
   const face_ = PACK_FACE[kind];
@@ -128,17 +116,18 @@ function SealedPack({
       </div>
       <div className="tcg-pk-count" aria-hidden>
         {PACK_SPECS[kind].size}
-        <small>CARDS</small>
+        <small>{PACK_SPECS[kind].sizeLabel === "God" ? "CARDS" : `CARDS · ${PACK_SPECS[kind].sizeLabel}`}</small>
       </div>
       <div className="tcg-pk-logo">
         <b>PARADISE TCG</b>
         <small>SERIES 1 · STOCKYARD</small>
         <em className="tcg-pk-kind" data-testid="pack-tier">
-          {face_.badge}
+          {category ? `${face_.badge} · ${packCategoryName(category).toUpperCase()}` : face_.badge}
         </em>
       </div>
       <div className="tcg-pk-art">{art && <img src={cardArtUrl(art.art)} alt="" draggable={false} />}</div>
       <div className="tcg-pk-foot">
+        {category ? `${packCategoryName(category).toUpperCase()} ONLY · ` : ""}
         {PACK_SPECS[kind].size} CARDS PER PACK
         <i className="tcg-pk-hint" data-testid="pack-hint">
           {PACK_SPECS[kind].hint}
@@ -343,15 +332,14 @@ function StackCard({
 export function PackStage({
   packId,
   kind = "standard",
+  category = null,
   note = null,
-  local,
   onFinished,
 }: {
   packId: string;
   kind?: PackKind;
+  category?: PackCategory;
   note?: string | null;
-  /** Simulation: these pulls are dealt instead of calling the open API, and nothing is saved or refetched. */
-  local?: readonly Pull[];
   onFinished: (pulls: readonly Pull[]) => void;
 }) {
   const queries = useQueryClient();
@@ -380,7 +368,7 @@ export function PackStage({
   }, []);
 
   const opening = useMutation({
-    mutationFn: () => (local ? Promise.resolve({ pack_id: packId, cards: [...local] }) : openPack(packId)),
+    mutationFn: () => openPack(packId),
   });
 
   useEffect(() => {
@@ -487,8 +475,8 @@ export function PackStage({
   useEffect(() => {
     if (!finished) return;
     onFinished(dealt.map((d) => d.pull));
-    if (!local) void queries.invalidateQueries({ queryKey: CARDS_ME_KEY });
-  }, [finished, dealt, onFinished, queries, local]);
+    void queries.invalidateQueries({ queryKey: CARDS_ME_KEY });
+  }, [finished, dealt, onFinished, queries]);
 
   const revealIndex = flow.phase === "reveal" ? flow.index : dealt.length;
   const stack = flow.phase === "reveal" ? dealt.slice(flow.index) : [];
@@ -541,6 +529,7 @@ export function PackStage({
       data-testid="pack-stage"
       data-phase={flow.phase}
       data-kind={kind}
+      data-category={category ?? "mixed"}
       {...preventStageDefaults}
     >
       <div className="tcg-hint" aria-live="polite">
@@ -565,7 +554,7 @@ export function PackStage({
       <canvas className="tcg-fx" ref={fxRef} />
 
       {(flow.phase === "sealed" || flow.phase === "ripping") && !packGone && (
-        <SealedPack onTear={tear} ripped={flow.phase === "ripping"} kind={kind} note={note} />
+        <SealedPack onTear={tear} ripped={flow.phase === "ripping"} kind={kind} category={category} note={note} />
       )}
 
       {flow.phase === "reveal" && (
@@ -635,12 +624,12 @@ export function PackStage({
 
       <div className="tcg-stage-ui">
         {flow.phase === "sealed" && (
-          <Button variant="default" onClick={tear}>
+          <Button variant="default" className="max-sm:h-11" onClick={tear}>
             Open without dragging
           </Button>
         )}
         {opening.isError && (
-          <Button variant="default" onClick={() => opening.mutate()}>
+          <Button variant="default" className="max-sm:h-11" onClick={() => opening.mutate()}>
             Could not open the pack. Try again
           </Button>
         )}

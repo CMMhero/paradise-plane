@@ -61,10 +61,6 @@ async function render(overrides: Partial<HudProps> = {}) {
         count={3}
         online
         muted={false}
-        seated={false}
-        nearSeat={false}
-        door={null}
-        area={null}
         link="good"
         hints
         bottom="4rem"
@@ -82,13 +78,10 @@ async function render(overrides: Partial<HudProps> = {}) {
           },
         }}
         toast={null}
-        focusOffer={null}
         todayBlocks={null}
         interactWith={null}
         onInteract={() => {}}
         onCloseInteract={() => {}}
-        onSitOrStand={() => {}}
-        onOpenLink={() => {}}
         {...overrides}
       />
     );
@@ -178,5 +171,13 @@ test("Recenter shows only while the room is dragged away from you, and brings th
   await act(async () => recenter.click());
   expect(pan.get()).toBeNull();
   expect(button("Recenter on you")).toBeUndefined();
+  await unmount();
+});
+
+test("the overlay offers nothing to do where you stand: that is the one prompt's job", async () => {
+  const { host, unmount } = await render();
+  const names = [...host.querySelectorAll("button")].map((element) => element.getAttribute("aria-label") ?? "");
+  expect(names.some((name) => /^(Enter|Sit|Stand|Lie|Wake|Start a focus|Use the computer)/.test(name))).toBe(false);
+  expect(host.textContent).not.toMatch(/\bEnter\b|Sit\b|Stand up|Lie down|Start a focus block/);
   await unmount();
 });

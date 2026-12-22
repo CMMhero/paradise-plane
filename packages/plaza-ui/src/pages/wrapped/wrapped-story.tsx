@@ -45,6 +45,8 @@ export type WrappedStoryProps = {
   canSave?: boolean;
   saving?: boolean;
   onSave?: () => void;
+  /** Why the last save failed, flashed once on the stage. */
+  saveError?: string | null;
   /** The last slide was reached (once per mount). */
   onFinished?: () => void;
   onClose: () => void;
@@ -55,7 +57,16 @@ export type WrappedStoryProps = {
  * arrow keys, space and Esc, ~5.6 s per slide. Sound is off until the mute toggle turns it on.
  * Under `prefers-reduced-motion` slides only fade and never advance on their own.
  */
-export function WrappedStory({ stats, previewLabel, canSave, saving, onSave, onFinished, onClose }: WrappedStoryProps) {
+export function WrappedStory({
+  stats,
+  previewLabel,
+  canSave,
+  saving,
+  onSave,
+  saveError,
+  onFinished,
+  onClose,
+}: WrappedStoryProps) {
   const slides = useMemo(() => buildSlides(stats), [stats]);
   const [state, dispatch] = useReducer(storyReducer, slides.length, initialStory);
   const [reduced] = useState(prefersReducedMotion);
@@ -203,6 +214,12 @@ export function WrappedStory({ stats, previewLabel, canSave, saving, onSave, onF
     setNotice(text);
     setTimeout(() => setNotice((n) => (n === text ? null : n)), 3000);
   };
+
+  useEffect(() => {
+    if (saveError) flash(saveError);
+    // flash only sets state; it is not a dependency of the message.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [saveError]);
 
   const actions = (
     <>

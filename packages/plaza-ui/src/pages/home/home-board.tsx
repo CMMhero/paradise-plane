@@ -78,6 +78,8 @@ export type HomeBoardViewProps = {
   customizing?: boolean;
   /** Customizing ended (Done saved, or Cancel). */
   onCustomizingChange?: (customizing: boolean) => void;
+  /** The host shows its own Wrapped entry card: leave Plaza's welcome and replay banner out. */
+  hideWrapped?: boolean;
 };
 
 /**
@@ -87,7 +89,13 @@ export type HomeBoardViewProps = {
  * to any device. A hidden tile keeps its place; outside Customize the rest close up over it. On a
  * phone the grid folds into two columns in the same order.
  */
-export function HomeBoardView({ hostEnabled = [], fallback, customizing, onCustomizingChange }: HomeBoardViewProps) {
+export function HomeBoardView({
+  hostEnabled = [],
+  fallback,
+  customizing,
+  onCustomizingChange,
+  hideWrapped = false,
+}: HomeBoardViewProps) {
   const features = useFeatures();
   const hosted = useHostWidgets();
   const home = useHome();
@@ -225,7 +233,7 @@ export function HomeBoardView({ hostEnabled = [], fallback, customizing, onCusto
 
   return (
     <section className="flex flex-col gap-3" aria-label="Home widgets">
-      {!draft && <WrappedHome />}
+      {!draft && !hideWrapped && <WrappedHome />}
       {(draft || ownButton) && (
         <header className="flex flex-wrap items-center justify-end gap-2">
           {draft ? (

@@ -8,7 +8,7 @@ import { percent } from "../api";
 import { cn } from "../../../lib/utils";
 import { PeopleStyles, PersonName as StyledPersonName } from "../../../components/cosmetics";
 import { MovementBadge } from "./movement";
-import { PersonAvatar } from "./person-avatar";
+import { PersonAvatar } from "../../../components/person-avatar";
 import { PinnedBar, usePinnedRow } from "./pinned";
 
 const rankText = (rank: number | null) => (rank === null ? "–" : String(rank));

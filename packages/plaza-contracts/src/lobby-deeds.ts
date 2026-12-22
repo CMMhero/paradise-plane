@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { LobbyRoomId } from "./lobby.ts";
+import { planeNear } from "./lobby-plane.ts";
 
 /**
  * Deeds (v2.39): small things the browser sees and the server checks, for easter eggs and for
@@ -39,6 +40,8 @@ export type LobbyDeedDef = {
   window?: readonly [number, number];
   /** Count deeds: the least time between two counted repeats. Default `DEED_GAP_MS`. */
   gapMs?: number;
+  /** Only while the plane is in the sky (lobby-plane.ts); the clock decides, so the server can check it. */
+  moment?: "plane";
 };
 
 /** The default gap between two counted repeats of one deed. */
@@ -206,6 +209,19 @@ export const LOBBY_DEEDS = [
     description: "Stay still in the musholla for one full minute.",
     rooms: ["musholla"],
   },
+  {
+    id: "plane-look",
+    kind: "egg",
+    name: "Lihat ke atas",
+    emoji: "🛫",
+    hint: "Every so often something passes far above the office. Look up.",
+    description:
+      "Be at a window, or out in the garden, when the plane passes over the office. In the garden you only see its shadow.",
+    hard: true,
+    // Rooms with sky: windows in the top wall, or the open garden. plaza-ui's easter-eggs.test.ts keeps this in step with `roomHasSky`.
+    rooms: ["lounge", "cafe", "rest", "garden", "training", "warehouse"],
+    moment: "plane",
+  },
 
   // ---- Counted play ----
   {
@@ -267,6 +283,10 @@ export const LobbyDeedRequest = z.object({ kind: z.literal("deed"), id: LobbyDee
 
 /** Minutes since midnight in Jakarta (UTC+7, no daylight saving) for an instant. */
 export const jakartaMinutes = (at: Date): number => (at.getUTCHours() * 60 + at.getUTCMinutes() + 7 * 60) % (24 * 60);
+
+/** Whether a deed that needs the plane in the sky has it at `at` (true when it names no moment). */
+export const inDeedMoment = (deed: Pick<LobbyDeedDef, "moment">, at: Date): boolean =>
+  deed.moment !== "plane" || planeNear(at.getTime());
 
 /** Whether `at` falls in a deed's Jakarta time window (true when it has none). */
 export const inDeedWindow = (deed: Pick<LobbyDeedDef, "window">, at: Date): boolean => {

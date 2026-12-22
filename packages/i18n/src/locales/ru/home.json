@@ -85,6 +85,13 @@
       "cycles": "Активные циклы",
       "cycles_empty": "Нет активных циклов.",
       "view_all": "Показать все"
+    },
+    "wrapped": {
+      "title": "Ваш Wrapped {year} готов",
+      "description": "Ваш год в Paradise в дюжине слайдов: XP, лучшая карта и ваша персона.",
+      "cta": "Смотреть",
+      "dismiss": "Закрыть",
+      "region": "Plaza Wrapped {year}"
     }
   }
 }

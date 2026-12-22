@@ -22,6 +22,7 @@ import { PlazaForm } from "./form";
 import { DailyPackSettings } from "./daily-pack-settings";
 import { GiftPacks } from "./gift-packs";
 import { KataPipaAnswers } from "./kata-pipa-answers";
+import { PackSimulation } from "./pack-simulation";
 import { PlazaCatalog } from "./plaza-catalog";
 
 const PlazaPage = observer(function PlazaPage(_props: Route.ComponentProps) {
@@ -50,6 +51,12 @@ const PlazaPage = observer(function PlazaPage(_props: Route.ComponentProps) {
             description="Send card packs to all members, to an organization group, or to chosen people."
           >
             <GiftPacks enabled={formattedConfig.PLAZA_ENABLED === "1"} />
+          </Section>
+          <Section
+            title="Pack simulation"
+            description="Open pretend packs with the real odds and catalog. Nothing is saved."
+          >
+            <PackSimulation />
           </Section>
           <Section
             title="Collectibles"

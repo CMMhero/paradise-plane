@@ -8,6 +8,29 @@ Date format: YYYY-MM-DD. Commit references point to this repository.
 
 ## 2026-12-22
 
+### Version 2.40.0
+
+- **2.39.0 to 2.40.0, minor.** Plaza 2.40 vendored into Space. Why minor: a new
+  data kind (the showcase takes anything a person owns) and a menu and layout
+  change across the Collection, plus a God Mode screen. No Space migration.
+  - Pack simulation and admin tools left the Collection (Plaza and Space). The
+    pack simulator now lives only in God Mode, Plaza tab.
+  - Lobby building map and corner map draw the real rooms, not emoji tiles.
+  - One interaction prompt in the lobby; the old action-bar buttons are gone.
+  - Collection: a preview and detail dialog for every collectible, a Showcase
+    strip, "Show off" on every owned item, a phone menu and filter sheet.
+  - Packs are now size x category: XS to XL (3, 5, 8, 12, 20 cards) and a
+    category such as Flange, Pipe or Valve (or Mixed). God Mode gifts and the
+    daily pack can pick both.
+  - Wrapped has division and department, work items by status, approvals,
+    rhythm (days, streaks) and Plaza stats. Space gains the signed endpoint
+    `users/<sub>/work-year/`. Space's home page shows one Wrapped card.
+  - People lists in Plaza show the real Space profile picture.
+  - Easter egg: a plane crosses the sky now and then (seen through lobby
+    windows; only its shadow on the garden grass).
+  - Operator steps: Plaza first, migrations 0090 (showcase kinds) and 0100
+    (pack categories), then Space (no Space migration).
+
 ### Version 2.39.0
 
 - **2.38.0 to 2.39.0, minor.** Plaza 2.39 (collection hub, XP rebalance, Series 2

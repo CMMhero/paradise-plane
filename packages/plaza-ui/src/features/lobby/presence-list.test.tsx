@@ -253,3 +253,15 @@ test("a search box past eight people filters by name; Escape clears it", async (
   expect(view.rows()).toHaveLength(11);
   await view.unmount();
 });
+
+test("a row shows the person's picture slot with the online dot, not the drawn character", async () => {
+  const view = await render([
+    person("me", "Marvel"),
+    person("b", "Budi Santoso", { picture: "/api/assets/v2/static/x/" }),
+  ]);
+  const row = view.row("Budi");
+  expect(row.querySelector('[data-testid="person-avatar"]')).not.toBeNull();
+  expect(row.querySelector('[aria-label="Online"]')).not.toBeNull();
+  expect(row.textContent).toContain("BS");
+  await view.unmount();
+});

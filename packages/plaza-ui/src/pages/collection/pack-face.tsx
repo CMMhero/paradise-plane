@@ -1,4 +1,4 @@
-import { PACK_SPECS, packTier, type PackKind } from "@plaza/contracts";
+import { PACK_SPECS, packCategoryName, packTier, type PackCategory, type PackKind } from "@plaza/contracts";
 import { cn } from "../../lib/utils";
 import "./pack-stage.css";
 
@@ -13,6 +13,11 @@ export type PackFace = {
 };
 
 export const PACK_FACE: Record<PackKind, PackFace> = {
+  mini: {
+    badge: "BRONZE",
+    foot: "A QUICK PULL",
+    burst: { count: 8, power: 0.5, colors: ["#d99a5b", "#f6c995"] },
+  },
   standard: {
     badge: "BRONZE",
     foot: "1 PACK EVERY LEVEL",
@@ -44,12 +49,25 @@ export const PACK_FACE: Record<PackKind, PackFace> = {
   },
 };
 
-/** "Gold · Deluxe pack"; the God Pack is already its own name. */
-export const packTitle = (kind: PackKind): string =>
-  kind === "god" ? PACK_SPECS.god.label : `${PACK_SPECS[kind].tier} · ${PACK_SPECS[kind].label}`;
+/**
+ * "Gold · Deluxe pack" for a Mixed pack, "Flanges pack · L" for a category pack; the God Pack is
+ * already its own name.
+ */
+export function packTitle(kind: PackKind, category: PackCategory = null): string {
+  const { sizeLabel } = PACK_SPECS[kind];
+  if (category) return `${packCategoryName(category)} pack${sizeLabel === "God" ? "" : ` · ${sizeLabel}`}`;
+  return kind === "god" ? PACK_SPECS.god.label : `${PACK_SPECS[kind].tier} · ${PACK_SPECS[kind].label}`;
+}
+
+/** "L · 12 cards", "10 cards" for the God Pack. */
+export function packSizeLine(kind: PackKind): string {
+  const { sizeLabel, size } = PACK_SPECS[kind];
+  return sizeLabel === "God" ? `${size} cards` : `${sizeLabel} · ${size} cards`;
+}
 
 /** One silhouette per tier, on a 48 grid: shield, double-chevron shield, crown, gem, sunburst. */
 const CREST: Record<PackKind, string> = {
+  mini: "M24 8 38 13v10c0 8-6 14-14 17C16 37 10 31 10 23V13Z",
   standard: "M24 4 40 10v13c0 10-7 17-16 21C15 40 8 33 8 23V10Z",
   premium:
     "M24 4 40 10v13c0 10-7 17-16 21C15 40 8 33 8 23V10ZM14 17l10 7 10-7v5l-10 7-10-7ZM14 25l10 7 10-7v4l-10 7-10-7Z",
@@ -71,7 +89,15 @@ export function PackCrest({ kind, className }: { kind: PackKind; className?: str
  * A small sealed pack for lists and cards: the tier's material, crest, name and card count. Static
  * art, no animation; the opening stage draws the full wrapper.
  */
-export function PackMini({ kind, className }: { kind: PackKind; className?: string }) {
+export function PackMini({
+  kind,
+  category = null,
+  className,
+}: {
+  kind: PackKind;
+  category?: PackCategory;
+  className?: string;
+}) {
   const spec = PACK_SPECS[kind];
   return (
     <div
@@ -79,12 +105,13 @@ export function PackMini({ kind, className }: { kind: PackKind; className?: stri
       data-testid="pack-mini"
       data-kind={kind}
       data-tier={packTier(kind)}
+      data-category={category ?? "mixed"}
       role="img"
-      aria-label={`${spec.label}, ${spec.tier}`}
+      aria-label={`${category ? `${packCategoryName(category)} pack` : spec.label}, ${spec.tier}, ${packSizeLine(kind)}`}
     >
       <PackCrest kind={kind} />
-      <b>{PACK_FACE[kind].badge}</b>
-      <span>{spec.size} cards</span>
+      <b>{category ? packCategoryName(category).toUpperCase() : PACK_FACE[kind].badge}</b>
+      <span>{packSizeLine(kind)}</span>
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import type { SeasonTrophy } from "@plaza/contracts";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vite-plus/test";
 import { elbow, gateValve } from "../../components/cards/fixtures";
@@ -16,21 +17,27 @@ const covers: CardsMe["covers"] = [
 ];
 
 describe("covers", () => {
-  test("a locked cover is disabled and shows what unlocks it; the picked one is pressed", () => {
-    const html = renderToStaticMarkup(<CoverPicker covers={covers} selected="bara" onPick={() => {}} />);
+  const picker = (extra: Partial<React.ComponentProps<typeof CoverPicker>> = {}) =>
+    renderToStaticMarkup(
+      <QueryClientProvider client={new QueryClient()}>
+        <CoverPicker covers={covers} selected="bara" onPick={() => {}} {...extra} />
+      </QueryClientProvider>,
+    );
+
+  test("every cover is a tile with its real cover drawn; a locked one is dimmed, says what unlocks it and stays tappable", () => {
+    const html = picker();
     expect(html).toMatch(/<button[^>]*aria-pressed="true"[^>]*data-cover="bara"/);
-    expect(html).toMatch(/<button[^>]*disabled=""[^>]*data-cover="leather"[^>]*data-locked="true"/);
+    expect(html).toMatch(/<button[^>]*data-cover="leather"[^>]*data-locked="true"/);
+    expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*data-cover="leather"/);
+    expect(html.match(/data-preview="cover"/g)).toHaveLength(3);
     expect(html).toContain("Reach level 10");
     expect(html).toContain("Coming with Wrapped");
-    expect(html).not.toMatch(/data-cover="bara"[^>]*disabled/);
+    // Only the unlocked, unused cover would get a one-tap Use; here the only unlocked one is in use.
+    expect(html).not.toContain("tcg-cover-use");
   });
 
   test("a failed pick shows its message", () => {
-    expect(
-      renderToStaticMarkup(
-        <CoverPicker covers={covers} selected="bara" error="That cover is still locked." onPick={() => {}} />,
-      ),
-    ).toContain("still locked");
+    expect(picker({ error: "That cover is still locked." })).toContain("still locked");
   });
 });
 

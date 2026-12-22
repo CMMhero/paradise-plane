@@ -1,6 +1,7 @@
 {
   "extends": "@plane/typescript-config/react-router.json",
   "compilerOptions": {
+    "allowImportingTsExtensions": true,
     "noImplicitOverride": false,
     "exactOptionalPropertyTypes": false,
     "noUnusedParameters": false,

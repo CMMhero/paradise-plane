@@ -9,7 +9,6 @@ import {
   type LobbyRoomDef,
   type ObjectUse,
   type RoomDoor,
-  type RoomObject,
   type Seat,
   type SeasonId,
 } from "@plaza/contracts";
@@ -36,7 +35,7 @@ import type { PetFrame } from "./pets-layer";
 import { drawCrittersAbove, drawCrittersBelow } from "./critters";
 import { drawInteractOutline } from "./interact-outline";
 import type { InteractTarget } from "./interact-targets";
-import { drawLying, drawObjectFocus, drawObjects, drawStatus, restSpotOf, seatPose, tagLift } from "./world-draw";
+import { drawLying, drawObjects, drawStatus, restSpotOf, seatPose, tagLift } from "./world-draw";
 import { drawPlasters } from "./world-office-kit";
 import { activityMotion, darkness, drawAirborne, drawDarkness } from "./world-fx";
 import { drawSayings } from "./world-play";
@@ -75,8 +74,6 @@ export type Scene = {
   photos: PhotoCache;
   /** Room objects in use (steam rising), by id. See world-draw.ts. */
   objects?: ReadonlyMap<string, ObjectUse>;
-  /** The object E would use where you stand: outlined, with its verb. */
-  focusObject?: RoomObject | null;
   /** The target the interaction prompt selected (interact-targets.ts): ringed in the room. */
   interact?: { target: InteractTarget | null };
   /** The room's cats and dogs this frame (pets-layer.ts), drawn in among the people by `y`. */
@@ -539,7 +536,6 @@ export function drawScene(ctx: CanvasRenderingContext2D, scene: Scene) {
     drawDarkness(ctx, room, dark);
   });
   if (season) guarded(ctx, "season light", () => drawSeasonLight(ctx, { ...scene, season, dark }));
-  guarded(ctx, "object focus", () => drawObjectFocus(ctx, scene));
   if (scene.interact?.target)
     guarded(ctx, "interact outline", () =>
       drawInteractOutline(ctx, {

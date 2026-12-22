@@ -2,9 +2,8 @@ import type { CollectionMe } from "@plaza/contracts";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
-import { describe, expect, test, vi } from "vite-plus/test";
-import { simStore } from "../../lib/collection-sim";
-import { CollectionHub, equipErrorMessage, equipPick } from "./collection-page";
+import { describe, expect, test } from "vite-plus/test";
+import { CollectionHub, equipErrorMessage } from "./collection-page";
 import { packCounts, overallCompletion } from "./collection-model";
 import { CollectionApiError } from "../../lib/collection-api";
 
@@ -50,11 +49,11 @@ const fixture = {
   season_rewards: [],
 } as unknown as CollectionMe;
 
-const html = (admin = false) =>
+const html = () =>
   renderToStaticMarkup(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter initialEntries={["/collection?tab=borders"]}>
-        <CollectionHub data={fixture} name="Ana Test" isAdmin={admin} />
+        <CollectionHub data={fixture} name="Ana Test" />
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -70,8 +69,11 @@ describe("collection hub", () => {
     expect(out).not.toContain("Simulation");
   });
 
-  test("only admins see the simulation switch", () => {
-    expect(html(true)).toContain("Simulation");
+  test("no admin tools: no simulation switch, pack grants or admin catalog tab", () => {
+    const out = html();
+    expect(out).not.toContain("Simulation");
+    expect(out).not.toContain("Admin catalog");
+    expect(out).not.toContain("Grant packs");
   });
 
   test("pack counts by kind skip empty kinds", () => {
@@ -83,28 +85,12 @@ describe("collection hub", () => {
   });
 });
 
-describe("equip", () => {
-  test("in the simulation nothing is written, no fetch", async () => {
-    const fetchSpy = vi.fn();
-    vi.stubGlobal("fetch", fetchSpy);
-    const write = vi.fn();
-    const simulate = vi.fn((pick) => simStore.equip(pick));
-    const wrote = await equipPick({ simulated: true, pick: { border: "shimmer" }, write, simulate });
-    expect(wrote).toBe(false);
-    expect(write).not.toHaveBeenCalled();
-    expect(fetchSpy).not.toHaveBeenCalled();
-    expect(simStore.get().equipped.border).toBe("shimmer");
-    simStore.reset();
-    vi.unstubAllGlobals();
-  });
-
-  test("for real it writes, and a locked answer shows the server message", async () => {
-    const write = vi.fn(async () => undefined);
-    expect(await equipPick({ simulated: false, pick: { border: "none" }, write, simulate: vi.fn() })).toBe(true);
-    expect(write).toHaveBeenCalledWith({ border: "none" });
+describe("equip errors", () => {
+  test("a locked answer shows the server message, or a plain fallback", () => {
     expect(equipErrorMessage(new CollectionApiError(403, "locked", { message: "Reach level 12" }))).toBe(
       "Reach level 12",
     );
     expect(equipErrorMessage(new CollectionApiError(403, "locked", null))).toBe("That one is still locked.");
+    expect(equipErrorMessage(new Error("x"))).toBe("Could not change that. Try again.");
   });
 });

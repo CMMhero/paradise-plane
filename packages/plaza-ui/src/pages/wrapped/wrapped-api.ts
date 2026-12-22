@@ -60,7 +60,14 @@ export function useSaveWrapped() {
   return useMutation({
     mutationFn: async (year: number) => {
       const response = await postJson("/wrapped/me/save", { year });
-      if (!response.ok) throw new Error(response.status === 409 ? "closed" : `save returned ${response.status}`);
+      if (!response.ok)
+        throw new Error(
+          response.status === 409
+            ? "closed"
+            : response.status === 503
+              ? "space_unavailable"
+              : `save returned ${response.status}`,
+        );
       const body = (await response.json()) as { saved_at: string; stats: unknown };
       return { saved_at: body.saved_at, stats: WrappedStats.parse(body.stats) };
     },

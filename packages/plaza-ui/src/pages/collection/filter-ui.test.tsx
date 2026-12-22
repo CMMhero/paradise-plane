@@ -66,7 +66,8 @@ describe("filter toolbar", () => {
     expect(html).toContain('aria-live="polite"');
     expect(html).toContain("Showing 4 of 412, 120 owned");
     expect(html).toContain('aria-label="3 filters on"');
-    expect(html).toMatch(/aria-expanded="false"[^>]*aria-controls/);
+    // On a phone every control but search sits behind one Filters button that opens a bottom sheet.
+    expect(html).toMatch(/aria-haspopup="dialog"[^>]*aria-expanded="false"[^>]*>Filters/);
   });
 
   test("reset is disabled with nothing on", () => {

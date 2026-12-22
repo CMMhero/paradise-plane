@@ -6,7 +6,10 @@ import {
   hitMap,
   layoutMap,
   matchesQuery,
+  MIN_TILE,
   POI_HIT,
+  POI_LABEL,
+  POI_STYLE,
   poiSpot,
   poisOf,
   roomRoute,
@@ -71,6 +74,17 @@ describe("places", () => {
   });
 });
 
+describe("how places are drawn", () => {
+  test("every kind has a label, a colour and a shape, and no emoji", () => {
+    for (const kind of Object.keys(POI_LABEL) as (keyof typeof POI_LABEL)[]) {
+      expect(POI_STYLE[kind].colour).toMatch(/^#[0-9a-f]{6}$/i);
+      expect(["dot", "square", "diamond", "ring"]).toContain(POI_STYLE[kind].shape);
+    }
+    expect(Object.keys(POI_STYLE).sort()).toEqual(Object.keys(POI_LABEL).sort());
+    for (const poi of allPois()) expect(poi).not.toHaveProperty("emoji");
+  });
+});
+
 describe("the full map layout and hit testing", () => {
   const layout = layoutMap(900);
   const tiles = tilesOf(layout);
@@ -90,6 +104,21 @@ describe("the full map layout and hit testing", () => {
       for (const a of floor.tiles)
         for (const b of floor.tiles)
           if (a !== b) expect(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y).toBe(true);
+  });
+
+  test("no tile is smaller than a finger across its short side, and its places stay inside it", () => {
+    const phone = layoutMap(320, ["l3"]);
+    for (const tile of tilesOf(phone)) {
+      expect(Math.min(tile.w, tile.h), tile.room).toBeGreaterThanOrEqual(MIN_TILE - 1);
+      expect(tile.x + tile.w).toBeLessThanOrEqual(320 + 1);
+      const room = roomById(tile.room);
+      expect(tile.w).toBeCloseTo(room.size.width * tile.scale, 0);
+      for (const poi of pois.filter((p) => p.room === tile.room)) {
+        const spot = poiSpot(phone, poi)!;
+        expect(spot.x).toBeGreaterThanOrEqual(tile.x);
+        expect(spot.x).toBeLessThanOrEqual(tile.x + tile.w + 1);
+      }
+    }
   });
 
   test("a narrow width wraps tiles and still fits; one floor can be drawn alone", () => {

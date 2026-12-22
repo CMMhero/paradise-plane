@@ -21,7 +21,7 @@ import { drawVehicles } from "./vehicles-draw";
 import { drawMinigolf } from "./minigolf-draw";
 import { drawAmbientBelow, drawSteam, drawWindowWeather } from "./world-ambient";
 import { drawCamera, drawCeilingCameras, drawMonitorBank, drawSunlight } from "./world-fx";
-import { objectHandler, objectVerb } from "./world-objects";
+import { objectHandler } from "./world-objects";
 import { isWatching } from "./watch-store";
 import { isPresenting } from "./share-store";
 
@@ -173,36 +173,6 @@ export function drawObjects(ctx: CanvasRenderingContext2D, scene: Scene) {
     const draw = objectHandler(object)?.draw;
     if (draw) guarded(ctx, `object ${object.kind}`, () => draw(ctx, object, scene.now));
   }
-}
-
-/** The object E would use: a pulsing outline and its verb over it. */
-export function drawObjectFocus(ctx: CanvasRenderingContext2D, scene: Scene) {
-  const object = scene.focusObject;
-  if (!object) return;
-  const pulse = scene.reducedMotion ? 0 : Math.sin(scene.now / 300) * 2;
-  ctx.strokeStyle = scene.accent;
-  ctx.setLineDash([4, 4]);
-  ctx.lineWidth = 2;
-  ctx.strokeRect(object.x - 4 - pulse, object.y - 4 - pulse, object.w + 8 + pulse * 2, object.h + 8 + pulse * 2);
-  ctx.setLineDash([]);
-  const size = screenUnits(11, scene);
-  // Screens and racks show their name (which rack is which); machines what they do.
-  const kind = objectKind(object.kind);
-  const label = `${kind.emoji} ${kind.mode === "local" && object.label ? object.label : objectVerb(object)}`;
-  ctx.font = canvasFont(scene.font, size, 700);
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  const tw = ctx.measureText(label).width + size * 1.2;
-  const th = size * 1.8;
-  const cx = Math.min(Math.max(object.x + object.w / 2, tw / 2 + 4), scene.room.size.width - tw / 2 - 4);
-  // Over the object, or under it when it is in the top wall.
-  const cy = object.y - th > 4 ? object.y - th / 2 - 6 : object.y + object.h + th / 2 + 6;
-  ctx.fillStyle = "rgba(22,24,32,0.82)";
-  ctx.beginPath();
-  ctx.roundRect(cx - tw / 2, cy - th / 2, tw, th, size * 0.4);
-  ctx.fill();
-  ctx.fillStyle = "#fff";
-  ctx.fillText(label, cx, cy + size * 0.05);
 }
 
 /** The bed or hammock `person` lies on, as figure-rest.ts draws it, or null. */

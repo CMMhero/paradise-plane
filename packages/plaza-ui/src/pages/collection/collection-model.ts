@@ -3,8 +3,8 @@ import {
   type Achievement,
   type CollectionItem,
   type CollectionProgress,
+  type PackCategory,
   type PackKind,
-  type UnlockRule,
 } from "@plaza/contracts";
 import { RARITY_INFO, type Rarity } from "../../components/cards/card-model";
 
@@ -22,32 +22,12 @@ export const PROGRESS_SECTIONS = [
   "achievements",
 ] as const;
 
-/** An item with its owned/worn state resolved for what is on screen (real, or simulated). */
+/** A collection item as the hub shows it. */
 export type ViewItem = CollectionItem & { field?: string; value?: string };
 
-/**
- * Re-judges items. In the simulation `isOpen` (the simulated context) decides `owned`; otherwise the
- * server's answer stands. `wornId`, when given, replaces the server's `equipped` flag.
- */
-export function resolveItems<T extends CollectionItem>(
-  items: readonly T[],
-  options: { simulated: boolean; isOpen: (rules: readonly UnlockRule[]) => boolean; wornId?: string },
-): T[] {
-  return items.map((item) => ({
-    ...item,
-    owned: options.simulated ? options.isOpen(item.rules) : item.owned,
-    equipped: options.wornId === undefined ? item.equipped : item.id === options.wornId,
-  }));
-}
-
-/** Whether the person holds an achievement (its first tier), or pretends to in the simulation. */
-export function achievementHeld(
-  achievement: Achievement,
-  sim: { active: boolean; unlockAll: boolean; badges: readonly string[] },
-): boolean {
-  if (achievement.tiers.some((tier) => tier.awarded_at !== null)) return true;
-  return sim.active && (sim.unlockAll || sim.badges.includes(achievement.code));
-}
+/** Whether the person holds an achievement (any tier awarded). */
+export const achievementHeld = (achievement: Achievement): boolean =>
+  achievement.tiers.some((tier) => tier.awarded_at !== null);
 
 export const countOwned = (items: readonly { owned: boolean }[]): CollectionProgress => ({
   owned: items.filter((item) => item.owned).length,
@@ -76,7 +56,22 @@ export const percent = (value: number) => `${Math.round(Math.min(1, Math.max(0, 
 export const rarityColor = (rarity: Rarity) => RARITY_INFO[rarity].color;
 export const rarityLabel = (rarity: Rarity) => RARITY_INFO[rarity].label;
 
-export type PackCounts = { kind: PackKind; count: number }[];
+export type PackCounts = { kind: PackKind; count: number; category?: PackCategory }[];
+
+/** Waiting packs grouped by kind and category (Mixed first), biggest tier first within a category. */
+export function packGroups(packs: readonly { kind: PackKind; category: PackCategory }[]): PackCounts {
+  const groups = new Map<string, { kind: PackKind; category: PackCategory; count: number }>();
+  for (const { kind, category } of packs) {
+    const key = `${category ?? ""}|${kind}`;
+    const group = groups.get(key) ?? { kind, category, count: 0 };
+    group.count += 1;
+    groups.set(key, group);
+  }
+  return [...groups.values()].sort(
+    (a, b) =>
+      (a.category ?? "").localeCompare(b.category ?? "") || PACK_KINDS.indexOf(a.kind) - PACK_KINDS.indexOf(b.kind),
+  );
+}
 
 /** Waiting packs per kind, empty kinds left out. */
 export function packCounts(byKind: Partial<Record<PackKind, number>>): PackCounts {

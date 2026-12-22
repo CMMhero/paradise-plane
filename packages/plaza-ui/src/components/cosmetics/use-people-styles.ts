@@ -2,7 +2,6 @@ import { DEFAULT_STYLES, type EquippedStyles } from "@plaza/contracts";
 import { useQueries } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { fetchStyles, stylesKey } from "../../lib/collection-api";
-import { useCollectionSim } from "../../lib/collection-sim";
 
 const CHUNK = 100;
 const STALE_MS = 60_000;
@@ -39,9 +38,7 @@ export function usePeopleStyles(subs: readonly string[]): Record<string, Equippe
 export const stylesOf = (styles: Record<string, EquippedStyles>, sub: string | null | undefined): EquippedStyles =>
   (sub ? styles[sub] : undefined) ?? DEFAULT_STYLES;
 
-/** The viewer's own styles: the server's, with the admin simulation's picks over them while it is on. */
+/** The viewer's own styles. */
 export function useOwnStyles(sub: string | null | undefined): EquippedStyles {
-  const styles = usePeopleStyles(sub ? [sub] : []);
-  const sim = useCollectionSim();
-  return sim.wearing(stylesOf(styles, sub));
+  return stylesOf(usePeopleStyles(sub ? [sub] : []), sub);
 }

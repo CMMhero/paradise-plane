@@ -50,7 +50,13 @@ VIEWS = {
     HADIAH: InstancePlazaPackGiftsEndpoint,
     PRATINJAU: InstancePlazaPackGiftPreviewEndpoint,
 }
-HARIAN_PLAZA = {"enabled": True, "base_tier": "standard", "streak_bonus": True, "notify": False}
+HARIAN_PLAZA = {
+    "enabled": True,
+    "base_tier": "standard",
+    "base_category": None,
+    "streak_bonus": True,
+    "notify": False,
+}
 
 _kunci = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 PEM = _kunci.private_bytes(
@@ -325,6 +331,10 @@ class TestValidasi:
             {"count": True},
             {"count": "3"},
             {"kind": "mythic"},
+            {"category": ""},
+            {"category": "Flanges"},
+            {"category": "a" * 65},
+            {"category": 5},
             {"message": "x" * 201},
             {"message": 5},
             {"recipients": "all"},
@@ -345,7 +355,16 @@ class TestValidasi:
 
     def test_harian_ditolak_sebelum_memanggil_plaza(self, super_admin, plaza):
         klien = _Klien(super_admin)
-        for badan in ({}, {"base_tier": "mythic"}, {"enabled": "ya"}, {"notify": 1}, {"lain": True}):
+        salah = (
+            {},
+            {"base_tier": "mythic"},
+            {"base_category": "Flan ges"},
+            {"base_category": 3},
+            {"enabled": "ya"},
+            {"notify": 1},
+            {"lain": True},
+        )
+        for badan in salah:
             assert klien.put(HARIAN, badan).status_code == 400
         assert plaza["calls"] == []
 
@@ -365,6 +384,47 @@ class TestValidasi:
             "levels": ["manager"],
         }
         assert plaza["calls"][1]["json"]["recipients"] == {"mode": "members", "subs": ["a", "b"]}
+
+
+@pytest.mark.django_db
+class TestUkuranDanKategori:
+    def test_mini_dan_kategori_diteruskan_ke_plaza(self, super_admin, plaza):
+        balasan = {"recipients": 1, "total_packs": 2, "category": "flanges", "sample": []}
+        plaza["replies"] += [_Jawaban(200, balasan)] * 3
+        klien = _Klien(super_admin)
+        res = klien.post(PRATINJAU, _hadiah(kind="mini", category="flanges"))
+        assert res.status_code == 200
+        assert _isi(res)["category"] == "flanges"
+        assert plaza["calls"][0]["json"]["kind"] == "mini"
+        assert plaza["calls"][0]["json"]["category"] == "flanges"
+        # Mixed: null diteruskan apa adanya; tanpa kunci, kunci tidak dikirim.
+        assert klien.post(PRATINJAU, _hadiah(category=None)).status_code == 200
+        assert plaza["calls"][1]["json"]["category"] is None
+        assert klien.post(PRATINJAU, _hadiah()).status_code == 200
+        assert "category" not in plaza["calls"][2]["json"]
+
+    def test_hadiah_kategori_dicatat(self, super_admin, plaza):
+        badan = _hadiah(kind="mini", category="valves")
+        plaza["replies"].append(_Jawaban(201, _kirim_ok(badan, 4, 8)))
+        assert _Klien(super_admin).post(HADIAH, badan).status_code == 201
+        entri = LogEntry.objects.get(additional_data__kind="plaza_pack_gift")
+        assert entri.additional_data["tier"] == "mini"
+        assert entri.additional_data["category"] == "valves"
+
+    def test_harian_kategori_dasar_diteruskan(self, super_admin, plaza):
+        sesudah = {**HARIAN_PLAZA, "base_tier": "mini", "base_category": "flanges"}
+        plaza["replies"] += [_Jawaban(200, HARIAN_PLAZA), _Jawaban(200, sesudah)]
+        res = _Klien(super_admin).put(HARIAN, {"base_tier": "mini", "base_category": "flanges"})
+        assert res.status_code == 200
+        assert _isi(res) == sesudah
+        assert plaza["calls"][1]["json"] == {"base_tier": "mini", "base_category": "flanges"}
+
+    def test_harian_plaza_lama_tanpa_kategori_dibaca_sebagai_mixed(self, super_admin, plaza):
+        lama = {k: v for k, v in HARIAN_PLAZA.items() if k != "base_category"}
+        plaza["replies"].append(_Jawaban(200, lama))
+        res = _Klien(super_admin).get(HARIAN)
+        assert res.status_code == 200
+        assert _isi(res)["base_category"] is None
 
 
 @pytest.mark.django_db

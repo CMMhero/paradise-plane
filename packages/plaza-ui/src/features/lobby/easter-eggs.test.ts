@@ -1,5 +1,13 @@
-import { LOBBY_DEEDS, roomById, objectById, type LobbyRoomId } from "@plaza/contracts";
-import { beforeEach, describe, expect, test } from "vite-plus/test";
+import {
+  CLEAR_WEATHER,
+  LOBBY_DEEDS,
+  nextPlaneStart,
+  objectById,
+  PLANE_FLIGHT_MS,
+  roomById,
+  type LobbyRoomId,
+} from "@plaza/contracts";
+import { afterEach, beforeEach, describe, expect, test } from "vite-plus/test";
 import {
   advanceCode,
   advanceRack,
@@ -19,11 +27,13 @@ import {
   mayDeed,
   reportDeed,
   resetEggs,
+  seesPlane,
   slotChance,
   stepEggs,
   TV_CODE,
 } from "./easter-eggs";
 import type { Scene } from "./lobby-draw";
+import { setWeather } from "./weather";
 import { resetPlay, setPlayFrame, setPlaySender } from "./world-play";
 
 /** A Jakarta clock time (UTC+7) on a fixed day, as an epoch. */
@@ -54,6 +64,8 @@ beforeEach(() => {
   sent.length = 0;
   setPlaySender((data) => void sent.push(data));
 });
+
+afterEach(() => setWeather(CLEAR_WEATHER));
 
 describe("contract coverage", () => {
   test("every egg lives in a room that exists with the objects it names", () => {
@@ -488,5 +500,95 @@ describe("drawing", () => {
     const { ctx, calls } = fakeContext();
     drawEggsBelow(ctx, scene("server", t + 500));
     expect(calls.n).toBeGreaterThan(0);
+  });
+});
+
+describe("Lihat ke atas (the plane)", () => {
+  const flying = (h: number) => nextPlaneStart(jakarta(h)) + PLANE_FLIGHT_MS / 2;
+  const idle = (h: number) => nextPlaneStart(jakarta(h)) + PLANE_FLIGHT_MS + 60_000;
+  const step = (room: LobbyRoomId, self: { x: number; y: number } | null, now: number, reducedMotion = false) => {
+    stand(room, self ?? { x: 0, y: 0 }, now);
+    stepEggs({ room: roomById(room), self, moving: false, pets: [], now, reducedMotion });
+  };
+  const byWindow = { x: 700, y: 200 };
+
+  test("in the garden while the plane passes: the egg is sent, once", () => {
+    const now = flying(12);
+    step("garden", { x: 900, y: 500 }, now);
+    expect(ids()).toEqual(["plane-look"]);
+    step("garden", { x: 900, y: 500 }, now + 500);
+    expect(ids()).toEqual(["plane-look"]);
+  });
+
+  test("by a window of a room with sky: sent; across the room from every window: not", () => {
+    const lounge = roomById("lounge");
+    const now = flying(12);
+    expect(seesPlane(lounge, byWindow, now, false)).toBe(false);
+    const win = { x: 0, y: 0 };
+    // The lounge's one window: stand right under it, then far from it.
+    for (let x = 0; x <= lounge.size.width; x += 20)
+      if (seesPlane(lounge, { x, y: 200 }, now, false)) {
+        win.x = x;
+        break;
+      }
+    expect(win.x).toBeGreaterThan(0);
+    step("lounge", { x: win.x, y: 200 }, now);
+    expect(ids()).toEqual(["plane-look"]);
+    sent.length = 0;
+    resetEggs();
+    step("lounge", { x: 5, y: 700 }, now);
+    expect(ids()).toEqual([]);
+  });
+
+  test("not without a flight, and not in a room without sky", () => {
+    step("garden", { x: 900, y: 500 }, idle(12));
+    step("library", { x: 600, y: 400 }, flying(12));
+    step("office", { x: 600, y: 400 }, flying(12));
+    expect(ids()).toEqual([]);
+  });
+
+  test("not under reduced motion: nothing is drawn, so nothing is earned", () => {
+    step("garden", { x: 900, y: 500 }, flying(12), true);
+    expect(ids()).toEqual([]);
+  });
+
+  test("not seated (no position), not in the dark garden, not under heavy cloud", () => {
+    step("garden", null, flying(12));
+    step("garden", { x: 900, y: 500 }, flying(23));
+    setWeather({ ...CLEAR_WEATHER, kind: "storm", intensity: 1 });
+    step("garden", { x: 900, y: 500 }, flying(12));
+    expect(ids()).toEqual([]);
+  });
+
+  test("at night a window shows the lights, so it counts there", () => {
+    const lounge = roomById("lounge");
+    const now = flying(23);
+    let found = false;
+    for (let x = 0; x <= lounge.size.width; x += 20) found ||= seesPlane(lounge, { x, y: 200 }, now, false);
+    expect(found).toBe(true);
+  });
+
+  test("the garden draws the shadow only while a flight is on", () => {
+    const calls = { n: 0 };
+    const ctx = new Proxy({} as Record<string, unknown>, {
+      get: (t, k: string) => (k in t ? t[k] : () => void calls.n++),
+      set: (t, k: string, v) => ((t[k] = v), true),
+    }) as unknown as CanvasRenderingContext2D;
+    const scene = (now: number, reducedMotion = false) =>
+      ({
+        room: roomById("garden"),
+        camera: { scale: 1, x: 0, y: 0 },
+        view: { width: 2400, height: 1400 },
+        now,
+        reducedMotion,
+      }) as unknown as Scene;
+    stand("garden", { x: 900, y: 500 }, idle(12));
+    drawEggsBelow(ctx, scene(idle(12)));
+    expect(calls.n).toBe(0);
+    drawEggsBelow(ctx, scene(flying(12)));
+    expect(calls.n).toBeGreaterThan(0);
+    calls.n = 0;
+    drawEggsBelow(ctx, scene(flying(12), true));
+    expect(calls.n).toBe(0);
   });
 });

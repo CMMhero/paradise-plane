@@ -65,7 +65,7 @@ export function MessageToast({
         onClick={onOpen}
         className="h-auto min-h-11 min-w-0 flex-1 items-start justify-start gap-2 rounded-xl p-1.5 text-left font-regular whitespace-normal hover:bg-layer-1 max-sm:h-auto"
       >
-        <PersonFace name={message.name} avatarUrl={message.avatarUrl} online={online} size={32} />
+        <PersonFace sub={message.sub} name={message.name} avatarUrl={message.avatarUrl} online={online} size={32} />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-13 font-semibold">{message.name}</span>
           <span className="line-clamp-2 text-13 text-secondary">{message.text}</span>

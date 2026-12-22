@@ -1,4 +1,5 @@
 import { Dialog } from "radix-ui";
+import type { ReactNode } from "react";
 import { Button } from "../ui/button";
 import { finishLabel, RARITY_INFO, type CardDef, type Finish, type Rarity } from "./card-model";
 import { fitCard, layoutOf } from "./card-fit";
@@ -7,7 +8,16 @@ import { TcgCard } from "./tcg-card";
 export type Inspected = { card: CardDef; rarity?: Rarity; finish?: Finish; serial?: number | null; total?: number };
 
 /** A card up close on a dimmed backdrop, with stronger tilt. Opened from the book and from a pack summary. */
-export function CardInspector({ inspected, onClose }: { inspected: Inspected | null; onClose: () => void }) {
+export function CardInspector({
+  inspected,
+  onClose,
+  footer,
+}: {
+  inspected: Inspected | null;
+  onClose: () => void;
+  /** Extra actions for the open card, top left (the Collection's Show off). */
+  footer?: (inspected: Inspected) => ReactNode;
+}) {
   return (
     <Dialog.Root open={inspected !== null} onOpenChange={(open) => !open && onClose()}>
       <Dialog.Portal>
@@ -41,6 +51,11 @@ export function CardInspector({ inspected, onClose }: { inspected: Inspected | n
                 Move your cursor or finger across the card
               </p>
             </>
+          )}
+          {inspected && footer && (
+            <div className="absolute top-4 left-4 flex max-w-[55vw] flex-col items-start gap-1">
+              {footer(inspected)}
+            </div>
           )}
           <Dialog.Close asChild>
             <Button

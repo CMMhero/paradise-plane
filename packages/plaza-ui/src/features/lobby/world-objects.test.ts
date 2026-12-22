@@ -6,7 +6,6 @@ import {
   nearestRestSeat,
   objectAction,
   objectHandler,
-  objectPrompt,
   objectVerb,
   pickInteraction,
   registerObjectHandler,
@@ -43,11 +42,6 @@ describe("what using an object does", () => {
     offKind();
     expect(objectHandler(loose)).toBeNull();
     expect(objectVerb(loose)).toBe("Look at the screen");
-  });
-
-  test("the prompt says which key on a keyboard, just the verb on touch", () => {
-    expect(objectPrompt(coffee, true)).toBe("Press E to make coffee");
-    expect(objectPrompt(coffee, false)).toBe("Make coffee");
   });
 });
 

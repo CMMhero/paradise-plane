@@ -21,7 +21,16 @@ import type {
   TPlazaPackRecipients,
 } from "@plane/types";
 // local
-import { LEVEL_NAMES, PACK_TIERS, errorText, tierOf } from "./pack-tiers";
+import {
+  CATEGORY_OPTIONS,
+  LEVEL_NAMES,
+  PACK_TIERS,
+  categoryFromValue,
+  errorText,
+  packLine,
+  tierOf,
+  tierOptionLabel,
+} from "./pack-tiers";
 
 const service = new InstancePlazaPacksService();
 const MAX_COUNT = 50;
@@ -39,7 +48,8 @@ const TEXT = {
   levels: "Levels",
   search: "Search members by name",
   nobody: "No match.",
-  tier: "Pack tier",
+  tier: "Pack size",
+  category: "Category",
   amount: "Packs per member",
   message: "Message (optional)",
   placeholder: "Happy holidays!",
@@ -53,7 +63,7 @@ const TEXT = {
   history: "Gift history",
   empty: "No gifts sent yet.",
   historyFailed: "Could not load the history.",
-  cols: ["When", "Sent by", "Tier", "Amount", "Audience", "Members", "Packs", "Message"],
+  cols: ["When", "Sent by", "Size", "Category", "Amount", "Audience", "Members", "Packs", "Message"],
 };
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -67,6 +77,9 @@ function Check({ label, checked, onChange }: { label: string; checked: boolean; 
   );
 }
 
+const packCategoryLabel = (category: string | null | undefined): string =>
+  CATEGORY_OPTIONS.find((c) => c.value === (category ?? ""))?.label ?? category ?? "Mixed";
+
 const toggle = <T,>(list: T[], item: T): T[] =>
   list.includes(item) ? list.filter((i) => i !== item) : [...list, item];
 
@@ -77,7 +90,7 @@ function History({ refreshKey }: { refreshKey: number }) {
   if (data.gifts.length === 0) return <p className="text-13 text-tertiary">{TEXT.empty}</p>;
   return (
     <div className="overflow-x-auto rounded-card border border-subtle">
-      <table className="w-full min-w-[720px] text-left text-12">
+      <table className="w-full min-w-[800px] text-left text-12">
         <thead className="text-tertiary">
           <tr>
             {TEXT.cols.map((c) => (
@@ -92,7 +105,10 @@ function History({ refreshKey }: { refreshKey: number }) {
             <tr key={g.id} className="align-top text-secondary">
               <td className="px-3 py-2 whitespace-nowrap">{new Date(g.created_at).toLocaleString()}</td>
               <td className="px-3 py-2">{g.sent_by.name}</td>
-              <td className="px-3 py-2 whitespace-nowrap">{tierOf(g.kind).name}</td>
+              <td className="px-3 py-2 whitespace-nowrap">
+                {tierOf(g.kind).size === "God" ? "God" : `${tierOf(g.kind).size} (${tierOf(g.kind).cards} cards)`}
+              </td>
+              <td className="px-3 py-2 whitespace-nowrap">{packCategoryLabel(g.category)}</td>
               <td className="px-3 py-2 tabular-nums">{g.count}</td>
               <td className="px-3 py-2">{g.audience}</td>
               <td className="px-3 py-2 tabular-nums">{g.recipients}</td>
@@ -115,6 +131,7 @@ function Form({ options }: { options: TPlazaPackOptions }) {
   const [subs, setSubs] = useState<string[]>([]);
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState<TPlazaPackKind>("standard");
+  const [category, setCategory] = useState("");
   const [count, setCount] = useState(1);
   const [message, setMessage] = useState("");
   const [confirmKey, setConfirmKey] = useState("");
@@ -136,7 +153,14 @@ function Form({ options }: { options: TPlazaPackOptions }) {
   const countValid = Number.isInteger(count) && count >= 1 && count <= MAX_COUNT;
   const body: TPlazaPackGift | null =
     recipients && countValid
-      ? { gift_id: giftId, recipients, kind, count, ...(message.trim() ? { message: message.trim() } : {}) }
+      ? {
+          gift_id: giftId,
+          recipients,
+          kind,
+          count,
+          ...(category ? { category } : {}),
+          ...(message.trim() ? { message: message.trim() } : {}),
+        }
       : null;
   const bodyKey = body ? JSON.stringify(body) : "";
 
@@ -164,6 +188,7 @@ function Form({ options }: { options: TPlazaPackOptions }) {
   }, [query, options.members, subs]);
 
   const tier = tierOf(kind);
+  const packText = packLine(kind, categoryFromValue(category));
   const sendable = body !== null && preview !== undefined && preview.recipients > 0 && !sending;
 
   const send = async () => {
@@ -187,6 +212,7 @@ function Form({ options }: { options: TPlazaPackOptions }) {
       setSubs([]);
       setQuery("");
       setKind("standard");
+      setCategory("");
       setCount(1);
       setMessage("");
       setHistoryKey((k) => k + 1);
@@ -308,7 +334,7 @@ function Form({ options }: { options: TPlazaPackOptions }) {
           )}
         </fieldset>
 
-        <div className="grid gap-4 md:grid-cols-[2fr_1fr]">
+        <div className="grid gap-4 md:grid-cols-[2fr_1fr_1fr]">
           <label className="flex flex-col gap-1.5 text-13 font-medium text-primary">
             {TEXT.tier}
             <select
@@ -318,13 +344,28 @@ function Form({ options }: { options: TPlazaPackOptions }) {
             >
               {PACK_TIERS.map((t) => (
                 <option key={t.kind} value={t.kind}>
-                  {t.name} ({t.rank}), {t.cards} cards
+                  {tierOptionLabel(t)} ({t.rank})
                 </option>
               ))}
             </select>
             <span className="font-normal text-11 text-tertiary">
               {tier.cards} cards. {tier.hint}.
             </span>
+          </label>
+          <label className="flex flex-col gap-1.5 text-13 font-medium text-primary">
+            {TEXT.category}
+            <select
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              className="font-normal rounded-md border border-subtle bg-surface-1 px-2 py-1.5 text-13 text-primary focus:border-accent-strong focus:outline-none"
+            >
+              {CATEGORY_OPTIONS.map((c) => (
+                <option key={c.value} value={c.value}>
+                  {c.label}
+                </option>
+              ))}
+            </select>
+            <span className="font-normal text-11 text-tertiary">{packText}.</span>
           </label>
           <label className="flex flex-col gap-1.5 text-13 font-medium text-primary">
             {TEXT.amount}
@@ -381,8 +422,7 @@ function Form({ options }: { options: TPlazaPackOptions }) {
         {confirming && preview ? (
           <div className="flex flex-wrap items-center gap-3 rounded-md border border-accent-strong px-3 py-2">
             <span className="text-13 font-medium text-primary">
-              Send {plural(count, `${tier.name.replace(/ pack$/i, "")} pack`)} ({tier.rank}) to{" "}
-              {plural(preview.recipients, "member")}?
+              Send {plural(count, "pack")} ({packText}) to {plural(preview.recipients, "member")}?
             </span>
             <Button variant="primary" size="sm" onClick={() => void send()} loading={sending} disabled={sending}>
               {sending ? TEXT.sending : TEXT.confirmSend}

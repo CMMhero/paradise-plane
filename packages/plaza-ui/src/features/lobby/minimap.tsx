@@ -3,13 +3,15 @@ import { ChevronDown, Map as MapIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "../../lib/utils";
 import type { LobbyState } from "./lobby-state";
-import { fitRoom, poisOf, ROOM_TONE, toMap, toWorld, type MapFit } from "./map-model";
+import { fitRoom, ROOM_TONE, toMap, toWorld, type MapFit } from "./map-model";
+import { thumbs, type ThumbRequest } from "./room-thumb";
+import { cloudCover, currentWeather } from "./weather";
 
 /**
- * A small corner map of the room you are in, drawn from the room's real geometry: the walkable
- * floor, the blocks in it, the doors, the places worth an icon, you (an arrow that points the way
- * you face) and everyone else (a dot; their name shows when you point at one). The still part is
- * painted once per room into an offscreen canvas and copied each frame; only the dots move. A tap
+ * A small corner map of the room you are in: a small picture of the real room (the same painter the
+ * game uses), the doors, you (an arrow that points the way
+ * you face) and everyone else (a dot; their name shows when you point at one). The picture is
+ * painted once per room and size by `room-thumb.ts` and copied each tick; only the dots move. A tap
  * on it walks you to that spot. It folds to a small button, and remembers which in localStorage.
  */
 
@@ -42,51 +44,44 @@ const saveOpen = (open: boolean) => {
   }
 };
 
-/** The still layer of a room at a size, painted once and kept (a few kilobytes per room). */
-const layers = new Map<string, HTMLCanvasElement>();
-
-function paintStill(room: LobbyRoomDef, fit: MapFit, dpr: number, doorColour: string): HTMLCanvasElement {
-  const key = `${room.id}:${room.layout}:${MINIMAP_BOX.width}x${MINIMAP_BOX.height}@${dpr}`;
-  const cached = layers.get(key);
-  if (cached) return cached;
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(MINIMAP_BOX.width * dpr);
-  canvas.height = Math.round(MINIMAP_BOX.height * dpr);
-  const ctx = canvas.getContext("2d");
-  if (ctx) {
-    ctx.scale(dpr, dpr);
-    const tone = ROOM_TONE[room.id];
-    // The whole room (walls included), then the floor you can walk on, lighter.
+/**
+ * The room's real picture (`room-thumb.ts`, painted lazily and shared with the full map) at the
+ * size it fills in the box, with the walkable floor and the doors over it, faint. Until the
+ * picture is painted (or if it cannot be) the room shows as a dark plate in its tone.
+ */
+function drawStill(ctx: CanvasRenderingContext2D, room: LobbyRoomDef, fit: MapFit, dpr: number, doorColour: string) {
+  const request: ThumbRequest = {
+    room,
+    width: fit.width,
+    height: fit.height,
+    dpr,
+    now: Date.now(),
+    weather: { cloud: cloudCover(currentWeather()) },
+  };
+  // `peek` also keeps the picture fresh in the cache; a missing one (not painted yet, evicted, or wiped by a GPU reset) is asked for again.
+  const picture = thumbs.peek(request);
+  if (!picture) thumbs.request(request);
+  const tone = ROOM_TONE[room.id];
+  ctx.save();
+  ctx.scale(dpr, dpr);
+  if (picture) ctx.drawImage(picture, fit.ox, fit.oy, fit.width, fit.height);
+  else {
     ctx.fillStyle = "rgba(20,23,31,0.92)";
     ctx.fillRect(fit.ox, fit.oy, fit.width, fit.height);
-    const walk = room.walk;
-    const a = toMap(fit, { x: walk.minX, y: walk.minY });
-    const b = toMap(fit, { x: walk.maxX, y: walk.maxY });
     ctx.fillStyle = `${tone}55`;
+    const a = toMap(fit, { x: room.walk.minX, y: room.walk.minY });
+    const b = toMap(fit, { x: room.walk.maxX, y: room.walk.maxY });
     ctx.fillRect(a.x, a.y, b.x - a.x, b.y - a.y);
-    ctx.fillStyle = "rgba(20,23,31,0.85)";
-    for (const block of room.blocks ?? []) {
-      const p = toMap(fit, block);
-      ctx.fillRect(p.x, p.y, block.w * fit.scale, block.h * fit.scale);
-    }
-    ctx.fillStyle = doorColour;
-    for (const door of room.doors) {
-      const p = toMap(fit, door);
-      ctx.fillRect(p.x, p.y, Math.max(3, door.w * fit.scale), Math.max(3, door.h * fit.scale));
-    }
-    ctx.strokeStyle = `${tone}`;
-    ctx.lineWidth = 1;
-    ctx.strokeRect(fit.ox + 0.5, fit.oy + 0.5, fit.width - 1, fit.height - 1);
-    ctx.font = "9px system-ui, sans-serif";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    for (const poi of poisOf(room)) {
-      const p = toMap(fit, poi.at);
-      ctx.fillText(poi.emoji, p.x, p.y);
-    }
   }
-  layers.set(key, canvas);
-  return canvas;
+  ctx.fillStyle = doorColour;
+  for (const door of room.doors) {
+    const p = toMap(fit, door);
+    ctx.fillRect(p.x, p.y, Math.max(3, door.w * fit.scale), Math.max(3, door.h * fit.scale));
+  }
+  ctx.strokeStyle = tone;
+  ctx.lineWidth = 1;
+  ctx.strokeRect(fit.ox + 0.5, fit.oy + 0.5, fit.width - 1, fit.height - 1);
+  ctx.restore();
 }
 
 const FACING_ANGLE: Record<LobbyFacing, number> = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 };
@@ -128,7 +123,7 @@ export function Minimap({ room, stateRef, onOpenMap, onWalkTo, defaultOpen, clas
       const state = stateRef.current;
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.drawImage(paintStill(room, fit, dpr, accent), 0, 0);
+      drawStill(ctx, room, fit, dpr, accent);
       ctx.scale(dpr, dpr);
       const next: Dot[] = [];
       for (const entry of state.people.values()) {
@@ -207,9 +202,7 @@ export function Minimap({ room, stateRef, onOpenMap, onWalkTo, defaultOpen, clas
       style={{ width: MINIMAP_BOX.width + 12 }}
     >
       <div className="flex items-center justify-between gap-1 px-0.5">
-        <span className="min-w-0 truncate text-12 font-medium">
-          {room.emoji} {room.name}
-        </span>
+        <span className="min-w-0 truncate text-12 font-medium">{room.name}</span>
         <span className="flex shrink-0 items-center">
           {/* oxlint-disable-next-line react/forbid-elements -- custom game chrome, styled by hand; Button/Hint/Label/Input do not fit */}
           <button

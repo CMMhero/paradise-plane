@@ -1,3 +1,4 @@
+import { ProfileShowcase } from "../../pages/collection/showcase-strip";
 import { TAKEDOWN_REASON_MAX } from "@plaza/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ShieldAlert, ShieldCheck } from "lucide-react";
@@ -154,6 +155,7 @@ export function PersonProfilePage() {
         }
         actions={actions}
       />
+      {!view.hold && <ProfileShowcase sub={view.sub} name={view.name} />}
       {view.hold && (
         <p className="rounded-xl bg-danger-primary/10 p-4 text-14" role="status">
           Unpublished by an admin: {view.hold.reason}

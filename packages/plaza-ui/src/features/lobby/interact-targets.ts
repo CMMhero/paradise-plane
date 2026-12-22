@@ -7,6 +7,7 @@ import {
   roomById,
   SIT_RANGE,
   type LobbyRoomDef,
+  type RoomArea,
   type RoomDoor,
   type RoomObject,
   type Seat,
@@ -64,6 +65,14 @@ export type InteractTarget = Base &
     | { kind: "pet"; petId: string }
     | { kind: "person"; sub: string }
     | { kind: "showcase"; sub: string }
+    /** Seated: get up from the seat (or out of the bed or hammock). */
+    | { kind: "stand"; seat: Seat }
+    /** Seated at a desk or the stage: open its computer. */
+    | { kind: "computer" }
+    /** Seated at a desk with no timer running: start a focus block. */
+    | { kind: "focus" }
+    /** The area you stand in has a Plaza feature to open (`area.link`). */
+    | { kind: "link"; path: string }
   );
 
 export type TargetKind = InteractTarget["kind"];
@@ -72,8 +81,14 @@ export type CollectInput = {
   room: LobbyRoomDef;
   /** Your feet. */
   pos: Point;
-  /** Seated people stand up with E; there is nothing else to pick. */
-  seated: boolean;
+  /** The seat you sit on, or null when you stand. Seated, the list is only about you: get up, plus the offers below. */
+  seat: Seat | null;
+  /** The area under you; when it has a link, that is offered. */
+  area?: RoomArea | null;
+  /** Seated at a desk or the stage: what its computer is called ("Use the computer"), or null. */
+  computer?: string | null;
+  /** Seated at a desk with no timer of your own running: offer a focus block. */
+  focus?: boolean;
   /** Seats someone sits on. */
   taken: ReadonlySet<string>;
   people: readonly { sub: string; name: string; pos: Point; showcase?: number; isYou?: boolean }[];
@@ -93,9 +108,55 @@ const nearestOn = (r: { x: number; y: number; w: number; h: number }, p: Point):
 
 /** Everything in reach, in a stable order (by priority, then id) so Tab walks it the same way each time. */
 export function collectTargets(input: CollectInput): InteractTarget[] {
-  const { room, pos, seated, taken } = input;
-  if (seated) return [];
+  const { room, pos, seat: seated, taken } = input;
   const out: InteractTarget[] = [];
+  const own = { pos, reach: pos, hit: AVATAR_RADIUS };
+  const finish = () => out.sort((a, b) => a.priority - b.priority || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  if (input.area?.link)
+    out.push({
+      kind: "link",
+      path: input.area.link.path,
+      id: `link:${input.area.id}`,
+      label: input.area.link.label,
+      verb: input.area.link.label,
+      emoji: input.area.emoji,
+      priority: 5,
+      ...own,
+    });
+  if (seated) {
+    const lie = isRestSeat(seated);
+    out.push({
+      kind: "stand",
+      seat: seated,
+      id: `stand:${seated.id}`,
+      label: lie ? "Wake up" : "Stand up",
+      verb: lie ? "Wake up" : "Stand up",
+      emoji: lie ? "🛏️" : "🧍",
+      priority: 0,
+      ...own,
+    });
+    if (input.computer)
+      out.push({
+        kind: "computer",
+        id: "computer",
+        label: input.computer,
+        verb: input.computer,
+        emoji: "🖥️",
+        priority: 1,
+        ...own,
+      });
+    if (input.focus)
+      out.push({
+        kind: "focus",
+        id: "focus",
+        label: "Start a focus block",
+        verb: "Start focus",
+        emoji: "🍅",
+        priority: 2,
+        ...own,
+      });
+    return finish();
+  }
 
   const doorRange = input.doorRange ?? DOOR_PROMPT_RANGE;
   for (const door of room.doors) {
@@ -201,15 +262,23 @@ export function collectTargets(input: CollectInput): InteractTarget[] {
     }
   }
 
-  return out.sort((a, b) => a.priority - b.priority || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  return finish();
 }
 
 /** People count as this much further away than they are, so a wave never steals E from a door or a machine at your feet. */
 export const SOCIAL_BIAS = 40;
 
+/** An area's link is under your feet always; it counts as this far, so it is what E does only when nothing nearer is on offer. */
+export const LINK_BIAS = 300;
+
+/** Targets about you, not about something in the room: they have no rect, and a tap on the room never picks them. */
+export const isSelfTarget = (target: InteractTarget): boolean =>
+  target.kind === "stand" || target.kind === "computer" || target.kind === "focus" || target.kind === "link";
+
 /** Distance from you to a target, as selection sees it. */
 export const targetDistance = (target: InteractTarget, pos: Point): number =>
-  dist(target.reach, pos) + (target.kind === "person" || target.kind === "showcase" ? SOCIAL_BIAS : 0);
+  dist(target.reach, pos) +
+  (target.kind === "person" || target.kind === "showcase" ? SOCIAL_BIAS : target.kind === "link" ? LINK_BIAS : 0);
 
 /** The nearest of `targets`; a tie (within half a unit) goes to the lower priority number, then the lower id. */
 function nearest(targets: readonly InteractTarget[], pos: Point): InteractTarget | null {
@@ -269,7 +338,8 @@ export function targetAtTap(targets: readonly InteractTarget[], p: Point, scale:
   let best: InteractTarget | null = null;
   let bestD = Infinity;
   for (const target of targets) {
-    if (target.kind === "person" || target.kind === "showcase" || target.kind === "pet") continue;
+    if (target.kind === "person" || target.kind === "showcase" || target.kind === "pet" || isSelfTarget(target))
+      continue;
     const r = target.rect;
     const grow = r ? Math.max(0, half - Math.min(r.w, r.h) / 2) : 0;
     const hit = r

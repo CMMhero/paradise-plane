@@ -2,13 +2,11 @@ import {
   AVATAR_RADIUS,
   areaAt,
   clampToWalk,
-  doorAt,
   followRoute,
   freeSpot,
   inUseRange,
   objectAt,
   objectById,
-  isRestSeat,
   seatOf,
   type LobbyFloorId,
   type LobbyInteraction,
@@ -48,7 +46,6 @@ import { drawScene, type DoorSign, type DrawPerson } from "./lobby-draw";
 import { FALLBACK_FONT, watchFont } from "./lobby-font";
 import {
   cameraFor,
-  nearestFreeSeat,
   roomToScreen,
   screenToRoom,
   takenSeats,
@@ -68,7 +65,7 @@ import { drawSeasonOverlay } from "./season-decor";
 import { SeasonGreeting } from "./season-greeting";
 import { useLobbySeason } from "./use-season";
 import { WALK_KEYS } from "./shortcuts";
-import { objectVerb, pickInteraction } from "./world-objects";
+import { objectVerb } from "./world-objects";
 import { createDoorGate, doorToEnter, resetDoorGate } from "./door-gate";
 import { PetLayer, setActivePetLayer } from "./pets-layer";
 import { stepCritters } from "./critters";
@@ -145,24 +142,6 @@ export function queueInteraction(controls: Controls, sub: string, action: LobbyI
   controls.pendingInteract = { sub, action, walking: false };
 }
 
-/** The door you stand at or next to, for E. */
-export function doorNear(state: LobbyState): RoomDoor | null {
-  const self = state.self;
-  return self ? doorAt(state.room, self.pos, DOOR_RANGE) : null;
-}
-
-/** Walk to the nearest free seat and sit, or stand up. For the Sit button and the E key. */
-export function sitOrStand(state: LobbyState, controls: Controls, onStand: () => void): void {
-  const you = state.you ? state.people.get(state.you) : undefined;
-  if (!you || !state.self) return;
-  if (you.person.seat) return onStand();
-  const seat = nearestFreeSeat(state, state.self.pos);
-  if (!seat) return;
-  controls.pendingInteract = null;
-  controls.pendingSeat = seat.id;
-  walkTo(controls, { x: seat.x, y: seat.y });
-}
-
 /** Walk to `seat` and sit (or lie down) on arrival, dropping any other walk-up. For E and Z. */
 export function walkToSeat(controls: Controls, seat: Seat): void {
   controls.pendingInteract = null;
@@ -222,15 +201,8 @@ export function intentOf(controls: Controls): Intent {
   return aim ? { tx: aim.x, ty: aim.y } : null;
 }
 
-export type Spot = {
-  nearSeat: boolean;
-  area: string | null;
-  door: RoomDoor | null;
-  /** The object E would use where you stand (see `pickInteraction`): null when a door or a nearer seat wins. */
-  object: RoomObject | null;
-  /** The free seat E would take is a bed or hammock ("Lie down"). */
-  restSpot: boolean;
-};
+/** What the page offers a seated person besides getting up (see `collectTargets`): the desk's computer, a focus block. */
+export type SeatOffers = { computer: string | null; focus: boolean };
 
 /**
  * A finger (or the mouse) down on the canvas. `drag`: it moved past `PAN_THRESHOLD` (or is a
@@ -264,8 +236,8 @@ type Props = {
   zoom: ZoomStore;
   /** Drag to look around (camera.ts): the canvas writes drags into it and follows you again once it clears. */
   pan: PanStore;
-  /** Where you are: a free seat in reach, the area and the door you stand at. Called only on change. */
-  onSpot: (spot: Spot) => void;
+  /** Seated: what else the prompt offers beside getting up. Read each frame, never through a render. */
+  offers?: SeatOffers;
   /** A request for a door or the lift is out, or the fade is up (a journey from the map waits). */
   isTravelling?: () => boolean;
   /** A journey from the map reached the lift: ride it to `floor`. */
@@ -292,7 +264,7 @@ export function LobbyCanvas({
   onPersonTap,
   onInteract,
   onUseObject,
-  onSpot,
+  offers,
   zoom,
   pan,
   interact,
@@ -312,9 +284,9 @@ export function LobbyCanvas({
   const pinch = useRef<{ distance: number; zoom: number } | null>(null);
   /** A flick's leftover speed after a drag, CSS px per ms; the frame loop glides the look with it. */
   const glide = useRef<Point>({ x: 0, y: 0 });
-  const live = useRef({ counts, onWalk, onSit, onDoor, onSpot, onInteract, onUseObject, isTravelling, onLift });
+  const live = useRef({ counts, onWalk, onSit, onDoor, offers, onInteract, onUseObject, isTravelling, onLift });
   useLayoutEffect(() => {
-    live.current = { counts, onWalk, onSit, onDoor, onSpot, onInteract, onUseObject, isTravelling, onLift };
+    live.current = { counts, onWalk, onSit, onDoor, offers, onInteract, onUseObject, isTravelling, onLift };
   });
   const season = useLobbySeason()?.id ?? null;
 
@@ -384,7 +356,6 @@ export function LobbyCanvas({
     pan.clear();
     glide.current = { x: 0, y: 0 };
     let lastFrame = 0;
-    let spot = "";
     /** Your feet and the pets as the last frame drew them, for the interaction prompt's anchors and pats. */
     let shownSelf: Point | null = null;
     let lastPets: ReturnType<PetLayer["frame"]> | undefined;
@@ -549,20 +520,6 @@ export function LobbyCanvas({
       }
 
       const standing = self !== null && !you?.person.seat;
-      const freeSeat = standing ? nearestFreeSeat(state, self.pos) : null;
-      const choice = standing ? pickInteraction(room, self.pos, false, freeSeat, DOOR_RANGE) : null;
-      const next: Spot = {
-        nearSeat: freeSeat !== null,
-        area: self ? (areaAt(room, self.pos.x, self.pos.y)?.id ?? null) : null,
-        door: self ? doorAt(room, self.pos, DOOR_RANGE) : null,
-        object: choice?.kind === "object" ? choice.object : null,
-        restSpot: choice?.kind === "seat" && isRestSeat(choice.seat),
-      };
-      const key = `${next.nearSeat}:${next.area}:${next.door?.id}:${next.object?.id}:${next.restSpot}`;
-      if (key !== spot) {
-        spot = key;
-        live.current.onSpot(next);
-      }
 
       shownZoom = zoom.takeInstant() ? zoom.get() : easeZoom(shownZoom, zoom.get(), dt, motion.matches);
       let look = pan.get();
@@ -682,11 +639,16 @@ export function LobbyCanvas({
       if (interact) {
         try {
           let targets: InteractTarget[] = [];
-          if (self && you && local && standing && state.room.id === room.id) {
+          if (self && you && local && state.room.id === room.id) {
+            const sitting = seatOf(room, you.person.seat);
+            const offers = sitting ? live.current.offers : undefined;
             targets = collectTargets({
               room,
               pos: self.pos,
-              seated: false,
+              seat: sitting,
+              area: areaAt(room, self.pos.x, self.pos.y),
+              computer: offers?.computer,
+              focus: offers?.focus,
               taken,
               people: people.map(({ entry, pos, isYou }) => ({
                 sub: entry.person.sub,
@@ -735,7 +697,6 @@ export function LobbyCanvas({
         font,
         photos: photoCache,
         objects: state.objects,
-        focusObject: next.object,
         pets: petFrame,
         dtMs: dt,
         season,

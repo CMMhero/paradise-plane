@@ -6,34 +6,25 @@ import type { CollectionId } from "../../components/cards/card-model";
 import { ACTIVE_CARDS, COLLECTIONS, SERIES_TOTAL } from "../../components/cards/catalog";
 import { ParadiseMark } from "../../components/cards/paradise-mark";
 import { SkinButton } from "../../components/cards/skin-button";
-import { CARDS_ME_KEY, putCover, type CardsMe, type CoverId } from "../../lib/cards-api";
+import { CARDS_ME_KEY, putCover, type CardsMe } from "../../lib/cards-api";
 import { cn } from "../../lib/utils";
 import { CardFilterBar, FilteredGrid, useCardFilter } from "./book-filters";
 import { bookSlots, paginate, type BookSlot } from "./book-slots";
+import { ShowOffButton } from "./collectible-detail";
 import { CoverPicker } from "./cover-picker";
 import { Pocket } from "./pocket";
 import { TrophyShelf } from "./trophy-shelf";
 import "./collection-book.css";
 
 /** The Space-look binder: a cover (picked, with locks), collection tabs, two pages of 3 × 3 pockets, and the trophy shelf. */
-export function CollectionBook({
-  me,
-  trophies,
-  simulated = false,
-}: {
-  me: CardsMe;
-  trophies: readonly SeasonTrophy[] | undefined;
-  /** God-mode simulation: a cover pick stays in the browser, nothing is written. */
-  simulated?: boolean;
-}) {
+export function CollectionBook({ me, trophies }: { me: CardsMe; trophies: readonly SeasonTrophy[] | undefined }) {
   const queries = useQueryClient();
   const [collection, setCollection] = useState<CollectionId>(COLLECTIONS[0]!.id);
   const [spread, setSpread] = useState(0);
   const [allFinishes, setAllFinishes] = useState(false);
   const [inspected, setInspected] = useState<Inspected | null>(null);
   const [coverError, setCoverError] = useState<string | null>(null);
-  const [simCover, setSimCover] = useState<CoverId | null>(null);
-  const shownCover = simulated ? (simCover ?? me.cover) : me.cover;
+  const shownCover = me.cover;
   const filters = useCardFilter(me);
 
   const cover = useMutation({
@@ -74,12 +65,7 @@ export function CollectionBook({
 
   return (
     <div className="tcg-root flex flex-col gap-4">
-      <CoverPicker
-        covers={me.covers}
-        selected={shownCover}
-        error={coverError}
-        onPick={(id) => (simulated ? setSimCover(id) : cover.mutate(id))}
-      />
+      <CoverPicker covers={me.covers} selected={shownCover} error={coverError} onPick={(id) => cover.mutate(id)} />
 
       <CardFilterBar state={filters} />
 
@@ -160,7 +146,16 @@ export function CollectionBook({
 
         <TrophyShelf trophies={trophies} />
       </div>
-      <CardInspector inspected={inspected} onClose={() => setInspected(null)} />
+      <CardInspector
+        inspected={inspected}
+        onClose={() => setInspected(null)}
+        footer={(card) => (
+          <ShowOffButton
+            item={{ kind: "card", ref: `${card.card.id}:${card.finish ?? "standard"}` }}
+            className="border-white/20 bg-black/40 text-white hover:bg-white/10"
+          />
+        )}
+      />
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { DailyPackClaim, DailyPackStatus, PackKind } from "@plaza/contracts";
+import { DailyPackClaim, DailyPackStatus, PackCategory, PackKind } from "@plaza/contracts";
 import { z } from "zod";
 import { apiFetch } from "./api-client";
 
@@ -24,6 +24,8 @@ export const CardsMe = z.object({
       granted_at: z.string(),
       /** Older servers send neither of these: a level-up pack. */
       kind: PackKind.default("standard"),
+      /** The collection the pack draws from; null is Mixed. */
+      category: PackCategory.default(null),
       source: z.string().nullable().default(null),
       /** Shown on the sealed pack: "2026-Q4 #1", "Level 10". */
       note: z.string().nullable().default(null),
