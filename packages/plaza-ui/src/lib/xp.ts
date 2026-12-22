@@ -73,6 +73,8 @@ export function describeGrant(event: Pick<XpEvent, "kind" | "reason">): string {
   if (event.kind === "capped") return "Over the 800 XP daily cap, kept for the record";
   if (event.kind === "event_bonus" && reason.event)
     return `${reason.event.title}: ${reason.event.multiplier_pct / 100}× bonus on this item`;
+  if (reason.review === "timeliness_corrected")
+    return "Counted as on time: recorded late and closed the same day. The missing XP was added";
   if (reason.review === "duplicate_removed" || reason.guard === "duplicate") return describeDuplicate(reason);
   if (reason.review === "activity_bonus") return `Bonus for discussion and progress updates${activityDetail(reason)}`;
   if (reason.review === "lead_confirmed") return `Lead confirmed size ${SIZE[reason.weight]}`;
