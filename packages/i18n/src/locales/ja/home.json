@@ -85,13 +85,6 @@
       "cycles": "アクティブなサイクル",
       "cycles_empty": "実行中のサイクルはありません。",
       "view_all": "すべて表示"
-    },
-    "wrapped": {
-      "title": "{year}年のWrappedができました",
-      "description": "Paradiseでの1年を十数枚のスライドで。XP、ベストなカード、あなたのペルソナ。",
-      "cta": "今すぐ見る",
-      "dismiss": "閉じる",
-      "region": "Plaza Wrapped {year}"
     }
   }
 }

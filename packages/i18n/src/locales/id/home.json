@@ -85,13 +85,6 @@
       "cycles": "Siklus aktif",
       "cycles_empty": "Tidak ada siklus yang berjalan.",
       "view_all": "Lihat semua"
-    },
-    "wrapped": {
-      "title": "Wrapped {year}-mu sudah siap",
-      "description": "Tahunmu di Paradise dalam belasan slide: XP, tarikan terbaik, dan personamu.",
-      "cta": "Tonton sekarang",
-      "dismiss": "Tutup",
-      "region": "Plaza Wrapped {year}"
     }
   }
 }

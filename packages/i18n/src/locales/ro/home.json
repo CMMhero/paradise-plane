@@ -85,13 +85,6 @@
       "cycles": "Cicluri active",
       "cycles_empty": "Niciun ciclu nu este în desfășurare.",
       "view_all": "Vezi tot"
-    },
-    "wrapped": {
-      "title": "Wrapped-ul tău {year} este gata",
-      "description": "Anul tău la Paradise în o duzină de slide-uri: XP, cea mai bună carte și persona ta.",
-      "cta": "Vezi acum",
-      "dismiss": "Închide",
-      "region": "Plaza Wrapped {year}"
     }
   }
 }

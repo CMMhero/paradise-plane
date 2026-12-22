@@ -85,13 +85,6 @@
       "cycles": "Aktif döngüler",
       "cycles_empty": "Çalışan bir döngü yok.",
       "view_all": "Tümünü gör"
-    },
-    "wrapped": {
-      "title": "{year} Wrapped hazır",
-      "description": "Paradise'taki yılın bir düzine slaytta: XP'in, en iyi çekilişin ve personan.",
-      "cta": "Şimdi izle",
-      "dismiss": "Kapat",
-      "region": "Plaza Wrapped {year}"
     }
   }
 }

@@ -85,13 +85,6 @@
       "cycles": "Cicli attivi",
       "cycles_empty": "Nessun ciclo in corso.",
       "view_all": "Vedi tutto"
-    },
-    "wrapped": {
-      "title": "Il tuo Wrapped {year} è pronto",
-      "description": "Il tuo anno al Paradise in una dozzina di slide: XP, pescata migliore e persona.",
-      "cta": "Guarda ora",
-      "dismiss": "Chiudi",
-      "region": "Plaza Wrapped {year}"
     }
   }
 }
