@@ -18,10 +18,12 @@ import type { TIssue } from "@plane/types";
 import { Spinner } from "@plane/ui";
 import { cn } from "@plane/utils";
 import { useInstance } from "@/hooks/store/use-instance";
+import { useAturanTugas, useBisaDitugaskan } from "@/hooks/use-aturan-tugas";
 import { AIWorkItemsError, aiWorkItemsService } from "@/services/ai-work-items.service";
+import type { TAIRelation, TAIWorkItemParentOption } from "@/services/ai-work-items.service";
 import { applyFillSuggestion, pickFillValues } from "./fill";
 import type { TAIFillField, TAIFillValues } from "./fill";
-import { getCurrentForAI } from "./helpers";
+import { defaultAssigneeIds, getCurrentForAI } from "./helpers";
 
 const UNDO_TOAST_MS = 12000;
 
@@ -30,6 +32,18 @@ type Props = {
   editorRef: MutableRefObject<EditorRefApi | null>;
   /** Dipanggil sesudah nilai formulir berubah (isi atau Undo), sama dengan perubahan dari dropdown. */
   onChange: () => void;
+  /**
+   * Sesudah usulan diterapkan: bidang yang terisi beserta nilainya (untuk tanda AI), relasi ke
+   * work item lama, dan kandidat dari server (nama induk/relasi tanpa kueri tambahan).
+   */
+  onApplied?: (result: {
+    fields: TAIFillField[];
+    values: TAIFillValues;
+    relations: TAIRelation[];
+    parents: TAIWorkItemParentOption[];
+  }) => void;
+  /** Undo: bidang ini kembali ke nilai pengguna, relasi usulan terakhir dibuang. */
+  onUndone?: (fields: TAIFillField[], relations: TAIRelation[]) => void;
   tabIndex?: number;
 };
 
@@ -38,9 +52,12 @@ type Props = {
  * usulannya hanya mengisi bidang yang masih kosong, lalu toast menyebut yang terisi dengan Undo.
  * Harus berada di dalam `FormProvider` formulir work item.
  */
-export const AIFillButton = observer(function AIFillButton({ projectId, editorRef, onChange, tabIndex }: Props) {
+export const AIFillButton = observer(function AIFillButton(props: Props) {
+  const { projectId, editorRef, onChange, onApplied, onUndone, tabIndex } = props;
   const { t } = useTranslation();
   const { workspaceSlug } = useParams();
+  const { idSaya } = useAturanTugas();
+  const assignable = useBisaDitugaskan(workspaceSlug?.toString() ?? "", projectId);
   const { config } = useInstance();
   const { control, getValues, setValue } = useFormContext<TIssue>();
   const name = useWatch({ control, name: "name" });
@@ -79,31 +96,42 @@ export const AIFillButton = observer(function AIFillButton({ projectId, editorRe
     if (!hasTitle || isFilling || !workspaceSlug) return;
     setIsFilling(true);
     try {
-      const { suggestion } = await aiWorkItemsService.fill(
+      const { suggestion, parents = [] } = await aiWorkItemsService.fill(
         workspaceSlug.toString(),
         projectId,
         getCurrentForAI(getValues())
       );
       // Dibaca ulang: pengguna boleh terus mengetik selama AI berpikir.
       const before = pickFillValues(getValues());
-      const { next, filledFields } = applyFillSuggestion(before, suggestion);
-      if (filledFields.length === 0) {
+      const { next, filledFields } = applyFillSuggestion(before, suggestion, {
+        defaultAssigneeIds: defaultAssigneeIds(idSaya, assignable.userIds),
+      });
+      const relations = (suggestion.relations ?? []).filter((r) => r.issue_id);
+      if (filledFields.length === 0 && relations.length === 0) {
         setToast({ type: TOAST_TYPE.INFO, title: t("ai_work_items.fill.nothing") });
         return;
       }
       writeValues(next, filledFields);
+      onApplied?.({ fields: filledFields, values: next, relations, parents });
+      const summary = [
+        summarize(next, filledFields),
+        relations.length > 0 ? t("ai_work_items.fill.fields.relations", { count: relations.length }) : "",
+      ]
+        .filter(Boolean)
+        .join(", ");
       if (toastId.current) dismissToast(toastId.current);
       const id = setToast({
         type: TOAST_TYPE.SUCCESS,
         timeout: UNDO_TOAST_MS,
         title: t("ai_work_items.fill.toast_title"),
-        message: t("ai_work_items.fill.toast_filled", { fields: summarize(next, filledFields) }),
+        message: t("ai_work_items.fill.toast_filled", { fields: summary }),
         actionItems: (
           <button
             type="button"
             className="-ml-2 rounded-sm px-2 py-1 text-11 font-medium text-accent-primary hover:bg-surface-2"
             onClick={() => {
               writeValues(before, filledFields);
+              onUndone?.(filledFields, relations);
               if (toastId.current) dismissToast(toastId.current);
               toastId.current = undefined;
             }}

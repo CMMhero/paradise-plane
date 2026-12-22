@@ -1699,9 +1699,23 @@
         "estimate_point": "estimate",
         "start_date": "start date",
         "target_date": "due date",
-        "description_html": "description"
-      }
-    }
+        "description_html": "description",
+        "state_id": "stan",
+        "parent_id": "element nadrzędny",
+        "relations": "{count, plural, one {relację} other {# relacji}}"
+      },
+      "ai_filled": "Wypełnione przez AI. Sprawdź przed zapisaniem."
+    },
+    "toast_links_failed_title": "Nie dodano niektórych powiązań",
+    "toast_links_failed": "{count, plural, one {Nie udało się dodać jednej relacji lub modułu} other {Nie udało się dodać # relacji lub modułów}}. Dodaj je z poziomu elementu pracy.",
+    "relations_label": "Relacje",
+    "relation_types": {
+      "relates_to": "Powiązane z",
+      "blocked_by": "Zablokowane przez",
+      "blocking": "Blokuje",
+      "duplicate": "Duplikat"
+    },
+    "remove_relation": "Usuń {relation}"
   },
   "laporan_progres": {
     "nav": "Progress report",

@@ -1699,9 +1699,23 @@
         "estimate_point": "estimate",
         "start_date": "start date",
         "target_date": "due date",
-        "description_html": "description"
-      }
-    }
+        "description_html": "description",
+        "state_id": "stare",
+        "parent_id": "element părinte",
+        "relations": "{count, plural, one {o relație} other {# relații}}"
+      },
+      "ai_filled": "Completat de AI. Verifică înainte de salvare."
+    },
+    "toast_links_failed_title": "Unele legături nu au fost adăugate",
+    "toast_links_failed": "{count, plural, one {O relație sau un modul nu a putut fi adăugat} other {# relații sau module nu au putut fi adăugate}}. Adaugă-le din elementul de lucru.",
+    "relations_label": "Relații",
+    "relation_types": {
+      "relates_to": "Legat de",
+      "blocked_by": "Blocat de",
+      "blocking": "Blochează",
+      "duplicate": "Duplicat al"
+    },
+    "remove_relation": "Elimină {relation}"
   },
   "laporan_progres": {
     "nav": "Progress report",

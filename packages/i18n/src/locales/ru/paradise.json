@@ -1699,9 +1699,23 @@
         "estimate_point": "estimate",
         "start_date": "start date",
         "target_date": "due date",
-        "description_html": "description"
-      }
-    }
+        "description_html": "description",
+        "state_id": "статус",
+        "parent_id": "родительский элемент",
+        "relations": "{count, plural, one {связь} other {связей: #}}"
+      },
+      "ai_filled": "Заполнено ИИ. Проверьте перед сохранением."
+    },
+    "toast_links_failed_title": "Некоторые связи не добавлены",
+    "toast_links_failed": "{count, plural, one {Не удалось добавить одну связь или модуль} other {Не удалось добавить связей или модулей: #}}. Добавьте их в рабочем элементе.",
+    "relations_label": "Связи",
+    "relation_types": {
+      "relates_to": "Связано с",
+      "blocked_by": "Заблокировано",
+      "blocking": "Блокирует",
+      "duplicate": "Дубликат"
+    },
+    "remove_relation": "Убрать {relation}"
   },
   "laporan_progres": {
     "nav": "Progress report",

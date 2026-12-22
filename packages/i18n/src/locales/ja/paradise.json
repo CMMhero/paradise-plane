@@ -1699,9 +1699,23 @@
         "estimate_point": "estimate",
         "start_date": "start date",
         "target_date": "due date",
-        "description_html": "description"
-      }
-    }
+        "description_html": "description",
+        "state_id": "ステート",
+        "parent_id": "親",
+        "relations": "{count, plural, other {関連 # 件}}"
+      },
+      "ai_filled": "AI が入力しました。保存前に確認してください。"
+    },
+    "toast_links_failed_title": "一部のリンクを追加できませんでした",
+    "toast_links_failed": "{count, plural, other {# 件の関連またはモジュールを追加できませんでした}}。作業項目から追加してください。",
+    "relations_label": "関連",
+    "relation_types": {
+      "relates_to": "関連あり",
+      "blocked_by": "ブロックされている",
+      "blocking": "ブロックしている",
+      "duplicate": "重複"
+    },
+    "remove_relation": "{relation} を削除"
   },
   "laporan_progres": {
     "nav": "Progress report",

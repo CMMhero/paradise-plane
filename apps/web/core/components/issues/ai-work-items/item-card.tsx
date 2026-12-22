@@ -6,7 +6,7 @@
 
 import { useState } from "react";
 import { observer } from "mobx-react";
-import { Check, X } from "lucide-react";
+import { Check, Link2, X } from "lucide-react";
 import { useTranslation } from "@plane/i18n";
 import { ParentPropertyIcon } from "@plane/propel/icons";
 import type { ISearchIssueResponse } from "@plane/types";
@@ -22,7 +22,7 @@ import { ParentIssuesListModal } from "@/components/issues/parent-issues-list-mo
 import { IssueLabelSelect } from "@/components/issues/select";
 import { useProjectEstimates } from "@/hooks/store/estimates";
 import { useProject } from "@/hooks/store/use-project";
-import type { TProposalValues } from "./helpers";
+import type { TProposalValues, TRowRelation } from "./helpers";
 import type { TProposalRow } from "./use-ai-work-items";
 
 const FIELD = "h-7 sentuh:h-10";
@@ -38,6 +38,8 @@ type Props = {
   /** Staf tanpa rekan hanya boleh menugaskan dirinya; dropdown dikunci ke id ini. */
   onlySelfId: string | null;
   parentLabel: string | null;
+  /** Nama tampilan target relasi (ref + judul, atau "#n judul" untuk baris lain di modal). */
+  relationLabel: (relation: TRowRelation) => string;
   disabled: boolean;
   onChange: (patch: Partial<TProposalValues>) => void;
   onToggle: () => void;
@@ -53,6 +55,7 @@ export const AIWorkItemCard = observer(function AIWorkItemCard(props: Props) {
     assignableIds,
     onlySelfId,
     parentLabel,
+    relationLabel,
     disabled,
     onChange,
     onToggle,
@@ -81,7 +84,10 @@ export const AIWorkItemCard = observer(function AIWorkItemCard(props: Props) {
       })}
     >
       <div className="flex items-start gap-2">
-        <div className="pt-2.5">
+        <div className="flex flex-col items-center gap-1 pt-2.5">
+          <span className="text-caption-sm-regular text-tertiary" aria-hidden="true">
+            #{index + 1}
+          </span>
           <Checkbox
             aria-label={t("ai_work_items.select_item", { title: values.name || String(index + 1) })}
             checked={row.selected && !isLocked}
@@ -199,7 +205,7 @@ export const AIWorkItemCard = observer(function AIWorkItemCard(props: Props) {
               </div>
             )}
             <div className={FIELD}>
-              {values.parent_id ? (
+              {values.parent_id || values.parent_key ? (
                 <CustomMenu
                   customButton={
                     <span className={CHIP}>
@@ -215,7 +221,7 @@ export const AIWorkItemCard = observer(function AIWorkItemCard(props: Props) {
                   <CustomMenu.MenuItem onClick={() => setIsParentOpen(true)}>
                     {t("change_parent_issue")}
                   </CustomMenu.MenuItem>
-                  <CustomMenu.MenuItem onClick={() => onChange({ parent_id: null })}>
+                  <CustomMenu.MenuItem onClick={() => onChange({ parent_id: null, parent_key: null })}>
                     {t("remove_parent_issue")}
                   </CustomMenu.MenuItem>
                 </CustomMenu>
@@ -227,6 +233,38 @@ export const AIWorkItemCard = observer(function AIWorkItemCard(props: Props) {
               )}
             </div>
           </div>
+          {values.relations.length > 0 && (
+            <ul className="flex flex-wrap items-center gap-1.5" aria-label={t("ai_work_items.relations_label")}>
+              {values.relations.map((relation) => {
+                const target = relation.issue_id ?? relation.key ?? "";
+                const label = `${t(`ai_work_items.relation_types.${relation.relation_type}`)}: ${relationLabel(relation)}`;
+                return (
+                  <li
+                    key={`${relation.relation_type}-${target}`}
+                    className="flex items-center gap-1 rounded-sm border-[0.5px] border-strong py-0.5 pr-0.5 pl-2 text-caption-sm-regular text-secondary"
+                  >
+                    <Link2 className="size-3 shrink-0" aria-hidden="true" />
+                    <span className="max-w-56 truncate">{label}</span>
+                    <button
+                      type="button"
+                      disabled={isFieldDisabled}
+                      onClick={() =>
+                        onChange({
+                          relations: values.relations.filter(
+                            (r) => !(r.relation_type === relation.relation_type && (r.issue_id ?? r.key) === target)
+                          ),
+                        })
+                      }
+                      aria-label={t("ai_work_items.remove_relation", { relation: label })}
+                      className="grid size-5 place-items-center rounded-sm text-tertiary hover:bg-layer-1 hover:text-primary disabled:opacity-50"
+                    >
+                      <X className="size-3" aria-hidden="true" />
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
           {status === "failed" && error && (
             <p role="alert" className="text-caption-sm-regular text-danger-primary">
               {error}
@@ -255,7 +293,7 @@ export const AIWorkItemCard = observer(function AIWorkItemCard(props: Props) {
         isOpen={isParentOpen}
         handleClose={() => setIsParentOpen(false)}
         onChange={(issue) => {
-          onChange({ parent_id: issue.id });
+          onChange({ parent_id: issue.id, parent_key: null });
           onParentPicked(issue);
         }}
         projectId={projectId}

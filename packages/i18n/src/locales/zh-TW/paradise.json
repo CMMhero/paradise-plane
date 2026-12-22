@@ -1699,9 +1699,23 @@
         "estimate_point": "estimate",
         "start_date": "start date",
         "target_date": "due date",
-        "description_html": "description"
-      }
-    }
+        "description_html": "description",
+        "state_id": "狀態",
+        "parent_id": "父項",
+        "relations": "{count, plural, other {# 個關係}}"
+      },
+      "ai_filled": "由 AI 填寫，儲存前請檢查。"
+    },
+    "toast_links_failed_title": "部分關聯未能新增",
+    "toast_links_failed": "{count, plural, other {# 個關係或模組未能新增}}。請在工作項目中新增。",
+    "relations_label": "關係",
+    "relation_types": {
+      "relates_to": "相關",
+      "blocked_by": "被封鎖",
+      "blocking": "封鎖",
+      "duplicate": "重複"
+    },
+    "remove_relation": "移除 {relation}"
   },
   "laporan_progres": {
     "nav": "Progress report",

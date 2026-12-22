@@ -4,7 +4,8 @@
  * See the LICENSE file for details.
  */
 
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef, useEffect, useMemo } from "react";
+import { isEqual } from "lodash-es";
 import { observer } from "mobx-react";
 import { useParams } from "next/navigation";
 import { FormProvider, useForm } from "react-hook-form";
@@ -29,7 +30,13 @@ import {
 // components
 import { AIWorkItemsButton, AIWorkItemsModal } from "@/components/issues/ai-work-items";
 import { AIFillButton } from "@/components/issues/ai-work-items/fill-button";
-import { getCurrentForAI } from "@/components/issues/ai-work-items/helpers";
+import { AI_FILL_FIELDS, mergeRelations } from "@/components/issues/ai-work-items/fill";
+import type { TAIFillField, TAIFillValues } from "@/components/issues/ai-work-items/fill";
+import { AIFilledMark } from "@/components/issues/ai-work-items/ai-filled-mark";
+import { AIPendingRelations } from "@/components/issues/ai-work-items/pending-relations";
+import { getCurrentForAI, toParentSearchResponse } from "@/components/issues/ai-work-items/helpers";
+import type { TAIRelation } from "@/services/ai-work-items.service";
+import { IssueRelationService } from "@/services/issue/issue_relation.service";
 import {
   BerkasTertunda,
   IssueDefaultProperties,
@@ -66,7 +73,8 @@ export interface IssueFormProps {
   onCreateMoreToggleChange: (value: boolean) => void;
   onChange?: (formData: Partial<TIssue> | null) => void;
   onClose: () => void;
-  onSubmit: (values: Partial<TIssue>, is_draft_issue?: boolean) => Promise<void>;
+  /** Boleh mengembalikan work item yang tersimpan; dipakai untuk memasang relasi usulan AI. */
+  onSubmit: (values: Partial<TIssue>, is_draft_issue?: boolean) => Promise<TIssue | undefined | void>;
   projectId: string;
   isDraft: boolean;
   moveToIssue?: boolean;
@@ -82,6 +90,8 @@ export interface IssueFormProps {
   showActionButtons?: boolean;
   dataResetProperties?: any[];
 }
+
+const issueRelationService = new IssueRelationService();
 
 export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormProps) {
   const { t } = useTranslation();
@@ -114,6 +124,11 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
   // states
   const [isMoving, setIsMoving] = useState<boolean>(false);
   const [isAIModalOpen, setIsAIModalOpen] = useState(false);
+  // Nilai yang diisi "Isi dengan AI"; tanda AI tampil selama nilai formulir masih sama dengannya.
+  const [aiFilled, setAiFilled] = useState<Partial<TAIFillValues>>({});
+  // Relasi usulan AI ke work item lama; dipasang sesudah work item baru tersimpan.
+  const [aiRelations, setAiRelations] = useState<TAIRelation[]>([]);
+  const [aiRelationLabels, setAiRelationLabels] = useState<Record<string, string>>({});
 
   // refs
   const editorRef = useRef<EditorRefApi>(null);
@@ -260,8 +275,13 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
     // this condition helps to move the issues from draft to project issues
     if (formData.hasOwnProperty("is_draft")) submitData.is_draft = formData.is_draft;
 
+    const relationsToAdd = !data?.id && !is_draft_issue && !isDraft ? aiRelations : [];
     await onSubmit(submitData, is_draft_issue)
-      .then(() => {
+      .then((created) => {
+        if (created?.id && created.project_id && relationsToAdd.length > 0)
+          void addAIRelations(created.project_id, created.id, relationsToAdd);
+        setAiFilled({});
+        setAiRelations([]);
         if (isCreateMoreToggleEnabled && workItemTemplateId) {
           handleTemplateChange({
             workspaceSlug: workspaceSlug?.toString(),
@@ -284,6 +304,36 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
         console.error(error);
       });
   };
+
+  const addAIRelations = async (issueProjectId: string, issueId: string, relations: TAIRelation[]) => {
+    const byType = new Map<TAIRelation["relation_type"], string[]>();
+    for (const r of relations)
+      if (r.issue_id) byType.set(r.relation_type, [...(byType.get(r.relation_type) ?? []), r.issue_id]);
+    const results = await Promise.allSettled(
+      [...byType].map(([relation_type, issues]) =>
+        issueRelationService.createIssueRelations(workspaceSlug.toString(), issueProjectId, issueId, {
+          relation_type,
+          issues,
+        })
+      )
+    );
+    const failed = results.filter((r) => r.status === "rejected").length;
+    if (failed > 0)
+      setToast({
+        type: TOAST_TYPE.WARNING,
+        title: t("ai_work_items.toast_links_failed_title"),
+        message: t("ai_work_items.toast_links_failed", { count: failed }),
+      });
+  };
+
+  const aiFilledFields = useMemo(
+    () =>
+      new Set<TAIFillField>(
+        AI_FILL_FIELDS.filter((field) => field in aiFilled && isEqual(watch(field), aiFilled[field]))
+      ),
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- watch() membaca nilai formulir terbaru tiap render
+    [aiFilled, watch()]
+  );
 
   const handleMoveToProjects = async () => {
     if (!data?.id || !data?.project_id || !data) return;
@@ -458,13 +508,14 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
                 )}
               </div>
               {watch("parent_id") && selectedParentIssue && (
-                <div className="pb-4">
+                <div className="flex items-center gap-1 pb-4">
                   <IssueParentTag
                     control={control}
                     selectedParentIssue={selectedParentIssue}
                     handleFormChange={handleFormChange}
                     setSelectedParentIssue={setSelectedParentIssue}
                   />
+                  {aiFilledFields.has("parent_id") && <AIFilledMark />}
                 </div>
               )}
               <div className="space-y-1">
@@ -531,6 +582,7 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
                   isDraft={isDraft}
                   handleFormChange={handleFormChange}
                   setSelectedParentIssue={setSelectedParentIssue}
+                  aiFilledFields={aiFilledFields}
                 >
                   {projectId && (
                     <AIFillButton
@@ -538,10 +590,47 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
                       editorRef={editorRef}
                       onChange={handleFormChange}
                       tabIndex={getIndex("ai_fill")}
+                      onApplied={({ fields, values, relations, parents }) => {
+                        setAiFilled((prev) => ({
+                          ...prev,
+                          ...Object.fromEntries(fields.map((field) => [field, values[field]])),
+                        }));
+                        setAiRelations((prev) => mergeRelations(prev, relations));
+                        setAiRelationLabels((prev) => ({
+                          ...prev,
+                          ...Object.fromEntries(parents.map((p) => [p.id, `${p.ref} ${p.name}`])),
+                        }));
+                        const parent = fields.includes("parent_id")
+                          ? parents.find((p) => p.id === values.parent_id)
+                          : undefined;
+                        if (parent)
+                          setSelectedParentIssue(
+                            toParentSearchResponse(parent, {
+                              projectId,
+                              projectName: projectDetails?.name ?? "",
+                              workspaceSlug: workspaceSlug?.toString() ?? "",
+                            })
+                          );
+                      }}
+                      onUndone={(fields, relations) => {
+                        setAiFilled((prev) =>
+                          Object.fromEntries(
+                            Object.entries(prev).filter(([field]) => !fields.includes(field as TAIFillField))
+                          )
+                        );
+                        setAiRelations((prev) => prev.filter((r) => !relations.some((u) => u.issue_id === r.issue_id)));
+                      }}
                     />
                   )}
                 </IssueDefaultProperties>
               </div>
+              {!data?.id && !isDraft && aiRelations.length > 0 && (
+                <AIPendingRelations
+                  relations={aiRelations}
+                  labels={aiRelationLabels}
+                  onRemove={(issueId) => setAiRelations((prev) => prev.filter((r) => r.issue_id !== issueId))}
+                />
+              )}
               {showActionButtons && (
                 <div
                   className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2 border-t-[0.5px] border-subtle pt-6 pb-3 max-sm:pt-4"

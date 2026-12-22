@@ -1699,9 +1699,23 @@
         "estimate_point": "estimate",
         "start_date": "start date",
         "target_date": "due date",
-        "description_html": "description"
-      }
-    }
+        "description_html": "description",
+        "state_id": "状态",
+        "parent_id": "父项",
+        "relations": "{count, plural, other {# 个关系}}"
+      },
+      "ai_filled": "由 AI 填写，保存前请检查。"
+    },
+    "toast_links_failed_title": "部分关联未能添加",
+    "toast_links_failed": "{count, plural, other {# 个关系或模块未能添加}}。请在工作项中添加。",
+    "relations_label": "关系",
+    "relation_types": {
+      "relates_to": "相关",
+      "blocked_by": "被阻止",
+      "blocking": "阻止",
+      "duplicate": "重复"
+    },
+    "remove_relation": "移除 {relation}"
   },
   "laporan_progres": {
     "nav": "Progress report",

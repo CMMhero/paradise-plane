@@ -7,8 +7,18 @@
 // Kustomisasi Paradise Task Tracker: AI membuat banyak work item sekaligus.
 // Endpoint hanya MENGUSULKAN; pembuatan tetap lewat store issue/draft yang ada.
 import { API_BASE_URL } from "@plane/constants";
-import type { TIssuePriorities } from "@plane/types";
+import type { TIssuePriorities, TIssueRelationTypes, TStateGroups } from "@plane/types";
 import { APIService } from "@/services/api.service";
+
+/**
+ * Relasi usulan: ke work item yang sudah ada (`issue_id`, sudah divalidasi server) ATAU ke
+ * item lain dalam jawaban yang sama (`index`, 0-based ke `items`).
+ */
+export type TAIRelation = {
+  relation_type: TIssueRelationTypes;
+  issue_id: string | null;
+  index: number | null;
+};
 
 /** Satu usulan work item, sudah dinormalisasi server (id yang tak ada di project dibuang). */
 export type TAIWorkItemProposal = {
@@ -22,17 +32,29 @@ export type TAIWorkItemProposal = {
   assignee_ids: string[];
   module_ids: string[];
   parent_id: string | null;
+  /** Induk di dalam jawaban yang sama (indeks 0-based ke `items`); hanya kalau `parent_id` kosong. */
+  parent_index: number | null;
+  relations: TAIRelation[];
   estimate_point: string | null;
   start_date: string | null;
   target_date: string | null;
 };
 
 /** Usulan mode isi untuk SATU formulir: bidang usulan tanpa judul (judul milik pengguna). */
-export type TAIFillSuggestion = Omit<TAIWorkItemProposal, "name">;
+export type TAIFillSuggestion = Omit<TAIWorkItemProposal, "name" | "parent_index">;
 
-export type TAIFillResponse = { suggestion: TAIFillSuggestion; model: string };
+/** Kandidat induk/relasi yang dikirim ke AI; bidang state untuk chip induk tanpa kueri tambahan. */
+export type TAIWorkItemParentOption = {
+  id: string;
+  ref: string;
+  name: string;
+  sequence_id?: number;
+  state_name?: string;
+  state_color?: string;
+  state_group?: TStateGroups | "";
+};
 
-export type TAIWorkItemParentOption = { id: string; ref: string; name: string };
+export type TAIFillResponse = { suggestion: TAIFillSuggestion; model: string; parents?: TAIWorkItemParentOption[] };
 
 export type TAIWorkItemsResponse = {
   items: TAIWorkItemProposal[];
@@ -46,7 +68,15 @@ export type TAIWorkItemsResponse = {
 export type TAIWorkItemsCurrent = Partial<
   Pick<
     TAIWorkItemProposal,
-    "name" | "description_html" | "priority" | "state_id" | "label_ids" | "assignee_ids" | "module_ids" | "parent_id"
+    | "name"
+    | "description_html"
+    | "priority"
+    | "state_id"
+    | "label_ids"
+    | "assignee_ids"
+    | "module_ids"
+    | "parent_id"
+    | "estimate_point"
   > & { start_date: string | null; target_date: string | null }
 >;
 

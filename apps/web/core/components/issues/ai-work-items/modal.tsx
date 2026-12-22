@@ -15,6 +15,7 @@ import { Checkbox, EModalPosition, EModalWidth, ModalCore } from "@plane/ui";
 import { useParams } from "next/navigation";
 import { modeStaf, useAturanTugas, useBisaDitugaskan } from "@/hooks/use-aturan-tugas";
 import type { TAIWorkItemsCurrent } from "@/services/ai-work-items.service";
+import { defaultAssigneeIds } from "./helpers";
 import { AIWorkItemCard } from "./item-card";
 import type { TSaveMode } from "./use-ai-work-items";
 import { useAIWorkItems } from "./use-ai-work-items";
@@ -55,7 +56,11 @@ export const AIWorkItemsModal = observer(function AIWorkItemsModal(props: TAIWor
 
   const handleGenerate = async () => {
     if (!prompt.trim() || isBusy) return;
-    const ok = await ai.generate(prompt, current);
+    // Item tanpa penerima diberikan ke penerima di formulir, atau ke saya (kalau saya boleh ditugaskan).
+    const fallback = current?.assignee_ids?.length
+      ? current.assignee_ids
+      : defaultAssigneeIds(idSaya, onlySelfId ? [onlySelfId] : assignable.userIds);
+    const ok = await ai.generate(prompt, current, fallback);
     // Fokus ke judul hasil supaya pembaca layar mengumumkan jumlahnya dan Tab langsung ke baris pertama.
     if (ok) requestAnimationFrame(() => resultsRef.current?.focus());
   };
@@ -69,9 +74,15 @@ export const AIWorkItemsModal = observer(function AIWorkItemsModal(props: TAIWor
 
   const handleSave = async (mode: TSaveMode) => {
     if (!canSave) return;
-    const { saved, failed } = await ai.save(mode);
+    const { saved, failed, linksFailed } = await ai.save(mode);
     const key = mode === "draft" ? "ai_work_items.toast_drafted" : "ai_work_items.toast_created";
     if (saved > 0) setToast({ type: TOAST_TYPE.SUCCESS, title: t("success"), message: t(key, { count: saved }) });
+    if (linksFailed > 0)
+      setToast({
+        type: TOAST_TYPE.WARNING,
+        title: t("ai_work_items.toast_links_failed_title"),
+        message: t("ai_work_items.toast_links_failed", { count: linksFailed }),
+      });
     if (failed > 0) {
       setToast({
         type: TOAST_TYPE.ERROR,
@@ -84,6 +95,12 @@ export const AIWorkItemsModal = observer(function AIWorkItemsModal(props: TAIWor
     ai.reset();
     setPrompt("");
     onClose();
+  };
+
+  // Rujukan ke baris lain di modal: "#2 Judul".
+  const batchLabel = (key: string) => {
+    const index = ai.rows.findIndex((row) => row.key === key);
+    return index < 0 ? "" : `#${index + 1} ${ai.rows[index].values.name}`;
   };
 
   const allSelected =
@@ -176,7 +193,18 @@ export const AIWorkItemsModal = observer(function AIWorkItemsModal(props: TAIWor
                     projectId={projectId}
                     assignableIds={assignable.userIds}
                     onlySelfId={onlySelfId}
-                    parentLabel={row.values.parent_id ? (ai.parentLabels[row.values.parent_id] ?? null) : null}
+                    parentLabel={
+                      row.values.parent_id
+                        ? (ai.parentLabels[row.values.parent_id] ?? null)
+                        : row.values.parent_key
+                          ? batchLabel(row.values.parent_key)
+                          : null
+                    }
+                    relationLabel={(relation) =>
+                      relation.issue_id
+                        ? (ai.parentLabels[relation.issue_id] ?? relation.issue_id)
+                        : batchLabel(relation.key ?? "")
+                    }
                     disabled={isBusy}
                     onChange={(patch) => ai.updateValues(row.key, patch)}
                     onToggle={() => ai.toggleRow(row.key)}
