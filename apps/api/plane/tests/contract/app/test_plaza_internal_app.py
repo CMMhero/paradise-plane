@@ -8,7 +8,7 @@
 import json
 import logging
 import time
-from datetime import date, datetime, timezone as dt_timezone
+from datetime import date, datetime, timedelta, timezone as dt_timezone
 from urllib.parse import quote
 from uuid import UUID, uuid4
 
@@ -29,7 +29,10 @@ from plane.db.models import (
     FileAsset,
     Issue,
     IssueAssignee,
+    IssueActivity,
     IssueComment,
+    IssueLink,
+    IssueRelation,
     IssueWorkLog,
     JabatanOrganisasi,
     PersetujuanPenugasan,
@@ -55,6 +58,8 @@ from plane.license.models import Instance, InstanceAdmin, InstanceConfiguration
 from plane.license.utils.encryption import encrypt_data
 from plane.plaza import autentikasi
 from plane.plaza.autentikasi import tanda_tangan
+from plane.plaza.fakta_xp import fakta_xp
+from plane.plaza.views import _aktivitas
 from plane.utils import aturan
 from plane.utils.aturan import area_tugas as B
 from plane.utils.aturan.jenis import ke_teks
@@ -330,7 +335,8 @@ class TestUsers:
         )
         org.staf.cover_image_asset = asset
         org.staf.save(update_fields=["cover_image_asset"])
-        r = _kirim("GET", f"{BASE}/users/")
+        # Detik lain: permintaan yang sama dalam satu detik ditolak sebagai ulangan.
+        r = _kirim("GET", f"{BASE}/users/", waktu=int(time.time()) + 1)
         per_sub = {u["sub"]: u for u in r.json()}
         assert per_sub[str(org.staf.id)]["cover_url"] == f"https://space.test/api/assets/v2/static/{asset.id}/"
 
@@ -530,7 +536,11 @@ class TestIssue:
 
         r = _kirim("GET", f"{BASE}/issues/{issue.id}/")
         assert r.status_code == 200
-        assert r.json() == {
+        isi = r.json()
+        # Tiga daftar ini punya tesnya sendiri (`test_komentar_dan_catatan_selalu_ada`, `TestFaktaXp`).
+        assert (isi.pop("comments"), isi.pop("worklogs")) == ([], [])
+        assert isi.pop("xp")["sub_issues"][0]["name"] == "Sub"
+        assert isi == {
             "id": str(issue.id),
             "project_id": str(org.project.id),
             "ref": f"PMP-{issue.sequence_id}",
@@ -592,13 +602,13 @@ class TestIssue:
         ramai = _issue(org)
         for n in range(52):
             IssueComment.objects.create(
-                issue=ramai, project=org.project, workspace=org.ws, actor=org.staf, comment_stripped=f"c{n}"
+                issue=ramai, project=org.project, workspace=org.ws, actor=org.staf, comment_html=f"<p>c{n}</p>"
             )
         IssueComment.objects.create(
-            issue=ramai, project=org.project, workspace=org.ws, actor=None, comment_stripped="x" * 600
+            issue=ramai, project=org.project, workspace=org.ws, actor=None, comment_html=f"<p>{'x' * 600}</p>"
         )
         gone = IssueComment.objects.create(
-            issue=ramai, project=org.project, workspace=org.ws, actor=org.staf, comment_stripped="gone"
+            issue=ramai, project=org.project, workspace=org.ws, actor=org.staf, comment_html="<p>gone</p>"
         )
         gone.delete()
         IssueComment.objects.create(
@@ -606,7 +616,7 @@ class TestIssue:
             project=org.project,
             workspace=org.ws,
             actor=org.staf,
-            comment_stripped="eksternal",
+            comment_html="<p>eksternal</p>",
             access="EXTERNAL",
         )
         IssueWorkLog.objects.create(
@@ -632,6 +642,139 @@ class TestIssue:
 
     def test_tidak_ada_404(self, plaza):
         assert _kirim("GET", f"{BASE}/issues/{uuid4()}/").status_code == 404
+
+
+@pytest.mark.django_db
+class TestFaktaXp:
+    """Blok `xp`: fakta mentah untuk aturan XP VX01_v2 di Plaza."""
+
+    def _xp(self, issue):
+        return _kirim("GET", f"{BASE}/issues/{issue.id}/").json()["xp"]
+
+    def _ajukan(self, org, issue, status, menit, alasan="", oleh=None):
+        saat = datetime(2026, 12, 9, 2, 0, tzinfo=dt_timezone.utc) + timedelta(minutes=menit)
+        return PersetujuanPenugasan.objects.create(
+            workspace=org.ws,
+            project=org.project,
+            issue=issue,
+            pemohon=org.staf,
+            penerima=org.staf,
+            status=status,
+            diputuskan_oleh=oleh or org.manager,
+            diputuskan_pada=saat,
+            alasan=alasan,
+        )
+
+    def test_tugas_sepi_tetap_lengkap(self, plaza, org):
+        issue = _issue(org)
+        assert self._xp(issue) == {
+            "description_has_media": False,
+            "attachments": [],
+            "link_count": 0,
+            "approvals": [],
+            "due_changes": [],
+            "priority_changes": [],
+            "started_at": None,
+            "parent_id": None,
+            "sub_issues": [],
+            "blocked_by": [],
+            "update_days": [],
+            "creator_month_items": 1,
+        }
+
+    def test_tenggat_isian_sistem_ditandai_otomatis(self, plaza, org):
+        """KEP-41 mengisi due date yang kosong saat selesai. Plaza tidak boleh membayarnya sebagai tepat waktu."""
+        issue = _issue(org)
+        issue.state = org.done
+        issue.save()
+        issue.refresh_from_db()
+        (isian,) = self._xp(issue)["due_changes"]
+        assert (isian["from"], isian["to"], isian["auto"]) == (None, issue.target_date.isoformat(), True)
+
+    def test_perubahan_orang_dan_hari_tersentuh(self, plaza, org):
+        issue = _issue(org)
+        mulai = State.objects.get(project=org.project, name="Doing")
+        umum = {"issue": issue, "project": org.project, "workspace": org.ws, "actor": org.staf, "verb": "updated"}
+        for bidang, lama, baru, id_baru, saat in (
+            # 17.30 UTC = 00.30 hari berikutnya di Jakarta.
+            ("target_date", "2026-12-10", "None", None, datetime(2026, 12, 7, 17, 30, tzinfo=dt_timezone.utc)),
+            ("priority", "none", "urgent", None, datetime(2026, 12, 8, 3, 0, tzinfo=dt_timezone.utc)),
+            ("state", "Todo", "Doing", mulai.id, datetime(2026, 12, 9, 3, 0, tzinfo=dt_timezone.utc)),
+        ):
+            log = IssueActivity.objects.create(
+                field=bidang, old_value=lama, new_value=baru, new_identifier=id_baru, **umum
+            )
+            IssueActivity.objects.filter(pk=log.pk).update(created_at=saat)
+        sistem = IssueActivity.objects.create(field="name", **{**umum, "actor": None})
+        IssueActivity.objects.filter(pk=sistem.pk).update(created_at=datetime(2026, 12, 20, tzinfo=dt_timezone.utc))
+        xp = self._xp(issue)
+        assert xp["due_changes"] == [
+            {"at": "2026-12-07T17:30:00+00:00", "by": str(org.staf.id), "from": "2026-12-10", "to": None, "auto": False}
+        ]
+        assert xp["priority_changes"] == [{"at": "2026-12-08T03:00:00+00:00", "from": "none", "to": "urgent"}]
+        assert xp["started_at"] == "2026-12-09T03:00:00+00:00"
+        assert xp["update_days"] == ["2026-12-08", "2026-12-09"]
+
+    def test_persetujuan_dengan_catatan_dan_jeda(self, plaza, org):
+        lain, issue = _issue(org), _issue(org)
+        self._ajukan(org, lain, STATUS_PERSETUJUAN_DISETUJUI, 0)
+        self._ajukan(org, issue, STATUS_PERSETUJUAN_DITOLAK, 0.2, alasan="Foto hasilnya belum ada")
+        self._ajukan(org, issue, STATUS_PERSETUJUAN_DISETUJUI, 60)
+        tolak, setuju = self._xp(issue)["approvals"]
+        assert (tolak["status"], tolak["note"], tolak["by"]) == (
+            "rejected",
+            "Foto hasilnya belum ada",
+            str(org.manager.id),
+        )
+        assert (tolak["seconds_since_previous"], setuju["seconds_since_previous"]) == (12, 3588)
+        assert self._xp(lain)["approvals"][0]["seconds_since_previous"] is None
+
+    def test_berkas_tautan_induk_dan_penahan(self, plaza, org):
+        issue = _issue(org, description_html='<p>Lihat <image-component src="x"></image-component></p>')
+        anak = _issue(org, name="Sub", parent=issue)
+        komentar = IssueComment.objects.create(
+            issue=issue, project=org.project, workspace=org.ws, actor=org.staf, comment_html="<p>Hasil</p>"
+        )
+        umum = {"workspace": org.ws, "project": org.project, "created_by": org.staf, "size": 1, "attributes": {}}
+        T = FileAsset.EntityTypeContext
+        pada_tugas = {"issue": issue, "entity_type": T.ISSUE_ATTACHMENT, **umum}
+        FileAsset.objects.create(asset="a", is_uploaded=True, **pada_tugas)
+        FileAsset.objects.create(
+            asset="b", comment=komentar, entity_type=T.COMMENT_DESCRIPTION, is_uploaded=True, **umum
+        )
+        FileAsset.objects.create(asset="c", is_uploaded=False, **pada_tugas)
+        IssueLink.objects.create(issue=issue, project=org.project, workspace=org.ws, url="https://example.com")
+        IssueRelation.objects.create(
+            issue=anak, related_issue=issue, relation_type="blocked_by", project=org.project, workspace=org.ws
+        )
+        xp = self._xp(issue)
+        assert xp["description_has_media"] is True
+        assert [a["on"] for a in xp["attachments"]] == ["item", "comment"]
+        assert xp["link_count"] == 1
+        assert xp["sub_issues"] == [{"id": str(anak.id), "name": "Sub"}]
+        # Satu kiriman saja: dua permintaan yang sama dalam satu detik ditolak sebagai ulangan.
+        xp_anak = self._xp(anak)
+        assert (xp_anak["parent_id"], xp_anak["blocked_by"]) == (
+            str(issue.id),
+            [{"id": str(issue.id), "completed_at": None}],
+        )
+
+    def test_kuota_dihitung_per_pembuat_dan_bulan_jakarta(self, plaza, org):
+        a, b, c = _issue(org), _issue(org), _issue(org)
+        # 30 Nov 23.30 di Jakarta, dan 1 Des 00.30 di Jakarta (UTC-nya masih 30 Nov).
+        Issue.objects.filter(pk=a.pk).update(created_at=datetime(2026, 11, 30, 16, 30, tzinfo=dt_timezone.utc))
+        for i in (b, c):
+            Issue.objects.filter(pk=i.pk).update(created_at=datetime(2026, 11, 30, 17, 30, tzinfo=dt_timezone.utc))
+        assert (self._xp(a)["creator_month_items"], self._xp(b)["creator_month_items"]) == (1, 2)
+
+    def test_jumlah_kueri_tidak_naik_per_tugas(self, plaza, org):
+        def kueri_fakta(n):
+            issues = [_issue(org) for _ in range(n)]
+            with CaptureQueriesContext(connection) as ctx:
+                fakta_xp(issues, _aktivitas([i.id for i in issues]))
+            return len(ctx)
+
+        assert kueri_fakta(1) == kueri_fakta(6)
 
 
 @pytest.mark.django_db
