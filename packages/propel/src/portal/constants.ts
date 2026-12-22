@@ -18,9 +18,9 @@ export enum EPortalPosition {
 }
 
 export const PORTAL_WIDTH_CLASSES = {
-  [EPortalWidth.QUARTER]: "w-1/4 min-w-80 max-w-96",
-  [EPortalWidth.HALF]: "w-1/2 min-w-96 max-w-2xl",
-  [EPortalWidth.THREE_QUARTER]: "w-3/4 min-w-96 max-w-5xl",
+  [EPortalWidth.QUARTER]: "w-1/4 min-w-[min(20rem,100vw)] max-w-96",
+  [EPortalWidth.HALF]: "w-1/2 min-w-[min(24rem,100vw)] max-w-2xl",
+  [EPortalWidth.THREE_QUARTER]: "w-3/4 min-w-[min(24rem,100vw)] max-w-5xl",
   [EPortalWidth.FULL]: "w-full",
 } as const;
 

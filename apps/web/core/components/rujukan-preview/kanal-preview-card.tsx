@@ -42,7 +42,11 @@ export function KanalPreviewCard({ id }: { id: string }) {
           {isPrivate ? t("rujukan_ui.private_channel") : t("rujukan_ui.public_channel")}
         </span>
       </div>
-      <p className={info.topik ? "line-clamp-3 text-12 text-secondary" : "text-12 text-tertiary"}>
+      <p
+        className={
+          info.topik ? "line-clamp-3 text-12 [overflow-wrap:anywhere] text-secondary" : "text-12 text-tertiary"
+        }
+      >
         {info.topik || t("rujukan_ui.no_topic")}
       </p>
       <p className="flex items-center gap-1.5 text-11 text-tertiary">

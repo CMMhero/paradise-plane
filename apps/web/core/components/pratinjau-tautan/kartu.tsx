@@ -60,7 +60,7 @@ export function KartuPratinjauTautan({ url, terang, className }: KartuProps) {
       rel="noopener noreferrer"
       onClick={(e) => e.stopPropagation()}
       className={cn(
-        "group flex max-w-md overflow-hidden rounded-item border transition-colors",
+        "group flex max-w-md min-w-0 overflow-hidden rounded-item border transition-colors",
         terang ? "border-white/30 bg-white/10 hover:bg-white/15" : "border-subtle bg-layer-1 hover:bg-layer-1-hover",
         className
       )}
@@ -92,12 +92,22 @@ export function KartuPratinjauTautan({ url, terang, className }: KartuProps) {
           <span className="truncate">{kartu.site_name}</span>
         </span>
         {kartu.title && (
-          <span className={cn("line-clamp-2 text-13 font-medium", terang ? "text-on-color" : "text-primary")}>
+          <span
+            className={cn(
+              "line-clamp-2 text-13 font-medium [overflow-wrap:anywhere]",
+              terang ? "text-on-color" : "text-primary"
+            )}
+          >
             {kartu.title}
           </span>
         )}
         {kartu.description && (
-          <span className={cn("line-clamp-2 text-12", terang ? "text-on-color/80" : "text-secondary")}>
+          <span
+            className={cn(
+              "line-clamp-2 text-12 [overflow-wrap:anywhere]",
+              terang ? "text-on-color/80" : "text-secondary"
+            )}
+          >
             {kartu.description}
           </span>
         )}
