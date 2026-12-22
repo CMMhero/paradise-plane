@@ -1,0 +1,30 @@
+{
+  "version": "2.40.0",
+  "date": "2026-12-22",
+  "entries": [
+    {
+      "type": "Added",
+      "text": "Card packs now come in sizes, XS to XL, with 3 to 20 cards, and in categories such as Flange, Pipe or Valve, so a Flange pack only holds flange cards. Admins can gift any size and category from God Mode."
+    },
+    {
+      "type": "Added",
+      "text": "Your Wrapped now covers your division and department, the work items you created and were assigned, their status, approvals, active days and streaks, plus your Plaza XP, collection and lobby stats. A Wrapped card sits at the top of the Space home page while it is open."
+    },
+    {
+      "type": "Added",
+      "text": "Every item in your Plaza Collection has a preview and a detail view, and anything you own can be shown off in the lobby showcase and on your profile."
+    },
+    {
+      "type": "Added",
+      "text": "Keep an eye on the sky: now and then a plane passes over the office, seen through the lobby windows and as a shadow on the garden grass."
+    },
+    {
+      "type": "Changed",
+      "text": "The lobby map and minimap show the real rooms instead of emoji tiles, and each thing you can use in the lobby shows a single prompt."
+    },
+    {
+      "type": "Changed",
+      "text": "Lobby people lists, Messages and leaderboards show real profile pictures. The pack simulator and the collectibles catalog are now only in God Mode."
+    }
+  ]
+}
