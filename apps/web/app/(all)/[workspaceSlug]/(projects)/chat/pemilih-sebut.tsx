@@ -10,6 +10,7 @@ import type { ChangeEvent, KeyboardEvent, RefObject } from "react";
 import { useTranslation } from "@plane/i18n";
 import { Avatar } from "@plane/ui";
 import { getFileURL } from "@plane/utils";
+import { PlazaAvatarBorder, PlazaName } from "@/components/plaza/plaza-cosmetics";
 import { cariKueriSebut, cocokSemua, saringCalon, semuaTersisa, sebutanTersisa, sisipkanSebut } from "./sebut";
 import type { TKueriSebut } from "./sebut";
 
@@ -197,15 +198,18 @@ export function DaftarSebut({ cocok, sorot, onSorot, onPilih }: TDaftarProps) {
                   @
                 </span>
               ) : (
-                <Avatar name={orang.nama} src={getFileURL(orang.avatar ?? "")} size={20} shape="circle" />
+                <PlazaAvatarBorder userId={orang.id} size={20}>
+                  <Avatar name={orang.nama} src={getFileURL(orang.avatar ?? "")} size={20} shape="circle" />
+                </PlazaAvatarBorder>
               )}
-              <span className="truncate">
-                {orang.semua
-                  ? `@all · ${t("rujukan_ui.everyone_room")}`
-                  : orang.saya
-                    ? `${orang.nama} (${t("rujukan_ui.you")})`
-                    : orang.nama}
-              </span>
+              {orang.semua ? (
+                <span className="truncate">{`@all · ${t("rujukan_ui.everyone_room")}`}</span>
+              ) : (
+                <span className="truncate">
+                  <PlazaName userId={orang.id}>{orang.nama}</PlazaName>
+                  {orang.saya ? ` (${t("rujukan_ui.you")})` : null}
+                </span>
+              )}
             </button>
           </Fragment>
         ))

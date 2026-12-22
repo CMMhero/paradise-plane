@@ -27,6 +27,7 @@ import { Avatar, EModalPosition, EModalWidth, Input, ModalCore, TextArea } from 
 import { getFileURL } from "@plane/utils";
 // components
 import { DenganKehadiran } from "@/components/chat/titik-kehadiran";
+import { PlazaAvatarBorder, PlazaName } from "@/components/plaza/plaza-cosmetics";
 import { usePetaKehadiran } from "@/hooks/use-kehadiran";
 import { urutkanMenurutKehadiran } from "@/lib/kehadiran";
 // hooks
@@ -316,8 +317,12 @@ export const DialogSetelanKanal = observer(function DialogSetelanKanal({
                           onClick={() => void undang(id)}
                           className="flex w-full items-center gap-2 rounded-item px-2 py-1.5 text-left hover:bg-layer-1 sentuh:py-2.5"
                         >
-                          <Avatar name={orang?.display_name} src={getFileURL(orang?.avatar_url ?? "")} size={24} />
-                          <span className="min-w-0 flex-1 truncate text-13 text-primary">{orang?.display_name}</span>
+                          <PlazaAvatarBorder userId={id} size={24}>
+                            <Avatar name={orang?.display_name} src={getFileURL(orang?.avatar_url ?? "")} size={24} />
+                          </PlazaAvatarBorder>
+                          <PlazaName userId={id} className="min-w-0 flex-1 truncate text-13 text-primary">
+                            {orang?.display_name}
+                          </PlazaName>
                           <span className="text-12 text-accent-primary">{t("chatux_kelola_ui.add")}</span>
                         </button>
                       </li>
@@ -344,10 +349,13 @@ export const DialogSetelanKanal = observer(function DialogSetelanKanal({
                   return (
                     <li key={id} className="group flex items-center gap-2.5 rounded-item px-2 py-1.5 hover:bg-layer-1">
                       <DenganKehadiran userId={id}>
-                        <Avatar name={orang?.display_name} src={getFileURL(orang?.avatar_url ?? "")} size={28} />
+                        <PlazaAvatarBorder userId={id} size={28}>
+                          <Avatar name={orang?.display_name} src={getFileURL(orang?.avatar_url ?? "")} size={28} />
+                        </PlazaAvatarBorder>
                       </DenganKehadiran>
                       <span className="min-w-0 flex-1 truncate text-13 text-primary">
-                        {diriSendiri ? `${namaOrang} (${t("chat_ui.you")})` : namaOrang}
+                        <PlazaName userId={id}>{namaOrang}</PlazaName>
+                        {diriSendiri ? ` (${t("chat_ui.you")})` : null}
                       </span>
                       {id === detail?.pembuat ? (
                         <span className="text-12 text-tertiary">{t("chatux_kelola_ui.creator")}</span>

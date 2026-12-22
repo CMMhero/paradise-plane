@@ -15,6 +15,7 @@ import { EmptyStateCompact } from "@plane/propel/empty-state";
 import { TOAST_TYPE, setToast } from "@plane/propel/toast";
 import { Avatar } from "@plane/ui";
 import { getFileURL } from "@plane/utils";
+import { PlazaAvatarBorder } from "@/components/plaza/plaza-cosmetics";
 // hooks
 import { useMember } from "@/hooks/store/use-member";
 import { useUser } from "@/hooks/store/user";
@@ -228,12 +229,14 @@ export const DirectChat = observer(function DirectChat({ slug, userId, blocked }
                   {!b.dariSaya ? (
                     <div className="w-7 shrink-0">
                       {b.awalKelompok ? (
-                        <Avatar
-                          name={pengirim?.display_name}
-                          src={getFileURL(pengirim?.avatar_url ?? "")}
-                          size={28}
-                          shape="circle"
-                        />
+                        <PlazaAvatarBorder userId={b.pesan.pengirim} size={28}>
+                          <Avatar
+                            name={pengirim?.display_name}
+                            src={getFileURL(pengirim?.avatar_url ?? "")}
+                            size={28}
+                            shape="circle"
+                          />
+                        </PlazaAvatarBorder>
                       ) : null}
                     </div>
                   ) : null}

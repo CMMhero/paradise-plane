@@ -74,6 +74,7 @@ import { ukuranTerbaca } from "./lampiran";
 import { useUnggahLampiran } from "./unggah-lampiran";
 import { DenganKehadiran, StatusKehadiranTeks, TitikKehadiran } from "@/components/chat/titik-kehadiran";
 import { MemberProfileTrigger } from "@/components/member-profile";
+import { PlazaAvatarBorder, PlazaName } from "@/components/plaza/plaza-cosmetics";
 import { usePetaKehadiran } from "@/hooks/use-kehadiran";
 import { useUploadFailureText } from "@/hooks/use-upload-error-reporter";
 
@@ -993,20 +994,22 @@ function ChatPage() {
                 <>
                   <MemberProfileTrigger userId={dengan} className="shrink-0">
                     <DenganKehadiran userId={dengan}>
-                      <Avatar
-                        name={lawanBicara?.display_name}
-                        src={getFileURL(lawanBicara?.avatar_url ?? "")}
-                        size={40}
-                        shape="circle"
-                      />
+                      <PlazaAvatarBorder userId={dengan} size={40}>
+                        <Avatar
+                          name={lawanBicara?.display_name}
+                          src={getFileURL(lawanBicara?.avatar_url ?? "")}
+                          size={40}
+                          shape="circle"
+                        />
+                      </PlazaAvatarBorder>
                     </DenganKehadiran>
                   </MemberProfileTrigger>
                   <div className="min-w-0">
                     <p className="truncate text-14 font-semibold text-primary">
                       <MemberProfileTrigger userId={dengan}>
-                        <span className="truncate hover:underline">
+                        <PlazaName userId={dengan} className="truncate hover:underline">
                           {lawanBicara?.display_name ?? t("chat_ui.member")}
-                        </span>
+                        </PlazaName>
                       </MemberProfileTrigger>
                     </p>
                     {dengan !== currentUser?.id ? (
@@ -1135,12 +1138,14 @@ function ChatPage() {
                               <div className="w-7 shrink-0">
                                 {awalKelompok && p.pengirim ? (
                                   <MemberProfileTrigger userId={p.pengirim}>
-                                    <Avatar
-                                      name={pengirim?.display_name}
-                                      src={getFileURL(pengirim?.avatar_url ?? "")}
-                                      size={28}
-                                      shape="circle"
-                                    />
+                                    <PlazaAvatarBorder userId={p.pengirim} size={28}>
+                                      <Avatar
+                                        name={pengirim?.display_name}
+                                        src={getFileURL(pengirim?.avatar_url ?? "")}
+                                        size={28}
+                                        shape="circle"
+                                      />
+                                    </PlazaAvatarBorder>
                                   </MemberProfileTrigger>
                                 ) : null}
                               </div>

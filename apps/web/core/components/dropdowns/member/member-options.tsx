@@ -18,6 +18,8 @@ import { EPillSize, EPillVariant, Pill } from "@plane/propel/pill";
 import type { IUserLite } from "@plane/types";
 import { Avatar } from "@plane/ui";
 import { cn, getFileURL, sortByCurrentUserThenSelected } from "@plane/utils";
+// components
+import { PlazaAvatarBorder, PlazaName } from "@/components/plaza/plaza-cosmetics";
 // hooks
 import { useMember } from "@/hooks/store/use-member";
 import { useUser } from "@/hooks/store/user";
@@ -103,17 +105,18 @@ export const MemberOptions = observer(function MemberOptions(props: Props) {
               {isUserSuspended(userId, workspaceSlug?.toString()) ? (
                 <SuspendedUserIcon className="h-3.5 w-3.5 text-placeholder" />
               ) : (
-                <Avatar name={userDetails?.display_name} src={getFileURL(userDetails?.avatar_url ?? "")} />
+                <PlazaAvatarBorder userId={userId} size={20}>
+                  <Avatar name={userDetails?.display_name} src={getFileURL(userDetails?.avatar_url ?? "")} />
+                </PlazaAvatarBorder>
               )}
             </div>
-            <span
-              className={cn(
-                "flex-grow truncate",
-                isUserSuspended(userId, workspaceSlug?.toString()) ? "text-placeholder" : ""
-              )}
-            >
-              {currentUser?.id === userId ? t("you") : userDetails?.display_name}
-            </span>
+            {isUserSuspended(userId, workspaceSlug?.toString()) ? (
+              <span className="flex-grow truncate text-placeholder">{userDetails?.display_name}</span>
+            ) : (
+              <PlazaName userId={userId} className="flex-grow truncate">
+                {currentUser?.id === userId ? t("you") : userDetails?.display_name}
+              </PlazaName>
+            )}
           </div>
         ),
       };

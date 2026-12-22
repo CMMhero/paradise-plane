@@ -9,6 +9,8 @@ import { observer } from "mobx-react";
 // plane imports
 import { Avatar } from "@plane/ui";
 import { getFileURL } from "@plane/utils";
+// components
+import { PlazaAvatarBorder, PlazaName } from "@/components/plaza/plaza-cosmetics";
 // hooks
 import { useMember } from "@/hooks/store/use-member";
 // local imports
@@ -36,15 +38,18 @@ export const PowerKMembersMenu = observer(function PowerKMembersMenu(props: Prop
           <PowerKModalCommandItem
             key={memberId}
             iconNode={
-              <Avatar
-                name={memberDetails?.display_name}
-                src={getFileURL(memberDetails?.avatar_url ?? "")}
-                showTooltip={false}
-                className="shrink-0"
-              />
+              <PlazaAvatarBorder userId={memberId} size={20}>
+                <Avatar
+                  name={memberDetails?.display_name}
+                  src={getFileURL(memberDetails?.avatar_url ?? "")}
+                  showTooltip={false}
+                  className="shrink-0"
+                />
+              </PlazaAvatarBorder>
             }
             isSelected={value.includes(memberId)}
-            label={memberDetails?.display_name}
+            label={<PlazaName userId={memberId}>{memberDetails?.display_name}</PlazaName>}
+            value={memberDetails?.display_name}
             onSelect={() => handleSelect(memberId)}
           />
         );

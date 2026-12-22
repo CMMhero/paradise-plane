@@ -18,6 +18,9 @@ export type TMentionSuggestion = {
   disabledReason?: string;
   subTitle?: string;
   title: string;
+  // Paradise: judul yang sudah dihias aplikasi (mis. nama dalam gaya Plaza orangnya).
+  // Hanya untuk tampilan; `title` tetap teks yang dibaca dan dipakai di tempat lain.
+  titleNode?: React.ReactNode;
 };
 
 export type TMentionSection = {

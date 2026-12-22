@@ -19,6 +19,8 @@ import { IconButton } from "@plane/propel/icon-button";
 import { TOAST_TYPE, setToast } from "@plane/propel/toast";
 import { Avatar, Input } from "@plane/ui";
 import { getFileURL } from "@plane/utils";
+// components
+import { PlazaAvatarBorder, PlazaName } from "@/components/plaza/plaza-cosmetics";
 // hooks
 import { useMember } from "@/hooks/store/use-member";
 import type { TOpsiKonfirmasi } from "@/hooks/use-konfirmasi";
@@ -129,9 +131,13 @@ export const PenulisPengumuman = observer(function PenulisPengumuman({ slug, rua
                   <Building2 className="size-3.5" />
                 </span>
               ) : (
-                <Avatar name={orang?.display_name} src={getFileURL(orang?.avatar_url ?? "")} size={28} />
+                <PlazaAvatarBorder userId={p.user} size={28}>
+                  <Avatar name={orang?.display_name} src={getFileURL(orang?.avatar_url ?? "")} size={28} />
+                </PlazaAvatarBorder>
               )}
-              <span className="min-w-0 flex-1 truncate text-13 text-primary">{nama}</span>
+              <PlazaName userId={p.departemen ? null : p.user} className="min-w-0 flex-1 truncate text-13 text-primary">
+                {nama}
+              </PlazaName>
               <span className="text-12 text-tertiary">
                 {p.departemen ? t("obrolan_p29.writers_department") : t("obrolan_p29.writers_person")}
               </span>
@@ -176,13 +182,20 @@ export const PenulisPengumuman = observer(function PenulisPengumuman({ slug, rua
               {c.jenis === "departemen" ? (
                 <Building2 className="size-4 shrink-0 text-tertiary" />
               ) : (
-                <Avatar
-                  name={c.nama}
-                  src={getFileURL(getWorkspaceMemberDetails(c.id)?.member?.avatar_url ?? "")}
-                  size={24}
-                />
+                <PlazaAvatarBorder userId={c.id} size={24}>
+                  <Avatar
+                    name={c.nama}
+                    src={getFileURL(getWorkspaceMemberDetails(c.id)?.member?.avatar_url ?? "")}
+                    size={24}
+                  />
+                </PlazaAvatarBorder>
               )}
-              <span className="min-w-0 flex-1 truncate text-13 text-primary">{c.nama}</span>
+              <PlazaName
+                userId={c.jenis === "departemen" ? null : c.id}
+                className="min-w-0 flex-1 truncate text-13 text-primary"
+              >
+                {c.nama}
+              </PlazaName>
               {c.keterangan ? <span className="text-12 text-tertiary">{c.keterangan}</span> : null}
               <span className="text-12 text-accent-primary">{t("obrolan_p29.writers_add")}</span>
             </button>

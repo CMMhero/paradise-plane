@@ -28,7 +28,7 @@ import { Avatar } from "@plane/ui";
 import { getFileURL } from "@plane/utils";
 // components
 import { DenganKehadiran, StatusKehadiranTeks } from "@/components/chat/titik-kehadiran";
-import { PlazaAvatarBorder, PlazaName, PlazaProfileFrame } from "@/components/plaza/plaza-cosmetics";
+import { PlazaAvatarBorder, PlazaCardSurface, PlazaName } from "@/components/plaza/plaza-cosmetics";
 // hooks
 import { useMember } from "@/hooks/store/use-member";
 import { useUser } from "@/hooks/store/user";
@@ -53,6 +53,14 @@ type Props = {
 /** Jeda sebelum kartu hover terbuka / tertutup, supaya lewat sekilas tidak memunculkannya. */
 const HOVER_OPEN_DELAY_MS = 350;
 const HOVER_CLOSE_DELAY_MS = 150;
+/** Lebar dan padding kartu; sama dengan panel bawaan propel, jadi tampilan biasa tidak berubah. */
+const CARD_BODY_CLASS = "flex w-72 max-w-full flex-col gap-3 p-4";
+
+const framedCard = (userId: string, body: ReactNode) => (
+  <PlazaCardSurface userId={userId} bodyClassName={CARD_BODY_CLASS}>
+    {body}
+  </PlazaCardSurface>
+);
 
 const CardHeader = observer(function CardHeader({ workspaceSlug, userId }: { workspaceSlug: string; userId: string }) {
   const { t } = useTranslation();
@@ -65,40 +73,38 @@ const CardHeader = observer(function CardHeader({ workspaceSlug, userId }: { wor
   const fullName = [user?.first_name, user?.last_name].filter(Boolean).join(" ") || user?.display_name;
   // Kehadiran datang dari soket obrolan; tanpa modul chat statusnya tidak bermakna.
   const showPresence = isModuleEnabled("chat");
-  // Gaya Collection Plaza orangnya: bingkai kartu di kepala kartu, cincin avatar, gaya nama.
+  // Cincin avatar dan gaya nama Plaza; bingkai dan latarnya membungkus seluruh kartu (`frame` di bawah).
   return (
-    <PlazaProfileFrame userId={userId} className="rounded-md" innerClassName="rounded-[0.625rem] bg-surface-1 p-2">
-      <MemberProfileHeader
-        avatar={
-          <DenganKehadiran userId={showPresence ? userId : null}>
-            <PlazaAvatarBorder userId={userId} size={40}>
-              <Avatar
-                src={getFileURL(user?.avatar_url ?? "")}
-                name={user?.display_name}
-                size={40}
-                className="text-18"
-                showTooltip={false}
-              />
-            </PlazaAvatarBorder>
-          </DenganKehadiran>
-        }
-        fullName={<PlazaName userId={userId}>{fullName ?? ""}</PlazaName>}
-        handle={user?.display_name ?? ""}
-        badges={
-          <>
-            {currentUser?.id === userId ? <MemberProfileBadge>{t("profil_ui.you")}</MemberProfileBadge> : null}
-            {showPresence ? (
-              <span className="text-11 text-tertiary">
-                · <StatusKehadiranTeks userId={userId} />
-              </span>
-            ) : null}
-            {profile && !profile.is_active ? (
-              <MemberProfileBadge tone="danger">{t("profil_ui.deactivated")}</MemberProfileBadge>
-            ) : null}
-          </>
-        }
-      />
-    </PlazaProfileFrame>
+    <MemberProfileHeader
+      avatar={
+        <DenganKehadiran userId={showPresence ? userId : null}>
+          <PlazaAvatarBorder userId={userId} size={40}>
+            <Avatar
+              src={getFileURL(user?.avatar_url ?? "")}
+              name={user?.display_name}
+              size={40}
+              className="text-18"
+              showTooltip={false}
+            />
+          </PlazaAvatarBorder>
+        </DenganKehadiran>
+      }
+      fullName={<PlazaName userId={userId}>{fullName ?? ""}</PlazaName>}
+      handle={user?.display_name ?? ""}
+      badges={
+        <>
+          {currentUser?.id === userId ? <MemberProfileBadge>{t("profil_ui.you")}</MemberProfileBadge> : null}
+          {showPresence ? (
+            <span className="text-11 text-tertiary">
+              · <StatusKehadiranTeks userId={userId} />
+            </span>
+          ) : null}
+          {profile && !profile.is_active ? (
+            <MemberProfileBadge tone="danger">{t("profil_ui.deactivated")}</MemberProfileBadge>
+          ) : null}
+        </>
+      }
+    />
   );
 });
 
@@ -157,6 +163,8 @@ export const MemberProfileTrigger = observer(function MemberProfileTrigger({
       hoverHandlers={
         openOnHover ? { onMouseEnter: () => hoverTo(true), onMouseLeave: () => hoverTo(false) } : undefined
       }
+      // Bingkai + latar Plaza orangnya untuk seluruh kartu, seperti kartu profil di Plaza.
+      frame={(body) => framedCard(userId, body)}
       card={
         <>
           <CardHeader workspaceSlug={slug} userId={userId} />

@@ -231,7 +231,7 @@ export const MentionsListDropdown = forwardRef(function MentionsListDropdown(pro
                     {item.subTitle && (
                       <h5 className="flex-shrink-0 text-11 whitespace-nowrap text-tertiary">{item.subTitle}</h5>
                     )}
-                    <p className="flex-grow truncate">{item.title}</p>
+                    <p className="flex-grow truncate">{item.titleNode ?? item.title}</p>
                     {item.isDisabled ? (
                       <>
                         <Lock className="size-3 flex-shrink-0 text-tertiary" aria-hidden="true" />
