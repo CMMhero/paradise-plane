@@ -1,9 +1,20 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { composeScene, type Scene } from "./scene";
 import { planLayout } from "./layout";
 
-/** The live "camera" preview: the same composition the saved photo uses, at a third of the size, ~15 fps. */
-export function BoothPreview({ scene, width = 320 }: { scene: () => Scene | null; width?: number }) {
+/**
+ * The live "camera" preview: the same composition the saved photo uses, at a third of the size,
+ * ~15 fps. `children` sit over the canvas in a box exactly its size (the strip's cell marks).
+ */
+export function BoothPreview({
+  scene,
+  width = 320,
+  children,
+}: {
+  scene: () => Scene | null;
+  width?: number;
+  children?: ReactNode;
+}) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const canvas = ref.current;
@@ -30,11 +41,14 @@ export function BoothPreview({ scene, width = 320 }: { scene: () => Scene | null
     return () => cancelAnimationFrame(raf);
   }, [scene, width]);
   return (
-    <canvas
-      ref={ref}
-      role="img"
-      aria-label="Live preview of the photo"
-      className="h-auto max-h-[38dvh] w-auto max-w-full rounded-md bg-layer-2 shadow-overlay-100 [@media(max-height:500px)]:max-h-[70dvh]"
-    />
+    <div className="relative w-fit max-w-full">
+      <canvas
+        ref={ref}
+        role="img"
+        aria-label="Live preview of the photo"
+        className="block h-auto max-h-[46dvh] w-auto max-w-full rounded-md bg-layer-2 shadow-overlay-100 [@media(max-height:500px)]:max-h-[70dvh]"
+      />
+      {children}
+    </div>
   );
 }

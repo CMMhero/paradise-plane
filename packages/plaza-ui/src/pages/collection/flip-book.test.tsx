@@ -106,6 +106,26 @@ describe("flip book", () => {
     await book.unmount();
   });
 
+  test("the arrow keys work from the page itself, not only inside the book, but not in a text field", async () => {
+    media.reduced = false;
+    const [{ act }] = await Promise.all([import("react")]);
+    const book = await render();
+    const press = (target: Element, name: string) =>
+      act(async () => {
+        target.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true }) as unknown as Event);
+      });
+    const field = document.createElement("input");
+    document.body.append(field);
+    await press(field, "ArrowRight");
+    expect(book.leaf()).toBeNull();
+    await press(document.body, "ArrowRight");
+    expect(book.leaf()).not.toBeNull();
+    await book.frame(2);
+    expect(book.pager()).toBe("Pages 3–4 of 5");
+    field.remove();
+    await book.unmount();
+  });
+
   test("the arrow keys turn it, and the other arrow mid-turn sends the leaf back", async () => {
     media.reduced = false;
     const book = await render();

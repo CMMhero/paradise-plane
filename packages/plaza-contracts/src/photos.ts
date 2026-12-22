@@ -144,6 +144,11 @@ export const PhotoSessionState = z.object({
   state: z.enum(PHOTO_STATES),
   /** Server clock (ms since the epoch) when the countdown began; null in `lobby`. */
   startsAt: z.number().nullable(),
+  /**
+   * The one cell of a four-shot strip this round retakes (0-based), or null/absent for a full round.
+   * A retake takes a single shot; everybody's browser puts it in that cell and keeps the other three.
+   */
+  retake: z.number().int().min(0).max(3).nullable().optional(),
   config: PhotoConfig,
   /** In join order; the first is the host unless they handed it on by leaving. */
   people: z.array(PhotoPerson).max(PHOTO_MAX_PEOPLE),
@@ -207,14 +212,24 @@ function centreFirst(spots: PhotoSpot[]): PhotoSpot[] {
 // Countdown, shots and clocks
 // ---------------------------------------------------------------------------------------------
 
-/** Server times (ms) of each shot of a session whose countdown began at `startsAt`. */
-export function photoShotTimes(startsAt: number, layout: PhotoLayout): number[] {
-  return Array.from({ length: photoShots(layout) }, (_, i) => startsAt + PHOTO_COUNTDOWN_MS + i * PHOTO_SHOT_GAP_MS);
+/** The cell a retake fills, when `retake` names a cell `layout` has; else null (a full round). */
+export const retakeCell = (layout: PhotoLayout, retake: number | null | undefined): number | null =>
+  retake === null || retake === undefined || retake < 0 || retake >= photoShots(layout) || photoShots(layout) < 2
+    ? null
+    : retake;
+
+/**
+ * Server times (ms) of each shot of a session whose countdown began at `startsAt`. A retake of one
+ * cell (`retake`) takes a single shot after the same 3-2-1.
+ */
+export function photoShotTimes(startsAt: number, layout: PhotoLayout, retake?: number | null): number[] {
+  const count = retakeCell(layout, retake) === null ? photoShots(layout) : 1;
+  return Array.from({ length: count }, (_, i) => startsAt + PHOTO_COUNTDOWN_MS + i * PHOTO_SHOT_GAP_MS);
 }
 
 /** When the last shot has been taken and composed: the session turns `done`. */
-export function photoEndsAt(startsAt: number, layout: PhotoLayout): number {
-  const times = photoShotTimes(startsAt, layout);
+export function photoEndsAt(startsAt: number, layout: PhotoLayout, retake?: number | null): number {
+  const times = photoShotTimes(startsAt, layout, retake);
   return times[times.length - 1]! + PHOTO_COMPOSE_MS;
 }
 
@@ -238,8 +253,8 @@ export type CountdownView =
  * window after each shutter (so the flash and the pose hold line up), `waiting` between two shots
  * of a strip, `over` once everything is taken. `ms` is the time to the next event.
  */
-export function countdownAt(startsAt: number, layout: PhotoLayout, now: number): CountdownView {
-  const times = photoShotTimes(startsAt, layout);
+export function countdownAt(startsAt: number, layout: PhotoLayout, now: number, retake?: number | null): CountdownView {
+  const times = photoShotTimes(startsAt, layout, retake);
   const first = times[0]!;
   if (now < first) {
     const left = first - now;
@@ -287,8 +302,16 @@ export const PhotoConfigRequest = z.object({
   sid,
   config: PhotoConfig.partial(),
 });
-/** Browser → server: the host starts the countdown (also for a retake). */
-export const PhotoStartRequest = z.object({ kind: z.literal("photo_start"), object: objectId, sid });
+/**
+ * Browser → server: the host starts the countdown (also for a retake). `cell` retakes just that cell
+ * of a four-shot strip; without it the whole picture is taken again.
+ */
+export const PhotoStartRequest = z.object({
+  kind: z.literal("photo_start"),
+  object: objectId,
+  sid,
+  cell: z.number().int().min(0).max(3).optional(),
+});
 /** Browser → server: the host stops a countdown or goes back to posing after a result. */
 export const PhotoCancelRequest = z.object({ kind: z.literal("photo_cancel"), object: objectId, sid });
 /** Browser → server: the host closes the session for everybody. */

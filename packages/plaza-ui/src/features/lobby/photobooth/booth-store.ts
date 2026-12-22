@@ -6,6 +6,8 @@ import {
   PHOTO_BOOTH_OBJECT,
   PHOTO_INVITE_RANGE,
   photoShotTimes,
+  photoShots,
+  retakeCell,
   type CountdownView,
   type PhotoConfig,
   type PhotoExpression,
@@ -17,6 +19,7 @@ import {
 } from "@plaza/contracts";
 import { type PhotoWire } from "./photo-events";
 import { encodePhoto, type Scene, type ScenePerson } from "./scene";
+import { cellOfShot, fillShots } from "./sequence";
 import { spotPoint } from "./spots";
 import { PoseTimeline, shotPeople } from "./timeline";
 
@@ -41,8 +44,17 @@ export type BoothView = {
   countdown: CountdownView | null;
   /** Local time (ms) of the last shutter, for the flash. */
   flashAt: number | null;
-  /** Which shot of a strip just fired (0-based). */
+  /** Which cell of the picture the last shutter filled (0-based). */
   shot: number;
+  /**
+   * The still held for each cell this round, in cell order (null: not taken yet). A retake starts
+   * from the last picture's stills and replaces one. Empty while posing.
+   */
+  stills: (ScenePerson[] | null)[];
+  /** Server time of each still's shutter (its animation clock), in cell order. */
+  stillTimes: (number | null)[];
+  /** The cell this round retakes, or null for a full round. */
+  retake: number | null;
   refusal: PhotoRefusal | null;
   result: BoothResult | null;
   muted: boolean;
@@ -79,6 +91,9 @@ const INITIAL: BoothView = {
   countdown: null,
   flashAt: null,
   shot: 0,
+  stills: [],
+  stillTimes: [],
+  retake: null,
   refusal: null,
   result: null,
   muted: false,
@@ -97,7 +112,8 @@ export function createBoothStore(deps: BoothDeps) {
   let offset: number | null = null;
   let timers: unknown[] = [];
   let capturedFor: string | null = null;
-  let shots: ScenePerson[][] = [];
+  /** The last composed picture's scene, kept for a retake of one cell until the session ends. */
+  let lastScene: Scene | null = null;
   let walkFrame: unknown = null;
   let lastSpot = "";
   let composeToken = 0;
@@ -141,10 +157,11 @@ export function createBoothStore(deps: BoothDeps) {
     return "posing";
   };
 
-  function scene(session: PhotoSessionState, perShot: ScenePerson[][]): Scene {
+  function scene(session: PhotoSessionState, perShot: ScenePerson[][], times: (number | null)[]): Scene {
     return {
       config: session.config,
       shots: perShot,
+      shotTimes: times,
       takenAt: new Date(),
       roomName: deps.roomName(),
     };
@@ -169,13 +186,30 @@ export function createBoothStore(deps: BoothDeps) {
     capturedFor = `${session.id}:${session.startsAt}`;
     clearTimers();
     dropResult();
-    shots = [];
     composeToken += 1;
     const token = composeToken;
     const startsAt = session.startsAt;
-    const times = photoShotTimes(startsAt, session.config.layout);
+    const layout = session.config.layout;
+    const total = photoShots(layout);
+    const retake = retakeCell(layout, session.retake);
+    const times = photoShotTimes(startsAt, layout, retake);
     const toLocal = (serverAt: number) => serverAt - (offset ?? 0) - deps.now();
-    set({ result: null, phase: "countdown", shot: 0 });
+    // A retake starts from the last picture's stills (same layout only); a full round from nothing.
+    const keep = retake !== null && lastScene?.config.layout === layout && lastScene.shots.length === total;
+    const stills: (ScenePerson[] | null)[] = Array.from({ length: total }, (_, i) =>
+      keep && i !== retake ? lastScene!.shots[i]! : null,
+    );
+    const stillTimes: (number | null)[] = Array.from({ length: total }, (_, i) =>
+      keep && i !== retake ? (lastScene!.shotTimes?.[i] ?? null) : null,
+    );
+    set({
+      result: null,
+      phase: "countdown",
+      shot: retake ?? 0,
+      retake,
+      stills: [...stills],
+      stillTimes: [...stillTimes],
+    });
     // Ticks on 3, 2, 1.
     for (let i = 0; i < 3; i++) later(toLocal(startsAt + i * 1000), () => deps.sound("tick"));
     times.forEach((at, i) => {
@@ -183,10 +217,12 @@ export function createBoothStore(deps: BoothDeps) {
         const live = view.session;
         if (!live || live.id !== session.id) return;
         // The people as the timeline had them at the shutter.
-        shots[i] = shotPeople(timeline, scenePeople(live), [at])[0]!;
+        const cell = cellOfShot(i, retake);
+        stills[cell] = shotPeople(timeline, scenePeople(live), [at])[0]!;
+        stillTimes[cell] = at;
         lastCapturedAt = at;
         if (!view.muted) deps.sound("shutter");
-        set({ flashAt: deps.now(), shot: i });
+        set({ flashAt: deps.now(), shot: cell, stills: [...stills], stillTimes: [...stillTimes] });
       });
     });
     const last = times[times.length - 1]!;
@@ -195,13 +231,14 @@ export function createBoothStore(deps: BoothDeps) {
       const live = view.session;
       if (!live || live.id !== session.id) return;
       set({ phase: "composing" });
-      const roster = shots.length > 0 ? shots : [scenePeople(live)];
-      // A strip that missed a shot (the tab slept) repeats the last good one.
-      const full = Array.from({ length: times.length }, (_, i) => roster[i] ?? roster[roster.length - 1]!);
-      const final = scene(live, full);
+      // A strip that missed a shot (the tab slept) repeats the nearest good one.
+      const full = fillShots(stills, total) ?? Array.from({ length: total }, () => scenePeople(live));
+      const fullTimes = Array.from({ length: total }, (_, i) => stillTimes[i] ?? (lastCapturedAt || last));
+      const final = scene(live, full, fullTimes);
       void compose(final, lastCapturedAt || last).then((blob) => {
         if (token !== composeToken) return;
         if (!blob) return set({ phase: "error" });
+        lastScene = final;
         const everyone = new Map<string, string>();
         for (const shot of full) for (const p of shot) everyone.set(p.sub, p.name);
         deps.sound("ready");
@@ -227,6 +264,7 @@ export function createBoothStore(deps: BoothDeps) {
     if (!session) {
       clearTimers();
       capturedFor = null;
+      lastScene = null;
       stopWalking();
       lastSpot = "";
       const keep = view.result;
@@ -255,6 +293,7 @@ export function createBoothStore(deps: BoothDeps) {
       refusal: null,
     };
     view = { ...view, ...next, phase: phaseOf(session, joined) };
+    if (view.phase === "posing" && view.stills.length > 0) view = { ...view, stills: [], stillTimes: [], retake: null };
     if (session.state === "lobby" && joined && view.result && view.phase === "posing") {
       // Posing again after a result: the old picture goes.
       dropResult();
@@ -335,8 +374,17 @@ export function createBoothStore(deps: BoothDeps) {
     config: (config: Partial<PhotoConfig>) =>
       view.session && request({ kind: "photo_config", object: booth(), sid: sid(), config }),
     start: () => view.session && request({ kind: "photo_start", object: booth(), sid: sid() }),
-    /** Retake: the host starts another round (the old picture is dropped when the countdown begins). */
-    retake: () => view.session && request({ kind: "photo_start", object: booth(), sid: sid() }),
+    /**
+     * Retake: the host starts another round (the old picture is dropped when the countdown begins).
+     * With `cell`, only that cell of a four-shot strip is taken again; the other three stay.
+     */
+    retake: (cell?: number) =>
+      view.session &&
+      request(
+        cell === undefined
+          ? { kind: "photo_start", object: booth(), sid: sid() }
+          : { kind: "photo_start", object: booth(), sid: sid(), cell },
+      ),
     cancel: () => view.session && request({ kind: "photo_cancel", object: booth(), sid: sid() }),
     end: () => view.session && request({ kind: "photo_end", object: booth(), sid: sid() }),
     setMuted(muted: boolean) {
@@ -347,7 +395,7 @@ export function createBoothStore(deps: BoothDeps) {
     countdownNow(): CountdownView | null {
       const s = view.session;
       if (!s || s.state !== "countdown" || s.startsAt === null) return null;
-      return countdownAt(s.startsAt, s.config.layout, serverNow());
+      return countdownAt(s.startsAt, s.config.layout, serverNow(), s.retake);
     },
     serverNow,
     dispose() {

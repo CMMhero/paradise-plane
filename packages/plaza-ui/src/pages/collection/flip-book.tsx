@@ -108,6 +108,9 @@ type Turn = { w: number; h: number; top: boolean; lift: number; duration: number
  * The book is one fixed size per mode (flip-book.css, `--cb-book-h`): the title row, the strip, the page and
  * the pager each have a set height, so a short page, an empty one or another bookmark never moves anything.
  */
+/** Key events the book's own handler already turned a page for, so the window listener does not turn it twice. */
+const turned = new WeakSet<Event>();
+
 export function FlipBook({
   label,
   pages,
@@ -137,6 +140,7 @@ export function FlipBook({
   const [flip, setFlip] = useState<Flip | null>(null);
   const [fade, setFade] = useState(0);
 
+  const bookRef = useRef<HTMLDivElement>(null);
   const spreadRef = useRef<HTMLDivElement>(null);
   const frontRef = useRef<HTMLDivElement>(null);
   const backRef = useRef<HTMLDivElement>(null);
@@ -320,12 +324,43 @@ export function FlipBook({
     if (target.closest("input, textarea, select, [contenteditable='true']")) return;
     if (event.key === "ArrowRight" || event.key === "PageDown") {
       event.preventDefault();
+      turned.add(event.nativeEvent);
       turn(1);
     } else if (event.key === "ArrowLeft" || event.key === "PageUp") {
       event.preventDefault();
+      turned.add(event.nativeEvent);
       turn(-1);
     }
   };
+
+  // Arrow keys turn the page from anywhere on the page, not only after the book itself was clicked: the keys are read
+  // on the window while focus is on the page body or inside the book. A text field, a bookmark tab (which uses the
+  // arrows itself), an open dialog, and the lobby room (whose arrows walk) are left alone.
+  useEffect(() => {
+    const onWindowKey = (event: globalThis.KeyboardEvent) => {
+      if (
+        turned.has(event) ||
+        event.defaultPrevented ||
+        event.altKey ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.shiftKey
+      )
+        return;
+      if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+      const target = event.target as HTMLElement | null;
+      if (!target) return;
+      const inside = bookRef.current?.contains(target) ?? false;
+      if (!inside && target !== document.body) return;
+      if (target.closest?.("input, textarea, select, [contenteditable='true'], [role='tablist'], [role='slider']"))
+        return;
+      if (document.querySelector('[role="dialog"][data-state="open"], [role="alertdialog"]')) return;
+      event.preventDefault();
+      turn(event.key === "ArrowRight" ? 1 : -1);
+    };
+    window.addEventListener("keydown", onWindowKey);
+    return () => window.removeEventListener("keydown", onWindowKey);
+  }, [turn]);
 
   /** The span a full turn covers under a dragging finger. */
   const span = () => spreadRef.current?.getBoundingClientRect().width ?? 0;
@@ -423,6 +458,7 @@ export function FlipBook({
 
   return (
     <div
+      ref={bookRef}
       className="cb-book"
       role="group"
       aria-roledescription="book"

@@ -1,0 +1,18 @@
+{
+  "version": "2.41.3",
+  "date": "2026-12-22",
+  "entries": [
+    {
+      "type": "Added",
+      "text": "You can turn the Collection book's pages with the left and right arrow keys from anywhere on the page."
+    },
+    {
+      "type": "Changed",
+      "text": "The lobby photo booth keeps all its settings in one slim scrolling row, and the 2x2 grid now fills in as you shoot, so you see each photo being taken. You can retake a single shot."
+    },
+    {
+      "type": "Fixed",
+      "text": "The lobby room no longer shows a focus ring around itself while you are idle."
+    }
+  ]
+}

@@ -80,6 +80,8 @@ import { collectTargets, selectTarget, targetAtTap, type InteractTarget } from "
 import { itemVerb } from "./world-items";
 
 const MAX_FRAME_MS = 100;
+/** After a keyboard Tab into the room its focus ring shows this long, then goes away. */
+const RING_MS = 2_500;
 /** Seats this close to you get a hint ring. */
 const HINT_RANGE = 150;
 /** A target pinned with Tab is let go once you walk this far from where you pinned it. */
@@ -281,6 +283,7 @@ export function LobbyCanvas({
 }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const ringTimer = useRef(0);
   const probeRef = useRef<HTMLSpanElement>(null);
   const camera = useRef<Camera>({ scale: 1, x: 0, y: 0 });
   const drawn = useRef<Placed[]>([]);
@@ -827,8 +830,25 @@ export function LobbyCanvas({
         aria-roledescription="lobby room"
         data-lobby-room
         aria-label={`${room.name}. Walk with the arrow keys or W A S D, or tap a spot. Tap a seat to sit, E to sit, stand or go through a door. Tap someone or their name to view their profile, message them or say hi. Tap a cat or dog to pat it. Plus and minus zoom, 0 resets. Drag the room to look around; C brings the view back to you. Press ? for every shortcut.`}
-        className="block touch-none focus-visible:ring-2 focus-visible:ring-accent-strong focus-visible:outline-none focus-visible:ring-inset"
-        onBlur={() => controlsRef.current.keys.clear()}
+        // No resting focus ring: the room takes focus by itself, and a ring around it is noise. After a keyboard Tab
+        // into it the ring shows for a moment (so keyboard users still see where focus went), then goes away when idle.
+        className="block touch-none outline-none data-[ring=on]:ring-2 data-[ring=on]:ring-accent-strong data-[ring=on]:ring-inset"
+        data-ring="off"
+        onFocus={(event) => {
+          const canvas = event.currentTarget;
+          window.clearTimeout(ringTimer.current);
+          if (canvas.matches(":focus-visible")) {
+            canvas.dataset.ring = "on";
+            ringTimer.current = window.setTimeout(() => {
+              canvas.dataset.ring = "off";
+            }, RING_MS);
+          }
+        }}
+        onBlur={(event) => {
+          window.clearTimeout(ringTimer.current);
+          event.currentTarget.dataset.ring = "off";
+          controlsRef.current.keys.clear();
+        }}
         onContextMenu={(event) => event.preventDefault()}
         onPointerDown={(event) => {
           // Left taps and drags; the middle and right buttons pan at once and never tap.
