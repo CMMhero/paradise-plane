@@ -55,3 +55,14 @@ describe("interact store", () => {
     expect(pats).toEqual(["b"]);
   });
 });
+
+describe("dormant", () => {
+  test("starts awake and holds what the prompt sets", () => {
+    const store = createInteractStore();
+    expect(store.dormant()).toBe(false);
+    store.setDormant(true);
+    expect(store.dormant()).toBe(true);
+    store.setDormant(false);
+    expect(store.dormant()).toBe(false);
+  });
+});

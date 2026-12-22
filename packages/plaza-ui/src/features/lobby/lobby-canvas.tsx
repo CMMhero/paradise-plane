@@ -769,7 +769,7 @@ export function LobbyCanvas({
         }
       }
       drawScene(ctx, {
-        interact: { target: ringed },
+        interact: { target: interact?.dormant() ? null : ringed },
         room,
         art,
         camera: camera.current,

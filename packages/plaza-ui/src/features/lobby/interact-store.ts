@@ -41,6 +41,9 @@ export type InteractStore = {
   /** The canvas supplies the walk-up-and-pat for a pet by id (it owns the pet layer). */
   setPatter: (pat: ((petId: string) => void) | null) => void;
   patPet: (petId: string) => void;
+  /** The prompt faded away unused: the canvas drops the target ring with it. */
+  dormant: () => boolean;
+  setDormant: (value: boolean) => void;
 };
 
 const keyOf = (targets: readonly InteractTarget[], selectedId: string | null) =>
@@ -55,6 +58,7 @@ export function createInteractStore(): InteractStore {
   let pinned: { id: string; at: Point | null } | null = null;
   let readView: (() => InteractView | null) | null = null;
   let patter: ((petId: string) => void) | null = null;
+  let dormant = false;
   const listeners = new Set<() => void>();
   const emit = () => {
     for (const listener of listeners) listener();
@@ -95,6 +99,10 @@ export function createInteractStore(): InteractStore {
       patter = pat;
     },
     patPet: (petId) => patter?.(petId),
+    dormant: () => dormant,
+    setDormant: (value) => {
+      dormant = value;
+    },
   };
 }
 
