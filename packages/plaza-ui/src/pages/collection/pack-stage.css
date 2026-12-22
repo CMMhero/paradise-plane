@@ -34,17 +34,31 @@
   padding: 0 56px;
 }
 
+/*
+ * The sealed wrapper, shaped like a real booster: a 5:8 body (63 x 100 mm) with a crimped seal of
+ * 7% top and bottom, so the whole pack is about 23:42. It sizes from the stage height (and its
+ * width), and every part inside is placed in cqh/cqw so the face keeps its proportions from a
+ * 360px phone to full screen.
+ */
 .tcg-pack {
+  --tear: 11%;
   position: absolute;
   left: 50%;
-  top: 50%;
-  width: 250px;
-  height: 400px;
-  margin: -215px 0 0 -125px;
+  top: calc(50% + 2px);
+  height: min(520px, 100% - 170px, (100vw - 72px) * 42 / 23);
+  aspect-ratio: 23 / 42;
+  translate: -50% -50%;
+  container-type: size;
   perspective: 900px;
   z-index: 20;
   touch-action: none;
-  cursor: grab;
+  cursor: pointer;
+  border-radius: 4px;
+  outline: none;
+}
+.tcg-pack:focus-visible {
+  outline: 2px solid #e8ecf2;
+  outline-offset: 6px;
 }
 .tcg-pack .tcg-tilt {
   transform: rotateX(var(--rx)) rotateY(var(--ry));
@@ -105,16 +119,16 @@
   mix-blend-mode: overlay;
   opacity: 0.6;
   background:
-    radial-gradient(60% 6% at 30% 11%, rgba(255, 255, 255, 0.5), transparent),
-    radial-gradient(40% 5% at 72% 12.5%, rgba(0, 0, 0, 0.4), transparent),
-    radial-gradient(55% 6% at 65% 89%, rgba(255, 255, 255, 0.45), transparent),
-    radial-gradient(35% 5% at 25% 87.5%, rgba(0, 0, 0, 0.4), transparent);
+    radial-gradient(60% 4% at 30% 8.5%, rgba(255, 255, 255, 0.5), transparent),
+    radial-gradient(40% 3.5% at 72% 9.5%, rgba(0, 0, 0, 0.4), transparent),
+    radial-gradient(55% 4% at 65% 91.5%, rgba(255, 255, 255, 0.45), transparent),
+    radial-gradient(35% 3.5% at 25% 90.5%, rgba(0, 0, 0, 0.4), transparent);
 }
 .tcg-crimp {
   position: absolute;
   left: 0;
   right: 0;
-  height: 9%;
+  height: 7%;
   z-index: 4;
   pointer-events: none;
   background:
@@ -141,10 +155,10 @@
 }
 .tcg-pk-mark {
   position: absolute;
-  top: 30px;
+  top: 13.5cqh;
   left: 50%;
-  width: 30px;
-  margin-left: -15px;
+  width: 13cqw;
+  translate: -50% 0;
   z-index: 1;
   filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.4));
 }
@@ -153,32 +167,42 @@
   height: auto;
   display: block;
 }
+/* the art window: a framed panel in the middle of the body, the valve standing out of it */
 .tcg-pk-art {
   position: absolute;
-  left: 0;
-  right: 0;
-  top: 112px;
-  height: 170px;
+  left: 10cqw;
+  right: 10cqw;
+  top: 41.5cqh;
+  height: 34.5cqh;
   display: grid;
   place-items: center;
   z-index: 1;
+  border-radius: 3cqw;
+  background:
+    radial-gradient(80% 60% at 50% 45%, rgba(255, 255, 255, 0.16), transparent 70%),
+    linear-gradient(180deg, rgba(0, 0, 0, 0.12), rgba(0, 0, 0, 0.38));
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.22),
+    inset 0 2cqw 5cqw rgba(0, 0, 0, 0.35),
+    0 0 0 1.4cqw rgba(0, 0, 0, 0.12);
 }
 .tcg-pk-art img {
-  width: 100%;
-  height: 100%;
+  width: 112%;
+  height: 112%;
   object-fit: contain;
-  filter: drop-shadow(0 16px 20px rgba(0, 0, 0, 0.6));
+  filter: drop-shadow(0 4cqw 6cqw rgba(0, 0, 0, 0.6));
 }
 .tcg-pk-logo {
   position: absolute;
-  top: 66px;
+  top: 21.5cqh;
   left: 0;
   right: 0;
   text-align: center;
   z-index: 1;
 }
 .tcg-pk-logo b {
-  font: 800 34px/1 var(--tcg-cond);
+  display: block;
+  font: 800 14cqw/1 var(--tcg-cond);
   letter-spacing: 0.06em;
   color: var(--pk-title);
   text-shadow:
@@ -188,26 +212,26 @@
 }
 .tcg-pk-logo small {
   display: block;
-  font: 700 10px/1 var(--tcg-sans);
+  font: 700 3.9cqw/1 var(--tcg-sans);
   letter-spacing: 0.3em;
   color: var(--pk-sub);
-  margin-top: 6px;
+  margin-top: 1.2cqh;
 }
 .tcg-pk-foot {
   position: absolute;
-  bottom: 40px;
-  left: 0;
-  right: 0;
+  bottom: 10cqh;
+  left: 4cqw;
+  right: 4cqw;
   text-align: center;
-  font: 700 11px/1.4 var(--tcg-sans);
-  letter-spacing: 0.2em;
+  font: 700 3.6cqw/1.4 var(--tcg-sans);
+  letter-spacing: 0.12em;
   color: var(--pk-sub);
   z-index: 1;
 }
 .tcg-pk-foot span {
-  display: inline-block;
-  margin-top: 6px;
-  padding: 5px 10px;
+  display: table;
+  margin: 1.2cqh auto 0;
+  padding: 1.8cqw 4cqw;
   border-radius: 99px;
   background: rgba(0, 0, 0, 0.35);
   color: var(--pk-title);
@@ -215,7 +239,7 @@
 }
 .tcg-tear-notch {
   position: absolute;
-  top: 14%;
+  top: var(--tear);
   width: 0;
   height: 0;
   margin-top: -6px;
@@ -233,7 +257,7 @@
 .tcg-tear {
   position: absolute;
   left: 0;
-  top: 14%;
+  top: var(--tear);
   height: 3px;
   width: 0;
   margin-top: -1px;
@@ -244,9 +268,9 @@
 }
 .tcg-tear-guide {
   position: absolute;
-  left: 12px;
-  right: 12px;
-  top: 14%;
+  left: 5cqw;
+  right: 5cqw;
+  top: var(--tear);
   border-top: 2px dashed rgba(255, 255, 255, 0.35);
   z-index: 4;
   animation: tcg-guide 1.4s ease-in-out infinite;
@@ -262,7 +286,7 @@
 }
 .tcg-pack.tcg-ripped .tcg-pk-top {
   animation: tcg-topoff 0.65s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
-  transform-origin: 0% 14%;
+  transform-origin: 0% var(--tear);
 }
 .tcg-pack.tcg-ripped .tcg-pk-body {
   animation: tcg-bodyoff 0.9s 0.3s cubic-bezier(0.65, 0, 0.35, 1) forwards;
@@ -277,7 +301,7 @@
     opacity: 1;
   }
   100% {
-    transform: translate(90px, -240px) rotate(-38deg);
+    transform: translate(36cqw, -55cqh) rotate(-38deg);
     opacity: 0;
   }
 }
@@ -789,10 +813,10 @@
 }
 .tcg-pk-kind {
   display: inline-block;
-  margin-top: 8px;
-  padding: 3px 10px;
+  margin-top: 1.8cqh;
+  padding: 1.2cqw 4cqw;
   border-radius: 99px;
-  font: 800 11px/1.2 var(--tcg-sans);
+  font: 800 4.4cqw/1.2 var(--tcg-sans);
   font-style: normal;
   letter-spacing: 0.24em;
   color: var(--pk-badge-fg);
@@ -807,20 +831,20 @@
 .tcg-pk > .tcg-pk-crest {
   position: absolute;
   left: 50%;
-  top: 124px;
-  width: 150px;
-  height: 150px;
-  margin-left: -75px;
+  top: 44cqh;
+  width: 64cqw;
+  height: 64cqw;
+  translate: -50% 0;
   opacity: 0.2;
   z-index: 0;
 }
 .tcg-pk-count {
   position: absolute;
-  top: 44px;
-  right: 16px;
+  top: 12.5cqh;
+  right: 6cqw;
   z-index: 2;
-  width: 38px;
-  height: 38px;
+  width: 16cqw;
+  height: 16cqw;
   display: grid;
   place-content: center;
   text-align: center;
@@ -831,10 +855,10 @@
     inset 0 -2px 3px rgba(0, 0, 0, 0.3),
     inset 0 2px 2px rgba(255, 255, 255, 0.5),
     0 0 12px var(--pk-glow);
-  font: 800 17px/1 var(--tcg-cond);
+  font: 800 7cqw/1 var(--tcg-cond);
 }
 .tcg-pk-count small {
-  font: 700 6px/1 var(--tcg-sans);
+  font: 700 2.3cqw/1 var(--tcg-sans);
   letter-spacing: 0.1em;
 }
 /* foil sheen sweeping across the wrapper, from deluxe up */
@@ -910,58 +934,76 @@
   }
 }
 
-/* the mini pack: the same materials, flat, for lists and cards */
+/*
+ * The mini pack: the same materials, flat, for lists and cards. Same booster shape as the stage
+ * wrapper (23:42 with a 7% crimp each end), the crimp edges cut as a sawtooth by a mask.
+ */
 .pk-mini {
   position: relative;
+  width: 76px;
+  aspect-ratio: 23 / 42;
+  container-type: inline-size;
+  flex: none;
+  filter: drop-shadow(0 4px 5px rgba(0, 0, 0, 0.45)) drop-shadow(0 0 6px var(--pk-glow));
+}
+.pk-mini-body {
+  --pk-tooth: 9cqw;
+  position: absolute;
+  inset: 0;
   isolation: isolate;
-  overflow: hidden;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
-  width: 76px;
-  aspect-ratio: 5 / 8;
-  container-type: inline-size;
-  flex: none;
-  border-radius: 6px;
-  padding: 6px 4px;
+  gap: 3cqw;
+  padding: 14cqw 6cqw;
   text-align: center;
   background: var(--pk-bg);
   color: var(--pk-title);
-  box-shadow:
-    0 6px 14px rgba(0, 0, 0, 0.4),
-    0 0 12px var(--pk-glow),
-    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  -webkit-mask:
+    conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) top / var(--pk-tooth) 51% repeat-x,
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / var(--pk-tooth) 51% repeat-x;
+  mask:
+    conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) top / var(--pk-tooth) 51% repeat-x,
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / var(--pk-tooth) 51% repeat-x;
 }
-.pk-mini::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: linear-gradient(115deg, transparent 38%, rgba(255, 255, 255, 0.28) 50%, transparent 62%);
-}
-.pk-mini::after {
-  /* crimped top and bottom edges */
+.pk-mini-body::before {
+  /* gloss streak and pillowed sides */
   content: "";
   position: absolute;
   inset: 0;
   z-index: -1;
   background:
-    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.2) 0 1px, transparent 1px 3px) top / 100% 5px no-repeat,
-    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.2) 0 1px, transparent 1px 3px) bottom / 100% 5px no-repeat;
+    linear-gradient(90deg, rgba(0, 0, 0, 0.4), transparent 9%, transparent 91%, rgba(0, 0, 0, 0.4)),
+    linear-gradient(115deg, transparent 38%, rgba(255, 255, 255, 0.28) 50%, transparent 62%);
+}
+.pk-mini-body::after {
+  /* the crimped seals, top and bottom: ridged bands with a shadow line where they meet the body */
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(rgba(0, 0, 0, 0.35), rgba(0, 0, 0, 0.35)) 0 7% / 100% 1px no-repeat,
+    linear-gradient(rgba(0, 0, 0, 0.35), rgba(0, 0, 0, 0.35)) 0 93% / 100% 1px no-repeat,
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.3) 0 1px, rgba(0, 0, 0, 0.18) 1px 3px) top / 100% 7%
+      no-repeat,
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.3) 0 1px, rgba(0, 0, 0, 0.18) 1px 3px) bottom / 100% 7%
+      no-repeat;
 }
 .pk-mini .tcg-pk-crest {
-  width: 46%;
+  width: 52%;
   height: auto;
 }
 .pk-mini b {
   font: 800 13cqw/1 var(--tcg-cond, "Barlow Condensed", "Arial Narrow", sans-serif);
-  letter-spacing: 0.1em;
+  letter-spacing: 0.06em;
   text-shadow: 0 1px 0 var(--pk-title-sh);
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 .pk-mini span {
-  font: 600 10.5cqw/1 var(--tcg-sans, system-ui, sans-serif);
+  font: 600 10.5cqw/1.1 var(--tcg-sans, system-ui, sans-serif);
   color: var(--pk-sub);
 }
 

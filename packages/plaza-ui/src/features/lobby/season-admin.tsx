@@ -11,7 +11,7 @@ export function SeasonAdminPanel() {
   const calendar = data?.calendar ? `${data.calendar.emoji} ${data.calendar.name}` : "nothing";
 
   return (
-    <section aria-labelledby="season-heading" className="flex flex-col gap-3 border-t pt-4">
+    <section aria-labelledby="season-heading" className="flex flex-col gap-3 pt-4">
       <h2 id="season-heading" className="text-14 font-semibold">
         Seasonal theme
       </h2>

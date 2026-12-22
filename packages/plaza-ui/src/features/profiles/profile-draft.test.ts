@@ -1,13 +1,22 @@
 import {
   DEFAULT_PROFILE_BLOCKS,
   DEFAULT_PROFILE_THEME,
+  ProfileSettings,
+  type ProfileBlock,
   type OwnProfile,
   type ProfileBlockData,
   type ProfileView,
 } from "@plaza/contracts";
 import { describe, expect, test } from "vite-plus/test";
 import {
+  dropIndex,
   forAudience,
+  hiddenCards,
+  moveCard,
+  nudgeCard,
+  resizeCard,
+  setCardShown,
+  shownCards,
   identityFacts,
   initialDraft,
   isBlank,
@@ -196,5 +205,91 @@ describe("privacy in the preview", () => {
     expect(shown.blocks.map((block) => block.key)).toEqual(["streak", "xp", "achievements", "links"]);
     expect(shown.avatar_url).toBeNull();
     expect(shown.level).toBeNull();
+  });
+});
+
+describe("arranging the bento", () => {
+  const blocks = (): ProfileBlock[] => DEFAULT_PROFILE_BLOCKS.map((block) => ({ ...block }));
+  const keys = (list: readonly ProfileBlock[]) => list.map((block) => block.key);
+  const tiles = (list: readonly ProfileBlock[]) => keys(shownCards(list));
+
+  test("the tiles are the card blocks switched on; the tray holds the cards switched off", () => {
+    expect(tiles(blocks())).toEqual([
+      "streak",
+      "xp",
+      "level",
+      "cards_owned",
+      "achievements",
+      "collection",
+      "cards",
+      "trophies",
+      "recent",
+      "seasons",
+      "about",
+      "links",
+    ]);
+    expect(keys(hiddenCards(blocks()))).toEqual(["heatmap"]);
+  });
+
+  test("a move reorders the tiles and leaves header blocks and hidden cards in their slots", () => {
+    const moved = moveCard(blocks(), "links", 0);
+    expect(tiles(moved).slice(0, 3)).toEqual(["links", "streak", "xp"]);
+    expect(keys(moved)[0]).toBe("avatar");
+    expect(keys(moved).indexOf("heatmap")).toBe(keys(blocks()).indexOf("heatmap"));
+    expect(keys(moved).slice(-2)).toEqual(["department", "email"]);
+    expect(moved).toHaveLength(DEFAULT_PROFILE_BLOCKS.length);
+  });
+
+  test("moves clamp to the ends, and a move onto itself changes nothing", () => {
+    expect(tiles(moveCard(blocks(), "streak", -5))[0]).toBe("streak");
+    expect(tiles(moveCard(blocks(), "streak", 99)).at(-1)).toBe("streak");
+    expect(moveCard(blocks(), "xp", 1)).toEqual(blocks());
+    expect(moveCard(blocks(), "heatmap", 0)).toEqual(blocks());
+  });
+
+  test("nudges step one place earlier or later", () => {
+    expect(tiles(nudgeCard(blocks(), "xp", -1)).slice(0, 2)).toEqual(["xp", "streak"]);
+    expect(tiles(nudgeCard(blocks(), "xp", 1)).slice(0, 3)).toEqual(["streak", "level", "xp"]);
+    expect(nudgeCard(blocks(), "streak", -1)).toEqual(blocks());
+  });
+
+  test("a drop before or after a tile lands where the line showed", () => {
+    // Dragging the first tile: before the third puts it second, after the third puts it third.
+    expect(dropIndex(0, 2, "before")).toBe(1);
+    expect(dropIndex(0, 2, "after")).toBe(2);
+    // Dragging the fourth back: before the first is first, after the first is second.
+    expect(dropIndex(3, 0, "before")).toBe(0);
+    expect(dropIndex(3, 0, "after")).toBe(1);
+    // Right beside itself is no move.
+    expect(dropIndex(2, 1, "after")).toBe(2);
+    expect(dropIndex(2, 3, "before")).toBe(2);
+  });
+
+  test("a resize snaps into the card's SECTION_SPANS range", () => {
+    expect(resizeCard(blocks(), "achievements", 4).find((b) => b.key === "achievements")?.w).toBe(4);
+    expect(resizeCard(blocks(), "achievements", 9).find((b) => b.key === "achievements")?.w).toBe(4);
+    // The card showcase is never narrower than two columns.
+    expect(resizeCard(blocks(), "cards", 1).find((b) => b.key === "cards")?.w).toBe(2);
+  });
+
+  test("hiding keeps the slot; adding from the tray puts the card after the last tile", () => {
+    const hidden = setCardShown(blocks(), "xp", false);
+    expect(keys(hidden)).toEqual(keys(blocks()));
+    expect(tiles(hidden)).not.toContain("xp");
+    expect(keys(hiddenCards(hidden))).toEqual(["xp", "heatmap"]);
+    const added = setCardShown(hidden, "heatmap", true);
+    expect(tiles(added).at(-1)).toBe("heatmap");
+    expect(keys(added).slice(-3)).toEqual(["heatmap", "department", "email"]);
+  });
+
+  test("what the arranger makes still parses as stored settings, and older pages without widths stay valid", () => {
+    let list = blocks();
+    list = moveCard(list, "links", 0);
+    list = resizeCard(list, "links", 2);
+    list = setCardShown(list, "seasons", false);
+    const parsed = ProfileSettings.safeParse({ ...settingsOf(own()), blocks: list });
+    expect(parsed.success).toBe(true);
+    expect(parsed.data?.blocks.find((block) => block.key === "links")).toEqual({ key: "links", on: true, w: 2 });
+    expect(parsed.data?.blocks.find((block) => block.key === "streak")).toEqual({ key: "streak", on: true });
   });
 });

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "../../components/ui/button";
 import { GAME_H, GAME_W, GROUND, jump, newGame, PLAYER, scoreOf, step, type Game } from "./arcade-game";
 import { arcade } from "./arcade-bridge";
+import { isTyping } from "./shortcuts";
 import type { ObjectPanelProps } from "./world-objects";
 import { readPlay, writePlay } from "./world-play";
 
@@ -77,6 +78,8 @@ export function ArcadePanel({ object }: ObjectPanelProps) {
     };
     const onKey = (event: KeyboardEvent) => {
       if (event.metaKey || event.ctrlKey || event.altKey) return;
+      // A field (the chat, Space's search) keeps its Space and W.
+      if (isTyping(event.target)) return;
       if (event.key === " " || event.key === "ArrowUp" || event.key.toLowerCase() === "w") {
         event.preventDefault();
         if (!event.repeat) press();
@@ -135,7 +138,7 @@ export function ArcadePanel({ object }: ObjectPanelProps) {
         </span>
         <span className="text-secondary tabular-nums">Best {view.best}</span>
       </div>
-      <div className="relative overflow-hidden rounded-lg border bg-black">
+      <div className="relative overflow-hidden rounded-lg bg-black">
         <canvas
           ref={canvas}
           width={GAME_W}

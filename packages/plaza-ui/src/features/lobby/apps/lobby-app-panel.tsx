@@ -63,7 +63,7 @@ function plazaPathOf(full: string, mount: string): string | null {
 
 function OpensOutside({ href }: { href: string }) {
   return (
-    <div className="flex flex-col items-start gap-3 rounded-xl border bg-layer-1 p-4">
+    <div className="flex flex-col items-start gap-3 rounded-xl bg-layer-1 p-4">
       <div className="flex flex-col gap-1">
         <p className="text-14 font-medium">This page opens outside the lobby</p>
         <p className="text-13 text-secondary">Open it in a new tab to stay in the room here.</p>
@@ -134,9 +134,15 @@ export function LobbyAppPanel({ app, path, onClose, onAppChange, onPathChange }:
   const { icon: Icon, label } = lobbyApp(shown ?? app);
   return (
     <div className="flex h-full min-h-0 flex-col text-primary">
-      <header className="flex shrink-0 items-center gap-1 border-b px-2 py-1.5">
+      <header className="flex shrink-0 items-center gap-1 px-2 py-1.5">
         {history.index > 0 && (
-          <Button variant="ghost" size="icon" className="size-10" aria-label="Back" onClick={() => history.go(-1)}>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-10 shrink-0 pointer-coarse:size-11"
+            aria-label="Back"
+            onClick={() => history.go(-1)}
+          >
             <ArrowLeft />
           </Button>
         )}
@@ -144,16 +150,22 @@ export function LobbyAppPanel({ app, path, onClose, onAppChange, onPathChange }:
           <Icon className="size-4" aria-hidden />
         </span>
         <h2 className="min-w-0 flex-1 truncate px-1 text-16 font-semibold">{label}</h2>
-        <Button asChild variant="ghost" size="icon" className="size-10">
+        <Button asChild variant="ghost" size="icon" className="size-10 shrink-0 pointer-coarse:size-11">
           <a href={newTabHref} target="_blank" rel="noopener" aria-label="Open in a new tab">
             <ExternalLink />
           </a>
         </Button>
-        <Button variant="ghost" size="icon" className="size-10" aria-label="Close" onClick={onClose}>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="size-10 shrink-0 pointer-coarse:size-11"
+          aria-label="Close"
+          onClick={onClose}
+        >
           <X />
         </Button>
       </header>
-      <div ref={body} className="min-h-0 flex-1 overflow-y-auto p-4">
+      <div ref={body} className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto p-4 max-sm:p-3">
         <EmbeddedContext.Provider value={embedded}>
           <Detached>
             <Router location={view.location} navigationType={view.action} navigator={history}>

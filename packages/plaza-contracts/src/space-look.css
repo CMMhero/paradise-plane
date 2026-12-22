@@ -23,7 +23,16 @@
   --bg-layer-2-hover: oklch(0.9389 calc(0.0192 * var(--skema-k)) var(--skema-h));
   --bg-layer-3: oklch(0.9389 calc(0.0192 * var(--skema-k)) var(--skema-h));
   --bg-layer-transparent: transparent;
-  --bg-layer-transparent-hover: oklch(0.9389 calc(0.0192 * var(--skema-k)) var(--skema-h));
+  --bg-layer-1-active: oklch(0.9389 calc(0.0192 * var(--skema-k)) var(--skema-h));
+  --bg-layer-2-active: oklch(0.9235 calc(0.0208 * var(--skema-k)) var(--skema-h));
+  --bg-layer-3-hover: oklch(0.9235 calc(0.0208 * var(--skema-k)) var(--skema-h));
+  /* Translucent, as in Space: the tint reads on any surface below it. */
+  --bg-layer-transparent-hover: oklch(0.1482 0.0034 196.79 / 5%);
+  --bg-layer-transparent-active: oklch(0.1482 0.0034 196.79 / 10%);
+  --bg-layer-transparent-selected: oklch(0.1482 0.0034 196.79 / 15%);
+  --bg-accent-primary-active: color-mix(in oklch, var(--aksen-warna), black 20%);
+  --bg-accent-subtle-hover: oklch(0.92 0.05 var(--aksen-h));
+  --bg-danger-subtle-hover: oklch(0.92 0.05 27);
   --bg-accent-primary: var(--aksen-warna);
   --bg-accent-primary-hover: color-mix(in oklch, var(--aksen-warna), black 12%);
   --bg-accent-subtle: oklch(0.95 0.03 var(--aksen-h));
@@ -69,7 +78,15 @@
   --bg-layer-2: oklch(0.2378 calc(0.0165 * var(--skema-k)) var(--skema-h));
   --bg-layer-2-hover: oklch(0.2593 calc(0.0176 * var(--skema-k)) var(--skema-h));
   --bg-layer-3: oklch(0.2593 calc(0.0176 * var(--skema-k)) var(--skema-h));
-  --bg-layer-transparent-hover: oklch(0.2593 calc(0.0176 * var(--skema-k)) var(--skema-h));
+  --bg-layer-1-active: oklch(0.2805 calc(0.0187 * var(--skema-k)) var(--skema-h));
+  --bg-layer-2-active: oklch(0.2805 calc(0.0187 * var(--skema-k)) var(--skema-h));
+  --bg-layer-3-hover: oklch(0.2805 calc(0.0187 * var(--skema-k)) var(--skema-h));
+  --bg-layer-transparent-hover: oklch(1 0 0 / 5%);
+  --bg-layer-transparent-active: oklch(1 0 0 / 10%);
+  --bg-layer-transparent-selected: oklch(1 0 0 / 15%);
+  --bg-accent-primary-active: color-mix(in oklch, var(--aksen-warna), black 20%);
+  --bg-accent-subtle-hover: oklch(0.32 0.06 var(--aksen-h));
+  --bg-danger-subtle-hover: oklch(0.32 0.06 27);
   --bg-accent-primary: var(--aksen-warna);
   --bg-accent-primary-hover: color-mix(in oklch, var(--aksen-warna), black 12%);
   --bg-accent-subtle: oklch(0.28 0.05 var(--aksen-h));

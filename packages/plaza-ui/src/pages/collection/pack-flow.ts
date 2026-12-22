@@ -101,3 +101,25 @@ export function packFlowReducer(state: PackFlow, event: PackFlowEvent): PackFlow
       return initialFlow;
   }
 }
+
+/** A press that moves less than this many pixels is a tap, not a drag. */
+export const TAP_SLOP = 8;
+
+/** Whether a press that moved by (dx, dy) counts as a tap. */
+export const isTap = (dx: number, dy: number) => Math.hypot(dx, dy) < TAP_SLOP;
+
+/**
+ * What a tap on the empty part of the stage does: during the reveal it sends the top card away
+ * (the same as tapping the card), on the summary it opens the next pack when one is waiting.
+ * Anywhere else, or while the card inspector is open (or has just closed on this very tap), it
+ * does nothing, so a stray tap never navigates away.
+ */
+export function blankTapAction(
+  phase: PackFlow["phase"],
+  { hasNextPack, inspecting }: { hasNextPack: boolean; inspecting: boolean },
+): "advance" | "next-pack" | null {
+  if (inspecting) return null;
+  if (phase === "reveal") return "advance";
+  if (phase === "summary" && hasNextPack) return "next-pack";
+  return null;
+}

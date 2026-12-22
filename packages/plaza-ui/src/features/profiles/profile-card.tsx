@@ -1,4 +1,5 @@
 import {
+  type BentoPlacement,
   cardInitials,
   cardModel,
   type CardLink,
@@ -263,7 +264,7 @@ function LinksBody({ links, card }: { links: CardLink[]; card: CardModel }) {
               target="_blank"
               rel="noopener noreferrer nofollow ugc"
               aria-label={link.platform ? `${link.primary} on ${link.secondary}` : undefined}
-              className={`flex items-center gap-2.5 py-2.5 text-14 font-medium focus-visible:ring-3 focus-visible:ring-accent-strong/50 focus-visible:outline-none ${LINK_STYLE[card.linkStyle]}`}
+              className={`flex items-center gap-2.5 py-2.5 text-14 font-medium focus-visible:ring-2 focus-visible:ring-accent-strong focus-visible:outline-none ${LINK_STYLE[card.linkStyle]}`}
               style={card.linkStyle === "solid" ? { background: card.accent.color } : undefined}
             >
               <LinkIcon link={link} />
@@ -421,7 +422,7 @@ function SectionBody({ section, card }: { section: CardSection; card: CardModel 
             ))}
           </ul>
           {section.facts.length > 0 && (
-            <dl className="mt-3.5 flex flex-wrap gap-x-6 gap-y-1 border-t border-subtle pt-3 text-12">
+            <dl className="mt-3.5 flex flex-wrap gap-x-6 gap-y-1 pt-3 text-12">
               {section.facts.map((fact) => (
                 <div key={fact.label} className="flex gap-1.5">
                   <dt className="text-secondary">{fact.label}</dt>
@@ -481,11 +482,11 @@ function SectionBody({ section, card }: { section: CardSection; card: CardModel 
       );
     case "seasons":
       return (
-        <ul className="flex flex-col divide-y divide-subtle">
+        <ul className="flex flex-col gap-0.5">
           {section.rows.map((row) => (
             <li
               key={row.season}
-              className="grid grid-cols-[1fr_auto_5rem] items-center gap-3 py-1.5 text-14 tabular-nums"
+              className="grid grid-cols-[1fr_auto_5rem] items-center gap-3 rounded-lg px-2 py-1.5 text-14 tabular-nums"
             >
               <span className="flex items-center gap-1.5 font-medium">
                 <CalendarRange className="size-3.5 text-secondary" aria-hidden /> {row.label}
@@ -539,20 +540,45 @@ const isStat = (section: CardSection): section is Extract<CardSection, { key: St
   section.key === "streak" || section.key === "xp" || section.key === "level" || section.key === "cards_owned";
 
 /** A card's grid lines at 4, 2 and 1 columns, read by the container-query classes on the card. */
-export const bentoStyle = (section: CardSection) =>
+export const placeStyle = (place: BentoPlacement) =>
   ({
-    "--c4": section.place[4].column,
-    "--r4": section.place[4].row,
-    "--c2": section.place[2].column,
-    "--r2": section.place[2].row,
-    "--c1": section.place[1].column,
-    "--r1": section.place[1].row,
+    "--c4": place[4].column,
+    "--r4": place[4].row,
+    "--c2": place[2].column,
+    "--r2": place[2].row,
+    "--c1": place[1].column,
+    "--r1": place[1].row,
   }) as CSSProperties;
 
+export const bentoStyle = (section: CardSection) => placeStyle(section.place);
+
 /** Same breakpoints as `BENTO_BREAKPOINTS_REM` (24rem: 2 columns, 40rem: 4), which the public page uses too. */
-const BENTO_GRID = "grid grid-cols-1 gap-3 @min-[24rem]:grid-cols-2 @min-[40rem]:grid-cols-4 @min-[40rem]:gap-4";
-const BENTO_CELL =
+export const BENTO_GRID = "grid grid-cols-1 gap-3 @min-[24rem]:grid-cols-2 @min-[40rem]:grid-cols-4 @min-[40rem]:gap-4";
+/** A cell of `BENTO_GRID`, placed by `placeStyle`. */
+export const BENTO_CELL =
   "min-w-0 [grid-column:var(--c1)] [grid-row:var(--r1)] @min-[24rem]:[grid-column:var(--c2)] @min-[24rem]:[grid-row:var(--r2)] @min-[40rem]:[grid-column:var(--c4)] @min-[40rem]:[grid-row:var(--r4)]";
+
+/** A card's surface (`theme.card`) as a class and style, for the bento editor's tiles. */
+export const cardSurface = (card: CardModel) => ({ className: SURFACE[card.cardStyle], style: surfaceStyle(card) });
+
+/** A section's padding: stat tiles sit a little tighter. */
+export const sectionPadding = (section: CardSection) => (isStat(section) ? "p-4" : "p-5");
+
+/** What goes inside a bento card: its title (stat tiles carry their own) and its body. */
+export function SectionContent({ section, card }: { section: CardSection; card: CardModel }) {
+  const summary = summaryOf(section);
+  return (
+    <>
+      {!isStat(section) && (
+        <h2 id={`block-${section.key}`} className="mb-3 flex flex-wrap items-baseline gap-x-2 text-14 font-semibold">
+          {section.title}
+          {summary && <span className="text-12 font-regular text-secondary">{summary}</span>}
+        </h2>
+      )}
+      <SectionBody section={section} card={card} />
+    </>
+  );
+}
 
 /**
  * The sections as a bento: stat tiles, achievements, collection and the rest, each card on whole cells at
@@ -564,30 +590,17 @@ export function ProfileSections({ card }: { card: CardModel }) {
   return (
     <div className="@container">
       <div className={BENTO_GRID} data-testid="profile-bento">
-        {card.sections.map((section) => {
-          const summary = summaryOf(section);
-          const stat = isStat(section);
-          return (
-            <section
-              key={section.key}
-              className={cn("rounded-xl", stat ? "p-4" : "p-5", SURFACE[card.cardStyle], BENTO_CELL)}
-              style={{ ...surfaceStyle(card), ...bentoStyle(section) }}
-              aria-labelledby={`block-${section.key}`}
-              data-block={section.key}
-            >
-              {!stat && (
-                <h2
-                  id={`block-${section.key}`}
-                  className="mb-3 flex flex-wrap items-baseline gap-x-2 text-14 font-semibold"
-                >
-                  {section.title}
-                  {summary && <span className="text-12 font-regular text-secondary">{summary}</span>}
-                </h2>
-              )}
-              <SectionBody section={section} card={card} />
-            </section>
-          );
-        })}
+        {card.sections.map((section) => (
+          <section
+            key={section.key}
+            className={cn("rounded-xl", sectionPadding(section), SURFACE[card.cardStyle], BENTO_CELL)}
+            style={{ ...surfaceStyle(card), ...bentoStyle(section) }}
+            aria-labelledby={`block-${section.key}`}
+            data-block={section.key}
+          >
+            <SectionContent section={section} card={card} />
+          </section>
+        ))}
       </div>
     </div>
   );
@@ -632,7 +645,8 @@ export function ProfileCard({
   const card = modelOf(view, showEmpty);
   return (
     <ProfileFrame cardStyle={styles.card_style} background={styles.background}>
-      <div className="flex flex-col gap-4">
+      {/* The gaps between the plates are the plate colour, not the card frame's: the frame is only the rim. */}
+      <div className="flex flex-col gap-4 rounded-xl bg-layer-1 p-px" data-testid="profile-body">
         <ProfileHeader card={card} status={status} actions={actions} styles={styles} />
         <ProfileSections card={card} />
       </div>

@@ -49,7 +49,7 @@ function PresetBlock({
         className={cn(
           "size-full max-sm:h-full flex-col items-start justify-start gap-0.5 rounded-lg text-left font-regular whitespace-normal",
           compact ? "px-2.5 py-2" : "p-3",
-          active ? "border-accent-strong bg-accent-primary/10" : "border-subtle",
+          active && "bg-accent-subtle hover:bg-accent-subtle-hover",
           onRemove && "pr-9",
         )}
       >
@@ -219,7 +219,7 @@ export function CustomPresetCard({ settings, sub }: { settings: FocusSettings; s
         </div>
       </form>
       <form
-        className="flex flex-wrap items-end gap-2 border-t pt-3"
+        className="flex flex-wrap items-end gap-2 pt-3"
         aria-label="Save as my preset"
         onSubmit={(event) => {
           event.preventDefault();

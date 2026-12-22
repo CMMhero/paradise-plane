@@ -1,4 +1,5 @@
 import {
+  inventoryItem,
   AVATAR_RADIUS,
   areaAt,
   clampToWalk,
@@ -76,6 +77,7 @@ import { golfFocus, tickGolf } from "./minigolf-game";
 import { cancelJourney, journeyAction, journeyNow } from "./map-journey";
 import type { InteractStore } from "./interact-store";
 import { collectTargets, selectTarget, targetAtTap, type InteractTarget } from "./interact-targets";
+import { itemVerb } from "./world-items";
 
 const MAX_FRAME_MS = 100;
 /** Seats this close to you get a hint ring. */
@@ -199,6 +201,12 @@ export function intentOf(controls: Controls): Intent {
   if (dx !== 0 || dy !== 0) return { dx: Math.max(-1, Math.min(1, dx)), dy: Math.max(-1, Math.min(1, dy)) };
   const aim = controls.target ? (controls.aim ?? controls.target) : null;
   return aim ? { tx: aim.x, ty: aim.y } : null;
+}
+
+/** The prompt's offer for the item in your hand (lobby-inventory.ts), or null. */
+function carryOffer(carry: string | null | undefined) {
+  const item = inventoryItem(carry);
+  return item ? { id: item.id, name: item.name, verb: itemVerb(item), emoji: item.emoji } : null;
 }
 
 /** What the page offers a seated person besides getting up (see `collectTargets`): the desk's computer, a focus block. */
@@ -336,12 +344,12 @@ export function LobbyCanvas({
     window.addEventListener("resize", measure);
     measure();
 
-    /** Wheel and trackpad pinch over the room zoom it: always in full screen or with Ctrl (a
-     * trackpad pinch), otherwise once the room has focus (clicked or tabbed to), so scrolling the
-     * page past the lobby is never caught. Non-passive, so preventDefault keeps the page still. */
+    /** Wheel and trackpad pinch zoom the room whenever the pointer is over it, no click first.
+     * Only here: the listener is on the canvas, so the panels, the HUD and the page around the
+     * stage (Space's content area) scroll as usual. Non-passive, so preventDefault keeps the page
+     * still while the room zooms. */
     const onWheel = (event: WheelEvent) => {
-      const fullscreen = wrap.closest("[data-fullscreen]") !== null;
-      if (!fullscreen && !event.ctrlKey && document.activeElement !== canvas) return;
+      if (event.deltaY === 0) return;
       event.preventDefault();
       zoom.set(wheelZoom(zoom.get(), event.deltaY, event.deltaMode, event.ctrlKey), { instant: event.ctrlKey });
     };
@@ -660,6 +668,7 @@ export function LobbyCanvas({
               pets: petFrame?.items.map((d) => ({ id: d.pet.id, name: d.pet.name, x: d.x, y: d.y })) ?? [],
               doorRange: DOOR_RANGE,
               verbOf: objectVerb,
+              carry: carryOffer(you.person.carry),
             });
           }
           // A pin (Tab, a tap) holds against hysteresis until its target goes, you walk off, or a tapped walk ends.
@@ -814,8 +823,11 @@ export function LobbyCanvas({
       <canvas
         ref={canvasRef}
         tabIndex={0}
+        role="application"
+        aria-roledescription="lobby room"
+        data-lobby-room
         aria-label={`${room.name}. Walk with the arrow keys or W A S D, or tap a spot. Tap a seat to sit, E to sit, stand or go through a door. Tap someone or their name to view their profile, message them or say hi. Tap a cat or dog to pat it. Plus and minus zoom, 0 resets. Drag the room to look around; C brings the view back to you. Press ? for every shortcut.`}
-        className="block touch-none focus-visible:ring-3 focus-visible:ring-accent-strong/50 focus-visible:outline-none focus-visible:ring-inset"
+        className="block touch-none focus-visible:ring-2 focus-visible:ring-accent-strong focus-visible:outline-none focus-visible:ring-inset"
         onBlur={() => controlsRef.current.keys.clear()}
         onContextMenu={(event) => event.preventDefault()}
         onPointerDown={(event) => {

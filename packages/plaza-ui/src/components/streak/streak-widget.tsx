@@ -37,13 +37,13 @@ function DayDot({ day, weekday }: { day: StreakDay; weekday: string }) {
         <span
           aria-label={describeDay(day)}
           className={cn(
-            "grid size-8 place-items-center rounded-full border text-12",
-            day.status === "counted" && "border-accent-strong bg-accent-primary text-on-color",
-            day.status === "frozen" && "border-accent-strong/40 bg-accent-primary/10 text-accent-primary",
-            day.status === "missed" && "border-danger-strong/50 text-danger-primary",
-            day.status === "pending" && "border-dashed border-accent-strong text-accent-primary",
-            day.status === "future" && "border-dashed",
-            day.status === "rest" && "border-transparent bg-layer-2 text-secondary",
+            "grid size-8 place-items-center rounded-full text-12",
+            day.status === "counted" && "bg-accent-primary text-on-color",
+            day.status === "frozen" && "bg-accent-subtle text-accent-primary",
+            day.status === "missed" && "bg-danger-subtle text-danger-primary",
+            day.status === "pending" && "border border-dashed border-accent-strong text-accent-primary",
+            day.status === "future" && "border border-dashed",
+            day.status === "rest" && "bg-layer-transparent-active text-secondary",
           )}
         >
           {day.status === "counted" && <Check className="size-4" aria-hidden />}

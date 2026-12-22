@@ -336,7 +336,7 @@ function Segmented<T extends string>({
       aria-label={label}
       value={value}
       onValueChange={(next) => next && onChange(next as T)}
-      className="flex w-fit max-w-full flex-wrap gap-0.5 rounded-lg border bg-layer-2 p-0.5"
+      className="flex w-fit max-w-full flex-wrap gap-0.5 rounded-lg bg-layer-transparent-hover p-0.5"
     >
       {options.map((option) => (
         <ToggleGroupItem
@@ -470,7 +470,7 @@ function Card({
   const people = assigneeLabel(item);
   return (
     <li
-      className="flex items-start gap-0.5 rounded-lg border bg-layer-1 shadow-raised-100"
+      className="flex items-start gap-0.5 rounded-lg bg-layer-1 shadow-raised-100"
       draggable={movable && !!onDragStart}
       onDragStart={(event) => {
         event.dataTransfer.effectAllowed = "move";

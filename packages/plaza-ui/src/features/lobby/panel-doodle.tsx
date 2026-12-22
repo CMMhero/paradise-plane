@@ -88,7 +88,7 @@ export function DoodlePanel({ object }: ObjectPanelProps) {
         height={BOARD_H * 4}
         role="img"
         aria-label="Drawing board"
-        className="w-full touch-none rounded-lg border border-strong bg-white"
+        className="w-full touch-none rounded-lg bg-white shadow-raised-100"
         style={{ aspectRatio: `${BOARD_W} / ${BOARD_H}` }}
         onPointerDown={down}
         onPointerMove={move}

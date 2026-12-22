@@ -86,8 +86,9 @@ export function PackCrest({ kind, className }: { kind: PackKind; className?: str
 }
 
 /**
- * A small sealed pack for lists and cards: the tier's material, crest, name and card count. Static
- * art, no animation; the opening stage draws the full wrapper.
+ * A small sealed pack for lists and cards, in the same booster shape as the stage wrapper: the
+ * tier's material, crimped ends, crest, name and card count. Static art, no animation; the opening
+ * stage draws the full wrapper.
  */
 export function PackMini({
   kind,
@@ -109,9 +110,11 @@ export function PackMini({
       role="img"
       aria-label={`${category ? `${packCategoryName(category)} pack` : spec.label}, ${spec.tier}, ${packSizeLine(kind)}`}
     >
-      <PackCrest kind={kind} />
-      <b>{category ? packCategoryName(category).toUpperCase() : PACK_FACE[kind].badge}</b>
-      <span>{packSizeLine(kind)}</span>
+      <div className="pk-mini-body">
+        <PackCrest kind={kind} />
+        <b>{category ? packCategoryName(category).toUpperCase() : PACK_FACE[kind].badge}</b>
+        <span>{packSizeLine(kind)}</span>
+      </div>
     </div>
   );
 }

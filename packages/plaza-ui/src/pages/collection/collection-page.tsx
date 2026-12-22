@@ -11,13 +11,14 @@ import { Tabs as TabsPrimitive } from "radix-ui";
 import { useMe } from "../../hooks/use-me";
 import { useCardsMe } from "../../lib/cards-api";
 import { COLLECTION_ME_KEY, CollectionApiError, putEquip, useCollectionMe } from "../../lib/collection-api";
-import { WrappedEntryCard } from "../wrapped/wrapped-entry-card";
 import { BOOK_TABS, tabCount, tabFromParam } from "./book-pages";
 import { AwardsBook, CharacterBook, ProfileBook } from "./book-sections";
 import { CardsTab } from "./cards-tab";
 import { CollectionProvider } from "./collection-context";
+import { CoverButton } from "./cover-picker";
 import { ALL_FILTER_KEYS } from "./filter-state";
-import { useNarrow } from "./flip-book";
+import { BookPagerExtra, useNarrow } from "./flip-book";
+import { PacksRow } from "./packs-row";
 import { PROGRESS_SECTIONS, percent, type StyleKind } from "./collection-model";
 import { ProgressRing } from "./progress-ring";
 
@@ -37,7 +38,7 @@ export function CollectionPage() {
   const collection = useCollectionMe();
   return (
     <div className="flex flex-col gap-4">
-      {collection.isPending && <Skeleton className="h-96 rounded-xl bg-layer-1" aria-label="Loading" />}
+      {collection.isPending && <HubSkeleton />}
       {collection.isError && (
         <Card>
           <p className="text-13 text-danger-primary">Could not load your collection.</p>
@@ -53,6 +54,31 @@ export function CollectionPage() {
   );
 }
 
+/**
+ * The hub while it loads: the header, the packs row and the book drawn at their real heights (the book from the same
+ * `--cb-book-h` the real one uses), so nothing jumps when the data lands.
+ */
+function HubSkeleton() {
+  return (
+    <div className="flex flex-col gap-4" aria-busy="true" aria-label="Loading" data-testid="collection-skeleton">
+      <PageHeader
+        title="Collection"
+        subtitle="Everything you collect in Plaza: cards, looks, borders, styles and achievements."
+      />
+      <div className="cb-packs">
+        <Skeleton className="min-h-28 rounded-xl bg-layer-1" />
+        <Skeleton className="min-h-28 rounded-xl bg-layer-1" />
+      </div>
+      <div className="cb-frame">
+        <div className="cb-tools">
+          <Skeleton className="h-11 rounded-lg bg-layer-1 sm:h-9" />
+        </div>
+        <Skeleton className="cb-book-ghost bg-layer-1" />
+      </div>
+    </div>
+  );
+}
+
 /** The hub itself, from loaded data (so it can be rendered without the network). */
 export function CollectionHub({ data, name }: { data: CollectionMe; name: string }) {
   const queries = useQueryClient();
@@ -61,7 +87,8 @@ export function CollectionHub({ data, name }: { data: CollectionMe; name: string
   const tab = tabFromParam(requested);
   const narrow = useNarrow();
   // The book's cover is the card book's cover, so every bookmark opens the same binder.
-  const cover = useCardsMe().data?.cover ?? "bara";
+  const cardsMe = useCardsMe().data;
+  const cover = cardsMe?.cover ?? "bara";
   const [equipError, setEquipError] = useState<string | null>(null);
 
   const wearing = data.equipped;
@@ -109,33 +136,40 @@ export function CollectionHub({ data, name }: { data: CollectionMe; name: string
             </div>
           }
         />
-        <WrappedEntryCard />
-        <Tabs value={tab} onValueChange={selectTab} orientation={narrow ? "horizontal" : "vertical"} className="block">
-          {/* One book: the bookmarks stick out of its right edge (along its top on a phone); each panel lays its
+        <PacksRow packsByKind={data.cards.packs_by_kind} />
+        <BookPagerExtra.Provider value={cardsMe ? <CoverButton me={cardsMe} /> : null}>
+          <Tabs
+            value={tab}
+            onValueChange={selectTab}
+            orientation={narrow ? "horizontal" : "vertical"}
+            className="block"
+          >
+            {/* One book: the bookmarks stick out of its right edge (along its top on a phone); each panel lays its
               tools over the book and its pages inside it (the panel is display: contents in the frame's grid). */}
-          <div className="cb-frame tcg-root" data-cover={cover} data-testid="collection-book">
-            <TabsPrimitive.List aria-label="Collection" className="cb-marks">
-              {BOOK_TABS.map((entry) => (
-                <TabsPrimitive.Trigger key={entry.key} value={entry.key} className="cb-mark" data-mark={entry.key}>
-                  {entry.label}
-                  <small data-testid={`count-${entry.key}`}>{tabCount(progress, entry.key)}</small>
-                </TabsPrimitive.Trigger>
-              ))}
-            </TabsPrimitive.List>
-            <TabsContent value="cards" className="contents">
-              <CardsTab packsByKind={data.cards.packs_by_kind} />
-            </TabsContent>
-            <TabsContent value="awards" className="contents">
-              <AwardsBook data={data} />
-            </TabsContent>
-            <TabsContent value="profile" className="contents">
-              <ProfileBook data={data} equipError={equipError} />
-            </TabsContent>
-            <TabsContent value="character" className="contents">
-              <CharacterBook items={data.cosmetics} />
-            </TabsContent>
-          </div>
-        </Tabs>
+            <div className="cb-frame tcg-root" data-cover={cover} data-testid="collection-book">
+              <TabsPrimitive.List aria-label="Collection" className="cb-marks">
+                {BOOK_TABS.map((entry) => (
+                  <TabsPrimitive.Trigger key={entry.key} value={entry.key} className="cb-mark" data-mark={entry.key}>
+                    {entry.label}
+                    <small data-testid={`count-${entry.key}`}>{tabCount(progress, entry.key)}</small>
+                  </TabsPrimitive.Trigger>
+                ))}
+              </TabsPrimitive.List>
+              <TabsContent value="cards" className="contents">
+                <CardsTab />
+              </TabsContent>
+              <TabsContent value="awards" className="contents">
+                <AwardsBook data={data} />
+              </TabsContent>
+              <TabsContent value="profile" className="contents">
+                <ProfileBook data={data} equipError={equipError} />
+              </TabsContent>
+              <TabsContent value="character" className="contents">
+                <CharacterBook items={data.cosmetics} />
+              </TabsContent>
+            </div>
+          </Tabs>
+        </BookPagerExtra.Provider>
       </div>
     </CollectionProvider>
   );

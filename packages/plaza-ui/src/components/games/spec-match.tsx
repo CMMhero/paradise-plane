@@ -36,10 +36,7 @@ const MARK_WORD: Record<SpecFieldMark["mark"], string> = { match: "right", close
 
 export function ClueCard({ today }: { today: SpecMatchToday }) {
   return (
-    <section
-      className="flex flex-col gap-2 rounded-xl border border-subtle bg-layer-1 p-4"
-      aria-label="Customer enquiry"
-    >
+    <section className="flex flex-col gap-2 rounded-xl bg-layer-1 p-4" aria-label="Customer enquiry">
       <h2 className="text-12 font-semibold tracking-wide text-secondary uppercase">Customer enquiry</h2>
       <ol className="flex flex-col gap-1.5">
         {today.clues.map((clue) => (
@@ -118,7 +115,7 @@ export function ClueKey() {
               </thead>
               <tbody>
                 {(Object.keys(CLUE_PHRASES.family) as (keyof typeof CLUE_PHRASES.family)[]).map((family) => (
-                  <tr key={family} className="border-t border-subtle">
+                  <tr key={family}>
                     <td className="py-1 pr-2">{CLUE_PHRASES.family[family]}</td>
                     {forms.map((form) => (
                       <td key={form} className="py-1 pr-2 font-medium tabular-nums">
@@ -205,7 +202,7 @@ export function GuessBuilder({ draft, disabled, onChange }: BuilderProps) {
               disabled={disabled || !ready}
               onValueChange={(value) => choose(index, value)}
             >
-              <SelectTrigger id={id} className="h-11 border-subtle sm:h-11">
+              <SelectTrigger id={id} className="h-11 sm:h-11">
                 <SelectValue
                   placeholder={ready ? `Choose ${FIELD_NAME[field].toLowerCase()}` : "Pick the field above first"}
                 />

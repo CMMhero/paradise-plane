@@ -1,0 +1,131 @@
+import { Window } from "happy-dom";
+import { afterAll, beforeAll, expect, test, vi } from "vite-plus/test";
+
+/** The chat box's slash-command palette, typed into. React loads after the DOM exists. */
+
+const window = new Window({ url: "https://space.test/" });
+
+beforeAll(() => {
+  Object.assign(globalThis, {
+    window,
+    document: window.document,
+    HTMLElement: window.HTMLElement,
+    HTMLFormElement: window.HTMLFormElement,
+    HTMLInputElement: window.HTMLInputElement,
+    Element: window.Element,
+    SVGElement: window.SVGElement,
+    Node: window.Node,
+    DocumentFragment: window.DocumentFragment,
+    MutationObserver: window.MutationObserver,
+    NodeFilter: window.NodeFilter,
+    getComputedStyle: window.getComputedStyle.bind(window),
+    requestAnimationFrame: () => 0,
+    cancelAnimationFrame: () => {},
+    IS_REACT_ACT_ENVIRONMENT: true,
+  });
+  for (const name of [
+    "navigator",
+    "Event",
+    "MouseEvent",
+    "KeyboardEvent",
+    "PointerEvent",
+    "FocusEvent",
+    "CustomEvent",
+  ] as const)
+    Object.defineProperty(globalThis, name, { value: window[name], configurable: true });
+});
+afterAll(() => window.close());
+
+const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+const people = [
+  { sub: "ana", name: "Ana Putri", roomName: "Lounge" },
+  { sub: "budi", name: "Budi Santoso", roomName: "Cafe" },
+];
+
+async function mount(isAdmin: boolean) {
+  const [React, { createRoot }, { ChatBox }] = await Promise.all([
+    import("react"),
+    import("react-dom/client"),
+    import("./chat-box"),
+  ]);
+  const onSend = vi.fn();
+  const onCommand = vi.fn();
+  const onClose = vi.fn();
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  await React.act(async () =>
+    root.render(
+      <ChatBox
+        lines={[]}
+        you="me"
+        mutedUntil={null}
+        notice={null}
+        online
+        onSend={onSend}
+        onClose={onClose}
+        commands={{ isAdmin, people, rooms: [] }}
+        onCommand={onCommand}
+      />,
+    ),
+  );
+  const input = host.querySelector("input")!;
+  const type = async (value: string) =>
+    React.act(async () => {
+      Reflect.set(window.HTMLInputElement.prototype, "value", value, input);
+      input.dispatchEvent(new window.Event("input", { bubbles: true }) as unknown as Event);
+    });
+  const key = async (name: string) =>
+    React.act(async () => {
+      input.dispatchEvent(
+        new window.KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true }) as unknown as Event,
+      );
+    });
+  const options = () => [...host.querySelectorAll('[role="option"]')].map((option) => option.textContent ?? "");
+  const unmount = () => React.act(async () => root.unmount());
+  return { input, type, key, options, onSend, onCommand, onClose, unmount };
+}
+
+test("typing / opens the palette with only the commands you may use; Tab completes, Enter runs", async () => {
+  const box = await mount(false);
+  await box.type("/");
+  expect(box.input.getAttribute("aria-expanded")).toBe("true");
+  expect(box.options().some((text) => text.startsWith("/help"))).toBe(true);
+  expect(box.options().some((text) => text.startsWith("/kick"))).toBe(false);
+  await box.type("/wa");
+  await box.key("Tab");
+  expect(box.input.value).toBe("/wave ");
+  // People next, by name.
+  expect(box.options()[0]).toContain("Ana Putri");
+  await box.key("ArrowDown");
+  await box.key("Enter");
+  expect(box.input.value).toBe("/wave Budi Santoso");
+  // The line is complete: Enter runs it as a command, never as chat.
+  await submitForm(box.input);
+  expect(box.onCommand).toHaveBeenCalledWith("/wave Budi Santoso");
+  expect(box.onSend).not.toHaveBeenCalled();
+  expect(box.input.value).toBe("");
+  await box.unmount();
+});
+
+test("admins see moderation; Esc hides the palette without closing the chat", async () => {
+  const box = await mount(true);
+  await box.type("/ki");
+  expect(box.options()[0]).toContain("/kick <person> [minutes]");
+  await box.key("Escape");
+  expect(box.options()).toEqual([]);
+  expect(box.onClose).not.toHaveBeenCalled();
+  // A second Esc, with the palette gone, closes the chat as before.
+  await box.key("Escape");
+  expect(box.onClose).toHaveBeenCalledTimes(1);
+  await box.unmount();
+});
+
+async function submitForm(input: HTMLInputElement) {
+  const React = await import("react");
+  await React.act(async () => {
+    input.form!.dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true }) as unknown as Event);
+  });
+  await React.act(flush);
+}

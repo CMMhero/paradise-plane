@@ -48,6 +48,15 @@ describe("pack designs", () => {
     expect(sealed("standard")).toContain('data-testid="pack-open-instant"');
   });
 
+  test("the sealed pack itself is the open button: tap, click or Enter, no extra button", () => {
+    const html = sealed("standard");
+    expect(html).toMatch(/role="button"[^>]*tabindex="0"[^>]*aria-label="Open pack"/);
+    expect(html).not.toContain("Open without dragging");
+    expect(html).toContain("Tap the pack");
+    // The tear line sits under the top crimp, and the CSS reads it from the wrapper.
+    expect(html).toContain("--tear:11%");
+  });
+
   test("the stage has a full screen button", () => {
     const html = sealed("standard");
     expect(html).toContain('data-testid="pack-fullscreen"');
@@ -60,6 +69,8 @@ describe("pack designs", () => {
     expect(packTitle("god")).toBe("God Pack");
     const mini = renderToStaticMarkup(<PackMini kind="elite" />);
     expect(mini).toContain("PLATINUM");
+    // The crimped booster body sits inside, so the outer box can carry the shadow the mask would cut.
+    expect(mini).toContain('class="pk-mini-body"');
     expect(mini).toContain("XL · 20 cards");
   });
 

@@ -37,12 +37,19 @@ export function QueueList({ snapshot, me }: { snapshot: RadioSnapshot; me: Me })
       {queue.length === 0 ? (
         <p className="text-14 text-secondary">Empty. Add a song.</p>
       ) : (
-        <ol className="flex flex-col gap-2">
+        <ol className="-mx-2 flex flex-col gap-0.5">
           {queue.map((track) => {
             const mine = track.requested_by.sub === me.sub;
             const voted = track.upvoters.includes(me.sub);
             return (
-              <li key={track.id} className="flex items-center gap-2">
+              <li
+                key={track.id}
+                data-mine={mine || undefined}
+                className={cn(
+                  "flex items-center gap-2 rounded-lg px-2 py-1.5 transition-colors hover:bg-layer-2/60",
+                  mine && "bg-layer-2/40",
+                )}
+              >
                 <Hint label={mine ? "Your song" : !listening && !voted ? "Join the room to vote" : undefined}>
                   {/* A disabled button gets no pointer events, so the hint sits on a wrapper. */}
                   <span className="inline-flex">

@@ -64,7 +64,7 @@ function FreeBar({ item }: { item: WarehouseItem }) {
 function Row({ item, showCategory }: { item: WarehouseItem; showCategory: boolean }) {
   const band = bandOf(item.qty_free);
   return (
-    <tr className="border-b align-top last:border-b-0">
+    <tr className="align-top">
       <td className="py-2 pr-2">
         <div className="text-13 leading-snug font-medium break-words">{item.description || item.material_code}</div>
         <div className="mt-0.5 flex flex-wrap items-center gap-1 text-12 text-secondary">
@@ -196,7 +196,7 @@ export function StockBrowser({
         <div className={cn("transition-opacity", items.isPlaceholderData && "opacity-60")}>
           <table className="w-full table-fixed border-collapse text-left">
             <thead>
-              <tr className="border-b text-12 text-secondary">
+              <tr className="text-12 text-secondary">
                 <th scope="col" className="py-1.5 pr-2 font-medium">
                   Item
                 </th>

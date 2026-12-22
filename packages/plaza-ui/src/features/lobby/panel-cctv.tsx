@@ -60,7 +60,7 @@ function Camera({ room, people, presenting, big, still, now }: CameraProps) {
   }, [room, people, width, height, still]);
   const live = people.filter((person) => !person.away).length;
   return (
-    <div className="relative overflow-hidden rounded-lg border border-strong bg-black text-white">
+    <div className="relative overflow-hidden rounded-lg bg-black text-white">
       <canvas
         ref={canvasRef}
         width={width}

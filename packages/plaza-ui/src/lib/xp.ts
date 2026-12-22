@@ -70,7 +70,7 @@ function activityDetail(reason: XpReason): string {
 /** One line on how a grant's amount came about, for example "Estimate M, AI agreed". */
 export function describeGrant(event: Pick<XpEvent, "kind" | "reason">): string {
   const { reason } = event;
-  if (event.kind === "capped") return "Over the 400 XP daily cap, kept for the record";
+  if (event.kind === "capped") return "Over the 800 XP daily cap, kept for the record";
   if (event.kind === "event_bonus" && reason.event)
     return `${reason.event.title}: ${reason.event.multiplier_pct / 100}× bonus on this item`;
   if (reason.review === "duplicate_removed" || reason.guard === "duplicate") return describeDuplicate(reason);

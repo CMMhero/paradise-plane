@@ -1,4 +1,5 @@
 import {
+  CARD_BLOCKS,
   cardModel,
   DEFAULT_PROFILE_BLOCKS,
   HEADLINE_MAX,
@@ -6,7 +7,10 @@ import {
   type OwnProfile,
   type ProfileBlockData,
   type ProfileSettings,
+  type BentoKey,
+  type ProfileBlock,
   type ProfileView,
+  snapSpan,
 } from "@plaza/contracts";
 
 /** Who looks at the card: a colleague inside Space, or anyone on the public page. */
@@ -103,4 +107,72 @@ export function forAudience(view: ProfileView, audience: Audience): ProfileView 
 export function identityFacts(view: ProfileView): string[] {
   const card = cardModel({ ...view, avatarUrl: null, showEmpty: false });
   return [...card.placement, card.email].filter((part): part is string => !!part);
+}
+
+/* The bento editor's moves. The stored list keeps every block (header ones and cards switched off
+ * too) in one order; the editor works on the cards switched on, which are the tiles of the public
+ * page. A move reorders those tiles and leaves every other block in its slot, so nothing outside
+ * the grid shifts. */
+
+export const isCardBlock = (key: ProfileBlock["key"]): key is BentoKey =>
+  (CARD_BLOCKS as readonly string[]).includes(key);
+
+export type CardBlock = ProfileBlock & { key: BentoKey };
+
+/** The tiles of the public page's bento, in order: card blocks switched on. */
+export const shownCards = (blocks: readonly ProfileBlock[]): CardBlock[] =>
+  blocks.filter((block): block is CardBlock => block.on && isCardBlock(block.key));
+
+/** Card blocks switched off: the Add block tray. Colleagues in Space still see them. */
+export const hiddenCards = (blocks: readonly ProfileBlock[]): CardBlock[] =>
+  blocks.filter((block): block is CardBlock => !block.on && isCardBlock(block.key));
+
+/** Move the tile `key` to `index` among the shown tiles (clamped). Unchanged list when it doesn't move. */
+export function moveCard(blocks: readonly ProfileBlock[], key: BentoKey, index: number): ProfileBlock[] {
+  const shown = shownCards(blocks);
+  const from = shown.findIndex((block) => block.key === key);
+  const to = Math.max(0, Math.min(shown.length - 1, Math.round(index)));
+  if (from < 0 || from === to) return [...blocks];
+  const order = [...shown];
+  const [moved] = order.splice(from, 1);
+  order.splice(to, 0, moved!);
+  let at = 0;
+  return blocks.map((block) => (block.on && isCardBlock(block.key) ? order[at++]! : block));
+}
+
+/** One step earlier (-1) or later (1) among the shown tiles. */
+export function nudgeCard(blocks: readonly ProfileBlock[], key: BentoKey, by: -1 | 1): ProfileBlock[] {
+  const index = shownCards(blocks).findIndex((block) => block.key === key);
+  return index < 0 ? [...blocks] : moveCard(blocks, key, index + by);
+}
+
+/** Which side of a tile a drop lands on. */
+export type DropSide = "before" | "after";
+
+/**
+ * Where a tile dragged from shown index `from` ends up when dropped on the `side` of the tile at
+ * `target`. Equal to `from` when the drop changes nothing (beside itself).
+ */
+export function dropIndex(from: number, target: number, side: DropSide): number {
+  const slot = side === "before" ? target : target + 1;
+  return slot > from ? slot - 1 : slot;
+}
+
+/** A card's width on the 4-column grid, snapped into its `SECTION_SPANS` range. */
+export const resizeCard = (blocks: readonly ProfileBlock[], key: BentoKey, w: number): ProfileBlock[] =>
+  blocks.map((block) => (block.key === key ? { ...block, w: snapSpan(key, w) } : block));
+
+/**
+ * Switch a card on or off the public page. Hidden, it keeps its slot in the stored order (Space
+ * still shows it there). Added back from the tray, it goes after the last shown tile, so it shows
+ * up at the end of the grid where the owner is looking.
+ */
+export function setCardShown(blocks: readonly ProfileBlock[], key: BentoKey, on: boolean): ProfileBlock[] {
+  const own = blocks.find((block) => block.key === key);
+  if (!own || own.on === on) return [...blocks];
+  if (!on) return blocks.map((block) => (block.key === key ? { ...block, on } : block));
+  const rest = blocks.filter((block) => block.key !== key);
+  const last = rest.reduce((at, block, index) => (block.on && isCardBlock(block.key) ? index : at), -1);
+  rest.splice(last + 1, 0, { ...own, on });
+  return rest;
 }

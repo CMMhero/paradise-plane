@@ -24,8 +24,8 @@ export function TodayCard({ today }: { today: FocusMe["today"] }) {
             <li
               key={index}
               className={cn(
-                "size-4 rounded-full border",
-                index < today.blocks ? "border-accent-strong bg-accent-primary" : "bg-layer-2",
+                "size-4 rounded-full",
+                index < today.blocks ? "bg-accent-primary" : "bg-layer-transparent-active",
               )}
             />
           ))}
@@ -35,9 +35,9 @@ export function TodayCard({ today }: { today: FocusMe["today"] }) {
         </p>
       </div>
       {today.items.length > 0 ? (
-        <ul className="flex flex-col divide-y text-13">
+        <ul className="flex flex-col gap-1 text-13">
           {today.items.map((block) => (
-            <li key={block.started_at} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 py-2">
+            <li key={block.started_at} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 rounded-lg px-2 py-2">
               <span className="font-medium tabular-nums">{clockText(new Date(block.started_at))}</span>
               <span className="tabular-nums">{block.minutes} min</span>
               {!block.completed && <span className="text-secondary">(early)</span>}

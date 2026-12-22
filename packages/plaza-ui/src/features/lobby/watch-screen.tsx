@@ -77,7 +77,7 @@ export function WatchScreen({ object, compact = false, canControl = false }: Pro
   const [consent, setConsent] = useState(hasWatchConsent);
   if (!heard?.state.current)
     return compact ? null : (
-      <div className="flex aspect-video w-full items-center justify-center rounded-lg border border-dashed bg-layer-1 p-4 text-center text-13 text-secondary">
+      <div className="flex aspect-video w-full items-center justify-center rounded-lg bg-layer-1 p-4 text-center text-13 text-secondary">
         Nothing is on. Paste a YouTube link below to start a video for the room.
       </div>
     );
@@ -85,7 +85,7 @@ export function WatchScreen({ object, compact = false, canControl = false }: Pro
     return (
       <div
         className={cn(
-          "flex flex-col items-start gap-2 rounded-lg border bg-layer-1 p-3 text-13",
+          "flex flex-col items-start gap-2 rounded-lg bg-layer-1 p-3 text-13",
           compact ? "text-12" : "text-13",
         )}
       >

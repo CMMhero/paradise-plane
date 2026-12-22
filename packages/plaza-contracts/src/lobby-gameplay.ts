@@ -71,6 +71,7 @@ export const SHOWCASE_MAX = 6;
  *   unlocked or wears
  * - `border`, `name_style`, `card_style`, `background`: the cosmetic id, unlocked or worn
  * - `cover`: a card book cover id, unlocked
+ * - `item`: a lobby inventory item id the person owns (`lobby_inventory`, lobby-inventory.ts)
  * Free basics (always open, level 1) are not pinnable: they are not something one owns.
  */
 export const SHOWCASE_KINDS = [
@@ -84,6 +85,7 @@ export const SHOWCASE_KINDS = [
   "card_style",
   "background",
   "cover",
+  "item",
 ] as const;
 export const ShowcaseKind = z.enum(SHOWCASE_KINDS);
 export type ShowcaseKind = z.infer<typeof ShowcaseKind>;

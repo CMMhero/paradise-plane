@@ -26,6 +26,45 @@ export function escapeAction(event: EscapeLike, stage: Node): "close" | "leave-f
   return element && isTyping(element) ? "leave-field" : "close";
 }
 
+/**
+ * A modal layer is open somewhere on the page (a Radix dialog or alert dialog, Space's own
+ * modals included): the room never takes focus out of it. The lobby's phone sheet is a dialog
+ * marked `aria-modal="false"` and does not count.
+ */
+export function modalOpen(doc: Document): boolean {
+  return (
+    doc.querySelector(
+      "[role='dialog'][aria-modal='true'], [role='alertdialog'][aria-modal='true'], [role='alertdialog'][data-state='open'], [role='dialog'][data-state='open']:not([aria-modal='false'])",
+    ) !== null
+  );
+}
+
+/**
+ * When the room (the lobby canvas) may take keyboard focus by itself, so the walking keys, E, Tab,
+ * the shortcuts and the wheel work without a click first:
+ * - `mount`: the lobby just opened. Focus anywhere but a text field (the Space nav link that
+ *   opened the page, <body>) comes to the room.
+ * - `lost`: a panel, sheet, popover or dialog just closed. Only when focus fell to <body> or to a
+ *   node that left the page with it, so a person who moved on to another control keeps it.
+ * - `room`: the room changed. Focus left on <body> or on a control inside the stage (the room
+ *   chip, a panel's Go button) comes back to the room; focus outside the stage stays put.
+ * Never while the person types in a field or while a modal dialog is open.
+ */
+const CLOSING = ["dialog", "alertdialog", "menu"].map((role) => `[role='${role}'][data-state='closed']`).join(", ");
+
+export function mayFocusRoom(doc: Document, stage: Node | null, reason: "mount" | "lost" | "room"): boolean {
+  if (!stage || modalOpen(doc)) return false;
+  const active = doc.activeElement;
+  // Focus left in a Radix layer playing its closing animation counts as lost too.
+  const nowhere = !active || active === doc.body || !active.isConnected || active.closest(CLOSING) !== null;
+  if (nowhere) return true;
+  if (isTyping(active)) return false;
+  if (active.tagName === "CANVAS" && stage.contains(active)) return false;
+  if (reason === "lost") return false;
+  if (reason === "room") return stage.contains(active);
+  return true;
+}
+
 const inApp = (target: EventTarget | null) =>
   target !== null && typeof (target as Element).closest === "function"
     ? (target as Element).closest("[data-lobby-app]") !== null

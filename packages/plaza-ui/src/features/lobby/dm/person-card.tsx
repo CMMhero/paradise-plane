@@ -183,7 +183,7 @@ export function PersonCard({
         ))}
       </div>
       {canModerate && (
-        <div className="flex justify-end border-t pt-1">
+        <div className="flex justify-end pt-1">
           <ModerateMenu person={{ sub, name }} className="text-12 text-secondary" />
         </div>
       )}

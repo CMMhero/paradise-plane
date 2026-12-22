@@ -121,7 +121,11 @@ export function SharePanel({ object, room, onClose }: ObjectPanelProps) {
       <ShareScreen object={screen.id} />
 
       {notice && (
-        <div role="alertdialog" aria-label="Before you share" className="flex flex-col gap-2 rounded-lg border p-3">
+        <div
+          role="alertdialog"
+          aria-label="Before you share"
+          className="flex flex-col gap-2 rounded-lg bg-layer-transparent-hover p-3"
+        >
           <p className="text-13">{SHARE_NOTICE}</p>
           <div className="flex gap-2">
             <Button size="sm" onClick={() => go(notice)}>
@@ -203,7 +207,7 @@ export function SharePanel({ object, room, onClose }: ObjectPanelProps) {
       </div>
 
       {presenting && state?.request && (
-        <div role="alert" className="flex flex-wrap items-center gap-2 rounded-lg border p-3">
+        <div role="alert" className="flex flex-wrap items-center gap-2 rounded-lg bg-layer-transparent-hover p-3">
           <p className="min-w-0 flex-1 text-13">{state.request.name} asks to take over the screen.</p>
           <Button size="sm" onClick={() => controller.answer(true)}>
             Hand over

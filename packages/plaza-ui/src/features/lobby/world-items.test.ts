@@ -1,0 +1,165 @@
+import {
+  INVENTORY_ITEMS,
+  inventoryItem,
+  itemSource,
+  LobbyItemRequest,
+  openItems,
+  roomById,
+  type LobbyItemEvent,
+} from "@plaza/contracts";
+import { afterEach, describe, expect, test } from "vite-plus/test";
+import { collectTargets, ITEM_BIAS, isSelfTarget, selectTarget, targetDistance } from "./interact-targets";
+import { readPlay, resetPlay, setPlayFrame, setPlaySender, type PlayFrame } from "./world-play";
+import { carAt, CUBE_SOLVE, itemVerb, liveItem, playCarried, replayItem, resetItems, SHOW_MS } from "./world-items";
+
+const lounge = roomById("lounge");
+const frame = (extra: Partial<PlayFrame> = {}): PlayFrame => ({
+  room: lounge,
+  you: "me",
+  self: { x: 400, y: 400 },
+  moving: false,
+  facing: "right",
+  people: [],
+  objects: undefined,
+  now: 0,
+  reducedMotion: true,
+  font: "sans-serif",
+  scale: 1,
+  ...extra,
+});
+
+afterEach(() => {
+  resetItems();
+  resetPlay();
+  setPlaySender(() => {});
+});
+
+describe("the catalog", () => {
+  test("ids are unique, every item has a verb, a rarity and at least one rule", () => {
+    expect(new Set(INVENTORY_ITEMS.map((item) => item.id)).size).toBe(INVENTORY_ITEMS.length);
+    for (const item of INVENTORY_ITEMS) {
+      expect(itemVerb(item)).toMatch(/\w/);
+      expect(item.rules.length).toBeGreaterThan(0);
+      expect(item.emoji.length).toBeLessThanOrEqual(8);
+    }
+  });
+
+  test("a newcomer opens only the starters; more open with level, achievements and seasons", () => {
+    const starters = openItems({ level: 1 }).map((item) => item.id);
+    expect(starters).toEqual(INVENTORY_ITEMS.filter((item) => itemSource(item) === "starter").map((i) => i.id));
+    expect(starters.length).toBeGreaterThanOrEqual(2);
+    expect(openItems({ level: 1, badges: ["rahasia-rubber-duck"] }).map((i) => i.id)).toContain("rubber-duck");
+    expect(openItems({ level: 10 }).map((i) => i.id)).toContain("rc-car");
+    expect(openItems({ level: 10 }).map((i) => i.id)).not.toContain("snow-globe");
+    expect(openItems({ level: 1, seasons: ["christmas"] }).map((i) => i.id)).toContain("snow-globe");
+    expect(openItems({ level: 1, seasonRank: 2 }).map((i) => i.id)).toContain("golden-duck");
+    expect(itemSource(inventoryItem("snow-globe")!)).toBe("season");
+    expect(itemSource(inventoryItem("rubber-duck")!)).toBe("achievement");
+    expect(inventoryItem("nope")).toBeNull();
+  });
+});
+
+describe("playing the carried item", () => {
+  test("sends only the item, act, seed and count, and the payload passes the contract", () => {
+    const sent: unknown[] = [];
+    setPlaySender((data) => sent.push(data));
+    setPlayFrame(frame());
+    expect(playCarried("rubber-duck", "use", 1_000)).toBe("done");
+    expect(sent).toEqual([{ kind: "item", item: "rubber-duck", act: "use", seed: "1000" }]);
+    expect(LobbyItemRequest.safeParse(sent[0]).success).toBe(true);
+    // Too soon after: nothing happens, nothing is sent.
+    expect(playCarried("rubber-duck", "show", 1_100)).toBeNull();
+    expect(sent).toHaveLength(1);
+    expect(playCarried("rubber-duck", "show", 2_000)).toBe("done");
+    expect(liveItem("me", 2_000)).toMatchObject({ act: "show", item: "rubber-duck" });
+    expect(liveItem("me", 2_000 + 60_000)).toBeNull();
+  });
+
+  test("nothing in hand, an unknown item or no room yet plays nothing", () => {
+    const sent: unknown[] = [];
+    setPlaySender((data) => sent.push(data));
+    expect(playCarried("rubber-duck", "use", 1)).toBeNull();
+    setPlayFrame(frame());
+    expect(playCarried(null, "use", 1)).toBeNull();
+    expect(playCarried("bazooka", "use", 1)).toBeNull();
+    expect(sent).toEqual([]);
+  });
+
+  test("the cube counts twists in this browser and is solved every twelve; the pad asks for the drawing pad", () => {
+    const sent: { n?: number }[] = [];
+    setPlaySender((data) => sent.push(data as { n?: number }));
+    setPlayFrame(frame());
+    for (let i = 1; i <= CUBE_SOLVE; i++) playCarried("rubik-cube", "use", i * 1_000);
+    expect(sent.map((s) => s.n)).toEqual(Array.from({ length: CUBE_SOLVE }, (_, i) => i + 1));
+    expect(readPlay("item.cube.solves", 0)).toBe(1);
+    expect(playCarried("sketch-pad", "use", 99_000)).toBe("pad");
+    expect(playCarried("sketch-pad", "show", 100_000)).toBe("done");
+  });
+
+  test("others' plays replay; your own and unknown items are skipped", () => {
+    const event: LobbyItemEvent = {
+      kind: "item",
+      item: "desk-fan",
+      act: "use",
+      seed: "5",
+      sub: "ana",
+      at: 1,
+      x: 300,
+      y: 300,
+      f: "left",
+    };
+    expect(replayItem(lounge, event, "me", 10)).toBe(true);
+    expect(liveItem("ana", 10)).toMatchObject({ item: "desk-fan", facing: "left", from: { x: 300, y: 300 } });
+    expect(replayItem(lounge, { ...event, sub: "me" }, "me", 10)).toBe(false);
+    expect(replayItem(lounge, { ...event, sub: "budi", item: "future" as never }, "me", 10)).toBe(false);
+    expect(liveItem("budi", 10)).toBeNull();
+    expect(SHOW_MS).toBeGreaterThan(1_000);
+  });
+});
+
+describe("the RC car's lap", () => {
+  test("is the same from the same seed, stays on the walkable floor and comes back to the hand", () => {
+    const from = { x: lounge.walk.maxX - 30, y: 400 };
+    for (const k of [0, 0.25, 0.5, 0.75, 1]) {
+      const a = carAt(from, "right", "ana:7", k, lounge.walk);
+      expect(a).toEqual(carAt(from, "right", "ana:7", k, lounge.walk));
+      expect(a.x).toBeLessThanOrEqual(lounge.walk.maxX);
+      expect(a.x).toBeGreaterThanOrEqual(lounge.walk.minX);
+    }
+    const start = carAt({ x: 400, y: 400 }, "down", "s", 0, lounge.walk);
+    const end = carAt({ x: 400, y: 400 }, "down", "s", 1, lounge.walk);
+    expect(Math.hypot(start.x - end.x, start.y - end.y)).toBeLessThan(1);
+    const far = carAt({ x: 400, y: 400 }, "down", "s", 0.5, lounge.walk);
+    expect(far.y).toBeGreaterThan(start.y + 100);
+  });
+});
+
+describe("the prompt", () => {
+  const base = {
+    room: lounge,
+    pos: { x: 400, y: 400 },
+    seat: null,
+    taken: new Set<string>(),
+    people: [],
+    pets: [],
+  };
+  const carry = { id: "rubber-duck", name: "Rubber duck", verb: "Squeeze the duck", emoji: "🦆" };
+
+  test("offers the item in hand as a self target, only while standing", () => {
+    const targets = collectTargets({ ...base, carry });
+    const item = targets.find((t) => t.kind === "item");
+    expect(item).toMatchObject({ id: "item:rubber-duck", verb: "Squeeze the duck" });
+    expect(isSelfTarget(item!)).toBe(true);
+    expect(targetDistance(item!, base.pos)).toBe(ITEM_BIAS);
+    const seat = lounge.seats[0]!;
+    expect(collectTargets({ ...base, carry, seat }).some((t) => t.kind === "item")).toBe(false);
+  });
+
+  test("wins E when nothing else is near, and never steals it from an object at your feet", () => {
+    const empty = collectTargets({ ...base, room: { ...lounge, objects: [], doors: [], seats: [] }, carry });
+    expect(selectTarget(null, empty, base.pos)).toBe("item:rubber-duck");
+    const object = lounge.objects.find((o) => o.kind === "prop")!;
+    const near = collectTargets({ ...base, pos: object.stand, carry });
+    expect(selectTarget(null, near, object.stand)).not.toBe("item:rubber-duck");
+  });
+});

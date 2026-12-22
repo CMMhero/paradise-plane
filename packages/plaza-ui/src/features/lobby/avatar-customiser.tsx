@@ -179,10 +179,10 @@ const lightness = (hex: string) => {
 export const lookHasUnsavedChanges = () => false;
 
 const option =
-  "relative grid min-h-10 cursor-pointer place-items-center rounded-lg border bg-surface-1 px-3 text-14 transition-colors hover:bg-layer-1-hover has-checked:border-accent-strong has-checked:bg-accent-subtle has-checked:font-medium has-focus-visible:ring-3 has-focus-visible:ring-accent-strong/50";
+  "relative grid min-h-10 cursor-pointer place-items-center rounded-lg bg-layer-transparent-hover px-3 text-14 transition-colors hover:bg-layer-transparent-active has-checked:bg-accent-subtle has-checked:font-medium has-checked:ring-2 has-checked:ring-accent-strong has-focus-visible:ring-2 has-focus-visible:ring-accent-strong";
 const legendClass = "mb-1 text-12 font-medium text-secondary";
 /** A locked tile: still focusable and previewable, but picking it only explains why it is shut. */
-const lockedClass = "border-dashed text-secondary";
+const lockedClass = "text-secondary";
 
 type Peek = { field: UnlockField; value: string } | null;
 
@@ -1086,7 +1086,7 @@ export function AvatarCustomiser({ avatar, initials, photoUrl, unlocks }: Props)
 
       {/* Always in view at the bottom of the panel, even on a short landscape phone. */}
       {/* -bottom-4 with pb-4 fills the scroll panel's own bottom padding, so nothing shows under the bar. */}
-      <div className="sticky -bottom-4 z-10 -mx-1 flex flex-wrap items-center gap-2 border-t bg-surface-1 px-1 pt-2 pb-4">
+      <div className="sticky -bottom-4 z-10 -mx-1 flex flex-wrap items-center gap-2 bg-surface-1 px-1 pt-2 pb-4">
         <p className="min-w-0 flex-1 text-12 text-secondary" role="status">
           {status}
         </p>

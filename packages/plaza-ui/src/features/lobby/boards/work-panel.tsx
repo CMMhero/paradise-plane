@@ -28,7 +28,7 @@ export function WorkPanel({
         closeTitle={closeTitle}
         compact={compact}
       />
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="min-h-0 min-w-0 flex-1 overflow-y-auto">
         <LobbyToolsPanel tool={tool} />
       </div>
     </div>

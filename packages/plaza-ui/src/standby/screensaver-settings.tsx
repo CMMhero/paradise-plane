@@ -36,7 +36,7 @@ export function ScreensaverSettingsCard() {
           <Label
             key={minutes}
             htmlFor={`screensaver-${minutes}`}
-            className="relative h-7 cursor-pointer rounded-lg border border-subtle bg-surface-1 px-3 text-13 leading-normal font-regular hover:bg-layer-2 has-focus-visible:ring-3 has-focus-visible:ring-accent-strong/50 has-data-[state=checked]:border-transparent has-data-[state=checked]:bg-accent-primary has-data-[state=checked]:text-on-color max-sm:h-10"
+            className="relative h-7 cursor-pointer rounded-lg bg-layer-transparent-hover px-3 text-13 leading-normal font-regular hover:bg-layer-transparent-active has-focus-visible:ring-2 has-focus-visible:ring-accent-strong has-data-[state=checked]:bg-accent-primary has-data-[state=checked]:text-on-color max-sm:h-10"
           >
             <RadioGroupItem id={`screensaver-${minutes}`} value={String(minutes)} className="sr-only" />
             {label(minutes)}

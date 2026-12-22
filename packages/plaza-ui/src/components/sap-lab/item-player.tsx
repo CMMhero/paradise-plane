@@ -46,7 +46,7 @@ function Exhibits({ tables }: { tables: Extract<SapItemView, { kind: "choice" | 
             </thead>
             <tbody>
               {exhibit.rows.map((row, i) => (
-                <tr key={i} className="border-t">
+                <tr key={i} className="odd:bg-layer-transparent-hover">
                   {row.map((cell, j) => (
                     <td key={j} className="px-3 py-1.5 tabular-nums">
                       {cell || "-"}
@@ -92,10 +92,10 @@ function Options({
           <Label
             key={option.id}
             className={cn(
-              "cursor-pointer items-start gap-3 rounded-lg border border-transparent bg-layer-2 p-3 text-14 leading-normal font-regular has-focus-visible:ring-3 has-focus-visible:ring-accent-strong/50 has-disabled:cursor-default",
-              value === option.id && "border-accent-strong bg-accent-primary/5",
-              state === "right" && "border-success-strong bg-success-primary/10",
-              state === "wrong" && "border-danger-strong bg-danger-primary/10",
+              "cursor-pointer items-start gap-3 rounded-lg bg-layer-transparent-hover p-3 text-14 leading-normal font-regular has-focus-visible:ring-2 has-focus-visible:ring-accent-strong has-disabled:cursor-default",
+              value === option.id && "bg-accent-subtle",
+              state === "right" && "bg-success-subtle",
+              state === "wrong" && "bg-danger-subtle",
             )}
           >
             <RadioGroupItem value={option.id} className="mt-0.5" />
@@ -156,14 +156,14 @@ function OrderBoard({
               }}
               onDragEnd={() => setDragging(null)}
               className={cn(
-                "flex items-center gap-3 rounded-lg border border-transparent bg-layer-2 p-3",
+                "flex items-center gap-3 rounded-lg bg-layer-transparent-hover p-3",
                 !disabled && "cursor-grab",
                 dragging === index && "opacity-50",
-                right === true && "border-success-strong bg-success-primary/10",
-                right === false && "border-danger-strong bg-danger-primary/10",
+                right === true && "bg-success-subtle",
+                right === false && "bg-danger-subtle",
               )}
             >
-              <span className="grid size-6 shrink-0 place-items-center rounded-full bg-layer-2 text-12 font-semibold tabular-nums">
+              <span className="grid size-6 shrink-0 place-items-center rounded-full bg-layer-transparent-active text-12 font-semibold tabular-nums">
                 {index + 1}
               </span>
               <span className="flex min-w-0 flex-1 flex-col">
@@ -228,9 +228,9 @@ function MatchBoard({
           <li
             key={left.id}
             className={cn(
-              "grid gap-2 rounded-lg border border-transparent bg-layer-2 p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] sm:items-center",
-              right === true && "border-success-strong bg-success-primary/10",
-              right === false && "border-danger-strong bg-danger-primary/10",
+              "grid gap-2 rounded-lg bg-layer-transparent-hover p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] sm:items-center",
+              right === true && "bg-success-subtle",
+              right === false && "bg-danger-subtle",
             )}
           >
             <Label htmlFor={`${base}-${left.id}`} className="text-14 leading-normal">

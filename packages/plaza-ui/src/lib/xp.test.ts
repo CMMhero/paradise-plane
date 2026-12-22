@@ -85,7 +85,7 @@ describe("describeGrant", () => {
 
   test("capped rows say they did not count", () => {
     expect(describeGrant({ kind: "capped", reason: { ...reason, guard: "daily_cap" } })).toBe(
-      "Over the 400 XP daily cap, kept for the record",
+      "Over the 800 XP daily cap, kept for the record",
     );
   });
 });

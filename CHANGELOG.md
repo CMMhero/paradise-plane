@@ -8,6 +8,23 @@ Date format: YYYY-MM-DD. Commit references point to this repository.
 
 ## 2026-12-22
 
+### Version 2.41.1
+
+- **2.41.0 to 2.41.1, patch.** One patch after 2.41.0 shipped: Plaza 2.41.1
+  vendored into Space plus Space fixes, no new Space tables. Operator step:
+  Plaza deploy with its migration `0120_lobby_inventory` (Plaza repo). Why
+  patch: polish, fixes and additions on top of 2.41.0; nothing reshapes
+  existing records.
+  - Lobby: slash commands, Collection and packs in the room, inventory,
+    photo booth layout, server room admins only.
+  - Space: Plaza styles in chat, mention and member popups; Create with AI and
+    Fill with AI fill every field; chat Active now strip; Favorites no longer
+    scroll the project list; on time is judged by the due date alone (the
+    God Mode rule "Late counts from the day work was recorded" is now off by
+    default; instances that saved a value keep it).
+  - Plaza: Collection book size, packs, profile bento editor, leaderboard
+    podium, header widgets, weather sync, XP cap 800, no outlines.
+
 ### Version 2.41.0
 
 - **2.40.0 to 2.41.0, minor.** Plaza 2.41 vendored into Space. Why minor: a

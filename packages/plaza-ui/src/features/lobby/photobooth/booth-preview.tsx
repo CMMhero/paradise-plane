@@ -34,7 +34,7 @@ export function BoothPreview({ scene, width = 320 }: { scene: () => Scene | null
       ref={ref}
       role="img"
       aria-label="Live preview of the photo"
-      className="h-auto w-full max-w-80 rounded-md bg-layer-2 shadow-overlay-100"
+      className="h-auto max-h-[38dvh] w-auto max-w-full rounded-md bg-layer-2 shadow-overlay-100 [@media(max-height:500px)]:max-h-[70dvh]"
     />
   );
 }

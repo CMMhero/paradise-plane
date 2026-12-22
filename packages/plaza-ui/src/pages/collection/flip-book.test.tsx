@@ -32,8 +32,8 @@ beforeAll(() => {
 });
 afterAll(() => window.close());
 
-async function render() {
-  const [{ act }, { createRoot }, { FlipBook, FLIP_MS }] = await Promise.all([
+async function render(extra: { sections?: { key: string; title: string; page: number }[]; pager?: string } = {}) {
+  const [{ act }, { createRoot }, { BookPagerExtra, FlipBook, FLIP_MS }] = await Promise.all([
     import("react"),
     import("react-dom/client"),
     import("./flip-book"),
@@ -42,7 +42,13 @@ async function render() {
   document.body.append(host);
   const root = createRoot(host);
   const pages = ["one", "two", "three", "four", "five"].map((word) => <p key={word}>{word}</p>);
-  await act(async () => root.render(<FlipBook label="Test" pages={pages} />));
+  await act(async () =>
+    root.render(
+      <BookPagerExtra.Provider value={extra.pager ? <button type="button">{extra.pager}</button> : null}>
+        <FlipBook label="Test" pages={pages} sections={extra.sections} />
+      </BookPagerExtra.Provider>,
+    ),
+  );
   /** Runs `count` animation frames, each far enough on to be a given share of a turn. */
   const frame = (share = 1) =>
     act(async () => {
@@ -140,5 +146,59 @@ describe("flip book", () => {
     expect(book.visible()).toEqual(["two"]);
     await book.unmount();
     media.narrow = false;
+  });
+
+  test("every part of the book is always drawn, so its height never depends on what it holds", async () => {
+    const book = await render();
+    for (const part of [".cb-head", ".cb-strip", ".cb-spread", ".cb-pager"])
+      expect(book.host.querySelector(part), part).not.toBeNull();
+    await book.unmount();
+  });
+
+  test("section chips in the strip open the book where a section starts, and mark the one in view", async () => {
+    const book = await render({
+      sections: [
+        { key: "a", title: "Alpha", page: 0 },
+        { key: "b", title: "Bravo", page: 3 },
+      ],
+    });
+    const chip = (title: string) =>
+      [...book.host.querySelectorAll<HTMLButtonElement>(".cb-strip .cb-chip")].find((b) => b.textContent === title)!;
+    expect(chip("Alpha").getAttribute("aria-current")).toBe("true");
+    const { act } = await import("react");
+    await act(async () => chip("Bravo").click());
+    expect(book.leaf()).toBeNull();
+    expect(book.pager()).toBe("Pages 3–4 of 5");
+    expect(chip("Bravo").getAttribute("aria-current")).toBe("true");
+    expect(chip("Alpha").getAttribute("aria-current")).toBeNull();
+    await book.unmount();
+  });
+
+  test("the hub's pager control (the cover) sits in every book's pager", async () => {
+    const book = await render({ pager: "Cover" });
+    expect(book.host.querySelector(".cb-pager .cb-pager-extra")?.textContent).toBe("Cover");
+    await book.unmount();
+  });
+});
+
+describe("fixed book size", () => {
+  test("the book, its parts and the page are set heights per breakpoint, from one set of variables", async () => {
+    const { readFileSync } = await import("node:fs");
+    const css = readFileSync(new URL("./flip-book.css", import.meta.url), "utf8");
+    // Every top-level rule whose selector ends with `selector`, bodies joined.
+    const rule = (selector: string) =>
+      [...css.matchAll(new RegExp(`\\n${selector.replace(".", "\\.")} \\{([^}]*)\\}`, "g"))]
+        .map((m) => m[1])
+        .join("\n");
+    expect(rule(".cb-book")).toContain("height: var(--cb-book-h)");
+    expect(rule(".cb-spread")).toContain("height: var(--cb-page-h)");
+    expect(rule(".cb-head")).toContain("height: var(--cb-head-h)");
+    expect(rule(".cb-strip")).toContain("height: var(--cb-strip-h)");
+    expect(rule(".cb-pager")).toContain("height: var(--cb-pager-h)");
+    expect(rule(".cb-book-ghost")).toContain("height: var(--cb-book-h)");
+    expect(rule(".cb-page")).toContain("overflow: hidden");
+    // The phone breakpoint redefines the same variables, so both sizes come from one formula.
+    const phone = css.slice(css.indexOf("@media (max-width: 820px)"));
+    for (const name of ["--cb-page-h", "--cb-head-h", "--cb-strip-h"]) expect(phone).toContain(`${name}:`);
   });
 });

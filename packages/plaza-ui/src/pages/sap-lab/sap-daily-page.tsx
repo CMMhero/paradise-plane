@@ -58,13 +58,13 @@ export function SapDailyPage() {
                   aria-current={i === index ? "step" : undefined}
                   aria-label={`Item ${i + 1}${item.result ? (item.result.correct ? ", right" : ", wrong") : ""}`}
                   onClick={() => setViewing(i)}
-                  className={`h-10 min-w-10 rounded-lg border px-2 text-14 font-semibold tabular-nums outline-none focus-visible:ring-3 focus-visible:ring-accent-strong/50 ${
+                  className={`h-10 min-w-10 rounded-lg px-2 text-14 font-semibold tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-accent-strong ${
                     item.result
                       ? item.result.correct
-                        ? "border-success-strong bg-success-primary/10"
-                        : "border-danger-strong bg-danger-primary/10"
+                        ? "bg-success-subtle text-success-primary"
+                        : "bg-danger-subtle text-danger-primary"
                       : i === index
-                        ? "border-accent-strong bg-accent-primary/5"
+                        ? "bg-accent-subtle text-accent-primary"
                         : ""
                   }`}
                 >

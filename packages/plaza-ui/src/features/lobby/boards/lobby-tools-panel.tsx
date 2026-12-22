@@ -139,7 +139,7 @@ export function LobbyToolsPanel({ tool }: { tool?: ToolSection }) {
       {active ? (
         <>
           {!tool && (
-            <div className="flex items-center gap-2 border-b px-2 py-1.5">
+            <div className="flex items-center gap-2 px-2 py-1.5">
               <Button variant="ghost" size="sm" onClick={() => setPicked(null)}>
                 <ArrowLeft aria-hidden /> Work tools
               </Button>

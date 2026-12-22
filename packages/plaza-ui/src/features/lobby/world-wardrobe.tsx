@@ -311,8 +311,8 @@ function LookTile({
       aria-label={locked ? `${label}. Locked. ${lockReason(locked)}.` : label}
       className={cn(
         "relative flex h-auto flex-col gap-1 p-1.5 text-12",
-        pressed && "border-accent-strong bg-accent-subtle font-medium",
-        locked && "border-dashed text-secondary",
+        pressed && "bg-accent-subtle font-medium ring-2 ring-accent-strong",
+        locked && "text-secondary",
       )}
       onClick={onPick}
     >
@@ -665,7 +665,7 @@ export function MirrorPanel({ object }: ObjectPanelProps) {
                     className={cn(
                       "size-8 rounded-full p-0",
                       state.draft.hair_color === colour && "ring-2 ring-accent-strong",
-                      part && "border-dashed",
+                      part && "opacity-60",
                     )}
                     style={{ backgroundColor: colour }}
                     onClick={() => tryValue("hair_color", colour)}

@@ -49,10 +49,10 @@ const fixture = {
   season_rewards: [],
 } as unknown as CollectionMe;
 
-const html = () =>
+const html = (tab = "profile") =>
   renderToStaticMarkup(
     <QueryClientProvider client={new QueryClient()}>
-      <MemoryRouter initialEntries={["/collection?tab=profile"]}>
+      <MemoryRouter initialEntries={[`/collection?tab=${tab}`]}>
         <CollectionHub data={fixture} name="Ana Test" />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -77,6 +77,41 @@ describe("collection hub", () => {
     expect(out).not.toContain("Simulation");
     expect(out).not.toContain("Admin catalog");
     expect(out).not.toContain("Grant packs");
+  });
+
+  test("one clear order: header, the packs row, then the book; no Wrapped card on the hub", () => {
+    const out = html();
+    const header = out.indexOf('data-testid="overall"');
+    const packs = out.indexOf('data-testid="packs-row"');
+    const book = out.indexOf('data-testid="collection-book"');
+    expect(header).toBeGreaterThan(-1);
+    expect(packs).toBeGreaterThan(header);
+    expect(book).toBeGreaterThan(packs);
+    expect(out).not.toContain("Plaza Wrapped");
+  });
+
+  test("the packs row holds the daily pack and the packs waiting, whichever bookmark is open", () => {
+    for (const tab of ["cards", "awards", "profile", "character"]) {
+      const out = html(tab);
+      const row = out.slice(out.indexOf('data-testid="packs-row"'), out.indexOf('data-testid="collection-book"'));
+      // The daily pack is loading here (no network), so its placeholder holds its half of the row.
+      expect(row).toContain('aria-label="Loading"');
+      expect(row).toContain('data-testid="packs-waiting"');
+      expect(row).toContain("3 packs waiting");
+      expect(row).toContain("Open packs");
+    }
+  });
+
+  test("every bookmark has the same tools over the book (the toolbar) and the same book parts", () => {
+    for (const tab of ["cards", "awards", "profile", "character"]) {
+      const out = html(tab);
+      const tools = out.slice(out.indexOf('class="cb-tools"'), out.indexOf('class="cb-book"'));
+      expect(tools, tab).toContain('role="search"');
+      expect(tools, tab).not.toContain("Cover");
+      expect(tools, tab).not.toContain('role="alert"');
+      for (const part of ["cb-head", "cb-strip", "cb-spread", "cb-pager"])
+        expect(out, `${tab} ${part}`).toContain(part);
+    }
   });
 
   test("pack counts by kind skip empty kinds", () => {

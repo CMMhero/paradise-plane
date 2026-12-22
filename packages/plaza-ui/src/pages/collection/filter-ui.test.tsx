@@ -2,7 +2,11 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { describe, expect, test } from "vite-plus/test";
 import type { ViewItem } from "./collection-model";
-import { ChipGroup, EmptyFilter, FilterBar } from "./filter-toolbar";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { ACTIVE_CARDS, COLLECTIONS } from "../../components/cards/catalog";
+import type { CardsMe } from "../../lib/cards-api";
+import { CollectionBook } from "./collection-book";
+import { ChipGroup, EmptyFilter, FilterBar, FilterBarPlaceholder } from "./filter-toolbar";
 import { viewItemMeta } from "./item-filter";
 import { useItemFilter } from "./item-filters";
 
@@ -124,5 +128,60 @@ describe("filtered items", () => {
     const html = page("/collection?q=zzz");
     expect(html).toContain("No borders match these filters.");
     expect(html).toContain("Clear filters");
+  });
+});
+
+describe("toolbar height between bookmarks", () => {
+  test("the loading placeholder has the toolbar's row and results line, at the toolbar's heights", () => {
+    const html = renderToStaticMarkup(<FilterBarPlaceholder label="Cards" />);
+    expect(html).toContain('role="search"');
+    expect(html).toContain('aria-busy="true"');
+    // The search input is h-11 on a phone and h-9 from sm, like the real toolbar's row.
+    expect(html).toMatch(/h-11[^"]*sm:h-9/);
+    expect(html).toContain("text-12");
+  });
+});
+
+describe("card book under a filter", () => {
+  const me: CardsMe = {
+    packs: [],
+    owned: [
+      { card_id: ACTIVE_CARDS[0]!.id, finish: "standard", count: 1, first_at: "2026-12-01T00:00:00Z", serials: [] },
+    ],
+    totals: {
+      unique: 1,
+      slots: 1,
+      total_cards: 1,
+      by_collection: Object.fromEntries(COLLECTIONS.map((c) => [c.id, { owned: 0, total: 9 }])),
+    },
+    cover: "bara",
+    covers: [{ id: "bara", name: "Bara", unlocked: true, requirement: "Free" }],
+  };
+  const book = (url: string) =>
+    renderToStaticMarkup(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={[url]}>
+          <CollectionBook me={me} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+  test("the strip holds the collections and the finish switch; the cover picker is not over the book", () => {
+    const html = book("/collection");
+    const strip = html.slice(html.indexOf('data-testid="book-strip"'), html.indexOf("cb-spread"));
+    expect(strip).toContain('aria-label="Collections"');
+    expect(strip).toContain("Show every finish");
+    expect(html).not.toContain('aria-label="Book cover"');
+    // The tools over the book are the filter toolbar alone, as on every other bookmark.
+    const tools = html.slice(html.indexOf('class="cb-tools"'), html.indexOf("cb-book"));
+    expect(tools).toContain('data-testid="filter-bar"');
+  });
+
+  test("a filter keeps the strip (one line saying what shows) instead of dropping it", () => {
+    const html = book("/collection?q=zzzz-nothing");
+    expect(html).toContain('data-testid="book-strip"');
+    expect(html).toContain("Matching cards from every collection");
+    expect(html).not.toContain('aria-label="Collections"');
+    expect(html).toContain('data-testid="filter-empty"');
   });
 });

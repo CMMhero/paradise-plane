@@ -81,7 +81,7 @@ function MessagesBody({ chat, online, you, openWith, onOpen, blocked, onTyping, 
     const avatarUrl = conversations.find((conversation) => conversation.sub === openWith)?.avatarUrl ?? null;
     return (
       <div className="flex h-full min-h-0 flex-col">
-        <div className="flex items-center gap-2 border-b px-2 py-1.5">
+        <div className="flex items-center gap-2 px-2 py-1.5">
           <Button
             variant="ghost"
             size="icon"

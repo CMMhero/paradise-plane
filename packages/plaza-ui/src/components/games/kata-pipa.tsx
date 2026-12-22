@@ -127,7 +127,7 @@ export function KataPipaKeyboard({ marks, disabled, onKey: press }: KeyboardProp
     if (!disabled) press(value);
   };
   const key =
-    "relative flex h-12 min-w-0 flex-1 items-center justify-center rounded-md px-0 text-14 font-semibold uppercase select-none outline-none focus-visible:ring-3 focus-visible:ring-accent-strong aria-disabled:opacity-50 max-sm:h-12 max-sm:min-w-0 sm:h-14";
+    "relative flex h-12 min-w-0 flex-1 items-center justify-center rounded-md px-0 text-14 font-semibold uppercase select-none outline-none focus-visible:ring-2 focus-visible:ring-accent-strong aria-disabled:opacity-50 max-sm:h-12 max-sm:min-w-0 sm:h-14";
   return (
     <div
       className="flex w-full max-w-lg flex-col gap-1 sm:gap-1.5"

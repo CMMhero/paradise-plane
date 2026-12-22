@@ -115,7 +115,7 @@ function PageFrame({ page, card }: { page: HostScreenApp; card: ReactNode }) {
   }, []);
   if (state === "late") return <>{card}</>;
   return (
-    <div className="relative h-[min(70vh,48rem)] min-h-80 w-full overflow-hidden rounded-lg border bg-white">
+    <div className="relative h-[min(70vh,48rem)] min-h-80 w-full overflow-hidden rounded-lg bg-white shadow-raised-100">
       {state === "loading" && <Skeleton className="absolute inset-0" />}
       <iframe
         src={page.url}
@@ -392,7 +392,7 @@ export function ScreenBrowser({
   const target = current.target;
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex min-w-0 items-center gap-1 border-b pb-1">
+      <div className="flex min-w-0 items-center gap-1 pb-1">
         <div role="tablist" aria-label="Screen tabs" className="flex min-w-0 flex-1 gap-1 overflow-x-auto">
           {state.tabs.map((tab) => {
             const selected = tab.id === current.id;
@@ -493,7 +493,7 @@ export function ScreenBrowser({
           )
         ) : target.kind === "plaza" ? (
           plazaApps.some((app) => app.id === target.app) ? (
-            <div className="flex h-[min(70vh,48rem)] min-h-80 flex-col overflow-hidden rounded-lg border">
+            <div className="flex h-[min(70vh,48rem)] min-h-80 flex-col overflow-hidden rounded-lg bg-layer-1">
               <LobbyAppPanel
                 app={target.app}
                 onClose={() => change((now) => closeTab(now, current.id))}

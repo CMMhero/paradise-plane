@@ -5,10 +5,10 @@ import { apiJson } from "../common/http";
 import { setWeather } from "./weather";
 
 export const WEATHER_KEY = ["lobby", "weather"] as const;
-const EVERY_MS = 10 * 60_000;
+const EVERY_MS = 5 * 60_000;
 
 /**
- * The weather outside the office, from `GET /api/lobby/weather` every ten minutes. A failed or
+ * The weather outside the office, from `GET /api/lobby/weather` every five minutes and on window focus. A failed or
  * missing feed is clear weather, never an error. `?weather=storm` (with optional `&intensity=` and
  * `&wind=`) overrides it for testing and screenshots. The value is also handed to the canvas
  * (`setWeather`), which reads it each frame.
@@ -27,6 +27,7 @@ export function useOfficeWeather(): OfficeWeather {
     enabled: override === null,
     staleTime: EVERY_MS,
     refetchInterval: EVERY_MS,
+    refetchOnWindowFocus: true,
     retry: false,
   });
   const weather = override ?? query.data ?? CLEAR_WEATHER;

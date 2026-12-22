@@ -67,7 +67,7 @@ export function PianoPanel() {
   const emote = useRef(createMusicEmote());
   const sound = useAudio();
 
-  useEffect(() => rootRef.current?.focus(), []);
+  useEffect(() => rootRef.current?.focus({ preventScroll: true }), []);
 
   const play = (piano: PianoKey) => {
     if (!muted) sound(piano.freq);
@@ -138,7 +138,7 @@ export function PianoPanel() {
             }}
             onClick={(event) => event.detail === 0 && play(piano)}
             className={cn(
-              "h-full flex-1 items-end rounded-b-md rounded-t-none border-strong bg-white p-0 pb-2 text-12 text-tertiary hover:bg-white",
+              "h-full flex-1 items-end rounded-b-md rounded-t-none bg-white shadow-raised-100 p-0 pb-2 text-12 text-tertiary hover:bg-white",
               lit.has(piano.note) && "bg-accent-primary/30",
             )}
           >

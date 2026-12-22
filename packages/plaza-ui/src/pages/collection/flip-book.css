@@ -9,6 +9,21 @@
   --ink: #2b211c;
   --sub: #8a7465;
   --pock: rgba(60, 35, 20, 0.06);
+  /* The book's one size per breakpoint. Every part has a set height, so the book never grows or shrinks with what a
+     page holds, which bookmark is open, a filter or an empty state: a short page simply leaves paper. The tile rows
+     per page (SPREAD_LAYOUT, PHONE_LAYOUT in book-pages.ts) are chosen to fit --cb-page-h. */
+  --cb-pad-y: 16px;
+  --cb-gap: 10px;
+  --cb-head-h: 44px;
+  --cb-strip-h: 36px;
+  --cb-page-h: 592px;
+  --cb-pager-h: 44px;
+  --cb-book-h: calc(
+    2 * var(--cb-pad-y) + var(--cb-head-h) + var(--cb-strip-h) + var(--cb-page-h) + var(--cb-pager-h) + 3 *
+      var(--cb-gap)
+  );
+  /* The tools over the book (the filter toolbar and its results line) keep one height on every bookmark. */
+  --cb-tools-h: 62px;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   grid-template-areas:
@@ -58,6 +73,7 @@
   flex-direction: column;
   gap: 16px;
   min-width: 0;
+  min-height: var(--cb-tools-h);
 }
 
 /* ---------- the book ---------- */
@@ -67,8 +83,12 @@
   z-index: 1;
   min-width: 0;
   font-family: var(--tcg-jak);
+  display: flex;
+  flex-direction: column;
+  gap: var(--cb-gap);
+  height: var(--cb-book-h);
   border-radius: 16px;
-  padding: 16px 18px 16px 30px;
+  padding: var(--cb-pad-y) 18px var(--cb-pad-y) 30px;
   background: var(--cover);
   /* A leaf turned away on a phone swings past the cover's edge; it must never widen the page. */
   overflow: clip;
@@ -98,18 +118,39 @@
   border-left: 2px dashed rgba(255, 255, 255, 0.14);
   pointer-events: none;
 }
-.cb-head {
+/* A loading or failed hub draws the same box, so nothing jumps when the data lands. */
+.cb-book-ghost {
+  grid-area: book;
+  height: var(--cb-book-h);
+  border-radius: 16px;
+}
+.cb-head,
+.cb-strip {
+  flex: none;
   display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 2px 4px 12px;
+  align-items: center;
+  min-width: 0;
+  padding: 0 4px;
+  overflow: hidden;
+}
+.cb-head {
+  height: var(--cb-head-h);
+}
+.cb-strip {
+  height: var(--cb-strip-h);
+  overflow: visible;
+}
+.cb-strip > * {
+  min-width: 0;
+  max-width: 100%;
 }
 .cb-title-row {
   display: flex;
+  flex: 1;
   justify-content: space-between;
   align-items: center;
   gap: 12px;
-  flex-wrap: wrap;
+  min-width: 0;
 }
 .cb-brand {
   display: flex;
@@ -133,10 +174,16 @@
   height: auto;
 }
 .cb-title {
+  min-width: 0;
   font: 800 18px/1.1 var(--tcg-jak);
   color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .cb-title small {
+  overflow: hidden;
+  text-overflow: ellipsis;
   display: block;
   font: 600 11px/1.3 var(--tcg-jak);
   color: rgba(255, 255, 255, 0.6);
@@ -148,9 +195,10 @@
   color: #fff;
   opacity: 0.9;
   display: flex;
+  flex: none;
   align-items: center;
-  flex-wrap: wrap;
   gap: 8px 10px;
+  white-space: nowrap;
 }
 .cb-bar {
   width: 140px;
@@ -173,8 +221,11 @@
 /* ---------- the spread: still pages, the turning leaf and the edges all share one grid cell per column ---------- */
 .cb-spread {
   position: relative;
+  flex: none;
+  height: var(--cb-page-h);
   display: grid;
   grid-template-columns: 1fr 1fr;
+  grid-template-rows: minmax(0, 1fr);
   perspective: 2600px;
   border-radius: 12px;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
@@ -189,6 +240,7 @@
   grid-row: 1;
   display: grid;
   min-width: 0;
+  min-height: 0;
 }
 .cb-slot[data-col="left"],
 .cb-slot[data-col="single"] {
@@ -201,7 +253,11 @@
 .cb-page {
   position: relative;
   min-width: 0;
-  min-height: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  /* Pockets size themselves to the page (cqw / cqh), so nine cards always fit the fixed page. */
+  container-type: size;
   padding: 14px 14px 30px;
   color: var(--ink);
   background: var(--page);
@@ -256,6 +312,7 @@
   grid-area: 1 / 1;
   display: grid;
   min-width: 0;
+  min-height: 0;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
   overflow: hidden;
@@ -390,14 +447,27 @@
 
 /* ---------- pager ---------- */
 .cb-pager {
+  flex: none;
+  height: var(--cb-pager-h);
   display: flex;
   align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 10px 14px;
-  margin-top: 12px;
+  gap: 10px;
+  min-width: 0;
   font: 600 12px/1 var(--tcg-jak);
   color: rgba(255, 255, 255, 0.8);
+}
+.cb-pager-label {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+.cb-pager-extra {
+  flex: none;
+  display: flex;
 }
 .cb-turn,
 .cb-chip {
@@ -425,10 +495,30 @@
   outline: 2px solid #fff;
   outline-offset: 2px;
 }
+/* One row that scrolls sideways: the strip has one height on every bookmark. */
 .cb-chips {
   display: flex;
+  align-items: center;
   gap: 6px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.cb-chips::-webkit-scrollbar {
+  display: none;
+}
+.cb-chip {
+  flex: none;
+}
+.cb-chip[aria-current="true"] {
+  background: rgba(255, 255, 255, 0.24);
+}
+.cb-strip-note {
+  font: 600 12px/1.2 var(--tcg-jak);
+  color: rgba(255, 255, 255, 0.7);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* ---------- the bookmarks: ribbons out of the right edge; along the top on a phone ---------- */
@@ -500,9 +590,38 @@
       "marks"
       "book";
     row-gap: 0;
+    --cb-pad-y: 12px;
+    --cb-gap: 8px;
+    --cb-head-h: 60px;
+    --cb-strip-h: 44px;
+    --cb-page-h: 420px;
+    --cb-tools-h: 70px;
   }
   .cb-tools {
     margin-bottom: 16px;
+  }
+  .cb-book-ghost {
+    margin-top: 44px;
+  }
+  .cb-title-row {
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+    gap: 6px;
+  }
+  .cb-prog {
+    min-width: 0;
+  }
+  .cb-bar {
+    flex: 1;
+    width: auto;
+    min-width: 60px;
+  }
+  .cb-prog-sub {
+    display: none;
+  }
+  .cb-turn-word {
+    display: none;
   }
   .cb-marks {
     flex-direction: row;
@@ -535,7 +654,7 @@
     transform: translateY(0);
   }
   .cb-book {
-    padding: 12px 10px 12px 20px;
+    padding: var(--cb-pad-y) 10px var(--cb-pad-y) 20px;
   }
   .cb-book::before {
     left: 6px;
@@ -550,10 +669,8 @@
   .cb-chip {
     min-height: 44px;
   }
-  .cb-chips {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
+  .cb-turn {
+    min-width: 44px;
   }
 }
 @media (pointer: coarse) {
@@ -600,8 +717,11 @@
   padding: 0;
   list-style: none;
 }
+/* Nine pockets: as wide as the page allows, but never taller than it (63:88 is a card's shape). */
 .cb-grid-cards {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  --pocket-w: min(calc((100cqw - 24px) / 3), calc((100cqh - 24px) / 3 * 63 / 88));
+  grid-template-columns: repeat(3, var(--pocket-w));
+  justify-content: center;
   gap: 12px;
 }
 .cb-note {

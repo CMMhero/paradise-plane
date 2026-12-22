@@ -49,7 +49,7 @@ const PRIORITY_COLOR: Record<IssuePriority, string> = {
   none: "var(--s-fg2)",
 };
 
-/** WMO weather codes, grouped the way Open-Meteo documents them. */
+/** WMO weather codes, grouped the way Open-Meteo documents them. The lobby maps the same groups (docs/weather.md). */
 function weatherLook(code: number, isDay = true): { icon: string; label: string } {
   if (code === 0) return isDay ? { icon: "☀️", label: "Clear" } : { icon: "🌙", label: "Clear" };
   if (code <= 2) return { icon: isDay ? "⛅" : "☁️", label: "Partly cloudy" };
@@ -59,6 +59,7 @@ function weatherLook(code: number, isDay = true): { icon: string; label: string 
   if (code <= 67) return { icon: "🌧️", label: "Rain" };
   if (code <= 77) return { icon: "🌨️", label: "Snow" };
   if (code <= 82) return { icon: "🌦️", label: "Showers" };
+  if (code <= 86) return { icon: "🌨️", label: "Snow" };
   return { icon: "⛈️", label: "Thunderstorm" };
 }
 

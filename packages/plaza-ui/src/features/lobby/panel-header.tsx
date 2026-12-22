@@ -22,12 +22,7 @@ export function PanelHeader({
   compact: boolean;
 }) {
   return (
-    <div
-      className={cn(
-        "flex shrink-0 items-center justify-between gap-2 border-b",
-        compact ? "py-0.5 pr-1 pl-3" : "px-4 py-2",
-      )}
-    >
+    <div className={cn("flex shrink-0 items-center justify-between gap-2", compact ? "py-0.5 pr-1 pl-3" : "px-4 py-2")}>
       <h2 className={cn("flex min-w-0 items-center gap-2 truncate font-semibold", compact ? "text-14" : "text-16")}>
         {heading}
       </h2>

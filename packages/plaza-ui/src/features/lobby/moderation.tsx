@@ -137,7 +137,7 @@ export function ModerationPanel() {
   const query = useModeration(true);
   const records = query.data ?? [];
   return (
-    <section aria-labelledby="moderation-heading" className="flex flex-col gap-3 border-t pt-4">
+    <section aria-labelledby="moderation-heading" className="flex flex-col gap-3 pt-4">
       <h2 id="moderation-heading" className="text-14 font-semibold">
         Active moderation
       </h2>

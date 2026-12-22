@@ -37,7 +37,7 @@ export function LiftPicker({ room, counts, onPick, onClose }: Props) {
                   onClick={() => onPick(floor.id)}
                   className={cn(
                     "h-auto min-h-14 w-full justify-start gap-3 rounded-lg bg-layer-1 px-3 py-2 text-left font-regular whitespace-normal max-sm:h-auto max-sm:min-h-14",
-                    current ? "ring-2 ring-accent-strong" : "hover:bg-layer-2",
+                    current ? "ring-2 ring-accent-strong" : "hover:bg-layer-transparent-hover",
                   )}
                 >
                   <span

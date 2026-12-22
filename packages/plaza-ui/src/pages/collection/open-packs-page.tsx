@@ -21,20 +21,18 @@ const pin = ({ id, kind, category, note }: Pinned): Pinned => ({ id, kind, categ
 /**
  * Opens packs one at a time, oldest first. The pack on the stage is pinned by id: opening it makes
  * the server drop it from `packs`, and the stage must stay on its summary until the person asks
- * for the next one.
+ * for the next one (the stage's "Open another pack" button, or a tap on its empty space).
  */
 export function OpenPacksPage() {
   const { href } = usePlazaLocation();
   const me = useCardsMe({ poll: false });
   // The pack on the stage, pinned with its kind and note: opening it drops it from `packs`.
   const [current, setCurrent] = useState<Pinned | null>(null);
-  const [finished, setFinished] = useState(false);
   const packs = useMemo(() => me.data?.packs ?? [], [me.data]);
 
   // Pin the first pack as soon as it is known (set during render, guarded, so there is no frame without it).
   if (current === null && packs[0]) setCurrent(pin(packs[0]));
 
-  const onFinished = useCallback(() => setFinished(true), []);
   const queries = useQueryClient();
   // "Open all": every waiting pack, one after the other, no show; the pulls land in one summary.
   const [batch, setBatch] = useState<{ state: "running" | "done" | "error"; opened: number; pulls: Pull[] } | null>(
@@ -60,6 +58,9 @@ export function OpenPacksPage() {
   };
   const nextPack = packs.find((pack) => pack.id !== current?.id);
   const left = packs.filter((pack) => pack.id !== current?.id).length;
+  const openNext = useCallback(() => {
+    if (nextPack) setCurrent(pin(nextPack));
+  }, [nextPack]);
 
   return (
     <div className="tcg-root flex flex-col gap-3">
@@ -136,25 +137,9 @@ export function OpenPacksPage() {
           kind={current.kind}
           category={current.category}
           note={current.note}
-          onFinished={onFinished}
+          nextPack={nextPack ? { left, open: openNext } : null}
+          collectionHref={href("/collection")}
         />
-      )}
-      {finished && (
-        <div className="flex flex-wrap items-center justify-center gap-2">
-          {nextPack && (
-            <Button
-              onClick={() => {
-                setFinished(false);
-                setCurrent(pin(nextPack));
-              }}
-            >
-              Open another pack ({left} left)
-            </Button>
-          )}
-          <Button asChild variant="outline">
-            <Link to={href("/collection")}>See the collection</Link>
-          </Button>
-        </div>
       )}
     </div>
   );

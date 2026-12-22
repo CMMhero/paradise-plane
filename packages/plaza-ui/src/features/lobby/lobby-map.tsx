@@ -160,6 +160,8 @@ export function LobbyMap(props: LobbyMapProps) {
           // The search box is the way in for a keyboard; a phone keeps its keyboard down.
           if (window.matchMedia?.("(pointer: coarse)").matches) event.preventDefault();
         }}
+        // `onClose` already gave the keys to the room: not back to the Map button.
+        onCloseAutoFocus={(event) => event.preventDefault()}
       >
         <DialogTitle>Map</DialogTitle>
         <DialogDescription id="lobby-map-help" className="text-12 text-secondary">
@@ -329,7 +331,7 @@ export function LobbyMap(props: LobbyMapProps) {
               <button
                 type="button"
                 onClick={() => goEntry(entry)}
-                className="flex min-h-11 w-full items-center gap-2 rounded-lg px-2 text-left hover:bg-layer-1 focus-visible:ring-2 focus-visible:ring-accent-strong/60 focus-visible:outline-none"
+                className="flex min-h-11 w-full items-center gap-2 rounded-lg px-2 text-left hover:bg-layer-transparent-hover focus-visible:ring-2 focus-visible:ring-accent-strong focus-visible:outline-none"
               >
                 <EntryMark entry={entry} />
                 <span className="min-w-0 flex-1">
