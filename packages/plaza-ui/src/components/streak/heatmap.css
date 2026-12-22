@@ -1,0 +1,111 @@
+/*
+ * The contribution heatmap (heatmap.tsx): 26 weeks of rounded cells, GitHub style. Every colour is mixed from
+ * Space's tokens, so it holds in light, dark and the tinted schemes: an empty day is the text colour at 9%
+ * (the grid's shape always reads), a day off is fainter with a hairline, and the four shades are the accent at
+ * rising strength, laid over the empty tint with a gradient so the step from empty to level 1 stays visible.
+ */
+.hm {
+  --hm-c: var(--bg-accent-primary);
+  --hm-empty: color-mix(in oklch, var(--txt-primary) 9%, transparent);
+  --hm-rest: color-mix(in oklch, var(--txt-primary) 4%, transparent);
+  --hm-rest-line: color-mix(in oklch, var(--txt-primary) 9%, transparent);
+  --hm-l1: 30%;
+  --hm-l2: 55%;
+  --hm-l3: 78%;
+}
+:where([data-theme*="dark"]) .hm {
+  --hm-empty: color-mix(in oklch, var(--txt-primary) 11%, transparent);
+  --hm-rest: color-mix(in oklch, var(--txt-primary) 5%, transparent);
+  --hm-l1: 40%;
+  --hm-l2: 62%;
+  --hm-l3: 82%;
+}
+
+.hm-scroll {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  padding-bottom: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--hm-empty) transparent;
+}
+.hm-scroll:focus-visible {
+  outline: 2px solid var(--border-accent-strong);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.hm-grid {
+  display: grid;
+  gap: 3px;
+  width: 100%;
+  max-width: 48rem;
+  align-items: center;
+}
+
+.hm-cell {
+  display: block;
+  aspect-ratio: 1;
+  min-width: 10px;
+  border-radius: 22%;
+  background-color: var(--hm-empty);
+  background-image: linear-gradient(var(--hm-fill, transparent) 0 0);
+}
+.hm-cell[data-rest] {
+  background-color: var(--hm-rest);
+  box-shadow: inset 0 0 0 1px var(--hm-rest-line);
+}
+.hm-cell[data-level="1"] {
+  --hm-fill: color-mix(in oklch, var(--hm-c) var(--hm-l1), transparent);
+}
+.hm-cell[data-level="2"] {
+  --hm-fill: color-mix(in oklch, var(--hm-c) var(--hm-l2), transparent);
+}
+.hm-cell[data-level="3"] {
+  --hm-fill: color-mix(in oklch, var(--hm-c) var(--hm-l3), transparent);
+}
+.hm-cell[data-level="4"] {
+  --hm-fill: var(--hm-c);
+}
+/* Days after today keep their place in the grid but draw nothing. */
+.hm-cell[data-level="-1"] {
+  visibility: hidden;
+}
+.hm-cell[data-today] {
+  outline: 1.5px solid color-mix(in oklch, var(--txt-primary) 55%, transparent);
+  outline-offset: 1px;
+}
+
+.hm-month,
+.hm-day {
+  font-size: 10px;
+  line-height: 1;
+  color: var(--txt-secondary);
+  white-space: nowrap;
+}
+.hm-month {
+  padding-bottom: 3px;
+  align-self: end;
+}
+.hm-day {
+  padding-right: 6px;
+}
+
+.hm-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.hm-legend .hm-cell {
+  width: 10px;
+  min-width: 10px;
+}
+
+@media (forced-colors: active) {
+  .hm-cell {
+    border: 1px solid CanvasText;
+  }
+  .hm-cell[data-level="3"],
+  .hm-cell[data-level="4"] {
+    background: Highlight;
+  }
+}

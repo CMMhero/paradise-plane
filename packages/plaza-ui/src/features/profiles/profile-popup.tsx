@@ -4,7 +4,8 @@ import { useContext, useState, type ReactNode } from "react";
 import { Link, useInRouterContext } from "react-router";
 import { PersonName, stylesOf, usePeopleStyles } from "../../components/cosmetics";
 import { Button } from "../../components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
+import { XIcon } from "lucide-react";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { Skeleton } from "../../components/ui/skeleton";
 import { cn } from "../../lib/utils";
 import { ProfileShowcase } from "../../pages/collection/showcase-strip";
@@ -33,8 +34,10 @@ function FullPageLink({ to, onClose }: { to: string; onClose: () => void }) {
 }
 
 /**
- * The profile of one person in a dialog, with a link to their full page. Mounted only while open.
- * The card wears their own equipped cosmetics (card style, background, border, name style).
+ * The profile of one person as a sheet: a bottom sheet on a phone, a centred sheet from `sm` up.
+ * The card wears their own equipped cosmetics (card style, background, border, name style): cover,
+ * photo in its border, styled name, the stat tiles, then the plates. Never taller than the screen;
+ * it scrolls inside, and the close button stays put while it does. Mounted only while open.
  */
 export function ProfilePopup({ sub, name, onClose }: { sub: string; name: string; onClose: () => void }) {
   const { href } = usePlazaLocation();
@@ -43,27 +46,51 @@ export function ProfilePopup({ sub, name, onClose }: { sub: string; name: string
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent
-        className="max-h-[90dvh] overflow-y-auto overscroll-contain sm:max-w-3xl"
+        showCloseButton={false}
+        className="flex max-h-[92dvh] flex-col gap-0 overflow-hidden p-0 pb-0 sm:max-h-[88dvh] sm:max-w-3xl sm:pb-0"
         data-testid="profile-popup"
       >
         <DialogTitle className="sr-only">{name}</DialogTitle>
         <DialogDescription className="sr-only">Profile of {name}</DialogDescription>
-        {query.isPending && <Skeleton className="h-64 rounded-xl bg-layer-1" aria-label="Loading" />}
-        {query.isError && (
-          <p className="py-6 text-center text-secondary" role="alert">
-            {profileErrorText(query.error instanceof ApiError ? query.error.code : null)}
-          </p>
-        )}
-        {query.data && (
-          <div className="flex min-w-0 flex-col gap-3">
-            <ProfileCard
-              view={query.data}
-              styles={styles}
-              actions={<FullPageLink to={href(`/profile/${encodeURIComponent(sub)}`)} onClose={onClose} />}
+        <div
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:stable]"
+          data-testid="profile-popup-scroll"
+        >
+          {/* Zero-height and sticky: the handle and close button ride over the cover and stay while the sheet scrolls. */}
+          <div className="sticky top-0 z-20 h-0">
+            <span
+              aria-hidden
+              className="absolute top-2 left-1/2 h-1 w-10 -translate-x-1/2 rounded-full bg-layer-3 sm:hidden"
             />
-            {!query.data.hold && <ProfileShowcase sub={sub} name={query.data.name} />}
+            <DialogClose asChild>
+              <Button
+                variant="outline"
+                size="icon-sm"
+                className="absolute top-3 right-3 rounded-full border-subtle bg-surface-1 shadow-raised-200 pointer-coarse:size-11"
+                data-testid="profile-popup-close"
+              >
+                <XIcon aria-hidden />
+                <span className="sr-only">Close</span>
+              </Button>
+            </DialogClose>
           </div>
-        )}
+          <div className="px-2 pt-5 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-3 sm:pt-3 sm:pb-3">
+            {query.isPending && <Skeleton className="h-64 rounded-xl bg-layer-1" aria-label="Loading" />}
+            {query.isError && (
+              <p className="px-4 py-10 text-center text-secondary" role="alert">
+                {profileErrorText(query.error instanceof ApiError ? query.error.code : null)}
+              </p>
+            )}
+            {query.data && (
+              <ProfileCard
+                view={query.data}
+                styles={styles}
+                actions={<FullPageLink to={href(`/profile/${encodeURIComponent(sub)}`)} onClose={onClose} />}
+                after={!query.data.hold && <ProfileShowcase sub={sub} name={query.data.name} />}
+              />
+            )}
+          </div>
+        </div>
       </DialogContent>
     </Dialog>
   );

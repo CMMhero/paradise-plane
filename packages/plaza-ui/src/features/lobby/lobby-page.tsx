@@ -16,6 +16,7 @@ import {
 } from "@plaza/contracts";
 import {
   BookMarked,
+  ChevronsUp,
   LayoutGrid,
   PackageOpen,
   Map as MapIcon,
@@ -27,7 +28,16 @@ import {
   UsersRound,
   type LucideIcon,
 } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "../../components/ui/dialog";
 import {
@@ -78,6 +88,9 @@ import {
 } from "./lobby-canvas";
 import { runCommandLine } from "./chat-command-run";
 import type { CommandContext } from "./chat-commands";
+import { recentNotes, recentPeople, rememberNote, rememberPerson } from "./command-memory";
+import { FollowChip, InviteChip } from "./command-chips";
+import { followNow, followStopped, followStopText, startFollow, stopFollow, subscribeFollow } from "./follow";
 import { openShowcaseInspect } from "./showcase-inspect";
 import { ShowcasePanel, ShowcaseSection } from "./showcase-panel";
 import { ShowcaseInspector } from "./showcase-popover";
@@ -107,7 +120,17 @@ import { ModerationPanel } from "./moderation";
 import { SeasonAdminPanel } from "./season-admin";
 import { PresenceList } from "./presence-list";
 import { dedupeOnline } from "./presence-order";
-import { bindShortcut, boundShortcut, meaningOf, shortcut, SHORTCUTS, withKey, type ShortcutId } from "./shortcuts";
+import {
+  bindShortcut,
+  boundShortcut,
+  isTyping,
+  meaningOf,
+  shortcut,
+  SHORTCUTS,
+  withKey,
+  type ShortcutId,
+} from "./shortcuts";
+import { jumpBlocked, keyOnRoom, startJump } from "./jump";
 import { SocialPanel, type SocialTab } from "./social-panel";
 import { lobbySession, useHoldLobby, useLobbyEvents, useLobbyView, useReadingChat } from "./use-lobby-session";
 import { useFullscreen } from "./use-fullscreen";
@@ -119,6 +142,12 @@ import { patPetNear } from "./pets-layer";
 import { useOfficeWeather } from "./use-office-weather";
 
 const TOAST_MS = 3_500;
+/** An invitation chip stays this long. */
+const INVITE_SHOW_MS = 60_000;
+/** /sit takes a seat at most this far from the person (room units; a tile is 32). */
+const SIT_NEAR_MAX = 160;
+/** Room units per tile, for the palette's distances. */
+const TILE = 32;
 /** The action bar's height plus its gap: panels, chips and the joystick stay above it. */
 const BAR_SPACE = "calc(4.25rem + env(safe-area-inset-bottom))";
 /** `BAR_SPACE` without the safe area, in CSS pixels, for layout maths. */
@@ -307,6 +336,10 @@ function ShortcutSheet({ onClose }: { onClose: () => void }) {
             <kbd className="rounded border px-1.5 text-12">1 – 9</kbd>
           </dt>
           <dd>Your favourite emotes</dd>
+          <dt>
+            <kbd className="rounded border px-1.5 text-12">Space</kbd>
+          </dt>
+          <dd>Jump (on a touch screen: double tap yourself)</dd>
           {SHORTCUTS.map((entry) => (
             <div key={entry.id} className="contents">
               <dt>
@@ -447,6 +480,11 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
   );
   // One entry per person: a ghost session left in another room must not list you (or anyone) twice.
   const onlineList = dedupeOnline(view.directory?.online ?? [], view.you, view.room);
+  /** For the canvas's per-frame `/follow` lookups, never a stale render's list. */
+  const onlineRef = useRef(onlineList);
+  useLayoutEffect(() => {
+    onlineRef.current = onlineList;
+  });
   // Equipped name styles for the tags drawn over the room, and the photo studio's invitations.
   useLobbyNameStyles(onlineList.map((person) => person.sub));
   useBoothListener();
@@ -492,15 +530,34 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
   const walkToPoint = (point: { x: number; y: number }) => {
     const controls = controlsRef.current;
     cancelJourney();
+    stopFollow("moved");
     controls.pendingSeat = null;
     controls.pendingInteract = null;
     controls.pendingUse = null;
     walkTo(controls, freeSpot(room, point));
   };
   // An admin's /tp or /bring in this room: walk there like a tap on the floor (normal, checked walking).
+  // Someone's /invite: a chip with a Go button, for a minute.
+  const [invite, setInvite] = useState<{ byName: string; room: LobbyRoomId; at: number } | null>(null);
   useLobbyEvents((event: SessionEvent) => {
     if (event.kind === "walk_to") walkToPoint(event);
+    if (event.kind === "invited") setInvite({ byName: event.byName, room: event.room, at: Date.now() });
   });
+  const inviteShown = invite && invite.room !== view.room && now.getTime() - invite.at < INVITE_SHOW_MS ? invite : null;
+  /** `/follow`: who you walk behind (follow.ts); the canvas does the walking. */
+  const following = useSyncExternalStore(subscribeFollow, followNow, followNow);
+  useEffect(
+    () =>
+      subscribeFollow(() => {
+        const stop = followStopped();
+        const text = stop && !followNow() ? followStopText(stop.reason, stop.name) : null;
+        if (text) showToast(text);
+      }),
+    // showToast only sets state and a timer: the first one is as good as any.
+    [],
+  );
+  // Leaving the lobby page ends a follow: nobody to walk behind.
+  useEffect(() => () => void stopFollow("asked"), []);
   /** A walk across the building from the map; false (with a toast) when there is no way. */
   const startWalk = (target: JourneyTarget): boolean => {
     if (!startJourney(target, view.room, Date.now())) {
@@ -553,6 +610,22 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
   const playEmote = (emote: LobbyEmote) => {
     if (disabled) return;
     publish({ kind: "emote", emote });
+  };
+  /** The room's / key: the chat opens (as with T) with "/" in the box, so the palette is up at once. */
+  const [chatPrefill, setChatPrefill] = useState<{ text: string; nonce: number } | null>(null);
+  /** The chat was opened by /, so Esc on the lone "/" closes it again (a chat already open stays). */
+  const openedBySlash = useRef(false);
+  const openCommand = () => {
+    openedBySlash.current = !(panel?.kind === "social" && panel.tab === "chat");
+    openChat();
+    setChatPrefill((current) => ({ text: "/", nonce: (current?.nonce ?? 0) + 1 }));
+  };
+  const leaveCommand = () => {
+    if (openedBySlash.current) {
+      openedBySlash.current = false;
+      return close();
+    }
+    focusRoom();
   };
   const openChat = () => {
     controlsRef.current.keys.clear();
@@ -690,12 +763,48 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
     walkToSeat(controlsRef.current, nearest);
     return true;
   };
+  /** /sit: walk to the free chair nearest `sub` (in this room) and sit; false when none is near them. */
+  const sitNear = (sub: string): boolean => {
+    const state = session.state.current;
+    const them = state.people.get(sub)?.person;
+    if (!state.self || !them) return false;
+    const taken = takenSeats(state);
+    const free = room.seats.filter((candidate) => !taken.has(candidate.id) && !isRestSeat(candidate));
+    const distance = (seat: { x: number; y: number }) => Math.hypot(seat.x - them.x, seat.y - them.y);
+    const nearest = free.sort((a, b) => distance(a) - distance(b))[0];
+    if (!nearest || distance(nearest) > SIT_NEAR_MAX) return false;
+    walkToSeat(controlsRef.current, nearest);
+    return true;
+  };
+  const selfPos = session.state.current.self?.pos ?? null;
+  // The palette's people: where they are, how far (tiles, in your room), their state and picture.
   const commandContext: CommandContext = {
     isAdmin,
     people: onlineList
       .filter((person) => person.sub !== view.you)
-      .map((person) => ({ sub: person.sub, name: person.name, roomName: roomById(person.room).name })),
-    rooms: LOBBY_ROOMS.map((entry) => ({ id: entry.id, name: entry.name })),
+      .map((person) => {
+        const here = person.room === view.room;
+        const at = here ? session.state.current.people.get(person.sub)?.person : undefined;
+        return {
+          sub: person.sub,
+          name: person.name,
+          roomName: roomById(person.room).name,
+          here,
+          distance: at && selfPos ? Math.hypot(at.x - selfPos.x, at.y - selfPos.y) / TILE : null,
+          away: person.away || person.idle,
+          seated: person.seated,
+          note: person.note ?? null,
+          picture: person.picture ?? person.photo,
+        };
+      }),
+    rooms: LOBBY_ROOMS.map((entry) => ({
+      id: entry.id,
+      name: entry.name,
+      count: counts[entry.id] ?? 0,
+      locked: entry.id === view.room ? "You are here" : (counts[entry.id] ?? 0) >= entry.capacity ? "Full" : null,
+    })),
+    recent: recentPeople(),
+    notes: recentNotes(),
   };
   const runCommand = (line: string) =>
     runCommandLine(line, {
@@ -705,9 +814,29 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
       room: view.room,
       say: (text) => session.say(text),
       publish,
-      interact: (sub, action) => queueInteraction(controlsRef.current, sub, action),
+      interact: (sub, action) => {
+        stopFollow("asked");
+        queueInteraction(controlsRef.current, sub, action);
+      },
       message: messagePerson,
-      sitNearest,
+      sitNearest: () => {
+        stopFollow("asked");
+        return sitNearest();
+      },
+      sitNear: (sub) => {
+        stopFollow("asked");
+        return sitNear(sub);
+      },
+      emote: playEmote,
+      follow: (person) => {
+        if (!person) return stopFollow("asked");
+        cancelJourney();
+        startFollow(person.sub, person.name);
+        return true;
+      },
+      clearLog: () => session.clearLog(),
+      remember: rememberPerson,
+      rememberNote,
       setAway: (on) => session.setAway(on),
       open: (which) => {
         if (which === "look" || which === "showcase") return setPanel({ kind: which });
@@ -718,6 +847,7 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
   // Every shortcut runs through here; `SHORTCUTS` says which key is which.
   const actions: Record<ShortcutId, () => void> = {
     chat: openChat,
+    command: openCommand,
     interact,
     // Tab itself is handled in the key handler, which knows Shift and where focus is.
     cycle: () => {},
@@ -868,6 +998,59 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
     };
   }, [controlsRef]);
 
+  // Space, the touch Jump button and a double tap on yourself: a hop (jump.ts), drawn here at once
+  // and relayed to the room. Its own listener, so the shortcut table and its handler stay as they are.
+  const lastJump = useRef(-Infinity);
+  const jumpLive = useRef({ layerOpen: false, panelUsesSpace: false, seated: false, joined: false, you: "" });
+  useLayoutEffect(() => {
+    jumpLive.current = {
+      layerOpen:
+        help ||
+        mapOpen ||
+        roomsOpen ||
+        appsOpen ||
+        picker ||
+        interactWith !== null ||
+        liftOpen !== null ||
+        view.travelling,
+      // The arcade, mini golf and the photo studio read Space themselves; so does a Plaza app.
+      panelUsesSpace: panel?.kind === "object" || panel?.kind === "app" || golfActive(),
+      seated: (me?.seat ?? null) !== null,
+      joined,
+      you: view.you ?? "",
+    };
+  });
+  const jump = useCallback(
+    (ask: { repeat?: boolean; modifier?: boolean; onRoom: boolean }): boolean => {
+      const state = jumpLive.current;
+      const now = Date.now();
+      if (!state.you || jumpBlocked({ ...ask, ...state, now, last: lastJump.current })) return false;
+      lastJump.current = now;
+      startJump(state.you, now);
+      session.publish({ kind: "jump" });
+      return true;
+    },
+    [session],
+  );
+  useEffect(() => {
+    const stage = stageRef.current;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== " " || event.defaultPrevented) return;
+      const onRoom = keyOnRoom(event.target, stage);
+      const state = jumpLive.current;
+      if (!onRoom || state.layerOpen || state.panelUsesSpace || isTyping(event.target)) return;
+      // Space on the room never scrolls the page, held or cooling down included.
+      event.preventDefault();
+      jump({
+        repeat: event.repeat,
+        modifier: event.ctrlKey || event.altKey || event.metaKey || event.shiftKey,
+        onRoom,
+      });
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [jump]);
+
   const closeTitle = hints ? withKey("Close", "close") : "Close";
   const chatUnread = socialTab === "chat" ? 0 : view.unread;
   const dmUnread = chat ? unreadOf(chat) : 0;
@@ -898,6 +1081,9 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
           onCommand={runCommand}
           onTyping={(on) => session.typing(on)}
           onClose={close}
+          onLeave={leaveCommand}
+          prefill={chatPrefill}
+          onPrefilled={() => setChatPrefill(null)}
           className="h-full"
         />
       }
@@ -1056,6 +1242,12 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
           }}
           onInteract={(sub, action) => publish({ kind: "interact", to: sub, action })}
           onUseObject={useObject}
+          onSelfDoubleTap={() => jump({ onRoom: true })}
+          isAdmin={isAdmin}
+          locate={(sub) => {
+            const person = onlineRef.current.find((one) => one.sub === sub);
+            return person ? { room: person.room, away: person.away || person.idle } : null;
+          }}
         />
 
         <InteractPrompt
@@ -1100,6 +1292,25 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
           fullscreen={fullscreen}
           rooms={{ open: roomsOpen, onOpenChange: setRoomsOpen, counts, onPick: pickRoom }}
           toast={toast ?? (statusText || null)}
+          chips={
+            (following || inviteShown) && (
+              <>
+                {following && <FollowChip name={following.name} onStop={() => stopFollow("asked")} />}
+                {inviteShown && (
+                  <InviteChip
+                    byName={inviteShown.byName}
+                    roomName={roomById(inviteShown.room).name}
+                    onGo={() => {
+                      setInvite(null);
+                      stopFollow("asked");
+                      startWalk({ room: inviteShown.room, at: null, label: roomById(inviteShown.room).name });
+                    }}
+                    onDismiss={() => setInvite(null)}
+                  />
+                )}
+              </>
+            )
+          }
           todayBlocks={focus.data?.today.blocks ?? null}
           interactWith={null}
           onCloseInteract={() => setInteractWith(null)}
@@ -1165,6 +1376,29 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
             }}
             layout={joystick}
           />
+        )}
+        {layout.coarse && !sheet && (
+          // Jump, on the stick's upper-right rim: small and out of the thumb's way. Pressed on
+          // pointer down (no focus taken from the room); keyboards use Space.
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            tabIndex={-1}
+            aria-label="Jump"
+            data-lobby-jump
+            className="absolute z-10 size-11 touch-none rounded-full bg-surface-1/60 shadow-raised-100 max-sm:size-11"
+            style={{
+              left: `calc(${joystick.css.left} + ${joystick.size - 22}px)`,
+              bottom: `calc(${joystick.css.bottom} + ${joystick.size - 22}px)`,
+            }}
+            onPointerDown={(event) => {
+              event.preventDefault();
+              jump({ onRoom: true });
+            }}
+          >
+            <ChevronsUp aria-hidden className="size-5" />
+          </Button>
         )}
 
         {view.phase === "full" && (

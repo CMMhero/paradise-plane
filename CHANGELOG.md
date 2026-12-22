@@ -8,6 +8,16 @@ Date format: YYYY-MM-DD. Commit references point to this repository.
 
 ## 2026-12-22
 
+### Version 2.41.4
+
+- **2.41.3 to 2.41.4, patch.** Plaza 2.41.4 vendored into Space. No Space
+  migration; Plaza deploy only. Why patch: additions and polish on top of 2.41.3.
+  - Space: clicking a person opens Plaza's full profile popup (hover keeps the
+    compact card in their Plaza frame).
+  - Plaza: bento resize and auto arrange (optional `h` on blocks), clearer
+    profile plates, real card showcase, heatmap, lobby jump (Space key) and the
+    slash command rework with `/follow`, worn ring and Pixel ring fixes.
+
 ### Version 2.41.3
 
 - **2.41.2 to 2.41.3, patch.** Plaza 2.41.3 vendored into Space. No Space

@@ -55,21 +55,26 @@ export function CollectTile({
         onClick={onOpen}
         aria-label={`${label}. Open details`}
         className={cn(
-          "flex h-full w-full min-w-0 flex-col gap-2 rounded-xl bg-layer-transparent-hover p-2 text-left outline-none transition-colors hover:bg-layer-transparent-active focus-visible:ring-2 focus-visible:ring-accent-strong sm:p-2.5",
-          state === "worn" && "ring-2 ring-accent-strong",
+          "flex h-full w-full min-w-0 flex-col gap-2 rounded-xl bg-layer-transparent-hover p-2 text-left outline-none transition-colors hover:bg-layer-transparent-active focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-strong sm:p-2.5",
+          // Inset: the list item paints with containment (content-visibility), which cut a ring drawn outside the tile.
+          state === "worn" && "bg-accent-subtle ring-2 ring-inset ring-accent-strong",
         )}
       >
         {preview}
         <span className="flex min-w-0 flex-col px-0.5">
           <span className="truncate text-14 font-medium">{heading}</span>
-          <span className="flex items-center gap-1.5 truncate text-12 text-secondary">
+          <span className="flex min-w-0 items-center gap-1.5 text-12 text-secondary">
             {caption && (
-              <span className="truncate font-medium" style={captionColor ? { color: captionColor } : undefined}>
+              <span className="min-w-0 truncate font-medium" style={captionColor ? { color: captionColor } : undefined}>
                 {caption}
               </span>
             )}
-            {caption && <span aria-hidden>·</span>}
-            <span className={cn(state === "worn" && "font-medium text-primary")}>
+            {caption && (
+              <span aria-hidden className="shrink-0">
+                ·
+              </span>
+            )}
+            <span className={cn("shrink-0", state === "worn" && "font-semibold text-accent-primary")}>
               {stateLabel ?? STATE_LABEL[state]}
             </span>
           </span>

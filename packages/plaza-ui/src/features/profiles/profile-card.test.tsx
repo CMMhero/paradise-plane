@@ -1,4 +1,5 @@
 import {
+  SERIES_1,
   cardModel,
   cardTextOrder,
   DEFAULT_PROFILE_BLOCKS,
@@ -140,6 +141,19 @@ describe("bento, banner and links in Space", () => {
     expect(markup).toContain("@min-[40rem]:grid-cols-4");
   });
 
+  test("a card's stored height becomes a grid-row span; rows have one height and cards scroll inside", () => {
+    const tall = view({
+      blocks: view().blocks.map((block) => (block.key === "links" ? { ...block, w: 4, h: 3 } : block)),
+    });
+    const markup = renderToStaticMarkup(<ProfileCard view={tall} />);
+    expect(markup).toMatch(/--c4:1 \/ span 4;--r4:\d+ \/ span 3;[^"]*--r1:\d+ \/ span 3"/);
+    expect(markup).toContain("[grid-auto-rows:var(--bento-row)]");
+    expect(markup).toContain("grid-flow-row-dense");
+    const links = markup.slice(markup.indexOf('data-block="links"') - 400, markup.indexOf('data-block="links"'));
+    expect(links).toContain("overflow-y-auto");
+    expect(links).toContain("min-h-0");
+  });
+
   test("no handle line in the header", () => {
     expect(textOf(renderToStaticMarkup(<ProfileCard view={view()} />))).not.toContain("@rina");
   });
@@ -248,11 +262,11 @@ describe("profile card body", () => {
 });
 
 describe("profile card plates", () => {
-  test("without a card frame the plates are raised on a darker tray; with one the gaps match the plates", () => {
+  test("without a card frame the plates are raised on a tinted tray; with one the gaps match the plates", () => {
     const plain = renderToStaticMarkup(<ProfileCard view={view()} />);
-    expect(plain).toContain("bg-layer-2");
-    expect(plain).toContain("bg-surface-1");
+    expect(plain).toMatch(/class="[^"]*pz-tray[^"]*"[^>]*style="--pz-accent:[^"]+"/);
     expect(plain).toContain("data-plate");
+    expect(plain).not.toContain('data-framed="true"');
     const framed = renderToStaticMarkup(
       <ProfileCard
         view={view()}
@@ -260,5 +274,47 @@ describe("profile card plates", () => {
       />,
     );
     expect(framed).toContain('data-framed="true"');
+  });
+});
+
+describe("the card showcase", () => {
+  const real = SERIES_1[0]!;
+  const cardsView = (cards: { id: string; name: string; rarity: string; finish: string; art: string }[]) =>
+    view({ blocks: [{ key: "cards", cards, owned: 12, total: 585, on: true }] });
+
+  test("a plate with a heading, the count, and the real card faces you can tap to inspect", () => {
+    const markup = renderToStaticMarkup(
+      <ProfileCard
+        view={cardsView([{ id: real.id, name: real.name, rarity: real.rarity, finish: "holo", art: real.art }])}
+      />,
+    );
+    const text = textOf(markup);
+    expectInOrder(text, ["Card showcase", "12 of 585 cards", real.name]);
+    expect(markup).toMatch(/<section[^>]*data-plate[^>]*data-block="cards"|data-block="cards"/);
+    expect(markup).toContain(`data-card-thumb="${real.id}"`);
+    expect(markup).toContain("tcg-ed-holo");
+    expect(markup).toContain(`data-inspect-card="${real.id}"`);
+    expect(text).toContain("· holo");
+  });
+
+  test("a card the catalog no longer has shows its art; no cards shows an empty state inside Space", () => {
+    const gone = renderToStaticMarkup(
+      <ProfileCard
+        view={cardsView([{ id: "S0-404", name: "Gone", rarity: "rare", finish: "standard", art: "x.webp" }])}
+      />,
+    );
+    expect(gone).not.toContain("data-card-thumb");
+    expect(gone).toMatch(/<img [^>]*alt="Gone, rare"/);
+    const none = textOf(renderToStaticMarkup(<ProfileCard view={cardsView([])} />));
+    expect(none).toContain("Card showcase");
+    expect(none).toContain("No cards to show yet.");
+  });
+
+  test("the heatmap plate is the full contribution grid with a legend and the total", () => {
+    const markup = renderToStaticMarkup(<ProfileCard view={view()} />);
+    expect(markup).toContain('data-testid="heatmap"');
+    expect(markup).toContain('data-testid="heatmap-legend"');
+    expect(textOf(markup)).toContain("2 items in the last 26 weeks");
+    expect(markup).toContain('aria-label="Wed 16 Dec 2026: 2 items finished"');
   });
 });

@@ -12,6 +12,14 @@ function deps(isAdmin: boolean) {
   const sent: LobbyClientEvent[] = [];
   const opened: string[] = [];
   const waved: string[] = [];
+  const log = {
+    emotes: [] as string[],
+    following: [] as (string | null)[],
+    sat: [] as string[],
+    cleared: 0,
+    remembered: [] as string[],
+  };
+  let followingNow: string | null = null;
   const value: CommandDeps = {
     ctx: {
       isAdmin,
@@ -28,8 +36,23 @@ function deps(isAdmin: boolean) {
     sitNearest: () => true,
     setAway: () => {},
     open: (panel) => opened.push(panel),
+    emote: (emote) => log.emotes.push(emote),
+    follow: (person) => {
+      const was = followingNow;
+      followingNow = person?.sub ?? null;
+      log.following.push(followingNow);
+      return person !== null || was !== null;
+    },
+    sitNear: (sub) => {
+      log.sat.push(sub);
+      return sub === "ana";
+    },
+    clearLog: () => {
+      log.cleared += 1;
+    },
+    remember: (sub) => log.remembered.push(sub),
   };
-  return { value, said, sent, opened, waved };
+  return { value, said, sent, opened, waved, log };
 }
 
 describe("running a typed command", () => {
@@ -78,5 +101,33 @@ describe("running a typed command", () => {
     expect(run.sent).toEqual([{ kind: "command", command: { cmd: "me", text: "stretches" } }]);
     runCommandLine("/dm ana hi", run.value);
     expect(run.said.at(-1)).toBe("Direct messages are not available here.");
+  });
+
+  test("v2.41.4 commands: emotes, /clear, /invite, /follow and /sit", () => {
+    const run = deps(false);
+    runCommandLine("/dance", run.value);
+    runCommandLine("/clap", run.value);
+    expect(run.log.emotes).toEqual(["dance", "clap"]);
+    runCommandLine("/clear", run.value);
+    expect(run.log.cleared).toBe(1);
+    runCommandLine("/invite budi", run.value);
+    expect(run.sent.at(-1)).toEqual({ kind: "command", command: { cmd: "invite", sub: "budi" } });
+    // Following someone away is refused; someone here is followed; /follow alone and /unfollow stop.
+    runCommandLine("/follow budi", run.value);
+    expect(run.said.at(-1)).toBe("Budi Santoso is away right now.");
+    runCommandLine("/follow ana", run.value);
+    expect(run.log.following).toEqual(["ana"]);
+    expect(run.said.at(-1)).toContain("Following Ana Putri");
+    runCommandLine("/follow", run.value);
+    expect(run.log.following.at(-1)).toBeNull();
+    runCommandLine("/unfollow", run.value);
+    expect(run.said.at(-1)).toBe("You are not following anyone.");
+    // /sit next to someone in this room only.
+    runCommandLine("/sit budi", run.value);
+    expect(run.said.at(-1)).toBe("Budi Santoso is not in this room.");
+    runCommandLine("/sit ana", run.value);
+    expect(run.log.sat).toEqual(["ana"]);
+    // Named people are remembered for the palette.
+    expect(run.log.remembered).toContain("ana");
   });
 });

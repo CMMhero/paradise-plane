@@ -1,5 +1,6 @@
-import { ALL_CARD_BY_ID, type ShowcaseItem } from "@plaza/contracts";
-import { cardArtUrl } from "../../components/cards/card-art";
+import type { ShowcaseItem } from "@plaza/contracts";
+import { showcaseCard } from "../../components/cards/card-ref";
+import { CardThumb, InspectableCardThumb } from "../../components/cards/card-thumb";
 import { useShowcaseOf } from "../../features/lobby/showcase-api";
 import { ItemPreview, showcaseSubject } from "./item-preview";
 
@@ -8,14 +9,20 @@ import { ItemPreview, showcaseSubject } from "./item-preview";
  * are made and arranged) and profile pages. The Collection keeps only the "Show off" shortcut.
  */
 
-/** One pinned item as a small square: the card's art, or the item's own preview. */
-export function ShowcaseChip({ item, name }: { item: ShowcaseItem; name: string }) {
-  const card = item.kind === "card" && item.art ? ALL_CARD_BY_ID.get(item.art) : undefined;
-  if (card)
-    return (
-      <span className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-lg bg-layer-1 p-1">
-        <img src={cardArtUrl(card.art)} alt="" loading="lazy" draggable={false} className="size-full object-contain" />
+/**
+ * One pinned item small: the real card face for a card (rarity border, finish, glow), the item's own
+ * preview for everything else. A card id the catalog no longer has falls back to the plain plate.
+ * `inspect` makes a card tappable to open it up close; leave it off inside another button.
+ */
+export function ShowcaseChip({ item, name, inspect = false }: { item: ShowcaseItem; name: string; inspect?: boolean }) {
+  const found = showcaseCard(item);
+  if (found)
+    return inspect ? (
+      <span className="w-12 shrink-0">
+        <InspectableCardThumb card={found.card} finish={found.finish} />
       </span>
+    ) : (
+      <CardThumb card={found.card} finish={found.finish} className="w-12" />
     );
   return <ItemPreview subject={showcaseSubject(item)} name={name} size="chip" />;
 }
@@ -32,6 +39,7 @@ export function ProfileShowcase({ sub, name }: { sub: string; name: string }) {
     <section
       aria-label="Showcase"
       data-testid="profile-showcase"
+      data-plate
       className="flex flex-col gap-2 rounded-xl bg-layer-1 p-4"
     >
       <h2 className="text-14 font-semibold">Showcase</h2>
@@ -41,7 +49,7 @@ export function ProfileShowcase({ sub, name }: { sub: string; name: string }) {
             key={`${item.kind}:${item.ref}`}
             className="flex min-w-0 max-w-full items-center gap-3 rounded-lg bg-surface-1 p-2"
           >
-            <ShowcaseChip item={item} name={name} />
+            <ShowcaseChip item={item} name={name} inspect />
             <span className="flex min-w-0 flex-col">
               <span className="truncate text-14 font-medium">{item.label}</span>
               <span className="truncate text-12 text-secondary">{item.detail}</span>

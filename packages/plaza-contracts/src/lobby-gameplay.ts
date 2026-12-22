@@ -20,6 +20,31 @@ import { z } from "zod";
 export const ROOM_CHANGE_COOLDOWN_MS = 800;
 
 // ---------------------------------------------------------------------------------------------
+// Jump (Space)
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * Jumps per person: a burst of 4, then 2 a second. The browser already waits `JUMP_COOLDOWN_MS`
+ * between its own, so only a scripted socket ever meets this.
+ */
+export const JUMP_BURST = 4;
+export const JUMP_PER_S = 2;
+
+/**
+ * Browser to server: I hopped (Space, or a double tap on myself). Carries nothing: the hop is
+ * drawn on the person where every browser already shows them, so the logical position never moves.
+ */
+export const LobbyJumpRequest = z.object({ kind: z.literal("jump") });
+export type LobbyJumpRequest = z.infer<typeof LobbyJumpRequest>;
+
+/**
+ * Server to the room: `sub` hopped at server time `at` (ms since the epoch). A browser from before
+ * jumping fails to parse the kind and drops the event, as it does any kind it does not know.
+ */
+export const LobbyJumpEvent = z.object({ kind: z.literal("jump"), sub: z.string(), at: z.number() });
+export type LobbyJumpEvent = z.infer<typeof LobbyJumpEvent>;
+
+// ---------------------------------------------------------------------------------------------
 // Typing indicator
 // ---------------------------------------------------------------------------------------------
 

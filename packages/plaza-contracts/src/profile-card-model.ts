@@ -120,7 +120,20 @@ type SectionBody =
   | {
       key: "cards";
       title: string;
-      cards: { id: string; name: string; rarity: string; finish: string; art: string; label: string }[];
+      /** "12 of 585 cards", or how many show when the server sent no count. */
+      summary: string;
+      /** No card to show: colleagues see the card with a line saying so; the public page drops it. */
+      empty: boolean;
+      /** Pinned cards first, then the rarest. `rarityLabel` is the rarity as a word ("Legendary"). */
+      cards: {
+        id: string;
+        name: string;
+        rarity: string;
+        rarityLabel: string;
+        finish: string;
+        art: string;
+        label: string;
+      }[];
     }
   | { key: "trophies"; title: string; trophies: { label: string; detail: string; tone: MedalTone }[] }
   | {
@@ -139,12 +152,15 @@ type SectionBody =
       title: string;
       caption: string;
       label: string;
-      /** 0 for none up to 4, or -1 for a day after today (drawn blank). Monday first, columns of 7. */
-      cells: { date: string; level: number }[];
+      /**
+       * 0 for none up to 4, or -1 for a day after today (drawn blank). Monday first, columns of 7.
+       * `weekend` marks Saturday and Sunday; `title` is the day in words for a tooltip.
+       */
+      cells: { date: string; level: number; count: number; weekend: boolean; title: string }[];
     }
   | { key: "links"; title: string; links: CardLink[] };
 
-/** A card in the bento, with its place at 4, 2 and 1 columns and its span on the 4-column grid. */
+/** A card in the bento, with its place (columns and rows) at 4, 2 and 1 columns. */
 export type CardSection = SectionBody & { place: BentoPlacement };
 
 export type CardModel = {
@@ -190,15 +206,35 @@ export type CardInput = {
   /** Shown when set; null falls back to initials. The caller decides who may see a photo. */
   avatarUrl: string | null;
   /**
-   * The blocks this audience gets, in the owner's order, with the owner's card widths. Header
+   * The blocks this audience gets, in the owner's order, with the owner's card sizes. Header
    * blocks are read from here; the links card shows only while its block is here.
    */
-  blocks: readonly (ProfileBlockData & { w?: number })[];
+  blocks: readonly (ProfileBlockData & { w?: number; h?: number })[];
   /** Colleagues see a "No achievements yet" card; a public page drops an empty one. */
   showEmpty: boolean;
 };
 
-const level = (count: number) => (count === 0 ? 0 : count === 1 ? 1 : count <= 2 ? 2 : count <= 4 ? 3 : 4);
+/** A day's shade on the heatmap, 0 (none) to 4, like GitHub's contribution graph. Every renderer uses this. */
+export const heatLevel = (count: number) => (count <= 0 ? 0 : count === 1 ? 1 : count <= 2 ? 2 : count <= 4 ? 3 : 4);
+
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+/** `2026-12-19` as `Sat 19 Dec 2026`, read in UTC. */
+export const heatDay = (iso: string) => `${WEEKDAYS[new Date(`${iso}T00:00:00Z`).getUTCDay()]} ${shortDate(iso)}`;
+/** Saturday or Sunday, read in UTC. */
+export const isWeekend = (iso: string) => {
+  const day = new Date(`${iso}T00:00:00Z`).getUTCDay();
+  return day === 0 || day === 6;
+};
+
+const RARITY_WORD: Readonly<Record<string, string>> = {
+  common: "Common",
+  uncommon: "Uncommon",
+  rare: "Rare",
+  epic: "Epic",
+  legendary: "Legendary",
+  mythic: "Mythic",
+};
+const rarityWord = (rarity: string) => RARITY_WORD[rarity] ?? rarity.charAt(0).toUpperCase() + rarity.slice(1);
 
 function cardLink(link: ProfileLink, icons: Readonly<Record<string, string>>): CardLink {
   const social = socialAccount(link.url);
@@ -328,17 +364,26 @@ function section(
         ],
       };
     }
-    case "cards":
-      return data.cards.length === 0
-        ? null
-        : {
-            key: "cards",
-            title: "Card showcase",
-            cards: data.cards.map((card) => ({
-              ...card,
-              label: `${card.name}, ${card.rarity}${card.finish === "standard" ? "" : `, ${card.finish}`}`,
-            })),
-          };
+    case "cards": {
+      const empty = data.cards.length === 0;
+      if (empty && !showEmpty) return null;
+      const counted = data.owned !== undefined && data.total !== undefined && data.total > 0;
+      return {
+        key: "cards",
+        title: "Card showcase",
+        empty,
+        summary: counted
+          ? `${number(data.owned!)} of ${number(data.total!)} cards`
+          : empty
+            ? "No cards yet"
+            : `${data.cards.length} ${data.cards.length === 1 ? "card" : "cards"}`,
+        cards: data.cards.map((card) => ({
+          ...card,
+          rarityLabel: rarityWord(card.rarity),
+          label: `${card.name}, ${card.rarity}${card.finish === "standard" ? "" : `, ${card.finish}`}`,
+        })),
+      };
+    }
     case "trophies":
       return data.trophies.length === 0
         ? null
@@ -388,7 +433,16 @@ function section(
         title: "Finished work",
         caption: `${items(total)} in the last 26 weeks`,
         label: `Activity over the last 26 weeks, ${items(total)}`,
-        cells: data.days.map((day) => ({ date: day.date, level: day.date > data.today ? -1 : level(day.count) })),
+        cells: data.days.map((day) => {
+          const future = day.date > data.today;
+          return {
+            date: day.date,
+            level: future ? -1 : heatLevel(day.count),
+            count: future ? 0 : day.count,
+            weekend: isWeekend(day.date),
+            title: `${heatDay(day.date)}: ${future ? "still to come" : `${items(day.count)} finished`}`,
+          };
+        }),
       };
     }
     case "links":
@@ -440,9 +494,9 @@ export function cardModel(input: CardInput): CardModel {
   const aboutCard = input.blocks.some((block) => block.key === "about") && input.bio.trim() !== "";
   const bodies = input.blocks.flatMap((block) => {
     const body = section(block, input);
-    return body ? [{ body, w: block.w }] : [];
+    return body ? [{ body, w: block.w, h: block.h }] : [];
   });
-  const places = bentoPlacements(bodies.map(({ body, w }) => ({ key: body.key as BentoKey, w })));
+  const places = bentoPlacements(bodies.map(({ body, w, h }) => ({ key: body.key as BentoKey, w, h })));
   return {
     layout: input.layout,
     accent: { key: input.accent, ...accent },
@@ -499,7 +553,7 @@ export function cardTextOrder(card: CardModel): string[] {
             ...section.facts.flatMap((fact) => [fact.label, fact.value]),
           ];
         case "cards":
-          return [section.title];
+          return [section.title, section.summary];
         case "trophies":
           return [section.title, ...section.trophies.flatMap((trophy) => [trophy.label, trophy.detail])];
         case "recent":

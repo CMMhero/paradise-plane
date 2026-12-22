@@ -8,6 +8,8 @@ import {
 } from "@plaza/contracts";
 import { Lock } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
+import { cardOfRef } from "../../components/cards/card-ref";
+import { CardThumb } from "../../components/cards/card-thumb";
 import { ParadiseMark } from "../../components/cards/paradise-mark";
 import { TrophyCup, type CupTone } from "../../components/cards/trophy-cup";
 import { AvatarBorder, ProfileFrame, StyledName } from "../../components/cosmetics";
@@ -34,13 +36,16 @@ export type PreviewSubject =
   | { kind: "cover"; id: string }
   | { kind: "medal"; emoji: string; tone?: string }
   | { kind: "trophy"; tone: CupTone }
-  | { kind: "card"; emoji?: string };
+  /** `id` is the pinned ref (`<cardId>:<finish>`) or a card id; an unknown one draws the plain plate. */
+  | { kind: "card"; emoji?: string; id?: string; finish?: string | null };
 
 /** `chip` is the small square in a list row (the showcase strip). */
 export type PreviewSize = "chip" | "tile" | "large";
 const BOX: Record<PreviewSize, string> = { chip: "size-16 shrink-0 p-1", tile: "h-24", large: "h-48" };
 const FACE: Record<PreviewSize, number> = { chip: 36, large: 112, tile: 56 };
 const LOOK_PX: Record<PreviewSize, number> = { chip: 56, tile: 88, large: 176 };
+/** A card thumbnail's width per box, so its 63:88 face fits the box's height. */
+const CARD_W: Record<PreviewSize, string> = { chip: "w-10", tile: "w-14", large: "w-30" };
 
 /** Which part of the figure shows a look field best. */
 const LOOK_ZOOM: Partial<Record<string, ThumbZoom>> = {
@@ -202,8 +207,14 @@ function Subject({
       return <MedalPreview emoji={subject.emoji} tone={subject.tone} size={size} />;
     case "trophy":
       return <TrophyCup tone={subject.tone} className={pick(size, "h-10", "h-20", "h-40")} />;
-    case "card":
-      return <MedalPreview emoji={subject.emoji ?? "🃏"} size={size} />;
+    case "card": {
+      const found = cardOfRef(subject.id, subject.finish);
+      return found ? (
+        <CardThumb card={found.card} finish={found.finish} className={CARD_W[size]} />
+      ) : (
+        <MedalPreview emoji={subject.emoji ?? "🃏"} size={size} />
+      );
+    }
   }
 }
 
@@ -260,7 +271,9 @@ export function ItemPreview({
 const STYLE_KINDS_SHOWN = new Set<string>(["border", "name_style", "card_style", "background"]);
 
 /** How a pinned showcase item is drawn: its kind and `art` decide (cards draw their own art elsewhere). */
-export function showcaseSubject(item: Pick<ShowcaseItem, "kind" | "art" | "emoji" | "tone">): PreviewSubject {
+export function showcaseSubject(
+  item: Pick<ShowcaseItem, "kind" | "art" | "emoji" | "tone"> & Partial<Pick<ShowcaseItem, "ref" | "finish">>,
+): PreviewSubject {
   if (STYLE_KINDS_SHOWN.has(item.kind) && item.art) return { kind: item.kind as StyleKind, id: item.art };
   if (item.kind === "look" && item.art) return { kind: "look", id: item.art };
   if (item.kind === "cover" && item.art) return { kind: "cover", id: item.art };
@@ -268,7 +281,12 @@ export function showcaseSubject(item: Pick<ShowcaseItem, "kind" | "art" | "emoji
     const tone = ["gold", "silver", "bronze"].includes(item.tone) ? (item.tone as CupTone) : "division";
     return { kind: "trophy", tone };
   }
-  if (item.kind === "card") return { kind: "card", emoji: item.emoji };
+  if (item.kind === "card") {
+    const id = item.ref?.includes(":") ? item.ref : (item.art ?? undefined);
+    return id
+      ? { kind: "card", emoji: item.emoji, id, finish: item.finish ?? null }
+      : { kind: "card", emoji: item.emoji };
+  }
   const tier = { bronze: "40", silver: "80", gold: "160" }[item.tone];
   return { kind: "medal", emoji: item.emoji || "★", tone: tier };
 }

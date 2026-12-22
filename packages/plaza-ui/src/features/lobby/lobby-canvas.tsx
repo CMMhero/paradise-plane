@@ -74,10 +74,12 @@ import { pickUpPlane, stepPlay } from "./world-fx";
 import { say, setPlayFrame } from "./world-play";
 import { eggTap, stepEggs } from "./easter-eggs";
 import { golfFocus, tickGolf } from "./minigolf-game";
-import { cancelJourney, journeyAction, journeyNow } from "./map-journey";
+import { followAction, followNow, stopFollow, type FollowTarget } from "./follow";
+import { cancelJourney, journeyAction, journeyNow, startJourney } from "./map-journey";
 import type { InteractStore } from "./interact-store";
 import { collectTargets, selectTarget, targetAtTap, type InteractTarget } from "./interact-targets";
 import { itemVerb } from "./world-items";
+import { isDoubleTap } from "./jump";
 
 const MAX_FRAME_MS = 100;
 /** After a keyboard Tab into the room its focus ring shows this long, then goes away. */
@@ -254,6 +256,12 @@ type Props = {
   onLift?: (object: string, floor: LobbyFloorId) => void;
   /** What you can act on from here (interact-targets.ts): the frame loop writes it, the prompt and E read it. */
   interact?: InteractStore;
+  /** Two quick taps on your own figure: jump (jump.ts). */
+  onSelfDoubleTap?: () => void;
+  /** `/follow`: where someone is (their room, away or not), from the directory; null when not online. */
+  locate?: (sub: string) => { room: LobbyRoomId; away: boolean } | null;
+  /** An admin may follow into admin-only rooms. */
+  isAdmin?: boolean;
 };
 
 /**
@@ -280,6 +288,9 @@ export function LobbyCanvas({
   interact,
   isTravelling,
   onLift,
+  onSelfDoubleTap,
+  locate,
+  isAdmin = false,
 }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -295,9 +306,35 @@ export function LobbyCanvas({
   const pinch = useRef<{ distance: number; zoom: number } | null>(null);
   /** A flick's leftover speed after a drag, CSS px per ms; the frame loop glides the look with it. */
   const glide = useRef<Point>({ x: 0, y: 0 });
-  const live = useRef({ counts, onWalk, onSit, onDoor, offers, onInteract, onUseObject, isTravelling, onLift });
+  /** The last tap on your own figure, for a double tap (a jump). */
+  const selfTap = useRef(-Infinity);
+  const live = useRef({
+    counts,
+    onWalk,
+    onSit,
+    onDoor,
+    offers,
+    onInteract,
+    onUseObject,
+    isTravelling,
+    onLift,
+    locate,
+    isAdmin,
+  });
   useLayoutEffect(() => {
-    live.current = { counts, onWalk, onSit, onDoor, offers, onInteract, onUseObject, isTravelling, onLift };
+    live.current = {
+      counts,
+      onWalk,
+      onSit,
+      onDoor,
+      offers,
+      onInteract,
+      onUseObject,
+      isTravelling,
+      onLift,
+      locate,
+      isAdmin,
+    };
   });
   const season = useLobbySeason()?.id ?? null;
 
@@ -397,6 +434,8 @@ export function LobbyCanvas({
     let arrival: { state: LobbyState; self: object } | null = null;
     /** The leg of a journey from the map last walked towards, and when (re-asked if the walk ended short). */
     const legWalk = { key: "", at: 0 };
+    /** The last goal a `/follow` walked to in this room. */
+    let followGoal: (Point & { at: number }) | null = null;
     let raf = 0;
 
     const frame = (ts: number) => {
@@ -437,6 +476,7 @@ export function LobbyCanvas({
             arrival = { state, self };
             resetDoorGate(gate, now);
             legWalk.key = "";
+            followGoal = null;
             // A walk tapped, a seat or object picked in the last room means nothing here: left over,
             // it walked people straight into this room's doors.
             walkTo(controls, null);
@@ -468,6 +508,41 @@ export function LobbyCanvas({
             else if (action.kind === "lift") live.current.onLift?.(action.object, action.floor);
             else if (action.kind === "done" || action.kind === "cancel") cancelJourney();
           }
+          // `/follow`: walk behind them, through doors when they change rooms (follow.ts).
+          const following = followNow();
+          if (following) {
+            const where = live.current.locate?.(following.sub) ?? null;
+            const pos = drawn.current.find((person) => person.sub === following.sub)?.pos ?? null;
+            const target: FollowTarget = where ? { ...where, pos: where.room === room.id ? pos : null } : null;
+            const trip = journeyNow();
+            const step = followAction({
+              room: room.id,
+              pos: self.pos,
+              now,
+              target,
+              isAdmin: live.current.isAdmin,
+              lastGoal: followGoal,
+              journeyRoom: trip?.target.room ?? null,
+            });
+            if (step.kind === "stop") {
+              stopFollow(step.reason);
+              if (trip) cancelJourney();
+            } else if (step.kind === "journey") {
+              if (!startJourney({ room: step.room, at: null, label: following.name }, room.id, now))
+                stopFollow("no_way");
+            } else {
+              // Arrived in their room: the journey's walk to the entrance gives way to them.
+              if (trip && trip.target.room === room.id && target?.pos) cancelJourney();
+              if (step.kind === "walk") {
+                followGoal = { ...step.to, at: now };
+                controls.pendingSeat = null;
+                controls.pendingInteract = null;
+                controls.pendingUse = null;
+                // Not `walkTo`: keeps the route and re-plans only once they moved off it.
+                controls.target = step.to;
+              }
+            }
+          }
           const reach = controls.pendingInteract;
           if (reach) {
             // Follow them as they move (their last drawn spot); send once in reach.
@@ -491,9 +566,10 @@ export function LobbyCanvas({
           // Seated and not steering: stay put. Any key, stick or tap walks off the seat.
           live.current.onWalk(seated && !intent ? null : intent, dt);
           if ("dx" in (intent ?? {})) {
-            // Steering by hand ends a tapped walk (and a journey from the map): letting go must not resume it.
+            // Steering by hand ends a tapped walk (and a journey from the map, and a /follow): letting go must not resume it.
             walkTo(controls, null);
             cancelJourney();
+            stopFollow("moved");
             controls.pendingSeat = null;
             controls.pendingInteract = null;
             controls.pendingUse = null;
@@ -758,11 +834,23 @@ export function LobbyCanvas({
     const controls = controlsRef.current;
     const cam = camera.current;
     const point = screenToRoom(cam, px, py);
-    // Walking somewhere by hand ends a journey from the map.
+    // Walking somewhere by hand ends a journey from the map, and a /follow.
     cancelJourney();
+    stopFollow("moved");
     const state = stateRef.current;
     // Easter egg props (a crack, a note, a sleeping cat) take the tap only when you are close enough for it to count.
     if (eggTap(room, point, state.self?.pos ?? null, Date.now())) return;
+    // Two quick taps on yourself: a jump. The first tap carries on as usual (a step on the spot).
+    const self = state.self?.pos;
+    if (onSelfDoubleTap && self && onOwnFigure(self, point)) {
+      const at = Date.now();
+      if (isDoubleTap(selfTap.current, at)) {
+        selfTap.current = -Infinity;
+        onSelfDoubleTap();
+        return;
+      }
+      selfTap.current = at;
+    }
     const hit = tapTarget(room, drawn.current, point, state.you, cam.scale, takenSeats(state));
     // A person (body or name tag) beats every move-to: the tap only opens their card, and you stay
     // where you are. Walking up happens only if you then pick a wave, high five or pat.
@@ -931,5 +1019,14 @@ export function LobbyCanvas({
         }}
       />
     </div>
+  );
+}
+
+/** A room point on a figure standing at `pos`: its body and head, a little generous for a finger. */
+function onOwnFigure(pos: Point, point: Point): boolean {
+  return (
+    Math.abs(point.x - pos.x) <= AVATAR_RADIUS * 1.2 &&
+    point.y >= pos.y - AVATAR_RADIUS * 2.4 &&
+    point.y <= pos.y + AVATAR_RADIUS
   );
 }

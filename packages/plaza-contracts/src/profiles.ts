@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { Appearance } from "./appearance.ts";
+import { BENTO_ROWS_MAX } from "./profile-bento.ts";
 import { DEFAULT_PROFILE_THEME, hueColours, ProfileTheme } from "./profile-theme.ts";
 import { FlangeClass, PinnedBadge } from "./public.ts";
 import { OrgLevel } from "./space-api.ts";
@@ -348,13 +349,15 @@ export const CARD_BLOCKS = [
  * were always public before they became a block. Blocks added later (level, collection, trophies
  * and the rest) are on for a new page and off on the public page of one saved before them.
  *
- * `w` is a card's width in columns of the 4-column bento (`SECTION_SPANS` sets each card's range;
- * missing means the card's usual width). Header blocks ignore it.
+ * `w` is a card's width in columns of the 4-column bento and `h` its height in bento rows
+ * (`SECTION_SPANS` sets each card's ranges; missing means the card's usual size, so a page saved
+ * before 2.41.4 had no `h` and keeps working). Header blocks ignore both.
  */
 export const ProfileBlock = z.object({
   key: z.preprocess((key) => (typeof key === "string" ? (RENAMED_BLOCKS[key] ?? key) : key), ProfileBlockKey),
   on: z.boolean(),
   w: z.int().min(1).max(4).optional(),
+  h: z.int().min(1).max(BENTO_ROWS_MAX).optional(),
 });
 export type ProfileBlock = z.infer<typeof ProfileBlock>;
 
@@ -404,8 +407,8 @@ export function normalizeBlocks(stored: readonly unknown[] | null | undefined): 
     const parsed = ProfileBlock.safeParse(raw);
     if (!parsed.success || seen.has(parsed.data.key)) continue;
     seen.add(parsed.data.key);
-    const { w, ...rest } = parsed.data;
-    blocks.push(w === undefined ? rest : { ...rest, w });
+    const { w, h, ...rest } = parsed.data;
+    blocks.push({ ...rest, ...(w === undefined ? {} : { w }), ...(h === undefined ? {} : { h }) });
   }
   // A page that already had blocks before the photo existed must not start showing one, and a page
   // saved before the newer blocks existed must not publish them until the owner switches them on.
@@ -539,6 +542,9 @@ export const ProfileBlockData = z.discriminatedUnion("key", [
         art: z.string(),
       }),
     ),
+    /** Different cards they own and the cards in the book, for "12 of 585 cards". Missing from older servers. */
+    owned: z.int().nonnegative().optional(),
+    total: z.int().nonnegative().optional(),
   }),
   /** Season trophies (podium places), newest season first. */
   z.object({
@@ -622,8 +628,8 @@ export const PublicProfile = ProfileFace.extend({
   slug: z.string(),
   url: z.url(),
   indexable: z.boolean(),
-  /** The switched-on blocks in the owner's order, each card with the owner's bento width. */
-  blocks: z.array(z.intersection(ProfileBlockData, z.object({ w: z.int().optional() }))),
+  /** The switched-on blocks in the owner's order, each card with the owner's bento width and height. */
+  blocks: z.array(z.intersection(ProfileBlockData, z.object({ w: z.int().optional(), h: z.int().optional() }))),
   /** The Space photo, only while the owner switched it on (and only from Space's own origin). */
   avatar_url: z.string().optional(),
   /** The owner's Space look, so every visitor sees the page as the owner's Space looks. */
@@ -654,7 +660,9 @@ export const ProfileView = ProfileFace.extend({
   is_public: z.boolean(),
   /** The public address while published, else null. */
   public_url: z.url().nullable(),
-  blocks: z.array(z.intersection(ProfileBlockData, z.object({ on: z.boolean(), w: z.int().optional() }))),
+  blocks: z.array(
+    z.intersection(ProfileBlockData, z.object({ on: z.boolean(), w: z.int().optional(), h: z.int().optional() })),
+  ),
   /** Shown to the owner and to admins only. */
   hold: ProfileHold.nullable(),
 });

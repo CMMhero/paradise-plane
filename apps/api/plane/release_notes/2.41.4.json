@@ -1,0 +1,22 @@
+{
+  "version": "2.41.4",
+  "date": "2026-12-22",
+  "entries": [
+    {
+      "type": "Added",
+      "text": "Clicking a person anywhere in Space opens their full Plaza profile in their own style. Your profile page grid can be resized by dragging tiles, and Auto arrange fills every row."
+    },
+    {
+      "type": "Added",
+      "text": "In the lobby, press Space to jump. Press / to open the chat with a smarter command palette that autocompletes people, rooms and durations, and use new commands such as /follow, /sit and /invite. Admin commands show up for admins."
+    },
+    {
+      "type": "Changed",
+      "text": "Profile cards have clearer plates, a card showcase with the real cards, and a proper activity heatmap. Pinned cards show the real card in the showcase."
+    },
+    {
+      "type": "Fixed",
+      "text": "The worn ring in the Collection is no longer cut off, and the Pixel ring avatar border is a circle."
+    }
+  ]
+}

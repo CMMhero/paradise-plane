@@ -1,6 +1,6 @@
-import type { LobbyClientEvent, LobbyInteraction, LobbyOnline, LobbyRoomId } from "@plaza/contracts";
-import { roomById } from "@plaza/contracts";
-import { helpLines, parseCommand, type CommandContext, type ParsedCommand } from "./chat-commands";
+import type { LobbyClientEvent, LobbyEmote, LobbyInteraction, LobbyOnline, LobbyRoomId } from "@plaza/contracts";
+import { isAway, roomById } from "@plaza/contracts";
+import { helpText, parseCommand, type CommandContext, type CommandPerson, type ParsedCommand } from "./chat-commands";
 
 /** What running a command may do in the page. The lobby page fills it in; tests pass fakes. */
 export type CommandDeps = {
@@ -21,12 +21,25 @@ export type CommandDeps = {
   sitNearest: () => boolean;
   setAway: (on: boolean) => void;
   open: (panel: "collection" | "pack" | "showcase" | "look") => void;
+  /** Plays an emote where you stand (the room's own emote event). */
+  emote: (emote: LobbyEmote) => void;
+  /** Starts following them, or (null) stops; false when nothing was being followed to stop. */
+  follow: (person: CommandPerson | null) => boolean;
+  /** Walks to the free seat nearest them and sits; false when none is free near them. */
+  sitNear: (sub: string) => boolean;
+  /** Empties your own chat log. */
+  clearLog: () => void;
+  /** A person was named in a command (they come first in the list next time). */
+  remember?: (sub: string) => void;
+  /** A status note was set (offered again next time). */
+  rememberNote?: (note: string) => void;
 };
 
 /** Runs one typed line that starts with "/". Errors and answers show in the chat log, never as chat. */
 export function runCommandLine(line: string, deps: CommandDeps): void {
   const parsed = parseCommand(line, deps.ctx);
   if (!parsed.ok) return deps.say(parsed.error);
+  if ("person" in parsed.command && parsed.command.person) deps.remember?.(parsed.command.person.sub);
   runCommand(parsed.command, deps);
 }
 
@@ -34,10 +47,38 @@ function runCommand(command: ParsedCommand, deps: CommandDeps): void {
   const { say, publish } = deps;
   switch (command.name) {
     case "help":
-      return say(["Commands you can use:", ...helpLines(deps.ctx.isAdmin)].join("\n"));
+      return say(helpText(deps.ctx.isAdmin));
     case "me":
+      return publish({ kind: "command", command: { cmd: "me", text: command.text } });
     case "status":
-      return publish({ kind: "command", command: { cmd: command.name, text: command.text } });
+      if (command.text) deps.rememberNote?.(command.text);
+      return publish({ kind: "command", command: { cmd: "status", text: command.text } });
+    case "emote":
+      return deps.emote(command.emote);
+    case "clear":
+      return deps.clearLog();
+    case "unfollow":
+      if (!deps.follow(null)) say("You are not following anyone.");
+      return;
+    case "follow": {
+      if (!command.person) {
+        if (!deps.follow(null)) say("You are not following anyone. Type /follow and a name.");
+        return;
+      }
+      const found = deps.online.find((one) => one.sub === command.person!.sub);
+      if (!found) return say(`${command.person.name} is not in the lobby right now.`);
+      if (isAway(found)) return say(`${found.name} is away right now.`);
+      deps.follow(command.person);
+      return say(`Following ${found.name}. Move, or type /unfollow, to stop.`);
+    }
+    case "sit": {
+      const here = deps.online.find((one) => one.sub === command.person.sub);
+      if (!here || here.room !== deps.room) return say(`${command.person.name} is not in this room.`);
+      if (!deps.sitNear(command.person.sub)) say(`No free seat near ${command.person.name}.`);
+      return;
+    }
+    case "invite":
+      return publish({ kind: "command", command: { cmd: "invite", sub: command.person.sub } });
     case "wave":
     case "highfive":
     case "pat": {

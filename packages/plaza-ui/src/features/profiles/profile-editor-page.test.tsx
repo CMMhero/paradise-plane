@@ -160,6 +160,19 @@ async function render() {
       });
       await settle();
     },
+    pointer: async (element: Element, type: string, x: number, y: number) => {
+      await act(async () => {
+        element.dispatchEvent(
+          new window.PointerEvent(type, {
+            pointerId: 7,
+            button: 0,
+            clientX: x,
+            clientY: y,
+            bubbles: true,
+          }) as unknown as Event,
+        );
+      });
+    },
     unmount: async () => {
       await act(async () => root.unmount());
       container.remove();
@@ -210,6 +223,8 @@ describe("arranging the public page", () => {
     Array.from(container.querySelectorAll("[data-card]")).map((el) => (el as HTMLElement).dataset.card);
   const labelled = (container: { querySelector: (selector: string) => unknown }, label: string) =>
     container.querySelector(`button[aria-label="${label}"]`) as unknown as HTMLButtonElement;
+  const grip = (container: { querySelector: (selector: string) => unknown }, label: string) =>
+    container.querySelector(`[data-resize][aria-label="${label}"]`) as unknown as HTMLElement;
 
   test("every card switched on is a tile in the bento, with a drag handle, moves, a width and hide", async () => {
     const page = await render();
@@ -234,6 +249,9 @@ describe("arranging the public page", () => {
   test("buttons and keys move, resize, hide and add tiles, and Save sends that order and width", async () => {
     const page = await render();
     expect(page.button("Save page")!.disabled).toBe(true);
+    // Keep tight off: only the card being changed changes.
+    await page.click(page.container.querySelector('[role="switch"]') as unknown as HTMLElement);
+    expect(page.container.querySelector('[role="switch"]')!.getAttribute("aria-checked")).toBe("false");
     await page.click(labelled(page.container, "Move Links up"));
     expect(tiles(page.container).slice(-2)).toEqual(["links", "about"]);
     const xp = page.container.querySelector('[data-card="xp"]') as unknown as HTMLElement;
@@ -255,9 +273,86 @@ describe("arranging the public page", () => {
     const sent = (put!.body as { blocks: { key: string; on: boolean; w?: number }[] }).blocks;
     const sentTiles = sent.filter((b) => b.on && !["avatar", "department", "email"].includes(b.key)).map((b) => b.key);
     expect(sentTiles).toEqual(tiles(page.container));
-    expect(sent.find((b) => b.key === "xp")).toEqual({ key: "xp", on: true, w: 2 });
+    expect(sent.find((b) => b.key === "xp")).toEqual({ key: "xp", on: true, w: 2, h: 1 });
+    expect(sent.find((b) => b.key === "achievements")).toEqual({ key: "achievements", on: true });
     expect(sent.find((b) => b.key === "streak")).toEqual({ key: "streak", on: false });
     expect(sent[0]).toEqual({ key: "avatar", on: true });
+    await page.unmount();
+  });
+
+  test("every tile has resize handles on its right edge, bottom edge and corner, and Keep tight starts on", async () => {
+    const page = await render();
+    for (const key of ["Work-day streak", "Links", "Card showcase"])
+      for (const name of [`Resize ${key} width`, `Resize ${key} height`, `Resize ${key}`]) {
+        const handle = grip(page.container, name);
+        expect(handle).toBeTruthy();
+        expect(handle.getAttribute("role")).toBe("separator");
+        expect(handle.className).toContain("touch-none");
+        expect(handle.hasAttribute("tabindex")).toBe(false);
+      }
+    const links = page.container.querySelector('[data-card="links"]') as unknown as HTMLElement;
+    expect(links.getAttribute("aria-label")).toContain("4 of 4 columns wide, 1 row tall");
+    expect(links.getAttribute("style")).toContain("--r4:");
+    expect(links.getAttribute("style")).toContain("/ span 1");
+    expect(page.container.querySelector('[role="switch"]')!.getAttribute("aria-checked")).toBe("true");
+    expect(page.button("Auto arrange")).toBeTruthy();
+    await page.unmount();
+  });
+
+  test("Shift with Up or Down changes a card's height, within its range", async () => {
+    const page = await render();
+    const links = page.container.querySelector('[data-card="links"]') as unknown as HTMLElement;
+    await page.press(links, "ArrowDown", true);
+    expect(links.getAttribute("aria-label")).toContain("2 rows tall");
+    await page.press(links, "ArrowDown", true);
+    await page.press(links, "ArrowDown", true);
+    expect(links.getAttribute("aria-label")).toContain("3 rows tall");
+    expect(tiles(page.container).at(-1)).toBe("links");
+    await page.unmount();
+  });
+
+  test("dragging a bottom handle previews the height with a size badge, and letting go keeps it", async () => {
+    const page = await render();
+    const handle = grip(page.container, "Resize About (bio as a card) height");
+    await page.pointer(handle, "pointerdown", 10, 10);
+    expect(page.container.querySelector('[data-testid="size-badge"]')?.textContent).toBe("4×1");
+    // The test page has no layout, so one pixel is a row: two down is two more rows, capped at 3.
+    await page.pointer(handle, "pointermove", 10, 12);
+    expect(page.container.querySelector('[data-testid="size-badge"]')?.textContent).toBe("4×3");
+    await page.pointer(handle, "pointerup", 10, 12);
+    expect(page.container.querySelector('[data-testid="size-badge"]')).toBeNull();
+    const about = page.container.querySelector('[data-card="about"]') as unknown as HTMLElement;
+    expect(about.getAttribute("aria-label")).toContain("3 rows tall");
+    expect(page.container.textContent).toContain("Unsaved changes");
+    await page.unmount();
+  });
+
+  test("Esc during a handle drag puts the card back", async () => {
+    const page = await render();
+    const handle = grip(page.container, "Resize Links height");
+    await page.pointer(handle, "pointerdown", 0, 0);
+    await page.pointer(handle, "pointermove", 0, 1);
+    expect(page.container.querySelector('[data-testid="size-badge"]')?.textContent).toBe("4×2");
+    await page.press(window.document.body as unknown as Element, "Escape");
+    expect(page.container.querySelector('[data-testid="size-badge"]')).toBeNull();
+    const links = page.container.querySelector('[data-card="links"]') as unknown as HTMLElement;
+    expect(links.getAttribute("aria-label")).toContain("1 row tall");
+    expect(page.button("Discard changes")).toBeUndefined();
+    await page.unmount();
+  });
+
+  test("Auto arrange fills the rows without moving a card, and can be undone", async () => {
+    const page = await render();
+    const order = tiles(page.container);
+    const seasons = () => page.container.querySelector('[data-card="seasons"]')!.getAttribute("aria-label");
+    expect(seasons()).toContain("2 of 4 columns wide");
+    await page.click(page.button("Auto arrange"));
+    expect(tiles(page.container)).toEqual(order);
+    expect(seasons()).not.toContain("2 of 4 columns wide");
+    expect(page.button("Auto arrange")!.disabled).toBe(true);
+    await page.click(page.button("Undo auto arrange"));
+    expect(seasons()).toContain("2 of 4 columns wide");
+    expect(page.button("Undo auto arrange")).toBeUndefined();
     await page.unmount();
   });
 

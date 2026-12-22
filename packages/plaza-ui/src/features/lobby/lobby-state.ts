@@ -20,6 +20,7 @@ import { addDoodleStroke, clearDoodle, setDoodles } from "./doodle-store";
 import { enterPaperRoom } from "./paper-store";
 import { noteGolfEvent } from "./minigolf-game";
 import { replayProp } from "./prop-relay";
+import { startJump } from "./jump";
 import { replayItem } from "./world-items";
 import { applyWatchEvent, noteWatchRefusal, setWatches } from "./watch-store";
 import { applyShareEvent, deliverShareSignal, noteShareRefusal, setShares } from "./share-store";
@@ -214,6 +215,10 @@ export function applyEvent(state: LobbyState, event: LobbyServerEvent, now: numb
         interaction: { from: event.from, to: event.to, action: event.action, fromName: from?.person.name ?? "Someone" },
       };
     }
+    case "jump":
+      // Someone else hopped (yours started when you pressed Space): drawn over their figure (jump.ts).
+      if (event.sub !== state.you && state.people.has(event.sub)) startJump(event.sub, now);
+      return "none";
     case "typing": {
       // A direct-message ping is for the conversation header, not a bubble over a figure.
       if (event.dm) return { dmTyping: { sub: event.sub, on: event.on } };
