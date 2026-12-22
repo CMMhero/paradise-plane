@@ -27,6 +27,13 @@ export type Scene = {
   config: PhotoConfig;
   /** One list of people per shot (one for single and wide, four for strips). */
   shots: ScenePerson[][];
+  /**
+   * The animation clock of each shot (its shutter's time), so a hop is frozen where the shutter
+   * caught it. A missing entry uses the `now` passed to `composeScene` (the live preview).
+   */
+  shotTimes?: (number | null)[];
+  /** Live preview only: cells still to be taken, drawn as their empty backdrop under a veil. */
+  pending?: readonly number[];
   takenAt: Date;
   roomName: string;
 };
@@ -235,8 +242,13 @@ export function composeScene(ctx: Ctx, scene: Scene, now: number, scale = 1): { 
   ctx.fillRect(0, 0, plan.width, plan.height);
   drawFrame(ctx, plan.width, plan.height, scene.config.frame, scene.takenAt);
   plan.cells.forEach((cell, i) => {
-    const people = scene.shots[Math.min(i, scene.shots.length - 1)] ?? [];
-    drawShot(ctx, cell, people, scene.config, now, i + 1, scene.takenAt);
+    const waiting = scene.pending?.includes(i) ?? false;
+    const people = waiting ? [] : (scene.shots[Math.min(i, scene.shots.length - 1)] ?? []);
+    drawShot(ctx, cell, people, scene.config, scene.shotTimes?.[i] ?? now, i + 1, scene.takenAt);
+    if (waiting) {
+      ctx.fillStyle = "rgba(20, 20, 26, 0.55)";
+      ctx.fillRect(cell.x, cell.y, cell.w, cell.h);
+    }
     drawCellEdge(ctx, cell, scene.config.frame);
   });
   drawCaption(ctx, plan.caption, scene);

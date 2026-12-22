@@ -1,50 +1,21 @@
-import {
-  PHOTO_BACKDROPS,
-  PHOTO_EXPRESSIONS,
-  PHOTO_FILTERS,
-  PHOTO_FRAMES,
-  PHOTO_LAYOUTS,
-  PHOTO_MAX_PEOPLE,
-  PHOTO_POSES,
-  PHOTO_STICKERS,
-  PHOTO_BUBBLE_MAX,
-  type PhotoConfig,
-} from "@plaza/contracts";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { PHOTO_MAX_PEOPLE } from "@plaza/contracts";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "../../components/ui/dialog";
+import { BoothControls } from "./photobooth/booth-controls";
+import { GridCells, ReviewCells } from "./photobooth/booth-grid";
 import { BoothStage } from "./photobooth/booth-stage";
 import { BoothPreview } from "./photobooth/booth-preview";
 import { useBooth } from "./photobooth/booth-hooks";
-import { BACKDROP_NAMES, FRAME_NAMES } from "./photobooth/looks";
+import { planLayout } from "./photobooth/layout";
 import { PhotoGallery } from "./photobooth/photo-gallery";
-import { EXPRESSIONS, POSES } from "./photobooth/poses";
 import { downloadPhoto, sharePhoto } from "./photobooth/save";
 import { uploadPhoto, useRefreshPhotos } from "./photobooth/photos-api";
-import { type Scene } from "./photobooth/scene";
+import { type Scene, type ScenePerson } from "./photobooth/scene";
+import { captureSequence, cellCountdown, previewScene } from "./photobooth/sequence";
 import { useLobbyView } from "./use-lobby-session";
 import type { ObjectPanelProps } from "./world-objects";
 import { markUse } from "./world-play";
-import { PersonLink } from "../profiles/profile-popup";
-
-const LAYOUT_NAMES = { single: "Single", grid4: "2x2 strip", vertical4: "4 in a column", wide: "Wide group" } as const;
-const FILTER_NAMES = {
-  none: "None",
-  sepia: "Sepia",
-  mono: "Mono",
-  cool: "Cool",
-  warm: "Warm",
-  vivid: "Vivid",
-  vintage: "Vintage",
-} as const;
-const STICKER_NAMES = {
-  partyhat: "🎉 Party hat",
-  sunglasses: "🕶️ Sunglasses",
-  crown: "👑 Crown",
-  speech: "💬 Speech bubble",
-  confetti: "🎊 Confetti",
-  hearts: "💕 Hearts",
-} as const;
 
 function Chip({
   on,
@@ -73,15 +44,6 @@ function Chip({
     >
       {children}
     </button>
-  );
-}
-
-function Group({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <fieldset className="flex min-w-0 flex-col gap-1">
-      <legend className="mb-1 text-12 font-medium text-secondary">{label}</legend>
-      <div className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1 [scrollbar-width:thin]">{children}</div>
-    </fieldset>
   );
 }
 
@@ -117,9 +79,10 @@ export function PhotoBoothPanel({ object }: ObjectPanelProps) {
 
   const people = view.session?.people ?? [];
   const sceneNow = useCallback((): Scene | null => {
-    const session = store.getView().session;
+    const current = store.getView();
+    const session = current.session;
     if (!session) return null;
-    const shot = session.people.map((p) => {
+    const live = session.people.map((p) => {
       const look = lobby.people.find((person) => person.sub === p.sub);
       return {
         sub: p.sub,
@@ -130,21 +93,33 @@ export function PhotoBoothPanel({ object }: ObjectPanelProps) {
         expression: p.expression,
       };
     });
-    if (shot.some((p) => !p.avatar)) return null;
-    return {
-      config: session.config,
-      shots: [shot as Scene["shots"][number]],
-      takenAt: new Date(),
-      roomName: "Lounge",
-    };
+    if (live.some((p) => !p.avatar)) return null;
+    const sequence = captureSequence({
+      layout: session.config.layout,
+      phase: current.phase,
+      captured: current.stills.map((s) => s !== null),
+      retake: current.retake,
+    });
+    return previewScene(
+      { config: session.config, takenAt: new Date(), roomName: "Lounge" },
+      live as ScenePerson[],
+      sequence,
+      current.stills,
+      current.stillTimes,
+    );
   }, [lobby.people, lobby.me?.avatar, store]);
 
   const me = view.session?.people.find((p) => p.sub === lobby.you);
   const config = view.session?.config;
-  const setConfig = (patch: Partial<PhotoConfig>) => store.config(patch);
   const countdown = counting ? store.countdownNow() : null;
   void now;
   const flash = view.flashAt !== null && Date.now() - view.flashAt < 350;
+  const sequence = captureSequence({
+    layout: config?.layout ?? "single",
+    phase: view.phase,
+    captured: view.stills.map((s) => s !== null),
+    retake: view.retake,
+  });
 
   async function save(replaceOldest = false) {
     const result = view.result;
@@ -233,11 +208,22 @@ export function PhotoBoothPanel({ object }: ObjectPanelProps) {
     return (
       <div className="flex flex-col items-center gap-3 p-4">
         {header}
-        <img
-          src={view.result.url}
-          alt="Your photo"
-          className="max-h-[48vh] w-auto max-w-full rounded-md shadow-overlay-100"
-        />
+        <div className="relative w-fit max-w-full" data-testid="booth-review">
+          <img
+            src={view.result.url}
+            alt="Your photo"
+            className="block max-h-[56dvh] w-auto max-w-full rounded-md shadow-overlay-100"
+          />
+          {view.host && view.session ? (
+            <ReviewCells
+              plan={planLayout(view.result.scene.config.layout, view.result.scene.config.frame)}
+              onRetake={(cell) => store.retake(cell)}
+            />
+          ) : null}
+        </div>
+        {view.host && view.session && view.result.scene.shots.length > 1 ? (
+          <p className="text-12 text-secondary">Tap a shot to retake just that one.</p>
+        ) : null}
         <div className="flex flex-wrap justify-center gap-2">
           <Button disabled={saving} aria-busy={saving} onClick={() => void save()}>
             {saving ? "Saving..." : "Save to my gallery"}
@@ -261,9 +247,9 @@ export function PhotoBoothPanel({ object }: ObjectPanelProps) {
           >
             Share
           </Button>
-          {view.host ? (
+          {view.host && view.session ? (
             <Button variant="secondary" onClick={() => store.retake()}>
-              Retake
+              {view.result.scene.shots.length > 1 ? "Retake all" : "Retake"}
             </Button>
           ) : null}
           <Button variant="secondary" onClick={() => store.leave()}>
@@ -293,135 +279,51 @@ export function PhotoBoothPanel({ object }: ObjectPanelProps) {
     );
   }
 
+  const plan = planLayout(config?.layout ?? "single", config?.frame ?? "classic");
   return (
     <div className="flex flex-col">
       <BoothStage
-        preview={<BoothPreview scene={sceneNow} />}
+        preview={
+          <BoothPreview scene={sceneNow} width={384}>
+            <GridCells
+              plan={plan}
+              sequence={sequence}
+              countLabel={cellCountdown(countdown)}
+              flashCell={flash ? view.shot : null}
+            />
+          </BoothPreview>
+        }
+        toolbar={
+          <BoothControls
+            host={view.host}
+            hostSub={view.session?.host ?? null}
+            people={people}
+            me={me}
+            config={config}
+            muted={view.muted}
+            onPose={(pose) => store.pose(pose)}
+            onExpression={(expression) => store.expression(expression)}
+            onConfig={(patch) => store.config(patch)}
+            onMuted={(muted) => store.setMuted(muted)}
+            onGallery={() => setGallery(true)}
+            onExit={() => (view.host ? store.end() : store.leave())}
+          />
+        }
         phase={view.phase}
         host={view.host}
         people={people.length}
-        countLabel={countdown?.phase === "count" ? countdown.label : null}
-        flash={flash}
+        sequence={sequence}
         onStart={() => store.start()}
         onCancel={() => store.cancel()}
-        onExit={() => (view.host ? store.end() : store.leave())}
       />
-      <div className="flex flex-col gap-3 p-4">
-        {header}
-
-        <ol className="flex flex-wrap gap-1 text-12" aria-label="People in the studio">
-          {people.map((p, i) => (
-            <li key={p.sub} className="max-w-full truncate rounded-full bg-layer-2 px-2 py-0.5">
-              {i + 1}. <PersonLink sub={p.sub} name={p.name} />
-              {p.sub === view.session?.host ? " ★" : ""}
-            </li>
-          ))}
-        </ol>
-
-        <Group label="Your pose">
-          {PHOTO_POSES.map((id) => (
-            <Chip key={id} on={me?.pose === id} onClick={() => store.pose(id)}>
-              {POSES[id].emoji} {POSES[id].name}
-            </Chip>
-          ))}
-        </Group>
-        <Group label="Your face">
-          {PHOTO_EXPRESSIONS.map((id) => (
-            <Chip key={id} on={me?.expression === id} onClick={() => store.expression(id)}>
-              {EXPRESSIONS[id].emoji} {EXPRESSIONS[id].name}
-            </Chip>
-          ))}
-        </Group>
-
-        {view.host && config ? (
-          <details open className="flex flex-col gap-2">
-            <summary className="cursor-pointer text-13 font-medium">Look of the picture</summary>
-            <div className="mt-2 flex flex-col gap-2">
-              <Group label="Layout">
-                {PHOTO_LAYOUTS.map((id) => (
-                  <Chip key={id} on={config.layout === id} onClick={() => setConfig({ layout: id })}>
-                    {LAYOUT_NAMES[id]}
-                  </Chip>
-                ))}
-              </Group>
-              <Group label="Backdrop">
-                {PHOTO_BACKDROPS.map((id) => (
-                  <Chip key={id} on={config.backdrop === id} onClick={() => setConfig({ backdrop: id })}>
-                    {BACKDROP_NAMES[id]}
-                  </Chip>
-                ))}
-              </Group>
-              <Group label="Frame">
-                {PHOTO_FRAMES.map((id) => (
-                  <Chip key={id} on={config.frame === id} onClick={() => setConfig({ frame: id })}>
-                    {FRAME_NAMES[id]}
-                  </Chip>
-                ))}
-              </Group>
-              <Group label="Filter">
-                {PHOTO_FILTERS.map((id) => (
-                  <Chip key={id} on={config.filter === id} onClick={() => setConfig({ filter: id })}>
-                    {FILTER_NAMES[id]}
-                  </Chip>
-                ))}
-              </Group>
-              <Group label="Stickers and props">
-                {PHOTO_STICKERS.map((id) => (
-                  <Chip
-                    key={id}
-                    on={config.stickers.includes(id)}
-                    onClick={() =>
-                      setConfig({
-                        stickers: config.stickers.includes(id)
-                          ? config.stickers.filter((s) => s !== id)
-                          : [...config.stickers, id],
-                      })
-                    }
-                  >
-                    {STICKER_NAMES[id]}
-                  </Chip>
-                ))}
-              </Group>
-              {config.stickers.includes("speech") ? (
-                <BubbleInput value={config.bubble} onCommit={(bubble) => setConfig({ bubble })} />
-              ) : null}
-            </div>
-          </details>
-        ) : null}
-
-        <section data-testid="booth-gallery" aria-label="My photos" className="flex flex-col gap-2 pt-3">
+      <div className="flex flex-col gap-3 p-4 pt-2">
+        <section data-testid="booth-gallery" aria-label="My photos" className="flex flex-col gap-2">
           <h3 className="text-13 font-medium text-secondary">My photos</h3>
           <PhotoGallery />
         </section>
         {galleryDialog}
       </div>
     </div>
-  );
-}
-
-function BubbleInput({ value, onCommit }: { value: string; onCommit: (text: string) => void }) {
-  const [text, setText] = useState(value);
-  const last = useRef(value);
-  useEffect(() => {
-    if (value !== last.current) {
-      last.current = value;
-      setText(value);
-    }
-  }, [value]);
-  return (
-    // oxlint-disable-next-line react/forbid-elements -- custom game chrome, styled by hand; Button/Hint/Label/Input do not fit
-    <label className="flex flex-col gap-1 text-12 text-secondary">
-      Speech bubble text
-      {/* oxlint-disable-next-line react/forbid-elements -- custom game chrome, styled by hand; Button/Hint/Label/Input do not fit */}
-      <input
-        className="rounded-md bg-layer-transparent-hover px-2 py-1 text-14 text-primary"
-        value={text}
-        maxLength={PHOTO_BUBBLE_MAX}
-        onChange={(e) => setText(e.target.value)}
-        onBlur={() => onCommit(text.trim())}
-        onKeyDown={(e) => e.key === "Enter" && onCommit(text.trim())}
-      />
-    </label>
   );
 }
 

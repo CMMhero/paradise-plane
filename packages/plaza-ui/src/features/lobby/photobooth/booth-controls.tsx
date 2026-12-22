@@ -1,0 +1,343 @@
+import {
+  PHOTO_BACKDROPS,
+  PHOTO_BUBBLE_MAX,
+  PHOTO_EXPRESSIONS,
+  PHOTO_FILTERS,
+  PHOTO_FRAMES,
+  PHOTO_LAYOUTS,
+  PHOTO_MAX_PEOPLE,
+  PHOTO_POSES,
+  PHOTO_STICKERS,
+  type PhotoConfig,
+  type PhotoExpression,
+  type PhotoPerson,
+  type PhotoPose,
+} from "@plaza/contracts";
+import {
+  Blend,
+  Crown,
+  Frame,
+  Image,
+  Images,
+  LayoutGrid,
+  LogOut,
+  PersonStanding,
+  Smile,
+  Sparkles,
+  Users,
+  Volume2,
+  VolumeX,
+} from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { PersonLink } from "../../profiles/profile-popup";
+import { BACKDROP_NAMES, FRAME_NAMES } from "./looks";
+import { EXPRESSIONS, POSES } from "./poses";
+import { BoothToolbar, OptionChip, OptionGroup, ToolbarMenu, ToolbarPill } from "./booth-toolbar";
+
+export const LAYOUT_NAMES = {
+  single: "Single",
+  grid4: "2x2 grid",
+  vertical4: "4 in a column",
+  wide: "Wide group",
+} as const;
+export const FILTER_NAMES = {
+  none: "None",
+  sepia: "Sepia",
+  mono: "Mono",
+  cool: "Cool",
+  warm: "Warm",
+  vivid: "Vivid",
+  vintage: "Vintage",
+} as const;
+export const STICKER_NAMES = {
+  partyhat: "🎉 Party hat",
+  sunglasses: "🕶️ Sunglasses",
+  crown: "👑 Crown",
+  speech: "💬 Speech bubble",
+  confetti: "🎊 Confetti",
+  hearts: "💕 Hearts",
+} as const;
+
+export type BoothControlsProps = {
+  host: boolean;
+  hostSub: string | null;
+  people: readonly PhotoPerson[];
+  /** You, in the session (your pose and face), or undefined. */
+  me: PhotoPerson | undefined;
+  config: PhotoConfig | undefined;
+  muted: boolean;
+  onPose: (pose: PhotoPose) => void;
+  onExpression: (expression: PhotoExpression) => void;
+  onConfig: (patch: Partial<PhotoConfig>) => void;
+  onMuted: (muted: boolean) => void;
+  onGallery: () => void;
+  /** Close the studio (host) or leave it (guest). */
+  onExit: () => void;
+};
+
+/** One control of the toolbar: what it is called and what its panel holds (none: it acts on tap). */
+export type BoothControl = {
+  id: string;
+  name: string;
+  text: string;
+  icon: ReactNode;
+  /** The panel's options; absent for a pill that acts on tap. */
+  panel?: ReactNode;
+  onClick?: () => void;
+  on?: boolean;
+};
+
+/**
+ * Every setting of the studio as toolbar controls, in the order people reach for them: who is in,
+ * your pose and face, then (host only) the look of the picture, then sound, your photos and the
+ * way out. Each opens a small panel or acts on tap; nothing the old option list had is gone.
+ */
+export function boothControls(p: BoothControlsProps): BoothControl[] {
+  const controls: BoothControl[] = [
+    {
+      id: "people",
+      name: `People in the studio: ${p.people.length} of ${PHOTO_MAX_PEOPLE}`,
+      text: `${p.people.length}/${PHOTO_MAX_PEOPLE}`,
+      icon: <Users />,
+      panel: (
+        <ol className="flex flex-col gap-0.5 px-1 pb-1 text-13" aria-label="People in the studio">
+          {p.people.map((person, i) => (
+            <li key={person.sub} className="flex min-w-0 items-center gap-2 rounded-md px-1 py-1">
+              <span className="w-4 shrink-0 text-right text-12 text-secondary tabular-nums">{i + 1}</span>
+              <span className="min-w-0 truncate">
+                <PersonLink sub={person.sub} name={person.name} />
+              </span>
+              {person.sub === p.hostSub ? (
+                <span className="ml-auto flex shrink-0 items-center gap-1 text-12 text-secondary">
+                  <Crown aria-hidden className="size-3.5" />
+                  Host
+                </span>
+              ) : null}
+            </li>
+          ))}
+        </ol>
+      ),
+    },
+    {
+      id: "pose",
+      name: `Your pose: ${p.me ? POSES[p.me.pose].name : "none"}`,
+      text: p.me ? POSES[p.me.pose].name : "Pose",
+      icon: <PersonStanding />,
+      panel: (
+        <OptionGroup label="Your pose">
+          {PHOTO_POSES.map((id) => (
+            <OptionChip key={id} on={p.me?.pose === id} onClick={() => p.onPose(id)}>
+              {POSES[id].emoji} {POSES[id].name}
+            </OptionChip>
+          ))}
+        </OptionGroup>
+      ),
+    },
+    {
+      id: "face",
+      name: `Your face: ${p.me ? EXPRESSIONS[p.me.expression].name : "none"}`,
+      text: p.me ? EXPRESSIONS[p.me.expression].name : "Face",
+      icon: <Smile />,
+      panel: (
+        <OptionGroup label="Your face">
+          {PHOTO_EXPRESSIONS.map((id) => (
+            <OptionChip key={id} on={p.me?.expression === id} onClick={() => p.onExpression(id)}>
+              {EXPRESSIONS[id].emoji} {EXPRESSIONS[id].name}
+            </OptionChip>
+          ))}
+        </OptionGroup>
+      ),
+    },
+  ];
+
+  const config = p.config;
+  if (p.host && config) {
+    const stickers = config.stickers;
+    controls.push(
+      {
+        id: "layout",
+        name: `Layout: ${LAYOUT_NAMES[config.layout]}`,
+        text: LAYOUT_NAMES[config.layout],
+        icon: <LayoutGrid />,
+        panel: (
+          <OptionGroup label="Layout">
+            {PHOTO_LAYOUTS.map((id) => (
+              <OptionChip key={id} on={config.layout === id} onClick={() => p.onConfig({ layout: id })}>
+                {LAYOUT_NAMES[id]}
+              </OptionChip>
+            ))}
+          </OptionGroup>
+        ),
+      },
+      {
+        id: "backdrop",
+        name: `Backdrop: ${BACKDROP_NAMES[config.backdrop]}`,
+        text: BACKDROP_NAMES[config.backdrop],
+        icon: <Image />,
+        panel: (
+          <OptionGroup label="Backdrop">
+            {PHOTO_BACKDROPS.map((id) => (
+              <OptionChip key={id} on={config.backdrop === id} onClick={() => p.onConfig({ backdrop: id })}>
+                {BACKDROP_NAMES[id]}
+              </OptionChip>
+            ))}
+          </OptionGroup>
+        ),
+      },
+      {
+        id: "frame",
+        name: `Frame: ${FRAME_NAMES[config.frame]}`,
+        text: FRAME_NAMES[config.frame],
+        icon: <Frame />,
+        panel: (
+          <OptionGroup label="Frame">
+            {PHOTO_FRAMES.map((id) => (
+              <OptionChip key={id} on={config.frame === id} onClick={() => p.onConfig({ frame: id })}>
+                {FRAME_NAMES[id]}
+              </OptionChip>
+            ))}
+          </OptionGroup>
+        ),
+      },
+      {
+        id: "filter",
+        name: `Filter: ${FILTER_NAMES[config.filter]}`,
+        text: config.filter === "none" ? "Filter" : FILTER_NAMES[config.filter],
+        icon: <Blend />,
+        on: config.filter !== "none",
+        panel: (
+          <OptionGroup label="Filter">
+            {PHOTO_FILTERS.map((id) => (
+              <OptionChip key={id} on={config.filter === id} onClick={() => p.onConfig({ filter: id })}>
+                {FILTER_NAMES[id]}
+              </OptionChip>
+            ))}
+          </OptionGroup>
+        ),
+      },
+      {
+        id: "props",
+        name: `Stickers and props: ${stickers.length} on`,
+        text: stickers.length > 0 ? `Props ${stickers.length}` : "Props",
+        icon: <Sparkles />,
+        on: stickers.length > 0,
+        panel: (
+          <div className="flex flex-col gap-2">
+            <OptionGroup label="Stickers and props">
+              {PHOTO_STICKERS.map((id) => (
+                <OptionChip
+                  key={id}
+                  on={stickers.includes(id)}
+                  onClick={() =>
+                    p.onConfig({
+                      stickers: stickers.includes(id) ? stickers.filter((s) => s !== id) : [...stickers, id],
+                    })
+                  }
+                >
+                  {STICKER_NAMES[id]}
+                </OptionChip>
+              ))}
+            </OptionGroup>
+            {stickers.includes("speech") ? (
+              <BubbleInput value={config.bubble} onCommit={(bubble) => p.onConfig({ bubble })} />
+            ) : null}
+          </div>
+        ),
+      },
+    );
+  }
+
+  controls.push(
+    {
+      id: "sound",
+      name: p.muted
+        ? "Sounds off: turn the countdown and shutter sounds on"
+        : "Sounds on: mute the countdown and shutter",
+      text: "",
+      icon: p.muted ? <VolumeX /> : <Volume2 />,
+      on: !p.muted,
+      onClick: () => p.onMuted(!p.muted),
+    },
+    { id: "photos", name: "My photos", text: "Photos", icon: <Images />, onClick: p.onGallery },
+    {
+      id: "exit",
+      name: p.host ? "Close studio" : "Leave the studio",
+      text: p.host ? "Close" : "Leave",
+      icon: <LogOut />,
+      onClick: p.onExit,
+    },
+  );
+  return controls;
+}
+
+/** The studio's settings in one scrolling row. */
+export function BoothControls(props: BoothControlsProps) {
+  return (
+    <BoothToolbar label="Photo settings">
+      {boothControls(props).map((c) =>
+        c.panel ? (
+          <ToolbarMenu
+            key={c.id}
+            icon={c.icon}
+            text={c.text}
+            name={c.name}
+            on={c.on}
+            heading={panelTitle(c.id)}
+            testId={c.id}
+          >
+            {c.panel}
+          </ToolbarMenu>
+        ) : (
+          <ToolbarPill
+            key={c.id}
+            icon={c.icon}
+            text={c.text}
+            name={c.name}
+            on={c.on}
+            aria-pressed={c.id === "sound" ? c.on : undefined}
+            data-testid={`booth-tool-${c.id}`}
+            onClick={c.onClick}
+          />
+        ),
+      )}
+    </BoothToolbar>
+  );
+}
+
+const PANEL_TITLES: Record<string, string> = {
+  people: "People in the studio",
+  pose: "Your pose",
+  face: "Your face",
+  layout: "Layout",
+  backdrop: "Backdrop",
+  frame: "Frame",
+  filter: "Filter",
+  props: "Stickers and props",
+};
+export const panelTitle = (id: string): string => PANEL_TITLES[id] ?? id;
+
+function BubbleInput({ value, onCommit }: { value: string; onCommit: (text: string) => void }) {
+  const [text, setText] = useState(value);
+  const last = useRef(value);
+  useEffect(() => {
+    if (value !== last.current) {
+      last.current = value;
+      setText(value);
+    }
+  }, [value]);
+  return (
+    // oxlint-disable-next-line react/forbid-elements -- custom game chrome, styled by hand; Button/Hint/Label/Input do not fit
+    <label className="flex flex-col gap-1 px-1 pb-1 text-12 text-secondary">
+      Speech bubble text
+      {/* oxlint-disable-next-line react/forbid-elements -- custom game chrome, styled by hand; Button/Hint/Label/Input do not fit */}
+      <input
+        className="min-h-9 rounded-md bg-layer-transparent-hover px-2 py-1 text-14 text-primary outline-none focus-visible:ring-2 focus-visible:ring-accent-primary pointer-coarse:min-h-11"
+        value={text}
+        maxLength={PHOTO_BUBBLE_MAX}
+        onChange={(e) => setText(e.target.value)}
+        onBlur={() => onCommit(text.trim())}
+        onKeyDown={(e) => e.key === "Enter" && onCommit(text.trim())}
+      />
+    </label>
+  );
+}

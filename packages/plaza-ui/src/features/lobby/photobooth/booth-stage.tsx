@@ -1,113 +1,108 @@
+import { Camera, Hourglass, Square } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "../../../components/ui/button";
+import { ShotProgress } from "./booth-grid";
+import type { Sequence } from "./sequence";
 
 export type BoothStageProps = {
-  /** The live preview canvas. */
+  /** The live preview canvas with its cell marks. */
   preview: ReactNode;
+  /** The one-row settings toolbar (`BoothControls`). */
+  toolbar: ReactNode;
   phase: string;
   host: boolean;
   people: number;
-  /** The big digit while counting 3-2-1, else null. */
-  countLabel: string | null;
-  flash: boolean;
+  sequence: Sequence;
   onStart: () => void;
   onCancel: () => void;
-  /** Close the studio (host) or leave it (guest). */
-  onExit: () => void;
 };
 
 /**
- * The pinned top of the studio panel: the live preview with its countdown, flash and status
- * overlays, then one big shutter button. It sticks to the top of the panel's scroller so the
- * options and the gallery below scroll underneath it. On a short landscape phone it lays the
- * preview and the buttons side by side so neither is pushed off the screen.
+ * The pinned top of the studio panel: the live preview, a thin progress bar for a strip, then one
+ * row with the shutter and every setting. It sticks to the top of the panel's scroller so the
+ * gallery below scrolls underneath it, and its chrome stays under ~70 px so the preview is large
+ * while people pose. On a short landscape phone the preview and the row sit side by side.
  */
-export function BoothStage({
-  preview,
-  phase,
-  host,
-  people,
-  countLabel,
-  flash,
-  onStart,
-  onCancel,
-  onExit,
-}: BoothStageProps) {
+export function BoothStage({ preview, toolbar, phase, host, people, sequence, onStart, onCancel }: BoothStageProps) {
   const counting = phase === "countdown";
   const composing = phase === "composing";
   const busy = counting || composing;
-  const status = composing ? "Developing..." : counting ? "Hold still..." : "";
+  const status = composing
+    ? "Developing..."
+    : counting
+      ? sequence.total > 1 && sequence.active !== null
+        ? `Hold still for shot ${sequence.active + 1} of ${sequence.total}...`
+        : "Hold still..."
+      : "";
+  const shootName = people > 1 ? "Take photo for everyone" : "Take photo";
   return (
     <div
       data-testid="booth-stage"
-      className="sticky top-0 z-10 flex flex-col gap-2 bg-surface-1 px-4 pt-3 pb-3 [@media(max-height:500px)]:flex-row [@media(max-height:500px)]:items-center"
+      className="sticky top-0 z-10 flex flex-col gap-2 bg-surface-1 px-4 pt-3 pb-2 [@media(max-height:500px)]:flex-row [@media(max-height:500px)]:items-center"
     >
-      <div
-        data-testid="booth-preview"
-        className="relative mx-auto flex w-full max-w-80 justify-center [@media(max-height:500px)]:mx-0 [@media(max-height:500px)]:w-auto [@media(max-height:500px)]:max-w-[45%]"
-      >
-        {preview}
-        {flash ? <div className="pointer-events-none absolute inset-0 rounded-md bg-white/90" aria-hidden /> : null}
-        {countLabel ? (
-          <div
-            data-testid="booth-countdown"
-            className="pointer-events-none absolute inset-0 flex items-center justify-center text-[clamp(48px,18vw,96px)] leading-none font-bold text-white drop-shadow-lg"
-            aria-live="assertive"
-          >
-            {countLabel}
-          </div>
-        ) : null}
-        {composing ? (
-          <div
-            data-testid="booth-developing"
-            role="status"
-            className="absolute inset-0 flex items-center justify-center rounded-md bg-black/40 text-14 text-white"
-          >
-            Developing...
-          </div>
-        ) : null}
-        {phase === "error" ? (
-          <p
-            role="alert"
-            className="absolute inset-0 flex items-center justify-center rounded-md bg-black/60 p-4 text-center text-14 text-white"
-          >
-            The picture could not be made in this browser.
-          </p>
-        ) : null}
+      <div className="flex min-w-0 flex-col gap-1.5 [@media(max-height:500px)]:max-w-[45%]">
+        <div
+          data-testid="booth-preview"
+          className="relative mx-auto flex w-full max-w-96 justify-center [@media(max-height:500px)]:mx-0"
+        >
+          {preview}
+          {composing ? (
+            <div
+              data-testid="booth-developing"
+              role="status"
+              className="absolute inset-0 flex items-center justify-center rounded-md bg-black/40 text-14 text-white"
+            >
+              Developing...
+            </div>
+          ) : null}
+          {phase === "error" ? (
+            <p
+              role="alert"
+              className="absolute inset-0 flex items-center justify-center rounded-md bg-black/60 p-4 text-center text-14 text-white"
+            >
+              The picture could not be made in this browser.
+            </p>
+          ) : null}
+        </div>
+        <ShotProgress sequence={sequence} />
       </div>
 
-      <div className="flex min-w-0 flex-col gap-2 [@media(max-height:500px)]:flex-1">
+      <div data-testid="booth-row" className="flex h-11 min-w-0 items-center gap-1 [@media(max-height:500px)]:flex-1">
         {host ? (
-          <Button
-            data-testid="booth-shutter"
-            className="h-12 min-h-12 w-full text-16 max-sm:h-12 pointer-coarse:h-14"
-            disabled={busy}
-            aria-busy={busy}
-            onClick={onStart}
-          >
-            {counting
-              ? "Smile..."
-              : composing
-                ? "Developing..."
-                : people > 1
-                  ? "📸 Take photo for everyone"
-                  : "📸 Take photo"}
-          </Button>
-        ) : (
-          <p data-testid="booth-wait" className="rounded-md bg-layer-2 px-3 py-2 text-center text-13 text-secondary">
-            The host starts the countdown.
-          </p>
-        )}
-        <div className="flex gap-2">
-          {host && busy ? (
-            <Button variant="secondary" className="h-11 max-sm:h-11 flex-1" onClick={onCancel}>
+          busy && counting ? (
+            <Button
+              data-testid="booth-stop"
+              variant="secondary"
+              className="h-11 min-h-11 shrink-0 gap-1.5 rounded-full px-4 text-14 max-sm:h-11"
+              onClick={onCancel}
+            >
+              <Square aria-hidden className="size-3.5 fill-current" />
               Stop
             </Button>
-          ) : null}
-          <Button variant="secondary" className="h-11 max-sm:h-11 flex-1" onClick={onExit}>
-            {host ? "Close studio" : "Leave"}
-          </Button>
-        </div>
+          ) : (
+            <Button
+              data-testid="booth-shutter"
+              aria-label={shootName}
+              className="h-11 min-h-11 shrink-0 gap-1.5 rounded-full px-4 text-14 font-semibold max-sm:h-11"
+              disabled={busy}
+              aria-busy={busy}
+              onClick={onStart}
+            >
+              <Camera aria-hidden className="size-4.5" />
+              {composing ? "Wait" : sequence.total > 1 ? `Take ${sequence.total}` : "Take"}
+            </Button>
+          )
+        ) : (
+          <p
+            data-testid="booth-wait"
+            className="flex h-8 shrink-0 items-center gap-1 rounded-full bg-layer-2 px-2.5 text-12 text-secondary"
+          >
+            <Hourglass aria-hidden className="size-3.5" />
+            Host shoots
+            <span className="sr-only">: the host starts the countdown.</span>
+          </p>
+        )}
+        {toolbar}
         <p className="sr-only" role="status" data-testid="booth-status">
           {status}
         </p>

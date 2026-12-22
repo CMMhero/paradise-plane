@@ -8,6 +8,15 @@ Date format: YYYY-MM-DD. Commit references point to this repository.
 
 ## 2026-12-22
 
+### Version 2.41.3
+
+- **2.41.2 to 2.41.3, patch.** Plaza 2.41.3 vendored into Space. No Space
+  migration. Operator step: the Plaza deploy (its server gains an optional `cell`
+  on photo sessions). Why patch: small polish on top of 2.41.2.
+  - Collection book: arrow keys turn the pages from anywhere on the page.
+  - Photo booth: one-row settings toolbar, live 2x2 grid, retake of one shot.
+  - Lobby: no resting focus ring on the room.
+
 ### Version 2.41.2
 
 - **2.41.1 to 2.41.2, patch.** Plaza 2.41.2 vendored into Space plus small-screen
