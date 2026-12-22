@@ -198,3 +198,13 @@
     0 0 4px --alpha(var(--background-color-accent-primary) / 40%) !important;
   will-change: transform, opacity;
 }
+
+/*
+ * Paradise: one Wrapped indicator on the Space home page. Space's own banner (home/wrapped-banner)
+ * is the entry; Plaza's WrappedHome (welcome overlay + replay banner) is hardwired into the Plaza
+ * home board with no switch, so it is hidden here. Plaza's own pages (/plaza, /plaza/wrapped) are
+ * not inside the marked wrapper and keep theirs. Drop this once @plaza/ui can turn it off.
+ */
+[data-space-home-board] :is(.wr-banner, .wr-welcome) {
+  display: none !important;
+}

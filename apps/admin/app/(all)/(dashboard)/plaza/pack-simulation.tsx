@@ -6,7 +6,15 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { FINISHES, RARITIES, type Finish, type PackKind, type Pull, type Rarity } from "@plaza/contracts";
+import {
+  FINISHES,
+  RARITIES,
+  type Finish,
+  type PackCategory,
+  type PackKind,
+  type Pull,
+  type Rarity,
+} from "@plaza/contracts";
 import { Button } from "@plane/propel/button";
 // components
 import { StatCard } from "@/components/common/paradise";
@@ -29,11 +37,13 @@ import {
   rarityLabel,
   type Tally,
 } from "./pack-simulation-model";
-import { PACK_TIERS, tierOf } from "./pack-tiers";
+import { CATEGORY_OPTIONS, PACK_TIERS, categoryFromValue, packLine, tierOf, tierOptionLabel } from "./pack-tiers";
 
 const TEXT = {
   intro: "Open pretend packs with the real roll and the real card catalog. Nothing is saved and nobody gets a card.",
-  tier: "Pack tier",
+  tier: "Pack size",
+  category: "Category",
+  tallyNote: "Odds are for the whole pack; a small category can lack a rarity and then rolls the nearest one it has.",
   unreleased: "Include unreleased series",
   one: "Open one pack",
   openAnother: "Open another",
@@ -162,6 +172,7 @@ const chip = (active: boolean) =>
 export function PackSimulation() {
   const reduced = usePrefersReducedMotion();
   const [kind, setKind] = useState<PackKind>("standard");
+  const [category, setCategory] = useState("");
   const [includeUnreleased, setIncludeUnreleased] = useState(false);
   const [stepwise, setStepwise] = useState(true);
   const [pulls, setPulls] = useState<{ key: string; pull: Pull }[] | null>(null);
@@ -189,7 +200,7 @@ export function PackSimulation() {
   };
 
   const openPack = () => {
-    const next = openOne(kind, catalog);
+    const next = openOne(kind, catalog, Math.random, categoryFromValue(category) as PackCategory);
     packNo.current += 1;
     const pack = packNo.current;
     setPulls(next.map((pull, slot) => ({ key: `${pack}-${slot}`, pull })));
@@ -202,6 +213,7 @@ export function PackSimulation() {
     setRunning({ done: 0, total });
     const result = await openMany({
       kind,
+      category: categoryFromValue(category) as PackCategory,
       total,
       catalog,
       isCancelled: () => run.current !== mine,
@@ -235,7 +247,24 @@ export function PackSimulation() {
           >
             {PACK_TIERS.map((t) => (
               <option key={t.kind} value={t.kind}>
-                {t.name} ({t.rank}), {t.cards} cards
+                {tierOptionLabel(t)} ({t.rank})
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1.5 text-13 font-medium text-primary">
+          {TEXT.category}
+          <select
+            value={category}
+            onChange={(e) => {
+              setCategory(e.target.value);
+              reset();
+            }}
+            className="font-normal rounded-md border border-subtle bg-surface-1 px-2 py-1.5 text-13 text-primary focus:border-accent-strong focus:outline-none"
+          >
+            {CATEGORY_OPTIONS.map((c) => (
+              <option key={c.value} value={c.value}>
+                {c.label}
               </option>
             ))}
           </select>
@@ -253,7 +282,9 @@ export function PackSimulation() {
             {TEXT.unreleased}
           </label>
         )}
-        <span className="pb-1.5 text-11 text-tertiary">{tier.hint}.</span>
+        <span className="pb-1.5 text-11 text-tertiary">
+          {packLine(kind, categoryFromValue(category))}. {tier.hint}.
+        </span>
       </div>
 
       <div className="flex flex-col gap-3">
@@ -286,6 +317,7 @@ export function PackSimulation() {
             </>
           )}
         </div>
+        {pulls && <p className="text-13 font-medium text-primary">{packLine(kind, categoryFromValue(category))}</p>}
         {pulls && (
           <ul className="grid grid-cols-2 gap-2 md:grid-cols-4" aria-live="polite">
             {pulls.map(({ key, pull }, i) => (
@@ -315,6 +347,10 @@ export function PackSimulation() {
           <p className="text-13 text-tertiary">{TEXT.tallyEmpty}</p>
         ) : (
           <div className="flex flex-col gap-4">
+            <p className="text-13 font-medium text-primary">
+              {packLine(kind, categoryFromValue(category))}
+              <span className="font-normal text-tertiary">. {TEXT.tallyNote}</span>
+            </p>
             <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
               <StatCard label={TEXT.packs} value={tally.packs.toLocaleString("en-US")} />
               <StatCard label={TEXT.cards} value={tally.cards.toLocaleString("en-US")} />

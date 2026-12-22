@@ -136,8 +136,11 @@ export type TInstanceSettingsError = {
   error?: string;
 };
 
-/** Plaza card pack tiers, cheapest first. Mirrors Plaza's pack kinds. */
-export type TPlazaPackKind = "standard" | "premium" | "deluxe" | "elite" | "god";
+/** Plaza card pack kinds, smallest first (mini is XS, standard S, premium M, deluxe L, elite XL). Mirrors Plaza's pack kinds. */
+export type TPlazaPackKind = "mini" | "standard" | "premium" | "deluxe" | "elite" | "god";
+
+/** A pack's category: a Plaza collection id, or null for a Mixed pack. */
+export type TPlazaPackCategory = string | null;
 
 /** Org levels a gift can target. */
 export type TPlazaPackLevel =
@@ -151,7 +154,13 @@ export type TPlazaPackLevel =
   | "director";
 
 /** `GET`/`PUT /api/instances/plaza/packs/daily/`. */
-export type TPlazaDailyPack = { enabled: boolean; base_tier: TPlazaPackKind; streak_bonus: boolean; notify: boolean };
+export type TPlazaDailyPack = {
+  enabled: boolean;
+  base_tier: TPlazaPackKind;
+  base_category: TPlazaPackCategory;
+  streak_bonus: boolean;
+  notify: boolean;
+};
 
 /** `GET /api/instances/plaza/packs/options/`: the choices for the gift form. */
 export type TPlazaPackOptions = {
@@ -172,6 +181,8 @@ export type TPlazaPackGift = {
   gift_id: string;
   recipients: TPlazaPackRecipients;
   kind: TPlazaPackKind;
+  /** Omitted or null: a Mixed pack. */
+  category?: TPlazaPackCategory;
   count: number;
   message?: string;
 };
@@ -180,6 +191,7 @@ export type TPlazaPackGiftPreview = {
   recipients: number;
   total_packs: number;
   kind: TPlazaPackKind;
+  category?: TPlazaPackCategory;
   count: number;
   sample: { sub: string; name: string }[];
   skipped: number;
@@ -198,6 +210,7 @@ export type TPlazaPackGiftRecord = {
   id: string;
   sent_by: { sub: string; name: string };
   kind: TPlazaPackKind;
+  category?: TPlazaPackCategory;
   count: number;
   message: string | null;
   audience: string;

@@ -19,6 +19,7 @@ import {
   type Catalog,
   type CardDef,
   type Finish,
+  type PackCategory,
   type PackKind,
   type Pull,
   type Rarity,
@@ -149,8 +150,12 @@ export const percent = (share: number): string => {
 export const packShare = (tally: Tally, count: number): number => (tally.packs > 0 ? count / tally.packs : 0);
 
 /** One pretend pack: the real roll with the browser's `Math.random`. */
-export const openOne = (kind: PackKind, catalog: Catalog, rng: Rng = Math.random): Pull[] =>
-  rollPackOf(kind, rng, catalog);
+export const openOne = (
+  kind: PackKind,
+  catalog: Catalog,
+  rng: Rng = Math.random,
+  category: PackCategory = null
+): Pull[] => rollPackOf(kind, rng, catalog, { category });
 
 /**
  * Opens `total` packs in slices of `chunk`, awaiting `yieldToUi` between slices so the page stays
@@ -158,6 +163,8 @@ export const openOne = (kind: PackKind, catalog: Catalog, rng: Rng = Math.random
  */
 export async function openMany(opts: {
   kind: PackKind;
+  /** The collection to draw from; null or absent is Mixed. */
+  category?: PackCategory;
   total: number;
   catalog: Catalog;
   rng?: Rng;
@@ -166,13 +173,13 @@ export async function openMany(opts: {
   onProgress?: (tally: Tally) => void;
   isCancelled?: () => boolean;
 }): Promise<Tally> {
-  const { kind, total, catalog, rng = Math.random, chunk = 250, onProgress, isCancelled } = opts;
+  const { kind, category = null, total, catalog, rng = Math.random, chunk = 250, onProgress, isCancelled } = opts;
   const yieldToUi = opts.yieldToUi ?? (() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
   const tally = emptyTally();
   while (tally.packs < total) {
     if (isCancelled?.()) break;
     const stop = Math.min(total, tally.packs + chunk);
-    while (tally.packs < stop) addPack(tally, rollPackOf(kind, rng, catalog));
+    while (tally.packs < stop) addPack(tally, rollPackOf(kind, rng, catalog, { category }));
     onProgress?.(tally);
     // oxlint-disable-next-line no-await-in-loop -- the loop yields on purpose, so the UI stays alive
     if (tally.packs < total) await yieldToUi();

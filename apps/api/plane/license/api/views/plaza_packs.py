@@ -21,6 +21,7 @@ pengiriman pertamanya sudah tercatat.
 
 # Python imports
 import logging
+import re
 import uuid
 
 # Third party imports
@@ -39,7 +40,9 @@ from plane.plaza.token import kunci_oidc
 JALUR_DASAR = "/api/collection/admin"
 BATAS_BACA_DETIK = 5
 BATAS_KIRIM_DETIK = 30
-JENIS_PAKET = ("standard", "premium", "deluxe", "elite", "god")
+JENIS_PAKET = ("mini", "standard", "premium", "deluxe", "elite", "god")
+MAKS_PANJANG_KATEGORI = 64
+POLA_KATEGORI = re.compile(r"[a-z0-9_-]+")
 LEVEL = (
     "staff",
     "leader",
@@ -56,6 +59,8 @@ MAKS_ANGGOTA = 2000
 MAKS_ID = 500
 MAKS_PANJANG_ID = 100
 BIDANG_HARIAN = {"enabled": bool, "base_tier": str, "streak_bonus": bool, "notify": bool}
+# `base_category` boleh null (Mixed) dan boleh belum ada pada Plaza lama, jadi dicek terpisah.
+BIDANG_HARIAN_PUT = (*BIDANG_HARIAN, "base_category")
 
 logger = logging.getLogger("plane.api")
 
@@ -156,14 +161,25 @@ def _teks_detail(jawaban) -> str:
     return detail[:200] if isinstance(detail, str) else ""
 
 
+def kategori_sah(nilai) -> bool:
+    """Kategori paket: null (Mixed) atau id koleksi singkat. Id sebenarnya divalidasi Plaza."""
+    return nilai is None or (
+        isinstance(nilai, str) and len(nilai) <= MAKS_PANJANG_KATEGORI and POLA_KATEGORI.fullmatch(nilai) is not None
+    )
+
+
 def _harian_bersih(isi: dict) -> dict:
-    """Hanya empat bidang paket harian yang diteruskan; bentuk lain dianggap rusak."""
+    """Hanya bidang paket harian yang diteruskan; bentuk lain dianggap rusak."""
     hasil = {}
     for bidang, tipe in BIDANG_HARIAN.items():
         nilai = isi.get(bidang)
         if not isinstance(nilai, tipe):
             raise _GagalPlaza("Plaza sent daily-pack settings Space could not read.")
         hasil[bidang] = nilai
+    kategori = isi.get("base_category")
+    if not kategori_sah(kategori):
+        raise _GagalPlaza("Plaza sent daily-pack settings Space could not read.")
+    hasil["base_category"] = kategori
     return hasil
 
 
@@ -215,11 +231,15 @@ def _badan_hadiah(data) -> dict:
         raise ValueError("The gift ID must be a UUID.")
     jenis = data.get("kind")
     if jenis not in JENIS_PAKET:
-        raise ValueError("Unknown pack tier.")
+        raise ValueError("Unknown pack size.")
     jumlah = data.get("count")
     if isinstance(jumlah, bool) or not isinstance(jumlah, int) or not 1 <= jumlah <= MAKS_JUMLAH:
         raise ValueError(f"Packs per member must be a whole number from 1 to {MAKS_JUMLAH}.")
     badan = {"gift_id": gift_id, "recipients": _penerima(data.get("recipients")), "kind": jenis, "count": jumlah}
+    if "category" in data:
+        if not kategori_sah(data["category"]):
+            raise ValueError("The pack category is not valid.")
+        badan["category"] = data["category"]
     pesan = data.get("message")
     if pesan is not None:
         if not isinstance(pesan, str) or len(pesan) > MAKS_PESAN:
@@ -251,10 +271,13 @@ class InstancePlazaDailyPackEndpoint(_DasarPaket):
 
     def put(self, request):
         data = request.data if isinstance(request.data, dict) else None
-        if not data or any(k not in BIDANG_HARIAN for k in data):
-            return _galat("Send at least one of: enabled, base_tier, streak_bonus, notify.", 400)
+        if not data or any(k not in BIDANG_HARIAN_PUT for k in data):
+            return _galat("Send at least one of: enabled, base_tier, base_category, streak_bonus, notify.", 400)
         for bidang, nilai in data.items():
-            if not isinstance(nilai, BIDANG_HARIAN[bidang]):
+            if bidang == "base_category":
+                if not kategori_sah(nilai):
+                    return _galat("The pack category is not valid.", 400)
+            elif not isinstance(nilai, BIDANG_HARIAN[bidang]):
                 return _galat(f"'{bidang}' has the wrong type.", 400)
         if "base_tier" in data and data["base_tier"] not in JENIS_PAKET:
             return _galat("Unknown pack tier.", 400)
@@ -264,7 +287,7 @@ class InstancePlazaDailyPackEndpoint(_DasarPaket):
             sebelum = _harian_bersih(sebelum)
             _, sesudah = _panggil_plaza(request, "PUT", "/daily-pack", dict(data))
             sesudah = _harian_bersih(sesudah)
-            berubah = {k: [sebelum[k], sesudah[k]] for k in BIDANG_HARIAN if sebelum[k] != sesudah[k]}
+            berubah = {k: [sebelum[k], sesudah[k]] for k in BIDANG_HARIAN_PUT if sebelum[k] != sesudah[k]}
             ringkas = ", ".join(f"{k} {v[0]} -> {v[1]}" for k, v in berubah.items()) or "no change"
             catat_godmode(
                 request,
@@ -321,12 +344,14 @@ class InstancePlazaPackGiftsEndpoint(_DasarPaket):
                     object_pk=badan["gift_id"],
                     changes={"packs": [0, isi.get("total_packs")]},
                     detail=(
-                        f"Gifted {badan['count']} {badan['kind']} pack(s) to {isi.get('recipients')} member(s) "
+                        f"Gifted {badan['count']} {badan.get('category') or 'mixed'} {badan['kind']} pack(s) "
+                        f"to {isi.get('recipients')} member(s) "
                         f"({isi.get('total_packs')} packs, audience {badan['recipients']['mode']})"
                     ),
                     extra={
                         "gift_id": badan["gift_id"],
                         "tier": badan["kind"],
+                        "category": badan.get("category"),
                         "count": badan["count"],
                         "recipients": isi.get("recipients"),
                         "total_packs": isi.get("total_packs"),
@@ -351,7 +376,7 @@ class InstancePlazaPackGiftPreviewEndpoint(_DasarPaket):
 
         def kerja():
             _, isi = _panggil_plaza(request, "POST", "/gift/preview", badan)
-            kunci = ("recipients", "total_packs", "kind", "count", "sample", "skipped", "already_sent")
+            kunci = ("recipients", "total_packs", "kind", "category", "count", "sample", "skipped", "already_sent")
             return _ok({k: isi[k] for k in kunci if k in isi})
 
         return self._jalankan(request, kerja)

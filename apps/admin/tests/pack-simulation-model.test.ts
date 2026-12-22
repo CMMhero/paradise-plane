@@ -6,9 +6,10 @@
  */
 
 import { describe, expect, it } from "vite-plus/test";
-import { PACK_KINDS, PACK_SPECS, RARITIES } from "@plaza/contracts";
+import { PACK_CATEGORIES, PACK_KINDS, PACK_SPECS, RARITIES } from "@plaza/contracts";
 import {
   addPack,
+  cardOf,
   catalogFor,
   emptyTally,
   expectedOdds,
@@ -80,6 +81,34 @@ describe("the real roll", () => {
       const pulls = openOne(kind, catalog, seeded(7));
       expect(pulls).toHaveLength(PACK_SPECS[kind].size);
     }
+  });
+
+  it("opens a category pack from that collection's cards", () => {
+    const category = PACK_CATEGORIES[0]!.id;
+    const pulls = openOne("deluxe", catalog, seeded(11), category);
+    expect(pulls).toHaveLength(12);
+    const own = new Set(
+      catalog.byCategory
+        ?.get(category)
+        ?.byRarity.get("rare")
+        ?.map((c) => c.id)
+    );
+    expect(own.size).toBeGreaterThan(0);
+    for (const pull of pulls) expect(cardOf(pull.cardId)?.collection).toBe(category);
+  });
+
+  it("openMany honours the category", async () => {
+    const category = PACK_CATEGORIES[0]!.id;
+    const tally = await openMany({
+      kind: "mini",
+      category,
+      total: 20,
+      catalog,
+      rng: seeded(5),
+      yieldToUi: async () => {},
+    });
+    expect(tally.packs).toBe(20);
+    expect(tally.cards).toBe(60);
   });
 
   it("only draws released cards unless asked", () => {

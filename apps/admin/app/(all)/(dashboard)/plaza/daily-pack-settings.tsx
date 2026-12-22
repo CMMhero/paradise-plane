@@ -14,7 +14,15 @@ import { ToggleSwitch } from "@plane/ui";
 // components
 import { SettingRow } from "@/components/common/paradise";
 // local
-import { PACK_TIERS, errorText, tierOf } from "./pack-tiers";
+import {
+  CATEGORY_OPTIONS,
+  PACK_TIERS,
+  categoryFromValue,
+  errorText,
+  packLine,
+  tierOf,
+  tierOptionLabel,
+} from "./pack-tiers";
 
 const service = new InstancePlazaPacksService();
 
@@ -26,7 +34,8 @@ const TEXT = {
   saved: "Saved.",
   save: "Save",
   enabled: { title: "Daily free pack", help: "Every active member can open one free pack a day." },
-  tier: { title: "Base pack", help: "The tier of the daily pack." },
+  tier: { title: "Base pack size", help: "The size of the daily pack." },
+  category: { title: "Base category", help: "The collection the daily pack draws from. Mixed draws from all of them." },
   streak: { title: "Streak bonus", help: "A longer daily streak upgrades the pack." },
   notify: { title: "Daily reminder", help: "Notify members when their free pack is ready." },
 };
@@ -87,7 +96,7 @@ function Editor() {
           description={TEXT.tier.help}
           note={
             <div className="text-11 text-tertiary">
-              {tierOf(value.base_tier).cards} cards. {tierOf(value.base_tier).hint}.
+              {packLine(value.base_tier, value.base_category)}. {tierOf(value.base_tier).hint}.
             </div>
           }
           control={
@@ -99,7 +108,25 @@ function Editor() {
             >
               {PACK_TIERS.map((t) => (
                 <option key={t.kind} value={t.kind}>
-                  {t.name} ({t.rank})
+                  {tierOptionLabel(t)} ({t.rank})
+                </option>
+              ))}
+            </select>
+          }
+        />
+        <SettingRow
+          title={TEXT.category.title}
+          description={TEXT.category.help}
+          control={
+            <select
+              aria-label={TEXT.category.title}
+              value={value.base_category ?? ""}
+              onChange={(e) => change({ base_category: categoryFromValue(e.target.value) })}
+              className="rounded-md border border-subtle bg-surface-1 px-2 py-1.5 text-13 text-primary focus:border-accent-strong focus:outline-none"
+            >
+              {CATEGORY_OPTIONS.map((c) => (
+                <option key={c.value} value={c.value}>
+                  {c.label}
                 </option>
               ))}
             </select>
