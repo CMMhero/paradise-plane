@@ -19,7 +19,12 @@ export type CommandDeps = {
   message: ((sub: string) => void) | null;
   /** Walks to the nearest free seat and sits; false when the room has none free. */
   sitNearest: () => boolean;
-  setAway: (on: boolean) => void;
+  /** /afk: flips between away and here; returns the new state (true = away). */
+  toggleAway: () => boolean;
+  /** Remembers where you stand, just before a jump that /back can undo (/tp, /room). */
+  rememberPlace: () => void;
+  /** /back: goes to where you were before your last jump; false when there is nowhere to go back to. */
+  goBack: () => boolean;
   open: (panel: "collection" | "pack" | "showcase" | "look") => void;
   /** Plays an emote where you stand (the room's own emote event). */
   emote: (emote: LobbyEmote) => void;
@@ -92,12 +97,10 @@ function runCommand(command: ParsedCommand, deps: CommandDeps): void {
       return command.text
         ? say(`Opened your messages with ${command.person.name}. Send your message there.`)
         : undefined;
-    case "away":
-      deps.setAway(true);
-      return say("You show as away. Type /back when you return.");
+    case "afk":
+      return say(deps.toggleAway() ? "You show as away. Move or type /afk again to come back." : "You show as here again.");
     case "back":
-      deps.setAway(false);
-      return say("Welcome back.");
+      return say(deps.goBack() ? "Going back." : "You have not jumped anywhere yet, so there is nowhere to go back to.");
     case "where": {
       const found = deps.online.find((one) => one.sub === command.person.sub);
       if (!found) return say(`${command.person.name} is not in the lobby right now.`);
@@ -116,6 +119,7 @@ function runCommand(command: ParsedCommand, deps: CommandDeps): void {
     case "look":
       return deps.open(command.name);
     case "tp":
+      deps.rememberPlace();
       return publish({ kind: "command", command: { cmd: "tp", to: command.person.sub } });
     case "bring":
     case "unmute":
@@ -127,6 +131,7 @@ function runCommand(command: ParsedCommand, deps: CommandDeps): void {
         command: { cmd: command.name, sub: command.person.sub, minutes: command.minutes },
       });
     case "room":
+      deps.rememberPlace();
       return publish({ kind: "command", command: { cmd: "room", room: command.room.id } });
   }
 }

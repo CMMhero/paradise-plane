@@ -63,7 +63,7 @@ const COMMAND_ICON: Record<LobbyCommandName, LucideIcon> = {
   dm: MessageSquare,
   invite: UserPlus,
   status: StickyNote,
-  away: Moon,
+  afk: Moon,
   back: Sun,
   where: MapPin,
   follow: Footprints,

@@ -2,7 +2,7 @@ import { PHOTO_MAX_PEOPLE } from "@plaza/contracts";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "../../components/ui/dialog";
-import { BoothControls } from "./photobooth/booth-controls";
+import { BoothDock } from "./photobooth/booth-controls";
 import { GridCells, ReviewCells } from "./photobooth/booth-grid";
 import { BoothStage } from "./photobooth/booth-stage";
 import { BoothPreview } from "./photobooth/booth-preview";
@@ -281,7 +281,7 @@ export function PhotoBoothPanel({ object }: ObjectPanelProps) {
 
   const plan = planLayout(config?.layout ?? "single", config?.frame ?? "classic");
   return (
-    <div className="flex flex-col">
+    <div className="h-full min-h-0">
       <BoothStage
         preview={
           <BoothPreview scene={sceneNow} width={384}>
@@ -293,19 +293,17 @@ export function PhotoBoothPanel({ object }: ObjectPanelProps) {
             />
           </BoothPreview>
         }
-        toolbar={
-          <BoothControls
+        header={header}
+        dock={
+          <BoothDock
             host={view.host}
             hostSub={view.session?.host ?? null}
             people={people}
             me={me}
             config={config}
-            muted={view.muted}
             onPose={(pose) => store.pose(pose)}
             onExpression={(expression) => store.expression(expression)}
             onConfig={(patch) => store.config(patch)}
-            onMuted={(muted) => store.setMuted(muted)}
-            onGallery={() => setGallery(true)}
             onExit={() => (view.host ? store.end() : store.leave())}
           />
         }
@@ -316,13 +314,7 @@ export function PhotoBoothPanel({ object }: ObjectPanelProps) {
         onStart={() => store.start()}
         onCancel={() => store.cancel()}
       />
-      <div className="flex flex-col gap-3 p-4 pt-2">
-        <section data-testid="booth-gallery" aria-label="My photos" className="flex flex-col gap-2">
-          <h3 className="text-13 font-medium text-secondary">My photos</h3>
-          <PhotoGallery />
-        </section>
-        {galleryDialog}
-      </div>
+      {galleryDialog}
     </div>
   );
 }

@@ -4,6 +4,7 @@ import {
   DepartmentBoard,
   DivisionBoard,
   LeaderboardCategories,
+  MyDivisionBoard,
   PeopleBoard,
   SeasonBoard,
   Trophies,
@@ -31,6 +32,8 @@ export const fetchPeople = (season: QuarterId | null) =>
   request("GET", `/leaderboard?scope=people${seasonQuery(season)}`, PeopleBoard);
 export const fetchDivisions = (season: QuarterId | null) =>
   request("GET", `/leaderboard?scope=divisions${seasonQuery(season)}`, DivisionBoard);
+export const fetchMyDivision = (season: QuarterId | null) =>
+  request("GET", `/leaderboard?scope=division${seasonQuery(season)}`, MyDivisionBoard);
 export const fetchDepartment = (season: QuarterId | null, department: string | null) =>
   request(
     "GET",

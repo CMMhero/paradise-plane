@@ -46,7 +46,7 @@ export function BoothPreview({
         ref={ref}
         role="img"
         aria-label="Live preview of the photo"
-        className="block h-auto max-h-[46dvh] w-auto max-w-full rounded-md bg-layer-2 shadow-overlay-100 [@media(max-height:500px)]:max-h-[70dvh]"
+        className="block h-auto max-h-[max(12rem,calc(100dvh-24rem))] w-auto max-w-full rounded-md bg-layer-2 shadow-overlay-100 [@media(max-height:500px)]:max-h-[70dvh]"
       />
       {children}
     </div>

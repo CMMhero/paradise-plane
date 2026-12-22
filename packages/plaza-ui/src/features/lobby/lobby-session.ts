@@ -231,7 +231,7 @@ export function createLobbySession(deps: SessionDeps) {
   let dmTypingTimer: unknown = null;
   /** Our own typing: when the last "on" went out for the room chat (and per DM recipient), and the pending "off". */
   const typingSent = new Map<string, number>();
-  /** Set with /away until /back: every presence report says away, whatever the tab does. */
+  /** Set with /afk until /back or until you move: every presence report says away, whatever the tab does. */
   let awayByHand = false;
   let localSeq = 0;
   /** The fallback that lifts the fade (see `TRAVEL_MAX_MS`); only the current one acts. */
@@ -735,10 +735,15 @@ export function createLobbySession(deps: SessionDeps) {
       lines = [];
       changed(true);
     },
-    /** /away and /back: hold the person away by hand, or let the tab's activity decide again. */
+    /** /afk: hold the person away by hand, or let the tab's activity decide again. */
     setAway(on: boolean) {
       awayByHand = on;
       sendPresence(deps.activity?.away() ?? false);
+    },
+    /** /afk: flips the by-hand away state and says so to the room; returns whether you are now away. */
+    toggleAway(): boolean {
+      this.setAway(!awayByHand);
+      return awayByHand;
     },
     /**
      * One frame of your own walking: predicted at once, sent on the beat. Your character keeps
@@ -747,6 +752,11 @@ export function createLobbySession(deps: SessionDeps) {
     walk(intent: Intent, dtMs: number) {
       const self = state.current.self;
       if (!self || travelling) return;
+      // Moving your character ends /afk: you are back.
+      if (awayByHand && intent !== null && ("tx" in intent || intent.dx !== 0 || intent.dy !== 0)) {
+        awayByHand = false;
+        sendPresence(deps.activity?.away() ?? false);
+      }
       predict(self, intent, dtMs);
       sendInputs();
       updateLink();

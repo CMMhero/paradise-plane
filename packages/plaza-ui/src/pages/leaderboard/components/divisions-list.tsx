@@ -51,10 +51,7 @@ export function DivisionsList({ entries, empty }: { entries: BoardDivision[]; em
             key={entry.division.id}
             ref={entry.is_mine ? ref : undefined}
             aria-current={entry.is_mine ? "true" : undefined}
-            className={cn(
-              "rounded-xl bg-layer-1 px-3 py-2.5",
-              entry.is_mine && "bg-accent-primary/10 shadow-[inset_3px_0_0] shadow-accent-primary",
-            )}
+            className={cn("rounded-xl bg-layer-1 px-3 py-2.5", entry.is_mine && "bg-accent-primary/10")}
           >
             <DivisionLine entry={entry} />
           </li>

@@ -34,7 +34,9 @@ function deps(isAdmin: boolean) {
     interact: (sub, action) => waved.push(`${sub}:${action}`),
     message: null,
     sitNearest: () => true,
-    setAway: () => {},
+    toggleAway: () => true,
+    rememberPlace: () => {},
+    goBack: () => true,
     open: (panel) => opened.push(panel),
     emote: (emote) => log.emotes.push(emote),
     follow: (person) => {
@@ -62,6 +64,33 @@ describe("running a typed command", () => {
     runCommandLine("/tp budi", run.value);
     expect(run.sent).toEqual([]);
     expect(run.said).toEqual(["/kick is for admins only.", "/tp is for admins only."]);
+  });
+
+  test("/afk flips between away and here, and /back goes back to the place before a jump", () => {
+    let away = false;
+    let back = false;
+    const run = deps(false);
+    run.value.toggleAway = () => (away = !away);
+    run.value.goBack = () => back;
+    runCommandLine("/afk", run.value);
+    runCommandLine("/afk", run.value);
+    expect(away).toBe(false);
+    expect(run.said[0]).toContain("away");
+    expect(run.said[1]).toContain("here again");
+    runCommandLine("/back", run.value);
+    expect(run.said[2]).toContain("nowhere to go back to");
+    back = true;
+    runCommandLine("/back", run.value);
+    expect(run.said[3]).toBe("Going back.");
+  });
+
+  test("/tp and /room remember where you stood first", () => {
+    const placed: string[] = [];
+    const run = deps(true);
+    run.value.rememberPlace = () => placed.push("here");
+    runCommandLine("/tp budi", run.value);
+    runCommandLine("/room server", run.value);
+    expect(placed).toEqual(["here", "here"]);
   });
 
   test("an admin's commands go to the server as `command` events", () => {

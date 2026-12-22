@@ -256,6 +256,8 @@ type Props = {
   onLift?: (object: string, floor: LobbyFloorId) => void;
   /** What you can act on from here (interact-targets.ts): the frame loop writes it, the prompt and E read it. */
   interact?: InteractStore;
+  /** An app or panel is open over the room: the target ring is not drawn, as the prompt is not shown. */
+  ringHidden?: boolean;
   /** Two quick taps on your own figure: jump (jump.ts). */
   onSelfDoubleTap?: () => void;
   /** `/follow`: where someone is (their room, away or not), from the directory; null when not online. */
@@ -286,6 +288,7 @@ export function LobbyCanvas({
   zoom,
   pan,
   interact,
+  ringHidden = false,
   isTravelling,
   onLift,
   onSelfDoubleTap,
@@ -320,6 +323,7 @@ export function LobbyCanvas({
     onLift,
     locate,
     isAdmin,
+    ringHidden,
   });
   useLayoutEffect(() => {
     live.current = {
@@ -334,6 +338,7 @@ export function LobbyCanvas({
       onLift,
       locate,
       isAdmin,
+      ringHidden,
     };
   });
   const season = useLobbySeason()?.id ?? null;
@@ -769,7 +774,7 @@ export function LobbyCanvas({
         }
       }
       drawScene(ctx, {
-        interact: { target: interact?.dormant() ? null : ringed },
+        interact: { target: live.current.ringHidden || interact?.dormant() ? null : ringed },
         room,
         art,
         camera: camera.current,
