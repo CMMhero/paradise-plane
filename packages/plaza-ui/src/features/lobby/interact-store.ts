@@ -48,6 +48,11 @@ export type InteractStore = {
 
 const keyOf = (targets: readonly InteractTarget[], selectedId: string | null) =>
   `${selectedId ?? ""}|${targets.map((target) => `${target.id}=${target.label}`).join(";")}`;
+/** The per-frame check: same choice and the same ids and labels as `key` was built from, without building a string. */
+const same = (a: InteractSnapshot, targets: readonly InteractTarget[], selectedId: string | null) =>
+  a.selectedId === selectedId &&
+  a.targets.length === targets.length &&
+  a.targets.every((t, i) => t.id === targets[i]!.id && t.label === targets[i]!.label);
 
 const EMPTY: InteractSnapshot = { targets: [], selectedId: null };
 
@@ -68,6 +73,11 @@ export function createInteractStore(): InteractStore {
     latest: () => fresh,
     selected: () => fresh.targets.find((target) => target.id === fresh.selectedId) ?? null,
     publish: (targets, selectedId) => {
+      // `key` always describes `fresh`, so an unchanged list needs no string (this runs every frame).
+      if (same(fresh, targets, selectedId)) {
+        fresh = { targets, selectedId };
+        return false;
+      }
       const next = keyOf(targets, selectedId);
       fresh = { targets, selectedId };
       // Positions move every frame but nothing a subscriber renders changed: keep the old snapshot, quietly.

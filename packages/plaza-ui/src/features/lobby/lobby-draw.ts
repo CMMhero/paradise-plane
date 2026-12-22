@@ -306,9 +306,16 @@ const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
 /** The display name on a tag, cut to 16 characters so people at neighbouring desks do not overlap. */
 export function tagName(name: string): string {
+  const cached = TAG_NAMES.get(name);
+  if (cached !== undefined) return cached;
   const chars = Array.from(graphemes.segment(name.trim()), (part) => part.segment);
-  return chars.length > 16 ? `${chars.slice(0, 15).join("")}…` : chars.join("");
+  const cut = chars.length > 16 ? `${chars.slice(0, 15).join("")}…` : chars.join("");
+  // Drawn for everyone every frame; the segmenter is the slow part. A few hundred names at most.
+  if (TAG_NAMES.size > 500) TAG_NAMES.clear();
+  TAG_NAMES.set(name, cut);
+  return cut;
 }
+const TAG_NAMES = new Map<string, string>();
 
 /**
  * Text that stays the same size on screen whatever the zoom: `px` CSS pixels in room units,
