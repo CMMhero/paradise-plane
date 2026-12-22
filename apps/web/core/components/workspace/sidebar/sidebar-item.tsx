@@ -20,6 +20,7 @@ import { useUser } from "@/hooks/store/user";
 import { navItemHref } from "@/lib/nav-groups";
 // plane web imports
 import { getSidebarNavigationItemIcon } from "@/plane-web/components/workspace/sidebar/helper";
+import { useOpenedFromFavorite } from "@/lib/favorite-origin";
 
 type Props = {
   item: IWorkspaceSidebarNavigationItem;
@@ -29,6 +30,7 @@ type Props = {
 export const SidebarItemBase = observer(function SidebarItemBase({ item, additionalRender }: Props) {
   const { t } = useTranslation();
   const pathname = usePathname();
+  const fromFavorite = useOpenedFromFavorite();
   const { workspaceSlug } = useParams();
   const { data } = useUser();
 
@@ -50,7 +52,7 @@ export const SidebarItemBase = observer(function SidebarItemBase({ item, additio
   return (
     <div className="group/nav-row flex items-center gap-0.5">
       <Link href={itemHref} onClick={handleLinkClick} className="min-w-0 flex-1">
-        <SidebarNavItem isActive={item.highlight(pathname, itemHref)}>
+        <SidebarNavItem isActive={!fromFavorite && item.highlight(pathname, itemHref)}>
           <div className="flex items-center gap-1.5 py-[1px]">
             {icon}
             <p className="text-13 leading-5 font-medium">{label}</p>

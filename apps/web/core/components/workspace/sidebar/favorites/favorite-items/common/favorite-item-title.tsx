@@ -9,6 +9,7 @@ import { observer } from "mobx-react";
 import Link from "next/link";
 import { Tooltip } from "@plane/propel/tooltip";
 import { useAppTheme } from "@/hooks/store/use-app-theme";
+import { markFavoriteNavigation } from "@/lib/favorite-origin";
 import { usePlatformOS } from "@/hooks/use-platform-os";
 
 type Props = {
@@ -24,6 +25,7 @@ export const FavoriteItemTitle = observer(function FavoriteItemTitle(props: Prop
   const { isMobile } = usePlatformOS();
 
   const handleOnClick = () => {
+    markFavoriteNavigation(href);
     if (isMobile) toggleSidebar();
   };
 
