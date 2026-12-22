@@ -8,6 +8,18 @@ Date format: YYYY-MM-DD. Commit references point to this repository.
 
 ## 2026-12-22
 
+### Version 2.42.1
+
+- **2.42.0 to 2.42.1, patch.** Plaza 2.42.1 vendored into Space. No Space
+  migration, no operator step. Why patch: small additions and fixes on 2.42.0.
+  - Plaza: photo booth settings are a tabbed dock at the bottom.
+  - Plaza: My division leaderboard tab; no accent line on your own row.
+  - Plaza: `/afk` replaces `/away` and toggles; `/back` returns to where you were
+    before a jump.
+  - Plaza: the piano has two octaves.
+  - Plaza: the target ring hides while an app or panel is open.
+  - The lobby changes made directly in Space 2.42.0 are now in the Plaza repo.
+
 ### Version 2.42.0
 
 - **2.41.4 to 2.42.0, minor.** Plaza lobby: your own panels become furniture.
