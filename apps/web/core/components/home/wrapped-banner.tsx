@@ -31,7 +31,6 @@ export function WrappedBanner({ workspaceSlug, userId, features }: Props) {
 
   return (
     <section
-      
       aria-label={t("home.wrapped.region", { year })}
       className="mb-4 flex items-center gap-3 rounded-lg border border-accent-strong bg-accent-subtle py-2 pr-1 pl-4"
     >
