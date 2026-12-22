@@ -113,7 +113,7 @@ function fillHoles(cells: BentoCell[], cols: number): void {
     }
     const shelf = inBand.every((cell) => cell.y === top && cell.y + cell.h === bottom);
     if (shelf) {
-      const ordered = inBand.toSorted((a, b) => a.x - b.x);
+      const ordered = [...inBand].sort((a, b) => a.x - b.x);
       let spare = cols - ordered.reduce((sum, cell) => sum + cell.w, 0);
       while (spare > 0) {
         const grow = ordered
@@ -183,7 +183,7 @@ export function bento(items: readonly BentoItem[], cols: number): BentoCell[] {
   );
   const cells: BentoCell[] = packed.map((tile) => ({ key: tile.key, x: tile.x, y: tile.y, w: tile.w, h: tile.h }));
   fillHoles(cells, cols);
-  return cells.toSorted((a, b) => a.y - b.y || a.x - b.x);
+  return [...cells].sort((a, b) => a.y - b.y || a.x - b.x);
 }
 
 /** The card's place at every breakpoint as CSS grid lines (`<col> / span <w>`, `<row> / span <h>`), keyed by columns. */
