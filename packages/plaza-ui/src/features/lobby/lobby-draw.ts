@@ -40,7 +40,6 @@ import { drawLying, drawObjects, drawStatus, restSpotOf, seatPose, tagLift } fro
 import { drawPlasters } from "./world-office-kit";
 import { activityMotion, darkness, drawAirborne, drawDarkness, throwPlane } from "./world-fx";
 import { drawSayings } from "./world-play";
-import { drawShowcase } from "./showcase-draw";
 import { bindItemFx, drawHeldItem, drawItemFloor } from "./world-items";
 import { drawEggsBelow } from "./easter-eggs";
 import { golfPose } from "./minigolf-game";
@@ -575,7 +574,6 @@ export function drawScene(ctx: CanvasRenderingContext2D, scene: Scene) {
         pet = drawPetsUntil(ctx, pets, pet, person.pos.y, scene.accent);
       });
     guarded(ctx, "character", () => drawCharacter(ctx, scene, person));
-    guarded(ctx, "showcase", () => drawShowcase(ctx, scene, person));
   }
   if (pets) guarded(ctx, "pets", () => void drawPetsUntil(ctx, pets, pet, Infinity, scene.accent));
   for (const person of people) guarded(ctx, "status", () => drawStatus(ctx, scene, person));

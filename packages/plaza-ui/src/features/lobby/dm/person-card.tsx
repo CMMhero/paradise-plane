@@ -40,6 +40,8 @@ type Props = {
   canInteract: boolean;
   /** Admins and moderators get a small Moderate menu at the foot of the card. */
   canModerate?: boolean;
+  /** It is you: no Message, no emotes, no moderation, just your profile and showcase. */
+  self?: boolean;
   /** They pinned something (presence carries it): shows a Showcase button. */
   hasShowcase?: boolean;
   onInteract: (action: LobbyInteraction) => void;
@@ -63,6 +65,7 @@ export function PersonCard({
   bottomInset,
   canInteract,
   canModerate = false,
+  self = false,
   hasShowcase = false,
   onInteract,
   onClose,
@@ -151,7 +154,7 @@ export function PersonCard({
           <X aria-hidden />
         </Button>
       </div>
-      <PersonActions sub={sub} name={name} variant="card" onDone={onClose} />
+      <PersonActions sub={sub} name={name} variant="card" self={self} onDone={onClose} />
       {hasShowcase && (
         <Button
           variant="outline"
@@ -162,27 +165,29 @@ export function PersonCard({
           <span>Showcase</span>
         </Button>
       )}
-      <div
-        role="group"
-        aria-label="Say hello"
-        className="grid grid-cols-[repeat(auto-fill,minmax(4.5rem,1fr))] gap-1.5"
-      >
-        {ACTIONS.map(({ action, label }) => (
-          <Button
-            key={action}
-            variant="outline"
-            className="h-14 min-w-0 flex-col gap-0.5 px-1 text-12 max-sm:h-14 [&>span:last-child]:max-w-full [&>span:last-child]:truncate"
-            disabled={!canInteract}
-            onClick={() => onInteract(action)}
-          >
-            <span aria-hidden className="text-20">
-              {INTERACTION_GLYPH[action]}
-            </span>
-            <span>{label}</span>
-          </Button>
-        ))}
-      </div>
-      {canModerate && (
+      {!self && (
+        <div
+          role="group"
+          aria-label="Say hello"
+          className="grid grid-cols-[repeat(auto-fill,minmax(4.5rem,1fr))] gap-1.5"
+        >
+          {ACTIONS.map(({ action, label }) => (
+            <Button
+              key={action}
+              variant="outline"
+              className="h-14 min-w-0 flex-col gap-0.5 px-1 text-12 max-sm:h-14 [&>span:last-child]:max-w-full [&>span:last-child]:truncate"
+              disabled={!canInteract}
+              onClick={() => onInteract(action)}
+            >
+              <span aria-hidden className="text-20">
+                {INTERACTION_GLYPH[action]}
+              </span>
+              <span>{label}</span>
+            </Button>
+          ))}
+        </div>
+      )}
+      {canModerate && !self && (
         <div className="flex justify-end pt-1">
           <ModerateMenu person={{ sub, name }} className="text-12 text-secondary" />
         </div>

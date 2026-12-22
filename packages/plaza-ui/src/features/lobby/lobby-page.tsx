@@ -1348,6 +1348,7 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
             bottomInset={BAR_PX}
             canInteract={!disabled}
             canModerate={isAdmin}
+            self={interactWith.sub === view.you}
             hasShowcase={(session.state.current.people.get(interactWith.sub)?.person.showcase?.length ?? 0) > 0}
             onInteract={(action) => {
               // Out of reach, you walk up first and it is sent on arrival (see `queueInteraction`).
