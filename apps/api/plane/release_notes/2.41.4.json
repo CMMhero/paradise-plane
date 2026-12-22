@@ -15,6 +15,10 @@
       "text": "Profile cards have clearer plates, a card showcase with the real cards, and a proper activity heatmap. Pinned cards show the real card in the showcase."
     },
     {
+      "type": "Changed",
+      "text": "Work you add to Space late and close the same day now counts as on time, for new and past work items, and the leaderboard's on-time percentage follows. Recent XP shows one row per work item."
+    },
+    {
       "type": "Fixed",
       "text": "The worn ring in the Collection is no longer cut off, and the Pixel ring avatar border is a circle."
     }

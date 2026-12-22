@@ -120,3 +120,32 @@ export function freshXp(events: readonly XpEvent[], since: string): { xp: number
 /** The newest `created_at` in the list, or `fallback` when it is empty. */
 export const newestWritten = (events: readonly XpEvent[], fallback: string) =>
   events.reduce((latest, event) => (event.created_at > latest ? event.created_at : latest), fallback);
+
+/** One work item in Recent XP: its main row and what all its rows added up to. */
+export type GrantGroup = {
+  event: XpEvent;
+  /** XP counted for the item: its finish row plus size reviews, never the audit-only `capped` rows. */
+  total: number;
+  /** How many audit rows (over the daily cap, size reviews) were folded into this one. */
+  folded: number;
+};
+
+/**
+ * Recent XP lists work items, not ledger rows. A finished item writes a finish row and often more rows after it (a
+ * size review, a note that part went over the daily cap), which read as the same item again and again. This folds
+ * the rows of one item into one: the finish row stands for it, the counted XP is summed, and audit-only rows are
+ * dropped. A row with no item reference (an event bonus) stands alone. Order follows the first row seen.
+ */
+export function groupRecentGrants(events: readonly XpEvent[]): GrantGroup[] {
+  const groups = new Map<string, XpEvent[]>();
+  for (const event of events) {
+    const key =
+      event.kind === "event_bonus" || !event.reason.issue_ref ? `solo:${groups.size}` : event.reason.issue_ref;
+    groups.set(key, [...(groups.get(key) ?? []), event]);
+  }
+  return [...groups.values()].map((rows) => {
+    const main = rows.find((row) => row.kind === "issue") ?? rows.find((row) => row.kind !== "capped") ?? rows[0]!;
+    const total = rows.filter((row) => row.kind !== "capped").reduce((sum, row) => sum + row.xp, 0);
+    return { event: main, total: main.kind === "capped" ? main.xp : total, folded: rows.length - 1 };
+  });
+}

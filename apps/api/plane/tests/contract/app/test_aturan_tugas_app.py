@@ -287,7 +287,7 @@ class TestLainnya:
         _atur(B.PROJECT_CREATE_MIN_LEVEL, 10)
         assert _klien(p29.staf).get(url).data == {"boleh": True}
 
-    def test_terlambat_hanya_due_date_bawaan_lalu_hari_dicatat_bila_dinyalakan(self, p29):
+    def test_terlambat_dari_hari_dicatat_bawaan_lalu_due_date_saja_bila_dimatikan(self, p29):
         """G1 LATE_FROM_RECORDED_DAY: dicatat hari ini dengan Due date lampau, selesai hari ini."""
         tugas = _tugas(p29, p29.staf, [p29.staf], grup="completed")
         sekarang = timezone.now()
@@ -298,9 +298,9 @@ class TestLainnya:
         def terlambat():
             return Issue.objects.filter(pk=tugas.pk).annotate(**anotasi_ketepatan()).filter(q_terlambat()).exists()
 
-        # Since 2.41.1 the default is the due date alone: the day the record was created never matters.
-        assert terlambat() is True
-        assert dibuat_dihitung(sekarang) is None
-        _atur(B.LATE_FROM_RECORDED_DAY, True)
+        # The default: work recorded today with a past due date and closed today is on time.
         assert terlambat() is False
         assert dibuat_dihitung(sekarang) == sekarang
+        _atur(B.LATE_FROM_RECORDED_DAY, False)
+        assert terlambat() is True
+        assert dibuat_dihitung(sekarang) is None

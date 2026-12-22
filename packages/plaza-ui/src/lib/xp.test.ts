@@ -1,6 +1,6 @@
-import type { XpReason } from "@plaza/contracts";
+import type { XpEvent, XpReason } from "@plaza/contracts";
 import { describe, expect, test } from "vite-plus/test";
-import { describeGrant } from "./xp";
+import { describeGrant, groupRecentGrants } from "./xp";
 
 const reason: XpReason = {
   issue_ref: "IT-1",
@@ -87,5 +87,36 @@ describe("describeGrant", () => {
     expect(describeGrant({ kind: "capped", reason: { ...reason, guard: "daily_cap" } })).toBe(
       "Over the 800 XP daily cap, kept for the record",
     );
+  });
+});
+
+describe("groupRecentGrants", () => {
+  const row = (kind: XpEvent["kind"], xp: number, ref: string, over: Partial<XpReason> = {}): XpEvent => ({
+    kind,
+    xp,
+    occurred_at: "2026-12-22T03:00:00+07:00",
+    created_at: "2026-12-22T03:00:00+07:00",
+    counts_this_season: kind !== "capped",
+    reason: { ...reason, issue_ref: ref, ...over },
+  });
+
+  test("one row per work item: the finish row stands for it and the counted XP is summed", () => {
+    const groups = groupRecentGrants([
+      row("capped", 120, "IT-1"),
+      row("weight_review", 0, "IT-1", { guard: "daily_cap" }),
+      row("issue", 80, "IT-1"),
+      row("weight_review", 30, "IT-1"),
+      row("issue", 50, "IT-2"),
+    ]);
+    expect(groups.map((g) => [g.event.reason.issue_ref, g.event.kind, g.total, g.folded])).toEqual([
+      ["IT-1", "issue", 110, 3],
+      ["IT-2", "issue", 50, 0],
+    ]);
+  });
+
+  test("an item that only has a capped row shows that row; a bonus stands alone", () => {
+    const groups = groupRecentGrants([row("capped", 90, "IT-9"), row("event_bonus", 10, "")]);
+    expect(groups).toHaveLength(2);
+    expect(groups[0]).toMatchObject({ total: 90, folded: 0 });
   });
 });
