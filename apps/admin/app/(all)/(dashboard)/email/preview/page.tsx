@@ -183,7 +183,7 @@ const EmailPreviewPage = function EmailPreviewPage(_props: Route.ComponentProps)
                       "text-secondary hover:bg-layer-1": item.key !== pilihan,
                     })}
                   >
-                    <span className="block font-code text-11 text-tertiary">{item.key}</span>
+                    <span className="block font-code text-11 [overflow-wrap:anywhere] text-tertiary">{item.key}</span>
                     <span className={cn("block truncate text-13", { "text-danger-primary": item.error })}>
                       {item.subject}
                     </span>
@@ -200,9 +200,12 @@ const EmailPreviewPage = function EmailPreviewPage(_props: Route.ComponentProps)
               <div className="text-11 text-tertiary">{t.subject}</div>
               <div className="truncate text-13 font-medium text-primary">{isi.data?.subject ?? " "}</div>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex min-w-0 flex-wrap items-center gap-3">
               {isi.data && isi.data.attachments.length > 0 && (
-                <span className="flex items-center gap-1 text-12 text-tertiary" title={t.attachments}>
+                <span
+                  className="flex min-w-0 items-center gap-1 text-12 [overflow-wrap:anywhere] text-tertiary"
+                  title={t.attachments}
+                >
                   <Paperclip className="size-3.5" aria-hidden />
                   {isi.data.attachments.join(", ")}
                 </span>
@@ -218,7 +221,7 @@ const EmailPreviewPage = function EmailPreviewPage(_props: Route.ComponentProps)
             </div>
           </div>
 
-          <div className="bg-layer-1 p-4">
+          <div className="bg-layer-1 p-2 sm:p-4">
             {!pilihan ? (
               <StateBox>{t.empty}</StateBox>
             ) : isi.error ? (
@@ -228,7 +231,7 @@ const EmailPreviewPage = function EmailPreviewPage(_props: Route.ComponentProps)
                 <Loader.Item height="70vh" />
               </Loader>
             ) : tampilan === "text" ? (
-              <pre className="mx-auto max-w-[640px] overflow-x-auto rounded-card border border-subtle bg-surface-1 p-4 font-code text-12 whitespace-pre-wrap text-primary">
+              <pre className="mx-auto max-w-[640px] overflow-x-auto rounded-card border border-subtle bg-surface-1 p-4 font-code text-12 [overflow-wrap:anywhere] whitespace-pre-wrap text-primary">
                 {isi.data.text}
               </pre>
             ) : (

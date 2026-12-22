@@ -99,7 +99,7 @@ export const AdminSidebarHelpSection = observer(function AdminSidebarHelpSection
           leaveTo="transform opacity-0 scale-95"
         >
           <div
-            className={`absolute bottom-2 z-[15] min-w-[10rem] ${
+            className={`absolute bottom-2 z-[15] max-w-[calc(100vw-1rem)] min-w-[10rem] ${
               isSidebarCollapsed ? "left-full" : "-left-[75px]"
             } rounded-popover bg-surface-1 p-1 whitespace-nowrap shadow-raised-100`}
             ref={helpOptionsRef}

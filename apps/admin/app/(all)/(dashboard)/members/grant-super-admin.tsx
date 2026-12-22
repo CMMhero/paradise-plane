@@ -75,7 +75,7 @@ export function GrantSuperAdmin({ member, onSelesai, onTutup }: Props) {
 
       <div className="flex flex-wrap items-center gap-2">
         <Input
-          className={`${inputClass} min-w-[240px]`}
+          className={`${inputClass} min-w-[min(240px,100%)]`}
           type="text"
           autoComplete="off"
           placeholder={s.grant.confirm_phrase}

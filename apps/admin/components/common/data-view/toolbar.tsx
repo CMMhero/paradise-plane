@@ -35,7 +35,7 @@ export function SearchBox({
   placeholder: string;
 }) {
   return (
-    <div className="flex h-8 min-w-[220px] flex-1 items-center gap-1.5 search-field border border-subtle bg-layer-2 px-2 focus-within:border-accent-strong sm:max-w-sm">
+    <div className="flex h-8 min-w-[min(220px,100%)] flex-1 items-center gap-1.5 search-field border border-subtle bg-layer-2 px-2 focus-within:border-accent-strong sm:max-w-sm">
       <Search className="size-3.5 shrink-0 text-placeholder" aria-hidden />
       <Input
         type="text"
@@ -99,7 +99,7 @@ export function DisplayMenu({
         side="bottom"
         align="end"
         positionerClassName="z-30"
-        className="w-[18.75rem] space-y-4 rounded-popover border border-subtle bg-surface-1 p-3 shadow-raised-200"
+        className="max-h-[calc(100dvh-4rem)] w-[18.75rem] max-w-[calc(100vw-1rem)] space-y-4 overflow-y-auto rounded-popover border border-subtle bg-surface-1 p-3 shadow-raised-200"
       >
         {sortOptions.length > 0 && (
           <div className="space-y-1.5">

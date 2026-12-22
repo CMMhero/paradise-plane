@@ -45,7 +45,7 @@ function AdminLayout(_props: Route.ComponentProps) {
       <UnsavedChangesProvider>
         <div className="relative flex h-dvh w-screen overflow-hidden">
           <AdminSidebar />
-          <main className="relative flex h-full w-full flex-col overflow-hidden bg-surface-1">
+          <main className="relative flex h-full w-full min-w-0 flex-col overflow-hidden bg-surface-1">
             <AdminHeader />
             <div className="vertical-scrollbar scrollbar-md min-h-0 w-full flex-1 overflow-hidden overflow-y-scroll">
               <Outlet />
