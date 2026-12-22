@@ -163,7 +163,7 @@ class TestUsulan:
 
 @pytest.mark.contract
 class TestIsiFormulir:
-    def test_satu_usulan_tanpa_judul_state_induk_dan_id_karangan(self, org, workspace):
+    def test_satu_usulan_tanpa_judul_dan_id_karangan(self, org, workspace):
         jawaban = _jawaban(
             _item(
                 title="Judul lain",
@@ -184,15 +184,19 @@ class TestIsiFormulir:
         assert response.status_code == status.HTTP_200_OK
         usulan = response.data["suggestion"]
         assert "name" not in usulan
-        assert usulan["state_id"] is None
+        assert "parent_index" not in usulan
+        # State yang jelas disebut boleh diusulkan; web hanya memakainya kalau formulir kosong.
+        assert usulan["state_id"] == str(org["todo"].id)
         assert usulan["parent_id"] is None
+        assert usulan["relations"] == []
         assert usulan["label_ids"] == [str(org["label"].id)]
         assert usulan["assignee_ids"] == []
         assert usulan["priority"] == "high"
         assert usulan["description_html"] == "<p>Cek rak A</p>"
         assert response.data["model"] == "claude-opus-5-5"
         assert minta.call_args.kwargs["system"] == SYSTEM_PROMPT_ISI
-        assert minta.call_args.kwargs["pesan_user"].endswith("Title: Hitung stok gudang\nDescription: rak A")
+        pesan = minta.call_args.kwargs["pesan_user"]
+        assert pesan.endswith("Title: Hitung stok gudang\nDescription: rak A\n</request>")
         assert not Issue.objects.exists()
 
     def test_tanpa_judul_400_tanpa_memanggil_claude(self, org, workspace):
@@ -229,3 +233,32 @@ class TestGalat:
             response = _post(org["admin"], workspace.slug, org["project"], prompt="halo")
         assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
         assert response.data["code"] == "no_items"
+
+
+@pytest.mark.contract
+class TestKandidatWorkItem:
+    def test_rujukan_divalidasi_ke_project_itu(self, org, workspace):
+        lama = Issue.objects.create(name="Audit stok", project=org["project"], workspace=workspace, state=org["todo"])
+        ref = f"GUD-{lama.sequence_id}"
+        jawaban = _jawaban(
+            _item(
+                parent_id=str(lama.id),
+                relations=[
+                    {"type": "blocked_by", "item_id": str(lama.id), "item_number": None},
+                    {"type": "relates_to", "item_id": str(uuid4()), "item_number": None},
+                ],
+            ),
+            _item(title="Anak", parent_item_number=1),
+        )
+        with patch(KONFIG, return_value=KONFIGURASI), patch(MINTA, return_value=jawaban) as minta:
+            response = _post(org["admin"], workspace.slug, org["project"], prompt=f"lanjutan {ref.lower()}")
+        assert response.status_code == status.HTTP_200_OK
+        satu, dua = response.data["items"]
+        assert satu["parent_id"] == str(lama.id)
+        assert satu["relations"] == [{"relation_type": "blocked_by", "issue_id": str(lama.id), "index": None}]
+        assert dua["parent_index"] == 0
+        kandidat = response.data["parents"][0]
+        assert kandidat["id"] == str(lama.id)
+        assert kandidat["ref"] == ref
+        assert kandidat["state_name"] == "Todo"
+        assert ref in minta.call_args.kwargs["pesan_user"]
