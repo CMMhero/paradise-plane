@@ -1,0 +1,30 @@
+{
+  "version": "2.42.0",
+  "date": "2026-12-22",
+  "entries": [
+    {
+      "type": "Added",
+      "text": "New furniture in the Lounge: a display case for your showcase, a shelf for your collection, a pack box for opening packs and a cabinet for your inventory. Walk up and press E to open each one."
+    },
+    {
+      "type": "Added",
+      "text": "Inventory now has its own button on the lobby toolbar."
+    },
+    {
+      "type": "Fixed",
+      "text": "In the lobby, the ring around what you can interact with now fades away with its prompt when you are idle."
+    },
+    {
+      "type": "Added",
+      "text": "Tap your own character in the lobby to open your card, with your profile and showcase."
+    },
+    {
+      "type": "Changed",
+      "text": "Showcase items no longer float beside people in the lobby. Open them from the Showcase button on a person's card."
+    },
+    {
+      "type": "Fixed",
+      "text": "The lobby Apps menu no longer lists Collection twice."
+    }
+  ]
+}
