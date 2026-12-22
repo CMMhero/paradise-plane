@@ -85,6 +85,13 @@
       "cycles": "Aktivní cykly",
       "cycles_empty": "Neběží žádný cyklus.",
       "view_all": "Zobrazit vše"
+    },
+    "wrapped": {
+      "title": "Váš Wrapped {year} je připraven",
+      "description": "Váš rok v Paradise v tuctu snímků: XP, nejlepší tah a vaše persona.",
+      "cta": "Přehrát",
+      "dismiss": "Zavřít",
+      "region": "Plaza Wrapped {year}"
     }
   }
 }

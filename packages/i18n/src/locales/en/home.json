@@ -85,6 +85,13 @@
       "cycles": "Active cycles",
       "cycles_empty": "No cycle is running.",
       "view_all": "View all"
+    },
+    "wrapped": {
+      "title": "Your {year} Wrapped is ready",
+      "description": "Your year at Paradise in a dozen slides: your XP, your best pull, your persona.",
+      "cta": "Watch now",
+      "dismiss": "Dismiss",
+      "region": "Plaza Wrapped {year}"
     }
   }
 }

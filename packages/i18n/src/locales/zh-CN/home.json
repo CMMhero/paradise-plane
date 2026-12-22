@@ -85,6 +85,13 @@
       "cycles": "进行中的周期",
       "cycles_empty": "没有正在进行的周期。",
       "view_all": "查看全部"
+    },
+    "wrapped": {
+      "title": "你的 {year} Wrapped 已准备好",
+      "description": "你在 Paradise 的一年，十几张幻灯片：经验值、最佳卡牌和你的人设。",
+      "cta": "立即观看",
+      "dismiss": "关闭",
+      "region": "Plaza Wrapped {year}"
     }
   }
 }

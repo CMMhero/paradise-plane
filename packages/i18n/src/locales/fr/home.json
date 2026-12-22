@@ -85,6 +85,13 @@
       "cycles": "Cycles actifs",
       "cycles_empty": "Aucun cycle en cours.",
       "view_all": "Tout voir"
+    },
+    "wrapped": {
+      "title": "Votre Wrapped {year} est prêt",
+      "description": "Votre année au Paradise en une douzaine de diapositives : XP, meilleur tirage et persona.",
+      "cta": "Regarder",
+      "dismiss": "Fermer",
+      "region": "Plaza Wrapped {year}"
     }
   }
 }
