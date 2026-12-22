@@ -809,6 +809,81 @@ Errors: 404 for an unknown item, 400 `unknown_user`, 400 `invalid_started_at`,
 400 with field errors for bad `minutes`, 403 `user_inactive`, 403
 `not_a_project_member`.
 
+**`GET users/<sub>/work-year/?year=YYYY`** returns one person's work numbers for
+one calendar year (Asia/Jakarta, `[1 Jan 00:00, 1 Jan next year 00:00)`), for
+Plaza Wrapped. One call, a fixed set of grouped queries (no per-item or
+per-person queries). Plaza asks only for the person whose Wrapped is open, and
+the answer has no other person's name or id: department and division show
+totals, the person's own share and a rank as plain numbers. 400 for a missing,
+non-numeric or out-of-range `year` (2020 to next year), 404 for an unknown or
+bot `sub`. The query string is part of the signature.
+
+Counted work items include archived ones (finished items are auto-archived) and
+leave out drafts and triage. Rules:
+
+- `created`: items the person created, `created_at` in the year.
+- `assigned`: items given to them, assignment `created_at` in the year.
+  `by_state_group` is those items' status group today.
+- `completed`: items assigned to them (at any time), in the `completed` group,
+  `completed_at` in the year. `fastest` and `longest` are the shortest and
+  longest time from created to completed among them.
+- `on_time`: of the completed items that have a `target_date`, how many were
+  completed on or before it (Jakarta date). `rate` is null without any.
+- `approvals.requested`: approval requests where they were the requester,
+  created in the year (`pending` still open). `approvals.decided`: requests they
+  approved or rejected, decided in the year, with the mean hours from request to
+  decision. Space has this flow (staff completion is held for a superior), so it
+  is always present; zeros mean none.
+- `comments`: comments they wrote in the year. `worklog`: time logs in the year.
+- `rhythm`: an active day is a Jakarta date with at least one of: an item
+  created, an item completed, a comment. `longest_streak` is the longest run of
+  office days in a row; Saturday and Sunday count as the next Monday, so a
+  weekend never breaks a run. `busiest_weekday` is 1 Monday to 7 Sunday and
+  `busiest_month` 1 to 12, by number of those events; null when none.
+- `organization.division` / `departments[]`: the placement from God Mode (same
+  rules as `GET users/`), with `completed_items` (items completed in the year in
+  the unit's projects), `my_completed` (those assigned to this person), `share`
+  (`my_completed / completed_items`, null when 0), `rank` (1 + people with more
+  completed items, null when this person has none) and `of` (people with at least
+  one). At most 8 departments.
+
+```json
+{
+  "year": 2026,
+  "user_sub": "2f6b8c1a-9d3e-4f5a-8b7c-6d5e4f3a2b1c",
+  "timezone": "Asia/Jakarta",
+  "organization": {
+    "level": "staff",
+    "division": { "id": "...", "kode": "OPS", "nama": "Operations", "emoji": "🛠️",
+      "completed_items": 120, "my_completed": 14, "share": 0.1167, "rank": 3, "of": 9 },
+    "departments": [
+      { "id": "...", "nama": "Maintenance", "level": "staff", "project_id": "...",
+        "completed_items": 60, "my_completed": 14, "share": 0.2333, "rank": 2, "of": 5 }
+    ]
+  },
+  "items": {
+    "created": 22, "assigned": 31, "completed": 24,
+    "by_state_group": { "backlog": 1, "unstarted": 3, "started": 2, "completed": 24, "cancelled": 1 },
+    "first_created": { "ref": "PMP-3", "name": "...", "at": "2026-01-05T03:00:00+00:00" },
+    "last_created": { "ref": "PMP-90", "name": "...", "at": "2026-12-15T03:00:00+00:00" },
+    "fastest": { "ref": "PMP-7", "name": "...", "seconds": 3600, "completed_at": "..." },
+    "longest": { "ref": "PMP-11", "name": "...", "seconds": 5184000, "completed_at": "..." },
+    "on_time": { "rated": 20, "on_time": 17, "rate": 0.85 },
+    "projects": { "count": 3, "top": [{ "id": "...", "name": "Pump Board", "items": 18 }] }
+  },
+  "approvals": {
+    "requested": { "total": 9, "approved": 7, "rejected": 1, "pending": 1 },
+    "decided": { "total": 0, "approved": 0, "rejected": 0, "avg_hours": null }
+  },
+  "comments": 48,
+  "worklog": { "entries": 12, "minutes": 480 },
+  "rhythm": {
+    "active_days": 96, "longest_streak": 11, "busiest_weekday": 3, "busiest_month": 5,
+    "by_month": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "by_weekday": [0, 0, 0, 0, 0, 0, 0]
+  }
+}
+```
+
 **`GET holidays/?year=`** always returns `[]`. Space has no store of office
 holidays, so Plaza keeps its own list.
 
@@ -817,6 +892,7 @@ holidays, so Plaza keeps its own list.
 - `apps/api/plane/plaza/autentikasi.py`: the God Mode settings, the signature
   and the DRF authentication class.
 - `apps/api/plane/plaza/views.py` and `urls.py`: the Contract 2 endpoints.
+- `apps/api/plane/plaza/wrapped.py`: `GET users/<sub>/work-year/` for Plaza Wrapped.
 - `apps/api/plane/plaza/token.py`: `GET /api/plaza/token/` (Contract 4).
 - `apps/proxy/Caddyfile.ce`: the `/plaza/*` and `/@*` routes.
 - `paradise/bin/plaza-sync.mjs`: `pnpm plaza:sync`.

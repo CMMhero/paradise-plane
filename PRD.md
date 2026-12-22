@@ -103,6 +103,10 @@ places they hold.
 - Kata Pipa's answer list is edited only in God Mode > Integrations > Paradise
   Plaza. Space's API calls Plaza server-side with a 60 second admin token for
   the acting instance admin; the Plaza app has no screen for the spoilers.
+- Plaza Wrapped (the year in review) reads one person's yearly work numbers from
+  `GET /api/internal/plaza/users/<sub>/work-year/?year=` (items created, assigned
+  and completed, status breakdown, approvals, rhythm, division and department
+  rank). Shape in `paradise/PLAZA.md`.
 - Plaza lives inside Space, not on its own domain. The proxy routes `/plaza/*`
   and `/@<handle>` to the Plaza server named in `PLAZA_UPSTREAM`, path
   unchanged, and answers 404 on both while the variable is empty. The Plaza UI
