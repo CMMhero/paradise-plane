@@ -28,6 +28,7 @@ export const KIND_TITLES: { kind: ShowcaseKind; title: string }[] = [
   { kind: "card_style", title: "Card styles" },
   { kind: "background", title: "Backgrounds" },
   { kind: "cover", title: "Covers" },
+  { kind: "item", title: "Items" },
 ];
 const KIND_TITLE = new Map(KIND_TITLES.map((entry) => [entry.kind, entry.title]));
 
@@ -78,7 +79,7 @@ function FilterChip({ pressed, onClick, children }: { pressed: boolean; onClick:
       onClick={onClick}
       className={cn(
         "shrink-0 gap-1.5 rounded-full px-3 text-13 pointer-coarse:h-11",
-        pressed ? "border-accent-strong bg-accent-subtle font-medium text-primary" : "text-secondary",
+        pressed ? "bg-accent-subtle font-medium text-primary" : "text-secondary",
       )}
     >
       {children}
@@ -129,7 +130,7 @@ function PinnedSlots({
               <li
                 key={`empty-${slot}`}
                 data-testid="showcase-empty"
-                className="flex min-h-24 items-center justify-center rounded-lg border border-dashed p-2 text-center text-12 text-secondary"
+                className="flex min-h-24 items-center justify-center rounded-lg bg-layer-transparent-hover p-2 text-center text-12 text-secondary"
               >
                 Empty
               </li>
@@ -146,7 +147,7 @@ function PinnedSlots({
                 aria-label={`${slot + 1}. ${item?.label ?? pin.ref}. Tap to move or remove`}
                 onClick={() => setSelected(on ? null : key)}
                 className={cn(
-                  "relative flex min-h-24 w-full flex-col items-center gap-1 rounded-lg bg-layer-1 p-1.5 text-center outline-none focus-visible:ring-2 focus-visible:ring-accent-strong/60",
+                  "relative flex min-h-24 w-full flex-col items-center gap-1 rounded-lg bg-layer-1 p-1.5 text-center outline-none focus-visible:ring-2 focus-visible:ring-accent-strong",
                   on && "ring-2 ring-accent-primary",
                 )}
               >
@@ -301,7 +302,7 @@ function Browse({ editor, list, name }: { editor: ShowcaseEditor; list: readonly
                   disabled={!on && editor.full}
                   onClick={() => editor.toggle(ref)}
                   className={cn(
-                    "relative flex h-full min-h-32 w-full flex-col items-center gap-1 rounded-lg bg-layer-1 p-1.5 text-center outline-none focus-visible:ring-2 focus-visible:ring-accent-strong/60 disabled:opacity-45",
+                    "relative flex h-full min-h-32 w-full flex-col items-center gap-1 rounded-lg bg-layer-1 p-1.5 text-center outline-none focus-visible:ring-2 focus-visible:ring-accent-strong disabled:opacity-45",
                     on && "ring-2 ring-accent-primary",
                   )}
                 >
@@ -425,7 +426,7 @@ export function ShowcaseSection({ onOpen }: { onOpen: () => void }) {
               data-slot-filled={item ? "true" : "false"}
               className={cn(
                 "grid size-10 place-items-center rounded-full text-16",
-                item ? "bg-surface-1" : "border border-dashed",
+                item ? "bg-surface-1" : "bg-layer-transparent-hover",
               )}
             >
               {item ? <span aria-label={item.label}>{item.kind === "card" ? "🃏" : item.emoji || "★"}</span> : null}

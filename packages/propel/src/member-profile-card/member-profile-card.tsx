@@ -40,6 +40,9 @@ export type TMemberProfileFieldLabels = {
 };
 
 const POPOVER_PANEL_CLASS = "w-72 rounded-popover border-[0.5px] border-strong bg-surface-1 p-4 shadow-raised-200";
+/** Panel without width or padding: the `frame` slot owns both, so a styled frame can reach the panel's edge. */
+const POPOVER_FRAMED_PANEL_CLASS =
+  "max-w-[calc(100vw-1rem)] overflow-hidden rounded-popover border-[0.5px] border-strong bg-surface-1 shadow-raised-200";
 
 /** Satu baris data profil. Nama datanya jadi tooltip ikon, bukan teks. */
 export function MemberProfileDetailRow({
@@ -229,6 +232,7 @@ export function MemberProfilePopover({
   align = "start",
   hoverHandlers,
   card,
+  frame,
   children,
 }: {
   /** Pointer masuk/keluar pemicu DAN kartu; dipakai untuk membuka kartu saat hover. */
@@ -241,8 +245,15 @@ export function MemberProfilePopover({
   side?: "top" | "bottom" | "left" | "right";
   align?: "start" | "center" | "end";
   card: ReactNode;
+  /**
+   * Optional wrapper around the card body (Space puts the person's Plaza frame
+   * and background here). With it the panel drops its own width and padding and
+   * the wrapper sets both; without it the card looks as before.
+   */
+  frame?: (body: ReactNode) => ReactNode;
   children: ReactNode;
 }) {
+  const body = frame ? frame(card) : <div className="flex flex-col gap-3">{card}</div>;
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
       <Popover.Button
@@ -275,7 +286,7 @@ export function MemberProfilePopover({
         // z-index harus di positioner (elemen yang benar-benar diposisikan), bukan
         // di popup: dengan z di popup, kartu tertutup peek overview work item (z-25).
         positionerClassName="z-40"
-        className={POPOVER_PANEL_CLASS}
+        className={frame ? POPOVER_FRAMED_PANEL_CLASS : POPOVER_PANEL_CLASS}
         // The panel is portaled to <body>. Without this marker the work item peek
         // treats a press inside the card as an outside click and closes itself
         // before the card's buttons receive the click.
@@ -284,7 +295,7 @@ export function MemberProfilePopover({
         onMouseLeave={hoverHandlers?.onMouseLeave}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex flex-col gap-3">{card}</div>
+        {body}
       </Popover.Panel>
     </Popover>
   );

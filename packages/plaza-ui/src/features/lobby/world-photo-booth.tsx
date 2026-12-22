@@ -13,6 +13,7 @@ import {
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "../../components/ui/dialog";
+import { BoothStage } from "./photobooth/booth-stage";
 import { BoothPreview } from "./photobooth/booth-preview";
 import { useBooth } from "./photobooth/booth-hooks";
 import { BACKDROP_NAMES, FRAME_NAMES } from "./photobooth/looks";
@@ -64,8 +65,10 @@ function Chip({
       title={title}
       aria-pressed={on}
       onClick={onClick}
-      className={`rounded-md border px-2 py-1 text-12 outline-none focus-visible:ring-2 focus-visible:ring-accent-primary ${
-        on ? "border-accent-primary bg-accent-primary/10 text-primary" : "border-subtle bg-layer-2 text-secondary"
+      className={`min-h-9 shrink-0 rounded-md px-2.5 py-1 text-12 whitespace-nowrap outline-none pointer-coarse:min-h-11 focus-visible:ring-2 focus-visible:ring-accent-primary ${
+        on
+          ? "bg-accent-subtle text-accent-primary"
+          : "bg-layer-transparent-hover text-secondary hover:bg-layer-transparent-active"
       }`}
     >
       {children}
@@ -75,9 +78,9 @@ function Chip({
 
 function Group({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <fieldset className="flex flex-col gap-1">
+    <fieldset className="flex min-w-0 flex-col gap-1">
       <legend className="mb-1 text-12 font-medium text-secondary">{label}</legend>
-      <div className="flex flex-wrap gap-1">{children}</div>
+      <div className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1 [scrollbar-width:thin]">{children}</div>
     </fieldset>
   );
 }
@@ -236,8 +239,8 @@ export function PhotoBoothPanel({ object }: ObjectPanelProps) {
           className="max-h-[48vh] w-auto max-w-full rounded-md shadow-overlay-100"
         />
         <div className="flex flex-wrap justify-center gap-2">
-          <Button disabled={saving} onClick={() => void save()}>
-            Save to my gallery
+          <Button disabled={saving} aria-busy={saving} onClick={() => void save()}>
+            {saving ? "Saving..." : "Save to my gallery"}
           </Button>
           <Button variant="secondary" onClick={() => downloadPhoto(view.result!.url, view.result!.blob.type)}>
             Download
@@ -290,135 +293,108 @@ export function PhotoBoothPanel({ object }: ObjectPanelProps) {
     );
   }
 
-  const busy = view.phase === "countdown" || view.phase === "composing";
   return (
-    <div className="flex flex-col gap-3 p-4">
-      {header}
-      <div className="relative flex justify-center">
-        <BoothPreview scene={sceneNow} />
-        {flash ? <div className="pointer-events-none absolute inset-0 rounded-md bg-white/90" aria-hidden /> : null}
-        {countdown?.phase === "count" ? (
-          <div
-            className="pointer-events-none absolute inset-0 flex items-center justify-center text-[96px] font-bold text-white drop-shadow-lg"
-            aria-live="assertive"
-          >
-            {countdown.label}
-          </div>
+    <div className="flex flex-col">
+      <BoothStage
+        preview={<BoothPreview scene={sceneNow} />}
+        phase={view.phase}
+        host={view.host}
+        people={people.length}
+        countLabel={countdown?.phase === "count" ? countdown.label : null}
+        flash={flash}
+        onStart={() => store.start()}
+        onCancel={() => store.cancel()}
+        onExit={() => (view.host ? store.end() : store.leave())}
+      />
+      <div className="flex flex-col gap-3 p-4">
+        {header}
+
+        <ol className="flex flex-wrap gap-1 text-12" aria-label="People in the studio">
+          {people.map((p, i) => (
+            <li key={p.sub} className="max-w-full truncate rounded-full bg-layer-2 px-2 py-0.5">
+              {i + 1}. <PersonLink sub={p.sub} name={p.name} />
+              {p.sub === view.session?.host ? " ★" : ""}
+            </li>
+          ))}
+        </ol>
+
+        <Group label="Your pose">
+          {PHOTO_POSES.map((id) => (
+            <Chip key={id} on={me?.pose === id} onClick={() => store.pose(id)}>
+              {POSES[id].emoji} {POSES[id].name}
+            </Chip>
+          ))}
+        </Group>
+        <Group label="Your face">
+          {PHOTO_EXPRESSIONS.map((id) => (
+            <Chip key={id} on={me?.expression === id} onClick={() => store.expression(id)}>
+              {EXPRESSIONS[id].emoji} {EXPRESSIONS[id].name}
+            </Chip>
+          ))}
+        </Group>
+
+        {view.host && config ? (
+          <details open className="flex flex-col gap-2">
+            <summary className="cursor-pointer text-13 font-medium">Look of the picture</summary>
+            <div className="mt-2 flex flex-col gap-2">
+              <Group label="Layout">
+                {PHOTO_LAYOUTS.map((id) => (
+                  <Chip key={id} on={config.layout === id} onClick={() => setConfig({ layout: id })}>
+                    {LAYOUT_NAMES[id]}
+                  </Chip>
+                ))}
+              </Group>
+              <Group label="Backdrop">
+                {PHOTO_BACKDROPS.map((id) => (
+                  <Chip key={id} on={config.backdrop === id} onClick={() => setConfig({ backdrop: id })}>
+                    {BACKDROP_NAMES[id]}
+                  </Chip>
+                ))}
+              </Group>
+              <Group label="Frame">
+                {PHOTO_FRAMES.map((id) => (
+                  <Chip key={id} on={config.frame === id} onClick={() => setConfig({ frame: id })}>
+                    {FRAME_NAMES[id]}
+                  </Chip>
+                ))}
+              </Group>
+              <Group label="Filter">
+                {PHOTO_FILTERS.map((id) => (
+                  <Chip key={id} on={config.filter === id} onClick={() => setConfig({ filter: id })}>
+                    {FILTER_NAMES[id]}
+                  </Chip>
+                ))}
+              </Group>
+              <Group label="Stickers and props">
+                {PHOTO_STICKERS.map((id) => (
+                  <Chip
+                    key={id}
+                    on={config.stickers.includes(id)}
+                    onClick={() =>
+                      setConfig({
+                        stickers: config.stickers.includes(id)
+                          ? config.stickers.filter((s) => s !== id)
+                          : [...config.stickers, id],
+                      })
+                    }
+                  >
+                    {STICKER_NAMES[id]}
+                  </Chip>
+                ))}
+              </Group>
+              {config.stickers.includes("speech") ? (
+                <BubbleInput value={config.bubble} onCommit={(bubble) => setConfig({ bubble })} />
+              ) : null}
+            </div>
+          </details>
         ) : null}
-        {view.phase === "composing" ? (
-          <div className="absolute inset-0 flex items-center justify-center rounded-md bg-black/40 text-14 text-white">
-            Developing...
-          </div>
-        ) : null}
-        {view.phase === "error" ? (
-          <p className="absolute inset-0 flex items-center justify-center rounded-md bg-black/50 p-4 text-center text-14 text-white">
-            The picture could not be made in this browser.
-          </p>
-        ) : null}
+
+        <section data-testid="booth-gallery" aria-label="My photos" className="flex flex-col gap-2 pt-3">
+          <h3 className="text-13 font-medium text-secondary">My photos</h3>
+          <PhotoGallery />
+        </section>
+        {galleryDialog}
       </div>
-
-      <ol className="flex flex-wrap gap-1 text-12" aria-label="People in the studio">
-        {people.map((p, i) => (
-          <li key={p.sub} className="max-w-full truncate rounded-full bg-layer-2 px-2 py-0.5">
-            {i + 1}. <PersonLink sub={p.sub} name={p.name} />
-            {p.sub === view.session?.host ? " ★" : ""}
-          </li>
-        ))}
-      </ol>
-
-      <Group label="Your pose">
-        {PHOTO_POSES.map((id) => (
-          <Chip key={id} on={me?.pose === id} onClick={() => store.pose(id)}>
-            {POSES[id].emoji} {POSES[id].name}
-          </Chip>
-        ))}
-      </Group>
-      <Group label="Your face">
-        {PHOTO_EXPRESSIONS.map((id) => (
-          <Chip key={id} on={me?.expression === id} onClick={() => store.expression(id)}>
-            {EXPRESSIONS[id].emoji} {EXPRESSIONS[id].name}
-          </Chip>
-        ))}
-      </Group>
-
-      {view.host && config ? (
-        <details open className="flex flex-col gap-2">
-          <summary className="cursor-pointer text-13 font-medium">Look of the picture</summary>
-          <div className="mt-2 flex flex-col gap-2">
-            <Group label="Layout">
-              {PHOTO_LAYOUTS.map((id) => (
-                <Chip key={id} on={config.layout === id} onClick={() => setConfig({ layout: id })}>
-                  {LAYOUT_NAMES[id]}
-                </Chip>
-              ))}
-            </Group>
-            <Group label="Backdrop">
-              {PHOTO_BACKDROPS.map((id) => (
-                <Chip key={id} on={config.backdrop === id} onClick={() => setConfig({ backdrop: id })}>
-                  {BACKDROP_NAMES[id]}
-                </Chip>
-              ))}
-            </Group>
-            <Group label="Frame">
-              {PHOTO_FRAMES.map((id) => (
-                <Chip key={id} on={config.frame === id} onClick={() => setConfig({ frame: id })}>
-                  {FRAME_NAMES[id]}
-                </Chip>
-              ))}
-            </Group>
-            <Group label="Filter">
-              {PHOTO_FILTERS.map((id) => (
-                <Chip key={id} on={config.filter === id} onClick={() => setConfig({ filter: id })}>
-                  {FILTER_NAMES[id]}
-                </Chip>
-              ))}
-            </Group>
-            <Group label="Stickers and props">
-              {PHOTO_STICKERS.map((id) => (
-                <Chip
-                  key={id}
-                  on={config.stickers.includes(id)}
-                  onClick={() =>
-                    setConfig({
-                      stickers: config.stickers.includes(id)
-                        ? config.stickers.filter((s) => s !== id)
-                        : [...config.stickers, id],
-                    })
-                  }
-                >
-                  {STICKER_NAMES[id]}
-                </Chip>
-              ))}
-            </Group>
-            {config.stickers.includes("speech") ? (
-              <BubbleInput value={config.bubble} onCommit={(bubble) => setConfig({ bubble })} />
-            ) : null}
-          </div>
-        </details>
-      ) : null}
-
-      <div className="flex flex-wrap gap-2">
-        {view.host ? (
-          <Button disabled={busy} onClick={() => store.start()}>
-            {view.phase === "countdown"
-              ? "Smile..."
-              : people.length > 1
-                ? "📸 Take photo for everyone"
-                : "📸 Take photo"}
-          </Button>
-        ) : (
-          <p className="text-13 text-secondary">The host starts the countdown.</p>
-        )}
-        {view.host && busy ? (
-          <Button variant="secondary" onClick={() => store.cancel()}>
-            Stop
-          </Button>
-        ) : null}
-        <Button variant="secondary" onClick={() => (view.host ? store.end() : store.leave())}>
-          {view.host ? "Close studio" : "Leave"}
-        </Button>
-      </div>
-      {galleryDialog}
     </div>
   );
 }
@@ -438,7 +414,7 @@ function BubbleInput({ value, onCommit }: { value: string; onCommit: (text: stri
       Speech bubble text
       {/* oxlint-disable-next-line react/forbid-elements -- custom game chrome, styled by hand; Button/Hint/Label/Input do not fit */}
       <input
-        className="rounded-md border border-subtle bg-layer-2 px-2 py-1 text-14 text-primary"
+        className="rounded-md bg-layer-transparent-hover px-2 py-1 text-14 text-primary"
         value={text}
         maxLength={PHOTO_BUBBLE_MAX}
         onChange={(e) => setText(e.target.value)}

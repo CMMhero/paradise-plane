@@ -1,12 +1,15 @@
 import { describe, expect, test } from "vite-plus/test";
 import {
+  blankTapAction,
   canAdvance,
   DEAL_MS,
   ENTRANCE,
   initialFlow,
+  isTap,
   LEAVE_MS,
   packFlowReducer,
   rareLevel,
+  TAP_SLOP,
   type PackFlow,
   type Pull,
 } from "./pack-flow";
@@ -107,5 +110,27 @@ describe("pack flow", () => {
     expect(
       ["common", "uncommon", "rare", "epic", "legendary", "mythic"].map((r) => rareLevel(r as Pull["rarity"])),
     ).toEqual([-2, -1, 0, 1, 2, 3]);
+  });
+});
+
+describe("taps", () => {
+  test("a press that barely moves is a tap; a longer one is a drag", () => {
+    expect(isTap(0, 0)).toBe(true);
+    expect(isTap(TAP_SLOP - 1, 0)).toBe(true);
+    expect(isTap(TAP_SLOP, 0)).toBe(false);
+    expect(isTap(6, 6)).toBe(false);
+  });
+
+  test("a tap on blank space advances the reveal, opens the next pack on the summary, and nothing else", () => {
+    const none = { hasNextPack: false, inspecting: false };
+    const waiting = { hasNextPack: true, inspecting: false };
+    expect(blankTapAction("reveal", none)).toBe("advance");
+    expect(blankTapAction("summary", waiting)).toBe("next-pack");
+    expect(blankTapAction("summary", none)).toBeNull();
+    expect(blankTapAction("sealed", waiting)).toBeNull();
+    expect(blankTapAction("ripping", waiting)).toBeNull();
+    // The inspector (open, or closing on this very tap) swallows it.
+    expect(blankTapAction("summary", { hasNextPack: true, inspecting: true })).toBeNull();
+    expect(blankTapAction("reveal", { hasNextPack: false, inspecting: true })).toBeNull();
   });
 });

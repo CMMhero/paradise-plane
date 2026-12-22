@@ -220,7 +220,7 @@ export function BoardEditor({ initial, kind, now, orientation: start, onSave, on
         </div>
 
         {tile && def ? (
-          <section className="flex flex-col gap-3 border-t pt-3" aria-label="Selected tile">
+          <section className="flex flex-col gap-3 pt-3" aria-label="Selected tile">
             <Labeled label="Widget">
               <Select value={tile.widget} onValueChange={(v) => setWidget(v as WidgetKey)}>
                 <SelectTrigger className={inputClass}>
@@ -263,7 +263,7 @@ export function BoardEditor({ initial, kind, now, orientation: start, onSave, on
             </div>
           </section>
         ) : (
-          <p className="border-t pt-3 text-14 text-secondary">
+          <p className="pt-3 text-14 text-secondary">
             Tap a tile to change it, or a + to add one. Drag a tile by its handle, resize it from a corner or edge to
             any size, or select it and use the arrow keys (Shift to resize).
           </p>
@@ -285,7 +285,7 @@ export function BoardEditor({ initial, kind, now, orientation: start, onSave, on
           </p>
         )}
 
-        <fieldset className="flex flex-col gap-2 border-t pt-3">
+        <fieldset className="flex flex-col gap-2 pt-3">
           <Label className="text-14 leading-normal">
             <Checkbox
               checked={draft.night !== null}
@@ -317,7 +317,7 @@ export function BoardEditor({ initial, kind, now, orientation: start, onSave, on
           )}
         </fieldset>
 
-        <fieldset className="flex flex-col gap-2 border-t pt-3">
+        <fieldset className="flex flex-col gap-2 pt-3">
           <legend className="sr-only">Start by itself</legend>
           <p className="text-14 font-medium">Start by itself</p>
           <Label className="text-14 leading-normal font-regular">

@@ -14,7 +14,11 @@ import { usePathname } from "next/navigation";
 
 let openedPath: string | null = null;
 
-const pathOf = (href: string): string => href.split(/[?#]/, 1)[0] ?? href;
+/** The path of a link without query, hash or trailing slashes: Favorites links end in "/", the router's pathname does not. */
+const pathOf = (href: string): string => {
+  const path = (href.split(/[?#]/, 1)[0] ?? href).replace(/\/+$/, "");
+  return path === "" ? "/" : path;
+};
 
 /** Called by a Favorites link's click, with the link's href. */
 export function markFavoriteNavigation(href: string): void {
@@ -22,13 +26,14 @@ export function markFavoriteNavigation(href: string): void {
 }
 
 /** Whether `pathname` is a page the person opened from Favorites. */
-export const isFavoriteNavigation = (pathname: string): boolean => openedPath !== null && openedPath === pathname;
+export const isFavoriteNavigation = (pathname: string): boolean =>
+  openedPath !== null && openedPath === pathOf(pathname);
 
 /** True while the current page was opened from Favorites; clears itself once the person goes anywhere else. */
 export function useOpenedFromFavorite(): boolean {
   const pathname = usePathname();
   useEffect(() => {
-    if (openedPath !== null && openedPath !== pathname) openedPath = null;
+    if (openedPath !== null && openedPath !== pathOf(pathname)) openedPath = null;
   }, [pathname]);
   return isFavoriteNavigation(pathname);
 }

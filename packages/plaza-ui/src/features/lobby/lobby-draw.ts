@@ -37,14 +37,17 @@ import { drawInteractOutline } from "./interact-outline";
 import type { InteractTarget } from "./interact-targets";
 import { drawLying, drawObjects, drawStatus, restSpotOf, seatPose, tagLift } from "./world-draw";
 import { drawPlasters } from "./world-office-kit";
-import { activityMotion, darkness, drawAirborne, drawDarkness } from "./world-fx";
+import { activityMotion, darkness, drawAirborne, drawDarkness, throwPlane } from "./world-fx";
 import { drawSayings } from "./world-play";
 import { drawShowcase } from "./showcase-draw";
+import { bindItemFx, drawHeldItem, drawItemFloor } from "./world-items";
 import { drawEggsBelow } from "./easter-eggs";
 import { golfPose } from "./minigolf-game";
 import { drawPutter } from "./minigolf-draw";
 import { wardrobeMotion } from "./world-wardrobe";
 import { sameScale, type RoomArt } from "./room-layer";
+
+bindItemFx({ throwPlane });
 import { guarded, trackDepth, unwindTo } from "./draw-guard";
 import { drawSeasonLight, drawSeasonLive } from "./season-decor";
 
@@ -171,6 +174,9 @@ function drawCharacter(ctx: CanvasRenderingContext2D, scene: Scene, drawn: DrawP
     pose: anim.pose,
   });
   if (golf) drawPutter(ctx, golf);
+  // The inventory item in their hand (world-items.ts): standing only, and not mid-workout.
+  else if (person.carry && !seated && !gym?.hands)
+    drawHeldItem(ctx, person.sub, person.carry, facing, now, reducedMotion);
 
   // The focus ring: the person's own timer, or the room clock for someone at a desk.
   let ring: { share: number; colour: string } | null = null;
@@ -490,6 +496,7 @@ export function drawScene(ctx: CanvasRenderingContext2D, scene: Scene) {
 
   guarded(ctx, "objects", () => drawObjects(ctx, scene));
   guarded(ctx, "easter eggs", () => drawEggsBelow(ctx, scene));
+  guarded(ctx, "item floor", () => drawItemFloor(ctx, room, scene.now, scene.reducedMotion));
   const season = scene.season;
   if (season) guarded(ctx, "season decor", () => drawSeasonLive(ctx, { ...scene, season }));
   const critters = {

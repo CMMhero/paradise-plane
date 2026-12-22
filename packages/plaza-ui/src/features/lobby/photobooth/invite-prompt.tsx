@@ -14,17 +14,20 @@ export function PhotoInvitePrompt() {
     <div
       role="alertdialog"
       aria-label="Photo invitation"
-      className="pointer-events-auto fixed bottom-4 left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 rounded-lg bg-layer-1 px-4 py-3 shadow-overlay-100"
+      // In the stage, above the action bar (never over it), and as wide as a phone allows.
+      className="pointer-events-auto absolute bottom-[calc(4.75rem+env(safe-area-inset-bottom))] left-1/2 z-30 flex w-max max-w-[calc(100%-1rem)] -translate-x-1/2 flex-wrap items-center justify-end gap-x-3 gap-y-2 rounded-lg bg-layer-1 px-4 py-3 shadow-overlay-100"
     >
-      <p className="text-14">
+      <p className="min-w-0 flex-[1_1_12rem] text-14">
         {host ? `${host.name} is taking a photo.` : "A photo is being taken."} Join photo at the booth?
       </p>
-      <Button size="sm" onClick={() => store.join()}>
-        Join
-      </Button>
-      <Button size="sm" variant="secondary" onClick={() => store.decline()}>
-        Not now
-      </Button>
+      <span className="flex shrink-0 gap-2">
+        <Button size="sm" className="pointer-coarse:h-11" onClick={() => store.join()}>
+          Join
+        </Button>
+        <Button size="sm" variant="secondary" className="pointer-coarse:h-11" onClick={() => store.decline()}>
+          Not now
+        </Button>
+      </span>
     </div>
   );
 }

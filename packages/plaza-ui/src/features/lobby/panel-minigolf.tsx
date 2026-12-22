@@ -368,7 +368,7 @@ function GolfCard({
           {...noFocus}
           variant="ghost"
           size="icon"
-          className="size-7 shrink-0 pointer-coarse:size-9"
+          className="size-7 shrink-0 pointer-coarse:size-11"
           aria-label={open ? "Hide details" : "Show details"}
           aria-expanded={open}
           onClick={() => {
@@ -383,7 +383,7 @@ function GolfCard({
             {...noFocus}
             variant="ghost"
             size="icon"
-            className="size-7 shrink-0 pointer-coarse:size-9"
+            className="size-7 shrink-0 pointer-coarse:size-11"
             aria-label="Close"
             onClick={() => quitRound()}
           >
@@ -403,7 +403,7 @@ function GolfCard({
         </div>
       )}
       {open && (
-        <div data-golf-details className={cn("flex flex-col gap-1.5 border-t px-2.5", compact ? "py-1" : "py-2")}>
+        <div data-golf-details className={cn("flex flex-col gap-1.5 px-2.5", compact ? "py-1" : "py-2")}>
           <div className="flex items-center justify-between gap-3">
             <span className="text-secondary">
               Round <strong className="text-primary tabular-nums">{total}</strong>
@@ -482,11 +482,15 @@ function Scorecard({ view, compact }: { view: GolfView; compact: boolean }) {
   const summary = roundSummary(view.strokes);
   return (
     <div
-      className="absolute inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] flex justify-center px-2"
-      onPointerDown={(event) => event.stopPropagation()}
+      // Never taller than the room above the bar: on a phone on its side the card scrolls.
+      className="pointer-events-none absolute inset-x-0 top-2 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] flex items-end justify-center px-2"
     >
       <div
-        className={cn("w-full max-w-sm rounded-2xl bg-surface-1 shadow-overlay-200", compact ? "p-2" : "p-4")}
+        onPointerDown={(event) => event.stopPropagation()}
+        className={cn(
+          "pointer-events-auto max-h-full w-full max-w-sm overflow-y-auto rounded-2xl bg-surface-1 shadow-overlay-200",
+          compact ? "p-2" : "p-4",
+        )}
         role="dialog"
         aria-label="Scorecard"
       >
@@ -542,10 +546,12 @@ function Scorecard({ view, compact }: { view: GolfView; compact: boolean }) {
           Rounds count towards badges, up to three a day.
         </p>
         <div className="mt-3 flex justify-end gap-2">
-          <Button variant="secondary" onClick={() => quitRound()}>
+          <Button variant="secondary" className="pointer-coarse:h-11" onClick={() => quitRound()}>
             Done
           </Button>
-          <Button onClick={() => playAgain()}>Play again</Button>
+          <Button className="pointer-coarse:h-11" onClick={() => playAgain()}>
+            Play again
+          </Button>
         </div>
       </div>
     </div>

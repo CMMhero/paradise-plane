@@ -55,8 +55,8 @@ export function CollectTile({
         onClick={onOpen}
         aria-label={`${label}. Open details`}
         className={cn(
-          "flex h-full w-full min-w-0 flex-col gap-2 rounded-xl border bg-surface-1 p-2 text-left outline-none transition-colors hover:bg-layer-1 focus-visible:ring-2 focus-visible:ring-accent-strong/60 sm:p-2.5",
-          state === "worn" && "border-accent-strong",
+          "flex h-full w-full min-w-0 flex-col gap-2 rounded-xl bg-layer-transparent-hover p-2 text-left outline-none transition-colors hover:bg-layer-transparent-active focus-visible:ring-2 focus-visible:ring-accent-strong sm:p-2.5",
+          state === "worn" && "ring-2 ring-accent-strong",
         )}
       >
         {preview}

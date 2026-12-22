@@ -32,8 +32,10 @@ import { stickyPadObjects } from "./lobby-stickies.ts";
 import { officeKitObjects } from "./lobby-office-kit.ts";
 import { LobbyGolfDoneRequest, LobbyGolfEvent, LobbyGolfRequest } from "./lobby-golf.ts";
 import { LobbyPropEvent, LobbyPropRequest } from "./lobby-props.ts";
+import { LobbyCarry, LobbyItemEvent, LobbyItemRequest } from "./lobby-inventory.ts";
 import { LobbyTypingEvent, LobbyTypingRequest, ShowcaseItem, SHOWCASE_MAX } from "./lobby-gameplay.ts";
 import { LobbyDeedRequest } from "./lobby-deeds.ts";
+import { LobbyCommandRequest, LobbyCommandResultEvent, STATUS_NOTE_MAX } from "./lobby-commands.ts";
 import {
   LobbyDoodleClearEvent,
   LobbyDoodleClearRequest,
@@ -1189,6 +1191,14 @@ export const LobbyPerson = z.object({
   status: LobbyStatus.nullable().optional(),
   /** What they pinned beside their figure (lobby-gameplay.ts). Optional: older servers send none. */
   showcase: z.array(ShowcaseItem).max(SHOWCASE_MAX).optional(),
+  /** A short note they set with `/status` (lobby-commands.ts), until they leave. Optional: older servers send none. */
+  note: z
+    .string()
+    .max(STATUS_NOTE_MAX * 4)
+    .nullable()
+    .optional(),
+  /** The inventory item in their hand, by id (lobby-inventory.ts). Optional: older servers send none. */
+  carry: LobbyCarry.optional(),
 });
 export type LobbyPerson = z.infer<typeof LobbyPerson>;
 
@@ -1239,6 +1249,8 @@ export const LobbyClientEvent = z.discriminatedUnion("kind", [
   LobbyGolfDoneRequest,
   /** You played with a prop (a paper plane, the RC car): relayed to the room (see lobby-props.ts). */
   LobbyPropRequest,
+  /** You played with the item you carry: relayed to the room (see lobby-inventory.ts). */
+  LobbyItemRequest,
   /** Watch together: queue a video, control it, or join it (see lobby-watch.ts). */
   LobbyWatchAddRequest,
   LobbyWatchControlRequest,
@@ -1253,6 +1265,8 @@ export const LobbyClientEvent = z.discriminatedUnion("kind", [
   LobbyShareSignalRequest,
   /** The photo studio: open, join, pose, configure, countdown (see photos.ts). */
   ...PHOTO_REQUESTS,
+  /** A slash command that runs on the server, checked there against `COMMAND_ACCESS` (lobby-commands.ts). */
+  LobbyCommandRequest,
 ]);
 export type LobbyClientEvent = z.infer<typeof LobbyClientEvent>;
 
@@ -1325,6 +1339,8 @@ export const LobbyServerEvent = z.discriminatedUnion("kind", [
     name: z.string(),
     text: z.string(),
     at: z.iso.datetime(),
+    /** An emote line from `/me`: shown as "* name text". Optional: older servers send none. */
+    me: z.boolean().optional(),
   }),
   z.object({ kind: z.literal("emote"), sub: z.string(), emote: LobbyEmote, at: z.iso.datetime() }),
   /** Sent to the muted person only. `until` null means the mute was lifted. */
@@ -1351,6 +1367,8 @@ export const LobbyServerEvent = z.discriminatedUnion("kind", [
   LobbyGolfEvent,
   /** Someone played with a prop (see lobby-props.ts). */
   LobbyPropEvent,
+  /** Someone played with the item they carry (see lobby-inventory.ts). */
+  LobbyItemEvent,
   /** A TV's watch state changed; a watch request of yours was refused. */
   LobbyWatchEvent,
   LobbyWatchRefusedEvent,
@@ -1361,6 +1379,8 @@ export const LobbyServerEvent = z.discriminatedUnion("kind", [
   /** The photo studio: a session changed; a request of yours was refused (see photos.ts). */
   LobbyPhotoEvent,
   LobbyPhotoRefusedEvent,
+  /** Sent to you only: the answer to a slash command of yours (lobby-commands.ts). */
+  LobbyCommandResultEvent,
 ]);
 export type LobbyServerEvent = z.infer<typeof LobbyServerEvent>;
 
@@ -1424,6 +1444,8 @@ export const LobbyOnline = z.object({
   idle: z.boolean(),
   /** As for `LobbyPerson.away`. */
   away: z.boolean().default(false),
+  /** As for `LobbyPerson.note`. */
+  note: z.string().nullable().optional(),
 });
 export type LobbyOnline = z.infer<typeof LobbyOnline>;
 

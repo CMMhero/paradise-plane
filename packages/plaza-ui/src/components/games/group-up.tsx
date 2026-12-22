@@ -46,7 +46,7 @@ export function GroupUpGrid({ words, selected, disabled, shake, onToggle }: Grid
               onClick={() => !disabled && onToggle(word)}
               className={cn(
                 "flex h-16 w-full items-center justify-center rounded-lg px-1 text-center font-bold uppercase leading-tight break-words whitespace-normal outline-none select-none max-sm:h-16 max-sm:min-w-0 sm:h-20",
-                "focus-visible:ring-3 focus-visible:ring-accent-strong motion-safe:transition-colors motion-safe:active:scale-[0.97]",
+                "focus-visible:ring-2 focus-visible:ring-accent-strong motion-safe:transition-colors motion-safe:active:scale-[0.97]",
                 word.length > 9 ? "text-11 sm:text-12" : "text-12 sm:text-14",
                 on ? "bg-inverse text-inverse hover:bg-inverse" : "bg-layer-2 text-primary hover:bg-layer-2-hover",
               )}

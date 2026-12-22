@@ -4,7 +4,15 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { Button } from "../../components/ui/button";
 import { Hint } from "../../components/ui/tooltip";
-import { Popover, PopoverContent, PopoverTrigger } from "../../components/ui/popover";
+import {
+  HeaderWidgetCard,
+  HeaderWidgetHeader,
+  HeaderWidgetPanel,
+  HeaderWidgetSection,
+  HeaderWidgetTrigger,
+  headerWidgetRow,
+} from "../../components/header-widget";
+import { Popover, PopoverTrigger } from "../../components/ui/popover";
 import { useMe } from "../../hooks/use-me";
 import { cn } from "../../lib/utils";
 import { usePlazaLocation } from "../../plaza-context";
@@ -37,7 +45,7 @@ function MiniPlayer({ station, me }: { station: string; me: Me }) {
   const onAir = !track && data?.autoplay?.on_air ? data.autoplay : null;
   const status = playerStatusCopy(player.status, player.error, player.note);
   return (
-    <div className="flex flex-col gap-2 rounded-lg bg-layer-1 p-2.5">
+    <HeaderWidgetCard aria-label="Now playing in your room">
       <div className="flex items-center gap-2.5">
         <Thumb
           url={track?.thumbnail_url ?? null}
@@ -70,7 +78,7 @@ function MiniPlayer({ station, me }: { station: string; me: Me }) {
           )}
         </div>
       </div>
-      <div className="flex items-center gap-1">
+      <div className="flex flex-wrap items-center gap-1">
         <PauseToggle />
         <Button size="sm" variant="secondary" onClick={() => radioPlayer.stop()}>
           <LogOut />
@@ -95,7 +103,7 @@ function MiniPlayer({ station, me }: { station: string; me: Me }) {
           {status}
         </p>
       )}
-    </div>
+    </HeaderWidgetCard>
   );
 }
 
@@ -115,12 +123,12 @@ function RoomRow({
   const { href } = usePlazaLocation();
   const track = room.now_playing;
   return (
-    <li className="flex items-center gap-2.5 py-1.5">
+    <li className={cn("flex items-center gap-2.5", headerWidgetRow(here))} data-here={here || undefined}>
       <RoomBadge emoji={room.station.emoji} className="size-8 text-16" />
       <Link
         to={`${href("/radio")}?room=${encodeURIComponent(room.station.id)}`}
         onClick={onNavigate}
-        className="min-w-0 flex-1 rounded-md outline-none focus-visible:ring-3 focus-visible:ring-accent-strong/50"
+        className="min-w-0 flex-1 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-accent-strong"
       >
         <span className="block truncate text-14 font-medium">{room.station.name}</span>
         <span className="block truncate text-12 text-secondary">
@@ -128,13 +136,15 @@ function RoomRow({
           {room.listeners} listening
         </span>
       </Link>
-      <ListenerFaces
-        listeners={room.faces}
-        total={room.listeners}
-        you={you}
-        max={3}
-        label={`Listening in ${room.station.name}`}
-      />
+      <span className="contents max-sm:hidden">
+        <ListenerFaces
+          listeners={room.faces}
+          total={room.listeners}
+          you={you}
+          max={3}
+          label={`Listening in ${room.station.name}`}
+        />
+      </span>
       {room.off === null &&
         (here ? (
           <>
@@ -210,41 +220,21 @@ export function RadioNavMenu() {
       {player.station !== null && <RadioMediaSession station={player.station} />}
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="relative"
-            aria-label={live ? "Radio, playing" : phase === "paused" ? "Radio, paused" : "Radio"}
+          <HeaderWidgetTrigger
+            label={live ? "Radio, playing" : phase === "paused" ? "Radio, paused" : "Radio"}
+            dot={inRoom ? (live ? "live" : phase === "paused" ? "paused" : "idle") : null}
           >
             <Radio />
-            {inRoom && (
-              <span
-                aria-hidden
-                className={cn(
-                  "absolute top-1 right-1 size-2 rounded-full ring-2 ring-surface-1",
-                  live
-                    ? "bg-success-primary motion-safe:animate-pulse"
-                    : phase === "paused"
-                      ? "bg-warning-primary"
-                      : "bg-accent-primary/40",
-                )}
-              />
-            )}
-          </Button>
+          </HeaderWidgetTrigger>
         </PopoverTrigger>
-        <PopoverContent align="end" className="flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-3">
+        <HeaderWidgetPanel label="Radio">
           {open && (
             <>
-              <div className="flex items-center justify-between">
-                <p className="text-14 font-semibold">Radio</p>
-                <Link
-                  to={href("/radio")}
-                  onClick={() => setOpen(false)}
-                  className="text-12 text-accent-primary underline-offset-4 hover:underline"
-                >
-                  Open radio
-                </Link>
-              </div>
+              <HeaderWidgetHeader
+                heading="Radio"
+                link={{ to: href("/radio"), label: "Open radio" }}
+                onNavigate={() => setOpen(false)}
+              />
               {inRoom && person && player.station && <MiniPlayer station={player.station} me={person} />}
               <RoomsSection
                 here={inRoom ? player.station : null}
@@ -254,7 +244,7 @@ export function RadioNavMenu() {
               />
             </>
           )}
-        </PopoverContent>
+        </HeaderWidgetPanel>
       </Popover>
     </>
   );
@@ -294,9 +284,8 @@ function RoomsSection({
   const list = rooms.data;
   if (!list) return <p className="text-14 text-secondary">{rooms.isError ? "The radio did not load." : "Loading…"}</p>;
   return (
-    <div className="flex flex-col gap-1">
-      <p className="text-12 font-medium text-secondary">Rooms</p>
-      <ul className="flex max-h-72 flex-col divide-y overflow-y-auto">
+    <HeaderWidgetSection heading="Rooms">
+      <ul className="-mx-1 flex max-h-72 flex-col gap-0.5 overflow-y-auto px-1">
         {list.rooms.map((room) => (
           <RoomRow
             key={room.station.id}
@@ -309,16 +298,16 @@ function RoomsSection({
         ))}
       </ul>
       {list.create_blocked ? (
-        <p className="text-12 text-secondary">{createBlockCopy(list.create_blocked, list)}</p>
+        <p className="px-1 text-12 text-secondary">{createBlockCopy(list.create_blocked, list)}</p>
       ) : (
         <Link
           to={href("/radio")}
           onClick={onNavigate}
-          className="text-12 text-accent-primary underline-offset-4 hover:underline"
+          className="inline-flex min-h-8 items-center self-start rounded-lg px-1 text-12 font-medium text-accent-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-accent-strong max-sm:min-h-10"
         >
           Open a room of your own
         </Link>
       )}
-    </div>
+    </HeaderWidgetSection>
   );
 }

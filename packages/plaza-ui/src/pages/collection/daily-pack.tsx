@@ -140,7 +140,10 @@ function ClaimedDialog({ claim, onClose }: { claim: DailyPackClaim | null; onClo
   );
 }
 
-/** The Collection page's daily pack card. Hidden while the pack is switched off or can't load. */
+/**
+ * The Collection hub's daily pack card, one half of the packs row: the pack, two quiet lines and one button. Hidden
+ * while the pack is switched off; while it loads, a placeholder of the same height holds its place.
+ */
 export function DailyPackCard() {
   const { href } = usePlazaLocation();
   const daily = useDailyPack();
@@ -148,7 +151,7 @@ export function DailyPackCard() {
   const claim = useClaimDailyPack(setClaimed);
   const left = useResetCountdown(daily.data, () => void daily.refetch());
 
-  if (daily.isPending) return <Skeleton className="h-28 rounded-xl bg-layer-1" aria-label="Loading" />;
+  if (daily.isPending) return <Skeleton className="h-full min-h-28 rounded-xl bg-layer-1" aria-label="Loading" />;
   const status = daily.data;
   if (!status || !status.enabled) return null;
 
@@ -156,40 +159,37 @@ export function DailyPackCard() {
   const spec = PACK_SPECS[tier];
   const bonus = bonusLine(status);
   const state = status.claimed ? "claimed" : "claimable";
+  const streak = `${streakLine(status)}${bonus ? ` · ${bonus}` : ""}`;
   return (
     <>
       <Card
-        className="daily-pack flex flex-wrap items-center gap-4"
+        className="daily-pack flex h-full min-h-28 flex-wrap items-center gap-x-4 gap-y-3"
         data-testid="daily-pack"
         data-state={state}
         data-kind={tier}
       >
-        <PackMini kind={tier} category={status.category} />
-        <div className="flex min-w-48 flex-1 flex-col gap-1">
+        <PackMini kind={tier} category={status.category} className="shrink-0" />
+        <div className="flex min-w-40 flex-1 flex-col gap-0.5">
           {status.claimed ? (
             <>
               <div className="flex items-center gap-2">
-                <h2 className="text-16 font-semibold">Daily pack</h2>
+                <h2 className="truncate text-14 font-semibold">Daily pack</h2>
                 <Badge variant="secondary">Claimed</Badge>
               </div>
-              <p className="text-14" data-testid="daily-pack-countdown">
+              <p className="truncate text-13" data-testid="daily-pack-countdown">
                 Next pack in {left}
               </p>
             </>
           ) : (
             <>
-              <h2 className="text-16 font-semibold">Claim your free daily pack</h2>
-              <p className="text-14">
-                Today: <b>{packTitle(tier, status.category)}</b>
+              <h2 className="truncate text-14 font-semibold">Claim your free daily pack</h2>
+              <p className="truncate text-13">
+                Today: <b>{packTitle(tier, status.category)}</b> · {spec.hint}
               </p>
             </>
           )}
-          <p className="text-13 text-secondary">{spec.hint}</p>
-          <p className="text-13 text-secondary">
-            {streakLine(status)}
-            {bonus ? ` · ${bonus}` : ""}
-          </p>
-          <p className="text-12 text-secondary" data-testid="streak-freeze">
+          <p className="truncate text-12 text-secondary">{streak}</p>
+          <p className="truncate text-12 text-secondary" data-testid="streak-freeze">
             Weekends and holidays freeze your streak: skip them and it keeps going.
           </p>
           {claim.message && (
@@ -199,12 +199,12 @@ export function DailyPackCard() {
           )}
         </div>
         {!status.claimed && (
-          <Button size="lg" className="max-sm:h-11" disabled={claim.pending} onClick={claim.claim}>
+          <Button className="shrink-0 max-sm:h-11 max-sm:w-full" disabled={claim.pending} onClick={claim.claim}>
             {claim.pending ? "Claiming…" : "Claim pack"}
           </Button>
         )}
         {status.claimed && !status.claimed.opened && (
-          <Button asChild size="lg" className="max-sm:h-11">
+          <Button asChild className="shrink-0 max-sm:h-11 max-sm:w-full">
             <Link to={href("/collection/open")}>Open it</Link>
           </Button>
         )}

@@ -45,10 +45,13 @@ export function tabCount(progress: Record<string, CollectionProgress | undefined
 
 /** How many tiles one page holds: `cols` across, `rows` down. */
 export type PageLayout = { cols: number; rows: number };
-/** A page of an open spread on a wide screen. */
-export const SPREAD_LAYOUT: PageLayout = { cols: 3, rows: 4 };
-/** The single page on a phone. */
-export const PHONE_LAYOUT: PageLayout = { cols: 2, rows: 3 };
+/**
+ * A page of an open spread on a wide screen: nine tiles, like the nine pockets of a card page. The page itself is a
+ * fixed height (`--cb-page-h` in flip-book.css), so these rows must fit it; a short page leaves paper, never shrinks.
+ */
+export const SPREAD_LAYOUT: PageLayout = { cols: 3, rows: 3 };
+/** The single page on a phone (`--cb-page-h` under 820px): four tiles. */
+export const PHONE_LAYOUT: PageLayout = { cols: 2, rows: 2 };
 
 export type PageSection<T> = {
   key: string;
@@ -116,6 +119,23 @@ export function layoutPages<T>(sections: readonly PageSection<T>[], layout: Page
   }
   turn();
   return pages.length ? pages : [[]];
+}
+
+/** A shortcut in the book's strip: the page where a section starts. */
+export type SectionStart = { key: string; title: string; page: number };
+
+/** The first page of each section laid out by `layoutPages`, in order (a section with no chunk is left out). */
+export function sectionStarts(pages: readonly (readonly PageChunk<unknown>[])[]): SectionStart[] {
+  const starts: SectionStart[] = [];
+  const seen = new Set<string>();
+  pages.forEach((chunks, page) => {
+    for (const chunk of chunks) {
+      if (seen.has(chunk.key)) continue;
+      seen.add(chunk.key);
+      starts.push({ key: chunk.key, title: chunk.title, page });
+    }
+  });
+  return starts;
 }
 
 /** The first page of the view that shows `page` (a spread starts on an even page). */

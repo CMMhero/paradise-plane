@@ -11,7 +11,7 @@ export type StyleOption = { def: CosmeticDef; locked: boolean; requirement: stri
 
 const legendClass = "mb-1 text-12 font-medium text-secondary";
 const tile =
-  "relative flex h-auto min-w-0 flex-col items-center gap-1 px-1 py-1.5 text-12 leading-tight aria-pressed:border-accent-strong aria-pressed:bg-accent-subtle";
+  "relative flex h-auto min-w-0 flex-col items-center gap-1 px-1 py-1.5 text-12 leading-tight aria-pressed:bg-accent-subtle aria-pressed:ring-2 aria-pressed:ring-accent-strong";
 
 /**
  * Avatar border and name style pickers. A locked tile is still focusable and says what opens it;
@@ -44,7 +44,7 @@ export function StylePicks({
     <div className="flex flex-col gap-4">
       <fieldset className="flex min-w-0 flex-col gap-2">
         <legend className={legendClass}>Preview</legend>
-        <div className="flex items-center gap-3 rounded-lg border bg-surface-1 p-3">
+        <div className="flex items-center gap-3 rounded-lg bg-layer-transparent-hover p-3">
           <AvatarBorder border={border} size={56}>
             <AvatarThumb avatar={look} initials={initials} photo={photo} zoom="head" size={56} />
           </AvatarBorder>
@@ -65,7 +65,7 @@ export function StylePicks({
                   variant="outline"
                   aria-pressed={border === def.id}
                   data-locked={option.locked ? "" : undefined}
-                  className={cn(tile, option.locked && "border-dashed text-secondary")}
+                  className={cn(tile, option.locked && "text-secondary")}
                   onClick={() => (option.locked ? onRefuse(def, option.requirement) : onBorder(def.id))}
                 >
                   <span className={cn("contents", option.locked && "[&>*]:opacity-60")}>
@@ -93,7 +93,7 @@ export function StylePicks({
                   variant="outline"
                   aria-pressed={nameStyle === def.id}
                   data-locked={option.locked ? "" : undefined}
-                  className={cn(tile, "min-h-12 justify-center", option.locked && "border-dashed text-secondary")}
+                  className={cn(tile, "min-h-12 justify-center", option.locked && "text-secondary")}
                   onClick={() => (option.locked ? onRefuse(def, option.requirement) : onNameStyle(def.id))}
                 >
                   <StyledName nameStyle={def.id} className="max-w-full truncate text-14 font-semibold">

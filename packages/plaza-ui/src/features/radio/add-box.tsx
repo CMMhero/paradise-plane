@@ -293,7 +293,7 @@ export function AddBox({ snapshot, me }: { snapshot: RadioSnapshot; me: Me }) {
               <TabsTrigger
                 key={value}
                 value={value}
-                className="h-auto flex-none rounded-full border border-subtle px-3 py-1 font-regular text-primary data-[state=active]:border-accent-strong data-[state=active]:bg-accent-primary/10 data-[state=active]:font-medium data-[state=active]:shadow-none sm:h-auto"
+                className="h-auto flex-none rounded-full bg-layer-transparent-hover px-3 py-1 font-regular text-primary transition-colors hover:bg-layer-transparent-active data-[state=active]:bg-accent-subtle data-[state=active]:font-medium data-[state=active]:text-accent-primary data-[state=active]:shadow-none sm:h-auto"
               >
                 {value === "find" ? "Search" : "Stations"}
               </TabsTrigger>

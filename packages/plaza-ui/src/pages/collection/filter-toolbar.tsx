@@ -4,6 +4,7 @@ import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
+import { Skeleton } from "../../components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../components/ui/select";
 import {
   Sheet,
@@ -40,7 +41,7 @@ export function Chip({
       onClick={onClick}
       className={cn(
         "gap-1.5 rounded-full px-3 text-13 max-sm:h-11",
-        pressed ? "border-accent-strong bg-accent-subtle font-medium text-primary" : "text-secondary",
+        pressed ? "border-transparent bg-accent-subtle font-medium text-accent-primary" : "text-secondary",
       )}
     >
       {color && <span aria-hidden className="size-2.5 rounded-full" style={{ background: color }} />}
@@ -228,11 +229,27 @@ export function FilterBar({
   );
 }
 
+/** The toolbar's place while its list loads: the same row and results line, so the book under it does not move. */
+export function FilterBarPlaceholder({ label }: { label: string }) {
+  return (
+    <div
+      aria-busy="true"
+      aria-label={`${label}, loading`}
+      role="search"
+      data-testid="filter-bar-placeholder"
+      className="flex flex-col gap-2"
+    >
+      <Skeleton className="h-11 rounded-lg bg-layer-1 sm:h-9" />
+      <p className="text-12 text-secondary">Loading…</p>
+    </div>
+  );
+}
+
 /** What the list shows when nothing matches. */
 export function EmptyFilter({ onClear, what = "items" }: { onClear: () => void; what?: string }) {
   return (
     <div
-      className="flex flex-col items-center gap-3 rounded-xl border border-dashed p-8 text-center"
+      className="flex flex-col items-center gap-3 rounded-xl bg-layer-transparent-hover p-8 text-center"
       data-testid="filter-empty"
     >
       <p className="text-14 font-medium">No {what} match these filters.</p>

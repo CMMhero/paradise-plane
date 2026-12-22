@@ -1,0 +1,70 @@
+import type { CollectionMe } from "@plaza/contracts";
+import { Link } from "react-router";
+import { Button } from "../../components/ui/button";
+import { Card } from "../../components/ui/card";
+import { useCardsMe } from "../../lib/cards-api";
+import { usePlazaLocation } from "../../plaza-context";
+import { packCounts, packGroups } from "./collection-model";
+import { DailyPackCard } from "./daily-pack";
+import { packTitle, PackMini } from "./pack-face";
+import "./daily-pack.css";
+
+/**
+ * The packs waiting to be opened, the other half of the packs row. Always drawn (with "No packs waiting" when there
+ * are none), so the row keeps its shape whatever the count.
+ */
+export function PacksWaitingCard({ packsByKind }: { packsByKind?: CollectionMe["cards"]["packs_by_kind"] }) {
+  const { href } = usePlazaLocation();
+  const me = useCardsMe();
+  // The person's own list knows each pack's category; the hub counts are the fallback while it loads.
+  const groups = me.data ? packGroups(me.data.packs) : packCounts(packsByKind ?? {});
+  const waiting = groups.reduce((sum, group) => sum + group.count, 0);
+  const first = groups[0];
+  return (
+    <Card
+      className="packs-waiting flex h-full min-h-28 flex-wrap items-center gap-x-4 gap-y-3"
+      data-testid="packs-waiting"
+      data-empty={waiting === 0 || undefined}
+    >
+      <PackMini kind={first?.kind ?? "standard"} category={first?.category ?? null} className="shrink-0" />
+      <div className="flex min-w-40 flex-1 flex-col gap-0.5">
+        <h2 className="truncate text-14 font-semibold">
+          {waiting === 0 ? "No packs waiting" : `${waiting} ${waiting === 1 ? "pack" : "packs"} waiting`}
+        </h2>
+        {waiting > 0 ? (
+          <p className="truncate text-13" data-testid="pack-kinds">
+            {groups.map(({ kind, count, category = null }, index) => (
+              <span
+                key={`${category ?? "mixed"}:${kind}`}
+                data-testid="pack-kind"
+                data-kind={kind}
+                data-category={category ?? "mixed"}
+              >
+                {index > 0 && " · "}
+                {packTitle(kind, category)} x{count}
+              </span>
+            ))}
+          </p>
+        ) : (
+          <p className="truncate text-13">Claim the daily pack or level up to get more.</p>
+        )}
+        <p className="truncate text-12 text-secondary">Paradise TCG, Series 1. Every level-up drops a pack of five.</p>
+      </div>
+      {waiting > 0 && (
+        <Button asChild className="shrink-0 max-sm:h-11 max-sm:w-full">
+          <Link to={href("/collection/open")}>Open packs</Link>
+        </Button>
+      )}
+    </Card>
+  );
+}
+
+/** The hub's packs row, over every bookmark: the daily pack and the packs waiting, side by side (stacked on a phone). */
+export function PacksRow({ packsByKind }: { packsByKind?: CollectionMe["cards"]["packs_by_kind"] }) {
+  return (
+    <section className="cb-packs" aria-label="Packs" data-testid="packs-row">
+      <DailyPackCard />
+      <PacksWaitingCard packsByKind={packsByKind} />
+    </section>
+  );
+}

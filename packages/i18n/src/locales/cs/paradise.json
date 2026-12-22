@@ -449,6 +449,7 @@
     "no_teammates": "Zatím zde nejsou žádní další členové.",
     "active_now": "Active now",
     "show_all_active": "Show all ({count})",
+    "none_active": "No one is online right now",
     "show_fewer": "Show fewer",
     "member": "Member",
     "notes_to_self": "Poznámky pro sebe",
@@ -1699,9 +1700,23 @@
         "estimate_point": "estimate",
         "start_date": "start date",
         "target_date": "due date",
-        "description_html": "description"
-      }
-    }
+        "description_html": "description",
+        "state_id": "stav",
+        "parent_id": "nadřazená položka",
+        "relations": "{count, plural, one {vazbu} other {# vazeb}}"
+      },
+      "ai_filled": "Vyplněno AI. Před uložením zkontrolujte."
+    },
+    "toast_links_failed_title": "Některé vazby nebyly přidány",
+    "toast_links_failed": "{count, plural, one {Jednu vazbu nebo modul se nepodařilo přidat} other {# vazeb nebo modulů se nepodařilo přidat}}. Přidejte je z pracovní položky.",
+    "relations_label": "Vazby",
+    "relation_types": {
+      "relates_to": "Souvisí s",
+      "blocked_by": "Blokováno",
+      "blocking": "Blokuje",
+      "duplicate": "Duplikát"
+    },
+    "remove_relation": "Odebrat {relation}"
   },
   "laporan_progres": {
     "nav": "Progress report",

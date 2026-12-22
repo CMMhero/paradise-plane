@@ -73,6 +73,8 @@ export type InteractTarget = Base &
     | { kind: "focus" }
     /** The area you stand in has a Plaza feature to open (`area.link`). */
     | { kind: "link"; path: string }
+    /** Standing with an inventory item in hand: use it (world-items.ts). */
+    | { kind: "item"; item: string }
   );
 
 export type TargetKind = InteractTarget["kind"];
@@ -94,6 +96,8 @@ export type CollectInput = {
   people: readonly { sub: string; name: string; pos: Point; showcase?: number; isYou?: boolean }[];
   pets: readonly { id: string; name: string; x: number; y: number }[];
   doorRange?: number;
+  /** The item in your hand (lobby-inventory.ts), offered standing as "use it": its id, name, verb and emoji. */
+  carry?: { id: string; name: string; verb: string; emoji: string } | null;
   /** What using an object is called (`objectVerb` from world-objects.ts, which knows handler wording); the kind's verb by default. */
   verbOf?: (object: RoomObject) => string;
 };
@@ -157,6 +161,18 @@ export function collectTargets(input: CollectInput): InteractTarget[] {
       });
     return finish();
   }
+
+  if (input.carry)
+    out.push({
+      kind: "item",
+      item: input.carry.id,
+      id: `item:${input.carry.id}`,
+      label: input.carry.verb,
+      verb: input.carry.verb,
+      emoji: input.carry.emoji,
+      priority: 6,
+      ...own,
+    });
 
   const doorRange = input.doorRange ?? DOOR_PROMPT_RANGE;
   for (const door of room.doors) {
@@ -271,14 +287,27 @@ export const SOCIAL_BIAS = 40;
 /** An area's link is under your feet always; it counts as this far, so it is what E does only when nothing nearer is on offer. */
 export const LINK_BIAS = 300;
 
+/** The item in your hand is always at hand too; like a link, it is what E does only when nothing nearer is on offer. */
+export const ITEM_BIAS = 260;
+
 /** Targets about you, not about something in the room: they have no rect, and a tap on the room never picks them. */
 export const isSelfTarget = (target: InteractTarget): boolean =>
-  target.kind === "stand" || target.kind === "computer" || target.kind === "focus" || target.kind === "link";
+  target.kind === "stand" ||
+  target.kind === "computer" ||
+  target.kind === "focus" ||
+  target.kind === "link" ||
+  target.kind === "item";
 
 /** Distance from you to a target, as selection sees it. */
 export const targetDistance = (target: InteractTarget, pos: Point): number =>
   dist(target.reach, pos) +
-  (target.kind === "person" || target.kind === "showcase" ? SOCIAL_BIAS : target.kind === "link" ? LINK_BIAS : 0);
+  (target.kind === "person" || target.kind === "showcase"
+    ? SOCIAL_BIAS
+    : target.kind === "link"
+      ? LINK_BIAS
+      : target.kind === "item"
+        ? ITEM_BIAS
+        : 0);
 
 /** The nearest of `targets`; a tie (within half a unit) goes to the lower priority number, then the lower id. */
 function nearest(targets: readonly InteractTarget[], pos: Point): InteractTarget | null {

@@ -17,11 +17,14 @@ import { allShares, setShareDock, subscribeShare, useShare, useShareDock } from 
 export function ShareDock({
   room,
   bottom,
+  right = "0.75rem",
   onOpen,
 }: {
   room: LobbyRoomId;
   /** Space kept free for the action bar under it. */
   bottom: string;
+  /** Space kept free on the right: the docked side panel, so the "You are sharing" bar stays in sight. */
+  right?: string;
   onOpen: (object: RoomObject) => void;
 }) {
   const local = useShareLocal();
@@ -43,14 +46,14 @@ export function ShareDock({
   return (
     <div
       data-lobby-app
-      className="pointer-events-none absolute right-3 z-20 flex w-72 max-w-[calc(100%-1.5rem)] flex-col gap-2"
-      style={{ bottom }}
+      className="pointer-events-none absolute z-20 flex w-72 max-w-[calc(100%-1.5rem)] flex-col gap-2"
+      style={{ bottom, right }}
     >
       {(presenting || local.phase === "asking") && (
         <div
           role="status"
           aria-live="polite"
-          className="pointer-events-auto flex flex-col gap-2 rounded-xl border bg-surface-1 p-2 shadow-overlay-200"
+          className="pointer-events-auto flex flex-col gap-2 rounded-xl bg-surface-1 p-2 shadow-overlay-200"
         >
           <div className="flex items-center gap-2">
             <span aria-hidden className="size-2 shrink-0 rounded-full bg-danger-primary motion-safe:animate-pulse" />
@@ -82,7 +85,7 @@ export function ShareDock({
         <div
           role="region"
           aria-label="Shared screen mini player"
-          className="pointer-events-auto flex flex-col gap-2 rounded-xl border bg-surface-1 p-2 shadow-overlay-200"
+          className="pointer-events-auto flex flex-col gap-2 rounded-xl bg-surface-1 p-2 shadow-overlay-200"
         >
           <div className="flex items-center gap-1">
             <p className="min-w-0 flex-1 truncate text-12 font-medium">
@@ -90,7 +93,13 @@ export function ShareDock({
               {heard?.state.presenter_name ?? "Shared screen"}
             </p>
             <Hint label="Open the Share panel">
-              <Button variant="ghost" size="icon-xs" aria-label="Open the Share panel" onClick={() => onOpen(object)}>
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                className="pointer-coarse:size-11"
+                aria-label="Open the Share panel"
+                onClick={() => onOpen(object)}
+              >
                 <Maximize2 aria-hidden />
               </Button>
             </Hint>
@@ -98,6 +107,7 @@ export function ShareDock({
               <Button
                 variant="ghost"
                 size="icon-xs"
+                className="pointer-coarse:size-11"
                 aria-label="Close the mini player"
                 onClick={() => setShareDock(null)}
               >

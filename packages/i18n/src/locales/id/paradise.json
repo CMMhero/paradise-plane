@@ -449,6 +449,7 @@
     "no_teammates": "Belum ada anggota lain.",
     "active_now": "Aktif sekarang",
     "show_all_active": "Tampilkan semua ({count})",
+    "none_active": "Tidak ada yang online sekarang",
     "show_fewer": "Tampilkan lebih sedikit",
     "member": "Anggota",
     "notes_to_self": "Catatan untuk diri sendiri",
@@ -1699,9 +1700,23 @@
         "estimate_point": "estimasi",
         "start_date": "tanggal mulai",
         "target_date": "tenggat",
-        "description_html": "deskripsi"
-      }
-    }
+        "description_html": "deskripsi",
+        "state_id": "state",
+        "parent_id": "induk",
+        "relations": "{count, plural, one {relasi} other {# relasi}}"
+      },
+      "ai_filled": "Diisi AI. Periksa sebelum menyimpan."
+    },
+    "toast_links_failed_title": "Sebagian tautan tidak terpasang",
+    "toast_links_failed": "{count, plural, one {Satu relasi atau modul gagal dipasang} other {# relasi atau modul gagal dipasang}}. Tambahkan dari work item-nya.",
+    "relations_label": "Relasi",
+    "relation_types": {
+      "relates_to": "Terkait dengan",
+      "blocked_by": "Diblokir oleh",
+      "blocking": "Memblokir",
+      "duplicate": "Duplikat dari"
+    },
+    "remove_relation": "Hapus {relation}"
   },
   "laporan_progres": {
     "nav": "Laporan progres",

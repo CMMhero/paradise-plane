@@ -39,7 +39,7 @@ export function WatchDock({
       data-lobby-app
       role="region"
       aria-label="Mini player"
-      className="pointer-events-auto absolute left-3 z-20 flex w-72 max-w-[calc(100%-1.5rem)] flex-col gap-2 rounded-xl border bg-surface-1 p-2 shadow-overlay-200"
+      className="pointer-events-auto absolute left-3 z-20 flex w-72 max-w-[calc(100%-1.5rem)] flex-col gap-2 rounded-xl bg-surface-1 p-2 shadow-overlay-200"
       style={{ bottom }}
     >
       <div className="flex items-center gap-1">
@@ -48,12 +48,24 @@ export function WatchDock({
           {current?.title ?? "Watching together"}
         </p>
         <Hint label="Open the Watch panel">
-          <Button variant="ghost" size="icon-xs" aria-label="Open the Watch panel" onClick={() => onOpen(object)}>
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            className="pointer-coarse:size-11"
+            aria-label="Open the Watch panel"
+            onClick={() => onOpen(object)}
+          >
             <Maximize2 aria-hidden />
           </Button>
         </Hint>
         <Hint label="Close the mini player">
-          <Button variant="ghost" size="icon-xs" aria-label="Close the mini player" onClick={() => setWatchDock(null)}>
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            className="pointer-coarse:size-11"
+            aria-label="Close the mini player"
+            onClick={() => setWatchDock(null)}
+          >
             <X aria-hidden />
           </Button>
         </Hint>

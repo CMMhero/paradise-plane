@@ -437,6 +437,8 @@ export const CreateUpdateIssueModalBase = observer(function CreateUpdateIssueMod
     } finally {
       if (response != undefined && onSubmit) await onSubmit(response);
     }
+    // Formulir memakai id work item baru untuk memasang relasi usulan AI.
+    return response;
   };
 
   const handleFormChange = (formData: Partial<TIssue> | null) => setChangesMade(formData);

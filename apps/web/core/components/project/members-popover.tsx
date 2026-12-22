@@ -17,6 +17,7 @@ import { Popover } from "@plane/propel/popover";
 import type { EUserWorkspaceRoles } from "@plane/types";
 import { Avatar, AvatarGroup, Loader } from "@plane/ui";
 import { cn, getFileURL } from "@plane/utils";
+import { PlazaAvatarBorder, PlazaName } from "@/components/plaza/plaza-cosmetics";
 import { useMember } from "@/hooks/store/use-member";
 import { useUserPermissions } from "@/hooks/store/user";
 
@@ -108,9 +109,13 @@ export const ProjectMembersPanel = observer(function ProjectMembersPanel({ works
           const name = fullName(member);
           return (
             <li key={member.id} className="flex items-center gap-2.5 rounded-sm px-1.5 py-1.5">
-              <Avatar name={member.display_name} src={getFileURL(member.avatar_url)} size="md" showTooltip={false} />
+              <PlazaAvatarBorder userId={member.id} size={20}>
+                <Avatar name={member.display_name} src={getFileURL(member.avatar_url)} size="md" showTooltip={false} />
+              </PlazaAvatarBorder>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-13 text-primary">{member.display_name}</p>
+                <PlazaName as="div" userId={member.id} className="truncate text-13 text-primary">
+                  {member.display_name}
+                </PlazaName>
                 {name && name !== member.display_name && <p className="truncate text-11 text-tertiary">{name}</p>}
               </div>
               {roleDetails && <span className="shrink-0 text-11 text-tertiary">{t(roleDetails.i18n_title)}</span>}

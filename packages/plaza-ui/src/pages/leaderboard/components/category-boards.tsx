@@ -77,7 +77,7 @@ export function CategoryList({ board, empty }: { board: CategoryBoard; empty: st
             ref={entry.is_me ? ref : undefined}
             aria-current={entry.is_me ? "true" : undefined}
             className={cn(
-              "border-t border-subtle px-3 py-2 first:border-t-0",
+              "px-3 py-2",
               entry.is_me && "bg-accent-primary/10 shadow-[inset_3px_0_0] shadow-accent-primary",
             )}
           >

@@ -5,10 +5,12 @@ import { fetchTrophies } from "../leaderboard/api";
 import {
   layoutPages,
   PHONE_LAYOUT,
+  sectionStarts,
   SPREAD_LAYOUT,
   type PageChunk,
   type PageLayout,
   type PageSection,
+  type SectionStart,
 } from "./book-pages";
 import { CollectibleDetail, type DetailData } from "./collectible-detail";
 import { useCollectionActions } from "./collection-context";
@@ -65,15 +67,17 @@ export function usePageLayout(): PageLayout {
   return useNarrow() ? PHONE_LAYOUT : SPREAD_LAYOUT;
 }
 
-/** Sections laid out on pages, as the page nodes a `FlipBook` turns. */
+/** Sections laid out on pages: the page nodes a `FlipBook` turns, and where each section starts (the strip's chips). */
 function useSheetPages<T>(
   sections: readonly PageSection<T>[],
   layout: PageLayout,
   render: (item: T) => ReactNode,
-): ReactNode[] {
-  return layoutPages(sections, layout).map((chunks, index) => (
-    <BookSheet key={index} chunks={chunks} cols={layout.cols} render={render} />
-  ));
+): { pages: ReactNode[]; starts: SectionStart[] } {
+  const laid = layoutPages(sections, layout);
+  return {
+    pages: laid.map((chunks, index) => <BookSheet key={index} chunks={chunks} cols={layout.cols} render={render} />),
+    starts: sectionStarts(laid),
+  };
 }
 
 const countLabel = (items: readonly { owned: boolean }[]) => {
@@ -119,7 +123,7 @@ export function ProfileBook({ data, equipError }: { data: CollectionMe; equipErr
       })),
     [data, filter.shown, filter.filtering],
   );
-  const pages = useSheetPages(sections, layout, ({ kind, item }) => (
+  const { pages, starts } = useSheetPages(sections, layout, ({ kind, item }) => (
     <ItemTile
       key={`${kind}:${item.id}`}
       item={item}
@@ -131,10 +135,7 @@ export function ProfileBook({ data, equipError }: { data: CollectionMe; equipErr
   const { owned, total } = countOwned(rows.map((row) => row.item));
   return (
     <>
-      <div className="cb-tools">
-        {filter.bar}
-        <InlineError message={equipError} />
-      </div>
+      <div className="cb-tools">{filter.bar}</div>
       <FlipBook
         label="Profile"
         resetKey={filter.key}
@@ -148,9 +149,21 @@ export function ProfileBook({ data, equipError }: { data: CollectionMe; equipErr
           />
         }
         pages={filter.empty ? [<EmptyFilter key="empty" what="styles" onClear={filter.reset} />] : pages}
+        sections={filter.empty ? undefined : starts}
       />
       <CollectibleDetail
-        data={open && current ? styleDetail(open.kind, current, <EquipButton kind={open.kind} item={current} />) : null}
+        data={
+          open && current
+            ? styleDetail(
+                open.kind,
+                current,
+                <>
+                  <EquipButton kind={open.kind} item={current} />
+                  <InlineError message={equipError} />
+                </>,
+              )
+            : null
+        }
         onClose={() => setOpen(null)}
       />
     </>
@@ -178,7 +191,7 @@ export function CharacterBook({ items }: { items: CollectionMe["cosmetics"] }) {
       items: group,
     }));
   }, [filter.shown, items]);
-  const pages = useSheetPages(sections, layout, (item) => (
+  const { pages, starts } = useSheetPages(sections, layout, (item) => (
     <ItemTile key={item.id} item={item} subject={{ kind: "look", id: item.id }} onOpen={() => setOpen(item.id)} />
   ));
   const current = items.find((item) => item.id === open) ?? null;
@@ -201,6 +214,7 @@ export function CharacterBook({ items }: { items: CollectionMe["cosmetics"] }) {
                 ]
               : pages
         }
+        sections={filter.empty ? undefined : starts}
       />
       <CollectibleDetail
         data={current && lookDetail(current, current.owned ? <WearInLobby item={current} /> : undefined)}
@@ -368,7 +382,7 @@ export function AwardsBook({ data }: { data: CollectionMe }) {
     data.season_rewards.length,
     held,
   ]);
-  const pages = useSheetPages(sections, layout, (entry) => (
+  const { pages, starts } = useSheetPages(sections, layout, (entry) => (
     <AwardTile key={entry.key} entry={entry} name={name} onOpen={() => setOpen(entry.key)} />
   ));
   const catalog = useMemo(() => new Set(data.achievements.map((a) => a.code)), [data.achievements]);
@@ -390,6 +404,7 @@ export function AwardsBook({ data }: { data: CollectionMe }) {
           />
         }
         pages={filter.empty ? [<EmptyFilter key="empty" what="awards" onClear={filter.reset} />] : pages}
+        sections={filter.empty ? undefined : starts}
       />
       <CollectibleDetail data={current && awardDetail(current, catalog)} onClose={() => setOpen(null)} />
     </>

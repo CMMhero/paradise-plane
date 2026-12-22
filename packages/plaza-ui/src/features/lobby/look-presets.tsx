@@ -39,7 +39,7 @@ export function AutosaveSlot({ initials, photo, onUndo }: Shared & { onUndo: (sl
     <fieldset className="flex min-w-0 flex-col gap-2">
       <legend className={legendClass}>Autosaved last look</legend>
       {slot ? (
-        <div className="flex items-center gap-3 rounded-lg border bg-surface-1 p-2">
+        <div className="flex items-center gap-3 rounded-lg bg-layer-transparent-hover p-2">
           <AvatarThumb avatar={slot.look} initials={initials} photo={photo} zoom="all" />
           <p className="min-w-0 flex-1 text-12 text-secondary">
             Your look from before your latest changes. Undo puts it back.
@@ -109,7 +109,7 @@ export function PresetList({
       {list.length === 0 && <p className="text-12 text-secondary">Save a look to wear it again in one tap.</p>}
       <ul className="flex flex-col gap-2">
         {list.map((preset) => (
-          <li key={preset.id} className="flex min-w-0 items-center gap-2 rounded-lg border bg-surface-1 p-2">
+          <li key={preset.id} className="flex min-w-0 items-center gap-2 rounded-lg bg-layer-transparent-hover p-2">
             <AvatarThumb avatar={preset.look as LobbyAvatar} initials={initials} photo={photo} zoom="all" />
             {renaming?.id === preset.id ? (
               <form

@@ -7,7 +7,10 @@ import {
   layoutPages,
   leafAngle,
   pagerLabel,
+  PHONE_LAYOUT,
+  sectionStarts,
   settleTurn,
+  SPREAD_LAYOUT,
   tabCount,
   tabFromParam,
   viewStart,
@@ -163,5 +166,32 @@ describe("turning pages", () => {
     expect(settleTurn(0.4, 0)).toBe(0);
     expect(settleTurn(0.2, 0.003)).toBe(1);
     expect(settleTurn(0.8, -0.003)).toBe(0);
+  });
+});
+
+describe("section shortcuts and page sizes", () => {
+  test("each section's first page, in order, once", () => {
+    const pages = layoutPages(
+      [
+        { key: "a", title: "A", items: range(20) },
+        { key: "b", title: "B", items: [], empty: "None yet." },
+        { key: "c", title: "C", items: range(2) },
+      ],
+      { cols: 3, rows: 3 },
+    );
+    expect(sectionStarts(pages)).toEqual([
+      { key: "a", title: "A", page: 0 },
+      { key: "b", title: "B", page: 2 },
+      { key: "c", title: "C", page: 2 },
+    ]);
+  });
+
+  test("a page of tiles holds nine on a spread and four on a phone, so it fits the fixed page height", () => {
+    expect(SPREAD_LAYOUT.cols * SPREAD_LAYOUT.rows).toBe(9);
+    expect(PHONE_LAYOUT.cols * PHONE_LAYOUT.rows).toBe(4);
+    const one = (layout: { cols: number; rows: number }) =>
+      layoutPages([{ key: "a", title: "A", items: range(40) }], layout).map((page) => page[0]!.items.length);
+    expect(one(SPREAD_LAYOUT)[0]).toBe(9);
+    expect(one(PHONE_LAYOUT)[0]).toBe(4);
   });
 });

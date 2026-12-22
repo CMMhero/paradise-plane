@@ -91,7 +91,7 @@ function CrownsShelf() {
   return (
     <ol className="flex flex-col gap-2">
       {result.data.map((week) => (
-        <li key={week.week} className="rounded-lg border p-2">
+        <li key={week.week} className="rounded-lg bg-layer-transparent-hover p-2">
           <p className="text-12 font-semibold text-secondary">{weekLabel(week.week as WeekId)}</p>
           <ul className="mt-1 flex flex-col gap-0.5 text-13">
             {week.people.map((person) => (
@@ -125,7 +125,7 @@ function SeasonsShelf() {
   return (
     <ol className="flex flex-col gap-2">
       {result.data.map((board) => (
-        <li key={board.season} className="rounded-lg border p-2">
+        <li key={board.season} className="rounded-lg bg-layer-transparent-hover p-2">
           <p className="text-12 font-semibold text-secondary">{seasonLabel(board.season)}</p>
           <ul className="mt-1 flex flex-col gap-1 text-13">
             {board.classes

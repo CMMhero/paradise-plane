@@ -155,6 +155,7 @@ export const PenyediaPanggilan = observer(function PenyediaPanggilan({
         <Suspense fallback={null}>
           {status === "berdering" ? (
             <PanggilanMasuk
+              userId={lawan}
               nama={namaOrang(lawan)}
               avatar={avatarOrang(lawan)}
               video={pakaiVideo}

@@ -19,6 +19,7 @@ import { ParadiseMark } from "../../components/cards/paradise-mark";
 import { TcgCard } from "../../components/cards/tcg-card";
 import { prefersReducedMotion, resetTilt, setTilt, useTilt } from "../../components/cards/use-tilt";
 import { CircleHelp, Maximize2, Minimize2 } from "lucide-react";
+import { Link } from "react-router";
 import { Button } from "../../components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../../components/ui/tooltip";
 import { cn } from "../../lib/utils";
@@ -33,8 +34,11 @@ import {
   initialFlow,
   LEAVE_MS,
   DEAL_MS,
+  blankTapAction,
+  isTap,
   packFlowReducer,
   rareLevel,
+  TAP_SLOP,
   type Pull,
 } from "./pack-flow";
 import "./pack-stage.css";
@@ -119,11 +123,17 @@ const restart = (element: HTMLElement | null, className: string) => {
   element.classList.add(className);
 };
 
+/**
+ * Where the tear line sits, in percent of the wrapper's height: just under the top crimp. The CSS
+ * reads it as `--tear`, so the guide, the notches and the clip line up.
+ */
+export const PACK_TEAR = 11;
+
 /** Sharp sawtooth crimps top and bottom, and a ragged line where the top tears off (random per pack). */
 function makeClips() {
-  const N = 16;
-  const D = 3.6;
-  const T = 14;
+  const N = 18;
+  const D = 1.6;
+  const T = PACK_TEAR;
   const teeth = (y0: number, dir: number) =>
     Array.from(
       { length: N * 2 + 1 },
@@ -131,7 +141,7 @@ function makeClips() {
     );
   const rag = Array.from(
     { length: 31 },
-    (_, k) => `${((k / 30) * 100).toFixed(2)}% ${(T + (Math.random() - 0.5) * 1.4).toFixed(2)}%`,
+    (_, k) => `${((k / 30) * 100).toFixed(2)}% ${(T + (Math.random() - 0.5) * 1).toFixed(2)}%`,
   );
   return {
     top: `polygon(${[...teeth(0, 1), ...[...rag].reverse()].join(",")})`,
@@ -139,7 +149,10 @@ function makeClips() {
   };
 }
 
-/** One sealed pack: the plastic wrapper, torn open by dragging along the dashed line (or by the button). */
+/**
+ * One sealed pack: the plastic wrapper, torn open by a tap or a click anywhere on it, by Enter or
+ * Space when it has focus, or by dragging along the dashed line.
+ */
 function SealedPack({
   onTear,
   ripped,
@@ -156,7 +169,6 @@ function SealedPack({
   const face_ = PACK_FACE[kind];
   const ref = useRef<HTMLDivElement>(null);
   const tearRef = useRef<HTMLDivElement>(null);
-  const drag = useRef({ tearing: false, startX: 0, last: 0 });
   useTilt(ref, 0.6, !ripped);
   const art = useMemo(() => packArt(), []);
 
@@ -191,69 +203,115 @@ function SealedPack({
     </>
   );
 
+  // A press anywhere on the pack: a tap (it barely moves) opens it; a sideways drag that starts
+  // near the dashed line tears along it. A drag on the lower body only shakes the pack.
+  const drag = useRef({ pressed: false, canTear: false, tearing: false, startX: 0, startY: 0, last: 0 });
+  const snapBack = () => {
+    const tear = tearRef.current;
+    if (!tear) return;
+    tear.style.transition = "width .3s";
+    tear.style.width = "0";
+    setTimeout(() => (tear.style.transition = ""), 300);
+  };
   const down = (event: React.PointerEvent<HTMLDivElement>) => {
     const pack = ref.current;
-    if (!pack || ripped) return;
+    if (!pack || ripped || event.button > 0) return;
     const rect = pack.getBoundingClientRect();
-    if ((event.clientY - rect.top) / rect.height > 0.3) {
-      pack.classList.remove("tcg-shake");
-      void pack.offsetWidth;
-      pack.classList.add("tcg-shake");
-      thump();
-      return;
-    }
-    drag.current = { tearing: true, startX: event.clientX, last: 0 };
+    const canTear = (event.clientY - rect.top) / rect.height <= PACK_TEAR / 100 + 0.16;
+    drag.current = {
+      pressed: true,
+      canTear,
+      tearing: false,
+      startX: event.clientX,
+      startY: event.clientY,
+      last: 0,
+    };
     pack.setPointerCapture?.(event.pointerId);
-    pack.dataset.drag = "1";
     unlockAudio();
   };
   const move = (event: React.PointerEvent<HTMLDivElement>) => {
     const pack = ref.current;
     const tear = tearRef.current;
-    if (!pack || !tear || !drag.current.tearing) return;
+    const state = drag.current;
+    if (!pack || !tear || !state.pressed) return;
+    if (!state.tearing) {
+      if (!state.canTear || Math.abs(event.clientX - state.startX) < TAP_SLOP) return;
+      state.tearing = true;
+      pack.dataset.drag = "1";
+    }
     const rect = pack.getBoundingClientRect();
-    const progress = Math.min(1, Math.max(0, Math.abs(event.clientX - drag.current.startX) / (rect.width * 0.8)));
+    const progress = Math.min(1, Math.max(0, Math.abs(event.clientX - state.startX) / (rect.width * 0.8)));
     tear.style.width = `${progress * 100}%`;
-    if (event.clientX < drag.current.startX) {
+    if (event.clientX < state.startX) {
       tear.style.left = "auto";
       tear.style.right = "0";
     } else {
       tear.style.left = "0";
       tear.style.right = "auto";
     }
-    if (progress - drag.current.last > 0.06) {
-      drag.current.last = progress;
+    if (progress - state.last > 0.06) {
+      state.last = progress;
       crackle();
       rip(0.6, 0.12);
     }
     if (progress >= 1) {
-      drag.current.tearing = false;
+      state.pressed = false;
+      state.tearing = false;
       onTear();
     }
   };
-  const end = () => {
-    const tear = tearRef.current;
-    if (drag.current.tearing && tear) {
-      drag.current.tearing = false;
-      tear.style.transition = "width .3s";
-      tear.style.width = "0";
-      setTimeout(() => (tear.style.transition = ""), 300);
-    }
+  const up = (event: React.PointerEvent<HTMLDivElement>) => {
+    const state = drag.current;
+    if (!state.pressed) return;
+    state.pressed = false;
     if (ref.current) ref.current.dataset.drag = "";
+    if (isTap(event.clientX - state.startX, event.clientY - state.startY)) {
+      state.tearing = false;
+      onTear();
+      return;
+    }
+    if (state.tearing) {
+      state.tearing = false;
+      snapBack();
+      return;
+    }
+    if (!state.canTear) {
+      restart(ref.current, "tcg-shake");
+      thump();
+    }
+  };
+  const cancel = () => {
+    const state = drag.current;
+    if (!state.pressed) return;
+    state.pressed = false;
+    if (state.tearing) snapBack();
+    state.tearing = false;
+    if (ref.current) ref.current.dataset.drag = "";
+  };
+  const key = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (ripped || (event.key !== "Enter" && event.key !== " ")) return;
+    event.preventDefault();
+    unlockAudio();
+    onTear();
   };
 
   return (
     <div
       ref={ref}
       className={`tcg-pack${ripped ? " tcg-ripped" : ""}`}
-      style={{ "--px": 0.5, "--py": 0.5 } as CSSProperties}
+      style={{ "--px": 0.5, "--py": 0.5, "--tear": `${PACK_TEAR}%` } as CSSProperties}
       data-testid="sealed-pack"
       data-kind={kind}
       data-tier={packTier(kind)}
+      role="button"
+      tabIndex={ripped ? -1 : 0}
+      aria-label="Open pack"
+      aria-disabled={ripped || undefined}
       onPointerDown={down}
       onPointerMove={move}
-      onPointerUp={end}
-      onPointerCancel={end}
+      onPointerUp={up}
+      onPointerCancel={cancel}
+      onKeyDown={key}
     >
       <div className="tcg-tilt">
         <div className="tcg-pk tcg-pk-body" style={{ clipPath: clips.body }}>
@@ -386,12 +444,18 @@ export function PackStage({
   category = null,
   note = null,
   onFinished,
+  nextPack = null,
+  collectionHref,
 }: {
   packId: string;
   kind?: PackKind;
   category?: PackCategory;
   note?: string | null;
-  onFinished: (pulls: readonly Pull[]) => void;
+  onFinished?: (pulls: readonly Pull[]) => void;
+  /** The next waiting pack, offered on the summary (button, or a tap on the empty stage). */
+  nextPack?: { left: number; open: () => void } | null;
+  /** Where the summary's "Collection" link goes. */
+  collectionHref?: string;
 }) {
   const queries = useQueryClient();
   const [flow, dispatch] = useReducer(packFlowReducer, initialFlow);
@@ -524,6 +588,9 @@ export function PackStage({
     (element: HTMLElement, direction: number) => {
       const now = performance.now();
       if (!canAdvance(flowRef.current, now)) return false;
+      // Record the tap now, not on the next render: a click that bubbles from the same press must
+      // not send a second card away.
+      flowRef.current = packFlowReducer(flowRef.current, { type: "tap", now });
       dispatch({ type: "tap", now });
       element.style.transition = "transform .42s cubic-bezier(.5,0,.75,0), opacity .42s ease-in";
       element.style.transform = `translate(${direction * 520}px,-30px) rotate(${direction * 24}deg)`;
@@ -539,7 +606,7 @@ export function PackStage({
   const finished = flow.phase === "summary";
   useEffect(() => {
     if (!finished) return;
-    onFinished(dealt.map((d) => d.pull));
+    onFinished?.(dealt.map((d) => d.pull));
     void queries.invalidateQueries({ queryKey: CARDS_ME_KEY });
   }, [finished, dealt, onFinished, queries]);
 
@@ -548,9 +615,10 @@ export function PackStage({
   const passed = dealt.slice(0, revealIndex);
   const sealedHint = (
     <>
-      <b>Drag across the dashed line</b> to tear the pack
+      <b>Tap the pack</b> to open it, or drag across the dashed line
     </>
   );
+  const hasNextPack = Boolean(nextPack && nextPack.left > 0);
   const topPull = flow.phase === "reveal" ? dealt[flow.index]?.pull : undefined;
   const topLevel = topPull ? rareLevel(topPull.rarity) : -2;
   let shownHint: ReactNode = null;
@@ -558,7 +626,8 @@ export function PackStage({
   else if (flow.phase === "summary")
     shownHint = (
       <>
-        <b>Added to your collection book.</b> Tap a card to look at it.
+        <b>Added to your collection book.</b>{" "}
+        {hasNextPack ? "Tap a card to look at it, or anywhere else for the next pack." : "Tap a card to look at it."}
       </>
     );
   else if (topPull && flow.phase === "reveal") {
@@ -570,17 +639,38 @@ export function PackStage({
             {RARITY_INFO[topPull.rarity].label}
             {label ? ` · ${label}` : ""}!
           </b>{" "}
-          Tap to keep it
+          Tap anywhere to keep it
         </>
       );
     else if (topLevel >= 2 && doneIndex !== flow.index) shownHint = <b>Something special…</b>;
     else
       shownHint = (
         <>
-          <b>Tap</b> for the next card
+          <b>Tap anywhere</b> to continue
         </>
       );
   }
+
+  // A tap on the empty stage: the next card during the reveal, the next pack on the summary. Taps
+  // on the cards, the pack, the buttons and the inspector are theirs alone.
+  const inspectorClosedAt = useRef(0);
+  const closeInspector = useCallback(() => {
+    inspectorClosedAt.current = performance.now();
+    setInspected(null);
+  }, []);
+  const blankTap = (event: React.MouseEvent<HTMLDivElement>) => {
+    const target = event.target as Element | null;
+    if (!target || !stageRef.current?.contains(target)) return;
+    if (target.closest("button, a, input, [role=dialog], [role=tooltip], .tcg-card, .tcg-pack, .tcg-stage-ui")) return;
+    const action = blankTapAction(flowRef.current.phase, {
+      hasNextPack: Boolean(nextPack && nextPack.left > 0),
+      inspecting: inspected !== null || performance.now() - inspectorClosedAt.current < 400,
+    });
+    if (action === "advance") {
+      const top = stageRef.current.querySelector<HTMLElement>(".tcg-stack > .tcg-card:last-child");
+      if (top) next(top, 1);
+    } else if (action === "next-pack") nextPack?.open();
+  };
 
   const preventStageDefaults = {
     onSelectStart: (event: React.SyntheticEvent) => event.preventDefault(),
@@ -596,6 +686,7 @@ export function PackStage({
       data-phase={flow.phase}
       data-kind={kind}
       data-category={category ?? "mixed"}
+      onClick={blankTap}
       {...preventStageDefaults}
     >
       <div className="tcg-hint" aria-live="polite">
@@ -698,19 +789,9 @@ export function PackStage({
 
       <div className="tcg-stage-ui">
         {flow.phase === "sealed" && (
-          <>
-            <Button variant="default" className="max-sm:h-11" onClick={tearWithShow}>
-              Open without dragging
-            </Button>
-            <Button
-              variant="outline"
-              className="max-sm:h-11"
-              data-testid="pack-open-instant"
-              onClick={() => tear(true)}
-            >
-              Open instantly
-            </Button>
-          </>
+          <Button variant="outline" className="max-sm:h-11" data-testid="pack-open-instant" onClick={() => tear(true)}>
+            Open instantly
+          </Button>
         )}
         {flow.phase === "reveal" && (
           <Button
@@ -722,13 +803,26 @@ export function PackStage({
             Skip animation
           </Button>
         )}
+        {flow.phase === "summary" && nextPack && nextPack.left > 0 && (
+          <Button className="max-sm:h-11" data-testid="pack-next" onClick={nextPack.open}>
+            <span className="max-sm:hidden">Open another pack</span>
+            <span className="sm:hidden">Next pack</span> ({nextPack.left} left)
+          </Button>
+        )}
+        {flow.phase === "summary" && collectionHref && (
+          <Button asChild variant="outline" className="max-sm:h-11">
+            <Link to={collectionHref} data-testid="pack-collection">
+              Collection
+            </Link>
+          </Button>
+        )}
         {opening.isError && (
           <Button variant="default" className="max-sm:h-11" onClick={() => opening.mutate()}>
             Could not open the pack. Try again
           </Button>
         )}
       </div>
-      <CardInspector inspected={inspected} onClose={() => setInspected(null)} container={stageRef.current} />
+      <CardInspector inspected={inspected} onClose={closeInspector} container={stageRef.current} />
     </div>
   );
 }

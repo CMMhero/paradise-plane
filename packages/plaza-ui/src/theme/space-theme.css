@@ -73,20 +73,28 @@
   --background-color-surface-2: var(--bg-surface-2);
   --background-color-layer-1: var(--bg-layer-1);
   --background-color-layer-1-hover: var(--bg-layer-1-hover);
+  --background-color-layer-1-active: var(--bg-layer-1-active);
   --background-color-layer-2: var(--bg-layer-2);
   --background-color-layer-2-hover: var(--bg-layer-2-hover);
+  --background-color-layer-2-active: var(--bg-layer-2-active);
   --background-color-layer-3: var(--bg-layer-3);
+  --background-color-layer-3-hover: var(--bg-layer-3-hover);
   --background-color-layer-transparent: var(--bg-layer-transparent);
   --background-color-layer-transparent-hover: var(--bg-layer-transparent-hover);
+  --background-color-layer-transparent-active: var(--bg-layer-transparent-active);
+  --background-color-layer-transparent-selected: var(--bg-layer-transparent-selected);
   --background-color-accent-primary: var(--bg-accent-primary);
   --background-color-accent-primary-hover: var(--bg-accent-primary-hover);
+  --background-color-accent-primary-active: var(--bg-accent-primary-active);
   --background-color-accent-subtle: var(--bg-accent-subtle);
+  --background-color-accent-subtle-hover: var(--bg-accent-subtle-hover);
   --background-color-success-primary: var(--bg-success-primary);
   --background-color-success-subtle: var(--bg-success-subtle);
   --background-color-warning-primary: var(--bg-warning-primary);
   --background-color-warning-subtle: var(--bg-warning-subtle);
   --background-color-danger-primary: var(--bg-danger-primary);
   --background-color-danger-subtle: var(--bg-danger-subtle);
+  --background-color-danger-subtle-hover: var(--bg-danger-subtle-hover);
   --background-color-backdrop: var(--bg-backdrop);
   --background-color-inverse: var(--bg-inverse);
 

@@ -48,17 +48,25 @@ export function MessageToast({
   online,
   onOpen,
   onDismiss,
+  clearRight = null,
 }: {
   message: HostDirectMessage;
   online: LobbyOnline | null;
   onOpen: () => void;
   onDismiss: () => void;
+  /** The docked side panel's width plus its gap: the bubble centres over the room beside it. */
+  clearRight?: string | null;
 }) {
   return (
     <div
       role="status"
       aria-live="polite"
-      className="absolute top-2 left-1/2 z-20 flex w-[min(22rem,calc(100%-1rem))] -translate-x-1/2 items-start gap-1 rounded-2xl bg-surface-1/95 p-1 shadow-overlay-200"
+      className="absolute top-2 left-1/2 z-30 flex w-[min(22rem,calc(100%-1rem))] -translate-x-1/2 items-start gap-1 rounded-2xl bg-surface-1/95 p-1 shadow-overlay-200"
+      style={
+        clearRight
+          ? { left: `calc((100% - ${clearRight}) / 2)`, width: `min(22rem, calc(100% - ${clearRight} - 1rem))` }
+          : undefined
+      }
     >
       <Button
         variant="ghost"

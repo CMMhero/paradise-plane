@@ -98,7 +98,7 @@ function Gauge({
 }) {
   const level = levelOf(metric, value);
   return (
-    <div className="flex flex-col gap-1 rounded-lg border p-2">
+    <div className="flex flex-col gap-1 rounded-lg bg-layer-transparent-hover p-2">
       <div className="flex items-baseline justify-between gap-2">
         <span className="text-12 text-secondary">{METRIC_NAME[metric]}</span>
         <span className="text-16 font-semibold tabular-nums" style={{ color: LEVEL[level].colour }}>
@@ -167,7 +167,10 @@ function PlazaStats({
           detail={disk ? `${formatBytes(disk.free)} free of ${formatBytes(disk.total)}` : "Not measured"}
         />
       </div>
-      <ul className="grid grid-cols-1 gap-1.5 rounded-lg border p-2 @[22rem]:grid-cols-2" aria-label="Status lights">
+      <ul
+        className="grid grid-cols-1 gap-1.5 rounded-lg bg-layer-transparent-hover p-2 @[22rem]:grid-cols-2"
+        aria-label="Status lights"
+      >
         <Light
           level={(["cpu", "mem", "disk"] as const).map((k) => levelOf(k, m[k])).reduce(worse, "ok")}
           label="Host"
@@ -207,7 +210,7 @@ function PlazaTab() {
   return (
     <div className="flex flex-col gap-3">
       {status === "unavailable" && (
-        <p className="rounded-md border px-2 py-1.5 text-13 text-secondary" role="alert">
+        <p className="rounded-md bg-layer-transparent-hover px-2 py-1.5 text-13 text-secondary" role="alert">
           Lost contact with the server. Showing the last reading; trying again.
         </p>
       )}

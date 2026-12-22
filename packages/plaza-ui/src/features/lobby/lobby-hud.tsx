@@ -103,7 +103,7 @@ export function LobbyHud(props: HudProps) {
           onPick={props.rooms.onPick}
           hints={props.hints}
         />
-        <div className="flex flex-col items-end gap-2">
+        <div className="flex shrink-0 flex-col items-end gap-2">
           <div className="flex items-center gap-1.5">
             {props.pan && <RecenterButton pan={props.pan} hints={props.hints} />}
             <ZoomControls zoom={props.zoom} hints={props.hints} />
@@ -152,11 +152,12 @@ export function LobbyHud(props: HudProps) {
       </div>
 
       <div
-        className="pointer-events-none absolute right-3 z-10 flex flex-col items-center gap-2"
-        style={{ bottom: props.bottom, left: props.clearLeft }}
+        className="pointer-events-none absolute z-10 flex flex-col items-center gap-2"
+        // Clear of the joystick on the left and of the side panel on the right.
+        style={{ bottom: props.bottom, left: props.clearLeft, right: props.clearRight }}
       >
         {props.toast && (
-          <p role="status" className={chip}>
+          <p role="status" className={cn(chip, "max-w-full text-center text-balance")}>
             {props.toast}
           </p>
         )}

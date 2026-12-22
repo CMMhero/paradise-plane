@@ -116,3 +116,42 @@ export function PlazaProfileFrame({ userId, children, className, innerClassName 
     </Styled>
   );
 }
+
+type TCardSurfaceProps = {
+  userId: string | null | undefined;
+  children: ReactNode;
+  /** Isi kartu: lebar, padding, dan jarak antar-bagian. Dipakai di tampilan biasa maupun bergaya. */
+  bodyClassName: string;
+  /** Sudut permukaan isi di dalam bingkai. */
+  innerRadiusClassName?: string;
+  /** Warna permukaan isi di dalam bingkai; samakan dengan latar popup-nya. */
+  surfaceClassName?: string;
+};
+
+/**
+ * Seluruh isi popup/kartu satu orang dalam bingkai dan latar Plaza-nya, seperti
+ * kartu profil di Plaza sendiri (bukan hanya kepala kartunya). Bawaan, selama
+ * chunk dimuat, atau bila gagal: `children` di dalam div `bodyClassName` saja,
+ * jadi popup tampak persis seperti sebelumnya. Bergaya: sedikit ruang di tepi
+ * panel, lalu latar, bingkai, dan permukaan isi dengan `bodyClassName` yang sama.
+ */
+export function PlazaCardSurface({
+  userId,
+  children,
+  bodyClassName,
+  innerRadiusClassName = "rounded-[0.625rem]",
+  surfaceClassName = "bg-surface-1",
+}: TCardSurfaceProps) {
+  const { card_style, background } = usePlazaStyles(userId);
+  const plain = <div className={bodyClassName}>{children}</div>;
+  if (card_style === PLAZA_DEFAULT_STYLES.card_style && background === PLAZA_DEFAULT_STYLES.background) return plain;
+  return (
+    <Styled plain={plain}>
+      <div className="p-1.5" data-plaza-card-surface="">
+        <LazyProfileFrame cardStyle={card_style} background={background}>
+          <div className={`${innerRadiusClassName} ${surfaceClassName} ${bodyClassName}`}>{children}</div>
+        </LazyProfileFrame>
+      </div>
+    </Styled>
+  );
+}

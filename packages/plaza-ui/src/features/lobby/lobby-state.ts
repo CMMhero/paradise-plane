@@ -20,6 +20,7 @@ import { addDoodleStroke, clearDoodle, setDoodles } from "./doodle-store";
 import { enterPaperRoom } from "./paper-store";
 import { noteGolfEvent } from "./minigolf-game";
 import { replayProp } from "./prop-relay";
+import { replayItem } from "./world-items";
 import { applyWatchEvent, noteWatchRefusal, setWatches } from "./watch-store";
 import { applyShareEvent, deliverShareSignal, noteShareRefusal, setShares } from "./share-store";
 import { createTrack, createTimeline, insertSample, observe, resetTrack, type Timeline, type Track } from "./interp";
@@ -54,7 +55,17 @@ export type LobbyState = {
   objects: Map<string, ObjectUse>;
 };
 
-export type ChatLine = { id: string; sub: string; name: string; text: string; at: string };
+export type ChatLine = {
+  id: string;
+  sub: string;
+  name: string;
+  text: string;
+  at: string;
+  /** A `/me` emote line: "* name text". */
+  me?: boolean;
+  /** A line only you see: a command's answer or /help. Never from the server's chat. */
+  system?: boolean;
+};
 export type Interaction = { from: string; to: string; action: LobbyInteraction; fromName: string };
 
 /** What an event changed, so the caller knows which React state to refresh. */
@@ -173,11 +184,20 @@ export function applyEvent(state: LobbyState, event: LobbyServerEvent, now: numb
     case "chat": {
       const entry = state.people.get(event.sub);
       if (entry) {
-        entry.bubble = { text: event.text, until: now + BUBBLE_MS };
+        entry.bubble = { text: event.me ? `* ${event.text}` : event.text, until: now + BUBBLE_MS };
         // The line replaces the "..." bubble.
         entry.typing = null;
       }
-      return { chat: { id: event.id, sub: event.sub, name: event.name, text: event.text, at: event.at } };
+      return {
+        chat: {
+          id: event.id,
+          sub: event.sub,
+          name: event.name,
+          text: event.text,
+          at: event.at,
+          ...(event.me ? { me: true } : {}),
+        },
+      };
     }
     case "emote": {
       const entry = state.people.get(event.sub);
@@ -203,6 +223,9 @@ export function applyEvent(state: LobbyState, event: LobbyServerEvent, now: numb
     }
     case "seat_taken":
       return { seatTaken: event.seat };
+    case "command_result":
+      // The session shows it in the chat log; nothing in the room changes.
+      return "none";
     case "muted":
       state.mutedUntil = event.until;
       return "muted";
@@ -230,6 +253,10 @@ export function applyEvent(state: LobbyState, event: LobbyServerEvent, now: numb
     case "prop":
       // Someone else's paper plane, squeak or dart: the same effect here (prop-relay.ts).
       if (state.people.has(event.sub)) replayProp(state.room, event, state.you, now);
+      return "none";
+    case "item":
+      // Someone else's squeak, lap or show-off with the item in their hand (world-items.ts).
+      if (state.people.has(event.sub)) replayItem(state.room, event, state.you, now);
       return "none";
     case "moved":
       // Handled by the session (it switches rooms); nothing in this room changes.

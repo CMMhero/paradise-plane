@@ -13,6 +13,7 @@ import {
   type LobbyFloorId,
   type LobbyMe,
   type LobbyPerson,
+  type CommandRefusal,
   type LobbySettings,
   type UseRefusal,
 } from "@plaza/contracts";
@@ -66,6 +67,7 @@ const COVERED_BY_SNAPSHOT = new Set<LobbyServerEvent["kind"]>([
   "watch",
   "share",
   "prop",
+  "item",
   "typing",
 ]);
 const FLUSH_MS = 120;
@@ -116,7 +118,22 @@ export type SessionEvent =
   | { kind: "interaction"; interaction: Interaction }
   | { kind: "door_refused"; room: LobbyRoomId; reason: "full" | "far" | "cooldown" | "admins" | "timeout" }
   /** The server said no to using an object (see lobby-objects.ts). */
-  | { kind: "use_refused"; object: string; reason: UseRefusal };
+  | { kind: "use_refused"; object: string; reason: UseRefusal }
+  /** A slash command's answer asks you to walk to a spot of this room (an admin's /tp or /bring). */
+  | { kind: "walk_to"; x: number; y: number };
+
+/** What a refused slash command says in the chat log when the server gave no sentence of its own. */
+export const COMMAND_REFUSED: Record<CommandRefusal, string> = {
+  admins: "That command is for admins only.",
+  not_found: "Nobody by that name is online.",
+  self: "You can't do that to yourself.",
+  full: "That room is full right now.",
+  cooldown: "One room change at a time. Try again in a moment.",
+  muted: "You are muted, so that has to wait.",
+  rate_limited: "Slow down a little. Try again in a moment.",
+  unknown: "That is not a command. Type /help for the list.",
+  failed: "That did not go through. Try again.",
+};
 
 export type Holder = "page" | "presence";
 
@@ -212,6 +229,9 @@ export function createLobbySession(deps: SessionDeps) {
   let dmTypingTimer: unknown = null;
   /** Our own typing: when the last "on" went out for the room chat (and per DM recipient), and the pending "off". */
   const typingSent = new Map<string, number>();
+  /** Set with /away until /back: every presence report says away, whatever the tab does. */
+  let awayByHand = false;
+  let localSeq = 0;
   /** The fallback that lifts the fade (see `TRAVEL_MAX_MS`); only the current one acts. */
   let travelGuard: { timer: unknown } | null = null;
   /** Subscribed (or resubscribing after a drop) and no snapshot yet: room events wait for it. */
@@ -283,6 +303,12 @@ export function createLobbySession(deps: SessionDeps) {
         if (event.kind === "snapshot") emitPhotoEvent(event);
         if (event.kind === "door") return onDoor(event);
         if (event.kind === "moved") return onMoved(event.room);
+        if (event.kind === "command_result") {
+          const text = event.text ?? (event.ok || !event.reason ? null : COMMAND_REFUSED[event.reason]);
+          if (text) addLocalLine(text);
+          if (event.walk) emit({ kind: "walk_to", x: event.walk.x, y: event.walk.y });
+          return;
+        }
         if (awaitingSnapshot && COVERED_BY_SNAPSHOT.has(event.kind)) return;
         const change = applyEvent(state.current, event, now());
         if (event.kind === "snapshot") {
@@ -429,7 +455,22 @@ export function createLobbySession(deps: SessionDeps) {
 
   function sendPresence(away: boolean) {
     if (!hold || phase !== "in") return;
-    hold.client.publish(roomChannel(room), { kind: "presence", away });
+    hold.client.publish(roomChannel(room), { kind: "presence", away: away || awayByHand });
+  }
+
+  /** A line in the chat log only you see (a command's answer); it never counts as unread. */
+  function addLocalLine(text: string) {
+    localSeq += 1;
+    const line: ChatLine = {
+      id: `local-${localSeq}`,
+      sub: "",
+      name: "",
+      text,
+      at: new Date(now()).toISOString(),
+      system: true,
+    };
+    lines = [...lines, line].slice(-CHAT_KEEP);
+    changed(true);
   }
 
   function updateLink() {
@@ -679,6 +720,15 @@ export function createLobbySession(deps: SessionDeps) {
     },
     publish(data: unknown) {
       return hold?.client.publish(roomChannel(room), data) ?? false;
+    },
+    /** Shows `text` in the chat log for you alone (slash command answers, /help). */
+    say(text: string) {
+      addLocalLine(text);
+    },
+    /** /away and /back: hold the person away by hand, or let the tab's activity decide again. */
+    setAway(on: boolean) {
+      awayByHand = on;
+      sendPresence(deps.activity?.away() ?? false);
     },
     /**
      * One frame of your own walking: predicted at once, sent on the beat. Your character keeps

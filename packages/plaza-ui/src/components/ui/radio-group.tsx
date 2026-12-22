@@ -12,7 +12,7 @@ function RadioGroupItem({ className, ...props }: React.ComponentProps<typeof Rad
     <RadioGroupPrimitive.Item
       data-slot="radio-group-item"
       className={cn(
-        "peer aspect-square size-4 shrink-0 rounded-full border border-strong bg-surface-1 text-accent-primary outline-none transition-colors focus-visible:ring-3 focus-visible:ring-accent-strong/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-danger-strong data-[state=checked]:border-accent-strong",
+        "peer aspect-square size-4 shrink-0 rounded-full border border-strong bg-surface-1 text-accent-primary outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent-strong disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-danger-strong data-[state=checked]:border-accent-strong",
         className,
       )}
       {...props}

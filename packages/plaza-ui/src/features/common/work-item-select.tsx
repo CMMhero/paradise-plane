@@ -4,7 +4,7 @@ import { Label } from "../../components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, SELECT_NONE } from "../../components/ui/select";
 
 export const fieldClass =
-  "h-10 w-full rounded-lg border bg-surface-1 px-3 text-14 outline-none max-sm:text-16 sm:h-9 focus-visible:ring-3 focus-visible:ring-accent-strong/50 disabled:opacity-50";
+  "h-10 w-full rounded-md bg-layer-transparent-hover px-3 text-14 outline-none hover:bg-layer-transparent-active max-sm:text-16 sm:h-9 focus-visible:ring-2 focus-visible:ring-accent-strong disabled:opacity-50";
 
 /** The person's open Space work items, plus "none". A Radix select, so the list looks the same everywhere. */
 export function WorkItemSelect({

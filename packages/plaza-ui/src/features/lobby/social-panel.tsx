@@ -73,13 +73,17 @@ export function SocialPanel({
       onValueChange={(value) => onTab(value as SocialTab)}
       className="flex h-full min-h-0 flex-col gap-0"
     >
-      <div className={cn("flex items-center gap-1 border-b", compact ? "px-1.5 py-1" : "px-2 py-1.5")}>
+      <div className={cn("flex items-center gap-1", compact ? "px-1.5 py-1" : "px-2 py-1.5")}>
         <TabsList
           aria-label="Chat, messages and people"
           className={cn("grid min-w-0 flex-1 overflow-visible sm:w-full", messages ? "grid-cols-3" : "grid-cols-2")}
         >
           {tabs.map((id) => (
-            <TabsTrigger key={id} value={id} className="min-w-0 gap-1 px-2 text-13 sm:h-9 sm:flex-1">
+            <TabsTrigger
+              key={id}
+              value={id}
+              className="min-w-0 gap-1 px-2 text-13 sm:h-9 sm:flex-1 pointer-coarse:h-11 sm:pointer-coarse:h-11"
+            >
               <span className="truncate">{SOCIAL_TAB_LABEL[id]}</span>
               {id === "people" ? (
                 <span className="text-12 font-regular text-tertiary tabular-nums">
@@ -97,7 +101,7 @@ export function SocialPanel({
           <Button
             variant="ghost"
             size="icon"
-            className="size-10 shrink-0"
+            className="size-10 shrink-0 pointer-coarse:size-11"
             aria-label="Close"
             aria-keyshortcuts={closeTitle === "Close" ? undefined : "Escape"}
             onClick={onClose}

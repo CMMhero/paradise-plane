@@ -1,0 +1,38 @@
+{
+  "version": "2.41.1",
+  "date": "2026-12-22",
+  "entries": [
+    {
+      "type": "Added",
+      "text": "The Plaza lobby now has slash commands with autocomplete, and you can open your Collection and rip packs without leaving the room. Teleport and moderation commands are for admins."
+    },
+    {
+      "type": "Added",
+      "text": "You now have an inventory in the lobby. Carry a toy car, a Rubik's cube, a desk fan, a rubber duck or a sketch pad, use them, and show them off to the room."
+    },
+    {
+      "type": "Added",
+      "text": "Create with AI and Fill with AI now fill in every field they can: assignee, priority, state, labels, dates, estimate, parent and related work items. Fill with AI only touches the fields you left empty."
+    },
+    {
+      "type": "Added",
+      "text": "You can drag the blocks of your public profile page into place like a widget grid. Profile popups from chat, mentions and lists use each person's Plaza style, and names and faces across Plaza open a profile popup."
+    },
+    {
+      "type": "Changed",
+      "text": "The Collection book keeps one size on every tab, packs are taller and open with a tap, and the photo booth keeps its preview and shutter in view. The navbar widgets look and work alike, with a donut timer for focus."
+    },
+    {
+      "type": "Changed",
+      "text": "Work items are on time when they finish by their due date, whatever day the item was created. The daily work XP cap is now 800. The chat's Active now row is a single line of faces."
+    },
+    {
+      "type": "Changed",
+      "text": "Plaza now looks like the rest of Space, without outlines. The Standby weather and the lobby weather show the same conditions."
+    },
+    {
+      "type": "Fixed",
+      "text": "Opening a page from Favorites no longer scrolls or highlights the project list."
+    }
+  ]
+}

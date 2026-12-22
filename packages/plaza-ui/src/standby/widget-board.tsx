@@ -135,7 +135,7 @@ const layoutBox = (el: HTMLElement): Box => ({
 });
 
 /** The element that scrolls the page around `el`: its nearest scrolling ancestor, else the document. */
-function scrollerOf(el: HTMLElement): HTMLElement {
+export function scrollerOf(el: HTMLElement): HTMLElement {
   for (let node = el.parentElement; node; node = node.parentElement) {
     const { overflowY } = getComputedStyle(node);
     if ((overflowY === "auto" || overflowY === "scroll") && node.scrollHeight > node.clientHeight) return node;

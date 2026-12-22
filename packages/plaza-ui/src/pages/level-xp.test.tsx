@@ -111,6 +111,13 @@ describe("recent XP rows", () => {
       "Not in this season's XP",
     );
   });
+
+  test("are clean rows: a kind chip, the amount last, and no divider lines", () => {
+    const html = renderToStaticMarkup(<GrantRow event={event()} />);
+    expect(html).toContain("Finished work");
+    expect(html).not.toMatch(/divide-|border-[tb]\b/);
+    expect(text(html).trim().endsWith("+150 XP")).toBe(true);
+  });
 });
 
 describe("+N XP toast", () => {

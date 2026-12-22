@@ -1,7 +1,7 @@
 import { Fragment } from "react";
 import { CLASS_FLOORS, FLANGE_CLASSES, type LevelXp, type ReviewItem, type XpEvent, type XpMe } from "@plaza/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check } from "lucide-react";
+import { Ban, Check, CircleCheck, Scale, Sparkles, type LucideIcon } from "lucide-react";
 import { OpenPacksCta } from "../components/cards/open-packs-cta";
 import { Button } from "../components/ui/button";
 import { Badge } from "../components/ui/badge";
@@ -137,12 +137,30 @@ function ClassLadder({ current }: { current: XpMe["flange_class"] }) {
   );
 }
 
+/** The chip at the start of a Recent XP row: what kind of grant it was. */
+const GRANT_CHIP: Record<XpEvent["kind"], { icon: LucideIcon; tone: string; label: string }> = {
+  issue: { icon: CircleCheck, tone: "bg-accent-primary/10 text-accent-primary", label: "Finished work" },
+  weight_review: { icon: Scale, tone: "bg-warning-primary/10 text-warning-primary", label: "Size review" },
+  event_bonus: { icon: Sparkles, tone: "bg-success-primary/10 text-success-primary", label: "Event bonus" },
+  capped: { icon: Ban, tone: "bg-layer-3 text-secondary", label: "Over the daily cap" },
+};
+
+/** One row of Recent XP: a kind chip, the item and why it paid what it paid, the amount on the right. No divider lines; rows stripe and highlight instead. */
 export function GrantRow({ event }: { event: XpEvent }) {
   const counted = event.kind !== "capped";
   const { reason } = event;
+  const chip = GRANT_CHIP[event.kind];
+  const Icon = chip.icon;
   return (
-    <li className="flex items-start justify-between gap-4 py-3">
-      <div className="flex min-w-0 flex-col gap-0.5">
+    <li
+      data-kind={event.kind}
+      className="flex items-start gap-3 rounded-lg px-2 py-2.5 transition-colors even:bg-layer-2/40 hover:bg-layer-2/70 sm:px-3"
+    >
+      <span className={cn("mt-0.5 grid size-8 shrink-0 place-items-center rounded-full", chip.tone)}>
+        <Icon className="size-4" aria-hidden />
+        <span className="sr-only">{chip.label}</span>
+      </span>
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <p className="truncate text-13 font-medium">
           <span className="text-secondary">{reason.issue_ref}</span> {reason.issue_name}
         </p>
@@ -150,14 +168,14 @@ export function GrantRow({ event }: { event: XpEvent }) {
           Size {SIZE[reason.weight]} · {factorsText(reason)}
         </p>
         <p className="text-13 text-secondary">{describeGrant(event)}</p>
-        <p className="text-12 text-secondary">
+        <p className="text-12 text-tertiary">
           {DAY_FORMAT.format(new Date(event.occurred_at))} ·{" "}
           {event.counts_this_season ? "Counts toward this season" : "Not in this season's XP"}
         </p>
       </div>
       <span
         className={cn(
-          "shrink-0 text-14 font-semibold tabular-nums",
+          "mt-1 shrink-0 text-right text-14 font-semibold tabular-nums",
           !counted ? "text-secondary line-through" : event.xp > 0 ? "text-accent-primary" : "text-secondary",
         )}
       >
@@ -173,7 +191,7 @@ function RecentGrants({ events }: { events: XpEvent[] }) {
       {events.length === 0 ? (
         <p className="text-13 text-secondary">Nothing yet.</p>
       ) : (
-        <ul className="-my-1 divide-y">
+        <ul className="-mx-2 flex flex-col gap-0.5 sm:-mx-3" aria-label="Recent XP">
           {events.map((event, index) => (
             <GrantRow key={`${event.kind}-${event.reason.issue_ref}-${index}`} event={event} />
           ))}
@@ -190,14 +208,14 @@ function ReviewRow({ item }: { item: ReviewItem }) {
     onSettled: () => queryClient.invalidateQueries({ queryKey: ["xp"] }),
   });
   return (
-    <li className="flex flex-col gap-3 py-4 sm:flex-row sm:items-start sm:justify-between">
+    <li className="flex flex-col gap-3 rounded-lg px-2 py-3 transition-colors even:bg-layer-2/40 hover:bg-layer-2/70 sm:flex-row sm:items-start sm:justify-between sm:px-3">
       <div className="flex min-w-0 flex-col gap-1">
         <p className="text-13 font-medium">
           <span className="text-secondary">{item.issue_ref}</span> {item.issue_name}
           {!item.has_lead && (
             <Badge
               variant="outline"
-              className="ml-2 border-warning-strong/40 bg-warning-subtle/10 align-middle text-warning-primary dark:text-warning-primary"
+              className="ml-2 border-transparent bg-warning-subtle align-middle text-warning-primary dark:text-warning-primary"
             >
               No lead in Plaza
             </Badge>
@@ -247,7 +265,7 @@ function ReviewSection({ admin }: { admin: boolean }) {
       {list.isError && <p className="text-13 text-danger-primary">Could not load the review list.</p>}
       {list.data?.length === 0 && <p className="text-13 text-secondary">Nothing to review.</p>}
       {list.data && list.data.length > 0 && (
-        <ul className="-my-1 divide-y">
+        <ul className="-mx-2 flex flex-col gap-0.5 sm:-mx-3">
           {list.data.map((item) => (
             <ReviewRow key={item.issue_id} item={item} />
           ))}

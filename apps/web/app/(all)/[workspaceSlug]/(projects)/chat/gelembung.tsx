@@ -32,6 +32,7 @@ import { HoverCard } from "@plane/propel/popover";
 import { TOAST_TYPE, setToast } from "@plane/propel/toast";
 import { cn, renderFormattedTime } from "@plane/utils";
 import { MemberProfileTrigger } from "@/components/member-profile";
+import { PlazaName } from "@/components/plaza/plaza-cosmetics";
 import { IsiMarkdown } from "@/components/pengumuman/isi-markdown";
 import { KanalPreviewCard, TugasPreviewCard } from "@/components/rujukan-preview";
 import { PratinjauTautanTeks } from "@/components/pratinjau-tautan/kartu";
@@ -339,7 +340,9 @@ export const Gelembung = memo(function Gelembung(props: Props) {
       {!dariSaya && awalKelompok && pesan.pengirim ? (
         <p className="mb-0.5 truncate text-12 font-semibold text-accent-primary">
           <MemberProfileTrigger userId={pesan.pengirim}>
-            <span className="truncate hover:underline">{namaOrang(pesan.pengirim)}</span>
+            <PlazaName userId={pesan.pengirim} className="truncate hover:underline">
+              {namaOrang(pesan.pengirim)}
+            </PlazaName>
           </MemberProfileTrigger>
         </p>
       ) : null}

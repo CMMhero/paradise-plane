@@ -12,7 +12,7 @@ function Thumb({ photo, onOpen }: { photo: PhotoItem; onOpen: () => void }) {
     <button
       type="button"
       onClick={onOpen}
-      className="aspect-[4/5] overflow-hidden rounded-md bg-layer-2 outline-none focus-visible:ring-2 focus-visible:ring-accent-primary"
+      className="aspect-[4/5] overflow-hidden rounded-md bg-layer-transparent-hover outline-none focus-visible:ring-2 focus-visible:ring-accent-primary"
       aria-label={`Open photo from ${new Date(photo.taken_at).toLocaleDateString()}`}
     >
       {url ? <img src={url} alt="" loading="lazy" className="size-full object-cover" /> : null}

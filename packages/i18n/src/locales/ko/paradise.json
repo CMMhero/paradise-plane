@@ -449,6 +449,7 @@
     "no_teammates": "아직 다른 멤버가 없습니다.",
     "active_now": "Active now",
     "show_all_active": "Show all ({count})",
+    "none_active": "No one is online right now",
     "show_fewer": "Show fewer",
     "member": "Member",
     "notes_to_self": "나에게 쓰는 메모",
@@ -1699,9 +1700,23 @@
         "estimate_point": "estimate",
         "start_date": "start date",
         "target_date": "due date",
-        "description_html": "description"
-      }
-    }
+        "description_html": "description",
+        "state_id": "상태",
+        "parent_id": "상위 항목",
+        "relations": "{count, plural, other {관계 #개}}"
+      },
+      "ai_filled": "AI가 채웠습니다. 저장하기 전에 확인하세요."
+    },
+    "toast_links_failed_title": "일부 링크를 추가하지 못했습니다",
+    "toast_links_failed": "{count, plural, other {관계 또는 모듈 #개를 추가하지 못했습니다}}. 작업 항목에서 추가하세요.",
+    "relations_label": "관계",
+    "relation_types": {
+      "relates_to": "관련 항목",
+      "blocked_by": "차단됨",
+      "blocking": "차단 중",
+      "duplicate": "중복"
+    },
+    "remove_relation": "{relation} 제거"
   },
   "laporan_progres": {
     "nav": "Progress report",

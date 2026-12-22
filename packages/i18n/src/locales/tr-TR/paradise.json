@@ -449,6 +449,7 @@
     "no_teammates": "Henüz başka üye yok.",
     "active_now": "Active now",
     "show_all_active": "Show all ({count})",
+    "none_active": "No one is online right now",
     "show_fewer": "Show fewer",
     "member": "Member",
     "notes_to_self": "Kendine notlar",
@@ -1699,9 +1700,23 @@
         "estimate_point": "estimate",
         "start_date": "start date",
         "target_date": "due date",
-        "description_html": "description"
-      }
-    }
+        "description_html": "description",
+        "state_id": "durum",
+        "parent_id": "üst öğe",
+        "relations": "{count, plural, one {bir ilişki} other {# ilişki}}"
+      },
+      "ai_filled": "Yapay zekâ doldurdu. Kaydetmeden önce kontrol edin."
+    },
+    "toast_links_failed_title": "Bazı bağlantılar eklenmedi",
+    "toast_links_failed": "{count, plural, one {Bir ilişki veya modül eklenemedi} other {# ilişki veya modül eklenemedi}}. İş öğesinden ekleyin.",
+    "relations_label": "İlişkiler",
+    "relation_types": {
+      "relates_to": "İlişkili",
+      "blocked_by": "Engelleyen",
+      "blocking": "Engelliyor",
+      "duplicate": "Kopyası"
+    },
+    "remove_relation": "{relation} kaldır"
   },
   "laporan_progres": {
     "nav": "Progress report",

@@ -60,7 +60,7 @@ function BlobMedia({ blob, kind, name }: { blob: Blob; kind: "image" | "pdf"; na
   return kind === "image" ? (
     <img ref={image} alt={name} className="max-h-[60vh] w-auto max-w-full self-center rounded-lg object-contain" />
   ) : (
-    <iframe ref={frame} aria-label={name} className="h-[60vh] w-full rounded-lg border" />
+    <iframe ref={frame} aria-label={name} className="h-[60vh] w-full rounded-lg bg-white" />
   );
 }
 

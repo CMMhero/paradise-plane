@@ -128,7 +128,7 @@ export function PanelPaper({ object, room }: ObjectPanelProps) {
             height={BOARD_H * 4}
             role="img"
             aria-label="Scratch paper drawing"
-            className="w-full touch-none rounded-lg border border-strong bg-[#fbfaf4]"
+            className="w-full touch-none rounded-lg bg-[#fbfaf4] shadow-raised-100"
             style={{ aspectRatio: `${BOARD_W} / ${BOARD_H}` }}
             onPointerDown={down}
             onPointerMove={move}

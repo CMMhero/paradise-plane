@@ -9,7 +9,7 @@ import { useWrappedStatus } from "./wrapped-api";
 import "./wrapped.css";
 
 /**
- * The Wrapped entry for the Collection hub and the profile: this year's while the window is open,
+ * The Wrapped entry on the profile page: this year's while the window is open,
  * and every saved one (replayable forever). Renders nothing when there is neither, or while the
  * Arena is off.
  */

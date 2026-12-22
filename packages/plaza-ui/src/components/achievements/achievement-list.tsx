@@ -176,8 +176,10 @@ function PinPicker({
                     disabled={saving || (!pinned && full)}
                     onClick={() => onToggle(badge.code)}
                     className={cn(
-                      "inline-flex h-auto min-h-10 items-center gap-1.5 rounded-full border px-3 py-1 text-13 font-medium disabled:opacity-50 sm:min-h-8",
-                      pinned ? "border-accent-strong bg-accent-primary/10 text-accent-primary" : "bg-surface-1",
+                      "inline-flex h-auto min-h-10 items-center gap-1.5 rounded-full px-3 py-1 text-13 font-medium disabled:opacity-50 sm:min-h-8",
+                      pinned
+                        ? "bg-accent-subtle text-accent-primary hover:bg-accent-subtle-hover"
+                        : "bg-layer-transparent-hover hover:bg-layer-transparent-active",
                     )}
                   >
                     <span aria-hidden>{badge.emoji}</span>

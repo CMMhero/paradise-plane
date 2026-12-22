@@ -14,6 +14,8 @@ import type { TSearchEntityRequestPayload, TSearchResponse, TUserSearchResponse 
 import { Avatar } from "@plane/ui";
 // helpers
 import { getFileURL } from "@plane/utils";
+// components
+import { PlazaAvatarBorder, PlazaName } from "@/components/plaza/plaza-cosmetics";
 // plane web hooks
 import { useAdditionalEditorMention } from "@/hooks/use-additional-editor-mention";
 import { getRujukanLabel } from "./rujukan-label-cache";
@@ -53,13 +55,17 @@ export const useEditorMention = (args: TArgs) => {
           const response = res[responseKey];
           if (responseKey === "user_mention" && response && response.length > 0) {
             const items: TMentionSuggestion[] = (response as TUserSearchResponse[]).map((user) => ({
+              // Paradise: cincin avatar dan gaya nama Plaza orangnya. Daftar 5 orang = satu request gaya.
               icon: (
-                <Avatar
-                  className="flex-shrink-0"
-                  src={getFileURL(user.member__avatar_url)}
-                  name={user.member__display_name}
-                />
+                <PlazaAvatarBorder userId={user.member__id} size={20}>
+                  <Avatar
+                    className="flex-shrink-0"
+                    src={getFileURL(user.member__avatar_url)}
+                    name={user.member__display_name}
+                  />
+                </PlazaAvatarBorder>
               ),
+              titleNode: <PlazaName userId={user.member__id}>{user.member__display_name}</PlazaName>,
               id: user.member__id,
               entity_identifier: user.member__id,
               entity_name: "user_mention",

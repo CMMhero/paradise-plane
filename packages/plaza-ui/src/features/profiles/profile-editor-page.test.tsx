@@ -152,6 +152,14 @@ async function render() {
       await act(async () => element!.click());
       await settle();
     },
+    press: async (element: Element, key: string, shiftKey = false) => {
+      await act(async () => {
+        element.dispatchEvent(
+          new window.KeyboardEvent("keydown", { key, shiftKey, bubbles: true }) as unknown as Event,
+        );
+      });
+      await settle();
+    },
     unmount: async () => {
       await act(async () => root.unmount());
       container.remove();
@@ -193,6 +201,73 @@ describe("the profile editor's public page card", () => {
     await page.click(wider);
     expect(page.container.textContent).toContain("4 of 4");
     expect(wider.disabled).toBe(true);
+    await page.unmount();
+  });
+});
+
+describe("arranging the public page", () => {
+  const tiles = (container: { querySelectorAll: (selector: string) => ArrayLike<unknown> }) =>
+    Array.from(container.querySelectorAll("[data-card]")).map((el) => (el as HTMLElement).dataset.card);
+  const labelled = (container: { querySelector: (selector: string) => unknown }, label: string) =>
+    container.querySelector(`button[aria-label="${label}"]`) as unknown as HTMLButtonElement;
+
+  test("every card switched on is a tile in the bento, with a drag handle, moves, a width and hide", async () => {
+    const page = await render();
+    const order = DEFAULT_PROFILE_BLOCKS.filter(
+      (block) => block.on && !["avatar", "department", "email"].includes(block.key),
+    ).map((block) => block.key);
+    expect(tiles(page.container)).toEqual(order);
+    const grid = page.container.querySelector('[data-testid="profile-bento-editor"]')!;
+    expect(grid.className).toContain("@min-[40rem]:grid-cols-4");
+    const streak = page.container.querySelector('[data-card="streak"]') as unknown as HTMLElement;
+    expect(streak.getAttribute("style")).toContain("--c4:");
+    expect(labelled(page.container, "Drag Work-day streak").className).toContain("touch-none");
+    expect(labelled(page.container, "Move Work-day streak up").disabled).toBe(true);
+    expect(labelled(page.container, "Hide Work-day streak")).toBeTruthy();
+    expect(labelled(page.container, "Wider Work-day streak")).toBeTruthy();
+    // The heatmap is off by default, so it waits in the tray.
+    const tray = page.container.querySelector('[data-testid="block-tray"]')!;
+    expect(tray.textContent).toContain("Finished-work heatmap");
+    await page.unmount();
+  });
+
+  test("buttons and keys move, resize, hide and add tiles, and Save sends that order and width", async () => {
+    const page = await render();
+    expect(page.button("Save page")!.disabled).toBe(true);
+    await page.click(labelled(page.container, "Move Links up"));
+    expect(tiles(page.container).slice(-2)).toEqual(["links", "about"]);
+    const xp = page.container.querySelector('[data-card="xp"]') as unknown as HTMLElement;
+    await page.press(xp, "ArrowLeft");
+    expect(tiles(page.container).slice(0, 2)).toEqual(["xp", "streak"]);
+    await page.press(xp, "ArrowRight", true);
+    expect(xp.getAttribute("aria-label")).toContain("2 of 4 columns wide");
+    await page.click(labelled(page.container, "Hide Work-day streak"));
+    expect(tiles(page.container)).not.toContain("streak");
+    const add = [...page.container.querySelectorAll('[data-testid="block-tray"] button')].find((el) =>
+      el.textContent?.includes("Finished-work heatmap"),
+    ) as unknown as HTMLButtonElement;
+    await page.click(add);
+    expect(tiles(page.container).at(-1)).toBe("heatmap");
+    expect(page.container.textContent).toContain("Unsaved changes");
+
+    await page.click(page.button("Save page"));
+    const put = requests.find((r) => r.method === "PUT" && r.path === "/profiles/me");
+    const sent = (put!.body as { blocks: { key: string; on: boolean; w?: number }[] }).blocks;
+    const sentTiles = sent.filter((b) => b.on && !["avatar", "department", "email"].includes(b.key)).map((b) => b.key);
+    expect(sentTiles).toEqual(tiles(page.container));
+    expect(sent.find((b) => b.key === "xp")).toEqual({ key: "xp", on: true, w: 2 });
+    expect(sent.find((b) => b.key === "streak")).toEqual({ key: "streak", on: false });
+    expect(sent[0]).toEqual({ key: "avatar", on: true });
+    await page.unmount();
+  });
+
+  test("Discard changes puts the saved layout back", async () => {
+    const page = await render();
+    await page.click(labelled(page.container, "Move Work-day streak down"));
+    expect(tiles(page.container).slice(0, 2)).toEqual(["xp", "streak"]);
+    await page.click(page.button("Discard changes"));
+    expect(tiles(page.container).slice(0, 2)).toEqual(["streak", "xp"]);
+    expect(page.button("Discard changes")).toBeUndefined();
     await page.unmount();
   });
 });

@@ -290,7 +290,7 @@ function CreateRoomDialog({
                   onClick={() => setEmoji(emoji === choice ? null : choice)}
                   className={cn(
                     "size-9 max-sm:size-9 p-0 text-18",
-                    emoji === choice && "border-accent-strong bg-accent-primary/10",
+                    emoji === choice && "bg-accent-subtle text-accent-primary",
                   )}
                 >
                   {choice}

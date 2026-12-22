@@ -46,7 +46,7 @@ export function ObjectPanel({ object, room, onClose, closeTitle, compact, goToRo
         closeTitle={closeTitle}
         compact={compact}
       />
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto">
         <Body object={object} room={room} onClose={onClose} goToRoom={goToRoom} />
       </div>
     </div>

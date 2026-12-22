@@ -272,8 +272,8 @@ function CallCard({ phone, state }: { phone: HostPhone; state: HostCallState }) 
     <section
       aria-label="Current call"
       className={cn(
-        "flex flex-col gap-2 rounded-lg border p-3",
-        ringing ? "border-warning-strong bg-warning-subtle" : "border-subtle bg-layer-1",
+        "flex flex-col gap-2 rounded-lg p-3",
+        ringing ? "bg-warning-subtle ring-2 ring-warning-strong" : "bg-layer-1",
       )}
     >
       <p className="flex items-center gap-2 text-14 font-medium" role="status">

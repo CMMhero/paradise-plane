@@ -71,7 +71,7 @@ export function ProfileAuditPage() {
                 </tr>
               )}
               {query.data.map((entry) => (
-                <tr key={entry.id} className="border-t border-subtle align-top">
+                <tr key={entry.id} className="align-top odd:bg-layer-transparent-hover">
                   <td className="px-4 py-2 whitespace-nowrap tabular-nums">{WHEN.format(new Date(entry.at))}</td>
                   <td className="px-4 py-2">
                     <Link to={href(`/profile/${encodeURIComponent(entry.target_sub)}`)} className="hover:underline">

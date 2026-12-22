@@ -380,7 +380,7 @@ export const DaftarPercakapan = observer(function DaftarPercakapan(props: TDafta
           />
         ) : (
           <>
-            <BagianAktif anggota={aktif} dengan={dengan} onBukaDM={props.onBukaDM} />
+            <BagianAktif anggota={aktif} onBukaDM={props.onBukaDM} />
             {baris.map((b) => {
               const aktifBaris = b.jenis === "dm" ? b.id === dengan : b.id === ruangAktif;
               const adaBaru = b.belum > 0;

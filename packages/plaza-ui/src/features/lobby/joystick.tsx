@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { joystickVector, type Point } from "./lobby-state";
 import type { JoystickLayout } from "./touch-layout";
 
@@ -16,6 +16,12 @@ export function Joystick({ onSteer, layout }: { onSteer: (vector: Point) => void
   const finger = useRef<number | null>(null);
   const [knob, setKnob] = useState<Point>({ x: 0, y: 0 });
   const radius = layout.size / 2;
+  // Taken away mid-drag (a sheet opened over the room): the character must not keep walking.
+  const steer = useRef(onSteer);
+  useLayoutEffect(() => {
+    steer.current = onSteer;
+  });
+  useEffect(() => () => steer.current({ x: 0, y: 0 }), []);
 
   const update = (clientX: number, clientY: number) => {
     const rect = base.current?.getBoundingClientRect();
@@ -37,7 +43,7 @@ export function Joystick({ onSteer, layout }: { onSteer: (vector: Point) => void
       ref={base}
       aria-hidden
       data-lobby-joystick
-      className="absolute z-10 grid touch-none place-items-center rounded-full border border-subtle bg-surface-1/60 select-none"
+      className="absolute z-10 grid touch-none place-items-center rounded-full bg-surface-1/60 shadow-raised-100 select-none"
       style={{ width: layout.size, height: layout.size, left: layout.css.left, bottom: layout.css.bottom }}
       onPointerDown={(event) => {
         if (finger.current !== null) return;

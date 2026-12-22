@@ -39,6 +39,7 @@ from plane.utils.ai_work_items import (
     OpsiProject,
     Pilihan,
     baca_dan_normalisasi,
+    nomor_rujukan,
     permintaan_isi,
     saring_formulir,
     susun_pesan_user,
@@ -53,7 +54,7 @@ from ..base import BaseAPIView
 
 _MAX_TOKENS = 16000
 _MAX_TOKENS_ISI = 4000
-_JUMLAH_INDUK = 15
+_JUMLAH_INDUK = 30
 _JUMLAH_PILIHAN = 200
 
 
@@ -98,15 +99,37 @@ def _anggota_boleh_ditugaskan(request, slug, project_id) -> tuple[Pilihan, ...]:
     )
 
 
-def _induk_kandidat(user, project) -> tuple[Induk, ...]:
-    tugas = Issue.objects.filter(project=project, is_draft=False, archived_at__isnull=True).exclude(
-        state__group__in=[StateGroup.COMPLETED.value, StateGroup.CANCELLED.value]
+def _sebagai_induk(project, t) -> Induk:
+    return Induk(
+        id=str(t.id),
+        ref=f"{project.identifier}-{t.sequence_id}",
+        name=t.name,
+        sequence_id=t.sequence_id,
+        state_name=t.state.name if t.state else "",
+        state_color=t.state.color if t.state else "",
+        state_group=t.state.group if t.state else "",
     )
-    terlihat = _tugas_terlihat(user, tugas).order_by("-created_at").distinct()[:_JUMLAH_INDUK]
-    return tuple(Induk(id=str(t.id), ref=f"{project.identifier}-{t.sequence_id}", name=t.name) for t in terlihat)
 
 
-def kumpulkan_opsi(request, slug, project) -> OpsiProject:
+def _induk_kandidat(user, project, teks: str = "") -> tuple[Induk, ...]:
+    """Kandidat induk dan target relasi: yang disebut lewat ref di teks (state apa pun), lalu tugas
+    terbuka terbaru. Semuanya disaring `_tugas_terlihat`, jadi id yang lolos normalisasi pasti ada
+    di project ini dan boleh dilihat pemanggil."""
+    dasar = Issue.objects.filter(project=project, is_draft=False, archived_at__isnull=True).select_related("state")
+    rujukan = nomor_rujukan(project.identifier, teks)
+    disebut = list(_tugas_terlihat(user, dasar.filter(sequence_id__in=rujukan)).distinct()) if rujukan else []
+    disebut.sort(key=lambda t: rujukan.index(t.sequence_id))
+    terbuka = dasar.exclude(state__group__in=[StateGroup.COMPLETED.value, StateGroup.CANCELLED.value])
+    terbaru = _tugas_terlihat(user, terbuka).order_by("-created_at").distinct()[:_JUMLAH_INDUK]
+    hasil, sudah = [], set()
+    for t in [*disebut, *terbaru]:
+        if t.id not in sudah:
+            sudah.add(t.id)
+            hasil.append(_sebagai_induk(project, t))
+    return tuple(hasil)
+
+
+def kumpulkan_opsi(request, slug, project, teks: str = "") -> OpsiProject:
     aktif = modul_aktif()
     modul = (
         tuple(
@@ -124,18 +147,18 @@ def kumpulkan_opsi(request, slug, project) -> OpsiProject:
         if project.estimate_id and aktif.get("estimates")
         else ()
     )
+    states = list(State.objects.filter(project=project).exclude(group=StateGroup.TRIAGE.value).order_by("sequence"))
+    bawaan = next((s for s in states if s.default), None)
     return OpsiProject(
-        states=tuple(
-            Pilihan(str(s.id), s.name)
-            for s in State.objects.filter(project=project).exclude(group=StateGroup.TRIAGE.value).order_by("sequence")
-        ),
+        states=tuple(Pilihan(str(s.id), s.name) for s in states),
+        default_state_id=str(bawaan.id) if bawaan else None,
         labels=tuple(
             Pilihan(str(label.id), label.name)
             for label in Label.objects.filter(project=project).order_by("name")[:_JUMLAH_PILIHAN]
         ),
         modules=modul,
         members=_anggota_boleh_ditugaskan(request, slug, project.id),
-        parents=_induk_kandidat(request.user, project),
+        parents=_induk_kandidat(request.user, project, teks),
         estimate_points=estimasi,
     )
 
@@ -171,7 +194,7 @@ class AIWorkItemsEndpoint(BaseAPIView):
                 )
 
         project = Project.objects.get(pk=project_id, workspace__slug=slug)
-        opsi = kumpulkan_opsi(request, slug, project)
+        opsi = kumpulkan_opsi(request, slug, project, prompt)
         hari_ini = datetime.now(zona_kantor()).date()
 
         try:
@@ -183,7 +206,8 @@ class AIWorkItemsEndpoint(BaseAPIView):
                 effort="low" if isi else "medium",
                 max_tokens=_MAX_TOKENS_ISI if isi else _MAX_TOKENS,
             )
-            item, terpotong = baca_dan_normalisasi(teks, opsi, hari_ini)
+            # Mode isi: state bawaan bukan usulan; formulir sudah memakainya bila state dibiarkan kosong.
+            item, terpotong = baca_dan_normalisasi(teks, opsi, hari_ini, pakai_state_bawaan=not isi)
         except ClaudeBerhenti as galat:
             log_exception(galat, warning=True)
             if galat.alasan == "refusal":
@@ -202,18 +226,27 @@ class AIWorkItemsEndpoint(BaseAPIView):
             return _galat(
                 "no_items", "The AI found no work items in this request.", status.HTTP_422_UNPROCESSABLE_ENTITY
             )
-        if isi:
-            # Judul, state, dan induk milik pengguna; mode isi tidak pernah mengusulkannya.
-            usulan = {**item[0], "state_id": None, "parent_id": None}
-            del usulan["name"]
-            return Response({"suggestion": usulan, "model": konfigurasi.model}, status=status.HTTP_200_OK)
-        # `parents` memberi web nama untuk id induk yang diusulkan, tanpa kueri tambahan.
-        return Response(
+        # `parents` memberi web nama (dan state) untuk id induk/relasi yang diusulkan, tanpa kueri tambahan.
+        kandidat = [
             {
-                "items": item,
-                "truncated": terpotong,
-                "model": konfigurasi.model,
-                "parents": [{"id": p.id, "ref": p.ref, "name": p.name} for p in opsi.parents],
-            },
+                "id": p.id,
+                "ref": p.ref,
+                "name": p.name,
+                "sequence_id": p.sequence_id,
+                "state_name": p.state_name,
+                "state_color": p.state_color,
+                "state_group": p.state_group,
+            }
+            for p in opsi.parents
+        ]
+        if isi:
+            # Judul milik pengguna. Hanya satu item, jadi rujukan ke item lain dalam jawaban tidak berarti.
+            usulan = {k: v for k, v in item[0].items() if k not in ("name", "parent_index")}
+            usulan["relations"] = [r for r in usulan["relations"] if r["issue_id"]]
+            return Response(
+                {"suggestion": usulan, "model": konfigurasi.model, "parents": kandidat}, status=status.HTTP_200_OK
+            )
+        return Response(
+            {"items": item, "truncated": terpotong, "model": konfigurasi.model, "parents": kandidat},
             status=status.HTTP_200_OK,
         )

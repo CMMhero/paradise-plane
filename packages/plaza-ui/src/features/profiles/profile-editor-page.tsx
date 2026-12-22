@@ -2,7 +2,6 @@ import {
   BANNER_GRADIENTS,
   BannerGradient,
   BIO_MAX,
-  CARD_BLOCKS,
   HEADLINE_MAX,
   hueColours,
   LINK_LABEL_MAX,
@@ -10,7 +9,6 @@ import {
   LINKS_MAX,
   PROFILE_ACCENTS,
   PROFILE_BANNER_LABEL,
-  PROFILE_BLOCK_LABEL,
   PROFILE_CARD_STYLE_LABEL,
   ProfileAccent,
   ProfileCardStyle,
@@ -18,14 +16,10 @@ import {
   ProfileSettings,
   iconHostOf,
   SafeUrl,
-  SECTION_SPANS,
-  snapSpan,
   socialAccount,
   SOCIAL_PLATFORMS,
-  type BentoKey,
   type OwnProfile,
   type ProfileBanner,
-  type ProfileBlock,
   type ProfileLink,
   type ProfileTheme,
   type ProfileView,
@@ -40,7 +34,6 @@ import {
   Download,
   ExternalLink,
   Link2,
-  Minus,
   Plus,
   RotateCcw,
   Trash2,
@@ -59,7 +52,8 @@ import { Hint } from "../../components/ui/tooltip";
 import { usePlazaLocation } from "../../plaza-context";
 import { ApiError } from "../common/http";
 import { useOwnStyles } from "../../components/cosmetics";
-import { ProfileCard, ProfileFace, PublicBadge } from "./profile-card";
+import { BentoEditor } from "./profile-bento-editor";
+import { modelOf, ProfileCard, ProfileFace, PublicBadge } from "./profile-card";
 import {
   forAudience,
   identityFacts,
@@ -118,13 +112,13 @@ function Segmented<T extends string>({
       aria-label={label}
       value={value}
       onValueChange={(next) => next && onChange(next as T)}
-      className={`flex w-fit max-w-full flex-wrap gap-0.5 rounded-lg border bg-layer-2 p-0.5 ${className ?? ""}`}
+      className={`flex w-fit max-w-full flex-wrap gap-0.5 rounded-lg bg-layer-transparent-hover p-0.5 ${className ?? ""}`}
     >
       {options.map((option) => (
         <ToggleGroupItem
           key={option.value}
           value={option.value}
-          className="h-auto min-h-8 flex-none rounded-md px-3 whitespace-nowrap text-secondary hover:bg-transparent hover:text-primary data-[state=on]:bg-layer-1 data-[state=on]:text-primary data-[state=on]:shadow-raised-100 data-[state=on]:hover:bg-layer-1 max-sm:h-auto"
+          className="h-auto min-h-8 flex-none rounded-md px-3 whitespace-nowrap text-secondary hover:bg-transparent hover:text-primary data-[state=on]:bg-surface-1 data-[state=on]:text-primary data-[state=on]:shadow-raised-100 data-[state=on]:hover:bg-surface-1 max-sm:h-auto"
         >
           {option.label}
         </ToggleGroupItem>
@@ -203,7 +197,7 @@ function ShareCard({ own }: { own: OwnProfile }) {
       )}
       {url && (
         <div className="flex flex-wrap items-start gap-4">
-          <QrCode text={url} label={`QR code for ${url}`} className="size-28 rounded-lg border" />
+          <QrCode text={url} label={`QR code for ${url}`} className="size-28 rounded-lg" />
           <div className="flex min-w-0 flex-col gap-2">
             <code className="rounded-md bg-layer-2 px-2 py-1 text-14 break-all">{url}</code>
             <div className="flex flex-wrap gap-2">
@@ -353,100 +347,6 @@ function LinksEditor({
       >
         <Plus aria-hidden /> Add link
       </Button>
-    </fieldset>
-  );
-}
-
-const isCard = (key: ProfileBlock["key"]): key is BentoKey => (CARD_BLOCKS as readonly string[]).includes(key);
-
-/** Width in grid cells, snapped into the card's range. Cards on one row grow to fill it, so the page has no holes. */
-function WidthStepper({ block, onChange }: { block: ProfileBlock & { key: BentoKey }; onChange: (w: number) => void }) {
-  const { min, max } = SECTION_SPANS[block.key];
-  const w = snapSpan(block.key, block.w);
-  const label = PROFILE_BLOCK_LABEL[block.key];
-  return (
-    <div className="flex items-center gap-0.5" role="group" aria-label={`${label} width`}>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        disabled={w <= min}
-        aria-label={`Narrower ${label}`}
-        onClick={() => onChange(w - 1)}
-      >
-        <Minus />
-      </Button>
-      <span className="w-10 text-center text-12 text-secondary tabular-nums" aria-live="polite">
-        {w} of 4
-      </span>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        disabled={w >= max}
-        aria-label={`Wider ${label}`}
-        onClick={() => onChange(w + 1)}
-      >
-        <Plus />
-      </Button>
-    </div>
-  );
-}
-
-function BlocksEditor({ blocks, onChange }: { blocks: ProfileBlock[]; onChange: (blocks: ProfileBlock[]) => void }) {
-  const move = (index: number, by: -1 | 1) => {
-    const next = [...blocks];
-    [next[index], next[index + by]] = [next[index + by]!, next[index]!];
-    onChange(next);
-  };
-  const resize = (index: number, w: number) =>
-    onChange(blocks.map((other, at) => (at === index ? { ...other, w } : other)));
-  return (
-    <fieldset className="flex flex-col gap-2">
-      <legend className="mb-1 flex w-full items-baseline justify-between text-14 font-medium">
-        Blocks{" "}
-        <span className="text-12 font-regular text-secondary">
-          Tick to show publicly. Order and width snap to a grid.
-        </span>
-      </legend>
-      <ol className="flex flex-col gap-1">
-        {blocks.map((block, index) => (
-          <li key={block.key} className="flex flex-wrap items-center gap-1 rounded-lg bg-layer-2 px-3 py-1">
-            <Label className="flex-1 text-14 leading-normal font-regular">
-              <Checkbox
-                checked={block.on}
-                onCheckedChange={(value) =>
-                  onChange(blocks.map((other, at) => (at === index ? { ...other, on: value === true } : other)))
-                }
-              />
-              {PROFILE_BLOCK_LABEL[block.key]}
-            </Label>
-            {isCard(block.key) && (
-              <WidthStepper block={block as ProfileBlock & { key: BentoKey }} onChange={(w) => resize(index, w)} />
-            )}
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              disabled={index === 0}
-              aria-label={`Move ${PROFILE_BLOCK_LABEL[block.key]} up`}
-              onClick={() => move(index, -1)}
-            >
-              <ArrowUp />
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              disabled={index === blocks.length - 1}
-              aria-label={`Move ${PROFILE_BLOCK_LABEL[block.key]} down`}
-              onClick={() => move(index, 1)}
-            >
-              <ArrowDown />
-            </Button>
-          </li>
-        ))}
-      </ol>
     </fieldset>
   );
 }
@@ -610,112 +510,118 @@ function ThemeControls({
   );
 }
 
+/** Text and look. The submit button lives in the editor's save bar (`form` attribute), so Enter in a field saves. */
 function SettingsForm({
+  formId,
   draft,
-  setDraft,
-  own,
+  patch,
   view,
+  onSubmit,
 }: {
+  formId: string;
   draft: ProfileSettings;
-  setDraft: (update: (current: ProfileSettings) => ProfileSettings) => void;
-  own: OwnProfile;
+  patch: (value: Partial<ProfileSettings>) => void;
   view: ProfileView;
+  onSubmit: () => void;
 }) {
   const id = useId();
-  const client = useQueryClient();
-  // "Saved" shows until the draft changes again: it is the draft the last save succeeded with.
-  const [savedDraft, setSavedDraft] = useState<ProfileSettings | null>(null);
-  const saved = savedDraft === draft;
+  return (
+    <form
+      id={formId}
+      className="flex flex-col gap-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSubmit();
+      }}
+    >
+      <EditorCard title="Your page">
+        <div className="flex flex-col gap-5">
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor={`${id}-headline`} className="block text-14">
+              Headline
+            </Label>
+            <Input
+              id={`${id}-headline`}
+              value={draft.headline}
+              maxLength={HEADLINE_MAX}
+              placeholder="Logistics Supervisor"
+              onChange={(event) => patch({ headline: event.target.value })}
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor={`${id}-bio`} className="block text-14">
+              Bio
+            </Label>
+            <Textarea
+              id={`${id}-bio`}
+              value={draft.bio}
+              maxLength={BIO_MAX}
+              rows={3}
+              aria-describedby={`${id}-bio-count`}
+              onChange={(event) => patch({ bio: event.target.value })}
+            />
+            <p id={`${id}-bio-count`} className="text-12 text-secondary tabular-nums">
+              {draft.bio.length} of {BIO_MAX}
+            </p>
+          </div>
+          <LinksEditor links={draft.links} icons={view.link_icons} onChange={(links) => patch({ links })} />
+        </div>
+      </EditorCard>
+      <EditorCard title="Look">
+        <ThemeControls draft={draft} patch={patch} coverAvailable={view.cover_url !== null} />
+      </EditorCard>
+    </form>
+  );
+}
+
+/** Save, discard and what state the draft is in. Sticks to the bottom of the screen while editing. */
+function SaveBar({
+  formId,
+  draft,
+  own,
+  view,
+  saving,
+  saved,
+  error,
+  onDiscard,
+}: {
+  formId: string;
+  draft: ProfileSettings;
+  own: OwnProfile;
+  view: ProfileView;
+  saving: boolean;
+  /** The last save succeeded with this very draft. */
+  saved: boolean;
+  error: unknown;
+  onDiscard: () => void;
+}) {
   const parsed = ProfileSettings.safeParse(draft);
   const dirty = JSON.stringify(draft) !== JSON.stringify(settingsOf(own));
-  const save = useMutation({
-    mutationFn: () => saveProfile(ProfileSettings.parse(draft)),
-    onSuccess: (data) => {
-      client.setQueryData(OWN_PROFILE_KEY, data);
-      void client.invalidateQueries({ queryKey: ["profiles", "view"] });
-      setSavedDraft(draft);
-    },
-  });
-  const patch = (value: Partial<ProfileSettings>) => setDraft((current) => ({ ...current, ...value }));
+  const untouched = JSON.stringify(draft) === JSON.stringify(initialDraft(own, view));
   return (
-    <div className="flex flex-col gap-4">
-      <SpaceInfo view={view} onReset={() => setDraft((current) => resetDraft(current, view))} />
-      <form
-        className="flex flex-col gap-4"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (parsed.success) save.mutate();
-        }}
-      >
-        <EditorCard title="Your page">
-          <div className="flex flex-col gap-5">
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor={`${id}-headline`} className="block text-14">
-                Headline
-              </Label>
-              <Input
-                id={`${id}-headline`}
-                value={draft.headline}
-                maxLength={HEADLINE_MAX}
-                placeholder="Logistics Supervisor"
-                onChange={(event) => patch({ headline: event.target.value })}
-              />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor={`${id}-bio`} className="block text-14">
-                Bio
-              </Label>
-              <Textarea
-                id={`${id}-bio`}
-                value={draft.bio}
-                maxLength={BIO_MAX}
-                rows={3}
-                aria-describedby={`${id}-bio-count`}
-                onChange={(event) => patch({ bio: event.target.value })}
-              />
-              <p id={`${id}-bio-count`} className="text-12 text-secondary tabular-nums">
-                {draft.bio.length} of {BIO_MAX}
-              </p>
-            </div>
-            <LinksEditor links={draft.links} icons={view.link_icons} onChange={(links) => patch({ links })} />
-          </div>
-        </EditorCard>
-        <EditorCard title="Look">
-          <ThemeControls draft={draft} patch={patch} coverAvailable={view.cover_url !== null} />
-        </EditorCard>
-        <EditorCard title="Show">
-          <BlocksEditor blocks={draft.blocks} onChange={(blocks) => patch({ blocks })} />
-          <Label className="text-14 leading-normal font-regular">
-            <Checkbox checked={draft.indexable} onCheckedChange={(value) => patch({ indexable: value === true })} />
-            Let search engines list my public page
-          </Label>
-        </EditorCard>
-        <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-3 rounded-xl bg-layer-1 p-3">
-          <Button type="submit" disabled={!parsed.success || !dirty || save.isPending}>
-            Save page
-          </Button>
-          {!parsed.success && (
-            <span className="text-14 text-danger-primary">
-              {parsed.error.issues[0]?.message ?? "Check the fields."}
-            </span>
-          )}
-          {parsed.success && dirty && <span className="text-14 text-secondary">Unsaved changes</span>}
-          {saved && !dirty && (
-            <span className="text-14 text-success-primary" role="status">
-              Saved
-            </span>
-          )}
-          {save.isError && (
-            <span className="text-14 text-danger-primary" role="alert">
-              {errorText(save.error)}
-            </span>
-          )}
-        </div>
-      </form>
-      <EditorCard title="Public page">
-        <AddressCard own={own} />
-        <ShareCard own={own} />
-      </EditorCard>
+    <div className="sticky bottom-0 z-30 flex flex-wrap items-center gap-3 rounded-xl bg-layer-1 p-3 shadow-raised-100">
+      <Button type="submit" form={formId} disabled={!parsed.success || !dirty || saving}>
+        Save page
+      </Button>
+      {dirty && !untouched && (
+        <Button type="button" variant="ghost" onClick={onDiscard} disabled={saving}>
+          Discard changes
+        </Button>
+      )}
+      {!parsed.success && (
+        <span className="text-14 text-danger-primary">{parsed.error.issues[0]?.message ?? "Check the fields."}</span>
+      )}
+      {parsed.success && dirty && <span className="text-14 text-secondary">Unsaved changes</span>}
+      {saved && !dirty && (
+        <span className="text-14 text-success-primary" role="status">
+          Saved
+        </span>
+      )}
+      {error !== null && (
+        <span className="text-14 text-danger-primary" role="alert">
+          {errorText(error)}
+        </span>
+      )}
     </div>
   );
 }
@@ -761,21 +667,76 @@ const VIEWS = [
 ] as const;
 
 function Editor({ own, view }: { own: OwnProfile; view: ProfileView }) {
+  const formId = useId();
+  const client = useQueryClient();
   const [draft, setDraft] = useState<ProfileSettings>(() => initialDraft(own, view));
   const [audience, setAudience] = useState<Audience>("colleagues");
   const [pane, setPane] = useState<(typeof VIEWS)[number]["value"]>("edit");
+  // "Saved" shows until the draft changes again: it is the draft the last save succeeded with.
+  const [savedDraft, setSavedDraft] = useState<ProfileSettings | null>(null);
+  const styles = useOwnStyles(own.sub);
+  const save = useMutation({
+    mutationFn: (settings: ProfileSettings) => saveProfile(ProfileSettings.parse(settings)),
+    onSuccess: (data, settings) => {
+      client.setQueryData(OWN_PROFILE_KEY, data);
+      void client.invalidateQueries({ queryKey: ["profiles", "view"] });
+      setSavedDraft(settings);
+    },
+  });
+  const patch = (value: Partial<ProfileSettings>) => setDraft((current) => ({ ...current, ...value }));
+  const submit = () => {
+    const dirty = JSON.stringify(draft) !== JSON.stringify(settingsOf(own));
+    if (dirty && ProfileSettings.safeParse(draft).success && !save.isPending) save.mutate(draft);
+  };
+  // The arranger lays out the public page: only cards switched on, empty ones kept so each has a tile.
+  const publicCard = modelOf(forAudience(previewOf(view, draft, own), "public"), true);
+  const editPane = pane === "edit" ? "" : "hidden lg:block";
   return (
     <div className="flex flex-col gap-4">
       <div className="sticky top-0 z-20 bg-surface-1 py-1 lg:hidden">
         <Segmented label="Editor view" value={pane} options={VIEWS} onChange={setPane} className="w-full" />
       </div>
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)]">
-        <div className={pane === "edit" ? "" : "hidden lg:block"}>
-          <SettingsForm draft={draft} setDraft={setDraft} own={own} view={view} />
+        <div className={`flex flex-col gap-4 ${editPane}`}>
+          <SpaceInfo view={view} onReset={() => setDraft((current) => resetDraft(current, view))} />
+          <SettingsForm formId={formId} draft={draft} patch={patch} view={view} onSubmit={submit} />
         </div>
         <div className={`${pane === "preview" ? "" : "hidden lg:block"} lg:sticky lg:top-4`}>
           <Preview view={view} draft={draft} own={own} audience={audience} onAudience={setAudience} />
         </div>
+      </div>
+      <div className={editPane}>
+        <EditorCard title="Arrange your public page">
+          <BentoEditor
+            blocks={draft.blocks}
+            card={publicCard}
+            styles={styles}
+            onChange={(blocks) => patch({ blocks })}
+          />
+          <Label className="text-14 leading-normal font-regular">
+            <Checkbox checked={draft.indexable} onCheckedChange={(value) => patch({ indexable: value === true })} />
+            Let search engines list my public page
+          </Label>
+        </EditorCard>
+      </div>
+      <SaveBar
+        formId={formId}
+        draft={draft}
+        own={own}
+        view={view}
+        saving={save.isPending}
+        saved={savedDraft === draft}
+        error={save.isError ? save.error : null}
+        onDiscard={() => {
+          save.reset();
+          setDraft(initialDraft(own, view));
+        }}
+      />
+      <div className={editPane}>
+        <EditorCard title="Public page">
+          <AddressCard own={own} />
+          <ShareCard own={own} />
+        </EditorCard>
       </div>
     </div>
   );

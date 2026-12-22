@@ -42,7 +42,7 @@ export function RoomPicker({ current, counts, onPick }: Props) {
                     onClick={() => onPick(room.id)}
                     className={cn(
                       "h-auto min-h-14 w-full justify-start gap-3 rounded-lg bg-layer-1 px-3 py-2 text-left font-regular whitespace-normal max-sm:h-auto max-sm:min-h-14",
-                      here ? "ring-2 ring-accent-strong" : "hover:bg-layer-2 disabled:opacity-60",
+                      here ? "ring-2 ring-accent-strong" : "hover:bg-layer-transparent-hover disabled:opacity-60",
                     )}
                   >
                     <span aria-hidden className="w-8 shrink-0 text-center text-24">
@@ -93,9 +93,9 @@ export function RoomMenu({ room, count, current, counts, open, onOpenChange, onP
             variant="ghost"
             aria-label={label}
             aria-keyshortcuts="R"
-            className="pointer-events-auto h-auto min-h-9 gap-1 rounded-full bg-surface-1/90 py-1.5 pr-2 pl-3 text-12 font-medium text-primary shadow-overlay-100 hover:bg-surface-1 aria-expanded:bg-surface-1 max-sm:h-auto max-sm:min-h-9 max-sm:min-w-0"
+            className="pointer-events-auto h-auto min-h-9 max-w-full min-w-0 shrink gap-1 rounded-full bg-surface-1/90 py-1.5 pr-2 pl-3 text-12 font-medium text-primary shadow-overlay-100 hover:bg-surface-1 aria-expanded:bg-surface-1 max-sm:h-auto max-sm:min-h-9 max-sm:min-w-0 pointer-coarse:min-h-11"
           >
-            <span aria-hidden>
+            <span aria-hidden className="min-w-0 truncate">
               {room.emoji} {room.name} ·{" "}
               <span className="tabular-nums">
                 {count}/{room.capacity}
@@ -114,6 +114,8 @@ export function RoomMenu({ room, count, current, counts, open, onOpenChange, onP
           const target = event.currentTarget as HTMLElement | null;
           target?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus({ preventScroll: true });
         }}
+        // Closing hands the keys back to the room (the lobby page focuses it), not to this chip.
+        onCloseAutoFocus={(event) => event.preventDefault()}
       >
         <RoomPicker current={current} counts={counts} onPick={onPick} />
       </PopoverContent>

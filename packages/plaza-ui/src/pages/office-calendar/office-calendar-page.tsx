@@ -113,7 +113,7 @@ function Holidays() {
       </form>
       {(save.isError || remove.isError) && <p className="text-13 text-danger-primary">That did not save.</p>}
       {list.isError && <p className="text-13 text-danger-primary">Could not load holidays.</p>}
-      <ul className="divide-y">
+      <ul className="flex flex-col gap-1">
         {shown.map((holiday) => (
           <li key={holiday.date} className="flex items-center justify-between gap-3 py-2">
             <div className="min-w-0">
@@ -209,7 +209,7 @@ function Leave() {
       </form>
       {(add.isError || remove.isError) && <p className="text-13 text-danger-primary">That did not save.</p>}
       {book.isError && <p className="text-13 text-danger-primary">Could not load leave.</p>}
-      <ul className="divide-y">
+      <ul className="flex flex-col gap-1">
         {(book.data?.leave ?? []).map((leave) => (
           <li key={leave.id} className="flex items-center justify-between gap-3 py-2">
             <div className="min-w-0">

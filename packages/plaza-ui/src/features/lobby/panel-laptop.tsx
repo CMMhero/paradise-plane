@@ -201,7 +201,7 @@ function SnakeApp() {
         ref={canvasRef}
         width={SNAKE_SIZE * CELL}
         height={SNAKE_SIZE * CELL}
-        className="w-full max-w-[16rem] rounded-lg border border-subtle"
+        className="w-full max-w-[16rem] rounded-lg shadow-raised-100"
         role="img"
         aria-label={`Snake board, score ${game.score}`}
       />

@@ -11,6 +11,7 @@ import { useMe } from "../../hooks/use-me";
 import { fetchStreak, STREAK_KEY } from "../../lib/streaks-api";
 import { usePlazaLocation } from "../../plaza-context";
 import { ProfileShowcase } from "../collection/showcase-strip";
+import { WrappedEntryCard } from "../wrapped/wrapped-entry-card";
 import { Skeleton } from "../../components/ui/skeleton";
 
 /** Your own profile: your page as colleagues see it (header and every block), your showcase, and your streak in full. */
@@ -56,6 +57,7 @@ export function ProfilePage() {
         </ProfileFrame>
       )}
       {sub && <ProfileShowcase sub={sub} name={own.data?.name ?? me.data?.name ?? "You"} />}
+      <WrappedEntryCard />
       {isAdmin && (
         <nav className="flex flex-wrap gap-4" aria-label="Admin">
           <Link

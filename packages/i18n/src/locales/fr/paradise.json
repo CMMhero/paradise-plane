@@ -449,6 +449,7 @@
     "no_teammates": "Aucun autre membre pour le moment.",
     "active_now": "Active now",
     "show_all_active": "Show all ({count})",
+    "none_active": "No one is online right now",
     "show_fewer": "Show fewer",
     "member": "Member",
     "notes_to_self": "Notes pour vous-même",
@@ -1699,9 +1700,23 @@
         "estimate_point": "estimate",
         "start_date": "start date",
         "target_date": "due date",
-        "description_html": "description"
-      }
-    }
+        "description_html": "description",
+        "state_id": "état",
+        "parent_id": "parent",
+        "relations": "{count, plural, one {une relation} other {# relations}}"
+      },
+      "ai_filled": "Rempli par l'IA. Vérifiez avant d'enregistrer."
+    },
+    "toast_links_failed_title": "Certains liens n'ont pas été ajoutés",
+    "toast_links_failed": "{count, plural, one {Une relation ou un module n'a pas pu être ajouté} other {# relations ou modules n'ont pas pu être ajoutés}}. Ajoutez-les depuis l'élément de travail.",
+    "relations_label": "Relations",
+    "relation_types": {
+      "relates_to": "Lié à",
+      "blocked_by": "Bloqué par",
+      "blocking": "Bloque",
+      "duplicate": "Doublon de"
+    },
+    "remove_relation": "Retirer {relation}"
   },
   "laporan_progres": {
     "nav": "Progress report",

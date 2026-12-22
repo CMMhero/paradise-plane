@@ -3,7 +3,8 @@ import { Window } from "happy-dom";
 import { afterAll, beforeAll, expect, test, vi } from "vite-plus/test";
 
 vi.setConfig({ testTimeout: 30_000 });
-import { createAppFocus, escapeAction } from "./lobby-layers";
+import { createAppFocus, escapeAction, mayFocusRoom, modalOpen } from "./lobby-layers";
+import { objectAction } from "./world-objects";
 
 const window = new Window({ url: "https://space.test/" });
 
@@ -12,6 +13,9 @@ beforeAll(() => {
     window,
     document: window.document,
     HTMLElement: window.HTMLElement,
+    HTMLFormElement: window.HTMLFormElement,
+    HTMLCanvasElement: window.HTMLCanvasElement,
+    HTMLInputElement: window.HTMLInputElement,
     Element: window.Element,
     SVGElement: window.SVGElement,
     Node: window.Node,
@@ -182,3 +186,127 @@ test("the panel header keeps its close button on a short stage, 44px on touch", 
   expect(button?.getAttribute("aria-keyshortcuts")).toBe("Escape");
   await view.unmount();
 });
+
+test("the room takes focus on open, after a layer closes and after a room change, never out of a field or a modal", () => {
+  const stage = document.createElement("div");
+  stage.innerHTML = `<canvas tabindex="0"></canvas><button id="chip">Room</button><input id="chat" /><aside><button id="go">Go</button></aside>`;
+  const space = document.createElement("div");
+  space.innerHTML = `<a id="nav" href="#lobby">Lobby</a><input id="search" />`;
+  document.body.append(stage, space);
+  const focus = (selector: string) => document.querySelector<HTMLElement>(selector)!.focus();
+
+  // Nothing focused (focus fell to <body> with a closed panel): every reason takes it.
+  (document.activeElement as HTMLElement | null)?.blur();
+  for (const reason of ["mount", "lost", "room"] as const) expect(mayFocusRoom(document, stage, reason)).toBe(true);
+
+  // The Space nav link that opened the lobby: the page mount takes it; a room change or a layer does not.
+  focus("#nav");
+  expect(mayFocusRoom(document, stage, "mount")).toBe(true);
+  expect(mayFocusRoom(document, stage, "room")).toBe(false);
+  expect(mayFocusRoom(document, stage, "lost")).toBe(false);
+
+  // A control inside the stage (the room chip, a panel's Go button): a room change takes it back.
+  focus("#go");
+  expect(mayFocusRoom(document, stage, "room")).toBe(true);
+  expect(mayFocusRoom(document, stage, "lost")).toBe(false);
+
+  // Typing, in the lobby's chat or in Space's search: never.
+  for (const field of ["#chat", "#search"]) {
+    focus(field);
+    for (const reason of ["mount", "lost", "room"] as const) expect(mayFocusRoom(document, stage, reason)).toBe(false);
+  }
+
+  // Already on the room: nothing to do.
+  focus("canvas");
+  expect(mayFocusRoom(document, stage, "mount")).toBe(false);
+
+  // A modal dialog open anywhere (Space's own, a Radix dialog): never, even from <body>.
+  (document.activeElement as HTMLElement | null)?.blur();
+  const modal = document.createElement("div");
+  modal.setAttribute("role", "dialog");
+  modal.dataset.state = "open";
+  modal.innerHTML = `<button id="inside">OK</button>`;
+  document.body.append(modal);
+  expect(modalOpen(document)).toBe(true);
+  expect(mayFocusRoom(document, stage, "mount")).toBe(false);
+  // The same layer playing its closing animation with focus still inside: lost, so the room takes it.
+  focus("#inside");
+  modal.dataset.state = "closed";
+  expect(modalOpen(document)).toBe(false);
+  expect(mayFocusRoom(document, stage, "lost")).toBe(true);
+  modal.remove();
+
+  // The lobby's own phone sheet is a non-modal dialog: it does not hold focus back.
+  const sheet = document.createElement("div");
+  sheet.setAttribute("role", "dialog");
+  sheet.setAttribute("aria-modal", "false");
+  stage.append(sheet);
+  expect(modalOpen(document)).toBe(false);
+  expect(mayFocusRoom(document, null, "mount")).toBe(false);
+  stage.remove();
+  space.remove();
+});
+
+test("the social panel's close button and tabs are 44px on touch, compact or not", async () => {
+  const { SocialPanel } = await import("./social-panel");
+  for (const compact of [false, true]) {
+    let closed = 0;
+    const view = await mount(() => (
+      <SocialPanel
+        tab="chat"
+        onTab={() => {}}
+        onClose={() => closed++}
+        closeTitle="Close"
+        compact={compact}
+        unread={{ chat: 0, messages: 0 }}
+        onlineCount={3}
+        chat={<p>chat</p>}
+        messages={<p>messages</p>}
+        people={<p>people</p>}
+      />
+    ));
+    const button = visibleClose(view.host);
+    expect(button?.className).toContain("pointer-coarse:size-11");
+    for (const tab of view.host.querySelectorAll("[role='tab']"))
+      expect(tab.className).toContain("pointer-coarse:h-11");
+    await view.act(() => button!.click());
+    expect(closed).toBe(1);
+    await view.unmount();
+  }
+});
+
+// Every object that opens a panel (cameras, keyboard, laptop, watch, share, doodle, paper, arcade,
+// archive, server, racks, boards…) goes through ObjectPanel, whose header always has the X. One
+// object per kind, so a new panel kind cannot ship without a way out.
+const panelObjects = [
+  ...new Map(
+    LOBBY_ROOMS.flatMap((room) => room.objects.map((entry) => ({ room, entry })))
+      .filter(({ entry }) => objectAction(entry) === "panel")
+      .map((item) => [`${item.entry.kind}:${item.entry.bind ?? ""}`, item] as const),
+  ).values(),
+];
+
+test("there are object panels to check", () => {
+  expect(panelObjects.length).toBeGreaterThan(5);
+});
+
+for (const { room, entry } of panelObjects)
+  test(`the ${entry.kind}${entry.bind ? ` (${entry.bind})` : ""} panel has a visible close button on a short stage`, async () => {
+    const [{ ObjectPanel }, { QueryClient, QueryClientProvider }] = await Promise.all([
+      import("./object-panel"),
+      import("@tanstack/react-query"),
+    ]);
+    let closed = 0;
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, enabled: false } } });
+    const view = await mount(() => (
+      <QueryClientProvider client={client}>
+        <ObjectPanel object={entry} room={room} onClose={() => closed++} closeTitle="Close" compact />
+      </QueryClientProvider>
+    ));
+    const button = visibleClose(view.host);
+    expect(button).not.toBeNull();
+    await view.act(() => button!.click());
+    expect(closed).toBe(1);
+    await view.unmount();
+    client.clear();
+  });

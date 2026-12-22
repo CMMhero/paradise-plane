@@ -20,9 +20,9 @@ export function UnconfirmedPrompt({ blocks }: { blocks: UnconfirmedBlock[] }) {
       <h2 id="unconfirmed-heading" className="text-14 font-semibold">
         Did you do this work?
       </h2>
-      <ul className="flex flex-col divide-y">
+      <ul className="flex flex-col gap-1">
         {blocks.map((block) => (
-          <li key={block.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-2">
+          <li key={block.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg px-2 py-2">
             <p className="min-w-0 flex-1 text-13">
               Did you work on{" "}
               <span className="font-medium">

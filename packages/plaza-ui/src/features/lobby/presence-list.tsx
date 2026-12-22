@@ -217,6 +217,7 @@ function PersonRow({
             )}
             {where.name} · {statusOf(person)}
           </span>
+          {person.note && <span className="block truncate text-12 text-tertiary italic">“{person.note}”</span>}
         </span>
         <ChevronDown
           aria-hidden
@@ -237,7 +238,7 @@ function PersonRow({
             </Button>
           )}
           <PersonActions sub={person.sub} name={person.name} variant="row" self={you} />
-          {canModerate && !you && <ModerateMenu person={person} className="border-subtle" />}
+          {canModerate && !you && <ModerateMenu person={person} />}
         </div>
       )}
     </li>

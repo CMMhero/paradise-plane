@@ -48,7 +48,7 @@ function DialogContent({
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(
-          "fixed inset-x-0 bottom-0 z-50 grid max-h-[90dvh] w-full gap-4 overflow-y-auto rounded-t-xl bg-surface-1 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-14 text-primary ring-1 ring-strong/10 duration-100 outline-none sm:inset-x-auto sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:max-w-sm sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl sm:pb-4",
+          "fixed inset-x-0 bottom-0 z-50 grid max-h-[90dvh] w-full gap-4 overflow-y-auto rounded-t-2xl bg-surface-1 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-13 text-primary shadow-overlay-200 duration-100 outline-none sm:inset-x-auto sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:max-w-sm sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl sm:pb-4",
           className,
         )}
         {...props}
@@ -83,7 +83,7 @@ function DialogFooter({
     <div
       data-slot="dialog-footer"
       className={cn(
-        "-mx-4 -mb-4 flex flex-col-reverse gap-2 border-t bg-layer-2/50 p-4 sm:flex-row sm:justify-end sm:rounded-b-xl",
+        "-mx-4 -mb-4 flex flex-col-reverse gap-2 bg-surface-2 p-4 sm:flex-row sm:justify-end sm:rounded-b-2xl",
         className,
       )}
       {...props}

@@ -449,6 +449,7 @@
     "no_teammates": "Chưa có thành viên nào khác.",
     "active_now": "Active now",
     "show_all_active": "Show all ({count})",
+    "none_active": "No one is online right now",
     "show_fewer": "Show fewer",
     "member": "Member",
     "notes_to_self": "Ghi chú cho chính bạn",
@@ -1699,9 +1700,23 @@
         "estimate_point": "estimate",
         "start_date": "start date",
         "target_date": "due date",
-        "description_html": "description"
-      }
-    }
+        "description_html": "description",
+        "state_id": "trạng thái",
+        "parent_id": "mục cha",
+        "relations": "{count, plural, other {# quan hệ}}"
+      },
+      "ai_filled": "Do AI điền. Hãy kiểm tra trước khi lưu."
+    },
+    "toast_links_failed_title": "Một số liên kết chưa được thêm",
+    "toast_links_failed": "{count, plural, other {Không thể thêm # quan hệ hoặc mô-đun}}. Hãy thêm từ mục công việc.",
+    "relations_label": "Quan hệ",
+    "relation_types": {
+      "relates_to": "Liên quan đến",
+      "blocked_by": "Bị chặn bởi",
+      "blocking": "Đang chặn",
+      "duplicate": "Trùng với"
+    },
+    "remove_relation": "Gỡ {relation}"
   },
   "laporan_progres": {
     "nav": "Progress report",

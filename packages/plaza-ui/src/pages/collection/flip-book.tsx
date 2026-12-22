@@ -1,5 +1,7 @@
 import {
+  createContext,
   useCallback,
+  useContext,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -10,7 +12,16 @@ import {
   type ReactNode,
 } from "react";
 import { SkinButton } from "../../components/cards/skin-button";
-import { canTurn, dragTurn, flipFaces, leafAngle, pagerLabel, settleTurn, viewStart } from "./book-pages";
+import {
+  canTurn,
+  dragTurn,
+  flipFaces,
+  leafAngle,
+  pagerLabel,
+  settleTurn,
+  viewStart,
+  type SectionStart,
+} from "./book-pages";
 import "./flip-book.css";
 
 /** One full turn of a leaf. */
@@ -41,6 +52,12 @@ function useMedia(query: string): boolean {
 export const useNarrow = () => useMedia(NARROW);
 export const useReducedMotion = () => useMedia(REDUCED);
 
+/**
+ * What every book's pager carries on its right (the hub's cover button). The pager is the same on every bookmark,
+ * so a control that belongs to the binder as a whole lives here and never shifts a book's layout.
+ */
+export const BookPagerExtra = createContext<ReactNode>(null);
+
 /** Gentle in and out for a full turn; a turn picked up mid-way (a drag let go, a reversal) only eases out. */
 const easeInOut = (p: number) => (p < 0.5 ? 4 * p * p * p : 1 - (-2 * p + 2) ** 3 / 2);
 const easeOut = (p: number) => 1 - (1 - p) ** 3;
@@ -56,24 +73,31 @@ type Drag = { dir: 1 | -1; pointer: number; x0: number; started: boolean; t: num
  *
  * `pages` are built by the caller; only the pages in view (and the two a turning leaf shows) are mounted.
  * A new `resetKey` (another filter, another collection) opens the book at its first page again.
+ *
+ * The book is one fixed size per breakpoint (flip-book.css, `--cb-book-h`): the title row, the strip, the page and
+ * the pager each have a set height, so a short page, an empty one or another bookmark never moves anything.
  */
 export function FlipBook({
   label,
   pages,
   resetKey = "",
   head,
-  foot,
+  strip,
+  sections,
 }: {
   /** Names the book for assistive tech: `Cards`, `Awards`. */
   label: string;
   pages: readonly ReactNode[];
   resetKey?: string;
-  /** Inside the cover, above the pages: title, progress, collection tabs. */
+  /** Inside the cover, above the pages: the title row (`BookHead`). */
   head?: ReactNode;
-  /** Under the pager: extra book controls. */
-  foot?: ReactNode;
+  /** The one-line strip under the title: the card book's collection chips. Wins over `sections`. */
+  strip?: ReactNode;
+  /** Shortcuts for the strip: one chip per section that opens the book where it starts. */
+  sections?: readonly SectionStart[];
 }) {
   const perView: 1 | 2 = useNarrow() ? 1 : 2;
+  const pagerExtra = useContext(BookPagerExtra);
   const reduced = useReducedMotion();
   const count = Math.max(1, pages.length);
   const [view, setView] = useState({ key: resetKey, page: 0 });
@@ -155,6 +179,7 @@ export function FlipBook({
   const begin = useCallback((dir: 1 | -1) => {
     anim.current.t = 0;
     anim.current.target = 1;
+    setFade(0);
     setFlip((current) => ({ dir, id: (current?.id ?? 0) + 1 }));
   }, []);
 
@@ -196,6 +221,19 @@ export function FlipBook({
     },
     [reduced, begin, commit, run],
   );
+
+  /** Opens the book at `page` straight away (a section shortcut): no leaf, a quick fade. */
+  const goTo = useCallback((page: number) => {
+    cancelAnimationFrame(anim.current.raf);
+    anim.current.t = 0;
+    drag.current = null;
+    setFlip(null);
+    const { resetKey: key, perView: per } = live.current;
+    const next = viewStart(page, per);
+    live.current.start = next;
+    setView({ key, page: next });
+    setFade((n) => n + 1);
+  }, []);
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
@@ -271,6 +309,11 @@ export function FlipBook({
   const canBack = canTurn(start, perView, count, -1);
   const canNext = canTurn(start, perView, count, 1);
   const leafSide = faces?.side ?? "right";
+  // The section in view: the first one that starts on a page in view, else the one running on from before.
+  const currentSection = (
+    sections?.find((section) => section.page >= start && section.page < start + perView) ??
+    sections?.filter((section) => section.page < start).at(-1)
+  )?.key;
 
   return (
     <div
@@ -281,13 +324,30 @@ export function FlipBook({
       data-testid="flip-book"
       onKeyDown={onKeyDown}
     >
-      {head && <div className="cb-head">{head}</div>}
+      <div className="cb-head">{head}</div>
+      <div className="cb-strip" data-testid="book-strip">
+        {strip ??
+          (sections && sections.length > 1 && (
+            <div className="cb-chips" role="group" aria-label={`${label} sections`}>
+              {sections.map((section) => (
+                <SkinButton
+                  key={section.key}
+                  className="cb-chip"
+                  aria-current={section.key === currentSection ? "true" : undefined}
+                  onClick={() => goTo(section.page)}
+                >
+                  {section.title}
+                </SkinButton>
+              ))}
+            </div>
+          ))}
+      </div>
       <div
         ref={spreadRef}
         className="cb-spread"
         data-view={perView === 2 ? "spread" : "single"}
         data-turning={flip ? leafSide : undefined}
-        data-fade={reduced && fade > 0 ? fade % 2 : undefined}
+        data-fade={fade > 0 ? fade % 2 : undefined}
       >
         {still.map((index, slot) => (
           <div key={sides[slot]} className="cb-slot" data-col={sides[slot]}>
@@ -323,15 +383,15 @@ export function FlipBook({
       </div>
       <div className="cb-pager">
         <SkinButton className="cb-turn" disabled={!canBack} onClick={() => turn(-1)} aria-label="Previous page">
-          ← Previous
+          ← <span className="cb-turn-word">Previous</span>
         </SkinButton>
-        <span aria-live="polite" data-testid="book-pager">
+        <span className="cb-pager-label" aria-live="polite" data-testid="book-pager">
           {pagerLabel(start, perView, count)}
         </span>
         <SkinButton className="cb-turn" disabled={!canNext} onClick={() => turn(1)} aria-label="Next page">
-          Next →
+          <span className="cb-turn-word">Next</span> →
         </SkinButton>
-        {foot}
+        {pagerExtra && <div className="cb-pager-extra">{pagerExtra}</div>}
       </div>
     </div>
   );
@@ -348,12 +408,14 @@ export function BookHead({
 }: {
   heading: string;
   subtitle?: string;
-  owned: number;
-  total: number;
+  /** Left out while the list loads: the row keeps its height, without a count. */
+  owned?: number;
+  total?: number;
   extra?: string;
   icon?: ReactNode;
 }) {
-  const percent = total === 0 ? 100 : Math.round((owned / total) * 100);
+  const known = owned !== undefined && total !== undefined;
+  const percent = !known || total === 0 ? 100 : Math.round((owned / total) * 100);
   return (
     <div className="cb-title-row">
       <div className="cb-brand">
@@ -363,13 +425,15 @@ export function BookHead({
           {subtitle && <small>{subtitle}</small>}
         </div>
       </div>
-      <div className="cb-prog" data-testid="book-progress">
-        {owned} / {total} collected
-        <span className="cb-bar" role="progressbar" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}>
-          <i style={{ width: `${percent}%` }} />
-        </span>
-        {extra && <span className="cb-prog-sub">{extra}</span>}
-      </div>
+      {known && (
+        <div className="cb-prog" data-testid="book-progress">
+          {owned} / {total} collected
+          <span className="cb-bar" role="progressbar" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}>
+            <i style={{ width: `${percent}%` }} />
+          </span>
+          {extra && <span className="cb-prog-sub">{extra}</span>}
+        </div>
+      )}
     </div>
   );
 }

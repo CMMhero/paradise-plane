@@ -232,3 +232,17 @@ describe("the 2.41 layout", () => {
     expect(textOf(markup)).toContain("Lobby pet");
   });
 });
+
+describe("profile card body", () => {
+  test("the gaps between plates take the plate colour, so a card frame is only a rim", () => {
+    const html = renderToStaticMarkup(
+      <ProfileCard
+        view={view()}
+        styles={{ border: "none", name_style: "plain", card_style: "blueprint", background: "none" }}
+      />,
+    );
+    expect(html).toMatch(
+      /class="[^"]*bg-layer-1[^"]*"[^>]*data-testid="profile-body"|data-testid="profile-body"[^>]*class="[^"]*bg-layer-1/,
+    );
+  });
+});

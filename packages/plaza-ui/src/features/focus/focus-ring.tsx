@@ -1,9 +1,14 @@
 import type { TimerPhase } from "@plaza/contracts";
-import { cn } from "../../lib/utils";
+import { ProgressDonut, type DonutTone } from "../../components/progress-donut";
 import { mmss } from "../common/time";
 
-const RADIUS = 52;
-const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
+/** The ring's colour: focus, break or paused, or idle before a block starts. */
+export const focusTone = (phase: TimerPhase | "idle", paused: boolean): DonutTone =>
+  phase === "idle" ? "idle" : paused ? "paused" : phase;
+
+/** The part of the block left, 0 to 1; a full ring while nothing runs. */
+export const focusLeft = (seconds: number, plannedSeconds: number) =>
+  plannedSeconds > 0 ? Math.min(1, Math.max(0, seconds / plannedSeconds)) : 1;
 
 /**
  * The ring. The number is the real clock; the arc is a picture of it. It is not a live region:
@@ -14,44 +19,47 @@ export function FocusRing({
   seconds,
   plannedSeconds,
   paused,
+  compact = false,
+  detail,
 }: {
   phase: TimerPhase | "idle";
   seconds: number;
   plannedSeconds: number;
   paused: boolean;
+  /** The header popover's smaller ring. */
+  compact?: boolean;
+  /** A line under the phase, e.g. the round. Replaces the phase label when given. */
+  detail?: string;
 }) {
-  const left = plannedSeconds > 0 ? Math.min(1, Math.max(0, seconds / plannedSeconds)) : 1;
   const label = phase === "break" ? "Break" : phase === "focus" ? (paused ? "Paused" : "Focus") : "Ready";
   return (
     <div
       role="img"
       aria-label={`${label}, ${mmss(seconds)} left`}
-      className="relative mx-auto aspect-square w-full max-w-56 sm:max-w-64"
+      className={compact ? "mx-auto" : "mx-auto aspect-square w-full max-w-56 sm:max-w-64"}
     >
-      <svg viewBox="0 0 120 120" className="size-full -rotate-90" aria-hidden>
-        <circle cx="60" cy="60" r={RADIUS} fill="none" strokeWidth="10" className="stroke-(--bg-layer-2)" />
-        <circle
-          cx="60"
-          cy="60"
-          r={RADIUS}
-          fill="none"
-          strokeWidth="10"
-          strokeLinecap="round"
-          strokeDasharray={CIRCUMFERENCE}
-          strokeDashoffset={CIRCUMFERENCE * (1 - left)}
-          className={cn(
-            "transition-[stroke-dashoffset] duration-1000 ease-linear motion-reduce:transition-none",
-            phase === "break" ? "stroke-tertiary" : "stroke-(--txt-accent-primary)",
-            paused && "opacity-50",
-          )}
-        />
-      </svg>
-      <div className="absolute inset-0 grid place-items-center text-center" aria-hidden>
-        <div>
-          <p className="text-32 font-semibold tracking-tight tabular-nums">{mmss(seconds)}</p>
-          <p className="text-13 text-secondary">{label}</p>
-        </div>
-      </div>
+      <ProgressDonut
+        value={focusLeft(seconds, plannedSeconds)}
+        size={120}
+        thickness={compact ? 8 : 10}
+        tone={focusTone(phase, paused)}
+        resetKey={`${phase}-${plannedSeconds}`}
+        fluid
+        className={compact ? "size-36" : "size-full"}
+      >
+        <span className="block text-center" aria-hidden>
+          <span
+            className={
+              compact
+                ? "block text-24 font-semibold tracking-tight tabular-nums"
+                : "block text-32 font-semibold tracking-tight tabular-nums"
+            }
+          >
+            {mmss(seconds)}
+          </span>
+          <span className="block text-13 text-secondary">{detail ?? label}</span>
+        </span>
+      </ProgressDonut>
     </div>
   );
 }

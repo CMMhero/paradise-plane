@@ -27,7 +27,7 @@ import { categoryBars, formatQty, freshness, inStockShare, tallyOf } from "./war
 function SnapshotNote({ summary, fetchedAt }: { summary: WarehouseSummary; fetchedAt: number }) {
   if (summary.demo)
     return (
-      <p role="note" className="rounded-lg border border-warning-strong/40 bg-warning-subtle px-3 py-2 text-13">
+      <p role="note" className="rounded-lg bg-warning-subtle px-3 py-2 text-13">
         <strong className="font-semibold">Demo data.</strong> These are sample lines until the stock feed sends the real
         Inquiry Stock snapshot.
       </p>

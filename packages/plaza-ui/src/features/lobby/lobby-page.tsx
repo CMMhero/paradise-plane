@@ -3,6 +3,7 @@ import {
   initialsOf,
   inUseRange,
   isRestSeat,
+  LOBBY_ROOMS,
   objectById,
   objectLabel,
   roomById,
@@ -14,12 +15,15 @@ import {
   type UseRefusal,
 } from "@plaza/contracts";
 import {
+  BookMarked,
   LayoutGrid,
+  PackageOpen,
   Map as MapIcon,
   MessagesSquare,
   Shirt,
   Smile,
   Sparkles,
+  Backpack,
   UsersRound,
   type LucideIcon,
 } from "lucide-react";
@@ -72,9 +76,13 @@ import {
   walkToSeat,
   type SeatOffers,
 } from "./lobby-canvas";
+import { runCommandLine } from "./chat-command-run";
+import type { CommandContext } from "./chat-commands";
 import { openShowcaseInspect } from "./showcase-inspect";
 import { ShowcasePanel, ShowcaseSection } from "./showcase-panel";
 import { ShowcaseInspector } from "./showcase-popover";
+import { InventoryPanel } from "./panel-inventory";
+import { playCarried } from "./world-items";
 import { eggKey, eggObjectUsed } from "./easter-eggs";
 import { PhotoInvitePrompt } from "./photobooth/invite-prompt";
 import { Minimap } from "./minimap";
@@ -88,7 +96,7 @@ import { LiftPicker } from "./lift-picker";
 import { LobbyMessagingProvider } from "./lobby-messaging";
 import type { SessionEvent, SessionView } from "./lobby-session";
 import { nearestFreeSeat, takenSeats } from "./lobby-state";
-import { createAppFocus, escapeAction, useOutsideClose } from "./lobby-layers";
+import { createAppFocus, escapeAction, mayFocusRoom, useOutsideClose } from "./lobby-layers";
 import { ObjectPanel } from "./object-panel";
 import { PanelHeader } from "./panel-header";
 import { WatchDock } from "./watch-dock";
@@ -172,6 +180,8 @@ export type Panel =
   | { kind: "look" }
   /** The Showcase menu: pin what you own beside your figure (showcase-panel.tsx). */
   | { kind: "showcase" }
+  /** The Inventory: carry, use and show off your items (panel-inventory.tsx); `pad` opens the sketch pad. */
+  | { kind: "inventory"; pad?: boolean }
   | { kind: "app"; app: LobbyAppId; path?: string }
   /** A screen, board, rack or terminal you used (see world-objects.ts). */
   | { kind: "object"; object: string }
@@ -338,6 +348,11 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
   /** The social tab last open, for the bar button to reopen. */
   const [lastTab, setLastTab] = useState<SocialTab>("chat");
   const [docked, setDocked] = useState(false);
+  /**
+   * The chat docked by itself on a wide screen: its box must not take the keys from the room. Any
+   * time the person opens the chat (T, the bar button, its tab) the box focuses as usual.
+   */
+  const [quietChat, setQuietChat] = useState(false);
   const [picker, setPicker] = useState(false);
   const [roomsOpen, setRoomsOpen] = useState(false);
   const [mapOpen, setMapOpen] = useState(false);
@@ -391,7 +406,10 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
   // Wide screens open with the chat docked beside the room.
   if (layout.side && !docked) {
     setDocked(true);
-    setPanel((current) => current ?? social("chat"));
+    if (!panel) {
+      setQuietChat(true);
+      setPanel(social("chat"));
+    }
   }
   useEffect(() => () => window.clearTimeout(toastTimer.current), []);
   useReadingChat(socialTab === "chat");
@@ -410,7 +428,7 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
         aquariumRefusal(session.state.current.room, event.object, event.reason) ??
           USE_REFUSED[event.reason](object ? objectLabel(object) : "machine"),
       );
-    } else if (event.interaction.to === session.state.current.you)
+    } else if (event.kind === "interaction" && event.interaction.to === session.state.current.you)
       showToast(`${event.interaction.fromName} ${INTERACTION_TEXT[event.interaction.action]}`);
   });
 
@@ -444,6 +462,15 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
   const focusRoom = useCallback(() => {
     stageRef.current?.querySelector("canvas")?.focus({ preventScroll: true });
   }, []);
+  /**
+   * Focuses the room when `mayFocusRoom` allows it: never out of a text field or a modal dialog.
+   * Without the focus ring where the browser supports that (`focusVisible`): nobody tabbed here.
+   */
+  const claimFocus = useCallback((reason: "mount" | "lost" | "room") => {
+    if (!mayFocusRoom(document, stageRef.current, reason)) return;
+    const options: FocusOptions & { focusVisible?: boolean } = { preventScroll: true, focusVisible: false };
+    stageRef.current?.querySelector("canvas")?.focus(options);
+  }, []);
   /** Closes the person card and puts focus back on the room, where it was before the tap. */
   const closeCard = () => {
     setInteractWith(null);
@@ -470,6 +497,10 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
     controls.pendingUse = null;
     walkTo(controls, freeSpot(room, point));
   };
+  // An admin's /tp or /bring in this room: walk there like a tap on the floor (normal, checked walking).
+  useLobbyEvents((event: SessionEvent) => {
+    if (event.kind === "walk_to") walkToPoint(event);
+  });
   /** A walk across the building from the map; false (with a toast) when there is no way. */
   const startWalk = (target: JourneyTarget): boolean => {
     if (!startJourney(target, view.room, Date.now())) {
@@ -493,6 +524,17 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
     },
     [setPanel],
   );
+  const hasCollection = apps.some((app) => app.id === "collection");
+  /** The Collection (or, with `packs`, its pack opening) in the side panel; false when the host has it off. */
+  const openCollection = (packs = false, toggling = false): boolean => {
+    if (!hasCollection) return false;
+    const next: Panel = packs
+      ? { kind: "app", app: "collection", path: "/collection/open" }
+      : { kind: "app", app: "collection" };
+    if (toggling) toggle(next);
+    else setPanel(next);
+    return true;
+  };
   /**
    * A work panel from a room object; a host that does not serve it gets a toast instead. `toggle`:
    * using the same object again closes it.
@@ -514,6 +556,7 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
   };
   const openChat = () => {
     controlsRef.current.keys.clear();
+    setQuietChat(false);
     setPanel(social("chat"));
     // After the panel renders: the chat box is in the stage.
     requestAnimationFrame(() =>
@@ -582,6 +625,10 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
         return startFocus.isPending ? undefined : startFocus.mutate(null);
       case "link":
         return openPath(target.path);
+      case "item":
+        // The item in your hand plays for the room; a sketch pad opens its drawing pad.
+        if (playCarried(target.item, "use") === "pad") setPanel({ kind: "inventory", pad: true });
+        return;
     }
   };
   /** Tab and Shift+Tab: pick the next target in reach. False when there is nothing to choose between. */
@@ -631,6 +678,43 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
     walkToSeat(controlsRef.current, bed);
   };
 
+  /** /seat: walk to the nearest free chair (not a bed) anywhere in the room and sit. */
+  const sitNearest = (): boolean => {
+    const state = session.state.current;
+    if (!state.self) return false;
+    const taken = takenSeats(state);
+    const { x, y } = state.self.pos;
+    const free = room.seats.filter((candidate) => !taken.has(candidate.id) && !isRestSeat(candidate));
+    const nearest = free.sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
+    if (!nearest) return false;
+    walkToSeat(controlsRef.current, nearest);
+    return true;
+  };
+  const commandContext: CommandContext = {
+    isAdmin,
+    people: onlineList
+      .filter((person) => person.sub !== view.you)
+      .map((person) => ({ sub: person.sub, name: person.name, roomName: roomById(person.room).name })),
+    rooms: LOBBY_ROOMS.map((entry) => ({ id: entry.id, name: entry.name })),
+  };
+  const runCommand = (line: string) =>
+    runCommandLine(line, {
+      ctx: commandContext,
+      online: onlineList,
+      you: view.you,
+      room: view.room,
+      say: (text) => session.say(text),
+      publish,
+      interact: (sub, action) => queueInteraction(controlsRef.current, sub, action),
+      message: messagePerson,
+      sitNearest,
+      setAway: (on) => session.setAway(on),
+      open: (which) => {
+        if (which === "look" || which === "showcase") return setPanel({ kind: which });
+        if (!openCollection(which === "pack")) session.say("The Collection is not switched on here.");
+      },
+    });
+
   // Every shortcut runs through here; `SHORTCUTS` says which key is which.
   const actions: Record<ShortcutId, () => void> = {
     chat: openChat,
@@ -645,6 +729,9 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
     apps: () => setAppsOpen((open) => !open),
     look: () => toggle({ kind: "look" }),
     showcase: () => toggle({ kind: "showcase" }),
+    collection: () => void openCollection(false, true),
+    packs: () => void openCollection(true, true),
+    inventory: () => toggle({ kind: "inventory" }),
     emotes: () => setPicker((open) => !open),
     fullscreen: () => fullscreen.toggle(),
     hallway: () => view.room !== "hallway" && pickRoom("hallway"),
@@ -674,13 +761,35 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
     setInteractWith(null);
     setLiftOpen(null);
   }
-  // Focus inside a layer that closed with the room falls to <body>: the room takes it back.
+  // The lobby opens with the keys on the room: walk, E, Tab, the shortcuts and the wheel work at
+  // once, with no click first. preventScroll keeps Space's page where it is.
+  useEffect(() => {
+    const timer = window.setTimeout(() => claimFocus("mount"), 0);
+    return () => window.clearTimeout(timer);
+  }, [claimFocus]);
+  // A new room: the keys come back to the room (from <body>, the room chip, a panel's Go button).
   const firstRoom = useRef(true);
   useEffect(() => {
     if (firstRoom.current) return void (firstRoom.current = false);
-    const active = document.activeElement;
-    if (!active || active === document.body) focusRoom();
-  }, [view.room, focusRoom]);
+    const timer = window.setTimeout(() => claimFocus("room"), 0);
+    return () => window.clearTimeout(timer);
+  }, [view.room, claimFocus]);
+  // A panel, sheet, popover or dialog closed with focus inside it: focus fell to <body>, so the
+  // room takes it back. After a timeout, so a Radix layer has put focus back first if it does.
+  const layers = [
+    panel ? panel.kind : "",
+    liftOpen ?? "",
+    mapOpen,
+    help,
+    roomsOpen,
+    appsOpen,
+    picker,
+    interactWith?.sub ?? "",
+  ].join("|");
+  useEffect(() => {
+    const timer = window.setTimeout(() => claimFocus("lost"), 0);
+    return () => window.clearTimeout(timer);
+  }, [layers, claimFocus]);
 
   const live = useRef({ actions, favourites, playEmote, cycleTarget });
   useLayoutEffect(() => {
@@ -767,7 +876,10 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
     <SocialPanel
       tab={current.tab}
       // The chat box focuses itself on a keyboard (`autoFocus`); a phone keeps its keyboard down.
-      onTab={(tab) => setPanel(social(tab, tab === "messages" ? current.with : null))}
+      onTab={(tab) => {
+        setQuietChat(false);
+        setPanel(social(tab, tab === "messages" ? current.with : null));
+      }}
       onClose={close}
       closeTitle={closeTitle}
       compact={layout.short}
@@ -780,8 +892,10 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
           mutedUntil={view.mutedUntil}
           notice={view.notice}
           online={joined}
-          autoFocus={!layout.coarse}
+          autoFocus={!layout.coarse && !quietChat}
           onSend={(text) => publish({ kind: "chat", text })}
+          commands={commandContext}
+          onCommand={runCommand}
           onTyping={(on) => session.typing(on)}
           onClose={close}
           className="h-full"
@@ -849,6 +963,15 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
       socialView(panel)
     ) : panel.kind === "showcase" ? (
       <ShowcasePanel name={name} onClose={close} closeTitle={closeTitle} compact={layout.short} />
+    ) : panel.kind === "inventory" ? (
+      <InventoryPanel
+        room={room}
+        onClose={close}
+        closeTitle={closeTitle}
+        compact={layout.short}
+        pad={panel.pad === true}
+        onPad={(open) => setPanel({ kind: "inventory", pad: open })}
+      />
     ) : (
       <div className="flex h-full min-h-0 flex-col">
         <PanelHeader heading="Look and settings" onClose={close} closeTitle={closeTitle} compact={layout.short} />
@@ -880,12 +1003,25 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
             ? lobbyTool(panel.tool).label
             : panel.kind === "showcase"
               ? "Showcase"
-              : "Look and settings";
-  const wide = panel?.kind === "app" || panel?.kind === "tools" || panel?.kind === "showcase";
+              : panel.kind === "inventory"
+                ? "Inventory"
+                : "Look and settings";
+  const wide =
+    panel?.kind === "app" || panel?.kind === "tools" || panel?.kind === "showcase" || panel?.kind === "inventory";
   const sideWidth = panel?.kind === "tools" ? SIDE_WORK_WIDTH : wide ? SIDE_WIDE_WIDTH : SIDE_WIDTH;
   const socialLabel = chat ? "Chat, messages and people" : "Chat and people";
   const socialBadge = chatUnread + (socialTab === "messages" ? 0 : dmUnread);
   const openSocial = () => (lastTab === "chat" ? openChat() : setPanel(social(lastTab)));
+  /** A phone or tablet: the panel is a sheet over the room, with a backdrop that closes it. */
+  const sheet = Boolean(panelView) && !layout.side;
+  /** The sheet takes the whole stage above the bar (else it is a part-height sheet at the bottom). */
+  const fullSheet = sheet && (wide || layout.short || panel?.kind === "look" || socialTab === "messages");
+  /** How far from the right the room's own overlays stay: clear of the docked side panel. */
+  const clearRight = layout.side && panelView ? `calc(${sideWidth} + 1.25rem)` : "0.75rem";
+  /** Above the thumb stick on a touch screen (it sits over the bar's left end), else above the bar. */
+  const dockBottom = layout.coarse
+    ? `calc(${joystick.bottom + joystick.size + 8}px + env(safe-area-inset-bottom, 0px))`
+    : BAR_SPACE;
 
   return (
     <LobbyMessagingProvider value={{ onMessagePerson: messagePerson }}>
@@ -958,7 +1094,7 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
           hints={hints}
           bottom={BAR_SPACE}
           clearLeft={layout.coarse ? joystick.clearLeft : "0.75rem"}
-          clearRight={layout.side && panelView ? `calc(${sideWidth} + 1.25rem)` : "0.75rem"}
+          clearRight={clearRight}
           zoom={zoom}
           pan={pan}
           fullscreen={fullscreen}
@@ -1010,9 +1146,10 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
             onClose={closeCard}
           />
         )}
-        {/* On a phone the Messages sheet already lists it, and the toast would cover the sheet's header. */}
-        {messageToast.toast && !(socialTab === "messages" && !layout.side) && (
+        {/* Never over a full-height sheet's header (its close button): the bar's badge counts it. */}
+        {messageToast.toast && !fullSheet && (
           <MessageToast
+            clearRight={layout.side && panelView ? clearRight : null}
             message={messageToast.toast}
             online={onlineList.find((person) => person.sub === messageToast.toast?.sub) ?? null}
             onOpen={() => messagePerson?.(messageToast.toast!.sub)}
@@ -1020,7 +1157,8 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
           />
         )}
 
-        {layout.coarse && (
+        {/* Under a sheet the room is out of reach: the stick goes away and lets go. */}
+        {layout.coarse && !sheet && (
           <Joystick
             onSteer={(vector) => {
               controlsRef.current.joy = vector;
@@ -1052,7 +1190,7 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
         {/* Watch together: a TV's video docked in a corner while you walk; closes on leaving the room. */}
         <WatchDock
           room={view.room}
-          bottom={BAR_SPACE}
+          bottom={dockBottom}
           onOpen={(object) => setPanel({ kind: "object", object: object.id })}
         />
 
@@ -1060,6 +1198,7 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
         <ShareDock
           room={view.room}
           bottom={BAR_SPACE}
+          right={clearRight}
           onOpen={(object) => setPanel({ kind: "object", object: object.id })}
         />
 
@@ -1083,20 +1222,30 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
             </aside>
           ) : (
             // A sheet over the room, above the action bar, so the other panels stay one tap away.
-            <div
-              role="dialog"
-              aria-modal="false"
-              aria-label={panelLabel}
-              className={cn(
-                "absolute inset-x-2 z-20 flex flex-col overflow-hidden rounded-2xl bg-surface-1 shadow-overlay-200",
-                wide || layout.short || panel?.kind === "look" || socialTab === "messages"
-                  ? "top-2"
-                  : "max-h-[70%] min-h-[45%]",
-              )}
-              style={{ bottom: BAR_SPACE }}
-            >
-              {panelView}
-            </div>
+            // A tap on the dimmed room around it closes it (the X and Escape do too).
+            <>
+              <div
+                aria-hidden
+                data-lobby-backdrop
+                className="absolute inset-x-0 top-0 z-20 bg-black/30"
+                style={{ bottom: BAR_SPACE }}
+                onClick={close}
+              />
+              <div
+                role="dialog"
+                aria-modal="false"
+                aria-label={panelLabel}
+                className={cn(
+                  "absolute inset-x-2 z-20 flex flex-col overflow-hidden rounded-2xl bg-surface-1 shadow-overlay-200",
+                  wide || layout.short || panel?.kind === "look" || socialTab === "messages"
+                    ? "top-2"
+                    : "max-h-[70%] min-h-[45%]",
+                )}
+                style={{ bottom: BAR_SPACE }}
+              >
+                {panelView}
+              </div>
+            </>
           ))}
 
         {picker && (
@@ -1208,12 +1357,37 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
                   </Button>
                 </DropdownMenuTrigger>
               </Hint>
-              <DropdownMenuContent side="top" align="center" className="min-w-48">
+              <DropdownMenuContent
+                side="top"
+                align="center"
+                className="max-h-[min(28rem,70dvh)] min-w-48 overflow-y-auto"
+                // The keys go back to the room (or into the panel it opened), not to this button.
+                onCloseAutoFocus={(event) => event.preventDefault()}
+              >
                 <DropdownMenuLabel>You</DropdownMenuLabel>
                 <DropdownMenuItem className="min-h-11" onSelect={() => setPanel({ kind: "showcase" })}>
                   <Sparkles aria-hidden />
                   Showcase
                   {hints && <DropdownMenuShortcut>{shortcut("showcase").label}</DropdownMenuShortcut>}
+                </DropdownMenuItem>
+                {hasCollection && (
+                  <DropdownMenuItem className="min-h-11" onSelect={() => openCollection()}>
+                    <BookMarked aria-hidden />
+                    Collection
+                    {hints && <DropdownMenuShortcut>{shortcut("collection").label}</DropdownMenuShortcut>}
+                  </DropdownMenuItem>
+                )}
+                {hasCollection && (
+                  <DropdownMenuItem className="min-h-11" onSelect={() => openCollection(true)}>
+                    <PackageOpen aria-hidden />
+                    Open packs
+                    {hints && <DropdownMenuShortcut>{shortcut("packs").label}</DropdownMenuShortcut>}
+                  </DropdownMenuItem>
+                )}
+                <DropdownMenuItem className="min-h-11" onSelect={() => setPanel({ kind: "inventory" })}>
+                  <Backpack aria-hidden />
+                  Inventory
+                  {hints && <DropdownMenuShortcut>{shortcut("inventory").label}</DropdownMenuShortcut>}
                 </DropdownMenuItem>
                 {apps.length > 0 && <DropdownMenuLabel>Open in the lobby</DropdownMenuLabel>}
                 {apps.map((app) => (

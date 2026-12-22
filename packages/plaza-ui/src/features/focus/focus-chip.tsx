@@ -19,8 +19,10 @@ export function FocusChip() {
       to={href("/focus")}
       aria-label={`${label}, ${mmss(seconds)} left. Open the timer`}
       className={cn(
-        "flex h-8 items-center gap-1.5 rounded-full border px-3 text-14 font-medium tabular-nums outline-none focus-visible:ring-3 focus-visible:ring-accent-strong/50",
-        timer.phase === "break" ? "border-subtle text-secondary" : "border-accent-strong/40 text-accent-primary",
+        "flex h-8 items-center gap-1.5 rounded-full px-3 text-14 font-medium tabular-nums transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent-strong",
+        timer.phase === "break"
+          ? "bg-layer-transparent-hover text-secondary hover:bg-layer-transparent-active"
+          : "bg-accent-subtle text-accent-primary hover:bg-accent-subtle-hover",
         timer.status === "paused" && "opacity-70",
       )}
     >

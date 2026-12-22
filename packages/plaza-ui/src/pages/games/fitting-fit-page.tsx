@@ -129,7 +129,7 @@ export function FittingFitPage() {
                     aria-disabled={move.isPending || undefined}
                     onClick={() => !move.isPending && setSelected(selected === item.id ? null : item.id)}
                     className={cn(
-                      "h-auto min-h-10 rounded-lg px-3 py-2 text-13 font-medium whitespace-normal outline-none select-none focus-visible:ring-3 focus-visible:ring-accent-strong",
+                      "h-auto min-h-10 rounded-lg px-3 py-2 text-13 font-medium whitespace-normal outline-none select-none focus-visible:ring-2 focus-visible:ring-accent-strong",
                       selected === item.id
                         ? "bg-inverse text-inverse"
                         : "bg-layer-2 text-primary hover:bg-layer-2-hover",
@@ -161,8 +161,8 @@ export function FittingFitPage() {
                   aria-disabled={!active || move.isPending || undefined}
                   aria-label={`${bin.label}, ${inBin.length} placed${blocked ? ", already tried for this part" : ""}`}
                   className={cn(
-                    "flex h-auto min-h-24 w-full flex-col items-start justify-start gap-1.5 rounded-xl border-2 p-3 text-left font-regular whitespace-normal outline-none focus-visible:ring-3 focus-visible:ring-accent-strong",
-                    active ? "border-accent-strong bg-accent-subtle hover:bg-layer-2" : "border-subtle bg-layer-1",
+                    "flex h-auto min-h-24 w-full flex-col items-start justify-start gap-1.5 rounded-xl p-3 text-left font-regular whitespace-normal outline-none focus-visible:ring-2 focus-visible:ring-accent-strong",
+                    active ? "bg-accent-subtle ring-2 ring-accent-strong hover:bg-accent-subtle-hover" : "bg-layer-1",
                     blocked && "opacity-50",
                     flashBin === bin.key && "pz-flash-ok",
                   )}
@@ -199,7 +199,7 @@ export function FittingFitPage() {
               See result and share
             </Button>
             <h3 className="text-12 font-semibold tracking-wide text-secondary uppercase">About each part</h3>
-            <ul className="flex flex-col divide-y divide-subtle rounded-xl bg-layer-1">
+            <ul className="flex flex-col gap-1 rounded-xl bg-layer-1 p-1">
               {today.items.map((item) => {
                 const missed = today.mistakes.some((m) => m.item === item.id) || !item.placed;
                 return (

@@ -1,6 +1,7 @@
 import { initialsOf, type RadioPerson } from "@plaza/contracts";
 import { Avatar, AvatarFallback, AvatarImage } from "../../components/ui/avatar";
 import { Hint } from "../../components/ui/tooltip";
+import { cn } from "../../lib/utils";
 import { OpenProfile } from "../profiles/profile-popup";
 
 const byYouThenName = (listeners: readonly RadioPerson[], you: string | null) =>
@@ -19,11 +20,17 @@ export function ListenersList({ listeners, you }: { listeners: RadioPerson[]; yo
         <ul
           tabIndex={0}
           aria-labelledby="listeners-heading"
-          className="flex max-h-72 flex-col gap-2 overflow-y-auto rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-accent-strong/50"
+          className="-mx-2 flex max-h-72 flex-col gap-0.5 overflow-y-auto rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-accent-strong"
         >
           {byYouThenName(listeners, you).map((person) => (
-            <li key={person.sub} className="flex">
-              <OpenProfile sub={person.sub} name={person.name} className="flex-1 p-0.5">
+            <li
+              key={person.sub}
+              className={cn(
+                "flex rounded-lg transition-colors hover:bg-layer-2/60",
+                person.sub === you && "bg-layer-2/40",
+              )}
+            >
+              <OpenProfile sub={person.sub} name={person.name} className="flex-1 px-2 py-1">
                 <Avatar size="sm">
                   {person.avatar_url && <AvatarImage src={person.avatar_url} alt="" />}
                   <AvatarFallback>{initialsOf(person.name)}</AvatarFallback>
