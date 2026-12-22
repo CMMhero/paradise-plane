@@ -8,6 +8,7 @@ import {
   useState,
   type CSSProperties,
   type ReactNode,
+  type RefObject,
 } from "react";
 import { PACK_SPECS, packCategoryName, packTier, type PackCategory, type PackKind } from "@plaza/contracts";
 import { CardInspector, type Inspected } from "../../components/cards/card-inspector";
@@ -17,7 +18,11 @@ import { chime, crackle, rip, riser, thump, unlockAudio, whoosh } from "../../co
 import { ParadiseMark } from "../../components/cards/paradise-mark";
 import { TcgCard } from "../../components/cards/tcg-card";
 import { prefersReducedMotion, resetTilt, setTilt, useTilt } from "../../components/cards/use-tilt";
+import { CircleHelp, Maximize2, Minimize2 } from "lucide-react";
 import { Button } from "../../components/ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "../../components/ui/tooltip";
+import { cn } from "../../lib/utils";
+import { useFullscreen } from "./use-fullscreen";
 import { CARDS_ME_KEY, openPack } from "../../lib/cards-api";
 import { cardArtUrl } from "../../components/cards/card-art";
 import { createParticles } from "./pack-fx";
@@ -37,6 +42,55 @@ import "./pack-stage.css";
 /** The rarity odds of a pack kind, without the rarities it never rolls. */
 const rarityLines = (kind: PackKind) =>
   (Object.entries(PACK_SPECS[kind].rates) as [keyof typeof RARITY_INFO, number][]).filter(([, rate]) => rate > 0);
+
+/**
+ * The pull rates, behind a "?" in the corner: hover or focus shows them, and a tap toggles them on a touch screen.
+ * Reads the same numbers the server rolls with.
+ */
+function PullRates({ kind, stage }: { kind: PackKind; stage: RefObject<HTMLElement | null> }) {
+  const [open, setOpen] = useState(false);
+  const spec = PACK_SPECS[kind];
+  return (
+    <Tooltip open={open} onOpenChange={setOpen}>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          className="tcg-icon-btn"
+          data-testid="pack-rates"
+          aria-label="Pull rates"
+          // Radix closes a tooltip on press; here a press (a tap) toggles it instead.
+          onPointerDown={(event) => event.preventDefault()}
+          onClick={() => setOpen((on) => !on)}
+        >
+          <CircleHelp aria-hidden />
+        </button>
+      </TooltipTrigger>
+      <TooltipContent
+        side="bottom"
+        align="end"
+        container={stage.current}
+        className="z-[70] max-w-72 text-left leading-relaxed"
+        data-testid="pack-rates-tip"
+      >
+        <div>
+          <b>{spec.hint}</b>
+          <br />
+          <b>Rarity (every card)</b>
+          <br />
+          {rarityLines(kind)
+            .map(([rarity, rate]) => `${RARITY_INFO[rarity].label} ${rate}%`)
+            .join(" · ")}
+          <br />
+          <b>Finish (every card)</b>
+          <br />
+          Foil {spec.finish.foil}% · Holo {spec.finish.holo}%
+          <br />
+          Special Edition (full art) {spec.finish.special}% · Rainbow on mythic
+        </div>
+      </TooltipContent>
+    </Tooltip>
+  );
+}
 
 export { PACK_FACE };
 
@@ -129,9 +183,6 @@ function SealedPack({
       <div className="tcg-pk-foot">
         {category ? `${packCategoryName(category).toUpperCase()} ONLY · ` : ""}
         {PACK_SPECS[kind].size} CARDS PER PACK
-        <i className="tcg-pk-hint" data-testid="pack-hint">
-          {PACK_SPECS[kind].hint}
-        </i>
         <span>{note ?? face_.foot}</span>
       </div>
       <div className="tcg-plastic" />
@@ -357,6 +408,8 @@ export function PackStage({
   const [inspected, setInspected] = useState<Inspected | null>(null);
   const reduced = useMemo(() => prefersReducedMotion(), []);
 
+  const stageRef = useRef<HTMLDivElement>(null);
+  const full = useFullscreen(stageRef);
   const raysRef = useRef<HTMLDivElement>(null);
   const dimRef = useRef<HTMLDivElement>(null);
   const flashRef = useRef<HTMLDivElement>(null);
@@ -525,7 +578,8 @@ export function PackStage({
 
   return (
     <div
-      className="tcg-stage tcg-nosel"
+      ref={stageRef}
+      className={cn("tcg-stage tcg-nosel", full.fake && "tcg-stage-fake")}
       data-testid="pack-stage"
       data-phase={flow.phase}
       data-kind={kind}
@@ -535,18 +589,20 @@ export function PackStage({
       <div className="tcg-hint" aria-live="polite">
         {shownHint}
       </div>
-      <div className="tcg-rate" aria-label="Pull rates">
-        <b>Pull rates (every card)</b>
-        <br />
-        {rarityLines(kind)
-          .map(([rarity, rate]) => `${RARITY_INFO[rarity].label} ${rate}%`)
-          .join(" · ")}
-        <br />
-        <b>Finish (every card)</b>
-        <br />
-        Foil {PACK_SPECS[kind].finish.foil}% · Holo {PACK_SPECS[kind].finish.holo}%
-        <br />
-        Special Edition (full art) {PACK_SPECS[kind].finish.special}% · Rainbow on mythic
+      <div className="tcg-corner tcg-corner-l">
+        <button
+          type="button"
+          className="tcg-icon-btn"
+          data-testid="pack-fullscreen"
+          aria-pressed={full.active}
+          aria-label={full.active ? "Exit full screen" : "Full screen"}
+          onClick={full.toggle}
+        >
+          {full.active ? <Minimize2 aria-hidden /> : <Maximize2 aria-hidden />}
+        </button>
+      </div>
+      <div className="tcg-corner tcg-corner-r">
+        <PullRates kind={kind} stage={stageRef} />
       </div>
       <div className="tcg-dim" ref={dimRef} />
       <div className="tcg-rays" ref={raysRef} />
@@ -634,7 +690,7 @@ export function PackStage({
           </Button>
         )}
       </div>
-      <CardInspector inspected={inspected} onClose={() => setInspected(null)} />
+      <CardInspector inspected={inspected} onClose={() => setInspected(null)} container={stageRef.current} />
     </div>
   );
 }

@@ -91,7 +91,8 @@ export function CardFilterBar({ state }: { state: CardFilterState }) {
       active={active}
       onReset={reset}
       summary={pending ? "Searching..." : countLine(result)}
-      sort={
+      sort={<SortSelect value={filter.sort} onChange={(sort) => patch({ sort })} options={SORT_OPTIONS} />}
+      extra={
         <>
           <Chip pressed={filter.duplicates} onClick={() => patch({ duplicates: !filter.duplicates })}>
             Duplicates
@@ -99,7 +100,6 @@ export function CardFilterBar({ state }: { state: CardFilterState }) {
           <Chip pressed={filter.fresh} onClick={() => patch({ fresh: !filter.fresh })}>
             New this week
           </Chip>
-          <SortSelect value={filter.sort} onChange={(sort) => patch({ sort })} options={SORT_OPTIONS} />
         </>
       }
     >

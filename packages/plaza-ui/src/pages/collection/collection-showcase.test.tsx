@@ -154,13 +154,14 @@ async function render(url: string) {
 const text = (el: Element | null) => el?.textContent ?? "";
 
 describe("tiles and detail dialogs", () => {
-  test("a border tile draws the ring on an avatar; a locked one is dimmed with its requirement", async () => {
+  test("a border tile draws the ring on an avatar; a locked one is dimmed and says Locked", async () => {
     const view = await render("/collection?tab=borders");
     const owned = view.host.querySelector('[data-item="shimmer"]')!;
     expect(owned.querySelector('[data-preview="border"] .pz-border--shimmer')).not.toBeNull();
     const locked = view.host.querySelector('[data-item="holo"]')!;
     expect(locked.querySelector('[data-preview="border"]')?.getAttribute("data-locked")).toBe("true");
-    expect(text(locked)).toContain("Locked: Reach level 11");
+    expect(text(locked)).toContain("Locked");
+    expect(text(locked)).not.toContain("Reach level 11");
     await view.unmount();
   });
 

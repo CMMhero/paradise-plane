@@ -5,7 +5,7 @@ import { Button } from "../../components/ui/button";
 import { CollectibleDetail } from "./collectible-detail";
 import { useCollectionActions } from "./collection-context";
 import { achievementHeld } from "./collection-model";
-import { GRID, SectionHead } from "./collection-items";
+import { CollectTile, GRID, SectionHead } from "./collection-items";
 import { achievementDetail, topTier } from "./detail-data";
 import { ItemPreview } from "./item-preview";
 
@@ -32,36 +32,24 @@ export function AchievementsSection({
           const best = topTier(achievement);
           const next = achievement.tiers.find((tier) => tier.awarded_at === null);
           return (
-            <li
+            <CollectTile
               key={achievement.code}
-              data-testid="achievement"
-              data-held={held}
-              className="flex min-w-0 flex-col rounded-xl bg-surface-1 p-2 [contain-intrinsic-size:auto_210px] [content-visibility:auto] sm:p-3"
-            >
-              {/* oxlint-disable-next-line react/forbid-elements -- a whole tile is the tap target; Button's chrome does not fit */}
-              <button
-                type="button"
-                onClick={() => setOpen(achievement.code)}
-                aria-label={`${held || !achievement.hidden ? achievement.name : "Secret achievement"}${held ? ", earned" : ", locked"}. Open details`}
-                className="flex min-w-0 flex-col gap-2 rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-accent-strong/60"
-              >
+              testId="achievement"
+              data={{ held }}
+              preview={
                 <ItemPreview
                   subject={{ kind: "medal", emoji: achievement.emoji, tone: best === null ? undefined : String(best) }}
                   name={name}
                   locked={!held}
                 />
-                <span className="flex items-start justify-between gap-2">
-                  <span className="min-w-0 text-14 font-medium">{achievement.name}</span>
-                  {held && <Badge>Earned</Badge>}
-                </span>
-                <span className="line-clamp-2 text-12 text-secondary">{achievement.description}</span>
-                {!held && !achievement.hidden && next && (
-                  <span className="text-12 text-secondary tabular-nums">
-                    Locked: {achievement.value} / {next.threshold} {achievement.unit}
-                  </span>
-                )}
-              </button>
-            </li>
+              }
+              title={held || !achievement.hidden ? achievement.name : "Secret achievement"}
+              label={`${held || !achievement.hidden ? achievement.name : "Secret achievement"}, ${held ? "earned" : "locked"}`}
+              caption={!held && !achievement.hidden && next ? `${achievement.value} / ${next.threshold}` : undefined}
+              state={held ? "owned" : "locked"}
+              stateLabel={held ? "Earned" : undefined}
+              onOpen={() => setOpen(achievement.code)}
+            />
           );
         })}
       </ul>

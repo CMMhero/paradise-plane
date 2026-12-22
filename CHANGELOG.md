@@ -8,6 +8,22 @@ Date format: YYYY-MM-DD. Commit references point to this repository.
 
 ## 2026-12-22
 
+### Version 2.40.1
+
+- **2.40.0 to 2.40.1, patch.** Polish and fixes after 2.40.0 shipped: no new
+  data, no operator step.
+  - Collection: the filter toolbar is not sticky any more and shrinks to
+    search, sort and one Filters button (a side sheet holds the rest). Borders,
+    styles, looks and achievements share one tile; Equip, Wear and Show off live
+    in the detail dialog. Name styles use the display name, not the full name
+    (Plaza `/api/me` gains an optional `display_name`).
+  - Pack opening: the pull rates sit behind a ? button, and the stage has a full
+    screen button.
+  - Home: Plaza's own Wrapped welcome and replay banner are back; the Space-only
+    Wrapped banner is gone.
+  - God Mode: imports the same font families as Space, so the font picked in
+    Preferences shows there too. The sign-in form opens on the password.
+
 ### Version 2.40.0
 
 - **2.39.0 to 2.40.0, minor.** Plaza 2.40 vendored into Space. Why minor: a new

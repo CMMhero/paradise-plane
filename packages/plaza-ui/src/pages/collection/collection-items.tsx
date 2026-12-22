@@ -1,6 +1,5 @@
-import { useState, type CSSProperties } from "react";
+import { useState } from "react";
 import { Link } from "react-router";
-import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/utils";
 import { usePlazaLocation } from "../../plaza-context";
@@ -27,72 +26,92 @@ export function SectionHead({ heading, owned, total }: { heading: string; owned:
   );
 }
 
+export type TileState = "worn" | "owned" | "locked";
+const STATE_LABEL: Record<TileState, string> = { worn: "Worn", owned: "Owned", locked: "Locked" };
+
 /**
- * What an item is, as a tile: its preview, name, rarity, state and what opens it. The whole top of the tile
- * is one 44px+ button that opens the detail dialog (no hover needed); the quick actions sit under it.
+ * The one tile every collectible list uses (borders, styles, looks, achievements): a preview, a name, and one
+ * quiet line under it (`caption`, then the state). The whole tile is a single 44px+ button that opens the detail
+ * dialog; every action lives there, so all lists look and behave the same.
  */
-export function ItemTile({
-  item,
-  subject,
+export function CollectTile({
+  preview,
+  title,
+  label,
+  caption,
+  captionColor,
+  state,
+  stateLabel,
   onOpen,
-  actions,
+  testId = "collection-item",
+  data,
 }: {
-  item: ViewItem;
-  subject: PreviewSubject;
+  preview: React.ReactNode;
+  title: string;
+  /** The accessible name, without "Open details". */
+  label: string;
+  /** What the second line says: a rarity, a progress. */
+  caption?: string;
+  captionColor?: string;
+  state: TileState;
+  /** Replaces the state's word (achievements say Earned). */
+  stateLabel?: string;
   onOpen: () => void;
-  actions?: React.ReactNode;
+  testId?: string;
+  data?: Record<string, string | boolean | undefined>;
 }) {
-  const { name } = useCollectionActions();
-  const color = rarityColor(item.rarity);
+  const attrs = Object.fromEntries(Object.entries(data ?? {}).map(([key, value]) => [`data-${key}`, value]));
   return (
     <li
-      data-testid="collection-item"
-      data-item={item.id}
-      data-owned={item.owned}
-      data-rarity={item.rarity}
-      className={cn(
-        "flex min-w-0 flex-col gap-2 rounded-xl border-l-4 bg-surface-1 p-2 [contain-intrinsic-size:auto_210px] [content-visibility:auto] sm:p-3",
-        item.equipped && "ring-2 ring-accent-strong/60",
-      )}
-      style={{ borderLeftColor: color } as CSSProperties}
+      data-testid={testId}
+      data-state={state}
+      {...attrs}
+      className="min-w-0 [contain-intrinsic-size:auto_170px] [content-visibility:auto]"
     >
       {/* oxlint-disable-next-line react/forbid-elements -- a whole tile is the tap target; Button's chrome does not fit */}
       <button
         type="button"
         onClick={onOpen}
-        aria-label={`${item.name}, ${rarityLabel(item.rarity)}${item.owned ? "" : ", locked"}. Open details`}
-        className="flex min-w-0 flex-col gap-2 rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-accent-strong/60"
+        aria-label={`${label}. Open details`}
+        className={cn(
+          "flex h-full w-full min-w-0 flex-col gap-2 rounded-xl border bg-surface-1 p-2 text-left outline-none transition-colors hover:bg-layer-1 focus-visible:ring-2 focus-visible:ring-accent-strong/60 sm:p-2.5",
+          state === "worn" && "border-accent-strong",
+        )}
       >
-        <ItemPreview subject={subject} name={name} locked={!item.owned} />
-        <span className="flex items-start justify-between gap-2">
-          <span className="flex min-w-0 flex-col">
-            <span className="truncate text-14 font-medium">{item.name}</span>
-            <span className="text-12 font-semibold" style={{ color }}>
-              {rarityLabel(item.rarity)}
+        {preview}
+        <span className="flex min-w-0 flex-col px-0.5">
+          <span className="truncate text-14 font-medium">{title}</span>
+          <span className="flex items-center gap-1.5 truncate text-12 text-secondary">
+            {caption && (
+              <span className="truncate font-medium" style={captionColor ? { color: captionColor } : undefined}>
+                {caption}
+              </span>
+            )}
+            {caption && <span aria-hidden>·</span>}
+            <span className={cn(state === "worn" && "font-medium text-primary")}>
+              {stateLabel ?? STATE_LABEL[state]}
             </span>
           </span>
-          {item.equipped && <Badge>Worn</Badge>}
-          {!item.equipped && item.owned && <Badge variant="secondary">Owned</Badge>}
         </span>
-        {!item.owned && (
-          <span className="text-12 text-secondary" data-testid="item-requirement">
-            Locked: {item.requirement}
-          </span>
-        )}
       </button>
-      {(item.seasons.length > 0 || item.grandfathered || item.animated) && (
-        <div className="flex flex-wrap items-center gap-1">
-          {item.seasons.map((season) => (
-            <Badge key={season.season} variant="outline">
-              {season.label}
-            </Badge>
-          ))}
-          {item.grandfathered && <Badge variant="outline">Kept from before</Badge>}
-          {item.animated && <Badge variant="ghost">Animated</Badge>}
-        </div>
-      )}
-      {actions && <div className="mt-auto flex flex-wrap gap-2 pt-1">{actions}</div>}
     </li>
+  );
+}
+
+/** A style, look or border as a tile. Its rarity is the caption; its state is worn, owned or locked. */
+export function ItemTile({ item, subject, onOpen }: { item: ViewItem; subject: PreviewSubject; onOpen: () => void }) {
+  const { name } = useCollectionActions();
+  return (
+    <CollectTile
+      preview={<ItemPreview subject={subject} name={name} locked={!item.owned} />}
+      title={item.name}
+      label={`${item.name}, ${rarityLabel(item.rarity)}, ${item.equipped ? "worn" : item.owned ? "owned" : "locked"}`}
+      caption={rarityLabel(item.rarity)}
+      captionColor={rarityColor(item.rarity)}
+      state={item.equipped ? "worn" : item.owned ? "owned" : "locked"}
+      onOpen={onOpen}
+      data={{ item: item.id, owned: item.owned, rarity: item.rarity }}
+    />
   );
 }
 
@@ -106,13 +125,13 @@ export function InlineError({ message }: { message: string | null }) {
 }
 
 /** The responsive grid every collectible list shares: two columns on a phone. */
-export const GRID = "grid grid-cols-2 gap-2 md:grid-cols-3 lg:grid-cols-4";
+export const GRID = "grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4";
 
-/** The Equip button of a style, shared by its tile and its detail dialog. */
-function EquipButton({ kind, item, size }: { kind: StyleKind; item: ViewItem; size?: "sm" }) {
+/** The Equip button of a style, in its detail dialog. */
+function EquipButton({ kind, item }: { kind: StyleKind; item: ViewItem }) {
   const { onEquip, equipPending } = useCollectionActions();
   return (
-    <Button size={size} disabled={!item.owned || item.equipped || equipPending} onClick={() => onEquip(kind, item.id)}>
+    <Button disabled={!item.owned || item.equipped || equipPending} onClick={() => onEquip(kind, item.id)}>
       {item.equipped ? "Worn" : "Equip"}
     </Button>
   );
@@ -139,13 +158,7 @@ export function StyleSection({
       <SectionHead heading={heading} owned={owned} total={total} />
       <ul className={GRID}>
         {items.map((item) => (
-          <ItemTile
-            key={item.id}
-            item={item}
-            subject={{ kind, id: item.id }}
-            onOpen={() => setOpen(item.id)}
-            actions={<EquipButton kind={kind} item={item} size="sm" />}
-          />
+          <ItemTile key={item.id} item={item} subject={{ kind, id: item.id }} onOpen={() => setOpen(item.id)} />
         ))}
       </ul>
       <CollectibleDetail
@@ -197,7 +210,6 @@ export function LookSection({
                   item={item}
                   subject={{ kind: "look", id: item.id }}
                   onOpen={() => setOpen(item.id)}
-                  actions={wear(item)}
                 />
               ))}
             </ul>

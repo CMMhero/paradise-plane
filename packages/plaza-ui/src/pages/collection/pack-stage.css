@@ -31,7 +31,7 @@
   font-size: 13px;
   z-index: 40;
   pointer-events: none;
-  padding: 0 16px;
+  padding: 0 56px;
 }
 
 .tcg-pack {
@@ -621,27 +621,53 @@
   letter-spacing: 0.06em;
   pointer-events: none;
 }
-.tcg-rate {
+.tcg-corner {
   position: absolute;
-  right: 14px;
-  top: 14px;
-  z-index: 40;
-  font-size: 12px;
-  color: #8b95a6;
-  background: rgba(0, 0, 0, 0.35);
+  top: 12px;
+  z-index: 41;
+}
+.tcg-corner-l {
+  left: 12px;
+}
+.tcg-corner-r {
+  right: 12px;
+}
+.tcg-icon-btn {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
   border: 1px solid #232b38;
-  border-radius: 12px;
-  padding: 10px 12px;
-  line-height: 1.6;
-  max-width: 300px;
+  background: rgba(0, 0, 0, 0.35);
+  color: #8b95a6;
+  cursor: pointer;
 }
-.tcg-rate b {
+.tcg-icon-btn:hover,
+.tcg-icon-btn:focus-visible {
   color: #e8ecf2;
+  border-color: #3a4558;
 }
-@media (max-width: 900px) {
-  .tcg-rate {
-    display: none;
-  }
+.tcg-icon-btn svg {
+  width: 18px;
+  height: 18px;
+}
+/* Browser full screen: the stage is the whole screen. */
+.tcg-stage:fullscreen {
+  height: 100vh;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+}
+/* The fallback where the browser has no element full screen (iPhone). */
+.tcg-stage-fake {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  height: 100dvh;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
 }
 @media (max-width: 640px) {
   .tcg-stage {
@@ -810,15 +836,6 @@
 .tcg-pk-count small {
   font: 700 6px/1 var(--tcg-sans);
   letter-spacing: 0.1em;
-}
-.tcg-pk-hint {
-  display: block;
-  font-style: normal;
-  font: 600 10px/1.4 var(--tcg-sans);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--pk-sub);
-  opacity: 0.9;
 }
 /* foil sheen sweeping across the wrapper, from deluxe up */
 .tcg-pack[data-tier="3"] .tcg-pk::after,

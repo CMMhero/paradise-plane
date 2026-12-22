@@ -60,7 +60,9 @@ export function CollectionPage() {
           </Button>
         </Card>
       )}
-      {collection.data && <CollectionHub data={collection.data} name={me.data?.name ?? "You"} />}
+      {collection.data && (
+        <CollectionHub data={collection.data} name={me.data?.display_name || me.data?.name || "You"} />
+      )}
     </div>
   );
 }
@@ -144,9 +146,8 @@ export function CollectionHub({ data, name }: { data: CollectionMe; name: string
         <WrappedEntryCard />
         <ShowcaseStrip />
         <Tabs value={tab} onValueChange={selectTab}>
-          {/* The section menu: one scrolling row of 48px tabs (label over count on a phone), stuck under the
-            top of the page while the lists scroll. The row scrolls, never the page. */}
-          <div className="sticky top-0 z-20 -mx-4 bg-canvas/95 px-4 py-1 backdrop-blur sm:mx-0 sm:px-0">
+          {/* The section menu: one scrolling row of 48px tabs (label over count on a phone). The row scrolls, never the page. */}
+          <div className="-mx-4 px-4 sm:mx-0 sm:px-0">
             <TabsList
               aria-label="Collection"
               className="w-full snap-x snap-proximity justify-start overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"

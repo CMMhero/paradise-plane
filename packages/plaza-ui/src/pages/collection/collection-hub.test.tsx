@@ -59,13 +59,15 @@ const html = () =>
   );
 
 describe("collection hub", () => {
-  test("shows counts, locked requirement text, season labels and the kept-from-before mark", () => {
+  test("shows counts and one quiet line per tile: rarity and state, with the detail left to the dialog", () => {
     const out = html();
     expect(out).toContain("Collection");
     expect(out).toContain("1 of 3 collected");
-    expect(out).toContain("Locked: Level 12");
-    expect(out).toContain("2026-Q4 Top 10");
-    expect(out).toContain("Kept from before");
+    expect(out).toContain("Worn");
+    expect(out).toContain("Locked");
+    // Requirements, season labels and the kept-from-before mark belong to the detail dialog, not the tile.
+    expect(out).not.toContain("Locked: Level 12");
+    expect(out).not.toContain("Kept from before");
     expect(out).not.toContain("Simulation");
   });
 

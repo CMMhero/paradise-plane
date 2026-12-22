@@ -44,7 +44,7 @@ const page = (url: string) =>
   );
 
 describe("filter toolbar", () => {
-  test("a labelled search region with a switch, a reset badge and a polite results line", () => {
+  test("a labelled search region with sort, one Filters button and a polite results line, not sticky", () => {
     const html = renderToStaticMarkup(
       <FilterBar
         label="Cards"
@@ -55,26 +55,22 @@ describe("filter toolbar", () => {
         active={3}
         onReset={noop}
         summary="Showing 4 of 412, 120 owned"
+        sort={<span data-testid="sort-slot" />}
       />,
     );
     expect(html).toContain('role="search"');
     expect(html).toContain('aria-label="Cards"');
-    expect(html).toContain("Show unlocked only");
-    expect(html).toMatch(/role="switch"[^>]*aria-checked="true"/);
     expect(html).toContain('type="search"');
+    expect(html).toContain('data-testid="sort-slot"');
     expect(html).toContain('role="status"');
     expect(html).toContain('aria-live="polite"');
     expect(html).toContain("Showing 4 of 412, 120 owned");
-    expect(html).toContain('aria-label="3 filters on"');
-    // On a phone every control but search sits behind one Filters button that opens a bottom sheet.
-    expect(html).toMatch(/aria-haspopup="dialog"[^>]*aria-expanded="false"[^>]*>Filters/);
-  });
-
-  test("reset is disabled with nothing on", () => {
-    const html = renderToStaticMarkup(
-      <FilterBar label="Cards" text="" onText={noop} owned="all" onOwned={noop} active={0} onReset={noop} summary="" />,
+    // Every other control sits behind the one Filters button (a sheet), with the count of filters on.
+    expect(html).toMatch(
+      /aria-haspopup="dialog"[^>]*aria-label="Filters, 3 on"|aria-label="Filters, 3 on"[^>]*aria-haspopup="dialog"/,
     );
-    expect(html).toMatch(/data-testid="filter-reset"[^>]*disabled|disabled[^>]*data-testid="filter-reset"/);
+    expect(html).not.toContain("sticky");
+    expect(html).not.toContain("Show unlocked only");
   });
 
   test("chips carry aria-pressed and the rarity colour dot", () => {
