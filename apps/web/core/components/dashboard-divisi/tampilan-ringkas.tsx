@@ -16,7 +16,7 @@ import { useTranslation } from "@plane/i18n";
 import { Button } from "@plane/propel/button";
 import { cn } from "@plane/utils";
 import type { TDivisionDashboard, TDivisionGroup } from "@/services/workspace_dashboard.service";
-import { ALERT_BANNER, HealthPill, ProgressBar, TrendNote, divisionLabel, formatPercent } from "./bagian";
+import { ALERT_DOT, HealthPill, ProgressBar, TrendNote, divisionLabel, formatPercent } from "./bagian";
 import type { TAttentionItem } from "./ringkasan";
 import { buildAttentionItems, buildHeadline, trendTone, weeklyDelta } from "./ringkasan";
 
@@ -84,7 +84,11 @@ export function SummaryView({ workspaceSlug, data, onShowDetail }: Props) {
   );
 }
 
-const BANNER = "rounded-card border border-l-4 border-subtle bg-layer-1 px-4 py-3 text-14 leading-relaxed text-primary";
+const BANNER = "flex items-start gap-2.5 rounded-card bg-layer-1 px-4 py-3 text-14 leading-relaxed text-primary";
+
+function Dot({ health }: { health: keyof typeof ALERT_DOT }) {
+  return <span aria-hidden className={cn("mt-2 size-2 shrink-0 rounded-full", ALERT_DOT[health])} />;
+}
 
 function Headline({ divisions }: { divisions: TDivisionGroup[] }) {
   const { t } = useTranslation();
@@ -94,16 +98,24 @@ function Headline({ divisions }: { divisions: TDivisionGroup[] }) {
     return <p className="text-14 text-tertiary">{t("division_dashboard_ui.headline_empty")}</p>;
   }
   if (headline.kind === "all_ok") {
-    return <p className={cn(BANNER, ALERT_BANNER.lancar)}>{t("division_dashboard_ui.headline_all_ok")}</p>;
+    return (
+      <p className={BANNER}>
+        <Dot health="lancar" />
+        <span>{t("division_dashboard_ui.headline_all_ok")}</span>
+      </p>
+    );
   }
   return (
-    <p className={cn(BANNER, ALERT_BANNER[headline.worst.health])}>
-      {t("division_dashboard_ui.headline_ok_count", { ok: headline.ok, total: headline.total })}{" "}
-      <span className="font-semibold">
-        {t("division_dashboard_ui.headline_worst", {
-          name: divisionLabel(headline.worst.name, t),
-          count: headline.worst.issues_overdue,
-        })}
+    <p className={BANNER}>
+      <Dot health={headline.worst.health} />
+      <span>
+        {t("division_dashboard_ui.headline_ok_count", { ok: headline.ok, total: headline.total })}{" "}
+        <span className="font-semibold">
+          {t("division_dashboard_ui.headline_worst", {
+            name: divisionLabel(headline.worst.name, t),
+            count: headline.worst.issues_overdue,
+          })}
+        </span>
       </span>
     </p>
   );
