@@ -104,11 +104,12 @@ function WikiTrashPage() {
                   <div key={f.id} className={KELAS.baris}>
                     <div className="min-w-0">
                       <p className="truncate text-13 font-medium text-primary">{f.nama}</p>
-                      <p className="text-12 text-tertiary">
+                      <p className="text-12 [overflow-wrap:anywhere] text-tertiary">
                         {t("wiki_ui.trash.deleted_on", { date: renderFormattedDate(f.deleted_at) })}
                       </p>
                     </div>
                     <Button
+                      className="shrink-0"
                       variant="secondary"
                       size="sm"
                       loading={sedangMemulihkan === f.id}
@@ -131,7 +132,7 @@ function WikiTrashPage() {
                   <div key={m.id} className={KELAS.baris}>
                     <div className="min-w-0">
                       <p className="truncate text-13 font-medium text-primary">{m.judul}</p>
-                      <p className="text-12 text-tertiary">
+                      <p className="text-12 [overflow-wrap:anywhere] text-tertiary">
                         {[
                           labelTipe(m.type, t),
                           ukuranTerbaca(m.size),
@@ -140,6 +141,7 @@ function WikiTrashPage() {
                       </p>
                     </div>
                     <Button
+                      className="shrink-0"
                       variant="secondary"
                       size="sm"
                       loading={sedangMemulihkan === m.id}

@@ -90,7 +90,7 @@ function BacaMateri({ slug, materiId, judul }: { slug: string; materiId: string;
 
   if (error)
     return (
-      <p className="text-13 text-tertiary">
+      <p className="text-13 [overflow-wrap:anywhere] text-tertiary">
         {(error as { error?: string })?.error || t("wiki_ui.material.cannot_open_message")}
       </p>
     );
@@ -109,7 +109,7 @@ function BacaMateri({ slug, materiId, judul }: { slug: string; materiId: string;
       ) : (
         <div className="rounded-card border border-dashed border-subtle px-4 py-10 text-center">
           <p className="text-14 font-medium text-secondary">{t("wiki_ui.material.cannot_display_title")}</p>
-          <p className="mx-auto mt-1 max-w-md text-12 text-tertiary">
+          <p className="mx-auto mt-1 max-w-md text-12 [overflow-wrap:anywhere] text-tertiary">
             {pratinjau.reason
               ? t("wiki_ui.material.cannot_display_with_reason", { reason: pratinjau.reason })
               : t("wiki_ui.material.cannot_display_no_viewer")}

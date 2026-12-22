@@ -32,8 +32,8 @@ export const LobbyStickyNotes = observer(function LobbyStickyNotes(_props: HostS
   const { t } = useTranslation();
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-13 font-semibold text-tertiary">{t("stickies.title")}</p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="min-w-0 text-13 font-semibold text-tertiary">{t("stickies.title")}</p>
         <StickiesActions />
       </div>
       <div className="-mx-2">

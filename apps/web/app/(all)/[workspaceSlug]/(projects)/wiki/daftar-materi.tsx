@@ -648,8 +648,10 @@ export const SeksiSubtopik = observer(function SeksiSubtopik({
             {/* Urutan sama dengan halaman foldernya: materi, sub-topik, lalu halaman. */}
             {(anak.length > 0 || bisaTambahSub) && (
               <div className="space-y-2.5">
-                <div className="flex items-baseline gap-2">
-                  <h3 className="text-13 font-semibold text-secondary">{t("wiki_ui.folder.subtopics_title")}</h3>
+                <div className="flex min-w-0 items-baseline gap-2">
+                  <h3 className="min-w-0 text-13 font-semibold [overflow-wrap:anywhere] text-secondary">
+                    {t("wiki_ui.folder.subtopics_title")}
+                  </h3>
                   {anak.length > 0 && (
                     <span className="rounded-control bg-layer-3 px-2 py-0.5 text-11 text-tertiary">{anak.length}</span>
                   )}

@@ -56,7 +56,10 @@ function BarList({ title, bars }: { title: string; bars: TBar[] }) {
       <h3 className="mb-2.5 text-12 font-medium text-secondary">{title}</h3>
       <ul className="flex flex-col gap-2">
         {bars.map((bar) => (
-          <li key={bar.key} className="grid grid-cols-[minmax(0,6.5rem)_1fr_2.5rem] items-center gap-3">
+          <li
+            key={bar.key}
+            className="grid grid-cols-[minmax(0,6.5rem)_minmax(0,1fr)_minmax(2.5rem,auto)] items-center gap-3"
+          >
             <span className="truncate text-13 text-primary">{bar.label}</span>
             <div aria-hidden className="h-2 overflow-hidden rounded-control bg-layer-3">
               <div

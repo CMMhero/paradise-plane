@@ -23,7 +23,7 @@ const TONE_CLASS: Record<TKpiTone, string> = {
 
 export function MetricTiles({ report, metrics }: { report: TKpiReport; metrics: TKpiMetric[] }) {
   return (
-    <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
+    <div className="grid grid-cols-1 gap-3 min-[26rem]:grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
       {metrics.map((metric) => (
         <MetricTile key={metric.key} metric={metric} report={report} />
       ))}
@@ -38,13 +38,13 @@ function MetricTile({ metric, report }: { metric: TKpiMetric; report: TKpiReport
   const against = metric.snapshot ? "start" : "prev";
 
   return (
-    <div className="rounded-card border border-subtle bg-layer-1 px-4 py-3">
-      <p className="text-24 leading-tight font-semibold text-primary">
+    <div className="min-w-0 rounded-card border border-subtle bg-layer-1 px-4 py-3">
+      <p className="text-24 leading-tight font-semibold [overflow-wrap:anywhere] text-primary tabular-nums">
         {formatMetric(metric, report.values[metric.key], t, currentLocale)}
       </p>
-      <p className="mt-0.5 text-12 text-tertiary">{t(metric.label_key)}</p>
+      <p className="mt-0.5 text-12 [overflow-wrap:anywhere] text-tertiary">{t(metric.label_key)}</p>
       {delta !== null && (
-        <p className={cn("mt-1 text-11", TONE_CLASS[deltaTone(metric, delta)])}>
+        <p className={cn("mt-1 text-11 [overflow-wrap:anywhere]", TONE_CLASS[deltaTone(metric, delta)])}>
           {delta === 0
             ? t(`kinerja.delta.same_${against}`)
             : t(`kinerja.delta.vs_${against}`, { delta: formatDelta(metric, delta, t, currentLocale) })}

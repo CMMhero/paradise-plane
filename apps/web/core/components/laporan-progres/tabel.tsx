@@ -22,7 +22,7 @@ const STATUS_CLASS: Record<TProgressReportGroup["status"], string> = {
   in_progress: "bg-accent-subtle text-accent-primary",
 };
 
-const frame = "overflow-hidden rounded-card border border-subtle bg-layer-1";
+const frame = "max-w-full min-w-0 overflow-hidden rounded-card border border-subtle bg-layer-1";
 
 export function SummaryTable({ groups }: { groups: TProgressReportGroup[] }) {
   const { t, currentLocale } = useTranslation();
@@ -45,8 +45,8 @@ export function SummaryTable({ groups }: { groups: TProgressReportGroup[] }) {
           {groups.map((group, index) => (
             <TableRow key={group.name} className="border-b border-subtle align-top">
               <TableCell className="text-tertiary">{index + 1}</TableCell>
-              <TableCell className="font-medium text-primary">{group.name}</TableCell>
-              <TableCell className="text-secondary">{group.description}</TableCell>
+              <TableCell className="font-medium [overflow-wrap:anywhere] text-primary">{group.name}</TableCell>
+              <TableCell className="[overflow-wrap:anywhere] text-secondary">{group.description}</TableCell>
               <TableCell className="whitespace-nowrap text-secondary">
                 {formatDay(group.period_start, currentLocale)} - {formatDay(group.period_end, currentLocale)}
               </TableCell>
@@ -89,7 +89,7 @@ export function WorkItemsTable({ workspaceSlug, groups }: { workspaceSlug: strin
           {groups.map((group, groupIndex) => (
             <Fragment key={group.name}>
               <TableRow className="bg-layer-2">
-                <TableCell colSpan={5} className="text-13 font-semibold text-primary">
+                <TableCell colSpan={5} className="text-13 font-semibold [overflow-wrap:anywhere] text-primary">
                   {group.name}
                 </TableCell>
               </TableRow>
@@ -99,8 +99,8 @@ export function WorkItemsTable({ workspaceSlug, groups }: { workspaceSlug: strin
                   <TableRow key={`${group.name}:${number}`} className="border-b border-subtle align-top">
                     <TableCell className="text-tertiary">{number}</TableCell>
                     <TableCell className="whitespace-nowrap text-secondary">{shortDay(row.date)}</TableCell>
-                    <TableCell className="font-medium text-primary">{row.title}</TableCell>
-                    <TableCell className="text-secondary">{row.detail}</TableCell>
+                    <TableCell className="font-medium [overflow-wrap:anywhere] text-primary">{row.title}</TableCell>
+                    <TableCell className="[overflow-wrap:anywhere] text-secondary">{row.detail}</TableCell>
                     <TableCell>
                       <div className="flex flex-wrap gap-1">
                         {row.items.map((item) => (

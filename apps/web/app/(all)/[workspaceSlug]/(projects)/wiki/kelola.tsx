@@ -207,7 +207,7 @@ export function KelolaFolder({ workspaceSlug, folder, isOpen, onClose, onBerubah
           )}
 
           {/* Satu baris: Hapus di kiri, Batal dan Simpan di kanan. */}
-          <div className="flex items-center justify-between gap-2 border-t border-subtle pt-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-subtle pt-4">
             {unit || !bolehBongkar ? (
               <span />
             ) : (

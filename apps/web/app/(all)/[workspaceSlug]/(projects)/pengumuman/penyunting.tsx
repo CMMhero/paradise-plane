@@ -273,11 +273,13 @@ export const PenyuntingPengumuman = observer(function PenyuntingPengumuman({ slu
           {siap.map((l) => (
             <span
               key={l.id}
-              className="flex items-center gap-1.5 rounded-control border border-subtle px-2 py-1 text-12 text-secondary"
+              className="flex max-w-full min-w-0 items-center gap-1.5 rounded-control border border-subtle px-2 py-1 text-12 text-secondary"
             >
               <FileTypeIcon name={l.nama} size="sm" className="-my-0.5 -ml-1 size-5 [&>svg]:size-3" />
-              <span className="max-w-40 truncate">{l.nama}</span>
-              <span className="text-tertiary">{ukuranTerbaca(l.ukuran)}</span>
+              <span className="max-w-40 min-w-0 truncate" title={l.nama}>
+                {l.nama}
+              </span>
+              <span className="shrink-0 text-tertiary">{ukuranTerbaca(l.ukuran)}</span>
               <button
                 type="button"
                 data-sentuh-lega
@@ -312,7 +314,7 @@ export const PenyuntingPengumuman = observer(function PenyuntingPengumuman({ slu
         </div>
       ) : null}
 
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <AttachButton onFiles={lampirkan} disabled={mengunggah} />
         <Button
           variant="primary"
@@ -411,7 +413,7 @@ export const SuntingPengumuman = observer(function SuntingPengumuman(props: TSun
           onSiap={() => setSiap(true)}
         />
       )}
-      <div className="flex items-center justify-end gap-2">
+      <div className="flex flex-wrap items-center justify-end gap-2">
         <Button type="button" variant="secondary" size="base" onClick={onBatal} disabled={menyimpan}>
           {t("cancel")}
         </Button>

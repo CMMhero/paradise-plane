@@ -196,9 +196,14 @@ function PengumumanPage() {
                 !!kanal?.boleh_kirim && !!saya?.id && p.pengirim === saya.id && (p.jenis ?? "teks") === "teks";
               return (
                 <li key={p.id} className="flex flex-col gap-2 rounded-card border border-subtle bg-layer-1 p-4">
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                     <Avatar name={nama(p.pengirim)} src={getFileURL(penulis?.avatar_url ?? "")} size="sm" />
-                    <p className="min-w-0 truncate text-13 font-medium text-primary">{nama(p.pengirim)}</p>
+                    <p
+                      className="min-w-0 flex-1 basis-28 truncate text-13 font-medium text-primary"
+                      title={nama(p.pengirim)}
+                    >
+                      {nama(p.pengirim)}
+                    </p>
                     <p className="ml-auto shrink-0 text-12 text-tertiary">
                       {renderFormattedDate(p.created_at)} {renderFormattedTime(p.created_at)}
                       {p.disunting ? ` · ${t("chat_ui.edited")}` : null}

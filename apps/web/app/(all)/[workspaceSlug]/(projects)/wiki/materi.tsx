@@ -74,8 +74,10 @@ function WikiMateriPage() {
         <div className="flex flex-wrap items-end justify-between gap-4 border-b border-subtle bg-surface-1 px-page-x py-6">
           <div className="min-w-0">
             {/* Jalur ke materi ini ada di breadcrumb kepala Wiki, jadi tidak ada tautan kembali lagi di sini. */}
-            <h1 className="truncate text-20 font-semibold tracking-tight text-primary">{materi.judul}</h1>
-            <p className="mt-1 text-12 text-tertiary">
+            <h1 className="truncate text-20 font-semibold tracking-tight text-primary" title={materi.judul}>
+              {materi.judul}
+            </h1>
+            <p className="mt-1 text-12 [overflow-wrap:anywhere] text-tertiary">
               {[labelTipe(materi.type, t), ukuranTerbaca(materi.size), renderFormattedDate(materi.created_at)]
                 .filter(Boolean)
                 .join(" · ")}
@@ -83,7 +85,7 @@ function WikiMateriPage() {
             </p>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex max-w-full flex-wrap items-center gap-2">
             {materi.can_manage && (
               <button type="button" onClick={() => setGantiNama(true)} className={getButtonStyling("secondary", "lg")}>
                 <Pencil className="size-3.5" />

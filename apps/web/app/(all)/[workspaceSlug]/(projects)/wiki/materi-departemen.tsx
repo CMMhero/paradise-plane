@@ -98,13 +98,13 @@ export const MateriDepartemen = observer(function MateriDepartemen({ workspaceSl
         <div className="flex min-h-full w-full flex-col">
           <div className="border-b border-subtle bg-surface-1 px-page-x py-6">
             <div className="flex flex-wrap items-center gap-3">
-              <h1 className="text-20 font-semibold tracking-tight text-primary">
+              <h1 className="min-w-0 text-20 font-semibold tracking-tight [overflow-wrap:anywhere] text-primary">
                 {t("wiki_ui.tab.heading", { name: folder.nama })}
               </h1>
               <span className="rounded-control bg-layer-3 px-2 py-0.5 text-11 text-tertiary">
                 {t("wiki_ui.folder.material_count", { count: total })}
               </span>
-              <div className="ml-auto flex items-center gap-2">
+              <div className="ml-auto flex flex-wrap items-center gap-2">
                 <Link to={`/${workspaceSlug}/wiki/${folder.id}`} className={getButtonStyling("secondary", "base")}>
                   <BookOpen className="size-3.5" />
                   {t("wiki_ui.tab.open_in_wiki")}
@@ -112,7 +112,7 @@ export const MateriDepartemen = observer(function MateriDepartemen({ workspaceSl
                 </Link>
               </div>
             </div>
-            <p className="mt-1 max-w-3xl text-13 text-tertiary">
+            <p className="mt-1 max-w-3xl text-13 [overflow-wrap:anywhere] text-tertiary">
               {t("wiki_ui.tab.description", { name: folder.nama })}
             </p>
           </div>
