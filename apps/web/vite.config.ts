@@ -53,6 +53,22 @@ export default defineConfig(() => ({
       // anywhere in Space. Loaded on first sight of a non-default style
       // (core/components/plaza/plaza-cosmetics.tsx). Types: app/types/plaza-ui-cosmetics.d.ts.
       "@plaza/ui/cosmetics": path.resolve(__dirname, "../../packages/plaza-ui/src/components/cosmetics/index.ts"),
+      // The pieces of Plaza's profile popup that Space's own person dialog composes (Plaza's
+      // card and showcase, with Space's actions under them), loaded on the first open
+      // (core/components/plaza/plaza-profile-view.tsx). Types: app/types/plaza-ui-profile.d.ts.
+      "@plaza/ui/root": path.resolve(__dirname, "../../packages/plaza-ui/src/plaza-app.tsx"),
+      "@plaza/ui/profile-card": path.resolve(
+        __dirname,
+        "../../packages/plaza-ui/src/features/profiles/profile-card.tsx"
+      ),
+      "@plaza/ui/profile-showcase": path.resolve(
+        __dirname,
+        "../../packages/plaza-ui/src/pages/collection/showcase-strip.tsx"
+      ),
+      "@plaza/ui/profiles-api": path.resolve(
+        __dirname,
+        "../../packages/plaza-ui/src/features/profiles/profiles-api.ts"
+      ),
     },
     // react-router: PlazaApp (packages/plaza-ui) merender <Routes> di dalam router Space.
     dedupe: ["react", "react-dom", "react-router", "@headlessui/react"],

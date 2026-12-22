@@ -30,12 +30,17 @@ type ViewProps = {
   /** Jalur profil Plaza; `null` menyembunyikan View profile (Plaza mati/tak dikenal). */
   profilePath: string | null;
   onNavigate?: () => void;
+  /**
+   * Opens the Plaza profile in Space's person dialog instead of going to the page
+   * (MemberProfileTrigger with Plaza on). The dialog links to the page itself.
+   */
+  onOpenProfile?: () => void;
 };
 
 export const dmPath = (workspaceSlug: string, userId: string) => `/${workspaceSlug}/chat?dengan=${userId}`;
 
 /** Murni dari props supaya aturan tampil/sembunyi bisa diuji tanpa store. */
-export function PersonActionsView({ messagePath, profilePath, onNavigate }: ViewProps) {
+export function PersonActionsView({ messagePath, profilePath, onNavigate, onOpenProfile }: ViewProps) {
   const { t } = useTranslation();
   if (!messagePath && !profilePath) return null;
   const base = "inline-flex items-center gap-1.5";
@@ -47,7 +52,12 @@ export function PersonActionsView({ messagePath, profilePath, onNavigate }: View
           {t("profil_ui.send_message")}
         </Link>
       ) : null}
-      {profilePath ? (
+      {profilePath && onOpenProfile ? (
+        <button type="button" onClick={onOpenProfile} className={cn(getButtonStyling("secondary", "sm"), base)}>
+          <UserRound className="size-3.5" aria-hidden />
+          {t("plaza.card.view_profile")}
+        </button>
+      ) : profilePath ? (
         <Link to={profilePath} onClick={onNavigate} className={cn(getButtonStyling("secondary", "sm"), base)}>
           <UserRound className="size-3.5" aria-hidden />
           {t("plaza.card.view_profile")}
@@ -63,6 +73,7 @@ type Props = {
   /** Akun nonaktif tidak bisa dihubungi. */
   isActive?: boolean;
   onNavigate?: () => void;
+  onOpenProfile?: () => void;
 };
 
 export const PersonActions = observer(function PersonActions({
@@ -70,6 +81,7 @@ export const PersonActions = observer(function PersonActions({
   userId,
   isActive = true,
   onNavigate,
+  onOpenProfile,
 }: Props) {
   const { data: currentUser } = useUser();
   const { isModuleEnabled } = useParadiseModules();
@@ -83,6 +95,7 @@ export const PersonActions = observer(function PersonActions({
       messagePath={canMessage ? dmPath(workspaceSlug, userId) : null}
       profilePath={showProfile ? plazaProfilePath(workspaceSlug, card ?? { handle: null }, userId) : null}
       onNavigate={onNavigate}
+      onOpenProfile={onOpenProfile}
     />
   );
 });
