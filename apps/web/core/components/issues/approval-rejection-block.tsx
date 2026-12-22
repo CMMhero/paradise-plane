@@ -10,6 +10,8 @@ import { observer } from "mobx-react";
 import { useTranslation } from "@plane/i18n";
 import { Avatar } from "@plane/ui";
 import { getFileURL, renderFormattedDate } from "@plane/utils";
+// components
+import { PlazaAvatarBorder } from "@/components/plaza/plaza-cosmetics";
 // hooks
 import { useMember } from "@/hooks/store/use-member";
 // services
@@ -37,7 +39,9 @@ export const ApprovalRejectionBlock = observer(function ApprovalRejectionBlock({
 
   return (
     <figure className="my-2 flex gap-3 rounded-lg border border-danger-subtle bg-danger-subtle p-3">
-      <Avatar name={nama || "?"} src={getFileURL(penolak?.avatar_url ?? "")} showTooltip={false} />
+      <PlazaAvatarBorder userId={baris.diputuskan_oleh} size={20}>
+        <Avatar name={nama || "?"} src={getFileURL(penolak?.avatar_url ?? "")} showTooltip={false} />
+      </PlazaAvatarBorder>
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <figcaption className="flex flex-wrap items-center gap-x-2 gap-y-1 text-12 text-tertiary">
           <ApprovalStatusChip status="ditolak" />

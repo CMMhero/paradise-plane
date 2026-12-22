@@ -9,6 +9,7 @@ import { observer } from "mobx-react";
 import { cn } from "@plane/utils";
 // components
 import { MemberProfileTrigger } from "@/components/member-profile";
+import { PlazaName } from "@/components/plaza/plaza-cosmetics";
 // hooks
 import { useMember } from "@/hooks/store/use-member";
 import { useUser } from "@/hooks/store/user";
@@ -45,7 +46,9 @@ export const EditorUserMention = observer(function EditorUserMention(props: Prop
       )}
     >
       <MemberProfileTrigger userId={id} openOnHover>
-        <span className="hover:underline">@{userDetails?.display_name}</span>
+        <span className="hover:underline">
+          <PlazaName userId={id}>@{userDetails?.display_name}</PlazaName>
+        </span>
       </MemberProfileTrigger>
     </div>
   );

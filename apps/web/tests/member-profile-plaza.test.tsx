@@ -96,6 +96,10 @@ vi.mock("@plaza/ui/profile-card", () => ({
   ProfileCard: ({ view, actions }: { view: { name: string }; actions: ReactNode }) => (
     <article data-plaza-card={view.name}>{actions}</article>
   ),
+  modelOf: (view: { name: string }) => ({ name: view.name }),
+  ProfileHeader: ({ card, actions }: { card: { name: string }; actions: ReactNode }) => (
+    <header data-plaza-header={card.name}>{actions}</header>
+  ),
 }));
 vi.mock("@plaza/ui/profile-showcase", () => ({ ProfileShowcase: () => <aside>showcase</aside> }));
 vi.mock("@plaza/ui/profiles-api", () => ({ fetchProfile: async () => ({}) }));
@@ -148,38 +152,45 @@ describe("pickMemberProfileMode", () => {
 });
 
 describe("resolvePopoverChange", () => {
-  it("opens the full profile on a press with Plaza on, card open or not", () => {
-    expect(resolvePopoverChange("plaza", false, true, "trigger-press")).toBe("sheet");
-    expect(resolvePopoverChange("plaza", true, false, "trigger-press")).toBe("sheet");
+  it("a press never jumps to the full profile, with Plaza on or off", () => {
+    expect(resolvePopoverChange(false, true, "trigger-press")).toBe("set");
   });
 
-  it("keeps the Space card behaviour with Plaza off", () => {
-    expect(resolvePopoverChange("card", false, true, "trigger-press")).toBe("set");
-    expect(resolvePopoverChange("card", true, false, "trigger-press")).toBe("keep");
+  it("keeps a hover card open when the pointer presses its trigger", () => {
+    expect(resolvePopoverChange(true, false, "trigger-press")).toBe("keep");
   });
 
-  it("lets Escape and outside presses close the hover card either way", () => {
-    expect(resolvePopoverChange("plaza", true, false, "escape-key")).toBe("set");
-    expect(resolvePopoverChange("plaza", true, false, "outside-press")).toBe("set");
+  it("lets Escape and outside presses close the hover card", () => {
+    expect(resolvePopoverChange(true, false, "escape-key")).toBe("set");
+    expect(resolvePopoverChange(true, false, "outside-press")).toBe("set");
   });
 });
 
 describe("MemberProfileTrigger", () => {
-  it("with Plaza on, the hover card's header and View profile open the full profile", () => {
+  it("with Plaza on, the popup is the compact Plaza header card (skeleton while its chunk loads)", () => {
     const html = renderToStaticMarkup(
       <MemberProfileTrigger userId="u1" openOnHover>
         @ana
       </MemberProfileTrigger>
     );
-    expect(html).toContain('<button type="button" tabindex="-1"');
-    expect(html).toContain("details:opens-plaza");
+    expect(html).toContain('aria-busy="true"');
+    expect(html).not.toContain("details:");
+  });
+
+  it("with Plaza on, the loaded popup shows only the header with a View profile action", async () => {
+    state.swr = { data: { name: "Ana", hold: null }, error: undefined };
+    const html = await renderLoaded(<MemberProfileTrigger userId="u1">@ana</MemberProfileTrigger>);
+    expect(html).toContain('data-plaza-header="Ana"');
+    expect(html).toContain("plaza.card.view_profile");
+    expect(html).not.toContain("data-plaza-card");
+    expect(html).not.toContain("showcase");
   });
 
   it("with Plaza off, the card is the plain Space card with its page links", () => {
     state.availability = "not_configured";
     const html = renderToStaticMarkup(<MemberProfileTrigger userId="u1">@ana</MemberProfileTrigger>);
-    expect(html).not.toContain('tabindex="-1"');
     expect(html).toContain("details:links");
+    expect(html).not.toContain('aria-busy="true"');
   });
 });
 
@@ -228,6 +239,24 @@ describe("PlazaProfileView", () => {
     const html = view();
     expect(html).toContain("loading");
     expect(html).not.toContain("data-plaza-card");
+  });
+
+  it("headerOnly renders just the header, without sections or showcase", () => {
+    state.swr = { data: { name: "Ana", hold: null }, error: undefined };
+    const html = renderToStaticMarkup(
+      <PlazaProfileView
+        workspaceSlug="ws"
+        features={undefined}
+        userId="u1"
+        headerOnly
+        headerActions={<a href="/x">full</a>}
+        loading={<p>loading</p>}
+        onUnavailable={() => {}}
+      />
+    );
+    expect(html).toContain('data-plaza-header="Ana"');
+    expect(html).not.toContain("data-plaza-card");
+    expect(html).not.toContain("showcase");
   });
 
   it("hides the showcase of a profile on hold", () => {

@@ -17,6 +17,7 @@ import { cn, getFileURL, getNumberCount, renderFormattedDate, renderFormattedTim
 // components
 import { CountChip } from "@/components/common/count-chip";
 import { DenganKehadiran } from "@/components/chat/titik-kehadiran";
+import { PlazaAvatarBorder, PlazaName } from "@/components/plaza/plaza-cosmetics";
 import { SaklarSuara } from "@/components/notifikasi/saklar-suara";
 // hooks
 import { useMember } from "@/hooks/store/use-member";
@@ -399,7 +400,9 @@ export const DaftarPercakapan = observer(function DaftarPercakapan(props: TDafta
                   >
                     {b.jenis === "dm" ? (
                       <DenganKehadiran userId={b.catatan ? null : b.id}>
-                        <Avatar name={b.nama} src={getFileURL(b.avatar ?? "")} size={48} shape="circle" />
+                        <PlazaAvatarBorder userId={b.id} size={48}>
+                          <Avatar name={b.nama} src={getFileURL(b.avatar ?? "")} size={48} shape="circle" />
+                        </PlazaAvatarBorder>
                       </DenganKehadiran>
                     ) : (
                       <span className="grid size-12 shrink-0 place-items-center rounded-full bg-layer-3 text-secondary">
@@ -413,7 +416,7 @@ export const DaftarPercakapan = observer(function DaftarPercakapan(props: TDafta
                         <span
                           className={cn("truncate text-14 text-primary", adaBaru ? "font-semibold" : "font-medium")}
                         >
-                          {b.nama}
+                          {b.jenis === "dm" ? <PlazaName userId={b.id}>{b.nama}</PlazaName> : b.nama}
                         </span>
                         {b.waktu && b.berisi ? (
                           <span className={cn("shrink-0 text-12", adaBaru ? "text-accent-primary" : "text-tertiary")}>

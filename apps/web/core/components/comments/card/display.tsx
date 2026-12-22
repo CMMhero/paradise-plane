@@ -18,7 +18,7 @@ import { calculateTimeAgo, cn, getFileURL, renderFormattedDate, renderFormattedT
 // components
 import { LiteTextEditor } from "@/components/editor/lite-text";
 import { MemberProfileTrigger } from "@/components/member-profile";
-import { PlazaName } from "@/components/plaza/plaza-cosmetics";
+import { PlazaAvatarBorder, PlazaName } from "@/components/plaza/plaza-cosmetics";
 import { PratinjauTautanHtml } from "@/components/pratinjau-tautan/kartu";
 // local imports
 import { CommentReactions } from "../comment-reaction";
@@ -122,7 +122,9 @@ export const CommentCardDisplay = observer(function CommentCardDisplay(props: TC
       )}
       <div className="relative mb-3 flex w-full items-center gap-2">
         <MemberProfileTrigger userId={comment?.actor} className="shrink-0">
-          <Avatar size="sm" name={displayName} src={getFileURL(avatarUrl)} className="shrink-0" />
+          <PlazaAvatarBorder userId={comment?.actor} size={16}>
+            <Avatar size="sm" name={displayName} src={getFileURL(avatarUrl)} className="shrink-0" />
+          </PlazaAvatarBorder>
         </MemberProfileTrigger>
         <div className="flex flex-1 flex-wrap items-center gap-1">
           <MemberProfileTrigger userId={comment?.actor}>

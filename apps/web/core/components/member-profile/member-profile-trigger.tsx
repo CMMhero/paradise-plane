@@ -15,12 +15,11 @@
  *   apa adanya tanpa kartu: tidak ada profil yang bisa dibuka.
  * - Klik tidak bocor ke induk (kartu kanban, baris tabel, tautan work item).
  * - Data profil baru diminta saat kartu dibuka (lihat `useMemberProfile`).
- * - Plaza nyala (profile-mode.ts): klik/tap pada orangnya membuka profil Plaza
- *   lengkap (`MemberProfileSheet`). Kartu hover (mention, sebutan di Obrolan)
- *   tetap kartu ringkas dalam bingkai Plaza orangnya; klik pada kepalanya atau
- *   "View profile" membuka profil lengkapnya. Di layar sentuh tidak ada hover,
- *   jadi tap pertama langsung membuka profil lengkap. Plaza mati, belum
- *   diketahui, atau orangnya tanpa profil Plaza: kartu ringkas seperti biasa.
+ * - Plaza nyala (profile-mode.ts): popup (hover maupun klik/tap) adalah versi
+ *   kecil profil Plaza orangnya: hanya kepalanya, dalam bingkai dan latar
+ *   Plaza-nya (`PlazaCompactCard`). "View profile" di dalamnya membuka profil
+ *   lengkap (`MemberProfileSheet`). Plaza mati, belum diketahui, atau orangnya
+ *   tanpa profil Plaza: kartu ringkas Space seperti biasa.
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -44,6 +43,7 @@ import { isListableMember } from "@/store/member/utils";
 // local
 import { MemberProfileDetails } from "./member-profile-details";
 import { loadPlazaProfileView, MemberProfileSheet } from "./member-profile-sheet";
+import { PlazaCompactCard } from "./plaza-compact-card";
 import { resolvePopoverChange, useMemberProfileMode } from "./profile-mode";
 import { useMemberProfile } from "./use-member-profile";
 
@@ -63,6 +63,8 @@ const HOVER_OPEN_DELAY_MS = 350;
 const HOVER_CLOSE_DELAY_MS = 150;
 /** Lebar dan padding kartu; sama dengan panel bawaan propel, jadi tampilan biasa tidak berubah. */
 const CARD_BODY_CLASS = "flex w-72 max-w-full flex-col gap-3 p-4";
+/** Popup kepala profil Plaza: kepalanya membawa ruangnya sendiri, jadi paddingnya tipis. */
+const COMPACT_BODY_CLASS = "flex w-80 max-w-full flex-col gap-2 p-2";
 /** Kartu ringkas di dalam dialog (orang tanpa profil Plaza): selebar dialognya. */
 const SHEET_CARD_BODY_CLASS = "flex w-full flex-col gap-3 p-4";
 
@@ -75,11 +77,9 @@ const framedCard = (userId: string, body: ReactNode, bodyClassName = CARD_BODY_C
 type TCardHeaderProps = {
   workspaceSlug: string;
   userId: string;
-  /** Plaza nyala: kepala kartu (avatar + nama) membuka profil lengkap. */
-  onOpenProfile?: () => void;
 };
 
-const CardHeader = observer(function CardHeader({ workspaceSlug, userId, onOpenProfile }: TCardHeaderProps) {
+const CardHeader = observer(function CardHeader({ workspaceSlug, userId }: TCardHeaderProps) {
   const { t } = useTranslation();
   const { getUserDetails } = useMember();
   const { isModuleEnabled } = useParadiseModules();
@@ -91,7 +91,7 @@ const CardHeader = observer(function CardHeader({ workspaceSlug, userId, onOpenP
   // Kehadiran datang dari soket obrolan; tanpa modul chat statusnya tidak bermakna.
   const showPresence = isModuleEnabled("chat");
   // Cincin avatar dan gaya nama Plaza; bingkai dan latarnya membungkus seluruh kartu (`frame` di bawah).
-  const header = (
+  return (
     <MemberProfileHeader
       avatar={
         <DenganKehadiran userId={showPresence ? userId : null}>
@@ -123,19 +123,6 @@ const CardHeader = observer(function CardHeader({ workspaceSlug, userId, onOpenP
       }
     />
   );
-  if (!onOpenProfile) return header;
-  // Sasaran klik untuk pointer saja: "View profile" di bawahnya adalah jalur keyboard yang sama,
-  // jadi kepala kartu tidak jadi tab stop kedua.
-  return (
-    <button
-      type="button"
-      tabIndex={-1}
-      onClick={onOpenProfile}
-      className="-m-1.5 cursor-pointer rounded-md p-1.5 text-left transition-colors hover:bg-layer-transparent-hover"
-    >
-      {header}
-    </button>
-  );
 });
 
 export const MemberProfileTrigger = observer(function MemberProfileTrigger({
@@ -152,6 +139,9 @@ export const MemberProfileTrigger = observer(function MemberProfileTrigger({
   const mode = useMemberProfileMode();
   const [isOpen, setIsOpen] = useState(false);
   const [isSheetOpen, setIsSheetOpen] = useState(false);
+  // Orangnya tanpa profil Plaza (atau chunk gagal): popup jadi kartu ringkas Space.
+  const [compactUnavailable, setCompactUnavailable] = useState(false);
+  const toSpaceCard = useCallback(() => setCompactUnavailable(true), []);
   const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const clearHoverTimer = useCallback(() => {
@@ -181,21 +171,19 @@ export const MemberProfileTrigger = observer(function MemberProfileTrigger({
   // Base UI's trigger toggles on click, but with openOnHover the card is usually
   // already open by the time the pointer presses it, so a toggle would close the
   // card the user just reached for. A press only opens; Escape, an outside press
-  // or leaving the card close it. With Plaza on a press opens the full profile instead.
+  // or leaving the card close it.
   const onOpenChange = useCallback(
     (next: boolean, details: { reason: string }) => {
       clearHoverTimer();
-      const action = resolvePopoverChange(mode, openOnHover, next, details.reason);
-      if (action === "sheet") openSheet();
-      else if (action === "set") setIsOpen(next);
+      if (resolvePopoverChange(openOnHover, next, details.reason) === "set") setIsOpen(next);
     },
-    [clearHoverTimer, openOnHover, mode, openSheet]
+    [clearHoverTimer, openOnHover]
   );
 
   const user = userId ? getUserDetails(userId) : undefined;
   const slug = workspaceSlug?.toString();
   if (!userId || !slug || !user || !isListableMember(user)) return <>{children}</>;
-  const onOpenProfile = mode === "plaza" ? openSheet : undefined;
+  const compact = mode === "plaza" && !compactUnavailable;
 
   return (
     <>
@@ -210,17 +198,21 @@ export const MemberProfileTrigger = observer(function MemberProfileTrigger({
           openOnHover ? { onMouseEnter: () => hoverTo(true), onMouseLeave: () => hoverTo(false) } : undefined
         }
         // Bingkai + latar Plaza orangnya untuk seluruh kartu, seperti kartu profil di Plaza.
-        frame={(body) => framedCard(userId, body)}
+        frame={(body) => framedCard(userId, body, compact ? COMPACT_BODY_CLASS : CARD_BODY_CLASS)}
         card={
-          <>
-            <CardHeader workspaceSlug={slug} userId={userId} onOpenProfile={onOpenProfile} />
-            <MemberProfileDetails
+          compact ? (
+            <PlazaCompactCard
               workspaceSlug={slug}
               userId={userId}
-              onNavigate={() => setIsOpen(false)}
-              onOpenProfile={onOpenProfile}
+              onOpenProfile={openSheet}
+              onUnavailable={toSpaceCard}
             />
-          </>
+          ) : (
+            <>
+              <CardHeader workspaceSlug={slug} userId={userId} />
+              <MemberProfileDetails workspaceSlug={slug} userId={userId} onNavigate={() => setIsOpen(false)} />
+            </>
+          )
         }
       >
         {children}

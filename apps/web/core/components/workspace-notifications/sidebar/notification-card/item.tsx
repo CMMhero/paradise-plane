@@ -18,6 +18,7 @@ import { useNotification } from "@/hooks/store/notifications/use-notification";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useProject } from "@/hooks/store/use-project";
 import { useWorkspace } from "@/hooks/store/use-workspace";
+import { PlazaAvatarBorder } from "@/components/plaza/plaza-cosmetics";
 import { useAppRouter } from "@/hooks/use-app-router";
 // local imports
 import { NotificationContent } from "./content";
@@ -156,14 +157,16 @@ export const NotificationItem = observer(function NotificationItem({
       />
       <span className="relative flex size-8 shrink-0 items-center justify-center rounded-full bg-layer-1">
         {triggeredBy ? (
-          <Avatar
-            name={triggeredBy.display_name || triggeredBy.first_name}
-            src={getFileURL(triggeredBy.avatar_url)}
-            size={32}
-            shape="circle"
-            showTooltip={false}
-            className="text-caption-sm-medium"
-          />
+          <PlazaAvatarBorder userId={triggeredBy.id} size={32}>
+            <Avatar
+              name={triggeredBy.display_name || triggeredBy.first_name}
+              src={getFileURL(triggeredBy.avatar_url)}
+              size={32}
+              shape="circle"
+              showTooltip={false}
+              className="text-caption-sm-medium"
+            />
+          </PlazaAvatarBorder>
         ) : isDeadline ? (
           <CalendarClock className="size-4 text-tertiary" aria-hidden />
         ) : null}

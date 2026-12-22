@@ -27,6 +27,7 @@ import { DateDropdown } from "@/components/dropdowns/date";
 import { EstimateDropdown } from "@/components/dropdowns/estimate";
 import { ButtonAvatars } from "@/components/dropdowns/member/avatar";
 import { MemberProfileTrigger } from "@/components/member-profile";
+import { PlazaName } from "@/components/plaza/plaza-cosmetics";
 import { PriorityDropdown } from "@/components/dropdowns/priority";
 import { StateDropdown } from "@/components/dropdowns/state/dropdown";
 // hooks
@@ -159,9 +160,12 @@ export const IssueDetailsSidebar = observer(function IssueDetailsSidebar(props: 
                 <div className="flex gap-2 px-2">
                   <MemberProfileTrigger userId={createdByDetails.id} className="min-w-0 gap-2">
                     <ButtonAvatars showTooltip={false} userIds={createdByDetails.id} />
-                    <span className="truncate text-body-xs-regular leading-5 hover:underline">
+                    <PlazaName
+                      userId={createdByDetails.id}
+                      className="truncate text-body-xs-regular leading-5 hover:underline"
+                    >
                       {createdByDetails?.display_name}
-                    </span>
+                    </PlazaName>
                   </MemberProfileTrigger>
                 </div>
               </SidebarPropertyListItem>

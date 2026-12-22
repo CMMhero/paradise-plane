@@ -159,7 +159,9 @@ const gambarPil = (
     case "sebut":
       return (
         <MemberProfileTrigger userId={pil.id} className="align-baseline" openOnHover>
-          <span className={gayaSebutan(ctx.terang, !!ctx.sayaId && pil.id === ctx.sayaId)}>{pil.isi}</span>
+          <span className={gayaSebutan(ctx.terang, !!ctx.sayaId && pil.id === ctx.sayaId)}>
+            <PlazaName userId={pil.id}>{pil.isi}</PlazaName>
+          </span>
         </MemberProfileTrigger>
       );
     case "semua":

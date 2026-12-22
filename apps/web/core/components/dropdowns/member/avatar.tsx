@@ -14,10 +14,14 @@ import { Avatar, AvatarGroup } from "@plane/ui";
 import { cn, getFileURL } from "@plane/utils";
 // components
 import { MemberProfileTrigger } from "@/components/member-profile/member-profile-trigger";
+import { PlazaAvatarBorder } from "@/components/plaza/plaza-cosmetics";
 // hooks
 import { useMember } from "@/hooks/store/use-member";
 
 type TAvatarSize = "sm" | "md" | "base" | "lg" | number;
+
+const AVATAR_PX = { sm: 16, md: 20, base: 24, lg: 28 } as const;
+const avatarPx = (size: TAvatarSize | undefined): number => (typeof size === "number" ? size : AVATAR_PX[size ?? "md"]);
 
 type AvatarProps = {
   showTooltip: boolean;
@@ -40,13 +44,16 @@ const MemberAvatar = observer(function MemberAvatar({ userId, showProfileCard, s
   const { getUserDetails } = useMember();
   const userDetails = getUserDetails(userId);
   if (!userDetails) return null;
+  // Cincin Plaza orangnya; bawaan = avatarnya saja, jadi AvatarGroup tetap memberi `size` lewat cloneElement.
   const avatar = (
-    <Avatar
-      src={getFileURL(userDetails.avatar_url ?? "")}
-      name={userDetails.display_name}
-      size={size}
-      showTooltip={showTooltip}
-    />
+    <PlazaAvatarBorder userId={userId} size={avatarPx(size)}>
+      <Avatar
+        src={getFileURL(userDetails.avatar_url ?? "")}
+        name={userDetails.display_name}
+        size={size}
+        showTooltip={showTooltip}
+      />
+    </PlazaAvatarBorder>
   );
   if (!showProfileCard) return avatar;
   return (

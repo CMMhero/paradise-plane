@@ -20,6 +20,7 @@ import { getFileURL, renderFormattedDate } from "@plane/utils";
 // components
 import { ListItem } from "@/components/core/list";
 import { MemberProfileTrigger } from "@/components/member-profile";
+import { PlazaAvatarBorder } from "@/components/plaza/plaza-cosmetics";
 // hooks
 import { useMember } from "@/hooks/store/use-member";
 import { usePlatformOS } from "@/hooks/use-platform-os";
@@ -125,7 +126,9 @@ export const ApprovalQueueRow = observer(function ApprovalQueueRow(props: TAppro
             >
               <span className="flex cursor-default items-center gap-2 text-13 text-tertiary">
                 <MemberProfileTrigger userId={baris.pemohon.id} className="rounded-full">
-                  <Avatar name={namaPemohon} src={getFileURL(pemohon?.avatar_url ?? "")} showTooltip={false} />
+                  <PlazaAvatarBorder userId={baris.pemohon.id} size={20}>
+                    <Avatar name={namaPemohon} src={getFileURL(pemohon?.avatar_url ?? "")} showTooltip={false} />
+                  </PlazaAvatarBorder>
                 </MemberProfileTrigger>
                 <span className="hidden whitespace-nowrap md:inline">{renderFormattedDate(baris.created_at)}</span>
               </span>

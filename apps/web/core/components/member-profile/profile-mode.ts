@@ -5,8 +5,9 @@
  * See the LICENSE file for details.
  *
  * Apa yang dibuka klik pada seseorang di Space:
- * - `plaza`: profil Plaza lengkap orangnya (sampul, level, statistik, koleksi)
- *   di dialog Space, dengan aksi Space di bawahnya (`MemberProfileSheet`).
+ * - `plaza`: popup kecil berisi kepala profil Plaza orangnya (`PlazaCompactCard`);
+ *   "View profile" di dalamnya membuka profil lengkap di dialog Space
+ *   (`MemberProfileSheet`).
  * - `card`: kartu anggota ringkas Space seperti biasa.
  * `plaza` hanya bila Plaza terbuka bagi pemirsa dan fitur Profiles nyala. Selama
  * jawabannya belum datang: `card`, supaya klik tidak pernah menunggu Plaza.
@@ -33,20 +34,12 @@ export function useMemberProfileMode(): TMemberProfileMode {
 
 /**
  * Apa yang dilakukan perubahan popover (alasan dari Base UI: "trigger-press",
- * "outside-press", "escape-key", ...):
- * - `sheet`: Plaza nyala dan orangnya ditekan (mouse, tap, Enter): buka profil
- *   lengkap, dari kartu hover yang sedang terbuka maupun tidak.
+ * "outside-press", "escape-key", ...). Popup kecil sama di kedua mode (Plaza:
+ * kepala profil Plaza; biasa: kartu ringkas Space), jadi tekan pemicu tidak
+ * pernah melompat ke profil lengkap; itu aksi "View profile" di dalam popup.
  * - `keep`: kartu hover sudah terbuka saat pointer menekan pemicunya; trigger
  *   Base UI akan menutupnya, padahal orangnya baru meraih kartu itu.
  * - `set`: ikuti Base UI.
  */
-export const resolvePopoverChange = (
-  mode: TMemberProfileMode,
-  openOnHover: boolean,
-  next: boolean,
-  reason: string
-): "sheet" | "keep" | "set" => {
-  if (reason !== "trigger-press") return "set";
-  if (mode === "plaza") return "sheet";
-  return !next && openOnHover ? "keep" : "set";
-};
+export const resolvePopoverChange = (openOnHover: boolean, next: boolean, reason: string): "keep" | "set" =>
+  reason === "trigger-press" && !next && openOnHover ? "keep" : "set";

@@ -8,9 +8,13 @@
 import type { ReactNode } from "react";
 import { X } from "lucide-react";
 import { cn } from "@plane/utils";
+// components
+import { PlazaName } from "@/components/plaza/plaza-cosmetics";
 
 type Props = {
   nama: string;
+  /** Pengirim yang dikutip: namanya tampil dalam gaya Plaza-nya. Kosong = teks biasa. */
+  idPengirim?: string | null;
   /** Ikon kecil di depan nama, misalnya pensil saat menyunting. */
   ikon?: ReactNode;
   /** Teks kutipan, sudah diterjemahkan ("Lampiran", "Pesan dihapus") bila perlu. */
@@ -36,7 +40,7 @@ type Props = {
  * lurus. Jangan beri garis itu `rounded-*` sendiri.
  */
 export function KutipanBalasan(props: Props) {
-  const { nama, ikon, isi, terang = false, miring = false, onBuka, onBatal, labelBatal } = props;
+  const { nama, idPengirim, ikon, isi, terang = false, miring = false, onBuka, onBatal, labelBatal } = props;
   const latar = terang ? "bg-black/15" : "bg-accent-subtle";
   const latarHover = terang ? "hover:bg-black/25" : "hover:bg-accent-subtle-hover";
 
@@ -49,7 +53,7 @@ export function KutipanBalasan(props: Props) {
         )}
       >
         {ikon}
-        <span className="truncate">{nama}</span>
+        <span className="truncate">{idPengirim ? <PlazaName userId={idPengirim}>{nama}</PlazaName> : nama}</span>
       </span>
       <span
         className={cn(

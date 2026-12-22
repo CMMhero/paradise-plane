@@ -6,6 +6,7 @@
 
 // components
 import { MemberProfileTrigger } from "@/components/member-profile";
+import { PlazaName } from "@/components/plaza/plaza-cosmetics";
 // hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 
@@ -31,7 +32,9 @@ export function IssueUser(props: TIssueUser) {
         <span className="font-medium text-primary">{customUserName}</span>
       ) : (
         <MemberProfileTrigger userId={activity.actor_detail?.id}>
-          <span className="font-medium text-primary hover:underline">{activity.actor_detail?.display_name}</span>
+          <PlazaName userId={activity.actor_detail?.id} className="font-medium text-primary hover:underline">
+            {activity.actor_detail?.display_name}
+          </PlazaName>
         </MemberProfileTrigger>
       )}
     </>

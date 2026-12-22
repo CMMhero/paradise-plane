@@ -14,6 +14,8 @@ import type { IUserLite } from "@plane/types";
 import { ComboDropDown } from "@plane/ui";
 // helpers
 import { cn } from "@plane/utils";
+// components
+import { PlazaName } from "@/components/plaza/plaza-cosmetics";
 // hooks
 import { useDropdown } from "@/hooks/use-dropdown";
 // local imports
@@ -116,6 +118,13 @@ export const MemberDropdownBase = observer(function MemberDropdownBase(props: TM
   // profil, panah ini jadi satu-satunya sasaran klik untuk membuka pemilih.
   const showArrow = dropdownArrow || (showProfileCard && hasMembers && !hasText && !disabled);
 
+  // Satu orang yang namanya tampil di tombol: namanya ikut gaya Plaza-nya.
+  const renderDisplayName = () => {
+    const text = getDisplayName(value, showUserDetails, placeholder);
+    const singleId = Array.isArray(value) ? (value.length === 1 ? value[0] : null) : showUserDetails ? value : null;
+    return singleId && getUserDetails(singleId) ? <PlazaName userId={singleId}>{text}</PlazaName> : text;
+  };
+
   const buttonContent = (
     <DropdownButton
       className={buttonClassName}
@@ -130,9 +139,7 @@ export const MemberDropdownBase = observer(function MemberDropdownBase(props: TM
         <ButtonAvatars showTooltip={showTooltip} userIds={value} icon={icon} showProfileCard={showProfileCard} />
       )}
       {hasText && (
-        <span className="flex-grow truncate text-left text-caption-sm-medium leading-5">
-          {getDisplayName(value, showUserDetails, placeholder)}
-        </span>
+        <span className="flex-grow truncate text-left text-caption-sm-medium leading-5">{renderDisplayName()}</span>
       )}
       {showArrow && (
         <ChevronDownIcon className={cn("h-2.5 w-2.5 flex-shrink-0", dropdownArrowClassName)} aria-hidden="true" />
@@ -184,9 +191,7 @@ export const MemberDropdownBase = observer(function MemberDropdownBase(props: TM
           aria-label={hasText ? undefined : placeholder}
         >
           {hasText && (
-            <span className="flex-grow truncate text-left text-caption-sm-medium leading-5">
-              {getDisplayName(value, showUserDetails, placeholder)}
-            </span>
+            <span className="flex-grow truncate text-left text-caption-sm-medium leading-5">{renderDisplayName()}</span>
           )}
           {(dropdownArrow || !hasText) && (
             <ChevronDownIcon className={cn("h-2.5 w-2.5 flex-shrink-0", dropdownArrowClassName)} aria-hidden="true" />

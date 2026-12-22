@@ -1232,6 +1232,7 @@ function ChatPage() {
             >
               {membalas && !menyunting ? (
                 <KutipanBalasan
+                  idPengirim={membalas.pengirim}
                   nama={
                     membalas.pengirim && membalas.pengirim === currentUser?.id
                       ? t("chat_ui.you")
