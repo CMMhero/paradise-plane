@@ -1700,9 +1700,23 @@
         "estimate_point": "estimate",
         "start_date": "start date",
         "target_date": "due date",
-        "description_html": "description"
-      }
-    }
+        "description_html": "description",
+        "state_id": "stav",
+        "parent_id": "nadradená položka",
+        "relations": "{count, plural, one {väzbu} other {# väzieb}}"
+      },
+      "ai_filled": "Vyplnené AI. Pred uložením skontrolujte."
+    },
+    "toast_links_failed_title": "Niektoré väzby sa nepridali",
+    "toast_links_failed": "{count, plural, one {Jednu väzbu alebo modul sa nepodarilo pridať} other {# väzieb alebo modulov sa nepodarilo pridať}}. Pridajte ich z pracovnej položky.",
+    "relations_label": "Väzby",
+    "relation_types": {
+      "relates_to": "Súvisí s",
+      "blocked_by": "Blokované",
+      "blocking": "Blokuje",
+      "duplicate": "Duplikát"
+    },
+    "remove_relation": "Odstrániť {relation}"
   },
   "laporan_progres": {
     "nav": "Progress report",

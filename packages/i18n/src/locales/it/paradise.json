@@ -1700,9 +1700,23 @@
         "estimate_point": "estimate",
         "start_date": "start date",
         "target_date": "due date",
-        "description_html": "description"
-      }
-    }
+        "description_html": "description",
+        "state_id": "stato",
+        "parent_id": "elemento padre",
+        "relations": "{count, plural, one {una relazione} other {# relazioni}}"
+      },
+      "ai_filled": "Compilato dall'IA. Controlla prima di salvare."
+    },
+    "toast_links_failed_title": "Alcuni collegamenti non sono stati aggiunti",
+    "toast_links_failed": "{count, plural, one {Non è stato possibile aggiungere una relazione o un modulo} other {Non è stato possibile aggiungere # relazioni o moduli}}. Aggiungili dall'elemento di lavoro.",
+    "relations_label": "Relazioni",
+    "relation_types": {
+      "relates_to": "Correlato a",
+      "blocked_by": "Bloccato da",
+      "blocking": "Blocca",
+      "duplicate": "Duplicato di"
+    },
+    "remove_relation": "Rimuovi {relation}"
   },
   "laporan_progres": {
     "nav": "Progress report",

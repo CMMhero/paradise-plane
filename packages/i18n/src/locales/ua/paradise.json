@@ -1700,9 +1700,23 @@
         "estimate_point": "estimate",
         "start_date": "start date",
         "target_date": "due date",
-        "description_html": "description"
-      }
-    }
+        "description_html": "description",
+        "state_id": "статус",
+        "parent_id": "батьківський елемент",
+        "relations": "{count, plural, one {зв'язок} other {зв'язків: #}}"
+      },
+      "ai_filled": "Заповнено ШІ. Перевірте перед збереженням."
+    },
+    "toast_links_failed_title": "Деякі зв'язки не додано",
+    "toast_links_failed": "{count, plural, one {Не вдалося додати один зв'язок або модуль} other {Не вдалося додати зв'язків або модулів: #}}. Додайте їх у робочому елементі.",
+    "relations_label": "Зв'язки",
+    "relation_types": {
+      "relates_to": "Пов'язано з",
+      "blocked_by": "Заблоковано",
+      "blocking": "Блокує",
+      "duplicate": "Дублікат"
+    },
+    "remove_relation": "Прибрати {relation}"
   },
   "laporan_progres": {
     "nav": "Progress report",

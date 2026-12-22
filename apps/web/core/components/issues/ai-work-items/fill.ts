@@ -5,10 +5,14 @@
  */
 
 import type { TIssue } from "@plane/types";
-import type { TAIFillSuggestion } from "@/services/ai-work-items.service";
+import type { TAIFillSuggestion, TAIRelation } from "@/services/ai-work-items.service";
 
-/** Bidang yang boleh diisi AI, dalam urutan ringkasan toast. Judul, state, project, dan induk tidak pernah. */
+/**
+ * Bidang yang boleh diisi AI, dalam urutan ringkasan toast. Judul dan project tidak pernah; bidang
+ * yang sudah diisi pengguna juga tidak pernah. Relasi bukan bidang formulir: lihat `relations` usulan.
+ */
 export const AI_FILL_FIELDS = [
+  "state_id",
   "priority",
   "label_ids",
   "module_ids",
@@ -16,6 +20,7 @@ export const AI_FILL_FIELDS = [
   "estimate_point",
   "start_date",
   "target_date",
+  "parent_id",
   "description_html",
 ] as const;
 
@@ -37,6 +42,9 @@ export const isEmptyDescription = (html: string | undefined) =>
   !html || (!/<(img|image-component)\b/i.test(html) && html.replace(/<[^>]*>|&nbsp;|\s/g, "") === "");
 
 const FILL_RULES: { [K in TAIFillField]: TFillRule<K> } = {
+  // State kosong ("") = state bawaan project; server tidak mengirim bawaan sebagai usulan di mode isi.
+  state_id: { isEmpty: (value) => !value, suggested: (s) => s.state_id || null },
+  parent_id: { isEmpty: (value) => !value, suggested: (s) => s.parent_id || null },
   priority: {
     isEmpty: (value) => !value || value === "none",
     suggested: (s) => (s.priority === "none" ? null : s.priority),
@@ -62,13 +70,19 @@ const fillField = <K extends TAIFillField>(
   return rule.isEmpty(current[field]) ? rule.suggested(suggestion) : null;
 };
 
+export type TFillOptions = {
+  /** Penerima kalau formulir dan usulan sama-sama kosong: biasanya `[saya]` bila saya boleh ditugaskan. */
+  defaultAssigneeIds?: string[];
+};
+
 /**
  * Terapkan usulan AI hanya ke bidang yang dibiarkan kosong. `next` = nilai formulir sesudahnya,
- * `filledFields` = bidang yang benar-benar berubah (untuk ringkasan dan Undo).
+ * `filledFields` = bidang yang benar-benar berubah (untuk ringkasan, tanda AI, dan Undo).
  */
 export const applyFillSuggestion = (
   current: TAIFillValues,
-  suggestion: TAIFillSuggestion
+  suggestion: TAIFillSuggestion,
+  options: TFillOptions = {}
 ): { next: TAIFillValues; filledFields: TAIFillField[] } => {
   const next: TAIFillValues = { ...current };
   const filled = new Set<TAIFillField>();
@@ -77,6 +91,11 @@ export const applyFillSuggestion = (
     if (value === null) continue;
     Object.assign(next, { [field]: value });
     filled.add(field);
+  }
+  const fallback = options.defaultAssigneeIds ?? [];
+  if (!filled.has("assignee_ids") && isEmptyList(current.assignee_ids) && fallback.length > 0) {
+    next.assignee_ids = [...fallback];
+    filled.add("assignee_ids");
   }
   // Tanggal usulan tidak boleh membalik tanggal yang sudah diisi pengguna.
   if (next.start_date && next.target_date && next.start_date > next.target_date) {
@@ -90,6 +109,8 @@ export const applyFillSuggestion = (
 
 /** Nilai bidang isi dari formulir, untuk `applyFillSuggestion` dan untuk Undo. */
 export const pickFillValues = (values: Partial<TIssue>): TAIFillValues => ({
+  state_id: values.state_id ?? "",
+  parent_id: values.parent_id ?? null,
   priority: values.priority ?? null,
   label_ids: values.label_ids ?? [],
   module_ids: values.module_ids ?? null,
@@ -99,3 +120,13 @@ export const pickFillValues = (values: Partial<TIssue>): TAIFillValues => ({
   target_date: values.target_date ?? null,
   description_html: values.description_html,
 });
+
+/** Relasi usulan yang belum ada di daftar tertunda, tanpa duplikat (satu relasi per target). */
+export const mergeRelations = (pending: TAIRelation[], suggested: TAIRelation[]): TAIRelation[] => {
+  const result = [...pending];
+  for (const relation of suggested) {
+    if (!relation.issue_id || result.some((r) => r.issue_id === relation.issue_id)) continue;
+    result.push({ relation_type: relation.relation_type, issue_id: relation.issue_id, index: null });
+  }
+  return result;
+};

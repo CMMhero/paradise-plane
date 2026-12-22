@@ -25,6 +25,7 @@ import { MemberDropdown } from "@/components/dropdowns/member/dropdown";
 import { ModuleDropdown } from "@/components/dropdowns/module/dropdown";
 import { PriorityDropdown } from "@/components/dropdowns/priority";
 import { StateDropdown } from "@/components/dropdowns/state/dropdown";
+import { AIFilledMark } from "@/components/issues/ai-work-items/ai-filled-mark";
 import { ParentIssuesListModal } from "@/components/issues/parent-issues-list-modal";
 import { PrivateToggleButton } from "@/components/issues/privat/private-toggle-button";
 import { IssueLabelSelect } from "@/components/issues/select";
@@ -52,6 +53,8 @@ type TIssueDefaultPropertiesProps = {
   setSelectedParentIssue: (issue: ISearchIssueResponse) => void;
   /** Aksi tambahan di ujung baris properti (mis. isi dengan AI). */
   children?: ReactNode;
+  /** Bidang yang nilainya masih hasil "Isi dengan AI": diberi tanda kecil untuk ditinjau. */
+  aiFilledFields?: ReadonlySet<string>;
 };
 
 export const IssueDefaultProperties = observer(function IssueDefaultProperties(props: TIssueDefaultPropertiesProps) {
@@ -68,7 +71,10 @@ export const IssueDefaultProperties = observer(function IssueDefaultProperties(p
     handleFormChange,
     setSelectedParentIssue,
     children,
+    aiFilledFields,
   } = props;
+  const aiMark = (field: string) =>
+    aiFilledFields?.has(field) ? <AIFilledMark className="absolute -top-1.5 -right-1.5 z-[1]" /> : null;
   // states
   const [parentIssueListModalOpen, setParentIssueListModalOpen] = useState(false);
   // store hooks
@@ -109,7 +115,8 @@ export const IssueDefaultProperties = observer(function IssueDefaultProperties(p
         control={control}
         name="state_id"
         render={({ field: { value, onChange } }) => (
-          <div className="h-7 sentuh:h-10">
+          <div className="relative h-7 sentuh:h-10">
+            {aiMark("state_id")}
             <StateDropdown
               value={value}
               onChange={(stateId) => {
@@ -128,7 +135,8 @@ export const IssueDefaultProperties = observer(function IssueDefaultProperties(p
         control={control}
         name="priority"
         render={({ field: { value, onChange } }) => (
-          <div className="h-7 sentuh:h-10">
+          <div className="relative h-7 sentuh:h-10">
+            {aiMark("priority")}
             <PriorityDropdown
               value={value}
               onChange={(priority) => {
@@ -145,7 +153,8 @@ export const IssueDefaultProperties = observer(function IssueDefaultProperties(p
         control={control}
         name="assignee_ids"
         render={({ field: { value, onChange } }) => (
-          <div className="h-7 sentuh:h-10">
+          <div className="relative h-7 sentuh:h-10">
+            {aiMark("assignee_ids")}
             <MemberDropdown
               projectId={projectId ?? undefined}
               memberIds={opsiAssignee}
@@ -170,7 +179,8 @@ export const IssueDefaultProperties = observer(function IssueDefaultProperties(p
         control={control}
         name="label_ids"
         render={({ field: { value, onChange } }) => (
-          <div className="h-7 sentuh:h-10">
+          <div className="relative h-7 sentuh:h-10">
+            {aiMark("label_ids")}
             <IssueLabelSelect
               value={value}
               onChange={(labelIds) => {
@@ -188,7 +198,8 @@ export const IssueDefaultProperties = observer(function IssueDefaultProperties(p
         control={control}
         name="start_date"
         render={({ field: { value, onChange } }) => (
-          <div className="h-7 sentuh:h-10">
+          <div className="relative h-7 sentuh:h-10">
+            {aiMark("start_date")}
             <DateDropdown
               value={value}
               onChange={(date) => {
@@ -207,7 +218,8 @@ export const IssueDefaultProperties = observer(function IssueDefaultProperties(p
         control={control}
         name="target_date"
         render={({ field: { value, onChange } }) => (
-          <div className="h-7 sentuh:h-10">
+          <div className="relative h-7 sentuh:h-10">
+            {aiMark("target_date")}
             <DateDropdown
               value={value}
               onChange={(date) => {
@@ -248,7 +260,8 @@ export const IssueDefaultProperties = observer(function IssueDefaultProperties(p
           control={control}
           name="module_ids"
           render={({ field: { value, onChange } }) => (
-            <div className="h-7 sentuh:h-10">
+            <div className="relative h-7 sentuh:h-10">
+              {aiMark("module_ids")}
               <ModuleDropdown
                 projectId={projectId ?? undefined}
                 value={value ?? []}
@@ -271,7 +284,8 @@ export const IssueDefaultProperties = observer(function IssueDefaultProperties(p
           control={control}
           name="estimate_point"
           render={({ field: { value, onChange } }) => (
-            <div className="h-7 sentuh:h-10">
+            <div className="relative h-7 sentuh:h-10">
+              {aiMark("estimate_point")}
               <EstimateDropdown
                 value={value || undefined}
                 onChange={(estimatePoint) => {
@@ -304,7 +318,8 @@ export const IssueDefaultProperties = observer(function IssueDefaultProperties(p
           )}
         />
       )}
-      <div className="h-7 sentuh:h-10">
+      <div className="relative h-7 sentuh:h-10">
+        {aiMark("parent_id")}
         {parentId ? (
           <CustomMenu
             customButton={
