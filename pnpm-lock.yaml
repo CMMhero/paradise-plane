@@ -1177,6 +1177,9 @@ importers:
       '@plane/utils':
         specifier: workspace:*
         version: link:../../packages/utils
+      '@plaza/contracts':
+        specifier: workspace:*
+        version: link:../../packages/plaza-contracts
       '@plaza/ui':
         specifier: workspace:*
         version: link:../../packages/plaza-ui

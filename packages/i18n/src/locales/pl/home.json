@@ -85,6 +85,13 @@
       "cycles": "Aktywne cykle",
       "cycles_empty": "Żaden cykl nie jest aktywny.",
       "view_all": "Zobacz wszystko"
+    },
+    "wrapped": {
+      "title": "Twój Wrapped {year} jest gotowy",
+      "description": "Twój rok w Paradise w kilkunastu slajdach: XP, najlepszy los i twoja persona.",
+      "cta": "Obejrzyj teraz",
+      "dismiss": "Zamknij",
+      "region": "Plaza Wrapped {year}"
     }
   }
 }
