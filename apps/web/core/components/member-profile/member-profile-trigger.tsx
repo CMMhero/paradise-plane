@@ -28,6 +28,7 @@ import { Avatar } from "@plane/ui";
 import { getFileURL } from "@plane/utils";
 // components
 import { DenganKehadiran, StatusKehadiranTeks } from "@/components/chat/titik-kehadiran";
+import { PlazaAvatarBorder, PlazaName, PlazaProfileFrame } from "@/components/plaza/plaza-cosmetics";
 // hooks
 import { useMember } from "@/hooks/store/use-member";
 import { useUser } from "@/hooks/store/user";
@@ -64,35 +65,40 @@ const CardHeader = observer(function CardHeader({ workspaceSlug, userId }: { wor
   const fullName = [user?.first_name, user?.last_name].filter(Boolean).join(" ") || user?.display_name;
   // Kehadiran datang dari soket obrolan; tanpa modul chat statusnya tidak bermakna.
   const showPresence = isModuleEnabled("chat");
+  // Gaya Collection Plaza orangnya: bingkai kartu di kepala kartu, cincin avatar, gaya nama.
   return (
-    <MemberProfileHeader
-      avatar={
-        <DenganKehadiran userId={showPresence ? userId : null}>
-          <Avatar
-            src={getFileURL(user?.avatar_url ?? "")}
-            name={user?.display_name}
-            size={40}
-            className="text-18"
-            showTooltip={false}
-          />
-        </DenganKehadiran>
-      }
-      fullName={fullName ?? ""}
-      handle={user?.display_name ?? ""}
-      badges={
-        <>
-          {currentUser?.id === userId ? <MemberProfileBadge>{t("profil_ui.you")}</MemberProfileBadge> : null}
-          {showPresence ? (
-            <span className="text-11 text-tertiary">
-              · <StatusKehadiranTeks userId={userId} />
-            </span>
-          ) : null}
-          {profile && !profile.is_active ? (
-            <MemberProfileBadge tone="danger">{t("profil_ui.deactivated")}</MemberProfileBadge>
-          ) : null}
-        </>
-      }
-    />
+    <PlazaProfileFrame userId={userId} className="rounded-md" innerClassName="rounded-[0.625rem] bg-surface-1 p-2">
+      <MemberProfileHeader
+        avatar={
+          <DenganKehadiran userId={showPresence ? userId : null}>
+            <PlazaAvatarBorder userId={userId} size={40}>
+              <Avatar
+                src={getFileURL(user?.avatar_url ?? "")}
+                name={user?.display_name}
+                size={40}
+                className="text-18"
+                showTooltip={false}
+              />
+            </PlazaAvatarBorder>
+          </DenganKehadiran>
+        }
+        fullName={<PlazaName userId={userId}>{fullName ?? ""}</PlazaName>}
+        handle={user?.display_name ?? ""}
+        badges={
+          <>
+            {currentUser?.id === userId ? <MemberProfileBadge>{t("profil_ui.you")}</MemberProfileBadge> : null}
+            {showPresence ? (
+              <span className="text-11 text-tertiary">
+                · <StatusKehadiranTeks userId={userId} />
+              </span>
+            ) : null}
+            {profile && !profile.is_active ? (
+              <MemberProfileBadge tone="danger">{t("profil_ui.deactivated")}</MemberProfileBadge>
+            ) : null}
+          </>
+        }
+      />
+    </PlazaProfileFrame>
   );
 });
 

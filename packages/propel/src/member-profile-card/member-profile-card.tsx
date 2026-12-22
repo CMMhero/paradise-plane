@@ -177,7 +177,8 @@ export function MemberProfileHeader({
   badges,
 }: {
   avatar: ReactNode;
-  fullName: string;
+  /** Teks nama, atau nama dalam gaya pemiliknya (Space membungkusnya dengan gaya Plaza). */
+  fullName: ReactNode;
   handle: string;
   badges?: ReactNode;
 }) {

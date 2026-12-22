@@ -21,6 +21,7 @@ import { cn, renderFormattedDate, getFileURL } from "@plane/utils";
 // components
 import { CoverImage } from "@/components/common/cover-image";
 import { MemberProfileDetails } from "@/components/member-profile";
+import { PlazaName, PlazaProfileFrame } from "@/components/plaza/plaza-cosmetics";
 // hooks
 import { useAppTheme } from "@/hooks/store/use-app-theme";
 import { useCommandPalette } from "@/hooks/store/use-command-palette";
@@ -143,12 +144,19 @@ export const ProfileSidebar = observer(function ProfileSidebar(props: TProfileSi
             </div>
           </div>
           <div className="px-5">
-            <div className="mt-[38px]">
+            {/* Gaya Collection Plaza orangnya: bingkai kartu di sekitar nama, nama dalam gayanya. */}
+            <PlazaProfileFrame
+              userId={userId?.toString()}
+              className="mt-[38px] rounded-md"
+              innerClassName="rounded-[0.625rem] bg-surface-1 px-2 py-1"
+            >
               <h4 className="text-16 font-semibold">
-                {userData?.first_name} {userData?.last_name}
+                <PlazaName userId={userId?.toString()}>
+                  {userData?.first_name} {userData?.last_name}
+                </PlazaName>
               </h4>
               <h6 className="text-13 text-secondary">({userData?.display_name})</h6>
-            </div>
+            </PlazaProfileFrame>
             {workspaceSlug && userId ? (
               <MemberProfileDetails
                 workspaceSlug={workspaceSlug.toString()}

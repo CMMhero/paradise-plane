@@ -1,0 +1,118 @@
+/**
+ * Copyright (c) 2023-present Plane Software, Inc. and contributors
+ * Kustomisasi Paradise Task Tracker: gaya Collection Plaza di seluruh Space
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * See the LICENSE file for details.
+ *
+ * Nama, avatar, dan kartu seseorang dalam gaya yang ia pakai di Plaza.
+ *
+ *   <PlazaName userId={id}>{name}</PlazaName>
+ *   <PlazaAvatarBorder userId={id} size={40}><Avatar ... /></PlazaAvatarBorder>
+ *   <PlazaProfileFrame userId={id}>...</PlazaProfileFrame>
+ *
+ * Komponen kosmetiknya milik Plaza (packages/plaza-ui, alias `@plaza/ui/cosmetics`
+ * di vite.config.ts) dan baru dimuat saat ada orang di layar yang memakai gaya
+ * selain bawaan. Selama chunk-nya dimuat, atau bila gagal, anak-anaknya tampil
+ * biasa. Komponennya murni (kelas + CSS), jadi tak butuh `PlazaRoot`. Gerak
+ * berhenti di bawah prefers-reduced-motion (cosmetics.css), dan nama tetap teks
+ * biasa, jadi gaya tidak pernah jadi satu-satunya penanda orangnya.
+ */
+
+import { Component, lazy, Suspense } from "react";
+import type { ReactNode } from "react";
+// hooks
+import { usePlazaStyles } from "@/hooks/use-plaza-styles";
+// lib
+import { PLAZA_DEFAULT_STYLES } from "@/lib/plaza-styles";
+
+let cosmetics: Promise<typeof import("@plaza/ui/cosmetics")> | null = null;
+const loadCosmetics = () => (cosmetics ??= import("@plaza/ui/cosmetics"));
+
+const LazyStyledName = lazy(() => loadCosmetics().then((m) => ({ default: m.StyledName })));
+const LazyAvatarBorder = lazy(() => loadCosmetics().then((m) => ({ default: m.AvatarBorder })));
+const LazyProfileFrame = lazy(() => loadCosmetics().then((m) => ({ default: m.ProfileFrame })));
+
+/** Chunk yang gagal dimuat (jaringan putus saat deploy) = tampilan biasa, bukan layar rusak. */
+class PlainOnError extends Component<{ plain: ReactNode; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    return this.state.failed ? this.props.plain : this.props.children;
+  }
+}
+
+const Styled = ({ plain, children }: { plain: ReactNode; children: ReactNode }) => (
+  <PlainOnError plain={plain}>
+    <Suspense fallback={plain}>{children}</Suspense>
+  </PlainOnError>
+);
+
+type TNameProps = {
+  userId: string | null | undefined;
+  children: ReactNode;
+  className?: string;
+  as?: "span" | "strong" | "div";
+};
+
+/** Nama dalam gaya yang dipakai orangnya. Bawaan = `children` di dalam `as` biasa. */
+export function PlazaName({ userId, children, className, as: Tag = "span" }: TNameProps) {
+  const { name_style } = usePlazaStyles(userId);
+  const plain = <Tag className={className}>{children}</Tag>;
+  if (name_style === PLAZA_DEFAULT_STYLES.name_style) return plain;
+  return (
+    <Styled plain={plain}>
+      <LazyStyledName nameStyle={name_style} className={className} as={Tag}>
+        {children}
+      </LazyStyledName>
+    </Styled>
+  );
+}
+
+type TAvatarProps = {
+  userId: string | null | undefined;
+  /** Ukuran avatar dalam px; menentukan tebal cincinnya. */
+  size?: number;
+  children: ReactNode;
+  className?: string;
+};
+
+/** Cincin avatar yang dipakai orangnya. Bawaan = avatarnya saja, tanpa elemen tambahan. */
+export function PlazaAvatarBorder({ userId, size = 40, children, className }: TAvatarProps) {
+  const { border } = usePlazaStyles(userId);
+  if (border === PLAZA_DEFAULT_STYLES.border) return <>{children}</>;
+  return (
+    <Styled plain={children}>
+      <LazyAvatarBorder border={border} size={size} className={className}>
+        {children}
+      </LazyAvatarBorder>
+    </Styled>
+  );
+}
+
+type TFrameProps = {
+  userId: string | null | undefined;
+  children: ReactNode;
+  className?: string;
+  /** Permukaan isi di dalam bingkai, supaya bingkainya terbaca sebagai tepi. */
+  innerClassName?: string;
+};
+
+/**
+ * Bingkai kartu dan latar di belakangnya. Bawaan = `children` di dalam div
+ * `className` biasa. Isi di dalam bingkai diberi `innerClassName` (permukaan
+ * kartu), karena bingkai Plaza adalah padding berwarna di sekeliling isinya.
+ */
+export function PlazaProfileFrame({ userId, children, className, innerClassName }: TFrameProps) {
+  const { card_style, background } = usePlazaStyles(userId);
+  const plain = <div className={className}>{children}</div>;
+  if (card_style === PLAZA_DEFAULT_STYLES.card_style && background === PLAZA_DEFAULT_STYLES.background) return plain;
+  return (
+    <Styled plain={plain}>
+      <LazyProfileFrame cardStyle={card_style} background={background} className={className}>
+        <div className={innerClassName}>{children}</div>
+      </LazyProfileFrame>
+    </Styled>
+  );
+}
