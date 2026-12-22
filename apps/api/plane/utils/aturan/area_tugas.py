@@ -326,13 +326,13 @@ ATURAN = (
     Rule(
         key=LATE_FROM_RECORDED_DAY,
         kind=BOOL,
-        default=False,
+        default=True,
         group="dates",
         label="Late counts from the day work was recorded",
         help=(
-            "When off (the default since 2.41.1), only the work item's due date counts: the day the record was "
-            "created never matters. When on, a finished work item is late only if it finishes after both its due "
-            "date and the day it was recorded. Reports and KPI change for past work too."
+            "When on (the default), a finished work item is late only if it finishes after both its due date and the "
+            "day it was recorded, so work written into Space late and closed the same day is on time. When off, "
+            "only the due date counts. Reports and KPI change for past work too."
         ),
         risk=SEDANG,
         kep="KEP-62",

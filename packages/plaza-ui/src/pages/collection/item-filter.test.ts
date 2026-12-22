@@ -137,6 +137,7 @@ describe("item filter state", () => {
     rarity: ["epic"],
     category: ["hat", "hair"],
     tier: ["1"],
+    pinned: true,
     sort: "rarity",
   };
   test("url round trip", () => {

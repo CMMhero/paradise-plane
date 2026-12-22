@@ -4,8 +4,8 @@ import { Link } from "react-router";
 import { Heatmap } from "../../components/streak/heatmap";
 import { StreakSummary } from "../../components/streak/streak-widget";
 import { Button } from "../../components/ui/button";
-import { ProfileFrame, useOwnStyles } from "../../components/cosmetics";
-import { modelOf, ProfileHeader, ProfileSections, PublicBadge } from "../../features/profiles/profile-card";
+import { useOwnStyles } from "../../components/cosmetics";
+import { ProfileCard, PublicBadge } from "../../features/profiles/profile-card";
 import { fetchOwnProfile, fetchProfile, OWN_PROFILE_KEY, profileKey } from "../../features/profiles/profiles-api";
 import { useMe } from "../../hooks/use-me";
 import { fetchStreak, STREAK_KEY } from "../../lib/streaks-api";
@@ -33,30 +33,25 @@ export function ProfilePage() {
       {own.isPending && <Skeleton className="h-48 rounded-xl bg-layer-1" aria-label="Loading" />}
       {own.isError && <p className="text-14 text-danger-primary">Could not load your profile.</p>}
       {own.data && view.data && (
-        <ProfileFrame cardStyle={styles.card_style} background={styles.background}>
-          <div className="flex flex-col gap-4">
-            <ProfileHeader
-              styles={styles}
-              card={modelOf(view.data)}
-              status={<PublicBadge isPublic={own.data.is_public} />}
-              actions={
-                <>
-                  <Button asChild>
-                    <Link to={href("/profile/edit")}>Edit page</Link>
-                  </Button>
-                  <Button asChild variant="outline">
-                    <Link to={href(`/profile/${encodeURIComponent(own.data.slug ?? own.data.sub)}`)}>
-                      As colleagues see it
-                    </Link>
-                  </Button>
-                </>
-              }
-            />
-            <ProfileSections card={modelOf(view.data)} />
-          </div>
-        </ProfileFrame>
+        <ProfileCard
+          view={view.data}
+          styles={styles}
+          status={<PublicBadge isPublic={own.data.is_public} />}
+          actions={
+            <>
+              <Button asChild>
+                <Link to={href("/profile/edit")}>Edit page</Link>
+              </Button>
+              <Button asChild variant="outline">
+                <Link to={href(`/profile/${encodeURIComponent(own.data.slug ?? own.data.sub)}`)}>
+                  As colleagues see it
+                </Link>
+              </Button>
+            </>
+          }
+          after={sub && <ProfileShowcase sub={sub} name={view.data.name} />}
+        />
       )}
-      {sub && <ProfileShowcase sub={sub} name={own.data?.name ?? me.data?.name ?? "You"} />}
       <WrappedEntryCard />
       {isAdmin && (
         <nav className="flex flex-wrap gap-4" aria-label="Admin">

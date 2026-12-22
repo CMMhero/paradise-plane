@@ -5,6 +5,8 @@ import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
 import { cn } from "../../lib/utils";
+import { CardThumb } from "../../components/cards/card-thumb";
+import { showcaseCard } from "../../components/cards/card-ref";
 import { ShowcaseChip } from "../../pages/collection/showcase-strip";
 import { PanelHeader } from "./panel-header";
 import { useShowcase, useShowcaseCandidates } from "./showcase-api";
@@ -434,11 +436,23 @@ export function ShowcaseSection({ onOpen }: { onOpen: () => void }) {
                 item ? "bg-surface-1" : "bg-layer-transparent-hover",
               )}
             >
-              {item ? <span aria-label={item.label}>{item.kind === "card" ? "🃏" : item.emoji || "★"}</span> : null}
+              {item ? <PinnedDot item={item} /> : null}
             </li>
           );
         })}
       </ul>
     </section>
+  );
+}
+
+/** One filled slot in the summary row: a tiny card face for a card, the item's emoji for the rest. */
+function PinnedDot({ item }: { item: ShowcaseItem }) {
+  const found = showcaseCard(item);
+  return found ? (
+    <span role="img" aria-label={item.label}>
+      <CardThumb card={found.card} finish={found.finish} className="w-5" />
+    </span>
+  ) : (
+    <span aria-label={item.label}>{item.emoji || "★"}</span>
   );
 }

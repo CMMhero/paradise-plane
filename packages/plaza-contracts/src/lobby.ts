@@ -33,7 +33,14 @@ import { officeKitObjects } from "./lobby-office-kit.ts";
 import { LobbyGolfDoneRequest, LobbyGolfEvent, LobbyGolfRequest } from "./lobby-golf.ts";
 import { LobbyPropEvent, LobbyPropRequest } from "./lobby-props.ts";
 import { LobbyCarry, LobbyItemEvent, LobbyItemRequest } from "./lobby-inventory.ts";
-import { LobbyTypingEvent, LobbyTypingRequest, ShowcaseItem, SHOWCASE_MAX } from "./lobby-gameplay.ts";
+import {
+  LobbyJumpEvent,
+  LobbyJumpRequest,
+  LobbyTypingEvent,
+  LobbyTypingRequest,
+  ShowcaseItem,
+  SHOWCASE_MAX,
+} from "./lobby-gameplay.ts";
 import { LobbyDeedRequest } from "./lobby-deeds.ts";
 import { LobbyCommandRequest, LobbyCommandResultEvent, STATUS_NOTE_MAX } from "./lobby-commands.ts";
 import {
@@ -1241,6 +1248,8 @@ export const LobbyClientEvent = z.discriminatedUnion("kind", [
   LobbyDeedRequest,
   /** I am typing, or stopped (see lobby-gameplay.ts). Relayed, never kept. */
   LobbyTypingRequest,
+  /** I hopped (Space). Relayed to the room, never kept (see lobby-gameplay.ts). */
+  LobbyJumpRequest,
   /** A stroke on the drawing board, or wiping it (see lobby-play.ts). */
   LobbyDoodleRequest,
   LobbyDoodleClearRequest,
@@ -1360,6 +1369,8 @@ export const LobbyServerEvent = z.discriminatedUnion("kind", [
   }),
   /** Someone started or stopped typing (see lobby-gameplay.ts). */
   LobbyTypingEvent,
+  /** Someone hopped (see lobby-gameplay.ts). */
+  LobbyJumpEvent,
   /** Someone drew on a board, or wiped it. */
   LobbyDoodleEvent,
   LobbyDoodleClearEvent,

@@ -15,6 +15,12 @@
  *   apa adanya tanpa kartu: tidak ada profil yang bisa dibuka.
  * - Klik tidak bocor ke induk (kartu kanban, baris tabel, tautan work item).
  * - Data profil baru diminta saat kartu dibuka (lihat `useMemberProfile`).
+ * - Plaza nyala (profile-mode.ts): klik/tap pada orangnya membuka profil Plaza
+ *   lengkap (`MemberProfileSheet`). Kartu hover (mention, sebutan di Obrolan)
+ *   tetap kartu ringkas dalam bingkai Plaza orangnya; klik pada kepalanya atau
+ *   "View profile" membuka profil lengkapnya. Di layar sentuh tidak ada hover,
+ *   jadi tap pertama langsung membuka profil lengkap. Plaza mati, belum
+ *   diketahui, atau orangnya tanpa profil Plaza: kartu ringkas seperti biasa.
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -37,6 +43,8 @@ import { useParadiseModules } from "@/hooks/use-paradise-module";
 import { isListableMember } from "@/store/member/utils";
 // local
 import { MemberProfileDetails } from "./member-profile-details";
+import { loadPlazaProfileView, MemberProfileSheet } from "./member-profile-sheet";
+import { resolvePopoverChange, useMemberProfileMode } from "./profile-mode";
 import { useMemberProfile } from "./use-member-profile";
 
 type Props = {
@@ -55,14 +63,23 @@ const HOVER_OPEN_DELAY_MS = 350;
 const HOVER_CLOSE_DELAY_MS = 150;
 /** Lebar dan padding kartu; sama dengan panel bawaan propel, jadi tampilan biasa tidak berubah. */
 const CARD_BODY_CLASS = "flex w-72 max-w-full flex-col gap-3 p-4";
+/** Kartu ringkas di dalam dialog (orang tanpa profil Plaza): selebar dialognya. */
+const SHEET_CARD_BODY_CLASS = "flex w-full flex-col gap-3 p-4";
 
-const framedCard = (userId: string, body: ReactNode) => (
-  <PlazaCardSurface userId={userId} bodyClassName={CARD_BODY_CLASS}>
+const framedCard = (userId: string, body: ReactNode, bodyClassName = CARD_BODY_CLASS) => (
+  <PlazaCardSurface userId={userId} bodyClassName={bodyClassName}>
     {body}
   </PlazaCardSurface>
 );
 
-const CardHeader = observer(function CardHeader({ workspaceSlug, userId }: { workspaceSlug: string; userId: string }) {
+type TCardHeaderProps = {
+  workspaceSlug: string;
+  userId: string;
+  /** Plaza nyala: kepala kartu (avatar + nama) membuka profil lengkap. */
+  onOpenProfile?: () => void;
+};
+
+const CardHeader = observer(function CardHeader({ workspaceSlug, userId, onOpenProfile }: TCardHeaderProps) {
   const { t } = useTranslation();
   const { getUserDetails } = useMember();
   const { isModuleEnabled } = useParadiseModules();
@@ -74,7 +91,7 @@ const CardHeader = observer(function CardHeader({ workspaceSlug, userId }: { wor
   // Kehadiran datang dari soket obrolan; tanpa modul chat statusnya tidak bermakna.
   const showPresence = isModuleEnabled("chat");
   // Cincin avatar dan gaya nama Plaza; bingkai dan latarnya membungkus seluruh kartu (`frame` di bawah).
-  return (
+  const header = (
     <MemberProfileHeader
       avatar={
         <DenganKehadiran userId={showPresence ? userId : null}>
@@ -106,6 +123,19 @@ const CardHeader = observer(function CardHeader({ workspaceSlug, userId }: { wor
       }
     />
   );
+  if (!onOpenProfile) return header;
+  // Sasaran klik untuk pointer saja: "View profile" di bawahnya adalah jalur keyboard yang sama,
+  // jadi kepala kartu tidak jadi tab stop kedua.
+  return (
+    <button
+      type="button"
+      tabIndex={-1}
+      onClick={onOpenProfile}
+      className="-m-1.5 cursor-pointer rounded-md p-1.5 text-left transition-colors hover:bg-layer-transparent-hover"
+    >
+      {header}
+    </button>
+  );
 });
 
 export const MemberProfileTrigger = observer(function MemberProfileTrigger({
@@ -119,7 +149,9 @@ export const MemberProfileTrigger = observer(function MemberProfileTrigger({
   const { t } = useTranslation();
   const { workspaceSlug } = useParams();
   const { getUserDetails } = useMember();
+  const mode = useMemberProfileMode();
   const [isOpen, setIsOpen] = useState(false);
+  const [isSheetOpen, setIsSheetOpen] = useState(false);
   const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const clearHoverTimer = useCallback(() => {
@@ -130,49 +162,85 @@ export const MemberProfileTrigger = observer(function MemberProfileTrigger({
   const hoverTo = useCallback(
     (next: boolean) => {
       clearHoverTimer();
+      // Selama profil lengkap terbuka, pointer yang lewat pemicu tidak memunculkan kartu di atasnya.
+      if (next && isSheetOpen) return;
       hoverTimer.current = setTimeout(() => setIsOpen(next), next ? HOVER_OPEN_DELAY_MS : HOVER_CLOSE_DELAY_MS);
     },
-    [clearHoverTimer]
+    [clearHoverTimer, isSheetOpen]
   );
   useEffect(() => clearHoverTimer, [clearHoverTimer]);
+  const openSheet = useCallback(() => {
+    clearHoverTimer();
+    setIsOpen(false);
+    setIsSheetOpen(true);
+  }, [clearHoverTimer]);
+  // Kartu hover terbuka = klik berikutnya kemungkinan ke profil lengkap: muat chunk-nya sekarang.
+  useEffect(() => {
+    if (isOpen && mode === "plaza") void loadPlazaProfileView().catch(() => undefined);
+  }, [isOpen, mode]);
   // Base UI's trigger toggles on click, but with openOnHover the card is usually
   // already open by the time the pointer presses it, so a toggle would close the
   // card the user just reached for. A press only opens; Escape, an outside press
-  // or leaving the card close it.
+  // or leaving the card close it. With Plaza on a press opens the full profile instead.
   const onOpenChange = useCallback(
     (next: boolean, details: { reason: string }) => {
       clearHoverTimer();
-      if (!next && openOnHover && details.reason === "trigger-press") return;
-      setIsOpen(next);
+      const action = resolvePopoverChange(mode, openOnHover, next, details.reason);
+      if (action === "sheet") openSheet();
+      else if (action === "set") setIsOpen(next);
     },
-    [clearHoverTimer, openOnHover]
+    [clearHoverTimer, openOnHover, mode, openSheet]
   );
 
   const user = userId ? getUserDetails(userId) : undefined;
   const slug = workspaceSlug?.toString();
   if (!userId || !slug || !user || !isListableMember(user)) return <>{children}</>;
+  const onOpenProfile = mode === "plaza" ? openSheet : undefined;
 
   return (
-    <MemberProfilePopover
-      open={isOpen}
-      onOpenChange={onOpenChange}
-      ariaLabel={t("profil_ui.open_profile", { name: user.display_name })}
-      triggerClassName={className}
-      side={side}
-      align={align}
-      hoverHandlers={
-        openOnHover ? { onMouseEnter: () => hoverTo(true), onMouseLeave: () => hoverTo(false) } : undefined
-      }
-      // Bingkai + latar Plaza orangnya untuk seluruh kartu, seperti kartu profil di Plaza.
-      frame={(body) => framedCard(userId, body)}
-      card={
-        <>
-          <CardHeader workspaceSlug={slug} userId={userId} />
-          <MemberProfileDetails workspaceSlug={slug} userId={userId} onNavigate={() => setIsOpen(false)} />
-        </>
-      }
-    >
-      {children}
-    </MemberProfilePopover>
+    <>
+      <MemberProfilePopover
+        open={isOpen}
+        onOpenChange={onOpenChange}
+        ariaLabel={t("profil_ui.open_profile", { name: user.display_name })}
+        triggerClassName={className}
+        side={side}
+        align={align}
+        hoverHandlers={
+          openOnHover ? { onMouseEnter: () => hoverTo(true), onMouseLeave: () => hoverTo(false) } : undefined
+        }
+        // Bingkai + latar Plaza orangnya untuk seluruh kartu, seperti kartu profil di Plaza.
+        frame={(body) => framedCard(userId, body)}
+        card={
+          <>
+            <CardHeader workspaceSlug={slug} userId={userId} onOpenProfile={onOpenProfile} />
+            <MemberProfileDetails
+              workspaceSlug={slug}
+              userId={userId}
+              onNavigate={() => setIsOpen(false)}
+              onOpenProfile={onOpenProfile}
+            />
+          </>
+        }
+      >
+        {children}
+      </MemberProfilePopover>
+      {isSheetOpen ? (
+        <MemberProfileSheet
+          workspaceSlug={slug}
+          userId={userId}
+          name={user.display_name}
+          onClose={() => setIsSheetOpen(false)}
+          fallback={framedCard(
+            userId,
+            <>
+              <CardHeader workspaceSlug={slug} userId={userId} />
+              <MemberProfileDetails workspaceSlug={slug} userId={userId} onNavigate={() => setIsSheetOpen(false)} />
+            </>,
+            SHEET_CARD_BODY_CLASS
+          )}
+        />
+      ) : null}
+    </>
   );
 });

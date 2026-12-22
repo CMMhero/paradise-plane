@@ -31,6 +31,17 @@ describe("lobby shortcuts", () => {
     expect(press("q")).toBeNull();
   });
 
+  test("/ starts a command (with or without Shift); ? stays the cheat sheet; never while typing", () => {
+    expect(press("/")).toEqual({ kind: "shortcut", id: "command" });
+    expect(press("/", { shiftKey: true })).toEqual({ kind: "shortcut", id: "command" });
+    expect(press("?", { shiftKey: true })).toEqual({ kind: "shortcut", id: "help" });
+    const window = new Window();
+    const field = window.document.createElement("input");
+    window.document.body.append(field);
+    expect(press("/", { target: field as unknown as EventTarget })).toBeNull();
+    window.close();
+  });
+
   test("Tab and Shift+Tab both cycle the targets in reach", () => {
     expect(press("Tab")).toEqual({ kind: "shortcut", id: "cycle" });
     expect(press("Tab", { shiftKey: true })).toEqual({ kind: "shortcut", id: "cycle" });

@@ -1,7 +1,7 @@
 /**
  * Every keyboard shortcut of the lobby, in one table. The key handler, the hint badges on the
  * HUD buttons, their tooltips and the cheat sheet (opened with `?`; it has no button) all read it,
- * so a key is defined once. T, G and P open the one chat panel on its Chat, Messages or People
+ * so a key is defined once. / opens the chat with a command started. T, G and P open the one chat panel on its Chat, Messages or People
  * tab; R opens the room picker behind the room chip.
  *
  * Walking uses W A S D and the arrow keys, and the number keys play your favourite emotes, so no
@@ -11,6 +11,7 @@
 
 export type ShortcutId =
   | "chat"
+  | "command"
   | "interact"
   | "cycle"
   | "rest"
@@ -51,6 +52,16 @@ export type Shortcut = {
 
 export const SHORTCUTS: readonly Shortcut[] = [
   { id: "chat", key: "t", shift: false, label: "T", action: "Chat (in the chat panel)" },
+  // "/" is no other shortcut's key: "?" (Shift+/ on most layouts) is the cheat sheet and keeps it.
+  // anyShift: on layouts where "/" needs Shift (Shift+7 on German) it still types a command.
+  {
+    id: "command",
+    key: "/",
+    shift: false,
+    anyShift: true,
+    label: "/",
+    action: "Type a command (opens the chat with / in it)",
+  },
   { id: "interact", key: "e", shift: false, label: "E", action: "Use, sit, stand, pat a pet or go through a door" },
   {
     id: "cycle",
@@ -69,7 +80,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { id: "look", key: "l", shift: false, label: "L", action: "Look and settings" },
   { id: "showcase", key: "v", shift: false, label: "V", action: "Showcase: pin what you own beside your figure" },
   // Not B: the Konami code ends in B A, and B would open the panel halfway through it.
-  { id: "collection", key: "k", shift: false, label: "K", action: "Collection: your cards and items" },
+  { id: "collection", key: "k", shift: false, label: "K", action: "Collection: your cards, items and achievements" },
   { id: "packs", key: "o", shift: false, label: "O", action: "Open your waiting packs" },
   { id: "inventory", key: "i", shift: false, label: "I", action: "Inventory: carry, use and show off your items" },
   { id: "emotes", key: "x", shift: false, label: "X", action: "Emotes" },

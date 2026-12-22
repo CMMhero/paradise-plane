@@ -1,6 +1,7 @@
-import { ALL_CARD_BY_ID, type ShowcaseItem } from "@plaza/contracts";
-import { RARITY_INFO, FINISH_ORDER, type Finish } from "../../components/cards/card-model";
+import type { ShowcaseItem } from "@plaza/contracts";
+import { RARITY_INFO } from "../../components/cards/card-model";
 import { TcgCard } from "../../components/cards/tcg-card";
+import { showcaseCard } from "../../components/cards/card-ref";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { Skeleton } from "../../components/ui/skeleton";
 import { ItemPreview, showcaseSubject } from "../../pages/collection/item-preview";
@@ -11,12 +12,10 @@ import { toneColour } from "./showcase-draw";
 /** Kinds drawn by the Collection previews (a border on an avatar, a name style on a name...). */
 const PREVIEWED = new Set<string>(["look", "border", "name_style", "card_style", "background", "cover"]);
 
-const finishOf = (finish: string | null): Finish =>
-  FINISH_ORDER.includes(finish as Finish) ? (finish as Finish) : "standard";
-
 /** One pinned item at full size: the real card for a card, a big plate for everything else. */
 export function ShowcaseItemView({ item, name = "" }: { item: ShowcaseItem; name?: string }) {
-  const card = item.kind === "card" && item.art ? ALL_CARD_BY_ID.get(item.art) : undefined;
+  const found = showcaseCard(item);
+  const card = found?.card;
   const tint = toneColour(item.tone);
   return (
     <figure
@@ -26,7 +25,7 @@ export function ShowcaseItemView({ item, name = "" }: { item: ShowcaseItem; name
     >
       {card ? (
         <div className="tcg-root tcg-nosel">
-          <TcgCard card={card} finish={finishOf(item.finish)} tilt={1.1} />
+          <TcgCard card={card} finish={found.finish} tilt={1.1} />
         </div>
       ) : PREVIEWED.has(item.kind) ? (
         <ItemPreview subject={showcaseSubject(item)} name={name} size="large" className="max-w-60" />

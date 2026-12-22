@@ -96,6 +96,15 @@ vi.mock("@/components/member-profile/use-member-profile", () => ({ useMemberProf
 vi.mock("@/components/member-profile/member-profile-details", () => ({
   MemberProfileDetails: () => <p>details</p>,
 }));
+// Plaza off here: the full Plaza profile dialog has its own tests (member-profile-plaza.test.tsx).
+vi.mock("@/components/member-profile/profile-mode", () => ({
+  useMemberProfileMode: () => "card",
+  resolvePopoverChange: () => "set",
+}));
+vi.mock("@/components/member-profile/member-profile-sheet", () => ({
+  MemberProfileSheet: () => null,
+  loadPlazaProfileView: () => Promise.resolve(),
+}));
 
 import { PlazaCardSurface } from "@/components/plaza/plaza-cosmetics";
 import { MemberProfileTrigger } from "@/components/member-profile/member-profile-trigger";

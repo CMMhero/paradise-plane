@@ -1,3 +1,4 @@
+import { SERIES_1 } from "@plaza/contracts";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vite-plus/test";
@@ -35,6 +36,15 @@ describe("ItemPreview draws the real thing for each kind", () => {
     expect(html({ kind: "medal", emoji: "⏰", tone: "80" })).toContain("⏰");
     expect(html({ kind: "trophy", tone: "gold" })).toContain("gold cup");
   });
+  test("card: the real card face for a known pinned ref, the plain plate for an unknown or retired id", () => {
+    const card = SERIES_1[0]!;
+    const real = html({ kind: "card", emoji: "🃏", id: `${card.id}:holo` }, { size: "chip" });
+    expect(real).toContain(`data-card-thumb="${card.id}"`);
+    expect(real).toContain("tcg-ed-holo");
+    const gone = html({ kind: "card", emoji: "🃏", id: "S0-404:foil" }, { size: "chip" });
+    expect(gone).not.toContain("data-card-thumb");
+    expect(gone).toContain("🃏");
+  });
   test("locked: dimmed, grey, with a lock, but still drawn", () => {
     const out = html({ kind: "border", id: "flame" }, { locked: true });
     expect(out).toContain('data-locked="true"');
@@ -62,6 +72,12 @@ describe("helpers", () => {
     expect(showcaseSubject({ ...base, kind: "look", art: "hat:crown" })).toEqual({ kind: "look", id: "hat:crown" });
     expect(showcaseSubject({ ...base, kind: "cover", art: "gold" })).toEqual({ kind: "cover", id: "gold" });
     expect(showcaseSubject({ ...base, kind: "trophy", art: null })).toEqual({ kind: "trophy", tone: "gold" });
+    expect(showcaseSubject({ ...base, kind: "card", art: "S1-001", ref: "S1-001:foil", finish: "foil" })).toEqual({
+      kind: "card",
+      emoji: "🏆",
+      id: "S1-001:foil",
+      finish: "foil",
+    });
     expect(showcaseSubject({ ...base, kind: "achievement", art: null })).toEqual({
       kind: "medal",
       emoji: "🏆",

@@ -15,6 +15,7 @@ import {
   factorsText,
   fetchReviewList,
   fetchXpMe,
+  groupRecentGrants,
   levelParts,
   postReview,
   SIZE,
@@ -149,8 +150,9 @@ const GRANT_CHIP: Record<XpEvent["kind"], { icon: LucideIcon; tone: string; labe
 };
 
 /** One row of Recent XP: a kind chip, the item and why it paid what it paid, the amount on the right. No divider lines; rows stripe and highlight instead. */
-export function GrantRow({ event }: { event: XpEvent }) {
+export function GrantRow({ event, total }: { event: XpEvent; total?: number }) {
   const counted = event.kind !== "capped";
+  const xp = total ?? event.xp;
   const { reason } = event;
   const chip = GRANT_CHIP[event.kind];
   const Icon = chip.icon;
@@ -179,10 +181,10 @@ export function GrantRow({ event }: { event: XpEvent }) {
       <span
         className={cn(
           "mt-1 shrink-0 text-right text-14 font-semibold tabular-nums",
-          !counted ? "text-secondary line-through" : event.xp > 0 ? "text-accent-primary" : "text-secondary",
+          !counted ? "text-secondary line-through" : xp > 0 ? "text-accent-primary" : "text-secondary",
         )}
       >
-        {counted ? `${event.xp > 0 ? "+" : ""}${event.xp} XP` : `${event.xp} XP`}
+        {counted ? `${xp > 0 ? "+" : ""}${xp} XP` : `${xp} XP`}
       </span>
     </li>
   );
@@ -195,8 +197,8 @@ function RecentGrants({ events }: { events: XpEvent[] }) {
         <p className="text-13 text-secondary">Nothing yet.</p>
       ) : (
         <ul className="-mx-2 flex flex-col gap-0.5 sm:-mx-3" aria-label="Recent XP">
-          {events.map((event, index) => (
-            <GrantRow key={`${event.kind}-${event.reason.issue_ref}-${index}`} event={event} />
+          {groupRecentGrants(events).map(({ event, total }, index) => (
+            <GrantRow key={`${event.kind}-${event.reason.issue_ref}-${index}`} event={event} total={total} />
           ))}
         </ul>
       )}

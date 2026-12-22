@@ -6,6 +6,7 @@ import {
   type LobbyRoomId,
 } from "@plaza/contracts";
 import { Maximize2, Minimize2, Wifi, WifiOff, X } from "lucide-react";
+import type { ReactNode } from "react";
 import { Button } from "../../components/ui/button";
 import { Hint } from "../../components/ui/tooltip";
 import { cn } from "../../lib/utils";
@@ -69,6 +70,8 @@ export type HudProps = {
   };
   /** A line about what just happened, such as someone high-fiving you. */
   toast: string | null;
+  /** Live chips over the toast, with their own buttons: "Following Ana", an invitation. */
+  chips?: ReactNode;
   /** Completed focus blocks today, from the focus timer. */
   todayBlocks: number | null;
   interactWith: { sub: string; name: string; at: { x: number; y: number } } | null;
@@ -156,6 +159,7 @@ export function LobbyHud(props: HudProps) {
         // Clear of the joystick on the left and of the side panel on the right.
         style={{ bottom: props.bottom, left: props.clearLeft, right: props.clearRight }}
       >
+        {props.chips}
         {props.toast && (
           <p role="status" className={cn(chip, "max-w-full text-center text-balance")}>
             {props.toast}

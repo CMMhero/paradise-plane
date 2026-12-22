@@ -30,6 +30,15 @@ export const LOBBY_COMMAND_NAMES = [
   "pack",
   "showcase",
   "look",
+  "follow",
+  "unfollow",
+  "sit",
+  "dance",
+  "cheer",
+  "laugh",
+  "clap",
+  "invite",
+  "clear",
   "tp",
   "room",
   "bring",
@@ -59,6 +68,17 @@ export const COMMAND_ACCESS: Readonly<Record<LobbyCommandName, CommandAccess>> =
   pack: "everyone",
   showcase: "everyone",
   look: "everyone",
+  // v2.41.4. /follow, /unfollow and /sit only walk (the normal, checked walking); the emote
+  // commands send the room's own emote event; /clear empties your own log. /invite runs on the server.
+  follow: "everyone",
+  unfollow: "everyone",
+  sit: "everyone",
+  dance: "everyone",
+  cheer: "everyone",
+  laugh: "everyone",
+  clap: "everyone",
+  invite: "everyone",
+  clear: "everyone",
   tp: "admin",
   room: "admin",
   bring: "admin",
@@ -96,6 +116,12 @@ export const LobbyServerCommand = z.discriminatedUnion("cmd", [
       .trim()
       .max(STATUS_NOTE_MAX * 4),
   }),
+  /**
+   * Ask `sub` to come to the room you are in (v2.41.4). They get one line in their chat log and a
+   * chip with a Go button; nothing moves. Refused into an admin-only room, while muted, and more
+   * than once a minute for the same person.
+   */
+  z.object({ cmd: z.literal("invite"), sub }),
   /** Admin: go next to `to`, in this room or theirs. */
   z.object({ cmd: z.literal("tp"), to: sub }),
   /** Admin: go to a room (admin-only rooms included). Validated against the room list on the server. */
@@ -147,5 +173,7 @@ export const LobbyCommandResultEvent = z.object({
   reason: CommandRefusal.nullable(),
   text: z.string().optional(),
   walk: z.object({ x: z.number().finite(), y: z.number().finite() }).optional(),
+  /** With `cmd: "invite"`, to the one invited: who asks and which room (v2.41.4). Older servers send none. */
+  invite: z.object({ by: z.string(), byName: z.string(), room: z.string() }).optional(),
 });
 export type LobbyCommandResultEvent = z.infer<typeof LobbyCommandResultEvent>;

@@ -15,6 +15,10 @@ import {
 import { CalendarRange, ExternalLink, Flame, Gauge, Globe, Layers, Link2, Lock, Sparkles } from "lucide-react";
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { cardArtUrl } from "../../components/cards/card-art";
+import { cardOfRef } from "../../components/cards/card-ref";
+import { InspectableCardThumb } from "../../components/cards/card-thumb";
+import { RARITY_INFO, type Rarity } from "../../components/cards/card-model";
+import { HeatmapGrid } from "../../components/streak/heatmap";
 import { TrophyCup } from "../../components/cards/trophy-cup";
 import { Hint } from "../../components/ui/tooltip";
 import { AvatarBorder, ProfileFrame, StyledName } from "../../components/cosmetics";
@@ -23,6 +27,7 @@ import { Button } from "../../components/ui/button";
 import { safeHref } from "../../lib/safe-href";
 import { cn } from "../../lib/utils";
 import { MedalPreview } from "../../pages/collection/item-preview";
+import "./profile-card.css";
 
 export const initialsOf = cardInitials;
 
@@ -294,14 +299,6 @@ export function PublicBadge({ isPublic }: { isPublic: boolean }) {
   );
 }
 
-const SHADE = ["var(--bg-layer-2)", 30, 55, 80, 100] as const;
-
-function cellColour(level: number, colour: string): string {
-  if (level < 0) return "transparent";
-  const share = SHADE[level];
-  return typeof share === "number" ? `color-mix(in srgb, ${colour} ${share}%, transparent)` : String(share);
-}
-
 function MedalTile({ medal }: { medal: CardMedal }) {
   return (
     <li className="flex min-w-0 flex-col items-center gap-1 text-center" data-medal={medal.code}>
@@ -337,6 +334,51 @@ function AchievementsBody({ section }: { section: Extract<CardSection, { key: "a
         </Button>
       )}
     </>
+  );
+}
+
+/**
+ * The card showcase: pinned cards first, then the rarest, each as the real card face (rarity border,
+ * finish, glow) you can tap to inspect, with its name and rarity under it. A card the catalog no
+ * longer knows shows its art. With no cards, a line says so.
+ */
+function CardsBody({ section }: { section: Extract<CardSection, { key: "cards" }> }) {
+  if (section.empty)
+    return (
+      <p className="rounded-lg border border-dashed border-subtle px-4 py-6 text-center text-14 text-secondary">
+        No cards to show yet. Cards pulled from packs show up here, pinned ones first.
+      </p>
+    );
+  return (
+    <ul className="grid grid-cols-[repeat(auto-fill,minmax(6rem,1fr))] gap-x-3 gap-y-4" data-testid="profile-cards">
+      {section.cards.map((entry) => {
+        const found = cardOfRef(entry.id, entry.finish);
+        const tone = RARITY_INFO[entry.rarity as Rarity]?.color;
+        return (
+          <li key={`${entry.id}:${entry.finish}`} className="flex min-w-0 flex-col gap-1.5" data-card={entry.id}>
+            {found ? (
+              <InspectableCardThumb card={found.card} finish={found.finish} />
+            ) : (
+              <img
+                src={cardArtUrl(entry.art)}
+                alt={entry.label}
+                loading="lazy"
+                draggable={false}
+                className="aspect-[63/88] w-full rounded-lg bg-layer-2 object-contain text-10 text-secondary"
+              />
+            )}
+            <span className="flex min-w-0 flex-col leading-tight">
+              <span className="truncate text-12 font-medium">{entry.name}</span>
+              <span className="flex items-center gap-1 text-11 text-secondary">
+                {tone && <span className="size-1.5 shrink-0 rounded-full" style={{ background: tone }} aria-hidden />}
+                {entry.rarityLabel}
+                {entry.finish !== "standard" && <span className="capitalize">· {entry.finish}</span>}
+              </span>
+            </span>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -435,22 +477,7 @@ function SectionBody({ section, card }: { section: CardSection; card: CardModel 
         </>
       );
     case "cards":
-      return (
-        <ul className="grid grid-cols-[repeat(auto-fill,minmax(5rem,1fr))] gap-3">
-          {section.cards.map((entry) => (
-            <li key={`${entry.id}:${entry.finish}`} className="flex min-w-0 flex-col gap-1">
-              <img
-                src={cardArtUrl(entry.art)}
-                alt={entry.label}
-                loading="lazy"
-                draggable={false}
-                className="aspect-[5/7] w-full rounded-lg bg-layer-2 object-contain text-10 text-secondary"
-              />
-              <span className="line-clamp-2 text-12 font-medium [overflow-wrap:anywhere]">{entry.name}</span>
-            </li>
-          ))}
-        </ul>
-      );
+      return <CardsBody section={section} />;
     case "trophies":
       return (
         <ul className="grid grid-cols-[repeat(auto-fill,minmax(7rem,1fr))] gap-3">
@@ -504,25 +531,12 @@ function SectionBody({ section, card }: { section: CardSection; card: CardModel 
       return <p className="max-w-prose whitespace-pre-line break-words">{section.text}</p>;
     case "heatmap":
       return (
-        <>
-          <div className="max-w-full overflow-x-auto">
-            <div
-              className="inline-grid w-max grid-flow-col gap-[3px]"
-              style={{ gridTemplateRows: "repeat(7, 0.625rem)" }}
-              role="img"
-              aria-label={section.label}
-            >
-              {section.cells.map((cell) => (
-                <span
-                  key={cell.date}
-                  className="size-2.5 rounded-[2px]"
-                  style={{ background: cellColour(cell.level, colour) } satisfies CSSProperties}
-                />
-              ))}
-            </div>
-          </div>
-          <p className="mt-2 text-12 text-secondary">{section.caption}</p>
-        </>
+        <HeatmapGrid
+          cells={section.cells.map((cell) => ({ ...cell, rest: cell.weekend ? "weekend" : null }))}
+          colour={colour}
+          label={section.label}
+          total={section.caption}
+        />
       );
     case "links":
       return <LinksBody links={section.links} card={card} />;
@@ -533,7 +547,7 @@ function SectionBody({ section, card }: { section: CardSection; card: CardModel 
 const summaryOf = (section: CardSection) =>
   section.key === "achievements" && !section.empty
     ? section.summary
-    : section.key === "collection"
+    : section.key === "collection" || section.key === "cards"
       ? section.summary
       : null;
 
@@ -553,11 +567,18 @@ export const placeStyle = (place: BentoPlacement) =>
 
 export const bentoStyle = (section: CardSection) => placeStyle(section.place);
 
-/** Same breakpoints as `BENTO_BREAKPOINTS_REM` (24rem: 2 columns, 40rem: 4), which the public page uses too. */
-export const BENTO_GRID = "grid grid-cols-1 gap-3 @min-[24rem]:grid-cols-2 @min-[40rem]:grid-cols-4 @min-[40rem]:gap-4";
-/** A cell of `BENTO_GRID`, placed by `placeStyle`. */
+/**
+ * Same breakpoints as `BENTO_BREAKPOINTS_REM` (24rem: 2 columns, 40rem: 4) and the same row height
+ * as `BENTO_ROW_REM` (7.5rem; the editor sets `--bento-row` taller to fit each tile's toolbar),
+ * which the public page uses too. Dense flow, so a small card back-fills a hole.
+ */
+export const BENTO_GRID =
+  "grid grid-cols-1 gap-3 [--bento-row:7.5rem] [grid-auto-rows:var(--bento-row)] grid-flow-row-dense @min-[24rem]:grid-cols-2 @min-[40rem]:grid-cols-4 @min-[40rem]:gap-4";
+/** A cell of `BENTO_GRID`, placed by `placeStyle`: `w` columns by `h` rows at each width. */
 export const BENTO_CELL =
-  "min-w-0 [grid-column:var(--c1)] [grid-row:var(--r1)] @min-[24rem]:[grid-column:var(--c2)] @min-[24rem]:[grid-row:var(--r2)] @min-[40rem]:[grid-column:var(--c4)] @min-[40rem]:[grid-row:var(--r4)]";
+  "min-w-0 min-h-0 [grid-column:var(--c1)] [grid-row:var(--r1)] @min-[24rem]:[grid-column:var(--c2)] @min-[24rem]:[grid-row:var(--r2)] @min-[40rem]:[grid-column:var(--c4)] @min-[40rem]:[grid-row:var(--r4)]";
+/** A card's content taller than its cells scrolls inside it, never spilling out of the cell. */
+export const BENTO_SCROLL = "overflow-y-auto overscroll-contain [scrollbar-width:thin]";
 
 /** A card's surface (`theme.card`) as a class and style, for the bento editor's tiles. */
 export const cardSurface = (card: CardModel) => ({ className: SURFACE[card.cardStyle], style: surfaceStyle(card) });
@@ -582,9 +603,9 @@ export function SectionContent({ section, card }: { section: CardSection; card: 
 }
 
 /**
- * The sections as a bento: stat tiles, achievements, collection and the rest, each card on whole cells at
- * the place `cardModel` packed it, so rows never have holes, at 4, 2 or 1 columns by the width of
- * the container (the editor preview narrows like a phone).
+ * The sections as a bento: stat tiles, achievements, collection and the rest, each card on whole cells
+ * (`w` columns by `h` rows) at the place `cardModel` packed it, so rows never have holes, at 4, 2 or
+ * 1 columns by the width of the container (the editor preview narrows like a phone).
  */
 export function ProfileSections({ card }: { card: CardModel }) {
   if (card.sections.length === 0) return null;
@@ -595,7 +616,7 @@ export function ProfileSections({ card }: { card: CardModel }) {
           <section
             key={section.key}
             data-plate
-            className={cn("rounded-xl", sectionPadding(section), SURFACE[card.cardStyle], BENTO_CELL)}
+            className={cn("rounded-xl", sectionPadding(section), SURFACE[card.cardStyle], BENTO_CELL, BENTO_SCROLL)}
             style={{ ...surfaceStyle(card), ...bentoStyle(section) }}
             aria-labelledby={`block-${section.key}`}
             data-block={section.key}
@@ -636,11 +657,14 @@ export function ProfileCard({
   actions,
   showEmpty = true,
   styles = DEFAULT_STYLES,
+  after,
 }: {
   view: ProfileView;
   status?: ReactNode;
   actions?: ReactNode;
   showEmpty?: boolean;
+  /** More plates on the same tray after the sections, such as their lobby showcase. */
+  after?: ReactNode;
   /** What the owner wears from the Collection (border, name, card frame, background). */
   styles?: EquippedStyles;
 }) {
@@ -649,19 +673,17 @@ export function ProfileCard({
   return (
     <ProfileFrame cardStyle={styles.card_style} background={styles.background}>
       {/* With a card frame the gaps between the plates are the plate colour (the frame is only the rim). Without one
-          the plates must stand out on their own: a tray one step darker, raised white plates on it. */}
+          the plates must stand out on their own: a tray a step below the page, tinted with their accent, and plates
+          raised on it by a hairline ring and a soft shadow (profile-card.css), in light and dark alike. */}
       <div
-        className={cn(
-          "flex flex-col gap-4 rounded-xl",
-          framed
-            ? "bg-layer-1 p-px"
-            : "bg-layer-2 p-3 [&_[data-plate]]:bg-surface-1 [&_[data-plate]]:shadow-raised-100 [&_[data-plate]]:border-transparent",
-        )}
+        className={cn("flex flex-col gap-3 rounded-2xl", framed ? "bg-layer-1 p-px" : "pz-tray p-2.5 sm:p-3")}
+        style={framed ? undefined : ({ "--pz-accent": card.accent.color } as CSSProperties)}
         data-testid="profile-body"
         data-framed={framed || undefined}
       >
         <ProfileHeader card={card} status={status} actions={actions} styles={styles} />
         <ProfileSections card={card} />
+        {after}
       </div>
     </ProfileFrame>
   );

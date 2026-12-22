@@ -1,7 +1,16 @@
-import type { Achievement, CollectionMe, CollectionBadge, SeasonRewardView, SeasonTrophy } from "@plaza/contracts";
+import type {
+  Achievement,
+  AchievementGroup,
+  CollectionMe,
+  CollectionBadge,
+  SeasonRewardView,
+  SeasonTrophy,
+} from "@plaza/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { GROUP_TITLE, groupAchievements, secretsProgress } from "../../components/achievements/badge-groups";
 import { fetchTrophies } from "../leaderboard/api";
+import { ProfilePinButton, TierLadder, useProfilePins, type ProfilePins } from "./achievement-ladder";
 import {
   layoutPages,
   PHONE_LAYOUT,
@@ -27,7 +36,7 @@ import {
 } from "./detail-data";
 import { EmptyFilter } from "./filter-toolbar";
 import { BookHead, FlipBook, useNarrow } from "./flip-book";
-import { achievementMeta, timeOf, viewItemMeta, type ItemMeta } from "./item-filter";
+import { achievementMeta, TIER_STEP, timeOf, viewItemMeta, type ItemMeta } from "./item-filter";
 import { useItemFilter } from "./item-filters";
 import { ItemPreview } from "./item-preview";
 import { fieldTitle, STYLE_TITLE } from "./style-labels";
@@ -247,18 +256,27 @@ export type AwardEntry =
 
 /** The filter category every event achievement shares. */
 export const EVENT_CATEGORY = "event";
-const TIER_STEP: Record<number, number> = { 40: 1, 80: 2, 160: 3 };
+
+/** The profile pin code of an award: an achievement's or event badge's code, null for trophies and rewards. */
+export const pinCodeOf = (entry: AwardEntry): string | null =>
+  entry.kind === "achievement" ? entry.achievement.code : entry.kind === "event" ? entry.badge.code : null;
 
 const heldMeta = achievementMeta(achievementHeld);
-/** Filter facts for an award: trophies and season rewards are always held and have their own category. */
-export function awardMeta(entry: AwardEntry): ItemMeta {
+/**
+ * Filter facts for an award: trophies and season rewards are always held and have their own category. `pinned`
+ * (the profile pin codes) marks what the Pinned chip keeps.
+ */
+export function awardMeta(entry: AwardEntry, pinned: readonly string[] = []): ItemMeta {
   const base = { rarity: null, owned: true, tier: null };
+  const code = pinCodeOf(entry);
+  const isPinned = code !== null && pinned.includes(code);
   switch (entry.kind) {
     case "achievement":
-      return heldMeta(entry.achievement);
+      return { ...heldMeta(entry.achievement), pinned: isPinned };
     case "event":
       return {
         ...base,
+        pinned: isPinned,
         name: entry.badge.name,
         text: "event achievement",
         category: EVENT_CATEGORY,
@@ -335,17 +353,22 @@ export function achievementCounts(badges: readonly CollectionBadge[], achievemen
   };
 }
 
-/** The section header's count: "12 of 40", with "+ 2 events" when any are held. */
-export const achievementCountLabel = ({ earned, total, events }: ReturnType<typeof achievementCounts>) =>
-  `${earned} of ${total}${events > 0 ? ` + ${events} event${events === 1 ? "" : "s"}` : ""}`;
-
-/** The detail dialog's content for one award. */
-function awardDetail(entry: AwardEntry): DetailData {
+/**
+ * The detail dialog's content for one award. An achievement brings its tier ladder; a held achievement or event
+ * badge gets Pin to profile / Unpin beside Show off.
+ */
+function awardDetail(entry: AwardEntry, pins: ProfilePins): DetailData {
+  const code = pinCodeOf(entry);
+  const pin = code !== null && pins.held.has(code) ? <ProfilePinButton pins={pins} code={code} /> : undefined;
   switch (entry.kind) {
     case "achievement":
-      return achievementDetail(entry.achievement);
+      return {
+        ...achievementDetail(entry.achievement),
+        ladder: <TierLadder achievement={entry.achievement} />,
+        actions: achievementHeld(entry.achievement) ? pin : undefined,
+      };
     case "event":
-      return eventDetail(entry.badge);
+      return { ...eventDetail(entry.badge), actions: pin };
     case "trophy":
       return trophyDetail(entry.trophy);
     case "reward":
@@ -360,30 +383,67 @@ function awardDetail(entry: AwardEntry): DetailData {
 }
 
 const AWARD_CATEGORY: Record<string, string> = {
+  ...GROUP_TITLE,
   trophies: "Trophies",
   [EVENT_CATEGORY]: "Events",
   season_rewards: "Season rewards",
 };
 const awardCategory = (value: string) => AWARD_CATEGORY[value] ?? fieldTitle(value);
 
-/** Awards: the trophy shelf, achievements (catalog and event ones together) and season rewards, in one filterable book. */
+/**
+ * The achievement sections of the book: one per catalog group in catalog order ("Work and streaks", "Games", ...),
+ * then the event achievements. Each heading counts earned of all in that group.
+ */
+export function achievementSections(
+  shown: readonly AwardEntry[],
+  achievements: readonly Achievement[],
+  events: number,
+): PageSection<AwardEntry>[] {
+  const groupOf = (entry: AwardEntry): AchievementGroup | null =>
+    entry.kind === "achievement" ? entry.achievement.group : null;
+  const groups = groupAchievements(achievements).map((section) => ({
+    key: `achievements-${section.group}`,
+    title: section.title,
+    count: `${section.achievements.filter(achievementHeld).length}/${section.achievements.length}`,
+    items: shown.filter((entry) => groupOf(entry) === section.group),
+  }));
+  return [
+    ...groups,
+    {
+      key: "achievements-event",
+      title: "Events",
+      count: String(events),
+      items: shown.filter((entry) => entry.kind === "event"),
+    },
+  ];
+}
+
+/**
+ * Awards: the trophy shelf, achievements (catalog ones under their group headings, then event ones) and season
+ * rewards, in one filterable book. What the Arena's Achievements tab did lives here since 2.41.5: the tier ladder,
+ * progress, rarity and profile pins are in each achievement's detail dialog.
+ */
 export function AwardsBook({ data }: { data: CollectionMe }) {
   const layout = usePageLayout();
   const { name } = useCollectionActions();
+  const pins = useProfilePins();
+  const pinned = pins.codes;
   const trophies = useQuery({ queryKey: ["cards", "trophies"], queryFn: () => fetchTrophies() });
   const shelf = trophies.data?.trophies;
   const entries = useMemo(
     () => awardEntries(shelf ?? [], data.badges, data.achievements, data.season_rewards),
     [shelf, data.badges, data.achievements, data.season_rewards],
   );
+  const metaOf = useMemo(() => (entry: AwardEntry) => awardMeta(entry, pinned), [pinned]);
   const filter = useItemFilter({
     section: "awards",
     label: "Awards",
     items: entries,
-    metaOf: awardMeta,
+    metaOf,
     tiers: true,
     categoryLabel: "Kind",
     categoryName: awardCategory,
+    pins: pins.ready ? { count: pinned.length, max: pins.max } : undefined,
   });
   const [open, setOpen] = useState<string | null>(null);
   const counts = useMemo(() => achievementCounts(data.badges, data.achievements), [data.badges, data.achievements]);
@@ -402,12 +462,7 @@ export function AwardsBook({ data }: { data: CollectionMe }) {
             ? "Loading…"
             : "No trophies yet. The top three of each quarter get a cup, gold, silver or bronze.",
       },
-      {
-        key: "achievements",
-        title: "Achievements earned",
-        count: achievementCountLabel(counts),
-        items: of("achievement", "event"),
-      },
+      ...achievementSections(of("achievement", "event"), data.achievements, counts.events),
       {
         key: "season-rewards",
         title: "Season rewards",
@@ -416,14 +471,33 @@ export function AwardsBook({ data }: { data: CollectionMe }) {
         empty: quiet ? undefined : "Finish a season in the top 10 to earn rewards.",
       },
     ];
-  }, [filter.shown, filter.filtering, shelf, trophies.isPending, counts, data.season_rewards.length]);
-  const { pages, starts } = useSheetPages(sections, layout, (entry) => (
-    <AwardTile key={entry.key} entry={entry} name={name} onOpen={() => setOpen(entry.key)} />
-  ));
+  }, [
+    filter.shown,
+    filter.filtering,
+    shelf,
+    trophies.isPending,
+    counts,
+    data.achievements,
+    data.season_rewards.length,
+  ]);
+  const { pages, starts } = useSheetPages(sections, layout, (entry) => {
+    const code = pinCodeOf(entry);
+    return (
+      <AwardTile
+        key={entry.key}
+        entry={entry}
+        name={name}
+        pinned={code !== null && pinned.includes(code)}
+        onOpen={() => setOpen(entry.key)}
+      />
+    );
+  });
   const current = entries.find((entry) => entry.key === open) ?? null;
+  const secrets = secretsProgress(data.achievements);
   const extra = [
     `${shelf?.length ?? 0} trophies`,
     ...(counts.events > 0 ? [`${counts.events} event achievement${counts.events === 1 ? "" : "s"}`] : []),
+    ...(secrets.total > 0 ? [`lobby secrets ${secrets.found} of ${secrets.total} found`] : []),
     `${data.season_rewards.length} season rewards`,
   ].join(" · ");
   return (
@@ -445,13 +519,26 @@ export function AwardsBook({ data }: { data: CollectionMe }) {
         pages={filter.empty ? [<EmptyFilter key="empty" what="awards" onClear={filter.reset} />] : pages}
         sections={filter.empty ? undefined : starts}
       />
-      <CollectibleDetail data={current && awardDetail(current)} onClose={() => setOpen(null)} />
+      <CollectibleDetail data={current && awardDetail(current, pins)} onClose={() => setOpen(null)} />
     </>
   );
 }
 
-/** One award as a tile: a cup or a medal, with its one quiet line. Event achievements look like any other. */
-function AwardTile({ entry, name, onOpen }: { entry: AwardEntry; name: string; onOpen: () => void }) {
+/**
+ * One award as a tile: a cup or a medal, with its one quiet line. Event achievements look like any other; one pinned
+ * to the profile carries a small pin.
+ */
+function AwardTile({
+  entry,
+  name,
+  pinned,
+  onOpen,
+}: {
+  entry: AwardEntry;
+  name: string;
+  pinned: boolean;
+  onOpen: () => void;
+}) {
   switch (entry.kind) {
     case "trophy": {
       const view = trophyView(entry.trophy);
@@ -479,6 +566,7 @@ function AwardTile({ entry, name, onOpen }: { entry: AwardEntry; name: string; o
           }
           heading={badge.name}
           label={`${badge.name}, event achievement, earned`}
+          pinned={pinned}
           caption="Event"
           state="owned"
           stateLabel="Earned"
@@ -517,6 +605,7 @@ function AwardTile({ entry, name, onOpen }: { entry: AwardEntry; name: string; o
           }
           heading={title}
           label={`${title}, ${held ? "earned" : "locked"}`}
+          pinned={pinned}
           caption={achievementCaption(achievement)}
           state={held ? "owned" : "locked"}
           stateLabel={held ? "Earned" : undefined}

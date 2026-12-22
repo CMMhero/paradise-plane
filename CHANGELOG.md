@@ -8,6 +8,25 @@ Date format: YYYY-MM-DD. Commit references point to this repository.
 
 ## 2026-12-22
 
+### Version 2.41.4
+
+- **2.41.3 to 2.41.4, patch.** Plaza 2.41.4 vendored into Space. No Space
+  migration; Plaza deploy only. Why patch: additions and polish on top of 2.41.3.
+  - Space: clicking a person opens Plaza's full profile popup (hover keeps the
+    compact card in their Plaza frame).
+  - Plaza: bento resize and auto arrange (optional `h` on blocks), clearer
+    profile plates, real card showcase, heatmap, lobby jump (Space key) and the
+    slash command rework with `/follow`, worn ring and Pixel ring fixes.
+  - On time: work written into Space late (its due date already past) and
+    closed the same day is on time again. The God Mode rule "Late counts from
+    the day work was recorded" is back on by default (2.41.1 had switched it
+    off, which marked such items late), and Plaza's XP timeliness uses the same
+    rule. Past XP rows were relabelled once on production (XP amounts unchanged).
+  - Plaza Recent XP shows one row per work item instead of one per ledger row.
+  - Arena's Achievements tab is gone: the Collection > Awards bookmark holds the
+    achievements with SCH 40/80/160 tiers, the tier ladder and progress, and
+    pinning to the profile. Old Arena links redirect there.
+
 ### Version 2.41.3
 
 - **2.41.2 to 2.41.3, patch.** Plaza 2.41.3 vendored into Space. No Space

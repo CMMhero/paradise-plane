@@ -1,4 +1,6 @@
 import {
+  bento,
+  bentoHoles,
   DEFAULT_PROFILE_BLOCKS,
   DEFAULT_PROFILE_THEME,
   ProfileSettings,
@@ -9,7 +11,10 @@ import {
 } from "@plaza/contracts";
 import { describe, expect, test } from "vite-plus/test";
 import {
+  arrangeCards,
   dropIndex,
+  isArranged,
+  sizeOf,
   forAudience,
   hiddenCards,
   moveCard,
@@ -270,6 +275,49 @@ describe("arranging the bento", () => {
     expect(resizeCard(blocks(), "achievements", 9).find((b) => b.key === "achievements")?.w).toBe(4);
     // The card showcase is never narrower than two columns.
     expect(resizeCard(blocks(), "cards", 1).find((b) => b.key === "cards")?.w).toBe(2);
+  });
+
+  test("a resize can set the height too, snapped into the card's row range; leaving it out keeps it", () => {
+    const tall = resizeCard(blocks(), "links", 4, 3).find((b) => b.key === "links");
+    expect(tall).toEqual({ key: "links", on: true, w: 4, h: 3 });
+    expect(resizeCard(blocks(), "streak", 1, 4).find((b) => b.key === "streak")?.h).toBe(2);
+    expect(resizeCard(blocks(), "cards", 4, 1).find((b) => b.key === "cards")?.h).toBe(2);
+    expect(resizeCard(blocks(), "links", 2).find((b) => b.key === "links")).not.toHaveProperty("h");
+  });
+
+  test("auto arrange fills every row of the page, keeps the order and touches only shown cards", () => {
+    let list = resizeCard(blocks(), "streak", 3, 1);
+    list = setCardShown(list, "about", false);
+    expect(isArranged(list)).toBe(false);
+    const arranged = arrangeCards(list);
+    expect(tiles(arranged)).toEqual(tiles(list));
+    expect(keys(arranged)).toEqual(keys(list));
+    expect(arranged.find((b) => b.key === "about")).toEqual(list.find((b) => b.key === "about"));
+    expect(arranged.find((b) => b.key === "avatar")).toEqual({ key: "avatar", on: true });
+    const cells = bento(
+      shownCards(arranged).map((block) => ({ key: block.key, ...sizeOf(block) })),
+      4,
+    );
+    expect(bentoHoles(cells, 4)).toEqual([]);
+    expect(isArranged(arranged)).toBe(true);
+    // Arranging twice changes nothing more; the result is stored settings that parse.
+    expect(arrangeCards(arranged)).toEqual(arranged);
+    expect(ProfileSettings.safeParse({ ...settingsOf(own()), blocks: arranged }).success).toBe(true);
+  });
+
+  test("auto arrange around a pinned card keeps that card's size", () => {
+    const list = resizeCard(blocks(), "streak", 3, 2);
+    const arranged = arrangeCards(list, "streak");
+    expect(sizeOf(shownCards(arranged)[0]!)).toEqual({ w: 3, h: 2 });
+  });
+
+  test("an arranged page writes no size a card already had", () => {
+    const list = blocks();
+    const arranged = arrangeCards(list);
+    for (const block of arranged) {
+      const before = list.find((b) => b.key === block.key)!;
+      if (block.w !== undefined) expect(sizeOf(block as never)).not.toEqual(sizeOf(before as never));
+    }
   });
 
   test("hiding keeps the slot; adding from the tray puts the card after the last tile", () => {

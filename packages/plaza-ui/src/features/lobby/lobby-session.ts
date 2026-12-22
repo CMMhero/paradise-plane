@@ -120,7 +120,9 @@ export type SessionEvent =
   /** The server said no to using an object (see lobby-objects.ts). */
   | { kind: "use_refused"; object: string; reason: UseRefusal }
   /** A slash command's answer asks you to walk to a spot of this room (an admin's /tp or /bring). */
-  | { kind: "walk_to"; x: number; y: number };
+  | { kind: "walk_to"; x: number; y: number }
+  /** Someone's `/invite`: they ask you to come to `room` (nothing moves until you pick Go). */
+  | { kind: "invited"; by: string; byName: string; room: LobbyRoomId };
 
 /** What a refused slash command says in the chat log when the server gave no sentence of its own. */
 export const COMMAND_REFUSED: Record<CommandRefusal, string> = {
@@ -307,6 +309,9 @@ export function createLobbySession(deps: SessionDeps) {
           const text = event.text ?? (event.ok || !event.reason ? null : COMMAND_REFUSED[event.reason]);
           if (text) addLocalLine(text);
           if (event.walk) emit({ kind: "walk_to", x: event.walk.x, y: event.walk.y });
+          const invitedTo = event.invite ? LobbyRoomId.safeParse(event.invite.room) : null;
+          if (event.invite && invitedTo?.success)
+            emit({ kind: "invited", by: event.invite.by, byName: event.invite.byName, room: invitedTo.data });
           return;
         }
         if (awaitingSnapshot && COVERED_BY_SNAPSHOT.has(event.kind)) return;
@@ -724,6 +729,11 @@ export function createLobbySession(deps: SessionDeps) {
     /** Shows `text` in the chat log for you alone (slash command answers, /help). */
     say(text: string) {
       addLocalLine(text);
+    },
+    /** /clear: empties the chat log in this browser only (nobody else's, nothing on the server). */
+    clearLog() {
+      lines = [];
+      changed(true);
     },
     /** /away and /back: hold the person away by hand, or let the tab's activity decide again. */
     setAway(on: boolean) {

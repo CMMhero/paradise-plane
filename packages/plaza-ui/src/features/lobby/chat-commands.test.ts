@@ -1,7 +1,12 @@
 import { describe, expect, test } from "vite-plus/test";
 import {
+  commandHint,
+  commandProblem,
   commandsFor,
+  fuzzyMatch,
   fuzzyScore,
+  ghostText,
+  helpText,
   helpLines,
   parseCommand,
   parseMinutes,
@@ -51,9 +56,9 @@ describe("which commands someone sees", () => {
   });
 
   test("the palette offers only allowed commands, fuzzy", () => {
-    expect(suggest("/", member).map((s) => s.label)).not.toContain("/tp <person>");
+    expect(suggest("/", member).map((s) => s.label)).not.toContain("/tp");
     expect(suggest("/k", member)).toEqual([]);
-    expect(suggest("/k", admin)[0]).toMatchObject({ label: "/kick <person> [minutes]", value: "/kick " });
+    expect(suggest("/k", admin)[0]).toMatchObject({ label: "/kick", value: "/kick " });
     expect(suggest("/hlp", member)[0]).toMatchObject({ value: "/help" });
     // A member typing an admin command past the name gets no person list either.
     expect(suggest("/tp an", member)).toEqual([]);
@@ -70,7 +75,13 @@ describe("autocomplete arguments", () => {
   });
 
   test("lengths after the person for /mute, rooms for /room", () => {
-    expect(suggest("/mute Budi Santoso ", admin).map((s) => s.value)).toContain("/mute Budi Santoso 15");
+    expect(suggest("/mute Budi Santoso ", admin).map((s) => s.value)).toEqual([
+      "/mute Budi Santoso 5m",
+      "/mute Budi Santoso 15m",
+      "/mute Budi Santoso 1h",
+      "/mute Budi Santoso 24h",
+    ]);
+    expect(suggest("/mute Budi Santoso 1", admin).map((s) => s.label)).toEqual(["15m", "1h"]);
     expect(suggest("/room serv", admin)[0]).toMatchObject({ label: "Server Room", value: "/room Server Room" });
   });
 });
@@ -109,14 +120,131 @@ describe("parsing", () => {
   });
 
   test("unknown commands and bad lengths", () => {
-    expect(parseCommand("/dance", member)).toEqual({
+    expect(parseCommand("/hug", member)).toEqual({
       ok: false,
-      error: "There is no /dance command. Type /help for the list.",
+      error: "There is no /hug command. Type /help for the list.",
     });
     expect(parseCommand("/mute budi forever", admin).ok).toBe(false);
     expect(parseMinutes("")).toBe(15);
     expect(parseMinutes("90m")).toBe(90);
     expect(parseMinutes("0")).toBeNull();
     expect(parseMinutes("99999")).toBeNull();
+  });
+});
+
+describe("the palette (v2.41.4)", () => {
+  test("fuzzy matches say which letters matched, accents and case aside", () => {
+    expect(fuzzyMatch("bu", "Budi Santoso")).toMatchObject({ indices: [0, 1] });
+    expect(fuzzyMatch("san", "Budi Santoso")).toMatchObject({ indices: [5, 6, 7] });
+    expect(fuzzyMatch("bso", "Budi Santoso")!.indices).toEqual([0, 5, 9]);
+    expect(fuzzyMatch("rene", "René")).toMatchObject({ score: 1000, indices: [0, 1, 2, 3] });
+  });
+
+  test("a lone / lists every command you may use by category, admin ones last and never cut short", () => {
+    const all = suggest("/", admin);
+    expect(all.map((s) => s.label)).toEqual(commandsFor(true).map((spec) => `/${spec.name}`));
+    expect(all.filter((s) => s.group === "Admin").map((s) => s.label)).toEqual([
+      "/tp",
+      "/room",
+      "/bring",
+      "/mute",
+      "/unmute",
+      "/kick",
+    ]);
+    expect([...new Set(all.map((s) => s.group))]).toEqual(["Social", "Move", "Status", "Panels", "Admin"]);
+    expect(suggest("/", member).some((s) => s.group === "Admin")).toBe(false);
+    // Typed letters: ranked, with the matched letters of the name marked (after the "/").
+    expect(suggest("/fol", member)[0]).toMatchObject({ label: "/follow", match: [1, 2, 3] });
+  });
+
+  test("people: recent first, then the nearest in your room; handles match too", () => {
+    const ctx = {
+      ...member,
+      people: [
+        { sub: "ana", name: "Ana Putri", here: true, distance: 6 },
+        { sub: "budi", name: "Budi Santoso", handle: "bsan" },
+        { sub: "citra", name: "Citra Dewi", here: true, distance: 1 },
+      ],
+      recent: ["budi"],
+    };
+    const list = suggest("/follow ", ctx);
+    expect(list.map((s) => s.person?.sub)).toEqual(["budi", "citra", "ana"]);
+    expect(list[0]!.group).toBe("Recent");
+    expect(list[1]!.detail).toBe("Here, 1 tiles away");
+    expect(suggest("/tp bsa", { ...ctx, isAdmin: true })[0]!.person?.sub).toBe("budi");
+    expect(parseCommand("/sit bsan", ctx)).toMatchObject({
+      ok: true,
+      command: { name: "sit", person: { sub: "budi" } },
+    });
+  });
+
+  test("rooms show head counts; a locked one is greyed with its reason and cannot run", () => {
+    const ctx = {
+      ...admin,
+      rooms: [
+        { id: "lounge", name: "Lounge", count: 3, locked: "You are here" },
+        { id: "cafe", name: "Cafe", count: 1, locked: null },
+      ],
+    };
+    const list = suggest("/room ", ctx);
+    expect(list.map((s) => [s.label, s.detail, s.disabled ?? null])).toEqual([
+      ["Cafe", "1 person", null],
+      ["Lounge", "You are here", "You are here"],
+    ]);
+    expect(parseCommand("/room lounge", ctx)).toEqual({ ok: false, error: "Lounge: You are here." });
+  });
+
+  test("/status offers your recent notes then presets; /me common emotes; both by prefix only", () => {
+    const ctx = { ...member, notes: ["Fixing the printer"] };
+    const notes = suggest("/status ", ctx);
+    expect(notes[0]).toMatchObject({ label: "Fixing the printer", group: "Your recent notes" });
+    expect(notes.some((s) => s.label === "In a meeting" && s.group === "Presets")).toBe(true);
+    expect(suggest("/status in a", ctx).map((s) => s.value)).toEqual(["/status In a meeting"]);
+    expect(suggest("/me gra", member).map((s) => s.value)).toEqual(["/me grabs a coffee"]);
+    // Free text that matches nothing offers nothing, so Enter sends what you wrote.
+    expect(suggest("/me does a little jig", member)).toEqual([]);
+  });
+
+  test("accepting inserts the whole token and a space when another argument follows", () => {
+    expect(suggest("/mu", admin)[0]!.value).toBe("/mute ");
+    expect(suggest("/mute bud", admin)[0]!.value).toBe("/mute Budi Santoso ");
+    expect(suggest("/tp bud", admin)[0]!.value).toBe("/tp Budi Santoso");
+    expect(suggest("/he", member)[0]!.value).toBe("/help");
+  });
+
+  test("ghost text continues the typed text only", () => {
+    const [first] = suggest("/wav", member);
+    expect(ghostText("/wav", first)).toBe("e ");
+    const [person] = suggest("/wave bu", member);
+    expect(ghostText("/wave bu", person)).toBe("di Santoso");
+    // A fuzzy match that does not continue the text: no ghost.
+    const [loose] = suggest("/wave san", member);
+    expect(ghostText("/wave san", loose)).toBe("");
+    expect(ghostText("/wave", undefined)).toBe("");
+  });
+
+  test("the hint marks the argument being typed", () => {
+    const active = (input: string) => commandHint(input, admin)?.parts.find((part) => part.active)?.text;
+    expect(active("/mute")).toBe("/mute");
+    expect(active("/mute bu")).toBe("<person>");
+    expect(active("/mute Budi Santoso ")).toBe("[minutes]");
+    expect(commandHint("/mute bu", member)).toBeNull();
+  });
+
+  test("problems show before sending: unknown, admins only, nobody matching, a bad length", () => {
+    expect(commandProblem("/zz", member)).toBe("There is no /zz command. Type /help for the list.");
+    expect(commandProblem("/wa", member)).toBeNull();
+    expect(commandProblem("/kick ", member)).toBe("/kick is for admins only.");
+    expect(commandProblem("/wave zed", member)).toBe('Nobody online matches "zed".');
+    expect(commandProblem("/wave bu", member)).toBeNull();
+    expect(commandProblem("/room nowhere", admin)).toBe('No room called "nowhere".');
+    expect(commandProblem("/mute Budi Santoso forever", admin)).toContain("15m or 2h");
+    expect(commandProblem("hello", member)).toBeNull();
+  });
+
+  test("/help has the palette's categories, admin lines marked, members none", () => {
+    expect(helpText(true)).toContain("Admin\n  /tp <person>: Go next to someone, in any room (admin)");
+    expect(helpText(false)).not.toContain("Admin");
+    expect(helpText(false)).toContain("Move");
   });
 });

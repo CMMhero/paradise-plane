@@ -23,7 +23,9 @@ export type DetailData = {
   more?: readonly string[];
   /** What to pin; null when the item cannot be shown off (or is not owned). */
   show?: ShowcaseRef | null;
-  /** The item's own buttons (Equip, Wear in lobby, Use cover), rendered before Show off. */
+  /** An achievement's tier ladder and progress, under "How to get it". */
+  ladder?: ReactNode;
+  /** The item's own buttons (Equip, Wear in lobby, Use cover, Pin to profile), rendered before Show off. */
   actions?: ReactNode;
   /**
    * When the person got it (ISO). Null: owned, but nothing stored says when (shown as "Unlocked before
@@ -134,6 +136,7 @@ function DetailBody({ data }: { data: DetailData }) {
           </p>
         ))}
       </div>
+      {data.ladder}
       {(data.actions || (data.owned && data.show)) && (
         <div className="flex flex-wrap gap-2 pb-1" data-testid="detail-actions">
           {data.actions}

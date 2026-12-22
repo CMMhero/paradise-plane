@@ -738,3 +738,55 @@
 .tcg-card.tcg-inspect {
   width: min(340px, 82vw);
 }
+
+/*
+ * A static thumbnail of the real card (card-thumb.tsx): profile showcases, the lobby's Showcase menu. No tilt, no
+ * touch capture (a thumb sits in scrolling lists), and a soft glow in the rarity's colour that grows with rarity.
+ */
+.tcg-thumb {
+  --tcg-glow: 0%;
+  display: block;
+  flex-shrink: 0;
+  border-radius: 4.6% / 3.3%;
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.18),
+    0 3px 12px -3px color-mix(in srgb, var(--tcg-rc, #aab2bd) var(--tcg-glow), transparent);
+}
+.tcg-thumb[data-rarity="uncommon"] {
+  --tcg-glow: 35%;
+}
+.tcg-thumb[data-rarity="rare"] {
+  --tcg-glow: 55%;
+}
+.tcg-thumb[data-rarity="epic"] {
+  --tcg-glow: 65%;
+}
+.tcg-thumb[data-rarity="legendary"],
+.tcg-thumb[data-rarity="mythic"] {
+  --tcg-glow: 80%;
+}
+.tcg-thumb .tcg-card {
+  width: 100%;
+  cursor: inherit;
+  touch-action: auto;
+  perspective: none;
+}
+.tcg-thumb .tcg-face {
+  box-shadow: 0 0 0 0.35cqw rgba(0, 0, 0, 0.45);
+}
+.tcg-thumb-button {
+  transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+@media (hover: hover) {
+  .tcg-thumb-button:hover {
+    transform: translateY(-2px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tcg-thumb-button {
+    transition: none;
+  }
+  .tcg-thumb-button:hover {
+    transform: none;
+  }
+}

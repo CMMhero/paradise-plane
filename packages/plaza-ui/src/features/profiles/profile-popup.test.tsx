@@ -117,9 +117,17 @@ test("a person is a real, labelled button that opens their profile in a popup, s
   await view.act(async () => button.click());
   const popup = view.popup()!;
   expect(popup).not.toBeNull();
-  // Fits a phone: never taller than the screen, scrolls inside.
-  expect(popup.className).toContain("max-h-[90dvh]");
-  expect(popup.className).toContain("overflow-y-auto");
+  // Fits a phone: never taller than the screen, scrolls inside, and the close button stays while it does.
+  expect(popup.className).toContain("max-h-[92dvh]");
+  expect(popup.className).toContain("sm:max-w-3xl");
+  const scroller = popup.querySelector<HTMLElement>("[data-testid=profile-popup-scroll]")!;
+  expect(scroller.className).toContain("overflow-y-auto");
+  const close = popup.querySelector<HTMLElement>("[data-testid=profile-popup-close]")!;
+  expect(close.parentElement!.className).toContain("sticky");
+  expect(close.textContent).toContain("Close");
+  expect(popup.querySelectorAll("[data-testid=profile-popup-close]")).toHaveLength(1);
+  // The plates sit on the card's tray.
+  expect(popup.querySelector("[data-testid=profile-body]")).not.toBeNull();
   // Their own cosmetics, not the defaults.
   expect(popup.querySelector("[data-name-style=gold]")?.textContent).toContain("Rina Wulandari");
   expect(popup.querySelector("[data-card-style=silver]")).not.toBeNull();

@@ -32,8 +32,10 @@ export type ItemFilter = {
   rarity: Rarity[];
   /** Lobby look field, or achievement group. */
   category: string[];
-  /** Achievements: how many tiers are earned (`0`..`3`). */
+  /** Achievements: the best tier earned as a step (`0` none, `1` SCH 40, `2` SCH 80, `3` SCH 160). */
   tier: string[];
+  /** Awards: only what is pinned to the profile. */
+  pinned: boolean;
   sort: ItemSort;
 };
 
@@ -43,6 +45,7 @@ export const DEFAULT_ITEM_FILTER: ItemFilter = {
   rarity: [],
   category: [],
   tier: [],
+  pinned: false,
   sort: "default",
 };
 
@@ -57,7 +60,12 @@ export type ItemMeta = {
   tier: number | null;
   /** When the person got it (ms since epoch), for "Recently unlocked"; null or missing when not known. */
   unlockedAt?: number | null;
+  /** Pinned to the profile (Awards only). */
+  pinned?: boolean;
 };
+
+/** A badge tier as a filter step: SCH 40 is 1, SCH 80 is 2, SCH 160 is 3. */
+export const TIER_STEP: Record<number, number> = { 40: 1, 80: 2, 160: 3 };
 
 /** An ISO time as ms, or null (missing, null or unreadable). */
 export const timeOf = (iso: string | null | undefined): number | null => {
@@ -90,6 +98,17 @@ export const viewItemMeta = (item: ViewItem): ItemMeta => ({
   unlockedAt: item.owned ? timeOf(item.unlocked_at) : null,
 });
 
+/**
+ * The tier chip an achievement answers to: its best earned tier as a step (a one-off SCH 160 is 3), 0 when none is
+ * earned. Tier numbers outside the schedule fall back to how many tiers are earned.
+ */
+const bestStep = (a: Pick<Achievement, "tiers">): number => {
+  const held = a.tiers.filter((t) => t.awarded_at !== null);
+  if (held.length === 0) return 0;
+  const best = Math.max(...held.map((t) => t.tier));
+  return TIER_STEP[best] ?? held.length;
+};
+
 export const achievementMeta =
   (held: (a: Achievement) => boolean) =>
   (a: Achievement): ItemMeta => ({
@@ -98,7 +117,7 @@ export const achievementMeta =
     rarity: null,
     owned: held(a),
     category: a.group,
-    tier: a.tiers.filter((t) => t.awarded_at !== null).length,
+    tier: bestStep(a),
     unlockedAt: timeOf(firstAwardOf(a)),
   });
 
@@ -109,6 +128,7 @@ export function activeItemCount(filter: ItemFilter): number {
     (filter.rarity.length ? 1 : 0) +
     (filter.category.length ? 1 : 0) +
     (filter.tier.length ? 1 : 0) +
+    (filter.pinned ? 1 : 0) +
     (filter.sort !== "default" ? 1 : 0)
   );
 }
@@ -128,6 +148,7 @@ export function filterItems<T>(items: readonly T[], metaOf: (item: T) => ItemMet
     if (rarity.size && !(meta.rarity && rarity.has(meta.rarity))) return false;
     if (category.size && !(meta.category && category.has(meta.category))) return false;
     if (tier.size && !(meta.tier !== null && tier.has(String(meta.tier)))) return false;
+    if (filter.pinned && !meta.pinned) return false;
     if (tokens.length) {
       const text = normalizeText(`${meta.name} ${meta.text} ${meta.rarity ? RARITY_INFO[meta.rarity].label : ""}`);
       for (const token of tokens) if (!text.includes(token)) return false;
@@ -156,7 +177,7 @@ export function filterItems<T>(items: readonly T[], metaOf: (item: T) => ItemMet
 }
 
 /** `category` is read (an old long name for `cat`) and cleared on the next write, never written. */
-export const ITEM_PARAM_KEYS = ["q", "owned", "rarity", "cat", "category", "tier", "sort"] as const;
+export const ITEM_PARAM_KEYS = ["q", "owned", "rarity", "cat", "category", "tier", "pinned", "sort"] as const;
 
 export const itemFilterToParams = (f: ItemFilter): Record<string, string | undefined> => ({
   q: f.q.trim() || undefined,
@@ -165,6 +186,7 @@ export const itemFilterToParams = (f: ItemFilter): Record<string, string | undef
   cat: joinList(f.category),
   category: undefined,
   tier: joinList(f.tier),
+  pinned: f.pinned ? "1" : undefined,
   sort: f.sort === "default" ? undefined : f.sort,
 });
 
@@ -196,6 +218,7 @@ export function itemFilterFromParams(params: URLSearchParams): ItemFilter {
     // `category` is the long name some old links used for `cat`.
     category: parseList(params.get("cat") ?? params.get("category")),
     tier: parseList(params.get("tier"), ["0", "1", "2", "3"] as const),
+    pinned: params.get("pinned") === "1",
     sort: sort && ITEM_SORTS.includes(sort) ? sort : "default",
   });
 }
@@ -210,6 +233,7 @@ export function itemFilterFromStored(value: unknown): ItemFilter {
     rarity: asStringList(raw.rarity, RARITY_ORDER),
     category: asStringList(raw.category),
     tier: asStringList(raw.tier, ["0", "1", "2", "3"] as const),
+    pinned: raw.pinned === true,
     sort: ITEM_SORTS.includes(sort) ? sort : "default",
   });
 }

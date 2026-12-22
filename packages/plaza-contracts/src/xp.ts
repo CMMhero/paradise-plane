@@ -49,8 +49,18 @@ export const XpReason = z.object({
   /**
    * Set on `weight_review` rows. `lead_lowered` and `duplicate_removed` rows are negative.
    * `duplicate_removed` is what the dedupe script writes to take back XP a repeated item was paid.
+   * `timeliness_corrected` adds what an item recorded late and closed the same day was short once it counted as on time.
    */
-  review: z.enum(["lead_confirmed", "lead_lowered", "ai_reassessed", "duplicate_removed", "activity_bonus"]).nullable(),
+  review: z
+    .enum([
+      "lead_confirmed",
+      "lead_lowered",
+      "ai_reassessed",
+      "duplicate_removed",
+      "activity_bonus",
+      "timeliness_corrected",
+    ])
+    .nullable(),
   /**
    * Set with `guard: "duplicate"`: `same_day` paid nothing (the same item name already paid this
    * person that office day), `earlier` paid 0 because the same name was paid on another day (v2.41), and `within_week` is the old rule: half of the first one (rows written before 2.41).

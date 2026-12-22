@@ -1,4 +1,5 @@
 import {
+  arrangeBento,
   CARD_BLOCKS,
   cardModel,
   DEFAULT_PROFILE_BLOCKS,
@@ -10,6 +11,7 @@ import {
   type BentoKey,
   type ProfileBlock,
   type ProfileView,
+  snapRows,
   snapSpan,
 } from "@plaza/contracts";
 
@@ -66,8 +68,15 @@ export function previewOf(
   const blocks = draft.blocks.flatMap((block) => {
     const data = view.blocks.find((other) => other.key === block.key);
     if (!data) return [];
-    const { w: _saved, ...rest } = data;
-    return [{ ...rest, on: block.on, ...(block.w === undefined ? {} : { w: block.w }) }];
+    const { w: _savedW, h: _savedH, ...rest } = data;
+    return [
+      {
+        ...rest,
+        on: block.on,
+        ...(block.w === undefined ? {} : { w: block.w }),
+        ...(block.h === undefined ? {} : { h: block.h }),
+      },
+    ];
   });
   return {
     ...view,
@@ -158,9 +167,50 @@ export function dropIndex(from: number, target: number, side: DropSide): number 
   return slot > from ? slot - 1 : slot;
 }
 
-/** A card's width on the 4-column grid, snapped into its `SECTION_SPANS` range. */
-export const resizeCard = (blocks: readonly ProfileBlock[], key: BentoKey, w: number): ProfileBlock[] =>
-  blocks.map((block) => (block.key === key ? { ...block, w: snapSpan(key, w) } : block));
+/**
+ * A card's width on the 4-column grid and, when given, its height in rows, each snapped into its
+ * `SECTION_SPANS` range. A height left out keeps what the card has.
+ */
+export const resizeCard = (blocks: readonly ProfileBlock[], key: BentoKey, w: number, h?: number): ProfileBlock[] =>
+  blocks.map((block) =>
+    block.key === key ? { ...block, w: snapSpan(key, w), ...(h === undefined ? {} : { h: snapRows(key, h) }) } : block,
+  );
+
+/** A card's size as the grid draws it: stored or initial, snapped into its ranges. */
+export const sizeOf = (block: CardBlock): { w: number; h: number } => ({
+  w: snapSpan(block.key, block.w),
+  h: snapRows(block.key, block.h),
+});
+
+/**
+ * "Auto arrange": every shown card gets the width and height `arrangeBento` picks, so each row of
+ * the 4-column page is full and no card moves. `pinned` keeps that card's size (the one just
+ * resized). Hidden and header blocks are untouched, and so is a card already at its size (no
+ * explicit size is written just to say the same thing).
+ */
+export function arrangeCards(blocks: readonly ProfileBlock[], pinned?: BentoKey): ProfileBlock[] {
+  const sizes = new Map(arrangeBento(shownCards(blocks), 4, pinned).map((size) => [size.key, size]));
+  let changed = false;
+  const next = blocks.map((block) => {
+    const size = block.on && isCardBlock(block.key) ? sizes.get(block.key) : undefined;
+    if (!size) return block;
+    const now = sizeOf(block as CardBlock);
+    if (now.w === size.w && now.h === size.h) return block;
+    changed = true;
+    return { ...block, w: size.w, h: size.h };
+  });
+  return changed ? next : [...blocks];
+}
+
+/** Whether the shown cards already fill every row as `arrangeCards` would. */
+export const isArranged = (blocks: readonly ProfileBlock[]): boolean => {
+  const shown = shownCards(blocks);
+  const sizes = arrangeBento(shown, 4);
+  return shown.every((block, i) => {
+    const now = sizeOf(block);
+    return now.w === sizes[i]!.w && now.h === sizes[i]!.h;
+  });
+};
 
 /**
  * Switch a card on or off the public page. Hidden, it keeps its slot in the stored order (Space

@@ -8,7 +8,14 @@ import { packsLabel } from "../../components/cards/open-packs-cta";
 import type { CardsMe } from "../../lib/cards-api";
 import { CoverPicker } from "./cover-picker";
 import { Pocket } from "./pocket";
-import { achievementCountLabel, achievementCounts, awardEntries, awardMeta, eventAchievements } from "./book-sections";
+import {
+  achievementCounts,
+  achievementSections,
+  awardEntries,
+  awardMeta,
+  eventAchievements,
+  pinCodeOf,
+} from "./book-sections";
 import { quarterLabel, trophyView } from "./trophy-shelf";
 
 const covers: CardsMe["covers"] = [
@@ -160,8 +167,23 @@ describe("trophy shelf", () => {
     expect(eventAchievements(badges, achievements).map((badge) => badge.code)).toEqual(["hackday"]);
     const counts = achievementCounts(badges, achievements);
     expect(counts).toEqual({ earned: 1, total: 2, events: 1 });
-    expect(achievementCountLabel(counts)).toBe("1 of 2 + 1 event");
-    expect(achievementCountLabel({ earned: 3, total: 40, events: 0 })).toBe("3 of 40");
+  });
+
+  test("achievements sit under their group headings (catalog order), event ones last; pins mark what is pinned", () => {
+    const games = { ...(achievement("golf", true) as object), group: "games" } as never;
+    const achievements = [achievement("late", false), games, achievement("early", true)];
+    const badges = [{ code: "hackday", name: "Hackday", emoji: "🎯", tier: 80 }] as never[];
+    const entries = awardEntries([], badges, achievements, []);
+    const sections = achievementSections(entries, achievements, 1);
+    expect(sections.map((section) => [section.key, section.title, section.count])).toEqual([
+      ["achievements-work", "Work and streaks", "1/2"],
+      ["achievements-games", "Games", "1/1"],
+      ["achievements-event", "Events", "1"],
+    ]);
+    expect(sections[0]!.items.map((entry) => entry.key)).toEqual(["achievement:early", "achievement:late"]);
+    expect(sections[2]!.items.map((entry) => entry.key)).toEqual(["event:hackday"]);
+    expect(entries.map(pinCodeOf)).toEqual(["golf", "early", "hackday", "late"]);
+    expect(entries.map((entry) => awardMeta(entry, ["early", "hackday"]).pinned)).toEqual([false, true, true, false]);
   });
 });
 

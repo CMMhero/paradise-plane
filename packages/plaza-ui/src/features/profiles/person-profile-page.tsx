@@ -154,8 +154,8 @@ export function PersonProfilePage() {
           </>
         }
         actions={actions}
+        after={!view.hold && <ProfileShowcase sub={view.sub} name={view.name} />}
       />
-      {!view.hold && <ProfileShowcase sub={view.sub} name={view.name} />}
       {view.hold && (
         <p className="rounded-xl bg-danger-primary/10 p-4 text-14" role="status">
           Unpublished by an admin: {view.hold.reason}

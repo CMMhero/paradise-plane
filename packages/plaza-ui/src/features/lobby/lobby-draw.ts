@@ -28,6 +28,7 @@ import {
   strideOf,
 } from "./figure-draw";
 import { canvasFont } from "./lobby-font";
+import { jumpAge, jumpPose, type JumpPose } from "./jump";
 import { bubbleAt, emoteAt, EMOTE_MS, typingAt, type Camera, type Entry, type Point } from "./lobby-state";
 import type { PhotoCache } from "./photo-cache";
 import { drawPetFloor, drawPetOverlays, drawPetsUntil } from "./pets-draw";
@@ -142,7 +143,11 @@ function drawCharacter(ctx: CanvasRenderingContext2D, scene: Scene, drawn: DrawP
   ctx.translate(anim.x, anim.y);
   if (isAway(person)) ctx.globalAlpha = 0.55;
 
-  drawContactShadow(ctx, bob + anim.lift);
+  // A hop (Space, jump.ts): drawn over the figure only; the ground position stays where it is.
+  const jumpMs = seated ? null : jumpAge(person.sub, now);
+  const hop = jumpMs === null ? null : jumpPose(jumpMs, reducedMotion);
+  if (hop) drawHopGround(ctx, hop, bob + anim.lift);
+  else drawContactShadow(ctx, bob + anim.lift);
   if (isYou) {
     ctx.strokeStyle = scene.accent;
     ctx.lineWidth = 2.5;
@@ -151,7 +156,13 @@ function drawCharacter(ctx: CanvasRenderingContext2D, scene: Scene, drawn: DrawP
     ctx.stroke();
   }
 
-  if (anim.lift !== 0) ctx.translate(0, -anim.lift);
+  const up = anim.lift + (hop?.lift ?? 0);
+  if (up !== 0) ctx.translate(0, -up);
+  if (hop && hop.squash > 0) {
+    ctx.translate(0, FEET);
+    ctx.scale(1 + hop.squash, 1 - hop.squash);
+    ctx.translate(0, -FEET);
+  }
   if (anim.turn !== 0) {
     ctx.translate(0, R * 0.2);
     ctx.rotate(anim.turn);
@@ -212,6 +223,42 @@ function drawCharacter(ctx: CanvasRenderingContext2D, scene: Scene, drawn: DrawP
     ctx.textAlign = "left";
     const float = reducedMotion ? 0 : Math.sin(now / 500) * 2;
     ctx.fillText("zZ", R * 0.6, hy - R * 0.6 + float);
+  }
+  ctx.restore();
+}
+
+/** Where the feet touch the floor in figure space (`GROUND` in figure-companion.ts). */
+const FEET = R * 0.92;
+
+/**
+ * The floor under a hop: the contact shadow shrinking and fading as the figure rises, and after
+ * landing a small dust puff either side of the feet.
+ */
+function drawHopGround(ctx: CanvasRenderingContext2D, hop: JumpPose, lift: number) {
+  const alpha = ctx.globalAlpha;
+  const k = 1 - 0.35 * hop.air;
+  ctx.save();
+  ctx.globalAlpha = alpha * (1 - 0.55 * hop.air);
+  ctx.translate(0, R * 0.78);
+  ctx.scale(k, k);
+  ctx.translate(0, -R * 0.78);
+  drawContactShadow(ctx, lift);
+  ctx.restore();
+  if (hop.dust === null || hop.dust >= 1) return;
+  const t = hop.dust;
+  // Out fast, then fading: ease-out on the spread, linear on the fade.
+  const spread = 1 - (1 - t) * (1 - t);
+  ctx.save();
+  ctx.fillStyle = "rgba(226,220,206,1)";
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 2; i++) {
+      ctx.globalAlpha = alpha * (1 - t) * (i === 0 ? 0.55 : 0.4);
+      const x = side * (R * 0.55 + spread * R * (0.5 + i * 0.35));
+      const y = FEET - spread * R * (0.12 + i * 0.1);
+      ctx.beginPath();
+      ctx.arc(x, y, R * (0.12 + spread * (0.14 - i * 0.03)), 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
   ctx.restore();
 }
