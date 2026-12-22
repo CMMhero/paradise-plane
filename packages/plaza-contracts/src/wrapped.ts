@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { SpaceWorkYear } from "./space-api.ts";
 
 /*
  * Plaza Wrapped: the year in review. The window, the stats payload (what the story shows and what
@@ -77,11 +78,14 @@ export function wrappedWindow(now: Date): WrappedWindow {
 /** The personas, in the order the rules try them (first match wins; `fresh-start` always matches). */
 export const PERSONA_IDS = [
   "streak-keeper",
+  "gatekeeper",
   "heavy-lifter",
   "night-owl",
   "early-bird",
   "sprinter",
   "steady-hand",
+  "closer",
+  "voice-of-the-team",
   "collector",
   "badge-hunter",
   "puzzle-pro",
@@ -95,11 +99,22 @@ export type PersonaId = z.infer<typeof PersonaId>;
 
 export const PERSONAS: Record<PersonaId, { title: string; emoji: string; blurb: string }> = {
   "streak-keeper": { title: "Streak Keeper", emoji: "🔥", blurb: "You showed up, day after day after day." },
+  gatekeeper: {
+    title: "Gatekeeper",
+    emoji: "🛡️",
+    blurb: "Nothing got through without your say-so. The team's quality bar.",
+  },
   "heavy-lifter": { title: "Heavy Lifter", emoji: "🏋️", blurb: "You took the big ones. L and XL, no problem." },
   "night-owl": { title: "Night Owl", emoji: "🦉", blurb: "Your best work came after the lights went down." },
   "early-bird": { title: "Early Bird", emoji: "🌅", blurb: "Done before the first coffee went cold." },
   sprinter: { title: "Sprinter", emoji: "⚡", blurb: "When you go, you go: huge days, all at once." },
   "steady-hand": { title: "Steady Hand", emoji: "🎯", blurb: "On time, every time. Leads love you." },
+  closer: { title: "Closer", emoji: "✅", blurb: "You don't leave things half done. Item after item, closed." },
+  "voice-of-the-team": {
+    title: "Voice of the Team",
+    emoji: "💬",
+    blurb: "Every thread had a comment from you. Nobody was left guessing.",
+  },
   collector: { title: "Collector", emoji: "🃏", blurb: "Packs ripped, pockets filled. The book is your trophy." },
   "badge-hunter": { title: "Badge Hunter", emoji: "🏅", blurb: "If there was a badge, you went and got it." },
   "puzzle-pro": { title: "Puzzle Pro", emoji: "🧩", blurb: "The daily games never stood a chance." },
@@ -177,6 +192,8 @@ export const WrappedStats = z.object({
     /** Longest run of counted office days inside the year. */
     longest: z.int().nonnegative(),
     days_active: z.int().nonnegative(),
+    /** The run still going at the end of the year (or today, while the year runs). Added in 2.41; 0 in older snapshots. */
+    current: z.int().nonnegative().default(0),
   }),
   /** The four quarters of the year (only those that have started). */
   quarters: z.array(
@@ -208,10 +225,59 @@ export const WrappedStats = z.object({
     /** Different cards held now over the series size, 0 to 1. */
     completion: z.number().min(0).max(1),
     trophies: z.array(z.object({ season: z.string(), kind: z.enum(["person", "division"]), place: z.int() })),
+    /* Added in 2.41; every field below has a default so a snapshot saved before it still parses. */
+    /** Different cards held now, and the size of the series (completion is their ratio). */
+    owned_unique: z.int().nonnegative().default(0),
+    series_size: z.int().nonnegative().default(0),
+    /** The rarest card held now (any year); null with an empty book. */
+    rarest_owned: z.object({ card_id: z.string(), rarity: Rarity }).nullable().default(null),
+    /** The collection (category) most of the held cards belong to; null with an empty book. */
+    favourite_collection: z
+      .object({ id: z.string(), name: z.string(), count: z.int().positive() })
+      .nullable()
+      .default(null),
   }),
-  games: z.object({ won: z.int().nonnegative(), played: z.int().nonnegative() }),
+  games: z.object({
+    won: z.int().nonnegative(),
+    played: z.int().nonnegative(),
+    /** Daily games by game id, best first. Added in 2.41. */
+    by_game: z
+      .array(z.object({ game: z.string(), won: z.int().nonnegative(), played: z.int().nonnegative() }))
+      .default([]),
+  }),
   /** Lobby rooms and people first met this year; null where Plaza keeps nothing per year. */
-  lobby: z.object({ rooms: z.int().nonnegative(), people_met: z.int().nonnegative() }),
+  lobby: z.object({
+    rooms: z.int().nonnegative(),
+    people_met: z.int().nonnegative(),
+    /* Added in 2.41, from `achievement_seen` rows first written this year. */
+    /** Days (Jakarta) in the lobby or on the radio that left no other trace. */
+    days_active: z.int().nonnegative().default(0),
+    emotes_tried: z.int().nonnegative().default(0),
+    stations: z.int().nonnegative().default(0),
+    secrets: z.int().nonnegative().default(0),
+    golf_rounds: z.int().nonnegative().default(0),
+    golf_aces: z.int().nonnegative().default(0),
+    golf_under_par_days: z.int().nonnegative().default(0),
+    /** Plaza keeps these as running totals, not per year: they are all-time, so the story says "so far". */
+    all_time: z
+      .object({
+        lobby_minutes: z.int().nonnegative(),
+        radio_minutes: z.int().nonnegative(),
+        emotes: z.int().nonnegative(),
+        chats: z.int().nonnegative(),
+      })
+      .default({ lobby_minutes: 0, radio_minutes: 0, emotes: 0, chats: 0 }),
+  }),
+  /** Focus timer blocks finished and attended this year. Added in 2.41. */
+  focus: z.object({ blocks: z.int().nonnegative(), minutes: z.int().nonnegative() }).default({ blocks: 0, minutes: 0 }),
+  /** Photo studio photos taken this year. Added in 2.41. */
+  photos: z.object({ taken: z.int().nonnegative() }).default({ taken: 0 }),
+  /**
+   * This person's work in Space for the year (division, department, items, status, approvals,
+   * rhythm). Null when Space was unreachable or the snapshot predates 2.41; the work slides are
+   * skipped then.
+   */
+  space_work: SpaceWorkYear.nullable().default(null),
   /** "Top N%" among people with level XP this year; null with no XP or too few people to say. */
   percentile: z.object({ top: z.int().min(1).max(100), of: z.int().positive() }).nullable(),
   persona: PersonaId,

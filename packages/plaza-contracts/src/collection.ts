@@ -2,7 +2,7 @@ import { z } from "zod";
 import { Achievement } from "./achievements.ts";
 import { PinnedBadge } from "./public.ts";
 import { RARITIES } from "./cards.ts";
-import { PackKind } from "./card-packs.ts";
+import { PackCategory, PackKind } from "./card-packs.ts";
 import { OrgLevel } from "./space-api.ts";
 import { AvatarBorderId, CardStyleId, EquippedStyles, NameStyleId } from "./cosmetics.ts";
 import { LobbyAvatar } from "./lobby.ts";
@@ -165,6 +165,8 @@ export type PutAutosave = z.infer<typeof PutAutosave>;
 export const GrantPacks = z.object({
   sub: z.string().min(1),
   kind: PackKind,
+  /** A collection id to roll only that collection's cards; null/absent is Mixed. */
+  category: PackCategory.default(null),
   count: z.int().min(1).max(20).default(1),
   note: z.string().max(200).optional(),
 });
@@ -202,6 +204,8 @@ export const GiftPacks = z.object({
   gift_id: z.uuid(),
   recipients: GiftRecipients,
   kind: PackKind,
+  /** A collection id to roll only that collection's cards; null/absent is Mixed. */
+  category: PackCategory.default(null),
   count: z.int().min(1).max(MAX_GIFT_PER_PERSON),
   message: GiftMessage.optional(),
 });
@@ -214,6 +218,7 @@ export const GiftPreview = z.object({
   recipients: z.int().nonnegative(),
   total_packs: z.int().nonnegative(),
   kind: PackKind,
+  category: PackCategory.default(null),
   count: z.int().positive(),
   /** The first 20 recipients by name. */
   sample: z.array(GiftPerson),
@@ -240,6 +245,7 @@ export const GiftHistoryEntry = z.object({
   id: z.uuid(),
   sent_by: GiftPerson,
   kind: PackKind,
+  category: PackCategory.default(null),
   count: z.int().positive(),
   message: z.string().nullable(),
   /** "All active members", "2 divisions, 1 level", "3 people". */

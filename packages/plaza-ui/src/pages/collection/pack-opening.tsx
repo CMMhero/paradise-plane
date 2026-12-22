@@ -9,7 +9,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
-import { PACK_SPECS, packTier, type PackKind } from "@plaza/contracts";
+import { PACK_SPECS, packCategoryName, packTier, type PackCategory, type PackKind } from "@plaza/contracts";
 import { CardInspector, type Inspected } from "../../components/cards/card-inspector";
 import { finishLabel, RARE_GLOW, RARITY_INFO, type CardDef } from "../../components/cards/card-model";
 import { CARD_BY_ID, SERIES_1, SERIES_TOTAL } from "../../components/cards/catalog";
@@ -90,11 +90,13 @@ function SealedPack({
   onTear,
   ripped,
   kind,
+  category,
   note,
 }: {
   onTear: () => void;
   ripped: boolean;
   kind: PackKind;
+  category: PackCategory;
   note: string | null;
 }) {
   const face_ = PACK_FACE[kind];
@@ -114,17 +116,18 @@ function SealedPack({
       </div>
       <div className="tcg-pk-count" aria-hidden>
         {PACK_SPECS[kind].size}
-        <small>CARDS</small>
+        <small>{PACK_SPECS[kind].sizeLabel === "God" ? "CARDS" : `CARDS · ${PACK_SPECS[kind].sizeLabel}`}</small>
       </div>
       <div className="tcg-pk-logo">
         <b>PARADISE TCG</b>
         <small>SERIES 1 · STOCKYARD</small>
         <em className="tcg-pk-kind" data-testid="pack-tier">
-          {face_.badge}
+          {category ? `${face_.badge} · ${packCategoryName(category).toUpperCase()}` : face_.badge}
         </em>
       </div>
       <div className="tcg-pk-art">{art && <img src={cardArtUrl(art.art)} alt="" draggable={false} />}</div>
       <div className="tcg-pk-foot">
+        {category ? `${packCategoryName(category).toUpperCase()} ONLY · ` : ""}
         {PACK_SPECS[kind].size} CARDS PER PACK
         <i className="tcg-pk-hint" data-testid="pack-hint">
           {PACK_SPECS[kind].hint}
@@ -329,11 +332,13 @@ function StackCard({
 export function PackStage({
   packId,
   kind = "standard",
+  category = null,
   note = null,
   onFinished,
 }: {
   packId: string;
   kind?: PackKind;
+  category?: PackCategory;
   note?: string | null;
   onFinished: (pulls: readonly Pull[]) => void;
 }) {
@@ -524,6 +529,7 @@ export function PackStage({
       data-testid="pack-stage"
       data-phase={flow.phase}
       data-kind={kind}
+      data-category={category ?? "mixed"}
       {...preventStageDefaults}
     >
       <div className="tcg-hint" aria-live="polite">
@@ -548,7 +554,7 @@ export function PackStage({
       <canvas className="tcg-fx" ref={fxRef} />
 
       {(flow.phase === "sealed" || flow.phase === "ripping") && !packGone && (
-        <SealedPack onTear={tear} ripped={flow.phase === "ripping"} kind={kind} note={note} />
+        <SealedPack onTear={tear} ripped={flow.phase === "ripping"} kind={kind} category={category} note={note} />
       )}
 
       {flow.phase === "reveal" && (

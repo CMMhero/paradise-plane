@@ -634,6 +634,109 @@
   animation: wr-grow-x 1100ms cubic-bezier(0.2, 0.8, 0.2, 1) 600ms both;
 }
 
+/* work status bars (the work slide) */
+.wr-status {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  margin-top: 6px;
+}
+.wr-status > li {
+  display: grid;
+  grid-template-columns: 84px 1fr 34px;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+}
+.wr-status > li > b {
+  text-align: right;
+}
+.wr-status .wr-rung {
+  height: 10px;
+}
+
+/* weekday bars: fewer, wider than the twelve months */
+.wr-bars-week {
+  height: 28%;
+  min-height: 120px;
+  gap: 8px;
+}
+
+/* the Plaza slide's tiles */
+.wr-tiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  width: 100%;
+  margin-top: 6px;
+}
+.wr-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgb(0 0 0 / 0.26);
+  min-width: 0;
+}
+.wr-tile > dd {
+  font-size: 26px;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+.wr-tile > dt {
+  font-size: 12px;
+  opacity: 0.8;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* the all stats page: no scrolling inside the story (a swipe down closes it), so it stays compact */
+.wr-all {
+  gap: 8px;
+  justify-content: flex-start;
+  overflow: hidden;
+}
+.wr-all-section h3 {
+  margin: 2px 0 4px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  opacity: 0.75;
+}
+.wr-all-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  width: 100%;
+}
+.wr-all-grid > div {
+  padding: 5px 8px;
+  border-radius: 10px;
+  background: rgb(255 255 255 / 0.1);
+  min-width: 0;
+}
+.wr-all-grid dt {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  opacity: 0.75;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wr-all-grid dd {
+  font-size: 15px;
+  font-weight: 800;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* persona */
 .wr-persona-emoji {
   font-size: clamp(80px, 26vmin, 140px);

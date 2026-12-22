@@ -195,3 +195,92 @@ export const SpaceWorklog = z.object({
   note: z.string(),
 });
 export type SpaceWorklog = z.infer<typeof SpaceWorklog>;
+
+/** A division or department in the work-year answer: the person's slice of what the unit finished. */
+const SpaceWorkUnit = z.object({
+  id: z.string(),
+  nama: z.string(),
+  /** Items completed in the year in the unit's projects. */
+  completed_items: z.int().nonnegative(),
+  /** Of those, the ones assigned to this person. */
+  my_completed: z.int().nonnegative(),
+  /** `my_completed / completed_items`, 0 to 1; null when the unit completed nothing. */
+  share: z.number().min(0).max(1).nullable(),
+  /** 1 + people with more completed items; null when this person completed none. */
+  rank: z.int().positive().nullable(),
+  /** People with at least one completed item. */
+  of: z.int().nonnegative(),
+});
+const SpaceWorkItemRef = z.object({ ref: z.string(), name: z.string() });
+
+/**
+ * `GET users/<sub>/work-year/?year=`: one person's work numbers for one Asia/Jakarta calendar
+ * year (paradise/PLAZA.md, "work-year"). Used by Plaza Wrapped. Counts, ranks and shares only:
+ * Space sends no other person's name or id.
+ */
+export const SpaceWorkYear = z.object({
+  year: z.int(),
+  user_sub: z.string(),
+  organization: z.object({
+    level: OrgLevel.nullable(),
+    division: SpaceWorkUnit.extend({ kode: z.string(), emoji: z.string() }).nullable(),
+    departments: z.array(SpaceWorkUnit.extend({ level: OrgLevel.nullable(), project_id: z.string().nullable() })),
+  }),
+  items: z.object({
+    created: z.int().nonnegative(),
+    /** Items given to the person in the year. */
+    assigned: z.int().nonnegative(),
+    /** Items assigned to the person that reached completed in the year. */
+    completed: z.int().nonnegative(),
+    /** The assigned items' status group today. */
+    by_state_group: z.object({
+      backlog: z.int().nonnegative(),
+      unstarted: z.int().nonnegative(),
+      started: z.int().nonnegative(),
+      completed: z.int().nonnegative(),
+      cancelled: z.int().nonnegative(),
+    }),
+    first_created: SpaceWorkItemRef.extend({ at: isoDateTime }).nullable(),
+    last_created: SpaceWorkItemRef.extend({ at: isoDateTime }).nullable(),
+    /** Shortest and longest time from created to completed. */
+    fastest: SpaceWorkItemRef.extend({ seconds: z.int().nonnegative(), completed_at: isoDateTime }).nullable(),
+    longest: SpaceWorkItemRef.extend({ seconds: z.int().nonnegative(), completed_at: isoDateTime }).nullable(),
+    on_time: z.object({
+      rated: z.int().nonnegative(),
+      on_time: z.int().nonnegative(),
+      rate: z.number().min(0).max(1).nullable(),
+    }),
+    projects: z.object({
+      count: z.int().nonnegative(),
+      top: z.array(z.object({ id: z.string(), name: z.string(), items: z.int().nonnegative() })),
+    }),
+  }),
+  approvals: z.object({
+    /** Requests where the person was the requester. */
+    requested: z.object({
+      total: z.int().nonnegative(),
+      approved: z.int().nonnegative(),
+      rejected: z.int().nonnegative(),
+      pending: z.int().nonnegative(),
+    }),
+    /** Requests the person approved or rejected. */
+    decided: z.object({
+      total: z.int().nonnegative(),
+      approved: z.int().nonnegative(),
+      rejected: z.int().nonnegative(),
+      avg_hours: z.number().nonnegative().nullable(),
+    }),
+  }),
+  comments: z.int().nonnegative(),
+  worklog: z.object({ entries: z.int().nonnegative(), minutes: z.int().nonnegative() }),
+  rhythm: z.object({
+    active_days: z.int().nonnegative(),
+    longest_streak: z.int().nonnegative(),
+    /** 1 Monday to 7 Sunday. */
+    busiest_weekday: z.int().min(1).max(7).nullable(),
+    busiest_month: z.int().min(1).max(12).nullable(),
+    by_month: z.array(z.int().nonnegative()).length(12),
+    by_weekday: z.array(z.int().nonnegative()).length(7),
+  }),
+});
+export type SpaceWorkYear = z.infer<typeof SpaceWorkYear>;

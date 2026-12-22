@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vite-plus/test";
 import { PACK_FACE, PackStage } from "./pack-opening";
 import { packTitle, PackMini } from "./pack-face";
-import { packCounts } from "./collection-model";
+import { packCounts, packGroups } from "./collection-model";
 
 const sealed = (kind: (typeof PACK_KINDS)[number], note: string | null = null) =>
   renderToStaticMarkup(
@@ -43,7 +43,40 @@ describe("pack designs", () => {
     expect(packTitle("god")).toBe("God Pack");
     const mini = renderToStaticMarkup(<PackMini kind="elite" />);
     expect(mini).toContain("PLATINUM");
-    expect(mini).toContain("7 cards");
+    expect(mini).toContain("XL · 20 cards");
+  });
+
+  test("a category pack names its collection and size on the wrapper, the mini and the title", () => {
+    expect(packTitle("deluxe", "flanges")).toBe("Flanges pack · L");
+    expect(packTitle("god", "valves")).toBe("Valves pack");
+    const html = renderToStaticMarkup(
+      <QueryClientProvider client={new QueryClient()}>
+        <PackStage packId="p1" kind="deluxe" category="flanges" onFinished={() => undefined} />
+      </QueryClientProvider>,
+    );
+    expect(html).toContain('data-category="flanges"');
+    expect(html).toContain("GOLD · FLANGES");
+    expect(html).toContain("FLANGES ONLY");
+    expect(html).toContain("12 CARDS PER PACK");
+    const mini = renderToStaticMarkup(<PackMini kind="deluxe" category="flanges" />);
+    expect(mini).toContain("FLANGES");
+    expect(mini).toContain("L · 12 cards");
+    expect(mini).toContain('aria-label="Flanges pack, Gold, L · 12 cards"');
+  });
+
+  test("waiting packs group by category and kind", () => {
+    expect(
+      packGroups([
+        { kind: "premium", category: "valves" },
+        { kind: "standard", category: null },
+        { kind: "standard", category: null },
+        { kind: "premium", category: "flanges" },
+      ]),
+    ).toEqual([
+      { kind: "standard", category: null, count: 2 },
+      { kind: "premium", category: "flanges", count: 1 },
+      { kind: "premium", category: "valves", count: 1 },
+    ]);
   });
 
   test("waiting packs list every tier, in ladder order", () => {

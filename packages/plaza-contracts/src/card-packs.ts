@@ -1,28 +1,64 @@
 import { z } from "zod";
-import { FINISH_RATES, RARITIES, RARITY_RATES, type CardDef, type Finish, type Rarity } from "./cards.ts";
+import {
+  CollectionEnum,
+  FINISH_RATES,
+  RARITIES,
+  RARITY_RATES,
+  type CardDef,
+  type CollectionId,
+  type Finish,
+  type Rarity,
+} from "./cards.ts";
+import { ACTIVE_COLLECTIONS } from "./series.ts";
 
 /*
  * Pack kinds (tiers) and the roll. Pure, so the server opens real packs with it (crypto rng) and
  * the Collection hub's simulation opens pretend ones with the same odds (Math.random), nothing saved.
  *
- * Five tiers, lowest first. The ids are stored on `card_pack.kind`, so they never change; the
+ * A pack is SIZE x CATEGORY (2.41). The size rides on the kind (the tier ladder is also the size
+ * ladder, so `card_pack.kind` needs no migration and every stored id stays valid); the category is
+ * a separate nullable column naming one collection ("Flanges pack", "Valves pack"), null = Mixed
+ * (every collection). Sizes and counts: XS 3, S 5, M 8, L 12, XL 20 (`PACK_SIZES`).
+ *
+ * Six kinds, lowest first. The ids are stored on `card_pack.kind`, so they never change; the
  * ladder order is `PACK_KINDS`. Each tier is strictly better than the one below: more (or as many)
  * cards, a higher share of rare, epic and legendary cards, and higher finish odds
  * (`tests/pack-tiers.test.ts` checks it by simulation).
  *
- * - standard (Bronze): every level-up, the season participation pack, the daily free pack. The
+ * - mini (XS, Bronze look): 3 cards, a notch under the standard odds, no guarantee. Gifts and daily
+ *   base only; nothing earns it by itself.
+ * - standard (S, Bronze): 5 cards. Every level-up, the season participation pack, the daily free pack. The
  *   original 5-card odds, bit-identical for a seed.
- * - premium (Silver): every fifth level (5, 10, 15...), season ranks 2 to 10. Six cards, the last
+ * - premium (M, Silver): 8 cards, every fifth level (5, 10, 15...), season ranks 2 to 10. The last
  *   one at least rare.
- * - deluxe (Gold): six cards, no commons, the last one at least epic.
- * - elite (Platinum): seven cards, no commons, the last one at least legendary.
- * - god (God): never rolled by play. Season champion, Player of the Year, admin gifts. Eight cards,
- *   all epic or better, two legendary or better.
+ * - deluxe (L, Gold): 12 cards, no commons, the last two at least epic.
+ * - elite (XL, Platinum): 20 cards, no commons, the last two at least legendary.
+ * - god (God, no letter): never rolled by play. Season champion, Player of the Year, admin gifts.
+ *   Ten cards, all epic or better, three legendary or better.
+ *
+ * Small categories: a category may lack a rarity (or even have few cards). A slot whose rolled
+ * rarity is missing takes the nearest lower rarity that still respects the pack's floor, then the
+ * nearest higher one; only when nothing else exists does it dip under the floor. A category with no
+ * cards in the catalog rolls Mixed instead of failing.
  */
 
-export const PACK_KINDS = ["standard", "premium", "deluxe", "elite", "god"] as const;
+export const PACK_KINDS = ["mini", "standard", "premium", "deluxe", "elite", "god"] as const;
 export const PackKind = z.enum(PACK_KINDS);
 export type PackKind = z.infer<typeof PackKind>;
+
+/** Pack sizes, smallest first, and the cards in each. A kind's size is `PACK_SPECS[kind].sizeLabel`. */
+export const PACK_SIZES = ["XS", "S", "M", "L", "XL"] as const;
+export type PackSize = (typeof PACK_SIZES)[number];
+export const PACK_SIZE_CARDS: Record<PackSize, number> = { XS: 3, S: 5, M: 8, L: 12, XL: 20 };
+
+/** The kind that carries each size (the God pack has none: it is its own thing). */
+export const KIND_OF_SIZE: Record<PackSize, PackKind> = {
+  XS: "mini",
+  S: "standard",
+  M: "premium",
+  L: "deluxe",
+  XL: "elite",
+};
 
 export type FinishRates = { special: number; holo: number; foil: number };
 
@@ -30,7 +66,10 @@ export type PackSpec = {
   label: string;
   /** The pack's material, shown as its tier name (Bronze to God). */
   tier: string;
+  /** Cards in the pack. */
   size: number;
+  /** The size letter (`PACK_SIZES`), or "God" for the one pack outside the ladder. */
+  sizeLabel: PackSize | "God";
   rates: Record<Rarity, number>;
   finish: FinishRates;
   /** The lowest rarity every card may be (`common`: no floor). */
@@ -42,10 +81,22 @@ export type PackSpec = {
 };
 
 export const PACK_SPECS: Record<PackKind, PackSpec> = {
+  mini: {
+    label: "Mini pack",
+    tier: "Bronze",
+    size: PACK_SIZE_CARDS.XS,
+    sizeLabel: "XS",
+    rates: { common: 62, uncommon: 26, rare: 8.5, epic: 3, legendary: 0.4, mythic: 0.1 },
+    finish: { special: 0.5, holo: 6, foil: 9 },
+    floor: "common",
+    guaranteed: null,
+    hint: "3 cards, any rarity",
+  },
   standard: {
     label: "Standard pack",
     tier: "Bronze",
-    size: 5,
+    size: PACK_SIZE_CARDS.S,
+    sizeLabel: "S",
     rates: RARITY_RATES,
     finish: FINISH_RATES,
     floor: "common",
@@ -55,7 +106,8 @@ export const PACK_SPECS: Record<PackKind, PackSpec> = {
   premium: {
     label: "Premium pack",
     tier: "Silver",
-    size: 6,
+    size: PACK_SIZE_CARDS.M,
+    sizeLabel: "M",
     rates: { common: 38, uncommon: 30, rare: 18, epic: 9, legendary: 3.8, mythic: 1.2 },
     finish: { special: 1.5, holo: 12, foil: 15 },
     floor: "common",
@@ -65,42 +117,69 @@ export const PACK_SPECS: Record<PackKind, PackSpec> = {
   deluxe: {
     label: "Deluxe pack",
     tier: "Gold",
-    size: 6,
+    size: PACK_SIZE_CARDS.L,
+    sizeLabel: "L",
     rates: { common: 0, uncommon: 40, rare: 32, epic: 17, legendary: 8, mythic: 3 },
     finish: { special: 3, holo: 16, foil: 18 },
     floor: "uncommon",
-    guaranteed: { slots: 1, rarity: "epic" },
-    hint: "No commons, guaranteed epic+",
+    guaranteed: { slots: 2, rarity: "epic" },
+    hint: "No commons, 2 guaranteed epic+",
   },
   elite: {
     label: "Elite pack",
     tier: "Platinum",
-    size: 7,
+    size: PACK_SIZE_CARDS.XL,
+    sizeLabel: "XL",
     rates: { common: 0, uncommon: 15, rare: 40, epic: 27, legendary: 13, mythic: 5 },
     finish: { special: 5, holo: 22, foil: 24 },
     floor: "uncommon",
-    guaranteed: { slots: 1, rarity: "legendary" },
-    hint: "Guaranteed legendary+",
+    guaranteed: { slots: 2, rarity: "legendary" },
+    hint: "No commons, 2 guaranteed legendary+",
   },
   god: {
     label: "God Pack",
     tier: "God",
-    size: 8,
+    size: 10,
+    sizeLabel: "God",
     rates: { common: 0, uncommon: 0, rare: 0, epic: 55, legendary: 33, mythic: 12 },
     finish: { special: 10, holo: 30, foil: 30 },
     floor: "epic",
-    guaranteed: { slots: 2, rarity: "legendary" },
-    hint: "All epic+, 2 legendary+",
+    guaranteed: { slots: 3, rarity: "legendary" },
+    hint: "All epic+, 3 legendary+",
   },
 };
 
-/** 1 (standard) to 5 (god). */
-export const packTier = (kind: PackKind): number => PACK_KINDS.indexOf(kind) + 1;
+/** 1 (mini and standard share the Bronze look) to 5 (god): the pack's material, for art. */
+export const packTier = (kind: PackKind): number => Math.max(1, PACK_KINDS.indexOf(kind));
 
 /** `kind` moved `steps` tiers up the ladder, stopping at the top. */
 export function upgradeKind(kind: PackKind, steps: number): PackKind {
   const at = Math.min(PACK_KINDS.length - 1, Math.max(0, PACK_KINDS.indexOf(kind) + Math.trunc(steps)));
   return PACK_KINDS[at]!;
+}
+
+/** A pack's category: one collection id, or null for a Mixed pack (all collections). */
+export const PackCategory = CollectionEnum.nullable();
+export type PackCategory = z.infer<typeof PackCategory>;
+
+/** The categories a pack can be made in today: the released collections, in book order. Mixed is `null`. */
+export const PACK_CATEGORIES: readonly { id: CollectionId; name: string }[] = ACTIVE_COLLECTIONS;
+
+/** What a category is called on a pack: "Flanges", or "Mixed" for null. */
+export function packCategoryName(category: PackCategory | undefined): string {
+  if (!category) return "Mixed";
+  return ACTIVE_COLLECTIONS.find((c) => c.id === category)?.name ?? category;
+}
+
+/** "Flanges pack" for a category, the kind's own label ("Standard pack") for Mixed. */
+export const packName = (kind: PackKind, category?: PackCategory): string =>
+  category ? `${packCategoryName(category)} pack` : PACK_SPECS[kind].label;
+
+/** "Flanges pack, L, 12 cards" / "God Pack, 10 cards". */
+export function packSummary(kind: PackKind, category?: PackCategory): string {
+  const spec = PACK_SPECS[kind];
+  const size = spec.sizeLabel === "God" ? "" : `, ${spec.sizeLabel}`;
+  return `${packName(kind, category)}${size}, ${spec.size} cards`;
 }
 
 /** Every fifth level pays a premium pack on top of the level pack. */
@@ -109,12 +188,33 @@ export const PREMIUM_EVERY_LEVELS = 5;
 /** A random float in [0, 1). */
 export type Rng = () => number;
 
-export type Catalog = { byRarity: ReadonlyMap<Rarity, readonly CardDef[]> };
+export type Catalog = {
+  byRarity: ReadonlyMap<Rarity, readonly CardDef[]>;
+  /** The same cards split by collection, for category packs. Absent on a hand-built catalog (category packs then roll Mixed). */
+  byCategory?: ReadonlyMap<CollectionId, Catalog>;
+};
 
-export function makeCatalog(cards: readonly CardDef[]): Catalog {
+function rarityMap(cards: readonly CardDef[]): Map<Rarity, CardDef[]> {
   const byRarity = new Map<Rarity, CardDef[]>(RARITIES.map((rarity) => [rarity, []]));
   for (const card of cards) byRarity.get(card.rarity)?.push(card);
-  return { byRarity };
+  return byRarity;
+}
+
+export function makeCatalog(cards: readonly CardDef[]): Catalog {
+  const byCollection = new Map<CollectionId, CardDef[]>();
+  for (const card of cards) byCollection.set(card.collection, [...(byCollection.get(card.collection) ?? []), card]);
+  return {
+    byRarity: rarityMap(cards),
+    byCategory: new Map([...byCollection].map(([id, list]) => [id, { byRarity: rarityMap(list) }])),
+  };
+}
+
+/** The catalog a `category` pack draws from: that collection's cards, or everything when it has none (or is Mixed). */
+export function packCatalogFor(catalog: Catalog, category: PackCategory | undefined): Catalog {
+  if (!category) return catalog;
+  const own = catalog.byCategory?.get(category);
+  const has = own !== undefined && [...own.byRarity.values()].some((list) => list.length > 0);
+  return has ? own : catalog;
 }
 
 export type Pull = { cardId: string; rarity: Rarity; finish: Finish };
@@ -147,10 +247,19 @@ export function rollFinish(rng: Rng, rarity: Rarity, rates: FinishRates = FINISH
   return "standard";
 }
 
-/** A card of `rarity`; when the catalog has none of it, the nearest lower rarity, then the nearest higher. */
-function pickCard(rng: Rng, rarity: Rarity, catalog: Catalog): CardDef {
+/**
+ * A card of `rarity`; when the catalog has none of it, the nearest lower rarity that is still at
+ * least `floor`, then the nearest higher, and only then one below the floor (a tiny category).
+ */
+function pickCard(rng: Rng, rarity: Rarity, catalog: Catalog, floor: Rarity): CardDef {
   const at = RARITIES.indexOf(rarity);
-  const order = [...RARITIES.slice(0, at + 1).reverse(), ...RARITIES.slice(at + 1)];
+  const low = RARITIES.indexOf(floor);
+  const lower = RARITIES.slice(0, at + 1).reverse();
+  const order = [
+    ...lower.filter((r) => RARITIES.indexOf(r) >= low),
+    ...RARITIES.slice(at + 1),
+    ...lower.filter((r) => RARITIES.indexOf(r) < low),
+  ];
   for (const candidate of order) {
     const pool = catalog.byRarity.get(candidate) ?? [];
     if (pool.length > 0) return pool[Math.min(pool.length - 1, Math.floor(rng() * pool.length))]!;
@@ -161,15 +270,22 @@ function pickCard(rng: Rng, rarity: Rarity, catalog: Catalog): CardDef {
 /**
  * The cards of one pack of `kind`, lowest rarity first (the reveal order). Each card rolls its
  * rarity, card and finish on its own; the guaranteed slots roll from the odds above their floor.
+ * `options.category` limits the draw to one collection (null/absent: Mixed). The size is the kind's.
  */
-export function rollPackOf(kind: PackKind, rng: Rng, catalog: Catalog): Pull[] {
+export function rollPackOf(
+  kind: PackKind,
+  rng: Rng,
+  fullCatalog: Catalog,
+  options: { category?: PackCategory } = {},
+): Pull[] {
   const spec = PACK_SPECS[kind];
+  const catalog = packCatalogFor(fullCatalog, options.category);
   const base = ratesFrom(spec.rates, spec.floor);
   const pulls: Pull[] = [];
   for (let slot = 0; slot < spec.size; slot += 1) {
     const guaranteed = spec.guaranteed !== null && slot >= spec.size - spec.guaranteed.slots;
     const rates = guaranteed ? ratesFrom(spec.rates, spec.guaranteed!.rarity) : base;
-    const card = pickCard(rng, rollRarity(rng, rates), catalog);
+    const card = pickCard(rng, rollRarity(rng, rates), catalog, guaranteed ? spec.guaranteed!.rarity : spec.floor);
     pulls.push({ cardId: card.id, rarity: card.rarity, finish: rollFinish(rng, card.rarity, spec.finish) });
   }
   return pulls
@@ -231,6 +347,8 @@ export function nextDailyBonus(streak: number): { in_days: number; steps: number
 export const DailyPackSettings = z.object({
   enabled: z.boolean(),
   base_tier: PackKind,
+  /** The collection the daily pack draws from; null (default) is Mixed. */
+  base_category: PackCategory,
   streak_bonus: z.boolean(),
   /** One bell notification a day when the pack is claimable. Off by default. */
   notify: z.boolean(),
@@ -240,6 +358,7 @@ export type DailyPackSettings = z.infer<typeof DailyPackSettings>;
 export const DEFAULT_DAILY_PACK_SETTINGS: DailyPackSettings = {
   enabled: true,
   base_tier: "standard",
+  base_category: null,
   streak_bonus: true,
   notify: false,
 };
@@ -261,6 +380,8 @@ export const DailyPackStatus = z.object({
   streak: z.int().nonnegative(),
   /** The tier claimed today, or the tier a claim now would pay. */
   tier_today: PackKind,
+  /** The category of the daily pack (null: Mixed). */
+  category: PackCategory.default(null),
   /** Today's pack once claimed. */
   claimed: z.object({ pack_id: z.uuid(), tier: PackKind, opened: z.boolean() }).nullable(),
   /** The next streak bonus, null while the bonus is off. */
@@ -272,6 +393,7 @@ export type DailyPackStatus = z.infer<typeof DailyPackStatus>;
 export const DailyPackClaim = z.object({
   pack_id: z.uuid(),
   tier: PackKind,
+  category: PackCategory.default(null),
   day: z.string(),
   streak: z.int().positive(),
   /** False when today's pack was claimed before this call (a double click, another tab, a retry). */

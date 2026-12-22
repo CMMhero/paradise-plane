@@ -1,7 +1,7 @@
 import { isDeskPhone, type RoomObject } from "@plaza/contracts";
 import { Phone, PhoneIncoming, PhoneOff, Search, Video } from "lucide-react";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { Avatar, AvatarFallback, AvatarImage } from "../../components/ui/avatar";
+import { PersonAvatar, StatusDot } from "../../components/person-avatar";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Hint } from "../../components/ui/tooltip";
@@ -13,7 +13,6 @@ import {
   type HostPhone,
   type HostPhoneContact,
 } from "../../host-lobby-tools";
-import { AvatarSwatch } from "./avatar-swatch";
 import {
   addRecent,
   ago,
@@ -305,26 +304,15 @@ function CallCard({ phone, state }: { phone: HostPhone; state: HostCallState }) 
   );
 }
 
-function ContactFace({ contact }: { contact: Pick<PhoneContact, "avatar" | "initials" | "photo" | "presence"> }) {
-  const dot =
-    contact.presence === "online" ? "bg-success-primary" : contact.presence === "away" ? "bg-warning-primary" : null;
+function ContactFace({ contact }: { contact: Pick<PhoneContact, "id" | "name" | "photo" | "presence"> }) {
   return (
-    <span className="relative shrink-0">
-      {contact.avatar ? (
-        <AvatarSwatch avatar={contact.avatar} initials={contact.initials} photo={contact.photo} />
-      ) : (
-        <Avatar className="size-7">
-          {contact.photo && <AvatarImage src={contact.photo} alt="" />}
-          <AvatarFallback className="text-11">{contact.initials}</AvatarFallback>
-        </Avatar>
-      )}
-      {dot && (
-        <span
-          aria-hidden
-          className={cn("absolute -right-0.5 -bottom-0.5 size-3 rounded-full ring-2 ring-surface-1", dot)}
-        />
-      )}
-    </span>
+    <PersonAvatar
+      name={contact.name}
+      url={contact.photo}
+      sub={contact.id}
+      size={28}
+      dot={contact.presence === "offline" ? undefined : <StatusDot status={contact.presence} />}
+    />
   );
 }
 

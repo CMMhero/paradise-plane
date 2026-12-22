@@ -3,6 +3,7 @@ import {
   type Achievement,
   type CollectionItem,
   type CollectionProgress,
+  type PackCategory,
   type PackKind,
 } from "@plaza/contracts";
 import { RARITY_INFO, type Rarity } from "../../components/cards/card-model";
@@ -55,7 +56,22 @@ export const percent = (value: number) => `${Math.round(Math.min(1, Math.max(0, 
 export const rarityColor = (rarity: Rarity) => RARITY_INFO[rarity].color;
 export const rarityLabel = (rarity: Rarity) => RARITY_INFO[rarity].label;
 
-export type PackCounts = { kind: PackKind; count: number }[];
+export type PackCounts = { kind: PackKind; count: number; category?: PackCategory }[];
+
+/** Waiting packs grouped by kind and category (Mixed first), biggest tier first within a category. */
+export function packGroups(packs: readonly { kind: PackKind; category: PackCategory }[]): PackCounts {
+  const groups = new Map<string, { kind: PackKind; category: PackCategory; count: number }>();
+  for (const { kind, category } of packs) {
+    const key = `${category ?? ""}|${kind}`;
+    const group = groups.get(key) ?? { kind, category, count: 0 };
+    group.count += 1;
+    groups.set(key, group);
+  }
+  return [...groups.values()].sort(
+    (a, b) =>
+      (a.category ?? "").localeCompare(b.category ?? "") || PACK_KINDS.indexOf(a.kind) - PACK_KINDS.indexOf(b.kind),
+  );
+}
 
 /** Waiting packs per kind, empty kinds left out. */
 export function packCounts(byKind: Partial<Record<PackKind, number>>): PackCounts {

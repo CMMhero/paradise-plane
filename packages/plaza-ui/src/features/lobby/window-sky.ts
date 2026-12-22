@@ -1,4 +1,5 @@
 import type { LobbyRoomDef } from "@plaza/contracts";
+import { drawPlaneInGlass } from "./plane-draw";
 import { hash, rgba } from "./room-art-kit";
 import { SUNRISE, type Sky } from "./sky";
 
@@ -80,6 +81,9 @@ export function drawWindowSky(ctx: Ctx, room: LobbyRoomDef, win: Win, sky: Sky, 
     ctx.ellipse(cx + 5, cy - 2, 5, 3, 0, 0, Math.PI * 2);
     ctx.fill();
   }
+
+  // The plane that passes now and then (plane-draw.ts): nothing unless a flight is on.
+  drawPlaneInGlass(ctx, g, sky, now, still);
 
   // A skyline across the bottom: blue-grey by day, dark with lit windows and street lights at night.
   const skyline = sky.night > 0.5 ? "#141a33" : "#7d8aa3";

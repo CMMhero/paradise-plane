@@ -1,7 +1,7 @@
 import type { SeasonBoard } from "@plaza/contracts";
 import { Card, Section } from "../../../components/ui/card";
 import { PeopleStyles, PersonName as StyledPersonName } from "../../../components/cosmetics";
-import { PersonAvatar } from "./person-avatar";
+import { PersonAvatar } from "../../../components/person-avatar";
 import { cn } from "../../../lib/utils";
 
 /** The quarter's season by flange class, highest class first. Read from the XP ledger; the XP page shows your own progress. */

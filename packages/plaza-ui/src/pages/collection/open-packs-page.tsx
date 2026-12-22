@@ -1,4 +1,4 @@
-import type { PackKind } from "@plaza/contracts";
+import type { PackCategory, PackKind } from "@plaza/contracts";
 import { useCallback, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { Button } from "../../components/ui/button";
@@ -9,8 +9,8 @@ import { useCardsMe } from "../../lib/cards-api";
 import { usePlazaLocation } from "../../plaza-context";
 import { PackStage } from "./pack-opening";
 
-type Pinned = { id: string; kind: PackKind; note: string | null };
-const pin = ({ id, kind, note }: Pinned): Pinned => ({ id, kind, note });
+type Pinned = { id: string; kind: PackKind; category: PackCategory; note: string | null };
+const pin = ({ id, kind, category, note }: Pinned): Pinned => ({ id, kind, category, note });
 
 /**
  * Opens packs one at a time, oldest first. The pack on the stage is pinned by id: opening it makes
@@ -57,6 +57,7 @@ export function OpenPacksPage() {
           key={current.id}
           packId={current.id}
           kind={current.kind}
+          category={current.category}
           note={current.note}
           onFinished={onFinished}
         />

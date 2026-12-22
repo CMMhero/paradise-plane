@@ -57,7 +57,7 @@ export const CARD_BY_ID: ReadonlyMap<string, CardDef> = new Map(SERIES_1.map((ca
 
 const RarityEnum = z.enum(RARITIES);
 const FinishEnum = z.enum(FINISHES);
-const CollectionEnum = z.enum(
+export const CollectionEnum = z.enum(
   [...COLLECTIONS, ...SERIES_2_COLLECTIONS].map((c) => c.id) as [CollectionId, ...CollectionId[]],
 );
 
@@ -93,8 +93,10 @@ export const CardsMe = z.object({
       year: z.int(),
       level: z.int(),
       granted_at: z.string(),
-      /** The tier, lowest first: `standard`, `premium`, `deluxe`, `elite`, `god` (`PACK_KINDS` in card-packs.ts). */
-      kind: z.enum(["standard", "premium", "deluxe", "elite", "god"]).default("standard"),
+      /** The tier and size, lowest first: `mini`, `standard`, `premium`, `deluxe`, `elite`, `god` (`PACK_KINDS` in card-packs.ts). */
+      kind: z.enum(["mini", "standard", "premium", "deluxe", "elite", "god"]).default("standard"),
+      /** The collection the pack draws from (a Flanges pack rolls flange cards only), null for a Mixed pack. */
+      category: CollectionEnum.nullable().default(null),
       /** `level`, `premium_level`, `season`, `admin`, `daily`, `gift`. */
       source: z.string().default("level"),
       /** Why a reward pack was paid ("2026-Q4 #1"), else null. */

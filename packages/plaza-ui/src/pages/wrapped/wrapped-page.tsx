@@ -102,6 +102,13 @@ export function WrappedPage() {
       canSave={data.can_save}
       saving={save.isPending}
       onSave={() => save.mutate(data.year)}
+      saveError={
+        save.isError
+          ? save.error.message === "space_unavailable"
+            ? "Space didn't answer, so your work stats can't be saved yet. Try again in a moment."
+            : "Couldn't save your Wrapped. Try again."
+          : null
+      }
       onFinished={onFinished}
       onClose={close}
     />

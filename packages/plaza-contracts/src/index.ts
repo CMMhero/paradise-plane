@@ -33,6 +33,7 @@ export * from "./lobby-objects.ts";
 export * from "./lobby-play.ts";
 export * from "./lobby-gameplay.ts";
 export * from "./lobby-deeds.ts";
+export * from "./lobby-plane.ts";
 export * from "./lobby-aquarium.ts";
 export * from "./lobby-watch.ts";
 export * from "./lobby-share.ts";

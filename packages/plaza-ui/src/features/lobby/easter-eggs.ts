@@ -2,6 +2,7 @@ import {
   AVATAR_RADIUS,
   DEED_GAP_MS,
   deedById,
+  inDeedMoment,
   inDeedWindow,
   objectAt,
   objectById,
@@ -14,7 +15,12 @@ import {
 import type { Scene } from "./lobby-draw";
 import type { Point } from "./lobby-state";
 import type { PetDraw } from "./pets-layer";
-import { playFrame, say, sendPlay } from "./world-play";
+import { cloudVisibility, currentFlight, drawPlaneShadow, shadowAlpha } from "./plane-draw";
+import { roomHasSky, windowsOf } from "./room-art";
+import { OUTDOOR } from "./room-art-world";
+import { skyAt } from "./sky";
+import { currentWeather, cloudCover } from "./weather";
+import { playFrame, say, sendPlay, switched } from "./world-play";
 
 /**
  * Easter eggs and counted deeds (contracts: lobby-deeds.ts). This file decides when one happened
@@ -52,7 +58,7 @@ export function mayDeed(
   const deed = deedById(id);
   if (!deed || !self) return false;
   if (deed.rooms && !(deed.rooms as readonly string[]).includes(room.id)) return false;
-  if (!inDeedWindow(deed, new Date(now))) return false;
+  if (!inDeedWindow(deed, new Date(now)) || !inDeedMoment(deed, new Date(now))) return false;
   if (deed.near && Math.hypot(deed.near.x - self.x, deed.near.y - self.y) > deed.near.r + NEAR_SLACK) return false;
   if (deed.objects) {
     const close = deed.objects.some((objectId) => {
@@ -300,6 +306,27 @@ export type EggStep = {
   reducedMotion: boolean;
 };
 
+/** How close to a window (room units, from the middle of its glass) you must stand to look out of it. */
+export const WINDOW_LOOK_RANGE = 320;
+
+/**
+ * Whether someone standing at `self` in `room` can see the plane at `now`: a flight is on, they are
+ * not under reduced motion (it draws nothing then), the cloud has not hidden it, and either they are
+ * in the open garden (where the sun must be strong enough to cast its shadow) or near a window
+ * whose blinds are up. The browser's half of "Lihat ke atas"; the server checks room and the clock.
+ */
+export function seesPlane(room: LobbyRoomDef, self: Point, now: number, still: boolean): boolean {
+  if (still || !currentFlight(now).active || !roomHasSky(room)) return false;
+  const cloud = cloudCover(currentWeather());
+  if (cloudVisibility(cloud) <= 0) return false;
+  if (OUTDOOR.has(room.id)) return shadowAlpha(skyAt(now, { cloud }).sunStrength) > 0;
+  const blinds = room.objects.find((object) => object.bind === "blinds");
+  if (blinds && switched(blinds.id, now)) return false;
+  return windowsOf(room).some(
+    (win) => Math.hypot(win.x + win.w / 2 - self.x, win.y + win.h / 2 - self.y) <= WINDOW_LOOK_RANGE,
+  );
+}
+
 /** One frame of egg logic: patting pets, the musholla's quiet minute, and a finished rack order waiting for you to arrive. */
 export function stepEggs({ room, self, moving, pets, now, reducedMotion }: EggStep) {
   reduced = reducedMotion;
@@ -317,6 +344,8 @@ export function stepEggs({ room, self, moving, pets, now, reducedMotion }: EggSt
     calm.since = 0;
     return;
   }
+  // Lihat ke atas: standing by a window or out in the garden while the plane passes (nothing under reduced motion).
+  if (seesPlane(room, self, now, reducedMotion)) reportDeed("plane-look", undefined, now);
   if (rack.pendingUntil > now && mayDeed("rack-order", room, self, now)) {
     rack.pendingUntil = 0;
     reportDeed("rack-order", undefined, now);
@@ -766,6 +795,13 @@ function drawRackLeds(ctx: CanvasRenderingContext2D, scene: Scene, room: LobbyRo
   ctx.restore();
 }
 
+/** The plane's shadow over the garden grass (plane-draw.ts); one clock check when no flight is on. */
+function drawPlaneGround(ctx: CanvasRenderingContext2D, scene: Scene) {
+  if (scene.reducedMotion || !currentFlight(scene.now).active) return;
+  const sky = skyAt(scene.now, { cloud: cloudCover(currentWeather()) });
+  drawPlaneShadow(ctx, scene.room.size.width, scene.room.size.height, sky, scene.now, scene.reducedMotion);
+}
+
 /** The egg props of the room, drawn on the floor under the people. Props draw only in their own room and time. */
 export function drawEggsBelow(ctx: CanvasRenderingContext2D, scene: Scene): void {
   reduced = scene.reducedMotion;
@@ -773,6 +809,7 @@ export function drawEggsBelow(ctx: CanvasRenderingContext2D, scene: Scene): void
     case "archive":
       return drawCrack(ctx, scene);
     case "garden":
+      drawPlaneGround(ctx, scene);
       drawFireflies(ctx, scene);
       drawDuck(ctx, scene);
       return drawHop(ctx, scene);

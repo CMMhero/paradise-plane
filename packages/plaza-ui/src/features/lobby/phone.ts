@@ -13,8 +13,9 @@ export type PhoneContact = {
   id: string;
   name: string;
   initials: string;
-  /** Their lobby look when they are online (for the list's swatch), else null. */
+  /** Their lobby look when they are online, else null. The list shows `photo`, not the character. */
   avatar: LobbyAvatar | null;
+  /** Their real Space profile picture: Plaza's checked one, else the host's. */
   photo: string | null;
   presence: PhonePresence;
   detail: string | null;
@@ -64,7 +65,7 @@ export function phoneContacts(
       name: known?.name ?? person.name,
       initials: person.initials,
       avatar: person.avatar,
-      photo: person.photo ?? known?.photo ?? null,
+      photo: person.picture ?? known?.photo ?? person.photo ?? null,
       presence: isAway(person) ? "away" : "online",
       detail: known?.detail ?? null,
     });

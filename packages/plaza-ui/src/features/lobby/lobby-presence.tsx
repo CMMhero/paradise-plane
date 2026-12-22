@@ -2,6 +2,7 @@ import { isAway, roomById } from "@plaza/contracts";
 import { UsersRound } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
+import { PersonAvatar } from "../../components/person-avatar";
 import { Button } from "../../components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "../../components/ui/popover";
 import { Hint } from "../../components/ui/tooltip";
@@ -9,7 +10,6 @@ import { useFeatures } from "../../hooks/use-features";
 import { unreadOf, useHostChat } from "../../host-chat";
 import { cn } from "../../lib/utils";
 import { usePlazaLocation } from "../../plaza-context";
-import { AvatarSwatch } from "./avatar-swatch";
 import { MESSAGES_PARAM } from "./dm/inbox";
 import { ChatBox } from "./chat-box";
 import { lobbySession, useHoldLobby, useLobbyView, useReadingChat } from "./use-lobby-session";
@@ -124,7 +124,12 @@ function PresenceButton() {
                 {here.slice(0, FACES).map((person) => (
                   <Hint key={person.sub} label={person.name}>
                     <li className={cn(isAway(person) && "opacity-50")}>
-                      <AvatarSwatch avatar={person.avatar} initials={person.initials} photo={person.photo} size={28} />
+                      <PersonAvatar
+                        name={person.name}
+                        url={person.picture ?? person.photo}
+                        sub={person.sub}
+                        size={28}
+                      />
                       <span className="sr-only">
                         {person.name}
                         {isAway(person) ? ", away" : ""}

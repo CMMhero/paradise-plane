@@ -44,7 +44,7 @@ export function inboxOf(
     .map((person) => ({
       sub: person.sub,
       name: person.name,
-      avatarUrl: person.photo,
+      avatarUrl: person.picture ?? person.photo,
       preview: null,
       unread: 0,
       online: person,

@@ -1159,6 +1159,11 @@ export const LobbyPerson = z.object({
   avatar: LobbyAvatar,
   /** The person's current Space profile picture, checked by the server; set only while `avatar.face` is `photo`. */
   photo: z.string().nullable(),
+  /**
+   * The person's Space profile picture (checked like `photo`), whatever face they wear, for the
+   * lists and chips outside the canvas. Null when they have none. Older servers send none.
+   */
+  picture: z.string().nullable().optional(),
   x: coord,
   y: coord,
   facing: LobbyFacing,
@@ -1366,6 +1371,11 @@ export const LobbyPeekPerson = z.object({
   initials: z.string(),
   avatar: LobbyAvatar,
   photo: z.string().nullable(),
+  /**
+   * The person's Space profile picture (checked like `photo`), whatever face they wear, for the
+   * lists and chips outside the canvas. Null when they have none. Older servers send none.
+   */
+  picture: z.string().nullable().optional(),
   x: z.number(),
   y: z.number(),
   facing: LobbyFacing,
@@ -1398,6 +1408,11 @@ export const LobbyOnline = z.object({
   initials: z.string(),
   avatar: LobbyAvatar,
   photo: z.string().nullable(),
+  /**
+   * The person's Space profile picture (checked like `photo`), whatever face they wear, for the
+   * lists and chips outside the canvas. Null when they have none. Older servers send none.
+   */
+  picture: z.string().nullable().optional(),
   badge: LobbyBadge.nullable(),
   room: LobbyRoomId,
   seated: z.boolean(),

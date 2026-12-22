@@ -4,7 +4,7 @@ import { Section } from "../../../components/ui/card";
 import { Hint } from "../../../components/ui/tooltip";
 import { seasonLabel } from "../api";
 import { PeopleStyles, PersonName as StyledPersonName } from "../../../components/cosmetics";
-import { PersonAvatar } from "./person-avatar";
+import { PersonAvatar } from "../../../components/person-avatar";
 
 const PLACE = { 1: "1st", 2: "2nd", 3: "3rd" } as const;
 const METAL = { 1: "gold", 2: "silver", 3: "bronze" } as const;

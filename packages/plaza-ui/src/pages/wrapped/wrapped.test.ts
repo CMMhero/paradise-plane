@@ -1,57 +1,8 @@
-import { WrappedStats, type WrappedStats as Stats } from "@plaza/contracts";
+import { WrappedStats } from "@plaza/contracts";
+import { empty, full, withLife, workYear } from "./wrapped-fixtures";
 import { describe, expect, test } from "vite-plus/test";
-import { buildSlides, topStats } from "./slides";
+import { buildSlides, durationLabel, minutesLabel, statSections, topStats } from "./slides";
 import { initialStory, pressIntent, storyReducer } from "./story-state";
-
-const empty: Stats = {
-  v: 1,
-  year: 2026,
-  generated_at: "2026-12-21T03:00:00.000Z",
-  person: { sub: "u-1", name: "Ana Wulandari", avatar_url: null },
-  xp: { total: 0, work: 0, achievements: 0, games: 0 },
-  level: { start: 1, reached: 1, progress: 0, previous_year: null },
-  months: Array.from({ length: 12 }, (_, i) => ({ month: i + 1, xp: 0, items: 0 })),
-  work: {
-    items: 0,
-    heaviest: null,
-    busiest_month: null,
-    busiest_weekday: null,
-    best_day: null,
-    on_time_rate: null,
-    rated: 0,
-    by_weight: { xs: 0, s: 0, m: 0, l: 0, xl: 0 },
-    night_items: 0,
-    early_items: 0,
-  },
-  streak: { longest: 0, days_active: 0 },
-  quarters: [{ season: "2026-Q4", rank: null, of: 3, flange_class: 150, season_xp: 0 }],
-  achievements: { earned: 0, badges: [], rarest: null, first: null, last: null },
-  cards: { packs_opened: 0, cards_pulled: 0, new_cards: 0, best_pull: null, completion: 0, trophies: [] },
-  games: { won: 0, played: 0 },
-  lobby: { rooms: 0, people_met: 0 },
-  percentile: null,
-  persona: "fresh-start",
-  player_of_year: { is_winner: false, winners: [] },
-};
-
-const full: Stats = {
-  ...empty,
-  xp: { total: 2400, work: 2000, achievements: 250, games: 150 },
-  level: { start: 1, reached: 14, progress: 0.3, previous_year: 9 },
-  months: empty.months.map((m) => ({ ...m, xp: m.month * 10, items: m.month })),
-  work: { ...empty.work, items: 78, busiest_month: 12, busiest_weekday: 2, on_time_rate: 0.75, rated: 40 },
-  streak: { longest: 12, days_active: 140 },
-  quarters: [{ season: "2026-Q1", rank: 3, of: 40, flange_class: 600, season_xp: 500 }],
-  achievements: { ...empty.achievements, earned: 9 },
-  cards: {
-    ...empty.cards,
-    packs_opened: 13,
-    best_pull: { card_id: "S1-001", rarity: "epic", finish: "holo", serial: null },
-  },
-  percentile: { top: 8, of: 40 },
-  persona: "steady-hand",
-  player_of_year: { is_winner: false, winners: [{ sub: "u-2", name: "Bo", avatar_url: null, xp: 3000 }] },
-};
 
 describe("slides", () => {
   test("the fixtures are valid payloads", () => {
@@ -77,12 +28,89 @@ describe("slides", () => {
       "rank",
       "persona",
       "player",
+      "all",
       "outro",
     ]);
     const stats = topStats(full);
     expect(stats).toHaveLength(6);
     expect(stats[0]).toEqual({ label: "Level XP", value: "2,400" });
     expect(stats.find((s) => s.label === "This year")?.value).toBe("Top 8%");
+  });
+});
+
+describe("work and Plaza slides", () => {
+  test("with Space's work and some Plaza life the story gets every new slide, in story order", () => {
+    expect(buildSlides(withLife)).toEqual([
+      "intro",
+      "xp",
+      "level",
+      "org",
+      "work",
+      "bookends",
+      "approvals",
+      "rhythm",
+      "items",
+      "months",
+      "streak",
+      "badges",
+      "cards",
+      "plaza",
+      "rank",
+      "persona",
+      "player",
+      "all",
+      "outro",
+    ]);
+  });
+
+  test("if Space was unreachable (no work) the work slides are skipped, never broken", () => {
+    const slides = buildSlides({ ...withLife, space_work: null });
+    for (const kind of ["org", "work", "bookends", "approvals", "rhythm"] as const) expect(slides).not.toContain(kind);
+    expect(slides).toContain("plaza");
+    expect(slides).toContain("outro");
+  });
+
+  test("work slides only appear when their figures exist", () => {
+    const quiet = {
+      ...workYear,
+      organization: { level: null, division: null, departments: [] },
+      items: { ...workYear.items, created: 0, assigned: 0, completed: 0, first_created: null, fastest: null },
+      approvals: {
+        requested: { total: 0, approved: 0, rejected: 0, pending: 0 },
+        decided: { total: 0, approved: 0, rejected: 0, avg_hours: null },
+      },
+      rhythm: { ...workYear.rhythm, active_days: 0 },
+    };
+    const slides = buildSlides({ ...full, space_work: quiet });
+    for (const kind of ["org", "work", "bookends", "approvals", "rhythm"] as const) expect(slides).not.toContain(kind);
+  });
+
+  test("the all stats page lists work then Plaza, leaves zeros out and stays compact", () => {
+    const [work, plaza] = statSections(withLife);
+    expect(work!.title).toBe("Work");
+    expect(work!.rows.map((r) => r.label)).toContain("Rank in department");
+    expect(work!.rows.find((r) => r.label === "Division")?.value).toBe("Operations");
+    expect(work!.rows.find((r) => r.label === "Items completed")?.value).toBe("24");
+    expect(plaza!.rows.find((r) => r.label === "Plaza XP")?.value).toBe("400");
+    expect(plaza!.rows.find((r) => r.label === "Task XP")?.value).toBe("2,000");
+    expect(plaza!.rows.every((r) => r.value !== "0" && r.value !== "")).toBe(true);
+    expect(work!.rows.length).toBeLessThanOrEqual(9);
+    expect(plaza!.rows.length).toBeLessThanOrEqual(9);
+    expect(statSections(empty).every((section) => section.rows.length === 0)).toBe(true);
+  });
+
+  test("durations read naturally", () => {
+    expect(durationLabel(30)).toBe("1 min");
+    expect(durationLabel(3600)).toBe("1 h");
+    expect(durationLabel(5 * 86400)).toBe("5 days");
+    expect(minutesLabel(121)).toBe("2 h 1 min");
+    expect(minutesLabel(45)).toBe("45 min");
+  });
+
+  test("a frozen snapshot from before 2.41 parses and tells the old story", () => {
+    expect(empty.space_work).toBeNull();
+    expect(empty.focus).toEqual({ blocks: 0, minutes: 0 });
+    expect(buildSlides({ ...full, space_work: null })).not.toContain("work");
   });
 });
 

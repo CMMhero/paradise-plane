@@ -15,7 +15,7 @@ import { cn } from "../../../lib/utils";
 import { fetchCategories, fetchCategoryBoard } from "../api";
 import { PeopleStyles, PersonName as StyledPersonName } from "../../../components/cosmetics";
 import { MovementBadge } from "./movement";
-import { PersonAvatar } from "./person-avatar";
+import { PersonAvatar } from "../../../components/person-avatar";
 import { PinnedBar, usePinnedRow } from "./pinned";
 
 /** Top three get a coloured rank chip; the rest show the plain number. Ties share the chip. */

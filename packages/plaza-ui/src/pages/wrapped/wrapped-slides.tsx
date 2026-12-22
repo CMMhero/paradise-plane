@@ -1,4 +1,4 @@
-import { PERSONAS, type WrappedStats } from "@plaza/contracts";
+import { PERSONAS, type SpaceWorkYear, type WrappedStats } from "@plaza/contracts";
 import { useEffect, type CSSProperties, type ReactNode } from "react";
 import { RARITY_INFO } from "../../components/cards/card-model";
 import { CARD_BY_ID, SERIES_TOTAL } from "../../components/cards/catalog";
@@ -7,10 +7,13 @@ import { Hint } from "../../components/ui/tooltip";
 import { CountUp } from "./count-up";
 import {
   dayLabel,
+  durationLabel,
   formatNumber,
+  minutesLabel,
   monthName,
   monthShort,
   percent,
+  statSections,
   topStats,
   weekdayName,
   type SlideKind,
@@ -126,6 +129,292 @@ function Level({ stats, reduced }: SlideProps) {
             ? `Last year you reached level ${previous}. You beat it.`
             : `Last year you reached level ${previous}.`}
       </In>
+    </div>
+  );
+}
+
+/** The Space work, or null (no work slides are built then, so a slide never sees null in practice). */
+const workOf = (stats: WrappedStats): SpaceWorkYear | null => stats.space_work;
+
+type WorkUnit = SpaceWorkYear["organization"]["departments"][number];
+
+function UnitPanel({ label, name, unit, i }: { label: string; name: string; unit: WorkUnit; i: number }) {
+  return (
+    <In i={i} className="wr-panel">
+      <small>{label}</small>
+      <b className="wr-clamp">{name}</b>
+      <span>
+        {unit.my_completed > 0
+          ? `You finished ${formatNumber(unit.my_completed)} of ${formatNumber(unit.completed_items)} items${unit.share !== null ? ` (${percent(unit.share)})` : ""}`
+          : unit.completed_items > 0
+            ? `${formatNumber(unit.completed_items)} items finished here this year`
+            : "No finished items here yet"}
+        {unit.rank ? ` · #${unit.rank} of ${unit.of}` : ""}
+      </span>
+    </In>
+  );
+}
+
+function Org({ stats }: SlideProps) {
+  const work = workOf(stats);
+  if (!work) return null;
+  const { division, departments } = work.organization;
+  const shown = departments.slice(0, 3);
+  return (
+    <div className="wr-center">
+      <In i={0} className="wr-kicker">
+        Where you work
+      </In>
+      <In i={1} as="h2" className="wr-big wr-clamp">
+        {division ? `${division.emoji ? `${division.emoji} ` : ""}${division.nama}` : shown[0]!.nama}
+      </In>
+      {division && (
+        <UnitPanel
+          i={2}
+          label="Your division"
+          name={division.nama}
+          unit={{ ...division, level: null, project_id: null }}
+        />
+      )}
+      {shown.map((d, i) => (
+        <UnitPanel key={d.id} i={3 + i} label="Your department" name={d.nama} unit={d} />
+      ))}
+    </div>
+  );
+}
+
+const STATUS_ROWS = [
+  { key: "backlog", label: "Backlog", color: "#94a3b8" },
+  { key: "unstarted", label: "To do", color: "#38bdf8" },
+  { key: "started", label: "In progress", color: "#facc15" },
+  { key: "completed", label: "Done", color: "#4ade80" },
+  { key: "cancelled", label: "Cancelled", color: "#fb7185" },
+] as const;
+
+function Work({ stats, reduced }: SlideProps) {
+  const work = workOf(stats);
+  if (!work) return null;
+  const { items } = work;
+  const max = Math.max(1, ...STATUS_ROWS.map((r) => items.by_state_group[r.key]));
+  return (
+    <div className="wr-center">
+      <In i={0} className="wr-kicker">
+        Your work items
+      </In>
+      <In i={1} className="wr-chips">
+        <span className="wr-chip">Created {formatNumber(items.created)}</span>
+        <span className="wr-chip">Assigned {formatNumber(items.assigned)}</span>
+        <span className="wr-chip">
+          Completed <CountUp value={items.completed} reduced={reduced} delay={300} />
+        </span>
+      </In>
+      <In i={2} as="p" className="wr-lead">
+        Where the {formatNumber(items.assigned)} items you were given stand today
+      </In>
+      <ul className="wr-status" role="img" aria-label="Your assigned work items by status">
+        {STATUS_ROWS.map((row, i) => (
+          <li key={row.key} className="wr-in" style={delay(3 + i)}>
+            <span>{row.label}</span>
+            <span className="wr-rung">
+              <span style={{ ["--w" as string]: String(items.by_state_group[row.key] / max), background: row.color }} />
+            </span>
+            <b>{formatNumber(items.by_state_group[row.key])}</b>
+          </li>
+        ))}
+      </ul>
+      {items.on_time.rate !== null && (
+        <In i={8} className="wr-chips">
+          <span className="wr-chip">{percent(items.on_time.rate)} finished on time</span>
+        </In>
+      )}
+    </div>
+  );
+}
+
+function Bookends({ stats }: SlideProps) {
+  const items = workOf(stats)?.items;
+  if (!items) return null;
+  const tiles = [
+    items.first_created && {
+      label: "First item of the year",
+      name: items.first_created.name,
+      note: `${items.first_created.ref} · ${dayLabel(items.first_created.at.slice(0, 10))}`,
+    },
+    items.last_created && {
+      label: "Latest item",
+      name: items.last_created.name,
+      note: `${items.last_created.ref} · ${dayLabel(items.last_created.at.slice(0, 10))}`,
+    },
+    items.fastest && {
+      label: "Fastest finish",
+      name: items.fastest.name,
+      note: `${items.fastest.ref} · ${durationLabel(items.fastest.seconds)}`,
+    },
+    items.longest && {
+      label: "Longest haul",
+      name: items.longest.name,
+      note: `${items.longest.ref} · ${durationLabel(items.longest.seconds)}`,
+    },
+  ].filter((t): t is { label: string; name: string; note: string } => Boolean(t));
+  return (
+    <div className="wr-center">
+      <In i={0} className="wr-kicker">
+        Bookends of your year
+      </In>
+      {tiles.map((t, i) => (
+        <In key={t.label} i={1 + i} className="wr-panel">
+          <small>{t.label}</small>
+          <b className="wr-clamp">{t.name}</b>
+          <span>{t.note}</span>
+        </In>
+      ))}
+    </div>
+  );
+}
+
+function Approvals({ stats, reduced }: SlideProps) {
+  const approvals = workOf(stats)?.approvals;
+  if (!approvals) return null;
+  const { requested, decided } = approvals;
+  return (
+    <div className="wr-center">
+      <In i={0} className="wr-kicker">
+        Approvals
+      </In>
+      {requested.total > 0 && (
+        <>
+          <In i={1} className="wr-huge">
+            <CountUp value={requested.total} reduced={reduced} delay={300} />
+          </In>
+          <In i={2} className="wr-unit">
+            times you asked for a sign-off
+          </In>
+          <In i={3} className="wr-chips">
+            <span className="wr-chip">✅ {formatNumber(requested.approved)} approved</span>
+            {requested.rejected > 0 && <span className="wr-chip">↩️ {formatNumber(requested.rejected)} sent back</span>}
+            {requested.pending > 0 && <span className="wr-chip">⏳ {formatNumber(requested.pending)} waiting</span>}
+          </In>
+        </>
+      )}
+      {decided.total > 0 && (
+        <In i={4} className="wr-panel">
+          <small>Decisions you made</small>
+          <b>{formatNumber(decided.total)}</b>
+          <span>
+            {formatNumber(decided.approved)} approved · {formatNumber(decided.rejected)} sent back
+            {decided.avg_hours !== null && ` · answered in ${durationLabel(decided.avg_hours * 3600)} on average`}
+          </span>
+        </In>
+      )}
+    </div>
+  );
+}
+
+function Rhythm({ stats, reduced }: SlideProps) {
+  const rhythm = workOf(stats)?.rhythm;
+  if (!rhythm) return null;
+  const max = Math.max(1, ...rhythm.by_weekday);
+  const top = rhythm.busiest_weekday;
+  return (
+    <div className="wr-center">
+      <In i={0} className="wr-kicker">
+        Days you showed up in Space
+      </In>
+      <In i={1} className="wr-huge">
+        <CountUp value={rhythm.active_days} reduced={reduced} delay={300} />
+      </In>
+      <div
+        className="wr-bars wr-bars-week"
+        role="img"
+        aria-label={`Activity per weekday${top ? `, highest on ${weekdayName(top)}` : ""}`}
+      >
+        {rhythm.by_weekday.map((n, i) => (
+          <div key={i} className="wr-bar" data-top={i + 1 === top || undefined}>
+            <span style={{ ["--h" as string]: String(n / max), ["--d" as string]: `${300 + i * 80}ms` }} />
+            <small>{weekdayName(i + 1).slice(0, 3)}</small>
+          </div>
+        ))}
+      </div>
+      <In i={6} className="wr-chips">
+        <span className="wr-chip">{rhythm.longest_streak} office days in a row</span>
+        {top && <span className="wr-chip">{weekdayName(top)}s were your day</span>}
+        {rhythm.busiest_month && <span className="wr-chip">{monthName(rhythm.busiest_month)} was busiest</span>}
+      </In>
+    </div>
+  );
+}
+
+function Plaza({ stats }: SlideProps) {
+  const { lobby, focus, photos, cards, games } = stats;
+  const tiles = [
+    { label: "Days in the lobby", value: formatNumber(lobby.days_active), show: lobby.days_active > 0 },
+    { label: "Rooms found", value: formatNumber(lobby.rooms), show: lobby.rooms > 0 },
+    { label: "Emotes tried", value: formatNumber(lobby.emotes_tried), show: lobby.emotes_tried > 0 },
+    { label: "Mini golf rounds", value: formatNumber(lobby.golf_rounds), show: lobby.golf_rounds > 0 },
+    { label: "Holes in one", value: formatNumber(lobby.golf_aces), show: lobby.golf_aces > 0 },
+    { label: "Focus blocks", value: formatNumber(focus.blocks), show: focus.blocks > 0 },
+    { label: "Photos taken", value: formatNumber(photos.taken), show: photos.taken > 0 },
+    {
+      label: "Daily games won",
+      value: `${formatNumber(games.won)}/${formatNumber(games.played)}`,
+      show: games.played > 0,
+    },
+    {
+      label: "Cards held",
+      value: `${cards.owned_unique}/${cards.series_size}`,
+      show: cards.owned_unique > 0 && cards.series_size > 0,
+    },
+    { label: "Radio stations", value: formatNumber(lobby.stations), show: lobby.stations > 0 },
+  ].filter((t) => t.show);
+  const rarest = cards.rarest_owned ? CARD_BY_ID.get(cards.rarest_owned.card_id) : undefined;
+  return (
+    <div className="wr-center">
+      <In i={0} className="wr-kicker">
+        Around the Plaza
+      </In>
+      <dl className="wr-tiles">
+        {tiles.slice(0, 8).map((t, i) => (
+          <In key={t.label} i={1 + i} className="wr-tile">
+            <dd>{t.value}</dd>
+            <dt>{t.label}</dt>
+          </In>
+        ))}
+      </dl>
+      <In i={9} className="wr-chips">
+        {lobby.all_time.lobby_minutes > 0 && (
+          <span className="wr-chip">{minutesLabel(lobby.all_time.lobby_minutes)} in the lobby so far</span>
+        )}
+        {rarest && cards.rarest_owned && (
+          <span className="wr-chip">
+            Rarest card: {RARITY_INFO[cards.rarest_owned.rarity].label} {rarest.name}
+          </span>
+        )}
+        {cards.favourite_collection && <span className="wr-chip">Favourite: {cards.favourite_collection.name}</span>}
+      </In>
+    </div>
+  );
+}
+
+function AllStats({ stats }: SlideProps) {
+  const sections = statSections(stats).filter((section) => section.rows.length > 0);
+  return (
+    <div className="wr-center wr-all">
+      <In i={0} className="wr-kicker">
+        Your {stats.year}, all in one place
+      </In>
+      {sections.map((section, s) => (
+        <In key={section.title} i={1 + s} className="wr-all-section">
+          <h3>{section.title}</h3>
+          <dl className="wr-all-grid">
+            {section.rows.map((r) => (
+              <div key={r.label}>
+                <dt>{r.label}</dt>
+                <dd>{r.value}</dd>
+              </div>
+            ))}
+          </dl>
+        </In>
+      ))}
     </div>
   );
 }
@@ -469,14 +758,21 @@ const SLIDES: Record<Exclude<SlideKind, "outro">, (props: SlideProps) => ReactNo
   intro: Intro,
   xp: Xp,
   level: Level,
+  org: Org,
+  work: Work,
+  bookends: Bookends,
+  approvals: Approvals,
+  rhythm: Rhythm,
   items: Items,
   months: Months,
   streak: Streak,
   badges: Badges,
   cards: Cards,
+  plaza: Plaza,
   rank: Rank,
   persona: Persona,
   player: Player,
+  all: AllStats,
 };
 
 export function SlideBody({ kind, actions, ...props }: SlideProps & { kind: SlideKind; actions?: ReactNode }) {

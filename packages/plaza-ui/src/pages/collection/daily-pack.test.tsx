@@ -11,6 +11,7 @@ const status = (over: Partial<DailyPackStatus> = {}): DailyPackStatus => ({
   claimable: true,
   day: "2026-12-21",
   next_reset_at: hours(3),
+  category: null,
   streak: 2,
   tier_today: "standard",
   claimed: null,

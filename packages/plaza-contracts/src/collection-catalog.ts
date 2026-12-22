@@ -53,6 +53,8 @@ const RarityEnum = z.enum(RARITIES);
 export const CatalogPack = z.object({
   tier: z.string(),
   size: z.int().positive(),
+  /** The size letter (XS to XL), or "God". */
+  size_label: z.string().default(""),
   /** Rarity odds in percent, one per rarity (0 for a rarity the tier never rolls). */
   rates: z.record(z.string(), z.number()),
   /** Finish odds in percent (`special`, `holo`, `foil`). */

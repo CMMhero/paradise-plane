@@ -112,14 +112,14 @@ function ClaimedDialog({ claim, onClose }: { claim: DailyPackClaim | null; onClo
         {claim && (
           <>
             <DialogHeader>
-              <DialogTitle>{packTitle(claim.tier)} added</DialogTitle>
+              <DialogTitle>{packTitle(claim.tier, claim.category)} added</DialogTitle>
               <DialogDescription>
                 {claim.created ? "Your free daily pack is waiting." : "You had already claimed today's pack."}{" "}
                 {PACK_SPECS[claim.tier].hint}. Day {claim.streak} in a row.
               </DialogDescription>
             </DialogHeader>
             <div className="flex justify-center py-2">
-              <PackMini kind={claim.tier} className="w-28" />
+              <PackMini kind={claim.tier} category={claim.category} className="w-28" />
             </div>
             <DialogFooter>
               <DialogClose asChild>
@@ -164,7 +164,7 @@ export function DailyPackCard() {
         data-state={state}
         data-kind={tier}
       >
-        <PackMini kind={tier} />
+        <PackMini kind={tier} category={status.category} />
         <div className="flex min-w-48 flex-1 flex-col gap-1">
           {status.claimed ? (
             <>
@@ -180,7 +180,7 @@ export function DailyPackCard() {
             <>
               <h2 className="text-16 font-semibold">Claim your free daily pack</h2>
               <p className="text-14">
-                Today: <b>{packTitle(tier)}</b>
+                Today: <b>{packTitle(tier, status.category)}</b>
               </p>
             </>
           )}
