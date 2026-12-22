@@ -449,6 +449,7 @@
     "no_teammates": "No other members yet.",
     "active_now": "Active now",
     "show_all_active": "Show all ({count})",
+    "none_active": "No one is online right now",
     "show_fewer": "Show fewer",
     "member": "Member",
     "notes_to_self": "Notes to yourself",
