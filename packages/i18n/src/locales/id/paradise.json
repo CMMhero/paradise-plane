@@ -449,6 +449,7 @@
     "no_teammates": "Belum ada anggota lain.",
     "active_now": "Aktif sekarang",
     "show_all_active": "Tampilkan semua ({count})",
+    "none_active": "Tidak ada yang online sekarang",
     "show_fewer": "Tampilkan lebih sedikit",
     "member": "Anggota",
     "notes_to_self": "Catatan untuk diri sendiri",
