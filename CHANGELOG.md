@@ -8,6 +8,18 @@ Date format: YYYY-MM-DD. Commit references point to this repository.
 
 ## 2026-12-23
 
+### Version 2.44.0
+
+- **2.43.1 to 2.44.0, minor.** Plaza 2.44.0 vendored into Space. No Space
+  migration; Plaza migration 0133. Why minor: new features and an operator step.
+  - Plaza: characters, rooms, items and cosmetics redrawn in one flat style.
+  - Plaza: 120 new cosmetics and gadgets; Wardrobe, Gadget and Style item packs
+    with a coin shop; card packs look and open like real boosters.
+  - Plaza: old tasks are recounted without the part over ten standard hours a
+    day; new level curve and higher top season ranks; assigning a task pays XP.
+  - **Operator step:** back up the Plaza database, then run `xp-rescore
+    redo-report` and `redo` before 1 January 2027, 02:00 Jakarta.
+
 ### Version 2.43.1
 
 - **2.43.0 to 2.43.1, patch.** Plaza 2.43.1 vendored into Space. No migration,

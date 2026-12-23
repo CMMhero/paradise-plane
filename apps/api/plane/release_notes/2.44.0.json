@@ -1,0 +1,34 @@
+{
+  "version": "2.44.0",
+  "date": "2026-12-23",
+  "entries": [
+    {
+      "type": "Added",
+      "text": "Three new Plaza packs, Wardrobe, Gadget and Style, with 120 new cosmetics and gadgets, including smart glasses and VR headsets."
+    },
+    {
+      "type": "Added",
+      "text": "An item pack shop: 1 coin for every 10 work XP, 15 coins a pack. Packs also come from level-ups, achievements, daily streaks and season rewards."
+    },
+    {
+      "type": "Changed",
+      "text": "Plaza characters, rooms, items and cosmetics have a new flat, chunky look."
+    },
+    {
+      "type": "Changed",
+      "text": "Card packs look and open like real boosters, and cards flip over as they are revealed."
+    },
+    {
+      "type": "Changed",
+      "text": "XP for old tasks was recounted: the part over ten standard hours a day is no longer paid."
+    },
+    {
+      "type": "Changed",
+      "text": "Levels use a new curve and the two highest season ranks need more XP. Items you already wear stay yours."
+    },
+    {
+      "type": "Added",
+      "text": "Writing a task and giving it to someone else now earns XP when the work is done."
+    }
+  ]
+}
