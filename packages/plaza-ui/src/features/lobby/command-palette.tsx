@@ -1,5 +1,6 @@
 import type { LobbyCommandName } from "@plaza/contracts";
 import {
+  ArrowDownToLine,
   Armchair,
   CircleHelp,
   CircleStop,
@@ -10,6 +11,7 @@ import {
   Hand,
   HandHeart,
   HandMetal,
+  HeartHandshake,
   History,
   Laugh,
   Library,
@@ -31,6 +33,7 @@ import {
   ThumbsUp,
   UserPlus,
   UserX,
+  UsersRound,
   Zap,
   type LucideIcon,
 } from "lucide-react";
@@ -46,6 +49,10 @@ type Props = {
   active: number;
   onPick: (suggestion: Suggestion) => void;
   onHover: (index: number) => void;
+  /** What the list is, for screen readers. */
+  label?: string;
+  /** What Enter does with a row. */
+  enter?: string;
 };
 
 export const optionId = (listId: string, index: number) => `${listId}-${index}`;
@@ -67,6 +74,9 @@ const COMMAND_ICON: Record<LobbyCommandName, LucideIcon> = {
   back: Sun,
   where: MapPin,
   follow: Footprints,
+  "follow-me": UsersRound,
+  carry: HeartHandshake,
+  drop: ArrowDownToLine,
   unfollow: CircleStop,
   sit: Armchair,
   seat: Armchair,
@@ -214,7 +224,7 @@ function Row({ suggestion }: { suggestion: Suggestion }) {
  * lengths or notes as the command needs them. The input keeps focus (combobox pattern); rows are
  * 44px on touch and never take focus on tap, so the phone keyboard stays up.
  */
-export function CommandPalette({ id, suggestions, active, onPick, onHover }: Props) {
+export function CommandPalette({ id, suggestions, active, onPick, onHover, label = "Commands", enter = "run" }: Props) {
   // Keep the highlighted row in view as the arrows move it.
   useEffect(() => {
     document.getElementById(optionId(id, active))?.scrollIntoView?.({ block: "nearest" });
@@ -222,7 +232,7 @@ export function CommandPalette({ id, suggestions, active, onPick, onHover }: Pro
   if (suggestions.length === 0) return null;
   return (
     <div className="absolute right-0 bottom-full left-0 z-10 mb-2 flex flex-col overflow-hidden rounded-xl bg-surface-1 shadow-overlay-200">
-      <ul id={id} role="listbox" aria-label="Commands" className="max-h-72 overflow-y-auto overscroll-contain p-1">
+      <ul id={id} role="listbox" aria-label={label} className="max-h-72 overflow-y-auto overscroll-contain p-1">
         {suggestions.map((suggestion, index) => {
           const heading = index === 0 || suggestions[index - 1]!.group !== suggestion.group;
           return [
@@ -267,7 +277,7 @@ export function CommandPalette({ id, suggestions, active, onPick, onHover }: Pro
           <kbd className="font-mono">↑↓</kbd> pick
         </span>
         <span>
-          <kbd className="font-mono">Enter</kbd> run
+          <kbd className="font-mono">Enter</kbd> {enter}
         </span>
         <span>
           <kbd className="font-mono">Esc</kbd> close

@@ -1,5 +1,6 @@
+import { LOBBY_ROOMS } from "@plaza/contracts";
 import { describe, expect, test } from "vite-plus/test";
-import { drawInteractOutline } from "./interact-outline";
+import { drawInteractOutline, livingTarget, outlined } from "./interact-outline";
 import type { InteractTarget } from "./interact-targets";
 
 const fakeCtx = () => {
@@ -41,30 +42,37 @@ const box: InteractTarget = {
   rect: { x: 0, y: 0, w: 40, h: 30 },
 } as InteractTarget;
 
+const door = { ...box, kind: "door", id: "door:d" } as unknown as InteractTarget;
+const args = { room: LOBBY_ROOMS[0]!, accent: "#f00", k: 2, dpr: 1 };
+
 describe("drawInteractOutline", () => {
-  test("draws nothing without a target", () => {
-    const { ctx, calls } = fakeCtx();
-    drawInteractOutline(ctx, { target: null, now: 0, reducedMotion: false, accent: "#f00" });
-    expect(calls).toEqual([]);
+  test("draws nothing without a target, and no ring at a creature's feet", () => {
+    for (const target of [null, ring]) {
+      const { ctx, calls } = fakeCtx();
+      drawInteractOutline(ctx, { ...args, target });
+      expect(calls).toEqual([]);
+    }
   });
 
-  test("rings a creature at the feet and boxes an object", () => {
-    const a = fakeCtx();
-    drawInteractOutline(a.ctx, { target: ring, now: 0, reducedMotion: false, accent: "#f00" });
-    expect(a.calls.some((call) => call.startsWith("ellipse"))).toBe(true);
-    const b = fakeCtx();
-    drawInteractOutline(b.ctx, { target: box, now: 0, reducedMotion: false, accent: "#f00" });
-    expect(b.calls.some((call) => call.startsWith("roundRect"))).toBe(true);
+  test("a doorway gets a hairline on its own frame, the same width on screen at any zoom", () => {
+    const near = fakeCtx();
+    drawInteractOutline(near.ctx, { ...args, target: door });
+    expect(near.calls.some((call) => call.startsWith("roundRect"))).toBe(true);
+    const far = fakeCtx();
+    drawInteractOutline(far.ctx, { ...args, k: 4, target: door });
+    expect(far.widths.map((w) => w * 4)).toEqual(near.widths.map((w) => w * 2));
   });
 
-  test("reduced motion is still and thicker: the same line at any time", () => {
-    const early = fakeCtx();
-    const late = fakeCtx();
-    drawInteractOutline(early.ctx, { target: ring, now: 0, reducedMotion: true, accent: "#f00" });
-    drawInteractOutline(late.ctx, { target: ring, now: 400, reducedMotion: true, accent: "#f00" });
-    expect(early.widths).toEqual(late.widths);
-    const moving = fakeCtx();
-    drawInteractOutline(moving.ctx, { target: ring, now: 0, reducedMotion: false, accent: "#f00" });
-    expect(Math.max(...early.widths)).toBeGreaterThan(Math.max(...moving.widths));
+  test("whose edge the frame loop lights: people (and their showcase) and pets", () => {
+    expect(livingTarget(ring)).toEqual({ pet: "p" });
+    expect(livingTarget({ ...ring, kind: "person", sub: "ana" } as InteractTarget)).toEqual({ sub: "ana" });
+    expect(livingTarget(door)).toEqual({});
+  });
+
+  test("without a canvas to spare the figure is still drawn", () => {
+    const { ctx } = fakeCtx();
+    let drawn = 0;
+    outlined({ ...ctx, getTransform: undefined } as never, "#f00", 1, 20, () => (drawn += 1));
+    expect(drawn).toBe(1);
   });
 });

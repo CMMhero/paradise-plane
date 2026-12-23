@@ -11,6 +11,7 @@ import {
   parseCommand,
   parseMinutes,
   suggest,
+  suggestMentions,
   type CommandContext,
 } from "./chat-commands";
 
@@ -246,5 +247,36 @@ describe("the palette (v2.41.4)", () => {
     expect(helpText(true)).toContain("Admin\n  /tp <person>: Go next to someone, in any room (admin)");
     expect(helpText(false)).not.toContain("Admin");
     expect(helpText(false)).toContain("Move");
+  });
+});
+
+describe("mentions in a chat line", () => {
+  const people = [
+    { sub: "ana", name: "Ana Putri" },
+    { sub: "budi", name: "Budi Santoso" },
+  ];
+  const labels = (line: string) => suggestMentions(line, { people }).map((row) => row.label);
+
+  test("@ lists people, letters narrow it, and a pick keeps the line before it", () => {
+    expect(labels("hi @")).toEqual(["Ana Putri", "Budi Santoso"]);
+    expect(suggestMentions("hi @bu", { people })).toMatchObject([
+      { label: "Budi Santoso", value: "hi @Budi Santoso " },
+    ]);
+    expect(labels("hi @Budi San")).toEqual(["Budi Santoso"]);
+  });
+
+  test("closed after a whole name, when the line goes on, in an email and for a lone @", () => {
+    for (const line of ["@Budi Santoso", "@Budi Santoso ", "@Budi hello", "me@bu", "meet @ 5", "hello"])
+      expect(labels(line)).toEqual([]);
+  });
+
+  test("/follow-me needs a name and is open to members", () => {
+    const ctx = { isAdmin: false, people, rooms: [] };
+    expect(parseCommand("/follow-me budi", ctx)).toMatchObject({
+      ok: true,
+      command: { name: "follow-me", person: { sub: "budi" } },
+    });
+    expect(parseCommand("/follow-me", ctx)).toMatchObject({ ok: false });
+    expect(parseCommand("/follow budi", ctx)).toMatchObject({ ok: true, command: { name: "follow" } });
   });
 });

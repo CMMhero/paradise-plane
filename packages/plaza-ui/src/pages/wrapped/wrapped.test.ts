@@ -15,7 +15,7 @@ describe("slides", () => {
     expect(topStats(empty)).toEqual([{ label: "Level", value: "1" }]);
   });
 
-  test("a full year gets every slide, Player of the Year included", () => {
+  test("a full year gets every slide", () => {
     expect(buildSlides(full)).toEqual([
       "intro",
       "xp",
@@ -27,10 +27,15 @@ describe("slides", () => {
       "cards",
       "rank",
       "persona",
-      "player",
       "all",
       "outro",
     ]);
+    // A snapshot saved before 2.45 may hold the year's #1: still no slide about them.
+    const older = {
+      ...full,
+      player_of_year: { is_winner: true, winners: [{ sub: "u-2", name: "Bo", avatar_url: null, xp: 3000 }] },
+    };
+    expect(buildSlides(older)).toEqual(buildSlides(full));
     const stats = topStats(full);
     expect(stats).toHaveLength(6);
     expect(stats[0]).toEqual({ label: "Level XP", value: "2,400" });
@@ -57,7 +62,6 @@ describe("work and Plaza slides", () => {
       "plaza",
       "rank",
       "persona",
-      "player",
       "all",
       "outro",
     ]);

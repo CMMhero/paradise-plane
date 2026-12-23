@@ -84,6 +84,15 @@ function runCommand(command: ParsedCommand, deps: CommandDeps): void {
     }
     case "invite":
       return publish({ kind: "command", command: { cmd: "invite", sub: command.person.sub } });
+    case "drop":
+      return publish({ kind: "ride_end" });
+    case "follow-me":
+    case "carry": {
+      const found = deps.online.find((one) => one.sub === command.person.sub);
+      if (!found) return say(`${command.person.name} is not in the lobby right now.`);
+      // The server answers: asked, or (an admin's follow-me) on their way.
+      return publish({ kind: "command", command: { cmd: command.name, sub: found.sub } });
+    }
     case "wave":
     case "highfive":
     case "pat": {

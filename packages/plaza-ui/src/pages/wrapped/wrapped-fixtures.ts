@@ -49,7 +49,7 @@ export const full: Stats = {
   },
   percentile: { top: 8, of: 40 },
   persona: "steady-hand",
-  player_of_year: { is_winner: false, winners: [{ sub: "u-2", name: "Bo", avatar_url: null, xp: 3000 }] },
+  player_of_year: { is_winner: false, winners: [] },
 };
 
 export const workYear: NonNullable<Stats["space_work"]> = {

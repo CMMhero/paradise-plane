@@ -7,9 +7,8 @@ import type { InteractTarget } from "./interact-targets";
 type Point = { x: number; y: number };
 
 /** The prompt's rough size in CSS pixels, for keeping it on the stage and off name tags. */
-const HALF_WIDTH = 110;
-const BUTTON_H = 44;
-const PAGER_H = 36;
+const HALF_WIDTH = 80;
+const BUTTON_H = 24;
 /** The name tag over a head, in CSS pixels (person-pick.ts draws it the same): half width and height. */
 const TAG_HALF = 44;
 const TAG_H = 18;
@@ -84,20 +83,18 @@ type Props = {
   store: InteractStore;
   /** A dialog or panel is open, or you are travelling: show nothing. */
   hidden: boolean;
-  /** Touch: the hint says Tap and the pager is chips. */
-  coarse: boolean;
   /** Acts on a target (walks up first when it is out of reach). */
   onActivate: (target: InteractTarget) => void;
-  /** Picks a target from the pager. */
-  onSelect: (id: string) => void;
 };
 
 /**
- * The floating prompt over the selected target: its emoji, what it does, the key to press. Two or
- * more in reach add a pager under it (Tab on a keyboard, tappable chips on touch). It follows the
- * target through the camera with a frame loop that writes one transform and never re-renders.
+ * The small tag over the selected target: the key to press and what it does; the target's own edge is
+ * lit in the room (interact-outline.ts), so the tag covers as little as it can. Two or more in reach
+ * add a count (Tab picks the next). It follows the target through the camera with a frame loop that
+ * writes one transform and never re-renders. Keyboards only: on touch the action button under your
+ * thumb says it (touch-actions.tsx).
  */
-export function InteractPrompt({ store, hidden, coarse, onActivate, onSelect }: Props) {
+export function InteractPrompt({ store, hidden, onActivate }: Props) {
   const { targets, selectedId } = useInteractTargets(store);
   const selected = targets.find((target) => target.id === selectedId) ?? null;
   const reduced = useReducedMotion();
@@ -156,7 +153,7 @@ export function InteractPrompt({ store, hidden, coarse, onActivate, onSelect }: 
           target.kind === "object" || target.kind === "door"
             ? (target.rect?.h ?? 0) * view.scale + 10
             : AVATAR_RADIUS * 0.9 * view.scale + 10,
-        height: BUTTON_H + (store.latest().targets.length > 1 ? PAGER_H : 0),
+        height: BUTTON_H,
         selfTag,
         stage: view.stage,
       });
@@ -186,64 +183,31 @@ export function InteractPrompt({ store, hidden, coarse, onActivate, onSelect }: 
       className={cn(
         "pointer-events-none absolute top-0 left-0 z-10 flex flex-col items-center gap-1",
         // Faint until you point at it, gone when ignored; a hidden prompt takes no taps.
-        "data-[state=idle]:opacity-60 data-[state=dormant]:opacity-0 data-[state=dormant]:[&_*]:pointer-events-none",
+        "data-[state=idle]:opacity-80 data-[state=dormant]:opacity-0 data-[state=dormant]:[&_*]:pointer-events-none",
         !reduced && "transition-opacity duration-300",
       )}
     >
       {/* oxlint-disable-next-line react/forbid-elements -- custom game chrome, styled by hand; Button/Hint/Label/Input do not fit */}
       <button
         type="button"
-        aria-keyshortcuts={coarse ? undefined : "E"}
+        aria-keyshortcuts="E"
         aria-label={selected.label}
         onClick={() => onActivate(selected)}
-        className={cn(
-          "pointer-events-auto flex min-h-11 min-w-11 items-center gap-2 rounded-full bg-surface-1/95 px-3.5 text-13 font-semibold whitespace-nowrap text-primary shadow-overlay-200 ring-2 ring-accent-strong/70 focus-visible:ring-3 focus-visible:outline-none",
-          !reduced && "transition-transform active:scale-95",
-        )}
+        className="pointer-events-auto flex h-6 items-center gap-1 rounded-md bg-black/65 pr-2 pl-1 text-11 font-medium whitespace-nowrap text-white focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none"
       >
-        <span aria-hidden className="text-16 leading-none">
-          {selected.emoji}
-        </span>
+        <kbd aria-hidden className="rounded-sm bg-white/90 px-1 text-10 leading-4 font-bold text-black">
+          E
+        </kbd>
         <span>{selected.label}</span>
-        <span
-          aria-hidden
-          className="rounded-md bg-layer-1 px-1.5 py-0.5 text-11 leading-none font-semibold text-secondary"
-        >
-          {coarse ? "Tap" : "E"}
-        </span>
-      </button>
-      {many && (
-        <div
-          data-interact-pager
-          className="pointer-events-auto flex items-center gap-1 rounded-full bg-surface-1/90 px-2 py-1 text-11 font-medium text-secondary shadow-overlay-100"
-        >
-          <span className="tabular-nums" aria-label={`${index + 1} of ${targets.length}`}>
-            {index + 1}/{targets.length}
+        {many && (
+          <span data-interact-pager className="pl-0.5 text-10 text-white/70 tabular-nums">
+            <span className="sr-only">{`${index + 1} of ${targets.length}. `}</span>
+            <span aria-hidden>
+              Tab {index + 1}/{targets.length}
+            </span>
           </span>
-          {coarse ? (
-            targets.map((target) => (
-              // oxlint-disable-next-line react/forbid-elements -- custom game chrome, styled by hand; Button/Hint/Label/Input do not fit
-              <button
-                key={target.id}
-                type="button"
-                aria-label={target.label}
-                aria-current={target.id === selected.id ? "true" : undefined}
-                onClick={() => onSelect(target.id)}
-                className={cn(
-                  "grid min-h-11 min-w-11 place-items-center rounded-full text-16",
-                  target.id === selected.id ? "bg-layer-1 ring-2 ring-accent-strong/70" : "opacity-70",
-                )}
-              >
-                <span aria-hidden>{target.emoji}</span>
-              </button>
-            ))
-          ) : (
-            <kbd aria-hidden className="rounded-md bg-layer-1 px-1.5 py-0.5 leading-none">
-              Tab
-            </kbd>
-          )}
-        </div>
-      )}
+        )}
+      </button>
     </div>
   );
 }

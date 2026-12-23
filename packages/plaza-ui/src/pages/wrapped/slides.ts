@@ -23,7 +23,6 @@ export const SLIDE_KINDS = [
   "plaza",
   "rank",
   "persona",
-  "player",
   "all",
   "outro",
 ] as const;
@@ -48,7 +47,6 @@ export const PALETTES: Record<SlideKind, { bg: string; a: string; b: string; c: 
   cards: { bg: "#08202a", a: "#14b8a6", b: "#8b5cf6", c: "#f472b6" },
   rank: { bg: "#1c1a06", a: "#eab308", b: "#84cc16", c: "#f97316" },
   persona: { bg: "#2a0b2c", a: "#d946ef", b: "#f43f5e", c: "#fbbf24" },
-  player: { bg: "#231a03", a: "#f59e0b", b: "#fde047", c: "#fb923c" },
   outro: { bg: "#0f1730", a: "#3b82f6", b: "#a855f7", c: "#f43f5e" },
 };
 
@@ -88,7 +86,6 @@ export function buildSlides(stats: WrappedStats): SlideKind[] {
     plaza: hasPlazaLife(stats),
     rank: anyQuarter || stats.percentile !== null,
     persona: true,
-    player: stats.player_of_year.winners.length > 0,
     all: statSections(stats).some((section) => section.rows.length > 0),
     outro: true,
   };

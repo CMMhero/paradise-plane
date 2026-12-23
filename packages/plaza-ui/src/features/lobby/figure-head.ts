@@ -12,6 +12,7 @@ import type {
 } from "@plaza/contracts";
 import { alpha, ball, lighten, lum, shade } from "./figure-kit";
 import { PACK_BROWS, PACK_CHEEKS, PACK_EYES, PACK_HAIR, PACK_MOUTHS } from "./figure-head-packs";
+import { MORE_HAIR } from "./figure-more";
 
 /**
  * The head's own parts for the character model (`figure-draw.ts`): hair, the drawn face (eyes,
@@ -886,6 +887,7 @@ function pompadour(c: Ctx, h: Hair) {
 
 export const HAIR: Record<Exclude<LobbyHair, "none">, HairStyle> = {
   ...PACK_HAIR,
+  ...MORE_HAIR,
   buzz: {
     line: sym(0.95, -0.12, 0.78, -0.46, 0.4, -0.62, 0, -0.64),
     nape: 0.42,
@@ -1591,8 +1593,7 @@ export function humanEars(c: Ctx, shape: LobbyAvatar["shape"], kind: LobbyEars, 
   const sideways = facing === "left" || facing === "right";
   if (sideways) return;
   const x = shape === "blob" ? r * 1.0 : r * 0.95;
-  const size = kind === "small" ? 0.8 : kind === "big" ? 1.3 : 1;
-  for (const e of SIDES) ear(c, e * x, r * 0.12, e, size, kind === "pointy", head);
+  for (const e of SIDES) ear(c, e * x, r * 0.12, e, EAR_SIZE[kind] ?? 1, kind, head);
 }
 
 /** The near ear seen side on, on the head (drawn after the head, before the hair). */
@@ -1601,15 +1602,28 @@ export function profileEar(c: Ctx, shape: LobbyAvatar["shape"], kind: LobbyEars,
   if (facing !== "left" && facing !== "right") return;
   const r = 12.96;
   const s = facing === "left" ? -1 : 1;
-  const size = kind === "small" ? 0.8 : kind === "big" ? 1.25 : 1;
-  ear(c, -s * r * 0.12, r * 0.1, -s, size * 0.92, kind === "pointy", head);
+  ear(c, -s * r * 0.12, r * 0.1, -s, (EAR_SIZE[kind] ?? 1) * 0.92, kind, head);
 }
 
-function ear(c: Ctx, x: number, y: number, e: number, size: number, pointy: boolean, head: string) {
+const EAR_SIZE: Partial<Record<LobbyEars, number>> = { small: 0.8, big: 1.3, wing: 1.2, goblin: 1.15 };
+
+function ear(c: Ctx, x: number, y: number, e: number, size: number, kind: LobbyEars, head: string) {
   const r = 12.96 * size;
   c.fillStyle = shade(head, -0.05);
   c.beginPath();
-  if (pointy) {
+  if (kind === "elf" || kind === "goblin") {
+    // Long and swept: up and back for an elf, straight out and drooping for a goblin.
+    const [tx, ty] = kind === "elf" ? [0.72, -0.72] : [0.95, -0.08];
+    c.moveTo(x - e * r * 0.08, y - r * 0.24);
+    c.quadraticCurveTo(x + e * r * tx * 0.6, y + r * (ty * 0.8 - 0.06), x + e * r * tx, y + r * ty);
+    c.quadraticCurveTo(x + e * r * tx * 0.62, y + r * (ty * 0.2 + 0.24), x + e * r * 0.02, y + r * 0.28);
+    c.closePath();
+  } else if (kind === "wing") {
+    c.ellipse(x + e * r * 0.1, y - r * 0.02, r * 0.27, r * 0.25, e * 0.4, 0, TAU);
+  } else if (kind === "lobes") {
+    c.ellipse(x, y - r * 0.02, r * 0.2, r * 0.23, e * 0.15, 0, TAU);
+    c.ellipse(x + e * r * 0.02, y + r * 0.26, r * 0.12, r * 0.2, 0, 0, TAU);
+  } else if (kind === "pointy") {
     c.moveTo(x - e * r * 0.08, y - r * 0.2);
     c.quadraticCurveTo(x + e * r * 0.3, y - r * 0.3, x + e * r * 0.42, y - r * 0.58);
     c.quadraticCurveTo(x + e * r * 0.32, y + r * 0.1, x + e * r * 0.02, y + r * 0.26);
@@ -1618,6 +1632,14 @@ function ear(c: Ctx, x: number, y: number, e: number, size: number, pointy: bool
   c.fill();
   // The inner fold: one flat darker shape, no rim.
   ball(c, x + e * r * 0.03, y + r * 0.03, r * 0.09, r * 0.13, alpha(shade(head, -0.22), 0.55), null);
+  if (kind === "studs") dot(c, x + e * r * 0.04, y + r * 0.22, r * 0.07, "#e9f2fb");
+  if (kind === "hoops") {
+    c.strokeStyle = "#e0a526";
+    c.lineWidth = 1;
+    c.beginPath();
+    c.arc(x + e * r * 0.05, y + r * 0.36, r * 0.14, 0, TAU);
+    c.stroke();
+  }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1685,6 +1707,9 @@ const BEARD_OVER_MOUTH: ReadonlySet<LobbyBeard> = new Set([
   "handlebar",
   "moustache",
   "goatee",
+  "mutton-chops",
+  "braided-beard",
+  "wizard-beard",
 ]);
 
 /** Eyes drawn already shut or as lines: a blink would change nothing. */
@@ -2035,6 +2060,25 @@ export function brow(
 
 const BROWS: Record<Exclude<LobbyBrows, "none">, (c: Ctx, fc: Face, x: number, y: number, side: number) => void> = {
   ...PACK_BROWS,
+  // v2.45.
+  block(c, fc, x, y, side) {
+    inkLine(c, fc.brow, 2.2, x - side * fc.r * 0.15, y, x + side * fc.r * 0.15, y);
+  },
+  comma(c, fc, x, y, side) {
+    brow(c, fc, x - side * fc.r * 0.05, y - 0.4, side, 0.22, 2, 0.5, 0.2);
+  },
+  feather(c, fc, x, y, side) {
+    // Brushed-up hairs along a light brow.
+    brow(c, fc, x, y, side, 0.38, 1.1, 0.5, 0);
+    for (let i = -2; i <= 2; i++) {
+      const bx = x + i * fc.r * 0.075;
+      inkLine(c, fc.brow, 0.55, bx, y + 0.3, bx + side * 0.7, y - 1.5 + Math.abs(i) * 0.2);
+    }
+  },
+  sleek(c, fc, x, y, side) {
+    // Long and sharp, sweeping up at the end.
+    brow(c, fc, x + side * fc.r * 0.03, y - 0.3, side, 0.48, 1.5, 0.2, -1);
+  },
   unibrow(c, fc, x, y, side) {
     const mid = (eyeX(fc, -1) + eyeX(fc, 1)) / 2;
     inkLine(c, fc.brow, 2, x + side * fc.r * 0.2, y + 0.3, x, y - 0.7, mid, y + 0.2);
@@ -2101,6 +2145,70 @@ const BROWS: Record<Exclude<LobbyBrows, "none">, (c: Ctx, fc: Face, x: number, y
 };
 
 const NOSES: Record<Exclude<LobbyNose, "none">, (c: Ctx, fc: Face, x: number, y: number) => void> = {
+  // v2.45.
+  round(c, fc, x, y) {
+    dot(c, x, y + 0.2, fc.r * 0.16, shade(fc.head, -0.12));
+    dot(c, x - 0.7, y - 0.5, fc.r * 0.055, alpha(lighten(fc.head, 0.5), 0.85));
+  },
+  roman(c, fc, x, y) {
+    // A long straight bridge from the brow to a firm tip.
+    const dir = fc.dx < 0 ? -1 : 1;
+    inkLine(
+      c,
+      shade(fc.head, -0.28),
+      0.9,
+      x - dir * 0.3,
+      y - 3.4,
+      x + dir * 1.1,
+      y - 0.2,
+      x + dir * 1.1,
+      y + 0.8,
+      x - dir * 0.7,
+      y + 1,
+    );
+  },
+  nostrils(c, fc, x, y) {
+    for (const s of SIDES) dot(c, x + s * fc.r * 0.07, y + 0.3, 0.6, shade(fc.head, -0.4));
+  },
+  triangle(c, fc, x, y) {
+    c.fillStyle = shade(fc.head, -0.16);
+    c.beginPath();
+    c.moveTo(x, y - 1.7);
+    c.lineTo(x + fc.r * 0.13, y + 0.9);
+    c.lineTo(x - fc.r * 0.13, y + 0.9);
+    c.closePath();
+    c.fill();
+  },
+  hook(c, fc, x, y) {
+    const dir = fc.dx < 0 ? -1 : 1;
+    c.strokeStyle = shade(fc.head, -0.32);
+    c.lineWidth = 1;
+    c.lineCap = "round";
+    c.beginPath();
+    c.moveTo(x - dir * 0.5, y - 2.6);
+    c.quadraticCurveTo(x + dir * 2.4, y - 1.4, x + dir * 1.2, y + 1);
+    c.quadraticCurveTo(x + dir * 0.6, y + 1.2, x - dir * 0.2, y + 0.7);
+    c.stroke();
+    c.lineCap = "butt";
+  },
+  "cat-nose"(c, _fc, x, y) {
+    // A small pink wedge with the line down to the mouth.
+    c.fillStyle = "#e8788c";
+    c.beginPath();
+    c.moveTo(x - 1.4, y - 0.6);
+    c.quadraticCurveTo(x, y - 1, x + 1.4, y - 0.6);
+    c.quadraticCurveTo(x + 0.7, y + 0.8, x, y + 0.9);
+    c.quadraticCurveTo(x - 0.7, y + 0.8, x - 1.4, y - 0.6);
+    c.fill();
+    inkLine(c, "#b8566a", 0.6, x, y + 0.8, x, y + 2);
+  },
+  "heart-nose"(c, _fc, x, y) {
+    heart(c, x, y, 1.5, "#ef5b7b");
+  },
+  clown(c, fc, x, y) {
+    dot(c, x, y, fc.r * 0.19, "#e0303a");
+    dot(c, x - fc.r * 0.06, y - fc.r * 0.07, fc.r * 0.05, "rgba(255,255,255,0.85)");
+  },
   dot(c, fc, x, y) {
     c.fillStyle = shade(fc.head, -0.25);
     c.beginPath();
@@ -2580,20 +2688,23 @@ function moustacheShape(c: Ctx, fc: Face, x: number, w: number, h: number, curl:
   c.stroke();
 }
 
-/** The jaw and chin, `depth` below the mouth: the outline a beard fills. */
+/**
+ * A full beard: from the sideburns (at `top`) round the jaw to `depth` past the chin, its upper edge
+ * curving in under the cheeks to the moustache, with the mouth left open (`inner` radii wide).
+ */
 function jawBeard(c: Ctx, fc: Face, depth: number, top: number, inner: number) {
   const r = fc.r;
   const x = fc.dx * 1.15;
-  c.fillStyle = beardFill(c, fc, r * top, r * (0.9 + depth));
+  const chin = r * (0.99 + depth);
+  const wide = Math.sqrt(1 - Math.min(0.99, top) ** 2) * r * 1.01;
+  c.fillStyle = beardFill(c, fc, r * top, chin);
   c.beginPath();
-  c.arc(0, 0, r * 1.02, Math.PI - Math.asin(Math.min(0.99, top)), Math.asin(Math.min(0.99, top)), true);
-  c.quadraticCurveTo(x + r * 0.7, r * (0.9 + depth * 0.6), x, r * (0.92 + depth));
-  c.quadraticCurveTo(
-    x - r * 0.7,
-    r * (0.9 + depth * 0.6),
-    -r * 1.02 * Math.cos(Math.asin(Math.min(0.99, top))),
-    r * top,
-  );
+  c.moveTo(-wide, r * top);
+  c.bezierCurveTo(-r * 0.98, r * 0.66, x - r * 0.56, chin, x, chin);
+  c.bezierCurveTo(x + r * 0.56, chin, r * 0.98, r * 0.66, wide, r * top);
+  c.bezierCurveTo(r * 0.82, r * 0.44, x + r * 0.62, r * 0.42, x + r * 0.32, r * 0.36);
+  c.lineTo(x - r * 0.32, r * 0.36);
+  c.bezierCurveTo(x - r * 0.62, r * 0.42, -r * 0.82, r * 0.44, -wide, r * top);
   c.closePath();
   if (inner > 0) {
     // Cut out round the mouth.
@@ -2601,18 +2712,102 @@ function jawBeard(c: Ctx, fc: Face, depth: number, top: number, inner: number) {
     c.ellipse(x, r * 0.5, r * inner, r * inner * 0.62, 0, 0, TAU, true);
   }
   c.fill("evenodd");
-  c.strokeStyle = alpha(shade(fc.hair, -0.25), 0.4);
-  c.lineWidth = 0.5;
+}
+
+/** A pointed tuft on the chin, `w` radii either side, down to `tip`. */
+function chinPoint(c: Ctx, fc: Face, w: number, tip: number) {
+  const x = fc.dx * 1.15;
+  const r = fc.r;
+  c.fillStyle = fc.hair;
   c.beginPath();
-  for (let i = -2; i <= 2; i++) {
-    c.moveTo(x + i * r * 0.18, r * 0.66);
-    c.lineTo(x + i * r * 0.2, r * (0.8 + depth * 0.7));
-  }
-  c.stroke();
+  c.moveTo(x - r * w, r * 0.68);
+  c.quadraticCurveTo(x, r * 0.62, x + r * w, r * 0.68);
+  c.quadraticCurveTo(x + r * w, r * 0.92, x, r * tip);
+  c.quadraticCurveTo(x - r * w, r * 0.92, x - r * w, r * 0.68);
+  c.fill();
 }
 
 /** In the hair colour. */
 const BEARDS: Record<Exclude<LobbyBeard, "none">, (c: Ctx, fc: Face) => void> = {
+  // v2.45.
+  "van-dyke"(c, fc) {
+    // A curled moustache, clear of a pointed chin beard.
+    moustacheShape(c, fc, fc.dx * 1.15, 0.34, 0.08, 0.1, 0);
+    chinPoint(c, fc, 0.13, 1.16);
+  },
+  "mutton-chops"(c, fc) {
+    // Full cheeks joined by the moustache, the chin bare.
+    const r = fc.r;
+    c.fillStyle = fc.hair;
+    for (const s of SIDES) {
+      if (fc.dx !== 0 && s === Math.sign(fc.dx)) continue;
+      c.beginPath();
+      c.moveTo(s * r * 0.99, -r * 0.16);
+      c.quadraticCurveTo(s * r * 1.04, r * 0.5, s * r * 0.72, r * 0.76);
+      c.quadraticCurveTo(s * r * 0.4, r * 0.7, fc.dx * 1.15 + s * r * 0.3, r * 0.42);
+      c.quadraticCurveTo(s * r * 0.66, r * 0.4, s * r * 0.82, -r * 0.16);
+      c.closePath();
+      c.fill();
+    }
+    moustacheShape(c, fc, fc.dx * 1.15, 0.38, 0.09, 0, 0.1);
+  },
+  anchor(c, fc) {
+    // A line along the jaw rising to the lip, under a thin moustache.
+    const x = fc.dx * 1.15;
+    const r = fc.r;
+    moustacheShape(c, fc, x, 0.3, 0.06, 0, 0.03);
+    c.strokeStyle = fc.hair;
+    c.lineWidth = r * 0.12;
+    c.lineCap = "round";
+    c.beginPath();
+    c.moveTo(x - r * 0.4, r * 0.74);
+    c.quadraticCurveTo(x, r * 1.02, x + r * 0.4, r * 0.74);
+    c.moveTo(x, r * 0.68);
+    c.lineTo(x, r * 0.88);
+    c.stroke();
+    c.lineCap = "butt";
+  },
+  "fu-manchu"(c, fc) {
+    // Two long tips hanging past the chin.
+    const x = fc.dx * 1.15;
+    const r = fc.r;
+    moustacheShape(c, fc, x, 0.3, 0.07, 0, 0.05);
+    c.fillStyle = fc.hair;
+    for (const s of SIDES) {
+      c.beginPath();
+      c.moveTo(x + s * r * 0.22, r * 0.34);
+      c.quadraticCurveTo(x + s * r * 0.5, r * 0.5, x + s * r * 0.36, r * 1.22);
+      c.quadraticCurveTo(x + s * r * 0.34, r * 0.6, x + s * r * 0.16, r * 0.42);
+      c.fill();
+    }
+  },
+  "braided-beard"(c, fc) {
+    jawBeard(c, fc, 0.08, 0.12, 0.2);
+    moustacheShape(c, fc, fc.dx * 1.15, 0.38, 0.1, 0, 0.1);
+    const x = fc.dx * 1.15;
+    const r = fc.r;
+    for (let i = 0; i < 3; i++) {
+      dot(c, x, r * (1.02 + i * 0.2), r * (0.17 - i * 0.02), i % 2 === 0 ? fc.hair : shade(fc.hair, -0.16));
+    }
+    dot(c, x, r * 1.6, r * 0.09, "#e0a526");
+  },
+  "wizard-beard"(c, fc) {
+    // Down over the chest, waving to a point.
+    const x = fc.dx * 1.15;
+    const r = fc.r;
+    jawBeard(c, fc, 0.3, 0.06, 0.2);
+    c.fillStyle = fc.hair;
+    c.beginPath();
+    c.moveTo(x - r * 0.62, r * 0.78);
+    c.bezierCurveTo(x - r * 0.6, r * 1.3, x - r * 0.3, r * 1.5, x - r * 0.06, r * 1.86);
+    c.bezierCurveTo(x + r * 0.24, r * 1.5, x + r * 0.6, r * 1.34, x + r * 0.62, r * 0.78);
+    c.closePath();
+    c.fill();
+    const part = shade(fc.hair, lum(fc.hair) > 0.5 ? -0.14 : 0.1);
+    inkLine(c, part, 0.7, x - r * 0.2, r * 0.96, x - r * 0.12, r * 1.44);
+    inkLine(c, part, 0.7, x + r * 0.2, r * 0.96, x + r * 0.1, r * 1.4);
+    moustacheShape(c, fc, x, 0.44, 0.12, 0, 0.16);
+  },
   stubble(c, fc) {
     c.fillStyle = alpha(fc.hair, 0.16);
     c.beginPath();

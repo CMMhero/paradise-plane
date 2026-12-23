@@ -212,3 +212,22 @@ test("ghost text and the usage hint follow the highlighted completion", async ()
   expect(box.options()[0]).toContain("5m");
   await box.unmount();
 });
+
+test("typing @ offers people; Enter completes the name, then sends the line with who it means", async () => {
+  const box = await mount(false, { people });
+  await box.type("hi @bu");
+  await box.key("Enter");
+  expect(box.input.value).toBe("hi @Budi Santoso ");
+  expect(box.onSend).not.toHaveBeenCalled();
+  await submitForm(box.input);
+  expect(box.onSend).toHaveBeenCalledWith("hi @Budi Santoso", ["budi"]);
+});
+
+test("a line that mentions you stands out, with your name marked", async () => {
+  const line = { id: "1", sub: "ana", name: "Ana Putri", text: "ping @Me Myself now", at: "2026-12-23T03:00:00Z" };
+  const box = await mount(false, { lines: [{ ...line, mentions: [{ sub: "me", name: "Me Myself" }] }] });
+  const marked = [...box.host.querySelectorAll("li span")].find((span) => span.textContent === "@Me Myself");
+  expect(marked?.className).toContain("font-semibold");
+  expect(marked?.closest("li")?.className).toContain("bg-accent-primary/10");
+  expect(marked?.closest("li")?.textContent).toContain("ping @Me Myself now");
+});

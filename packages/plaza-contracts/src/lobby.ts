@@ -44,7 +44,15 @@ import {
   SHOWCASE_MAX,
 } from "./lobby-gameplay.ts";
 import { LobbyDeedRequest } from "./lobby-deeds.ts";
-import { LobbyCommandRequest, LobbyCommandResultEvent, STATUS_NOTE_MAX } from "./lobby-commands.ts";
+import {
+  LobbyCommandRequest,
+  LobbyCommandResultEvent,
+  LobbyAnswerRequest,
+  LobbyFollowingRequest,
+  LobbyRideEndRequest,
+  STATUS_NOTE_MAX,
+} from "./lobby-commands.ts";
+import { ChatMention, ChatMentionSubs } from "./lobby-mentions.ts";
 import {
   LobbyDoodleClearEvent,
   LobbyDoodleClearRequest,
@@ -153,7 +161,7 @@ export const LobbyTint = z.union([LobbyColor, HexColor]);
 export type LobbyTint = z.infer<typeof LobbyTint>;
 
 /** The head: a plain circle or blob, or one with ears. */
-export const LobbyShape = z.enum(["circle", "blob", "cat", "bear", "bunny"]);
+export const LobbyShape = z.enum(["circle", "blob", "cat", "bear", "bunny", "fox", "mouse", "panda", "puppy", "koala"]);
 export type LobbyShape = z.infer<typeof LobbyShape>;
 
 export const LOBBY_EMOJI = [
@@ -245,6 +253,13 @@ export const LOBBY_OUTFITS = [
   "robot-suit",
   "star-robe",
   "royal-coat",
+  // v2.45.
+  "henley",
+  "pajamas",
+  "colorblock",
+  "argyle",
+  "sunset-tee",
+  "bomber",
 ] as const;
 export const LobbyOutfit = z.enum(LOBBY_OUTFITS);
 export type LobbyOutfit = z.infer<typeof LobbyOutfit>;
@@ -310,6 +325,13 @@ export const LOBBY_HATS = [
   "unicorn-horn",
   "dino-hood",
   "star-circlet",
+  // v2.45.
+  "sprout",
+  "big-bow",
+  "deerstalker",
+  "sombrero",
+  "panda-hat",
+  "cupcake",
 ] as const;
 export const LobbyHat = z.enum(LOBBY_HATS);
 export type LobbyHat = z.infer<typeof LobbyHat>;
@@ -352,6 +374,12 @@ export const LOBBY_GLASSES = [
   "vr-cardboard",
   "vr-white",
   "vr-gaming",
+  // v2.45.
+  "rimless",
+  "hexagon",
+  "butterfly-frames",
+  "ski-goggles",
+  "masquerade",
 ] as const;
 export const LobbyGlasses = z.enum(LOBBY_GLASSES);
 export type LobbyGlasses = z.infer<typeof LobbyGlasses>;
@@ -546,6 +574,12 @@ export const LOBBY_HAIR_STYLES = [
   "victory-rolls",
   "cloud-bun",
   "comet",
+  // v2.45.
+  "two-block",
+  "butterfly-cut",
+  "high-pigtails",
+  "soft-perm",
+  "hero-spikes",
 ] as const;
 export const LobbyHair = z.enum(LOBBY_HAIR_STYLES);
 export type LobbyHair = z.infer<typeof LobbyHair>;
@@ -594,12 +628,31 @@ export const LOBBY_EYE_COLORS = [
   "#8a4fc8",
   "#c8324a",
   "#e0a526",
+  "#1f1a17",
+  "#5f7f5a",
+  "#5b6f9a",
+  "#a0563a",
+  "#e07aa5",
+  "#38c9c0",
+  "#b9c4cf",
 ] as const;
 export const LobbyEyeColor = z.enum(LOBBY_EYE_COLORS);
 export type LobbyEyeColor = z.infer<typeof LobbyEyeColor>;
 
 /** Ears on a round or blob head (cat, bear and bunny heads have their own). */
-export const LOBBY_EARS = ["round", "small", "big", "pointy", "none"] as const;
+export const LOBBY_EARS = [
+  "round",
+  "small",
+  "big",
+  "pointy",
+  "none",
+  "lobes",
+  "wing",
+  "studs",
+  "hoops",
+  "elf",
+  "goblin",
+] as const;
 export const LobbyEars = z.enum(LOBBY_EARS);
 export type LobbyEars = z.infer<typeof LobbyEars>;
 
@@ -656,11 +709,31 @@ export const LOBBY_BROWS = [
   "bolt",
   // Packs (p244).
   "flame",
+  "block",
+  "comma",
+  "feather",
+  "sleek",
 ] as const;
 export const LobbyBrows = z.enum(LOBBY_BROWS);
 export type LobbyBrows = z.infer<typeof LobbyBrows>;
 
-export const LOBBY_NOSES = ["none", "dot", "button", "pointy", "line", "wide", "snub"] as const;
+export const LOBBY_NOSES = [
+  "none",
+  "dot",
+  "button",
+  "pointy",
+  "line",
+  "wide",
+  "snub",
+  "round",
+  "roman",
+  "nostrils",
+  "triangle",
+  "hook",
+  "cat-nose",
+  "heart-nose",
+  "clown",
+] as const;
 export const LobbyNose = z.enum(LOBBY_NOSES);
 export type LobbyNose = z.infer<typeof LobbyNose>;
 
@@ -735,6 +808,12 @@ export const LOBBY_BEARDS = [
   "walrus",
   "sideburns",
   "soul-patch",
+  "van-dyke",
+  "mutton-chops",
+  "anchor",
+  "fu-manchu",
+  "braided-beard",
+  "wizard-beard",
 ] as const;
 export const LobbyBeard = z.enum(LOBBY_BEARDS);
 export type LobbyBeard = z.infer<typeof LobbyBeard>;
@@ -755,6 +834,19 @@ export const LOBBY_PANTS = [
   "pleated",
   "sarong",
   "culottes",
+  // v2.45.
+  "chinos",
+  "cropped",
+  "denim-shorts",
+  "bike-shorts",
+  "batik",
+  "midi-skirt",
+  "track-pants",
+  "plaid",
+  "ripped-jeans",
+  "harem",
+  "bell-bottoms",
+  "tutu",
 ] as const;
 export const LobbyPants = z.enum(LOBBY_PANTS);
 export type LobbyPants = z.infer<typeof LobbyPants>;
@@ -779,6 +871,18 @@ export const LOBBY_SHOES = [
   "clogs",
   "safetyboots",
   "guest",
+  // v2.45.
+  "slip-ons",
+  "mary-janes",
+  "chelsea",
+  "geta",
+  "football-boots",
+  "ballet",
+  "bunny-slippers",
+  "cowboy-boots",
+  "moon-boots",
+  "roller-skates",
+  "light-ups",
 ] as const;
 export const LobbyShoes = z.enum(LOBBY_SHOES);
 export type LobbyShoes = z.infer<typeof LobbyShoes>;
@@ -1428,6 +1532,10 @@ export const LobbyPerson = z.object({
     .optional(),
   /** The inventory item in their hand, by id (lobby-inventory.ts). Optional: older servers send none. */
   carry: LobbyCarry.optional(),
+  /** Whose back they ride on (`/carry`): drawn there, and moved with them. Optional: older servers send none. */
+  riding: z.string().nullable().optional(),
+  /** Whom they walk behind and since when (`t`, server ms), to line followers up as a train. */
+  following: z.object({ sub: z.string(), t: z.number() }).nullable().optional(),
 });
 export type LobbyPerson = z.infer<typeof LobbyPerson>;
 
@@ -1448,6 +1556,8 @@ export const LobbyClientEvent = z.discriminatedUnion("kind", [
       .min(1)
       .max(CHAT_MAX * 4)
       .refine((text) => graphemeCount(text) <= CHAT_MAX, `at most ${CHAT_MAX} characters`),
+    /** Who the "@Name"s in the text mean (lobby-mentions.ts). */
+    mentions: ChatMentionSubs.optional(),
   }),
   z.object({ kind: z.literal("emote"), emote: LobbyEmote }),
   /** Claim a seat. Sitting where you already sit changes nothing. */
@@ -1498,6 +1608,10 @@ export const LobbyClientEvent = z.discriminatedUnion("kind", [
   ...PHOTO_REQUESTS,
   /** A slash command that runs on the server, checked there against `COMMAND_ACCESS` (lobby-commands.ts). */
   LobbyCommandRequest,
+  /** Accept or decline someone's `/follow-me` or `/carry`; end a ride; whom you walk behind. */
+  LobbyAnswerRequest,
+  LobbyRideEndRequest,
+  LobbyFollowingRequest,
 ]);
 export type LobbyClientEvent = z.infer<typeof LobbyClientEvent>;
 
@@ -1572,6 +1686,8 @@ export const LobbyServerEvent = z.discriminatedUnion("kind", [
     at: z.iso.datetime(),
     /** An emote line from `/me`: shown as "* name text". Optional: older servers send none. */
     me: z.boolean().optional(),
+    /** The people mentioned in it, for the highlight. Optional: older servers send none. */
+    mentions: z.array(ChatMention).optional(),
   }),
   z.object({ kind: z.literal("emote"), sub: z.string(), emote: LobbyEmote, at: z.iso.datetime() }),
   /** Sent to the muted person only. `until` null means the mute was lifted. */

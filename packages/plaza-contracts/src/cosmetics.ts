@@ -118,8 +118,8 @@ export const NAME_STYLES: readonly CosmeticDef[] = [
 
 /*
  * Titles: a short line under the name (lobby tag, profile, leaderboard rows), one at a time or
- * `none`. Not a `COSMETIC_KINDS` entry: titles stay out of the Collection book, the showcase and
- * completion, but follow the same rules, grandfathering and server check as the styles.
+ * `none`. Not a `COSMETIC_KINDS` entry (no section or showcase slot of their own; since 2.45 the
+ * Collection lists them with the character), but they follow the same rules, grandfathering and server check as the styles.
  */
 const title = (id: string, name: string, rarity: Rarity, unlock: UnlockRule) => item(id, name, rarity, unlock);
 const earned = (id: string, name: string, rarity: Rarity, code: string) =>

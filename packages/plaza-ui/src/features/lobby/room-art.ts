@@ -1,5 +1,12 @@
 import { onFurniture } from "./room-art-props";
-import { doorSide, type LobbyRoomDef, type LobbyRoomId, type RoomDoor, type Seat } from "@plaza/contracts";
+import {
+  doorSide,
+  type LobbyRoomDef,
+  type LobbyRoomId,
+  type RoomDoor,
+  type RoomObject,
+  type Seat,
+} from "@plaza/contracts";
 import {
   flatPaint,
   hash,
@@ -874,6 +881,12 @@ export function roomFootprints(room: LobbyRoomDef): PaintCall[] {
   room.seats.forEach((seat, i) => seatFurniture(p, seat, room.id, i));
   for (const object of room.objects) if (onFurniture(object)) paintObject(p, object);
   return calls.filter((call) => call.op !== "glow");
+}
+
+/** Paints one object or seat of the room by itself, as the room layer has it (for its outline, interact-outline.ts). */
+export function paintItem(p: Paint, room: LobbyRoomDef, item: { object: RoomObject } | { seat: Seat }): void {
+  if ("object" in item) paintObject(p, item.object);
+  else seatFurniture(p, item.seat, room.id, room.seats.indexOf(item.seat));
 }
 
 /** Where the top wall meets the floor: wall things are drawn above it. */

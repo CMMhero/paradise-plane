@@ -31,6 +31,9 @@ export const LOBBY_COMMAND_NAMES = [
   "showcase",
   "look",
   "follow",
+  "follow-me",
+  "carry",
+  "drop",
   "unfollow",
   "sit",
   "dance",
@@ -71,6 +74,11 @@ export const COMMAND_ACCESS: Readonly<Record<LobbyCommandName, CommandAccess>> =
   // v2.41.4. /follow, /unfollow and /sit only walk (the normal, checked walking); the emote
   // commands send the room's own emote event; /clear empties your own log. /invite runs on the server.
   follow: "everyone",
+  // v2.45. Members ask and the other person accepts; an admin's starts right away (decided on the server).
+  "follow-me": "everyone",
+  // Carrying always asks, admins too: nobody is picked up without a yes.
+  carry: "everyone",
+  drop: "everyone",
   unfollow: "everyone",
   sit: "everyone",
   dance: "everyone",
@@ -102,6 +110,9 @@ export const COMMAND_MINUTES_MAX = 7 * 24 * 60;
 export const COMMAND_MINUTES_DEFAULT = 15;
 
 const sub = z.string().min(1).max(200);
+/** How long a `/follow-me` or `/carry` can be answered, and how soon the same person can be asked again. */
+export const ASK_MS = 60_000;
+
 const minutes = z.int().min(1).max(COMMAND_MINUTES_MAX);
 
 /** The commands that run on the server. Each one is checked there against `COMMAND_ACCESS`. */
@@ -122,6 +133,14 @@ export const LobbyServerCommand = z.discriminatedUnion("cmd", [
    * than once a minute for the same person.
    */
   z.object({ cmd: z.literal("invite"), sub }),
+  /**
+   * Have `sub` walk behind you (v2.45). They get a chip with Accept and Decline and nothing moves
+   * until they accept; from an admin it starts right away. Refused into an admin-only room, while
+   * muted, and more than once a minute for the same person.
+   */
+  z.object({ cmd: z.literal("follow-me"), sub }),
+  /** Ask `sub`, in this room, to ride on your back. Same question and limits as `follow-me`; admins ask too. */
+  z.object({ cmd: z.literal("carry"), sub }),
   /** Admin: go next to `to`, in this room or theirs. */
   z.object({ cmd: z.literal("tp"), to: sub }),
   /** Admin: go to a room (admin-only rooms included). Validated against the room list on the server. */
@@ -139,6 +158,27 @@ export type LobbyServerCommand = z.infer<typeof LobbyServerCommand>;
 /** What a browser publishes to run a server command. */
 export const LobbyCommandRequest = z.object({ kind: z.literal("command"), command: LobbyServerCommand });
 export type LobbyCommandRequest = z.infer<typeof LobbyCommandRequest>;
+
+/** What one person can ask another in the room: walk behind me, or ride on my back. */
+export const LobbyAskKind = z.enum(["follow", "carry"]);
+export type LobbyAskKind = z.infer<typeof LobbyAskKind>;
+
+/**
+ * The answer to a `/follow-me` or `/carry` from `to`. Counts only while a request from them is
+ * open. An admin's `/follow-me` (`forced`) is answered yes by the browser itself.
+ */
+export const LobbyAnswerRequest = z.object({
+  kind: z.literal("answer"),
+  what: LobbyAskKind,
+  to: sub,
+  accept: z.boolean(),
+});
+export type LobbyAnswerRequest = z.infer<typeof LobbyAnswerRequest>;
+
+/** Ends a ride: you put down whoever you carry, or hop off whoever carries you. */
+export const LobbyRideEndRequest = z.object({ kind: z.literal("ride_end") });
+/** Whom this browser walks behind (null: nobody), so people behind the same person line up as a train. */
+export const LobbyFollowingRequest = z.object({ kind: z.literal("following"), to: sub.nullable() });
 
 export const CommandRefusal = z.enum([
   /** Admins only. */
@@ -175,5 +215,9 @@ export const LobbyCommandResultEvent = z.object({
   walk: z.object({ x: z.number().finite(), y: z.number().finite() }).optional(),
   /** With `cmd: "invite"`, to the one invited: who asks and which room (v2.41.4). Older servers send none. */
   invite: z.object({ by: z.string(), byName: z.string(), room: z.string() }).optional(),
+  /** To the one asked by a `/follow-me` or `/carry`: what, by whom, and whether they have no say (v2.45). */
+  ask: z.object({ what: LobbyAskKind, by: z.string(), byName: z.string(), forced: z.boolean() }).optional(),
+  /** With `cmd: "mention"`: someone in another room mentioned you in chat; `text` is the line (v2.45). */
+  mention: z.object({ by: z.string(), byName: z.string(), room: z.string() }).optional(),
 });
 export type LobbyCommandResultEvent = z.infer<typeof LobbyCommandResultEvent>;

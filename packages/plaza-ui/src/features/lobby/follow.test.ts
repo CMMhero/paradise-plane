@@ -11,6 +11,7 @@ import {
   startFollow,
   stopFollow,
   type FollowInput,
+  trainAhead,
 } from "./follow";
 
 const base: FollowInput = {
@@ -76,5 +77,25 @@ describe("/follow: what to do each frame", () => {
     expect(followNow()).toBeNull();
     expect(followStopped()).toEqual({ reason: "moved", name: "Ana", at: 5 });
     expect(stopFollow("asked")).toBe(false);
+  });
+});
+
+describe("the train", () => {
+  const p = (sub: string, to?: string, t = 0) => ({ sub, following: to ? { sub: to, t } : null });
+
+  test("people behind the same person line up, first come first", () => {
+    const people = [p("lead"), p("b", "lead", 2), p("a", "lead", 1), p("c", "lead", 3)];
+    expect(["a", "b", "c"].map((you) => trainAhead(people, "lead", you))).toEqual(["lead", "a", "b"]);
+  });
+
+  test("someone following a follower rides right behind them, before the next in line", () => {
+    const people = [p("lead"), p("a", "lead", 1), p("b", "lead", 2), p("x", "a", 9)];
+    expect(trainAhead(people, "a", "x")).toBe("a");
+    expect(trainAhead(people, "lead", "b")).toBe("x");
+  });
+
+  test("a loop, or a leader who is not here, falls back to the leader", () => {
+    expect(trainAhead([p("a", "b", 1), p("b", "a", 2)], "b", "a")).toBe("b");
+    expect(trainAhead([p("a", "gone", 1)], "gone", "a")).toBe("gone");
   });
 });

@@ -36,6 +36,7 @@ import {
 } from "./figure-wear";
 import { LOOK_EXTRAS, LOOK_GLASSES, LOOK_HATS } from "./figure-wear-looks";
 import { LOOK_OUTFITS } from "./figure-outfits";
+import { MORE_COVERS, MORE_GLASSES, MORE_HATS, MORE_OUTFIT_BACKS, MORE_OUTFITS, MORE_SLEEVES } from "./figure-more";
 import { OUTFIT_BACKS } from "./figure-outfits-back";
 import { PACK_OUTFIT_BACKS, PACK_OUTFITS, PACK_SLEEVES } from "./figure-outfits-packs";
 import { PACK_EXTRAS, PACK_GLASSES, PACK_HATS, PACK_HIDES_EARS, PACK_HIDES_HAIR } from "./figure-wear-packs";
@@ -208,9 +209,9 @@ const HEAD_STANDING_Y = -R * 1.03;
 const HEAD_SEATED_Y = -R * 0.73;
 
 /**
- * The head's outline: a wide, soft rounded square (a superellipse a touch wider than tall) for
- * every round head, a rounder box for the blob. It stays within a few percent of the old circle,
- * and only at the diagonals, so hair, hats and glasses drawn around radius `r` still sit on it.
+ * The head's outline: round, with the jaw only a touch fuller than a circle; a rounder box for the
+ * blob. The crown and temples are the circle of radius `r` that hair, hats and glasses are drawn
+ * round (figure-head.ts), so no skin shows past the hair.
  */
 function headPath(ctx: Ctx, shape: LobbyAvatar["shape"], r: number) {
   ctx.beginPath();
@@ -230,29 +231,23 @@ function headPath(ctx: Ctx, shape: LobbyAvatar["shape"], r: number) {
 }
 
 /** The head's half width and half height, in head radii. */
-const HEAD_WIDE = 1.06;
-const HEAD_TALL = 0.97;
-/**
- * A unit superellipse (|x|^n + |y|^n = 1) as x, y pairs: a rounder crown (n = 2.7) over a wide,
- * squarer jaw (n = 3.8), the chunky toy head.
- */
+const HEAD_WIDE = 1;
+const HEAD_TALL = 1;
+/** A unit superellipse (|x|^n + |y|^n = 1) as x, y pairs: a circle on top (n = 2), a slightly fuller jaw. */
 const SQUIRCLE: readonly number[] = (() => {
   const out: number[] = [];
   for (let i = 0; i < 72; i++) {
     const t = (i / 72) * TAU;
     const c = Math.cos(t);
     const s = Math.sin(t);
-    const n = s > 0 ? 3.8 : 2.7;
+    const n = s > 0 ? 2.2 : 2;
     out.push(Math.sign(c) * Math.abs(c) ** (2 / n), Math.sign(s) * Math.abs(s) ** (2 / n));
   }
   return out;
 })();
 
-/**
- * The whole head (with its hair, face and hat) is drawn this much larger than `HEAD_R` about its
- * centre: a bigger chibi head on the same body, seats, name tags and hit boxes.
- */
-const HEAD_SCALE = 1.08;
+/** The whole head (with its hair, face and hat) is drawn at this share of `HEAD_R` about its centre. */
+const HEAD_SCALE = 0.92;
 /** Glasses are drawn this much larger about the eyes: bold, chunky frames. */
 const GLASSES_SCALE = 1.15;
 
@@ -275,10 +270,69 @@ function ears(ctx: Ctx, shape: LobbyAvatar["shape"], r: number, fill: string) {
       ctx.moveTo(side * r * 0.42 + r * 0.24, -r * 1.3);
       ctx.ellipse(side * r * 0.42, -r * 1.3, r * 0.24, r * 0.62, side * 0.15, 0, TAU);
     }
+  } else if (shape === "fox") {
+    // Tall and wide apart, with dark tips.
+    for (const side of SIDES) {
+      ctx.moveTo(side * r * 1.0, -r * 0.16);
+      ctx.quadraticCurveTo(side * r * 1.16, -r * 0.9, side * r * 0.98, -r * 1.5);
+      ctx.quadraticCurveTo(side * r * 0.5, -r * 1.24, side * r * 0.24, -r * 0.84);
+    }
+    ctx.fill();
+    ctx.fillStyle = "#3a2a22";
+    ctx.beginPath();
+    for (const side of SIDES) {
+      ctx.moveTo(side * r * 1.07, -r * 1.12);
+      ctx.lineTo(side * r * 0.98, -r * 1.5);
+      ctx.lineTo(side * r * 0.66, -r * 1.3);
+    }
+  } else if (shape === "mouse") {
+    for (const side of SIDES) {
+      ctx.moveTo(side * r * 0.86 + r * 0.56, -r * 0.92);
+      ctx.arc(side * r * 0.86, -r * 0.92, r * 0.56, 0, TAU);
+    }
+  } else if (shape === "panda") {
+    ctx.fillStyle = "#24212b";
+    for (const side of SIDES) {
+      ctx.moveTo(side * r * 0.74 + r * 0.36, -r * 0.84);
+      ctx.arc(side * r * 0.74, -r * 0.84, r * 0.36, 0, TAU);
+    }
+  } else if (shape === "koala") {
+    // Big and low, with a fluffy edge.
+    for (const side of SIDES)
+      for (const [dx, dy, size] of [
+        [0, 0, 0.44],
+        [0.3, 0.16, 0.2],
+        [0.34, -0.12, 0.2],
+        [0.14, -0.34, 0.2],
+      ] as const) {
+        const x = side * r * (1.02 + dx);
+        const y = -r * 0.5 + dy * r;
+        ctx.moveTo(x + r * size, y);
+        ctx.arc(x, y, r * size, 0, TAU);
+      }
+  } else if (shape === "puppy") {
+    // Floppy, hanging down the sides (drawn again over the hair by `floppyEars`).
+    return;
   } else {
     return;
   }
   ctx.fill();
+}
+
+/** A puppy's ears hang from the crown over the head, so they go on after the hair. */
+function floppyEars(ctx: Ctx, r: number, facing: LobbyFacing, head: string) {
+  const fill = shade(head, -0.34);
+  for (const side of SIDES) {
+    // Side on, the far one is behind the head.
+    if ((facing === "left" && side < 0) || (facing === "right" && side > 0)) continue;
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    ctx.moveTo(side * r * 0.5, -r * 0.94);
+    ctx.bezierCurveTo(side * r * 1.1, -r * 1.12, side * r * 1.46, -r * 0.5, side * r * 1.3, r * 0.2);
+    ctx.bezierCurveTo(side * r * 1.2, r * 0.46, side * r * 0.94, r * 0.3, side * r * 0.92, -r * 0.1);
+    ctx.quadraticCurveTo(side * r * 0.88, -r * 0.56, side * r * 0.5, -r * 0.94);
+    ctx.fill();
+  }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -388,6 +442,7 @@ const SHORT = 0.5;
 const LONG = 0.88;
 const SLEEVES: Record<LobbyOutfit, Sleeve> = {
   ...PACK_SLEEVES,
+  ...MORE_SLEEVES,
   tee: { cover: SHORT, fill: "cloth", cuff: null },
   hoodie: { cover: LONG, fill: "cloth", cuff: "dark" },
   shirt: { cover: SHORT, fill: "cloth", cuff: null },
@@ -426,9 +481,15 @@ const SLEEVES: Record<LobbyOutfit, Sleeve> = {
   armor: { cover: LONG, fill: "#9aa6b6", cuff: "#c7ced9" },
 };
 
+const EXTRA_BACKS: Partial<Record<LobbyOutfit, (ctx: Ctx, t: Torso) => void>> = {
+  ...PACK_OUTFIT_BACKS,
+  ...MORE_OUTFIT_BACKS,
+};
+
 const OUTFITS: Record<LobbyOutfit, (ctx: Ctx, t: Torso) => void> = {
   ...LOOK_OUTFITS,
   ...PACK_OUTFITS,
+  ...MORE_OUTFITS,
   tee(ctx, t) {
     torso(ctx, t, t.colour);
     neckline(ctx, t, t.dark);
@@ -953,9 +1014,38 @@ const PANTS_COLOURS: Record<Exclude<LobbyPants, "none">, string> = {
   pleated: "#1e3a8a",
   sarong: "#8a5a2b",
   culottes: "#4b5563",
+  chinos: "#c2a878",
+  cropped: "#6d7f94",
+  "denim-shorts": "#5b7fb0",
+  "bike-shorts": "#2b2f3a",
+  batik: "#5a3420",
+  "midi-skirt": "#8c4a5e",
+  "track-pants": "#1f3a6e",
+  plaid: "#7a2f36",
+  "ripped-jeans": "#5f84b8",
+  harem: "#7a5a9c",
+  "bell-bottoms": "#a8662c",
+  tutu: "#f2a0c4",
 };
 /** Pants that are really a skirt over the hips (drawn with the torso), and how far down it falls. */
-const SKIRT_DROP: Partial<Record<LobbyPants, number>> = { skirt: 4.8, pleated: 5.4, "long-skirt": 13, sarong: 12.5 };
+const SKIRT_DROP: Partial<Record<LobbyPants, number>> = {
+  skirt: 4.8,
+  pleated: 5.4,
+  "long-skirt": 13,
+  sarong: 12.5,
+  "midi-skirt": 8.6,
+  tutu: 4.4,
+};
+/** Skirts with the legs bare under them. */
+const BARE_LEG: ReadonlySet<LobbyPants> = new Set(["skirt", "pleated", "midi-skirt", "tutu"]);
+/** Pants that stop short: where on the leg (0 hip, 1 ankle) the hem is, and how much it stands off. */
+const SHORT_HEM: Partial<Record<LobbyPants, readonly [at: number, flare: number]>> = {
+  shorts: [0.56, 0.8],
+  "denim-shorts": [0.48, 0.9],
+  "bike-shorts": [0.62, -0.4],
+  culottes: [0.78, 1.6],
+  cropped: [0.84, 0],
+};
 const SHOE_COLOURS: Record<Exclude<LobbyShoes, "none">, string> = {
   sneakers: "#e5533d",
   boots: "#5b3a24",
@@ -974,6 +1064,17 @@ const SHOE_COLOURS: Record<Exclude<LobbyShoes, "none">, string> = {
   clogs: "#3fa7a0",
   safetyboots: "#2b2b33",
   guest: "#e3d3b5",
+  "slip-ons": "#2f6f8f",
+  "mary-janes": "#5a1f3a",
+  chelsea: "#6b4630",
+  geta: "#b98a55",
+  "football-boots": "#3fb0e8",
+  ballet: "#f4b8c8",
+  "bunny-slippers": "#f7f1ea",
+  "cowboy-boots": "#a4622c",
+  "moon-boots": "#d7dde6",
+  "roller-skates": "#ff7fb0",
+  "light-ups": "#4b3fd1",
 };
 
 /** Everything the live limbs need, worked out once per look (kept on its cache entry). */
@@ -1026,6 +1127,58 @@ export function modelOf(a: LobbyAvatar): FigureModel {
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const AO = "rgba(20,10,30,0.16)";
 
+/** A band of cloth across the leg between `from` and `to` (0 hip, 1 ankle), cut flat: a cuff or a turn-up. */
+function cuff(
+  ctx: Ctx,
+  hx: number,
+  hy: number,
+  fx: number,
+  fy: number,
+  from: number,
+  to: number,
+  w: number,
+  fill: string,
+) {
+  ctx.strokeStyle = fill;
+  ctx.lineWidth = w;
+  ctx.lineCap = "butt";
+  ctx.beginPath();
+  ctx.moveTo(lerp(hx, fx, from), lerp(hy, fy, from));
+  ctx.lineTo(lerp(hx, fx, to), lerp(hy, fy, to));
+  ctx.stroke();
+}
+
+/** A trouser leg opening from `w0` wide at `at` down the leg to `w1` at a flat hem, with its stitched edge. */
+function flare(
+  ctx: Ctx,
+  hx: number,
+  hy: number,
+  fx: number,
+  fy: number,
+  at: number,
+  w0: number,
+  w1: number,
+  leg: Tone,
+) {
+  const x = lerp(hx, fx, at);
+  const y = lerp(hy, fy, at);
+  const end = fy + 1.5;
+  const side = (from: number, to: number, fill: string) => {
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    ctx.moveTo(x + w0 * from, y);
+    ctx.lineTo(x + w0 * to, y);
+    ctx.quadraticCurveTo(lerp(x, fx, 0.5) + w0 * to, lerp(y, end, 0.5), fx + w1 * to, end);
+    ctx.lineTo(fx + w1 * from, end);
+    ctx.quadraticCurveTo(lerp(x, fx, 0.5) + w0 * from, lerp(y, end, 0.5), x + w0 * from, y);
+    ctx.fill();
+  };
+  side(-0.5, 0.5, leg.base);
+  side(0.2, 0.5, leg.cel);
+  ctx.fillStyle = leg.dark;
+  ctx.fillRect(fx - w1 / 2, end - 0.7, w1, 0.7);
+}
+
 /**
  * One leg from the hip (hx, hy) to the ankle (fx, fy): a round capsule in the pants (or bare
  * skin), with each style's detail on it. `bareShin` shows skin (a seated shin under shorts).
@@ -1043,34 +1196,27 @@ function drawLeg(
   const k = far ? 1 : 0;
   const bare = m.bare[k]!;
   const leg = m.leg[k]!;
-  if (bareShin || m.pants === "skirt" || m.pants === "pleated") {
+  if (bareShin || BARE_LEG.has(m.pants)) {
     capsule(ctx, hx, hy, fx, fy, LEG_W * 0.9, bare.base, bare.cel);
     return;
   }
-  if (m.pants === "shorts" || m.pants === "culottes") {
+  const short = SHORT_HEM[m.pants];
+  if (short) {
+    const [at, flare] = short;
     capsule(ctx, hx, hy, fx, fy, LEG_W * 0.9, bare.base, bare.cel);
-    const knee = m.pants === "culottes" ? 0.72 : 0.42;
-    const ex = lerp(hx, fx, knee);
-    const ey = lerp(hy, fy, knee);
-    capsule(ctx, hx, hy, ex, ey, LEG_W + 1, leg.base, leg.cel);
-    capsule(
-      ctx,
-      lerp(hx, fx, knee - 0.06),
-      lerp(hy, fy, knee - 0.06),
-      ex,
-      ey,
-      LEG_W + (knee > 0.5 ? 1.8 : 1),
-      leg.dark,
-    );
+    const w = LEG_W + 0.6 + flare;
+    cuff(ctx, hx, hy, fx, fy, 0, at, w, leg.base);
+    // The shaded side, then the hem: a turn-up on denim, a stitched edge on the rest.
+    cuff(ctx, hx + w * 0.34, hy, fx + w * 0.34, fy, 0, at, w * 0.32, leg.cel);
+    const turned = m.pants === "denim-shorts";
+    cuff(ctx, hx, hy, fx, fy, at - (turned ? 0.12 : 0.08), at, w + 0.3, turned ? lighten(leg.base, 0.45) : leg.dark);
     return;
   }
-  const w = m.pants === "leggings" ? LEG_W * 0.86 : m.pants === "wide" ? LEG_W + 1 : LEG_W;
+  const w = m.pants === "leggings" ? LEG_W * 0.86 : m.pants === "wide" || m.pants === "harem" ? LEG_W + 1 : LEG_W;
   capsule(ctx, hx, hy, fx, fy, w, leg.base, leg.cel);
   switch (m.pants) {
     case "wide":
-      // The leg flares toward the hem.
-      capsule(ctx, lerp(hx, fx, 0.6), lerp(hy, fy, 0.6), fx, fy, LEG_W + 2.4, leg.base);
-      capsule(ctx, lerp(hx, fx, 0.92), lerp(hy, fy, 0.92), fx, fy, LEG_W + 2.6, leg.dark);
+      flare(ctx, hx, hy, fx, fy, 0.1, LEG_W + 1, LEG_W + 2.2, leg);
       break;
     case "leggings":
       capsule(
@@ -1085,13 +1231,77 @@ function drawLeg(
       break;
     case "jeans":
       // A rolled cuff and a seam down the outside.
-      capsule(ctx, lerp(hx, fx, 0.84), lerp(hy, fy, 0.84), fx, fy, LEG_W + 0.7, shade(leg.base, 0.12));
+      cuff(ctx, hx, hy, fx, fy, 0.84, 1.1, LEG_W + 0.7, shade(leg.base, 0.12));
+      break;
+    case "ripped-jeans":
+      // Torn at the thigh and the knee, the skin showing through, on a rolled cuff.
+      for (const at of [0.34, 0.6]) {
+        const x = lerp(hx, fx, at);
+        const y = lerp(hy, fy, at);
+        capsule(ctx, x - 1.2, y, x + 1.2, y, 1.5, lighten(leg.base, 0.5));
+        capsule(ctx, x - 0.9, y, x + 0.9, y, 0.8, bare.base);
+      }
+      cuff(ctx, hx, hy, fx, fy, 0.88, 1.1, LEG_W + 0.6, lighten(leg.base, 0.3));
+      break;
+    case "bell-bottoms":
+      // Close at the knee, then opening wide over the shoe.
+      flare(ctx, hx, hy, fx, fy, 0.45, LEG_W, LEG_W + 3.2, leg);
+      break;
+    case "harem":
+      // Full through the leg, gathered into a band at the ankle.
+      capsule(
+        ctx,
+        lerp(hx, fx, 0.35),
+        lerp(hy, fy, 0.35),
+        lerp(hx, fx, 0.68),
+        lerp(hy, fy, 0.68),
+        LEG_W + 2.6,
+        leg.base,
+        leg.cel,
+      );
+      cuff(ctx, hx, hy, fx, fy, 0.9, 1.1, LEG_W - 0.4, leg.dark);
+      break;
+    case "track-pants":
+      // Two stripes down the outside and a zip cuff.
+      for (const at of [1.1, 2.3])
+        capsule(ctx, hx + (hx < 0 ? -at : at), hy + 0.6, fx + (hx < 0 ? -at : at), fy - 1, 0.55, CREAM);
+      cuff(ctx, hx, hy, fx, fy, 0.9, 1.1, LEG_W - 0.4, leg.dark);
+      break;
+    case "plaid": {
+      // A check: two bands across and one line down.
+      const line = alpha(lighten(leg.base, 0.6), 0.75);
+      for (const at of [0.3, 0.55, 0.8]) {
+        const x = lerp(hx, fx, at);
+        const y = lerp(hy, fy, at);
+        capsule(ctx, x - 1.9, y, x + 1.9, y, 0.6, line);
+      }
+      capsule(ctx, hx + 0.7, hy + 0.6, fx + 0.7, fy - 0.6, 0.6, leg.dark);
+      break;
+    }
+    case "batik": {
+      // Kawung: small pale petals in pairs, over a plain hem band.
+      const petal = "#e3b86a";
+      for (const [at, dx] of [
+        [0.26, -1],
+        [0.26, 1],
+        [0.5, 0],
+        [0.72, -1],
+        [0.72, 1],
+      ] as const)
+        ball(ctx, lerp(hx, fx, at) + dx * 1.15, lerp(hy, fy, at), 0.62, 0.85, petal, null);
+      cuff(ctx, hx, hy, fx, fy, 0.93, 1.1, LEG_W + 0.3, petal);
+      break;
+    }
+    case "chinos":
+      // A slim turn-up and the slant of a pocket.
+      cuff(ctx, hx, hy, fx, fy, 0.88, 1.1, LEG_W + 0.4, leg.dark);
+      capsule(ctx, hx + (hx < 0 ? -1.6 : 1.6), hy + 2.2, hx + (hx < 0 ? -0.7 : 0.7), hy + 1.2, 0.6, leg.dark);
       break;
     case "trousers":
       capsule(ctx, lerp(hx, fx, 0.2), lerp(hy, fy, 0.2), lerp(hx, fx, 0.85), lerp(hy, fy, 0.85), 0.55, leg.cel);
       break;
     case "joggers":
-      capsule(ctx, lerp(hx, fx, 0.82), lerp(hy, fy, 0.82), fx, fy, LEG_W - 0.8, leg.dark);
+      cuff(ctx, hx, hy, fx, fy, 0.82, 1.1, LEG_W - 0.8, leg.dark);
       capsule(ctx, hx + 2, hy + 1, fx + 2, fy - 2, 0.8, alpha(CREAM, 0.8));
       break;
     case "cargo":
@@ -1107,122 +1317,447 @@ function drawLeg(
   capsule(ctx, hx, hy, hx, hy + 1.4, LEG_W, AO);
 }
 
+/** A shoe's sole: a flat slab on the ground line, turned up a little at the toe side on. */
+function sole(ctx: Ctx, x: number, ground: number, rx: number, thick: number, toe: number, colour: string) {
+  ctx.fillStyle = colour;
+  ctx.beginPath();
+  if (toe === 0) ctx.roundRect(x - rx, ground - thick, rx * 2, thick, thick * 0.45);
+  else {
+    const heel = x - toe * rx * 0.92;
+    const tip = x + toe * rx;
+    ctx.moveTo(heel, ground - thick);
+    ctx.lineTo(tip - toe * 0.5, ground - thick - 0.25);
+    ctx.quadraticCurveTo(tip + toe * 0.5, ground - thick * 0.8, tip - toe * 0.5, ground - 0.35);
+    ctx.quadraticCurveTo(tip - toe * 1.2, ground, tip - toe * 2, ground);
+    ctx.lineTo(heel + toe * 0.5, ground);
+    ctx.quadraticCurveTo(heel - toe * 0.15, ground, heel, ground - thick);
+    ctx.closePath();
+  }
+  ctx.fill();
+}
+
 /**
- * One shoe on the ground line `ground`, under a leg at `x`. `toe` is -1 or 1 side on (the shoe
- * runs forward past the leg) and 0 from the front or back; from behind there is no glint or laces.
+ * A shoe's upper, flat on its sole at `base` and `h` high: from the front a rounded toe box; side on
+ * a heel, the collar round the ankle and the instep sloping to the toe. Its one shade is a band
+ * along the bottom.
+ */
+function upper(ctx: Ctx, x: number, base: number, rx: number, h: number, toe: number, fill: string, cel: string) {
+  const path = (r: number, high: number) => {
+    ctx.beginPath();
+    if (toe === 0) {
+      ctx.moveTo(x - r, base);
+      ctx.bezierCurveTo(x - r * 1.04, base - high * 0.86, x - r * 0.66, base - high, x, base - high);
+      ctx.bezierCurveTo(x + r * 0.66, base - high, x + r * 1.04, base - high * 0.86, x + r, base);
+    } else {
+      const heel = x - toe * r * 0.88;
+      const tip = x + toe * r;
+      ctx.moveTo(heel, base);
+      ctx.bezierCurveTo(
+        heel - toe * 0.4,
+        base - high * 0.6,
+        heel - toe * 0.1,
+        base - high * 1.1,
+        heel + toe * 0.7,
+        base - high * 1.1,
+      );
+      ctx.lineTo(x + toe * r * 0.08, base - high);
+      ctx.bezierCurveTo(x + toe * r * 0.4, base - high * 0.62, tip, base - high * 0.78, tip, base - high * 0.12);
+      ctx.lineTo(tip - toe * 0.2, base);
+    }
+    ctx.closePath();
+    ctx.fill();
+  };
+  ctx.fillStyle = cel;
+  path(rx, h);
+  ctx.save();
+  ctx.translate(0, -h * 0.16);
+  ctx.fillStyle = fill;
+  path(rx * 0.985, h * 0.86);
+  ctx.restore();
+}
+
+/** A boot's shaft from `top` down to the foot at `base`, `w` wide, with its collar. */
+function shaft(ctx: Ctx, x: number, top: number, base: number, w: number, s: Tone, collar: string) {
+  ctx.fillStyle = s.cel;
+  ctx.beginPath();
+  ctx.roundRect(x - w / 2, top, w, base - top, [1, 1, 0.4, 0.4]);
+  ctx.fill();
+  ctx.fillStyle = s.base;
+  ctx.beginPath();
+  ctx.roundRect(x - w / 2, top, w * 0.7, base - top, [1, 0, 0, 0.4]);
+  ctx.fill();
+  ctx.fillStyle = collar;
+  ctx.beginPath();
+  ctx.roundRect(x - w / 2 - 0.35, top - 0.5, w + 0.7, 1.3, 0.6);
+  ctx.fill();
+}
+
+/** Laces: `n` short bars down the instep. */
+function laces(ctx: Ctx, x: number, y: number, toe: number, n: number, colour: string) {
+  for (let i = 0; i < n; i++) {
+    const cx = x + toe * (0.5 + i * 0.95);
+    const cy = y + i * (toe === 0 ? 0.95 : 0.6);
+    const half = toe === 0 ? 1.05 : 0.6;
+    capsule(ctx, cx - half, cy - toe * 0.3, cx + half, cy + toe * 0.3, 0.55, colour);
+  }
+}
+
+/** A bare foot on an open sole, for sandals. */
+function openFoot(ctx: Ctx, m: FigureModel, far: boolean, x: number, base: number, rx: number, toe: number) {
+  const skin = m.bare[far ? 1 : 0]!;
+  upper(ctx, x, base, rx - 0.45, SHOE_RY * 1.15, toe, skin.base, skin.cel);
+}
+
+/**
+ * One shoe on the ground line `ground`, under a leg at `x`: a sole, an upper with a toe and a heel,
+ * and what makes the kind. `toe` is -1 or 1 side on (the shoe runs forward past the leg) and 0 from
+ * the front or back; from behind there are no laces or toe caps, but a heel tab.
  */
 function drawShoe(ctx: Ctx, m: FigureModel, far: boolean, x: number, ground: number, toe: number, back: boolean) {
   const s = m.shoe[far ? 1 : 0]!;
-  const cy = ground - SHOE_RY;
-  const rx = toe === 0 ? 3.35 : 4.3;
-  const sx = x + toe * 1.4;
-  const glint = back ? null : s.cel;
+  const side = toe !== 0;
+  const rx = side ? 4.7 : 3.45;
+  const sx = x + toe * 1.5;
+  const h = SHOE_RY * 1.65;
+  /** Sole then upper; returns where the upper starts. */
+  const build = (thick: number, soleColour: string, high = h, wide = 0) => {
+    const base = ground - thick + 0.2;
+    sole(ctx, sx, ground, rx + 0.35 + wide, thick, toe, soleColour);
+    upper(ctx, sx, base, rx, high, toe, s.base, s.cel);
+    return base;
+  };
+  const cap = (base: number, colour: string) => {
+    if (back) return;
+    if (side) ball(ctx, sx + toe * (rx - 1.35), base - 0.95, 1.4, 1, colour, null);
+    else ball(ctx, sx, base - 0.85, rx * 0.68, 0.95, colour, null);
+  };
+  const heelTab = (base: number, colour: string) => {
+    if (back) capsule(ctx, sx, base - h * 0.8, sx, base - h * 0.35, 1.2, colour);
+  };
   switch (m.shoes) {
     case "none":
-      ball(ctx, sx, cy, rx, SHOE_RY, s.base, glint);
+      build(0.9, s.dark);
       return;
-    case "sneakers":
-      ball(ctx, sx, cy + 0.55, rx + 0.3, SHOE_RY * 0.78, CREAM, null);
-      ball(ctx, sx, cy - 0.35, rx, SHOE_RY * 0.92, s.base, glint);
+    case "sneakers": {
+      const base = build(1.3, CREAM);
+      cap(base, CREAM);
+      heelTab(base, CREAM);
+      if (!back) laces(ctx, sx, base - h * (side ? 0.86 : 0.88), toe, 2, CREAM);
+      return;
+    }
+    case "hightops": {
+      const base = ground - 1.1;
+      shaft(ctx, x, base - 6, base - 1, LEG_W + 0.5, s, s.dark);
+      build(1.3, CREAM);
+      cap(base, CREAM);
+      if (!back) laces(ctx, x, base - 5, 0, 3, CREAM);
+      if (side) ball(ctx, x, base - 3.4, 0.95, 0.95, CREAM, null);
+      return;
+    }
+    case "runners": {
+      // A thick foam sole that kicks up behind, and a swoosh.
+      const base = build(1.7, "#f4f1ea", h * 0.95, 0.3);
+      capsule(ctx, sx - rx * 0.8, ground - 0.35, sx + rx * 0.75, ground - 0.35, 0.6, lighten(s.base, 0.25));
+      if (side) {
+        capsule(ctx, sx - toe * 2.6, base - 1.9, sx - toe * 0.4, base - 0.8, 0.8, "#f4f1ea");
+        capsule(ctx, sx - toe * 0.4, base - 0.8, sx + toe * 2.2, base - 1.9, 0.8, "#f4f1ea");
+      } else if (!back) laces(ctx, sx, base - h * 0.82, 0, 2, "#f4f1ea");
+      heelTab(base, "#f4f1ea");
+      return;
+    }
+    case "boots": {
+      const base = ground - 1.2;
+      shaft(ctx, x, base - 6.2, base - 1, LEG_W + 0.7, s, shade(s.base, 0.16));
+      build(1.4, "#2a1d14");
+      // A block heel under the back.
+      if (side) capsule(ctx, sx - toe * 3.4, ground - 0.8, sx - toe * 2.6, ground - 0.8, 1.6, "#2a1d14");
+      if (!back) laces(ctx, x, base - 4.8, 0, 3, "#e3c48a");
+      return;
+    }
+    case "safetyboots": {
+      // A work boot: a lugged sole, a steel toe cap and a bright band.
+      const base = ground - 1.5;
+      shaft(ctx, x, base - 5.6, base - 1, LEG_W + 0.8, s, "#e9b824");
+      build(1.7, "#1b1b20", h, 0.3);
+      for (const lug of [-0.62, -0.1, 0.42])
+        capsule(ctx, sx + rx * lug, ground - 0.3, sx + rx * (lug + 0.16), ground - 0.3, 0.6, "#4a4a52");
+      cap(base, "#9aa3ab");
+      if (!back) laces(ctx, x, base - 4, 0, 2, "#e9b824");
+      return;
+    }
+    case "rainboots": {
+      // Tall and smooth, one pale band, a shine down the front.
+      const base = ground - 1;
+      shaft(ctx, x, base - 7.6, base - 1, LEG_W + 1, s, shade(s.base, -0.16));
+      build(1.2, shade(s.base, -0.3));
+      if (!back) capsule(ctx, x - 1.3, base - 5.8, x - 1.3, base - 3, 0.8, alpha(CREAM, 0.7));
+      return;
+    }
+    case "loafers": {
+      const base = build(0.9, "#24160c", h * 0.86);
       if (back) return;
-      if (toe === 0) capsule(ctx, sx - 1.1, cy - 1.1, sx + 1.1, cy - 1.1, 1, CREAM);
-      else ball(ctx, sx + toe * (rx - 1.3), cy + 0.1, 1.5, 1.2, CREAM, null);
+      // The apron and the bar with its gold bit.
+      const at = sx + toe * 1;
+      capsule(ctx, at - (side ? 0.9 : 1.9), base - h * 0.56, at + (side ? 0.9 : 1.9), base - h * 0.5, 1, s.dark);
+      ball(ctx, at, base - h * 0.54, 0.8, 0.55, "#e9b824", null);
       return;
-    case "boots":
-      ball(ctx, sx, cy + 0.9, rx + 0.4, 1.3, "#2a1d14", null);
-      capsule(ctx, x, cy - 3.4, x, cy - 0.6, LEG_W + 1, s.base, s.cel);
-      ball(ctx, sx, cy, rx + 0.2, SHOE_RY, s.base, glint);
-      capsule(ctx, x - 0.01, cy - 3.9, x + 0.01, cy - 3.9, LEG_W + 1.2, shade(s.base, 0.14));
+    }
+    case "oxfords": {
+      const base = build(1, "#24160c", h * 0.9);
+      if (side) capsule(ctx, sx - toe * 3.3, ground - 0.6, sx - toe * 2.7, ground - 0.6, 1.2, "#24160c");
+      if (back) return;
+      // The toe cap's seam, and laces.
+      if (side) capsule(ctx, sx + toe * 2.1, base - 2.1, sx + toe * 2.5, base - 0.4, 0.5, s.dark);
+      else capsule(ctx, sx - 1.9, base - 1.3, sx + 1.9, base - 1.3, 0.5, s.dark);
+      laces(ctx, sx, base - h * 0.76, toe, 2, s.dark);
       return;
-    case "sandals":
-      ball(ctx, sx, cy + 1.2, rx + 0.2, 1.1, s.dark, null);
-      ball(ctx, sx, cy - 0.1, rx - 0.4, SHOE_RY * 0.8, m.bare[far ? 1 : 0]!.base, null);
-      capsule(ctx, sx - rx * 0.55, cy - 0.5, sx + rx * 0.55, cy - 0.5, 1.1, s.base);
-      return;
-    case "loafers":
-      ball(ctx, sx, cy + 0.8, rx + 0.2, 1.1, s.dark, null);
-      ball(ctx, sx, cy - 0.2, rx, SHOE_RY * 0.85, s.base, glint);
-      if (!back) ball(ctx, sx + toe * 1.5, cy - 0.9, 1, 0.7, "#e9b824", null);
-      return;
+    }
     case "heels":
-      if (toe === 0) {
-        capsule(ctx, sx, cy, sx, ground, 1.1, s.dark);
-        ball(ctx, sx, cy - 0.7, rx - 0.6, SHOE_RY * 0.75, s.base, glint);
+      if (!side) {
+        capsule(ctx, sx, ground - 1.6, sx, ground - 0.4, 1, s.dark);
+        upper(ctx, sx, ground - (back ? 1.4 : 0.3), rx - 0.7, h * 0.78, 0, s.base, s.cel);
         return;
       }
-      // Side on: the toe on the ground, the heel raised on a spike.
-      capsule(ctx, sx - toe * 2.6, cy - 0.8, sx - toe * 2.6, ground, 1, s.dark);
-      capsule(ctx, sx - toe * 2.4, cy - 1.3, sx + toe * 1.8, cy + 0.6, 2.4, s.base);
-      ball(ctx, sx + toe * 1.9, cy + 0.5, 2.3, 1.6, s.base, glint);
+      // Side on: the heel lifted on a spike, the arch curving down to a pointed toe.
+      capsule(ctx, sx - toe * 3.1, ground - 2.6, sx - toe * 2.8, ground - 0.4, 0.9, s.dark);
+      ctx.fillStyle = s.base;
+      ctx.beginPath();
+      ctx.moveTo(sx - toe * 3.9, ground - 4.6);
+      ctx.quadraticCurveTo(sx - toe * 4.2, ground - 2.6, sx - toe * 2.8, ground - 2.3);
+      ctx.quadraticCurveTo(sx - toe * 0.4, ground - 1.6, sx + toe * 0.8, ground);
+      ctx.lineTo(sx + toe * 4.4, ground);
+      ctx.quadraticCurveTo(sx + toe * 4.6, ground - 1.1, sx + toe * 2.4, ground - 1.9);
+      ctx.quadraticCurveTo(sx - toe * 0.2, ground - 2.8, sx - toe * 1.6, ground - 3.4);
+      ctx.quadraticCurveTo(sx - toe * 2.8, ground - 3.7, sx - toe * 3.9, ground - 4.6);
+      ctx.closePath();
+      ctx.fill();
       return;
-    case "hightops":
-      ball(ctx, sx, cy + 0.7, rx + 0.4, 1.2, CREAM, null);
-      capsule(ctx, x, cy - 3, x, cy - 0.5, LEG_W + 1, s.base, s.cel);
-      ball(ctx, sx, cy - 0.3, rx + 0.1, SHOE_RY * 0.95, s.base, glint);
-      if (!back) capsule(ctx, x - 1, cy - 2.6, x + 1, cy - 2.6, 1, CREAM);
-      if (!back && toe !== 0) ball(ctx, sx + toe * (rx - 1.2), cy + 0.1, 1.3, 1.1, CREAM, null);
-      return;
-    case "runners":
-      ball(ctx, sx, cy + 0.7, rx + 0.5, 1.1, "#f4f1ea", null);
-      ball(ctx, sx, cy - 0.35, rx, SHOE_RY * 0.88, s.base, glint);
-      if (!back) capsule(ctx, sx - rx * 0.6, cy - 0.2, sx + rx * 0.5, cy - 1.2, 1, "#f4f1ea");
-      return;
-    case "flipflops":
-      ball(ctx, sx, cy + 1.3, rx + 0.2, 0.9, s.base, null);
-      ball(ctx, sx, cy - 0.1, rx - 0.6, SHOE_RY * 0.75, m.bare[far ? 1 : 0]!.base, null);
-      if (!back) {
-        capsule(ctx, sx + toe * 1.2, cy - 0.2, sx - 1.4, cy + 0.6, 0.9, s.dark);
-        capsule(ctx, sx + toe * 1.2, cy - 0.2, sx + 1.4, cy + 0.6, 0.9, s.dark);
-      }
-      return;
-    case "flats":
-      ball(ctx, sx, cy + 0.9, rx, 0.9, s.dark, null);
-      ball(ctx, sx, cy + 0.1, rx - 0.2, SHOE_RY * 0.72, s.base, glint);
-      if (!back) ball(ctx, sx + toe * 1.6, cy - 0.6, 1.1, 0.7, lighten(s.base, 0.4), null);
-      return;
-    case "rainboots":
-      ball(ctx, sx, cy + 0.9, rx + 0.4, 1.3, shade(s.base, -0.3), null);
-      capsule(ctx, x, cy - 5, x, cy - 0.6, LEG_W + 1.6, s.base, s.cel);
-      ball(ctx, sx, cy, rx + 0.2, SHOE_RY, s.base, glint);
-      capsule(ctx, x - 0.01, cy - 5.3, x + 0.01, cy - 5.3, LEG_W + 1.8, shade(s.base, -0.12));
-      return;
-    case "platforms":
-      ball(ctx, sx, cy + 0.6, rx + 0.4, 2, "#e8dfcf", celShade("#e8dfcf", 0.24));
-      ball(ctx, sx, cy - 1.3, rx, SHOE_RY * 0.8, s.base === "#f4f1ea" ? "#e879a8" : s.base, glint);
-      return;
-    case "oxfords":
-      ball(ctx, sx, cy + 0.8, rx + 0.2, 1.1, "#24160c", null);
-      ball(ctx, sx, cy - 0.2, rx, SHOE_RY * 0.85, s.base, glint);
-      if (!back) capsule(ctx, sx - 0.9 + toe * 0.5, cy - 1.1, sx + 0.9 + toe * 0.5, cy - 1.1, 0.9, s.dark);
-      return;
-    // The shoe racks (world-wardrobe.tsx).
-    case "slippers":
-      // A soft closed slipper on a pale sole, a fluffy band across the top.
-      ball(ctx, sx, cy + 0.9, rx + 0.4, 1.2, "#efe6d6", null);
-      ball(ctx, sx, cy - 0.1, rx + 0.1, SHOE_RY * 0.9, s.base, glint);
-      if (!back) capsule(ctx, sx - rx * 0.6, cy - 1.2, sx + rx * 0.6, cy - 1.2, 1.4, lighten(s.base, 0.35));
-      return;
-    case "clogs":
-      // A chunky round clog with a thick sole and two vent dots.
-      ball(ctx, sx, cy + 0.9, rx + 0.5, 1.4, shade(s.base, -0.25), null);
-      ball(ctx, sx, cy - 0.4, rx + 0.3, SHOE_RY * 1.05, s.base, glint);
+    case "flats": {
+      // Low, with skin over the instep and a bow at the toe.
+      const base = ground - 0.6;
+      openFoot(ctx, m, far, sx, base, rx, toe);
+      sole(ctx, sx, ground, rx, 0.8, toe, s.dark);
+      upper(ctx, sx, base, rx - 0.1, h * 0.56, toe, s.base, s.cel);
       if (back) return;
-      ball(ctx, sx - 0.9 + toe, cy - 1, 0.6, 0.6, s.dark, null);
-      ball(ctx, sx + 0.9 + toe, cy - 1, 0.6, 0.6, s.dark, null);
+      const at = sx + toe * 2.3;
+      const bow = lighten(s.base, 0.45);
+      for (const e of SIDES) ball(ctx, at + e * 0.85, base - h * 0.42, 0.75, 0.55, bow, null);
+      ball(ctx, at, base - h * 0.42, 0.4, 0.4, s.dark, null);
       return;
-    case "safetyboots":
-      // A work boot: dark leather, a steel toe cap and a bright stitched band.
-      ball(ctx, sx, cy + 0.9, rx + 0.5, 1.4, "#1b1b20", null);
-      capsule(ctx, x, cy - 3.6, x, cy - 0.6, LEG_W + 1.2, s.base, s.cel);
-      ball(ctx, sx, cy, rx + 0.3, SHOE_RY, s.base, glint);
-      capsule(ctx, x - 0.01, cy - 2.4, x + 0.01, cy - 2.4, LEG_W + 1.3, "#e9b824");
-      if (!back) ball(ctx, sx + toe * (rx - 1.4), cy - 0.2, 1.6, 1.2, "#9aa3ab", null);
+    }
+    case "platforms": {
+      const base = ground - 2.6;
+      sole(ctx, sx, ground, rx + 0.3, 2.9, toe, "#e8dfcf");
+      capsule(ctx, sx - rx * 0.8, ground - 0.5, sx + rx * 0.75, ground - 0.5, 0.7, celShade("#e8dfcf", 0.24));
+      const pale = s.base.toLowerCase() === "#f4f1ea";
+      upper(ctx, sx, base, rx - 0.1, h * 0.8, toe, pale ? "#e879a8" : s.base, pale ? celShade("#e879a8") : s.cel);
+      if (!back) capsule(ctx, x - 1.6, base - h * 0.66, x + 1.6, base - h * 0.66, 0.8, CREAM);
       return;
+    }
+    case "clogs": {
+      // Rounder and higher at the toe, vents on top and a strap round the heel.
+      const base = build(1.3, shade(s.base, -0.25), h * 1.02, 0.25);
+      if (side) capsule(ctx, sx - toe * 3.6, base - 2.4, sx - toe * 0.4, base - 3, 0.8, s.dark);
+      if (back) return;
+      for (const [dx, dy] of [
+        [-1, 0.62],
+        [0, 0.78],
+        [1, 0.62],
+      ] as const)
+        ball(
+          ctx,
+          sx + dx * (side ? 0.85 : 1.15) + toe * 1.9,
+          base - h * (side ? dy - 0.12 : dy),
+          0.42,
+          0.42,
+          s.dark,
+          null,
+        );
+      return;
+    }
+    case "slippers": {
+      // A soft closed slipper with a fluffy collar.
+      const base = build(1, "#efe6d6", h * 0.88);
+      const fluff = lighten(s.base, 0.45);
+      const from = side ? sx - toe * 3.2 : sx - 1.9;
+      const to = side ? sx + toe * 0.3 : sx + 1.9;
+      for (let i = 0; i < 4; i++)
+        ball(ctx, lerp(from, to, i / 3), base - h * (side ? 0.9 : 0.78), 0.95, 0.85, fluff, null);
+      return;
+    }
+    case "slip-ons": {
+      // Low canvas with elastic at the sides and a checked toe.
+      const base = build(1.3, CREAM, h * 0.86);
+      if (back) return;
+      if (side) capsule(ctx, sx + toe * 0.2, base - h * 0.78, sx + toe * 0.7, base - h * 0.5, 0.9, s.dark);
+      for (let row = 0; row < 2; row++)
+        for (let i = 0; i < 3; i++) {
+          if ((row + i) % 2 === 1) continue;
+          ctx.fillStyle = CREAM;
+          ctx.fillRect(sx + (side ? toe * 1.4 - 0.5 : -1.65) + i * 1.1, base - 2.1 + row * 0.85, 1.1, 0.85);
+        }
+      return;
+    }
+    case "mary-janes": {
+      const base = ground - 0.9;
+      openFoot(ctx, m, far, sx, base, rx, toe);
+      sole(ctx, sx, ground, rx + 0.2, 1.1, toe, "#24160c");
+      upper(ctx, sx, base, rx - 0.05, h * 0.6, toe, s.base, s.cel);
+      // The strap over the instep, with its button.
+      const y = base - h * 0.74;
+      capsule(ctx, sx - (side ? toe * 1.7 : 2.3), y, sx + (side ? toe * 0.4 : 2.3), y, 0.9, s.base);
+      if (!back) ball(ctx, sx + (side ? 0 : 1.8), y, 0.55, 0.55, "#e9d9a8", null);
+      return;
+    }
+    case "chelsea": {
+      const base = ground - 1.1;
+      shaft(ctx, x, base - 5.2, base - 1, LEG_W + 0.5, s, s.dark);
+      build(1.2, "#2a1d14");
+      // The elastic gusset at the ankle, and the pull tab behind.
+      if (side) ball(ctx, x, base - 3.2, 1.05, 1.9, "#2a1d14", null);
+      else if (back) capsule(ctx, x, base - 5.8, x, base - 4.6, 1, "#2a1d14");
+      else for (const e of SIDES) capsule(ctx, x + e * 2.4, base - 4.4, x + e * 2.4, base - 2.4, 0.9, "#2a1d14");
+      return;
+    }
+    case "cowboy-boots": {
+      const base = ground - 1;
+      shaft(ctx, x, base - 7, base - 1, LEG_W + 0.8, s, s.dark);
+      build(1, "#3b2416", h * 0.92);
+      if (side) capsule(ctx, sx - toe * 3.3, ground - 1.1, sx - toe * 2.9, ground - 0.7, 1.6, "#3b2416");
+      // The scalloped top and the stitched flame.
+      const stitch = lighten(s.base, 0.55);
+      ball(ctx, x, base - 7.1, 1.3, 0.9, stitch, null);
+      capsule(ctx, x, base - 5.6, x, base - 3, 0.6, stitch);
+      for (const e of SIDES) capsule(ctx, x, base - 3.4, x + e * 1.6, base - 4.9, 0.6, stitch);
+      return;
+    }
+    case "moon-boots": {
+      // Fat padded rings, all sole and shaft.
+      const base = ground - 1.5;
+      sole(ctx, sx, ground, rx + 0.5, 1.8, toe, "#64748b");
+      upper(ctx, sx, base, rx + 0.2, h * 1.05, toe, s.base, s.cel);
+      for (const [dy, w] of [
+        [3, 1.4],
+        [5, 1.2],
+        [6.9, 1],
+      ] as const)
+        ball(ctx, x, base - dy, (LEG_W + w) / 2 + 0.2, 1.35, s.base, s.cel);
+      capsule(ctx, x - 1.8, base - 4, x + 1.8, base - 4, 0.6, "#ff8a3d");
+      if (!back) capsule(ctx, sx - 1.2 + toe, base - 1.9, sx + 1.2 + toe, base - 1.9, 0.7, "#ff8a3d");
+      return;
+    }
+    case "football-boots": {
+      const base = ground - 1.5;
+      // Studs, then a thin plate under a snug upper.
+      for (const k of side ? [-0.7, -0.35, 0.25, 0.6] : [-0.6, 0, 0.6])
+        capsule(ctx, sx + rx * k, ground - 0.9, sx + rx * k, ground - 0.4, 0.8, "#2b2f3a");
+      sole(ctx, sx, ground - 0.8, rx + 0.1, 0.8, toe, "#2b2f3a");
+      upper(ctx, sx, base, rx, h * 0.88, toe, s.base, s.cel);
+      if (back) return;
+      laces(ctx, sx, base - h * 0.74, toe, 2, CREAM);
+      if (side)
+        for (const k of [-2.4, -1.5, -0.6])
+          capsule(ctx, sx + toe * k, base - 0.5, sx + toe * (k + 0.7), base - 1.9, 0.5, CREAM);
+      return;
+    }
+    case "ballet": {
+      const base = ground - 0.4;
+      openFoot(ctx, m, far, sx, base, rx - 0.3, toe);
+      upper(ctx, sx, base, rx - 0.3, h * 0.58, toe, s.base, s.cel);
+      // Ribbons crossed up the ankle.
+      const satin = shade(s.base, -0.08);
+      capsule(ctx, x - 1.9, base - 2.6, x + 1.9, base - 4.4, 0.8, satin);
+      capsule(ctx, x + 1.9, base - 2.6, x - 1.9, base - 4.4, 0.8, satin);
+      capsule(ctx, x - 2, base - 5.2, x + 2, base - 5.2, 0.9, satin);
+      return;
+    }
+    case "geta": {
+      // A wooden board on two teeth, a red thong, bare toes.
+      const base = ground - 2.3;
+      const wood = s.cel;
+      for (const k of side ? [-0.45, 0.4] : [0]) {
+        ctx.fillStyle = wood;
+        ctx.fillRect(sx + rx * k - (side ? 0.6 : rx * 0.8), ground - 1.6, side ? 1.3 : rx * 1.6, 1.6);
+      }
+      openFoot(ctx, m, far, sx, base + 0.1, rx - 0.2, toe);
+      sole(ctx, sx, ground - 1.4, rx + 0.3, 1, toe, s.base);
+      if (back) return;
+      const at = sx + toe * 2.4;
+      capsule(ctx, at, base - 0.6, sx - (side ? toe * 0.9 : 1.9), base - 2, 0.9, "#c0262f");
+      if (!side) capsule(ctx, at, base - 0.6, sx + 1.9, base - 2, 0.9, "#c0262f");
+      return;
+    }
+    case "bunny-slippers": {
+      const base = build(1, "#e8dfcf", h);
+      if (back) {
+        ball(ctx, sx, base - 1.6, 1.1, 1.1, "#ffffff", null);
+        return;
+      }
+      const face = sx + toe * 2.2;
+      for (const e of SIDES) {
+        capsule(ctx, face + e * 0.9 - toe * 1, base - 3, face + e * 1.3 - toe * 1.8, base - 5.2, 1.3, s.base);
+        capsule(
+          ctx,
+          face + e * 0.95 - toe * 1.05,
+          base - 3.4,
+          face + e * 1.25 - toe * 1.7,
+          base - 4.9,
+          0.55,
+          "#f5a9bd",
+        );
+        ball(ctx, face + e * 0.95, base - 1.7, 0.4, 0.5, "#1a0f0a", null);
+      }
+      ball(ctx, face + toe * 0.6, base - 1, 0.5, 0.38, "#f07f9c", null);
+      return;
+    }
+    case "roller-skates": {
+      const base = ground - 2.6;
+      shaft(ctx, x, base - 5, base - 1, LEG_W + 0.5, s, lighten(s.base, 0.4));
+      upper(ctx, sx, base, rx - 0.1, h * 0.95, toe, s.base, s.cel);
+      sole(ctx, sx, ground - 1.8, rx, 0.9, toe, "#e6eaf0");
+      for (const k of side ? [-0.62, 0.52] : [-0.5, 0.5]) {
+        ball(ctx, sx + rx * k, ground - 1, side ? 1.35 : 1, 1.05, "#38d6c4", null);
+        ball(ctx, sx + rx * k, ground - 1, 0.45, 0.4, CREAM, null);
+      }
+      if (!back) laces(ctx, x, base - 4, 0, 3, CREAM);
+      return;
+    }
+    case "light-ups": {
+      const base = build(1.9, "#eef1f7", h, 0.3);
+      // Lamps along the sole, and a star on the side.
+      const lamps = ["#ff4d8d", "#ffd166", "#38e0c8"];
+      lamps.forEach((lamp, i) => ball(ctx, sx + (i - 1) * rx * 0.62, ground - 0.95, 0.75, 0.6, lamp, null));
+      cap(base, "#eef1f7");
+      if (back) return;
+      if (side) ball(ctx, sx - toe * 1.6, base - 1.7, 0.95, 0.95, "#ffd166", null);
+      laces(ctx, sx, base - h * (side ? 0.86 : 0.88), toe, 2, "#38e0c8");
+      return;
+    }
+    case "sandals":
     case "guest": {
-      // The rack's visitor sandals: a beige footbed with a teal strap, bare toes showing.
-      ball(ctx, sx, cy + 1.2, rx + 0.3, 1.1, s.base, null);
-      ball(ctx, sx, cy - 0.1, rx - 0.4, SHOE_RY * 0.8, m.bare[far ? 1 : 0]!.base, null);
-      capsule(ctx, sx - rx * 0.6, cy - 0.4, sx + rx * 0.6, cy - 0.4, 1.3, "#3fa7a0");
+      const guest = m.shoes === "guest";
+      const strap = guest ? "#3fa7a0" : s.base;
+      openFoot(ctx, m, far, sx, ground - 0.9, rx, toe);
+      sole(ctx, sx, ground, rx + 0.25, 1.1, toe, guest ? s.base : s.dark);
+      const y = ground - 2.3;
+      if (side) {
+        capsule(ctx, sx + toe * 1.1, y - 0.7, sx + toe * 2.2, y + 1.1, 1.4, strap);
+        if (!guest) capsule(ctx, sx - toe * 3.4, y - 1.1, sx - toe * 0.4, y - 1.5, 0.9, strap);
+      } else {
+        capsule(ctx, sx - 2.4, y + 0.4, sx + 2.4, y + 0.4, 1.4, strap);
+        if (!guest) capsule(ctx, sx - 1.8, y - 1.4, sx + 1.8, y - 1.4, 0.9, strap);
+      }
+      if (!guest && !back) ball(ctx, sx + (side ? toe * 1.6 : 1.5), y + 0.3, 0.5, 0.5, "#e9b824", null);
+      return;
+    }
+    case "flipflops": {
+      openFoot(ctx, m, far, sx, ground - 0.8, rx, toe);
+      sole(ctx, sx, ground, rx + 0.25, 1, toe, s.base);
+      if (back) return;
+      const at = sx + toe * 2.6;
+      const y = ground - (side ? 1.5 : 1.3);
+      capsule(ctx, at, y, sx - (side ? toe * 0.8 : 1.9), y - (side ? 1.3 : 1.7), 0.8, s.dark);
+      if (!side) capsule(ctx, at, y, sx + 1.9, y - 1.7, 0.8, s.dark);
       return;
     }
   }
@@ -1268,7 +1803,14 @@ function drawLegs(ctx: Ctx, m: FigureModel, facing: LobbyFacing, step: number, p
 }
 
 /** Pants that leave the shin bare (the lower half of a bent leg is skin). */
-const BARE_SHIN: ReadonlySet<LobbyPants> = new Set(["shorts", "skirt", "pleated", "culottes"]);
+const BARE_SHIN: ReadonlySet<LobbyPants> = new Set([
+  "shorts",
+  "denim-shorts",
+  "bike-shorts",
+  "culottes",
+  "cropped",
+  ...BARE_LEG,
+]);
 /** Thigh and shin: together a little longer than hip to ankle standing, so a straight leg is straight. */
 const LEG_UP = 3.95;
 const LEG_LO = 3.95;
@@ -1281,6 +1823,29 @@ const knee = limb();
 function skirt(ctx: Ctx, t: Torso, colour: string, kind: LobbyPants = "skirt") {
   const bottom = t.y + t.h + (SKIRT_DROP[kind] ?? 4.8);
   const top = t.y + t.h - 3;
+  if (kind === "tutu") {
+    // Three layers of net standing out from the hips, the lowest the widest and palest.
+    for (const [drop, out, light] of [
+      [1.2, 6.4, 0.45],
+      [0, 5, 0.22],
+      [-1.6, 3.2, 0],
+    ] as const) {
+      ctx.fillStyle = light > 0 ? lighten(colour, light) : colour;
+      const y = bottom + drop - 0.6;
+      const x0 = t.x - out;
+      const wide = t.w + out * 2;
+      ctx.beginPath();
+      ctx.moveTo(t.x + 1.5, top);
+      ctx.lineTo(t.x + t.w - 1.5, top);
+      ctx.lineTo(x0 + wide, y);
+      const n = 7;
+      for (let i = n; i > 0; i--)
+        ctx.quadraticCurveTo(x0 + (wide * (i - 0.5)) / n, y + 1.8, x0 + (wide * (i - 1)) / n, y);
+      ctx.closePath();
+      ctx.fill();
+    }
+    return;
+  }
   ctx.fillStyle = colour;
   ctx.strokeStyle = alpha(shade(colour, -0.45), 0.25);
   ctx.lineWidth = OUTLINE;
@@ -1578,7 +2143,7 @@ function drawSeatedLegs(ctx: Ctx, m: FigureModel, t: Torso, facing: LobbyFacing)
   const hem = t.y + t.h;
   const toe = facing === "left" ? -1 : facing === "right" ? 1 : 0;
   // Shorts and skirts cover the thighs but leave the shins bare; a dress drapes over the lap.
-  const bareShin = m.pants === "shorts" || m.pants === "skirt" || m.pants === "pleated" || m.pants === "culottes";
+  const bareShin = BARE_SHIN.has(m.pants);
   const shinEnd = SEATED_GROUND - SHOE_RY * 2 + 0.7;
   for (const leg of SIDES) {
     const far = toe !== 0 && leg < 0;
@@ -1603,7 +2168,8 @@ function drawSeatedLegs(ctx: Ctx, m: FigureModel, t: Torso, facing: LobbyFacing)
 // Hats
 
 /** Hats that sit over the crown: hair that would stick up through them is left out. */
-const HAT_COVERS: ReadonlySet<LobbyHat> = new Set([
+const HAT_COVERS: ReadonlySet<LobbyHat> = new Set<LobbyHat>([
+  ...MORE_COVERS,
   "cap",
   "beanie",
   "hardhat",
@@ -1670,6 +2236,7 @@ const HATS: Record<Exclude<LobbyHat, "none">, (ctx: Ctx, r: number, side: number
   ...NEW_HATS,
   ...LOOK_HATS,
   ...PACK_HATS,
+  ...MORE_HATS,
   cap(ctx, r, side, facing) {
     const red = "#d42a36";
     const s = side >= 0 ? 1 : -1;
@@ -2148,6 +2715,7 @@ const GLASSES: Record<Exclude<LobbyGlasses, "none">, (ctx: Ctx, r: number, dx: n
   ...NEW_GLASSES,
   ...LOOK_GLASSES,
   ...PACK_GLASSES,
+  ...MORE_GLASSES,
   round(ctx, r, dx) {
     ctx.strokeStyle = "#1f2937";
     ctx.lineWidth = 1.4;
@@ -2729,9 +3297,7 @@ function paintTorso(c: Ctx, f: Figure, m: FigureModel, lit: boolean) {
     c.fill();
   }
   if (!onTop && !extra?.low) extra?.back?.(c, t, hy);
-  const outfit =
-    (t.back && (OUTFIT_BACKS[a.outfit] ?? PACK_OUTFIT_BACKS[a.outfit as keyof typeof PACK_OUTFIT_BACKS])) ||
-    OUTFITS[a.outfit];
+  const outfit = (t.back && (OUTFIT_BACKS[a.outfit] ?? EXTRA_BACKS[a.outfit])) || OUTFITS[a.outfit];
   outfit(c, t);
   if (lit) chinShade(c, hy);
   if (seated) drawSeatedLegs(c, m, t, facing);
@@ -2783,7 +3349,7 @@ function paintHeadParts(c: Ctx, f: Figure, blink: number, mood: FigureMood | nul
   const hair = style ? hairOf(c, avatar.hair_color, avatar.shape, facing, HAT_COVERS.has(avatar.hat), base) : null;
   if (style && hair) hairBack(c, style, hair);
   ears(c, avatar.shape, r, shade(head, -0.08));
-  if (avatar.shape === "cat" || avatar.shape === "bunny") innerEars(c, avatar.shape, r, head);
+  innerEars(c, avatar.shape, r, head);
   if (!HIDES_EARS.has(avatar.hat) && !PACK_HIDES_EARS.has(avatar.hat))
     humanEars(c, avatar.shape, avatar.ears, facing, base);
   // Flat skin: the cel light below gives it its one shade step.
@@ -2793,6 +3359,7 @@ function paintHeadParts(c: Ctx, f: Figure, blink: number, mood: FigureMood | nul
   if (!HIDES_EARS.has(avatar.hat) && !PACK_HIDES_EARS.has(avatar.hat))
     profileEar(c, avatar.shape, avatar.ears, facing, base);
   if (style && hair) hairFront(c, style, hair);
+  if (avatar.shape === "puppy" && !covered) floppyEars(c, r, facing, head);
   const fc = drawn && !fromBehind ? faceOf(avatar, head, faceDx, blink) : null;
   drawFace(c, f, r, faceDx, fc, mood);
   const extra = extraOf(avatar);
@@ -2823,8 +3390,8 @@ function paintHeadParts(c: Ctx, f: Figure, blink: number, mood: FigureMood | nul
     );
 }
 
-/** The pink inside cat and bunny ears. */
-function innerEars(c: Ctx, shape: "cat" | "bunny", r: number, head: string) {
+/** The pink inside animal ears that show it. */
+function innerEars(c: Ctx, shape: LobbyAvatar["shape"], r: number, head: string) {
   c.fillStyle = alpha(mixPink(head), 0.7);
   c.beginPath();
   for (const side of SIDES) {
@@ -2832,7 +3399,15 @@ function innerEars(c: Ctx, shape: "cat" | "bunny", r: number, head: string) {
       c.moveTo(side * r * 0.82, -r * 0.42);
       c.lineTo(side * r * 0.74, -r * 1.12);
       c.lineTo(side * r * 0.4, -r * 0.82);
-    } else {
+    } else if (shape === "fox") {
+      c.moveTo(side * r * 0.9, -r * 0.4);
+      c.lineTo(side * r * 0.94, -r * 1.16);
+      c.lineTo(side * r * 0.46, -r * 0.86);
+    } else if (shape === "mouse" || shape === "koala") {
+      const [x, y, size] = shape === "mouse" ? [0.88, -0.92, 0.36] : [1.06, -0.48, 0.24];
+      c.moveTo(side * r * x + r * size, r * y);
+      c.arc(side * r * x, r * y, r * size, 0, TAU);
+    } else if (shape === "bunny") {
       c.moveTo(side * r * 0.42 + r * 0.11, -r * 1.3);
       c.ellipse(side * r * 0.42, -r * 1.3, r * 0.11, r * 0.42, side * 0.15, 0, TAU);
     }

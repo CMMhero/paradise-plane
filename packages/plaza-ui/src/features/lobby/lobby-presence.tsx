@@ -20,6 +20,7 @@ import { usePlazaLocation } from "../../plaza-context";
 import { OpenProfile } from "../profiles/profile-popup";
 import { MESSAGES_PARAM } from "./dm/inbox";
 import { ChatBox } from "./chat-box";
+import { dedupeOnline } from "./presence-order";
 import { lobbySession, useHoldLobby, useLobbyView, useReadingChat } from "./use-lobby-session";
 
 const RECENT_LINES = 5;
@@ -60,6 +61,16 @@ function PresenceButton() {
 
   const room = roomById(view.room);
   const here = (view.directory?.online ?? []).filter((person) => person.room === view.room);
+  const mentionable = dedupeOnline(view.directory?.online ?? [], view.you, view.room)
+    .filter((person) => person.sub !== view.you)
+    .map((person) => ({
+      sub: person.sub,
+      name: person.name,
+      roomName: roomById(person.room).name,
+      here: person.room === view.room,
+      away: isAway(person),
+      picture: person.picture ?? person.photo,
+    }));
   const stayOnline = view.me?.stay_online ?? true;
   const joined = view.phase === "in" && view.status === "open";
   const messages = unreadOf(useHostChat());
@@ -152,7 +163,10 @@ function PresenceButton() {
                 online={joined}
                 limit={RECENT_LINES}
                 autoFocus
-                onSend={(text) => lobbySession().publish({ kind: "chat", text })}
+                people={mentionable}
+                onSend={(text, mentions) =>
+                  lobbySession().publish({ kind: "chat", text, ...(mentions ? { mentions } : {}) })
+                }
                 onClose={() => setOpen(false)}
                 className="max-h-72"
               />

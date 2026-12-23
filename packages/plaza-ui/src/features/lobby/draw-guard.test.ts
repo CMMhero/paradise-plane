@@ -74,7 +74,6 @@ const scene = (art: Scene["art"]): Scene => ({
   dpr: 1,
   view: { width: 200, height: 100 },
   people: [],
-  seats: [],
   doors: [],
   target: { x: 10, y: 10 },
   accent: "#3c64b1",

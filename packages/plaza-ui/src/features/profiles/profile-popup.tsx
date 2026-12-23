@@ -53,7 +53,7 @@ export function ProfilePopup({ sub, name, onClose }: { sub: string; name: string
         <DialogTitle className="sr-only">{name}</DialogTitle>
         <DialogDescription className="sr-only">Profile of {name}</DialogDescription>
         <div
-          className="min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:stable]"
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:stable_both-edges] [scrollbar-width:thin]"
           data-testid="profile-popup-scroll"
         >
           {/* Zero-height and sticky: the handle and close button ride over the cover and stay while the sheet scrolls. */}
@@ -74,7 +74,7 @@ export function ProfilePopup({ sub, name, onClose }: { sub: string; name: string
               </Button>
             </DialogClose>
           </div>
-          <div className="px-2 pt-5 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-3 sm:pt-3 sm:pb-3">
+          <div className="px-1 pt-5 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-1 sm:pt-3 sm:pb-3">
             {query.isPending && <Skeleton className="h-64 rounded-xl bg-layer-1" aria-label="Loading" />}
             {query.isError && (
               <p className="px-4 py-10 text-center text-secondary" role="alert">

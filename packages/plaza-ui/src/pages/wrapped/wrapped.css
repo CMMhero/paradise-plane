@@ -758,10 +758,6 @@
 .wr-persona {
   font-size: clamp(48px, 15vmin, 84px);
 }
-.wr-trophy {
-  font-size: 96px;
-  line-height: 1;
-}
 
 /* outro summary */
 .wr-outro {

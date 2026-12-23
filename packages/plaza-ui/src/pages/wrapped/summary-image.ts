@@ -131,11 +131,6 @@ export function drawSummary(canvas: HTMLCanvasElement, stats: WrappedStats): boo
     ctx.fillText(row.value, x + 36, y + 136);
   });
 
-  if (stats.player_of_year.is_winner) {
-    ctx.fillStyle = "#fde047";
-    ctx.font = `900 52px ${family}`;
-    ctx.fillText(`🏆 Player of the Year ${stats.year}`, 96, 1760);
-  }
   ctx.fillStyle = "rgba(255,255,255,0.6)";
   ctx.font = `600 36px ${family}`;
   ctx.fillText("Paradise Plaza", 96, 1840);
