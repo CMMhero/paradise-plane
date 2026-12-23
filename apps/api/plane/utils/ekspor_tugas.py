@@ -8,10 +8,11 @@
 Tiga lembar: work item (dengan deskripsinya), komentar, dan riwayat perubahan.
 Dua lembar terakhir hanya memuat work item yang ada di lembar pertama.
 
-Baris ekspor = baris daftar (`DaftarTugas`) yang JUGA lolos `saring_boleh_diekspor`.
-Saringan kedua hanya bisa membuang baris, jadi ekspor selalu subset daftarnya.
+Baris ekspor = baris daftar (`DaftarTugas`) yang JUGA lolos `saring_boleh_diekspor`,
+ditambah semua sub-tugasnya (sampai tingkat mana pun) yang boleh diekspor user itu,
+walau daftar di layar menyembunyikan sub-tugas atau saringannya tidak meloloskannya.
 
-Jumlah kueri tetap, berapa pun barisnya.
+Jumlah kueri tidak bergantung pada jumlah baris, hanya pada kedalaman sub-tugas.
 """
 
 # Python imports
@@ -245,6 +246,35 @@ def saring_boleh_diekspor(tugas, user, slug):
     return saring_tugas_privat(tugas, user)
 
 
+def _dengan_sub_tugas(ids, user, slug):
+    """`ids` dengan sub-tugas yang belum ada di daftar disisipkan tepat di bawah induknya.
+
+    Baris yang sudah ada di daftar tetap di tempatnya. Sub-tugas diurutkan menurut
+    nomornya, dan melewati saringan izin yang sama dengan baris daftar.
+    """
+    terlihat = set(ids)
+    anak = {}
+    tingkat = ids
+    # Berhenti begitu lewat batas: unduhan itu ditolak.
+    while tingkat and len(terlihat) <= BATAS_EKSPOR:
+        bawah = saring_boleh_diekspor(Issue.issue_objects.filter(parent_id__in=tingkat), user, slug)
+        tingkat = []
+        for pk, induk in bawah.order_by("project__identifier", "sequence_id").values_list("pk", "parent_id"):
+            # Sudah terlihat = ada di daftar, atau data induk yang melingkar.
+            if pk not in terlihat:
+                terlihat.add(pk)
+                anak.setdefault(induk, []).append(pk)
+                tingkat.append(pk)
+
+    hasil = []
+    antre = ids[::-1]
+    while antre:
+        pk = antre.pop()
+        hasil.append(pk)
+        antre.extend(reversed(anak.get(pk, [])))
+    return hasil
+
+
 def _id_berurutan(daftar: DaftarTugas, user, slug):
     """Id baris ekspor dalam urutan daftar, tanpa kembar.
 
@@ -255,6 +285,8 @@ def _id_berurutan(daftar: DaftarTugas, user, slug):
     terurut = saring_boleh_diekspor(daftar.terurut, user, slug)
     terurut = OffsetPaginator(terurut, order_by=daftar.urutan).ordered_queryset()
     ids = list(dict.fromkeys(terurut.prefetch_related(None).values_list("pk", flat=True)))
+    if len(ids) <= BATAS_EKSPOR:
+        ids = _dengan_sub_tugas(ids, user, slug)
     if len(ids) > BATAS_EKSPOR:
         raise TerlaluBanyak
     return ids

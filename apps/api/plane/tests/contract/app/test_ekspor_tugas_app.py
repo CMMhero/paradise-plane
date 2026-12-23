@@ -190,6 +190,23 @@ def _list_keys(response):
     return [f"{identifiers[str(r['project_id'])]}-{r['sequence_id']}" for r in response.data["results"]]
 
 
+def _listed_part(exported, listed):
+    """`exported` without the sub-items the file adds to the list. Every added row must be
+    a sub-item (at any depth) of a listed one."""
+    issues = {_key(i): i for i in Issue.objects.select_related("project", "parent")}
+
+    def under_a_listed_row(key):
+        parent = issues[key].parent
+        while parent:
+            if _key(parent) in listed:
+                return True
+            parent = parent.parent
+        return False
+
+    assert all(under_a_listed_row(k) for k in exported if k not in listed), (exported, listed)
+    return [k for k in exported if k in listed]
+
+
 def _key(issue):
     return f"{issue.project.identifier}-{issue.sequence_id}"
 
@@ -437,7 +454,28 @@ class TestSameRowsAsTheList:
             listed = _list_keys(client.get(PROJECT_LIST.format(**url_args), params))
             exported = _keys(client.get(PROJECT_EXPORT.format(**url_args), params))
             assert len(listed) == count, params
-            assert exported == listed, params
+            assert _listed_part(exported, listed) == listed, params
+
+    def test_sub_items_come_along_under_their_parent(self, workspace, owner, project):
+        member = _user("member", workspace)
+        _join(project, member)
+        parent = _issue(project, owner, "parent", priority="urgent")
+        _issue(project, owner, "other", priority="low")
+        child = _issue(project, owner, "child", parent=parent)
+        _issue(project, owner, "grandchild", parent=child)
+        _issue(project, owner, "private child", parent=parent, is_private=True)
+        hidden = _project(workspace, owner, "OTH")
+        _issue(hidden, owner, "child elsewhere", parent=parent)
+
+        # The list hides sub-items and filters down to the parent; the file still holds them.
+        params = {"sub_issue": "false", "filters": json.dumps({"priority__in": "urgent"})}
+        response = _client(member).get(PROJECT_EXPORT.format(slug=workspace.slug, project=project.id), params)
+
+        assert [(r["Title"], r["Sub-items"]) for r in _rows(response)] == [
+            ("parent", 3),
+            ("child", 1),
+            ("grandchild", 0),
+        ]
 
     def test_grouping_and_paging_params_do_not_cut_the_file(self, workspace, owner, project, varied):
         response = _client(owner).get(
@@ -456,7 +494,9 @@ class TestSameRowsAsTheList:
             )
 
             keys = _keys(response)
-            assert sorted(keys) == sorted(_key(i) for i in (varied["issues"][n] for n in (0, 1, 3)))
+            matching = [_key(varied["issues"][n]) for n in (0, 1, 3)]
+            assert len(keys) == len(set(keys))
+            assert sorted(_listed_part(keys, matching)) == sorted(matching)
 
     def test_profile_tab_params(self, workspace, owner, project, varied):
         ani = varied["ani"]
@@ -466,8 +506,8 @@ class TestSameRowsAsTheList:
             params = {tab: str(ani.id)}
             listed = _list_keys(_client(owner).get(PROFILE_LIST.format(**url_args), params))
             exported = _keys(_client(owner).get(PROFILE_EXPORT.format(**url_args), params))
-            assert len(exported) == count, tab
-            assert exported == listed, tab
+            assert len(listed) == count, tab
+            assert _listed_part(exported, listed) == listed, tab
 
     def test_drafts_archived_and_triage_stay_out(self, workspace, owner, project):
         shown = _issue(project, owner, "shown")
