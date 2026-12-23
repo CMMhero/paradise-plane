@@ -137,3 +137,10 @@ describe("person card placement", () => {
     expect(placeCard({ x: 50, y: 50 }, card, { width: 200, height: 150 })).toMatchObject({ left: 8, top: 8 });
   });
 });
+
+test("for hands to meet: right beside them, on the side you come from", () => {
+  const them = { x: 500, y: 200 };
+  expect(approachPoint({ x: 300, y: 260 }, them, 28)).toEqual({ x: 468, y: 200 });
+  expect(approachPoint({ x: 600, y: 260 }, them, 28)).toEqual({ x: 532, y: 200 });
+  expect(approachPoint({ x: 460, y: 205 }, them, 28)).toBeNull();
+});

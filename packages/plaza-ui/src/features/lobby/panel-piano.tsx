@@ -13,6 +13,8 @@ import {
   shiftedNote,
   type PianoKey,
 } from "./piano-notes";
+import { usePanelStation } from "./panel-stations";
+import type { ObjectPanelProps } from "./world-objects";
 import { readPlay, stepFeat, writePlay } from "./world-play";
 
 /** Notes played that earn the Fingers on the keys feat. */
@@ -71,7 +73,8 @@ function useAudio() {
 // Panel
 // ---------------------------------------------------------------------------------------------
 
-export function PianoPanel() {
+export function PianoPanel({ object }: ObjectPanelProps) {
+  const show = usePanelStation(object);
   const [muted, setMuted] = useState(() => readPlay("piano.muted", false));
   const [lit, setLit] = useState<ReadonlySet<string>>(new Set());
   const [octave, setOctave] = useState(0);
@@ -85,6 +88,7 @@ export function PianoPanel() {
   const play = (piano: PianoKey) => {
     if (!muted) sound(shiftedFreq(piano, octaveRef.current));
     emote.current(Date.now());
+    show(PIANO_KEYS.indexOf(piano));
     stepFeat("play-keys", NOTES_FOR_FEAT);
     setLit((now) => new Set(now).add(piano.note));
     window.setTimeout(

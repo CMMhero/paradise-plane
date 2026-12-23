@@ -164,7 +164,8 @@ export function GroupUpPage() {
               }
               share={today.share}
               stats={card.stats}
-              xp={card.xp}
+              game="group-up"
+              card={card}
               highlight={today.won_label ?? undefined}
             />
           )}

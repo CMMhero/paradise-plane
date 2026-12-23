@@ -235,7 +235,8 @@ export const drawReflection: NonNullable<ObjectHandler["draw"]> = (ctx, o, now) 
       reducedMotion: frame.reducedMotion,
       font: frame.font,
       photos: photoCache,
-      seed: figureSeed(person.entry.person.sub),
+      // A seed of its own: a turn is kept per seed, and the reflection faces the other way (figure-turn.ts).
+      seed: figureSeed(person.entry.person.sub) + 1,
     });
     ctx.restore();
     mirrorStats.drawn++;

@@ -10,7 +10,7 @@ import {
   type OwnedItem,
   type RoomObject,
 } from "@plaza/contracts";
-import { Backpack, Hand, Lock, Megaphone, Undo2 } from "lucide-react";
+import { Backpack, Hand, Lock, Megaphone, Undo2, Volume2, VolumeX } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/utils";
@@ -18,7 +18,10 @@ import { useCarry, useInventory } from "./inventory-api";
 import { PanelHeader } from "./panel-header";
 import { PanelPaper } from "./panel-paper";
 import { toneColour } from "./showcase-draw";
-import { cubeSolves, itemVerb, onCubeTwist, paintItem, playCarried, yourCube } from "./world-items";
+import { popItColour, WRAP_CELLS, wrapRow } from "./item-art-toys";
+import { itemsMuted, setItemsMuted } from "./item-sound";
+import { popCell } from "./item-toys";
+import { cubeSolves, itemVerb, onOwnPlay, paintItem, playCarried, yourCube, yourWrap } from "./world-items";
 import { playFrame } from "./world-play";
 
 /**
@@ -78,7 +81,7 @@ function CubePreview({ item, size = 72 }: { item: InventoryItemDef; size?: numbe
     };
     draw();
     setPainted(true);
-    const stop = onCubeTwist(() => {
+    const stop = onOwnPlay(() => {
       if (!frame) draw();
     });
     return () => {
@@ -125,6 +128,70 @@ export function ItemPreview({ item, size = 48 }: { item: InventoryItemDef; size?
       <canvas ref={ref} style={{ width: size, height: size }} className={cn(!painted && "hidden")} />
       {!painted && <span className="text-24">{item.emoji}</span>}
     </span>
+  );
+}
+
+/** The sheet in your hand, large enough to pop with a finger: each bubble is a button, and the room sees it go. */
+function WrapSheet({ item }: { item: InventoryItemDef }) {
+  const [mask, setMask] = useState(yourWrap);
+  useEffect(() => onOwnPlay(() => setMask(yourWrap())), []);
+  const silicone = item.id === "pop-it";
+  return (
+    <div
+      role="group"
+      aria-label="Bubbles to pop"
+      data-testid="inventory-wrap"
+      className="grid w-fit grid-cols-4 gap-1 rounded-xl bg-layer-2 p-2"
+    >
+      {Array.from({ length: WRAP_CELLS }, (_, at) => {
+        // The bits run along the thumb's snake: back again on every other row.
+        const row = at >> 2;
+        const cell = row % 2 ? row * 4 + 3 - (at & 3) : at;
+        const popped = (mask & (1 << cell)) !== 0;
+        return (
+          <Button
+            key={at}
+            variant="ghost"
+            aria-pressed={popped}
+            aria-label={`Bubble ${at + 1}`}
+            className={cn(
+              "size-12 min-h-12 min-w-12 p-0 touch-manipulation rounded-full outline-none focus-visible:ring-2 focus-visible:ring-accent-strong",
+              "transition-transform duration-150 ease-out motion-reduce:transition-none",
+              popped ? "scale-90 opacity-60" : "active:scale-110",
+            )}
+            style={{
+              backgroundColor: silicone ? popItColour(wrapRow(cell)) : popped ? "#8cb9d4" : "#d8f0fc",
+              boxShadow: popped
+                ? "inset 0 3px 0 rgba(44,30,82,0.28)"
+                : "inset -4px -5px 0 rgba(44,30,82,0.18), inset 5px 5px 0 rgba(255,255,255,0.75)",
+            }}
+            onClick={() => {
+              const next = popCell(mask, cell);
+              if (next !== null) playCarried(item.id, "use", Date.now(), next);
+            }}
+          />
+        );
+      })}
+    </div>
+  );
+}
+
+/** Item sounds on or off, in this browser. */
+function SoundToggle() {
+  const [muted, setMuted] = useState(itemsMuted);
+  return (
+    <Button
+      variant="ghost"
+      className="min-h-11"
+      aria-pressed={!muted}
+      onClick={() => {
+        setItemsMuted(!muted);
+        setMuted(!muted);
+      }}
+    >
+      {muted ? <VolumeX aria-hidden /> : <Volume2 aria-hidden />}
+      {muted ? "Sound off" : "Sound on"}
+    </Button>
   );
 }
 
@@ -239,7 +306,9 @@ export function InventoryPanel({
                       <Undo2 aria-hidden />
                       Put away
                     </Button>
+                    <SoundToggle />
                   </div>
+                  {carried.play === "wrap" && <WrapSheet item={carried} />}
                   {pad && carried.play === "paper" && (
                     <div className="rounded-md bg-layer-transparent-hover" data-testid="inventory-pad">
                       <PanelPaper object={PAD_OBJECT} room={room} onClose={() => onPad(false)} />

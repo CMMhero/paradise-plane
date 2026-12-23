@@ -29,12 +29,14 @@ export type VehiclePose = {
   wheel: number;
   /** Body dip in units: a bounce when moving, a nod on braking. */
   bob: number;
+  /** Body tilt on its springs, radians: tail down as it picks up speed, nose down as it brakes. */
+  pitch: number;
   braking: boolean;
   reversing: boolean;
   engine: boolean;
   /** Box truck: back doors open, 0..1. */
   doors: number;
-  /** Box truck: crates still in the back. Forklift: 1 while carrying one. */
+  /** Box truck: crates still in the back. Forklift: 1 while carrying one, less while it slides on. */
   load: number;
   /** Forklift: forks raised, 0..1. */
   lift: number;
@@ -70,22 +72,32 @@ const T_ARRIVE = 40;
 const ARRIVE_S = 22;
 const DOORS_S = 3;
 const TRIP_S = 15;
+/** When in a trip the crate passes from the truck to the forks. */
+const TAKE_AT_S = 4.7;
 const T_TRIPS = T_ARRIVE + ARRIVE_S + 2 + DOORS_S;
 const T_DONE = T_TRIPS + CRATES * TRIP_S + 2;
 const LEAVE_S = 14;
 
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
-const easeInOut = (t: number) => {
+const smooth = (t: number) => {
   const k = clamp01(t);
   return k * k * (3 - 2 * k);
 };
-/** Position along an eased move and its speed (units per second). */
-function move(from: number, to: number, t: number, duration: number): { x: number; speed: number } {
+/**
+ * Position along an eased move, its speed (units per second) and acceleration. A smootherstep: speed
+ * and acceleration are both 0 at the ends, so nothing sets off or stops with a jolt.
+ */
+function move(from: number, to: number, t: number, duration: number): { x: number; speed: number; pull: number } {
   const k = clamp01(t / duration);
-  const x = from + (to - from) * easeInOut(k);
-  const speed = k <= 0 || k >= 1 ? 0 : ((to - from) * 6 * k * (1 - k)) / duration;
-  return { x, speed };
+  const x = from + (to - from) * k * k * k * (k * (k * 6 - 15) + 10);
+  const speed = k <= 0 || k >= 1 ? 0 : ((to - from) * 30 * k * k * (1 - k) * (1 - k)) / duration;
+  const pull = ((to - from) * 60 * k * (1 - k) * (1 - 2 * k)) / (duration * duration);
+  return { x, speed, pull };
 }
+/** The tilt acceleration gives a body on its springs, by how soft they are. */
+const tilt = (pull: number, soft: number) => Math.max(-0.03, Math.min(0.03, -pull * soft));
+const TRUCK_SOFT = 0.0009;
+const FORK_SOFT = 0.00022;
 
 /** Which delivery `nowMs` falls in and how far into it, in seconds. */
 export function cycleAt(nowMs: number): { index: number; t: number } {
@@ -98,14 +110,15 @@ export const truckColour = (index: number): string => TRUCK_COLOURS[((index % 2)
 
 /** A damped nod after a stop that ended `since` seconds ago. */
 const nod = (since: number) => (since < 0 || since > 1.6 ? 0 : Math.sin(since * 9) * Math.exp(-since * 3.2) * 2.2);
-/** A light bounce while rolling, faster with speed. */
-const roll = (s: number, speed: number, seed: number) =>
-  speed === 0 ? 0 : Math.sin(s * (6 + Math.abs(speed) / 40) + seed) * Math.min(1, Math.abs(speed) / 120) * 0.9;
+/** A light bounce over the yard's bumps, which lie where they lie: it follows the ground covered. */
+const roll = (x: number, speed: number, seed: number) =>
+  speed === 0
+    ? 0
+    : (Math.sin(x / 11 + seed) * 0.6 + Math.sin(x / 4.7 + seed * 2) * 0.3) * Math.min(1, Math.abs(speed) / 120);
 
 /** The delivery truck now, or null while it is away. */
 export function deliveryTruck(nowMs: number): VehiclePose | null {
   const { index, t } = cycleAt(nowMs);
-  const s = nowMs / 1000;
   const base = {
     id: "delivery",
     kind: "boxtruck" as const,
@@ -125,7 +138,8 @@ export function deliveryTruck(nowMs: number): VehiclePose | null {
       x: m.x,
       speed: m.speed,
       wheel: wheelAt(m.x),
-      bob: roll(s, m.speed, 1),
+      bob: roll(m.x, m.speed, 1),
+      pitch: tilt(m.pull, TRUCK_SOFT),
       braking: k > 0.6,
       reversing: true,
       engine: true,
@@ -134,15 +148,17 @@ export function deliveryTruck(nowMs: number): VehiclePose | null {
     };
   }
   if (t < T_DONE) {
-    const doorsOpen = clamp01((t - (T_ARRIVE + ARRIVE_S + 2)) / DOORS_S);
-    const doorsShut = clamp01((t - (T_DONE - DOORS_S)) / DOORS_S);
-    const taken = Math.min(CRATES, Math.max(0, Math.floor((t - T_TRIPS + TRIP_S * 0.45) / TRIP_S)));
+    const doorsOpen = smooth((t - (T_ARRIVE + ARRIVE_S + 2)) / DOORS_S);
+    const doorsShut = smooth((t - (T_DONE - DOORS_S)) / DOORS_S);
+    // Gone from the back at the moment the forks take it.
+    const taken = Math.min(CRATES, Math.max(0, Math.floor((t - T_TRIPS - TAKE_AT_S) / TRIP_S) + 1));
     return {
       ...base,
       x: PARKED_TRUCK_X,
       speed: 0,
       wheel: wheelAt(PARKED_TRUCK_X),
       bob: nod(t - (T_ARRIVE + ARRIVE_S)),
+      pitch: 0,
       braking: true,
       reversing: false,
       engine: true,
@@ -152,14 +168,16 @@ export function deliveryTruck(nowMs: number): VehiclePose | null {
   }
   // Driving out forwards, picking up speed.
   const k = clamp01((t - T_DONE) / LEAVE_S);
-  const x = PARKED_TRUCK_X + (OUTSIDE_X - PARKED_TRUCK_X) * k * k;
-  const speed = ((OUTSIDE_X - PARKED_TRUCK_X) * 2 * k) / LEAVE_S;
+  const x = PARKED_TRUCK_X + (OUTSIDE_X - PARKED_TRUCK_X) * k * k * k;
+  const speed = ((OUTSIDE_X - PARKED_TRUCK_X) * 3 * k * k) / LEAVE_S;
+  const pull = ((OUTSIDE_X - PARKED_TRUCK_X) * 6 * k) / (LEAVE_S * LEAVE_S);
   return {
     ...base,
     x,
     speed,
     wheel: wheelAt(x),
-    bob: roll(s, speed, 2),
+    bob: roll(x, speed, 2),
+    pitch: tilt(pull, TRUCK_SOFT * 0.7),
     braking: false,
     reversing: false,
     engine: true,
@@ -171,8 +189,7 @@ export function deliveryTruck(nowMs: number): VehiclePose | null {
 /** The forklift now: parked by the dock, or on one of its trips to the truck's tail and back. */
 export function forklift(nowMs: number): VehiclePose {
   const { t } = cycleAt(nowMs);
-  const s = nowMs / 1000;
-  const pose = (x: number, speed: number, load: number, lift: number, reversing: boolean): VehiclePose => ({
+  const pose = (x: number, speed: number, load: number, lift: number, reversing: boolean, pull = 0): VehiclePose => ({
     id: "forklift",
     kind: "forklift",
     x,
@@ -181,7 +198,8 @@ export function forklift(nowMs: number): VehiclePose {
     colour: "#e9b824",
     speed,
     wheel: x / WHEEL_R.forklift,
-    bob: roll(s, speed, 3) * 0.6,
+    bob: roll(x, speed, 3) * 0.6,
+    pitch: tilt(pull, FORK_SOFT),
     braking: speed === 0 && load > 0,
     reversing,
     engine: speed !== 0 || (t >= T_TRIPS && t < T_DONE),
@@ -197,16 +215,17 @@ export function forklift(nowMs: number): VehiclePose {
   // a moment inside, and (after the last crate) out again to the parking spot.
   if (u < 4) {
     const m = move(start, FORK_PICK_X, u, 4);
-    return pose(m.x, m.speed, 0, 0, false);
+    return pose(m.x, m.speed, 0, 0, false, m.pull);
   }
-  if (u < 5.5) return pose(FORK_PICK_X, 0, (u - 4) / 1.5 > 0.4 ? 1 : 0, clamp01((u - 4) / 1.2), false);
+  // The forks go up; the crate slides out of the truck onto them.
+  if (u < 5.5) return pose(FORK_PICK_X, 0, smooth((u - TAKE_AT_S) / 0.6), smooth((u - 4) / 1.2), false);
   if (u < 10.5) {
     const m = move(FORK_PICK_X, FORK_INSIDE_X, u - 5.5, 5);
-    return pose(m.x, m.speed, 1, 1, true);
+    return pose(m.x, m.speed, 1, 1, true, m.pull);
   }
   if (trip < CRATES - 1 || u < 12) return pose(FORK_INSIDE_X, 0, 0, 0, false);
   const m = move(FORK_INSIDE_X, FORK_PARK_X, u - 12, 3);
-  return pose(m.x, m.speed, 0, 0, false);
+  return pose(m.x, m.speed, 0, 0, false, m.pull);
 }
 
 /** The vehicles that never move, on their parking blocks. */
@@ -222,6 +241,7 @@ export function parkedVehicles(nowMs: number): VehiclePose[] {
     speed: 0,
     wheel: 0,
     bob: 0,
+    pitch: 0,
     braking: false,
     reversing: false,
     engine: false,

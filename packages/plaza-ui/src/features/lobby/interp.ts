@@ -14,7 +14,9 @@ import { TICK_HZ, WALK_SPEED, type LobbyFacing, type Point } from "@plaza/contra
  * The server sends a tick at least every quarter second even when nobody moves, so the timeline
  * always knows how far the server's clock has got. If nothing arrives at all (a stall), the render
  * time stops `EXTRAPOLATE_MS` past the newest tick instead of running on into the unknown; when
- * the backlog arrives it plays on from there and catches up slightly faster than real time.
+ * the backlog arrives it plays on from there and catches up faster than real time, within about a
+ * second. Further behind than `SKIP_MS` (the tab or the phone slept) nothing is replayed: everyone
+ * is shown where they are now.
  */
 
 const TICK_MS = 1000 / TICK_HZ;
@@ -32,8 +34,12 @@ export const MAX_DELAY_MS = 400;
 /** The render clock speeds up or slows down by at most this share while the delay adapts... */
 const SLEW = 0.08;
 /** ...and by up to this much more while it catches up after a stall, growing with how far behind it is. */
-const CATCH_UP_SLEW = 0.22;
-const CATCH_UP_SPAN_MS = 2_000;
+const CATCH_UP_SLEW = 1.5;
+const CATCH_UP_SPAN_MS = 700;
+/** Behind by less than this is jitter, not a stall: only `SLEW` applies. */
+const CATCH_UP_FROM_MS = 150;
+/** Behind by more than this, the past is skipped. */
+const SKIP_MS = 1_200;
 /** Deliveries remembered for the delay estimate. */
 const WINDOW = 90;
 export const EXTRAPOLATE_MS = 250;
@@ -95,8 +101,12 @@ export function renderTime(timeline: Timeline, now: number): number {
     timeline.ready = true;
   } else {
     const behind = timeline.lag - target;
-    const slew = SLEW + (behind > 0 ? CATCH_UP_SLEW * Math.min(1, behind / CATCH_UP_SPAN_MS) : 0);
-    timeline.lag += Math.min(slew * dt, Math.max(-SLEW * dt, target - timeline.lag));
+    if (behind > SKIP_MS) timeline.lag = target;
+    else {
+      const late = Math.max(0, behind - CATCH_UP_FROM_MS);
+      const slew = SLEW + CATCH_UP_SLEW * Math.min(1, late / CATCH_UP_SPAN_MS);
+      timeline.lag += Math.min(SLEW * dt, Math.max(-slew * dt, target - timeline.lag));
+    }
   }
   // Starved (a stall): wait at the edge of what is known instead of running past it.
   const edge = timeline.newest + EXTRAPOLATE_MS;

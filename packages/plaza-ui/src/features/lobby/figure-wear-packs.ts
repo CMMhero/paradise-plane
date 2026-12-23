@@ -1,7 +1,6 @@
-import { AVATAR_RADIUS, type LobbyExtra, type LobbyFacing, type LobbyGlasses, type LobbyHat } from "@plaza/contracts";
-import type { ExtraLayer } from "./figure-draw";
+import type { LobbyFacing, LobbyGlasses, LobbyHat } from "@plaza/contracts";
 import { ball, capsule, celShade, lighten, shade } from "./figure-kit";
-import { crownDome, frame, hatBand, hatBrim, lensX, pom } from "./figure-wear";
+import { crownDome, frame, hatBand, hatBrim, lensX, pom, sideNape, sidePeak } from "./figure-wear";
 
 /**
  * The item packs (p244): hats, glasses and accessories, in the same shape as `figure-wear-looks.ts`.
@@ -18,8 +17,6 @@ import { crownDome, frame, hatBand, hatBrim, lensX, pom } from "./figure-wear";
 type Ctx = CanvasRenderingContext2D;
 const TAU = Math.PI * 2;
 const SIDES = [-1, 1] as const;
-/** The head's radius (`HEAD_R` in figure-draw.ts, which imports this file, so it is not imported back). */
-const HEAD = AVATAR_RADIUS * 0.72;
 
 export function dot(ctx: Ctx, x: number, y: number, r: number, fill: string) {
   ctx.fillStyle = fill;
@@ -100,9 +97,7 @@ function peak(ctx: Ctx, r: number, side: number, facing: LobbyFacing, fill: stri
     hatBrim(ctx, r, y, 0.92, 0.2, fill);
     return;
   }
-  const s = side >= 0 ? 1 : -1;
-  box(ctx, s >= 0 ? r * 0.2 : -r * 1.5, y, r * 1.3, r * 0.26, r * 0.13, celShade(fill, 0.34));
-  box(ctx, s >= 0 ? r * 0.2 : -r * 1.5, y - r * 0.08, r * 1.3, r * 0.22, r * 0.11, fill);
+  sidePeak(ctx, r, side >= 0 ? 1 : -1, y - r * 0.08, fill, 1.42);
 }
 
 /**
@@ -110,10 +105,14 @@ function peak(ctx: Ctx, r: number, side: number, facing: LobbyFacing, fill: stri
  * over the back of the skull. Hats that hide the hair draw this so no bald patch shows.
  */
 export function coverBack(ctx: Ctx, r: number, side: number, facing: LobbyFacing, fill: string) {
+  if (facing === "down") return;
+  if (facing !== "up") {
+    sideNape(ctx, r, side, fill, 1.08);
+    return;
+  }
   ctx.fillStyle = fill;
   ctx.beginPath();
-  if (facing === "up") ctx.roundRect(-r * 1.1, -r * 0.6, r * 2.2, r * 1.2, [0, 0, r * 0.55, r * 0.55]);
-  else if (facing !== "down") ctx.ellipse(-side * r * 0.44, -r * 0.16, r * 0.62, r * 0.6, 0, 0, TAU);
+  ctx.roundRect(-r * 1.1, -r * 0.6, r * 2.2, r * 1.2, [0, 0, r * 0.55, r * 0.55]);
   ctx.fill();
 }
 
@@ -171,23 +170,29 @@ export const PACK_HATS: Record<PackHat, (ctx: Ctx, r: number, side: number, faci
     oval(ctx, kx + r * 0.3, -r * 1.36, r * 0.36, r * 0.24, base, 0.5);
     pom(ctx, kx, -r * 1.34, r * 0.17, shade(base, -0.1));
   },
-  earmuffs(ctx, r) {
-    // A fat band over the crown, a fluffy muff over each ear.
+  earmuffs(ctx, r, side, facing) {
+    // A fat band over the crown, a fluffy muff over each ear (the near one alone, side on).
+    const pink = "#f9a8d4";
+    const sideways = facing === "left" || facing === "right";
+    const near = -side * r * 0.62;
     ctx.strokeStyle = "#cbd5e1";
     ctx.lineWidth = 2.4;
     ctx.lineCap = "round";
     ctx.beginPath();
-    ctx.ellipse(0, -r * 0.05, r * 1.1, r * 1.02, 0, Math.PI * 1.06, Math.PI * 1.94);
+    if (sideways) {
+      ctx.moveTo(near, 0);
+      ctx.quadraticCurveTo(near - side * r * 0.04, -r * 0.7, near + side * r * 0.36, -r * 1.02);
+    } else ctx.ellipse(0, -r * 0.05, r * 1.1, r * 1.02, 0, Math.PI * 1.06, Math.PI * 1.94);
     ctx.stroke();
     ctx.lineCap = "butt";
-    for (const s of SIDES) {
-      const x = s * r * 1.04;
+    for (const x of sideways ? [near] : [-r * 1.04, r * 1.04]) {
+      const k = sideways ? 1.2 : 1;
       // A bumpy outline in the muff colour, then the round muff with its shade crescent.
       for (let i = 0; i < 8; i++) {
         const a = (i * TAU) / 8;
-        dot(ctx, x + Math.cos(a) * r * 0.24, r * 0.06 + Math.sin(a) * r * 0.26, r * 0.15, "#f9a8d4");
+        dot(ctx, x + Math.cos(a) * r * 0.24 * k, r * 0.06 + Math.sin(a) * r * 0.26 * k, r * 0.15 * k, pink);
       }
-      ball(ctx, x, r * 0.06, r * 0.3, r * 0.32, "#f9a8d4", celShade("#f9a8d4", 0.26));
+      ball(ctx, x, r * 0.06, r * 0.3 * k, r * 0.32 * k, pink, celShade(pink, 0.26));
     }
   },
   bowler(ctx, r, side, facing) {
@@ -624,298 +629,5 @@ export const PACK_GLASSES: Record<PackGlasses, (ctx: Ctx, r: number, dx: number)
       poly(ctx, "rgba(91,33,182,0.4)", x, r * 0.03, x - r * 0.21, r * 0.21, x, r * 0.33);
     }
     frame(ctx, r, dx, "#7c3aed");
-  },
-};
-
-type PackExtra = Extract<
-  LobbyExtra,
-  | "belt-bag"
-  | "clipboard"
-  | "headset"
-  | "umbrella"
-  | "plushie"
-  | "skateboard"
-  | "lantern"
-  | "spirit-orb"
-  | "mech-wings"
-  | "floating-books"
-  | "vr-controllers"
->;
-
-/** The side a hand-held thing shows on: the screen's left side on facing left, else the right. */
-const handSide = (facing: LobbyFacing) => (facing === "left" ? -1 : 1);
-
-/** One VR hand controller: a grip with a tracking ring, held at (x, y). */
-function controller(ctx: Ctx, x: number, y: number, s: number) {
-  capsule(ctx, x, y, x - s * 0.6, y + 4.6, 1.8, "#1f2937");
-  ctx.strokeStyle = "#e5e7eb";
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.ellipse(x + s * 0.6, y - 2, 3, 2.2, s * 0.5, 0, TAU);
-  ctx.stroke();
-  dot(ctx, x, y - 0.6, 1.5, "#374151");
-  dot(ctx, x + s * 0.2, y - 0.9, 0.6, "#22d3ee");
-}
-
-export const PACK_EXTRAS: Record<PackExtra, ExtraLayer> = {
-  "vr-controllers": {
-    front(ctx, t, _hy, facing) {
-      if (facing === "up") return;
-      // One in each hand, rings up.
-      const y = t.y + t.h * 0.78;
-      for (const s of SIDES) controller(ctx, s * (t.w / 2 + 1.6), y, s);
-    },
-  },
-  "belt-bag": {
-    front(ctx, t, _hy, facing) {
-      // Slung across the chest, the bag at the front.
-      line(ctx, "#1f2937", 1.6, t.x + t.w * 0.1, t.y + 1, t.x + t.w * 0.9, t.y + t.h * 0.6);
-      if (facing === "up") return;
-      const x = t.x + t.w * 0.26;
-      const y = t.y + t.h * 0.3;
-      celBox(ctx, x, y, 9.4, 5.4, 2.6, "#14b8a6");
-      box(ctx, x + 1, y + 1.3, 7.4, 0.8, 0.4, "#0f766e");
-      dot(ctx, x + 7.8, y + 1.7, 0.8, "#e5e7eb");
-    },
-  },
-  clipboard: {
-    front(ctx, t, _hy, facing) {
-      if (facing === "up") return;
-      const s = handSide(facing);
-      const x = s * (t.w / 2 - 1);
-      const y = t.y + t.h * 0.35;
-      celBox(ctx, x - 4, y, 8, 11, 1, "#a16207");
-      ctx.fillStyle = "#fbfaf6";
-      ctx.fillRect(x - 3.2, y + 1.6, 6.4, 8);
-      box(ctx, x - 1.8, y - 0.8, 3.6, 2.2, 0.6, "#9aa3ab");
-      for (let i = 0; i < 3; i++) box(ctx, x - 2.4, y + 3.6 + i * 2, i === 2 ? 3 : 4.8, 0.8, 0.4, "#94a3b8");
-      line(ctx, "#16a34a", 0.9, x - 2.6, y + 2.6, x - 2.1, y + 3.1, x - 1.3, y + 2.1);
-    },
-  },
-  headset: {
-    over(ctx, _t, hy) {
-      // A call-centre headset sized to the wide head: a band, two pads and a boom mic.
-      ctx.strokeStyle = "#334155";
-      ctx.lineWidth = 2.2;
-      ctx.lineCap = "round";
-      ctx.beginPath();
-      ctx.ellipse(0, hy, HEAD * 1.1, HEAD * 1.02, 0, Math.PI * 1.06, Math.PI * 1.94);
-      ctx.stroke();
-      for (const s of SIDES) box(ctx, s * HEAD * 1.07 - 2.6, hy - 3.6, 5.2, 7.6, 2.4, "#1e293b");
-      ctx.lineWidth = 1.3;
-      ctx.beginPath();
-      ctx.moveTo(HEAD * 1.07, hy + 3);
-      ctx.quadraticCurveTo(HEAD * 0.95, hy + HEAD * 0.75, HEAD * 0.32, hy + HEAD * 0.7);
-      ctx.stroke();
-      ctx.lineCap = "butt";
-      dot(ctx, HEAD * 0.3, hy + HEAD * 0.7, 1.5, "#ef4444");
-    },
-  },
-  umbrella: {
-    front(ctx, t, _hy, facing) {
-      if (facing === "up") return;
-      // Furled and carried like a cane: the tip on the floor, the crook in the hand.
-      const s = handSide(facing);
-      const x = s * (t.w / 2 + 2.5);
-      const y = t.y + t.h * 0.7;
-      const floor = t.y + t.h + 14;
-      poly(
-        ctx,
-        "#2563eb",
-        x - 0.4,
-        y + 2,
-        x + 0.4,
-        y + 2,
-        x + 2.6,
-        y + 7,
-        x + 0.6,
-        floor - 3,
-        x - 0.6,
-        floor - 3,
-        x - 2.6,
-        y + 7,
-      );
-      poly(ctx, celShade("#2563eb", 0.3), x + 0.3, y + 2.4, x + 2.6, y + 7, x + 0.6, floor - 3, x + 0.1, floor - 3);
-      line(ctx, "#facc15", 1.3, x - 2.3, y + 7.4, x + 2.3, y + 7.4);
-      line(ctx, "#374151", 1.1, x, floor - 3, x, floor);
-      line(ctx, "#374151", 1.2, x, y + 2, x, y - 1);
-      ctx.strokeStyle = "#7c4a21";
-      ctx.lineWidth = 1.9;
-      ctx.lineCap = "round";
-      ctx.beginPath();
-      ctx.arc(x - s * 1.8, y - 1, 1.8, s > 0 ? 0 : Math.PI, s > 0 ? Math.PI : 0, s < 0);
-      ctx.stroke();
-      ctx.lineCap = "butt";
-    },
-  },
-  plushie: {
-    front(ctx, t, _hy, facing) {
-      if (facing === "up") return;
-      const s = handSide(facing);
-      const x = s * (t.w / 2 - 0.5);
-      const y = t.y + t.h * 0.55;
-      const fur = "#c08457";
-      const shadeFur = celShade(fur, 0.26);
-      for (const k of SIDES) dot(ctx, x + k * 3.2, y - 6.2, 1.7, fur);
-      ball(ctx, x, y + 1.4, 4, 4, fur, shadeFur);
-      ball(ctx, x, y - 3.6, 3.4, 3.4, fur, shadeFur);
-      dot(ctx, x, y + 1.6, 2.4, "#e9c9a5");
-      dot(ctx, x, y - 2.6, 1.4, "#e9c9a5");
-      for (const k of SIDES) dot(ctx, x + k * 1.3, y - 4.3, 0.6, "#1f2937");
-      dot(ctx, x, y - 2.9, 0.55, "#1f2937");
-      // A little bow.
-      poly(ctx, "#ef4444", x, y - 0.6, x - 2.4, y - 1.9, x - 2.4, y + 0.7);
-      poly(ctx, "#ef4444", x, y - 0.6, x + 2.4, y - 1.9, x + 2.4, y + 0.7);
-      dot(ctx, x, y - 0.6, 0.8, "#b91c1c");
-    },
-  },
-  skateboard: {
-    onTopFromBehind: true,
-    back(ctx, t) {
-      // Strapped across the back on a slant, so the nose and tail show past the shoulders.
-      ctx.save();
-      ctx.translate(t.x + t.w * 0.5, t.y + t.h * 0.5);
-      ctx.rotate(-1.05);
-      box(ctx, -3.6, -17, 7.2, 34, 3.6, "#1f2937");
-      box(ctx, -3, -16.4, 6, 32.8, 3, "#f97316");
-      ctx.fillStyle = "#fde047";
-      ctx.fillRect(-3, -2, 6, 3);
-      for (const y of [-12, 12]) {
-        ctx.fillStyle = "#9aa3ab";
-        ctx.fillRect(-4.4, y - 0.8, 8.8, 1.6);
-        dot(ctx, -4.6, y, 1.5, "#e5e7eb");
-        dot(ctx, 4.6, y, 1.5, "#e5e7eb");
-      }
-      ctx.restore();
-    },
-    front(ctx, t, _hy, facing) {
-      if (facing === "up") return;
-      line(ctx, "#111827", 1.5, t.x + t.w * 0.2, t.y, t.x + t.w * 0.8, t.y + t.h * 0.75);
-    },
-  },
-  lantern: {
-    front(ctx, t, _hy, facing) {
-      if (facing === "up") return;
-      const s = handSide(facing);
-      const x = s * (t.w / 2 + 3);
-      const y = t.y + t.h * 0.25;
-      line(ctx, "#6b4423", 1.2, x - s * 1, y + 10, x, y - 2);
-      // Its light in two flat, hard-edged steps (no soft glow).
-      dot(ctx, x, y - 6, 9, "rgba(255,200,120,0.16)");
-      dot(ctx, x, y - 6, 6.6, "rgba(255,200,120,0.22)");
-      ball(ctx, x, y - 6, 4.2, 5, "#ef4444", celShade("#ef4444", 0.28));
-      for (const k of [-2, 2]) {
-        ctx.strokeStyle = "#b91c1c";
-        ctx.lineWidth = 0.8;
-        ctx.beginPath();
-        ctx.ellipse(x, y - 6, Math.abs(k), 5, 0, 0, TAU);
-        ctx.stroke();
-      }
-      box(ctx, x - 2.4, y - 11.8, 4.8, 1.5, 0.6, "#1f2937");
-      box(ctx, x - 2.4, y - 1.6, 4.8, 1.5, 0.6, "#1f2937");
-      line(ctx, "#facc15", 0.9, x, y - 0.2, x, y + 2.2);
-    },
-  },
-  "spirit-orb": {
-    over(ctx, t, hy) {
-      // A blue wisp floating beside the head, a tail trailing below it, in a hard two-step halo.
-      const x = t.x + t.w + 7;
-      const y = hy - 4;
-      dot(ctx, x, y, 7, "rgba(56,189,248,0.16)");
-      dot(ctx, x, y, 5.2, "rgba(56,189,248,0.26)");
-      const wisp = (c: Ctx) => {
-        c.moveTo(x - 3.4, y);
-        c.arc(x, y, 3.4, Math.PI, 0);
-        c.quadraticCurveTo(x + 3, y + 4, x - 1.5, y + 8);
-        c.quadraticCurveTo(x - 0.5, y + 4, x - 3.4, y);
-      };
-      ctx.fillStyle = "#93d4f5";
-      ctx.beginPath();
-      wisp(ctx);
-      ctx.fill();
-      ctx.save();
-      ctx.clip();
-      ctx.translate(-0.9, -0.8);
-      ctx.fillStyle = "#e0f2fe";
-      ctx.beginPath();
-      wisp(ctx);
-      ctx.fill();
-      ctx.restore();
-      dot(ctx, x - 1.1, y - 0.6, 0.7, "#0c4a6e");
-      dot(ctx, x + 1.1, y - 0.6, 0.7, "#0c4a6e");
-    },
-  },
-  "mech-wings": {
-    // From behind the wing pack and its arms sit over the back.
-    onTopFromBehind: true,
-    back(ctx, t) {
-      for (const s of SIDES) {
-        const x = t.x + t.w / 2 + s * 4;
-        const y = t.y + 3;
-        // A jointed arm with three flat metal blades and a light at each tip.
-        capsule(ctx, x, y, x + s * 7, y - 7, 2, "#64748b");
-        dot(ctx, x, y, 2.2, "#475569");
-        dot(ctx, x + s * 7, y - 7, 1.8, "#94a3b8");
-        for (let i = 0; i < 3; i++) {
-          const ex = x + s * (10 + i * 4);
-          const ey = y - 9 + i * 6;
-          poly(
-            ctx,
-            i === 1 ? "#cbd5e1" : "#94a3b8",
-            x + s * 7,
-            y - 7 + i * 1.5,
-            ex,
-            ey - 1.6,
-            ex + s * 1.5,
-            ey,
-            x + s * 7,
-            y - 4 + i * 1.5,
-          );
-          poly(
-            ctx,
-            celShade(i === 1 ? "#cbd5e1" : "#94a3b8", 0.3),
-            x + s * 7,
-            y - 4.6 + i * 1.5,
-            ex + s * 0.8,
-            ey - 0.6,
-            ex + s * 1.5,
-            ey,
-            x + s * 7,
-            y - 4 + i * 1.5,
-          );
-          dot(ctx, ex + s * 0.6, ey - 0.6, 1, "#22d3ee");
-        }
-      }
-      box(ctx, t.x + t.w / 2 - 4, t.y, 8, t.h * 0.7, 2, "#334155");
-      dot(ctx, t.x + t.w / 2, t.y + 4, 1.6, "#22d3ee");
-    },
-  },
-  "floating-books": {
-    over(ctx, t, hy) {
-      // Three open books drifting round the head.
-      const books = [
-        { x: t.x - 6, y: hy + 1, rot: -0.3, c: "#b91c1c" },
-        { x: t.x + t.w + 6, y: hy - 5, rot: 0.25, c: "#1d4ed8" },
-        { x: t.x - 3, y: hy - 11, rot: 0.15, c: "#15803d" },
-      ];
-      for (const b of books) {
-        ctx.save();
-        ctx.translate(b.x, b.y);
-        ctx.rotate(b.rot);
-        poly(ctx, b.c, -5, -2.8, 0, -1.8, 5, -2.8, 5, 2.6, 0, 3.6, -5, 2.6);
-        poly(ctx, "#fbfaf6", -4.4, -2.4, 0, -1.4, 0, 2.8, -4.4, 1.8);
-        poly(ctx, "#e6e0d2", 0, -1.4, 4.4, -2.4, 4.4, 1.8, 0, 2.8);
-        for (const k of [-0.4, 1.2]) {
-          line(ctx, "#a3a3a3", 0.6, -3.4, k - 0.5, -1, k);
-          line(ctx, "#a3a3a3", 0.6, 1, k, 3.4, k - 0.5);
-        }
-        ctx.restore();
-      }
-      for (const [x, y] of [
-        [t.x - 2, hy - 10],
-        [t.x + t.w + 2, hy + 1],
-      ] as const)
-        star4(ctx, x, y, 1.4, "#fde68a");
-    },
   },
 };

@@ -2,6 +2,7 @@ import {
   CUSTOM_TINT_LEVEL,
   DEFAULT_AVATAR,
   DEFAULT_STYLES,
+  contextFrom,
   rulesLabel,
   rulesOpen,
   TITLES,
@@ -23,6 +24,9 @@ import {
   LOBBY_NOSES,
   LOBBY_OUTFITS,
   LOBBY_PANTS,
+  LOBBY_PET_COATS,
+  LOBBY_PET_EXTRAS,
+  LOBBY_PET_SIZES,
   LOBBY_PETS,
   LOBBY_SHOES,
   LOBBY_SKINS,
@@ -30,6 +34,7 @@ import {
   randomLook,
   AVATAR_BORDERS,
   NAME_STYLES,
+  PET_NAME_MAX,
   type CosmeticDef,
   type AvatarUnlocks,
   type LobbyAvatar,
@@ -64,6 +69,8 @@ import {
   SKIN_NAMES,
 } from "./avatar-parts";
 import { AvatarPreview, AvatarThumb, type ThumbZoom } from "./avatar-preview";
+import { coatName } from "./figure-pets-coats";
+import { PetPreview, type PetMode } from "./pet-preview";
 import { AutosaveSlot, PresetList } from "./look-presets";
 import { ThemePicks } from "./theme-picker";
 import { StylePicks, type StyleOption } from "./look-styles";
@@ -88,7 +95,7 @@ const TABS = [
   ["hair", "Hair"],
   ["clothes", "Clothes"],
   ["wear", "Wear"],
-  ["fun", "Pet & aura"],
+  ["fun", "Pet"],
   ["styles", "Styles"],
 ] as const;
 
@@ -115,7 +122,8 @@ const CHOOSERS: readonly {
   { field: "hat", legend: "Hat", options: LOBBY_HATS, zoom: "head" },
   { field: "glasses", legend: "Glasses", options: LOBBY_GLASSES, zoom: "head" },
   { field: "extra", legend: "Extra", options: LOBBY_EXTRAS, zoom: "body" },
-  { field: "pet", legend: "Pet", options: LOBBY_PETS, zoom: "all" },
+  { field: "pet", legend: "Pet", options: LOBBY_PETS, zoom: "pet" },
+  { field: "pet_extra", legend: "Pet accessory", options: LOBBY_PET_EXTRAS, zoom: "pet" },
   { field: "aura", legend: "Aura", options: LOBBY_AURAS, zoom: "all" },
 ];
 const chooser = (field: PartField) => CHOOSERS.find((c) => c.field === field)!;
@@ -301,6 +309,7 @@ function PartChoices<K extends PartField>({
   zoom,
   onPick,
   gate = OPEN_GATE,
+  names,
 }: {
   field: K;
   legend: string;
@@ -311,8 +320,10 @@ function PartChoices<K extends PartField>({
   zoom: ThumbZoom;
   onPick: (value: LobbyAvatar[K]) => void;
   gate?: Gate;
+  /** Words for the choices when they depend on the rest of the look (a coat on this species). */
+  names?: Record<string, string>;
 }) {
-  const labels: Record<string, string> = PARTS[field];
+  const labels: Record<string, string> = names ?? PARTS[field];
   return (
     <fieldset className="flex min-w-0 flex-col gap-2">
       <legend className={legendClass}>{legend}</legend>
@@ -469,6 +480,76 @@ function Swatches({
   );
 }
 
+const PET_MODES: readonly (readonly [PetMode, string])[] = [
+  ["walk", "Walk"],
+  ["sit", "Rest"],
+  ["nap", "Nap"],
+];
+
+/** The pet, large and moving, and its name. The name is kept once you stop typing, press Enter or leave the box. */
+function PetCard({
+  look,
+  name,
+  onName,
+}: {
+  look: LobbyAvatar;
+  name: string | null;
+  onName: (name: string | null) => void;
+}) {
+  const [mode, setMode] = useState<PetMode>("sit");
+  /** What is in the box while it differs from the name kept; null shows that name (masked, undone, worn). */
+  const [typing, setTyping] = useState<string | null>(null);
+  const wait = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const keep = (text: string | null) => {
+    clearTimeout(wait.current);
+    setTyping(null);
+    if (text === null) return;
+    const next = text.replace(/\s+/g, " ").trim() || null;
+    if (next !== name) onName(next);
+  };
+  useEffect(() => () => clearTimeout(wait.current), []);
+  return (
+    <>
+      {/* Stays in view while the choices scroll under it. */}
+      <div className="sticky -top-4 z-10 -mx-1 bg-surface-1 px-1 pt-2 pb-1">
+        <PetPreview avatar={look} mode={mode} />
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="flex gap-1" role="group" aria-label="What the pet does in the preview">
+          {PET_MODES.map(([value, label]) => (
+            <Button
+              key={value}
+              variant={mode === value ? "secondary" : "ghost"}
+              className="h-9 px-3 text-13"
+              aria-pressed={mode === value}
+              onClick={() => setMode(value)}
+            >
+              {label}
+            </Button>
+          ))}
+        </div>
+        <Input
+          aria-label="Pet name"
+          placeholder="Name your pet"
+          value={typing ?? name ?? ""}
+          maxLength={PET_NAME_MAX}
+          autoComplete="off"
+          className="min-w-32 flex-1"
+          onChange={(event) => {
+            const text = event.target.value;
+            setTyping(text);
+            clearTimeout(wait.current);
+            wait.current = setTimeout(() => keep(text), 900);
+          }}
+          onBlur={() => keep(typing)}
+          onKeyDown={(event) => event.key === "Enter" && keep(typing)}
+        />
+      </div>
+      <p className="text-12 text-secondary">Everyone sees the name under your pet when you stand still.</p>
+    </>
+  );
+}
+
 type Props = {
   avatar: LobbyAvatar;
   initials: string;
@@ -506,6 +587,7 @@ export function AvatarCustomiser({ avatar, initials, photoUrl, unlocks }: Props)
   const [facing, setFacing] = useState<LobbyFacing | null>(null);
   const [recent, setRecent] = useState<Recent[]>(() => readRecent());
   const based = useRef(avatar);
+  const tabsRef = useRef<HTMLDivElement>(null);
 
   // The latest values for the debounced save, which outlives the render that scheduled it.
   const draftRef = useRef(draft);
@@ -655,7 +737,16 @@ export function AvatarCustomiser({ avatar, initials, photoUrl, unlocks }: Props)
     if (unlocks && levelNow !== undefined && need !== undefined && /^#[0-9a-f]{6}$/.test(value) && levelNow < need) {
       const palette = field === "hair_color" ? LOBBY_HAIR_COLORS : field === "eye_color" ? LOBBY_EYE_COLORS : [];
       if (!(palette as readonly string[]).includes(value))
-        return { field, value, level: need, seasons: [], badge: null, pack: null };
+        return {
+          field,
+          value,
+          level: need,
+          seasons: [],
+          badge: null,
+          pack: null,
+          price: null,
+          requirement: `Level ${need}`,
+        };
     }
     return null;
   };
@@ -681,7 +772,8 @@ export function AvatarCustomiser({ avatar, initials, photoUrl, unlocks }: Props)
     (value: LobbyAvatar[K]) =>
       change({ ...draft, [key]: value }, key in PARTS ? { field: key as PartField, value: String(value) } : undefined);
   const setTint =
-    (key: "hair_color" | "eye_color" | "outfit_color" | "pants_color" | "shoes_color") => (value: string | null) => {
+    (key: "hair_color" | "eye_color" | "outfit_color" | "pants_color" | "shoes_color" | "pet_tint") =>
+    (value: string | null) => {
       if (key === "hair_color" && value === null) return;
       if (value !== null) {
         const part = lockOf(key, value);
@@ -755,12 +847,10 @@ export function AvatarCustomiser({ avatar, initials, photoUrl, unlocks }: Props)
   const wornTitle = picked.title ?? equipped?.title ?? DEFAULT_STYLES.title;
   const titleOption = (def: CosmeticDef): StyleOption => {
     const data = collection.data;
-    const context = data?.context;
-    const open =
-      def.id === equipped?.title ||
-      (context !== undefined && rulesOpen(def.rules, { level: context.level, badges: context.badges }));
+    const context = data ? contextFrom(data.context) : undefined;
+    const open = def.id === equipped?.title || (context !== undefined && rulesOpen(def.rules, context));
     const name = (code: string) => data?.achievements.find((a) => a.code === code)?.name ?? code;
-    return { def, locked: !open, requirement: rulesLabel(def.rules, name) };
+    return { def, locked: !open, requirement: rulesLabel(def.rules, name, context) };
   };
   const pickStyle = (key: keyof Picks) => (id: string) => {
     setFailure(null);
@@ -863,15 +953,24 @@ export function AvatarCustomiser({ avatar, initials, photoUrl, unlocks }: Props)
           ))}
         </div>
       ) : (
-        <Tabs defaultValue="body" className="flex min-w-0 flex-col gap-3">
+        <Tabs
+          defaultValue="body"
+          className="flex min-w-0 flex-col gap-3"
+          onValueChange={(tab) => {
+            // The pet has a preview of its own: bring it up, a phone would cut it off.
+            if (tab === "fun") requestAnimationFrame(() => tabsRef.current?.scrollIntoView?.({ block: "start" }));
+          }}
+        >
           {/* Four to a row, never a scroller: in the narrow Look panel a tab used to scroll out of sight. */}
-          <TabsList className="grid w-full grid-cols-4 overflow-visible sm:w-full">
-            {TABS.map(([value, label]) => (
-              <TabsTrigger key={value} value={value} className="min-w-0 px-1 text-13 sm:h-9 sm:flex-1">
-                {label}
-              </TabsTrigger>
-            ))}
-          </TabsList>
+          <div ref={tabsRef} className="scroll-mt-4">
+            <TabsList className="grid w-full grid-cols-4 overflow-visible sm:w-full">
+              {TABS.map(([value, label]) => (
+                <TabsTrigger key={value} value={value} className="min-w-0 px-1 text-13 sm:h-9 sm:flex-1">
+                  {label}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </div>
 
           <TabsContent value="looks" className="flex flex-col gap-4">
             <AutosaveSlot
@@ -1074,11 +1173,51 @@ export function AvatarCustomiser({ avatar, initials, photoUrl, unlocks }: Props)
             {parts("hat")}
             {parts("glasses")}
             {parts("extra")}
+            {parts("aura")}
           </TabsContent>
 
           <TabsContent value="fun" className="flex flex-col gap-4">
-            {parts("pet")}
-            {parts("aura")}
+            {draft.pet !== "none" && (
+              <>
+                <PetCard look={shown} name={draft.pet_name} onName={(pet_name) => change({ ...draft, pet_name })} />
+                <PartChoices
+                  field="pet_coat"
+                  legend="Coat"
+                  options={LOBBY_PET_COATS}
+                  zoom="pet"
+                  names={Object.fromEntries(
+                    LOBBY_PET_COATS.map((coat) => [
+                      coat,
+                      coatName(draft.pet as Exclude<typeof draft.pet, "none">, coat),
+                    ]),
+                  )}
+                  onPick={set("pet_coat")}
+                  {...grid}
+                />
+                <Swatches
+                  legend="Dye"
+                  name="lobby-pet-tint"
+                  field="pet_tint"
+                  gate={gate}
+                  value={draft.pet_tint}
+                  options={LOBBY_COLORS}
+                  names={COLOR_NAMES}
+                  onPick={setTint("pet_tint")}
+                  none="Coat's own"
+                  custom={{ sat: 0.6, light: 0.62, locked: null }}
+                />
+                {parts("pet_extra", "Accessory")}
+                <Choices
+                  legend="Size"
+                  name="lobby-pet-size"
+                  value={draft.pet_size}
+                  options={LOBBY_PET_SIZES}
+                  onPick={set("pet_size")}
+                  render={(size) => PARTS.pet_size[size]}
+                />
+              </>
+            )}
+            {parts("pet", draft.pet === "none" ? "Pet" : "Change pet")}
           </TabsContent>
 
           <TabsContent value="styles" className="flex flex-col gap-4">

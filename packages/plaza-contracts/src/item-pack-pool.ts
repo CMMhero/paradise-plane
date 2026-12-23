@@ -9,7 +9,7 @@
  * (`title:forklift-poet`) or an inventory item (`item:crystal-ball`). Keys are stored
  * (`item_owned.item_key`, `item_pull.item_key`), so one never changes meaning once shipped.
  *
- * Only items added in 2.44 are here: everything older keeps its level or achievement rule. An item
+ * Only items added in 2.44 and later are here: everything older keeps its level or achievement rule. An item
  * here opens only by owning it from a pack.
  */
 
@@ -86,6 +86,17 @@ export const PACK_ITEMS: readonly PackItemDef[] = [
   w("extra:mech-wings", "epic", "Mech wings"),
   w("extra:floating-books", "legendary", "Floating books"),
   w("extra:vr-controllers", "rare", "VR controllers"),
+  // Wardrobe: v2.46.
+  w("hair:aurora-waves", "legendary", "Aurora waves"),
+  w("outfit:pilot-suit", "rare", "Pilot suit"),
+  w("pants:galaxy-leggings", "uncommon", "Galaxy leggings"),
+  w("shoes:hover-shoes", "epic", "Hover shoes"),
+  w("hat:shark-hood", "uncommon", "Shark hood"),
+  w("hat:rain-cloud", "rare", "Rain cloud"),
+  w("hat:siger", "epic", "Siger crown"),
+  w("glasses:equaliser", "rare", "Equaliser shades"),
+  w("extra:star-wand", "rare", "Star wand"),
+  w("extra:dragon-wings", "epic", "Dragon wings"),
 
   // Gadget: inventory items.
   g("item:spinning-top", "common", "Spinning top"),
@@ -97,6 +108,12 @@ export const PACK_ITEMS: readonly PackItemDef[] = [
   g("item:crystal-ball", "epic", "Crystal ball"),
   g("item:lava-lamp", "epic", "Lava lamp"),
   g("item:dragon-egg", "legendary", "Dragon egg"),
+  g("item:pop-it", "common", "Pop-it"),
+  g("item:slime", "uncommon", "Slime"),
+  g("item:angklung", "uncommon", "Angklung"),
+  g("item:kendama", "rare", "Kendama"),
+  g("item:newtons-cradle", "rare", "Newton's cradle"),
+  g("item:party-popper", "epic", "Party popper"),
   // Gadget: pets.
   g("pet:hamster", "uncommon", "Hamster"),
   g("pet:hedgehog", "uncommon", "Hedgehog"),
@@ -104,6 +121,8 @@ export const PACK_ITEMS: readonly PackItemDef[] = [
   g("pet:axolotl", "rare", "Axolotl"),
   g("pet:jellyfish", "epic", "Jellyfish"),
   g("pet:phoenix", "legendary", "Phoenix"),
+  g("pet:forklift", "rare", "Mini forklift"),
+  g("pet:paradise-bird", "epic", "Bird of paradise"),
 
   // Style: avatar borders.
   s("border:vines", "common", "Ivy vines"),
@@ -112,18 +131,32 @@ export const PACK_ITEMS: readonly PackItemDef[] = [
   s("border:crystal", "rare", "Crystal facets"),
   s("border:galaxy", "epic", "Galaxy"),
   s("border:dragon-coil", "legendary", "Dragon coil"),
+  s("border:snow", "common", "Snowfall"),
+  s("border:neon-breath", "uncommon", "Breathing neon"),
+  s("border:equaliser", "uncommon", "Equaliser"),
+  s("border:kawung", "rare", "Batik kawung"),
+  s("border:koi", "epic", "Koi pond"),
+  s("border:sakura-fall", "epic", "Falling sakura"),
+  s("border:liquid-gold", "legendary", "Liquid gold"),
   // Style: name styles.
   s("name_style:typewriter", "common", "Typewriter"),
   s("name_style:bubble", "uncommon", "Bubble letters"),
   s("name_style:frost", "rare", "Frost"),
   s("name_style:lava", "epic", "Lava"),
   s("name_style:hologram", "legendary", "Hologram"),
+  s("name_style:wave", "uncommon", "Wave letters"),
+  s("name_style:ink", "rare", "Ink"),
+  s("name_style:cinder", "rare", "Cinder"),
+  s("name_style:thread", "epic", "Rainbow thread"),
+  s("name_style:storm", "legendary", "Storm"),
   // Style: profile backgrounds.
   s("background:honeycomb", "common", "Honeycomb"),
   s("background:clouds", "common", "Clouds"),
   s("background:mosaic", "uncommon", "Mosaic tiles"),
   s("background:circuit", "rare", "Circuit board"),
   s("background:nebula", "epic", "Nebula"),
+  s("background:pond", "epic", "Koi pond"),
+  s("background:forge", "legendary", "Forge"),
   // Style: titles.
   s("title:pallet-jockey", "common", "Pallet Jockey"),
   s("title:lunch-captain", "common", "Lunch Order Captain"),
@@ -138,6 +171,7 @@ export const PACK_ITEMS: readonly PackItemDef[] = [
   s("aura:pixels", "rare", "Pixel storm"),
   s("aura:rainbow", "epic", "Rainbow"),
   s("aura:vortex", "legendary", "Vortex"),
+  s("aura:aurora", "epic", "Aurora"),
 ];
 
 const BY_KEY = new Map(PACK_ITEMS.map((item) => [item.key, item]));

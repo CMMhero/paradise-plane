@@ -1,0 +1,556 @@
+/*
+ * Name styles that move (2.46). Loaded after cosmetics.css; `name-style-canvas.ts` draws the same
+ * styles for the lobby's name tags and must stay in step with the colours and timings here.
+ *
+ * Read first: every style keeps a solid, high-contrast body colour in both themes (light colours on
+ * the dark theme, deep ones on the light theme) and the motion is an accent, never the text.
+ * Motion is a registered custom property (`--pz-x`, `--pz-g`, `--pz-f`), `opacity` or `transform`
+ * on a letter or a small overlay; nothing animates a blur or a shadow's blur. Under
+ * `prefers-reduced-motion` the text rests in its clearest state.
+ */
+
+@property --pz-g {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --pz-f {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+@property --pz-px {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+:root {
+  --pz-n-a: #1d4ed8;
+  --pz-n-b: #7c3aed;
+  --pz-n-c: #db2777;
+  --pz-n-flicker: #c0129f;
+  --pz-n-phosphor: #8a5a00;
+  --pz-n-wave-a: #0e7490;
+  --pz-n-wave-b: #6d28d9;
+  --pz-n-foil-1: #8a5d00;
+  --pz-n-foil-2: #b57a00;
+  --pz-n-foil-glint: #fff4c2;
+  --pz-n-ink: #1c2757;
+  --pz-n-ink-sheen: #8b7bff;
+  --pz-n-ice: #0369a1;
+  --pz-n-ice-glint: #5cc3f5;
+  --pz-n-spark: #0ea5e9;
+  --pz-n-cinder-1: #c2410c;
+  --pz-n-cinder-2: #9a2a05;
+  --pz-n-cinder-3: #6b1a02;
+  --pz-n-cinder-spark: #ea580c;
+  --pz-n-dust: #6d28d9;
+  --pz-n-dust-spark: #d99a00;
+  --pz-n-chalk: #2f3e34;
+  --pz-n-storm: #1e40af;
+  --pz-n-storm-flash: #b45309;
+  --pz-n-glitch: #1f2430;
+  --pz-n-t1: #e11d48;
+  --pz-n-t2: #f59e0b;
+  --pz-n-t3: #65a30d;
+  --pz-n-t4: #0891b2;
+  --pz-n-t5: #7c3aed;
+  --pz-n-t6: #db2777;
+  --pz-n-m1: #7a1c0a;
+  --pz-n-m2: #d9480f;
+  --pz-n-m3: #f59f00;
+}
+[data-theme*="dark"] {
+  --pz-n-a: #60a5fa;
+  --pz-n-b: #a78bfa;
+  --pz-n-c: #f472b6;
+  --pz-n-flicker: #ff6be6;
+  --pz-n-phosphor: #ffb000;
+  --pz-n-wave-a: #67e8f9;
+  --pz-n-wave-b: #c4b5fd;
+  --pz-n-foil-1: #f0b94a;
+  --pz-n-foil-2: #ffe08a;
+  --pz-n-foil-glint: #ffffff;
+  --pz-n-ink: #dfe7ff;
+  --pz-n-ink-sheen: #ffffff;
+  --pz-n-ice: #e0f2fe;
+  --pz-n-ice-glint: #ffffff;
+  --pz-n-spark: #ffffff;
+  --pz-n-cinder-1: #ffd25c;
+  --pz-n-cinder-2: #ff9a52;
+  --pz-n-cinder-3: #ff5a1a;
+  --pz-n-cinder-spark: #ffb347;
+  --pz-n-dust: #e9d5ff;
+  --pz-n-dust-spark: #ffe08a;
+  --pz-n-chalk: #f3efe6;
+  --pz-n-storm: #bfdbfe;
+  --pz-n-storm-flash: #ffffff;
+  --pz-n-glitch: #ffffff;
+  --pz-n-t1: #ff6b9a;
+  --pz-n-t2: #ffc46b;
+  --pz-n-t3: #f6ff6b;
+  --pz-n-t4: #6bffb8;
+  --pz-n-t5: #6bd3ff;
+  --pz-n-t6: #c39bff;
+  --pz-n-m1: #e8541a;
+  --pz-n-m2: #ffae2b;
+  --pz-n-m3: #fff0a0;
+}
+
+@keyframes pz-n-sweep {
+  to {
+    --pz-x: 200%;
+  }
+}
+/* The glint waits most of the cycle off the word, then crosses it once. */
+@keyframes pz-n-glint {
+  0%,
+  55% {
+    --pz-x: 100%;
+  }
+  100% {
+    --pz-x: 0%;
+  }
+}
+@keyframes pz-n-thread {
+  to {
+    --pz-px: 0.8485em;
+  }
+}
+@keyframes pz-n-flicker {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  2% {
+    opacity: 0.35;
+  }
+  4% {
+    opacity: 1;
+  }
+  6% {
+    opacity: 0.55;
+  }
+  7% {
+    opacity: 0.3;
+  }
+  9% {
+    opacity: 1;
+  }
+  11% {
+    opacity: 0.7;
+  }
+  13% {
+    opacity: 1;
+  }
+}
+@keyframes pz-n-blink {
+  0%,
+  49.9% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes pz-n-wave {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  40% {
+    transform: translateY(-0.22em);
+  }
+  70% {
+    transform: translateY(0.04em);
+  }
+}
+@keyframes pz-n-twinkle {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  45%,
+  55% {
+    opacity: 1;
+  }
+}
+@keyframes pz-n-rise {
+  0% {
+    transform: translateY(0.3em);
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-0.9em);
+    opacity: 0;
+  }
+}
+@keyframes pz-n-glitch {
+  0%,
+  86%,
+  100% {
+    --pz-g: 0px;
+  }
+  88% {
+    --pz-g: 3px;
+  }
+  90% {
+    --pz-g: -2px;
+  }
+  92% {
+    --pz-g: 4px;
+  }
+  94% {
+    --pz-g: -3px;
+  }
+  96% {
+    --pz-g: 1px;
+  }
+}
+@keyframes pz-n-flash {
+  0%,
+  91%,
+  100% {
+    --pz-f: 0;
+  }
+  92.5% {
+    --pz-f: 1;
+  }
+  94% {
+    --pz-f: 0.15;
+  }
+  95.5% {
+    --pz-f: 0.9;
+  }
+  98% {
+    --pz-f: 0;
+  }
+}
+@keyframes pz-n-ember {
+  0%,
+  100% {
+    --pz-f: 0;
+  }
+  50% {
+    --pz-f: 0.6;
+  }
+}
+@keyframes pz-n-boil {
+  0%,
+  100% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+  33% {
+    transform: translate(0.03em, -0.02em) rotate(0.4deg);
+  }
+  66% {
+    transform: translate(-0.03em, 0.02em) rotate(-0.4deg);
+  }
+}
+
+/* The shared clipped-text recipe for styles painted by a background. */
+.pz-name--sweep,
+.pz-name--molten,
+.pz-name--foil,
+.pz-name--ink,
+.pz-name--thread,
+.pz-name--glacier,
+.pz-name--cinder,
+.pz-name--frost {
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  -webkit-background-clip: text;
+}
+
+/* Gradient sweep: three colours flowing through the word. */
+.pz-name--sweep {
+  font-weight: 700;
+  background-image: linear-gradient(90deg, var(--pz-n-a), var(--pz-n-b), var(--pz-n-c), var(--pz-n-b), var(--pz-n-a));
+  background-size: 200% 100%;
+  background-position: var(--pz-x) 0;
+  animation: pz-n-sweep 6s linear infinite;
+}
+
+/* Molten metal: hot bands crawling through dark-edged metal. */
+.pz-name--molten {
+  font-weight: 800;
+  background-image: linear-gradient(
+    90deg,
+    var(--pz-n-m1) 0 18%,
+    var(--pz-n-m2) 0 40%,
+    var(--pz-n-m3) 0 52%,
+    var(--pz-n-m2) 0 64%,
+    var(--pz-n-m1) 0 82%,
+    var(--pz-n-m2) 0
+  );
+  background-size: 200% 100%;
+  background-position: var(--pz-x) 0;
+  animation: pz-n-sweep 5s linear infinite;
+}
+
+/* Neon flicker: a tube that stutters on, then holds. */
+.pz-name--flicker {
+  font-weight: 700;
+  color: var(--pz-n-flicker);
+  text-shadow: 0.06em 0.06em 0 color-mix(in srgb, var(--pz-n-flicker) 32%, transparent);
+  animation: pz-n-flicker 8s linear infinite;
+}
+
+/* Typewriter glow: amber phosphor on a mono face, a block cursor that blinks. */
+.pz-name--phosphor {
+  font-family: "Courier New", Courier, ui-monospace, monospace;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: var(--pz-n-phosphor);
+  text-shadow:
+    0.05em 0 0 color-mix(in srgb, var(--pz-n-phosphor) 30%, transparent),
+    -0.05em 0 0 color-mix(in srgb, var(--pz-n-phosphor) 30%, transparent);
+}
+.pz-name--phosphor::after {
+  content: "";
+  display: inline-block;
+  width: 0.5em;
+  height: 0.95em;
+  margin-left: 0.12em;
+  vertical-align: -0.12em;
+  background: var(--pz-n-phosphor);
+  animation: pz-n-blink 1.05s steps(1, end) infinite;
+}
+
+/* Wave letters: each letter (a span, see styled-name.tsx) rides the same swell a beat later. */
+.pz-name--wave {
+  font-weight: 700;
+  color: var(--pz-n-wave-a);
+}
+.pz-name--wave .pz-w {
+  display: inline-block;
+  white-space: nowrap;
+}
+.pz-name--wave .pz-ch {
+  display: inline-block;
+  animation: pz-n-wave 1.6s ease-in-out calc(var(--i) * -0.1s) infinite;
+}
+.pz-name--wave .pz-ch:nth-child(2n) {
+  color: var(--pz-n-wave-b);
+}
+
+/* Gold foil: stamped gold with a glint that crosses now and then. */
+.pz-name--foil {
+  font-weight: 800;
+  background-image:
+    linear-gradient(105deg, transparent 0 42%, var(--pz-n-foil-glint) 47% 53%, transparent 58%),
+    linear-gradient(180deg, var(--pz-n-foil-2) 0 48%, var(--pz-n-foil-1) 48%);
+  background-size:
+    300% 100%,
+    100% 100%;
+  background-position:
+    var(--pz-x) 0,
+    0 0;
+  background-repeat: no-repeat;
+  animation: pz-n-glint 5s ease-in-out infinite;
+}
+
+/* Ink: calligraphy in blue-black, a wet sheen drifting over it. */
+.pz-name--ink {
+  font-family: Georgia, "Times New Roman", Times, serif;
+  font-style: italic;
+  font-weight: 700;
+  background-image:
+    linear-gradient(105deg, transparent 0 42%, var(--pz-n-ink-sheen) 47% 53%, transparent 58%),
+    linear-gradient(var(--pz-n-ink), var(--pz-n-ink));
+  background-size:
+    300% 100%,
+    100% 100%;
+  background-position:
+    var(--pz-x) 0,
+    0 0;
+  background-repeat: no-repeat;
+  animation: pz-n-glint 7s ease-in-out infinite;
+}
+
+/* Rainbow thread: fine diagonal stitches in six colours, sliding as if being pulled through. */
+.pz-name--thread {
+  font-weight: 800;
+  background-image: repeating-linear-gradient(
+    -45deg,
+    var(--pz-n-t1) 0 0.1em,
+    var(--pz-n-t2) 0.1em 0.2em,
+    var(--pz-n-t3) 0.2em 0.3em,
+    var(--pz-n-t4) 0.3em 0.4em,
+    var(--pz-n-t5) 0.4em 0.5em,
+    var(--pz-n-t6) 0.5em 0.6em
+  );
+  background-size: 0.8485em 0.8485em;
+  background-position: var(--pz-px) 0;
+  animation: pz-n-thread 1.4s linear infinite;
+}
+
+/* Glacier: pale ice with a glint and a few stars of frost that wink. */
+.pz-name--glacier {
+  position: relative;
+  font-weight: 800;
+  background-image:
+    linear-gradient(105deg, transparent 0 42%, var(--pz-n-ice-glint) 47% 53%, transparent 58%),
+    linear-gradient(180deg, var(--pz-n-ice) 0 52%, color-mix(in srgb, var(--pz-n-ice) 72%, #0c4a6e) 52%);
+  background-size:
+    300% 100%,
+    100% 100%;
+  background-position:
+    var(--pz-x) 0,
+    0 0;
+  background-repeat: no-repeat;
+  animation: pz-n-glint 6s ease-in-out infinite;
+}
+.pz-name--glacier::before,
+.pz-name--glacier::after,
+.pz-name--stardust::before,
+.pz-name--stardust::after {
+  content: "";
+  position: absolute;
+  inset: -0.15em -0.1em;
+  pointer-events: none;
+  opacity: 0;
+  animation: pz-n-twinkle 2.6s ease-in-out infinite;
+}
+.pz-name--glacier::before,
+.pz-name--glacier::after {
+  background:
+    radial-gradient(circle at 12% 22%, var(--pz-n-spark) 0 1.3px, transparent 1.8px),
+    radial-gradient(circle at 58% 80%, var(--pz-n-spark) 0 1.1px, transparent 1.6px),
+    radial-gradient(circle at 92% 30%, var(--pz-n-spark) 0 1.3px, transparent 1.8px);
+}
+.pz-name--glacier::after {
+  background:
+    radial-gradient(circle at 34% 12%, var(--pz-n-spark) 0 1.2px, transparent 1.7px),
+    radial-gradient(circle at 76% 86%, var(--pz-n-spark) 0 1.3px, transparent 1.8px),
+    radial-gradient(circle at 4% 78%, var(--pz-n-spark) 0 1.1px, transparent 1.6px);
+  animation-delay: -1.3s;
+}
+
+/* Cinder: coals brightest at the foot of the letters, sparks lifting off. */
+.pz-name--cinder {
+  position: relative;
+  font-weight: 800;
+  background-image: linear-gradient(
+    0deg,
+    var(--pz-n-cinder-1) 0 34%,
+    var(--pz-n-cinder-2) 34% 68%,
+    var(--pz-n-cinder-3) 68%
+  );
+}
+.pz-name--cinder::before,
+.pz-name--cinder::after {
+  content: "";
+  position: absolute;
+  inset: -0.5em 0 0.2em;
+  pointer-events: none;
+  opacity: 0;
+  background:
+    radial-gradient(circle at 18% 60%, var(--pz-n-cinder-spark) 0 1.2px, transparent 1.7px),
+    radial-gradient(circle at 52% 70%, var(--pz-n-cinder-spark) 0 1px, transparent 1.5px),
+    radial-gradient(circle at 86% 55%, var(--pz-n-cinder-spark) 0 1.2px, transparent 1.7px);
+  animation: pz-n-rise 2.4s ease-out infinite;
+}
+.pz-name--cinder::after {
+  background:
+    radial-gradient(circle at 34% 65%, var(--pz-n-cinder-spark) 0 1.1px, transparent 1.6px),
+    radial-gradient(circle at 70% 62%, var(--pz-n-cinder-spark) 0 1.2px, transparent 1.7px);
+  animation-delay: -1.2s;
+}
+
+/* Stardust: soft violet with gold stars winking round the letters. */
+.pz-name--stardust {
+  position: relative;
+  font-weight: 700;
+  color: var(--pz-n-dust);
+}
+.pz-name--stardust::before {
+  background:
+    radial-gradient(circle at 8% 24%, var(--pz-n-dust-spark) 0 1.4px, transparent 1.9px),
+    radial-gradient(circle at 47% 12%, var(--pz-n-dust-spark) 0 1.1px, transparent 1.6px),
+    radial-gradient(circle at 90% 70%, var(--pz-n-dust-spark) 0 1.4px, transparent 1.9px);
+}
+.pz-name--stardust::after {
+  background:
+    radial-gradient(circle at 28% 84%, var(--pz-n-dust-spark) 0 1.2px, transparent 1.7px),
+    radial-gradient(circle at 68% 18%, var(--pz-n-dust-spark) 0 1.4px, transparent 1.9px);
+  animation-delay: -1.3s;
+}
+
+/* Chalk: dusty hand lettering that wobbles a touch, like a redrawn frame. */
+.pz-name--chalk {
+  display: inline-block;
+  font-family: "Segoe Print", "Bradley Hand", "Chalkboard SE", "Comic Neue", cursive;
+  font-weight: 700;
+  color: var(--pz-n-chalk);
+  text-shadow: 0.04em 0.04em 0 color-mix(in srgb, var(--pz-n-chalk) 28%, transparent);
+  animation: pz-n-boil 0.9s steps(1, end) infinite;
+}
+
+/* Storm: cold blue, with a lightning flash every few seconds. */
+.pz-name--storm {
+  font-weight: 800;
+  color: color-mix(in srgb, var(--pz-n-storm-flash) calc(var(--pz-f) * 100%), var(--pz-n-storm));
+  text-shadow: calc(var(--pz-f) * 0.12em) calc(var(--pz-f) * -0.06em) 0 color-mix(in srgb, #38bdf8 80%, transparent);
+  animation: pz-n-flash 5s linear infinite;
+}
+
+/* ---------- upgraded ---------- */
+
+/* Glitch: clean text, then a short burst of split colour. */
+.pz-name--glitch {
+  color: var(--pz-n-glitch);
+  text-shadow:
+    calc(var(--pz-g) * -1) 0 #ff2d75,
+    var(--pz-g) 0 #00d5ff;
+  animation: pz-n-glitch 2.6s steps(1, end) infinite;
+}
+
+/* Ember: a coal that glows hotter and cooler. */
+.pz-name--ember {
+  color: color-mix(in srgb, #ffcf4a calc(var(--pz-f) * 100%), var(--pz-t-ember));
+  animation: pz-n-ember 2.2s ease-in-out infinite;
+}
+
+/* Frost: the cold two-tone it was, with a glint now and then. */
+.pz-name--frost {
+  background-image:
+    linear-gradient(105deg, transparent 0 42%, #ffffff 47% 53%, transparent 58%),
+    linear-gradient(180deg, #38bdf8 0 55%, #0369a1 55%);
+  background-size:
+    300% 100%,
+    100% 100%;
+  background-position:
+    var(--pz-x) 0,
+    0 0;
+  background-repeat: no-repeat;
+  animation: pz-n-glint 6.5s ease-in-out infinite;
+}
+[data-theme*="dark"] .pz-name--frost {
+  background-image:
+    linear-gradient(105deg, transparent 0 42%, #ffffff 47% 53%, transparent 58%),
+    linear-gradient(180deg, #e0f2fe 0 55%, #7dd3fc 55%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pz-name,
+  .pz-name::before,
+  .pz-name::after,
+  .pz-name .pz-ch {
+    animation: none !important;
+  }
+  /* Rest frame: sparks hidden, the cursor shown, the glint parked off the word. */
+  .pz-name--phosphor::after {
+    opacity: 1;
+  }
+  .pz-name--glacier::before,
+  .pz-name--stardust::before {
+    opacity: 1;
+  }
+}

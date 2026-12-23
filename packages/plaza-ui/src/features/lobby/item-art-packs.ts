@@ -51,6 +51,15 @@ const line = (ctx: Ctx, width: number, color: string, ...p: number[]) => {
   ctx.stroke();
 };
 
+/** One maraca, its handle ending at (0, 10): the left one red, the right one green. */
+export function paintMaraca(ctx: Ctx, side: -1 | 1) {
+  round(ctx, -1, 1, 2, 9, 1, "#a16207");
+  cel(ctx, E(0, -3.6, 4.4, 5.4), side < 0 ? "#ef4444" : "#22c55e", 1.6, () => {
+    line(ctx, 1.8, side < 0 ? "#facc15" : "#f97316", -4, -3, 4, -3);
+    for (const dx of [-2, 0, 2]) circle(ctx, dx, -5.8, 0.75, "#ffffff");
+  });
+}
+
 /** The art of each pack item, by inventory id. */
 export const PACK_ITEM_ART: Record<string, (ctx: Ctx, t: number) => void> = {
   "stress-ball"(ctx, t) {
@@ -151,20 +160,12 @@ export const PACK_ITEM_ART: Record<string, (ctx: Ctx, t: number) => void> = {
     circle(ctx, 0, 0, 1.4, "#f8fafc");
     circle(ctx, 0, 0, 0.6, "#64748b");
   },
-  maracas(ctx, t) {
-    const shake = t > 0 ? Math.sin(t * TAU * 8) * 0.25 : 0;
-    for (const [x, rot, body, band] of [
-      [-4, -0.35 + shake, "#ef4444", "#facc15"],
-      [4, 0.35 - shake, "#22c55e", "#f97316"],
-    ] as const) {
+  maracas(ctx) {
+    for (const side of [-1, 1] as const) {
       ctx.save();
-      ctx.translate(x, 2);
-      ctx.rotate(rot);
-      round(ctx, -1, 1, 2, 9, 1, "#a16207");
-      cel(ctx, E(0, -3.6, 4.4, 5.4), body, 1.6, () => {
-        line(ctx, 1.8, band, -4, -3, 4, -3);
-        for (const dx of [-2, 0, 2]) circle(ctx, dx, -5.8, 0.75, "#ffffff");
-      });
+      ctx.translate(side * 4, 2);
+      ctx.rotate(side * 0.35);
+      paintMaraca(ctx, side);
       ctx.restore();
     }
   },

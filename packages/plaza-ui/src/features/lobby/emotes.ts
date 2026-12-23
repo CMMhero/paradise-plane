@@ -68,7 +68,7 @@ const EMOTE_GESTURES: Partial<Record<LobbyEmote, GestureKind>> = {
 };
 
 /** What the arms do for an interaction, on both sides of it (the sender and the one it was for). */
-const INTERACTION_GESTURES: Record<LobbyInteraction, GestureKind> = {
+const INTERACTION_GESTURES: Partial<Record<LobbyInteraction, GestureKind>> = {
   wave: "wave",
   "high-five": "high-five",
   pat: "pat",
@@ -76,7 +76,7 @@ const INTERACTION_GESTURES: Record<LobbyInteraction, GestureKind> = {
 const BY_GLYPH = new Map(
   (Object.keys(INTERACTION_GLYPH) as LobbyInteraction[]).map((action) => [
     INTERACTION_GLYPH[action],
-    INTERACTION_GESTURES[action],
+    INTERACTION_GESTURES[action] ?? null,
   ]),
 );
 

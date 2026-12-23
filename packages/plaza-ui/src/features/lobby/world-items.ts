@@ -9,9 +9,10 @@ import {
   type LobbyItemEvent,
   type LobbyRoomDef,
 } from "@plaza/contracts";
+import type { AnimInput } from "./figure-anim";
+import type { FigurePose } from "./figure-draw";
+import { turnOf } from "./figure-turn";
 import {
-  paintBall,
-  paintBubble,
   paintBubbleWand,
   paintCrane,
   paintDrone,
@@ -29,63 +30,80 @@ import {
   paintTireMarks,
   paintYoyo,
 } from "./item-art";
-import { easeInOutCubic, easeOutBack } from "./procedural";
-import { HAND_REST_X, HAND_REST_Y } from "./figure-draw";
-import type { throwPlane as ThrowPlane } from "./world-fx";
-import { CUBE_CYCLE, drawCubeState, nextCubeTwist, RubikCube, solvedState, storedTwist } from "./rubik-cube";
-import { chance, playFrame, readPlay, say, sendPlay, writePlay } from "./world-play";
 import { PACK_ITEM_ART } from "./item-art-packs";
+import { TOY_ART } from "./item-art-toys";
+import {
+  CAR_MS,
+  CAR_PLACE,
+  carOut,
+  type CarView,
+  drawCarStill,
+  hoopScores,
+  MOVES,
+  OWN_MOVES,
+  planeThrow,
+  WORD_AT,
+  type Wind,
+} from "./item-moves";
+import {
+  clearStamps,
+  type Combo,
+  type Ctx,
+  hump,
+  mix,
+  packCombo,
+  type Point,
+  ramp,
+  readCombo,
+  Rig,
+  SIZE,
+  stamp,
+  TAU,
+  toy,
+  type Toy,
+} from "./item-rig";
+import { click, pluck } from "./item-sound";
+import { TOY_VERBS, TOYS, type Wrap } from "./item-toys";
+import { easeInOutCubic, easeOutBack, type Spring, spring, stepSpring } from "./procedural";
+import { CUBE_CYCLE, drawCubeState, nextCubeTwist, RubikCube, solvedState, storedTwist } from "./rubik-cube";
+import type { throwPlane as ThrowPlane } from "./world-fx";
+import { chance, playFrame, readPlay, say, sendPlay, writePlay } from "./world-play";
+
+export { CAR_MS, hoopScores };
 
 /**
  * world-fx.ts imports room-art.ts, which would make this module part of an import cycle with it (the wall audit
  * test then paints a room before its decor is registered). lobby-draw.ts, which already imports both, hands the one
  * function in over at load time instead.
  */
-const fx: { throwPlane?: typeof ThrowPlane } = {};
-export function bindItemFx(bound: { throwPlane: typeof ThrowPlane }): void {
-  fx.throwPlane = bound.throwPlane;
+export function bindItemFx({ throwPlane }: { throwPlane: typeof ThrowPlane }): void {
+  planeThrow.go = (rig) => {
+    if (rig.room) throwPlane(rig.room, { x: rig.x + rig.R.x, y: rig.y }, rig.facing, rig.press!.key, rig.now, -rig.R.y);
+  };
 }
 
 /**
- * Inventory items in the room (contracts lobby-inventory.ts): the item in someone's hand, what
- * using or showing it does, and the replay of other people's plays. A play runs here at once and is
- * sent as `{kind: "item", item, act, seed, n?}`; everyone else in the room replays it from the seed
- * through `replayItem` (lobby-state.ts), like props do (prop-relay.ts). No free text travels: every
- * word comes from the tables below.
+ * Inventory items in the room (contracts lobby-inventory.ts): who carries what, a press here and its
+ * replay everywhere else, and the item's place in the drawing of a person. A press runs here at
+ * once and is sent as `{kind: "item", item, act, seed, n?}`; everyone else in the room runs the same
+ * press through `replayItem` (lobby-state.ts), like props do (prop-relay.ts). No free text travels.
  *
- * Drawing is cheap: each item's art is painted once into a small cached canvas (`spriteOf`) and
- * blitted at the hand; only an item mid-play (a twist, a squeeze, a spin) is drawn live for its few
- * hundred milliseconds. The floor effects (the RC car's lap, the fan's wind) draw only while one runs.
+ * How an item moves is its toy (item-moves.ts, item-toys.ts) on that person's rig (item-rig.ts).
+ * lobby-draw.ts calls, for each person holding something: `itemFrame` (physics and pose),
+ * `poseItem` (into the figure's animation), draws the figure, then `drawHeldItem` at the hands as
+ * drawn. What is on the floor (the RC car, the fan's wind) is `drawItemFloor`.
  */
 
-type Point = { x: number; y: number };
-type Ctx = CanvasRenderingContext2D;
-const TAU = Math.PI * 2;
 const R = AVATAR_RADIUS;
 
-/** How long each play shows. */
+/** How long an item is held up. */
 export const SHOW_MS = 2_400;
-export const CAR_MS = 6_000;
-export const FAN_MS = 5_000;
-const SQUEEZE_MS = 500;
-const SPIN_MS = 3_000;
-const SHAKE_MS = 1_600;
-const DOODLE_MS = 4_000;
-const PLANE_GONE_MS = 1_600;
-export const YOYO_MS = 2_400;
-export const KITE_MS = 6_000;
-const BALL8_MS = 1_100;
-export const CRANE_MS = 3_200;
-export const BUBBLES_MS = 4_000;
-export const DRONE_MS = 5_000;
-const PET_MS = 2_400;
-export const HOOP_MS = 1_500;
 /** The car's size on the floor, in room units per model unit (the lounge prop uses the same). */
 export const CAR_SCALE = 0.72;
 /** Twists to solve the cube again (the same as the lounge's cube). */
 export const CUBE_SOLVE = CUBE_CYCLE;
-/** Your own plays are spaced at least this far apart (the server allows one a second after a burst). */
-const LOCAL_GAP_MS = 400;
+/** Your own presses are at least this far apart (a toy may ask for more, `gap`). */
+const LOCAL_GAP_MS = 120;
 
 /** Words shown with "Show" (picked by the seed, so the room reads the same line). */
 export const SHOW_LINES = ["Look at this!", "Check it out!", "Ta-da!", "Mine!", "Isn't it nice?", "New in my pocket!"];
@@ -109,6 +127,7 @@ const VERBS: Record<ItemPlay, string> = {
   drone: "Launch the drone",
   pet: "Pet your pocket pet",
   hoop: "Take a shot",
+  ...TOY_VERBS,
 };
 /** What the 8-ball answers, and what the pocket pet says (picked by the seed). */
 export const BALL_ANSWERS = [
@@ -122,8 +141,6 @@ export const BALL_ANSWERS = [
   "Ship it",
 ];
 const PET_LINES = ["Yum!", "Purr...", "Again!", "Level up!", "Hi!", "Zzz... huh?"];
-/** Whether the shot from `seed` drops in (about three in four). */
-export const hoopScores = (seed: string): boolean => chance(`${seed}:hoop`) < 0.75;
 
 /** The prompt's verb for using the item in hand. */
 export const itemVerb = (item: Pick<InventoryItemDef, "play" | "verb">): string => item.verb ?? VERBS[item.play];
@@ -145,7 +162,7 @@ type Live = {
   room: string;
 };
 const live = new Map<string, Live>();
-const LIVE_MS = Math.max(SHOW_MS, CAR_MS, FAN_MS, DOODLE_MS, KITE_MS, DRONE_MS);
+const LIVE_MS = 8_000;
 
 /** The play `sub` has on now, or null once it is over. */
 function liveOf(sub: string, now: number): Live | null {
@@ -163,7 +180,8 @@ export const liveItem = (sub: string, now = Date.now()) => liveOf(sub, now);
 export const resetItems = () => {
   live.clear();
   lastSent = -Infinity;
-  sprites.clear();
+  clearStamps();
+  rigs.clear();
   cubes.clear();
 };
 
@@ -188,46 +206,89 @@ export function heldCube(sub: string): RubikCube {
 /** Your cube, for the inventory panel (before you are in a room it is the one in this browser). */
 export const yourCube = (): RubikCube => heldCube(playFrame()?.you ?? "you");
 
-const twistListeners = new Set<() => void>();
-/** Calls `listener` after each of your own twists (the panel repaints its preview). */
-export function onCubeTwist(listener: () => void): () => void {
-  twistListeners.add(listener);
-  return () => void twistListeners.delete(listener);
+const playListeners = new Set<() => void>();
+/** Calls `listener` after each of your own plays (the panel repaints its cube and its bubbles). */
+export function onOwnPlay(listener: () => void): () => void {
+  playListeners.add(listener);
+  return () => void playListeners.delete(listener);
+}
+
+/** The cube turns between both hands: they twist against each other, and the whole cube rolls with them. */
+const cubeToy = toy<{ twist: Spring }>({
+  ms: 1_500,
+  gap: 300,
+  make: () => ({ twist: spring(0) }),
+  onPress: (rig, s) => {
+    const n = rig.press!.n ?? 1;
+    s.twist.v += n % 2 ? 11 : -11;
+    click(rig.loud, 0.55);
+    if (n % CUBE_SOLVE === 0) for (let i = 0; i < 4; i++) pluck(rig.loud, 523 * 2 ** (i / 3), 0.7, 0.07);
+  },
+  step: (rig, s) => void stepSpring(s.twist, 0, 170, 13, rig.dt),
+  pose: (rig, s) => {
+    const on = rig.on.x;
+    const q = s.twist.x;
+    rig.put(1, 11, 3.4);
+    rig.put(0, -5.4 + Math.abs(q) * 0.8, 0.6 + q * 3.4, on);
+    rig.put(1, 5.4 - Math.abs(q) * 0.8, 0.6 - q * 3.4, on);
+    rig.look(0, 7, on);
+    if ((rig.press?.n ?? 1) % CUBE_SOLVE !== 0) return;
+    // Solved: up it goes.
+    const up = hump(rig.since, 0.25, 0.5, 1, 1.4) * on;
+    rig.put(0, -7, -7, up);
+    rig.put(1, 7, -7, up);
+    rig.bodyLift = 6 * hump(rig.since, 0.3, 0.45, 0.47, 0.66);
+  },
+  draw: (ctx, rig, s) => {
+    const on = rig.on.x;
+    const x = mix(rig.R.x + rig.dir * 0.3, (rig.L.x + rig.R.x) / 2, on);
+    const y = mix(rig.R.y - 5, (rig.L.y + rig.R.y) / 2 - 1.4, on);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(s.twist.x * 0.22 + rig.swing.x * (1 - on));
+    paintHeldCube(ctx, rig, 0, 0, SIZE * (0.92 + 0.25 * on));
+    ctx.restore();
+    if (on > 0.3) {
+      rig.grip(ctx, 0, 2 * on);
+      rig.grip(ctx, 1, 2 * on);
+    }
+  },
+});
+function paintHeldCube(ctx: Ctx, rig: Rig, x: number, y: number, size: number) {
+  // Drawn at its largest, so growing between the hands does not repaint the sprite.
+  const density = (playFrame()?.scale ?? 2) * (typeof window === "undefined" ? 1 : window.devicePixelRatio || 1);
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(size / SIZE, size / SIZE);
+  heldCube(rig.sub).draw(ctx, 0, 0, SIZE, rig.now, rig.reduced, density * 1.2);
+  ctx.restore();
 }
 
 // ---------------------------------------------------------------------------------------------
-// Sound: one short squeak, synthesised (no files). Sound is a bonus, never a requirement.
+// Rigs: one per person holding something
 // ---------------------------------------------------------------------------------------------
 
-let audio: AudioContext | null = null;
-export function squeak(golden = false): void {
-  try {
-    const Ctor =
-      window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!Ctor) return;
-    audio ??= new Ctor();
-    const ctx = audio;
-    if (ctx.state === "suspended") void ctx.resume();
-    const t = ctx.currentTime;
-    for (const [start, from, to] of [
-      [0, 900, 1500],
-      [0.11, 1100, 1700],
-    ] as const) {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = "triangle";
-      osc.frequency.setValueAtTime(golden ? from * 1.25 : from, t + start);
-      osc.frequency.exponentialRampToValueAtTime(golden ? to * 1.25 : to, t + start + 0.08);
-      gain.gain.setValueAtTime(0.0001, t + start);
-      gain.gain.exponentialRampToValueAtTime(0.07, t + start + 0.01);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t + start + 0.1);
-      osc.connect(gain).connect(ctx.destination);
-      osc.start(t + start);
-      osc.stop(t + start + 0.12);
-    }
-  } catch {
-    // No audio is not an error.
+const toyOf = (item: InventoryItemDef): Toy =>
+  item.play === "cube" ? cubeToy : (OWN_MOVES[item.id] ?? MOVES[item.play] ?? TOYS[item.play])!;
+
+const rigs = new Map<string, Rig>();
+const RIG_FORGET_MS = 60_000;
+function rigOf(sub: string, item: InventoryItemDef, now: number): Rig {
+  let rig = rigs.get(sub);
+  if (!rig || rig.item.id !== item.id) {
+    rig = new Rig(sub, item);
+    rig.state = toyOf(item).make();
+    rigs.set(sub, rig);
+    for (const [key, other] of rigs) if (key !== sub && now - other.now > RIG_FORGET_MS) rigs.delete(key);
   }
+  return rig;
+}
+/** For tests. */
+export const heldRig = (sub: string): Rig | null => rigs.get(sub) ?? null;
+/** The bubbles popped so far on the sheet in your hand (one bit each), for the panel. */
+export function yourWrap(): number {
+  const rig = rigs.get(playFrame()?.you ?? "");
+  return rig?.item.play === "wrap" ? (rig.state as Wrap).mask : 0;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -249,63 +310,99 @@ type Play = {
 /** Above someone's head, where their sayings float. */
 const overHead = (p: Point): Point => ({ x: p.x, y: p.y - R * 3.4 });
 
+/** What a play says over the head, or null (its motion is the whole effect, or its toy speaks for itself). */
+function wordsOf({ item, sub, n }: Play, key: string): { text: string; ms: number } | null {
+  if (item.lines && item.lines.length > 0)
+    return { text: pick(item.lines, key), ms: item.play === "ball8" ? 2_800 : 1_800 };
+  switch (item.play) {
+    case "duck":
+      return { text: item.id === "golden-duck" ? "🐤 Squeak! ✨" : "🦆 Squeak!", ms: 1_200 };
+    case "cube": {
+      if (heldCube(sub).solved()) return { text: "🧊 Solved!", ms: 2_400 };
+      return { text: `Twist ${(n ?? 1) % CUBE_SOLVE}/${CUBE_SOLVE}`, ms: 1_000 };
+    }
+    case "snow":
+      return { text: "❄️", ms: 1_400 };
+    case "ball8":
+      return { text: `🎱 ${pick(BALL_ANSWERS, key)}`, ms: 2_800 };
+    case "pet":
+      return { text: `💗 ${pick(PET_LINES, key)}`, ms: 1_600 };
+    case "hoop":
+      return { text: hoopScores(key) ? "🏀 Swish!" : "🏀 Clank!", ms: 1_800 };
+    default:
+      return null;
+  }
+}
+
 /** What a play looks and sounds like, here and on every other screen. */
 function run(play: Play) {
   const { item, act, sub, seed, n, from, facing, room, now } = play;
   live.set(sub, { item: item.id as InventoryItemId, act, at: now, seed, n, from, facing, room: room.id });
   const key = `${sub}:${seed}`;
+  const rig = rigOf(sub, item, now);
+  rig.room = room;
+  rig.facing = facing;
+  if (rig.now === 0) {
+    rig.x = from.x;
+    rig.y = from.y;
+  }
+  rig.loud = loudness(sub, from);
   if (act === "show") {
+    rig.shownAt = now;
+    rig.until = Math.min(rig.until, now);
+    rig.word = null;
     const line = item.play === "paper" ? pick(PAD_LINES, key) : pick(SHOW_LINES, key);
     say(`${item.emoji} ${line}`, overHead(from), SHOW_MS, now);
     return;
   }
-  if (item.lines && item.lines.length > 0) {
-    // Pack items (p244) with their own words: the play's motion still runs from `live`.
-    if (item.play === "duck") squeak();
-    say(pick(item.lines, key), overHead(from), item.play === "ball8" ? 2_800 : 1_800, now);
-    return;
+  const def = toyOf(item);
+  // The bubbles' and the cube's count is their own; everyone else's says how far into a run this is.
+  const own = def.count !== undefined || item.play === "cube";
+  const running = inRun(rig, def, now);
+  rig.combo = own ? { step: running ? rig.combo.step + 1 : 1, level: 1, grade: 1 } : readCombo(n);
+  // A run keeps its clock, so the rhythm goes on; only its first press starts one.
+  if (rig.press === null || (rig.combo.step === 1 && rig.combo.grade === 1)) {
+    rig.start = now;
+    rig.origin.x = from.x;
+    rig.origin.y = from.y;
+    rig.originKey = key;
+    rig.originFacing = facing;
   }
-  switch (item.play) {
-    case "duck":
-      squeak(item.id === "golden-duck");
-      say(item.id === "golden-duck" ? "🐤 Squeak! ✨" : "🦆 Squeak!", overHead(from), 1_400, now);
-      return;
-    case "cube": {
-      const twists = n ?? 1;
-      const cube = heldCube(sub);
-      cube.setTwist(seed, twists, now);
-      if (cube.solved()) say("🧊 Solved!", overHead(from), 2_400, now);
-      else say(`Twist ${twists % CUBE_SOLVE}/${CUBE_SOLVE}`, overHead(from), 1_000, now);
-      return;
-    }
-    case "plane":
-      fx.throwPlane?.(room, from, facing, key, now);
-      return;
-    case "snow":
-      say("❄️", overHead(from), 1_400, now);
-      return;
-    case "ball8":
-      say(`🎱 ${pick(BALL_ANSWERS, key)}`, overHead(from), 2_800, now);
-      return;
-    case "pet":
-      say(`💗 ${pick(PET_LINES, key)}`, overHead(from), 1_800, now);
-      return;
-    case "hoop":
-      // The word lands when the ball does.
-      say(hoopScores(key) ? "🏀 Swish!" : "🏀 Clank!", overHead(from), 2_200, now);
-      return;
-    case "car":
-    case "fan":
-    case "paper":
-    case "spin":
-    case "yoyo":
-    case "kite":
-    case "crane":
-    case "bubbles":
-    case "drone":
-      // Their motion is the whole effect (drawn from `live`).
-      return;
-  }
+  rig.shownAt = -Infinity;
+  rig.press = { at: now, n, key, facing };
+  rig.until = item.play === "car" ? rig.start + def.ms : now + def.ms;
+  if (item.play === "cube") heldCube(sub).setTwist(seed, n ?? 1, now);
+  rig.word = null;
+  def.onPress?.(rig, rig.state);
+  const words = rig.word ? null : wordsOf(play, key);
+  if (words) rig.word = { ...words, at: WORD_AT[item.id] ?? 0 };
+}
+
+/** Whether a press at `now` goes on from the last one. */
+const inRun = (rig: Rig, def: Toy, now: number): boolean =>
+  rig.press !== null &&
+  (rig.item.play === "car" ? now < rig.until : now - rig.press.at < (def.chain ?? def.ms) && now - rig.press.at >= 0);
+
+/** A run keeps the action button this long after its last press, so whoever or whatever walks by never takes the next one. */
+const RUN_KEEP_MS = 1_500;
+/** At most this long, for a toy with a slower beat of its own. */
+const RUN_KEEP_MAX_MS = 2_000;
+
+/** Whether `sub` is in the middle of playing with what they hold: E and the big button stay with it. */
+export function itemRunOn(sub: string, now = Date.now()): boolean {
+  const rig = rigs.get(sub);
+  if (!rig?.press || live.get(sub)?.act !== "use") return false;
+  const age = now - rig.press.at;
+  const def = toyOf(rig.item);
+  return age >= 0 && age < Math.max(RUN_KEEP_MS, Math.min(RUN_KEEP_MAX_MS, def.chain ?? def.ms));
+}
+
+/** Yours is full loud; someone else's is quieter, and gone across a big room. */
+function loudness(sub: string, at: Point): number {
+  const frame = playFrame();
+  if (!frame || frame.you === sub) return 1;
+  if (!frame.self) return 0;
+  return Math.max(0, 0.5 * (1 - Math.hypot(frame.self.x - at.x, frame.self.y - at.y) / 420));
 }
 
 let lastSent = -Infinity;
@@ -315,13 +412,20 @@ let lastSent = -Infinity;
  * room. Returns "pad" when using a sketch pad (the page opens the drawing pad), "done" after any
  * other play, or null when nothing happened (no item, not in a room yet, too soon after the last).
  */
-export function playCarried(id: string | null | undefined, act: ItemAct, now = Date.now()): "pad" | "done" | null {
+export function playCarried(
+  id: string | null | undefined,
+  act: ItemAct,
+  now = Date.now(),
+  /** The count to send instead of the next one: a bubble tapped in the panel (`popCell`). */
+  exact?: number,
+): "pad" | "done" | null {
   const item = inventoryItem(id);
   const frame = playFrame();
   if (!item || !frame?.self || !frame.you) return null;
-  if (now - lastSent < LOCAL_GAP_MS) return null;
+  const def = toyOf(item);
+  if (now - lastSent < (act === "use" ? (def.gap ?? LOCAL_GAP_MS) : LOCAL_GAP_MS)) return null;
   lastSent = now;
-  let n: number | undefined;
+  let n = exact;
   let seed = String(now);
   const twist = act === "use" && item.play === "cube";
   if (twist) {
@@ -331,6 +435,15 @@ export function playCarried(id: string | null | undefined, act: ItemAct, now = D
     const next = nextCubeTwist("item.cube", now);
     seed = next.seed;
     n = next.twists;
+  } else if (act === "use" && n === undefined) {
+    const rig = rigOf(frame.you, item, now);
+    if (def.count) n = def.count(rig, rig.state);
+    else if (inRun(rig, def, now)) {
+      // Judged here, once: what this press counted for goes out with it.
+      const { step } = rig.combo;
+      const combo: Combo = def.next?.(rig, rig.state, now) ?? { step: step + 1, level: 1, grade: 1 };
+      n = packCombo(combo);
+    }
   }
   run({
     item,
@@ -347,7 +460,7 @@ export function playCarried(id: string | null | undefined, act: ItemAct, now = D
     // Your own tally of solves, kept in this browser like the lounge cube's twists.
     writePlay("item.cube.solves", readPlay<number>("item.cube.solves", 0) + 1);
   }
-  if (twist) for (const listener of twistListeners) listener();
+  for (const listener of playListeners) listener();
   sendPlay({ kind: "item", item: item.id, act, seed, ...(n === undefined ? {} : { n }) });
   return act === "use" && item.play === "paper" ? "pad" : "done";
 }
@@ -381,72 +494,47 @@ export const cubeSolves = (): number => readPlay<number>("item.cube.solves", 0);
 /** A solved cube, for the item's still art (made on first use: rubik-cube.ts sits in an import cycle via world-play.ts). */
 let solvedCube: Uint8Array | null = null;
 
-/**
- * Paints `item` in a 24-unit box centred on the origin. `t` is 0..1 through a play (a squeeze, a
- * spin) or 0 at rest. Used for the sprites, the live frames and the panel's previews.
- */
-export function paintItem(ctx: Ctx, item: Pick<InventoryItemDef, "id" | "play">, t = 0) {
+/** Paints `item`'s still art in a 24-unit box centred on the origin: the panel, the packs, the showcase. */
+export function paintItem(ctx: Ctx, item: Pick<InventoryItemDef, "id" | "play">) {
   const own = PACK_ITEM_ART[item.id];
-  if (own) {
-    own(ctx, t);
-    return;
-  }
-  const wave = t > 0 ? Math.sin(t * Math.PI) : 0;
+  if (own) return own(ctx, 0);
+  const still = TOY_ART[item.id];
+  if (still) return still(ctx);
   switch (item.play) {
     case "duck":
-      paintDuck(ctx, item.id === "golden-duck", wave);
-      return;
+      return paintDuck(ctx, item.id === "golden-duck");
     case "cube":
       // The live cube in a hand is drawn by `heldCube`; this is the still art (a solved cube).
-      drawCubeState(ctx, (solvedCube ??= solvedState()), 0, 0, 22);
-      return;
+      return drawCubeState(ctx, (solvedCube ??= solvedState()), 0, 0, 22);
     case "car":
-      // Parked at an angle, wheels turned, so it reads as a car at any size.
-      ctx.save();
-      ctx.rotate(-0.55);
-      ctx.scale(0.98, 0.98);
-      ctx.translate(-1, 0);
-      paintRcCar(ctx, { steer: 0.45, beam: false });
-      ctx.restore();
-      return;
+      return drawCarStill(ctx);
     case "fan":
-      paintFan(ctx, t * TAU * 14, t > 0);
-      return;
+      return paintFan(ctx);
     case "paper":
-      paintPad(ctx, t);
-      return;
+      return paintPad(ctx);
     case "plane":
-      paintPaperPlane(ctx);
-      return;
+      return paintPaperPlane(ctx);
     case "snow":
-      paintSnowGlobe(ctx, t);
-      return;
+      return paintSnowGlobe(ctx);
     case "spin":
-      paintSpinner(ctx, t > 0 ? (1 - (1 - t) ** 3) * TAU * 9 : 0, t > 0 ? 1 - t : 0);
-      return;
+      return paintSpinner(ctx);
     case "yoyo":
-      paintYoyo(ctx, t * TAU * 8);
-      return;
+      return paintYoyo(ctx);
     case "kite":
-      paintKite(ctx, t * TAU * 5);
-      return;
+      return paintKite(ctx);
     case "ball8":
-      paintEightBall(ctx, t >= 0.7);
-      return;
+      return paintEightBall(ctx);
     case "crane":
-      paintCrane(ctx, Math.sin(t * TAU * 5));
-      return;
+      return paintCrane(ctx);
     case "bubbles":
-      paintBubbleWand(ctx);
-      return;
+      return paintBubbleWand(ctx);
     case "drone":
-      paintDrone(ctx, t * TAU * 40, t === 0 || Math.floor(t * 20) % 2 === 0);
-      return;
+      return paintDrone(ctx);
     case "pet":
-      paintPocketPet(ctx, -Math.abs(Math.sin(t * TAU * 3)) * 1.4, t > 0);
-      return;
+      return paintPocketPet(ctx);
     case "hoop":
-      paintHoop(ctx);
+      return paintHoop(ctx);
+    default:
       return;
   }
 }
@@ -455,220 +543,112 @@ export function paintItem(ctx: Ctx, item: Pick<InventoryItemDef, "id" | "play">,
 // The item in the hand
 // ---------------------------------------------------------------------------------------------
 
-/** The sprite's size in room units, and its pixels across (crisp up to about 6x zoom). */
-const SIZE = 12;
-const SPRITE_PX = 96;
-const sprites = new Map<string, HTMLCanvasElement | null>();
-
-/** The item's art at rest, painted once. Null where there is no canvas (tests, a lost context). */
-function spriteOf(item: InventoryItemDef): HTMLCanvasElement | null {
-  if (sprites.has(item.id)) return sprites.get(item.id)!;
-  let canvas: HTMLCanvasElement | null = null;
-  try {
-    if (typeof document !== "undefined") {
-      canvas = document.createElement("canvas");
-      canvas.width = SPRITE_PX;
-      canvas.height = SPRITE_PX;
-      const ctx = canvas.getContext("2d");
-      if (ctx) {
-        ctx.translate(SPRITE_PX / 2, SPRITE_PX / 2);
-        ctx.scale(SPRITE_PX / 24, SPRITE_PX / 24);
-        paintItem(ctx, item);
-      } else canvas = null;
-    }
-  } catch {
-    canvas = null;
-  }
-  sprites.set(item.id, canvas);
-  return canvas;
-}
-
-/** How long a play's own motion runs, for the plays that animate in the hand or around it. */
-const MOTION_MS: Partial<Record<ItemPlay, number>> = {
-  duck: SQUEEZE_MS,
-  spin: SPIN_MS,
-  snow: SHAKE_MS,
-  fan: FAN_MS,
-  paper: DOODLE_MS,
-  yoyo: YOYO_MS,
-  kite: KITE_MS,
-  ball8: BALL8_MS,
-  crane: CRANE_MS,
-  bubbles: BUBBLES_MS,
-  drone: DRONE_MS,
-  pet: PET_MS,
-  hoop: HOOP_MS,
+/** Who holds what, where and how they stand this frame. */
+export type HeldFrame = {
+  sub: string;
+  carry: string;
+  x: number;
+  y: number;
+  /** The way they face; a toy may turn them to the room (`Rig.face`). */
+  facing: LobbyFacing;
+  walking: boolean;
+  /** figure-draw.ts `figureSeed`: the figure's turn is read by it. */
+  seed: number;
+  now: number;
+  reduced: boolean;
 };
-/** Plays that are drawn around the hand, not only in it. */
-const AIRBORNE: ReadonlySet<ItemPlay> = new Set(["yoyo", "kite", "crane", "bubbles", "drone", "hoop"]);
 
-/**
- * 0..1 through a play's own motion, or 0 when none runs. Under reduced motion nothing moves, but a
- * play that changes what is there (the kite up, the bubbles out) holds one still frame of it.
- */
-function motionOf(entry: Live | null, item: InventoryItemDef, now: number, reduced: boolean): number {
-  if (!entry || entry.act !== "use" || entry.item !== item.id) return 0;
-  const span = MOTION_MS[item.play] ?? 0;
-  const since = now - entry.at;
-  if (span === 0 || since >= span) return 0;
-  if (reduced) return AIRBORNE.has(item.play) || item.play === "ball8" ? 0.75 : 0;
-  return Math.max(0.001, since / span);
+/** Advances the toy in someone's hand by a frame and works out the pose it wants. Null for an unknown item. */
+export function itemFrame(f: HeldFrame): Rig | null {
+  const item = inventoryItem(f.carry);
+  if (!item) return null;
+  const rig = rigOf(f.sub, item, f.now);
+  const def = toyOf(item);
+  rig.facing = f.facing;
+  const busy = rig.now > 0 && !f.reduced && (rig.playing || rig.on.x > 0.3 || f.now - rig.shownAt < SHOW_MS);
+  rig.face = busy && !f.walking && (def.front !== false || f.now - rig.shownAt < SHOW_MS) ? "down" : null;
+  const faced = rig.face ?? f.facing;
+  const shown = turnOf(f.seed, faced, f.now, f.reduced)?.shown ?? faced;
+  rig.toe = shown === "left" ? -1 : shown === "right" ? 1 : 0;
+  rig.back = shown === "up";
+  rig.walking = f.walking;
+  rig.loud = loudness(f.sub, f);
+  rig.tick(f.x, f.y, f.now, f.reduced, def.still === true);
+  if (f.reduced && rig.playing) def.hold?.(rig, rig.state);
+  def.step?.(rig, rig.state);
+  rig.resetPose();
+  def.pose(rig, rig.state);
+  showPose(rig);
+  const word = rig.word;
+  if (word && (f.reduced || rig.since >= word.at)) {
+    rig.word = null;
+    say(word.text, overHead(rig), word.ms, f.now);
+  }
+  return rig;
 }
 
-/** 0 → 1 → 0: up over the first `rise` of the play, down over the last. */
-const outAndBack = (t: number, rise = 0.2) => easeInOutCubic(Math.max(0, Math.min(1, t / rise, (1 - t) / rise)));
+/** Hands the item's pose to the figure's animation: before `animateFigure`. */
+export function poseItem(rig: Rig, input: AnimInput): void {
+  input.hands = rig.hands;
+  input.lift += rig.bodyLift;
+  input.crouch = Math.max(input.crouch, rig.crouch);
+  input.turn += rig.turn;
+}
+/** The parts of the pose the animation does not blend; `rig` null clears them. After `animateFigure`. */
+export function poseItemHead(rig: Rig | null, pose: FigurePose): void {
+  if (rig) rig.pose = pose;
+  pose.over = rig !== null;
+  pose.lookX = rig?.lookX ?? 0;
+  pose.lookY = rig?.lookY ?? 0;
+  pose.tilt = rig?.tilt ?? 0;
+  pose.kick = rig?.kick ?? 0;
+}
+
+/** 0..1 how far up the item is held, with a pop at the top. */
+function shownUp(rig: Rig): number {
+  const t = (rig.now - rig.shownAt) / 1000;
+  if (t < 0 || t > SHOW_MS / 1000) return 0;
+  return rig.reduced ? 1 : ramp(t, 0.1, 0.32) * (1 - ramp(t, SHOW_MS / 1000 - 0.32, SHOW_MS / 1000));
+}
+function showPose(rig: Rig): void {
+  const up = shownUp(rig);
+  if (up <= 0) return;
+  const t = (rig.now - rig.shownAt) / 1000;
+  const h = rig.hands;
+  const wave = rig.reduced ? 0 : Math.sin(t * 6) * 0.8;
+  // One arm straight up beside the head, the knees dipping first.
+  h.rx += ((rig.toe === 0 ? 13.6 : rig.toe * 9) + wave * 0.6 - h.rx) * up;
+  h.ry += (-13 - h.ry) * up;
+  rig.crouch = Math.max(rig.crouch, 1.8 * hump(t, 0, 0.1, 0.12, 0.26));
+  rig.bodyLift += 3 * hump(t, 0.2, 0.32, 0.34, 0.5);
+  rig.look(16, -34, up);
+}
 
 /**
- * An airborne play around the hand at (x, y), `t` through it, `side` -1 when facing left. Drawn in
- * figure space (feet at the origin), so it follows the person.
+ * Draws the item in someone's hand, in figure space (feet at the origin), over the figure, or behind
+ * it for someone seen from the back (`rig.back`). `lift` is how far off the floor the figure is.
  */
-function drawAirborne(ctx: Ctx, play: ItemPlay, x: number, y: number, side: number, t: number, seed: string) {
-  const at = (px: number, py: number, size: number, paint: () => void) => {
+export function drawHeldItem(ctx: Ctx, rig: Rig, lift = 0) {
+  rig.lift = lift;
+  const up = shownUp(rig);
+  if (up > 0.02) {
+    const t = (rig.now - rig.shownAt) / 1000;
+    const pop = rig.reduced ? 1 : easeOutBack(Math.min(1, Math.max(0, (t - 0.16) / 0.34)), 2.4);
+    const size = SIZE * (1 + 0.65 * pop * up);
+    const x = rig.R.x + rig.dir * (0.4 + 3.4 * up);
+    const y = rig.R.y - size * 0.44;
+    const rot = rig.reduced ? 0 : Math.sin(t * 6) * 0.07 * up;
     ctx.save();
-    ctx.translate(px, py);
-    ctx.scale(size / 24, size / 24);
-    paint();
+    ctx.translate(x, y);
+    ctx.rotate(rot);
+    if (rig.item.play === "cube") paintHeldCube(ctx, rig, 0, 0, size * 0.92);
+    else stamp(ctx, `still:${rig.item.id}`, (c) => paintItem(c, rig.item), 0, 0, size);
     ctx.restore();
-  };
-  const string = (tx: number, ty: number) => {
-    ctx.strokeStyle = "rgba(240,240,235,0.9)";
-    ctx.lineWidth = 0.6;
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.quadraticCurveTo((x + tx) / 2 + side * 3, (y + ty) / 2 + 4, tx, ty);
-    ctx.stroke();
-  };
-  switch (play) {
-    case "yoyo": {
-      // Down, a sleeper at the bottom, back up: twice.
-      const k = outAndBack((t * 2) % 1, 0.35);
-      // Down to just off the floor, never through it.
-      const py = y + k * Math.max(6, -y - 4);
-      string(x, py);
-      at(x, py, SIZE * 0.8, () => paintYoyo(ctx, t * TAU * 24));
-      return;
-    }
-    case "kite": {
-      const k = outAndBack(t, 0.22);
-      const sway = Math.sin(t * TAU * 3);
-      const px = x + side * k * (R * 2.2 + sway * 5);
-      const py = y - k * (R * 3.4 + Math.cos(t * TAU * 4) * 3);
-      string(px, py);
-      at(px, py, SIZE * (1 + k * 0.7), () => paintKite(ctx, t * TAU * 8));
-      return;
-    }
-    case "crane": {
-      const k = outAndBack(t, 0.25);
-      const px = x + side * Math.sin(t * TAU) * R * 1.2;
-      at(px, y - k * R * 2.6, SIZE, () => {
-        ctx.scale(Math.cos(t * TAU) < 0 ? -side : side, 1);
-        paintCrane(ctx, Math.sin(t * TAU * 8));
-      });
-      return;
-    }
-    case "drone": {
-      const k = outAndBack(t, 0.18);
-      const a = t * TAU * 2;
-      // Off the hand, up, a circle over the head, and home.
-      const px = x * (1 - k) + Math.cos(a) * R * 1.8 * k;
-      const py = y - k * (R * 3.4 - Math.sin(a) * R * 0.5);
-      ctx.fillStyle = `rgba(0,0,0,${0.18 * k})`;
-      ctx.beginPath();
-      ctx.ellipse(px, 2, 5, 2, 0, 0, TAU);
-      ctx.fill();
-      at(px, py, SIZE * (1 + 0.25 * k), () => paintDrone(ctx, t * TAU * 60, Math.floor(t * 24) % 2 === 0));
-      return;
-    }
-    case "bubbles": {
-      at(x, y, SIZE, () => paintBubbleWand(ctx));
-      for (let i = 0; i < 9; i++) {
-        // Each bubble leaves the ring in turn, drifts off, rises and pops.
-        const age = (t - i * 0.07) * 2.2;
-        if (age <= 0 || age >= 1) continue;
-        const wobble = Math.sin(age * 9 + i) * 2;
-        const px = x + side * (4 + age * (26 + chance(`${seed}:${i}`) * 26));
-        const py = y - 3 - age * (14 + chance(`${seed}:y${i}`) * 26) + wobble;
-        paintBubble(ctx, px, py, 1.6 + chance(`${seed}:r${i}`) * 2.2 + age, Math.min(1, (1 - age) * 3));
-      }
-      return;
-    }
-    case "hoop": {
-      at(x, y, SIZE * 1.5, () => paintHoop(ctx, null));
-      // The shot: an arc into the rim; a miss bounces off and falls.
-      const unit = (SIZE * 1.5) / 24;
-      const rim = { x: x + 2.4 * unit, y: y - 5 * unit };
-      const start = { x: x - side * 7, y: y + 3 };
-      const flight = Math.min(1, t / 0.6);
-      let px = start.x + (rim.x - start.x) * flight;
-      let py = start.y + (rim.y - start.y) * flight - Math.sin(flight * Math.PI) * R * 1.4;
-      if (t > 0.6) {
-        const fall = (t - 0.6) / 0.4;
-        px = rim.x + (hoopScores(seed) ? 0 : side * fall * 12);
-        py = rim.y + fall * fall * 16 - (hoopScores(seed) ? 0 : Math.sin(fall * Math.PI) * 7);
-      }
-      paintBall(ctx, px, py, 2.6, t * TAU * 2);
-      return;
-    }
-  }
-}
-
-/**
- * Draws the item `sub` carries at their hand, in figure space (feet at the origin), after the
- * figure. Held up over the head with a pop while they show it. An RC car out on its lap or a plane
- * just thrown leaves the hand empty for a moment.
- */
-export function drawHeldItem(ctx: Ctx, sub: string, carry: string, facing: LobbyFacing, now: number, reduced: boolean) {
-  const item = inventoryItem(carry);
-  if (!item) return;
-  const entry = liveOf(sub, now);
-  const playing = entry && entry.item === item.id ? entry : null;
-  const since = playing ? now - playing.at : Infinity;
-  if (playing?.act === "use" && item.play === "car" && since < CAR_MS) return;
-  if (playing?.act === "use" && item.play === "plane" && since < PLANE_GONE_MS) return;
-  const side = facing === "left" ? -1 : 1;
-  let x = side * (HAND_REST_X + 3);
-  let y = HAND_REST_Y - 2;
-  let scale = 1;
-  if (facing === "up") x = HAND_REST_X + 2;
-  if (playing?.act === "show" && since < SHOW_MS) {
-    // Up over the head with a pop, held there, then lowered.
-    const up = reduced ? 1 : Math.min(1, since / 260, (SHOW_MS - since) / 300);
-    const pop = reduced ? 1 : easeOutBack(Math.min(1, since / 380), 2.2);
-    x *= 1 - up * 0.8;
-    y += (-R * 2.9 - y) * up;
-    scale = 1 + 0.6 * pop * up;
-  }
-  const size = SIZE * scale;
-  if (item.play === "cube") {
-    // The cube is a real one (rubik-cube.ts): a cached sprite at rest, the layer turning live. The
-    // sprite's density ignores the show pop's scale, so the pop does not rebuild it.
-    const density = (playFrame()?.scale ?? 2) * (typeof window === "undefined" ? 1 : window.devicePixelRatio || 1);
-    heldCube(sub).draw(ctx, x, y, size * 0.92, now, reduced, density / scale);
+    rig.grip(ctx, 1, 2.2);
     return;
   }
-  const t = motionOf(playing, item, now, reduced);
   ctx.save();
-  if (t > 0 && AIRBORNE.has(item.play)) {
-    drawAirborne(ctx, item.play, x, y, side, t, `${sub}:${playing!.seed}`);
-    ctx.restore();
-    return;
-  }
-  ctx.translate(x, y);
-  // Shaken side to side.
-  if (t > 0 && (item.play === "snow" || (item.play === "ball8" && t < 0.7)))
-    ctx.translate(Math.sin(t * TAU * 5) * 1.6, 0);
-  if (t > 0) {
-    // Mid-play: drawn live for its few seconds at most.
-    ctx.scale(size / 24, size / 24);
-    paintItem(ctx, item, t);
-  } else {
-    const sprite = spriteOf(item);
-    if (sprite) ctx.drawImage(sprite, -size / 2, -size / 2, size, size);
-    else {
-      ctx.scale(size / 24, size / 24);
-      paintItem(ctx, item);
-    }
-  }
+  toyOf(rig.item).draw(ctx, rig, rig.state);
   ctx.restore();
 }
 
@@ -715,57 +695,95 @@ export function carAt(
 type CarSpot = Point & { heading: number };
 
 /** The car at `k` of its lap (from `carAt`), with the marks behind it and its steering. */
-function drawCar(ctx: Ctx, path: (k: number) => CarSpot, k: number, moving: boolean) {
+function drawCar(ctx: Ctx, path: (k: number) => CarSpot, k: number, steer: number, spin: number, scale: number) {
   const p = path(k);
-  const ahead = path(Math.min(1, k + 0.015));
-  const turn = Math.atan2(Math.sin(ahead.heading - p.heading), Math.cos(ahead.heading - p.heading));
-  const speed = moving ? Math.sin(Math.min(1, Math.max(0, k)) * Math.PI) : 0;
-  const steer = moving ? Math.max(-1, Math.min(1, turn * 6)) : 0;
-  if (moving) paintTireMarks(ctx, (back) => (k - back * 0.008 >= 0 ? path(k - back * 0.008) : null), CAR_SCALE);
+  const speed = Math.sin(Math.min(1, Math.max(0, k)) * Math.PI);
+  paintTireMarks(ctx, (back) => (k - back * 0.008 >= 0 ? path(k - back * 0.008) : null), scale);
   ctx.fillStyle = "rgba(0,0,0,0.25)";
   ctx.beginPath();
-  ctx.ellipse(p.x + 1, p.y + 2.5, 11 * CAR_SCALE, 6.5 * CAR_SCALE, p.heading, 0, TAU);
+  ctx.ellipse(p.x + 1, p.y + 2.5, 11 * scale, 6.5 * scale, p.heading + spin, 0, TAU);
   ctx.fill();
   ctx.save();
   ctx.translate(p.x, p.y);
-  ctx.rotate(p.heading);
-  ctx.scale(CAR_SCALE, CAR_SCALE);
+  ctx.rotate(p.heading + spin);
+  ctx.scale(scale, scale);
   paintRcCar(ctx, { steer, speed, roll: k * 400 });
   ctx.restore();
 }
 
-/** The fan's wind: streaks and a few scraps of paper blowing away from the hand. */
-function drawWind(ctx: Ctx, entry: Live, since: number, reduced: boolean) {
-  const dir = STEP[entry.facing];
+/** Where the hand puts the car down and picks it up, from the driver's feet. */
+const CAR_SPOT = { x: 11, y: 12 } as const;
+/** The lap of the car `rig` drives: out of the hand, round, and back to wherever its driver is by then. */
+function runCar(ctx: Ctx, rig: Rig, walk: LobbyRoomDef["walk"]) {
+  const start = CAR_PLACE * 0.7;
+  const total = CAR_MS / 1000 - CAR_PLACE * 0.6 - start;
+  const t = (rig.time - start) / total;
+  // Off at once, brisk through the middle, braking into the hand.
+  const k = Math.min(0.985, mix(t, ramp(t, 0, 1), 0.65));
+  const side = rig.originFacing === "left" ? -1 : 1;
+  const spot = (u: number): Point => {
+    const p = carAt(rig.origin, rig.originFacing, rig.originKey, u, walk);
+    const out = ramp(u, 0, 0.1);
+    const home = ramp(u, 0.7, 1);
+    const x = mix(rig.origin.x + side * CAR_SPOT.x, p.x, out);
+    const y = mix(rig.origin.y + CAR_SPOT.y, p.y, out);
+    return { x: mix(x, rig.x + rig.dir * CAR_SPOT.x, home), y: mix(y, rig.y + CAR_SPOT.y, home) };
+  };
+  const path = (u: number): CarSpot => {
+    const p = spot(u);
+    const q = spot(Math.min(1, u + 0.012));
+    return { ...p, heading: Math.atan2(q.y - p.y, q.x - p.x) };
+  };
+  const here = path(k);
+  const ahead = path(Math.min(0.988, k + 0.015));
+  const turn = Math.atan2(Math.sin(ahead.heading - here.heading), Math.cos(ahead.heading - here.heading));
+  const view = rig.state as CarView;
+  view.x = here.x - rig.x;
+  view.y = here.y - rig.y;
+  view.steer += (Math.max(-1, Math.min(1, turn * 6)) - view.steer) * (1 - Math.exp(-rig.dt / 0.08));
+  // Pressed again on the way: one full spin.
+  const spin = rig.combo.step > 1 ? TAU * easeInOutCubic(rig.since / 0.75) : 0;
+  const scale = mix(SIZE / 24, CAR_SCALE, ramp(t, 0, 0.06) * (1 - ramp(t, 0.94, 1)));
+  drawCar(ctx, path, k, view.steer, spin % TAU, scale);
+}
+
+/** The wind from a hand: streaks and a few scraps of paper, as strong as the blades are fast (`power` 0..1). */
+function drawWind(ctx: Ctx, rig: Rig, power: number) {
+  const dir = STEP[rig.facing];
   const side = { x: -dir.y, y: dir.x };
-  const fade = Math.min(1, since / 300, (FAN_MS - since) / 500);
-  const origin = { x: entry.from.x + dir.x * 14, y: entry.from.y - R * 0.9 + dir.y * 10 };
+  const fade = Math.min(1, power * 1.6);
+  const origin = { x: rig.x + rig.R.x * 0.6 + dir.x * 10, y: rig.y - R * 0.3 + dir.y * 14 };
+  const t = rig.now / 1000;
   ctx.lineCap = "round";
-  ctx.strokeStyle = `rgba(220,236,250,${0.55 * fade})`;
   ctx.lineWidth = 1.2;
-  ctx.beginPath();
   for (let i = 0; i < 7; i++) {
-    const lane = (i - 3) * 9 + (chance(`${entry.seed}:${i}`) - 0.5) * 6;
-    const run = reduced ? 0.5 : (((since / 900 + i / 7) % 1) + 1) % 1;
-    const d = 20 + run * 200;
-    const spread = lane * (1 + run * 1.5);
+    const lane = (i - 3) * 9 + (chance(`${rig.sub}:${i}`) - 0.5) * 6;
+    const along = (t * (0.7 + power * 0.7) + i * 0.37) % 1;
+    const d = 12 + along * 190;
+    const spread = lane * (1 + along * 1.5) + Math.sin(t * 3 + i + along * 5) * 3;
     const sx = origin.x + dir.x * d + side.x * spread;
     const sy = origin.y + dir.y * d + side.y * spread;
+    // Each streak fades in at the blades and out at the end of its reach.
+    ctx.strokeStyle = `rgba(220,236,250,${(0.6 * fade * Math.sin(along * Math.PI)).toFixed(3)})`;
+    ctx.beginPath();
     ctx.moveTo(sx, sy);
-    ctx.lineTo(sx + dir.x * 22, sy + dir.y * 22);
+    ctx.lineTo(sx + dir.x * (10 + 16 * power), sy + dir.y * (10 + 16 * power));
+    ctx.stroke();
   }
-  ctx.stroke();
-  // Four scraps of paper tumbling with the wind.
-  ctx.fillStyle = `rgba(251,250,244,${0.95 * fade})`;
-  for (let i = 0; i < 4; i++) {
-    const run = reduced ? 0.4 + i * 0.1 : Math.min(1, (since / FAN_MS) * (1.4 + chance(`${entry.seed}:p${i}`)));
-    const d = 30 + run * 240;
-    const lane = (chance(`${entry.seed}:l${i}`) - 0.5) * 70 * (0.5 + run);
-    const px = origin.x + dir.x * d + side.x * lane;
-    const py = origin.y + dir.y * d + side.y * lane + Math.sin(run * 9 + i) * 6;
+  if (power < 0.35) return;
+  for (let i = 0; i < 5; i++) {
+    const own = 0.32 + chance(`${rig.sub}:p${i}`) * 0.2;
+    const along = (t * own + chance(`${rig.sub}:q${i}`)) % 1;
+    const d = 20 + along * 220;
+    const lane = (chance(`${rig.sub}:l${i}`) - 0.5) * 70 * (0.5 + along);
+    ctx.fillStyle = `rgba(251,250,244,${(0.95 * fade * Math.min(1, along * 8, (1 - along) * 4)).toFixed(3)})`;
     ctx.save();
-    ctx.translate(px, py);
-    ctx.rotate(reduced ? 0.3 * i : run * 14 + i);
+    ctx.translate(
+      origin.x + dir.x * d + side.x * lane,
+      origin.y + dir.y * d + side.y * lane + Math.sin(along * 9 + i) * 6,
+    );
+    ctx.rotate(along * 14 + i);
+    ctx.scale(1, 0.4 + 0.6 * Math.abs(Math.cos(along * 20 + i)));
     ctx.fillRect(-2.6, -1.8, 5.2, 3.6);
     ctx.restore();
   }
@@ -775,15 +793,15 @@ function drawWind(ctx: Ctx, entry: Live, since: number, reduced: boolean) {
  * Draws the floor effects of plays in `room` (cars on their lap, wind), after the objects and
  * before the people. Nothing runs while no play is on.
  */
-export function drawItemFloor(ctx: Ctx, room: Pick<LobbyRoomDef, "id" | "walk">, now: number, reduced: boolean) {
-  if (live.size === 0) return;
-  for (const [sub, entry] of live) {
-    if (!liveOf(sub, now) || entry.room !== room.id || entry.act !== "use") continue;
-    const since = now - entry.at;
-    const play = inventoryItem(entry.item)?.play;
-    if (play === "car" && since < CAR_MS) {
-      const k = reduced ? 0.5 : easeInOutCubic(since / CAR_MS);
-      drawCar(ctx, (at) => carAt(entry.from, entry.facing, `${sub}:${entry.seed}`, at, room.walk), k, !reduced);
-    } else if (play === "fan" && since < FAN_MS) drawWind(ctx, entry, since, reduced);
+export function drawItemFloor(ctx: Ctx, room: Pick<LobbyRoomDef, "id" | "walk">, now: number) {
+  for (const rig of rigs.values()) {
+    // Put away, seated or gone: nobody has drawn them lately.
+    if (rig.room?.id !== room.id || rig.reduced || now - rig.now > 400) continue;
+    if (rig.item.play === "car") {
+      if (carOut(rig)) runCar(ctx, rig, room.walk);
+    } else if (rig.item.play === "fan") {
+      const { spin } = rig.state as Wind;
+      if (spin.speed > 6 && rig.press) drawWind(ctx, rig, Math.min(1, spin.speed / 48));
+    }
   }
 }

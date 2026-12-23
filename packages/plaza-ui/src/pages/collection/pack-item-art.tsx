@@ -1,4 +1,4 @@
-import { inventoryItem, packItem, type PackRarity } from "@plaza/contracts";
+import { inventoryItem, titleDef, type PackRarity } from "@plaza/contracts";
 import { useEffect, useRef, useState } from "react";
 import { paintItem } from "../../features/lobby/world-items";
 import { cn } from "../../lib/utils";
@@ -14,7 +14,7 @@ export const PACK_RARITY_COLOUR: Record<PackRarity, string> = {
   legendary: "#f0b94a",
 };
 
-const STYLE_KINDS = new Set<string>(["border", "name_style", "background"]);
+const STYLE_KINDS = new Set<string>(["border", "name_style", "card_style", "background"]);
 
 /** What a pack item key is: a look part, a profile style, a title or an inventory item. */
 export function packItemKind(key: string): { kind: string; id: string } {
@@ -97,7 +97,7 @@ export function PackItemArt({
       >
         <span className={cn("font-semibold", size === "large" ? "text-18" : "text-13")}>{name}</span>
         <span className={cn("text-secondary", size === "large" ? "text-16" : "text-12")}>
-          {packItem(itemKey)?.name ?? id}
+          {titleDef(id)?.name ?? id}
         </span>
       </div>
     );

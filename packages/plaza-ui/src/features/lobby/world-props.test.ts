@@ -3,7 +3,7 @@ import { afterEach, describe, expect, test } from "vite-plus/test";
 import { boardFeed } from "./boards/board-feed";
 import { THING_ART } from "./room-art-props";
 import { clockSaying, colonOn, handAngles, ledText, wishTime } from "./world-clocks";
-import { activityMotion, burst, goldenCup, konamiKey, pickUpPlane, resetFx, stepPlay, throwPlane } from "./world-fx";
+import { burst, goldenCup, konamiKey, pickUpPlane, resetFx, stepPlay, throwPlane } from "./world-fx";
 import { objectAction, objectHandler, objectVerb } from "./world-objects";
 import { setWeather } from "./weather";
 import { plantState, rcCarAt, TIPS, vaneAngle } from "./world-props";
@@ -340,26 +340,6 @@ describe("secrets and play in the room", () => {
     expect(pickUpPlane(training, from, 10_000)).toBe(false);
     expect(pickUpPlane(training, to, 10_000)).toBe(true);
     burst(from, 0);
-  });
-
-  test("someone on the treadmill jogs; nobody else moves", () => {
-    // The gym corner moved from the rest area to the gym in v2.35.
-    const rest = roomById("gym");
-    const treadmill: RoomObject = rest.objects.find((object) => object.bind === "treadmill")!;
-    const status = { kind: "workout" as const, until: new Date(10_000).toISOString() };
-    const motion = [0, 40, 80, 120].map((now) => activityMotion(rest, { status }, treadmill.stand, now)?.lift ?? 0);
-    expect(Math.max(...motion)).toBeGreaterThan(0);
-    expect(activityMotion(rest, { status: null }, treadmill.stand, 40)).toBeNull();
-    expect(activityMotion(rest, { status }, treadmill.stand, 20_000)).toBeNull();
-    // The newer machines move their user too: pedalling, rowing, reps.
-    for (const bind of ["bike", "rower", "benchpress", "squat", "kettlebell", "crosstrainer"]) {
-      const machine = rest.objects.find((object) => object.bind === bind)!;
-      const moves = [0, 300, 600, 900].map((now) => {
-        const m = activityMotion(rest, { status }, machine.stand, now);
-        return (m?.lift ?? 0) + Math.abs(m?.turn ?? 0) + (m?.crouch ?? 0);
-      });
-      expect(Math.max(...moves), bind).toBeGreaterThan(0);
-    }
   });
 });
 

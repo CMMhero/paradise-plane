@@ -72,7 +72,7 @@ const mushollaObjects = (): RoomObject[] => [
   thing("prop", "wallcalendar", "Wall calendar", [626, 32, 44, 56], { x: 648, y: 190 }),
   thing("prop", "prayertimes", "Jadwal sholat", [690, 20, 88, 72], { x: 734, y: 190 }, "prayertimes"),
   // The taps along the wudhu area's back wall.
-  thing("prop", "wudhu", "Wudhu taps", [816, 46, 224, 62], { x: 930, y: 236 }, "wudhu"),
+  thing("prop", "wudhu", "Wudhu taps", [816, 46, 224, 62], { x: 920, y: 188 }, "wudhu"),
   // The shoe rack by the door, where shoes come off (lobby-wardrobe.ts).
   ...wardrobeObjects("musholla"),
   lightSwitch(56, { x: 100, y: 190 }),

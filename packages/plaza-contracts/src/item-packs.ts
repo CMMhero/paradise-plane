@@ -20,7 +20,8 @@ import {
  * - Pity: if your last `PITY_PACKS - 1` opened packs of a kind held nothing rare or better, the
  *   next one's last slot is rare or better (rolled from the rare+ odds).
  * - Packs come from rewards (level-ups, achievements, the daily pack's streak days, season ends)
- *   and from the shop for coins. Coins come from work XP; spending them never touches XP or level.
+ *   and from the shop for coins. Coins come from work XP, daily games and work-day streaks; spending
+ *   them never touches XP or level. The shop also sells single items (`shop.ts`, 2.46).
  *
  * Fitted to about 33 active people: a typical person earns 100 to 300 work XP a month, a heavy one up
  * to about 2,000. With one coin per 10 work XP and a 15-coin pack, a typical person buys one or two
@@ -172,8 +173,9 @@ export function chanceInPack(kind: ItemPackKind, rarity: PackRarity): number {
 // Coins
 
 /**
- * Work XP per coin, from `COIN_START_DAY` on (by the ledger's office day). The balance is the floor of
- * the running total divided by this, never a floor per row, so small rows add up.
+ * XP per coin, from `COIN_START_DAY` on (by the ledger's office day): work XP and, since 2.46, daily game
+ * XP at the same rate. The balance is the floor of their running total divided by this, never a floor
+ * per row, so small rows add up.
  */
 export const WORK_XP_PER_COIN = 10;
 /** The first office day whose work XP earns coins. Earlier work XP of that year makes the starting balance. */
@@ -186,20 +188,50 @@ export const STARTING_COINS_CAP = 60;
 export const startingCoins = (workXpBeforeStart: number): number =>
   Math.min(STARTING_COINS_CAP, Math.floor(Math.max(0, workXpBeforeStart) * STARTING_COINS_SHARE));
 
+/** Every this many counted office days in a row in one streak... */
+export const STREAK_COIN_EVERY = 5;
+/** ...pays this many coins, once, never taken back (2.46). */
+export const STREAK_COINS = 2;
+
 export type CoinParts = {
   /** Work XP from the start day on. */
   workXp: number;
+  /** Daily game XP from the start day on. */
+  gameXp?: number;
   /** Work XP of the start year before the start day. */
   workXpBeforeStart: number;
-  /** Coins spent in the shop. */
+  /** Coins paid for streaks (`coin_grant`). */
+  streak?: number;
+  /** Coins spent in the shop, on packs and items. */
   spent: number;
 };
 
-/** Coins in hand. Derived, never stored: it can go below zero only if XP was taken back after a spend. */
-export function coinBalance(parts: CoinParts): { earned: number; starting: number; spent: number; balance: number } {
-  const earned = Math.max(0, Math.floor(parts.workXp / WORK_XP_PER_COIN));
+export type CoinSources = { work: number; games: number; streak: number };
+
+/**
+ * Coins in hand. Derived, never stored: it can go below zero only if XP was taken back after a spend.
+ * `sources` splits `earned`; the coin work and game XP make together is counted as a game coin.
+ */
+export function coinBalance(parts: CoinParts): {
+  earned: number;
+  starting: number;
+  spent: number;
+  balance: number;
+  sources: CoinSources;
+} {
+  const xp = Math.max(0, parts.workXp);
+  const work = Math.floor(xp / WORK_XP_PER_COIN);
+  const games = Math.floor((xp + Math.max(0, parts.gameXp ?? 0)) / WORK_XP_PER_COIN) - work;
+  const streak = Math.max(0, parts.streak ?? 0);
+  const earned = work + games + streak;
   const starting = startingCoins(parts.workXpBeforeStart);
-  return { earned, starting, spent: parts.spent, balance: earned + starting - parts.spent };
+  return {
+    earned,
+    starting,
+    spent: parts.spent,
+    balance: earned + starting - parts.spent,
+    sources: { work, games, streak },
+  };
 }
 
 // Reward packs
@@ -256,6 +288,10 @@ export const CoinView = z.object({
   earned: z.int().nonnegative(),
   starting: z.int().nonnegative(),
   spent: z.int().nonnegative(),
+  /** Where `earned` came from (2.46). */
+  sources: z
+    .object({ work: z.int().nonnegative(), games: z.int().nonnegative(), streak: z.int().nonnegative() })
+    .default({ work: 0, games: 0, streak: 0 }),
 });
 export type CoinView = z.infer<typeof CoinView>;
 

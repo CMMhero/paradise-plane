@@ -1,21 +1,82 @@
-import type { LobbyAskKind } from "@plaza/contracts";
+import { ASK_MS, type LobbyAskKind } from "@plaza/contracts";
 import { DoorOpen, Footprints, HeartHandshake, X } from "lucide-react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { Button } from "../../components/ui/button";
+import { useNow } from "../common/use-now";
 
-/** A live chip over the room, above the toast line: a short sentence and its buttons. */
-const chip =
-  "pointer-events-auto flex max-w-full items-center gap-1.5 rounded-full bg-surface-1/95 py-1 pr-1 pl-3 text-12 font-medium text-primary shadow-overlay-100";
+/**
+ * What is going on between you and someone (following, carrying, a question, an invitation), as one
+ * slim pill docked under the room chip in the corner of the stage, never over the middle. The page
+ * shows one at a time: a question first, then an invitation, then a ride, then a follow.
+ */
+function Pill({ icon, children, actions }: { icon: ReactNode; children: ReactNode; actions: ReactNode }) {
+  return (
+    <div
+      role="status"
+      data-lobby-status
+      className="pointer-events-auto flex h-9 max-w-full animate-[lobby-pill-in_220ms_cubic-bezier(0.3,1.3,0.5,1)] items-center gap-1.5 rounded-full bg-surface-1/95 pr-1 pl-2.5 text-12 font-medium text-primary shadow-overlay-100 motion-reduce:animate-none"
+    >
+      <style>{"@keyframes lobby-pill-in{from{opacity:0;transform:translateY(-8px) scale(.96)}}"}</style>
+      <span className="grid shrink-0 place-items-center text-accent-primary [&_svg]:size-3.5">{icon}</span>
+      <span className="min-w-0 truncate">{children}</span>
+      <span className="flex shrink-0 items-center gap-0.5">{actions}</span>
+    </div>
+  );
+}
+
+/** A pill's button: slim to look at, a full fingertip to press (the pseudo element reaches past the pill). */
+const action = "relative h-7! min-h-0! rounded-full px-2.5 text-12 after:absolute after:inset-x-0 after:-inset-y-2.5";
 
 /** `/follow` is on: who you walk behind, and a Stop button (any movement stops it too). */
 export function FollowChip({ name, onStop }: { name: string; onStop: () => void }) {
   return (
-    <div role="status" className={chip}>
-      <Footprints className="size-3.5 shrink-0 text-accent-primary" aria-hidden />
-      <span className="min-w-0 truncate">Following {name}</span>
-      <Button size="xs" variant="ghost" className="rounded-full" onClick={onStop}>
-        Stop
-      </Button>
-    </div>
+    <Pill
+      icon={<Footprints aria-hidden />}
+      actions={
+        <Button size="xs" variant="ghost" className={action} onClick={onStop}>
+          Stop
+        </Button>
+      }
+    >
+      Following {name}
+    </Pill>
+  );
+}
+
+/** The time left to answer, as a ring that empties round the seconds. Gone at zero. */
+function Countdown({ at, onEnd }: { at: number; onEnd: () => void }) {
+  const left = Math.max(0, at + ASK_MS - useNow(500).getTime());
+  const end = useRef(onEnd);
+  useEffect(() => {
+    end.current = onEnd;
+  });
+  useEffect(() => {
+    const timer = window.setTimeout(() => end.current(), Math.max(0, at + ASK_MS - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [at]);
+  const seconds = Math.ceil(left / 1000);
+  return (
+    <span className="relative grid size-6 place-items-center" role="timer" aria-label={`${seconds} seconds to answer`}>
+      <svg viewBox="0 0 24 24" className="absolute inset-0 !size-6 -rotate-90" aria-hidden>
+        <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" strokeOpacity="0.2" strokeWidth="2" />
+        <circle
+          cx="12"
+          cy="12"
+          r="10"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          pathLength="1"
+          strokeDasharray="1"
+          strokeDashoffset={1 - left / ASK_MS}
+          className="transition-[stroke-dashoffset] duration-500 ease-linear motion-reduce:transition-none"
+        />
+      </svg>
+      <span aria-hidden className="text-10 leading-none font-semibold tabular-nums">
+        {seconds}
+      </span>
+    </span>
   );
 }
 
@@ -23,41 +84,51 @@ export function FollowChip({ name, onStop }: { name: string; onStop: () => void 
 export function AskChip({
   what,
   byName,
+  at,
   onAccept,
   onDecline,
+  onExpire,
 }: {
   what: LobbyAskKind;
   byName: string;
+  /** When they asked, for the countdown. */
+  at: number;
   onAccept: () => void;
   onDecline: () => void;
+  onExpire: () => void;
 }) {
-  const Icon = what === "carry" ? HeartHandshake : Footprints;
   return (
-    <div role="status" className={chip}>
-      <Icon className="size-3.5 shrink-0 text-accent-primary" aria-hidden />
-      <span className="min-w-0 truncate">
-        {what === "carry" ? `${byName} wants to carry you` : `${byName} asks you to follow them`}
-      </span>
-      <Button size="xs" className="rounded-full pointer-coarse:h-9" onClick={onAccept}>
-        Accept
-      </Button>
-      <Button size="xs" variant="ghost" className="rounded-full pointer-coarse:h-9" onClick={onDecline}>
-        Decline
-      </Button>
-    </div>
+    <Pill
+      icon={<Countdown at={at} onEnd={onExpire} />}
+      actions={
+        <>
+          <Button size="xs" className={action} onClick={onAccept}>
+            Accept
+          </Button>
+          <Button size="xs" variant="ghost" className={action} onClick={onDecline}>
+            Decline
+          </Button>
+        </>
+      }
+    >
+      {what === "carry" ? `${byName} offers to carry you` : `Follow ${byName}?`}
+    </Pill>
   );
 }
 
 /** You carry someone, or someone carries you: who, and the way out. */
 export function RideChip({ name, riding, onEnd }: { name: string; riding: boolean; onEnd: () => void }) {
   return (
-    <div role="status" className={chip}>
-      <HeartHandshake className="size-3.5 shrink-0 text-accent-primary" aria-hidden />
-      <span className="min-w-0 truncate">{riding ? `${name} carries you` : `Carrying ${name}`}</span>
-      <Button size="xs" variant="ghost" className="rounded-full pointer-coarse:h-9" onClick={onEnd}>
-        {riding ? "Hop off" : "Put down"}
-      </Button>
-    </div>
+    <Pill
+      icon={<HeartHandshake aria-hidden />}
+      actions={
+        <Button size="xs" variant="ghost" className={action} onClick={onEnd}>
+          {riding ? "Hop off" : "Put down"}
+        </Button>
+      }
+    >
+      {riding ? `${name} carries you` : `Carrying ${name}`}
+    </Pill>
   );
 }
 
@@ -74,17 +145,26 @@ export function InviteChip({
   onDismiss: () => void;
 }) {
   return (
-    <div role="status" className={chip}>
-      <DoorOpen className="size-3.5 shrink-0 text-accent-primary" aria-hidden />
-      <span className="min-w-0 truncate">
-        {byName} invites you to {roomName}
-      </span>
-      <Button size="xs" className="rounded-full" onClick={onGo}>
-        Go
-      </Button>
-      <Button size="icon-xs" variant="ghost" className="rounded-full" aria-label="Dismiss" onClick={onDismiss}>
-        <X aria-hidden />
-      </Button>
-    </div>
+    <Pill
+      icon={<DoorOpen aria-hidden />}
+      actions={
+        <>
+          <Button size="xs" className={action} onClick={onGo}>
+            Go
+          </Button>
+          <Button
+            size="icon-xs"
+            variant="ghost"
+            className={`${action} px-1.5`}
+            aria-label="Dismiss"
+            onClick={onDismiss}
+          >
+            <X aria-hidden />
+          </Button>
+        </>
+      }
+    >
+      {byName} invites you to {roomName}
+    </Pill>
   );
 }

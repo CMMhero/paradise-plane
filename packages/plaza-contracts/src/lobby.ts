@@ -260,6 +260,16 @@ export const LOBBY_OUTFITS = [
   "argyle",
   "sunset-tee",
   "bomber",
+  // v2.46.
+  "batik-parang",
+  "batik-mega",
+  "beskap",
+  "kebaya-encim",
+  "site-vest",
+  "blazer",
+  "ninja",
+  "frog-suit",
+  "pilot-suit",
 ] as const;
 export const LobbyOutfit = z.enum(LOBBY_OUTFITS);
 export type LobbyOutfit = z.infer<typeof LobbyOutfit>;
@@ -332,6 +342,16 @@ export const LOBBY_HATS = [
   "sombrero",
   "panda-hat",
   "cupcake",
+  // v2.46.
+  "site-helmet",
+  "udeng",
+  "headlamp",
+  "laurel",
+  "bee-antennae",
+  "astro-bubble",
+  "shark-hood",
+  "rain-cloud",
+  "siger",
 ] as const;
 export const LobbyHat = z.enum(LOBBY_HATS);
 export type LobbyHat = z.infer<typeof LobbyHat>;
@@ -380,6 +400,11 @@ export const LOBBY_GLASSES = [
   "butterfly-frames",
   "ski-goggles",
   "masquerade",
+  // v2.46.
+  "safety-specs",
+  "bamboo",
+  "thin-gold",
+  "equaliser",
 ] as const;
 export const LobbyGlasses = z.enum(LOBBY_GLASSES);
 export type LobbyGlasses = z.infer<typeof LobbyGlasses>;
@@ -431,6 +456,15 @@ export const LOBBY_EXTRAS = [
   "mech-wings",
   "floating-books",
   "vr-controllers",
+  // v2.46.
+  "boba",
+  "toolbox",
+  "laptop-bag",
+  "blueprint-tube",
+  "angklung",
+  "sarung-drape",
+  "star-wand",
+  "dragon-wings",
 ] as const;
 export const LobbyExtra = z.enum(LOBBY_EXTRAS);
 export type LobbyExtra = z.infer<typeof LobbyExtra>;
@@ -460,9 +494,63 @@ export const LOBBY_PETS = [
   "axolotl",
   "jellyfish",
   "phoenix",
+  // v2.46.
+  "corgi",
+  "lamb",
+  "raccoon",
+  "red-panda",
+  "panda",
+  "otter",
+  "bee",
+  "komodo",
+  "forklift",
+  "paradise-bird",
 ] as const;
 export const LobbyPet = z.enum(LOBBY_PETS);
 export type LobbyPet = z.infer<typeof LobbyPet>;
+
+/**
+ * How a companion's coat is painted: its natural colours, three more of its own kind (each species has
+ * its own, see `figure-pets-coats.ts`), then two that turn any of them into something odd.
+ */
+export const LOBBY_PET_COATS = ["natural", "second", "third", "fourth", "candy", "galaxy"] as const;
+export const LobbyPetCoat = z.enum(LOBBY_PET_COATS);
+export type LobbyPetCoat = z.infer<typeof LobbyPetCoat>;
+
+/** One thing a companion wears. */
+export const LOBBY_PET_EXTRAS = [
+  "none",
+  "collar",
+  "bandana",
+  "bow",
+  "flower",
+  "scarf",
+  "party-hat",
+  "glasses",
+  "hard-hat",
+  "headphones",
+  "cape",
+  "crown",
+  "wings",
+] as const;
+export const LobbyPetExtra = z.enum(LOBBY_PET_EXTRAS);
+export type LobbyPetExtra = z.infer<typeof LobbyPetExtra>;
+
+export const LOBBY_PET_SIZES = ["small", "normal", "big"] as const;
+export const LobbyPetSize = z.enum(LOBBY_PET_SIZES);
+export type LobbyPetSize = z.infer<typeof LobbyPetSize>;
+
+/** The longest companion name, in characters as people count them. */
+export const PET_NAME_MAX = 14;
+/**
+ * A companion's name: one line, trimmed, no control or invisible characters. The server also runs it
+ * through the lobby's profanity filter before saving.
+ */
+export const LobbyPetName = z
+  .string()
+  .max(64)
+  .transform((name) => name.replace(/[\p{Cc}\p{Cf}\s]+/gu, " ").trim())
+  .refine((name) => name.length > 0 && graphemeCount(name) <= PET_NAME_MAX);
 
 /** A soft effect around the feet. */
 export const LOBBY_AURAS = [
@@ -485,6 +573,11 @@ export const LOBBY_AURAS = [
   "pixels",
   "rainbow",
   "vortex",
+  // v2.46.
+  "gears",
+  "butterflies",
+  "mandala",
+  "aurora",
 ] as const;
 export const LobbyAura = z.enum(LOBBY_AURAS);
 export type LobbyAura = z.infer<typeof LobbyAura>;
@@ -580,6 +673,12 @@ export const LOBBY_HAIR_STYLES = [
   "high-pigtails",
   "soft-perm",
   "hero-spikes",
+  // v2.46.
+  "side-braid",
+  "bubble-tail",
+  "curly-mullet",
+  "loose-bun",
+  "aurora-waves",
 ] as const;
 export const LobbyHair = z.enum(LOBBY_HAIR_STYLES);
 export type LobbyHair = z.infer<typeof LobbyHair>;
@@ -847,6 +946,11 @@ export const LOBBY_PANTS = [
   "harem",
   "bell-bottoms",
   "tutu",
+  // v2.46.
+  "site-pants",
+  "batik-parang",
+  "plaid-sarung",
+  "galaxy-leggings",
 ] as const;
 export const LobbyPants = z.enum(LOBBY_PANTS);
 export type LobbyPants = z.infer<typeof LobbyPants>;
@@ -883,6 +987,11 @@ export const LOBBY_SHOES = [
   "moon-boots",
   "roller-skates",
   "light-ups",
+  // v2.46.
+  "selop",
+  "trail-boots",
+  "glow-runners",
+  "hover-shoes",
 ] as const;
 export const LobbyShoes = z.enum(LOBBY_SHOES);
 export type LobbyShoes = z.infer<typeof LobbyShoes>;
@@ -924,6 +1033,12 @@ export const LobbyAvatar = z.object({
   shoes: LobbyShoes.default("none"),
   /** Null: the style's own colour. */
   shoes_color: LobbyTint.nullable().default(null),
+  /** The companion's look (v2.46): coat, a tint over it (null: the coat's own), what it wears, size and name. */
+  pet_coat: LobbyPetCoat.default("natural"),
+  pet_tint: LobbyTint.nullable().default(null),
+  pet_extra: LobbyPetExtra.default("none"),
+  pet_size: LobbyPetSize.default("normal"),
+  pet_name: LobbyPetName.nullable().default(null),
 });
 export type LobbyAvatar = z.infer<typeof LobbyAvatar>;
 
@@ -953,7 +1068,26 @@ export const DEFAULT_AVATAR: LobbyAvatar = {
   pants_color: null,
   shoes: "none",
   shoes_color: null,
+  pet_coat: "natural",
+  pet_tint: null,
+  pet_extra: "none",
+  pet_size: "normal",
+  pet_name: null,
 };
+
+/**
+ * A look as it arrives from the server. A part this build does not know (a newer release's hat, seen
+ * from a tab opened before it) falls back to the default instead of failing the message: one
+ * person's new hat must never cost an older tab the whole room.
+ */
+export const ShownAvatar = z.object(
+  Object.fromEntries(
+    Object.entries(LobbyAvatar.shape).map(([key, field]) => [
+      key,
+      (field as z.ZodType).catch(DEFAULT_AVATAR[key as keyof LobbyAvatar]),
+    ]),
+  ),
+) as unknown as typeof LobbyAvatar;
 
 /** Which way a character looks. The server takes it from the last step they walked. */
 export const LobbyFacing = z.enum(["up", "down", "left", "right"]);
@@ -1000,9 +1134,31 @@ export type LobbyEmote = keyof typeof EMOTE_GLYPH;
 export const LobbyEmote = z.enum(Object.keys(EMOTE_GLYPH) as [LobbyEmote, ...LobbyEmote[]]);
 
 /** Something one person does to another nearby. */
-export const LobbyInteraction = z.enum(["wave", "high-five", "pat"]);
+export const LobbyInteraction = z.enum([
+  "wave",
+  "high-five",
+  "pat",
+  // v2.46, played by both people (together.ts in the UI). Ids are only ever added.
+  "hug",
+  "fist-bump",
+  "dance",
+  "poke",
+  "cheer",
+  /** Hold out the item in your hand for them to look at; the server drops it with empty hands. */
+  "show",
+]);
 export type LobbyInteraction = z.infer<typeof LobbyInteraction>;
-export const INTERACTION_GLYPH: Record<LobbyInteraction, string> = { wave: "👋", "high-five": "🙌", pat: "🫶" };
+export const INTERACTION_GLYPH: Record<LobbyInteraction, string> = {
+  wave: "👋",
+  "high-five": "🙌",
+  pat: "🫶",
+  hug: "🤗",
+  "fist-bump": "👊",
+  dance: "🕺",
+  poke: "👉",
+  cheer: "📣",
+  show: "👀",
+};
 
 /** Ids are only ever added. Which floor each room is on: `ROOM_FLOOR` in lobby-floors.ts. */
 export const LOBBY_ROOM_IDS = [
@@ -1273,7 +1429,7 @@ export const LOBBY_ROOMS: readonly LobbyRoomDef[] = [
       ...paperStackObjects("lounge"),
       wallClock("clock", 904, 34, 140),
       lightSwitch(146, { x: 146, y: 140 }),
-      thing("prop", "arcade", "Arcade cabinet", [1130, 106, 44, 76], { x: 1206, y: 200 }),
+      thing("prop", "arcade", "Arcade cabinet", [1130, 106, 44, 76], { x: 1180, y: 198 }),
       thing("prop", "jukebox", "Jukebox", [510, 30, 40, 70], { x: 530, y: 140 }),
       thing("prop", "dartboard", "Dartboard", [396, 14, 36, 36], { x: 414, y: 140 }),
       // The photo studio corner (v2.40): a backdrop wall with the booth at its side; up to eight stand in front of it.
@@ -1281,8 +1437,20 @@ export const LOBBY_ROOMS: readonly LobbyRoomDef[] = [
       // Used from below the table (v2.43: its old spot east of the table is a sofa now).
       thing("prop", "rubik", "Rubik's cube", [330, 298, 16, 16], { x: 338, y: 384 }),
       thing("prop", "rccar", "RC car", [450, 660, 110, 100], { x: 505, y: 640 }),
-      thing("play", "pingpong", "Ping-pong table", [560, 430, 140, 80], { x: 630, y: 540 }),
-      thing("play", "foosball", "Foosball table", [760, 560, 100, 56], { x: 810, y: 650 }),
+      {
+        ...thing("play", "pingpong", "Ping-pong table", [560, 430, 140, 80], { x: 630, y: 540 }),
+        spots: [
+          { x: 540, y: 474 },
+          { x: 720, y: 474 },
+        ],
+      },
+      {
+        ...thing("play", "foosball", "Foosball table", [760, 560, 100, 56], { x: 810, y: 650 }),
+        spots: [
+          { x: 810, y: 640 },
+          { x: 810, y: 538 },
+        ],
+      },
       // Watch together (lobby-watch.ts): the TV plays YouTube in step for the room. The remote's
       // pretend channels are each viewer's own and show while nothing is playing.
       thing("tv", "tv", "TV", [214, 8, 120, 52], { x: 274, y: 150 }),
@@ -1495,7 +1663,7 @@ export const LobbyPerson = z.object({
   sub: z.string(),
   name: z.string(),
   initials: z.string(),
-  avatar: LobbyAvatar,
+  avatar: ShownAvatar,
   /** The person's current Space profile picture, checked by the server; set only while `avatar.face` is `photo`. */
   photo: z.string().nullable(),
   /**
@@ -1612,6 +1780,8 @@ export const LobbyClientEvent = z.discriminatedUnion("kind", [
   LobbyAnswerRequest,
   LobbyRideEndRequest,
   LobbyFollowingRequest,
+  /** This browser noticed it is out of step with the room: send it a fresh snapshot. */
+  z.object({ kind: z.literal("sync") }),
 ]);
 export type LobbyClientEvent = z.infer<typeof LobbyClientEvent>;
 
@@ -1627,6 +1797,8 @@ export const LobbyMove = z.object({
   f: LobbyFacing.optional(),
   s: z.int().nonnegative().optional(),
   r: z.number().nonnegative().optional(),
+  /** In a train (lobby-train.ts): how far behind its leader the server walks them, along the leader's path. */
+  b: z.number().nonnegative().optional(),
 });
 export type LobbyMove = z.infer<typeof LobbyMove>;
 
@@ -1664,8 +1836,14 @@ export const LobbyServerEvent = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("moved"), room: LobbyRoomId }),
   /** Anything but position changed: avatar, seat, idle, focus. */
   z.object({ kind: z.literal("update"), person: LobbyPerson }),
-  /** Positions that changed since the last tick, as of server time `t` (ms since the epoch). */
-  z.object({ kind: z.literal("tick"), moves: z.array(LobbyMove), t: z.number().optional() }),
+  /** Positions that changed since the last tick (now and then everyone's, see `n`), as of server time `t` (ms since the epoch). */
+  z.object({
+    kind: z.literal("tick"),
+    moves: z.array(LobbyMove),
+    t: z.number().optional(),
+    /** About once a second everyone is in `moves`, moved or not, and this is how many people the room holds. */
+    n: z.int().nonnegative().optional(),
+  }),
   /**
    * Sent to you only: your `door` request, or your `lift` request (then `door` is the lift's id).
    * Open: unsubscribe and join `room`, you come out at its door (or its lift).
@@ -1742,7 +1920,7 @@ export const LobbyPeekPerson = z.object({
   sub: z.string(),
   name: z.string(),
   initials: z.string(),
-  avatar: LobbyAvatar,
+  avatar: ShownAvatar,
   photo: z.string().nullable(),
   /**
    * The person's Space profile picture (checked like `photo`), whatever face they wear, for the
@@ -1779,7 +1957,7 @@ export const LobbyOnline = z.object({
   sub: z.string(),
   name: z.string(),
   initials: z.string(),
-  avatar: LobbyAvatar,
+  avatar: ShownAvatar,
   photo: z.string().nullable(),
   /**
    * The person's Space profile picture (checked like `photo`), whatever face they wear, for the
@@ -1880,6 +2058,10 @@ export const UNLOCK_FIELDS = [
   "pants_color",
   "shoes",
   "shoes_color",
+  "pet_coat",
+  "pet_tint",
+  "pet_extra",
+  "pet_size",
 ] as const satisfies readonly (keyof LobbyAvatar)[];
 export type UnlockField = (typeof UNLOCK_FIELDS)[number];
 
@@ -1893,8 +2075,12 @@ export const LockedPart = z.object({
   seasons: z.array(z.string()).default([]),
   /** An achievement that opens it, with its display name. */
   badge: z.object({ code: z.string(), name: z.string() }).nullable().default(null),
-  /** The item pack that holds it (2.44): pack-only parts open by drawing them, never by level. */
+  /** The item pack that holds it (2.44). A pack part never opens by a level alone. */
   pack: z.enum(ITEM_PACK_KINDS).nullable().default(null),
+  /** What the shop asks for it, null when it is not sold (2.46). */
+  price: z.int().nonnegative().nullable().default(null),
+  /** Every way in, in words with the person's progress (2.46). Empty from an older server. */
+  requirement: z.string().default(""),
 });
 export type LockedPart = z.infer<typeof LockedPart>;
 
@@ -1911,7 +2097,7 @@ export type AvatarUnlocks = z.infer<typeof AvatarUnlocks>;
 
 /** `GET /api/lobby/me` */
 export const LobbyMe = z.object({
-  avatar: LobbyAvatar,
+  avatar: ShownAvatar,
   /** The person's Space profile picture if it can be drawn (checked against Space's own hosts), for the `photo` face. */
   photo_url: z.string().nullable(),
   /** The last saved place, when it is recent enough to restore. */

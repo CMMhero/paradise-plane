@@ -173,7 +173,8 @@ export function drawPlaneInGlass(
     ctx.fill();
   }
   if (lights > 0.02) {
-    const beacon = Math.floor(now / 600) % 2 === 0 ? 1 : 0.25;
+    // The beacon turns: its light swells and sinks.
+    const beacon = 0.2 + 0.8 * Math.max(0, Math.sin((now / 600) * Math.PI)) ** 1.5;
     const strobe = now % 1500 < 90 || (now % 1500 > 220 && now % 1500 < 300) ? 1 : 0;
     ctx.fillStyle = `rgba(255,70,60,${0.9 * beacon * lights * seen})`;
     ctx.fillRect(-0.6, -0.6, 1.2, 1.2);

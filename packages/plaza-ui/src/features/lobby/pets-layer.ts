@@ -1,9 +1,10 @@
-import { facingOfStep, freeSpot, type LobbyRoomDef, type Point, type SeasonId } from "@plaza/contracts";
-import { clampDt, follower, followTo, speedOf, type Follower } from "./ease";
+import { freeSpot, type LobbyRoomDef, type Point, type SeasonId } from "@plaza/contracts";
+import { angleDiff, clampDt, follower, followTo, speedOf, type Follower } from "./ease";
 import type { DrawPerson } from "./lobby-draw";
 import {
   clearLine,
   createPetState,
+  facingOfHeading,
   hashSeed,
   PET_AREAS,
   petAccessory,
@@ -19,6 +20,26 @@ import {
   type PetState,
   type RoomPet,
 } from "./pets";
+import {
+  createPetMotion,
+  petClock,
+  petMotionAt,
+  restingFeet,
+  shuffleFeet,
+  trotFeet,
+  type PetMotion,
+} from "./pets-motion";
+import { buildOf, createRig, mirrorRig, patInto, poseInto, R, strideInto, type Rig } from "./pets-rig";
+import {
+  blendPose,
+  clamp01,
+  easeInOutSine,
+  poseBlend,
+  smoothDamp,
+  spring,
+  type PoseBlend,
+  type Spring,
+} from "./procedural";
 
 /**
  * The pets of one room as this browser draws them: the shared schedule (`petStateAt`, the same
@@ -30,6 +51,9 @@ import {
  *   far from where other screens show it.
  * - Tapping a pet (or E next to it) pats it: a heart floats up, its name shows and it turns to
  *   you. Cats sometimes turn away instead. A pat is yours alone; nobody else sees it.
+ * - A patted pet stops where it is and enjoys it. Its own day waits: afterwards it hurries along its
+ *   route until it has caught up with the clock, so it is back where every other screen shows it.
+ * - A pet's head follows whoever comes near.
  * - Someone sitting on the seat a cat naps on gets the cat curled up beside them instead.
  *
  * One `PetLayer` lives for as long as the canvas shows the room. Frames reuse the state and draw
@@ -53,6 +77,10 @@ const FOLLOW_WINDOW_MS = 9_000;
 const BUDGE = 26;
 /** A pet turns its head toward someone this close. */
 export const LOOK_RANGE = 90;
+/** As far round as a head turns, radians. */
+export const LOOK_MAX = 1.15;
+/** A pet held up by pats never falls further behind its day than this, ms. */
+const MAX_LAG_MS = 12_000;
 
 const FOLLOW: Record<
   RoomPet["species"],
@@ -98,11 +126,13 @@ export type PetDraw = {
   near: boolean;
   /** On screen this frame. */
   visible: boolean;
-  /**
-   * Where its head turns, -1 (to its left on screen) to 1 (right): toward the nearest person
-   * within `LOOK_RANGE`, eased. Drawing only; 0 or absent looks ahead.
-   */
-  look?: number;
+  /** The body this frame: heading, rig and feet (pets-motion.ts). Absent, the pose is drawn at rest. */
+  motion?: PetMotion;
+  /** The running clock of its small signals, ms (`petClock`). */
+  clock?: number;
+  /** A rolling ball's hop, and how far a lying one is up in the mouth (see `PetState`). */
+  ballZ?: number;
+  ballHeld?: number;
 };
 
 export type PetFrame = {
@@ -117,6 +147,11 @@ export type PetFrame = {
   dpr?: number;
 };
 
+/** What a pet is up to: its scheduled day, or something about a person. */
+type Mode = "day" | "pat" | "refuse" | "trot" | "sit";
+
+const ownFeet = new Float64Array(12);
+
 type Slot = {
   pet: RoomPet;
   seed: number;
@@ -126,9 +161,25 @@ type Slot = {
   off: Follower;
   /** Trotting over to its wanted spot (with hysteresis, so the gait does not flicker at the ends). */
   trotting: boolean;
-  wasEasing: boolean;
-  /** The last way it was heading while it trotted; kept when it slows to a stop. */
-  heading: PetState["facing"];
+  /** Where it points while it does something about a person, radians. */
+  heading: number;
+  /** Strides walked while coming over, and how much it is walking (0..1). */
+  strides: number;
+  trot: Spring;
+  /** What it does about people, blended with its own day. */
+  blend: PoseBlend;
+  want: Rig;
+  /** How far it is turned from its scheduled heading, radians. */
+  turn: Spring;
+  /** Its head's turn toward someone, radians, and how much it looks (0..1). */
+  look: Spring;
+  attention: Spring;
+  /** How far behind the shared clock its day runs, ms (a pat holds it up), and at what rate it runs. */
+  lag: number;
+  rate: Spring;
+  /** Moved over from a taken seat, 0..1. */
+  budge: Spring;
+  budgeX: number;
   patAt: number;
   patX: number;
   patY: number;
@@ -170,12 +221,25 @@ export class PetLayer {
         tag: false,
         near: false,
         visible: false,
-        look: 0,
+        motion: createPetMotion(),
+        clock: 1,
+        ballZ: 0,
+        ballHeld: 0,
       },
       off: follower(),
       trotting: false,
-      wasEasing: false,
-      heading: "down",
+      heading: 0,
+      strides: 0,
+      trot: spring(),
+      blend: poseBlend(createRig().length),
+      want: createRig(),
+      turn: spring(),
+      look: spring(),
+      attention: spring(),
+      lag: 0,
+      rate: spring(1),
+      budge: spring(),
+      budgeX: 0,
       patAt: -Infinity,
       patX: 0,
       patY: 0,
@@ -215,9 +279,13 @@ export class PetLayer {
     // A frame after a stall (a hidden tab) counts as a short one: nothing flings across the room.
     const dtMs = clampDt(input.dtMs);
     this.frameData.reducedMotion = reducedMotion;
+    // A tab that slept wakes up where the clock says, with nothing left over from before.
+    const woke = !(input.dtMs < 1_000);
+    const dt = dtMs / 1000;
     for (const slot of this.slots) {
       const { pet, state: s, draw: d } = slot;
       const cfg = FOLLOW[pet.species];
+      const reacting = now - slot.patAt < PAT_MS;
       if (reducedMotion) {
         s.x = slot.rest.at.x;
         s.y = slot.rest.at.y;
@@ -225,27 +293,15 @@ export class PetLayer {
         s.facing = "down";
         s.phase = 0;
         s.ball = "none";
-        slot.off.x = 0;
-        slot.off.y = 0;
-        slot.off.vx = 0;
-        slot.off.vy = 0;
+        slot.off = follower();
         slot.trotting = false;
+        slot.lag = 0;
       } else {
-        petStateAt(pet, t, s);
+        this.runDay(slot, reacting, dtMs, dt, woke);
+        petStateAt(pet, t - slot.lag, s);
       }
+      this.budge(slot, taken, dt, reducedMotion || woke);
 
-      // Someone sits on the seat it naps on: curl up beside them instead.
-      if (s.pose === "sleep") {
-        for (const spot of slot.seatSpots) {
-          if (spot.x !== s.x || spot.y !== s.y || !taken.has(spot.seat)) continue;
-          const right = { x: s.x + BUDGE, y: s.y + 4 };
-          const side = petMayStand(this.room, right) ? right : { x: s.x - BUDGE, y: s.y + 4 };
-          s.x = side.x;
-          s.y = side.y;
-        }
-      }
-
-      const reacting = now - slot.patAt < PAT_MS;
       let tx = 0;
       let ty = 0;
       let follow: Point | null = null;
@@ -290,24 +346,20 @@ export class PetLayer {
       // Ease toward the wanted offset: critically damped, capped at the pet's trot, so it speeds up
       // and slows down instead of starting and stopping dead.
       const off = slot.off;
+      const wasX = off.x;
+      const wasY = off.y;
       followTo(off, tx, ty, 0.32, dtMs, cfg.speed);
-      let x = s.x + off.x;
-      let y = s.y + off.y;
-      if (!petMayStand(this.room, { x, y }) || !petClearOfBlocks(this.room, { x, y })) {
-        // Something is in the way: draw back toward the scheduled spot, not a jump onto it.
-        off.x *= 0.5;
-        off.y *= 0.5;
+      if ((off.x !== 0 || off.y !== 0) && !this.fits(s.x + off.x, s.y + off.y)) {
+        // Something is in the way: draw in toward the scheduled spot, by no more than it takes.
+        let k = 0.9;
+        while (k > 0 && !this.fits(s.x + off.x * k, s.y + off.y * k)) k -= 0.1;
+        off.x *= Math.max(0, k);
+        off.y *= Math.max(0, k);
         off.vx = 0;
         off.vy = 0;
-        x = s.x + off.x;
-        y = s.y + off.y;
-        if (!petMayStand(this.room, { x, y }) || !petClearOfBlocks(this.room, { x, y })) {
-          off.x = 0;
-          off.y = 0;
-          x = s.x;
-          y = s.y;
-        }
       }
+      const x = s.x + off.x;
+      const y = s.y + off.y;
       const pace = speedOf(off);
       const gap = Math.hypot(tx - off.x, ty - off.y);
       // Start trotting past a clear pace, stop only once nearly there and slow.
@@ -320,26 +372,10 @@ export class PetLayer {
       d.ball = s.ball;
       d.ballX = s.ballX;
       d.ballY = s.ballY;
+      d.ballZ = s.ballZ;
+      d.ballHeld = s.ballHeld;
       d.phase = s.phase;
       d.pose = s.pose;
-      d.facing = s.facing;
-      if (reacting) {
-        const toward = { x: slot.patX, y: slot.patY };
-        const face = facingOfStep({ x, y }, toward) ?? s.facing;
-        d.facing = slot.refused ? opposite(face) : face;
-        d.pose = slot.refused ? "stand" : "sit";
-        d.phase = now - slot.patAt;
-      } else if (easing) {
-        d.pose = "walk";
-        if (!slot.wasEasing) slot.heading = d.facing;
-        // Only a real move turns it: a tiny one keeps the last heading (no flicker at the ends).
-        if (pace > 12) slot.heading = facingOfStep({ x: 0, y: 0 }, { x: off.vx, y: off.vy }) ?? slot.heading;
-        d.facing = slot.heading;
-      } else if (follow) {
-        d.pose = "sit";
-        d.facing = facingOfStep({ x, y }, follow) ?? s.facing;
-      }
-      slot.wasEasing = easing && !reacting;
       d.heart = reacting && !slot.refused ? (now - slot.patAt) / PAT_MS : -1;
       d.refused = reacting && slot.refused;
       d.tag = reacting;
@@ -349,10 +385,167 @@ export class PetLayer {
         x < view.x1 + VIEW_MARGIN &&
         y > view.y0 - VIEW_MARGIN &&
         y < view.y1 + VIEW_MARGIN;
-      d.look = d.visible ? easeLook(d.look ?? 0, lookToward(x, y, d.pose, people, reducedMotion), dtMs) : 0;
+
+      // What it does about people: patted, coming over, or sitting by someone.
+      const mode: Mode = reacting ? (slot.refused ? "refuse" : "pat") : easing ? "trot" : follow ? "sit" : "day";
+      let toward: number | null = null;
+      if (reacting) {
+        toward = Math.atan2(slot.patY - y, slot.patX - x) + (slot.refused ? Math.PI : 0);
+        d.pose = slot.refused || pet.species === "cat" ? "stand" : "sit";
+        d.phase = now - slot.patAt;
+      } else if (easing) {
+        if (pace > 12) slot.heading = Math.atan2(off.vy, off.vx);
+        toward = slot.heading;
+        d.pose = "walk";
+      } else if (follow) {
+        toward = Math.atan2(follow.y - y, follow.x - x);
+        d.pose = "sit";
+      }
+      if (toward !== null) slot.heading = toward;
+      d.facing = toward === null ? s.facing : facingOfHeading(toward);
+      if (d.visible || reacting) {
+        const moved = Math.hypot(off.x - wasX, off.y - wasY);
+        this.move(slot, mode, toward, moved, people, t, now, dt, reducedMotion || woke);
+      }
     }
     this.frameData.items.sort(byY);
     return this.frameData;
+  }
+
+  /** Whether a pet may be drawn at (x, y). */
+  private fits(x: number, y: number): boolean {
+    const p = { x, y };
+    return petMayStand(this.room, p) && petClearOfBlocks(this.room, p);
+  }
+
+  /** Runs a pet's own clock: it slows to a stop for a pat, then goes a little fast until it has caught up. */
+  private runDay(slot: Slot, reacting: boolean, dtMs: number, dt: number, woke: boolean) {
+    if (woke) {
+      slot.lag = 0;
+      slot.rate = spring(1);
+      return;
+    }
+    if (!reacting && slot.lag === 0) return;
+    const held = reacting && slot.lag < MAX_LAG_MS;
+    smoothDamp(slot.rate, held ? 0 : 1 + Math.min(0.6, slot.lag / 1_200), 0.14, dt);
+    slot.lag = Math.max(0, slot.lag + (1 - slot.rate.x) * dtMs);
+    if (!reacting && slot.lag < 6) {
+      slot.lag = 0;
+      slot.rate = spring(1);
+    }
+  }
+
+  /** Someone sits on the seat it naps on: it shuffles over and curls up beside them instead. */
+  private budge(slot: Slot, taken: ReadonlySet<string>, dt: number, snap: boolean) {
+    const s = slot.state;
+    let over = false;
+    if (s.pose === "sleep") {
+      for (const spot of slot.seatSpots) {
+        if (spot.x !== s.x || spot.y !== s.y || !taken.has(spot.seat)) continue;
+        over = true;
+        slot.budgeX = petMayStand(this.room, { x: s.x + BUDGE, y: s.y + 4 }) ? BUDGE : -BUDGE;
+      }
+    }
+    if (snap) slot.budge = spring(over ? 1 : 0);
+    else if (over || slot.budge.x > 0) smoothDamp(slot.budge, over ? 1 : 0, 0.35, dt);
+    if (!over && slot.budge.x < 0.002) slot.budge.x = 0;
+    if (over && slot.budge.x > 0.998) slot.budge.x = 1;
+    s.x += slot.budgeX * slot.budge.x;
+    s.y += 4 * slot.budge.x;
+  }
+
+  /** Works out the body for this frame: the scheduled one, with what it does about people blended in. */
+  private move(
+    slot: Slot,
+    mode: Mode,
+    toward: number | null,
+    moved: number,
+    people: readonly DrawPerson[],
+    t: number,
+    now: number,
+    dt: number,
+    snap: boolean,
+  ) {
+    const { pet, state: s, draw: d, seed } = slot;
+    const motion = d.motion!;
+    const { rig, feet } = motion;
+    if (this.frameData.reducedMotion) {
+      d.clock = 0;
+      motion.heading = d.pose === "sleep" ? 0.3 : 1.1;
+      motion.pace = 0;
+      poseInto(rig, pet, d.pose, 0, 0, seed);
+      restingFeet(pet, rig, motion.heading, feet);
+      slot.blend.id = null;
+      return;
+    }
+    const clock = petClock(pet, t);
+    d.clock = clock;
+    petMotionAt(pet, t - slot.lag, motion);
+
+    // The body it wants instead, if any, blended over the scheduled one.
+    let want: Rig = rig;
+    if (mode === "pat" || mode === "refuse")
+      want = patInto(slot.want, pet, now - slot.patAt, clock, seed, mode === "refuse");
+    else if (mode === "sit") want = poseInto(slot.want, pet, "sit", 1_000, clock, seed);
+    else if (mode === "trot") want = poseInto(slot.want, pet, "walk", 1_000, clock, seed);
+    if (toward !== null && Math.cos(toward) < 0) mirrorRig(want);
+    const b = buildOf(pet);
+    if (snap) slot.blend.id = null;
+    if (mode === "trot" || slot.trot.x > 0) {
+      smoothDamp(slot.trot, mode === "trot" ? 1 : 0, 0.12, dt);
+      if (mode !== "trot" && slot.trot.x < 0.01) slot.trot = spring();
+      slot.strides += moved / b.walkStride;
+      if (mode === "trot") strideInto(want, pet, false, slot.strides, slot.trot.x);
+    }
+    const lying = rig[R.curl]!;
+    const shown = blendPose(slot.blend, mode, want, now, 320);
+    const scheduled = mode === "day" && now - slot.blend.start >= slot.blend.dur;
+    // Feet that walk or lie by the schedule fade to standing ones under a body that does its own thing.
+    const own = scheduled ? 0 : mode === "day" ? 1 - clamp01((now - slot.blend.start) / slot.blend.dur) : 1;
+    if (!scheduled) rig.set(shown);
+
+    // Turning toward someone: off the scheduled heading by the short way, back again after.
+    const aim = toward === null ? 0 : slot.turn.x + angleDiff(motion.heading + slot.turn.x, toward);
+    if (snap) slot.turn = spring(aim);
+    else if (aim !== 0 || slot.turn.x !== 0) {
+      // Back at its day it takes the short way home, whole turns dropped.
+      if (toward === null) slot.turn.x = angleDiff(0, slot.turn.x);
+      smoothDamp(slot.turn, aim, 0.2, dt);
+      if (toward === null && Math.abs(slot.turn.x) < 0.002 && Math.abs(slot.turn.v) < 0.01) slot.turn = spring();
+      rig[R.headYaw]! += Math.max(-0.7, Math.min(0.7, slot.turn.v * 0.13));
+      rig[R.bend]! += Math.max(-0.3, Math.min(0.3, slot.turn.v * 0.05));
+    }
+    motion.heading += slot.turn.x;
+    if (own > 0 || slot.turn.x !== 0) {
+      restingFeet(pet, rig, motion.heading, ownFeet);
+      const k = Math.max(own, clamp01(Math.abs(slot.turn.x) * 4)) * (1 - motion.pace * (1 - own));
+      for (let i = 0; i < 12; i++) feet[i] = feet[i]! + (ownFeet[i]! - feet[i]!) * easeInOutSine(k);
+      shuffleFeet(feet, slot.turn.x, clamp01(Math.abs(slot.turn.v) / 3) * (1 - slot.trot.x));
+      const pace = speedOf(slot.off);
+      if (pace > 0.01 && slot.trot.x > 0)
+        trotFeet(pet, feet, slot.strides, slot.off.vx / pace, slot.off.vy / pace, slot.trot.x);
+    }
+
+    // The head follows whoever is near, unless it is busy, asleep or on its way somewhere.
+    const looks = mode === "sit" || (mode === "day" && LOOKS.has(s.pose) && lying < 0.05 && motion.pace < 0.05);
+    const yaw = looks ? lookAt(d.x, d.y, motion.heading, people) : null;
+    if (snap) {
+      slot.look = spring(yaw ?? 0);
+      slot.attention = spring(yaw === null ? 0 : 1);
+    } else {
+      if (yaw !== null) {
+        if (slot.attention.x < 0.02) slot.look = spring(rig[R.headYaw]!);
+        smoothDamp(slot.look, yaw, 0.16, dt);
+      }
+      if (yaw !== null || slot.attention.x > 0) smoothDamp(slot.attention, yaw === null ? 0 : 1, 0.2, dt);
+      if (yaw === null && slot.attention.x < 0.01) slot.attention = spring();
+    }
+    const w = clamp01(slot.attention.x);
+    if (w > 0) {
+      rig[R.headYaw]! += (slot.look.x - rig[R.headYaw]!) * w;
+      rig[R.headPitch]! += (0.16 - rig[R.headPitch]!) * w * 0.7;
+      rig[R.tailWag]! += pet.species === "dog" ? 0.35 * w : 0;
+    }
   }
 
   /** The pet drawn under `point` (room units), nearest first, or null. */
@@ -456,38 +649,34 @@ export class PetLayer {
   }
 }
 
+/** Poses in which a pet minds the people around it. */
+const LOOKS: ReadonlySet<PetPose> = new Set(["stand", "sit"]);
+
 /**
- * Where a pet at (x, y) wants to look: the sideways offset of the nearest person within
- * `LOOK_RANGE`, scaled to -1..1. A sleeping or moving pet (or reduced motion) looks ahead.
+ * How far a pet at (x, y) pointing along `heading` turns its head to look at the nearest person within
+ * `LOOK_RANGE`, in radians (at most `LOOK_MAX` either way), or null with nobody near. Someone right
+ * behind it is out of sight.
  */
-export function lookToward(
+export function lookAt(
   x: number,
   y: number,
-  pose: PetPose,
+  heading: number,
   people: readonly Pick<DrawPerson, "pos">[],
-  still: boolean,
-): number {
-  if (still || pose === "sleep" || pose === "walk" || pose === "run") return 0;
+): number | null {
   let best = LOOK_RANGE * LOOK_RANGE;
-  let dx = 0;
+  let yaw: number | null = null;
   for (const person of people) {
-    const ex = person.pos.x - x;
-    const ey = person.pos.y - y;
-    const d = ex * ex + ey * ey;
-    if (d < best) {
-      best = d;
-      dx = ex;
-    }
+    const dx = person.pos.x - x;
+    const dy = person.pos.y - y;
+    const d = dx * dx + dy * dy;
+    if (d >= best) continue;
+    const by = angleDiff(heading, Math.atan2(dy, dx));
+    if (Math.abs(by) > 2.5) continue;
+    best = d;
+    yaw = Math.max(-LOOK_MAX, Math.min(LOOK_MAX, by));
   }
-  return Math.max(-1, Math.min(1, dx / 40));
+  return yaw;
 }
-
-/** Eases a look toward its target over about a quarter second. */
-export const easeLook = (from: number, to: number, dtMs: number): number =>
-  from + (to - from) * Math.min(1, dtMs / 250);
-
-const opposite = (facing: PetState["facing"]): PetState["facing"] =>
-  facing === "left" ? "right" : facing === "right" ? "left" : facing === "up" ? "down" : "up";
 
 /** The layer of the room on screen, for E (lobby-page.tsx) to reach without threading it through props. */
 let active: PetLayer | null = null;

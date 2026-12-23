@@ -57,6 +57,10 @@ export const PING_MS = 25_000;
 export const WATCHDOG_MS = 65_000;
 /** Close the socket this long after the last channel is dropped, so a page change reuses it. */
 export const LINGER_MS = 10_000;
+/** After a sleep the page asks an open socket for a sign of life; none this long means it is dead. */
+export const PROBE_MS = 2_500;
+/** A ticket request or a connection still not through after this long is given up and tried again. */
+export const DIAL_MS = 12_000;
 /** A socket that stays up this long resets the backoff. */
 export const STABLE_MS = 20_000;
 
@@ -77,7 +81,9 @@ export type RealtimeClient = {
   status(): RealtimeStatus;
   /**
    * The network came back or the tab was shown again: a reconnect waiting out its backoff goes
-   * now. The backoff is kept, so a server that is still down is not hammered.
+   * now. The backoff is kept, so a server that is still down is not hammered. A socket that looks
+   * open is asked for a sign of life: a phone's sleep kills sockets without telling the page, and
+   * one that does not answer within `PROBE_MS` is replaced at once.
    */
   wake(): void;
   /** Close for good, for example when the host unmounts Plaza. */
@@ -111,10 +117,12 @@ export function createRealtimeClient(options: RealtimeOptions): RealtimeClient {
   let reconnectTimer: unknown = null;
   let pingTimer: unknown = null;
   let lingerTimer: unknown = null;
+  let probeTimer: unknown = null;
+  let dialTimer: unknown = null;
   /** Bumped on every connect, so a late ticket or event from an old attempt is ignored. */
   let generation = 0;
-  /** A ticket request is in flight: a second subscribe must not start another connect. */
-  let dialing = false;
+  /** The attempt whose ticket request is in flight: a second subscribe must not start another connect. */
+  let dialing: number | null = null;
 
   const setStatus = (next: RealtimeStatus) => {
     if (state === next) return;
@@ -136,6 +144,8 @@ export function createRealtimeClient(options: RealtimeOptions): RealtimeClient {
 
   function teardown() {
     pingTimer = stopTimer(pingTimer);
+    probeTimer = stopTimer(probeTimer);
+    dialTimer = stopTimer(dialTimer);
     if (!socket) return;
     const old = socket;
     socket = null;
@@ -172,15 +182,26 @@ export function createRealtimeClient(options: RealtimeOptions): RealtimeClient {
   }
 
   async function connect() {
-    if (closed || socket || dialing || listeners.size === 0) return;
+    if (closed || socket || dialing !== null || listeners.size === 0) return;
     const mine = ++generation;
-    setStatus(attempt === 0 ? "connecting" : "reconnecting");
+    dialTimer = stopTimer(dialTimer);
+    dialTimer = setTimer(() => {
+      dialTimer = null;
+      if (mine !== generation || closed) return;
+      // Neither a ticket nor an open socket: this attempt hangs (a network that came back half way).
+      generation += 1;
+      dialing = null;
+      teardown();
+      scheduleReconnect();
+    }, DIAL_MS);
+    setStatus(attempt === 0 && state !== "reconnecting" ? "connecting" : "reconnecting");
     let ticket: RealtimeTicket;
-    dialing = true;
+    dialing = mine;
     try {
       ticket = await getTicket();
     } catch (err) {
-      dialing = false;
+      if (dialing === mine) dialing = null;
+      dialTimer = mine === generation ? stopTimer(dialTimer) : dialTimer;
       if (mine !== generation) return void connect();
       if (err instanceof TicketRefused) {
         setStatus("refused");
@@ -189,7 +210,7 @@ export function createRealtimeClient(options: RealtimeOptions): RealtimeClient {
       scheduleReconnect();
       return;
     }
-    dialing = false;
+    if (dialing === mine) dialing = null;
     // Dropped while the ticket was on its way; someone may have subscribed again since.
     if (mine !== generation || closed || listeners.size === 0) {
       if (listeners.size === 0) setStatus("idle");
@@ -200,6 +221,7 @@ export function createRealtimeClient(options: RealtimeOptions): RealtimeClient {
     const ws = createSocket(socketUrl(ticket));
     socket = ws;
     ws.onopen = () => {
+      dialTimer = stopTimer(dialTimer);
       openedAt = now();
       lastFrameAt = openedAt;
       setStatus("open");
@@ -286,7 +308,19 @@ export function createRealtimeClient(options: RealtimeOptions): RealtimeClient {
     },
     status: () => state,
     wake() {
-      if (closed || reconnectTimer === null) return;
+      if (closed) return;
+      if (reconnectTimer === null) {
+        if (probeTimer !== null || !send({ type: "ping" })) return;
+        const asked = now();
+        probeTimer = setTimer(() => {
+          probeTimer = null;
+          if (lastFrameAt >= asked) return;
+          teardown();
+          setStatus("reconnecting");
+          void connect();
+        }, PROBE_MS);
+        return;
+      }
       reconnectTimer = stopTimer(reconnectTimer);
       void connect();
     },

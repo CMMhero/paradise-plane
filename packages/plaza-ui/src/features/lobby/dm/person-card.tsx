@@ -12,6 +12,11 @@ import { openShowcaseInspect } from "../showcase-inspect";
 const ACTIONS: { action: LobbyInteraction; label: string }[] = [
   { action: "wave", label: "Wave" },
   { action: "high-five", label: "High five" },
+  { action: "hug", label: "Hug" },
+  { action: "fist-bump", label: "Fist bump" },
+  { action: "dance", label: "Dance" },
+  { action: "cheer", label: "Cheer on" },
+  { action: "poke", label: "Poke" },
   { action: "pat", label: "Pat" },
 ];
 
@@ -25,9 +30,17 @@ const MIN_WIDTH = 224;
  */
 const KEEP_OPEN = '[data-slot^="dropdown-menu"], [data-slot^="dialog"]';
 
-export type TogetherAct = "follow" | "unfollow" | "follow_me" | "carry" | "end_ride";
+export type TogetherAct = "follow" | "unfollow" | "follow_me" | "carry" | "end_ride" | "join_train" | "show_item";
 export type Together = {
   following: boolean;
+  /** They already walk behind you. */
+  followsYou?: boolean;
+  /** They are in a train you could join the end of. */
+  train?: boolean;
+  /** The item in your hand, to hold out to them. */
+  item?: { name: string; emoji: string } | null;
+  /** They carry you (else, with `carrying`, you carry them). */
+  carriesYou?: boolean;
   /** One of you is on the other's back. */
   carrying: boolean;
   /** False while you carry, or are carried by, someone. */
@@ -35,9 +48,42 @@ export type Together = {
   onAct: (act: TogetherAct) => void;
 };
 
+/** A touch browser sends its click this soon after the finger lifts. */
+const GHOST_CLICK_MS = 350;
+
 /** One square action of the card: a glyph over a short label. */
 const TILE =
-  "h-14 min-w-0 flex-col gap-0.5 px-1 text-12 max-sm:h-14 [&>span:last-child]:max-w-full [&>span:last-child]:truncate";
+  "h-13 min-w-0 flex-col gap-0 px-0.5 text-11 max-sm:h-13 [&>span:last-child]:max-w-full [&>span:last-child]:truncate";
+const GRID = "grid grid-cols-[repeat(auto-fill,minmax(3.75rem,1fr))] gap-1.5";
+
+type Tile = { act: TogetherAct; glyph: string; label: string; title: string; on: boolean };
+
+/** Walking and carrying, worded by how things stand between you: Stop, Put down, Hop off. */
+function togetherTiles(name: string, t: Together): Tile[] {
+  const tiles: Tile[] = [
+    t.following
+      ? { act: "unfollow", glyph: "✋", label: "Stop", title: `Stop following ${name}`, on: true }
+      : { act: "follow", glyph: "👣", label: "Follow", title: `Follow ${name}`, on: !t.carrying },
+    t.followsYou
+      ? { act: "follow_me", glyph: "🚶", label: "With you", title: `${name} already follows you`, on: false }
+      : { act: "follow_me", glyph: "🫴", label: "Follow me", title: `Ask ${name} to follow you`, on: !t.carrying },
+    t.carrying
+      ? t.carriesYou
+        ? { act: "end_ride", glyph: "🎒", label: "Hop off", title: `Hop off ${name}'s back`, on: true }
+        : { act: "end_ride", glyph: "🎒", label: "Put down", title: `Put ${name} down`, on: true }
+      : { act: "carry", glyph: "🎒", label: "Carry", title: `Offer to carry ${name}`, on: t.canCarry },
+  ];
+  if (t.train) tiles.push({ act: "join_train", glyph: "🚂", label: "Join train", title: "Join the train", on: true });
+  if (t.item)
+    tiles.push({
+      act: "show_item",
+      glyph: t.item.emoji,
+      label: "Show item",
+      title: `Show ${name} your ${t.item.name.toLowerCase()}`,
+      on: !t.carrying,
+    });
+  return tiles;
+}
 
 /** Where the person stands on screen when tapped, in stage CSS pixels: their head's top, and their feet. */
 export type CardAnchor = { x: number; y: number; feet: number };
@@ -67,9 +113,10 @@ type Props = {
 
 /**
  * The small card that opens on tapping someone in the room: their name (large) and division, a
- * close button, Message and View profile as two equal buttons (shared with the people list, see
- * `PersonActions`), then an even grid of emotes (Wave, High five, Pat) that wraps on a narrow
- * stage, and for moderators a small Moderate menu. Its width is clamped to the stage, and
+ * close button, what you can do together (follow, carry, join their train, show them your item), an
+ * even grid of things to do to them (wave, high five, hug...) that wraps on a narrow stage, then
+ * Message and View profile (shared with the people list, see `PersonActions`), and for moderators a
+ * small Moderate menu. Its width is clamped to the stage, and
  * `placeCard` puts it above their head, or under their feet near the top, always inside the stage.
  * Focus moves into it on open; Escape or a tap outside closes it.
  */
@@ -90,6 +137,10 @@ export function PersonCard({
   const badge = person?.badge ?? null;
   const { name_style: nameStyle, title } = stylesOf(usePeopleStyles([sub]), sub);
   const ref = useRef<HTMLDivElement>(null);
+  const openedAt = useRef(0);
+  useEffect(() => {
+    openedAt.current = performance.now();
+  }, []);
   const [place, setPlace] = useState<{ left: number; top: number } | null>(null);
   // A tap on the room, or anywhere off the card, puts it away.
   useOutsideClose(ref, onClose, { ignore: KEEP_OPEN });
@@ -103,7 +154,11 @@ export function PersonCard({
         placeCard(
           { x: at.x, y: at.y },
           { width: card.offsetWidth, height: card.offsetHeight },
-          { width: stage.clientWidth, height: stage.clientHeight },
+          // Clear of a panel docked beside the room (the chat): the card belongs over the room itself.
+          {
+            width: stage.querySelector<HTMLElement>(":scope > [data-lobby-side]")?.offsetLeft ?? stage.clientWidth,
+            height: stage.clientHeight,
+          },
           { bottomInset, below: Math.max(0, at.feet - at.y) + 8 },
         ),
       );
@@ -119,8 +174,9 @@ export function PersonCard({
   useEffect(() => {
     if (!placed) return;
     const card = ref.current;
-    // The first action (View profile or Message), or Close when there is none.
+    // The first action (Follow, or your own profile), or Close when there is none.
     const first =
+      card?.querySelector<HTMLElement>("[role=group] button:not(:disabled)") ??
       card?.querySelector<HTMLElement>("[data-person-actions] a, [data-person-actions] button") ??
       card?.querySelector<HTMLElement>("button");
     first?.focus({ preventScroll: true });
@@ -140,6 +196,12 @@ export function PersonCard({
         minWidth: `min(${MIN_WIDTH}px, calc(100% - 16px))`,
         // Not `visibility`: the buttons transition it, and stay unfocusable for their first frame.
         opacity: place ? 1 : 0,
+      }}
+      onClickCapture={(event) => {
+        // The tap that opened it, coming back as a click where the card now lies: not a choice.
+        if (event.detail === 0 || performance.now() - openedAt.current > GHOST_CLICK_MS) return;
+        event.preventDefault();
+        event.stopPropagation();
       }}
       onKeyDown={(event) => {
         // A menu or dialog inside (Moderate) used this Escape to close itself.
@@ -172,6 +234,43 @@ export function PersonCard({
           <X aria-hidden />
         </Button>
       </div>
+      {together && (
+        <div role="group" aria-label="Together" className={GRID}>
+          {togetherTiles(name, together).map(({ act, glyph, label, title, on }) => (
+            <Button
+              key={act}
+              variant={act === "unfollow" || act === "end_ride" ? "secondary" : "outline"}
+              className={TILE}
+              aria-label={title}
+              disabled={!canInteract || !on}
+              onClick={() => together.onAct(act)}
+            >
+              <span aria-hidden className="text-20 leading-6">
+                {glyph}
+              </span>
+              <span>{label}</span>
+            </Button>
+          ))}
+        </div>
+      )}
+      {!self && (
+        <div role="group" aria-label="Say hello" className={GRID}>
+          {ACTIONS.map(({ action, label }) => (
+            <Button
+              key={action}
+              variant="outline"
+              className={TILE}
+              disabled={!canInteract}
+              onClick={() => onInteract(action)}
+            >
+              <span aria-hidden className="text-20 leading-6">
+                {INTERACTION_GLYPH[action]}
+              </span>
+              <span>{label}</span>
+            </Button>
+          ))}
+        </div>
+      )}
       <PersonActions sub={sub} name={name} variant="card" self={self} onDone={onClose} />
       {hasShowcase && (
         <Button
@@ -182,57 +281,6 @@ export function PersonCard({
           <span aria-hidden>✨</span>
           <span>Showcase</span>
         </Button>
-      )}
-      {!self && (
-        <div
-          role="group"
-          aria-label="Say hello"
-          className="grid grid-cols-[repeat(auto-fill,minmax(4.5rem,1fr))] gap-1.5"
-        >
-          {ACTIONS.map(({ action, label }) => (
-            <Button
-              key={action}
-              variant="outline"
-              className={TILE}
-              disabled={!canInteract}
-              onClick={() => onInteract(action)}
-            >
-              <span aria-hidden className="text-20">
-                {INTERACTION_GLYPH[action]}
-              </span>
-              <span>{label}</span>
-            </Button>
-          ))}
-        </div>
-      )}
-      {together && (
-        <div role="group" aria-label="Together" className="grid grid-cols-3 gap-1.5">
-          {(
-            [
-              together.following
-                ? { act: "unfollow", glyph: "✋", label: "Stop", title: `Stop following ${name}`, on: true }
-                : { act: "follow", glyph: "👣", label: "Follow", title: `Follow ${name}`, on: true },
-              { act: "follow_me", glyph: "🚂", label: "Follow me", title: `Ask ${name} to follow you`, on: true },
-              together.carrying
-                ? { act: "end_ride", glyph: "🎒", label: "Let go", title: "End the ride", on: true }
-                : { act: "carry", glyph: "🎒", label: "Carry", title: `Offer to carry ${name}`, on: together.canCarry },
-            ] satisfies { act: TogetherAct; glyph: string; label: string; title: string; on: boolean }[]
-          ).map(({ act, glyph, label, title, on }) => (
-            <Button
-              key={act}
-              variant="outline"
-              className={TILE}
-              aria-label={title}
-              disabled={!canInteract || !on}
-              onClick={() => together.onAct(act)}
-            >
-              <span aria-hidden className="text-20">
-                {glyph}
-              </span>
-              <span>{label}</span>
-            </Button>
-          ))}
-        </div>
       )}
       {canModerate && !self && (
         <div className="flex justify-end pt-1">

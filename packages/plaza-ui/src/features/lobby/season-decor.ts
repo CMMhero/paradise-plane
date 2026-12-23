@@ -600,7 +600,7 @@ export function paintSeasonDecor(room: LobbyRoomDef, season: SeasonId, base: HTM
   const canvas = document.createElement("canvas");
   canvas.width = base.width;
   canvas.height = base.height;
-  const ctx = canvas.getContext("2d");
+  const ctx = canvas.getContext("2d", { alpha: false });
   if (!ctx) return base;
   ctx.drawImage(base, 0, 0);
   const k = base.width / room.size.width;
@@ -768,8 +768,16 @@ const hangsFree = (plan: SeasonPlan, x: number, y: number) => {
   return !plan.high.some((b) => overlaps(b, box));
 };
 
-function bulbsOf(plan: SeasonPlan, step: number): { x: number; y: number }[] {
+/** A plan never changes, so where its bulbs hang is worked out once per spacing. */
+const bulbSpots = new WeakMap<SeasonPlan, Map<number, { x: number; y: number }[]>>();
+
+function bulbsOf(plan: SeasonPlan, step: number): readonly { x: number; y: number }[] {
+  let bySpacing = bulbSpots.get(plan);
+  if (!bySpacing) bulbSpots.set(plan, (bySpacing = new Map()));
+  const known = bySpacing.get(step);
+  if (known) return known;
   const out: { x: number; y: number }[] = [];
+  bySpacing.set(step, out);
   for (const swag of plan.swags)
     for (const pt of swagPoints(swag, step)) if (hangsFree(plan, pt.x, pt.y + 1)) out.push({ x: pt.x, y: pt.y + 1 });
   return out;

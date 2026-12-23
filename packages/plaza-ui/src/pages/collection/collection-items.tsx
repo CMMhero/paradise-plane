@@ -1,4 +1,5 @@
-import { Pin } from "lucide-react";
+import { rulesPrice } from "@plaza/contracts";
+import { Coins, Pin } from "lucide-react";
 import { Link } from "react-router";
 import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/utils";
@@ -134,4 +135,18 @@ export function WearInLobby({ item }: { item: ViewItem }) {
       <Link to={href("/lobby")}>Wear in lobby</Link>
     </Button>
   ) : null;
+}
+
+/** A locked item the shop sells: its price, and the way there with the item already open. */
+export function BuyInShop({ item, shopKey }: { item: ViewItem; shopKey: string }) {
+  const { href } = usePlazaLocation();
+  const price = item.owned ? null : rulesPrice(item.rules);
+  if (price === null) return null;
+  return (
+    <Button asChild className="max-sm:h-11">
+      <Link to={`${href("/collection/shop")}?item=${encodeURIComponent(shopKey)}`} data-testid="buy-in-shop">
+        <Coins className="size-4" aria-hidden /> Buy for {price} coins
+      </Link>
+    </Button>
+  );
 }

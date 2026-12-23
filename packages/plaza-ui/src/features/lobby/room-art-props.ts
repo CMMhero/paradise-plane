@@ -1,4 +1,5 @@
 import type { RoomObject } from "@plaza/contracts";
+import { pullupAt } from "./gym-geometry";
 import { shade, type Fill, type Paint, type Radius } from "./room-art-kit";
 import { paintDirectory, paintReception } from "./room-art-ground";
 import { UPSTAIRS_THINGS } from "./room-art-upstairs";
@@ -102,11 +103,12 @@ const treadmill: Painter = (p, { x, y, w, h }) => {
 };
 
 const punchbag: Painter = (p, { x, y, w, h }) => {
-  // The wall bracket arm the chain hangs from; the bag swings live.
-  p.box(x - 8, y - 4, w + 16, 6, METAL, 3);
-  p.box(x - 9, y - 6, 5, 10, lit("#4a525a"), 2);
-  gloss(p, x - 8, y - 4, w + 16, 1.5, 3, 0.5);
-  p.contact(x + w / 2, y + h - 2, w * 0.75, 5, 0.28);
+  // A stand behind the bag: post, foot and the arm its chain hangs from; the bag swings live.
+  p.contact(x + w + 4, y + h - 1, w * 0.9, 5, 0.3);
+  p.box(x + w - 4, y + h - 6, 26, 6, lit(INK), 3);
+  p.box(x + w + 6, y - 8, 6, h + 6, hz("#4d555c", "#8d969e", "#4d555c"), 3);
+  p.box(x + w / 2 - 4, y - 8, w / 2 + 15, 6, METAL, 3);
+  p.contact(x + w / 2, y + h - 1, w * 0.6, 4, 0.24);
 };
 
 const yoga: Painter = (p, { x, y, w, h }) => {
@@ -125,15 +127,17 @@ const yoga: Painter = (p, { x, y, w, h }) => {
   });
 };
 
-const pullup: Painter = (p, { x, y, w, h }) => {
+const pullup: Painter = (p, o) => {
+  const { x, w, h, y } = o;
+  const { bar } = pullupAt(o);
   foot(p, x - 2, y + h, 14, 3, 0.3);
   foot(p, x + w - 12, y + h, 14, 3, 0.3);
-  p.box(x, y + 2, 6, h - 4, hz("#4d555c", "#8d969e", "#4d555c"), 3);
-  p.box(x + w - 6, y + 2, 6, h - 4, hz("#4d555c", "#8d969e", "#4d555c"), 3);
-  p.box(x - 2, y + 5, w + 4, 5, CHROME, 2.5);
-  // Foam grips on the bar.
-  p.box(x + 10, y + 4.5, 10, 6, lit("#2b2f34"), 3);
-  p.box(x + w - 20, y + 4.5, 10, 6, lit("#2b2f34"), 3);
+  p.box(x, bar - 5, 6, y + h - bar + 3, hz("#4d555c", "#8d969e", "#4d555c"), 3);
+  p.box(x + w - 6, bar - 5, 6, y + h - bar + 3, hz("#4d555c", "#8d969e", "#4d555c"), 3);
+  p.box(x - 2, bar - 2, w + 4, 4, CHROME, 2);
+  // Foam grips on the bar, where the hands go.
+  p.box(x + 9, bar - 2.5, 13, 5, lit("#2b2f34"), 2.5);
+  p.box(x + w - 22, bar - 2.5, 13, 5, lit("#2b2f34"), 2.5);
   // Wide feet.
   p.box(x - 5, y + h - 5, 16, 5, lit(INK), 2.5);
   p.box(x + w - 11, y + h - 5, 16, 5, lit(INK), 2.5);
@@ -162,11 +166,6 @@ const pingpong: Painter = (p, { x, y, w, h }) => {
   p.box(x + w / 2 - 1.5, y - 2, 3, h + 4, v("#ffffff", "#dad6cc"), 1.5);
   p.ellipse(x + w / 2, y - 2, 2.2, 2.2, "#40464c");
   p.ellipse(x + w / 2, y + h + 2, 2.2, 2.2, "#40464c");
-  // A paddle each end.
-  p.ellipse(x + 16, y + h - 14, 6, 5.5, lit("#c81e2c"));
-  p.box(x + 20, y + h - 13, 8, 3, WOOD, 1.5);
-  p.ellipse(x + w - 16, y + 14, 6, 5.5, lit(INK));
-  p.box(x + w - 28, y + 13, 8, 3, WOOD, 1.5);
   gloss(p, x, y, w, 4, 4, 0.18);
 };
 
@@ -185,12 +184,7 @@ const foosball: Painter = (p, { x, y, w, h }) => {
   // Goals.
   p.box(x + 4, y + h / 2 - 7, 4, 14, "#1b1f27", 1.5);
   p.box(x + w - 8, y + h / 2 - 7, 4, 14, "#1b1f27", 1.5);
-  // Rod handles poking out both sides (the rods and players are drawn live).
-  for (let i = 0; i < 4; i++) {
-    const rx = x + 16 + i * ((w - 32) / 3);
-    p.box(rx - 1.5, y - 4, 4, 5, lit(INK), 2);
-    p.box(rx - 1.5, y + h - 1, 4, 5, lit(INK), 2);
-  }
+  // The rods, their men and handles are live (table-stations.ts).
 };
 
 /** A play mat with a little rounded road loop on it; the car drives it live. */
@@ -915,6 +909,8 @@ const PAINTERS: Record<string, Painter> = {
   // Painted by the room's own decor, or entirely live.
   arcade: () => {},
   painting: () => {},
+  // The dumbbell rack is the gym's decor too (room-art-upstairs.ts); two pairs on it are live.
+  dumbbells: () => {},
   // The gym's locker row is painted by the gym's decor (room-art-upstairs.ts).
   locker: () => {},
   tips: () => {},

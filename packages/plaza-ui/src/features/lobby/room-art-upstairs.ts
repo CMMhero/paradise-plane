@@ -1,5 +1,6 @@
 import { MEETING_CHAIRS, type LobbyRoomDef, type RoomObject, type Seat } from "@plaza/contracts";
 import { acSlots, ceilingServices } from "./room-art-ground";
+import { benchAt, bikeAt, crossAt, rowerAt, squatAt } from "./gym-geometry";
 import { bigPlant, hash, plant, rug, shade, sheen, type Paint } from "./room-art-kit";
 
 /**
@@ -21,75 +22,88 @@ const tube = (p: Paint, x0: number, y0: number, x1: number, y1: number, width = 
     c.lineTo(x1, y1);
   });
 
-/** A weight plate seen edge on. */
-const plate = (p: Paint, x: number, y: number, r: number, colour = "#1e1f22") => {
-  p.ellipse(x, y, r * 0.34, r, { h: [shade(colour, 0.1), colour, shade(colour, -0.05)] });
-  p.ellipse(x, y, r * 0.12, r * 0.3, STEEL);
-};
-
 // ---------------------------------------------------------------------------------------------
 // Gym machines (prop art by bind)
 // ---------------------------------------------------------------------------------------------
 
-function bike(p: Paint, { x, y, w, h }: RoomObject) {
-  p.contact(x + w / 2, y + h - 2, w * 0.6, 6, 0.32);
-  p.box(x + 4, y + h - 10, w - 8, 8, INK, 3);
-  tube(p, x + w * 0.3, y + h - 8, x + w * 0.45, y + 22, 5);
-  tube(p, x + w * 0.45, y + 22, x + w * 0.78, y + 12, 4);
-  // Flywheel housing (the wheel turns live) and the seat.
-  p.ellipse(x + w * 0.72, y + h * 0.62, 12, 12, { v: ["#3a3f46", INK] });
-  p.ellipse(x + w * 0.72, y + h * 0.62, 8, 8, "#e5533d");
-  p.box(x + w * 0.3, y + 16, 16, 7, { v: ["#3a3f46", "#1b1f27"] }, 3);
-  p.box(x + w * 0.7, y + 4, 14, 6, STEEL_DARK, 2);
-  p.box(x + w * 0.72, y, 8, 5, "#7ee0ff", 1.5);
+function bike(p: Paint, o: RoomObject) {
+  // Side on, facing right: the wheel, cranks and pedals turn live (gym-props.ts).
+  const { cx, cy, gy, wx, wy } = bikeAt(o);
+  p.contact(cx + 9, gy, 30, 5, 0.34);
+  p.box(cx - 15, gy - 4, 13, 4, INK, 2);
+  p.box(wx - 2, gy - 4, 14, 4, INK, 2);
+  tube(p, cx - 9, gy - 4, cx - 1, cy, 3.6);
+  tube(p, cx, cy, wx, wy, 3.4);
+  // The seat post and saddle, the stem, the bars and their little screen.
+  tube(p, cx, cy, cx - 6, cy - 9, 3.6, STEEL);
+  p.box(cx - 13, cy - 11.5, 13, 4, { v: ["#3a3f46", "#1b1f27"] }, 2);
+  tube(p, wx, wy, cx + 12, cy - 19, 3.6, "#c8432f");
+  tube(p, cx + 12, cy - 19, cx + 15, cy - 21, 3, STEEL);
+  p.box(cx + 14, cy - 29, 9, 6, "#1b1f27", 1.5);
+  p.box(cx + 15, cy - 28, 7, 4, "#7ee0ff", 1);
+  p.ellipse(wx, wy, 10.5, 10.5, { v: ["#4a5058", INK] });
+  p.ellipse(wx, wy, 7.6, 7.6, "#e5533d");
 }
 
-function crosstrainer(p: Paint, { x, y, w, h }: RoomObject) {
-  p.contact(x + w / 2, y + h - 2, w * 0.7, 6, 0.32);
-  p.box(x + 2, y + h - 12, w - 4, 10, INK, 3);
-  p.box(x + 6, y + h - 24, w - 12, 8, STEEL_DARK, 3);
-  tube(p, x + w / 2, y + h - 20, x + w / 2, y + 12, 5);
-  for (const dx of [-14, 14]) tube(p, x + w / 2 + dx, y + 4, x + w / 2 + dx * 0.6, y + h - 30, 3, STEEL);
-  p.box(x + w / 2 - 9, y + 8, 18, 10, "#1b1f27", 2);
-  p.box(x + w / 2 - 6, y + 10, 12, 5, "#7ee0ff", 1);
+function crosstrainer(p: Paint, o: RoomObject) {
+  // Side on, facing right; the wheel, the foot rails and the two arms move live.
+  const { cx, gy, wx, wy } = crossAt(o);
+  p.contact(cx + 14, gy, 38, 5, 0.34);
+  p.box(cx - 16, gy - 4, 62, 4, INK, 2);
+  tube(p, wx - 2, gy - 4, wx - 5, wy - 32, 4);
+  p.box(wx - 12, wy - 40, 13, 9, "#1b1f27", 2);
+  p.box(wx - 10.5, wy - 38.5, 10, 5.5, "#7ee0ff", 1);
+  p.ellipse(wx, wy, 12, 12, { v: ["#4a5058", INK] });
+  p.ellipse(wx, wy, 8.5, 8.5, "#4f9fd6");
 }
 
-function rower(p: Paint, { x, y, w, h }: RoomObject) {
-  p.contact(x + w / 2, y + h - 2, w * 0.55, 6, 0.32);
-  p.box(x + 6, y + h / 2 - 3, w - 30, 6, { v: [STEEL, STEEL_DARK] }, 3);
-  // Flywheel cage at the front end, the seat on the rail, foot plates.
-  p.ellipse(x + w - 14, y + h / 2, 14, 14, { v: ["#3a3f46", INK] });
-  p.ellipse(x + w - 14, y + h / 2, 9, 9, "#2f6fb5");
-  p.box(x + w - 42, y + h / 2 - 9, 12, 18, "#1b1f27", 2);
-  p.box(x + 18, y + h / 2 - 7, 20, 10, { v: ["#3a3f46", "#1b1f27"] }, 4, 2);
-  p.box(x + 2, y + h / 2 - 2, 8, 6, INK, 2);
+function rower(p: Paint, o: RoomObject) {
+  const { foot, rail, gy, wx, wy } = rowerAt(o);
+  p.contact(o.x + o.w / 2, gy, o.w * 0.5, 5, 0.32);
+  // The rail on its legs; the seat slides on it live. The fan's cage stands at the front.
+  p.box(o.x + 12, gy - 9, 4, 9, INK, 1.5);
+  p.box(o.x + 4, rail + 4, foot - o.x, 5, { v: [STEEL, STEEL_DARK] }, 2.5);
+  p.box(foot - 2, gy - 4, 34, 4, INK, 2);
+  p.box(foot + 4, rail - 2, 14, 11, { v: ["#3a3f46", INK] }, 3);
+  p.ellipse(wx, wy, 14, 14, { v: ["#4a5058", INK] });
+  p.ellipse(wx, wy, 10, 10, "#2f6fb5");
+  p.box(wx - 6, wy - 23, 11, 7, "#1b1f27", 1.5);
+  p.box(wx - 5, wy - 22, 9, 4.5, "#7ee0ff", 1);
 }
 
-function benchpress(p: Paint, { x, y, w, h }: RoomObject) {
+function benchpress(p: Paint, o: RoomObject) {
+  const { x, y, w, h } = o;
+  const { cx, rack } = benchAt(o);
+  p.contact(cx, y + h - 6, w * 0.5, 7, 0.32);
+  // Uprights with hooks (the bar rests on them or is in someone's hands, live), the padded bench between.
+  for (const ux of [x + 16, x + w - 21]) {
+    p.box(ux, rack - 14, 5, h - 14, { h: [STEEL, STEEL_DARK] }, 2, 2);
+    p.box(ux - 1.5, rack + 1.5, 8, 3, INK, 1.5);
+  }
+  p.box(cx - 12, y + h - 12, 5, 10, INK, 2);
+  p.box(cx + 7, y + h - 12, 5, 10, INK, 2);
+  p.box(cx - 15, y + 6, 30, h - 14, { v: ["#c8432f", "#9a2f20"] }, 7, 3);
+  p.box(cx - 12, y + 8, 24, h - 20, { v: ["#d65a45", "#b23a29"] }, 5);
+}
+
+function squat(p: Paint, o: RoomObject) {
+  const { x, y, w, h } = o;
+  const { rack } = squatAt(o);
   p.contact(x + w / 2, y + h - 2, w * 0.6, 7, 0.32);
-  // Uprights with the bar on its hooks, the padded bench under it.
-  for (const ux of [x + 10, x + w - 14]) p.box(ux, y, 5, h - 10, { h: [STEEL, STEEL_DARK] }, 2, 2);
-  p.box(x + w / 2 - 12, y + 18, 24, h - 22, { v: ["#c8432f", "#9a2f20"] }, 5, 3);
-  p.box(x - 6, y + 10, w + 12, 3, "#d8dde1", 1.5);
-  plate(p, x - 2, y + 11, 12);
-  plate(p, x + w + 2, y + 11, 12);
-}
-
-function squat(p: Paint, { x, y, w, h }: RoomObject) {
-  p.contact(x + w / 2, y + h - 2, w * 0.6, 7, 0.32);
-  p.box(x, y + h - 8, w, 8, RUBBER, 2);
+  p.box(x - 4, y + h - 9, w + 8, 9, RUBBER, 2);
+  p.box(x + 4, y, w - 8, 5, { v: ["#55555e", "#2f2f35"] }, 2, 2);
   for (const ux of [x + 4, x + w - 10]) {
     p.box(ux, y, 6, h - 6, { h: ["#2f2f35", "#55555e"] }, 2, 3);
     for (let hy = y + 10; hy < y + h - 14; hy += 9) p.rect(ux + 2, hy, 2, 2, "#9aa3ab");
+    p.box(ux - 2, rack + 1.5, 10, 3, "#c8432f", 1.5);
   }
-  p.box(x - 10, y + 22, w + 20, 3, "#d8dde1", 1.5);
-  plate(p, x - 6, y + 23, 14, "#3c64b1");
-  plate(p, x + w + 6, y + 23, 14, "#3c64b1");
 }
 
 function kettlebell(p: Paint, { x, y, w, h }: RoomObject) {
   p.box(x, y + h - 8, w, 8, RUBBER, 2);
+  // The yellow one is live: on the rack or in someone's hands.
   for (const [i, colour] of ["#e9b824", "#2f9e6e", "#c8432f"].entries()) {
+    if (i === 0) continue;
     const kx = x + 10 + i * 20;
     const r = 6 + i;
     p.contact(kx, y + h - 6, r + 2, 3, 0.3);
@@ -242,15 +256,14 @@ export function paintGym(p: Paint, room: LobbyRoomDef) {
   // The dumbbell rack behind the bench press.
   p.contact(350, 296, 80, 6, 0.3);
   p.box(270, 262, 160, 30, { v: ["#3a3f46", "#22262c"] }, 4, 3);
-  for (let i = 0; i < 8; i++) {
+  // The first two pairs are live: on the rack or in someone's hands (gym-props.ts).
+  for (let i = 2; i < 8; i++) {
     const dx = 280 + i * 18;
     const r = 4 + (i % 4);
     p.ellipse(dx, 270 - r * 0.2, 3, r, "#1e1f22");
     p.ellipse(dx + 10, 270 - r * 0.2, 3, r, "#1e1f22");
     p.rect(dx, 269, 10, 2, STEEL);
   }
-  // A chain and hook over the punching bag (the bag itself swings live).
-  p.box(770, 286, 50, 6, STEEL_DARK, 2);
   // Lockers with a bench in front and a towel shelf beside them.
   p.contact(1090, 662, 140, 10, 0.3);
   for (let i = 0; i < 6; i++) {

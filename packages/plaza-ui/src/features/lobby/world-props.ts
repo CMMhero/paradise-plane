@@ -25,6 +25,7 @@ import {
   switched,
   writePlay,
 } from "./world-play";
+import { drawStationBase } from "./stations";
 import * as gadgets from "./world-gadgets";
 import { rcCarAt } from "./world-gadgets";
 import { CUBE_CYCLE, nextCubeTwist, RubikCube, storedTwist } from "./rubik-cube";
@@ -61,13 +62,6 @@ const reduced = () => playFrame()?.reducedMotion ?? false;
 /** Animation time: frozen under reduced motion. */
 const anim = (now: number) => (reduced() ? 0 : now);
 const you = () => playFrame()?.you ?? "anon";
-/** Running effect of a server object (a treadmill in use) as 0..1 progress, or null. */
-function running(object: RoomObject, now: number, busyMs: number): number | null {
-  const use = playFrame()?.objects?.get(object.id);
-  if (!use || use.until <= now) return null;
-  return Math.min(1, Math.max(0, 1 - (use.until - now) / busyMs));
-}
-
 /** How hard the room's nearest running desk fan blows on `object`, 0..1 (by its rotor speed). */
 function fanNear(object: RoomObject, now: number): number {
   let best = 0;
@@ -152,14 +146,6 @@ const drawFan: Draw = gadgets.drawFan;
 
 const drawLightSwitch: Draw = gadgets.drawLightSwitch;
 
-const drawTreadmill: Draw = (ctx, o, now) => gadgets.drawTreadmill(ctx, o, now, running(o, now, 8_000) !== null);
-
-const drawPunchbag: Draw = (ctx, o, now) => gadgets.drawPunchbag(ctx, o, now, running(o, now, 8_000) !== null);
-
-const drawPingpong: Draw = (ctx, o, now) => gadgets.drawPingpong(ctx, o, now, running(o, now, 8_000) !== null);
-
-const drawFoosball: Draw = (ctx, o, now) => gadgets.drawFoosball(ctx, o, now, running(o, now, 8_000) !== null);
-
 /** The arcade cabinet's screen: an attract mode, and fireworks after the secret combo. */
 const drawArcade: Draw = (ctx, o, now) => {
   const t = anim(now);
@@ -181,6 +167,7 @@ const drawArcade: Draw = (ctx, o, now) => {
   } else if (Math.floor(t / 600) % 2 === 0) {
     text(ctx, "INSERT COIN", sx + sw / 2, sy + sh - 5, 4, "#f2d06b");
   }
+  drawStationBase(ctx, o);
 };
 
 const drawJukebox: Draw = (ctx, o, now) => gadgets.drawJukebox(ctx, o, now, jukeboxPaused());
@@ -626,12 +613,6 @@ function propHandlers(): [Key, ObjectHandler][] {
     ],
     ["toggle:blinds", toggle("Close the blinds", "Open the blinds")],
     ["toggle:fan", toggle("Turn the fan on", "Turn the fan off", drawFan)],
-    ["exercise:treadmill", { verb: () => "Run on the treadmill", draw: drawTreadmill }],
-    ["exercise:punchbag", { verb: () => "Punch the bag", draw: drawPunchbag }],
-    ["exercise:yoga", { verb: () => "Do some yoga" }],
-    ["exercise:pullup", { verb: () => "Do pull-ups" }],
-    ["play:pingpong", { verb: () => "Play ping-pong", draw: drawPingpong }],
-    ["play:foosball", { verb: () => "Play foosball", draw: drawFoosball }],
     [
       "prop:jukebox",
       {

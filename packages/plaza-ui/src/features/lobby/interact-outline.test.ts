@@ -65,7 +65,9 @@ describe("drawInteractOutline", () => {
 
   test("whose edge the frame loop lights: people (and their showcase) and pets", () => {
     expect(livingTarget(ring)).toEqual({ pet: "p" });
-    expect(livingTarget({ ...ring, kind: "person", sub: "ana" } as InteractTarget)).toEqual({ sub: "ana" });
+    expect(livingTarget({ ...ring, kind: "person", sub: "ana", name: "Ana" } as InteractTarget)).toEqual({
+      sub: "ana",
+    });
     expect(livingTarget(door)).toEqual({});
   });
 

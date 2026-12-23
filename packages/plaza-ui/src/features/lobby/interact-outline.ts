@@ -133,8 +133,9 @@ export type OutlineArgs = {
 /** The picked item's or seat's edge, or a door's frame. People and pets are outlined as they are drawn. */
 export function drawInteractOutline(ctx: Ctx, { room, target, accent, k, dpr }: OutlineArgs): void {
   if (!target) return;
+  if (target.kind === "train") return;
   const edge = typeof document === "undefined" ? null : edgeOf(room, target, k, accent, dpr);
-  if (edge) return void ctx.drawImage(edge.image, edge.x, edge.y, edge.w, edge.h);
+  if (edge) return ctx.drawImage(edge.image, edge.x, edge.y, edge.w, edge.h);
   // A doorway, or a thing painted as part of the room: a hairline on its own bounds.
   const box = target.rect;
   if (!box) return;
@@ -161,40 +162,99 @@ export const livingTarget = (target: InteractTarget | null): { sub?: string; pet
 
 let figure: Ctx | null = null;
 let mask: Ctx | null = null;
+let ring: Ctx | null = null;
+/** What `ring` holds, for someone standing still: their edge hardly changes from one frame to the next. */
+let kept = { key: "", at: 0, half: 0 };
+const forget = () => {
+  kept = { key: "", at: 0, half: 0 };
+};
 onCanvasReset(() => {
-  figure = null;
-  mask = null;
+  figure = mask = ring = null;
+  forget();
 });
+/** A still figure's edge is taken again this often: it only breathes. */
+const STILL_MS = 90;
+
+/** How far from the origin the edge is lit, in room units: a body with what it wears and holds, not a kite far above. */
+const LIT = { side: 54, up: 74, down: 34 };
+
+/** `ctx`'s canvas at least `w` by `h` and clear. Only growing it reallocates; the unused rest is never read. */
+function wiped(ctx: Ctx, w: number, h: number): void {
+  const { canvas } = ctx;
+  if (canvas.width < w || canvas.height < h) {
+    canvas.width = Math.max(canvas.width, w);
+    canvas.height = Math.max(canvas.height, h);
+    return;
+  }
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+}
 
 /**
  * Runs `paint` with its edge lit in `accent`. `reach` is how far from the current origin it draws,
- * in the units of the current transform. Without a canvas to spare, `paint` simply runs.
+ * in the units of the current transform. `still` names what is drawn (who, facing where) while it
+ * does not move, so its edge can be kept a few frames. Without a canvas to spare, `paint` simply runs.
  */
-export function outlined(ctx: Ctx, accent: string, dpr: number, reach: number, paint: (ctx: Ctx) => void): void {
+export function outlined(
+  ctx: Ctx,
+  accent: string,
+  dpr: number,
+  reach: number,
+  paint: (ctx: Ctx) => void,
+  still?: { key: string; now: number } | null,
+): void {
   if (typeof document === "undefined" || typeof ctx.getTransform !== "function") return paint(ctx);
   const m = ctx.getTransform();
   const half = Math.ceil(reach * Math.hypot(m.a, m.b)) + 8;
   if (half * 2 > LIVE_MAX) return paint(ctx);
   figure ??= canvasOf(1, 1).getContext("2d");
   mask ??= canvasOf(1, 1).getContext("2d");
-  if (!figure || !mask) return paint(ctx);
-  for (const one of [figure, mask]) {
-    // Setting the size also clears it.
-    one.canvas.width = half * 2;
-    one.canvas.height = half * 2;
-  }
-  // Whole pixels, so the figure lands as sharp as if drawn straight on.
+  ring ??= canvasOf(1, 1).getContext("2d");
+  if (!figure || !mask || !ring) return paint(ctx);
+  // The lit part inside the figure's square: its silhouette is all that gets stamped.
+  const unit = half / reach;
+  const x = Math.max(0, Math.floor(half - LIT.side * unit));
+  const y = Math.max(0, Math.floor(half - LIT.up * unit));
+  const w = (half - x) * 2;
+  const h = Math.min(half * 2, Math.ceil(half + LIT.down * unit)) - y;
   const left = Math.floor(m.e) - half;
   const top = Math.floor(m.f) - half;
+  const key = still ? `${still.key}|${accent}|${dpr}` : "";
+  if (still && kept.key === key && kept.half === half && still.now >= kept.at && still.now - kept.at < STILL_MS) {
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(ring.canvas, 0, 0, w, h, left + x, top + y, w, h);
+    ctx.restore();
+    return paint(ctx);
+  }
+  wiped(figure, half * 2, half * 2);
+  wiped(mask, w, h);
+  wiped(ring, w, h);
+  // Whole pixels, so the figure lands as sharp as if drawn straight on. Saved round the paint: the
+  // canvas is kept, so whatever state a painter leaves must not be.
+  figure.save();
   figure.setTransform(m.a, m.b, m.c, m.d, m.e - left, m.f - top);
   paint(figure);
+  figure.restore();
+  mask.globalCompositeOperation = "source-over";
+  mask.drawImage(figure.canvas, x, y, w, h, 0, 0, w, h);
+  mask.globalCompositeOperation = "source-in";
+  // Halo first, the accent line over it. Only `source-in` fills, so the second tint keeps the shape.
+  for (const [colour, px] of [
+    ["#ffffff", (LINE_PX + HALO_PX) * dpr],
+    [accent, LINE_PX * dpr],
+  ] as const) {
+    mask.fillStyle = colour;
+    mask.fillRect(0, 0, w, h);
+    // Whole pixels here too: a copy, where a fraction would be resampled two dozen times a frame.
+    for (const [dx, dy] of STEPS)
+      ring.drawImage(mask.canvas, 0, 0, w, h, Math.round(dx * px), Math.round(dy * px), w, h);
+  }
+  if (still) kept = { key, at: still.now, half };
+  else forget();
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  mask.drawImage(figure.canvas, 0, 0);
-  tint(mask, "#ffffff");
-  stampRound(ctx, mask.canvas, left, top, (LINE_PX + HALO_PX) * dpr);
-  tint(mask, accent);
-  stampRound(ctx, mask.canvas, left, top, LINE_PX * dpr);
-  ctx.drawImage(figure.canvas, left, top);
+  ctx.drawImage(ring.canvas, 0, 0, w, h, left + x, top + y, w, h);
+  ctx.drawImage(figure.canvas, 0, 0, half * 2, half * 2, left, top, half * 2, half * 2);
   ctx.restore();
 }

@@ -1,5 +1,4 @@
-import { AVATAR_RADIUS, type LobbyExtra, type LobbyFacing, type LobbyHat } from "@plaza/contracts";
-import type { ExtraLayer } from "./figure-draw";
+import { AVATAR_RADIUS, type LobbyFacing, type LobbyHat } from "@plaza/contracts";
 import { ball, capsule, celShade, shade } from "./figure-kit";
 
 /**
@@ -81,6 +80,39 @@ export function hatBrim(ctx: Ctx, r: number, y: number, w: number, h: number, fi
   ctx.fill();
 }
 
+/**
+ * A cap's peak seen side on, reaching the way the head faces (`s` -1 or 1): a curved bill from under
+ * the crown's front edge, thick at the root and turned down at the lip.
+ */
+export function sidePeak(ctx: Ctx, r: number, s: number, y: number, fill: string, reach = 1.5) {
+  const bill = (dy: number, colour: string) => {
+    ctx.fillStyle = colour;
+    ctx.beginPath();
+    ctx.moveTo(s * r * 0.3, y + dy);
+    ctx.quadraticCurveTo(s * r * 1.1, y - r * 0.08 + dy, s * r * reach, y + r * 0.2 + dy);
+    ctx.quadraticCurveTo(s * r * (reach + 0.06), y + r * 0.32 + dy, s * r * (reach - 0.1), y + r * 0.31 + dy);
+    ctx.quadraticCurveTo(s * r * 0.9, y + r * 0.16 + dy, s * r * 0.3, y + r * 0.24 + dy);
+    ctx.closePath();
+    ctx.fill();
+  };
+  bill(r * 0.07, celShade(fill, 0.36));
+  bill(0, fill);
+}
+
+/**
+ * The back of the head under a covering hat, side on: from the hat's edge behind the ear round the
+ * skull to the nape, never over the cheek. `grow` is how far it stands off the skull.
+ */
+export function sideNape(ctx: Ctx, r: number, side: number, fill: string, grow = 1.05) {
+  ctx.fillStyle = fill;
+  ctx.beginPath();
+  ctx.moveTo(-side * r * 0.36, -r * 0.5);
+  ctx.quadraticCurveTo(-side * r * 0.5, r * 0.06, -side * r * 0.66, r * 0.62 * grow);
+  ctx.quadraticCurveTo(-side * r * 1.02 * grow, r * 0.42, -side * r * grow, -r * 0.4);
+  ctx.closePath();
+  ctx.fill();
+}
+
 /** A round pom or knob with its shade crescent. */
 export function pom(ctx: Ctx, x: number, y: number, rad: number, fill: string) {
   ball(ctx, x, y, rad, rad, fill, celShade(fill, 0.28));
@@ -149,8 +181,8 @@ export const NEW_HATS: Record<
     ctx.fillStyle = cloth(ctx, r, base);
     ctx.beginPath();
     if (facing === "up") ctx.roundRect(-r * 1.1, -r * 0.6, r * 2.2, r * 1.16, [0, 0, r * 0.55, r * 0.55]);
-    else if (facing !== "down") ctx.ellipse(-side * r * 0.5, -r * 0.05, r * 0.62, r * 0.62, 0, 0, TAU);
     ctx.fill();
+    if (facing === "left" || facing === "right") sideNape(ctx, r, side, base);
     dome(ctx, r, -r * 0.25, 1.1, cloth(ctx, r, base));
     // Fat wrapped layers: alternate bands a shade step down, crossing at the front.
     ctx.strokeStyle = celShade(base, 0.26);
@@ -209,10 +241,7 @@ export const NEW_HATS: Record<
     } else if (facing === "up") {
       hatBrim(ctx, r, -r * 0.4, 0.84, 0.18, shade(base, -0.1));
     } else {
-      ctx.fillStyle = shade(base, -0.12);
-      ctx.beginPath();
-      ctx.roundRect(side >= 0 ? -r * 1.6 : r * 0.1, -r * 0.5, r * 1.5, r * 0.26, r * 0.13);
-      ctx.fill();
+      sidePeak(ctx, r, side >= 0 ? -1 : 1, -r * 0.5, shade(base, -0.04), 1.36);
     }
     pom(ctx, 0, -r * 1.32, r * 0.11, shade(base, 0.18));
   },
@@ -440,238 +469,5 @@ export const NEW_GLASSES: Record<
       ctx.arc(x, 0, r * 0.23, 0, TAU);
       ctx.fill();
     }
-  },
-};
-
-type NewExtra = Extract<
-  LobbyExtra,
-  "tote" | "satchel" | "necklace" | "pearls" | "pin" | "tie" | "medal" | "camera" | "guitar" | "wings" | "tail" | "lei"
->;
-
-export const NEW_EXTRAS: Record<NewExtra, ExtraLayer> = {
-  tote: {
-    front(ctx, t, _hy, facing) {
-      if (facing === "up") return;
-      const x = facing === "left" ? t.x - 1 : t.x + t.w - 3;
-      ctx.strokeStyle = "#8a6a43";
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.moveTo(x + 1, t.y + 1);
-      ctx.lineTo(x + 1.5, t.y + t.h * 0.55);
-      ctx.stroke();
-      ctx.fillStyle = "#ecdfc4";
-      ctx.beginPath();
-      ctx.roundRect(x - 2.4, t.y + t.h * 0.5, 7.8, 7.6, 1.6);
-      ctx.fill();
-      ctx.fillStyle = celShade("#ecdfc4", 0.26);
-      ctx.beginPath();
-      ctx.roundRect(x - 2.4, t.y + t.h * 0.5 + 5.6, 7.8, 2, [0, 0, 1.6, 1.6]);
-      ctx.fill();
-      ctx.fillStyle = "#2f8a62";
-      ctx.beginPath();
-      ctx.roundRect(x - 0.4, t.y + t.h * 0.5 + 2.2, 3.8, 2.4, 0.8);
-      ctx.fill();
-    },
-  },
-  satchel: {
-    front(ctx, t, _hy, facing) {
-      ctx.strokeStyle = "#6b4423";
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.moveTo(t.x + t.w * 0.15, t.y);
-      ctx.lineTo(t.x + t.w * 0.85, t.y + t.h * 0.75);
-      ctx.stroke();
-      if (facing === "up") return;
-      ctx.fillStyle = "#94622f";
-      ctx.beginPath();
-      ctx.roundRect(t.x + t.w * 0.58, t.y + t.h * 0.6, 7, 5.8, 1.6);
-      ctx.fill();
-      ctx.fillStyle = "#6b4423";
-      ctx.beginPath();
-      ctx.roundRect(t.x + t.w * 0.58, t.y + t.h * 0.6, 7, 2.6, [1.6, 1.6, 0.6, 0.6]);
-      ctx.fill();
-      dot(ctx, t.x + t.w * 0.58 + 3.5, t.y + t.h * 0.6 + 2.6, 0.8, "#e0a526");
-    },
-  },
-  necklace: {
-    front(ctx, t, _hy, facing) {
-      if (facing === "up") return;
-      const cx = t.x + t.w / 2;
-      ctx.strokeStyle = "#e0a526";
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.arc(cx, t.y - 1, t.w * 0.24, 0.3, Math.PI - 0.3);
-      ctx.stroke();
-      pom(ctx, cx, t.y - 1 + t.w * 0.24 + 1.2, 1.5, "#38a3d8");
-    },
-  },
-  pearls: {
-    front(ctx, t, _hy, facing) {
-      if (facing === "up") return;
-      const cx = t.x + t.w / 2;
-      for (let i = 0; i <= 6; i++) {
-        const a = 0.35 + (i / 6) * (Math.PI - 0.7);
-        dot(ctx, cx + Math.cos(a) * t.w * 0.26, t.y - 1.2 + Math.sin(a) * t.w * 0.26, 1.05, "#f7f1e6");
-      }
-    },
-  },
-  pin: {
-    front(ctx, t, _hy, facing) {
-      if (facing === "up") return;
-      const x = t.x + t.w * 0.28;
-      const y = t.y + t.h * 0.3;
-      dot(ctx, x, y, 2.2, "#d0222f");
-      dot(ctx, x, y, 1.35, CREAM);
-      dot(ctx, x, y, 0.7, "#3c64b1");
-    },
-  },
-  tie: {
-    front(ctx, t, _hy, facing) {
-      if (facing === "up") return;
-      const cx = t.x + t.w / 2;
-      ctx.fillStyle = "#1e3a8a";
-      ctx.beginPath();
-      ctx.moveTo(cx - 1.3, t.y);
-      ctx.lineTo(cx + 1.3, t.y);
-      ctx.lineTo(cx + 0.9, t.y + 1.8);
-      ctx.lineTo(cx + 1.8, t.y + t.h * 0.7);
-      ctx.lineTo(cx, t.y + t.h * 0.82);
-      ctx.lineTo(cx - 1.8, t.y + t.h * 0.7);
-      ctx.lineTo(cx - 0.9, t.y + 1.8);
-      ctx.closePath();
-      ctx.fill();
-      // Two bold diagonal stripes, clipped to the tie.
-      ctx.save();
-      ctx.clip();
-      ctx.strokeStyle = "#3c64b1";
-      ctx.lineWidth = 1.1;
-      ctx.beginPath();
-      for (let i = 0; i < 2; i++) {
-        ctx.moveTo(cx - 2.5, t.y + 3.4 + i * 3.4);
-        ctx.lineTo(cx + 2.5, t.y + 1.6 + i * 3.4);
-      }
-      ctx.stroke();
-      ctx.restore();
-    },
-  },
-  medal: {
-    front(ctx, t, _hy, facing) {
-      if (facing === "up") return;
-      const cx = t.x + t.w / 2;
-      ctx.strokeStyle = "#d0222f";
-      ctx.lineWidth = 1.8;
-      ctx.beginPath();
-      ctx.moveTo(t.x + t.w * 0.3, t.y);
-      ctx.lineTo(cx, t.y + t.h * 0.42);
-      ctx.lineTo(t.x + t.w * 0.7, t.y);
-      ctx.stroke();
-      pom(ctx, cx, t.y + t.h * 0.5, 2.6, "#f0bf26");
-      dot(ctx, cx - 0.3, t.y + t.h * 0.5 - 0.3, 1.1, "#f7d75e");
-    },
-  },
-  camera: {
-    front(ctx, t, _hy, facing) {
-      ctx.strokeStyle = "#1f2937";
-      ctx.lineWidth = 1.1;
-      ctx.beginPath();
-      ctx.moveTo(t.x + t.w * 0.25, t.y);
-      ctx.lineTo(t.x + t.w * 0.4, t.y + t.h * 0.5);
-      ctx.moveTo(t.x + t.w * 0.75, t.y);
-      ctx.lineTo(t.x + t.w * 0.6, t.y + t.h * 0.5);
-      ctx.stroke();
-      if (facing === "up") return;
-      const cx = t.x + t.w / 2;
-      ctx.fillStyle = "#2f2f38";
-      ctx.beginPath();
-      ctx.roundRect(cx - 4, t.y + t.h * 0.44, 8, 5.4, 1.6);
-      ctx.fill();
-      dot(ctx, cx, t.y + t.h * 0.44 + 2.8, 2, "#5b6473");
-      dot(ctx, cx, t.y + t.h * 0.44 + 2.8, 1.1, "#38a3d8");
-      dot(ctx, cx + 2.6, t.y + t.h * 0.44 + 1.1, 0.6, "#e5533d");
-    },
-  },
-  guitar: {
-    onTopFromBehind: true,
-    back(ctx, t) {
-      ctx.save();
-      ctx.translate(t.x + t.w / 2, t.y + t.h * 0.5);
-      ctx.rotate(-0.6);
-      ctx.fillStyle = "#b45309";
-      ctx.beginPath();
-      ctx.ellipse(0, 4, 5.2, 6, 0, 0, TAU);
-      ctx.ellipse(0, -3, 3.8, 4.2, 0, 0, TAU);
-      ctx.fill();
-      ctx.fillStyle = "#3b2416";
-      ctx.beginPath();
-      ctx.roundRect(-1.1, -16, 2.2, 14, 1);
-      ctx.fill();
-      dot(ctx, 0, 3, 1.4, "#3b2416");
-      ctx.restore();
-    },
-    front(ctx, t) {
-      ctx.strokeStyle = "#3b2416";
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.moveTo(t.x + t.w * 0.2, t.y);
-      ctx.lineTo(t.x + t.w * 0.85, t.y + t.h);
-      ctx.stroke();
-    },
-  },
-  wings: {
-    back(ctx, t) {
-      for (const s of SIDES) {
-        const x = t.x + t.w / 2 + s * 3;
-        // A plump flat wing, its lower feathers one shade step down; no outline or gradient.
-        ctx.fillStyle = "#fbfcff";
-        ctx.beginPath();
-        ctx.moveTo(x, t.y + 2);
-        ctx.quadraticCurveTo(x + s * 10, t.y - 11, x + s * 16, t.y - 6);
-        ctx.quadraticCurveTo(x + s * 14, t.y + 2, x + s * 15, t.y + 5);
-        ctx.quadraticCurveTo(x + s * 10, t.y + 6, x + s * 11, t.y + 10);
-        ctx.quadraticCurveTo(x + s * 5, t.y + 11, x, t.y + 8);
-        ctx.closePath();
-        ctx.fill();
-        ctx.fillStyle = "#e4e9f5";
-        ctx.beginPath();
-        ctx.moveTo(x, t.y + 5);
-        ctx.quadraticCurveTo(x + s * 8, t.y + 2, x + s * 15, t.y + 5);
-        ctx.quadraticCurveTo(x + s * 10, t.y + 6, x + s * 11, t.y + 10);
-        ctx.quadraticCurveTo(x + s * 5, t.y + 11, x, t.y + 8);
-        ctx.closePath();
-        ctx.fill();
-      }
-    },
-  },
-  tail: {
-    low: true,
-    back(ctx, t) {
-      const x = t.x + t.w * 0.7;
-      const y = t.y + t.h - 1;
-      ctx.lineCap = "round";
-      ctx.strokeStyle = "#7a4e29";
-      ctx.lineWidth = 3.8;
-      ctx.beginPath();
-      ctx.moveTo(x - 3, y);
-      ctx.bezierCurveTo(x + 6, y + 4, x + 9, y - 4, x + 7, y - 10);
-      ctx.stroke();
-      ctx.strokeStyle = "#f4f1ea";
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.moveTo(x + 7.6, y - 8.6);
-      ctx.lineTo(x + 7, y - 10);
-      ctx.stroke();
-      ctx.lineCap = "butt";
-    },
-  },
-  lei: {
-    front(ctx, t, _hy, facing) {
-      if (facing === "up") return;
-      const cx = t.x + t.w / 2;
-      const colours = ["#f472b6", "#f2d06b", "#ef5a7a", "#f8fafc"];
-      for (let i = 0; i <= 9; i++) {
-        const a = 0.2 + (i / 9) * (Math.PI - 0.4);
-        dot(ctx, cx + Math.cos(a) * t.w * 0.36, t.y - 1 + Math.sin(a) * t.w * 0.3, 1.7, colours[i % 4]!);
-      }
-    },
   },
 };

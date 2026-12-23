@@ -10,6 +10,8 @@ import {
   type SeasonId,
   type WalkBlock,
 } from "@plaza/contracts";
+import { angleDiff } from "./ease";
+import { smoothstep } from "./procedural";
 
 /**
  * The lobby's resident cats and dogs: NPCs that wander, sit, groom, nap and chase a ball on
@@ -25,7 +27,8 @@ import {
  * inside a block, a door or a seat; the walk between two waypoints goes straight when that line
  * is clear of blocks, else through one or two corners of the blocks in the way.
  *
- * What a pet does with people (turning to someone, following a dog lover, a heart when patted)
+ * pets-motion.ts turns the plan into a moving body (which way it points, where its feet are). What a
+ * pet does with people (turning to someone, following a dog lover, a heart when patted)
  * is layered on top in the browser by pets-layer.ts.
  */
 
@@ -41,8 +44,22 @@ export type PetCoat = {
   eyes: string;
 };
 
-/** What a pet is doing. `run` is a fast walk; `play` bats a yarn ball (cats) or pounces (dogs). */
-export type PetPose = "stand" | "walk" | "run" | "sit" | "groom" | "sleep" | "play" | "sniff";
+/**
+ * What a pet is doing. `run` is a fast walk; `play` bats a yarn ball (cats) or pounces (dogs);
+ * `chase` is after its own tail. pets-rig.ts has how each one looks.
+ */
+export type PetPose =
+  | "stand"
+  | "walk"
+  | "run"
+  | "sit"
+  | "groom"
+  | "sleep"
+  | "play"
+  | "sniff"
+  | "stretch"
+  | "scratch"
+  | "chase";
 
 export type RoomPet = {
   id: string;
@@ -464,7 +481,7 @@ function seeded(pet: RoomPet): Seeded {
   return entry;
 }
 
-const segmentOf = (t: number) => Math.floor(t / SEGMENT_MS);
+export const segmentOf = (t: number) => Math.floor(t / SEGMENT_MS);
 
 /** Whether nap block `b` (segments `b * NAP_SEGMENTS` onward) is spent asleep, and on which spot. */
 function napOf({ pet, seed, area }: Seeded, block: number): PetSpot | null {
@@ -521,6 +538,8 @@ const AWAKE_POSES: Record<PetSpecies, readonly [PetPose, number][]> = {
     ["stand", 1.5],
     ["sleep", 1],
     ["play", 1.5],
+    ["scratch", 0.8],
+    ["chase", 0.35],
   ],
   dog: [
     ["sit", 3],
@@ -528,6 +547,8 @@ const AWAKE_POSES: Record<PetSpecies, readonly [PetPose, number][]> = {
     ["sniff", 2],
     ["sleep", 1],
     ["play", 2.5],
+    ["scratch", 0.9],
+    ["chase", 0.7],
   ],
 };
 
@@ -540,7 +561,33 @@ function pickPose(entry: Seeded, k: number, salt: number): PetPose {
   return "sit";
 }
 
-const FACINGS: readonly LobbyFacing[] = ["down", "left", "right", "up"];
+/** Ways a pet settles, mostly turned three quarters to the viewer (radians, 0 right, a quarter turn down). */
+const REST_HEADINGS = [0.35, 2.8, 1.1, 2.05, -0.35, 3.45, 0.7, 2.45] as const;
+
+/** Which way `pet` points at the end of segment `k` (and at the start of `k + 1`), in radians. */
+export function restHeading(pet: RoomPet, k: number): number {
+  const entry = seeded(pet);
+  const nap = napOf(entry, Math.floor(k / NAP_SEGMENTS));
+  // Asleep, the spot decides: a nap that runs on into the next block never turns over in its sleep.
+  if (nap) return (Math.round(nap.x + nap.y) & 1) === 0 ? 0.3 : 2.84;
+  // Curled up is a side view too.
+  if (pickPose(entry, k, 5) === "sleep" || pickPose(entry, k, 7) === "sleep")
+    return rand(entry.seed, k, 3) < 0.5 ? 0.3 : 2.84;
+  return REST_HEADINGS[Math.floor(rand(entry.seed, k, 3) * REST_HEADINGS.length)]!;
+}
+
+/** How long turning on the spot by `angle` radians takes, ms: half a turn is about a second. */
+export const turnMs = (angle: number): number => (Math.abs(angle) < 0.02 ? 0 : 220 + Math.abs(angle) * 260);
+
+/** The facing closest to a heading. */
+export const facingOfHeading = (heading: number): LobbyFacing => {
+  const c = Math.cos(heading);
+  const s = Math.sin(heading);
+  return Math.abs(c) >= Math.abs(s) ? (c >= 0 ? "right" : "left") : s >= 0 ? "down" : "up";
+};
+
+/** The heading of the piece from `a` to `b`. */
+export const headingOf = (a: Point, b: Point): number => Math.atan2(b.y - a.y, b.x - a.x);
 
 const hold = (from: number, to: number, at: Point, pose: PetPose, facing: LobbyFacing): PetLeg => ({
   from,
@@ -573,7 +620,7 @@ function moveLeg(from: number, to: number, points: readonly Point[], pose: PetPo
  */
 function fetchLegs(entry: Seeded, k: number, at: Point, t: number, left: number): PetLeg[] | null {
   const { room, seed, pet } = entry;
-  if (left < 5_500) return null;
+  if (left < 6_200) return null;
   for (let j = 0; j < 6; j++) {
     const angle = rand(seed, k, 400 + j) * Math.PI * 2;
     const reach = 90 + rand(seed, k, 410 + j) * 90;
@@ -582,9 +629,9 @@ function fetchLegs(entry: Seeded, k: number, at: Point, t: number, left: number)
     const runMs = Math.ceil((Math.hypot(ball.x - at.x, ball.y - at.y) / RUN_SPEED[pet.species]) * 1000);
     const trotMs = Math.ceil(runMs * 1.6);
     const facing = facingOfStep(at, ball) ?? "right";
-    const t1 = t + 700;
+    const t1 = t + 1_250;
     const t2 = t1 + runMs;
-    const t3 = t2 + 900;
+    const t3 = t2 + 1_300;
     const t4 = t3 + trotMs;
     if (t4 > t + left - 400) continue;
     const drop = { ...hold(t, t1, at, "play", facing), ball: "lying" as const, ballPath: [at, at] as const };
@@ -594,6 +641,19 @@ function fetchLegs(entry: Seeded, k: number, at: Point, t: number, left: number)
     return [drop, chase, pounce, back];
   }
   return null;
+}
+
+/** Waking up: a good stretch before setting off (pets-rig.ts `STRETCH_MS`). */
+const STRETCH_FOR_MS = 2_600;
+/** A chase after its own tail needs this long, or it just stands there (pets-rig.ts `CHASE_MS`). */
+const CHASE_FOR_MS = 3_600;
+
+/** The pose segment `k` ends in, without planning it (a game of fetch ends sitting either way). */
+function lastPoseOf(entry: Seeded, k: number): PetPose {
+  if (napOf(entry, Math.floor(k / NAP_SEGMENTS))) return "sleep";
+  const second = pickPose(entry, k, 7);
+  const dog = entry.pet.species === "dog";
+  return dog && second === "play" ? "sit" : second;
 }
 
 /** Everything segment `k` holds for `pet`: pure, so every browser builds the same plan. */
@@ -606,13 +666,17 @@ export function planSegment(pet: RoomPet, k: number): SegmentPlan {
   const legs: PetLeg[] = [];
   let routed = true;
   let t = 0;
-  let facing: LobbyFacing = FACINGS[Math.floor(rand(seed, k, 3) * 4)]!;
+  const facing = facingOfHeading(restHeading(pet, k));
+  const woke = lastPoseOf(entry, k - 1) === "sleep" && !(pet.species === "dog" && pickPose(entry, k - 1, 5) === "play");
 
   if (Math.hypot(end.x - start.x, end.y - start.y) >= 1) {
     const route = routeBetween(room, start, end);
     routed = route.routed;
     const length = pathLength(route.points);
-    const wait = Math.round(300 + rand(seed, k, 4) * 1500);
+    // Time to turn round to where it is going, and to stretch first when it has just woken up.
+    const turn = turnMs(angleDiff(restHeading(pet, k - 1), headingOf(route.points[0]!, route.points[1]!)));
+    const rise = woke ? STRETCH_FOR_MS : 0;
+    const wait = Math.round(rise + Math.max(300 + rand(seed, k, 4) * 1500, turn + 260));
     const speed = PET_SPEED[pet.species];
     let walkMs = Math.ceil((length / speed) * 1000);
     let pose: PetPose = "walk";
@@ -622,11 +686,10 @@ export function planSegment(pet: RoomPet, k: number): SegmentPlan {
       pose = "run";
     }
     const first = facingOfStep(route.points[0]!, route.points[1]!) ?? facing;
-    legs.push(hold(0, wait, start, "stand", first));
+    if (rise > 0) legs.push(hold(0, rise, start, "stretch", facingOfHeading(restHeading(pet, k - 1))));
+    legs.push(hold(rise, wait, start, "stand", first));
     const move = moveLeg(wait, wait + walkMs, route.points, pose);
     legs.push(move);
-    const lastPiece = route.points.length - 1;
-    facing = facingOfStep(route.points[lastPiece - 1]!, route.points[lastPiece]!) ?? first;
     t = wait + walkMs;
   }
 
@@ -642,9 +705,11 @@ export function planSegment(pet: RoomPet, k: number): SegmentPlan {
       legs.push(hold(t, SEGMENT_MS, end, "sit", facing));
     } else {
       const split = t + Math.round(left * (0.4 + rand(seed, k, 6) * 0.3));
-      legs.push(hold(t, split, end, first, facing));
-      const second = pickPose(entry, k, 7);
-      legs.push(hold(split, SEGMENT_MS, end, second === "play" && pet.species === "dog" ? "sit" : second, facing));
+      const fits = (pose: PetPose, ms: number): PetPose => (pose === "chase" && ms < CHASE_FOR_MS ? "stand" : pose);
+      const one = fits(first, split - t);
+      const two = fits(lastPoseOf(entry, k), SEGMENT_MS - split);
+      if (one === two) legs.push(hold(t, SEGMENT_MS, end, one, facing));
+      else legs.push(hold(t, split, end, one, facing), hold(split, SEGMENT_MS, end, two, facing));
     }
   }
   return { k, start, end, legs: legs.filter((leg) => leg.to > leg.from), routed };
@@ -661,6 +726,9 @@ export type PetState = {
   ball: "none" | "rolling" | "lying" | "carried";
   ballX: number;
   ballY: number;
+  /** A rolling ball's hop off the floor, and how far a lying one is up in the dog's mouth, 0 to 1. */
+  ballZ: number;
+  ballHeld: number;
 };
 
 export const createPetState = (): PetState => ({
@@ -672,12 +740,14 @@ export const createPetState = (): PetState => ({
   ball: "none",
   ballX: 0,
   ballY: 0,
+  ballZ: 0,
+  ballHeld: 0,
 });
 
 /** How much of a move is spent getting up to speed (and, at the end, slowing to a stop). */
 const RAMP = 0.1;
 /** Corners on a route are cut with a curve this far (units) either side of the turn, at most. */
-const CORNER = 6;
+const CORNER = 9;
 
 /**
  * How far along a move (0 to 1) a pet is `u` (0 to 1) of the way through its time: it speeds up
@@ -718,7 +788,7 @@ function round(a: Point, b: Point, c: Point, dist: number, approach: boolean, ou
  * facing. A corner is rounded off with a small curve (`CORNER`) so a pet turns through it instead
  * of pivoting on the spot; the facing stays that of the piece the pet is on.
  */
-function along(points: readonly Point[], length: number, share: number, out: PetState): void {
+export function along(points: readonly Point[], length: number, share: number, out: PetState): void {
   let left = Math.min(1, Math.max(0, share)) * length;
   for (let i = 1; i < points.length; i++) {
     const a = points[i - 1]!;
@@ -743,13 +813,9 @@ function along(points: readonly Point[], length: number, share: number, out: Pet
 /** Reads one plan at `t` (ms on the server clock) into `out`. */
 export function stateInPlan(plan: SegmentPlan, t: number, out: PetState = createPetState()): PetState {
   const into = t - plan.k * SEGMENT_MS;
-  let leg = plan.legs[plan.legs.length - 1]!;
-  for (let i = 0; i < plan.legs.length; i++) {
-    if (into < plan.legs[i]!.to) {
-      leg = plan.legs[i]!;
-      break;
-    }
-  }
+  let i = 0;
+  while (i < plan.legs.length - 1 && into >= plan.legs[i]!.to) i++;
+  const leg = plan.legs[i]!;
   out.pose = leg.pose;
   out.phase = Math.max(0, into - leg.from);
   out.facing = leg.facing;
@@ -761,19 +827,42 @@ export function stateInPlan(plan: SegmentPlan, t: number, out: PetState = create
     along(leg.points, leg.length, easedShare((into - leg.from) / (leg.to - leg.from)), out);
   }
   if (leg.ball === "rolling" && leg.ballPath) {
-    // The ball rolls ahead of the dog and comes to rest before the dog reaches it.
-    const s = Math.min(1, ((into - leg.from) / (leg.to - leg.from)) * 1.6);
+    // The ball rolls ahead of the dog, slowing, and comes to rest before the dog reaches it.
+    const u = Math.min(1, ((into - leg.from) / (leg.to - leg.from)) * 1.45);
+    const s = 1 - (1 - u) ** 2.2;
+    // Three bounces, each lower than the last.
+    out.ballZ = Math.abs(Math.sin(u * Math.PI * 3)) * 9 * (1 - u) ** 2;
     out.ballX = leg.ballPath[0].x + (leg.ballPath[1].x - leg.ballPath[0].x) * s;
     out.ballY = leg.ballPath[0].y + (leg.ballPath[1].y - leg.ballPath[0].y) * s;
   } else if (leg.ball === "lying" && leg.ballPath) {
     out.ballX = leg.ballPath[1].x;
     out.ballY = leg.ballPath[1].y;
+    // Let go just before the chase; picked up again soon after the pounce.
+    out.ballHeld =
+      plan.legs[i + 1]?.ball === "rolling"
+        ? 1 - smoothstep((into - leg.to + 300) / 260)
+        : smoothstep((into - leg.from - 160) / 240);
   }
   return out;
 }
 
-/** The last plan built per pet: a plan lasts a whole segment, so frames reuse it. */
-const plans = new Map<string, SegmentPlan>();
+/** The last two plans built per pet: a plan lasts a whole segment, and its first moments blend from the one before. */
+const plans = new Map<string, SegmentPlan[]>();
+
+/** The plan of segment `k`, built once and kept while the pet is in it or the next. */
+export function planOf(pet: RoomPet, k: number): SegmentPlan {
+  let kept = plans.get(pet.id);
+  if (!kept) {
+    kept = [];
+    plans.set(pet.id, kept);
+  }
+  for (const plan of kept) if (plan.k === k) return plan;
+  const plan = planSegment(pet, k);
+  // Drop the older of the two.
+  if (kept.length < 2) kept.push(plan);
+  else kept[kept[0]!.k < kept[1]!.k ? 0 : 1] = plan;
+  return plan;
+}
 
 /**
  * Where `pet` is at `t` (ms on the server's clock) and what it is doing. Pure in effect: every
@@ -781,13 +870,7 @@ const plans = new Map<string, SegmentPlan>();
  * once per segment per pet; frames in between only read it, writing into `out` without allocating.
  */
 export function petStateAt(pet: RoomPet, t: number, out: PetState = createPetState()): PetState {
-  const k = segmentOf(t);
-  let plan = plans.get(pet.id);
-  if (!plan || plan.k !== k) {
-    plan = planSegment(pet, k);
-    plans.set(pet.id, plan);
-  }
-  return stateInPlan(plan, t, out);
+  return stateInPlan(planOf(pet, segmentOf(t)), t, out);
 }
 
 /** The spot a pet holds when the person asked for less motion: its first nap spot, or the middle of its first zone. */

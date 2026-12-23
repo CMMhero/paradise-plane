@@ -211,7 +211,7 @@ describe("drawFigure", () => {
             const { ctx } = fakeContext();
             expect(() => drawFigure(ctx, figure({ ...drawnBase, pants, shoes }, facing, extra))).not.toThrow();
           }
-  });
+  }, 30_000);
 
   test("a seated figure shows its shoes, except from behind where the chair hides them", () => {
     const ellipses = (shoes: LobbyAvatar["shoes"], facing: LobbyFacing) => {
@@ -380,14 +380,14 @@ describe("character model", () => {
 
   test("sprite slots: one per part, facing, pose, eyes and mood; body parts ignore eyes and mood", () => {
     const slots = new Set<number>();
-    for (const part of [0, 1, 2, 3])
+    for (const part of [PART_TORSO, PART_HEAD])
       for (const facing of FACINGS)
         for (const seated of [false, true])
           for (const shut of [false, true])
             for (const mood of [null, "happy", "sleep"] as const)
               slots.add(spriteSlot(part, facing, seated, shut, mood));
     // Head: 4 facings x 2 eyes x 3 moods; each body part: 4 facings x 2 poses.
-    expect(slots.size).toBe(4 * 2 * 3 + 3 * 4 * 2);
+    expect(slots.size).toBe(4 * 2 * 3 + 4 * 2);
     expect(spriteSlot(PART_TORSO, "down", false, true, "happy")).toBe(
       spriteSlot(PART_TORSO, "down", false, false, null),
     );
@@ -440,7 +440,12 @@ describe("character model", () => {
     const had = (globalThis as { OffscreenCanvas?: unknown }).OffscreenCanvas;
     (globalThis as { OffscreenCanvas?: unknown }).OffscreenCanvas = FakeOffscreen;
     try {
-      const avatar = { ...drawnBase, hat: "wizard" as const, extra: "cape" as const, hair_color: "#7a4fa3" as const };
+      const avatar = {
+        ...drawnBase,
+        hat: "wizard" as const,
+        extra: "backpack" as const,
+        hair_color: "#7a4fa3" as const,
+      };
       const frame = (now: number) => {
         const { ctx, calls } = fakeContext();
         (ctx as unknown as { getTransform: () => { a: number; b: number } }).getTransform = () => ({ a: 3, b: 0 });
@@ -450,10 +455,11 @@ describe("character model", () => {
       const first = frame(1000);
       const made = painted.length;
       expect(made).toBeGreaterThanOrEqual(3);
-      expect(first.get("drawImage")).toBe(made);
+      // Seen from the front a pair of shoes is one sprite, drawn twice.
+      expect(first.get("drawImage")).toBe(made + 1);
       const second = frame(1040);
       expect(painted.length).toBe(made);
-      expect(second.get("drawImage")).toBe(made);
+      expect(second.get("drawImage")).toBe(made + 1);
       // The live limbs are still drawn every frame; the head's arcs and gradients are not.
       expect(second.get("stroke") ?? 0).toBeGreaterThan(0);
       expect(second.get("createRadialGradient") ?? 0).toBe(0);

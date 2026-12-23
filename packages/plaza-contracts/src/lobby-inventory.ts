@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { rule, rulesOpen, UNLOCK_LEVELS, type UnlockContext, type UnlockRule } from "./collection-unlocks.ts";
+import { withWays } from "./unlock-ways.ts";
 
 /**
  * The lobby inventory (v2.41.1): small things a person owns and can carry in their hand. Each item
@@ -17,7 +18,7 @@ import { rule, rulesOpen, UNLOCK_LEVELS, type UnlockContext, type UnlockRule } f
  *
  * In presence a person carries at most one item: `LobbyPerson.carry`, the item id only. Plays go
  * over the room socket as `{kind: "item", item, act, seed, n?}`: no free text, everything others see
- * is worked out from the item, the act and the seed (like `prop`, lobby-props.ts). The server checks
+ * is worked out from the item, the act, the seed and the count (like `prop`, lobby-props.ts). The server checks
  * the person carries that item, rate limits it and adds where they stand and face. Nothing is stored.
  *
  * This file imports only collection-unlocks.ts (no lobby.ts), so lobby.ts can import it.
@@ -45,6 +46,19 @@ export const ITEM_PLAYS = [
   "drone",
   "pet",
   "hoop",
+  "juggle",
+  "lato",
+  "wrap",
+  "kendama",
+  "diabolo",
+  "bekel",
+  "takraw",
+  "bounce",
+  "cradle",
+  "slime",
+  "popper",
+  "angklung",
+  "poi",
 ] as const;
 export type ItemPlay = (typeof ITEM_PLAYS)[number];
 
@@ -68,7 +82,7 @@ export type InventoryItemDef = {
 };
 
 /** Ids are stored (`lobby_inventory.item_id`, `lobby_carry`, showcase refs): never rename one. */
-export const INVENTORY_ITEMS = [
+const ITEM_DEFS = [
   {
     id: "sketch-pad",
     name: "Sketch pad",
@@ -348,9 +362,141 @@ export const INVENTORY_ITEMS = [
     verb: "Warm the egg",
     lines: ["🥚 *crack*... not yet.", "🥚 It wiggled!", "🥚 A tiny roar inside."],
   },
+  // Toys to keep going (2.46): a press in rhythm builds on the last one (plaza-ui `item-toys.ts`).
+  {
+    id: "juggling-balls",
+    name: "Juggling balls",
+    emoji: "🤹",
+    rarity: "common",
+    play: "juggle",
+    blurb: "Press as they land to add a ball, up to five. Two bad presses and they all come down.",
+    rules: [rule.always()],
+  },
+  {
+    id: "bubble-wrap",
+    name: "Bubble wrap",
+    emoji: "🫧",
+    rarity: "common",
+    play: "wrap",
+    blurb: "Sixteen bubbles, one pop each. Then, luckily, there is another sheet.",
+    rules: [rule.always()],
+  },
+  {
+    id: "bouncy-ball",
+    name: "Bouncy ball",
+    emoji: "🏐",
+    rarity: "common",
+    play: "bounce",
+    blurb: "Throw it at the floor. Harder each time, until it clears your head.",
+    rules: [rule.level(UNLOCK_LEVELS.early)],
+  },
+  {
+    id: "bekel-ball",
+    name: "Bekel",
+    emoji: "🔴",
+    rarity: "common",
+    play: "bekel",
+    blurb: "One bounce to grab the brass seeds: one, then two, then all five.",
+    rules: [rule.level(UNLOCK_LEVELS.settled)],
+  },
+  {
+    id: "lato-lato",
+    name: "Lato-lato",
+    emoji: "🪩",
+    rarity: "uncommon",
+    play: "lato",
+    blurb: "Tek, tek, tek. Keep the beat and the balls meet over your hand too.",
+    rules: [rule.level(UNLOCK_LEVELS.seasoned), rule.achievement("nyala-terus")],
+  },
+  {
+    id: "takraw-ball",
+    name: "Takraw ball",
+    emoji: "⚽",
+    rarity: "uncommon",
+    play: "takraw",
+    blurb: "Rattan, and it must not touch the floor. Press as it comes down.",
+    rules: [rule.level(UNLOCK_LEVELS.elite), rule.achievement("beres")],
+  },
+  {
+    id: "diabolo",
+    name: "Diabolo",
+    emoji: "⏳",
+    rarity: "rare",
+    play: "diabolo",
+    blurb: "Spin it up on the string, then throw it over your head and catch it.",
+    rules: [rule.level(18)],
+  },
+  {
+    id: "glow-poi",
+    name: "Glow poi",
+    emoji: "🎆",
+    rarity: "epic",
+    play: "poi",
+    blurb: "Two lights on two cords. Each press learns the next pattern.",
+    rules: [rule.level(26)],
+  },
+  {
+    id: "pop-it",
+    name: "Pop-it",
+    emoji: "🌈",
+    rarity: "common",
+    play: "wrap",
+    blurb: "Rainbow silicone. Pop one side, flip it over, pop the other.",
+    rules: [rule.pack("item:pop-it")],
+    verb: "Pop the pop-it",
+  },
+  {
+    id: "slime",
+    name: "Slime",
+    emoji: "🟢",
+    rarity: "uncommon",
+    play: "slime",
+    blurb: "Pull it, pull it further, and it snaps back with a slap.",
+    rules: [rule.pack("item:slime")],
+  },
+  {
+    id: "angklung",
+    name: "Angklung",
+    emoji: "🎋",
+    rarity: "uncommon",
+    play: "angklung",
+    blurb: "Shake the bamboo. One note a press, so the tune is up to you.",
+    rules: [rule.pack("item:angklung")],
+  },
+  {
+    id: "kendama",
+    name: "Kendama",
+    emoji: "🏮",
+    rarity: "rare",
+    play: "kendama",
+    blurb: "Big cup, small cup, spike. Wait for the ball to settle before the next one.",
+    rules: [rule.pack("item:kendama")],
+  },
+  {
+    id: "newtons-cradle",
+    name: "Newton's cradle",
+    emoji: "⚖️",
+    rarity: "rare",
+    play: "cradle",
+    blurb: "Click, clack. Press again to lift two balls, then three.",
+    rules: [rule.pack("item:newtons-cradle")],
+  },
+  {
+    id: "party-popper",
+    name: "Party popper",
+    emoji: "🎉",
+    rarity: "epic",
+    play: "popper",
+    blurb: "For closed tickets, birthdays and Tuesdays. Every third one is the big one.",
+    rules: [rule.pack("item:party-popper")],
+  },
 ] as const satisfies readonly InventoryItemDef[];
 
-export type InventoryItemId = (typeof INVENTORY_ITEMS)[number]["id"];
+export type InventoryItemId = (typeof ITEM_DEFS)[number]["id"];
+/** The items with every way in: the rules above, the extra ways and the shop (`unlock-ways.ts`). */
+export const INVENTORY_ITEMS: readonly (InventoryItemDef & { id: InventoryItemId })[] = withWays<
+  InventoryItemDef & { id: InventoryItemId }
+>("item", ITEM_DEFS);
 export const InventoryItemId = z.enum(
   INVENTORY_ITEMS.map((item) => item.id) as [InventoryItemId, ...InventoryItemId[]],
 );
@@ -413,9 +559,13 @@ export const CARRY_MIN_GAP_MS = 500;
 // Playing an item for the room
 // ---------------------------------------------------------------------------------------------
 
-/** Item plays: four in a burst, then one a second (the same as props). Extra ones are dropped quietly. */
-export const ITEM_BURST = 4;
-export const ITEM_PER_S = 1;
+/**
+ * Item plays: ten in a burst, then four a second, so a toy played in rhythm (2.46: the lato-lato's beat,
+ * a row of bubbles) reaches the room. Extra ones are dropped quietly; the count travels with every
+ * press, so the next one puts everyone right again.
+ */
+export const ITEM_BURST = 10;
+export const ITEM_PER_S = 4;
 
 /** `use` plays it (the squeak, the lap, the twist); `show` holds it up with a bubble and a pop. */
 export const ItemAct = z.enum(["use", "show"]);
@@ -431,7 +581,7 @@ export const LobbyItemRequest = z.object({
     .string()
     .max(64)
     .regex(/^[\w:.-]*$/),
-  /** A count the outcome depends on (the cube's twist). */
+  /** A count the outcome depends on: the cube's twist, the bubbles popped, a combo (plaza-ui `item-rig.ts`). */
   n: z.int().min(0).max(100_000).optional(),
 });
 export type LobbyItemRequest = z.infer<typeof LobbyItemRequest>;

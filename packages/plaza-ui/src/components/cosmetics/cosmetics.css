@@ -11,6 +11,12 @@
  * instead of glows. No soft gradients, gloss sweeps or blurred shadows.
  */
 
+@property --pz-x {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 0%;
+}
+
 @property --pz-a {
   syntax: "<angle>";
   inherits: false;
@@ -66,6 +72,7 @@
 /* ---------- avatar borders ---------- */
 
 .pz-border {
+  position: relative;
   --pz-ring: 3px;
   --pz-paint: var(--border-strong, #9aa2ae);
   display: inline-grid;
@@ -152,19 +159,15 @@
     radial-gradient(circle at 100% 50%, #f9df8f 0 12%, transparent 12%),
     linear-gradient(135deg, #5fbf7a 0 58%, #2a7d4a 58%);
 }
+/* Animated borders keep a flat colour here; the moving paint is a turning layer in cosmetics-borders.css. */
 .pz-border--shimmer {
-  /* Hard diagonal stripes sliding round, not a gloss sweep. */
-  --pz-paint: repeating-linear-gradient(110deg, #a46be8 0 6px, #c9a0f5 6px 12px);
-  animation: pz-slide 2.6s linear infinite;
+  --pz-paint: #a46be8;
 }
 .pz-border--flame {
-  --pz-paint: conic-gradient(from var(--pz-a), #ffcf4a 0 22%, #ff6a1a 0 48%, #c2200a 0 58%, #ff6a1a 0 82%, #ffcf4a 0);
-  animation: pz-spin 3s linear infinite;
-  box-shadow: 0 0 0 1.5px #c2200a;
+  --pz-paint: #8c1c0a;
 }
 .pz-border--holo {
-  --pz-paint: conic-gradient(from var(--pz-a), #ff9ad5 0 20%, #9ad7ff 0 40%, #b8ffd9 0 60%, #fff59a 0 80%, #d6b3ff 0);
-  animation: pz-spin 5s linear infinite;
+  --pz-paint: #d6b3ff;
 }
 .pz-border--trophy-bronze {
   --pz-paint: var(--pz-bronze-metal);
@@ -186,8 +189,7 @@
   box-shadow: 0 0 0 1px #5e2ca8;
 }
 .pz-border--season-champion {
-  --pz-paint: conic-gradient(from var(--pz-a), #f2c14e 0 25%, #ff9ad5 0 40%, #c48a1c 0 60%, #6bd3ff 0 75%, #f2c14e 0);
-  animation: pz-spin 4s linear infinite;
+  --pz-paint: #f2c14e;
   box-shadow: 0 0 0 1.5px #8a5d00;
 }
 
@@ -222,19 +224,11 @@
 }
 .pz-border--radar {
   /* A hard sweep wedge going round, its leading edge a pale step. */
-  --pz-paint: conic-gradient(from var(--pz-a), #052e16 0 58%, #16a34a 0 92%, #bbf7d0 0);
-  animation: pz-spin 2.4s linear infinite;
+  --pz-paint: #052e16;
   box-shadow: 0 0 0 1px #16a34a;
 }
 .pz-border--voltage {
-  --pz-paint: repeating-conic-gradient(
-    from var(--pz-a),
-    #fde047 0 6deg,
-    #1d4ed8 6deg 22deg,
-    #e0f2fe 22deg 26deg,
-    #1d4ed8 26deg 30deg
-  );
-  animation: pz-spin 6s linear infinite;
+  --pz-paint: #1d4ed8;
   box-shadow: 0 0 0 1.5px #1d4ed8;
 }
 
@@ -284,6 +278,7 @@
   background-clip: text;
   -webkit-background-clip: text;
   background-size: 200% 100%;
+  background-position: var(--pz-x) 0;
 }
 /* Multi-colour names: hard bands across the word, never a blend. */
 .pz-name--dusk {
@@ -333,7 +328,6 @@
 .pz-name--ember {
   color: var(--pz-t-ember);
   text-shadow: 0.06em 0.07em 0 color-mix(in srgb, #ffcf4a 70%, transparent);
-  animation: pz-ember 1.8s ease-in-out infinite alternate;
 }
 .pz-name--rainbow {
   background-image: linear-gradient(
@@ -411,50 +405,16 @@
   background-image: linear-gradient(180deg, #f1f5f9 0 48%, #475569 48% 56%, #cbd5e1 56%);
 }
 .pz-name--glitch {
+  /* Clean text with a faint fringe; the short bursts live in cosmetics-names.css. */
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-weight: 700;
-  text-shadow:
-    -2px 0 #ff2d75,
-    2px 0 #00d5ff;
-  animation: pz-glitch 1.6s steps(2, jump-none) infinite;
-}
-
-@keyframes pz-glitch {
-  0%,
-  72% {
-    text-shadow:
-      -2px 0 #ff2d75,
-      2px 0 #00d5ff;
-  }
-  80% {
-    text-shadow:
-      3px -1px #ff2d75,
-      -3px 1px #00d5ff;
-  }
-  90% {
-    text-shadow:
-      -4px 1px #00d5ff,
-      1px -1px #ff2d75;
-  }
 }
 
 @keyframes pz-text-slide {
-  from {
-    background-position: 0% 0%;
-  }
   to {
-    background-position: 200% 0%;
+    --pz-x: 200%;
   }
 }
-@keyframes pz-ember {
-  from {
-    filter: brightness(0.95);
-  }
-  to {
-    filter: brightness(1.2);
-  }
-}
-
 /* ---------- profile card frames ---------- */
 
 .pz-card {
@@ -590,12 +550,10 @@
     radial-gradient(circle, #ff6b9a 3.5px, transparent 3.5px) 0 0 / 46px 46px,
     radial-gradient(circle, #6bd3ff 3.5px, transparent 3.5px) 23px 12px / 46px 46px,
     radial-gradient(circle, #ffc46b 3.5px, transparent 3.5px) 10px 30px / 46px 46px;
-  animation: pz-confetti 6s linear infinite;
 }
 .pz-bg--aurora {
   background: linear-gradient(120deg, #22d3ee55 0 25%, #7c3aed55 0 50%, #34d39955 0 75%, #22d3ee55 0);
   background-size: 300% 300%;
-  animation: pz-aurora 10s ease-in-out infinite;
 }
 .pz-bg--starfield {
   background:
@@ -603,7 +561,6 @@
     radial-gradient(1px 1px at 70% 20%, #fff 50%, transparent) 0 0 / 140px 140px,
     radial-gradient(1.5px 1.5px at 40% 80%, #fff 50%, transparent) 0 0 / 140px 140px,
     linear-gradient(180deg, #1a1d48 0 58%, #2a1650 58%);
-  animation: pz-stars 40s linear infinite;
 }
 .pz-bg--season-champion {
   background: linear-gradient(180deg, #f0b94a66 0 34%, #ff9ad566 0 67%, #6bd3ff66 0);
@@ -621,7 +578,6 @@
   background:
     repeating-linear-gradient(103deg, transparent 0 13px, #e6efff30 13px 14px, transparent 14px 31px) 0 0 / 62px 62px,
     linear-gradient(180deg, #8d97a6 0 58%, #6b7a8b 58%);
-  animation: pz-rain 0.9s linear infinite;
 }
 .pz-bg--sakura {
   background:
@@ -629,7 +585,6 @@
     radial-gradient(ellipse 4px 2.5px, #fbcfe8 0 100%, transparent 100%) 27px 20px / 54px 54px,
     radial-gradient(ellipse 3px 2px, #f9a8d4 0 100%, transparent 100%) 12px 38px / 54px 54px,
     linear-gradient(180deg, #fff0f5 0 58%, #ffd6e4 58%);
-  animation: pz-petals 9s linear infinite;
 }
 .pz-bg--sunset {
   background:
@@ -647,54 +602,6 @@
     linear-gradient(#00e5ff40 1px, transparent 1px) 0 0 / 22px 22px,
     linear-gradient(90deg, #ff2bd633 1px, transparent 1px) 0 0 / 22px 22px,
     linear-gradient(180deg, #0b1030 0 58%, #141a52 58%);
-  animation: pz-grid 6s linear infinite;
-}
-
-@keyframes pz-rain {
-  to {
-    background-position:
-      -14px 62px,
-      0 0;
-  }
-}
-@keyframes pz-petals {
-  to {
-    background-position:
-      54px 54px,
-      81px 74px,
-      66px 92px,
-      0 0;
-  }
-}
-@keyframes pz-grid {
-  to {
-    background-position:
-      0 22px,
-      0 0,
-      0 0;
-  }
-}
-@keyframes pz-confetti {
-  to {
-    background-position:
-      0 46px,
-      23px 58px,
-      10px 76px;
-  }
-}
-@keyframes pz-stars {
-  to {
-    background-position:
-      140px 0,
-      140px 0,
-      140px 0,
-      0 0;
-  }
-}
-@keyframes pz-aurora {
-  50% {
-    background-position: 100% 50%;
-  }
 }
 
 /* ---------- item packs (p244) ---------- */
@@ -737,12 +644,11 @@
   box-shadow: 0 0 0 1px #3f2a14;
 }
 .pz-border--neon-tube {
-  /* A flat pink tube with a pale hard rim, pulsing a little brighter (no blur). */
+  /* A flat pink tube with a pale hard rim; the halo that breathes is a ring in cosmetics-borders.css. */
   --pz-paint: #ff4fd8;
   box-shadow:
     0 0 0 1.5px #ffc2f0,
     inset 0 0 0 1px #ffc2f0;
-  animation: pz-neon 2.6s ease-in-out infinite;
 }
 .pz-border--crystal {
   --pz-paint: conic-gradient(
@@ -758,44 +664,12 @@
   box-shadow: 0 0 0 1px #7dd3fc;
 }
 .pz-border--galaxy {
-  --pz-paint:
-    radial-gradient(1px 1px at 30% 20%, #fff 60%, transparent) 0 0 / 10px 10px,
-    conic-gradient(
-      from var(--pz-a),
-      #1e1b4b 0 20%,
-      #7c3aed 0 40%,
-      #ec4899 0 55%,
-      #1e1b4b 0 75%,
-      #2563eb 0 90%,
-      #1e1b4b 0
-    );
-  animation: pz-spin 8s linear infinite;
+  --pz-paint: #1e1b4b;
   box-shadow: 0 0 0 1px #4c1d95;
 }
 .pz-border--dragon-coil {
-  --pz-ring: 5px;
-  --pz-paint:
-    repeating-conic-gradient(from var(--pz-a), #fde68a 0 4deg, transparent 4deg 18deg),
-    conic-gradient(
-      from var(--pz-a),
-      #b91c1c 0 20%,
-      #f97316 0 35%,
-      #fde047 0 45%,
-      #b91c1c 0 70%,
-      #7f1d1d 0 85%,
-      #b91c1c 0
-    );
-  animation: pz-spin 5s linear infinite;
+  --pz-paint: #b91c1c;
   box-shadow: 0 0 0 1.5px #7f1d1d;
-}
-@keyframes pz-neon {
-  0%,
-  100% {
-    filter: brightness(1);
-  }
-  50% {
-    filter: brightness(1.25);
-  }
 }
 
 .pz-name--handwritten {
@@ -835,12 +709,17 @@
 .pz-name--lava {
   background-image: linear-gradient(90deg, #b91c1c 0 20%, #f97316 0 40%, #fde047 0 60%, #f97316 0 80%, #b91c1c 0);
   background-size: 200% 100%;
-  animation: pz-slide 4s linear infinite;
+  animation: pz-text-slide 4s linear infinite;
 }
 .pz-name--hologram {
   background-image: linear-gradient(110deg, #22d3ee 0 20%, #a78bfa 0 40%, #f472b6 0 60%, #a3e635 0 80%, #22d3ee 0);
   background-size: 200% 100%;
-  animation: pz-slide 3s linear infinite;
+  animation: pz-text-slide 3s linear infinite;
+}
+
+.pz-name--lava,
+.pz-name--hologram {
+  background-position: var(--pz-x) 0;
 }
 
 .pz-bg--stripes {
@@ -857,7 +736,6 @@
     radial-gradient(ellipse 26px 12px at 20% 30%, #fff 0 100%, transparent 100%) 0 0 / 160px 90px,
     radial-gradient(ellipse 20px 10px at 70% 65%, #ffffffdd 0 100%, transparent 100%) 0 0 / 160px 90px,
     linear-gradient(180deg, #7dd3fc 0 58%, #a5dcfb 58%);
-  animation: pz-clouds 30s linear infinite;
 }
 .pz-bg--mosaic {
   background:
@@ -872,7 +750,6 @@
     linear-gradient(90deg, transparent 19px, #34d39966 19px 21px, transparent 21px) 0 0 / 40px 40px,
     linear-gradient(transparent 19px, #34d39944 19px 21px, transparent 21px) 20px 0 / 40px 40px,
     linear-gradient(180deg, #064e3b 0 58%, #033a2c 58%);
-  animation: pz-grid 8s linear infinite;
 }
 .pz-bg--nebula {
   background:
@@ -887,15 +764,6 @@
     200% 200%,
     200% 200%,
     auto;
-  animation: pz-aurora 14s ease-in-out infinite;
-}
-@keyframes pz-clouds {
-  to {
-    background-position:
-      160px 0,
-      -160px 0,
-      0 0;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

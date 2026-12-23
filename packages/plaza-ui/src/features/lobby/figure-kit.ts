@@ -100,6 +100,18 @@ export function capsule(
   ctx.stroke();
 }
 
+/** Where a unit ball's edge meets the lit circle (centre `x`, `y`, radius `r`), as angles on each. */
+const CRESCENT = (() => {
+  const [x, y, r] = [-0.32, -0.36, 1.02];
+  const d = Math.hypot(x, y);
+  const toLight = Math.atan2(y, x);
+  const half = Math.acos((1 - r * r + d * d) / (2 * d));
+  const from = toLight + half;
+  const to = toLight - half + TAU;
+  const onLight = (a: number) => Math.atan2(Math.sin(a) - y, Math.cos(a) - x);
+  return { x, y, r, from, to, backFrom: onLight(to), backTo: onLight(from) };
+})();
+
 /**
  * A chunky ball (hand, shoe, knee): a filled ellipse and, with `cel`, its shade side as a hard
  * crescent toward the lower right.
@@ -110,14 +122,14 @@ export function ball(ctx: Ctx, x: number, y: number, rx: number, ry: number, fil
   ctx.ellipse(x, y, rx, ry, 0, 0, TAU);
   ctx.fill();
   if (!cel) return;
-  ctx.save();
-  ctx.clip();
+  // The crescent is one path (out along the ball's own edge, back along the light's), not a clip:
+  // every hand and knee draws one each frame, and a clip is the slowest thing a phone's GPU does here.
+  const c = CRESCENT;
   ctx.fillStyle = cel;
   ctx.beginPath();
-  ctx.rect(x - rx * 2, y - ry * 2, rx * 4, ry * 4);
-  ctx.ellipse(x - rx * 0.32, y - ry * 0.36, rx * 1.02, ry * 1.02, 0, 0, TAU);
-  ctx.fill("evenodd");
-  ctx.restore();
+  ctx.ellipse(x, y, rx, ry, 0, c.from, c.to);
+  ctx.ellipse(x + rx * c.x, y + ry * c.y, rx * c.r, ry * c.r, 0, c.backFrom, c.backTo, true);
+  ctx.fill();
 }
 
 /**

@@ -55,13 +55,22 @@ export function personHit(people: readonly Placed[], p: Point, except: string | 
   );
 }
 
+/** Close enough for hands to meet: the rest is a slide together (together.ts). */
+const TOUCH_SLACK = 26;
+
 /**
  * Where to walk so a wave, high five or pat reaches `them`: null when you already stand close
  * enough, otherwise a point on the line between you, half the reach short of them. Used only once
- * you pick one of those actions; tapping someone never walks you anywhere.
+ * you pick one of those actions; tapping someone never walks you anywhere. `touch` is how far apart
+ * the two end up for something that needs hands to meet.
  */
-export function approachPoint(me: Point, them: Point): Point | null {
+export function approachPoint(me: Point, them: Point, touch: number | null = null): Point | null {
   const gap = Math.hypot(them.x - me.x, them.y - me.y);
+  // Something hands on (a hug, a fist bump): right beside them, on the side you come from.
+  if (touch !== null) {
+    if (gap <= touch + TOUCH_SLACK) return null;
+    return { x: them.x + (me.x < them.x ? -1 : 1) * (touch + 4), y: them.y };
+  }
   if (gap <= INTERACT_RANGE * 0.8) return null;
   const stop = (gap - INTERACT_RANGE * 0.5) / gap;
   return { x: me.x + (them.x - me.x) * stop, y: me.y + (them.y - me.y) * stop };

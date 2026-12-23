@@ -1,8 +1,20 @@
 import { isBlocked, roomById, type LobbyRoomId } from "@plaza/contracts";
 import { describe, expect, test } from "vite-plus/test";
 import type { DrawPerson } from "./lobby-draw";
-import { restingSpot, petStateAt, PET_AREAS } from "./pets";
-import { PAT_MS, PAT_RANGE, PetLayer, patPetNear, setActivePetLayer } from "./pets-layer";
+import { angleDiff } from "./ease";
+import { restingSpot, petStateAt, PET_AREAS, ROOM_PETS } from "./pets";
+import {
+  lookAt,
+  LOOK_MAX,
+  LOOK_RANGE,
+  PAT_MS,
+  PAT_RANGE,
+  PetLayer,
+  patPetNear,
+  setActivePetLayer,
+  type PetDraw,
+} from "./pets-layer";
+import { R } from "./pets-rig";
 
 const T0 = Date.UTC(2026, 11, 16, 3, 0, 0);
 const WIDE = { x0: 0, y0: 0, x1: 4000, y1: 4000 };
@@ -254,15 +266,89 @@ describe("PetLayer", () => {
   });
 });
 
-test("a pet looks toward the nearest person in range, and ahead when asleep or moving", async () => {
-  const { easeLook, lookToward, LOOK_RANGE } = await import("./pets-layer");
-  const near = [{ pos: { x: 140, y: 100 } }];
-  expect(lookToward(100, 100, "sit", near, false)).toBe(1);
-  expect(lookToward(100, 100, "sit", [{ pos: { x: 80, y: 100 } }], false)).toBe(-0.5);
-  expect(lookToward(100, 100, "sit", [{ pos: { x: 100 + LOOK_RANGE + 1, y: 100 } }], false)).toBe(0);
-  expect(lookToward(100, 100, "sleep", near, false)).toBe(0);
-  expect(lookToward(100, 100, "walk", near, false)).toBe(0);
-  expect(lookToward(100, 100, "sit", near, true)).toBe(0);
-  expect(easeLook(0, 1, 125)).toBeCloseTo(0.5);
-  expect(easeLook(0, 1, 1_000)).toBe(1);
+test("a pet turns its head to the nearest person in range, as far as a neck goes, and not to one behind it", () => {
+  const at = (x: number, y: number) => [{ pos: { x, y } }];
+  expect(lookAt(100, 100, 0, at(140, 100))).toBeCloseTo(0);
+  expect(lookAt(100, 100, 0, at(130, 130))).toBeCloseTo(Math.PI / 4);
+  expect(lookAt(100, 100, 0, at(100, 130))).toBe(LOOK_MAX);
+  expect(lookAt(100, 100, Math.PI, at(80, 90))).toBeCloseTo(Math.atan2(10, 20));
+  expect(lookAt(100, 100, 0, at(60, 100))).toBeNull();
+  expect(lookAt(100, 100, 0, at(100 + LOOK_RANGE + 1, 100))).toBeNull();
+});
+
+describe("what a pet does about people blends in and out", () => {
+  const BODY = [R.hipZ, R.shoZ, R.headF, R.headZ, R.tailUp] as const;
+  /** The biggest change of any joint, and of the heading and the spot, between two frames 16 ms apart. */
+  function watch(layer: PetLayer, id: string, from: number, ms: number, act: (t: number, d: PetDraw) => DrawPerson[]) {
+    let joint = 0;
+    let turn = 0;
+    let step = 0;
+    let last: { rig: number[]; heading: number; x: number; y: number } | null = null;
+    let people: DrawPerson[] = [];
+    for (let t = from; t < from + ms; t += 16) {
+      const frame = layer.frame({
+        t,
+        now: t,
+        dtMs: 16,
+        people,
+        self: null,
+        reducedMotion: false,
+        taken: new Set(),
+        view: WIDE,
+      });
+      const d = frame.items.find((item) => item.pet.id === id)!;
+      const now = { rig: BODY.map((i) => d.motion!.rig[i]!), heading: d.motion!.heading, x: d.x, y: d.y };
+      if (last) {
+        for (let i = 0; i < BODY.length; i++) joint = Math.max(joint, Math.abs(now.rig[i]! - last.rig[i]!));
+        turn = Math.max(turn, Math.abs(angleDiff(last.heading, now.heading)));
+        step = Math.max(step, Math.hypot(now.x - last.x, now.y - last.y));
+      }
+      last = now;
+      people = act(t, d);
+    }
+    return { joint, turn, step };
+  }
+
+  test("pats at any moment never make a pet jump, and it catches up with its day afterwards", () => {
+    for (const id of ["bolu", "belang"]) {
+      const layer = new PetLayer(roomById("garden"));
+      let next = T0 + 500;
+      const seen = watch(layer, id, T0, 60_000, (t, d) => {
+        if (t >= next && t < T0 + 45_000) {
+          layer.pat(id, { x: d.x + 20, y: d.y + 25 }, t);
+          next = t + 5_300;
+        }
+        return [];
+      });
+      expect(seen.joint, id).toBeLessThan(1.5);
+      expect(seen.turn, id).toBeLessThan(0.25);
+      expect(seen.step, id).toBeLessThan(6);
+      const pet = ROOM_PETS.find((p) => p.id === id)!;
+      const s = petStateAt(pet, T0 + 60_000 - 8);
+      const d = layer.frameData.items.find((item) => item.pet.id === id)!;
+      expect(Math.hypot(d.x - s.x, d.y - s.y), id).toBeLessThan(5);
+    }
+  });
+
+  test("a tab that slept wakes with the same body a fresh one shows", () => {
+    const old = new PetLayer(roomById("lounge"));
+    run(old, T0, 3_000, [personAt(600, 500)]);
+    old.pat("mochi", { x: 600, y: 500 }, T0 + 3_000);
+    const later = T0 + 3_600_000 + 7_000;
+    const input = {
+      t: later,
+      now: later,
+      dtMs: 3_600_000,
+      people: [],
+      self: null,
+      reducedMotion: false,
+      taken: new Set<string>(),
+      view: WIDE,
+    };
+    const a = old.frame(input).items[0]!;
+    const b = new PetLayer(roomById("lounge")).frame({ ...input, dtMs: 16 }).items[0]!;
+    expect([a.x, a.y, a.pose]).toEqual([b.x, b.y, b.pose]);
+    expect([...a.motion!.rig]).toEqual([...b.motion!.rig]);
+    expect([...a.motion!.feet]).toEqual([...b.motion!.feet]);
+  });
 });

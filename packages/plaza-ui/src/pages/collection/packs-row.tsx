@@ -60,7 +60,7 @@ export function PacksWaitingCard({ packsByKind }: { packsByKind?: CollectionMe["
   );
 }
 
-/** Item packs (2.44): coins, packs waiting, and the way to the shop. Spans the row. */
+/** Item packs and the shop: coins, packs waiting, and the way in. Spans the row. */
 export function ItemPacksCard() {
   const { href } = usePlazaLocation();
   const packs = useItemPacks();
@@ -75,12 +75,14 @@ export function ItemPacksCard() {
       <div className="flex min-w-40 flex-1 flex-col gap-0.5">
         <h2 className="truncate text-14 font-semibold">Item packs{waiting > 0 ? `: ${waiting} waiting` : ""}</h2>
         <p className="truncate text-13">
-          {packs.data ? `${packs.data.coins.balance} coins` : "Coins from work XP"} · Wardrobe, Gadget and Style
+          {packs.data ? `${packs.data.coins.balance} coins` : "Coins from work and games"} · Wardrobe, Gadget and Style
         </p>
-        <p className="truncate text-12 text-secondary">New looks, gadgets, pets and styles you can only draw.</p>
+        <p className="truncate text-12 text-secondary">Open packs, or buy the look, gadget or style you want.</p>
       </div>
       <Button asChild className="shrink-0 max-sm:h-11 max-sm:w-full">
-        <Link to={href("/collection/shop")}>{waiting > 0 ? "Open item packs" : "Item shop"}</Link>
+        <Link to={href(waiting > 0 ? "/collection/shop?tab=packs" : "/collection/shop")}>
+          {waiting > 0 ? "Open item packs" : "Item shop"}
+        </Link>
       </Button>
     </Card>
   );

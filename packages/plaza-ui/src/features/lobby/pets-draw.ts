@@ -1,93 +1,37 @@
 import { outlined } from "./interact-outline";
-import { CEL_CONTACT, CEL_OVERLAY, celOval } from "./cel";
+import { CEL_CONTACT, celOval, celShade } from "./cel";
 import { shade } from "./figure-draw";
 import { canvasFont } from "./lobby-font";
 import type { Scene } from "./lobby-draw";
+import { clamp01, lerp, smoothstep } from "./procedural";
 import type { PetDraw, PetFrame } from "./pets-layer";
-import type { PetAccessory, PetCoat, PetSpot, RoomPet } from "./pets";
+import type { PetAccessory, PetSpot, RoomPet } from "./pets";
+import { FLOOR, petClock, petSeed, restingFeet } from "./pets-motion";
+import { buildOf, createRig, poseInto, R, yarnAt, type PetBuild, type Rig } from "./pets-rig";
 
 /**
- * The resident cats and dogs, drawn procedurally around their feet at (0, 0), lobby units. Side
- * views are drawn facing right and mirrored for left; down shows the face, up the back. Poses:
- * stand, walk, run, sit, groom, sleep (curled up, breathing), play (a cat bats yarn, a dog
- * play-bows) and sniff. A season adds a small accessory on the head or neck
- * (`PET_SEASON_ACCESSORY`).
+ * The resident cats and dogs, drawn from their rig (pets-rig.ts) at any heading: hips, shoulders,
+ * head, feet and tail are points on the floor plan with a height, and each is drawn where that lands
+ * on screen. So a pet turns by turning: side, three quarters, front and back are one drawing seen
+ * from different sides, never a sprite swapped for another.
  *
- * Shapes are chunky (rounded boxes in flat colour with one hard shade step, over a hard contact shadow)
- * and the motion is continuous: a smooth gait with a little squash, a wagging or curling tail,
- * breathing, ear flicks every few seconds, a dog's panting, and a head turned toward someone
- * nearby (`PetDraw.look`). All of it comes from the pet's clock (`phase` plus a per-pet offset),
- * so it is the same on every screen. Reduced motion freezes every animation (the layer passes
- * phase 0 and a still pose).
+ * The look is the world's cel look (cel.ts): chunky round volumes in flat colour with one hard shade
+ * crescent on the lower right, over a hard contact shadow. A coat's marks sit on the body's surface
+ * and go round it as it turns. A season adds a small accessory on the head or neck
+ * (`PET_SEASON_ACCESSORY`). Reduced motion draws a still rig (the layer passes phase 0).
+ *
+ * Cheap: some forty flat fills and strokes a pet, no clips or gradients, nothing allocated per
+ * frame; a coat's colours are worked out once.
  */
 
 type Ctx = CanvasRenderingContext2D;
-type Box = { x: number; y: number; w: number; h: number };
-/** Where the head and neck are in the drawn pose, for the accessory. */
-type Anchor = { head: Box; neck: { x: number; y: number }; view: "side" | "front" | "back" };
 
 const TAU = Math.PI * 2;
 const PINK = "#e99aa6";
+const TONGUE = "#e86a7e";
 const INK = "#1d1a1c";
-
-/** A soft box: a rounded rectangle, so legs read as pills and bodies as rounded loaves. */
-const rect = (ctx: Ctx, x: number, y: number, w: number, h: number, colour: string) => {
-  if (w < 0) {
-    x += w;
-    w = -w;
-  }
-  if (h < 0) {
-    y += h;
-    h = -h;
-  }
-  ctx.fillStyle = colour;
-  // Eyes, noses and stripes are too small to show a rounded corner: a plain fill is cheaper.
-  if (w < 1.6 || h < 1.6) {
-    ctx.fillRect(x, y, w, h);
-    return;
-  }
-  ctx.beginPath();
-  ctx.roundRect(x, y, w, h, Math.min(3, Math.min(w, h) * 0.45));
-  ctx.fill();
-};
-
-/** The cel shade step over a body box: one hard band of cool shade along the belly, no highlight. */
-function fur(ctx: Ctx, b: Box) {
-  ctx.fillStyle = CEL_OVERLAY;
-  ctx.beginPath();
-  ctx.roundRect(b.x, b.y + b.h * 0.62, b.w, b.h * 0.38, [0, 0, Math.min(3, b.h * 0.2), Math.min(3, b.h * 0.2)]);
-  ctx.fill();
-}
-
-// ---------------------------------------------------------------------------------------------
-// Motion (pure, tested)
-
-/** A dog's tail swing at `t` ms, -1 to 1: a brisk wag, faster when excited (a pat, play). */
-export const wagCurve = (t: number, excited: boolean): number =>
-  t <= 0 ? 0 : Math.sin(t / (excited ? 55 : 95)) * (excited ? 1 : 0.75);
-
-/** A cat's tail curl at `t` ms, -1 to 1: a slow lazy sway with a flick near the tip. */
-export const curlCurve = (t: number): number => (t <= 0 ? 0 : Math.sin(t / 650) * 0.8 + Math.sin(t / 210) * 0.2);
-
-/**
- * An ear flick at `t` ms, 0 to 1: every few seconds (the gap varies by the slot), one quick
- * twitch lasting about 180 ms, then still. Zero at phase 0 (reduced motion).
- */
-export function earFlick(t: number): number {
-  if (t <= 0) return 0;
-  const slot = Math.floor(t / 4_200);
-  const at = ((slot * 2_654_435_761) % 1_000) / 1_000;
-  const age = t - slot * 4_200 - at * 3_000;
-  return age > 0 && age < 180 ? Math.sin((age / 180) * Math.PI) : 0;
-}
-
-/** Breathing at `t` ms, -1 to 1: slow asleep, quicker awake; a panting dog breathes fast. */
-export const breath = (t: number, mode: "sleep" | "awake" | "pant"): number =>
-  t <= 0 ? 0 : Math.sin(t / (mode === "sleep" ? 700 : mode === "pant" ? 95 : 420));
-
-/** Walk or run cycle angle at `t` ms, in radians: legs swing with sin, the body bobs with |sin|. */
-export const gaitAngle = (t: number, run: boolean, cat: boolean): number =>
-  (t / (run ? 130 : cat ? 230 : 190)) * Math.PI * 2;
+/** Height on screen of a unit of height on a round body (seen a little from above). */
+const RISE = 0.86;
 
 const tri = (ctx: Ctx, ax: number, ay: number, bx: number, by: number, cx: number, cy: number, colour: string) => {
   ctx.fillStyle = colour;
@@ -98,616 +42,924 @@ const tri = (ctx: Ctx, ax: number, ay: number, bx: number, by: number, cx: numbe
   ctx.closePath();
   ctx.fill();
 };
+const box = (ctx: Ctx, x: number, y: number, w: number, h: number, colour: string) => {
+  ctx.fillStyle = colour;
+  ctx.fillRect(x, y, w, h);
+};
+const oval = (ctx: Ctx, x: number, y: number, rx: number, ry: number, colour: string, rot = 0) => {
+  if (rx <= 0.05 || ry <= 0.05) return;
+  ctx.fillStyle = colour;
+  ctx.beginPath();
+  ctx.ellipse(x, y, rx, ry, rot, 0, TAU);
+  ctx.fill();
+};
 
-/** How big each kind of pet is drawn. */
-function sizeOf(pet: RoomPet): number {
-  if (pet.species === "cat") return 1.4;
-  return pet.build === "retriever" ? 1.6 : pet.build === "corgi" ? 1.5 : 1.4;
+/** The colours of each part of a coat, lit and in shade. */
+type Coat = {
+  body: string;
+  bodyDark: string;
+  /** The underside: the belly where the pattern has one, else the body in shade. */
+  under: string;
+  chest: string | null;
+  head: string;
+  headDark: string;
+  face: string | null;
+  muzzle: string;
+  muzzleDark: string;
+  ear: string;
+  earDark: string;
+  tail: string;
+  tailTip: string | null;
+  /** Legs and paws from the light into the shade behind the body. */
+  legs: readonly string[];
+  paws: readonly string[];
+  mark: string;
+  mark2: string;
+};
+/** `SHADES` steps from a colour to its shade. */
+function intoShade(colour: string): string[] {
+  const channels = (hex: string) => [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16));
+  const lit = channels(colour);
+  const dark = channels(celShade(colour));
+  return Array.from({ length: SHADES }, (_, i) => {
+    const k = (i / (SHADES - 1)) * 1.1;
+    return `rgb(${lit.map((v, n) => Math.max(0, Math.round(v + (dark[n]! - v) * k))).join(",")})`;
+  });
 }
-
-/** The colours of each body part for a coat. */
-function partColours(coat: PetCoat) {
+const coats = new Map<string, Coat>();
+function coatOf(pet: RoomPet): Coat {
+  const known = coats.get(pet.id);
+  if (known) return known;
+  const { coat } = pet;
   const points = coat.pattern === "points";
-  return {
+  const cat = pet.species === "cat";
+  const white = coat.pattern === "tuxedo" || coat.pattern === "socks" || coat.pattern === "patch" || points;
+  const head = points && cat ? shade(coat.base, -0.05) : coat.base;
+  const ear = points || coat.pattern === "calico" ? coat.accent : coat.base;
+  const earShown = cat || pet.build === "corgi" ? ear : shade(ear, -0.18);
+  const leg = points ? coat.accent : coat.base;
+  const paw = coat.pattern === "socks" || coat.pattern === "tuxedo" ? coat.belly : leg;
+  const muzzle = cat
+    ? points
+      ? coat.accent
+      : white || coat.pattern === "calico"
+        ? coat.belly
+        : shade(coat.base, 0.14)
+    : points || coat.pattern === "patch"
+      ? coat.belly
+      : shade(coat.base, 0.14);
+  const made: Coat = {
     body: coat.base,
-    head: points ? shade(coat.base, -0.05) : coat.base,
-    face: points ? coat.accent : coat.base,
-    ear: points || coat.pattern === "calico" ? coat.accent : coat.base,
+    bodyDark: celShade(coat.base),
+    under: white ? celShade(coat.belly) : celShade(coat.base),
+    chest: white ? coat.belly : shade(coat.base, 0.1),
+    head,
+    headDark: celShade(head),
+    face: points && cat ? coat.accent : null,
+    muzzle,
+    muzzleDark: celShade(muzzle),
+    ear: earShown,
+    earDark: celShade(earShown),
     tail: points || coat.pattern === "tabby" ? coat.accent : coat.base,
-    leg: points ? coat.accent : coat.base,
-    paw: coat.pattern === "socks" || coat.pattern === "tuxedo" ? coat.belly : points ? coat.accent : coat.base,
-    far: shade(coat.base, -0.22),
-    belly: coat.belly,
+    tailTip:
+      coat.pattern === "socks" || coat.pattern === "tuxedo"
+        ? coat.belly
+        : coat.pattern === "tabby"
+          ? shade(coat.accent, -0.25)
+          : null,
+    legs: intoShade(leg),
+    paws: intoShade(paw),
+    mark: coat.accent === coat.base ? shade(coat.base, -0.2) : coat.accent,
+    mark2: "#3b3029",
   };
+  coats.set(pet.id, made);
+  return made;
 }
 
-/** Pattern marks over a side-view body box. */
-function bodyMarks(ctx: Ctx, coat: PetCoat, b: Box) {
-  switch (coat.pattern) {
+/** Where the head and neck ended up, for the accessory. */
+type Anchor = {
+  /** Middle of the head, its radius, how far it faces the viewer (-1 back, 1 front) and right. */
+  x: number;
+  y: number;
+  r: number;
+  toward: number;
+  right: number;
+  roll: number;
+  neckX: number;
+  neckY: number;
+  earX: number;
+  earY: number;
+};
+const anchor: Anchor = {
+  x: 0,
+  y: 0,
+  r: 4,
+  toward: 0,
+  right: 1,
+  roll: 0,
+  neckX: 0,
+  neckY: 0,
+  earX: 0,
+  earY: 0,
+};
+
+// ---------------------------------------------------------------------------------------------
+// The body
+
+/** The body's joints on the floor plan and on screen, worked out once a pet. */
+const J = { hx: 0, hy: 0, hz: 0, sx: 0, sy: 0, sz: 0, mx: 0, my: 0, mz: 0, hh: 0, sh: 0 };
+
+function joints(b: PetBuild, rig: Rig, heading: number) {
+  const c = Math.cos(heading);
+  const s = Math.sin(heading);
+  const half = b.half * rig[R.len]!;
+  const shift = rig[R.shift]!;
+  J.sh = heading + rig[R.bend]!;
+  J.hh = heading - rig[R.bend]!;
+  J.mx = c * shift;
+  J.my = s * shift;
+  J.sx = J.mx + Math.cos(J.sh) * half;
+  J.sy = J.my + Math.sin(J.sh) * half;
+  J.hx = J.mx - Math.cos(J.hh) * half - s * rig[R.sway]!;
+  J.hy = J.my - Math.sin(J.hh) * half + c * rig[R.sway]!;
+  // Bent, the ends come round and the middle bulges out.
+  const curl = rig[R.curl]!;
+  J.hz = rig[R.hipZ]! + rig[R.lift]!;
+  J.sz = rig[R.shoZ]! + rig[R.lift]!;
+  J.mz = (J.hz + J.sz) / 2 + curl * 0.8;
+}
+
+/** The outline of the trunk, hips to shoulders round the middle, as one path to fill. */
+function trunk(ctx: Ctx, r0: number, r1: number, dx: number, dy: number, flat: number, neck: number) {
+  const x0 = J.hx + dx;
+  const y0 = J.hy * FLOOR - J.hz + dy;
+  const x1 = J.sx + dx;
+  const y1 = J.sy * FLOOR - J.sz + dy;
+  // The curve through the middle has its control point as far again past it.
+  const cx = (J.mx + dx) * 2 - (x0 + x1) / 2;
+  const cy = (J.my * FLOOR - J.mz + dy) * 2 - (y0 + y1) / 2;
+  const ax = cx - x0;
+  const ay = cy - y0;
+  const al = Math.hypot(ax, ay) || 1;
+  const bx = x1 - cx;
+  const by = y1 - cy;
+  const bl = Math.hypot(bx, by) || 1;
+  const r = ((r0 + r1) / 2) * 0.97;
+  const nx = (-ay / al) * r;
+  const ny = (ax / al) * r * flat;
+  const ox = (-by / bl) * r;
+  const oy = (bx / bl) * r * flat;
+  ctx.beginPath();
+  ctx.moveTo(x0 + nx, y0 + ny);
+  ctx.quadraticCurveTo(cx + (nx + ox) / 2, cy + (ny + oy) / 2, x1 + ox, y1 + oy);
+  ctx.lineTo(x1 - ox, y1 - oy);
+  ctx.quadraticCurveTo(cx - (nx + ox) / 2, cy - (ny + oy) / 2, x0 - nx, y0 - ny);
+  ctx.closePath();
+  // Both ends round, the same way round as the sides so nothing is left out where they overlap.
+  ctx.moveTo(x0 + r0, y0);
+  ctx.ellipse(x0, y0, r0, r0 * flat, 0, TAU, 0, true);
+  ctx.moveTo(x1 + r1, y1);
+  ctx.ellipse(x1, y1, r1, r1 * flat, 0, TAU, 0, true);
+  // The neck, in the same coat: fills the gap to the head wherever that is held.
+  if (neck > 0) {
+    const nx = H.x - H.cy * neck * 0.2;
+    const ny = H.y + neck * 0.3;
+    limbPath(ctx, x1, y1, (x1 + nx) / 2, (y1 + ny) / 2, nx, ny, neck * 0.62, neck * 0.58);
+  }
+  ctx.fill("nonzero");
+}
+
+function torso(ctx: Ctx, b: PetBuild, rig: Rig, c: Coat) {
+  const swell = 1 + rig[R.breath]!;
+  const hipR = b.hipR * swell * (1 + rig[R.curl]! * 0.2);
+  const shoR = b.shoR * swell;
+  // The shade side first, then the lit side a step up and left: one hard crescent, no clip.
+  const k = 0.17;
+  ctx.fillStyle = c.under;
+  trunk(ctx, hipR, shoR, 0, 0, 1, 0);
+  ctx.fillStyle = c.body;
+  trunk(ctx, hipR * (1 - k * 0.6), shoR * (1 - k * 0.6), -hipR * 0.06, -hipR * k, 1 - k * 0.4, b.headR);
+}
+
+/**
+ * A patch on the body's surface: `u` along the spine (-1 hips, 1 shoulders), `turn` round it from the
+ * top (positive on its right side). It narrows toward the edge and is gone on the far side.
+ */
+function patch(ctx: Ctx, r: number, heading: number, u: number, turn: number, a: number, b: number, colour: string) {
+  const c = Math.cos(heading);
+  const s = Math.sin(heading);
+  const n = Math.sin(turn);
+  const up = Math.cos(turn);
+  const seen = clamp01((c * n * 0.8 + up * 0.6 - s * u * 0.25 + 0.1) * 1.5);
+  if (seen <= 0.02) return;
+  const k = u * 0.5 + 0.5;
+  const x = lerp(J.hx, J.sx, k) - s * n * r * 0.86;
+  const y = lerp(J.hy, J.sy, k) * FLOOR - lerp(J.hz, J.sz, k) + c * n * r * 0.5 - up * r * 0.6;
+  const along = Math.hypot(c, s * FLOOR);
+  oval(ctx, x, y, Math.max(a * along, b * 0.7 * Math.abs(s)) * seen ** 0.4, b * seen, colour, Math.atan2(s * FLOOR, c));
+}
+
+function marks(ctx: Ctx, pet: RoomPet, b: PetBuild, c: Coat, heading: number) {
+  const r = (b.hipR + b.shoR) / 2;
+  const cos = Math.cos(heading);
+  const sin = Math.sin(heading);
+  switch (pet.coat.pattern) {
+    case "tabby": {
+      // Stripes over the back, each a short arc across the spine.
+      ctx.strokeStyle = c.mark;
+      ctx.lineWidth = 1.25;
+      ctx.beginPath();
+      for (let i = 0; i < 4; i++) {
+        const k = 0.05 + i * 0.27;
+        const x = lerp(J.hx, J.sx, k) + (0.5 - Math.abs(k - 0.5)) * (J.mx * 2 - J.hx - J.sx);
+        const y =
+          (lerp(J.hy, J.sy, k) + (0.5 - Math.abs(k - 0.5)) * (J.my * 2 - J.hy - J.sy)) * FLOOR - lerp(J.hz, J.sz, k);
+        const wx = -sin * r * 0.8;
+        const wy = cos * r * 0.42;
+        ctx.moveTo(x - wx, y - wy - r * 0.42);
+        ctx.quadraticCurveTo(x, y - r * 1.25, x + wx, y + wy - r * 0.42);
+      }
+      ctx.stroke();
+      return;
+    }
+    case "calico":
+      patch(ctx, r, heading, -0.75, 0.75, 2.6, 1.9, c.mark);
+      patch(ctx, r, heading, 0.25, 0.5, 2, 1.5, c.mark2);
+      patch(ctx, r, heading, -0.3, -0.8, 2.8, 1.8, c.mark);
+      patch(ctx, r, heading, 0.7, -0.7, 1.8, 1.4, c.mark2);
+      return;
+    case "patch":
+      patch(ctx, r, heading, -0.25, 0.55, 3, 1.8, c.mark);
+      patch(ctx, r, heading, 0.05, -0.75, 2.6, 1.7, c.mark);
+      return;
+    default:
+  }
+}
+
+/** The bib: on the front of the chest, wide seen from ahead, a sliver from the side, gone from behind. */
+function chest(ctx: Ctx, b: PetBuild, c: Coat) {
+  if (!c.chest) return;
+  const s = Math.sin(J.sh);
+  const cos = Math.cos(J.sh);
+  const seen = clamp01(s * 1.1 + 0.55);
+  if (seen <= 0.03) return;
+  const r = b.shoR;
+  oval(
+    ctx,
+    J.sx + cos * r * 0.62,
+    J.sy * FLOOR - J.sz + r * 0.2 + s * r * 0.12,
+    r * (0.3 + 0.3 * Math.max(0, s)) * seen,
+    r * 0.66 * seen,
+    c.chest,
+  );
+}
+
+/**
+ * Adds a limb to the current path as an outline to fill: from (x0, y0) bent through (cx, cy) to (x1, y1),
+ * `w` half as wide at its root and `t` at its end. Filling an outline is far cheaper than a wide stroke.
+ */
+function limbPath(
+  ctx: Ctx,
+  x0: number,
+  y0: number,
+  cx: number,
+  cy: number,
+  x1: number,
+  y1: number,
+  w: number,
+  t: number,
+) {
+  const al = Math.hypot(cx - x0, cy - y0) || 1;
+  const bl = Math.hypot(x1 - cx, y1 - cy) || 1;
+  const nx = -(cy - y0) / al;
+  const ny = (cx - x0) / al;
+  const ox = -(y1 - cy) / bl;
+  const oy = (x1 - cx) / bl;
+  // At the bend the sides stand off by the mitre, so a sharp knee does not pinch.
+  const m = (w + t) / 2 / Math.max(0.7, 1 + nx * ox + ny * oy);
+  ctx.moveTo(x0 + nx * w, y0 + ny * w);
+  ctx.quadraticCurveTo(cx + (nx + ox) * m, cy + (ny + oy) * m, x1 + ox * t, y1 + oy * t);
+  ctx.lineTo(x1 - ox * t, y1 - oy * t);
+  ctx.quadraticCurveTo(cx - (nx + ox) * m, cy - (ny + oy) * m, x0 - nx * w, y0 - ny * w);
+  ctx.closePath();
+}
+
+/** Shades between a leg in the light and one behind the body. */
+const SHADES = 4;
+
+/**
+ * The legs on one side of the body (`near`: this side), each from its joint to its foot, bending the way
+ * that leg bends. One fill for all of them and one for their paws; a raised paw is drawn on its own.
+ */
+function legs(ctx: Ctx, b: PetBuild, rig: Rig, c: Coat, feet: Float64Array, heading: number, near: boolean) {
+  const cos = Math.cos(heading);
+  const sin = Math.sin(heading);
+  const curl = rig[R.curl]!;
+  const right = rig[R.hand]! >= 0;
+  let count = 0;
+  let deep = 0;
+  let single = -1;
+  ctx.beginPath();
+  for (let i = 0; i < 4; i++) {
+    const at = legDepth(b, i, cos, sin);
+    if (curl > 0.5 ? near : at > 0 !== near) continue;
+    const up = i === (right ? 1 : 0) ? rig[R.paw]! : i === (right ? 3 : 2) ? rig[R.kick]! : 0;
+    reachLeg(b, rig, feet, i, cos, sin, up);
+    if (up > 0.2 && curl < 0.5) {
+      single = i;
+      continue;
+    }
+    limbPath(ctx, L.jx, L.jy, L.kx, L.ky, L.fx, L.fy - 0.8, b.legW * 0.56, b.legW * 0.52);
+    PAWS[count * 2] = L.fx;
+    PAWS[count * 2 + 1] = L.fy;
+    count++;
+    deep += Math.max(0, -at);
+  }
+  if (count > 0) {
+    // The far legs sink into shade as they pass behind.
+    const shade = near ? 0 : Math.round(clamp01((deep / count) * 0.35) * (SHADES - 1));
+    ctx.fillStyle = c.legs[shade]!;
+    ctx.fill();
+    ctx.fillStyle = c.paws[shade]!;
+    ctx.beginPath();
+    for (let n = 0; n < count; n++) pawPath(ctx, b, PAWS[n * 2]!, PAWS[n * 2 + 1]!, cos, sin);
+    ctx.fill();
+  }
+  if (single < 0) return;
+  // Raised in front of its own body: a rim of shade keeps it apart from the coat behind.
+  reachLeg(b, rig, feet, single, cos, sin, single < 2 ? rig[R.paw]! : rig[R.kick]!);
+  ctx.beginPath();
+  ctx.moveTo(L.jx, L.jy);
+  ctx.quadraticCurveTo(L.kx, L.ky, L.fx, L.fy - 1);
+  ctx.strokeStyle = c.legs[SHADES - 1]!;
+  ctx.lineWidth = b.legW + 0.9;
+  ctx.stroke();
+  ctx.strokeStyle = c.legs[0]!;
+  ctx.lineWidth = b.legW;
+  ctx.stroke();
+  ctx.fillStyle = c.paws[0]!;
+  ctx.beginPath();
+  pawPath(ctx, b, L.fx, L.fy, cos, sin);
+  ctx.fill();
+}
+const PAWS = new Float64Array(8);
+/** The leg last worked out: joint, bend and foot on screen. */
+const L = { jx: 0, jy: 0, kx: 0, ky: 0, fx: 0, fy: 0 };
+
+/** A paw, pointing where the pet does. */
+function pawPath(ctx: Ctx, b: PetBuild, x: number, y: number, cos: number, sin: number) {
+  const px = x + cos * 0.55;
+  const rx = b.legW * (0.55 + 0.18 * Math.abs(cos));
+  ctx.moveTo(px + rx, y - 0.95 + sin * 0.25);
+  ctx.ellipse(px, y - 0.95 + sin * 0.25, rx, 1, 0, 0, TAU);
+}
+
+function reachLeg(b: PetBuild, rig: Rig, feet: Float64Array, i: number, c0: number, s0: number, up: number) {
+  const front = i < 2;
+  const side = i % 2 === 0 ? -1 : 1;
+  const curl = rig[R.curl]!;
+  const hx = front ? J.sx : J.hx;
+  const hy = front ? J.sy : J.hy;
+  const hz = (front ? J.sz : J.hz) - (front ? b.shoR : b.hipR) * 0.45;
+  const h = front ? J.sh : J.hh;
+  const w = b.stance * 0.92 * side;
+  const jx = hx - Math.sin(h) * w;
+  const jy = (hy + Math.cos(h) * w) * FLOOR - Math.max(1.2, hz);
+  let fx = feet[i * 3]!;
+  let fy = feet[i * 3 + 1]! - feet[i * 3 + 2]! - rig[R.lift]! * 0.8;
+  // The raised paw, in front (washing, batting) or behind (scratching).
+  if (up > 0) {
+    const f = front ? rig[R.pawF]! : rig[R.kickF]!;
+    const z = front ? rig[R.pawZ]! : rig[R.kickZ]!;
+    const n = b.stance * (front ? 0.35 : 1.25) * side;
+    const k = Math.min(1, up);
+    fx = lerp(fx, c0 * f - s0 * n, k);
+    fy = lerp(fy, (s0 * f + c0 * n) * FLOOR - z - rig[R.lift]!, k);
+  }
+  if (curl > 0) {
+    const k = curl * (1 - (up > 0 ? Math.min(1, up) * 0.7 : 0));
+    fx = lerp(fx, jx * 0.8, k);
+    fy = lerp(fy, jy * 0.5 - 0.6, k);
+  }
+  const long = (front ? b.shoZ : b.hipZ) - (front ? b.shoR : b.hipR) * 0.3;
+  const slack = Math.max(0, long - Math.hypot(fx - jx, fy - jy)) * 0.75;
+  // Elbows bend back, knees forward.
+  const bend = (front ? -1 : 1) * slack;
+  L.jx = jx;
+  L.jy = jy;
+  L.kx = (jx + fx) / 2 + c0 * bend;
+  L.ky = (jy + fy) / 2 + s0 * bend * FLOOR;
+  L.fx = fx;
+  L.fy = fy;
+}
+
+/** Folded thighs, once the rump is down: a round haunch on each side the viewer sees. */
+function haunches(ctx: Ctx, b: PetBuild, rig: Rig, c: Coat, down: number) {
+  if (down <= 0.05) return;
+  const cos = Math.cos(J.hh);
+  const sin = Math.sin(J.hh);
+  const r = b.hipR * 0.82 * down;
+  for (let pass = 0; pass < 2; pass++) {
+    ctx.beginPath();
+    for (const side of SIDES) {
+      if (cos * side < -0.35) continue;
+      const w = b.stance * 1.1 * side;
+      const x = J.hx - sin * w + cos * 1.5 - (pass ? r * 0.06 : 0);
+      const y = (J.hy + cos * w + sin * 1.5) * FLOOR - b.hipR * 0.72 - rig[R.lift]! - (pass ? r * 0.15 : 0);
+      const rx = r * (pass ? 0.98 : 1.05);
+      ctx.moveTo(x + rx, y);
+      ctx.ellipse(x, y, rx, r * (pass ? 0.78 : 0.92), 0, 0, TAU);
+    }
+    ctx.fillStyle = pass ? c.body : c.bodyDark;
+    ctx.fill();
+  }
+}
+
+const TX = new Float64Array(7);
+const TY = new Float64Array(7);
+/** The tail: a chain swung from its root, each joint a moment behind the one before. */
+function tail(ctx: Ctx, pet: RoomPet, b: PetBuild, rig: Rig, c: Coat, t: number) {
+  const cat = pet.species === "cat";
+  const n = cat ? 6 : 4;
+  const seg = b.tailLen / n;
+  const slow = rig[R.tailSway]!;
+  const wag = rig[R.tailWag]!;
+  const floor = b.tailW * 0.45;
+  let x = J.hx - Math.cos(J.hh) * b.hipR * 0.72;
+  let y = J.hy - Math.sin(J.hh) * b.hipR * 0.72;
+  let z = J.hz + b.hipR * 0.35;
+  TX[0] = x;
+  TY[0] = y * FLOOR - z;
+  for (let j = 1; j <= n; j++) {
+    const k = j / n;
+    let yaw = J.hh + Math.PI + rig[R.tailYaw]! * (0.35 + 0.65 * k);
+    let pitch = rig[R.tailUp]! + rig[R.tailCurl]! * k * k;
+    if (t > 0) {
+      yaw += slow * 0.55 * k * Math.sin(t / 640 - j * 0.55) + wag * (0.55 + 0.35 * k) * Math.sin(t / 82 - j * 0.45);
+      pitch += slow * 0.32 * k * k * Math.sin(t / 470 - j * 0.8);
+    }
+    const flat = Math.cos(pitch) * seg;
+    x += Math.cos(yaw) * flat;
+    y += Math.sin(yaw) * flat;
+    z = Math.max(floor, z + Math.sin(pitch) * seg);
+    TX[j] = x;
+    TY[j] = y * FLOOR - z;
+  }
+  // Its outline there and back, as wide all along, with a round end.
+  const w = b.tailW / 2;
+  for (let j = 0; j <= n; j++) {
+    const a = j === 0 ? 0 : j - 1;
+    const z1 = j === n ? n : j + 1;
+    const dx = TX[z1]! - TX[a]!;
+    const dy = TY[z1]! - TY[a]!;
+    const l = Math.hypot(dx, dy) || 1;
+    NX[j] = (-dy / l) * w;
+    NY[j] = (dx / l) * w;
+  }
+  tailPath(ctx, 0, n);
+  ctx.fillStyle = c.tail;
+  ctx.fill();
+  if (c.tailTip) {
+    tailPath(ctx, n - 1, n);
+    ctx.fillStyle = c.tailTip;
+    ctx.fill();
+  }
+}
+const NX = new Float64Array(7);
+const NY = new Float64Array(7);
+function tailPath(ctx: Ctx, from: number, n: number) {
+  ctx.beginPath();
+  ctx.moveTo(TX[from]! + NX[from]!, TY[from]! + NY[from]!);
+  for (let j = from + 1; j < n; j++) {
+    const x = TX[j]! + NX[j]!;
+    const y = TY[j]! + NY[j]!;
+    ctx.quadraticCurveTo(x, y, (x + TX[j + 1]! + NX[j + 1]!) / 2, (y + TY[j + 1]! + NY[j + 1]!) / 2);
+  }
+  ctx.lineTo(TX[n]! + NX[n]!, TY[n]! + NY[n]!);
+  const ex = NY[n]! * 1.3;
+  const ey = -NX[n]! * 1.3;
+  ctx.bezierCurveTo(
+    TX[n]! + NX[n]! + ex,
+    TY[n]! + NY[n]! + ey,
+    TX[n]! - NX[n]! + ex,
+    TY[n]! - NY[n]! + ey,
+    TX[n]! - NX[n]!,
+    TY[n]! - NY[n]!,
+  );
+  for (let j = n - 1; j > from; j--) {
+    const x = TX[j]! - NX[j]!;
+    const y = TY[j]! - NY[j]!;
+    ctx.quadraticCurveTo(x, y, (x + TX[j - 1]! - NX[j - 1]!) / 2, (y + TY[j - 1]! - NY[j - 1]!) / 2);
+  }
+  ctx.lineTo(TX[from]! - NX[from]!, TY[from]! - NY[from]!);
+  ctx.closePath();
+}
+
+// ---------------------------------------------------------------------------------------------
+// The head
+
+/** The head's frame: a point (forward, right, up) in head radii lands at `px`, `py`, `depth` toward the viewer. */
+const H = { x: 0, y: 0, r: 0, cp: 1, sp: 0, cr: 1, sr: 0, cy: 1, sy: 0 };
+let px = 0;
+let py = 0;
+let depth = 0;
+function at(f: number, s: number, u: number) {
+  const s1 = s * H.cr - u * H.sr;
+  const u1 = s * H.sr + u * H.cr;
+  const f2 = f * H.cp - u1 * H.sp;
+  const u2 = f * H.sp + u1 * H.cp;
+  const gx = f2 * H.cy - s1 * H.sy;
+  const gy = f2 * H.sy + s1 * H.cy;
+  px = H.x + gx * H.r;
+  py = H.y + (gy * FLOOR * 0.7 - u2 * RISE) * H.r;
+  depth = gy * 0.85 + u2 * 0.3;
+}
+
+function pointedEar(ctx: Ctx, side: number, c: Coat, rig: Rig, tall: number, wide: number, inner: boolean) {
+  const back = rig[R.ear]!;
+  const flick = side > 0 ? rig[R.flick]! : 0;
+  at(-0.12, side * 0.5, 0.62);
+  const bx = px;
+  const by = py;
+  at(-0.1 - back * 0.55, side * (0.72 + back * 0.35 + flick * 0.3), 0.62 + tall * (1 - back * 0.35 - flick * 0.25));
+  const dx = px - bx;
+  const dy = py - by;
+  const len = Math.hypot(dx, dy) || 1;
+  const w = wide * H.r;
+  const nx = (-dy / len) * w;
+  const ny = (dx / len) * w;
+  const far = depth < -0.05 && Math.abs(H.cy) > 0.3 && side * H.cy < 0;
+  tri(ctx, bx - nx, by - ny, px, py, bx + nx, by + ny, far ? c.earDark : c.ear);
+  const seen = clamp01(H.sy * 1.2 + 0.55);
+  if (!inner || seen < 0.1 || far) return;
+  const k = 0.55 * seen;
+  tri(ctx, bx - nx * k, by - ny * k, bx + dx * 0.68, by + dy * 0.68, bx + nx * k, by + ny * k, PINK);
+}
+
+/** A floppy ear: hangs from the side of the head and swings behind its motion. */
+function floppyEar(ctx: Ctx, side: number, c: Coat, rig: Rig) {
+  const lift = rig[R.ear]! * 0.5 + (side > 0 ? rig[R.flick]! * 0.4 : 0);
+  at(-0.1, side * 0.86, 0.5);
+  const x = px;
+  const y = py;
+  at(-0.12 - lift * 0.4, side * (1.05 + lift * 0.35), -0.45 + lift * 0.7);
+  ctx.strokeStyle = side * H.cy < -0.3 ? c.earDark : c.ear;
+  ctx.lineWidth = H.r * 0.56;
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.lineTo(px, py);
+  ctx.stroke();
+}
+
+/** Both eyes, those the viewer can see: one fill for each colour of them. */
+function eyes(ctx: Ctx, pet: RoomPet, open: number) {
+  const cat = pet.species === "cat";
+  let seen = 0;
+  for (const side of SIDES) {
+    at(0.72, side * 0.48, 0.12);
+    const s = smoothstep((depth + 0.02) * 3.2);
+    if (s <= 0.05) continue;
+    EYES[seen * 3] = px;
+    EYES[seen * 3 + 1] = py;
+    EYES[seen * 3 + 2] = H.r * (cat ? 0.215 : 0.19) * (0.55 + 0.45 * s);
+    seen++;
+  }
+  if (seen === 0) return;
+  ctx.beginPath();
+  if (open < 0.22) {
+    // Shut: small contented curves.
+    for (let i = 0; i < seen; i++) {
+      const x = EYES[i * 3]!;
+      const y = EYES[i * 3 + 1]!;
+      const w = EYES[i * 3 + 2]! * 1.1;
+      ctx.moveTo(x - w, y);
+      ctx.quadraticCurveTo(x, y + H.r * 0.17, x + w, y);
+    }
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 0.6;
+    ctx.stroke();
+    return;
+  }
+  const h = H.r * 0.265 * open;
+  const disc = (i: number, dx: number, kx: number, ky: number) => {
+    const w = EYES[i * 3 + 2]!;
+    const x = EYES[i * 3]! + dx * w;
+    ctx.moveTo(x + w * kx, EYES[i * 3 + 1]!);
+    ctx.ellipse(x, EYES[i * 3 + 1]!, w * kx, h * ky, 0, 0, TAU);
+  };
+  if (cat) {
+    for (let i = 0; i < seen; i++) disc(i, 0, 1.12, 1);
+    ctx.fillStyle = pet.coat.eyes;
+    ctx.fill();
+    ctx.beginPath();
+    for (let i = 0; i < seen; i++) disc(i, H.cy * 0.3, 0.5, 0.92);
+  } else for (let i = 0; i < seen; i++) disc(i, 0, 1, 1);
+  ctx.fillStyle = INK;
+  ctx.fill();
+  if (open <= 0.6) return;
+  ctx.fillStyle = "rgba(255,255,255,0.85)";
+  for (let i = 0; i < seen; i++)
+    ctx.fillRect(EYES[i * 3]! - EYES[i * 3 + 2]! * 0.5, EYES[i * 3 + 1]! - h * 0.62, H.r * 0.11, H.r * 0.11);
+}
+const SIDES = [-1, 1] as const;
+const EYES = new Float64Array(6);
+
+/** The muzzle, nose, mouth and tongue. */
+function muzzle(ctx: Ctx, pet: RoomPet, rig: Rig, c: Coat) {
+  const open = rig[R.pant]!;
+  if (pet.species === "cat") {
+    at(0.8, 0, -0.34);
+    if (depth < -0.12) return;
+    const seen = clamp01(depth * 1.5 + 0.55);
+    const x = px;
+    const y = py;
+    const turned = 0.62 + 0.38 * Math.max(0, H.sy);
+    if (open > 0.08) oval(ctx, x, y + H.r * 0.2, H.r * 0.16 * turned, H.r * 0.3 * open, TONGUE);
+    oval(ctx, x, y, H.r * 0.44 * turned * seen, H.r * 0.27 * seen, c.muzzle);
+    at(0.99, 0, -0.14);
+    oval(ctx, px, py, H.r * 0.14 * turned, H.r * 0.095, PINK);
+    return;
+  }
+  at(1, 0, -0.28);
+  const x = px;
+  const y = py;
+  if (open > 0.08) {
+    at(1.12, 0, -0.55 - open * 0.3);
+    ctx.strokeStyle = TONGUE;
+    ctx.lineWidth = H.r * 0.3;
+    ctx.beginPath();
+    ctx.moveTo(x, y + H.r * 0.1);
+    ctx.lineTo(px, py);
+    ctx.stroke();
+  }
+  oval(ctx, x, y, H.r * 0.5, H.r * 0.39, c.muzzleDark);
+  oval(ctx, x - H.r * 0.03, y - H.r * 0.06, H.r * 0.47, H.r * 0.33, c.muzzle);
+  at(1.42, 0, -0.08);
+  oval(ctx, px, py, H.r * 0.2, H.r * 0.15, INK);
+}
+
+/** Marks on the front of the head: a mask, stripes, a blaze, a patch over one ear. */
+function faceMarks(ctx: Ctx, pet: RoomPet, c: Coat) {
+  const r = H.r;
+  const front = clamp01(H.sy * 1.3 + 0.35);
+  switch (pet.coat.pattern) {
+    case "points":
+      if (!c.face) return;
+      at(0.62, 0, -0.08);
+      if (depth > -0.1) oval(ctx, px, py, r * (0.36 + 0.24 * Math.max(0, H.sy)), r * 0.62, c.face);
+      return;
     case "tabby":
-      for (let x = b.x + 2; x < b.x + b.w - 1; x += 3.5) rect(ctx, x, b.y, 1.5, b.h * 0.55, coat.accent);
-      break;
+      if (front <= 0) return;
+      ctx.strokeStyle = c.mark;
+      ctx.lineWidth = 0.75;
+      ctx.beginPath();
+      for (let i = -1; i <= 1; i++) {
+        at(0.45, i * 0.3, 0.86);
+        ctx.moveTo(px, py);
+        at(0.78, i * 0.22, 0.86 - 0.36 * front);
+        ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+      return;
+    case "calico":
+      at(0.25, -0.5, 0.62);
+      if (depth > -0.35) oval(ctx, px, py, r * 0.46, r * 0.36, c.mark, -0.4);
+      at(-0.5, 0.5, 0.5);
+      if (depth > -0.2) oval(ctx, px, py, r * 0.36, r * 0.3, c.mark2, 0.4);
+      return;
     case "tuxedo":
     case "socks":
-      rect(ctx, b.x + 1, b.y + b.h - 2, b.w - 2, 2, coat.belly);
-      break;
-    case "calico":
-      rect(ctx, b.x + 1, b.y, b.w * 0.35, b.h * 0.6, coat.accent);
-      rect(ctx, b.x + b.w * 0.55, b.y, b.w * 0.3, b.h * 0.5, "#3b3029");
-      break;
     case "patch":
-      rect(
-        ctx,
-        b.x + b.w * 0.2,
-        b.y,
-        b.w * 0.45,
-        b.h * 0.55,
-        coat.accent === coat.base ? shade(coat.base, -0.2) : coat.accent,
-      );
-      rect(ctx, b.x + 1, b.y + b.h - 2, b.w - 2, 2, coat.belly);
-      break;
-    case "points":
-    case "solid":
-      rect(ctx, b.x + 1, b.y + b.h - 1.5, b.w - 2, 1.5, coat.belly);
-      break;
-  }
-}
-
-function legs(
-  ctx: Ctx,
-  xs: readonly number[],
-  top: number,
-  w: number,
-  colour: string,
-  paw: string,
-  lift: readonly number[],
-) {
-  for (let i = 0; i < xs.length; i++) {
-    const up = lift[i] ?? 0;
-    rect(ctx, xs[i]!, top - up, w, -top, colour);
-    rect(ctx, xs[i]!, -1.5 - up, w, 1.5, paw);
-  }
-}
-
-// ---------------------------------------------------------------------------------------------
-// Heads
-
-function catEars(ctx: Ctx, h: Box, colour: string, view: Anchor["view"], flick = 0) {
-  const inner = view === "back" ? colour : PINK;
-  const f = flick * 1.4;
-  if (view === "side") {
-    tri(ctx, h.x + 0.5, h.y + 0.5, h.x + 2.5 - f * 0.5, h.y - 3.5 + f * 0.6, h.x + 4, h.y + 0.5, colour);
-    tri(ctx, h.x + 4, h.y + 0.5, h.x + 6 - f, h.y - 3.5 + f * 0.8, h.x + 7.5, h.y + 0.5, colour);
-    tri(ctx, h.x + 4.8, h.y, h.x + 6 - f, h.y - 2 + f * 0.5, h.x + 6.8, h.y, inner);
-    return;
-  }
-  tri(ctx, h.x, h.y + 0.5, h.x + 1, h.y - 3.5, h.x + 3.5, h.y, colour);
-  tri(ctx, h.x + h.w - 3.5, h.y, h.x + h.w - 1 + f, h.y - 3.5 + f, h.x + h.w, h.y + 0.5, colour);
-  tri(ctx, h.x + 1, h.y, h.x + 1.4, h.y - 2, h.x + 2.6, h.y, inner);
-  tri(ctx, h.x + h.w - 2.6, h.y, h.x + h.w - 1.4, h.y - 2, h.x + h.w - 1, h.y, inner);
-}
-
-function dogEars(ctx: Ctx, pet: RoomPet, h: Box, colour: string, view: Anchor["view"], flop: number) {
-  const ear = shade(colour, -0.18);
-  if (pet.build === "corgi") {
-    if (view === "side") tri(ctx, h.x + 1, h.y + 0.5, h.x + 3, h.y - 5, h.x + 5, h.y + 0.5, colour);
-    else {
-      tri(ctx, h.x - 0.5, h.y + 1, h.x + 0.5, h.y - 5, h.x + 4, h.y, colour);
-      tri(ctx, h.x + h.w - 4, h.y, h.x + h.w - 0.5, h.y - 5, h.x + h.w + 0.5, h.y + 1, colour);
-      if (view === "front") {
-        tri(ctx, h.x + 0.8, h.y, h.x + 1.2, h.y - 3, h.x + 2.8, h.y, PINK);
-        tri(ctx, h.x + h.w - 2.8, h.y, h.x + h.w - 1.2, h.y - 3, h.x + h.w - 0.8, h.y, PINK);
-      }
-    }
-    return;
-  }
-  if (pet.build === "terrier") {
-    if (view === "side") tri(ctx, h.x + 1, h.y + 1, h.x + 3, h.y - 2.5, h.x + 5, h.y + 1, ear);
-    else {
-      tri(ctx, h.x - 0.5, h.y + 1.5, h.x + 1, h.y - 2.5, h.x + 3.5, h.y + 0.5, ear);
-      tri(ctx, h.x + h.w - 3.5, h.y + 0.5, h.x + h.w - 1, h.y - 2.5, h.x + h.w + 0.5, h.y + 1.5, ear);
-    }
-    return;
-  }
-  // Floppy ears that swing a little.
-  if (view === "side") rect(ctx, h.x + 1, h.y + 1 + flop * 0.3, 3, 6, ear);
-  else {
-    rect(ctx, h.x - 1.5, h.y + 1 + flop * 0.3, 2.5, 6, ear);
-    rect(ctx, h.x + h.w - 1, h.y + 1 - flop * 0.3, 2.5, 6, ear);
-  }
-}
-
-/** A head, its ears and face. `blink` closes the eyes. */
-function head(
-  ctx: Ctx,
-  pet: RoomPet,
-  h: Box,
-  view: Anchor["view"],
-  blink: boolean,
-  flop: number,
-  motion: HeadMotion = STILL_HEAD,
-) {
-  const c = partColours(pet.coat);
-  const coat = pet.coat;
-  const cat = pet.species === "cat";
-  if (cat) catEars(ctx, h, c.ear, view, motion.flick);
-  rect(ctx, h.x, h.y, h.w, h.h, c.head);
-  // The shade step down the side away from the light (the right) and under the chin.
-  ctx.fillStyle = CEL_OVERLAY;
-  ctx.beginPath();
-  ctx.roundRect(h.x + h.w * 0.72, h.y + 0.5, h.w * 0.28, h.h - 0.5, [0, 2, 2, 0]);
-  ctx.fill();
-  if (coat.pattern === "tabby" && view !== "side") {
-    rect(ctx, h.x + h.w / 2 - 0.5, h.y, 1, 2, coat.accent);
-    rect(ctx, h.x + h.w / 2 - 2.5, h.y, 1, 1.5, coat.accent);
-    rect(ctx, h.x + h.w / 2 + 1.5, h.y, 1, 1.5, coat.accent);
-  }
-  if (coat.pattern === "calico") rect(ctx, h.x, h.y, h.w * 0.5, h.h * 0.5, coat.accent);
-  if (!cat) dogEars(ctx, pet, h, c.ear, view, flop + motion.flick * 1.5);
-  if (view === "back") return;
-  // Eyes follow whoever the pet is looking at.
-  const look = motion.look;
-
-  if (view === "side") {
-    // Muzzle forward, one eye.
-    if (cat) {
-      if (coat.pattern === "points") rect(ctx, h.x + h.w - 4, h.y + 1, 4, h.h - 1, c.face);
-      else if (coat.pattern !== "solid" && coat.pattern !== "tabby")
-        rect(ctx, h.x + h.w - 3, h.y + h.h - 3, 3, 3, coat.belly);
-      if (blink) rect(ctx, h.x + h.w - 4, h.y + 3, 2, 0.8, INK);
-      else {
-        rect(ctx, h.x + h.w - 4, h.y + 2.2, 2, 2, coat.eyes);
-        rect(ctx, h.x + h.w - 3.2 + look * 0.5, h.y + 2.2, 1, 2, INK);
-      }
-      rect(ctx, h.x + h.w - 0.6, h.y + h.h - 3, 1.2, 1, PINK);
-    } else {
-      const muzzle = coat.pattern === "points" || coat.pattern === "patch" ? coat.belly : shade(coat.base, 0.12);
-      if (motion.pant > 0) rect(ctx, h.x + h.w + 0.4, h.y + h.h - 1.4, 1.8, 1.6 + motion.pant * 1.4, "#e86a7e");
-      rect(ctx, h.x + h.w - 1, h.y + h.h - 4, 4, 4 - motion.pant * 0.6, muzzle);
-      rect(ctx, h.x + h.w + 2, h.y + h.h - 4.2, 1.6, 1.6, INK);
-      if (blink) rect(ctx, h.x + h.w - 3.5, h.y + 2.8, 2, 0.8, INK);
-      else rect(ctx, h.x + h.w - 3.2, h.y + 2, 1.6, 1.8, INK);
-    }
-    return;
-  }
-
-  const mid = h.x + h.w / 2;
-  if (coat.pattern === "points") rect(ctx, mid - 3, h.y + 2, 6, h.h - 2, c.face);
-  if (coat.pattern === "tuxedo" || coat.pattern === "socks" || coat.pattern === "patch")
-    tri(ctx, mid - 2.5, h.y + h.h, mid, h.y + 2.5, mid + 2.5, h.y + h.h, coat.belly);
-  if (pet.build === "corgi" || (coat.pattern === "patch" && !cat)) rect(ctx, mid - 0.75, h.y, 1.5, h.h, coat.belly);
-  const eyeY = h.y + h.h * 0.38;
-  const ex = look * 0.6;
-  if (blink) {
-    rect(ctx, mid - 3.2, eyeY + 0.8, 2, 0.8, INK);
-    rect(ctx, mid + 1.2, eyeY + 0.8, 2, 0.8, INK);
-  } else if (cat) {
-    rect(ctx, mid - 3.2, eyeY, 2, 2, coat.eyes);
-    rect(ctx, mid + 1.2, eyeY, 2, 2, coat.eyes);
-    rect(ctx, mid - 2.6 + ex, eyeY, 0.8, 2, INK);
-    rect(ctx, mid + 1.8 + ex, eyeY, 0.8, 2, INK);
-  } else {
-    rect(ctx, mid - 3 + ex, eyeY, 1.6, 1.8, INK);
-    rect(ctx, mid + 1.4 + ex, eyeY, 1.6, 1.8, INK);
-    // A glint.
-    ctx.fillStyle = "rgba(255,255,255,0.8)";
-    ctx.fillRect(mid - 2.2 + ex, eyeY + 0.2, 0.5, 0.5);
-    ctx.fillRect(mid + 2.2 + ex, eyeY + 0.2, 0.5, 0.5);
-  }
-  if (cat) rect(ctx, mid - 0.6, h.y + h.h - 2.6, 1.2, 1, PINK);
-  else {
-    if (motion.pant > 0) rect(ctx, mid - 1, h.y + h.h - 0.8, 2, 1.4 + motion.pant * 1.4, "#e86a7e");
-    rect(ctx, mid - 2, h.y + h.h - 3.2, 4, 3.2, coat.pattern === "points" ? coat.belly : shade(coat.base, 0.12));
-    rect(ctx, mid - 1, h.y + h.h - 3.4, 2, 1.4, INK);
-  }
-}
-
-/** What moves on a head this frame: an ear flick (0..1), the look (-1..1, in drawing space) and panting (0..1). */
-type HeadMotion = { flick: number; look: number; pant: number };
-const STILL_HEAD: HeadMotion = { flick: 0, look: 0, pant: 0 };
-/** Reused each pet, so drawing allocates nothing. */
-const motion: HeadMotion = { flick: 0, look: 0, pant: 0 };
-/** The look of the pet being drawn, in its own facing (set by `drawPet`). */
-let lookNow = 0;
-
-function headMotion(pet: RoomPet, t: number, pose: PetDraw["pose"]): HeadMotion {
-  motion.flick = earFlick(t);
-  motion.look = lookNow;
-  // Dogs pant while they stand about or sit, and after a run.
-  const pants = pet.species === "dog" && (pose === "sit" || pose === "stand" || pose === "play" || pose === "run");
-  motion.pant = pants && t > 0 ? 0.5 + 0.5 * Math.abs(Math.sin(t / 95)) : 0;
-  return motion;
-}
-
-// ---------------------------------------------------------------------------------------------
-// Tails
-
-function tail(ctx: Ctx, pet: RoomPet, x: number, y: number, phase: number, mode: "up" | "low" | "wag" | "floor") {
-  const c = partColours(pet.coat).tail;
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
-  if (pet.species === "cat") {
-    const curl = curlCurve(phase);
-    ctx.strokeStyle = c;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    if (mode === "floor") {
-      // Wrapped along the floor, the tip lifting now and then.
-      ctx.moveTo(x, y - 1);
-      ctx.quadraticCurveTo(x - 5, y - 0.6, x - 8, y - 2 - Math.max(0, curl) * 1.5);
-    } else if (mode === "low") {
-      ctx.moveTo(x, y + 1);
-      ctx.quadraticCurveTo(x - 4, y + 2, x - 7, y + 2.5 + curl * 0.8);
-    } else {
-      // Up in a question mark, swaying.
-      ctx.moveTo(x - 1, y + 1);
-      ctx.bezierCurveTo(x - 4, y - 1, x - 3 + curl * 1.5, y - 6, x - 2 + curl * 2.2, y - 9);
-    }
-    ctx.stroke();
-    const ringed = pet.coat.pattern === "tabby" || pet.coat.pattern === "socks" || pet.coat.pattern === "tuxedo";
-    if (ringed && mode === "up") {
-      ctx.fillStyle = pet.coat.pattern === "tabby" ? shade(c, -0.25) : pet.coat.belly;
+      // A blaze up from the muzzle.
+      if (front <= 0.05) return;
+      at(0.95, 0, -0.3);
+      ctx.strokeStyle = pet.coat.belly;
+      ctx.lineWidth = r * (pet.species === "cat" ? 0.26 : 0.34) * (0.5 + front * 0.5);
       ctx.beginPath();
-      ctx.arc(x - 2 + curl * 2.2, y - 9, 1.1, 0, TAU);
-      ctx.fill();
-    }
-    return;
+      ctx.moveTo(px, py);
+      at(0.86, 0, pet.species === "cat" ? 0.28 : 0.55);
+      ctx.lineTo(px, py);
+      ctx.stroke();
+      return;
+    default:
   }
-  const wag = mode === "wag" ? wagCurve(phase, false) * 1.6 : 0;
-  ctx.strokeStyle = c;
-  if (pet.build === "corgi") {
-    rect(ctx, x - 2 + wag * 0.3, y - 1, 2.5, 2.5, c);
-    return;
-  }
-  ctx.beginPath();
-  if (pet.build === "terrier") {
-    // A short upright tail, wagging.
-    ctx.lineWidth = 1.8;
-    ctx.moveTo(x - 0.5, y);
-    ctx.quadraticCurveTo(x - 1.5, y - 3, x - 1 + wag, y - 5);
-    ctx.stroke();
-    return;
-  }
-  // Retriever: a feathery tail sweeping side to side.
-  ctx.lineWidth = 2.4;
-  ctx.moveTo(x - 0.5, y);
-  ctx.quadraticCurveTo(x - 4, y - 0.5 + wag * 0.6, x - 7.5, y - 3 + wag * 1.4);
-  ctx.stroke();
-  ctx.strokeStyle = shade(c, 0.12);
-  ctx.lineWidth = 1.2;
-  ctx.beginPath();
-  ctx.moveTo(x - 4, y + 0.2 + wag * 0.6);
-  ctx.lineTo(x - 7, y - 2 + wag * 1.4);
-  ctx.stroke();
 }
 
-// ---------------------------------------------------------------------------------------------
-// Poses
+/** Puts the head where the rig holds it: `at` measures from here. */
+function headFrame(b: PetBuild, rig: Rig) {
+  // Side on, the face is cheated a little toward the viewer, as a cartoonist would.
+  const yaw = J.sh + rig[R.headYaw]! + Math.cos(J.sh) * 0.3;
+  const f = rig[R.headF]!;
+  H.x = J.sx + Math.cos(J.sh) * f;
+  H.y = (J.sy + Math.sin(J.sh) * f) * FLOOR - J.sz - rig[R.headZ]!;
+  H.r = b.headR;
+  H.cp = Math.cos(rig[R.headPitch]!);
+  H.sp = Math.sin(rig[R.headPitch]!);
+  H.cr = Math.cos(rig[R.headRoll]!);
+  H.sr = Math.sin(rig[R.headRoll]!);
+  H.cy = Math.cos(yaw);
+  H.sy = Math.sin(yaw);
+}
 
-/** Stand, walk, run or sniff, from the side (facing right). */
-function sideStanding(ctx: Ctx, pet: RoomPet, d: PetDraw, t: number): Anchor {
-  const c = partColours(pet.coat);
+function head(ctx: Ctx, pet: RoomPet, b: PetBuild, rig: Rig, c: Coat) {
   const cat = pet.species === "cat";
-  const corgi = pet.build === "corgi";
-  const legH = cat ? 4 : corgi ? 3 : pet.build === "retriever" ? 6 : 5;
-  const bodyH = cat ? 7 : pet.build === "retriever" ? 8 : 7;
-  const bodyW = cat ? 15 : corgi ? 18 : pet.build === "retriever" ? 18 : 15;
-  const run = d.pose === "run";
-  const moving = (d.pose === "walk" || run) && t > 0;
-  // A smooth gait: legs swing on a sine, paws lift on its upper half, the body bobs and squashes
-  // as the feet land. Standing, it breathes.
-  const g = gaitAngle(t, run, cat);
-  const sg = moving ? Math.sin(g) : 0;
-  const cg = moving ? Math.cos(g) : 0;
-  const swing = sg * (run ? 2.2 : 1.4);
-  const bob = moving ? -Math.abs(sg) * (run ? 1.2 : 0.7) : 0;
-  const squash = moving ? Math.abs(cg) * (run ? 0.9 : 0.5) : breath(t, "awake") * 0.3;
-  const body: Box = { x: -bodyW / 2, y: -legH - bodyH + bob + squash * 0.5, w: bodyW, h: bodyH - squash * 0.5 };
-  const legW = cat ? 2 : 2.5;
-  const back = body.x + 1.5;
-  const front = body.x + body.w - legW - 1.5;
-  const up = (v: number) => (v > 0 ? v * (run ? 1.6 : 1.1) : 0);
-  // Far legs first, darker.
-  legs(ctx, [back + 1 - swing, front - 1 + swing], -legH, legW, c.far, shade(c.paw, -0.2), [up(-cg), up(cg)]);
-  const wagMode = !cat ? "wag" : d.pose === "sniff" ? "low" : "up";
-  tail(ctx, pet, body.x + 1, body.y + 2, t, wagMode);
-  rect(ctx, body.x, body.y, body.w, body.h, c.body);
-  bodyMarks(ctx, pet.coat, body);
-  fur(ctx, body);
-  legs(ctx, [back + swing, front - swing], -legH, legW, c.leg, c.paw, [up(cg), up(-cg)]);
-  const hw = cat ? 8 : 8;
-  const hh = cat ? 7 : 8;
-  const low = d.pose === "sniff" ? 5 + Math.max(0, Math.sin(t / 170)) * 1.2 : 0;
-  const nod = moving ? cg * 0.5 : 0;
-  const h: Box = {
-    x: body.x + body.w - hw + (cat ? 3 : 4) + lookNow * 0.6,
-    y: body.y - hh + 3 + low + nod - Math.abs(lookNow) * 0.4,
-    w: hw,
-    h: hh,
-  };
-  if (!cat && pet.coat.pattern === "patch") rect(ctx, h.x - 1, body.y, 4, body.h - 1, pet.coat.belly);
-  head(ctx, pet, h, "side", blinkAt(t), moving ? swing : 0, headMotion(pet, t, d.pose));
-  return { head: h, neck: { x: h.x + 1, y: h.y + h.h - 0.5 }, view: "side" };
-}
-
-/** Sitting (and grooming) from the side. */
-function sideSitting(ctx: Ctx, pet: RoomPet, d: PetDraw, t: number): Anchor {
-  const c = partColours(pet.coat);
-  const cat = pet.species === "cat";
-  const tall = cat ? 0 : pet.build === "retriever" ? 3 : 1;
-  tail(ctx, pet, cat ? -4 : -5, 0, t, cat ? "floor" : "wag");
-  const haunch: Box = { x: -6, y: -8 - tall, w: 9, h: 8 + tall };
-  rect(ctx, haunch.x, haunch.y, haunch.w, haunch.h, c.body);
-  if (pet.coat.pattern === "tabby") rect(ctx, haunch.x + 2, haunch.y + 1, 1.5, 4, pet.coat.accent);
-  if (pet.coat.pattern === "calico") rect(ctx, haunch.x, haunch.y, 5, 4, "#3b3029");
-  fur(ctx, haunch);
-  const heave = breath(t, pet.species === "dog" ? "pant" : "awake") * (pet.species === "dog" ? 0.25 : 0.35);
-  const chest: Box = { x: 1, y: -13 - tall * 2 - heave, w: 6, h: 13 + tall * 2 + heave };
-  rect(ctx, chest.x, chest.y, chest.w, chest.h, c.body);
-  if (pet.coat.pattern !== "solid" && pet.coat.pattern !== "tabby")
-    rect(ctx, chest.x + 3, chest.y + 2, 3, chest.h - 4, pet.coat.belly);
-  rect(ctx, -5, -2, 4, 2, c.paw);
-  const groom = d.pose === "groom";
-  const lick = groom && Math.sin(t / 150) > 0;
-  const lickLift = groom ? Math.max(0, Math.sin(t / 150)) : 0;
-  legs(ctx, [chest.x + 3], -4, 2, c.leg, c.paw, [0]);
-  if (groom) rect(ctx, chest.x + 5, chest.y + 3 - lickLift * 1.2, 2, 4, c.paw);
-  else legs(ctx, [chest.x + 1], -4, 2, c.far, c.paw, [0]);
-  const hw = 8;
-  const hh = cat ? 7 : 8;
-  const h: Box = {
-    x: chest.x - 1 + (groom ? 1 : 0) + lookNow * 0.7,
-    y: chest.y - hh + 2 + (groom ? 2 + lickLift * 0.6 : 0) - Math.abs(lookNow) * 0.4,
-    w: hw,
-    h: hh,
-  };
-  head(ctx, pet, h, "side", groom || blinkAt(t), 0, groom ? STILL_HEAD : headMotion(pet, t, d.pose));
-  if (lick) rect(ctx, h.x + h.w - 0.5, h.y + h.h - 1.5, 1.2, 1.5, PINK);
-  return { head: h, neck: { x: h.x + 2, y: h.y + h.h }, view: "side" };
-}
-
-/** Curled up asleep, breathing. Drawn the same from every side. */
-function curled(ctx: Ctx, pet: RoomPet, t: number): Anchor {
-  const c = partColours(pet.coat);
-  const cat = pet.species === "cat";
-  const w = cat ? 16 : pet.build === "retriever" ? 20 : 17;
-  const h = (cat ? 6 : 7) + breath(t, "sleep") * 0.6;
-  // A curled loaf: one soft oval that rises and falls.
-  ctx.fillStyle = c.body;
-  ctx.beginPath();
-  ctx.ellipse(0, -h / 2 - 0.3, w / 2, h / 2 + 0.8, 0, 0, TAU);
-  ctx.fill();
-  fur(ctx, { x: -w / 2 + 1, y: -h - 1, w: w - 2, h: h + 1 });
-  if (pet.coat.pattern === "tabby")
-    for (let x = -w / 2 + 2; x < w / 2 - 4; x += 3.5) rect(ctx, x, -h - 1, 1.5, 3, pet.coat.accent);
-  if (pet.coat.pattern === "calico") {
-    rect(ctx, -w / 2 + 1, -h - 1, 5, 4, pet.coat.accent);
-    rect(ctx, 0, -h, 4, 3, "#3b3029");
+  const r = H.r;
+  const away = H.sy < -0.12;
+  const nearSide = H.cy >= 0 ? 1 : -1;
+  if (pet.build === "retriever") floppyEar(ctx, -nearSide, c, rig);
+  else {
+    const tall = cat ? 0.82 : pet.build === "corgi" ? 1.05 : 0.6;
+    const wide = cat ? 0.36 : pet.build === "corgi" ? 0.38 : 0.4;
+    pointedEar(ctx, -nearSide, c, rig, tall, wide, cat || pet.build === "corgi");
+    if (away) pointedEar(ctx, nearSide, c, rig, tall, wide, false);
   }
-  if (pet.coat.pattern === "patch")
-    rect(
-      ctx,
-      -w / 2 + 3,
-      -h - 1,
-      6,
-      3,
-      pet.coat.accent === pet.coat.base ? shade(pet.coat.base, -0.2) : pet.coat.accent,
-    );
-  // Tail wrapped round the front, its tip twitching in a dream.
-  rect(ctx, -w / 2 + 1, -2.2, w - 4, 2.2, c.tail);
-  rect(ctx, -w / 2 + 0.5, -2.8 - Math.max(0, curlCurve(t * 0.6)) * 0.8, 2.4, 2.4, c.tail);
-  const hb: Box = { x: w / 2 - 8, y: -h - 2, w: 7, h: 6 };
-  if (cat) catEars(ctx, hb, c.ear, "side", earFlick(t * 0.5));
-  rect(ctx, hb.x, hb.y, hb.w, hb.h, c.head);
-  if (!cat) dogEars(ctx, pet, hb, c.ear, "side", earFlick(t * 0.5));
-  rect(ctx, hb.x + hb.w - 3.5, hb.y + 2.5, 2, 0.8, INK);
-  if (!cat) rect(ctx, hb.x + hb.w - 1, hb.y + hb.h - 3, 3, 3, shade(pet.coat.base, 0.12));
-  return { head: hb, neck: { x: hb.x + 1, y: hb.y + hb.h }, view: "side" };
-}
-
-/** A cat crouched batting a yarn ball; a dog in a play bow, bouncing. */
-function sidePlaying(ctx: Ctx, pet: RoomPet, t: number): Anchor {
-  const c = partColours(pet.coat);
-  if (pet.species === "cat") {
-    const wiggle = Math.sin(t / 90);
-    const batK = Math.max(0, Math.sin(t / 140));
-    const bat = batK > 0.5;
-    tail(ctx, pet, -7, -6, t, "up");
-    rect(ctx, -9 + wiggle, -10, 6, 5, c.body);
-    const body: Box = { x: -8, y: -8, w: 15, h: 5 };
-    rect(ctx, body.x, body.y, body.w, body.h, c.body);
-    bodyMarks(ctx, pet.coat, body);
-    legs(ctx, [-7, -4], -3, 2, c.leg, c.paw, [0, 0]);
-    fur(ctx, body);
-    rect(ctx, 5, -3 - batK * 3, 5 - batK, 2, c.paw);
-    const h: Box = { x: 4, y: -13, w: 8, h: 7 };
-    head(ctx, pet, h, "side", false, 0, headMotion(pet, t, "play"));
-    // Yarn.
-    const bounce = Math.abs(Math.sin(t / 200)) * (bat ? 3 : 1);
-    const yx = 15;
-    const yy = -3 - bounce;
-    ctx.fillStyle = "#d94f7a";
-    ctx.beginPath();
-    ctx.arc(yx, yy, 3, 0, TAU);
-    ctx.fill();
-    ctx.strokeStyle = "#f3a1bd";
-    ctx.lineWidth = 0.7;
-    ctx.beginPath();
-    ctx.arc(yx, yy, 1.8, 0.3, 2.6);
-    ctx.moveTo(yx + 2, yy + 2);
-    ctx.lineTo(yx + 6, yy + 3);
-    ctx.stroke();
-    return { head: h, neck: { x: h.x + 1, y: h.y + h.h }, view: "side" };
+  if (away && !cat) muzzle(ctx, pet, rig, c);
+  oval(ctx, H.x, H.y, r * 1.03, r * 0.95, c.headDark);
+  oval(ctx, H.x - r * 0.08, H.y - r * 0.12, r * 0.95, r * 0.83, c.head);
+  faceMarks(ctx, pet, c);
+  if (!away || cat) {
+    eyes(ctx, pet, rig[R.eye]!);
+    muzzle(ctx, pet, rig, c);
   }
-  const hop = Math.abs(Math.sin(t / 160)) * 2;
-  ctx.translate(0, -hop);
-  const legH = pet.build === "corgi" ? 3 : pet.build === "retriever" ? 6 : 5;
-  tail(ctx, pet, -8, -legH - 9, t, "wag");
-  // Back end up, chest down, front legs stretched forward.
-  legs(ctx, [-8, -5], -legH, 2.5, c.leg, c.paw, [0, 0]);
-  rect(ctx, -9, -legH - 8, 9, 8, c.body);
-  rect(ctx, -1, -legH - 5, 10, 6, c.body);
-  rect(ctx, 4, -2, 9, 2, c.leg);
-  rect(ctx, 11, -2, 2, 2, c.paw);
-  const h: Box = { x: 7, y: -legH - 9, w: 8, h: 8 };
-  head(ctx, pet, h, "side", false, Math.sin(t / 120) * 2, headMotion(pet, t, "play"));
-  ctx.translate(0, hop);
-  return { head: { ...h, y: h.y - hop }, neck: { x: h.x + 1, y: h.y + h.h - hop }, view: "side" };
-}
-
-/** Facing the viewer (down) or away (up): standing, walking or sitting. */
-function frontBack(ctx: Ctx, pet: RoomPet, d: PetDraw, t: number, view: "front" | "back"): Anchor {
-  const c = partColours(pet.coat);
-  const cat = pet.species === "cat";
-  const sitting = d.pose === "sit" || d.pose === "groom" || d.pose === "play";
-  const moving = (d.pose === "walk" || d.pose === "run") && t > 0;
-  const g = gaitAngle(t, d.pose === "run", cat);
-  const sg = moving ? Math.sin(g) : 0;
-  const hop = d.pose === "play" && !cat ? Math.abs(Math.sin(t / 160)) * 2 : moving ? Math.abs(sg) * 0.7 : 0;
-  const legH = cat ? 4 : pet.build === "corgi" ? 3 : pet.build === "retriever" ? 6 : 5;
-  const w = cat ? 11 : pet.build === "retriever" ? 13 : 11;
-  ctx.translate(0, -hop);
-  const tailX = w / 2 - 1;
-  if (view === "front") tail(ctx, pet, tailX + 3, -legH - 3, t, cat ? "up" : "wag");
-  let top: number;
-  if (sitting) {
-    const bodyH = (cat ? 11 : 13) + breath(t, pet.species === "dog" ? "pant" : "awake") * 0.3;
-    top = -bodyH;
-    rect(ctx, -w / 2, top, w, bodyH, c.body);
-    fur(ctx, { x: -w / 2, y: top, w, h: bodyH });
-    if (view === "front") {
-      rect(
-        ctx,
-        -2,
-        top + 2,
-        4,
-        bodyH - 3,
-        pet.coat.pattern === "solid" || pet.coat.pattern === "tabby" ? shade(c.body, 0.12) : pet.coat.belly,
-      );
-      rect(ctx, -3.5, -2, 2.5, 2, c.paw);
-      rect(ctx, 1, -2, 2.5, 2, c.paw);
-    } else {
-      tail(ctx, pet, 1, -1, t, cat ? "floor" : "wag");
-    }
-  } else {
-    const bodyH = cat ? 7 : 8;
-    top = -legH - bodyH;
-    const xs = [-w / 2 + 0.5, -w / 2 + 3, w / 2 - 5, w / 2 - 2.5];
-    const a = Math.max(0, sg) * 1.2;
-    const b = Math.max(0, -sg) * 1.2;
-    legs(ctx, xs, -legH, 2, c.leg, c.paw, [a, b, b, a]);
-    rect(ctx, -w / 2, top, w, bodyH, c.body);
-    fur(ctx, { x: -w / 2, y: top, w, h: bodyH });
-    if (pet.coat.pattern === "tabby")
-      for (let x = -w / 2 + 1.5; x < w / 2 - 1; x += 3) rect(ctx, x, top, 1.3, 2.5, pet.coat.accent);
-    if (view === "back") tail(ctx, pet, 1, top + 1, t, cat ? "up" : "wag");
+  if (pet.build === "retriever") floppyEar(ctx, nearSide, c, rig);
+  else if (!away) {
+    const tall = cat ? 0.82 : pet.build === "corgi" ? 1.05 : 0.6;
+    const wide = cat ? 0.36 : pet.build === "corgi" ? 0.38 : 0.4;
+    pointedEar(ctx, nearSide, c, rig, tall, wide, cat || pet.build === "corgi");
   }
-  const hw = cat ? 10 : 11;
-  const hh = cat ? 8 : 9;
-  const h: Box = { x: -hw / 2 + (view === "front" ? lookNow * 1.2 : 0), y: top - hh + 2, w: hw, h: hh };
-  head(
-    ctx,
-    pet,
-    h,
-    view,
-    view === "front" && (d.pose === "groom" || blinkAt(t)),
-    moving ? sg : 0,
-    headMotion(pet, t, d.pose),
-  );
-  ctx.translate(0, hop);
-  return { head: { ...h, y: h.y - hop }, neck: { x: 0, y: h.y + h.h - hop }, view };
+  anchor.x = H.x;
+  anchor.y = H.y;
+  anchor.r = r;
+  anchor.toward = H.sy;
+  anchor.right = H.cy;
+  anchor.roll = rig[R.headRoll]! * H.sy;
+  at(-0.05, nearSide * 0.5, 0.8);
+  anchor.earX = px;
+  anchor.earY = py;
+  anchor.neckX = J.sx + Math.cos(J.sh) * (b.shoR * 0.55 + rig[R.headF]! * 0.25);
+  anchor.neckY = (J.sy + Math.sin(J.sh) * b.shoR * 0.6) * FLOOR - J.sz - b.shoR * 0.55;
 }
-
-/** A blink every few seconds. Phase 0 (reduced motion) keeps the eyes open. */
-const blinkAt = (t: number) => t > 0 && t % 3_600 < 140;
 
 // ---------------------------------------------------------------------------------------------
 // Accessories
 
 function accessory(ctx: Ctx, kind: PetAccessory, a: Anchor) {
-  const h = a.head;
-  const cx = h.x + h.w / 2;
-  switch (kind.kind) {
-    case "santa-hat": {
-      tri(ctx, h.x + 0.5, h.y + 0.5, cx + (a.view === "side" ? -3 : 3), h.y - 8, h.x + h.w - 0.5, h.y + 0.5, "#d62f2f");
-      rect(ctx, h.x - 0.5, h.y - 0.5, h.w + 1, 2, "#f6f3ee");
-      ctx.fillStyle = "#f6f3ee";
-      ctx.beginPath();
-      ctx.arc(cx + (a.view === "side" ? -3 : 3), h.y - 8, 1.5, 0, TAU);
-      ctx.fill();
-      return;
-    }
-    case "party-hat":
-      tri(ctx, cx - 3, h.y + 0.5, cx, h.y - 8, cx + 3, h.y + 0.5, kind.colour);
-      rect(ctx, cx - 1.6, h.y - 3.5, 3.2, 1, "#ffd23f");
-      rect(ctx, cx - 0.8, h.y - 9.5, 1.6, 1.6, "#ffd23f");
-      return;
-    case "witch-hat":
-      rect(ctx, h.x - 2, h.y - 0.5, h.w + 4, 1.6, "#2c2238");
-      tri(ctx, cx - 3, h.y, cx + 1.5, h.y - 9, cx + 3, h.y, "#2c2238");
-      rect(ctx, cx - 3, h.y - 1.8, 6, 1.2, "#f28c28");
-      return;
-    case "bow": {
-      const x = a.view === "side" ? h.x + 2 : h.x + h.w - 2.5;
-      const y = h.y + 0.5;
-      tri(ctx, x - 3, y - 2, x, y, x - 3, y + 2, kind.colour);
-      tri(ctx, x + 3, y - 2, x, y, x + 3, y + 2, kind.colour);
-      rect(ctx, x - 0.8, y - 0.8, 1.6, 1.6, shade(kind.colour, -0.25));
-      return;
-    }
-    case "bandana": {
-      const { x, y } = a.neck;
-      tri(ctx, x - 3.5, y - 0.5, x + 3.5, y - 0.5, x, y + 4, kind.colour);
-      rect(ctx, x - 3.5, y - 0.8, 7, 1.2, kind.stripe);
-      return;
-    }
-    case "bunny-ears":
-      for (const dx of [-2.5, 2.5]) {
-        ctx.fillStyle = "#f7f4f0";
-        ctx.beginPath();
-        ctx.ellipse(cx + dx, h.y - 4.5, 1.6, 4.5, dx * 0.06, 0, TAU);
-        ctx.fill();
-        ctx.fillStyle = PINK;
-        ctx.beginPath();
-        ctx.ellipse(cx + dx, h.y - 4.2, 0.7, 3, dx * 0.06, 0, TAU);
-        ctx.fill();
-      }
-      return;
-    case "peci":
-      rect(ctx, h.x + 0.5, h.y - 2.5, h.w - 1, 3, "#1f1d22");
-      rect(ctx, h.x + 0.5, h.y - 0.5, h.w - 1, 0.8, "#3a3740");
-      return;
-    case "flower": {
-      const x = a.view === "side" ? h.x + 2 : h.x + 1.5;
-      const y = h.y + 0.5;
-      ctx.fillStyle = kind.colour;
-      for (let i = 0; i < 5; i++) {
-        ctx.beginPath();
-        ctx.arc(x + Math.cos((i / 5) * TAU) * 1.5, y + Math.sin((i / 5) * TAU) * 1.5, 1.1, 0, TAU);
-        ctx.fill();
-      }
-      rect(ctx, x - 0.6, y - 0.6, 1.2, 1.2, "#fff3b0");
-      return;
-    }
+  const { r } = a;
+  ctx.save();
+  if (kind.kind === "bandana") ctx.translate(a.neckX, a.neckY);
+  else if (kind.kind === "bow" || kind.kind === "flower") ctx.translate(a.earX, a.earY);
+  else {
+    ctx.translate(a.x, a.y);
+    ctx.rotate(a.roll);
+    ctx.translate(-a.right * r * 0.12, -r * 0.72);
   }
+  // Below, the crown of the head is y 0 and half its width `w`.
+  const w = r * 0.82;
+  const lean = -a.right * 3;
+  switch (kind.kind) {
+    case "santa-hat":
+      tri(ctx, -w, 0.6, lean, -7.6, w, 0.6, "#d62f2f");
+      ctx.strokeStyle = "#f6f3ee";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-w, 0.4);
+      ctx.lineTo(w, 0.4);
+      ctx.stroke();
+      oval(ctx, lean, -7.6, 1.5, 1.5, "#f6f3ee");
+      break;
+    case "party-hat":
+      tri(ctx, -3, 0.6, 0, -8, 3, 0.6, kind.colour);
+      box(ctx, -1.6, -3.5, 3.2, 1, "#ffd23f");
+      oval(ctx, 0, -8.4, 1, 1, "#ffd23f");
+      break;
+    case "witch-hat":
+      oval(ctx, 0, 0.3, w + 2.2, 1.1, "#2c2238");
+      tri(ctx, -3, 0.2, 1.5, -9, 3, 0.2, "#2c2238");
+      box(ctx, -2.8, -1.8, 5.5, 1.2, "#f28c28");
+      break;
+    case "bow":
+      tri(ctx, -3, -2, 0, 0, -3, 2, kind.colour);
+      tri(ctx, 3, -2, 0, 0, 3, 2, kind.colour);
+      oval(ctx, 0, 0, 0.9, 0.9, shade(kind.colour, -0.25));
+      break;
+    case "bandana":
+      tri(ctx, -3.5, -0.5, 3.5, -0.5, 0, 4, kind.colour);
+      box(ctx, -3.5, -0.8, 7, 1.2, kind.stripe);
+      break;
+    case "bunny-ears":
+      for (const dx of [-2, 2]) {
+        oval(ctx, dx, -4.2, 1.6, 4.5, "#f7f4f0", dx * 0.08);
+        oval(ctx, dx, -4, 0.7, 3, PINK, dx * 0.08);
+      }
+      break;
+    case "peci":
+      box(ctx, -w * 0.9, -2.4, w * 1.8, 3, "#1f1d22");
+      box(ctx, -w * 0.9, -0.3, w * 1.8, 0.8, "#3a3740");
+      break;
+    case "flower":
+      for (let i = 0; i < 5; i++)
+        oval(ctx, Math.cos((i / 5) * TAU) * 1.5, Math.sin((i / 5) * TAU) * 1.5, 1.1, 1.1, kind.colour);
+      oval(ctx, 0, 0, 0.7, 0.7, "#fff3b0");
+      break;
+  }
+  ctx.restore();
 }
 
 // ---------------------------------------------------------------------------------------------
 // One pet, the floor layer and the overlays
 
-function drawBall(ctx: Ctx, x: number, y: number) {
-  ctx.fillStyle = "#cbe14a";
-  ctx.beginPath();
-  ctx.arc(x, y - 2.4, 2.4, 0, TAU);
-  ctx.fill();
+function drawBall(ctx: Ctx, x: number, y: number, turn = 0) {
+  oval(ctx, x, y - 2.4, 2.4, 2.4, "#cbe14a");
   ctx.strokeStyle = "#f8f8ea";
   ctx.lineWidth = 0.6;
   ctx.beginPath();
-  ctx.arc(x - 1.2, y - 2.4, 1.6, -1, 1);
+  ctx.arc(x + Math.cos(turn) * 1.2, y - 2.4 + Math.sin(turn) * 1.2, 1.6, turn + Math.PI - 1, turn + Math.PI + 1);
   ctx.stroke();
 }
 
-/** One pet at its spot: shadow, body (its edge lit when it is the one picked) in its pose, accessory, a carried ball. */
+/** A dog's ball between the floor in front of it (`held` 0) and its mouth (1). */
+function mouthBall(ctx: Ctx, b: PetBuild, rig: Rig, heading: number, held: number) {
+  joints(b, rig, heading);
+  headFrame(b, rig);
+  at(1.25, 0, -0.62);
+  const reach = b.half + 6;
+  drawBall(ctx, lerp(Math.cos(heading) * reach, px, held), lerp(Math.sin(heading) * reach * FLOOR, py + 2.4, held));
+}
+
+const yarn = { f: 0, z: 0, turn: 0 };
+function drawYarn(ctx: Ctx, b: PetBuild, heading: number, tau: number, there: number) {
+  if (there <= 0.02) return;
+  yarnAt(b, tau, yarn);
+  // It rolls in from further off, and away again when the game is over.
+  yarn.f += (1 - there) * 13;
+  yarn.turn += (1 - there) * 5.4;
+  ctx.globalAlpha = Math.min(1, there * 2);
+  const x = Math.cos(heading) * yarn.f;
+  const y = Math.sin(heading) * yarn.f * FLOOR;
+  oval(ctx, x, y + 0.2, 2.6, 1, CEL_CONTACT(0.2));
+  // The loose end trails back over the floor.
+  ctx.strokeStyle = "#f3a1bd";
+  ctx.lineWidth = 0.7;
+  ctx.beginPath();
+  ctx.moveTo(x, y - 0.4);
+  ctx.quadraticCurveTo(x + 3, y + 1.4, x + 5.5, y + 0.4 + Math.sin(yarn.turn) * 0.8);
+  ctx.stroke();
+  celOval(ctx, x, y - 2.7 - yarn.z, 2.8, 2.8, "#d94f7a");
+  ctx.strokeStyle = "#f3a1bd";
+  ctx.beginPath();
+  ctx.arc(x, y - 2.7 - yarn.z, 1.7, yarn.turn, yarn.turn + 2.3);
+  ctx.moveTo(x + Math.cos(yarn.turn + 3.6) * 0.9, y - 2.7 - yarn.z + Math.sin(yarn.turn + 3.6) * 0.9);
+  ctx.arc(x, y - 2.7 - yarn.z, 0.9, yarn.turn + 3.6, yarn.turn + 5.6);
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+}
+
+const HEADINGS = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 } as const;
+/** The rig of a pet the layer gave no motion (a still picture of a pose). */
+const stillRig = createRig();
+const stillFeet = new Float64Array(12);
+
+function paintPet(
+  ctx: Ctx,
+  d: PetDraw,
+  rig: Rig,
+  feet: Float64Array,
+  heading: number,
+  t: number,
+  worn: PetAccessory | null,
+) {
+  const { pet } = d;
+  const b = buildOf(pet);
+  const c = coatOf(pet);
+  joints(b, rig, heading);
+  headFrame(b, rig);
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  // Back to front: what is further up the floor first. The head swaps over the body when it points away.
+  const headBehind = Math.sin(J.sh) < -0.3 && rig[R.curl]! < 0.5;
+  const tailBehind = Math.sin(J.hh) > -0.08 && rig[R.curl]! < 0.5;
+  const down = smoothstep((b.hipZ * 0.86 - rig[R.hipZ]!) / (b.hipZ * 0.4));
+  if (tailBehind) tail(ctx, pet, b, rig, c, t);
+  if (headBehind) head(ctx, pet, b, rig, c);
+  legs(ctx, b, rig, c, feet, heading, false);
+  torso(ctx, b, rig, c);
+  marks(ctx, pet, b, c, heading);
+  chest(ctx, b, c);
+  if (rig[R.curl]! < 0.9) {
+    const shown = down * (1 - rig[R.curl]!);
+    haunches(ctx, b, rig, c, shown);
+  }
+  legs(ctx, b, rig, c, feet, heading, true);
+  if (!headBehind) head(ctx, pet, b, rig, c);
+  if (!tailBehind) tail(ctx, pet, b, rig, c, t);
+  if (worn) accessory(ctx, worn, anchor);
+}
+
+/** How far toward the viewer a leg stands of the body's middle. */
+const legDepth = (b: PetBuild, i: number, cos: number, sin: number): number =>
+  (i < 2 ? b.half : -b.half) * sin * 0.5 + (i % 2 === 0 ? -1 : 1) * b.stance * cos;
+
+/** One pet at its spot: shadow, body (its edge lit when it is the one picked) in its pose, accessory, its toys. */
 export function drawPet(
   ctx: Ctx,
   d: PetDraw,
@@ -715,39 +967,58 @@ export function drawPet(
   accent: string,
 ) {
   const { pet } = d;
-  const t = frame.reducedMotion ? 0 : d.phase + hashPhase(pet.id);
-  if (d.ball === "rolling" || (d.ball === "lying" && d.pose !== "play")) drawBall(ctx, d.ballX, d.ballY);
+  const b = buildOf(pet);
+  const heading = d.motion ? d.motion.heading : HEADINGS[d.facing];
+  const t = frame.reducedMotion ? 0 : (d.clock ?? petClock(pet, d.phase));
+  let rig = stillRig;
+  let feet: Float64Array = stillFeet;
+  if (d.motion) {
+    rig = d.motion.rig;
+    feet = d.motion.feet;
+  } else {
+    poseInto(rig, pet, d.pose, frame.reducedMotion ? 0 : d.phase, t, petSeed(pet));
+    restingFeet(pet, rig, heading, feet);
+  }
+  const s = b.size;
+  // The ball is out in front of the dog, on the floor or in its mouth (`ballHeld`), wherever it points.
+  const cos = Math.cos(heading);
+  const sin = Math.sin(heading);
+  const held = d.ball === "carried" ? 1 : d.ball === "lying" ? (d.ballHeld ?? 1) : 0;
+  const reach = (b.half + 6) * s;
+  if (d.ball === "rolling") {
+    oval(ctx, d.ballX + cos * reach, d.ballY + sin * reach * FLOOR + 0.3, 2.4, 0.9, CEL_CONTACT(0.2));
+    drawBall(ctx, d.ballX + cos * reach, d.ballY + sin * reach * FLOOR - (d.ballZ ?? 0), (d.ballX + d.ballY) / 2.4);
+  }
   ctx.save();
   // Not snapped to pixels, so a walking pet glides.
   ctx.translate(d.x, d.y);
-  const s = sizeOf(pet);
-  // A hard contact shadow: one flat oval, wider when lying down.
-  const wide = d.pose === "sleep" ? 1.15 : 1;
-  ctx.fillStyle = CEL_CONTACT(0.2);
-  ctx.beginPath();
-  ctx.ellipse(0, 0.3, 8.5 * s * wide, 2.7 * s, 0, 0, TAU);
-  ctx.fill();
   ctx.scale(s, s);
-  const side = d.facing === "left" || d.facing === "right" || d.pose === "sleep";
-  const mirrored = side && (d.facing === "left" || (d.pose === "sleep" && d.facing === "up"));
-  if (mirrored) ctx.scale(-1, 1);
-  // The look is in room space (+ right); drawing space flips with the pet.
-  lookNow = frame.reducedMotion ? 0 : (d.look ?? 0) * (mirrored ? -1 : 1);
-  const paint = (c: Ctx) => {
-    let anchor: Anchor;
-    if (d.pose === "sleep") anchor = curled(c, pet, t);
-    else if (!side) anchor = frontBack(c, pet, d, t, d.facing === "down" ? "front" : "back");
-    else if (d.pose === "sit" || d.pose === "groom") anchor = sideSitting(c, pet, d, t);
-    else if (d.pose === "play") anchor = sidePlaying(c, pet, t);
-    else anchor = sideStanding(c, pet, d, t);
-    if (frame.accessory) accessory(c, frame.accessory, anchor);
-    if (d.ball === "carried" || (d.ball === "lying" && d.pose === "play" && pet.species === "dog")) {
-      const mouth = anchor.view === "side" ? anchor.head.x + anchor.head.w + 2 : anchor.head.x + anchor.head.w / 2;
-      drawBall(c, mouth, anchor.head.y + anchor.head.h + 2.5);
-    }
-  };
-  if (frame.outlined === pet.id) outlined(ctx, accent, frame.dpr ?? 1, 34, paint);
+  // A hard contact shadow: one flat oval lying the way the body does, smaller when it is off the floor.
+  const up = 1 - Math.min(0.35, rig[R.lift]! * 0.07);
+  const long = b.half * rig[R.len]! + b.shoR * 0.8;
+  oval(
+    ctx,
+    cos * rig[R.shift]!,
+    0.3 + sin * rig[R.shift]! * FLOOR,
+    Math.hypot(long * cos, (b.stance + 2.4) * sin) * up,
+    Math.hypot(long * sin * FLOOR, (b.stance + 1) * cos * 0.75) * up,
+    CEL_CONTACT(0.2),
+  );
+  const toy = d.motion ? d.motion.toy : d.pose === "play" && pet.species === "cat" ? 1 : 0;
+  const toyAt = d.motion ? d.motion.toyAt : d.phase;
+  // Pointing up the screen, what is in front of it is behind it for the viewer.
+  const ahead = sin > -0.3;
+  if (!ahead) {
+    drawYarn(ctx, b, heading, toyAt, toy);
+    if (d.ball === "carried" || d.ball === "lying") mouthBall(ctx, b, rig, heading, held);
+  }
+  const paint = (c: Ctx) => paintPet(c, d, rig, feet, heading, t, frame.accessory);
+  if (frame.outlined === pet.id) outlined(ctx, accent, frame.dpr ?? 1, 40, paint);
   else paint(ctx);
+  if (ahead) {
+    drawYarn(ctx, b, heading, toyAt, toy);
+    if (d.ball === "carried" || d.ball === "lying") mouthBall(ctx, b, rig, heading, held);
+  }
   ctx.restore();
 }
 
@@ -800,7 +1071,7 @@ function heartPath(ctx: Ctx, x: number, y: number, r: number) {
 export function drawPetOverlays(ctx: Ctx, frame: PetFrame, scene: Pick<Scene, "camera" | "dpr" | "font" | "now">) {
   for (const d of frame.items) {
     if (!d.visible) continue;
-    const top = d.y - 24 * sizeOf(d.pet);
+    const top = d.y - 24 * buildOf(d.pet).size;
     if (d.heart >= 0) {
       const rise = frame.reducedMotion ? 4 : d.heart * 16;
       ctx.globalAlpha = frame.reducedMotion ? 1 : 1 - Math.max(0, d.heart - 0.7) / 0.3;
@@ -851,7 +1122,8 @@ export function drawPetOverlays(ctx: Ctx, frame: PetFrame, scene: Pick<Scene, "c
       for (let i = 0; i < (frame.reducedMotion ? 1 : 3); i++) {
         const k = frame.reducedMotion ? 0.3 : ((((scene.now + hashPhase(d.pet.id) * 7) / 2_600 + i / 3) % 1) + 1) % 1;
         ctx.globalAlpha = frame.reducedMotion ? 0.9 : Math.sin(k * Math.PI) * 0.9;
-        ctx.font = canvasFont(scene.font, 5 + k * 4, 700);
+        // Quarter steps: a new size every frame is a new font for the browser to look up and rasterise.
+        ctx.font = canvasFont(scene.font, Math.round((5 + k * 4) * 4) / 4, 700);
         ctx.fillText("z", d.x + 6 + k * 6 + Math.sin(k * 6 + i) * 2, d.y - 10 - k * 18);
       }
       ctx.globalAlpha = 1;

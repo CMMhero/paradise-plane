@@ -13,6 +13,7 @@ import type {
 import { alpha, ball, lighten, lum, shade } from "./figure-kit";
 import { PACK_BROWS, PACK_CHEEKS, PACK_EYES, PACK_HAIR, PACK_MOUTHS } from "./figure-head-packs";
 import { MORE_HAIR } from "./figure-more";
+import { LOOK46_HAIR } from "./figure-more-looks";
 
 /**
  * The head's own parts for the character model (`figure-draw.ts`): hair, the drawn face (eyes,
@@ -888,6 +889,7 @@ function pompadour(c: Ctx, h: Hair) {
 export const HAIR: Record<Exclude<LobbyHair, "none">, HairStyle> = {
   ...PACK_HAIR,
   ...MORE_HAIR,
+  ...LOOK46_HAIR,
   buzz: {
     line: sym(0.95, -0.12, 0.78, -0.46, 0.4, -0.62, 0, -0.64),
     nape: 0.42,
@@ -1602,7 +1604,7 @@ export function profileEar(c: Ctx, shape: LobbyAvatar["shape"], kind: LobbyEars,
   if (facing !== "left" && facing !== "right") return;
   const r = 12.96;
   const s = facing === "left" ? -1 : 1;
-  ear(c, -s * r * 0.12, r * 0.1, -s, (EAR_SIZE[kind] ?? 1) * 0.92, kind, head);
+  ear(c, -s * r * 0.62, r * 0.1, -s, (EAR_SIZE[kind] ?? 1) * 0.92, kind, head);
 }
 
 const EAR_SIZE: Partial<Record<LobbyEars, number>> = { small: 0.8, big: 1.3, wing: 1.2, goblin: 1.15 };
@@ -1664,6 +1666,8 @@ export type Face = {
   lips: string;
   /** How shut the eyes are mid-blink, 0 (open) to 1. */
   blink: number;
+  /** A blob head: its jaw is square, so a beard runs out to the corners. */
+  square: boolean;
 };
 
 export const PUPIL = "#1a0f0a";
@@ -1696,6 +1700,7 @@ export function faceOf(a: LobbyAvatar, head: string, dx: number, blink: number):
     tinted: a.eye_color !== null,
     lips: BEARD_OVER_MOUTH.has(a.beard) && lum(a.hair_color) < 0.35 ? "#fbeee2" : ink,
     blink,
+    square: a.shape === "blob",
   };
 }
 
@@ -2700,8 +2705,16 @@ function jawBeard(c: Ctx, fc: Face, depth: number, top: number, inner: number) {
   c.fillStyle = beardFill(c, fc, r * top, chin);
   c.beginPath();
   c.moveTo(-wide, r * top);
-  c.bezierCurveTo(-r * 0.98, r * 0.66, x - r * 0.56, chin, x, chin);
-  c.bezierCurveTo(x + r * 0.56, chin, r * 0.98, r * 0.66, wide, r * top);
+  if (fc.square) {
+    // Round the box: down the sides, the corners, along the flat jaw.
+    c.lineTo(-r * 1.01, r * 0.42);
+    c.bezierCurveTo(-r * 1.02, chin * 0.92, -r * 0.8, chin * 1.02, x, chin * 1.03);
+    c.bezierCurveTo(r * 0.8, chin * 1.02, r * 1.02, chin * 0.92, r * 1.01, r * 0.42);
+    c.lineTo(wide, r * top);
+  } else {
+    c.bezierCurveTo(-r * 0.98, r * 0.66, x - r * 0.56, chin, x, chin);
+    c.bezierCurveTo(x + r * 0.56, chin, r * 0.98, r * 0.66, wide, r * top);
+  }
   c.bezierCurveTo(r * 0.82, r * 0.44, x + r * 0.62, r * 0.42, x + r * 0.32, r * 0.36);
   c.lineTo(x - r * 0.32, r * 0.36);
   c.bezierCurveTo(x - r * 0.62, r * 0.42, -r * 0.82, r * 0.44, -wide, r * top);

@@ -64,6 +64,7 @@ function PullRates({ kind, stage }: { kind: PackKind; stage: RefObject<HTMLEleme
   return (
     <Tooltip open={open} onOpenChange={setOpen}>
       <TooltipTrigger asChild>
+        {/* oxlint-disable-next-line react/forbid-elements -- the pack stage draws its own round buttons */}
         <button
           type="button"
           className="tcg-icon-btn"
@@ -826,6 +827,7 @@ function Stage({
         {shownHint}
       </div>
       <div className="tcg-corner tcg-corner-l">
+        {/* oxlint-disable-next-line react/forbid-elements -- the pack stage draws its own round buttons */}
         <button
           type="button"
           className="tcg-icon-btn"

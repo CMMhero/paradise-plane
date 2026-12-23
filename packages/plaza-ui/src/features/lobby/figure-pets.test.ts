@@ -1,0 +1,230 @@
+import { LOBBY_PET_COATS, LOBBY_PET_EXTRAS, LOBBY_PETS } from "@plaza/contracts";
+import { beforeEach, describe, expect, it } from "vite-plus/test";
+import {
+  ACT_EVERY_MS,
+  actEnvelope,
+  blinkAmount,
+  companionCount,
+  drawCompanion,
+  forgetCompanions,
+  IDLE_ACTS,
+  idleActAt,
+  NAP_SEATED_S,
+  NAP_STANDING_S,
+  petPose,
+  restX,
+  stepCompanion,
+  twitch,
+  type Companion,
+  type IdleAct,
+} from "./figure-pets";
+import { coatName, coatOf } from "./figure-pets-coats";
+
+function fakeContext() {
+  const gradient = { addColorStop() {} };
+  const target: Record<string | symbol, unknown> = {};
+  const ctx = new Proxy(target, {
+    get(t, key) {
+      if (key in t) return t[key];
+      if (typeof key !== "string") return undefined;
+      return (..._a: unknown[]) => (key.startsWith("create") ? gradient : undefined);
+    },
+    set(t, key, value) {
+      t[key] = value;
+      return true;
+    },
+  });
+  return ctx as unknown as CanvasRenderingContext2D;
+}
+
+const pets = LOBBY_PETS.filter((p) => p !== "none");
+
+const base = (over: Partial<Companion> = {}): Companion => ({
+  pet: "cat",
+  side: 1,
+  t: 1000,
+  now: 1000,
+  seed: 42,
+  stride: 0,
+  seated: false,
+  reducedMotion: false,
+  ...over,
+});
+
+beforeEach(() => forgetCompanions());
+
+describe("the pet's clock", () => {
+  it("blink and twitch stay in 0..1 and are mostly off", () => {
+    let on = 0;
+    for (let t = 0; t < 30_000; t += 20) {
+      const b = blinkAmount(t, 7);
+      const w = twitch(t, 7);
+      expect(b).toBeGreaterThanOrEqual(0);
+      expect(b).toBeLessThanOrEqual(1);
+      expect(w).toBeGreaterThanOrEqual(0);
+      expect(w).toBeLessThanOrEqual(1);
+      if (b > 0) on++;
+    }
+    expect(on).toBeGreaterThan(0);
+    expect(on).toBeLessThan(150);
+  });
+  it("acts: at most one per slot, eased in and out, the same for a seed, different between seeds", () => {
+    const out = { act: "none" as IdleAct, k: 0 };
+    const seen = new Set<IdleAct>();
+    let last = 0;
+    let differ = 0;
+    for (let t = 1; t < ACT_EVERY_MS * 60; t += 40) {
+      const { act, k } = idleActAt(t, 5, out);
+      seen.add(act);
+      const env = act === "none" ? 0 : actEnvelope(k);
+      // Never a jump: an act fades in and out within its slot.
+      expect(Math.abs(env - last)).toBeLessThan(0.25);
+      last = env;
+      if (idleActAt(t, 6, { act: "none", k: 0 }).act !== act) differ++;
+    }
+    expect([...seen].sort()).toEqual([...IDLE_ACTS].sort());
+    expect(differ).toBeGreaterThan(0);
+    expect(idleActAt(0, 5, out).act).toBe("none");
+  });
+});
+
+describe("companion state", () => {
+  it("sits a moment after the owner stops, and gets up when they walk", () => {
+    let now = 0;
+    const run = (ms: number, stride: number) => {
+      for (let i = 0; i < ms / 16; i++) {
+        now += 16;
+        stepCompanion(base({ now, t: now, stride }));
+      }
+    };
+    run(400, 1);
+    expect(stepCompanion(base({ now: now + 16, stride: 1 })).sit).toBeLessThan(0.05);
+    run(300, 0);
+    expect(stepCompanion(base({ now: now + 16, stride: 0 })).sit).toBeLessThan(0.1);
+    run(1500, 0);
+    expect(stepCompanion(base({ now: now + 16, stride: 0 })).sit).toBeGreaterThan(0.95);
+    run(300, 1);
+    expect(stepCompanion(base({ now: now + 16, stride: 1 })).sit).toBeLessThan(0.2);
+  });
+  it("trails further behind while walking", () => {
+    expect(Math.abs(restX(1, 1))).toBeGreaterThan(Math.abs(restX(1, 0)));
+  });
+  it("crosses over when the owner turns instead of jumping", () => {
+    let now = 0;
+    for (let i = 0; i < 100; i++) stepCompanion(base({ now: (now += 16), side: 1 }));
+    const x0 = stepCompanion(base({ now: (now += 16), side: 1 })).pos.x;
+    const x1 = stepCompanion(base({ now: (now += 16), side: -1 })).pos.x;
+    expect(Math.abs(x1 - x0)).toBeLessThan(4);
+    for (let i = 0; i < 100; i++) stepCompanion(base({ now: (now += 16), side: -1 }));
+    expect(stepCompanion(base({ now: (now += 16), side: -1 })).pos.x).toBeCloseTo(restX(-1, 0), 0);
+  });
+  it("stays finite across a long stall and a bad clock", () => {
+    stepCompanion(base({ now: 0 }));
+    const s = stepCompanion(base({ now: 600_000, stride: 1 }));
+    expect(Number.isFinite(s.pos.x) && Number.isFinite(s.phase) && Number.isFinite(s.sit)).toBe(true);
+    const n = stepCompanion(base({ now: Number.NaN }));
+    expect(Number.isFinite(n.pos.x)).toBe(true);
+  });
+  it("is idempotent within one frame and snaps in reduced motion", () => {
+    const a = stepCompanion(base({ now: 100 }));
+    const x = a.pos.x;
+    stepCompanion(base({ now: 100 }));
+    expect(a.pos.x).toBe(x);
+    const r = stepCompanion(base({ now: 200, reducedMotion: true, stride: 1 }));
+    expect(r.sit).toBe(1);
+    expect(r.pos.x).toBe(restX(1, 1));
+  });
+  it("starts in its pose for a person just seen, and forgets old state on return", () => {
+    const s = stepCompanion(base({ now: 5_000, stride: 0 }));
+    expect(s.sit).toBe(1);
+    stepCompanion(base({ now: 5_016, stride: 1 }));
+    const back = stepCompanion(base({ now: 60_000, stride: 0 }));
+    expect(back.sit).toBe(1);
+    expect(companionCount()).toBe(1);
+  });
+  it("is stateless without a seed", () => {
+    const s = stepCompanion(base({ seed: 0, stride: 0 }));
+    expect(s.sit).toBe(1);
+    expect(companionCount()).toBe(0);
+  });
+});
+
+describe("naps", () => {
+  const run = (from: number, ms: number, over: Partial<Companion>) => {
+    let now = from;
+    for (let i = 0; i < ms / 16; i++) stepCompanion(base({ ...over, now: (now += 16), t: now }));
+    return now;
+  };
+  it("falls asleep once its owner has sat a while, sooner than when they stand", () => {
+    expect(NAP_SEATED_S).toBeLessThan(NAP_STANDING_S);
+    const now = run(0, (NAP_SEATED_S + 3) * 1000, { seated: true });
+    expect(stepCompanion(base({ now: now + 16, seated: true })).nap).toBeGreaterThan(0.9);
+    forgetCompanions();
+    const up = run(0, (NAP_SEATED_S + 3) * 1000, {});
+    expect(stepCompanion(base({ now: up + 16 })).nap).toBe(0);
+  });
+  it("wakes and is on its feet soon after its owner walks off; its eyes shut only asleep", () => {
+    const asleep = run(0, (NAP_SEATED_S + 4) * 1000, { seated: true });
+    const c = base({ now: asleep + 16, t: asleep + 16, seated: true });
+    expect(petPose(c, stepCompanion(c)).shut).toBeGreaterThan(0.95);
+    const up = run(asleep + 16, 500, { stride: 1 });
+    const st = stepCompanion(base({ now: up + 16, stride: 1 }));
+    expect(st.nap).toBeLessThan(0.05);
+    expect(st.sit).toBeLessThan(0.1);
+  });
+  it("reduced motion never naps, scratches or stretches", () => {
+    for (let t = 1000; t < 80_000; t += 500) {
+      const c = base({ now: t, t: 0, seated: true, reducedMotion: true });
+      const p = petPose(c, stepCompanion(c));
+      expect([p.nap, p.scratch, p.stretch, p.sniff, p.walk]).toEqual([0, 0, 0, 0, 0]);
+    }
+  });
+});
+
+describe("coats", () => {
+  it("every species names its four coats, and a dye changes the coat but not the species' accent", () => {
+    for (const pet of pets) {
+      const names = LOBBY_PET_COATS.map((coat) => coatName(pet, coat));
+      expect(new Set(names).size, pet).toBe(LOBBY_PET_COATS.length);
+      const plain = coatOf(pet, "natural", null);
+      const dyed = coatOf(pet, "natural", "#123456");
+      expect(dyed.body).toBe("#123456");
+      expect(dyed.accent).toBe(plain.accent);
+      expect(coatOf(pet, "natural", null)).toBe(plain);
+    }
+  });
+});
+
+describe("drawing", () => {
+  it("draws every companion, walking, sitting, left, right and reduced", () => {
+    for (const pet of pets) {
+      for (const stride of [0, 1]) {
+        for (const side of [-1, 1] as const) {
+          for (const reducedMotion of [false, true]) {
+            const ctx = fakeContext();
+            expect(() => drawCompanion(ctx, base({ pet, stride, side, reducedMotion, seed: 0 }))).not.toThrow();
+            expect(() => drawCompanion(ctx, base({ pet, stride, side, reducedMotion, seed: 9 }))).not.toThrow();
+          }
+        }
+      }
+    }
+  });
+  it("draws every species in every coat, wearing everything, named, asleep and at every size", () => {
+    for (const pet of pets)
+      for (const [i, extra] of LOBBY_PET_EXTRAS.entries())
+        for (const seated of [false, true]) {
+          forgetCompanions();
+          const over = {
+            pet,
+            extra,
+            coat: LOBBY_PET_COATS[i % LOBBY_PET_COATS.length],
+            size: (["small", "normal", "big"] as const)[i % 3],
+            name: "Mochi",
+            tint: i % 4 === 0 ? "#3fb68b" : null,
+            seated,
+          };
+          for (let now = 0; now < 14_000; now += 90) stepCompanion(base({ ...over, now, t: now }));
+          expect(() => drawCompanion(fakeContext(), base({ ...over, now: 14_016, t: 14_016 }))).not.toThrow();
+        }
+  });
+});

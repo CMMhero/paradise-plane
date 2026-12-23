@@ -87,6 +87,9 @@ export type ActionsLayout = {
   /** The cluster's box, bottom right of the stage. */
   width: number;
   height: number;
+  /** Gaps from the stage's right and bottom edges, before the safe-area insets. */
+  right: number;
+  bottom: number;
   css: { right: string; bottom: string };
   /** How far up the stick and the buttons reach: chips and docks sit above it (CSS length). */
   clearBottom: string;
@@ -103,16 +106,74 @@ export function actionsLayout(stick: JoystickLayout, fullscreen: boolean): Actio
   const extent = main + side + 6;
   const underBar = stick.aboveBar || stick.barAlign === "end";
   const bottom = underBar ? Math.max(stick.aboveBar ? stick.bottom : 0, BAR_HEIGHT + 4) : stick.bottom;
+  const right = fullscreen ? 20 : 12;
   const top = Math.max(bottom + extent, stick.bottom + stick.size);
   return {
     main,
     side,
     width: extent,
     height: extent,
+    right,
+    bottom,
     css: {
-      right: `calc(${fullscreen ? 20 : 12}px + env(safe-area-inset-right, 0px))`,
+      right: `calc(${right}px + env(safe-area-inset-right, 0px))`,
       bottom: `calc(${bottom}px + env(safe-area-inset-bottom, 0px))`,
     },
     clearBottom: `calc(${top + 8}px + env(safe-area-inset-bottom, 0px))`,
   };
+}
+
+// ---------------------------------------------------------------------------------------------
+// The bubble over the main button while it is held
+// ---------------------------------------------------------------------------------------------
+
+export type HoldMenuLayout = {
+  /** Choices shown; more than fit are left out (the list comes nearest first). */
+  count: number;
+  /** Choices per column, from the thumb up; a second column goes to the left. */
+  rows: number;
+  cols: number;
+  colWidth: number;
+  width: number;
+  height: number;
+};
+
+/** One choice: a fingertip high, with a hair between them. */
+export const HOLD_ROW = 48;
+export const HOLD_PAD = 6;
+/** Between the main button and the bubble over it. */
+export const HOLD_GAP = 10;
+/** Sliding this far off the bubble lets go of every choice: releasing there does nothing. */
+export const HOLD_SLACK = 36;
+const COL_MAX = 216;
+const COL_MIN = 140;
+
+/** How `wanted` choices are laid out over the main button so that all of it stays on the stage. */
+export function holdMenuLayout(wanted: number, stage: StageSize, actions: ActionsLayout): HoldMenuLayout {
+  const above = stage.height - actions.bottom - actions.main - HOLD_GAP - HOLD_PAD * 2 - 8;
+  const fit = Math.max(1, Math.floor(above / HOLD_ROW));
+  const wide = stage.width - actions.right - 8 - HOLD_PAD * 2;
+  const maxCols = Math.max(1, Math.min(2, Math.floor(wide / COL_MIN)));
+  const cols = Math.min(maxCols, Math.max(1, Math.ceil(wanted / fit)));
+  const count = Math.min(wanted, fit * cols);
+  const rows = Math.min(fit, Math.max(1, Math.ceil(count / cols)));
+  const colWidth = Math.min(COL_MAX, Math.floor(wide / cols));
+  return { count, rows, cols, colWidth, width: colWidth * cols + HOLD_PAD * 2, height: rows * HOLD_ROW + HOLD_PAD * 2 };
+}
+
+/**
+ * The choice under the thumb, or null when it slid away. `left` is how far the thumb is left of the
+ * bubble's right edge and `up` how far above its bottom edge, CSS pixels. Resting on the button
+ * itself is the first choice, so press, hold and let go does the main thing.
+ */
+export function choiceAt(layout: HoldMenuLayout, main: number, left: number, up: number): number | null {
+  if (up < 0) {
+    const onButton = left >= -HOLD_SLACK && left <= main + HOLD_SLACK && up >= -(HOLD_GAP + main + HOLD_SLACK);
+    return onButton && layout.count > 0 ? 0 : null;
+  }
+  if (up > layout.height + HOLD_SLACK || left < -HOLD_SLACK || left > layout.width + HOLD_SLACK) return null;
+  const row = clamp(Math.floor((up - HOLD_PAD) / HOLD_ROW), 0, layout.rows - 1);
+  const col = clamp(Math.floor((left - HOLD_PAD) / layout.colWidth), 0, layout.cols - 1);
+  const index = col * layout.rows + row;
+  return index < layout.count ? index : null;
 }

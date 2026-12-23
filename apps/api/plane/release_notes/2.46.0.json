@@ -1,0 +1,78 @@
+{
+  "version": "2.46.0",
+  "date": "2026-12-24",
+  "entries": [
+    {
+      "type": "Added",
+      "text": "Hold the big button in the lobby on a phone to see everything you can do there. Slide to one and let go."
+    },
+    {
+      "type": "Added",
+      "text": "Tap a person in the lobby to follow, carry, hug, dance, fist bump and more."
+    },
+    {
+      "type": "Added",
+      "text": "Join a train of people walking in a line with one press."
+    },
+    {
+      "type": "Added",
+      "text": "14 new toys to carry, such as juggling balls, lato-lato and bubble wrap."
+    },
+    {
+      "type": "Added",
+      "text": "Ten new pets, and a coat, accessory, size and name for yours."
+    },
+    {
+      "type": "Added",
+      "text": "50 new looks, 19 avatar borders, 13 name styles and 4 profile backgrounds. Many of them move."
+    },
+    {
+      "type": "Added",
+      "text": "Buy a single item with coins in the shop, without opening packs."
+    },
+    {
+      "type": "Added",
+      "text": "More ways to unlock items: streaks, daily games, packs opened and combinations of them."
+    },
+    {
+      "type": "Changed",
+      "text": "Daily games pay 2 to 6 XP by how well you played, up to 40 a week."
+    },
+    {
+      "type": "Changed",
+      "text": "Editing or approving a work item, getting yours approved and finishing a daily game count for your streak."
+    },
+    {
+      "type": "Changed",
+      "text": "Gym machines, game tables and desks in the lobby are used with your own character."
+    },
+    {
+      "type": "Changed",
+      "text": "Pets, birds, ducks and toys in the lobby move more naturally."
+    },
+    {
+      "type": "Changed",
+      "text": "Follow and carry messages sit at the edge of the screen instead of the middle."
+    },
+    {
+      "type": "Changed",
+      "text": "The lobby runs smoother on phones."
+    },
+    {
+      "type": "Fixed",
+      "text": "People in the lobby no longer drift out of place until you refresh."
+    },
+    {
+      "type": "Fixed",
+      "text": "Someone you carry now moves with you when you jump."
+    },
+    {
+      "type": "Fixed",
+      "text": "You can zoom during mini golf."
+    },
+    {
+      "type": "Fixed",
+      "text": "Bags, capes and held items sit in the right place on your character."
+    }
+  ]
+}

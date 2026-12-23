@@ -1,7 +1,17 @@
 /* The daily pack card: a gentle glow in the tier's colour while there is a pack to claim. */
 .daily-pack[data-state="claimable"] {
+  position: relative;
   border-color: var(--pk-glow);
-  box-shadow: 0 0 18px var(--pk-glow);
+}
+/* The shadow is painted once on its own layer and only fades: an animated box-shadow repaints on every frame. */
+.daily-pack[data-state="claimable"]::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  box-shadow: 0 0 26px var(--pk-glow);
+  opacity: 0.65;
+  pointer-events: none;
   animation: daily-glow 2.8s ease-in-out infinite;
 }
 .daily-pack[data-state="claimed"] {
@@ -10,19 +20,19 @@
 @keyframes daily-glow {
   0%,
   100% {
-    box-shadow: 0 0 8px var(--pk-glow);
+    opacity: 0.25;
   }
   50% {
-    box-shadow: 0 0 26px var(--pk-glow);
+    opacity: 1;
   }
 }
 /* Reduced motion keeps the highlight, static. */
 @media (prefers-reduced-motion: reduce) {
-  .daily-pack[data-state="claimable"] {
+  .daily-pack[data-state="claimable"]::after {
     animation: none;
   }
 }
-:root[data-gerak="kurangi"] .daily-pack[data-state="claimable"] {
+:root[data-gerak="kurangi"] .daily-pack[data-state="claimable"]::after {
   animation: none;
 }
 

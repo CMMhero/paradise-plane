@@ -52,9 +52,7 @@ export function HeatmapGrid({
   total: string;
 }) {
   const weeks = Array.from({ length: Math.ceil(cells.length / 7) }, (_, week) => cells.slice(week * 7, week * 7 + 7));
-  const style = {
-    ...(colour ? { "--hm-c": colour } : {}),
-  } as CSSProperties;
+  const style = (colour ? { "--hm-c": colour } : {}) as CSSProperties;
   return (
     <div className="hm" style={style} data-testid="heatmap">
       <div className="hm-scroll" tabIndex={0} role="group" aria-label={label}>
@@ -119,7 +117,8 @@ function StreakGrid({ data }: { data: HeatmapData }) {
         total={words}
       />
       <p className="mt-2 text-12 text-secondary">
-        Days you moved work forward with a comment count too. Weekends, holidays and leave are drawn fainter.
+        Shows items you finished, and ones you moved forward with a comment. Your streak counts any work on an item and
+        daily games too. Weekends, holidays and leave are drawn fainter.
       </p>
     </>
   );

@@ -1,0 +1,282 @@
+/*
+ * Profile backgrounds that move (2.46). Loaded after cosmetics.css, which keeps the still base of
+ * each of these; the moving paint is a layer (::before, sometimes ::after) behind the card that
+ * slides by exactly one tile with `translate`, so the loop has no seam and only the compositor
+ * works. The layer is one tile larger than the box on every side (`--t`) and the box clips it.
+ * Reduced motion removes the animation: the layer rests at its first frame.
+ */
+
+@keyframes pz-bg-move {
+  to {
+    translate: var(--dx, 0px) var(--dy, 0px);
+  }
+}
+@keyframes pz-bg-fade {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.pz-bg--rain,
+.pz-bg--sakura,
+.pz-bg--confetti,
+.pz-bg--starfield,
+.pz-bg--cyber,
+.pz-bg--clouds,
+.pz-bg--circuit,
+.pz-bg--aurora,
+.pz-bg--nebula,
+.pz-bg--snowfall,
+.pz-bg--fireflies,
+.pz-bg--pond,
+.pz-bg--forge {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+}
+.pz-bg--rain::before,
+.pz-bg--sakura::before,
+.pz-bg--confetti::before,
+.pz-bg--starfield::before,
+.pz-bg--cyber::before,
+.pz-bg--clouds::before,
+.pz-bg--circuit::before,
+.pz-bg--aurora::before,
+.pz-bg--nebula::before,
+.pz-bg--snowfall::before,
+.pz-bg--snowfall::after,
+.pz-bg--fireflies::before,
+.pz-bg--fireflies::after,
+.pz-bg--pond::before,
+.pz-bg--pond::after,
+.pz-bg--forge::before,
+.pz-bg--forge::after {
+  content: "";
+  position: absolute;
+  inset: calc(var(--t, 0px) * -1);
+  z-index: -1;
+  pointer-events: none;
+  background-repeat: repeat;
+}
+
+/* Existing, now moved off the main thread. Each keeps its base on the element. */
+.pz-bg--rain {
+  background: linear-gradient(180deg, #8d97a6 0 58%, #6b7a8b 58%);
+}
+.pz-bg--rain::before {
+  --t: 62px;
+  --dx: -14px;
+  --dy: 62px;
+  background: repeating-linear-gradient(103deg, transparent 0 13px, #e6efff30 13px 14px, transparent 14px 31px) 0 0 /
+    62px 62px;
+  animation: pz-bg-move 0.9s linear infinite;
+}
+.pz-bg--sakura {
+  background: linear-gradient(180deg, #fff0f5 0 58%, #ffd6e4 58%);
+}
+.pz-bg--sakura::before {
+  --t: 54px;
+  --dx: 54px;
+  --dy: 54px;
+  background:
+    radial-gradient(ellipse 5px 3px, #f472b6cc 0 100%, transparent 100%) 0 0 / 54px 54px,
+    radial-gradient(ellipse 4px 2.5px, #fbcfe8 0 100%, transparent 100%) 27px 20px / 54px 54px,
+    radial-gradient(ellipse 3px 2px, #f9a8d4 0 100%, transparent 100%) 12px 38px / 54px 54px;
+  animation: pz-bg-move 9s linear infinite;
+}
+.pz-bg--confetti {
+  background: none;
+}
+.pz-bg--confetti::before {
+  --t: 46px;
+  --dy: 46px;
+  background:
+    radial-gradient(circle, #ff6b9a 3.5px, transparent 3.5px) 0 0 / 46px 46px,
+    radial-gradient(circle, #6bd3ff 3.5px, transparent 3.5px) 23px 12px / 46px 46px,
+    radial-gradient(circle, #ffc46b 3.5px, transparent 3.5px) 10px 30px / 46px 46px;
+  animation: pz-bg-move 6s linear infinite;
+}
+.pz-bg--starfield {
+  background: linear-gradient(180deg, #1a1d48 0 58%, #2a1650 58%);
+}
+.pz-bg--starfield::before {
+  --t: 140px;
+  --dx: 140px;
+  background:
+    radial-gradient(1.5px 1.5px at 20% 30%, #fff 50%, transparent) 0 0 / 140px 140px,
+    radial-gradient(1px 1px at 70% 20%, #fff 50%, transparent) 0 0 / 140px 140px,
+    radial-gradient(1.5px 1.5px at 40% 80%, #fff 50%, transparent) 0 0 / 140px 140px;
+  animation: pz-bg-move 40s linear infinite;
+}
+.pz-bg--cyber {
+  background:
+    linear-gradient(90deg, #ff2bd633 1px, transparent 1px) 0 0 / 22px 22px,
+    linear-gradient(180deg, #0b1030 0 58%, #141a52 58%);
+}
+.pz-bg--cyber::before {
+  --t: 22px;
+  --dy: 22px;
+  background: linear-gradient(#00e5ff40 1px, transparent 1px) 0 0 / 22px 22px;
+  animation: pz-bg-move 6s linear infinite;
+}
+.pz-bg--clouds::before {
+  --t: 160px;
+  --dx: 160px;
+  background:
+    radial-gradient(ellipse 26px 12px at 20% 30%, #fff 0 100%, transparent 100%) 0 0 / 160px 90px,
+    radial-gradient(ellipse 20px 10px at 70% 65%, #ffffffdd 0 100%, transparent 100%) 0 0 / 160px 90px;
+  animation: pz-bg-move 30s linear infinite;
+}
+.pz-bg--clouds {
+  background: linear-gradient(180deg, #7dd3fc 0 58%, #a5dcfb 58%);
+}
+.pz-bg--circuit {
+  background: linear-gradient(180deg, #064e3b 0 58%, #033a2c 58%);
+}
+.pz-bg--circuit::before {
+  --t: 40px;
+  --dy: 40px;
+  background:
+    radial-gradient(circle, #34d399 2.2px, transparent 2.2px) 0 0 / 40px 40px,
+    linear-gradient(90deg, transparent 19px, #34d39966 19px 21px, transparent 21px) 0 0 / 40px 40px,
+    linear-gradient(transparent 19px, #34d39944 19px 21px, transparent 21px) 20px 0 / 40px 40px;
+  animation: pz-bg-move 8s linear infinite;
+}
+.pz-bg--aurora {
+  background: #0f1d3a33;
+}
+.pz-bg--aurora::before {
+  inset: 0 -200% 0 0;
+  background: linear-gradient(
+    90deg,
+    #22d3ee55 0 5.56%,
+    #7c3aed55 0 11.11%,
+    #34d39955 0 16.67%,
+    #22d3ee55 0 22.22%,
+    #7c3aed55 0 27.78%,
+    #34d39955 0 33.33%,
+    #22d3ee55 0 38.89%,
+    #7c3aed55 0 44.44%,
+    #34d39955 0 50%,
+    #22d3ee55 0 55.56%,
+    #7c3aed55 0 61.11%,
+    #34d39955 0 66.67%,
+    #22d3ee55 0 72.22%,
+    #7c3aed55 0 77.78%,
+    #34d39955 0 83.33%,
+    #22d3ee55 0 88.89%,
+    #7c3aed55 0 94.44%,
+    #34d39955 0
+  );
+  animation: pz-bg-move 14s linear infinite;
+  --dx: -33.333%;
+}
+.pz-bg--nebula {
+  background:
+    radial-gradient(ellipse 30% 26% at 25% 40%, #ec489988 0 100%, transparent 100%),
+    radial-gradient(ellipse 30% 26% at 75% 60%, #6366f188 0 100%, transparent 100%),
+    linear-gradient(180deg, #1e1b4b 0 58%, #2e0a52 58%);
+}
+.pz-bg--nebula::before {
+  inset: 0;
+  background:
+    radial-gradient(1.5px 1.5px at 25% 35%, #fff 50%, transparent) 0 0 / 110px 110px,
+    radial-gradient(1px 1px at 65% 75%, #fff 50%, transparent) 0 0 / 110px 110px;
+  animation: pz-bg-fade 5s ease-in-out infinite;
+}
+
+/* ---------- new ---------- */
+
+/* Snowfall: two sheets of flakes at different sizes and speeds over a winter dusk. */
+.pz-bg--snowfall {
+  background: linear-gradient(180deg, #9db7d6 0 58%, #7f9bc0 58%);
+}
+.pz-bg--snowfall::before {
+  --t: 180px;
+  --dx: -30px;
+  --dy: 180px;
+  background: var(--pz-art-snow-b) 0 0 / 180px 180px;
+  animation: pz-bg-move 7s linear infinite;
+}
+.pz-bg--snowfall::after {
+  --t: 120px;
+  --dx: -20px;
+  --dy: 120px;
+  background: var(--pz-art-snow-a) 0 0 / 120px 120px;
+  animation: pz-bg-move 4.2s linear infinite;
+}
+
+/* Fireflies: warm sparks drifting up over a dark meadow, two layers that never line up. */
+.pz-bg--fireflies {
+  background:
+    radial-gradient(ellipse 38% 20% at 14% 104%, #06150e 0 100%, transparent 100%),
+    radial-gradient(ellipse 44% 24% at 78% 106%, #071a10 0 100%, transparent 100%),
+    linear-gradient(180deg, #0f3322 0 58%, #0a2418 58%);
+}
+.pz-bg--fireflies::before {
+  --t: 160px;
+  --dx: 160px;
+  --dy: -160px;
+  background: var(--pz-art-fly-a) 0 0 / 160px 160px;
+  animation:
+    pz-bg-move 42s linear infinite,
+    pz-bg-fade 3.4s ease-in-out infinite;
+}
+.pz-bg--fireflies::after {
+  --t: 200px;
+  --dx: -200px;
+  --dy: -200px;
+  background: var(--pz-art-fly-b) 0 0 / 200px 200px;
+  animation:
+    pz-bg-move 60s linear infinite,
+    pz-bg-fade 4.7s ease-in-out -2s infinite;
+}
+
+/* Koi pond: lily pads and two koi drifting by on slow water. */
+.pz-bg--pond {
+  background: linear-gradient(180deg, #2aa6cf 0 58%, #1b8db3 58%);
+}
+.pz-bg--pond::before {
+  --t: 160px;
+  --dx: -160px;
+  background: var(--pz-art-pond-pads) 0 0 / 160px 160px;
+  animation: pz-bg-move 120s linear infinite;
+}
+.pz-bg--pond::after {
+  --t: 220px;
+  --dx: 220px;
+  background: var(--pz-art-pond-koi) 0 0 / 220px 151px;
+  animation: pz-bg-move 70s linear infinite;
+}
+
+/* Forge: sparks rising off hot steel. */
+.pz-bg--forge {
+  background:
+    radial-gradient(ellipse 80% 34% at 50% 112%, #ff6a1acc 0 100%, transparent 100%),
+    linear-gradient(180deg, #1b1410 0 58%, #2a1a12 58%);
+}
+.pz-bg--forge::before {
+  --t: 130px;
+  --dx: 12px;
+  --dy: -130px;
+  background: var(--pz-art-sparks-a) 0 0 / 130px 130px;
+  animation: pz-bg-move 5s linear infinite;
+}
+.pz-bg--forge::after {
+  --t: 210px;
+  --dx: -22px;
+  --dy: -210px;
+  background: var(--pz-art-sparks-b) 0 0 / 210px 210px;
+  animation: pz-bg-move 8.5s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pz-bg::before,
+  .pz-bg::after {
+    animation: none !important;
+  }
+}

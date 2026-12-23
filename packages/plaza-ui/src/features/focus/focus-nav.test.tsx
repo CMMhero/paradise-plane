@@ -75,6 +75,8 @@ beforeAll(() => {
 });
 beforeAll(async () => {
   await Promise.all([import("react-dom/client"), import("react-router"), import("../../index")]);
+  // The pages load on demand (plaza-routes.tsx): here already, as a few seconds into a visit.
+  await (await import("../../plaza-routes")).loadPages();
 }, 60_000);
 afterAll(() => window.close());
 beforeEach(async () => {
@@ -204,7 +206,8 @@ describe("FocusNavButton", () => {
     expect(heartbeatWatchers()).toBeGreaterThanOrEqual(2);
     // ...but they share one loop and one timer fetch.
     expect(beats()).toBe(1);
-    expect(requests.filter((r) => r.path === "/focus/me")).toHaveLength(1);
+    // (The page opens a moment after the button, so it may ask once more on mounting.)
+    expect(requests.filter((r) => r.path === "/focus/me").length).toBeLessThanOrEqual(2);
 
     // A pause from the navbar shows on the page at once.
     await view.click(view.trigger());

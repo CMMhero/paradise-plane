@@ -6,6 +6,7 @@ import { LaptopPanel } from "./panel-laptop";
 import { ArcadePanel } from "./panel-arcade";
 import { PianoPanel } from "./panel-piano";
 import { arcade } from "./arcade-bridge";
+import { drawStationBase } from "./stations";
 import { WatchPanel } from "./panel-watch";
 import { SharePanel } from "./panel-share";
 import { drawShareScreen } from "./share-draw";
@@ -31,7 +32,7 @@ export function panelHandlers() {
     camera: { verb: () => "Watch the cameras", Panel: CctvPanel },
     "prop:laptop": { verb: () => "Use the laptop", Panel: LaptopPanel, draw: drawLaptop },
     "prop:arcade": { verb: () => "Play the arcade", Panel: ArcadePanel, draw: arcade.draw },
-    "prop:piano": { verb: () => "Play the keyboard", Panel: PianoPanel },
+    "prop:piano": { verb: () => "Play the keyboard", Panel: PianoPanel, draw: drawStationBase },
     doodle: { verb: () => "Draw on the board", Panel: DoodlePanel, draw: drawDoodleBoard },
     // Watch together: the lounge TV and the training room's TV play YouTube in step for the room.
     tv: { verb: () => "Watch together", Panel: WatchPanel, draw: drawTv },

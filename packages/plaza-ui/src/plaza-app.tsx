@@ -1,6 +1,6 @@
 import { trimTrailingSlashes } from "@plaza/contracts";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { lazy, Suspense, useMemo, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Outlet, useRoutes, type RouteObject } from "react-router";
 import { BadgeToaster } from "./components/achievements/badge-toaster";
 import { PackToaster } from "./components/cards/pack-toaster";
@@ -15,7 +15,7 @@ import { RealtimeProvider } from "./lib/realtime-context";
 import { createApiClient, DEFAULT_API_BASE, setApiClient, type GetToken } from "./lib/api-client";
 import { useFeatures } from "./hooks/use-features";
 import { PlazaFeaturesContext, PlazaLocationProvider, serverBaseOf, type PlazaLocation } from "./plaza-context";
-import { gated, PLAZA_PAGE_ROUTES } from "./plaza-routes";
+import { gated, loadPages, PLAZA_PAGE_ROUTES } from "./plaza-routes";
 import { StandbyLauncher } from "./standby/launcher";
 import { StandbyScreen } from "./standby/standby-screen";
 
@@ -102,7 +102,15 @@ const APP_ROUTES: RouteObject[] = [
   { element: <PlazaFrame />, children: PLAZA_PAGE_ROUTES },
 ];
 
+/** The other pages are fetched this long after the first one, so opening one from the lobby does not wait. */
+const PAGES_AFTER_MS = 6_000;
+
 function PlazaRoutes() {
+  useEffect(() => {
+    // A failure is met (and shown) when a page is opened.
+    const timer = window.setTimeout(() => void loadPages().catch(() => {}), PAGES_AFTER_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
   return useRoutes(APP_ROUTES);
 }
 

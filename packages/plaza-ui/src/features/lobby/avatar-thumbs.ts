@@ -8,7 +8,7 @@ import type { LobbyAvatar } from "@plaza/contracts";
  */
 
 /** How much of the figure a thumbnail frames. */
-export type ThumbZoom = "all" | "body" | "legs" | "head" | "face";
+export type ThumbZoom = "all" | "body" | "legs" | "head" | "face" | "pet";
 
 /** The look fields each framing can show. Anything else cannot change the picture, so stays out of the key. */
 const HEAD_FIELDS = [
@@ -44,7 +44,8 @@ const ZOOM_FIELDS: Record<ThumbZoom, readonly (keyof LobbyAvatar)[]> = {
   head: HEAD_FIELDS,
   legs: ["color", "outfit", "outfit_color", "pants", "pants_color", "shoes", "shoes_color", "extra"],
   body: BODY_FIELDS,
-  all: [...BODY_FIELDS, "pet", "aura"],
+  all: [...BODY_FIELDS, "pet", "pet_coat", "pet_tint", "pet_extra", "pet_size", "aura"],
+  pet: ["pet", "pet_coat", "pet_tint", "pet_extra"],
 };
 
 /**

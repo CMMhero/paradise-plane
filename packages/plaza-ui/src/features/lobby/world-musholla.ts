@@ -1,5 +1,6 @@
 import { nextPrayer, PRAYER_TIMES, prayerClock, QIBLA_BEARING_JAKARTA, type RoomObject } from "@plaza/contracts";
 import { canvasFont, FALLBACK_FONT } from "./lobby-font";
+import { sinceTouch } from "./touch";
 import { onCanvas } from "./wardrobe";
 import type { ObjectHandler, registerObjectHandler } from "./world-objects";
 import { over, playFrame, say } from "./world-play";
@@ -65,11 +66,28 @@ const drawPrayerTimes: Draw = (ctx, o, now) => {
 
 /** The taps' x on the wall, from the art (room-art-musholla.ts). */
 const TAPS = [850, 920, 990] as const;
+/** When the water runs during a wudhu, ms from its start (touch.ts `prop:wudhu`). */
+const RUNNING = [
+  [350, 1_900],
+  [3_600, 4_200],
+  [5_700, 6_200],
+] as const;
 
 /** A drop leaves each tap in turn and falls into the trough, three steps in the cycle. Still under reduced motion. */
 const drawDrips: Draw = (ctx, o, now) => {
-  if (playFrame()?.reducedMotion || !visible(ctx, o)) return;
+  if (!visible(ctx, o)) return;
   const fall = o.h - 24 - 18;
+  // Someone taking wudhu at the middle tap: it runs while their hands are under it.
+  const ms = sinceTouch(o.id, now);
+  if (RUNNING.some(([from, to]) => ms > from && ms < to)) {
+    const w = 1.8 + Math.sin(now / 60) * 0.25;
+    ctx.fillStyle = "rgba(120,190,235,0.9)";
+    ctx.fillRect(TAPS[1] + 1 - w / 2, o.y + 17, w, fall);
+    ctx.beginPath();
+    ctx.ellipse(TAPS[1] + 1, o.y + 17 + fall, 4 + Math.sin(now / 90), 1.3, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  if (playFrame()?.reducedMotion) return;
   ctx.fillStyle = "rgba(120,190,235,0.9)";
   TAPS.forEach((x, i) => {
     const t = (((now / 1700 + i / 3) % 1) + 1) % 1;

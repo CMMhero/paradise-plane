@@ -11,7 +11,9 @@ import {
   type RoomDoor,
   type RoomObject,
   type Seat,
+  type LobbyFacing,
 } from "@plaza/contracts";
+import type { TrainOffer } from "./train-offer";
 
 /**
  * What you can act on from where you stand, as one list the prompt, the outline, E, Tab and taps
@@ -63,7 +65,9 @@ export type InteractTarget = Base &
     | { kind: "object"; object: RoomObject }
     | { kind: "seat"; seat: Seat }
     | { kind: "pet"; petId: string }
-    | { kind: "person"; sub: string }
+    | { kind: "person"; sub: string; name: string }
+    /** People walking in a line near you: join its end by following its `leader` (train-offer.ts). */
+    | { kind: "train"; leader: string; name: string }
     | { kind: "showcase"; sub: string }
     /** Seated: get up from the seat (or out of the bed or hammock). */
     | { kind: "stand"; seat: Seat }
@@ -98,6 +102,8 @@ export type CollectInput = {
   doorRange?: number;
   /** The item in your hand (lobby-inventory.ts), offered standing as "use it": its id, name, verb and emoji. */
   carry?: { id: string; name: string; verb: string; emoji: string } | null;
+  /** A train to join, when one is near (`trainOffer`). */
+  train?: TrainOffer | null;
   /** What using an object is called (`objectVerb` from world-objects.ts, which knows handler wording); the kind's verb by default. */
   verbOf?: (object: RoomObject) => string;
 };
@@ -172,6 +178,21 @@ export function collectTargets(input: CollectInput): InteractTarget[] {
       emoji: input.carry.emoji,
       priority: 6,
       ...own,
+    });
+
+  if (input.train)
+    out.push({
+      kind: "train",
+      leader: input.train.leader,
+      name: input.train.name,
+      id: `train:${input.train.leader}`,
+      label: "Join the train",
+      verb: "Join train",
+      emoji: "🚂",
+      pos: input.train.place,
+      reach: input.train.place,
+      hit: AVATAR_RADIUS,
+      priority: 3,
     });
 
   const doorRange = input.doorRange ?? DOOR_PROMPT_RANGE;
@@ -253,6 +274,7 @@ export function collectTargets(input: CollectInput): InteractTarget[] {
     out.push({
       kind: "person",
       sub: person.sub,
+      name: person.name,
       id: `person:${person.sub}`,
       label: `Say hi to ${person.name}`,
       verb: "Say hi",
@@ -281,13 +303,22 @@ export function collectTargets(input: CollectInput): InteractTarget[] {
   return finish();
 }
 
-/** People count as this much further away than they are, so a wave never steals E from a door or a machine at your feet. */
-export const SOCIAL_BIAS = 40;
+/**
+ * People count as this much further away than they are: someone who merely stands close never takes E
+ * (or the big button) from a door, a machine or the item in your hand.
+ */
+export const SOCIAL_BIAS = 270;
+
+/** A train going past beats a wave and the item in your hand, never a thing at your feet. */
+export const TRAIN_BIAS = 90;
 
 /** An area's link is under your feet always; it counts as this far, so it is what E does only when nothing nearer is on offer. */
-export const LINK_BIAS = 300;
+export const LINK_BIAS = 420;
 
-/** The item in your hand is always at hand too; like a link, it is what E does only when nothing nearer is on offer. */
+/** What you look at counts as this much nearer than what is beside or behind you. */
+export const FACING_BONUS = 26;
+
+/** The item in your hand is always at hand too: E uses it when no door, thing, seat or pet is nearer. */
 export const ITEM_BIAS = 260;
 
 /** Targets about you, not about something in the room: they have no rect, and a tap on the room never picks them. */
@@ -298,23 +329,44 @@ export const isSelfTarget = (target: InteractTarget): boolean =>
   target.kind === "link" ||
   target.kind === "item";
 
-/** Distance from you to a target, as selection sees it. */
-export const targetDistance = (target: InteractTarget, pos: Point): number =>
+const LOOK: Record<LobbyFacing, Point> = {
+  up: { x: 0, y: -1 },
+  down: { x: 0, y: 1 },
+  left: { x: -1, y: 0 },
+  right: { x: 1, y: 0 },
+};
+
+/** Whether `target` is in front of you: within about 50 degrees of where you look. */
+function faced(target: InteractTarget, pos: Point, facing: LobbyFacing): boolean {
+  const at = target.rect ? nearestOn(target.rect, pos) : target.pos;
+  const d = dist(at, pos);
+  if (d < 1) return true;
+  const look = LOOK[facing];
+  return ((at.x - pos.x) * look.x + (at.y - pos.y) * look.y) / d > 0.64;
+}
+
+const isSocial = (target: InteractTarget) => target.kind === "person" || target.kind === "showcase";
+
+/** Distance from you to a target, as selection sees it; what you face (`facing`) counts as nearer. */
+export const targetDistance = (target: InteractTarget, pos: Point, facing: LobbyFacing | null = null): number =>
   dist(target.reach, pos) +
-  (target.kind === "person" || target.kind === "showcase"
+  (isSocial(target)
     ? SOCIAL_BIAS
-    : target.kind === "link"
-      ? LINK_BIAS
-      : target.kind === "item"
-        ? ITEM_BIAS
-        : 0);
+    : target.kind === "train"
+      ? TRAIN_BIAS
+      : target.kind === "link"
+        ? LINK_BIAS
+        : target.kind === "item"
+          ? ITEM_BIAS
+          : 0) -
+  (facing && !isSelfTarget(target) && faced(target, pos, facing) ? FACING_BONUS : 0);
 
 /** The nearest of `targets`; a tie (within half a unit) goes to the lower priority number, then the lower id. */
-function nearest(targets: readonly InteractTarget[], pos: Point): InteractTarget | null {
+function nearest(targets: readonly InteractTarget[], pos: Point, facing: LobbyFacing | null): InteractTarget | null {
   let best: InteractTarget | null = null;
   let bestD = Infinity;
   for (const target of targets) {
-    const d = targetDistance(target, pos);
+    const d = targetDistance(target, pos, facing);
     if (!best) {
       best = target;
       bestD = d;
@@ -337,16 +389,24 @@ function nearest(targets: readonly InteractTarget[], pos: Point): InteractTarget
  * The id to show. The held target (`prev`) stays while it is still listed, unless the best other
  * one is closer by `max(SWITCH_MARGIN, SWITCH_SHARE of its distance)`: two things a few units
  * apart never trade places as you shuffle, but walking up to something clearly closer takes over.
+ * `facing` leans the choice toward what you look at.
  */
-export function selectTarget(prev: string | null, targets: readonly InteractTarget[], pos: Point): string | null {
+export function selectTarget(
+  prev: string | null,
+  targets: readonly InteractTarget[],
+  pos: Point,
+  facing: LobbyFacing | null = null,
+): string | null {
   if (targets.length === 0) return null;
   const held = prev ? targets.find((target) => target.id === prev) : undefined;
-  const best = nearest(targets, pos);
+  const best = nearest(targets, pos, facing);
   if (!held) return best?.id ?? null;
   if (!best || best.id === held.id) return held.id;
-  const heldD = targetDistance(held, pos);
-  const margin = Math.max(SWITCH_MARGIN, SWITCH_SHARE * heldD);
-  return targetDistance(best, pos) < heldD - margin ? best.id : held.id;
+  // A wave gives way at once to something to use: only like for like is held on to.
+  if (isSocial(held) && !isSocial(best)) return best.id;
+  const heldD = targetDistance(held, pos, facing);
+  const margin = Math.max(SWITCH_MARGIN, SWITCH_SHARE * dist(held.reach, pos));
+  return targetDistance(best, pos, facing) < heldD - margin ? best.id : held.id;
 }
 
 /** Tab (`dir` 1) and Shift+Tab (-1): the next id in list order, wrapping. Nothing selected starts at the first (or last). */
@@ -367,7 +427,13 @@ export function targetAtTap(targets: readonly InteractTarget[], p: Point, scale:
   let best: InteractTarget | null = null;
   let bestD = Infinity;
   for (const target of targets) {
-    if (target.kind === "person" || target.kind === "showcase" || target.kind === "pet" || isSelfTarget(target))
+    if (
+      target.kind === "person" ||
+      target.kind === "showcase" ||
+      target.kind === "pet" ||
+      target.kind === "train" ||
+      isSelfTarget(target)
+    )
       continue;
     const r = target.rect;
     const grow = r ? Math.max(0, half - Math.min(r.w, r.h) / 2) : 0;

@@ -6,23 +6,30 @@ import {
   packPool,
   PITY_PACKS,
   STARTING_COINS_CAP,
+  STREAK_COIN_EVERY,
+  STREAK_COINS,
   WORK_XP_PER_COIN,
   type ItemPackKind,
+  type ItemPacksMe,
   type ItemPackView,
 } from "@plaza/contracts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Coins } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
+import { useSearchParams } from "react-router";
 import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
 import { PageHeader } from "../../components/ui/page-header";
 import { Skeleton } from "../../components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../components/ui/tabs";
 import { useMe } from "../../hooks/use-me";
+import { useCollectionMe } from "../../lib/collection-api";
 import { buyItemPack, ITEM_PACKS_KEY, PacksApiError, useItemPacks } from "../../lib/packs-api";
 import { usePlazaLocation } from "../../plaza-context";
 import { ItemPackStage } from "./item-pack-stage";
 import { ItemPackMini } from "./pack-face";
 import { PACK_RARITY_COLOUR, PackItemArt } from "./pack-item-art";
+import { ShopItems } from "./shop-items";
 import "./item-packs.css";
 
 const pct = (n: number) => (n >= 1 ? `${n.toFixed(n % 1 === 0 ? 0 : 1)}%` : `${n.toFixed(2)}%`);
@@ -130,15 +137,53 @@ function PackOffer({
   );
 }
 
+/** Coins in hand and where they came from. */
+function CoinCard({ coins }: { coins: ItemPacksMe["coins"] }) {
+  const sources = [
+    { label: "Work", value: coins.sources.work, how: `1 coin per ${WORK_XP_PER_COIN} XP` },
+    { label: "Daily games", value: coins.sources.games, how: `1 coin per ${WORK_XP_PER_COIN} XP` },
+    {
+      label: "Work-day streak",
+      value: coins.sources.streak,
+      how: `${STREAK_COINS} coins every ${STREAK_COIN_EVERY} days in a row`,
+    },
+    { label: "Starting coins", value: coins.starting, how: `from earlier work this year, up to ${STARTING_COINS_CAP}` },
+  ];
+  return (
+    <Card className="flex flex-col gap-3" data-testid="coin-balance">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        <span className="flex items-center gap-2">
+          <Coins className="size-6 text-[#e0a526]" aria-hidden />
+          <span className="text-24 font-semibold tabular-nums">{coins.balance}</span>
+          <span className="text-13 text-secondary">coins</span>
+        </span>
+        <span className="text-12 text-secondary">{coins.spent} spent. Spending never lowers your XP or level.</span>
+      </div>
+      <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label="Where your coins came from">
+        {sources.map((source) => (
+          <div key={source.label} className="flex flex-col rounded-lg bg-layer-2/50 px-3 py-2">
+            <dt className="text-12 text-secondary">{source.label}</dt>
+            <dd className="text-14 font-semibold tabular-nums">{source.value}</dd>
+            <dd className="text-12 text-secondary">{source.how}</dd>
+          </div>
+        ))}
+      </dl>
+    </Card>
+  );
+}
+
 /**
- * `/collection/shop`: item packs. Coins at the top with where they come from, the three packs with
- * their odds and pity count, the packs waiting, and the opening stage once one is picked.
+ * `/collection/shop`: coins and where they come from, the packs waiting, then two shelves: single items
+ * (`shop-items.tsx`) and the three packs with their odds and pity count. Opening a pack takes the stage on top.
  */
 export function ItemShopPage() {
   const { href } = usePlazaLocation();
   const me = useMe();
   const name = me.data?.display_name || me.data?.name || "You";
   const packs = useItemPacks();
+  const collection = useCollectionMe();
+  const [params, setParams] = useSearchParams();
+  const tab = params.get("tab") === "packs" ? "packs" : "items";
   const [current, setCurrent] = useState<ItemPackView | null>(null);
   const owned = useMemo(() => new Set((packs.data?.owned ?? []).map((o) => o.key)), [packs.data]);
   const waiting = useMemo(() => (packs.data?.packs ?? []).filter((p) => p.id !== current?.id), [packs.data, current]);
@@ -146,11 +191,11 @@ export function ItemShopPage() {
 
   return (
     <div className="tcg-root flex flex-col gap-3">
-      <PageHeader title="Item packs" back={{ to: href("/collection"), label: "Collection" }} />
+      <PageHeader title="Shop" back={{ to: href("/collection"), label: "Collection" }} />
       {packs.isPending && <Skeleton className="h-96 rounded-xl bg-layer-1" aria-label="Loading" />}
       {packs.isError && (
         <Card>
-          <p className="text-13 text-danger-primary">Could not load your item packs.</p>
+          <p className="text-13 text-danger-primary">Could not load the shop.</p>
           <Button className="mt-3" variant="outline" size="sm" onClick={() => void packs.refetch()}>
             Try again
           </Button>
@@ -169,19 +214,7 @@ export function ItemShopPage() {
       )}
       {packs.data && (
         <>
-          <Card className="flex flex-wrap items-center gap-x-6 gap-y-2" data-testid="coin-balance">
-            <div className="flex items-center gap-2">
-              <Coins className="size-6 text-[#e0a526]" aria-hidden />
-              <span className="text-24 font-semibold">{packs.data.coins.balance}</span>
-              <span className="text-13 text-secondary">coins</span>
-            </div>
-            <p className="min-w-60 flex-1 text-12 text-secondary">
-              1 coin for every {WORK_XP_PER_COIN} work XP. A starting balance came from this year's work (up to{" "}
-              {STARTING_COINS_CAP}). Duplicates can drop and pay nothing back; the pity guarantee still holds. Spending
-              coins never lowers your XP or level. Packs also come free with level-ups, achievements, every{" "}
-              {DAILY_ITEM_EVERY}th day of a daily pack streak and season rewards.
-            </p>
-          </Card>
+          <CoinCard coins={packs.data.coins} />
           {waiting.length > 0 && (
             <Card className="flex flex-wrap items-center gap-3" data-testid="item-packs-waiting">
               <div className="flex gap-1">
@@ -197,19 +230,49 @@ export function ItemShopPage() {
               </Button>
             </Card>
           )}
-          <div className="grid gap-3 lg:grid-cols-3">
-            {ITEM_PACK_KINDS.map((kind) => (
-              <PackOffer
-                key={kind}
-                kind={kind}
-                coins={packs.data.coins.balance}
-                dry={packs.data.dry[kind] ?? 0}
-                owned={owned}
-                name={name}
-                onBought={(pack) => setCurrent(pack)}
-              />
-            ))}
-          </div>
+          <Tabs
+            value={tab}
+            onValueChange={(next) => setParams(next === "packs" ? { tab: "packs" } : {}, { replace: true })}
+          >
+            <TabsList aria-label="Shop">
+              <TabsTrigger value="items">Items</TabsTrigger>
+              <TabsTrigger value="packs">Packs</TabsTrigger>
+            </TabsList>
+            <TabsContent value="items">
+              {collection.data ? (
+                <ShopItems data={collection.data} name={name} coins={packs.data.coins.balance} />
+              ) : collection.isError ? (
+                <Card>
+                  <p className="text-13 text-danger-primary">Could not load the items.</p>
+                  <Button className="mt-3" variant="outline" size="sm" onClick={() => void collection.refetch()}>
+                    Try again
+                  </Button>
+                </Card>
+              ) : (
+                <Skeleton className="h-96 rounded-xl bg-layer-1" aria-label="Loading" />
+              )}
+            </TabsContent>
+            <TabsContent value="packs">
+              <p className="text-13 text-secondary">
+                A pack is cheaper than an item, but you do not choose what is in it. Duplicates can drop and pay nothing
+                back. Packs also come free with level-ups, achievements, every {DAILY_ITEM_EVERY}th day of a daily pack
+                streak and season rewards.
+              </p>
+              <div className="grid gap-3 lg:grid-cols-3">
+                {ITEM_PACK_KINDS.map((kind) => (
+                  <PackOffer
+                    key={kind}
+                    kind={kind}
+                    coins={packs.data.coins.balance}
+                    dry={packs.data.dry[kind] ?? 0}
+                    owned={owned}
+                    name={name}
+                    onBought={(pack) => setCurrent(pack)}
+                  />
+                ))}
+              </div>
+            </TabsContent>
+          </Tabs>
         </>
       )}
     </div>

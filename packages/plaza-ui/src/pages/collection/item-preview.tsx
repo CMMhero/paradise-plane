@@ -5,7 +5,6 @@ import {
   inventoryItem,
   titleDef,
   type EquippedStyles,
-  type LobbyAvatar,
   type ShowcaseItem,
 } from "@plaza/contracts";
 import { Lock } from "lucide-react";
@@ -16,6 +15,7 @@ import { ParadiseMark } from "../../components/cards/paradise-mark";
 import { TrophyCup, type CupTone } from "../../components/cards/trophy-cup";
 import { AvatarBorder, ProfileFrame, StyledName } from "../../components/cosmetics";
 import { Avatar, AvatarFallback } from "../../components/ui/avatar";
+import { withPart } from "../../features/lobby/avatar-parts";
 import { AvatarThumb } from "../../features/lobby/avatar-preview";
 import type { ThumbZoom } from "../../features/lobby/avatar-thumbs";
 import { useLobbyMe } from "../../features/lobby/use-lobby";
@@ -121,7 +121,7 @@ function LookPreview({ id, size }: { id: string; size: PreviewSize }) {
         {titleDef(parts.value)?.name ?? parts.value}
       </span>
     );
-  const avatar = { ...(own?.avatar ?? DEFAULT_AVATAR), [parts.field]: parts.value } as LobbyAvatar;
+  const avatar = withPart(own?.avatar ?? DEFAULT_AVATAR, parts.field, parts.value);
   const zoom = LOOK_ZOOM[parts.field] ?? "body";
   return <AvatarThumb avatar={avatar} initials="" photo={null} zoom={zoom} size={LOOK_PX[size]} />;
 }

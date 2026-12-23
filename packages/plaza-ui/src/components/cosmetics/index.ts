@@ -6,6 +6,7 @@ export { stylesOf, useOwnStyles, usePeopleStyles } from "./use-people-styles";
 export {
   applyNameFill,
   clearNameFill,
+  drawNameText,
   lobbyNameStyle,
   lobbyTitle,
   nameStyleCanvas,

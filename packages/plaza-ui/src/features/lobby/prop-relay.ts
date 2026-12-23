@@ -1,3 +1,5 @@
+import { heardPanelStation } from "./panel-stations";
+import { markShared, noteTouch, TOUCH_ONLY } from "./touch";
 import {
   objectById,
   type LobbyFacing,
@@ -41,6 +43,7 @@ const keyOf = (object: Pick<RoomObject, "kind" | "bind">) =>
 /** Plugs in what others see when someone plays with props of `key` (`prop:duck`). Returns the unplug. */
 export function registerPropReplay(key: string, replay: PropReplay): () => void {
   replays.set(key, replay);
+  markShared(key);
   return () => {
     if (replays.get(key) === replay) replays.delete(key);
   };
@@ -53,6 +56,10 @@ export function registerPropReplay(key: string, replay: PropReplay): () => void 
 export function replayProp(room: LobbyRoomDef, event: LobbyPropEvent, you: string | null, now: number): boolean {
   if (event.sub === you) return false;
   const object = objectById(room, event.object);
+  // Someone at the arcade or the keyboard, or only a hand on a thing (panel-stations.ts, touch.ts).
+  if (object && heardPanelStation(object, event.sub, event.seed, now)) return true;
+  if (object) noteTouch(event.sub, object, now);
+  if (event.seed === TOUCH_ONLY) return true;
   const replay = object ? replays.get(keyOf(object)) : undefined;
   if (!object || !replay) return false;
   replay({

@@ -4,10 +4,13 @@ import { requestThumb, thumbKey, type ThumbZoom } from "./avatar-thumbs";
 import { drawContactShadow, drawFigure } from "./figure-draw";
 import { FALLBACK_FONT, watchFont } from "./lobby-font";
 import { photoCache } from "./photo-cache";
+import { paintPetThumb } from "./pet-preview";
 
 /** The preview turns to show every side: front, right, back, left. */
 const TURN: LobbyFacing[] = ["down", "right", "up", "left"];
 const TURN_MS = 1_600;
+/** Thirty frames a second are plenty for a walk on the spot, on a 120 Hz phone too. */
+const FRAME_MS = 1000 / 30 - 4;
 
 /**
  * The character as the room draws it, turning slowly and walking on the spot, for the customiser.
@@ -46,8 +49,11 @@ export function AvatarPreview({
     );
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     let raf = 0;
-    const frame = () => {
+    let last = -Infinity;
+    const frame = (ts: number) => {
       raf = requestAnimationFrame(frame);
+      if (ts - last < FRAME_MS) return;
+      last = ts;
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       const px = Math.round(size * dpr);
       if (canvas.width !== px) {
@@ -107,6 +113,8 @@ const ZOOM: Record<ThumbZoom, { span: number; cy: number }> = {
   legs: { span: AVATAR_RADIUS * 1.6, cy: AVATAR_RADIUS * 0.4 },
   head: { span: AVATAR_RADIUS * 2.8, cy: -AVATAR_RADIUS * 1.2 },
   face: { span: AVATAR_RADIUS * 1.9, cy: -AVATAR_RADIUS * 0.85 },
+  /** The companion alone (`paintPetThumb`). */
+  pet: { span: AVATAR_RADIUS * 1.62, cy: AVATAR_RADIUS * 0.42 },
 };
 export type { ThumbZoom };
 
@@ -167,6 +175,10 @@ export function AvatarThumb({
         const { span, cy } = ZOOM[zoom];
         const k = side / span;
         ctx.setTransform(k, 0, 0, k, side / 2, side / 2 - cy * k);
+        if (zoom === "pet") {
+          paintPetThumb(ctx, live.current.avatar);
+          return;
+        }
         drawFigure(ctx, {
           ...live.current,
           facing: "down",

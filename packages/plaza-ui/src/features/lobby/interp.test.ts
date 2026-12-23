@@ -114,6 +114,52 @@ describe("others, drawn in the past", () => {
   });
 });
 
+describe("after a sleep or a dead line", () => {
+  /** Someone walks on while this browser hears nothing from 1 s to `until`; how long after that it shows them where they are. */
+  function recovery(until: number, frames: "running" | "asleep") {
+    const timeline = createTimeline();
+    const track = createTrack({ t: 0, x: 0, y: 0, f: "right" });
+    const at = (t: number) => Math.min(t, until + 1_000) * 0.05;
+    let next = 0;
+    for (let now = 0; now < until + 20_000; now += FRAME_MS) {
+      const stalled = now > 1_000 && now < until;
+      for (; !stalled && next + 60 <= now; next += TICK_MS) {
+        observe(timeline, next, now);
+        insertSample(track, { t: next, x: at(next), y: 0, f: "right" }, timeline.renderT);
+      }
+      if (stalled && frames === "asleep") continue;
+      const renderT = renderTime(timeline, now);
+      const { x } = poseAt(track, renderT, FRAME_MS);
+      if (now >= until && at(now) - x < 14) return now - until;
+    }
+    return Infinity;
+  }
+  test.each([
+    [1_800, "running"],
+    [3_000, "running"],
+    [9_000, "running"],
+    [61_000, "running"],
+    [61_000, "asleep"],
+    [3_600_000, "asleep"],
+  ] as const)("silent until %i ms (frames %s): right again within about a second", (until, frames) => {
+    expect(recovery(until, frames)).toBeLessThan(1_300);
+  });
+
+  test("the device's clock set back does not freeze everyone", () => {
+    const timeline = createTimeline();
+    for (let t = 0; t < 3_000; t += TICK_MS) {
+      observe(timeline, t, t + 50);
+      renderTime(timeline, t + 50);
+    }
+    let shown = 0;
+    for (let t = 3_000; t < 4_000; t += TICK_MS) {
+      observe(timeline, t, t + 50 - 30_000);
+      shown = renderTime(timeline, t + 50 - 30_000);
+    }
+    expect(shown).toBeGreaterThan(3_500);
+  });
+});
+
 describe("a track", () => {
   const sample = (t: number, x: number): Sample => ({ t, x, y: 0, f: "right" });
 

@@ -6,6 +6,27 @@ Date format: YYYY-MM-DD. Commit references point to this repository.
 
 ---
 
+## 2026-12-24
+
+### Version 2.46.0
+
+- **2.45.0 to 2.46.0, minor.** Plaza 2.46.0 vendored into Space. No Space
+  migration; Plaza migrations 0134 and 0140, both additive. Deploy Plaza and
+  Space together. Why minor: a single-item shop, new unlock rules and a large
+  lobby release.
+  - Plaza: lobby positions repair themselves after a lost connection or a
+    sleeping tab; trains walk tight on the leader's path; riders move with
+    whoever carries them.
+  - Plaza: on phones, holding the action button lists everything in reach; the
+    person card has follow, carry and eleven things to do together.
+  - Plaza: gym machines, tables and desks are used with the figure's own body;
+    animals, toys and worn items move naturally.
+  - Plaza: 14 toys, 10 pets with coats, accessories and names, 50 look parts, 19
+    borders, 13 name styles.
+  - Plaza: single items for coins, combined unlock rules, daily game XP by
+    performance (up to 40 a week), and more that counts for the streak.
+  - Plaza: smoother lobby on phones.
+
 ## 2026-12-23
 
 ### Version 2.45.0

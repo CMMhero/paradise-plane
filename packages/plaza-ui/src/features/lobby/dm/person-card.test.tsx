@@ -120,16 +120,21 @@ test("one action left fills the row", async () => {
 test("emotes sit in an even grid that wraps instead of overflowing, placed by placeCard", async () => {
   const view = await render();
   const grid = view.card.querySelector<HTMLElement>("[aria-label='Say hello']")!;
-  expect(grid.className).toContain("grid-cols-[repeat(auto-fill,minmax(4.5rem,1fr))]");
+  expect(grid.className).toContain("grid-cols-[repeat(auto-fill,minmax(3.75rem,1fr))]");
   const emotes = [...grid.querySelectorAll("button")];
   expect(emotes.map((button) => button.textContent?.replace(/\p{Extended_Pictographic}/gu, "").trim())).toEqual([
     "Wave",
     "High five",
+    "Hug",
+    "Fist bump",
+    "Dance",
+    "Cheer on",
+    "Poke",
     "Pat",
   ]);
   for (const button of emotes) expect(button.className).toContain("min-w-0");
   emotes[2]!.click();
-  expect(view.actions).toEqual(["pat"]);
+  expect(view.actions).toEqual(["hug"]);
   await view.unmount();
 });
 

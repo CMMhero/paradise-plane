@@ -1,10 +1,10 @@
-import { adminOnlyRoom, type LobbyRoomId } from "@plaza/contracts";
+import { adminOnlyRoom, TRAIN_GAP, type LobbyRoomId } from "@plaza/contracts";
 
 /**
- * `/follow`: walking behind someone, driven by this browser. Each frame the canvas asks
+ * `/follow`: walking behind someone. This browser only gets you to them: each frame the canvas asks
  * `followAction` what to do and walks with the normal, checked walking (`walkTo`, and a map
- * journey through doors when they change rooms), so the server sees nothing new and they get no
- * notification. It stops on any movement input, `/unfollow`, `/follow` with no name, or when they
+ * journey through doors when they change rooms). Within reach of the path they walked, the server
+ * takes over and walks you along it in line (lobby-train.ts), out through doors too. It stops on any movement input, `/unfollow`, `/follow` with no name, or when they
  * leave the lobby, go away, or go somewhere you may not.
  *
  * Pure apart from one module-level store, like map-journey.ts, so the decision is tested alone.
@@ -15,12 +15,12 @@ type Point = { x: number; y: number };
 export type Following = { sub: string; name: string };
 export type FollowStop = "moved" | "asked" | "left" | "away" | "admins" | "no_way";
 
-/** How far behind them to stand, in room units (a tile is 32). */
-export const FOLLOW_GAP = 40;
-/** Within this, two tiles, you stand still: no walking at all. */
-export const FOLLOW_NEAR = 64;
+/** How far behind them to stand, in room units: a place in the line. */
+export const FOLLOW_GAP = TRAIN_GAP;
+/** Within this you stand still: no walking at all. */
+export const FOLLOW_NEAR = TRAIN_GAP + 6;
 /** A new goal at most this often, and only once theirs moved this far: no stream of walks. */
-export const FOLLOW_RETARGET_MS = 400;
+export const FOLLOW_RETARGET_MS = 200;
 export const FOLLOW_MOVE = 16;
 
 let current: Following | null = null;
@@ -83,42 +83,6 @@ export function behind(you: Point, them: Point, gap = FOLLOW_GAP): Point {
   const length = Math.hypot(dx, dy);
   if (length < 0.01) return { x: them.x, y: them.y + gap };
   return { x: them.x + (dx / length) * gap, y: them.y + (dy / length) * gap };
-}
-
-type InTrain = { sub: string; following?: { sub: string; t: number } | null };
-
-/**
- * Whom to walk behind so that everyone following the same person lines up as a train: the one just
- * ahead of you. The line is the leader, then each follower (first come first) with their own
- * followers right behind them. Everyone works it out alike from what the room shares; a loop of
- * people following each other, or a leader in another room, leaves you behind the leader.
- */
-export function trainAhead(people: readonly InTrain[], leader: string, you: string): string {
-  // The head of the train: up from your leader while they follow someone here.
-  const by = new Map(people.map((one) => [one.sub, one]));
-  let head = leader;
-  const up = new Set([you]);
-  while (!up.has(head)) {
-    up.add(head);
-    const next = by.get(head)?.following?.sub;
-    if (!next || !by.has(next)) break;
-    if (up.has(next)) return leader;
-    head = next;
-  }
-  const line: string[] = [];
-  const seen = new Set<string>();
-  const join = (sub: string) => {
-    if (seen.has(sub)) return;
-    seen.add(sub);
-    line.push(sub);
-    people
-      .filter((one) => one.following?.sub === sub)
-      .sort((a, b) => a.following!.t - b.following!.t || (a.sub < b.sub ? -1 : 1))
-      .forEach((one) => join(one.sub));
-  };
-  join(head);
-  const at = line.indexOf(you);
-  return at > 0 ? line[at - 1]! : leader;
 }
 
 /** What to do this frame while following. */

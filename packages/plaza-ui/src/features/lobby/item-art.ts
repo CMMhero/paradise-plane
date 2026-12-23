@@ -359,10 +359,21 @@ export function paintFan(ctx: Ctx, spin = 0, running = false) {
   cel(ctx, C(0, -2, 2.1), "#f0553e", 0.7);
 }
 
-/** A spiral sketch pad with a doodle and a pencil; `t` draws the line. */
-export function paintPad(ctx: Ctx, t = 0) {
+/** A spiral sketch pad with a doodle and a pencil. */
+export function paintPad(ctx: Ctx) {
   ctx.save();
   ctx.rotate(-0.09);
+  paintPadSheet(ctx);
+  ctx.save();
+  ctx.translate(6, 3);
+  ctx.rotate(-0.6);
+  paintPencil(ctx);
+  ctx.restore();
+  ctx.restore();
+}
+
+/** The pad alone; `ink` 0..1 is how much of the doodle's line is drawn. */
+export function paintPadSheet(ctx: Ctx, ink = 1) {
   // The cover's rim shows lit at the top and left, in shade at the right and bottom.
   cel(ctx, RR(-8.6, -10, 16.4, 20.4, 2.2), "#e8513e", 1.3);
   ctx.fillStyle = "#fffaf0";
@@ -371,27 +382,33 @@ export function paintPad(ctx: Ctx, t = 0) {
   // A sun and a hill, then the line being drawn.
   ring(ctx, -3.4, -4.4, 1.9, 0.9, "#f6ad1d");
   line(ctx, 1, "#3fae62", -6, 6.4, -2.6, 1.6, 0, 4.4, 2.6, 0.4, 5.6, 6.4);
-  const wiggle = t > 0 ? Math.sin(t * TAU * 6) * 2 : 0;
   ctx.strokeStyle = "#3a6fe0";
   ctx.lineWidth = 0.9;
   ctx.beginPath();
-  ctx.moveTo(-5, 8);
-  ctx.bezierCurveTo(-2, 4 + wiggle, 1, 11, 5, 7 - wiggle);
+  for (let i = 0; i <= 24 * ink; i++) {
+    const [x, y] = doodleAt(i / 24);
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
   ctx.stroke();
   // Spiral binding.
   for (let i = 0; i < 6; i++) ring(ctx, -5.6 + i * 2.3, -8.8, 1.1, 0.8, "#9aa2ae", Math.PI * 0.6, Math.PI * 2.4);
-  // Pencil across the corner.
-  ctx.save();
-  ctx.translate(6 + wiggle * 0.4, 3);
-  ctx.rotate(-0.6);
+}
+
+/** The doodle's line, 0..1 along it: loops across the foot of the sheet (the pencil's tip follows it). */
+export const doodleAt = (k: number): [number, number] => [
+  -5.4 + k * 10.6 + Math.sin(k * TAU * 3) * 1.1,
+  7.2 - Math.cos(k * TAU * 3) * 1.3,
+];
+
+/** A pencil, tip down at (0, 6.6). */
+export function paintPencil(ctx: Ctx) {
   ctx.fillStyle = "#f3cf9e";
   poly(ctx, -1.4, 3.5, 1.4, 3.5, 0, 6.4);
   ctx.fillStyle = "#2f2f36";
   poly(ctx, -0.5, 5.4, 0.5, 5.4, 0, 6.6);
   cel(ctx, RR(-1.4, -8, 2.8, 11.5, 0.7), "#ffc72c", 1);
   cel(ctx, RR(-1.4, -9.6, 2.8, 2.4, 1.1), "#f58c98", 0.8);
-  ctx.restore();
-  ctx.restore();
 }
 
 export function paintPaperPlane(ctx: Ctx) {
@@ -411,8 +428,8 @@ export function paintPaperPlane(ctx: Ctx) {
   ctx.restore();
 }
 
-/** A snow globe on a wooden plinth; `t` through a shake sends the flakes round. */
-export function paintSnowGlobe(ctx: Ctx, t = 0) {
+/** A snow globe on a wooden plinth. `loose` leaves the flakes out: item-moves.ts drops its own. */
+export function paintSnowGlobe(ctx: Ctx, loose = false) {
   cel(ctx, P(-7.6, 5, 7.6, 5, 9, 11, -9, 11), "#9a5f36", 1.4, () => {
     ctx.fillStyle = "#f2c75a";
     ctx.fillRect(-4, 7.6, 8, 1.6);
@@ -441,13 +458,12 @@ export function paintSnowGlobe(ctx: Ctx, t = 0) {
     ctx.fillStyle = "#2a2430";
     circle(ctx, 3.1, -1.6, 0.32);
     circle(ctx, 4.2, -1.6, 0.32);
+    if (loose) return;
     ctx.fillStyle = "#fff";
     for (let i = 0; i < 14; i++) {
-      // A fixed scatter; shaken, each flake circles and falls back.
-      const a = i * 2.4 + (t > 0 ? Math.sin(t * Math.PI) * (3 + (i % 3)) : 0);
+      const a = i * 2.4;
       const r = 1.6 + ((i * 37) % 62) / 10;
-      const fall = t > 0 ? ((t * 2 + i / 14) % 1) * 3 : 0;
-      circle(ctx, Math.cos(a) * r, -2 + Math.sin(a) * r * 0.85 + fall * (1 - r / 9), i % 3 ? 0.55 : 0.8);
+      circle(ctx, Math.cos(a) * r, -2 + Math.sin(a) * r * 0.85, i % 3 ? 0.55 : 0.8);
     }
   });
 }
@@ -580,8 +596,31 @@ export function paintCrane(ctx: Ctx, flap = 0) {
   poly(ctx, -3.4, tip, 3.8, 3.5, 0, 3.5);
 }
 
+/** The wand alone: its handle ends at (0, 8), the ring is centred on (0, -6). */
+export function paintWand(ctx: Ctx) {
+  line(ctx, 1.7, "#f8b738", 0, 8, 0, -2.6);
+  ring(ctx, 0, -6, 3.4, 1.6, "#f8b738");
+}
+
+/** The bottle alone, standing on (0, 5.5). */
+export function paintBubbleBottle(ctx: Ctx) {
+  ctx.save();
+  ctx.translate(4.8, -5.5);
+  bubbleBottle(ctx);
+  ctx.restore();
+}
+
 /** A bubble bottle and wand with a bubble or two. */
 export function paintBubbleWand(ctx: Ctx) {
+  bubbleBottle(ctx);
+  line(ctx, 1.5, "#f8b738", -1, 9, 4, -1);
+  ring(ctx, 5.4, -4, 3.4, 1.5, "#f8b738");
+  paintBubble(ctx, 4.6, -10, 2);
+  paintBubble(ctx, 9.6, -7.4, 2.4);
+  paintBubble(ctx, -1.4, -8.6, 1.3);
+}
+
+function bubbleBottle(ctx: Ctx) {
   cel(ctx, RR(-9, 0, 8.4, 11, 2.2), "#3cc9cf", 1.6, () => {
     ctx.fillStyle = "#fff6e6";
     ctx.fillRect(-9, 3.6, 8.4, 3.8);
@@ -589,11 +628,6 @@ export function paintBubbleWand(ctx: Ctx) {
     circle(ctx, -4.8, 5.5, 1.3);
   });
   cel(ctx, RR(-7.4, -2.6, 5.2, 3.2, 1), "#f04e8f", 0.8);
-  line(ctx, 1.5, "#f8b738", -1, 9, 4, -1);
-  ring(ctx, 5.4, -4, 3.4, 1.5, "#f8b738");
-  paintBubble(ctx, 4.6, -10, 2);
-  paintBubble(ctx, 9.6, -7.4, 2.4);
-  paintBubble(ctx, -1.4, -8.6, 1.3);
 }
 
 /** One soap bubble at (x, y): a pale film, a hard deeper crescent away from the light, one flat window. */

@@ -231,7 +231,8 @@ export function FittingFitPage() {
             }
             share={today.share}
             stats={card.stats}
-            xp={card.xp}
+            game="fitting-fit"
+            card={card}
             highlight={today.won_label ?? undefined}
           />
         )}

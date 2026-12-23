@@ -20,6 +20,11 @@ export type InteractView = {
   scale: number;
   /** Your feet, in room units. */
   self: Point | null;
+  /** Everyone as drawn (you too), feet in room units, for hints that keep off faces and name tags. */
+  people?: readonly { sub: string; pos: Point }[];
+  you?: string | null;
+  /** Someone is on your back: your own name tag hangs under your feet. */
+  carrying?: boolean;
   stage: { width: number; height: number };
 };
 

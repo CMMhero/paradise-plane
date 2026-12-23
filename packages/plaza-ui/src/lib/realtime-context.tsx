@@ -63,9 +63,11 @@ function wakeOnReturn(client: RealtimeClient): () => void {
     if (!document.hidden) client.wake();
   };
   window.addEventListener("online", wake);
+  window.addEventListener("pageshow", wake);
   document.addEventListener("visibilitychange", onVisibility);
   return () => {
     window.removeEventListener("online", wake);
+    window.removeEventListener("pageshow", wake);
     document.removeEventListener("visibilitychange", onVisibility);
   };
 }

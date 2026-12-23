@@ -37,6 +37,8 @@ const lock = (field: LockedPart["field"], value: string, level = 3): LockedPart 
   seasons: [],
   badge: null,
   pack: null,
+  price: null,
+  requirement: "",
 });
 
 test("racks stand at the lobby entrance, the rest area door, the garden gate and the musholla; mirrors in the lobby, rest area and pantry", () => {

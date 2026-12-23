@@ -12,6 +12,7 @@ import {
   parkedVehicles,
   TRUCK_TAIL_X,
   vehiclesIn,
+  type VehiclePose,
   yardStatus,
 } from "./vehicles";
 
@@ -55,6 +56,23 @@ describe("the garage's deliveries", () => {
     expect(forklift(at(10)).speed).toBe(0);
   });
 
+  test("nothing jolts: every vehicle's spot, tilt, bounce, doors and forks move a little every frame", () => {
+    const last = new Map<string, VehiclePose>();
+    const most = { x: 5, pitch: 0.004, bob: 0.75, doors: 0.05, lift: 0.05 };
+    const jolts: string[] = [];
+    for (let s = 0; s < CYCLE_S; s += 1 / 60) {
+      for (const v of vehiclesIn("garage", at(s))) {
+        const was = last.get(v.id);
+        last.set(v.id, v);
+        // Out of sight past the wall it may start over.
+        if (!was || v.x <= 0 || was.x <= 0 || v.x >= 1_700) continue;
+        for (const [key, limit] of Object.entries(most) as [keyof typeof most, number][])
+          if (Math.abs(v[key] - was[key]) > limit) jolts.push(`${v.id} ${key} at ${s.toFixed(2)}`);
+      }
+    }
+    expect(jolts).toEqual([]);
+  });
+
   test("parked vehicles stand on the room's blocks; the lane is the dock's keep-clear box", () => {
     const garage = roomById("garage");
     for (const v of parkedVehicles(at(0))) expect(isBlocked(garage, { x: v.x, y: v.y - 10 }), v.id).toBe(true);
@@ -78,6 +96,18 @@ describe("the receptionist", () => {
     expect(receptionistPose(9_000, [], false).facing).toBe("left");
     expect(receptionistPose(11_000, [], false).facing).toBe("right");
     expect(receptionistPose(70, [{ x: 500, y: 340 }], false)).toMatchObject({ typing: false, facing: "left" });
-    expect(receptionistPose(70, [{ x: 500, y: 340 }], true)).toEqual({ facing: "down", typing: false, wave: 0 });
+    expect(receptionistPose(70, [{ x: 500, y: 340 }], true)).toMatchObject({ facing: "down", typing: false, wave: 0 });
+  });
+
+  test("she notices first, waves, then listens, and looks up at someone further off without stopping", () => {
+    const visitor = [{ x: 640, y: 330 }];
+    expect(receptionistPose(5_000, visitor, false, 100)).toMatchObject({ typing: false, wave: 0 });
+    expect(receptionistPose(5_000, visitor, false, 1_000).wave).toBeGreaterThan(0);
+    expect(receptionistPose(5_000, visitor, false, 4_000)).toMatchObject({ typing: false, wave: 0 });
+    expect(receptionistPose(5_000, visitor, false, 12_000).wave).toBeGreaterThan(0);
+    expect(receptionistPose(5_000, [{ x: 420, y: 330 }], false)).toMatchObject({ typing: true, facing: "left" });
+    // On the line between two ways of facing she keeps the one she has.
+    expect(receptionistPose(5_000, [{ x: 610, y: 330 }], false, 0, "left").facing).toBe("left");
+    expect(receptionistPose(5_000, [{ x: 610, y: 330 }], false, 0, "down").facing).toBe("down");
   });
 });

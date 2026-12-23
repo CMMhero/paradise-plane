@@ -362,3 +362,20 @@ describe("deep zoom", () => {
     expect(far.y).toBeCloseTo(lounge.size.height - (phone.height - 68) / scale / 2);
   });
 });
+
+test("a borrowed zoom is the person's to change, is never saved, and gives the old one back", async () => {
+  const saved: number[] = [];
+  const zoom = createZoomStore(1.5, (value) => saved.push(value), 0);
+  const giveBack = zoom.borrow(1);
+  expect(zoom.get()).toBe(1);
+  zoom.set(2.2);
+  expect(zoom.get()).toBe(2.2);
+  await new Promise((done) => setTimeout(done, 10));
+  giveBack();
+  giveBack();
+  expect(zoom.get()).toBe(1.5);
+  expect(saved).toEqual([]);
+  zoom.set(1.8);
+  await new Promise((done) => setTimeout(done, 10));
+  expect(saved).toEqual([1.8]);
+});

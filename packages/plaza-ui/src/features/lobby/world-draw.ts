@@ -1,3 +1,4 @@
+import { boxInView, viewBox } from "./cull";
 import { guarded } from "./draw-guard";
 import {
   AVATAR_RADIUS,
@@ -108,9 +109,16 @@ function drawObjectEffect(ctx: CanvasRenderingContext2D, scene: Scene, object: R
       return;
     case "vending":
       if (use) {
+        // Pushed off its shelf, it falls and rattles in the tray until a hand takes it (touch.ts).
+        const s = use.progress * 2;
+        if (s > 1.3) return;
+        const fall = Math.max(0, s - 0.25);
+        const tray = y + h * 0.84;
+        const top = y + 16;
+        const g = Math.min(1, fall / 0.42);
+        const bounce = g < 1 ? 0 : Math.abs(Math.sin((fall - 0.42) * 16)) * 4 * Math.exp(-(fall - 0.42) * 8);
         ctx.fillStyle = "#e9b824";
-        const drop = Math.min(1, use.progress * 2);
-        ctx.fillRect(x + w * 0.3, y + 16 + drop * h * 0.62, w * 0.14, h * 0.07);
+        ctx.fillRect(x + w * 0.3, top + (tray - top) * g * g - bounce, w * 0.14, h * 0.06);
       }
       return;
     case "screen": {
@@ -148,26 +156,28 @@ function drawObjectEffect(ctx: CanvasRenderingContext2D, scene: Scene, object: R
 }
 
 const CULL_MARGIN = 140;
+/** Kinds that never draw past their own box, and cost enough to be skipped the moment they are out of sight. */
+const TIGHT: ReadonlySet<RoomObject["kind"]> = new Set(["aquarium"]);
+/** The floor shadow under a tank pokes out this far. */
+const TIGHT_MARGIN = 10;
 
 /** Effects of objects in use and anything handlers draw on their objects. Before people, so people stand in front. */
 export function drawObjects(ctx: CanvasRenderingContext2D, scene: Scene) {
+  const { camera, view } = scene;
+  const seen = viewBox(camera, view);
   drawAmbientBelow(ctx, scene);
-  drawSunlight(ctx, scene.room, scene.now, scene.reducedMotion);
+  drawSunlight(ctx, scene.room, scene.now, scene.reducedMotion, seen);
   drawWindowWeather(ctx, scene.room, scene.now, scene.reducedMotion);
   drawCeilingCameras(ctx, scene.room, scene.now, scene.reducedMotion);
   // The garage's trucks and forklift, the lobby's receptionist (v2.35).
-  drawVehicles(ctx, scene.room, scene.now, scene.reducedMotion);
+  drawVehicles(ctx, scene.room, scene.now, scene.reducedMotion, seen);
   drawReception(ctx, scene.room, { ...scene, people: scene.people.map((p) => p.pos) });
   // The garden's mini golf: flags, the windmill, everyone's balls and your aim (minigolf-draw.ts).
   drawMinigolf(ctx, scene.room, scene.now);
   // Objects well outside the camera are skipped (the margin covers glows and light that spill out).
-  const { camera, view } = scene;
-  const x0 = camera.x - CULL_MARGIN;
-  const y0 = camera.y - CULL_MARGIN;
-  const x1 = camera.x + view.width / camera.scale + CULL_MARGIN;
-  const y1 = camera.y + view.height / camera.scale + CULL_MARGIN;
   for (const object of scene.room.objects) {
-    if (object.x > x1 || object.y > y1 || object.x + object.w < x0 || object.y + object.h < y0) continue;
+    if (!boxInView(seen, object, TIGHT.has(object.kind) || object.bind === "fishtank" ? TIGHT_MARGIN : CULL_MARGIN))
+      continue;
     // A broken widget never takes the room down with it, nor leaves its canvas state behind.
     guarded(ctx, `object ${object.kind}`, () => drawObjectEffect(ctx, scene, object));
     const draw = objectHandler(object)?.draw;
@@ -205,7 +215,8 @@ export function tagLift(room: LobbyRoomDef, person: LobbyPerson): number {
  */
 export function drawStatus(ctx: CanvasRenderingContext2D, scene: Scene, drawn: DrawPerson) {
   const status = drawn.entry.person.status;
-  const live = status && Date.parse(status.until) > scene.now ? status : null;
+  // On a machine or at a table the body says it (stations.ts); a glyph would only cover the hands.
+  const live = status && !drawn.station && Date.parse(status.until) > scene.now ? status : null;
   const sub = drawn.entry.person.sub;
   // Presenting in the meeting room outranks anything held.
   const glyph = isPresenting(sub) ? "🖥️" : live ? STATUS_INFO[live.kind].glyph : isWatching(sub) ? "📺" : null;
@@ -215,5 +226,6 @@ export function drawStatus(ctx: CanvasRenderingContext2D, scene: Scene, drawn: D
   ctx.font = canvasFont(scene.font, R * 0.85);
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(glyph, drawn.pos.x + R * 0.95, drawn.pos.y - R * 0.35 + bob);
+  const { pos, ride } = drawn;
+  ctx.fillText(glyph, pos.x + (ride?.dx ?? 0) + R * 0.95, pos.y - (ride?.lift ?? 0) - R * 0.35 + bob);
 }

@@ -40,6 +40,8 @@ const person = (sub: string, x = 100, y = 100): LobbyPerson => ({
 async function setup() {
   const channels = new Map<string, (message: ChannelMessage) => void>();
   const published: { channel: string; data: unknown }[] = [];
+  const wakes = { count: 0 };
+  let check = () => {};
   let statusListener: ((status: RealtimeStatus) => void) | null = null;
   const client: RealtimeClient = {
     subscribe(channel, listener) {
@@ -51,7 +53,7 @@ async function setup() {
       return channels.has(channel);
     },
     status: () => "open",
-    wake() {},
+    wake: () => void (wakes.count += 1),
     close() {},
   };
   const hold = (): RealtimeHold => ({
@@ -81,6 +83,10 @@ async function setup() {
       if (i >= 0) timers.splice(i, 1);
     },
     hidden: () => false,
+    every: (fn) => {
+      check = fn;
+      return () => (check = () => {});
+    },
     storage: null,
     now: () => clock.now,
   });
@@ -116,6 +122,11 @@ async function setup() {
     advance,
     events,
     release,
+    wakes,
+    /** The session's self-check, `n` times. */
+    check: (n: number) => {
+      for (let i = 0; i < n; i++) check();
+    },
     status: (next: RealtimeStatus) => statusListener?.(next),
   };
 }
@@ -172,6 +183,83 @@ describe("one room per person, in the browser", () => {
     applyEvent(state, { kind: "snapshot", you: "ana", people: [person("ana")], muted_until: null }, 0);
     expect(applyEvent(state, { kind: "update", person: person("gone") }, 10)).toBe("none");
     expect([...state.people.keys()]).toEqual(["ana"]);
+  });
+});
+
+describe("the room mends itself", () => {
+  const syncs = (t: Awaited<ReturnType<typeof setup>>) =>
+    t.published.filter((one) => (one.data as { kind: string }).kind === "sync").length;
+  const full = (n: number) => ({ kind: "tick", t: 1, moves: [], n });
+
+  test("in step: nothing is asked", async () => {
+    const t = await setup();
+    t.snapshot("lounge", "ana", [person("ana"), person("budi")]);
+    for (let i = 0; i < 20; i++) {
+      t.event("lobby:lounge", full(2));
+      t.check(1);
+    }
+    expect([syncs(t), t.wakes.count]).toEqual([0, 0]);
+    t.release();
+  });
+
+  test("the room falls silent: the socket is tested, then a snapshot asked for", async () => {
+    const t = await setup();
+    t.snapshot("lounge", "ana");
+    t.check(5);
+    expect(t.wakes.count).toBeGreaterThan(0);
+    expect(syncs(t)).toBeGreaterThan(0);
+    t.release();
+  });
+
+  test("someone missing or left over: a fresh snapshot puts it right", async () => {
+    const t = await setup();
+    t.snapshot("lounge", "ana", [person("ana"), person("ghost")]);
+    for (let i = 0; i < 3; i++) {
+      t.event("lobby:lounge", full(1));
+      t.check(1);
+    }
+    expect(syncs(t)).toBe(1);
+    t.snapshot("lounge", "ana", [person("ana")]);
+    t.event("lobby:lounge", full(1));
+    t.check(3);
+    expect(syncs(t)).toBe(1);
+    expect(roster(t.session)).toEqual(["ana"]);
+    t.release();
+  });
+
+  test("a snapshot that never comes, even when asked: the room is joined anew", async () => {
+    const t = await setup();
+    const first = t.channels.get("lobby:lounge");
+    t.check(9);
+    expect(t.channels.get("lobby:lounge")).toBeDefined();
+    expect(syncs(t)).toBeGreaterThan(0);
+    t.snapshot("lounge", "ana");
+    expect(t.session.getView().phase).toBe("in");
+    expect(first).toBeDefined();
+    t.release();
+  });
+
+  test("a snapshot that never can be read: rejoining backs off instead of looping", async () => {
+    const t = await setup();
+    let joins = 0;
+    const set = t.channels.set.bind(t.channels);
+    t.channels.set = (channel, listener) => {
+      if (channel === "lobby:lounge") joins += 1;
+      return set(channel, listener);
+    };
+    t.check(600);
+    expect(joins).toBeGreaterThan(2);
+    expect(joins).toBeLessThan(8);
+    t.release();
+  });
+
+  test("while the socket is down it waits for the socket", async () => {
+    const t = await setup();
+    t.snapshot("lounge", "ana");
+    t.status("reconnecting");
+    t.check(20);
+    expect([syncs(t), t.wakes.count]).toEqual([0, 0]);
+    t.release();
   });
 });
 
