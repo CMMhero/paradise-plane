@@ -689,7 +689,35 @@ Deleted, draft and triage items answer 404.
   "logged_minutes": 45,
   "approval_status": "approved",
   "approved_at": "2026-12-11T03:00:00+00:00",
-  "archived": false
+  "archived": false,
+  "comments": [{ "by": "<sub>", "at": "2026-12-08T02:00:00+00:00", "text": "...", "is_bot": false, "has_media": true }],
+  "worklogs": [{ "by": "<sub>", "at": "2026-12-08T03:00:00+00:00", "minutes": 45, "note": "..." }],
+  "xp": {
+    "description_has_media": false,
+    "attachments": [{ "by": "<sub>", "at": "2026-12-08T02:00:00+00:00", "on": "comment" }],
+    "link_count": 0,
+    "approvals": [
+      {
+        "status": "approved",
+        "requested_by": "<sub>",
+        "requested_at": "2026-12-09T08:12:00+00:00",
+        "by": "<sub>",
+        "at": "2026-12-11T03:00:00+00:00",
+        "note": "",
+        "seconds_since_previous": 42.5
+      }
+    ],
+    "due_changes": [
+      { "at": "2026-12-11T03:00:00+00:00", "by": "<sub>", "from": null, "to": "2026-12-09", "auto": true }
+    ],
+    "priority_changes": [{ "at": "2026-12-02T01:00:00+00:00", "from": "none", "to": "high" }],
+    "started_at": "2026-12-02T01:00:00+00:00",
+    "parent_id": null,
+    "sub_issues": [{ "id": "...", "name": "Order the seal" }],
+    "blocked_by": [{ "id": "...", "completed_at": null }],
+    "update_days": ["2026-12-01", "2026-12-08"],
+    "creator_month_items": 14
+  }
 }
 ```
 
@@ -715,6 +743,28 @@ Deleted, draft and triage items answer 404.
   asked), `pending`, `approved` or `rejected`. `approved_at` is when that
   request was approved, null otherwise.
 - `archived` is true when the item or its project is archived.
+- `comments` holds the newest 50 internal comments and `worklogs` the newest 30
+  time logs with a note, both oldest first, text cut to 500 characters. `[]`
+  when there are none, never null. System comments have `by: null`.
+- `xp` holds the raw facts Plaza's XP rules VX01_v2 read (`plane/plaza/fakta_xp.py`,
+  since 2.43). Space judges nothing here: no weight, no lateness.
+  - `due_changes` lists every due date change, oldest first. `auto` is true when
+    Space set or moved the date itself as the item finished (KEP-41), so Plaza
+    does not read it as a kept promise.
+  - `approvals` lists every request, oldest first. `note` is the approver's note
+    or rejection reason. `seconds_since_previous` is the time since that person's
+    previous decision on any item, null for their first.
+  - `attachments` lists uploaded files (newest 30, oldest first) with who, when
+    and where: on the `item`, in its `description` or in a `comment`. No names or
+    links.
+  - `started_at` is the first move into a started state, null when there was none.
+  - `blocked_by` lists the items this one waits for.
+  - `update_days` are the Asia/Jakarta days on which a person changed or commented
+    on the item. Changes by the system and by bots do not count.
+  - `creator_month_items` counts the items its creator made in the Asia/Jakarta
+    month this one was made in.
+  - A page of `issues/completed/` fetches all of this with a fixed number of
+    queries, whatever its size.
 
 **When an item counts as done for XP.** Grant when `state_group` is
 `completed` and `approval_status` is not `pending`. Nothing else is needed,
@@ -854,15 +904,35 @@ leave out drafts and triage. Rules:
   "timezone": "Asia/Jakarta",
   "organization": {
     "level": "staff",
-    "division": { "id": "...", "kode": "OPS", "nama": "Operations", "emoji": "🛠️",
-      "completed_items": 120, "my_completed": 14, "share": 0.1167, "rank": 3, "of": 9 },
+    "division": {
+      "id": "...",
+      "kode": "OPS",
+      "nama": "Operations",
+      "emoji": "🛠️",
+      "completed_items": 120,
+      "my_completed": 14,
+      "share": 0.1167,
+      "rank": 3,
+      "of": 9
+    },
     "departments": [
-      { "id": "...", "nama": "Maintenance", "level": "staff", "project_id": "...",
-        "completed_items": 60, "my_completed": 14, "share": 0.2333, "rank": 2, "of": 5 }
+      {
+        "id": "...",
+        "nama": "Maintenance",
+        "level": "staff",
+        "project_id": "...",
+        "completed_items": 60,
+        "my_completed": 14,
+        "share": 0.2333,
+        "rank": 2,
+        "of": 5
+      }
     ]
   },
   "items": {
-    "created": 22, "assigned": 31, "completed": 24,
+    "created": 22,
+    "assigned": 31,
+    "completed": 24,
     "by_state_group": { "backlog": 1, "unstarted": 3, "started": 2, "completed": 24, "cancelled": 1 },
     "first_created": { "ref": "PMP-3", "name": "...", "at": "2026-01-05T03:00:00+00:00" },
     "last_created": { "ref": "PMP-90", "name": "...", "at": "2026-12-15T03:00:00+00:00" },
@@ -878,8 +948,12 @@ leave out drafts and triage. Rules:
   "comments": 48,
   "worklog": { "entries": 12, "minutes": 480 },
   "rhythm": {
-    "active_days": 96, "longest_streak": 11, "busiest_weekday": 3, "busiest_month": 5,
-    "by_month": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "by_weekday": [0, 0, 0, 0, 0, 0, 0]
+    "active_days": 96,
+    "longest_streak": 11,
+    "busiest_weekday": 3,
+    "busiest_month": 5,
+    "by_month": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    "by_weekday": [0, 0, 0, 0, 0, 0, 0]
   }
 }
 ```

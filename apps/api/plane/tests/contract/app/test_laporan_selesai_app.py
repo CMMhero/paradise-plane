@@ -36,6 +36,7 @@ from plane.db.models import (
     User,
     WorkspaceMember,
 )
+from plane.utils.ketepatan_waktu import ketepatan
 from plane.utils.laporan_selesai import (
     PERIODE_30_HARI,
     PERIODE_7_HARI,
@@ -44,7 +45,6 @@ from plane.utils.laporan_selesai import (
     TANPA_TENGGAT,
     TEPAT_WAKTU,
     TERLAMBAT,
-    ketepatan,
     rentang_periode,
 )
 
@@ -80,7 +80,7 @@ def _tugas(project, state, nama=None, tenggat=None, selesai_pada=None, penanggun
     issue.save()
     # update(), bukan save(): save() mengisi tenggat otomatis dan completed_at = sekarang.
     # Dibuat sebulan lalu kecuali disebut: tugas selalu dicatat sebelum selesai, dan
-    # tenggat efektif = max(tenggat, hari dicatat) (`utils/ketepatan_waktu.py`).
+    # yang dicatat sesudah tenggatnya tidak pernah terlambat (`utils/ketepatan_waktu.py`).
     Issue.objects.filter(pk=issue.pk).update(
         completed_at=selesai_pada,
         target_date=tenggat,

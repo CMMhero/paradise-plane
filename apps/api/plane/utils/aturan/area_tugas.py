@@ -83,8 +83,8 @@ INTAKE_ADMIN_SETS_DUE_DATE = "INTAKE_ADMIN_SETS_DUE_DATE"
 # (utils/izin_buat_project.py). Admin workspace dan Super Admin selalu boleh.
 PROJECT_CREATE_MIN_LEVEL = "PROJECT_CREATE_MIN_LEVEL"
 
-# G1 (diambil area B karena menyangkut tugas). Tenggat efektif = max(Due date,
-# hari dicatat) (utils/ketepatan_waktu.py, KEP-62).
+# G1 (diambil area B karena menyangkut tugas). Tugas yang dicatat sesudah Due
+# date-nya tidak pernah terlambat (utils/ketepatan_waktu.py, KEP-62).
 LATE_FROM_RECORDED_DAY = "LATE_FROM_RECORDED_DAY"
 
 ATURAN = (
@@ -328,11 +328,11 @@ ATURAN = (
         kind=BOOL,
         default=True,
         group="dates",
-        label="Late counts from the day work was recorded",
+        label="Work recorded after its due date is never late",
         help=(
-            "When on (the default), a finished work item is late only if it finishes after both its due date and the "
-            "day it was recorded, so work written into Space late and closed the same day is on time. When off, "
-            "only the due date counts. Reports and KPI change for past work too."
+            "When on (the default), a work item created after its due date counts as on time, whenever it is "
+            "finished. When off, only the due date counts. For work that needs approval, the day it was submitted "
+            "counts either way. Reports and KPI change for past work too."
         ),
         risk=SEDANG,
         kep="KEP-62",
