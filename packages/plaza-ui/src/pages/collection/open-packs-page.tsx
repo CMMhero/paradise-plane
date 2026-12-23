@@ -132,7 +132,6 @@ export function OpenPacksPage() {
       )}
       {current && !batch && (
         <PackStage
-          key={current.id}
           packId={current.id}
           kind={current.kind}
           category={current.category}

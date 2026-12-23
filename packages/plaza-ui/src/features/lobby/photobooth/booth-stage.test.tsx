@@ -24,7 +24,7 @@ describe("BoothStage", () => {
     expect(out.indexOf("booth-header")).toBeLessThan(out.indexOf("booth-preview"));
     expect(out.indexOf("booth-preview")).toBeLessThan(out.indexOf("booth-row"));
     expect(out.indexOf("booth-row")).toBeLessThan(out.indexOf("booth-dock"));
-    expect(out).toMatch(/class="[^"]*\bh-50\b[^"]*"[^>]*><div data-testid="booth-dock"/);
+    expect(out).toMatch(/class="[^"]*\bh-\[min\(14rem,45%\)\][^"]*"[^>]*><div data-testid="booth-dock"/);
     expect(out).not.toContain("sticky");
     expect(out).not.toContain("booth-gallery");
     expect(out).toContain("[@media(max-height:500px)]:flex-row");

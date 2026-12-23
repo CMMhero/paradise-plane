@@ -1,3 +1,4 @@
+import { cn } from "../../../lib/utils";
 import { forwardRef, type ComponentPropsWithoutRef, type ReactNode } from "react";
 import { Hint } from "../../../components/ui/tooltip";
 
@@ -31,7 +32,7 @@ export const ToolbarPill = forwardRef<HTMLButtonElement, PillProps>(function Too
       ref={ref}
       type="button"
       aria-label={name}
-      className={`${PILL} ${pillTone(on)} ${text ? "" : "w-8 justify-center px-0"} ${className ?? ""}`}
+      className={cn(PILL, pillTone(on), !text && "w-8 justify-center px-0", className)}
       {...rest}
     >
       <span aria-hidden className="flex size-4 items-center justify-center [&>svg]:size-4">

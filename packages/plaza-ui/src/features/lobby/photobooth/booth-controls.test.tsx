@@ -42,12 +42,9 @@ const props = (over: Partial<BoothControlsProps> = {}): BoothControlsProps => ({
 const render = (node: React.ReactNode) => renderToStaticMarkup(<MemoryRouter>{node}</MemoryRouter>);
 
 describe("BoothDock", () => {
-  test("is a tablist that scrolls sideways, with a tabpanel for the active tab only", () => {
+  test("is a tablist that wraps in a grid, so no tab is scrolled out of sight", () => {
     const out = render(<BoothDock {...props()} />);
-    const list = out.match(/<div[^>]*role="tablist"[^>]*>/)![0];
-    expect(list).toContain("overflow-x-auto");
-    expect(list).toContain("flex-nowrap");
-    expect(list).toContain("[scrollbar-width:none]");
+    expect(out).toMatch(/class="[^"]*\bgrid-cols-5\b[^"]*"[^>]*><div[^>]*role="tablist"/);
     // Radix marks the inactive panels hidden; exactly one is shown, the first tab's.
     const shown = out.match(/<div[^>]*role="tabpanel"[^>]*>/g)!.filter((p) => !p.includes(" hidden"));
     expect(shown).toHaveLength(1);
