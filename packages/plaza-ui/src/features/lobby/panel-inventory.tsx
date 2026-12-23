@@ -2,6 +2,7 @@ import {
   INVENTORY_ITEMS,
   inventoryItem,
   itemSource,
+  type ItemSource,
   PAPER_BIND,
   type InventoryItemDef,
   type InventoryItemId,
@@ -28,7 +29,13 @@ import { playFrame } from "./world-play";
  * them. Every button is 44px on touch screens; the header's X and Esc close it.
  */
 
-const SOURCE_LABEL = { starter: "Starter", level: "Level reward", achievement: "Achievement", season: "Season reward" };
+const SOURCE_LABEL: Record<ItemSource, string> = {
+  starter: "Starter",
+  level: "Level reward",
+  achievement: "Achievement",
+  season: "Season reward",
+  pack: "Gadget pack",
+};
 const capital = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
 
 /** The sketch pad's sheet: a pretend paper stack in no room, so paper-store keeps one sheet for it. */

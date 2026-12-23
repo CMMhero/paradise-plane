@@ -1,5 +1,6 @@
 import { AVATAR_RADIUS, officeKitKind, type LobbyRoomDef, type RoomObject } from "@plaza/contracts";
 import type { DrawPerson } from "./lobby-draw";
+import { headY as figureHeadY } from "./figure-draw";
 import {
   addKind,
   CANDIES,
@@ -158,9 +159,12 @@ const round = (ctx: Ctx, x: number, y: number, w: number, h: number, r: number) 
   ctx.roundRect(x, y, w, h, Math.max(0, Math.min(r, w / 2, h / 2)));
   ctx.fill();
 };
+/** Top colour `a` to bottom colour `b`, in the cel look: a flat `a` with a hard step to `b` low down. */
 const vgrad = (ctx: Ctx, y0: number, y1: number, a: string, b: string) => {
   const g = ctx.createLinearGradient(0, y0, 0, y1);
   g.addColorStop(0, a);
+  g.addColorStop(0.7, a);
+  g.addColorStop(0.7, b);
   g.addColorStop(1, b);
   return g;
 };
@@ -401,13 +405,13 @@ export function drawPlasters(ctx: Ctx, people: readonly DrawPerson[], room: Pick
     const seatId = drawn.entry.person.seat;
     const seat = seatId ? room.seats.find((s) => s.id === seatId) : undefined;
     if (seat && (seat.kind === "bed" || seat.kind === "hammock")) continue;
-    const headY = drawn.pos.y + (seat ? -R * 0.55 : -R * 0.9);
+    const headTop = drawn.pos.y + figureHeadY(!!seat, 0);
     const look = PLASTERS[p.plaster]!;
     const age = now - p.at;
     const pop = reduced() ? 1 : easeOutBack(clamp01(age / 260));
     ctx.save();
     ctx.globalAlpha = clamp01((p.until - now) / 800);
-    ctx.translate(drawn.pos.x + headR * 0.32, headY - headR * 0.78);
+    ctx.translate(drawn.pos.x + headR * 0.32, headTop - headR * 0.78);
     ctx.rotate(-0.55);
     ctx.scale(pop, pop);
     const w = R * 0.95;
@@ -481,12 +485,8 @@ const drawCandyJar: Draw = (ctx, o, now) => {
     const cy = gy + gh - 2.3 - row * 2.6;
     ctx.fillStyle = CANDIES[(i * 5 + 2) % CANDIES.length]!.colour;
     circle(ctx, cx, cy, 1.55);
-    ctx.fillStyle = "rgba(255,255,255,0.55)";
-    circle(ctx, cx - 0.5, cy - 0.5, 0.45);
   }
-  // The front glass: a soft highlight and a thin rim.
-  ctx.fillStyle = "rgba(255,255,255,0.35)";
-  round(ctx, gx + 1, gy + 1.5, 1.4, gh - 4, 0.7);
+  // The front glass: a thin rim, no gloss.
   ctx.strokeStyle = "rgba(120,160,180,0.55)";
   ctx.lineWidth = 0.4;
   ctx.beginPath();
@@ -501,8 +501,6 @@ const drawCandyJar: Draw = (ctx, o, now) => {
   round(ctx, -gw + 1, -3.4, gw, 3.6, 1.6);
   ctx.fillStyle = "#ffd1d8";
   circle(ctx, -gw / 2 + 1, -4.2, 1.3);
-  ctx.fillStyle = "rgba(255,255,255,0.45)";
-  round(ctx, -gw + 2.4, -3, gw - 3, 0.8, 0.4);
   ctx.restore();
   // The wrapper of the candy just taken, fluttering down beside the jar.
   const wrap = wrappers.get(k);
@@ -596,13 +594,12 @@ function pageArt(ctx: Ctx, page: number, x: number, y: number, w: number, h: num
       return;
     }
     default: {
-      // A colour gradient.
-      const g = ctx.createLinearGradient(x, 0, x + w, 0);
-      g.addColorStop(0, "#ff6b6b");
-      g.addColorStop(0.5, "#ffd166");
-      g.addColorStop(1, "#4cc9f0");
-      ctx.fillStyle = g;
-      ctx.fillRect(x + w * 0.1, y + h * 0.2, w * 0.8, h * 0.6);
+      // Three flat colour bars.
+      const bw = (w * 0.8) / 3;
+      ["#ff6b6b", "#ffd166", "#4cc9f0"].forEach((colour, i) => {
+        ctx.fillStyle = colour;
+        ctx.fillRect(x + w * 0.1 + i * bw, y + h * 0.2, bw, h * 0.6);
+      });
     }
   }
 }
@@ -753,8 +750,6 @@ const drawFileCabinet: Draw = (ctx, o, now) => {
     const fy = o.y + ys[i]! + off;
     ctx.fillStyle = vgrad(ctx, fy, fy + bh, "#d3d9cf", "#a9b0a5");
     round(ctx, fx, fy, fw, bh, 1.5);
-    ctx.fillStyle = "rgba(255,255,255,0.45)";
-    round(ctx, fx + 1, fy + 0.5, fw - 2, 0.8, 0.4);
     // The label card and the handle.
     ctx.fillStyle = "#f6f3ea";
     ctx.fillRect(fx + fw / 2 - 4, fy + 2.4, 8, 3.2);

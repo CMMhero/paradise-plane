@@ -1,8 +1,9 @@
+import { celPair, celShade } from "./cel";
 import { mix, rgba, shade } from "./room-art-kit";
 
 /**
- * The seasonal props, drawn in the style of the painted rooms: round shapes, gradient shading lit
- * from the upper left, soft contact shadows and small specular glints. Every painter works in lobby
+ * The seasonal props, drawn in the cel look of the painted rooms (cel.ts): round shapes in flat
+ * colour, one hard shade step away from a light at the upper left, hard contact shadows, no gloss. Every painter works in lobby
  * units around its anchor (the hook for things on the wall, the floor contact for things that
  * stand), and season-decor.ts places, scales and composes them.
  *
@@ -51,18 +52,31 @@ const TAU = Math.PI * 2;
 
 type Stops = readonly string[];
 
+/**
+ * What used to be a smooth gradient along (x0, y0) to (x1, y1), in the cel look: a colour lit and
+ * shaded becomes its flat lit colour with one hard step to the shade over the last 30%; stops of
+ * different colours become hard bands. Hard stops, so no blend.
+ */
 function lin(c: C, x0: number, y0: number, x1: number, y1: number, stops: Stops): CanvasGradient {
   const g = c.createLinearGradient(x0, y0, x1, y1);
-  stops.forEach((s, i) => g.addColorStop(stops.length === 1 ? 0 : i / (stops.length - 1), s));
+  const cel = celPair(stops);
+  const bands = cel.kind === "bands" ? cel.bands : cel.dark ? [cel.lit, cel.dark] : [cel.lit];
+  const cuts = cel.kind === "bands" ? bands.map((_, i) => i / bands.length) : [0, 0.7];
+  bands.forEach((colour, i) => {
+    g.addColorStop(cuts[i]!, colour);
+    g.addColorStop(i + 1 < bands.length ? cuts[i + 1]! : 1, colour);
+  });
   return g;
 }
 
-/** A ball lit from the upper left: highlight, body, rim. */
-function ballFill(c: C, cx: number, cy: number, r: number, colour: string, light = 0.28): CanvasGradient {
-  const g = c.createRadialGradient(cx - r * 0.38, cy - r * 0.42, r * 0.08, cx, cy, r * 1.05);
-  g.addColorStop(0, shade(colour, light));
-  g.addColorStop(0.45, colour);
-  g.addColorStop(1, shade(colour, -0.22));
+/** A ball lit from the upper left: flat colour with a hard shade crescent on the lower right. */
+function ballFill(c: C, cx: number, cy: number, r: number, colour: string, _light = 0.28): CanvasGradient {
+  const g = c.createRadialGradient(cx - r * 0.22, cy - r * 0.26, 0, cx - r * 0.22, cy - r * 0.26, r * 1.3);
+  const dark = celShade(colour);
+  g.addColorStop(0, colour);
+  g.addColorStop(0.78, colour);
+  g.addColorStop(0.78, dark);
+  g.addColorStop(1, dark);
   return g;
 }
 
@@ -101,25 +115,9 @@ function line(c: C, colour: string, width: number, draw: (c: C) => void) {
   c.stroke();
 }
 
-/** A small white catch-light. */
-function glint(c: C, x: number, y: number, rx: number, ry = rx * 0.7, a = 0.75) {
-  ell(c, x, y, rx, ry, `rgba(255,255,255,${a})`, -0.5);
-}
-
-/** A soft dark blob where a thing meets the floor. */
+/** A hard flat oval of cool shade where a thing meets the floor. */
 export function contact(c: C, cx: number, cy: number, rx: number, ry: number, a = 0.3) {
-  c.save();
-  c.translate(cx, cy);
-  c.scale(1, ry / rx);
-  const g = c.createRadialGradient(0, 0, 0, 0, 0, rx);
-  g.addColorStop(0, `rgba(30,18,10,${a})`);
-  g.addColorStop(0.6, `rgba(30,18,10,${a * 0.45})`);
-  g.addColorStop(1, "rgba(30,18,10,0)");
-  c.fillStyle = g;
-  c.beginPath();
-  c.arc(0, 0, rx, 0, TAU);
-  c.fill();
-  c.restore();
+  ell(c, cx, cy, rx * 0.8, ry * 0.8, `rgba(36,22,60,${a * 0.62})`);
 }
 
 /** A cord from the hook down to `y`. */
@@ -149,19 +147,18 @@ function heartPath(p: C, cx: number, cy: number, s: number) {
   p.closePath();
 }
 
-/** A flame: a teardrop, warm core to orange edge. `f` (about 1) stretches it as it flickers. */
+/** A flame: an orange teardrop with a hard gold core. `f` (about 1) stretches it as it flickers. */
 export function flame(c: C, x: number, y: number, size: number, f = 1, lean = 0) {
   const h = size * 2.2 * f;
-  const g = c.createRadialGradient(x, y - h * 0.25, 0, x, y - h * 0.3, h * 0.75);
-  g.addColorStop(0, "#fffbe6");
-  g.addColorStop(0.35, "#ffe27a");
-  g.addColorStop(0.75, "#ff9d2e");
-  g.addColorStop(1, "rgba(255,120,30,0)");
-  path(c, g, (p) => {
-    p.moveTo(x, y);
-    p.quadraticCurveTo(x - size, y - h * 0.35, x + lean * size, y - h);
-    p.quadraticCurveTo(x + size, y - h * 0.35, x, y);
-  });
+  const drop = (k: number, colour: string) =>
+    path(c, colour, (p) => {
+      const hh = h * k;
+      p.moveTo(x, y);
+      p.quadraticCurveTo(x - size * k, y - hh * 0.35, x + lean * size * k, y - hh);
+      p.quadraticCurveTo(x + size * k, y - hh * 0.35, x, y);
+    });
+  drop(1, "#ff9d2e");
+  drop(0.62, "#ffe27a");
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -300,7 +297,6 @@ const xmasTree: PropDef = {
           p.lineTo(x, y - r);
         });
         ball(c, x, y, r, BAUBLES[b++ % BAUBLES.length]!);
-        glint(c, x - r * 0.35, y - r * 0.4, r * 0.32);
       }
     }
     // Unlit bulbs (the live layer lights them).
@@ -311,7 +307,6 @@ const xmasTree: PropDef = {
     const sy = -112;
     path(c, lin(c, -9, sy - 9, 9, sy + 9, ["#fff3b0", "#f2c94c", "#c8901e"]), (p) => starPath(p, 0, sy, 9.5));
     line(c, "rgba(150,100,20,0.6)", 0.7, (p) => starPath(p, 0, sy, 9.5));
-    glint(c, -2.5, sy - 3, 2.2);
   },
   live: (c, t) => {
     for (let i = 0; i < TREE_LIGHTS.length; i++) {
@@ -537,7 +532,6 @@ const wreath: PropDef = {
         [0.8, 2.6],
       ] as const) {
         ball(c, x + dx, y + dy, 1.7, "#d62a35");
-        glint(c, x + dx - 0.5, y + dy - 0.6, 0.5);
       }
     }
     for (const [x, y, a] of [
@@ -592,7 +586,6 @@ const stocking: PropDef = {
     // Cuff: a soft white roll with a scalloped edge.
     rr(c, -8, 4, 15, 8, 3.5, lin(c, 0, 4, 0, 12, ["#ffffff", "#e4e0dc"]));
     for (let i = 0; i < 5; i++) ell(c, -6.5 + i * 3.2, 11.5, 2, 1.6, "#ece8e4");
-    glint(c, -4.5, 6, 2.5, 1.2, 0.8);
   },
 };
 
@@ -611,11 +604,7 @@ function roundLanternBody(c: C, big = 1) {
   const rx = 13 * big;
   const ry = 11 * big;
   goldCap(c, 0, cy - ry - 2.5 * big, 12 * big, 4 * big);
-  const g = c.createRadialGradient(-rx * 0.25, cy - ry * 0.2, rx * 0.1, 0, cy, rx * 1.05);
-  g.addColorStop(0, "#ff8a4a");
-  g.addColorStop(0.45, "#e0262f");
-  g.addColorStop(1, "#8e0f1a");
-  ell(c, 0, cy, rx, ry, g);
+  ell(c, 0, cy, rx, ry, ballFill(c, 0, cy, rx, "#e0262f"));
   // Ribs of the paper.
   line(c, "rgba(110,10,20,0.45)", 0.8 * big, (p) => {
     for (const k of [-0.7, -0.35, 0, 0.35, 0.7]) {
@@ -627,7 +616,6 @@ function roundLanternBody(c: C, big = 1) {
     p.ellipse(0, cy, rx * 0.98, ry * 0.18, 0, 0, TAU);
   });
   goldCap(c, 0, cy + ry - 1.5 * big, 12 * big, 4 * big);
-  glint(c, -rx * 0.45, cy - ry * 0.45, 2.6 * big, 1.6 * big, 0.45);
 }
 
 /** The tassel, drawn live so it trails the lantern's swing. */
@@ -817,7 +805,6 @@ const lionBanner: PropDef = {
       ell(c, s * 6, cy - 4.5, 5.5, 2.2, "#ffffff", s * 0.2);
       ell(c, s * 5.5, cy - 1, 3.6, 3.6, "#ffffff");
       ell(c, s * 5.5, cy - 0.6, 2.1, 2.1, "#1d1724");
-      glint(c, s * 5.5 - 0.7, cy - 1.6, 0.7);
     }
     ell(c, 0, cy + 3, 3.4, 2.4, "#c8202e");
     path(c, "#7d0c16", (p) => {
@@ -832,7 +819,6 @@ const lionBanner: PropDef = {
       p.quadraticCurveTo(0, cy - 22, 2.5, cy - 12);
       p.closePath();
     });
-    glint(c, -7, cy - 7, 3, 1.6, 0.35);
     // Gold tassels at the points.
     for (const x of [-42, -18, 6, 30]) {
       line(c, "#d4a017", 0.7, (p) => {
@@ -891,7 +877,6 @@ const kumquat: PropDef = {
     ];
     for (const [x, y] of fruit) {
       ball(c, x, y, 2.9, "#f39c12");
-      glint(c, x - 0.9, y - 1, 0.8);
     }
     // Two small red envelopes hung in the branches.
     for (const [x, y] of [
@@ -925,11 +910,13 @@ function fanousBody(c: C, k = 1) {
   });
   rr(c, -10.5, 14, 21, 3, 1.4, lin(c, -10, 0, 10, 0, BRASS));
   // Glass: three panels seen, the middle one lit.
+  // Hard panels: the side panes in shade, the middle one lit.
   const glass = c.createLinearGradient(-9, 0, 9, 0);
-  glass.addColorStop(0, "#b8862a");
-  glass.addColorStop(0.3, "#ffd77a");
-  glass.addColorStop(0.5, "#fff2c4");
-  glass.addColorStop(0.7, "#ffd77a");
+  glass.addColorStop(0, "#d9a94a");
+  glass.addColorStop(0.3, "#d9a94a");
+  glass.addColorStop(0.3, "#ffe7a0");
+  glass.addColorStop(0.7, "#ffe7a0");
+  glass.addColorStop(0.7, "#b8862a");
   glass.addColorStop(1, "#b8862a");
   path(c, glass, (p) => {
     p.moveTo(-9, 17);
@@ -962,7 +949,6 @@ function fanousBody(c: C, k = 1) {
     p.closePath();
   });
   ell(c, 0, 42.5, 1.4, 1.4, "#b8861c");
-  glint(c, -5.5, 10, 1.8, 1, 0.55);
   c.restore();
 }
 
@@ -999,7 +985,6 @@ const crescentStar: PropDef = {
       p.lineTo(6, cy - 2);
     });
     path(c, lin(c, 1, cy - 2, 11, cy + 8, ["#fff3b0", "#e8b53a"]), (p) => starPath(p, 6, cy + 2.5, 4.6));
-    glint(c, -8, cy - 5, 2, 1.1, 0.6);
   },
   motion: swayMotion(0.06, 0.8),
   lights: () => [{ x: 0, y: 20, r: 24, colour: "#ffe08a", a: 0.3, mode: "steady" }],
@@ -1118,7 +1103,6 @@ function ketupatOne(c: C, x: number, y: number, s: number) {
       p.quadraticCurveTo(x + side * 3, y + r + 5, x + side * 2.5, y + r + 11 * s);
       p.quadraticCurveTo(x + side * 1.2, y + r + 5, x + 0.8, y + r - 1);
     });
-  glint(c, x - r * 0.35, y - r * 0.3, 1.4 * s, 0.9 * s, 0.4);
 }
 
 const ketupat: PropDef = {
@@ -1193,7 +1177,6 @@ const bedug: PropDef = {
     }
     ell(c, -22, -35, 6.5, 15, lin(c, -28, 0, -16, 0, ["#d9c19a", "#efe2c4", "#c9ae82"]));
     line(c, "rgba(90,60,30,0.5)", 0.8, (p) => p.ellipse(-22, -35, 6.5, 15, 0, 0, TAU));
-    glint(c, -24, -42, 1.6, 3.4, 0.35);
     // A beater resting against it.
     line(c, "#5e3a1c", 2.2, (p) => {
       p.moveTo(14, -6);
@@ -1240,7 +1223,6 @@ function egg(c: C, x: number, y: number, s: number, colour: string, pattern: num
     }
   }
   c.restore();
-  glint(c, x - rx * 0.4, y - ry * 0.45, 1.2 * s);
 }
 
 const eggBasket: PropDef = {
@@ -1311,7 +1293,6 @@ const bunny: PropDef = {
     ell(c, 0, -27, 9, 8, ballFill(c, 0, -27, 9, fur, 0.12));
     for (const s of [-1, 1]) {
       ell(c, s * 3.3, -28, 1.4, 1.7, "#2b2233");
-      glint(c, s * 3.3 - 0.4, -28.6, 0.45);
       ell(c, s * 5.2, -24.5, 1.8, 1.1, "rgba(244,150,170,0.5)");
     }
     ell(c, 0, -25, 1.3, 0.9, "#e58aa0");
@@ -1454,7 +1435,6 @@ const vase: PropDef = {
       p.quadraticCurveTo(0, -6, 8, -10);
     });
     rr(c, -5, -26, 10, 3, 1.4, "#5b8fd0");
-    glint(c, -5, -14, 1.3, 3.5, 0.45);
   },
 };
 
@@ -1601,8 +1581,6 @@ const heart: PropDef = {
     c.restore();
     path(c, ballFill(c, 0, 18, 13, colour, 0.25), (p) => heartPath(p, 0, 20, 11));
     line(c, rgba(shade(colour, -0.25), 0.6), 0.6, (p) => heartPath(p, 0, 20, 11));
-    glint(c, -5, 15, 2.6, 1.5, 0.6);
-    glint(c, 5.5, 14.5, 1, 0.7, 0.5);
   },
   motion: (t, seed) => ({ dx: 0, dy: 0, rot: swing(t, seed, 0.1, 0.9) }),
 };
@@ -1610,10 +1588,8 @@ const heart: PropDef = {
 function balloonOn(c: C, x: number, y: number, r: number, colour: string, heartShaped: boolean) {
   if (heartShaped) {
     path(c, ballFill(c, x, y - 2, r * 1.2, colour, 0.3), (p) => heartPath(p, x, y, r * 0.95));
-    glint(c, x - r * 0.45, y - r * 0.35, r * 0.25, r * 0.16, 0.6);
   } else {
     ell(c, x, y, r * 0.88, r, ballFill(c, x, y, r, colour, 0.32));
-    glint(c, x - r * 0.35, y - r * 0.45, r * 0.24, r * 0.32, 0.6);
   }
   path(c, shade(colour, -0.15), (p) => {
     p.moveTo(x - 1.4, y + r + 1.6);
@@ -1685,7 +1661,6 @@ const star: PropDef = {
     c.lineTo(-5.1, 21.6);
     c.closePath();
     c.fill();
-    glint(c, -2.5, 15, 1.6);
   },
   motion: swayMotion(0.12, 0.9),
   lights: () => [{ x: 0, y: 20, r: 20, colour: "#fff0b0", a: 0.22, mode: "twinkle" }],
@@ -1749,7 +1724,6 @@ const roses: PropDef = {
         p.moveTo(x + 1.4, y - 0.6);
         p.arc(x, y, 1.2, 0, 4.5);
       });
-      glint(c, x - 1.6, y - 1.8, 0.9);
     }
     // A clear glass vase with water.
     rr(c, -7, -24, 14, 24, 4, "rgba(220,235,245,0.45)");
@@ -1829,9 +1803,12 @@ const rosette: PropDef = {
         p.closePath();
       });
     }
-    const shadeG = c.createRadialGradient(-4, cy - 4, 2, 0, cy, 13.5);
-    shadeG.addColorStop(0, "rgba(255,255,255,0.18)");
-    shadeG.addColorStop(1, "rgba(40,10,20,0.22)");
+    // The shade crescent over the paper fan, hard-edged.
+    const shadeG = c.createRadialGradient(-3, cy - 3, 0, -3, cy - 3, 16);
+    shadeG.addColorStop(0, "rgba(44,30,82,0)");
+    shadeG.addColorStop(0.78, "rgba(44,30,82,0)");
+    shadeG.addColorStop(0.78, "rgba(44,30,82,0.2)");
+    shadeG.addColorStop(1, "rgba(44,30,82,0.2)");
     ell(c, 0, cy, 13, 13, shadeG);
     ell(c, 0, cy, 4, 4, ballFill(c, 0, cy, 4, "#e8b53a", 0.3));
     for (const s of [-1, 1])
@@ -1939,7 +1916,6 @@ function pumpkinShape(c: C, x: number, y: number, r: number, face: boolean) {
     p.quadraticCurveTo(x + 1, cy - r * 1, x + 1.5, cy - r * 0.78);
     p.closePath();
   });
-  glint(c, x - r * 0.4, cy - r * 0.45, r * 0.16, r * 0.24, 0.35);
   if (!face) return;
   const ink = "#3a1d08";
   path(c, ink, (p) => {
@@ -1963,9 +1939,7 @@ function pumpkinShape(c: C, x: number, y: number, r: number, face: boolean) {
 /** The carved face lit from inside, drawn live so the candle flickers. */
 function pumpkinGlow(c: C, x: number, y: number, r: number, f: number) {
   const cy = y - r * 0.85;
-  const g = c.createRadialGradient(x, cy + r * 0.1, 0, x, cy + r * 0.1, r * 0.7);
-  g.addColorStop(0, `rgba(255,236,150,${0.95 * f})`);
-  g.addColorStop(1, `rgba(255,140,30,${0.75 * f})`);
+  const g = `rgba(255,206,100,${0.9 * f})`;
   path(c, g, (p) => {
     for (const s of [-1, 1]) {
       p.moveTo(x + s * r * 0.44, cy - r * 0.13);
@@ -2055,7 +2029,9 @@ const ghost: PropDef = {
   body: (c) => {
     const g = c.createLinearGradient(-10, -16, 10, 14);
     g.addColorStop(0, "rgba(255,255,255,0.95)");
-    g.addColorStop(1, "rgba(214,220,236,0.88)");
+    g.addColorStop(0.68, "rgba(255,255,255,0.95)");
+    g.addColorStop(0.68, "rgba(214,220,236,0.9)");
+    g.addColorStop(1, "rgba(214,220,236,0.9)");
     path(c, g, (p) => {
       p.moveTo(-10, 10);
       p.lineTo(-10, -4);
@@ -2074,7 +2050,6 @@ const ghost: PropDef = {
     ell(c, 0, 0.5, 1.6, 2, "#4a3b55");
     ell(c, -6.5, -1.5, 1.6, 1, "rgba(255,150,180,0.35)");
     ell(c, 6.5, -1.5, 1.6, 1, "rgba(255,150,180,0.35)");
-    glint(c, -5, -11, 2.6, 1.4, 0.7);
   },
   motion: bobMotion(3.5, 1.1, 0.08),
   lights: () => [{ x: 0, y: 0, r: 22, colour: "#cfe0ff", a: 0.18, mode: "steady" }],
@@ -2091,7 +2066,6 @@ const cauldron: PropDef = {
     ell(c, 0, -28, 17, 4.4, lin(c, -17, 0, 17, 0, ["#2b2233", "#5a5464", "#2b2233"]));
     ell(c, 0, -28.4, 14.5, 3.2, "#5fd16a");
     ell(c, -3, -29, 7, 1.4, "rgba(220,255,200,0.5)");
-    glint(c, -9, -21, 2.6, 4, 0.18);
   },
   live: (c, t, seed) => {
     for (let i = 0; i < 4; i++) {
@@ -2251,13 +2225,9 @@ export function swagNail(c: C, x: number, y: number, colour: string) {
 export function pennant(c: C, colour: string, shape: "flag" | "heart") {
   if (shape === "heart") {
     path(c, ballFill(c, 0, 6, 7, colour, 0.22), (p) => heartPath(p, 0, 6.5, 5.2));
-    glint(c, -2.2, 4.6, 1.2, 0.8, 0.5);
     return;
   }
-  const g = c.createLinearGradient(-6, 0, 6, 0);
-  g.addColorStop(0, shade(colour, 0.06));
-  g.addColorStop(0.55, colour);
-  g.addColorStop(1, shade(colour, -0.16));
+  const g = lin(c, -6, 0, 6, 0, [shade(colour, 0.06), colour, shade(colour, -0.16)]);
   path(c, g, (p) => {
     p.moveTo(-6.5, 0);
     p.lineTo(6.5, 0);

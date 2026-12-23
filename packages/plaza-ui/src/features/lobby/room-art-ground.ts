@@ -83,13 +83,11 @@ function perforated(p: Paint, x: number, y: number, w: number, h: number) {
   p.glow(x + w / 2, y + h / 2, Math.max(w, h) * 0.7, WARM, 0.35, 1.4);
 }
 
-/** Speckled grey carpet (the reception corner), its edge set into the stone floor. */
+/** Grey carpet (the reception corner), flat with a darker inset border, set into the stone floor. */
 function speckled(p: Paint, x: number, y: number, w: number, h: number) {
   p.box(x, y, w, h, { v: ["#9a9ea3", "#8b8f95"] }, 6);
   if (!p.rich) return;
-  for (let i = 0; i < Math.floor((w * h) / 90); i++)
-    p.rect(x + hash(i, 3) * w, y + hash(i, 4) * h, 1.6, 1.6, hash(i, 5) > 0.5 ? "#c4c7cb" : "#6d7176");
-  p.grain(x, y, w, h, 0.2);
+  p.stroke("rgba(60,64,72,0.22)", 2, (c) => c.roundRect(x + 10, y + 10, w - 20, h - 26, 4));
 }
 
 /** A frameless glass door leaf with a big ring pull and a PUSH sticker, `w` wide, `h` tall from `y`. */

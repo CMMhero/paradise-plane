@@ -158,13 +158,51 @@
     0 -4px 8px rgba(0, 0, 0, 0.25);
 }
 .tcg-pk-mark {
+  display: block;
+  flex: none;
+  width: 4.6cqw;
+  filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.4));
+}
+.tcg-pk-brand {
   position: absolute;
-  top: 13.5cqh;
-  left: 50%;
-  width: 13cqw;
-  translate: -50% 0;
+  /* Under the tear line (11%), so the dashed guide never runs through it. */
+  top: 13cqh;
+  left: 4cqw;
+  right: 4cqw;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.4cqw;
   z-index: 1;
-  filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.4));
+  color: var(--pk-title);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.tcg-pk-brand b {
+  font: 800 3.2cqw/1 var(--tcg-sans);
+  letter-spacing: 0.12em;
+}
+.tcg-pk-brand small {
+  font: 700 2.6cqw/1 var(--tcg-sans);
+  letter-spacing: 0.12em;
+  color: var(--pk-sub);
+}
+/*
+ * The small details line sits on its own dark pill, like the note under it, so it reads on every
+ * wrapper: the bright platinum one ends almost white at the foot, where light text on the bare
+ * material disappears.
+ */
+.tcg-pk-foot small {
+  display: table;
+  max-width: 100%;
+  margin: 0 auto;
+  padding: 0.6cqw 2.6cqw;
+  border-radius: 99px;
+  background: var(--pk-foot-bg);
+  color: var(--pk-foot-fg);
+  font: 700 2.3cqw/1.35 var(--tcg-sans);
+  letter-spacing: 0.1em;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
 }
 .tcg-pk-mark svg {
   width: 100%;
@@ -176,11 +214,12 @@
   position: absolute;
   left: 10cqw;
   right: 10cqw;
-  top: 41.5cqh;
-  height: 34.5cqh;
+  top: 38.5cqh;
+  height: 33cqh;
   display: grid;
   place-items: center;
   z-index: 1;
+  overflow: hidden;
   border-radius: 3cqw;
   background:
     radial-gradient(80% 60% at 50% 45%, rgba(255, 255, 255, 0.16), transparent 70%),
@@ -198,48 +237,48 @@
 }
 .tcg-pk-logo {
   position: absolute;
-  top: 21.5cqh;
-  left: 0;
-  right: 0;
+  top: 17.5cqh;
+  left: 6cqw;
+  right: 6cqw;
   text-align: center;
   z-index: 1;
 }
 .tcg-pk-logo b {
   display: block;
-  font: 800 14cqw/1 var(--tcg-cond);
-  letter-spacing: 0.06em;
+  font: 800 16cqw/1 var(--tcg-cond);
+  letter-spacing: 0.02em;
   color: var(--pk-title);
   text-shadow:
     0 2px 0 var(--pk-title-sh),
     0 -1px 0 rgba(255, 255, 255, 0.35),
     0 0 18px var(--pk-glow);
+  white-space: nowrap;
+  overflow: hidden;
 }
 .tcg-pk-logo small {
   display: block;
-  font: 700 3.9cqw/1 var(--tcg-sans);
-  letter-spacing: 0.3em;
+  font: 700 2.6cqw/1 var(--tcg-sans);
+  letter-spacing: 0.2em;
   color: var(--pk-sub);
-  margin-top: 1.2cqh;
 }
 .tcg-pk-foot {
   position: absolute;
-  bottom: 10cqh;
-  left: 4cqw;
-  right: 4cqw;
+  bottom: 9.5cqh;
+  left: 6cqw;
+  right: 6cqw;
   text-align: center;
-  font: 700 3.6cqw/1.4 var(--tcg-sans);
-  letter-spacing: 0.12em;
   color: var(--pk-sub);
   z-index: 1;
 }
 .tcg-pk-foot span {
   display: table;
-  margin: 1.2cqh auto 0;
-  padding: 1.8cqw 4cqw;
+  margin: 1cqh auto 0;
+  padding: 1.2cqw 3.4cqw;
   border-radius: 99px;
-  background: rgba(0, 0, 0, 0.35);
-  color: var(--pk-title);
-  letter-spacing: 0.1em;
+  background: var(--pk-foot-bg);
+  color: var(--pk-foot-fg);
+  font: 700 2.9cqw/1.2 var(--tcg-sans);
+  letter-spacing: 0.08em;
 }
 .tcg-tear-notch {
   position: absolute;
@@ -288,12 +327,66 @@
 .tcg-pack.tcg-ripped .tcg-tear {
   display: none;
 }
+/* While a drag tears along the line, the flap lifts and leans from the side it started on. */
+.tcg-pack:not(.tcg-ripped) .tcg-pk-top {
+  transform-origin: calc(50% - var(--td) * 50%) var(--tear);
+  transform: translateY(calc(var(--tp) * -1.2cqh)) rotate(calc(var(--td) * var(--tp) * -7deg));
+}
+/* The wrapper's edge: the outline again, a little behind and below, so the pack has thickness. */
+.tcg-pk-edge {
+  position: absolute;
+  inset: 0;
+  translate: 1.2cqw 0.8cqh;
+  background: linear-gradient(180deg, rgb(0 0 0 / 0.55), rgb(0 0 0 / 0.75));
+  filter: drop-shadow(0 18px 22px rgba(0, 0, 0, 0.45));
+}
+.tcg-pack.tcg-ripped .tcg-pk-edge {
+  animation: tcg-bodyoff 0.6s 0.75s cubic-bezier(0.65, 0, 0.35, 1) forwards;
+}
+/* Card backs inside the wrapper: hidden behind the body until the top is off, then they slide out. */
+.tcg-pk-mouth {
+  position: absolute;
+  left: 9%;
+  right: 9%;
+  top: calc(var(--tear) + 2%);
+  height: 70%;
+}
+.tcg-pk-mouth span {
+  position: absolute;
+  inset: 0;
+  border-radius: 3cqw;
+  background:
+    repeating-linear-gradient(45deg, rgb(255 255 255 / 0.08) 0 6px, transparent 6px 12px),
+    linear-gradient(160deg, #1d2a40, #33406a 50%, #1a2236);
+  border: 1.2cqw solid #e8ecf2;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.4);
+}
+.tcg-pk-mouth span:nth-child(2) {
+  rotate: -3deg;
+}
+.tcg-pk-mouth span:nth-child(3) {
+  rotate: 2.5deg;
+}
+.tcg-pack.tcg-ripped .tcg-pk-mouth span {
+  animation: tcg-slide-out 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+.tcg-pack.tcg-ripped .tcg-pk-mouth span:nth-child(2) {
+  animation-delay: 0.06s;
+}
+.tcg-pack.tcg-ripped .tcg-pk-mouth span:nth-child(3) {
+  animation-delay: 0.12s;
+}
+@keyframes tcg-slide-out {
+  to {
+    translate: 0 -26cqh;
+  }
+}
 .tcg-pack.tcg-ripped .tcg-pk-top {
   animation: tcg-topoff 0.65s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
   transform-origin: 0% var(--tear);
 }
 .tcg-pack.tcg-ripped .tcg-pk-body {
-  animation: tcg-bodyoff 0.9s 0.3s cubic-bezier(0.65, 0, 0.35, 1) forwards;
+  animation: tcg-bodyoff 0.6s 0.75s cubic-bezier(0.65, 0, 0.35, 1) forwards;
 }
 .tcg-pack.tcg-ripped .tcg-tilt {
   transform: none;
@@ -335,9 +428,11 @@
   position: absolute;
   left: 50%;
   top: 50%;
-  width: min(270px, 70cqw, (100cqh - 170px) * 63 / 88);
+  /* Leaves 200px of the stage for the hint, the row of cards already seen and the buttons, so the
+     card on top never sits over that row, on a phone or in full screen. */
+  width: min(270px, 70cqw, (100cqh - 200px) * 63 / 88);
   aspect-ratio: 63/88;
-  transform: translate(-50%, -54%);
+  transform: translate(-50%, -56%);
   z-index: 30;
 }
 .tcg-stack .tcg-card {
@@ -397,15 +492,15 @@
   position: absolute;
   left: 12px;
   right: 12px;
-  bottom: 52px;
+  bottom: 56px;
   display: flex;
   justify-content: center;
-  gap: 8px;
+  gap: 5px;
   z-index: 35;
   pointer-events: none;
 }
 .tcg-pulled .tcg-card {
-  width: 58px;
+  width: min(30px, 7cqw);
   cursor: default;
 }
 .tcg-pulled .tcg-card .tcg-face {
@@ -597,8 +692,14 @@
   }
   .tcg-stack .tcg-card.tcg-rise,
   .tcg-pack.tcg-ripped .tcg-pk-top,
-  .tcg-pack.tcg-ripped .tcg-pk-body {
+  .tcg-pack.tcg-ripped .tcg-pk-body,
+  .tcg-pack.tcg-ripped .tcg-pk-edge,
+  .tcg-pack.tcg-ripped .tcg-pk-mouth span {
     animation-duration: 0.01s !important;
+    animation-delay: 0s !important;
+  }
+  .tcg-pack:not(.tcg-ripped) .tcg-pk-top {
+    transform: none;
   }
 }
 
@@ -730,6 +831,9 @@
   --pk-glow: rgba(205, 127, 50, 0.5);
   --pk-badge: linear-gradient(90deg, #d99a5b, #f6c995, #d99a5b);
   --pk-badge-fg: #2a1608;
+  /* The foot's pills: dark enough under light text on every wrapper (4.5:1 or better). */
+  --pk-foot-bg: rgba(12, 8, 4, 0.6);
+  --pk-foot-fg: #ffffff;
   --pk-foil: 0.3;
   --pk-in: 0.45s;
   --pk-from: 0.92;
@@ -783,6 +887,7 @@
   --pk-glow: rgba(170, 225, 255, 0.75);
   --pk-badge: linear-gradient(90deg, #f4fbff, #aee3ff, #d9c8ff, #aee3ff, #f4fbff);
   --pk-badge-fg: #10202e;
+  --pk-foot-bg: rgba(14, 30, 46, 0.82);
   --pk-foil: 0.85;
   --pk-foil-filter: brightness(0.7) contrast(1.4) saturate(1.2);
   --pk-in: 1.2s;
@@ -817,15 +922,19 @@
 }
 .tcg-pk-kind {
   display: inline-block;
-  margin-top: 1.8cqh;
-  padding: 1.2cqw 4cqw;
+  max-width: 100%;
+  margin-top: 1.2cqh;
+  padding: 0.8cqw 2.6cqw;
   border-radius: 99px;
-  font: 800 4.4cqw/1.2 var(--tcg-sans);
+  font: 800 2.7cqw/1.2 var(--tcg-sans);
   font-style: normal;
-  letter-spacing: 0.24em;
+  letter-spacing: 0.16em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: var(--pk-badge-fg);
   background: var(--pk-badge);
-  box-shadow: 0 0 14px var(--pk-glow);
+  box-shadow: 0 0 10px var(--pk-glow);
 }
 /* the crest: a big embossed watermark behind the art, and a count medallion in the corner */
 .tcg-pk-crest {
@@ -841,29 +950,6 @@
   translate: -50% 0;
   opacity: 0.2;
   z-index: 0;
-}
-.tcg-pk-count {
-  position: absolute;
-  top: 12.5cqh;
-  right: 6cqw;
-  z-index: 2;
-  width: 16cqw;
-  height: 16cqw;
-  display: grid;
-  place-content: center;
-  text-align: center;
-  border-radius: 50%;
-  color: var(--pk-badge-fg);
-  background: var(--pk-badge);
-  box-shadow:
-    inset 0 -2px 3px rgba(0, 0, 0, 0.3),
-    inset 0 2px 2px rgba(255, 255, 255, 0.5),
-    0 0 12px var(--pk-glow);
-  font: 800 7cqw/1 var(--tcg-cond);
-}
-.tcg-pk-count small {
-  font: 700 2.3cqw/1 var(--tcg-sans);
-  letter-spacing: 0.1em;
 }
 /* foil sheen sweeping across the wrapper, from deluxe up */
 .tcg-pack[data-tier="3"] .tcg-pk::after,
@@ -936,6 +1022,41 @@
   to {
     filter: var(--pk-foil-filter) hue-rotate(360deg);
   }
+}
+
+/* Item packs (2.44): one material each, on the same wrapper and mini pack. */
+.tcg-pack[data-kind="wardrobe"],
+.pk-mini[data-kind="wardrobe"] {
+  --pk-bg: linear-gradient(160deg, #4a1438, #c8457e 35%, #3a1046 70%, #f08cb8);
+  --pk-title: #fff0f7;
+  --pk-title-sh: #6a1b45;
+  --pk-sub: #ffd3e6;
+  --pk-glow: rgba(240, 120, 175, 0.55);
+  --pk-badge: linear-gradient(90deg, #ffc2dc, #fff0f7, #ffc2dc);
+  --pk-badge-fg: #4a1438;
+  --pk-foil: 0.45;
+}
+.tcg-pack[data-kind="gadget"],
+.pk-mini[data-kind="gadget"] {
+  --pk-bg: linear-gradient(160deg, #0b3a40, #2aa1a8 35%, #0a2f3a 70%, #7fe0e0);
+  --pk-title: #ecfeff;
+  --pk-title-sh: #0b4a50;
+  --pk-sub: #c9f5f5;
+  --pk-glow: rgba(80, 210, 215, 0.55);
+  --pk-badge: linear-gradient(90deg, #a5f0f0, #ecfeff, #a5f0f0);
+  --pk-badge-fg: #0b3a40;
+  --pk-foil: 0.45;
+}
+.tcg-pack[data-kind="style"],
+.pk-mini[data-kind="style"] {
+  --pk-bg: linear-gradient(160deg, #4a2a06, #e0912a 35%, #5a2a10 70%, #ffd27a);
+  --pk-title: #fff8e6;
+  --pk-title-sh: #6a3a08;
+  --pk-sub: #ffe8b8;
+  --pk-glow: rgba(255, 190, 90, 0.6);
+  --pk-badge: linear-gradient(90deg, #ffd88a, #fff8e6, #ffd88a);
+  --pk-badge-fg: #4a2a06;
+  --pk-foil: 0.55;
 }
 
 /*
@@ -1049,5 +1170,23 @@
 @keyframes tcg-glowClass {
   to {
     filter: drop-shadow(0 0 48px #ff5a36);
+  }
+}
+
+/* The flip from the back (2.44): a flash on the face as it turns up, stronger for rarer cards. */
+.tcg-stack .tcg-card.tcg-revealed .tcg-front {
+  animation: tcg-reveal-flash 0.7s ease-out;
+}
+@keyframes tcg-reveal-flash {
+  0% {
+    filter: brightness(2.2) drop-shadow(0 0 28px var(--rc));
+  }
+  100% {
+    filter: brightness(1) drop-shadow(0 0 0 transparent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tcg-stack .tcg-card.tcg-revealed .tcg-front {
+    animation: none;
   }
 }

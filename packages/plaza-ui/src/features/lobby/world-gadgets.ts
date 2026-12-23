@@ -244,8 +244,6 @@ export function drawPunchbag(ctx: Ctx, o: RoomObject, now: number, running: bool
   round(ctx, -w / 2, 12, w, 58, w / 2.4);
   ctx.fillStyle = "#c81e2c";
   round(ctx, -w / 2 + 2, 13, w - 6, 56, w / 2.6);
-  ctx.fillStyle = "rgba(255,255,255,0.18)";
-  round(ctx, -w / 2 + 4, 16, 4, 48, 2);
   ctx.fillStyle = "#1b1b1f";
   ctx.fillRect(-w / 2, 20, w, 3);
   ctx.fillRect(-w / 2, 60, w, 3);
@@ -500,8 +498,6 @@ export function drawGlobe(ctx: Ctx, o: RoomObject, now: number) {
   ctx.beginPath();
   ctx.arc(cx + r * 0.5, cy + r * 0.4, r, 0, TAU);
   ctx.fill();
-  ctx.fillStyle = "rgba(255,255,255,0.35)";
-  circle(ctx, cx - 2.5, cy - 2.5, 1.8);
   ctx.restore();
 }
 
@@ -898,8 +894,6 @@ export function drawMiniPlant(ctx: Ctx, o: RoomObject, dark: boolean, now: numbe
     ctx.ellipse(x, y, 2.4, 1.5, a, 0, TAU);
     ctx.fill();
   }
-  ctx.fillStyle = "rgba(255,255,255,0.18)";
-  circle(ctx, cx - 1, by - 6 + droop * 3, 1);
 }
 
 /** A standby LED that breathes (the keyboard's power light, the TV's). */

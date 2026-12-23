@@ -1,3 +1,4 @@
+import { CEL_CONTACT, CEL_OVERLAY, celOval } from "./cel";
 import { shade } from "./figure-draw";
 import { canvasFont } from "./lobby-font";
 import type { Scene } from "./lobby-draw";
@@ -11,7 +12,7 @@ import type { PetAccessory, PetCoat, PetSpot, RoomPet } from "./pets";
  * play-bows) and sniff. A season adds a small accessory on the head or neck
  * (`PET_SEASON_ACCESSORY`).
  *
- * Shapes are soft (rounded boxes with a light top and a shaded belly, over a soft contact shadow)
+ * Shapes are chunky (rounded boxes in flat colour with one hard shade step, over a hard contact shadow)
  * and the motion is continuous: a smooth gait with a little squash, a wagging or curling tail,
  * breathing, ear flicks every few seconds, a dog's panting, and a head turned toward someone
  * nearby (`PetDraw.look`). All of it comes from the pet's clock (`phase` plus a per-pet offset),
@@ -49,15 +50,11 @@ const rect = (ctx: Ctx, x: number, y: number, w: number, h: number, colour: stri
   ctx.fill();
 };
 
-/** Fur shading over a body box: a light back and a shaded belly, flat translucent fills. */
+/** The cel shade step over a body box: one hard band of cool shade along the belly, no highlight. */
 function fur(ctx: Ctx, b: Box) {
-  ctx.fillStyle = "rgba(255,255,255,0.16)";
+  ctx.fillStyle = CEL_OVERLAY;
   ctx.beginPath();
-  ctx.roundRect(b.x + 1, b.y + 0.4, b.w - 2, b.h * 0.34, Math.min(2, b.h * 0.17));
-  ctx.fill();
-  ctx.fillStyle = "rgba(30,18,40,0.14)";
-  ctx.beginPath();
-  ctx.roundRect(b.x + 1, b.y + b.h * 0.66, b.w - 2, b.h * 0.34, Math.min(2, b.h * 0.17));
+  ctx.roundRect(b.x, b.y + b.h * 0.62, b.w, b.h * 0.38, [0, 0, Math.min(3, b.h * 0.2), Math.min(3, b.h * 0.2)]);
   ctx.fill();
 }
 
@@ -234,10 +231,10 @@ function head(
   const cat = pet.species === "cat";
   if (cat) catEars(ctx, h, c.ear, view, motion.flick);
   rect(ctx, h.x, h.y, h.w, h.h, c.head);
-  // A soft light on the crown.
-  ctx.fillStyle = "rgba(255,255,255,0.14)";
+  // The shade step down the side away from the light (the right) and under the chin.
+  ctx.fillStyle = CEL_OVERLAY;
   ctx.beginPath();
-  ctx.roundRect(h.x + 1, h.y + 0.5, h.w - 2, h.h * 0.32, 1.5);
+  ctx.roundRect(h.x + h.w * 0.72, h.y + 0.5, h.w * 0.28, h.h - 0.5, [0, 2, 2, 0]);
   ctx.fill();
   if (coat.pattern === "tabby" && view !== "side") {
     rect(ctx, h.x + h.w / 2 - 0.5, h.y, 1, 2, coat.accent);
@@ -718,15 +715,11 @@ export function drawPet(ctx: Ctx, d: PetDraw, frame: Pick<PetFrame, "accessory" 
   // Not snapped to pixels, so a walking pet glides.
   ctx.translate(d.x, d.y);
   const s = sizeOf(pet);
-  // A soft contact shadow: two stacked translucent ovals, wider when lying down.
+  // A hard contact shadow: one flat oval, wider when lying down.
   const wide = d.pose === "sleep" ? 1.15 : 1;
-  ctx.fillStyle = "rgba(20,14,30,0.1)";
+  ctx.fillStyle = CEL_CONTACT(0.2);
   ctx.beginPath();
-  ctx.ellipse(0, 0.3, 10 * s * wide, 3.2 * s, 0, 0, TAU);
-  ctx.fill();
-  ctx.fillStyle = "rgba(20,14,30,0.14)";
-  ctx.beginPath();
-  ctx.ellipse(0, 0.2, 7 * s * wide, 2 * s, 0, 0, TAU);
+  ctx.ellipse(0, 0.3, 8.5 * s * wide, 2.7 * s, 0, 0, TAU);
   ctx.fill();
   if (d.near) {
     ctx.strokeStyle = accent;
@@ -763,14 +756,11 @@ const hashPhase = (id: string) => (id.charCodeAt(0) * 97 + id.length * 331) % 1_
 /** Pet cushions on the floor, under everyone: drawn whether or not a pet is on them. */
 export function drawPetFloor(ctx: Ctx, cushions: readonly PetSpot[]) {
   for (const spot of cushions) {
-    ctx.fillStyle = "rgba(0,0,0,0.18)";
+    ctx.fillStyle = CEL_CONTACT(0.2);
     ctx.beginPath();
     ctx.ellipse(spot.x, spot.y + 1, 17, 6, 0, 0, TAU);
     ctx.fill();
-    ctx.fillStyle = "#8b4f6e";
-    ctx.beginPath();
-    ctx.ellipse(spot.x, spot.y - 1, 16, 6, 0, 0, TAU);
-    ctx.fill();
+    celOval(ctx, spot.x, spot.y - 1, 16, 6, "#b0638b");
     ctx.fillStyle = "#c9789f";
     ctx.beginPath();
     ctx.ellipse(spot.x, spot.y - 1.5, 11, 3.8, 0, 0, TAU);

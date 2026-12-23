@@ -1,0 +1,273 @@
+/*
+ * Item packs (2.44): the sealed pouch, the reveal card and the summary, on the card packs' stage
+ * (`pack-stage.css`). Flat bright colours with one hard shade step, like the new items themselves.
+ * Motion stops under prefers-reduced-motion.
+ */
+
+.ipk-stage {
+  background: radial-gradient(600px 380px at 50% 45%, color-mix(in srgb, var(--ipk-b) 45%, #0a0d13), #0a0d13 75%);
+}
+.ipk-reveal {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 14px;
+  cursor: pointer;
+}
+.ipk-card {
+  position: relative;
+  display: grid;
+  gap: 8px;
+  width: min(300px, 78vw);
+  padding: 14px;
+  border-radius: 20px;
+  background: #f8fafc;
+  color: #1f2430;
+  box-shadow:
+    0 0 0 4px var(--ipk-r),
+    0 0 40px color-mix(in srgb, var(--ipk-r) 60%, transparent);
+  text-align: center;
+  animation: ipk-in 0.45s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+.ipk-rarity {
+  justify-self: center;
+  padding: 2px 12px;
+  border-radius: 999px;
+  background: var(--ipk-r);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.ipk-item-name {
+  font-size: 20px;
+  font-weight: 800;
+}
+.ipk-tag {
+  justify-self: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #e5e7eb;
+  font-size: 12px;
+  font-weight: 700;
+}
+.ipk-tag-new {
+  background: #16a34a;
+  color: #fff;
+}
+.ipk-pity {
+  font-size: 11px;
+  color: #7c3aed;
+  font-weight: 700;
+}
+.ipk-count {
+  color: #cbd5e1;
+  font-size: 13px;
+  text-align: center;
+}
+.ipk-summary {
+  position: absolute;
+  inset: 0 0 70px;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 14px;
+  padding: 16px;
+  overflow: auto;
+}
+.ipk-summary-title {
+  color: #f8fafc;
+  font-size: 20px;
+  font-weight: 800;
+}
+.ipk-summary-grid {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+.ipk-mini {
+  display: grid;
+  gap: 4px;
+  width: 150px;
+  padding: 8px;
+  border-radius: 14px;
+  background: #f8fafc;
+  color: #1f2430;
+  box-shadow: 0 0 0 3px var(--ipk-r);
+  text-align: center;
+}
+.ipk-mini-name {
+  font-size: 13px;
+  font-weight: 700;
+}
+.ipk-mini-tag {
+  font-size: 11px;
+  color: #475569;
+}
+
+@keyframes ipk-in {
+  from {
+    scale: 0.6;
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ipk-card {
+    animation: none;
+  }
+}
+
+/* Outline buttons on the dark stage: light text on a frosted fill in either theme. */
+.ipk-stage .ipk-ghost {
+  border-color: rgb(255 255 255 / 0.3);
+  background: rgb(255 255 255 / 0.12);
+  color: #f8fafc;
+}
+.ipk-stage .ipk-ghost:hover {
+  background: rgb(255 255 255 / 0.22);
+}
+
+/* The item packs' printed front on the booster wrapper (`SealedPack`); their materials sit with the
+   card packs' in pack-stage.css. Placed in cqh/cqw like the card pack's face. */
+.ipk-print-crest {
+  position: absolute;
+  left: 50%;
+  top: 25cqh;
+  width: 46cqw;
+  translate: -50% 0;
+  z-index: 1;
+}
+.ipk-print-crest svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.ipk-print-name {
+  position: absolute;
+  top: 58cqh;
+  left: 6cqw;
+  right: 6cqw;
+  text-align: center;
+  z-index: 1;
+  color: var(--pk-title);
+}
+.ipk-print-name b {
+  display: block;
+  font: 800 15cqw/1 var(--tcg-cond);
+  letter-spacing: 0.03em;
+  text-shadow:
+    0 2px 0 var(--pk-title-sh),
+    0 0 18px var(--pk-glow);
+  white-space: nowrap;
+}
+.ipk-print-name small {
+  display: block;
+  margin-top: 1.2cqh;
+  font: 700 2.8cqw/1 var(--tcg-sans);
+  letter-spacing: 0.16em;
+  color: var(--pk-sub);
+}
+.ipk-strip-mini {
+  width: 44px;
+}
+
+/* Each item arrives face down on a card back in the pack's colours and turns over. */
+.ipk-flipper {
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform 0.6s cubic-bezier(0.3, 1.3, 0.4, 1);
+}
+.ipk-flipper.ipk-down {
+  transform: rotateY(180deg);
+}
+.ipk-flipper .ipk-card,
+.ipk-back {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.ipk-back {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 10px;
+  border-radius: 20px;
+  transform: rotateY(180deg);
+  color: #fff;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  background:
+    repeating-linear-gradient(45deg, rgb(255 255 255 / 0.1) 0 8px, transparent 8px 16px),
+    linear-gradient(160deg, var(--ipk-a), var(--ipk-b));
+  box-shadow:
+    0 0 0 4px #f8fafc,
+    0 0 30px color-mix(in srgb, var(--ipk-r) 70%, transparent);
+}
+.ipk-back-icon {
+  display: grid;
+  place-items: center;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.18);
+  color: #fff;
+}
+.ipk-back-icon svg {
+  width: 58px;
+  height: 58px;
+}
+/* Rare and better: the back pulses in the rarity colour while it builds up. */
+.ipk-reveal:is([data-rarity="rare"], [data-rarity="epic"], [data-rarity="legendary"]) .ipk-down .ipk-back {
+  animation: ipk-pulse 0.9s ease-in-out infinite;
+}
+.ipk-reveal[data-rarity="legendary"] .ipk-down {
+  animation: ipk-quiver 1.2s ease-in-out infinite;
+}
+.ipk-flipper[data-flipped] .ipk-card {
+  animation: ipk-flash 0.7s ease-out;
+}
+@keyframes ipk-pulse {
+  50% {
+    box-shadow:
+      0 0 0 4px #f8fafc,
+      0 0 60px var(--ipk-r);
+    filter: brightness(1.15);
+  }
+}
+@keyframes ipk-quiver {
+  0%,
+  70%,
+  100% {
+    translate: 0;
+  }
+  76% {
+    translate: -4px 0;
+  }
+  84% {
+    translate: 4px 0;
+  }
+  92% {
+    translate: -2px 0;
+  }
+}
+@keyframes ipk-flash {
+  from {
+    filter: brightness(1.8);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ipk-flipper {
+    transition: none;
+  }
+  .ipk-down,
+  .ipk-down .ipk-back,
+  .ipk-flipper[data-flipped] .ipk-card {
+    animation: none;
+  }
+}

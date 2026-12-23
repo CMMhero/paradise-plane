@@ -1,7 +1,7 @@
 /**
  * Small drawing helpers for the character model (`figure-draw.ts`): colour maths, round limbs,
- * soft balls for hands and shoes, a lighting pass, and the sprite cache that keeps the per-frame
- * cost of a smooth, gradient-shaded figure low.
+ * chunky balls for hands and shoes, the cel light (one hard shade step, no gradients), and the sprite cache that keeps the per-frame
+ * cost of a figure low.
  *
  * The cache: everything about a person that does not move from frame to frame (the head with its
  * hair, face, glasses and hat; the torso with its outfit and extras) is painted once into a small
@@ -47,8 +47,22 @@ export function alpha(hex: string, a: number): string {
 // Shapes
 
 /**
- * A limb: a round-capped stroke `w` wide from (x0, y0) to (x1, y1). With `light`, a thin streak
- * runs down its lit (upper left) side, kept inside the ends so it never pokes out.
+ * The one shade step of the cel look: `hex` as it looks in the shadow side, a cool, slightly
+ * deeper tone (an overlay of `CEL_INK` at `CEL_ALPHA`, worked out as a solid colour so limbs drawn
+ * live match the sprites' `lightPass`).
+ */
+export const CEL_INK = [44, 30, 82] as const;
+export const CEL_ALPHA = 0.2;
+export function celShade(hex: string, k = CEL_ALPHA): string {
+  const n = Number.parseInt(hex.slice(1), 16);
+  const f = (c: number, ink: number) => Math.round(c + (ink - c) * k);
+  return `#${((f((n >> 16) & 255, CEL_INK[0]) << 16) | (f((n >> 8) & 255, CEL_INK[1]) << 8) | f(n & 255, CEL_INK[2])).toString(16).padStart(6, "0")}`;
+}
+
+/**
+ * A limb: a round-capped stroke `w` wide from (x0, y0) to (x1, y1). With `cel`, a hard-edged band
+ * of that (shade) colour runs down the side away from the light (the lower right), the cel look's
+ * single shade step; it hugs the outline so the limb still reads as one chunky volume.
  */
 export function capsule(
   ctx: Ctx,
@@ -58,7 +72,7 @@ export function capsule(
   y1: number,
   w: number,
   fill: string,
-  light: string | null = null,
+  cel: string | null = null,
 ) {
   ctx.lineCap = "round";
   ctx.strokeStyle = fill;
@@ -67,43 +81,52 @@ export function capsule(
   ctx.moveTo(x0, y0);
   ctx.lineTo(x1, y1);
   ctx.stroke();
-  if (!light) return;
+  if (!cel) return;
   const dx = x1 - x0;
   const dy = y1 - y0;
   const len = Math.sqrt(dx * dx + dy * dy) || 1;
   const ux = dx / len;
   const uy = dy / len;
-  // The side facing the light: whichever normal points up and to the left.
-  const flip = ux - uy > 0 ? -1 : 1;
+  // The side away from the light: whichever normal points down and to the right.
+  const flip = ux - uy > 0 ? 1 : -1;
   const nx = -uy * flip;
   const ny = ux * flip;
-  const off = w * 0.22;
-  const trim = Math.min(len * 0.3, w * 0.35);
-  ctx.strokeStyle = light;
-  ctx.lineWidth = w * 0.28;
+  const off = w * 0.32;
+  ctx.strokeStyle = cel;
+  ctx.lineWidth = w * 0.36;
   ctx.beginPath();
-  ctx.moveTo(x0 + nx * off + ux * trim, y0 + ny * off + uy * trim);
-  ctx.lineTo(x1 + nx * off - ux * trim, y1 + ny * off - uy * trim);
+  ctx.moveTo(x0 + nx * off, y0 + ny * off);
+  ctx.lineTo(x1 + nx * off, y1 + ny * off);
   ctx.stroke();
 }
 
-/** A soft ball (hand, shoe, knee): a filled ellipse with a small highlight high on its left. */
-export function ball(ctx: Ctx, x: number, y: number, rx: number, ry: number, fill: string, light: string | null) {
+/**
+ * A chunky ball (hand, shoe, knee): a filled ellipse and, with `cel`, its shade side as a hard
+ * crescent toward the lower right.
+ */
+export function ball(ctx: Ctx, x: number, y: number, rx: number, ry: number, fill: string, cel: string | null) {
   ctx.fillStyle = fill;
   ctx.beginPath();
   ctx.ellipse(x, y, rx, ry, 0, 0, TAU);
   ctx.fill();
-  if (!light) return;
-  ctx.fillStyle = light;
+  if (!cel) return;
+  ctx.save();
+  ctx.clip();
+  ctx.fillStyle = cel;
   ctx.beginPath();
-  ctx.ellipse(x - rx * 0.32, y - ry * 0.38, rx * 0.42, ry * 0.3, 0, 0, TAU);
-  ctx.fill();
+  ctx.rect(x - rx * 2, y - ry * 2, rx * 4, ry * 4);
+  ctx.ellipse(x - rx * 0.32, y - ry * 0.36, rx * 1.02, ry * 1.02, 0, 0, TAU);
+  ctx.fill("evenodd");
+  ctx.restore();
 }
 
 /**
- * Light over what is already painted in a box (sprites only: it uses gradients): a soft highlight
- * toward the upper left at (`lx`, `ly`) and a little shade falling toward the bottom right. It
- * paints only where something is drawn (`source-atop`), so hair, hats and clothes share one light.
+ * The cel light over what is already painted in a box (sprites only): everything outside the lit
+ * ellipse centred at (`lx`, `ly`) with radii `rx`, `ry` takes one flat shade step, a hard edge and
+ * no gradient, so hair, hats, faces and clothes share one light from the upper left. It paints
+ * only where something is drawn (`source-atop`). A tall ellipse set a little left of the part and
+ * reaching well above it leaves a crescent of shade hugging the right side and the bottom, the way
+ * a rounded volume turns from the light, while tall hats above stay lit.
  */
 export function lightPass(
   ctx: Ctx,
@@ -113,21 +136,17 @@ export function lightPass(
   h: number,
   lx: number,
   ly: number,
-  radius: number,
+  rx: number,
+  ry = rx,
   strength = 1,
 ) {
   ctx.save();
   ctx.globalCompositeOperation = "source-atop";
-  const hi = ctx.createRadialGradient(lx, ly, 0, lx, ly, radius);
-  hi.addColorStop(0, `rgba(255,250,240,${0.26 * strength})`);
-  hi.addColorStop(0.55, "rgba(255,250,240,0)");
-  ctx.fillStyle = hi;
-  ctx.fillRect(x, y, w, h);
-  const lo = ctx.createRadialGradient(lx, ly, radius * 0.5, lx, ly, radius * 1.9);
-  lo.addColorStop(0, "rgba(24,12,36,0)");
-  lo.addColorStop(1, `rgba(24,12,36,${0.3 * strength})`);
-  ctx.fillStyle = lo;
-  ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = `rgba(${CEL_INK[0]},${CEL_INK[1]},${CEL_INK[2]},${CEL_ALPHA * strength})`;
+  ctx.beginPath();
+  ctx.rect(x, y, w, h);
+  ctx.ellipse(lx, ly, rx, ry, 0, 0, TAU);
+  ctx.fill("evenodd");
   ctx.restore();
 }
 

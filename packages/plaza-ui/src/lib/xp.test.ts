@@ -125,6 +125,7 @@ describe("rows of the rules VX01_v2", () => {
 
   test("read differently for an approver and for a recalculated item", () => {
     expect(line({ role: "approver", share_pct: 10 })).toBe("You approved it: 10% of 30 weight");
+    expect(line({ role: "assigner", share_pct: 5 })).toBe("You wrote the task and gave it to someone: 5% of 30 weight");
     expect(line({}, { review: "rescored_v2" })).toMatch(/^Recalculated with the new rules: 2 h/);
     expect(line({}, { guard: "duplicate" })).toBe("Same work recorded twice, no XP");
   });

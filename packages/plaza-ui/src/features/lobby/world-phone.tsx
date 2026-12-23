@@ -138,8 +138,14 @@ function cord(ctx: CanvasRenderingContext2D, ax: number, ay: number, bx: number,
 }
 
 function fill(ctx: CanvasRenderingContext2D, x: number, y: number, h: number, colours: readonly string[]) {
+  // The cel look: the first colour flat, a hard step to the last one over the bottom 30%.
   const gradient = ctx.createLinearGradient(x, y, x, y + h);
-  colours.forEach((colour, i) => gradient.addColorStop(i / Math.max(1, colours.length - 1), colour));
+  const lit = colours[0] ?? "#000000";
+  const dark = colours[colours.length - 1] ?? lit;
+  gradient.addColorStop(0, lit);
+  gradient.addColorStop(0.7, lit);
+  gradient.addColorStop(0.7, dark);
+  gradient.addColorStop(1, dark);
   return gradient;
 }
 
@@ -226,11 +232,10 @@ export const drawDeskPhone: NonNullable<ObjectHandler["draw"]> = (ctx, o, now) =
   if (motion.light && lightColour) {
     const lx = o.x + CALL_LIGHT.x;
     const ly = o.y + CALL_LIGHT.y;
-    const halo = ctx.createRadialGradient(lx, ly, 0, lx, ly, 4);
-    halo.addColorStop(0, `${lightColour}aa`);
-    halo.addColorStop(1, `${lightColour}00`);
-    ctx.fillStyle = halo;
-    ctx.fillRect(lx - 4, ly - 4, 8, 8);
+    ctx.fillStyle = `${lightColour}55`;
+    ctx.beginPath();
+    ctx.arc(lx, ly, 2.4, 0, Math.PI * 2);
+    ctx.fill();
     ctx.fillStyle = lightColour;
     ctx.beginPath();
     ctx.arc(lx, ly, 0.95, 0, Math.PI * 2);

@@ -21,6 +21,7 @@ import {
   type PaintCall,
   type Palette,
 } from "./room-art-kit";
+import { celShade } from "./cel";
 import {
   OUTDOOR,
   paintObject,
@@ -596,31 +597,19 @@ function floor(p: Paint, room: LobbyRoomDef, palette: Palette, top: number) {
           const y0 = X(y) + line;
           const w = X(x + size) - x0;
           const th = X(Math.min(height, y + size)) - y0;
+          // A flat tile with a hard shade lip along its bottom edge.
           p.rect(x0, y0, w, th, base);
-          p.rect(x0, y0, w, 1 / s, "rgba(255,255,255,0.28)");
-          p.rect(x0, y0 + th - 1 / s, w, 1 / s, "rgba(60,40,20,0.08)");
-          p.rect(x0 + w * 0.12, y0 + th * 0.12, w * 0.3, th * 0.3, "rgba(255,255,255,0.05)");
+          p.rect(x0, y0 + th - X(3), w, X(3), celShade(base, 0.1));
         }
-      p.grain(0, top, width, h, 0.05);
       return;
     }
     case "planks":
       p.rect(0, top, width, h, shade(palette.floorB, -0.2));
       woodFloor(p, { x: 0, y: top, w: width, h }, { a: palette.floorA, b: palette.floorB });
-      p.grain(0, top, width, h, 0.05);
       return;
     case "carpet": {
+      // One flat colour: the cel look reads a carpet by its colour, not by mottling.
       p.rect(0, top, width, h, mix(palette.floorA, palette.floorB, 0.5));
-      // Soft mottling, so a big carpet does not read as one flat colour.
-      for (let i = 0; i < 14; i++)
-        p.ellipse(
-          hash(i, 1) * width,
-          top + hash(i, 2) * h,
-          90 + hash(i, 3) * 120,
-          50 + hash(i, 4) * 60,
-          rgba(shade(palette.floorA, hash(i, 5) > 0.5 ? 0.04 : -0.04), 0.25),
-        );
-      p.grain(0, top, width, h, 0.12);
       return;
     }
     case "carpetTiles": {
@@ -636,7 +625,6 @@ function floor(p: Paint, room: LobbyRoomDef, palette: Palette, top: number) {
           p.rect(x0, y0, w, 1 / s, "rgba(40,50,60,0.12)");
           p.rect(x0, y0, 1 / s, th, "rgba(40,50,60,0.12)");
         }
-      p.grain(0, top, width, h, 0.2);
       return;
     }
     case "patchwork": {
@@ -665,29 +653,17 @@ function floor(p: Paint, room: LobbyRoomDef, palette: Palette, top: number) {
           p.rect(x0, y0, w, 1 / s, "rgba(20,10,20,0.16)");
           p.rect(x0, y0, 1 / s, th, "rgba(20,10,20,0.16)");
         }
-      p.grain(0, top, width, h, 0.22);
       return;
     }
     case "concrete": {
-      p.rect(0, top, width, h, mix(palette.floorA, palette.floorB, 0.4));
-      for (let i = 0; i < 18; i++)
-        p.ellipse(
-          hash(i, 8) * width,
-          top + hash(i, 9) * h,
-          60 + hash(i, 3) * 140,
-          30 + hash(i, 4) * 50,
-          rgba(hash(i, 5) > 0.5 ? "#8c8e88" : "#c4c6bf", 0.12),
-        );
-      // Saw-cut joints, one device pixel dark with a pale lip, on whole pixels.
-      for (let x = 128; x < width; x += 128) {
-        p.rect(X(x), top, 1 / s, h, "rgba(60,60,60,0.28)");
-        p.rect(X(x) + 1 / s, top, 1 / s, h, "rgba(255,255,255,0.1)");
-      }
-      for (let y = top + 128; y < height; y += 128) {
-        p.rect(0, X(y), width, 1 / s, "rgba(60,60,60,0.28)");
-        p.rect(0, X(y) + 1 / s, width, 1 / s, "rgba(255,255,255,0.1)");
-      }
-      p.grain(0, top, width, h, 0.14);
+      // Flat slabs, each a faintly different tone, with saw-cut joints on whole pixels.
+      const base = mix(palette.floorA, palette.floorB, 0.4);
+      p.rect(0, top, width, h, base);
+      for (let y = top, j = 0; y < height; y += 128, j++)
+        for (let x = 0, i = 0; x < width; x += 128, i++)
+          if (hash(i, j + 30) > 0.6) p.rect(X(x), X(y), 128, Math.min(128, height - y), shade(base, -0.025));
+      for (let x = 128; x < width; x += 128) p.rect(X(x), top, line, h, "rgba(60,60,60,0.22)");
+      for (let y = top + 128; y < height; y += 128) p.rect(0, X(y), width, line, "rgba(60,60,60,0.22)");
       return;
     }
   }
@@ -695,17 +671,16 @@ function floor(p: Paint, room: LobbyRoomDef, palette: Palette, top: number) {
 
 function wall(p: Paint, room: LobbyRoomDef, palette: Palette, wallBottom: number) {
   const { width, height } = room.size;
-  p.rect(0, 0, width, wallBottom, { v: [shade(palette.wall, 0.08), palette.wall, shade(palette.wall, -0.08)] });
+  p.rect(0, 0, width, wallBottom, palette.wall);
   for (let x = 0; x < width; x += 24) p.rect(x, 6, 10, wallBottom - 30, "rgba(255,255,255,0.035)");
   // Crown moulding, wainscot band with panels, and the skirting.
   p.rect(0, 0, width, 6, { v: [shade(palette.wallTrim, -0.1), shade(palette.wallTrim, 0.1)] });
   const wy = wallBottom - 30;
   p.rect(0, wy, width, 30, { v: [shade(palette.wallTrim, 0.12), palette.wallTrim, shade(palette.wallTrim, -0.12)] });
-  p.rect(0, wy, width, 1.5, "rgba(255,255,255,0.16)");
   for (let x = 30; x < width; x += 90) p.box(x, wy + 6, 70, 14, "rgba(0,0,0,0.1)", 3);
   p.rect(0, wallBottom - 5, width, 5, { v: [shade(palette.wallTrim, -0.05), shade(palette.wallTrim, -0.2)] });
-  // Ambient occlusion where the wall meets the floor, and down the side walls.
-  p.rect(0, wallBottom, width, 46, { v: ["rgba(20,10,30,0.3)", "rgba(20,10,30,0.1)", "rgba(20,10,30,0)"] });
+  // The wall's hard shadow on the floor, and down the side walls.
+  p.rect(0, wallBottom, width, 12, "rgba(36,22,60,0.16)");
   for (const left of [true, false]) {
     const x = left ? 0 : width - 14;
     p.rect(x, wallBottom - 4, 14, height, {
@@ -713,10 +688,7 @@ function wall(p: Paint, room: LobbyRoomDef, palette: Palette, wallBottom: number
         ? [shade(palette.wallTrim, -0.15), shade(palette.wallTrim, 0.08)]
         : [shade(palette.wallTrim, 0.08), shade(palette.wallTrim, -0.15)],
     });
-    const ax = left ? 14 : width - 54;
-    p.rect(ax, wallBottom, 40, height, {
-      h: left ? ["rgba(20,10,30,0.2)", "rgba(20,10,30,0)"] : ["rgba(20,10,30,0)", "rgba(20,10,30,0.2)"],
-    });
+    p.rect(left ? 14 : width - 24, wallBottom, 10, height, "rgba(36,22,60,0.12)");
   }
 }
 
@@ -791,34 +763,15 @@ function bottomDoor(p: Paint, x: number, w: number, height: number) {
 }
 
 /**
- * The room's own grade and a soft vignette, over everything. The colour of the hour is not baked:
- * world-ambient.ts washes it over the whole frame, people included.
+ * The room's own grade, one flat wash over everything (no vignette: the cel look keeps its
+ * colours flat to the edges). The colour of the hour is not baked: world-ambient.ts washes it over
+ * the whole frame, people included.
  */
 function grade(ctx: CanvasRenderingContext2D, room: LobbyRoomDef) {
-  const { width, height } = room.size;
-  // Painted small and stretched: a radial gradient over millions of pixels costs far more than
-  // scaling a 64-pixel tile, and a vignette has no detail to lose.
-  const tile = document.createElement("canvas");
-  tile.width = 64;
-  tile.height = Math.max(8, Math.round((64 * height) / width));
-  const t = tile.getContext("2d");
-  if (!t) return;
   const own = GRADE[room.id];
-  if (own) {
-    t.fillStyle = rgba(own[0], own[1]);
-    t.fillRect(0, 0, tile.width, tile.height);
-  }
-  const r = Math.max(tile.width, tile.height) * 0.75;
-  const g = t.createRadialGradient(tile.width / 2, tile.height * 0.55, 0, tile.width / 2, tile.height * 0.55, r);
-  g.addColorStop(0, "rgba(0,0,0,0)");
-  g.addColorStop(0.6, "rgba(20,10,30,0.05)");
-  g.addColorStop(1, "rgba(20,10,30,0.26)");
-  t.fillStyle = g;
-  t.fillRect(0, 0, tile.width, tile.height);
-  ctx.save();
-  ctx.imageSmoothingEnabled = true;
-  ctx.drawImage(tile, 0, 0, width, height);
-  ctx.restore();
+  if (!own) return;
+  ctx.fillStyle = rgba(own[0], own[1]);
+  ctx.fillRect(0, 0, room.size.width, room.size.height);
 }
 
 export type PaintOptions = {

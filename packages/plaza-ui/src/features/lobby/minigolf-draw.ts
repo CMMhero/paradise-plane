@@ -61,15 +61,10 @@ function paintHole(p: Paint, hole: GolfHole) {
     (c) => tracePoly(c, hole.outline),
     () => {
       for (let x = box.x; x < box.x + box.w; x += 36) p.rect(x, box.y, 18, box.h, "rgba(255,255,255,0.06)");
-      p.grain(box.x, box.y, box.w, box.h, 0.07);
     },
   );
   for (const sand of hole.sand) {
     p.box(sand.x, sand.y, sand.w, sand.h, { v: ["#f1deae", "#e4c98c", "#d3b475"] }, sand.h / 2);
-    p.clip(
-      (c) => c.roundRect(sand.x, sand.y, sand.w, sand.h, sand.h / 2),
-      () => p.grain(sand.x, sand.y, sand.w, sand.h, 0.18),
-    );
     p.stroke("rgba(160,120,60,0.35)", 1, (c) => {
       for (let i = 1; i < 4; i++) {
         c.moveTo(sand.x + 14, sand.y + (sand.h * i) / 4);
@@ -184,7 +179,6 @@ export function paintMinigolf(p: Paint, rack: RoomObject) {
   const { x, y, w, h } = PLATFORM;
   if (p.rich) {
     p.box(x, y, w, h, { v: ["#6f9a54", "#5d8746"] }, 10, 3);
-    p.grain(x, y, w, h, 0.06);
   } else p(x, y, w, h, "#5d8746");
   for (const hole of GOLF_HOLES) paintHole(p, hole);
   if (p.rich) {
@@ -208,10 +202,6 @@ export function paintMinigolf(p: Paint, rack: RoomObject) {
     });
     // The dog-leg's pocket: a little rock garden with shrubs and a sign.
     p.box(1626, 398, 254, 152, { v: ["#d9cfb6", "#c9bd9f"] }, 18);
-    p.clip(
-      (c) => c.roundRect(1626, 398, 254, 152, 18),
-      () => p.grain(1626, 398, 254, 152, 0.2),
-    );
     for (const [rx, ry, r] of [
       [1676, 430, 16],
       [1700, 446, 10],
@@ -341,17 +331,14 @@ export function drawBall(ctx: CanvasRenderingContext2D, x: number, y: number, sc
   ctx.beginPath();
   ctx.ellipse(x + r * 0.3, y + r * 0.5, r * 1.05, r * 0.7, 0, 0, Math.PI * 2);
   ctx.fill();
-  const g = ctx.createRadialGradient(x - r * 0.4, y - r * 0.45, r * 0.1, x, y, r);
-  g.addColorStop(0, "#ffffff");
-  g.addColorStop(0.55, ghost ? "#d9e8ff" : "#f4f4f0");
-  g.addColorStop(1, ghost ? "#8aa6d6" : "#b9bdc2");
-  ctx.fillStyle = g;
+  // A flat ball with its hard shade crescent (the lit disc pulled up and left), no gloss spot.
+  ctx.fillStyle = ghost ? "#a9bfe6" : "#c9ccd0";
   ctx.beginPath();
   ctx.arc(x, y, r, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = "rgba(255,255,255,0.9)";
+  ctx.fillStyle = ghost ? "#d9e8ff" : "#f4f4f0";
   ctx.beginPath();
-  ctx.arc(x - r * 0.38, y - r * 0.42, r * 0.28, 0, Math.PI * 2);
+  ctx.arc(x - r * 0.12, y - r * 0.14, r * 0.84, 0, Math.PI * 2);
   ctx.fill();
   ctx.globalAlpha = 1;
 }

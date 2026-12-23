@@ -1,11 +1,12 @@
 import { drawParadiseMark, MARK_RED } from "./paradise-mark.ts";
 import type { LobbyRoomDef } from "@plaza/contracts";
+import { celOval, celShade, celShadow } from "./cel";
 import { skyAt } from "./sky";
 import { CYCLE_S, LENGTH, vehiclesIn, WHEEL_R, type VehiclePose } from "./vehicles";
 
 /**
- * Draws the garage's vehicles every frame (vehicles.ts says where they are): smooth side-on bodies
- * with shading, glass with a sheen, turning wheels with rims, a soft shadow, lights that come on at
+ * Draws the garage's vehicles every frame (vehicles.ts says where they are): cel-shaded side-on bodies
+ * (flat colour, one hard shade step), glass with a glint, turning wheels, a hard shadow, lights that come on at
  * dusk, brake and reversing lights, a reversing beeper's pulses and exhaust puffs.
  *
  * Each vehicle is drawn in its own frame: origin on the ground under its middle, x towards the cab
@@ -25,12 +26,18 @@ function shadeHex(hex: string, amount: number): string {
   return `rgb(${f((n >> 16) & 255)},${f((n >> 8) & 255)},${f(n & 255)})`;
 }
 
-/** A vertical gradient fill: lit from above, darker towards the sills. */
+/**
+ * A body panel's fill in the cel look: the flat lit colour, and below the shoulder line (68% of the
+ * way down) the one hard shade step. A hard-stop gradient is just two solid areas.
+ */
 function bodyFill(ctx: Ctx, colour: string, top: number, bottom: number): CanvasGradient {
   const g = ctx.createLinearGradient(0, top, 0, bottom);
-  g.addColorStop(0, shadeHex(colour, 0.12));
-  g.addColorStop(0.35, shadeHex(colour, 0.02));
-  g.addColorStop(1, shadeHex(colour, -0.16));
+  const lit = shadeHex(colour, 0.02);
+  const dark = colour.startsWith("#") ? celShade(colour) : shadeHex(colour, -0.12);
+  g.addColorStop(0, lit);
+  g.addColorStop(0.68, lit);
+  g.addColorStop(0.68, dark);
+  g.addColorStop(1, dark);
   return g;
 }
 
@@ -50,17 +57,20 @@ function rounded(
 }
 
 function glass(ctx: Ctx, draw: () => void, top: number, bottom: number) {
+  // Glass in two hard bands: sky reflected above, the dark cabin below.
   const g = ctx.createLinearGradient(0, top, 0, bottom);
   g.addColorStop(0, GLASS_TOP);
+  g.addColorStop(0.45, GLASS_TOP);
+  g.addColorStop(0.45, GLASS_LOW);
   g.addColorStop(1, GLASS_LOW);
   ctx.fillStyle = g;
   ctx.beginPath();
   draw();
   ctx.fill();
-  // The sheen: a pale slanted band across the pane.
+  // The glint: one pale slanted band across the pane.
   ctx.save();
   ctx.clip();
-  ctx.fillStyle = "rgba(255,255,255,0.35)";
+  ctx.fillStyle = "rgba(255,255,255,0.3)";
   ctx.beginPath();
   ctx.moveTo(-400, bottom);
   ctx.lineTo(400, top - 400);
@@ -81,13 +91,7 @@ function wheel(ctx: Ctx, x: number, r: number, angle: number) {
   ctx.beginPath();
   ctx.arc(x, y, r, 0, TAU);
   ctx.fill();
-  const rim = ctx.createRadialGradient(x - r * 0.2, y - r * 0.2, 1, x, y, r * 0.62);
-  rim.addColorStop(0, "#f1f3f5");
-  rim.addColorStop(1, "#8d959c");
-  ctx.fillStyle = rim;
-  ctx.beginPath();
-  ctx.arc(x, y, r * 0.6, 0, TAU);
-  ctx.fill();
+  celOval(ctx, x, y, r * 0.6, r * 0.6, "#d9dde1", 0, "#9aa2a9");
   ctx.strokeStyle = "#5f6870";
   ctx.lineWidth = Math.max(1, r * 0.1);
   ctx.beginPath();
@@ -114,19 +118,16 @@ function wheel(ctx: Ctx, x: number, r: number, angle: number) {
 function lamp(ctx: Ctx, x: number, y: number, w: number, h: number, colour: string, glow: number) {
   rounded(ctx, x, y, w, h, Math.min(w, h) / 2, colour);
   if (glow <= 0) return;
-  const g = ctx.createRadialGradient(x + w / 2, y + h / 2, 0, x + w / 2, y + h / 2, 26);
-  g.addColorStop(0, colour.replace("rgb(", "rgba(").replace(")", `,${0.55 * glow})`));
-  g.addColorStop(1, "rgba(0,0,0,0)");
-  ctx.fillStyle = g;
-  ctx.fillRect(x + w / 2 - 26, y + h / 2 - 26, 52, 52);
+  // A flat hard-edged halo round the lit lamp.
+  ctx.fillStyle = colour.replace("rgb(", "rgba(").replace(")", `,${0.3 * glow})`);
+  ctx.beginPath();
+  ctx.arc(x + w / 2, y + h / 2, 9, 0, TAU);
+  ctx.fill();
 }
 
 /** A headlight's beam along the ground ahead, at dusk and after dark. */
 function beam(ctx: Ctx, x: number, y: number) {
-  const g = ctx.createRadialGradient(x, y, 4, x + 70, y + 10, 120);
-  g.addColorStop(0, "rgba(255,244,200,0.45)");
-  g.addColorStop(1, "rgba(255,244,200,0)");
-  ctx.fillStyle = g;
+  ctx.fillStyle = "rgba(255,244,200,0.16)";
   ctx.beginPath();
   ctx.moveTo(x, y - 4);
   ctx.lineTo(x + 180, y - 30);
@@ -466,18 +467,8 @@ export function drawVehicle(ctx: Ctx, v: VehiclePose, lights: Lights) {
   const L = LENGTH[v.kind];
   ctx.save();
   ctx.translate(v.x, v.y);
-  // The soft shadow under it, a touch wider than the body.
-  const sh = ctx.createRadialGradient(0, 0, 4, 0, 0, L / 2 + 20);
-  sh.addColorStop(0, "rgba(20,14,10,0.35)");
-  sh.addColorStop(0.7, "rgba(20,14,10,0.18)");
-  sh.addColorStop(1, "rgba(20,14,10,0)");
-  ctx.save();
-  ctx.scale(1, 0.16);
-  ctx.fillStyle = sh;
-  ctx.beginPath();
-  ctx.arc(0, 0, L / 2 + 20, 0, TAU);
-  ctx.fill();
-  ctx.restore();
+  // The hard shadow under it, a touch wider than the body.
+  celShadow(ctx, 0, 0, L / 2 + 8, (L / 2 + 8) * 0.14, 0.26);
   ctx.scale(v.dir, 1);
   if (lights.head && v.engine) beam(ctx, L / 2 - 4, -12);
   beeper(ctx, v, -L / 2 - 6, -60, lights.t);

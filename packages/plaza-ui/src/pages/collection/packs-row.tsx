@@ -3,10 +3,11 @@ import { Link } from "react-router";
 import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
 import { useCardsMe } from "../../lib/cards-api";
+import { useItemPacks } from "../../lib/packs-api";
 import { usePlazaLocation } from "../../plaza-context";
 import { packCounts, packGroups } from "./collection-model";
 import { DailyPackCard } from "./daily-pack";
-import { packTitle, PackMini } from "./pack-face";
+import { ItemPackMini, packTitle, PackMini } from "./pack-face";
 import "./daily-pack.css";
 
 /**
@@ -59,12 +60,39 @@ export function PacksWaitingCard({ packsByKind }: { packsByKind?: CollectionMe["
   );
 }
 
+/** Item packs (2.44): coins, packs waiting, and the way to the shop. Spans the row. */
+export function ItemPacksCard() {
+  const { href } = usePlazaLocation();
+  const packs = useItemPacks();
+  const waiting = packs.data?.packs.length ?? 0;
+  return (
+    <Card className="cb-item-packs flex flex-wrap items-center gap-x-4 gap-y-3" data-testid="item-packs-card">
+      <div className="flex shrink-0 gap-1">
+        <ItemPackMini kind="wardrobe" />
+        <ItemPackMini kind="gadget" className="max-sm:hidden" />
+        <ItemPackMini kind="style" className="max-sm:hidden" />
+      </div>
+      <div className="flex min-w-40 flex-1 flex-col gap-0.5">
+        <h2 className="truncate text-14 font-semibold">Item packs{waiting > 0 ? `: ${waiting} waiting` : ""}</h2>
+        <p className="truncate text-13">
+          {packs.data ? `${packs.data.coins.balance} coins` : "Coins from work XP"} · Wardrobe, Gadget and Style
+        </p>
+        <p className="truncate text-12 text-secondary">New looks, gadgets, pets and styles you can only draw.</p>
+      </div>
+      <Button asChild className="shrink-0 max-sm:h-11 max-sm:w-full">
+        <Link to={href("/collection/shop")}>{waiting > 0 ? "Open item packs" : "Item shop"}</Link>
+      </Button>
+    </Card>
+  );
+}
+
 /** The hub's packs row, over every bookmark: the daily pack and the packs waiting, side by side (stacked on a phone). */
 export function PacksRow({ packsByKind }: { packsByKind?: CollectionMe["cards"]["packs_by_kind"] }) {
   return (
     <section className="cb-packs" aria-label="Packs" data-testid="packs-row">
       <DailyPackCard />
       <PacksWaitingCard packsByKind={packsByKind} />
+      <ItemPacksCard />
     </section>
   );
 }

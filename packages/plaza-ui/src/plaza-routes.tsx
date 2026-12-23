@@ -7,6 +7,7 @@ import { ArenaArea } from "./pages/areas/arena-area";
 import { FocusArea } from "./pages/areas/focus-area";
 import { GamesArea } from "./pages/areas/games-area";
 import { CollectionPage } from "./pages/collection/collection-page";
+import { ItemShopPage } from "./pages/collection/item-shop-page";
 import { OpenPacksPage } from "./pages/collection/open-packs-page";
 import { FittingFitPage } from "./pages/games/fitting-fit-page";
 import { GroupUpPage } from "./pages/games/group-up-page";
@@ -46,6 +47,7 @@ export const PLAZA_PAGE_ROUTES: RouteObject[] = [
   gated("sap-lab/practice/:track", "sap-lab", <SapPracticePage />),
   gated("collection", "arena", <CollectionPage />),
   gated("collection/open", "arena", <OpenPacksPage />),
+  gated("collection/shop", "arena", <ItemShopPage />),
   gated("wrapped", "arena", <WrappedPage />),
   gated("wrapped/:year", "arena", <WrappedPage />),
   { path: "focus", element: <FocusArea /> },

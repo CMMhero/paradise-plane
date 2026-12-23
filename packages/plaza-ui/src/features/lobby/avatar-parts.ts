@@ -24,7 +24,7 @@ import type {
   SeasonId,
   UnlockField,
 } from "@plaza/contracts";
-import { SEASONS } from "@plaza/contracts";
+import { ITEM_PACK_NAMES, SEASONS } from "@plaza/contracts";
 
 /** The words for every choice in the look editor. Kept apart from the component so tests and labels can share them. */
 export const COLOR_NAMES: Record<LobbyColor, string> = {
@@ -174,6 +174,16 @@ export const PARTS = {
     "waves-360": "360 waves",
     "faux-hawk": "Faux hawk",
     pompadour: "Pompadour",
+    "buzz-part": "Buzz with part",
+    lob: "Long bob",
+    "messy-bun": "Messy bun",
+    "wolf-cut": "Wolf cut",
+    "puff-top": "Puff top",
+    "warrior-tail": "Warrior tail",
+    "beaded-braids": "Beaded braids",
+    "victory-rolls": "Victory rolls",
+    "cloud-bun": "Cloud bun",
+    comet: "Comet",
   },
   eyes: {
     dots: "Dots",
@@ -196,6 +206,9 @@ export const PARTS = {
     pixel: "Pixel",
     hearts: "Heart eyes",
     spiral: "Spiral",
+    tired: "Tired",
+    teary: "Teary",
+    glow: "Glowing",
   },
   brows: {
     none: "None",
@@ -214,6 +227,7 @@ export const PARTS = {
     wavy: "Wavy",
     slit: "Slit",
     bolt: "Lightning",
+    flame: "Flame",
   },
   nose: {
     none: "None",
@@ -243,6 +257,8 @@ export const PARTS = {
     kiss: "Kiss",
     braces: "Braces",
     zip: "Zipped",
+    gap: "Gap tooth",
+    grr: "Grr",
   },
   cheeks: {
     none: "None",
@@ -260,6 +276,10 @@ export const PARTS = {
     bandage: "Bandage",
     eyepatch: "Eyepatch",
     whiskers: "Whiskers",
+    "sun-kissed": "Sun-kissed",
+    tiger: "Tiger stripes",
+    glitter: "Glitter",
+    constellation: "Constellation",
   },
   beard: {
     none: "None",
@@ -313,6 +333,16 @@ export const PARTS = {
     tuxedo: "Tuxedo",
     spacesuit: "Spacesuit",
     armor: "Plate armour",
+    scrubs: "Scrubs",
+    windbreaker: "Windbreaker",
+    gilet: "Quilted gilet",
+    "chef-coat": "Chef coat",
+    varsity: "Varsity jacket",
+    poncho: "Poncho",
+    "bee-costume": "Bee costume",
+    "robot-suit": "Robot suit",
+    "star-robe": "Star robe",
+    "royal-coat": "Royal coat",
   },
   pants: {
     none: "Original",
@@ -395,6 +425,16 @@ export const PARTS = {
     "moto-helmet": "Riding helmet",
     jester: "Jester hat",
     viking: "Viking helmet",
+    newsboy: "Newsboy cap",
+    headwrap: "Headwrap",
+    earmuffs: "Earmuffs",
+    bowler: "Bowler",
+    safari: "Safari helmet",
+    "sun-visor": "Sun visor",
+    ushanka: "Fur trapper",
+    "unicorn-horn": "Unicorn horn",
+    "dino-hood": "Dino hood",
+    "star-circlet": "Star circlet",
   },
   glasses: {
     none: "None",
@@ -417,6 +457,20 @@ export const PARTS = {
     shutter: "Shutter shades",
     pixel: "Pixel shades",
     scouter: "Scouter",
+    oval: "Oval",
+    browline: "Browline",
+    "flower-frames": "Flower frames",
+    "sport-shades": "Sport shades",
+    snorkel: "Snorkel mask",
+    "brass-goggles": "Brass goggles",
+    "led-visor": "LED visor",
+    "crystal-specs": "Crystal specs",
+    "smart-glasses": "Smart glasses",
+    "smart-shades": "Smart shades",
+    "smart-sand": "Smart glasses, sand",
+    "vr-cardboard": "Cardboard VR viewer",
+    "vr-white": "VR headset, white",
+    "vr-gaming": "VR headset, gaming",
   },
   extra: {
     none: "None",
@@ -450,6 +504,17 @@ export const PARTS = {
     katana: "Katana",
     butterfly: "Butterfly wings",
     jetpack: "Jetpack",
+    "belt-bag": "Belt bag",
+    clipboard: "Clipboard",
+    headset: "Headset",
+    umbrella: "Umbrella",
+    plushie: "Plush bear",
+    skateboard: "Skateboard",
+    lantern: "Paper lantern",
+    "spirit-orb": "Spirit orb",
+    "mech-wings": "Mech wings",
+    "floating-books": "Floating books",
+    "vr-controllers": "VR controllers",
   },
   pet: {
     none: "None",
@@ -466,6 +531,14 @@ export const PARTS = {
     owl: "Owl",
     ghost: "Ghost",
     dragon: "Dragon",
+    snail: "Snail",
+    chick: "Chick",
+    hamster: "Hamster",
+    hedgehog: "Hedgehog",
+    capybara: "Capybara",
+    axolotl: "Axolotl",
+    jellyfish: "Jellyfish",
+    phoenix: "Phoenix",
   },
   aura: {
     none: "None",
@@ -480,6 +553,12 @@ export const PARTS = {
     petals: "Petals",
     orbit: "Planets",
     lightning: "Lightning",
+    steam: "Steam",
+    confetti: "Confetti",
+    fireflies: "Fireflies",
+    pixels: "Pixel storm",
+    rainbow: "Rainbow",
+    vortex: "Vortex",
   },
 } as const satisfies {
   shape: Record<LobbyShape, string>;
@@ -560,12 +639,15 @@ export function partLabel(field: UnlockField, value: string): string {
 
 /** The short label on a locked tile: "Lv 30", "Season", "Achievement". */
 export function lockShort(part: LockedPart): string {
+  if (part.pack) return "Pack";
   if (part.level !== null) return `Lv ${part.level}`;
   return part.seasons.length > 0 ? "Season" : "Achievement";
 }
 
 /** The full reason, for the tooltip and screen readers: "Unlocks at level 30, or with the Juara Harian achievement". */
 export function lockReason(part: LockedPart): string {
+  // Pack-only parts (2.44) open by drawing them, nothing else.
+  if (part.pack) return `From the ${ITEM_PACK_NAMES[part.pack]}: open item packs in the Collection`;
   const ways = [
     ...(part.level !== null ? [`at level ${part.level}`] : []),
     ...(part.seasons.length > 0

@@ -45,7 +45,8 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   /* With the daily pack switched off, the packs waiting take the row. */
-  .cb-packs > :only-child {
+  .cb-packs > :only-child,
+  .cb-packs > .cb-item-packs {
     grid-column: 1 / -1;
   }
 }

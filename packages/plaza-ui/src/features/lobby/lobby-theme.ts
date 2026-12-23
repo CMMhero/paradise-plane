@@ -225,11 +225,11 @@ function gradeAroundLamps(ctx: Ctx, room: LobbyRoomDef, step: GradeStep, scale: 
   w.fillRect(0, 0, room.size.width, room.size.height);
   w.globalCompositeOperation = "destination-out";
   for (const seat of room.seats) {
-    const hole = w.createRadialGradient(seat.x, seat.y, 6, seat.x, seat.y, LAMP_R);
-    hole.addColorStop(0, "rgba(0,0,0,0.85)");
-    hole.addColorStop(1, "rgba(0,0,0,0)");
-    w.fillStyle = hole;
-    w.fillRect(seat.x - LAMP_R, seat.y - LAMP_R, LAMP_R * 2, LAMP_R * 2);
+    // A pool of lamplight with a hard edge (the cel look has no falloff blur).
+    w.fillStyle = "rgba(0,0,0,0.55)";
+    w.beginPath();
+    w.arc(seat.x, seat.y, LAMP_R * 0.62, 0, Math.PI * 2);
+    w.fill();
   }
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -245,11 +245,10 @@ function bakeLamps(ctx: Ctx, room: LobbyRoomDef) {
   // A faint warm tint in each pool, so it reads as lamplight rather than a gap in the night.
   ctx.globalCompositeOperation = "soft-light";
   for (const seat of room.seats) {
-    const glow = ctx.createRadialGradient(seat.x, seat.y, 4, seat.x, seat.y, LAMP_R);
-    glow.addColorStop(0, "rgba(255,190,110,0.5)");
-    glow.addColorStop(1, "rgba(255,190,110,0)");
-    ctx.fillStyle = glow;
-    ctx.fillRect(seat.x - LAMP_R, seat.y - LAMP_R, LAMP_R * 2, LAMP_R * 2);
+    ctx.fillStyle = "rgba(255,190,110,0.3)";
+    ctx.beginPath();
+    ctx.arc(seat.x, seat.y, LAMP_R * 0.6, 0, Math.PI * 2);
+    ctx.fill();
   }
 }
 

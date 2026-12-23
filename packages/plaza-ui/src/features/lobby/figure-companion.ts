@@ -1,13 +1,15 @@
 import { AVATAR_RADIUS, type LobbyAura, type LobbyPet } from "@plaza/contracts";
 import { clampDt, dampTo, follower, followTo, speedOf, type Follower } from "./ease";
-import { alpha, shade } from "./figure-kit";
+import { CEL_CONTACT, celOval } from "./cel";
+import { alpha, celShade, shade } from "./figure-kit";
 import { clamp01, hash1 } from "./procedural";
+import { PACK_AURA_BACK, PACK_AURA_FRONT, PACK_PETS } from "./figure-companion-packs";
 
 /**
  * What a figure carries around it: the aura behind and around it, and the little companion pet
  * that trots along beside it. Both are drawn in the figure's own space (origin at its centre,
- * ground at `GROUND`), in the same style as the rest of the upgraded lobby: rounded volumes lit
- * from the upper left with a light rim and a soft shade underneath, a contact shadow, one palette.
+ * ground at `GROUND`), in the figure's cel look: flat bright colour per part, chunky rounded volumes
+ * with one hard shade step away from the upper-left light, a hard contact shadow, no gloss or rims.
  *
  * The aura is two passes: `drawAuraBack` before the body, and `drawAuraFront` after it for the
  * parts that orbit in front (sparkles, leaves), so they pass over the person and then behind
@@ -73,7 +75,7 @@ export type Companion = {
   reducedMotion: boolean;
 };
 
-type State = {
+export type State = {
   pos: Follower;
   /** -1..1, eased: the way it faces on screen (through 0 it is turning). */
   face: number;
@@ -166,26 +168,19 @@ export const forgetCompanions = (): void => states.clear();
 // ---------------------------------------------------------------------------------------------
 // Shapes
 
-function oval(ctx: Ctx, x: number, y: number, rx: number, ry: number, fill: string, rot = 0) {
+export function oval(ctx: Ctx, x: number, y: number, rx: number, ry: number, fill: string, rot = 0) {
   ctx.fillStyle = fill;
   ctx.beginPath();
   ctx.ellipse(x, y, Math.max(0.01, rx), Math.max(0.01, ry), rot, 0, TAU);
   ctx.fill();
 }
 
-/** A lit volume: a shade crescent below, the body over it, a highlight up left and a thin rim light. */
-function volume(ctx: Ctx, x: number, y: number, rx: number, ry: number, base: string, rot = 0) {
-  oval(ctx, x + 0.2, y + ry * 0.16, rx, ry, shade(base, -0.17), rot);
-  oval(ctx, x, y - ry * 0.04, rx * 0.97, ry * 0.93, base, rot);
-  oval(ctx, x - rx * 0.28, y - ry * 0.45, rx * 0.5, ry * 0.3, "rgba(255,255,255,0.2)", rot);
-  ctx.strokeStyle = "rgba(255,255,255,0.28)";
-  ctx.lineWidth = 0.6;
-  ctx.beginPath();
-  ctx.ellipse(x, y - ry * 0.04, rx * 0.97 - 0.3, ry * 0.93 - 0.3, rot, Math.PI * 1.08, Math.PI * 1.62);
-  ctx.stroke();
+/** A cel volume: one flat colour with a hard shade crescent on the lower right (no highlight or rim). */
+export function volume(ctx: Ctx, x: number, y: number, rx: number, ry: number, base: string, rot = 0) {
+  celOval(ctx, x, y, Math.max(0.01, rx), Math.max(0.01, ry), base, rot);
 }
 
-function limbOf(ctx: Ctx, x0: number, y0: number, x1: number, y1: number, w: number, fill: string, paw: string) {
+export function limbOf(ctx: Ctx, x0: number, y0: number, x1: number, y1: number, w: number, fill: string, paw: string) {
   ctx.lineCap = "round";
   ctx.strokeStyle = fill;
   ctx.lineWidth = w;
@@ -196,7 +191,7 @@ function limbOf(ctx: Ctx, x0: number, y0: number, x1: number, y1: number, w: num
   oval(ctx, x1 + 0.3, y1 - 0.2, w * 0.62, w * 0.4, paw);
 }
 
-function tri(ctx: Ctx, ax: number, ay: number, bx: number, by: number, cx: number, cy: number, fill: string) {
+export function tri(ctx: Ctx, ax: number, ay: number, bx: number, by: number, cx: number, cy: number, fill: string) {
   ctx.fillStyle = fill;
   ctx.beginPath();
   ctx.moveTo(ax, ay);
@@ -206,21 +201,18 @@ function tri(ctx: Ctx, ax: number, ay: number, bx: number, by: number, cx: numbe
   ctx.fill();
 }
 
-function eye(ctx: Ctx, x: number, y: number, r: number, shut: number) {
+export function eye(ctx: Ctx, x: number, y: number, r: number, shut: number) {
   const ry = r * Math.max(0.12, 1 - shut);
   oval(ctx, x, y, r, ry, INK);
   if (shut < 0.5) oval(ctx, x - r * 0.3, y - ry * 0.35, r * 0.34, ry * 0.34, "#fff");
 }
 
-function shadow(ctx: Ctx, w: number, lift: number) {
+/** A hard contact shadow in the figure's cool shade ink, smaller as the companion lifts off. */
+export function shadow(ctx: Ctx, w: number, lift: number) {
   const k = 1 - Math.min(0.3, lift * 0.07);
-  ctx.fillStyle = "rgba(16,10,24,0.1)";
+  ctx.fillStyle = CEL_CONTACT(0.2);
   ctx.beginPath();
-  ctx.ellipse(0, 0.4, w * 1.25 * k, 2.6 * k, 0, 0, TAU);
-  ctx.fill();
-  ctx.fillStyle = "rgba(16,10,24,0.16)";
-  ctx.beginPath();
-  ctx.ellipse(0, 0.2, w * 0.85 * k, 1.7 * k, 0, 0, TAU);
+  ctx.ellipse(0, 0.3, w * 1.05 * k, 2 * k, 0, 0, TAU);
   ctx.fill();
 }
 
@@ -340,7 +332,7 @@ function quad(ctx: Ctx, sp: QuadSpec, c: Companion, st: State) {
     ctx.translate(tx0, ty0 + 1);
     ctx.rotate(a);
     oval(ctx, -3.6, 0, 4.4, 1.9, sp.body);
-    oval(ctx, -3.8, -0.5, 3.6, 0.9, "rgba(255,255,255,0.16)");
+    oval(ctx, -3.4, 0.8, 3.8, 0.9, celShade(sp.body));
     oval(ctx, -6.9, 0, 1.9, 1.6, sp.tip ?? sp.body);
     ctx.restore();
   } else {
@@ -533,7 +525,6 @@ function penguin(ctx: Ctx, c: Companion, st: State) {
   oval(ctx, -3.9, -6 + top, 1.1, 3.4, "#111827", 0.18 + Math.sin(ph) * 0.25 * walk);
   volume(ctx, 0, -5.6 + top, 4.2, 5.6 - st.sit * 0.4, "#1f2937");
   oval(ctx, 0.9, -4.8 + top, 2.6, 4, "#f4f1ea");
-  oval(ctx, 0.6, -6.2 + top, 1.3, 1.6, "rgba(255,255,255,0.4)");
   oval(ctx, 1.6, -9.5 + top, 2.8, 2.3, "#1f2937");
   oval(ctx, 2.1, -9.3 + top, 1.5, 1.4, "#f4f1ea");
   oval(ctx, 4.3, -8.7 + top, 1.5, 0.8, "#f08a24");
@@ -553,15 +544,8 @@ function slime(ctx: Ctx, c: Companion, st: State) {
   ctx.translate(0, -hop);
   ctx.scale(1 / k, k);
   const sq = st.sit * 0.8;
-  oval(ctx, 0, -3.8 + sq, 6.2 + w * 0.5 + sq, 4.4 - w * 0.4 - sq, "rgba(63,154,78,0.95)");
-  oval(ctx, 0, -4.4 + sq, 5.8 + w * 0.5 + sq, 4 - w * 0.4 - sq, "rgba(94,196,106,0.92)");
-  oval(ctx, -1.8, -6 + sq, 2.4, 1.3, "rgba(255,255,255,0.4)");
-  oval(ctx, -3.2, -3.9 + sq, 0.7, 0.7, "rgba(255,255,255,0.35)");
-  ctx.strokeStyle = "rgba(255,255,255,0.3)";
-  ctx.lineWidth = 0.6;
-  ctx.beginPath();
-  ctx.ellipse(0, -4.4 + sq, 5.6 + w * 0.5 + sq, 3.8 - w * 0.4 - sq, 0, Math.PI * 1.08, Math.PI * 1.6);
-  ctx.stroke();
+  // A flat jelly dome: one bright green and its hard shade step, no gloss.
+  volume(ctx, 0, -4.2 + sq, 6.2 + w * 0.5 + sq, 4.3 - w * 0.4 - sq, "#5ec46a");
   const shut = blinkAmount(c.now, c.seed);
   eye(ctx, 0.2, -4 + sq, 0.85, shut);
   eye(ctx, 3, -4 + sq, 0.85, shut);
@@ -610,9 +594,14 @@ function turtle(ctx: Ctx, c: Companion, st: State) {
   oval(ctx, 3.4 - s, -1.1, 1.7, 1.3, skin);
   oval(ctx, 7 - tuck, -5.2 - bob + tuck, 2.7, 2.4, skin);
   eye(ctx, 7.9 - tuck, -5.8 - bob + tuck, 0.65, blinkAmount(c.now, c.seed));
-  ctx.fillStyle = shell;
+  ctx.fillStyle = celShade(shell);
   ctx.beginPath();
   ctx.ellipse(-0.6, -2.6 - bob, 6.6, 6, 0, Math.PI, 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = shell;
+  ctx.beginPath();
+  ctx.ellipse(-1.2, -2.6 - bob, 6, 5.4, 0, Math.PI, 0);
   ctx.closePath();
   ctx.fill();
   oval(ctx, -0.6, -2.6 - bob, 6.8, 1.1, "#d9b36c");
@@ -622,7 +611,6 @@ function turtle(ctx: Ctx, c: Companion, st: State) {
     [2.8, -4.4, 1.3],
   ] as const)
     oval(ctx, x, y - bob, r, r * 0.85, "#b07a3c");
-  oval(ctx, -2.4, -7 - bob, 1.6, 0.7, "rgba(255,255,255,0.3)", -0.5);
 }
 
 function owl(ctx: Ctx, c: Companion, st: State) {
@@ -661,20 +649,30 @@ function ghost(ctx: Ctx, c: Companion, st: State) {
   const float = 2.6 + Math.sin(t / 520) * 1.2 - st.sit * 0.8;
   shadow(ctx, 4, float);
   const y = -float;
-  ctx.fillStyle = "rgba(225,233,255,0.95)";
-  ctx.strokeStyle = "rgba(100,112,170,0.8)";
-  ctx.lineWidth = 0.8;
+  const sheet = (c: Ctx) => {
+    c.moveTo(-5, y - 1);
+    c.quadraticCurveTo(-6, y - 13, 0.4, y - 13);
+    c.quadraticCurveTo(6.4, y - 13, 5.6, y - 1);
+    // The wavy hem.
+    for (let i = 0; i < 4; i++) {
+      const x = 5.6 - (i + 1) * 2.65;
+      c.quadraticCurveTo(x + 1.33, y + (i % 2 ? -2.4 : 1.6) + Math.sin(t / 200 + i) * 0.5, x, y - 1);
+    }
+    c.closePath();
+  };
+  // A flat sheet with its shade step down the right side (the path nudged up and left).
+  ctx.fillStyle = "#b9c3e8";
   ctx.beginPath();
-  ctx.moveTo(-5, y - 1);
-  ctx.quadraticCurveTo(-6, y - 13, 0.4, y - 13);
-  ctx.quadraticCurveTo(6.4, y - 13, 5.6, y - 1);
-  // The wavy hem.
-  for (let i = 0; i < 4; i++) {
-    const x = 5.6 - (i + 1) * 2.65;
-    ctx.quadraticCurveTo(x + 1.33, y + (i % 2 ? -2.4 : 1.6) + Math.sin(t / 200 + i) * 0.5, x, y - 1);
-  }
+  sheet(ctx);
   ctx.fill();
-  ctx.stroke();
+  ctx.save();
+  ctx.clip();
+  ctx.translate(-1.4, -1);
+  ctx.fillStyle = "#e4eaff";
+  ctx.beginPath();
+  sheet(ctx);
+  ctx.fill();
+  ctx.restore();
   const shut = blinkAmount(c.now, c.seed);
   eye(ctx, 0.3, y - 8, 0.95, shut);
   eye(ctx, 3.3, y - 8, 0.95, shut);
@@ -740,6 +738,7 @@ export function drawCompanion(ctx: Ctx, c: Companion): void {
   else if (c.pet === "owl") owl(ctx, c, st);
   else if (c.pet === "ghost") ghost(ctx, c, st);
   else if (c.pet === "dragon") dragon(ctx, c, st);
+  else if (c.pet in PACK_PETS) PACK_PETS[c.pet as keyof typeof PACK_PETS](ctx, c, st);
   else slime(ctx, c, st);
   ctx.restore();
 }
@@ -747,9 +746,9 @@ export function drawCompanion(ctx: Ctx, c: Companion): void {
 // ---------------------------------------------------------------------------------------------
 // Auras
 
-type AuraCtx = { ctx: Ctx; colour: string; t: number; seed: number };
+export type AuraCtx = { ctx: Ctx; colour: string; t: number; seed: number };
 
-function heart(ctx: Ctx, x: number, y: number, s: number) {
+export function heart(ctx: Ctx, x: number, y: number, s: number) {
   ctx.beginPath();
   ctx.moveTo(x, y + s * 0.3);
   ctx.bezierCurveTo(x, y, x - s * 0.5, y, x - s * 0.5, y + s * 0.3);
@@ -767,22 +766,29 @@ function flame(ctx: Ctx, x: number, y: number, w: number, h: number, lean: numbe
   ctx.fill();
 }
 
-/** A four-point star with a soft glow: `s` is its half size. */
-function star(ctx: Ctx, x: number, y: number, s: number, fill: string, glow: string) {
-  ctx.fillStyle = glow;
-  ctx.beginPath();
-  ctx.arc(x, y, s * 1.5, 0, TAU);
-  ctx.fill();
+/** A chunky four-point star, flat: `s` is its half size. */
+export function star(ctx: Ctx, x: number, y: number, s: number, fill: string) {
   ctx.fillStyle = fill;
   ctx.beginPath();
   ctx.moveTo(x, y - s * 1.5);
-  ctx.quadraticCurveTo(x + s * 0.2, y - s * 0.2, x + s * 1.5, y);
-  ctx.quadraticCurveTo(x + s * 0.2, y + s * 0.2, x, y + s * 1.5);
-  ctx.quadraticCurveTo(x - s * 0.2, y + s * 0.2, x - s * 1.5, y);
-  ctx.quadraticCurveTo(x - s * 0.2, y - s * 0.2, x, y - s * 1.5);
+  ctx.quadraticCurveTo(x + s * 0.35, y - s * 0.35, x + s * 1.5, y);
+  ctx.quadraticCurveTo(x + s * 0.35, y + s * 0.35, x, y + s * 1.5);
+  ctx.quadraticCurveTo(x - s * 0.35, y + s * 0.35, x - s * 1.5, y);
+  ctx.quadraticCurveTo(x - s * 0.35, y - s * 0.35, x, y - s * 1.5);
   ctx.fill();
 }
 
+/** A flat disc with its one hard shade crescent toward the lower right (the figure's cel light). */
+function celDisc(ctx: Ctx, x: number, y: number, s: number, fill: string) {
+  oval(ctx, x, y, s, s, fill);
+  ctx.fillStyle = celShade(fill);
+  ctx.beginPath();
+  ctx.arc(x, y, s, -0.35, Math.PI * 0.85);
+  ctx.arc(x - s * 0.3, y - s * 0.3, s * 1.05, Math.PI * 0.85, -0.35, true);
+  ctx.fill();
+}
+
+/** A plump leaf, its lower half one shade step darker (no vein, no gloss). */
 function leaf(ctx: Ctx, x: number, y: number, len: number, rot: number, tone: string) {
   ctx.save();
   ctx.translate(x, y);
@@ -790,43 +796,41 @@ function leaf(ctx: Ctx, x: number, y: number, len: number, rot: number, tone: st
   ctx.fillStyle = tone;
   ctx.beginPath();
   ctx.moveTo(-len, 0);
-  ctx.quadraticCurveTo(0, -len * 0.62, len, 0);
-  ctx.quadraticCurveTo(0, len * 0.62, -len, 0);
+  ctx.quadraticCurveTo(0, -len * 0.78, len, 0);
+  ctx.quadraticCurveTo(0, len * 0.78, -len, 0);
   ctx.fill();
-  ctx.strokeStyle = "rgba(255,255,255,0.35)";
-  ctx.lineWidth = 0.5;
+  ctx.fillStyle = celShade(tone);
   ctx.beginPath();
-  ctx.moveTo(-len * 0.8, 0);
-  ctx.lineTo(len * 0.8, 0);
-  ctx.stroke();
+  ctx.moveTo(-len, 0);
+  ctx.quadraticCurveTo(0, len * 0.78, len, 0);
+  ctx.quadraticCurveTo(0, len * 0.2, -len, 0);
+  ctx.fill();
   ctx.restore();
 }
 
-/** A glow on the floor under the person (and their companion) and a soft light behind them. */
-function halo(ctx: Ctx, colour: string, pulse: number) {
-  const g = ctx.createRadialGradient(0, -R * 0.3, R * 0.15, 0, -R * 0.3, R * 1.7);
-  g.addColorStop(0, alpha(colour, 0.3 + pulse * 0.08));
-  g.addColorStop(0.55, alpha(colour, 0.12));
-  g.addColorStop(1, alpha(colour, 0));
-  ctx.fillStyle = g;
+/**
+ * The light behind the person: two flat, hard-edged rings of the colour, the inner one denser
+ * (the cel look's steps instead of a soft gradient; also cheaper per frame).
+ */
+export function halo(ctx: Ctx, colour: string, pulse: number) {
+  ctx.fillStyle = alpha(colour, 0.11 + pulse * 0.025);
   ctx.beginPath();
-  ctx.arc(0, -R * 0.3, R * 1.7, 0, TAU);
+  ctx.ellipse(0, -R * 0.35, R * 1.3, R * 1.5, 0, 0, TAU);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.ellipse(0, -R * 0.35, R * 0.98, R * 1.16, 0, 0, TAU);
   ctx.fill();
 }
 
-function floorGlow(ctx: Ctx, colour: string, pulse: number) {
-  const g = ctx.createRadialGradient(0, GROUND, 2, 0, GROUND, R * 2.1);
-  g.addColorStop(0, alpha(colour, 0.34 + pulse * 0.08));
-  g.addColorStop(1, alpha(colour, 0));
-  ctx.save();
-  ctx.translate(0, GROUND);
-  ctx.scale(1, 0.32);
-  ctx.translate(0, -GROUND);
-  ctx.fillStyle = g;
+/** A flat pool of the colour on the floor: an outer and an inner hard-edged ellipse. */
+export function floorGlow(ctx: Ctx, colour: string, pulse: number) {
+  ctx.fillStyle = alpha(colour, 0.15 + pulse * 0.03);
   ctx.beginPath();
-  ctx.arc(0, GROUND, R * 2.1, 0, TAU);
+  ctx.ellipse(0, GROUND, R * 1.5, R * 0.48, 0, 0, TAU);
   ctx.fill();
-  ctx.restore();
+  ctx.beginPath();
+  ctx.ellipse(0, GROUND, R * 1.0, R * 0.32, 0, 0, TAU);
+  ctx.fill();
 }
 
 const SAFE = /^#[0-9a-f]{6}$/i;
@@ -872,7 +876,7 @@ const sparkleAt = ({ ctx, t }: AuraCtx, i: number, front: boolean) => {
   if (o.front !== front) return;
   const tw = 0.55 + 0.45 * Math.sin(t / 260 + i * 1.7);
   const s = (front ? 1.7 : 1.2) * (0.6 + tw * 0.6);
-  star(ctx, o.x, -R * 0.3 + o.y, s, front ? "#fff4c2" : "#fde68a", `rgba(253,230,138,${0.18 * tw})`);
+  star(ctx, o.x, -R * 0.3 + o.y, s, front ? "#ffe27a" : "#f6c945");
 };
 
 const leafAt = ({ ctx, t }: AuraCtx, i: number, front: boolean) => {
@@ -888,8 +892,7 @@ function petalAt({ ctx, t, seed }: AuraCtx, i: number) {
   const x = (hash1(i, seed) - 0.5) * R * 3 + Math.sin(t / 600 + i) * 3.5;
   const y = -R * 1.9 + p * R * 2.8;
   ctx.globalAlpha = lifeEnvelope(p);
-  oval(ctx, x, y, 2.8, 1.7, i % 3 ? "#f9a8d4" : "#f472b6", t / 500 + i);
-  oval(ctx, x, y, 1, 0.5, "#fdf2f8", t / 500 + i);
+  oval(ctx, x, y, 3, 2, i % 3 ? "#f9a8d4" : "#f472b6", t / 500 + i);
   ctx.globalAlpha = 1;
 }
 
@@ -899,12 +902,11 @@ function planetAt({ ctx, t }: AuraCtx, i: number, front: boolean) {
   if (o.front !== front) return;
   const x = o.x;
   const y = -R * 0.15 + o.y - o.x * 0.16;
-  const s = front ? 3.4 : 2.6;
-  oval(ctx, x, y, s, s, ["#f59e0b", "#38bdf8", "#f472b6"][i]!);
-  oval(ctx, x - s * 0.3, y - s * 0.35, s * 0.35, s * 0.3, "rgba(255,255,255,0.6)");
+  const s = front ? 3.6 : 2.8;
+  celDisc(ctx, x, y, s, ["#f59e0b", "#38bdf8", "#f472b6"][i]!);
   if (i === 0) {
     ctx.strokeStyle = "#fde68a";
-    ctx.lineWidth = 0.9;
+    ctx.lineWidth = 1.3;
     ctx.beginPath();
     ctx.ellipse(x, y, s * 1.8, s * 0.55, -0.35, 0, TAU);
     ctx.stroke();
@@ -912,6 +914,7 @@ function planetAt({ ctx, t }: AuraCtx, i: number, front: boolean) {
 }
 
 const AURA_BACK: Record<Exclude<LobbyAura, "none">, (a: AuraCtx) => void> = {
+  ...PACK_AURA_BACK,
   glow({ ctx, colour, t }) {
     const pulse = Math.sin(t / 900);
     halo(ctx, colour, pulse);
@@ -945,8 +948,8 @@ const AURA_BACK: Record<Exclude<LobbyAura, "none">, (a: AuraCtx) => void> = {
       const f = Math.sin(t / 105 + i * 1.9) * 0.5 + Math.sin(t / 61 + i * 3.1) * 0.25;
       const h = 11 + f * 3 + (Math.abs(k) === 1 ? 2.5 : 0) - Math.abs(k) * 1.2;
       const lean = f * 1.6 + k * 0.5;
-      ctx.fillStyle = "rgba(220,60,20,0.85)";
-      flame(ctx, x, y, 4.4, h, lean);
+      ctx.fillStyle = "#e5482a";
+      flame(ctx, x, y, 4.6, h, lean);
       ctx.fillStyle = "#f97316";
       flame(ctx, x, y, 3.2, h * 0.78, lean * 0.8);
       ctx.fillStyle = "#fde047";
@@ -960,7 +963,7 @@ const AURA_BACK: Record<Exclude<LobbyAura, "none">, (a: AuraCtx) => void> = {
       ctx.arc(
         Math.sin(i * 2.7) * R * 1.1 + Math.sin(p * 9 + i) * 1.5,
         GROUND - 6 - p * R * 1.8,
-        0.9 * (1 - p * 0.5),
+        1.3 * (1 - p * 0.5),
         0,
         TAU,
       );
@@ -978,9 +981,9 @@ const AURA_BACK: Record<Exclude<LobbyAura, "none">, (a: AuraCtx) => void> = {
       ctx.fillStyle = tone;
       ctx.strokeStyle = tone;
       ctx.beginPath();
-      ctx.ellipse(x, y, 2.4, 1.8, -0.45, 0, TAU);
+      ctx.ellipse(x, y, 2.7, 2.1, -0.45, 0, TAU);
       ctx.fill();
-      ctx.lineWidth = 1.1;
+      ctx.lineWidth = 1.5;
       ctx.lineCap = "round";
       ctx.beginPath();
       ctx.moveTo(x + 1.9, y - 0.3);
@@ -995,16 +998,9 @@ const AURA_BACK: Record<Exclude<LobbyAura, "none">, (a: AuraCtx) => void> = {
       const p = lifePhase(t, 3200, i, 8);
       const x = (hash1(i, seed) - 0.5) * R * 2.7 + Math.sin(t / 800 + i * 1.3) * 2.2;
       const y = -R * 2.1 + p * R * 2.9;
-      const s = i % 3 ? 1 : 1.5;
+      const s = i % 3 ? 1.4 : 2;
       ctx.globalAlpha = lifeEnvelope(p);
-      ctx.fillStyle = "rgba(124,184,232,0.55)";
-      ctx.beginPath();
-      ctx.arc(x, y, s + 0.9, 0, TAU);
-      ctx.fill();
-      ctx.fillStyle = "#f0f9ff";
-      ctx.beginPath();
-      ctx.arc(x, y, s, 0, TAU);
-      ctx.fill();
+      celDisc(ctx, x, y, s, "#f4f9ff");
     }
     ctx.globalAlpha = 1;
   },
@@ -1015,16 +1011,14 @@ const AURA_BACK: Record<Exclude<LobbyAura, "none">, (a: AuraCtx) => void> = {
       const y = GROUND - 3 - p * R * 2.5;
       const s = 2 + (i % 3) * 1.1;
       ctx.globalAlpha = lifeEnvelope(p);
-      ctx.fillStyle = "rgba(125,211,252,0.3)";
-      ctx.strokeStyle = "rgba(14,165,233,0.85)";
-      ctx.lineWidth = 0.7;
+      // A flat pale-blue bubble with a hard lit patch, no rim or gloss.
+      ctx.fillStyle = "rgba(125,200,245,0.6)";
       ctx.beginPath();
       ctx.arc(x, y, s, 0, TAU);
       ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = "#ffffff";
+      ctx.fillStyle = "rgba(235,248,255,0.85)";
       ctx.beginPath();
-      ctx.arc(x - s * 0.35, y - s * 0.35, s * 0.28, 0, TAU);
+      ctx.arc(x - s * 0.32, y - s * 0.32, s * 0.42, 0, TAU);
       ctx.fill();
     }
     ctx.globalAlpha = 1;
@@ -1034,8 +1028,8 @@ const AURA_BACK: Record<Exclude<LobbyAura, "none">, (a: AuraCtx) => void> = {
     for (let i = 0; i < 9; i++) if (i % 2 === 0) petalAt(a, i);
   },
   orbit(a) {
-    a.ctx.strokeStyle = "rgba(167,139,250,0.55)";
-    a.ctx.lineWidth = 0.8;
+    a.ctx.strokeStyle = "rgba(167,139,250,0.5)";
+    a.ctx.lineWidth = 1.3;
     a.ctx.beginPath();
     a.ctx.ellipse(0, -R * 0.15, R * 1.5, R * 0.55, -0.16, 0, TAU);
     a.ctx.stroke();
@@ -1056,17 +1050,18 @@ const AURA_BACK: Record<Exclude<LobbyAura, "none">, (a: AuraCtx) => void> = {
       ctx.lineTo(x + 3 * k, y + 6);
       ctx.lineTo(x - 1.5 * k, y + 7);
       ctx.lineTo(x + 2 * k, y + 15);
-      ctx.strokeStyle = "#2563eb";
-      ctx.lineWidth = 2.6;
+      ctx.strokeStyle = "#3b82f6";
+      ctx.lineWidth = 3;
       ctx.stroke();
-      ctx.strokeStyle = "#fef9c3";
-      ctx.lineWidth = 1;
+      ctx.strokeStyle = "#fde047";
+      ctx.lineWidth = 1.6;
       ctx.stroke();
     }
   },
 };
 
 const AURA_FRONT: Partial<Record<Exclude<LobbyAura, "none">, (a: AuraCtx) => void>> = {
+  ...PACK_AURA_FRONT,
   sparkle(a) {
     for (let i = 0; i < 5; i++) sparkleAt(a, i, true);
   },

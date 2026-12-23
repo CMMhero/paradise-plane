@@ -1,6 +1,6 @@
 import type { ExtraLayer } from "./figure-draw";
-import { alpha, capsule, lighten, shade } from "./figure-kit";
-import { frame, lensX } from "./figure-wear";
+import { ball, capsule, celShade, shade } from "./figure-kit";
+import { crownDome, frame, hatBand, lensX, pom } from "./figure-wear";
 import type { LobbyExtra, LobbyFacing, LobbyGlasses, LobbyHat } from "@plaza/contracts";
 
 /**
@@ -48,11 +48,7 @@ function line(ctx: Ctx, colour: string, width: number, ...pts: number[]) {
 
 /** A dome over the crown, its base at `y`, `w` radii wide and `h` tall. */
 function dome(ctx: Ctx, r: number, y: number, w: number, h: number, fill: string) {
-  ctx.fillStyle = fill;
-  ctx.beginPath();
-  ctx.ellipse(0, y, r * w, r * h, 0, Math.PI, 0);
-  ctx.closePath();
-  ctx.fill();
+  crownDome(ctx, r, y, w * 1.04, h, fill);
 }
 
 type NewHat = Extract<
@@ -72,16 +68,27 @@ type NewHat = Extract<
 export const LOOK_HATS: Record<NewHat, (ctx: Ctx, r: number, side: number, facing: LobbyFacing) => void> = {
   caping(ctx, r) {
     // The woven bamboo cone.
-    poly(ctx, "#d9b36c", -r * 1.6, -r * 0.42, 0, -r * 1.75, r * 1.6, -r * 0.42);
-    oval(ctx, 0, -r * 0.42, r * 1.6, r * 0.2, "#c09650");
-    for (const k of [-1, -0.5, 0, 0.5, 1]) line(ctx, "#9a7434", 0.5, 0, -r * 1.75, k * r * 1.4, -r * 0.42);
-    line(ctx, "#9a7434", 0.5, -r * 0.8, -r * 1.08, r * 0.8, -r * 1.08);
+    // A wide cone, its rim's thickness one shade step down, and two bold woven bands.
+    oval(ctx, 0, -r * 0.36, r * 1.62, r * 0.22, celShade("#dfb96f", 0.3));
+    ctx.fillStyle = "#dfb96f";
+    ctx.beginPath();
+    ctx.moveTo(-r * 1.64, -r * 0.44);
+    ctx.quadraticCurveTo(-r * 0.4, -r * 1.2, 0, -r * 1.78);
+    ctx.quadraticCurveTo(r * 0.4, -r * 1.2, r * 1.64, -r * 0.44);
+    ctx.quadraticCurveTo(0, -r * 0.26, -r * 1.64, -r * 0.44);
+    ctx.fill();
+    ctx.save();
+    ctx.clip();
+    ctx.fillStyle = "#c7a05a";
+    ctx.fillRect(-r * 2, -r * 1.2, r * 4, r * 0.14);
+    ctx.fillRect(-r * 2, -r * 0.82, r * 4, r * 0.14);
+    ctx.restore();
   },
   blangkon(ctx, r, side, facing) {
     const base = "#4a2c1a";
     dome(ctx, r, -r * 0.42, 1.03, 0.85, base);
-    poly(ctx, shade(base, -0.2), -r * 1.04, -r * 0.6, r * 1.04, -r * 0.6, r * 1.0, -r * 0.34, -r * 1.0, -r * 0.34);
-    for (let i = -3; i <= 3; i++) dot(ctx, i * r * 0.27, -r * (0.82 - (i % 2) * 0.12), 0.8, "#d9b36c");
+    hatBand(ctx, r, -r * 0.62, 0.28, 1.08, shade(base, -0.2));
+    for (let i = -2; i <= 2; i++) dot(ctx, i * r * 0.36, -r * (0.86 - (i % 2) * 0.14), r * 0.08, "#d9b36c");
     // The mondolan, the knot at the back.
     if (facing === "up") oval(ctx, 0, -r * 0.3, r * 0.32, r * 0.26, "#6b4423");
     else if (facing !== "down") oval(ctx, -side * r * 0.98, -r * 0.45, r * 0.24, r * 0.3, "#6b4423");
@@ -92,12 +99,12 @@ export const LOOK_HATS: Record<NewHat, (ctx: Ctx, r: number, side: number, facin
     dome(ctx, r, -r * 0.35, 1.05, 0.95, base);
     for (const s of SIDES) {
       poly(ctx, base, s * r * 1.05, -r * 0.4, s * r * 0.66, -r * 0.38, s * r * 0.85, r * 0.45, s * r * 1.12, r * 0.25);
-      line(ctx, "#f4f1ea", 0.9, s * r * 0.92, r * 0.4, s * r * 0.98, r * 0.95);
-      dot(ctx, s * r * 0.98, r * 1.0, 1.6, "#f4f1ea");
+      line(ctx, "#f4f1ea", 1.3, s * r * 0.92, r * 0.4, s * r * 0.98, r * 0.95);
+      pom(ctx, s * r * 0.98, r * 1.02, 1.9, "#f4f1ea");
     }
-    if (facing !== "up") poly(ctx, "#f4f1ea", -r, -r * 0.55, r, -r * 0.55, r * 1.02, -r * 0.34, -r * 1.02, -r * 0.34);
-    for (let i = -3; i <= 3; i++) dot(ctx, i * r * 0.26, -r * 0.95, 0.7, "#e9b824");
-    dot(ctx, 0, -r * 1.34, r * 0.2, "#f4f1ea");
+    if (facing !== "up") hatBand(ctx, r, -r * 0.58, 0.26, 1.08, "#f4f1ea");
+    for (let i = -2; i <= 2; i++) dot(ctx, i * r * 0.34, -r * 0.98, r * 0.08, "#e9b824");
+    pom(ctx, 0, -r * 1.36, r * 0.24, "#f4f1ea");
   },
   propeller(ctx, r) {
     const colours = ["#c81e2c", "#e9b824", "#3c64b1"];
@@ -108,10 +115,10 @@ export const LOOK_HATS: Record<NewHat, (ctx: Ctx, r: number, side: number, facin
       ctx.ellipse(0, -r * 0.45, r * 0.95, r * 0.8, 0, Math.PI * (1 + i / 3), Math.PI * (1 + (i + 1) / 3));
       ctx.fill();
     }
-    line(ctx, "#4b5563", 1, 0, -r * 1.22, 0, -r * 1.55);
+    line(ctx, "#4b5563", 1.5, 0, -r * 1.22, 0, -r * 1.55);
     oval(ctx, -r * 0.45, -r * 1.58, r * 0.45, r * 0.13, "#e5533d", -0.15);
     oval(ctx, r * 0.45, -r * 1.58, r * 0.45, r * 0.13, "#38a3d8", -0.15);
-    dot(ctx, 0, -r * 1.58, 1.1, "#1f2937");
+    pom(ctx, 0, -r * 1.58, 1.4, "#2b3445");
   },
   "frog-hat"(ctx, r, _side, facing) {
     const green = "#6cbb5a";
@@ -123,10 +130,10 @@ export const LOOK_HATS: Record<NewHat, (ctx: Ctx, r: number, side: number, facin
       dot(ctx, s * r * 0.52, -r * 1.25, r * 0.11, "#1f2937");
       oval(ctx, s * r * 0.7, -r * 0.6, r * 0.14, r * 0.09, "#f2a0b4");
     }
-    if (facing !== "up") line(ctx, "#2f6b2a", 0.9, -r * 0.32, -r * 0.68, 0, -r * 0.55, r * 0.32, -r * 0.68);
+    if (facing !== "up") line(ctx, "#2f6b2a", 1.4, -r * 0.32, -r * 0.68, 0, -r * 0.55, r * 0.32, -r * 0.68);
   },
   "mushroom-cap"(ctx, r) {
-    oval(ctx, 0, -r * 0.5, r * 1.45, r * 0.22, "#f1e3c8");
+    oval(ctx, 0, -r * 0.46, r * 1.45, r * 0.24, celShade("#f1e3c8", 0.2));
     dome(ctx, r, -r * 0.52, 1.5, 1.15, "#d2362f");
     for (const [x, y, s] of [
       [-0.85, -0.9, 0.24],
@@ -150,7 +157,7 @@ export const LOOK_HATS: Record<NewHat, (ctx: Ctx, r: number, side: number, facin
     line(
       ctx,
       "#e0a526",
-      0.9,
+      1.4,
       -r * 1.4,
       -r * 0.72,
       -r * 0.6,
@@ -163,9 +170,9 @@ export const LOOK_HATS: Record<NewHat, (ctx: Ctx, r: number, side: number, facin
       -r * 0.72,
     );
     if (facing === "up") return;
-    line(ctx, "#f4f1ea", 0.9, -r * 0.3, -r * 1.3, r * 0.3, -r * 0.9);
-    line(ctx, "#f4f1ea", 0.9, r * 0.3, -r * 1.3, -r * 0.3, -r * 0.9);
-    dot(ctx, 0, -r * 1.15, r * 0.19, "#f4f1ea");
+    line(ctx, "#f4f1ea", 1.4, -r * 0.3, -r * 1.3, r * 0.3, -r * 0.9);
+    line(ctx, "#f4f1ea", 1.4, r * 0.3, -r * 1.3, -r * 0.3, -r * 0.9);
+    dot(ctx, 0, -r * 1.15, r * 0.22, "#f4f1ea");
   },
   "moto-helmet"(ctx, r, side, facing) {
     const shell = "#e5533d";
@@ -190,12 +197,20 @@ export const LOOK_HATS: Record<NewHat, (ctx: Ctx, r: number, side: number, facin
         s * r * 1.12,
         r * 0.45,
       );
+    if (facing === "up") {
+      // From behind the shell closes over the back of the head down to the nape.
+      ctx.fillStyle = shell;
+      ctx.beginPath();
+      ctx.roundRect(-r * 1.14, -r * 0.5, r * 2.28, r * 1.12, [0, 0, r * 0.5, r * 0.5]);
+      ctx.fill();
+      poly(ctx, "#f4f1ea", -r * 0.17, -r * 1.28, r * 0.17, -r * 1.28, r * 0.17, r * 0.6, -r * 0.17, r * 0.6);
+      return;
+    }
     poly(ctx, "#f4f1ea", -r * 0.17, -r * 1.28, r * 0.17, -r * 1.28, r * 0.17, -r * 0.4, -r * 0.17, -r * 0.4);
-    if (facing === "up") return;
     const x = facing === "down" ? 0 : side * r * 0.2;
-    oval(ctx, x, -r * 0.62, r * 0.9, r * 0.24, "#2b3340");
-    oval(ctx, x - r * 0.35, -r * 0.68, r * 0.25, r * 0.06, "rgba(255,255,255,0.55)");
-    oval(ctx, -r * 0.5, -r * 1.0, r * 0.22, r * 0.1, "rgba(255,255,255,0.45)", -0.5);
+    // The raised visor: a flat dark band with a hard lit strip along its top (no gloss).
+    oval(ctx, x, -r * 0.62, r * 0.92, r * 0.26, "#2b3340");
+    oval(ctx, x, -r * 0.72, r * 0.8, r * 0.1, "#46546a");
   },
   jester(ctx, r) {
     const red = "#c81e5a";
@@ -225,10 +240,10 @@ export const LOOK_HATS: Record<NewHat, (ctx: Ctx, r: number, side: number, facin
       ctx.fill();
     }
     dome(ctx, r, -r * 0.45, 1.05, 0.9, "#8a94a3");
-    poly(ctx, "#6b4423", -r * 1.08, -r * 0.62, r * 1.08, -r * 0.62, r * 1.05, -r * 0.34, -r * 1.05, -r * 0.34);
-    line(ctx, "#5b6472", 1.6, 0, -r * 1.34, 0, -r * 0.62);
-    for (let i = -3; i <= 3; i++) dot(ctx, i * r * 0.3, -r * 0.48, 0.8, "#e0a526");
-    if (facing !== "up") line(ctx, "#8a94a3", 1.8, 0, -r * 0.4, 0, r * 0.12);
+    hatBand(ctx, r, -r * 0.64, 0.3, 1.1, "#6b4423");
+    line(ctx, "#6b7585", 2.2, 0, -r * 1.34, 0, -r * 0.62);
+    for (let i = -2; i <= 2; i++) pom(ctx, i * r * 0.4, -r * 0.48, r * 0.08, "#e0a526");
+    if (facing !== "up") line(ctx, "#8a94a3", 2.2, 0, -r * 0.4, 0, r * 0.12);
   },
 };
 
@@ -376,17 +391,21 @@ export const LOOK_EXTRAS: Record<NewExtra, ExtraLayer> = {
       const s = handSide(facing);
       const x = s * (t.w / 2 + 2);
       const y = t.y + t.h * 0.55;
-      poly(ctx, "#fbfaf6", x - 3.2, y, x + 3.2, y, x + 2.4, y + 8, x - 2.4, y + 8);
-      ctx.fillStyle = "#6b4423";
-      ctx.fillRect(x - 3, y + 2.6, 6, 3);
+      poly(ctx, "#fbfaf6", x - 3.4, y, x + 3.4, y, x + 2.6, y + 8.4, x - 2.6, y + 8.4);
+      ctx.fillStyle = "#7a4e29";
+      ctx.fillRect(x - 3.1, y + 2.6, 6.2, 3.2);
       ctx.fillStyle = "#4b5563";
-      ctx.fillRect(x - 3.6, y - 1.2, 7.2, 1.6);
-      ctx.strokeStyle = "rgba(120,130,150,0.7)";
-      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.roundRect(x - 3.9, y - 1.6, 7.8, 2.2, 1.1);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(150,160,180,0.75)";
+      ctx.lineWidth = 1.2;
+      ctx.lineCap = "round";
       ctx.beginPath();
       ctx.moveTo(x - 1, y - 2.5);
       ctx.bezierCurveTo(x - 3, y - 5, x + 1, y - 6, x - 0.5, y - 9);
       ctx.stroke();
+      ctx.lineCap = "butt";
     },
   },
   bouquet: {
@@ -400,11 +419,11 @@ export const LOOK_EXTRAS: Record<NewExtra, ExtraLayer> = {
       for (let i = 0; i < 5; i++) {
         const bx = x - 5 + i * 2.5;
         const by = y - 2.5 - (i % 2) * 3;
-        dot(ctx, bx, by + 1.5, 1.6, "#3f8f55");
-        dot(ctx, bx, by, 2.1, blooms[i]!);
-        dot(ctx, bx, by, 0.7, "#7c2d12");
+        dot(ctx, bx, by + 1.6, 1.8, "#3f9a5f");
+        dot(ctx, bx, by, 2.4, blooms[i]!);
+        dot(ctx, bx, by, 0.9, "#9a4a1a");
       }
-      line(ctx, "#c81e2c", 1.2, x - 2, y + 4, x + 2, y + 4);
+      line(ctx, "#d0222f", 1.8, x - 2.2, y + 4, x + 2.2, y + 4);
     },
   },
   walkie: {
@@ -413,14 +432,18 @@ export const LOOK_EXTRAS: Record<NewExtra, ExtraLayer> = {
       const s = handSide(facing);
       const x = s * (t.w / 2 + 1.5);
       const y = t.y + t.h * 0.4;
-      line(ctx, "#111827", 1.3, x + s * 1.5, y, x + s * 1.5, y - 7);
-      ctx.fillStyle = "#2b2b33";
+      ctx.lineCap = "round";
+      line(ctx, "#1f2937", 1.8, x + s * 1.5, y, x + s * 1.5, y - 7);
+      ctx.lineCap = "butt";
+      ctx.fillStyle = "#30303a";
       ctx.beginPath();
-      ctx.roundRect(x - 3, y, 6, 10, 1.4);
+      ctx.roundRect(x - 3.2, y, 6.4, 10.4, 1.8);
       ctx.fill();
       ctx.fillStyle = "#4ade80";
-      ctx.fillRect(x - 1.8, y + 1.4, 3.6, 2.4);
-      for (let i = 0; i < 3; i++) line(ctx, "#9aa3ab", 0.5, x - 1.8, y + 5.5 + i * 1.3, x + 1.8, y + 5.5 + i * 1.3);
+      ctx.beginPath();
+      ctx.roundRect(x - 2, y + 1.4, 4, 2.8, 0.8);
+      ctx.fill();
+      for (let i = 0; i < 2; i++) dot(ctx, x - 0.9 + i * 1.8, y + 6.6, 0.8, "#9aa3ab");
     },
   },
   balloon: {
@@ -428,24 +451,23 @@ export const LOOK_EXTRAS: Record<NewExtra, ExtraLayer> = {
       const x = -t.w / 2 - 8;
       const y = t.y - 16;
       ctx.strokeStyle = "#6b7280";
-      ctx.lineWidth = 0.7;
+      ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(t.x + 2, t.y + t.h * 0.75);
       ctx.bezierCurveTo(x - 3, t.y + 4, x + 4, t.y - 2, x, y + 8);
       ctx.stroke();
-      oval(ctx, x, y, 6.5, 8, "#e23b5a");
-      poly(ctx, "#b81e3e", x - 1.8, y + 9.2, x + 1.8, y + 9.2, x, y + 7.4);
-      oval(ctx, x - 2.4, y - 3.2, 1.6, 2.6, "rgba(255,255,255,0.55)", 0.5);
+      poly(ctx, "#c42a48", x - 2, y + 9.4, x + 2, y + 9.4, x, y + 7.2);
+      ball(ctx, x, y, 6.8, 8.2, "#e8405e", celShade("#e8405e", 0.28));
     },
   },
   sash: {
     front(ctx, t) {
       poly(ctx, "#e9b824", t.x + 1, t.y + 1, t.x + 7, t.y, t.x + t.w - 1, t.y + t.h - 3, t.x + t.w - 4, t.y + t.h + 1);
-      line(ctx, "#b3202d", 1.2, t.x + 4, t.y + 0.5, t.x + t.w - 2.4, t.y + t.h - 1);
+      line(ctx, "#c0283a", 1.8, t.x + 4, t.y + 0.5, t.x + t.w - 2.4, t.y + t.h - 1);
       const x = t.x + t.w * 0.72;
       const y = t.y + t.h * 0.72;
-      dot(ctx, x, y, 2.6, "#b3202d");
-      dot(ctx, x, y, 1.2, "#f4f1ea");
+      pom(ctx, x, y, 2.9, "#c0283a");
+      dot(ctx, x, y, 1.3, "#f4f1ea");
     },
   },
   parrot: {
@@ -456,9 +478,8 @@ export const LOOK_EXTRAS: Record<NewExtra, ExtraLayer> = {
       poly(ctx, "#1e3a8a", x - 1.5, y + 3, x + 1.5, y + 3, x + s * 2.5, y + 12);
       oval(ctx, x, y, 3.6, 5.4, "#1fa85a", s * 0.15);
       oval(ctx, x + s * 1, y + 0.8, 1.8, 3.6, "#2a78c8", s * 0.3);
-      dot(ctx, x - s * 0.4, y - 5.6, 3.4, "#e23b3b");
-      dot(ctx, x - s * 1.2, y - 6.2, 1.2, "#ffffff");
-      dot(ctx, x - s * 1.3, y - 6.2, 0.65, "#111827");
+      pom(ctx, x - s * 0.4, y - 5.6, 3.6, "#e8403f");
+      dot(ctx, x - s * 1.3, y - 6.2, 0.9, "#1a1a22");
       poly(ctx, "#f2b705", x - s * 3.2, y - 7, x - s * 6, y - 4.8, x - s * 2.8, y - 3.8);
     },
   },
@@ -468,18 +489,21 @@ export const LOOK_EXTRAS: Record<NewExtra, ExtraLayer> = {
       const s = handSide(facing);
       const x = s * (t.w / 2 + 2);
       const y = t.y + t.h * 0.15;
-      ctx.fillStyle = "#2456a8";
-      ctx.strokeStyle = "#c9ced6";
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.moveTo(x - 6, y);
-      ctx.lineTo(x + 6, y);
-      ctx.quadraticCurveTo(x + 6, y + 10, x, y + 14.5);
-      ctx.quadraticCurveTo(x - 6, y + 10, x - 6, y);
-      ctx.fill();
-      ctx.stroke();
-      line(ctx, "#f2c94c", 2, x, y + 2, x, y + 11.5);
-      line(ctx, "#f2c94c", 2, x - 4, y + 5, x + 4, y + 5);
+      // A chunky steel rim as a slightly bigger plate behind the blue face (no stroke outline).
+      for (const [fill, k] of [
+        ["#c9ced6", 1.4],
+        ["#2a5fb4", 0],
+      ] as const) {
+        ctx.fillStyle = fill;
+        ctx.beginPath();
+        ctx.moveTo(x - 6 - k, y - k);
+        ctx.lineTo(x + 6 + k, y - k);
+        ctx.quadraticCurveTo(x + 6 + k, y + 10, x, y + 14.5 + k);
+        ctx.quadraticCurveTo(x - 6 - k, y + 10, x - 6 - k, y - k);
+        ctx.fill();
+      }
+      line(ctx, "#f2c94c", 2.4, x, y + 2, x, y + 11.5);
+      line(ctx, "#f2c94c", 2.4, x - 4, y + 5, x + 4, y + 5);
     },
   },
   katana: {
@@ -489,11 +513,11 @@ export const LOOK_EXTRAS: Record<NewExtra, ExtraLayer> = {
       line(ctx, "#1c1a22", 3, -t.w / 2 - 6, t.y + t.h + 3, t.w / 2 + 3, t.y - 4);
       line(ctx, "#e0a526", 1.6, t.w / 2 + 0.6, t.y - 6, t.w / 2 + 5, t.y - 1.4);
       line(ctx, "#b3202d", 2.8, t.w / 2 + 3.4, t.y - 4.4, t.w / 2 + 10, t.y - 10.4);
-      for (let i = 1; i < 4; i++) dot(ctx, t.w / 2 + 3.4 + i * 1.7, t.y - 4.4 - i * 1.55, 0.6, "#f4f1ea");
+      for (let i = 1; i < 3; i++) dot(ctx, t.w / 2 + 3.4 + i * 2.2, t.y - 4.4 - i * 2, 0.85, "#f4f1ea");
     },
     front(ctx, t, _hy, facing) {
       if (facing === "up") return;
-      line(ctx, "#1c1a22", 1.3, t.x + t.w - 2, t.y + 1, t.x + 3, t.y + t.h - 1);
+      line(ctx, "#1c1a22", 1.6, t.x + t.w - 2, t.y + 1, t.x + 3, t.y + t.h - 1);
     },
   },
   butterfly: {
@@ -506,10 +530,9 @@ export const LOOK_EXTRAS: Record<NewExtra, ExtraLayer> = {
         ctx.scale(s, 1);
         oval(ctx, 11, -7, 10, 7.5, "#7c3aed", -0.55);
         oval(ctx, 11, -7, 7, 5, "#f472b6", -0.55);
-        dot(ctx, 15, -10, 2, "#fde047");
+        dot(ctx, 15, -10, 2.2, "#fde047");
         oval(ctx, 10, 5, 7, 5.5, "#2563eb", 0.5);
         oval(ctx, 10, 5, 4.4, 3.2, "#22d3ee", 0.5);
-        dot(ctx, 12, 6, 1.3, "#ffffff");
         ctx.restore();
       }
     },
@@ -528,14 +551,14 @@ export const LOOK_EXTRAS: Record<NewExtra, ExtraLayer> = {
         ctx.fillStyle = "#c81e2c";
         ctx.fillRect(x - 4, t.y - 0.5, 8, 2.4);
         ctx.fillStyle = "#4b5563";
-        ctx.fillRect(x - 3, t.y + t.h - 2, 6, 2.6);
-        ctx.fillStyle = alpha(lighten("#aab2bd", 0.6), 0.9);
-        ctx.fillRect(x - 2.4, t.y - 3, 1.2, t.h - 1);
+        ctx.beginPath();
+        ctx.roundRect(x - 3.2, t.y + t.h - 2, 6.4, 2.8, 1);
+        ctx.fill();
       }
     },
     front(ctx, t, _hy, facing) {
       if (facing === "up") return;
-      for (const s of SIDES) capsule(ctx, s * t.w * 0.28, t.y + 1, s * t.w * 0.34, t.y + t.h - 2, 1.8, "#374151");
+      for (const s of SIDES) capsule(ctx, s * t.w * 0.28, t.y + 1, s * t.w * 0.34, t.y + t.h - 2, 2.2, "#374151");
     },
   },
 };

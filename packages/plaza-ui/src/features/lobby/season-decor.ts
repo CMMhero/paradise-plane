@@ -683,13 +683,16 @@ function glowSprite(colour: string): HTMLCanvasElement | null {
     canvas.width = canvas.height = 64;
     const g = canvas.getContext?.("2d") ?? null;
     if (g && typeof g.createRadialGradient === "function") {
-      const r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-      r.addColorStop(0, "rgba(255,255,255,0.9)");
-      r.addColorStop(0.18, colour);
-      r.addColorStop(0.5, colour.startsWith("#") ? `${colour}55` : colour);
-      r.addColorStop(1, colour.startsWith("#") ? `${colour}00` : "rgba(0,0,0,0)");
-      g.fillStyle = r;
-      g.fillRect(0, 0, 64, 64);
+      // Hard rings (the cel look): a faint halo, the coloured bulb, a pale core.
+      const ring = (radius: number, fill: string) => {
+        g.fillStyle = fill;
+        g.beginPath();
+        g.arc(32, 32, radius, 0, Math.PI * 2);
+        g.fill();
+      };
+      ring(24, colour.startsWith("#") ? `${colour}40` : colour);
+      ring(11, colour);
+      ring(4, "rgba(255,255,255,0.85)");
     } else canvas = null;
   }
   glows.set(colour, canvas);

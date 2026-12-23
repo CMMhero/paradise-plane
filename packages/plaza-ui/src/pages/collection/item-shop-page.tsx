@@ -1,0 +1,217 @@
+import {
+  DAILY_ITEM_EVERY,
+  ITEM_PACK_KINDS,
+  ITEM_PACK_SPECS,
+  packOdds,
+  packPool,
+  PITY_PACKS,
+  STARTING_COINS_CAP,
+  WORK_XP_PER_COIN,
+  type ItemPackKind,
+  type ItemPackView,
+} from "@plaza/contracts";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Coins } from "lucide-react";
+import { useCallback, useMemo, useState } from "react";
+import { Button } from "../../components/ui/button";
+import { Card } from "../../components/ui/card";
+import { PageHeader } from "../../components/ui/page-header";
+import { Skeleton } from "../../components/ui/skeleton";
+import { useMe } from "../../hooks/use-me";
+import { buyItemPack, ITEM_PACKS_KEY, PacksApiError, useItemPacks } from "../../lib/packs-api";
+import { usePlazaLocation } from "../../plaza-context";
+import { ItemPackStage } from "./item-pack-stage";
+import { ItemPackMini } from "./pack-face";
+import { PACK_RARITY_COLOUR, PackItemArt } from "./pack-item-art";
+import "./item-packs.css";
+
+const pct = (n: number) => (n >= 1 ? `${n.toFixed(n % 1 === 0 ? 0 : 1)}%` : `${n.toFixed(2)}%`);
+
+/** One pack kind in the shop: the pouch, the price, the pity count, the odds and the set. */
+function PackOffer({
+  kind,
+  coins,
+  dry,
+  owned,
+  name,
+  onBought,
+}: {
+  kind: ItemPackKind;
+  coins: number;
+  dry: number;
+  owned: ReadonlySet<string>;
+  name: string;
+  onBought: (pack: ItemPackView) => void;
+}) {
+  const spec = ITEM_PACK_SPECS[kind];
+  const pool = packPool(kind);
+  const queries = useQueryClient();
+  const [showSet, setShowSet] = useState(false);
+  const buy = useMutation({
+    // A fresh id per click: a retry of the same click (the network) buys once on the server.
+    mutationFn: () => buyItemPack(kind, crypto.randomUUID()),
+    onSuccess: (bought) => {
+      void queries.invalidateQueries({ queryKey: ITEM_PACKS_KEY });
+      onBought(bought.pack);
+    },
+  });
+  const have = pool.filter((item) => owned.has(item.key)).length;
+  const left = Math.max(1, PITY_PACKS - dry);
+  const short = coins < spec.price;
+  return (
+    <Card className="flex flex-col gap-3" data-testid="pack-offer" data-kind={kind}>
+      <div className="flex items-center gap-3">
+        <ItemPackMini kind={kind} />
+        <div className="min-w-0 flex-1">
+          <h2 className="text-16 font-semibold">{spec.name}</h2>
+          <p className="text-13 text-secondary">{spec.blurb}</p>
+          <p className="text-12 text-secondary">
+            {spec.size} items · {have}/{pool.length} collected
+          </p>
+        </div>
+      </div>
+      <table className="w-full text-12" data-testid="pack-odds">
+        <thead>
+          <tr className="text-secondary">
+            <th className="text-left font-medium">Rarity</th>
+            <th className="text-right font-medium">Per item slot</th>
+            <th className="text-right font-medium">Each item</th>
+          </tr>
+        </thead>
+        <tbody>
+          {packOdds(kind).map((odds) => (
+            <tr key={odds.rarity}>
+              <td>
+                <span
+                  className="mr-1.5 inline-block size-2 rounded-full"
+                  style={{ background: PACK_RARITY_COLOUR[odds.rarity] }}
+                />
+                {odds.rarity} ({odds.items})
+              </td>
+              <td className="text-right">{pct(odds.slot_pct)}</td>
+              <td className="text-right">{odds.items === 0 ? "-" : pct(odds.item_pct)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="text-12 text-secondary" data-testid="pack-pity">
+        Rare or better guaranteed within {left} {left === 1 ? "pack" : "packs"}.
+      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button disabled={short || buy.isPending} onClick={() => buy.mutate()} data-testid="pack-buy">
+          <Coins className="size-4" aria-hidden /> Buy for {spec.price}
+        </Button>
+        <Button variant="outline" onClick={() => setShowSet((v) => !v)}>
+          {showSet ? "Hide the set" : "See the set"}
+        </Button>
+      </div>
+      {short && <p className="text-12 text-secondary">You need {spec.price - coins} more coins.</p>}
+      {buy.isError && (
+        <p className="text-12 text-danger-primary" role="alert">
+          {buy.error instanceof PacksApiError && buy.error.code === "coins"
+            ? "Not enough coins."
+            : "That did not go through. Try again."}
+        </p>
+      )}
+      {showSet && (
+        <div className="grid grid-cols-3 gap-2 sm:grid-cols-4" data-testid="pack-set">
+          {pool.map((item) => (
+            <div key={item.key} className="flex flex-col gap-1 text-center">
+              <PackItemArt itemKey={item.key} name={name} size="tile" locked={!owned.has(item.key)} />
+              <span className="truncate text-12 font-medium">{item.name}</span>
+              <span className="text-12" style={{ color: PACK_RARITY_COLOUR[item.rarity] }}>
+                {item.rarity}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+    </Card>
+  );
+}
+
+/**
+ * `/collection/shop`: item packs. Coins at the top with where they come from, the three packs with
+ * their odds and pity count, the packs waiting, and the opening stage once one is picked.
+ */
+export function ItemShopPage() {
+  const { href } = usePlazaLocation();
+  const me = useMe();
+  const name = me.data?.display_name || me.data?.name || "You";
+  const packs = useItemPacks();
+  const [current, setCurrent] = useState<ItemPackView | null>(null);
+  const owned = useMemo(() => new Set((packs.data?.owned ?? []).map((o) => o.key)), [packs.data]);
+  const waiting = useMemo(() => (packs.data?.packs ?? []).filter((p) => p.id !== current?.id), [packs.data, current]);
+  const openNext = useCallback(() => setCurrent(waiting[0] ?? null), [waiting]);
+
+  return (
+    <div className="tcg-root flex flex-col gap-3">
+      <PageHeader title="Item packs" back={{ to: href("/collection"), label: "Collection" }} />
+      {packs.isPending && <Skeleton className="h-96 rounded-xl bg-layer-1" aria-label="Loading" />}
+      {packs.isError && (
+        <Card>
+          <p className="text-13 text-danger-primary">Could not load your item packs.</p>
+          <Button className="mt-3" variant="outline" size="sm" onClick={() => void packs.refetch()}>
+            Try again
+          </Button>
+        </Card>
+      )}
+      {current && (
+        <ItemPackStage
+          key={current.id}
+          packId={current.id}
+          kind={current.kind}
+          note={current.note}
+          name={name}
+          nextPack={waiting.length > 0 ? { left: waiting.length, open: openNext } : null}
+          onDone={() => setCurrent(null)}
+        />
+      )}
+      {packs.data && (
+        <>
+          <Card className="flex flex-wrap items-center gap-x-6 gap-y-2" data-testid="coin-balance">
+            <div className="flex items-center gap-2">
+              <Coins className="size-6 text-[#e0a526]" aria-hidden />
+              <span className="text-24 font-semibold">{packs.data.coins.balance}</span>
+              <span className="text-13 text-secondary">coins</span>
+            </div>
+            <p className="min-w-60 flex-1 text-12 text-secondary">
+              1 coin for every {WORK_XP_PER_COIN} work XP. A starting balance came from this year's work (up to{" "}
+              {STARTING_COINS_CAP}). Duplicates can drop and pay nothing back; the pity guarantee still holds. Spending
+              coins never lowers your XP or level. Packs also come free with level-ups, achievements, every{" "}
+              {DAILY_ITEM_EVERY}th day of a daily pack streak and season rewards.
+            </p>
+          </Card>
+          {waiting.length > 0 && (
+            <Card className="flex flex-wrap items-center gap-3" data-testid="item-packs-waiting">
+              <div className="flex gap-1">
+                {waiting.slice(0, 4).map((pack) => (
+                  <ItemPackMini key={pack.id} kind={pack.kind} className="ipk-strip-mini" />
+                ))}
+              </div>
+              <p className="min-w-40 flex-1 text-14 font-semibold">
+                {waiting.length} item {waiting.length === 1 ? "pack" : "packs"} waiting
+              </p>
+              <Button onClick={() => setCurrent(waiting[0]!)} data-testid="item-pack-open">
+                Open
+              </Button>
+            </Card>
+          )}
+          <div className="grid gap-3 lg:grid-cols-3">
+            {ITEM_PACK_KINDS.map((kind) => (
+              <PackOffer
+                key={kind}
+                kind={kind}
+                coins={packs.data.coins.balance}
+                dry={packs.data.dry[kind] ?? 0}
+                owned={owned}
+                name={name}
+                onBought={(pack) => setCurrent(pack)}
+              />
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

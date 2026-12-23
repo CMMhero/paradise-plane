@@ -655,7 +655,7 @@ export function AvatarCustomiser({ avatar, initials, photoUrl, unlocks }: Props)
     if (unlocks && levelNow !== undefined && need !== undefined && /^#[0-9a-f]{6}$/.test(value) && levelNow < need) {
       const palette = field === "hair_color" ? LOBBY_HAIR_COLORS : field === "eye_color" ? LOBBY_EYE_COLORS : [];
       if (!(palette as readonly string[]).includes(value))
-        return { field, value, level: need, seasons: [], badge: null };
+        return { field, value, level: need, seasons: [], badge: null, pack: null };
     }
     return null;
   };

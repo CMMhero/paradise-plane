@@ -101,19 +101,11 @@ export function snakePlanter(p: Paint, x: number, y: number, w: number) {
   p.rect(x + 3, y + 1, w - 6, 1.4, "rgba(255,255,255,0.7)");
 }
 
-/** Navy speckled carpet, like the strip by the shoe rack at the office door. */
+/** Navy carpet, like the strip by the shoe rack at the office door: flat, with a paler inset border. */
 export function navyCarpet(p: Paint, x: number, y: number, w: number, h: number) {
   p.box(x, y, w, h, { v: ["#2c3b5c", "#24314d"] }, 4);
   if (!p.rich) return;
-  p.stroke("rgba(90,130,200,0.45)", 1.2, (c) => {
-    for (let i = 0; i < (w * h) / 160; i++) {
-      const sx = x + 2 + hash(i, 21) * (w - 6);
-      const sy = y + 2 + hash(i, 22) * (h - 4);
-      c.moveTo(sx, sy);
-      c.lineTo(sx + 3, sy);
-    }
-  });
-  p.grain(x, y, w, h, 0.25);
+  p.stroke("rgba(90,130,200,0.4)", 1.6, (c) => c.roundRect(x + 6, y + 6, w - 12, h - 18, 3));
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -124,7 +116,6 @@ export function navyCarpet(p: Paint, x: number, y: number, w: number, h: number)
 export function blueBay(p: Paint, x: number, y: number, w: number, h: number, dividers: readonly number[] = []) {
   p.rect(x, y, w, h, { v: ["#4a80b8", "#41729f"] });
   if (p.rich) {
-    p.grain(x, y, w, h, 0.22);
     // Worn paint and tyre tracks where cars roll in.
     for (let i = 0; i < Math.floor(w / 60); i++)
       p.ellipse(x + 20 + hash(i, 51) * (w - 40), y + h * (0.3 + hash(i, 52) * 0.5), 26, 6, "rgba(30,40,50,0.12)");
@@ -322,7 +313,6 @@ export function epoxyAisle(p: Paint, x: number, y: number, w: number, h: number)
   const across = w >= h;
   p.rect(x, y, w, h, across ? { v: ["#3f9686", "#378676"] } : { h: ["#3f9686", "#378676"] });
   if (p.rich) {
-    p.grain(x, y, w, h, 0.12);
     // A soft sheen down the middle of the floor paint.
     if (across) p.rect(x, y + h * 0.3, w, h * 0.18, "rgba(255,255,255,0.06)");
     else p.rect(x + w * 0.3, y, w * 0.18, h, "rgba(255,255,255,0.06)");
@@ -454,7 +444,6 @@ export function crazyPaving(p: Paint, x: number, y: number, w: number, h: number
           pen(c, [at(a), at(b), at(c2), at(d)]),
         );
     }
-  if (p.rich) p.grain(x, y, w, h, 0.16);
 }
 
 /** A red cushioned metal patio chair seen from above, back away from `facing`. */
@@ -502,7 +491,6 @@ export function deckWalk(p: Paint, x: number, y: number, w: number, h: number) {
     if (along) p.box(x + 3, y + 1 + i * 9, w - 6, 7.6, { h: [shade(tone, 0.06), tone, shade(tone, -0.08)] }, 1.2);
     else p.box(x + 1 + i * 9, y + 3, 7.6, h - 6, { v: [shade(tone, 0.06), tone, shade(tone, -0.08)] }, 1.2);
   }
-  if (p.rich) p.grain(x, y, w, h, 0.12);
 }
 
 /** The orange fire-hose cabinet on a white column, as on the terrace walkway. */
@@ -577,29 +565,23 @@ export function glassWall(p: Paint, x0: number, x1: number, y: number, h = 50) {
   sheen(p, x0, y - h, x1 - x0, h, 0.12);
 }
 
-/** The red and grey patterned carpet by the stairs: grey pile with dark smudges and red dashes. */
+/** The red and grey patterned carpet by the stairs: flat grey pile with a sparse grid of red dashes. */
 export function patternCarpet(p: Paint, x: number, y: number, w: number, h: number) {
   p.box(x, y, w, h, { v: ["#8f9196", "#84868b"] }, 3);
   if (!p.rich) return;
-  p.stroke("rgba(50,52,58,0.45)", 4, (c) => {
-    for (let i = 0; i < (w * h) / 170; i++) {
-      const sx = x + 4 + hash(i, 31) * (w - 18);
-      const sy = y + 4 + hash(i, 32) * (h - 8);
-      c.moveTo(sx, sy);
-      c.lineTo(sx + 5 + hash(i, 33) * 10, sy + (hash(i, 37) - 0.5) * 3);
-    }
-  });
-  p.stroke("rgba(210,58,58,0.9)", 1.6, (c) => {
-    for (let i = 0; i < (w * h) / 480; i++) {
-      const sx = x + 3 + hash(i, 34) * (w - 14);
-      const sy = y + 3 + hash(i, 35) * (h - 8);
-      c.moveTo(sx, sy);
-      c.lineTo(sx + 5 + hash(i, 36) * 6, sy);
-      if (i % 3 === 0) {
-        c.moveTo(sx + 4, sy - 3);
-        c.lineTo(sx + 4, sy + 3);
+  // The cel look keeps the pattern bold and sparse: chunky dark bars and red ticks on a grid.
+  p.stroke("rgba(60,62,70,0.32)", 4, (c) => {
+    for (let gy = y + 12, j = 0; gy < y + h - 8; gy += 22, j++)
+      for (let gx = x + 10 + (j % 2) * 14; gx < x + w - 22; gx += 28) {
+        c.moveTo(gx, gy);
+        c.lineTo(gx + 12, gy);
       }
-    }
   });
-  p.grain(x, y, w, h, 0.22);
+  p.stroke("rgba(210,58,58,0.85)", 2, (c) => {
+    for (let gy = y + 23, j = 0; gy < y + h - 8; gy += 44, j++)
+      for (let gx = x + 24 + (j % 2) * 28; gx < x + w - 14; gx += 56) {
+        c.moveTo(gx, gy);
+        c.lineTo(gx + 8, gy);
+      }
+  });
 }

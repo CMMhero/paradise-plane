@@ -1,5 +1,6 @@
 import { aquariumStock, stockNames, tankCloudiness, type AquariumStock, type RoomObject } from "@plaza/contracts";
 import { feedsOf, onYourFeed, resetFeeds, tankKey, type Feed } from "./aquarium-feeds";
+import { celBox, celShadow } from "./cel";
 import { spriteScale } from "./figure-kit";
 import {
   advanceSchool,
@@ -282,17 +283,13 @@ function driftwood(ctx: Ctx, g: Geometry) {
 /** Inside the glass: the back wall's water, faint plants far back, the gravel and the decor. */
 function paintWater(ctx: Ctx, g: Geometry) {
   const { box } = g;
-  const water = ctx.createLinearGradient(0, 0, 0, box.h);
-  water.addColorStop(0, "#86d8e8");
-  water.addColorStop(0.45, "#3a9cc0");
-  water.addColorStop(1, "#174f6e");
-  ctx.fillStyle = water;
+  // Water in hard bands, bright at the surface and deeper below (no blend).
+  ctx.fillStyle = "#5cc0dc";
   ctx.fillRect(0, 0, box.w, box.h);
-  const glow = ctx.createRadialGradient(box.w * 0.5, 0, 1, box.w * 0.5, 0, box.w * 0.6);
-  glow.addColorStop(0, "rgba(255,255,240,0.28)");
-  glow.addColorStop(1, "rgba(255,255,240,0)");
-  ctx.fillStyle = glow;
-  ctx.fillRect(0, 0, box.w, box.h);
+  ctx.fillStyle = "#86d8e8";
+  ctx.fillRect(0, 0, box.w, box.h * 0.22);
+  ctx.fillStyle = "#3a9cc0";
+  ctx.fillRect(0, box.h * 0.55, box.w, box.h * 0.45);
   // Far plants: soft silhouettes on the back wall.
   ctx.fillStyle = "rgba(20,80,70,0.35)";
   for (let k = 0; k < 7; k++) {
@@ -311,24 +308,22 @@ function paintWater(ctx: Ctx, g: Geometry) {
   for (let k = 0; k <= 16; k++) ctx.lineTo((k / 16) * box.w, bedAt(box, (k / 16) * box.w));
   ctx.lineTo(box.w, box.h);
   ctx.closePath();
-  const sand = ctx.createLinearGradient(0, box.bedY - box.slope, 0, box.h);
-  sand.addColorStop(0, "#e2cfa2");
-  sand.addColorStop(1, "#a88a5c");
-  ctx.fillStyle = sand;
+  // Flat sand with a few chunky pebbles and its shade step along the front lip.
+  ctx.fillStyle = "#e2cfa2";
   ctx.fill();
   ctx.save();
   ctx.clip();
-  const tones = ["#8a7a66", "#f3ead2", "#6e6253", "#c2a77a"];
-  for (let k = 0; k < 90; k++) {
+  const tones = ["#c2a77a", "#f3ead2"];
+  for (let k = 0; k < 14; k++) {
     const x = ((k * 7919) % 1000) / 1000;
     const y = ((k * 104729) % 1000) / 1000;
     ctx.fillStyle = tones[k % tones.length]!;
     ctx.beginPath();
-    ctx.arc(x * box.w, box.bedY - box.slope + y * (box.h - box.bedY + box.slope), 0.45 + (k % 3) * 0.2, 0, TAU);
+    ctx.arc(x * box.w, box.bedY - box.slope + y * (box.h - box.bedY + box.slope), 0.9 + (k % 3) * 0.3, 0, TAU);
     ctx.fill();
   }
-  ctx.fillStyle = "rgba(60,40,20,0.18)";
-  ctx.fillRect(0, box.h - 2, box.w, 2);
+  ctx.fillStyle = "#c4a874";
+  ctx.fillRect(0, box.h - 3, box.w, 3);
   ctx.restore();
   driftwood(ctx, g);
   for (const r of g.decor.rocks) rock(ctx, r.x * box.w, bedAt(box, r.x * box.w) + 1, r.r * box.w, r.tone);
@@ -346,10 +341,7 @@ function paintWater(ctx: Ctx, g: Geometry) {
 function paintStand(ctx: Ctx, object: RoomObject, g: Geometry) {
   const { x, w } = object;
   const bottom = object.y + object.h;
-  ctx.fillStyle = "rgba(20,16,30,0.2)";
-  ctx.beginPath();
-  ctx.ellipse(x + w / 2, bottom, w * 0.56, Math.max(2, w * 0.05), 0, 0, TAU);
-  ctx.fill();
+  celShadow(ctx, x + w / 2, bottom, w * 0.52, Math.max(2, w * 0.045), 0.2);
   if (!g.cabinet) {
     ctx.fillStyle = "#23262d";
     ctx.beginPath();
@@ -359,13 +351,7 @@ function paintStand(ctx: Ctx, object: RoomObject, g: Geometry) {
     ctx.fillRect(x, g.standY, w, 0.8);
     return;
   }
-  const wood = ctx.createLinearGradient(0, g.standY, 0, bottom);
-  wood.addColorStop(0, "#7a5233");
-  wood.addColorStop(1, "#4f3320");
-  ctx.fillStyle = wood;
-  ctx.beginPath();
-  ctx.roundRect(x - 2, g.standY, w + 4, bottom - g.standY - 2, 2);
-  ctx.fill();
+  celBox(ctx, x - 2, g.standY, w + 4, bottom - g.standY - 2, 3, "#7a5233");
   ctx.fillStyle = "#3a2516";
   ctx.beginPath();
   ctx.roundRect(x + 1, bottom - 4, w - 2, 4, 1);
@@ -380,15 +366,11 @@ function paintStand(ctx: Ctx, object: RoomObject, g: Geometry) {
   const doorW = (w - 6) / 2;
   for (let k = 0; k < 2; k++) {
     const dx = x + 2 + k * (doorW + 2);
-    ctx.strokeStyle = "rgba(255,230,200,0.18)";
-    ctx.lineWidth = 0.8;
+    // A flat recessed panel, no bevel lines.
+    ctx.fillStyle = "rgba(44,30,82,0.16)";
     ctx.beginPath();
-    ctx.roundRect(dx, top, doorW, doorH, 1.5);
-    ctx.stroke();
-    ctx.strokeStyle = "rgba(0,0,0,0.25)";
-    ctx.beginPath();
-    ctx.roundRect(dx + 2, top + 2, doorW - 4, doorH - 4, 1);
-    ctx.stroke();
+    ctx.roundRect(dx + 2, top + 2, doorW - 4, doorH - 4, 1.5);
+    ctx.fill();
     ctx.fillStyle = "#d8c3a0";
     ctx.beginPath();
     ctx.arc(k === 0 ? dx + doorW - 3 : dx + 3, top + doorH / 2, 1, 0, TAU);
@@ -420,10 +402,7 @@ function paintFront(ctx: Ctx, object: RoomObject, g: Geometry) {
   const { x, w } = object;
   const waterH = g.box.h;
   // The light cone from the LEDs.
-  const cone = ctx.createLinearGradient(0, g.wy, 0, g.wy + waterH);
-  cone.addColorStop(0, "rgba(240,252,255,0.22)");
-  cone.addColorStop(1, "rgba(240,252,255,0)");
-  ctx.fillStyle = cone;
+  ctx.fillStyle = "rgba(240,252,255,0.08)";
   ctx.beginPath();
   ctx.moveTo(g.wx + 2, g.wy);
   ctx.lineTo(g.wx + g.box.w - 2, g.wy);
@@ -436,22 +415,16 @@ function paintFront(ctx: Ctx, object: RoomObject, g: Geometry) {
   ctx.beginPath();
   ctx.rect(x, g.glassY, w, g.glassH);
   ctx.clip();
-  const sheen = ctx.createLinearGradient(x, g.glassY, x + w * 0.6, g.glassY + g.glassH);
-  sheen.addColorStop(0, "rgba(255,255,255,0)");
-  sheen.addColorStop(0.35, "rgba(255,255,255,0.16)");
-  sheen.addColorStop(0.42, "rgba(255,255,255,0.03)");
-  sheen.addColorStop(0.55, "rgba(255,255,255,0.1)");
-  sheen.addColorStop(0.62, "rgba(255,255,255,0)");
-  ctx.fillStyle = sheen;
-  ctx.fillRect(x, g.glassY, w, g.glassH);
-  const reflect = ctx.createLinearGradient(0, g.glassY, 0, g.standY);
-  reflect.addColorStop(0, "rgba(255,255,255,0.08)");
-  reflect.addColorStop(0.5, "rgba(255,255,255,0)");
-  ctx.fillStyle = reflect;
-  ctx.fillRect(x, g.glassY, w, g.glassH);
+  // One hard-edged glint band across the glass.
+  ctx.fillStyle = "rgba(255,255,255,0.12)";
+  ctx.beginPath();
+  ctx.moveTo(x + w * 0.18, g.glassY);
+  ctx.lineTo(x + w * 0.3, g.glassY);
+  ctx.lineTo(x + w * 0.12, g.glassY + g.glassH);
+  ctx.lineTo(x, g.glassY + g.glassH);
+  ctx.closePath();
+  ctx.fill();
   ctx.restore();
-  ctx.fillStyle = "rgba(255,255,255,0.45)";
-  ctx.fillRect(x + g.frame + 0.6, g.glassY + 2, 0.7, g.glassH - 4);
   // The frame: dark silicone edges and a rim catching the light.
   ctx.strokeStyle = "#20262c";
   ctx.lineWidth = g.frame;
@@ -466,13 +439,13 @@ function paintFront(ctx: Ctx, object: RoomObject, g: Geometry) {
   ctx.beginPath();
   ctx.roundRect(x - 1, hoodY, w + 2, g.hoodH + 1, [2.5, 2.5, 1, 1]);
   ctx.fill();
-  ctx.fillStyle = "rgba(255,255,255,0.18)";
-  ctx.fillRect(x + 2, hoodY + 0.8, w - 4, 0.8);
-  const led = ctx.createLinearGradient(0, hoodY + g.hoodH - 1, 0, hoodY + g.hoodH + 4);
-  led.addColorStop(0, "rgba(220,248,255,0.95)");
-  led.addColorStop(1, "rgba(220,248,255,0)");
-  ctx.fillStyle = led;
-  ctx.fillRect(x + 3, hoodY + g.hoodH - 0.8, w - 6, 4);
+  ctx.fillStyle = "#3b414a";
+  ctx.beginPath();
+  ctx.roundRect(x - 1, hoodY, w * 0.8, g.hoodH * 0.7, [2.5, 1, 1, 1]);
+  ctx.fill();
+  // The LED strip: one flat bright bar.
+  ctx.fillStyle = "rgba(220,248,255,0.95)";
+  ctx.fillRect(x + 3, hoodY + g.hoodH - 0.8, w - 6, 1.6);
 }
 
 // ---------------------------------------------------------------------------------------------

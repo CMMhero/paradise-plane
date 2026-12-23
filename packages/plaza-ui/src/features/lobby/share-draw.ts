@@ -77,12 +77,16 @@ export function nextHour(now: number): string {
 }
 
 function sheen(ctx: CanvasRenderingContext2D, object: RoomObject) {
-  const glass = ctx.createLinearGradient(object.x, object.y, object.x + object.w * 0.6, object.y + object.h);
-  glass.addColorStop(0, "rgba(255,255,255,0.16)");
-  glass.addColorStop(0.45, "rgba(255,255,255,0.03)");
-  glass.addColorStop(1, "rgba(255,255,255,0)");
-  ctx.fillStyle = glass;
-  ctx.fillRect(object.x, object.y, object.w, object.h);
+  // One hard-edged glint band, not a soft wash.
+  const { x, y, w, h } = object;
+  ctx.fillStyle = "rgba(255,255,255,0.08)";
+  ctx.beginPath();
+  ctx.moveTo(x + w * 0.1, y);
+  ctx.lineTo(x + w * 0.24, y);
+  ctx.lineTo(x + w * 0.1, y + h);
+  ctx.lineTo(x - w * 0.04, y + h);
+  ctx.closePath();
+  ctx.fill();
 }
 
 function caption(ctx: CanvasRenderingContext2D, object: RoomObject, text: string, live: boolean) {
