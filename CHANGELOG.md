@@ -8,6 +8,15 @@ Date format: YYYY-MM-DD. Commit references point to this repository.
 
 ## 2026-12-23
 
+### Version 2.43.1
+
+- **2.43.0 to 2.43.1, patch.** Plaza 2.43.1 vendored into Space. No migration,
+  no operator step. Why patch: two fixes and a small addition to an export.
+  - The Excel export of work items includes every sub-work item under its parent,
+    even when the list hides them or a filter leaves them out.
+  - Plaza: the photo studio fits small panels.
+  - Plaza: opening another pack keeps full screen.
+
 ### Version 2.43.0
 
 - **2.42.1 to 2.43.0, minor.** Plaza 2.43.0 vendored into Space, new XP rules and

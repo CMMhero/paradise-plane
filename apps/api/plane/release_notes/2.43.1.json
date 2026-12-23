@@ -1,0 +1,18 @@
+{
+  "version": "2.43.1",
+  "date": "2026-12-23",
+  "entries": [
+    {
+      "type": "Changed",
+      "text": "The Excel export now includes sub-work items under their parent, even when the list hides them or a filter leaves them out."
+    },
+    {
+      "type": "Fixed",
+      "text": "The Plaza photo studio fits smaller screens: the preview no longer covers the settings and every tab is visible."
+    },
+    {
+      "type": "Fixed",
+      "text": "Opening another card pack keeps full screen."
+    }
+  ]
+}
