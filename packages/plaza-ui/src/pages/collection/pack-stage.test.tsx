@@ -110,6 +110,35 @@ const pointer = async (element: Element, type: string, x: number, y: number) => 
 };
 
 describe("the pack stage", () => {
+  test("the next pack starts a fresh stage inside the same full-screen frame", async () => {
+    const React = await import("react");
+    const { createRoot } = await import("react-dom/client");
+    const { MemoryRouter } = await import("react-router");
+    const { QueryClient, QueryClientProvider } = await import("@tanstack/react-query");
+    const { PackStage } = await import("./pack-opening");
+    const container = window.document.createElement("div") as unknown as HTMLElement;
+    window.document.body.append(container as never);
+    const root = createRoot(container);
+    const client = new QueryClient();
+    const show = (packId: string) =>
+      React.act(async () => {
+        root.render(
+          <QueryClientProvider client={client}>
+            <MemoryRouter>
+              <PackStage packId={packId} />
+            </MemoryRouter>
+          </QueryClientProvider>,
+        );
+      });
+    await show("p1");
+    const frame = container.firstElementChild;
+    const stage = container.querySelector('[data-testid="pack-stage"]');
+    await show("p2");
+    expect(container.firstElementChild).toBe(frame);
+    expect(container.querySelector('[data-testid="pack-stage"]')).not.toBe(stage);
+    await React.act(async () => root.unmount());
+  });
+
   test("the sealed pack is a button that opens on a tap, and on Enter", async () => {
     const before = opens;
     const { stage, container, unmount } = await mount(null);

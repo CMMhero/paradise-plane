@@ -435,20 +435,7 @@ function StackCard({
   );
 }
 
-/**
- * The opening of one pack: tear it, then tap through five cards common-first. The pulls come from
- * `POST /cards/packs/:id/open`, which the pack tear starts; the stack is dealt once both the wrapper
- * is off and the answer is in. Rare pulls get an entrance that grows with rarity and locks taps until it ends.
- */
-export function PackStage({
-  packId,
-  kind = "standard",
-  category = null,
-  note = null,
-  onFinished,
-  nextPack = null,
-  collectionHref,
-}: {
+type PackStageProps = {
   packId: string;
   kind?: PackKind;
   category?: PackCategory;
@@ -458,6 +445,39 @@ export function PackStage({
   nextPack?: { left: number; open: () => void } | null;
   /** Where the summary's "Collection" link goes. */
   collectionHref?: string;
+};
+
+/**
+ * The stage with its full screen. Full screen belongs to the frame, which stays put, while the
+ * stage inside starts fresh for each pack: "Open another pack" stays full screen.
+ */
+export function PackStage(props: PackStageProps) {
+  const frameRef = useRef<HTMLDivElement>(null);
+  const full = useFullscreen(frameRef);
+  return (
+    <div ref={frameRef} className={cn("tcg-frame", full.fake && "tcg-frame-fake")}>
+      <Stage key={props.packId} {...props} full={full} />
+    </div>
+  );
+}
+
+/**
+ * The opening of one pack: tear it, then tap through five cards common-first. The pulls come from
+ * `POST /cards/packs/:id/open`, which the pack tear starts; the stack is dealt once both the wrapper
+ * is off and the answer is in. Rare pulls get an entrance that grows with rarity and locks taps until it ends.
+ */
+function Stage({
+  full,
+  packId,
+  kind = "standard",
+  category = null,
+  note = null,
+  onFinished,
+  nextPack = null,
+  collectionHref,
+}: PackStageProps & {
+  /** Full screen is held by `PackStage`, so it outlives this pack. */
+  full: ReturnType<typeof useFullscreen>;
 }) {
   const queries = useQueryClient();
   const [flow, dispatch] = useReducer(packFlowReducer, initialFlow);
@@ -477,7 +497,6 @@ export function PackStage({
   const reduced = useMemo(() => prefersReducedMotion(), []);
 
   const stageRef = useRef<HTMLDivElement>(null);
-  const full = useFullscreen(stageRef);
   const raysRef = useRef<HTMLDivElement>(null);
   const dimRef = useRef<HTMLDivElement>(null);
   const flashRef = useRef<HTMLDivElement>(null);
@@ -683,7 +702,7 @@ export function PackStage({
   return (
     <div
       ref={stageRef}
-      className={cn("tcg-stage tcg-nosel", full.fake && "tcg-stage-fake")}
+      className="tcg-stage tcg-nosel"
       data-testid="pack-stage"
       data-phase={flow.phase}
       data-kind={kind}

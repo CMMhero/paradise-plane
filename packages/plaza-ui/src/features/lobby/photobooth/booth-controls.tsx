@@ -251,36 +251,32 @@ export function BoothDock(props: BoothControlsProps) {
       data-testid="booth-dock"
       className="h-full min-h-0 gap-0 border-t border-subtle bg-surface-1"
     >
-      <div className="flex shrink-0 items-center">
-        <TabsList
-          aria-label="Photo settings"
-          data-testid="booth-tabs"
-          className="h-11 min-w-0 flex-1 flex-nowrap gap-1 overflow-y-hidden rounded-none bg-transparent px-3 py-0 [scrollbar-width:none] sm:w-auto [&::-webkit-scrollbar]:hidden"
-        >
+      {/* Every tab and the way out stay on screen: a grid that wraps to a second row, never a hidden scroller. */}
+      <div className={`grid shrink-0 gap-1 px-2 py-1 ${tabs.length > 4 ? "grid-cols-5" : "grid-cols-4"}`}>
+        <TabsList aria-label="Photo settings" data-testid="booth-tabs" className="contents">
           {tabs.map((c) => (
             <TabsTrigger
               key={c.id}
               value={c.id}
               aria-label={c.name}
               data-testid={`booth-tool-${c.id}`}
-              className={`h-8 flex-none gap-1.5 rounded-full px-2.5 text-12 data-[state=active]:shadow-none data-[state=active]:bg-accent-subtle data-[state=active]:text-accent-primary sm:h-8 ${c.on ? "text-accent-primary" : ""}`}
+              className={`${TAB} data-[state=active]:shadow-none data-[state=active]:bg-accent-subtle data-[state=active]:text-accent-primary ${c.on ? "text-accent-primary" : ""}`}
             >
               <span aria-hidden className="flex size-4 items-center justify-center [&>svg]:size-4">
                 {c.icon}
               </span>
-              <span className="max-w-28 truncate">{c.text}</span>
+              <span className="max-w-full truncate">{TAB_NAMES[c.id] ?? c.text}</span>
             </TabsTrigger>
           ))}
         </TabsList>
-        <div className="shrink-0 pr-3 pl-1">
-          <ToolbarPill
-            icon={<LogOut />}
-            text={props.host ? "Close" : "Leave"}
-            name={props.host ? "Close studio" : "Leave the studio"}
-            data-testid="booth-tool-exit"
-            onClick={props.onExit}
-          />
-        </div>
+        <ToolbarPill
+          icon={<LogOut />}
+          text={props.host ? "Close" : "Leave"}
+          name={props.host ? "Close studio" : "Leave the studio"}
+          data-testid="booth-tool-exit"
+          className={TAB}
+          onClick={props.onExit}
+        />
       </div>
       {tabs.map((c) => (
         <TabsContent
@@ -296,6 +292,19 @@ export function BoothDock(props: BoothControlsProps) {
     </Tabs>
   );
 }
+
+/** A tab is its icon over a short word, so all of them fit a phone-width panel. */
+const TAB = "h-11 w-full min-w-0 flex-col justify-center gap-0.5 rounded-md px-1 text-12 sm:h-11";
+
+/** Tab words. People and Props keep their counts (`BoothControl.text`). */
+const TAB_NAMES: Record<string, string> = {
+  pose: "Pose",
+  face: "Face",
+  layout: "Layout",
+  backdrop: "Backdrop",
+  frame: "Frame",
+  filter: "Filter",
+};
 
 const PANEL_TITLES: Record<string, string> = {
   people: "People in the studio",

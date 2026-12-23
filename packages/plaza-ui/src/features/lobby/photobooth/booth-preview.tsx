@@ -5,6 +5,8 @@ import { planLayout } from "./layout";
 /**
  * The live "camera" preview: the same composition the saved photo uses, at a third of the size,
  * ~15 fps. `children` sit over the canvas in a box exactly its size (the strip's cell marks).
+ * The canvas fits the nearest size container (`BoothStage`'s preview box), never the window:
+ * the panel is often much shorter than the window.
  */
 export function BoothPreview({
   scene,
@@ -41,12 +43,12 @@ export function BoothPreview({
     return () => cancelAnimationFrame(raf);
   }, [scene, width]);
   return (
-    <div className="relative w-fit max-w-full">
+    <div className="relative h-fit w-fit">
       <canvas
         ref={ref}
         role="img"
         aria-label="Live preview of the photo"
-        className="block h-auto max-h-[max(12rem,calc(100dvh-24rem))] w-auto max-w-full rounded-md bg-layer-2 shadow-overlay-100 [@media(max-height:500px)]:max-h-[70dvh]"
+        className="block h-auto max-h-[100cqh] w-auto max-w-[100cqw] rounded-md bg-layer-2 shadow-overlay-100"
       />
       {children}
     </div>

@@ -681,21 +681,21 @@
   height: 18px;
 }
 /* Browser full screen: the stage is the whole screen. */
-.tcg-stage:fullscreen {
+.tcg-frame:fullscreen > .tcg-stage,
+.tcg-frame-fake > .tcg-stage {
   height: 100vh;
   margin: 0;
   border: 0;
   border-radius: 0;
 }
 /* The fallback where the browser has no element full screen (iPhone). */
-.tcg-stage-fake {
+.tcg-frame-fake {
   position: fixed;
   inset: 0;
   z-index: 60;
+}
+.tcg-frame-fake > .tcg-stage {
   height: 100dvh;
-  margin: 0;
-  border: 0;
-  border-radius: 0;
 }
 @media (max-width: 640px) {
   .tcg-stage {

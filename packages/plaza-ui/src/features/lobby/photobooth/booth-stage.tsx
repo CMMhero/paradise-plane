@@ -22,7 +22,8 @@ export type BoothStageProps = {
 /**
  * The studio view: header, then a preview that takes the remaining height with a slim row (the
  * shutter, or the guest's wait note) and the shot progress under it, then the fixed-height dock
- * with every setting at the bottom. Nothing here scrolls the page. On a short landscape phone the
+ * with every setting at the bottom. The preview shrinks with the panel and the dock gives up some
+ * height on a short one; below that the studio scrolls. Nothing here scrolls the page. On a short landscape phone the
  * preview column and the dock sit side by side.
  */
 export function BoothStage({
@@ -48,11 +49,17 @@ export function BoothStage({
       : "";
   const shootName = people > 1 ? "Take photo for everyone" : "Take photo";
   return (
-    <div data-testid="booth-stage" className="flex h-full min-h-0 flex-col [@media(max-height:500px)]:flex-row">
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 px-4 pt-3 pb-2">
+    <div
+      data-testid="booth-stage"
+      className="flex h-full min-h-0 flex-col overflow-y-auto [@media(max-height:500px)]:flex-row"
+    >
+      <div className="flex min-h-64 min-w-0 flex-1 flex-col gap-2 px-4 pt-3 pb-2 [@media(max-height:500px)]:min-h-0">
         {header}
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-1.5">
-          <div data-testid="booth-preview" className="relative flex min-h-0 w-full max-w-96 justify-center">
+          <div
+            data-testid="booth-preview"
+            className="relative flex min-h-0 w-full max-w-96 flex-1 items-center justify-center [container-type:size]"
+          >
             {preview}
             {composing ? (
               <div
@@ -114,7 +121,7 @@ export function BoothStage({
           </p>
         </div>
       </div>
-      <div className="h-50 shrink-0 [@media(max-height:500px)]:h-auto [@media(max-height:500px)]:w-[min(24rem,50%)]">
+      <div className="h-[min(14rem,45%)] min-h-40 shrink-0 [@media(max-height:500px)]:h-auto [@media(max-height:500px)]:w-[min(24rem,50%)]">
         {dock}
       </div>
     </div>
