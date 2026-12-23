@@ -63,8 +63,8 @@ const TEXT = {
   configured: "Configured",
   packs: "Packs opened",
   cards: "Cards drawn",
-  legendary: "Packs with a legendary or mythic",
-  mythic: "Packs with a mythic",
+  legendary: "Packs with a legendary or better",
+  mythic: "Packs with a mythic or better",
 };
 
 /** True when the OS asks for less motion; the reveal then swaps without a transition. */

@@ -25,7 +25,7 @@ const keys = (features: readonly string[] | undefined) => plazaNavFor(features).
 
 describe("plazaNavFor", () => {
   it("shows every area when the claim is missing", () => {
-    expect(keys(undefined)).toEqual(["arena", "games", "focus", "lobby", "radio", "display", "profile"]);
+    expect(keys(undefined)).toEqual(["arena", "games", "collection", "focus", "lobby", "radio", "display", "profile"]);
   });
 
   it("hides areas of a disabled feature", () => {

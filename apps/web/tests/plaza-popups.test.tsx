@@ -110,7 +110,13 @@ import { PlazaCardSurface } from "@/components/plaza/plaza-cosmetics";
 import { MemberProfileTrigger } from "@/components/member-profile/member-profile-trigger";
 import { PanggilanMasuk } from "@/app/(all)/[workspaceSlug]/(projects)/chat/panggilan-masuk";
 
-const FANCY: TPlazaStyles = { border: "legendary", name_style: "gold", card_style: "steel", background: "dots" };
+const FANCY: TPlazaStyles = {
+  border: "legendary",
+  name_style: "gold",
+  card_style: "steel",
+  background: "dots",
+  title: "none",
+};
 
 /** Renders on the server and waits for every lazy chunk, like a client that finished loading. */
 const renderLoaded = (el: ReactElement) =>

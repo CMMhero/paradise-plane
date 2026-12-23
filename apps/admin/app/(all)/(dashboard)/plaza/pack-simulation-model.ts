@@ -9,6 +9,7 @@ import {
   ALL_CARD_BY_ID,
   COLLECTIONS,
   FINISHES,
+  FIXED_FINISH,
   PACK_SPECS,
   RARITIES,
   SERIES,
@@ -39,6 +40,8 @@ export const RARITY_COLOR: Record<Rarity, string> = {
   epic: "#a46be8",
   legendary: "#f0b94a",
   mythic: "#ff9ad5",
+  exotic: "#2fd6c3",
+  class2500: "#ff5a36",
 };
 
 export const COLLECTION_NAME: ReadonlyMap<string, string> = new Map(
@@ -84,8 +87,9 @@ export function expectedOdds(kind: PackKind): Odds {
     for (const r of RARITIES) {
       const p = rates[r] / total / spec.size;
       rarity[r] += p;
-      if (r === "mythic") {
-        finish.rainbow += p;
+      const fixed = FIXED_FINISH[r];
+      if (fixed) {
+        finish[fixed] += p;
         continue;
       }
       const { special, holo, foil } = spec.finish;
@@ -103,9 +107,9 @@ export type Tally = {
   cards: number;
   rarity: Record<Rarity, number>;
   finish: Record<Finish, number>;
-  /** Packs holding at least one legendary or mythic card. */
+  /** Packs holding at least one legendary card or better. */
   withLegendary: number;
-  /** Packs holding at least one mythic card. */
+  /** Packs holding at least one mythic card or better. */
   withMythic: number;
 };
 
@@ -127,8 +131,9 @@ export function addPack(tally: Tally, pulls: readonly Pull[]): Tally {
   for (const pull of pulls) {
     tally.rarity[pull.rarity] += 1;
     tally.finish[pull.finish] += 1;
-    if (pull.rarity === "mythic") mythic = true;
-    if (pull.rarity === "legendary" || pull.rarity === "mythic") legendary = true;
+    const rank = RARITIES.indexOf(pull.rarity);
+    if (rank >= RARITIES.indexOf("mythic")) mythic = true;
+    if (rank >= RARITIES.indexOf("legendary")) legendary = true;
   }
   if (legendary) tally.withLegendary += 1;
   if (mythic) tally.withMythic += 1;
