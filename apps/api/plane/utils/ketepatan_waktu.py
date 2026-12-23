@@ -65,7 +65,8 @@ def ketepatan(hari_diajukan: date, target_date: date | None, dicatat_belakangan:
 
 def ketepatan_tugas(issue) -> str:
     """`ketepatan` untuk Issue selesai yang dimuat dengan `anotasi_ketepatan()`."""
-    return ketepatan(issue.hari_diajukan, issue.tenggat_dinilai if issue.target_date else None, issue.dicatat_belakangan)
+    tenggat = issue.tenggat_dinilai if issue.target_date else None
+    return ketepatan(issue.hari_diajukan, tenggat, issue.dicatat_belakangan)
 
 
 def _saat_diajukan():
