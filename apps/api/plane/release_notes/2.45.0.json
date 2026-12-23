@@ -1,0 +1,50 @@
+{
+  "version": "2.45.0",
+  "date": "2026-12-23",
+  "entries": [
+    {
+      "type": "Added",
+      "text": "Ask someone to follow you with /follow-me in the Plaza lobby. Several people following the same person walk in one line."
+    },
+    {
+      "type": "Added",
+      "text": "Carry someone on your back with /carry. They have to accept first."
+    },
+    {
+      "type": "Added",
+      "text": "Mention people in the lobby chat with @. They see it even from another room."
+    },
+    {
+      "type": "Added",
+      "text": "81 new looks: pants, shoes, outfits, hats, glasses, hair, noses, ears, head shapes, beards, brows and eye colours."
+    },
+    {
+      "type": "Changed",
+      "text": "On phones the lobby has action buttons on the right for using things, jumping and emotes."
+    },
+    {
+      "type": "Changed",
+      "text": "Characters have rounder heads and redrawn shoes."
+    },
+    {
+      "type": "Changed",
+      "text": "The item you can use in the lobby has its edge lit, without a box or ring around it."
+    },
+    {
+      "type": "Changed",
+      "text": "XP and unlocks update in the lobby within 30 seconds, without a reload."
+    },
+    {
+      "type": "Changed",
+      "text": "Wrapped no longer names the top person of the year."
+    },
+    {
+      "type": "Fixed",
+      "text": "The Collection now lists every item, including free ones, gadgets and titles."
+    },
+    {
+      "type": "Fixed",
+      "text": "Cards in the profile popup no longer have their own scrollbars."
+    }
+  ]
+}

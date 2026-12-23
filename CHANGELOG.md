@@ -8,6 +8,17 @@ Date format: YYYY-MM-DD. Commit references point to this repository.
 
 ## 2026-12-23
 
+### Version 2.45.0
+
+- **2.44.0 to 2.45.0, minor.** Plaza 2.45.0 vendored into Space. No migration, no
+  operator step. Why minor: several new lobby features and a large set of looks.
+  - Plaza: `/follow-me`, trains, `/carry` and `@` mentions in the lobby.
+  - Plaza: game buttons on phones; the picked item has its own edge lit.
+  - Plaza: rounder heads, redrawn shoes and 81 new look parts.
+  - Plaza: the Collection lists every real item, gadgets and titles included.
+  - Plaza: profile cards grow with their content; no scrollbars inside them.
+  - Plaza: Wrapped no longer names the year's number one.
+
 ### Version 2.44.0
 
 - **2.43.1 to 2.44.0, minor.** Plaza 2.44.0 vendored into Space. No Space
