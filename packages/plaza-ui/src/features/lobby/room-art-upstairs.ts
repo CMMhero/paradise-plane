@@ -1,4 +1,4 @@
-import type { LobbyRoomDef, RoomObject, Seat } from "@plaza/contracts";
+import { MEETING_CHAIRS, type LobbyRoomDef, type RoomObject, type Seat } from "@plaza/contracts";
 import { acSlots, ceilingServices } from "./room-art-ground";
 import { bigPlant, hash, plant, rug, shade, sheen, type Paint } from "./room-art-kit";
 
@@ -292,7 +292,7 @@ export function paintMeeting(p: Paint, room: LobbyRoomDef) {
   p.ellipse(560, 379, 18, 9, { v: ["#4a4f58", "#22262c"] });
   for (let i = 0; i < 3; i++) p.ellipse(554 + i * 6, 379, 1.4, 1.4, "#5ad18f");
   // Water glasses and notepads along the table.
-  for (const x of [330, 430, 530, 630, 730]) {
+  for (const x of MEETING_CHAIRS) {
     p.ellipse(x + 18, 346, 4, 4, "rgba(200,230,245,0.85)");
     p.box(x - 10, 400, 18, 14, "#f4f1ea", 1.5);
   }

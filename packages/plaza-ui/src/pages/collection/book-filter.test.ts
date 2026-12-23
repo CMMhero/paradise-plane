@@ -66,6 +66,7 @@ const own = (id: string, finish: Finish, count: number, first: string): OwnedCar
   count,
   first_at: first,
   serials: [],
+  editions: [],
 });
 const owned: OwnedCard[] = [
   own("S1-001", "standard", 1, day(30)),
@@ -196,6 +197,7 @@ describe("url and storage round trip", () => {
     owned: "owned",
     rarity: ["epic", "legendary"],
     finish: ["holo", "special"],
+    edition: ["first", "numbered"],
     collection: ["valves", "office"],
     series: ["s1"],
     duplicates: true,

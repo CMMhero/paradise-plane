@@ -26,7 +26,7 @@ export function Pocket({
       </div>
     );
   }
-  // A person holding two Special Editions of one card sees the lower serial.
+  // A person holding two numbered copies of one card sees the lower serial.
   const serial = owned.serials.length ? Math.min(...owned.serials) : null;
   return (
     <div className="tcg-pocket" data-slot-state="owned" data-finish={finish}>
@@ -34,9 +34,10 @@ export function Pocket({
         card={card}
         finish={finish}
         serial={serial}
+        editions={owned.editions}
         total={total}
         tilt={0.6}
-        onClick={() => onInspect({ card, finish, serial, total })}
+        onClick={() => onInspect({ card, finish, serial, total, editions: owned.editions, serials: owned.serials })}
       />
       {owned.count > 1 && <span className="tcg-count">×{owned.count}</span>}
     </div>

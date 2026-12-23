@@ -2,7 +2,7 @@ import { AVATAR_BORDERS, NAME_STYLES, type CosmeticDef, type LobbyAvatar } from 
 import { Lock } from "lucide-react";
 import { Button } from "../../components/ui/button";
 import { Hint } from "../../components/ui/tooltip";
-import { AvatarBorder, StyledName } from "../../components/cosmetics";
+import { AvatarBorder, StyledName, TitleLine } from "../../components/cosmetics";
 import { cn } from "../../lib/utils";
 import { AvatarThumb } from "./avatar-preview";
 
@@ -28,6 +28,9 @@ export function StylePicks({
   onBorder,
   onNameStyle,
   onRefuse,
+  wornTitle,
+  titleOptions,
+  onTitle,
 }: {
   border: string;
   nameStyle: string;
@@ -39,6 +42,9 @@ export function StylePicks({
   onBorder: (id: string) => void;
   onNameStyle: (id: string) => void;
   onRefuse: (def: CosmeticDef, requirement: string) => void;
+  wornTitle: string;
+  titleOptions: readonly StyleOption[];
+  onTitle: (id: string) => void;
 }) {
   return (
     <div className="flex flex-col gap-4">
@@ -48,9 +54,12 @@ export function StylePicks({
           <AvatarBorder border={border} size={56}>
             <AvatarThumb avatar={look} initials={initials} photo={photo} zoom="head" size={56} />
           </AvatarBorder>
-          <StyledName nameStyle={nameStyle} className="min-w-0 truncate text-16 font-semibold">
-            {name}
-          </StyledName>
+          <span className="min-w-0">
+            <StyledName nameStyle={nameStyle} className="block truncate text-16 font-semibold">
+              {name}
+            </StyledName>
+            <TitleLine id={wornTitle} />
+          </span>
         </div>
       </fieldset>
 
@@ -105,6 +114,26 @@ export function StylePicks({
               </Hint>
             );
           })}
+        </div>
+      </fieldset>
+
+      <fieldset className="flex min-w-0 flex-col gap-2">
+        <legend className={legendClass}>Title</legend>
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(8rem,1fr))] gap-2">
+          {titleOptions.map(({ def, locked, requirement }) => (
+            <Hint key={def.id} label={locked ? `${def.name}: ${requirement}` : undefined}>
+              <Button
+                variant="outline"
+                aria-pressed={wornTitle === def.id}
+                data-locked={locked ? "" : undefined}
+                className={cn(tile, "min-h-12 justify-center", locked && "pt-5 text-secondary")}
+                onClick={() => (locked ? onRefuse(def, requirement) : onTitle(def.id))}
+              >
+                <span className="max-w-full text-center wrap-break-word whitespace-normal">{def.name}</span>
+                {locked && <LockNote requirement={requirement} />}
+              </Button>
+            </Hint>
+          ))}
         </div>
       </fieldset>
     </div>

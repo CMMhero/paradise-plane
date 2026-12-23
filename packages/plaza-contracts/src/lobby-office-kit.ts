@@ -68,8 +68,8 @@ const KIT: Partial<Record<LobbyRoomId, readonly RoomObject[]>> = {
     kit(B.sanitizerStand, "sanitizer", "Hand sanitizer", [208, 96, STAND_GEL.w, STAND_GEL.h], { x: 216, y: 190 }),
     // On the wall past the team board.
     kit(B.firstAid, "firstaid", "First aid kit", [1402, 30, AID.w, AID.h], { x: 1414, y: 172 }),
-    // On the middle-row desk whose chair is at 512, 460 (a desk without a gadget or pad).
-    kit(B.candyJar, "candy", "Candy jar", [480, 404, JAR.w, JAR.h], { x: 464, y: 490 }),
+    // On the middle-row desk anchored at 512, 460 (a desk without a gadget or pad), used from in front.
+    kit(B.candyJar, "candy", "Candy jar", [480, 404, JAR.w, JAR.h], { x: 464, y: 464 }),
     // The office printer by the aquarium: drawn over the decor's printer, same spot.
     kit(B.printer, "printer", "Office printer", [1176, 370, 74, 66], { x: 1215, y: 480 }),
     // Beside the low cabinet of ring binders under the wall screens.

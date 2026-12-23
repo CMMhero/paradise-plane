@@ -105,7 +105,7 @@ export const chime = safe((level: number) => {
   const a = ac();
   const t = a.currentTime;
   const scale = [523.25, 659.25, 783.99, 1046.5, 1318.5, 1568, 2093];
-  const n = [3, 4, 5, 7][level] ?? 3;
+  const n = [3, 4, 5, 7, 7, 7][level] ?? 3;
   for (let i = 0; i < n; i++) {
     tone(scale[i]!, t + i * 0.07, 0.9, "triangle", 0.12);
     tone(scale[i]! * 2, t + i * 0.07, 0.5, "sine", 0.04);

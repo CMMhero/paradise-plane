@@ -1,4 +1,5 @@
 import type { RoomObject } from "@plaza/contracts";
+import { paintDuck, paintRcCar, paintTireMarks } from "./item-art";
 import {
   blurSteps,
   breathe,
@@ -443,53 +444,28 @@ export const RC_MS = 6_000;
 
 /**
  * The RC car: it pulls away, drives two laps at speed and brakes to a stop (eased over the whole
- * run), its body leaning into the corners and its front wheels steering into them.
+ * run), leaving marks, its body leaning into the corners and its front wheels steering into them.
+ * The model is item-art.ts, the same one as in the hand.
  */
 export function drawRcCar(ctx: Ctx, o: RoomObject, now: number) {
   const since = sinceUse(o.id, now);
   const driving = since < RC_MS && !reduced();
-  const k = driving ? easeInOutCubic(since / RC_MS) * 2 : 0;
+  const lap = (ms: number) => easeInOutCubic(clamp01(ms / RC_MS)) * 2;
+  const k = driving ? lap(since) : 0;
   const car = rcCarAt(o, k);
   const ahead = rcCarAt(o, k + 0.02);
-  let steer = ahead.heading - car.heading;
-  steer = Math.atan2(Math.sin(steer), Math.cos(steer));
+  const turn = Math.atan2(Math.sin(ahead.heading - car.heading), Math.cos(ahead.heading - car.heading));
   const speed = driving ? Math.sin((since / RC_MS) * Math.PI) : 0;
+  if (driving) paintTireMarks(ctx, (back) => (since >= back * 40 ? rcCarAt(o, lap(since - back * 40)) : null), 0.72);
   ctx.fillStyle = "rgba(0,0,0,0.25)";
   ctx.beginPath();
-  ctx.ellipse(car.x + 1, car.y + 2, 7, 4.2, car.heading, 0, TAU);
+  ctx.ellipse(car.x + 1, car.y + 2.5, 8, 4.7, car.heading, 0, TAU);
   ctx.fill();
   ctx.save();
   ctx.translate(car.x, car.y);
   ctx.rotate(car.heading);
-  // Wheels: the front pair turns with the road; tread marks blur with speed.
-  for (const [wx, wy, front] of [
-    [-4.2, -4, false],
-    [4.2, -4, true],
-    [-4.2, 4, false],
-    [4.2, 4, true],
-  ] as const) {
-    ctx.save();
-    ctx.translate(wx, wy);
-    if (front) ctx.rotate(clamp01(Math.abs(steer) * 6) * Math.sign(steer) * 0.45);
-    ctx.fillStyle = "#1b1b1f";
-    round(ctx, -1.8, -1, 3.6, 2, 0.8);
-    ctx.fillStyle = `rgba(160,160,170,${0.6 - speed * 0.5})`;
-    ctx.fillRect(-0.3 + ((now / 30) % 2) * (speed > 0.1 ? 1 : 0) - 0.5, -1, 0.6, 2);
-    ctx.restore();
-  }
-  // Body leans out of the turn a little.
-  ctx.translate(0, -steer * 4 * speed);
-  ctx.fillStyle = "#c63a2c";
-  round(ctx, -6, -3.4, 12, 6.8, 2.6);
-  ctx.fillStyle = "#ef6a52";
-  round(ctx, -5.4, -3, 10.8, 3.2, 2);
-  ctx.fillStyle = "#9fd3e8";
-  round(ctx, -1, -2.4, 4, 4.8, 1.2);
-  ctx.fillStyle = "rgba(255,255,255,0.6)";
-  ctx.fillRect(-0.4, -2, 1.2, 1.6);
-  ctx.fillStyle = "#ffe08a";
-  circle(ctx, 5.6, -2, 0.6);
-  circle(ctx, 5.6, 2, 0.6);
+  ctx.scale(0.72, 0.72);
+  paintRcCar(ctx, { steer: clamp01(Math.abs(turn) * 4) * Math.sign(turn), speed, roll: k * 300 });
   ctx.restore();
 }
 
@@ -628,21 +604,8 @@ export function drawDuck(ctx: Ctx, o: RoomObject, now: number) {
   ctx.save();
   ctx.translate(x + 6, o.y + 8 + bob);
   ctx.rotate(Math.sin(spin) * 0.25 + noise1(t, 9) * 0.06);
-  ctx.scale(1 + squeeze * 0.15, 1 - squeeze * 0.2);
-  ctx.fillStyle = "#f2c230";
-  ctx.beginPath();
-  ctx.ellipse(0, 1, 6.5, 3.8, 0, 0, TAU);
-  ctx.fill();
-  ctx.fillStyle = "#f7d64d";
-  circle(ctx, 3.5, -3, 3.2);
-  ctx.fillStyle = "#f08a24";
-  ctx.beginPath();
-  ctx.ellipse(7, -2.6, 2, 1, 0, 0, TAU);
-  ctx.fill();
-  ctx.fillStyle = "#1b1b1f";
-  circle(ctx, 4.4, -3.8, 0.6);
-  ctx.fillStyle = "rgba(255,255,255,0.5)";
-  circle(ctx, 2, -4.5, 1);
+  ctx.scale(0.72, 0.72);
+  paintDuck(ctx, false, squeeze);
   ctx.restore();
 }
 

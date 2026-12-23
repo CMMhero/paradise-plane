@@ -108,8 +108,10 @@ describe("pack flow", () => {
 
   test("rare level grows with rarity; commons are below zero", () => {
     expect(
-      ["common", "uncommon", "rare", "epic", "legendary", "mythic"].map((r) => rareLevel(r as Pull["rarity"])),
-    ).toEqual([-2, -1, 0, 1, 2, 3]);
+      ["common", "uncommon", "rare", "epic", "legendary", "mythic", "exotic", "class2500"].map((r) =>
+        rareLevel(r as Pull["rarity"]),
+      ),
+    ).toEqual([-2, -1, 0, 1, 2, 3, 4, 5]);
   });
 });
 

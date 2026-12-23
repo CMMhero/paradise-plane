@@ -1,9 +1,17 @@
-import type { CardDef, CollectionId, Finish, Rarity } from "@plaza/contracts";
+import {
+  FINISHES,
+  RARITIES,
+  SERIAL_RUN,
+  type CardDef,
+  type CollectionId,
+  type Finish,
+  type Rarity,
+} from "@plaza/contracts";
 
 export type { CardDef, CollectionId, Finish, Rarity };
 
 /** Rarity names and the glyph on the card foot, in reveal order (common first). */
-export const RARITY_ORDER: readonly Rarity[] = ["common", "uncommon", "rare", "epic", "legendary", "mythic"];
+export const RARITY_ORDER: readonly Rarity[] = RARITIES;
 export const RARITY_INFO: Record<Rarity, { label: string; glyph: string; color: string; material: string }> = {
   common: { label: "Common", glyph: "●", color: "#aab2bd", material: "Carbon steel" },
   uncommon: { label: "Uncommon", glyph: "◆", color: "#4fae7a", material: "Stainless" },
@@ -11,31 +19,38 @@ export const RARITY_INFO: Record<Rarity, { label: string; glyph: string; color: 
   epic: { label: "Epic", glyph: "★★", color: "#a46be8", material: "Super duplex" },
   legendary: { label: "Legendary", glyph: "★★★", color: "#f0b94a", material: "Inconel" },
   mythic: { label: "Mythic", glyph: "✦", color: "#ff9ad5", material: "Titanium" },
+  exotic: { label: "Exotic", glyph: "◈", color: "#2fd6c3", material: "Exotic alloy" },
+  class2500: { label: "Class 2500", glyph: "⬢", color: "#ff5a36", material: "Forged, top rating" },
 };
 
-export const FINISH_ORDER: readonly Finish[] = ["standard", "foil", "holo", "special", "rainbow"];
+export const FINISH_ORDER: readonly Finish[] = FINISHES;
 export const FINISH_NAME: Record<Finish, string> = {
   standard: "Standard",
   foil: "Foil",
   holo: "Holo",
   special: "Special Edition · full art",
   rainbow: "Rainbow",
+  heat: "Heat Tint",
+  xray: "Radiograph",
 };
 
-/** The label in the card's footer pill. A Special Edition shows its serial, `SE 07/50`. */
-export function finishLabel(finish: Finish, serial?: number | null, editionSize = 50): string {
-  switch (finish) {
-    case "standard":
-      return "";
-    case "foil":
-      return "FOIL";
-    case "holo":
-      return "HOLO";
-    case "rainbow":
-      return "RAINBOW";
-    case "special":
-      return serial ? `SE ${String(serial).padStart(2, "0")}/${editionSize}` : "SE";
-  }
+const FINISH_TAG: Record<Finish, string> = {
+  standard: "",
+  foil: "FOIL",
+  holo: "HOLO",
+  rainbow: "RAINBOW",
+  special: "SE",
+  heat: "HEAT",
+  xray: "X-RAY",
+};
+
+/** `12/50`: a print's number in its run. */
+export const serialText = (finish: Finish, serial: number) =>
+  `${String(serial).padStart(2, "0")}/${SERIAL_RUN[finish] ?? "?"}`;
+
+/** The label in the card's footer pill. A numbered print shows its serial, `SE 07/50`. */
+export function finishLabel(finish: Finish, serial?: number | null): string {
+  return serial && SERIAL_RUN[finish] ? `${FINISH_TAG[finish]} ${serialText(finish, serial)}` : FINISH_TAG[finish];
 }
 
 /** `14` → `014`, the number printed on the card and in an empty pocket. */
@@ -73,4 +88,6 @@ export const RARE_GLOW: Partial<Record<Rarity, string | readonly string[]>> = {
   epic: "#a46be8",
   legendary: "#f0b94a",
   mythic: ["#ff6b9a", "#ffc46b", "#6bffb8", "#6bd3ff", "#9a6bff"],
+  exotic: ["#2fd6c3", "#e8c36a", "#8a5ad6", "#2f7fe0"],
+  class2500: ["#ff5a36", "#ffb020", "#fff3c4", "#ff5a36"],
 };

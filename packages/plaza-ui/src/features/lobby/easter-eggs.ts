@@ -1,3 +1,4 @@
+import { paintDuck } from "./item-art";
 import {
   AVATAR_RADIUS,
   DEED_GAP_MS,
@@ -94,8 +95,10 @@ export function reportDeed(id: LobbyDeedId, at?: Point, now = Date.now()): boole
   }
   if (!announced.has(id)) {
     announced.add(id);
+    // Over you it clears your name tag (v2.43: at 40 up the two overlapped).
     const where = at ?? frame.self;
-    if (where) say(`${deed.emoji} ${deed.name}`, { x: where.x, y: where.y - 40 }, 3_500, now);
+    const lift = at ? 40 : 66;
+    if (where) say(`${deed.emoji} ${deed.name}`, { x: where.x, y: where.y - lift }, 3_500, now);
   }
   sendPlay({ kind: "deed", id });
   return true;
@@ -599,32 +602,10 @@ function drawDuck(ctx: CanvasRenderingContext2D, scene: Scene) {
   ctx.beginPath();
   ctx.ellipse(0, 6, 15 + Math.sin(t * 2) * 1.5, 4.5, 0, 0, Math.PI * 2);
   ctx.stroke();
-  ctx.fillStyle = "#f5c518";
-  ctx.beginPath();
-  ctx.ellipse(0, 0, 11, 7, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.beginPath();
-  ctx.arc(-9, -7, 5.2, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = "#e59a1d";
-  ctx.beginPath();
-  ctx.moveTo(-13.5, -7);
-  ctx.lineTo(-18, -5.5);
-  ctx.lineTo(-13.5, -4.5);
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillStyle = "#3a2a00";
-  ctx.beginPath();
-  ctx.arc(-10, -8, 0.9, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = "#ffe98a";
-  ctx.beginPath();
-  ctx.ellipse(2, -1, 5, 2.6, 0.2, 0, Math.PI * 2);
-  ctx.fill();
-  const glint = scene.reducedMotion ? 0.8 : 0.5 + 0.5 * Math.sin(t * 5);
-  ctx.fillStyle = `rgba(255,255,255,${glint})`;
-  ctx.fillRect(4, -9, 1.2, 4);
-  ctx.fillRect(2.6, -7.6, 4, 1.2);
+  // The model faces right; `heading` -1 faces it right here, as the pond swim expects.
+  ctx.scale(-1.15, 1.15);
+  ctx.translate(0, -3);
+  paintDuck(ctx, true, 0, scene.reducedMotion ? 0.8 : 0.5 + 0.5 * Math.sin(t * 5));
   ctx.restore();
 }
 

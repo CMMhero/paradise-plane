@@ -99,6 +99,8 @@ export const SpaceIssueComment = z.object({
   /** Plain text, cut to 500 characters. */
   text: z.string(),
   is_bot: z.boolean().optional(),
+  /** The comment holds an image or file. */
+  has_media: z.boolean().optional(),
 });
 export type SpaceIssueComment = z.infer<typeof SpaceIssueComment>;
 
@@ -111,6 +113,62 @@ export const SpaceIssueWorklog = z.object({
   note: z.string(),
 });
 export type SpaceIssueWorklog = z.infer<typeof SpaceIssueWorklog>;
+
+/** A file on the item, its description or one of its comments. No names or links, only who and when. */
+export const SpaceIssueAttachment = z.object({
+  by: z.string().nullable(),
+  at: isoDateTime,
+  on: z.enum(["item", "description", "comment"]),
+});
+export type SpaceIssueAttachment = z.infer<typeof SpaceIssueAttachment>;
+
+/** One approval request on the item, decided or still waiting. */
+export const SpaceIssueApproval = z.object({
+  status: z.enum(["pending", "approved", "rejected"]),
+  requested_by: z.string().nullable(),
+  requested_at: isoDateTime,
+  by: z.string().nullable(),
+  at: isoDateTime.nullable(),
+  /** The approver's note or the reason for a rejection, cut to 500 characters. */
+  note: z.string(),
+  /** Seconds since the same person's previous decision on any item; null for their first. */
+  seconds_since_previous: z.number().nonnegative().nullable(),
+});
+export type SpaceIssueApproval = z.infer<typeof SpaceIssueApproval>;
+
+/** A due date change, oldest first. `auto`: Space filled or moved the date itself when the item finished. */
+export const SpaceDueChange = z.object({
+  at: isoDateTime,
+  by: z.string().nullable(),
+  from: isoDate.nullable(),
+  to: isoDate.nullable(),
+  auto: z.boolean(),
+});
+export type SpaceDueChange = z.infer<typeof SpaceDueChange>;
+
+export const SpacePriorityChange = z.object({ at: isoDateTime, from: IssuePriority, to: IssuePriority });
+export type SpacePriorityChange = z.infer<typeof SpacePriorityChange>;
+
+/** What the XP rules VX01_v2 need beyond the item itself (docs/xp-rules-v2.md). */
+export const SpaceIssueXpFacts = z.object({
+  description_has_media: z.boolean(),
+  attachments: z.array(SpaceIssueAttachment),
+  link_count: z.int().nonnegative(),
+  approvals: z.array(SpaceIssueApproval),
+  due_changes: z.array(SpaceDueChange),
+  priority_changes: z.array(SpacePriorityChange),
+  /** When the item first moved to a started state; null when it never did. */
+  started_at: isoDateTime.nullable(),
+  parent_id: z.string().nullable(),
+  sub_issues: z.array(z.object({ id: z.string(), name: z.string() })),
+  /** Items this one waited for; `completed_at` is null while one is still open. */
+  blocked_by: z.array(z.object({ id: z.string(), completed_at: isoDateTime.nullable() })),
+  /** Asia/Jakarta days on which a person changed or commented on the item, ascending. */
+  update_days: z.array(isoDate),
+  /** Items the creator made in the Asia/Jakarta month this item was made. */
+  creator_month_items: z.int().nonnegative(),
+});
+export type SpaceIssueXpFacts = z.infer<typeof SpaceIssueXpFacts>;
 
 export const SpaceIssue = z.object({
   id: z.string(),
@@ -147,6 +205,8 @@ export const SpaceIssue = z.object({
   comments: z.array(SpaceIssueComment).optional(),
   /** Newest 30 time logs with a note, oldest first. Absent as above. */
   worklogs: z.array(SpaceIssueWorklog).optional(),
+  /** Absent from a Space build older than 2.43. */
+  xp: SpaceIssueXpFacts.optional(),
 });
 export type SpaceIssue = z.infer<typeof SpaceIssue>;
 

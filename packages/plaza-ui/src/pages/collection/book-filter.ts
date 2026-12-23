@@ -1,3 +1,4 @@
+import { editionOf } from "@plaza/contracts";
 import {
   RARITY_INFO,
   RARITY_ORDER,
@@ -33,11 +34,16 @@ export const CARD_SORT_LABEL: Record<CardSort, string> = {
   "rarity-number": "Rarity, then number",
 };
 
+/** Edition kinds to narrow to, plus `numbered`: a copy with a run number. */
+export const EDITION_FILTERS = ["first", "event", "season", "numbered"] as const;
+export type EditionFilter = (typeof EDITION_FILTERS)[number];
+
 export type CardFilter = {
   q: string;
   owned: OwnedMode;
   rarity: Rarity[];
   finish: Finish[];
+  edition: EditionFilter[];
   /** Collection ids (`valves`, `deskgear`). */
   collection: string[];
   /** Series ids (`s1`, `s2`); only offered once more than one series is released. */
@@ -55,6 +61,7 @@ export const DEFAULT_CARD_FILTER: CardFilter = {
   owned: "all",
   rarity: [],
   finish: [],
+  edition: [],
   collection: [],
   series: [],
   duplicates: false,
@@ -80,6 +87,7 @@ export function activeFilterCount(filter: CardFilter): number {
     (filter.owned !== "all" ? 1 : 0) +
     (filter.rarity.length ? 1 : 0) +
     (filter.finish.length ? 1 : 0) +
+    (filter.edition.length ? 1 : 0) +
     (filter.collection.length ? 1 : 0) +
     (filter.series.length ? 1 : 0) +
     (filter.duplicates ? 1 : 0) +
@@ -157,6 +165,14 @@ export function filterSlots(slots: readonly BookSlot[], filter: CardFilter, ctx:
     if (filter.owned === "missing" && owned) return false;
     if (rarity.size && !rarity.has(card.rarity)) return false;
     if (finish.size && !finish.has(slot.finish)) return false;
+    // Any of the picked editions, on a copy the person holds.
+    if (
+      filter.edition.length &&
+      !filter.edition.some((want) =>
+        want === "numbered" ? owned?.serials.length : owned?.editions.some((id) => editionOf(id)?.kind === want),
+      )
+    )
+      return false;
     if (collection.size && !collection.has(card.collection)) return false;
     if (series.size && !series.has(seriesOfCard(card))) return false;
     if (filter.duplicates && !(owned && owned.count >= 2)) return false;
@@ -182,7 +198,7 @@ export const countLine = (r: Pick<FilterResult, "shown" | "total" | "owned">): s
 
 // URL and storage
 
-export const CARD_PARAM_KEYS = ["q", "owned", "rarity", "finish", "col", "series", "dup", "new", "sort"] as const;
+export const CARD_PARAM_KEYS = ["q", "owned", "rarity", "finish", "ed", "col", "series", "dup", "new", "sort"] as const;
 
 export function cardFilterToParams(filter: CardFilter): Record<string, string | undefined> {
   return {
@@ -190,6 +206,7 @@ export function cardFilterToParams(filter: CardFilter): Record<string, string | 
     owned: ownedToParam(filter.owned),
     rarity: joinList(filter.rarity),
     finish: joinList(filter.finish),
+    ed: joinList(filter.edition),
     col: joinList(filter.collection),
     series: joinList(filter.series),
     dup: filter.duplicates ? "1" : undefined,
@@ -208,6 +225,7 @@ export function cardFilterFromParams(params: URLSearchParams): CardFilter {
     owned: ownedFromParam(params.get("owned")),
     rarity: parseList(params.get("rarity"), RARITY_ORDER),
     finish: parseList(params.get("finish"), FINISH_ORDER),
+    edition: parseList(params.get("ed"), EDITION_FILTERS),
     collection: parseList(params.get("col")),
     series: parseList(params.get("series")),
     duplicates: params.get("dup") === "1",
@@ -226,6 +244,7 @@ export function cardFilterFromStored(value: unknown): CardFilter {
     owned: owned === "owned" || owned === "missing" ? owned : "all",
     rarity: asStringList(raw.rarity, RARITY_ORDER),
     finish: asStringList(raw.finish, FINISH_ORDER),
+    edition: asStringList(raw.edition, EDITION_FILTERS),
     collection: asStringList(raw.collection),
     series: asStringList(raw.series),
     duplicates: raw.duplicates === true,

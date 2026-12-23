@@ -1,6 +1,6 @@
 import type { SeasonBoard } from "@plaza/contracts";
 import { Card, Section } from "../../../components/ui/card";
-import { PeopleStyles, PersonName as StyledPersonName } from "../../../components/cosmetics";
+import { PeopleStyles, PersonName as StyledPersonName, PersonTitle } from "../../../components/cosmetics";
 import { OpenProfile } from "../../../features/profiles/profile-popup";
 import { PersonAvatar } from "../../../components/person-avatar";
 import { cn } from "../../../lib/utils";
@@ -40,6 +40,7 @@ export function SeasonView({ board }: { board: SeasonBoard }) {
                     <PersonAvatar name={person.name} url={person.avatar_url} size="sm" sub={person.sub} />
                     <span className="min-w-0 flex-1 truncate text-13 font-medium">
                       <StyledPersonName sub={person.sub}>{person.name}</StyledPersonName>
+                      <PersonTitle sub={person.sub} />
                     </span>
                   </OpenProfile>
                   <span className="text-13 text-secondary tabular-nums">

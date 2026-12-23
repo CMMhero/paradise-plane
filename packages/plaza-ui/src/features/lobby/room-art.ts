@@ -169,6 +169,16 @@ const BOOKS = ["#c0392b", "#2e86c1", "#27ae60", "#f1c40f", "#8e44ad", "#e67e22",
 const WARM = "#ffcf7a";
 const BEAN_BAGS = ["#e2b04a", "#e07a5f", "#6fae8a", "#8b7fe0", "#4f9fd6"];
 
+/** How far below a front-facing desk chair its desk top starts. */
+const DESK_FRONT_GAP = 24;
+/**
+ * A desk's upper edge for the chair at `seat`: above the chair for a sitter facing up, below it for
+ * one facing down (v2.43: desks face the room, so the sitter is seen from the front). The two
+ * spans line up when a chair moves `DESK_FRONT_GAP + 58` up from its old place (the office).
+ */
+export const deskTop = (seat: Pick<Seat, "y" | "facing">): number =>
+  seat.facing === "down" ? seat.y + DESK_FRONT_GAP : seat.y - 58;
+
 function seatFurniture(p: Paint, seat: Seat, room: LobbyRoomId, index: number) {
   // The musholla's seats are sajadah, painted by the room's decor (room-art-musholla.ts).
   if (room === "musholla") return;
@@ -176,47 +186,69 @@ function seatFurniture(p: Paint, seat: Seat, room: LobbyRoomId, index: number) {
   switch (seat.kind) {
     case "desk": {
       const screen = room === "library" ? "#3c64b1" : "#2f7d5b";
+      // A sitter facing down has the desk in front of them, below the chair (`deskTop`).
+      const front = seat.facing === "down";
+      const top = deskTop(seat);
       if (!p.rich) {
-        p(x - 34, y - 52, 68, 6, SHADOW);
-        p(x - 34, y - 58, 68, 32, "#a87b51");
-        p(x - 14, y - 54, 22, 16, "#cfd6dc");
-        p(x - 12, y - 6, 24, 18, "#5b4636");
+        p(x - 34, top + 6, 68, 6, SHADOW);
+        p(x - 34, top, 68, 32, "#a87b51");
+        p(x - 14, front ? top + 14 : top + 4, 22, front ? 6 : 16, front ? "#2b2f36" : "#cfd6dc");
+        p(x - 12, front ? y - 12 : y - 6, 24, 18, "#5b4636");
         return;
       }
       if (room === "office") {
-        officeDesk(p, x, y);
+        officeDesk(p, x, y, front);
         return;
       }
-      p.contact(x, y - 24, 42, 9, 0.3);
-      p.box(x - 34, y - 58, 68, 30, { v: ["#c08e5e", "#a87b51", "#93683f"] }, 4, 6);
-      p.box(x - 34, y - 31, 68, 9, { v: ["#8a6240", "#6e4c30"] }, [0, 0, 4, 4]);
+      p.contact(x, top + 34, 42, 9, 0.3);
+      p.box(x - 34, top, 68, 30, { v: ["#c08e5e", "#a87b51", "#93683f"] }, 4, 6);
+      p.box(x - 34, top + 27, 68, 9, { v: ["#8a6240", "#6e4c30"] }, [0, 0, 4, 4]);
       p.stroke("rgba(90,50,20,0.14)", 0.8, (c) => {
-        for (const gy of [y - 50, y - 41]) {
+        for (const gy of [top + 8, top + 17]) {
           c.moveTo(x - 30, gy);
           c.bezierCurveTo(x - 10, gy + 2, x + 10, gy - 2, x + 30, gy + 1);
         }
       });
-      // Monitor on a stand, keyboard, and a desk lamp.
-      p.box(x - 5, y - 40, 8, 5, "#3a3f46", 1);
-      p.box(x - 15, y - 57, 24, 18, "#2b2f36", 3, 2);
-      p.box(x - 13, y - 55, 20, 13, { v: [shade(screen, 0.12), shade(screen, -0.1)] }, 2);
-      p.rect(x - 11, y - 52, 9, 1.5, "rgba(255,255,255,0.45)");
-      p.rect(x - 11, y - 49, 13, 1.5, "rgba(255,255,255,0.3)");
-      p.box(x - 14, y - 36, 22, 5, "#e3e6ea", 1.5);
-      p.ellipse(x + 17, y - 42, 5, 2.5, "#55585e");
-      p.rect(x + 16, y - 56, 2, 14, "#6b6b6b");
-      p.shape({ x: x + 10, y: y - 62, w: 14, h: 8 }, { v: ["#fbe3a0", "#e6b84e"] }, (c) => {
-        c.moveTo(x + 12, y - 62);
-        c.lineTo(x + 22, y - 62);
-        c.lineTo(x + 25, y - 55);
-        c.lineTo(x + 9, y - 55);
-        c.closePath();
-      });
-      p.glow(x + 17, y - 46, 40, WARM, 0.32);
-      // The chair the person sits on, back to us.
+      if (front) {
+        // Keyboard on the sitter's side, the monitor's back and the lamp on the far edge.
+        p.box(x - 14, top + 3, 22, 5, "#e3e6ea", 1.5);
+        p.ellipse(x + 13, top + 6, 2.4, 3, "#55585e");
+        p.box(x - 15, top + 13, 24, 7, { v: ["#3a3f46", "#22262c"] }, 2, 2);
+        p.box(x - 5, top + 19, 8, 4, "#3a3f46", 1);
+        p.ellipse(x + 20, top + 22, 5, 2.5, "#55585e");
+        p.rect(x + 19, top + 10, 2, 12, "#6b6b6b");
+        p.shape({ x: x + 13, y: top + 4, w: 14, h: 8 }, { v: ["#fbe3a0", "#e6b84e"] }, (c) => {
+          c.moveTo(x + 15, top + 4);
+          c.lineTo(x + 25, top + 4);
+          c.lineTo(x + 28, top + 11);
+          c.lineTo(x + 12, top + 11);
+          c.closePath();
+        });
+        p.glow(x + 20, top + 12, 40, WARM, 0.32);
+      } else {
+        // Monitor on a stand, keyboard, and a desk lamp.
+        p.box(x - 5, top + 18, 8, 5, "#3a3f46", 1);
+        p.box(x - 15, top + 1, 24, 18, "#2b2f36", 3, 2);
+        p.box(x - 13, top + 3, 20, 13, { v: [shade(screen, 0.12), shade(screen, -0.1)] }, 2);
+        p.rect(x - 11, top + 6, 9, 1.5, "rgba(255,255,255,0.45)");
+        p.rect(x - 11, top + 9, 13, 1.5, "rgba(255,255,255,0.3)");
+        p.box(x - 14, top + 22, 22, 5, "#e3e6ea", 1.5);
+        p.ellipse(x + 17, top + 16, 5, 2.5, "#55585e");
+        p.rect(x + 16, top + 2, 2, 14, "#6b6b6b");
+        p.shape({ x: x + 10, y: top - 4, w: 14, h: 8 }, { v: ["#fbe3a0", "#e6b84e"] }, (c) => {
+          c.moveTo(x + 12, top - 4);
+          c.lineTo(x + 22, top - 4);
+          c.lineTo(x + 25, top + 3);
+          c.lineTo(x + 9, top + 3);
+          c.closePath();
+        });
+        p.glow(x + 17, top + 12, 40, WARM, 0.32);
+      }
+      // The chair the person sits on: its back behind them, above when they face us.
       p.contact(x, y + 14, 16, 5, 0.3);
+      if (front) p.box(x - 11, y - 14, 22, 6, "#3e2f24", 3);
       p.box(x - 12, y - 6, 24, 16, { v: ["#6e5644", "#5b4636", "#47362a"] }, 6, 2);
-      p.box(x - 11, y + 8, 22, 6, "#3e2f24", 3);
+      if (!front) p.box(x - 11, y + 8, 22, 6, "#3e2f24", 3);
       return;
     }
     case "sofa": {
@@ -289,29 +321,45 @@ function seatFurniture(p: Paint, seat: Seat, room: LobbyRoomId, index: number) {
  * The monitor office's desk, after the real one: a light wood top with a drawer pedestal, a big
  * monitor, keyboard and mouse, a desk phone and a little calendar, and a lime-green mesh chair.
  */
-function officeDesk(p: Paint, x: number, y: number) {
-  p.contact(x, y - 22, 42, 9, 0.28);
-  p.box(x - 34, y - 58, 68, 30, { v: ["#ecdcbc", "#dcc69e", "#c9b087"] }, 3, 5);
-  p.rect(x - 32, y - 57, 64, 1, "rgba(255,255,255,0.5)");
-  p.box(x - 34, y - 30, 68, 6, { v: ["#bfa57a", "#a88d62"] }, [0, 0, 3, 3]);
+function officeDesk(p: Paint, x: number, y: number, front: boolean) {
+  // The top's upper edge: above the chair, or below it when the sitter faces us (`deskTop`).
+  const t = front ? y + DESK_FRONT_GAP : y - 58;
+  p.contact(x, t + 36, 42, 9, 0.28);
+  p.box(x - 34, t, 68, 30, { v: ["#ecdcbc", "#dcc69e", "#c9b087"] }, 3, 5);
+  p.rect(x - 32, t + 1, 64, 1, "rgba(255,255,255,0.5)");
+  p.box(x - 34, t + 28, 68, 6, { v: ["#bfa57a", "#a88d62"] }, [0, 0, 3, 3]);
   // Drawer pedestal on the right, under the top.
-  p.box(x + 14, y - 26, 18, 14, { v: ["#d9c49e", "#bda47a"] }, [0, 0, 2, 2]);
-  p.rect(x + 20, y - 21, 6, 1.4, "#8d959c");
-  // Monitor, keyboard, mouse, phone and calendar.
-  p.box(x - 5, y - 41, 8, 5, "#3a3f46", 1);
-  p.box(x - 17, y - 58, 28, 19, { v: ["#2a2f38", "#15181e"] }, 2.5, 2);
-  p.box(x - 15, y - 56, 24, 14, { v: ["#f4f7f5", "#dfe8e2"] }, 1.5);
-  p.rect(x - 15, y - 56, 24, 2.5, "#2f9e6e");
-  for (let r = 0; r < 4; r++) p.rect(x - 13, y - 52 + r * 2.6, 20, 0.8, "rgba(60,90,120,0.35)");
-  p.box(x - 14, y - 36, 22, 5, { v: ["#4a4f58", "#2f333a"] }, 1.5);
-  p.ellipse(x + 12, y - 34, 2.4, 3, "#2f333a");
-  p.box(x + 16, y - 52, 12, 9, { v: ["#efe9da", "#d8d0bd"] }, 2);
-  p.box(x + 17, y - 51, 4, 7, "#c9c1ad", 1.5);
-  p.box(x + 23, y - 46, 4, 2.4, "#9aa3ab", 0.8);
-  p.box(x + 17, y - 42, 10, 7, "#ffffff", 1);
-  p.rect(x + 17, y - 42, 10, 2, "#e5533d");
-  // Lime-green mesh chair, back to us.
+  p.box(x + 14, t + 32, 18, 14, { v: ["#d9c49e", "#bda47a"] }, [0, 0, 2, 2]);
+  p.rect(x + 20, t + 37, 6, 1.4, "#8d959c");
+  if (front) {
+    // Keyboard and mouse on the sitter's side; the monitor's back, the phone and the calendar
+    // along the far edge.
+    p.box(x - 14, t + 3, 22, 5, { v: ["#4a4f58", "#2f333a"] }, 1.5);
+    p.ellipse(x + 12, t + 6, 2.4, 3, "#2f333a");
+    p.box(x - 17, t + 15, 28, 7, { v: ["#2a2f38", "#15181e"] }, 2.5, 2);
+    p.box(x - 5, t + 21, 8, 4, "#3a3f46", 1);
+    p.box(x + 16, t + 12, 12, 9, { v: ["#efe9da", "#d8d0bd"] }, 2);
+    p.box(x + 17, t + 13, 4, 7, "#c9c1ad", 1.5);
+    p.box(x + 17, t + 22, 10, 6, "#ffffff", 1);
+    p.rect(x + 17, t + 26, 10, 2, "#e5533d");
+  } else {
+    // Monitor, keyboard, mouse, phone and calendar.
+    p.box(x - 5, t + 17, 8, 5, "#3a3f46", 1);
+    p.box(x - 17, t, 28, 19, { v: ["#2a2f38", "#15181e"] }, 2.5, 2);
+    p.box(x - 15, t + 2, 24, 14, { v: ["#f4f7f5", "#dfe8e2"] }, 1.5);
+    p.rect(x - 15, t + 2, 24, 2.5, "#2f9e6e");
+    for (let r = 0; r < 4; r++) p.rect(x - 13, t + 6 + r * 2.6, 20, 0.8, "rgba(60,90,120,0.35)");
+    p.box(x - 14, t + 22, 22, 5, { v: ["#4a4f58", "#2f333a"] }, 1.5);
+    p.ellipse(x + 12, t + 24, 2.4, 3, "#2f333a");
+    p.box(x + 16, t + 6, 12, 9, { v: ["#efe9da", "#d8d0bd"] }, 2);
+    p.box(x + 17, t + 7, 4, 7, "#c9c1ad", 1.5);
+    p.box(x + 23, t + 12, 4, 2.4, "#9aa3ab", 0.8);
+    p.box(x + 17, t + 16, 10, 7, "#ffffff", 1);
+    p.rect(x + 17, t + 16, 10, 2, "#e5533d");
+  }
+  // Lime-green mesh chair; its back behind the sitter (above them when they face us).
   p.contact(x, y + 15, 17, 5, 0.3);
+  if (front) p.box(x - 11, y - 14, 22, 6, { v: ["#3a3f46", "#25282d"] }, 3);
   p.box(x - 13, y - 6, 26, 15, { v: ["#b8e04a", "#9ccc2e", "#7fae1c"] }, 7, 2);
   p.stroke("rgba(40,70,0,0.25)", 0.6, (c) => {
     for (let i = -9; i <= 9; i += 3) {
@@ -319,7 +367,7 @@ function officeDesk(p: Paint, x: number, y: number) {
       c.lineTo(x + i, y + 7);
     }
   });
-  p.box(x - 11, y + 8, 22, 6, { v: ["#3a3f46", "#25282d"] }, 3);
+  if (!front) p.box(x - 11, y + 8, 22, 6, { v: ["#3a3f46", "#25282d"] }, 3);
 }
 
 /** The cafe's chair, after the real one: a mint-green moulded seat and back on thin dark legs. */
@@ -383,7 +431,7 @@ const decor: Record<LobbyRoomId, DecorPainter> = {
   },
   lounge(p) {
     // The rug and coffee table, the fireplace, the arcade, the board-game table, bean bags, plants.
-    rug(p, 118, 192, 294, 264, ["#b85a50", "#d9776b", "#e8a17a", "#fff0d8"], 18);
+    rug(p, 118, 192, 314, 264, ["#b85a50", "#d9776b", "#e8a17a", "#fff0d8"], 18);
     table(p, 230, 290, 140, 56, 10);
     if (p.rich) {
       p.box(318, 306, 24, 16, "#3c64b1", 2);
@@ -445,7 +493,8 @@ const decor: Record<LobbyRoomId, DecorPainter> = {
     // desks, the study table, the nook's lamps, plants.
     const wiki = room.objects.filter((object) => object.kind === "bookshelf");
     for (let x = 40; x < 880; x += 64) if (!wiki.some((o) => x + 56 > o.x && x < o.x + o.w)) bookRows(p, x, 30, 56);
-    rug(p, 70, 150, 460, 340, ["#5a6a50", "#6a7a5f", "#738566", "#d8e0c0"], 16);
+    // The rug reaches past the back row's desks, which sit below their chairs (v2.43).
+    rug(p, 70, 150, 460, 380, ["#5a6a50", "#6a7a5f", "#738566", "#d8e0c0"], 16);
     table(p, 706, 214, 88, 160, 8);
     p.box(728, 240, 16, 10, "#c0392b", 1.5);
     p.box(752, 300, 16, 10, "#2e86c1", 1.5);
@@ -498,13 +547,13 @@ const decor: Record<LobbyRoomId, DecorPainter> = {
         p.ellipse(x - 9, y - 3.5, 3.1, 2.3, "#6a3a1e");
         p.ellipse(x + 9, y + 1, 1.8, 3, "#e9eef0");
       }
-    // The booth: an upholstered bench with a tufted back, and its table.
-    p.shadow(60, 540, 230, 40, 4);
-    p.box(60, 540, 230, 40, { v: ["#4d9089", "#3d7a74", "#2e605b"] }, 10);
-    p.box(60, 562, 230, 18, { v: ["#3d7a74", "#2a5752"] }, [4, 4, 10, 10]);
-    if (p.rich) for (let bx = 84; bx < 290; bx += 40) p.ellipse(bx, 571, 1.6, 1.6, "rgba(0,0,0,0.25)");
-    p.rect(64, 542, 222, 1.2, "rgba(255,255,255,0.25)");
-    table(p, 64, 490, 222, 22, 6);
+    // The booth: an upholstered bench with a tufted back, facing the room over its table (v2.43).
+    p.shadow(60, 488, 230, 46, 4);
+    p.box(60, 488, 230, 18, { v: ["#3d7a74", "#2a5752"] }, [10, 10, 4, 4]);
+    if (p.rich) for (let bx = 84; bx < 290; bx += 40) p.ellipse(bx, 497, 1.6, 1.6, "rgba(0,0,0,0.25)");
+    p.box(60, 504, 230, 32, { v: ["#4d9089", "#3d7a74", "#2e605b"] }, 10);
+    p.rect(64, 506, 222, 1.2, "rgba(255,255,255,0.25)");
+    table(p, 64, 552, 222, 22, 6);
     // Pendant lights over the counter.
     for (const x of [140, 300]) {
       if (!p.rich) break;

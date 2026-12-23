@@ -2,6 +2,9 @@ import {
   CUSTOM_TINT_LEVEL,
   DEFAULT_AVATAR,
   DEFAULT_STYLES,
+  rulesLabel,
+  rulesOpen,
+  TITLES,
   LOBBY_AURAS,
   LOBBY_BEARDS,
   LOBBY_BROWS,
@@ -62,6 +65,7 @@ import {
 } from "./avatar-parts";
 import { AvatarPreview, AvatarThumb, type ThumbZoom } from "./avatar-preview";
 import { AutosaveSlot, PresetList } from "./look-presets";
+import { ThemePicks } from "./theme-picker";
 import { StylePicks, type StyleOption } from "./look-styles";
 import {
   AUTOSAVE_MS,
@@ -115,6 +119,9 @@ const CHOOSERS: readonly {
   { field: "aura", legend: "Aura", options: LOBBY_AURAS, zoom: "all" },
 ];
 const chooser = (field: PartField) => CHOOSERS.find((c) => c.field === field)!;
+
+/** Style picks waiting to save. The title is not part of presets or the autosave slot. */
+type Picks = StyleTriple & { title: string };
 
 /** Recently picked parts, newest first, per viewer (browser storage; a convenience only). */
 const RECENT_KEY = "plaza.look.recent";
@@ -488,7 +495,7 @@ export function AvatarCustomiser({ avatar, initials, photoUrl, unlocks }: Props)
   const collection = useCollectionMe();
   const equipped = collection.data?.equipped;
   const [draft, setDraft] = useState(avatar);
-  const [picked, setPicked] = useState<Partial<StyleTriple>>({});
+  const [picked, setPicked] = useState<Partial<Picks>>({});
   const [history, setHistory] = useState<LobbyAvatar[]>([]);
   const [failure, setFailure] = useState<string | null>(null);
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">("idle");
@@ -521,7 +528,7 @@ export function AvatarCustomiser({ avatar, initials, photoUrl, unlocks }: Props)
 
   const worn: StyleTriple = { ...(equipped ? styleTriple(equipped) : styleTriple(DEFAULT_STYLES)), ...picked };
   const lookDirty = !same(draft, savedLook.current);
-  const stylesDirty = Object.entries(picked).some(([key, value]) => value !== equipped?.[key as keyof StyleTriple]);
+  const stylesDirty = Object.entries(picked).some(([key, value]) => value !== equipped?.[key as keyof Picks]);
   const pending = lookDirty || stylesDirty;
 
   // A save from another tab or the server's answer: follow it unless there are unsaved picks.
@@ -544,8 +551,8 @@ export function AvatarCustomiser({ avatar, initials, photoUrl, unlocks }: Props)
   const run = async () => {
     const look = draftRef.current;
     const want = pickedRef.current;
-    const patch: Partial<StyleTriple> = {};
-    for (const key of Object.keys(want) as (keyof StyleTriple)[])
+    const patch: Partial<Picks> = {};
+    for (const key of Object.keys(want) as (keyof Picks)[])
       if (want[key] !== undefined && want[key] !== equippedRef.current?.[key])
         Object.assign(patch, { [key]: want[key] });
     const lookChanged = !same(look, savedLook.current);
@@ -627,9 +634,9 @@ export function AvatarCustomiser({ avatar, initials, photoUrl, unlocks }: Props)
   const wear = (next: PresetLook, message: string) => {
     setHistory((list) => [...list.slice(-49), draft]);
     draftRef.current = next.look;
-    pickedRef.current = styleTriple(next);
+    pickedRef.current = { ...pickedRef.current, ...styleTriple(next) };
     setDraft(next.look);
-    setPicked(styleTriple(next));
+    setPicked(pickedRef.current);
     setFailure(null);
     setNotice(message);
     flush();
@@ -744,7 +751,18 @@ export function AvatarCustomiser({ avatar, initials, photoUrl, unlocks }: Props)
       const open = item ? item.owned || item.grandfathered : false;
       return { def, locked: !open, requirement: item?.requirement ?? "Locked" };
     };
-  const pickStyle = (key: "border" | "name_style") => (id: string) => {
+  /** Titles are judged here with the server's own rules; the server checks again on save. */
+  const wornTitle = picked.title ?? equipped?.title ?? DEFAULT_STYLES.title;
+  const titleOption = (def: CosmeticDef): StyleOption => {
+    const data = collection.data;
+    const context = data?.context;
+    const open =
+      def.id === equipped?.title ||
+      (context !== undefined && rulesOpen(def.rules, { level: context.level, badges: context.badges }));
+    const name = (code: string) => data?.achievements.find((a) => a.code === code)?.name ?? code;
+    return { def, locked: !open, requirement: rulesLabel(def.rules, name) };
+  };
+  const pickStyle = (key: keyof Picks) => (id: string) => {
     setFailure(null);
     setNotice(null);
     setPicked((now) => ({ ...now, [key]: id }));
@@ -1064,6 +1082,12 @@ export function AvatarCustomiser({ avatar, initials, photoUrl, unlocks }: Props)
           </TabsContent>
 
           <TabsContent value="styles" className="flex flex-col gap-4">
+            <ThemePicks
+              background={(id) => {
+                const item = collection.data?.background?.find((entry) => entry.id === id);
+                return item && { open: item.owned || item.grandfathered, requirement: item.requirement };
+              }}
+            />
             {collection.data ? (
               <StylePicks
                 border={worn.border}
@@ -1076,6 +1100,9 @@ export function AvatarCustomiser({ avatar, initials, photoUrl, unlocks }: Props)
                 onBorder={pickStyle("border")}
                 onNameStyle={pickStyle("name_style")}
                 onRefuse={(def, requirement) => setNotice(`${def.name} is locked. ${requirement}.`)}
+                wornTitle={wornTitle}
+                titleOptions={TITLES.map(titleOption)}
+                onTitle={pickStyle("title")}
               />
             ) : (
               <p className="text-12 text-secondary">Loading your styles…</p>

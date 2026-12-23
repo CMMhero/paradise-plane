@@ -6,6 +6,8 @@ import {
   type ReviewDecision,
   type Weight,
   type XpEvent,
+  type XpFactors,
+  type XpHeldItem,
   type XpReason,
 } from "@plaza/contracts";
 import type { z } from "zod";
@@ -67,12 +69,50 @@ function activityDetail(reason: XpReason): string {
   return parts.length > 0 ? `: ${parts.join(", ")}` : "";
 }
 
+const ROLE_LINE: Record<Exclude<XpFactors["role"], "worker">, string> = {
+  approver: "You approved it",
+  rejecter: "You sent it back with a reason",
+  commenter: "Your comment or file helped",
+};
+
+/** Standard minutes as people say them: "15 min", "2 h", "1.5 h". */
+export const hoursText = (minutes: number): string =>
+  minutes < 60 ? `${minutes} min` : `${Math.round(minutes / 6) / 10} h`;
+
+/** "2 h × 1.5 × 10 = 30 weight", then every factor that changed the amount. */
+export function describeFactors(f: XpFactors): string {
+  const weight = `${hoursText(f.minutes)} × ${f.difficulty_pct / 100} × 10 = ${f.weight} weight`;
+  if (f.role !== "worker") return `${ROLE_LINE[f.role]}: ${f.share_pct}% of ${f.weight} weight`;
+  const days = `${f.days_late} ${f.days_late === 1 ? "day" : "days"} late`;
+  const due = { on_time: "on time", late: days, recorded_late: "recorded later, not late", no_due_date: "" }[f.due];
+  const parts = [
+    f.share_pct < 100 && `your share ${f.share_pct}%`,
+    due && `${due} ${f.time_pct}%`,
+    f.quality_pct < 100 && `sent back once ${f.quality_pct}%`,
+    f.repeat_pct < 100 && `done before ${f.repeat_pct}%`,
+    f.urgency_pct > 100 && `urgent ${f.urgency_pct}%`,
+    f.stale_pct > 0 && `left untouched −${f.stale_pct}%`,
+  ].filter(Boolean);
+  return [weight, ...parts].join(" · ");
+}
+
+/** What a waiting item needs before it pays. */
+export const HOLD_TEXT: Record<XpHeldItem["hold"], string> = {
+  description: "Write what you did in the description",
+  evidence: "Recorded after the work was done: add a file, a link or a comment with the result",
+  daily_hours: "More than 10 standard hours in a day: explain it in a comment on the item",
+};
+
 /** One line on how a grant's amount came about, for example "Estimate M, AI agreed". */
 export function describeGrant(event: Pick<XpEvent, "kind" | "reason">): string {
   const { reason } = event;
   if (event.kind === "capped") return "Over the 800 XP daily cap, kept for the record";
   if (event.kind === "event_bonus" && reason.event)
     return `${reason.event.title}: ${reason.event.multiplier_pct / 100}× bonus on this item`;
+  if (reason.rules) {
+    const line = reason.guard === "duplicate" ? "Same work recorded twice, no XP" : describeFactors(reason.rules);
+    return reason.review === "rescored_v2" ? `Recalculated with the new rules: ${line}` : line;
+  }
   if (reason.review === "timeliness_corrected")
     return "Counted as on time: recorded late and closed the same day. The missing XP was added";
   if (reason.review === "duplicate_removed" || reason.guard === "duplicate") return describeDuplicate(reason);
@@ -146,7 +186,12 @@ export function groupRecentGrants(events: readonly XpEvent[]): GrantGroup[] {
     groups.set(key, [...(groups.get(key) ?? []), event]);
   }
   return [...groups.values()].map((rows) => {
-    const main = rows.find((row) => row.kind === "issue") ?? rows.find((row) => row.kind !== "capped") ?? rows[0]!;
+    // A recalculated item is explained by the new rules, not by the finish row the old ones wrote.
+    const main =
+      rows.find((row) => row.reason.review === "rescored_v2") ??
+      rows.find((row) => row.kind === "issue") ??
+      rows.find((row) => row.kind !== "capped") ??
+      rows[0]!;
     const total = rows.filter((row) => row.kind !== "capped").reduce((sum, row) => sum + row.xp, 0);
     return { event: main, total: main.kind === "capped" ? main.xp : total, folded: rows.length - 1 };
   });

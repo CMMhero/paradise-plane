@@ -9,6 +9,7 @@ const owned = (card_id: string, finish: OwnedCard["finish"], count = 1, serials:
   count,
   first_at: "2026-12-01T00:00:00Z",
   serials,
+  editions: [],
 });
 
 describe("book slots", () => {

@@ -22,7 +22,9 @@ import {
   profileEar,
   type Face,
 } from "./figure-head";
-import { HIDES_EARS, HIDES_HAIR, NEW_EXTRAS, NEW_GLASSES, NEW_HATS } from "./figure-wear";
+import { HIDES_EARS, HIDES_HAIR, NEW_EXTRAS, NEW_GLASSES, NEW_HATS, R_TORSO } from "./figure-wear";
+import { LOOK_EXTRAS, LOOK_GLASSES, LOOK_HATS } from "./figure-wear-looks";
+import { LOOK_OUTFITS } from "./figure-outfits";
 import { damp } from "./interp";
 import { turnOf, turnScale } from "./figure-turn";
 import { drawAuraBack, drawAuraFront, drawCompanion } from "./figure-companion";
@@ -240,8 +242,7 @@ const GOLD = "#e0a526";
 
 /** Thin, soft edge for the torso and head: enough to read against the floor, not a cartoon rim. */
 const OUTLINE = 0.9;
-/** The torso's corners: round shoulders, a softer hem. */
-const TORSO_CORNERS = [R * 0.42, R * 0.42, R * 0.26, R * 0.26];
+const TORSO_CORNERS = R_TORSO;
 
 /** Cloth lit from above: a touch lighter at the shoulders, deeper toward the hem. */
 function clothFill(ctx: Ctx, t: Torso, fill: string, y0 = t.y, y1 = t.y + t.h): CanvasGradient {
@@ -308,9 +309,20 @@ const SLEEVES: Record<LobbyOutfit, Sleeve> = {
   puffer: { cover: LONG, fill: "cloth", cuff: "dark" },
   apron: { cover: SHORT, fill: CREAM, cuff: null },
   raincoat: { cover: LONG, fill: "cloth", cuff: "dark" },
+  tracksuit: { cover: LONG, fill: "cloth", cuff: CREAM },
+  hawaiian: { cover: SHORT, fill: "cloth", cuff: null },
+  sailor: { cover: LONG, fill: CREAM, cuff: "#1e3a8a" },
+  hivis: { cover: LONG, fill: "cloth", cuff: "#d9dee5" },
+  coverall: { cover: LONG, fill: "cloth", cuff: "dark" },
+  biker: { cover: LONG, fill: "#25222b", cuff: "#c9ced6" },
+  kimono: { cover: 0.72, fill: "cloth", cuff: "lace" },
+  tuxedo: { cover: LONG, fill: "#17151d", cuff: "#fbfaf6" },
+  spacesuit: { cover: LONG, fill: "#eef1f5", cuff: "#aab2bd" },
+  armor: { cover: LONG, fill: "#9aa6b6", cuff: "#c7ced9" },
 };
 
 const OUTFITS: Record<LobbyOutfit, (ctx: Ctx, t: Torso) => void> = {
+  ...LOOK_OUTFITS,
   tee(ctx, t) {
     torso(ctx, t, t.colour);
     fold(ctx, t);
@@ -1546,6 +1558,16 @@ const HAT_COVERS: ReadonlySet<LobbyHat> = new Set([
   "peci",
   "witch",
   "pumpkin",
+  "caping",
+  "blangkon",
+  "earflap",
+  "propeller",
+  "frog-hat",
+  "mushroom-cap",
+  "pirate",
+  "moto-helmet",
+  "jester",
+  "viking",
 ]);
 
 /** A thin band over the crown, for hats that are really a headband with something on it. */
@@ -1568,6 +1590,7 @@ function sparkle(ctx: Ctx, x: number, y: number, s: number) {
  */
 const HATS: Record<Exclude<LobbyHat, "none">, (ctx: Ctx, r: number, side: number, facing: LobbyFacing) => void> = {
   ...NEW_HATS,
+  ...LOOK_HATS,
   cap(ctx, r, side) {
     ctx.fillStyle = "#c81e2c";
     ctx.beginPath();
@@ -2001,6 +2024,7 @@ const HATS: Record<Exclude<LobbyHat, "none">, (ctx: Ctx, r: number, side: number
 
 const GLASSES: Record<Exclude<LobbyGlasses, "none">, (ctx: Ctx, r: number, dx: number) => void> = {
   ...NEW_GLASSES,
+  ...LOOK_GLASSES,
   round(ctx, r, dx) {
     ctx.strokeStyle = "#1f2937";
     ctx.lineWidth = 1.4;
@@ -2091,6 +2115,7 @@ export type ExtraLayer = {
 
 const EXTRAS: Record<Exclude<LobbyExtra, "none">, ExtraLayer> = {
   ...NEW_EXTRAS,
+  ...LOOK_EXTRAS,
   headphones: {
     over(ctx, _t, hy) {
       ctx.strokeStyle = "#1f2937";

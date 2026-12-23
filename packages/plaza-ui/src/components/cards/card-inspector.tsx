@@ -1,11 +1,22 @@
+import { editionOf } from "@plaza/contracts";
 import { Dialog } from "radix-ui";
 import type { ReactNode } from "react";
 import { Button } from "../ui/button";
-import { finishLabel, RARITY_INFO, type CardDef, type Finish, type Rarity } from "./card-model";
+import { finishLabel, RARITY_INFO, serialText, type CardDef, type Finish, type Rarity } from "./card-model";
 import { fitCard, layoutOf } from "./card-fit";
 import { TcgCard } from "./tcg-card";
 
-export type Inspected = { card: CardDef; rarity?: Rarity; finish?: Finish; serial?: number | null; total?: number };
+export type Inspected = {
+  card: CardDef;
+  rarity?: Rarity;
+  finish?: Finish;
+  serial?: number | null;
+  total?: number;
+  /** Edition ids of the print or of the copies held. */
+  editions?: readonly string[];
+  /** Every run number held of this card and finish. */
+  serials?: readonly number[];
+};
 
 /** A card up close on a dimmed backdrop, with stronger tilt. Opened from the book and from a pack summary. */
 export function CardInspector({
@@ -45,11 +56,13 @@ export function CardInspector({
                 rarity={inspected.rarity}
                 finish={inspected.finish}
                 serial={inspected.serial}
+                editions={inspected.editions}
                 total={inspected.total}
                 tilt={1.2}
                 className="tcg-inspect"
               />
               <FullText inspected={inspected} />
+              <Prints inspected={inspected} />
               <p className="pointer-events-none absolute inset-x-0 bottom-5 text-center text-13 text-white/60">
                 Move your cursor or finger across the card
               </p>
@@ -71,6 +84,22 @@ export function CardInspector({
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
+  );
+}
+
+/** The editions and run numbers behind the card, spelled out. */
+function Prints({ inspected }: { inspected: NonNullable<Inspected> }) {
+  const { finish, serials, editions } = inspected;
+  const parts = (editions ?? []).flatMap((id) => editionOf(id)?.name ?? []);
+  if (finish && serials?.length) parts.push(`No. ${serials.map((n) => serialText(finish, n)).join(", ")}`);
+  if (parts.length === 0) return null;
+  return (
+    <p
+      data-testid="card-prints"
+      className="pointer-events-none absolute inset-x-4 top-16 text-center text-13 text-white/80"
+    >
+      {parts.join(" · ")}
+    </p>
   );
 }
 

@@ -8,6 +8,7 @@ export type Pull = {
   rarity: Rarity;
   finish: Finish;
   serial: number | null;
+  editions?: readonly string[];
   is_new: boolean;
 };
 
@@ -17,9 +18,11 @@ export const ENTRANCE: Partial<Record<Rarity, readonly [number, number]>> = {
   epic: [1150, 700],
   legendary: [1900, 1380],
   mythic: [2300, 1650],
+  exotic: [2600, 1860],
+  class2500: [3000, 2150],
 };
 
-/** 0 for a rare, up to 3 for a mythic; -1 for the commons, which only slide in. */
+/** 0 for a rare, 3 for a mythic, up to 5 for Class 2500; -1 for the commons, which only slide in. */
 export const rareLevel = (rarity: Rarity) => RARITY_ORDER.indexOf(rarity) - 2;
 
 export const entranceMs = (rarity: Rarity) => ENTRANCE[rarity]?.[0] ?? 0;

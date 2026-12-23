@@ -10,9 +10,9 @@ export { ART_SPECS, SERIES_1 };
  * numbers never change once shipped). The API schemas live below the marker.
  */
 
-export const RARITIES = ["common", "uncommon", "rare", "epic", "legendary", "mythic"] as const;
+export const RARITIES = ["common", "uncommon", "rare", "epic", "legendary", "mythic", "exotic", "class2500"] as const;
 export type Rarity = (typeof RARITIES)[number];
-export const FINISHES = ["standard", "foil", "holo", "special", "rainbow"] as const;
+export const FINISHES = ["standard", "foil", "holo", "special", "rainbow", "heat", "xray"] as const;
 export type Finish = (typeof FINISHES)[number];
 export const COLLECTIONS = [
   { id: "fittings", name: "Fittings" },
@@ -42,15 +42,33 @@ export type CardDef = {
   firstEdition?: boolean;
 };
 export const RARITY_RATES: Record<Rarity, number> = {
-  common: 55,
+  common: 54.94,
   uncommon: 28,
   rare: 11,
   epic: 4.5,
   legendary: 1.2,
   mythic: 0.3,
+  exotic: 0.05,
+  class2500: 0.01,
 };
+/**
+ * The top three rarities come in one finish only (rainbow, heat tint, radiograph), and no other
+ * rarity ever rolls it. Every other rarity rolls standard, foil, holo or special.
+ */
+export const FIXED_FINISH: Partial<Record<Rarity, Finish>> = { mythic: "rainbow", exotic: "heat", class2500: "xray" };
+const EXCLUSIVE: readonly Finish[] = Object.values(FIXED_FINISH);
+/** The finishes a card of this rarity can come in, in book order. These are the book's slots. */
+export function finishesOf(rarity: Rarity): readonly Finish[] {
+  const fixed = FIXED_FINISH[rarity];
+  return fixed ? [fixed] : FINISHES.filter((finish) => !EXCLUSIVE.includes(finish));
+}
 export const FINISH_RATES = { special: 0.8, holo: 8, foil: 12 };
 export const SPECIAL_EDITION_SIZE = 50;
+/**
+ * Numbered runs, per card: the finishes whose copies carry a serial (`12/50`). A card only ever has
+ * one numbered finish (special, heat or xray), so `card_serial` counts per card id.
+ */
+export const SERIAL_RUN: Partial<Record<Finish, number>> = { special: SPECIAL_EDITION_SIZE, heat: 50, xray: 10 };
 export const CARD_BY_ID: ReadonlyMap<string, CardDef> = new Map(SERIES_1.map((card) => [card.id, card]));
 
 // API
@@ -111,8 +129,10 @@ export const CardsMe = z.object({
       finish: FinishEnum,
       count: z.int().positive(),
       first_at: z.string(),
-      /** Special Edition numbers held, ascending. */
+      /** Numbered-run serials held (Special Edition, heat tint, radiograph), ascending. */
       serials: z.array(z.int()),
+      /** Edition stamps across the held copies (`editions.ts`), best first. */
+      editions: z.array(z.string()).default([]),
     }),
   ),
   totals: z.object({
@@ -142,8 +162,10 @@ export const OpenedPack = z.object({
       card_id: z.string(),
       rarity: RarityEnum,
       finish: FinishEnum,
-      /** The Special Edition number (`SE nn/50`), for specials only. */
+      /** The number in its run (`SERIAL_RUN`), for numbered finishes; null otherwise or once the run is out. */
       serial: z.int().positive().nullable(),
+      /** The edition stamps this print got (`editions.ts`), best first. */
+      editions: z.array(z.string()).default([]),
       /** This card in this finish was not in the book before. */
       is_new: z.boolean(),
     }),

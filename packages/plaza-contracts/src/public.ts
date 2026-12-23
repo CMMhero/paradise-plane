@@ -56,7 +56,13 @@ export const PublicCard = z.object({
    * older servers.
    */
   styles: z
-    .object({ border: z.string(), name_style: z.string(), card_style: z.string(), background: z.string() })
+    .object({
+      border: z.string(),
+      name_style: z.string(),
+      card_style: z.string(),
+      background: z.string(),
+      title: z.string().optional(),
+    })
     .optional(),
 });
 export type PublicCard = z.infer<typeof PublicCard>;

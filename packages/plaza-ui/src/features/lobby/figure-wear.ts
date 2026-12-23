@@ -1,4 +1,4 @@
-import type { LobbyExtra, LobbyFacing, LobbyHat } from "@plaza/contracts";
+import { AVATAR_RADIUS, type LobbyExtra, type LobbyFacing, type LobbyHat } from "@plaza/contracts";
 import type { ExtraLayer } from "./figure-draw";
 import { alpha, capsule, lighten, shade } from "./figure-kit";
 
@@ -20,10 +20,13 @@ function dot(ctx: Ctx, x: number, y: number, r: number, fill: string) {
   ctx.fill();
 }
 
+/** The torso's corner radii, shared with `figure-draw.ts`: round shoulders, a softer hem. */
+export const R_TORSO = [AVATAR_RADIUS * 0.42, AVATAR_RADIUS * 0.42, AVATAR_RADIUS * 0.26, AVATAR_RADIUS * 0.26];
+
 /** Head coverings that hide all the hair (the head painter skips it). */
 export const HIDES_HAIR: ReadonlySet<LobbyHat> = new Set(["hijab", "turban"]);
 /** Head coverings that also cover the ears. */
-export const HIDES_EARS: ReadonlySet<LobbyHat> = new Set(["hijab"]);
+export const HIDES_EARS: ReadonlySet<LobbyHat> = new Set(["hijab", "moto-helmet", "earflap"]);
 
 /** Cloth with soft light from the upper left. */
 function cloth(ctx: Ctx, r: number, base: string) {
@@ -313,9 +316,9 @@ export const NEW_HATS: Record<
 };
 
 /** Eye centres (matches the face): x either side, y just under the middle. */
-const lensX = (r: number, dx: number, side: number) => dx * 1.15 + side * r * (dx === 0 ? 0.36 : 0.3);
+export const lensX = (r: number, dx: number, side: number) => dx * 1.15 + side * r * (dx === 0 ? 0.36 : 0.3);
 
-function frame(ctx: Ctx, r: number, dx: number, colour: string, bridge = true) {
+export function frame(ctx: Ctx, r: number, dx: number, colour: string, bridge = true) {
   if (!bridge) return;
   ctx.strokeStyle = colour;
   ctx.lineWidth = 1;

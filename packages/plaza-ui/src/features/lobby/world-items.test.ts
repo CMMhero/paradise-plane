@@ -11,8 +11,10 @@ import { afterEach, describe, expect, test } from "vite-plus/test";
 import { collectTargets, ITEM_BIAS, isSelfTarget, selectTarget, targetDistance } from "./interact-targets";
 import { readPlay, resetPlay, setPlayFrame, setPlaySender, type PlayFrame } from "./world-play";
 import {
+  BALL_ANSWERS,
   carAt,
   CUBE_SOLVE,
+  drawHeldItem,
   heldCube,
   itemVerb,
   liveItem,
@@ -130,6 +132,49 @@ describe("playing the carried item", () => {
     expect(replayItem(lounge, { ...event, sub: "budi", item: "future" as never }, "me", 10)).toBe(false);
     expect(liveItem("budi", 10)).toBeNull();
     expect(SHOW_MS).toBeGreaterThan(1_000);
+  });
+});
+
+describe("the newer items", () => {
+  const added: [string, number][] = [
+    ["yo-yo", 7],
+    ["paper-crane", 9],
+    ["bubble-wand", 12],
+    ["magic-8-ball", 16],
+    ["pocket-pet", 20],
+    ["desk-hoop", 24],
+    ["kite", 28],
+    ["mini-drone", 34],
+  ];
+
+  test("each opens at its level and not one below", () => {
+    for (const [id, level] of added) {
+      expect(openItems({ level }).map((item) => item.id)).toContain(id);
+      expect(openItems({ level: level - 1 }).map((item) => item.id)).not.toContain(id);
+    }
+    expect(openItems({ level: 1, badges: ["penjaga-akuarium"] }).map((i) => i.id)).toContain("bubble-wand");
+  });
+
+  test("every item draws at rest, mid-play and under reduced motion, and the server takes its play", () => {
+    const calls: string[] = [];
+    const ctx = new Proxy({} as Record<string, unknown>, {
+      get: (target, key) => (key in target ? target[key as string] : () => void calls.push(String(key))),
+    }) as unknown as CanvasRenderingContext2D;
+    for (const item of INVENTORY_ITEMS) {
+      resetItems();
+      for (const reduced of [false, true]) drawHeldItem(ctx, "ana", item.id, "left", 0, reduced);
+      replayItem(
+        lounge,
+        { kind: "item", item: item.id, act: "use", seed: "3", sub: "ana", at: 1, x: 300, y: 300, f: "left" },
+        "me",
+        1_000,
+      );
+      for (const at of [1_100, 1_900, 3_000, 9_000])
+        for (const reduced of [false, true]) drawHeldItem(ctx, "ana", item.id, "left", at, reduced);
+      expect(LobbyItemRequest.safeParse({ kind: "item", item: item.id, act: "use", seed: "3" }).success).toBe(true);
+    }
+    expect(calls).toContain("fill");
+    expect(BALL_ANSWERS.length).toBeGreaterThan(1);
   });
 });
 

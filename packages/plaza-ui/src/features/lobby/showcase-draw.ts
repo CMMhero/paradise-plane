@@ -23,6 +23,8 @@ const TONES: Record<string, string> = {
   epic: "#a46be8",
   legendary: "#f0b94a",
   mythic: "#ff9ad5",
+  exotic: "#2fd6c3",
+  class2500: "#ff5a36",
   bronze: "#c98a55",
   silver: "#b9c2cf",
   gold: "#f2c14e",

@@ -3,7 +3,7 @@ import { Badge } from "../../../components/ui/badge";
 import { Card } from "../../../components/ui/card";
 import { percent } from "../api";
 import { cn } from "../../../lib/utils";
-import { PeopleStyles, PersonName as StyledPersonName } from "../../../components/cosmetics";
+import { PeopleStyles, PersonName as StyledPersonName, PersonTitle } from "../../../components/cosmetics";
 import { MovementBadge } from "./movement";
 import { OpenProfile } from "../../../features/profiles/profile-popup";
 import { PersonAvatar } from "../../../components/person-avatar";
@@ -28,6 +28,7 @@ export function PersonLine({ person }: { person: BoardPerson }) {
             </span>
             {person.is_me && <Badge className="font-regular">You</Badge>}
           </span>
+          <PersonTitle sub={person.sub} />
           {person.division && (
             <span className="truncate text-12 text-secondary">
               {person.division.emoji} {person.division.nama}

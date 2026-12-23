@@ -5,6 +5,7 @@ import {
   type RoomDoor,
   type RoomObject,
   type Seat,
+  WAREHOUSE_CRATE_RACK,
 } from "@plaza/contracts";
 import {
   bigPlant,
@@ -1136,7 +1137,8 @@ export const WORLD_DECOR: Record<WorldRoomId, DecorPainter> = {
     p.rect(726, 146, 8, 3, "#40464c");
     plant(p, 60, 600);
     plant(p, 900, 600);
-    bigPlant(p, 900, 220);
+    // Clear of the first aid kit's spot under it (v2.43).
+    bigPlant(p, 900, 290);
   },
   rest(p, room, _palette, windows) {
     // Stars on the night-blue wall (not on the windows or behind what hangs there), the house tips
@@ -1178,12 +1180,13 @@ export const WORLD_DECOR: Record<WorldRoomId, DecorPainter> = {
       });
       p.glow(x, 150, 60, "#ffcf7a", 0.38, 0.7);
     }
-    rug(p, 90, 490, 240, 140, ["#7a6ed0", "#8b7fe0", "#a397ea", "#e9e4ff"], 16);
-    p.contact(195, 534, 70, 6, 0.3);
-    p.box(130, 504, 130, 28, { v: [shade(WOOD, 0.06), WOOD, WOOD_DARK] }, 8, 3);
-    p.rect(138, 506, 114, 1.2, "rgba(255,240,220,0.3)");
-    mug(p, 170, 508, "#f4f1ea");
-    p.box(212, 510, 22, 14, "#e9b824", 2);
+    // The sofa faces the room, its coffee table in front of it (v2.43).
+    rug(p, 90, 496, 240, 140, ["#7a6ed0", "#8b7fe0", "#a397ea", "#e9e4ff"], 16);
+    p.contact(195, 614, 70, 6, 0.3);
+    p.box(130, 586, 130, 26, { v: [shade(WOOD, 0.06), WOOD, WOOD_DARK] }, 8, 3);
+    p.rect(138, 588, 114, 1.2, "rgba(255,240,220,0.3)");
+    mug(p, 170, 590, "#f4f1ea");
+    p.box(212, 592, 22, 14, "#e9b824", 2);
     // An arc floor lamp.
     p.contact(1066, 362, 16, 4, 0.34);
     p.ellipse(1066, 358, 12, 4.5, { v: ["#5a6168", "#2b2f34"] });
@@ -1195,7 +1198,8 @@ export const WORLD_DECOR: Record<WorldRoomId, DecorPainter> = {
     p.ellipse(1066, 286, 18, 10, { v: ["#fff1c4", "#f2c24f", "#d99a2b"] });
     p.glow(1066, 300, 90, "#ffcf7a", 0.42, 0.7);
     bigPlant(p, 790, 180);
-    bigPlant(p, 1080, 600);
+    // Below the musholla door, not in it (v2.43).
+    bigPlant(p, 1080, 716);
     plant(p, 60, 700);
     plant(p, 1080, 160);
   },
@@ -1254,24 +1258,26 @@ export const WORLD_DECOR: Record<WorldRoomId, DecorPainter> = {
     for (const x of [420, 820]) for (const y of [300, 440, 580]) p.glow(x, y, 120, "#eef4ff", 0.16, 0.6);
     // The red and grey patterned carpet at the lift, as by the real stairs.
     patternCarpet(p, 40, 126, 220, 178);
-    // The cream band set into the carpet: up the aisle from the meeting room, curving to the lift.
+    // The cream band set into the carpet: up the aisle from the meeting room, curving to the lift
+    // above the front row's chairs (v2.43: they sit behind their desks now).
     if (p.rich) {
       const band = (c: PathPen) => {
         c.moveTo(620, 880);
-        c.lineTo(620, 300);
-        c.quadraticCurveTo(620, 214, 520, 214);
-        c.lineTo(250, 214);
+        c.lineTo(620, 280);
+        c.quadraticCurveTo(620, 186, 520, 186);
+        c.lineTo(250, 186);
       };
       p.stroke("rgba(120,110,95,0.35)", 30, band);
       p.stroke("#ddd5c4", 26, band);
       p.stroke("rgba(255,255,255,0.25)", 2, (c) => {
         c.moveTo(611, 880);
-        c.lineTo(611, 300);
-        c.quadraticCurveTo(611, 223, 520, 223);
-        c.lineTo(250, 223);
+        c.lineTo(611, 280);
+        c.quadraticCurveTo(611, 195, 520, 195);
+        c.lineTo(250, 195);
       });
-    } else p.box(590, 210, 60, 650, "#c9c2b2", 4);
-    for (const x0 of [270, 670]) for (const y0 of [250, 390, 530]) p.box(x0, y0, 292, 96, "rgba(60,70,90,0.07)", 10);
+    } else p.box(590, 182, 60, 678, "#c9c2b2", 4);
+    // Desk zones: each row's chairs (behind the desks) and desks.
+    for (const x0 of [270, 670]) for (const y0 of [212, 352, 492]) p.box(x0, y0, 292, 96, "rgba(60,70,90,0.07)", 10);
     // Bench desk runs through each row (the desks paint their own tops over them), blue bins.
     for (const y of [320, 460, 600]) {
       deskRun(p, 276, 556, y);
@@ -1388,7 +1394,7 @@ export const WORLD_DECOR: Record<WorldRoomId, DecorPainter> = {
       p(1288, y, 4, 24, "#e9b824");
     }
     // The tall crate rack down the left wall, the pipe yard's stacks, blue wrapped bundles.
-    crateRack(p, 36, 330, 72, 470);
+    crateRack(p, WAREHOUSE_CRATE_RACK.x, WAREHOUSE_CRATE_RACK.y, WAREHOUSE_CRATE_RACK.w, WAREHOUSE_CRATE_RACK.h);
     pipeStack(p, 380, 916, 320, 3, ["#2f6fb5", "#c8432f"]);
     pipeStack(p, 740, 916, 320, 3, ["#e9b824", "#2f6fb5"]);
     for (const [x, y] of [

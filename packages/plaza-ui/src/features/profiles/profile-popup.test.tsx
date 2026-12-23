@@ -77,7 +77,7 @@ async function render(
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   client.setQueryData(keys.profileKey(SUB), profile);
   client.setQueryData(styles.stylesKey([SUB]), {
-    [SUB]: { ...DEFAULT_STYLES, name_style: "gold", card_style: "silver", background: "dots" },
+    [SUB]: { ...DEFAULT_STYLES, name_style: "gold", card_style: "silver", background: "dots", title: "none" },
   });
   const location = { basePath: "/acme/plaza", serverBase: "/plaza", workspaceSlug: "acme", mode: "app" as const };
   const body = (

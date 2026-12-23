@@ -31,7 +31,16 @@ type Fam = {
 };
 
 // Move values grow with rarity, same ladder as Series 1: 30 / 60 / 75 / 105 / 180 / 300 for a base of 30.
-const VALUE_MULT: Record<Rarity, number> = { common: 1, uncommon: 2, rare: 2.5, epic: 3.5, legendary: 6, mythic: 10 };
+const VALUE_MULT: Record<Rarity, number> = {
+  common: 1,
+  uncommon: 2,
+  rare: 2.5,
+  epic: 3.5,
+  legendary: 6,
+  mythic: 10,
+  exotic: 16,
+  class2500: 25,
+};
 
 const FAMILIES: readonly Fam[] = [
   // ---- Desk Gear ----
@@ -1555,13 +1564,179 @@ const FAMILIES: readonly Fam[] = [
   },
 ];
 
+/*
+ * The 2.43 top-up of the thin upper rarities, appended so earlier ids and numbers stay put. Each
+ * reuses a family's model and moves in a dressed material (`anodised-`, `gilded-`, `prism-` over a
+ * base material; `render-page.js` draws it).
+ */
+/** [family model, art material, card name, stat value, material badge, rarity, flavor]. */
+type TopUp = readonly [
+  model: string,
+  mat: string,
+  name: string,
+  stat: string,
+  badge: string,
+  r: Rarity,
+  flavor: string,
+];
+const TOP_UP: readonly TopUp[] = [
+  [
+    "s2-binder",
+    "anodised-blue",
+    "Audit Binder",
+    "A4",
+    "ANODISED",
+    "epic",
+    "Every certificate, in order, the morning the auditor arrives.",
+  ],
+  [
+    "s2-organizer",
+    "anodised-wood",
+    "Archive Organiser",
+    "9 slot",
+    "ANODISED",
+    "epic",
+    "Finds the 2019 delivery note before anyone finishes asking.",
+  ],
+  [
+    "s2-flashlight",
+    "anodised-tactical",
+    "Night Shift Torch",
+    "2000lm",
+    "ANODISED",
+    "epic",
+    "Reads a heat number on the back rack at three in the morning.",
+  ],
+  [
+    "s2-vest",
+    "anodised-orange",
+    "Fire Marshal Vest",
+    "XL",
+    "REFLECTIVE",
+    "epic",
+    "Worn twice a year and obeyed instantly both times.",
+  ],
+  [
+    "s2-cup",
+    "anodised-stack",
+    "Endless Cup Stack",
+    "50 pcs",
+    "ANODISED",
+    "epic",
+    "The only stock in the building that never runs out.",
+  ],
+  [
+    "s2-headphones",
+    "anodised-anc",
+    "Studio Headphones",
+    "50mm",
+    "ANODISED",
+    "epic",
+    "Cancels the grinder, the forklift and the quarterly review.",
+  ],
+  [
+    "s2-toolbox",
+    "anodised-chest",
+    "Master Tool Chest",
+    "7 drawer",
+    "ANODISED",
+    "epic",
+    "Locked. The key is with someone who retired in June.",
+  ],
+  [
+    "s2-toycar",
+    "anodised-super",
+    "Concept Car Model",
+    "1:18",
+    "ANODISED",
+    "epic",
+    "Still in its box, which is the whole point.",
+  ],
+  [
+    "s2-datestamp",
+    "gilded-red",
+    "The Approved Stamp",
+    "2027",
+    "GILDED",
+    "legendary",
+    "One thump and a stalled purchase order starts moving.",
+  ],
+  [
+    "s2-pen",
+    "gilded-fountain",
+    "Signing Pen",
+    "0.7",
+    "GILDED",
+    "legendary",
+    "Comes out only for contracts with many zeros.",
+  ],
+  [
+    "s2-cones",
+    "gilded-stack",
+    "Golden Cones",
+    "3 pcs",
+    "GILDED",
+    "legendary",
+    "Zero lost time injuries. Somebody had them plated.",
+  ],
+  [
+    "s2-tumbler",
+    "gilded-big",
+    "Founder's Tumbler",
+    "1.2L",
+    "GILDED",
+    "legendary",
+    "Refilled since the first pipe entered the yard.",
+  ],
+  [
+    "s2-plant",
+    "gilded-bonsai",
+    "Lobby Bonsai",
+    "30cm",
+    "GILDED",
+    "legendary",
+    "Older than the accounting system and better looked after.",
+  ],
+  [
+    "s2-envelope",
+    "prism-red",
+    "The Bonus Envelope",
+    "THR+",
+    "HOLOFOIL",
+    "mythic",
+    "Spoken of every year. Seen by very few.",
+  ],
+  [
+    "s2-mug",
+    "prism-okayest",
+    "Last Cup of Coffee",
+    "350ml",
+    "IRIDESCENT",
+    "mythic",
+    "The pot was empty. Then, somehow, it was not.",
+  ],
+  [
+    "s2-drill",
+    "prism-pro",
+    "The Returned Drill",
+    "1100W",
+    "IRIDESCENT",
+    "mythic",
+    "Borrowed, charged and brought back. Witnesses disagree.",
+  ],
+];
+
 const pad = (n: number, w = 3) => String(n).padStart(w, "0");
 
 function build(): { cards: CardDef[]; specs: Record<string, { model: string; mat: string }> } {
   const cards: CardDef[] = [];
   const specs: Record<string, { model: string; mat: string }> = {};
   let no = 0;
-  for (const fam of FAMILIES) {
+  const toppedUp: Fam[] = TOP_UP.map(([model, mat, name, stat, badge, rarity, flavor]) => ({
+    ...FAMILIES.find((f) => f.model === model)!,
+    rows: [[mat, "", stat, rarity, flavor, { n: name, g: badge }]],
+  }));
+  for (const fam of [...FAMILIES, ...toppedUp]) {
     for (const [mat, tag, stat, rarity, flavor, x] of fam.rows) {
       no += 1;
       const mult = VALUE_MULT[rarity];

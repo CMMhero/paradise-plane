@@ -1,7 +1,15 @@
 import { Fragment } from "react";
-import { CLASS_FLOORS, FLANGE_CLASSES, type LevelXp, type ReviewItem, type XpEvent, type XpMe } from "@plaza/contracts";
+import {
+  CLASS_FLOORS,
+  FLANGE_CLASSES,
+  type LevelXp,
+  type ReviewItem,
+  type XpEvent,
+  type XpHeldItem,
+  type XpMe,
+} from "@plaza/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Ban, Check, CircleCheck, Scale, Sparkles, type LucideIcon } from "lucide-react";
+import { Ban, Check, CircleCheck, Hourglass, Scale, Sparkles, type LucideIcon } from "lucide-react";
 import { OpenPacksCta } from "../components/cards/open-packs-cta";
 import { Button } from "../components/ui/button";
 import { Badge } from "../components/ui/badge";
@@ -16,6 +24,7 @@ import {
   fetchReviewList,
   fetchXpMe,
   groupRecentGrants,
+  HOLD_TEXT,
   levelParts,
   postReview,
   SIZE,
@@ -145,7 +154,7 @@ function ClassLadder({ current }: { current: XpMe["flange_class"] }) {
 const GRANT_CHIP: Record<XpEvent["kind"], { icon: LucideIcon; tone: string; label: string }> = {
   issue: { icon: CircleCheck, tone: "bg-accent-primary/10 text-accent-primary", label: "Finished work" },
   weight_review: { icon: Scale, tone: "bg-warning-primary/10 text-warning-primary", label: "Size review" },
-  event_bonus: { icon: Sparkles, tone: "bg-success-primary/10 text-success-primary", label: "Event bonus" },
+  event_bonus: { icon: Sparkles, tone: "bg-success-primary/10 text-success-primary", label: "Bonus" },
   capped: { icon: Ban, tone: "bg-layer-3 text-secondary", label: "Over the daily cap" },
 };
 
@@ -169,9 +178,11 @@ export function GrantRow({ event, total }: { event: XpEvent; total?: number }) {
         <p className="truncate text-13 font-medium">
           <span className="text-secondary">{reason.issue_ref}</span> {reason.issue_name}
         </p>
-        <p className="text-13 text-secondary">
-          Size {SIZE[reason.weight]} · {factorsText(reason)}
-        </p>
+        {!reason.rules && (
+          <p className="text-13 text-secondary">
+            Size {SIZE[reason.weight]} · {factorsText(reason)}
+          </p>
+        )}
         <p className="text-13 text-secondary">{describeGrant(event)}</p>
         <p className="text-12 text-tertiary">
           {DAY_FORMAT.format(new Date(event.occurred_at))} ·{" "}
@@ -187,6 +198,38 @@ export function GrantRow({ event, total }: { event: XpEvent; total?: number }) {
         {counted ? `${xp > 0 ? "+" : ""}${xp} XP` : `${xp} XP`}
       </span>
     </li>
+  );
+}
+
+/** Finished items whose XP waits, with what each one needs. Hidden when nothing waits. */
+export function HeldItems({ items }: { items: readonly XpHeldItem[] }) {
+  if (items.length === 0) return null;
+  return (
+    <Section title="Waiting XP">
+      <p className="-mt-1 text-12 text-secondary">Not lost. Each item pays once it has what it needs.</p>
+      <ul className="-mx-2 flex flex-col gap-0.5 sm:-mx-3" aria-label="Waiting XP">
+        {items.map((item) => (
+          <li
+            key={`${item.issue_ref}-${item.hold}`}
+            className="flex items-start gap-3 rounded-lg px-2 py-2.5 transition-colors even:bg-layer-2/40 hover:bg-layer-2/70 sm:px-3"
+          >
+            <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-warning-primary/10 text-warning-primary">
+              <Hourglass className="size-4" aria-hidden />
+            </span>
+            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <p className="truncate text-13 font-medium">
+                <span className="text-secondary">{item.issue_ref}</span> {item.issue_name}
+              </p>
+              <p className="text-13 text-secondary">{HOLD_TEXT[item.hold]}</p>
+              <p className="text-12 text-tertiary">{DAY_FORMAT.format(new Date(item.finished_at))}</p>
+            </div>
+            {item.xp !== null && (
+              <span className="mt-1 shrink-0 text-14 font-semibold text-secondary tabular-nums">{item.xp} XP</span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </Section>
   );
 }
 
@@ -301,6 +344,7 @@ export function XpPage() {
           <OpenPacksCta />
           <SeasonCard xp={xp.data} />
           <ClassLadder current={xp.data.flange_class} />
+          <HeldItems items={xp.data.held ?? []} />
           <RecentGrants events={xp.data.recent} />
         </>
       )}

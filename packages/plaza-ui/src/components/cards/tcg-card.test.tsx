@@ -14,7 +14,7 @@ describe("TcgCard", () => {
   });
 
   test("a card carries its face: name, stat, art, moves, flavor and footer", () => {
-    const html = renderToStaticMarkup(<TcgCard card={gateValve} total={412} />);
+    const html = renderToStaticMarkup(<TcgCard card={gateValve} total={412} editions={["first"]} />);
     expect(html).toContain("Gate Valve");
     expect(html).toContain("1500#");
     expect(html).toContain("/public/cards/art/gate-valve-duplex.webp");

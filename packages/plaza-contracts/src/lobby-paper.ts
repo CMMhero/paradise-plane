@@ -37,21 +37,23 @@ type Row = {
 const STACKS: Partial<Record<LobbyRoomId, readonly Row[]>> = {
   // Two stacks on the table's inner side, each used from between two chairs.
   meeting: [
-    { id: "paper-1", at: [470, 372], stand: { x: 480, y: 466 } },
-    { id: "paper-2", at: [690, 372], stand: { x: 680, y: 466 } },
+    { id: "paper-1", at: [470, 372], stand: { x: 510, y: 466 } },
+    { id: "paper-2", at: [690, 372], stand: { x: 710, y: 466 } },
   ],
-  // The study table, and two desks' right-hand corner (the left one holds gadgets and pads).
+  // The study table, and two desks' right-hand corner (the left one holds gadgets and pads). The
+  // library's desks sit below their chairs (v2.43): desk anchor = chair y + 82.
   library: [
     { id: "paper-1", at: [722, 268], stand: { x: 672, y: 300 } },
-    { id: "paper-2", at: [214, 158], stand: { x: 244, y: 246 } },
-    { id: "paper-3", at: [406, 276], stand: { x: 436, y: 366 } },
+    { id: "paper-2", at: [214, 240], stand: { x: 244, y: 298 } },
+    { id: "paper-3", at: [406, 358], stand: { x: 436, y: 418 } },
   ],
-  // The right-hand corner of four desks (chair at x, y: stack at x + 16, y - 54), used from the floor in front.
+  // The right-hand corner of four desks (desk anchored at x, y: stack at x + 16, y - 54), used
+  // from the floor in front of the desk (the chairs sit behind it since v2.43).
   office: [
-    { id: "paper-1", at: [336, 266], stand: { x: 364, y: 354 } },
-    { id: "paper-2", at: [528, 266], stand: { x: 556, y: 354 } },
-    { id: "paper-3", at: [528, 406], stand: { x: 556, y: 494 } },
-    { id: "paper-4", at: [928, 546], stand: { x: 956, y: 634 } },
+    { id: "paper-1", at: [336, 266], stand: { x: 364, y: 324 } },
+    { id: "paper-2", at: [528, 266], stand: { x: 556, y: 324 } },
+    { id: "paper-3", at: [528, 406], stand: { x: 556, y: 464 } },
+    { id: "paper-4", at: [928, 546], stand: { x: 956, y: 604 } },
   ],
   // Four of the cafe's round tables: a corner of the top between the two cups, used from the south side.
   cafe: [

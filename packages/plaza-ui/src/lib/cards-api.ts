@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { DailyPackClaim, DailyPackStatus, PackCategory, PackKind } from "@plaza/contracts";
+import { DailyPackClaim, DailyPackStatus, PackCategory, PackKind, FINISHES, RARITIES } from "@plaza/contracts";
 import { z } from "zod";
 import { apiFetch } from "./api-client";
 
@@ -9,8 +9,8 @@ import { apiFetch } from "./api-client";
  * `@plaza/contracts`.
  */
 
-const RarityEnum = z.enum(["common", "uncommon", "rare", "epic", "legendary", "mythic"]);
-const FinishEnum = z.enum(["standard", "foil", "holo", "special", "rainbow"]);
+const RarityEnum = z.enum(RARITIES);
+const FinishEnum = z.enum(FINISHES);
 export const COVER_IDS = ["bara", "senja", "sumi", "hutan", "leather", "gold"] as const;
 const CoverEnum = z.enum(COVER_IDS);
 export type CoverId = z.infer<typeof CoverEnum>;
@@ -38,6 +38,8 @@ export const CardsMe = z.object({
       count: z.number(),
       first_at: z.string(),
       serials: z.array(z.number()),
+      // Absent from an older server.
+      editions: z.array(z.string()).default([]),
     }),
   ),
   totals: z.object({
@@ -71,6 +73,7 @@ export const OpenedPack = z.object({
       rarity: RarityEnum,
       finish: FinishEnum,
       serial: z.number().nullable(),
+      editions: z.array(z.string()).default([]),
       is_new: z.boolean(),
     }),
   ),

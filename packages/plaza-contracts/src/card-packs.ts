@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   CollectionEnum,
   FINISH_RATES,
+  FIXED_FINISH,
   RARITIES,
   RARITY_RATES,
   type CardDef,
@@ -86,7 +87,16 @@ export const PACK_SPECS: Record<PackKind, PackSpec> = {
     tier: "Bronze",
     size: PACK_SIZE_CARDS.XS,
     sizeLabel: "XS",
-    rates: { common: 62, uncommon: 26, rare: 8.5, epic: 3, legendary: 0.4, mythic: 0.1 },
+    rates: {
+      common: 61.97,
+      uncommon: 26,
+      rare: 8.5,
+      epic: 3,
+      legendary: 0.4,
+      mythic: 0.1,
+      exotic: 0.025,
+      class2500: 0.005,
+    },
     finish: { special: 0.5, holo: 6, foil: 9 },
     floor: "common",
     guaranteed: null,
@@ -108,7 +118,16 @@ export const PACK_SPECS: Record<PackKind, PackSpec> = {
     tier: "Silver",
     size: PACK_SIZE_CARDS.M,
     sizeLabel: "M",
-    rates: { common: 38, uncommon: 30, rare: 18, epic: 9, legendary: 3.8, mythic: 1.2 },
+    rates: {
+      common: 37.76,
+      uncommon: 30,
+      rare: 18,
+      epic: 9,
+      legendary: 3.8,
+      mythic: 1.2,
+      exotic: 0.2,
+      class2500: 0.04,
+    },
     finish: { special: 1.5, holo: 12, foil: 15 },
     floor: "common",
     guaranteed: { slots: 1, rarity: "rare" },
@@ -119,7 +138,7 @@ export const PACK_SPECS: Record<PackKind, PackSpec> = {
     tier: "Gold",
     size: PACK_SIZE_CARDS.L,
     sizeLabel: "L",
-    rates: { common: 0, uncommon: 40, rare: 32, epic: 17, legendary: 8, mythic: 3 },
+    rates: { common: 0, uncommon: 39.4, rare: 32, epic: 17, legendary: 8, mythic: 3, exotic: 0.5, class2500: 0.1 },
     finish: { special: 3, holo: 16, foil: 18 },
     floor: "uncommon",
     guaranteed: { slots: 2, rarity: "epic" },
@@ -130,7 +149,7 @@ export const PACK_SPECS: Record<PackKind, PackSpec> = {
     tier: "Platinum",
     size: PACK_SIZE_CARDS.XL,
     sizeLabel: "XL",
-    rates: { common: 0, uncommon: 15, rare: 40, epic: 27, legendary: 13, mythic: 5 },
+    rates: { common: 0, uncommon: 13.8, rare: 40, epic: 27, legendary: 13, mythic: 5, exotic: 1, class2500: 0.2 },
     finish: { special: 5, holo: 22, foil: 24 },
     floor: "uncommon",
     guaranteed: { slots: 2, rarity: "legendary" },
@@ -141,7 +160,7 @@ export const PACK_SPECS: Record<PackKind, PackSpec> = {
     tier: "God",
     size: 10,
     sizeLabel: "God",
-    rates: { common: 0, uncommon: 0, rare: 0, epic: 55, legendary: 33, mythic: 12 },
+    rates: { common: 0, uncommon: 0, rare: 0, epic: 52.5, legendary: 33, mythic: 12, exotic: 2, class2500: 0.5 },
     finish: { special: 10, holo: 30, foil: 30 },
     floor: "epic",
     guaranteed: { slots: 3, rarity: "legendary" },
@@ -237,9 +256,10 @@ export function rollRarity(rng: Rng, rates: Record<Rarity, number> = RARITY_RATE
   return [...RARITIES].reverse().find((rarity) => rates[rarity] > 0) ?? RARITIES[0]!;
 }
 
-/** Rolls a finish on its own, apart from the rarity. A mythic is always rainbow, and nothing else is. */
+/** Rolls a finish on its own, apart from the rarity. Mythic and above have one finish each (`FIXED_FINISH`). */
 export function rollFinish(rng: Rng, rarity: Rarity, rates: FinishRates = FINISH_RATES): Finish {
-  if (rarity === "mythic") return "rainbow";
+  const fixed = FIXED_FINISH[rarity];
+  if (fixed) return fixed;
   const at = rng() * 100;
   if (at < rates.special) return "special";
   if (at < rates.special + rates.holo) return "holo";
@@ -247,9 +267,14 @@ export function rollFinish(rng: Rng, rarity: Rarity, rates: FinishRates = FINISH
   return "standard";
 }
 
+/** The tiers above mythic. */
+const ULTRA: readonly Rarity[] = ["exotic", "class2500"];
+
 /**
  * A card of `rarity`; when the catalog has none of it, the nearest lower rarity that is still at
  * least `floor`, then the nearest higher, and only then one below the floor (a tiny category).
+ * Exotic and Class 2500 are never a stand-in for a missing lower rarity: a category with nothing
+ * legendary would otherwise turn every guaranteed legendary slot into one of them.
  */
 function pickCard(rng: Rng, rarity: Rarity, catalog: Catalog, floor: Rarity): CardDef {
   const at = RARITIES.indexOf(rarity);
@@ -257,8 +282,9 @@ function pickCard(rng: Rng, rarity: Rarity, catalog: Catalog, floor: Rarity): Ca
   const lower = RARITIES.slice(0, at + 1).reverse();
   const order = [
     ...lower.filter((r) => RARITIES.indexOf(r) >= low),
-    ...RARITIES.slice(at + 1),
+    ...RARITIES.slice(at + 1).filter((r) => !ULTRA.includes(r)),
     ...lower.filter((r) => RARITIES.indexOf(r) < low),
+    ...RARITIES.slice(at + 1).filter((r) => ULTRA.includes(r)),
   ];
   for (const candidate of order) {
     const pool = catalog.byRarity.get(candidate) ?? [];
