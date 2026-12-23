@@ -30,10 +30,7 @@ export const drawPaperStack: NonNullable<ObjectHandler["draw"]> = (ctx, o) => {
   const y = o.y + 0.6;
   const w = o.w - 2.6;
   const h = o.h - 2.4;
-  const top = ctx.createLinearGradient(x, y, x, y + h);
-  top.addColorStop(0, PAPER);
-  top.addColorStop(1, shade(PAPER, -0.05));
-  ctx.fillStyle = top;
+  ctx.fillStyle = PAPER;
   ctx.fillRect(x, y, w, h);
   ctx.strokeStyle = rgba(shade(PAPER, -0.35), 0.5);
   ctx.lineWidth = 0.3;

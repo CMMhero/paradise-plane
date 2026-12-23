@@ -7,12 +7,13 @@ import { rule, rulesOpen, UNLOCK_LEVELS, type UnlockContext, type UnlockRule } f
  * cube and RC car, the office desk fan, the paper stacks and planes), so carrying one and pressing E
  * plays it for the room the way the prop does.
  *
- * Shop-less: there is no currency. An item is owned once one of its unlock rules passes (the same
+ * No item is sold directly. An item is owned once one of its unlock rules passes (the same
  * any-of rules as every other Collection reward, `collection-unlocks.ts`); the server writes the
  * grant lazily on `GET /api/lobby/inventory` with the moment the rule first passed when the
  * database knows it (so the Collection's "unlocked at" stays honest), else the time of the read.
  * Starter items (`always`) are granted on the first read. A grant is never taken back: a seasonal
- * item stays after its season ends.
+ * item stays after its season ends. The 2.44 gadgets use a `pack` rule: owned once drawn from a
+ * Gadget pack (`item-packs.ts`), granted with source `pack`.
  *
  * In presence a person carries at most one item: `LobbyPerson.carry`, the item id only. Plays go
  * over the room socket as `{kind: "item", item, act, seed, n?}`: no free text, everything others see
@@ -48,7 +49,7 @@ export const ITEM_PLAYS = [
 export type ItemPlay = (typeof ITEM_PLAYS)[number];
 
 /** How an item is obtained, for the panel's badge and the admin catalog. Derived from its rules. */
-export type ItemSource = "starter" | "level" | "achievement" | "season";
+export type ItemSource = "starter" | "level" | "achievement" | "season" | "pack";
 
 export type InventoryItemDef = {
   id: string;
@@ -60,6 +61,10 @@ export type InventoryItemDef = {
   blurb: string;
   /** Any-of: owned once one passes. */
   rules: readonly UnlockRule[];
+  /** The prompt's verb when it differs from the play's ("Shake the maracas"), 2.44. */
+  verb?: string;
+  /** What using it says over the head, one picked by the seed; the play's own line when absent. */
+  lines?: readonly string[];
 };
 
 /** Ids are stored (`lobby_inventory.item_id`, `lobby_carry`, showcase refs): never rename one. */
@@ -217,6 +222,132 @@ export const INVENTORY_ITEMS = [
     blurb: "Takes off, circles your head and lands in your hand.",
     rules: [rule.level(34)],
   },
+  // Packs (p244): the stress ball and the coin for everyone, the rest from the Gadget pack.
+  {
+    id: "stress-ball",
+    name: "Stress ball",
+    emoji: "🟠",
+    rarity: "common",
+    play: "duck",
+    blurb: "Squish it during the quarterly review.",
+    rules: [rule.always()],
+    verb: "Squeeze the stress ball",
+    lines: ["🟠 Squish.", "🟠 Ahh, better."],
+  },
+  {
+    id: "lucky-coin",
+    name: "Lucky coin",
+    emoji: "🪙",
+    rarity: "common",
+    play: "spin",
+    blurb: "Heads you ship it, tails you ship it anyway.",
+    rules: [rule.level(6)],
+    verb: "Flip the coin",
+    lines: ["🪙 Heads!", "🪙 Tails!"],
+  },
+  {
+    id: "spinning-top",
+    name: "Spinning top",
+    emoji: "🌪️",
+    rarity: "common",
+    play: "spin",
+    blurb: "A wooden top with a red band. Spins longer than the meeting.",
+    rules: [rule.pack("item:spinning-top")],
+    verb: "Spin the top",
+  },
+  {
+    id: "squeaky-chicken",
+    name: "Squeaky chicken",
+    emoji: "🐔",
+    rarity: "common",
+    play: "duck",
+    blurb: "The rubber duck's louder cousin.",
+    rules: [rule.pack("item:squeaky-chicken")],
+    verb: "Squeeze the chicken",
+    lines: ["🐔 BAWK!", "🐔 Bwaaak!"],
+  },
+  {
+    id: "pinwheel",
+    name: "Pinwheel",
+    emoji: "🎐",
+    rarity: "uncommon",
+    play: "fan",
+    blurb: "Four paper sails on a stick. Blow and the room gets a breeze.",
+    rules: [rule.pack("item:pinwheel")],
+    verb: "Blow the pinwheel",
+  },
+  {
+    id: "maracas",
+    name: "Maracas",
+    emoji: "🪇",
+    rarity: "uncommon",
+    play: "snow",
+    blurb: "Shake, shake, shake. Instant Friday.",
+    rules: [rule.pack("item:maracas")],
+    verb: "Shake the maracas",
+    lines: ["🪇 Chk-chk-chk!", "🪇 Cha-cha!"],
+  },
+  {
+    id: "music-box",
+    name: "Music box",
+    emoji: "🎶",
+    rarity: "rare",
+    play: "spin",
+    blurb: "Wind the key, the dancer turns, the tune is almost the one you remember.",
+    rules: [rule.pack("item:music-box")],
+    verb: "Wind the music box",
+    lines: ["🎶 Plink plink plonk...", "🎶 La la la..."],
+  },
+  {
+    id: "toy-robot",
+    name: "Wind-up robot",
+    emoji: "🤖",
+    rarity: "rare",
+    play: "pet",
+    blurb: "Tin, two antennas and one opinion.",
+    rules: [rule.pack("item:toy-robot")],
+    verb: "Wind up the robot",
+    lines: ["🤖 Beep boop.", "🤖 Task accepted.", "🤖 Low battery."],
+  },
+  {
+    id: "crystal-ball",
+    name: "Crystal ball",
+    emoji: "🔮",
+    rarity: "epic",
+    play: "ball8",
+    blurb: "Like the 8-ball, but it takes itself seriously.",
+    rules: [rule.pack("item:crystal-ball")],
+    verb: "Gaze into the ball",
+    lines: [
+      "🔮 I see... a deadline.",
+      "🔮 The mist says yes.",
+      "🔮 A parcel arrives soon.",
+      "🔮 Ask after lunch.",
+      "🔮 Fortune favours the bold.",
+    ],
+  },
+  {
+    id: "lava-lamp",
+    name: "Lava lamp",
+    emoji: "🫧",
+    rarity: "epic",
+    play: "snow",
+    blurb: "Warm blobs rising forever. Shake it and they dance.",
+    rules: [rule.pack("item:lava-lamp")],
+    verb: "Shake the lava lamp",
+    lines: ["🫧 Blub...", "🫧 Groovy."],
+  },
+  {
+    id: "dragon-egg",
+    name: "Dragon egg",
+    emoji: "🥚",
+    rarity: "legendary",
+    play: "pet",
+    blurb: "Warm to the touch. Something inside is waiting.",
+    rules: [rule.pack("item:dragon-egg")],
+    verb: "Warm the egg",
+    lines: ["🥚 *crack*... not yet.", "🥚 It wiggled!", "🥚 A tiny roar inside."],
+  },
 ] as const satisfies readonly InventoryItemDef[];
 
 export type InventoryItemId = (typeof INVENTORY_ITEMS)[number]["id"];
@@ -236,6 +367,7 @@ export function itemSource(item: Pick<InventoryItemDef, "rules">): ItemSource {
   if (!first || first.kind === "always") return "starter";
   if (first.kind === "level") return "level";
   if (first.kind === "season" || first.kind === "season_rank" || first.kind === "trophy") return "season";
+  if (first.kind === "pack") return "pack";
   return "achievement";
 }
 
@@ -248,7 +380,7 @@ export const openItems = (ctx: UnlockContext): InventoryItemDef[] =>
 // ---------------------------------------------------------------------------------------------
 
 /** Why a row exists: a starter given on the first read, or a rule that passed. */
-export const InventoryGrantSource = z.enum(["starter", "unlock"]);
+export const InventoryGrantSource = z.enum(["starter", "unlock", "pack"]);
 export type InventoryGrantSource = z.infer<typeof InventoryGrantSource>;
 
 export const OwnedItem = z.object({

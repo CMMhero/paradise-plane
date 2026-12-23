@@ -859,17 +859,9 @@ function flatWorldSeat(p: Paint, seat: Seat, room: LobbyRoomId, index: number): 
 export function paintOutdoor(p: Paint, room: LobbyRoomDef, palette: Palette) {
   const { width, height } = room.size;
   if (p.rich) {
-    // Lawn: a soft gradient, mown stripes, patches, tufts and daisies.
+    // Lawn: flat green, crisp mown stripes, tufts and daisies.
     p.rect(0, 0, width, height, palette.floorA);
-    for (let x = 0; x < width; x += 96) p.rect(x, 0, 48, height, "rgba(255,255,255,0.035)");
-    for (let i = 0; i < 22; i++)
-      p.ellipse(
-        hash(i, 11) * width,
-        hash(i, 12) * height,
-        50 + hash(i, 13) * 90,
-        30 + hash(i, 14) * 40,
-        rgba(hash(i, 15) > 0.5 ? "#9ed27a" : "#6fae55", 0.14),
-      );
+    for (let x = 0; x < width; x += 96) p.rect(x, 0, 48, height, "rgba(255,255,255,0.05)");
     // Every tuft in one path, one stroke: a stroke call per tuft costs more than the lines.
     p.stroke("#5f9a45", 1.2, (c) => {
       for (let y = 0; y < height; y += 32)
@@ -890,7 +882,6 @@ export function paintOutdoor(p: Paint, room: LobbyRoomDef, palette: Palette) {
           p.ellipse(x + 20, y + 22, 2.6, 2.6, "#f4f1ea");
           p.ellipse(x + 20, y + 22, 1, 1, "#f2c94c");
         }
-    p.grain(0, 0, width, height, 0.08);
   } else
     for (let y = 0; y < height; y += 32)
       for (let x = 0; x < width; x += 32) {

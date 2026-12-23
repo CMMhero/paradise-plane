@@ -73,6 +73,7 @@ const ROLE_LINE: Record<Exclude<XpFactors["role"], "worker">, string> = {
   approver: "You approved it",
   rejecter: "You sent it back with a reason",
   commenter: "Your comment or file helped",
+  assigner: "You wrote the task and gave it to someone",
 };
 
 /** Standard minutes as people say them: "15 min", "2 h", "1.5 h". */

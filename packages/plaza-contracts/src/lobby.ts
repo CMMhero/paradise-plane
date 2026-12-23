@@ -34,6 +34,7 @@ import { officeKitObjects } from "./lobby-office-kit.ts";
 import { LobbyGolfDoneRequest, LobbyGolfEvent, LobbyGolfRequest } from "./lobby-golf.ts";
 import { LobbyPropEvent, LobbyPropRequest } from "./lobby-props.ts";
 import { LobbyCarry, LobbyItemEvent, LobbyItemRequest } from "./lobby-inventory.ts";
+import { ITEM_PACK_KINDS } from "./item-pack-pool.ts";
 import {
   LobbyJumpEvent,
   LobbyJumpRequest,
@@ -233,6 +234,17 @@ export const LOBBY_OUTFITS = [
   "tuxedo",
   "spacesuit",
   "armor",
+  // Packs (p244): free or levelled, then the Wardrobe pack's.
+  "scrubs",
+  "windbreaker",
+  "gilet",
+  "chef-coat",
+  "varsity",
+  "poncho",
+  "bee-costume",
+  "robot-suit",
+  "star-robe",
+  "royal-coat",
 ] as const;
 export const LobbyOutfit = z.enum(LOBBY_OUTFITS);
 export type LobbyOutfit = z.infer<typeof LobbyOutfit>;
@@ -287,6 +299,17 @@ export const LOBBY_HATS = [
   "moto-helmet",
   "jester",
   "viking",
+  // Packs (p244).
+  "newsboy",
+  "headwrap",
+  "earmuffs",
+  "bowler",
+  "safari",
+  "sun-visor",
+  "ushanka",
+  "unicorn-horn",
+  "dino-hood",
+  "star-circlet",
 ] as const;
 export const LobbyHat = z.enum(LOBBY_HATS);
 export type LobbyHat = z.infer<typeof LobbyHat>;
@@ -314,6 +337,21 @@ export const LOBBY_GLASSES = [
   "shutter",
   "pixel",
   "scouter",
+  // Packs (p244).
+  "oval",
+  "browline",
+  "flower-frames",
+  "sport-shades",
+  "snorkel",
+  "brass-goggles",
+  "led-visor",
+  "crystal-specs",
+  "smart-glasses",
+  "smart-shades",
+  "smart-sand",
+  "vr-cardboard",
+  "vr-white",
+  "vr-gaming",
 ] as const;
 export const LobbyGlasses = z.enum(LOBBY_GLASSES);
 export type LobbyGlasses = z.infer<typeof LobbyGlasses>;
@@ -353,6 +391,18 @@ export const LOBBY_EXTRAS = [
   "katana",
   "butterfly",
   "jetpack",
+  // Packs (p244).
+  "belt-bag",
+  "clipboard",
+  "headset",
+  "umbrella",
+  "plushie",
+  "skateboard",
+  "lantern",
+  "spirit-orb",
+  "mech-wings",
+  "floating-books",
+  "vr-controllers",
 ] as const;
 export const LobbyExtra = z.enum(LOBBY_EXTRAS);
 export type LobbyExtra = z.infer<typeof LobbyExtra>;
@@ -373,6 +423,15 @@ export const LOBBY_PETS = [
   "owl",
   "ghost",
   "dragon",
+  // Packs (p244): the snail and the chick open by level, the rest from the Gadget pack.
+  "snail",
+  "chick",
+  "hamster",
+  "hedgehog",
+  "capybara",
+  "axolotl",
+  "jellyfish",
+  "phoenix",
 ] as const;
 export const LobbyPet = z.enum(LOBBY_PETS);
 export type LobbyPet = z.infer<typeof LobbyPet>;
@@ -391,6 +450,13 @@ export const LOBBY_AURAS = [
   "petals",
   "orbit",
   "lightning",
+  // Packs (p244).
+  "steam",
+  "confetti",
+  "fireflies",
+  "pixels",
+  "rainbow",
+  "vortex",
 ] as const;
 export const LobbyAura = z.enum(LOBBY_AURAS);
 export type LobbyAura = z.infer<typeof LobbyAura>;
@@ -469,6 +535,17 @@ export const LOBBY_HAIR_STYLES = [
   "waves-360",
   "faux-hawk",
   "pompadour",
+  // Packs (p244).
+  "buzz-part",
+  "lob",
+  "messy-bun",
+  "wolf-cut",
+  "puff-top",
+  "warrior-tail",
+  "beaded-braids",
+  "victory-rolls",
+  "cloud-bun",
+  "comet",
 ] as const;
 export const LobbyHair = z.enum(LOBBY_HAIR_STYLES);
 export type LobbyHair = z.infer<typeof LobbyHair>;
@@ -550,6 +627,10 @@ export const LOBBY_EYES = [
   "pixel",
   "hearts",
   "spiral",
+  // Packs (p244).
+  "tired",
+  "teary",
+  "glow",
 ] as const;
 export const LobbyEyes = z.enum(LOBBY_EYES);
 export type LobbyEyes = z.infer<typeof LobbyEyes>;
@@ -573,6 +654,8 @@ export const LOBBY_BROWS = [
   "wavy",
   "slit",
   "bolt",
+  // Packs (p244).
+  "flame",
 ] as const;
 export const LobbyBrows = z.enum(LOBBY_BROWS);
 export type LobbyBrows = z.infer<typeof LobbyBrows>;
@@ -602,6 +685,9 @@ export const LOBBY_MOUTHS = [
   "kiss",
   "braces",
   "zip",
+  // Packs (p244).
+  "gap",
+  "grr",
 ] as const;
 export const LobbyMouth = z.enum(LOBBY_MOUTHS);
 export type LobbyMouth = z.infer<typeof LobbyMouth>;
@@ -624,6 +710,11 @@ export const LOBBY_CHEEKS = [
   "bandage",
   "eyepatch",
   "whiskers",
+  // Packs (p244).
+  "sun-kissed",
+  "tiger",
+  "glitter",
+  "constellation",
 ] as const;
 export const LobbyCheeks = z.enum(LOBBY_CHEEKS);
 export type LobbyCheeks = z.infer<typeof LobbyCheeks>;
@@ -1686,6 +1777,8 @@ export const LockedPart = z.object({
   seasons: z.array(z.string()).default([]),
   /** An achievement that opens it, with its display name. */
   badge: z.object({ code: z.string(), name: z.string() }).nullable().default(null),
+  /** The item pack that holds it (2.44): pack-only parts open by drawing them, never by level. */
+  pack: z.enum(ITEM_PACK_KINDS).nullable().default(null),
 });
 export type LockedPart = z.infer<typeof LockedPart>;
 

@@ -18,7 +18,7 @@ type Props = {
   xp?: number | null;
 };
 
-/** "+20 level XP" after a paid win; a note when the day's game XP was already used up. */
+/** "+1 level XP" after a paid win; a note when the day's or the week's game XP was already used up. */
 export function GameXpNote({ xp }: { xp?: number | null }) {
   if (xp === null || xp === undefined) return null;
   return xp > 0 ? (
@@ -26,7 +26,7 @@ export function GameXpNote({ xp }: { xp?: number | null }) {
       +{xp} level XP
     </Badge>
   ) : (
-    <p className="text-12 text-secondary">No level XP for this one: today's game XP is used up.</p>
+    <p className="text-12 text-secondary">No level XP for this one: the game XP for today or this week is used up.</p>
   );
 }
 

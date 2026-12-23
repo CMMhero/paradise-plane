@@ -51,14 +51,14 @@ describe("person hit test", () => {
 
   test("their name tag counts as them, at any zoom", () => {
     const lone = [{ sub: "a", pos: { x: 100, y: 300 } }];
-    const tagMiddle = 300 - AVATAR_RADIUS * 2.05 - TAG_HEIGHT_PX / 2;
+    const tagMiddle = 300 - AVATAR_RADIUS * 2.17 - TAG_HEIGHT_PX / 2;
     // Off to the side of the body circle but on the tag.
     const side = 100 + TAG_HALF_PX - 2;
     expect(Math.hypot(side - 100, tagMiddle - (300 - AVATAR_RADIUS))).toBeGreaterThan(HIT_RADIUS);
     expect(personHit(lone, { x: side, y: tagMiddle }, null)).toBe("a");
     expect(personHit(lone, { x: 100 + TAG_HALF_PX + 4, y: tagMiddle }, null)).toBeNull();
     // Zoomed in 2x the tag is half as many room units wide.
-    expect(personHit(lone, { x: 100 + TAG_HALF_PX / 2 + 4, y: 300 - AVATAR_RADIUS * 2.05 - 4 }, null, 2)).toBeNull();
+    expect(personHit(lone, { x: 100 + TAG_HALF_PX / 2 + 4, y: 300 - AVATAR_RADIUS * 2.17 - 4 }, null, 2)).toBeNull();
   });
 
   test("a press that moved is a drag, not a tap", () => {
@@ -81,7 +81,7 @@ describe("tapping the room", () => {
       sub: "them",
     });
     // Their name tag too.
-    const tag = { x: seat.x, y: seat.y - AVATAR_RADIUS * 2.05 - TAG_HEIGHT_PX / 2 };
+    const tag = { x: seat.x, y: seat.y - AVATAR_RADIUS * 2.17 - TAG_HEIGHT_PX / 2 };
     expect(tapTarget(room, people, tag, "me", 1, new Set()).kind).toBe("person");
   });
 

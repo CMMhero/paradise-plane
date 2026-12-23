@@ -1,4 +1,5 @@
 import { chance, readPlay, writePlay } from "./world-play";
+import { CEL_INK } from "./figure-kit";
 
 /**
  * The Rubik's cube, shared by the lounge table's cube (world-props.ts), the one in someone's hand
@@ -247,18 +248,21 @@ const LIGHT = (() => {
 })();
 const levelOf = (nx: number, ny: number, nz: number): number =>
   Math.round((0.5 + 0.5 * Math.max(0, nx * LIGHT[0]! + ny * LIGHT[1]! + nz * LIGHT[2]!)) * LEVELS);
-/** Body plastic as colour 6. */
-const BODY = "#16161a";
+/** Body plastic as colour 6: a soft charcoal, so the gaps read as seams rather than ink outlines. */
+const BODY = "#33343f";
+/**
+ * The sticker colours per level in the lobby's cel look (figure-kit.ts): flat base colour where the
+ * light falls, moving toward the same cool shade ink (not black) as a face turns away, so the far
+ * face sits one clear step down instead of going muddy.
+ */
 const STYLE: string[] = (() => {
   const out: string[] = [];
   for (const hex of [...CUBE_COLOURS, BODY]) {
-    const r = Number.parseInt(hex.slice(1, 3), 16);
-    const g = Number.parseInt(hex.slice(3, 5), 16);
-    const b = Number.parseInt(hex.slice(5, 7), 16);
+    const rgb = [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16));
     for (let l = 0; l <= LEVELS; l++) {
-      const k = Math.min(1.08, (l / LEVELS) * 1.08);
-      const c = (v: number) => Math.min(255, Math.round(v * k));
-      out.push(`rgb(${c(r)},${c(g)},${c(b)})`);
+      const k = Math.min(1, Math.max(0, (1 - l / LEVELS) * 0.38));
+      const c = (i: number) => Math.round(rgb[i]! + (CEL_INK[i]! - rgb[i]!) * k);
+      out.push(`rgb(${c(0)},${c(1)},${c(2)})`);
     }
   }
   return out;

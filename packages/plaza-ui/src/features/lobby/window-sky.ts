@@ -1,6 +1,7 @@
 import type { LobbyRoomDef } from "@plaza/contracts";
 import { drawPlaneInGlass } from "./plane-draw";
 import { hash, rgba } from "./room-art-kit";
+import { celShade } from "./cel";
 import { SUNRISE, type Sky } from "./sky";
 
 /**
@@ -32,11 +33,11 @@ export function drawWindowSky(ctx: Ctx, room: LobbyRoomDef, win: Win, sky: Sky, 
   ctx.beginPath();
   ctx.rect(g.x, g.y, g.w, g.h);
   ctx.clip();
-  const grad = ctx.createLinearGradient(0, g.y, 0, g.y + g.h);
-  grad.addColorStop(0, sky.skyTop);
-  grad.addColorStop(1, sky.skyBottom);
-  ctx.fillStyle = grad;
+  // The sky in two hard bands (the cel look has no blends): the top colour, the horizon colour.
+  ctx.fillStyle = sky.skyTop;
   ctx.fillRect(g.x, g.y, g.w, g.h);
+  ctx.fillStyle = sky.skyBottom;
+  ctx.fillRect(g.x, g.y + g.h * 0.55, g.w, g.h * 0.45);
 
   const seed = win.x;
   if (sky.night > 0.05) {
@@ -53,13 +54,13 @@ export function drawWindowSky(ctx: Ctx, room: LobbyRoomDef, win: Win, sky: Sky, 
   if (near > 0 && (body.moon ? sky.night > 0.2 : sky.sunAngle > -0.05)) {
     const bx = g.x + g.w / 2 + (body.x - (win.x + win.w / 2)) * 0.12;
     const by = g.y + g.h * (1.05 - body.up * 1.1);
-    const halo = ctx.createRadialGradient(bx, by, 0, bx, by, body.moon ? 10 : 18);
+    // A flat halo ring round the disc, hard-edged.
     const colour = body.moon ? "#e8eeff" : sky.sunColor;
     const strength = body.moon ? sky.night * 0.5 : 0.35 + sky.sunStrength * 0.55;
-    halo.addColorStop(0, rgba(colour, strength * near));
-    halo.addColorStop(1, rgba(colour, 0));
-    ctx.fillStyle = halo;
-    ctx.fillRect(bx - 18, by - 18, 36, 36);
+    ctx.fillStyle = rgba(colour, strength * near * 0.35);
+    ctx.beginPath();
+    ctx.arc(bx, by, body.moon ? 6 : 8, 0, Math.PI * 2);
+    ctx.fill();
     ctx.fillStyle = rgba(body.moon ? "#f4f1e0" : "#fffbe8", Math.min(1, near * 1.4) * (body.moon ? sky.night : 1));
     ctx.beginPath();
     ctx.arc(bx, by, body.moon ? 3 : 3.6, 0, Math.PI * 2);
@@ -75,9 +76,15 @@ export function drawWindowSky(ctx: Ctx, room: LobbyRoomDef, win: Win, sky: Sky, 
     const drift = still ? hash(i, seed) * span : (now / 1000) * speed + hash(i, seed) * span;
     const cx = g.x - 20 + (((drift % span) + span) % span);
     const cy = g.y + 4 + hash(seed, i + 7) * g.h * 0.45;
-    ctx.fillStyle = rgba(white, 0.55 + sky.cloud * 0.35);
+    // A chunky cloud: its shade underside, then the lit puffs pulled up off it.
+    const a = 0.6 + sky.cloud * 0.35;
+    ctx.fillStyle = rgba(celShade(white), a);
     ctx.beginPath();
-    ctx.ellipse(cx, cy, 8, 3, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx + 1, cy + 0.8, 8.5, 3.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = rgba(white, a);
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, 8, 2.8, 0, 0, Math.PI * 2);
     ctx.ellipse(cx + 5, cy - 2, 5, 3, 0, 0, Math.PI * 2);
     ctx.fill();
   }
@@ -107,7 +114,7 @@ export function drawWindowSky(ctx: Ctx, room: LobbyRoomDef, win: Win, sky: Sky, 
   // The mullion and a reflection on the glass.
   ctx.fillStyle = "rgba(60,50,70,0.85)";
   ctx.fillRect(win.x + win.w / 2 - 2, g.y, 4, g.h);
-  ctx.fillStyle = "rgba(255,255,255,0.16)";
+  ctx.fillStyle = "rgba(255,255,255,0.12)";
   ctx.beginPath();
   ctx.moveTo(g.x + g.w * 0.1, g.y);
   ctx.lineTo(g.x + g.w * 0.32, g.y);
@@ -147,10 +154,8 @@ export function drawSunPatch(ctx: Ctx, win: Win, floor: number, sky: Sky, glossy
   const skew = (s > 0.05 ? sky.sunDir.x : 0.2) * len * 0.7;
   const x0 = win.x + 4;
   const x1 = win.x + win.w - 4;
-  const shaft = ctx.createLinearGradient(0, floor, 0, floor + len);
-  shaft.addColorStop(0, rgba(colour, (0.2 + shimmer) * strength));
-  shaft.addColorStop(1, rgba(colour, 0.02 * strength));
-  ctx.fillStyle = shaft;
+  // One flat hard-edged shaft (the old fade-out read as a soft gradient), a touch fainter overall.
+  ctx.fillStyle = rgba(colour, (0.1 + shimmer * 0.6) * strength);
   ctx.beginPath();
   ctx.moveTo(x0, floor);
   ctx.lineTo(x1, floor);

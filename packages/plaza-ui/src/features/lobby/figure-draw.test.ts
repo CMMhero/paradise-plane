@@ -322,11 +322,11 @@ describe("figure life", () => {
     drawFigure(moving.ctx, figure(avatar, "right", { seed, lean: 0.08, now: shutAt }));
     expect(moving.args.get("rotate")?.[0]).toEqual([0.08]);
     expect(moving.calls.get("scale") ?? 0).toBeGreaterThan(still.calls.get("scale") ?? 0);
-    // Shut eyes draw a lid instead of the round eye's white: fewer arcs than with eyes open.
+    // Shut eyes draw a lid arc instead of the round eye's almond shape (bezier curves).
     const open = fakeContext();
     drawFigure(open.ctx, figure(avatar, "right", { reducedMotion: true, seed, now: 1 }));
     expect(blinkOf(1, seed)).toBe(0);
-    expect(still.calls.get("arc") ?? 0).not.toBe(open.calls.get("arc") ?? 0);
+    expect(still.calls.get("bezierCurveTo") ?? 0).toBeLessThan(open.calls.get("bezierCurveTo") ?? 0);
   });
 
   test("the contact shadow shrinks as the body lifts (flat ellipse without a sprite canvas)", () => {

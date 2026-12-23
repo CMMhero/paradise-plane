@@ -5,6 +5,10 @@
  *   pz-card--<id>    frame + effect of a profile card, pz-bg--<id> what sits behind it (ProfileFrame)
  * Rarity colours match the trading cards (tcg-card.css). Light and dark follow Space's
  * `data-theme`; everything that moves stops under prefers-reduced-motion.
+ *
+ * The Plaza's flat cel look (2.44): flat colour, one hard shade step away from an upper-left light
+ * (a hard stop at 58% on a 135deg split), hard bands where a paint has several colours, hard rings
+ * instead of glows. No soft gradients, gloss sweeps or blurred shadows.
  */
 
 @property --pz-a {
@@ -20,10 +24,19 @@
   --pz-epic: #a46be8;
   --pz-legendary: #f0b94a;
   --pz-mythic: #ff9ad5;
-  --pz-rainbow: conic-gradient(from var(--pz-a), #ff6b9a, #ffc46b, #f6ff6b, #6bffb8, #6bd3ff, #9a6bff, #ff6b9a);
-  --pz-gold-metal: linear-gradient(135deg, #7a5410, #f9df8f 25%, #a57418 45%, #fff0b8 60%, #8d6412 80%, #e9c46a);
-  --pz-silver-metal: linear-gradient(135deg, #6b7380, #f1f3f6 28%, #9aa2ae 50%, #e3e6ea 70%, #7d8590);
-  --pz-bronze-metal: linear-gradient(135deg, #5c3412, #e0a46a 28%, #8d5a2c 50%, #d9a066 72%, #6a3d18);
+  --pz-rainbow: conic-gradient(
+    from var(--pz-a),
+    #ff6b9a 0 60deg,
+    #ffc46b 0 120deg,
+    #f6ff6b 0 180deg,
+    #6bffb8 0 240deg,
+    #6bd3ff 0 300deg,
+    #9a6bff 0
+  );
+  /* Metals: the flat metal and its one shade step. */
+  --pz-gold-metal: linear-gradient(135deg, #f2c14e 0 58%, #c48a1c 58%);
+  --pz-silver-metal: linear-gradient(135deg, #e3e6ea 0 58%, #9aa2ae 58%);
+  --pz-bronze-metal: linear-gradient(135deg, #d9965a 0 58%, #9a5f2c 58%);
   /* Text colours that stay readable on the page in light mode. */
   --pz-t-accent: #2456a8;
   --pz-t-gold: #8a5d00;
@@ -67,29 +80,60 @@
 .pz-border--plain {
   --pz-paint: var(--border-strong, #9aa2ae);
 }
+/* Split paints sit on the ring itself: a 200% box would push the shade step off it. */
+.pz-border--common,
+.pz-border--uncommon,
+.pz-border--rare,
+.pz-border--epic,
+.pz-border--legendary,
+.pz-border--mythic,
+.pz-border--gradient-dusk,
+.pz-border--gradient-sea,
+.pz-border--laurel,
+.pz-border--flame,
+.pz-border--holo,
+.pz-border--trophy-bronze,
+.pz-border--trophy-silver,
+.pz-border--trophy-gold,
+.pz-border--season-top10,
+.pz-border--season-podium,
+.pz-border--season-champion,
+.pz-border--double,
+.pz-border--radar,
+.pz-border--voltage {
+  background-size: 100% 100%;
+}
 .pz-border--common {
-  --pz-paint: linear-gradient(150deg, #e3e6ea, #9aa2ae 55%, #d5d9de);
+  --pz-paint: linear-gradient(135deg, #d5d9de 0 58%, #9aa2ae 58%);
 }
 .pz-border--uncommon {
-  --pz-paint: linear-gradient(150deg, #7fd3a3, #2b7a52 55%, #6cc292);
+  --pz-paint: linear-gradient(135deg, #5cbf87 0 58%, #2f8a5a 58%);
 }
 .pz-border--rare {
-  --pz-paint: linear-gradient(150deg, #86b7f2, #2456a8 55%, #6ea6ea);
+  --pz-paint: linear-gradient(135deg, #5b9be8 0 58%, #2f66b8 58%);
 }
 .pz-border--epic {
-  --pz-paint: linear-gradient(150deg, #c9a0f5, #5e2ca8 55%, #b98bf0);
+  --pz-paint: linear-gradient(135deg, #b07ef0 0 58%, #7445c0 58%);
 }
 .pz-border--legendary {
-  --pz-paint: linear-gradient(150deg, #ffe29a, #b97a14 50%, #f7cf6b);
+  --pz-paint: linear-gradient(135deg, #f5c451 0 58%, #c48a1c 58%);
 }
 .pz-border--mythic {
-  --pz-paint: conic-gradient(from 200deg, #ff6b9a, #ffc46b, #f6ff6b, #6bffb8, #6bd3ff, #9a6bff, #ff6b9a);
+  --pz-paint: conic-gradient(
+    from 200deg,
+    #ff6b9a 0 60deg,
+    #ffc46b 0 120deg,
+    #f6ff6b 0 180deg,
+    #6bffb8 0 240deg,
+    #6bd3ff 0 300deg,
+    #9a6bff 0
+  );
 }
 .pz-border--gradient-dusk {
-  --pz-paint: linear-gradient(140deg, #f97316, #db2777 50%, #6d28d9);
+  --pz-paint: linear-gradient(135deg, #f97316 0 34%, #db2777 0 67%, #6d28d9 0);
 }
 .pz-border--gradient-sea {
-  --pz-paint: linear-gradient(140deg, #22d3ee, #2563eb 55%, #1e3a8a);
+  --pz-paint: linear-gradient(135deg, #22d3ee 0 34%, #2563eb 0 67%, #1e3a8a 0);
 }
 .pz-border--pixel {
   --pz-ring: 4px;
@@ -103,22 +147,23 @@
 }
 .pz-border--laurel {
   --pz-paint:
-    radial-gradient(circle at 50% 0%, #f9df8f 0 12%, transparent 13%),
-    radial-gradient(circle at 0% 50%, #f9df8f 0 12%, transparent 13%),
-    radial-gradient(circle at 100% 50%, #f9df8f 0 12%, transparent 13%),
-    linear-gradient(150deg, #5fbf7a, #1f6b3f 55%, #7fd39a);
+    radial-gradient(circle at 50% 0%, #f9df8f 0 12%, transparent 12%),
+    radial-gradient(circle at 0% 50%, #f9df8f 0 12%, transparent 12%),
+    radial-gradient(circle at 100% 50%, #f9df8f 0 12%, transparent 12%),
+    linear-gradient(135deg, #5fbf7a 0 58%, #2a7d4a 58%);
 }
 .pz-border--shimmer {
-  --pz-paint: linear-gradient(110deg, #a46be8 20%, #f2e4ff 40%, #c9a0f5 50%, #f2e4ff 60%, #a46be8 80%);
+  /* Hard diagonal stripes sliding round, not a gloss sweep. */
+  --pz-paint: repeating-linear-gradient(110deg, #a46be8 0 6px, #c9a0f5 6px 12px);
   animation: pz-slide 2.6s linear infinite;
 }
 .pz-border--flame {
-  --pz-paint: conic-gradient(from var(--pz-a), #ffcf4a, #ff6a1a, #c2200a, #ff6a1a, #ffcf4a);
+  --pz-paint: conic-gradient(from var(--pz-a), #ffcf4a 0 22%, #ff6a1a 0 48%, #c2200a 0 58%, #ff6a1a 0 82%, #ffcf4a 0);
   animation: pz-spin 3s linear infinite;
-  box-shadow: 0 0 8px 1px #ff6a1a88;
+  box-shadow: 0 0 0 1.5px #c2200a;
 }
 .pz-border--holo {
-  --pz-paint: conic-gradient(from var(--pz-a), #ff9ad5, #9ad7ff, #b8ffd9, #fff59a, #d6b3ff, #ff9ad5);
+  --pz-paint: conic-gradient(from var(--pz-a), #ff9ad5 0 20%, #9ad7ff 0 40%, #b8ffd9 0 60%, #fff59a 0 80%, #d6b3ff 0);
   animation: pz-spin 5s linear infinite;
 }
 .pz-border--trophy-bronze {
@@ -126,25 +171,24 @@
 }
 .pz-border--trophy-silver {
   --pz-paint: var(--pz-silver-metal);
-  box-shadow: 0 0 6px #c8d0dc88;
+  box-shadow: 0 0 0 1px #7d8590;
 }
 .pz-border--trophy-gold {
   --pz-paint: var(--pz-gold-metal);
-  animation: pz-slide 3.2s linear infinite;
-  box-shadow: 0 0 10px 1px #f0b94aaa;
+  box-shadow: 0 0 0 1.5px #8a5d00;
 }
 .pz-border--season-top10 {
-  --pz-paint: linear-gradient(150deg, #86b7f2, #2456a8 55%, #6ea6ea);
+  --pz-paint: linear-gradient(135deg, #5b9be8 0 58%, #2f66b8 58%);
   box-shadow: 0 0 0 1px #2456a8;
 }
 .pz-border--season-podium {
-  --pz-paint: linear-gradient(150deg, #c9a0f5, #5e2ca8 40%, #f9df8f 70%, #b97a14);
-  box-shadow: 0 0 6px #a46be888;
+  --pz-paint: linear-gradient(135deg, #b07ef0 0 50%, #f0b94a 50% 76%, #c48a1c 76%);
+  box-shadow: 0 0 0 1px #5e2ca8;
 }
 .pz-border--season-champion {
-  --pz-paint: conic-gradient(from var(--pz-a), #7a5410, #fff0b8, #f0b94a, #ff9ad5, #6bd3ff, #fff0b8, #7a5410);
+  --pz-paint: conic-gradient(from var(--pz-a), #f2c14e 0 25%, #ff9ad5 0 40%, #c48a1c 0 60%, #6bd3ff 0 75%, #f2c14e 0);
   animation: pz-spin 4s linear infinite;
-  box-shadow: 0 0 12px 2px #f0b94aaa;
+  box-shadow: 0 0 0 1.5px #8a5d00;
 }
 
 .pz-border--hazard {
@@ -160,36 +204,38 @@
     inset 0 0 0 1px #7c3f1d;
 }
 .pz-border--double {
-  --pz-paint: linear-gradient(150deg, #5eead4, #0f766e);
+  --pz-paint: linear-gradient(135deg, #5eead4 0 58%, #0f766e 58%);
   margin: 4px;
   outline: 2px solid #14b8a6;
   outline-offset: 2px;
 }
 .pz-border--flange {
   --pz-paint: repeating-conic-gradient(from -6deg, #262b33 0 12deg, transparent 12deg 45deg), var(--pz-silver-metal);
+  background-size: 100% 100%;
   box-shadow: 0 0 0 1px #4b5563;
 }
 .pz-border--sakura {
   --pz-paint:
     repeating-conic-gradient(#fff1f6 0 8deg, transparent 8deg 30deg),
     repeating-conic-gradient(from 15deg, #be185d 0 10deg, #f9a8d4 10deg 30deg);
-  box-shadow: 0 0 8px 1px #f9a8d4aa;
+  box-shadow: 0 0 0 1px #be185d;
 }
 .pz-border--radar {
-  --pz-paint: conic-gradient(from var(--pz-a), #052e16 0 45%, #16a34a 80%, #bbf7d0 99%, #052e16);
+  /* A hard sweep wedge going round, its leading edge a pale step. */
+  --pz-paint: conic-gradient(from var(--pz-a), #052e16 0 58%, #16a34a 0 92%, #bbf7d0 0);
   animation: pz-spin 2.4s linear infinite;
-  box-shadow: 0 0 8px 1px #22c55e88;
+  box-shadow: 0 0 0 1px #16a34a;
 }
 .pz-border--voltage {
   --pz-paint: repeating-conic-gradient(
     from var(--pz-a),
-    #fde047 0 5deg,
-    #1d4ed8 9deg 22deg,
-    #e0f2fe 25deg,
-    #fde047 30deg
+    #fde047 0 6deg,
+    #1d4ed8 6deg 22deg,
+    #e0f2fe 22deg 26deg,
+    #1d4ed8 26deg 30deg
   );
   animation: pz-spin 6s linear infinite;
-  box-shadow: 0 0 12px 3px #60a5faaa;
+  box-shadow: 0 0 0 1.5px #1d4ed8;
 }
 
 @keyframes pz-spin {
@@ -225,7 +271,7 @@
 }
 .pz-name--gold {
   color: var(--pz-t-gold);
-  text-shadow: 0 1px 0 color-mix(in srgb, var(--pz-t-gold) 25%, transparent);
+  text-shadow: 0.06em 0.06em 0 color-mix(in srgb, var(--pz-t-gold) 30%, transparent);
 }
 .pz-name--dusk,
 .pz-name--aurora,
@@ -239,11 +285,19 @@
   -webkit-background-clip: text;
   background-size: 200% 100%;
 }
+/* Multi-colour names: hard bands across the word, never a blend. */
 .pz-name--dusk {
-  background-image: linear-gradient(90deg, var(--pz-t-dusk-a), var(--pz-t-dusk-b));
+  background-image: linear-gradient(90deg, var(--pz-t-dusk-a) 0 50%, var(--pz-t-dusk-b) 50%);
+  background-size: 100% 100%;
 }
 .pz-name--aurora {
-  background-image: linear-gradient(90deg, var(--pz-t-aurora-a), var(--pz-t-aurora-b), var(--pz-t-aurora-c));
+  background-image: linear-gradient(
+    90deg,
+    var(--pz-t-aurora-a) 0 34%,
+    var(--pz-t-aurora-b) 0 67%,
+    var(--pz-t-aurora-c) 0
+  );
+  background-size: 100% 100%;
 }
 .pz-name--serif {
   font-family: Georgia, "Times New Roman", Times, serif;
@@ -257,9 +311,7 @@
 }
 .pz-name--neon {
   color: var(--pz-t-neon);
-  text-shadow:
-    0 0 4px color-mix(in srgb, var(--pz-t-neon) 80%, transparent),
-    0 0 10px color-mix(in srgb, var(--pz-t-neon) 55%, transparent);
+  text-shadow: 0.07em 0.07em 0 color-mix(in srgb, var(--pz-t-neon) 35%, transparent);
 }
 .pz-name--arcade {
   font-family: "Courier New", ui-monospace, monospace;
@@ -270,38 +322,50 @@
   text-shadow: 2px 2px 0 color-mix(in srgb, var(--pz-t-accent) 35%, transparent);
 }
 .pz-name--shimmer {
-  background-image: linear-gradient(110deg, var(--pz-t-epic, #7c3aed) 25%, #f2e4ff 45%, var(--pz-t-epic, #7c3aed) 65%);
+  background-image: repeating-linear-gradient(
+    110deg,
+    var(--pz-t-epic, #7c3aed) 0 0.6em,
+    #b892f5 0.6em 0.9em,
+    var(--pz-t-epic, #7c3aed) 0.9em 1.5em
+  );
   animation: pz-text-slide 2.6s linear infinite;
 }
 .pz-name--ember {
   color: var(--pz-t-ember);
-  text-shadow:
-    0 0 6px color-mix(in srgb, var(--pz-t-ember) 70%, transparent),
-    0 -2px 8px color-mix(in srgb, #ffcf4a 60%, transparent);
+  text-shadow: 0.06em 0.07em 0 color-mix(in srgb, #ffcf4a 70%, transparent);
   animation: pz-ember 1.8s ease-in-out infinite alternate;
 }
 .pz-name--rainbow {
-  background-image: linear-gradient(90deg, #e11d48, #f59e0b, #65a30d, #0891b2, #7c3aed, #e11d48);
+  background-image: linear-gradient(
+    90deg,
+    #e11d48 0 16.6%,
+    #f59e0b 0 33.3%,
+    #65a30d 0 50%,
+    #0891b2 0 66.6%,
+    #7c3aed 0 83.3%,
+    #e11d48 0
+  );
   animation: pz-text-slide 4s linear infinite;
 }
 .pz-name--season-runner {
-  background-image: linear-gradient(90deg, #6b7380, #cdd3dc 40%, #6b7380 80%);
+  background-image: linear-gradient(180deg, #8a929e 0 55%, #5b6370 55%);
+  background-size: 100% 100%;
 }
 .pz-name--season-champion {
-  background-image: linear-gradient(110deg, #8a5d00 20%, #fff0b8 40%, #e9a800 55%, #8a5d00 80%);
+  background-image: repeating-linear-gradient(110deg, #b07a00 0 0.7em, #e9a800 0.7em 1.4em);
   animation: pz-text-slide 3s linear infinite;
 }
 [data-theme*="dark"] .pz-name--outline {
   -webkit-text-stroke-color: var(--txt-primary, #f3f5f8);
 }
 [data-theme*="dark"] .pz-name--shimmer {
-  background-image: linear-gradient(110deg, #a78bfa 25%, #fff 45%, #a78bfa 65%);
+  background-image: repeating-linear-gradient(110deg, #a78bfa 0 0.6em, #e4d8ff 0.6em 0.9em, #a78bfa 0.9em 1.5em);
 }
 [data-theme*="dark"] .pz-name--season-runner {
-  background-image: linear-gradient(90deg, #aab2bd, #fff 40%, #aab2bd 80%);
+  background-image: linear-gradient(180deg, #f1f3f6 0 55%, #aab2bd 55%);
 }
 [data-theme*="dark"] .pz-name--season-champion {
-  background-image: linear-gradient(110deg, #f0b94a 20%, #fff7d1 40%, #ffd45c 55%, #f0b94a 80%);
+  background-image: repeating-linear-gradient(110deg, #f0b94a 0 0.7em, #ffe08a 0.7em 1.4em);
 }
 
 .pz-name--marker {
@@ -340,10 +404,11 @@
 }
 .pz-name--chrome {
   font-weight: 800;
-  background-image: linear-gradient(180deg, #64748b 0 18%, #cbd5e1 40%, #1e293b 52%, #64748b 75%, #94a3b8);
+  /* Flat steel, a hard dark horizon across the middle, a shade step below it. */
+  background-image: linear-gradient(180deg, #94a3b8 0 48%, #1e293b 48% 56%, #64748b 56%);
 }
 [data-theme*="dark"] .pz-name--chrome {
-  background-image: linear-gradient(180deg, #ffffff 0 30%, #94a3b8 50%, #475569 55%, #e2e8f0 80%, #ffffff);
+  background-image: linear-gradient(180deg, #f1f5f9 0 48%, #475569 48% 56%, #cbd5e1 56%);
 }
 .pz-name--glitch {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -399,7 +464,7 @@
   border-radius: 0.875rem;
   padding: var(--pz-frame-w);
   background: var(--pz-frame);
-  background-size: 200% 200%;
+  background-size: 100% 100%;
 }
 .pz-card::after {
   content: "";
@@ -413,7 +478,7 @@
 }
 .pz-card--steel {
   --pz-frame-w: 3px;
-  --pz-frame: linear-gradient(150deg, #e3e6ea, #9aa2ae 55%, #d5d9de);
+  --pz-frame: linear-gradient(135deg, #d5d9de 0 58%, #9aa2ae 58%);
 }
 .pz-card--bronze {
   --pz-frame-w: 3px;
@@ -422,7 +487,7 @@
 .pz-card--silver {
   --pz-frame-w: 3px;
   --pz-frame: var(--pz-silver-metal);
-  box-shadow: 0 0 14px #c8d0dc66;
+  box-shadow: 0 0 0 1px #7d8590;
 }
 .pz-card--blueprint {
   --pz-frame-w: 3px;
@@ -433,61 +498,40 @@
 }
 .pz-card--holo {
   --pz-frame-w: 3px;
-  --pz-frame: conic-gradient(from var(--pz-a), #ff9ad5, #9ad7ff, #b8ffd9, #fff59a, #d6b3ff, #ff9ad5);
-  --pz-fx: linear-gradient(115deg, transparent 30%, #ffffff40 48%, transparent 66%);
-  --pz-fx-size: 250% 100%;
-  --pz-fx-blend: soft-light;
+  --pz-frame: conic-gradient(from var(--pz-a), #ff9ad5 0 20%, #9ad7ff 0 40%, #b8ffd9 0 60%, #fff59a 0 80%, #d6b3ff 0);
   animation: pz-spin 7s linear infinite;
-}
-.pz-card--holo::after {
-  animation: pz-fx-slide 4s linear infinite;
 }
 .pz-card--gold {
   --pz-frame-w: 4px;
   --pz-frame: var(--pz-gold-metal);
-  box-shadow: 0 0 18px #f0b94a55;
+  box-shadow: 0 0 0 1px #8a5d00;
 }
 .pz-card--aurora {
   --pz-frame-w: 3px;
-  --pz-frame: linear-gradient(120deg, #22d3ee, #7c3aed 40%, #34d399 70%, #22d3ee);
-  box-shadow: 0 0 20px #7c3aed44;
+  --pz-frame: linear-gradient(120deg, #22d3ee 0 25%, #7c3aed 0 50%, #34d399 0 75%, #22d3ee 0);
+  background-size: 200% 200%;
   animation: pz-slide 8s linear infinite;
 }
 .pz-card--starfield {
   --pz-frame-w: 3px;
-  --pz-frame: linear-gradient(160deg, #1b1f4b, #4b2a7a 55%, #1b1f4b);
+  --pz-frame: linear-gradient(135deg, #2c2a6b 0 58%, #1b1f4b 58%);
   --pz-fx:
     radial-gradient(1.5px 1.5px at 20% 30%, #fff 50%, transparent),
     radial-gradient(1px 1px at 70% 20%, #fff 50%, transparent),
     radial-gradient(1.5px 1.5px at 40% 80%, #fff 50%, transparent),
     radial-gradient(1px 1px at 85% 65%, #fff 50%, transparent);
   --pz-fx-size: 120px 120px;
-  box-shadow: 0 0 20px #4b2a7a66;
 }
 .pz-card--starfield::after {
   animation: pz-twinkle 3.5s ease-in-out infinite alternate;
 }
 .pz-card--season-champion {
   --pz-frame-w: 4px;
-  --pz-frame: conic-gradient(from var(--pz-a), #7a5410, #fff0b8, #f0b94a, #ff9ad5, #6bd3ff, #fff0b8, #7a5410);
-  --pz-fx: linear-gradient(115deg, transparent 35%, #ffffff40 50%, transparent 65%);
-  --pz-fx-size: 250% 100%;
-  --pz-fx-blend: soft-light;
-  box-shadow: 0 0 24px #f0b94a77;
+  --pz-frame: conic-gradient(from var(--pz-a), #f2c14e 0 25%, #ff9ad5 0 40%, #c48a1c 0 60%, #6bd3ff 0 75%, #f2c14e 0);
+  box-shadow: 0 0 0 1.5px #8a5d00;
   animation: pz-spin 5s linear infinite;
 }
-.pz-card--season-champion::after {
-  animation: pz-fx-slide 3.5s linear infinite;
-}
 
-@keyframes pz-fx-slide {
-  from {
-    background-position: 150% 0;
-  }
-  to {
-    background-position: -50% 0;
-  }
-}
 @keyframes pz-twinkle {
   from {
     opacity: 0.5;
@@ -506,7 +550,7 @@
   padding: 1rem;
 }
 .pz-bg--dots {
-  background: radial-gradient(var(--pz-dot) 1.2px, transparent 1.6px) 0 0 / 14px 14px;
+  background: radial-gradient(var(--pz-dot) 1.4px, transparent 1.4px) 0 0 / 14px 14px;
 }
 .pz-bg--grid {
   background:
@@ -518,20 +562,22 @@
     repeating-radial-gradient(
       circle at 0 100%,
       transparent 0 14px,
-      color-mix(in srgb, #4b8fe0 22%, transparent) 15px 17px
+      color-mix(in srgb, #4b8fe0 22%, transparent) 14px 17px
     ),
     color-mix(in srgb, #4b8fe0 8%, transparent);
 }
+/* Skies and washes: two or three hard bands of colour, the lower one the shade step. */
 .pz-bg--dusk {
-  background: linear-gradient(160deg, #f9731655, #db277755 50%, #6d28d955);
+  background: linear-gradient(180deg, #f9731655 0 34%, #db277755 0 67%, #6d28d955 0);
 }
 .pz-bg--sea {
-  background: linear-gradient(180deg, #22d3ee44, #1d4ed888 60%, #1e3a8acc);
+  background: linear-gradient(180deg, #22d3ee44 0 34%, #1d4ed888 0 67%, #1e3a8acc 0);
 }
 .pz-bg--forest {
   background:
-    radial-gradient(ellipse at 20% 100%, #14532dcc, transparent 60%),
-    radial-gradient(ellipse at 80% 100%, #166534aa, transparent 55%), linear-gradient(180deg, #86efac33, #15803d55);
+    radial-gradient(ellipse 60% 38% at 22% 100%, #14532dcc 0 100%, transparent 100%),
+    radial-gradient(ellipse 55% 30% at 80% 100%, #166534aa 0 100%, transparent 100%),
+    linear-gradient(180deg, #86efac33 0 58%, #15803d55 58%);
 }
 .pz-bg--plate {
   background:
@@ -541,13 +587,13 @@
 }
 .pz-bg--confetti {
   background:
-    radial-gradient(circle, #ff6b9a 3px, transparent 4px) 0 0 / 46px 46px,
-    radial-gradient(circle, #6bd3ff 3px, transparent 4px) 23px 12px / 46px 46px,
-    radial-gradient(circle, #ffc46b 3px, transparent 4px) 10px 30px / 46px 46px;
+    radial-gradient(circle, #ff6b9a 3.5px, transparent 3.5px) 0 0 / 46px 46px,
+    radial-gradient(circle, #6bd3ff 3.5px, transparent 3.5px) 23px 12px / 46px 46px,
+    radial-gradient(circle, #ffc46b 3.5px, transparent 3.5px) 10px 30px / 46px 46px;
   animation: pz-confetti 6s linear infinite;
 }
 .pz-bg--aurora {
-  background: linear-gradient(120deg, #22d3ee55, #7c3aed55 40%, #34d39955 70%, #22d3ee55);
+  background: linear-gradient(120deg, #22d3ee55 0 25%, #7c3aed55 0 50%, #34d39955 0 75%, #22d3ee55 0);
   background-size: 300% 300%;
   animation: pz-aurora 10s ease-in-out infinite;
 }
@@ -556,54 +602,51 @@
     radial-gradient(1.5px 1.5px at 20% 30%, #fff 50%, transparent) 0 0 / 140px 140px,
     radial-gradient(1px 1px at 70% 20%, #fff 50%, transparent) 0 0 / 140px 140px,
     radial-gradient(1.5px 1.5px at 40% 80%, #fff 50%, transparent) 0 0 / 140px 140px,
-    linear-gradient(160deg, #0f1233, #2a1650);
+    linear-gradient(180deg, #1a1d48 0 58%, #2a1650 58%);
   animation: pz-stars 40s linear infinite;
 }
 .pz-bg--season-champion {
-  background:
-    linear-gradient(115deg, transparent 35%, #ffffff44 50%, transparent 65%) 0 0 / 250% 100%,
-    linear-gradient(135deg, #f0b94a66, #ff9ad566 50%, #6bd3ff66);
-  animation: pz-fx-slide 5s linear infinite;
+  background: linear-gradient(180deg, #f0b94a66 0 34%, #ff9ad566 0 67%, #6bd3ff66 0);
 }
 /* Plaza themes (p243): one per lobby theme. Dark enough behind the card that it stays readable in
    light and dark, since the card itself keeps Space's surface colour. */
 .pz-bg--night {
   background:
-    radial-gradient(circle at 82% 18%, #fff6d6 0 9px, #fff6d633 10px, transparent 26px),
+    radial-gradient(circle at 82% 18%, #fff6d6 0 9px, #fff6d633 9px 16px, transparent 16px),
     radial-gradient(1.2px 1.2px at 18% 26%, #fff 50%, transparent) 0 0 / 120px 90px,
     radial-gradient(1px 1px at 62% 58%, #dfe6ff 50%, transparent) 0 0 / 120px 90px,
-    linear-gradient(180deg, #141a3a, #2b3366 70%, #3a4378);
+    linear-gradient(180deg, #1b2148 0 58%, #2b3366 58%);
 }
 .pz-bg--rain {
   background:
     repeating-linear-gradient(103deg, transparent 0 13px, #e6efff30 13px 14px, transparent 14px 31px) 0 0 / 62px 62px,
-    linear-gradient(180deg, #8d97a6, #5b6b7d);
+    linear-gradient(180deg, #8d97a6 0 58%, #6b7a8b 58%);
   animation: pz-rain 0.9s linear infinite;
 }
 .pz-bg--sakura {
   background:
-    radial-gradient(ellipse 5px 3px, #f472b6cc 60%, transparent 70%) 0 0 / 54px 54px,
-    radial-gradient(ellipse 4px 2.5px, #fbcfe8 60%, transparent 70%) 27px 20px / 54px 54px,
-    radial-gradient(ellipse 3px 2px, #f9a8d4 60%, transparent 70%) 12px 38px / 54px 54px,
-    linear-gradient(170deg, #fff4f8, #ffd6e4 60%, #f7a1c0);
+    radial-gradient(ellipse 5px 3px, #f472b6cc 0 100%, transparent 100%) 0 0 / 54px 54px,
+    radial-gradient(ellipse 4px 2.5px, #fbcfe8 0 100%, transparent 100%) 27px 20px / 54px 54px,
+    radial-gradient(ellipse 3px 2px, #f9a8d4 0 100%, transparent 100%) 12px 38px / 54px 54px,
+    linear-gradient(180deg, #fff0f5 0 58%, #ffd6e4 58%);
   animation: pz-petals 9s linear infinite;
 }
 .pz-bg--sunset {
   background:
-    radial-gradient(circle at 50% 78%, #ffe29a 0 18px, #ffb35c66 30px, transparent 60px),
-    linear-gradient(180deg, #ffb35c, #f06a7c 55%, #7b3f8f);
+    radial-gradient(circle at 50% 78%, #ffe29a 0 18px, #ffb35c66 18px 30px, transparent 30px),
+    linear-gradient(180deg, #ffb35c 0 40%, #f06a7c 0 72%, #7b3f8f 0);
 }
 .pz-bg--arcade {
   background:
     repeating-linear-gradient(180deg, #00000038 0 1px, transparent 1px 4px),
     linear-gradient(90deg, #ff4fb433 1px, transparent 1px) 0 0 / 24px 24px,
-    linear-gradient(180deg, #2a1450, #46207a 60%, #ff4fb466);
+    linear-gradient(180deg, #2a1450 0 58%, #46207a 58%);
 }
 .pz-bg--cyber {
   background:
     linear-gradient(#00e5ff40 1px, transparent 1px) 0 0 / 22px 22px,
     linear-gradient(90deg, #ff2bd633 1px, transparent 1px) 0 0 / 22px 22px,
-    linear-gradient(180deg, #0b1030, #141a52);
+    linear-gradient(180deg, #0b1030 0 58%, #141a52 58%);
   animation: pz-grid 6s linear infinite;
 }
 
@@ -651,6 +694,207 @@
 @keyframes pz-aurora {
   50% {
     background-position: 100% 50%;
+  }
+}
+
+/* ---------- item packs (p244) ---------- */
+
+/* Conic paints need their centre on the avatar's centre, not the base rule's 200% box. */
+.pz-border--dashed,
+.pz-border--sunburst,
+.pz-border--vines,
+.pz-border--gears,
+.pz-border--crystal,
+.pz-border--galaxy,
+.pz-border--dragon-coil {
+  background-size: 100% 100%;
+}
+.pz-border--vines,
+.pz-border--galaxy {
+  background-size:
+    9px 9px,
+    100% 100%;
+}
+
+.pz-border--dashed {
+  --pz-paint: repeating-conic-gradient(var(--txt-secondary, #6b7280) 0 14deg, transparent 14deg 24deg);
+}
+.pz-border--sunburst {
+  --pz-paint: repeating-conic-gradient(#fde047 0 6deg, #f59e0b 6deg 15deg);
+  box-shadow: 0 0 0 1px #c2780a;
+}
+.pz-border--vines {
+  --pz-ring: 4px;
+  --pz-paint:
+    radial-gradient(circle at 50% 0%, #86efac 0 2.2px, transparent 2.2px) 0 0 / 9px 9px,
+    repeating-conic-gradient(#15803d 0 10deg, #4ade80 10deg 16deg, #166534 16deg 30deg);
+}
+.pz-border--gears {
+  --pz-ring: 4px;
+  --pz-paint:
+    repeating-conic-gradient(#4b5563 0 8deg, transparent 8deg 15deg),
+    radial-gradient(circle, transparent 60%, #9a6431 60%), var(--pz-bronze-metal);
+  box-shadow: 0 0 0 1px #3f2a14;
+}
+.pz-border--neon-tube {
+  /* A flat pink tube with a pale hard rim, pulsing a little brighter (no blur). */
+  --pz-paint: #ff4fd8;
+  box-shadow:
+    0 0 0 1.5px #ffc2f0,
+    inset 0 0 0 1px #ffc2f0;
+  animation: pz-neon 2.6s ease-in-out infinite;
+}
+.pz-border--crystal {
+  --pz-paint: conic-gradient(
+    #e0f2fe 0 30deg,
+    #7dd3fc 30deg 75deg,
+    #f0abfc 75deg 120deg,
+    #a5f3fc 120deg 170deg,
+    #c4b5fd 170deg 220deg,
+    #e0f2fe 220deg 260deg,
+    #93c5fd 260deg 310deg,
+    #f5d0fe 310deg 360deg
+  );
+  box-shadow: 0 0 0 1px #7dd3fc;
+}
+.pz-border--galaxy {
+  --pz-paint:
+    radial-gradient(1px 1px at 30% 20%, #fff 60%, transparent) 0 0 / 10px 10px,
+    conic-gradient(
+      from var(--pz-a),
+      #1e1b4b 0 20%,
+      #7c3aed 0 40%,
+      #ec4899 0 55%,
+      #1e1b4b 0 75%,
+      #2563eb 0 90%,
+      #1e1b4b 0
+    );
+  animation: pz-spin 8s linear infinite;
+  box-shadow: 0 0 0 1px #4c1d95;
+}
+.pz-border--dragon-coil {
+  --pz-ring: 5px;
+  --pz-paint:
+    repeating-conic-gradient(from var(--pz-a), #fde68a 0 4deg, transparent 4deg 18deg),
+    conic-gradient(
+      from var(--pz-a),
+      #b91c1c 0 20%,
+      #f97316 0 35%,
+      #fde047 0 45%,
+      #b91c1c 0 70%,
+      #7f1d1d 0 85%,
+      #b91c1c 0
+    );
+  animation: pz-spin 5s linear infinite;
+  box-shadow: 0 0 0 1.5px #7f1d1d;
+}
+@keyframes pz-neon {
+  0%,
+  100% {
+    filter: brightness(1);
+  }
+  50% {
+    filter: brightness(1.25);
+  }
+}
+
+.pz-name--handwritten {
+  font-family: "Segoe Print", "Bradley Hand", "Comic Neue", cursive;
+  font-style: italic;
+  color: var(--pz-t-accent);
+}
+.pz-name--typewriter {
+  font-family: "Courier New", Courier, ui-monospace, monospace;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-shadow: 0.5px 0.5px 0 color-mix(in srgb, currentColor 35%, transparent);
+}
+.pz-name--bubble {
+  font-weight: 800;
+  color: #fff;
+  -webkit-text-stroke: 1.5px #db2777;
+  paint-order: stroke fill;
+  text-shadow: 2px 2px 0 #f9a8d4;
+}
+.pz-name--frost,
+.pz-name--lava,
+.pz-name--hologram {
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  -webkit-background-clip: text;
+  font-weight: 800;
+}
+.pz-name--frost {
+  /* Ice: a lit top and its cold shade step below. */
+  background-image: linear-gradient(180deg, #38bdf8 0 55%, #0369a1 55%);
+}
+[data-theme*="dark"] .pz-name--frost {
+  background-image: linear-gradient(180deg, #e0f2fe 0 55%, #7dd3fc 55%);
+}
+.pz-name--lava {
+  background-image: linear-gradient(90deg, #b91c1c 0 20%, #f97316 0 40%, #fde047 0 60%, #f97316 0 80%, #b91c1c 0);
+  background-size: 200% 100%;
+  animation: pz-slide 4s linear infinite;
+}
+.pz-name--hologram {
+  background-image: linear-gradient(110deg, #22d3ee 0 20%, #a78bfa 0 40%, #f472b6 0 60%, #a3e635 0 80%, #22d3ee 0);
+  background-size: 200% 100%;
+  animation: pz-slide 3s linear infinite;
+}
+
+.pz-bg--stripes {
+  background: repeating-linear-gradient(90deg, #ef444433 0 18px, #fefce833 18px 36px);
+}
+.pz-bg--honeycomb {
+  background:
+    radial-gradient(circle at 50% 50%, transparent 9px, #b4530955 9px 11px, transparent 11px) 0 0 / 24px 21px,
+    radial-gradient(circle at 50% 50%, transparent 9px, #b4530955 9px 11px, transparent 11px) 12px 10.5px / 24px 21px,
+    linear-gradient(180deg, #fde68a 0 58%, #f5b83b 58%);
+}
+.pz-bg--clouds {
+  background:
+    radial-gradient(ellipse 26px 12px at 20% 30%, #fff 0 100%, transparent 100%) 0 0 / 160px 90px,
+    radial-gradient(ellipse 20px 10px at 70% 65%, #ffffffdd 0 100%, transparent 100%) 0 0 / 160px 90px,
+    linear-gradient(180deg, #7dd3fc 0 58%, #a5dcfb 58%);
+  animation: pz-clouds 30s linear infinite;
+}
+.pz-bg--mosaic {
+  background:
+    conic-gradient(#0ea5e955 0 25%, #f59e0b55 0 50%, #10b98155 0 75%, #ef444455 0) 0 0 / 28px 28px,
+    linear-gradient(#ffffff 1px, transparent 1px) 0 0 / 14px 14px,
+    linear-gradient(90deg, #ffffff 1px, transparent 1px) 0 0 / 14px 14px,
+    #f1f5f9;
+}
+.pz-bg--circuit {
+  background:
+    radial-gradient(circle, #34d399 2.2px, transparent 2.2px) 0 0 / 40px 40px,
+    linear-gradient(90deg, transparent 19px, #34d39966 19px 21px, transparent 21px) 0 0 / 40px 40px,
+    linear-gradient(transparent 19px, #34d39944 19px 21px, transparent 21px) 20px 0 / 40px 40px,
+    linear-gradient(180deg, #064e3b 0 58%, #033a2c 58%);
+  animation: pz-grid 8s linear infinite;
+}
+.pz-bg--nebula {
+  background:
+    radial-gradient(1.5px 1.5px at 25% 35%, #fff 50%, transparent) 0 0 / 110px 110px,
+    radial-gradient(1px 1px at 65% 75%, #fff 50%, transparent) 0 0 / 110px 110px,
+    radial-gradient(ellipse 30% 26% at 25% 40%, #ec489988 0 100%, transparent 100%),
+    radial-gradient(ellipse 30% 26% at 75% 60%, #6366f188 0 100%, transparent 100%),
+    linear-gradient(180deg, #1e1b4b 0 58%, #2e0a52 58%);
+  background-size:
+    110px 110px,
+    110px 110px,
+    200% 200%,
+    200% 200%,
+    auto;
+  animation: pz-aurora 14s ease-in-out infinite;
+}
+@keyframes pz-clouds {
+  to {
+    background-position:
+      160px 0,
+      -160px 0,
+      0 0;
   }
 }
 

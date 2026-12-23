@@ -71,6 +71,8 @@ export * from "./series.ts";
 export * from "./wrapped.ts";
 export * from "./card-packs.ts";
 export * from "./collection-unlocks.ts";
+export * from "./item-pack-pool.ts";
+export * from "./item-packs.ts";
 export * from "./cosmetics.ts";
 export * from "./collection.ts";
 export * from "./collection-catalog.ts";

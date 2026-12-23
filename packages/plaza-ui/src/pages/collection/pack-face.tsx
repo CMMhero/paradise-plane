@@ -1,4 +1,12 @@
-import { PACK_SPECS, packCategoryName, packTier, type PackCategory, type PackKind } from "@plaza/contracts";
+import {
+  ITEM_PACK_SPECS,
+  PACK_SPECS,
+  packCategoryName,
+  packTier,
+  type ItemPackKind,
+  type PackCategory,
+  type PackKind,
+} from "@plaza/contracts";
 import { cn } from "../../lib/utils";
 import "./pack-stage.css";
 
@@ -114,6 +122,50 @@ export function PackMini({
         <PackCrest kind={kind} />
         <b>{category ? packCategoryName(category).toUpperCase() : PACK_FACE[kind].badge}</b>
         <span>{packSizeLine(kind)}</span>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The item packs' emblems (2.44), on the same 48 grid as the tier crests: a shirt for the Wardrobe
+ * pack, a gear for the Gadget pack, a four-point sparkle for the Style pack.
+ */
+const ITEM_CREST: Record<ItemPackKind, string> = {
+  wardrobe: "M17 6h14l11 7-5 9-5-3v23H16V19l-5 3-5-9ZM20 6a4 4 0 0 0 8 0Z",
+  gadget:
+    "M21 3h6l1 5 4 2 4-3 4 4-3 4 2 4 5 1v6l-5 1-2 4 3 4-4 4-4-3-4 2-1 5h-6l-1-5-4-2-4 3-4-4 3-4-2-4-5-1v-6l5-1 2-4-3-4 4-4 4 3 4-2ZM24 17a7 7 0 1 0 0 14 7 7 0 1 0 0-14Z",
+  style: "M24 2c2 12 8 18 20 22-12 4-18 10-20 22-2-12-8-18-20-22C16 20 22 14 24 2Z",
+};
+
+/** An item pack's emblem. Colour and emboss come from the pack's CSS, like `PackCrest`. */
+export function ItemPackCrest({ kind, className }: { kind: ItemPackKind; className?: string }) {
+  return (
+    <svg viewBox="0 0 48 48" aria-hidden className={cn("tcg-pk-crest", className)}>
+      <path fill="currentColor" fillRule="evenodd" d={ITEM_CREST[kind]} />
+    </svg>
+  );
+}
+
+/**
+ * A small sealed item pack, the same booster as `PackMini` (crimped ends, sheen, one centred
+ * emblem, a short name and one small line), in the kind's own material.
+ */
+export function ItemPackMini({ kind, className }: { kind: ItemPackKind; className?: string }) {
+  const spec = ITEM_PACK_SPECS[kind];
+  const word = spec.name.replace(/ pack$/i, "");
+  return (
+    <div
+      className={cn("tcg-root pk-mini", className)}
+      data-testid="item-pack-mini"
+      data-kind={kind}
+      role="img"
+      aria-label={`${spec.name}, ${spec.size} items`}
+    >
+      <div className="pk-mini-body">
+        <ItemPackCrest kind={kind} />
+        <b>{word.toUpperCase()}</b>
+        <span>{spec.size} items</span>
       </div>
     </div>
   );

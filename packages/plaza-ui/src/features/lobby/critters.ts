@@ -1,6 +1,7 @@
 import type { LobbyRoomDef } from "@plaza/contracts";
 import { hashSeed, rand } from "./pets";
 import { feedLocalTank } from "./aquarium-feeds";
+import { celOval, celShadow } from "./cel";
 import { drawKoi } from "./fish";
 import { critterShelter, currentWeather } from "./weather";
 
@@ -725,8 +726,8 @@ const oval = (ctx: Ctx, x: number, y: number, rx: number, ry: number, colour: st
   ctx.fill();
 };
 
-/** A soft contact shadow under a critter on the ground. */
-const shadow = (ctx: Ctx, x: number, y: number, rx: number) => oval(ctx, x, y, rx, rx * 0.32, "rgba(20,16,30,0.18)");
+/** A hard contact shadow under a critter on the ground. */
+const shadow = (ctx: Ctx, x: number, y: number, rx: number) => celShadow(ctx, x, y, rx, rx * 0.32, 0.2);
 
 const KOI: readonly (readonly [string, string])[] = [
   ["#f08a24", "#fff4e0"],
@@ -769,7 +770,7 @@ function drawDuck(ctx: Ctx, d: Duck, i: number, now: number, still: boolean) {
     ctx.lineTo(x - f * 13, y + 5 - Math.sin(now / 300) * 0.5);
     ctx.stroke();
   }
-  oval(ctx, x, y, 6, 3.4, colour);
+  celOval(ctx, x, y, 6, 3.4, colour);
   oval(ctx, x + f * 0.5, y + 1.4, 4.6, 1.5, "#d8cba8");
   ctx.fillStyle = colour;
   ctx.beginPath();
@@ -777,7 +778,7 @@ function drawDuck(ctx: Ctx, d: Duck, i: number, now: number, still: boolean) {
   ctx.lineTo(x - f * 8, y - 3.5);
   ctx.lineTo(x - f * 5.5, y + 1);
   ctx.fill();
-  dot(ctx, x + f * 4.6, y - 4, 2.4, "#2e7d4f");
+  celOval(ctx, x + f * 4.6, y - 4, 2.4, 2.4, "#2e7d4f");
   oval(ctx, x + f * 7.4, y - 3.6, 1.6, 0.8, "#f2a93b");
   dot(ctx, x + f * 5.4, y - 4.6, 0.55, "#1d1a1c");
 }
@@ -787,7 +788,7 @@ function drawFrog(ctx: Ctx, f: Frog, now: number) {
   const x = f.x;
   const y = f.y;
   if (!leaping) shadow(ctx, x, y + 0.5, 4);
-  oval(ctx, x, y - (leaping ? 2 : 1.4), leaping ? 4.2 : 3.6, leaping ? 1.6 : 2.2, "#4caf50");
+  celOval(ctx, x, y - (leaping ? 2 : 1.4), leaping ? 4.2 : 3.6, leaping ? 1.6 : 2.2, "#4caf50");
   oval(ctx, x, y - (leaping ? 1.2 : 0.4), 2.4, 0.8, "#b6e3a0");
   dot(ctx, x - 2.2, y - 3.4, 1.1, "#5cc060");
   dot(ctx, x + 2.2, y - 3.4, 1.1, "#5cc060");
@@ -818,9 +819,9 @@ function drawSquirrel(ctx: Ctx, s: Squirrel, anim: number) {
   ctx.moveTo(x - f * 7, y - 5);
   ctx.lineTo(x - f * (6 + flick * 4), y - 8 - flick * 2);
   ctx.stroke();
-  oval(ctx, x, y - 1.5, 3.8, 2.5, "#a8683a");
+  celOval(ctx, x, y - 1.5, 3.8, 2.5, "#a8683a");
   oval(ctx, x + f * 0.5, y - 0.6, 2.4, 1.3, "#d9b38a");
-  dot(ctx, x + f * 4, y - 3.6, 2, "#a8683a");
+  celOval(ctx, x + f * 4, y - 3.6, 2, 2, "#a8683a");
   dot(ctx, x + f * 3.4, y - 5.4, 0.8, "#7a4a28");
   dot(ctx, x + f * 4.8, y - 3.9, 0.5, "#1d1a1c");
 }
@@ -850,7 +851,7 @@ function drawBird(ctx: Ctx, b: Bird, i: number, anim: number, still: boolean) {
     const y = b.y;
     // Wings beat from high to low on a smooth curve.
     const flap = still ? 0.4 : Math.sin(anim / 55 + i);
-    oval(ctx, x, y - 0.5, 3.6, 1.8, body);
+    celOval(ctx, x, y - 0.5, 3.6, 1.8, body);
     oval(ctx, x + f * 0.4, y + 0.3, 2.4, 0.9, belly);
     dot(ctx, x + f * 3.6, y - 1.6, 1.5, body);
     oval(ctx, x + f * 5.2, y - 1.4, 0.9, 0.45, "#f2a93b");
@@ -877,12 +878,12 @@ function drawBird(ctx: Ctx, b: Bird, i: number, anim: number, still: boolean) {
   ctx.moveTo(x - f * 2.5, y - 3.5);
   ctx.lineTo(x - f * 6, y - 3.8 - alert * 0.5);
   ctx.stroke();
-  oval(ctx, x, y - 3.4, 3.4, 2.6, body);
+  celOval(ctx, x, y - 3.4, 3.4, 2.6, body);
   oval(ctx, x + f * 0.6, y - 2.4, 2.2, 1.5, belly);
   oval(ctx, x - f * 0.8, y - 3.8, 2.2, 1.4, wing, -0.3 * f);
   const hx = x + f * 2.8;
   const hy = y - 6.2 + dip - alert;
-  dot(ctx, hx, hy, 1.9, body);
+  celOval(ctx, hx, hy, 1.9, 1.9, body);
   oval(ctx, hx + f * 2.1, hy + 0.3, 1, 0.5, "#f2a93b");
   dot(ctx, hx + f * 0.8, hy - 0.4, 0.5, "#1d1a1c");
   ctx.fillStyle = "#5a4632";
@@ -932,7 +933,7 @@ function drawBee(ctx: Ctx, b: Flyer, anim: number, still: boolean) {
   ctx.ellipse(x - 0.8, y - 2.2, 1.5, still ? 1 : 0.6 + Math.abs(Math.sin(anim / 9)) * 0.8, -0.4, 0, TAU);
   ctx.ellipse(x + 0.8, y - 2.2, 1.5, still ? 1 : 0.6 + Math.abs(Math.cos(anim / 9)) * 0.8, 0.4, 0, TAU);
   ctx.fill();
-  oval(ctx, x, y, 2.3, 1.6, "#f2c230");
+  celOval(ctx, x, y, 2.3, 1.6, "#f2c230");
   ctx.fillStyle = "#2a2a2a";
   ctx.fillRect(x - 0.4, y - 1.5, 0.9, 3);
   dot(ctx, x + 2, y, 0.7, "#2a2a2a");

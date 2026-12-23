@@ -41,7 +41,7 @@ export type XpHold = z.infer<typeof XpHold>;
 /** The factors of the rules VX01_v2 (docs/xp-rules-v2.md) behind a ledger row, in percent. */
 export const XpFactors = z.object({
   version: z.literal("VX01_v2"),
-  role: z.enum(["worker", "approver", "rejecter", "commenter"]),
+  role: z.enum(["worker", "approver", "rejecter", "commenter", "assigner"]),
   /** Standard minutes and difficulty as the AI set them; `weight` = hours x difficulty x 10. */
   minutes: z.int().nonnegative(),
   difficulty_pct: z.int(),
@@ -136,51 +136,70 @@ export const REPEAT_WINDOW_DAYS = 7;
 
 export const FLANGE_CLASSES = [150, 300, 600, 900, 1500, 2500] as const satisfies readonly FlangeClass[];
 
-/** Season XP needed for each class, index-aligned with `FLANGE_CLASSES`. */
-export const CLASS_FLOORS = [0, 50, 180, 450, 900, 1600] as const;
+/**
+ * Season XP needed for each class, index-aligned with `FLANGE_CLASSES`. A season is a calendar quarter
+ * (since 2.36). The top two floors were refit in 2.44 to a quarter of real VX01_v2 work (docs/xp-curve.md):
+ * a median active quarter (about 390) is the third class, the 80th percentile (about 650) the fourth, the
+ * busiest regulars (1,500 to 2,900) the fifth, and the top class wants a very strong quarter: 3,500 alone,
+ * or 3,050 on top of the 450 a fifth-class quarter carries in.
+ */
+export const CLASS_FLOORS = [0, 50, 180, 450, 1200, 3500] as const;
 
 /**
- * The Plaza level: level XP on a gentle quadratic. Level XP is work XP (counted ledger rows by
- * `day`) plus what achievement tiers paid (`ACHIEVEMENT_TIER_XP`, by award date) plus what won daily
- * games paid (`GAME_XP_STEPS`), all earned in one calendar year (Asia/Jakarta). It starts again on
- * 1 January; cosmetics unlocked by level keep the highest level reached in any year. Reaching
- * level `n` takes `12 × (n² − 1)` level XP in total, so level 2 is 36 XP, level 5 288, level 10
- * 1,188, level 20 4,788 and level 30 10,788. Fitted to real work XP (docs/xp-curve.md): at the
- * current pace the busiest person ends a year around level 20, a median active person around 6 or
- * 7, and a newcomer passes level 2 with their first two small items. Unlike the flange class it never drops at a season
- * change; within a year only a lead lowering a weight can take XP, and so a level, back.
+ * The Plaza level: level XP on a power curve. Level XP is work XP (counted ledger rows by `day`) plus what
+ * achievement tiers paid (`ACHIEVEMENT_TIER_XP`, by award date) plus what won daily games paid
+ * (`GAME_XP_STEPS`), all earned in one calendar year (Asia/Jakarta). It starts again on 1 January;
+ * cosmetics unlocked by level keep the highest level reached in any year.
+ *
+ * Reaching level `n` takes `2 × (n^2.5 − 1)` level XP in total, rounded: level 2 is 9 XP (one hour of
+ * routine work), 5 is 110, 10 is 630, 15 is 1,741, 20 is 3,576, 30 is 9,857 and 40 is 20,237. Refit in
+ * 2.44 to a year of real VX01_v2 work (docs/xp-curve.md): the median active person ends a year around
+ * level 12 to 14, the 80th percentile around 18, the busiest few around 30 to 34, and 40 and 50 stay
+ * stretch goals. Up to level 35 every level costs less than under the 2.39 curve (`12 × (n² − 1)`), so
+ * no real person's level went down with the change. Unlike the flange class it never drops at a season
+ * change; within a year only a lead lowering a weight (or a correction) can take XP, and so a level, back.
  *
  * Season XP, the flange class and every leaderboard stay work XP only.
  */
-export const LEVEL_XP_FACTOR = 12;
+export const LEVEL_XP_FACTOR = 2;
+export const LEVEL_XP_POWER = 2.5;
 export const MAX_LEVEL = 99;
 
 /** Lifetime XP needed to reach `level` (1 needs nothing). */
 export const xpForLevel = (level: number): number =>
-  LEVEL_XP_FACTOR * (Math.min(Math.max(Math.floor(level), 1), MAX_LEVEL) ** 2 - 1);
+  Math.round(LEVEL_XP_FACTOR * (Math.min(Math.max(Math.floor(level), 1), MAX_LEVEL) ** LEVEL_XP_POWER - 1));
 
 /** The level lifetime `xp` reaches, 1 to `MAX_LEVEL`. */
 export function levelForXp(xp: number): number {
   if (!Number.isFinite(xp) || xp <= 0) return 1;
-  let level = Math.min(Math.floor(Math.sqrt(xp / LEVEL_XP_FACTOR + 1)), MAX_LEVEL);
-  // Guard the float square root at exact boundaries.
+  let level = Math.min(Math.max(Math.floor((xp / LEVEL_XP_FACTOR + 1) ** (1 / LEVEL_XP_POWER)), 1), MAX_LEVEL);
+  // Guard the float root and the rounding at exact boundaries.
   while (level < MAX_LEVEL && xpForLevel(level + 1) <= xp) level += 1;
   while (level > 1 && xpForLevel(level) > xp) level -= 1;
   return level;
 }
 
 /**
- * Level XP a won daily game pays, by how many games the person already won that Jakarta day:
- * the first win pays 6, the fifth 2, and nothing after. One play per game per day (the engine's
- * key) caps each game at one paid result a day, and the steps cap a day at `GAME_XP_DAILY_CAP`.
+ * Level XP a won daily game pays: 1 for each of the first two wins of a Jakarta day, at most
+ * `GAME_XP_WEEKLY_CAP` in an office week (Monday to Sunday). One play per game per day (the engine's key)
+ * caps each game at one paid result a day. Refit in 2.44: a person who wins every day earns about 260 a
+ * year, level 7 on games alone, and a typical player well under a fifth of a median worker's year.
  */
-export const GAME_XP_STEPS = [6, 4, 3, 3, 2] as const;
-export const GAME_XP_DAILY_CAP = 18;
+export const GAME_XP_STEPS = [1, 1] as const;
+export const GAME_XP_DAILY_CAP = 2;
+export const GAME_XP_WEEKLY_CAP = 5;
 
-/** What the next win pays after `paidWins` paid wins worth `paidXp` today. */
-export function gameXpFor(paidWins: number, paidXp: number): number {
+/** What the next win pays after `paidWins` paid wins worth `paidXp` today and `weekXp` this office week (today included). */
+export function gameXpFor(paidWins: number, paidXp: number, weekXp = paidXp): number {
   const step = GAME_XP_STEPS[paidWins] ?? 0;
-  return Math.max(0, Math.min(step, GAME_XP_DAILY_CAP - paidXp));
+  return Math.max(0, Math.min(step, GAME_XP_DAILY_CAP - paidXp, GAME_XP_WEEKLY_CAP - weekXp));
+}
+
+/** Monday (`YYYY-MM-DD`) of the office week a `YYYY-MM-DD` day is in. */
+export function weekStartOf(day: string): string {
+  const date = new Date(`${day}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7));
+  return date.toISOString().slice(0, 10);
 }
 
 /** A person's level XP, where it came from, and where it puts them. */

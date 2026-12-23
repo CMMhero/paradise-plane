@@ -1,3 +1,4 @@
+import { ITEM_PACK_NAMES, packOf, type ItemPackKind } from "./item-pack-pool.ts";
 import { SEASON_IDS, type SeasonId } from "./seasons.ts";
 
 /**
@@ -25,7 +26,9 @@ export type UnlockRule =
   /** Finished a season at this rank or better (paid by the season-end rewards). */
   | { kind: "season_rank"; rank: number }
   /** Open to everyone while this lobby season is on (the seasonal lobby parts). */
-  | { kind: "season"; season: SeasonId };
+  | { kind: "season"; season: SeasonId }
+  /** Owned once drawn from an item pack (2.44, `item-packs.ts`): `item` is the pack item key. */
+  | { kind: "pack"; pack: ItemPackKind; item: string };
 
 export type UnlockKind = UnlockRule["kind"];
 
@@ -45,12 +48,15 @@ export type UnlockContext = {
   trophyPlace?: number | null;
   /** Best final season rank ever, or null. */
   seasonRank?: number | null;
+  /** Pack item keys owned (`item_owned`), 2.44. */
+  packItems?: ReadonlySet<string> | readonly string[];
 };
 
 /*
  * THE THRESHOLDS. Fitted to the 2.39 curve (`xpForLevel(n) = 12 (n² - 1)`) and refit in 2.43 to a full
  * year of real XP: the median person ends a year near level 6, the 80th percentile near 15, the top
- * near 32. A newcomer opens the basics in the first days (levels 2 to 5), steady steps run through
+ * near 32. 2.44 kept these and moved the curve to `2 (n^2.5 - 1)`: on a real year the median active person
+ * is near 14, the 80th percentile near 17, the top near 34 (docs/xp-curve.md). A newcomer opens the basics in the first days (levels 2 to 5), steady steps run through
  * 15, the showpieces wait at 22 to 35, and `ascendant` and `eternal` are multi-year goals. The values
  * up to `apex` are what 2.41.5 shipped and may only go down (`tests/unlock-no-raise.test.ts`).
  * Card counts are different cards held out of 412 in Series 1.
@@ -98,9 +104,15 @@ export const rule = {
   cards: (count: number): UnlockRule => ({ kind: "cards_owned", count }),
   trophy: (place: 1 | 2 | 3): UnlockRule => ({ kind: "trophy", place }),
   seasonRank: (rank: number): UnlockRule => ({ kind: "season_rank", rank }),
+  /** Pack-only: owned once drawn. `key` must be in `PACK_ITEMS` (`item-pack-pool.ts`). */
+  pack: (key: string): UnlockRule => {
+    const pack = packOf(key);
+    if (pack === null) throw new Error(`not a pack item: ${key}`);
+    return { kind: "pack", pack, item: key };
+  },
 };
 
-const holds = (badges: UnlockContext["badges"], code: string) =>
+const holds = (badges: UnlockContext["badges"] | UnlockContext["packItems"], code: string) =>
   badges === undefined
     ? false
     : Array.isArray(badges)
@@ -124,6 +136,8 @@ export function ruleOpen(r: UnlockRule, ctx: UnlockContext): boolean {
       return ctx.seasonRank != null && ctx.seasonRank <= r.rank;
     case "season":
       return (ctx.seasons ?? []).includes(r.season);
+    case "pack":
+      return holds(ctx.packItems, r.item);
   }
 }
 
@@ -150,6 +164,8 @@ export function ruleLabel(r: UnlockRule, achievementName: (code: string) => stri
       return r.rank === 1 ? "Season #1" : `Season top ${r.rank}`;
     case "season":
       return `During the ${r.season} season`;
+    case "pack":
+      return `From the ${ITEM_PACK_NAMES[r.pack]}`;
   }
 }
 
@@ -171,4 +187,5 @@ export const EVERYTHING_CONTEXT: UnlockContext = {
   cardsOwned: Number.MAX_SAFE_INTEGER,
   trophyPlace: 1,
   seasonRank: 1,
+  packItems: { has: () => true } as unknown as ReadonlySet<string>,
 };

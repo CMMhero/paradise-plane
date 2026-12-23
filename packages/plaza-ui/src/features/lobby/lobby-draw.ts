@@ -347,7 +347,7 @@ function drawTag(ctx: CanvasRenderingContext2D, scene: Scene, { entry, pos, isYo
   const w = textWidth + size * 1.2;
   const line = size * 1.6;
   const h = title ? line + sub * 1.25 : line;
-  const top = pos.y - R * (person.seat ? 1.75 : 2.05) - h - tagLift(scene.room, person);
+  const top = pos.y - R * (person.seat ? 1.87 : 2.17) - h - tagLift(scene.room, person);
   ctx.globalAlpha = isAway(person) ? 0.7 : 1;
   ctx.fillStyle = isYou ? scene.accent : "rgba(22,24,32,0.72)";
   ctx.beginPath();

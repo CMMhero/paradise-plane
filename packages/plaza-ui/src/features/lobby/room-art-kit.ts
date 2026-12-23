@@ -5,14 +5,18 @@
  *
  * Every painter speaks lobby units. A `Paint` comes in two builds:
  *
- * - rich (`richPaint`): the room as people see it, painted once into a canvas at the display scale.
- *   The plain `p(x, y, w, h, colour)` call of the decor tables becomes a softly rounded block lit
- *   from above, `SHADOW` becomes a soft shadow that falls away from the light, and the extra calls
- *   (`box`, `ellipse`, `shape`, `contact`, `glow`...) add curves, gradients and light.
+ * - rich (`richPaint`): the room as people see it, painted once into a canvas at the display scale,
+ *   in the cel look (cel.ts) the figures share: flat bright colour, one hard shade step away from
+ *   a light at the upper left, chunky rounded volumes, no soft gradients, gloss or grain. The plain
+ *   `p(x, y, w, h, colour)` call of the decor tables becomes a rounded block with its shade rim,
+ *   `SHADOW` a hard cast shadow, and a gradient fill `{ v }` / `{ h }` is read as "this is a
+ *   volume": it paints as one flat lit colour with its shade step, or as hard bands when its stops
+ *   are different colours. the contact and shadow calls are flat hard shapes, `glow` a two-step pool.
  * - flat (`flatPaint`): the old one-pixel-per-`UNIT` blocks in solid colours. Nobody sees it; the
  *   seasonal decor reads its pixels to find bare floor and wall (season-decor.ts).
  */
 
+import { celPair, celShade, rimOf, type CelFill } from "./cel";
 import { onCanvasReset } from "./canvas-reset";
 
 export type Palette = {
@@ -62,8 +66,8 @@ export function hash(i: number, j = 0): number {
   return s - Math.floor(s);
 }
 
-/** Corner radius a plain block gets: soft, but never more than a quarter of its short side. */
-export const autoRadius = (w: number, h: number): number => (Math.min(w, h) < 4 ? 0 : Math.min(3, w / 4, h / 4));
+/** Corner radius a plain block gets: chunky, but never more than a third of its short side. */
+export const autoRadius = (w: number, h: number): number => (Math.min(w, h) < 4 ? 0 : Math.min(5, w / 3, h / 3));
 
 /** A fill: one colour, or a gradient across the shape's box (`v` top to bottom, `h` left to right). */
 export type Fill = string | { readonly v: readonly string[] } | { readonly h: readonly string[] };
@@ -86,20 +90,19 @@ export type Light = { dx: number; dy: number; strength: number };
 export const OVERHEAD: Light = { dx: 0, dy: 0.9, strength: 1 };
 
 /**
- * A soft shadow as stacked rounded boxes, each a bit larger and fainter: the light's offset for
- * `lift` units of height, spread wider the higher the thing stands. Cheaper than a blur at any scale.
+ * A hard cast shadow: the box itself, moved by the light's offset for `lift` units of height and a
+ * touch wider the higher it stands, one flat tone (fainter under a weak sun). No blur, no rings.
  */
-export function shadowRings(box: Box, lift: number, light: Light, alpha = 0.16): (Box & { a: number; r: number })[] {
-  const ox = light.dx * lift;
-  const oy = light.dy * lift;
-  const spread = 1 + lift * 0.35;
-  const a = (alpha * (0.55 + 0.45 * light.strength)) / 3;
-  const out: (Box & { a: number; r: number })[] = [];
-  for (let i = 0; i < 3; i++) {
-    const g = i * spread;
-    out.push({ x: box.x + ox - g, y: box.y + oy - g, w: box.w + g * 2, h: box.h + g * 2, a, r: 3 + g });
-  }
-  return out;
+export function castShadow(box: Box, lift: number, light: Light, alpha = 0.16): Box & { a: number; r: number } {
+  const g = lift * 0.15;
+  return {
+    x: box.x + light.dx * lift - g,
+    y: box.y + light.dy * lift - g,
+    w: box.w + g * 2,
+    h: box.h + g * 2,
+    a: alpha * (0.55 + 0.45 * light.strength) * 0.8,
+    r: 4 + g,
+  };
 }
 
 /** Rounds a length in lobby units to whole device pixels at `scale` pixels per unit, so edges land crisp. */
@@ -196,8 +199,8 @@ export function plankLayout(area: Box, grid: PlankGrid = PLANKS): Plank[] {
 export type WoodColours = { a: string; b: string };
 
 /**
- * A wood floor over an area: the room-wide plank grid, each plank a clean rectangle on whole device
- * pixels with its own tone, thin dark joints with a pale bevel, faint grain and the odd knot.
+ * A wood floor over an area: the room-wide plank grid, each plank a clean flat rectangle on whole
+ * device pixels with its own tone and a hard shade step low down, and thin dark joints.
  * Painting two touching areas gives the same floor as one big one.
  */
 export function woodFloor(p: Paint, area: Box, colours: WoodColours, grid: PlankGrid = PLANKS) {
@@ -207,7 +210,6 @@ export function woodFloor(p: Paint, area: Box, colours: WoodColours, grid: Plank
     return;
   }
   const s = p.scale;
-  const px = 1 / s;
   const line = Math.max(1, Math.round(0.8 * s)) / s;
   const gap = shade(colours.b, -0.2);
   const X = (v: number) => snap(v, s);
@@ -218,47 +220,20 @@ export function woodFloor(p: Paint, area: Box, colours: WoodColours, grid: Plank
     const h = X(plank.y + plank.h) - y0;
     const base = shade(mix(colours.a, colours.b, plank.mixT), plank.tone);
     p.rect(x0, y0, w, h, base);
-    // A slightly darker lower third, so each board reads as rounded without a gradient per plank.
-    const lowY = X(plank.row * grid.rowH + grid.rowH * 0.62);
-    if (lowY > y0 && lowY < y0 + h) p.rect(x0, lowY, w, y0 + h - lowY, rgba(shade(base, -0.05), 0.5));
+    // The board's shade step: a hard lower band, so each board reads as a chunky slat.
+    const lowY = X(plank.row * grid.rowH + grid.rowH * 0.7);
+    if (lowY > y0 && lowY < y0 + h) p.rect(x0, lowY, w, y0 + h - lowY, celShade(base, 0.12));
   }
   // Joints: one dark line along the top of every row, a pale bevel under it, and the end joints.
   for (let row = Math.ceil(area.y / grid.rowH); row * grid.rowH < area.y + area.h; row++) {
     const y = X(row * grid.rowH);
     p.rect(X(area.x), y, X(area.x + area.w) - X(area.x), line, gap);
-    p.rect(X(area.x), y + line, X(area.x + area.w) - X(area.x), px, "rgba(255,240,220,0.14)");
   }
   for (const plank of planks)
     if (plank.joint) {
       const x = X(plank.x);
       p.rect(x, X(plank.y), line, X(plank.y + plank.h) - X(plank.y), gap);
-      p.rect(x + line, X(plank.y) + line, px, X(plank.y + plank.h) - X(plank.y) - line, "rgba(255,240,220,0.1)");
     }
-  // Grain: two or three long faint lines per board, all in one stroke, kept inside the board.
-  p.stroke(rgba(shade(colours.b, -0.3), 0.16), px, (c) => {
-    for (const plank of planks) {
-      if (plank.w < 12 || plank.h < grid.rowH * 0.5) continue;
-      const seed = plank.row * 131 + plank.col;
-      const lines = 2 + (hash(seed, 1) > 0.5 ? 1 : 0);
-      for (let g = 0; g < lines; g++) {
-        const gy = plank.y + plank.h * ((g + 0.6 + hash(seed, g + 2) * 0.5) / (lines + 0.9));
-        const bow = (hash(seed, g + 6) - 0.5) * 3;
-        const xa = plank.x + 3;
-        const xb = plank.x + plank.w - 3;
-        c.moveTo(xa, gy);
-        c.bezierCurveTo(xa + (xb - xa) * 0.35, gy + bow, xa + (xb - xa) * 0.65, gy - bow, xb, gy + bow * 0.3);
-      }
-    }
-  });
-  // A knot on about one board in nine, away from the ends.
-  for (const plank of planks) {
-    const seed = plank.row * 131 + plank.col;
-    if (hash(seed, 9) < 0.89 || plank.w < 40 || plank.h < grid.rowH * 0.8) continue;
-    const kx = plank.x + 14 + hash(seed, 10) * (plank.w - 28);
-    const ky = plank.y + plank.h * 0.5;
-    p.ellipse(kx, ky, 3.2, 1.6, rgba(shade(colours.b, -0.32), 0.35));
-    p.stroke(rgba(shade(colours.b, -0.3), 0.14), px, (c) => c.ellipse(kx, ky, 6, 3, 0, 0, Math.PI * 2));
-  }
 }
 
 /**
@@ -294,8 +269,6 @@ export function brickFace(p: Paint, area: Box, base: string, mortar: string, bri
     const bottom = b.y + b.h < area.y + area.h - 0.01 ? m / 2 : 0;
     const colour = shade(base, tone);
     p.box(b.x + left, b.y + top, b.w - left - right, b.h - top - bottom, colour, 1.2);
-    if (p.rich)
-      p.rect(b.x + left + 0.8, b.y + top, Math.max(0, b.w - left - right - 1.6), 1, rgba(shade(colour, 0.12), 0.8));
   }
 }
 
@@ -310,25 +283,23 @@ export type PathPen = Pick<
 >;
 
 export type Paint = {
-  /** A block: in the rich build softly rounded and lit from above; `SHADOW` becomes a soft shadow. */
+  /** A block: in the rich build a chunky rounded volume with its shade rim; `SHADOW` a hard cast shadow. */
   (x: number, y: number, w: number, h: number, fill: Fill): void;
   /** A sharp flat rectangle, for grids and things that tile. */
   rect(x: number, y: number, w: number, h: number, fill: Fill): void;
-  /** A rounded box, with a soft shadow under it when `lift` (its height in units) is given. */
+  /** A rounded box, with a hard cast shadow under it when `lift` (its height in units) is given. */
   box(x: number, y: number, w: number, h: number, fill: Fill, r?: Radius, lift?: number): void;
   ellipse(cx: number, cy: number, rx: number, ry: number, fill: Fill, lift?: number): void;
   /** A free shape inside `box` (which also aims its gradient and stands in for it in the flat build). */
   shape(box: Box, fill: Fill, draw: (path: PathPen) => void, lift?: number): void;
   /** Lines: grain, seams, stitching. Rich build only. */
   stroke(colour: string, width: number, draw: (path: PathPen) => void, dash?: readonly number[]): void;
-  /** A soft dark blob where a thing meets the floor (ambient occlusion). Rich build only. */
+  /** A flat dark oval where a thing meets the floor. Rich build only. */
   contact(cx: number, cy: number, rx: number, ry: number, alpha?: number): void;
-  /** A soft drop shadow for a box standing `lift` units high. */
+  /** A hard drop shadow for a box standing `lift` units high. */
   shadow(x: number, y: number, w: number, h: number, lift?: number): void;
   /** A pool of lamp light, added after the room's colour grade so it stays warm. Rich build, lamps on. */
   glow(cx: number, cy: number, r: number, colour: string, alpha: number, squash?: number): void;
-  /** Fine grain over an area (carpet, plaster, concrete). Rich build only. */
-  grain(x: number, y: number, w: number, h: number, alpha?: number): void;
   /** Paints `body` clipped to the path `draw` traces (rich build); other builds just paint it. */
   clip(draw: (path: PathPen) => void, body: () => void): void;
   /** Rich build only: paints `draw` once into a cached sprite and copies it (see `stamp`). */
@@ -363,7 +334,6 @@ const sprites = new Map<string, HTMLCanvasElement>();
 // A GPU reset wipes them blank (canvas-reset.ts): the next room paint makes them again.
 onCanvasReset(() => {
   sprites.clear();
-  noiseTile = null;
 });
 
 /** The cached sprite, or null when no canvas could be made (never cached: the next paint tries again). */
@@ -407,7 +377,6 @@ export function flatPaint(ctx: CanvasRenderingContext2D, unit: number): Paint {
     contact: none,
     shadow: (x: number, y: number, w: number, h: number) => rect(x + 3, y + 4, w, h, SHADOW),
     glow: none,
-    grain: none,
     clip: (_draw: (path: PathPen) => void, body: () => void) => body(),
     rich: false,
     scale: 1 / unit,
@@ -435,7 +404,6 @@ export function recordingPaint(out: PaintCall[], rich = true): Paint {
     shadow: (x: number, y: number, w: number, h: number) => out.push({ op: "contact", x, y, w, h, fill: SHADOW }),
     glow: (cx: number, cy: number, r: number, colour: string) =>
       out.push({ op: "glow", x: cx - r, y: cy - r, w: r * 2, h: r * 2, fill: colour }),
-    grain: () => {},
     clip: (_draw: (path: PathPen) => void, body: () => void) => body(),
     rich,
     scale: 1,
@@ -444,25 +412,8 @@ export function recordingPaint(out: PaintCall[], rich = true): Paint {
   });
 }
 
-let noiseTile: HTMLCanvasElement | null = null;
-/** A small tile of light and dark speckle on transparent, made once. */
-function noise(): HTMLCanvasElement {
-  if (noiseTile) return noiseTile;
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 96;
-  const ctx = canvas.getContext("2d");
-  if (ctx) {
-    const img = ctx.createImageData(96, 96);
-    for (let i = 0; i < img.data.length; i += 4) {
-      const v = hash(i, 7);
-      img.data[i] = img.data[i + 1] = img.data[i + 2] = v > 0.5 ? 255 : 0;
-      img.data[i + 3] = Math.abs(v - 0.5) * 2 * 255;
-    }
-    ctx.putImageData(img, 0, 0);
-  }
-  noiseTile = canvas;
-  return canvas;
-}
+/** A translucent white at most 0.35 alpha: what the old painters used for gloss spots. */
+const GLOSS = /^rgba\(255,\s*255,\s*255,\s*0?\.(?:[0-2]\d*|3[0-5]?)\)$/;
 
 export type RichOptions = {
   /** Device pixels per lobby unit; the context is already scaled by it. */
@@ -475,33 +426,87 @@ export type RichOptions = {
 export function richPaint(ctx: CanvasRenderingContext2D, options: RichOptions): { p: Paint; flush: () => void } {
   const light = options.light ?? OVERHEAD;
   const glows: (() => void)[] = [];
-  let grainPattern: CanvasPattern | null | undefined;
 
-  const style = (fill: Fill, x: number, y: number, w: number, h: number): string | CanvasGradient => {
+  /** The cel reading of a fill (see cel.ts), cached per fill object or colour. */
+  const cels = new Map<Fill, CelFill>();
+  const celOf = (fill: Fill): CelFill => {
+    let c = cels.get(fill);
+    if (!c) {
+      c = celPair(typeof fill === "string" ? [fill] : "v" in fill ? fill.v : fill.h);
+      if (cels.size > 512) cels.clear();
+      cels.set(fill, c);
+    }
+    return c;
+  };
+  const across = (fill: Fill) => typeof fill !== "string" && "h" in fill;
+
+  /**
+   * A flat paint for a fill over a box, no blending: a colour as it is; a gradient as its lit
+   * colour with the shade step as a hard band (bottom, or right for `h`) when `band`, or as hard
+   * bands of its colours. A hard-stop gradient is just two solid areas.
+   */
+  const style = (fill: Fill, x: number, y: number, w: number, h: number, band: boolean): string | CanvasGradient => {
     if (typeof fill === "string") return fill;
+    const c = celOf(fill);
     const vertical = "v" in fill;
-    const stops = vertical ? fill.v : fill.h;
+    const stops = c.kind === "bands" ? c.bands : band && c.dark ? [c.lit, c.dark] : null;
+    if (!stops) return (c as { lit: string }).lit;
     const g = vertical ? ctx.createLinearGradient(0, y, 0, y + h) : ctx.createLinearGradient(x, 0, x + w, 0);
-    stops.forEach((stop, i) => g.addColorStop(stops.length === 1 ? 0 : i / (stops.length - 1), stop));
+    // A step: the shade takes the far 30%. Bands: equal shares.
+    const cuts = c.kind === "bands" ? stops.map((_, i) => i / stops.length) : [0, 0.7];
+    stops.forEach((stop, i) => {
+      g.addColorStop(cuts[i]!, stop);
+      g.addColorStop(i + 1 < stops.length ? cuts[i + 1]! : 1, stop);
+    });
     return g;
   };
 
+  /** The lit and shade colours of a volume's fill, or null when it paints flat (translucent, bands). */
+  const stepOf = (fill: Fill, plainToo: boolean): { lit: string; dark: string } | null => {
+    if (typeof fill === "string" && !plainToo) return null;
+    if (typeof fill === "string" && !isHex(fill)) return null;
+    const c = celOf(fill);
+    return c.kind === "step" && c.dark ? { lit: c.lit, dark: c.dark } : null;
+  };
+
   const shadow = (x: number, y: number, w: number, h: number, lift = 4, alpha = 0.16) => {
-    for (const ring of shadowRings({ x, y, w, h }, lift, light, alpha)) {
-      ctx.fillStyle = `rgba(24,14,30,${ring.a})`;
-      ctx.beginPath();
-      ctx.roundRect(ring.x, ring.y, ring.w, ring.h, Math.min(ring.r, ring.w / 2, ring.h / 2));
+    const s = castShadow({ x, y, w, h }, lift, light, alpha);
+    ctx.fillStyle = `rgba(36,22,60,${s.a})`;
+    ctx.beginPath();
+    ctx.roundRect(s.x, s.y, s.w, s.h, Math.min(s.r, s.w / 2, s.h / 2));
+    ctx.fill();
+  };
+
+  const roundPath = (x: number, y: number, w: number, h: number, r: Radius) => {
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, typeof r === "number" ? Math.min(r, w / 2, h / 2) : [...r]);
+  };
+
+  /** A rounded box. A volume (a gradient fill, or `plain` for a block) gets its shade rim. */
+  const volume = (x: number, y: number, w: number, h: number, fill: Fill, r: Radius, plain: boolean) => {
+    const step = Math.min(w, h) >= 3 ? stepOf(fill, plain) : null;
+    if (!step) {
+      ctx.fillStyle = style(fill, x, y, w, h, false);
+      roundPath(x, y, w, h, r);
       ctx.fill();
+      return;
     }
+    // The shade colour fills the box, the lit colour a box pulled in from the right and bottom:
+    // a hard rim on the side away from the light, two plain fills and no clip.
+    const { sx, sy } = rimOf(w, h, across(fill));
+    ctx.fillStyle = step.dark;
+    roundPath(x, y, w, h, r);
+    ctx.fill();
+    ctx.fillStyle = step.lit;
+    const rr: Radius = typeof r === "number" ? Math.min(r, (w - sx) / 2, (h - sy) / 2) : r;
+    roundPath(x, y, w - sx, h - sy, rr);
+    ctx.fill();
   };
 
   const box = (x: number, y: number, w: number, h: number, fill: Fill, r: Radius = autoRadius(w, h), lift?: number) => {
     if (w <= 0 || h <= 0) return;
     if (lift) shadow(x, y, w, h, lift);
-    ctx.fillStyle = style(fill, x, y, w, h);
-    ctx.beginPath();
-    ctx.roundRect(x, y, w, h, typeof r === "number" ? Math.min(r, w / 2, h / 2) : [...r]);
-    ctx.fill();
+    volume(x, y, w, h, fill, r, false);
   };
 
   const block = (x: number, y: number, w: number, h: number, fill: Fill) => {
@@ -510,37 +515,52 @@ export function richPaint(ctx: CanvasRenderingContext2D, options: RichOptions): 
       shadow(x - 3, y - 4, w, h, 5);
       return;
     }
-    box(x, y, w, h, fill);
-    // Lit from above with two thin solid bands rather than a gradient: on a software canvas a
-    // gradient per block costs several times a plain fill, and hundreds of blocks add up.
-    if (typeof fill === "string" && isHex(fill) && Math.min(w, h) >= 6) {
-      const inset = Math.min(3, w / 4);
-      ctx.fillStyle = shade(fill, 0.06);
-      ctx.fillRect(x + inset, y + 0.8, w - inset * 2, Math.max(1, h * 0.14));
-      ctx.fillStyle = shade(fill, -0.06);
-      ctx.fillRect(x + inset, y + h * 0.84, w - inset * 2, h * 0.16 - 0.6);
-    }
+    if (w <= 0 || h <= 0) return;
+    // A block is a chunky volume: flat colour with its hard shade rim once it is big enough to show one.
+    volume(x, y, w, h, fill, autoRadius(w, h), Math.min(w, h) >= 6);
   };
 
   const p: Paint = Object.assign(block, {
     rect: (x: number, y: number, w: number, h: number, fill: Fill) => {
-      ctx.fillStyle = style(fill, x, y, w, h);
+      ctx.fillStyle = style(fill, x, y, w, h, true);
       ctx.fillRect(x, y, w, h);
     },
     box,
     ellipse: (cx: number, cy: number, rx: number, ry: number, fill: Fill, lift?: number) => {
+      // A faint white oval is a gloss highlight; the cel look has none.
+      if (typeof fill === "string" && GLOSS.test(fill)) return;
       if (lift) shadow(cx - rx, cy - ry, rx * 2, ry * 2, lift);
-      ctx.fillStyle = style(fill, cx - rx, cy - ry, rx * 2, ry * 2);
+      const step = Math.min(rx, ry) >= 1.5 ? stepOf(fill, false) : null;
+      ctx.fillStyle = step ? step.dark : style(fill, cx - rx, cy - ry, rx * 2, ry * 2, false);
       ctx.beginPath();
       ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+      if (!step) return;
+      // The lit part: the same oval pulled up and left, leaving a hard crescent of shade.
+      const { sx, sy } = rimOf(rx * 2, ry * 2, across(fill));
+      ctx.fillStyle = step.lit;
+      ctx.beginPath();
+      ctx.ellipse(cx - sx / 2, cy - sy / 2, rx - sx / 2, ry - sy / 2, 0, 0, Math.PI * 2);
       ctx.fill();
     },
     shape: (b: Box, fill: Fill, draw: (path: PathPen) => void, lift?: number) => {
       if (lift) shadow(b.x, b.y, b.w, b.h, lift);
-      ctx.fillStyle = style(fill, b.x, b.y, b.w, b.h);
+      const step = Math.min(b.w, b.h) >= 3 ? stepOf(fill, false) : null;
+      ctx.fillStyle = step ? step.dark : style(fill, b.x, b.y, b.w, b.h, false);
       ctx.beginPath();
       draw(ctx);
       ctx.fill();
+      if (!step) return;
+      // The lit part: the shape again, nudged up and left, inside itself; the rim left is the shade.
+      const { sx, sy } = rimOf(b.w, b.h, across(fill));
+      ctx.save();
+      ctx.clip();
+      ctx.translate(-sx, -sy);
+      ctx.fillStyle = step.lit;
+      ctx.beginPath();
+      draw(ctx);
+      ctx.fill();
+      ctx.restore();
     },
     stroke: (colour: string, width: number, draw: (path: PathPen) => void, dash?: readonly number[]) => {
       ctx.strokeStyle = colour;
@@ -553,51 +573,27 @@ export function richPaint(ctx: CanvasRenderingContext2D, options: RichOptions): 
       if (dash) ctx.setLineDash([]);
     },
     contact: (cx: number, cy: number, rx: number, ry: number, alpha = 0.28) => {
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.scale(1, ry / rx);
-      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, rx);
-      g.addColorStop(0, `rgba(30,18,10,${alpha})`);
-      g.addColorStop(0.6, `rgba(30,18,10,${alpha * 0.45})`);
-      g.addColorStop(1, "rgba(30,18,10,0)");
-      ctx.fillStyle = g;
+      // A hard flat oval of cool shade, a little smaller than the old soft blob reached.
+      ctx.fillStyle = `rgba(36,22,60,${alpha * 0.62})`;
       ctx.beginPath();
-      ctx.arc(0, 0, rx, 0, Math.PI * 2);
+      ctx.ellipse(cx, cy, rx * 0.8, ry * 0.8, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.restore();
     },
     shadow: (x: number, y: number, w: number, h: number, lift = 4) => shadow(x, y, w, h, lift),
     glow: (cx: number, cy: number, r: number, colour: string, alpha: number, squash = 0.6) => {
       if (!options.lampsOn) return;
       glows.push(() => {
+        // One hard-edged pool of light, no falloff blur.
         ctx.save();
         ctx.globalCompositeOperation = "screen";
         ctx.translate(cx, cy);
         ctx.scale(1, squash);
-        const g = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
-        g.addColorStop(0, rgba(colour, alpha));
-        g.addColorStop(0.45, rgba(colour, alpha * 0.45));
-        g.addColorStop(1, rgba(colour, 0));
-        ctx.fillStyle = g;
+        ctx.fillStyle = rgba(colour, alpha * 0.18);
         ctx.beginPath();
-        ctx.arc(0, 0, r, 0, Math.PI * 2);
+        ctx.arc(0, 0, r * 0.55, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
       });
-    },
-    grain: (x: number, y: number, w: number, h: number, alpha = 0.05) => {
-      if (grainPattern === undefined) {
-        grainPattern = ctx.createPattern(noise(), "repeat");
-        // One speckle per device pixel, whatever the scale.
-        grainPattern?.setTransform(new DOMMatrix().scale(1 / options.scale));
-      }
-      if (!grainPattern) return;
-      // Plain alpha blending: an "overlay" blend looks a touch richer but costs three times as much.
-      ctx.save();
-      ctx.globalAlpha = alpha * 0.5;
-      ctx.fillStyle = grainPattern;
-      ctx.fillRect(x, y, w, h);
-      ctx.restore();
     },
     clip: (draw: (path: PathPen) => void, body: () => void) => {
       ctx.save();
@@ -802,8 +798,8 @@ export function partPoster(p: Paint, kind: PartPoster, x: number, y: number) {
   p.box(x + 8, y + 57, 24, 2, "#8a8071", 1);
 }
 
-/** A glass sheen across a screen or window: a pale diagonal band. Rich build only. */
-export function sheen(p: Paint, x: number, y: number, w: number, h: number, alpha = 0.14) {
+/** A glass glint across a screen or window: one hard-edged pale diagonal band. Rich build only. */
+export function sheen(p: Paint, x: number, y: number, w: number, h: number, alpha = 0.1) {
   if (!p.rich) return;
   p.shape({ x, y, w, h }, `rgba(255,255,255,${alpha})`, (c) => {
     c.moveTo(x + w * 0.12, y);

@@ -13,7 +13,7 @@ import {
   recordingPaint,
   rgba,
   shade,
-  shadowRings,
+  castShadow,
   solidOf,
   topLit,
   type PaintCall,
@@ -79,23 +79,22 @@ describe("colour maths", () => {
 });
 
 describe("geometry", () => {
-  test("autoRadius is soft but never more than a quarter of the short side", () => {
+  test("autoRadius is chunky but never more than a third of the short side", () => {
     expect(autoRadius(2, 40)).toBe(0);
-    expect(autoRadius(8, 40)).toBe(2);
-    expect(autoRadius(100, 100)).toBe(3);
+    expect(autoRadius(9, 40)).toBe(3);
+    expect(autoRadius(100, 100)).toBe(5);
   });
-  test("shadow rings fall away from the light, widen and fade in total to the asked alpha", () => {
+  test("a cast shadow is one hard shape that falls away from the light, fainter under a weak sun", () => {
     const box = { x: 0, y: 0, w: 40, h: 20 };
-    const down = shadowRings(box, 4, OVERHEAD);
-    expect(down).toHaveLength(3);
-    expect(down[0]!.x).toBe(0);
-    expect(down[0]!.y).toBeGreaterThan(0);
-    expect(down[2]!.w).toBeGreaterThan(down[0]!.w);
-    expect(down.reduce((sum, ring) => sum + ring.a, 0)).toBeCloseTo(0.16);
-    const evening = shadowRings(box, 4, { dx: -1, dy: 0.8, strength: 1 });
-    expect(evening[0]!.x).toBeLessThan(0);
-    const weak = shadowRings(box, 4, { dx: 0, dy: 1, strength: 0 });
-    expect(weak[0]!.a).toBeLessThan(down[0]!.a);
+    const down = castShadow(box, 4, OVERHEAD);
+    expect(down.x).toBeLessThan(0.01);
+    expect(down.y).toBeGreaterThan(0);
+    expect(down.w).toBeGreaterThan(box.w);
+    expect(down.a).toBeCloseTo(0.16 * 0.8);
+    const evening = castShadow(box, 4, { dx: -1, dy: 0.8, strength: 1 });
+    expect(evening.x).toBeLessThan(down.x);
+    const weak = castShadow(box, 4, { dx: 0, dy: 1, strength: 0 });
+    expect(weak.a).toBeLessThan(down.a);
   });
   test("planks cover each row from edge to edge without gaps, in rows of one height", () => {
     const area = { x: 0, y: 66, w: 500, h: 200 };

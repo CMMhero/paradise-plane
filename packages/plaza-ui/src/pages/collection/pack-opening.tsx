@@ -10,7 +10,14 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { PACK_SPECS, packCategoryName, packTier, type PackCategory, type PackKind } from "@plaza/contracts";
+import {
+  PACK_SPECS,
+  packCategoryName,
+  packTier,
+  type PackCategory,
+  type PackKind,
+  type Rarity,
+} from "@plaza/contracts";
 import { CardInspector, type Inspected } from "../../components/cards/card-inspector";
 import { finishLabel, RARE_GLOW, RARITY_INFO, RARITY_ORDER, type CardDef } from "../../components/cards/card-model";
 import { CARD_BY_ID, SERIES_1, SERIES_TOTAL } from "../../components/cards/catalog";
@@ -151,23 +158,39 @@ function makeClips() {
 }
 
 /**
- * One sealed pack: the plastic wrapper, torn open by a tap or a click anywhere on it, by Enter or
- * Space when it has focus, or by dragging along the dashed line.
+ * The pack name's size in cqw: 16 for a short word, smaller for a long category name, so the
+ * condensed face (about half an em per letter) stays inside 88% of the wrapper on one line.
  */
-function SealedPack({
+export const packNameSize = (name: string): number =>
+  Math.round(Math.min(16, 88 / Math.max(1, name.length * 0.52)) * 10) / 10;
+
+/**
+ * One sealed pack: the plastic wrapper, torn open by a tap or a click anywhere on it, by Enter or
+ * Space when it has focus, or by dragging along the dashed line. The top flap lifts as the drag
+ * goes, the wrapper has a visible edge, and once torn a few cards slide out of the open mouth
+ * before the body drops away. The item packs (2.44) pass their own printed front as `face` and
+ * their kind (`wardrobe`, `gadget`, `style`) for the wrapper's colours.
+ */
+export function SealedPack({
   onTear,
   ripped,
   kind,
-  category,
-  note,
+  category = null,
+  note = null,
+  face: printed,
+  label = "Open pack",
 }: {
   onTear: () => void;
   ripped: boolean;
-  kind: PackKind;
-  category: PackCategory;
-  note: string | null;
+  kind: PackKind | string;
+  category?: PackCategory;
+  note?: string | null;
+  /** The printed front for a pack that is not a card pack; the card pack face when absent. */
+  face?: ReactNode;
+  label?: string;
 }) {
-  const face_ = PACK_FACE[kind];
+  const cardKind = (kind in PACK_FACE ? kind : "standard") as PackKind;
+  const face_ = PACK_FACE[cardKind];
   const ref = useRef<HTMLDivElement>(null);
   const tearRef = useRef<HTMLDivElement>(null);
   useTilt(ref, 0.6, !ripped);
@@ -175,27 +198,51 @@ function SealedPack({
 
   const [clips] = useState(makeClips);
 
-  const face = (
+  const packName_ = category
+    ? packCategoryName(category).toUpperCase()
+    : PACK_SPECS[cardKind].label.replace(/ pack$/i, "").toUpperCase();
+  const face = printed ? (
     <>
-      <PackCrest kind={kind} />
-      <div className="tcg-pk-mark">
-        <ParadiseMark fill="#fff" />
-      </div>
-      <div className="tcg-pk-count" aria-hidden>
-        {PACK_SPECS[kind].size}
-        <small>{PACK_SPECS[kind].sizeLabel === "God" ? "CARDS" : `CARDS · ${PACK_SPECS[kind].sizeLabel}`}</small>
+      {printed}
+      <div className="tcg-plastic" />
+      <div className="tcg-crimp tcg-t" />
+      <div className="tcg-crimp tcg-b" />
+    </>
+  ) : (
+    <>
+      <PackCrest kind={cardKind} />
+      {/* Hierarchy like a real booster: one small brand line, the pack's name biggest (sized to fit
+          its length, so it never wraps or clips), the tier under it, the counts small at the foot. */}
+      <div className="tcg-pk-brand">
+        <span className="tcg-pk-mark">
+          <ParadiseMark fill="#fff" />
+        </span>
+        <b>PARADISE TCG</b>
+        <small>· SERIES 1</small>
       </div>
       <div className="tcg-pk-logo">
-        <b>PARADISE TCG</b>
-        <small>SERIES 1 · STOCKYARD</small>
+        <b style={{ fontSize: `${packNameSize(packName_)}cqw` }}>{packName_}</b>
         <em className="tcg-pk-kind" data-testid="pack-tier">
           {category ? `${face_.badge} · ${packCategoryName(category).toUpperCase()}` : face_.badge}
         </em>
       </div>
-      <div className="tcg-pk-art">{art && <img src={cardArtUrl(art.art)} alt="" draggable={false} />}</div>
+      <div className="tcg-pk-art">
+        {art && (
+          <img
+            src={cardArtUrl(art.art)}
+            alt=""
+            draggable={false}
+            // A missing file shows the empty window, never a broken-image icon.
+            onError={(event) => (event.currentTarget.style.visibility = "hidden")}
+          />
+        )}
+      </div>
       <div className="tcg-pk-foot">
-        {category ? `${packCategoryName(category).toUpperCase()} ONLY · ` : ""}
-        {PACK_SPECS[kind].size} CARDS PER PACK
+        <small>
+          {category ? `${packCategoryName(category).toUpperCase()} ONLY · ` : ""}
+          {PACK_SPECS[cardKind].size} CARDS PER PACK
+          {PACK_SPECS[cardKind].sizeLabel === "God" ? "" : ` · SIZE ${PACK_SPECS[cardKind].sizeLabel}`}
+        </small>
         <span>{note ?? face_.foot}</span>
       </div>
       <div className="tcg-plastic" />
@@ -212,6 +259,7 @@ function SealedPack({
     if (!tear) return;
     tear.style.transition = "width .3s";
     tear.style.width = "0";
+    ref.current?.style.setProperty("--tp", "0");
     setTimeout(() => (tear.style.transition = ""), 300);
   };
   const down = (event: React.PointerEvent<HTMLDivElement>) => {
@@ -243,6 +291,9 @@ function SealedPack({
     const rect = pack.getBoundingClientRect();
     const progress = Math.min(1, Math.max(0, Math.abs(event.clientX - state.startX) / (rect.width * 0.8)));
     tear.style.width = `${progress * 100}%`;
+    // The flap lifts from the side the tear started on, more the further it goes.
+    pack.style.setProperty("--tp", progress.toFixed(3));
+    pack.style.setProperty("--td", event.clientX < state.startX ? "-1" : "1");
     if (event.clientX < state.startX) {
       tear.style.left = "auto";
       tear.style.right = "0";
@@ -300,13 +351,13 @@ function SealedPack({
     <div
       ref={ref}
       className={`tcg-pack${ripped ? " tcg-ripped" : ""}`}
-      style={{ "--px": 0.5, "--py": 0.5, "--tear": `${PACK_TEAR}%` } as CSSProperties}
+      style={{ "--px": 0.5, "--py": 0.5, "--tear": `${PACK_TEAR}%`, "--tp": 0, "--td": 1 } as CSSProperties}
       data-testid="sealed-pack"
       data-kind={kind}
-      data-tier={packTier(kind)}
+      data-tier={printed ? undefined : packTier(cardKind)}
       role="button"
       tabIndex={ripped ? -1 : 0}
-      aria-label="Open pack"
+      aria-label={label}
       aria-disabled={ripped || undefined}
       onPointerDown={down}
       onPointerMove={move}
@@ -315,6 +366,14 @@ function SealedPack({
       onKeyDown={key}
     >
       <div className="tcg-tilt">
+        {/* The wrapper's thickness: the same outline a little behind and below, in shadow. */}
+        <div className="tcg-pk-edge" style={{ clipPath: clips.body }} aria-hidden />
+        {/* What waits inside: card backs that slide out of the mouth once it is open. */}
+        <div className="tcg-pk-mouth" aria-hidden>
+          <span />
+          <span />
+          <span />
+        </div>
         <div className="tcg-pk tcg-pk-body" style={{ clipPath: clips.body }}>
           {face}
         </div>
@@ -330,7 +389,18 @@ function SealedPack({
   );
 }
 
-/** The card on top of the stack: it enters, takes a tap, a click, a swipe or a key, and flies off. */
+/**
+ * How long the top card waits face down before it flips: a beat for commons; for the rare ones the
+ * build-up (the back glows and quivers) lasts until the stage's peak (`ENTRANCE`), so the flip lands
+ * with the chime and the burst. A tap flips it at once.
+ */
+export const FLIP_AFTER_MS = (rarity: Rarity): number => ENTRANCE[rarity]?.[1] ?? (rarity === "uncommon" ? 360 : 280);
+
+/**
+ * The card on top of the stack: it arrives face down, flips to its face (sooner on a tap), then
+ * takes a tap, a click, a swipe or a key, and flies off. Without `reveal` (reduced motion) it lands
+ * face up.
+ */
 function StackCard({
   dealt,
   entering,
@@ -338,6 +408,7 @@ function StackCard({
   held,
   depth,
   top,
+  reveal,
   onNext,
 }: {
   dealt: Dealt;
@@ -346,12 +417,31 @@ function StackCard({
   held: boolean;
   depth: number;
   top: boolean;
+  reveal: boolean;
   onNext: (card: HTMLElement, direction: number) => boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const { pull, card } = dealt;
   const glow = RARE_GLOW[pull.rarity];
   const color = typeof glow === "string" ? glow : "#ff9ad5";
+  const level = rareLevel(pull.rarity);
+  // Face up once it has flipped; cards under the top one show their backs.
+  const [flipped, setFlipped] = useState(!reveal);
+  const down = !flipped || !top;
+  useEffect(() => {
+    if (ref.current) ref.current.dataset.facedown = top && down ? "1" : "";
+  }, [top, down]);
+  useEffect(() => {
+    if (!top || flipped) return;
+    const element = ref.current;
+    const flip = () => setFlipped(true);
+    const timer = setTimeout(flip, FLIP_AFTER_MS(pull.rarity));
+    element?.addEventListener("tcg-reveal", flip);
+    return () => {
+      clearTimeout(timer);
+      element?.removeEventListener("tcg-reveal", flip);
+    };
+  }, [top, flipped, pull.rarity]);
 
   useEffect(() => {
     const element = ref.current;
@@ -384,6 +474,14 @@ function StackCard({
       down = false;
       element.dataset.drag = "";
       const velocity = dx / Math.max(1, performance.now() - t0);
+      if (element.dataset.facedown === "1") {
+        // Still face down: any press turns it over now instead of sending it away.
+        element.style.transition = "transform .3s ease-out";
+        element.style.transform = "";
+        resetTilt(element);
+        element.dispatchEvent(new Event("tcg-reveal"));
+        return;
+      }
       if (Math.abs(dx) < 8) {
         onNext(element, 1);
         return;
@@ -396,7 +494,8 @@ function StackCard({
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Enter" || e.key === " " || e.key === "ArrowRight") {
         e.preventDefault();
-        onNext(element, 1);
+        if (element.dataset.facedown === "1") element.dispatchEvent(new Event("tcg-reveal"));
+        else onNext(element, 1);
       }
     };
     element.addEventListener("pointerdown", onDown);
@@ -423,7 +522,15 @@ function StackCard({
       tilt={0.9}
       interactive={top}
       focusable={top}
-      className={[entering && `tcg-enter-${pull.rarity}`, rise && "tcg-rise", held && "tcg-held"]
+      down={down}
+      className={[
+        // Face-down cards build up on their back and flash on the flip instead of the old entrance.
+        entering && !reveal && `tcg-enter-${pull.rarity}`,
+        rise && "tcg-rise",
+        held && "tcg-held",
+        top && down && level >= 0 && (level >= 2 ? "tcg-glow-big" : "tcg-glow-rare"),
+        top && flipped && reveal && level >= 0 && "tcg-revealed",
+      ]
         .filter(Boolean)
         .join(" ")}
       style={{
@@ -541,8 +648,8 @@ function Stage({
         restart(flash, "tcg-go");
       }
       later(() => whoosh(true), 380);
-      later(() => setWrapperOff(true), 420);
-      later(() => setPackGone(true), 1300);
+      later(() => setWrapperOff(true), reduced ? 0 : 760);
+      later(() => setPackGone(true), reduced ? 0 : 1400);
     },
     [later, opening, kind, reduced],
   );
@@ -607,6 +714,11 @@ function Stage({
 
   const next = useCallback(
     (element: HTMLElement, direction: number) => {
+      // A card still face down turns over first; the next tap sends it away.
+      if (element.dataset.facedown === "1") {
+        element.dispatchEvent(new Event("tcg-reveal"));
+        return true;
+      }
       const now = performance.now();
       if (!canAdvance(flowRef.current, now)) return false;
       // Record the tap now, not on the next render: a click that bubbles from the same press must
@@ -758,6 +870,7 @@ function Stage({
                 entering={top && level >= 0 && doneIndex !== flow.index}
                 rise={!risen && level < 0}
                 held={level >= 0 && !top}
+                reveal={!reduced && !instant}
                 onNext={next}
               />
             );

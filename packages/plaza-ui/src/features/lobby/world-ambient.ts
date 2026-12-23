@@ -130,13 +130,22 @@ function canvas(w: number, h: number, paint: (g: Ctx) => void): HTMLCanvasElemen
   return c;
 }
 
+/**
+ * A round sprite in hard rings (the cel look: no falloff blur). Each stop's colour fills out to
+ * the next stop's radius; the last stop is the edge.
+ */
 function radialSprite(size: number, stops: readonly (readonly [number, string])[]) {
   return canvas(size, size, (g) => {
     const r = size / 2;
-    const grad = g.createRadialGradient(r, r, 0, r, r, r);
-    for (const [at, colour] of stops) grad.addColorStop(at, colour);
-    g.fillStyle = grad;
-    g.fillRect(0, 0, size, size);
+    for (let i = 0; i < stops.length - 1; i++) {
+      const outer = stops[i + 1]![0];
+      g.fillStyle = stops[i]![1];
+      g.beginPath();
+      g.arc(r, r, r * outer, 0, Math.PI * 2);
+      // Rings from the inside out would cover each other: punch the inner one out.
+      if (i > 0) g.arc(r, r, r * stops[i]![0], 0, Math.PI * 2, true);
+      g.fill();
+    }
   });
 }
 
@@ -146,33 +155,32 @@ function getSprites() {
   if (typeof document === "undefined") return null;
   const dot = radialSprite(16, [
     [0, "rgba(255,255,255,1)"],
-    [0.4, "rgba(255,255,255,0.55)"],
-    [1, "rgba(255,255,255,0)"],
+    [0.45, "rgba(255,255,255,0.4)"],
+    [0.8, "rgba(255,255,255,0)"],
   ]);
   const glow = radialSprite(64, [
-    [0, "rgba(255,170,70,0.9)"],
-    [0.5, "rgba(255,120,40,0.35)"],
-    [1, "rgba(255,100,30,0)"],
+    [0, "rgba(255,170,70,0.6)"],
+    [0.4, "rgba(255,120,40,0.25)"],
+    [0.85, "rgba(255,100,30,0)"],
   ]);
   const blot = radialSprite(64, [
-    [0, "rgba(0,0,0,1)"],
-    [0.6, "rgba(0,0,0,0.6)"],
-    [1, "rgba(0,0,0,0)"],
+    [0, "rgba(0,0,0,0.8)"],
+    [0.7, "rgba(0,0,0,0)"],
   ]);
-  // One flame tongue: a teardrop, white-gold at the root fading to red at the tip.
+  // One flame tongue: an orange teardrop with a hard gold core, no blend.
   const flame = canvas(16, 32, (g) => {
-    const grad = g.createLinearGradient(0, 32, 0, 0);
-    grad.addColorStop(0, "rgba(255,236,160,1)");
-    grad.addColorStop(0.35, "rgba(255,170,60,0.9)");
-    grad.addColorStop(0.75, "rgba(230,80,20,0.55)");
-    grad.addColorStop(1, "rgba(200,40,10,0)");
-    g.fillStyle = grad;
-    g.beginPath();
-    g.moveTo(1, 32);
-    g.quadraticCurveTo(0, 14, 8, 0);
-    g.quadraticCurveTo(16, 14, 15, 32);
-    g.closePath();
-    g.fill();
+    const tongue = (inset: number, colour: string) => {
+      g.fillStyle = colour;
+      g.beginPath();
+      g.moveTo(1 + inset, 32);
+      g.quadraticCurveTo(inset * 0.6, 14 + inset, 8, inset * 2.2);
+      g.quadraticCurveTo(16 - inset * 0.6, 14 + inset, 15 - inset, 32);
+      g.closePath();
+      g.fill();
+    };
+    tongue(0, "rgba(236,86,28,0.85)");
+    tongue(3.2, "rgba(255,170,60,0.95)");
+    tongue(5.4, "rgba(255,236,160,1)");
   });
   sprites = dot && flame && glow && blot ? { dot, flame, glow, blot } : null;
   return sprites;

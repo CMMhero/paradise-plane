@@ -70,6 +70,15 @@ export const AVATAR_BORDERS: readonly CosmeticDef[] = [
   item("sakura", "Sakura wreath", "epic", rule.level(L.showpiece)),
   item("radar", "Radar sweep", "legendary", rule.level(31), { animated: true }),
   item("voltage", "High voltage", "mythic", rule.level(L.eternal), { animated: true }),
+  // Packs (p244): two earned, the rest from the Style pack (`item-pack-pool.ts`).
+  item("dashed", "Dashed ring", "common", rule.always()),
+  item("sunburst", "Sunburst", "uncommon", [rule.level(8), rule.achievement("tepat-waktu")]),
+  item("vines", "Ivy vines", "common", rule.pack("border:vines")),
+  item("gears", "Gear train", "common", rule.pack("border:gears")),
+  item("neon-tube", "Neon tube", "uncommon", rule.pack("border:neon-tube"), { animated: true }),
+  item("crystal", "Crystal facets", "rare", rule.pack("border:crystal")),
+  item("galaxy", "Galaxy", "epic", rule.pack("border:galaxy"), { animated: true }),
+  item("dragon-coil", "Dragon coil", "legendary", rule.pack("border:dragon-coil"), { animated: true }),
 ];
 
 /** How the person's name is written. `plain` is the default. */
@@ -98,6 +107,13 @@ export const NAME_STYLES: readonly CosmeticDef[] = [
   item("candy", "Candy stripes", "rare", rule.level(15)),
   item("chrome", "Chrome", "legendary", rule.level(33)),
   item("glitch", "Glitch", "mythic", rule.level(L.ascendant), { animated: true }),
+  // Packs (p244).
+  item("handwritten", "Handwritten", "common", rule.level(4)),
+  item("typewriter", "Typewriter", "common", rule.pack("name_style:typewriter")),
+  item("bubble", "Bubble letters", "uncommon", rule.pack("name_style:bubble")),
+  item("frost", "Frost", "rare", rule.pack("name_style:frost")),
+  item("lava", "Lava", "epic", rule.pack("name_style:lava"), { animated: true }),
+  item("hologram", "Hologram", "legendary", rule.pack("name_style:hologram"), { animated: true }),
 ];
 
 /*
@@ -142,6 +158,21 @@ export const TITLES: readonly CosmeticDef[] = [
   earned("secret-inspector", "Secret Inspector", "epic", "pemburu-rahasia"),
   earned("straight-down-the-pipe", "Straight Down the Pipe", "epic", "hole-in-one"),
   earned("aquarium-warden", "Aquarium Warden", "rare", "penjaga-akuarium"),
+  // Packs (p244): two earned, the rest from the Style pack.
+  title("pack-rat", "Pack Rat", "common", rule.level(6)),
+  item("unboxing-expert", "Unboxing Expert", "uncommon", [rule.level(12), rule.achievement("beres")]),
+  ...(
+    [
+      ["pallet-jockey", "Pallet Jockey", "common"],
+      ["lunch-captain", "Lunch Order Captain", "common"],
+      ["stapler-keeper", "Keeper of the Stapler", "common"],
+      ["forklift-poet", "Forklift Poet", "uncommon"],
+      ["inbox-zero", "Inbox Zero Hero", "uncommon"],
+      ["night-owl", "Night Owl Engineer", "rare"],
+      ["spec-sage", "Spec Sheet Sage", "rare"],
+      ["loading-bay-legend", "Legend of the Loading Bay", "epic"],
+    ] as const
+  ).map(([id, name, rarity]) => title(id, name, rarity, rule.pack(`title:${id}`))),
 ];
 
 /** The frame and effect of the profile card. `default` is the card as it was. */
@@ -181,6 +212,13 @@ export const PROFILE_BACKGROUNDS: readonly CosmeticDef[] = [
   item("sunset", "Sunset", "rare", rule.level(L.expert)),
   item("arcade", "Retro arcade", "rare", rule.level(15)),
   item("cyber", "Cyber grid", "epic", rule.level(L.mythic), { animated: true }),
+  // Packs (p244).
+  item("stripes", "Awning stripes", "common", rule.always()),
+  item("honeycomb", "Honeycomb", "common", rule.pack("background:honeycomb")),
+  item("clouds", "Clouds", "common", rule.pack("background:clouds"), { animated: true }),
+  item("mosaic", "Mosaic tiles", "uncommon", rule.pack("background:mosaic")),
+  item("circuit", "Circuit board", "rare", rule.pack("background:circuit"), { animated: true }),
+  item("nebula", "Nebula", "epic", rule.pack("background:nebula"), { animated: true }),
 ];
 
 export const COSMETICS: Record<CosmeticKind, readonly CosmeticDef[]> = {

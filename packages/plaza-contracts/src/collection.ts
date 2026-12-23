@@ -1,3 +1,4 @@
+import { ITEM_PACK_KINDS } from "./item-pack-pool.ts";
 import { z } from "zod";
 import { Achievement } from "./achievements.ts";
 import { PinnedBadge } from "./public.ts";
@@ -25,6 +26,7 @@ export const UnlockRuleSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("trophy"), place: z.union([z.literal(1), z.literal(2), z.literal(3)]) }),
   z.object({ kind: z.literal("season_rank"), rank: z.int() }),
   z.object({ kind: z.literal("season"), season: z.enum(SEASON_IDS) }),
+  z.object({ kind: z.literal("pack"), pack: z.enum(ITEM_PACK_KINDS), item: z.string() }),
 ]);
 
 /** One collectible: what it is, whether the person has it, and what opens it. */
@@ -98,6 +100,8 @@ export const CollectionMe = z.object({
     season_rank: z.int().nullable(),
     badges: z.array(z.string()),
     seasons: z.array(z.string()),
+    /** Pack item keys owned (2.44). */
+    pack_items: z.array(z.string()).default([]),
   }),
   equipped: EquippedStyles,
   /** Per section, plus `overall` (everything counted once). */

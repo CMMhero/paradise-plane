@@ -20,8 +20,8 @@ describe("level XP on screen", () => {
   test("the level card shows the total, the level, what is left and where it came from", () => {
     const shown = text(renderToStaticMarkup(<LevelCard level={level} />));
     expect(shown).toContain("55 level XP");
-    expect(shown).toContain("Level 2");
-    expect(shown).toContain("41 XP to level 3");
+    expect(shown).toContain("Level 3");
+    expect(shown).toContain("7 XP to level 4");
     expect(shown).toMatch(/Work 0 .*Achievements 35 .*Games 20/);
   });
 
@@ -43,7 +43,9 @@ describe("level XP on screen", () => {
 
   test("a won game shows +N level XP; a win past the cap says so; nothing before a win", () => {
     expect(text(renderToStaticMarkup(<GameXpNote xp={15} />))).toContain("+15 level XP");
-    expect(text(renderToStaticMarkup(<GameXpNote xp={0} />))).toContain("today's game XP is used up");
+    expect(text(renderToStaticMarkup(<GameXpNote xp={0} />))).toContain(
+      "the game XP for today or this week is used up",
+    );
     expect(renderToStaticMarkup(<GameXpNote xp={null} />)).toBe("");
     expect(renderToStaticMarkup(<GameXpNote />)).toBe("");
   });
@@ -65,7 +67,7 @@ describe("level XP on screen", () => {
       renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}>{node}</QueryClientProvider>);
     const shown = text(withClient(<PeopleList entries={[]} me={me} caption="c" empty="e" level={level} />));
     expect(shown).toContain("Boards rank work XP only");
-    expect(shown).toContain("level 2 with 55 level XP");
+    expect(shown).toContain("level 3 with 55 level XP");
     expect(text(withClient(<PeopleList entries={[]} me={me} caption="c" empty="e" />))).not.toContain("level XP");
   });
 });

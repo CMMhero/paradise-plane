@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Button } from "../../components/ui/button";
 import { useHostLobbyTools, type HostLobbyTools, type HostSticky } from "../../host-lobby-tools";
 import { safeHref } from "../../lib/safe-href";
+import { celShade } from "./cel";
 import { rgba, shade } from "./room-art-kit";
 import { PAD } from "./room-art-stickies";
 import { padKey, padLook, stickyMotion } from "./stickies";
@@ -96,10 +97,7 @@ export const drawStickyPad: NonNullable<ObjectHandler["draw"]> = (ctx, o, now) =
   }
 
   // The sheet, its corner cut where it folds back.
-  const sheet = ctx.createLinearGradient(sx, sy, sx, sy + h);
-  sheet.addColorStop(0, shade(look.paper, 0.05));
-  sheet.addColorStop(1, look.paper);
-  ctx.fillStyle = sheet;
+  ctx.fillStyle = look.paper;
   ctx.beginPath();
   ctx.moveTo(sx, sy);
   ctx.lineTo(sx + w, sy);
@@ -126,10 +124,8 @@ export const drawStickyPad: NonNullable<ObjectHandler["draw"]> = (ctx, o, now) =
   // The curl: the sheet's underside folded back over it, its tip lifted towards the middle.
   const tipX = rx - fold * 1.05;
   const tipY = sy + h - fold * 1.05 - lift;
-  const under = ctx.createLinearGradient(rx, sy + h, tipX, tipY);
-  under.addColorStop(0, shade(look.paper, -0.04));
-  under.addColorStop(1, shade(look.paper, 0.16));
-  ctx.fillStyle = under;
+  // The underside in the flat shade tone (the cel look: one hard step, no blend).
+  ctx.fillStyle = celShade(look.paper, 0.14);
   ctx.beginPath();
   ctx.moveTo(rx, ry);
   ctx.quadraticCurveTo(rx - fold * 0.35, ry - lift * 0.4, tipX, tipY);

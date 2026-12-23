@@ -34,6 +34,7 @@ import { HAND_REST_X, HAND_REST_Y } from "./figure-draw";
 import type { throwPlane as ThrowPlane } from "./world-fx";
 import { CUBE_CYCLE, drawCubeState, nextCubeTwist, RubikCube, solvedState, storedTwist } from "./rubik-cube";
 import { chance, playFrame, readPlay, say, sendPlay, writePlay } from "./world-play";
+import { PACK_ITEM_ART } from "./item-art-packs";
 
 /**
  * world-fx.ts imports room-art.ts, which would make this module part of an import cycle with it (the wall audit
@@ -125,7 +126,7 @@ const PET_LINES = ["Yum!", "Purr...", "Again!", "Level up!", "Hi!", "Zzz... huh?
 export const hoopScores = (seed: string): boolean => chance(`${seed}:hoop`) < 0.75;
 
 /** The prompt's verb for using the item in hand. */
-export const itemVerb = (item: Pick<InventoryItemDef, "play">): string => VERBS[item.play];
+export const itemVerb = (item: Pick<InventoryItemDef, "play" | "verb">): string => item.verb ?? VERBS[item.play];
 
 const pick = <T>(list: readonly T[], seed: string): T => list[Math.floor(chance(seed) * list.length) % list.length]!;
 
@@ -258,6 +259,12 @@ function run(play: Play) {
     say(`${item.emoji} ${line}`, overHead(from), SHOW_MS, now);
     return;
   }
+  if (item.lines && item.lines.length > 0) {
+    // Pack items (p244) with their own words: the play's motion still runs from `live`.
+    if (item.play === "duck") squeak();
+    say(pick(item.lines, key), overHead(from), item.play === "ball8" ? 2_800 : 1_800, now);
+    return;
+  }
   switch (item.play) {
     case "duck":
       squeak(item.id === "golden-duck");
@@ -379,6 +386,11 @@ let solvedCube: Uint8Array | null = null;
  * spin) or 0 at rest. Used for the sprites, the live frames and the panel's previews.
  */
 export function paintItem(ctx: Ctx, item: Pick<InventoryItemDef, "id" | "play">, t = 0) {
+  const own = PACK_ITEM_ART[item.id];
+  if (own) {
+    own(ctx, t);
+    return;
+  }
   const wave = t > 0 ? Math.sin(t * Math.PI) : 0;
   switch (item.play) {
     case "duck":

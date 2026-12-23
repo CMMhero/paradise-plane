@@ -18,9 +18,9 @@ export const TAG_HALF_PX = 44;
 export const TAG_HEIGHT_PX = 18;
 /** The extra line a title adds to the tag. */
 const TITLE_HEIGHT_PX = 11;
-/** How far above the feet the tag's bottom edge sits, in avatar radii (standing; seated is lower). */
+/** The tag's band above the feet, in avatar radii: low enough for a seated tag, high enough for a standing one. */
 const TAG_BOTTOM_R = 1.75;
-const TAG_TOP_R = 2.05;
+const TAG_TOP_R = 2.17;
 
 /** Whether `p` (room units) lands on the name tag of someone standing or sitting at `pos`. */
 function onTag({ sub, pos }: Placed, p: Point, scale: number): boolean {

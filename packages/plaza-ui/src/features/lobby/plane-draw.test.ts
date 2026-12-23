@@ -117,7 +117,7 @@ describe("through a window", () => {
     const { ctx, calls } = recorder();
     drawPlaneInGlass(ctx, GLASS, skyAt(now), now, false);
     expect(calls.fill).toBe(1);
-    expect(calls.stroke).toBe(3);
+    expect(calls.stroke).toBe(1);
     expect(calls.save).toBe(1);
     expect(calls.restore).toBe(1);
   });
@@ -171,9 +171,9 @@ describe("on the ground", () => {
     return r;
   };
 
-  test("a shadow in full sun: two soft passes of one path, state saved and restored", () => {
+  test("a shadow in full sun: one hard pass of the path, state saved and restored", () => {
     const r = draw(flying(12));
-    expect(r.calls.fill).toBe(2);
+    expect(r.calls.fill).toBe(1);
     expect(r.calls.save).toBe(1);
     expect(r.calls.restore).toBe(1);
   });

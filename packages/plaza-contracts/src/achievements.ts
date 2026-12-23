@@ -12,9 +12,11 @@ export const PLACE_TIER = { 1: 160, 2: 80, 3: 40 } as const satisfies Record<num
 /**
  * Level XP an achievement tier pays once, when it is first reached. It counts toward the Plaza
  * level (so the lobby's locked looks and rooms) but never toward season XP, flange classes or
- * leaderboards, which stay a measure of work.
+ * leaderboards, which stay a measure of work. 5, 10 and 20 since 2.44 (was 10, 25 and 50): with the
+ * cheaper level curve the old amounts made a collection of badges worth as many levels as months of work
+ * (docs/xp-curve.md). It is read when the level is worked out, so the change applies to awards already held.
  */
-export const ACHIEVEMENT_TIER_XP = { 40: 10, 80: 25, 160: 50 } as const satisfies Record<BadgeTier, number>;
+export const ACHIEVEMENT_TIER_XP = { 40: 5, 80: 10, 160: 20 } as const satisfies Record<BadgeTier, number>;
 
 export const MAX_PINNED = 3;
 

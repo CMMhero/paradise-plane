@@ -105,7 +105,7 @@ function planePath(ctx: Ctx, s: number) {
 }
 
 /**
- * The plane's shadow on the ground of an outdoor room: soft and low-contrast, a touch stretched,
+ * The plane's shadow on the ground of an outdoor room: one hard low-contrast shape, a touch stretched,
  * thrown away from the sun. Call before the people. Nothing when no flight is on, the sun is too
  * weak (night, heavy cloud) or `still` (reduced motion).
  */
@@ -123,10 +123,8 @@ export function drawPlaneShadow(ctx: Ctx, width: number, height: number, sky: Sk
   ctx.translate(track.x + sky.sunDir.x * cast, track.y + cast * 0.6);
   ctx.rotate(f.heading);
   ctx.scale(length, 1);
-  ctx.fillStyle = `rgba(10,22,12,${alpha * 0.4})`;
-  planePath(ctx, 1.22);
-  ctx.fill();
-  ctx.fillStyle = `rgba(10,22,12,${alpha})`;
+  // One hard silhouette in the cool shade tone, no soft halo.
+  ctx.fillStyle = `rgba(24,20,52,${alpha})`;
   planePath(ctx, 1);
   ctx.fill();
   ctx.restore();
@@ -160,17 +158,15 @@ export function drawPlaneInGlass(
   ctx.translate(x, y);
   ctx.scale(f.dir, 1);
   if (body > 0.02) {
-    // The contrail: three fading strokes behind it, only as long as the flight has run.
+    // The contrail: one flat stroke behind it, only as long as the flight has run.
     const tail = Math.min(18, f.progress * reach);
     ctx.lineCap = "round";
     ctx.lineWidth = 1.1;
-    for (let i = 0; i < 3; i++) {
-      ctx.strokeStyle = `rgba(255,255,255,${(0.34 - i * 0.1) * body})`;
-      ctx.beginPath();
-      ctx.moveTo(-3 - (tail * i) / 3, 0.2);
-      ctx.lineTo(-3 - (tail * (i + 1)) / 3, 0.2);
-      ctx.stroke();
-    }
+    ctx.strokeStyle = `rgba(255,255,255,${0.3 * body})`;
+    ctx.beginPath();
+    ctx.moveTo(-3, 0.2);
+    ctx.lineTo(-3 - tail, 0.2);
+    ctx.stroke();
     ctx.fillStyle = `rgba(52,62,82,${0.82 * body})`;
     // Seen from far below: wings across, nose along the way it flies.
     planePathSmall(ctx);

@@ -11,6 +11,7 @@ import type {
   LobbyNose,
 } from "@plaza/contracts";
 import { alpha, ball, lighten, lum, shade } from "./figure-kit";
+import { PACK_BROWS, PACK_CHEEKS, PACK_EYES, PACK_HAIR, PACK_MOUTHS } from "./figure-head-packs";
 
 /**
  * The head's own parts for the character model (`figure-draw.ts`): hair, the drawn face (eyes,
@@ -32,7 +33,7 @@ type Ctx = CanvasRenderingContext2D;
 const TAU = Math.PI * 2;
 const SIDES = [-1, 1] as const;
 
-function dot(ctx: Ctx, x: number, y: number, r: number, fill: string) {
+export function dot(ctx: Ctx, x: number, y: number, r: number, fill: string) {
   ctx.fillStyle = fill;
   ctx.beginPath();
   ctx.arc(x, y, r, 0, TAU);
@@ -58,8 +59,15 @@ export type Hair = {
   deep: string;
   /** The layered highlight. */
   sheen: string;
-  /** Strand lines. */
+  /** Strand lines (see-through in the chunky cel look: hair has no thin lines). */
   strand: string;
+  /** The flat shade that splits hair into big locks. */
+  lock: string;
+  /**
+   * The second flat tone, kept close to the hair colour (a touch lighter on dark hair, darker on
+   * light hair): it marks where locks part at the tips, never a pale patch.
+   */
+  tone: string;
   /** The skull cap's fill: lit from the upper left. */
   fill: CanvasGradient | string;
   /** Hanging hair behind the head: a shade deeper toward the ends. */
@@ -96,17 +104,31 @@ export type HairStyle = {
 };
 
 /** A mirrored hairline from half of one: right temple to the middle, then the same back out. */
-function sym(...half: number[]): number[] {
+export function sym(...half: number[]): number[] {
   const out = half.slice();
   for (let i = half.length - 4; i >= 0; i -= 2) out.push(-half[i]!, half[i + 1]!);
   return out;
 }
 
 /** Moves to (or lines to) the first point and runs a soft curve through the rest (midpoint quadratics). */
-function smooth(c: Ctx, pts: readonly number[], r: number, mx: number, sharp: boolean, start: boolean) {
+function smooth(c: Ctx, pts: readonly number[], r: number, mx: number, sharp: boolean, start: boolean, locks = false) {
   const n = pts.length / 2;
   if (start) c.moveTo(pts[0]! * r * mx, pts[1]! * r);
   else c.lineTo(pts[0]! * r * mx, pts[1]! * r);
+  if (locks && !sharp && n >= 3) {
+    // A fringe of chunky locks: each stretch of the hairline bulges down into a rounded lock,
+    // the locks meeting in small notches.
+    for (let i = 1; i < n; i++) {
+      const x0 = pts[(i - 1) * 2]! * r * mx;
+      const y0 = pts[(i - 1) * 2 + 1]! * r;
+      const x1 = pts[i * 2]! * r * mx;
+      const y1 = pts[i * 2 + 1]! * r;
+      const len = Math.hypot(x1 - x0, y1 - y0);
+      const dip = Math.min(r * 0.16, len * 0.42);
+      c.quadraticCurveTo((x0 + x1) / 2 + (x1 - x0) * 0.12, (y0 + y1) / 2 + dip, x1, y1);
+    }
+    return;
+  }
   if (sharp || n < 3) {
     for (let i = 1; i < n; i++) c.lineTo(pts[i * 2]! * r * mx, pts[i * 2 + 1]! * r);
     return;
@@ -156,6 +178,9 @@ function lineOf(st: HairStyle, h: Hair): { pts: readonly number[]; mx: number } 
   return h.sideways ? { pts: profileOf(st), mx: h.side } : { pts: st.line, mx: 1 };
 }
 
+/** Styles whose hairline is cut into chunky fringe locks (not buzz cuts, rows or slicked hair). */
+const locky = (st: HairStyle) => !st.thin && st.texture !== "buzz" && st.texture !== "rows" && st.texture !== "slick";
+
 /** Everything above and behind the hairline, as one closed path (to fill or clip). */
 function hairRegion(c: Ctx, st: HairStyle, h: Hair, dy = 0) {
   const { r } = h;
@@ -168,7 +193,7 @@ function hairRegion(c: Ctx, st: HairStyle, h: Hair, dy = 0) {
   c.moveTo(fx * r * 3, pts[1]! * r + dy);
   c.save();
   c.translate(0, dy);
-  smooth(c, pts, r, mx, st.sharp === true, false);
+  smooth(c, pts, r, mx, st.sharp === true, false, locky(st));
   c.restore();
   // A profile closes round the back of the head; a front view round the far temple.
   const ex = h.sideways ? -mx * r * 3 : lx * r * 3;
@@ -185,48 +210,71 @@ function strands(c: Ctx, st: HairStyle, h: Hair) {
   const n = pts.length / 2;
   const px = h.sideways ? -h.side * 0.15 * r : (st.part ?? 0) * r;
   const py = -r * 1.02;
-  c.lineCap = "round";
   if (st.texture === "buzz" || st.texture === "rows") return;
+  c.fillStyle = h.lock;
   if (st.texture === "curly" || st.texture === "coily") {
-    // Little curls over the whole cap: a light arc over a dark one.
-    const k = st.texture === "coily" ? 0.08 : 0.1;
-    for (let i = 0; i < CURL_DOTS.length; i += 2) {
-      const x = CURL_DOTS[i]! * r;
-      const y = CURL_DOTS[i + 1]! * r - r * 0.1;
-      c.strokeStyle = h.strand;
-      c.lineWidth = 0.55;
-      c.beginPath();
-      c.arc(x, y + 0.35, r * k, 0.2, Math.PI - 0.2);
-      c.stroke();
-      c.strokeStyle = alpha(h.light, 0.5);
-      c.lineWidth = 0.45;
-      c.beginPath();
-      c.arc(x, y - 0.2, r * k * 0.8, Math.PI + 0.5, TAU - 0.5);
-      c.stroke();
-    }
+    // Curls read from the bumpy outline (`curlRim`), not from spots on the cap.
     return;
   }
-  const wave = st.texture === "wavy" ? r * 0.12 : 0;
-  c.strokeStyle = h.strand;
-  c.lineWidth = st.texture === "slick" ? 0.55 : 0.5;
+  // Big locks: two or three angular wedges of shade fanning from the parting to the hairline,
+  // splitting the cap into a few chunky sculpted pieces.
+  const wave = st.texture === "wavy" ? r * 0.08 : 0;
   c.beginPath();
-  for (let i = 0; i < n; i++) {
+  for (const t of LOCK_AT) {
+    const i = Math.min(n - 1, Math.max(1, Math.round(t * (n - 1))));
     const tx = pts[i * 2]! * r * mx;
     const ty = pts[i * 2 + 1]! * r;
-    // Every strand bows out from the parting, a little wavier for waves.
-    const cx = (px + tx) / 2 + (tx - px) * 0.25 + (i % 2 === 0 ? wave : -wave);
-    const cy = Math.min(py, ty) - r * 0.08;
-    c.moveTo(px + (tx - px) * 0.12, py + (ty - py) * 0.12);
-    c.quadraticCurveTo(cx, cy, tx + (px - tx) * 0.06, ty - r * 0.04);
+    const nx = pts[(i - 1) * 2]! * r * mx;
+    const ny = pts[(i - 1) * 2 + 1]! * r;
+    const bx = (tx + nx) / 2;
+    const by = (ty + ny) / 2;
+    const cx = (px + bx) / 2 + (bx - px) * 0.2 + wave;
+    const cy = Math.min(py, by) - r * 0.02;
+    c.moveTo(px + (bx - px) * 0.18, py + (by - py) * 0.18);
+    c.quadraticCurveTo(cx, cy, bx - r * 0.09, by + r * 0.02);
+    c.lineTo(bx + r * 0.09, by + r * 0.02);
+    c.quadraticCurveTo(cx + r * 0.06, cy + r * 0.04, px + (bx - px) * 0.18, py + (by - py) * 0.18);
   }
-  c.stroke();
+  c.fill();
 }
 
-/** Spots for curls on a cap, in head radii. */
-const CURL_DOTS = [
-  -0.62, -0.42, -0.3, -0.62, 0.05, -0.7, 0.4, -0.6, 0.7, -0.38, -0.82, -0.05, -0.45, -0.25, -0.1, -0.4, 0.25, -0.35,
-  0.6, -0.12, 0.85, 0.02, -0.2, -0.88, 0.25, -0.88,
-] as const;
+/** Where the locks part at the nape seen from behind, x in head radii. */
+const BACK_TIPS = [-0.5, -0.05, 0.42] as const;
+
+/** Where along the hairline the lock wedges land (0 one temple, 1 the other). */
+const LOCK_AT = [0.3, 0.55, 0.8] as const;
+
+/** Bumps round the crown of curly hair, in radians from the viewer's left round the top. */
+const CURL_RIM = [3.3, 3.75, 4.2, 4.65, 5.1, 5.55, 6.0] as const;
+
+/** Curly hair's outline: a few bumps in the hair colour round the crown, under the cap's edge. */
+function curlRim(c: Ctx, st: HairStyle, h: Hair) {
+  const { r } = h;
+  const g = r * (1 + st.vol) - r * 0.06;
+  const cy = -r * st.vol * 0.4;
+  c.fillStyle = h.fill;
+  c.beginPath();
+  for (const a of CURL_RIM) {
+    const x = Math.cos(a) * g;
+    const y = cy + Math.sin(a) * g;
+    c.moveTo(x + r * 0.2, y);
+    c.arc(x, y, r * 0.2, 0, TAU);
+  }
+  c.fill();
+}
+
+/**
+ * Where locks part at the tips: short wedges up from the hair's lower edge at `xs`, `len` tall and
+ * `w` wide at the base, in the second tone. Adds to the current path.
+ */
+function tipParts(c: Ctx, xs: readonly number[], bottom: number, len: number, w: number) {
+  for (const x of xs) {
+    c.moveTo(x - w / 2, bottom);
+    c.quadraticCurveTo(x - w * 0.1, bottom - len * 0.5, x + w * 0.15, bottom - len);
+    c.quadraticCurveTo(x + w * 0.1, bottom - len * 0.45, x + w / 2, bottom);
+    c.closePath();
+  }
+}
 
 /** Stipple for buzz cuts and shaved sides, in head radii. */
 const STIPPLE = [
@@ -234,22 +282,13 @@ const STIPPLE = [
   -0.48, 0.32, -0.4, -0.6, -0.08, 0.6, -0.12,
 ] as const;
 
-/** The layered sheen: a soft band, then two brighter strand-shaped glints inside it. */
+/** The cel highlight: one flat, chunky lit band on the crown, no gloss streaks. */
 function sheen(c: Ctx, h: Hair, cx: number, cy: number, rad: number, a0: number, a1: number) {
   c.lineCap = "round";
-  c.strokeStyle = alpha(h.sheen, 0.35);
-  c.lineWidth = h.r * 0.2;
+  c.strokeStyle = alpha(h.sheen, 0.22);
+  c.lineWidth = h.r * 0.16;
   c.beginPath();
   c.arc(cx, cy, rad, a0, a1);
-  c.stroke();
-  c.strokeStyle = alpha(h.sheen, 0.75);
-  c.lineWidth = h.r * 0.06;
-  const span = a1 - a0;
-  c.beginPath();
-  c.arc(cx, cy, rad, a0 + span * 0.08, a0 + span * 0.42);
-  c.stroke();
-  c.beginPath();
-  c.arc(cx, cy, rad - h.r * 0.05, a0 + span * 0.55, a0 + span * 0.82);
   c.stroke();
 }
 
@@ -277,16 +316,19 @@ function capHair(c: Ctx, st: HairStyle, h: Hair) {
     else if (st.texture === "buzz" || st.thin) stipple(c, h);
     else if (st.texture === "curly" || st.texture === "coily") strands(c, st, h);
     else {
-      c.strokeStyle = h.strand;
-      c.lineWidth = 0.5;
+      // From behind: one plain mass flowing down from the crown, parted into locks only at its
+      // tips by a few short wedges a touch off the hair colour.
+      c.fillStyle = h.tone;
       c.beginPath();
-      for (let i = -3; i <= 3; i++) {
-        c.moveTo(i * r * 0.05, -r * 0.62);
-        c.quadraticCurveTo(i * r * 0.32, -r * 0.1, i * r * 0.26, y);
-      }
-      c.stroke();
+      tipParts(
+        c,
+        BACK_TIPS.map((x) => x * r),
+        y + r * 0.2,
+        r * 0.55,
+        r * 0.22,
+      );
+      c.fill();
     }
-    if (!st.thin) sheen(c, h, -r * 0.1, -r * 0.1, r * 0.72, Math.PI * 1.12, Math.PI * 1.5);
     c.restore();
     return;
   }
@@ -307,16 +349,12 @@ function capHair(c: Ctx, st: HairStyle, h: Hair) {
     const tilt = h.sideways ? -h.side * r * 0.12 : -r * 0.05;
     sheen(c, h, tilt, -r * 0.05, r * 0.78, Math.PI * 1.1, Math.PI * 1.46);
   }
-  // The rim: a darker edge just inside the hairline and round the outside.
-  c.strokeStyle = alpha(h.deep, 0.5);
-  c.lineWidth = 1.1;
+  // A crisp hairline: a thin deeper edge just inside it, no rim round the outside.
+  c.strokeStyle = alpha(h.deep, 0.35);
+  c.lineWidth = 0.7;
   c.beginPath();
   const { pts, mx } = lineOf(st, h);
-  smooth(c, pts, r, mx, st.sharp === true, true);
-  c.stroke();
-  outerPath(c, h, st.vol);
-  c.strokeStyle = alpha(h.deep, 0.45);
-  c.lineWidth = 1.2;
+  smooth(c, pts, r, mx, st.sharp === true, true, locky(st));
   c.stroke();
   c.restore();
 }
@@ -354,40 +392,38 @@ function rows(c: Ctx, h: Hair, fromBehind: boolean) {
   }
 }
 
-/** Paints a closed path as hanging hair: the deeper fill, strands down its length and a glint. */
+/** Where the hanging locks part at their tips, across the hair's width (0 one side, 1 the other). */
+const HANG_TIPS = [0.3, 0.52, 0.72] as const;
+const HANG_TIPS_FRONT = [0.12, 0.88] as const;
+
+/** Paints a closed path as hanging hair: a flat fill split into three chunky locks by wedges of shade. */
 function hangPaint(c: Ctx, h: Hair, x0: number, x1: number, y0: number, y1: number) {
   c.fillStyle = h.hang;
   c.fill();
   c.save();
   c.clip();
-  c.strokeStyle = h.strand;
-  c.lineWidth = 0.5;
-  c.lineCap = "round";
+  // The locks part only at the ends: a few short wedges up from the tips, a touch off the hair
+  // colour. Head on, the body hides the middle, so they sit at the edges that show.
+  c.fillStyle = h.tone;
   c.beginPath();
   const w = x1 - x0;
-  for (let i = 1; i < 6; i++) {
-    const x = x0 + (w * i) / 6;
-    c.moveTo(x, y0);
-    c.quadraticCurveTo(x + w * 0.04, (y0 + y1) / 2, x - w * 0.02, y1);
-  }
-  c.stroke();
-  c.strokeStyle = alpha(h.sheen, 0.45);
-  c.lineWidth = h.r * 0.07;
-  c.beginPath();
-  c.moveTo(x0 + w * 0.3, y0 + (y1 - y0) * 0.2);
-  c.lineTo(x0 + w * 0.32, y0 + (y1 - y0) * 0.55);
-  c.stroke();
+  const len = Math.min((y1 - y0) * 0.32, h.r * 0.6);
+  tipParts(
+    c,
+    (h.facing === "down" ? HANG_TIPS_FRONT : HANG_TIPS).map((k) => x0 + w * k),
+    y1 + 1,
+    len,
+    w * 0.09,
+  );
+  c.fill();
   c.restore();
-  c.strokeStyle = alpha(h.deep, 0.4);
-  c.lineWidth = 0.7;
-  c.stroke();
 }
 
 /**
  * Hair hanging behind the head from the crown down to `bottom`, `width` radii either side, its
  * ends cut `ends` ("blunt", "soft" round, "wavy", "points" for layers).
  */
-function hang(c: Ctx, h: Hair, bottom: number, width: number, ends: "blunt" | "soft" | "wavy" | "points") {
+export function hang(c: Ctx, h: Hair, bottom: number, width: number, ends: "blunt" | "soft" | "wavy" | "points") {
   const { r } = h;
   const shift = h.sideways ? -h.side * r * 0.22 : 0;
   const w = width * r;
@@ -418,29 +454,21 @@ function hang(c: Ctx, h: Hair, bottom: number, width: number, ends: "blunt" | "s
 }
 
 /** A round mass of hair (bun, pom, curl): fill, a swirl and a glint. */
-function knot(c: Ctx, h: Hair, x: number, y: number, rad: number) {
+export function knot(c: Ctx, h: Hair, x: number, y: number, rad: number) {
   c.beginPath();
   c.arc(x, y, rad, 0, TAU);
   c.fillStyle = h.fill;
   c.fill();
-  c.strokeStyle = alpha(h.deep, 0.5);
-  c.lineWidth = 0.7;
-  c.stroke();
-  c.strokeStyle = h.strand;
-  c.lineWidth = 0.5;
+  // One chunky fold: a flat wedge in the second tone wrapping round the lower right.
+  c.fillStyle = h.tone;
   c.beginPath();
-  c.arc(x + rad * 0.1, y + rad * 0.1, rad * 0.55, Math.PI * 0.9, Math.PI * 2.2);
-  c.stroke();
-  c.strokeStyle = alpha(h.sheen, 0.7);
-  c.lineWidth = rad * 0.22;
-  c.lineCap = "round";
-  c.beginPath();
-  c.arc(x, y, rad * 0.62, Math.PI * 1.1, Math.PI * 1.45);
-  c.stroke();
+  c.arc(x, y, rad, Math.PI * -0.1, Math.PI * 0.75);
+  c.quadraticCurveTo(x + rad * 0.25, y + rad * 0.2, x + rad * 0.98, y - rad * 0.1);
+  c.fill();
 }
 
 /** A hair tie: a small band in an accent colour. */
-function tie(c: Ctx, x: number, y: number, w: number, rot: number) {
+export function tie(c: Ctx, x: number, y: number, w: number, rot: number) {
   c.save();
   c.translate(x, y);
   c.rotate(rot);
@@ -454,7 +482,7 @@ function tie(c: Ctx, x: number, y: number, w: number, rot: number) {
 }
 
 /** A tail of hair (ponytail, pigtail) hanging from (x, y), `len` long, swinging `rot`. */
-function tail(c: Ctx, h: Hair, x: number, y: number, len: number, w: number, rot: number) {
+export function tail(c: Ctx, h: Hair, x: number, y: number, len: number, w: number, rot: number) {
   const { r } = h;
   c.save();
   c.translate(x, y);
@@ -470,7 +498,7 @@ function tail(c: Ctx, h: Hair, x: number, y: number, len: number, w: number, rot
 }
 
 /** A plait: alternating lobes down from (x, y). */
-function braid(c: Ctx, h: Hair, x: number, y: number, len: number, w: number) {
+export function braid(c: Ctx, h: Hair, x: number, y: number, len: number, w: number) {
   const n = 5;
   const step = len / n;
   for (let i = 0; i < n; i++) {
@@ -494,7 +522,7 @@ function braid(c: Ctx, h: Hair, x: number, y: number, len: number, w: number) {
 }
 
 /** Spiky tufts round the crown. */
-function spikes(c: Ctx, h: Hair, angles: readonly number[], reach: number, base: number) {
+export function spikes(c: Ctx, h: Hair, angles: readonly number[], reach: number, base: number) {
   const { r } = h;
   const tilt = h.sideways ? -h.side * 0.35 : 0;
   c.beginPath();
@@ -523,10 +551,10 @@ function spikes(c: Ctx, h: Hair, angles: readonly number[], reach: number, base:
 
 const SPIKE_ANGLES = [-2.7, -2.2, -1.75, -1.3, -0.85, -0.4] as const;
 const CURL_RING = [-2.95, -2.55, -2.15, -1.78, -1.4, -1.02, -0.62, -0.22] as const;
-const AFRO_RING = [-3.05, -2.6, -2.15, -1.7, -1.25, -0.8, -0.35, 0.1, 0.55, 1.0, 2.15, 2.6] as const;
+const AFRO_RING = [-3.0, -2.35, -1.7, -1.05, -0.4, 0.25, 0.9, 2.25] as const;
 
 /** Lumpy round mass (curls, afro): circles round a ring, then the middle filled. */
-function puff(c: Ctx, h: Hair, cy: number, ring: number, bump: number, angles: readonly number[]) {
+export function puff(c: Ctx, h: Hair, cy: number, ring: number, bump: number, angles: readonly number[]) {
   const { r } = h;
   c.beginPath();
   for (const a of angles) {
@@ -578,7 +606,7 @@ function bristles(c: Ctx, h: Hair, x0: number, x1: number, y: number, len: numbe
 }
 
 /** A piece laid over the skull cap, seen from every side (the cap would otherwise hide it). */
-function overCap(draw: (c: Ctx, h: Hair) => void): Pick<HairStyle, "front" | "back" | "overFromBehind"> {
+export function overCap(draw: (c: Ctx, h: Hair) => void): Pick<HairStyle, "front" | "back" | "overFromBehind"> {
   return {
     front: draw,
     overFromBehind: true,
@@ -595,7 +623,7 @@ const FADE = sym(0.95, -0.12, 0.8, -0.44, 0.42, -0.6, 0, -0.62);
  * Draws in head radii, the side views mirrored so that +x is always the face. Pieces built this way
  * are one filled shape from the hairline to the top, so nothing floats above or behind the skull.
  */
-function inHeadUnits(c: Ctx, h: Hair, draw: (view: "front" | "side" | "back") => void) {
+export function inHeadUnits(c: Ctx, h: Hair, draw: (view: "front" | "side" | "back") => void) {
   c.save();
   c.scale(h.sideways ? h.side * h.r : h.r, h.r);
   draw(h.sideways ? "side" : h.facing === "up" ? "back" : "front");
@@ -603,7 +631,7 @@ function inHeadUnits(c: Ctx, h: Hair, draw: (view: "front" | "side" | "back") =>
 }
 
 /** Fills the current path (in head radii) as hair, with the usual rim. */
-function fillHair(c: Ctx, h: Hair) {
+export function fillHair(c: Ctx, h: Hair) {
   c.closePath();
   c.save();
   c.scale(1 / (h.sideways ? h.side * h.r : h.r), 1 / h.r);
@@ -615,8 +643,13 @@ function fillHair(c: Ctx, h: Hair) {
   c.stroke();
 }
 
-/** A few lit strands: each is a start, a bend and an end (head radii). */
-function combLines(c: Ctx, h: Hair, ...curves: readonly (readonly [number, number, number, number, number, number])[]) {
+/** Lit strands are left out of the chunky cel look; the styles still name them. */
+export function combLines(
+  c: Ctx,
+  h: Hair,
+  ...curves: readonly (readonly [number, number, number, number, number, number])[]
+) {
+  if (CHUNKY) return;
   c.strokeStyle = alpha(h.sheen, 0.6);
   c.lineWidth = 0.06;
   c.lineCap = "round";
@@ -647,22 +680,6 @@ function curlMass(c: Ctx, h: Hair) {
     // The ragged lower edge, curl by curl.
     for (let i = 1; i <= 6; i++) c.quadraticCurveTo(0.96 - (i - 0.5) * 0.32, low + 0.16, 0.96 - i * 0.32, low);
     fillHair(c, h);
-    c.strokeStyle = alpha(h.sheen, 0.55);
-    c.lineWidth = 0.065;
-    for (const [x, y] of [
-      [-0.66, -0.78],
-      [-0.3, -0.98],
-      [0.1, -1.04],
-      [0.5, -0.9],
-      [-0.42, -0.66],
-      [0, -0.74],
-      [0.42, -0.64],
-      [0.74, -0.66],
-    ] as const) {
-      c.beginPath();
-      c.arc(x, y, 0.13, Math.PI * 0.75, Math.PI * 2.1);
-      c.stroke();
-    }
   });
 }
 
@@ -741,21 +758,17 @@ function waves(c: Ctx, h: Hair) {
     c.clip();
     c.lineCap = "round";
     const cy = view === "back" ? -0.55 : -1.08;
-    for (let ring = 1; ring <= 5; ring++) {
-      for (const [dy, tone, width] of [
-        [0, alpha(h.deep, 0.75), 0.08],
-        [0.08, alpha(h.sheen, 0.4), 0.05],
-      ] as const) {
-        c.strokeStyle = tone;
-        c.lineWidth = width;
-        c.beginPath();
-        for (let k = 0; k <= 48; k++) {
-          const a = (k / 48) * Math.PI * 2;
-          const rad = ring * 0.22 + Math.sin(k * 1.7) * 0.03;
-          c.lineTo(Math.cos(a) * rad * 1.2, cy + dy + Math.sin(a) * rad * 0.8);
-        }
-        c.stroke();
+    // Three broad ripples in the second tone: they read at lobby size where fine rings blur.
+    c.strokeStyle = h.tone;
+    c.lineWidth = 0.13;
+    for (let ring = 1; ring <= 3; ring++) {
+      c.beginPath();
+      for (let k = 0; k <= 48; k++) {
+        const a = (k / 48) * Math.PI * 2;
+        const rad = ring * 0.36 + Math.sin(k * 1.7) * 0.03;
+        c.lineTo(Math.cos(a) * rad * 1.2, cy + Math.sin(a) * rad * 0.8);
       }
+      c.stroke();
     }
   });
 }
@@ -872,6 +885,7 @@ function pompadour(c: Ctx, h: Hair) {
 }
 
 export const HAIR: Record<Exclude<LobbyHair, "none">, HairStyle> = {
+  ...PACK_HAIR,
   buzz: {
     line: sym(0.95, -0.12, 0.78, -0.46, 0.4, -0.62, 0, -0.64),
     nape: 0.42,
@@ -967,15 +981,7 @@ export const HAIR: Record<Exclude<LobbyHair, "none">, HairStyle> = {
     texture: "coily",
     back(c, h) {
       const { r } = h;
-      puff(c, h, -r * 0.25, 1.18, 0.34, AFRO_RING);
-      c.save();
-      c.clip();
-      c.fillStyle = alpha(h.light, 0.18);
-      for (let i = 0; i < AFRO_RING.length; i += 2) {
-        const a = AFRO_RING[i]!;
-        dot(c, Math.cos(a) * r * 1.05, -r * 0.25 + Math.sin(a) * r * 1.05, r * 0.16, alpha(h.light, 0.2));
-      }
-      c.restore();
+      puff(c, h, -r * 0.25, 1.2, 0.42, AFRO_RING);
     },
   },
   mohawk: {
@@ -1317,15 +1323,13 @@ export const HAIR: Record<Exclude<LobbyHair, "none">, HairStyle> = {
         if (h.sideways && s === h.side) continue;
         const x = h.sideways ? -h.side * r * 0.7 : s * r * 1.05;
         // A corkscrew: overlapping coils that narrow toward the end.
-        for (let i = 0; i < 6; i++) {
-          const rad = r * (0.34 - i * 0.03);
+        // Five fat coils, alternating the two flat tones: chunky, no outlines.
+        for (let i = 0; i < 5; i++) {
+          const rad = r * (0.4 - i * 0.035);
           c.beginPath();
-          c.ellipse(x + (i % 2 ? 1 : -1) * r * 0.1, r * (-0.1 + i * 0.27), rad, rad * 0.62, i % 2 ? 0.5 : -0.5, 0, TAU);
-          c.fillStyle = i % 2 ? h.base : h.dark;
+          c.ellipse(x + (i % 2 ? 1 : -1) * r * 0.08, r * (-0.1 + i * 0.3), rad, rad * 0.72, i % 2 ? 0.5 : -0.5, 0, TAU);
+          c.fillStyle = i % 2 ? h.tone : h.fill;
           c.fill();
-          c.strokeStyle = alpha(h.sheen, 0.5);
-          c.lineWidth = 0.6;
-          c.stroke();
         }
       }
     },
@@ -1519,9 +1523,12 @@ function lockPaint(c: Ctx, h: Hair) {
   c.stroke();
 }
 
-/** The colours and gradients for one head of hair. */
+/** Hair as a few chunky sculpted pieces: no thin strand lines anywhere. */
+const CHUNKY = true;
+
+/** The colours for one head of hair (`_c` stays for callers; the cel look needs no gradients). */
 export function hairOf(
-  c: Ctx,
+  _c: Ctx,
   colour: string,
   shape: LobbyAvatar["shape"],
   facing: LobbyFacing,
@@ -1531,13 +1538,10 @@ export function hairOf(
   const r = 12.96;
   const l = lum(colour);
   const light = lighten(colour, l < 0.2 ? 0.3 : 0.38);
-  const fill = c.createRadialGradient(-r * 0.4, -r * 0.85, r * 0.1, 0, -r * 0.1, r * 1.65);
-  fill.addColorStop(0, lighten(colour, l < 0.2 ? 0.14 : 0.18));
-  fill.addColorStop(0.5, colour);
-  fill.addColorStop(1, shade(colour, -0.18));
-  const hang = c.createLinearGradient(0, -r, 0, r * 1.8);
-  hang.addColorStop(0, shade(colour, -0.06));
-  hang.addColorStop(1, shade(colour, -0.24));
+  // Hair is a solid sculpted volume in the cel look: flat fills, the head sprite's light pass
+  // adding the one shade step. Very dark hair is lifted a touch so its shapes still read.
+  const fill = l < 0.1 ? lighten(colour, 0.15) : colour;
+  const hang = shade(fill, -0.05);
   return {
     r,
     shape,
@@ -1550,7 +1554,9 @@ export function hairOf(
     dark: shade(colour, -0.16),
     deep: shade(colour, l > 0.6 ? -0.42 : -0.3),
     sheen: lighten(colour, l < 0.15 ? 0.42 : 0.55),
-    strand: alpha(shade(colour, l > 0.6 ? -0.34 : -0.22), 0.5),
+    strand: CHUNKY ? "rgba(0,0,0,0)" : alpha(shade(colour, l > 0.6 ? -0.34 : -0.22), 0.3),
+    lock: alpha(shade(fill, l > 0.6 ? -0.3 : l < 0.15 ? -0.17 : -0.2), 0.9),
+    tone: l < 0.42 ? lighten(fill, l < 0.15 ? 0.12 : 0.08) : shade(fill, -0.09),
     fill,
     hang,
     shadow: alpha(shade(skin, -0.35), 0.35),
@@ -1565,6 +1571,7 @@ export function hairBack(c: Ctx, st: HairStyle, h: Hair) {
 /** Over the head: the skull cap, what sticks up, the front pieces; from behind, hanging hair over all. */
 export function hairFront(c: Ctx, st: HairStyle, h: Hair) {
   if (st.top && !h.capped && h.facing !== "up") st.top(c, h);
+  if (!h.capped && (st.texture === "curly" || st.texture === "coily")) curlRim(c, st, h);
   capHair(c, st, h);
   if (h.facing === "up") {
     if (st.top && !h.capped) st.top(c, h);
@@ -1609,16 +1616,8 @@ function ear(c: Ctx, x: number, y: number, e: number, size: number, pointy: bool
     c.closePath();
   } else c.ellipse(x, y, r * 0.2, r * 0.25, e * 0.15, 0, TAU);
   c.fill();
-  c.strokeStyle = alpha(shade(head, -0.4), 0.3);
-  c.lineWidth = 0.6;
-  c.stroke();
-  // The inner fold: a darker curve and a lit rim.
-  c.strokeStyle = alpha(shade(head, -0.28), 0.8);
-  c.lineWidth = 0.8;
-  c.beginPath();
-  c.arc(x + e * r * 0.02, y + r * 0.02, r * 0.11, e > 0 ? -1.4 : Math.PI - 1.7, e > 0 ? 1.7 : Math.PI + 1.4);
-  c.stroke();
-  ball(c, x + e * r * 0.02, y + r * 0.04, r * 0.06, r * 0.08, alpha(shade(head, -0.2), 0.6), null);
+  // The inner fold: one flat darker shape, no rim.
+  ball(c, x + e * r * 0.03, y + r * 0.03, r * 0.09, r * 0.13, alpha(shade(head, -0.22), 0.55), null);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1650,8 +1649,9 @@ const MOUTH = "#6b1d2a";
 const TONGUE = "#f2788f";
 const WHITE = "#fdfbf7";
 
+/** Eyes set wide apart, the chibi look. */
 export function eyeX(fc: Face, side: number) {
-  return fc.dx * 1.15 + side * fc.r * (fc.dx === 0 ? 0.36 : 0.3);
+  return fc.dx * 1.15 + side * fc.r * (fc.dx === 0 ? 0.42 : 0.35);
 }
 const EYE_Y = 0.04;
 export const BROW_Y = -0.36;
@@ -1688,37 +1688,22 @@ const BEARD_OVER_MOUTH: ReadonlySet<LobbyBeard> = new Set([
 ]);
 
 /** Eyes drawn already shut or as lines: a blink would change nothing. */
-const NO_BLINK: ReadonlySet<LobbyEyes> = new Set(["happy", "sleepy", "calm", "squint", "cross", "spiral"]);
+const NO_BLINK: ReadonlySet<LobbyEyes> = new Set([
+  "happy",
+  "sleepy",
+  "calm",
+  "squint",
+  "cross",
+  "spiral",
+  "tired",
+  "glow",
+]);
 
-/** An iris with its pupil and catch-lights, clipped to whatever path is current by the caller. */
-function iris(c: Ctx, fc: Face, x: number, y: number, rad: number, big = false) {
-  const col = fc.iris;
-  c.fillStyle = col;
-  c.beginPath();
-  c.arc(x, y, rad, 0, TAU);
-  c.fill();
-  if (fc.tinted) {
-    // A darker ring and a lighter glow low in the iris: how a coloured eye reads at this size.
-    c.strokeStyle = shade(col, -0.3);
-    c.lineWidth = rad * 0.28;
-    c.beginPath();
-    c.arc(x, y, rad * 0.86, 0, TAU);
-    c.stroke();
-    c.fillStyle = alpha(lighten(col, 0.4), 0.55);
-    c.beginPath();
-    c.ellipse(x, y + rad * 0.45, rad * 0.55, rad * 0.32, 0, 0, TAU);
-    c.fill();
-    dot(c, x, y, rad * (big ? 0.4 : 0.45), PUPIL);
-  }
-  dot(c, x + rad * 0.38, y - rad * 0.42, rad * (big ? 0.38 : 0.34), "#ffffff");
-  dot(c, x - rad * 0.36, y + rad * 0.4, rad * 0.14, "rgba(255,255,255,0.85)");
-}
-
-/** The classic glossy eye: a tall oval (in the iris colour when one is picked) with a catch-light. */
+/** The classic eye: a simple solid dark oval (in the iris colour when one is picked), one tiny catch-light. */
 function glossy(c: Ctx, fc: Face, x: number, y: number, s: number) {
-  const k = fc.deep ? 1.12 : 1;
-  const w = s * 0.92 * k;
-  const h = s * 1.3 * k;
+  const k = fc.deep ? 1.1 : 1;
+  const w = s * 0.78 * k;
+  const h = s * 1.12 * k;
   c.fillStyle = fc.tinted ? fc.iris : PUPIL;
   c.beginPath();
   c.ellipse(x, y, w, h, 0, 0, TAU);
@@ -1736,8 +1721,7 @@ function glossy(c: Ctx, fc: Face, x: number, y: number, s: number) {
     c.ellipse(x, y - h * 0.05, w * 0.48, h * 0.5, 0, 0, TAU);
     c.fill();
   }
-  dot(c, x + s * 0.34, y - s * 0.48, s * 0.4, "#ffffff");
-  dot(c, x - s * 0.3, y + s * 0.5, s * 0.14, "rgba(255,255,255,0.8)");
+  dot(c, x + s * 0.26, y - s * 0.42, s * 0.22, "rgba(255,255,255,0.9)");
 }
 
 /** An almond eye shape: corners at ±w, upper lid height `top`, lower `bot`, the outer corner lifted `lift`. */
@@ -1752,7 +1736,7 @@ function almondPath(c: Ctx, x: number, y: number, w: number, top: number, bot: n
 }
 
 /** An eye with a white, an iris and an upper lid line; `lash` adds flicks at the outer corner. */
-function openEye(
+export function openEye(
   c: Ctx,
   fc: Face,
   x: number,
@@ -1771,26 +1755,26 @@ function openEye(
     hood?: number;
   },
 ) {
-  const w = s * o.w;
-  almondPath(c, x, y, w, s * o.top, s * o.bot, side, s * o.lift);
-  c.fillStyle = WHITE;
+  // Simple cel eyes: the eye's shape filled solid dark (or in the picked iris colour), one small
+  // catch-light; the shapes, lids and lashes keep each style its own.
+  const w = s * o.w * 0.82;
+  almondPath(c, x, y, w, s * o.top * 0.85, s * o.bot * 0.85, side, s * o.lift);
+  c.fillStyle = fc.tinted ? fc.iris : PUPIL;
   c.fill();
   c.save();
   c.clip();
-  iris(c, fc, x + fc.dx * 0.1, y + s * 0.08, s * o.iris);
+  if (fc.tinted) dot(c, x + fc.dx * 0.1, y + s * 0.1, s * o.iris * 0.5, PUPIL);
+  dot(c, x + s * 0.3, y - s * 0.35, s * 0.26, "rgba(255,255,255,0.9)");
   if (o.hood) {
     // A heavy lid: skin over the top of the eye.
     c.fillStyle = shade(fc.head, -0.06);
     c.fillRect(x - w * 1.5, y - s * 3, w * 3, s * 3 - s * o.top * (1 - o.hood) * 0.9);
   }
-  // A soft shadow under the upper lid.
-  c.fillStyle = "rgba(60,30,20,0.18)";
-  c.fillRect(x - w * 1.5, y - s * o.top - s * 0.2, w * 3, s * 0.55);
   c.restore();
   // The upper lid line, thicker toward the outer corner.
   c.strokeStyle = fc.deep ? PUPIL : fc.ink;
   c.lineCap = "round";
-  c.lineWidth = s * o.lid;
+  c.lineWidth = s * o.lid * 0.8;
   const ox = x + side * w;
   const ix = x - side * w;
   const ty = o.hood ? y - s * o.top * (1 - o.hood) * 0.95 : y - s * o.top;
@@ -1814,13 +1798,6 @@ function openEye(
       c.moveTo(lx, ly);
       c.lineTo(lx + side * s * 0.45, ly - s * 0.55);
     }
-    c.stroke();
-  }
-  if (fc.deep) {
-    // A light edge on the white so it reads on deep skin.
-    almondPath(c, x, y, w, s * o.top, s * o.bot, side, s * o.lift);
-    c.strokeStyle = "rgba(255,245,235,0.4)";
-    c.lineWidth = 0.5;
     c.stroke();
   }
   c.lineCap = "butt";
@@ -1851,7 +1828,7 @@ function lidArc(c: Ctx, fc: Face, x: number, y: number, s: number, down: boolean
 
 /** One eye at (x, y); `side` is -1 for the left eye. `s` is the eye's radius. */
 /** A short open stroke through `pts` (x, y pairs) in the face's ink. */
-function inkLine(c: Ctx, colour: string, width: number, ...pts: number[]) {
+export function inkLine(c: Ctx, colour: string, width: number, ...pts: number[]) {
   c.strokeStyle = colour;
   c.lineWidth = width;
   c.lineCap = "round";
@@ -1864,6 +1841,7 @@ function inkLine(c: Ctx, colour: string, width: number, ...pts: number[]) {
 }
 
 const EYES: Record<LobbyEyes, (c: Ctx, fc: Face, x: number, y: number, s: number, side: number) => void> = {
+  ...PACK_EYES,
   squint(c, fc, x, y, s, side) {
     inkLine(c, fc.ink, 1.3, x + side * s, y - s * 0.95, x - side * s * 0.8, y, x + side * s, y + s * 0.95);
   },
@@ -2029,7 +2007,7 @@ function blinkingEye(c: Ctx, fc: Face, eyes: LobbyEyes, x: number, y: number, s:
 }
 
 /** A tapered brow: thick at the inner end, `arch` up in the middle, `tilt` lifting the inner end. */
-function brow(
+export function brow(
   c: Ctx,
   fc: Face,
   x: number,
@@ -2056,6 +2034,7 @@ function brow(
 }
 
 const BROWS: Record<Exclude<LobbyBrows, "none">, (c: Ctx, fc: Face, x: number, y: number, side: number) => void> = {
+  ...PACK_BROWS,
   unibrow(c, fc, x, y, side) {
     const mid = (eyeX(fc, -1) + eyeX(fc, 1)) / 2;
     inkLine(c, fc.brow, 2, x + side * fc.r * 0.2, y + 0.3, x, y - 0.7, mid, y + 0.2);
@@ -2177,7 +2156,7 @@ const NOSES: Record<Exclude<LobbyNose, "none">, (c: Ctx, fc: Face, x: number, y:
 /** Lips with some colour: the skin pulled toward rose. */
 const lipTone = (head: string) => (lum(head) > 0.45 ? "#d9707c" : shade(head, -0.12));
 
-function smileArc(c: Ctx, fc: Face, x: number, y: number, w: number, lw = 1.3) {
+export function smileArc(c: Ctx, fc: Face, x: number, y: number, w: number, lw = 1.3) {
   c.strokeStyle = fc.lips;
   c.lineWidth = lw;
   c.lineCap = "round";
@@ -2188,6 +2167,7 @@ function smileArc(c: Ctx, fc: Face, x: number, y: number, w: number, lw = 1.3) {
 }
 
 const MOUTHS: Record<LobbyMouth, (c: Ctx, fc: Face, x: number, y: number, w: number) => void> = {
+  ...PACK_MOUTHS,
   buck(c, fc, x, y, w) {
     smileArc(c, fc, x, y, w);
     c.fillStyle = WHITE;
@@ -2414,17 +2394,15 @@ function star(c: Ctx, x: number, y: number, o: number, fill: string) {
 }
 
 /** A face extra: under the eyes (blush, paint) and/or over them (liner, patch). `hides` keeps one eye shut under a patch. */
-type Extra = {
+export type Extra = {
   under?: (c: Ctx, fc: Face, x: number, y: number, side: number) => void;
   over?: (c: Ctx, fc: Face, x: number, y: number, side: number) => void;
   hides?: number;
 };
 
-function blush(c: Ctx, fc: Face, x: number, y: number) {
-  const g = c.createRadialGradient(x, y, 0, x, y, fc.r * 0.22);
-  g.addColorStop(0, fc.deep ? "rgba(220,90,110,0.45)" : "rgba(240,100,130,0.45)");
-  g.addColorStop(1, "rgba(240,100,130,0)");
-  c.fillStyle = g;
+/** Rosy cheeks: a flat, hard-edged oval, stronger than the everyday warmth (`skinShading`). */
+export function blush(c: Ctx, fc: Face, x: number, y: number) {
+  c.fillStyle = fc.deep ? "rgba(214,84,104,0.42)" : "rgba(240,102,124,0.42)";
   c.beginPath();
   c.ellipse(x, y, fc.r * 0.24, fc.r * 0.16, 0, 0, TAU);
   c.fill();
@@ -2440,6 +2418,7 @@ function freckles(c: Ctx, fc: Face, x: number, y: number) {
 }
 
 const CHEEKS: Record<Exclude<LobbyCheeks, "none">, Extra> = {
+  ...PACK_CHEEKS,
   blush: { under: (c, fc, x, y) => blush(c, fc, x, y) },
   freckles: { under: (c, fc, x, y) => freckles(c, fc, x, y) },
   "blush-freckles": {
@@ -2578,11 +2557,8 @@ const STUBBLE = [
 ] as const;
 
 /** A tone of the facial hair, a little softer than the hair itself. */
-function beardFill(c: Ctx, fc: Face, y0: number, y1: number) {
-  const g = c.createLinearGradient(0, y0, 0, y1);
-  g.addColorStop(0, shade(fc.hair, 0.05));
-  g.addColorStop(1, shade(fc.hair, -0.15));
-  return g;
+function beardFill(_c: Ctx, fc: Face, _y0: number, _y1: number): string {
+  return shade(fc.hair, -0.04);
 }
 
 function moustacheShape(c: Ctx, fc: Face, x: number, w: number, h: number, curl: number, droop: number) {
@@ -2758,6 +2734,22 @@ function withMood(a: LobbyAvatar, mood: FigureMood): LobbyAvatar {
   }
 }
 
+/**
+ * The everyday nose of the cel look: a small flat wedge of shade, its lit side open, so every
+ * drawn face has one even without a nose picked.
+ */
+function wedgeNose(c: Ctx, fc: Face, x: number, y: number) {
+  const dir = fc.dx < 0 ? -1 : 1;
+  const k = fc.r * 0.09;
+  c.fillStyle = alpha(shade(fc.head, fc.deep ? -0.16 : -0.24), 0.8);
+  c.beginPath();
+  c.moveTo(x + dir * k * 0.15, y - k * 1.3);
+  c.quadraticCurveTo(x + dir * k * 1.1, y + k * 0.4, x + dir * k * 0.55, y + k * 0.85);
+  c.lineTo(x - dir * k * 0.55, y + k * 0.85);
+  c.quadraticCurveTo(x + dir * k * 0.2, y + k * 0.3, x + dir * k * 0.15, y - k * 1.3);
+  c.fill();
+}
+
 /** A frown, for the sad mood. */
 function frown(c: Ctx, fc: Face, x: number, y: number, w: number) {
   c.strokeStyle = fc.lips;
@@ -2769,17 +2761,17 @@ function frown(c: Ctx, fc: Face, x: number, y: number, w: number) {
   c.lineCap = "butt";
 }
 
-/** Soft warmth on the cheeks and a little shade under the brow line: the skin, not a flat disc. */
+/** Everyday rosy cheeks: small flat pink ovals under the eyes, hard edged like the rest of the cel look. */
 function skinShading(c: Ctx, fc: Face) {
   const { r } = fc;
+  c.fillStyle = fc.deep ? "rgba(206,86,96,0.2)" : "rgba(238,110,118,0.24)";
+  c.beginPath();
   for (const side of SIDES) {
-    const x = eyeX(fc, side) + side * r * 0.18;
-    const g = c.createRadialGradient(x, r * 0.34, 0, x, r * 0.34, r * 0.3);
-    g.addColorStop(0, fc.deep ? "rgba(200,80,80,0.12)" : "rgba(235,110,110,0.14)");
-    g.addColorStop(1, "rgba(235,110,110,0)");
-    c.fillStyle = g;
-    c.fillRect(x - r * 0.3, r * 0.04, r * 0.6, r * 0.6);
+    const x = eyeX(fc, side) + side * r * 0.1;
+    c.moveTo(x + r * 0.17, r * 0.33);
+    c.ellipse(x, r * 0.33, r * 0.17, r * 0.1, 0, 0, TAU);
   }
+  c.fill();
 }
 
 /** The whole drawn face, back to front: shading, extras under, facial hair, eyes, brows, nose, mouth, extras over. */
@@ -2801,6 +2793,7 @@ export function drawDrawnFace(c: Ctx, own: LobbyAvatar, fc: Face, mood: FigureMo
   }
   if (a.brows !== "none") for (const side of SIDES) BROWS[a.brows](c, fc, eyeX(fc, side), r * BROW_Y, side);
   if (a.nose !== "none") NOSES[a.nose](c, fc, dx * 1.3, r * 0.24);
+  else wedgeNose(c, fc, dx * 1.3, r * 0.22);
   if (mood === "sad") frown(c, fc, dx * 1.2, r * 0.5, r * 0.26);
   else MOUTHS[a.mouth](c, fc, dx * 1.2, r * 0.5, r * 0.26);
   if (extra?.over) for (const side of SIDES) extra.over(c, fc, eyeX(fc, side), r * 0.32, side);

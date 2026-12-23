@@ -222,15 +222,12 @@ export function drawStatusWall(ctx: CanvasRenderingContext2D, o: RoomObject, now
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
     // A steady halo, then the two turning beams.
-    const halo = ctx.createRadialGradient(b.x, b.y + 3, 0, b.x, b.y + 3, 36);
-    halo.addColorStop(0, "rgba(255,70,70,0.5)");
-    halo.addColorStop(1, "rgba(255,70,70,0)");
-    ctx.fillStyle = halo;
-    ctx.fillRect(b.x - 36, b.y - 33, 72, 72);
-    const glow = ctx.createRadialGradient(b.x, b.y + 3, 0, b.x, b.y + 3, 70);
-    glow.addColorStop(0, "rgba(255,60,60,0.45)");
-    glow.addColorStop(1, "rgba(255,60,60,0)");
-    ctx.fillStyle = glow;
+    // Flat hard-edged light: a disc and two wedges, no falloff.
+    ctx.fillStyle = "rgba(255,70,70,0.22)";
+    ctx.beginPath();
+    ctx.arc(b.x, b.y + 3, 18, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "rgba(255,60,60,0.16)";
     ctx.beginPath();
     ctx.moveTo(b.x, b.y + 3);
     ctx.arc(b.x, b.y + 3, 70, spin, spin + 0.9);

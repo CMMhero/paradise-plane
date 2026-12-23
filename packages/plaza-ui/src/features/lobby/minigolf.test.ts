@@ -416,7 +416,7 @@ describe("sizes", () => {
     ) as unknown as CanvasRenderingContext2D;
     const { drawBall } = await import("./minigolf-draw");
     drawBall(ctx, 100, 100);
-    // The ball body is the biggest arc; the highlight is smaller; the shadow is an ellipse beside it.
+    // The ball body is the biggest arc; its lit part is smaller; the shadow is an ellipse beside it.
     expect(Math.max(...arcs)).toBe(BALL_R);
     drawBall(ctx, 100, 100, 0.5);
     expect(arcs).toContain(BALL_R * 0.5);

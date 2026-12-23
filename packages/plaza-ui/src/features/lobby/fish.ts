@@ -1,4 +1,5 @@
 import { STOCK_COUNTS, type AquariumSpecies, type AquariumStock } from "@plaza/contracts";
+import { CEL_OVERLAY } from "./cel";
 import { hashSeed, rand } from "./pets";
 
 /**
@@ -788,6 +789,25 @@ function bodyPath(ctx: Ctx, L: number) {
   ctx.closePath();
 }
 
+/**
+ * The cel shade step on a body already traced by `bodyPath`: a hard band over the flank on `side`
+ * (1 the belly side in the fish's own frame), clipped to the body. One fill, no gradient.
+ */
+function celFlank(ctx: Ctx, L: number, side: number) {
+  bodyPath(ctx, L);
+  ctx.save();
+  ctx.clip();
+  ctx.fillStyle = CEL_OVERLAY;
+  ctx.beginPath();
+  ctx.moveTo(SX[0]! + L * 0.1, SY[0]! + side * SH[0]! * 0.3);
+  for (let j = 1; j < 6; j++) ctx.lineTo(SX[j]!, SY[j]! + side * SH[j]! * 0.3);
+  ctx.lineTo(SX[5]! - L * 0.1, side * L);
+  ctx.lineTo(SX[0]! + L * 0.1, side * L);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
 /** A forked or fan tail at the peduncle, flaring as it beats. */
 function tail(ctx: Ctx, f: Fish, length: number, spread: number, colour: string, still: boolean) {
   const flare = still ? 1 : 0.8 + 0.25 * Math.cos(f.phase - 5 * 0.95);
@@ -1093,6 +1113,10 @@ function drawOne(ctx: Ctx, f: Fish, alpha: number, still: boolean) {
     case "corydoras":
       drawCorydoras(ctx, f, flip, still);
       break;
+  }
+  // Every fish with a spine body takes its belly shade, the light being above the tank.
+  if (f.species !== "shrimp") celFlank(ctx, f.len, 1);
+  switch (f.species) {
     case "shrimp":
       drawShrimp(ctx, f, still);
       break;
@@ -1177,5 +1201,7 @@ export function drawKoi(
   ctx.ellipse(SX[3]!, SY[3]! + len * 0.03, len * 0.12, len * 0.08, 0.3, 0, TAU);
   ctx.fill();
   ctx.restore();
+  // The flank turned away from the light (upper left, in the pond's frame) takes the shade step.
+  celFlank(ctx, len, Math.cos(angle) - Math.sin(angle) >= 0 ? 1 : -1);
   ctx.restore();
 }
