@@ -21,14 +21,14 @@ const SIDES = [-1, 1] as const;
 /** The head's radius (`HEAD_R` in figure-draw.ts, which imports this file, so it is not imported back). */
 const HEAD = AVATAR_RADIUS * 0.72;
 
-function dot(ctx: Ctx, x: number, y: number, r: number, fill: string) {
+export function dot(ctx: Ctx, x: number, y: number, r: number, fill: string) {
   ctx.fillStyle = fill;
   ctx.beginPath();
   ctx.arc(x, y, r, 0, TAU);
   ctx.fill();
 }
 
-function oval(ctx: Ctx, x: number, y: number, rx: number, ry: number, fill: string, rot = 0) {
+export function oval(ctx: Ctx, x: number, y: number, rx: number, ry: number, fill: string, rot = 0) {
   ctx.fillStyle = fill;
   ctx.beginPath();
   ctx.ellipse(x, y, rx, ry, rot, 0, TAU);
@@ -44,7 +44,7 @@ function poly(ctx: Ctx, fill: string, ...pts: number[]) {
   ctx.fill();
 }
 
-function line(ctx: Ctx, colour: string, width: number, ...pts: number[]) {
+export function line(ctx: Ctx, colour: string, width: number, ...pts: number[]) {
   ctx.strokeStyle = colour;
   ctx.lineWidth = width;
   ctx.lineCap = "round";
@@ -55,7 +55,7 @@ function line(ctx: Ctx, colour: string, width: number, ...pts: number[]) {
   ctx.lineCap = "butt";
 }
 
-function box(ctx: Ctx, x: number, y: number, w: number, h: number, r: number, fill: string) {
+export function box(ctx: Ctx, x: number, y: number, w: number, h: number, r: number, fill: string) {
   ctx.fillStyle = fill;
   ctx.beginPath();
   ctx.roundRect(x, y, w, h, r);
@@ -82,7 +82,7 @@ function star5(ctx: Ctx, x: number, y: number, s: number, fill: string, rot = 0)
   ctx.fill();
 }
 
-function star4(ctx: Ctx, x: number, y: number, s: number, fill: string) {
+export function star4(ctx: Ctx, x: number, y: number, s: number, fill: string) {
   ctx.fillStyle = fill;
   ctx.beginPath();
   ctx.moveTo(x, y - s * 1.6);
@@ -109,7 +109,7 @@ function peak(ctx: Ctx, r: number, side: number, facing: LobbyFacing, fill: stri
  * A covering hat's back of the head: seen from behind, a panel down to the nape; side on, a lobe
  * over the back of the skull. Hats that hide the hair draw this so no bald patch shows.
  */
-function coverBack(ctx: Ctx, r: number, side: number, facing: LobbyFacing, fill: string) {
+export function coverBack(ctx: Ctx, r: number, side: number, facing: LobbyFacing, fill: string) {
   ctx.fillStyle = fill;
   ctx.beginPath();
   if (facing === "up") ctx.roundRect(-r * 1.1, -r * 0.6, r * 2.2, r * 1.2, [0, 0, r * 0.55, r * 0.55]);

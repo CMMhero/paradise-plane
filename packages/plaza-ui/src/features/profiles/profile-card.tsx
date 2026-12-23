@@ -571,14 +571,15 @@ export const bentoStyle = (section: CardSection) => placeStyle(section.place);
 /**
  * Same breakpoints as `BENTO_BREAKPOINTS_REM` (24rem: 2 columns, 40rem: 4) and the same row height
  * as `BENTO_ROW_REM` (7.5rem; the editor sets `--bento-row` taller to fit each tile's toolbar),
- * which the public page uses too. Dense flow, so a small card back-fills a hole.
+ * which the public page uses too. A row is at least that tall and grows with what is in it, so a card
+ * never scrolls inside the page. Dense flow, so a small card back-fills a hole.
  */
 export const BENTO_GRID =
-  "grid grid-cols-1 gap-3 [--bento-row:7.5rem] [grid-auto-rows:var(--bento-row)] grid-flow-row-dense @min-[24rem]:grid-cols-2 @min-[40rem]:grid-cols-4 @min-[40rem]:gap-4";
+  "grid grid-cols-1 gap-3 [--bento-row:7.5rem] [grid-auto-rows:minmax(var(--bento-row),auto)] grid-flow-row-dense @min-[24rem]:grid-cols-2 @min-[40rem]:grid-cols-4 @min-[40rem]:gap-4";
 /** A cell of `BENTO_GRID`, placed by `placeStyle`: `w` columns by `h` rows at each width. */
 export const BENTO_CELL =
   "min-w-0 min-h-0 [grid-column:var(--c1)] [grid-row:var(--r1)] @min-[24rem]:[grid-column:var(--c2)] @min-[24rem]:[grid-row:var(--r2)] @min-[40rem]:[grid-column:var(--c4)] @min-[40rem]:[grid-row:var(--r4)]";
-/** A card's content taller than its cells scrolls inside it, never spilling out of the cell. */
+/** The editor's tiles keep their dragged size: content taller than that scrolls inside. */
 export const BENTO_SCROLL = "overflow-y-auto overscroll-contain [scrollbar-width:thin]";
 
 /** A card's surface (`theme.card`) as a class and style, for the bento editor's tiles. */
@@ -617,7 +618,7 @@ export function ProfileSections({ card }: { card: CardModel }) {
           <section
             key={section.key}
             data-plate
-            className={cn("rounded-xl", sectionPadding(section), SURFACE[card.cardStyle], BENTO_CELL, BENTO_SCROLL)}
+            className={cn("rounded-xl", sectionPadding(section), SURFACE[card.cardStyle], BENTO_CELL)}
             style={{ ...surfaceStyle(card), ...bentoStyle(section) }}
             aria-labelledby={`block-${section.key}`}
             data-block={section.key}

@@ -189,7 +189,7 @@ export function ProfileBook({ data, equipError }: { data: CollectionMe; equipErr
   );
 }
 
-/** Character: the lobby look parts, grouped by the part of the figure they change. */
+/** Character: every lobby look part by the part of the figure it changes, then gadgets and titles. */
 export function CharacterBook({ items }: { items: CollectionMe["cosmetics"] }) {
   const layout = usePageLayout();
   const filter = useItemFilter({
@@ -221,10 +221,12 @@ export function CharacterBook({ items }: { items: CollectionMe["cosmetics"] }) {
       <FlipBook
         label="Character"
         resetKey={filter.key}
-        head={<BookHead heading="Character" subtitle="Lobby look parts" owned={owned} total={total} icon="🧍" />}
+        head={
+          <BookHead heading="Character" subtitle="Looks, gadgets and titles" owned={owned} total={total} icon="🧍" />
+        }
         pages={
           filter.empty
-            ? [<EmptyFilter key="empty" what="lobby look parts" onClear={filter.reset} />]
+            ? [<EmptyFilter key="empty" what="looks, gadgets or titles" onClear={filter.reset} />]
             : items.length === 0
               ? [
                   <p key="none" className="cb-note">

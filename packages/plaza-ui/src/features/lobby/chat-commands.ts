@@ -1,8 +1,10 @@
 import {
+  CHAT_MAX,
   COMMAND_MINUTES_DEFAULT,
   COMMAND_MINUTES_MAX,
   COMMAND_ACCESS,
   mayRunCommand,
+  mentionName,
   type LobbyCommandName,
   type LobbyEmote,
   type LobbyInteraction,
@@ -64,12 +66,25 @@ export const COMMANDS: readonly CommandSpec[] = [
     args: [person(), text("message", true)],
   },
   { name: "invite", category: "social", description: "Ask someone to come to this room", args: [person()] },
+  {
+    name: "carry",
+    category: "social",
+    description: "Offer someone a ride on your back (gendong)",
+    args: [person()],
+  },
+  { name: "drop", category: "social", description: "Put down whoever you carry, or hop off", args: [] },
   { name: "where", category: "move", description: "Which room someone is in", args: [person()] },
   {
     name: "follow",
     category: "move",
     description: "Walk behind someone until you move; empty stops",
     args: [person("person", true)],
+  },
+  {
+    name: "follow-me",
+    category: "move",
+    description: "Ask someone to walk behind you",
+    args: [person()],
   },
   { name: "unfollow", category: "move", description: "Stop following", args: [] },
   { name: "sit", category: "move", description: "Sit on the free seat nearest someone", args: [person()] },
@@ -346,7 +361,12 @@ export function personDetail(one: CommandPerson): string {
   return [where, state, one.note ? `"${one.note}"` : null].filter(Boolean).join(" · ");
 }
 
-function suggestPeople(spec: CommandSpec, head: string, partial: string, ctx: CommandContext): Suggestion[] {
+function suggestPeople(
+  head: string,
+  partial: string,
+  ctx: Pick<CommandContext, "people" | "recent">,
+  after: string,
+): Suggestion[] {
   const recent = ctx.recent ?? [];
   const query = partial.replace(/^@/, "");
   const bonus = (one: CommandPerson) => {
@@ -354,7 +374,6 @@ function suggestPeople(spec: CommandSpec, head: string, partial: string, ctx: Co
     // Recent first, then people in your room, nearest first; ties in the same kind of match only.
     return (index >= 0 ? 60 - index * 5 : 0) + (one.here ? 20 - Math.min(10, one.distance ?? 10) : 0);
   };
-  const more = spec.args.length > 1 ? " " : "";
   return ranked(ctx.people, query, (one) => [one.name, ...(one.handle ? [one.handle] : [])], bonus)
     .sort((a, b) => b.score - a.score || a.item.name.localeCompare(b.item.name))
     .slice(0, MAX_ARG_SUGGESTIONS)
@@ -363,7 +382,7 @@ function suggestPeople(spec: CommandSpec, head: string, partial: string, ctx: Co
       kind: "person",
       label: item.name,
       detail: personDetail(item),
-      value: `${head}${item.name}${more}`,
+      value: `${head}${mentionName(item.name)}${after}`,
       match: indices,
       group: query.trim() === "" && recent.includes(item.sub) ? "Recent" : "People",
       person: item,
@@ -430,7 +449,7 @@ export function suggest(input: string, ctx: CommandContext): Suggestion[] {
       if (picked && picked.rest === "" && spec.args.length === 1 && fold(partial) === fold(picked.person.name))
         return [];
       if (picked && picked.rest.trim() !== "") return [];
-      return suggestPeople(spec, head, partial, ctx);
+      return suggestPeople(head, partial, ctx, spec.args.length > 1 ? " " : "");
     }
     case "room":
       return ranked(ctx.rooms, partial, (room) => [room.name, room.id])
@@ -470,6 +489,27 @@ export function suggest(input: string, ctx: CommandContext): Suggestion[] {
     case "text":
       return [];
   }
+}
+
+/** The "@..." being typed at the end of a chat line: where its "@" is, and what follows. */
+const MENTION_TAIL = /(?:^|[^\p{L}\p{N}_])@([^@]*)$/u;
+
+/**
+ * Who "@..." at the end of a chat line may mean: the palette's rows, completing the full name and a
+ * space. A second word keeps the list only while it still spells a name, so writing on after a
+ * mention closes it. Nothing for a whole name: Enter sends then.
+ */
+export function suggestMentions(input: string, ctx: Pick<CommandContext, "people" | "recent">): Suggestion[] {
+  const partial = MENTION_TAIL.exec(input)?.[1];
+  if (partial === undefined || /^\s/.test(partial)) return [];
+  const typed = fold(partial);
+  if (/\s/.test(partial)) {
+    const start = foldMap(partial).text;
+    if (!ctx.people.some((one) => fold(mentionName(one.name)).startsWith(start))) return [];
+  }
+  if (typed && ctx.people.some((one) => fold(mentionName(one.name)) === typed)) return [];
+  const head = input.slice(0, input.length - partial.length);
+  return suggestPeople(head, partial, ctx, " ").filter((row) => row.value.length <= CHAT_MAX);
 }
 
 const minutesLabel = (minutes: number) =>
@@ -566,13 +606,14 @@ export type ParsedCommand =
         | "showcase"
         | "look"
         | "unfollow"
+        | "drop"
         | "clear";
     }
   | { name: "me"; text: string }
   | { name: "status"; text: string }
   | { name: "wave" | "highfive" | "pat"; person: CommandPerson; action: LobbyInteraction }
   | { name: "dm"; person: CommandPerson; text: string }
-  | { name: "where" | "tp" | "bring" | "unmute" | "sit" | "invite"; person: CommandPerson }
+  | { name: "where" | "tp" | "bring" | "unmute" | "sit" | "invite" | "follow-me" | "carry"; person: CommandPerson }
   | { name: "follow"; person: CommandPerson | null }
   | { name: "emote"; emote: LobbyEmote }
   | { name: "mute" | "kick"; person: CommandPerson; minutes: number }
@@ -660,6 +701,7 @@ export function parseCommand(input: string, ctx: CommandContext): ParseResult {
     case "showcase":
     case "look":
     case "unfollow":
+    case "drop":
     case "clear":
       return { ok: true, command: { name: spec.name } };
     case "me":
@@ -701,6 +743,8 @@ export function parseCommand(input: string, ctx: CommandContext): ParseResult {
     case "unmute":
     case "sit":
     case "invite":
+    case "follow-me":
+    case "carry":
       return { ok: true, command: { name: spec.name, person: who } };
     default:
       return { ok: false, error: usage };

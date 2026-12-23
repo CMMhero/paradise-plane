@@ -5,6 +5,7 @@ import {
   EMOTE_GLYPH,
   INTERACTION_GLYPH,
   SIT_RANGE,
+  type ChatMention,
   type LobbyEmote,
   type LobbyInteraction,
   type LobbyPerson,
@@ -64,6 +65,8 @@ export type ChatLine = {
   at: string;
   /** A `/me` emote line: "* name text". */
   me?: boolean;
+  /** The people it mentions, for the highlight. */
+  mentions?: readonly ChatMention[];
   /** A line only you see: a command's answer or /help. Never from the server's chat. */
   system?: boolean;
 };
@@ -197,6 +200,7 @@ export function applyEvent(state: LobbyState, event: LobbyServerEvent, now: numb
           text: event.text,
           at: event.at,
           ...(event.me ? { me: true } : {}),
+          ...(event.mentions ? { mentions: event.mentions } : {}),
         },
       };
     }

@@ -43,7 +43,7 @@ import {
 } from "./camera";
 import type { CardAnchor } from "./dm/person-card";
 import { poseAt, renderTime } from "./interp";
-import { drawScene, type DoorSign, type DrawPerson } from "./lobby-draw";
+import { drawScene, type DoorSign, type DrawPerson, placeRiders } from "./lobby-draw";
 import { FALLBACK_FONT, watchFont } from "./lobby-font";
 import {
   cameraFor,
@@ -75,7 +75,7 @@ import { pickUpPlane, stepPlay } from "./world-fx";
 import { say, setPlayFrame } from "./world-play";
 import { eggTap, stepEggs } from "./easter-eggs";
 import { golfFocus, tickGolf } from "./minigolf-game";
-import { followAction, followNow, stopFollow, type FollowTarget } from "./follow";
+import { followAction, followNow, stopFollow, trainAhead, type FollowTarget } from "./follow";
 import { cancelJourney, journeyAction, journeyNow, startJourney } from "./map-journey";
 import type { InteractStore } from "./interact-store";
 import { collectTargets, selectTarget, targetAtTap, type InteractTarget } from "./interact-targets";
@@ -86,7 +86,6 @@ const MAX_FRAME_MS = 100;
 /** After a keyboard Tab into the room its focus ring shows this long, then goes away. */
 const RING_MS = 2_500;
 /** Seats this close to you get a hint ring. */
-const HINT_RANGE = 150;
 /** A target pinned with Tab is let go once you walk this far from where you pinned it. */
 const PIN_RELEASE = 40;
 /** E goes through a door this close to you. */
@@ -524,7 +523,13 @@ export function LobbyCanvas({
           const following = followNow();
           if (following) {
             const where = live.current.locate?.(following.sub) ?? null;
-            const pos = drawn.current.find((person) => person.sub === following.sub)?.pos ?? null;
+            // Several behind one person walk as a train: each behind the one just ahead (follow.ts).
+            const ahead = trainAhead(
+              [...state.people.values()].map((entry) => entry.person),
+              following.sub,
+              you.person.sub,
+            );
+            const pos = drawn.current.find((person) => person.sub === ahead)?.pos ?? null;
             const target: FollowTarget = where ? { ...where, pos: where.room === room.id ? pos : null } : null;
             const trip = journeyNow();
             const step = followAction({
@@ -608,9 +613,12 @@ export function LobbyCanvas({
             walkTo(controls, null);
             if (inUseRange(using, self.pos)) live.current.onUseObject(using);
           }
-          const door = doorToEnter(gate, room, self.pos, self.moving, now);
+          const carrier = you.person.riding ?? null;
+          // On someone's back their doors are yours: yours do not open by themselves.
+          const door = carrier ? null : doorToEnter(gate, room, self.pos, self.moving, now);
           if (door) live.current.onDoor(door);
-          local = shownAt(self, dt);
+          const shown = shownAt(self, dt);
+          local = (carrier && drawn.current.find((person) => person.sub === carrier)?.pos) || shown;
         } catch (error) {
           // Walking broke this frame: still draw the room, with you where you were.
           reportOnce("lobby walk", error);
@@ -618,7 +626,7 @@ export function LobbyCanvas({
         }
       }
 
-      const standing = self !== null && !you?.person.seat;
+      const standing = self !== null && !you?.person.seat && !you?.person.riding;
 
       shownZoom = zoom.takeInstant() ? zoom.get() : easeZoom(shownZoom, zoom.get(), dt, motion.matches);
       let look = pan.get();
@@ -660,20 +668,17 @@ export function LobbyCanvas({
           facing: pose.moving ? pose.facing : entry.person.facing,
         };
       });
-      drawn.current = people.map(({ entry, pos }) => ({ sub: entry.person.sub, pos }));
+      placeRiders(people);
+      // A rider is tapped where they are seen: up on the back.
+      drawn.current = people.map(({ entry, pos, ride }) => ({
+        sub: entry.person.sub,
+        pos: ride ? { x: pos.x + ride.dx, y: pos.y - ride.lift } : pos,
+      }));
       const trace = (window as { __lobbyTrace?: TraceFrame[] }).__lobbyTrace;
       if (trace)
         trace.push({ t: performance.now(), p: people.map(({ entry, pos }) => [entry.person.sub, pos.x, pos.y]) });
 
       const taken = takenSeats(state);
-      const seats = room.seats
-        .filter(
-          (seat) =>
-            !taken.has(seat.id) &&
-            self !== null &&
-            (seat.id === controls.pendingSeat || Math.hypot(seat.x - self.pos.x, seat.y - self.pos.y) <= HINT_RANGE),
-        )
-        .map((seat) => ({ seat, active: seat.id === controls.pendingSeat }));
       const cam = camera.current;
       const doors: DoorSign[] = room.doors.map((door) => ({ door, count: live.current.counts[door.to] ?? null }));
       let petFrame: ReturnType<PetLayer["frame"]> | undefined;
@@ -788,7 +793,6 @@ export function LobbyCanvas({
         dpr,
         view,
         people,
-        seats,
         doors,
         target: controls.pendingSeat ? null : controls.target,
         accent,
@@ -875,6 +879,8 @@ export function LobbyCanvas({
       const feet = roomToScreen(cam, them.x, them.y + AVATAR_RADIUS * 0.8);
       return onPersonTap(hit.sub, { x: tag.x, y: tag.y - 20, feet: feet.y });
     }
+    // On someone's back the floor and the furniture do nothing: a stray tap must not drop you.
+    if (state.you && state.people.get(state.you)?.person.riding) return;
     // A pet: pat it, walking over first when it is out of reach.
     if (petsRef.current?.tap(point, state.self?.pos ?? null, controls, Date.now())) {
       controls.pendingInteract = null;

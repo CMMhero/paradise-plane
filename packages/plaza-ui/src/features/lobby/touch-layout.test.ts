@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vite-plus/test";
-import { BAR_HEIGHT, joystickLayout } from "./touch-layout";
+import { actionsLayout, BAR_HEIGHT, joystickLayout } from "./touch-layout";
 
 describe("joystick layout", () => {
   test("in a page (not full screen) it stays the small stick just above the bar", () => {
@@ -54,5 +54,23 @@ describe("joystick layout", () => {
     expect(css.left).toContain("env(safe-area-inset-left");
     expect(css.bottom).toContain("env(safe-area-inset-bottom");
     expect(clearLeft).toContain(`${left + size + 12}px`);
+  });
+});
+
+describe("action buttons", () => {
+  test.each([
+    ["in a page", { width: 360, height: 600 }, 350, false],
+    ["portrait", { width: 390, height: 844 }, 378, true],
+    ["landscape", { width: 844, height: 390 }, 400, true],
+    ["small landscape, bar pushed right", { width: 667, height: 375 }, 420, true],
+  ] as const)("%s: clear of the stick and of the bar, thumb-sized", (_, stage, bar, full) => {
+    const stick = joystickLayout(stage, bar, full);
+    const actions = actionsLayout(stick, full);
+    expect(stick.left + stick.size + actions.width + 20).toBeLessThan(stage.width);
+    expect(actions.side).toBeGreaterThanOrEqual(44);
+    const bottom = Number(/calc\((\d+)px/.exec(actions.css.bottom)![1]);
+    const barLeft = stick.barAlign === "end" ? stage.width - bar : (stage.width - bar) / 2;
+    if (barLeft + bar > stage.width - actions.width - 20) expect(bottom).toBeGreaterThanOrEqual(BAR_HEIGHT);
+    expect(bottom + actions.height).toBeLessThan(stage.height);
   });
 });

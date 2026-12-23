@@ -39,7 +39,7 @@ const pet = (id: string): InteractTarget => ({
   priority: 2,
 });
 
-async function mount(props: { hidden?: boolean; coarse?: boolean; count?: number }) {
+async function mount(props: { hidden?: boolean; count?: number }) {
   const [{ act }, { createRoot }, { InteractPrompt }] = await Promise.all([
     import("react"),
     import("react-dom/client"),
@@ -52,24 +52,15 @@ async function mount(props: { hidden?: boolean; coarse?: boolean; count?: number
   document.body.append(host);
   const root = createRoot(host);
   const activated: string[] = [];
-  const picked: string[] = [];
   const draw = (hidden: boolean) =>
     act(() => {
-      root.render(
-        <InteractPrompt
-          store={store}
-          hidden={hidden}
-          coarse={props.coarse ?? false}
-          onActivate={(target) => activated.push(target.id)}
-          onSelect={(id) => picked.push(id)}
-        />,
-      );
+      root.render(<InteractPrompt store={store} hidden={hidden} onActivate={(target) => activated.push(target.id)} />);
     });
   await draw(props.hidden ?? false);
-  return { host, draw, activated, picked, act };
+  return { host, draw, activated, act };
 }
 
-test("shows the emoji, the action and the key, as a real button with the key shortcut", async () => {
+test("shows the action and the key, small, as a real button with the key shortcut", async () => {
   reduce = false;
   const { host } = await mount({});
   const button = host.querySelector("button")!;
@@ -77,9 +68,7 @@ test("shows the emoji, the action and the key, as a real button with the key sho
   expect(button.textContent).toContain("E");
   expect(button.getAttribute("aria-keyshortcuts")).toBe("E");
   expect(host.querySelector("[role=status]")?.getAttribute("aria-live")).toBe("polite");
-  expect(button.className).toContain("min-h-11");
-  expect(button.className).toContain("min-w-11");
-  expect(button.className).toContain("transition-transform");
+  expect(button.className).toContain("h-6");
 });
 
 test("the hidden prop removes it, and it comes back", async () => {
@@ -102,26 +91,63 @@ test("the button activates the selected target", async () => {
 test("reduced motion drops the transition", async () => {
   reduce = true;
   const { host } = await mount({});
-  expect(host.querySelector("button")!.className).not.toContain("transition-transform");
+  expect(host.querySelector("[data-interact-prompt]")!.className).not.toContain("transition-opacity");
   reduce = false;
 });
 
-test("two or more targets show a pager: Tab hint on a keyboard, 44px chips on touch", async () => {
-  const keyboard = await mount({ count: 3 });
-  const pager = keyboard.host.querySelector("[data-interact-pager]")!;
+test("two or more targets add a count and the key that picks the next", async () => {
+  const { host } = await mount({ count: 3 });
+  const pager = host.querySelector("[data-interact-pager]")!;
   expect(pager.textContent).toContain("1/3");
   expect(pager.textContent).toContain("Tab");
-  expect(pager.querySelectorAll("button")).toHaveLength(0);
+  expect(host.querySelectorAll("button")).toHaveLength(1);
+});
 
-  const touch = await mount({ count: 3, coarse: true });
-  const chips = touch.host.querySelectorAll("[data-interact-pager] button");
-  expect(chips).toHaveLength(3);
-  expect(chips[0]!.className).toContain("min-h-11");
-  expect(touch.host.querySelector("button")!.textContent).toContain("Tap");
-  await touch.act(() => {
-    chips[2]!.dispatchEvent(new window.MouseEvent("click", { bubbles: true }) as unknown as Event);
-  });
-  expect(touch.picked).toEqual(["pet:c"]);
+test("on touch the big button names and does the picked thing; it works while the other thumb steers", async () => {
+  const [{ act }, { createRoot }, { TouchActions }, { actionsLayout, joystickLayout }] = await Promise.all([
+    import("react"),
+    import("react-dom/client"),
+    import("./touch-actions"),
+    import("./touch-layout"),
+  ]);
+  const store = createInteractStore();
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  const did: string[] = [];
+  const draw = (ride: { riding: boolean } | null) =>
+    act(() =>
+      root.render(
+        <TouchActions
+          layout={actionsLayout(joystickLayout({ width: 390, height: 844 }, 380, true), true)}
+          store={store}
+          onActivate={(target) => did.push(target.id)}
+          onNext={() => did.push("next")}
+          onJump={() => did.push("jump")}
+          onEmote={() => did.push("emote")}
+          ride={ride}
+          onEndRide={() => did.push("end ride")}
+        />,
+      ),
+    );
+  await draw(null);
+  const button = (label: string) => host.querySelector<HTMLElement>(`button[aria-label="${label}"]`)!;
+  // A second finger sends pointer events only, never a click.
+  const touch = (element: HTMLElement) =>
+    act(() => {
+      for (const type of ["pointerdown", "pointerup"])
+        element.dispatchEvent(new window.PointerEvent(type, { bubbles: true, cancelable: true }) as unknown as Event);
+    });
+  await touch(button("Nothing in reach"));
+  expect(did).toEqual([]);
+  await act(() => void store.publish([pet("a"), pet("b")], "pet:a"));
+  await touch(button("Pat a"));
+  await touch(button("Jump"));
+  await touch(button("Next of 2 things in reach"));
+  expect(did).toEqual(["pet:a", "jump", "next"]);
+  await draw({ riding: true });
+  await touch(button("Hop off"));
+  expect(did.at(-1)).toBe("end ride");
 });
 
 test("placePrompt keeps off your own name tag and inside the stage", () => {
@@ -143,6 +169,6 @@ test("placePrompt keeps off your own name tag and inside the stage", () => {
   expect(boxed.side).toBe("over-tag");
   expect(boxed.y + 44).toBeLessThanOrEqual(tag.y0);
   const edge = placePrompt({ anchor: { x: -50, y: 2 }, lift: 20, drop: 20, height: 44, selfTag: null, stage });
-  expect(edge.x).toBeGreaterThanOrEqual(110);
+  expect(edge.x).toBeGreaterThanOrEqual(80);
   expect(edge.y).toBeGreaterThanOrEqual(8);
 });

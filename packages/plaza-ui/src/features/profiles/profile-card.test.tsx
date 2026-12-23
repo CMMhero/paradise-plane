@@ -141,17 +141,16 @@ describe("bento, banner and links in Space", () => {
     expect(markup).toContain("@min-[40rem]:grid-cols-4");
   });
 
-  test("a card's stored height becomes a grid-row span; rows have one height and cards scroll inside", () => {
+  test("a card's stored height becomes a grid-row span; rows grow with their cards and nothing scrolls inside", () => {
     const tall = view({
       blocks: view().blocks.map((block) => (block.key === "links" ? { ...block, w: 4, h: 3 } : block)),
     });
     const markup = renderToStaticMarkup(<ProfileCard view={tall} />);
     expect(markup).toMatch(/--c4:1 \/ span 4;--r4:\d+ \/ span 3;[^"]*--r1:\d+ \/ span 3"/);
-    expect(markup).toContain("[grid-auto-rows:var(--bento-row)]");
+    expect(markup).toContain("[grid-auto-rows:minmax(var(--bento-row),auto)]");
     expect(markup).toContain("grid-flow-row-dense");
     const links = markup.slice(markup.indexOf('data-block="links"') - 400, markup.indexOf('data-block="links"'));
-    expect(links).toContain("overflow-y-auto");
-    expect(links).toContain("min-h-0");
+    expect(links).not.toContain("overflow-y-auto");
   });
 
   test("no handle line in the header", () => {

@@ -136,7 +136,12 @@ const TABLE: { [F in UnlockField]: Record<ValueOf<F>, Entry> } = {
     slit: 14,
     bolt: 27,
   },
-  nose: free("nose"),
+  nose: {
+    ...free("nose"),
+    // v2.45.
+    "heart-nose": 4,
+    clown: 7,
+  },
   cheeks: {
     ...free("cheeks"),
     // Packs (p244).
@@ -150,9 +155,27 @@ const TABLE: { [F in UnlockField]: Record<ValueOf<F>, Entry> } = {
     eyepatch: 4,
     stars: 5,
   },
-  beard: free("beard"),
-  ears: free("ears"),
+  beard: {
+    ...free("beard"),
+    // v2.45.
+    "braided-beard": 6,
+    "wizard-beard": 11,
+  },
+  ears: {
+    ...free("ears"),
+    // v2.45.
+    elf: 6,
+    goblin: 9,
+  },
   eye_color: {
+    // v2.45.
+    "#1f1a17": 1,
+    "#5f7f5a": 1,
+    "#5b6f9a": 1,
+    "#a0563a": 1,
+    "#e07aa5": 8,
+    "#38c9c0": 9,
+    "#b9c4cf": 12,
     "#3a2618": 1,
     "#6b4423": 1,
     "#8a6a2f": 1,
@@ -167,7 +190,7 @@ const TABLE: { [F in UnlockField]: Record<ValueOf<F>, Entry> } = {
     "#c8324a": 10,
     "#e0a526": [level(13), badge("pemburu-rahasia")],
   },
-  shape: { circle: 1, blob: 1, cat: 3, bear: 5, bunny: 7 },
+  shape: { circle: 1, blob: 1, cat: 3, bear: 5, bunny: 7, fox: 6, mouse: 4, panda: 8, puppy: 3, koala: 10 },
   eyes: {
     // Packs (p244).
     tired: 1,
@@ -220,6 +243,12 @@ const TABLE: { [F in UnlockField]: Record<ValueOf<F>, Entry> } = {
     zip: 17,
   },
   hair: {
+    // v2.45.
+    "two-block": 1,
+    "butterfly-cut": 1,
+    "high-pigtails": 1,
+    "soft-perm": 1,
+    "hero-spikes": 5,
     // Packs (p244).
     "buzz-part": 1,
     lob: 1,
@@ -308,6 +337,13 @@ const TABLE: { [F in UnlockField]: Record<ValueOf<F>, Entry> } = {
     "#e9b824": 13,
   },
   outfit: {
+    // v2.45.
+    henley: 1,
+    pajamas: 1,
+    colorblock: 1,
+    argyle: 1,
+    "sunset-tee": 4,
+    bomber: 6,
     // Packs (p244).
     scrubs: 1,
     windbreaker: 1,
@@ -371,8 +407,33 @@ const TABLE: { [F in UnlockField]: Record<ValueOf<F>, Entry> } = {
     culottes: 1,
     joggers: 2,
     cargo: 4,
+    // v2.45.
+    chinos: 1,
+    cropped: 1,
+    "denim-shorts": 1,
+    "bike-shorts": 1,
+    batik: 1,
+    "midi-skirt": 1,
+    "track-pants": 1,
+    plaid: 1,
+    "ripped-jeans": 1,
+    harem: 3,
+    "bell-bottoms": 4,
+    tutu: 5,
   },
   shoes: {
+    // v2.45.
+    "slip-ons": 1,
+    "mary-janes": 1,
+    chelsea: 1,
+    geta: 1,
+    "football-boots": 1,
+    ballet: 1,
+    "bunny-slippers": 4,
+    "cowboy-boots": 5,
+    "moon-boots": 6,
+    "roller-skates": 8,
+    "light-ups": 10,
     none: 1,
     sneakers: 1,
     sandals: 1,
@@ -393,6 +454,13 @@ const TABLE: { [F in UnlockField]: Record<ValueOf<F>, Entry> } = {
     safetyboots: 3,
   },
   hat: {
+    // v2.45.
+    sprout: 1,
+    "big-bow": 1,
+    deerstalker: 5,
+    sombrero: 7,
+    "panda-hat": 9,
+    cupcake: 12,
     // Packs (p244).
     newsboy: 1,
     headwrap: 1,
@@ -457,6 +525,12 @@ const TABLE: { [F in UnlockField]: Record<ValueOf<F>, Entry> } = {
   },
   // Everyday glasses are free: people wear their own.
   glasses: {
+    // v2.45.
+    rimless: 1,
+    hexagon: 1,
+    "butterfly-frames": 6,
+    "ski-goggles": 8,
+    masquerade: 14,
     // Packs (p244).
     oval: 1,
     browline: 5,

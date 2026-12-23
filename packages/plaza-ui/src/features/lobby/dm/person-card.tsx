@@ -25,6 +25,20 @@ const MIN_WIDTH = 224;
  */
 const KEEP_OPEN = '[data-slot^="dropdown-menu"], [data-slot^="dialog"]';
 
+export type TogetherAct = "follow" | "unfollow" | "follow_me" | "carry" | "end_ride";
+export type Together = {
+  following: boolean;
+  /** One of you is on the other's back. */
+  carrying: boolean;
+  /** False while you carry, or are carried by, someone. */
+  canCarry: boolean;
+  onAct: (act: TogetherAct) => void;
+};
+
+/** One square action of the card: a glyph over a short label. */
+const TILE =
+  "h-14 min-w-0 flex-col gap-0.5 px-1 text-12 max-sm:h-14 [&>span:last-child]:max-w-full [&>span:last-child]:truncate";
+
 /** Where the person stands on screen when tapped, in stage CSS pixels: their head's top, and their feet. */
 export type CardAnchor = { x: number; y: number; feet: number };
 
@@ -45,6 +59,8 @@ type Props = {
   /** They pinned something (presence carries it): shows a Showcase button. */
   hasShowcase?: boolean;
   onInteract: (action: LobbyInteraction) => void;
+  /** Follow them, ask them to follow you, or carry them; null (you) leaves the row out. */
+  together?: Together | null;
   /** Escape, the close button, or an action that leaves the card. The caller puts focus back in the room. */
   onClose: () => void;
 };
@@ -68,6 +84,7 @@ export function PersonCard({
   self = false,
   hasShowcase = false,
   onInteract,
+  together = null,
   onClose,
 }: Props) {
   const badge = person?.badge ?? null;
@@ -176,12 +193,41 @@ export function PersonCard({
             <Button
               key={action}
               variant="outline"
-              className="h-14 min-w-0 flex-col gap-0.5 px-1 text-12 max-sm:h-14 [&>span:last-child]:max-w-full [&>span:last-child]:truncate"
+              className={TILE}
               disabled={!canInteract}
               onClick={() => onInteract(action)}
             >
               <span aria-hidden className="text-20">
                 {INTERACTION_GLYPH[action]}
+              </span>
+              <span>{label}</span>
+            </Button>
+          ))}
+        </div>
+      )}
+      {together && (
+        <div role="group" aria-label="Together" className="grid grid-cols-3 gap-1.5">
+          {(
+            [
+              together.following
+                ? { act: "unfollow", glyph: "✋", label: "Stop", title: `Stop following ${name}`, on: true }
+                : { act: "follow", glyph: "👣", label: "Follow", title: `Follow ${name}`, on: true },
+              { act: "follow_me", glyph: "🚂", label: "Follow me", title: `Ask ${name} to follow you`, on: true },
+              together.carrying
+                ? { act: "end_ride", glyph: "🎒", label: "Let go", title: "End the ride", on: true }
+                : { act: "carry", glyph: "🎒", label: "Carry", title: `Offer to carry ${name}`, on: together.canCarry },
+            ] satisfies { act: TogetherAct; glyph: string; label: string; title: string; on: boolean }[]
+          ).map(({ act, glyph, label, title, on }) => (
+            <Button
+              key={act}
+              variant="outline"
+              className={TILE}
+              aria-label={title}
+              disabled={!canInteract || !on}
+              onClick={() => together.onAct(act)}
+            >
+              <span aria-hidden className="text-20">
+                {glyph}
               </span>
               <span>{label}</span>
             </Button>

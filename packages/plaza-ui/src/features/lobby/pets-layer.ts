@@ -112,6 +112,9 @@ export type PetFrame = {
   cushions: readonly PetSpot[];
   accessory: PetAccessory | null;
   reducedMotion: boolean;
+  /** The pet whose edge is lit (the picked one), and device pixels per CSS pixel for the line. */
+  outlined?: string;
+  dpr?: number;
 };
 
 type Slot = {

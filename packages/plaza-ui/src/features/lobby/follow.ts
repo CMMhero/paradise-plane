@@ -85,6 +85,42 @@ export function behind(you: Point, them: Point, gap = FOLLOW_GAP): Point {
   return { x: them.x + (dx / length) * gap, y: them.y + (dy / length) * gap };
 }
 
+type InTrain = { sub: string; following?: { sub: string; t: number } | null };
+
+/**
+ * Whom to walk behind so that everyone following the same person lines up as a train: the one just
+ * ahead of you. The line is the leader, then each follower (first come first) with their own
+ * followers right behind them. Everyone works it out alike from what the room shares; a loop of
+ * people following each other, or a leader in another room, leaves you behind the leader.
+ */
+export function trainAhead(people: readonly InTrain[], leader: string, you: string): string {
+  // The head of the train: up from your leader while they follow someone here.
+  const by = new Map(people.map((one) => [one.sub, one]));
+  let head = leader;
+  const up = new Set([you]);
+  while (!up.has(head)) {
+    up.add(head);
+    const next = by.get(head)?.following?.sub;
+    if (!next || !by.has(next)) break;
+    if (up.has(next)) return leader;
+    head = next;
+  }
+  const line: string[] = [];
+  const seen = new Set<string>();
+  const join = (sub: string) => {
+    if (seen.has(sub)) return;
+    seen.add(sub);
+    line.push(sub);
+    people
+      .filter((one) => one.following?.sub === sub)
+      .sort((a, b) => a.following!.t - b.following!.t || (a.sub < b.sub ? -1 : 1))
+      .forEach((one) => join(one.sub));
+  };
+  join(head);
+  const at = line.indexOf(you);
+  return at > 0 ? line[at - 1]! : leader;
+}
+
 /** What to do this frame while following. */
 export function followAction(input: FollowInput): FollowAction {
   const { target } = input;

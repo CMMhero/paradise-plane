@@ -116,7 +116,10 @@ export const CollectionMe = z.object({
     packs_by_kind: z.record(PackKind, z.int().nonnegative()),
     trophies: z.int().nonnegative(),
   }),
-  /** Lobby look parts that are gated (free basics are left out so the counts mean something). */
+  /**
+   * Every lobby look part (2.45: free ones too; only the empty choice and free colours are left out), then the
+   * gadgets (`field` "gadget") and titles ("title").
+   */
   cosmetics: z.array(CollectionItem.extend({ field: z.string(), value: z.string() })),
   border: z.array(CollectionItem),
   name_style: z.array(CollectionItem),

@@ -640,7 +640,8 @@ export function BentoEditor({
               <div
                 ref={grid}
                 className={cn(BENTO_GRID, (dragging || resizing) && "select-none")}
-                style={{ "--bento-row": EDITOR_ROW } as CSSProperties}
+                // Fixed rows here: a tile is as tall as it was dragged, and the drag counts in rows.
+                style={{ "--bento-row": EDITOR_ROW, gridAutoRows: EDITOR_ROW } as CSSProperties}
                 data-testid="profile-bento-editor"
               >
                 {dragging && places.get(dragging) && (

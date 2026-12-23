@@ -53,7 +53,6 @@ export function WrappedEntryCard({ className }: { className?: string }) {
               <span className="text-13 text-secondary">
                 {" "}
                 · {PERSONAS[saved.persona].emoji} {PERSONAS[saved.persona].title} · level {saved.level}
-                {data.player_of_year.includes(saved.year) ? " · 🏆 Player of the Year" : ""}
               </span>
             </span>
             <Button asChild size="sm" variant="outline">

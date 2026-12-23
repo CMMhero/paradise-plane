@@ -1,3 +1,4 @@
+import { outlined } from "./interact-outline";
 import { CEL_CONTACT, CEL_OVERLAY, celOval } from "./cel";
 import { shade } from "./figure-draw";
 import { canvasFont } from "./lobby-font";
@@ -706,8 +707,13 @@ function drawBall(ctx: Ctx, x: number, y: number) {
   ctx.stroke();
 }
 
-/** One pet at its spot: shadow, hint ring, body in its pose, accessory, a carried ball. */
-export function drawPet(ctx: Ctx, d: PetDraw, frame: Pick<PetFrame, "accessory" | "reducedMotion">, accent: string) {
+/** One pet at its spot: shadow, body (its edge lit when it is the one picked) in its pose, accessory, a carried ball. */
+export function drawPet(
+  ctx: Ctx,
+  d: PetDraw,
+  frame: Pick<PetFrame, "accessory" | "reducedMotion" | "outlined" | "dpr">,
+  accent: string,
+) {
   const { pet } = d;
   const t = frame.reducedMotion ? 0 : d.phase + hashPhase(pet.id);
   if (d.ball === "rolling" || (d.ball === "lying" && d.pose !== "play")) drawBall(ctx, d.ballX, d.ballY);
@@ -721,32 +727,27 @@ export function drawPet(ctx: Ctx, d: PetDraw, frame: Pick<PetFrame, "accessory" 
   ctx.beginPath();
   ctx.ellipse(0, 0.3, 8.5 * s * wide, 2.7 * s, 0, 0, TAU);
   ctx.fill();
-  if (d.near) {
-    ctx.strokeStyle = accent;
-    ctx.lineWidth = 1.5;
-    ctx.setLineDash([3, 3]);
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 13 * s, 4.2 * s, 0, 0, TAU);
-    ctx.stroke();
-    ctx.setLineDash([]);
-  }
   ctx.scale(s, s);
   const side = d.facing === "left" || d.facing === "right" || d.pose === "sleep";
   const mirrored = side && (d.facing === "left" || (d.pose === "sleep" && d.facing === "up"));
   if (mirrored) ctx.scale(-1, 1);
   // The look is in room space (+ right); drawing space flips with the pet.
   lookNow = frame.reducedMotion ? 0 : (d.look ?? 0) * (mirrored ? -1 : 1);
-  let anchor: Anchor;
-  if (d.pose === "sleep") anchor = curled(ctx, pet, t);
-  else if (!side) anchor = frontBack(ctx, pet, d, t, d.facing === "down" ? "front" : "back");
-  else if (d.pose === "sit" || d.pose === "groom") anchor = sideSitting(ctx, pet, d, t);
-  else if (d.pose === "play") anchor = sidePlaying(ctx, pet, t);
-  else anchor = sideStanding(ctx, pet, d, t);
-  if (frame.accessory) accessory(ctx, frame.accessory, anchor);
-  if (d.ball === "carried" || (d.ball === "lying" && d.pose === "play" && pet.species === "dog")) {
-    const mouth = anchor.view === "side" ? anchor.head.x + anchor.head.w + 2 : anchor.head.x + anchor.head.w / 2;
-    drawBall(ctx, mouth, anchor.head.y + anchor.head.h + 2.5);
-  }
+  const paint = (c: Ctx) => {
+    let anchor: Anchor;
+    if (d.pose === "sleep") anchor = curled(c, pet, t);
+    else if (!side) anchor = frontBack(c, pet, d, t, d.facing === "down" ? "front" : "back");
+    else if (d.pose === "sit" || d.pose === "groom") anchor = sideSitting(c, pet, d, t);
+    else if (d.pose === "play") anchor = sidePlaying(c, pet, t);
+    else anchor = sideStanding(c, pet, d, t);
+    if (frame.accessory) accessory(c, frame.accessory, anchor);
+    if (d.ball === "carried" || (d.ball === "lying" && d.pose === "play" && pet.species === "dog")) {
+      const mouth = anchor.view === "side" ? anchor.head.x + anchor.head.w + 2 : anchor.head.x + anchor.head.w / 2;
+      drawBall(c, mouth, anchor.head.y + anchor.head.h + 2.5);
+    }
+  };
+  if (frame.outlined === pet.id) outlined(ctx, accent, frame.dpr ?? 1, 34, paint);
+  else paint(ctx);
   ctx.restore();
 }
 

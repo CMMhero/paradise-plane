@@ -286,10 +286,12 @@ export const WrappedStats = z.object({
   /** "Top N%" among people with level XP this year; null with no XP or too few people to say. */
   percentile: z.object({ top: z.int().min(1).max(100), of: z.int().positive() }).nullable(),
   persona: PersonaId,
+  /**
+   * No longer shown: Wrapped is about the person, not the leaderboard's #1. New stats send it empty;
+   * snapshots saved before 2.45 may still hold winners. Kept so older bundles can read new stats.
+   */
   player_of_year: z.object({
-    /** True when this person is (one of) the year's highest level XP. */
     is_winner: z.boolean(),
-    /** Everyone sharing the title (ties share it), best first; empty without any XP. */
     winners: z.array(z.object({ sub: z.string(), name: z.string(), avatar_url: z.string().nullable(), xp: z.int() })),
   }),
 });

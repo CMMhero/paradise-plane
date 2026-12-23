@@ -91,7 +91,7 @@ async function mountBoth(targets: InteractTarget[], selectedId: string) {
   await act(async () =>
     root.render(
       <>
-        <InteractPrompt store={store} hidden={false} coarse={false} onActivate={() => {}} onSelect={() => {}} />
+        <InteractPrompt store={store} hidden={false} onActivate={() => {}} />
         <LobbyHud
           room={hallway}
           count={1}

@@ -33,14 +33,14 @@ function rect(ctx: Ctx, x: number, y: number, w: number, h: number, fill: string
   ctx.fillRect(x, y, w, h);
 }
 
-function patch(ctx: Ctx, x: number, y: number, w: number, h: number, fill: string, r = 1) {
+export function patch(ctx: Ctx, x: number, y: number, w: number, h: number, fill: string, r = 1) {
   ctx.fillStyle = fill;
   ctx.beginPath();
   ctx.roundRect(x, y, w, h, r);
   ctx.fill();
 }
 
-function poly(ctx: Ctx, fill: string, ...pts: number[]) {
+export function poly(ctx: Ctx, fill: string, ...pts: number[]) {
   ctx.fillStyle = fill;
   ctx.beginPath();
   ctx.moveTo(pts[0]!, pts[1]!);
@@ -49,7 +49,7 @@ function poly(ctx: Ctx, fill: string, ...pts: number[]) {
   ctx.fill();
 }
 
-function band(ctx: Ctx, colour: string, width: number, ...pts: number[]) {
+export function band(ctx: Ctx, colour: string, width: number, ...pts: number[]) {
   ctx.strokeStyle = colour;
   ctx.lineWidth = width;
   ctx.lineCap = "round";
@@ -61,7 +61,7 @@ function band(ctx: Ctx, colour: string, width: number, ...pts: number[]) {
 }
 
 /** The plain torso in one flat `fill`, `grow` wider each side and below, with the faint soft edge. */
-function body(ctx: Ctx, t: Torso, fill: string, grow = 0) {
+export function body(ctx: Ctx, t: Torso, fill: string, grow = 0) {
   ctx.fillStyle = fill;
   ctx.strokeStyle = t.line;
   ctx.lineWidth = 0.6;
@@ -72,7 +72,7 @@ function body(ctx: Ctx, t: Torso, fill: string, grow = 0) {
 }
 
 /** Clips to the torso box (grown by `grow`) while `draw` runs. */
-function clipped(ctx: Ctx, t: Torso, grow: number, draw: () => void) {
+export function clipped(ctx: Ctx, t: Torso, grow: number, draw: () => void) {
   ctx.save();
   ctx.beginPath();
   ctx.roundRect(t.x - grow, t.y, t.w + grow * 2, t.h + grow, R_TORSO);
@@ -82,12 +82,12 @@ function clipped(ctx: Ctx, t: Torso, grow: number, draw: () => void) {
 }
 
 /** The collar's back: a band across the nape, just under the hair. */
-function nape(ctx: Ctx, t: Torso, fill: string, w = 0.44) {
+export function nape(ctx: Ctx, t: Torso, fill: string, w = 0.44) {
   patch(ctx, -t.w * w * 0.5, t.y + 0.4, t.w * w, 3, fill, 1.5);
 }
 
 /** A ribbed hem band. */
-function hem(ctx: Ctx, t: Torso, fill: string, h = 2.4, grow = 0) {
+export function hem(ctx: Ctx, t: Torso, fill: string, h = 2.4, grow = 0) {
   patch(ctx, t.x - grow + 0.8, t.y + t.h + grow - h - 0.4, t.w + grow * 2 - 1.6, h, fill, h / 2);
 }
 

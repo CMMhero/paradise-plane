@@ -2,6 +2,8 @@ import {
   COSMETIC_DEFAULTS,
   DEFAULT_AVATAR,
   DEFAULT_STYLES,
+  inventoryItem,
+  titleDef,
   type EquippedStyles,
   type LobbyAvatar,
   type ShowcaseItem,
@@ -58,6 +60,10 @@ const LOOK_ZOOM: Partial<Record<string, ThumbZoom>> = {
   eyes: "face",
   mouth: "face",
   cheeks: "face",
+  ears: "head",
+  brows: "face",
+  nose: "face",
+  beard: "face",
   outfit: "body",
   extra: "body",
   pants: "legs",
@@ -101,6 +107,20 @@ function LookPreview({ id, size }: { id: string; size: PreviewSize }) {
   const own = useLobbyMe().data;
   const parts = splitLook(id);
   if (!parts) return <Miss size={size} />;
+  if (parts.field === "gadget")
+    return (
+      <span aria-hidden className={cn("leading-none", pick(size, "text-24", "text-[2.75rem]", "text-[5.5rem]"))}>
+        {inventoryItem(parts.value)?.emoji ?? "?"}
+      </span>
+    );
+  if (parts.field === "title")
+    return (
+      <span
+        className={cn("line-clamp-3 text-center font-medium text-balance", pick(size, "text-10", "text-12", "text-20"))}
+      >
+        {titleDef(parts.value)?.name ?? parts.value}
+      </span>
+    );
   const avatar = { ...(own?.avatar ?? DEFAULT_AVATAR), [parts.field]: parts.value } as LobbyAvatar;
   const zoom = LOOK_ZOOM[parts.field] ?? "body";
   return <AvatarThumb avatar={avatar} initials="" photo={null} zoom={zoom} size={LOOK_PX[size]} />;

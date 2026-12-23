@@ -678,36 +678,6 @@ function Persona({ stats, fx }: SlideProps) {
   );
 }
 
-function Player({ stats, fx }: SlideProps) {
-  const { is_winner: winner, winners } = stats.player_of_year;
-  useEffect(() => {
-    if (!winner) return;
-    const id = setTimeout(() => fx.confetti(["#f59e0b", "#fde047", "#ffffff"], 200), 600);
-    return () => clearTimeout(id);
-  }, [fx, winner]);
-  const names = winners.map((w) => w.name);
-  return (
-    <div className="wr-center">
-      <In i={0} className="wr-trophy" aria-hidden>
-        🏆
-      </In>
-      <In i={1} className="wr-kicker">
-        Player of the Year {stats.year}
-      </In>
-      <In i={2} as="h2" className="wr-big">
-        {winner ? (winners.length > 1 ? "You share it!" : "It's you!") : names.join(" & ")}
-      </In>
-      <In i={4} as="p" className="wr-lead">
-        {winner
-          ? winners.length > 1
-            ? `Tied with ${names.filter((n) => n !== stats.person.name).join(" & ")} at ${formatNumber(winners[0]!.xp)} level XP.`
-            : `The most level XP of anyone at Paradise: ${formatNumber(winners[0]!.xp)}.`
-          : `${formatNumber(winners[0]?.xp ?? 0)} level XP. Next year, the cup could be yours.`}
-      </In>
-    </div>
-  );
-}
-
 export function SummaryCard({ stats }: { stats: WrappedStats }) {
   const persona = PERSONAS[stats.persona];
   return (
@@ -771,7 +741,6 @@ const SLIDES: Record<Exclude<SlideKind, "outro">, (props: SlideProps) => ReactNo
   plaza: Plaza,
   rank: Rank,
   persona: Persona,
-  player: Player,
   all: AllStats,
 };
 

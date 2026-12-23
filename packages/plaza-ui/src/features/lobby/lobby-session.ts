@@ -14,6 +14,7 @@ import {
   type LobbyMe,
   type LobbyPerson,
   type CommandRefusal,
+  type LobbyAskKind,
   type LobbySettings,
   type UseRefusal,
 } from "@plaza/contracts";
@@ -122,7 +123,11 @@ export type SessionEvent =
   /** A slash command's answer asks you to walk to a spot of this room (an admin's /tp or /bring). */
   | { kind: "walk_to"; x: number; y: number }
   /** Someone's `/invite`: they ask you to come to `room` (nothing moves until you pick Go). */
-  | { kind: "invited"; by: string; byName: string; room: LobbyRoomId };
+  | { kind: "invited"; by: string; byName: string; room: LobbyRoomId }
+  /** Someone's `/follow-me` or `/carry`; `forced` (an admin's follow-me) starts without asking you. */
+  | { kind: "asked"; what: LobbyAskKind; by: string; byName: string; forced: boolean }
+  /** Someone mentioned you in the chat, of this room or (`room`) another one. */
+  | { kind: "mentioned"; byName: string; text: string; room: LobbyRoomId | null };
 
 /** What a refused slash command says in the chat log when the server gave no sentence of its own. */
 export const COMMAND_REFUSED: Record<CommandRefusal, string> = {
@@ -312,6 +317,14 @@ export function createLobbySession(deps: SessionDeps) {
           const invitedTo = event.invite ? LobbyRoomId.safeParse(event.invite.room) : null;
           if (event.invite && invitedTo?.success)
             emit({ kind: "invited", by: event.invite.by, byName: event.invite.byName, room: invitedTo.data });
+          if (event.ask) emit({ kind: "asked", ...event.ask });
+          const mentionedIn = event.mention ? LobbyRoomId.safeParse(event.mention.room) : null;
+          if (event.mention && mentionedIn?.success) {
+            // Unlike a command's answer, someone said this to you: it counts as unread.
+            if (readers === 0) unread += 1;
+            emit({ kind: "mentioned", byName: event.mention.byName, text: text ?? "", room: mentionedIn.data });
+            changed();
+          }
           return;
         }
         if (awaitingSnapshot && COVERED_BY_SNAPSHOT.has(event.kind)) return;
@@ -334,6 +347,9 @@ export function createLobbySession(deps: SessionDeps) {
         if ("chat" in change) {
           lines = [...lines, change.chat].slice(-CHAT_KEEP);
           unread = unreadAfter(unread, change.chat, state.current.you, readers > 0);
+          const { you } = state.current;
+          if (change.chat.sub !== you && change.chat.mentions?.some((one) => one.sub === you))
+            emit({ kind: "mentioned", byName: change.chat.name, text: change.chat.text, room: null });
           return changed();
         }
         if ("dmTyping" in change) return dmTypingChanged(change.dmTyping.sub, change.dmTyping.on);
@@ -810,6 +826,12 @@ export function createLobbySession(deps: SessionDeps) {
       switchTo(next);
     },
     refreshMe: loadMe,
+    /** Newer unlocks, level and season from a poll. The look and the settings stay: a save may be on its way. */
+    adoptProgress(fresh: Pick<LobbyMe, "unlocks" | "season">) {
+      if (!me) return;
+      me = { ...me, unlocks: fresh.unlocks, season: fresh.season };
+      changed();
+    },
     /** Saves the look at once on screen; puts the old one back if the server says no. */
     async saveAvatar(avatar: LobbyAvatar) {
       if (!me) return;

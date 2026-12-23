@@ -1,6 +1,15 @@
-import { CHAT_MAX } from "@plaza/contracts";
+import { CHAT_MAX, CHAT_MENTIONS_MAX, findMentions } from "@plaza/contracts";
 import { SendHorizontal } from "lucide-react";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import {
+  Fragment,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+} from "react";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
@@ -13,7 +22,9 @@ import {
   ghostText,
   parseCommand,
   suggest,
+  suggestMentions,
   type CommandContext,
+  type CommandPerson,
   type Suggestion,
 } from "./chat-commands";
 import { CommandPalette, optionId } from "./command-palette";
@@ -28,7 +39,10 @@ type Props = {
   notice: ChatNotice;
   /** False while not in the room. */
   online: boolean;
-  onSend: (text: string) => void;
+  /** `mentions`: who the "@Name"s in the text mean; left out when there are none. */
+  onSend: (text: string, mentions?: string[]) => void;
+  /** Who can be mentioned with "@": everyone in the lobby but you. */
+  people?: readonly CommandPerson[];
   /**
    * Slash commands: who you are and who and what can be named, for the palette. With it, a line
    * starting with "/" goes to `onCommand` and is never sent as chat; without it the box has no palette.
@@ -66,6 +80,7 @@ export function ChatBox({
   notice,
   online,
   onSend,
+  people,
   commands,
   onCommand,
   onTyping,
@@ -86,17 +101,29 @@ export function ChatBox({
   const [dismissed, setDismissed] = useState(false);
   const [active, setActive] = useState(0);
   const suggestions = useMemo(
-    () => (commands && isCommand && !dismissed ? suggest(text, commands) : []),
-    [commands, isCommand, dismissed, text],
+    () =>
+      dismissed
+        ? []
+        : isCommand
+          ? commands
+            ? suggest(text, commands)
+            : []
+          : people
+            ? suggestMentions(text, { people, recent: commands?.recent })
+            : [],
+    [commands, people, isCommand, dismissed, text],
   );
   const open = suggestions.length > 0;
   const shownActive = Math.min(active, Math.max(0, suggestions.length - 1));
   const highlighted = open ? suggestions[shownActive] : undefined;
-  const ghost = isCommand ? ghostText(text, highlighted) : "";
+  const ghost = ghostText(text, highlighted);
+  /** Subs picked from the "@" list, so two people with one name are told apart. */
+  const picked = useRef<string[]>([]);
   const hint = commands && isCommand ? commandHint(text, commands) : null;
   /** The error from the last Enter, shown until the line changes. */
   const [sendError, setSendError] = useState<string | null>(null);
   const problem = commands && isCommand ? (sendError ?? commandProblem(text, commands)) : null;
+  const completes = Boolean(commands || people);
   const log = useRef<HTMLOListElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const shown = limit ? lines.slice(-limit) : lines;
@@ -152,6 +179,7 @@ export function ChatBox({
   const pick = (suggestion: Suggestion) => {
     // A locked room says why instead of filling in.
     if (suggestion.disabled) return setSendError(`${suggestion.label}: ${suggestion.disabled}.`);
+    if (suggestion.person && !isCommand) picked.current = [suggestion.person.sub, ...picked.current];
     setText(suggestion.value);
     setActive(0);
     setDismissed(false);
@@ -178,7 +206,15 @@ export function ChatBox({
     }
     if (blocked) return;
     onTyping?.(false);
-    onSend(trimmed);
+    const byPick = (one: CommandPerson) => (picked.current.includes(one.sub) ? 0 : 1);
+    const named = findMentions(
+      trimmed,
+      [...(people ?? [])].sort((a, b) => byPick(a) - byPick(b)),
+    );
+    const mentions = [...new Set(named.map((found) => found.person.sub))].slice(0, CHAT_MENTIONS_MAX);
+    picked.current = [];
+    if (mentions.length > 0) onSend(trimmed, mentions);
+    else onSend(trimmed);
     setText("");
     input.current?.focus({ preventScroll: true });
   };
@@ -245,13 +281,19 @@ export function ChatBox({
               <span className="text-12 text-tertiary not-italic tabular-nums">{clockText(new Date(line.at))}</span>
             </li>
           ) : (
-            <li key={line.id} className="break-words">
+            <li
+              key={line.id}
+              className={cn(
+                "break-words",
+                mentionsYou(line, you) && "-mx-1.5 rounded-md bg-accent-primary/10 px-1.5 py-1",
+              )}
+            >
               <span className={cn("font-medium", line.sub === you && "text-accent-primary")}>
                 {line.sub === you ? "You" : line.name}
               </span>{" "}
               <span className="text-12 text-tertiary tabular-nums">{clockText(new Date(line.at))}</span>
               <br />
-              {line.text}
+              <LineText line={line} you={you} />
             </li>
           ),
         )}
@@ -279,6 +321,7 @@ export function ChatBox({
             active={shownActive}
             onPick={pick}
             onHover={setActive}
+            {...(isCommand ? {} : { label: "People to mention", enter: "mention" })}
           />
         )}
         <Label htmlFor="lobby-chat" className="sr-only">
@@ -297,9 +340,9 @@ export function ChatBox({
             placeholder={
               online ? (commands ? "Say something, or / for commands" : "Say something") : "Join a room to chat"
             }
-            role={commands ? "combobox" : undefined}
-            aria-autocomplete={commands ? "list" : undefined}
-            aria-expanded={commands ? open : undefined}
+            role={completes ? "combobox" : undefined}
+            aria-autocomplete={completes ? "list" : undefined}
+            aria-expanded={completes ? open : undefined}
             aria-controls={open ? "lobby-chat-commands" : undefined}
             aria-activedescendant={open ? optionId("lobby-chat-commands", shownActive) : undefined}
             aria-invalid={problem ? true : undefined}
@@ -350,6 +393,28 @@ export function ChatBox({
         )
       )}
     </div>
+  );
+}
+
+const mentionsYou = (line: ChatLine, you: string | null) =>
+  you !== null && line.sub !== you && Boolean(line.mentions?.some((one) => one.sub === you));
+
+/** A line's text with the names it mentions marked, yours the strongest. */
+function LineText({ line, you }: { line: ChatLine; you: string | null }) {
+  const found = line.mentions ? findMentions(line.text, line.mentions) : [];
+  if (found.length === 0) return <>{line.text}</>;
+  return (
+    <>
+      {found.map(({ person, start, end }, index) => (
+        <Fragment key={start}>
+          {line.text.slice(found[index - 1]?.end ?? 0, start)}
+          <span className={cn("text-accent-primary", person.sub === you ? "font-semibold" : "font-medium")}>
+            {line.text.slice(start, end)}
+          </span>
+        </Fragment>
+      ))}
+      {line.text.slice(found.at(-1)!.end)}
+    </>
   );
 }
 

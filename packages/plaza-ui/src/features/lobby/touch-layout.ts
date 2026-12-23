@@ -79,3 +79,40 @@ function place(
 }
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+
+export type ActionsLayout = {
+  /** Diameter of the main button (use, wave, sit), and of the ones round it. */
+  main: number;
+  side: number;
+  /** The cluster's box, bottom right of the stage. */
+  width: number;
+  height: number;
+  css: { right: string; bottom: string };
+  /** How far up the stick and the buttons reach: chips and docks sit above it (CSS length). */
+  clearBottom: string;
+};
+
+/**
+ * The action buttons under the right thumb: the main one in the corner, the others in an arc round
+ * it, as phone games have them. On the stick's line, so both thumbs rest at one height; above the
+ * bar when the bar reaches under them.
+ */
+export function actionsLayout(stick: JoystickLayout, fullscreen: boolean): ActionsLayout {
+  const main = fullscreen ? 80 : 64;
+  const side = fullscreen ? 54 : 46;
+  const extent = main + side + 6;
+  const underBar = stick.aboveBar || stick.barAlign === "end";
+  const bottom = underBar ? Math.max(stick.aboveBar ? stick.bottom : 0, BAR_HEIGHT + 4) : stick.bottom;
+  const top = Math.max(bottom + extent, stick.bottom + stick.size);
+  return {
+    main,
+    side,
+    width: extent,
+    height: extent,
+    css: {
+      right: `calc(${fullscreen ? 20 : 12}px + env(safe-area-inset-right, 0px))`,
+      bottom: `calc(${bottom}px + env(safe-area-inset-bottom, 0px))`,
+    },
+    clearBottom: `calc(${top + 8}px + env(safe-area-inset-bottom, 0px))`,
+  };
+}
