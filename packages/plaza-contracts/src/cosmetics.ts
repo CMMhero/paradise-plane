@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { RARITIES, type Rarity } from "./cards.ts";
 import { CARD_COUNTS as C, UNLOCK_LEVELS as L, rule, type UnlockRule } from "./collection-unlocks.ts";
+import { withWays } from "./unlock-ways.ts";
 
 /*
  * Profile cosmetics: avatar borders, name styles, profile card styles and profile backgrounds.
@@ -9,7 +10,8 @@ import { CARD_COUNTS as C, UNLOCK_LEVELS as L, rule, type UnlockRule } from "./c
  * side (the CSS each id paints) lives in plaza-ui (`components/cosmetics`), keyed by these ids, so
  * Space can render the same names later from `PublicCard.styles`.
  *
- * Every item states its requirement with the shared rules (`collection-unlocks.ts`). Released items
+ * Every item states its requirement with the shared rules (`collection-unlocks.ts`); `withWays` adds the
+ * extra ways and the shop price (`unlock-ways.ts`). Released items
  * name their thresholds from `UNLOCK_LEVELS` and `CARD_COUNTS`; items added in 2.43 fill the odd
  * levels between those tiers with plain numbers, so the middle and the top of a year have a step at
  * almost every level. A released item's level may only go down (`tests/unlock-no-raise.test.ts`).
@@ -39,7 +41,7 @@ const item = (
 ): CosmeticDef => ({ id, name, rarity, rules: Array.isArray(rules) ? rules : [rules as UnlockRule], ...extra });
 
 /** Rings around the avatar photo. `none` is the default. */
-export const AVATAR_BORDERS: readonly CosmeticDef[] = [
+export const AVATAR_BORDERS: readonly CosmeticDef[] = withWays("border", [
   item("none", "No border", "common", rule.always()),
   item("plain", "Plain ring", "common", rule.always()),
   item("common", "Steel ring", "common", rule.level(L.starter)),
@@ -79,10 +81,30 @@ export const AVATAR_BORDERS: readonly CosmeticDef[] = [
   item("crystal", "Crystal facets", "rare", rule.pack("border:crystal")),
   item("galaxy", "Galaxy", "epic", rule.pack("border:galaxy"), { animated: true }),
   item("dragon-coil", "Dragon coil", "legendary", rule.pack("border:dragon-coil"), { animated: true }),
-];
+  // 2.46: moving and still rings. Levels fill the gaps between the tiers above.
+  item("scallop", "Sticker edge", "common", rule.always()),
+  item("checker", "Checkered flag", "common", rule.level(3)),
+  item("bamboo", "Bamboo", "uncommon", rule.level(4)),
+  item("pixel-marquee", "Marquee bulbs", "uncommon", rule.level(6), { animated: true }),
+  item("comet", "Comet", "rare", rule.level(10), { animated: true }),
+  item("patina", "Copper patina", "rare", [rule.level(13), rule.achievement("kerja-bareng")]),
+  item("gear-turn", "Turning gear", "rare", rule.level(15), { animated: true }),
+  item("flange-spin", "Pipe flange", "rare", [rule.level(19), rule.achievement("angkat-berat")], { animated: true }),
+  item("aurora-sweep", "Aurora sweep", "epic", [rule.level(24), rule.cards(C.museum)], { animated: true }),
+  item("wayang", "Wayang shadow", "epic", [rule.level(26), rule.achievement("pemburu-rahasia")], { animated: true }),
+  item("arc-flash", "Arc flash", "epic", [rule.level(28), rule.achievement("sigap-darurat")], { animated: true }),
+  item("molten-steel", "Molten steel", "legendary", rule.level(30), { animated: true }),
+  item("snow", "Snowfall", "common", rule.pack("border:snow"), { animated: true }),
+  item("neon-breath", "Breathing neon", "uncommon", rule.pack("border:neon-breath"), { animated: true }),
+  item("equaliser", "Equaliser", "uncommon", rule.pack("border:equaliser"), { animated: true }),
+  item("kawung", "Batik kawung", "rare", rule.pack("border:kawung"), { animated: true }),
+  item("koi", "Koi pond", "epic", rule.pack("border:koi"), { animated: true }),
+  item("sakura-fall", "Falling sakura", "epic", rule.pack("border:sakura-fall"), { animated: true }),
+  item("liquid-gold", "Liquid gold", "legendary", rule.pack("border:liquid-gold"), { animated: true }),
+]);
 
 /** How the person's name is written. `plain` is the default. */
-export const NAME_STYLES: readonly CosmeticDef[] = [
+export const NAME_STYLES: readonly CosmeticDef[] = withWays("name_style", [
   item("plain", "Plain", "common", rule.always()),
   item("accent", "Accent colour", "common", rule.level(L.starter)),
   item("outline", "Outline", "uncommon", rule.level(L.basic)),
@@ -114,7 +136,21 @@ export const NAME_STYLES: readonly CosmeticDef[] = [
   item("frost", "Frost", "rare", rule.pack("name_style:frost")),
   item("lava", "Lava", "epic", rule.pack("name_style:lava"), { animated: true }),
   item("hologram", "Hologram", "legendary", rule.pack("name_style:hologram"), { animated: true }),
-];
+  // 2.46: moving names.
+  item("chalk", "Chalk", "common", rule.level(3), { animated: true }),
+  item("sweep", "Gradient sweep", "uncommon", rule.level(8), { animated: true }),
+  item("phosphor", "Phosphor", "uncommon", rule.level(9), { animated: true }),
+  item("flicker", "Neon flicker", "rare", rule.level(13), { animated: true }),
+  item("foil", "Gold foil", "rare", [rule.level(15), rule.achievement("tepat-waktu")], { animated: true }),
+  item("glacier", "Glacier", "epic", rule.level(19), { animated: true }),
+  item("stardust", "Stardust", "epic", [rule.level(21), rule.cards(C.vault)], { animated: true }),
+  item("molten", "Molten metal", "legendary", rule.level(25), { animated: true }),
+  item("wave", "Wave letters", "uncommon", rule.pack("name_style:wave"), { animated: true }),
+  item("ink", "Ink", "rare", rule.pack("name_style:ink"), { animated: true }),
+  item("cinder", "Cinder", "rare", rule.pack("name_style:cinder"), { animated: true }),
+  item("thread", "Rainbow thread", "epic", rule.pack("name_style:thread"), { animated: true }),
+  item("storm", "Storm", "legendary", rule.pack("name_style:storm"), { animated: true }),
+]);
 
 /*
  * Titles: a short line under the name (lobby tag, profile, leaderboard rows), one at a time or
@@ -125,7 +161,7 @@ const title = (id: string, name: string, rarity: Rarity, unlock: UnlockRule) => 
 const earned = (id: string, name: string, rarity: Rarity, code: string) =>
   title(id, name, rarity, rule.achievement(code));
 
-export const TITLES: readonly CosmeticDef[] = [
+export const TITLES: readonly CosmeticDef[] = withWays("title", [
   title("none", "No title", "common", rule.always()),
   title("fresh-off-the-mill", "Fresh Off the Mill", "common", rule.always()),
   title("coffee-pressure-tester", "Coffee Pressure Tester", "common", rule.always()),
@@ -173,10 +209,10 @@ export const TITLES: readonly CosmeticDef[] = [
       ["loading-bay-legend", "Legend of the Loading Bay", "epic"],
     ] as const
   ).map(([id, name, rarity]) => title(id, name, rarity, rule.pack(`title:${id}`))),
-];
+]);
 
 /** The frame and effect of the profile card. `default` is the card as it was. */
-export const CARD_STYLES: readonly CosmeticDef[] = [
+export const CARD_STYLES: readonly CosmeticDef[] = withWays("card_style", [
   item("default", "Standard", "common", rule.always()),
   item("steel", "Steel frame", "common", rule.level(L.early)),
   item("bronze", "Bronze frame", "uncommon", rule.level(L.regular)),
@@ -189,10 +225,10 @@ export const CARD_STYLES: readonly CosmeticDef[] = [
     animated: true,
   }),
   item("season-champion", "Season champion", "mythic", rule.seasonRank(1), { seasonal: true, animated: true }),
-];
+]);
 
 /** What sits behind the profile card. `none` is Space's page colour. */
-export const PROFILE_BACKGROUNDS: readonly CosmeticDef[] = [
+export const PROFILE_BACKGROUNDS: readonly CosmeticDef[] = withWays("background", [
   item("none", "None", "common", rule.always()),
   item("dots", "Dots", "common", rule.always()),
   item("grid", "Blueprint grid", "common", rule.level(L.basic)),
@@ -219,7 +255,12 @@ export const PROFILE_BACKGROUNDS: readonly CosmeticDef[] = [
   item("mosaic", "Mosaic tiles", "uncommon", rule.pack("background:mosaic")),
   item("circuit", "Circuit board", "rare", rule.pack("background:circuit"), { animated: true }),
   item("nebula", "Nebula", "epic", rule.pack("background:nebula"), { animated: true }),
-];
+  // 2.46.
+  item("snowfall", "Snowfall", "uncommon", rule.level(9), { animated: true }),
+  item("fireflies", "Fireflies", "rare", rule.level(13), { animated: true }),
+  item("pond", "Koi pond", "epic", rule.pack("background:pond"), { animated: true }),
+  item("forge", "Forge", "legendary", rule.pack("background:forge"), { animated: true }),
+]);
 
 export const COSMETICS: Record<CosmeticKind, readonly CosmeticDef[]> = {
   border: AVATAR_BORDERS,

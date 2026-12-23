@@ -291,3 +291,37 @@ describe("sitting, and what the old buttons offered", () => {
     expect(targetAtTap(list, desk.seat, 1)).toBeNull();
   });
 });
+
+describe("what E and the big button do first", () => {
+  const spot = { x: 1_200, y: 700 };
+  const near = { sub: "a", name: "Ayu", pos: { x: spot.x + 20, y: spot.y } };
+  const ball = { id: "ball", name: "Ball", verb: "Bounce it", emoji: "🏀" };
+  const at = (extra: Partial<CollectInput>) =>
+    collectTargets({ room: hallway, pos: spot, seat: null, taken: new Set(), people: [], pets: [], ...extra });
+
+  test("the item in your hand comes before saying hi to someone who merely stands close", () => {
+    const list = at({ people: [near], carry: ball });
+    expect(selectTarget(null, list, spot)).toBe("item:ball");
+    // Also when the wave was selected before the item was in hand.
+    expect(selectTarget("person:a", list, spot)).toBe("item:ball");
+    expect(selectTarget(null, at({ people: [near] }), spot)).toBe("person:a");
+  });
+
+  test("a train to join comes before both", () => {
+    const train = { leader: "a", name: "Ayu", size: 2, place: { x: spot.x - 60, y: spot.y } };
+    const list = at({ people: [near], carry: ball, train });
+    expect(selectTarget(null, list, spot)).toBe("train:a");
+    expect(list.find((target) => target.kind === "train")).toMatchObject({ label: "Join the train", leader: "a" });
+    expect(targetAtTap(list, train.place, 1)?.kind).not.toBe("train");
+  });
+
+  test("of two things as near, the one you look at", () => {
+    const pets = [
+      { id: "left", name: "Left", x: spot.x - 40, y: spot.y },
+      { id: "right", name: "Right", x: spot.x + 40, y: spot.y },
+    ];
+    const list = at({ pets });
+    expect(selectTarget(null, list, spot, "right")).toBe("pet:right");
+    expect(selectTarget(null, list, spot, "left")).toBe("pet:left");
+  });
+});

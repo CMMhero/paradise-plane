@@ -5,10 +5,12 @@ import {
   clampToWalk,
   followRoute,
   freeSpot,
+  INTERACT_RANGE,
   inUseRange,
   objectAt,
   objectById,
   seatOf,
+  TRAIN_GAP,
   type LobbyFloorId,
   type LobbyInteraction,
   type LobbyRoomDef,
@@ -44,9 +46,12 @@ import {
 import type { CardAnchor } from "./dm/person-card";
 import { poseAt, renderTime } from "./interp";
 import { drawScene, type DoorSign, type DrawPerson, placeRiders } from "./lobby-draw";
+import { figureInView, viewBox } from "./cull";
+import { FramePacer, type Want } from "./frame-pace";
 import { FALLBACK_FONT, watchFont } from "./lobby-font";
 import {
   cameraFor,
+  emoteAt,
   roomToScreen,
   screenToRoom,
   takenSeats,
@@ -72,15 +77,20 @@ import { createDoorGate, doorToEnter, resetDoorGate } from "./door-gate";
 import { PetLayer, setActivePetLayer } from "./pets-layer";
 import { stepCritters } from "./critters";
 import { pickUpPlane, stepPlay } from "./world-fx";
+import { needsSpot, placeOnStations, stationNow, stepAside, useSpot } from "./stations";
+import { touchUses } from "./touch";
 import { say, setPlayFrame } from "./world-play";
 import { eggTap, stepEggs } from "./easter-eggs";
-import { golfFocus, tickGolf } from "./minigolf-game";
-import { followAction, followNow, stopFollow, trainAhead, type FollowTarget } from "./follow";
+import { golfActive, golfFocus, tickGolf } from "./minigolf-game";
+import { followAction, followNow, stopFollow, type FollowTarget } from "./follow";
+import { trainOf, TrainView } from "./train";
 import { cancelJourney, journeyAction, journeyNow, startJourney } from "./map-journey";
 import type { InteractStore } from "./interact-store";
 import { collectTargets, selectTarget, targetAtTap, type InteractTarget } from "./interact-targets";
-import { itemVerb } from "./world-items";
-import { isDoubleTap } from "./jump";
+import { itemRunOn, itemVerb } from "./world-items";
+import { isDoubleTap, jumpAge } from "./jump";
+import { trainOffer } from "./train-offer";
+import { placeTogether, TOGETHER } from "./together";
 
 const MAX_FRAME_MS = 100;
 /** After a keyboard Tab into the room its focus ring shows this long, then goes away. */
@@ -92,8 +102,6 @@ const PIN_RELEASE = 40;
 export const DOOR_RANGE = 70;
 /** CSS pixels at the bottom of the stage under the floating action bar: the camera keeps the room above it. */
 const BAR_INSET = 68;
-/** Device pixels per CSS pixel, at most: a 3x phone screen draws at 2x and nobody sees the difference. */
-const MAX_DPR = 2;
 
 /** Input shared by the canvas, the joystick, the keyboard and the buttons over the room. Mutated outside React. */
 export type Controls = {
@@ -113,7 +121,7 @@ export type Controls = {
   /** A seat we are walking to; claimed once we are close. */
   pendingSeat: string | null;
   /** A wave, high five or pat picked from someone's card while out of reach: we walk up, then send it. */
-  pendingInteract: { sub: string; action: LobbyInteraction; walking: boolean } | null;
+  pendingInteract: { sub: string; action: LobbyInteraction; walking: boolean; blocked?: boolean } | null;
   /** A room object we tapped and are walking to (its `stand` spot); used once we get there. */
   pendingUse: string | null;
 };
@@ -187,7 +195,8 @@ export function steerWalk(controls: Controls, room: LobbyRoomDef, pos: Point, no
   walkTo(controls, null);
   if (!step.reached) {
     controls.pendingSeat = null;
-    controls.pendingInteract = null;
+    // As near as it goes: the canvas sends it from here when they are still in reach, else drops it.
+    if (controls.pendingInteract) controls.pendingInteract.blocked = true;
   }
 }
 
@@ -258,6 +267,8 @@ type Props = {
   interact?: InteractStore;
   /** An app or panel is open over the room: the target ring is not drawn, as the prompt is not shown. */
   ringHidden?: boolean;
+  /** A sheet hides all but the rim of the room: it is drawn just often enough to stay in step. */
+  covered?: boolean;
   /** Two quick taps on your own figure: jump (jump.ts). */
   onSelfDoubleTap?: () => void;
   /** `/follow`: where someone is (their room, away or not), from the directory; null when not online. */
@@ -270,8 +281,8 @@ type Props = {
  * The room, drawn on a canvas that fills its container. Drawing runs on its own clock
  * (requestAnimationFrame with the real frame time), apart from the network: you walk by
  * prediction, others are drawn from their tracks at the timeline's render time. Per-frame data
- * lives in refs; React never re-renders for a frame. At most 30 frames a second on touch screens
- * and 60 elsewhere; stops while the tab is hidden.
+ * lives in refs; React never re-renders for a frame. How often it draws is up to `FramePacer`
+ * (frame-pace.ts): about 60 a second, on a phone 30 while nobody moves; stops while the tab is hidden.
  */
 export function LobbyCanvas({
   room,
@@ -289,6 +300,7 @@ export function LobbyCanvas({
   pan,
   interact,
   ringHidden = false,
+  covered = false,
   isTravelling,
   onLift,
   onSelfDoubleTap,
@@ -324,6 +336,7 @@ export function LobbyCanvas({
     locate,
     isAdmin,
     ringHidden,
+    covered,
   });
   useLayoutEffect(() => {
     live.current = {
@@ -339,6 +352,7 @@ export function LobbyCanvas({
       locate,
       isAdmin,
       ringHidden,
+      covered,
     };
   });
   const season = useLobbySeason()?.id ?? null;
@@ -347,7 +361,8 @@ export function LobbyCanvas({
     const controls = controlsRef.current;
     const wrap = wrapRef.current;
     const canvas = canvasRef.current;
-    const ctx = canvas?.getContext("2d");
+    // Opaque: the room fills it, and the browser need not blend it with the page behind.
+    const ctx = canvas?.getContext("2d", { alpha: false });
     if (!wrap || !canvas || !ctx) return;
 
     // The viewer's Plaza theme pins the sky and weather while the room is up (lobby-theme.ts).
@@ -373,7 +388,10 @@ export function LobbyCanvas({
 
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const coarse = window.matchMedia("(pointer: coarse)");
-    const frameMs = () => (coarse.matches ? 1000 / 30 : 1000 / 60) - 2;
+    const pacer = new FramePacer(() => coarse.matches);
+    /** What the last frame showed: someone walking or the camera on the move, or a room at rest. */
+    let lively = true;
+    const want = (): Want => (live.current.covered ? "covered" : lively ? "fast" : "calm");
 
     let font = FALLBACK_FONT;
     const stopFont = watchFont(
@@ -415,8 +433,13 @@ export function LobbyCanvas({
     pan.clear();
     glide.current = { x: 0, y: 0 };
     let lastFrame = 0;
+    /** The camera of the last frame, to see whether it moves. */
+    let wasAt: Camera = camera.current;
     /** Your feet and the pets as the last frame drew them, for the interaction prompt's anchors and pats. */
     let shownSelf: Point | null = null;
+    let shownCarrying = false;
+    /** Whose back you were on last frame. */
+    let wasRiding: string | null = null;
     let lastPets: ReturnType<PetLayer["frame"]> | undefined;
     interact?.setView(() =>
       view.width === 0
@@ -425,6 +448,9 @@ export function LobbyCanvas({
             project: (p) => roomToScreen(camera.current, p.x, p.y),
             scale: camera.current.scale,
             self: shownSelf,
+            people: drawn.current,
+            you: stateRef.current.you,
+            carrying: shownCarrying,
             stage: view,
           },
     );
@@ -447,6 +473,12 @@ export function LobbyCanvas({
     const legWalk = { key: "", at: 0 };
     /** The last goal a `/follow` walked to in this room. */
     let followGoal: (Point & { at: number }) | null = null;
+    /** When the one you follow was last in the directory: between two rooms they are in neither for a moment. */
+    let followSeen = { sub: "", at: 0 };
+    /** The server walks you along in a train; `released` once you steer or tap away, before it has heard. */
+    let towed = false;
+    let released = false;
+    const train = new TrainView();
     let raf = 0;
 
     const frame = (ts: number) => {
@@ -460,13 +492,14 @@ export function LobbyCanvas({
     };
 
     const step = (ts: number) => {
-      if (lastFrame && ts - lastFrame < frameMs()) return;
+      if (!pacer.due(ts, want())) return;
+      const began = performance.now();
       const dt = Math.min(MAX_FRAME_MS, lastFrame ? ts - lastFrame : 16);
       lastFrame = ts;
       if (view.width === 0 || view.height === 0) return;
       const now = Date.now();
       const state = stateRef.current;
-      const dpr = Math.min(MAX_DPR, window.devicePixelRatio || 1);
+      const dpr = pacer.dpr(window.devicePixelRatio);
       const pxW = Math.round(view.width * dpr);
       const pxH = Math.round(view.height * dpr);
       if (canvas.width !== pxW || canvas.height !== pxH) {
@@ -478,7 +511,10 @@ export function LobbyCanvas({
 
       const you = state.you ? state.people.get(state.you) : undefined;
       const self = state.self;
+      const renderT = renderTime(state.timeline, now);
       let local: Point | null = null;
+      /** Walked along by the server this frame. */
+      let walked = false;
       // The room in `state` can run a frame ahead of this effect's `room` while React catches up
       // with a room change: nothing is walked, used or entered against the wrong room's map.
       if (you && self && state.room.id === room.id) {
@@ -521,14 +557,28 @@ export function LobbyCanvas({
           }
           // `/follow`: walk behind them, through doors when they change rooms (follow.ts).
           const following = followNow();
-          if (following) {
-            const where = live.current.locate?.(following.sub) ?? null;
-            // Several behind one person walk as a train: each behind the one just ahead (follow.ts).
-            const ahead = trainAhead(
+          const wasTowed = towed;
+          if (you.back === null || (following && !("dx" in (intentOf(controls) ?? {})))) released = false;
+          towed = you.back !== null && !released;
+          if (towed && !wasTowed) {
+            // In line now: the walk up to it is over.
+            walkTo(controls, null);
+            followGoal = null;
+          } else if (towed && (controls.target || controls.pendingSeat || controls.pendingUse)) {
+            // Tapped or asked to go somewhere else: out of the line.
+            released = true;
+            towed = false;
+            stopFollow("moved");
+          }
+          const where = following ? (live.current.locate?.(following.sub) ?? null) : null;
+          if (following && (where || followSeen.sub !== following.sub)) followSeen = { sub: following.sub, at: now };
+          if (following && (where || now - followSeen.at > 4_000)) {
+            // Several behind one person walk as a train: you walk up to whoever is just ahead of you in it.
+            const line = trainOf(
               [...state.people.values()].map((entry) => entry.person),
-              following.sub,
               you.person.sub,
             );
+            const ahead = line ? line[line.indexOf(you.person.sub) - 1] : following.sub;
             const pos = drawn.current.find((person) => person.sub === ahead)?.pos ?? null;
             const target: FollowTarget = where ? { ...where, pos: where.room === room.id ? pos : null } : null;
             const trip = journeyNow();
@@ -543,6 +593,9 @@ export function LobbyCanvas({
             });
             if (step.kind === "stop") {
               stopFollow(step.reason);
+              if (trip) cancelJourney();
+            } else if (towed) {
+              // The server walks you, through doors too.
               if (trip) cancelJourney();
             } else if (step.kind === "journey") {
               if (!startJourney({ room: step.room, at: null, label: following.name }, room.id, now))
@@ -564,11 +617,12 @@ export function LobbyCanvas({
           if (reach) {
             // Follow them as they move (their last drawn spot); send once in reach.
             const them = drawn.current.find((person) => person.sub === reach.sub)?.pos ?? null;
-            const stop = them ? approachPoint(self.pos, them) : null;
+            const stop = them && !reach.blocked ? approachPoint(self.pos, them, TOGETHER[reach.action].gap) : null;
             if (!them || !stop) {
               controls.pendingInteract = null;
               if (reach.walking) walkTo(controls, null);
-              if (them) live.current.onInteract(reach.sub, reach.action);
+              if (them && Math.hypot(them.x - self.pos.x, them.y - self.pos.y) <= INTERACT_RANGE)
+                live.current.onInteract(reach.sub, reach.action);
             } else {
               reach.walking = true;
               // Not `walkTo`: a goal that follows someone keeps its route and only re-plans once
@@ -587,6 +641,8 @@ export function LobbyCanvas({
             walkTo(controls, null);
             cancelJourney();
             stopFollow("moved");
+            released = true;
+            towed = false;
             controls.pendingSeat = null;
             controls.pendingInteract = null;
             controls.pendingUse = null;
@@ -608,17 +664,27 @@ export function LobbyCanvas({
           }
           const using = objectById(room, controls.pendingUse);
           // Used on arrival at its spot, or once standing still within reach (a block cut the walk short).
-          if (using && (!controls.target || (!self.moving && inUseRange(using, self.pos)))) {
+          if (using && (!controls.target || (!self.moving && !needsSpot(using) && inUseRange(using, self.pos)))) {
             controls.pendingUse = null;
             walkTo(controls, null);
             if (inUseRange(using, self.pos)) live.current.onUseObject(using);
           }
           const carrier = you.person.riding ?? null;
-          // On someone's back their doors are yours: yours do not open by themselves.
-          const door = carrier ? null : doorToEnter(gate, room, self.pos, self.moving, now);
+          // On someone's back or in a train their doors are yours: yours do not open by themselves.
+          const door = carrier || towed ? null : doorToEnter(gate, room, self.pos, self.moving, now);
           if (door) live.current.onDoor(door);
-          const shown = shownAt(self, dt);
-          local = (carrier && drawn.current.find((person) => person.sub === carrier)?.pos) || shown;
+          const back = carrier ? state.people.get(carrier) : undefined;
+          if (back || towed) {
+            // Carried or walked along: drawn like the others, from what the server says.
+            const pose = back ? poseAt(back.track, renderT, 0) : poseAt(you.track, renderT, dt);
+            self.offset = { x: 0, y: 0 };
+            self.facing = pose.moving ? pose.facing : (back ?? you).person.facing;
+            walked = !back && pose.moving;
+            local = train.settle(you.person.sub, back ? "carried" : "towed", pose, dt);
+          } else local = train.settle(you.person.sub, "self", shownAt(self, dt), dt);
+          local = { x: local.x, y: local.y };
+          train.lead(local);
+          train.keep(state.people);
         } catch (error) {
           // Walking broke this frame: still draw the room, with you where you were.
           reportOnce("lobby walk", error);
@@ -637,7 +703,11 @@ export function LobbyCanvas({
       }
       const followed = follow(
         followCam,
-        golfFocus(local) ?? local,
+        golfFocus(
+          local,
+          { width: view.width / camera.current.scale, height: (view.height - BAR_INSET) / camera.current.scale },
+          now,
+        ) ?? local,
         dt,
         motion.matches,
         leadLimit(view, BAR_INSET, camera.current.scale),
@@ -655,20 +725,58 @@ export function LobbyCanvas({
         camera.current = cameraFor(room, view, look, BAR_INSET, shownZoom);
       } else glide.current = { x: 0, y: 0 };
       lastLook = look;
-      const renderT = renderTime(state.timeline, now);
-      const people: DrawPerson[] = [...state.people.values()].map((entry) => {
-        if (entry.person.sub === state.you && self && local)
-          return { entry, pos: local, isYou: true, walking: self.moving, facing: self.facing };
+      const entries = [...state.people.values()];
+      // Leading a train: your followers go right at your heels, on the path you were drawn along (train.ts).
+      const mine =
+        !towed && state.you && entries.some((entry) => entry.back !== null)
+          ? trainOf(
+              entries.map((entry) => entry.person),
+              state.you,
+            )
+          : null;
+      const line = mine?.[0] === state.you ? mine : null;
+      const people: DrawPerson[] = entries.map((entry) => {
+        const { sub } = entry.person;
+        if (sub === state.you && self && local)
+          return { entry, pos: local, isYou: true, walking: self.moving || walked, facing: self.facing };
         const pose = poseAt(entry.track, renderT, dt);
+        // Once in their place: until you have walked room for them they stand where they are.
+        const place = entry.back === null || !line ? 0 : line.indexOf(sub);
+        const led = place > 0 && entry.back! > place * TRAIN_GAP - 4 ? train.behind(sub, entry.back!, pose, dt) : null;
+        if (led) return { entry, pos: led, isYou: false, walking: led.moving, facing: led.facing };
+        const { x, y } = train.settle(sub, "track", pose, dt);
         return {
           entry,
-          pos: pose,
+          pos: { x, y },
           isYou: false,
           walking: pose.moving,
           facing: pose.moving ? pose.facing : entry.person.facing,
         };
       });
-      placeRiders(people);
+      placeRiders(people, dt, now, motion.matches);
+      // On a machine, at a table, reaching for something: `pos` is where they are drawn (stations.ts).
+      if (state.room.id === room.id) {
+        touchUses(state.objects, room.objects, now);
+        placeOnStations(people, {
+          room,
+          objects: state.objects,
+          now,
+          clock: renderT || now,
+          dtMs: dt,
+          reducedMotion: motion.matches,
+        });
+        // Idle on a machine someone else just started: out of their way.
+        const aside =
+          self && !self.moving && !controls.target ? stepAside(room, self.pos, state.you, state.objects, now) : null;
+        if (aside) walkTo(controls, freeSpot(room, aside));
+        // Put down, or hopped off: a step away, not inside whoever carried you.
+        const riding = state.you ? (state.people.get(state.you)?.person.riding ?? null) : null;
+        const carrier = wasRiding && !riding ? people.find(({ entry }) => entry.person.sub === wasRiding) : undefined;
+        if (carrier && self && !self.moving && !controls.target)
+          walkTo(controls, freeSpot(room, { x: self.pos.x + (carrier.facing === "right" ? -46 : 46), y: self.pos.y }));
+        wasRiding = riding;
+      }
+      placeTogether(people, now, motion.matches);
       // A rider is tapped where they are seen: up on the back.
       drawn.current = people.map(({ entry, pos, ride }) => ({
         sub: entry.person.sub,
@@ -738,8 +846,10 @@ export function LobbyCanvas({
         reportOnce("lobby world step", error);
       }
       shownSelf = standing ? local : null;
+      shownCarrying = people.some((person) => person.isYou && person.carrying !== undefined);
       lastPets = petFrame;
       let ringed: InteractTarget | null = null;
+      let trainPlace: Point | null = null;
       if (interact) {
         try {
           let targets: InteractTarget[] = [];
@@ -754,17 +864,19 @@ export function LobbyCanvas({
               computer: offers?.computer,
               focus: offers?.focus,
               taken,
-              people: people.map(({ entry, pos, isYou }) => ({
+              // Whoever you carry, or who carries you, is no one to walk up to.
+              people: people.map(({ entry, pos, isYou, ride, carrying }) => ({
                 sub: entry.person.sub,
                 name: entry.person.name,
                 pos,
-                isYou,
+                isYou: isYou || (ride !== undefined && you.person.sub === entry.person.riding) || carrying?.isYou,
                 showcase: entry.person.showcase?.length,
               })),
               pets: petFrame?.items.map((d) => ({ id: d.pet.id, name: d.pet.name, x: d.x, y: d.y })) ?? [],
               doorRange: DOOR_RANGE,
               verbOf: objectVerb,
               carry: carryOffer(you.person.carry),
+              train: you.person.riding ? null : trainOffer(people, you.person.sub, self.pos),
             });
           }
           // A pin (Tab, a tap) holds against hysteresis until its target goes, you walk off, or a tapped walk ends.
@@ -778,15 +890,32 @@ export function LobbyCanvas({
           )
             interact.pin(null);
           const held = interact.pinned();
-          const id = held ? held.id : self ? selectTarget(interact.latest().selectedId, targets, self.pos) : null;
+          const run = you && itemRunOn(you.person.sub, now) ? targets.find((target) => target.kind === "item") : null;
+          const id = held
+            ? held.id
+            : run
+              ? run.id
+              : self
+                ? selectTarget(interact.latest().selectedId, targets, self.pos, self.facing)
+                : null;
           interact.publish(targets, id);
           ringed = targets.find((target) => target.id === id) ?? null;
+          trainPlace = targets.find((target) => target.kind === "train")?.pos ?? null;
         } catch (error) {
           reportOnce("interact targets", error);
         }
       }
       drawScene(ctx, {
-        interact: { target: live.current.ringHidden || interact?.dormant() ? null : ringed },
+        // The ring goes over people: not while you are on the thing it is round.
+        interact: {
+          target:
+            live.current.ringHidden ||
+            interact?.dormant() ||
+            (ringed?.kind === "object" && state.you && stationNow(state.you)?.object === ringed.object)
+              ? null
+              : ringed,
+          trainPlace: golfActive() ? null : trainPlace,
+        },
         room,
         art,
         camera: camera.current,
@@ -817,11 +946,27 @@ export function LobbyCanvas({
             dpr,
           }),
         );
+      const seen = viewBox(cam, view);
+      lively =
+        golfActive() ||
+        people.some(
+          ({ entry, pos, walking, pair }) =>
+            (walking ||
+              pair !== undefined ||
+              jumpAge(entry.person.sub, now) !== null ||
+              emoteAt(entry, now) !== null) &&
+            figureInView(seen, pos),
+        ) ||
+        Math.hypot(cam.x - wasAt.x, cam.y - wasAt.y) * cam.scale > 0.25 ||
+        cam.scale !== wasAt.scale;
+      wasAt = cam;
+      pacer.drew(performance.now() - began);
     };
 
     const start = () => {
       cancelAnimationFrame(raf);
       lastFrame = 0;
+      pacer.restart();
       raf = requestAnimationFrame(frame);
     };
     const onVisibility = () => {
@@ -852,10 +997,13 @@ export function LobbyCanvas({
     const controls = controlsRef.current;
     const cam = camera.current;
     const point = screenToRoom(cam, px, py);
-    // Walking somewhere by hand ends a journey from the map, and a /follow.
-    cancelJourney();
-    stopFollow("moved");
     const state = stateRef.current;
+    const hit = tapTarget(room, drawn.current, point, null, cam.scale, takenSeats(state));
+    // Walking somewhere by hand ends a journey from the map, and a /follow. Opening a card walks nowhere.
+    if (hit.kind !== "person") {
+      cancelJourney();
+      stopFollow("moved");
+    }
     // Easter egg props (a crack, a note, a sleeping cat) take the tap only when you are close enough for it to count.
     if (eggTap(room, point, state.self?.pos ?? null, Date.now())) return;
     // Two quick taps on yourself: a jump. The first tap carries on as usual (a step on the spot).
@@ -869,7 +1017,12 @@ export function LobbyCanvas({
       }
       selfTap.current = at;
     }
-    const hit = tapTarget(room, drawn.current, point, null, cam.scale, takenSeats(state));
+    const spotOf = (object: RoomObject) =>
+      useSpot(
+        object,
+        state.self?.pos ?? object.stand,
+        drawn.current.filter((one) => one.sub !== state.you).map((one) => one.pos),
+      );
     // A person (body or name tag) beats every move-to: the tap only opens their card, and you stay
     // where you are. Walking up happens only if you then pick a wave, high five or pat.
     if (hit.kind === "person") {
@@ -897,7 +1050,7 @@ export function LobbyCanvas({
       controls.pendingSeat = null;
       if (near.kind === "object") {
         controls.pendingUse = near.object.id;
-        return walkTo(controls, near.object.stand);
+        return walkTo(controls, spotOf(near.object));
       }
       controls.pendingUse = null;
       return walkTo(
@@ -915,7 +1068,7 @@ export function LobbyCanvas({
     controls.pendingUse = object?.id ?? null;
     // A tap on a pond or a rack walks to its nearest edge, so the walk ends; the route goes round
     // anything in between.
-    walkTo(controls, object ? object.stand : freeSpot(room, hit.at));
+    walkTo(controls, object ? spotOf(object) : freeSpot(room, hit.at));
   };
 
   const local = (event: ReactPointerEvent<HTMLCanvasElement>): Point => {

@@ -17,6 +17,9 @@ import {
   LOBBY_NOSES,
   LOBBY_OUTFITS,
   LOBBY_PANTS,
+  LOBBY_PET_COATS,
+  LOBBY_PET_EXTRAS,
+  LOBBY_PET_SIZES,
   LOBBY_PETS,
   LOBBY_SHOES,
   LOBBY_SKINS,
@@ -27,8 +30,9 @@ import {
   type LockedPart,
   type UnlockField,
 } from "./lobby.ts";
-import { rule, rulesOpen, type UnlockContext, type UnlockRule } from "./collection-unlocks.ts";
-import { SEASON_IDS, seasonalParts } from "./seasons.ts";
+import { rule, rulesLabel, rulesOpen, rulesPrice, type UnlockContext, type UnlockRule } from "./collection-unlocks.ts";
+import { SEASON_IDS, SEASONAL_PARTS, seasonalParts } from "./seasons.ts";
+import { lookRarity, waysOf } from "./unlock-ways.ts";
 import { MAX_LEVEL, xpForLevel } from "./xp.ts";
 
 /**
@@ -78,6 +82,10 @@ export const UNLOCK_VALUES = {
   pants_color: LOBBY_COLORS,
   shoes: LOBBY_SHOES,
   shoes_color: LOBBY_COLORS,
+  pet_coat: LOBBY_PET_COATS,
+  pet_tint: LOBBY_COLORS,
+  pet_extra: LOBBY_PET_EXTRAS,
+  pet_size: LOBBY_PET_SIZES,
 } as const satisfies { [F in UnlockField]: readonly NonNullable<LobbyAvatar[F]>[] };
 
 type ValueOf<F extends UnlockField> = (typeof UNLOCK_VALUES)[F][number];
@@ -125,6 +133,25 @@ const TABLE: { [F in UnlockField]: Record<ValueOf<F>, Entry> } = {
   outfit_color: free("outfit_color"),
   pants_color: free("pants_color"),
   shoes_color: free("shoes_color"),
+  // The companion's look (v2.46): its colour and size are free, like clothes' colours.
+  pet_tint: free("pet_tint"),
+  pet_size: free("pet_size"),
+  pet_coat: { natural: 1, second: 1, third: 1, fourth: 3, candy: 10, galaxy: 24 },
+  pet_extra: {
+    none: 1,
+    collar: 1,
+    bandana: 1,
+    bow: 1,
+    flower: 2,
+    scarf: 4,
+    "party-hat": 6,
+    glasses: 8,
+    "hard-hat": 9,
+    headphones: 13,
+    cape: 17,
+    crown: 25,
+    wings: 32,
+  },
   skin: free("skin"),
   face: free("face"),
   brows: {
@@ -243,6 +270,12 @@ const TABLE: { [F in UnlockField]: Record<ValueOf<F>, Entry> } = {
     zip: 17,
   },
   hair: {
+    // v2.46.
+    "side-braid": 1,
+    "bubble-tail": 1,
+    "loose-bun": 1,
+    "curly-mullet": 7,
+    "aurora-waves": PACK,
     // v2.45.
     "two-block": 1,
     "butterfly-cut": 1,
@@ -337,6 +370,16 @@ const TABLE: { [F in UnlockField]: Record<ValueOf<F>, Entry> } = {
     "#e9b824": 13,
   },
   outfit: {
+    // v2.46.
+    "batik-parang": 1,
+    "batik-mega": 1,
+    "kebaya-encim": 1,
+    "site-vest": 1,
+    blazer: 3,
+    beskap: 9,
+    "frog-suit": 13,
+    ninja: 20,
+    "pilot-suit": PACK,
     // v2.45.
     henley: 1,
     pajamas: 1,
@@ -394,6 +437,11 @@ const TABLE: { [F in UnlockField]: Record<ValueOf<F>, Entry> } = {
     armor: 35,
   },
   pants: {
+    // v2.46.
+    "site-pants": 1,
+    "batik-parang": 1,
+    "plaid-sarung": 1,
+    "galaxy-leggings": PACK,
     none: 1,
     jeans: 1,
     trousers: 1,
@@ -422,6 +470,11 @@ const TABLE: { [F in UnlockField]: Record<ValueOf<F>, Entry> } = {
     tutu: 5,
   },
   shoes: {
+    // v2.46.
+    selop: 1,
+    "trail-boots": 2,
+    "glow-runners": 15,
+    "hover-shoes": PACK,
     // v2.45.
     "slip-ons": 1,
     "mary-janes": 1,
@@ -454,6 +507,16 @@ const TABLE: { [F in UnlockField]: Record<ValueOf<F>, Entry> } = {
     safetyboots: 3,
   },
   hat: {
+    // v2.46.
+    "site-helmet": 1,
+    udeng: 1,
+    headlamp: 3,
+    laurel: 10,
+    "bee-antennae": 11,
+    "astro-bubble": 26,
+    "shark-hood": PACK,
+    "rain-cloud": PACK,
+    siger: PACK,
     // v2.45.
     sprout: 1,
     "big-bow": 1,
@@ -525,6 +588,11 @@ const TABLE: { [F in UnlockField]: Record<ValueOf<F>, Entry> } = {
   },
   // Everyday glasses are free: people wear their own.
   glasses: {
+    // v2.46.
+    "safety-specs": 1,
+    "thin-gold": 1,
+    bamboo: 5,
+    equaliser: PACK,
     // v2.45.
     rimless: 1,
     hexagon: 1,
@@ -569,6 +637,15 @@ const TABLE: { [F in UnlockField]: Record<ValueOf<F>, Entry> } = {
     scouter: 32,
   },
   extra: {
+    // v2.46.
+    boba: 1,
+    "sarung-drape": 1,
+    toolbox: 2,
+    "laptop-bag": 3,
+    "blueprint-tube": 5,
+    angklung: 12,
+    "star-wand": PACK,
+    "dragon-wings": PACK,
     // Packs (p244).
     "belt-bag": 1,
     clipboard: 1,
@@ -615,6 +692,17 @@ const TABLE: { [F in UnlockField]: Record<ValueOf<F>, Entry> } = {
     jetpack: 40,
   },
   pet: {
+    // v2.46.
+    lamb: 2,
+    corgi: 6,
+    otter: 10,
+    raccoon: 12,
+    bee: 15,
+    "red-panda": 18,
+    panda: 23,
+    komodo: 34,
+    forklift: PACK,
+    "paradise-bird": PACK,
     // Packs (p244).
     snail: 3,
     chick: 4,
@@ -640,6 +728,11 @@ const TABLE: { [F in UnlockField]: Record<ValueOf<F>, Entry> } = {
     dragon: 40,
   },
   aura: {
+    // v2.46.
+    butterflies: 7,
+    gears: 14,
+    mandala: 25,
+    aurora: PACK,
     // Packs (p244).
     steam: 1,
     confetti: [level(9), badge("beres")],
@@ -678,21 +771,32 @@ const SEASON_RULES: ReadonlyMap<string, readonly UnlockRule[]> = (() => {
   return byKey;
 })();
 
+/** Parts made for a season: a holiday thing, never sold in the shop. */
+const EXCLUSIVE: ReadonlySet<string> = new Set(
+  SEASON_IDS.flatMap((id) => SEASONAL_PARTS[id].exclusive.map((part) => `${part.slot}:${part.id}`)),
+);
+
+/** Rules of the table's values, worked out once. */
+const RULES = new Map<string, readonly UnlockRule[]>();
+
 /**
  * The rules that open `value` of `field`: its table entry plus a `season` rule for each season
- * that features it. A value missing from the table (should not happen) is level 1.
+ * that features it, its extra ways and the shop (`unlock-ways.ts`). A value missing from the table
+ * (should not happen) is level 1.
  */
 export function unlockRules<F extends UnlockField>(field: F, value: LobbyAvatar[F]): readonly UnlockRule[] {
   if (value === null) return [level(1)];
+  const key = `${field}:${String(value)}`;
+  const known = RULES.get(key);
+  if (known) return known;
   const entry = (TABLE[field] as Record<string, Entry>)[String(value)];
-  const own =
-    entry === undefined
-      ? [level(CUSTOM_TINT_LEVEL[field] ?? 1)]
-      : entry === PACK
-        ? [rule.pack(`${field}:${String(value)}`)]
-        : rulesOf(entry);
-  const seasonal = SEASON_RULES.get(`${field}:${String(value)}`) ?? [];
-  return seasonal.length === 0 ? own : [...own, ...seasonal];
+  // Any custom hue: not a listed value, so it is neither kept nor sold.
+  if (entry === undefined) return [level(CUSTOM_TINT_LEVEL[field] ?? 1)];
+  const own = entry === PACK ? [rule.pack(key)] : rulesOf(entry);
+  const base = [...own, ...(SEASON_RULES.get(key) ?? [])];
+  const rules = waysOf(key, base, lookRarity(own), EXCLUSIVE.has(key));
+  RULES.set(key, rules);
+  return rules;
 }
 
 /** The lowest level that opens `value` regardless of season or badge, or null when no level does. */
@@ -740,6 +844,8 @@ export function lockedParts(ctx: UnlockContext, badgeName: (code: string) => str
         seasons: rules.flatMap((rule) => (rule.kind === "season" ? [rule.season] : [])),
         badge: badgeRule ? { code: badgeRule.code, name: badgeName(badgeRule.code) } : null,
         pack: packRule ? packRule.pack : null,
+        price: rulesPrice(rules),
+        requirement: rulesLabel(rules, badgeName, ctx),
       },
     ];
   });

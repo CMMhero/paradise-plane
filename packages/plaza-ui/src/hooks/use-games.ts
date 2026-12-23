@@ -12,8 +12,7 @@ export function useGames() {
 export type CardFor<G extends GameId> = {
   today: Extract<GameToday, { game: G }>;
   stats: GameCard["stats"];
-  xp?: GameCard["xp"];
-};
+} & Pick<GameCard, "xp" | "pay" | "xp_left">;
 
 /** One game's card from the shared `/api/games` query. */
 export function useGame<G extends GameId>(game: G) {
@@ -30,13 +29,18 @@ export function useGameMove<G extends GameId>(game: G) {
     onSuccess: (card) => {
       client.setQueryData<GamesResponse>(GAMES_KEY, (data) =>
         data
-          ? { games: data.games.map((entry) => (entry.today.game === card.today.game ? card : entry)) }
+          ? {
+              // What is left to earn is shared by every game, so all cards take it from this answer.
+              games: data.games.map((entry) =>
+                entry.today.game === card.today.game ? card : { ...entry, xp_left: card.xp_left },
+              ),
+            }
           : { games: [card] },
       );
-      if (card.today.status === "won") {
+      if (card.today.status === "won" || card.today.status === "lost") {
         void client.invalidateQueries({ queryKey: ACHIEVEMENTS_KEY });
-        // A win pays level XP, so the XP page and level chips read it again.
-        void client.invalidateQueries({ queryKey: ["xp"] });
+        // A finished game pays level XP and coins and counts for the streak, so those read again.
+        for (const queryKey of [["xp"], ["packs"], ["streaks"]]) void client.invalidateQueries({ queryKey });
       }
     },
     onError: (error) => {

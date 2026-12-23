@@ -1,27 +1,46 @@
 import type { PlazaFeature } from "@plaza/contracts";
-import type { ReactNode } from "react";
+import { lazy, Suspense, type ComponentType, type ReactNode } from "react";
 import type { RouteObject } from "react-router";
-import { PersonProfilePage, ProfileAuditPage, ProfileEditorPage } from "./features/profiles";
-import { RadioPage } from "./features/radio";
-import { ArenaArea } from "./pages/areas/arena-area";
-import { FocusArea } from "./pages/areas/focus-area";
-import { GamesArea } from "./pages/areas/games-area";
-import { CollectionPage } from "./pages/collection/collection-page";
-import { ItemShopPage } from "./pages/collection/item-shop-page";
-import { OpenPacksPage } from "./pages/collection/open-packs-page";
-import { FittingFitPage } from "./pages/games/fitting-fit-page";
-import { GroupUpPage } from "./pages/games/group-up-page";
-import { KataPipaPage } from "./pages/games/kata-pipa-page";
-import { SambungPipaPage } from "./pages/games/sambung-pipa-page";
-import { SpecMatchPage } from "./pages/games/spec-match-page";
+import { Button } from "./components/ui/button";
+import { Skeleton } from "./components/ui/skeleton";
 import { NotFoundPage } from "./pages/not-found-page";
-import { OfficeCalendarPage } from "./pages/office-calendar/office-calendar-page";
-import { ProfilePage } from "./pages/profile/profile-page";
-import { SapDailyPage, SapPracticePage } from "./pages/sap-lab";
 import { Gate, Moved, ToHostHome } from "./route-guards";
-import { StandbyDevicesPage } from "./standby/devices-page";
-import { WrappedPage } from "./pages/wrapped";
-import { PairPage } from "./standby/pair-page";
+
+type Pages = typeof import("./plaza-pages");
+
+let loading: Promise<Pages> | null = null;
+/** The pages' chunk, asked for once; a failed load may be tried again. */
+export const loadPages = (): Promise<Pages> =>
+  (loading ??= import("./plaza-pages").catch((error: unknown) => {
+    loading = null;
+    throw error;
+  }));
+
+/** Plaza was released while this tab was open, so its old chunk is gone (or the network is). */
+function PageUnavailable() {
+  return (
+    <div className="flex flex-col items-start gap-3 rounded-xl bg-layer-1 p-4" role="alert">
+      <p className="text-14 text-primary">This page could not load. Reload to get the latest version.</p>
+      <Button variant="outline" onClick={() => window.location.reload()}>
+        Reload
+      </Button>
+    </div>
+  );
+}
+
+const page = (name: keyof Pages): ReactNode => {
+  const Page = lazy(() =>
+    loadPages().then(
+      (pages): { default: ComponentType } => ({ default: pages[name] as ComponentType }),
+      (): { default: ComponentType } => ({ default: PageUnavailable }),
+    ),
+  );
+  return (
+    <Suspense fallback={<Skeleton className="h-64 rounded-xl bg-layer-1" aria-label="Loading" />}>
+      <Page />
+    </Suspense>
+  );
+};
 
 /** A route that shows `page` while `feature` is on, and the not-found page otherwise. */
 export const gated = (path: string, feature: PlazaFeature, page: ReactNode): RouteObject => ({
@@ -36,29 +55,29 @@ export const gated = (path: string, feature: PlazaFeature, page: ReactNode): Rou
  */
 export const PLAZA_PAGE_ROUTES: RouteObject[] = [
   { index: true, element: <ToHostHome /> },
-  gated("arena", "arena", <ArenaArea />),
-  { path: "games", element: <GamesArea /> },
-  gated("games/kata-pipa", "games", <KataPipaPage />),
-  gated("games/sambung-pipa", "games", <SambungPipaPage />),
-  gated("games/group-up", "games", <GroupUpPage />),
-  gated("games/spec-match", "games", <SpecMatchPage />),
-  gated("games/fitting-fit", "games", <FittingFitPage />),
-  gated("sap-lab/daily", "sap-lab", <SapDailyPage />),
-  gated("sap-lab/practice/:track", "sap-lab", <SapPracticePage />),
-  gated("collection", "arena", <CollectionPage />),
-  gated("collection/open", "arena", <OpenPacksPage />),
-  gated("collection/shop", "arena", <ItemShopPage />),
-  gated("wrapped", "arena", <WrappedPage />),
-  gated("wrapped/:year", "arena", <WrappedPage />),
-  { path: "focus", element: <FocusArea /> },
-  gated("radio", "radio", <RadioPage />),
-  gated("display", "display", <StandbyDevicesPage />),
-  gated("standby/pair", "display", <PairPage />),
-  gated("profile", "profiles", <ProfilePage />),
-  gated("profile/edit", "profiles", <ProfileEditorPage />),
-  gated("profile/audit", "profiles", <ProfileAuditPage />),
-  gated("profile/:key", "profiles", <PersonProfilePage />),
-  { path: "office-calendar", element: <OfficeCalendarPage /> },
+  gated("arena", "arena", page("ArenaArea")),
+  { path: "games", element: page("GamesArea") },
+  gated("games/kata-pipa", "games", page("KataPipaPage")),
+  gated("games/sambung-pipa", "games", page("SambungPipaPage")),
+  gated("games/group-up", "games", page("GroupUpPage")),
+  gated("games/spec-match", "games", page("SpecMatchPage")),
+  gated("games/fitting-fit", "games", page("FittingFitPage")),
+  gated("sap-lab/daily", "sap-lab", page("SapDailyPage")),
+  gated("sap-lab/practice/:track", "sap-lab", page("SapPracticePage")),
+  gated("collection", "arena", page("CollectionPage")),
+  gated("collection/open", "arena", page("OpenPacksPage")),
+  gated("collection/shop", "arena", page("ItemShopPage")),
+  gated("wrapped", "arena", page("WrappedPage")),
+  gated("wrapped/:year", "arena", page("WrappedPage")),
+  { path: "focus", element: page("FocusArea") },
+  gated("radio", "radio", page("RadioPage")),
+  gated("display", "display", page("StandbyDevicesPage")),
+  gated("standby/pair", "display", page("PairPage")),
+  gated("profile", "profiles", page("ProfilePage")),
+  gated("profile/edit", "profiles", page("ProfileEditorPage")),
+  gated("profile/audit", "profiles", page("ProfileAuditPage")),
+  gated("profile/:key", "profiles", page("PersonProfilePage")),
+  { path: "office-calendar", element: page("OfficeCalendarPage") },
   // Paths from before the menus were merged.
   { path: "cards", element: <Moved to="/collection" /> },
   { path: "cards/open", element: <Moved to="/collection/open" /> },

@@ -170,24 +170,52 @@ export type ZoomStore = {
   set: (zoom: number, options?: { instant?: boolean }) => void;
   /** True once after an instant `set`; the canvas reads it to snap. */
   takeInstant: () => boolean;
+  /**
+   * A zoom of its own for a while (a round of mini golf): starts at `start`, the person changes it as
+   * usual, nothing of it is saved. The function it returns puts the zoom from before back.
+   */
+  borrow: (start: number) => () => void;
   subscribe: (listener: () => void) => () => void;
 };
 
 export function createZoomStore(initial = 1, save: (zoom: number) => void = saveZoom, saveDelayMs = 300): ZoomStore {
   let zoom = clampZoom(initial);
   let instant = false;
+  let borrowed = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const listeners = new Set<() => void>();
+  const change = (next: number) => {
+    const value = clampZoom(next);
+    if (value === zoom) return false;
+    zoom = value;
+    for (const listener of listeners) listener();
+    return true;
+  };
   return {
     get: () => zoom,
     set: (next, options) => {
-      const value = clampZoom(next);
       if (options?.instant) instant = true;
-      if (value === zoom) return;
-      zoom = value;
+      if (!change(next) || borrowed > 0) return;
       clearTimeout(timer);
       timer = setTimeout(() => save(zoom), saveDelayMs);
-      for (const listener of listeners) listener();
+    },
+    borrow: (start) => {
+      const before = zoom;
+      // A change still waiting to be saved is the one to come back to.
+      if (timer !== undefined && borrowed === 0) {
+        clearTimeout(timer);
+        timer = undefined;
+        save(before);
+      }
+      borrowed += 1;
+      change(start);
+      let done = false;
+      return () => {
+        if (done) return;
+        done = true;
+        borrowed -= 1;
+        change(before);
+      };
     },
     takeInstant: () => {
       const was = instant;

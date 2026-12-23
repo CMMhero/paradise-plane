@@ -42,7 +42,7 @@ export function PersonAvatar({
   const { border } = usePersonStyles(sub);
   const px = personAvatarPx(size);
   // Inside a ring the face shrinks by the ring's thickness so the whole stays `px` wide.
-  const face = border === "none" ? px : px - 2 * ringWidth(px);
+  const face = border === "none" ? px : px - 2 * ringWidth(px, border);
   return (
     <span className={cn("relative inline-flex shrink-0", className)} style={{ width: px, height: px }}>
       <AvatarBorder border={border} size={px}>

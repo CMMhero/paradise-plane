@@ -1,3 +1,5 @@
+import { COLLECTIONS, type CollectionId } from "./cards.ts";
+import { SERIES_2_COLLECTIONS } from "./cards-series2.ts";
 import { ITEM_PACK_NAMES, packOf, type ItemPackKind } from "./item-pack-pool.ts";
 import { SEASON_IDS, type SeasonId } from "./seasons.ts";
 
@@ -28,7 +30,25 @@ export type UnlockRule =
   /** Open to everyone while this lobby season is on (the seasonal lobby parts). */
   | { kind: "season"; season: SeasonId }
   /** Owned once drawn from an item pack (2.44, `item-packs.ts`): `item` is the pack item key. */
-  | { kind: "pack"; pack: ItemPackKind; item: string };
+  | { kind: "pack"; pack: ItemPackKind; item: string }
+  /** Bought in the shop for coins (2.46, `shop.ts`). Added by `waysOf`, never written in a table. */
+  | { kind: "shop"; item: string; price: number }
+  /** A best work-day streak of at least this many office days, ever (2.46). */
+  | { kind: "streak"; days: number }
+  /** Office days that counted, ever, in a row or not (2.46). */
+  | { kind: "active_days"; days: number }
+  /** Daily games won, ever (2.46). */
+  | { kind: "games_won"; count: number }
+  /** Daily games won with the top result, the one worth 6 XP (`PERFECT_SCORE`), 2.46. */
+  | { kind: "perfect_games"; count: number }
+  /** Item packs opened, ever (2.46). */
+  | { kind: "packs_opened"; count: number }
+  /** Coins spent in the shop, ever (2.46). */
+  | { kind: "coins_spent"; count: number }
+  /** At least this many different cards of one card collection; its whole size is "complete the set" (2.46). */
+  | { kind: "cards_in"; collection: CollectionId; count: number }
+  /** Every one of these, together: "level 12 and a 10-day streak" (2.46). */
+  | { kind: "all"; rules: readonly UnlockRule[] };
 
 export type UnlockKind = UnlockRule["kind"];
 
@@ -48,8 +68,17 @@ export type UnlockContext = {
   trophyPlace?: number | null;
   /** Best final season rank ever, or null. */
   seasonRank?: number | null;
-  /** Pack item keys owned (`item_owned`), 2.44. */
+  /** Item keys owned (`item_owned`): drawn from a pack (2.44) or bought in the shop (2.46). */
   packItems?: ReadonlySet<string> | readonly string[];
+  /** 2.46: best work-day streak and counted office days, ever. */
+  bestStreak?: number;
+  activeDays?: number;
+  gamesWon?: number;
+  perfectGames?: number;
+  packsOpened?: number;
+  coinsSpent?: number;
+  /** Different cards held per card collection. */
+  cardsIn?: Readonly<Record<string, number>>;
 };
 
 /*
@@ -110,9 +139,18 @@ export const rule = {
     if (pack === null) throw new Error(`not a pack item: ${key}`);
     return { kind: "pack", pack, item: key };
   },
+  streak: (days: number): UnlockRule => ({ kind: "streak", days }),
+  activeDays: (days: number): UnlockRule => ({ kind: "active_days", days }),
+  gamesWon: (count: number): UnlockRule => ({ kind: "games_won", count }),
+  perfectGames: (count: number): UnlockRule => ({ kind: "perfect_games", count }),
+  packsOpened: (count: number): UnlockRule => ({ kind: "packs_opened", count }),
+  coinsSpent: (count: number): UnlockRule => ({ kind: "coins_spent", count }),
+  cardsIn: (collection: CollectionId, count: number): UnlockRule => ({ kind: "cards_in", collection, count }),
+  /** Every rule given, together. */
+  all: (...rules: UnlockRule[]): UnlockRule => ({ kind: "all", rules }),
 };
 
-const holds = (badges: UnlockContext["badges"] | UnlockContext["packItems"], code: string) =>
+const holds = (badges: UnlockContext["badges"], code: string) =>
   badges === undefined
     ? false
     : Array.isArray(badges)
@@ -137,9 +175,45 @@ export function ruleOpen(r: UnlockRule, ctx: UnlockContext): boolean {
     case "season":
       return (ctx.seasons ?? []).includes(r.season);
     case "pack":
+    case "shop":
       return holds(ctx.packItems, r.item);
+    case "all":
+      return r.rules.length > 0 && r.rules.every((sub) => ruleOpen(sub, ctx));
+    default: {
+      const { have, need } = ruleProgress(r, ctx);
+      return have >= need;
+    }
   }
 }
+
+/** The rules that count something up, with how far `ctx` is. */
+type CountedRule = Extract<
+  UnlockRule,
+  { kind: "streak" | "active_days" | "games_won" | "perfect_games" | "packs_opened" | "coins_spent" | "cards_in" }
+>;
+
+export function ruleProgress(r: CountedRule, ctx: UnlockContext): { have: number; need: number } {
+  switch (r.kind) {
+    case "streak":
+      return { have: ctx.bestStreak ?? 0, need: r.days };
+    case "active_days":
+      return { have: ctx.activeDays ?? 0, need: r.days };
+    case "games_won":
+      return { have: ctx.gamesWon ?? 0, need: r.count };
+    case "perfect_games":
+      return { have: ctx.perfectGames ?? 0, need: r.count };
+    case "packs_opened":
+      return { have: ctx.packsOpened ?? 0, need: r.count };
+    case "coins_spent":
+      return { have: ctx.coinsSpent ?? 0, need: r.count };
+    case "cards_in":
+      return { have: ctx.cardsIn?.[r.collection] ?? 0, need: r.count };
+  }
+}
+
+/** Rules that stay open once they are: without the shop, and without a season that ends. */
+export const lastingRules = (rules: readonly UnlockRule[]): UnlockRule[] =>
+  rules.filter((r) => r.kind !== "shop" && r.kind !== "season");
 
 /** Whether any rule of `rules` passes. An empty list is open (nothing to meet). */
 export const rulesOpen = (rules: readonly UnlockRule[], ctx: UnlockContext): boolean =>
@@ -147,8 +221,24 @@ export const rulesOpen = (rules: readonly UnlockRule[], ctx: UnlockContext): boo
 
 const TROPHY_NAME = { 1: "Season champion trophy", 2: "Season silver trophy", 3: "Season bronze trophy" } as const;
 
-/** One rule in words: "Level 12", "Achievement: Beres", "Collect 20 cards", "Season trophy". */
-export function ruleLabel(r: UnlockRule, achievementName: (code: string) => string = (code) => code): string {
+const COLLECTION_NAME = new Map<string, string>([...COLLECTIONS, ...SERIES_2_COLLECTIONS].map((c) => [c.id, c.name]));
+
+/** "7/10" with a context (never past the need), "10" without one. */
+const counted = (r: CountedRule, ctx: UnlockContext | undefined): string => {
+  if (!ctx) return String(r.kind === "streak" || r.kind === "active_days" ? r.days : r.count);
+  const { have, need } = ruleProgress(r, ctx);
+  return `${Math.min(have, need)}/${need}`;
+};
+
+/**
+ * One rule in words: "Level 12", "Achievement: Beres", "Streak 10 days", "20 coins". With `ctx` the
+ * counting rules say how far the person is: "Streak 7/10 days".
+ */
+export function ruleLabel(
+  r: UnlockRule,
+  achievementName: (code: string) => string = (code) => code,
+  ctx?: UnlockContext,
+): string {
   switch (r.kind) {
     case "always":
       return "Free";
@@ -157,7 +247,9 @@ export function ruleLabel(r: UnlockRule, achievementName: (code: string) => stri
     case "achievement":
       return `Achievement: ${achievementName(r.code)}`;
     case "cards_owned":
-      return `Collect ${r.count} cards`;
+      return ctx?.cardsOwned === undefined
+        ? `Collect ${r.count} cards`
+        : `Collect ${Math.min(ctx.cardsOwned, r.count)}/${r.count} cards`;
     case "trophy":
       return r.place === 3 ? "Season trophy" : TROPHY_NAME[r.place];
     case "season_rank":
@@ -165,13 +257,57 @@ export function ruleLabel(r: UnlockRule, achievementName: (code: string) => stri
     case "season":
       return `During the ${r.season} season`;
     case "pack":
-      return `From the ${ITEM_PACK_NAMES[r.pack]}`;
+      return `The ${ITEM_PACK_NAMES[r.pack]}`;
+    case "shop":
+      return `${r.price} coins`;
+    case "streak":
+      return `Streak ${counted(r, ctx)} days`;
+    case "active_days":
+      return `Active ${counted(r, ctx)} office days`;
+    case "games_won":
+      return `Win ${counted(r, ctx)} daily games`;
+    case "perfect_games":
+      return `Perfect daily games ${counted(r, ctx)}`;
+    case "packs_opened":
+      return `Open ${counted(r, ctx)} item packs`;
+    case "coins_spent":
+      return `Spend ${counted(r, ctx)} coins`;
+    case "cards_in":
+      return `Collect ${counted(r, ctx)} ${COLLECTION_NAME.get(r.collection) ?? r.collection} cards`;
+    case "all":
+      return r.rules
+        .map((sub, i) => {
+          const label = ruleLabel(sub, achievementName, ctx);
+          const done = ctx && ruleOpen(sub, ctx) ? " (done)" : "";
+          return (i === 0 ? label : lowerFirst(label)) + done;
+        })
+        .join(" and ");
   }
 }
 
-/** Any-of rules in words, joined with "or". */
-export const rulesLabel = (rules: readonly UnlockRule[], achievementName?: (code: string) => string): string =>
-  rules.length === 0 ? "Free" : rules.map((r) => ruleLabel(r, achievementName)).join(" or ");
+const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
+/** Coins and packs come last: what you earn first, what you pay for after. */
+const LABEL_ORDER: Partial<Record<UnlockKind, number>> = { shop: 1, pack: 2 };
+
+/**
+ * Any-of rules in words: "Level 14", "Streak 7/10 days, or 50 coins, or the Wardrobe pack". With `ctx`
+ * the counting rules carry the person's progress.
+ */
+export const rulesLabel = (
+  rules: readonly UnlockRule[],
+  achievementName?: (code: string) => string,
+  ctx?: UnlockContext,
+): string =>
+  rules.length === 0
+    ? "Free"
+    : [...rules]
+        .sort((a, b) => (LABEL_ORDER[a.kind] ?? 0) - (LABEL_ORDER[b.kind] ?? 0))
+        .map((r, i) => (i === 0 ? ruleLabel(r, achievementName, ctx) : lowerFirst(ruleLabel(r, achievementName, ctx))))
+        .join(", or ");
+
+/** What the shop asks for the item these rules open, or null when it is not sold. */
+export const rulesPrice = (rules: readonly UnlockRule[]): number | null =>
+  rules.find((r) => r.kind === "shop")?.price ?? null;
 
 /** The lowest level any rule names, or null when no level rule opens it. */
 export const rulesLevel = (rules: readonly UnlockRule[]): number | null => {
@@ -188,4 +324,11 @@ export const EVERYTHING_CONTEXT: UnlockContext = {
   trophyPlace: 1,
   seasonRank: 1,
   packItems: { has: () => true } as unknown as ReadonlySet<string>,
+  bestStreak: Number.MAX_SAFE_INTEGER,
+  activeDays: Number.MAX_SAFE_INTEGER,
+  gamesWon: Number.MAX_SAFE_INTEGER,
+  perfectGames: Number.MAX_SAFE_INTEGER,
+  packsOpened: Number.MAX_SAFE_INTEGER,
+  coinsSpent: Number.MAX_SAFE_INTEGER,
+  cardsIn: new Proxy({}, { get: () => Number.MAX_SAFE_INTEGER }),
 };

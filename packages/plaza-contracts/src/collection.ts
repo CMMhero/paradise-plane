@@ -2,12 +2,13 @@ import { ITEM_PACK_KINDS } from "./item-pack-pool.ts";
 import { z } from "zod";
 import { Achievement } from "./achievements.ts";
 import { PinnedBadge } from "./public.ts";
-import { RARITIES } from "./cards.ts";
+import { CollectionEnum, RARITIES } from "./cards.ts";
+import type { UnlockContext, UnlockRule } from "./collection-unlocks.ts";
 import { PackCategory, PackKind } from "./card-packs.ts";
 import { OrgLevel } from "./space-api.ts";
 import { AvatarBorderId, CardStyleId, EquippedStyles, NameStyleId } from "./cosmetics.ts";
 import { LobbyAvatar } from "./lobby.ts";
-import { SEASON_IDS } from "./seasons.ts";
+import { SEASON_IDS, type SeasonId } from "./seasons.ts";
 
 /*
  * The Collection hub API (`apps/server/src/modules/collection`). One read aggregates everything a
@@ -18,7 +19,7 @@ import { SEASON_IDS } from "./seasons.ts";
 const RarityEnum = z.enum(RARITIES);
 
 /** One rule, as the server sends it (the same union as `UnlockRule`). */
-export const UnlockRuleSchema = z.discriminatedUnion("kind", [
+export const UnlockRuleSchema: z.ZodType<UnlockRule> = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("always") }),
   z.object({ kind: z.literal("level"), level: z.int() }),
   z.object({ kind: z.literal("achievement"), code: z.string() }),
@@ -27,6 +28,15 @@ export const UnlockRuleSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("season_rank"), rank: z.int() }),
   z.object({ kind: z.literal("season"), season: z.enum(SEASON_IDS) }),
   z.object({ kind: z.literal("pack"), pack: z.enum(ITEM_PACK_KINDS), item: z.string() }),
+  z.object({ kind: z.literal("shop"), item: z.string(), price: z.int().nonnegative() }),
+  z.object({ kind: z.literal("streak"), days: z.int() }),
+  z.object({ kind: z.literal("active_days"), days: z.int() }),
+  z.object({ kind: z.literal("games_won"), count: z.int() }),
+  z.object({ kind: z.literal("perfect_games"), count: z.int() }),
+  z.object({ kind: z.literal("packs_opened"), count: z.int() }),
+  z.object({ kind: z.literal("coins_spent"), count: z.int() }),
+  z.object({ kind: z.literal("cards_in"), collection: CollectionEnum, count: z.int() }),
+  z.object({ kind: z.literal("all"), rules: z.array(z.lazy(() => UnlockRuleSchema)) }),
 ]);
 
 /** One collectible: what it is, whether the person has it, and what opens it. */
@@ -102,6 +112,14 @@ export const CollectionMe = z.object({
     seasons: z.array(z.string()),
     /** Pack item keys owned (2.44). */
     pack_items: z.array(z.string()).default([]),
+    /** What the 2.46 rules count. */
+    best_streak: z.int().nonnegative().default(0),
+    active_days: z.int().nonnegative().default(0),
+    games_won: z.int().nonnegative().default(0),
+    perfect_games: z.int().nonnegative().default(0),
+    packs_opened: z.int().nonnegative().default(0),
+    coins_spent: z.int().nonnegative().default(0),
+    cards_in: z.record(z.string(), z.int().nonnegative()).default({}),
   }),
   equipped: EquippedStyles,
   /** Per section, plus `overall` (everything counted once). */
@@ -130,6 +148,24 @@ export const CollectionMe = z.object({
   season_rewards: z.array(SeasonRewardView),
 });
 export type CollectionMe = z.infer<typeof CollectionMe>;
+
+/** The server's context as the evaluator reads it, so the browser judges a rule exactly as the server did. */
+export const contextFrom = (c: CollectionMe["context"]): UnlockContext => ({
+  level: c.level,
+  seasons: c.seasons as SeasonId[],
+  badges: c.badges,
+  cardsOwned: c.cards_owned,
+  trophyPlace: c.trophy_place,
+  seasonRank: c.season_rank,
+  packItems: c.pack_items,
+  bestStreak: c.best_streak,
+  activeDays: c.active_days,
+  gamesWon: c.games_won,
+  perfectGames: c.perfect_games,
+  packsOpened: c.packs_opened,
+  coinsSpent: c.coins_spent,
+  cardsIn: c.cards_in,
+});
 
 /** `PUT /api/collection/equip`. Any subset; 403 `locked` when a pick is shut (what is worn now may stay). */
 export const PutEquip = EquippedStyles.partial();

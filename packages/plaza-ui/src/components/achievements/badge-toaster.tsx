@@ -11,22 +11,47 @@ import { Button } from "../ui/button";
 
 const key = (badge: EarnedBadge) => `${badge.code}:${badge.tier}`;
 
+/** One toast: a badge, or several that came at once. */
+type Shown = { id: string; badges: EarnedBadge[] };
+
+/** More than this at once share one toast instead of a pile. */
+const PILE = 2;
+const NAMED = 2;
+
+const wordsFor = ([first, ...rest]: EarnedBadge[]): { emoji: string; title: string; text: string } => {
+  if (!first) return { emoji: "", title: "", text: "" };
+  if (rest.length === 0)
+    return { emoji: first.emoji, title: "Achievement earned", text: `${first.name} · ${TIER_LABEL(first.tier)}` };
+  const names = [first, ...rest].slice(0, NAMED).map((badge) => badge.name);
+  const more = 1 + rest.length - names.length;
+  return {
+    emoji: first.emoji,
+    title: `${1 + rest.length} achievements earned`,
+    text: more > 0 ? `${names.join(", ")} and ${more} more` : names.join(", "),
+  };
+};
+
 /**
- * Shows a toast for each badge earned since the last one shown, then tells the server they were
- * seen. Mount once at the root of Plaza. It shares the achievements query, so opening the
+ * Shows a toast for each badge earned since the last one shown (one for all of them when more than two
+ * come at once), then tells the server they were seen. Mount once at the root of Plaza. It shares the achievements query, so opening the
  * profile page or the minute poll both surface new badges. "See it" opens the Collection's Awards.
  */
 export function BadgeToaster() {
   const { href } = usePlazaLocation();
   const query = useQuery({ queryKey: ACHIEVEMENTS_KEY, queryFn: fetchAchievements, refetchInterval: 60_000 });
-  const [queue, setQueue] = useState<EarnedBadge[]>([]);
+  const [queue, setQueue] = useState<Shown[]>([]);
   const shown = useRef(new Set<string>());
 
   useEffect(() => {
     const fresh = (query.data?.unseen ?? []).filter((badge) => !shown.current.has(key(badge)));
     if (fresh.length === 0) return;
     for (const badge of fresh) shown.current.add(key(badge));
-    setQueue((current) => [...current, ...fresh]);
+    setQueue((current) => [
+      ...current,
+      ...(fresh.length > PILE
+        ? [{ id: fresh.map(key).join(), badges: fresh }]
+        : fresh.map((badge) => ({ id: key(badge), badges: [badge] }))),
+    ]);
     void postSeen(fresh.map(({ code, tier }) => ({ code, tier }))).catch(() => {
       for (const badge of fresh) shown.current.delete(key(badge));
     });
@@ -34,38 +59,33 @@ export function BadgeToaster() {
 
   return (
     <Toast.Provider swipeDirection="right" duration={8000}>
-      {queue.map((badge) => (
-        <Toast.Root
-          key={key(badge)}
-          onOpenChange={(open) => {
-            if (!open) setQueue((current) => current.filter((item) => key(item) !== key(badge)));
-          }}
-          className={TOAST_ROOT_CLASS}
-        >
-          <span
-            className="grid size-10 shrink-0 place-items-center rounded-lg bg-accent-primary/10 text-24"
-            aria-hidden
-          >
-            {badge.emoji}
-          </span>
-          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <Toast.Title className="text-14 font-semibold">Achievement earned</Toast.Title>
-            <Toast.Description className="text-14 text-secondary">
-              {badge.name} · {TIER_LABEL(badge.tier)}
-            </Toast.Description>
-          </div>
-          <Toast.Action altText="See it in your Collection's Awards" asChild>
-            <Button asChild size="sm" variant="outline">
-              <Link
-                to={href(AWARDS_HREF)}
-                onClick={() => setQueue((current) => current.filter((item) => key(item) !== key(badge)))}
-              >
-                See it
-              </Link>
-            </Button>
-          </Toast.Action>
-        </Toast.Root>
-      ))}
+      {queue.map(({ id, badges }) => {
+        const { emoji, title, text } = wordsFor(badges);
+        const drop = () => setQueue((current) => current.filter((item) => item.id !== id));
+        return (
+          <Toast.Root key={id} onOpenChange={(open) => !open && drop()} className={TOAST_ROOT_CLASS}>
+            <span
+              className="grid size-10 shrink-0 place-items-center rounded-lg bg-accent-primary/10 text-24 pointer-coarse:size-8 pointer-coarse:text-18"
+              aria-hidden
+            >
+              {emoji}
+            </span>
+            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <Toast.Title className="text-14 font-semibold">{title}</Toast.Title>
+              <Toast.Description className="text-14 text-secondary pointer-coarse:line-clamp-1 pointer-coarse:text-13">
+                {text}
+              </Toast.Description>
+            </div>
+            <Toast.Action altText="See it in your Collection's Awards" asChild>
+              <Button asChild size="sm" variant="outline">
+                <Link to={href(AWARDS_HREF)} onClick={drop}>
+                  See {badges.length > 1 ? "them" : "it"}
+                </Link>
+              </Button>
+            </Toast.Action>
+          </Toast.Root>
+        );
+      })}
       <ToastStackViewport order={3} />
     </Toast.Provider>
   );

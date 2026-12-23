@@ -72,6 +72,19 @@ const COVERED_BY_SNAPSHOT = new Set<LobbyServerEvent["kind"]>([
   "typing",
 ]);
 const FLUSH_MS = 120;
+/**
+ * The session checks itself this often while connected. Counted in checks, not on the clock: after
+ * a sleep the clock has jumped but nothing has had a chance to arrive yet.
+ */
+export const HEAL_EVERY_MS = 1_000;
+/** Checks in a row without a word from the room (it speaks four times a second) before the socket is tested. */
+const QUIET_CHECKS = 3;
+/** Checks in a row out of step (no snapshot, silence, a wrong headcount) before a fresh snapshot is asked for... */
+const RESYNC_CHECKS = 3;
+/** ...and before the room is joined anew, when asking did not help. */
+const REJOIN_CHECKS = 8;
+/** Each rejoin that did not help doubles the wait for the next, up to this many checks. */
+const REJOIN_CHECKS_MAX = 240;
 const ROOM_KEY = "plaza-lobby-room";
 const PENDING = Symbol("pending");
 const ME_RETRY_MS = 60_000;
@@ -162,6 +175,8 @@ export type SessionDeps = {
   cancel?: (handle: unknown) => void;
   hidden?: () => boolean;
   storage?: Pick<Storage, "getItem" | "setItem"> | null;
+  /** Runs `fn` every `ms` until the returned function is called (the self-check). Tests run it by hand. */
+  every?: (fn: () => void, ms: number) => () => void;
   /** Whether the person is at the tab; reported to the room while connected. None: never reported. */
   activity?: ActivitySource | null;
 };
@@ -204,6 +219,12 @@ export function createLobbySession(deps: SessionDeps) {
   const now = deps.now ?? Date.now;
   const schedule = deps.schedule ?? ((fn, ms) => setTimeout(fn, ms));
   const cancel = deps.cancel ?? ((handle) => clearTimeout(handle as ReturnType<typeof setTimeout>));
+  const every =
+    deps.every ??
+    ((fn, ms) => {
+      const handle = setInterval(fn, ms);
+      return () => clearInterval(handle);
+    });
   const hidden = deps.hidden ?? (() => typeof document !== "undefined" && document.hidden);
   const storage = deps.storage === undefined ? (typeof window === "undefined" ? null : safeStorage()) : deps.storage;
 
@@ -243,6 +264,12 @@ export function createLobbySession(deps: SessionDeps) {
   let travelGuard: { timer: unknown } | null = null;
   /** Subscribed (or resubscribing after a drop) and no snapshot yet: room events wait for it. */
   let awaitingSnapshot = false;
+  /** The self-check: checks in a row the room said nothing, and checks in a row out of step with it. */
+  let heardSince = false;
+  let quietChecks = 0;
+  let strayChecks = 0;
+  let rejoinAfter = REJOIN_CHECKS;
+  let offHeal: (() => void) | null = null;
 
   let hold: RealtimeHold | null = null;
   let offRoom: (() => void) | null = null;
@@ -305,6 +332,7 @@ export function createLobbySession(deps: SessionDeps) {
         const parsed = LobbyServerEvent.safeParse(message.data);
         if (!parsed.success) return;
         const event = parsed.data;
+        heardSince = true;
         // The photo studio keeps its own state (photobooth/booth-store.ts); a snapshot also tells it the sessions running.
         if (event.kind === "photo_session" || event.kind === "photo_refused") return emitPhotoEvent(event);
         if (event.kind === "snapshot") emitPhotoEvent(event);
@@ -398,6 +426,8 @@ export function createLobbySession(deps: SessionDeps) {
   /** Another tab (or a reconnect) put you in `next`: this tab follows, so you are in one room. */
   function onMoved(next: LobbyRoomId) {
     if (next === room) return;
+    // Taken along (a ride, a train) or followed from another tab: the same fade as walking through yourself.
+    if (phase === "in") startTravel();
     switchTo(next);
   }
 
@@ -494,6 +524,34 @@ export function createLobbySession(deps: SessionDeps) {
     changed(true);
   }
 
+  /**
+   * Keeps this browser's room true without a refresh. Ticks repeat everyone's place every second, so
+   * a lost position mends itself; this mends the rest: a socket that died without a word, a snapshot
+   * that never came, someone missing or left over. First the socket is tested, then a fresh
+   * snapshot is asked for, and at last the room is joined anew.
+   */
+  function heal() {
+    if (!hold || (phase !== "in" && phase !== "joining") || status !== "open") {
+      quietChecks = strayChecks = 0;
+      return;
+    }
+    quietChecks = heardSince ? 0 : quietChecks + 1;
+    heardSince = false;
+    if (quietChecks >= QUIET_CHECKS) hold.client.wake();
+    const { headcount, people } = state.current;
+    const stray = awaitingSnapshot || quietChecks > 0 || (headcount !== null && headcount !== people.size);
+    strayChecks = stray ? strayChecks + 1 : 0;
+    if (!stray) rejoinAfter = REJOIN_CHECKS;
+    if (strayChecks >= rejoinAfter) {
+      rejoinAfter = Math.min(REJOIN_CHECKS_MAX, rejoinAfter * 2);
+      strayChecks = quietChecks = 0;
+      offRoom?.();
+      subscribeRoom();
+      changed(true);
+    } else if (strayChecks > 0 && strayChecks % RESYNC_CHECKS === 0)
+      hold.client.publish(roomChannel(room), { kind: "sync" });
+  }
+
   function updateLink() {
     const self = state.current.self;
     const next: LinkQuality =
@@ -584,10 +642,15 @@ export function createLobbySession(deps: SessionDeps) {
     offDirectory = hold.client.subscribe(LOBBY_CHANNEL, onDirectoryMessage);
     offActivity = deps.activity?.subscribe(({ away }) => sendPresence(away)) ?? null;
     subscribeRoom();
+    quietChecks = strayChecks = 0;
+    rejoinAfter = REJOIN_CHECKS;
+    offHeal = every(heal, HEAL_EVERY_MS);
     changed(true);
   }
 
   function disconnect() {
+    offHeal?.();
+    offHeal = null;
     offRoom?.();
     offDirectory?.();
     offStatus?.();
@@ -695,6 +758,8 @@ export function createLobbySession(deps: SessionDeps) {
   if (typeof document !== "undefined")
     document.addEventListener("visibilitychange", () => {
       if (!document.hidden && stale) flush();
+      // No frames run while hidden: the last steps before it go out now.
+      if (document.hidden) sendInputs(true);
     });
 
   return {

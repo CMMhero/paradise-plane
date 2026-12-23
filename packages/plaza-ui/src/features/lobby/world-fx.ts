@@ -1,10 +1,11 @@
 import { objectKind, type LobbyPerson, type LobbyRoomDef, type LobbyRoomId, type RoomObject } from "@plaza/contracts";
 import type { PetDraw } from "./pets-layer";
 import { GLOSSY_FLOORS, windowsOf } from "./room-art";
+import { boxInView, type ViewBox } from "./cull";
 import { skyAt } from "./sky";
 import { drawSunPatch, drawWindowSky } from "./window-sky";
 import { cloudCover, currentWeather } from "./weather";
-import { gymMotion, type GymMotion } from "./gym-props";
+import { stationNow } from "./stations";
 import { drawAmbientAbove } from "./world-ambient";
 import { chance, foundFeat, foundSecret, playFrame, readPlay, say, switched, writePlay } from "./world-play";
 import { lobbySession } from "./use-lobby-session";
@@ -91,7 +92,13 @@ function blindsDown(room: LobbyRoomDef, shut: boolean, now: number, still: boole
  * are shut (window-sky.ts, from the office clock in sky.ts). Cloud cover dims the sun; under a
  * storm it is gone. Before people.
  */
-export function drawSunlight(ctx: CanvasRenderingContext2D, room: LobbyRoomDef, now: number, still: boolean) {
+export function drawSunlight(
+  ctx: CanvasRenderingContext2D,
+  room: LobbyRoomDef,
+  now: number,
+  still: boolean,
+  seen?: ViewBox,
+) {
   const windows = windowsOf(room);
   if (windows.length === 0) return;
   const blinds = room.objects.find((object) => object.bind === "blinds");
@@ -101,6 +108,8 @@ export function drawSunlight(ctx: CanvasRenderingContext2D, room: LobbyRoomDef, 
   const sky = skyAt(now, { cloud: cloudCover(currentWeather()) });
   const glossy = GLOSSY_FLOORS.has(room.id);
   for (const win of windows) {
+    // A window and the patch of sun it throws on the floor.
+    if (seen && !boxInView(seen, { x: win.x, y: win.y, w: win.w, h: SUN_REACH }, SUN_REACH)) continue;
     drawWindowSky(ctx, room, win, sky, now, still);
     // Slats over every window, lowering with an ease and swinging a touch when they stop.
     if (blinds) drawBlind(ctx, win, down.level, down.swing);
@@ -111,6 +120,9 @@ export function drawSunlight(ctx: CanvasRenderingContext2D, room: LobbyRoomDef, 
     ctx.globalAlpha = 1;
   }
 }
+
+/** How far a window's light falls into the room, at most. */
+const SUN_REACH = 260;
 
 /** A venetian blind over `win`, `level` of the way down: slats that close as they drop, a rail, a cord. */
 function drawBlind(
@@ -444,7 +456,7 @@ export function drawCeilingCameras(ctx: CanvasRenderingContext2D, room: LobbyRoo
 // Paper planes and confetti
 // ---------------------------------------------------------------------------------------------
 
-type Plane = { from: Point; to: Point; at: number; ms: number; room: LobbyRoomId };
+type Plane = { from: Point; to: Point; at: number; ms: number; room: LobbyRoomId; hand?: number };
 const planes: Plane[] = [];
 const FLIGHT_MS = 2_600;
 /** A landed plane stays this long unless picked up. */
@@ -461,7 +473,15 @@ const STEP: Record<LobbyPerson["facing"], Point> = {
  * Throws a paper plane from `from` the way you face. How far it glides is a stable surprise
  * (seeded by who threw it and when), stopped by the walls. Returns the distance (for the record) and where it lands.
  */
-export function throwPlane(room: LobbyRoomDef, from: Point, facing: LobbyPerson["facing"], seed: string, now: number) {
+export function throwPlane(
+  room: LobbyRoomDef,
+  from: Point,
+  facing: LobbyPerson["facing"],
+  seed: string,
+  now: number,
+  /** How high the hand that lets it go is; it climbs into its glide from there. */
+  hand?: number,
+) {
   const dir = STEP[facing];
   const reach = 140 + chance(seed) * 480;
   const drift = (chance(`${seed}:drift`) - 0.5) * 120;
@@ -470,7 +490,7 @@ export function throwPlane(room: LobbyRoomDef, from: Point, facing: LobbyPerson[
     x: Math.min(walk.maxX, Math.max(walk.minX, from.x + dir.x * reach + (dir.x === 0 ? drift : 0))),
     y: Math.min(walk.maxY, Math.max(walk.minY, from.y + dir.y * reach + (dir.y === 0 ? drift : 0))),
   };
-  planes.push({ from: { x: from.x, y: from.y - 20 }, to, at: now, ms: FLIGHT_MS, room: room.id });
+  planes.push({ from: { x: from.x, y: from.y - 20 }, to, at: now, ms: FLIGHT_MS, room: room.id, hand });
   if (planes.length > 6) planes.shift();
   return { distance: Math.round(Math.hypot(to.x - from.x, to.y - from.y)), to };
 }
@@ -492,6 +512,7 @@ function planeAt(plane: Plane, now: number, seed: number) {
   at.x = plane.from.x + (plane.to.x - plane.from.x) * flight.along;
   at.y = groundY + (plane.to.y - groundY) * flight.along;
   at.z = flight.height * LAUNCH * 1.6;
+  if (plane.hand !== undefined && k < 0.3) at.z += (plane.hand - at.z) * (1 - k / 0.3) ** 2;
   at.flying = k < 1;
   at.heading = Math.atan2(plane.to.y - groundY, plane.to.x - plane.from.x);
   at.roll = flight.roll;
@@ -607,71 +628,32 @@ export function pickUpPlane(room: LobbyRoomDef, self: Point, now: number): boole
 // Working out: the body motion, and staying on the machine keeps going
 // ---------------------------------------------------------------------------------------------
 
-/** The exercise or game object someone at `pos` is using, if they stand on its spot. */
-export function activityAt(room: LobbyRoomDef, pos: Point): RoomObject | null {
-  for (const object of room.objects)
-    if (
-      (object.kind === "exercise" || object.kind === "play") &&
-      Math.hypot(object.stand.x - pos.x, object.stand.y - pos.y) < 24
-    )
-      return object;
-  return null;
-}
-
-/** The body motion of someone working out or playing, like an emote's (lift up, turn), stepped like the pixel art. */
-export function activityMotion(
-  room: LobbyRoomDef,
-  person: Pick<LobbyPerson, "status">,
-  pos: Point,
-  now: number,
-): GymMotion | null {
-  const status = person.status;
-  if (!status || Date.parse(status.until) <= now) return null;
-  if (status.kind !== "workout" && status.kind !== "playing") return null;
-  const step = (value: number, size: number) => Math.round(value / size) * size;
-  const bind = activityAt(room, pos)?.bind;
-  const gym = gymMotion(bind, now);
-  if (gym) return gym;
-  switch (bind) {
-    case "treadmill":
-    case "jog":
-      return { lift: step(Math.abs(Math.sin(now / 85)) * 4, 1), turn: 0 };
-    case "punchbag":
-      return { lift: 0, turn: step(Math.sin(now / 130) * 0.22, 0.11) };
-    case "yoga":
-      return { lift: step(Math.max(0, Math.sin(now / 900)) * 3, 1), turn: step(Math.sin(now / 1400) * 0.35, 0.07) };
-    case "pullup":
-      return { lift: step((Math.sin(now / 450) + 1) * 6, 2), turn: 0 };
-    default:
-      return { lift: step(Math.abs(Math.sin(now / 160)) * 2, 1), turn: step(Math.sin(now / 240) * 0.12, 0.06) };
-  }
-}
-
 /** Reps a hold keeps going for before you have to press again (about a minute). */
 const HOLD_REPS = 8;
 const hold = { object: "", reps: 0, last: 0 };
 
-/** Standing still on a machine after a use keeps working out: each rep is a new use, the server's cooldown applies. */
-function keepWorkingOut(room: LobbyRoomDef, self: Point, moving: boolean, status: LobbyPerson["status"], now: number) {
-  const object = activityAt(room, self);
-  if (moving || !object || object.kind !== "exercise") {
+/**
+ * Staying on a machine (or at a games table) after a use keeps it going: each round is a new use, sent
+ * as soon as the cooldown allows, before the last one runs out. Walking or hopping off ends it.
+ */
+function keepWorkingOut(you: string | null, moving: boolean, status: LobbyPerson["status"], now: number) {
+  const session = you && !moving ? stationNow(you) : null;
+  const object = session?.on ? session.object : null;
+  if (!object || (object.kind !== "exercise" && object.kind !== "play")) {
     hold.object = "";
     hold.reps = 0;
     return;
   }
-  if (status?.kind === "workout" && Date.parse(status.until) > now && hold.object !== object.id) {
+  if (hold.object !== object.id) {
     hold.object = object.id;
     hold.reps = 0;
-    hold.last = now;
+    // The use that started it: as long ago as its status says.
+    hold.last = status ? Date.parse(status.until) - objectKind(object.kind).statusMs : now;
   }
-  if (hold.object !== object.id || hold.reps >= HOLD_REPS) return;
-  const use = playFrame()?.objects?.get(object.id);
-  const gap = objectKind(object.kind).cooldownMs + 300;
-  if ((!use || use.until <= now) && now - hold.last >= gap) {
-    hold.last = now;
-    hold.reps += 1;
-    lobbySession().useObject(object.id);
-  }
+  if (hold.reps >= HOLD_REPS || now - hold.last < objectKind(object.kind).cooldownMs + 250) return;
+  hold.last = now;
+  hold.reps += 1;
+  lobbySession().useObject(object.id);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -771,7 +753,7 @@ export function stepPlay({ room, self, moving, status, pets, now }: PlayStep) {
       foundSecret("golden-cup");
     }
   }
-  keepWorkingOut(room, self, moving, status, now);
+  keepWorkingOut(playFrame()?.you ?? null, moving, status, now);
   if (moving || Math.hypot(self.x - still.at.x, self.y - still.at.y) > 2) {
     still.since = now;
     still.at = { x: self.x, y: self.y };

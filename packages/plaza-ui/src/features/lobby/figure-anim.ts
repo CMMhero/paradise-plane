@@ -1,5 +1,6 @@
 import { WALK_SPEED } from "@plaza/contracts";
 import { restPose, type FigurePose, type GestureKind } from "./figure-draw";
+import type { StationPose } from "./stations";
 import { gait, smoothDamp, spring, stepGait, type Gait, type Spring } from "./procedural";
 
 /**
@@ -41,10 +42,8 @@ export type AnimInput = {
   gestureMs: number;
   hands: HandTargets | null;
   crouch: number;
-  /** Pedalling: the crank's phase in radians, or null. */
-  pedal: number | null;
-  /** Running in place (a treadmill): the stride's cadence in radians per second, or null. */
-  run: number | null;
+  /** On a station (stations.ts): its pose is already blended, so it is taken as it is. */
+  station: StationPose | null;
   /** The whole body lifted (units up) and turned (radians), as emotes and machines move it. */
   lift: number;
   turn: number;
@@ -81,7 +80,6 @@ type State = {
   gestureK: Spring;
   reach: Spring;
   crouch: Spring;
-  pedal: Spring;
   lift: Spring;
   turn: Spring;
   seen: number;
@@ -128,7 +126,6 @@ function create(input: AnimInput, seed: number): State {
     gestureK: spring(0),
     reach: spring(input.hands ? 1 : 0),
     crouch: spring(input.crouch),
-    pedal: spring(input.pedal === null ? 0 : 1),
     lift: spring(input.lift),
     turn: spring(input.turn),
     seen: input.now,
@@ -166,10 +163,9 @@ export function animateFigure(key: string, input: AnimInput, seed = 0): FigureAn
   st.lastX = input.x;
   st.lastY = input.y;
 
-  // The walk cycle (or running in place on a treadmill).
-  const running = input.run !== null && !input.seated && !input.rest;
-  const moving = (input.walking && !input.seated && !input.rest) || running;
-  const speed = running ? input.run! * UNITS_PER_RADIAN : Math.max(st.speed.x, WALK_SPEED * 0.6);
+  // The walk cycle, also for the few steps onto and off a station.
+  const moving = (input.walking || input.station?.stepping === true) && !input.seated && !input.rest;
+  const speed = Math.max(st.speed.x, WALK_SPEED * 0.6);
   if (still) {
     settle(st.gait.amount, 0);
   } else stepGait(st.gait, speed, moving, dt, UNITS_PER_RADIAN);
@@ -241,16 +237,23 @@ export function animateFigure(key: string, input: AnimInput, seed = 0): FigureAn
   ease(st.reach, input.hands ? 1 : 0, REACH_S, dt, still);
   pose.reach = st.reach.x;
 
-  // Crouch, pedals and the whole body's lift and turn.
+  // Crouch and the whole body's lift and turn.
   ease(st.crouch, input.crouch, input.crouch ? MOTION_S : MOTION_OUT_S, dt, still);
   pose.crouch = st.crouch.x;
-  if (input.pedal !== null) pose.pedalPhase = input.pedal;
-  ease(st.pedal, input.pedal === null ? 0 : 1, REACH_S, dt, still);
-  pose.pedal = st.pedal.x;
   ease(st.lift, input.lift, input.lift ? MOTION_S : MOTION_OUT_S, dt, still);
   ease(st.turn, input.turn, input.turn ? MOTION_S : MOTION_OUT_S, dt, still);
   out.lift = st.lift.x;
   out.turn = st.turn.x;
+  if (input.station) hold(st, input.station);
+  else {
+    pose.feet = 0;
+    pose.between = null;
+    pose.bow = 0;
+    pose.armsFar = false;
+    pose.look = null;
+    pose.armStretch = 1.5;
+    pose.legStretch = 1.15;
+  }
 
   st.seen = input.now;
   if (input.now >= sweepAt) {
@@ -258,6 +261,38 @@ export function animateFigure(key: string, input: AnimInput, seed = 0): FigureAn
     for (const [k, other] of states) if (input.now - other.seen > FORGET_MS) states.delete(k);
   }
   return out;
+}
+
+/**
+ * Takes a station's pose as it is: it is blended in and out there, and a second smoothing here would
+ * let the hands trail the bar. The springs follow along so nothing jumps when it ends.
+ */
+function hold(st: State, s: StationPose) {
+  const { out } = st;
+  const { pose } = out;
+  settle(st.lift, (out.lift = s.lift));
+  settle(st.turn, (out.turn = s.turn));
+  settle(st.crouch, (pose.crouch = s.crouch));
+  settle(st.sit, (pose.sit = s.ownSit ? s.sit : Math.max(pose.sit, s.sit)));
+  pose.bow = s.bow;
+  pose.armsFar = s.armsFar;
+  pose.look = s.look;
+  pose.lookK = s.lookK * s.hold;
+  if (s.hands) {
+    pose.lx = s.lx;
+    pose.ly = s.ly;
+    pose.rx = s.rx;
+    pose.ry = s.ry;
+    settle(st.reach, (pose.reach = s.hold));
+  }
+  pose.feet = s.feet ? s.hold : 0;
+  pose.lfx = s.lfx;
+  pose.lfy = s.lfy;
+  pose.rfx = s.rfx;
+  pose.rfy = s.rfy;
+  pose.armStretch = 1.5 + (s.armStretch - 1.5) * s.hold;
+  pose.legStretch = 1.15 + (s.legStretch - 1.15) * s.hold;
+  pose.between = s.between;
 }
 
 /** Eases a spring to `target`, snapping under reduced motion and once it is close enough. */
@@ -305,8 +340,7 @@ export function animInput(
   input.gestureMs = 0;
   input.hands = null;
   input.crouch = 0;
-  input.pedal = null;
-  input.run = null;
+  input.station = null;
   input.lift = 0;
   input.turn = 0;
   input.now = now;
@@ -326,8 +360,7 @@ const sharedInput: AnimInput = {
   gestureMs: 0,
   hands: null,
   crouch: 0,
-  pedal: null,
-  run: null,
+  station: null,
   lift: 0,
   turn: 0,
   now: 0,

@@ -62,7 +62,13 @@ export const SHORTCUTS: readonly Shortcut[] = [
     label: "/",
     action: "Type a command (opens the chat with / in it)",
   },
-  { id: "interact", key: "e", shift: false, label: "E", action: "Use, sit, stand, pat a pet or go through a door" },
+  {
+    id: "interact",
+    key: "e",
+    shift: false,
+    label: "E",
+    action: "Use, sit, stand, pat a pet, join a train or go through a door",
+  },
   {
     id: "cycle",
     key: "tab",

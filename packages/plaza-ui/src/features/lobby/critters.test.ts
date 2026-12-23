@@ -77,22 +77,26 @@ describe("determinism", () => {
 });
 
 describe("water bounds", () => {
-  test("pond fish and ducks stay in the water and off the lily pads", () => {
+  test("pond fish stay in the water; ducks swim there or walk its bank, off the lily pads", () => {
     const pads = [
       [660, 470],
       [840, 440],
       [760, 500],
     ] as const;
+    let ashore = 0;
     for (let t = 0; t < 600_000; t += 1500) {
       stepCritters(frame({ now: T0 + t, dtMs: 50 }));
       for (const c of [...of("fish"), ...of("duck")]) {
+        if (c.state === "ashore") ashore++;
         expect(c.x).toBeGreaterThanOrEqual(600);
         expect(c.x).toBeLessThanOrEqual(920);
         expect(c.y).toBeGreaterThanOrEqual(414);
-        expect(c.y).toBeLessThanOrEqual(566);
-        for (const [px, py] of pads) expect(c.x >= px && c.x <= px + 22 && c.y >= py && c.y <= py + 14).toBe(false);
+        expect(c.y).toBeLessThanOrEqual(c.kind === "duck" ? 604 : 566);
+        if (c.kind === "duck")
+          for (const [px, py] of pads) expect(c.x >= px && c.x <= px + 22 && c.y >= py && c.y <= py + 14).toBe(false);
       }
     }
+    expect(ashore).toBeGreaterThan(20);
   });
 
   test("fish stay in bounds while swarming to food at the pond's edge", () => {
@@ -185,6 +189,25 @@ describe("feeding", () => {
     expect(of("fish").some((f) => dist(f, at) > 40)).toBe(true);
   });
 
+  test("ducks paddle over to the pellets, then back to their round", () => {
+    const at = { x: 760, y: 460 };
+    stepCritters(frame());
+    feedPond(at, T0);
+    let prev = of("duck");
+    let closest = Infinity;
+    for (let t = 16; t < 30_000; t += 16) {
+      stepCritters(frame({ now: T0 + t, dtMs: 16 }));
+      const ducks = of("duck");
+      ducks.forEach((d, i) => expect(dist(d, prev[i]!)).toBeLessThan(3));
+      closest = Math.min(closest, ...ducks.map((d) => dist(d, at)));
+      prev = ducks;
+    }
+    expect(closest).toBeLessThan(30);
+    resetCritters();
+    stepCritters(frame({ now: T0 + 16 * 1874, dtMs: 16 }));
+    of("duck").forEach((d, i) => expect(dist(d, prev[i]!)).toBeLessThan(0.5));
+  });
+
   test("feedTank feeds the cafe's aquarium (aquarium.ts draws it)", () => {
     feedTank(T0);
     expect(feedsThisHour("cafe", "fishtank", T0 + 1)).toBe(1);
@@ -263,19 +286,39 @@ describe("critter motion maths", () => {
     expect(flutter(1, 5_000, true, a)).toEqual({ dx: 0, dy: 0, open: 1 });
   });
 
-  test("fins beat, birds hop briefly, both still with reduced motion", async () => {
-    const { birdHop, finBeat } = await import("./critters");
+  test("fins beat, and rest with reduced motion", async () => {
+    const { finBeat } = await import("./critters");
     expect(finBeat(0, 1234, true, true)).toBe(0);
-    let hopping = 0;
-    for (let t = 0; t < 23_000; t += 10) {
-      const h = birdHop(0, t, false);
-      expect(h).toBeGreaterThanOrEqual(0);
-      expect(h).toBeLessThanOrEqual(2.5);
-      if (h > 0) hopping++;
+    expect(finBeat(0, 1234, true, false)).not.toBe(0);
+  });
+
+  test("nothing jumps from frame to frame, whoever walks through", () => {
+    const quick: Record<string, number> = { bird: 13, squirrel: 9, frog: 4, duck: 2, butterfly: 3, bee: 4, fish: 5 };
+    let prev: CritterProbe[] = [];
+    for (let t = 0; t < 120_000; t += 16) {
+      // Someone strolls round the garden, past the pond, the trees and the benches.
+      const a = t / 9_000;
+      const people = [{ x: 700 + Math.cos(a) * 330, y: 440 + Math.sin(a * 1.7) * 300 }];
+      stepCritters(frame({ now: T0 + t, dtMs: 16, people }));
+      const now = critterSnapshot();
+      now.forEach((c, i) => {
+        const p = prev[i];
+        if (p) expect(dist(c, p), `${c.kind} ${c.id} ${p.state}>${c.state} at ${t}`).toBeLessThan(quick[c.kind]!);
+      });
+      prev = now;
     }
-    expect(hopping).toBeGreaterThan(100);
-    expect(hopping).toBeLessThan(400);
-    expect(birdHop(0, 1234, true)).toBe(0);
+  });
+
+  test("a browser that joins midway sees the garden the others see", () => {
+    for (const t of [3_000, 22_900, 41_000, 97_777]) {
+      resetCritters();
+      for (let u = t - 5_000; u < t; u += 40) stepCritters(frame({ now: T0 + u, dtMs: 40 }));
+      stepCritters(frame({ now: T0 + t, dtMs: 40 }));
+      const there = critterSnapshot();
+      resetCritters();
+      stepCritters(frame({ now: T0 + t, dtMs: 16 }));
+      expect(critterSnapshot()).toEqual(there);
+    }
   });
 
   test("birds, butterflies and bees shelter from the rain", async () => {

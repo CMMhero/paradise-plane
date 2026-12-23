@@ -74,7 +74,7 @@ export function UnlockToaster() {
   }, [level]);
 
   return (
-    <Toast.Provider swipeDirection="right" duration={8000}>
+    <Toast.Provider swipeDirection="right" duration={9000}>
       {toasts.map((toast) => (
         <Toast.Root
           key={toast.level}
@@ -84,14 +84,14 @@ export function UnlockToaster() {
           className={TOAST_ROOT_CLASS}
         >
           <span
-            className="grid size-10 shrink-0 place-items-center rounded-lg bg-accent-primary/10 text-24"
+            className="grid size-10 shrink-0 place-items-center rounded-lg bg-accent-primary/10 text-24 pointer-coarse:size-8 pointer-coarse:text-18"
             aria-hidden
           >
             ✨
           </span>
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <Toast.Title className="text-14 font-semibold">New look unlocked</Toast.Title>
-            <Toast.Description className="text-14 text-secondary">
+            <Toast.Description className="text-14 text-secondary pointer-coarse:line-clamp-1 pointer-coarse:text-13">
               Level {toast.level}: {toast.text}
             </Toast.Description>
           </div>

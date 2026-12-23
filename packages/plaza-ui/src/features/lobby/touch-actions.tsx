@@ -1,9 +1,11 @@
-import { ArrowDownToLine, ChevronsUp, Hand, Repeat2, Smile } from "lucide-react";
+import { ArrowDownToLine, ChevronsUp, Hand, Smile } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
 import { cn } from "../../lib/utils";
 import { useInteractTargets, type InteractStore } from "./interact-store";
 import type { InteractTarget } from "./interact-targets";
-import type { ActionsLayout } from "./touch-layout";
+import { HoldButton } from "./hold-button";
+import { holdChoices } from "./interact-choices";
+import type { ActionsLayout, StageSize } from "./touch-layout";
 
 type ButtonProps = {
   label: string;
@@ -12,8 +14,6 @@ type ButtonProps = {
   onPress: () => void;
   /** Act on touching it, not on letting go: a jump. Never for something that opens a panel under the finger. */
   instant?: boolean;
-  main?: boolean;
-  dim?: boolean;
   children: ReactNode;
 };
 
@@ -21,7 +21,7 @@ type ButtonProps = {
  * One round game button. Works on pointer events, not clicks: with the other thumb on the stick a
  * browser sends no click for this finger. A click without a pointer (a screen reader) still presses it.
  */
-function GameButton({ label, size, style, onPress, instant, main, dim, children }: ButtonProps) {
+function GameButton({ label, size, style, onPress, instant, children }: ButtonProps) {
   return (
     // oxlint-disable-next-line react/forbid-elements -- custom game chrome, styled by hand; Button/Hint/Label/Input do not fit
     <button
@@ -31,8 +31,7 @@ function GameButton({ label, size, style, onPress, instant, main, dim, children 
       className={cn(
         "pointer-events-auto absolute flex touch-none flex-col items-center justify-center gap-0.5 rounded-full select-none",
         "shadow-raised-100 transition-transform duration-75 active:scale-90 motion-reduce:transition-none",
-        main ? "bg-accent-primary/90 text-on-color" : "bg-surface-1/75 text-primary",
-        dim && "opacity-50",
+        "bg-surface-1/75 text-primary",
       )}
       style={{ width: size, height: size, ...style }}
       onContextMenu={(event) => event.preventDefault()}
@@ -63,27 +62,30 @@ function GameButton({ label, size, style, onPress, instant, main, dim, children 
 
 type Props = {
   layout: ActionsLayout;
+  stage: StageSize;
   store: InteractStore;
   onActivate: (target: InteractTarget) => void;
-  onNext: () => void;
+  /** Opens someone's card, from "More with ..." in the bubble. */
+  onPerson: (sub: string, name: string) => void;
   onJump: () => void;
   onEmote: () => void;
   /** On someone's back, or with someone on yours: the main button ends it. */
-  ride: { riding: boolean } | null;
+  ride: { riding: boolean; name: string } | null;
   onEndRide: () => void;
 };
 
 /**
  * The touch controls under the right thumb: one big button that says what it does here (Sit, Open,
- * Wave) and goes quiet when nothing is in reach, with Jump, Emote and Next in an arc round it. The
- * thing it acts on has its edge lit in the room, so nothing has to float over it.
+ * Join train) and goes quiet when nothing is in reach, with Jump and Emote in an arc round it. Held,
+ * it opens everything else there is to do (hold-button.tsx). The thing it acts on has its edge lit in
+ * the room, so nothing has to float over it.
  */
-export function TouchActions({ layout, store, onActivate, onNext, onJump, onEmote, ride, onEndRide }: Props) {
+export function TouchActions({ layout, stage, store, onActivate, onPerson, onJump, onEmote, ride, onEndRide }: Props) {
   const { targets, selectedId } = useInteractTargets(store);
   const target = targets.find((one) => one.id === selectedId) ?? null;
   const { main, side } = layout;
-  const small = Math.max(40, side - 10);
   const icon = side * 0.46;
+  const endLabel = ride ? (ride.riding ? "Hop off" : `Put ${ride.name} down`) : "";
   return (
     <div
       role="group"
@@ -92,63 +94,59 @@ export function TouchActions({ layout, store, onActivate, onNext, onJump, onEmot
       className="pointer-events-none absolute z-10"
       style={{ width: layout.width, height: layout.height, right: layout.css.right, bottom: layout.css.bottom }}
     >
-      {ride ? (
-        <GameButton
-          main
-          label={ride.riding ? "Hop off" : "Put them down"}
-          size={main}
-          style={{ right: 0, bottom: 0 }}
-          onPress={onEndRide}
-        >
-          <ArrowDownToLine aria-hidden style={{ width: main * 0.34, height: main * 0.34 }} />
-          <span className="text-10 leading-none font-semibold">{ride.riding ? "Hop off" : "Put down"}</span>
-        </GameButton>
-      ) : (
-        <GameButton
-          main={target !== null}
-          dim={target === null}
-          label={target?.label ?? "Nothing in reach"}
-          size={main}
-          style={{ right: 0, bottom: 0 }}
-          onPress={() => {
-            // The latest, not this render's: the room may have moved on under the finger.
-            const now = store.selected();
-            if (now) onActivate(now);
-          }}
-        >
-          {target ? (
-            <>
-              <span aria-hidden className="leading-none" style={{ fontSize: main * 0.34 }}>
-                {target.emoji}
-              </span>
-              <span
-                className="line-clamp-2 px-1.5 text-center text-10 leading-tight font-semibold"
-                style={{ maxWidth: main }}
-              >
-                {target.verb}
-              </span>
-            </>
-          ) : (
-            <Hand aria-hidden style={{ width: main * 0.36, height: main * 0.36 }} />
-          )}
-        </GameButton>
-      )}
+      <HoldButton
+        main={ride !== null || target !== null}
+        dim={!ride && target === null}
+        label={ride ? endLabel : (target?.label ?? "Nothing in reach")}
+        layout={layout}
+        stage={stage}
+        count={ride?.riding ? 1 : targets.length + (ride ? 1 : 0)}
+        onTap={() => {
+          if (ride) return onEndRide();
+          // The latest, not this render's: the room may have moved on under the finger.
+          const now = store.selected();
+          if (now) onActivate(now);
+        }}
+        choicesNow={() => {
+          const latest = store.latest();
+          return holdChoices({
+            // On a back there is only getting off it: your feet are not on the floor.
+            targets: ride?.riding ? [] : latest.targets,
+            selectedId: latest.selectedId,
+            pos: store.view()?.self ?? null,
+            onActivate,
+            onPerson,
+            first: ride ? [{ id: "ride", label: endLabel, emoji: "🎒", run: onEndRide }] : [],
+          });
+        }}
+      >
+        {ride ? (
+          <>
+            <ArrowDownToLine aria-hidden style={{ width: main * 0.34, height: main * 0.34 }} />
+            <span className="text-10 leading-none font-semibold">{ride.riding ? "Hop off" : "Put down"}</span>
+          </>
+        ) : target ? (
+          <>
+            <span aria-hidden className="leading-none" style={{ fontSize: main * 0.34 }}>
+              {target.emoji}
+            </span>
+            <span
+              className="line-clamp-2 px-1.5 text-center text-10 leading-tight font-semibold"
+              style={{ maxWidth: main }}
+            >
+              {target.verb}
+            </span>
+          </>
+        ) : (
+          <Hand aria-hidden style={{ width: main * 0.36, height: main * 0.36 }} />
+        )}
+      </HoldButton>
       <GameButton instant label="Jump" size={side} style={{ right: main + 6, bottom: 0 }} onPress={onJump}>
         <ChevronsUp aria-hidden style={{ width: icon, height: icon }} />
       </GameButton>
       <GameButton label="Emote" size={side} style={{ right: 0, bottom: main + 6 }} onPress={onEmote}>
         <Smile aria-hidden style={{ width: icon, height: icon }} />
       </GameButton>
-      {!ride && targets.length > 1 && (
-        <GameButton
-          label={`Next of ${targets.length} things in reach`}
-          size={small}
-          style={{ right: main * 0.86, bottom: main * 0.86 }}
-          onPress={onNext}
-        >
-          <Repeat2 aria-hidden style={{ width: small * 0.46, height: small * 0.46 }} />
-        </GameButton>
-      )}
     </div>
   );
 }

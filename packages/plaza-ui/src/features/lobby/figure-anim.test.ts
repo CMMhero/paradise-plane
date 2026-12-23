@@ -12,7 +12,6 @@ import {
   type FigurePose,
   type GestureKind,
 } from "./figure-draw";
-import { gymMotion } from "./gym-props";
 import { drawReception, RECEPTIONIST_KEY } from "./reception-draw";
 
 /** A 2D context that accepts every call and records each call's arguments, by method. */
@@ -39,7 +38,9 @@ function fakeContext() {
 
 /** Hands drawn: the figure's round hands (`ball` at HAND_R), plus any loose hand arcs a painter adds on top. */
 function hands(args: Map<string, unknown[][]>) {
-  const balls = (args.get("ellipse") ?? []).filter((a) => a[2] === HAND_R && a[3] === HAND_R);
+  // Whole ellipses only: a ball's shade is a part of one.
+  const whole = (a: unknown[]) => a[5] === 0 && a[6] === Math.PI * 2;
+  const balls = (args.get("ellipse") ?? []).filter((a) => a[2] === HAND_R && a[3] === HAND_R && whole(a));
   const loose = (args.get("arc") ?? []).filter((a) => a[2] === 3.6 || a[2] === 3.2);
   return { count: balls.length + loose.length, ys: balls.map((a) => a[1] as number) };
 }
@@ -261,12 +262,12 @@ describe("the animation layer", () => {
     for (let i = 20; i < 60; i++) anim = frame(key, i * 16, () => {});
     expect(anim.pose.gestureK).toBe(0);
     expect(anim.pose.gesture).toBeNull();
-    const squat = gymMotion("squat", 500)!;
+    const grip = { lx: -14, ly: -3, rx: 14, ry: -3 };
     let reach = 0;
     for (let i = 60; i < 70; i++) {
       anim = frame(key, i * 16, (input) => {
-        input.hands = squat.hands!;
-        input.crouch = squat.crouch!;
+        input.hands = grip;
+        input.crouch = 4;
       });
       expect(anim.pose.reach).toBeGreaterThanOrEqual(reach - 1e-9);
       reach = anim.pose.reach;
@@ -279,50 +280,6 @@ describe("the animation layer", () => {
     frame(`here-${Math.random()}`, 1_100_000, () => {});
     // Everyone else here was last drawn long before: only the one drawn now is kept.
     expect(figureAnimCount()).toBe(1);
-  });
-});
-
-describe("gym motion", () => {
-  test("reps are smooth: no frame-to-frame jump in lift, turn, crouch or hands", () => {
-    for (const bind of [
-      "bike",
-      "crosstrainer",
-      "rower",
-      "benchpress",
-      "squat",
-      "kettlebell",
-      "pullup",
-      "punchbag",
-      "yoga",
-    ]) {
-      let prev = gymMotion(bind, 0)!;
-      for (let now = 16; now < 6000; now += 16) {
-        const m = gymMotion(bind, now)!;
-        expect(Math.abs(m.lift - prev.lift), bind).toBeLessThan(1);
-        expect(Math.abs(m.turn - prev.turn), bind).toBeLessThan(0.05);
-        expect(Math.abs((m.crouch ?? 0) - (prev.crouch ?? 0)), bind).toBeLessThan(0.5);
-        if (m.hands && prev.hands) {
-          expect(Math.abs(m.hands.ry - prev.hands.ry), bind).toBeLessThan(1.5);
-          expect(Math.abs(m.hands.rx - prev.hands.rx), bind).toBeLessThan(1.5);
-        }
-        prev = m;
-      }
-    }
-  });
-
-  test("on the pull-up bar the hands stay put while the body rises", () => {
-    for (const now of [0, 400, 900, 1300]) {
-      const m = gymMotion("pullup", now)!;
-      // World height of the hands: the figure is lifted, the target compensates.
-      expect(m.hands!.ry - m.lift).toBeCloseTo(SHOULDER_Y - 9, 6);
-    }
-  });
-
-  test("the squat starts standing and the bar rides the shoulders down", () => {
-    expect(gymMotion("squat", 0)!.crouch).toBeCloseTo(0, 6);
-    const deep = gymMotion("squat", 1000)!;
-    expect(deep.crouch).toBeGreaterThan(5);
-    expect(deep.hands!.ry).toBeCloseTo(SHOULDER_Y - 1 + deep.crouch!, 6);
   });
 });
 

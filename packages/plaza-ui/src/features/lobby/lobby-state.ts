@@ -21,7 +21,8 @@ import { addDoodleStroke, clearDoodle, setDoodles } from "./doodle-store";
 import { enterPaperRoom } from "./paper-store";
 import { noteGolfEvent } from "./minigolf-game";
 import { replayProp } from "./prop-relay";
-import { startJump } from "./jump";
+import { trainJump } from "./train";
+import { startTogether } from "./together";
 import { replayItem } from "./world-items";
 import { applyWatchEvent, noteWatchRefusal, setWatches } from "./watch-store";
 import { applyShareEvent, deliverShareSignal, noteShareRefusal, setShares } from "./share-store";
@@ -42,6 +43,8 @@ export type Entry = {
   typing: { until: number } | null;
   /** An emote of theirs, or what someone did to them: drawn as a floating glyph. `emote` is set for emotes. */
   emote: { glyph: string; emote: LobbyEmote | null; until: number } | null;
+  /** In a train: how far behind its leader the server walks them (`LobbyMove.b`), else null. */
+  back: number | null;
 };
 
 export type LobbyState = {
@@ -53,6 +56,8 @@ export type LobbyState = {
   timeline: Timeline;
   /** You, predicted. Created at the first snapshot; kept across a resubscribe to the same room. */
   self: Predictor | null;
+  /** How many people the server last said are here (`tick.n`); null before it says. */
+  headcount: number | null;
   /** Room objects in use (a coffee brewing), by object id, with local `until` times. */
   objects: Map<string, ObjectUse>;
 };
@@ -86,7 +91,16 @@ export type Change =
   | { useRefused: { object: string; reason: UseRefusal } };
 
 export function createLobbyState(room: LobbyRoomDef, self: Predictor | null = null): LobbyState {
-  return { room, you: null, people: new Map(), mutedUntil: null, timeline: createTimeline(), self, objects: new Map() };
+  return {
+    room,
+    you: null,
+    people: new Map(),
+    mutedUntil: null,
+    timeline: createTimeline(),
+    self,
+    headcount: null,
+    objects: new Map(),
+  };
 }
 
 function bubbleOf(person: LobbyPerson, now: number): Entry["bubble"] {
@@ -109,6 +123,7 @@ function entryOf(person: LobbyPerson, now: number, t: number): Entry {
     bubble: bubbleOf(person, now),
     typing: null,
     emote: null,
+    back: null,
   };
 }
 
@@ -116,6 +131,9 @@ function entryOf(person: LobbyPerson, now: number, t: number): Entry {
 export function applyEvent(state: LobbyState, event: LobbyServerEvent, now: number): Change {
   switch (event.kind) {
     case "snapshot": {
+      // Everyone's track starts here, so the clock does too: one left behind by a stall would hold them still.
+      state.timeline = createTimeline();
+      state.headcount = null;
       const t = heard(state, event.t, now);
       state.you = event.you;
       state.mutedUntil = event.muted_until;
@@ -171,16 +189,18 @@ export function applyEvent(state: LobbyState, event: LobbyServerEvent, now: numb
     case "tick": {
       const t = heard(state, event.t, now);
       let moved = false;
+      if (event.n !== undefined) state.headcount = event.n;
       for (const move of event.moves) {
         const entry = state.people.get(move.sub);
         if (!entry) continue;
         const facing = move.f ?? entry.person.facing;
+        entry.back = move.b ?? null;
         entry.person = { ...entry.person, x: move.x, y: move.y, facing };
         if (move.sub === state.you && state.self) {
           if (move.s !== undefined) acknowledge(state.self, move, move.s, move.r ?? 0);
-        } else {
-          insertSample(entry.track, { t, x: move.x, y: move.y, f: facing }, state.timeline.renderT);
         }
+        // Yours too: walked along in a train you are drawn like the others, from what the server says.
+        insertSample(entry.track, { t, x: move.x, y: move.y, f: facing }, state.timeline.renderT);
         moved = true;
       }
       return moved ? "motion" : "none";
@@ -215,13 +235,14 @@ export function applyEvent(state: LobbyState, event: LobbyServerEvent, now: numb
       const to = state.people.get(event.to);
       if (from) from.emote = { glyph, emote: null, until: now + EMOTE_MS };
       if (to) to.emote = { glyph, emote: null, until: now + EMOTE_MS };
+      if (from && to) startTogether(event.from, event.to, event.action, now);
       return {
         interaction: { from: event.from, to: event.to, action: event.action, fromName: from?.person.name ?? "Someone" },
       };
     }
     case "jump":
       // Someone else hopped (yours started when you pressed Space): drawn over their figure (jump.ts).
-      if (event.sub !== state.you && state.people.has(event.sub)) startJump(event.sub, now);
+      if (event.sub !== state.you && state.people.has(event.sub)) trainJump(state.people, event.sub, now);
       return "none";
     case "typing": {
       // A direct-message ping is for the conversation header, not a bubble over a figure.

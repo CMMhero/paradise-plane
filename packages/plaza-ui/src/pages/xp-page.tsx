@@ -48,7 +48,7 @@ export function LevelCard({ level, peakLevel }: { level: LevelXp; peakLevel?: nu
     <Card aria-labelledby="level-heading">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-col gap-1">
-          <Hint label="Level XP is work XP plus what achievements and won daily games paid this year. It starts again on 1 January.">
+          <Hint label="Level XP is work XP plus what achievements and daily games paid this year. It starts again on 1 January.">
             <h2 id="level-heading" className="text-13 font-medium text-secondary">
               {level.year} level
             </h2>

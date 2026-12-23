@@ -1,6 +1,7 @@
 import { Window } from "happy-dom";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from "vite-plus/test";
-import { golfView, resetGolf, startRound, tickGolf } from "./minigolf-game";
+import { createZoomStore } from "./camera";
+import { golfView, quitRound, resetGolf, startRound, tickGolf } from "./minigolf-game";
 
 const window = new Window({ url: "https://space.test/" });
 
@@ -44,16 +45,17 @@ async function mount() {
       await fn();
     });
   const controls = { current: { target: null } };
+  const zoom = createZoomStore(2, () => {});
   await act(() =>
     root.render(
-      React.createElement(MinigolfOverlay, { room: "garden", controls, closeTitle: "Close", compact: false }),
+      React.createElement(MinigolfOverlay, { room: "garden", controls, zoom, closeTitle: "Close", compact: false }),
     ),
   );
   const t0 = Date.now();
   await act(() => startRound(t0));
   // No frame to walk with: the round gives up waiting and lets you putt from the tee.
   await act(() => tickGolf(t0 + 7_000));
-  return { host, act };
+  return { host, act, zoom };
 }
 
 const key = (type: "keydown" | "keyup", k: string, target: EventTarget = document.body, init: object = {}) => {
@@ -167,4 +169,56 @@ test("the HUD is a corner pill, not a layer over the course, and the toggle coll
 test("the hole popup sits near the top, never over the middle of the course", async () => {
   const { host } = await mount();
   expect(host.querySelector("[data-golf-surface]")?.className).toContain("inset-0");
+});
+
+test("the keys, the wheel and a pinch zoom during a round; the pinch never putts; the old zoom comes back", async () => {
+  const { host, act, zoom } = await mount();
+  const surface = host.querySelector<HTMLElement>("[data-golf-surface]")!;
+  await act(() => zoom.set(1));
+  expect(key("keydown", "+", surface).defaultPrevented).toBe(true);
+  expect(zoom.get()).toBeCloseTo(1.25);
+  key("keydown", "0", surface);
+  expect(zoom.get()).toBe(1);
+  const wheel = Object.assign(new window.Event("wheel", { bubbles: true, cancelable: true }), {
+    deltaY: -100,
+    deltaMode: 0,
+    ctrlKey: false,
+  }) as unknown as Event;
+  surface.dispatchEvent(wheel);
+  expect(wheel.defaultPrevented).toBe(true);
+  expect(zoom.get()).toBeGreaterThan(1.2);
+
+  await act(() => zoom.set(1));
+  const finger = (type: string, pointerId: number, x: number) =>
+    act(
+      () =>
+        void surface.dispatchEvent(
+          new window.PointerEvent(type, {
+            bubbles: true,
+            cancelable: true,
+            pointerId,
+            clientX: x,
+            clientY: 200,
+          }) as unknown as Event,
+        ),
+    );
+  await finger("pointerdown", 1, 100);
+  await finger("pointermove", 1, 60);
+  expect(golfView()!.power).toBeGreaterThan(0);
+  await finger("pointerdown", 2, 160);
+  expect(golfView()!.power).toBe(0);
+  await finger("pointermove", 2, 260);
+  expect(zoom.get()).toBeCloseTo(2);
+  await finger("pointerup", 2, 260);
+  await finger("pointermove", 1, 10);
+  await finger("pointerup", 1, 10);
+  expect(golfView()!.step).toBe("aim");
+  expect(golfView()!.strokes[0]).toBe(0);
+  // One finger on its own aims again.
+  await finger("pointerdown", 3, 100);
+  await finger("pointermove", 3, 40);
+  expect(golfView()!.power).toBeGreaterThan(0);
+
+  await act(() => quitRound());
+  expect(zoom.get()).toBe(2);
 });

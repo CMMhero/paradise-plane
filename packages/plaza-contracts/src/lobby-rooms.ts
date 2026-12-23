@@ -175,7 +175,8 @@ type Rect = readonly [number, number, number, number];
 
 /**
  * The gym's machines: kind, bind (picks the art and what it does), label, footprint, stand spot
- * and id. The first four ids came from the rest area's gym corner and stay as they were.
+ * and id. `stand` is on the machine itself (beside the bag, at the foot of the bench): you walk there
+ * before a set, and plaza-ui `gym-props.ts` puts the figure on the machine from it. The first four ids came from the rest area's gym corner and stay as they were.
  */
 const GYM_MACHINES: readonly [
   Extract<ObjectKind, "exercise">,
@@ -188,15 +189,17 @@ const GYM_MACHINES: readonly [
   ["exercise", "treadmill", "Treadmill", [380, 130, 60, 86], { x: 410, y: 180 }, "treadmill"],
   ["exercise", "treadmill", "Treadmill", [470, 130, 60, 86], { x: 500, y: 180 }, "treadmill-2"],
   ["exercise", "treadmill", "Treadmill", [560, 130, 60, 86], { x: 590, y: 180 }, "treadmill-3"],
-  ["exercise", "bike", "Exercise bike", [660, 140, 44, 70], { x: 682, y: 180 }, "bike-1"],
-  ["exercise", "bike", "Exercise bike", [740, 140, 44, 70], { x: 762, y: 180 }, "bike-2"],
-  ["exercise", "crosstrainer", "Cross-trainer", [820, 130, 48, 84], { x: 844, y: 180 }, "crosstrainer"],
-  ["exercise", "rower", "Rowing machine", [100, 320, 120, 40], { x: 150, y: 340 }, "rower"],
-  ["exercise", "benchpress", "Bench press", [300, 300, 100, 70], { x: 350, y: 340 }, "benchpress"],
-  ["exercise", "squat", "Squat rack", [480, 280, 90, 100], { x: 525, y: 350 }, "squat"],
-  ["exercise", "pullup", "Pull-up and dip station", [640, 300, 60, 80], { x: 670, y: 370 }, "pullup"],
-  ["exercise", "punchbag", "Punching bag", [780, 300, 30, 80], { x: 795, y: 410 }, "punchbag"],
-  ["exercise", "kettlebell", "Kettlebells", [900, 350, 60, 30], { x: 930, y: 410 }, "kettlebell"],
+  ["exercise", "bike", "Exercise bike", [656, 142, 52, 68], { x: 667, y: 189 }, "bike-1"],
+  ["exercise", "bike", "Exercise bike", [736, 142, 52, 68], { x: 747, y: 189 }, "bike-2"],
+  ["exercise", "crosstrainer", "Cross-trainer", [812, 132, 64, 80], { x: 831, y: 191 }, "crosstrainer"],
+  ["exercise", "rower", "Rowing machine", [96, 316, 128, 44], { x: 169, y: 340 }, "rower"],
+  ["exercise", "benchpress", "Bench press", [300, 300, 100, 70], { x: 350, y: 374 }, "benchpress"],
+  ["exercise", "squat", "Squat rack", [480, 280, 90, 100], { x: 525, y: 352 }, "squat"],
+  ["exercise", "pullup", "Pull-up and dip station", [640, 300, 60, 84], { x: 670, y: 364 }, "pullup"],
+  ["exercise", "punchbag", "Punching bag", [780, 300, 30, 80], { x: 766, y: 362 }, "punchbag"],
+  ["exercise", "kettlebell", "Kettlebells", [900, 350, 60, 30], { x: 924, y: 410 }, "kettlebell"],
+  // The rack behind the bench: curls beside it.
+  ["exercise", "dumbbells", "Dumbbells", [270, 262, 160, 32], { x: 256, y: 314 }, "dumbbells"],
   ["exercise", "yoga", "Yoga mat", [140, 560, 50, 90], { x: 165, y: 605 }, "yoga"],
   ["exercise", "yoga", "Yoga mat", [230, 560, 50, 90], { x: 255, y: 605 }, "yoga-2"],
 ];

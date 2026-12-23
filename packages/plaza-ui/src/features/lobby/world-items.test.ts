@@ -15,8 +15,12 @@ import {
   carAt,
   CUBE_SOLVE,
   drawHeldItem,
+  drawItemFloor,
   heldCube,
+  heldRig,
+  itemFrame,
   itemVerb,
+  itemRunOn,
   liveItem,
   playCarried,
   replayItem,
@@ -25,6 +29,13 @@ import {
 } from "./world-items";
 
 const lounge = roomById("lounge");
+/** One frame of what `sub` holds, drawn the way lobby-draw.ts does. */
+function frameOf(ctx: CanvasRenderingContext2D, sub: string, carry: string, now: number, reduced: boolean, x = 300) {
+  const rig = itemFrame({ sub, carry, x, y: 300, facing: "left", walking: false, seed: 7, now, reduced })!;
+  drawItemFloor(ctx, lounge, now);
+  drawHeldItem(ctx, rig);
+  return rig;
+}
 const frame = (extra: Partial<PlayFrame> = {}): PlayFrame => ({
   room: lounge,
   you: "me",
@@ -85,6 +96,22 @@ describe("playing the carried item", () => {
     expect(playCarried("rubber-duck", "show", 2_000)).toBe("done");
     expect(liveItem("me", 2_000)).toMatchObject({ act: "show", item: "rubber-duck" });
     expect(liveItem("me", 2_000 + 60_000)).toBeNull();
+  });
+
+  test("a run holds the action button for a moment after each press, showing it does not", () => {
+    setPlaySender(() => {});
+    setPlayFrame(frame());
+    expect(itemRunOn("me", 1_000)).toBe(false);
+    playCarried("rubber-duck", "use", 1_000);
+    expect(itemRunOn("me", 2_400)).toBe(true);
+    expect(itemRunOn("me", 2_600)).toBe(false);
+    playCarried("juggling-balls", "use", 2_700);
+    expect(itemRunOn("me", 4_000)).toBe(true);
+    playCarried("juggling-balls", "show", 4_100);
+    expect(itemRunOn("me", 4_200)).toBe(false);
+    // A slower beat of its own holds it longer.
+    playCarried("kendama", "use", 9_000);
+    expect(itemRunOn("me", 10_900)).toBe(true);
   });
 
   test("nothing in hand, an unknown item or no room yet plays nothing", () => {
@@ -162,7 +189,7 @@ describe("the newer items", () => {
     }) as unknown as CanvasRenderingContext2D;
     for (const item of INVENTORY_ITEMS) {
       resetItems();
-      for (const reduced of [false, true]) drawHeldItem(ctx, "ana", item.id, "left", 0, reduced);
+      for (const reduced of [false, true]) frameOf(ctx, "ana", item.id, 1, reduced);
       replayItem(
         lounge,
         { kind: "item", item: item.id, act: "use", seed: "3", sub: "ana", at: 1, x: 300, y: 300, f: "left" },
@@ -170,11 +197,54 @@ describe("the newer items", () => {
         1_000,
       );
       for (const at of [1_100, 1_900, 3_000, 9_000])
-        for (const reduced of [false, true]) drawHeldItem(ctx, "ana", item.id, "left", at, reduced);
+        for (const reduced of [false, true]) frameOf(ctx, "ana", item.id, at, reduced);
       expect(LobbyItemRequest.safeParse({ kind: "item", item: item.id, act: "use", seed: "3" }).success).toBe(true);
     }
     expect(calls).toContain("fill");
     expect(BALL_ANSWERS.length).toBeGreaterThan(1);
+  });
+});
+
+describe("what others see", () => {
+  const ctx = new Proxy({} as Record<string, unknown>, {
+    get: (target, key) => (key in target ? target[key as string] : () => {}),
+  }) as unknown as CanvasRenderingContext2D;
+
+  test("an onlooker who missed presses has the same bubbles, combo and pose after the next one", () => {
+    const sent: Record<string, unknown>[] = [];
+    setPlaySender((data) => sent.push(data as Record<string, unknown>));
+    for (const id of ["bubble-wrap", "lato-lato", "rubber-duck", "kendama"] as const) {
+      sent.length = 0;
+      resetItems();
+      let now = 10_000;
+      const presses = [0, 900, 1_800, 2_700];
+      for (let t = 0; t <= 3_000; t += 20) {
+        now = 10_000 + t;
+        setPlayFrame(frame({ reducedMotion: false, now, self: { x: 300, y: 300 } }));
+        if (presses.includes(t)) playCarried(id, "use", now);
+        frameOf(ctx, "me", id, now, false);
+        // Ana sees the first and the last press only.
+        if (t === presses[0] || t === presses[3]) {
+          const event = { ...sent.at(-1)!, sub: "ana", at: now, x: 300, y: 300, f: "left" } as LobbyItemEvent;
+          expect(LobbyItemRequest.safeParse(sent.at(-1)).success).toBe(true);
+          replayItem(lounge, event, "me", now);
+        }
+        frameOf(ctx, "ana", id, now, false);
+      }
+      const [me, ana] = [heldRig("me")!, heldRig("ana")!];
+      if (id === "bubble-wrap") expect((ana.state as { mask: number }).mask).toBe((me.state as { mask: number }).mask);
+      else expect(ana.combo).toEqual(me.combo);
+      expect(ana.press?.at).toBe(me.press?.at);
+    }
+  });
+
+  test("a toy turns someone to the room while played standing, and never while they walk", () => {
+    setPlayFrame(frame({ reducedMotion: false }));
+    frameOf(ctx, "me", "juggling-balls", 1_000, false);
+    playCarried("juggling-balls", "use", 1_020);
+    const f = { sub: "me", carry: "juggling-balls", x: 300, y: 300, facing: "left", seed: 7, reduced: false } as const;
+    expect(itemFrame({ ...f, walking: false, now: 1_040 })!.face).toBe("down");
+    expect(itemFrame({ ...f, walking: true, now: 1_060 })!.face).toBeNull();
   });
 });
 

@@ -9,7 +9,7 @@ import { shortcut } from "./shortcuts";
 const zoomText = (zoom: number) => `${Math.round(zoom * 100)}%`;
 
 /** The small round buttons over the top right corner of the room: zoom, and full screen beside it. */
-export const overlayButton = "size-8 rounded-none p-0 max-sm:size-9 max-sm:min-w-9";
+export const overlayButton = "size-8 rounded-full p-0 focus-visible:ring-inset max-sm:size-9 max-sm:min-w-9";
 
 /**
  * Zoom out, reset and zoom in, as one small pill in the room's top right corner, reading − 100% +.

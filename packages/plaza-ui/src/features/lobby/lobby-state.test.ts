@@ -14,6 +14,7 @@ import {
   screenToRoom,
   seatAt,
 } from "./lobby-state";
+import { poseAt, renderTime } from "./interp";
 import { tagName } from "./lobby-draw";
 
 const lounge = roomById("lounge");
@@ -100,12 +101,37 @@ describe("applyEvent", () => {
     expect(state.people.get("b")!.track.samples).toHaveLength(2);
   });
 
-  test("your own ticks confirm your prediction instead of adding samples", () => {
+  test("your own ticks confirm your prediction, and are kept for when the server walks you", () => {
     const state = seeded();
     expect(state.self?.pos).toEqual({ x: 100, y: 100 });
     applyEvent(state, { kind: "tick", t: 1_000, moves: [{ sub: "a", x: 140, y: 100, s: 0, r: 0 }] }, 100);
     expect(state.self?.base).toEqual({ x: 140, y: 100 });
-    expect(state.people.get("a")!.track.samples).toHaveLength(1);
+    expect(state.people.get("a")!.track.samples).toHaveLength(2);
+    expect(state.people.get("a")!.back).toBeNull();
+    applyEvent(state, { kind: "tick", t: 1_100, moves: [{ sub: "a", x: 140, y: 100, s: 0, r: 0, b: 38 }] }, 200);
+    expect(state.people.get("a")!.back).toBe(38);
+  });
+
+  test("a snapshot after a long stall starts the clock over: nobody is held in the past", () => {
+    const state = seeded();
+    const room = {
+      kind: "snapshot" as const,
+      you: "a",
+      people: [person("a"), person("b", 200, 200)],
+      muted_until: null,
+    };
+    applyEvent(state, { ...room, t: 0 }, 100);
+    // Frames run on while the line is dead for a minute.
+    for (let now = 100; now < 60_000; now += 16) renderTime(state.timeline, now);
+    applyEvent(state, { ...room, t: 60_000 }, 60_100);
+    for (let i = 1; i <= 15; i++)
+      applyEvent(
+        state,
+        { kind: "tick", t: 60_000 + i * 66, moves: [{ sub: "b", x: 200 + i * 15, y: 200 }] },
+        60_100 + i * 66,
+      );
+    const pose = poseAt(state.people.get("b")!.track, renderTime(state.timeline, 61_100), 16);
+    expect(pose.x).toBeGreaterThan(370);
   });
 
   test("muted event", () => {

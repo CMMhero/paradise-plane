@@ -1,4 +1,4 @@
-import { BoughtItemPack, ItemPacksMe, OpenedItemPack, type ItemPackKind } from "@plaza/contracts";
+import { BoughtItem, BoughtItemPack, ItemPacksMe, OpenedItemPack, type ItemPackKind } from "@plaza/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { apiFetch } from "./api-client";
 
@@ -10,7 +10,7 @@ export const ITEM_PACKS_KEY = ["packs", "me"] as const;
 
 const json = { Accept: "application/json", "Content-Type": "application/json" };
 
-/** A refused call, with the server's `error` code (`coins` when the balance is short). */
+/** A refused call, with the server's `error` code (`coins` when the balance is short, `owned` when the item is theirs already). */
 export class PacksApiError extends Error {
   readonly status: number;
   readonly code: string;
@@ -40,6 +40,12 @@ export function useItemPacks(enabled = true) {
 export const buyItemPack = (kind: ItemPackKind, requestId: string) =>
   call("/packs/shop", { method: "POST", body: JSON.stringify({ kind, request_id: requestId }) }, (b) =>
     BoughtItemPack.parse(b),
+  );
+
+/** Buy one item. The same `requestId` again (a retry after a lost answer) buys once. */
+export const buyShopItem = (item: string, requestId: string) =>
+  call("/packs/buy", { method: "POST", body: JSON.stringify({ item, request_id: requestId }) }, (b) =>
+    BoughtItem.parse(b),
   );
 
 export const openItemPack = (packId: string) =>

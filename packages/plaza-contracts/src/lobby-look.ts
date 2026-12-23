@@ -17,6 +17,7 @@ import {
   LOBBY_NOSES,
   LOBBY_OUTFITS,
   LOBBY_PANTS,
+  LOBBY_PET_COATS,
   LOBBY_PETS,
   LOBBY_SHOES,
   LOBBY_SKINS,
@@ -127,11 +128,17 @@ export function randomLook(rand: Rand, canPhoto = false, allow: PartFilter = () 
     shoes_color: rand() < 0.4 ? null : pick(rand, shoesColors),
     eye_color: null,
     ears: "round",
+    pet_coat: "natural",
+    pet_tint: null,
+    pet_extra: "none",
+    pet_size: "normal",
+    pet_name: null,
   };
   if (legacy) return look;
   // Drawn after the original fields, so the rolls above stay in the same order.
   look.eye_color = rand() < 0.35 ? null : pick(rand, open("eye_color", LOBBY_EYE_COLORS));
   look.ears = rand() < 0.75 ? "round" : pick(rand, open("ears", LOBBY_EARS));
+  if (look.pet !== "none") look.pet_coat = pick(rand, open("pet_coat", LOBBY_PET_COATS));
   return look;
 }
 

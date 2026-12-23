@@ -68,7 +68,9 @@ export function XpToaster() {
         >
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <Toast.Title className="text-14 font-semibold text-accent-primary tabular-nums">+{item.xp} XP</Toast.Title>
-            <Toast.Description className="line-clamp-2 text-14 text-secondary">{item.label}</Toast.Description>
+            <Toast.Description className="line-clamp-2 text-14 text-secondary pointer-coarse:line-clamp-1 pointer-coarse:text-13">
+              {item.label}
+            </Toast.Description>
           </div>
         </Toast.Root>
       ))}

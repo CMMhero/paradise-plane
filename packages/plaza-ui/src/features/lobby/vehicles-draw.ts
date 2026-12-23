@@ -1,5 +1,6 @@
 import { drawParadiseMark, MARK_RED } from "./paradise-mark.ts";
 import type { LobbyRoomDef } from "@plaza/contracts";
+import { boxInView, type ViewBox } from "./cull";
 import { celOval, celShade, celShadow } from "./cel";
 import { skyAt } from "./sky";
 import { CYCLE_S, LENGTH, vehiclesIn, WHEEL_R, type VehiclePose } from "./vehicles";
@@ -26,12 +27,22 @@ function shadeHex(hex: string, amount: number): string {
   return `rgb(${f((n >> 16) & 255)},${f((n >> 8) & 255)},${f(n & 255)})`;
 }
 
+/** Fills made once: they are the same every frame, in each vehicle's own frame. */
+const bodyFills = new Map<string, Map<number, CanvasGradient>>();
+const glassFills = new Map<number, CanvasGradient>();
+
 /**
  * A body panel's fill in the cel look: the flat lit colour, and below the shoulder line (68% of the
  * way down) the one hard shade step. A hard-stop gradient is just two solid areas.
  */
 function bodyFill(ctx: Ctx, colour: string, top: number, bottom: number): CanvasGradient {
+  let byBox = bodyFills.get(colour);
+  if (!byBox) bodyFills.set(colour, (byBox = new Map()));
+  const box = top * 1_000 + bottom;
+  const known = byBox.get(box);
+  if (known) return known;
   const g = ctx.createLinearGradient(0, top, 0, bottom);
+  byBox.set(box, g);
   const lit = shadeHex(colour, 0.02);
   const dark = colour.startsWith("#") ? celShade(colour) : shadeHex(colour, -0.12);
   g.addColorStop(0, lit);
@@ -58,11 +69,16 @@ function rounded(
 
 function glass(ctx: Ctx, draw: () => void, top: number, bottom: number) {
   // Glass in two hard bands: sky reflected above, the dark cabin below.
-  const g = ctx.createLinearGradient(0, top, 0, bottom);
-  g.addColorStop(0, GLASS_TOP);
-  g.addColorStop(0.45, GLASS_TOP);
-  g.addColorStop(0.45, GLASS_LOW);
-  g.addColorStop(1, GLASS_LOW);
+  const box = top * 1_000 + bottom;
+  let g = glassFills.get(box);
+  if (!g) {
+    g = ctx.createLinearGradient(0, top, 0, bottom);
+    g.addColorStop(0, GLASS_TOP);
+    g.addColorStop(0.45, GLASS_TOP);
+    g.addColorStop(0.45, GLASS_LOW);
+    g.addColorStop(1, GLASS_LOW);
+    glassFills.set(box, g);
+  }
   ctx.fillStyle = g;
   ctx.beginPath();
   draw();
@@ -80,9 +96,13 @@ function glass(ctx: Ctx, draw: () => void, top: number, bottom: number) {
   ctx.restore();
 }
 
+/** How the body of the vehicle being drawn sits on its springs: the wheels stay on the ground. */
+let bodyBob = 0;
+let bodyPitch = 0;
+
 /** A wheel: tyre, rim, five spokes turned by `angle`, a hub, and an arch shadow over it. */
 function wheel(ctx: Ctx, x: number, r: number, angle: number) {
-  const y = -r;
+  const y = -r - bodyBob - x * bodyPitch;
   ctx.fillStyle = "rgba(0,0,0,0.35)";
   ctx.beginPath();
   ctx.arc(x, y, r + 3, Math.PI, TAU);
@@ -107,12 +127,15 @@ function wheel(ctx: Ctx, x: number, r: number, angle: number) {
   ctx.fill();
   // Tread blocks round the edge, turning too.
   ctx.fillStyle = "rgba(255,255,255,0.08)";
+  ctx.beginPath();
   for (let i = 0; i < 10; i++) {
     const a = angle + (i * TAU) / 10;
-    ctx.beginPath();
-    ctx.arc(x + Math.cos(a) * r * 0.86, y + Math.sin(a) * r * 0.86, r * 0.08, 0, TAU);
-    ctx.fill();
+    const tx = x + Math.cos(a) * r * 0.86;
+    const ty = y + Math.sin(a) * r * 0.86;
+    ctx.moveTo(tx + r * 0.08, ty);
+    ctx.arc(tx, ty, r * 0.08, 0, TAU);
   }
+  ctx.fill();
 }
 
 function lamp(ctx: Ctx, x: number, y: number, w: number, h: number, colour: string, glow: number) {
@@ -152,42 +175,48 @@ function tail(ctx: Ctx, v: VehiclePose, x: number, y: number) {
 /** Pulses from a reversing beeper behind the vehicle, and a small "beep". */
 function beeper(ctx: Ctx, v: VehiclePose, x: number, y: number, t: number) {
   if (!v.reversing || v.speed === 0) return;
-  const on = Math.floor(t * 2.2) % 2 === 0;
-  if (!on) return;
-  ctx.strokeStyle = "rgba(255,176,46,0.8)";
+  // Each beep is a ripple that spreads and fades.
+  ctx.strokeStyle = "rgb(255,176,46)";
   ctx.lineWidth = 2;
   for (let i = 0; i < 3; i++) {
+    const k = (((t * 1.1 - i * 0.12) % 1) + 1) % 1;
+    if (k > 0.6) continue;
+    ctx.globalAlpha = 0.8 * Math.sin((k / 0.6) * Math.PI);
     ctx.beginPath();
-    ctx.arc(x, y, 8 + i * 7, Math.PI * 0.75, Math.PI * 1.25);
+    ctx.arc(x, y, 7 + k * 26, Math.PI * 0.75, Math.PI * 1.25);
     ctx.stroke();
   }
+  ctx.globalAlpha = 1;
 }
 
 /** Exhaust puffs from (x, y), drifting back and up, while the engine runs. */
 function exhaust(ctx: Ctx, v: VehiclePose, x: number, y: number, t: number, up: boolean) {
   if (!v.engine) return;
-  const rate = 1.6 + Math.min(2, Math.abs(v.speed) / 80);
+  // The puffs keep one beat and grow with the work: a beat that followed the speed would skip about.
+  const work = 0.75 + Math.min(0.6, Math.abs(v.speed) / 200);
   for (let i = 0; i < 6; i++) {
-    const age = (((t * rate + i / 6) % 1) + 1) % 1;
+    const age = (((t * 1.7 + i / 6) % 1) + 1) % 1;
     const px = x - (up ? 6 : 14) * age - (v.speed * v.dir * age) / 30;
     const py = y - (up ? 30 : 10) * age - age * age * 6;
     ctx.fillStyle = `rgba(200,204,210,${0.35 * (1 - age)})`;
     ctx.beginPath();
-    ctx.arc(px, py, 3 + age * 7, 0, TAU);
+    ctx.arc(px, py, (3 + age * 7) * work, 0, TAU);
     ctx.fill();
   }
 }
 
 /** A wooden crate, side on. */
 function crateSide(ctx: Ctx, x: number, y: number, w: number, h: number) {
-  rounded(ctx, x, y, w, h, 2, bodyFill(ctx, "#c99a68", y, y + h));
+  ctx.translate(x, y);
+  rounded(ctx, 0, 0, w, h, 2, bodyFill(ctx, "#c99a68", 0, h));
   ctx.strokeStyle = "rgba(110,70,30,0.6)";
   ctx.lineWidth = 1.4;
-  ctx.strokeRect(x + 3, y + 3, w - 6, h - 6);
   ctx.beginPath();
-  ctx.moveTo(x + 3, y + 3);
-  ctx.lineTo(x + w - 3, y + h - 3);
+  ctx.rect(3, 3, w - 6, h - 6);
+  ctx.moveTo(3, 3);
+  ctx.lineTo(w - 3, h - 3);
   ctx.stroke();
+  ctx.translate(-x, -y);
 }
 
 function boxTruck(ctx: Ctx, v: VehiclePose, lights: Lights) {
@@ -426,7 +455,7 @@ function forkliftBody(ctx: Ctx, v: VehiclePose, lights: Lights) {
   rounded(ctx, 42, forkY - 2, 30, 4, 1, "#2b2e33");
   if (v.load > 0) {
     rounded(ctx, 40, forkY - 6, 34, 4, 1, "#9a7a52");
-    crateSide(ctx, 42, forkY - 34, 30, 28);
+    crateSide(ctx, 42 + (1 - v.load) * 32, forkY - 34, 30, 28);
   }
   // The body: a rounded counterweight at the back, the seat, the overhead guard.
   ctx.fillStyle = bodyFill(ctx, v.colour, -60, -10);
@@ -451,8 +480,8 @@ function forkliftBody(ctx: Ctx, v: VehiclePose, lights: Lights) {
   ctx.stroke();
   rounded(ctx, -36, -108, 56, 6, 2, "#2b2e33");
   // The beacon flashes amber while it works.
-  const flash = v.engine && Math.floor(lights.t * 3) % 2 === 0;
-  lamp(ctx, -8, -116, 8, 8, flash ? AMBER : "rgb(150,100,30)", flash ? 1 : 0);
+  const flash = v.engine ? Math.max(0, Math.sin(lights.t * 9)) ** 2 : 0;
+  lamp(ctx, -8, -116, 8, 8, `rgb(${150 + flash * 105},${100 + flash * 76},${30 + flash * 16})`, flash);
   lamp(ctx, 22, -50, 5, 6, lights.head ? WHITE : "rgb(230,230,220)", lights.head ? 0.8 : 0);
   tail(ctx, v, -58, -44);
   exhaust(ctx, v, -50, -14, lights.t, false);
@@ -472,7 +501,10 @@ export function drawVehicle(ctx: Ctx, v: VehiclePose, lights: Lights) {
   ctx.scale(v.dir, 1);
   if (lights.head && v.engine) beam(ctx, L / 2 - 4, -12);
   beeper(ctx, v, -L / 2 - 6, -60, lights.t);
+  bodyBob = v.bob;
+  bodyPitch = v.pitch * v.dir;
   ctx.translate(0, v.bob);
+  ctx.rotate(bodyPitch);
   // Parked vehicles keep their lights off.
   DRAW[v.kind](ctx, v, { ...lights, head: lights.head && v.engine });
   ctx.restore();
@@ -490,7 +522,7 @@ function headlightsOn(now: number): boolean {
  * The room's vehicles for this frame, behind the people. Reduced motion holds the yard still with
  * the truck parked at the dock. The left and right walls cut vehicles going through their doors.
  */
-export function drawVehicles(ctx: Ctx, room: LobbyRoomDef, now: number, reducedMotion: boolean) {
+export function drawVehicles(ctx: Ctx, room: LobbyRoomDef, now: number, reducedMotion: boolean, seen?: ViewBox) {
   if (room.id !== "garage") return;
   const at = reducedMotion ? Math.floor(now / 1000 / CYCLE_S) * CYCLE_S * 1000 + 100_000 : now;
   const vehicles = vehiclesIn(room.id, at);
@@ -499,6 +531,11 @@ export function drawVehicles(ctx: Ctx, room: LobbyRoomDef, now: number, reducedM
   ctx.beginPath();
   ctx.rect(14, 0, room.size.width - 28, room.size.height);
   ctx.clip();
-  for (const v of vehicles) drawVehicle(ctx, v, lights);
+  for (const v of vehicles) {
+    // Its beam, puffs and beeper reach a little past the body.
+    const reach = LENGTH[v.kind] / 2 + 190;
+    if (seen && !boxInView(seen, { x: v.x - reach, y: v.y - 240, w: reach * 2, h: 300 })) continue;
+    drawVehicle(ctx, v, lights);
+  }
   ctx.restore();
 }

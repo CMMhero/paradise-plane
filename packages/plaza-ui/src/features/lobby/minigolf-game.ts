@@ -471,11 +471,67 @@ export function golfPose(sub: string, you: string | null, pos: Vec, now: number)
   return null;
 }
 
-/** Where the camera should look while your ball rolls: between you and the ball. Null otherwise. */
-export function golfFocus(self: Vec | null): Vec | null {
+/** How far the camera looks from you towards the course, room units; eased, so a new hole never cuts. */
+const lead = { x: 0, y: 0, at: 0 };
+const LEAD_MS = 260;
+/** You (or the ball) stay at least this far inside the view, room units. */
+const LEAD_INSET = 68;
+
+/**
+ * Where the camera looks during a round: between you and the cup while you aim, after the ball while
+ * it rolls, never so far that you (or then the ball) leave a `span` this size (room units, smaller
+ * the more you zoom in). Null when there is no round.
+ */
+export function golfFocus(self: Vec | null, span: { width: number; height: number }, now = Date.now()): Vec | null {
   const g = game;
-  if (!g || !self || (g.step !== "roll" && g.step !== "sink")) return null;
-  return { x: self.x + (g.ball.x - self.x) * 0.6, y: self.y + (g.ball.y - self.y) * 0.6 };
+  const dt = Math.min(100, Math.max(0, now - lead.at));
+  lead.at = now;
+  if (!self || (!g && lead.x === 0 && lead.y === 0)) return null;
+  let x = 0;
+  let y = 0;
+  if (g && g.step !== "done") {
+    const roomX = Math.max(0, span.width / 2 - LEAD_INSET);
+    const roomY = Math.max(0, span.height / 2 - LEAD_INSET);
+    const rolling = g.step === "roll" || g.step === "sink";
+    const to = rolling ? g.ball : GOLF_HOLES[g.hole]!.cup;
+    const dx = to.x - self.x;
+    const dy = to.y - self.y;
+    const near = (d: number, room: number) =>
+      rolling
+        ? Math.sign(d) * Math.max(Math.abs(d) * 0.6, Math.abs(d) - room)
+        : Math.sign(d) * Math.min(Math.abs(d) * 0.5, room);
+    x = near(dx, roomX);
+    y = near(dy, roomY);
+  }
+  const k = still() ? 1 : 1 - Math.exp(-dt / LEAD_MS);
+  lead.x += (x - lead.x) * k;
+  lead.y += (y - lead.y) * k;
+  if (!g && Math.hypot(lead.x, lead.y) < 1) {
+    lead.x = 0;
+    lead.y = 0;
+  }
+  return { x: self.x + lead.x, y: self.y + lead.y };
+}
+
+/** Room for the walls and your own figure round a hole. */
+const HOLE_MARGIN = 110;
+const START_MIN = 0.8;
+const START_MAX = 1.6;
+
+/**
+ * The zoom a round starts at: tee and cup of the longest hole fit a stage this size, `base` being the
+ * camera's scale at zoom 1. A start only; the wheel, a pinch and the buttons take it from there.
+ */
+export function golfStartZoom(stage: { width: number; height: number }, base: number): number {
+  let zoom = START_MAX;
+  for (const { tee, cup } of GOLF_HOLES) {
+    zoom = Math.min(
+      zoom,
+      stage.width / (Math.abs(cup.x - tee.x) + HOLE_MARGIN) / base,
+      stage.height / (Math.abs(cup.y - tee.y) + HOLE_MARGIN * 2) / base,
+    );
+  }
+  return Math.max(START_MIN, zoom);
 }
 
 // ---------------------------------------------------------------------------------------------

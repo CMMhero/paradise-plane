@@ -3,6 +3,7 @@ import { Flame } from "lucide-react";
 import { Link } from "react-router";
 import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
+import { GameXpBudget, gamePayText } from "../../components/games/game-xp";
 import { useGames } from "../../hooks/use-games";
 import { usePlazaLocation } from "../../plaza-context";
 
@@ -48,6 +49,8 @@ function statusLine({ today }: GameCard): string {
 function GameTile({ card }: { card: GameCard }) {
   const { href } = usePlazaLocation();
   const about = ABOUT[card.today.game];
+  const status = statusLine(card);
+  const paid = gamePayText(card);
   const done = card.today.status === "won" || card.today.status === "lost";
   return (
     <li className="flex flex-col gap-3 rounded-xl bg-layer-1 p-4 sm:p-5">
@@ -62,10 +65,11 @@ function GameTile({ card }: { card: GameCard }) {
           <p className="text-13 text-secondary">{about.blurb}</p>
         </div>
       </div>
-      <p className="text-13 font-medium">
-        {statusLine(card)}
-        {card.xp ? <span className="text-accent-primary tabular-nums"> · +{card.xp} level XP</span> : null}
-      </p>
+      <div className="flex flex-col gap-0.5">
+        {/* "Solved in 3" is already in "Solved in 3: 5 XP". */}
+        {!paid?.startsWith(status) && <p className="text-13 font-medium">{status}</p>}
+        {paid && <p className="text-13 text-accent-primary tabular-nums">{paid}</p>}
+      </div>
       <div className="mt-auto flex items-center justify-between gap-3">
         <span className="flex items-center gap-1.5 text-13 text-secondary">
           <Flame className="size-4 text-accent-primary" aria-hidden />
@@ -83,9 +87,11 @@ function GameTile({ card }: { card: GameCard }) {
 
 export function GamesPage() {
   const games = useGames();
+  const left = games.data?.games[0]?.xp_left;
 
   return (
     <section className="flex flex-col gap-4">
+      {left && <GameXpBudget left={left} />}
       {games.error ? (
         <Card className="flex flex-col items-start gap-3">
           <p className="text-13">Didn't load.</p>

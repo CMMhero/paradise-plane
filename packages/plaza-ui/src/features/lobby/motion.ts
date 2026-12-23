@@ -20,6 +20,9 @@ import {
  * finished (`acknowledge`). The prediction is then rebuilt from the server's position plus the
  * inputs it has not confirmed yet, so it only moves if the server walked something differently.
  * Any such difference becomes a visual offset that fades out instead of a jump.
+ *
+ * A person's tabs share one walker and one numbering on the server: a tab that hears of inputs it
+ * never sent numbers its own after them, or they would be taken for old ones and dropped.
  */
 
 /** A correction larger than this (a seat, a door, a long stall gone wrong) is shown at once. */
@@ -28,6 +31,8 @@ export const SNAP_ERROR = 160;
 const CORRECTION_HALF_LIFE_MS = 90;
 /** Each message repeats this many inputs already sent and not confirmed, in case one was lost. */
 const RESEND = 2;
+/** Inputs sent and not confirmed this long go again even if nothing new was pressed: the last one may be lost. */
+const RETRY_MS = 1_200;
 /** Inputs kept unconfirmed at most (ten seconds at the send rate); older ones are given up. */
 const MAX_PENDING = 100;
 
@@ -47,6 +52,8 @@ export type Predictor = {
   /** Steps of the input being gathered, not yet numbered. */
   open: MotionStep[];
   seq: number;
+  /** When unconfirmed inputs last went out. */
+  lastSentAt: number;
   /** Where you are, predicted. */
   pos: Point;
   /** The fading visual correction: drawn at `pos + offset`. */
@@ -68,6 +75,7 @@ export function createPredictor(room: LobbyRoomDef, pos: Point, facing: LobbyFac
     ackedPartial: 0,
     open: [],
     seq,
+    lastSentAt: 0,
     pos: { ...pos },
     offset: { x: 0, y: 0 },
     facing,
@@ -125,7 +133,12 @@ export function seal(p: Predictor): void {
 /** What to send now: every input not sent yet, plus the last few sent and unconfirmed. Marks them sent. */
 export function outbox(p: Predictor, now: number): LobbyInput[] {
   const fresh = p.pending.filter((input) => input.sentAt === null);
-  if (fresh.length === 0) return [];
+  if (fresh.length === 0) {
+    if (p.pending.length === 0 || now - p.lastSentAt < RETRY_MS) return [];
+    p.lastSentAt = now;
+    return p.pending.slice(0, MAX_INPUTS_PER_MESSAGE).map(({ seq, steps }) => ({ seq, steps }));
+  }
+  p.lastSentAt = now;
   const firstFresh = p.pending.indexOf(fresh[0]!);
   const again = p.pending.slice(Math.max(0, firstFresh - RESEND), firstFresh);
   const out = [...again, ...fresh].slice(0, MAX_INPUTS_PER_MESSAGE);
@@ -148,6 +161,7 @@ export function acknowledge(p: Predictor, server: Point, ack: number, partialMs 
   p.acked = ack;
   p.ackedPartial = partialMs;
   p.pending = p.pending.filter((input) => input.seq > ack);
+  p.seq = Math.max(p.seq, ack);
   p.base = { x: server.x, y: server.y };
   p.skip = p.pending[0]?.seq === ack + 1 ? partialMs : 0;
   const next = replay(p.room, p.base, [...p.pending, { steps: p.open }], p.skip);

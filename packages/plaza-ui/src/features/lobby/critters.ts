@@ -1,8 +1,14 @@
 import type { LobbyRoomDef } from "@plaza/contracts";
 import { hashSeed, rand } from "./pets";
 import { feedLocalTank } from "./aquarium-feeds";
-import { celOval, celShadow } from "./cel";
+import { birdGoal, createBirdPose, drawBird, flight, type BirdPose } from "./birds";
+import { celOval, celShade, celShadow } from "./cel";
+import { createDuck, drawDuck, drawWake, DUCKS, stepDuck, type Duck } from "./ducks";
+import { dampTo } from "./ease";
 import { drawKoi } from "./fish";
+import { window01 } from "./pets-rig";
+import { easeInOutSine } from "./procedural";
+import { createSquirrel, drawSquirrel, SQUIRRELS, stepSquirrel, type Squirrel } from "./squirrels";
 import { critterShelter, currentWeather } from "./weather";
 
 /**
@@ -19,6 +25,9 @@ import { critterShelter, currentWeather } from "./weather";
  * away, and everything that swarms to food. Each reaction is a 0..1 value that eases over about
  * 0.4 s and recovers over seconds, or a short timed move from where the critter is now, so a
  * person walking past never makes anything teleport.
+ *
+ * The ducks (ducks.ts), birds (birds.ts) and squirrels (squirrels.ts) have files of their own; fish,
+ * frogs, butterflies and bees are here.
  *
  * `stepCritters` moves everything and stores the result; the draw functions only paint what was
  * stored (and prime the state with a zero-length step if nobody stepped this frame). Every
@@ -37,6 +46,8 @@ export type CritterFrame = {
   /** Everyone drawn this frame, the local player included. */
   people: readonly { x: number; y: number }[];
   reducedMotion: boolean;
+  /** The room rectangle on screen: what is well outside it is not drawn. Absent, all of it is. */
+  view?: { x0: number; y0: number; x1: number; y1: number };
 };
 
 const SEED = hashSeed("plaza-critters");
@@ -105,53 +116,11 @@ const PADS: readonly Pt[] = [
 const PAD_RX = 18;
 const PAD_RY = 12;
 
-const FEEDER_SPOTS: readonly Pt[] = [
-  { x: 480, y: 147 },
-  { x: 461, y: 214 },
-  { x: 499, y: 214 },
-  { x: 480, y: 221 },
-];
 const BIRD_COUNT = 6;
-const BIRD_SEG_MS = 25_000;
 const BIRD_SPOOK_R = 70;
 const FEED_BIRDS_MS = 20_000;
 const FEED_POND_MS = 8000;
-/** Where birds sit: bench backs, tree canopies, the hedge top (approximate: art may move a pixel). */
-const PERCHES: readonly Pt[] = [
-  { x: 710, y: 346 },
-  { x: 810, y: 346 },
-  { x: 710, y: 640 },
-  { x: 810, y: 640 },
-  { x: 198, y: 158 },
-  { x: 434, y: 158 },
-  { x: 984, y: 68 },
-  { x: 170, y: 702 },
-  { x: 1262, y: 402 },
-  { x: 600, y: 70 },
-];
-
 const FROG_SPOOK_R = 60;
-const SQUIRREL_SPOOK_R = 80;
-const SQUIRREL_SPEED = 120; // units per second
-
-const SQUIRRELS: readonly { trunks: readonly Pt[]; seg: number }[] = [
-  {
-    trunks: [
-      { x: 237, y: 234 },
-      { x: 421, y: 234 },
-      { x: 157, y: 778 },
-    ],
-    seg: 9000,
-  },
-  {
-    trunks: [
-      { x: 1017, y: 144 },
-      { x: 1297, y: 478 },
-    ],
-    seg: 11_000,
-  },
-];
-
 const FLOWERS: readonly Pt[] = [
   { x: 440, y: 806 },
   { x: 500, y: 810 },
@@ -165,7 +134,7 @@ const FLOWERS: readonly Pt[] = [
 ];
 
 // ---------------------------------------------------------------------------------------------
-// Closed paths for fish and ducks
+// Closed paths for fish
 
 /** x = cx + ax sin(wt + p), y = cy + ay sin(fy wt + q): fy 2 swims a figure eight, 1 an ellipse. */
 type Loop = { cx: number; cy: number; ax: number; ay: number; w: number; p: number; q: number; fy: number };
@@ -182,11 +151,6 @@ const FISH_LOOPS: readonly Loop[] = Array.from({ length: 5 }, (_, i) => ({
   fy: 2,
 }));
 
-const DUCK_LOOPS: readonly Loop[] = [
-  { cx: 745, cy: 485, ax: 115, ay: 42, w: TAU / 55_000, p: 0.4, q: 1.1, fy: 1 },
-  { cx: 780, cy: 495, ax: 105, ay: 38, w: -TAU / 62_000, p: 3.1, q: 0.2, fy: 1 },
-];
-
 const out: Pt = { x: 0, y: 0 };
 
 function loopAt(l: Loop, t: number, to: Pt) {
@@ -194,7 +158,18 @@ function loopAt(l: Loop, t: number, to: Pt) {
   to.y = l.cy + l.ay * Math.sin(l.fy * l.w * t + l.q);
 }
 
-/** Pushes a point out of every lily pad, so nothing swims through a leaf. */
+/** How much of a fish at (x, y) shows: it slips under the lily pads and out again. */
+export function clearOfPads(x: number, y: number): number {
+  let shown = 1;
+  for (let i = 0; i < PADS.length; i++) {
+    const ux = (x - PADS[i]!.x - 11) / PAD_RX;
+    const uy = (y - PADS[i]!.y - 7) / PAD_RY;
+    shown = Math.min(shown, smooth((Math.sqrt(ux * ux + uy * uy) - 0.45) / 0.5));
+  }
+  return shown;
+}
+
+/** Pushes a point out of every lily pad, so nothing on the water sits on a leaf. */
 function avoidPads(p: Pt) {
   for (let i = 0; i < PADS.length; i++) {
     const cx = PADS[i]!.x + 11;
@@ -226,16 +201,16 @@ type Ripple = { x: number; y: number; born: number };
 const RIPPLE_MS = 1300;
 const RIPPLES = 12;
 
-const BIRD_PERCHED = 0;
+/** On its own day (birds.ts), or: startled off, out of sight, coming back. */
+const BIRD_DAY = 0;
 const BIRD_FLEE = 1;
 const BIRD_AWAY = 2;
-const BIRD_FLY = 3;
+const BIRD_BACK = 3;
 type Bird = {
   mode: number;
-  /** The perch it sits on (or flies to, while `mode` is FLY). Indexes PERCHES, then FEEDER_SPOTS. */
-  cur: number;
-  fled: number;
-  to: number;
+  pose: BirdPose;
+  /** At the feeder rather than on its perch. */
+  fed: boolean;
   fromX: number;
   fromY: number;
   toX: number;
@@ -244,21 +219,38 @@ type Bird = {
   dur: number;
   returnAt: number;
   spook: number;
-  x: number;
-  y: number;
-  face: number;
-  peck: boolean;
 };
 
 const FROG_PAD = 0;
 const FROG_LEAP = 1;
 const FROG_UNDER = 2;
 const FROG_BACK = 3;
-type Frog = { mode: number; t0: number; until: number; sx: number; sy: number; x: number; y: number; puff: boolean };
+/** A frog's hop: a crouch, the arc through the air, the landing. */
+const CROUCH_MS = 170;
+const LEAP_MS = 400;
+const LAND_MS = 240;
+type Frog = {
+  mode: number;
+  t0: number;
+  until: number;
+  sx: number;
+  sy: number;
+  x: number;
+  y: number;
+  /** Off the pad (or water), units. */
+  z: number;
+  /** Pressed down (1) or drawn out long (-1). */
+  squash: number;
+  /** Legs trailing, 0..1, and the slope it flies along, radians. */
+  stretch: number;
+  tilt: number;
+  /** Which way it looks, -1..1. */
+  face: number;
+  /** Throat blown up, 0..1. */
+  throat: number;
+};
 
-type Squirrel = { x: number; y: number; hide: number; moving: boolean; face: number };
-type Duck = Swimmer & { spook: number; extra: number };
-type Flyer = { x: number; y: number };
+type Flyer = { x: number; y: number; vx: number; vy: number; rest: number };
 
 type Garden = {
   stamp: number;
@@ -276,10 +268,12 @@ type Garden = {
   pondFeedAt: number;
   pellets: Pt[];
   feederUntil: number;
+  /** How far the flyers have taken cover from the rain, 0..1. */
+  sheltered: number;
 };
 
-let garden: Garden | null = null;
 const NEVER = -1e15;
+let garden: Garden | null = null;
 
 const swimmers = (n: number): Swimmer[] => Array.from({ length: n }, () => ({ x: 0, y: 0, hx: 1, hy: 0 }));
 
@@ -288,14 +282,27 @@ function newGarden(): Garden {
     stamp: NEVER,
     still: false,
     fish: swimmers(FISH_LOOPS.length),
-    ducks: DUCK_LOOPS.map(() => ({ x: 0, y: 0, hx: 1, hy: 0, spook: 0, extra: 0 })),
-    frogs: [0, 1].map(() => ({ mode: FROG_PAD, t0: 0, until: 0, sx: 0, sy: 0, x: 0, y: 0, puff: false })),
-    squirrels: SQUIRRELS.map(() => ({ x: 0, y: 0, hide: 0, moving: false, face: 1 })),
+    ducks: Array.from({ length: DUCKS }, createDuck),
+    frogs: [0, 1].map(() => ({
+      mode: FROG_PAD,
+      t0: NEVER,
+      until: 0,
+      sx: 0,
+      sy: 0,
+      x: 0,
+      y: 0,
+      z: 0,
+      squash: 0,
+      stretch: 0,
+      tilt: 0,
+      face: 0,
+      throat: 0,
+    })),
+    squirrels: SQUIRRELS.map(createSquirrel),
     birds: Array.from({ length: BIRD_COUNT }, () => ({
-      mode: BIRD_PERCHED,
-      cur: -1,
-      fled: -1,
-      to: 0,
+      mode: BIRD_DAY,
+      pose: createBirdPose(),
+      fed: false,
       fromX: 0,
       fromY: 0,
       toX: 0,
@@ -304,13 +311,9 @@ function newGarden(): Garden {
       dur: 1,
       returnAt: 0,
       spook: 0,
-      x: 0,
-      y: 0,
-      face: 1,
-      peck: false,
     })),
-    butterflies: Array.from({ length: 4 }, () => ({ x: 0, y: 0 })),
-    bees: Array.from({ length: 5 }, () => ({ x: 0, y: 0 })),
+    butterflies: Array.from({ length: 4 }, () => ({ x: 0, y: 0, vx: 0, vy: 0, rest: 0 })),
+    bees: Array.from({ length: 5 }, () => ({ x: 0, y: 0, vx: 0, vy: 0, rest: 0 })),
     ripples: Array.from({ length: RIPPLES }, () => ({ x: 0, y: 0, born: NEVER })),
     ripHead: 0,
     nextRipple: 0,
@@ -321,6 +324,7 @@ function newGarden(): Garden {
       { x: 0, y: 0 },
     ],
     feederUntil: NEVER,
+    sheltered: critterShelter(currentWeather()) ? 1 : 0,
   };
 }
 
@@ -372,116 +376,88 @@ export function feedBirds(now: number): void {
 // ---------------------------------------------------------------------------------------------
 // Garden step
 
-/** Perch index for bird `i` in time slot `k`, or its feeder spot while the seed lasts. */
-function wantedPerch(g: Garden, i: number, now: number): number {
-  if (now < g.feederUntil && i < FEEDER_SPOTS.length) return PERCHES.length + i;
-  return Math.floor(rnd(i, Math.floor(now / BIRD_SEG_MS), 11) * PERCHES.length);
-}
-
-/** Writes a perch's spot into `out`; birds sharing a perch sit a few units apart. */
-function perchXY(idx: number, i: number, to: Pt) {
-  if (idx < PERCHES.length) {
-    const p = PERCHES[idx]!;
-    to.x = p.x + ((i % 3) - 1) * 6;
-    to.y = p.y;
-  } else {
-    const p = FEEDER_SPOTS[idx - PERCHES.length]!;
-    to.x = p.x;
-    to.y = p.y;
-  }
-}
-
-function flyTo(b: Bird, i: number, idx: number, now: number, mode: number) {
-  perchXY(idx, i, out);
-  b.mode = mode;
-  b.to = idx;
-  b.fromX = b.x;
-  b.fromY = b.y;
-  b.toX = out.x;
-  b.toY = out.y;
-  b.t0 = now;
-  const dist = Math.hypot(b.toX - b.fromX, b.toY - b.fromY);
-  b.dur = clamp(600 + dist * 3, 700, 2600);
-}
-
 function stepBird(g: Garden, b: Bird, i: number, frame: CritterFrame, dt: number) {
   const { now, people } = frame;
+  const p = b.pose;
   if (frame.reducedMotion) {
-    b.mode = BIRD_PERCHED;
-    b.cur = Math.floor(rnd(i, 0, 11) * PERCHES.length);
+    b.mode = BIRD_DAY;
     b.spook = 0;
-    b.peck = false;
-    perchXY(b.cur, i, out);
-    b.x = out.x;
-    b.y = out.y;
+    b.fed = false;
+    birdGoal(i, 0, false, p);
     return;
   }
-  if (b.cur < 0) {
-    b.cur = wantedPerch(g, i, now);
-    b.face = rnd(i, 0, 4) > 0.5 ? 1 : -1;
-  }
-  if (b.mode === BIRD_PERCHED) {
-    perchXY(b.cur, i, out);
-    // A hop every ~2.6 s: a sideways shuffle with a little arc; a peck every ~1.9 s.
-    const hopLen = 2600;
-    const cyc = Math.floor((now + i * 1370) / hopLen);
-    const hp = now + i * 1370 - cyc * hopLen;
-    const mix = hp < 260 ? hp / 260 : 1;
-    const ox = lerp((rnd(i, cyc - 1, 2) - 0.5) * 8, (rnd(i, cyc, 2) - 0.5) * 8, mix);
-    b.x = out.x + ox;
-    b.y = out.y - (hp < 260 ? 3 * Math.sin((Math.PI * hp) / 260) : 0);
-    if (hp < 260) b.face = rnd(i, cyc, 4) > 0.5 ? 1 : -1;
-    b.peck = (now + i * 911) % 1900 < 280;
-    const d = nearestPerson(people, b.x, b.y);
-    b.spook = ease(b.spook, d < BIRD_SPOOK_R, dt, 400, 4000);
-    if (b.spook >= 1) {
-      // Take off away from whoever scared it, up and out; come back after a while elsewhere.
-      b.mode = BIRD_FLEE;
-      b.fled = b.cur;
-      b.fromX = b.x;
-      b.fromY = b.y;
-      b.toX = b.x + near.dx * 240;
-      b.toY = b.y + near.dy * 80 - 170;
+  const seed = now < g.feederUntil && i < 4;
+  if (g.stamp === NEVER) b.fed = seed;
+  if (b.mode === BIRD_DAY) {
+    if (seed !== b.fed && p.fly === 0 && b.spook < 0.05) {
+      // Seed on the feeder (or the last of it gone): off to where it wants to be now.
+      b.fed = seed;
+      b.fromX = p.x;
+      b.fromY = p.y;
       b.t0 = now;
-      b.dur = 1100;
-      b.face = near.dx >= 0 ? 1 : -1;
-      b.returnAt = now + 6000 + rnd(i, Math.floor(now / 1000), 12) * 5000;
-      b.spook = 0;
+      b.mode = BIRD_BACK;
+      b.dur = 1_500 + i * 260;
+    } else {
+      birdGoal(i, now, b.fed, p);
+      const d = p.fly > 0 ? Infinity : nearestPerson(people, p.x, p.y);
+      b.spook = ease(b.spook, d < BIRD_SPOOK_R, dt, 400, 4000);
+      p.alert = smooth(b.spook * 1.6);
+      if (b.spook >= 1) {
+        // Take off away from whoever scared it, up and out; come back after a while.
+        b.mode = BIRD_FLEE;
+        b.fromX = p.x;
+        b.fromY = p.y;
+        b.toX = p.x + near.dx * 240;
+        b.toY = p.y + near.dy * 80 - 170;
+        b.t0 = now;
+        b.dur = 1100;
+        b.returnAt = now + 6000 + rnd(i, Math.floor(now / 1000), 12) * 5000;
+        b.spook = 0;
+      }
       return;
     }
-    const want = wantedPerch(g, i, now);
-    if (want !== b.cur && b.spook < 0.05) flyTo(b, i, want, now, BIRD_FLY);
-    return;
   }
   if (b.mode === BIRD_AWAY) {
-    b.x = b.toX;
-    b.y = b.toY;
-    if (now >= b.returnAt) {
-      const want = wantedPerch(g, i, now);
-      // Not the perch it fled from: a different one, so the return reads as a fresh visit.
-      const idx =
-        want === b.fled
-          ? (want + 1 + Math.floor(rnd(i, Math.floor(now / BIRD_SEG_MS), 13) * (PERCHES.length - 1))) % PERCHES.length
-          : want;
-      flyTo(b, i, idx, now, BIRD_FLY);
+    p.shown = 0;
+    p.x = b.toX;
+    p.y = b.toY;
+    if (now < b.returnAt) return;
+    // Not while someone still stands there.
+    birdGoal(i, now, seed, goalPose);
+    if (nearestPerson(people, goalPose.x, goalPose.y) < BIRD_SPOOK_R + 20) {
+      b.returnAt = now + 1_500;
+      return;
     }
-    return;
+    b.fed = seed;
+    b.fromX = b.toX;
+    b.fromY = b.toY;
+    b.t0 = now;
+    b.dur = 1_900;
+    b.mode = BIRD_BACK;
   }
-  const p = clamp((now - b.t0) / b.dur, 0, 1);
-  const e = smooth(p);
-  b.x = lerp(b.fromX, b.toX, e);
-  b.y = lerp(b.fromY, b.toY, e) - Math.sin(Math.PI * p) * (b.mode === BIRD_FLEE ? 18 : 14);
-  b.face = b.toX >= b.fromX ? 1 : -1;
-  if (p >= 1) {
-    if (b.mode === BIRD_FLEE) {
-      b.mode = BIRD_AWAY;
-    } else {
-      b.mode = BIRD_PERCHED;
-      b.cur = b.to;
-      b.spook = 0;
+  const k = clamp((now - b.t0) / b.dur, 0, 1);
+  const turned = p.face;
+  const wasX = p.x;
+  const from = p.shown;
+  if (b.mode === BIRD_FLEE) {
+    flight(p, b.fromX, b.fromY, b.toX, b.toY, k, 18, now, i);
+    // Startled: no gliding, and it grows faint as it clears the trees.
+    p.shown = 1 - smooth((k - 0.72) / 0.28);
+    if (k >= 1) b.mode = BIRD_AWAY;
+  } else {
+    birdGoal(i, now, b.fed, goalPose);
+    flight(p, b.fromX, b.fromY, goalPose.x, goalPose.y, k, 26, now, i);
+    p.shown = Math.min(1, Math.max(from, k * 5));
+    if (k >= 1) {
+      b.mode = BIRD_DAY;
+      birdGoal(i, now, b.fed, p);
     }
   }
+  // Round to the way it flies by turning, not flipping.
+  const want = p.x - wasX > 0.02 ? 1 : p.x - wasX < -0.02 ? -1 : turned;
+  if (k < 1) p.face = clamp(turned + clamp(want - turned, -dt / 110, dt / 110), -1, 1);
 }
+const goalPose = createBirdPose();
 
 /** Moves a swimmer to `path` mixed with `target` by `w`, then points it along its motion. */
 function placeSwimmer(s: Swimmer, path: Pt, ahead: Pt, target: Pt | null, w: number) {
@@ -514,29 +490,14 @@ const pathA: Pt = { x: 0, y: 0 };
 const pathB: Pt = { x: 0, y: 0 };
 const tgt: Pt = { x: 0, y: 0 };
 
-function squirrelBase(i: number, now: number, to: Squirrel) {
-  const def = SQUIRRELS[i]!;
-  const n = def.trunks.length;
-  const k = Math.floor(now / def.seg);
-  const from = def.trunks[k % n]!;
-  const dest = def.trunks[(k + 1) % n]!;
-  const local = now - k * def.seg;
-  const delay = 400 + rnd(i, k, 14) * 2500;
-  const dist = Math.hypot(dest.x - from.x, dest.y - from.y);
-  const dur = (dist / SQUIRREL_SPEED) * 1000;
-  const f = clamp((local - delay) / dur, 0, 1);
-  to.x = lerp(from.x, dest.x, f);
-  to.y = lerp(from.y, dest.y, f);
-  to.moving = f > 0 && f < 1;
-  to.face = dest.x >= from.x ? 1 : -1;
-}
-
 function stepGarden(g: Garden, frame: CritterFrame, dt: number) {
   const { now, people } = frame;
   const still = frame.reducedMotion;
   const t = still ? 0 : now;
   g.still = still;
-  g.stamp = now;
+  const first = g.stamp === NEVER;
+  const cover = critterShelter(currentWeather());
+  g.sheltered = first || still ? (cover ? 1 : 0) : ease(g.sheltered, cover, dt, 1_400, 2_600);
 
   // Pond fish: closed loops, drawn to the pellets while the food lasts.
   const feedAge = now - g.pondFeedAt;
@@ -556,7 +517,6 @@ function stepGarden(g: Garden, frame: CritterFrame, dt: number) {
     placeSwimmer(s, pathA, pathB, target, swarm);
     out.x = s.x;
     out.y = s.y;
-    avoidPads(out);
     clampPond(out, 0);
     s.x = out.x;
     s.y = out.y;
@@ -567,127 +527,188 @@ function stepGarden(g: Garden, frame: CritterFrame, dt: number) {
     g.nextRipple = now + 650;
   }
 
-  // Ducks: slow loops; people near one make it paddle faster (its phase runs ahead).
+  // Ducks: the family's round (ducks.ts), hurried by people, drawn over by food.
   for (let i = 0; i < g.ducks.length; i++) {
     const d = g.ducks[i]!;
-    if (still) {
-      d.spook = 0;
-      d.extra = 0;
+    toPerson.d = still ? Infinity : nearestPerson(people, d.pose.x, d.pose.y);
+    toPerson.dx = near.dx;
+    toPerson.dy = near.dy;
+    const food = swarm > 0.1 && feedAge < FEED_POND_MS - 900 ? g.pellets[i % g.pellets.length]! : null;
+    stepDuck(d, i, now, dt, toPerson, food, still);
+    if (d.pose.land < 0.1 && (d.off.x !== 0 || d.off.y !== 0)) {
+      out.x = d.pose.x;
+      out.y = d.pose.y;
+      avoidPads(out);
+      // Nudged round a leaf, not thrown to its other side.
+      d.pushX = dampTo(d.pushX, out.x - d.pose.x, 9, dt);
+      d.pushY = dampTo(d.pushY, out.y - d.pose.y, 9, dt);
+      d.pose.x += d.pushX;
+      d.pose.y += d.pushY;
     } else {
-      d.spook = ease(d.spook, nearestPerson(people, d.x, d.y) < 100, dt, 400, 4000);
-      d.extra += dt * d.spook * 3;
-    }
-    loopAt(DUCK_LOOPS[i]!, t + d.extra, pathA);
-    loopAt(DUCK_LOOPS[i]!, t + d.extra + 200, pathB);
-    avoidPads(pathA);
-    avoidPads(pathB);
-    clampPond(pathA, 6);
-    clampPond(pathB, 6);
-    placeSwimmer(d, pathA, pathB, null, 0);
-  }
-
-  // Frogs: sit on a pad until someone comes close, hop in, stay under ~10 s, hop back.
-  for (let i = 0; i < g.frogs.length; i++) {
-    const f = g.frogs[i]!;
-    const pad = PADS[i]!;
-    const px = pad.x + 11;
-    const py = pad.y + 6;
-    if (still) {
-      f.mode = FROG_PAD;
-    }
-    const d = nearestPerson(people, px, py);
-    if (f.mode === FROG_PAD) {
-      f.x = px;
-      f.y = py;
-      f.puff = !still && (now + i * 1300) % 3300 < 250;
-      if (!still && d < FROG_SPOOK_R) {
-        f.mode = FROG_LEAP;
-        f.t0 = now;
-        // Hop away from whoever came close, into open water beside the pad.
-        f.sx = clamp(px + near.dx * 18, POND.minX + 6, POND.maxX - 6);
-        f.sy = clamp(py + near.dy * 14, POND.minY + 6, POND.maxY - 6);
-      }
-    } else if (f.mode === FROG_LEAP) {
-      const p = clamp((now - f.t0) / 380, 0, 1);
-      f.x = lerp(px, f.sx, p);
-      f.y = lerp(py, f.sy, p) - Math.sin(Math.PI * p) * 8;
-      if (p >= 1) {
-        addRipple(g, f.sx, f.sy, now);
-        addRipple(g, f.sx, f.sy, now + 160);
-        f.mode = FROG_UNDER;
-        f.until = now + 8000 + rnd(i, Math.floor(now / 1000), 9) * 4000;
-      }
-    } else if (f.mode === FROG_UNDER) {
-      f.x = f.sx;
-      f.y = f.sy;
-      // Only surface once the coast is clear of the pad.
-      if (now >= f.until && d >= FROG_SPOOK_R + 20) {
-        f.mode = FROG_BACK;
-        f.t0 = now;
-      }
-    } else {
-      const p = clamp((now - f.t0) / 450, 0, 1);
-      f.x = lerp(f.sx, px, p);
-      f.y = lerp(f.sy, py, p) - Math.sin(Math.PI * p) * 8;
-      if (p >= 1) {
-        addRipple(g, px, py + 4, now);
-        f.mode = FROG_PAD;
-      }
+      d.pushX = 0;
+      d.pushY = 0;
     }
   }
 
-  // Squirrels: baseline run between trunks, scampering up the nearest trunk when spooked.
+  for (let i = 0; i < g.frogs.length; i++) stepFrog(g, g.frogs[i]!, i, now, people, still);
   for (let i = 0; i < g.squirrels.length; i++) {
     const s = g.squirrels[i]!;
-    squirrelBase(i, t, s);
-    if (still) {
-      s.hide = 0;
-      s.moving = false;
-      continue;
-    }
-    s.hide = ease(s.hide, nearestPerson(people, s.x, s.y) < SQUIRREL_SPOOK_R, dt, 400, 5000);
-    if (s.hide > 0) {
-      const trunks = SQUIRRELS[i]!.trunks;
-      let best = trunks[0]!;
-      let bd = Infinity;
-      for (let j = 0; j < trunks.length; j++) {
-        const d = Math.hypot(trunks[j]!.x - s.x, trunks[j]!.y - s.y);
-        if (d < bd) {
-          bd = d;
-          best = trunks[j]!;
-        }
-      }
-      const e = smooth(s.hide);
-      s.x = lerp(s.x, best.x - 4, e);
-      s.y = lerp(s.y, best.y - 40, e);
-      s.moving = s.moving || e > 0.05;
-    }
+    stepSquirrel(s, i, t, dt, still ? Infinity : nearestPerson(people, s.x, s.y), still);
   }
-
-  // Birds.
   for (let i = 0; i < g.birds.length; i++) stepBird(g, g.birds[i]!, i, frame, dt);
+  for (let i = 0; i < g.butterflies.length; i++) stepButterfly(g.butterflies[i]!, i, t, still);
+  for (let i = 0; i < g.bees.length; i++) stepBee(g.bees[i]!, i, t, still);
+  g.stamp = now;
+}
+const toPerson = { d: Infinity, dx: 0, dy: -1 };
 
-  // Butterflies: slow wide drifts back and forth above the flower beds.
-  for (let i = 0; i < g.butterflies.length; i++) {
-    const b = g.butterflies[i]!;
-    const w = TAU / (42_000 + rnd(i, 2, 1) * 30_000);
-    const wy = TAU / (6000 + rnd(i, 2, 2) * 4000);
-    b.x = 730 + 290 * Math.sin(w * t * (i % 2 === 0 ? 1 : -1) + rnd(i, 2, 3) * TAU);
-    b.y = 782 + 24 * Math.sin(wy * t + rnd(i, 2, 4) * TAU) + 6 * Math.sin(t / 310 + i);
+/** Frogs: sit on a pad until someone comes close, hop in, stay under ~10 s, hop back. */
+function stepFrog(g: Garden, f: Frog, i: number, now: number, people: CritterFrame["people"], still: boolean) {
+  const pad = PADS[i]!;
+  const px = pad.x + 11;
+  const py = pad.y + 6;
+  const rest = i === 0 ? 0.7 : -0.7;
+  if (still) f.mode = FROG_PAD;
+  const d = nearestPerson(people, px, py);
+  if (f.mode === FROG_PAD) {
+    f.x = px;
+    f.y = py;
+    f.z = 0;
+    f.stretch = 0;
+    f.tilt = 0;
+    // The last of the landing, then slow breaths; now and then a croak swells the throat.
+    const landed = now - f.t0;
+    f.squash =
+      still || landed > LAND_MS
+        ? still
+          ? 0
+          : Math.sin(now / 760 + i) * 0.08
+        : Math.sin((landed / LAND_MS) * Math.PI) * 0.7;
+    f.face = rest;
+    const croak = (now + i * 1_700) % 5_600;
+    f.throat = still ? 0 : window01(croak, 300, 2_100, 260) * (0.55 + 0.45 * Math.sin(croak / 95));
+    if (!still && d < FROG_SPOOK_R) {
+      f.mode = FROG_LEAP;
+      f.t0 = now;
+      // Hop away from whoever came close, into open water beside the pad.
+      f.sx = clamp(px + near.dx * 22, POND.minX + 6, POND.maxX - 6);
+      f.sy = clamp(py + near.dy * 16, POND.minY + 6, POND.maxY - 6);
+    }
+    return;
   }
+  const age = now - f.t0;
+  if (f.mode === FROG_UNDER) {
+    f.x = f.sx;
+    f.y = f.sy;
+    // Only surface once the coast is clear of the pad.
+    if (now >= f.until && d >= FROG_SPOOK_R + 20) {
+      f.mode = FROG_BACK;
+      f.t0 = now;
+      addRipple(g, f.sx, f.sy, now);
+    }
+    return;
+  }
+  const out0 = f.mode === FROG_LEAP;
+  const p = clamp((age - CROUCH_MS) / LEAP_MS, 0, 1);
+  const [ax, ay, bx, by] = out0 ? [px, py, f.sx, f.sy] : [f.sx, f.sy, px, py];
+  // It sinks down, then goes up on a ballistic arc: even ground speed, height a parabola.
+  const crouch = window01(age, 0, CROUCH_MS + 60, 90);
+  f.x = lerp(ax, bx, p);
+  f.y = lerp(ay, by, p);
+  f.z = 4 * p * (1 - p) * 13 - (out0 ? smooth((p - 0.9) / 0.1) * 3 : (1 - smooth(p / 0.12)) * 3);
+  f.throat = 0;
+  f.squash = crouch * 0.9 - Math.sin(p * Math.PI) * 0.7;
+  f.stretch = smooth(p / 0.12) * smooth((1 - p) / 0.3);
+  const dir = bx >= ax ? 1 : -1;
+  f.face = lerp(out0 ? rest : dir, dir, smooth(age / CROUCH_MS));
+  f.tilt = p > 0 && p < 1 ? Math.atan2(52 * (2 * p - 1), Math.max(10, Math.abs(bx - ax))) * f.stretch : 0;
+  if (p < 1) return;
+  if (out0) {
+    addRipple(g, f.sx, f.sy, now);
+    addRipple(g, f.sx, f.sy, now + 160);
+    addRipple(g, f.sx, f.sy, now + 360);
+    f.mode = FROG_UNDER;
+    f.until = now + 8000 + rnd(i, Math.floor(now / 1000), 9) * 4000;
+  } else {
+    addRipple(g, px, py + 4, now);
+    f.mode = FROG_PAD;
+    f.t0 = now;
+    f.squash = 0;
+  }
+}
 
-  // Bees: hover over one flower, jitter, then buzz to the next.
-  for (let i = 0; i < g.bees.length; i++) {
-    const b = g.bees[i]!;
-    const seg = 3500 + i * 400;
-    const k = Math.floor(t / seg);
-    const a = FLOWERS[Math.floor(rnd(i, k - 1, 16) * FLOWERS.length)]!;
-    const c = FLOWERS[Math.floor(rnd(i, k, 16) * FLOWERS.length)]!;
-    const e = smooth((t - k * seg) / 700);
-    const jit = still ? 0 : 1;
-    b.x = lerp(a.x, c.x, e) + jit * (3.5 * Math.sin(t * 0.021 + i * 2.1) + 1.5 * Math.sin(t * 0.047 + i));
-    b.y = lerp(a.y, c.y, e) - 6 + jit * (2.5 * Math.cos(t * 0.027 + i * 1.3) + 1.2 * Math.sin(t * 0.053 + i * 2));
+/** One hop between flowers takes this long for a butterfly; it sits for the rest of its slot. */
+const FLIT_MS = 12_000;
+const FLIT_FLY = 0.72;
+
+/** Butterflies: a wandering flight from flower to flower, then a rest with the wings opening and closing. */
+function stepButterfly(b: Flyer, i: number, t: number, still: boolean) {
+  butterflyAt(i, t, b);
+  if (still) {
+    b.vx = 0;
+    b.vy = 0;
+    return;
   }
+  const { x, y, rest } = b;
+  butterflyAt(i, t + 40, b);
+  b.vx = (b.x - x) * 25;
+  b.vy = (b.y - y) * 25;
+  b.x = x;
+  b.y = y;
+  b.rest = rest;
+}
+function butterflyAt(i: number, t: number, to: Flyer) {
+  const at = t + i * 4_300;
+  const k = Math.floor(at / FLIT_MS);
+  const u = (at - k * FLIT_MS) / FLIT_MS / FLIT_FLY;
+  const a = FLOWERS[Math.floor(rnd(i, k - 1, 21) * FLOWERS.length)]!;
+  const c = FLOWERS[Math.floor(rnd(i, k, 21) * FLOWERS.length)]!;
+  const e = smooth(u);
+  const air = window01(u, 0, 1, 0.16);
+  to.x = lerp(a.x, c.x, e) + air * (Math.sin(at / 1_350 + i * 2) * 26 + Math.sin(at / 610 + i) * 9);
+  to.y =
+    lerp(a.y, c.y, e) -
+    9 -
+    air * (26 + Math.sin(at / 890 + i * 1.3) * 13 + Math.sin(at / 430 + i) * 5) +
+    // It never quite holds its height: each beat lifts it, then it drops.
+    air * Math.sin(at / 82 + i) * 1.1;
+  to.rest = 1 - air;
+}
+
+/** Bees: hover over one flower, then buzz to the next on a bow, as far as it is. */
+function stepBee(b: Flyer, i: number, t: number, still: boolean) {
+  beeAt(i, t, b);
+  if (still) {
+    b.vx = 0;
+    b.vy = 0;
+    return;
+  }
+  const { x, y, rest } = b;
+  beeAt(i, t + 30, b);
+  b.vx = (b.x - x) * 33;
+  b.vy = (b.y - y) * 33;
+  b.x = x;
+  b.y = y;
+  b.rest = rest;
+}
+function beeAt(i: number, t: number, to: Flyer) {
+  const seg = 6_500 + i * 500;
+  const k = Math.floor(t / seg);
+  const a = FLOWERS[Math.floor(rnd(i, k - 1, 16) * FLOWERS.length)]!;
+  const c = FLOWERS[Math.floor(rnd(i, k, 16) * FLOWERS.length)]!;
+  const dist = Math.abs(c.x - a.x);
+  const p = clamp((t - k * seg) / (500 + dist * 8), 0, 1);
+  const e = easeInOutSine(p);
+  const air = Math.sin(p * Math.PI);
+  const jit = t === 0 ? 0 : 1;
+  // Over a flower it drifts in a small figure of eight.
+  to.x = lerp(a.x, c.x, e) + jit * (Math.sin(t / 430 + i * 2.1) * 4 + Math.sin(t / 130 + i) * 0.6);
+  to.y =
+    lerp(a.y, c.y, e) -
+    7 -
+    air * (10 + dist * 0.05) +
+    jit * (Math.sin(t / 215 + i * 1.3) * 2.4 + Math.sin(t / 97 + i * 2) * 0.5 + air * Math.sin(t / 260 + i) * 5);
+  to.rest = 1 - air;
 }
 
 /** Steps the critters of `frame.room` (spooking, feeding) and keeps per-room state. Cheap no-op for rooms without critters. */
@@ -749,147 +770,59 @@ export const finBeat = (i: number, now: number, koi: boolean, still: boolean): n
  * and fins. Koi sit under the water, so they are drawn a little faded.
  */
 function drawFish(ctx: Ctx, s: Swimmer, colours: readonly [string, string], phase: number, still: boolean) {
+  const shown = clearOfPads(s.x, s.y);
+  if (shown <= 0.02) return;
   // Seen from above: the procedural spine body of fish.ts, the wave running down it at the beat.
-  drawKoi(ctx, s.x, s.y, Math.atan2(s.hy, s.hx), 9, phase, still, colours);
+  drawKoi(ctx, s.x, s.y, Math.atan2(s.hy, s.hx), 9, phase, still, colours, 0.9 * shown);
 }
 
-function drawDuck(ctx: Ctx, d: Duck, i: number, now: number, still: boolean) {
-  const f = d.hx >= 0 ? 1 : -1;
-  const bob = still ? 0 : Math.sin(now / 700 + i * 2) * 0.6;
-  const x = d.x;
-  const y = d.y + bob;
-  const colour = i === 0 ? "#8b7355" : "#a98f6c";
-  // A wake fanning out behind.
-  if (!still) {
-    ctx.strokeStyle = "rgba(220,238,250,0.55)";
-    ctx.lineWidth = 0.7;
-    ctx.beginPath();
-    ctx.moveTo(x - f * 6, y + 2);
-    ctx.lineTo(x - f * 13, y - 1 + Math.sin(now / 300) * 0.5);
-    ctx.moveTo(x - f * 6, y + 2.5);
-    ctx.lineTo(x - f * 13, y + 5 - Math.sin(now / 300) * 0.5);
-    ctx.stroke();
-  }
-  celOval(ctx, x, y, 6, 3.4, colour);
-  oval(ctx, x + f * 0.5, y + 1.4, 4.6, 1.5, "#d8cba8");
-  ctx.fillStyle = colour;
-  ctx.beginPath();
-  ctx.moveTo(x - f * 4.5, y - 1.5);
-  ctx.lineTo(x - f * 8, y - 3.5);
-  ctx.lineTo(x - f * 5.5, y + 1);
-  ctx.fill();
-  celOval(ctx, x + f * 4.6, y - 4, 2.4, 2.4, "#2e7d4f");
-  oval(ctx, x + f * 7.4, y - 3.6, 1.6, 0.8, "#f2a93b");
-  dot(ctx, x + f * 5.4, y - 4.6, 0.55, "#1d1a1c");
-}
+const FROG = "#4caf50";
+const FROG_DARK = celShade(FROG);
 
-function drawFrog(ctx: Ctx, f: Frog, now: number) {
-  const leaping = f.mode === FROG_LEAP || f.mode === FROG_BACK;
-  const x = f.x;
-  const y = f.y;
-  if (!leaping) shadow(ctx, x, y + 0.5, 4);
-  celOval(ctx, x, y - (leaping ? 2 : 1.4), leaping ? 4.2 : 3.6, leaping ? 1.6 : 2.2, "#4caf50");
-  oval(ctx, x, y - (leaping ? 1.2 : 0.4), 2.4, 0.8, "#b6e3a0");
-  dot(ctx, x - 2.2, y - 3.4, 1.1, "#5cc060");
-  dot(ctx, x + 2.2, y - 3.4, 1.1, "#5cc060");
-  dot(ctx, x - 2.2, y - 3.5, 0.5, "#1d1a1c");
-  dot(ctx, x + 2.2, y - 3.5, 0.5, "#1d1a1c");
-  if (f.puff) oval(ctx, x, y + 0.4, 1.4 + Math.abs(Math.sin(now / 160)) * 0.8, 1.1, "#e8f6c8");
-}
-
-function drawSquirrel(ctx: Ctx, s: Squirrel, anim: number) {
-  if (s.hide > 0.92) return;
-  const f = s.face;
-  const hop = s.moving ? Math.abs(Math.sin(anim / 75)) * 2.2 : 0;
-  const x = s.x;
-  const y = s.y - hop;
-  shadow(ctx, s.x, s.y + 1, 4.5 - hop * 0.6);
-  // The bushy tail curls up behind and flicks while it sits.
-  const flick = s.moving ? Math.sin(anim / 75) * 0.15 : Math.max(0, Math.sin(anim / 260)) ** 6 * 0.5;
-  ctx.strokeStyle = "#c98a52";
-  ctx.lineWidth = 3.2;
+function drawFrog(ctx: Ctx, f: Frog) {
+  const { x, stretch, face } = f;
+  const side = face >= 0 ? 1 : -1;
+  const w = 3.7 * (1 + f.squash * 0.16) + stretch * 0.9;
+  const h = 2.5 * (1 - f.squash * 0.3);
+  if (f.z < 11) shadow(ctx, x, f.y + 0.6, 4 * (1 - Math.max(0, f.z) * 0.05));
+  ctx.save();
+  ctx.translate(x, f.y - f.z);
+  if (f.tilt !== 0) ctx.rotate(f.tilt * side);
   ctx.lineCap = "round";
+  // Hind legs: folded at its sides, trailing in the air.
+  ctx.strokeStyle = FROG_DARK;
+  ctx.lineWidth = 1.5;
   ctx.beginPath();
-  ctx.moveTo(x - f * 3, y - 1);
-  ctx.quadraticCurveTo(x - f * 8, y - 3, x - f * (6 + flick * 4), y - 8 - flick * 2);
-  ctx.stroke();
-  ctx.strokeStyle = "#e8b98a";
-  ctx.lineWidth = 1.2;
-  ctx.beginPath();
-  ctx.moveTo(x - f * 7, y - 5);
-  ctx.lineTo(x - f * (6 + flick * 4), y - 8 - flick * 2);
-  ctx.stroke();
-  celOval(ctx, x, y - 1.5, 3.8, 2.5, "#a8683a");
-  oval(ctx, x + f * 0.5, y - 0.6, 2.4, 1.3, "#d9b38a");
-  celOval(ctx, x + f * 4, y - 3.6, 2, 2, "#a8683a");
-  dot(ctx, x + f * 3.4, y - 5.4, 0.8, "#7a4a28");
-  dot(ctx, x + f * 4.8, y - 3.9, 0.5, "#1d1a1c");
-}
-
-const BIRD_COLOURS: readonly (readonly [string, string, string])[] = [
-  ["#8a6a4a", "#d9c7a3", "#5c4630"],
-  ["#7a8a96", "#c8553d", "#4c5a66"],
-  ["#4b7fc4", "#f2d85a", "#2e4f82"],
-  ["#8a6a4a", "#d9c7a3", "#5c4630"],
-  ["#6e6a63", "#e9e4d8", "#3f3c37"],
-  ["#4b7fc4", "#f2d85a", "#2e4f82"],
-];
-
-/** A perched bird's little hop now and then, in units up. Exported for tests. */
-export function birdHop(i: number, now: number, still: boolean): number {
-  if (still) return 0;
-  const k = (now / 2300 + i * 0.37) % 1;
-  return k < 0.12 ? Math.sin((k / 0.12) * Math.PI) * 2.5 : 0;
-}
-
-function drawBird(ctx: Ctx, b: Bird, i: number, anim: number, still: boolean) {
-  if (b.mode === BIRD_AWAY) return;
-  const [body, belly, wing] = BIRD_COLOURS[i % BIRD_COLOURS.length]!;
-  const f = b.face;
-  const x = b.x;
-  if (b.mode === BIRD_FLEE || b.mode === BIRD_FLY) {
-    const y = b.y;
-    // Wings beat from high to low on a smooth curve.
-    const flap = still ? 0.4 : Math.sin(anim / 55 + i);
-    celOval(ctx, x, y - 0.5, 3.6, 1.8, body);
-    oval(ctx, x + f * 0.4, y + 0.3, 2.4, 0.9, belly);
-    dot(ctx, x + f * 3.6, y - 1.6, 1.5, body);
-    oval(ctx, x + f * 5.2, y - 1.4, 0.9, 0.45, "#f2a93b");
-    ctx.fillStyle = wing;
-    for (const side of [-1, 1]) {
-      ctx.beginPath();
-      ctx.moveTo(x - 1.5, y - 1);
-      ctx.quadraticCurveTo(x + side * 1.5 - 1, y - 1 - flap * 6, x + side * 5, y - 1 - flap * 5);
-      ctx.quadraticCurveTo(x + side * 1.5, y - 1 - flap * 2, x + 1.5, y - 1);
-      ctx.fill();
-    }
-    return;
+  for (const s of [-1, 1]) {
+    const hx = -side * w * 0.55 * stretch + s * w * 0.72 * (1 - stretch);
+    const hy = -h * 0.55;
+    ctx.moveTo(hx, hy);
+    ctx.quadraticCurveTo(
+      lerp(hx + s * 2.4, hx - side * 3, stretch),
+      lerp(hy - 1.6 + f.squash, hy + s * 0.7, stretch),
+      lerp(s * (w + 0.9), hx - side * 7, stretch),
+      lerp(0.3, hy + 1.2 + s * 1.1, stretch),
+    );
+    // Front legs: propped under the chin, reaching ahead as it comes down.
+    ctx.moveTo(side * w * 0.3 + s * 1.1 * (1 - stretch), -h * 0.4);
+    ctx.lineTo(lerp(s * 1.7 + face, side * (w + 1.6), stretch), lerp(0.4, -h * 0.2 + s * 0.6, stretch));
   }
-  // Perched: feet at (x, y). It hops now and then; alert birds stretch up; pecking dips the head.
-  const hop = b.peck ? 0 : birdHop(i, anim, still);
-  const y = b.y - hop;
-  const alert = b.spook > 0.5 ? 1.2 : 0;
-  const dip = b.peck ? 2 + Math.sin(anim / 90) : 0;
-  if (hop < 0.5) shadow(ctx, x, b.y, 3);
-  ctx.strokeStyle = wing;
-  ctx.lineWidth = 1.4;
-  ctx.lineCap = "round";
-  ctx.beginPath();
-  ctx.moveTo(x - f * 2.5, y - 3.5);
-  ctx.lineTo(x - f * 6, y - 3.8 - alert * 0.5);
   ctx.stroke();
-  celOval(ctx, x, y - 3.4, 3.4, 2.6, body);
-  oval(ctx, x + f * 0.6, y - 2.4, 2.2, 1.5, belly);
-  oval(ctx, x - f * 0.8, y - 3.8, 2.2, 1.4, wing, -0.3 * f);
-  const hx = x + f * 2.8;
-  const hy = y - 6.2 + dip - alert;
-  celOval(ctx, hx, hy, 1.9, 1.9, body);
-  oval(ctx, hx + f * 2.1, hy + 0.3, 1, 0.5, "#f2a93b");
-  dot(ctx, hx + f * 0.8, hy - 0.4, 0.5, "#1d1a1c");
-  ctx.fillStyle = "#5a4632";
-  ctx.fillRect(x - 1.2, y - 1, 0.7, 1 + hop);
-  ctx.fillRect(x + 0.6, y - 1, 0.7, 1 + hop);
+  celOval(ctx, 0, -h * 0.72, w, h, FROG);
+  oval(ctx, face * 0.5, -h * 0.28, w * 0.66, h * 0.36, "#b6e3a0");
+  if (f.throat > 0.02) oval(ctx, face * 1.2, 0.1, 1 + f.throat * 1.4, 0.7 + f.throat * 1, "#e8f6c8");
+  // Eyes ride up on the head and look where it does.
+  const lift = -h * 1.45;
+  const shut = (f.x * 13 + clock) % 4_300 < 140;
+  for (const s of [-1, 1]) {
+    const ex = s * 2 + face * 0.9;
+    dot(ctx, ex, lift, 1.15, "#5cc060");
+    if (!shut) dot(ctx, ex + face * 0.25, lift - 0.1, 0.55, "#1d1a1c");
+  }
+  ctx.restore();
 }
+/** The clock of the frame being drawn, ms; 0 with reduced motion. */
+let clock = 0;
 
 const WING_COLOURS = ["#f29a2e", "#e879a8", "#6fa8ff", "#f4e04d"];
 
@@ -904,9 +837,12 @@ export function flutter(i: number, now: number, still: boolean, out: { dx: numbe
     out.open = 1;
     return out;
   }
-  out.dx = Math.sin(now / 260 + i * 1.7) * 2.2 + Math.sin(now / 97 + i) * 0.7;
-  out.dy = Math.sin(now / 190 + i * 2.3) * 1.8 - Math.abs(Math.sin(now / 80 + i)) * 1.2;
-  out.open = 0.15 + 0.85 * Math.abs(Math.cos(now / 80 + i * 1.1));
+  // Bursts of beats with a short sail between: the body rises on the downstroke and sinks after.
+  const beat = now / 74 + i * 1.1 + Math.sin(now / 900 + i) * 1.6;
+  const sail = smooth(Math.sin(now / 520 + i * 2.7) * 2 - 0.9);
+  out.dx = Math.sin(now / 260 + i * 1.7) * 1.8 + Math.sin(now / 97 + i) * 0.5;
+  out.dy = Math.sin(now / 190 + i * 2.3) * 1.4 + Math.sin(beat - 0.9) * 0.9 * (1 - sail);
+  out.open = lerp(0.575 + 0.425 * Math.cos(beat), 0.86, sail);
   return out;
 }
 const flut = { dx: 0, dy: 0, open: 1 };
@@ -914,29 +850,58 @@ const flut = { dx: 0, dy: 0, open: 1 };
 function drawButterfly(ctx: Ctx, b: Flyer, i: number, anim: number, still: boolean) {
   const colour = WING_COLOURS[i % WING_COLOURS.length]!;
   flutter(i, anim, still, flut);
-  const x = b.x + flut.dx;
-  const y = b.y + flut.dy;
-  const o = flut.open;
-  oval(ctx, x - 2 * o, y - 1.2, 2.2 * o + 0.3, 1.9, colour, -0.4);
-  oval(ctx, x + 2 * o, y - 1.2, 2.2 * o + 0.3, 1.9, colour, 0.4);
-  oval(ctx, x - 1.4 * o, y + 1, 1.4 * o + 0.3, 1.2, colour, 0.3);
-  oval(ctx, x + 1.4 * o, y + 1, 1.4 * o + 0.3, 1.2, colour, -0.3);
-  oval(ctx, x, y, 0.5, 1.9, "#3a2a20");
+  const air = 1 - b.rest;
+  // Settled, the wings fold up and spread again, slowly.
+  const settled = still ? 1 : 0.55 + 0.4 * Math.sin(anim / 620 + i);
+  const o = lerp(settled, flut.open, air);
+  const tilt = still ? 0 : clamp(b.vx / 70, -1, 1) * 0.55 * (0.3 + 0.7 * air);
+  ctx.save();
+  ctx.translate(b.x + flut.dx * air, b.y + flut.dy * air);
+  ctx.rotate(tilt);
+  ctx.fillStyle = colour;
+  ctx.beginPath();
+  for (const s of [-1, 1]) {
+    ctx.moveTo(0, 0);
+    ctx.ellipse(s * 2 * o, -1.2 - (1 - o) * 0.8, 2.2 * o + 0.3, 2, s * 0.4, 0, TAU);
+    ctx.ellipse(s * 1.4 * o, 1, 1.4 * o + 0.3, 1.2, -s * 0.3, 0, TAU);
+  }
+  ctx.fill();
+  if (o > 0.4) {
+    ctx.fillStyle = "rgba(255,255,255,0.7)";
+    for (const s of [-1, 1]) ctx.fillRect(s * 2.7 * o - 0.4, -1.9, 0.8, 0.8);
+  }
+  oval(ctx, 0, 0, 0.5, 1.9, "#3a2a20");
+  ctx.strokeStyle = "#3a2a20";
+  ctx.lineWidth = 0.35;
+  ctx.beginPath();
+  ctx.moveTo(-0.2, -1.6);
+  ctx.lineTo(-1, -3.2);
+  ctx.moveTo(0.2, -1.6);
+  ctx.lineTo(1, -3.2);
+  ctx.stroke();
+  ctx.restore();
 }
 
-function drawBee(ctx: Ctx, b: Flyer, anim: number, still: boolean) {
-  const buzz = still ? 0 : Math.sin(anim / 23) * 0.6;
-  const x = b.x;
-  const y = b.y + buzz;
+function drawBee(ctx: Ctx, b: Flyer, i: number, anim: number, still: boolean) {
+  const f = clamp(b.vx / 24, -1, 1);
+  const dir = Math.abs(f) < 0.25 ? 0.25 * (f < 0 ? -1 : 1) : f;
+  ctx.save();
+  ctx.translate(b.x, b.y);
+  // It leans into the way it goes, like a helicopter.
+  ctx.rotate(f * 0.35);
+  // Wings beat far faster than frames come: a blur that shimmers.
   ctx.fillStyle = "rgba(232,244,255,0.75)";
   ctx.beginPath();
-  ctx.ellipse(x - 0.8, y - 2.2, 1.5, still ? 1 : 0.6 + Math.abs(Math.sin(anim / 9)) * 0.8, -0.4, 0, TAU);
-  ctx.ellipse(x + 0.8, y - 2.2, 1.5, still ? 1 : 0.6 + Math.abs(Math.cos(anim / 9)) * 0.8, 0.4, 0, TAU);
+  const blur = still ? 0 : Math.sin(anim / 17 + i) * 0.35;
+  ctx.ellipse(-1.1, -2.2, 1.6, 1 + blur, -0.5, 0, TAU);
+  ctx.ellipse(0.9, -2.3, 1.6, 1 - blur, 0.4, 0, TAU);
   ctx.fill();
-  celOval(ctx, x, y, 2.3, 1.6, "#f2c230");
+  celOval(ctx, 0, 0, 2.3, 1.6, "#f2c230");
   ctx.fillStyle = "#2a2a2a";
-  ctx.fillRect(x - 0.4, y - 1.5, 0.9, 3);
-  dot(ctx, x + 2, y, 0.7, "#2a2a2a");
+  ctx.fillRect(-0.4 - dir * 0.5, -1.4, 0.8, 2.8);
+  ctx.fillRect(-0.4 - dir * 1.7, -1, 0.6, 2);
+  dot(ctx, dir * 2, 0, 0.75, "#2a2a2a");
+  ctx.restore();
 }
 
 function drawRipples(ctx: Ctx, g: Garden, now: number) {
@@ -961,6 +926,13 @@ function drawRipples(ctx: Ctx, g: Garden, now: number) {
   ctx.globalAlpha = 1;
 }
 
+const order = new Int8Array(DUCKS);
+/** Room left round the view for what sticks out of an animal's spot (a wake, a splash). */
+const VIEW_MARGIN = 34;
+const seen = ({ view }: CritterFrame, x: number, y: number): boolean =>
+  !view ||
+  (x > view.x0 - VIEW_MARGIN && x < view.x1 + VIEW_MARGIN && y > view.y0 - VIEW_MARGIN && y < view.y1 + VIEW_MARGIN);
+
 /** Ground and water critters (pond fish, ripples, pellets, frogs, ducks, squirrels, tank fish): drawn before people. */
 export function drawCrittersBelow(ctx: Ctx, frame: CritterFrame): void {
   const s = primed(frame);
@@ -970,7 +942,8 @@ export function drawCrittersBelow(ctx: Ctx, frame: CritterFrame): void {
     const g = s as Garden;
     const anim = g.still ? 0 : now;
     for (let i = 0; i < g.fish.length; i++)
-      drawFish(ctx, g.fish[i]!, KOI[i % KOI.length]!, now / 210 + i * 1.3, g.still);
+      if (seen(frame, g.fish[i]!.x, g.fish[i]!.y))
+        drawFish(ctx, g.fish[i]!, KOI[i % KOI.length]!, now / 210 + i * 1.3, g.still);
     const feedAge = now - g.pondFeedAt;
     if (!g.still && feedAge >= 0 && feedAge <= FEED_POND_MS) {
       // Pellets float, shrink as the koi nibble them, and are gone when the food runs out.
@@ -978,12 +951,31 @@ export function drawCrittersBelow(ctx: Ctx, frame: CritterFrame): void {
       for (let i = 0; i < g.pellets.length; i++) dot(ctx, g.pellets[i]!.x, g.pellets[i]!.y, size, "#d9b36a");
     }
     if (!g.still) drawRipples(ctx, g, now);
-    for (let i = 0; i < g.ducks.length; i++) drawDuck(ctx, g.ducks[i]!, i, now, g.still);
+    clock = anim;
+    for (let i = 0; i < g.ducks.length; i++) {
+      const { pose } = g.ducks[i]!;
+      if (seen(frame, pose.x, pose.y)) drawWake(ctx, pose, i);
+    }
+    // The ducklings bring up the rear: far ones first, by how low they are on screen.
+    for (let i = 0; i < g.ducks.length; i++) order[i] = i;
+    for (let i = 1; i < order.length; i++)
+      for (let j = i; j > 0 && g.ducks[order[j]!]!.pose.y < g.ducks[order[j - 1]!]!.pose.y; j--) {
+        const swap = order[j]!;
+        order[j] = order[j - 1]!;
+        order[j - 1] = swap;
+      }
+    for (const i of order) {
+      const { pose } = g.ducks[i]!;
+      if (seen(frame, pose.x, pose.y)) drawDuck(ctx, pose, i);
+    }
     for (let i = 0; i < g.frogs.length; i++) {
       const f = g.frogs[i]!;
-      if (f.mode !== FROG_UNDER) drawFrog(ctx, f, anim);
+      if (f.mode !== FROG_UNDER && seen(frame, f.x, f.y)) drawFrog(ctx, f);
     }
-    for (let i = 0; i < g.squirrels.length; i++) drawSquirrel(ctx, g.squirrels[i]!, anim);
+    for (let i = 0; i < g.squirrels.length; i++) {
+      const s = g.squirrels[i]!;
+      if (seen(frame, s.x, s.y)) drawSquirrel(ctx, s, i, anim);
+    }
     return;
   }
 }
@@ -995,12 +987,19 @@ export function drawCrittersBelow(ctx: Ctx, frame: CritterFrame): void {
 export function drawCrittersAbove(ctx: Ctx, frame: CritterFrame): void {
   const s = primed(frame);
   if (!s || frame.room.id !== "garden") return;
-  if (critterShelter(currentWeather())) return;
   const g = s as Garden;
+  if (g.sheltered >= 1) return;
   const anim = g.still ? 0 : frame.now;
-  for (let i = 0; i < g.birds.length; i++) drawBird(ctx, g.birds[i]!, i, anim, g.still);
-  for (let i = 0; i < g.butterflies.length; i++) drawButterfly(ctx, g.butterflies[i]!, i, anim, g.still);
-  for (let i = 0; i < g.bees.length; i++) drawBee(ctx, g.bees[i]!, anim, g.still);
+  ctx.globalAlpha = 1 - g.sheltered;
+  for (let i = 0; i < g.birds.length; i++) {
+    const { pose } = g.birds[i]!;
+    if (seen(frame, pose.x, pose.y)) drawBird(ctx, pose, i, anim, 1 - g.sheltered);
+  }
+  for (let i = 0; i < g.butterflies.length; i++)
+    if (seen(frame, g.butterflies[i]!.x, g.butterflies[i]!.y)) drawButterfly(ctx, g.butterflies[i]!, i, anim, g.still);
+  for (let i = 0; i < g.bees.length; i++)
+    if (seen(frame, g.bees[i]!.x, g.bees[i]!.y)) drawBee(ctx, g.bees[i]!, i, anim, g.still);
+  ctx.globalAlpha = 1;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1017,10 +1016,12 @@ export function critterSnapshot(): CritterProbe[] {
   const add = (kind: string, id: number, p: Pt, state = "ok") => rows.push({ kind, id, x: p.x, y: p.y, state });
   if (garden) {
     garden.fish.forEach((f, i) => add("fish", i, f));
-    garden.ducks.forEach((d, i) => add("duck", i, d));
+    garden.ducks.forEach((d, i) => add("duck", i, d.pose, d.pose.land > 0.5 ? "ashore" : "afloat"));
     garden.frogs.forEach((f, i) => add("frog", i, f, FROG_STATES[f.mode]));
     garden.squirrels.forEach((s, i) => add("squirrel", i, s, s.hide > 0.92 ? "hidden" : "ok"));
-    garden.birds.forEach((b, i) => add("bird", i, b, BIRD_STATES[b.mode]));
+    garden.birds.forEach((b, i) =>
+      add("bird", i, b.pose, b.mode === BIRD_DAY && b.pose.fly > 0 ? "flying" : BIRD_STATES[b.mode]),
+    );
     garden.butterflies.forEach((b, i) => add("butterfly", i, b));
     garden.bees.forEach((b, i) => add("bee", i, b));
   }

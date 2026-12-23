@@ -62,6 +62,7 @@ export function drawPosedFigure(ctx: Ctx, look: PosedLook, now: number, shadow =
     lean: posed.lean,
     mood: posed.mood,
     pose: posed.pose,
+    keepHeld: true,
   });
   drawFaceOverlay(ctx, posed);
   ctx.restore();

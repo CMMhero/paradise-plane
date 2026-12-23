@@ -1164,6 +1164,7 @@ export function drawKoi(
   phase: number,
   still: boolean,
   [body, patch]: readonly [string, string],
+  alpha = 0.9,
 ): void {
   const amp = still ? 0 : len * 0.09;
   for (let j = 0; j < 6; j++) {
@@ -1175,7 +1176,7 @@ export function drawKoi(
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(angle);
-  ctx.globalAlpha = 0.9;
+  ctx.globalAlpha = alpha;
   const bend = still ? 0 : len * 0.12 * Math.sin(phase - 5.4);
   ctx.fillStyle = patch;
   ctx.beginPath();
@@ -1193,15 +1194,20 @@ export function drawKoi(
   bodyPath(ctx, len);
   ctx.fillStyle = body;
   ctx.fill();
-  ctx.save();
-  ctx.clip();
+  // The patches lie well inside the body, so nothing needs clipping to it.
   ctx.fillStyle = patch;
   ctx.beginPath();
   ctx.ellipse(SX[1]!, SY[1]!, len * 0.16, len * 0.1, 0, 0, TAU);
-  ctx.ellipse(SX[3]!, SY[3]! + len * 0.03, len * 0.12, len * 0.08, 0.3, 0, TAU);
+  ctx.ellipse(SX[3]!, SY[3]! + len * 0.02, len * 0.12, len * 0.07, 0.2, 0, TAU);
   ctx.fill();
-  ctx.restore();
   // The flank turned away from the light (upper left, in the pond's frame) takes the shade step.
-  celFlank(ctx, len, Math.cos(angle) - Math.sin(angle) >= 0 ? 1 : -1);
+  const side = Math.cos(angle) - Math.sin(angle) >= 0 ? 1 : -1;
+  ctx.fillStyle = CEL_OVERLAY;
+  ctx.beginPath();
+  ctx.moveTo(SX[0]! + len * 0.03, SY[0]! + side * SH[0]! * 0.3);
+  for (let j = 1; j < 6; j++) ctx.lineTo(SX[j]!, SY[j]! + side * SH[j]! * 0.3);
+  for (let j = 5; j >= 0; j--) ctx.lineTo(SX[j]!, SY[j]! + side * SH[j]! * 0.96);
+  ctx.closePath();
+  ctx.fill();
   ctx.restore();
 }

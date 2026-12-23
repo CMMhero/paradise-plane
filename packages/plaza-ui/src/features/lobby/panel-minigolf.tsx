@@ -19,8 +19,10 @@ import {
   toPar,
   type GolfBests,
 } from "./minigolf";
+import { pinchZoom, stepZoom, wheelZoom, type PanStore, type ZoomStore } from "./camera";
 import { drawGolfBoard } from "./minigolf-draw";
 import {
+  golfStartZoom,
   golfView,
   playAgain,
   quitRound,
@@ -36,13 +38,15 @@ import {
   type GolfView,
   type GolfWalker,
 } from "./minigolf-game";
+import { meaningOf, type ShortcutId } from "./shortcuts";
 import { over, playFrame, readPlay, say } from "./world-play";
 import type { ObjectHandler } from "./world-objects";
 
 /**
  * Mini golf's controls over the room while a round runs: a slingshot drag anywhere on the stage
  * aims (pull back from where you pressed; the ball goes the other way, harder the longer the pull,
- * measured in world units so zoom and pixel ratio change nothing; pulling back to where you started
+ * measured in world units so zoom and pixel ratio change nothing; a second finger turns it into a
+ * pinch, which zooms and never putts; pulling back to where you started
  * cancels the shot), or on a
  * keyboard the arrows or A and D turn the aim and holding Space or Enter (or a press without
  * dragging) charges the power. A slim translucent pill in the bottom-left corner (a bar along the
@@ -88,6 +92,13 @@ const TONE: Record<string, string> = {
 /** Keys the round owns while it runs; the page must not scroll or walk on them. */
 const GOLF_KEYS = new Set(["arrowleft", "arrowright", "arrowup", "arrowdown", "a", "d", " ", "enter", "r"]);
 
+/** The room's zoom keys, which work during a round too. */
+const ZOOM_KEYS: Partial<Record<ShortcutId, (zoom: number) => number>> = {
+  zoomIn: (zoom) => stepZoom(zoom, 1),
+  zoomOut: (zoom) => stepZoom(zoom, -1),
+  zoomReset: () => 1,
+};
+
 /** A text field (chat, a note) keeps its own keys: typing never turns the aim or shoots. */
 function isEditable(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
@@ -97,10 +108,15 @@ function isEditable(target: EventTarget | null): boolean {
 export function MinigolfOverlay({
   room,
   controls,
+  zoom,
+  pan,
   closeTitle,
   compact,
 }: {
   room: LobbyRoomId;
+  /** The room's zoom: the wheel and a pinch over the course change it, the round only borrows it. */
+  zoom?: ZoomStore;
+  pan?: PanStore;
   /** The canvas's controls: the round walks you to your ball by setting `target`. */
   controls: { readonly current: GolfWalker };
   closeTitle: string;
@@ -108,6 +124,9 @@ export function MinigolfOverlay({
 }) {
   const view = useSyncExternalStore(subscribeGolf, golfView, golfView);
   const rootRef = useRef<HTMLDivElement>(null);
+  /** Fingers down on the course, by pointer id. Two of them pinch and never aim. */
+  const fingers = useRef(new Map<number, { x: number; y: number }>());
+  const pinch = useRef<{ distance: number; zoom: number } | null>(null);
   const press = useRef<{ x: number; y: number; at: number; drag: boolean; id: number } | null>(null);
   const keys = useRef({ turn: 0 as -1 | 0 | 1, chargeAt: null as number | null });
   const active = view !== null;
@@ -129,6 +148,33 @@ export function MinigolfOverlay({
     rootRef.current?.focus({ preventScroll: true });
     return () => setGolfWalker(null);
   }, [active, controls]);
+
+  // The round starts at a zoom that shows the hole; the one from before comes back with the last putt.
+  useEffect(() => {
+    if (!active || !zoom) return;
+    pan?.clear();
+    const stage = rootRef.current;
+    const scale = playFrame()?.scale ?? 0;
+    const base = scale > 0 ? scale / zoom.get() : 1;
+    return zoom.borrow(
+      stage && stage.clientWidth > 0
+        ? golfStartZoom({ width: stage.clientWidth, height: stage.clientHeight }, base)
+        : zoom.get(),
+    );
+  }, [active, zoom, pan]);
+
+  // This layer lies over the canvas, so it hands the wheel on. Not passive: the page must not scroll.
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!active || !zoom || !root) return;
+    const onWheel = (event: WheelEvent) => {
+      if (event.deltaY === 0 || (event.target as Element | null)?.closest("[data-golf-hud], [role='dialog']")) return;
+      event.preventDefault();
+      zoom.set(wheelZoom(zoom.get(), event.deltaY, event.deltaMode, event.ctrlKey), { instant: event.ctrlKey });
+    };
+    root.addEventListener("wheel", onWheel, { passive: false });
+    return () => root.removeEventListener("wheel", onWheel);
+  }, [active, zoom]);
 
   // Focus comes back to the surface after every shot and every turn change: a HUD button that was
   // pressed (or disabled while the ball rolled) must not leave the keys with nobody.
@@ -157,6 +203,13 @@ export function MinigolfOverlay({
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.ctrlKey || event.metaKey || event.altKey) return;
       const key = event.key.toLowerCase();
+      const meaning = zoom ? meaningOf(event) : null;
+      if (zoom && meaning?.kind === "shortcut" && ZOOM_KEYS[meaning.id]) {
+        zoom.set(ZOOM_KEYS[meaning.id]!(zoom.get()));
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
       if (!GOLF_KEYS.has(key) || isEditable(event.target)) return;
       // A button or link elsewhere in the page keeps its own Space and Enter.
       const target = event.target instanceof Element ? event.target : null;
@@ -200,7 +253,7 @@ export function MinigolfOverlay({
       document.removeEventListener("visibilitychange", onHide);
       letGo();
     };
-  }, [active]);
+  }, [active, zoom]);
 
   // Held keys and a held press: turn the aim and charge the power every frame.
   useEffect(() => {
@@ -231,17 +284,48 @@ export function MinigolfOverlay({
       // Already released.
     }
   };
+  const spread = () => {
+    const [a, b] = [...fingers.current.values()];
+    return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
+  };
+  /** A finger is up (or gone). A pinch is over only once both are, so the last one never putts. */
+  const lift = (pointerId: number): boolean => {
+    fingers.current.delete(pointerId);
+    const pinched = pinch.current !== null;
+    if (fingers.current.size === 0) pinch.current = null;
+    return pinched;
+  };
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (event.target !== event.currentTarget || view.step !== "aim") return;
+    if (event.target !== event.currentTarget) return;
+    fingers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (fingers.current.size > 1) {
+      // A second finger: this was never a putt.
+      if (press.current) {
+        press.current = null;
+        setPower(0);
+      }
+      if (zoom) pinch.current = { distance: spread(), zoom: zoom.get() };
+    }
     refocus();
     try {
       event.currentTarget.setPointerCapture(event.pointerId);
     } catch {
       // The moves over the overlay still arrive.
     }
+    if (pinch.current || fingers.current.size > 1 || view.step !== "aim") return;
     press.current = { x: event.clientX, y: event.clientY, at: performance.now(), drag: false, id: event.pointerId };
   };
   const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const finger = fingers.current.get(event.pointerId);
+    if (finger) {
+      finger.x = event.clientX;
+      finger.y = event.clientY;
+    }
+    if (pinch.current) {
+      if (fingers.current.size >= 2)
+        zoom?.set(pinchZoom(pinch.current.zoom, pinch.current.distance, spread()), { instant: true });
+      return;
+    }
     const p = press.current;
     if (!p || p.id !== event.pointerId) return;
     const dx = event.clientX - p.x;
@@ -255,10 +339,12 @@ export function MinigolfOverlay({
     } else setPower(0);
   };
   const onPointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const pinched = lift(event.pointerId);
     const p = press.current;
-    press.current = null;
+    if (p && p.id === event.pointerId) press.current = null;
     release(event);
     refocus();
+    if (pinched) return;
     if (!p || p.id !== event.pointerId) return;
     if (p.drag) {
       // The release point is what counts: the same angle and power the guide last showed.
@@ -273,6 +359,7 @@ export function MinigolfOverlay({
     } else setPower(0);
   };
   const onPointerCancel = (event: ReactPointerEvent<HTMLDivElement>) => {
+    lift(event.pointerId);
     press.current = null;
     release(event);
     setPower(0);
@@ -291,7 +378,8 @@ export function MinigolfOverlay({
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerCancel}
-      onLostPointerCapture={() => {
+      onLostPointerCapture={(event) => {
+        lift(event.pointerId);
         if (!press.current) return;
         press.current = null;
         setPower(0);
@@ -344,7 +432,6 @@ function GolfCard({
       className={cn(
         "absolute flex flex-col overflow-hidden rounded-xl bg-surface-1/70 text-13 shadow-overlay-100 backdrop-blur-sm",
         "bottom-[calc(4.75rem+env(safe-area-inset-bottom))] left-2 w-max max-w-[min(15rem,calc(100%-1rem))]",
-        "max-sm:inset-x-0 max-sm:top-0 max-sm:bottom-auto max-sm:left-0 max-sm:w-full max-sm:max-w-none max-sm:rounded-t-none",
       )}
       onPointerDown={(event) => event.stopPropagation()}
     >

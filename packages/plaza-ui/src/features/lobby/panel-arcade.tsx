@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "../../components/ui/button";
 import { GAME_H, GAME_W, GROUND, jump, newGame, PLAYER, scoreOf, step, type Game } from "./arcade-game";
 import { arcade } from "./arcade-bridge";
+import { usePanelStation } from "./panel-stations";
 import { isTyping } from "./shortcuts";
 import type { ObjectPanelProps } from "./world-objects";
 import { readPlay, writePlay } from "./world-play";
@@ -45,6 +46,7 @@ function paint(ctx: CanvasRenderingContext2D, game: Game, now: number) {
  * click it first, and Space never scrolls the page. Best score is kept per account.
  */
 export function ArcadePanel({ object }: ObjectPanelProps) {
+  usePanelStation(object);
   const canvas = useRef<HTMLCanvasElement>(null);
   const game = useRef<Game>(newGame(Math.random));
   const phase = useRef<Phase>("ready");

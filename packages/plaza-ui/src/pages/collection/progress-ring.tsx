@@ -32,7 +32,7 @@ export function ProgressRing({
       style={{ width: size, height: size }}
     >
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90" aria-hidden>
-        <circle cx={size / 2} cy={size / 2} r={radius} fill="none" strokeWidth={stroke} className="stroke-layer-3" />
+        <circle cx={size / 2} cy={size / 2} r={radius} fill="none" strokeWidth={stroke} stroke="var(--bg-layer-3)" />
         <circle
           cx={size / 2}
           cy={size / 2}
@@ -42,7 +42,8 @@ export function ProgressRing({
           strokeLinecap="round"
           strokeDasharray={circumference}
           strokeDashoffset={circumference * (1 - clamped)}
-          className="stroke-accent-primary transition-[stroke-dashoffset] duration-500 motion-reduce:transition-none"
+          stroke="var(--bg-accent-primary)"
+          className="transition-[stroke-dashoffset] duration-500 motion-reduce:transition-none"
         />
       </svg>
       <span className="absolute text-11 font-semibold tabular-nums" aria-hidden>

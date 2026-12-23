@@ -4,8 +4,10 @@ import { createApiClient, setApiClient } from "./api-client";
 import {
   backoffMs,
   createRealtimeClient,
+  DIAL_MS,
   LINGER_MS,
   PING_MS,
+  PROBE_MS,
   TicketRefused,
   WATCHDOG_MS,
   type RealtimeStatus,
@@ -162,11 +164,46 @@ describe("realtime client", () => {
     expect(time.pending()).toEqual([1000]);
     client.wake();
     await flush();
-    expect(time.pending()).toEqual([]);
+    // Only the limit on how long this attempt may take is left.
+    expect(time.pending()).toEqual([DIAL_MS]);
     expect(sockets).toHaveLength(3);
     // The backoff is kept: the next failure waits longer still.
     last().drop();
     expect(time.pending()).toEqual([2000]);
+  });
+
+  test("wake finds a socket that died in the phone's sleep, and replaces it at once", async () => {
+    const { client, time, sockets, last, statuses } = setup();
+    client.subscribe("lobby", () => {});
+    await flush();
+    last().open();
+    // Alive: the pong comes back and nothing happens, however often the page is shown.
+    client.wake();
+    client.wake();
+    expect(last().sent.filter((m) => (m as { type: string }).type === "ping")).toHaveLength(1);
+    await time.advance(100);
+    last().receive({ type: "pong" });
+    await time.advance(PROBE_MS);
+    expect(sockets).toHaveLength(1);
+    // Dead without a close event.
+    client.wake();
+    await time.advance(PROBE_MS);
+    expect(sockets).toHaveLength(2);
+    last().open();
+    expect(last().sent).toEqual([{ type: "sub", channel: "lobby" }]);
+    expect(statuses).toEqual(["connecting", "open", "reconnecting", "open"]);
+  });
+
+  test("a connection that never opens is given up and tried again", async () => {
+    const { client, time, sockets, last } = setup();
+    client.subscribe("lobby", () => {});
+    await flush();
+    await time.advance(DIAL_MS + 500);
+    expect(sockets).toHaveLength(2);
+    last().open();
+    expect(client.status()).toBe("open");
+    await time.advance(DIAL_MS);
+    expect(sockets).toHaveLength(2);
   });
 
   test("backs off when the ticket request fails, and resets after a stable connection", async () => {

@@ -1,4 +1,4 @@
-import type { StreakDay, StreakMe } from "@plaza/contracts";
+import { STREAK_COIN_EVERY, STREAK_COINS, type StreakDay, type StreakMe } from "@plaza/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { Check, Flame, Snowflake, X } from "lucide-react";
 import { Link } from "react-router";
@@ -100,8 +100,10 @@ export function StreakSummary({ streak }: { streak: StreakMe }) {
         ))}
       </ol>
       <p className="text-12 text-secondary">
-        A work day counts when you finish an item, or move one forward and comment on it the same day. Weekends,
-        holidays and approved leave never break it. A full week earns a freeze (hold two) that covers a missed day.
+        A work day counts when you create, edit, move, finish or comment on a work item, approve one, have yours
+        approved, or finish a daily game. Weekends, holidays and approved leave never break it. A full week earns a
+        freeze (hold two) that covers a missed day, and every {STREAK_COIN_EVERY} days in a row pay {STREAK_COINS}{" "}
+        coins.
       </p>
     </div>
   );

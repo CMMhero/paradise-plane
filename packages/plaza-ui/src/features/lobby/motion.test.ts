@@ -181,3 +181,41 @@ describe("corrections", () => {
     expect(outbox(p, 1).map((input) => input.seq)).toEqual([3, 4, 5]);
   });
 });
+
+describe("two tabs of one person", () => {
+  test("a tab that only watched takes over: its steps count, and both tabs agree with the server", () => {
+    const walker = new Walker({ x: 300, y: 400 }, "down", 0);
+    const tabs = [0, 1].map(() => createPredictor(lounge, { x: 300, y: 400 }, "down"));
+    let now = 0;
+    const walk = (tab: number, frames: number) => {
+      for (let i = 0; i < frames; i++) {
+        now += FRAME_MS;
+        predict(tabs[tab]!, i < frames - 30 ? { dx: 1, dy: 0 } : null, FRAME_MS);
+        if (i % 6 === 0) {
+          seal(tabs[tab]!);
+          walker.enqueue(lounge, outbox(tabs[tab]!, now), now);
+        }
+        walker.advance(lounge, now);
+        for (const p of tabs) acknowledge(p, walker.pos, walker.ack, walker.partial);
+      }
+    };
+    walk(0, 90);
+    const first = walker.pos.x;
+    expect(first).toBeGreaterThan(400);
+    walk(1, 60);
+    expect(walker.pos.x).toBeGreaterThan(first + 50);
+    walk(0, 60);
+    for (const p of tabs) expect(p.pos.x).toBeCloseTo(walker.pos.x, 0);
+  });
+});
+
+test("the last steps, lost on the way, go again by themselves", () => {
+  const p = createPredictor(lounge, { x: 300, y: 400 }, "down");
+  predict(p, { dx: 1, dy: 0 }, 60);
+  seal(p);
+  expect(outbox(p, 1_000)).toHaveLength(1);
+  expect(outbox(p, 1_100)).toHaveLength(0);
+  expect(outbox(p, 2_300)).toHaveLength(1);
+  acknowledge(p, p.pos, 1);
+  expect(outbox(p, 9_000)).toHaveLength(0);
+});

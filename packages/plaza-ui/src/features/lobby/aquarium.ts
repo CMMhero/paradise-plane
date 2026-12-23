@@ -458,13 +458,16 @@ type Tank = {
   school: School;
   back: Layer;
   front: Layer;
+  /** The whole tank as it was at `at`, for someone looking from across the room (`drawAquarium`). */
+  far: Layer;
+  farAt: number;
   input: SchoolInput & { feeds: Feed[] };
 };
 
 const tanks = new Map<string, Tank>();
 // A GPU reset wipes the painted tank layers (canvas-reset.ts); the fish keep swimming where they were.
 onCanvasReset(() => {
-  for (const tank of tanks.values()) tank.back = tank.front = null;
+  for (const tank of tanks.values()) tank.back = tank.front = tank.far = null;
 });
 /** Room units of padding round a layer (the floor shadow pokes out). */
 const PAD = 6;
@@ -480,6 +483,8 @@ function tankFor(room: string, object: RoomObject): Tank {
       school: createSchool(key, geom.stock, geom.box),
       back: null,
       front: null,
+      far: null,
+      farAt: 0,
       input: { feeds: feedsOf(room, object.id), curiousX: 0, curious: 0 },
     };
     tanks.set(key, tank);
@@ -570,14 +575,16 @@ function kelp(ctx: Ctx, box: TankBox, bx: number, tall: number, t: number, seed:
 function grass(ctx: Ctx, box: TankBox, bx: number, t: number, seed: number) {
   const base = bedAt(box, bx) + 2;
   ctx.lineCap = "round";
-  for (let k = 0; k < 5; k++) {
-    const h = 5 + ((seed * 3 + k * 7) % 5);
-    const lean = (k - 2) * 1.1 + 1.6 * Math.sin(t * 1.3 + seed + k * 0.7);
-    ctx.strokeStyle = k % 2 === 0 ? "#4fae55" : "#3c8f45";
-    ctx.lineWidth = 0.9;
+  ctx.lineWidth = 0.9;
+  for (let shade = 0; shade < 2; shade++) {
+    ctx.strokeStyle = shade === 0 ? "#4fae55" : "#3c8f45";
     ctx.beginPath();
-    ctx.moveTo(bx + (k - 2) * 0.8, base);
-    ctx.quadraticCurveTo(bx + (k - 2) * 0.8 + lean * 0.3, base - h * 0.6, bx + (k - 2) * 0.8 + lean, base - h);
+    for (let k = shade; k < 5; k += 2) {
+      const h = 5 + ((seed * 3 + k * 7) % 5);
+      const lean = (k - 2) * 1.1 + 1.6 * Math.sin(t * 1.3 + seed + k * 0.7);
+      ctx.moveTo(bx + (k - 2) * 0.8, base);
+      ctx.quadraticCurveTo(bx + (k - 2) * 0.8 + lean * 0.3, base - h * 0.6, bx + (k - 2) * 0.8 + lean, base - h);
+    }
     ctx.stroke();
   }
 }
@@ -681,9 +688,40 @@ function curiosity(tank: Tank) {
   }
 }
 
-/** Draws a whole aquarium at `now`: stand, water, plants, fish, food, bubbles, glass. */
+/** From further than this from the glass the fish are a few pixels long... */
+const FAR = 190;
+/** ...and the tank is repainted this often. Its three hundred strokes are half of an empty lobby's frame. */
+const FAR_MS = 60;
+
+/** Draws a whole aquarium at `now`: from its last picture when you are far off and it is fresh, else live. */
 export function drawAquarium(ctx: Ctx, object: RoomObject, now: number, room = playFrame()?.room.id ?? "") {
   const tank = tankFor(room, object);
+  const frame = playFrame();
+  const self = frame && !frame.reducedMotion ? frame.self : null;
+  const scale = self ? spriteScale(Math.abs(ctx.getTransform?.().a ?? 1)) : 0;
+  if (!self || Math.hypot(self.x - object.stand.x, self.y - object.stand.y) < FAR || scale <= 0) {
+    tank.far = null;
+    return paintAquarium(ctx, tank, object, now);
+  }
+  let far = tank.far;
+  if (!far || far.scale !== scale || now - tank.farAt >= FAR_MS || now < tank.farAt) {
+    const c = far?.scale === scale ? (far.canvas.getContext("2d") as unknown as Ctx) : null;
+    if (c) {
+      c.clearRect(object.x - PAD, object.y - PAD, object.w + PAD * 2, object.h + PAD * 2);
+      paintAquarium(c, tank, object, now);
+    } else far = layer(object, scale, (fresh) => paintAquarium(fresh, tank, object, now));
+    tank.far = far;
+    tank.farAt = now;
+  }
+  if (!far) return paintAquarium(ctx, tank, object, now);
+  const smooth = ctx.imageSmoothingEnabled;
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(far.canvas, object.x - PAD, object.y - PAD, object.w + PAD * 2, object.h + PAD * 2);
+  ctx.imageSmoothingEnabled = smooth;
+}
+
+/** The tank itself: stand, water, plants, fish, food, bubbles, glass. */
+function paintAquarium(ctx: Ctx, tank: Tank, object: RoomObject, now: number) {
   const { geom, school } = tank;
   const still = playFrame()?.reducedMotion ?? false;
   const t = still ? 0 : now / 1000;

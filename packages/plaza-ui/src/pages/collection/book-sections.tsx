@@ -1,10 +1,11 @@
-import type {
-  Achievement,
-  AchievementGroup,
-  CollectionMe,
-  CollectionBadge,
-  SeasonRewardView,
-  SeasonTrophy,
+import {
+  rulesPrice,
+  type Achievement,
+  type AchievementGroup,
+  type CollectionMe,
+  type CollectionBadge,
+  type SeasonRewardView,
+  type SeasonTrophy,
 } from "@plaza/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
@@ -23,7 +24,7 @@ import {
 } from "./book-pages";
 import { CollectibleDetail, type DetailData } from "./collectible-detail";
 import { useCollectionActions } from "./collection-context";
-import { CollectTile, EquipButton, InlineError, ItemTile, WearInLobby } from "./collection-items";
+import { BuyInShop, CollectTile, EquipButton, InlineError, ItemTile, WearInLobby } from "./collection-items";
 import { achievementHeld, countOwned, type StyleKind, type ViewItem } from "./collection-model";
 import {
   achievementCaption,
@@ -39,6 +40,7 @@ import { BookHead, FlipBook, useNarrow } from "./flip-book";
 import { achievementMeta, TIER_STEP, timeOf, viewItemMeta, type ItemMeta } from "./item-filter";
 import { useItemFilter } from "./item-filters";
 import { ItemPreview } from "./item-preview";
+import { shopKeyOf } from "./shop-filter";
 import { fieldTitle, STYLE_TITLE } from "./style-labels";
 import { quarterLabel, trophyView } from "./trophy-shelf";
 
@@ -177,7 +179,10 @@ export function ProfileBook({ data, equipError }: { data: CollectionMe; equipErr
                 open.kind,
                 current,
                 <>
-                  <EquipButton kind={open.kind} item={current} />
+                  {(current.owned || rulesPrice(current.rules) === null) && (
+                    <EquipButton kind={open.kind} item={current} />
+                  )}
+                  <BuyInShop item={current} shopKey={`${open.kind}:${current.id}`} />
                   <InlineError message={equipError} />
                 </>,
               )
@@ -238,7 +243,17 @@ export function CharacterBook({ items }: { items: CollectionMe["cosmetics"] }) {
         sections={filter.empty ? undefined : starts}
       />
       <CollectibleDetail
-        data={current && lookDetail(current, current.owned ? <WearInLobby item={current} /> : undefined)}
+        data={
+          current &&
+          lookDetail(
+            current,
+            current.owned ? (
+              <WearInLobby item={current} />
+            ) : rulesPrice(current.rules) !== null ? (
+              <BuyInShop item={current} shopKey={shopKeyOf(current.id)} />
+            ) : undefined,
+          )
+        }
         onClose={() => setOpen(null)}
       />
     </>

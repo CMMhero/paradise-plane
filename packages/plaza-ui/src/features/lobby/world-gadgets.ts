@@ -169,7 +169,7 @@ export function drawFan(ctx: Ctx, o: RoomObject, now: number) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Switches and gym kit
+// Switches
 // ---------------------------------------------------------------------------------------------
 
 /** The rocker snaps over with a little spring and its indicator glows when the lights are on. */
@@ -192,116 +192,6 @@ export function drawLightSwitch(ctx: Ctx, o: RoomObject, now: number) {
   ctx.globalAlpha = 0.5 + 0.5 * (1 - clamp01(k));
   circle(ctx, o.x + o.w / 2, o.y + 2.2, 0.8);
   ctx.globalAlpha = 1;
-}
-
-/** Treadmill: the belt ribs run while in use and coast to a stop; the console lights. */
-export function drawTreadmill(ctx: Ctx, o: RoomObject, now: number, running: boolean) {
-  const { g, dt } = gadget(o.id, now);
-  if (reduced()) g.spin.speed = 0;
-  else stepSpin(g.spin, running, 60, 0.6, 1.2, 8, dt);
-  g.b.x += g.spin.speed * dt;
-  const shift = ((g.b.x % 10) + 10) % 10;
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(o.x + 10, o.y + 18, o.w - 20, o.h - 26);
-  ctx.clip();
-  ctx.fillStyle = "rgba(255,255,255,0.08)";
-  for (let y = o.y + 8 + shift; y < o.y + o.h - 8; y += 10) ctx.fillRect(o.x + 10, y, o.w - 20, 1.4);
-  ctx.restore();
-  ctx.fillStyle = running ? "#3fe08e" : "rgba(63,224,142,0.25)";
-  ctx.globalAlpha = running ? 0.7 + 0.3 * breathe(now / 1000, 1.2) : 1;
-  ctx.fillRect(o.x + o.w / 2 - 8, o.y + 4, 16, 3);
-  ctx.globalAlpha = 1;
-}
-
-/** The punching bag: a chain and a heavy bag on a damped pendulum, kicked on each punch. */
-export function drawPunchbag(ctx: Ctx, o: RoomObject, now: number, running: boolean) {
-  const { g, dt } = gadget(o.id, now);
-  const t = now / 1000;
-  if (reduced()) g.a.x = 0;
-  else {
-    // Punches land about twice a second while in use: each one kicks the swing.
-    const beat = Math.floor(t * 2.1);
-    if (running && beat !== g.mark) {
-      g.mark = beat;
-      g.a.v += 1.4 * (beat % 2 ? 1 : 0.7);
-    }
-    stepSpring(g.a, sway(t, 3, 0.02, 5), 9, 1.1, dt);
-  }
-  const angle = g.a.x;
-  const px = o.x + o.w / 2;
-  const py = o.y;
-  ctx.save();
-  ctx.translate(px, py);
-  ctx.rotate(angle);
-  ctx.strokeStyle = "#8d959c";
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  for (let i = 0; i < 4; i++) ctx.ellipse(0, 2 + i * 3, 0.9, 1.6, 0, 0, TAU);
-  ctx.stroke();
-  const w = o.w;
-  ctx.fillStyle = "#a0161f";
-  round(ctx, -w / 2, 12, w, 58, w / 2.4);
-  ctx.fillStyle = "#c81e2c";
-  round(ctx, -w / 2 + 2, 13, w - 6, 56, w / 2.6);
-  ctx.fillStyle = "#1b1b1f";
-  ctx.fillRect(-w / 2, 20, w, 3);
-  ctx.fillRect(-w / 2, 60, w, 3);
-  ctx.restore();
-}
-
-// ---------------------------------------------------------------------------------------------
-// Games tables
-// ---------------------------------------------------------------------------------------------
-
-/** A ping-pong rally: the ball arcs across the net with a shadow on the table, bouncing each side. */
-export function drawPingpong(ctx: Ctx, o: RoomObject, now: number, running: boolean) {
-  if (!running) return;
-  const t = clock(now) / 0.9;
-  const leg = Math.floor(t);
-  const k = t - leg;
-  const ltr = leg % 2 === 0;
-  const from = o.x + 10;
-  const to = o.x + o.w - 10;
-  const x = ltr ? from + (to - from) * k : to - (to - from) * k;
-  const lane = o.y + o.h / 2 + noise1(leg * 0.7, 4) * o.h * 0.3;
-  // Two hops per crossing: off the paddle, down on the far half.
-  const hop = Math.abs(Math.sin(k * Math.PI * 1.5 + 0.2)) * 12 * (1 - k * 0.3);
-  ctx.fillStyle = "rgba(10,40,25,0.35)";
-  ctx.beginPath();
-  ctx.ellipse(x, lane + 1, 2.4, 1.1, 0, 0, TAU);
-  ctx.fill();
-  ctx.fillStyle = "#fffdf4";
-  circle(ctx, x, lane - hop, 2.2);
-  ctx.fillStyle = "rgba(255,255,255,0.8)";
-  circle(ctx, x - 0.6, lane - hop - 0.6, 0.7);
-}
-
-/** Foosball: rods slide and the little players kick (spring back) while a game runs. */
-export function drawFoosball(ctx: Ctx, o: RoomObject, now: number, running: boolean) {
-  const t = running ? clock(now) : 0;
-  for (let i = 0; i < 4; i++) {
-    const rx = o.x + 16 + i * ((o.w - 32) / 3);
-    const slide = running ? noise1(t * 1.6 + i * 3.3, 8) * 7 : 0;
-    const kick = running ? Math.max(0, Math.sin(t * 5 + i * 1.9)) ** 6 : 0;
-    ctx.fillStyle = "#c4cad0";
-    ctx.fillRect(rx, o.y + 1, 1.6, o.h - 2);
-    ctx.fillStyle = "rgba(255,255,255,0.5)";
-    ctx.fillRect(rx + 0.3, o.y + 1, 0.5, o.h - 2);
-    ctx.fillStyle = i % 2 ? "#3c64b1" : "#c81e2c";
-    for (let j = 0; j < 3; j++) {
-      const py = o.y + 12 + j * 14 + slide;
-      round(ctx, rx - 2.2 + (i % 2 ? -kick : kick) * 2.5, py, 6, 5, 2);
-    }
-  }
-  if (running) {
-    const bx = o.x + o.w / 2 + noise1(t * 0.9, 2) * o.w * 0.36;
-    const by = o.y + o.h / 2 + noise1(t * 1.1, 5) * 9;
-    ctx.fillStyle = "rgba(0,0,0,0.25)";
-    circle(ctx, bx + 0.8, by + 0.9, 1.6);
-    ctx.fillStyle = "#ffffff";
-    circle(ctx, bx, by, 1.6);
-  }
 }
 
 // ---------------------------------------------------------------------------------------------

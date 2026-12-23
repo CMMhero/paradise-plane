@@ -47,7 +47,7 @@ export function SeasonGreeting({ season: given }: { season?: LobbySeason | null 
 
   if (!season || !show) return null;
   return (
-    <div className="pointer-events-none absolute inset-x-0 top-3 z-10 flex justify-center px-4">
+    <div className="pointer-events-none absolute inset-x-0 top-16 z-10 flex justify-center px-4 pointer-coarse:pl-16">
       <div
         role="status"
         className="pointer-events-auto flex max-w-md items-center gap-3 rounded-full border bg-surface-1 py-2 pr-2 pl-4 text-14 shadow-raised-200"

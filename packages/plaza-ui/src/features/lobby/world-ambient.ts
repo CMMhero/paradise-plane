@@ -1,7 +1,8 @@
 import type { LobbyRoomDef, LobbyRoomId, OfficeWeather, RoomObject } from "@plaza/contracts";
 import { hashSeed, rand } from "./pets";
 import { fanPower } from "./world-gadgets";
-import { windowsOf } from "./room-art";
+import { celShade } from "./cel";
+import { CURTAINS, windowsOf } from "./room-art";
 import { FIRE_BED, FIREBOX } from "./room-art-kit";
 import { OUTDOOR } from "./room-art-world";
 import { skyAt, skyHour } from "./sky";
@@ -202,12 +203,13 @@ const frac = (v: number) => v - Math.floor(v);
 
 /**
  * A plant leaf's sway angle in radians at `t` ms: a slow breeze of its own (seeded), a quick
- * shiver while `rustle` (0..1, someone brushed past), and a steady lean with the wind outdoors.
+ * shiver while `rustle` (0..1, someone brushed past), and a steady lean with the wind outdoors, whose
+ * gusts come at phase `along` (give neighbours close ones and a gust rolls over them as a wave).
  */
-export function swayAngle(t: number, seed: number, rustle: number, wind: number): number {
+export function swayAngle(t: number, seed: number, rustle: number, wind: number, along = seed): number {
   const breeze = Math.sin(t / 1300 + seed) * 0.05 + Math.sin(t / 2900 + seed * 1.7) * 0.03;
-  const shiver = rustle * 0.22 * Math.sin(t / 55 + seed);
-  const gust = wind * (0.18 + 0.1 * Math.sin(t / 700 + seed));
+  const shiver = rustle * rustle * 0.22 * Math.sin(t / 75 + seed);
+  const gust = wind * (0.18 + 0.1 * Math.sin(t / 700 + along) + 0.05 * Math.sin(t / 310 + along * 1.6));
   return breeze + shiver + gust;
 }
 
@@ -400,21 +402,30 @@ function drawPlants(ctx: Ctx, scene: AmbientScene, fanOn: RoomObject | null, thu
     }
     const blown = fanOn !== null && Math.abs(fanOn.x - x) < 140 && Math.abs(fanOn.y - y) < 140;
     const blow = blown && fanOn ? 0.35 * Math.max(0.2, fanPower(fanOn.id)) : 0;
-    r[i] = brushed ? 1 : Math.max(blow || thunder * 0.4, r[i]! - dt / 1400);
+    // Pushed aside in a moment, then it swings itself quiet.
+    const least = blow || thunder * 0.4;
+    r[i] = brushed
+      ? Math.min(1, r[i]! + dt / 140)
+      : r[i]! > least
+        ? Math.max(least, r[i]! - dt / 1400)
+        : Math.min(least, r[i]! + dt / 400);
     if (!inView(x, y, 40)) continue;
     const t = still ? 0 : now;
     const seed = i * 1.9 + 0.7;
     // Three leaves over the canopy, rooted at its heart.
     for (let k = 0; k < 3; k++) {
       const base = (k - 1) * 0.65;
-      const angle = base + (still ? 0 : swayAngle(t, seed + k, r[i]!, 0) * (1 + k * 0.25));
+      const more = 1 + k * 0.25;
+      const angle = base + (still ? 0 : swayAngle(t, seed + k, r[i]!, 0) * more);
+      // The middle of a leaf leads and its tip comes after, so it bends instead of turning stiffly.
+      const lag = still ? 0 : (swayAngle(t - 130, seed + k, r[i]!, 0) * more - (angle - base)) * 9;
       const len = 13 + ((i + k * 3) % 4) * 1.5;
       const cos = Math.cos(angle);
       const sin = Math.sin(angle);
       const rx = x + (k - 1) * 4;
       const ry = y - 12;
-      const tx = rx + sin * len;
-      const ty = ry - cos * len;
+      const tx = rx + sin * len + cos * lag;
+      const ty = ry - cos * len + sin * lag;
       const nx = cos * len * 0.3;
       const ny = sin * len * 0.3;
       ctx.fillStyle = k === 1 ? "#5cb878" : k === 0 ? "#3f8f5a" : "#4fa66b";
@@ -428,7 +439,7 @@ function drawPlants(ctx: Ctx, scene: AmbientScene, fanOn: RoomObject | null, thu
   lastRustleAt = now;
 }
 
-function drawGrass(ctx: Ctx, now: number, still: boolean, wind: number) {
+function drawGrass(ctx: Ctx, now: number, still: boolean, wind: number, people: AmbientScene["people"]) {
   ctx.strokeStyle = "rgba(62,128,74,0.85)";
   ctx.lineWidth = 1.2;
   ctx.lineCap = "round";
@@ -437,7 +448,14 @@ function drawGrass(ctx: Ctx, now: number, still: boolean, wind: number) {
     for (let x = GRASS.x0; x < GRASS.x1; x += 26) {
       if (!inView(x, rowY, 20)) continue;
       const seed = x * 0.37 + rowY;
-      const angle = still ? wind * 0.2 : swayAngle(now, seed, 0, wind);
+      let angle = still ? wind * 0.2 : swayAngle(now, seed, 0, wind, -x / 70);
+      // Blades lean away from whoever stands among them.
+      for (let i = 0; i < people.length; i++) {
+        const dx = x - people[i]!.pos.x;
+        const dy = rowY - people[i]!.pos.y - 8;
+        const d = dx * dx + dy * dy;
+        if (d < 900) angle += (dx >= 0 ? 0.8 : -0.8) * (1 - d / 900) ** 2;
+      }
       const len = 7 + (x % 3) * 2;
       ctx.moveTo(x, rowY);
       ctx.quadraticCurveTo(
@@ -584,9 +602,12 @@ function drawLeds(ctx: Ctx, room: LobbyRoomDef, now: number, still: boolean) {
     if (o.kind !== "screen" || (o.variant && o.variant !== "wall" && o.variant !== "monitor")) continue;
     if (!inView(o.x + o.w, o.y + o.h, 10)) continue;
     const phase = still ? 0 : now / 1000 + i * 1.3;
-    const blink = !still && frac(phase / 4) > 0.94;
+    // The colour changes while the light is out: it dips, comes up amber, dips and is green again.
+    const at = frac(phase / 4);
+    const blink = !still && at > 0.92;
+    const out = still ? 1 : Math.min(1, Math.min(Math.abs(at - 0.92), at < 0.5 ? at : 1 - at) / 0.02);
     ctx.fillStyle = blink ? "#ffb347" : "#46e08a";
-    ctx.globalAlpha = still ? 0.9 : 0.55 + 0.4 * Math.sin(phase * 2);
+    ctx.globalAlpha = still ? 0.9 : (0.55 + 0.4 * Math.sin(phase * 2)) * (0.1 + 0.9 * out);
     ctx.fillRect(o.x + o.w - 7, o.y + o.h - 6, 2, 2);
   }
   ctx.globalAlpha = 1;
@@ -777,7 +798,7 @@ export function drawAmbientBelow(ctx: Ctx, scene: AmbientScene) {
   if (p.outdoor) {
     drawCloudShadows(ctx, room, now, p, still);
     drawPond(ctx, now, p);
-    drawGrass(ctx, now, still, windLean(w));
+    drawGrass(ctx, now, still, windLean(w), scene.people);
   }
   drawWetFloor(ctx, room, now, p);
   drawMotes(ctx, room, now, p);
@@ -797,6 +818,61 @@ export function drawWindowWeather(ctx: Ctx, room: LobbyRoomDef, now: number, sti
   const w = currentWeather();
   const p = ambientPlan(room.id, w, still);
   drawWindowsWeather(ctx, room, now, p, p.lightning ? lightningLevel(now, w, still) : 0);
+  drawCurtains(ctx, room, still ? 0 : now, windLean(w));
+}
+
+/** Folds across a curtain, as shares of its width. */
+const FOLDS = [0.28, 0.52, 0.76] as const;
+/** The edges of a curtain's two sides at the rod, the tie and the hem, from its corner (room-art.ts `windowFrame`). */
+const CLOTH = {
+  left: { inner: [18, 11, 13], outer: [-1, 1, -3] },
+  right: { inner: [0, 4, 5], outer: [19, 9, 19] },
+} as const;
+
+/**
+ * The curtains by the windows, over the still ones of the room art: held at the rod, gathered at the
+ * tie, the hem swinging a little behind in the draught (more on a windy day).
+ */
+function drawCurtains(ctx: Ctx, room: LobbyRoomDef, t: number, wind: number) {
+  const colour = CURTAINS[room.id];
+  if (!colour) return;
+  const wins = windowsOf(room);
+  const y = 6;
+  for (let i = 0; i < wins.length; i++) {
+    const win = wins[i]!;
+    // The blinds' own window has none.
+    if (win.y !== 12 || !inView(win.x + win.w / 2, 30, win.w)) continue;
+    for (const right of [false, true]) {
+      const x = right ? win.x + win.w - 10 : win.x - 8;
+      const { inner, outer } = right ? CLOTH.right : CLOTH.left;
+      const seed = win.x * 0.013 + (right ? 1.9 : 0);
+      const push = 1 + wind * 1.6;
+      const mid = t === 0 ? 0 : Math.sin(t / 1_250 + seed) * 0.35 * push;
+      const hem = t === 0 ? 0 : (Math.sin(t / 1_250 + seed - 0.9) * 0.9 + Math.sin(t / 610 + seed * 2.3) * 0.35) * push;
+      ctx.fillStyle = colour;
+      ctx.beginPath();
+      ctx.moveTo(x + outer[0], y);
+      ctx.lineTo(x + inner[0], y);
+      ctx.quadraticCurveTo(x + inner[1] + mid, y + 24, x + inner[2] + hem, y + 48);
+      // The hem ripples between the folds.
+      ctx.quadraticCurveTo(x + (inner[2] + outer[2]) / 2 + hem, y + 50.5 + hem * 0.5, x + outer[2] + hem, y + 48);
+      ctx.quadraticCurveTo(x + outer[1] + mid, y + 24, x + outer[0], y);
+      ctx.fill();
+      ctx.strokeStyle = celShade(colour);
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      for (const f of FOLDS) {
+        ctx.moveTo(x + outer[0] + (inner[0] - outer[0]) * f, y + 0.6);
+        ctx.quadraticCurveTo(
+          x + outer[1] + (inner[1] - outer[1]) * f + mid,
+          y + 24,
+          x + outer[2] + (inner[2] - outer[2]) * f + hem * (0.8 + f * 0.3),
+          y + 47.6,
+        );
+      }
+      ctx.stroke();
+    }
+  }
 }
 
 /** Share of the sky's colour grade (`Sky.ambientAlpha`) applied as the wash: subtle. */

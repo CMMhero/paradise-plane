@@ -137,7 +137,18 @@ test("one tap swaps the shoes in the room at once and saves through the avatar s
 });
 
 test("a locked pair says why and is not saved; a run of taps is one request", async () => {
-  session.locked.value = [{ field: "shoes", value: "safetyboots", level: 3, seasons: [], badge: null, pack: null }];
+  session.locked.value = [
+    {
+      field: "shoes",
+      value: "safetyboots",
+      level: 3,
+      seasons: [],
+      badge: null,
+      pack: null,
+      price: null,
+      requirement: "",
+    },
+  ];
   const { ShoeRackPanel } = await import("./world-wardrobe");
   const { host, act } = await mount((React) =>
     React.createElement(ShoeRackPanel, { object: rack, room: hall, onClose: () => {} }),

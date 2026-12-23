@@ -7,7 +7,9 @@ import { nameStyleCanvas } from "./name-style-canvas";
 import { ProfileFrame } from "./profile-frame";
 import { StyledName } from "./styled-name";
 
-const css = readFileSync(new URL("./cosmetics.css", import.meta.url), "utf8");
+const css = ["cosmetics.css", "cosmetics-borders.css", "cosmetics-names.css", "cosmetics-backgrounds.css"]
+  .map((file) => readFileSync(new URL(`./${file}`, import.meta.url), "utf8"))
+  .join("\n");
 const PREFIX: Record<CosmeticKind, string> = {
   border: "pz-border--",
   name_style: "pz-name--",
@@ -28,6 +30,17 @@ describe("cosmetics.css", () => {
 
   test("everything animated stops under reduced motion", () => {
     expect(css).toMatch(/prefers-reduced-motion: reduce[\s\S]*animation: none/);
+  });
+
+  test("every art a border or background reads is generated", () => {
+    const art = readFileSync(new URL("./cosmetics-art.css", import.meta.url), "utf8");
+    for (const [, name] of css.matchAll(/var\(--pz-art-([\w-]+)\)/g)) expect(art, name).toContain(`--pz-art-${name}:`);
+  });
+
+  test("the animated flag matches the css: animated borders have a moving layer", () => {
+    for (const def of COSMETICS.border.filter((d) => d.animated)) {
+      expect(css, def.id).toMatch(new RegExp(`\\.pz-border--${def.id}::(before|after)[^}]*animation`));
+    }
   });
 });
 
@@ -63,6 +76,30 @@ describe("renderers", () => {
         </ProfileFrame>,
       ),
     ).not.toContain("pz-");
+  });
+
+  test("wave letters split a name into words of letters and keep the plain text as the label", () => {
+    const html = renderToStaticMarkup(<StyledName nameStyle="wave">Rina Pratama</StyledName>);
+    expect(html).toContain('aria-label="Rina Pratama"');
+    expect(html.match(/pz-ch/g)).toHaveLength(11);
+    expect(html.match(/pz-w"/g)).toHaveLength(2);
+  });
+
+  test("a small avatar's border waits for a hover, a large one plays", () => {
+    expect(
+      renderToStaticMarkup(
+        <AvatarBorder border="comet" size={28}>
+          x
+        </AvatarBorder>,
+      ),
+    ).toContain('data-live="hover"');
+    expect(
+      renderToStaticMarkup(
+        <AvatarBorder border="comet" size={56}>
+          x
+        </AvatarBorder>,
+      ),
+    ).toContain('data-live="on"');
   });
 
   test("the canvas helper knows every styled name, and only those", () => {

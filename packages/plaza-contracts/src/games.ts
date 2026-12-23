@@ -156,10 +156,14 @@ export const GameCard = z.object({
   today: GameToday,
   stats: GameStats,
   /**
-   * Level XP today's play paid (see `GAME_XP_STEPS`): set once today's game is won, 0 when the
-   * day's game XP was already used up, null before a win. Never season XP.
+   * Level XP today's play paid (see `gameXpFor`): set once today's game is finished, 0 when the
+   * day's or week's game XP was already used up, null before that. Never season XP.
    */
   xp: z.int().nonnegative().nullish(),
+  /** Why (2.46): what the play was worth before the caps and the reason in words, "Solved in 3". Null until it ends. */
+  pay: z.object({ worth: z.int().nonnegative(), why: z.string() }).nullish(),
+  /** Game XP still open to the person today and this office week, over all games (2.46). */
+  xp_left: z.object({ today: z.int().nonnegative(), week: z.int().nonnegative() }).nullish(),
 });
 export type GameCard = z.infer<typeof GameCard>;
 

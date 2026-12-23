@@ -27,6 +27,8 @@ import { LobbyFloorId } from "./lobby-floors.ts";
 
 /** How close (from the object's `stand` spot) a person must be to use it, unless the kind says otherwise. */
 export const OBJECT_RANGE = 64;
+/** ...or from one of a table's `spots`. */
+export const SPOT_RANGE = 32;
 
 export const OBJECT_KINDS = [
   "coffee",
@@ -194,7 +196,9 @@ export const OBJECT_KIND_INFO: Record<ObjectKind, ObjectKindDef> = {
     range: OBJECT_RANGE,
     busyMs: 8_000,
     exclusive: true,
-    cooldownMs: 8_000,
+    // A second shorter than the effect: someone staying on it renews in time, so a set never breaks off
+    // and nobody else gets the machine in between.
+    cooldownMs: 7_000,
     status: "workout",
     statusMs: 9_000,
     workout: true,
@@ -207,7 +211,7 @@ export const OBJECT_KIND_INFO: Record<ObjectKind, ObjectKindDef> = {
     range: OBJECT_RANGE + 16,
     busyMs: 8_000,
     exclusive: false,
-    cooldownMs: 8_000,
+    cooldownMs: 7_000,
     status: "playing",
     statusMs: 9_000,
   },
@@ -266,6 +270,8 @@ export type RoomObject = {
   h: number;
   /** Where a person stands to use it, inside the walkable area. A lift lets people out here. */
   stand: { x: number; y: number };
+  /** A games table's places, one player each; you walk to the nearest free one. Usable from there too. */
+  spots?: readonly { x: number; y: number }[];
   /** Its own name in prompts, instead of the kind's ("Pipes rack"). */
   label?: string;
   /**
@@ -286,7 +292,8 @@ export const objectById = (room: { objects: readonly RoomObject[] }, id: string 
 
 /** Whether someone at `p` stands close enough to use `object`. The server judges where their queued walk ends. */
 export const inUseRange = (object: RoomObject, p: { x: number; y: number }): boolean =>
-  Math.hypot(object.stand.x - p.x, object.stand.y - p.y) <= OBJECT_KIND_INFO[object.kind].range;
+  Math.hypot(object.stand.x - p.x, object.stand.y - p.y) <= OBJECT_KIND_INFO[object.kind].range ||
+  (object.spots?.some((spot) => Math.hypot(spot.x - p.x, spot.y - p.y) <= SPOT_RANGE) ?? false);
 
 /** The usable object nearest to `p` whose range covers it, or null. */
 export function objectNear(room: { objects: readonly RoomObject[] }, p: { x: number; y: number }): RoomObject | null {

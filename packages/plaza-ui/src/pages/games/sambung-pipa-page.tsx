@@ -145,7 +145,8 @@ export function SambungPipaPage() {
               }
               share={today.share}
               stats={card.stats}
-              xp={card.xp}
+              game="sambung-pipa"
+              card={card}
               highlight={today.won_label ?? undefined}
             />
           )}

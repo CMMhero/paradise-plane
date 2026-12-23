@@ -130,7 +130,7 @@ const WALL_FEATURES: Partial<Record<LobbyRoomId, [number, number][]>> = {
 /** Rooms without windows: the library has shelves along its wall, the hallway its doors. */
 const NO_WINDOWS: ReadonlySet<LobbyRoomId> = new Set(["library", "hallway"]);
 /** Rooms with curtains beside their windows. */
-const CURTAINS: Partial<Record<LobbyRoomId, string>> = { lounge: "#d9776b", cafe: "#f2d06b", rest: "#8b7fe0" };
+export const CURTAINS: Partial<Record<LobbyRoomId, string>> = { lounge: "#d9776b", cafe: "#f2d06b", rest: "#8b7fe0" };
 
 const wallTaken = (room: LobbyRoomDef, wallBottom: number): [number, number][] => [
   ...(WALL_FEATURES[room.id] ?? []),
@@ -804,8 +804,11 @@ export function paintRoom(room: LobbyRoomDef, options: PaintOptions = {}): HTMLC
   const size = canvasSize(room, scale);
   canvas.width = size.width;
   canvas.height = size.height;
-  const ctx = canvas.getContext("2d");
+  // Opaque, on the ground colour: the frame loop copies it without anything painted underneath.
+  const ctx = canvas.getContext("2d", { alpha: false });
   if (!ctx) return canvas;
+  ctx.fillStyle = "#1c1f26";
+  ctx.fillRect(0, 0, size.width, size.height);
   const sky = skyAt(options.at ?? Date.now(), options.weather);
   let p: Paint;
   let flush = () => {};

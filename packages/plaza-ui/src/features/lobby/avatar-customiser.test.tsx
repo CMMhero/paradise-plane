@@ -16,6 +16,9 @@ import {
   LOBBY_NOSES,
   LOBBY_OUTFITS,
   LOBBY_PANTS,
+  LOBBY_PET_COATS,
+  LOBBY_PET_EXTRAS,
+  LOBBY_PET_SIZES,
   LOBBY_PETS,
   LOBBY_SHOES,
   LOBBY_SKINS,
@@ -132,15 +135,15 @@ async function press(host: HTMLElement, text: string) {
 test("every tab renders its choosers", async () => {
   const { host, openTab, unmount } = await render();
   const tabs = [...host.querySelectorAll('[role="tab"]')].map((t) => t.textContent);
-  expect(tabs).toEqual(["Looks", "Body", "Face", "Hair", "Clothes", "Wear", "Pet & aura", "Styles"]);
+  expect(tabs).toEqual(["Looks", "Body", "Face", "Hair", "Clothes", "Wear", "Pet", "Styles"]);
   const expected: Record<string, string[]> = {
     Looks: ["Autosaved last look", "Saved looks (0/8)", "Outfits", "Recently used"],
     Body: ["Colour", "Skin tone", "Head", "Ears"],
     Face: ["Face"],
     Hair: ["Style", "Hair colour"],
     Clothes: ["Top", "Top colour", "Pants", "Pants colour", "Shoes", "Shoe colour"],
-    Wear: ["Hat", "Glasses", "Extra"],
-    "Pet & aura": ["Pet", "Aura"],
+    Wear: ["Hat", "Glasses", "Extra", "Aura"],
+    Pet: ["Pet"],
     Styles: ["Plaza theme", "Preview", "Avatar border", "Name style", "Title"],
   };
   for (const [tab, want] of Object.entries(expected)) {
@@ -173,7 +176,7 @@ test("all eight tabs sit in one wrapping grid, never a scroller that hides the l
   expect(list.className).toMatch(/\bgrid\b/);
   expect(list.className).toMatch(/\bgrid-cols-4\b/);
   expect(list.className).not.toMatch(/overflow-x-auto/);
-  await openTab("Pet & aura");
+  await openTab("Pet");
   expect(tabs[6]!.getAttribute("aria-selected")).toBe("true");
   await unmount();
 }, 60_000);
@@ -344,6 +347,9 @@ test("every choice has a human label", async () => {
     extra: LOBBY_EXTRAS,
     pet: LOBBY_PETS,
     aura: LOBBY_AURAS,
+    pet_coat: LOBBY_PET_COATS,
+    pet_extra: LOBBY_PET_EXTRAS,
+    pet_size: LOBBY_PET_SIZES,
   } as const;
   expect(Object.keys(PARTS).sort()).toEqual(Object.keys(lists).sort());
   for (const [field, values] of Object.entries(lists)) {
@@ -387,7 +393,7 @@ test("locked parts show a lock and their level, explain themselves and do not ch
   const crown = tileOf(host, "Hat", "Crown");
   expect(crown.hasAttribute("data-locked")).toBe(true);
   expect(crown.textContent).toContain("Lv 22");
-  expect(crown.textContent).toContain("Unlocks at level 22, or with the Juara Harian achievement");
+  expect(crown.textContent).toContain("To unlock: Level 22, or achievement: Juara Harian, or 160 coins");
   const input = crown.querySelector("input")!;
   expect(input.getAttribute("aria-disabled")).toBe("true");
   expect(input.disabled).toBe(false);
@@ -396,7 +402,7 @@ test("locked parts show a lock and their level, explain themselves and do not ch
   await flush();
   expect(saveAvatar).not.toHaveBeenCalled();
   expect(host.querySelector('[role="status"]')!.textContent).toBe(
-    "Crown hat is locked. Unlocks at level 22, or with the Juara Harian achievement.",
+    "Crown hat is locked. To unlock: Level 22, or achievement: Juara Harian, or 160 coins.",
   );
   const round = tileOf(host, "Glasses", "Round");
   expect(round.hasAttribute("data-locked")).toBe(false);
