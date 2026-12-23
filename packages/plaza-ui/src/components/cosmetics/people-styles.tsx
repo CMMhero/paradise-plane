@@ -1,5 +1,6 @@
-import type { EquippedStyles } from "@plaza/contracts";
+import { titleText, type EquippedStyles } from "@plaza/contracts";
 import { createContext, useContext, type ReactNode } from "react";
+import { cn } from "../../lib/utils";
 import { StyledName } from "./styled-name";
 import { stylesOf, usePeopleStyles } from "./use-people-styles";
 
@@ -36,4 +37,18 @@ export function PersonName({
       {children}
     </StyledName>
   );
+}
+
+/** The title someone wears, as its own line under their name; nothing without one. */
+export function PersonTitle({ sub, className }: { sub: string | null | undefined; className?: string }) {
+  return <TitleLine id={usePersonStyles(sub).title} className={className} />;
+}
+
+export function TitleLine({ id, className }: { id: string; className?: string }) {
+  const text = titleText(id);
+  return text ? (
+    <span data-title={id} className={cn("block truncate text-12 font-regular text-tertiary", className)}>
+      {text}
+    </span>
+  ) : null;
 }

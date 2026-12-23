@@ -87,6 +87,16 @@ export function mixHex(a: string, b: string, t: number): string {
 }
 
 /** Office hour of day (0 to 24) of an instant, whatever the device's time zone. */
+/**
+ * The hour the viewer's Plaza theme pins the sky to (lobby-theme.ts), or null for the real office
+ * clock. Only this browser's drawing reads it: nothing here reaches the server or other people.
+ */
+let pinnedHour: number | null = null;
+export const setSkyHour = (hour: number | null): void => {
+  pinnedHour = hour === null ? null : ((hour % 24) + 24) % 24;
+};
+export const skyHour = (): number | null => pinnedHour;
+
 export function officeHour(at: Date | number): number {
   const ms = typeof at === "number" ? at : at.getTime();
   const hours = ms / 3_600_000 + OFFICE_UTC_OFFSET;
@@ -97,7 +107,8 @@ export function officeHour(at: Date | number): number {
 export function skyBucket(at: Date | number, weather?: Weather): string {
   const ms = typeof at === "number" ? at : at.getTime();
   const cloud = weather ? Math.round(clamp01(weather.cloud) * 4) : 0;
-  return `${Math.floor(ms / (SKY_BUCKET_MIN * 60_000))}:${cloud}`;
+  const time = pinnedHour === null ? Math.floor(ms / (SKY_BUCKET_MIN * 60_000)) : `h${pinnedHour}`;
+  return `${time}:${cloud}`;
 }
 
 function phaseOf(hour: number): SkyPhase {
@@ -112,7 +123,7 @@ function phaseOf(hour: number): SkyPhase {
 
 /** The sky at an instant in the office. `weather` (optional) dims the sun and greys the light. */
 export function skyAt(at: Date | number, weather?: Weather): Sky {
-  const hour = officeHour(at);
+  const hour = pinnedHour ?? officeHour(at);
   let i = 0;
   while (i < KEYS.length - 2 && KEYS[i + 1]!.h <= hour) i++;
   const a = KEYS[i]!;

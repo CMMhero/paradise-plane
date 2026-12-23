@@ -1,3 +1,4 @@
+import { finishesOf as finishesOfRarity } from "@plaza/contracts";
 import type { CardDef, Finish } from "../../components/cards/card-model";
 import { FINISH_ORDER } from "../../components/cards/card-model";
 import type { OwnedCard } from "../../lib/cards-api";
@@ -10,9 +11,8 @@ export type BookSlot = {
   owned: OwnedCard | null;
 };
 
-/** The finishes a card can come in. A mythic is always rainbow; everything else rolls the other four. */
-export const finishesOf = (card: Pick<CardDef, "rarity">): readonly Finish[] =>
-  card.rarity === "mythic" ? ["rainbow"] : FINISH_ORDER.filter((finish) => finish !== "rainbow");
+/** The finishes a card can come in. */
+export const finishesOf = (card: Pick<CardDef, "rarity">): readonly Finish[] => finishesOfRarity(card.rarity);
 
 const slotKey = (cardId: string, finish: Finish) => `${cardId}:${finish}`;
 

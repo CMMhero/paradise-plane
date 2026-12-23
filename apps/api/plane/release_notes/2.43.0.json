@@ -1,0 +1,42 @@
+{
+  "version": "2.43.0",
+  "date": "2026-12-23",
+  "entries": [
+    {
+      "type": "Added",
+      "text": "New XP rules: the size of a task, its description, comments, files and approval now decide how much XP it gives."
+    },
+    {
+      "type": "Changed",
+      "text": "XP for tasks finished earlier is recalculated once with the new rules."
+    },
+    {
+      "type": "Changed",
+      "text": "A task recorded after its due date no longer counts as late, and a late approval no longer makes a task late. This applies to KPI, reports and past periods."
+    },
+    {
+      "type": "Changed",
+      "text": "In the Plaza, chairs, sofas and desks face you or sideways, and the rooms are rearranged."
+    },
+    {
+      "type": "Added",
+      "text": "New Plaza items, such as a yo-yo, a bubble wand, a kite and a mini drone, and new RC car and duck models."
+    },
+    {
+      "type": "Added",
+      "text": "More hair, clothes, hats, glasses, pets, auras, borders and name styles, plus titles under your name."
+    },
+    {
+      "type": "Added",
+      "text": "Plaza themes: Night, Rainy day, Sakura, Retro arcade, Sunset and Cyber. A theme changes only your own view."
+    },
+    {
+      "type": "Added",
+      "text": "Two new card rarities, card editions and serial numbers."
+    },
+    {
+      "type": "Changed",
+      "text": "New Plaza items unlock across levels 8 to 50. Nothing you could already unlock needs a higher level."
+    }
+  ]
+}

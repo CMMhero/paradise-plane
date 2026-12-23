@@ -105,7 +105,7 @@ const tier = (n: 40 | 80 | 160, awarded: boolean) => ({
 
 const fixture = {
   context: { level: 11, cards_owned: 0, trophy_place: null, season_rank: null, badges: [], seasons: [] },
-  equipped: { border: "none", name_style: "plain", card_style: "default", background: "none" },
+  equipped: { border: "none", name_style: "plain", card_style: "default", background: "none", title: "none" },
   progress: {},
   completion: 0.5,
   cards: { unique: 0, total: 0, slots: 0, slot_total: 0, packs_waiting: 0, packs_by_kind: {}, trophies: 0 },

@@ -157,14 +157,15 @@ export function paintLobby(p: Paint, room: LobbyRoomDef) {
   }
 
   // The waiting area: a low coffee table with magazines, cups and a little plant.
-  p.contact(1280, 476, 100, 12, 0.3);
-  p.box(1200, 420, 160, 50, { v: ["#4a3b30", "#3a2e25", "#2a2019"] }, 10, 4);
-  p.box(1206, 423, 148, 4, "rgba(255,255,255,0.12)", 2);
-  p.box(1214, 432, 30, 22, "#e5533d", 2);
-  p.box(1220, 436, 30, 22, "#f4f1ea", 2);
-  p.ellipse(1300, 444, 6, 5, "#f4f1ea");
-  p.ellipse(1300, 443, 4, 3, "#6a3a1e");
-  plant(p, 1336, 434);
+  // v2.43: 30 to the right, between the top sofa and the side sofa on its left.
+  p.contact(1310, 476, 100, 12, 0.3);
+  p.box(1230, 420, 160, 50, { v: ["#4a3b30", "#3a2e25", "#2a2019"] }, 10, 4);
+  p.box(1236, 423, 148, 4, "rgba(255,255,255,0.12)", 2);
+  p.box(1244, 432, 30, 22, "#e5533d", 2);
+  p.box(1250, 436, 30, 22, "#f4f1ea", 2);
+  p.ellipse(1330, 444, 6, 5, "#f4f1ea");
+  p.ellipse(1330, 443, 4, 3, "#6a3a1e");
+  plant(p, 1366, 434);
   // Side tables by the armchair, with lamps.
   for (const y of [372, 516]) {
     p.box(1420, y - 10, 30, 26, { v: ["#5a4636", "#3e2f24"] }, 4, 3);

@@ -65,6 +65,7 @@ import { cloudCover, currentWeather } from "./weather";
 import { drawSeasonOverlay } from "./season-decor";
 import { SeasonGreeting } from "./season-greeting";
 import { useLobbySeason } from "./use-season";
+import { currentLobbyTheme, showLobbyTheme } from "./lobby-theme";
 import { WALK_KEYS } from "./shortcuts";
 import { objectVerb } from "./world-objects";
 import { createDoorGate, doorToEnter, resetDoorGate } from "./door-gate";
@@ -350,7 +351,13 @@ export function LobbyCanvas({
     const ctx = canvas?.getContext("2d");
     if (!wrap || !canvas || !ctx) return;
 
-    const art = new RoomLayer(room, { season, weather: () => ({ cloud: cloudCover(currentWeather()) }) });
+    // The viewer's Plaza theme pins the sky and weather while the room is up (lobby-theme.ts).
+    showLobbyTheme(true);
+    const art = new RoomLayer(room, {
+      season,
+      weather: () => ({ cloud: cloudCover(currentWeather()) }),
+      theme: currentLobbyTheme,
+    });
     // A GPU reset wipes every cached canvas: this one losing its context repaints them all.
     watchCanvas(canvas);
     const pets = new PetLayer(room, season);
@@ -793,6 +800,7 @@ export function LobbyCanvas({
         pets: petFrame,
         dtMs: dt,
         season,
+        theme: currentLobbyTheme(),
       });
       if (season)
         guarded(ctx, "season overlay", () =>
@@ -831,6 +839,7 @@ export function LobbyCanvas({
       interact?.setPatter(null);
       setActivePetLayer(null, pets);
       art.dispose();
+      showLobbyTheme(false);
     };
   }, [room, stateRef, controlsRef, zoom, pan, season, interact]);
 

@@ -8,42 +8,40 @@
 Dipakai laporan selesai (KEP-62), Dashboard Divisi, dan halaman KPI. Sebelumnya
 tiap modul menulis `tanggal_selesai <= target_date` sendiri.
 
-## Aturan
+## Aturan (keputusan user 2026-12-22, sama dengan aturan XP Paradise Plaza)
 
-    tenggat efektif = max(Due date, hari kantor tugas dibuat)
-    terlambat      = hari kantor selesai > tenggat efektif
+    dicatat sesudah Due date -> tidak pernah terlambat
+    selain itu               -> terlambat = hari kantor diajukan > Due date
 
-Tugas tidak bisa terlambat untuk hari-hari sebelum ia dicatat. Kasusnya: staf
-lupa membuat work item, mengerjakannya tepat waktu, lalu baru mencatatnya
-sepekan kemudian dengan Due date yang asli (sudah lewat) dan langsung mengajukan
-selesai. Dengan aturan lama tugas itu terlambat 7 hari, padahal yang terlambat
-cuma pencatatannya. Dengan aturan ini, selesai di hari yang sama dengan dicatat =
-tepat waktu. Selesai sesudah hari pencatatan tetap dibandingkan dengan tenggat
-efektif, jadi pengajuan yang ditunda tetap terhitung terlambat.
+Tugas yang dibuat sesudah Due date-nya adalah pekerjaan yang lupa dicatat: yang
+terlambat pencatatannya, bukan pekerjaannya. Ia tepat waktu, kapan pun kemudian
+diajukan atau disetujui. Tugas yang dibuat pada atau sebelum Due date memakai Due
+date itu apa adanya, dan tidak bisa dilepas dengan memundurkan Due date ke hari
+sebelum tugas dibuat: yang tetap dinilai adalah Due date sebelum dimundurkan.
 
-"Selesai" = `completed_at`, yang untuk tugas lewat persetujuan = saat diajukan
-(APPROVAL_FINISH_TIME bawaan, KEP-84), bukan saat disetujui. Persetujuan yang
-lambat tidak membuat tugas terlambat.
+"Diajukan" = saat pengajuan yang disetujui dibuat, untuk tugas lewat persetujuan;
+`completed_at` untuk yang lain. Persetujuan yang lambat tidak pernah membuat tugas
+terlambat, juga kalau `completed_at` berisi saat disetujui (APPROVAL_FINISH_TIME =
+saat disetujui, atau tugas dari sebelum KEP-84). Pengajuan lama dari sebelum tugas
+dibuka lagi tidak dipakai: `completed_at` sesudah keputusannya.
 
-Tugas biasa (dibuat sebelum Due date) tidak berubah: tenggat efektifnya tetap
-Due date. Semua dihitung saat dibaca dari kolom yang tersimpan; tidak ada nilai
-"terlambat" yang disimpan, jadi menghitung ulang selalu memberi hasil yang sama.
+Semua dihitung saat dibaca dari kolom yang tersimpan; tidak ada nilai "terlambat"
+yang disimpan, jadi menghitung ulang selalu memberi hasil yang sama.
 
-Tugas TERBUKA yang lewat tenggat ("terlambat sekarang") tidak memakai modul ini:
-lihat `batas_terlambat` dan `q_bisa_terlambat`.
+Tugas TERBUKA yang lewat tenggat ("terlambat sekarang") memakai `batas_terlambat`
+dan `q_bisa_terlambat`; halaman KPI menambahkan `q_dicatat_sebelum_tenggat`.
 
-God Mode LATE_FROM_RECORDED_DAY mati = tenggat efektif kembali ke Due date saja.
-Karena dihitung saat dibaca, laporan lama ikut berubah. Fungsi murni di bawah
-tidak membaca aturan itu (tanpa database); pemanggil yang mengirim `dibuat_pada`
-memakai `dibuat_dihitung` dulu, dan `anotasi_ketepatan` membacanya sendiri.
+God Mode LATE_FROM_RECORDED_DAY mati = hanya Due date yang dihitung, kapan pun
+tugas dicatat. Karena dihitung saat dibaca, laporan lama ikut berubah. `ketepatan`
+sendiri murni (tanpa database); aturan itu dibaca `anotasi_ketepatan`.
 """
 
 # Python imports
-from datetime import date, datetime
+from datetime import date, timedelta
 
 # Django imports
-from django.db.models import Case, DateField, F, Q, Value, When
-from django.db.models.functions import Greatest, TruncDate
+from django.db.models import BooleanField, DateField, F, OuterRef, Q, Subquery, Value
+from django.db.models.functions import Cast, Coalesce, Now, NullIf, TruncDate
 
 # Module imports
 from plane.utils import aturan
@@ -54,66 +52,98 @@ TEPAT_WAKTU = "on_time"
 TERLAMBAT = "late"
 TANPA_TENGGAT = "no_due_date"
 
-
-def _hari_kantor(nilai: datetime | date | None) -> date | None:
-    if nilai is None or not isinstance(nilai, datetime):
-        return nilai
-    return nilai.astimezone(zona_kantor()).date()
+# Jarak wajar antara `diputuskan_pada` dan `completed_at` dalam satu persetujuan.
+_JEDA_PUTUSAN = timedelta(minutes=1)
 
 
-def dibuat_dihitung(dibuat_pada):
-    """`dibuat_pada` kalau hari dicatat ikut menentukan tenggat (God Mode), selain itu None."""
-    return dibuat_pada if aturan.get_bool(LATE_FROM_RECORDED_DAY) else None
-
-
-def tenggat_efektif(target_date: date | None, dibuat_pada: datetime | date | None = None) -> date | None:
-    """max(Due date, hari kantor dibuat). None kalau tanpa Due date."""
+def ketepatan(hari_diajukan: date, target_date: date | None, dicatat_belakangan: bool = False) -> str:
+    """TEPAT_WAKTU / TERLAMBAT / TANPA_TENGGAT untuk satu tugas selesai (hari kantor)."""
     if target_date is None:
-        return None
-    dibuat = _hari_kantor(dibuat_pada)
-    return max(target_date, dibuat) if dibuat else target_date
-
-
-def ketepatan(tanggal_selesai: date, target_date: date | None, dibuat_pada: datetime | date | None = None) -> str:
-    """TEPAT_WAKTU / TERLAMBAT / TANPA_TENGGAT untuk satu tugas selesai.
-
-    `tanggal_selesai` = hari kantor `completed_at`. `dibuat_pada` = `created_at`
-    tugas (datetime) atau hari kantornya; tanpa itu aturannya Due date saja.
-    """
-    tenggat = tenggat_efektif(target_date, dibuat_pada)
-    if tenggat is None:
         return TANPA_TENGGAT
-    return TEPAT_WAKTU if tanggal_selesai <= tenggat else TERLAMBAT
+    return TEPAT_WAKTU if dicatat_belakangan or hari_diajukan <= target_date else TERLAMBAT
+
+
+def ketepatan_tugas(issue) -> str:
+    """`ketepatan` untuk Issue selesai yang dimuat dengan `anotasi_ketepatan()`."""
+    tenggat = issue.tenggat_dinilai if issue.target_date else None
+    return ketepatan(issue.hari_diajukan, tenggat, issue.dicatat_belakangan)
+
+
+def _saat_diajukan():
+    """`created_at` pengajuan yang menyelesaikan tugas ini; NULL kalau tanpa persetujuan."""
+    from plane.db.models import STATUS_PERSETUJUAN_DISETUJUI, PersetujuanPenugasan  # noqa: PLC0415
+
+    return Subquery(
+        PersetujuanPenugasan.objects.filter(
+            issue_id=OuterRef("pk"),
+            status=STATUS_PERSETUJUAN_DISETUJUI,
+            created_at__lte=OuterRef("completed_at"),
+            diputuskan_pada__gte=OuterRef("completed_at") - _JEDA_PUTUSAN,
+        )
+        .order_by("-created_at")
+        .values("created_at")[:1]
+    )
+
+
+def _tenggat_sebelum_dimundurkan(zona):
+    """Due date yang masih berlaku saat seseorang memundurkannya ke sebelum hari tugas
+    dibuat (sebelum tugas selesai); NULL kalau tidak pernah. `old_value` kosong = ""."""
+    from plane.db.models import IssueActivity  # noqa: PLC0415
+
+    return Subquery(
+        IssueActivity.objects.filter(
+            issue_id=OuterRef("pk"),
+            field="target_date",
+            created_at__lt=Coalesce(OuterRef("completed_at"), Now()),
+        )
+        .annotate(
+            dari=Cast(NullIf("old_value", Value("")), DateField()),
+            ke=Cast(NullIf("new_value", Value("")), DateField()),
+            hari_dibuat=TruncDate("issue__created_at", tzinfo=zona, output_field=DateField()),
+        )
+        .filter(dari__gte=F("hari_dibuat"), ke__lt=F("hari_dibuat"))
+        .order_by("created_at")
+        .values("dari")[:1],
+        output_field=DateField(),
+    )
 
 
 def anotasi_ketepatan() -> dict:
-    """Anotasi Issue yang dibutuhkan `q_tepat_waktu` / `q_terlambat`.
+    """Anotasi Issue yang dibutuhkan `ketepatan_tugas` dan semua `q_*` di bawah.
 
-    `tanggal_selesai` = hari kantor `completed_at`; `tenggat_efektif` = aturan di
-    atas dalam SQL, NULL kalau Due date kosong (GREATEST Postgres mengabaikan NULL,
-    jadi dijaga dengan CASE).
+    `tanggal_selesai` = hari kantor `completed_at` (kapan tugas masuk hitungan selesai);
+    `hari_diajukan` = hari yang dibandingkan dengan Due date; `dicatat_belakangan` =
+    dibuat sesudah Due date, selalu salah tanpa Due date atau saat aturannya mati.
     """
     zona = zona_kantor()
-    if not aturan.get_bool(LATE_FROM_RECORDED_DAY):
-        return {
-            "tanggal_selesai": TruncDate("completed_at", tzinfo=zona),
-            "tenggat_efektif": F("target_date"),
-        }
+    if aturan.get_bool(LATE_FROM_RECORDED_DAY):
+        tenggat_dinilai = Coalesce(_tenggat_sebelum_dimundurkan(zona), F("target_date"), output_field=DateField())
+        dicatat_belakangan = Coalesce(
+            Cast(Q(tenggat_dinilai__lt=TruncDate("created_at", tzinfo=zona)), BooleanField()), Value(False)
+        )
+    else:
+        tenggat_dinilai = F("target_date")
+        dicatat_belakangan = Value(False, output_field=BooleanField())
     return {
+        "tenggat_dinilai": tenggat_dinilai,
         "tanggal_selesai": TruncDate("completed_at", tzinfo=zona),
-        "tenggat_efektif": Case(
-            When(target_date__isnull=True, then=Value(None)),
-            default=Greatest(F("target_date"), TruncDate("created_at", tzinfo=zona)),
-            output_field=DateField(),
+        "hari_diajukan": TruncDate(
+            Coalesce(_saat_diajukan(), F("completed_at")), tzinfo=zona, output_field=DateField()
         ),
+        "dicatat_belakangan": dicatat_belakangan,
     }
 
 
+def q_dicatat_sebelum_tenggat() -> Q:
+    """Tugas yang masih bisa terlambat. Butuh `anotasi_ketepatan()`."""
+    return Q(dicatat_belakangan=False)
+
+
 def q_tepat_waktu() -> Q:
-    """Selesai pada atau sebelum tenggat efektif. Butuh `anotasi_ketepatan()`."""
-    return Q(target_date__isnull=False, tanggal_selesai__lte=F("tenggat_efektif"))
+    """Dicatat belakangan, atau diajukan pada/sebelum Due date. Butuh `anotasi_ketepatan()`."""
+    return Q(target_date__isnull=False) & (Q(dicatat_belakangan=True) | Q(hari_diajukan__lte=F("tenggat_dinilai")))
 
 
 def q_terlambat() -> Q:
-    """Selesai sesudah tenggat efektif. Butuh `anotasi_ketepatan()`."""
-    return Q(target_date__isnull=False, tanggal_selesai__gt=F("tenggat_efektif"))
+    """Diajukan sesudah Due date yang berlaku. Butuh `anotasi_ketepatan()`."""
+    return Q(target_date__isnull=False, dicatat_belakangan=False, hari_diajukan__gt=F("tenggat_dinilai"))

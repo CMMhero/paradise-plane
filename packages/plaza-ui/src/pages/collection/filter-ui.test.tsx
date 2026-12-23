@@ -146,7 +146,14 @@ describe("card book under a filter", () => {
   const me: CardsMe = {
     packs: [],
     owned: [
-      { card_id: ACTIVE_CARDS[0]!.id, finish: "standard", count: 1, first_at: "2026-12-01T00:00:00Z", serials: [] },
+      {
+        card_id: ACTIVE_CARDS[0]!.id,
+        finish: "standard",
+        count: 1,
+        first_at: "2026-12-01T00:00:00Z",
+        serials: [],
+        editions: [],
+      },
     ],
     totals: {
       unique: 1,

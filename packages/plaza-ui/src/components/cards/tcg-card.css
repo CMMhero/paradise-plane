@@ -790,3 +790,154 @@
     transform: none;
   }
 }
+
+/*
+ * The tiers above mythic (2.43). Exotic: a heat-tinted frame, the straw, purple and blue a weld leaves on
+ * titanium. Class 2500: black forged steel, a red-hot bevel and the eight studs of a top-rated flange.
+ */
+.tcg-r-exotic {
+  --rb: linear-gradient(
+    calc(120deg + var(--px) * 90deg),
+    #e8c36a,
+    #b0582f 17%,
+    #6b2f9e 34%,
+    #2f55c8 52%,
+    #2fd6c3 70%,
+    #e8c36a 88%,
+    #6b2f9e
+  );
+  --rc: #2fd6c3;
+}
+.tcg-r-class2500 {
+  --rb:
+    radial-gradient(circle at 1.9% 1.4%, #ffd7a0 0 0.9%, #7a1e08 1.5%, transparent 1.9%),
+    linear-gradient(160deg, #3a2c2a, #0d0909 30%, #ff5a36 48%, #ffb020 52%, #0d0909 72%, #3a2c2a);
+  --rc: #ff5a36;
+}
+.tcg-r-class2500 .tcg-front {
+  padding: 4.6cqw;
+}
+/* Studs: corners and edge middles. */
+.tcg-r-class2500 .tcg-front::after {
+  content: "";
+  position: absolute;
+  inset: 0.9cqw;
+  z-index: 6;
+  pointer-events: none;
+  --stud: radial-gradient(circle at 35% 35%, #fff 0, #ffb020 25%, #7a1e08 60%, #1a0d0a 68%, transparent 72%);
+  background:
+    var(--stud) 0 0,
+    var(--stud) 50% 0,
+    var(--stud) 100% 0,
+    var(--stud) 0 50%,
+    var(--stud) 100% 50%,
+    var(--stud) 0 100%,
+    var(--stud) 50% 100%,
+    var(--stud) 100% 100%;
+  background-size: 2.8cqw 2.8cqw;
+  background-repeat: no-repeat;
+}
+
+/* HEAT TINT: a midnight plate under travelling heat colours, strongest on the picture. */
+.tcg-ed-heat .tcg-frame {
+  background: linear-gradient(170deg, #16243a, #0a0f1c);
+  color: #f2f7ff;
+}
+.tcg-ed-heat .tcg-c-type {
+  background: rgba(47, 214, 195, 0.14);
+  color: #c9f4ee;
+}
+.tcg-ed-heat .tcg-mv-t i,
+.tcg-ed-heat .tcg-c-flavor,
+.tcg-ed-heat .tcg-c-foot,
+.tcg-ed-heat .tcg-c-stat small {
+  color: #b4c2da;
+}
+.tcg-ed-heat .tcg-c-stat,
+.tcg-ed-heat .tcg-mv-v {
+  color: #e8c36a;
+}
+.tcg-ed-heat .tcg-c-flavor {
+  border-color: rgba(47, 214, 195, 0.3);
+}
+.tcg-ed-heat .tcg-c-ed {
+  background: linear-gradient(90deg, #e8c36a, #b06ad6, #4b8fe0, #2fd6c3);
+  color: #0a0f1c;
+}
+.tcg-ed-heat .tcg-art {
+  background: radial-gradient(circle at 50% 45%, #d8b25a, #8a3f7a 35%, #263f9a 60%, #0b1430 85%);
+}
+.tcg-ed-heat .tcg-holo-all {
+  opacity: calc(0.2 + var(--o) * 0.45);
+  mix-blend-mode: color-dodge;
+  background: repeating-radial-gradient(
+    ellipse at calc(var(--px) * 100%) calc(var(--py) * 100%),
+    rgba(232, 195, 106, 0.55) 0 4%,
+    rgba(150, 60, 190, 0.55) 9%,
+    rgba(47, 100, 220, 0.55) 14%,
+    rgba(47, 214, 195, 0.55) 19%,
+    rgba(232, 195, 106, 0.55) 24%
+  );
+  filter: brightness(0.55) contrast(1.4);
+  -webkit-mask-image: linear-gradient(180deg, #000 0, #000 77cqw, rgba(0, 0, 0, 0.25) 81cqw);
+  mask-image: linear-gradient(180deg, #000 0, #000 77cqw, rgba(0, 0, 0, 0.25) 81cqw);
+}
+
+/* RADIOGRAPH: the part as a weld X-ray film, with the lead-letter grid and a light that scans across. */
+.tcg-ed-xray .tcg-frame {
+  background: linear-gradient(170deg, #0e1a22, #05090d);
+  color: #eaf7ff;
+}
+.tcg-ed-xray .tcg-art {
+  background: radial-gradient(circle at 50% 45%, #2b4a5c, #07131b 75%);
+}
+.tcg-ed-xray .tcg-art img {
+  filter: grayscale(1) invert(1) sepia(1) hue-rotate(155deg) saturate(1.8) brightness(0.82) contrast(1.15)
+    drop-shadow(0 0 2cqw rgba(150, 220, 255, 0.55));
+}
+.tcg-ed-xray .tcg-art-holo {
+  opacity: 1;
+  background:
+    linear-gradient(
+      90deg,
+      transparent calc(var(--px) * 100% - 9%),
+      rgba(190, 240, 255, 0.28) calc(var(--px) * 100%),
+      transparent calc(var(--px) * 100% + 9%)
+    ),
+    repeating-linear-gradient(0deg, rgba(150, 220, 255, 0.09) 0 0.25cqw, transparent 0.25cqw 1.6cqw),
+    repeating-linear-gradient(90deg, rgba(150, 220, 255, 0.12) 0 0.25cqw, transparent 0.25cqw 8cqw);
+}
+.tcg-ed-xray .tcg-c-type {
+  background: rgba(150, 220, 255, 0.12);
+  color: #cfeeff;
+}
+.tcg-ed-xray .tcg-mv-t i,
+.tcg-ed-xray .tcg-c-flavor,
+.tcg-ed-xray .tcg-c-foot,
+.tcg-ed-xray .tcg-c-stat small {
+  color: #9fbccb;
+}
+.tcg-ed-xray .tcg-c-stat,
+.tcg-ed-xray .tcg-mv-v {
+  color: #ffb020;
+}
+.tcg-ed-xray .tcg-c-flavor {
+  border-color: rgba(150, 220, 255, 0.25);
+}
+.tcg-ed-xray .tcg-c-ed {
+  background: linear-gradient(90deg, #ff5a36, #ffb020, #ff5a36);
+  color: #1a0d05;
+}
+
+/* Edition stamps: one per print, on the art. First Edition is the black seal; events red, seasons steel. */
+.tcg-c-first[data-edition="event"] {
+  background: #a01d16;
+}
+.tcg-c-first[data-edition="season"] {
+  background: #2c4a63;
+}
+
+.tcg-thumb[data-rarity="exotic"],
+.tcg-thumb[data-rarity="class2500"] {
+  --tcg-glow: 95%;
+}

@@ -68,6 +68,9 @@ const LEGACY: Record<string, number> = {
   beard: 5,
   pants: 7,
   shoes: 6,
+  // Before the p243 looks pack: the newer pets and auras must not reshuffle default looks.
+  pet: 9,
+  aura: 8,
 };
 
 /**

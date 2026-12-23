@@ -39,10 +39,11 @@ const putEquip = vi.hoisted(() => vi.fn((body: object) => Promise.resolve(body))
 const createPreset = vi.hoisted(() => vi.fn((_body: unknown) => Promise.resolve({})));
 const remote = vi.hoisted(() => ({
   me: {
-    equipped: { border: "none", name_style: "plain", card_style: "plain", background: "plain" },
+    equipped: { border: "none", name_style: "plain", card_style: "plain", background: "plain", title: "none" },
     context: { level: 1, cards_owned: 0, trophy_place: null, season_rank: null, badges: [], seasons: [] },
     border: [],
     name_style: [],
+    achievements: [],
   },
   presets: { presets: [], autosave: null } as { presets: unknown[]; autosave: unknown },
   role: "admin",
@@ -140,12 +141,27 @@ test("every tab renders its choosers", async () => {
     Clothes: ["Top", "Top colour", "Pants", "Pants colour", "Shoes", "Shoe colour"],
     Wear: ["Hat", "Glasses", "Extra"],
     "Pet & aura": ["Pet", "Aura"],
-    Styles: ["Preview", "Avatar border", "Name style"],
+    Styles: ["Plaza theme", "Preview", "Avatar border", "Name style", "Title"],
   };
   for (const [tab, want] of Object.entries(expected)) {
     await openTab(tab);
     expect(legends(host)).toEqual(want);
   }
+  await unmount();
+}, 60_000);
+
+test("the Styles tab picks a Plaza theme for this browser only", async () => {
+  const { currentLobbyTheme, setLobbyTheme } = await import("./lobby-theme");
+  const { host, openTab, unmount } = await render();
+  await openTab("Styles");
+  const tile = (id: string) => host.querySelector(`[data-theme-id="${id}"]`) as unknown as HTMLButtonElement;
+  expect(tile("classic").getAttribute("aria-pressed")).toBe("true");
+  await press(host, "Sakura");
+  expect(currentLobbyTheme()).toBe("sakura");
+  expect(tile("sakura").getAttribute("aria-pressed")).toBe("true");
+  expect(host.textContent).toContain("Matching profile background: Sakura");
+  const { act } = await import("react");
+  await act(async () => setLobbyTheme("classic"));
   await unmount();
 }, 60_000);
 

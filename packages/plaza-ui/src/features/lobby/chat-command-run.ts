@@ -98,9 +98,13 @@ function runCommand(command: ParsedCommand, deps: CommandDeps): void {
         ? say(`Opened your messages with ${command.person.name}. Send your message there.`)
         : undefined;
     case "afk":
-      return say(deps.toggleAway() ? "You show as away. Move or type /afk again to come back." : "You show as here again.");
+      return say(
+        deps.toggleAway() ? "You show as away. Move or type /afk again to come back." : "You show as here again.",
+      );
     case "back":
-      return say(deps.goBack() ? "Going back." : "You have not jumped anywhere yet, so there is nowhere to go back to.");
+      return say(
+        deps.goBack() ? "Going back." : "You have not jumped anywhere yet, so there is nowhere to go back to.",
+      );
     case "where": {
       const found = deps.online.find((one) => one.sub === command.person.sub);
       if (!found) return say(`${command.person.name} is not in the lobby right now.`);

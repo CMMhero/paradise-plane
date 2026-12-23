@@ -48,7 +48,7 @@ describe("expectedOdds", () => {
 
   it("standard is the plain rate table (no guaranteed slots)", () => {
     const odds = expectedOdds("standard");
-    expect(odds.rarity.common).toBeCloseTo(0.55, 9);
+    expect(odds.rarity.common).toBeCloseTo(0.5494, 9);
     expect(odds.rarity.mythic).toBeCloseTo(0.003, 9);
   });
 });

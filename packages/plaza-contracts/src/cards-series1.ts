@@ -47,7 +47,16 @@ const MAT_TAG: Record<string, string> = {
   ti: "Titanium",
 };
 // Move values grow with rarity: 20 / 40 / 50 / 70 / 120 / 200 for a base of 20.
-const VALUE_MULT: Record<Rarity, number> = { common: 1, uncommon: 2, rare: 2.5, epic: 3.5, legendary: 6, mythic: 10 };
+const VALUE_MULT: Record<Rarity, number> = {
+  common: 1,
+  uncommon: 2,
+  rare: 2.5,
+  epic: 3.5,
+  legendary: 6,
+  mythic: 10,
+  exotic: 16,
+  class2500: 25,
+};
 
 const BW = {
   cs: "A234 WPB",

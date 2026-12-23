@@ -13,7 +13,7 @@ import { Skeleton } from "../../../components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "../../../components/ui/tabs";
 import { cn } from "../../../lib/utils";
 import { fetchCategories, fetchCategoryBoard } from "../api";
-import { PeopleStyles, PersonName as StyledPersonName } from "../../../components/cosmetics";
+import { PeopleStyles, PersonName as StyledPersonName, PersonTitle } from "../../../components/cosmetics";
 import { MovementBadge } from "./movement";
 import { OpenProfile } from "../../../features/profiles/profile-popup";
 import { PersonAvatar } from "../../../components/person-avatar";
@@ -36,6 +36,7 @@ export function CategoryLine({ entry }: { entry: CategoryEntry }) {
             <StyledPersonName sub={entry.sub}>{entry.name}</StyledPersonName>
             {entry.is_me && <Badge className="ml-2 font-regular">You</Badge>}
           </span>
+          <PersonTitle sub={entry.sub} />
           {entry.detail && <span className="truncate text-12 text-secondary">{entry.detail}</span>}
         </div>
       </OpenProfile>

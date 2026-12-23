@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { FINISHES, RARITIES } from "./cards.ts";
 import { SpaceWorkYear } from "./space-api.ts";
 
 /*
@@ -133,8 +134,8 @@ export const PERSONAS: Record<PersonaId, { title: string; emoji: string; blurb: 
 };
 
 const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
-const Rarity = z.enum(["common", "uncommon", "rare", "epic", "legendary", "mythic"]);
-const Finish = z.enum(["standard", "foil", "holo", "special", "rainbow"]);
+const Rarity = z.enum(RARITIES);
+const Finish = z.enum(FINISHES);
 const Flange = z.union([
   z.literal(150),
   z.literal(300),

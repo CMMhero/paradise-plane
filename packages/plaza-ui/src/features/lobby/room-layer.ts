@@ -1,6 +1,7 @@
-import type { LobbyRoomDef, SeasonId } from "@plaza/contracts";
+import type { LobbyRoomDef, LobbyThemeId, SeasonId } from "@plaza/contracts";
 import { canvasEpoch, canvasUsable, releaseCanvas, watchCanvas } from "./canvas-reset";
 import { reportOnce } from "./draw-guard";
+import { paintThemeLayer } from "./lobby-theme";
 import { canvasSize, paintRoom, roomHasSky } from "./room-art";
 import { paintSeasonDecor } from "./season-decor";
 import { skyBucket, type Weather } from "./sky";
@@ -13,7 +14,8 @@ import { skyBucket, type Weather } from "./sky";
  * - the zoom has settled on a new scale for `SETTLE_MS` (a pinch or a zoom glide repaints once, at
  *   the end, and shows the old layer scaled meanwhile), or
  * - the office sun has moved on a bucket (`skyBucket`, every ten office minutes), in a room the
- *   time of day reaches; windowless rooms keep steady light and never repaint for it.
+ *   time of day reaches; windowless rooms keep steady light and never repaint for it, or
+ * - the viewer picked another Plaza theme (lobby-theme.ts), whose grade is baked in here.
  *
  * A layer never grows past `LAYER_CAPS`: at a bigger zoom it is painted at the cap and scaled up.
  *
@@ -48,6 +50,8 @@ export type LayerOptions = {
   season?: SeasonId | null;
   /** Today's weather, read when the layer paints (clouds soften the sun's shadows). */
   weather?: () => Weather | undefined;
+  /** The viewer's Plaza theme, read when the layer checks its light; its grade is baked in. */
+  theme?: () => LobbyThemeId;
   /** The painter, replaceable in tests. Defaults to the room (and season decor) at `scale`. */
   paint?: (scale: number, at: number, weather: Weather | undefined) => CanvasImageSource;
   caps?: LayerCaps;
@@ -83,7 +87,9 @@ export class RoomLayer implements RoomArt {
   }
 
   private lightKey(now: number, weather: Weather | undefined): string {
-    return roomHasSky(this.room) ? skyBucket(now, weather) : "steady";
+    const light = roomHasSky(this.room) ? skyBucket(now, weather) : "steady";
+    const theme = this.options.theme?.() ?? "classic";
+    return theme === "classic" ? light : `${light}:${theme}`;
   }
 
   /** The canvases are ours (not a test painter's): they can be checked against the room and freed. */
@@ -95,10 +101,14 @@ export class RoomLayer implements RoomArt {
     if (this.options.paint) return this.options.paint(scale, now, weather);
     const base = paintRoom(this.room, { scale, at: now, weather });
     const season = this.options.season;
-    if (!season) return base;
-    const decorated = paintSeasonDecor(this.room, season, base);
-    if (decorated !== base) releaseCanvas(base);
-    return decorated;
+    let out = base;
+    if (season) {
+      out = paintSeasonDecor(this.room, season, base);
+      if (out !== base) releaseCanvas(base);
+    }
+    const theme = this.options.theme?.() ?? "classic";
+    if (theme !== "classic") paintThemeLayer(out, this.room, theme, scale);
+    return out;
   }
 
   /** A painted image that can be copied: a live context and, for our own canvases, the room's size. */

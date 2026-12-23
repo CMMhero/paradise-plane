@@ -27,7 +27,24 @@ export const ITEM_RARITIES = ["common", "uncommon", "rare", "epic", "legendary"]
 export type ItemRarity = (typeof ITEM_RARITIES)[number];
 
 /** What using the item does (plaza-ui `world-items.ts` plays each one). */
-export const ITEM_PLAYS = ["duck", "cube", "car", "fan", "paper", "plane", "snow", "spin"] as const;
+export const ITEM_PLAYS = [
+  "duck",
+  "cube",
+  "car",
+  "fan",
+  "paper",
+  "plane",
+  "snow",
+  "spin",
+  "yoyo",
+  "kite",
+  "ball8",
+  "crane",
+  "bubbles",
+  "drone",
+  "pet",
+  "hoop",
+] as const;
 export type ItemPlay = (typeof ITEM_PLAYS)[number];
 
 /** How an item is obtained, for the panel's badge and the admin catalog. Derived from its rules. */
@@ -127,6 +144,78 @@ export const INVENTORY_ITEMS = [
     play: "duck",
     blurb: "For a season's top three. The squeak is the same, the shine is not.",
     rules: [rule.seasonRank(3), rule.level(UNLOCK_LEVELS.apex)],
+  },
+  {
+    id: "yo-yo",
+    name: "Yo-yo",
+    emoji: "🪀",
+    rarity: "common",
+    play: "yoyo",
+    blurb: "Down, sleep, and back up to the hand.",
+    rules: [rule.level(7)],
+  },
+  {
+    id: "paper-crane",
+    name: "Paper crane",
+    emoji: "🕊️",
+    rarity: "common",
+    play: "crane",
+    blurb: "One fold short of a thousand. Flaps when nobody is looking.",
+    rules: [rule.level(9)],
+  },
+  {
+    id: "bubble-wand",
+    name: "Bubble wand",
+    emoji: "🫧",
+    rarity: "uncommon",
+    play: "bubbles",
+    blurb: "Blow a row of bubbles across the room.",
+    rules: [rule.achievement("penjaga-akuarium"), rule.level(12)],
+  },
+  {
+    id: "magic-8-ball",
+    name: "Magic 8-ball",
+    emoji: "🎱",
+    rarity: "rare",
+    play: "ball8",
+    blurb: "Ask it anything. Shake. Accept the answer.",
+    rules: [rule.level(16)],
+  },
+  {
+    id: "pocket-pet",
+    name: "Pocket pet",
+    emoji: "👾",
+    rarity: "rare",
+    play: "pet",
+    blurb: "An egg with a screen. Feed it, pet it, do not forget it.",
+    rules: [rule.level(20)],
+  },
+  {
+    id: "desk-hoop",
+    name: "Desk basketball",
+    emoji: "🏀",
+    rarity: "epic",
+    play: "hoop",
+    blurb: "One shot at a time. Swish or clank.",
+    rules: [rule.level(24)],
+  },
+  {
+    id: "kite",
+    name: "Kite",
+    emoji: "🪁",
+    rarity: "epic",
+    play: "kite",
+    blurb: "There is always a breeze indoors if you believe.",
+    rules: [rule.level(28)],
+  },
+  {
+    id: "mini-drone",
+    name: "Mini drone",
+    emoji: "🛸",
+    rarity: "legendary",
+    play: "drone",
+    blurb: "Takes off, circles your head and lands in your hand.",
+    rules: [rule.level(34)],
   },
 ] as const satisfies readonly InventoryItemDef[];
 

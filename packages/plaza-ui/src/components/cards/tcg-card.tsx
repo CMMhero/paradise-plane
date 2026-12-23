@@ -1,3 +1,4 @@
+import { editionOf } from "@plaza/contracts";
 import { forwardRef, useRef, type CSSProperties, type KeyboardEventHandler, type MouseEventHandler } from "react";
 import { cn } from "../../lib/utils";
 import { cardArtUrl } from "./card-art";
@@ -22,8 +23,10 @@ export type TcgCardProps = {
   /** The rarity as pulled. Defaults to the card's own. */
   rarity?: Rarity;
   finish?: Finish;
-  /** Serial of a Special Edition: `SE 07/50`. */
+  /** Number in a numbered run: `SE 07/50`. */
   serial?: number | null;
+  /** Edition ids of this print, best first: the first one is stamped on the art. */
+  editions?: readonly string[];
   /** Shows the back (the Paradise Perkasa mark). */
   down?: boolean;
   /** Card count of the series, printed as `014/412`. */
@@ -51,6 +54,7 @@ export const TcgCard = forwardRef<HTMLDivElement, TcgCardProps>(function TcgCard
     rarity = card.rarity,
     finish = "standard",
     serial = null,
+    editions,
     down = false,
     total,
     tilt = 1,
@@ -68,6 +72,7 @@ export const TcgCard = forwardRef<HTMLDivElement, TcgCardProps>(function TcgCard
   const info = RARITY_INFO[rarity];
   const fit = fitCard(card, layoutOf(finish));
   const label = finishLabel(finish, serial);
+  const edition = editions?.[0] ? editionOf(editions[0]) : undefined;
   const tabbable = focusable ?? Boolean(onClick);
   const setRef = (node: HTMLDivElement | null) => {
     inner.current = node;
@@ -90,7 +95,7 @@ export const TcgCard = forwardRef<HTMLDivElement, TcgCardProps>(function TcgCard
       data-finish={finish}
       role={onClick ? "button" : "img"}
       tabIndex={tabbable ? 0 : undefined}
-      aria-label={`${card.name}, ${info.label}${label ? `, ${label}` : ""}${down ? ", face down" : ""}`}
+      aria-label={`${card.name}, ${info.label}${label ? `, ${label}` : ""}${edition ? `, ${edition.name}` : ""}${down ? ", face down" : ""}`}
       style={style}
       onClick={onClick}
       onKeyDown={onKeyDown}
@@ -121,7 +126,11 @@ export const TcgCard = forwardRef<HTMLDivElement, TcgCardProps>(function TcgCard
               <div className="tcg-art">
                 <img src={cardArtUrl(card.art)} alt="" draggable={false} loading="lazy" decoding="async" />
                 <div className="tcg-art-holo" />
-                {card.firstEdition && <span className="tcg-c-first">1st</span>}
+                {edition && (
+                  <span className="tcg-c-first" data-edition={edition.kind}>
+                    {edition.short}
+                  </span>
+                )}
                 <span className="tcg-c-mat">{card.material}</span>
               </div>
               <div className="tcg-c-body">

@@ -107,8 +107,15 @@ export const SEASONAL_LEVEL = 19;
  * The table. A number is "from this level"; a list is any-of. Refit for the 2.39 level curve
  * (`xpForLevel(n) = 12 (n² - 1)`): levels 1 to 6 kept their gates (the median active person is
  * about level 6), everything above was squeezed from 7..30 onto 7..22, so the top of the board
- * (about level 21) wears nearly everything and the crown sits at 22. The first handful arrive in the
- * first days (level 5 is 288 XP); the showpieces (wizard hat, crown, flames, halo) take months.
+ * (about level 21) wears nearly everything from that fit and the crown sits at 22. The first handful
+ * arrive in the first days (level 5 is 288 XP); the showpieces (wizard hat, crown, flames, halo) take
+ * months.
+ *
+ * 2.43 refit to a full year of real XP (about 33 people over 5 months, scaled by 2.4): the median
+ * person ends a year near level 6, the 80th percentile near 15, the top near 32. Levels 2 to 7 were
+ * already full from the released table, so the p243 looks pack starts at 8 and fills the middle
+ * (8 to 22) and the long top (23 to 35, by showiness), with a few goals at 40 and 50. Released values
+ * may only move down, never up (`tests/unlock-no-raise.test.ts` holds the released levels).
  */
 const TABLE: { [F in UnlockField]: Record<ValueOf<F>, Entry> } = {
   color: free("color"),
@@ -117,7 +124,13 @@ const TABLE: { [F in UnlockField]: Record<ValueOf<F>, Entry> } = {
   shoes_color: free("shoes_color"),
   skin: free("skin"),
   face: free("face"),
-  brows: free("brows"),
+  brows: {
+    ...free("brows"),
+    // Looks pack (p243).
+    wavy: 8,
+    slit: 14,
+    bolt: 27,
+  },
   nose: free("nose"),
   cheeks: {
     ...free("cheeks"),
@@ -161,6 +174,12 @@ const TABLE: { [F in UnlockField]: Record<ValueOf<F>, Entry> } = {
     wide: 3,
     sparkle: 5,
     star: 7,
+    // Looks pack (p243).
+    squint: 1,
+    cross: 1,
+    pixel: 9,
+    hearts: 12,
+    spiral: 23,
   },
   mouth: {
     smile: 1,
@@ -176,6 +195,12 @@ const TABLE: { [F in UnlockField]: Record<ValueOf<F>, Entry> } = {
     cat: 2,
     tongue: 3,
     fang: 4,
+    // Looks pack (p243).
+    buck: 1,
+    wavy: 1,
+    kiss: 10,
+    braces: 11,
+    zip: 17,
   },
   hair: {
     none: 1,
@@ -203,6 +228,29 @@ const TABLE: { [F in UnlockField]: Record<ValueOf<F>, Entry> } = {
     "space-buns": 3,
     spiky: 4,
     mohawk: 9,
+    // Looks pack (p243).
+    bowl: 1,
+    mullet: 1,
+    shag: 1,
+    "low-bun": 1,
+    "half-up": 1,
+    "side-ponytail": 8,
+    "flat-top": 11,
+    swoop: 12,
+    hime: 14,
+    "halo-braid": 19,
+    ringlets: 25,
+    liberty: 31,
+    "crew-cut": 1,
+    "french-crop": 1,
+    "textured-fringe": 1,
+    "fade-curls": 1,
+    twists: 1,
+    "line-up": 1,
+    bedhead: 9,
+    "waves-360": 1,
+    "faux-hawk": 16,
+    pompadour: 20,
   },
   hair_color: {
     "#1b1612": 1,
@@ -258,6 +306,17 @@ const TABLE: { [F in UnlockField]: Record<ValueOf<F>, Entry> } = {
     jersey: 2,
     puffer: 3,
     raincoat: 4,
+    // Looks pack (p243).
+    tracksuit: 1,
+    hawaiian: 1,
+    sailor: 1,
+    hivis: 1,
+    coverall: 9,
+    biker: 13,
+    kimono: 17,
+    tuxedo: 23,
+    spacesuit: 30,
+    armor: 35,
   },
   pants: {
     none: 1,
@@ -334,6 +393,17 @@ const TABLE: { [F in UnlockField]: Record<ValueOf<F>, Entry> } = {
     grad: [level(10), badge("beres")],
     horns: 13,
     halo: [level(17), badge("pemburu-rahasia")],
+    // Looks pack (p243).
+    caping: 1,
+    blangkon: 1,
+    earflap: 1,
+    propeller: 10,
+    "frog-hat": 12,
+    "mushroom-cap": 15,
+    pirate: 20,
+    "moto-helmet": 24,
+    jester: 27,
+    viking: 33,
   },
   // Everyday glasses are free: people wear their own.
   glasses: {
@@ -349,6 +419,15 @@ const TABLE: { [F in UnlockField]: Record<ValueOf<F>, Entry> } = {
     goggles: 7,
     visor: 7,
     monocle: [level(12), badge("sap-ahli")],
+    // Looks pack (p243).
+    nerd: 1,
+    tinted: 1,
+    wraparound: 1,
+    threed: 9,
+    swirl: 14,
+    shutter: 18,
+    pixel: 25,
+    scouter: 32,
   },
   extra: {
     none: 1,
@@ -372,8 +451,34 @@ const TABLE: { [F in UnlockField]: Record<ValueOf<F>, Entry> } = {
     guitar: 7,
     medal: [level(14), badge("juara-harian")],
     wings: [level(18), badge("hantu-lobi")],
+    // Looks pack (p243).
+    coffee: 1,
+    bouquet: 1,
+    walkie: 1,
+    balloon: 8,
+    sash: 11,
+    parrot: 16,
+    shield: 21,
+    katana: 26,
+    butterfly: 29,
+    jetpack: 40,
   },
-  pet: { none: 1, cat: 5, dog: 5, duck: 7, rabbit: 9, fox: 11, penguin: 14, bot: 17, slime: 19 },
+  pet: {
+    none: 1,
+    cat: 5,
+    dog: 5,
+    duck: 7,
+    rabbit: 9,
+    fox: 11,
+    penguin: 14,
+    bot: 17,
+    slime: 19,
+    frog: 8,
+    turtle: 13,
+    owl: 21,
+    ghost: 28,
+    dragon: 40,
+  },
   aura: {
     none: 1,
     glow: 6,
@@ -383,6 +488,11 @@ const TABLE: { [F in UnlockField]: Record<ValueOf<F>, Entry> } = {
     sparkle: 15,
     snow: 16,
     flames: 21,
+    // Looks pack (p243).
+    bubbles: 9,
+    petals: 18,
+    orbit: 30,
+    lightning: 50,
   },
 };
 

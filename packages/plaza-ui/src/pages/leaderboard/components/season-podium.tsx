@@ -2,7 +2,7 @@ import type { BoardDivision, BoardPerson, QuarterId, QuarterInfo, SeasonTrophy }
 import { Trophy } from "lucide-react";
 import type { CSSProperties } from "react";
 import { Badge } from "../../../components/ui/badge";
-import { PeopleStyles, PersonName as StyledPersonName } from "../../../components/cosmetics";
+import { PeopleStyles, PersonName as StyledPersonName, PersonTitle } from "../../../components/cosmetics";
 import { OpenProfile } from "../../../features/profiles/profile-popup";
 import { PersonAvatar } from "../../../components/person-avatar";
 import { cn } from "../../../lib/utils";
@@ -51,6 +51,7 @@ function PodiumSpot({ person, slot }: { person: BoardPerson | undefined; slot: 0
           <span className="w-full truncate text-13 font-semibold sm:text-14">
             <StyledPersonName sub={person.sub}>{person.name}</StyledPersonName>
           </span>
+          <PersonTitle sub={person.sub} className="w-full" />
           <span className="text-12 text-secondary tabular-nums">{person.xp.toLocaleString("en-US")} XP</span>
           <span className="flex items-center gap-1">
             {person.is_me && <Badge className="font-regular">You</Badge>}

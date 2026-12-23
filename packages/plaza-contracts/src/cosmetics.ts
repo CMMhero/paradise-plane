@@ -9,8 +9,10 @@ import { CARD_COUNTS as C, UNLOCK_LEVELS as L, rule, type UnlockRule } from "./c
  * side (the CSS each id paints) lives in plaza-ui (`components/cosmetics`), keyed by these ids, so
  * Space can render the same names later from `PublicCard.styles`.
  *
- * Every item states its requirement with the shared rules (`collection-unlocks.ts`); thresholds
- * come from `UNLOCK_LEVELS` and `CARD_COUNTS`, never from literals here.
+ * Every item states its requirement with the shared rules (`collection-unlocks.ts`). Released items
+ * name their thresholds from `UNLOCK_LEVELS` and `CARD_COUNTS`; items added in 2.43 fill the odd
+ * levels between those tiers with plain numbers, so the middle and the top of a year have a step at
+ * almost every level. A released item's level may only go down (`tests/unlock-no-raise.test.ts`).
  */
 
 export const COSMETIC_KINDS = ["border", "name_style", "card_style", "background"] as const;
@@ -59,6 +61,15 @@ export const AVATAR_BORDERS: readonly CosmeticDef[] = [
   item("season-top10", "Season top 10", "rare", rule.seasonRank(10), { seasonal: true }),
   item("season-podium", "Season podium", "epic", rule.seasonRank(3), { seasonal: true }),
   item("season-champion", "Season champion", "mythic", rule.seasonRank(1), { seasonal: true, animated: true }),
+  // Looks pack (p243).
+  item("hazard", "Hazard tape", "common", rule.always()),
+  item("rope", "Rope knot", "common", rule.always()),
+  item("stitch", "Stitched leather", "uncommon", rule.level(9)),
+  item("double", "Twin rings", "uncommon", rule.level(13)),
+  item("flange", "Bolted flange", "rare", rule.level(17)),
+  item("sakura", "Sakura wreath", "epic", rule.level(L.showpiece)),
+  item("radar", "Radar sweep", "legendary", rule.level(31), { animated: true }),
+  item("voltage", "High voltage", "mythic", rule.level(L.eternal), { animated: true }),
 ];
 
 /** How the person's name is written. `plain` is the default. */
@@ -80,6 +91,57 @@ export const NAME_STYLES: readonly CosmeticDef[] = [
   item("rainbow", "Rainbow", "mythic", [rule.level(L.showpiece), rule.cards(C.museum)], { animated: true }),
   item("season-runner", "Season podium", "epic", rule.seasonRank(2), { seasonal: true }),
   item("season-champion", "Season champion", "mythic", rule.seasonRank(1), { seasonal: true, animated: true }),
+  // Looks pack (p243).
+  item("marker", "Highlighter", "common", rule.always()),
+  item("comic", "Comic pop", "common", rule.always()),
+  item("stencil", "Stencil", "uncommon", rule.level(L.veteran)),
+  item("candy", "Candy stripes", "rare", rule.level(15)),
+  item("chrome", "Chrome", "legendary", rule.level(33)),
+  item("glitch", "Glitch", "mythic", rule.level(L.ascendant), { animated: true }),
+];
+
+/*
+ * Titles: a short line under the name (lobby tag, profile, leaderboard rows), one at a time or
+ * `none`. Not a `COSMETIC_KINDS` entry: titles stay out of the Collection book, the showcase and
+ * completion, but follow the same rules, grandfathering and server check as the styles.
+ */
+const title = (id: string, name: string, rarity: Rarity, unlock: UnlockRule) => item(id, name, rarity, unlock);
+const earned = (id: string, name: string, rarity: Rarity, code: string) =>
+  title(id, name, rarity, rule.achievement(code));
+
+export const TITLES: readonly CosmeticDef[] = [
+  title("none", "No title", "common", rule.always()),
+  title("fresh-off-the-mill", "Fresh Off the Mill", "common", rule.always()),
+  title("coffee-pressure-tester", "Coffee Pressure Tester", "common", rule.always()),
+  title("spare-gasket", "Spare Gasket", "common", rule.always()),
+  title("thread-tape-enthusiast", "Thread Tape Enthusiast", "common", rule.level(L.early)),
+  title("elbow-grease", "Elbow Grease Supplier", "common", rule.level(L.settled)),
+  title("tee-junction", "Human Tee Junction", "common", rule.level(L.keen)),
+  title("reply-all-survivor", "Reply-All Survivor", "uncommon", rule.level(L.skilled)),
+  title("flange-whisperer", "Flange Whisperer", "uncommon", rule.level(L.expert)),
+  title("meeting-reducer", "Meeting Reducer", "uncommon", rule.level(13)),
+  title("weld-inspector", "Unofficial Weld Inspector", "uncommon", rule.level(15)),
+  title("schedule-80", "Schedule 80 Thinker", "rare", rule.level(17)),
+  title("torque-boss", "Torque Boss", "rare", rule.level(19)),
+  title("head-of-reducers", "Head of Reducers", "rare", rule.level(21)),
+  title("pipe-dream-architect", "Pipe Dream Architect", "epic", rule.level(23)),
+  title("chief-flange-officer", "Chief Flange Officer", "epic", rule.level(L.summit)),
+  title("mill-certified", "Mill Certified Legend", "legendary", rule.level(29)),
+  title("pressure-rated", "Pressure Rated 2500#", "legendary", rule.level(32)),
+  title("grandmaster-of-gaskets", "Grandmaster of Gaskets", "mythic", rule.level(L.ascendant)),
+  title("the-last-bolt", "The Last Bolt", "mythic", rule.level(L.eternal)),
+  earned("closer", "Ticket Closer", "uncommon", "beres"),
+  earned("deadline-tamer", "Deadline Tamer", "uncommon", "tepat-waktu"),
+  earned("leak-stopper", "Leak Stopper", "rare", "sigap-darurat"),
+  earned("heavy-wall", "Heavy Wall", "rare", "angkat-berat"),
+  earned("team-coupling", "Team Coupling", "uncommon", "kerja-bareng"),
+  earned("first-shift", "First Shift Ghost", "rare", "pagi-buta"),
+  earned("sap-sorcerer", "SAP Sorcerer", "epic", "sap-ahli"),
+  earned("pantry-broadcaster", "Pantry Broadcaster", "uncommon", "tukang-ngobrol"),
+  earned("lobby-ghost", "Resident Lobby Ghost", "rare", "hantu-lobi"),
+  earned("secret-inspector", "Secret Inspector", "epic", "pemburu-rahasia"),
+  earned("straight-down-the-pipe", "Straight Down the Pipe", "epic", "hole-in-one"),
+  earned("aquarium-warden", "Aquarium Warden", "rare", "penjaga-akuarium"),
 ];
 
 /** The frame and effect of the profile card. `default` is the card as it was. */
@@ -112,6 +174,13 @@ export const PROFILE_BACKGROUNDS: readonly CosmeticDef[] = [
   item("aurora", "Aurora", "epic", rule.level(L.champion), { animated: true }),
   item("starfield", "Starfield", "legendary", [rule.level(L.legend), rule.cards(C.museum)], { animated: true }),
   item("season-champion", "Season champion", "mythic", rule.seasonRank(1), { seasonal: true, animated: true }),
+  // Plaza themes (p243): one per lobby theme (`lobby-themes.ts`), spread from level 3 to 20.
+  item("night", "Night shift", "common", rule.level(L.early)),
+  item("rain", "Rainy window", "uncommon", rule.level(L.settled), { animated: true }),
+  item("sakura", "Sakura", "uncommon", rule.level(L.seasoned), { animated: true }),
+  item("sunset", "Sunset", "rare", rule.level(L.expert)),
+  item("arcade", "Retro arcade", "rare", rule.level(15)),
+  item("cyber", "Cyber grid", "epic", rule.level(L.mythic), { animated: true }),
 ];
 
 export const COSMETICS: Record<CosmeticKind, readonly CosmeticDef[]> = {
@@ -134,6 +203,12 @@ export const NameStyleId = z.enum(ids("name_style"));
 export const CardStyleId = z.enum(ids("card_style"));
 export const ProfileBackgroundId = z.enum(ids("background"));
 
+export const TitleId = z.enum(TITLES.map((def) => def.id) as [string, ...string[]]);
+export const titleDef = (id: string): CosmeticDef | undefined => TITLES.find((def) => def.id === id);
+/** The words shown under a name; null for `none` and unknown ids. */
+export const titleText = (id: string | null | undefined): string | null =>
+  !id || id === "none" ? null : (titleDef(id)?.name ?? null);
+
 export const cosmeticDef = (kind: CosmeticKind, id: string): CosmeticDef | undefined =>
   COSMETICS[kind].find((def) => def.id === id);
 
@@ -143,18 +218,22 @@ export const EquippedStyles = z.object({
   name_style: NameStyleId,
   card_style: CardStyleId,
   background: ProfileBackgroundId,
+  title: TitleId,
 });
 export type EquippedStyles = z.infer<typeof EquippedStyles>;
 
-export const DEFAULT_STYLES: EquippedStyles = { ...COSMETIC_DEFAULTS };
+export const DEFAULT_STYLES: EquippedStyles = { ...COSMETIC_DEFAULTS, title: "none" };
 
 /** A stored row made whole: an id dropped from a list falls back to its default on its own. */
-export function normalizeStyles(stored: Partial<Record<CosmeticKind, string | null | undefined>>): EquippedStyles {
+export function normalizeStyles(
+  stored: Partial<Record<keyof EquippedStyles, string | null | undefined>>,
+): EquippedStyles {
   return {
     border: AvatarBorderId.safeParse(stored.border).data ?? DEFAULT_STYLES.border,
     name_style: NameStyleId.safeParse(stored.name_style).data ?? DEFAULT_STYLES.name_style,
     card_style: CardStyleId.safeParse(stored.card_style).data ?? DEFAULT_STYLES.card_style,
     background: ProfileBackgroundId.safeParse(stored.background).data ?? DEFAULT_STYLES.background,
+    title: TitleId.safeParse(stored.title).data ?? DEFAULT_STYLES.title,
   };
 }
 

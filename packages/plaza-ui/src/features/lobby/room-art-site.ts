@@ -522,7 +522,8 @@ export function hoseCabinet(p: Paint, x: number, y: number) {
 
 /**
  * A run of light-wood bench desk through a row of desks (each desk still paints its own top over
- * it), its ends rounded off, a frosted glass screen along the back.
+ * it), its ends rounded off, a frosted glass modesty screen along the front: the chairs sit behind
+ * the run, facing the room (v2.43).
  */
 export function deskRun(p: Paint, x0: number, x1: number, y: number) {
   const top = y - 60;
@@ -537,10 +538,11 @@ export function deskRun(p: Paint, x0: number, x1: number, y: number) {
     c.quadraticCurveTo(x0, top, x0 + 18, top);
     c.closePath();
   });
-  // The frosted screen and its steel top rail.
-  p.box(x0 + 14, top - 12, x1 - x0 - 28, 12, "rgba(215,232,238,0.55)", 2);
-  p.rect(x0 + 14, top - 13, x1 - x0 - 28, 1.6, STEEL);
-  if (p.rich) for (let sx = x0 + 60; sx < x1 - 30; sx += 96) p.rect(sx, top - 12, 1.4, 12, "rgba(120,140,150,0.5)");
+  // The frosted screen hung along the front edge and its steel bottom rail.
+  const screen = top + 38;
+  p.box(x0 + 14, screen, x1 - x0 - 28, 10, "rgba(215,232,238,0.55)", 2);
+  p.rect(x0 + 14, screen + 9.4, x1 - x0 - 28, 1.6, STEEL);
+  if (p.rich) for (let sx = x0 + 60; sx < x1 - 30; sx += 96) p.rect(sx, screen, 1.4, 10, "rgba(120,140,150,0.5)");
 }
 
 /** A small round blue office bin. */

@@ -6,7 +6,7 @@ import { describe, expect, test } from "vite-plus/test";
 import { GameXpNote } from "../components/games/result-dialog";
 import { freshXp, levelParts, newestWritten, toNextLevel } from "../lib/xp";
 import { PeopleList } from "./leaderboard/components/people-list";
-import { GrantRow, LevelCard } from "./xp-page";
+import { GrantRow, HeldItems, LevelCard } from "./xp-page";
 
 const text = (html: string) =>
   html
@@ -117,6 +117,26 @@ describe("recent XP rows", () => {
     expect(html).toContain("Finished work");
     expect(html).not.toMatch(/divide-|border-[tb]\b/);
     expect(text(html).trim().endsWith("+150 XP")).toBe(true);
+  });
+});
+
+describe("waiting XP", () => {
+  test("says what each item needs, and is gone when nothing waits", () => {
+    const item = { issue_ref: "PLZ-9", issue_name: "Paint the wall", finished_at: "2026-12-10T03:00:00Z" };
+    const shown = text(
+      renderToStaticMarkup(
+        <HeldItems
+          items={[
+            { ...item, hold: "description", xp: null },
+            { ...item, hold: "daily_hours", xp: 40 },
+          ]}
+        />,
+      ),
+    );
+    expect(shown).toContain("Write what you did in the description");
+    expect(shown).toContain("explain it in a comment on the item");
+    expect(shown).toContain("40 XP");
+    expect(renderToStaticMarkup(<HeldItems items={[]} />)).toBe("");
   });
 });
 

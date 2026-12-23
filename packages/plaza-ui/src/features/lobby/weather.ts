@@ -12,10 +12,15 @@ import { hashSeed, rand } from "./pets";
  */
 
 let current: OfficeWeather = CLEAR_WEATHER;
+/** The weather the viewer's Plaza theme shows instead (lobby-theme.ts); null shows the real feed. */
+let themed: OfficeWeather | null = null;
 export const setWeather = (next: OfficeWeather): void => {
   current = next;
 };
-export const currentWeather = (): OfficeWeather => current;
+export const setThemeWeather = (next: OfficeWeather | null): void => {
+  themed = next;
+};
+export const currentWeather = (): OfficeWeather => themed ?? current;
 
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
 

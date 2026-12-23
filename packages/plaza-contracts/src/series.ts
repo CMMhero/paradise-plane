@@ -1,4 +1,5 @@
 import { COLLECTIONS, SERIES_1, ART_SPECS, type CardDef, type CollectionId } from "./cards.ts";
+import { ART_SPECS_3, SERIES_3 } from "./cards-series3.ts";
 import { ART_SPECS_2, SERIES_2, SERIES_2_COLLECTIONS } from "./cards-series2.ts";
 
 /*
@@ -43,6 +44,16 @@ export const SERIES: readonly SeriesDef[] = [
     collections: SERIES_2_COLLECTIONS,
     cards: SERIES_2,
     artSpecs: ART_SPECS_2,
+  },
+  {
+    id: "s3",
+    prefix: "S3-",
+    name: "Series 3: Exotic Service",
+    released: true,
+    // Files under the Series 1 collections.
+    collections: [],
+    cards: SERIES_3,
+    artSpecs: ART_SPECS_3,
   },
 ];
 

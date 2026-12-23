@@ -147,6 +147,51 @@
   box-shadow: 0 0 12px 2px #f0b94aaa;
 }
 
+.pz-border--hazard {
+  --pz-paint: repeating-linear-gradient(45deg, #f5c518 0 5px, #16161a 5px 10px);
+}
+.pz-border--rope {
+  --pz-paint: repeating-conic-gradient(#d9b36c 0 9deg, #8a5a2b 9deg 14deg, #b98a46 14deg 18deg);
+}
+.pz-border--stitch {
+  --pz-paint: repeating-conic-gradient(#7c3f1d 0 12deg, #f4e6c4 12deg 18deg);
+  box-shadow:
+    0 0 0 2px #7c3f1d,
+    inset 0 0 0 1px #7c3f1d;
+}
+.pz-border--double {
+  --pz-paint: linear-gradient(150deg, #5eead4, #0f766e);
+  margin: 4px;
+  outline: 2px solid #14b8a6;
+  outline-offset: 2px;
+}
+.pz-border--flange {
+  --pz-paint: repeating-conic-gradient(from -6deg, #262b33 0 12deg, transparent 12deg 45deg), var(--pz-silver-metal);
+  box-shadow: 0 0 0 1px #4b5563;
+}
+.pz-border--sakura {
+  --pz-paint:
+    repeating-conic-gradient(#fff1f6 0 8deg, transparent 8deg 30deg),
+    repeating-conic-gradient(from 15deg, #be185d 0 10deg, #f9a8d4 10deg 30deg);
+  box-shadow: 0 0 8px 1px #f9a8d4aa;
+}
+.pz-border--radar {
+  --pz-paint: conic-gradient(from var(--pz-a), #052e16 0 45%, #16a34a 80%, #bbf7d0 99%, #052e16);
+  animation: pz-spin 2.4s linear infinite;
+  box-shadow: 0 0 8px 1px #22c55e88;
+}
+.pz-border--voltage {
+  --pz-paint: repeating-conic-gradient(
+    from var(--pz-a),
+    #fde047 0 5deg,
+    #1d4ed8 9deg 22deg,
+    #e0f2fe 25deg,
+    #fde047 30deg
+  );
+  animation: pz-spin 6s linear infinite;
+  box-shadow: 0 0 12px 3px #60a5faaa;
+}
+
 @keyframes pz-spin {
   to {
     --pz-a: 360deg;
@@ -257,6 +302,75 @@
 }
 [data-theme*="dark"] .pz-name--season-champion {
   background-image: linear-gradient(110deg, #f0b94a 20%, #fff7d1 40%, #ffd45c 55%, #f0b94a 80%);
+}
+
+.pz-name--marker {
+  background: linear-gradient(transparent 52%, #fde04799 52% 92%, transparent 92%);
+  padding: 0 0.2em;
+  box-decoration-break: clone;
+}
+.pz-name--comic {
+  font-family: "Comic Sans MS", "Comic Neue", "Chalkboard SE", cursive;
+  font-weight: 700;
+  color: var(--pz-t-ember);
+  text-shadow:
+    1px 1px 0 #fde047,
+    2px 2px 0 #1f2430;
+}
+.pz-name--stencil {
+  font-family: Impact, "Arial Narrow", sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  background-image: repeating-linear-gradient(90deg, var(--pz-t-terminal) 0 7px, transparent 7px 8.5px);
+  background-clip: text;
+  -webkit-background-clip: text;
+}
+.pz-name--candy,
+.pz-name--chrome {
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  -webkit-background-clip: text;
+}
+.pz-name--candy {
+  font-weight: 800;
+  background-image: repeating-linear-gradient(-45deg, #db2777 0 4px, #f9a8d4 4px 8px);
+}
+.pz-name--chrome {
+  font-weight: 800;
+  background-image: linear-gradient(180deg, #64748b 0 18%, #cbd5e1 40%, #1e293b 52%, #64748b 75%, #94a3b8);
+}
+[data-theme*="dark"] .pz-name--chrome {
+  background-image: linear-gradient(180deg, #ffffff 0 30%, #94a3b8 50%, #475569 55%, #e2e8f0 80%, #ffffff);
+}
+.pz-name--glitch {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-weight: 700;
+  text-shadow:
+    -2px 0 #ff2d75,
+    2px 0 #00d5ff;
+  animation: pz-glitch 1.6s steps(2, jump-none) infinite;
+}
+
+@keyframes pz-glitch {
+  0%,
+  72% {
+    text-shadow:
+      -2px 0 #ff2d75,
+      2px 0 #00d5ff;
+  }
+  80% {
+    text-shadow:
+      3px -1px #ff2d75,
+      -3px 1px #00d5ff;
+  }
+  90% {
+    text-shadow:
+      -4px 1px #00d5ff,
+      1px -1px #ff2d75;
+  }
 }
 
 @keyframes pz-text-slide {
@@ -451,7 +565,72 @@
     linear-gradient(135deg, #f0b94a66, #ff9ad566 50%, #6bd3ff66);
   animation: pz-fx-slide 5s linear infinite;
 }
+/* Plaza themes (p243): one per lobby theme. Dark enough behind the card that it stays readable in
+   light and dark, since the card itself keeps Space's surface colour. */
+.pz-bg--night {
+  background:
+    radial-gradient(circle at 82% 18%, #fff6d6 0 9px, #fff6d633 10px, transparent 26px),
+    radial-gradient(1.2px 1.2px at 18% 26%, #fff 50%, transparent) 0 0 / 120px 90px,
+    radial-gradient(1px 1px at 62% 58%, #dfe6ff 50%, transparent) 0 0 / 120px 90px,
+    linear-gradient(180deg, #141a3a, #2b3366 70%, #3a4378);
+}
+.pz-bg--rain {
+  background:
+    repeating-linear-gradient(103deg, transparent 0 13px, #e6efff30 13px 14px, transparent 14px 31px) 0 0 / 62px 62px,
+    linear-gradient(180deg, #8d97a6, #5b6b7d);
+  animation: pz-rain 0.9s linear infinite;
+}
+.pz-bg--sakura {
+  background:
+    radial-gradient(ellipse 5px 3px, #f472b6cc 60%, transparent 70%) 0 0 / 54px 54px,
+    radial-gradient(ellipse 4px 2.5px, #fbcfe8 60%, transparent 70%) 27px 20px / 54px 54px,
+    radial-gradient(ellipse 3px 2px, #f9a8d4 60%, transparent 70%) 12px 38px / 54px 54px,
+    linear-gradient(170deg, #fff4f8, #ffd6e4 60%, #f7a1c0);
+  animation: pz-petals 9s linear infinite;
+}
+.pz-bg--sunset {
+  background:
+    radial-gradient(circle at 50% 78%, #ffe29a 0 18px, #ffb35c66 30px, transparent 60px),
+    linear-gradient(180deg, #ffb35c, #f06a7c 55%, #7b3f8f);
+}
+.pz-bg--arcade {
+  background:
+    repeating-linear-gradient(180deg, #00000038 0 1px, transparent 1px 4px),
+    linear-gradient(90deg, #ff4fb433 1px, transparent 1px) 0 0 / 24px 24px,
+    linear-gradient(180deg, #2a1450, #46207a 60%, #ff4fb466);
+}
+.pz-bg--cyber {
+  background:
+    linear-gradient(#00e5ff40 1px, transparent 1px) 0 0 / 22px 22px,
+    linear-gradient(90deg, #ff2bd633 1px, transparent 1px) 0 0 / 22px 22px,
+    linear-gradient(180deg, #0b1030, #141a52);
+  animation: pz-grid 6s linear infinite;
+}
 
+@keyframes pz-rain {
+  to {
+    background-position:
+      -14px 62px,
+      0 0;
+  }
+}
+@keyframes pz-petals {
+  to {
+    background-position:
+      54px 54px,
+      81px 74px,
+      66px 92px,
+      0 0;
+  }
+}
+@keyframes pz-grid {
+  to {
+    background-position:
+      0 22px,
+      0 0,
+      0 0;
+  }
+}
 @keyframes pz-confetti {
   to {
     background-position:

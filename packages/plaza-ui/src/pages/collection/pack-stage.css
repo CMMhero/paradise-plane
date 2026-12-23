@@ -1029,3 +1029,25 @@
 :root[data-gerak="kurangi"] .tcg-pack .tcg-pk::after {
   animation: none !important;
 }
+
+/* Above mythic: the same spin-in, slower, ending in the tier's own glow. */
+.tcg-stack .tcg-card.tcg-enter-exotic {
+  animation:
+    tcg-enterMyth 2.6s cubic-bezier(0.3, 0.7, 0.2, 1) both,
+    tcg-glowExotic 1.2s 2.6s ease-out forwards;
+}
+.tcg-stack .tcg-card.tcg-enter-class2500 {
+  animation:
+    tcg-enterMyth 3s cubic-bezier(0.3, 0.7, 0.2, 1) both,
+    tcg-glowClass 1.2s 3s ease-out forwards;
+}
+@keyframes tcg-glowExotic {
+  to {
+    filter: drop-shadow(0 0 40px #2fd6c3);
+  }
+}
+@keyframes tcg-glowClass {
+  to {
+    filter: drop-shadow(0 0 48px #ff5a36);
+  }
+}

@@ -43,7 +43,13 @@ vi.mock("swr", () => ({
 import { usePlazaStyles } from "@/hooks/use-plaza-styles";
 import { PlazaAvatarBorder, PlazaName, PlazaProfileFrame } from "@/components/plaza/plaza-cosmetics";
 
-const FANCY: TPlazaStyles = { border: "legendary", name_style: "gold", card_style: "steel", background: "dots" };
+const FANCY: TPlazaStyles = {
+  border: "legendary",
+  name_style: "gold",
+  card_style: "steel",
+  background: "dots",
+  title: "none",
+};
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
 

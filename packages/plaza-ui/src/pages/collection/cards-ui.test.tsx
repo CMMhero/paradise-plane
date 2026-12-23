@@ -57,7 +57,7 @@ describe("pockets", () => {
           key: "a",
           card: gateValve,
           finish: "special",
-          owned: { card_id: gateValve.id, finish: "special", count: 2, first_at: "", serials: [12, 7] },
+          owned: { card_id: gateValve.id, finish: "special", count: 2, first_at: "", serials: [12, 7], editions: [] },
         }}
         total={412}
         onInspect={() => {}}

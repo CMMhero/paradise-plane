@@ -17,6 +17,7 @@ import {
   filterSlots,
   isFiltering,
   type CardFilter,
+  EDITION_FILTERS,
 } from "./book-filter";
 import { Chip, ChipGroup, FilterBar, SortSelect, type ChipOption } from "./filter-toolbar";
 import { useFilterState, type FilterCodec } from "./use-filter-state";
@@ -36,6 +37,8 @@ const FINISH_SHORT: Record<(typeof FINISH_ORDER)[number], string> = {
   holo: "Holo",
   special: "Special",
   rainbow: "Rainbow",
+  heat: "Heat Tint",
+  xray: "Radiograph",
 };
 const RARITY_OPTIONS: readonly ChipOption<(typeof RARITY_ORDER)[number]>[] = RARITY_ORDER.map((r) => ({
   value: r,
@@ -45,6 +48,16 @@ const RARITY_OPTIONS: readonly ChipOption<(typeof RARITY_ORDER)[number]>[] = RAR
 const FINISH_OPTIONS: readonly ChipOption<(typeof FINISH_ORDER)[number]>[] = FINISH_ORDER.map((f) => ({
   value: f,
   label: FINISH_SHORT[f],
+}));
+const EDITION_LABEL: Record<(typeof EDITION_FILTERS)[number], string> = {
+  first: "First Edition",
+  event: "Event",
+  season: "Season",
+  numbered: "Numbered",
+};
+const EDITION_OPTIONS: readonly ChipOption<(typeof EDITION_FILTERS)[number]>[] = EDITION_FILTERS.map((e) => ({
+  value: e,
+  label: EDITION_LABEL[e],
 }));
 const COLLECTION_OPTIONS: readonly ChipOption<string>[] = COLLECTIONS.map((c) => ({ value: c.id, label: c.name }));
 const SERIES_OPTIONS: readonly ChipOption<string>[] = RELEASED_SERIES.map((s) => ({ value: s.id, label: s.name }));
@@ -109,6 +122,12 @@ export function CardFilterBar({ state }: { state: CardFilterState }) {
         options={FINISH_OPTIONS}
         selected={filter.finish}
         onChange={(finish) => patch({ finish })}
+      />
+      <ChipGroup
+        label="Edition"
+        options={EDITION_OPTIONS}
+        selected={filter.edition}
+        onChange={(edition) => patch({ edition })}
       />
       {SERIES_OPTIONS.length > 1 && (
         <ChipGroup

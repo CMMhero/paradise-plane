@@ -5,7 +5,7 @@
  * See the LICENSE file for details.
  *
  * Apa yang dipakai tiap orang dari Collection Plaza (bingkai avatar, gaya nama,
- * bingkai kartu, latar kartu), lewat `GET /plaza/api/collection/styles?sub=a&sub=b`
+ * bingkai kartu, latar kartu, gelar), lewat `GET /plaza/api/collection/styles?sub=a&sub=b`
  * (paling banyak 100 sub per request, dijaga fitur `arena`). `sub` = id pengguna Space.
  *
  * Avatar tersebar di seluruh halaman dan masing-masing meminta gayanya sendiri,
@@ -20,6 +20,7 @@ export type TPlazaStyles = {
   name_style: string;
   card_style: string;
   background: string;
+  title: string;
 };
 
 /** Sama dengan `COSMETIC_DEFAULTS` Plaza: tampilan biasa, tanpa chunk kosmetik. */
@@ -28,6 +29,7 @@ export const PLAZA_DEFAULT_STYLES: Readonly<TPlazaStyles> = Object.freeze({
   name_style: "plain",
   card_style: "default",
   background: "none",
+  title: "none",
 });
 
 /** Batas server (`MAX_STYLE_SUBS`). */
@@ -55,6 +57,7 @@ export const parsePlazaStyle = (raw: unknown): TPlazaStyles => {
     name_style: pick(value.name_style, PLAZA_DEFAULT_STYLES.name_style),
     card_style: pick(value.card_style, PLAZA_DEFAULT_STYLES.card_style),
     background: pick(value.background, PLAZA_DEFAULT_STYLES.background),
+    title: pick(value.title, PLAZA_DEFAULT_STYLES.title),
   };
 };
 
@@ -69,7 +72,8 @@ export const isDefaultPlazaStyles = (styles: TPlazaStyles) =>
   styles.border === PLAZA_DEFAULT_STYLES.border &&
   styles.name_style === PLAZA_DEFAULT_STYLES.name_style &&
   styles.card_style === PLAZA_DEFAULT_STYLES.card_style &&
-  styles.background === PLAZA_DEFAULT_STYLES.background;
+  styles.background === PLAZA_DEFAULT_STYLES.background &&
+  styles.title === PLAZA_DEFAULT_STYLES.title;
 
 type TGetToken = (options?: { forceRefresh?: boolean }) => Promise<string | null>;
 

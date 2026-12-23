@@ -569,6 +569,156 @@ function slime(ctx: Ctx, c: Companion, st: State) {
   ctx.restore();
 }
 
+function frog(ctx: Ctx, c: Companion, st: State) {
+  const walk = clamp01(c.stride + speedOf(st.pos) / 40) * (1 - st.sit);
+  const hop = Math.abs(Math.sin(st.phase * 0.5)) * 3.4 * walk;
+  const breath = c.reducedMotion ? 0 : Math.sin(c.t / 420) * 0.35;
+  shadow(ctx, 6, hop);
+  ctx.save();
+  ctx.translate(0, -hop);
+  const green = "#5fae45";
+  const shut = blinkAmount(c.now, c.seed);
+  oval(ctx, -4.2, -2 + hop * 0.25, 3.2, 2.2, shade(green, -0.18), -0.4);
+  volume(ctx, 0, -3.9, 5.6, 3.8, green);
+  oval(ctx, 1.2, -2.6, 3.6, 2 + breath, "#e6f2a8");
+  for (const [x, y] of [
+    [0.4, -7.8],
+    [4.2, -7.4],
+  ] as const) {
+    oval(ctx, x, y, 2, 2, green);
+    eye(ctx, x + 0.3, y - 0.2, 1, shut);
+  }
+  ctx.strokeStyle = "#2c5e1e";
+  ctx.lineWidth = 0.7;
+  ctx.beginPath();
+  ctx.moveTo(1.8, -4.8);
+  ctx.quadraticCurveTo(3.8, -3.8, 5.3, -5);
+  ctx.stroke();
+  for (const x of [-4.6, 2.8]) oval(ctx, x, -0.4, 2.2, 0.8, shade(green, -0.12));
+  ctx.restore();
+}
+
+function turtle(ctx: Ctx, c: Companion, st: State) {
+  const walk = clamp01(c.stride + speedOf(st.pos) / 40) * (1 - st.sit);
+  const s = Math.sin(st.phase) * walk;
+  const bob = Math.abs(s) * 0.4;
+  shadow(ctx, 7, bob);
+  const skin = "#8cc06a";
+  const shell = "#8a5a2b";
+  const tuck = st.sit * 1.8;
+  oval(ctx, -4.4 + s, -1.1, 1.7, 1.3, shade(skin, -0.1));
+  oval(ctx, 3.4 - s, -1.1, 1.7, 1.3, skin);
+  oval(ctx, 7 - tuck, -5.2 - bob + tuck, 2.7, 2.4, skin);
+  eye(ctx, 7.9 - tuck, -5.8 - bob + tuck, 0.65, blinkAmount(c.now, c.seed));
+  ctx.fillStyle = shell;
+  ctx.beginPath();
+  ctx.ellipse(-0.6, -2.6 - bob, 6.6, 6, 0, Math.PI, 0);
+  ctx.closePath();
+  ctx.fill();
+  oval(ctx, -0.6, -2.6 - bob, 6.8, 1.1, "#d9b36c");
+  for (const [x, y, r] of [
+    [-0.6, -6.4, 1.7],
+    [-4, -4.4, 1.3],
+    [2.8, -4.4, 1.3],
+  ] as const)
+    oval(ctx, x, y - bob, r, r * 0.85, "#b07a3c");
+  oval(ctx, -2.4, -7 - bob, 1.6, 0.7, "rgba(255,255,255,0.3)", -0.5);
+}
+
+function owl(ctx: Ctx, c: Companion, st: State) {
+  const walk = clamp01(c.stride + speedOf(st.pos) / 40) * (1 - st.sit);
+  // It flies when its person walks and perches when they stop.
+  const lift = walk * 5 + (c.reducedMotion ? 0 : Math.sin(c.t / 160) * walk);
+  shadow(ctx, 4.5, lift);
+  const brown = "#8a6440";
+  const flap = c.reducedMotion ? 0 : Math.sin(c.t / 90) * 0.7 * walk;
+  ctx.save();
+  ctx.translate(0, -lift);
+  for (const s of [-1, 1] as const) oval(ctx, s * 5, -5.6 - flap * 1.6, 1.9, 4, shade(brown, -0.16), s * (0.3 + flap));
+  volume(ctx, 0, -5.8, 4.8, 5.6, brown);
+  oval(ctx, 0.3, -3.9, 3, 3.2, "#e9d5ae");
+  for (const [x, y] of [
+    [-1, -4.6],
+    [1.4, -4],
+    [0, -2.6],
+  ] as const)
+    oval(ctx, x, y, 0.55, 0.4, "#a37b4e");
+  tri(ctx, -4.4, -9, -4.2, -13.6, -1.6, -10.8, shade(brown, -0.1));
+  tri(ctx, 4.4, -9, 4.2, -13.6, 1.6, -10.8, shade(brown, -0.1));
+  const shut = blinkAmount(c.now, c.seed);
+  for (const x of [-1.9, 2.3]) {
+    oval(ctx, x, -8.6, 2.2, 2.2, "#f4e6c4");
+    oval(ctx, x, -8.6, 1.4, 1.4, "#f2b705");
+    eye(ctx, x + 0.15, -8.6, 0.8, shut);
+  }
+  tri(ctx, -0.7, -7.3, 0.2, -5.2, 1.1, -7.3, "#e07a2a");
+  for (const x of [-1.6, 1.6]) oval(ctx, x, -0.4, 1.3, 0.6, "#e07a2a");
+  ctx.restore();
+}
+
+function ghost(ctx: Ctx, c: Companion, st: State) {
+  const t = c.reducedMotion ? 0 : c.t;
+  const float = 2.6 + Math.sin(t / 520) * 1.2 - st.sit * 0.8;
+  shadow(ctx, 4, float);
+  const y = -float;
+  ctx.fillStyle = "rgba(225,233,255,0.95)";
+  ctx.strokeStyle = "rgba(100,112,170,0.8)";
+  ctx.lineWidth = 0.8;
+  ctx.beginPath();
+  ctx.moveTo(-5, y - 1);
+  ctx.quadraticCurveTo(-6, y - 13, 0.4, y - 13);
+  ctx.quadraticCurveTo(6.4, y - 13, 5.6, y - 1);
+  // The wavy hem.
+  for (let i = 0; i < 4; i++) {
+    const x = 5.6 - (i + 1) * 2.65;
+    ctx.quadraticCurveTo(x + 1.33, y + (i % 2 ? -2.4 : 1.6) + Math.sin(t / 200 + i) * 0.5, x, y - 1);
+  }
+  ctx.fill();
+  ctx.stroke();
+  const shut = blinkAmount(c.now, c.seed);
+  eye(ctx, 0.3, y - 8, 0.95, shut);
+  eye(ctx, 3.3, y - 8, 0.95, shut);
+  oval(ctx, 2, y - 5.3, 0.9, 1.2, INK);
+  for (const x of [-1.4, 4.6]) oval(ctx, x, y - 6, 1, 0.6, PINK);
+}
+
+function dragon(ctx: Ctx, c: Companion, st: State) {
+  const walk = clamp01(c.stride + speedOf(st.pos) / 40) * (1 - st.sit);
+  const t = c.reducedMotion ? 0 : c.t;
+  const hover = (1.4 + Math.sin(t / 300)) * (1 - st.sit);
+  const flap = Math.sin(t / (walk > 0.3 ? 90 : 220)) * 0.35;
+  shadow(ctx, 6, hover);
+  const red = "#d5453a";
+  ctx.save();
+  ctx.translate(0, -hover);
+  // Tail with a spade tip.
+  ctx.strokeStyle = red;
+  ctx.lineWidth = 2;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(-3, -3);
+  ctx.bezierCurveTo(-8, -0.5, -10, -3, -9.4, -7 + Math.sin(t / 340));
+  ctx.stroke();
+  tri(ctx, -11.2, -6.6, -9.2, -10.4, -7.6, -6.4, "#f2b705");
+  // Wing.
+  ctx.save();
+  ctx.translate(-1.5, -6.5);
+  ctx.rotate(flap);
+  tri(ctx, 0, 0, -7.5, -8, 1.8, -5.6, shade(red, -0.22));
+  tri(ctx, 0, 0, -8.2, -3.2, -2, -4.6, shade(red, -0.22));
+  ctx.restore();
+  volume(ctx, -0.4, -4.4, 4.6, 3.8, red);
+  oval(ctx, 0.6, -3.4, 2.6, 2.4, "#f4cf8e");
+  for (const x of [-2.4, 2]) oval(ctx, x, -0.6, 1.6, 0.9, shade(red, -0.15));
+  tri(ctx, 1.4, -11.8, 0.4, -15, 3.4, -12.4, "#f4e6c4");
+  tri(ctx, 4.2, -12.2, 4.8, -15.2, 6, -11.6, "#f4e6c4");
+  volume(ctx, 3.6, -9.2, 3.4, 3, red);
+  oval(ctx, 6.4, -8.2, 2.3, 1.6, red);
+  oval(ctx, 7.7, -8.7, 0.4, 0.4, INK);
+  eye(ctx, 4.6, -10.1, 0.75, blinkAmount(c.now, c.seed));
+  ctx.restore();
+}
+
 // ---------------------------------------------------------------------------------------------
 // The companion
 
@@ -585,6 +735,11 @@ export function drawCompanion(ctx: Ctx, c: Companion): void {
   else if (c.pet === "duck") duck(ctx, c, st);
   else if (c.pet === "bot") bot(ctx, c, st);
   else if (c.pet === "penguin") penguin(ctx, c, st);
+  else if (c.pet === "frog") frog(ctx, c, st);
+  else if (c.pet === "turtle") turtle(ctx, c, st);
+  else if (c.pet === "owl") owl(ctx, c, st);
+  else if (c.pet === "ghost") ghost(ctx, c, st);
+  else if (c.pet === "dragon") dragon(ctx, c, st);
   else slime(ctx, c, st);
   ctx.restore();
 }
@@ -727,6 +882,35 @@ const leafAt = ({ ctx, t }: AuraCtx, i: number, front: boolean) => {
   leaf(ctx, o.x, R * 0.05 + o.y, 3.2 + (i % 2) * 0.6, a * 2 + i, i % 2 ? "#4fa66b" : "#7cc58a");
 };
 
+/** One falling blossom petal. */
+function petalAt({ ctx, t, seed }: AuraCtx, i: number) {
+  const p = lifePhase(t, 3400, i, 9);
+  const x = (hash1(i, seed) - 0.5) * R * 3 + Math.sin(t / 600 + i) * 3.5;
+  const y = -R * 1.9 + p * R * 2.8;
+  ctx.globalAlpha = lifeEnvelope(p);
+  oval(ctx, x, y, 2.8, 1.7, i % 3 ? "#f9a8d4" : "#f472b6", t / 500 + i);
+  oval(ctx, x, y, 1, 0.5, "#fdf2f8", t / 500 + i);
+  ctx.globalAlpha = 1;
+}
+
+/** One of three little planets on a tilted ring, drawn behind or in front by depth. */
+function planetAt({ ctx, t }: AuraCtx, i: number, front: boolean) {
+  const o = orbit(t / 1600 + (i * TAU) / 3, R * 1.5, R * 0.55);
+  if (o.front !== front) return;
+  const x = o.x;
+  const y = -R * 0.15 + o.y - o.x * 0.16;
+  const s = front ? 3.4 : 2.6;
+  oval(ctx, x, y, s, s, ["#f59e0b", "#38bdf8", "#f472b6"][i]!);
+  oval(ctx, x - s * 0.3, y - s * 0.35, s * 0.35, s * 0.3, "rgba(255,255,255,0.6)");
+  if (i === 0) {
+    ctx.strokeStyle = "#fde68a";
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.ellipse(x, y, s * 1.8, s * 0.55, -0.35, 0, TAU);
+    ctx.stroke();
+  }
+}
+
 const AURA_BACK: Record<Exclude<LobbyAura, "none">, (a: AuraCtx) => void> = {
   glow({ ctx, colour, t }) {
     const pulse = Math.sin(t / 900);
@@ -824,6 +1008,62 @@ const AURA_BACK: Record<Exclude<LobbyAura, "none">, (a: AuraCtx) => void> = {
     }
     ctx.globalAlpha = 1;
   },
+  bubbles({ ctx, t, seed }) {
+    for (let i = 0; i < 7; i++) {
+      const p = lifePhase(t, 2800, i, 7);
+      const x = (hash1(i, seed) - 0.5) * R * 2.6 + Math.sin(t / 420 + i * 2) * 2;
+      const y = GROUND - 3 - p * R * 2.5;
+      const s = 2 + (i % 3) * 1.1;
+      ctx.globalAlpha = lifeEnvelope(p);
+      ctx.fillStyle = "rgba(125,211,252,0.3)";
+      ctx.strokeStyle = "rgba(14,165,233,0.85)";
+      ctx.lineWidth = 0.7;
+      ctx.beginPath();
+      ctx.arc(x, y, s, 0, TAU);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(x - s * 0.35, y - s * 0.35, s * 0.28, 0, TAU);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  },
+  petals(a) {
+    floorGlow(a.ctx, "#f9a8d4", 0);
+    for (let i = 0; i < 9; i++) if (i % 2 === 0) petalAt(a, i);
+  },
+  orbit(a) {
+    a.ctx.strokeStyle = "rgba(167,139,250,0.55)";
+    a.ctx.lineWidth = 0.8;
+    a.ctx.beginPath();
+    a.ctx.ellipse(0, -R * 0.15, R * 1.5, R * 0.55, -0.16, 0, TAU);
+    a.ctx.stroke();
+    for (let i = 0; i < 3; i++) planetAt(a, i, false);
+  },
+  lightning({ ctx, t }) {
+    floorGlow(ctx, "#60a5fa", Math.sin(t / 90));
+    ctx.lineJoin = "round";
+    for (let i = 0; i < 4; i++) {
+      // Each bolt flashes on its own beat.
+      const beat = Math.floor(t / 140 + i * 1.7);
+      if (beat % 3 === 0) continue;
+      const x = (i < 2 ? -1 : 1) * R * (1.05 + (i % 2) * 0.35);
+      const y = -R * (1.5 - (i % 2) * 0.9);
+      const k = beat % 2 ? 1 : -1;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + 3 * k, y + 6);
+      ctx.lineTo(x - 1.5 * k, y + 7);
+      ctx.lineTo(x + 2 * k, y + 15);
+      ctx.strokeStyle = "#2563eb";
+      ctx.lineWidth = 2.6;
+      ctx.stroke();
+      ctx.strokeStyle = "#fef9c3";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+  },
 };
 
 const AURA_FRONT: Partial<Record<Exclude<LobbyAura, "none">, (a: AuraCtx) => void>> = {
@@ -832,5 +1072,11 @@ const AURA_FRONT: Partial<Record<Exclude<LobbyAura, "none">, (a: AuraCtx) => voi
   },
   leaves(a) {
     for (let i = 0; i < 4; i++) leafAt(a, i, true);
+  },
+  petals(a) {
+    for (let i = 0; i < 9; i++) if (i % 2 === 1) petalAt(a, i);
+  },
+  orbit(a) {
+    for (let i = 0; i < 3; i++) planetAt(a, i, true);
   },
 };

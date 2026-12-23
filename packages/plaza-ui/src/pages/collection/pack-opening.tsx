@@ -12,7 +12,7 @@ import {
 } from "react";
 import { PACK_SPECS, packCategoryName, packTier, type PackCategory, type PackKind } from "@plaza/contracts";
 import { CardInspector, type Inspected } from "../../components/cards/card-inspector";
-import { finishLabel, RARE_GLOW, RARITY_INFO, type CardDef } from "../../components/cards/card-model";
+import { finishLabel, RARE_GLOW, RARITY_INFO, RARITY_ORDER, type CardDef } from "../../components/cards/card-model";
 import { CARD_BY_ID, SERIES_1, SERIES_TOTAL } from "../../components/cards/catalog";
 import { chime, crackle, rip, riser, thump, unlockAudio, whoosh } from "../../components/cards/card-sounds";
 import { ParadiseMark } from "../../components/cards/paradise-mark";
@@ -89,7 +89,9 @@ function PullRates({ kind, stage }: { kind: PackKind; stage: RefObject<HTMLEleme
           <br />
           Foil {spec.finish.foil}% · Holo {spec.finish.holo}%
           <br />
-          Special Edition (full art) {spec.finish.special}% · Rainbow on mythic
+          Special Edition (full art) {spec.finish.special}%
+          <br />
+          Mythic is always Rainbow, Exotic always Heat Tint, Class 2500 always Radiograph
         </div>
       </TooltipContent>
     </Tooltip>
@@ -110,10 +112,9 @@ export function dealtCards(pulls: readonly Pull[]): Dealt[] {
 
 /** The art on the pack wrapper: the rarest valve of the series. */
 function packArt(): CardDef | undefined {
-  const rank = ["common", "uncommon", "rare", "epic", "legendary", "mythic"];
   return [...SERIES_1]
     .filter((card) => card.collection === "valves")
-    .sort((a, b) => rank.indexOf(b.rarity) - rank.indexOf(a.rarity))[0];
+    .sort((a, b) => RARITY_ORDER.indexOf(b.rarity) - RARITY_ORDER.indexOf(a.rarity))[0];
 }
 
 const restart = (element: HTMLElement | null, className: string) => {
@@ -417,6 +418,7 @@ function StackCard({
       rarity={pull.rarity}
       finish={pull.finish}
       serial={pull.serial}
+      editions={pull.editions}
       total={SERIES_TOTAL}
       tilt={0.9}
       interactive={top}
@@ -753,6 +755,7 @@ export function PackStage({
               rarity={item.pull.rarity}
               finish={item.pull.finish}
               serial={item.pull.serial}
+              editions={item.pull.editions}
               interactive={false}
               className="tcg-pop"
             />
@@ -769,6 +772,7 @@ export function PackStage({
                 rarity={item.pull.rarity}
                 finish={item.pull.finish}
                 serial={item.pull.serial}
+                editions={item.pull.editions}
                 total={SERIES_TOTAL}
                 tilt={0.7}
                 onClick={() =>
@@ -777,6 +781,7 @@ export function PackStage({
                     rarity: item.pull.rarity,
                     finish: item.pull.finish,
                     serial: item.pull.serial,
+                    editions: item.pull.editions,
                     total: SERIES_TOTAL,
                   })
                 }

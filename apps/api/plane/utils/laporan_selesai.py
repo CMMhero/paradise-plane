@@ -17,8 +17,8 @@ anggotai.
   Dibatalkan bukan selesai.
 - **Hari = hari kantor (WIB)**, sama dengan ringkasan harian (KEP-58). Server
   berjalan di UTC; tugas yang selesai 06.30 WIB tercatat 23.30 UTC kemarin.
-- **Tepat waktu** = punya tenggat dan tanggal selesai (WIB) <= tenggat efektif,
-  yaitu max(tenggat, hari tugas dicatat). **Terlambat** = selesai sesudahnya.
+- **Tepat waktu** = punya tenggat dan diajukan (hari WIB) pada atau sebelum
+  tenggat, atau dicatat sesudah tenggatnya. **Terlambat** = sisanya.
   Aturannya di `utils/ketepatan_waktu.py`. Tanpa tenggat dihitung terpisah,
   tidak masuk penyebut persentase.
 - **Periode pembanding** = jendela sepanjang periode itu tepat sebelumnya
@@ -45,8 +45,7 @@ from plane.utils.ketepatan_waktu import (
     TEPAT_WAKTU,
     TERLAMBAT,
     anotasi_ketepatan,
-    dibuat_dihitung,
-    ketepatan,
+    ketepatan_tugas,
     q_tepat_waktu,
     q_terlambat,
 )
@@ -62,7 +61,7 @@ PERIODE_BULAN_INI = "this_month"
 PERIODE_BULAN_LALU = "last_month"
 PERIODE_SAH = (PERIODE_7_HARI, PERIODE_30_HARI, PERIODE_BULAN_INI, PERIODE_BULAN_LALU)
 
-# TEPAT_WAKTU, TERLAMBAT, TANPA_TENGGAT, dan `ketepatan` tinggal di
+# TEPAT_WAKTU, TERLAMBAT, dan TANPA_TENGGAT tinggal di
 # `utils/ketepatan_waktu.py`; tetap bisa diimpor dari sini untuk pemanggil lama.
 
 BATAS_DAFTAR = 500
@@ -198,7 +197,7 @@ def _baris_tugas(issue, nama):
         "completed_at": issue.completed_at,
         "completed_date": issue.tanggal_selesai,
         "target_date": issue.target_date,
-        "timing": ketepatan(issue.tanggal_selesai, issue.target_date, dibuat_dihitung(issue.created_at)),
+        "timing": ketepatan_tugas(issue),
         "assignees": nama.get(issue.id, []),
     }
 

@@ -21,7 +21,7 @@ import { RARITY_INFO, type Rarity } from "../../components/cards/card-model";
 import { HeatmapGrid } from "../../components/streak/heatmap";
 import { TrophyCup } from "../../components/cards/trophy-cup";
 import { Hint } from "../../components/ui/tooltip";
-import { AvatarBorder, ProfileFrame, StyledName } from "../../components/cosmetics";
+import { AvatarBorder, ProfileFrame, StyledName, TitleLine } from "../../components/cosmetics";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { safeHref } from "../../lib/safe-href";
@@ -178,6 +178,7 @@ export function ProfileHeader({
             <h1 className="text-28 leading-tight font-bold tracking-tight [overflow-wrap:anywhere]">
               <StyledName nameStyle={styles.name_style}>{card.displayName}</StyledName>
             </h1>
+            <TitleLine id={styles.title} className="text-14 text-secondary" />
             {card.fullName && <p className="text-14 break-words text-secondary">{card.fullName}</p>}
             {card.email && (
               <p className="text-14 text-secondary [overflow-wrap:anywhere]">

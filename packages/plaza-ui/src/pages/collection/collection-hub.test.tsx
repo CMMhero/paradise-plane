@@ -23,7 +23,7 @@ const item = (id: string, over: Partial<CollectionMe["border"][number]> = {}): C
 
 const fixture = {
   context: { level: 3, cards_owned: 0, trophy_place: null, season_rank: null, badges: [], seasons: [] },
-  equipped: { border: "none", name_style: "plain", card_style: "default", background: "none" },
+  equipped: { border: "none", name_style: "plain", card_style: "default", background: "none", title: "none" },
   progress: { border: { owned: 1, total: 3 }, overall: { owned: 1, total: 3 } },
   completion: 0.33,
   cards: {

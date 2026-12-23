@@ -4,7 +4,7 @@ import { fanPower } from "./world-gadgets";
 import { windowsOf } from "./room-art";
 import { FIRE_BED, FIREBOX } from "./room-art-kit";
 import { OUTDOOR } from "./room-art-world";
-import { skyAt } from "./sky";
+import { skyAt, skyHour } from "./sky";
 import { cloudCover, currentWeather, fogAmount, FLASH_PEAK, lightningLevel, rainAmount, windLean } from "./weather";
 import { switched } from "./world-play";
 import { onCanvasReset } from "./canvas-reset";
@@ -794,15 +794,17 @@ export function drawWindowWeather(ctx: Ctx, room: LobbyRoomDef, now: number, sti
 /** Share of the sky's colour grade (`Sky.ambientAlpha`) applied as the wash: subtle. */
 export const WASH_SCALE = 0.55;
 /** The wash, recomputed once a minute (or when the cloud changes), not every frame. */
-const wash = { minute: -1, cloud: -1, colour: "#000000", alpha: 0 };
+const wash = { minute: -1, cloud: -1, hour: null as number | null, colour: "#000000", alpha: 0 };
 
 /** The time-of-day wash at `now` under `cloud` (0..1): the office sky's ambient colour, scaled. */
 export function washAt(now: number, cloud: number): { colour: string; alpha: number } {
   const minute = Math.floor(now / 60_000);
-  if (minute !== wash.minute || cloud !== wash.cloud) {
+  const hour = skyHour();
+  if (minute !== wash.minute || cloud !== wash.cloud || hour !== wash.hour) {
     const sky = skyAt(now, { cloud });
     wash.minute = minute;
     wash.cloud = cloud;
+    wash.hour = hour;
     wash.colour = sky.ambient;
     wash.alpha = sky.ambientAlpha * WASH_SCALE;
   }

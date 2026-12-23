@@ -48,10 +48,12 @@ export type UnlockContext = {
 };
 
 /*
- * THE THRESHOLDS. One table, so a refit after a level-curve change is one edit. Fitted to the 2.39
- * curve (`xpForLevel(n) = 12 (n² - 1)`; median active person about level 6, the top about 21): a
- * newcomer opens the basics in the first days (levels 2 to 5), the top of the board opens nearly
- * everything (up to 20), and the showpieces wait at 22 and 24. Card counts are different cards held out of 412 in Series 1.
+ * THE THRESHOLDS. Fitted to the 2.39 curve (`xpForLevel(n) = 12 (n² - 1)`) and refit in 2.43 to a full
+ * year of real XP: the median person ends a year near level 6, the 80th percentile near 15, the top
+ * near 32. A newcomer opens the basics in the first days (levels 2 to 5), steady steps run through
+ * 15, the showpieces wait at 22 to 35, and `ascendant` and `eternal` are multi-year goals. The values
+ * up to `apex` are what 2.41.5 shipped and may only go down (`tests/unlock-no-raise.test.ts`).
+ * Card counts are different cards held out of 412 in Series 1.
  */
 export const UNLOCK_LEVELS = {
   starter: 2,
@@ -71,6 +73,12 @@ export const UNLOCK_LEVELS = {
   mythic: 20,
   showpiece: 22,
   apex: 24,
+  summit: 26,
+  pinnacle: 28,
+  zenith: 30,
+  prestige: 35,
+  ascendant: 40,
+  eternal: 50,
 } as const;
 
 export const CARD_COUNTS = {

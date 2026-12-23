@@ -13,6 +13,7 @@ import {
 } from "./lobby-objects.ts";
 import {
   bottomDoor,
+  deskStand,
   DOOR_DEPTH,
   liftAt,
   lightSwitch,
@@ -221,6 +222,17 @@ export const LOBBY_OUTFITS = [
   "puffer",
   "apron",
   "raincoat",
+  // Looks pack (p243).
+  "tracksuit",
+  "hawaiian",
+  "sailor",
+  "hivis",
+  "coverall",
+  "biker",
+  "kimono",
+  "tuxedo",
+  "spacesuit",
+  "armor",
 ] as const;
 export const LobbyOutfit = z.enum(LOBBY_OUTFITS);
 export type LobbyOutfit = z.infer<typeof LobbyOutfit>;
@@ -264,6 +276,17 @@ export const LOBBY_HATS = [
   "cat-band",
   "halo",
   "horns",
+  // Looks pack (p243).
+  "caping",
+  "blangkon",
+  "earflap",
+  "propeller",
+  "frog-hat",
+  "mushroom-cap",
+  "pirate",
+  "moto-helmet",
+  "jester",
+  "viking",
 ] as const;
 export const LobbyHat = z.enum(LOBBY_HATS);
 export type LobbyHat = z.infer<typeof LobbyHat>;
@@ -282,6 +305,15 @@ export const LOBBY_GLASSES = [
   "heart",
   "star",
   "goggles",
+  // Looks pack (p243).
+  "nerd",
+  "tinted",
+  "wraparound",
+  "threed",
+  "swirl",
+  "shutter",
+  "pixel",
+  "scouter",
 ] as const;
 export const LobbyGlasses = z.enum(LOBBY_GLASSES);
 export type LobbyGlasses = z.infer<typeof LobbyGlasses>;
@@ -310,17 +342,56 @@ export const LOBBY_EXTRAS = [
   "wings",
   "tail",
   "lei",
+  // Looks pack (p243).
+  "coffee",
+  "bouquet",
+  "walkie",
+  "balloon",
+  "sash",
+  "parrot",
+  "shield",
+  "katana",
+  "butterfly",
+  "jetpack",
 ] as const;
 export const LobbyExtra = z.enum(LOBBY_EXTRAS);
 export type LobbyExtra = z.infer<typeof LobbyExtra>;
 
 /** A little companion that walks beside the character. */
-export const LOBBY_PETS = ["none", "cat", "dog", "duck", "bot", "rabbit", "fox", "penguin", "slime"] as const;
+export const LOBBY_PETS = [
+  "none",
+  "cat",
+  "dog",
+  "duck",
+  "bot",
+  "rabbit",
+  "fox",
+  "penguin",
+  "slime",
+  "frog",
+  "turtle",
+  "owl",
+  "ghost",
+  "dragon",
+] as const;
 export const LobbyPet = z.enum(LOBBY_PETS);
 export type LobbyPet = z.infer<typeof LobbyPet>;
 
 /** A soft effect around the feet. */
-export const LOBBY_AURAS = ["none", "glow", "sparkle", "hearts", "leaves", "flames", "notes", "snow"] as const;
+export const LOBBY_AURAS = [
+  "none",
+  "glow",
+  "sparkle",
+  "hearts",
+  "leaves",
+  "flames",
+  "notes",
+  "snow",
+  "bubbles",
+  "petals",
+  "orbit",
+  "lightning",
+] as const;
 export const LobbyAura = z.enum(LOBBY_AURAS);
 export type LobbyAura = z.infer<typeof LobbyAura>;
 
@@ -375,6 +446,29 @@ export const LOBBY_HAIR_STYLES = [
   "quiff",
   "slick",
   "topknot",
+  // Looks pack (p243).
+  "bowl",
+  "mullet",
+  "shag",
+  "low-bun",
+  "half-up",
+  "side-ponytail",
+  "flat-top",
+  "swoop",
+  "hime",
+  "halo-braid",
+  "ringlets",
+  "liberty",
+  "crew-cut",
+  "french-crop",
+  "textured-fringe",
+  "fade-curls",
+  "twists",
+  "line-up",
+  "bedhead",
+  "waves-360",
+  "faux-hawk",
+  "pompadour",
 ] as const;
 export const LobbyHair = z.enum(LOBBY_HAIR_STYLES);
 export type LobbyHair = z.infer<typeof LobbyHair>;
@@ -450,6 +544,12 @@ export const LOBBY_EYES = [
   "hooded",
   "sparkle",
   "calm",
+  // Looks pack (p243).
+  "squint",
+  "cross",
+  "pixel",
+  "hearts",
+  "spiral",
 ] as const;
 export const LobbyEyes = z.enum(LOBBY_EYES);
 export type LobbyEyes = z.infer<typeof LobbyEyes>;
@@ -467,6 +567,12 @@ export const LOBBY_BROWS = [
   "bushy",
   "worried",
   "dots",
+  // Looks pack (p243).
+  "unibrow",
+  "quirk",
+  "wavy",
+  "slit",
+  "bolt",
 ] as const;
 export const LobbyBrows = z.enum(LOBBY_BROWS);
 export type LobbyBrows = z.infer<typeof LobbyBrows>;
@@ -490,6 +596,12 @@ export const LOBBY_MOUTHS = [
   "fang",
   "lips",
   "small",
+  // Looks pack (p243).
+  "buck",
+  "wavy",
+  "kiss",
+  "braces",
+  "zip",
 ] as const;
 export const LobbyMouth = z.enum(LOBBY_MOUTHS);
 export type LobbyMouth = z.infer<typeof LobbyMouth>;
@@ -821,15 +933,18 @@ export const LOBBY_ROOMS: readonly LobbyRoomDef[] = [
     blurb: "Where everyone arrives: reception, the waiting area and the lift. The warehouse and garage open off it.",
     capacity: 64,
     // Layout 3 (v2.35): taller, with the reception desk, waiting sofas, security gates and the
-    // glass entrance. Saved spots from layout 2 start at the spawn once.
-    layout: 3,
+    // glass entrance. Saved spots from layout 2 start at the spawn once. 4: v2.43 blocks the
+    // security desk.
+    layout: 4,
     size: { width: 1920, height: 768 },
     walk: HALL_WALK,
     spawn: { x: 880, y: 630, w: 160, h: 50 },
     doors: [topDoor("warehouse", 360, HALL_TOP), topDoor("garage", 1480, HALL_TOP)],
     seats: [
-      ...seatRow("wait-n", "sofa", "down", 370, [1220, 1280, 1340]),
-      ...seatRow("wait-s", "sofa", "up", 520, [1220, 1280, 1340]),
+      // v2.43: nobody sits with their back to us. The south sofa became a column on the left,
+      // facing right across the coffee table; the top sofa moved right to make room.
+      ...seatRow("wait-n", "sofa", "down", 370, [1240, 1300, 1360]),
+      ...[404, 462, 520].map((y, i): Seat => ({ id: `wait-s${i + 1}`, x: 1186, y, kind: "sofa", facing: "right" })),
       { id: "wait-e", x: 1440, y: 445, kind: "sofa", facing: "left" },
     ],
     areas: [
@@ -906,6 +1021,8 @@ export const LOBBY_ROOMS: readonly LobbyRoomDef[] = [
       ...[840, 920, 1000, 1080].map((x) => ({ x: x - 8, y: 556, w: 16, h: 40 })),
       // The revolving door's drum at the entrance.
       { x: 900, y: 706, w: 120, h: 36 },
+      // The security desk beside the gates (plaza-ui room-art-ground.ts `securityDesk`; v2.43).
+      { x: 654, y: 486, w: 136, h: 70 },
     ],
     pomodoro: false,
   },
@@ -915,7 +1032,8 @@ export const LOBBY_ROOMS: readonly LobbyRoomDef[] = [
     emoji: "🛋️",
     blurb: "Sofas, games, a fireplace and small talk.",
     capacity: 48,
-    layout: 2,
+    // 3: v2.43 turned the bottom and fireplace sofas.
+    layout: 3,
     size: { width: 1280, height: 832 },
     walk: { minX: 34, minY: 92, maxX: 1246, maxY: 806 },
     spawn: { x: 560, y: 736, w: 160, h: 40 },
@@ -926,14 +1044,19 @@ export const LOBBY_ROOMS: readonly LobbyRoomDef[] = [
     ],
     seats: [
       ...seatRow("sofa-top-", "sofa", "down", 220, [244, 300, 356]),
-      ...seatRow("sofa-bottom-", "sofa", "up", 428, [244, 300, 356]),
+      // v2.43: the bottom sofa turned into a column on the rug's right edge, facing left across the
+      // table, so its sitters face us sideways instead of showing their backs.
+      ...[272, 326, 380].map((y, i): Seat => ({ id: `sofa-bottom-${i + 1}`, x: 400, y, kind: "sofa", facing: "left" })),
       { id: "armchair", x: 136, y: 324, kind: "sofa", facing: "right" },
-      ...seatRow("fire-", "sofa", "up", 280, [600, 680, 760]),
+      // v2.43: two sofas flank the hearth, facing each other across it, not with their backs to us.
+      { id: "fire-1", x: 590, y: 236, kind: "sofa", facing: "right" },
+      { id: "fire-2", x: 590, y: 292, kind: "sofa", facing: "right" },
+      { id: "fire-3", x: 770, y: 264, kind: "sofa", facing: "left" },
       ...seatRow("arcade-", "stool", "up", 214, [960, 1024, 1088, 1152]),
       { id: "table-w", x: 236, y: 660, kind: "stool", facing: "right" },
       { id: "table-e", x: 364, y: 660, kind: "stool", facing: "left" },
       { id: "table-n", x: 300, y: 604, kind: "stool", facing: "down" },
-      ...seatRow("beanbag-", "sofa", "up", 716, [980, 1080, 1180]),
+      ...seatRow("beanbag-", "sofa", "down", 716, [980, 1080, 1180]),
     ],
     areas: [
       { id: "rug", name: "Sofa corner", emoji: "🛋️", x: 100, y: 170, w: 330, h: 310, link: null },
@@ -960,7 +1083,8 @@ export const LOBBY_ROOMS: readonly LobbyRoomDef[] = [
       thing("prop", "dartboard", "Dartboard", [396, 14, 36, 36], { x: 414, y: 140 }),
       // The photo studio corner (v2.40): a backdrop wall with the booth at its side; up to eight stand in front of it.
       thing("prop", "photobooth", "Photo studio", [1056, 436, 184, 112], { x: 1148, y: 596 }),
-      thing("prop", "rubik", "Rubik's cube", [330, 298, 16, 16], { x: 420, y: 320 }),
+      // Used from below the table (v2.43: its old spot east of the table is a sofa now).
+      thing("prop", "rubik", "Rubik's cube", [330, 298, 16, 16], { x: 338, y: 384 }),
       thing("prop", "rccar", "RC car", [450, 660, 110, 100], { x: 505, y: 640 }),
       thing("play", "pingpong", "Ping-pong table", [560, 430, 140, 80], { x: 630, y: 540 }),
       thing("play", "foosball", "Foosball table", [760, 560, 100, 56], { x: 810, y: 650 }),
@@ -990,9 +1114,10 @@ export const LOBBY_ROOMS: readonly LobbyRoomDef[] = [
     // Up on Level 1 with the office: its door leads into the office's left wall.
     doors: [bottomDoor("office", { x: 460, w: 200 }, 742)],
     seats: [
-      ...seatRow("desk-a", "desk", "up", 212, [104, 200, 296, 392, 488]),
-      ...seatRow("desk-b", "desk", "up", 332, [104, 200, 296, 392, 488]),
-      ...seatRow("desk-c", "desk", "up", 452, [104, 200, 296, 392, 488]),
+      // Facing the room, each desk below its chair (v2.43; desk anchor = chair y + 82).
+      ...seatRow("desk-a", "desk", "down", 212, [104, 200, 296, 392, 488]),
+      ...seatRow("desk-b", "desk", "down", 332, [104, 200, 296, 392, 488]),
+      ...seatRow("desk-c", "desk", "down", 452, [104, 200, 296, 392, 488]),
       { id: "study-1", x: 680, y: 250, kind: "stool", facing: "right" },
       { id: "study-2", x: 820, y: 250, kind: "stool", facing: "left" },
       { id: "study-3", x: 680, y: 350, kind: "stool", facing: "right" },
@@ -1035,15 +1160,15 @@ export const LOBBY_ROOMS: readonly LobbyRoomDef[] = [
       ...officeKitObjects("library"),
       thing("prop", "book", "Odd red book", [362, 54, 8, 16], { x: 366, y: 160 }),
       thing("prop", "globe", "Desk globe", [742, 296, 18, 20], { x: 750, y: 410 }),
-      // Laptops on three desks, used from the aisle beside the chair.
+      // Laptops on three desks (by desk anchor), used from the floor in front of the desk.
       ...(
         [
-          [200, 332],
-          [392, 332],
-          [296, 452],
+          [200, 414],
+          [392, 414],
+          [296, 534],
         ] as const
       ).map(([x, y], i) =>
-        thing("prop", "laptop", "Laptop", [x - 32, y - 56, 22, 16], { x: x - 48, y: y + 30 }, `laptop-${i + 1}`),
+        thing("prop", "laptop", "Laptop", [x - 32, y - 56, 22, 16], deskStand(x, y), `laptop-${i + 1}`),
       ),
     ],
     pomodoro: true,
@@ -1068,7 +1193,8 @@ export const LOBBY_ROOMS: readonly LobbyRoomDef[] = [
           { id: `table-${row * 2 + col + 1}b`, x: x + 48, y, kind: "stool", facing: "left" },
         ]),
       ),
-      ...seatRow("booth-", "sofa", "up", 520, [96, 176, 256]),
+      // Facing the room, the booth table in front of them (v2.43).
+      ...seatRow("booth-", "sofa", "down", 520, [96, 176, 256]),
     ],
     areas: [
       {

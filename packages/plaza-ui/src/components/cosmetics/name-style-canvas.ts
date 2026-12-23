@@ -34,6 +34,17 @@ const FILLS: Record<string, NameCanvasFill> = {
     stops: ["#ff6b9a", "#ffc46b", "#f6ff6b", "#6bffb8", "#6bd3ff", "#9a6bff"],
     animated: true,
   },
+  marker: { color: "#fde047" },
+  comic: { color: "#ffb26b", shadow: { color: "#1f2430", blur: 2 } },
+  stencil: { color: "#6bff9a" },
+  candy: { color: "#f472b6", stops: ["#f472b6", "#ffffff", "#f472b6", "#ffffff", "#f472b6"] },
+  chrome: { color: "#e2e8f0", stops: ["#94a3b8", "#ffffff", "#64748b", "#ffffff"] },
+  glitch: {
+    color: "#ffffff",
+    stops: ["#ff2d75", "#ffffff", "#ffffff", "#00d5ff"],
+    shadow: { color: "#00d5ff", blur: 3 },
+    animated: true,
+  },
   "season-runner": { color: "#e3e6ea", stops: ["#aab2bd", "#ffffff", "#aab2bd"] },
   "season-champion": {
     color: "#f5c451",
@@ -51,10 +62,18 @@ export const nameStyleCanvas = (id: string): NameCanvasFill | null => FILLS[id] 
  * a small registry that `useLobbyNameStyles` fills and the tag drawing reads by sub.
  */
 let registry: ReadonlyMap<string, string> = new Map();
+let titles: ReadonlyMap<string, string> = new Map();
 
-export const setLobbyNameStyles = (styles: ReadonlyMap<string, string>) => {
+export const setLobbyNameStyles = (
+  styles: ReadonlyMap<string, string>,
+  worn: ReadonlyMap<string, string> = new Map(),
+) => {
   registry = styles;
+  titles = worn;
 };
+
+/** The words under this person's name in the room, or null. */
+export const lobbyTitle = (sub: string): string | null => titles.get(sub) ?? null;
 
 /** The name style id this person wears in the room (`plain` when unknown). */
 export const lobbyNameStyle = (sub: string): string => registry.get(sub) ?? "plain";

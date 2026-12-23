@@ -1,7 +1,7 @@
 import { INTERACTION_GLYPH, type LobbyInteraction, type LobbyOnline } from "@plaza/contracts";
 import { X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { StyledName, stylesOf, usePeopleStyles } from "../../../components/cosmetics";
+import { StyledName, TitleLine, stylesOf, usePeopleStyles } from "../../../components/cosmetics";
 import { Button } from "../../../components/ui/button";
 import { useOutsideClose } from "../lobby-layers";
 import { ModerateMenu } from "../moderation";
@@ -71,7 +71,7 @@ export function PersonCard({
   onClose,
 }: Props) {
   const badge = person?.badge ?? null;
-  const nameStyle = stylesOf(usePeopleStyles([sub]), sub).name_style;
+  const { name_style: nameStyle, title } = stylesOf(usePeopleStyles([sub]), sub);
   const ref = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState<{ left: number; top: number } | null>(null);
   // A tap on the room, or anywhere off the card, puts it away.
@@ -137,6 +137,7 @@ export function PersonCard({
           <span className="line-clamp-2 text-16 font-semibold break-words">
             <StyledName nameStyle={nameStyle}>{name}</StyledName>
           </span>
+          <TitleLine id={title} />
           {badge && (
             <span className="block truncate text-12 text-secondary">
               {badge.emoji ? `${badge.emoji} ` : ""}

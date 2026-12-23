@@ -10,9 +10,10 @@ import {
   type ObjectUse,
   type RoomDoor,
   type Seat,
+  type LobbyThemeId,
   type SeasonId,
 } from "@plaza/contracts";
-import { applyNameFill, clearNameFill, lobbyNameStyle } from "../../components/cosmetics/name-style-canvas";
+import { applyNameFill, clearNameFill, lobbyNameStyle, lobbyTitle } from "../../components/cosmetics/name-style-canvas";
 import { emoteInfo, gestureOf } from "./emotes";
 import { animateFigure, animInput, type HandTargets } from "./figure-anim";
 import type { GymMotion } from "./gym-props";
@@ -50,6 +51,7 @@ import { sameScale, type RoomArt } from "./room-layer";
 bindItemFx({ throwPlane });
 import { guarded, trackDepth, unwindTo } from "./draw-guard";
 import { drawSeasonLight, drawSeasonLive } from "./season-decor";
+import { drawThemeLive } from "./lobby-theme";
 
 export type DrawPerson = { entry: Entry; pos: Point; isYou: boolean; walking: boolean; facing: LobbyFacing };
 
@@ -85,6 +87,8 @@ export type Scene = {
   dtMs?: number;
   /** The lobby's season, whose moving decor and light are drawn with the room (season-decor.ts). */
   season?: SeasonId | null;
+  /** The viewer's Plaza theme (lobby-theme.ts): its grade is in `art`; its moving layer is drawn here. */
+  theme?: LobbyThemeId;
 };
 
 const FOCUS_COLOUR = "#e5533d";
@@ -332,21 +336,35 @@ function drawTag(ctx: CanvasRenderingContext2D, scene: Scene, { entry, pos, isYo
   const focus = person.focus ? (person.focus.status === "fokus" ? " 🍅" : " ☕") : "";
   const name = tagName(person.name);
   const tag = `${badge ? `${badge} ` : ""}${name}${focus}`;
-  const w = ctx.measureText(tag).width + size * 1.2;
-  const h = size * 1.6;
+  const title = lobbyTitle(person.sub);
+  const sub = screenUnits(9, scene);
+  let textWidth = ctx.measureText(tag).width;
+  if (title) {
+    ctx.font = canvasFont(scene.font, sub, 400);
+    textWidth = Math.max(textWidth, ctx.measureText(title).width);
+    ctx.font = canvasFont(scene.font, size, 600);
+  }
+  const w = textWidth + size * 1.2;
+  const line = size * 1.6;
+  const h = title ? line + sub * 1.25 : line;
   const top = pos.y - R * (person.seat ? 1.75 : 2.05) - h - tagLift(scene.room, person);
   ctx.globalAlpha = isAway(person) ? 0.7 : 1;
   ctx.fillStyle = isYou ? scene.accent : "rgba(22,24,32,0.72)";
   ctx.beginPath();
-  ctx.roundRect(pos.x - w / 2, top, w, h, h / 2);
+  ctx.roundRect(pos.x - w / 2, top, w, h, line / 2);
   ctx.fill();
   ctx.fillStyle = "#fff";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   // The Collection name style they wear (components/cosmetics), plain white when none.
   const styled = applyNameFill(ctx, lobbyNameStyle(person.sub), pos.x, w, scene.now, scene.reducedMotion);
-  ctx.fillText(tag, pos.x, top + h / 2 + size * 0.05);
+  ctx.fillText(tag, pos.x, top + line / 2 + size * 0.05);
   if (styled) clearNameFill(ctx);
+  if (title) {
+    ctx.fillStyle = "rgba(255,255,255,0.78)";
+    ctx.font = canvasFont(scene.font, sub, 400);
+    ctx.fillText(title, pos.x, top + line + sub * 0.35);
+  }
   ctx.globalAlpha = 1;
   return top;
 }
@@ -595,6 +613,13 @@ export function drawScene(ctx: CanvasRenderingContext2D, scene: Scene) {
     drawDarkness(ctx, room, dark);
   });
   if (season) guarded(ctx, "season light", () => drawSeasonLight(ctx, { ...scene, season, dark }));
+  const theme = scene.theme;
+  if (theme && theme !== "classic")
+    guarded(ctx, "theme live", () => {
+      const { camera: cam } = scene;
+      const view = { x: cam.x, y: cam.y, w: scene.view.width / cam.scale, h: scene.view.height / cam.scale };
+      drawThemeLive(ctx, theme, view, scene.now, scene.reducedMotion);
+    });
   if (scene.interact?.target)
     guarded(ctx, "interact outline", () =>
       drawInteractOutline(ctx, {

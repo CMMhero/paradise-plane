@@ -29,7 +29,7 @@ const PHONES: Partial<Record<LobbyRoomId, readonly RoomObject[]>> = {
   hallway: [phone("phone", "Reception phone", [540, 226, 22, 16], { x: 544, y: 334 })],
   // On the desk whose chair is at 720, 320 (the first desk of the right block, front row), where
   // the desk gadgets sit; used from the aisle to its left.
-  office: [phone("phone", "Desk phone", [686, 266, 22, 16], { x: 672, y: 350 })],
+  office: [phone("phone", "Desk phone", [686, 266, 22, 16], { x: 672, y: 324 })],
 };
 
 /** The desk phones of room `id`, spread into its `objects`. */

@@ -252,7 +252,7 @@ describe("profile card body", () => {
     const html = renderToStaticMarkup(
       <ProfileCard
         view={view()}
-        styles={{ border: "none", name_style: "plain", card_style: "blueprint", background: "none" }}
+        styles={{ border: "none", name_style: "plain", card_style: "blueprint", background: "none", title: "none" }}
       />,
     );
     expect(html).toMatch(
@@ -270,7 +270,7 @@ describe("profile card plates", () => {
     const framed = renderToStaticMarkup(
       <ProfileCard
         view={view()}
-        styles={{ border: "none", name_style: "plain", card_style: "blueprint", background: "none" }}
+        styles={{ border: "none", name_style: "plain", card_style: "blueprint", background: "none", title: "none" }}
       />,
     );
     expect(framed).toContain('data-framed="true"');

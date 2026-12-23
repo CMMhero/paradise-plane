@@ -60,6 +60,7 @@ from plane.db.models import (
 )
 from plane.db.models.project import ROLE
 from plane.plaza.autentikasi import PlazaAuthentication, konfigurasi_plaza
+from plane.plaza.fakta_xp import ada_berkas_di_html, fakta_xp
 from plane.utils.hierarki import calon_penyetuju, divisi_diawasi, peta_tingkat, saring_penyetuju
 
 GRUP_TERBUKA = ("backlog", "unstarted", "started")
@@ -335,6 +336,7 @@ def _aktivitas(issue_ids):
                     "at": _iso(c.created_at),
                     "text": (c.comment_stripped or "").strip()[:BATAS_TEKS],
                     "is_bot": bool(c.actor and c.actor.is_bot),
+                    "has_media": ada_berkas_di_html(c.comment_html),
                 }
             )
     for w in (
@@ -355,9 +357,14 @@ def _aktivitas(issue_ids):
     return {i: (k[::-1], n[::-1]) for i, (k, n) in hasil.items()}
 
 
-def _rincian(issue, aktivitas=None):
-    """Bentuk satu tugas untuk Plaza (Contract 2 `GET issues/<id>/`)."""
-    komentar, catatan = (aktivitas or _aktivitas([issue.id]))[issue.id]
+def _rincian(issue, aktivitas=None, fakta=None):
+    """Bentuk satu tugas untuk Plaza (Contract 2 `GET issues/<id>/`).
+
+    `aktivitas` dan `fakta` diberikan oleh halaman banyak tugas, yang mengambilnya sekali.
+    """
+    aktivitas = aktivitas or _aktivitas([issue.id])
+    fakta = fakta or fakta_xp([issue], aktivitas)
+    komentar, catatan = aktivitas[issue.id]
     titik = issue.estimate_point
     estimate = (
         {
@@ -396,6 +403,7 @@ def _rincian(issue, aktivitas=None):
         "archived": issue.archived_at is not None or issue.project.archived_at is not None,
         "comments": komentar,
         "worklogs": catatan,
+        "xp": fakta[issue.id],
     }
 
 
@@ -448,10 +456,11 @@ class PlazaCompletedIssuesEndpoint(PlazaView):
         lagi = len(baris) > batas
         baris = baris[:batas]
         aktivitas = _aktivitas([i.id for i in baris])
+        fakta = fakta_xp(baris, aktivitas)
         akhir = baris[-1] if lagi and baris else None
         return Response(
             {
-                "results": [_rincian(i, aktivitas) for i in baris],
+                "results": [_rincian(i, aktivitas, fakta) for i in baris],
                 "next": {"after_at": _iso(akhir.completed_at), "after_id": str(akhir.id)} if akhir else None,
             }
         )

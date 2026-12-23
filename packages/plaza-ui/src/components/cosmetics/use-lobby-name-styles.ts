@@ -1,3 +1,4 @@
+import { titleText } from "@plaza/contracts";
 import { useEffect } from "react";
 import { setLobbyNameStyles } from "./name-style-canvas";
 import { usePeopleStyles } from "./use-people-styles";
@@ -9,6 +10,15 @@ import { usePeopleStyles } from "./use-people-styles";
 export function useLobbyNameStyles(subs: readonly string[]) {
   const styles = usePeopleStyles(subs);
   useEffect(() => {
-    setLobbyNameStyles(new Map(Object.entries(styles).map(([sub, worn]) => [sub, worn.name_style])));
+    const entries = Object.entries(styles);
+    setLobbyNameStyles(
+      new Map(entries.map(([sub, worn]) => [sub, worn.name_style])),
+      new Map(
+        entries.flatMap(([sub, worn]) => {
+          const text = titleText(worn.title);
+          return text ? [[sub, text] as const] : [];
+        }),
+      ),
+    );
   }, [styles]);
 }

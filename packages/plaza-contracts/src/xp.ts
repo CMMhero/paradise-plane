@@ -34,6 +34,32 @@ export type WeightBasis = z.infer<typeof WeightBasis>;
 export const XpEventKind = z.enum(["issue", "weight_review", "event_bonus", "capped"]);
 export type XpEventKind = z.infer<typeof XpEventKind>;
 
+/** Why an item's XP waits: not lost, it is paid once the reason is gone. */
+export const XpHold = z.enum(["description", "evidence", "daily_hours"]);
+export type XpHold = z.infer<typeof XpHold>;
+
+/** The factors of the rules VX01_v2 (docs/xp-rules-v2.md) behind a ledger row, in percent. */
+export const XpFactors = z.object({
+  version: z.literal("VX01_v2"),
+  role: z.enum(["worker", "approver", "rejecter", "commenter"]),
+  /** Standard minutes and difficulty as the AI set them; `weight` = hours x difficulty x 10. */
+  minutes: z.int().nonnegative(),
+  difficulty_pct: z.int(),
+  weight: z.number().nonnegative(),
+  /** This person's part of the weight. */
+  share_pct: z.number(),
+  quality_pct: z.int(),
+  time_pct: z.int(),
+  /** `recorded_late`: written into Space after its due date, so it is never late. */
+  due: z.enum(["on_time", "late", "recorded_late", "no_due_date"]),
+  days_late: z.int().nonnegative(),
+  repeat_pct: z.int(),
+  urgency_pct: z.int(),
+  /** Taken off for a long overdue item nobody touched. */
+  stale_pct: z.int().nonnegative(),
+});
+export type XpFactors = z.infer<typeof XpFactors>;
+
 /** Why a ledger row has the amount it has. Snapshotted when the row is written. */
 export const XpReason = z.object({
   issue_ref: z.string(),
@@ -49,6 +75,7 @@ export const XpReason = z.object({
   /**
    * Set on `weight_review` rows. `lead_lowered` and `duplicate_removed` rows are negative.
    * `duplicate_removed` is what the dedupe script writes to take back XP a repeated item was paid.
+   * `rescored_v2` is the difference between what an item had paid and what VX01_v2 pays (the rescore script).
    * `timeliness_corrected` adds what an item recorded late and closed the same day was short once it counted as on time.
    */
   review: z
@@ -59,6 +86,7 @@ export const XpReason = z.object({
       "duplicate_removed",
       "activity_bonus",
       "timeliness_corrected",
+      "rescored_v2",
     ])
     .nullable(),
   /**
@@ -84,6 +112,8 @@ export const XpReason = z.object({
   event: z.object({ id: z.string(), title: z.string(), multiplier_pct: z.int() }).nullish(),
   /** Set on rows a history backfill wrote. The "+N XP" toast skips them. */
   backfill: z.boolean().nullish(),
+  /** Set on every row the rules VX01_v2 wrote. */
+  rules: XpFactors.nullish(),
 });
 export type XpReason = z.infer<typeof XpReason>;
 
@@ -188,6 +218,17 @@ export function levelXpFrom(parts: { work: number; achievements: number; games: 
   return { year, total, work, achievements, games, level, level_at: levelAt, next_at: nextAt, progress };
 }
 
+/** A finished item whose XP waits, and for what. */
+export const XpHeldItem = z.object({
+  issue_ref: z.string(),
+  issue_name: z.string(),
+  finished_at: z.iso.datetime({ offset: true }),
+  hold: XpHold,
+  /** What it pays once released; null while the item has not been sized. */
+  xp: z.int().nonnegative().nullable(),
+});
+export type XpHeldItem = z.infer<typeof XpHeldItem>;
+
 /** `GET /api/xp/me`. */
 export const XpMe = z.object({
   /** `YYYY-MM`, a calendar month in Asia/Jakarta. */
@@ -207,6 +248,8 @@ export const XpMe = z.object({
   level: LevelXp,
   /** The highest level reached in any year. Cosmetic unlocks use it, so they never reset. */
   peak_level: z.int().min(1).max(MAX_LEVEL),
+  /** Finished items whose XP waits, newest first, at most 20. Absent from servers before VX01_v2. */
+  held: z.array(XpHeldItem).optional(),
 });
 export type XpMe = z.infer<typeof XpMe>;
 

@@ -6,6 +6,26 @@ Date format: YYYY-MM-DD. Commit references point to this repository.
 
 ---
 
+## 2026-12-23
+
+### Version 2.43.0
+
+- **2.42.1 to 2.43.0, minor.** Plaza 2.43.0 vendored into Space, new XP rules and
+  one shared lateness rule. Why minor: new features, Plaza migrations 0130 to 0132
+  and operator steps. No Space migration.
+  - KPI, the completion report, the Division Dashboard on-time rate and the Excel
+    export: a work item created after its due date is never late; for any other
+    item the day it was submitted counts, not the day it was approved. Moving a
+    due date to before the creation day does not clear lateness. Past periods are
+    recalculated by the same rule.
+  - Space sends Plaza the due date and priority changes, approvals, files and
+    comment days its XP rules need.
+  - Plaza: seats face you or sideways; rooms rearranged.
+  - Plaza: new items, looks, titles, themes, card rarities and editions.
+  - Plaza: level unlocks refitted to a year of XP.
+  - **Operator steps:** set `XP_RULES_V2_FROM` in Plaza to the release day, back up
+    the Plaza database, then run `xp-rescore judge`, `report` and `apply`.
+
 ## 2026-12-22
 
 ### Version 2.42.1
