@@ -56,6 +56,27 @@ async function jalankan(spec: TPlazaCommandSpec, ctx: TPowerKContext) {
   ctx.router.push(plazaHref(slug, spec.path));
 }
 
+/** Satu perintah Power K dari spesifikasinya; `title` berisi judul (dan parameternya). */
+function perintah(
+  spec: TPlazaCommandSpec,
+  title: Pick<TPowerKCommandConfig, "i18n_title" | "i18n_params">,
+  plazaName: string
+): TPowerKCommandConfig {
+  return {
+    id: spec.id,
+    type: "action",
+    group: "navigation",
+    icon: spec.icon ? IKON_AREA[spec.icon] : PartyPopper,
+    // Juga nama Inggrisnya, supaya orang yang UI-nya bukan Inggris tetap menemukannya.
+    keywords: [plazaName, spec.label, ...(spec.area ? [spec.area] : []), ...spec.keywords],
+    action: (ctx) => jalankan(spec, ctx),
+    isEnabled: inWorkspace,
+    isVisible: inWorkspace,
+    closeOnSelect: true,
+    ...title,
+  };
+}
+
 /**
  * Perintah Power K untuk Plaza: tiap area, tab, halaman, game, dan aksi yang dikenal Plaza
  * (diturunkan dari daftarnya sendiri, lihat plaza-model.ts). Tampil dengan aturan yang sama
@@ -73,27 +94,18 @@ export const usePowerKPlazaCommands = (): TPowerKCommandConfig[] => {
       const terjemahan = t(key);
       return terjemahan && terjemahan !== key ? terjemahan : fallback;
     };
-    return plazaCommandSpecs(features).map((spec): TPowerKCommandConfig => {
+    return plazaCommandSpecs(features).map((spec) => {
       const area = spec.area ? nama(`plaza.nav.${spec.area}`, spec.area) : "";
-      const common = {
-        id: spec.id,
-        type: "action" as const,
-        group: "navigation" as const,
-        icon: spec.icon ? IKON_AREA[spec.icon] : PartyPopper,
-        // Juga nama Inggrisnya, supaya orang yang UI-nya bukan Inggris tetap menemukannya.
-        keywords: [t("plaza.title"), spec.label, ...(spec.area ? [spec.area] : []), ...spec.keywords],
-        action: (ctx: TPowerKContext) => jalankan(spec, ctx),
-        isEnabled: inWorkspace,
-        isVisible: inWorkspace,
-        closeOnSelect: true,
-      };
-      if (spec.kind === "action") return { ...common, i18n_title: spec.labelKey };
-      const item = nama(spec.labelKey, spec.label);
-      return {
-        ...common,
-        i18n_title: "power_k.plaza.go_to",
-        i18n_params: { name: plazaDestinationName(area, item, spec.key === spec.area) },
-      };
+      const title =
+        spec.kind === "action"
+          ? { i18n_title: spec.labelKey }
+          : {
+              i18n_title: "power_k.plaza.go_to",
+              i18n_params: {
+                name: plazaDestinationName(area, nama(spec.labelKey, spec.label), spec.key === spec.area),
+              },
+            };
+      return perintah(spec, title, t("plaza.title"));
     });
   }, [t, tersedia, features]);
 };

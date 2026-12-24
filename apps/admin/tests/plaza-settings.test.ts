@@ -81,12 +81,12 @@ describe("Plaza page settings list", () => {
   });
 });
 
-describe("Plaza settings in the palette", () => {
-  const ids = (query: string, n = 5) =>
-    searchPalette(entries, query)
-      .slice(0, n)
-      .map((m) => m.entry.id);
+const ids = (query: string, n = 5) =>
+  searchPalette(entries, query)
+    .slice(0, n)
+    .map((m) => m.entry.id);
 
+describe("Plaza settings in the palette", () => {
   it("has an entry per setting that jumps to the Plaza tab at its anchor", () => {
     for (const item of list) {
       const entry = entries.find((e) => e.id === `setting:plaza:${item.id}`);
