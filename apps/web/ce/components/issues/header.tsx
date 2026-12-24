@@ -142,7 +142,7 @@ export const IssuesHeader = observer(function IssuesHeader(props: TIssuesHeaderP
         </div>
         {canUserCreateIssue && projectId && (
           <>
-            <AIWorkItemsButton iconOnlyOnMobile onClick={() => setIsAIModalOpen(true)} />
+            <AIWorkItemsButton iconOnly onClick={() => setIsAIModalOpen(true)} />
             <AIWorkItemsModal
               isOpen={isAIModalOpen}
               onClose={() => setIsAIModalOpen(false)}

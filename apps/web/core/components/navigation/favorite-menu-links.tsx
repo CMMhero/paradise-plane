@@ -48,7 +48,9 @@ export function FavoriteMenuLinks({ workspaceSlug, onNavigate, variant }: Props)
               item.isActive(pathname) ? "text-accent-primary" : "text-secondary"
             )}
           >
-            <span className={cn("grid flex-shrink-0 place-items-center", variant === "sidebar" ? "size-4" : "size-5")}>{item.icon("size-4")}</span>
+            <span className={cn("grid flex-shrink-0 place-items-center", variant === "sidebar" ? "size-4" : "size-5")}>
+              {item.icon("size-4")}
+            </span>
             <span className="truncate">{item.label}</span>
           </Link>
           <NavFavoriteToggle

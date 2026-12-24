@@ -6,13 +6,15 @@
 
 import { useCallback, useState } from "react";
 import { observer } from "mobx-react";
-import { ChartNoAxesColumn, SlidersHorizontal } from "lucide-react";
+import { ChartNoAxesColumn, Ellipsis, FileSpreadsheet, LoaderCircle, SlidersHorizontal } from "lucide-react";
 // plane imports
 import { EIssueFilterType, ISSUE_STORE_TO_FILTERS_MAP } from "@plane/constants";
 import { useTranslation } from "@plane/i18n";
-import { Button } from "@plane/propel/button";
+import { getButtonStyling } from "@plane/propel/button";
 import type { IIssueDisplayFilterOptions, IIssueDisplayProperties } from "@plane/types";
 import { EIssueLayoutTypes, EIssuesStoreType } from "@plane/types";
+import { CustomMenu } from "@plane/ui";
+import { cn } from "@plane/utils";
 // hooks
 import { useIssues } from "@/hooks/store/use-issues";
 import { useParadiseModules } from "@/hooks/use-paradise-module";
@@ -27,7 +29,7 @@ import {
   LayoutSelection,
   MobileLayoutSelection,
 } from "./issue-layouts/filters";
-import { ExportExcelButton } from "./export-excel-button";
+import { useExportExcel } from "./export-excel-button";
 
 type Props = {
   currentProjectDetails: TProject | undefined;
@@ -61,7 +63,16 @@ export const HeaderFilters = observer(function HeaderFilters(props: Props) {
   const {
     issuesFilter: { issueFilters, updateFilters },
   } = useIssues(storeType);
+  const {
+    canExport: canExportList,
+    isExporting,
+    isDisabled,
+    label: exportLabel,
+    handleExport,
+  } = useExportExcel({ storeType: EIssuesStoreType.PROJECT, entityId: projectId }, currentProjectDetails?.name);
   // derived values
+  const canExport = canExportList && storeType === EIssuesStoreType.PROJECT;
+  const canSeeAnalytics = !!canUserCreateIssue && isModuleEnabled("analytics");
   const activeLayout = issueFilters?.displayFilters?.layout;
   const layoutDisplayFiltersOptions = ISSUE_STORE_TO_FILTERS_MAP[storeType]?.layoutOptions[activeLayout];
 
@@ -128,25 +139,43 @@ export const HeaderFilters = observer(function HeaderFilters(props: Props) {
           isEpic={storeType === EIssuesStoreType.EPIC}
         />
       </FiltersDropdown>
-      {canUserCreateIssue && isModuleEnabled("analytics") ? (
-        <Button
-          className="hidden px-2 md:block"
-          onClick={() => setAnalyticsModal(true)}
-          variant="secondary"
-          size="lg"
-          // di lebar sedang hanya ikon yang tampil; aria-label = teks yang terlihat di layar lebar
-          aria-label={t("common.analytics")}
+      {(canSeeAnalytics || canExport) && (
+        <CustomMenu
+          customButton={
+            <span
+              className={cn(getButtonStyling("secondary", "lg"), "px-2")}
+              aria-busy={isExporting}
+              title={isExporting ? exportLabel : t("nav_menu.more_options")}
+            >
+              {isExporting ? (
+                <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <Ellipsis className="size-4" aria-hidden="true" />
+              )}
+            </span>
+          }
+          customButtonClassName="flex items-center"
+          placement="bottom-end"
+          ariaLabel={isExporting ? exportLabel : t("nav_menu.more_options")}
+          closeOnSelect
         >
-          <div className="hidden @4xl:flex">{t("common.analytics")}</div>
-          <div className="flex @4xl:hidden">
-            <ChartNoAxesColumn className="size-3.5" />
-          </div>
-        </Button>
-      ) : (
-        <></>
-      )}
-      {storeType === EIssuesStoreType.PROJECT && (
-        <ExportExcelButton target={{ storeType, entityId: projectId }} exportName={currentProjectDetails?.name} />
+          {canSeeAnalytics && (
+            <CustomMenu.MenuItem onClick={() => setAnalyticsModal(true)} className="flex items-center gap-2">
+              <ChartNoAxesColumn className="size-3.5 shrink-0" aria-hidden="true" />
+              {t("common.analytics")}
+            </CustomMenu.MenuItem>
+          )}
+          {canExport && (
+            <CustomMenu.MenuItem
+              onClick={() => void handleExport()}
+              disabled={isDisabled}
+              className="flex items-center gap-2"
+            >
+              <FileSpreadsheet className="size-3.5 shrink-0" aria-hidden="true" />
+              {exportLabel}
+            </CustomMenu.MenuItem>
+          )}
+        </CustomMenu>
       )}
     </>
   );
