@@ -142,6 +142,8 @@ class UserNotificationPreference(BaseModel):
     inbox_state_change = models.BooleanField(default=True)
     inbox_property_change = models.BooleanField(default=True)
     inbox_chat = models.BooleanField(default=True)
+    # Pengingat bungkus Plaza yang belum dibuka, paling banyak seminggu sekali (inbox_plaza.py).
+    inbox_plaza = models.BooleanField(default=True)
     # Kustomisasi Paradise: bagian yang dimuat ringkasan harian (daily_digest_email).
     digest_terlambat = models.BooleanField(default=True)
     digest_hari_ini = models.BooleanField(default=True)

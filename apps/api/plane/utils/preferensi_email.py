@@ -83,6 +83,8 @@ SAKLAR_INBOX = (
     "inbox_state_change",
     "inbox_property_change",
     "inbox_chat",
+    # "You have 4 packs to open" dari Plaza (inbox_plaza.py). Tidak punya pasangan email.
+    "inbox_plaza",
 )
 
 # Bagian yang dimuat ringkasan harian (daily_digest_email). Hanya berarti selama

@@ -1173,6 +1173,8 @@
     "event_property_change_description": "Priority, labels, dates, attachments and other fields on work items you are involved in.",
     "event_chat": "Chat messages",
     "event_chat_description": "Direct messages. Email only goes out when a message stays unread for a while.",
+    "event_plaza": "Paradise Plaza",
+    "event_plaza_description": "Packs waiting for you in Plaza. At most once a week, during office hours, and it stops when you ignore it a few times.",
     "digest_title": "Daily summary",
     "digest_sections_description": "Choose what the summary contains. With every part switched off, no summary is sent.",
     "digest_terlambat": "Overdue",
@@ -1189,7 +1191,8 @@
     "inbox_approval_overdue": "{count, plural, one{Waiting for your approval, overdue by # day} other{Waiting for your approval, overdue by # days}}",
     "inbox_due_today": "Due today",
     "inbox_due_in": "{count, plural, one{Due tomorrow} other{Due in # days}}",
-    "inbox_chat_messages": "{count, plural, one{sent you a message} other{sent you # messages}}"
+    "inbox_chat_messages": "{count, plural, one{sent you a message} other{sent you # messages}}",
+    "inbox_plaza_packs": "{count, plural, one{You have # pack to open} other{You have # packs to open}}"
   },
   "appearance_ui": {
     "scheme": "Color scheme",

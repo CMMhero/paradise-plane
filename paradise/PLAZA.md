@@ -866,6 +866,19 @@ answers 400. Each row has exactly the shape of `GET issues/<id>/`.
 `next` is null on the last page. The query string is part of the signature,
 like every other query.
 
+**`POST users/<sub>/pack-reminder/`** puts one "You have 4 packs to open" in that person's inbox:
+
+```json
+{ "packs": 4 }
+```
+
+It answers `{ "sent": true, "reason": null }`. `sent` is false with `reason: "off"` when the person switched Plaza off
+(Settings, Notifications, "Paradise Plaza", column "In app"; directors have it off by default), and with
+`reason: "recent"` when they had one in the last 7 days. So it is safe to repeat, and an unread older one is replaced.
+The count must be a whole number from 1. An unknown, inactive or bot user answers 400, never 404: Plaza reads 404 as a
+Space without this endpoint. Plaza decides when to ask: office hours on a day the person works, only while packs wait,
+and not again after four reminders without a pack opened. Added in 2.48 (`apps/api/plane/utils/inbox_plaza.py`).
+
 **`POST issues/<id>/worklogs/`** logs time on the item as that person:
 
 ```json

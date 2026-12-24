@@ -35,6 +35,7 @@ from plane.db.models import (
     IssueRelation,
     IssueWorkLog,
     JabatanOrganisasi,
+    Notification,
     PersetujuanPenugasan,
     Project,
     ProjectMember,
@@ -49,6 +50,7 @@ from plane.db.models import (
     TINGKAT_SEKRETARIS,
     TINGKAT_SUPERVISOR,
     User,
+    UserNotificationPreference,
     WorkspaceMember,
 )
 from plane.bgtasks import webhook_task
@@ -63,6 +65,7 @@ from plane.plaza.views import _aktivitas
 from plane.utils import aturan
 from plane.utils.aturan import area_tugas as B
 from plane.utils.aturan.jenis import ke_teks
+from plane.utils.preferensi_email import SAKLAR_NOTIFIKASI
 from plane.utils.saklar_instance import HIERARKI_GERBANG_TUGAS
 
 BASE = "/api/internal/plaza"
@@ -1299,3 +1302,55 @@ class TestWorklog:
         r = _kirim("POST", f"{BASE}/issues/{_issue(org).id}/worklogs/", badan)
         assert r.status_code == 400
         assert not IssueWorkLog.objects.exists()
+
+
+class TestPengingatBungkus:
+    def _kirim(self, org, user=None, packs=4):
+        user = user or org.staf
+        return _kirim("POST", f"{BASE}/users/{user.id}/pack-reminder/", {"packs": packs})
+
+    def _baris(self, user):
+        return Notification.objects.filter(receiver=user, entity_name="plaza")
+
+    def test_satu_baris_dalam_tujuh_hari(self, plaza, org):
+        r = self._kirim(org)
+        assert (r.status_code, r.json()) == (200, {"sent": True, "reason": None})
+        baris = self._baris(org.staf).get()
+        assert (baris.workspace_id, baris.project_id, baris.triggered_by_id) == (org.ws.id, None, None)
+        assert baris.data["issue_activity"]["field"] == "plaza"
+        assert baris.data["issue_activity"]["new_value"] == "4"
+        assert self._kirim(org, packs=5).json() == {"sent": False, "reason": "recent"}
+        assert self._baris(org.staf).count() == 1
+
+    def test_minggu_berikutnya_mengganti_yang_belum_dibaca(self, plaza, org):
+        self._kirim(org)
+        self._baris(org.staf).update(created_at=timezone.now() - timedelta(days=8))
+        assert self._kirim(org, packs=6).json()["sent"] is True
+        assert self._baris(org.staf).get().data["issue_activity"]["new_value"] == "6"
+        # Yang sudah dibaca adalah riwayat orangnya: tetap ada.
+        self._baris(org.staf).update(created_at=timezone.now() - timedelta(days=8), read_at=timezone.now())
+        self._kirim(org)
+        assert self._baris(org.staf).count() == 2
+
+    def test_saklar_mati(self, plaza, org):
+        UserNotificationPreference.objects.filter(user=org.staf).delete()
+        nilai = {kunci: True for kunci in SAKLAR_NOTIFIKASI} | {"inbox_plaza": False}
+        UserNotificationPreference.objects.create(user=org.staf, ikut_bawaan_jabatan=False, **nilai)
+        assert self._kirim(org).json() == {"sent": False, "reason": "off"}
+        assert not self._baris(org.staf).exists()
+
+    def test_tampil_di_inbox(self, plaza, org):
+        self._kirim(org)
+        klien = APIClient()
+        klien.force_authenticate(user=org.staf)
+        r = klien.get(f"/api/workspaces/{org.ws.slug}/users/notifications/?type=")
+        assert [b["entity_name"] for b in r.json()] == ["plaza"]
+
+    @pytest.mark.parametrize("packs", [0, -1, "4", True, None, 1.5])
+    def test_jumlah_rusak_400(self, plaza, org, packs):
+        assert self._kirim(org, packs=packs).status_code == 400
+
+    def test_orang_tak_dikenal_400_bukan_404(self, plaza, org):
+        assert _kirim("POST", f"{BASE}/users/{uuid4()}/pack-reminder/", {"packs": 1}).status_code == 400
+        User.objects.filter(pk=org.staf.pk).update(is_active=False)
+        assert self._kirim(org).status_code == 400
