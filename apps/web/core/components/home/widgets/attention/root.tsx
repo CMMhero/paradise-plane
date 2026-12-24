@@ -21,11 +21,14 @@ import { TOAST_TYPE, setToast } from "@plane/propel/toast";
 import type { THomeWidgetProps } from "@plane/types";
 import { Loader } from "@plane/ui";
 import { cn } from "@plane/utils";
+// components
+import { IkonKabar } from "@/components/notifikasi/ikon-kabar";
 // hooks
 import { useUser } from "@/hooks/store/user";
+import type { TRupaKabar } from "@/lib/jenis-kabar";
 // services
 import { AttentionService } from "@/services/attention.service";
-import type { TAttention, TAttentionGroup } from "@/services/attention.service";
+import type { TAttention, TAttentionGroup, TAttentionGroupKey } from "@/services/attention.service";
 // local
 import type { TOnAct } from "./actions";
 import { tandaiDibaca } from "./actions";
@@ -33,6 +36,17 @@ import { AttentionCard, ALERT_GROUPS } from "./card";
 import type { TAttentionPatch } from "./data";
 import { removeItems } from "./data";
 import { useAttentionDismissed } from "./use-dismissed";
+
+/** Ikon dan warna kelompok: sama dengan kartu obrolan dan baris inbox untuk hal yang sama. */
+const RUPA_KELOMPOK: Record<TAttentionGroupKey, TRupaKabar> = {
+  decide: { jenis: "persetujuan" },
+  waiting_mine: { jenis: "persetujuan", keadaan: "menunggu" },
+  rejected: { jenis: "persetujuan", keadaan: "ditolak" },
+  overdue_mine: { jenis: "tenggat", keadaan: "terlambat" },
+  team_overdue: { jenis: "tenggat", keadaan: "terlambat" },
+  due_soon: { jenis: "tenggat" },
+  mentioned: { jenis: "mention" },
+};
 
 const attentionService = new AttentionService();
 
@@ -197,8 +211,10 @@ function AttentionGroup({
   return (
     <div className="flex min-w-0 flex-col rounded-card border border-subtle bg-layer-1">
       <div className="flex items-center justify-between gap-2 px-4 py-2.5">
-        <h3 className="min-w-0 truncate text-13 font-semibold text-primary">
-          {t(`attention_ui.group_${group.key}`, { days: lookaheadDays })}
+        <h3 className="flex min-w-0 items-center gap-2 text-13 font-semibold text-primary">
+          {/* Kelompok dari server yang lebih baru belum punya rupa di sini. */}
+          {RUPA_KELOMPOK[group.key] ? <IkonKabar {...RUPA_KELOMPOK[group.key]} /> : null}
+          <span className="truncate">{t(`attention_ui.group_${group.key}`, { days: lookaheadDays })}</span>
         </h3>
         <div className="flex shrink-0 items-center gap-2">
           {group.items.length > 1 && (

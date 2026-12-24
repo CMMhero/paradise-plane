@@ -865,6 +865,10 @@ function ChatPage() {
     if (adalahKanal) mulaiKonferensi(video);
     else telepon(video);
   });
+  // "Join" di kartu panggilan: hanya selama undangan panggilan ruang ini masih berlaku.
+  const { konferensiBerjalan } = panggilan;
+  const bisaGabung =
+    adalahKanal && panggilan.status === "diam" && !!ruangSaatIni && konferensiBerjalan?.ruang === ruangSaatIni;
   const bolehSematkan = Boolean(sematan?.boleh_sematkan);
 
   if (!slug) return <></>;
@@ -1230,6 +1234,8 @@ function ChatPage() {
                               onReaksi={reaksiPesan}
                               onSematkan={bolehSematkan ? sematkanPesan : undefined}
                               onTelepon={teleponDariKartu}
+                              onGabung={bisaGabung ? teleponDariKartu : undefined}
+                              pemutus={baris.pemutus}
                             />
                           </div>
                         );

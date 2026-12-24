@@ -29,7 +29,7 @@ describe("chat overflow on narrow screens", () => {
   });
 
   it("wraps long words in cards and reply quotes", () => {
-    expect(read(`${CHAT}kartu/kartu-tugas.tsx`)).toContain("[overflow-wrap:anywhere]");
+    expect(read(`${CHAT}kartu/bagian.tsx`)).toContain("[overflow-wrap:anywhere]");
     expect(read(`${CHAT}kartu/kartu-pesan.tsx`)).toContain("[overflow-wrap:anywhere]");
     expect(read(`${CHAT}kutipan-balasan.tsx`)).toContain("[overflow-wrap:anywhere]");
   });

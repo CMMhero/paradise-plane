@@ -274,6 +274,7 @@ export const DirectChat = observer(function DirectChat({ slug, userId, blocked }
                     sayaId={meId}
                     namaOrang={namaOrang}
                     namaSebutan={namaSebutan}
+                    pemutus={b.pemutus}
                     onBalas={
                       blocked
                         ? undefined

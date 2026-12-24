@@ -11,8 +11,6 @@ import { Link, useParams } from "react-router";
 import useSWR from "swr";
 import type { LucideIcon } from "lucide-react";
 import {
-  Check,
-  CheckCheck,
   Copy,
   CornerUpLeft,
   MoreHorizontal,
@@ -30,16 +28,19 @@ import { EmojiReactionPicker } from "@plane/propel/emoji-reaction";
 import { Menu } from "@plane/propel/menu";
 import { HoverCard } from "@plane/propel/popover";
 import { TOAST_TYPE, setToast } from "@plane/propel/toast";
-import { cn, renderFormattedTime } from "@plane/utils";
+import { cn } from "@plane/utils";
 import { MemberProfileTrigger } from "@/components/member-profile";
-import { PlazaName, usePlazaChatBubble } from "@/components/plaza/plaza-cosmetics";
+import { PlazaName } from "@/components/plaza/plaza-cosmetics";
 import { IsiMarkdown } from "@/components/pengumuman/isi-markdown";
 import { KanalPreviewCard, TugasPreviewCard } from "@/components/rujukan-preview";
 import { PratinjauTautanTeks } from "@/components/pratinjau-tautan/kartu";
 import { ChatService } from "@/services/chat.service";
 import type { TKanalDirujuk, TPesan, TTugasDirujuk } from "@/services/chat.service";
-import { KartuPesan, adalahKartu } from "./kartu/kartu-pesan";
+import { BarisReaksi, JejakPesan } from "./bagian-pesan";
 import { bolehDihapus } from "./batas-hapus";
+import { useGayaGelembung } from "./gaya-gelembung";
+import { KartuPesan, adalahKartu } from "./kartu/kartu-pesan";
+import type { TPemutus } from "./kartu/muatan";
 import { KutipanBalasan } from "./kutipan-balasan";
 import { DaftarLampiran } from "./lampiran";
 import type { TPil } from "./rujukan-markdown";
@@ -235,8 +236,12 @@ type Props = {
   /** Sematkan (true) atau lepas (false). Tidak diisi = orang ini tidak boleh
    * menyematkan di ruang ini, tombolnya tidak ditawarkan. */
   onSematkan?: (pesan: TPesan, sematkan: boolean) => void;
-  /** Telepon balik dari kartu log panggilan. */
+  /** Telepon lagi dari kartu log panggilan. */
   onTelepon?: (video: boolean) => void;
+  /** Masuk ke panggilan yang sedang berjalan di ruang ini, dari kartu log panggilan. */
+  onGabung?: ((video: boolean) => void) | undefined;
+  /** Keputusan atas kartu permintaan ini, kalau kartu hasilnya ada di percakapan ini. */
+  pemutus?: TPemutus | undefined;
 };
 
 /**
@@ -277,19 +282,9 @@ export const Gelembung = memo(function Gelembung(props: Props) {
     );
   };
 
-  // Kartu (panggilan, tugas, persetujuan) yang SAYA picu berwarna sama dengan
-  // gelembung keluar saya (permintaan user 5 Nov); kartunya menyesuaikan teks,
-  // kotak, dan chip lewat `terang`. Kartu tanpa pengirim (catatan rilis) dan
-  // kartu dari orang lain tetap netral. Kartu tidak bisa disunting
-  // atau dihapus, jadi izin ubah dihitung terpisah dari warnanya.
+  // Kartu tidak bisa disunting atau dihapus, jadi izin ubah dihitung terpisah.
   const kartu = !dihapus && adalahKartu(pesan);
   const keluar = dariSaya && !dihapus;
-  // Pesan biasa memakai gelembung yang dipilih pengirimnya di lobby Plaza. Di
-  // dalamnya variabel teks, permukaan, dan garis sudah milik gelembung itu, jadi
-  // isinya digambar dengan nada pesan masuk, juga untuk pesan saya sendiri.
-  // Kartu dan pesan terhapus tetap netral.
-  const plaza = usePlazaChatBubble(dihapus || kartu ? null : pesan.pengirim, { mine: dariSaya, tail: akhirKelompok });
-  const terang = keluar && !plaza;
   const bolehUbah = keluar && !kartu;
   // Nama asli, bukan namaOrang: untuk diri sendiri namaOrang memberi "Anda",
   // padahal teksnya "@NamaSaya". Dulu ini yang membuat sebutan ke saya tidak
@@ -309,15 +304,20 @@ export const Gelembung = memo(function Gelembung(props: Props) {
   // Pesan masuk yang menyebut saya diberi bingkai amber supaya tertangkap mata
   // saat menggulir, bukan hanya sebutannya yang berwarna.
   const sayaDisebut = !dariSaya && !kartu && !!sayaId && (rujukan.semua || disebut.some((o) => o.id === sayaId));
-  const gaya = dihapus
-    ? "border border-subtle bg-layer-1 text-tertiary"
-    : kartu && !dariSaya
-      ? "border border-subtle bg-layer-1 text-primary"
-      : dariSaya
-        ? "bg-accent-primary text-on-color"
-        : sayaDisebut
-          ? "border-2 border-warning-strong bg-layer-3 text-primary"
-          : "bg-layer-3 text-primary";
+  // Pesan DAN kartu memakai gelembung yang dipilih pengirimnya di lobby Plaza. Di
+  // dalamnya variabel teks, permukaan, dan garis sudah milik gelembung itu, jadi
+  // isinya digambar dengan nada pesan masuk, juga untuk pesan saya sendiri.
+  const gaya = useGayaGelembung({
+    pengirim: pesan.pengirim,
+    dariSaya,
+    awalKelompok,
+    akhirKelompok,
+    dihapus,
+    kartu,
+    sayaDisebut,
+  });
+  const plaza = gaya.nada === "plaza";
+  const terang = gaya.nada === "aksen";
   const redup = terang ? "text-on-color/70" : "text-tertiary";
   // Server tetap menolak pesan yang lewat batas; ini hanya supaya tombolnya
   // tidak ditawarkan untuk aksi yang pasti gagal.
@@ -347,11 +347,11 @@ export const Gelembung = memo(function Gelembung(props: Props) {
       bahaya: true,
     });
 
-  // Nama pengirim di awal kelompok pesan masuk, seperti WhatsApp. Pesan sistem
-  // (pengirim kosong) sudah bernama lewat kartunya. Pada gelembung Plaza namanya
+  // Nama pengirim di awal kelompok pesan masuk, seperti WhatsApp. Kartu sudah
+  // menyebut pelakunya di kalimatnya, dan pesan sistem tidak punya pengirim. Pada gelembung Plaza namanya
   // berdiri di atasnya: gaya nama dibuat untuk latar halaman, bukan untuk neon.
   const namaPengirim =
-    !dariSaya && awalKelompok && pesan.pengirim ? (
+    !dariSaya && !kartu && awalKelompok && pesan.pengirim ? (
       <p className={cn("max-w-full truncate text-12 font-semibold text-accent-primary", plaza ? "mb-1" : "mb-0.5")}>
         <MemberProfileTrigger userId={pesan.pengirim}>
           <PlazaName userId={pesan.pengirim} className="truncate hover:underline">
@@ -384,7 +384,17 @@ export const Gelembung = memo(function Gelembung(props: Props) {
       {dihapus ? (
         <p className={`text-13 italic ${redup}`}>{t("chat_ui.message_deleted")}</p>
       ) : kartu ? (
-        <KartuPesan pesan={pesan} namaOrang={namaOrang} onTelepon={props.onTelepon} terang={terang} sayaId={sayaId} />
+        <KartuPesan
+          pesan={pesan}
+          namaOrang={namaOrang}
+          nada={gaya.nada}
+          dariSaya={dariSaya}
+          sayaId={sayaId}
+          jejak={<JejakPesan pesan={pesan} dibaca={keluar ? pesan.sudah_dibaca : undefined} />}
+          pemutus={props.pemutus}
+          onTelepon={props.onTelepon}
+          onGabung={props.onGabung}
+        />
       ) : pesan.isi ? (
         <IsiMarkdown
           teks={pesan.isi}
@@ -400,30 +410,14 @@ export const Gelembung = memo(function Gelembung(props: Props) {
       ) : null}
       {dihapus ? null : <DaftarLampiran lampiran={pesan.lampiran} terang={terang} />}
 
-      {akhirKelompok || pesan.disunting || disematkan ? (
-        <p className={`mt-0.5 flex items-center justify-end gap-1 text-11 ${redup}`}>
-          {disematkan ? <Pin className="size-3" aria-label={t("chat_ui.pinned")} /> : null}
-          {renderFormattedTime(pesan.created_at)}
-          {pesan.disunting ? <span>· {t("chat_ui.edited")}</span> : null}
-          {/* Tanda dibaca hanya untuk pesan KELUAR: pesan masuk jelas sudah kita baca. */}
-          {keluar ? pesan.sudah_dibaca ? <CheckCheck className="size-3.5" /> : <Check className="size-3.5" /> : null}
+      {!kartu && (akhirKelompok || pesan.disunting || disematkan) ? (
+        <p className={cn("mt-0.5", redup)}>
+          <JejakPesan pesan={pesan} dibaca={keluar ? pesan.sudah_dibaca : undefined} />
         </p>
       ) : null}
     </>
   );
 
-  // Gaya Messenger: sudut besar, dan di sisi pengirim sudut bawah dikecilkan
-  // sebagai "ekor" pada pesan terakhir tiap kelompok. Pesan di tengah kelompok
-  // merapatkan sudut sisi pengirimnya supaya deret pesan terbaca satu blok.
-  const kelasGelembung = plaza
-    ? cn(plaza.className, "block text-left")
-    : cn(
-        "relative block rounded-overlay px-3 py-1.5 text-left",
-        dariSaya
-          ? cn("rounded-br-sm", !awalKelompok && "rounded-tr-sm")
-          : cn("rounded-bl-sm", !awalKelompok && "rounded-tl-sm"),
-        gaya
-      );
   const kelasTombolMelayang =
     "flex size-6 items-center justify-center rounded-button text-secondary hover:bg-layer-transparent-hover";
 
@@ -438,17 +432,17 @@ export const Gelembung = memo(function Gelembung(props: Props) {
         style={plaza && sayaDisebut ? BINGKAI_DISEBUT : undefined}
       >
         {dihapus ? (
-          <div className={kelasGelembung}>{isiGelembung}</div>
+          <div className={gaya.className}>{isiGelembung}</div>
         ) : (
           // Klik kanan, tekan lama di layar sentuh (ditangani Base UI), atau
           // Shift+F10 / tombol Menu saat gelembung difokus membuka menu yang sama.
           <ContextMenu open={menuBuka} onOpenChange={setMenuBuka}>
             <ContextMenu.Trigger
               tabIndex={0}
-              style={plaza?.style}
-              data-bubble={plaza?.["data-bubble"]}
+              style={gaya.style}
+              data-bubble={gaya["data-bubble"]}
               className={cn(
-                kelasGelembung,
+                gaya.className,
                 "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-strong",
                 "sentuh:select-none sentuh:[-webkit-touch-callout:none]",
                 menuBuka && "outline-2 outline-offset-2 outline-accent-strong"
@@ -586,31 +580,16 @@ export const Gelembung = memo(function Gelembung(props: Props) {
           `relative` tanpa z-index sudah cukup: ia datang sesudah gelembung di
           urutan dokumen, jadi tergambar di atasnya. Z-index positif dulu (z-[1])
           ikut menimpa menu klik kanan yang positioner-nya tanpa z-index. */}
-      {!dihapus && pesan.reaksi.length > 0 ? (
-        <div className={cn("relative -mt-1.5 flex flex-wrap gap-1 px-2 sentuh:gap-2", dariSaya && "justify-end")}>
-          {pesan.reaksi.map((r) => {
-            const punyaSaya = !!sayaId && r.orang.includes(sayaId);
-            return (
-              <button
-                key={r.emoji}
-                type="button"
-                // Lewat penyaring yang sama: klik ganda cepat pada chip = satu kali.
-                onClick={() => beriReaksi(r.emoji)}
-                title={r.orang.map(namaOrang).join(", ")}
-                aria-pressed={punyaSaya}
-                data-sentuh-lega
-                className={cn(
-                  "flex items-center gap-1 rounded-control border bg-layer-1 px-1.5 py-px text-12 hover:bg-layer-2",
-                  punyaSaya ? "border-accent-strong text-accent-primary" : "border-subtle text-secondary"
-                )}
-              >
-                <span>{r.emoji}</span>
-                <span>{r.orang.length}</span>
-              </button>
-            );
-          })}
-        </div>
-      ) : null}
+      {dihapus ? null : (
+        <BarisReaksi
+          reaksi={pesan.reaksi}
+          sayaId={sayaId}
+          namaOrang={namaOrang}
+          // Lewat penyaring yang sama: klik ganda cepat pada chip = satu kali.
+          onReaksi={beriReaksi}
+          className={cn("relative -mt-1.5 px-2", dariSaya && "justify-end")}
+        />
+      )}
     </div>
   );
 });

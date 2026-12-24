@@ -7,7 +7,7 @@
 import type { ReactNode } from "react";
 import { observer } from "mobx-react";
 import Link from "next/link";
-import { CalendarClock, Clock } from "lucide-react";
+import { Clock } from "lucide-react";
 // plane imports
 import { useTranslation } from "@plane/i18n";
 import { Avatar } from "@plane/ui";
@@ -18,8 +18,10 @@ import { useNotification } from "@/hooks/store/notifications/use-notification";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useProject } from "@/hooks/store/use-project";
 import { useWorkspace } from "@/hooks/store/use-workspace";
+import { IkonKabar, LencanaKabar } from "@/components/notifikasi/ikon-kabar";
 import { PlazaAvatarBorder } from "@/components/plaza/plaza-cosmetics";
 import { useAppRouter } from "@/hooks/use-app-router";
+import { rupaNotifikasi } from "@/lib/jenis-kabar";
 // local imports
 import { NotificationContent } from "./content";
 import { NotificationItemActions } from "./options";
@@ -71,7 +73,8 @@ export const NotificationItem = observer(function NotificationItem({
   const isChat = notificationField === "chat";
   // Peminta bukan anggota departemen tujuan: barisnya membuka daftar permintaannya, bukan work item.
   const isCrossDivision = notificationField === "cross_division";
-  const isDeadline = notificationField === "deadline";
+  // Jenis dan keadaan yang sama dengan kartu obrolannya.
+  const rupa = rupaNotifikasi(notification);
   const chatSenderId = notification?.data?.chat?.pengirim_id;
   const isUnread = !notification.read_at;
   const isSelected = variant === "split" && currentSelectedNotificationId === notification?.id;
@@ -157,19 +160,22 @@ export const NotificationItem = observer(function NotificationItem({
       />
       <span className="relative flex size-8 shrink-0 items-center justify-center rounded-full bg-layer-1">
         {triggeredBy ? (
-          <PlazaAvatarBorder userId={triggeredBy.id} size={32}>
-            <Avatar
-              name={triggeredBy.display_name || triggeredBy.first_name}
-              src={getFileURL(triggeredBy.avatar_url)}
-              size={32}
-              shape="circle"
-              showTooltip={false}
-              className="text-caption-sm-medium"
-            />
-          </PlazaAvatarBorder>
-        ) : isDeadline ? (
-          <CalendarClock className="size-4 text-tertiary" aria-hidden />
-        ) : null}
+          <>
+            <PlazaAvatarBorder userId={triggeredBy.id} size={32}>
+              <Avatar
+                name={triggeredBy.display_name || triggeredBy.first_name}
+                src={getFileURL(triggeredBy.avatar_url)}
+                size={32}
+                shape="circle"
+                showTooltip={false}
+                className="text-caption-sm-medium"
+              />
+            </PlazaAvatarBorder>
+            <LencanaKabar {...rupa} />
+          </>
+        ) : (
+          <IkonKabar {...rupa} className="size-4" />
+        )}
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span

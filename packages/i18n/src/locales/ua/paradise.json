@@ -422,7 +422,22 @@
     "preview_rejected": "Rejected {count, plural, one{# work item} other{# work items}}",
     "preview_assigned": "Assigned {count} work items",
     "preview_mentioned": "{count} mentions",
-    "preview_updated": "{count} work item updates"
+    "preview_updated": "{count} work item updates",
+    "kind_approval": "Approval",
+    "kind_assignment": "Assignment",
+    "kind_mention": "Mention",
+    "kind_comment": "Comment",
+    "kind_update": "Update",
+    "kind_department": "Department",
+    "kind_deadline": "Due date",
+    "kind_request": "Department request",
+    "kind_message": "Message",
+    "kind_release": "Release",
+    "kind_notice": "Notice",
+    "call_ended": "Ended",
+    "call_missed": "Missed",
+    "call_again": "Call again",
+    "changed_to": "changed to"
   },
   "changelog_ui": {
     "title": "Що нового",

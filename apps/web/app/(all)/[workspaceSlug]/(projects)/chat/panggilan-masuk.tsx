@@ -10,6 +10,7 @@ import { useTranslation } from "@plane/i18n";
 import { Avatar } from "@plane/propel/avatar";
 import { Button } from "@plane/propel/button";
 // components
+import { LencanaKabar } from "@/components/notifikasi/ikon-kabar";
 import { PlazaAvatarBorder, PlazaCardSurface, PlazaName } from "@/components/plaza/plaza-cosmetics";
 
 type Props = {
@@ -48,9 +49,12 @@ export function PanggilanMasuk({ userId, nama, avatar, video, onAngkat, onTolak 
       {/* Kartu dalam gaya Plaza penelepon; bawaan = kartu polos seperti sebelumnya. */}
       <PlazaCardSurface userId={userId} bodyClassName="flex flex-col gap-3 p-4" surfaceClassName="bg-layer-3">
         <div className="flex items-center gap-3">
-          <PlazaAvatarBorder userId={userId} size={40}>
-            <Avatar name={nama} src={avatar} size={40} shape="circle" />
-          </PlazaAvatarBorder>
+          <span className="relative flex shrink-0">
+            <PlazaAvatarBorder userId={userId} size={40}>
+              <Avatar name={nama} src={avatar} size={40} shape="circle" />
+            </PlazaAvatarBorder>
+            <LencanaKabar jenis={video ? "video" : "suara"} />
+          </span>
           <div className="min-w-0">
             <PlazaName as="div" userId={userId} className="truncate text-14 font-medium text-primary">
               <span id="panggilan-masuk-nama">{nama}</span>

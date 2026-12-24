@@ -9,20 +9,24 @@ import { useState } from "react";
 import { observer } from "mobx-react";
 import { Link } from "react-router";
 import useSWR from "swr";
-import { Check, CheckCheck, ChevronDown, ChevronUp } from "lucide-react";
+import { ChevronDown, ChevronUp } from "lucide-react";
 import { useTranslation } from "@plane/i18n";
 import { Button, getButtonStyling } from "@plane/propel/button";
 import { Avatar } from "@plane/ui";
-import { cn, getFileURL, renderFormattedTime } from "@plane/utils";
+import { cn, getFileURL } from "@plane/utils";
 import { MemberProfileTrigger } from "@/components/member-profile";
 import { PlazaAvatarBorder } from "@/components/plaza/plaza-cosmetics";
 import { useMember } from "@/hooks/store/use-member";
+import { ApprovalStatusChip } from "@/components/issues/approval-status-chip";
+import { jenisGolongan, jenisKartu } from "@/lib/jenis-kabar";
 import { kunciKalimat } from "@/lib/rentetan-kartu";
 import { ChatService } from "@/services/chat.service";
 import type { TPesan } from "@/services/chat.service";
-import { bacaKartuTugas } from "../kartu/muatan";
-import type { TKartuTugas, TStatusPersetujuan } from "../kartu/muatan";
-import { warnaKartu } from "../kartu/warna";
+import { JejakPesan } from "../bagian-pesan";
+import { useGayaGelembung } from "../gaya-gelembung";
+import { AksiKartu, BarisStatus, KalimatKartu, KartuObrolan } from "../kartu/bagian";
+import { bacaKartuTugas, statusKartu } from "../kartu/muatan";
+import type { TPemutus, TStatusPersetujuan } from "../kartu/muatan";
 import { ButirRentetan } from "./butir-rentetan";
 import type { TAksiPesan } from "./butir-rentetan";
 import { ringkasRentetan } from "./rentetan";
@@ -30,8 +34,8 @@ import type { TBarisRentetan } from "./rentetan";
 
 const chatService = new ChatService();
 
-/** Butir yang tampil sebelum "Show all". Menyembunyikan satu butir saja tidak ada gunanya. */
-const JUMLAH_TAMPIL = 5;
+/** Rentetan sependek ini tampil utuh; menyembunyikan satu butir saja tidak ada gunanya. */
+const JUMLAH_TAMPIL = 3;
 /** INFO_MAKS di `chat_rujukan.py`: id per permintaan. */
 const MAKS_ID_INFO = 50;
 
@@ -56,10 +60,17 @@ type Props = TAksiPesan & {
   idElemen: (pesanId: string) => string;
 };
 
+const STATUS_URUT: readonly TStatusPersetujuan[] = ["disetujui", "ditolak", "menunggu"];
+const KUNCI_JUMLAH: Record<TStatusPersetujuan, string> = {
+  disetujui: "chatkartu_ui.count_approved",
+  ditolak: "chatkartu_ui.count_rejected",
+  menunggu: "chatkartu_ui.count_waiting",
+};
+
 /**
- * Kartu kerja beruntun dari satu orang sebagai SATU blok: satu judul, satu
- * ringkasan yang ikut berubah, dan daftar ringkas work item-nya. Bukan
- * gelembung pesan, jadi tidak mengikuti gaya gelembung pribadi.
+ * Kartu kerja beruntun dari satu orang sebagai SATU kartu: satu kalimat, satu
+ * ringkasan yang ikut berubah, dan daftar work item-nya yang bisa dibuka. Kartu
+ * dan gelembungnya sama dengan kartu tunggal (kartu/bagian.tsx).
  */
 export const BlokRentetan = observer(function BlokRentetan(props: Props) {
   const { baris, sayaId, namaOrang, terbuka, onAlih, disorot, idElemen } = props;
@@ -69,19 +80,28 @@ export const BlokRentetan = observer(function BlokRentetan(props: Props) {
     workspace: { getWorkspaceMemberDetails },
   } = useMember();
   // Keputusan yang baru ditekan di sini; server menyusul lewat siaran "sunting".
-  const [lokal, setLokal] = useState<Record<string, TStatusPersetujuan>>({});
-  const warna = warnaKartu(dariSaya);
+  const [lokal, setLokal] = useState<Record<string, TPemutus>>({});
+  const pengirimId = pesan[0].pengirim ?? "";
+  const gaya = useGayaGelembung({
+    pengirim: pengirimId,
+    dariSaya,
+    awalKelompok: true,
+    akhirKelompok: true,
+    kartu: true,
+  });
 
-  const statusKartu = (kartu: TKartuTugas): TStatusPersetujuan | null => {
-    if (golongan === "hasil") return kartu.detail.verb === "rejected" ? "ditolak" : "disetujui";
-    if (golongan !== "minta") return null;
-    const id = kartu.persetujuan?.id ?? "";
-    // Riwayat lama tidak ikut ditarik ulang; `putusan` dari kartu hasil menambalnya.
-    return lokal[id] ?? putusan.get(id) ?? kartu.persetujuan?.status ?? "menunggu";
-  };
   const butir = pesan.map((p) => {
     const kartu = bacaKartuTugas(p.muatan, polos);
-    return { pesan: p, tugasId: kartu.tugas?.id ?? "", slug: kartu.slug, status: statusKartu(kartu) };
+    const id = kartu.persetujuan?.id ?? "";
+    // Riwayat lama tidak ikut ditarik ulang; `putusan` dari kartu hasil menambalnya.
+    const pemutus = golongan === "minta" ? (lokal[id] ?? putusan.get(id)) : undefined;
+    return {
+      pesan: p,
+      tugasId: kartu.tugas?.id ?? "",
+      slug: kartu.slug,
+      pemutus,
+      status: statusKartu(p.jenis, kartu, pemutus?.status),
+    };
   });
   const slug = butir[0].slug;
   const jumlahStatus = (status: TStatusPersetujuan) => butir.filter((b) => b.status === status).length;
@@ -93,11 +113,17 @@ export const BlokRentetan = observer(function BlokRentetan(props: Props) {
     golongan === "hasil"
       ? [...butir.filter((b) => b.status === "ditolak"), ...butir.filter((b) => b.status !== "ditolak")]
       : butir;
+  // Tertutup: permintaan memperlihatkan beberapa yang pertama karena harus
+  // diputuskan, hasil hanya yang ditolak, sisanya cukup kalimatnya. Rentetan
+  // pendek selalu utuh, kecuali yang disetujui sudah terbaca di blok permintaannya.
+  const ditolak = urut.filter((b) => b.status === "ditolak");
   const tertutup = ringkas
-    ? urut.filter((b) => b.status === "ditolak")
+    ? ditolak
     : urut.length <= JUMLAH_TAMPIL + 1
       ? urut
-      : urut.slice(0, JUMLAH_TAMPIL);
+      : golongan === "minta"
+        ? urut.slice(0, JUMLAH_TAMPIL)
+        : ditolak.slice(0, JUMLAH_TAMPIL);
   const tampil = terbuka ? urut : tertutup;
 
   // oxlint-disable-next-line unicorn/no-array-sort -- larik baru dari Set, aman diurut di tempat
@@ -108,20 +134,13 @@ export const BlokRentetan = observer(function BlokRentetan(props: Props) {
     { revalidateOnFocus: false, keepPreviousData: true }
   );
 
-  const pengirimId = pesan[0].pengirim ?? "";
   const pengirim = getWorkspaceMemberDetails(pengirimId)?.member;
   const [kunciJudul, isiJudul] = kunciKalimat("batch", ringkasRentetan(golongan, pesan));
   const judul = dariSaya
     ? t(`${kunciJudul}_self`, isiJudul)
     : t(kunciJudul, { ...isiJudul, name: namaOrang(pengirimId) });
-  const rincian =
-    golongan === "minta"
-      ? [
-          { status: "disetujui", kunci: "chatkartu_ui.count_approved", jumlah: jumlahStatus("disetujui") },
-          { status: "ditolak", kunci: "chatkartu_ui.count_rejected", jumlah: jumlahStatus("ditolak") },
-          { status: "menunggu", kunci: "chatkartu_ui.count_waiting", jumlah: menunggu },
-        ].filter((r) => r.jumlah > 0)
-      : [];
+  // Satu jenis = nama jenisnya ("Comment"); campuran komentar dan perubahan = "Update".
+  const jenis = pesan.every((p) => p.jenis === pesan[0].jenis) ? jenisKartu(pesan[0].jenis) : jenisGolongan(golongan);
   const terakhir = pesan[pesan.length - 1];
 
   return (
@@ -140,28 +159,31 @@ export const BlokRentetan = observer(function BlokRentetan(props: Props) {
           </MemberProfileTrigger>
         </div>
       ) : null}
-      <section
-        aria-label={judul}
-        className={cn(
-          "flex w-[28rem] max-w-[85%] min-w-0 flex-col gap-2 rounded-overlay px-3 py-2",
-          dariSaya
-            ? "rounded-br-sm bg-accent-primary text-on-color"
-            : "rounded-bl-sm border border-subtle bg-layer-1 text-primary"
-        )}
+      {/* Lebar baris di pembungkus: gelembung Plaza menetapkan max-width-nya sendiri. */}
+      <div className="max-w-[85%] min-w-0 sm:max-w-[68%]">
+      <div
+        style={gaya.style}
+        data-bubble={gaya["data-bubble"]}
+        className={cn(gaya.className, gaya.nada === "plaza" && "mb-2")}
       >
-        <div>
-          <p className={cn("text-13 font-semibold [overflow-wrap:anywhere]", warna.utama)}>{judul}</p>
-          {rincian.length > 0 ? (
-            <p className={cn("text-12", warna.sekunder)} aria-live="polite">
-              {rincian.map((r) => t(r.kunci, { count: r.jumlah })).join(", ")}
-            </p>
+        <KartuObrolan
+          nada={gaya.nada}
+          jenis={jenis}
+          aria={judul}
+          jejak={<JejakPesan pesan={terakhir} dibaca={dariSaya ? pesan.every((p) => p.sudah_dibaca) : undefined} />}
+        >
+          <KalimatKartu>{judul}</KalimatKartu>
+          {golongan === "minta" ? (
+            <BarisStatus>
+              {STATUS_URUT.map((status) => ({ status, jumlah: jumlahStatus(status) }))
+                .filter((r) => r.jumlah > 0)
+                .map((r) => (
+                  <ApprovalStatusChip key={r.status} status={r.status} label={t(KUNCI_JUMLAH[r.status], { count: r.jumlah })} />
+                ))}
+            </BarisStatus>
           ) : null}
-        </div>
-
-        {/* Daftarnya selalu di atas kertas netral, juga di blok yang saya kirim:
-            hijau dan merah status tidak terbaca di atas warna aksen. */}
         {tampil.length > 0 ? (
-          <ul className="@container flex flex-col divide-y divide-subtle overflow-hidden rounded-control border border-subtle bg-surface-1">
+          <ul className="flex flex-col divide-y divide-subtle border-t border-subtle">
             {tampil.map((b) => (
               <ButirRentetan
                 key={b.pesan.id}
@@ -171,9 +193,15 @@ export const BlokRentetan = observer(function BlokRentetan(props: Props) {
                 sayaId={sayaId}
                 namaOrang={namaOrang}
                 status={b.status}
+                pemutus={b.pemutus}
                 tersedia={!takTersedia?.includes(b.tugasId)}
                 disorot={disorot === b.pesan.id}
-                onPutus={(id, status) => setLokal((lama) => ({ ...lama, [id]: status }))}
+                onPutus={(id, status) =>
+                  setLokal((lama) => ({
+                    ...lama,
+                    [id]: { status, oleh: sayaId ?? "", pada: new Date().toISOString() },
+                  }))
+                }
                 onBalas={props.onBalas}
                 onReaksi={props.onReaksi}
                 onSematkan={props.onSematkan}
@@ -182,7 +210,7 @@ export const BlokRentetan = observer(function BlokRentetan(props: Props) {
           </ul>
         ) : null}
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <AksiKartu>
           {tertutup.length < urut.length ? (
             <Button
               variant="secondary"
@@ -199,16 +227,10 @@ export const BlokRentetan = observer(function BlokRentetan(props: Props) {
               {t("chatkartu_ui.open_queue")}
             </Link>
           ) : null}
-          <span className={cn("ml-auto flex items-center gap-1 text-11", warna.redup)}>
-            {renderFormattedTime(terakhir.created_at)}
-            {dariSaya ? <TandaBaca pesan={pesan} /> : null}
-          </span>
-        </div>
-      </section>
+        </AksiKartu>
+        </KartuObrolan>
+      </div>
+      </div>
     </div>
   );
 });
-
-/** Dua centang hanya kalau SEMUA kartunya sudah dibaca. */
-const TandaBaca = ({ pesan }: { pesan: readonly TPesan[] }) =>
-  pesan.every((p) => p.sudah_dibaca) ? <CheckCheck className="size-3.5" /> : <Check className="size-3.5" />;

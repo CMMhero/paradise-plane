@@ -17,12 +17,14 @@ import { ENotificationLoader, ENotificationQueryParamType } from "@plane/constan
 import { useTranslation } from "@plane/i18n";
 import { cn, generateWorkItemLink } from "@plane/utils";
 // components
+import { IkonKabar } from "@/components/notifikasi/ikon-kabar";
 import { NotificationContent } from "@/components/workspace-notifications/sidebar/notification-card/content";
 // hooks
 import { useWorkspaceNotifications } from "@/hooks/store/notifications";
 import { useNotification } from "@/hooks/store/notifications/use-notification";
 import { useProject } from "@/hooks/store/use-project";
 import { useWorkspace } from "@/hooks/store/use-workspace";
+import { rupaNotifikasi } from "@/lib/jenis-kabar";
 // local
 import type { TTileProps } from "./shared";
 import { CompactTile, TileEmpty, TileList, TileSkeleton, TileViewAll, isCompactTile, rowsForSize } from "./shared";
@@ -75,6 +77,7 @@ const InboxRow = observer(function InboxRow({
         aria-hidden
         className={cn("mt-1.5 size-1.5 shrink-0 rounded-full", isUnread ? "bg-accent-primary" : "bg-transparent")}
       />
+      <IkonKabar {...rupaNotifikasi(notification)} className="mt-0.5" />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className={cn("line-clamp-1 text-13 break-words", isUnread ? "text-primary" : "text-secondary")}>
           <NotificationContent

@@ -6,13 +6,16 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Bell, Hash, MessageSquare, X } from "lucide-react";
+import { Hash, X } from "lucide-react";
 import { useTranslation } from "@plane/i18n";
 import { IconButton } from "@plane/propel/icon-button";
 import { Avatar } from "@plane/ui";
 import { cn, getFileURL } from "@plane/utils";
 // components
+import { IkonKabar, LencanaKabar } from "@/components/notifikasi/ikon-kabar";
 import { PlazaAvatarBorder } from "@/components/plaza/plaza-cosmetics";
+
+import type { TRupaKabar } from "@/lib/jenis-kabar";
 
 export type TPopup = {
   /** Unik per kemunculan, bukan per pengirim: dua pesan dari orang yang sama
@@ -21,7 +24,8 @@ export type TPopup = {
   /** Asal kartunya (percakapan, atau rentetan inbox): kartu kerja beruntun
    * memperbarui kartu berpenanda sama yang masih tampil. */
   penanda: string;
-  jenis: "pesan" | "kanal" | "tugas";
+  /** Jenis kabarnya, sama dengan kartu obrolan dan baris inbox-nya. "kanal" = pesan di kanal. */
+  rupa: TRupaKabar | "kanal";
   judul: string;
   isi: string;
   /** Pemilik `namaOrang`/`avatarUrl`, untuk gaya Plaza-nya. */
@@ -38,12 +42,6 @@ const UMUR = 7000;
  * keluarnya selesai; membuangnya lebih cepat membuat kartu berikutnya melompat
  * naik sementara yang lama masih separuh terlihat. */
 const DURASI = 300;
-
-const IKON = {
-  pesan: MessageSquare,
-  kanal: Hash,
-  tugas: Bell,
-} as const;
 
 /**
  * Satu kartu pemberitahuan yang masuk dari kanan, lalu pergi sendiri.
@@ -102,7 +100,6 @@ const KartuPopup = ({
     // oxlint-disable-next-line react/exhaustive-effect-dependencies, react-hooks/exhaustive-deps -- data.isi hanya pemicu
   }, [berjalan, tutup, data.isi]);
 
-  const Ikon = IKON[data.jenis];
   // Avatar dipakai untuk SEMUA jenis, termasuk tugas: wajah pemberi tugas lebih
   // cepat dikenali daripada lonceng, dan lencana di sudutlah yang membedakan
   // pesan dari tugas.
@@ -138,19 +135,21 @@ const KartuPopup = ({
       >
         <span className="relative mt-0.5 shrink-0">
           {punyaAvatar ? (
-            <PlazaAvatarBorder userId={data.idOrang} size={36}>
-              <Avatar name={data.namaOrang} src={getFileURL(data.avatarUrl ?? "")} size={36} shape="circle" />
-            </PlazaAvatarBorder>
-          ) : (
-            <span className="grid size-9 place-items-center rounded-control bg-accent-primary/10">
-              <Ikon className="size-4 text-accent-primary" />
+            <>
+              <PlazaAvatarBorder userId={data.idOrang} size={36}>
+                <Avatar name={data.namaOrang} src={getFileURL(data.avatarUrl ?? "")} size={36} shape="circle" />
+              </PlazaAvatarBorder>
+              {/* Lencana kecil di sudut avatar: dari jauh orang tahu ini pesan atau
+                  tugas tanpa membaca satu kata pun. */}
+              {data.rupa === "kanal" ? null : <LencanaKabar {...data.rupa} />}
+            </>
+          ) : data.rupa === "kanal" ? (
+            <span className="grid size-9 place-items-center rounded-full bg-layer-3 text-secondary">
+              <Hash className="size-4" aria-hidden />
             </span>
+          ) : (
+            <IkonKabar {...data.rupa} bentuk="kotak" className="size-9" />
           )}
-          {/* Lencana kecil di sudut avatar: dari jauh orang tahu ini pesan atau
-              tugas tanpa membaca satu kata pun. */}
-          <span className="absolute -right-0.5 -bottom-0.5 grid size-4 place-items-center rounded-control bg-surface-1">
-            <Ikon className="size-2.5 text-accent-primary" />
-          </span>
         </span>
 
         <span className="min-w-0 flex-1 pr-6">
