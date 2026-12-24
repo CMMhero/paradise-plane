@@ -1777,6 +1777,7 @@
     "nav": {
       "arena": "Arena",
       "games": "Jocuri",
+      "collection": "Colecție",
       "focus": "Concentrare",
       "lobby": "Lobby",
       "radio": "Radio",
@@ -1807,6 +1808,20 @@
       "create_failed": "Elementul de lucru nu a putut fi creat. Încearcă din nou.",
       "update_failed": "Elementul de lucru nu a putut fi modificat. Încearcă din nou.",
       "untitled": "Fără titlu"
+    },
+    "destinations": {
+      "arena_leaderboard": "Clasament",
+      "games_daily": "Jocuri zilnice",
+      "games_sap_daily": "Întrebarea zilnică SAP Lab",
+      "collection_cards": "Cărți",
+      "collection_awards": "Premii",
+      "collection_profile": "Profil",
+      "collection_character": "Personaj",
+      "collection_open": "Deschide pachete",
+      "collection_shop": "Magazin de obiecte",
+      "display_standby": "Ecran de așteptare",
+      "display_pair": "Asociază un ecran",
+      "profile_edit": "Editează profilul"
     }
   },
   "masuk_ui": {

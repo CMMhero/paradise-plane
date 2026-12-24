@@ -115,7 +115,8 @@
       "nav_quick_links": "Go to quick links",
       "nav_your_work_calendar": "Go to your calendar",
       "nav_project_approvals": "Go to approvals",
-      "open_account_setting": "Open an account setting"
+      "open_account_setting": "Open an account setting",
+      "nav_changelog": "Go to release notes"
     },
     "account_actions": {
       "sign_out": "Sign out",
@@ -198,6 +199,17 @@
       "miscellaneous": "Miscellaneous",
       "preferences": "Preferences",
       "help": "Help"
+    },
+    "plaza": {
+      "go_to": "Go to {name}"
+    },
+    "plaza_actions": {
+      "claim_daily_pack": "Claim today's free pack",
+      "edit_look": "Edit my look",
+      "start_focus": "Start a focus timer",
+      "toggle_radio": "Play or pause the radio",
+      "set_status": "Set my lobby status",
+      "lobby_changelog": "What's new in the lobby"
     }
   }
 }

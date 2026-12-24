@@ -73,6 +73,8 @@ export type TPowerKCommandConfig = {
   // Identity
   id: string;
   i18n_title: string;
+  /** Values for `{placeholders}` in the translated title (Plaza destinations: "Go to {name}"). */
+  i18n_params?: Record<string, string | number>;
   i18n_description?: string;
   icon?: React.ComponentType<{ className?: string }>;
   iconNode?: React.ReactNode;

@@ -115,7 +115,8 @@
       "nav_quick_links": "Prejsť na rýchle odkazy",
       "nav_your_work_calendar": "Prejsť na váš kalendár",
       "nav_project_approvals": "Prejsť na schvaľovanie",
-      "open_account_setting": "Otvoriť nastavenie účtu"
+      "open_account_setting": "Otvoriť nastavenie účtu",
+      "nav_changelog": "Prejsť na poznámky k vydaniu"
     },
     "account_actions": {
       "sign_out": "Odhlásiť sa",
@@ -198,6 +199,17 @@
       "miscellaneous": "Rôzne",
       "preferences": "Predvoľby",
       "help": "Pomoc"
+    },
+    "plaza": {
+      "go_to": "Prejsť na {name}"
+    },
+    "plaza_actions": {
+      "claim_daily_pack": "Prevziať dnešný bezplatný balíček",
+      "edit_look": "Upraviť môj vzhľad",
+      "start_focus": "Spustiť časovač sústredenia",
+      "toggle_radio": "Prehrať alebo pozastaviť rádio",
+      "set_status": "Nastaviť môj stav v lobby",
+      "lobby_changelog": "Čo je nové v lobby"
     }
   }
 }

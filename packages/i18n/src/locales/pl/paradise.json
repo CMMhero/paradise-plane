@@ -1777,6 +1777,7 @@
     "nav": {
       "arena": "Arena",
       "games": "Gry",
+      "collection": "Kolekcja",
       "focus": "Skupienie",
       "lobby": "Lobby",
       "radio": "Radio",
@@ -1807,6 +1808,20 @@
       "create_failed": "Nie udało się utworzyć elementu pracy. Spróbuj ponownie.",
       "update_failed": "Nie udało się zmienić elementu pracy. Spróbuj ponownie.",
       "untitled": "Bez tytułu"
+    },
+    "destinations": {
+      "arena_leaderboard": "Ranking",
+      "games_daily": "Gry dzienne",
+      "games_sap_daily": "Dzienne pytanie SAP Lab",
+      "collection_cards": "Karty",
+      "collection_awards": "Nagrody",
+      "collection_profile": "Profil",
+      "collection_character": "Postać",
+      "collection_open": "Otwórz paczki",
+      "collection_shop": "Sklep z przedmiotami",
+      "display_standby": "Ekran czuwania",
+      "display_pair": "Sparuj wyświetlacz",
+      "profile_edit": "Edytuj profil"
     }
   },
   "masuk_ui": {

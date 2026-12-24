@@ -12,6 +12,7 @@ import { Loader } from "@plane/ui";
 import { PageWrapper } from "@/components/common/page-wrapper";
 import { Section } from "@/components/common/paradise";
 import { MenuTabs } from "@/components/common/section-tabs";
+import { PLAZA_SECTION_TEXT, plazaAnchor } from "@/components/settings/plaza-settings";
 // hooks
 import { godmodeStrings, useGodmodeStrings } from "@/app/i18n/godmode";
 import { useInstance } from "@/hooks/store";
@@ -37,30 +38,37 @@ const PlazaPage = observer(function PlazaPage(_props: Route.ComponentProps) {
       <MenuTabs menu="integrations" />
       {formattedConfig ? (
         <div className="space-y-10">
-          <Section title={t.plaza.card_title} description={t.plaza.card_help}>
+          <Section id={plazaAnchor("card")} title={t.plaza.card_title} description={t.plaza.card_help}>
             <PlazaForm config={formattedConfig} />
           </Section>
-          <Section title={t.plaza.answers.title} description={t.plaza.answers.help}>
+          <Section id={plazaAnchor("answers")} title={t.plaza.answers.title} description={t.plaza.answers.help}>
             <KataPipaAnswers enabled={formattedConfig.PLAZA_ENABLED === "1"} />
           </Section>
-          <Section title="Daily free pack" description="The free card pack every active member can open once a day.">
+          <Section
+            id={plazaAnchor("daily")}
+            title={PLAZA_SECTION_TEXT.daily.title}
+            description={PLAZA_SECTION_TEXT.daily.help}
+          >
             <DailyPackSettings enabled={formattedConfig.PLAZA_ENABLED === "1"} />
           </Section>
           <Section
-            title="Gift packs"
-            description="Send card packs to all members, to an organization group, or to chosen people."
+            id={plazaAnchor("gifts")}
+            title={PLAZA_SECTION_TEXT.gifts.title}
+            description={PLAZA_SECTION_TEXT.gifts.help}
           >
             <GiftPacks enabled={formattedConfig.PLAZA_ENABLED === "1"} />
           </Section>
           <Section
-            title="Pack simulation"
-            description="Open pretend packs with the real odds and catalog. Nothing is saved."
+            id={plazaAnchor("simulation")}
+            title={PLAZA_SECTION_TEXT.simulation.title}
+            description={PLAZA_SECTION_TEXT.simulation.help}
           >
             <PackSimulation />
           </Section>
           <Section
-            title="Collectibles"
-            description="Every card, border, style, background, look part, badge, trophy, cover and pack in Plaza, with the members who own it."
+            id={plazaAnchor("catalog")}
+            title={PLAZA_SECTION_TEXT.catalog.title}
+            description={PLAZA_SECTION_TEXT.catalog.help}
           >
             <PlazaCatalog enabled={formattedConfig.PLAZA_ENABLED === "1"} />
           </Section>

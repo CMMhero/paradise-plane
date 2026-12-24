@@ -1777,6 +1777,7 @@
     "nav": {
       "arena": "競技場",
       "games": "遊戲",
+      "collection": "收藏",
       "focus": "專注",
       "lobby": "大廳",
       "radio": "電台",
@@ -1807,6 +1808,20 @@
       "create_failed": "無法建立工作項目。請再試一次。",
       "update_failed": "無法變更工作項目。請再試一次。",
       "untitled": "無標題"
+    },
+    "destinations": {
+      "arena_leaderboard": "排行榜",
+      "games_daily": "每日遊戲",
+      "games_sap_daily": "SAP Lab 每日一題",
+      "collection_cards": "卡牌",
+      "collection_awards": "獎項",
+      "collection_profile": "個人檔案",
+      "collection_character": "角色",
+      "collection_open": "開啟卡包",
+      "collection_shop": "道具商店",
+      "display_standby": "待機螢幕",
+      "display_pair": "配對顯示器",
+      "profile_edit": "編輯個人資料"
     }
   },
   "masuk_ui": {

@@ -115,7 +115,8 @@
       "nav_quick_links": "クイックリンクへ移動",
       "nav_your_work_calendar": "カレンダーへ移動",
       "nav_project_approvals": "承認へ移動",
-      "open_account_setting": "アカウント設定を開く"
+      "open_account_setting": "アカウント設定を開く",
+      "nav_changelog": "リリースノートへ移動"
     },
     "account_actions": {
       "sign_out": "サインアウト",
@@ -198,6 +199,17 @@
       "miscellaneous": "その他",
       "preferences": "環境設定",
       "help": "ヘルプ"
+    },
+    "plaza": {
+      "go_to": "{name}へ移動"
+    },
+    "plaza_actions": {
+      "claim_daily_pack": "今日の無料パックを受け取る",
+      "edit_look": "見た目を編集",
+      "start_focus": "集中タイマーを開始",
+      "toggle_radio": "ラジオを再生または一時停止",
+      "set_status": "ロビーのステータスを設定",
+      "lobby_changelog": "ロビーの新着情報"
     }
   }
 }

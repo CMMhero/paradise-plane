@@ -13,6 +13,7 @@ import type { TPlazaDailyPack, TPlazaPackKind } from "@plane/types";
 import { ToggleSwitch } from "@plane/ui";
 // components
 import { SettingRow } from "@/components/common/paradise";
+import { DAILY_PACK_TEXT, plazaAnchor } from "@/components/settings/plaza-settings";
 // local
 import {
   CATEGORY_OPTIONS,
@@ -26,19 +27,7 @@ import {
 
 const service = new InstancePlazaPacksService();
 
-const TEXT = {
-  off: "Turn Plaza on and save the settings above to set the daily pack.",
-  loading: "Loading the daily pack from Plaza",
-  retry: "Try again",
-  not_saved: "Not saved.",
-  saved: "Saved.",
-  save: "Save",
-  enabled: { title: "Daily free pack", help: "Every active member can open one free pack a day." },
-  tier: { title: "Base pack size", help: "The size of the daily pack." },
-  category: { title: "Base category", help: "The collection the daily pack draws from. Mixed draws from all of them." },
-  streak: { title: "Streak bonus", help: "A longer daily streak upgrades the pack." },
-  notify: { title: "Daily reminder", help: "Notify members when their free pack is ready." },
-};
+const TEXT = DAILY_PACK_TEXT;
 
 function Editor() {
   const { data, error, isLoading, mutate } = useSWR<TPlazaDailyPack>("PLAZA_DAILY_PACK", () => service.daily());
@@ -85,6 +74,7 @@ function Editor() {
     <div className="flex flex-col gap-3">
       <div className="divide-y divide-subtle rounded-card border border-subtle">
         <SettingRow
+          id={plazaAnchor("daily-enabled")}
           title={TEXT.enabled.title}
           description={TEXT.enabled.help}
           control={
@@ -92,6 +82,7 @@ function Editor() {
           }
         />
         <SettingRow
+          id={plazaAnchor("daily-tier")}
           title={TEXT.tier.title}
           description={TEXT.tier.help}
           note={
@@ -115,6 +106,7 @@ function Editor() {
           }
         />
         <SettingRow
+          id={plazaAnchor("daily-category")}
           title={TEXT.category.title}
           description={TEXT.category.help}
           control={
@@ -133,6 +125,7 @@ function Editor() {
           }
         />
         <SettingRow
+          id={plazaAnchor("daily-streak")}
           title={TEXT.streak.title}
           description={TEXT.streak.help}
           control={
@@ -144,6 +137,7 @@ function Editor() {
           }
         />
         <SettingRow
+          id={plazaAnchor("daily-notify")}
           title={TEXT.notify.title}
           description={TEXT.notify.help}
           control={<ToggleSwitch value={value.notify} onChange={() => change({ notify: !value.notify })} size="sm" />}

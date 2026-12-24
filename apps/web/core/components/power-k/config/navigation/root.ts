@@ -10,10 +10,12 @@ import type { TPowerKCommandConfig } from "@/components/power-k/core/types";
 import type { TPowerKNavigationCommandKeys } from "./commands";
 import { usePowerKNavigationCommandsRecord } from "./commands";
 import { usePowerKParadiseNavigationCommandsRecord } from "./paradise-commands";
+import { usePowerKPlazaCommands } from "./plaza-commands";
 
 export const usePowerKNavigationCommands = (): TPowerKCommandConfig[] => {
   const optionsList: Record<TPowerKNavigationCommandKeys, TPowerKCommandConfig> = usePowerKNavigationCommandsRecord();
   const paradiseList = usePowerKParadiseNavigationCommandsRecord();
+  const plazaList = usePowerKPlazaCommands();
 
   return [
     // Open actions from lowest to highest scope
@@ -33,6 +35,7 @@ export const usePowerKNavigationCommands = (): TPowerKCommandConfig[] => {
     paradiseList["nav_pengumuman"],
     paradiseList["nav_wiki"],
     paradiseList["nav_stickies"],
+    paradiseList["nav_changelog"],
     paradiseList["nav_quick_links"],
     // Project-Level Navigation (Only visible in project context)
     optionsList["nav_project_work_items"],
@@ -60,5 +63,7 @@ export const usePowerKNavigationCommands = (): TPowerKCommandConfig[] => {
     optionsList["nav_projects_list"],
     // Account-Level Navigation
     optionsList["nav_account_settings"],
+    // Plaza: every area, tab and page it knows, plus its actions (same gates as the sidebar).
+    ...plazaList,
   ];
 };

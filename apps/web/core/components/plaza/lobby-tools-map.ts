@@ -21,6 +21,7 @@ import type {
 } from "@plane/types";
 import type {
   HostAnnouncement,
+  HostRelease,
   HostBoardItem,
   HostInboxCount,
   HostInboxFilter,
@@ -33,6 +34,7 @@ import type {
   HostWorkItem,
   HostWorkState,
 } from "@plaza/ui";
+import type { TCatatanRilis } from "@/services/changelog.service";
 import type { TMemberPlacement } from "@/services/member-profile.service";
 import type { TStrukturOrganisasi } from "@/services/organisasi.service";
 import type { TWikiDepartmentPage, TWikiFolder, TWikiMaterial, TWikiSearchResult } from "@/services/wiki.service";
@@ -122,6 +124,16 @@ export function pengumumanLobby(
     });
     return hasil;
   }, []);
+}
+
+/** Catatan rilis Space (`/changelog/`, terbaru dulu) menjadi rilis lobby; urutannya dibiarkan. */
+export function rilisLobby(catatan: readonly TCatatanRilis[]): HostRelease[] {
+  return catatan.map((c) => ({
+    id: c.id,
+    version: c.versi,
+    date: c.tanggal,
+    entries: c.entri.map((e) => ({ type: e.type, text: e.text })),
+  }));
 }
 
 const GRUP: readonly HostStateGroup[] = ["backlog", "unstarted", "started", "completed", "cancelled"];

@@ -1777,6 +1777,7 @@
     "nav": {
       "arena": "Arena",
       "games": "Spiele",
+      "collection": "Sammlung",
       "focus": "Fokus",
       "lobby": "Lobby",
       "radio": "Radio",
@@ -1807,6 +1808,20 @@
       "create_failed": "Das Arbeitselement konnte nicht erstellt werden. Versuche es erneut.",
       "update_failed": "Das Arbeitselement konnte nicht geändert werden. Versuche es erneut.",
       "untitled": "Ohne Titel"
+    },
+    "destinations": {
+      "arena_leaderboard": "Rangliste",
+      "games_daily": "Tägliche Spiele",
+      "games_sap_daily": "Tägliche SAP-Lab-Frage",
+      "collection_cards": "Karten",
+      "collection_awards": "Auszeichnungen",
+      "collection_profile": "Profil",
+      "collection_character": "Figur",
+      "collection_open": "Packs öffnen",
+      "collection_shop": "Item-Shop",
+      "display_standby": "Standby-Bildschirm",
+      "display_pair": "Display koppeln",
+      "profile_edit": "Profil bearbeiten"
     }
   },
   "masuk_ui": {

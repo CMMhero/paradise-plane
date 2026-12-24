@@ -1777,6 +1777,7 @@
     "nav": {
       "arena": "Arena",
       "games": "Oyunlar",
+      "collection": "Koleksiyon",
       "focus": "Odak",
       "lobby": "Lobi",
       "radio": "Radyo",
@@ -1807,6 +1808,20 @@
       "create_failed": "İş öğesi oluşturulamadı. Tekrar deneyin.",
       "update_failed": "İş öğesi değiştirilemedi. Tekrar deneyin.",
       "untitled": "Başlıksız"
+    },
+    "destinations": {
+      "arena_leaderboard": "Liderlik tablosu",
+      "games_daily": "Günlük oyunlar",
+      "games_sap_daily": "SAP Lab günlük sorusu",
+      "collection_cards": "Kartlar",
+      "collection_awards": "Ödüller",
+      "collection_profile": "Profil",
+      "collection_character": "Karakter",
+      "collection_open": "Paketleri aç",
+      "collection_shop": "Eşya mağazası",
+      "display_standby": "Bekleme ekranı",
+      "display_pair": "Ekranı eşleştir",
+      "profile_edit": "Profili düzenle"
     }
   },
   "masuk_ui": {

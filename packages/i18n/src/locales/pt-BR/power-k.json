@@ -115,7 +115,8 @@
       "nav_quick_links": "Ir para links rápidos",
       "nav_your_work_calendar": "Ir para seu calendário",
       "nav_project_approvals": "Ir para aprovações",
-      "open_account_setting": "Abrir uma configuração da conta"
+      "open_account_setting": "Abrir uma configuração da conta",
+      "nav_changelog": "Ir para as notas de versão"
     },
     "account_actions": {
       "sign_out": "Sair",
@@ -198,6 +199,17 @@
       "miscellaneous": "Diversos",
       "preferences": "Preferências",
       "help": "Ajuda"
+    },
+    "plaza": {
+      "go_to": "Ir para {name}"
+    },
+    "plaza_actions": {
+      "claim_daily_pack": "Resgatar o pacote grátis de hoje",
+      "edit_look": "Editar meu visual",
+      "start_focus": "Iniciar um timer de foco",
+      "toggle_radio": "Tocar ou pausar o rádio",
+      "set_status": "Definir meu status no lobby",
+      "lobby_changelog": "Novidades do lobby"
     }
   }
 }

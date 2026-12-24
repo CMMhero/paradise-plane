@@ -1777,6 +1777,7 @@
     "nav": {
       "arena": "Арена",
       "games": "Игры",
+      "collection": "Коллекция",
       "focus": "Фокус",
       "lobby": "Лобби",
       "radio": "Радио",
@@ -1807,6 +1808,20 @@
       "create_failed": "Не удалось создать рабочий элемент. Попробуйте ещё раз.",
       "update_failed": "Не удалось изменить рабочий элемент. Попробуйте ещё раз.",
       "untitled": "Без названия"
+    },
+    "destinations": {
+      "arena_leaderboard": "Таблица лидеров",
+      "games_daily": "Ежедневные игры",
+      "games_sap_daily": "Ежедневный вопрос SAP Lab",
+      "collection_cards": "Карточки",
+      "collection_awards": "Награды",
+      "collection_profile": "Профиль",
+      "collection_character": "Персонаж",
+      "collection_open": "Открыть паки",
+      "collection_shop": "Магазин предметов",
+      "display_standby": "Экран ожидания",
+      "display_pair": "Подключить дисплей",
+      "profile_edit": "Редактировать профиль"
     }
   },
   "masuk_ui": {

@@ -115,7 +115,8 @@
       "nav_quick_links": "Ir a enlaces rápidos",
       "nav_your_work_calendar": "Ir a tu calendario",
       "nav_project_approvals": "Ir a aprobaciones",
-      "open_account_setting": "Abrir un ajuste de la cuenta"
+      "open_account_setting": "Abrir un ajuste de la cuenta",
+      "nav_changelog": "Ir a las notas de la versión"
     },
     "account_actions": {
       "sign_out": "Cerrar sesión",
@@ -198,6 +199,17 @@
       "miscellaneous": "Varios",
       "preferences": "Preferencias",
       "help": "Ayuda"
+    },
+    "plaza": {
+      "go_to": "Ir a {name}"
+    },
+    "plaza_actions": {
+      "claim_daily_pack": "Reclamar el sobre gratis de hoy",
+      "edit_look": "Editar mi aspecto",
+      "start_focus": "Iniciar un temporizador de enfoque",
+      "toggle_radio": "Reproducir o pausar la radio",
+      "set_status": "Establecer mi estado en el lobby",
+      "lobby_changelog": "Novedades del lobby"
     }
   }
 }

@@ -115,7 +115,8 @@
       "nav_quick_links": "前往快速連結",
       "nav_your_work_calendar": "前往你的行事曆",
       "nav_project_approvals": "前往審核",
-      "open_account_setting": "開啟帳戶設定"
+      "open_account_setting": "開啟帳戶設定",
+      "nav_changelog": "前往版本說明"
     },
     "account_actions": {
       "sign_out": "登出",
@@ -198,6 +199,17 @@
       "miscellaneous": "其他",
       "preferences": "偏好設定",
       "help": "說明"
+    },
+    "plaza": {
+      "go_to": "前往{name}"
+    },
+    "plaza_actions": {
+      "claim_daily_pack": "領取今日免費卡包",
+      "edit_look": "編輯我的形象",
+      "start_focus": "開始專注計時",
+      "toggle_radio": "播放或暫停電台",
+      "set_status": "設定我的大廳狀態",
+      "lobby_changelog": "大廳新消息"
     }
   }
 }

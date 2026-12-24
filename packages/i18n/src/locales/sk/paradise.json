@@ -1777,6 +1777,7 @@
     "nav": {
       "arena": "Aréna",
       "games": "Hry",
+      "collection": "Zbierka",
       "focus": "Sústredenie",
       "lobby": "Lobby",
       "radio": "Rádio",
@@ -1807,6 +1808,20 @@
       "create_failed": "Pracovnú položku sa nepodarilo vytvoriť. Skúste to znova.",
       "update_failed": "Pracovnú položku sa nepodarilo zmeniť. Skúste to znova.",
       "untitled": "Bez názvu"
+    },
+    "destinations": {
+      "arena_leaderboard": "Rebríček",
+      "games_daily": "Denné hry",
+      "games_sap_daily": "Denná otázka SAP Lab",
+      "collection_cards": "Karty",
+      "collection_awards": "Ocenenia",
+      "collection_profile": "Profil",
+      "collection_character": "Postava",
+      "collection_open": "Otvoriť balíčky",
+      "collection_shop": "Obchod s predmetmi",
+      "display_standby": "Pohotovostná obrazovka",
+      "display_pair": "Spárovať displej",
+      "profile_edit": "Upraviť profil"
     }
   },
   "masuk_ui": {

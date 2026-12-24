@@ -1777,6 +1777,7 @@
     "nav": {
       "arena": "Đấu trường",
       "games": "Trò chơi",
+      "collection": "Bộ sưu tập",
       "focus": "Tập trung",
       "lobby": "Sảnh",
       "radio": "Radio",
@@ -1807,6 +1808,20 @@
       "create_failed": "Không tạo được mục công việc. Hãy thử lại.",
       "update_failed": "Không thể thay đổi mục công việc. Hãy thử lại.",
       "untitled": "Không có tiêu đề"
+    },
+    "destinations": {
+      "arena_leaderboard": "Bảng xếp hạng",
+      "games_daily": "Trò chơi hằng ngày",
+      "games_sap_daily": "Câu hỏi hằng ngày của SAP Lab",
+      "collection_cards": "Thẻ",
+      "collection_awards": "Giải thưởng",
+      "collection_profile": "Hồ sơ",
+      "collection_character": "Nhân vật",
+      "collection_open": "Mở gói",
+      "collection_shop": "Cửa hàng vật phẩm",
+      "display_standby": "Màn hình chờ",
+      "display_pair": "Ghép nối màn hình",
+      "profile_edit": "Chỉnh sửa hồ sơ"
     }
   },
   "masuk_ui": {

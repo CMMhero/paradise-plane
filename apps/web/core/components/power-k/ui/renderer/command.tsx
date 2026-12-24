@@ -61,7 +61,8 @@ export function CommandRenderer(props: Props) {
                 key={command.id}
                 icon={command.icon}
                 iconNode={command.iconNode}
-                label={t(command.i18n_title)}
+                label={t(command.i18n_title, command.i18n_params)}
+                keywords={command.keywords}
                 keySequence={command.keySequence}
                 shortcut={command.shortcut || command.modifierShortcut}
                 onSelect={() => onCommandSelect(command)}
