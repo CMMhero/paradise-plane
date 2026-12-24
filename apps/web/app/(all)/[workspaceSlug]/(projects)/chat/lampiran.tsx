@@ -5,10 +5,12 @@
  * See the LICENSE file for details.
  */
 
+import { useState } from "react";
 import { useTranslation } from "@plane/i18n";
 import { API_BASE_URL } from "@plane/constants";
 import { FileTypeIcon } from "@plane/propel/file-type";
 import { getImageGalleryItemProps, useImageGallery } from "@plane/propel/image-gallery";
+import { cn } from "@plane/utils";
 import type { TLampiran } from "@/services/chat.service";
 
 /** Ubah byte jadi angka yang bisa dibaca orang. */
@@ -28,6 +30,9 @@ type Props = { lampiran: TLampiran[]; terang?: boolean };
  */
 function GambarLampiran({ url, nama }: { url: string; nama: string }) {
   const galeri = useImageGallery();
+  // Gambar yang dibatasi lebar gelembung (HP): tingginya ikut turun, supaya sudut
+  // bulatnya jatuh di gambarnya dan bukan di ruang kosong atas dan bawahnya.
+  const [lebarPenuh, setLebarPenuh] = useState(false);
 
   return (
     <button
@@ -45,8 +50,11 @@ function GambarLampiran({ url, nama }: { url: string; nama: string }) {
       <img
         src={url}
         alt={nama}
-        className="h-48 w-auto max-w-full rounded-item object-contain"
+        className={cn("max-w-full rounded-item object-contain", lebarPenuh ? "h-auto max-h-48 w-full" : "h-48 w-auto")}
         loading="lazy"
+        onLoad={({ currentTarget: g }) =>
+          setLebarPenuh(g.clientWidth * g.naturalHeight < (g.clientHeight - 1) * g.naturalWidth)
+        }
         {...getImageGalleryItemProps({ src: url, name: nama })}
       />
     </button>
@@ -65,7 +73,7 @@ export function DaftarLampiran({ lampiran, terang }: Props) {
   if (lampiran.length === 0) return null;
 
   const warnaTeks = terang ? "text-on-color/80" : "text-tertiary";
-  const warnaKotak = terang ? "border-white/30" : "border-subtle";
+  const warnaKotak = terang ? "border-white/30" : "border-strong";
 
   return (
     <div className="mt-1.5 flex flex-col gap-1.5">
