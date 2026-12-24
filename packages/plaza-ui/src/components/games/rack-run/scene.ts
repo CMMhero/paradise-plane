@@ -349,8 +349,14 @@ export type Scene = {
 
 const NO_BINS: Bins = new Map();
 
-export function createScene(canvas: HTMLCanvasElement, session: Session, still: () => boolean): Scene {
+export function createScene(
+  canvas: HTMLCanvasElement,
+  map: HTMLCanvasElement,
+  session: Session,
+  still: () => boolean,
+): Scene {
   const ctx = canvas.getContext("2d")!;
+  const mapCtx = map.getContext("2d")!;
   let layer: HTMLCanvasElement | null = null;
   let layerCtx: Ctx | null = null;
   let painted: Bins = NO_BINS;
@@ -402,11 +408,14 @@ export function createScene(canvas: HTMLCanvasElement, session: Session, still: 
     if (w < 2 || h < 2) return;
     width = w;
     height = h;
-    dpr = Math.min(2, window.devicePixelRatio || 1) * QUALITY[quality]!;
+    const screen = Math.min(2, window.devicePixelRatio || 1);
+    // Never under one pixel a CSS pixel: the signs have to stay readable.
+    dpr = Math.max(Math.min(1, screen), screen * QUALITY[quality]!);
     canvas.width = Math.round(w * dpr);
     canvas.height = Math.round(h * dpr);
     const fit = Math.min(w / (FLOOR_W + WALL * 2), h / (FLOOR_H + WALL * 2));
     whole = fit >= 0.56;
+    map.hidden = whole;
     const next = (whole ? fit : MIN_SCALE) * dpr;
     camera.set = false;
     if (next === scale && layer) return;
@@ -580,7 +589,7 @@ export function createScene(canvas: HTMLCanvasElement, session: Session, still: 
       brackets(aim, 5 + pulse, session.target?.ready ? "#17b26a" : "#ffffff", ready);
     }
     drawEffects(now, dt);
-    if (!whole) miniMap(view);
+    if (!whole) drawMap(view);
   }
 
   function standing(goods: RackRunGoods, at: Point, h: number, tag: string | null, hold: boolean, up = 0) {
@@ -649,39 +658,42 @@ export function createScene(canvas: HTMLCanvasElement, session: Session, still: 
     ctx.globalAlpha = 1;
   }
 
-  /** The whole floor in a corner, when the view only shows part of it. */
-  function miniMap(view: { left: number; top: number; viewW: number; viewH: number }) {
-    const w = 104;
-    const k = (w / FLOOR_W) * dpr;
-    ctx.setTransform(k, 0, 0, k, canvas.width - (w + 8) * dpr, 8 * dpr);
-    ctx.globalAlpha = 0.9;
-    box(ctx, -30, -30, FLOOR_W + 60, FLOOR_H + 60, 40, "#1c232b");
-    ctx.globalAlpha = 1;
+  /** The whole floor in small, beside the view, when the view only shows part of it. */
+  function drawMap(view: { left: number; top: number; viewW: number; viewH: number }) {
+    const k = map.width / (FLOOR_W + 60);
+    mapCtx.setTransform(k, 0, 0, k, 30 * k, 30 * k);
+    mapCtx.fillStyle = "#1c232b";
+    mapCtx.fillRect(-30, -30, FLOOR_W + 60, FLOOR_H + 60);
     for (const { rack, rect } of session.warehouse.racks) {
-      ctx.fillStyle = RACK_COLOURS[rack]!;
-      ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
+      mapCtx.fillStyle = RACK_COLOURS[rack]!;
+      mapCtx.fillRect(rect.x, rect.y, rect.w, rect.h);
     }
     for (const bay of session.warehouse.bays) {
       if (bay.levels > 1) continue;
-      ctx.fillStyle = bay.zone === "out" ? "#4bb583" : "#e0604c";
-      ctx.fillRect(bay.rect.x, bay.rect.y, bay.rect.w - 6, bay.rect.h);
+      mapCtx.fillStyle = bay.zone === "out" ? "#4bb583" : "#e0604c";
+      mapCtx.fillRect(bay.rect.x, bay.rect.y, bay.rect.w - 6, bay.rect.h);
     }
-    ctx.fillStyle = "#f5c518";
-    for (const pad of session.waiting) ctx.fillRect(pad.at.x - 28, pad.at.y - 28, 56, 56);
-    ctx.strokeStyle = "rgba(255,255,255,0.7)";
-    ctx.lineWidth = 10;
+    mapCtx.fillStyle = "#f5c518";
+    for (const pad of session.waiting) mapCtx.fillRect(pad.at.x - 28, pad.at.y - 28, 56, 56);
+    mapCtx.strokeStyle = "rgba(255,255,255,0.7)";
+    mapCtx.lineWidth = 10;
     const x = Math.max(0, view.left);
     const y = Math.max(0, view.top);
-    ctx.strokeRect(x, y, Math.min(FLOOR_W, view.left + view.viewW) - x, Math.min(FLOOR_H, view.top + view.viewH) - y);
+    mapCtx.strokeRect(
+      x,
+      y,
+      Math.min(FLOOR_W, view.left + view.viewW) - x,
+      Math.min(FLOOR_H, view.top + view.viewH) - y,
+    );
     const { truck } = session;
-    ctx.translate(truck.x, truck.y);
-    ctx.rotate(truck.h);
-    ctx.fillStyle = "#ffffff";
-    ctx.beginPath();
-    ctx.moveTo(48, 0);
-    ctx.lineTo(-34, 30);
-    ctx.lineTo(-34, -30);
-    ctx.fill();
+    mapCtx.translate(truck.x, truck.y);
+    mapCtx.rotate(truck.h);
+    mapCtx.fillStyle = "#ffffff";
+    mapCtx.beginPath();
+    mapCtx.moveTo(48, 0);
+    mapCtx.lineTo(-34, 30);
+    mapCtx.lineTo(-34, -30);
+    mapCtx.fill();
   }
 
   function event(happened: SessionEvent, now: number) {

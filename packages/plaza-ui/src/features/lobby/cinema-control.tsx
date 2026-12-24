@@ -323,7 +323,12 @@ export function CinemaControl({ stage, people, zoom, pan, onFree, fullscreen, hi
                 </Button>
               </PopoverTrigger>
             </Hint>
-            <PopoverContent side="top" sideOffset={10} className="w-80 max-w-[calc(100vw-1rem)]" onCloseAutoFocus={back}>
+            <PopoverContent
+              side="top"
+              sideOffset={10}
+              className="w-80 max-w-[calc(100vw-1rem)]"
+              onCloseAutoFocus={back}
+            >
               <Options
                 choices={choices}
                 drift={drift}

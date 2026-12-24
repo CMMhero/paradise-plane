@@ -55,6 +55,7 @@ import { beginLight, drawSunlit } from "./light-frame";
 import { drawSayings } from "./world-play";
 import { HELD_CARD_ID } from "./held-card-toy";
 import { bindItemFx, drawHeldItem, drawItemFloor, itemFrame, itemRunOn, poseItem, poseItemHead } from "./world-items";
+import { canvasSize } from "./room-art";
 import { drawEggsBelow } from "./easter-eggs";
 import { golfPose } from "./minigolf-game";
 import { drawPutter } from "./minigolf-draw";
@@ -501,6 +502,9 @@ export function tagName(name: string): string {
   TAG_NAMES.set(name, cut);
   return cut;
 }
+/** The strip under the action bar, CSS pixels (its height and a little for a phone's safe area). */
+const FRONT_WALL_MAX = 110;
+
 const TAG_NAMES = new Map<string, string>();
 
 /**
@@ -715,6 +719,17 @@ export function drawScene(ctx: CanvasRenderingContext2D, shown: Scene) {
     ctx.setTransform(f, 0, 0, f, Math.round(-camera.x * k), Math.round(-camera.y * k));
     ctx.imageSmoothingEnabled = !exact;
     ctx.drawImage(layer.image, 0, 0);
+    // The camera keeps the room's front edge above the action bar: under the bar its front wall
+    // carries on down, instead of an empty strip. Only for that strip, not round a room smaller than the view.
+    const gap = (seen.y1 - room.size.height) * camera.scale;
+    if (gap > 0 && gap <= FRONT_WALL_MAX && camera.y > -1) {
+      const { width, height } = canvasSize(room, layer.scale);
+      const down = Math.ceil(((gap + 2) * dpr) / f);
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(layer.image, 0, height - 2, width, 1, 0, height - 1, width, down);
+      ctx.fillStyle = "rgba(28, 31, 38, 0.32)";
+      ctx.fillRect(0, height - 1, width, down);
+    }
   });
   ctx.imageSmoothingEnabled = false;
   ctx.setTransform(k, 0, 0, k, -camera.x * k, -camera.y * k);

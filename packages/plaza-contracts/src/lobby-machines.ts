@@ -34,9 +34,9 @@ export type ObjectChoice = {
 
 export const COFFEES = [
   { id: "espresso", label: "Espresso", emoji: "☕", busyMs: 5_400 },
-  { id: "americano", label: "Americano", emoji: "🫖", busyMs: 6_200 },
+  { id: "americano", label: "Americano", emoji: "☕", busyMs: 6_200 },
   { id: "latte", label: "Latte", emoji: "🥛", busyMs: 7_800 },
-  { id: "cappuccino", label: "Cappuccino", emoji: "☁️", busyMs: 7_800 },
+  { id: "cappuccino", label: "Cappuccino", emoji: "☕", busyMs: 7_800 },
 ] as const satisfies readonly ObjectChoice[];
 
 export const WATERS = [

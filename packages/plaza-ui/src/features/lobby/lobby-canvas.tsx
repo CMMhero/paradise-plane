@@ -1282,7 +1282,10 @@ export function LobbyCanvas({
   return (
     <div ref={wrapRef} data-cinema-keep="room" className="absolute inset-0 overflow-hidden">
       <span ref={probeRef} aria-hidden className="pointer-events-none absolute size-0 bg-accent-primary" />
-      <SeasonGreeting />
+      {/* Over the part of the room beside the docked panels. */}
+      <div className="pointer-events-none absolute inset-y-0 left-0" style={{ right: insetRight }}>
+        <SeasonGreeting />
+      </div>
       <canvas
         ref={canvasRef}
         tabIndex={0}

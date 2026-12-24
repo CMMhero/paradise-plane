@@ -84,7 +84,7 @@ function Row({ item, tile }: { item: MenuItem; tile: boolean }) {
         "focus-visible:bg-layer-transparent-hover focus-visible:ring-inset",
         tile
           ? "flex-col gap-1 px-1 py-1.5 text-12"
-          : "min-h-11 justify-start gap-2.5 px-1.5 py-1 text-left text-13 max-sm:min-h-11",
+          : "min-h-10 justify-start gap-2.5 px-1.5 py-1 text-left text-13 max-sm:min-h-11 pointer-coarse:min-h-11",
         item.current && "bg-accent-subtle disabled:opacity-100",
       )}
     >
@@ -247,7 +247,7 @@ export function LobbyMenu({
         sideOffset={8}
         data-lobby-menu
         className={cn(
-          "flex max-h-[min(36rem,var(--radix-popover-content-available-height))] w-[min(22rem,calc(100vw-1rem))] flex-col overflow-hidden rounded-2xl p-0",
+          "flex max-h-[min(44rem,var(--radix-popover-content-available-height))] w-[min(22rem,calc(100vw-1rem))] flex-col overflow-hidden rounded-2xl p-0",
           className,
         )}
         onOpenAutoFocus={(event) => {

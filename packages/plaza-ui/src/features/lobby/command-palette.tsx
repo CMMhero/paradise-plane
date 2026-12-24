@@ -60,7 +60,8 @@ type Props = {
 
 export const optionId = (listId: string, index: number) => `${listId}-${index}`;
 
-const COMMAND_ICON: Record<LobbyCommandName, LucideIcon> = {
+/** One icon per command; the Record fails to compile (and the test fails) when a command has none. */
+export const COMMAND_ICON: Record<LobbyCommandName, LucideIcon> = {
   help: CircleHelp,
   cinema: Clapperboard,
   watch: Video,

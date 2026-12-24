@@ -1,5 +1,5 @@
 import { findBin, RACK_RUN_LESSONS, type RackRunLoad, type RackRunToday, type Warehouse } from "@plaza/contracts";
-import { goodsLine } from "./session";
+import { goodsLine, inSentence } from "./session";
 
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -14,8 +14,12 @@ export function placeOf(load: RackRunLoad, today: RackRunToday, warehouse: Wareh
   const rack =
     bay.zone === "cantilever"
       ? "Pipe goes on the cantilever"
-      : `Rack ${bay.rack} is ${today.signs.racks["ABCD".indexOf(bay.rack)]!.toLowerCase()}`;
-  return `${load.answer}: ${rack}, ${load.size} is bay ${bay.code.slice(-2)}, ${weight}. ${RACK_RUN_LESSONS[load.lesson ?? "level"].why}`;
+      : `Rack ${bay.rack} is ${inSentence(today.signs.racks["ABCD".indexOf(bay.rack)]!)}`;
+  const why =
+    load.lesson === "zone" && load.material !== "stainless"
+      ? "Steels that look alike get their own racks, so the wrong grade never ships."
+      : RACK_RUN_LESSONS[load.lesson ?? "level"].why;
+  return `${load.answer}: ${rack}, ${load.size} is bay ${bay.code.slice(-2)}, ${weight}. ${why}`;
 }
 
 /** The end screen's line or two: what was right, what was wrong and why, and what planning would have saved. */

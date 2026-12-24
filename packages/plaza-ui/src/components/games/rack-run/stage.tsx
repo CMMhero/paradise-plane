@@ -59,6 +59,7 @@ export function Stage({ session, today, bus, mode, active, notice, onExit }: Pro
   const root = useRef<HTMLDivElement>(null);
   const floor = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const map = useRef<HTMLCanvasElement>(null);
   const keys = useRef({ up: false, down: false, left: false, right: false });
   const stick = useRef({ angle: 0, push: 0 });
   const sound = useRef<TruckSound | null>(null);
@@ -74,7 +75,7 @@ export function Stage({ session, today, bus, mode, active, notice, onExit }: Pro
 
   useEffect(() => {
     const motion = window.matchMedia(REDUCED);
-    const scene: Scene = createScene(canvas.current!, session, () => motion.matches);
+    const scene: Scene = createScene(canvas.current!, map.current!, session, () => motion.matches);
     const truckSound = createTruckSound();
     sound.current = truckSound;
     bus.listen = (event) => {
@@ -253,6 +254,8 @@ export function Stage({ session, today, bus, mode, active, notice, onExit }: Pro
           )}
         </div>
 
+        <canvas ref={map} className="rr-map" width={212} height={140} aria-hidden />
+
         <div className="rr-floor" ref={floor}>
           <canvas ref={canvas} data-testid="rack-run-floor" role="img" aria-label="The warehouse from above" />
         </div>
@@ -277,7 +280,7 @@ export function Stage({ session, today, bus, mode, active, notice, onExit }: Pro
         )}
         <div className="rr-act">
           <Button
-            className="h-full min-h-12 w-full flex-col gap-0.5 px-1 text-center leading-tight whitespace-normal"
+            className="h-full min-h-12 w-full max-sm:h-full flex-col gap-0.5 px-1 text-center leading-tight whitespace-normal"
             aria-disabled={!hud.action || undefined}
             variant={hud.action ? "default" : "secondary"}
             onClick={() => session.act()}

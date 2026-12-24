@@ -301,6 +301,8 @@ export type Caster = { box: Box; base: Box; height: number; round: boolean; form
 /** What stands on legs or a stem, by bind or kind. */
 const FORMS: Readonly<Record<string, Form>> = {
   play: "table",
+  // A screen on a post.
+  stock: "column",
   piano: "table",
   benchpress: "table",
   golfcard: "column",

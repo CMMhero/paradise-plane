@@ -4,7 +4,7 @@ import { GamePageFrame } from "../../components/games/game-page-frame";
 import { debrief, placeOf } from "../../components/games/rack-run/debrief";
 import { clock } from "../../components/games/rack-run/format";
 import { LoadTag } from "../../components/games/rack-run/panels";
-import { createSession, type Answer, type Session } from "../../components/games/rack-run/session";
+import { createSession, goodsLine, type Answer, type Session } from "../../components/games/rack-run/session";
 import { Stage, type EventBus } from "../../components/games/rack-run/stage";
 import { ResultDialog } from "../../components/games/result-dialog";
 import { Button } from "../../components/ui/button";
@@ -226,7 +226,7 @@ export function RackRunPage() {
                 return (
                   <li key={load.id} className="flex flex-col gap-0.5 p-3">
                     <span className="flex flex-wrap items-baseline gap-x-2 text-13 font-semibold">
-                      {load.id} · {load.size} {load.name.toLowerCase()} {load.rating}
+                      {load.id} · {goodsLine(load)}
                       <span className="text-12 font-medium text-secondary">
                         {missed.length > 0
                           ? `tried ${missed.map((entry) => entry.bin).join(" and ")}`

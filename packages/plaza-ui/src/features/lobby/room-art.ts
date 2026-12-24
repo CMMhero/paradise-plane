@@ -495,7 +495,8 @@ const decor: Record<LobbyRoomId, DecorPainter> = {
     // Shelves along the wall (the wiki bookshelf object paints its own stretch), a rug under the
     // desks, the study table, the nook's lamps, plants.
     const wiki = room.objects.filter((object) => object.kind === "bookshelf");
-    for (let x = 40; x < 880; x += 64) if (!wiki.some((o) => x + 56 > o.x && x < o.x + o.w)) bookRows(p, x, 30, 56);
+    // The last stretch is the plant's.
+    for (let x = 40; x < 860; x += 64) if (!wiki.some((o) => x + 56 > o.x && x < o.x + o.w)) bookRows(p, x, 30, 56);
     // The rug reaches past the back row's desks, which sit below their chairs (v2.43).
     rug(p, 50, 150, 492, 382, ["#5a6a50", "#6a7a5f", "#738566", "#d8e0c0"], 16);
     // The study table's rug takes in its stools; the nook's runs along the armchairs and their lamps.

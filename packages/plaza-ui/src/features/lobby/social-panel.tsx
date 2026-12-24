@@ -85,7 +85,7 @@ export function SocialPanel({
           aria-label="Chat, messages and people"
           className={cn(
             "mr-1 grid min-w-0 flex-1 overflow-visible sm:w-full",
-            messages ? "grid-cols-3" : "grid-cols-2",
+            messages ? "grid-cols-[1fr_auto_auto]" : "grid-cols-2",
           )}
         >
           {tabs.map((id) => (

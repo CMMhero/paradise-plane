@@ -124,12 +124,12 @@ test("a docked panel's edge resizes it with the keyboard, inside its limits, and
   const asked: (number | null)[] = [];
   const grown: boolean[] = [];
   const limits: Limits = { min: 300, max: 400 };
-  const panel = (rect: Rect | null) => (
+  const panel = (rect: Rect | null, room = limits) => (
     <DockPanel
       part="side"
       rect={rect}
       stage={{ width: 1200, height: 700 }}
-      limits={limits}
+      limits={room}
       label="Chat"
       expanded={false}
       onExpand={(on) => grown.push(on)}
@@ -150,6 +150,9 @@ test("a docked panel's edge resizes it with the keyboard, inside its limits, and
   await view.press("Enter");
   expect(asked).toEqual([400, 366, 300, 400, null]);
 
+  // Ten pixels to gain is no Wider button.
+  expect(view.host.querySelector("button[aria-label='Make wider']")).toBeNull();
+  await view.render(panel({ x: 802, y: 8, width: 390, height: 600 }, { min: 300, max: 700 }));
   const wider = view.host.querySelector<HTMLButtonElement>("button[aria-label='Make wider']")!;
   await view.act(async () => wider.click());
   expect(grown).toEqual([true]);

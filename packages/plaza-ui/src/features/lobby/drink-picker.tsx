@@ -1,6 +1,7 @@
-import { inUseRange, objectKind, objectLabel, type RoomObject } from "@plaza/contracts";
+import { inUseRange, objectKind, objectLabel, type LobbyDrink, type RoomObject } from "@plaza/contracts";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "../../lib/utils";
+import { drawCup } from "./drink-art";
 import type { InteractStore } from "./interact-store";
 import { readPlay, writePlay } from "./world-play";
 
@@ -30,6 +31,23 @@ export function placeDrinks(args: {
   const left = box.x - GAP * 1.6 - size.w;
   if (left >= EDGE) return { x: left, y };
   return { x: clampX((stage.width - size.w) / 2), y: Math.max(TOP, stage.height - size.h - 200) };
+}
+
+const CUP_PX = 28;
+/** The full cup as the machine pours it. */
+function Cup({ drink }: { drink: LobbyDrink }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const el = canvas.current;
+    const ctx = el?.getContext("2d");
+    if (!el || !ctx) return;
+    const dpr = Math.min(3, window.devicePixelRatio || 1);
+    el.width = el.height = Math.round(CUP_PX * dpr);
+    const k = dpr * 2;
+    ctx.setTransform(k, 0, 0, k, (CUP_PX / 2) * dpr - (drink === "cappuccino" ? k : 0), (CUP_PX - 1.5) * dpr);
+    drawCup(ctx, drink, 1);
+  }, [drink]);
+  return <canvas ref={canvas} aria-hidden className="shrink-0" style={{ width: CUP_PX, height: CUP_PX }} />;
 }
 
 type Props = {
@@ -126,14 +144,12 @@ export function DrinkPicker({ object, store, onPick, onClose }: Props) {
           onPointerEnter={() => setAt(i)}
           onClick={() => pick(i)}
           className={cn(
-            "flex h-14 w-[4.6rem] flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-11 font-medium outline-none",
+            "flex h-15 w-[4.6rem] flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-11 font-medium outline-none",
             "transition-colors duration-100 motion-reduce:transition-none",
             i === at ? "bg-accent-primary text-on-color" : "text-primary",
           )}
         >
-          <span aria-hidden className="text-20 leading-none">
-            {choice.emoji}
-          </span>
+          <Cup drink={choice.id} />
           <span className="max-w-full truncate">{choice.label.replace(" water", "")}</span>
         </button>
       ))}

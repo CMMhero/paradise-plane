@@ -112,8 +112,9 @@ const WORK_S = 0.42;
 
 const ease = (t: number) => t * t * (3 - 2 * t);
 
-/** The bin label a player reads: "A-03, level 2" is `A-03-2`. */
-export const goodsLine = (goods: RackRunGoods) => `${goods.size} ${goods.name.toLowerCase()} ${goods.rating}`;
+/** "Weld neck flange" inside a sentence; "ERW pipe" and "90° LR elbow" stay as they are. */
+export const inSentence = (name: string) => name.replace(/^[A-Z](?=[a-z])/, (first) => first.toLowerCase());
+export const goodsLine = (goods: RackRunGoods) => `${goods.size} ${inSentence(goods.name)} ${goods.rating}`;
 
 const key = (today: RackRunToday) => `plaza-rack-run-${today.date}`;
 type Saved = { x: number; y: number; h: number; mast: number; knocks: number };

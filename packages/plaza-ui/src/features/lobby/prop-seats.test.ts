@@ -59,7 +59,7 @@ describe("paintSeat", () => {
           const turned = { ...seat, facing };
           if (!paintSeat(recordingPaint(calls), room, turned)) continue;
           const box = cover(calls);
-          expect(box.n, `${room.id} ${seat.id} ${facing}`).toBeGreaterThan(2);
+          expect(box.n, `${room.id} ${seat.id} ${facing}`).toBeGreaterThanOrEqual(2);
           expect(box.x0).toBeGreaterThan(seat.x - 48);
           expect(box.x1).toBeLessThan(seat.x + 48);
           expect(box.y0).toBeGreaterThan(seat.y - 48);

@@ -381,21 +381,24 @@ function drawDriver(ctx: Ctx, truck: Truck, look: TruckLook) {
     ctx.moveTo(-3.5 - Math.cos(spin) * 4.6, -Math.sin(spin) * 4.6);
     ctx.lineTo(-3.5 + Math.cos(spin) * 4.6, Math.sin(spin) * 4.6);
   });
-  const hand = spin + Math.PI * 0.75;
-  path(
-    ctx,
-    4,
-    "#e8731f",
-    () => {
-      ctx.moveTo(-17, -7);
-      ctx.quadraticCurveTo(-9, -11, -3.5 + Math.cos(hand) * 4.4, Math.sin(hand) * 4.4);
-      ctx.moveTo(-17, 7);
-      ctx.quadraticCurveTo(-8, 11, 1, 9.5);
-    },
-    "round",
-  );
-  disc(ctx, -3.5 + Math.cos(hand) * 4.4, Math.sin(hand) * 4.4, 2, "#d9a27a");
-  disc(ctx, 1.4, 9.4, 2, "#d9a27a");
+  // Both hands on the wheel, moving round it a little as it turns.
+  const grip = Math.max(-0.7, Math.min(0.7, truck.steer * 0.7));
+  for (const side of [-1, 1]) {
+    const at = side * 2 + grip;
+    const hx = -3.5 + Math.cos(at) * 5;
+    const hy = Math.sin(at) * 5;
+    path(
+      ctx,
+      3.6,
+      "#d96a1c",
+      () => {
+        ctx.moveTo(-17, side * 7.6);
+        ctx.quadraticCurveTo(-11, side * 8.6, hx - 1, hy);
+      },
+      "round",
+    );
+    disc(ctx, hx, hy, 1.9, "#d9a27a");
+  }
   box(ctx, -23.5, -10, 10.5, 20, 5, "#f0802a");
   ctx.fillStyle = "#e6f06a";
   ctx.fillRect(-19.6, -9.6, 1.8, 19.2);

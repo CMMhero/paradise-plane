@@ -44,8 +44,10 @@ import { RoomThumb } from "./room-thumb-canvas";
  */
 
 const NARROW = 520;
-/** A docked map narrower than this shows one floor at a time. */
-const DOCK_NARROW = 300;
+/** A docked map that would draw the whole building smaller than this shows one floor at a time, big enough to read. */
+const DOCK_MIN_SCALE = 0.08;
+/** Over every room's picture: its name, so the pins never cover it. */
+const CAPTION = 18;
 /** Laid out again this long after its size last changed, so dragging its edge does not repaint every room per pixel. */
 const SETTLE_MS = 90;
 /** Your dot on the map moves this often. */
@@ -176,8 +178,8 @@ function FloorTabs({ floor, onFloor }: { floor: LobbyFloorId; onFloor: (floor: L
           aria-selected={info.id === floor}
           onClick={() => onFloor(info.id)}
           className={cn(
-            "min-h-11 shrink-0 rounded-full px-3 text-13 font-medium",
-            info.id === floor ? "bg-accent-primary text-on-color" : "bg-layer-1",
+            "min-h-9 flex-auto shrink-0 rounded-full px-2.5 text-12 font-medium focus-visible:ring-2 focus-visible:ring-accent-strong focus-visible:outline-none focus-visible:ring-inset pointer-coarse:min-h-11 pointer-coarse:text-13",
+            info.id === floor ? "bg-accent-primary text-on-color" : "bg-layer-1 hover:bg-layer-transparent-hover",
           )}
         >
           {info.name}
@@ -223,7 +225,10 @@ function MapSurface({
         const key = event.detail === 0 && event.target instanceof Element && event.target.closest("[data-room]");
         if (key) return onHit({ kind: "room", room: key.getAttribute("data-room") as LobbyRoomId });
         const rect = event.currentTarget.getBoundingClientRect();
-        onHit(hitMap(layout, { x: event.clientX - rect.left, y: event.clientY - rect.top }, pois));
+        const hit = hitMap(layout, { x: event.clientX - rect.left, y: event.clientY - rect.top }, pois);
+        const named = event.target instanceof Element && event.target.closest("[data-room]");
+        // A room's name lies over its picture: pressing it is the room.
+        onHit(hit ?? (named ? { kind: "room", room: named.getAttribute("data-room") as LobbyRoomId } : null));
       }}
     >
       {titles &&
@@ -245,37 +250,38 @@ function MapSurface({
             data-room={tile.room}
             aria-label={`${def.name}${here ? ", you are here" : ""}${count ? `, ${count} here` : ""}${fresh ? ", not visited yet" : ""}`}
             aria-current={here ? "location" : undefined}
-            className="absolute overflow-hidden rounded-md text-left transition-[filter] hover:brightness-110 focus-visible:ring-2 focus-visible:ring-accent-strong focus-visible:ring-offset-2 focus-visible:outline-none motion-reduce:transition-none"
-            style={{
-              left: tile.x,
-              top: tile.y,
-              width: tile.w,
-              height: tile.h,
-              background: `${ROOM_TONE[tile.room]}55`,
-              boxShadow: `inset 0 0 0 1px ${ROOM_TONE[tile.room]}`,
-            }}
+            className="group/room absolute rounded-md text-left outline-none"
+            style={{ left: tile.x, top: tile.y - CAPTION, width: tile.w, height: tile.h + CAPTION }}
           >
-            <RoomThumb room={def} width={tile.w} height={tile.h} className="absolute inset-0" />
-            <span
-              className={cn(
-                "absolute inset-0 rounded-md",
-                here ? "border-2 border-accent-strong" : "border border-black/15",
-              )}
-            />
-            <span className="absolute top-1 left-1 max-w-[calc(100%-1.25rem)] truncate rounded bg-surface-1/90 px-1.5 text-12 font-medium">
-              {def.name}
-            </span>
-            {count > 0 && (
-              <span className="absolute right-1 bottom-1 rounded-full bg-surface-1/90 px-1.5 text-12 tabular-nums">
-                {count}
-              </span>
-            )}
-            {fresh && (
+            <span className="flex items-center gap-1 text-12 leading-[18px]" style={{ height: CAPTION }}>
               <span
-                data-new={tile.room}
-                className="absolute top-1.5 right-1.5 size-2 rounded-full bg-accent-primary ring-1 ring-white"
+                className={cn(
+                  "min-w-0 truncate",
+                  here ? "font-semibold text-accent-primary" : "font-medium text-primary",
+                )}
+              >
+                {def.name}
+              </span>
+              {fresh && <span data-new={tile.room} className="size-1.5 shrink-0 rounded-full bg-accent-primary" />}
+              {count > 0 && (
+                <span className="ml-auto flex shrink-0 items-center gap-0.5 text-secondary tabular-nums">
+                  <User className="size-3" aria-hidden />
+                  {count}
+                </span>
+              )}
+            </span>
+            <span
+              className="absolute inset-x-0 bottom-0 overflow-hidden rounded-md"
+              style={{ height: tile.h, background: `${ROOM_TONE[tile.room]}55` }}
+            >
+              <RoomThumb room={def} width={tile.w} height={tile.h} className="absolute inset-0" />
+              <span
+                className={cn(
+                  "absolute inset-0 rounded-md group-hover/room:border-2 group-hover/room:border-accent-strong group-focus-visible/room:border-2 group-focus-visible/room:border-accent-strong group-focus-visible/room:bg-accent-primary/20",
+                  here ? "border-2 border-accent-strong" : "border border-black/20",
+                )}
               />
-            )}
+            </span>
           </button>
         );
       })}
@@ -451,18 +457,14 @@ export function MapPanel({
   const [floor, setFloor] = useState<LobbyFloorId>(floorOf(data.room));
   const holderRef = useRef<HTMLDivElement>(null);
   const size = useSettledSize(holderRef);
-  const narrow = size !== null && size.width < DOCK_NARROW;
-  const layout = useMemo(
-    () =>
-      size &&
-      layoutMap(
-        Math.max(200, size.width - 24),
-        narrow ? [floor] : undefined,
-        // Under the padding, less a little for rounding.
-        Math.max(80, size.height - 24),
-      ),
-    [size, narrow, floor],
-  );
+  const { layout, narrow } = useMemo(() => {
+    if (!size) return { layout: null, narrow: false };
+    const width = Math.max(200, size.width - 24);
+    const height = Math.max(80, size.height - 24);
+    const whole = layoutMap(width, undefined, height, CAPTION);
+    if (whole.scale >= DOCK_MIN_SCALE && whole.height <= height) return { layout: whole, narrow: false };
+    return { layout: layoutMap(width, [floor], height, CAPTION), narrow: true };
+  }, [size, floor]);
   useEffect(() => setFloor(floorOf(data.room)), [data.room]);
 
   return (
@@ -525,7 +527,10 @@ export function LobbyMap({ open, onClose, ...data }: LobbyMapProps) {
   }, [open]);
 
   const narrow = width < NARROW;
-  const layout = useMemo(() => layoutMap(width, narrow ? [floor] : undefined), [width, narrow, floor]);
+  const layout = useMemo(
+    () => layoutMap(width, narrow ? [floor] : undefined, undefined, CAPTION),
+    [width, narrow, floor],
+  );
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>

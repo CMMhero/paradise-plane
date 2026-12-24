@@ -29,6 +29,9 @@ export const GAME_PAGES = [
   { id: "group-up", label: "Group Up", keywords: ["connections", "groups", "words"] },
   { id: "spec-match", label: "Spec Match", keywords: ["item", "customer", "spec"] },
   { id: "fitting-fit", label: "Fitting Fit", keywords: ["sort", "bins", "parts"] },
+  { id: "rack-run", label: "Rack Run", keywords: ["forklift", "warehouse", "drive", "racks"] },
+  { id: "whats-that-part", label: "What's That Part?", keywords: ["guess", "picture", "product", "parts"] },
+  { id: "pipe-sort", label: "Pipe Sort", keywords: ["sort", "schedule", "grade", "pipes"] },
 ] as const;
 
 export type PlazaDestination = {

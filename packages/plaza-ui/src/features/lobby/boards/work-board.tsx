@@ -372,7 +372,7 @@ function BoardColumns(props: CardProps) {
   };
   return (
     <div
-      className="-mx-4 flex snap-x snap-proximity scroll-px-4 gap-3 overflow-x-auto px-4 pb-2"
+      className="-mx-3 flex snap-x snap-proximity scroll-px-3 gap-3 overflow-x-auto px-3 pb-2"
       role="list"
       aria-label="Board"
     >
@@ -489,7 +489,7 @@ function Card({
         onClick={() => onOpen(item)}
       >
         <span className="font-mono text-12 text-secondary">{item.ref}</span>
-        <span className="line-clamp-3 text-14 break-words">{item.name}</span>
+        <span className="line-clamp-3 w-full text-14 [overflow-wrap:anywhere]">{item.name}</span>
         <span className="flex flex-wrap items-center gap-1 text-12">
           {item.stateName && column.stateId === null && (
             <span className={cn("rounded-full px-2 py-0.5", item.stateGroup && STATE_CHIP[item.stateGroup])}>

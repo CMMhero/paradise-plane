@@ -6,7 +6,10 @@
 .rr-grid {
   display: grid;
   gap: 0.625rem;
-  grid-template: "top" auto "tag" auto "floor" auto "note" 2rem "lift" 12rem "act" auto / minmax(0, 1fr);
+  grid-template: "top top" auto "tag map" auto "floor floor" auto "note note" 2rem "lift lift" 12rem "act act" auto / minmax(
+      0,
+      1fr
+    ) auto;
 }
 .rr-top {
   grid-area: top;
@@ -14,6 +17,16 @@
 .rr-tag {
   grid-area: tag;
   min-width: 0;
+}
+.rr-map {
+  grid-area: map;
+  align-self: start;
+  width: 6.625rem;
+  height: auto;
+  border-radius: 0.5rem;
+}
+.rr-map[hidden] {
+  display: none;
 }
 .rr-floor {
   grid-area: floor;
@@ -49,7 +62,8 @@
   display: grid;
   place-items: center;
 }
-@container (min-width: 44rem) {
+/* Wide enough for the whole floor beside the panels, so the map is not needed. */
+@container (min-width: 52rem) {
   .rr[data-mode="inline"] .rr-grid {
     grid-template: "top top" auto "floor tag" auto "floor lift" minmax(
         12rem,
@@ -71,10 +85,10 @@
   gap: 0.5rem;
   grid-template:
     "top top top" auto
-    "tag tag tag" 6.25rem
+    "tag tag map" 6.25rem
     "note note note" 2rem
     "floor floor floor" minmax(0, 1fr)
-    "stick lift act" 11.5rem / 8rem minmax(0, 1fr) 5.5rem;
+    "stick lift act" 11.5rem / 8rem minmax(0, 1fr) 6.625rem;
 }
 .rr[data-mode="full"] .rr-tag {
   overflow-y: auto;
@@ -90,10 +104,23 @@
     grid-template:
       "top floor lift" auto
       "tag floor lift" minmax(0, 1fr)
-      "note floor act" 2.75rem
-      "stick floor act" auto / 9.5rem minmax(0, 1fr) 10rem;
+      "stick floor map" auto
+      "stick floor act" 3.25rem / 9.5rem minmax(0, 1fr) 10rem;
   }
-  .rr[data-mode="full"] .rr-act {
-    align-self: end;
+  .rr[data-mode="full"] .rr-map {
+    justify-self: center;
+  }
+  .rr[data-mode="full"] .rr-stick > * {
+    max-width: 8rem;
+  }
+  /* No room of its own here: what the game says covers the tag for a moment. */
+  .rr[data-mode="full"] .rr-note {
+    grid-area: tag;
+    z-index: 1;
+    align-self: start;
+    min-height: 4rem;
+  }
+  .rr[data-mode="full"] .rr-note:empty {
+    display: none;
   }
 }

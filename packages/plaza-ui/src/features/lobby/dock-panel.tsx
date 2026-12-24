@@ -105,7 +105,9 @@ export function DockPanel({ rect, stage, limits, label, part, expanded, onExpand
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- its place, not the object
   }, [x, y, open]);
 
-  const chrome = useMemo(() => (onExpand ? { expanded, onExpand } : null), [expanded, onExpand]);
+  /** Offered while there is something to gain. */
+  const grows = expanded || limits.max - (rect?.width ?? 0) >= KEY_STEP * 2;
+  const chrome = useMemo(() => (onExpand && grows ? { expanded, onExpand } : null), [expanded, onExpand, grows]);
 
   const width = at?.width ?? 0;
   const live = useRef({ limits, onWidth });

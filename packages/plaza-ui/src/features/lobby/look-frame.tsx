@@ -101,7 +101,7 @@ export function LookFrame({ header, stage, tabs, tab, onTab, searching, tools, b
     <TabsPrimitive.List
       aria-label="Categories"
       className={cn(
-        "flex gap-1",
+        "relative flex gap-1",
         layout === "wide"
           ? "w-32 flex-col p-2"
           : // A finger swipes the strip; a mouse sees every category at once.
@@ -131,7 +131,8 @@ export function LookFrame({ header, stage, tabs, tab, onTab, searching, tools, b
       {stage}
     </div>
   );
-  const pad = stacked ? { "--head": `${open + box.chips}px`, "--shut": `${shut + box.chips}px` } : {};
+  // 8: the gap over the preview.
+  const pad = stacked ? { "--head": `${open + box.chips + 8}px`, "--shut": `${shut + box.chips + 8}px` } : {};
   const list = (
     <div
       ref={scrollRef}
@@ -167,7 +168,7 @@ export function LookFrame({ header, stage, tabs, tab, onTab, searching, tools, b
         <div ref={boxRef} className="relative flex min-h-0 flex-1">
           {stacked ? (
             <>
-              <div className="absolute inset-x-0 top-0 z-10 bg-surface-1">
+              <div className="absolute inset-x-0 top-0 z-10 bg-surface-1 pt-2">
                 {stagePane}
                 <div ref={headRef}>{chips}</div>
               </div>
@@ -175,7 +176,12 @@ export function LookFrame({ header, stage, tabs, tab, onTab, searching, tools, b
             </>
           ) : (
             <>
-              <div className={cn("shrink-0 pb-2 pl-3", layout === "wide" ? "w-[40%] max-w-2xl" : "w-[42%]")}>
+              <div
+                className={cn(
+                  "shrink-0 py-2 pl-3",
+                  layout === "wide" ? "w-[40%] max-w-2xl" : box.width < 560 ? "w-[37%]" : "w-[42%]",
+                )}
+              >
                 {stagePane}
               </div>
               <div className={cn("flex min-w-0 flex-1", layout === "wide" ? "flex-row" : "flex-col")}>

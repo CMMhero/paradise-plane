@@ -1,6 +1,15 @@
 import { INVENTORY_ITEMS, ITEM_PER_S, LOBBY_ROOMS, objectKind, PROP_PER_S } from "@plaza/contracts";
 import { afterEach, describe, expect, test } from "vite-plus/test";
-import { HOLD_MAX_MS, holdStep, ITEM_HOLD, OBJECT_HOLD, objectHold, RENEW_LEFT_MS, renewDue, type HoldState } from "./interact-hold";
+import {
+  HOLD_MAX_MS,
+  holdStep,
+  ITEM_HOLD,
+  OBJECT_HOLD,
+  objectHold,
+  RENEW_LEFT_MS,
+  renewDue,
+  type HoldState,
+} from "./interact-hold";
 import { objectAction } from "./world-objects";
 import { asHeldRepeat, foundFeat, foundSecret, resetPlay, setPlaySender, stepFeat } from "./world-play";
 

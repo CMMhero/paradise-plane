@@ -1305,7 +1305,7 @@ export function AvatarCustomiser({
       searching={q !== ""}
       tools={<FindParts query={query} onQuery={setQuery} filter={filter} onFilter={setFilter} locks={locks.size > 0} />}
       bar={
-        <div className="flex flex-col gap-1.5 px-3 pt-1.5 pb-2.5">
+        <div className="flex flex-col gap-1.5 px-2.5 pt-1.5 pb-2.5">
           <p className="min-h-4 text-12 leading-4 text-secondary" role="status">
             {status}
           </p>
@@ -1350,7 +1350,7 @@ export function AvatarCustomiser({
             <Button variant="ghost" className="ml-auto" disabled={!dirty || saving} onClick={cancel}>
               Cancel
             </Button>
-            <Button className="min-w-20" disabled={!dirty || saving} onClick={() => void save()}>
+            <Button className="min-w-16" disabled={!dirty || saving} onClick={() => void save()}>
               Save
             </Button>
           </div>

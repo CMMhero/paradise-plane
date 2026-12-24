@@ -89,9 +89,9 @@ export function DoodlePanel({ object }: ObjectPanelProps) {
         height={TALL_H * 8}
         role="img"
         aria-label="Drawing board"
-        className="mx-auto touch-none rounded-lg bg-white shadow-raised-100"
-        // The whole sheet and the pens under it fit a phone: never taller than half the screen.
-        style={{ aspectRatio: `${TALL_W} / ${TALL_H}`, width: `min(100%, calc(56dvh * ${TALL_W / TALL_H}))` }}
+        // Sized by the screen's height, so the pens under it stay in sight: a drag on the board draws, it cannot scroll.
+        className="mx-auto w-[min(100%,calc(56dvh*5/7))] touch-none rounded-lg bg-white shadow-raised-100 max-sm:w-[min(100%,calc(33dvh*5/7))]"
+        style={{ aspectRatio: `${TALL_W} / ${TALL_H}` }}
         onPointerDown={down}
         onPointerMove={move}
         onPointerUp={up}

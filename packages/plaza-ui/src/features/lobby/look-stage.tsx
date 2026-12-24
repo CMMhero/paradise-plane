@@ -28,7 +28,7 @@ type Framing = { span: number; cy: number };
 const FRAMES: Record<StageFocus, Framing> = {
   all: { span: R * 4.7, cy: -R * 0.78 },
   head: { span: R * 3.1, cy: -R * 1.25 },
-  talk: { span: R * 6.4, cy: -R * 1.6 },
+  talk: { span: R * 7.2, cy: -R * 0.95 },
 };
 /** Fireworks and beams go high: the view steps back while they play. */
 const ARRIVING: Framing = { span: R * 8.4, cy: -R * 2.7 };
@@ -102,7 +102,7 @@ export function LookStage({ avatar, initials, photo, focus, note }: Props) {
       },
     );
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const scene: BubbleScene = { size: 9, width: 0, font, now: 0, reducedMotion: false };
+    const scene: BubbleScene = { size: 11, width: 0, font, now: 0, reducedMotion: false };
     const origin = { x: 0, y: 0 };
     const camera = { ...FRAMES[live.current.focus] };
     let raf = 0;

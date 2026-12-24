@@ -117,8 +117,9 @@ export function ChangelogPanel() {
 
   return (
     <section className="flex flex-col gap-3 p-4" aria-label="What's new" data-lobby-app>
-      <div className="flex items-center justify-between gap-2">
-        <h3 className="text-14 font-semibold">What's new</h3>
+      <div className="flex items-center justify-end gap-2">
+        {/* The panel's own header already names it. */}
+        <h3 className="sr-only">What's new</h3>
         <Button
           variant="ghost"
           size="icon-sm"

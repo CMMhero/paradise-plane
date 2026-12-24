@@ -12,4 +12,7 @@ export const TOUCH_PANEL = [
   "pointer-coarse:[&_[data-slot=tabs-trigger]]:min-h-11",
   "pointer-coarse:[&_[data-slot=toggle-group-item]]:min-h-11",
   "pointer-coarse:[&_[data-slot=toggle]]:min-h-11",
+  // A switch and a checkbox keep their size; the room round them answers too.
+  "pointer-coarse:[&_[data-slot=switch]]:relative pointer-coarse:[&_[data-slot=switch]]:after:absolute pointer-coarse:[&_[data-slot=switch]]:after:-inset-x-1 pointer-coarse:[&_[data-slot=switch]]:after:-inset-y-3 pointer-coarse:[&_[data-slot=switch]]:after:content-['']",
+  "pointer-coarse:[&_[data-slot=checkbox]]:relative pointer-coarse:[&_[data-slot=checkbox]]:after:absolute pointer-coarse:[&_[data-slot=checkbox]]:after:-inset-3.5 pointer-coarse:[&_[data-slot=checkbox]]:after:content-['']",
 ].join(" ");

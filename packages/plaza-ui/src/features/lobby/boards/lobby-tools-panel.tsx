@@ -482,7 +482,12 @@ function Crumbs({
         <span key={step.key} className="flex min-w-0 items-center gap-0.5">
           {index > 0 && <ChevronRight className="size-3.5 shrink-0 text-tertiary" aria-hidden />}
           {step.onGo ? (
-            <Button variant="link" size="sm" className="max-w-48 truncate px-1" onClick={step.onGo}>
+            <Button
+              variant="link"
+              size="sm"
+              className="max-w-48 truncate px-1 pointer-coarse:min-h-11"
+              onClick={step.onGo}
+            >
               {step.name}
             </Button>
           ) : (

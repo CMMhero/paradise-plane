@@ -206,7 +206,7 @@ export function NasBrowser({ nas, account }: { nas: HostNas; account: string }) 
           <ArrowLeft aria-hidden />
         </Button>
         <nav aria-label="Where you are on the share" className="flex min-w-0 flex-wrap items-center gap-0.5 text-13">
-          <Button variant="link" size="sm" className="px-1" onClick={() => open("")}>
+          <Button variant="link" size="sm" className="px-1 pointer-coarse:min-h-11" onClick={() => open("")}>
             <HardDrive aria-hidden /> Share
           </Button>
           {nasCrumbs(here).map((step, index, all) => (
@@ -217,7 +217,12 @@ export function NasBrowser({ nas, account }: { nas: HostNas; account: string }) 
                   {step.name}
                 </span>
               ) : (
-                <Button variant="link" size="sm" className="max-w-40 truncate px-1" onClick={() => open(step.path)}>
+                <Button
+                  variant="link"
+                  size="sm"
+                  className="max-w-40 truncate px-1 pointer-coarse:min-h-11"
+                  onClick={() => open(step.path)}
+                >
                   {step.name}
                 </Button>
               )}

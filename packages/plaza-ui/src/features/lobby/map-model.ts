@@ -246,27 +246,29 @@ export function layoutMap(
   width: number,
   floors: readonly LobbyFloorId[] = [...LOBBY_FLOORS].reverse().map((f) => f.id),
   fit?: number,
+  /** Kept free over every tile for its name, CSS pixels. */
+  caption = 0,
 ): MapLayout {
   const widest = Math.max(...LOBBY_ROOMS.map((room) => room.size.width));
   if (fit !== undefined) {
     // Rows wrap differently at each scale, so the biggest that fits is found by trying them, down to one that scrolls.
     let scale = Math.min(FIT_MAX, (width - TILE_GAP) / widest);
-    let layout = placeFloors(width, floors, scale);
+    let layout = placeFloors(width, floors, scale, caption);
     while (layout.height > fit && scale > FIT_MIN) {
       scale -= FIT_STEP;
-      layout = placeFloors(width, floors, scale);
+      layout = placeFloors(width, floors, scale, caption);
     }
     return layout;
   }
   // One scale for the whole building: the widest room fills about a third of the row, never less than 0.04.
-  return placeFloors(width, floors, Math.min(0.12, Math.max(0.04, (width - TILE_GAP * 2) / (widest * 2.4))));
+  return placeFloors(width, floors, Math.min(0.12, Math.max(0.04, (width - TILE_GAP * 2) / (widest * 2.4))), caption);
 }
 
 const FIT_MAX = 0.24;
 const FIT_MIN = 0.05;
 const FIT_STEP = 0.004;
 
-function placeFloors(width: number, floors: readonly LobbyFloorId[], scale: number): MapLayout {
+function placeFloors(width: number, floors: readonly LobbyFloorId[], scale: number, caption: number): MapLayout {
   let y = 0;
   const out: FloorBlock[] = [];
   for (const id of floors) {
@@ -285,9 +287,9 @@ function placeFloors(width: number, floors: readonly LobbyFloorId[], scale: numb
         rowY += rowH + TILE_GAP;
         rowH = 0;
       }
-      tiles.push({ room: roomId, x, y: rowY, w, h, scale: own });
+      tiles.push({ room: roomId, x, y: rowY + caption, w, h, scale: own });
       x += w + TILE_GAP;
-      rowH = Math.max(rowH, h);
+      rowH = Math.max(rowH, h + caption);
     }
     const h = rowY + rowH;
     out.push({ floor: id, name: info.name, short: info.short, x: 0, y, w: width, h, tiles });
