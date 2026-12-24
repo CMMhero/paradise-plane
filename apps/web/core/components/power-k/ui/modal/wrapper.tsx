@@ -146,10 +146,14 @@ export const ProjectsAppPowerKModalWrapper = observer(function ProjectsAppPowerK
             >
               <Dialog.Panel className="divide-opacity-10 relative flex w-full max-w-2xl transform flex-col items-center justify-center divide-y divide-subtle-1 rounded-overlay bg-surface-1 shadow-raised-200 transition-all">
                 <Command
-                  filter={(i18nValue: string, search: string) => {
+                  filter={(i18nValue: string, search: string, keywords?: string[]) => {
                     if (i18nValue === "no-results") return 1;
                     if (i18nValue.toLowerCase().includes(search.toLowerCase())) return 1;
-                    return 0;
+                    // Synonyms (`keywords` of a command): every typed word must land in the title or a keyword.
+                    if (!keywords?.length) return 0;
+                    const haystack = `${i18nValue} ${keywords.join(" ")}`.toLowerCase();
+                    const words = search.toLowerCase().split(/\s+/).filter(Boolean);
+                    return words.length > 0 && words.every((word) => haystack.includes(word)) ? 0.5 : 0;
                   }}
                   shouldFilter={searchTerm.length > 0}
                   onKeyDown={handleKeyDown}

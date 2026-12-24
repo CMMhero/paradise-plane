@@ -6,7 +6,7 @@ import { ItemPlayer } from "../../components/sap-lab/item-player";
 import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
 import { PageHeader } from "../../components/ui/page-header";
-import { usePracticeAnswer, useSapPractice } from "../../hooks/use-sap-lab";
+import { usePracticeAnswer, useRunStep, useSapPractice } from "../../hooks/use-sap-lab";
 import { sapPracticeKey } from "../../lib/sap-lab-api";
 import { usePlazaLocation } from "../../plaza-context";
 import { NotFoundPage } from "../not-found-page";
@@ -17,6 +17,7 @@ function Session({ track }: { track: SapTrack }) {
   const [extra, setExtra] = useState(false);
   const next = useSapPractice(track, extra);
   const answer = usePracticeAnswer(track);
+  const step = useRunStep(track);
   const [done, setDone] = useState<SapPracticeResult | null>(null);
   const info = SAP_TRACK_INFO[track];
 
@@ -48,6 +49,10 @@ function Session({ track }: { track: SapTrack }) {
             view={next.data.item}
             result={done?.result ?? null}
             pending={answer.isPending}
+            run={next.data.run}
+            stepping={step.isPending}
+            stepFailed={step.isError}
+            onStep={(at, option) => step.mutate({ item_id: next.data.item!.id, mode: "practice", step: at, option })}
             onSubmit={(given) =>
               answer.mutate({ itemId: next.data.item!.id, answer: given }, { onSuccess: (result) => setDone(result) })
             }

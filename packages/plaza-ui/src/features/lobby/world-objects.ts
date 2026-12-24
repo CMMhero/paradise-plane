@@ -23,6 +23,7 @@ import { registerRoomHandlers } from "./world-handlers-rooms";
 import { registerWarehouseHandlers } from "./world-handlers-warehouse";
 import { registerPropHandlers } from "./world-props";
 import { registerOfficeKitHandlers } from "./world-office-kit";
+import { registerMachineHandlers } from "./world-machines";
 import { registerMushollaHandlers } from "./world-musholla";
 
 /**
@@ -174,3 +175,5 @@ registerAnnexHandlers(registerObjectHandler);
 registerOfficeKitHandlers(registerObjectHandler);
 // The musholla (world-musholla.ts).
 registerMushollaHandlers(registerObjectHandler);
+// The readers, the water filter and the espresso machine (world-machines.ts).
+registerMachineHandlers(registerObjectHandler);

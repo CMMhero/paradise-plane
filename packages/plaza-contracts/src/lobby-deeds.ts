@@ -219,7 +219,7 @@ export const LOBBY_DEEDS = [
       "Be at a window, or out in the garden, when the plane passes over the office. In the garden you only see its shadow.",
     hard: true,
     // Rooms with sky: windows in the top wall, or the open garden. plaza-ui's easter-eggs.test.ts keeps this in step with `roomHasSky`.
-    rooms: ["lounge", "cafe", "rest", "garden", "training", "warehouse"],
+    rooms: ["office", "lounge", "cafe", "rest", "garden", "training", "warehouse"],
     moment: "plane",
   },
 

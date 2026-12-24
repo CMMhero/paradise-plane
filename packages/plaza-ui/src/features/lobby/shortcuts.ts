@@ -33,6 +33,11 @@ export type ShortcutId =
   | "zoomOut"
   | "zoomReset"
   | "recenter"
+  | "cinema"
+  | "picture"
+  | "clip"
+  | "watchPrev"
+  | "watchNext"
   | "close";
 
 export type Shortcut = {
@@ -67,7 +72,8 @@ export const SHORTCUTS: readonly Shortcut[] = [
     key: "e",
     shift: false,
     label: "E",
-    action: "Use, sit, stand, pat a pet, join a train or go through a door",
+    action:
+      "Use what the mouse points at, else the item in your hand, else the nearest thing. Hold it to keep going (toys, gym machines)",
   },
   {
     id: "cycle",
@@ -75,7 +81,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
     shift: false,
     anyShift: true,
     label: "Tab",
-    action: "Pick the next thing in reach to use (Shift+Tab goes back)",
+    action: "Pick another thing in reach for E (Shift+Tab goes back)",
   },
   { id: "rest", key: "z", shift: false, label: "Z", action: "Lie down on the nearest bed or hammock, or wake up" },
   { id: "rooms", key: "r", shift: false, label: "R", action: "Switch room" },
@@ -83,13 +89,19 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { id: "messages", key: "g", shift: false, label: "G", action: "Messages (in the chat panel)" },
   { id: "map", key: "m", shift: false, label: "M", action: "Map of the building: tap a room to walk there" },
   { id: "apps", key: "a", shift: true, label: "⇧A", action: "Apps" },
-  { id: "look", key: "l", shift: false, label: "L", action: "Look and settings" },
-  { id: "showcase", key: "v", shift: false, label: "V", action: "Showcase: pin what you own beside your figure" },
+  { id: "look", key: "l", shift: false, label: "L", action: "Your look" },
+  { id: "showcase", key: "v", shift: false, label: "V", action: "Showcase: see your rarest finds beside your figure" },
   // Not B: the Konami code ends in B A, and B would open the panel halfway through it.
   { id: "collection", key: "k", shift: false, label: "K", action: "Collection: your cards, items and achievements" },
   { id: "packs", key: "o", shift: false, label: "O", action: "Open your waiting packs" },
   { id: "inventory", key: "i", shift: false, label: "I", action: "Inventory: carry, use and show off your items" },
-  { id: "emotes", key: "x", shift: false, label: "X", action: "Emotes" },
+  {
+    id: "emotes",
+    key: "x",
+    shift: false,
+    label: "X",
+    action: "Emotes. Hold it for the wheel: move the mouse, let go to play",
+  },
   { id: "fullscreen", key: "f", shift: false, label: "F", action: "Full screen" },
   { id: "hallway", key: "h", shift: false, label: "H", action: "Back to the Lobby" },
   { id: "help", key: "?", shift: true, anyShift: true, label: "?", action: "Show these shortcuts" },
@@ -97,7 +109,18 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { id: "zoomOut", key: "-", shift: false, anyShift: true, also: ["_"], label: "−", action: "Zoom out" },
   { id: "zoomReset", key: "0", shift: false, label: "0", action: "Reset the zoom" },
   { id: "recenter", key: "c", shift: false, label: "C", action: "Bring the view back to you after dragging the room" },
-  { id: "close", key: "escape", shift: false, label: "Esc", action: "Close the open panel" },
+  { id: "cinema", key: "c", shift: true, label: "⇧C", action: "Cinematic mode: hide everything over the room" },
+  { id: "picture", key: "p", shift: true, label: "⇧P", action: "Take a picture (in cinematic mode)" },
+  { id: "clip", key: "r", shift: true, label: "⇧R", action: "Record a clip, or stop (in cinematic mode)" },
+  { id: "watchPrev", key: "[", shift: false, anyShift: true, label: "[", action: "Camera on the previous person here" },
+  { id: "watchNext", key: "]", shift: false, anyShift: true, label: "]", action: "Camera on the next person here" },
+  {
+    id: "close",
+    key: "escape",
+    shift: false,
+    label: "Esc",
+    action: "Close the open panel, then leave cinematic mode, bring the camera back, leave full screen",
+  },
 ];
 
 /** Walking keys, as `KeyboardEvent.key` (letters lower case), and the direction each walks. */

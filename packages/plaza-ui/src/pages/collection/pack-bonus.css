@@ -1,0 +1,172 @@
+/*
+ * Coins and XP found in a pack (2.47): their own beat after the last card, and a strip on the summary.
+ * Only transform and opacity move. The moment is not shown under reduced motion.
+ */
+
+.pkb-moment {
+  position: absolute;
+  inset: 0;
+  z-index: 38;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: clamp(18px, 6cqh, 40px);
+  width: 100%;
+  padding: 24px 16px;
+  color: #f1f5fb;
+  text-align: center;
+  cursor: pointer;
+  outline: none;
+}
+.pkb-moment:focus-visible .pkb-go {
+  outline: 2px solid #f1f5fb;
+  outline-offset: 5px;
+}
+.pkb-title {
+  font: 800 clamp(20px, 5cqw, 30px) / 1.15 var(--tcg-jak);
+  animation: pkb-rise 0.45s cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
+}
+.pkb-tokens {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: clamp(20px, 8cqw, 72px);
+}
+.pkb-token {
+  --at: calc(var(--i) * 320ms);
+  display: grid;
+  justify-items: center;
+  width: clamp(108px, 30cqw, 168px);
+}
+/* Up out of the pack, over the top and down: the arc eases by itself, the spin inside runs through it. */
+.pkb-jump {
+  display: block;
+  perspective: 600px;
+  animation: pkb-jump 720ms var(--at) backwards;
+}
+.pkb-spin {
+  display: block;
+  animation: pkb-spin 720ms var(--at) cubic-bezier(0.2, 0.7, 0.35, 1) backwards;
+}
+.pkb-medal {
+  display: block;
+  width: clamp(92px, 24cqw, 132px);
+  height: auto;
+}
+.pkb-amount {
+  margin-top: 14px;
+  font: 800 clamp(26px, 7cqw, 38px) / 1 var(--tcg-jak);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: #ffd766;
+  animation: pkb-pop 420ms calc(var(--at) + 560ms) cubic-bezier(0.2, 1.5, 0.4, 1) backwards;
+}
+.pkb-token[data-token="xp"] .pkb-amount {
+  color: #c3b5ff;
+}
+.pkb-hint {
+  margin-top: 6px;
+  font-size: 13px;
+  color: #aab5c6;
+  animation: pkb-rise 0.4s calc(var(--at) + 700ms) ease-out backwards;
+}
+.pkb-go {
+  border-radius: 6px;
+  font-size: 13px;
+  color: #aab5c6;
+  animation: pkb-rise 0.4s 1100ms ease-out backwards;
+}
+
+@keyframes pkb-jump {
+  0% {
+    transform: translateY(120px) scale(0.35);
+    opacity: 0;
+    animation-timing-function: cubic-bezier(0.15, 0.7, 0.4, 1);
+  }
+  20% {
+    opacity: 1;
+  }
+  52% {
+    transform: translateY(-46px) scale(1.04);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.85, 0.5);
+  }
+  78% {
+    transform: translateY(0) scale(1.06, 0.93);
+    animation-timing-function: ease-out;
+  }
+  90% {
+    transform: translateY(-7px) scale(0.99, 1.01);
+    animation-timing-function: ease-in-out;
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes pkb-spin {
+  from {
+    transform: rotateY(-720deg);
+  }
+}
+@keyframes pkb-pop {
+  from {
+    transform: scale(0.5);
+    opacity: 0;
+  }
+}
+@keyframes pkb-rise {
+  from {
+    transform: translateY(10px);
+    opacity: 0;
+  }
+}
+
+.pkb-odds {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+}
+
+.pkb-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 0;
+  color: #aab5c6;
+  font-size: 13px;
+  animation: pkb-rise 0.4s 0.15s ease-out backwards;
+}
+.pkb-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 11px 3px 4px;
+  border-radius: 99px;
+  background: rgb(255 255 255 / 0.12);
+  color: #ffd766;
+  font: 800 14px/1 var(--tcg-jak);
+  font-variant-numeric: tabular-nums;
+}
+.pkb-chip[data-token="xp"] {
+  color: #c3b5ff;
+}
+.pkb-chip .pkb-medal {
+  width: 24px;
+}
+/* On the card stage the strip sits just above the buttons, and the cards make room for it. */
+.tcg-stage > .pkb-strip {
+  position: absolute;
+  inset: auto 12px 66px;
+  z-index: 37;
+}
+.tcg-summary.pkb-room {
+  bottom: 112px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pkb-moment *,
+  .pkb-strip {
+    animation: none;
+  }
+}

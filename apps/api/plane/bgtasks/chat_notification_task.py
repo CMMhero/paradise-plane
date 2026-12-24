@@ -30,9 +30,11 @@ from django.db.models import Max
 from django.utils import timezone
 
 from plane.db.models import PesanLangsung
+from plane.utils.email_merek import bahasa_penerima
 from plane.utils.exception_logger import log_exception
 from plane.utils.penerima_aktif import aktif_sejak, batas_aktif
 from plane.utils.preferensi_email import penyaring
+from plane.utils.rentetan_kartu import kalimat_rentetan, ringkas_ekor, verb_kartu
 from plane.utils.rujukan_obrolan import kanal_privat_milik, samarkan
 from plane.utils.saklar_instance import (
     CHAT_EMAIL_INTERVAL_MINUTES,
@@ -139,12 +141,24 @@ def kirim_pemberitahuan_pesan():
         # kueri keanggotaan untuk seluruh pesan orang ini.
         privat = kanal_privat_milik([user_id], [p.muatan for p in pesan_masuk]).get(str(user_id), set())
         per_pengirim = {}
-        for pesan in sorted(pesan_masuk, key=lambda p: p.created_at):
+        urut = sorted(pesan_masuk, key=lambda p: p.created_at)
+        for pesan in urut:
             per_pengirim[pesan.pengirim_id] = (
                 pesan.pengirim,
                 per_pengirim.get(pesan.pengirim_id, (None, 0, ""))[1] + 1,
                 samarkan(pesan.isi, pesan.muatan, user_id, boleh=privat)[0],
             )
+        # Kartu kerja beruntun: "Asked for 12 approvals", bukan judul kartu terakhir.
+        bahasa = bahasa_penerima(penerima)
+        for pengirim_id, (pengirim, jumlah, _) in list(per_pengirim.items()):
+            ekor = [
+                (pengirim_id, p.jenis, verb_kartu(p.muatan), p.created_at)
+                for p in reversed(urut)
+                if p.pengirim_id == pengirim_id
+            ]
+            kalimat = kalimat_rentetan(ringkas_ekor(ekor), bahasa)
+            if kalimat:
+                per_pengirim[pengirim_id] = (pengirim, jumlah, kalimat)
         ringkasan = sorted(per_pengirim.values(), key=lambda baris: baris[1], reverse=True)
 
         try:

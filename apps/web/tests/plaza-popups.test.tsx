@@ -116,6 +116,8 @@ const FANCY: TPlazaStyles = {
   card_style: "steel",
   background: "dots",
   title: "none",
+  chat_bubble: "classic",
+  chat_color: null,
 };
 
 /** Renders on the server and waits for every lazy chunk, like a client that finished loading. */

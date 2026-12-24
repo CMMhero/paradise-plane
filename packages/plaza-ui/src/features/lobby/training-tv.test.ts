@@ -68,7 +68,7 @@ describe("what the big TV shows", () => {
     expect(trainingTvMode(tv.id)).toBe("idle");
     const { ctx, texts, rects } = fakeContext();
     drawTrainingTv(ctx, tv, NOW);
-    expect(texts).toEqual(["Training room", "14:05", "Next session 15:00 · step up to the lectern to present"]);
+    expect(texts).toEqual(["Training room", "14:05", "Next session 15:00"]);
     const glass = trainingGlass(tv);
     expect(glass).toMatchObject({ x: tv.x + TRAINING_TV_BEZEL, w: tv.w - TRAINING_TV_BEZEL * 2 });
     expect(rects[0]).toEqual({ x: glass.x, y: glass.y, w: glass.w, h: glass.h });

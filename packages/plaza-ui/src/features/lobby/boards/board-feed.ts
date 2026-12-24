@@ -3,6 +3,7 @@ import type {
   HostAnnouncement,
   HostInboxCount,
   HostQuickLink,
+  HostRelease,
   HostSticky,
   HostWorkItem,
 } from "../../../host-lobby-tools";
@@ -26,6 +27,8 @@ export type BoardData = {
   announcements: readonly HostAnnouncement[];
   stickies: readonly HostSticky[];
   quickLinks: readonly HostQuickLink[];
+  /** The newest release only: the screen shows the current version. The panel reads its own pages. */
+  changelog: readonly HostRelease[];
   inbox: HostInboxCount;
 };
 export type BoardKey = keyof BoardData;
@@ -36,6 +39,7 @@ export const BOARD_KEYS = [
   "announcements",
   "stickies",
   "quickLinks",
+  "changelog",
   "inbox",
 ] as const;
 
@@ -60,6 +64,7 @@ export const BOARD_REFRESH_MS: Record<BoardKey, number> = {
   announcements: 120_000,
   stickies: 60_000,
   quickLinks: 300_000,
+  changelog: 600_000,
   inbox: 60_000,
 };
 /** After a failure, the next try waits this long. */

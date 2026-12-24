@@ -7,7 +7,11 @@ import { createContext, useContext } from "react";
  * page in `LobbyMessagingProvider` and opens its panel for that person. Its panel also binds the
  * M shortcut through `bindShortcut("messages", open)` (see `shortcuts.ts`).
  */
-export type LobbyMessaging = { onMessagePerson: ((sub: string) => void) | null };
+export type LobbyMessaging = {
+  onMessagePerson: ((sub: string) => void) | null;
+  /** The camera on someone in this room (camera-watch.ts): `null` for anyone it cannot follow. */
+  camera?: ((sub: string) => { on: boolean; toggle: (name: string) => void } | null) | null;
+};
 
 const LobbyMessagingContext = createContext<LobbyMessaging>({ onMessagePerson: null });
 

@@ -2,6 +2,7 @@ import { createElement } from "react";
 import {
   drawAnnouncementsBoard,
   drawAnnouncementsScreen,
+  drawChangelogScreen,
   drawClock,
   drawLeaderboard,
   drawMyWork,
@@ -16,6 +17,7 @@ import {
   QuickLinksPanel,
   StickiesPanel,
 } from "./boards/board-panels";
+import { ChangelogPanel } from "./boards/changelog-panel";
 import { LobbyToolsPanel } from "./boards/lobby-tools-panel";
 import type { ObjectHandler, registerObjectHandler } from "./world-objects";
 
@@ -37,6 +39,8 @@ export function boardHandlers() {
       draw: drawAnnouncementsScreen,
     },
     "screen:hall-notices": { verb: () => "Read the notices", Panel: AnnouncementsPanel, draw: drawAnnouncementsBoard },
+    // The lobby wall's release notes. Without a host that serves them the screen says so and the panel is empty.
+    "screen:whats-new": { verb: () => "See what's new", Panel: ChangelogPanel, draw: drawChangelogScreen },
     "screen:office-board": { verb: () => "See my work items", Panel: MyWorkPanel, draw: drawMyWork },
     "screen:training-screen": { verb: () => "Open my stickies", Panel: StickiesPanel, draw: drawStickies },
     "screen:training-whiteboard": { verb: () => "Open my stickies", Panel: StickiesPanel, draw: drawStickies },

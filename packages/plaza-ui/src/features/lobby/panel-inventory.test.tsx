@@ -1,4 +1,4 @@
-import { roomById, type LobbyInventory } from "@plaza/contracts";
+import { roomById, SERIES_1, type LobbyInventory } from "@plaza/contracts";
 import { Window } from "happy-dom";
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 
@@ -10,7 +10,11 @@ const COLD = 60_000;
 
 const carry = vi.hoisted(() => vi.fn());
 const play = vi.hoisted(() => vi.fn());
+const hold = vi.hoisted(() => vi.fn());
 const state = vi.hoisted(() => ({ data: undefined as LobbyInventory | undefined, error: false }));
+const book = vi.hoisted(() => ({
+  owned: [] as { card_id: string; finish: string; count: number; first_at: string }[],
+}));
 
 vi.mock("./inventory-api", () => ({
   INVENTORY_KEY: ["lobby", "inventory"],
@@ -21,6 +25,15 @@ vi.mock("./inventory-api", () => ({
     refetch: () => Promise.resolve(),
   }),
   useCarry: () => ({ mutate: carry, isPending: false }),
+  useHoldCard: () => ({ mutate: hold, isPending: false }),
+}));
+vi.mock("../../lib/cards-api", () => ({
+  useCardsMe: () => ({
+    data: { owned: book.owned },
+    isPending: false,
+    isError: false,
+    refetch: () => Promise.resolve(),
+  }),
 }));
 vi.mock("./world-items", async (original) => ({
   ...(await original<typeof import("./world-items")>()),
@@ -59,7 +72,9 @@ beforeAll(() => {
 afterAll(() => window.close());
 beforeEach(() => {
   carry.mockReset();
+  hold.mockReset();
   play.mockReset();
+  book.owned = [];
   state.error = false;
   state.data = {
     items: [
@@ -100,7 +115,7 @@ async function render({ pad = false } = {}) {
     [...host.querySelectorAll<HTMLButtonElement>("button")].find(
       (b) => b.getAttribute("aria-label") === label || b.textContent?.trim() === label,
     );
-  return { host, click, button, onClose, onPad, unmount: () => act(async () => root.unmount()) };
+  return { host, act, click, button, onClose, onPad, unmount: () => act(async () => root.unmount()) };
 }
 
 describe("InventoryPanel", () => {
@@ -174,6 +189,47 @@ describe("InventoryPanel", () => {
     const view = await render();
     expect(view.host.textContent).toContain("did not load");
     expect(view.button("Try again")).toBeDefined();
+    await view.unmount();
+  });
+  test("held card: shown in the hand with Show card and Put away", async () => {
+    const card = SERIES_1.find((c) => c.rarity === "rare")!;
+    state.data = { ...state.data!, held_card: { id: card.id, finish: "foil" } };
+    play.mockReturnValue("done");
+    const view = await render();
+    const hand = view.host.querySelector('[data-testid="inventory-held-card"]')!;
+    expect(hand.textContent).toContain(card.name);
+    expect(hand.textContent).toContain("Foil");
+    await view.click(view.button("Show card"));
+    expect(play).toHaveBeenCalledWith("held-card", "use");
+    await view.click(view.button("Put away"));
+    expect(hold).toHaveBeenCalledWith(null, expect.anything());
+    await view.unmount();
+  });
+
+  test("cards: the rarest first, a tile holds that print, search narrows, the held one can be put away", async () => {
+    const common = SERIES_1.find((c) => c.rarity === "common")!;
+    const legendary = SERIES_1.find((c) => c.rarity === "legendary")!;
+    const rare = SERIES_1.find((c) => c.rarity === "rare")!;
+    const at = "2026-12-01T00:00:00Z";
+    book.owned = [
+      { card_id: common.id, finish: "standard", count: 1, first_at: at },
+      { card_id: legendary.id, finish: "holo", count: 1, first_at: at },
+      { card_id: rare.id, finish: "foil", count: 2, first_at: at },
+    ];
+    const view = await render();
+    const tiles = () =>
+      [...view.host.querySelectorAll("[data-card-tile]")].map((el) => el.getAttribute("data-card-tile"));
+    expect(tiles()).toEqual([`${legendary.id}:holo`, `${rare.id}:foil`, `${common.id}:standard`]);
+    const tile = view.button(`Hold ${legendary.name}, Legendary, Holo`)!;
+    expect(tile.className).toContain("h-auto");
+    await view.click(tile);
+    expect(hold).toHaveBeenCalledWith({ id: legendary.id, finish: "holo" }, expect.anything());
+    const search = view.host.querySelector<HTMLInputElement>('input[type="search"]')!;
+    await view.act(async () => {
+      Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")!.set!.call(search, "foil");
+      search.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(tiles()).toEqual([`${rare.id}:foil`]);
     await view.unmount();
   });
 });

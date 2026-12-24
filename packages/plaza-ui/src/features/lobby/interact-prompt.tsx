@@ -2,12 +2,14 @@ import { AVATAR_RADIUS } from "@plaza/contracts";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "../../lib/utils";
 import { damp } from "./interp";
-import { useInteractTargets, type InteractStore } from "./interact-store";
-import type { InteractTarget } from "./interact-targets";
+import { learnHint, useHintLearned } from "./interact-hints";
+import { holdRule } from "./interact-hold";
+import { useInteractTargets, type Foot, type InteractStore } from "./interact-store";
+import { isSelfTarget, type InteractTarget } from "./interact-targets";
 
 type Point = { x: number; y: number };
 
-/** The prompt's rough size in CSS pixels, for keeping it on the stage and off name tags. */
+/** The prompt's size in CSS pixels before it is measured, for keeping it on the stage and off name tags. */
 const HALF_WIDTH = 80;
 const BUTTON_H = 24;
 /** The name tag over a head, in CSS pixels (person-pick.ts draws it the same): half width and height. */
@@ -20,6 +22,8 @@ const BOTTOM_INSET = 72;
 const EDGE = 8;
 /** The prompt fades to a faint hint, then away, when you do not use it: how long it stays before that. */
 const IDLE_MS = 3500;
+/** How long the tip about the item in hand stays before it counts as read. */
+const TIP_MS = 8_000;
 /** Hovering (or touching) within this many CSS pixels of the target wakes the prompt again. */
 const WAKE_PX = 72;
 
@@ -39,17 +43,15 @@ export function placePrompt(args: {
   /** How far under the anchor the prompt sits when flipped. */
   drop: number;
   height: number;
+  half?: number;
   selfTag: Rect | null;
   stage: { width: number; height: number };
 }): Placement {
-  const { anchor, lift, drop, height, selfTag, stage } = args;
-  const x = Math.min(
-    Math.max(anchor.x, HALF_WIDTH + EDGE),
-    Math.max(HALF_WIDTH + EDGE, stage.width - HALF_WIDTH - EDGE),
-  );
+  const { anchor, lift, drop, height, half = HALF_WIDTH, selfTag, stage } = args;
+  const x = Math.min(Math.max(anchor.x, half + EDGE), Math.max(half + EDGE, stage.width - half - EDGE));
   const maxTop = Math.max(EDGE, stage.height - BOTTOM_INSET - height);
   const clampTop = (top: number) => Math.min(maxTop, Math.max(EDGE, top));
-  const rect = (top: number): Rect => ({ x0: x - HALF_WIDTH, x1: x + HALF_WIDTH, y0: top, y1: top + height });
+  const rect = (top: number): Rect => ({ x0: x - half, x1: x + half, y0: top, y1: top + height });
   const above = clampTop(anchor.y - lift - height);
   if (!selfTag || !overlaps(rect(above), selfTag)) return { x, y: above, side: "above" };
   const below = clampTop(anchor.y + drop);
@@ -57,41 +59,65 @@ export function placePrompt(args: {
   return { x, y: clampTop(selfTag.y0 - 6 - height), side: "over-tag" };
 }
 
-/** Under the feet: clear of the ring round them, and of your tag when it hangs there (you carry someone). */
+/** Under the feet, in avatar radii: clear of the ring round them. */
 const FEET_R = 1.15;
+/** Beds and hammocks from the seat to their lower edge, and half their width, in room units (when the art does not say). */
+const LYING = { bed: { drop: 74, half: 34 }, hammock: { drop: 22, half: 50 } } as const;
+
+/**
+ * Where a hint about you hangs, in room units: under your feet as you are drawn (on a chair, at a
+ * machine, on the ground under whoever carries you), or under the lower edge of the bed or hammock you
+ * lie in (`bottom`, when the art knows it), always in the middle.
+ */
+export function footOf(
+  drawn: Point,
+  rest: { kind: "bed" | "hammock"; x: number; y: number; bottom: number | null } | null,
+): Foot {
+  if (!rest) return { x: drawn.x, y: drawn.y + AVATAR_RADIUS * FEET_R, half: AVATAR_RADIUS };
+  const { drop, half } = LYING[rest.kind];
+  return { x: rest.x, y: rest.bottom ?? rest.y + drop, half };
+}
+
 /** A face, for the hint to keep off: its half width and where it sits over the feet, in avatar radii. */
 const FACE_HALF_R = 0.85;
 const FACE_TOP_R = 1.95;
 const FACE_BOTTOM_R = 0.25;
 
 /**
- * Where the hint for the item in your hand goes: just under your own feet, centred. When someone's
- * face or name tag is there it steps aside or lower, whichever is clear first; null (no hint) when
- * nothing is. `self` and `others` are feet on the stage; the result is the hint's centre and top.
+ * Where a hint about you goes: just under your own feet (`foot`, on the stage), centred. When someone's
+ * face or name tag is there it steps lower or aside, whichever is clear first; at the bottom of the stage,
+ * where there is no room under you, it stands beside you above the bar, never over you. Null (no hint)
+ * when nothing is clear, unless it is `needed`: how to get up is always said, straight under you.
  */
 export function placeFeetHint(args: {
-  self: Point;
+  foot: Foot;
   others: readonly Point[];
   scale: number;
   half: number;
   height: number;
   /** Your own name tag is under your feet. */
   tagBelow: boolean;
+  needed?: boolean;
   stage: { width: number; height: number };
 }): Point | null {
-  const { self, others, scale, half, height, tagBelow, stage } = args;
-  const top = self.y + AVATAR_RADIUS * FEET_R * scale + 3 + (tagBelow ? TAG_H + 4 : 0);
-  const aside = half + AVATAR_RADIUS * scale * 0.6;
-  const lower = height + 6;
-  const spots: readonly [number, number][] = [
-    [0, 0],
-    [0, lower],
-    [aside, 0],
-    [-aside, 0],
-    [aside, lower],
-    [-aside, lower],
-  ];
+  const { foot, others, scale, half, height, tagBelow, needed = false, stage } = args;
+  const top = foot.y + 3 + (tagBelow ? TAG_H + 4 : 0);
   const r = AVATAR_RADIUS * scale;
+  const aside = half + r * 0.6;
+  const lower = height + 6;
+  const lowest = stage.height - BOTTOM_INSET + 4 - height;
+  const beside = half + foot.half + 8;
+  const right = foot.x < stage.width / 2 ? 1 : -1;
+  const spots: readonly Point[] = [
+    { x: 0, y: top },
+    { x: 0, y: top + lower },
+    { x: aside, y: top },
+    { x: -aside, y: top },
+    { x: aside, y: top + lower },
+    { x: -aside, y: top + lower },
+    { x: beside * right, y: Math.min(top, lowest) },
+    { x: -beside * right, y: Math.min(top, lowest) },
+  ];
   const covers = (box: Rect) =>
     others.some(
       (them) =>
@@ -108,11 +134,21 @@ export function placeFeetHint(args: {
           y1: them.y - r * TAG_BOTTOM_R,
         }),
     );
-  for (const [dx, dy] of spots) {
-    const x = Math.min(Math.max(self.x + dx, half + EDGE), Math.max(half + EDGE, stage.width - half - EDGE));
-    const y = top + dy;
-    if (y + height > stage.height - BOTTOM_INSET + 4) continue;
-    if (!covers({ x0: x - half, x1: x + half, y0: y, y1: y + height })) return { x, y };
+  const place = ({ x: dx, y }: Point): Point | null => {
+    if (y > lowest) return null;
+    const x = Math.min(Math.max(foot.x + dx, half + EDGE), Math.max(half + EDGE, stage.width - half - EDGE));
+    // Pushed in from the stage's edge, one beside you would lie over you.
+    if (y < top && Math.abs(x - foot.x) < half + foot.half) return null;
+    return { x, y };
+  };
+  for (const spot of spots) {
+    const at = place(spot);
+    if (at && !covers({ x0: at.x - half, x1: at.x + half, y0: at.y, y1: at.y + height })) return at;
+  }
+  if (!needed) return null;
+  for (const spot of spots) {
+    const at = place(spot);
+    if (at) return at;
   }
   return null;
 }
@@ -121,9 +157,12 @@ export function placeFeetHint(args: {
 const STEP_RATE = 14;
 
 /** How far above a target's anchor its own name tag reaches, so the prompt clears it. */
-const liftOf = (kind: InteractTarget["kind"], scale: number): number => {
+const liftOf = ({ kind, ...target }: InteractTarget, scale: number): number => {
   if (kind === "person" || kind === "showcase") return AVATAR_RADIUS * TAG_TOP_R * scale + TAG_H + 8;
   if (kind === "pet") return AVATAR_RADIUS * 1.3 * scale + 10;
+  // Clear of the sign with the room's name: over it at a door in the bottom wall, under the doorway at the top.
+  if ("door" in target && target.door.facing === "up") return 40;
+  if ("door" in target && target.door.facing === "down") return -(target.door.h * scale + 10 + BUTTON_H);
   // Under the free place on the floor, not over it.
   if (kind === "train") return -(AVATAR_RADIUS * 1.2 * scale + 8 + BUTTON_H);
   if (kind === "seat") return AVATAR_RADIUS * 1.2 * scale + 8;
@@ -167,6 +206,16 @@ export function InteractPrompt({ store, hidden, onActivate }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const shown = !hidden && selected !== null;
   const many = targets.length > 1;
+  const holds = selected !== null && holdRule(selected) !== "once";
+  const holdLearned = useHintLearned("hold");
+  // The first time the item in hand takes E from something in reach: how to get at that instead.
+  const itemTip =
+    !useHintLearned("item-first") && shown && selected.kind === "item" && targets.some((one) => !isSelfTarget(one));
+  useEffect(() => {
+    if (!itemTip) return;
+    const timer = window.setTimeout(() => learnHint("item-first"), TIP_MS);
+    return () => window.clearTimeout(timer);
+  }, [itemTip]);
 
   useEffect(() => {
     if (!shown) return;
@@ -198,8 +247,10 @@ export function InteractPrompt({ store, hidden, onActivate }: Props) {
       const now = performance.now();
       const dt = Math.min(100, now - last);
       last = now;
-      // The item in your hand is about you, drawn position and all: its hint stays with the figure.
-      const feet = target.kind === "item" && view.self ? view.project(view.self) : null;
+      // What is about you (the item in your hand, getting up, your desk) hangs under the figure as drawn.
+      const under = isSelfTarget(target) ? view.foot : null;
+      const feet: Foot | null = under ? { ...view.project(under), half: under.half * view.scale } : null;
+      const half = el.offsetWidth / 2 || HALF_WIDTH;
       const anchor = feet ?? view.project(target.pos);
       if (target.id !== lastId) {
         lastId = target.id;
@@ -207,19 +258,28 @@ export function InteractPrompt({ store, hidden, onActivate }: Props) {
       }
       const near = pointer !== null && Math.hypot(pointer.x - anchor.x, pointer.y - anchor.y) < WAKE_PX;
       // Out of the way under your feet, the item's hint stays as long as the item is what E does.
-      if (feet || near || el.matches(":hover, :focus-within")) idleSince = now;
+      if (
+        target.kind === "item" ||
+        near ||
+        store.hovered() === target.id ||
+        store.held() === target.id ||
+        el.matches(":hover, :focus-within")
+      )
+        idleSince = now;
       const state = now - idleSince > IDLE_MS ? "dormant" : near ? "active" : "idle";
       el.dataset.state = state;
+      el.dataset.held = String(store.held() === target.id);
       store.setDormant(state === "dormant");
       if (feet) {
         const you = view.you ?? null;
         const spot = placeFeetHint({
-          self: feet,
+          foot: feet,
           others: (view.people ?? []).filter((one) => one.sub !== you).map((one) => view.project(one.pos)),
           scale: view.scale,
-          half: el.offsetWidth / 2,
-          height: BUTTON_H,
+          half,
+          height: el.offsetHeight || BUTTON_H,
           tagBelow: view.carrying === true,
+          needed: target.kind !== "item",
           stage: view.stage,
         });
         if (!spot) {
@@ -247,12 +307,13 @@ export function InteractPrompt({ store, hidden, onActivate }: Props) {
         : null;
       const spot = placePrompt({
         anchor,
-        lift: liftOf(target.kind, view.scale),
+        lift: liftOf(target, view.scale),
         drop:
           target.kind === "object" || target.kind === "door"
             ? (target.rect?.h ?? 0) * view.scale + 10
             : AVATAR_RADIUS * 0.9 * view.scale + 10,
         height: BUTTON_H,
+        half,
         selfTag,
         stage: view.stage,
       });
@@ -280,7 +341,7 @@ export function InteractPrompt({ store, hidden, onActivate }: Props) {
       data-state="idle"
       style={{ visibility: "hidden" }}
       className={cn(
-        "pointer-events-none absolute top-0 left-0 z-10 flex flex-col items-center gap-1",
+        "group pointer-events-none absolute top-0 left-0 z-10 flex flex-col items-center gap-1",
         // Faint until you point at it, gone when ignored; a hidden prompt takes no taps.
         "data-[state=idle]:opacity-80 data-[state=dormant]:opacity-0 data-[state=dormant]:[&_*]:pointer-events-none",
         !reduced && "transition-opacity duration-300",
@@ -294,10 +355,23 @@ export function InteractPrompt({ store, hidden, onActivate }: Props) {
         onClick={() => onActivate(selected)}
         className="pointer-events-auto flex h-6 items-center gap-1 rounded-md bg-black/65 pr-2 pl-1 text-11 font-medium whitespace-nowrap text-white focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none"
       >
-        <kbd aria-hidden className="rounded-sm bg-white/90 px-1 text-10 leading-4 font-bold text-black">
-          E
-        </kbd>
-        <span>{selected.label}</span>
+        <span aria-hidden className="relative grid place-items-center">
+          <kbd className="rounded-sm bg-white/90 px-1 text-10 leading-4 font-bold text-black group-data-[held=true]:scale-90">
+            E
+          </kbd>
+          {/* Round the key while it is held down and the thing goes on. */}
+          <span
+            data-interact-held
+            className={cn(
+              "absolute -inset-x-1 -inset-y-0.5 hidden rounded-full border-2 border-accent-strong border-t-white/40 group-data-[held=true]:block",
+              !reduced && "animate-spin",
+            )}
+          />
+        </span>
+        <span>
+          {selected.label}
+          {holds && !holdLearned && <span className="text-white/70">, hold to keep going</span>}
+        </span>
         {many && (
           <span data-interact-pager className="pl-0.5 text-10 text-white/70 tabular-nums">
             <span className="sr-only">{`${index + 1} of ${targets.length}. `}</span>
@@ -307,6 +381,11 @@ export function InteractPrompt({ store, hidden, onActivate }: Props) {
           </span>
         )}
       </button>
+      {itemTip && (
+        <p data-interact-tip className="rounded-md bg-black/65 px-2 py-0.5 text-10 whitespace-nowrap text-white/90">
+          Point at something else, or press Tab, to use that instead
+        </p>
+      )}
     </div>
   );
 }

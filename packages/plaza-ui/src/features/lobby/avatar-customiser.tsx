@@ -6,13 +6,16 @@ import {
   rulesLabel,
   rulesOpen,
   TITLES,
+  LOBBY_ARRIVALS,
   LOBBY_AURAS,
   LOBBY_BEARDS,
   LOBBY_BROWS,
+  LOBBY_CHAT_BUBBLES,
   LOBBY_CHEEKS,
   LOBBY_COLORS,
   LOBBY_EARS,
-  LOBBY_EMOJI,
+  LOBBY_FACE_MASKS,
+  LOBBY_FACES,
   LOBBY_EXTRAS,
   LOBBY_EYE_COLORS,
   LOBBY_EYES,
@@ -37,22 +40,41 @@ import {
   PET_NAME_MAX,
   type CosmeticDef,
   type AvatarUnlocks,
-  type LobbyAvatar,
-  type LobbyFace,
-  type LobbyFacing,
+  LobbyAvatar,
   type PresetLook,
   type LockedPart,
   type UnlockField,
 } from "@plaza/contracts";
 import { useQueryClient } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, Dices, Lock, RotateCcw, Search, Undo2 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import {
+  Dices,
+  ListFilter,
+  Lock,
+  Maximize2,
+  Minimize2,
+  Redo2,
+  RotateCcw,
+  Search,
+  Shirt,
+  SplitSquareHorizontal,
+  Undo2,
+} from "lucide-react";
+import { Dialog as DialogPrimitive } from "radix-ui";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { RARITY_INFO } from "../../components/cards/card-model";
 import { Button } from "../../components/ui/button";
+import { Dialog, DialogPortal, DialogTitle } from "../../components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "../../components/ui/dropdown-menu";
 import { Input } from "../../components/ui/input";
-import { Label } from "../../components/ui/label";
 import { Slider } from "../../components/ui/slider";
-import { Switch } from "../../components/ui/switch";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../components/ui/tabs";
 import { Hint } from "../../components/ui/tooltip";
 import { useMe } from "../../hooks/use-me";
 import { COLLECTION_ME_KEY, PRESETS_KEY, putEquip, useCollectionMe } from "../../lib/collection-api";
@@ -68,14 +90,22 @@ import {
   partLabel,
   SKIN_NAMES,
 } from "./avatar-parts";
-import { AvatarPreview, AvatarThumb, type ThumbZoom } from "./avatar-preview";
+import { AvatarThumb, type ThumbZoom } from "./avatar-preview";
+import { BubbleSwatch } from "./chat-preview";
+import { filterCount, LOOK_RARITIES, NO_FILTER, passesFilter, rarityOfPart, type LookFilter } from "./look-filter";
+import { LookFrame } from "./look-frame";
+import { guardLook } from "./look-guard";
+import { edit, redo, startHistory, undo } from "./look-history";
+import { LookStage, type StageFocus } from "./look-stage";
+import { PanelChromeContext, PanelHeader } from "./panel-header";
+import { TOUCH_PANEL } from "./touch-panel";
+import { maskInSlot, maskTakesColour } from "./figure-masks";
 import { coatName } from "./figure-pets-coats";
 import { PetPreview, type PetMode } from "./pet-preview";
 import { AutosaveSlot, PresetList } from "./look-presets";
 import { ThemePicks } from "./theme-picker";
 import { StylePicks, type StyleOption } from "./look-styles";
 import {
-  AUTOSAVE_MS,
   markStashed,
   refusalText,
   resetStash,
@@ -87,7 +117,7 @@ import { lobbySession } from "./use-lobby-session";
 
 type PartField = keyof typeof PARTS;
 
-/** The customiser's tabs, in order: value and label. */
+/** The categories, in order: value and label. "Settings" only shows with something to put in it. */
 const TABS = [
   ["looks", "Looks"],
   ["body", "Body"],
@@ -96,8 +126,13 @@ const TABS = [
   ["clothes", "Clothes"],
   ["wear", "Wear"],
   ["fun", "Pet"],
+  ["talk", "Talk"],
   ["styles", "Styles"],
+  ["more", "Settings"],
 ] as const;
+type Tab = (typeof TABS)[number][0];
+/** What the preview comes close to on each page. */
+const FOCUS: Partial<Record<Tab, StageFocus>> = { face: "head", hair: "head", talk: "talk" };
 
 /** Every part chooser: its field, legend, options, framing and the tab it lives on (search reads this). */
 const CHOOSERS: readonly {
@@ -105,6 +140,7 @@ const CHOOSERS: readonly {
   legend: string;
   options: readonly string[];
   zoom: ThumbZoom;
+  /** Part of the drawn face: picking one takes the initials off. */
   drawn?: boolean;
 }[] = [
   { field: "shape", legend: "Head", options: LobbyShape.options, zoom: "head" },
@@ -121,14 +157,18 @@ const CHOOSERS: readonly {
   { field: "shoes", legend: "Shoes", options: LOBBY_SHOES, zoom: "legs" },
   { field: "hat", legend: "Hat", options: LOBBY_HATS, zoom: "head" },
   { field: "glasses", legend: "Glasses", options: LOBBY_GLASSES, zoom: "head" },
-  { field: "extra", legend: "Extra", options: LOBBY_EXTRAS, zoom: "body" },
+  { field: "face_mask", legend: "Face mask", options: LOBBY_FACE_MASKS, zoom: "face" },
+  // The face mask that was an extra has its own slot now (`maskInSlot`).
+  { field: "extra", legend: "Extra", options: LOBBY_EXTRAS.filter((extra) => extra !== "mask"), zoom: "body" },
   { field: "pet", legend: "Pet", options: LOBBY_PETS, zoom: "pet" },
   { field: "pet_extra", legend: "Pet accessory", options: LOBBY_PET_EXTRAS, zoom: "pet" },
   { field: "aura", legend: "Aura", options: LOBBY_AURAS, zoom: "all" },
+  { field: "chat_bubble", legend: "Chat bubble", options: LOBBY_CHAT_BUBBLES, zoom: "bubble" },
+  { field: "arrival", legend: "Arrival", options: LOBBY_ARRIVALS, zoom: "arrival" },
 ];
 const chooser = (field: PartField) => CHOOSERS.find((c) => c.field === field)!;
 
-/** Style picks waiting to save. The title is not part of presets or the autosave slot. */
+/** Style picks waiting to save. The title is not part of saved looks or the slot. */
 type Picks = StyleTriple & { title: string };
 
 /** Recently picked parts, newest first, per viewer (browser storage; a convenience only). */
@@ -187,14 +227,8 @@ const lightness = (hex: string) => {
   return (0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255;
 };
 
-/**
- * Kept for the panel's close button (lobby-page). Picks now save by themselves, and closing the
- * panel sends whatever is still waiting, so there is never anything to ask about.
- */
-export const lookHasUnsavedChanges = () => false;
-
 const option =
-  "relative grid min-h-10 cursor-pointer place-items-center rounded-lg bg-layer-transparent-hover px-3 text-14 transition-colors hover:bg-layer-transparent-active has-checked:bg-accent-subtle has-checked:font-medium has-checked:ring-2 has-checked:ring-accent-strong has-focus-visible:ring-2 has-focus-visible:ring-accent-strong";
+  "relative grid min-h-10 pointer-coarse:min-h-11 cursor-pointer place-items-center rounded-lg bg-layer-transparent-hover px-3 text-14 transition-colors hover:bg-layer-transparent-active has-checked:bg-accent-subtle has-checked:font-medium has-checked:ring-2 has-checked:ring-accent-strong has-focus-visible:ring-2 has-focus-visible:ring-accent-strong";
 const legendClass = "mb-1 text-12 font-medium text-secondary";
 /** A locked tile: still focusable and previewable, but picking it only explains why it is shut. */
 const lockedClass = "text-secondary";
@@ -208,13 +242,13 @@ type Peek = { field: UnlockField; value: string } | null;
 type Gate = {
   lockOf: (field: UnlockField, value: string) => LockedPart | null;
   kept: (field: UnlockField, value: string) => boolean;
-  /** Hide locked values (the one worn always stays). */
-  onlyOpen: boolean;
+  /** Whether the filter lets a value show (the one worn always does). */
+  shows: (field: UnlockField, value: string, worn: boolean) => boolean;
   peek: (next: Peek) => void;
   refuse: (field: UnlockField, value: string, part: LockedPart) => void;
 };
 
-const OPEN_GATE: Gate = { lockOf: () => null, kept: () => false, onlyOpen: false, peek: () => {}, refuse: () => {} };
+const OPEN_GATE: Gate = { lockOf: () => null, kept: () => false, shows: () => true, peek: () => {}, refuse: () => {} };
 
 /** The lock chip in a tile's corner, and the reason for screen readers and the tooltip. */
 function LockChip({ part }: { part: LockedPart }) {
@@ -222,7 +256,7 @@ function LockChip({ part }: { part: LockedPart }) {
     <>
       <span
         aria-hidden
-        className="absolute top-0.5 right-0.5 inline-flex items-center gap-0.5 rounded-sm bg-layer-3 px-1 text-11 leading-4 font-medium text-secondary"
+        className="absolute top-0.5 right-0.5 inline-flex items-center gap-0.5 rounded-sm bg-layer-3 px-1 text-12 leading-4 font-medium text-secondary"
       >
         <Lock className="size-2.5" />
         {lockShort(part)}
@@ -324,14 +358,14 @@ function PartChoices<K extends PartField>({
   names?: Record<string, string>;
 }) {
   const labels: Record<string, string> = names ?? PARTS[field];
+  const shown = options.filter((choice) => gate.shows(field, String(choice), draft[field] === choice));
   return (
     <fieldset className="flex min-w-0 flex-col gap-2">
       <legend className={legendClass}>{legend}</legend>
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(4.25rem,1fr))] gap-2">
-        {options.map((choice) => {
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(4.75rem,1fr))] gap-2 @xl/parts:grid-cols-[repeat(auto-fill,minmax(5.75rem,1fr))]">
+        {shown.map((choice) => {
           const value = String(choice);
           const tile = gatedTile(gate, field, value, () => onPick(choice));
-          if (tile.part && gate.onlyOpen && draft[field] !== choice) return null;
           return (
             <Hint key={value} label={tile.hint}>
               {/* oxlint-disable-next-line react/forbid-elements -- thumbnail tile around a visually hidden native radio; keeps arrow-key and label behaviour */}
@@ -353,12 +387,17 @@ function PartChoices<K extends PartField>({
                   {...tile.input}
                 />
                 <span className={cn("contents", tile.part && "[&>*]:opacity-60")}>
-                  <AvatarThumb
-                    avatar={{ ...draft, [field]: choice } as LobbyAvatar}
-                    initials={initials}
-                    photo={photo}
-                    zoom={zoom}
-                  />
+                  {field === "chat_bubble" ? (
+                    <BubbleSwatch avatar={draft} value={choice as LobbyAvatar["chat_bubble"]} />
+                  ) : (
+                    <AvatarThumb
+                      avatar={{ ...draft, [field]: choice } as LobbyAvatar}
+                      initials={initials}
+                      photo={photo}
+                      zoom={zoom}
+                      size={zoom === "arrival" ? 56 : undefined}
+                    />
+                  )}
                 </span>
                 <span className="max-w-full text-center wrap-break-word">{labels[value]}</span>
                 {tile.part && <LockChip part={tile.part} />}
@@ -421,13 +460,13 @@ function Swatches({
         )}
         {options.map((color) => {
           const tile = gatedTile(gate, field, color, () => onPick(color));
-          if (tile.part && gate.onlyOpen && value !== color) return null;
+          if (!gate.shows(field, color, value === color)) return null;
           return (
             <Hint key={color} label={tile.hint ?? names[color]}>
               {/* oxlint-disable-next-line react/forbid-elements -- thumbnail tile around a visually hidden native radio; keeps arrow-key and label behaviour */}
               <label
                 data-locked={tile.part ? "" : undefined}
-                className={cn(option, "size-10 p-0", tile.part && lockedClass)}
+                className={cn(option, "size-10 p-0 pointer-coarse:size-11", tile.part && lockedClass)}
                 {...tile.label}
               >
                 {/* oxlint-disable-next-line react/forbid-elements -- visually hidden native radio drives the thumbnail picker */}
@@ -486,17 +525,18 @@ const PET_MODES: readonly (readonly [PetMode, string])[] = [
   ["nap", "Nap"],
 ];
 
-/** The pet, large and moving, and its name. The name is kept once you stop typing, press Enter or leave the box. */
+/** What the pet does in the preview, and its name. The name is kept once you stop typing, press Enter or leave the box. */
 function PetCard({
-  look,
+  mode,
+  onMode,
   name,
   onName,
 }: {
-  look: LobbyAvatar;
+  mode: PetMode;
+  onMode: (mode: PetMode) => void;
   name: string | null;
   onName: (name: string | null) => void;
 }) {
-  const [mode, setMode] = useState<PetMode>("sit");
   /** What is in the box while it differs from the name kept; null shows that name (masked, undone, worn). */
   const [typing, setTyping] = useState<string | null>(null);
   const wait = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -510,10 +550,6 @@ function PetCard({
   useEffect(() => () => clearTimeout(wait.current), []);
   return (
     <>
-      {/* Stays in view while the choices scroll under it. */}
-      <div className="sticky -top-4 z-10 -mx-1 bg-surface-1 px-1 pt-2 pb-1">
-        <PetPreview avatar={look} mode={mode} />
-      </div>
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex gap-1" role="group" aria-label="What the pet does in the preview">
           {PET_MODES.map(([value, label]) => (
@@ -522,7 +558,7 @@ function PetCard({
               variant={mode === value ? "secondary" : "ghost"}
               className="h-9 px-3 text-13"
               aria-pressed={mode === value}
-              onClick={() => setMode(value)}
+              onClick={() => onMode(value)}
             >
               {label}
             </Button>
@@ -557,171 +593,210 @@ type Props = {
   photoUrl: string | null;
   /** Level and still-locked parts from `GET /api/lobby/me`. Missing: nothing is locked. */
   unlocks?: AvatarUnlocks;
+  /** The panel it fills: how its header closes it. */
+  onClose?: () => void;
+  closeTitle?: string;
+  compact?: boolean;
+  /** The lobby's own settings, on the last page. */
+  settings?: ReactNode;
 };
 
 const numberFormat = new Intl.NumberFormat("en");
-const SIDES_OF: LobbyFacing[] = ["down", "right", "up", "left"];
 const same = (a: LobbyAvatar, b: LobbyAvatar) => JSON.stringify(a) === JSON.stringify(b);
 
+/** Everything the editor changes in one step, so undo brings back all of it. */
+type Draft = { look: LobbyAvatar; picked: Partial<Picks> };
+
+/** An unsaved draft left behind by a page change or reload, for this tab only. */
+const DRAFT_KEY = "plaza.look.draft";
+function readDraft(saved: LobbyAvatar): Draft | null {
+  try {
+    const raw = JSON.parse(sessionStorage.getItem(DRAFT_KEY) ?? "null") as { base?: unknown } & Partial<Draft>;
+    if (!raw || JSON.stringify(raw.base) !== JSON.stringify(saved)) return null;
+    const look = LobbyAvatar.safeParse(raw.look);
+    return look.success ? { look: look.data, picked: raw.picked ?? {} } : null;
+  } catch {
+    return null;
+  }
+}
+function writeDraft(draft: (Draft & { base: LobbyAvatar }) | null) {
+  try {
+    if (draft) sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+    else sessionStorage.removeItem(DRAFT_KEY);
+  } catch {
+    // Private mode or blocked storage: a draft then lasts as long as the panel.
+  }
+}
+
 /**
- * The look editor: a large live preview that turns (or holds a side), the parts in tabs, a search
- * across every part, one-tap outfits and recently used picks. Every pick saves by itself 600 ms
- * after the last one (the look through the session, the border and name style through the
- * collection API). The first save of a session keeps the look you had in the "Autosaved last look"
- * slot, and Undo there brings it back. Saved looks hold up to eight whole looks. Closing the panel sends what is still waiting.
+ * The look editor, in the lobby's panel or full screen (the Look studio). The live preview never
+ * leaves the screen: pinned on top and shrinking a little as you scroll on a phone, beside the parts
+ * where there is width. Categories, a search and a filter find parts; every pick shows at once and
+ * nothing is worn until Save. Undo, redo and a look at the saved one are always there, and closing
+ * with changes asks first (look-guard.ts). Saving keeps the look you had in a slot you can go back
+ * to; saved looks hold up to eight whole looks.
  */
-export function AvatarCustomiser({ avatar, initials, photoUrl, unlocks }: Props) {
+export function AvatarCustomiser({
+  avatar: current,
+  initials,
+  photoUrl,
+  unlocks,
+  onClose,
+  closeTitle = "Close",
+  compact = false,
+  settings,
+}: Props) {
+  const avatar = useMemo(() => maskInSlot(current), [current]);
   const client = useQueryClient();
   const me = useMe().data;
   const collection = useCollectionMe();
   const equipped = collection.data?.equipped;
-  const [draft, setDraft] = useState(avatar);
-  const [picked, setPicked] = useState<Partial<Picks>>({});
-  const [history, setHistory] = useState<LobbyAvatar[]>([]);
+  /** The look the server holds: what Cancel and Compare go back to. */
+  const [saved, setSaved] = useState(avatar);
+  const [restored] = useState(() => readDraft(avatar));
+  const [history, setHistory] = useState(() => {
+    const clean = startHistory<Draft>({ look: avatar, picked: {} });
+    return restored ? edit(clean, restored) : clean;
+  });
+  const { look: draft, picked } = history.now;
   const [failure, setFailure] = useState<string | null>(null);
-  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">("idle");
+  const [saving, setSaving] = useState(false);
   const [peeking, setPeeking] = useState<Peek>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [onlyOpen, setOnlyOpen] = useState(false);
+  const [notice, setNotice] = useState<string | null>(restored ? "Your unsaved changes are still here." : null);
+  const [filter, setFilter] = useState<LookFilter>(NO_FILTER);
   const [query, setQuery] = useState("");
-  const [facing, setFacing] = useState<LobbyFacing | null>(null);
   const [recent, setRecent] = useState<Recent[]>(() => readRecent());
-  const based = useRef(avatar);
-  const tabsRef = useRef<HTMLDivElement>(null);
-
-  // The latest values for the debounced save, which outlives the render that scheduled it.
-  const draftRef = useRef(draft);
-  const pickedRef = useRef(picked);
-  const equippedRef = useRef(equipped);
-  draftRef.current = draft;
-  pickedRef.current = picked;
-  equippedRef.current = equipped;
-  /** The look the server holds, the one the draft goes back to when a save is refused. */
-  const savedLook = useRef(avatar);
-  /** What this editing session opened with: the autosave slot's content. */
+  const [tab, setTab] = useState<Tab>("body");
+  const [petMode, setPetMode] = useState<PetMode>("sit");
+  const [comparing, setComparing] = useState(false);
+  const [studio, setStudio] = useState(false);
+  /** What this editing session opened with: the slot "Your look before" keeps. */
   const openLook = useRef(avatar);
   const openStyles = useRef<StyleTriple | null>(null);
   if (equipped && !openStyles.current) openStyles.current = styleTriple(equipped);
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const queue = useRef<Promise<void>>(Promise.resolve());
   useEffect(() => {
     resetStash();
   }, []);
 
   const worn: StyleTriple = { ...(equipped ? styleTriple(equipped) : styleTriple(DEFAULT_STYLES)), ...picked };
-  const lookDirty = !same(draft, savedLook.current);
   const stylesDirty = Object.entries(picked).some(([key, value]) => value !== equipped?.[key as keyof Picks]);
-  const pending = lookDirty || stylesDirty;
+  const dirty = !same(draft, saved) || (equipped !== undefined && stylesDirty);
 
   // A save from another tab or the server's answer: follow it unless there are unsaved picks.
-  useEffect(() => {
-    if (same(draft, based.current)) {
-      setDraft(avatar);
-      savedLook.current = avatar;
+  const [base, setBase] = useState(avatar);
+  if (base !== avatar) {
+    setBase(avatar);
+    if (!same(avatar, saved)) {
+      if (same(draft, saved)) setHistory(startHistory<Draft>({ look: avatar, picked }));
+      setSaved(avatar);
     }
-    based.current = avatar;
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- only a new saved look should move the draft
-  }, [avatar]);
-  useEffect(() => {
-    if (!pending) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [pending]);
+  }
 
-  /** Sends what differs from the server: the autosave slot first (once per session), then the look, then the styles. */
-  const run = async () => {
-    const look = draftRef.current;
-    const want = pickedRef.current;
+  /** Wears the draft: the slot first (once per session), then the look, then the styles. False when refused. */
+  const save = async (): Promise<boolean> => {
+    if (!dirty) return true;
     const patch: Partial<Picks> = {};
-    for (const key of Object.keys(want) as (keyof Picks)[])
-      if (want[key] !== undefined && want[key] !== equippedRef.current?.[key])
-        Object.assign(patch, { [key]: want[key] });
-    const lookChanged = !same(look, savedLook.current);
-    const stylesChanged = Object.keys(patch).length > 0;
-    if (!lookChanged && !stylesChanged) return;
-    setSaveState("saving");
+    for (const key of Object.keys(picked) as (keyof Picks)[])
+      if (picked[key] !== undefined && picked[key] !== equipped?.[key]) Object.assign(patch, { [key]: picked[key] });
+    setSaving(true);
+    setFailure(null);
+    setNotice(null);
     if (await stashLastLook(openLook.current, openStyles.current ?? undefined, Number.POSITIVE_INFINITY))
       void client.invalidateQueries({ queryKey: PRESETS_KEY });
     try {
-      if (lookChanged) {
-        await lobbySession().saveAvatar(look);
-        savedLook.current = look;
+      if (!same(draft, saved)) {
+        await lobbySession().saveAvatar(draft);
+        setSaved(draft);
       }
-      if (stylesChanged) {
+      if (Object.keys(patch).length > 0) {
         const result = await putEquip(patch);
         client.setQueryData(COLLECTION_ME_KEY, (old: typeof collection.data) =>
           old ? { ...old, equipped: { ...old.equipped, ...result } } : old,
         );
         void client.invalidateQueries({ queryKey: COLLECTION_ME_KEY });
       }
-      setSaveState("saved");
+      setNotice("Saved. Everyone sees it now.");
+      return true;
     } catch (err) {
       // The locks moved under us (a level lost, a season over): back to what is saved, and say why.
-      draftRef.current = savedLook.current;
-      pickedRef.current = {};
-      setDraft(savedLook.current);
-      setPicked({});
-      setHistory([]);
-      setSaveState("idle");
+      // Undo still has the draft.
+      setHistory((h) => edit(h, { look: saved, picked: {} }));
       setFailure(refusalText(err));
       void lobbySession().refreshMe?.();
       void client.invalidateQueries({ queryKey: COLLECTION_ME_KEY });
+      return false;
+    } finally {
+      setSaving(false);
     }
   };
-  const runRef = useRef(run);
-  runRef.current = run;
-  /** Saves now, after anything already on its way. */
-  const flush = () => {
-    clearTimeout(timer.current);
-    queue.current = queue.current.then(() => runRef.current());
-  };
-  useEffect(() => {
-    if (!pending) return;
-    timer.current = setTimeout(flush, AUTOSAVE_MS);
-    return () => clearTimeout(timer.current);
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- a new draft or pick restarts the wait
-  }, [draft, picked, pending, equipped]);
-  // Closing the panel sends what is still waiting.
-  useEffect(
-    () => () => {
-      clearTimeout(timer.current);
-      flush();
-    },
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- only on unmount
-    [],
-  );
 
-  const change = (next: LobbyAvatar, pick?: Recent) => {
-    if (same(next, draft)) return;
-    setHistory((list) => [...list.slice(-49), draft]);
-    setDraft(next);
+  // Leaving with changes: the panel asks (look-guard.ts), a reload warns, and a page change keeps the draft for later.
+  const live = useRef({ dirty, save, draft: history.now, saved, studio });
+  useLayoutEffect(() => {
+    live.current = { dirty, save, draft: history.now, saved, studio };
+  });
+  useEffect(() => {
+    let dropped = false;
+    const off = guardLook({
+      dirty: () => live.current.dirty,
+      save: () => live.current.save(),
+      discard: () => {
+        dropped = true;
+        writeDraft(null);
+      },
+      shrink: () => {
+        if (!live.current.studio) return false;
+        setStudio(false);
+        return true;
+      },
+    });
+    return () => {
+      off();
+      const { dirty: left, draft: now, saved: from } = live.current;
+      writeDraft(left && !dropped ? { ...now, base: from } : null);
+    };
+  }, []);
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+
+  const touched = () => {
     setFailure(null);
     setNotice(null);
     setPeeking(null);
+    setComparing(false);
+  };
+  /** Puts a new look in the draft. `tag`: a slider's steps join into one undo. */
+  const change = (to: LobbyAvatar, pick?: Recent, tag: string | null = null) => {
+    const next = maskInSlot(to);
+    if (same(next, draft)) return;
+    setHistory((h) => edit(h, { ...h.now, look: next }, tag));
+    touched();
     if (pick) {
       const list = pushRecent(recent, pick);
       setRecent(list);
       writeRecent(list);
     }
   };
-  const undo = () => {
-    const prev = history[history.length - 1];
-    if (!prev) return;
-    setHistory((list) => list.slice(0, -1));
-    setDraft(prev);
-    setNotice("Stepped back.");
+  const step = (move: typeof undo) => {
+    setHistory(move);
+    touched();
   };
-  /** Wears a whole look (a saved look, or the autosave slot) and saves it now, not after the wait. */
+  /** Back to the saved look; Undo brings the draft back. */
+  const cancel = () => {
+    if (!dirty) return;
+    setHistory((h) => edit(h, { look: saved, picked: {} }));
+    touched();
+    setNotice("Back to your saved look.");
+  };
+  /** Tries on a whole look: a saved one, or the slot. */
   const wear = (next: PresetLook, message: string) => {
-    setHistory((list) => [...list.slice(-49), draft]);
-    draftRef.current = next.look;
-    pickedRef.current = { ...pickedRef.current, ...styleTriple(next) };
-    setDraft(next.look);
-    setPicked(pickedRef.current);
-    setFailure(null);
+    setHistory((h) => edit(h, { look: maskInSlot(next.look), picked: { ...h.now.picked, ...styleTriple(next) } }));
+    touched();
     setNotice(message);
-    flush();
   };
   const locks = useMemo(
     () => new Map((unlocks?.locked ?? []).map((part) => [`${part.field}:${part.value}`, part])),
@@ -730,7 +805,7 @@ export function AvatarCustomiser({ avatar, initials, photoUrl, unlocks }: Props)
   /** Shut and not already saved: what the server would refuse. Custom hues are checked by level here. */
   const levelNow = unlocks?.level;
   const lockOf = (field: UnlockField, value: string): LockedPart | null => {
-    if (String(avatar[field]) === value) return null;
+    if (String(saved[field]) === value) return null;
     const listed = locks.get(`${field}:${value}`);
     if (listed) return listed;
     const need = CUSTOM_TINT_LEVEL[field];
@@ -752,8 +827,12 @@ export function AvatarCustomiser({ avatar, initials, photoUrl, unlocks }: Props)
   };
   const gate: Gate = {
     lockOf,
-    kept: (field, value) => String(avatar[field]) === value && locks.has(`${field}:${value}`),
-    onlyOpen,
+    kept: (field, value) => String(saved[field]) === value && locks.has(`${field}:${value}`),
+    shows: (field, value, isWorn) =>
+      passesFilter(
+        { locked: lockOf(field, value) !== null, worn: isWorn, rarity: () => rarityOfPart(field, value) },
+        filter,
+      ),
     peek: setPeeking,
     refuse: (field, value, part) => {
       setPeeking({ field, value });
@@ -766,22 +845,30 @@ export function AvatarCustomiser({ avatar, initials, photoUrl, unlocks }: Props)
       ? `Custom from level ${need}`
       : null;
   };
-  const shown = peeking ? ({ ...draft, [peeking.field]: peeking.value } as LobbyAvatar) : draft;
+  const peeked = peeking ? ({ ...draft, [peeking.field]: peeking.value } as LobbyAvatar) : draft;
+  const onStage = comparing ? saved : peeked;
   const set =
     <K extends keyof LobbyAvatar>(key: K) =>
     (value: LobbyAvatar[K]) =>
       change({ ...draft, [key]: value }, key in PARTS ? { field: key as PartField, value: String(value) } : undefined);
   const setTint =
-    (key: "hair_color" | "eye_color" | "outfit_color" | "pants_color" | "shoes_color" | "pet_tint") =>
+    (
+      key: "hair_color" | "eye_color" | "outfit_color" | "pants_color" | "shoes_color" | "pet_tint" | "face_mask_color",
+    ) =>
     (value: string | null) => {
       if (key === "hair_color" && value === null) return;
       if (value !== null) {
         const part = lockOf(key, value);
         if (part) return gate.refuse(key, value, part);
       }
-      change({ ...draft, [key]: value } as LobbyAvatar);
+      change({ ...draft, [key]: value } as LobbyAvatar, undefined, key);
     };
-  const faces: LobbyFace[] = ["drawn", "initials", ...(photoUrl !== null ? (["photo"] as const) : []), ...LOBBY_EMOJI];
+  /** Picks a part; one of the face's own (eyes, a mouth) also puts the drawn face on. */
+  const pickPart = (c: (typeof CHOOSERS)[number]) => (value: LobbyAvatar[PartField]) =>
+    change({ ...draft, ...(c.drawn ? { face: "drawn" } : {}), [c.field]: value } as LobbyAvatar, {
+      field: c.field,
+      value: String(value),
+    });
   /** Props every thumbnail grid shares. */
   const grid = { draft, initials, photo: photoUrl, gate };
   const parts = (field: PartField, legend?: string) => {
@@ -793,46 +880,37 @@ export function AvatarCustomiser({ avatar, initials, photoUrl, unlocks }: Props)
         legend={legend ?? c.legend}
         options={c.options as readonly LobbyAvatar[typeof field][]}
         zoom={c.zoom}
-        onPick={set(field)}
-        {...grid}
+        onPick={pickPart(c)}
+        {...(c.drawn ? { ...grid, draft: { ...draft, face: "drawn" as const } } : grid)}
       />
     );
   };
   const q = query.trim().toLowerCase();
   const results = q
     ? CHOOSERS.flatMap((c) => {
-        if (c.drawn && draft.face !== "drawn") return [];
         const labels = PARTS[c.field] as Record<string, string>;
         const hits = c.options.filter(
-          (value) => labels[value]?.toLowerCase().includes(q) || c.legend.toLowerCase().includes(q),
+          (value) =>
+            (labels[value]?.toLowerCase().includes(q) || c.legend.toLowerCase().includes(q)) &&
+            gate.shows(c.field, value, String(draft[c.field]) === value),
         );
         return hits.length > 0 ? [{ ...c, options: hits }] : [];
       })
     : [];
   const skinOrder = useMemo(() => LOBBY_SKINS.slice().sort((a, b) => lightness(b) - lightness(a)), []);
-  const hairOrder = LOBBY_HAIR_COLORS;
-  const turn = (step: number) => {
-    const at = SIDES_OF.indexOf(facing ?? "down");
-    setFacing(SIDES_OF[(at + step + 4) % 4]!);
-  };
   const onKeyDown = (event: KeyboardEvent) => {
-    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z" && !event.shiftKey) {
-      const target = event.target as HTMLElement;
-      if (target.tagName === "INPUT" && (target as HTMLInputElement).type === "search") return;
-      event.preventDefault();
-      undo();
-    }
+    if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "z") return;
+    const target = event.target as HTMLElement;
+    if (target.tagName === "INPUT" && !["radio", "checkbox"].includes((target as HTMLInputElement).type)) return;
+    event.preventDefault();
+    step(event.shiftKey ? redo : undo);
   };
-  const busy = pending || saveState === "saving";
   const status =
     failure ??
-    (busy ? "Saving…" : null) ??
+    (saving ? "Saving…" : null) ??
     notice ??
-    (peeking
-      ? `Previewing ${partLabel(peeking.field, peeking.value)}.`
-      : saveState === "saved"
-        ? "Saved"
-        : "Picks save by themselves.");
+    (peeking ? `Previewing ${partLabel(peeking.field, peeking.value)}.` : null) ??
+    (dirty ? "Not saved yet." : null);
 
   /** Border and name style picks: what the person may wear. */
   const styleOption =
@@ -853,90 +931,432 @@ export function AvatarCustomiser({ avatar, initials, photoUrl, unlocks }: Props)
     return { def, locked: !open, requirement: rulesLabel(def.rules, name, context) };
   };
   const pickStyle = (key: keyof Picks) => (id: string) => {
-    setFailure(null);
-    setNotice(null);
-    setPicked((now) => ({ ...now, [key]: id }));
+    setHistory((h) => edit(h, { ...h.now, picked: { ...h.now.picked, [key]: id } }));
+    touched();
   };
 
-  return (
-    <section
-      aria-labelledby="avatar-heading"
-      className="flex min-w-0 flex-col gap-4 [@media(max-height:480px)]:gap-2"
-      onKeyDown={onKeyDown}
-    >
-      <div className="flex items-center gap-4 [@media(max-height:480px)]:gap-2">
-        <div className="flex shrink-0 flex-col items-center gap-1">
-          <AvatarPreview avatar={shown} initials={initials} photo={photoUrl} size={128} facing={facing} />
-          <div className="flex items-center gap-1">
-            <Button variant="ghost" size="icon" className="size-8" aria-label="Turn left" onClick={() => turn(-1)}>
-              <ChevronLeft aria-hidden />
-            </Button>
-            <Button
-              variant="ghost"
-              className="h-8 px-2 text-12"
-              aria-pressed={facing === null}
-              onClick={() => setFacing(facing === null ? "down" : null)}
-            >
-              {facing === null ? "Turning" : "Turn"}
-            </Button>
-            <Button variant="ghost" size="icon" className="size-8" aria-label="Turn right" onClick={() => turn(1)}>
-              <ChevronRight aria-hidden />
-            </Button>
-          </div>
+  const pages: Record<Tab, () => ReactNode> = {
+    looks: () => (
+      <>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="outline"
+            onClick={() =>
+              change({
+                ...randomLook(Math.random, (field, value) => lockOf(field, String(value)) === null),
+                // How they talk and arrive is not part of the character: it stays.
+                chat_bubble: draft.chat_bubble,
+                arrival: draft.arrival,
+              })
+            }
+          >
+            <Dices aria-hidden />
+            Randomise
+          </Button>
+          <Button variant="ghost" onClick={() => change(DEFAULT_AVATAR)}>
+            <RotateCcw aria-hidden />
+            Plain look
+          </Button>
         </div>
-        <div className="flex min-w-0 flex-1 flex-col gap-2">
-          <h2 id="avatar-heading" className="text-16 font-semibold">
-            Your look
-          </h2>
-          {unlocks && (
-            <p className="text-12 text-secondary">
-              Level {unlocks.level} · {numberFormat.format(unlocks.xp)} XP
-              {unlocks.next_level_xp !== null && ` · next at ${numberFormat.format(unlocks.next_level_xp)}`}
-            </p>
+        <AutosaveSlot
+          initials={initials}
+          photo={photoUrl}
+          onUndo={(slot) => {
+            markStashed();
+            wear(slot, "Your earlier look is on. Save to keep it.");
+          }}
+        />
+        <PresetList
+          current={{ look: draft, ...worn }}
+          initials={initials}
+          photo={photoUrl}
+          onApply={(preset) => wear(preset, `Trying on ${preset.name}. Save to keep it.`)}
+        />
+        <fieldset className="flex min-w-0 flex-col gap-2">
+          <legend className={legendClass}>Outfits</legend>
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-2">
+            {LOOK_PRESETS.map((preset) => {
+              const applied = applyPreset(draft, preset, (field, value) => lockOf(field, value) === null);
+              return (
+                <Button
+                  key={preset.id}
+                  variant="outline"
+                  className="flex h-auto min-w-0 flex-col gap-1 px-1 py-1.5 text-12"
+                  onClick={() => {
+                    change(applied.look);
+                    if (applied.skipped.length > 0)
+                      setNotice(
+                        `${preset.label} applied without ${applied.skipped.map((f) => partLabel(f, String(preset.parts[f]))).join(", ")} (locked).`,
+                      );
+                  }}
+                >
+                  <AvatarThumb avatar={applied.look} initials={initials} photo={photoUrl} zoom="body" />
+                  {preset.label}
+                </Button>
+              );
+            })}
+          </div>
+        </fieldset>
+        <fieldset className="flex min-w-0 flex-col gap-2">
+          <legend className={legendClass}>Recently used</legend>
+          {recent.length === 0 ? (
+            <p className="text-12 text-secondary">Parts you pick show up here.</p>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              {recent.map((r) => (
+                <Button
+                  key={`${r.field}:${r.value}`}
+                  variant="outline"
+                  className="h-9 text-12"
+                  disabled={lockOf(r.field, r.value) !== null}
+                  onClick={() => set(r.field)(r.value as never)}
+                >
+                  {partLabel(r.field, r.value)}
+                </Button>
+              ))}
+            </div>
           )}
-          <div className="flex flex-wrap gap-2">
-            <Button
-              variant="outline"
-              className="h-9"
-              onClick={() =>
-                change(
-                  randomLook(Math.random, photoUrl !== null, (field, value) => lockOf(field, String(value)) === null),
-                )
-              }
+        </fieldset>
+      </>
+    ),
+    body: () => (
+      <>
+        <Swatches
+          legend="Colour"
+          name="lobby-color"
+          field="color"
+          gate={gate}
+          value={draft.color}
+          options={LOBBY_COLORS}
+          names={COLOR_NAMES}
+          onPick={(color) => color && set("color")(color as LobbyAvatar["color"])}
+        />
+        <Swatches
+          legend="Skin tone"
+          name="lobby-skin"
+          field="skin"
+          gate={gate}
+          value={draft.skin}
+          options={skinOrder}
+          names={SKIN_NAMES}
+          onPick={(skin) => set("skin")(skin as LobbyAvatar["skin"])}
+          none="Same as body"
+        />
+        {parts("shape")}
+        {(draft.shape === "circle" || draft.shape === "blob") && parts("ears")}
+      </>
+    ),
+    face: () => (
+      <>
+        <Choices
+          legend="Face"
+          name="lobby-face"
+          value={draft.face}
+          options={LOBBY_FACES}
+          onPick={set("face")}
+          render={(face) => (face === "drawn" ? "Drawn" : "Initials")}
+        />
+        {parts("eyes")}
+        <Swatches
+          legend="Eye colour"
+          name="lobby-eye-color"
+          field="eye_color"
+          gate={gate}
+          value={draft.eye_color}
+          options={LOBBY_EYE_COLORS}
+          names={EYE_COLOR_NAMES}
+          onPick={setTint("eye_color")}
+          none="Classic"
+          custom={{ sat: 0.55, light: 0.42, locked: customLock("eye_color") }}
+        />
+        {parts("brows")}
+        {parts("nose")}
+        {parts("mouth")}
+        {parts("cheeks")}
+        {parts("beard")}
+        <p className="text-12 text-secondary">Facial hair and brows use your hair colour.</p>
+      </>
+    ),
+    hair: () => (
+      <>
+        {parts("hair")}
+        <Swatches
+          legend="Hair colour"
+          name="lobby-hair-color"
+          field="hair_color"
+          gate={gate}
+          value={draft.hair_color}
+          options={LOBBY_HAIR_COLORS}
+          names={HAIR_COLOR_NAMES}
+          onPick={setTint("hair_color")}
+          custom={{ sat: 0.5, light: 0.45, locked: customLock("hair_color") }}
+        />
+      </>
+    ),
+    clothes: () => (
+      <>
+        {parts("outfit")}
+        <Swatches
+          legend="Top colour"
+          name="lobby-outfit-color"
+          field="outfit_color"
+          gate={gate}
+          value={draft.outfit_color}
+          options={LOBBY_COLORS}
+          names={COLOR_NAMES}
+          onPick={setTint("outfit_color")}
+          none="Same as body"
+          custom={{ sat: 0.6, light: 0.5, locked: null }}
+        />
+        {parts("pants")}
+        <Swatches
+          legend="Pants colour"
+          name="lobby-pants-color"
+          field="pants_color"
+          gate={gate}
+          value={draft.pants_color}
+          options={LOBBY_COLORS}
+          names={COLOR_NAMES}
+          onPick={setTint("pants_color")}
+          none="Style default"
+          custom={{ sat: 0.45, light: 0.4, locked: null }}
+        />
+        {parts("shoes")}
+        <Swatches
+          legend="Shoe colour"
+          name="lobby-shoes-color"
+          field="shoes_color"
+          gate={gate}
+          value={draft.shoes_color}
+          options={LOBBY_COLORS}
+          names={COLOR_NAMES}
+          onPick={setTint("shoes_color")}
+          none="Style default"
+          custom={{ sat: 0.6, light: 0.45, locked: null }}
+        />
+      </>
+    ),
+    wear: () => (
+      <>
+        {parts("hat")}
+        {parts("glasses")}
+        {parts("face_mask")}
+        {maskTakesColour(draft.face_mask) && (
+          <Swatches
+            legend="Mask colour"
+            name="lobby-face-mask-color"
+            field="face_mask_color"
+            gate={gate}
+            value={draft.face_mask_color}
+            options={LOBBY_COLORS}
+            names={COLOR_NAMES}
+            onPick={setTint("face_mask_color")}
+            none="Style default"
+            custom={{ sat: 0.6, light: 0.5, locked: null }}
+          />
+        )}
+        {parts("extra")}
+        {parts("aura")}
+      </>
+    ),
+    fun: () => (
+      <>
+        {draft.pet !== "none" && (
+          <>
+            <PetCard
+              mode={petMode}
+              onMode={setPetMode}
+              name={draft.pet_name}
+              onName={(pet_name) => change({ ...draft, pet_name })}
+            />
+            <PartChoices
+              field="pet_coat"
+              legend="Coat"
+              options={LOBBY_PET_COATS}
+              zoom="pet"
+              names={Object.fromEntries(
+                LOBBY_PET_COATS.map((coat) => [coat, coatName(draft.pet as Exclude<typeof draft.pet, "none">, coat)]),
+              )}
+              onPick={set("pet_coat")}
+              {...grid}
+            />
+            <Swatches
+              legend="Dye"
+              name="lobby-pet-tint"
+              field="pet_tint"
+              gate={gate}
+              value={draft.pet_tint}
+              options={LOBBY_COLORS}
+              names={COLOR_NAMES}
+              onPick={setTint("pet_tint")}
+              none="Coat's own"
+              custom={{ sat: 0.6, light: 0.62, locked: null }}
+            />
+            {parts("pet_extra", "Accessory")}
+            <Choices
+              legend="Size"
+              name="lobby-pet-size"
+              value={draft.pet_size}
+              options={LOBBY_PET_SIZES}
+              onPick={set("pet_size")}
+              render={(size) => PARTS.pet_size[size]}
+            />
+          </>
+        )}
+        {parts("pet", draft.pet === "none" ? "Pet" : "Change pet")}
+      </>
+    ),
+    talk: () => (
+      <>
+        {parts("chat_bubble")}
+        {parts("arrival")}
+      </>
+    ),
+    styles: () => (
+      <>
+        {collection.data ? (
+          <StylePicks
+            border={worn.border}
+            nameStyle={worn.name_style}
+            options={{ border: styleOption("border"), name_style: styleOption("name_style") }}
+            look={draft}
+            initials={initials}
+            photo={photoUrl}
+            name={me?.name ?? initials}
+            onBorder={pickStyle("border")}
+            onNameStyle={pickStyle("name_style")}
+            onRefuse={(def, requirement) => setNotice(`${def.name} is locked. ${requirement}.`)}
+            wornTitle={wornTitle}
+            titleOptions={TITLES.map(titleOption)}
+            onTitle={pickStyle("title")}
+          />
+        ) : (
+          <p className="text-12 text-secondary">Loading your styles…</p>
+        )}
+        <ThemePicks
+          background={(id) => {
+            const item = collection.data?.background?.find((entry) => entry.id === id);
+            return item && { open: item.owned || item.grandfathered, requirement: item.requirement };
+          }}
+        />
+      </>
+    ),
+    more: () => settings,
+  };
+
+  const petStage = tab === "fun" && !q && draft.pet !== "none";
+  const header = (
+    <PanelHeader
+      icon={<Shirt />}
+      heading={
+        <>
+          <span className="truncate" id="avatar-heading">
+            {studio ? "Look studio" : "Your look"}
+          </span>
+          {unlocks && (
+            <Hint
+              label={`${numberFormat.format(unlocks.xp)} XP${unlocks.next_level_xp === null ? "" : `, next level at ${numberFormat.format(unlocks.next_level_xp)}`}`}
             >
-              <Dices aria-hidden />
-              Randomise
+              <span className="shrink-0 rounded-full bg-layer-transparent-hover px-2 text-12 font-medium text-secondary">
+                Level {unlocks.level}
+              </span>
+            </Hint>
+          )}
+        </>
+      }
+      onClose={studio || !onClose ? () => setStudio(false) : onClose}
+      closeTitle={studio ? "Back to the panel (Esc)" : closeTitle}
+      closeLabel={studio ? "Leave full screen" : "Close"}
+      closeIcon={studio ? <Minimize2 aria-hidden /> : undefined}
+      compact={compact}
+      actions={
+        !studio && (
+          <Button variant="outline" onClick={() => setStudio(true)}>
+            <Maximize2 aria-hidden />
+            Full screen
+          </Button>
+        )
+      }
+    />
+  );
+  const editor = (
+    <LookFrame
+      header={header}
+      onKeyDown={onKeyDown}
+      stage={
+        petStage ? (
+          <PetStage avatar={onStage} mode={petMode} />
+        ) : (
+          <LookStage
+            avatar={onStage}
+            initials={initials}
+            photo={photoUrl}
+            focus={(!q && FOCUS[tab]) || "all"}
+            note={comparing ? "Your saved look" : peeking ? "Locked, just a look" : null}
+          />
+        )
+      }
+      tabs={TABS.filter(([id]) => id !== "more" || settings !== undefined)}
+      tab={tab}
+      onTab={(next) => {
+        setTab(next as Tab);
+        setQuery("");
+      }}
+      searching={q !== ""}
+      tools={<FindParts query={query} onQuery={setQuery} filter={filter} onFilter={setFilter} locks={locks.size > 0} />}
+      bar={
+        <div className="flex flex-col gap-1.5 px-2.5 pt-1.5 pb-2.5">
+          <p className="min-h-4 text-12 leading-4 text-secondary" role="status">
+            {status}
+          </p>
+          <div className="flex items-center gap-1">
+            <Hint label="Undo (Ctrl+Z)">
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label="Undo"
+                aria-keyshortcuts="Control+Z"
+                disabled={history.past.length === 0 || saving}
+                onClick={() => step(undo)}
+              >
+                <Undo2 aria-hidden />
+              </Button>
+            </Hint>
+            <Hint label="Redo (Ctrl+Shift+Z)">
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label="Redo"
+                aria-keyshortcuts="Control+Shift+Z"
+                disabled={history.future.length === 0 || saving}
+                onClick={() => step(redo)}
+              >
+                <Redo2 aria-hidden />
+              </Button>
+            </Hint>
+            <Hint label="See the look you have saved">
+              <Button
+                variant="ghost"
+                size="icon"
+                className="aria-pressed:bg-accent-subtle aria-pressed:text-accent-primary"
+                aria-label="Compare with your saved look"
+                aria-pressed={comparing}
+                disabled={!dirty}
+                onClick={() => setComparing(!comparing)}
+              >
+                <SplitSquareHorizontal aria-hidden />
+              </Button>
+            </Hint>
+            <Button variant="ghost" className="ml-auto" disabled={!dirty || saving} onClick={cancel}>
+              Cancel
             </Button>
-            <Button variant="ghost" className="h-9" onClick={() => change(DEFAULT_AVATAR)}>
-              <RotateCcw aria-hidden />
-              Plain look
+            <Button className="min-w-16" disabled={!dirty || saving} onClick={() => void save()}>
+              Save
             </Button>
           </div>
         </div>
-      </div>
-
-      <div className="relative">
-        <Search
-          aria-hidden
-          className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-secondary"
-        />
-        <Input
-          type="search"
-          aria-label="Search parts"
-          placeholder="Search parts: bob, hijab, boots…"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          className="pl-9"
-        />
-      </div>
-
-      {locks.size > 0 && (
-        <Label className="min-h-10 cursor-pointer items-center gap-3 font-regular">
-          <Switch checked={onlyOpen} onCheckedChange={setOnlyOpen} />
-          <span className="text-13">Show unlocked only</span>
-        </Label>
-      )}
-
+      }
+    >
       {q ? (
         <div className="flex flex-col gap-4" role="region" aria-label="Search results">
           {results.length === 0 && <p className="text-13 text-secondary">Nothing matches “{query.trim()}”.</p>}
@@ -947,326 +1367,144 @@ export function AvatarCustomiser({ avatar, initials, photoUrl, unlocks }: Props)
               legend={c.legend}
               options={c.options as readonly LobbyAvatar[typeof c.field][]}
               zoom={c.zoom}
-              onPick={set(c.field)}
-              {...grid}
+              onPick={pickPart(c)}
+              {...(c.drawn ? { ...grid, draft: { ...draft, face: "drawn" as const } } : grid)}
             />
           ))}
         </div>
       ) : (
-        <Tabs
-          defaultValue="body"
-          className="flex min-w-0 flex-col gap-3"
-          onValueChange={(tab) => {
-            // The pet has a preview of its own: bring it up, a phone would cut it off.
-            if (tab === "fun") requestAnimationFrame(() => tabsRef.current?.scrollIntoView?.({ block: "start" }));
-          }}
-        >
-          {/* Four to a row, never a scroller: in the narrow Look panel a tab used to scroll out of sight. */}
-          <div ref={tabsRef} className="scroll-mt-4">
-            <TabsList className="grid w-full grid-cols-4 overflow-visible sm:w-full">
-              {TABS.map(([value, label]) => (
-                <TabsTrigger key={value} value={value} className="min-w-0 px-1 text-13 sm:h-9 sm:flex-1">
-                  {label}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </div>
-
-          <TabsContent value="looks" className="flex flex-col gap-4">
-            <AutosaveSlot
-              initials={initials}
-              photo={photoUrl}
-              onUndo={(slot) => {
-                markStashed();
-                wear(slot, "Put your earlier look back.");
-              }}
-            />
-            <PresetList
-              current={{ look: draft, ...worn }}
-              initials={initials}
-              photo={photoUrl}
-              onApply={(preset) => wear(preset, `Wearing ${preset.name}.`)}
-            />
-            <fieldset className="flex min-w-0 flex-col gap-2">
-              <legend className={legendClass}>Outfits</legend>
-              <div className="grid grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-2">
-                {LOOK_PRESETS.map((preset) => {
-                  const applied = applyPreset(draft, preset, (field, value) => lockOf(field, value) === null);
-                  return (
-                    <Button
-                      key={preset.id}
-                      variant="outline"
-                      className="flex h-auto min-w-0 flex-col gap-1 px-1 py-1.5 text-12"
-                      onClick={() => {
-                        change(applied.look);
-                        if (applied.skipped.length > 0)
-                          setNotice(
-                            `${preset.label} applied without ${applied.skipped.map((f) => partLabel(f, String(preset.parts[f]))).join(", ")} (locked).`,
-                          );
-                      }}
-                    >
-                      <AvatarThumb avatar={applied.look} initials={initials} photo={photoUrl} zoom="body" />
-                      {preset.label}
-                    </Button>
-                  );
-                })}
-              </div>
-            </fieldset>
-            <fieldset className="flex min-w-0 flex-col gap-2">
-              <legend className={legendClass}>Recently used</legend>
-              {recent.length === 0 ? (
-                <p className="text-12 text-secondary">Parts you pick show up here.</p>
-              ) : (
-                <div className="flex flex-wrap gap-2">
-                  {recent.map((r) => (
-                    <Button
-                      key={`${r.field}:${r.value}`}
-                      variant="outline"
-                      className="h-9 text-12"
-                      disabled={lockOf(r.field, r.value) !== null}
-                      onClick={() => set(r.field)(r.value as never)}
-                    >
-                      {partLabel(r.field, r.value)}
-                    </Button>
-                  ))}
-                </div>
-              )}
-            </fieldset>
-          </TabsContent>
-
-          <TabsContent value="body" className="flex flex-col gap-4">
-            <Swatches
-              legend="Colour"
-              name="lobby-color"
-              field="color"
-              gate={gate}
-              value={draft.color}
-              options={LOBBY_COLORS}
-              names={COLOR_NAMES}
-              onPick={(color) => color && set("color")(color as LobbyAvatar["color"])}
-            />
-            <Swatches
-              legend="Skin tone"
-              name="lobby-skin"
-              field="skin"
-              gate={gate}
-              value={draft.skin}
-              options={skinOrder}
-              names={SKIN_NAMES}
-              onPick={(skin) => set("skin")(skin as LobbyAvatar["skin"])}
-              none="Same as body"
-            />
-            {parts("shape")}
-            {(draft.shape === "circle" || draft.shape === "blob") && parts("ears")}
-          </TabsContent>
-
-          <TabsContent value="face" className="flex flex-col gap-4">
-            <Choices
-              legend="Face"
-              name="lobby-face"
-              value={draft.face}
-              options={faces}
-              onPick={set("face")}
-              className={(face) =>
-                face === "drawn" || face === "initials" || face === "photo" ? "" : "size-10 p-0 text-20"
-              }
-              render={(face) =>
-                face === "drawn"
-                  ? "Drawn"
-                  : face === "initials"
-                    ? "Initials"
-                    : face === "photo"
-                      ? "Profile photo"
-                      : face
-              }
-            />
-            {photoUrl === null && (
-              <p className="text-12 text-secondary">Add a profile photo in Space to use it as your face here.</p>
-            )}
-            {draft.face === "drawn" ? (
-              <>
-                {parts("eyes")}
-                <Swatches
-                  legend="Eye colour"
-                  name="lobby-eye-color"
-                  field="eye_color"
-                  gate={gate}
-                  value={draft.eye_color}
-                  options={LOBBY_EYE_COLORS}
-                  names={EYE_COLOR_NAMES}
-                  onPick={setTint("eye_color")}
-                  none="Classic"
-                  custom={{ sat: 0.55, light: 0.42, locked: customLock("eye_color") }}
-                />
-                {parts("brows")}
-                {parts("nose")}
-                {parts("mouth")}
-                {parts("cheeks")}
-                {parts("beard")}
-                <p className="text-12 text-secondary">Facial hair and brows use your hair colour.</p>
-              </>
-            ) : (
-              <p className="text-12 text-secondary">
-                Pick Drawn to build your own face: eyes, brows, nose, mouth and more.
-              </p>
-            )}
-          </TabsContent>
-
-          <TabsContent value="hair" className="flex flex-col gap-4">
-            {parts("hair")}
-            <Swatches
-              legend="Hair colour"
-              name="lobby-hair-color"
-              field="hair_color"
-              gate={gate}
-              value={draft.hair_color}
-              options={hairOrder}
-              names={HAIR_COLOR_NAMES}
-              onPick={setTint("hair_color")}
-              custom={{ sat: 0.5, light: 0.45, locked: customLock("hair_color") }}
-            />
-          </TabsContent>
-
-          <TabsContent value="clothes" className="flex flex-col gap-4">
-            {parts("outfit")}
-            <Swatches
-              legend="Top colour"
-              name="lobby-outfit-color"
-              field="outfit_color"
-              gate={gate}
-              value={draft.outfit_color}
-              options={LOBBY_COLORS}
-              names={COLOR_NAMES}
-              onPick={setTint("outfit_color")}
-              none="Same as body"
-              custom={{ sat: 0.6, light: 0.5, locked: null }}
-            />
-            {parts("pants")}
-            <Swatches
-              legend="Pants colour"
-              name="lobby-pants-color"
-              field="pants_color"
-              gate={gate}
-              value={draft.pants_color}
-              options={LOBBY_COLORS}
-              names={COLOR_NAMES}
-              onPick={setTint("pants_color")}
-              none="Style default"
-              custom={{ sat: 0.45, light: 0.4, locked: null }}
-            />
-            {parts("shoes")}
-            <Swatches
-              legend="Shoe colour"
-              name="lobby-shoes-color"
-              field="shoes_color"
-              gate={gate}
-              value={draft.shoes_color}
-              options={LOBBY_COLORS}
-              names={COLOR_NAMES}
-              onPick={setTint("shoes_color")}
-              none="Style default"
-              custom={{ sat: 0.6, light: 0.45, locked: null }}
-            />
-          </TabsContent>
-
-          <TabsContent value="wear" className="flex flex-col gap-4">
-            {parts("hat")}
-            {parts("glasses")}
-            {parts("extra")}
-            {parts("aura")}
-          </TabsContent>
-
-          <TabsContent value="fun" className="flex flex-col gap-4">
-            {draft.pet !== "none" && (
-              <>
-                <PetCard look={shown} name={draft.pet_name} onName={(pet_name) => change({ ...draft, pet_name })} />
-                <PartChoices
-                  field="pet_coat"
-                  legend="Coat"
-                  options={LOBBY_PET_COATS}
-                  zoom="pet"
-                  names={Object.fromEntries(
-                    LOBBY_PET_COATS.map((coat) => [
-                      coat,
-                      coatName(draft.pet as Exclude<typeof draft.pet, "none">, coat),
-                    ]),
-                  )}
-                  onPick={set("pet_coat")}
-                  {...grid}
-                />
-                <Swatches
-                  legend="Dye"
-                  name="lobby-pet-tint"
-                  field="pet_tint"
-                  gate={gate}
-                  value={draft.pet_tint}
-                  options={LOBBY_COLORS}
-                  names={COLOR_NAMES}
-                  onPick={setTint("pet_tint")}
-                  none="Coat's own"
-                  custom={{ sat: 0.6, light: 0.62, locked: null }}
-                />
-                {parts("pet_extra", "Accessory")}
-                <Choices
-                  legend="Size"
-                  name="lobby-pet-size"
-                  value={draft.pet_size}
-                  options={LOBBY_PET_SIZES}
-                  onPick={set("pet_size")}
-                  render={(size) => PARTS.pet_size[size]}
-                />
-              </>
-            )}
-            {parts("pet", draft.pet === "none" ? "Pet" : "Change pet")}
-          </TabsContent>
-
-          <TabsContent value="styles" className="flex flex-col gap-4">
-            <ThemePicks
-              background={(id) => {
-                const item = collection.data?.background?.find((entry) => entry.id === id);
-                return item && { open: item.owned || item.grandfathered, requirement: item.requirement };
-              }}
-            />
-            {collection.data ? (
-              <StylePicks
-                border={worn.border}
-                nameStyle={worn.name_style}
-                options={{ border: styleOption("border"), name_style: styleOption("name_style") }}
-                look={draft}
-                initials={initials}
-                photo={photoUrl}
-                name={me?.name ?? initials}
-                onBorder={pickStyle("border")}
-                onNameStyle={pickStyle("name_style")}
-                onRefuse={(def, requirement) => setNotice(`${def.name} is locked. ${requirement}.`)}
-                wornTitle={wornTitle}
-                titleOptions={TITLES.map(titleOption)}
-                onTitle={pickStyle("title")}
-              />
-            ) : (
-              <p className="text-12 text-secondary">Loading your styles…</p>
-            )}
-          </TabsContent>
-        </Tabs>
+        pages[tab]()
       )}
+    </LookFrame>
+  );
 
-      {/* Always in view at the bottom of the panel, even on a short landscape phone. */}
-      {/* -bottom-4 with pb-4 fills the scroll panel's own bottom padding, so nothing shows under the bar. */}
-      <div className="sticky -bottom-4 z-10 -mx-1 flex flex-wrap items-center gap-2 bg-surface-1 px-1 pt-2 pb-4">
-        <p className="min-w-0 flex-1 text-12 text-secondary" role="status">
-          {status}
-        </p>
-        <Button
-          variant="ghost"
-          className="h-9"
-          disabled={history.length === 0}
-          onClick={undo}
-          aria-keyshortcuts="Control+Z"
-        >
-          <Undo2 aria-hidden />
-          Step back
-        </Button>
+  if (!studio) return editor;
+  return (
+    <>
+      <p className="grid flex-1 place-items-center p-6 text-center text-13 text-secondary">Open in the Look studio.</p>
+      <Dialog open onOpenChange={setStudio}>
+        <DialogPortal>
+          <DialogPrimitive.Content
+            data-lobby-app
+            data-look-studio
+            aria-describedby={undefined}
+            // Focus on the studio itself: on its first button a tooltip would open, and take the first Esc.
+            onOpenAutoFocus={(event) => {
+              event.preventDefault();
+              (event.currentTarget as HTMLElement | null)?.focus({ preventScroll: true });
+            }}
+            // A tooltip under the mouse takes Esc for itself; it leaves the studio all the same.
+            onKeyDownCapture={(event) => {
+              if (event.key === "Escape" && event.currentTarget.contains(event.target as Node)) setStudio(false);
+            }}
+            className={cn(
+              "fixed inset-0 z-50 flex h-dvh w-screen flex-col bg-surface-1 pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] text-primary outline-none",
+              TOUCH_PANEL,
+            )}
+          >
+            <DialogTitle className="sr-only">Look studio</DialogTitle>
+            {/* The docked column's "Make wider" means nothing here. */}
+            <PanelChromeContext.Provider value={null}>{editor}</PanelChromeContext.Provider>
+          </DialogPrimitive.Content>
+        </DialogPortal>
+      </Dialog>
+    </>
+  );
+}
+
+/** The pet in the preview's place on the Pet page. */
+function PetStage({ avatar, mode }: { avatar: LobbyAvatar; mode: PetMode }) {
+  return (
+    <div className="absolute inset-0 overflow-hidden">
+      <div className="origin-top" style={{ height: "var(--stage-open, 100%)", transform: "scale(var(--stage-k, 1))" }}>
+        <PetPreview avatar={avatar} mode={mode} height="100%" />
       </div>
-    </section>
+    </div>
+  );
+}
+
+/** Search by name, and a filter by what you own and by rarity. */
+function FindParts({
+  query,
+  onQuery,
+  filter,
+  onFilter,
+  locks,
+}: {
+  query: string;
+  onQuery: (query: string) => void;
+  filter: LookFilter;
+  onFilter: (filter: LookFilter) => void;
+  /** Something is locked, so owned and locked are worth telling apart. */
+  locks: boolean;
+}) {
+  const active = filterCount(filter);
+  return (
+    <div className="flex items-center gap-2">
+      <div className="relative min-w-0 flex-1">
+        <Search
+          aria-hidden
+          className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-secondary"
+        />
+        <Input
+          type="search"
+          aria-label="Search parts"
+          placeholder="Search parts: bob, hijab, boots…"
+          value={query}
+          onChange={(event) => onQuery(event.target.value)}
+          className="pl-9"
+        />
+      </div>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            variant={active ? "secondary" : "outline"}
+            className="shrink-0"
+            aria-label={active ? `Filter parts, ${active} on` : "Filter parts"}
+          >
+            <ListFilter aria-hidden />
+            Filter
+            {active > 0 && <span className="tabular-nums">{active}</span>}
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" data-lobby-app className="max-h-[60dvh] min-w-44 overflow-y-auto">
+          {locks && (
+            <>
+              <DropdownMenuLabel>Show</DropdownMenuLabel>
+              <DropdownMenuRadioGroup
+                value={filter.own}
+                onValueChange={(own) => onFilter({ ...filter, own: own as LookFilter["own"] })}
+              >
+                {(["all", "owned", "locked"] as const).map((own) => (
+                  <DropdownMenuRadioItem key={own} value={own} className="min-h-10 pointer-coarse:min-h-11">
+                    {own === "all" ? "Everything" : own === "owned" ? "Yours" : "Still locked"}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+              <DropdownMenuSeparator />
+            </>
+          )}
+          <DropdownMenuLabel>Rarity</DropdownMenuLabel>
+          <DropdownMenuRadioGroup
+            value={filter.rarity}
+            onValueChange={(rarity) => onFilter({ ...filter, rarity: rarity as LookFilter["rarity"] })}
+          >
+            <DropdownMenuRadioItem value="any" className="min-h-10 pointer-coarse:min-h-11">
+              Any rarity
+            </DropdownMenuRadioItem>
+            {LOOK_RARITIES.map((rarity) => (
+              <DropdownMenuRadioItem key={rarity} value={rarity} className="min-h-10 pointer-coarse:min-h-11">
+                <span
+                  aria-hidden
+                  className="size-2.5 rounded-full"
+                  style={{ backgroundColor: RARITY_INFO[rarity].color }}
+                />
+                {RARITY_INFO[rarity].label}
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
   );
 }

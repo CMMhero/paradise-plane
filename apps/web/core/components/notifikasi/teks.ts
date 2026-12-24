@@ -20,6 +20,8 @@
  */
 
 import { teksTanpaMarkdown } from "../../lib/markdown/pesan";
+import { golonganKartu, kalimatRentetan, kunciKalimat } from "../../lib/rentetan-kartu";
+import type { TGolonganKartu, TRingkasRentetan } from "../../lib/rentetan-kartu";
 
 export type TTerjemah = (key: string, params?: Record<string, unknown>) => string;
 
@@ -212,7 +214,37 @@ export const ringkasNotifikasi = (n: TNotifikasiRingkas, t: TTerjemah): TRingkas
   if (n.data?.issue_activity?.field === "deadline") {
     return { judul: potong(judul, 90), isi: potong(kalimat(n, t), BATAS_ISI) };
   }
+  // Kalimat utuh yang sama dengan kartu obrolannya, bukan "Ani updated approval".
+  const aktivitas = n.data?.issue_activity;
+  if (aktivitas?.field === "approval") {
+    const verb = aktivitas.verb === "approved" || aktivitas.verb === "rejected" ? aktivitas.verb : "submitted";
+    return { judul: potong(judul, 90), isi: t(`chatkartu_ui.approval_${verb}`, { name: nama }) };
+  }
   return { judul: potong(judul, 90), isi: potong(`${nama} ${kalimat(n, t)}`, BATAS_ISI) };
+};
+
+/** Golongan rentetan satu baris inbox, sama dengan kartu obrolannya. null = kabar sistem. */
+export const golonganNotifikasi = (n: TNotifikasiRingkas): TGolonganKartu | null => {
+  const aktivitas = n.data?.issue_activity;
+  if (!n.triggered_by_details || aktivitas?.field === "deadline") return null;
+  if (aktivitas?.field === "approval") return golonganKartu("persetujuan", aktivitas.verb ?? "");
+  if (n.is_mentioned_notification) return "sebut";
+  return aktivitas?.field === "assignees" ? "tugas" : "kabar";
+};
+
+/** "Ani asked for 12 approvals": baris inbox beruntun dari satu orang jadi satu kartu. */
+export const ringkasRentetanNotifikasi = (rentetan: TNotifikasiRingkas[], t: TTerjemah): TRingkasan => {
+  const golongan = golonganNotifikasi(rentetan[0]);
+  if (rentetan.length < 2 || !golongan) return ringkasNotifikasi(rentetan[0], t);
+  const jumlahVerb = (verb: string) => rentetan.filter((n) => n.data?.issue_activity?.verb === verb).length;
+  const [kunci, isi] = kunciKalimat("batch", {
+    golongan,
+    jumlah: rentetan.length,
+    disetujui: jumlahVerb("approved"),
+    ditolak: jumlahVerb("rejected"),
+  });
+  const nama = rentetan[0].triggered_by_details?.display_name || t("notification_ui.someone");
+  return { judul: nama, isi: t(kunci, { ...isi, name: nama }) };
 };
 
 // --- obrolan ----------------------------------------------------------------
@@ -225,6 +257,7 @@ export type TPercakapanRingkas = {
   pesan_terakhir_pada?: string | null | undefined;
   isi?: string | null | undefined;
   dari_saya?: boolean | null | undefined;
+  rentetan?: TRingkasRentetan | null | undefined;
 };
 
 /**
@@ -242,7 +275,7 @@ export const ringkasPercakapan = (
   baris: TPercakapanRingkas[],
   namaOrang: (userId: string) => string | undefined,
   t: TTerjemah
-): (TRingkasan & { ruangId: string; lawanBicara: string | null }) | null => {
+): (TRingkasan & { ruangId: string; lawanBicara: string | null; golongan: TGolonganKartu | null }) | null => {
   const belum = baris.filter((b) => b.belum_dibaca > 0 && !b.dari_saya);
   if (belum.length === 0) return null;
 
@@ -257,12 +290,16 @@ export const ringkasPercakapan = (
   // Pesannya dipotong lebih dulu supaya ekornya SELALU muat. Kalau keduanya
   // dipotong bersama, justru "(+3 percakapan lain)" yang hilang setiap kali
   // pesannya panjang, padahal itu bagian yang tidak bisa ditebak sendiri.
-  const pesan = potong(teksTanpaMarkdown(terbaru.isi) || t("notification_ui.sent_attachment"), BATAS_ISI - ekor.length);
+  const pesan = potong(
+    kalimatRentetan(terbaru.rentetan, t) ?? (teksTanpaMarkdown(terbaru.isi) || t("notification_ui.sent_attachment")),
+    BATAS_ISI - ekor.length
+  );
 
   return {
     judul: potong(judul, 90),
     isi: `${pesan}${ekor}`,
     ruangId: terbaru.id,
     lawanBicara: terbaru.lawan_bicara ?? null,
+    golongan: terbaru.rentetan?.golongan ?? null,
   };
 };

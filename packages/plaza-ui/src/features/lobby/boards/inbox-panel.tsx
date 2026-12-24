@@ -291,7 +291,7 @@ export function InboxPanel({ tools }: { tools: HostLobbyTools }) {
             </ul>
           )}
           {tools.links?.inbox && safeHref(tools.links.inbox) && (
-            <Button variant="link" size="sm" className="w-fit px-0" asChild>
+            <Button variant="link" size="sm" className="w-fit px-0 pointer-coarse:min-h-11" asChild>
               <a href={safeHref(tools.links.inbox)} target="_blank" rel="noopener noreferrer">
                 Open the full inbox <ExternalLink aria-hidden />
               </a>

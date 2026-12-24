@@ -58,7 +58,7 @@ export const putEquip = (body: PutEquip) =>
 /** What each person wears. Empty `subs` never fetches. */
 export const fetchStyles = (subs: readonly string[]) =>
   call(
-    `/collection/styles?${subs.map((sub) => `sub=${encodeURIComponent(sub)}`).join("&")}`,
+    `/collection/styles?${subs.map((sub) => `sub=${encodeURIComponent(sub)}`).join("&")}&looks=1`,
     { method: "GET" },
     (b) => PeopleStyles.parse(b).styles,
   );

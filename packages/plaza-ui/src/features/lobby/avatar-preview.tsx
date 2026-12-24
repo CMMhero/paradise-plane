@@ -1,6 +1,7 @@
 import { AVATAR_RADIUS, type LobbyAvatar, type LobbyFacing } from "@plaza/contracts";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { requestThumb, thumbKey, type ThumbZoom } from "./avatar-thumbs";
+import { paintArrivalThumb, paintBubbleThumb } from "./chat-preview";
 import { drawContactShadow, drawFigure } from "./figure-draw";
 import { FALLBACK_FONT, watchFont } from "./lobby-font";
 import { photoCache } from "./photo-cache";
@@ -112,9 +113,14 @@ const ZOOM: Record<ThumbZoom, { span: number; cy: number }> = {
   /** The hem, pants and shoes, for the pants and shoes pickers. */
   legs: { span: AVATAR_RADIUS * 1.6, cy: AVATAR_RADIUS * 0.4 },
   head: { span: AVATAR_RADIUS * 2.8, cy: -AVATAR_RADIUS * 1.2 },
+  /** The head filling a round avatar, a hat just inside. */
+  portrait: { span: AVATAR_RADIUS * 2.15, cy: -AVATAR_RADIUS * 0.98 },
   face: { span: AVATAR_RADIUS * 1.9, cy: -AVATAR_RADIUS * 0.85 },
   /** The companion alone (`paintPetThumb`). */
   pet: { span: AVATAR_RADIUS * 1.62, cy: AVATAR_RADIUS * 0.42 },
+  /** The chat bubble alone (`paintBubbleThumb`), and the figure mid-arrival, which frames itself (`paintArrivalThumb`). */
+  bubble: { span: 62, cy: 0 },
+  arrival: { span: AVATAR_RADIUS * 4.6, cy: 0 },
 };
 export type { ThumbZoom };
 
@@ -143,7 +149,7 @@ export function AvatarThumb({
   const [seen, setSeen] = useState(() => typeof IntersectionObserver !== "function");
   const dpr = typeof window === "undefined" ? 1 : Math.min(2, window.devicePixelRatio || 1);
   const px = Math.round(size * dpr);
-  const key = thumbKey(avatar, zoom, size, dpr, initials, photo);
+  const key = thumbKey(avatar, zoom, size, dpr, initials);
   const live = useRef({ avatar, initials, photo });
   useLayoutEffect(() => {
     live.current = { avatar, initials, photo };
@@ -179,6 +185,8 @@ export function AvatarThumb({
           paintPetThumb(ctx, live.current.avatar);
           return;
         }
+        if (zoom === "bubble") return paintBubbleThumb(ctx, live.current.avatar);
+        if (zoom === "arrival") return paintArrivalThumb(ctx, side, live.current);
         drawFigure(ctx, {
           ...live.current,
           facing: "down",

@@ -3,7 +3,7 @@ import { Window } from "happy-dom";
 import { afterAll, beforeAll, expect, test, vi } from "vite-plus/test";
 
 vi.setConfig({ testTimeout: 30_000 });
-import { createAppFocus, escapeAction, mayFocusRoom, modalOpen } from "./lobby-layers";
+import { createAppFocus, escapeAction, mayFocusRoom, modalOpen, topLayer } from "./lobby-layers";
 import { objectAction } from "./world-objects";
 
 const window = new Window({ url: "https://space.test/" });
@@ -310,3 +310,18 @@ for (const { room, entry } of panelObjects)
     await view.unmount();
     client.clear();
   });
+
+test("Escape closes what floats first, then the docked map or panel used last, then nothing is left for it", () => {
+  expect(topLayer({ help: true, picker: true, map: true, panel: true }, "map")).toBe("help");
+  expect(topLayer({ apps: true, help: true, panel: true }, "panel")).toBe("apps");
+  expect(topLayer({ wheel: true, card: true }, "panel")).toBe("wheel");
+  expect(topLayer({ drink: true, rooms: true, panel: true }, "panel")).toBe("drink");
+  expect(topLayer({ card: true, picker: true, panel: true }, "panel")).toBe("picker");
+  expect(topLayer({ mapDialog: true, panel: true }, "panel")).toBe("mapDialog");
+  expect(topLayer({ map: true, panel: true }, "map")).toBe("map");
+  expect(topLayer({ map: true, panel: true }, "panel")).toBe("panel");
+  // The one used last is shut already: the other one.
+  expect(topLayer({ map: true }, "panel")).toBe("map");
+  expect(topLayer({ panel: true }, "map")).toBe("panel");
+  expect(topLayer({}, "map")).toBeNull();
+});

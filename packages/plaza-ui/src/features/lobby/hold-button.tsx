@@ -2,6 +2,7 @@ import { X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { cn } from "../../lib/utils";
 import type { HoldChoice } from "./interact-choices";
+import { TargetGlyph } from "./target-glyph";
 import {
   choiceAt,
   HOLD_GAP,
@@ -12,22 +13,10 @@ import {
   type HoldMenuLayout,
   type StageSize,
 } from "./touch-layout";
+import { reducedMotion, tick, useHoldPress } from "./use-hold-press";
 
-/** Held this long, the bubble opens. */
-export const HOLD_MS = 250;
 const CLOSE_MS = 130;
 const SPRING = "cubic-bezier(0.3, 1.5, 0.5, 1)";
-
-/** A tick under the thumb where the phone has one. */
-const tick = (ms: number) => {
-  try {
-    navigator.vibrate?.(ms);
-  } catch {
-    // Not allowed here: it is only a nicety.
-  }
-};
-
-const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
 type Open = {
   choices: readonly HoldChoice[];
@@ -62,7 +51,6 @@ export function HoldButton({ label, main, dim, layout, stage, onTap, choicesNow,
   const button = useRef<HTMLButtonElement>(null);
   const more = useRef<HTMLButtonElement>(null);
   const bubble = useRef<HTMLDivElement>(null);
-  const hold = useRef<{ id: number; timer: number; x: number; y: number } | null>(null);
   const [open, setOpen] = useState<Open | null>(null);
   const [at, setAt] = useState<number | null>(0);
   const live = useRef<{ open: Open | null; at: number | null }>({ open: null, at: 0 });
@@ -104,18 +92,22 @@ export function HoldButton({ label, main, dim, layout, stage, onTap, choicesNow,
     if (!now || !box) return;
     point(choiceAt(now.layout, layout.main, box.right - x, box.top - HOLD_GAP - y));
   };
-  const drop = () => {
-    if (hold.current) window.clearTimeout(hold.current.timer);
-    hold.current = null;
-  };
-  // Taken away mid-hold (a sheet opened): nothing fires later.
-  useEffect(
-    () => () => {
-      drop();
-      window.clearTimeout(closeTimer.current);
+  useEffect(() => () => window.clearTimeout(closeTimer.current), []);
+  const press = useHoldPress({
+    onHold: (x, y) => {
+      if (!openWith(false)) return false;
+      tick(14);
+      track(x, y);
+      return true;
     },
-    [],
-  );
+    onMove: track,
+    onRelease: (x, y) => {
+      track(x, y);
+      run(live.current.at);
+    },
+    onTap,
+    onAbort: close,
+  });
 
   // Out of the button like a drop: the rows spring up one after another, nearest the thumb first.
   const opened = open !== null && !open.closing;
@@ -184,50 +176,7 @@ export function HoldButton({ label, main, dim, layout, stage, onTap, choicesNow,
         )}
         style={{ width: layout.main, height: layout.main }}
         onContextMenu={(event) => event.preventDefault()}
-        onPointerDown={(event) => {
-          // The room keeps the keys and focus.
-          event.preventDefault();
-          if (hold.current || (event.pointerType === "mouse" && event.button !== 0)) return;
-          const { pointerId, clientX, clientY } = event;
-          try {
-            event.currentTarget.setPointerCapture(pointerId);
-          } catch {
-            // The moves over the button still arrive.
-          }
-          const timer = window.setTimeout(() => {
-            if (!hold.current || !openWith(false)) return;
-            tick(14);
-            track(hold.current.x, hold.current.y);
-          }, HOLD_MS);
-          hold.current = { id: pointerId, timer, x: clientX, y: clientY };
-        }}
-        onPointerMove={(event) => {
-          if (hold.current?.id !== event.pointerId) return;
-          hold.current.x = event.clientX;
-          hold.current.y = event.clientY;
-          if (live.current.open) track(event.clientX, event.clientY);
-        }}
-        onPointerUp={(event) => {
-          if (hold.current?.id !== event.pointerId) return;
-          drop();
-          if (live.current.open) {
-            track(event.clientX, event.clientY);
-            return run(live.current.at);
-          }
-          // Slid off it before letting go: a change of mind.
-          const box = event.currentTarget.getBoundingClientRect();
-          const inside =
-            event.clientX >= box.left &&
-            event.clientX <= box.right &&
-            event.clientY >= box.top &&
-            event.clientY <= box.bottom;
-          if (inside) onTap();
-        }}
-        onPointerCancel={(event) => {
-          if (hold.current?.id !== event.pointerId) return;
-          drop();
-          close();
-        }}
+        {...press}
         onClick={(event) => {
           // A click without a pointer: a screen reader.
           if (event.detail === 0) onTap();
@@ -236,9 +185,7 @@ export function HoldButton({ label, main, dim, layout, stage, onTap, choicesNow,
         {!opened || open.menu ? (
           children
         ) : picked ? (
-          <span aria-hidden className="leading-none" style={{ fontSize: layout.main * 0.42 }}>
-            {picked.emoji}
-          </span>
+          <TargetGlyph emoji={picked.emoji} art={picked.art} size={layout.main * 0.42} />
         ) : (
           <>
             <X aria-hidden style={{ width: layout.main * 0.34, height: layout.main * 0.34 }} />
@@ -365,8 +312,8 @@ function Row({
           )}
           style={{ transform: on ? "translateX(-14px) scale(1.1)" : "none", transitionTimingFunction: SPRING }}
         >
-          <span aria-hidden className="grid w-7 shrink-0 place-items-center text-20 leading-none">
-            {choice.emoji}
+          <span aria-hidden className="grid w-7 shrink-0 place-items-center">
+            <TargetGlyph emoji={choice.emoji} art={choice.art} size={20} />
           </span>
           <span className="min-w-0 truncate">{choice.label}</span>
         </span>

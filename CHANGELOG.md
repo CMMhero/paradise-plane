@@ -8,6 +8,28 @@ Date format: YYYY-MM-DD. Commit references point to this repository.
 
 ## 2026-12-24
 
+### Version 2.47.0
+
+- **2.46.0 to 2.47.0, minor.** Plaza 2.47.0 vendored into Space. No Space
+  migration; Plaza migrations 0150, 0151, 0160, 0170 and 0185, all additive.
+  Deploy Plaza and Space together. Why minor: a very large feature release with
+  an operator step.
+  - Space: runs of approval and work cards show as one block in Chat; messages
+    use the bubble their sender picked in Plaza.
+  - Space: Plaza pages, games and actions in the command search, Plaza settings
+    in the God Mode search; a shorter work items header; favorites spacing on
+    phones; drawn medals on profile cards.
+  - Plaza: panels stand beside the lobby canvas; new room layout, furniture,
+    light and shadows; a What's new screen; cinematic mode; access and drink
+    machines; interaction with E; masks, bubbles and arrival effects.
+  - Plaza: one card set with more than 350 new cards and every picture redrawn;
+    gadgets and medals drawn instead of emojis; an automatic showcase.
+  - Plaza: Rack Run, What's That Part?, Pipe Sort and new SAP Lab training.
+  - Plaza: XP for real reviews, coins for visits and lobby time, coins or XP in
+    packs, no limit on daily game XP, one history line per item.
+  - **Operator step:** back up the Plaza database, then run `xp-pay-bulk
+    dry-run`, `apply` and `verify` before 1 January 2027, 02:00 Jakarta.
+
 ### Version 2.46.0
 
 - **2.45.0 to 2.46.0, minor.** Plaza 2.46.0 vendored into Space. No Space

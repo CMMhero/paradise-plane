@@ -97,6 +97,12 @@ export const PACK_ITEMS: readonly PackItemDef[] = [
   w("glasses:equaliser", "rare", "Equaliser shades"),
   w("extra:star-wand", "rare", "Star wand"),
   w("extra:dragon-wings", "epic", "Dragon wings"),
+  // Wardrobe: face masks (v2.47).
+  w("face_mask:floral", "uncommon", "Flower mask"),
+  w("face_mask:cat", "rare", "Cat mask"),
+  w("face_mask:lace", "rare", "Lace mask"),
+  w("face_mask:sequin", "epic", "Sequin mask"),
+  w("face_mask:equaliser", "legendary", "Equaliser mask"),
 
   // Gadget: inventory items.
   g("item:spinning-top", "common", "Spinning top"),
@@ -172,6 +178,14 @@ export const PACK_ITEMS: readonly PackItemDef[] = [
   s("aura:rainbow", "epic", "Rainbow"),
   s("aura:vortex", "legendary", "Vortex"),
   s("aura:aurora", "epic", "Aurora"),
+  // Style: chat bubbles and arrival effects (v2.47).
+  s("chat_bubble:neon", "rare", "Neon sign bubble"),
+  s("chat_bubble:wave", "rare", "Ocean wave bubble"),
+  s("chat_bubble:sakura", "epic", "Sakura bubble"),
+  s("chat_bubble:aurora", "legendary", "Aurora bubble"),
+  s("arrival:beam", "uncommon", "Beam down"),
+  s("arrival:fireworks", "epic", "Fireworks"),
+  s("arrival:portal", "legendary", "Portal"),
 ];
 
 const BY_KEY = new Map(PACK_ITEMS.map((item) => [item.key, item]));

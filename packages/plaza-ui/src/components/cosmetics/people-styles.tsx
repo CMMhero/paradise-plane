@@ -1,4 +1,4 @@
-import { titleText, type EquippedStyles } from "@plaza/contracts";
+import { titleText, type WornStyles } from "@plaza/contracts";
 import { createContext, useContext, type ReactNode } from "react";
 import { cn } from "../../lib/utils";
 import { StyledName } from "./styled-name";
@@ -11,13 +11,13 @@ import { stylesOf, usePeopleStyles } from "./use-people-styles";
  * renders (and tests) without a query client.
  */
 
-const Ctx = createContext<Record<string, EquippedStyles>>({});
+const Ctx = createContext<Record<string, WornStyles>>({});
 
 export function PeopleStyles({ subs, children }: { subs: readonly string[]; children: ReactNode }) {
   return <Ctx.Provider value={usePeopleStyles(subs)}>{children}</Ctx.Provider>;
 }
 
-export const usePersonStyles = (sub: string | null | undefined): EquippedStyles => stylesOf(useContext(Ctx), sub);
+export const usePersonStyles = (sub: string | null | undefined): WornStyles => stylesOf(useContext(Ctx), sub);
 
 /** A person's name in the style they wear, looked up from the surrounding `PeopleStyles`. */
 export function PersonName({

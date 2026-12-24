@@ -5,9 +5,7 @@ import {
   ambientPlan,
   drawAmbientAbove,
   drawAmbientBelow,
-  MAX_MOTES,
   MAX_RAIN,
-  moteCount,
   rainCount,
   resetAmbient,
   sparkAt,
@@ -72,8 +70,6 @@ test("particle counts are capped", () => {
   expect(rainCount(1)).toBe(MAX_RAIN);
   expect(rainCount(5)).toBe(MAX_RAIN);
   expect(rainCount(0)).toBe(0);
-  expect(moteCount(50, 0)).toBe(MAX_MOTES);
-  expect(moteCount(3, 0.9)).toBe(0);
 });
 
 test("sparks are deterministic, rise and fade", () => {
@@ -93,7 +89,7 @@ test("reduced motion turns the decorative motion off but keeps the weather showi
   const moving = { ...ambientPlan("garden", storm, false) };
   const still = { ...ambientPlan("garden", storm, true) };
   expect(moving.lightning && moving.sparks && moving.steam && moving.ripples && moving.rainMoves).toBe(true);
-  expect(still.lightning || still.sparks || still.steam || still.ripples || still.motes || still.rainMoves).toBe(false);
+  expect(still.lightning || still.sparks || still.steam || still.ripples || still.rainMoves).toBe(false);
   expect(still.rain).toBe(moving.rain);
   expect(still.outdoor).toBe(true);
   expect(ambientPlan("lounge", CLEAR_WEATHER, false).outdoor).toBe(false);

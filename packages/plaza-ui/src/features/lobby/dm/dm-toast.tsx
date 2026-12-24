@@ -1,6 +1,8 @@
 import type { LobbyOnline } from "@plaza/contracts";
 import { X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ChatBubble } from "../../../components/cosmetics/chat-bubble";
+import { usePersonStyles } from "../../../components/cosmetics/people-styles";
 import { Button } from "../../../components/ui/button";
 import type { HostChat, HostDirectMessage } from "../../../host-chat";
 import { toastsFor } from "./inbox";
@@ -57,6 +59,7 @@ export function MessageToast({
   /** The docked side panel's width plus its gap: the bubble centres over the room beside it. */
   clearRight?: string | null;
 }) {
+  const worn = usePersonStyles(message.sub);
   return (
     <div
       role="status"
@@ -76,7 +79,15 @@ export function MessageToast({
         <PersonFace sub={message.sub} name={message.name} avatarUrl={message.avatarUrl} online={online} size={32} />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-13 font-semibold">{message.name}</span>
-          <span className="line-clamp-2 text-13 text-secondary">{message.text}</span>
+          <ChatBubble
+            style={worn.chat_bubble}
+            colour={worn.chat_color}
+            tail={false}
+            className="my-1 w-fit text-13"
+            plainClassName="text-secondary"
+          >
+            <span className="line-clamp-2">{message.text}</span>
+          </ChatBubble>
         </span>
       </Button>
       <Button

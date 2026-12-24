@@ -472,7 +472,7 @@ const runRemote: Run = ({ object, room }, now) => {
 function showCoin(object: RoomObject, coins: number, now: number) {
   start(object.id, now);
   if (coins >= 10) say("🐷 Oink! The piggy is full.", over(object), 2_400, now);
-  else say(`🪙 ${coins}/10`, over(object), 1_200, now);
+  else say(`${coins} of 10 coins`, over(object), 1_200, now);
 }
 
 const runPiggy: Run = ({ object }, now) => {
@@ -633,7 +633,7 @@ function propHandlers(): [Key, ObjectHandler][] {
     ],
     ["prop:dartboard", local("Throw a dart", runDarts, drawDartboard)],
     ["prop:photobooth", { verb: () => "Take a photo", Panel: PhotoBoothPanel, draw: drawPhotoBooth }],
-    ["prop:vitrine", { verb: () => "Open your showcase", run: ({ openPanel }) => openPanel?.("showcase") }],
+    ["prop:vitrine", { verb: () => "See your showcase", run: ({ openPanel }) => openPanel?.("showcase") }],
     ["prop:albumshelf", { verb: () => "Browse your collection", run: ({ openPanel }) => openPanel?.("collection") }],
     ["prop:packbox", { verb: () => "Open packs", run: ({ openPanel }) => openPanel?.("packs") }],
     ["prop:cabinet", { verb: () => "Open your inventory", run: ({ openPanel }) => openPanel?.("inventory") }],

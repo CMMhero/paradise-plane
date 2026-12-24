@@ -16,6 +16,8 @@ function deps(isAdmin: boolean) {
     emotes: [] as string[],
     following: [] as (string | null)[],
     sat: [] as string[],
+    watched: [] as (string | null)[],
+    cinema: 0,
     cleared: 0,
     remembered: [] as string[],
   };
@@ -43,6 +45,14 @@ function deps(isAdmin: boolean) {
       const was = followingNow;
       followingNow = person?.sub ?? null;
       log.following.push(followingNow);
+      return person !== null || was !== null;
+    },
+    cinema: () => {
+      log.cinema += 1;
+    },
+    watch: (person) => {
+      const was = log.watched.at(-1) ?? null;
+      log.watched.push(person?.sub ?? null);
       return person !== null || was !== null;
     },
     sitNear: (sub) => {
@@ -130,6 +140,35 @@ describe("running a typed command", () => {
     expect(run.sent).toEqual([{ kind: "command", command: { cmd: "me", text: "stretches" } }]);
     runCommandLine("/dm ana hi", run.value);
     expect(run.said.at(-1)).toBe("Direct messages are not available here.");
+  });
+
+  test("/watch puts the camera on someone in your room only, /watch alone brings it back; /cinema switches", () => {
+    const run = deps(false);
+    runCommandLine("/watch", run.value);
+    expect(run.said.at(-1)).toMatch(/on you already/);
+    run.log.watched.length = 0;
+    runCommandLine("/watch ana", run.value);
+    expect(run.log.watched).toEqual(["ana"]);
+    runCommandLine("/watch budi", run.value);
+    expect(run.log.watched).toEqual(["ana"]);
+    expect(run.said.at(-1)).toMatch(/only follows people in your room/);
+    runCommandLine("/watch", run.value);
+    expect(run.log.watched).toEqual(["ana", null]);
+    // Not the same as walking behind them, and nothing goes to the server.
+    expect(run.log.following).toEqual([]);
+    runCommandLine("/cinema", run.value);
+    expect(run.log.cinema).toBe(1);
+    expect(run.sent).toEqual([]);
+  });
+
+  test("/whatsnew opens the release notes when the host serves them", () => {
+    const run = deps(false);
+    runCommandLine("/whatsnew", run.value);
+    expect(run.said.at(-1)).toBe("/changelog is not available here.");
+    expect(run.opened).toEqual([]);
+    runCommandLine("/changelog", { ...run.value, ctx: { ...run.value.ctx, changelog: true } });
+    runCommandLine("/whatsnew", { ...run.value, ctx: { ...run.value.ctx, changelog: true } });
+    expect(run.opened).toEqual(["changelog", "changelog"]);
   });
 
   test("v2.41.4 commands: emotes, /clear, /invite, /follow and /sit", () => {

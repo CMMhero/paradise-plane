@@ -2,6 +2,7 @@ import type { InventoryItemDef, LobbyFacing, LobbyRoomDef } from "@plaza/contrac
 import { drawnHands, FEET_Y, HAND_REST_X, HAND_REST_Y, type FigurePose } from "./figure-draw";
 import type { HandTargets } from "./figure-anim";
 import { onCanvasReset } from "./canvas-reset";
+import { celShadow } from "./cel";
 import { smoothDamp, spring, stepSpring, type Spring } from "./procedural";
 
 /**
@@ -99,6 +100,8 @@ export class Rig {
   lookX = 0;
   lookY = 0;
   tilt = 0;
+  /** How far a face mask is out of the way of something at the mouth, 0..1 (figure-masks.ts). */
+  maskDown = 0;
   kick = 0;
   /** The figure's pose object (its stride moves the hands and the body's bob). */
   pose: FigurePose | null = null;
@@ -189,7 +192,7 @@ export class Rig {
 
   /** Starts the frame's pose from an arm at rest and a level head. */
   resetPose(): void {
-    this.bodyLift = this.crouch = this.turn = this.lookX = this.lookY = this.tilt = this.kick = 0;
+    this.bodyLift = this.crouch = this.turn = this.lookX = this.lookY = this.tilt = this.kick = this.maskDown = 0;
     this.rest();
   }
 
@@ -275,6 +278,8 @@ export type ToyDef<S> = {
   next?(rig: Rig, s: S, now: number): Combo;
   /** The whole count, for a toy whose `n` is not a combo (the bubbles popped so far). */
   count?(rig: Rig, s: S): number;
+  /** Whether a press at `now` is in time, for a toy with a beat of its own: E held down presses then (interact-hold.ts). */
+  due?(rig: Rig, s: S, now: number): boolean;
   /** The press itself: energy, sound, and `rig.word` for a line of its own. */
   onPress?(rig: Rig, s: S): void;
   step?(rig: Rig, s: S): void;
@@ -399,10 +404,8 @@ export function cord(
 /** The shadow of something `h` units over the floor. */
 export function floorShadow(ctx: Ctx, x: number, floor: number, r: number, h: number): void {
   const k = Math.max(0.25, 1 - h / 70);
-  ctx.fillStyle = `rgba(20,16,28,${0.24 * k})`;
-  ctx.beginPath();
-  ctx.ellipse(x, floor, r * (0.6 + 0.4 * k), r * 0.36 * (0.6 + 0.4 * k), 0, 0, TAU);
-  ctx.fill();
+  const w = r * (0.6 + 0.4 * k);
+  celShadow(ctx, x, floor, w, w * 0.36, 0.22 * k, r * 1.4, h);
 }
 
 // ---------------------------------------------------------------------------------------------

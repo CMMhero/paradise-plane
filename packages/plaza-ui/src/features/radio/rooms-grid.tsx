@@ -57,7 +57,7 @@ function RoomCard({ room, onOpen }: { room: RoomSummary; onOpen: (id: string) =>
   const here = phase !== "off" || (player.station === room.station.id && player.status !== "idle");
   const track = room.now_playing;
   return (
-    <li>
+    <li className="min-w-0">
       <Button
         type="button"
         variant="ghost"
@@ -141,7 +141,7 @@ function LiveStationCard({ room, onOpen }: { room: RoomSummary; onOpen: (id: str
   const color = info?.color ?? "#6366f1";
   return (
     <li
-      className={cn("flex flex-col gap-3 rounded-xl bg-layer-1 p-4", here && "ring-2 ring-accent-strong/60")}
+      className={cn("flex min-w-0 flex-col gap-3 rounded-xl bg-layer-1 p-4", here && "ring-2 ring-accent-strong/60")}
       style={{ borderTop: `3px solid ${color}` }}
     >
       <Button
@@ -350,20 +350,20 @@ export function RoomsGrid({
           {block ? createBlockCopy(block, list) : `${list.live} of ${list.max_live} rooms live`}
         </p>
       </div>
-      <ul className="grid gap-3 sm:grid-cols-2">
+      <ul className="grid gap-3 @xl/page:grid-cols-2">
         {rooms.map((room) => (
           <RoomCard key={room.station.id} room={room} onOpen={onOpen} />
         ))}
       </ul>
       {live.length > 0 && (
         <section aria-labelledby="radio-live-heading" className="flex flex-col gap-3">
-          <div className="flex items-baseline gap-2">
-            <h2 id="radio-live-heading" className="text-16 font-semibold">
+          <div className="flex flex-wrap items-baseline gap-x-2">
+            <h2 id="radio-live-heading" className="shrink-0 text-16 font-semibold">
               Live 24/7
             </h2>
             <p className="text-12 text-secondary">Always on, straight from each station. No queue.</p>
           </div>
-          <ul className="grid gap-3 sm:grid-cols-2">
+          <ul className="grid gap-3 @xl/page:grid-cols-2">
             {live.map((room) => (
               <LiveStationCard key={room.station.id} room={room} onOpen={onOpen} />
             ))}

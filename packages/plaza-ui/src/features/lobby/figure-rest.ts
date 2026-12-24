@@ -2,6 +2,7 @@ import { AVATAR_RADIUS } from "@plaza/contracts";
 import type { FigureAnim } from "./figure-anim";
 import { drawContactShadow, drawFigure, figureSeed, restPose, type FigurePose } from "./figure-draw";
 import { canvasFont } from "./lobby-font";
+import { livingTarget, outlined } from "./interact-outline";
 import type { DrawPerson, Scene } from "./lobby-draw";
 import { clamp01, lerp, smoothstep } from "./procedural";
 import { beddingOf } from "./room-art-world";
@@ -18,7 +19,7 @@ import { beddingOf } from "./room-art-world";
  *   stepping off the bed is never covered by it.
  * - In a hammock they tip over from standing to lying across it (head to the left); its cloth fades
  *   in over them the same way.
- * - The Zzz, the bed's outline for you and the sleepy face fade with it.
+ * - The Zzz, the ring under your feet and the sleepy face fade with it.
  *
  * Drawn about the bed's seat (`anim.rest`), not the person's position: someone walking off a bed
  * stays in it until the server stands them up, then glides out.
@@ -35,7 +36,7 @@ const shown: FigurePose = restPose();
 /** Draws someone resting or getting in or out of a bed or hammock. False (nothing drawn) otherwise. */
 export function drawResting(
   ctx: CanvasRenderingContext2D,
-  scene: Pick<Scene, "now" | "reducedMotion" | "font" | "photos" | "accent">,
+  scene: Pick<Scene, "now" | "reducedMotion" | "font" | "photos" | "accent"> & Partial<Pick<Scene, "interact" | "dpr">>,
   drawn: Pick<DrawPerson, "entry" | "isYou" | "facing">,
   anim: Pick<FigureAnim, "lie" | "rest" | "pose" | "x" | "y">,
 ): boolean {
@@ -63,9 +64,15 @@ export function drawResting(
     photos: scene.photos,
     seed: figureSeed(person.sub),
     lying: rest.kind === "hammock" && e > 0.05,
+    petApart: true,
     mood: e > 0.7 ? ("sleep" as const) : null,
     pose: shown,
   };
+  // Pointed at by someone else: the sleeper's own edge is lit, never the bed's.
+  const { interact } = scene;
+  const lit = interact?.pointed && livingTarget(interact.target).sub === person.sub;
+  const sleeper = () =>
+    lit ? outlined(ctx, scene.accent, scene.dpr ?? 1, R * 5, (c) => drawFigure(c, figure)) : drawFigure(ctx, figure);
   // Out of bed: their own contact shadow, fading in as they stand.
   if (e < 1) {
     ctx.save();
@@ -81,7 +88,7 @@ export function drawResting(
     if (!tucked) blanket(ctx, rest.index, cover);
     ctx.save();
     ctx.translate(lerp(anim.x - rest.x, 0, e), lerp(anim.y - rest.y, PILLOW_DY, e));
-    drawFigure(ctx, figure);
+    sleeper();
     ctx.restore();
     if (tucked) blanket(ctx, rest.index, cover);
   } else {
@@ -91,33 +98,27 @@ export function drawResting(
     ctx.save();
     ctx.translate(lerp(anim.x - rest.x, HAMMOCK_DX, e), lerp(anim.y - rest.y, HAMMOCK_DY, e));
     ctx.rotate((-Math.PI / 2) * e);
-    drawFigure(ctx, figure);
+    sleeper();
     ctx.restore();
     if (tucked) hammock(ctx, e);
   }
-  if (drawn.isYou) {
+  // Your ring under your feet fades in as you get up; the bed itself is never marked, you are in it.
+  if (drawn.isYou && e < 1) {
     ctx.save();
     ctx.strokeStyle = scene.accent;
     ctx.lineWidth = 2.5;
-    const a0 = ctx.globalAlpha;
-    ctx.globalAlpha = a0 * e;
-    if (rest.kind === "bed") ctx.strokeRect(-34, -28, 68, 100);
-    else ctx.strokeRect(-50, -20, 100, 40);
-    // Your ring under your feet fades in as you get up.
-    if (e < 1) {
-      ctx.globalAlpha = a0 * (1 - e);
-      ctx.beginPath();
-      ctx.ellipse(
-        lerp(anim.x - rest.x, 0, e),
-        lerp(anim.y - rest.y, 0, e) + R * 0.75,
-        R * 1.05,
-        R * 0.4,
-        0,
-        0,
-        Math.PI * 2,
-      );
-      ctx.stroke();
-    }
+    ctx.globalAlpha *= 1 - e;
+    ctx.beginPath();
+    ctx.ellipse(
+      lerp(anim.x - rest.x, 0, e),
+      lerp(anim.y - rest.y, 0, e) + R * 0.75,
+      R * 1.05,
+      R * 0.4,
+      0,
+      0,
+      Math.PI * 2,
+    );
+    ctx.stroke();
     ctx.restore();
   }
   // Zzz.

@@ -42,6 +42,8 @@ type TIsi = {
   /** Pemberitahuan bertag sama MENGGANTI yang lama, bukan menumpuk di Pusat Tindakan. */
   tag: string;
   onKlik?: () => void;
+  /** Memperbarui kartu bertag sama tanpa bunyi atau pop-up baru. */
+  senyap?: boolean;
 };
 
 /**
@@ -52,7 +54,7 @@ type TIsi = {
  * boleh). Pemanggil memakai `false` untuk jatuh ke kartu di dalam aplikasi,
  * supaya pemberitahuannya tetap sampai lewat jalan lain.
  */
-export const tampilkanNotifPeramban = ({ judul, isi, tag, onKlik }: TIsi): boolean => {
+export const tampilkanNotifPeramban = ({ judul, isi, tag, onKlik, senyap = false }: TIsi): boolean => {
   if (!bisaNotifPeramban()) return false;
   try {
     const kartu = new Notification(judul, {
@@ -60,6 +62,7 @@ export const tampilkanNotifPeramban = ({ judul, isi, tag, onKlik }: TIsi): boole
       icon: "/favicon/android-chrome-192x192.png",
       badge: "/favicon/android-chrome-192x192.png",
       tag,
+      silent: senyap,
     });
     kartu.addEventListener("click", () => {
       window.focus();

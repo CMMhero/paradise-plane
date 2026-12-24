@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { rule, rulesOpen, UNLOCK_LEVELS, type UnlockContext, type UnlockRule } from "./collection-unlocks.ts";
+import { LobbyHeldCard } from "./lobby-held-card.ts";
 import { withWays } from "./unlock-ways.ts";
 
 /**
@@ -59,6 +60,7 @@ export const ITEM_PLAYS = [
   "popper",
   "angklung",
   "poi",
+  "radio",
 ] as const;
 export type ItemPlay = (typeof ITEM_PLAYS)[number];
 
@@ -490,6 +492,24 @@ const ITEM_DEFS = [
     blurb: "For closed tickets, birthdays and Tuesdays. Every third one is the big one.",
     rules: [rule.pack("item:party-popper")],
   },
+  // v2.47: a pretend walkie talkie. It plays a squelch and says a line; nothing is recorded or sent.
+  {
+    id: "walkie-talkie",
+    name: "Walkie talkie",
+    emoji: "📻",
+    rarity: "uncommon",
+    play: "radio",
+    blurb: "An HT from the yard. Press, talk, over. Every other HT in the room crackles.",
+    rules: [rule.level(5)],
+    lines: [
+      "Roger!",
+      "Copy that. Over.",
+      "Ganti, ganti. Over.",
+      "Unit two, come in. Over.",
+      "Standing by. Over.",
+      "Loud and clear!",
+    ],
+  },
 ] as const satisfies readonly InventoryItemDef[];
 
 export type InventoryItemId = (typeof ITEM_DEFS)[number]["id"];
@@ -540,11 +560,20 @@ export type OwnedItem = z.infer<typeof OwnedItem>;
 export const LockedItem = z.object({ id: InventoryItemId, requirement: z.string().max(200) });
 export type LockedItem = z.infer<typeof LockedItem>;
 
+/** Rows of items this build knows: a tab older than the server leaves out the newer ones instead of losing the lot. */
+const knownRows = <T extends z.ZodType>(row: T) =>
+  z.preprocess(
+    (rows) => (Array.isArray(rows) ? rows.filter((one: { id?: unknown } | null) => BY_ID.has(String(one?.id))) : rows),
+    z.array(row),
+  );
+
 /** `GET /api/lobby/inventory`: what the person owns (catalog order), what they carry, what is still shut. */
 export const LobbyInventory = z.object({
-  items: z.array(OwnedItem),
-  carried: InventoryItemId.nullable(),
-  locked: z.array(LockedItem),
+  items: knownRows(OwnedItem),
+  carried: InventoryItemId.nullable().catch(null),
+  /** The Paradise TCG card in their hand (lobby-held-card.ts). Optional: an older server sends none. */
+  held_card: LobbyHeldCard.optional(),
+  locked: knownRows(LockedItem),
 });
 export type LobbyInventory = z.infer<typeof LobbyInventory>;
 

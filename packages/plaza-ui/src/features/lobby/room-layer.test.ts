@@ -64,12 +64,20 @@ describe("RoomLayer", () => {
     expect(painted).toHaveLength(1);
   });
 
-  test("a room with windows repaints when the office sun moves on (ten minutes), not before", () => {
-    const { layer, painted } = counting("lounge");
+  test("outdoors it repaints when the office sun moves on (ten minutes), not before", () => {
+    const { layer, painted } = counting("garden");
     layer.frame(1, NOON);
     layer.frame(1, NOON + 9 * 60_000);
     expect(painted).toHaveLength(1);
     layer.frame(1, NOON + 10 * 60_000);
+    expect(painted).toHaveLength(2);
+  });
+
+  test("a room with windows repaints only when the lamps come on at dusk", () => {
+    const { layer, painted } = counting("rest");
+    for (let m = 0; m < 5 * 60; m += 10) layer.frame(1, NOON + m * 60_000);
+    expect(painted).toHaveLength(1);
+    layer.frame(1, NOON + 7 * 3_600_000);
     expect(painted).toHaveLength(2);
   });
 
@@ -136,7 +144,7 @@ describe("RoomLayer heals itself", () => {
   });
 
   test("a failed repaint keeps showing the last good layer", () => {
-    const { layer, painted } = scripted("lounge", ["ok", "throw", "ok"]);
+    const { layer, painted } = scripted("garden", ["ok", "throw", "ok"]);
     const good = layer.frame(1, NOON).image;
     // The sun moves on: the repaint fails, the old layer stays up.
     expect(layer.frame(1, NOON + 10 * 60_000).image).toBe(good);

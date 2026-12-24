@@ -2,8 +2,10 @@ import {
   DOODLE_BURST,
   DOODLE_COLOURS,
   DOODLE_GRID,
+  DOODLE_LANDSCAPE,
   DOODLE_MAX_POINTS,
   DOODLE_PER_S,
+  DOODLE_PORTRAIT,
   DOODLE_WIDTHS,
   type DoodleStroke,
   type RoomObject,
@@ -13,8 +15,11 @@ import { onCanvasReset } from "./canvas-reset";
 
 /** The drawing board's pure parts: grid maths, stroke splitting, the send queue and painting (see panel-doodle.tsx). */
 
+/** The landscape sheet (scratch paper), and the drawing board's portrait one (v2.47). */
 export const BOARD_W = 160;
 export const BOARD_H = 96;
+export const TALL_W = 100;
+export const TALL_H = 140;
 const BOARD_BG = DOODLE_COLOURS[0];
 
 /** A pixel position inside `rect` as a grid point (clamped to the board). */
@@ -32,17 +37,30 @@ export function toGrid(
  * Cuts a drag (x, y pairs) into strokes of at most `DOODLE_MAX_POINTS` points. Each piece starts at
  * the last point of the one before, so the line stays whole.
  */
-export function splitStroke(points: readonly number[], c: number, w: number): DoodleStroke[] {
+export function splitStroke(points: readonly number[], c: number, w: number, tall = false): DoodleStroke[] {
   const strokes: DoodleStroke[] = [];
   const total = points.length / 2;
   if (total === 0) return strokes;
   for (let from = 0; ;) {
     const to = Math.min(total, from + DOODLE_MAX_POINTS);
-    strokes.push({ c, w, p: points.slice(from * 2, to * 2) });
+    strokes.push({ c, w, p: points.slice(from * 2, to * 2), ...(tall && { tall }) });
     if (to >= total) break;
     from = to - 1;
   }
   return strokes;
+}
+
+/**
+ * Where a stroke's grid lies on a board of `width` x `height`: all of it for a stroke drawn on a
+ * board of this shape, else the biggest centred sheet of the stroke's own shape (nothing is
+ * stretched or cut off).
+ */
+export function strokeFrame(tall: boolean, width: number, height: number) {
+  if (tall === height > width) return { x: 0, y: 0, w: width, h: height };
+  const ratio = tall ? DOODLE_PORTRAIT : DOODLE_LANDSCAPE;
+  const w = Math.min(width, height * ratio);
+  const h = w / ratio;
+  return { x: (width - w) / 2, y: (height - h) / 2, w, h };
 }
 
 /** Paints strokes onto a canvas context of `width` x `height` pixels (white board first). */
@@ -56,23 +74,29 @@ export function paintStrokes(
   ctx.fillRect(0, 0, width, height);
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
-  const sx = width / DOODLE_GRID;
-  const sy = height / DOODLE_GRID;
+  const tallFrame = strokeFrame(true, width, height);
+  const wideFrame = strokeFrame(false, width, height);
   for (const stroke of strokes) {
-    const size = Math.max(1, DOODLE_WIDTHS[stroke.w]! * sx);
+    const { x: ox, y: oy, w, h } = stroke.tall ? tallFrame : wideFrame;
+    const sx = w / DOODLE_GRID;
+    const sy = h / DOODLE_GRID;
+    // Pen widths are shares of the sheet's long side.
+    const size = Math.max(1, DOODLE_WIDTHS[stroke.w]! * Math.max(sx, sy));
     const colour = DOODLE_COLOURS[stroke.c]!;
     ctx.strokeStyle = colour;
     ctx.fillStyle = colour;
     ctx.lineWidth = size;
     if (stroke.p.length <= 2) {
       ctx.beginPath();
-      ctx.arc(stroke.p[0]! * sx, stroke.p[1]! * sy, size / 2, 0, Math.PI * 2);
+      ctx.arc(ox + stroke.p[0]! * sx, oy + stroke.p[1]! * sy, size / 2, 0, Math.PI * 2);
       ctx.fill();
       continue;
     }
     ctx.beginPath();
-    ctx.moveTo(stroke.p[0]! * sx, stroke.p[1]! * sy);
-    for (let i = 2; i < stroke.p.length; i += 2) ctx.lineTo(stroke.p[i]! * sx, stroke.p[i + 1]! * sy);
+    ctx.moveTo(ox + stroke.p[0]! * sx, oy + stroke.p[1]! * sy);
+    for (let i = 2; i < stroke.p.length; i += 2) {
+      ctx.lineTo(ox + stroke.p[i]! * sx, oy + stroke.p[i + 1]! * sy);
+    }
     ctx.stroke();
   }
 }
@@ -124,19 +148,32 @@ const cache = new Map<string, Cached>();
 // A GPU reset wipes the boards blank (canvas-reset.ts): repaint them from their strokes.
 onCanvasReset(() => cache.clear());
 
-/** Paints the board's strokes onto its footprint. Redrawn into a small canvas only when the strokes change. */
+/** The board's white sheet inside its frame, above the pen tray (room-art-props.ts `drawing`). */
+export const doodleSheet = ({ x, y, w, h }: Pick<RoomObject, "x" | "y" | "w" | "h">) => ({
+  x: x + 4,
+  y: y + 4,
+  w: w - 8,
+  h: h - 12,
+});
+
+/** Paints the board's strokes onto its sheet. Redrawn into a small canvas only when the strokes change. */
 export function drawDoodleBoard(ctx: CanvasRenderingContext2D, object: RoomObject, _now: number): void {
   const strokes = doodleStrokes(object.id);
+  const sheet = doodleSheet(object);
   let entry = cache.get(object.id);
   if (!entry || entry.strokes !== strokes) {
     const canvas = entry?.canvas ?? document.createElement("canvas");
-    canvas.width = Math.ceil(object.w * 2);
-    canvas.height = Math.ceil(object.h * 2);
+    // Sharp at a close zoom: four pixels a unit.
+    canvas.width = Math.ceil(sheet.w * 4);
+    canvas.height = Math.ceil(sheet.h * 4);
     const own = canvas.getContext("2d");
     if (!own) return;
     paintStrokes(own, strokes, canvas.width, canvas.height);
     entry = { strokes, canvas };
     cache.set(object.id, entry);
   }
-  ctx.drawImage(entry.canvas, object.x, object.y, object.w, object.h);
+  const smooth = ctx.imageSmoothingEnabled;
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(entry.canvas, sheet.x, sheet.y, sheet.w, sheet.h);
+  ctx.imageSmoothingEnabled = smooth;
 }

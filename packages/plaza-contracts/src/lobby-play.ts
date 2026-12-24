@@ -343,6 +343,9 @@ export const DOODLE_COLOURS = ["#fbfbf8", "#1f2937", "#c81e2c", "#2563eb", "#16a
 export const DOODLE_WIDTHS = [4, 8, 18] as const;
 /** Points are on a 0..DOODLE_GRID grid across and down the board. */
 export const DOODLE_GRID = 1000;
+/** Width over height of the sheet a stroke's grid covers. */
+export const DOODLE_PORTRAIT = 5 / 7;
+export const DOODLE_LANDSCAPE = 5 / 3;
 /** Points in one stroke; a longer drag is sent as several strokes. */
 export const DOODLE_MAX_POINTS = 64;
 /** Strokes a board keeps; the oldest go first. */
@@ -372,6 +375,12 @@ export const DoodleStroke = z.object({
     .min(2)
     .max(DOODLE_MAX_POINTS * 2)
     .refine((points) => points.length % 2 === 0, "points come in pairs"),
+  /**
+   * Drawn on the portrait board (v2.47): its grid covers a `DOODLE_PORTRAIT` sheet. Left out, the
+   * grid covers a `DOODLE_LANDSCAPE` one, as on the old board (and on scratch paper): a board of
+   * the other shape shows it whole, centred, never stretched.
+   */
+  tall: z.boolean().optional(),
 });
 export type DoodleStroke = z.infer<typeof DoodleStroke>;
 

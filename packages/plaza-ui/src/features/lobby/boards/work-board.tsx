@@ -371,14 +371,18 @@ function BoardColumns(props: CardProps) {
     setDragging(null);
   };
   return (
-    <div className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-2" role="list" aria-label="Board">
+    <div
+      className="-mx-3 flex snap-x snap-proximity scroll-px-3 gap-3 overflow-x-auto px-3 pb-2"
+      role="list"
+      aria-label="Board"
+    >
       {props.columns.map((column) => (
         <section
           key={column.id}
           role="listitem"
           aria-label={`${column.label}, ${column.items.length}`}
           className={cn(
-            "flex w-64 shrink-0 flex-col gap-2 rounded-xl bg-layer-2/60 p-2 @3xl:w-auto @3xl:min-w-56 @3xl:flex-1",
+            "flex w-[min(17rem,86%)] shrink-0 snap-start flex-col gap-2 rounded-xl bg-layer-2/60 p-2 @3xl:w-auto @3xl:min-w-56 @3xl:flex-1",
             over === column.id && "ring-2 ring-accent-primary",
           )}
           onDragOver={(event) => {
@@ -485,7 +489,7 @@ function Card({
         onClick={() => onOpen(item)}
       >
         <span className="font-mono text-12 text-secondary">{item.ref}</span>
-        <span className="line-clamp-3 text-14 break-words">{item.name}</span>
+        <span className="line-clamp-3 w-full text-14 [overflow-wrap:anywhere]">{item.name}</span>
         <span className="flex flex-wrap items-center gap-1 text-12">
           {item.stateName && column.stateId === null && (
             <span className={cn("rounded-full px-2 py-0.5", item.stateGroup && STATE_CHIP[item.stateGroup])}>

@@ -84,11 +84,11 @@ export const ANNEX_ROOMS: readonly LobbyRoomDef[] = [
         variant: "wall",
         label: "Status wall",
         bind: "server-wall",
-        x: 50,
-        // Below the cable ladder along the top of the wall.
+        // 16:9, below the cable ladder along the top of the wall.
+        x: 76,
         y: 20,
-        w: 180,
-        h: 72,
+        w: 128,
+        h: 76,
         stand: { x: 140, y: 170 },
       },
       wallClock("clock", 340, 48, 150, "digital"),
@@ -155,10 +155,9 @@ export const ANNEX_ROOMS: readonly LobbyRoomDef[] = [
       ARCHIVE_SHELVING,
       // The index desk.
       { x: 820, y: 200, w: 150, h: 46 },
-      // Archive boxes stacked along the right wall and in the bottom corners.
+      // Archive boxes stacked along the right wall and in its bottom corner.
       { x: 1000, y: 130, w: 110, h: 270 },
       { x: 900, y: 620, w: 210, h: 110 },
-      { x: 50, y: 620, w: 250, h: 110 },
       // The folder table.
       { x: 660, y: 560, w: 150, h: 70 },
     ],

@@ -9,6 +9,7 @@
  * orangnya (lihat `usePlazaCard`).
  */
 
+import { lazy, Suspense } from "react";
 import { ExternalLink } from "lucide-react";
 // plane imports
 import { useTranslation } from "@plane/i18n";
@@ -22,6 +23,9 @@ import { PLAZA_CARD_MAX_BADGES, plazaPublicUrl, type TPlazaCard } from "@/lib/pl
 
 /** Tinggi baris lencana; kerangka dan isi memakainya bersama supaya kartu tidak melompat. */
 const CHIP_ROW_CLASS = "min-h-6";
+
+/** Medali yang sama dengan di Plaza; emojinya tampil selama gambarnya dimuat. */
+const Medal = lazy(() => import("@plaza/ui").then((m) => ({ default: m.Medal })));
 
 export function PlazaCardSkeleton({ className }: { className?: string }) {
   return (
@@ -55,7 +59,9 @@ export function PlazaCardView({ card, className }: ViewProps) {
         {badges.map((badge) => (
           <Tooltip key={badge.code} tooltipContent={`${badge.name} · SCH ${badge.tier}`} position="top">
             <span className="inline-flex size-6 cursor-help items-center justify-center rounded-sm bg-layer-1 text-14">
-              <span aria-hidden>{badge.emoji}</span>
+              <Suspense fallback={<span aria-hidden>{badge.emoji}</span>}>
+                <Medal code={badge.code} tier={badge.tier} size={20} />
+              </Suspense>
               <span className="sr-only">{`${badge.name}, SCH ${badge.tier}`}</span>
             </span>
           </Tooltip>

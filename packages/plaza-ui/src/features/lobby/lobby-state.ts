@@ -6,6 +6,7 @@ import {
   INTERACTION_GLYPH,
   SIT_RANGE,
   type ChatMention,
+  type LobbyChatBubble,
   type LobbyEmote,
   type LobbyInteraction,
   type LobbyPerson,
@@ -22,8 +23,9 @@ import { enterPaperRoom } from "./paper-store";
 import { noteGolfEvent } from "./minigolf-game";
 import { replayProp } from "./prop-relay";
 import { trainJump } from "./train";
+import { ARRIVAL_MS } from "./arrival-fx";
 import { startTogether } from "./together";
-import { replayItem } from "./world-items";
+import { replayCardShow, replayItem } from "./world-items";
 import { applyWatchEvent, noteWatchRefusal, setWatches } from "./watch-store";
 import { applyShareEvent, deliverShareSignal, noteShareRefusal, setShares } from "./share-store";
 import { createTrack, createTimeline, insertSample, observe, resetTrack, type Timeline, type Track } from "./interp";
@@ -43,6 +45,8 @@ export type Entry = {
   typing: { until: number } | null;
   /** An emote of theirs, or what someone did to them: drawn as a floating glyph. `emote` is set for emotes. */
   emote: { glyph: string; emote: LobbyEmote | null; until: number } | null;
+  /** They just walked in: where, and since when on this browser's clock, for their arrival effect. */
+  arrival: { x: number; y: number; at: number } | null;
   /** In a train: how far behind its leader the server walks them (`LobbyMove.b`), else null. */
   back: number | null;
 };
@@ -72,6 +76,8 @@ export type ChatLine = {
   me?: boolean;
   /** The people it mentions, for the highlight. */
   mentions?: readonly ChatMention[];
+  /** The bubble its sender wore when they said it (bubble-palette.ts): the log keeps it after they leave. */
+  bubble?: { style: LobbyChatBubble; colour: string };
   /** A line only you see: a command's answer or /help. Never from the server's chat. */
   system?: boolean;
 };
@@ -109,6 +115,13 @@ function bubbleOf(person: LobbyPerson, now: number): Entry["bubble"] {
   return Number.isFinite(until) && until > now ? { text: person.bubble.text, until } : null;
 }
 
+/** Set only while the effect still runs, so whoever was here before you stays quiet. `t` is the server's clock at `now`. */
+function arrivalOf({ arrived, x, y }: LobbyPerson, now: number, t: number): Entry["arrival"] {
+  if (arrived === undefined) return null;
+  const age = Math.max(0, t - arrived);
+  return age < ARRIVAL_MS ? { x, y, at: now - age } : null;
+}
+
 /** Notes when an event was sent; one without the server's clock counts as sent on arrival. */
 function heard(state: LobbyState, t: number | undefined, now: number): number {
   const at = t ?? now;
@@ -123,6 +136,7 @@ function entryOf(person: LobbyPerson, now: number, t: number): Entry {
     bubble: bubbleOf(person, now),
     typing: null,
     emote: null,
+    arrival: arrivalOf(person, now, t),
     back: null,
   };
 }
@@ -139,7 +153,10 @@ export function applyEvent(state: LobbyState, event: LobbyServerEvent, now: numb
       state.mutedUntil = event.muted_until;
       state.people = new Map(event.people.map((person) => [person.sub, entryOf(person, now, t)]));
       state.objects = new Map(
-        (event.objects ?? []).map((use) => [use.id, { by: use.by, until: localUntil(use.until, t, now) }]),
+        (event.objects ?? []).map((use) => [
+          use.id,
+          { by: use.by, until: localUntil(use.until, t, now), choice: use.choice, key: `${use.by}:${use.until}` },
+        ]),
       );
       // A new room: its drawing boards replace the last room's.
       setDoodles(event.doodles);
@@ -212,6 +229,7 @@ export function applyEvent(state: LobbyState, event: LobbyServerEvent, now: numb
         // The line replaces the "..." bubble.
         entry.typing = null;
       }
+      const look = entry?.person.avatar;
       return {
         chat: {
           id: event.id,
@@ -221,6 +239,9 @@ export function applyEvent(state: LobbyState, event: LobbyServerEvent, now: numb
           at: event.at,
           ...(event.me ? { me: true } : {}),
           ...(event.mentions ? { mentions: event.mentions } : {}),
+          ...(look && look.chat_bubble !== "classic"
+            ? { bubble: { style: look.chat_bubble, colour: look.color } }
+            : {}),
         },
       };
     }
@@ -262,10 +283,15 @@ export function applyEvent(state: LobbyState, event: LobbyServerEvent, now: numb
     case "use": {
       // Server times, moved onto this browser's clock so a skewed clock still shows the full effect.
       const at = Date.parse(event.at);
-      state.objects.set(event.object, { by: event.sub, until: localUntil(event.until, at, now) });
+      state.objects.set(event.object, {
+        by: event.sub,
+        until: localUntil(event.until, at, now),
+        choice: event.choice,
+        key: `${event.sub}:${event.until}`,
+      });
       aquariumUsed(state.room, event, now, state.you);
       const entry = state.people.get(event.sub);
-      if (entry) entry.person = { ...entry.person, status: event.status };
+      if (entry) entry.person = { ...entry.person, status: localCup(event.status, at, now) };
       return "roster";
     }
     case "use_refused":
@@ -288,6 +314,12 @@ export function applyEvent(state: LobbyState, event: LobbyServerEvent, now: numb
       // Someone else's squeak, lap or show-off with the item in their hand (world-items.ts).
       if (state.people.has(event.sub)) replayItem(state.room, event, state.you, now);
       return "none";
+    case "card_show": {
+      // Someone else's card held up over their head (held-card-toy.ts).
+      const entry = state.people.get(event.sub);
+      if (entry) replayCardShow(state.room, event, state.you, now, entry.person, entry.person.facing);
+      return "none";
+    }
     case "moved":
       // Handled by the session (it switches rooms); nothing in this room changes.
       return "none";
@@ -313,6 +345,13 @@ export function applyEvent(state: LobbyState, event: LobbyServerEvent, now: numb
     case "photo_refused":
       return "none";
   }
+}
+
+/** A poured drink's times on this browser's clock, so the hand takes the cup as the machine lets go of it. */
+function localCup(status: LobbyPerson["status"], sentAt: number, now: number): LobbyPerson["status"] {
+  if (!status?.drink || status.from === undefined) return status;
+  const local = (at: string) => new Date(localUntil(at, sentAt, now)).toISOString();
+  return { ...status, until: local(status.until), from: local(status.from) };
 }
 
 /** A server time `until`, sent at server time `sentAt` and heard at local `now`, on the local clock. */
@@ -412,9 +451,10 @@ export type Camera = { scale: number; x: number; y: number };
 
 /** Below this many CSS pixels per lobby unit, characters get too small to read: the camera zooms in and follows. */
 export const MIN_SCALE = 0.78;
-export const MAX_SCALE = 1.4;
+/** Never zoomed in past this to cover a big screen: small rooms on a very big one get a margin instead. */
+export const MAX_SCALE = 2;
 /** A stage at least this wide (CSS pixels) is a desk screen: characters stay at full size. */
-export const DESK_WIDTH = 560;
+export const DESK_WIDTH = 500;
 
 /**
  * Which part of the room a `view` (CSS pixels) shows. The room covers the view above

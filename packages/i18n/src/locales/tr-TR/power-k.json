@@ -115,7 +115,8 @@
       "nav_quick_links": "Hızlı bağlantılara git",
       "nav_your_work_calendar": "Takviminize git",
       "nav_project_approvals": "Onaylara git",
-      "open_account_setting": "Bir hesap ayarını aç"
+      "open_account_setting": "Bir hesap ayarını aç",
+      "nav_changelog": "Sürüm notlarına git"
     },
     "account_actions": {
       "sign_out": "Çıkış yap",
@@ -198,6 +199,17 @@
       "miscellaneous": "Çeşitli",
       "preferences": "Tercihler",
       "help": "Yardım"
+    },
+    "plaza": {
+      "go_to": "{name} sayfasına git"
+    },
+    "plaza_actions": {
+      "claim_daily_pack": "Bugünün ücretsiz paketini al",
+      "edit_look": "Görünümümü düzenle",
+      "start_focus": "Odak zamanlayıcısı başlat",
+      "toggle_radio": "Radyoyu oynat veya duraklat",
+      "set_status": "Lobi durumumu ayarla",
+      "lobby_changelog": "Lobide yenilikler"
     }
   }
 }

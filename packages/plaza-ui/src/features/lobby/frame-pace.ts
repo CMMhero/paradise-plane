@@ -143,6 +143,11 @@ export class FramePacer {
     one.wait = Math.min(RETRY_MAX_MS, one.wait * 2);
   }
 
+  /** Held back right now: leave out what is only there to look nice (light-frame.ts). */
+  get strained(): boolean {
+    return this.pixels.held || this.pace.held;
+  }
+
   /** Canvas pixels per CSS pixel on a screen of `device` pixels per CSS pixel. */
   dpr(device: number): number {
     return Math.min(this.pixels.held ? LOW_DPR : FULL_DPR, device || 1);

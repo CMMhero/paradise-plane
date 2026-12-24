@@ -18,6 +18,9 @@ export type TPopup = {
   /** Unik per kemunculan, bukan per pengirim: dua pesan dari orang yang sama
    * adalah dua kartu. */
   id: string;
+  /** Asal kartunya (percakapan, atau rentetan inbox): kartu kerja beruntun
+   * memperbarui kartu berpenanda sama yang masih tampil. */
+  penanda: string;
   jenis: "pesan" | "kanal" | "tugas";
   judul: string;
   isi: string;
@@ -95,7 +98,9 @@ const KartuPopup = ({
     return () => {
       if (jam.current) clearTimeout(jam.current);
     };
-  }, [berjalan, tutup]);
+    // Isi yang berganti (rentetan bertambah) memulai hitungannya lagi.
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies, react-hooks/exhaustive-deps -- data.isi hanya pemicu
+  }, [berjalan, tutup, data.isi]);
 
   const Ikon = IKON[data.jenis];
   // Avatar dipakai untuk SEMUA jenis, termasuk tugas: wajah pemberi tugas lebih

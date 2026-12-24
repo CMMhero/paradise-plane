@@ -127,6 +127,21 @@ export function drawSayings(ctx: CanvasRenderingContext2D, now: number, font: st
 // Secrets
 // ---------------------------------------------------------------------------------------------
 
+let repeating = false;
+/**
+ * Runs `play` as one more move of a held E (interact-hold.ts): it looks and sounds as always, but finds
+ * no secret and moves no feat on. Holding a key earns nothing that a press did not.
+ */
+export function asHeldRepeat(play: () => void): void {
+  repeating = true;
+  try {
+    play();
+  } finally {
+    repeating = false;
+  }
+}
+export const heldRepeat = (): boolean => repeating;
+
 const foundNow = new Set<string>();
 
 /**
@@ -135,11 +150,11 @@ const foundNow = new Set<string>();
  */
 export function foundSecret(id: LobbySecretId, at?: Point, now = Date.now()) {
   const secret = secretById(id);
-  if (!secret) return;
+  if (!secret || repeating) return;
   const where = at ?? frame?.self;
   if (!foundNow.has(id)) {
     foundNow.add(id);
-    if (where) say(`${secret.emoji} Secret found: ${secret.name}`, { x: where.x, y: where.y - 40 }, 4_000, now);
+    if (where) say(`Secret found: ${secret.name}`, { x: where.x, y: where.y - 40 }, 4_000, now);
     sendPlay({ kind: "secret", id });
   }
 }
@@ -152,10 +167,10 @@ const doneNow = new Set<string>();
  */
 export function foundFeat(id: LobbyFeatId, at?: Point, now = Date.now()) {
   const feat = featById(id);
-  if (!feat || doneNow.has(id)) return;
+  if (!feat || repeating || doneNow.has(id)) return;
   doneNow.add(id);
   const where = at ?? frame?.self;
-  if (where) say(`${feat.emoji} ${feat.name}`, { x: where.x, y: where.y - 40 }, 3_500, now);
+  if (where) say(feat.name, { x: where.x, y: where.y - 40 }, 3_500, now);
   sendPlay({ kind: "feat", id });
 }
 
@@ -164,6 +179,7 @@ export function foundFeat(id: LobbyFeatId, at?: Point, now = Date.now()) {
  * account in this browser and stops at `goal`; the feat is reported once it is reached.
  */
 export function stepFeat(id: LobbyFeatId, goal: number, at?: Point, now = Date.now()) {
+  if (repeating) return;
   const key = `feat.${id}`;
   const steps = Math.min(goal, readPlay<number>(key, 0) + 1);
   writePlay(key, steps);

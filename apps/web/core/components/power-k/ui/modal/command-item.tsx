@@ -18,6 +18,8 @@ type Props = {
   iconNode?: React.ReactNode;
   isDisabled?: boolean;
   isSelected?: boolean;
+  /** Extra words the search also matches (synonyms), not shown. */
+  keywords?: string[];
   keySequence?: string;
   label: string | React.ReactNode;
   onSelect: () => void;
@@ -26,10 +28,27 @@ type Props = {
 };
 
 export function PowerKModalCommandItem(props: Props) {
-  const { icon: Icon, iconNode, isDisabled, isSelected, keySequence, label, onSelect, shortcut, value } = props;
+  const {
+    icon: Icon,
+    iconNode,
+    isDisabled,
+    isSelected,
+    keywords,
+    keySequence,
+    label,
+    onSelect,
+    shortcut,
+    value,
+  } = props;
 
   return (
-    <Command.Item value={value} onSelect={onSelect} className="focus:outline-none" disabled={isDisabled}>
+    <Command.Item
+      value={value}
+      keywords={keywords}
+      onSelect={onSelect}
+      className="focus:outline-none"
+      disabled={isDisabled}
+    >
       <div
         className={cn("flex min-w-0 items-center gap-2 text-secondary", {
           "opacity-70": isDisabled,

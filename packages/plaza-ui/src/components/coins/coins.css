@@ -1,0 +1,15 @@
+/* Today's stamp lands on the visit card. */
+.plaza-stamp-in {
+  animation: plaza-stamp-in 0.5s 0.25s cubic-bezier(0.2, 1.5, 0.4, 1) backwards;
+}
+@keyframes plaza-stamp-in {
+  from {
+    transform: scale(1.9) rotate(-14deg);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .plaza-stamp-in {
+    animation: none;
+  }
+}

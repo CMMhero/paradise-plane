@@ -141,7 +141,8 @@ describe("paintSeasonDecor", () => {
       expect(out).not.toBe(from);
       expect(out.width).toBe(from.width);
       // More furniture leaves less floor to scatter on; it only has to paint something real.
-      expect(out.ctx!.calls.fill, season).toBeGreaterThanOrEqual(20);
+      // Its soft shadows are sprites (light-cast.ts), so copies count too.
+      expect(out.ctx!.calls.fill + out.ctx!.calls.drawImage, season).toBeGreaterThanOrEqual(20);
     }
   });
 

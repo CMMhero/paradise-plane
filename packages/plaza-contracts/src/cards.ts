@@ -1,6 +1,10 @@
 import { z } from "zod";
 import { ART_SPECS, SERIES_1 } from "./cards-series1.ts";
+import { PackBonus } from "./coin-income.ts";
 import { SERIES_2_COLLECTIONS } from "./cards-series2.ts";
+import { SERIES_4_COLLECTIONS } from "./cards-series4.ts";
+import { SERIES_5_COLLECTIONS } from "./cards-series5.ts";
+import { SERIES_6_COLLECTIONS } from "./cards-series6.ts";
 
 export { ART_SPECS, SERIES_1 };
 
@@ -25,10 +29,16 @@ export const COLLECTIONS = [
   { id: "office", name: "Office & Safety" },
 ] as const;
 /** Every collection id across all series (see ./series.ts for which are released). */
-export type CollectionId = (typeof COLLECTIONS)[number]["id"] | (typeof SERIES_2_COLLECTIONS)[number]["id"];
+export type CollectionId =
+  | (typeof COLLECTIONS)[number]["id"]
+  | (typeof SERIES_2_COLLECTIONS)[number]["id"]
+  | (typeof SERIES_4_COLLECTIONS)[number]["id"]
+  | (typeof SERIES_5_COLLECTIONS)[number]["id"]
+  | (typeof SERIES_6_COLLECTIONS)[number]["id"];
 export type CardMove = { icon: string; name: string; text: string; value: number };
 export type CardDef = {
   id: string;
+  /** The row number inside its own file (`S1-012` is 12). Never shown: the printed number is `cardNo` in series.ts. */
   no: number;
   collection: CollectionId;
   name: string;
@@ -76,7 +86,13 @@ export const CARD_BY_ID: ReadonlyMap<string, CardDef> = new Map(SERIES_1.map((ca
 const RarityEnum = z.enum(RARITIES);
 const FinishEnum = z.enum(FINISHES);
 export const CollectionEnum = z.enum(
-  [...COLLECTIONS, ...SERIES_2_COLLECTIONS].map((c) => c.id) as [CollectionId, ...CollectionId[]],
+  [
+    ...COLLECTIONS,
+    ...SERIES_2_COLLECTIONS,
+    ...SERIES_4_COLLECTIONS,
+    ...SERIES_5_COLLECTIONS,
+    ...SERIES_6_COLLECTIONS,
+  ].map((c) => c.id) as [CollectionId, ...CollectionId[]],
 );
 
 /** The book covers. `bara` is the default. */
@@ -170,6 +186,8 @@ export const OpenedPack = z.object({
       is_new: z.boolean(),
     }),
   ),
+  /** Coins and XP the pack held besides its cards (2.47). */
+  bonus: PackBonus.default({ xp: 0, coins: 0 }),
 });
 export type OpenedPack = z.infer<typeof OpenedPack>;
 

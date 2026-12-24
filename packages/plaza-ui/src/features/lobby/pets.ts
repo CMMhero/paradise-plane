@@ -116,44 +116,44 @@ export const PET_AREAS: Partial<Record<LobbyRoomId, RoomPetArea>> = {
     roam: [
       { x: 300, y: 330, w: 520, h: 200 },
       { x: 1120, y: 190, w: 280, h: 110 },
-      { x: 1500, y: 330, w: 140, h: 300 },
+      { x: 1556, y: 330, w: 90, h: 300 },
     ],
-    naps: [cushion(420, 470), { x: 1200, y: 560, kind: "rug" }],
+    naps: [cushion(420, 470), { x: 1356, y: 532, kind: "rug" }],
   },
   lounge: {
     roam: [
       { x: 460, y: 380, w: 420, h: 330 },
-      { x: 880, y: 290, w: 300, h: 360 },
+      { x: 880, y: 540, w: 300, h: 110 },
       { x: 130, y: 500, w: 300, h: 60 },
     ],
     naps: [
-      { x: 170, y: 400, kind: "rug" },
+      { x: 300, y: 340, kind: "rug" },
       { x: 680, y: 345, kind: "rug" },
-      { x: 136, y: 324, kind: "seat", seat: "armchair" },
+      { x: 770, y: 276, kind: "seat", seat: "armchair" },
     ],
   },
   library: {
     roam: [
-      { x: 560, y: 420, w: 360, h: 260 },
+      { x: 556, y: 430, w: 110, h: 250 },
       { x: 90, y: 530, w: 430, h: 150 },
-      { x: 860, y: 480, w: 170, h: 200 },
+      { x: 930, y: 510, w: 110, h: 170 },
     ],
-    naps: [cushion(900, 600), { x: 1000, y: 430, kind: "seat", seat: "nook-3" }],
+    naps: [cushion(976, 610), { x: 1000, y: 430, kind: "seat", seat: "nook-3" }],
   },
   cafe: {
     roam: [
       { x: 460, y: 470, w: 470, h: 180 },
-      { x: 90, y: 230, w: 400, h: 220 },
+      { x: 90, y: 230, w: 220, h: 200 },
       { x: 330, y: 560, w: 110, h: 100 },
     ],
     naps: [cushion(360, 610), cushion(900, 630)],
   },
   rest: {
     roam: [
-      { x: 360, y: 330, w: 420, h: 150 },
-      { x: 400, y: 520, w: 300, h: 160 },
+      { x: 360, y: 325, w: 420, h: 50 },
+      { x: 400, y: 540, w: 300, h: 140 },
     ],
-    naps: [{ x: 252, y: 560, kind: "seat", seat: "sofa-3" }, cushion(300, 600), cushion(780, 520)],
+    naps: [{ x: 252, y: 560, kind: "seat", seat: "sofa-3" }, cushion(370, 600), cushion(780, 570)],
   },
   garden: {
     roam: [
@@ -173,11 +173,11 @@ export const PET_AREAS: Partial<Record<LobbyRoomId, RoomPetArea>> = {
   office: {
     roam: [
       { x: 80, y: 660, w: 900, h: 180 },
-      { x: 1000, y: 200, w: 380, h: 160 },
+      { x: 980, y: 216, w: 400, h: 60 },
       { x: 604, y: 230, w: 32, h: 560 },
-      { x: 70, y: 260, w: 150, h: 380 },
+      { x: 70, y: 260, w: 150, h: 260 },
     ],
-    naps: [cushion(1150, 790)],
+    naps: [cushion(1330, 760)],
   },
   warehouse: {
     roam: [

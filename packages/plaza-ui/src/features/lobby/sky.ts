@@ -48,6 +48,8 @@ export type Sky = {
   /** Indoor lamps are on (dusk to after dawn). Windowless rooms keep theirs on all day. */
   lampsOn: boolean;
   cloud: number;
+  /** 0 dry to 1: enough rain that no sun gets through. */
+  rain: number;
 };
 
 type Key = {
@@ -108,7 +110,7 @@ export function skyBucket(at: Date | number, weather?: Weather): string {
   const ms = typeof at === "number" ? at : at.getTime();
   const cloud = weather ? Math.round(clamp01(weather.cloud) * 4) : 0;
   const time = pinnedHour === null ? Math.floor(ms / (SKY_BUCKET_MIN * 60_000)) : `h${pinnedHour}`;
-  return `${time}:${cloud}`;
+  return `${time}:${cloud}${weather?.rain ? "r" : ""}`;
 }
 
 function phaseOf(hour: number): SkyPhase {
@@ -137,9 +139,10 @@ export function skyAt(at: Date | number, weather?: Weather): Sky {
   // Up to about 77 degrees at noon; below the horizon the same curve keeps going negative.
   const sunAngle = Math.sin(Math.PI * raw) * 1.35 * (raw >= 0 && raw <= 1 ? 1 : 0.3);
   const cloud = clamp01(weather?.cloud ?? 0);
+  const rain = clamp01((weather?.rain ?? 0) / 0.15);
   const up = sunAngle > 0;
   // Fades in over the first few degrees above the horizon, so sunrise and sunset never jump.
-  const strength = lerp(a.strength, b.strength) * (1 - 0.8 * cloud) * clamp01(sunAngle / 0.12);
+  const strength = lerp(a.strength, b.strength) * (1 - 0.8 * cloud) * (1 - rain) * clamp01(sunAngle / 0.12);
   const night = clamp01((-sunAngle + 0.02) / 0.25) * (up ? 0 : 1);
   const grey = cloud * 0.5;
 
@@ -160,5 +163,6 @@ export function skyAt(at: Date | number, weather?: Weather): Sky {
     isNight: !up && night > 0.5,
     lampsOn: hour < SUNRISE + 0.5 || hour >= SUNSET - 0.6,
     cloud,
+    rain,
   };
 }

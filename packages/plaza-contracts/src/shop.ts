@@ -18,7 +18,7 @@ import { lookRarity } from "./unlock-ways.ts";
 /** The shelves of the shop, in order, with the item kinds (`<kind>:`) on each. */
 export const SHOP_SHELVES = [
   { id: "clothes", name: "Clothes", kinds: ["outfit", "pants", "shoes"] },
-  { id: "hats", name: "Hats and glasses", kinds: ["hat", "glasses"] },
+  { id: "hats", name: "Hats, glasses and masks", kinds: ["hat", "glasses", "face_mask"] },
   { id: "hair", name: "Hair", kinds: ["hair", "hair_color", "beard"] },
   {
     id: "face",
@@ -27,6 +27,7 @@ export const SHOP_SHELVES = [
   },
   { id: "extras", name: "Extras", kinds: ["extra"] },
   { id: "pets", name: "Pets and auras", kinds: ["pet", "pet_coat", "pet_extra", "aura"] },
+  { id: "lobby", name: "Chat bubbles and arrivals", kinds: ["chat_bubble", "arrival"] },
   { id: "gadgets", name: "Gadgets", kinds: ["item"] },
   { id: "profile", name: "Profile styles", kinds: ["border", "name_style", "card_style", "background"] },
   { id: "titles", name: "Titles", kinds: ["title"] },

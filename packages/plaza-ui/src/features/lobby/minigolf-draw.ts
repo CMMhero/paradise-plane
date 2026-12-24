@@ -16,6 +16,7 @@ import {
   type Vec,
 } from "./minigolf";
 import { ghostsAt, golfGame, golfView, type GolfPose } from "./minigolf-game";
+import { fieldStone, shrub } from "./prop-green";
 import { shade, type Paint, type PathPen } from "./room-art-kit";
 import { playFrame, readPlay } from "./world-play";
 import { NO_BESTS, type GolfBests } from "./minigolf";
@@ -210,23 +211,14 @@ export function paintMinigolf(p: Paint, rack: RoomObject) {
       [1760, 470, 7],
     ] as const) {
       p.contact(rx + 2, ry + r * 0.6, r * 1.1, r * 0.4, 0.3);
-      p.ellipse(rx, ry, r, r * 0.75, { v: ["#b8b3a8", "#8f8a80", "#77726a"] });
-      p.ellipse(rx - r * 0.3, ry - r * 0.3, r * 0.35, r * 0.18, "rgba(255,255,255,0.35)");
+      fieldStone(p, rx, ry, r, r * 0.72, "#aaa59b", r, r * 0.45);
     }
     for (const [bx, by] of [
       [1850, 430],
       [1650, 520],
       [1780, 410],
-    ] as const) {
-      p.contact(bx, by + 10, 18, 5, 0.3);
-      for (const [ox, oy, r] of [
-        [-8, 2, 10],
-        [8, 2, 10],
-        [0, -5, 12],
-      ] as const)
-        p.ellipse(bx + ox, by + oy, r, r * 0.85, { v: ["#5fb070", "#3f8f5a", "#2f7a4a"] });
-      p.ellipse(bx - 3, by - 9, 4, 2, "rgba(255,255,255,0.2)");
-    }
+    ] as const)
+      shrub(p, bx, by);
     p.box(1748, 516, 8, 26, WOOD_DARK, 2);
     p.box(1722, 494, 60, 26, { v: [WOOD, WOOD_DARK] }, 5, 4);
     p.box(1726, 498, 52, 18, "#f4efe4", 3);

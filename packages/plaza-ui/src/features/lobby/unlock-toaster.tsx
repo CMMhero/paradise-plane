@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Toast } from "radix-ui";
 import { TOAST_ROOT_CLASS, ToastStackViewport } from "../../components/ui/toast-stack";
 import { useEffect, useRef, useState } from "react";
+import { ItemPreview } from "../../pages/collection/item-preview";
 import { partLabel } from "./avatar-parts";
 import { fetchLobbyMe } from "./lobby-api";
 import { LOBBY_ME_KEY } from "./use-lobby";
@@ -47,7 +48,14 @@ const writeSeen = (level: number) => {
   }
 };
 
-type Shown = { level: number; text: string };
+type Shown = { level: number; text: string; look: string | null };
+
+/** The first part that opened on the way, as `<field>:<value>`: the toast shows it on your own figure. */
+export function firstUnlock(from: number, to: number): string | null {
+  for (let level = from + 1; level <= to; level++)
+    for (const { field, value } of partsOpenedAt(level)) return `${field}:${value}`;
+  return null;
+}
 
 /**
  * "New look unlocked: Crown hat" when the Plaza level rises past a level that opens look parts.
@@ -70,7 +78,7 @@ export function UnlockToaster() {
     writeSeen(level);
     if (before === null) return;
     const text = unlockToastText(before, level);
-    if (text) setToasts((current) => [...current, { level, text }]);
+    if (text) setToasts((current) => [...current, { level, text, look: firstUnlock(before, level) }]);
   }, [level]);
 
   return (
@@ -84,10 +92,12 @@ export function UnlockToaster() {
           className={TOAST_ROOT_CLASS}
         >
           <span
-            className="grid size-10 shrink-0 place-items-center rounded-lg bg-accent-primary/10 text-24 pointer-coarse:size-8 pointer-coarse:text-18"
+            className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-lg bg-accent-primary/10 pointer-coarse:size-10"
             aria-hidden
           >
-            ✨
+            {toast.look && (
+              <ItemPreview subject={{ kind: "look", id: toast.look }} name="" className="h-full bg-transparent p-0" />
+            )}
           </span>
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <Toast.Title className="text-14 font-semibold">New look unlocked</Toast.Title>

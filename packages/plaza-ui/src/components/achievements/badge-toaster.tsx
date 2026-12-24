@@ -8,6 +8,7 @@ import { ACHIEVEMENTS_KEY, fetchAchievements, postSeen, TIER_LABEL } from "../..
 import { AWARDS_HREF } from "../../pages/areas/arena-tabs";
 import { usePlazaLocation } from "../../plaza-context";
 import { Button } from "../ui/button";
+import { Medal } from "./medal";
 
 const key = (badge: EarnedBadge) => `${badge.code}:${badge.tier}`;
 
@@ -18,14 +19,12 @@ type Shown = { id: string; badges: EarnedBadge[] };
 const PILE = 2;
 const NAMED = 2;
 
-const wordsFor = ([first, ...rest]: EarnedBadge[]): { emoji: string; title: string; text: string } => {
-  if (!first) return { emoji: "", title: "", text: "" };
-  if (rest.length === 0)
-    return { emoji: first.emoji, title: "Achievement earned", text: `${first.name} · ${TIER_LABEL(first.tier)}` };
+const wordsFor = ([first, ...rest]: EarnedBadge[]): { title: string; text: string } => {
+  if (!first) return { title: "", text: "" };
+  if (rest.length === 0) return { title: "Achievement earned", text: `${first.name} · ${TIER_LABEL(first.tier)}` };
   const names = [first, ...rest].slice(0, NAMED).map((badge) => badge.name);
   const more = 1 + rest.length - names.length;
   return {
-    emoji: first.emoji,
     title: `${1 + rest.length} achievements earned`,
     text: more > 0 ? `${names.join(", ")} and ${more} more` : names.join(", "),
   };
@@ -60,15 +59,20 @@ export function BadgeToaster() {
   return (
     <Toast.Provider swipeDirection="right" duration={8000}>
       {queue.map(({ id, badges }) => {
-        const { emoji, title, text } = wordsFor(badges);
+        const { title, text } = wordsFor(badges);
         const drop = () => setQueue((current) => current.filter((item) => item.id !== id));
         return (
           <Toast.Root key={id} onOpenChange={(open) => !open && drop()} className={TOAST_ROOT_CLASS}>
-            <span
-              className="grid size-10 shrink-0 place-items-center rounded-lg bg-accent-primary/10 text-24 pointer-coarse:size-8 pointer-coarse:text-18"
-              aria-hidden
-            >
-              {emoji}
+            <span className="flex shrink-0 items-center -space-x-4" aria-hidden>
+              {badges.slice(0, NAMED).map((badge) => (
+                <Medal
+                  key={key(badge)}
+                  code={badge.code}
+                  tier={badge.tier}
+                  shine
+                  className="size-11 pointer-coarse:size-9"
+                />
+              ))}
             </span>
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
               <Toast.Title className="text-14 font-semibold">{title}</Toast.Title>

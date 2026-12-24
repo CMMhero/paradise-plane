@@ -11,12 +11,14 @@ diputuskan di sini. Semua kueri dikerjakan sekali untuk seluruh halaman, jadi
 """
 
 # Python imports
-from collections import defaultdict
+import re
+from collections import Counter, defaultdict
 from datetime import date, datetime, time, timedelta, timezone as dt_timezone
 from zoneinfo import ZoneInfo
 
 # Django imports
 from django.db.models import OuterRef, Q, Subquery
+from django.utils.html import strip_tags
 
 # Module imports
 from plane.db.models import (
@@ -52,6 +54,19 @@ LETAK_BERKAS = {
 # Awal teks `IssueActivity.comment` yang ditulis `Issue.catat_tanggal_otomatis` untuk
 # tanggal yang diisi atau dimajukan sistem, bukan orang.
 AWALAN_OTOMATIS = "automatically"
+# Peninjauan penyetuju dihitung sejak sesaat sebelum pengajuan: atasan kadang memeriksa dulu,
+# baru staf menekan selesai.
+JEDA_TINJAU = timedelta(hours=1)
+# Suntingan sesaat setelah tugas ditulis adalah menyiapkan tugas, bukan meninjau hasilnya.
+JEDA_MENYIAPKAN = timedelta(minutes=5)
+# Bidang yang menunjukkan orang membaca tugasnya. Status, arsip, siklus, dan baris "approval"
+# sengaja tidak ada: itu tindakan menyetujui atau menolak itu sendiri, atau sekadar merapikan.
+BIDANG_TINJAU = frozenset(
+    ("name", "description", "priority", "target_date", "start_date", "labels", "assignees", "parent")
+)
+AWALAN_ESTIMASI = "estimate_"
+BIDANG_TEKS = frozenset(("name", "description"))
+BIDANG_DAFTAR = frozenset(("labels", "assignees"))
 TAG_BERKAS = ("<img", "<image-component", "<file-component")
 
 
@@ -75,12 +90,13 @@ def _tanggal(teks):
         return None
 
 
-def _aktivitas_per_tugas(issue_ids, project_ids):
-    """Perubahan tenggat dan prioritas, saat mulai, dan hari-hari orang menyentuh tugasnya."""
+def _aktivitas_per_tugas(issue_ids, project_ids, penyetuju):
+    """Perubahan tenggat dan prioritas, saat mulai, hari-hari orang menyentuh tugasnya, dan
+    suntingan para `penyetuju` ({issue_id: {user_id}}) untuk fakta peninjauan."""
     status_mulai = set(
         State.all_state_objects.filter(project_id__in=project_ids, group="started").values_list("id", flat=True)
     )
-    hasil = defaultdict(lambda: {"tenggat": [], "prioritas": [], "mulai": None, "hari": set()})
+    hasil = defaultdict(lambda: {"tenggat": [], "prioritas": [], "mulai": None, "hari": set(), "suntingan": []})
     baris = (
         IssueActivity.objects.filter(issue_id__in=issue_ids)
         .order_by("created_at", "id")
@@ -89,6 +105,7 @@ def _aktivitas_per_tugas(issue_ids, project_ids):
             "field",
             "old_value",
             "new_value",
+            "old_identifier",
             "new_identifier",
             "comment",
             "actor_id",
@@ -96,9 +113,16 @@ def _aktivitas_per_tugas(issue_ids, project_ids):
             "created_at",
         )
     )
-    for issue_id, bidang, lama, baru, id_baru, catatan, aktor_id, bot, saat in baris.iterator():
+    for issue_id, bidang, lama, baru, id_lama, id_baru, catatan, aktor_id, bot, saat in baris.iterator():
         tugas = hasil[issue_id]
         otomatis = (catatan or "").startswith(AWALAN_OTOMATIS)
+        if (
+            not otomatis
+            and not bot
+            and aktor_id in penyetuju.get(issue_id, ())
+            and (bidang in BIDANG_TINJAU or (bidang or "").startswith(AWALAN_ESTIMASI))
+        ):
+            tugas["suntingan"].append((saat, aktor_id, bidang, lama, baru, id_lama, id_baru))
         if bidang == "target_date":
             tugas["tenggat"].append(
                 {
@@ -119,8 +143,76 @@ def _aktivitas_per_tugas(issue_ids, project_ids):
     return hasil
 
 
+def _kata(html):
+    return Counter(re.findall(r"\w+", strip_tags((html or "").replace("<", " <")).lower()))
+
+
+def _suntingan_bersih(baris):
+    """[{field, words}] yang benar-benar berubah: satu per bidang, tanpa yang dikembalikan lagi.
+
+    `baris` urut lama ke baru dan milik satu orang. `words` adalah jumlah kata yang ditambah atau
+    dibuang pada judul dan deskripsi, None untuk bidang lain; Plaza yang menilai apakah itu berarti.
+    """
+    per_bidang = defaultdict(list)
+    for _, _, bidang, *nilai in baris:
+        per_bidang[bidang].append(nilai)
+    hasil = []
+    for bidang, perubahan in per_bidang.items():
+        kata = None
+        if bidang in BIDANG_DAFTAR:
+            # Tiap label atau orang punya baris sendiri: ditambah lalu dibuang berarti tidak berubah.
+            selisih = Counter()
+            for lama, baru, id_lama, id_baru in perubahan:
+                if lama:
+                    selisih[id_lama or lama] -= 1
+                if baru:
+                    selisih[id_baru or baru] += 1
+            berubah = any(selisih.values())
+        else:
+            awal, akhir = perubahan[0][0] or "", perubahan[-1][1] or ""
+            if bidang in BIDANG_TEKS:
+                a, b = _kata(awal), _kata(akhir)
+                kata = sum(((a - b) + (b - a)).values())
+                # Gambar atau berkas yang disisipkan tanpa kata tetap perubahan (0 kata).
+                berubah = kata > 0 or ada_berkas_di_html(awal) != ada_berkas_di_html(akhir)
+            else:
+                berubah = awal != akhir
+        if berubah:
+            hasil.append({"field": bidang, "words": kata})
+    return hasil
+
+
+def _isi_tinjauan(issue, daftar, suntingan, tautan):
+    """Isi `review` tiap keputusan: apa yang dilakukan penyetuju pada tugas ini sebelum memutuskan.
+
+    Jendelanya dibuka `JEDA_TINJAU` sebelum pengajuan, tidak pernah sebelum tugas selesai
+    disiapkan atau sebelum keputusan sebelumnya di tugas yang sama, jadi satu suntingan tidak
+    dihitung untuk dua keputusan. Komentar dan berkas dibaca Plaza dari `comments` dan
+    `attachments` dengan jendela yang sama. File yang hanya dibuka tidak dicatat Space.
+    """
+    sebelumnya = None
+    for p in daftar:
+        diajukan, diputuskan, oleh = p.pop("_jendela")
+        if not (diputuskan and oleh):
+            p["review"] = None
+            continue
+        sejak = max(
+            w for w in (diajukan - JEDA_TINJAU, issue.created_at + JEDA_MENYIAPKAN, sebelumnya) if w is not None
+        )
+        p["review"] = {
+            "since": _iso(sejak),
+            "edits": _suntingan_bersih([s for s in suntingan if s[1] == oleh and sejak < s[0] < diputuskan]),
+            "links": sum(1 for siapa, saat in tautan if siapa == oleh and sejak < saat < diputuskan),
+        }
+        sebelumnya = diputuskan
+    return daftar
+
+
 def _persetujuan_per_tugas(issue_ids):
-    """Semua pengajuan tugas, lama ke baru, dengan jeda dari keputusan penyetuju itu sebelumnya."""
+    """Semua pengajuan tugas, lama ke baru, dengan jeda dari keputusan penyetuju itu sebelumnya.
+
+    `_jendela` hanya untuk `_isi_tinjauan`, yang membuangnya lagi.
+    """
     sebelumnya = (
         PersetujuanPenugasan.objects.filter(
             diputuskan_oleh_id=OuterRef("diputuskan_oleh_id"), diputuskan_pada__lt=OuterRef("diputuskan_pada")
@@ -148,6 +240,7 @@ def _persetujuan_per_tugas(issue_ids):
                 "at": _iso(p.diputuskan_pada),
                 "note": (p.alasan or "").strip()[:BATAS_CATATAN_PENYETUJU],
                 "seconds_since_previous": jeda,
+                "_jendela": (p.created_at, p.diputuskan_pada, p.diputuskan_oleh_id),
             }
         )
     return hasil
@@ -201,13 +294,16 @@ def fakta_xp(issues, aktivitas):
     ids = [i.id for i in issues]
     if not ids:
         return {}
-    log = _aktivitas_per_tugas(ids, {i.project_id for i in issues})
     persetujuan = _persetujuan_per_tugas(ids)
+    penyetuju = {i: {p["_jendela"][2] for p in daftar} - {None} for i, daftar in persetujuan.items()}
+    log = _aktivitas_per_tugas(ids, {i.project_id for i in issues}, penyetuju)
     lampiran = _lampiran_per_tugas(ids)
     buatan = _buatan_per_bulan(issues)
-    tautan = defaultdict(int)
-    for issue_id in IssueLink.objects.filter(issue_id__in=ids).values_list("issue_id", flat=True):
-        tautan[issue_id] += 1
+    tautan = defaultdict(list)
+    for issue_id, oleh, saat in IssueLink.objects.filter(issue_id__in=ids).values_list(
+        "issue_id", "created_by_id", "created_at"
+    ):
+        tautan[issue_id].append((oleh, saat))
     sub = defaultdict(list)
     for s in Issue.issue_objects.filter(parent_id__in=ids).order_by("created_at").values("id", "name", "parent_id"):
         if len(sub[s["parent_id"]]) < BATAS_SUB:
@@ -227,8 +323,8 @@ def fakta_xp(issues, aktivitas):
         hasil[i.id] = {
             "description_has_media": ada_berkas_di_html(i.description_html),
             "attachments": lampiran.get(i.id, []),
-            "link_count": tautan[i.id],
-            "approvals": persetujuan[i.id],
+            "link_count": len(tautan[i.id]),
+            "approvals": _isi_tinjauan(i, persetujuan[i.id], catatan["suntingan"], tautan[i.id]),
             "due_changes": catatan["tenggat"][:BATAS_PERUBAHAN],
             "priority_changes": catatan["prioritas"][:BATAS_PERUBAHAN],
             "started_at": catatan["mulai"],

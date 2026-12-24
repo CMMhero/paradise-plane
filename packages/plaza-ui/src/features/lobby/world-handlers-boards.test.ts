@@ -47,6 +47,7 @@ describe("widget boards in the rooms", () => {
       "office-wall-3",
       "office-board",
       "hall-notices",
+      "whats-new",
       "training-screen",
       "training-whiteboard",
       "garden-links",

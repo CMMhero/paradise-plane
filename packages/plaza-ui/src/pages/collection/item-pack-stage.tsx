@@ -1,4 +1,11 @@
-import { ITEM_PACK_SPECS, packItem, type ItemPackKind, type OpenedItemPack } from "@plaza/contracts";
+import {
+  ITEM_PACK_BONUS,
+  ITEM_PACK_SPECS,
+  packBonusText,
+  packItem,
+  type ItemPackKind,
+  type OpenedItemPack,
+} from "@plaza/contracts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Maximize2, Minimize2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -8,6 +15,7 @@ import { Button } from "../../components/ui/button";
 import { COLLECTION_ME_KEY } from "../../lib/collection-api";
 import { ITEM_PACKS_KEY, openItemPack } from "../../lib/packs-api";
 import { cn } from "../../lib/utils";
+import { hasBonus, PackBonusMoment, PackBonusStrip } from "./pack-bonus";
 import { createParticles } from "./pack-fx";
 import { SealedPack } from "./pack-opening";
 import { ItemPackCrest } from "./pack-face";
@@ -49,7 +57,7 @@ export function ItemPackPrint({ kind, note }: { kind: ItemPackKind; note?: strin
   );
 }
 
-type Phase = "sealed" | "tearing" | "reveal" | "summary";
+type Phase = "sealed" | "tearing" | "reveal" | "bonus" | "summary";
 
 /** How long each item stays face down before it turns over, by rarity: longer build-up for rarer ones. */
 const ITEM_FLIP_MS: Record<string, number> = { common: 300, uncommon: 400, rare: 850, epic: 1200, legendary: 1800 };
@@ -88,6 +96,7 @@ export function ItemPackStage({
     onSettled: () => {
       void queries.invalidateQueries({ queryKey: ITEM_PACKS_KEY });
       void queries.invalidateQueries({ queryKey: COLLECTION_ME_KEY });
+      void queries.invalidateQueries({ queryKey: ["xp", "me"] });
     },
   });
   useEffect(() => {
@@ -150,8 +159,13 @@ export function ItemPackStage({
       return;
     }
     if (shown < items.length) setShown(shown + 1);
-    else setPhase("summary");
+    else setPhase(hasBonus(bonus) && !reduced ? "bonus" : "summary");
   };
+  const bonus = opening.data?.bonus;
+  const bonusLanded = useCallback(
+    (colours: readonly string[], medal: Element | null) => particles.current?.burst(colours, 46, 0.8, medal),
+    [],
+  );
 
   return (
     <div ref={frameRef} className={cn("tcg-frame", full.fake && "tcg-frame-fake")} data-testid="item-pack-stage">
@@ -167,6 +181,9 @@ export function ItemPackStage({
         {phase === "sealed" && (
           <p className="tcg-hint">
             Tap the pack or <b>drag along the dashed line</b> to tear it open
+            <span className="pkb-odds" data-testid="pack-bonus-odds">
+              May also hold: {packBonusText(ITEM_PACK_BONUS)}
+            </span>
           </p>
         )}
         {(phase === "sealed" || phase === "tearing") && (
@@ -216,6 +233,9 @@ export function ItemPackStage({
             </p>
           </div>
         )}
+        {phase === "bonus" && hasBonus(bonus) && (
+          <PackBonusMoment bonus={bonus} onLand={bonusLanded} onDone={() => setPhase("summary")} />
+        )}
         {phase === "summary" && (
           <div className="ipk-summary" data-testid="item-pack-summary">
             <h2 className="ipk-summary-title">{ITEM_PACK_SPECS[kind].name}</h2>
@@ -232,6 +252,7 @@ export function ItemPackStage({
                 </div>
               ))}
             </div>
+            {hasBonus(bonus) && <PackBonusStrip bonus={bonus} />}
           </div>
         )}
         <div className="tcg-stage-ui">

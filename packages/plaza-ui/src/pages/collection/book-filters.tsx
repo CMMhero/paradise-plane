@@ -1,4 +1,4 @@
-import { RELEASED_SERIES } from "@plaza/contracts";
+import { COLLECTIONS_BY_GROUP } from "@plaza/contracts";
 import { useMemo, useState } from "react";
 import { FINISH_ORDER, RARITY_INFO, RARITY_ORDER } from "../../components/cards/card-model";
 import { ACTIVE_CARDS, COLLECTIONS } from "../../components/cards/catalog";
@@ -59,14 +59,17 @@ const EDITION_OPTIONS: readonly ChipOption<(typeof EDITION_FILTERS)[number]>[] =
   value: e,
   label: EDITION_LABEL[e],
 }));
-const COLLECTION_OPTIONS: readonly ChipOption<string>[] = COLLECTIONS.map((c) => ({ value: c.id, label: c.name }));
-const SERIES_OPTIONS: readonly ChipOption<string>[] = RELEASED_SERIES.map((s) => ({ value: s.id, label: s.name }));
+const COLLECTION_OPTIONS: readonly { label: string; options: readonly ChipOption<string>[] }[] =
+  COLLECTIONS_BY_GROUP.map((group) => ({
+    label: group.name,
+    options: group.collections.map((c) => ({ value: c.id, label: c.name })),
+  }));
 const SORT_OPTIONS: readonly ChipOption<CardFilter["sort"]>[] = CARD_SORTS.map((s) => ({
   value: s,
   label: CARD_SORT_LABEL[s],
 }));
 
-/** The Cards tab's filter state and its result over every card of every released series. */
+/** The Cards tab's filter state and its result over every card. */
 export function useCardFilter(me: CardsMe) {
   const state = useFilterState("cards", CARD_CODEC);
   const { applied } = state;
@@ -86,7 +89,7 @@ export function useCardFilter(me: CardsMe) {
 }
 export type CardFilterState = ReturnType<typeof useCardFilter>;
 
-/** Search, owned, rarity, finish, collection, series, duplicates, new and sort for the card book. */
+/** Search, owned, rarity, finish, collection, duplicates, new and sort for the card book. */
 export function CardFilterBar({ state }: { state: CardFilterState }) {
   const { filter, patch, reset, active, result, pending } = state;
   return (
@@ -129,20 +132,17 @@ export function CardFilterBar({ state }: { state: CardFilterState }) {
         selected={filter.edition}
         onChange={(edition) => patch({ edition })}
       />
-      {SERIES_OPTIONS.length > 1 && (
-        <ChipGroup
-          label="Series"
-          options={SERIES_OPTIONS}
-          selected={filter.series}
-          onChange={(series) => patch({ series })}
-        />
-      )}
-      <ChipGroup
-        label="Collection"
-        options={COLLECTION_OPTIONS}
-        selected={filter.collection}
-        onChange={(collection) => patch({ collection })}
-      />
+      <div role="group" aria-label="Collection" data-testid="filter-collection" className="grid gap-3">
+        {COLLECTION_OPTIONS.map((group) => (
+          <ChipGroup
+            key={group.label}
+            label={group.label}
+            options={group.options}
+            selected={filter.collection}
+            onChange={(collection) => patch({ collection })}
+          />
+        ))}
+      </div>
     </FilterBar>
   );
 }

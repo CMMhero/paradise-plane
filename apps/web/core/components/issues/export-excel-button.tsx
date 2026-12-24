@@ -56,16 +56,8 @@ const getExportPath = (workspaceSlug: string, target: TWorkItemExportTarget): st
   }
 };
 
-type Props = {
-  target: TWorkItemExportTarget;
-  /** Title of the list, used as the start of the file name. */
-  exportName: string | undefined;
-  /** `header`: icon, with the label on wide headers. `icon`: icon only. `bar`: a cell of a mobile toolbar. */
-  appearance?: "header" | "icon" | "bar";
-};
-
-export const ExportExcelButton = observer(function ExportExcelButton(props: Props) {
-  const { target, exportName, appearance = "header" } = props;
+/** Exports a list with its current filters. `exportName` is the title of the list, the start of the file name. */
+export const useExportExcel = (target: TWorkItemExportTarget, exportName: string | undefined) => {
   // router
   const { workspaceSlug } = useParams();
   // i18n
@@ -77,14 +69,8 @@ export const ExportExcelButton = observer(function ExportExcelButton(props: Prop
   // states
   const [isExporting, setIsExporting] = useState(false);
 
-  // The server refuses workspace guests.
-  const canExport = allowPermissions(
-    [EUserPermissions.ADMIN, EUserPermissions.MEMBER],
-    EUserPermissionsLevel.WORKSPACE
-  );
-  if (!workspaceSlug || !canExport) return null;
-
   const handleExport = async () => {
+    if (!workspaceSlug) return;
     setIsExporting(true);
     try {
       const listParams = issuesFilter.getFilterParams(
@@ -117,9 +103,32 @@ export const ExportExcelButton = observer(function ExportExcelButton(props: Prop
     }
   };
 
-  const label = isExporting ? t("work_item_export.exporting") : t("work_item_export.button");
-  // Before the saved filters load, an export would ignore them.
-  const isDisabled = isExporting || !issuesFilter.issueFilters;
+  return {
+    // The server refuses workspace guests.
+    canExport:
+      !!workspaceSlug &&
+      allowPermissions([EUserPermissions.ADMIN, EUserPermissions.MEMBER], EUserPermissionsLevel.WORKSPACE),
+    isExporting,
+    // Before the saved filters load, an export would ignore them.
+    isDisabled: isExporting || !issuesFilter.issueFilters,
+    label: isExporting ? t("work_item_export.exporting") : t("work_item_export.button"),
+    handleExport,
+  };
+};
+
+type Props = {
+  target: TWorkItemExportTarget;
+  /** Title of the list, used as the start of the file name. */
+  exportName: string | undefined;
+  /** `header`: icon, with the label on wide headers. `icon`: icon only. `bar`: a cell of a mobile toolbar. */
+  appearance?: "header" | "icon" | "bar";
+};
+
+export const ExportExcelButton = observer(function ExportExcelButton(props: Props) {
+  const { target, exportName, appearance = "header" } = props;
+  const { canExport, isExporting, isDisabled, label, handleExport } = useExportExcel(target, exportName);
+  if (!canExport) return null;
+
   const Icon = isExporting ? LoaderCircle : FileSpreadsheet;
   const iconClassName = cn("size-3.5 shrink-0", { "animate-spin": isExporting });
 

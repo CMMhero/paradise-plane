@@ -106,7 +106,8 @@ describe("PlazaApp under React 18", () => {
 
   test("routes nested pages and calls the API with the Space token", async () => {
     requests.length = 0;
-    const { container, unmount } = await render("/acme/plaza/arena");
+    // The Arena opens on the leaderboard (171dad3); the XP tab is the one that calls /xp/me.
+    const { container, unmount } = await render("/acme/plaza/arena?tab=xp");
     expect(container.querySelector("h1")?.textContent).toBe("Arena");
     expect(container.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe("XP");
     expect(requests.some((r) => r.url === "/plaza/api/xp/me" && r.authorization === "Bearer space-token")).toBe(true);
@@ -191,14 +192,14 @@ describe("PlazaApp under React 18", () => {
     const page = await render("/acme/plaza/arena?tab=leaderboard");
     // The leaderboard has tabs of its own inside this one.
     const tabs = [...page.container.querySelectorAll('[role="tablist"][aria-label="Arena"] > [role="tab"]')];
-    expect(tabs.map((tab) => tab.textContent)).toEqual(["XP", "Leaderboard"]);
+    expect(tabs.map((tab) => tab.textContent)).toEqual(["Leaderboard", "XP"]);
     expect(tabs.find((tab) => tab.getAttribute("data-state") === "active")?.textContent).toBe("Leaderboard");
     expect(page.container.querySelector('[role="tablist"]')?.className).toContain("overflow-x-auto");
     await page.unmount();
 
     const fallback = await render("/acme/plaza/arena?tab=nope");
     const active = fallback.container.querySelector('[aria-label="Arena"] > [role="tab"][data-state="active"]');
-    expect(active?.textContent).toBe("XP");
+    expect(active?.textContent).toBe("Leaderboard");
     await fallback.unmount();
   });
 

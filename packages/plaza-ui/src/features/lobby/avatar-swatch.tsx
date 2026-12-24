@@ -2,18 +2,15 @@ import { AVATAR_RADIUS, type LobbyAvatar } from "@plaza/contracts";
 import { useId } from "react";
 
 /**
- * A character's head as a small SVG, for lists. Matches the canvas drawing. A `photo` face draws
- * the profile picture over the initials, so a photo that fails to load leaves the initials.
+ * A character's head as a small SVG, for lists. Matches the canvas drawing.
  */
 export function AvatarSwatch({
   avatar,
   initials,
-  photo = null,
   size = 28,
 }: {
   avatar: LobbyAvatar;
   initials: string;
-  photo?: string | null;
   size?: number;
 }) {
   const r = AVATAR_RADIUS;
@@ -21,7 +18,6 @@ export function AvatarSwatch({
   const box = (r + 2) * 2 + 6;
   const clip = useId();
   const lit = `${clip}-lit`;
-  const showPhoto = avatar.face === "photo" && photo !== null;
   const ear = "rgba(0,0,0,0.18)";
   const drawn = avatar.face === "drawn";
   const head = avatar.skin ?? avatar.color;
@@ -94,32 +90,9 @@ export function AvatarSwatch({
         </>
       )}
       {!drawn && (
-        <text
-          textAnchor="middle"
-          dominantBaseline="central"
-          y={1}
-          fill="#fff"
-          fontWeight={700}
-          fontSize={avatar.face === "initials" || avatar.face === "photo" ? r * 0.95 : r * 1.15}
-        >
-          {avatar.face === "initials" || avatar.face === "photo" ? initials : avatar.face}
+        <text textAnchor="middle" dominantBaseline="central" y={1} fill="#fff" fontWeight={700} fontSize={r * 0.95}>
+          {initials}
         </text>
-      )}
-      {showPhoto && (
-        <>
-          <clipPath id={clip}>
-            <circle r={r - 1} />
-          </clipPath>
-          <image
-            href={photo}
-            x={-r}
-            y={-r}
-            width={r * 2}
-            height={r * 2}
-            preserveAspectRatio="xMidYMid slice"
-            clipPath={`url(#${clip})`}
-          />
-        </>
       )}
     </svg>
   );

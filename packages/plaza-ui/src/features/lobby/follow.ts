@@ -5,7 +5,7 @@ import { adminOnlyRoom, TRAIN_GAP, type LobbyRoomId } from "@plaza/contracts";
  * `followAction` what to do and walks with the normal, checked walking (`walkTo`, and a map
  * journey through doors when they change rooms). Within reach of the path they walked, the server
  * takes over and walks you along it in line (lobby-train.ts), out through doors too. It stops on any movement input, `/unfollow`, `/follow` with no name, or when they
- * leave the lobby, go away, or go somewhere you may not.
+ * leave the lobby or go somewhere you may not. Someone who is only away (AFK) is still followed.
  *
  * Pure apart from one module-level store, like map-journey.ts, so the decision is tested alone.
  */
@@ -13,7 +13,7 @@ import { adminOnlyRoom, TRAIN_GAP, type LobbyRoomId } from "@plaza/contracts";
 type Point = { x: number; y: number };
 
 export type Following = { sub: string; name: string };
-export type FollowStop = "moved" | "asked" | "left" | "away" | "admins" | "no_way";
+export type FollowStop = "moved" | "asked" | "left" | "admins" | "no_way" | "leads";
 
 /** How far behind them to stand, in room units: a place in the line. */
 export const FOLLOW_GAP = TRAIN_GAP;
@@ -22,6 +22,8 @@ export const FOLLOW_NEAR = TRAIN_GAP + 6;
 /** A new goal at most this often, and only once theirs moved this far: no stream of walks. */
 export const FOLLOW_RETARGET_MS = 200;
 export const FOLLOW_MOVE = 16;
+/** Gone from the lobby this long counts as left: a dropped connection that comes back does not end a follow. */
+export const FOLLOW_LOST_MS = 15_000;
 
 let current: Following | null = null;
 let lastStop: { reason: FollowStop; name: string; at: number } | null = null;
@@ -55,8 +57,8 @@ export function stopFollow(reason: FollowStop, now = Date.now()): boolean {
   return true;
 }
 
-/** Where the one followed is: their room and whether they are away (from the directory), their spot when in your room. */
-export type FollowTarget = { room: LobbyRoomId; away: boolean; pos: Point | null } | null;
+/** Where the one followed is: their room (from the directory), their spot when in your room. Null: not in the lobby. */
+export type FollowTarget = { room: LobbyRoomId; pos: Point | null } | null;
 
 export type FollowInput = {
   room: LobbyRoomId;
@@ -85,11 +87,17 @@ export function behind(you: Point, them: Point, gap = FOLLOW_GAP): Point {
   return { x: them.x + (dx / length) * gap, y: them.y + (dy / length) * gap };
 }
 
+/**
+ * You head the line (leader first) that whoever you follow is in: they came to walk behind you since.
+ * Your own follow ends then, or every room you go to would send you back to them.
+ */
+export const leadsThem = (line: readonly string[] | null, you: string, them: string): boolean =>
+  line !== null && line[0] === you && line.includes(them);
+
 /** What to do this frame while following. */
 export function followAction(input: FollowInput): FollowAction {
   const { target } = input;
   if (!target) return { kind: "stop", reason: "left" };
-  if (target.away) return { kind: "stop", reason: "away" };
   if (target.room !== input.room) {
     // Admin-only rooms stay refused for members: the doors would refuse them anyway.
     if (adminOnlyRoom(target.room) && !input.isAdmin) return { kind: "stop", reason: "admins" };
@@ -109,12 +117,12 @@ export function followStopText(reason: FollowStop, name: string): string | null 
   switch (reason) {
     case "left":
       return `${name} left the lobby. Stopped following.`;
-    case "away":
-      return `${name} went away. Stopped following.`;
     case "admins":
       return `${name} went into an admin-only room. Stopped following.`;
     case "no_way":
       return `No way to follow ${name} from here.`;
+    case "leads":
+      return `${name} walks behind you now. You lead.`;
     case "moved":
     case "asked":
       return null;

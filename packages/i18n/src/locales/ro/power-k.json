@@ -115,7 +115,8 @@
       "nav_quick_links": "Mergi la linkuri rapide",
       "nav_your_work_calendar": "Mergi la calendarul tău",
       "nav_project_approvals": "Mergi la aprobări",
-      "open_account_setting": "Deschide o setare a contului"
+      "open_account_setting": "Deschide o setare a contului",
+      "nav_changelog": "Mergi la notele de lansare"
     },
     "account_actions": {
       "sign_out": "Deconectează-te",
@@ -198,6 +199,17 @@
       "miscellaneous": "Diverse",
       "preferences": "Preferințe",
       "help": "Ajutor"
+    },
+    "plaza": {
+      "go_to": "Mergi la {name}"
+    },
+    "plaza_actions": {
+      "claim_daily_pack": "Revendică pachetul gratuit de azi",
+      "edit_look": "Editează-mi aspectul",
+      "start_focus": "Pornește un cronometru de concentrare",
+      "toggle_radio": "Redă sau oprește radioul",
+      "set_status": "Setează-mi statusul din lobby",
+      "lobby_changelog": "Noutăți din lobby"
     }
   }
 }

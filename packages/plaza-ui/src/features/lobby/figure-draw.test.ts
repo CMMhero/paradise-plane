@@ -9,6 +9,7 @@ import {
   LOBBY_EXTRAS,
   LOBBY_EYE_COLORS,
   LOBBY_EYES,
+  LOBBY_FACE_MASKS,
   LOBBY_GLASSES,
   LOBBY_HAIR_COLORS,
   LOBBY_HAIR_STYLES,
@@ -26,7 +27,7 @@ import {
   seededRandom,
   type LobbyFacing,
 } from "@plaza/contracts";
-import { describe, expect, test } from "vite-plus/test";
+import { describe, expect, test, vi } from "vite-plus/test";
 import { HAIR, profileOf } from "./figure-head";
 import { LookCache, MAX_LOOKS, spriteScale } from "./figure-kit";
 import {
@@ -48,6 +49,9 @@ import {
   lookKey,
   modelOf,
   PART_HEAD,
+  PART_HEAD_LOOSE,
+  PART_HEAD_TOP,
+  PART_MASK,
   PART_TORSO,
   spriteSlot,
   TORSO_W,
@@ -58,6 +62,9 @@ import {
   walkStep,
   type Figure,
 } from "./figure-draw";
+
+// Thousands of figures are painted here: slow on a busy machine.
+vi.setConfig({ testTimeout: 30_000 });
 
 /** A 2D context that accepts every call and records which methods ran. */
 function fakeContext() {
@@ -128,6 +135,7 @@ describe("drawFigure", () => {
   drawsEvery("hat", LOBBY_HATS);
   drawsEvery("glasses", LOBBY_GLASSES);
   drawsEvery("extra", LOBBY_EXTRAS);
+  drawsEvery("face_mask", LOBBY_FACE_MASKS);
   drawsEvery("pet", LOBBY_PETS);
   drawsEvery("aura", LOBBY_AURAS);
   drawsEvery("skin", [null, ...LOBBY_SKINS]);
@@ -187,7 +195,7 @@ describe("drawFigure", () => {
 
   test("random looks draw, with reduced motion too", () => {
     for (let i = 0; i < 200; i++) {
-      const avatar = randomLook(seededRandom(`t${i}`), true);
+      const avatar = randomLook(seededRandom(`t${i}`));
       const { ctx } = fakeContext();
       expect(() =>
         drawFigure(ctx, figure(avatar, FACINGS[i % 4]!, { reducedMotion: i % 2 === 0, seated: i % 7 === 0 })),
@@ -392,6 +400,26 @@ describe("character model", () => {
       spriteSlot(PART_TORSO, "down", false, false, null),
     );
     expect(spriteSlot(PART_HEAD, "down", true, false, null)).toBe(spriteSlot(PART_HEAD, "down", false, false, null));
+  });
+
+  test("a masked head's layers have slots of their own; only the ones with a face care about eyes and mood", () => {
+    const parts = [PART_TORSO, PART_HEAD, PART_HEAD_LOOSE, PART_MASK, PART_HEAD_TOP];
+    const slots = parts.flatMap((part) => FACINGS.map((facing) => spriteSlot(part, facing, false, false, null)));
+    expect(new Set(slots).size).toBe(parts.length * FACINGS.length);
+    const shut = (part: number) => spriteSlot(part, "down", false, true, "happy");
+    for (const part of [PART_MASK, PART_HEAD_TOP])
+      expect(shut(part)).toBe(spriteSlot(part, "down", false, false, null));
+    expect(shut(PART_HEAD_LOOSE)).not.toBe(spriteSlot(PART_HEAD_LOOSE, "down", false, false, null));
+  });
+
+  test("a mask draws while talking and at every step down to the chin, with everything worn over it", () => {
+    for (const face_mask of ["surgical", "duckbill", "leather", "holo"] as const)
+      for (const facing of FACINGS)
+        for (const maskDown of [0, 0.5, 1]) {
+          const look = { ...drawnBase, face_mask, glasses: "round", hat: "hijab", beard: "long-beard" } as LobbyAvatar;
+          const { ctx } = fakeContext();
+          expect(() => drawFigure(ctx, figure(look, facing, { maskDown, talk: 1 }))).not.toThrow();
+        }
   });
 
   test("look keys: the same look shares a key, any part or the initials change it; memoised per object", () => {

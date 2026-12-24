@@ -30,13 +30,16 @@ export const FavoriteItemQuickAction = observer(function FavoriteItemQuickAction
   return (
     <CustomMenu
       customButton={
-        <span ref={ref} className="grid place-items-center rounded-sm p-0.5 text-placeholder hover:bg-layer-1">
+        <span
+          ref={ref}
+          className="grid place-items-center rounded-sm p-0.5 text-placeholder hover:bg-layer-1 sentuh:size-10"
+        >
           <MoreHorizontal className="size-4" />
         </span>
       }
       menuButtonOnClick={() => onChange(!isMenuActive)}
       className={cn(
-        "pointer-events-none flex-shrink-0 opacity-0 group-hover/project-item:pointer-events-auto group-hover/project-item:opacity-100",
+        "pointer-events-none flex-shrink-0 opacity-0 group-hover/project-item:pointer-events-auto group-hover/project-item:opacity-100 sentuh:pointer-events-auto sentuh:-mr-2 sentuh:opacity-100",
         {
           "pointer-events-auto opacity-100": isMenuActive,
         }

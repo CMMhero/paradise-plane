@@ -46,7 +46,7 @@ const items: ShowcaseItem[] = [
     tone: "rare",
     art: cardId,
     finish: "holo",
-    detail: "Series 1 No. 1",
+    detail: "No. 1",
   },
   {
     kind: "trophy",
@@ -104,7 +104,7 @@ test("shows the real card and the trophy plate with their labels", async () => {
   expect(dialog.querySelector(".tcg-card")).not.toBeNull();
   expect(dialog.textContent).toContain("Season champion");
   expect(dialog.textContent).toContain("Season 3, 1st place");
-  expect(dialog.querySelector('[data-showcase-item="trophy"]')!.textContent).toContain("🏆");
+  expect(dialog.querySelector('[data-showcase-item="trophy"] svg')!.getAttribute("aria-label")).toBe("gold cup");
   // Close button, then Escape.
   expect([...dialog.querySelectorAll("button")].some((b) => b.textContent?.includes("Close"))).toBe(true);
   await view.act(async () => {
@@ -121,7 +121,7 @@ test("an empty showcase says so", async () => {
     client.setQueryData(["lobby", "showcase", "of", "p2"], data);
   });
   await view.act(async () => view.store.openShowcaseInspect("p2"));
-  expect(document.querySelector("[data-lobby-showcase]")!.textContent).toContain("Nothing pinned yet");
+  expect(document.querySelector("[data-lobby-showcase]")!.textContent).toContain("Nothing to show yet");
   await view.act(async () => view.store.closeShowcaseInspect());
   await view.unmount();
 });

@@ -1,8 +1,12 @@
-import { hash, rgba, shade, sheen, stamp, type Paint } from "./room-art-kit";
+import { bin, glassTable } from "./prop-appliances";
+import { benchRun } from "./prop-desk";
+import { guardDesk } from "./prop-furniture";
+import { PATIO_CHAIR, shellChair } from "./prop-seats";
+import { hash, shade, stamp, type Paint } from "./room-art-kit";
 
 /**
  * Still pieces taken from photos and CCTV grabs of the real office (v2.35 second art pass): the
- * lobby's floating stair and security desk, the parking basement's motorbike rows, parked cars,
+ * lobby's security desk, the parking basement's motorbike rows, parked cars,
  * painted bays and hazard stripes, the warehouse's green aisles, crate racks, pipe stacks and
  * wrapped bundles, the roof terrace's crazy paving, red chairs and deck, and the open-plan office's
  * desk runs, slat dividers, blue bins, glass partitions and patterned carpet.
@@ -11,8 +15,6 @@ import { hash, rgba, shade, sheen, stamp, type Paint } from "./room-art-kit";
  * chairs) go through `stamp`, so a row of them costs one small sprite and a copy per item.
  */
 
-const STEEL = "#b5bcc1";
-const STEEL_DARK = "#5f6870";
 const YELLOW = "#e9b824";
 const INK = "#22252a";
 
@@ -20,86 +22,13 @@ const INK = "#22252a";
 // Ground-floor lobby
 // ---------------------------------------------------------------------------------------------
 
-/**
- * The floating stair: black treads cantilevered from a white wall on the left, climbing away from
- * the viewer, each with the floor showing under it, and a steel handrail on posts with glass panels
- * down the open side. `x, bottom` is the near corner of the lowest tread.
- */
-export function floatingStair(p: Paint, x: number, bottom: number, w: number, steps: number, rise = 26) {
-  const top = bottom - steps * rise;
-  // The wall the treads come out of, and the landing slab at the top.
-  p.box(x - 14, top - 30, 16, bottom - top + 34, { h: ["#d9d4c9", "#f7f5f0"] }, 3);
-  p.box(x - 14, top - 34, w + 22, 26, { v: ["#f4f1ea", "#d8d2c6"] }, 4, 3);
-  p.rect(x - 12, top - 10, w + 18, 2, "rgba(40,30,20,0.25)");
-  // Treads, far first: a shadow on the floor under each, the slab, its lit top edge.
-  for (let i = steps - 1; i >= 0; i--) {
-    const ty = bottom - (i + 1) * rise;
-    p.contact(x + w / 2 + 6, ty + 22 + i * 1.5, w * 0.5, 4, 0.2);
-    // The tread's top face, then its thick black front edge.
-    p.box(x, ty, w, 9, { v: ["#55595f", "#3a3d42"] }, [3, 3, 0, 0]);
-    p.box(x, ty + 8, w, 7, { v: ["#1c1e22", "#0c0d0f"] }, [0, 0, 2.5, 2.5]);
-    p.rect(x + 2, ty + 0.6, w - 4, 1.2, "rgba(255,255,255,0.28)");
-  }
-  if (!p.rich) return;
-  // Glass panels and the steel posts and rail along the open side.
-  const railX = x + w + 4;
-  p.box(railX - 3, top - 20, 6, bottom - top + 8, "rgba(190,225,240,0.28)", 2);
-  for (let i = 0; i <= steps; i += 2) {
-    const py = bottom - i * rise;
-    p.box(railX - 1.5, py - 44, 3, 40, { h: ["#8d959c", "#eef1f3", "#9aa3ab"] }, 1.5);
-  }
-  p.stroke("#dfe3e6", 3, (c) => {
-    c.moveTo(railX, bottom - 44);
-    c.lineTo(railX, top - 40);
-  });
-  p.stroke("rgba(60,70,80,0.45)", 1, (c) => {
-    c.moveTo(railX + 1.6, bottom - 43);
-    c.lineTo(railX + 1.6, top - 39);
-  });
-}
-
-/** The security desk by the gates: a dark counter, a grid of CCTV screens, a phone, a log book. */
+/** The security desk by the gates. */
 export function securityDesk(p: Paint, x: number, y: number, w: number) {
-  p.contact(x + w / 2, y + 58, w * 0.55, 9, 0.3);
-  // The guard's chair behind.
-  p.box(x + w / 2 - 12, y - 18, 24, 18, { v: ["#3a3f46", "#22262c"] }, 6);
-  p.box(x, y, w, 26, { v: ["#3a3f46", "#23272c"] }, 4, 3);
-  p.rect(x + 3, y + 1, w - 6, 1.2, "rgba(255,255,255,0.22)");
-  p.box(x - 2, y + 22, w + 4, 34, { v: ["#cfcac0", "#aea89c", "#958f84"] }, [2, 2, 4, 4]);
-  p.rect(x + 4, y + 30, w - 8, 3, "#2f6fb5");
-  // Four small CCTV screens on a stand, then the phone and an open log book.
-  for (let i = 0; i < 4; i++) {
-    const sx = x + 8 + (i % 2) * 26;
-    const sy = y - 26 + Math.floor(i / 2) * 18;
-    p.box(sx, sy, 24, 16, "#15181e", 2);
-    p.box(sx + 2, sy + 2, 20, 12, { v: ["#b9c2c8", "#7c878f"] }, 1);
-    p.rect(sx + 4, sy + 9, 12, 1.5, "rgba(40,50,60,0.4)");
-  }
-  p.box(x + w - 44, y + 6, 16, 10, "#e9e4d8", 2);
-  p.box(x + w - 42, y + 7, 6, 8, "#c9c1ad", 2);
-  p.box(x + w - 24, y + 5, 18, 13, "#f4f1ea", 1);
-  p.rect(x + w - 15.5, y + 5, 1, 13, "rgba(60,60,60,0.35)");
+  guardDesk(p, x, y, w);
   p.glow(x + 34, y - 10, 50, "#cfe6ff", 0.2, 0.7);
 }
 
-/** A white trough planter of snake plants: stiff upright leaves with pale edges. */
-export function snakePlanter(p: Paint, x: number, y: number, w: number) {
-  p.contact(x + w / 2, y + 30, w * 0.55, 6, 0.3);
-  if (p.rich)
-    for (let i = 0, lx = x + 6; lx < x + w - 4; lx += 7, i++) {
-      const h = 26 + hash(i, x) * 22;
-      const lean = (hash(x, i) - 0.5) * 6;
-      const colour = i % 3 === 0 ? "#3d7a43" : i % 3 === 1 ? "#4f8f4a" : "#2f6b3c";
-      p.shape({ x: lx - 3, y: y - h, w: 7, h }, { h: ["#c9c76a", colour, colour, "#c9c76a"] }, (c) => {
-        c.moveTo(lx - 3, y + 4);
-        c.quadraticCurveTo(lx - 3 + lean / 2, y - h / 2, lx + lean, y - h);
-        c.quadraticCurveTo(lx + 3 + lean / 2, y - h / 2, lx + 3.5, y + 4);
-        c.closePath();
-      });
-    }
-  p.box(x, y, w, 26, { v: ["#f6f4ef", "#dcd7cc", "#c6c0b3"] }, 4, 3);
-  p.rect(x + 3, y + 1, w - 6, 1.4, "rgba(255,255,255,0.7)");
-}
+export { snakePlanter } from "./prop-green";
 
 /** Navy carpet, like the strip by the shoe rack at the office door: flat, with a paler inset border. */
 export function navyCarpet(p: Paint, x: number, y: number, w: number, h: number) {
@@ -380,20 +309,6 @@ export function pipeStack(p: Paint, x: number, y: number, length: number, rows =
   }
 }
 
-/** A pallet of stock shrink-wrapped in blue plastic, with pale streaks where the film catches the light. */
-export function wrappedBundle(p: Paint, x: number, y: number, w = 44, h = 36) {
-  p.box(x - 3, y + h - 6, w + 6, 9, { v: ["#b08a5a", "#8a6a42"] }, 1.5, 3);
-  p.box(x, y, w, h - 4, { v: ["#4f8fd5", "#2f6fb5", "#24589a"] }, 5);
-  if (!p.rich) return;
-  p.stroke("rgba(255,255,255,0.35)", 1.2, (c) => {
-    c.moveTo(x + 4, y + 6);
-    c.quadraticCurveTo(x + w / 2, y + 2, x + w - 6, y + 10);
-    c.moveTo(x + 6, y + h - 14);
-    c.quadraticCurveTo(x + w / 2, y + h - 20, x + w - 4, y + h - 12);
-  });
-  sheen(p, x, y, w, h - 4, 0.18);
-}
-
 // ---------------------------------------------------------------------------------------------
 // Roof terrace
 // ---------------------------------------------------------------------------------------------
@@ -446,39 +361,20 @@ export function crazyPaving(p: Paint, x: number, y: number, w: number, h: number
     }
 }
 
-/** A red cushioned metal patio chair seen from above, back away from `facing`. */
-function terraceChair(p: Paint, ox: number, oy: number, facing: "up" | "down" | "left" | "right") {
-  const cx = ox + 13;
-  const cy = oy + 13;
-  p.contact(cx, cy + 10, 13, 4, 0.3);
-  p.box(ox + 2, oy + 2, 22, 22, "#2b2e33", 4);
-  p.box(ox + 4, oy + 4, 18, 18, { v: ["#ef4a3c", "#d0302a", "#a8231f"] }, 4);
-  p.ellipse(cx - 3, cy - 4, 5, 2, "rgba(255,255,255,0.3)");
-  const back = {
-    up: [ox + 2, oy + 20, 22, 8],
-    down: [ox + 2, oy - 2, 22, 8],
-    left: [ox + 20, oy + 2, 8, 22],
-    right: [ox - 2, oy + 2, 8, 22],
-  }[facing];
-  p.box(back[0]!, back[1]!, back[2]!, back[3]!, { v: ["#e0392f", "#9e201c"] }, 3);
-}
-
 /** A round glass patio table with a little potted plant, four red chairs round it. */
 export function terraceSet(p: Paint, x: number, y: number) {
-  for (const [dx, dy, facing] of [
-    [-13, -46, "down"],
-    [-13, 20, "up"],
-    [-48, -13, "right"],
-    [22, -13, "left"],
-  ] as const)
-    stamp(p, `terrace-chair-${facing}`, x + dx, y + dy, 26, 26, (q, ox, oy) => terraceChair(q, ox, oy, facing));
-  p.contact(x, y + 8, 26, 6, 0.28);
-  p.ellipse(x, y, 22, 18, "rgba(40,48,52,0.85)");
-  p.ellipse(x, y - 1, 20, 16, { v: ["rgba(170,205,215,0.75)", "rgba(110,150,160,0.7)"] });
-  p.ellipse(x - 6, y - 7, 8, 3, "rgba(255,255,255,0.35)");
-  p.box(x - 4, y - 4, 8, 7, "#f4f1ea", 1.5);
-  p.ellipse(x - 1, y - 7, 4, 3, "#4fa66b");
-  p.ellipse(x + 2, y - 9, 3, 2.5, "#3f8f5a");
+  const chair = (dx: number, dy: number, facing: "up" | "down" | "left" | "right") => {
+    p.contact(x + dx, y + dy + 17, 15, 5, 0.3);
+    stamp(p, `terrace-chair-${facing}`, x + dx - 20, y + dy - 26, 40, 50, (q, ox, oy) =>
+      shellChair(q, ox + 20, oy + 26, facing, "body", PATIO_CHAIR),
+    );
+  };
+  // Back to front, so the table hides what stands behind it and the near chair hides the table.
+  chair(0, -28, "down");
+  chair(-34, 2, "right");
+  chair(34, 2, "left");
+  glassTable(p, x, y);
+  chair(0, 32, "up");
 }
 
 /** A walkway of reddish timber deck boards laid across its length, with edge boards. */
@@ -509,61 +405,13 @@ export function hoseCabinet(p: Paint, x: number, y: number) {
 // ---------------------------------------------------------------------------------------------
 
 /**
- * A run of light-wood bench desk through a row of desks (each desk still paints its own top over
- * it), its ends rounded off, a frosted glass modesty screen along the front: the chairs sit behind
- * the run, facing the room (v2.43).
+ * A run of light-wood bench desk through a row of desks anchored on `y` (each desk paints its own
+ * things on it): the chairs sit behind the run, facing the room (v2.43).
  */
-export function deskRun(p: Paint, x0: number, x1: number, y: number) {
-  const top = y - 60;
-  p.shadow(x0, top, x1 - x0, 36, 4);
-  p.shape({ x: x0, y: top, w: x1 - x0, h: 38 }, { v: ["#efe2c6", "#dcc69e", "#c9b087"] }, (c) => {
-    c.moveTo(x0 + 18, top);
-    c.lineTo(x1 - 18, top);
-    c.quadraticCurveTo(x1, top, x1, top + 18);
-    c.quadraticCurveTo(x1, top + 34, x1 - 18, top + 36);
-    c.quadraticCurveTo((x0 + x1) / 2, top + 42, x0 + 18, top + 36);
-    c.quadraticCurveTo(x0, top + 34, x0, top + 18);
-    c.quadraticCurveTo(x0, top, x0 + 18, top);
-    c.closePath();
-  });
-  // The frosted screen hung along the front edge and its steel bottom rail.
-  const screen = top + 38;
-  p.box(x0 + 14, screen, x1 - x0 - 28, 10, "rgba(215,232,238,0.55)", 2);
-  p.rect(x0 + 14, screen + 9.4, x1 - x0 - 28, 1.6, STEEL);
-  if (p.rich) for (let sx = x0 + 60; sx < x1 - 30; sx += 96) p.rect(sx, screen, 1.4, 10, "rgba(120,140,150,0.5)");
-}
+export const deskRun = (p: Paint, x0: number, x1: number, y: number) => benchRun(p, x0, x1, y - 58);
 
-/** A small round blue office bin. */
-export function blueBin(p: Paint, x: number, y: number) {
-  p.contact(x, y + 12, 9, 3, 0.3);
-  p.box(x - 7, y - 4, 14, 16, { h: ["#1f78a8", "#3aa0d0", "#1a6a96"] }, [2, 2, 5, 5]);
-  p.ellipse(x, y - 4, 7, 2.6, "#155a80");
-}
-
-/**
- * A screen of light-wood slats across the floor (`x0` to `x1`, feet on `y`), as in the office photos:
- * a row of tall light-wood posts with gaps between, a potted plant every few slats at their feet.
- */
-export function slatScreen(p: Paint, x0: number, x1: number, y: number, h = 80) {
-  p.contact((x0 + x1) / 2, y, (x1 - x0) / 2, 6, 0.26);
-  p.rect(x0, y - 3, x1 - x0, 4, "#8a6a48");
-  for (let x = x0, i = 0; x + 10 <= x1; x += 22, i++) {
-    p.box(x, y - h, 11, h, { h: ["#c4955f", "#e6c595", "#b88552"] }, 2);
-    p.rect(x + 2, y - h, 7, 1.6, "rgba(255,255,255,0.4)");
-    p.rect(x, y - 6, 11, 6, "rgba(60,40,20,0.18)");
-  }
-}
-
-/** Glass partition along a wall: panes between steel posts, with the office's red dot decals. */
-export function glassWall(p: Paint, x0: number, x1: number, y: number, h = 50) {
-  p.box(x0, y - h, x1 - x0, h, "rgba(200,228,238,0.32)", 2);
-  p.rect(x0, y - h, x1 - x0, 2, STEEL);
-  p.rect(x0, y - 3, x1 - x0, 3, STEEL_DARK);
-  for (let px = x0; px <= x1; px += 120) p.rect(px - 1.5, y - h, 3, h, STEEL);
-  if (!p.rich) return;
-  for (let dx = x0 + 14; dx < x1 - 6; dx += 22) p.ellipse(dx, y - h * 0.48, 3.4, 3.4, rgba("#d9343a", 0.75));
-  sheen(p, x0, y - h, x1 - x0, h, 0.12);
-}
+/** A small round blue office bin with paper in it. */
+export const blueBin = (p: Paint, x: number, y: number) => bin(p, x, y + 12, 15, 18, "#3a9bd0", false);
 
 /** The red and grey patterned carpet by the stairs: flat grey pile with a sparse grid of red dashes. */
 export function patternCarpet(p: Paint, x: number, y: number, w: number, h: number) {

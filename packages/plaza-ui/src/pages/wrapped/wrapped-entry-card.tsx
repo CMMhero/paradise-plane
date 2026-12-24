@@ -52,7 +52,7 @@ export function WrappedEntryCard({ className }: { className?: string }) {
               {saved.year}
               <span className="text-13 text-secondary">
                 {" "}
-                · {PERSONAS[saved.persona].emoji} {PERSONAS[saved.persona].title} · level {saved.level}
+                · {PERSONAS[saved.persona].title} · level {saved.level}
               </span>
             </span>
             <Button asChild size="sm" variant="outline">

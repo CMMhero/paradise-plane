@@ -529,7 +529,7 @@ export const ProfileBlockData = z.discriminatedUnion("key", [
     /** The lobby pet they walk with, as words (`Cat`); null without one. */
     pet: z.string().nullable(),
   }),
-  /** Showcase cards with their art: the cards they pinned, else their rarest. At most `PROFILE_CARDS_MAX`. */
+  /** Showcase cards with their art: their rarest cards. At most `PROFILE_CARDS_MAX`. */
   z.object({
     key: z.literal("cards"),
     cards: z.array(

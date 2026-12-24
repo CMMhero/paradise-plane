@@ -1,4 +1,4 @@
-import type { SapAnswer, SapDailyCard, SapTrack } from "@plaza/contracts";
+import type { SapAnswer, SapArea, SapDailyCard, SapPracticeNext, SapRunRequest, SapTrack } from "@plaza/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   fetchSapDaily,
@@ -6,6 +6,8 @@ import {
   fetchSapProgress,
   postDailyAnswer,
   postPracticeAnswer,
+  postRunStep,
+  putSapArea,
   SAP_DAILY_KEY,
   SAP_PROGRESS_KEY,
   SapLabRequestError,
@@ -56,5 +58,41 @@ export function usePracticeAnswer(track: SapTrack) {
       void client.invalidateQueries({ queryKey: ACHIEVEMENTS_KEY });
       client.removeQueries({ queryKey: ["sap-lab", "practice", track], exact: false, type: "inactive" });
     },
+  });
+}
+
+/** One decision of a process run. The returned run goes into the card or the practice item it belongs to. */
+export function useRunStep(track?: SapTrack) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (step: SapRunRequest) => postRunStep(step),
+    onSuccess: (run, { mode }) => {
+      if (mode === "daily") {
+        client.setQueryData<SapDailyCard>(
+          SAP_DAILY_KEY,
+          (card) =>
+            card && {
+              ...card,
+              items: card.items.map((entry) => (entry.view.id === run.item_id ? { ...entry, run } : entry)),
+            },
+        );
+      } else {
+        client.setQueriesData<SapPracticeNext>({ queryKey: ["sap-lab", "practice", track] }, (next) =>
+          next?.item?.id === run.item_id ? { ...next, run } : next,
+        );
+      }
+    },
+    onError: (error, { mode }) => {
+      if (mode === "daily" && error instanceof SapLabRequestError)
+        void client.invalidateQueries({ queryKey: SAP_DAILY_KEY });
+    },
+  });
+}
+
+export function useSapArea() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (area: SapArea) => putSapArea(area),
+    onSuccess: (card) => client.setQueryData(SAP_DAILY_KEY, card),
   });
 }

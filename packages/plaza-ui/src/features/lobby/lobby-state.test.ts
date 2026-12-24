@@ -66,6 +66,41 @@ describe("applyEvent", () => {
     expect(applyEvent(state, { kind: "leave", sub: "c" }, 7)).toBe("none");
   });
 
+  test("a chat line keeps the bubble its sender wore; the plain one adds nothing", () => {
+    const state = seeded();
+    const say = (id: string) => ({
+      kind: "chat" as const,
+      id,
+      sub: "b",
+      name: "B",
+      text: "hi",
+      at: "2026-12-23T00:00:00.000Z",
+    });
+    expect(applyEvent(state, say("1"), 10)).not.toHaveProperty("chat.bubble");
+    const worn = { ...DEFAULT_AVATAR, chat_bubble: "gold" as const };
+    applyEvent(state, { kind: "update", person: person("b", 200, 200, { avatar: worn }) }, 20);
+    expect(applyEvent(state, say("2"), 30)).toMatchObject({
+      chat: { bubble: { style: "gold", colour: DEFAULT_AVATAR.color } },
+    });
+  });
+
+  test("someone arriving plays from when they came in; people already here, back again or updated do not", () => {
+    const state = createLobbyState(lounge);
+    const people = [person("a", 100, 100, { arrived: 50_000 }), person("b", 200, 200, { arrived: 20_000 })];
+    // This browser's clock is 1000 s behind the server's.
+    applyEvent(state, { kind: "snapshot", you: "a", people, muted_until: null, t: 50_030 }, 49_030);
+    expect(state.people.get("a")!.arrival).toEqual({ x: 100, y: 100, at: 49_000 });
+    expect(state.people.get("b")!.arrival).toBeNull();
+    applyEvent(state, { kind: "join", person: person("c", 300, 300, { arrived: 60_000 }), t: 60_000 }, 59_000);
+    const { arrival } = state.people.get("c")!;
+    expect(arrival).toEqual({ x: 300, y: 300, at: 59_000 });
+    applyEvent(state, { kind: "update", person: person("c", 0, 0, { arrived: 60_000 }) }, 59_100);
+    expect(state.people.get("c")!.arrival).toBe(arrival);
+    // Reconnected: the server says nothing about arriving.
+    applyEvent(state, { kind: "join", person: person("d", 300, 300), t: 61_000 }, 60_000);
+    expect(state.people.get("d")!.arrival).toBeNull();
+  });
+
   test("update keeps position and bubble, takes the rest", () => {
     const state = seeded();
     applyEvent(state, { kind: "tick", moves: [{ sub: "b", x: 250, y: 260 }] }, 50);

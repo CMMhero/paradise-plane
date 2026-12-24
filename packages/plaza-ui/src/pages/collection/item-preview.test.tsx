@@ -3,9 +3,15 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vite-plus/test";
 import { ItemPreview, showcaseSubject, splitLook, type PreviewSubject } from "./item-preview";
-import { moved, pinErrorMessage, toggled } from "./use-showcase-pins";
-import { achievementDetail, coverDetail, styleDetail, topTier, trophyDetail } from "./detail-data";
-import { ApiError } from "../../features/common/http";
+import {
+  achievementDetail,
+  achievementSubject,
+  coverDetail,
+  rewardSubject,
+  styleDetail,
+  topTier,
+  trophyDetail,
+} from "./detail-data";
 
 const html = (subject: PreviewSubject, extra: { locked?: boolean; size?: "chip" | "tile" | "large" } = {}) =>
   renderToStaticMarkup(
@@ -31,19 +37,27 @@ describe("ItemPreview draws the real thing for each kind", () => {
     expect(html({ kind: "look", id: "hat:crown" })).toContain("<canvas");
     expect(html({ kind: "look", id: "broken" })).not.toContain("<canvas");
   });
+  test("gadget: the item's own art, not an emoji", () => {
+    expect(html({ kind: "look", id: "gadget:rubber-duck" })).toContain('data-item-art="rubber-duck"');
+    expect(html({ kind: "look", id: "gadget:hoverboard" })).toContain('data-item-art="unknown"');
+  });
   test("cover, medal and trophy", () => {
     expect(html({ kind: "cover", id: "leather" })).toContain('data-cover="leather"');
-    expect(html({ kind: "medal", emoji: "⏰", tone: "80" })).toContain("⏰");
+    const medal = html({ kind: "medal", code: "tepat-waktu", tone: "80" });
+    expect(medal).toContain('data-medal-art="tepat-waktu" data-metal="silver"');
+    expect(html({ kind: "medal", code: "tepat-waktu", tone: "80" }, { locked: true })).not.toContain("grayscale");
+    expect(html({ kind: "pack", pack: "god" })).toContain('data-kind="god"');
+    expect(html({ kind: "item_pack", pack: "gadget" })).toContain('data-kind="gadget"');
     expect(html({ kind: "trophy", tone: "gold" })).toContain("gold cup");
   });
   test("card: the real card face for a known pinned ref, the plain plate for an unknown or retired id", () => {
     const card = SERIES_1[0]!;
-    const real = html({ kind: "card", emoji: "🃏", id: `${card.id}:holo` }, { size: "chip" });
+    const real = html({ kind: "card", id: `${card.id}:holo` }, { size: "chip" });
     expect(real).toContain(`data-card-thumb="${card.id}"`);
     expect(real).toContain("tcg-ed-holo");
-    const gone = html({ kind: "card", emoji: "🃏", id: "S0-404:foil" }, { size: "chip" });
+    const gone = html({ kind: "card", id: "S0-404:foil" }, { size: "chip" });
     expect(gone).not.toContain("data-card-thumb");
-    expect(gone).toContain("🃏");
+    expect(gone).toContain("data-card-back");
   });
   test("locked: dimmed, grey, with a lock, but still drawn", () => {
     const out = html({ kind: "border", id: "flame" }, { locked: true });
@@ -67,40 +81,25 @@ describe("helpers", () => {
     expect(splitLook("hat")).toBeNull();
   });
   test("showcaseSubject maps every pinned kind to a preview", () => {
-    const base = { emoji: "🏆", tone: "gold" };
+    const base = { tone: "gold" };
     expect(showcaseSubject({ ...base, kind: "border", art: "flame" })).toEqual({ kind: "border", id: "flame" });
     expect(showcaseSubject({ ...base, kind: "look", art: "hat:crown" })).toEqual({ kind: "look", id: "hat:crown" });
     expect(showcaseSubject({ ...base, kind: "cover", art: "gold" })).toEqual({ kind: "cover", id: "gold" });
     expect(showcaseSubject({ ...base, kind: "trophy", art: null })).toEqual({ kind: "trophy", tone: "gold" });
     expect(showcaseSubject({ ...base, kind: "card", art: "S1-001", ref: "S1-001:foil", finish: "foil" })).toEqual({
       kind: "card",
-      emoji: "🏆",
       id: "S1-001:foil",
       finish: "foil",
     });
-    expect(showcaseSubject({ ...base, kind: "achievement", art: null })).toEqual({
+    expect(showcaseSubject({ ...base, kind: "achievement", art: null, ref: "beres:160" })).toEqual({
       kind: "medal",
-      emoji: "🏆",
-      tone: "160",
+      code: "beres",
+      tone: "gold",
     });
-  });
-  test("toggled adds, removes and stops at the cap; moved reorders inside the bounds", () => {
-    const a = { kind: "card", ref: "a" } as const;
-    const b = { kind: "badge", ref: "b" } as const;
-    const c = { kind: "trophy", ref: "c" } as const;
-    const d = { kind: "look", ref: "d" } as const;
-    expect(toggled([a], b)).toEqual([a, b]);
-    expect(toggled([a, b], a)).toEqual([b]);
-    expect(toggled([a, b, c], d, 3)).toEqual([a, b, c]);
-    expect(toggled([a, b, c], d)).toEqual([a, b, c, d]);
-    expect(moved([a, b, c], 0, 1)).toEqual([b, a, c]);
-    expect(moved([a, b, c], 2, 1)).toEqual([a, b, c]);
-    expect(moved([a, b, c], 0, -1)).toEqual([a, b, c]);
-  });
-  test("pin errors", () => {
-    expect(pinErrorMessage(new ApiError(409, "not_owned"))).toContain("no longer yours");
-    expect(pinErrorMessage(new ApiError(429, null))).toContain("Too many");
-    expect(pinErrorMessage(new Error("x"))).toContain("Could not update");
+    expect(showcaseSubject({ ...base, kind: "item", art: "rubber-duck" })).toEqual({
+      kind: "look",
+      id: "gadget:rubber-duck",
+    });
   });
 });
 
@@ -121,18 +120,31 @@ describe("detail data", () => {
     unit: "items",
     value: 3,
   };
-  test("an achievement's show-off ref is its best earned tier; none earned means no ref", () => {
+  test("an achievement's best tier is the highest earned; none earned is owned false", () => {
     const earned = { ...base, tiers: tiers(true, true, false), hidden: false };
     expect(topTier(earned)).toBe(80);
-    expect(achievementDetail(earned).show).toEqual({ kind: "achievement", ref: "x:80" });
-    expect(achievementDetail({ ...earned, tiers: tiers(false, false, false) }).show).toBeNull();
+    expect(achievementDetail(earned).owned).toBe(true);
+    expect(achievementDetail({ ...earned, tiers: tiers(false, false, false) }).owned).toBe(false);
+  });
+  test("the medal: the best tier held, a ring to the next one, and the first tier while nothing is earned", () => {
+    const some = { ...base, tiers: tiers(true, false, false), hidden: false };
+    expect(achievementSubject(some, "ring")).toMatchObject({ code: "x", tone: "40", progress: 3 / 20 });
+    expect(achievementSubject(some)).toMatchObject({ progress: null });
+    const none = { ...base, tiers: tiers(false, false, false), hidden: true };
+    expect(achievementSubject(none, "ring")).toMatchObject({ tone: "40", secret: true, progress: null });
+  });
+  test("a season reward is the thing itself", () => {
+    expect(rewardSubject({ reward: "pack:premium:1", rank: 2 })).toEqual({ kind: "pack", pack: "premium" });
+    expect(rewardSubject({ reward: "items:style:2", rank: 2 })).toEqual({ kind: "item_pack", pack: "style" });
+    expect(rewardSubject({ reward: "border:season-podium", rank: 3 })).toEqual({ kind: "border", id: "season-podium" });
+    expect(rewardSubject({ reward: "trophy", rank: 3 })).toEqual({ kind: "trophy", tone: "bronze" });
   });
   test("a secret achievement stays secret until earned", () => {
     const locked = achievementDetail({ ...base, tiers: tiers(false, false, false), hidden: true });
     expect(locked.title).toBe("Secret achievement");
     expect(locked.more).toEqual([]);
   });
-  test("style, cover and trophy details carry their showcase refs", () => {
+  test("style, cover and trophy details carry their badges and owned state", () => {
     const item = {
       id: "flame",
       name: "Flame",
@@ -145,7 +157,6 @@ describe("detail data", () => {
       grandfathered: false,
       animated: true,
     };
-    expect(styleDetail("border", item).show).toEqual({ kind: "border", ref: "flame" });
     expect(styleDetail("border", item).badges).toEqual(["Worn", "Animated"]);
     expect(coverDetail({ id: "gold", name: "Gold", unlocked: false, requirement: "Soon" }, false).owned).toBe(false);
     expect(
@@ -156,7 +167,7 @@ describe("detail data", () => {
         score: 10,
         division: null,
         awarded_at: "2026-12-31T00:00:00+00:00",
-      }).show,
-    ).toEqual({ kind: "trophy", ref: "trophy_division_season:2026-Q4" });
+      }).owned,
+    ).toBe(true);
   });
 });

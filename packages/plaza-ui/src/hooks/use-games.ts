@@ -12,7 +12,7 @@ export function useGames() {
 export type CardFor<G extends GameId> = {
   today: Extract<GameToday, { game: G }>;
   stats: GameCard["stats"];
-} & Pick<GameCard, "xp" | "pay" | "xp_left">;
+} & Pick<GameCard, "xp" | "pay">;
 
 /** One game's card from the shared `/api/games` query. */
 export function useGame<G extends GameId>(game: G) {
@@ -29,12 +29,7 @@ export function useGameMove<G extends GameId>(game: G) {
     onSuccess: (card) => {
       client.setQueryData<GamesResponse>(GAMES_KEY, (data) =>
         data
-          ? {
-              // What is left to earn is shared by every game, so all cards take it from this answer.
-              games: data.games.map((entry) =>
-                entry.today.game === card.today.game ? card : { ...entry, xp_left: card.xp_left },
-              ),
-            }
+          ? { games: data.games.map((entry) => (entry.today.game === card.today.game ? card : entry)) }
           : { games: [card] },
       );
       if (card.today.status === "won" || card.today.status === "lost") {

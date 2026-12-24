@@ -1,6 +1,7 @@
 import type { ItemPlay } from "@plaza/contracts";
 import {
   CRADLE,
+  HT,
   JUGGLE_COLOURS,
   paintAngklungFrame,
   paintBeanbag,
@@ -10,6 +11,7 @@ import {
   paintCradleFrame,
   paintDiabolo,
   paintHardBall,
+  paintHt,
   paintKen,
   paintPoiHead,
   paintPopped,
@@ -118,6 +120,7 @@ const juggle = toy<Juggle>({
     beat: 0,
     dropped: 0,
   }),
+  due: (rig, _, now) => rig.since > 0.45 && offBeat((now - rig.start) / 1000, BEAT * 2) < 0.12,
   next: (rig, s, now) => {
     const { combo } = rig;
     if (s.dropped > 0) return { step: 1, level: 1, grade: 1 };
@@ -286,6 +289,11 @@ const lato = toy<Lato>({
   ms: 2_600,
   still: false,
   make: () => ({ a: 0, w: 0, clack: 0, gap: 0.32, pump: spring(0), wob: spring(0), seen: 0, full: false }),
+  // On a clack, but no more than three times a second.
+  due: (rig, s, now) => {
+    const since = (now - s.clack) / 1000;
+    return rig.since > 0.34 && (Math.min(since, Math.abs(s.gap - since)) < s.gap * 0.25 || rig.since > 1);
+  },
   next: (rig, s, now) => {
     const { step, level } = rig.combo;
     const since = (now - s.clack) / 1000;
@@ -981,6 +989,8 @@ const bouncy = toy<Bouncy>({
   ms: 3_200,
   still: false,
   make: () => ({ y: 0, v: 0, x: 0, free: false, squash: spring(0), roll: 0, slap: 9 }),
+  // Back up at the hand.
+  due: (rig, s) => rig.since > 0.3 && ((Math.abs(s.y - rig.R.y) < 14 && Math.abs(s.v) < 60) || rig.since > 1.4),
   next: (rig, s) => {
     const { step, level } = rig.combo;
     // Catching it on the way down keeps the height; swatting at nothing loses some.
@@ -1221,6 +1231,13 @@ const slime = toy<Slime>({
     ctx.beginPath();
     ctx.moveTo(L.x, y + lobe * 0.75);
     ctx.quadraticCurveTo(cx, y + sag + waist * 1.2, R.x, y + lobe * 0.75);
+    ctx.stroke();
+    // Wet along the top, over each hand and thin across the middle.
+    ctx.strokeStyle = "rgba(255,255,255,0.75)";
+    ctx.lineWidth = Math.max(0.35, waist * 0.22);
+    ctx.beginPath();
+    ctx.moveTo(L.x + lobe * 0.9, y - lobe * 0.34);
+    ctx.quadraticCurveTo(cx, y + sag - waist * 1.15, cx + (R.x - cx) * 0.35, y + sag * 0.7 - waist * 0.75);
     ctx.stroke();
     if (waist > 1.4) slimeFace(ctx, cx, y + sag * 0.55 - 0.4, Math.min(0.62, waist * 0.13));
     rig.grip(ctx, 0, 2);
@@ -1507,6 +1524,128 @@ const POI_TRAIL = ["60,224,208", "255,95,180"].map((rgb) =>
   Array.from({ length: 7 }, (_, i) => `rgba(${rgb},${(0.62 * (1 - i / 7)).toFixed(3)})`),
 );
 
+// ---------------------------------------------------------------------------------------------
+// The walkie talkie: up to the mouth, the key down, a line, the key up, and it goes back. A press says a
+// line of the catalog's over the head and makes a squelch; no voice, nothing recorded, nothing sent
+// but the press itself. Every other one in the room hears the same press and crackles.
+// ---------------------------------------------------------------------------------------------
+
+/** The key goes down, and up again, seconds into a press. */
+export const HT_KEY = 0.34;
+export const HT_OFF = 1.55;
+/** The last one to talk, for the others in the room to hear. */
+const air = { sub: "", room: "", at: -Infinity };
+/** How strongly one hears the room's last talk at `now`, 0..1: nobody hears their own. */
+export function airOf(rig: Pick<Rig, "sub" | "room" | "now">): number {
+  if (air.sub === rig.sub || air.room !== (rig.room?.id ?? air.room)) return 0;
+  const t = (rig.now - air.at) / 1000 - HT_KEY - 0.08;
+  return hump(t, 0, 0.1, HT_OFF - HT_KEY, HT_OFF - HT_KEY + 0.2);
+}
+const HT_UP = (c: Ctx) => paintHt(c);
+const HT_IN = (c: Ctx) => paintHt(c, true);
+/** Sizes: a real one is nearly a forearm long. */
+const HT_SIZE = SIZE * 1.18;
+
+const radio = toy<{ keyed: boolean; heard: number; hiss: number }>({
+  ms: 2_200,
+  make: () => ({ keyed: false, heard: -1, hiss: 0 }),
+  onPress: (rig, s) => {
+    s.keyed = false;
+    air.sub = rig.sub;
+    air.room = rig.room?.id ?? "";
+    air.at = rig.press?.at ?? rig.now;
+  },
+  step: (rig, s) => {
+    const t = rig.since;
+    const down = t >= HT_KEY && t < HT_OFF;
+    if (down !== s.keyed) {
+      s.keyed = down;
+      if (t < HT_OFF + 0.4) {
+        if (down) {
+          click(rig.loud, 0.5);
+          burst(rig.loud, 2_300, 0.13, 0.12, { q: 0.7 });
+        } else {
+          // Let go: the tail of noise and the two-note "over".
+          burst(rig.loud, 2_700, 0.2, 0.13, { q: 0.6 });
+          tone(rig.loud, 1_250, 0.07, { type: "square", vol: 0.025, delay: 0.16 });
+          tone(rig.loud, 940, 0.09, { type: "square", vol: 0.025, delay: 0.24 });
+        }
+      }
+    }
+    const heard = airOf(rig);
+    if (heard > 0.5 && s.heard !== air.at) {
+      s.heard = air.at;
+      for (let i = 0; i < 5; i++)
+        burst(rig.loud * 0.7, 1_500 + chance(`${air.at}:${i}`) * 1_800, 0.05 + 0.05 * (i % 3), 0.07, {
+          q: 0.8,
+          delay: i * 0.21,
+        });
+    }
+    s.hiss = heard;
+  },
+  hold: (_, s) => {
+    s.keyed = true;
+  },
+  pose: (rig, s) => {
+    const t = rig.since;
+    const up = hump(t, 0.02, 0.3, HT_OFF + 0.12, HT_OFF + 0.5);
+    // Down a touch first, then up beside the chin; the elbow stays low.
+    const dip = hump(t, 0, 0.05, 0.06, 0.16);
+    carry(rig, 11, 4 + dip * 1.4);
+    rig.put(1, 8.2, -5.2 + (s.keyed && !rig.reduced ? Math.sin(rig.now / 90) * 0.18 : 0), up);
+    rig.look(10, -10, up * 0.7);
+    rig.crouch = 0.7 * dip;
+    // Someone else calls: it comes up to the ear a little, and the head goes to it.
+    const ear = s.hiss * (1 - up);
+    rig.put(1, 11.4, -1.6, ear * 0.8);
+    rig.look(14, -4, ear * 0.6);
+  },
+  draw: (ctx, rig, s) => {
+    const up = hump(rig.since, 0.02, 0.3, HT_OFF + 0.12, HT_OFF + 0.5);
+    const buzz = rig.reduced ? 0 : s.hiss * Math.sin(rig.now / 24) * 0.25;
+    const x = rig.R.x + rig.dir * (0.9 - up * 0.6) + buzz;
+    const y = rig.R.y - 3.4;
+    const rot = rig.dir * (0.16 - 0.34 * up) + rig.swing.x * 0.6 * (1 - up);
+    stamp(ctx, s.keyed ? "ht:in" : "ht:up", s.keyed ? HT_IN : HT_UP, x, y, HT_SIZE, rot, rig.dir);
+    // The lamp: red while you talk, green in flickers while you listen, a slow blink at rest.
+    const flick = rig.reduced ? 1 : 0.55 + 0.45 * Math.sin(rig.now / 37) * Math.sin(rig.now / 61);
+    const lit = s.keyed ? 1 : s.hiss > 0.05 ? s.hiss * flick : rig.now % 3_200 < 120 && !rig.reduced ? 0.8 : 0.18;
+    const colour = s.keyed ? "#ff4b3e" : "#58e07c";
+    const k = HT_SIZE / 24;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rot);
+    ctx.scale(k * rig.dir, k);
+    ctx.fillStyle = colour;
+    if (lit > 0.3) {
+      ctx.globalAlpha = 0.3 * lit;
+      ctx.beginPath();
+      ctx.arc(HT.lamp[0], HT.lamp[1], 3, 0, TAU);
+      ctx.fill();
+    }
+    ctx.globalAlpha = lit;
+    ctx.beginPath();
+    ctx.arc(HT.lamp[0], HT.lamp[1], 1.05, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+    ctx.globalAlpha = 1;
+    // Waves off the speaker for whoever hears it.
+    if (s.hiss > 0.1 && !rig.reduced) {
+      ctx.strokeStyle = "rgba(88,224,124,0.85)";
+      ctx.lineWidth = 0.7;
+      for (let i = 0; i < 2; i++) {
+        const u = (rig.now / 420 + i / 2) % 1;
+        ctx.globalAlpha = s.hiss * (1 - u) * 0.8;
+        ctx.beginPath();
+        ctx.arc(x, y - 2, 6 + u * 5, rig.dir === 1 ? -0.7 : Math.PI - 0.7, rig.dir === 1 ? 0.7 : Math.PI + 0.7);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    }
+    rig.grip(ctx, 1, 2.2);
+  },
+});
+
 export const TOYS: Partial<Record<ItemPlay, Toy>> = {
   juggle,
   lato,
@@ -1521,6 +1660,7 @@ export const TOYS: Partial<Record<ItemPlay, Toy>> = {
   popper,
   angklung,
   poi,
+  radio,
 };
 /** For the prompt: what a press does. */
 export const TOY_VERBS = {
@@ -1537,4 +1677,5 @@ export const TOY_VERBS = {
   popper: "Pull the cord",
   angklung: "Shake the angklung",
   poi: "Spin the poi",
+  radio: "Talk on the HT",
 } as const;

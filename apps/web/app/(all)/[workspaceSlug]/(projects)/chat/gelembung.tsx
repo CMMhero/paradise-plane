@@ -32,7 +32,7 @@ import { HoverCard } from "@plane/propel/popover";
 import { TOAST_TYPE, setToast } from "@plane/propel/toast";
 import { cn, renderFormattedTime } from "@plane/utils";
 import { MemberProfileTrigger } from "@/components/member-profile";
-import { PlazaName } from "@/components/plaza/plaza-cosmetics";
+import { PlazaName, usePlazaChatBubble } from "@/components/plaza/plaza-cosmetics";
 import { IsiMarkdown } from "@/components/pengumuman/isi-markdown";
 import { KanalPreviewCard, TugasPreviewCard } from "@/components/rujukan-preview";
 import { PratinjauTautanTeks } from "@/components/pratinjau-tautan/kartu";
@@ -206,6 +206,12 @@ export const REAKSI_CEPAT = ["👍", "❤️", "😂", "😮", "😢", "🙏", "
  * tekan lama, dan menu tombol "..." yang muncul saat gelembung diarahkan. */
 type TAksi = { kunci: string; label: string; ikon: LucideIcon; jalankan: () => void; bahaya?: boolean };
 
+/**
+ * Bingkai amber "saya disebut" di luar gelembung Plaza, yang tepinya sudah punya
+ * bentuk sendiri. Di pembungkusnya, supaya garis fokus pemicu menu tetap tampak.
+ */
+const BINGKAI_DISEBUT = { outline: "2px solid var(--border-warning-strong)", outlineOffset: 3, borderRadius: 14 };
+
 type Props = {
   pesan: TPesan;
   dariSaya: boolean;
@@ -277,8 +283,14 @@ export const Gelembung = memo(function Gelembung(props: Props) {
   // kartu dari orang lain tetap netral. Kartu tidak bisa disunting
   // atau dihapus, jadi izin ubah dihitung terpisah dari warnanya.
   const kartu = !dihapus && adalahKartu(pesan);
-  const terang = dariSaya && !dihapus;
-  const bolehUbah = terang && !kartu;
+  const keluar = dariSaya && !dihapus;
+  // Pesan biasa memakai gelembung yang dipilih pengirimnya di lobby Plaza. Di
+  // dalamnya variabel teks, permukaan, dan garis sudah milik gelembung itu, jadi
+  // isinya digambar dengan nada pesan masuk, juga untuk pesan saya sendiri.
+  // Kartu dan pesan terhapus tetap netral.
+  const plaza = usePlazaChatBubble(dihapus || kartu ? null : pesan.pengirim, { mine: dariSaya, tail: akhirKelompok });
+  const terang = keluar && !plaza;
+  const bolehUbah = keluar && !kartu;
   // Nama asli, bukan namaOrang: untuk diri sendiri namaOrang memberi "Anda",
   // padahal teksnya "@NamaSaya". Dulu ini yang membuat sebutan ke saya tidak
   // pernah tersorot.
@@ -335,19 +347,23 @@ export const Gelembung = memo(function Gelembung(props: Props) {
       bahaya: true,
     });
 
+  // Nama pengirim di awal kelompok pesan masuk, seperti WhatsApp. Pesan sistem
+  // (pengirim kosong) sudah bernama lewat kartunya. Pada gelembung Plaza namanya
+  // berdiri di atasnya: gaya nama dibuat untuk latar halaman, bukan untuk neon.
+  const namaPengirim =
+    !dariSaya && awalKelompok && pesan.pengirim ? (
+      <p className={cn("max-w-full truncate text-12 font-semibold text-accent-primary", plaza ? "mb-1" : "mb-0.5")}>
+        <MemberProfileTrigger userId={pesan.pengirim}>
+          <PlazaName userId={pesan.pengirim} className="truncate hover:underline">
+            {namaOrang(pesan.pengirim)}
+          </PlazaName>
+        </MemberProfileTrigger>
+      </p>
+    ) : null;
+
   const isiGelembung = (
     <>
-      {/* Nama pengirim di awal kelompok pesan masuk, seperti WhatsApp. Pesan
-          sistem (pengirim kosong) sudah bernama lewat kartunya. */}
-      {!dariSaya && awalKelompok && pesan.pengirim ? (
-        <p className="mb-0.5 truncate text-12 font-semibold text-accent-primary">
-          <MemberProfileTrigger userId={pesan.pengirim}>
-            <PlazaName userId={pesan.pengirim} className="truncate hover:underline">
-              {namaOrang(pesan.pengirim)}
-            </PlazaName>
-          </MemberProfileTrigger>
-        </p>
-      ) : null}
+      {plaza ? null : namaPengirim}
 
       {/* Kutipan pesan yang dibalas, DI DALAM gelembung supaya terbaca sebagai
           bagian dari pesan ini. Seluruh kutipan satu tombol yang melompat ke
@@ -390,7 +406,7 @@ export const Gelembung = memo(function Gelembung(props: Props) {
           {renderFormattedTime(pesan.created_at)}
           {pesan.disunting ? <span>· {t("chat_ui.edited")}</span> : null}
           {/* Tanda dibaca hanya untuk pesan KELUAR: pesan masuk jelas sudah kita baca. */}
-          {terang ? pesan.sudah_dibaca ? <CheckCheck className="size-3.5" /> : <Check className="size-3.5" /> : null}
+          {keluar ? pesan.sudah_dibaca ? <CheckCheck className="size-3.5" /> : <Check className="size-3.5" /> : null}
         </p>
       ) : null}
     </>
@@ -399,13 +415,15 @@ export const Gelembung = memo(function Gelembung(props: Props) {
   // Gaya Messenger: sudut besar, dan di sisi pengirim sudut bawah dikecilkan
   // sebagai "ekor" pada pesan terakhir tiap kelompok. Pesan di tengah kelompok
   // merapatkan sudut sisi pengirimnya supaya deret pesan terbaca satu blok.
-  const kelasGelembung = cn(
-    "relative block rounded-overlay px-3 py-1.5 text-left",
-    dariSaya
-      ? cn("rounded-br-sm", !awalKelompok && "rounded-tr-sm")
-      : cn("rounded-bl-sm", !awalKelompok && "rounded-tl-sm"),
-    gaya
-  );
+  const kelasGelembung = plaza
+    ? cn(plaza.className, "block text-left")
+    : cn(
+        "relative block rounded-overlay px-3 py-1.5 text-left",
+        dariSaya
+          ? cn("rounded-br-sm", !awalKelompok && "rounded-tr-sm")
+          : cn("rounded-bl-sm", !awalKelompok && "rounded-tl-sm"),
+        gaya
+      );
   const kelasTombolMelayang =
     "flex size-6 items-center justify-center rounded-button text-secondary hover:bg-layer-transparent-hover";
 
@@ -413,7 +431,12 @@ export const Gelembung = memo(function Gelembung(props: Props) {
     <div
       className={cn("group flex max-w-[85%] min-w-0 flex-col sm:max-w-[68%]", dariSaya ? "items-end" : "items-start")}
     >
-      <div className="relative max-w-full">
+      {plaza ? namaPengirim : null}
+      {/* Ekor gelembung Plaza turun di bawah tepinya: beri ruang sebelum baris berikutnya. */}
+      <div
+        className={cn("relative max-w-full", plaza && akhirKelompok && "mb-2")}
+        style={plaza && sayaDisebut ? BINGKAI_DISEBUT : undefined}
+      >
         {dihapus ? (
           <div className={kelasGelembung}>{isiGelembung}</div>
         ) : (
@@ -422,6 +445,8 @@ export const Gelembung = memo(function Gelembung(props: Props) {
           <ContextMenu open={menuBuka} onOpenChange={setMenuBuka}>
             <ContextMenu.Trigger
               tabIndex={0}
+              style={plaza?.style}
+              data-bubble={plaza?.["data-bubble"]}
               className={cn(
                 kelasGelembung,
                 "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-strong",

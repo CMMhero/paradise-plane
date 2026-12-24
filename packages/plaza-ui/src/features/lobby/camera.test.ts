@@ -379,3 +379,25 @@ test("a borrowed zoom is the person's to change, is never saved, and gives the o
   await new Promise((done) => setTimeout(done, 10));
   expect(saved).toEqual([1.8]);
 });
+
+test("a card of any shape is filled: no strip beside or under the room at 100%", () => {
+  for (const id of ["lounge", "hallway", "warehouse", "library"] as const) {
+    const room = roomById(id);
+    for (const [width, height] of [
+      [520, 760],
+      [804, 760],
+      [1168, 760],
+      [1904, 1064],
+    ] as const)
+      for (const at of [
+        { x: 0, y: 0 },
+        { x: room.size.width, y: room.size.height },
+      ]) {
+        const camera = cameraFor(room, { width, height }, at);
+        expect(camera.x, id).toBeGreaterThanOrEqual(0);
+        expect(camera.y, id).toBeGreaterThanOrEqual(0);
+        expect(camera.x + width / camera.scale, id).toBeLessThanOrEqual(room.size.width + 0.01);
+        expect(camera.y + height / camera.scale, id).toBeLessThanOrEqual(room.size.height + 0.01);
+      }
+  }
+});

@@ -12,7 +12,6 @@ import {
   DEFAULT_CARD_FILTER,
   filterSlots,
   isFiltering,
-  seriesOfCard,
   type CardFilter,
   type FilterContext,
 } from "./book-filter";
@@ -107,13 +106,16 @@ describe("filterSlots", () => {
     expect(ids({ finish: ["foil", "rainbow"] })).toEqual(["S2-001:foil", "S2-002:rainbow"]);
   });
 
-  test("collection and series", () => {
+  test("collection", () => {
     expect(new Set(ids({ collection: ["office"] }).map((s) => s.split(":")[0]))).toEqual(new Set(["S1-003", "S1-004"]));
-    expect(ids({ series: ["s2"] }).every((id) => id.startsWith("S2-"))).toBe(true);
-    expect(ids({ series: ["s1"] }).every((id) => id.startsWith("S1-"))).toBe(true);
-    expect(ids({ series: ["s1", "s2"] })).toHaveLength(slots.length);
-    expect(seriesOfCard({ id: "S2-014" })).toBe("s2");
-    expect(seriesOfCard({ id: "weird" })).toBe("s1");
+  });
+
+  test("an old link or saved filter that names a series is read as no filter", () => {
+    expect(cardFilterFromParams(new URLSearchParams("series=s2"))).toEqual(DEFAULT_CARD_FILTER);
+    expect(cardFilterFromStored({ ...DEFAULT_CARD_FILTER, series: ["s2"] })).toEqual(DEFAULT_CARD_FILTER);
+    expect(cardFilterToSearch(DEFAULT_CARD_FILTER, new URLSearchParams("series=s2&tab=cards")).toString()).toBe(
+      "tab=cards",
+    );
   });
 
   test("duplicates are pockets held twice or more", () => {
@@ -155,7 +157,7 @@ describe("filterSlots", () => {
     expect(ids({ owned: "owned", rarity: ["legendary"], finish: ["holo"], duplicates: true })).toEqual(["S1-001:holo"]);
     expect(ids({ owned: "missing", rarity: ["legendary"] })).toEqual([]);
     expect(ids({ collection: ["office"], owned: "owned", q: "cafe", fresh: true })).toEqual(["S1-003:standard"]);
-    expect(ids({ series: ["s2"], rarity: ["epic"], owned: "owned", sort: "name" })).toEqual(["S2-001:foil"]);
+    expect(ids({ rarity: ["epic"], owned: "owned", sort: "name" })).toEqual(["S2-001:foil"]);
   });
 
   test("does not mutate its input", () => {
@@ -199,7 +201,6 @@ describe("url and storage round trip", () => {
     finish: ["holo", "special"],
     edition: ["first", "numbered"],
     collection: ["valves", "office"],
-    series: ["s1"],
     duplicates: true,
     fresh: true,
     sort: "rarity-number",

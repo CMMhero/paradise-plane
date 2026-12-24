@@ -118,7 +118,7 @@ export function ShotProgress({ sequence }: { sequence: Sequence }) {
           />
         ))}
       </div>
-      <span className="shrink-0 text-11 text-secondary tabular-nums">{text}</span>
+      <span className="shrink-0 text-12 text-secondary tabular-nums">{text}</span>
     </div>
   );
 }
@@ -141,7 +141,7 @@ export function ReviewCells({ plan, onRetake }: { plan: Plan; onRetake: (cell: n
           onClick={() => onRetake(i)}
           className="group absolute flex cursor-pointer items-end justify-end rounded-[3px] p-1 outline-none transition-colors duration-150 hover:bg-black/15 focus-visible:ring-2 focus-visible:ring-accent-primary"
         >
-          <span className="flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5 text-11 font-medium text-white opacity-90 group-hover:opacity-100">
+          <span className="flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5 text-12 font-medium text-white opacity-90 group-hover:opacity-100">
             <RotateCcw aria-hidden className="size-3" />
             {i + 1}
           </span>

@@ -12,6 +12,8 @@ import { cn } from "@plane/utils";
 type Props = {
   onClick: () => void;
   disabled?: boolean;
+  /** Hanya ikon di semua lebar; labelnya jadi tooltip dan nama tombol. */
+  iconOnly?: boolean;
   /** Di layar sempit hanya ikon; labelnya tetap terbaca pembaca layar. */
   iconOnlyOnMobile?: boolean;
   size?: "sm" | "lg";
@@ -19,7 +21,14 @@ type Props = {
 };
 
 /** Pemicu modal AI. Keadaan buka/tutup dan modalnya milik pemanggil (komposisi, bukan prop boolean). */
-export function AIWorkItemsButton({ onClick, disabled, iconOnlyOnMobile = false, size = "lg", className }: Props) {
+export function AIWorkItemsButton({
+  onClick,
+  disabled,
+  iconOnly = false,
+  iconOnlyOnMobile = false,
+  size = "lg",
+  className,
+}: Props) {
   const { t } = useTranslation();
   return (
     <Button
@@ -27,10 +36,13 @@ export function AIWorkItemsButton({ onClick, disabled, iconOnlyOnMobile = false,
       size={size}
       onClick={onClick}
       disabled={disabled}
-      className={className}
+      className={cn({ "px-2": iconOnly }, className)}
       prependIcon={<Sparkles />}
+      title={iconOnly ? t("ai_work_items.trigger") : undefined}
     >
-      <span className={cn({ "max-sm:sr-only": iconOnlyOnMobile })}>{t("ai_work_items.trigger")}</span>
+      <span className={cn({ "sr-only": iconOnly, "max-sm:sr-only": iconOnlyOnMobile })}>
+        {t("ai_work_items.trigger")}
+      </span>
     </Button>
   );
 }

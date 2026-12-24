@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 const keyOf = (sub: string) => `plaza-lobby:${sub}:fullscreen`;
 
@@ -19,6 +19,9 @@ function remembered(sub: string): boolean {
   }
 }
 
+type KeyboardLock = { lock?: (keys: string[]) => Promise<void>; unlock?: () => void };
+const keyboard = () => (navigator as Navigator & { keyboard?: KeyboardLock }).keyboard;
+
 type OrientationLock = ScreenOrientation & { lock?: (orientation: string) => Promise<void> };
 
 /**
@@ -29,10 +32,20 @@ type OrientationLock = ScreenOrientation & { lock?: (orientation: string) => Pro
  * API is missing or refused (iOS Safari), the fixed layer alone does the job. The choice is
  * remembered per person; on the next visit the fixed layer comes back (browsers only allow the
  * API after a tap).
+ *
+ * Esc belongs to the topmost open layer first (a panel, a menu), and leaves full screen only when
+ * none is open. In the API's full screen the browser keeps Esc for itself, so it is asked to hand the
+ * key over (Keyboard Lock: Chrome and Edge, where holding Esc still leaves). Elsewhere (Firefox, Safari)
+ * Esc ends the API's full screen whatever we do: `closeTop` then closes the layer, and the fixed layer
+ * stays up. It returns whether something was open.
  */
-export function useFullscreen(sub: string | null) {
+export function useFullscreen(sub: string | null, closeTop: () => boolean) {
   const [on, setOn] = useState(false);
   const native = useRef(false);
+  const latestCloseTop = useRef(closeTop);
+  useLayoutEffect(() => {
+    latestCloseTop.current = closeTop;
+  });
 
   useEffect(() => {
     if (sub && remembered(sub)) setOn(true);
@@ -43,6 +56,7 @@ export function useFullscreen(sub: string | null) {
     remember(sub, false);
     if (native.current && document.fullscreenElement) void document.exitFullscreen().catch(() => {});
     native.current = false;
+    keyboard()?.unlock?.();
     (screen.orientation as OrientationLock | undefined)?.unlock?.();
   }, [sub]);
 
@@ -55,6 +69,9 @@ export function useFullscreen(sub: string | null) {
         .requestFullscreen({ navigationUI: "hide" })
         .then(() => {
           native.current = true;
+          void keyboard()
+            ?.lock?.(["Escape"])
+            .catch(() => {});
           // Phones play better sideways; ignored where locking is not allowed.
           if (window.matchMedia("(pointer: coarse)").matches)
             void (screen.orientation as OrientationLock | undefined)?.lock?.("landscape").catch(() => {});
@@ -67,6 +84,8 @@ export function useFullscreen(sub: string | null) {
     const onChange = () => {
       if (!document.fullscreenElement && native.current) {
         native.current = false;
+        keyboard()?.unlock?.();
+        if (latestCloseTop.current()) return;
         setOn(false);
         remember(sub, false);
       }
@@ -89,6 +108,7 @@ export function useFullscreen(sub: string | null) {
   // Leaving the lobby page ends the API's full screen, not the remembered choice.
   useEffect(
     () => () => {
+      keyboard()?.unlock?.();
       if (native.current && document.fullscreenElement) void document.exitFullscreen().catch(() => {});
     },
     [],

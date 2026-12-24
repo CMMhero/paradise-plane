@@ -199,12 +199,12 @@ export function DailyPackCard() {
           )}
         </div>
         {!status.claimed && (
-          <Button className="shrink-0 max-sm:h-11 max-sm:w-full" disabled={claim.pending} onClick={claim.claim}>
+          <Button className="shrink-0 max-sm:h-11 @max-xl/page:w-full" disabled={claim.pending} onClick={claim.claim}>
             {claim.pending ? "Claiming…" : "Claim pack"}
           </Button>
         )}
         {status.claimed && !status.claimed.opened && (
-          <Button asChild className="shrink-0 max-sm:h-11 max-sm:w-full">
+          <Button asChild className="shrink-0 max-sm:h-11 @max-xl/page:w-full">
             <Link to={href("/collection/open")}>Open it</Link>
           </Button>
         )}

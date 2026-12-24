@@ -3,8 +3,9 @@ import { canvasEpoch, canvasUsable, releaseCanvas, watchCanvas } from "./canvas-
 import { reportOnce } from "./draw-guard";
 import { paintThemeLayer } from "./lobby-theme";
 import { canvasSize, paintRoom, roomHasSky } from "./room-art";
+import { OUTDOOR } from "./room-art-world";
 import { paintSeasonDecor } from "./season-decor";
-import { skyBucket, type Weather } from "./sky";
+import { skyAt, skyBucket, type Weather } from "./sky";
 
 /**
  * The room's still layer, cached at exactly the scale it is shown at (device pixels per lobby unit,
@@ -13,8 +14,9 @@ import { skyBucket, type Weather } from "./sky";
  *
  * - the zoom has settled on a new scale for `SETTLE_MS` (a pinch or a zoom glide repaints once, at
  *   the end, and shows the old layer scaled meanwhile), or
- * - the office sun has moved on a bucket (`skyBucket`, every ten office minutes), in a room the
- *   time of day reaches; windowless rooms keep steady light and never repaint for it, or
+ * - outdoors, the office sun has moved on a bucket (`skyBucket`, every ten office minutes); in a
+ *   room with windows, the lamps came on or went off with the dusk (the sun on its floor is a small
+ *   layer of its own, light-frame.ts); windowless rooms keep steady light and never repaint, or
  * - the viewer picked another Plaza theme (lobby-theme.ts), whose grade is baked in here.
  *
  * A layer never grows past `LAYER_CAPS`: at a bigger zoom it is painted at the cap and scaled up.
@@ -87,7 +89,12 @@ export class RoomLayer implements RoomArt {
   }
 
   private lightKey(now: number, weather: Weather | undefined): string {
-    const light = roomHasSky(this.room) ? skyBucket(now, weather) : "steady";
+    // Indoors the still light is the lamps', on or off with the dusk: the sun has its own layer (light-frame.ts).
+    const light = !roomHasSky(this.room)
+      ? "steady"
+      : OUTDOOR.has(this.room.id)
+        ? skyBucket(now, weather)
+        : `lamps${skyAt(now).lampsOn ? 1 : 0}`;
     const theme = this.options.theme?.() ?? "classic";
     return theme === "classic" ? light : `${light}:${theme}`;
   }

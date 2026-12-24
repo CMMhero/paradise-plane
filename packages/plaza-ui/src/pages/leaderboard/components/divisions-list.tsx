@@ -22,12 +22,12 @@ function DivisionLine({ entry }: { entry: BoardDivision }) {
         </span>
         <span className="truncate text-12 text-secondary">
           {entry.member_count} {entry.member_count === 1 ? "member" : "members"}
-          <span className="hidden sm:inline"> · {entry.xp.toLocaleString("en-US")} XP</span>
+          <span className="hidden @xl/page:inline"> · {entry.xp.toLocaleString("en-US")} XP</span>
         </span>
       </div>
       <span className="flex shrink-0 flex-col items-end leading-tight">
         <span className="text-14 font-semibold tabular-nums">{xpEach(entry.score)}</span>
-        <span className="text-11 text-secondary">XP each</span>
+        <span className="text-12 text-secondary">XP each</span>
       </span>
       <MovementBadge movement={entry.movement} className="w-10 shrink-0" />
     </div>
@@ -45,7 +45,7 @@ export function DivisionsList({ entries, empty }: { entries: BoardDivision[]; em
   return (
     <div className="flex flex-col gap-3">
       <p className="px-1 text-12 text-secondary">Ranked on XP per active member, so a small team can beat a big one.</p>
-      <ol aria-label="Divisions" className="grid grid-cols-1 gap-2 md:grid-cols-2">
+      <ol aria-label="Divisions" className="grid grid-cols-1 gap-2 @2xl/page:grid-cols-2">
         {entries.map((entry) => (
           <li
             key={entry.division.id}

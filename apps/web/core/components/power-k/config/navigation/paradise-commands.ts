@@ -16,6 +16,7 @@ import {
   Link2,
   Megaphone,
   MessageSquare,
+  Sparkles,
   Stamp,
   Target,
   UserCog,
@@ -31,6 +32,7 @@ import type { TPowerKCommandConfig, TPowerKContext } from "@/components/power-k/
 import { handlePowerKNavigate } from "@/components/power-k/utils/navigation";
 // hooks
 import { useCommandPalette } from "@/hooks/store/use-command-palette";
+import { useAturan } from "@/hooks/use-aturan";
 import { useUser } from "@/hooks/store/user";
 import { useNavPersetujuanTerlihat } from "@/plane-web/components/workspace/sidebar/sidebar-item";
 
@@ -39,6 +41,7 @@ export type TPowerKParadiseNavigationCommandKeys =
   | "nav_dashboard_divisi"
   | "nav_stickies"
   | "nav_quick_links"
+  | "nav_changelog"
   | "nav_your_work_calendar"
   | "nav_project_approvals"
   | "open_account_setting";
@@ -78,6 +81,8 @@ export const usePowerKParadiseNavigationCommandsRecord = (): Record<
   const { workspaceSlug } = useParams();
   // Sama dengan menu sidebar: hanya yang punya wewenang memutuskan.
   const persetujuanTerlihat = useNavPersetujuanTerlihat(workspaceSlug?.toString());
+  // Catatan rilis hidup sebagai widget di Home; jumlah rilis 0 (God Mode) mematikannya.
+  const catatanRilis = useAturan().get("CHANGELOG_RELEASES_SHOWN") > 0;
 
   const hasWorkspaceRole = (ctx: TPowerKContext, roles: EUserWorkspaceRoles[]) =>
     inWorkspace(ctx) && allowPermissions(roles, EUserPermissionsLevel.WORKSPACE, slugOf(ctx));
@@ -137,6 +142,16 @@ export const usePowerKParadiseNavigationCommandsRecord = (): Record<
       (ctx) => hasWorkspaceRole(ctx, [EUserWorkspaceRoles.ADMIN]),
       "gb"
     ),
+    // Tidak ada halaman sendiri: catatan rilis adalah widget di Home, jadi perintah ini membuka Home.
+    nav_changelog: {
+      ...workspacePage(
+        "nav_changelog",
+        Sparkles,
+        () => [],
+        (ctx) => isAnyWorkspaceRole(ctx) && catatanRilis
+      ),
+      keywords: ["changelog", "release notes", "what's new", "whats new", "updates", "versions", "catatan rilis"],
+    },
     nav_stickies: workspacePage("nav_stickies", MultipleStickyIcon, () => ["stickies"], isAnyWorkspaceRole, "gt"),
     nav_quick_links: workspacePage("nav_quick_links", Link2, () => ["quick-links"], isAnyWorkspaceRole, "gl"),
     nav_your_work_calendar: workspacePage(

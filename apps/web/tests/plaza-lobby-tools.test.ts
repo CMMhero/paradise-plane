@@ -25,6 +25,7 @@ import {
   paramInboxLobby,
   pengumumanLobby,
   pesanGalatApi,
+  rilisLobby,
   stateLobby,
   stickyLobby,
   tautanLobby,
@@ -495,5 +496,19 @@ describe("hrefKabarLobby", () => {
     expect(hrefKabarLobby(dm, "acme")).toBe("/acme/chat/?dengan=u-2");
     expect(hrefKabarLobby(kabar({}, { field: "cross_division" }), "acme")).toBe("/acme/tugas-lintas-divisi/");
     expect(hrefKabarLobby(kabar({ is_inbox_issue: true }), "acme")).toBe("/acme/notifications/");
+  });
+});
+
+describe("rilisLobby", () => {
+  it("maps release notes to lobby releases and keeps the newest-first order", () => {
+    const hasil = rilisLobby([
+      { id: "b", versi: "2.46.0", tanggal: "2026-12-24", entri: [{ type: "Added", text: "Satu" }] },
+      { id: "a", versi: "2.45.0", tanggal: "", entri: [{ type: "Fixed", text: "Dua" }] },
+    ]);
+    expect(hasil).toEqual([
+      { id: "b", version: "2.46.0", date: "2026-12-24", entries: [{ type: "Added", text: "Satu" }] },
+      { id: "a", version: "2.45.0", date: "", entries: [{ type: "Fixed", text: "Dua" }] },
+    ]);
+    expect(rilisLobby([])).toEqual([]);
   });
 });

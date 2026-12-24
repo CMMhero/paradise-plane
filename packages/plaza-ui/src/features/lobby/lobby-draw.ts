@@ -1,5 +1,6 @@
 import {
   AVATAR_RADIUS,
+  BUBBLE_MS,
   isAway,
   doorSide,
   pomodoroAt,
@@ -13,7 +14,7 @@ import {
   type SeasonId,
 } from "@plaza/contracts";
 import { drawNameText, lobbyNameStyle, lobbyTitle } from "../../components/cosmetics/name-style-canvas";
-import { emoteInfo, gestureOf } from "./emotes";
+import { emoteBody, emoteInfo, gestureOf } from "./emotes";
 import { animateFigure, animInput, type HandTargets } from "./figure-anim";
 import { drawStationPart, type Session } from "./stations";
 import {
@@ -28,23 +29,33 @@ import {
   strideOf,
 } from "./figure-draw";
 import { canvasFont } from "./lobby-font";
+import { arrivalPhase, arrivalShift, drawArriving } from "./arrival-fx";
+import { drawChatBubble, type BubbleScene } from "./bubble-styles";
+import { emoteMaskDown, moodEase, talkOf } from "./figure-masks";
 import { damp } from "./interp";
+import { lerp } from "./procedural";
 import { jumpAge, jumpPose, type JumpPose } from "./jump";
 import { bubbleAt, emoteAt, EMOTE_MS, typingAt, type Camera, type Entry, type Point } from "./lobby-state";
 import type { PhotoCache } from "./photo-cache";
+import { drawCompanionsUntil, stepCompanions } from "./companion-layer";
 import { drawPetFloor, drawPetOverlays, drawPetsUntil } from "./pets-draw";
 import type { PetFrame } from "./pets-layer";
 import { drawCrittersAbove, drawCrittersBelow } from "./critters";
 import { drawInteractOutline, livingTarget, outlined } from "./interact-outline";
 import type { InteractTarget } from "./interact-targets";
+import { drawDrink, drinkInHand, poseDrink, seeDrink, tipHead } from "./drink-hand";
 import { drawLying, drawObjects, drawStatus, restSpotOf, seatPose, tagLift } from "./world-draw";
+import { drawSeatFront } from "./prop-seats";
 import { drawTrainPlace } from "./train-offer";
 import { drawTogetherFx, type PairPose } from "./together";
 import { drawPlasters } from "./world-office-kit";
-import { darkness, drawAirborne, drawDarkness, throwPlane } from "./world-fx";
+import { blindsAt, darkness, drawAirborne, drawDarkness, throwPlane } from "./world-fx";
+import { castAt, sunlit } from "./light-cast";
+import { beginLight, drawSunlit } from "./light-frame";
 import { drawSayings } from "./world-play";
-import type { PetGround } from "./figure-pets";
-import { bindItemFx, drawHeldItem, drawItemFloor, itemFrame, poseItem, poseItemHead } from "./world-items";
+import { HELD_CARD_ID } from "./held-card-toy";
+import { bindItemFx, drawHeldItem, drawItemFloor, itemFrame, itemRunOn, poseItem, poseItemHead } from "./world-items";
+import { canvasSize } from "./room-art";
 import { drawEggsBelow } from "./easter-eggs";
 import { golfPose } from "./minigolf-game";
 import { drawPutter } from "./minigolf-draw";
@@ -56,6 +67,7 @@ import { guarded, trackDepth, unwindTo } from "./draw-guard";
 import { boxInView, figureInView, labelInView, viewBox } from "./cull";
 import { drawSeasonLight, drawSeasonLive } from "./season-decor";
 import { drawThemeLive } from "./lobby-theme";
+import type { CinemaChoices } from "./cinema";
 
 export type DrawPerson = {
   entry: Entry;
@@ -65,8 +77,6 @@ export type DrawPerson = {
   facing: LobbyFacing;
   /** On someone's back: how far up and to the side of the carrier's feet they are drawn. */
   ride?: { dx: number; lift: number };
-  /** Riding: where the floor is under them and the carrier's stride, for their pet trotting along. */
-  petWalk?: PetGround;
   /** On a machine, at a table, reaching for something (stations.ts): `pos` is already where they are drawn. */
   station?: Session;
   /** Who is on their back (drawn with them, in one motion): their own tag goes under their feet, clear of the rider's face. */
@@ -125,6 +135,8 @@ export type Scene = {
   camera: Camera;
   /** Device pixels per CSS pixel. */
   dpr: number;
+  /** A device that cannot keep up: the light leaves out its small touches (frame-pace.ts). */
+  lite?: boolean;
   view: { width: number; height: number };
   people: DrawPerson[];
   doors: DoorSign[];
@@ -140,6 +152,8 @@ export type Scene = {
   /** The target the interaction prompt selected (interact-targets.ts): ringed in the room. */
   interact?: {
     target: InteractTarget | null;
+    /** The mouse is on it: only then is someone asleep outlined (themselves, never their bed). */
+    pointed?: boolean;
     /** The free place at the end of a train near you. */ trainPlace?: Point | null;
   };
   /** The room's cats and dogs this frame (pets-layer.ts), drawn in among the people by `y`. */
@@ -150,6 +164,8 @@ export type Scene = {
   season?: SeasonId | null;
   /** The viewer's Plaza theme (lobby-theme.ts): its grade is in `art`; its moving layer is drawn here. */
   theme?: LobbyThemeId;
+  /** Cinematic mode is on: no hints, rings or prompts, and of the labels only those it keeps (cinema.ts). */
+  cinema?: CinemaChoices | null;
 };
 
 const FOCUS_COLOUR = "#e5533d";
@@ -165,23 +181,13 @@ function ringShare(endsAt: number, plannedMs: number, now: number) {
   return Math.min(1, Math.max(0, (endsAt - now) / plannedMs));
 }
 
-/** Where the floor is for the pet of whoever is being drawn: it stays there when they hop, hang from a bar or bend over. */
-const petGround: PetGround = { drop: 0, dx: 0, turn: 0, stride: null };
-function underPet(drop: number, turn: number, stride: number | null): PetGround {
-  petGround.drop = drop;
-  petGround.turn = turn;
-  petGround.stride = stride;
-  return petGround;
-}
-
 /**
  * Whoever is on `carrier`'s back, drawn in the space their body is in right now: feet at the origin,
  * already hopping, bobbing and leaning with it. So the two never move apart, on any screen.
  */
-function drawRider(ctx: CanvasRenderingContext2D, scene: Scene, rider: DrawPerson, bob: number, ground: PetGround) {
+function drawRider(ctx: CanvasRenderingContext2D, scene: Scene, rider: DrawPerson, bob: number) {
   const swing = rideSwing.get(rider.entry.person.sub);
   if (!swing) return;
-  rider.petWalk = { ...ground, drop: ground.drop + swing.lift + bob, dx: -swing.dx };
   ctx.save();
   ctx.globalAlpha = 1;
   ctx.translate(swing.dx - rider.pos.x, -swing.lift - bob - rider.pos.y);
@@ -200,7 +206,8 @@ function drawCharacter(ctx: CanvasRenderingContext2D, scene: Scene, drawn: DrawP
   const { now, reducedMotion, room } = scene;
   const person: LobbyPerson = entry.person;
   // The presenter's spot is a seat they stand on; a bed or hammock is lying, not sitting.
-  const pose = seatPose(room.seats.find((seat) => seat.id === person.seat));
+  const seat = person.seat === null ? undefined : room.seats.find((one) => one.id === person.seat);
+  const pose = seatPose(seat);
   // On a back the legs hang as they do on a chair.
   const seated = (person.seat !== null && pose !== "stand") || drawn.ride !== undefined;
   const seed = figureSeed(person.sub);
@@ -227,11 +234,27 @@ function drawCharacter(ctx: CanvasRenderingContext2D, scene: Scene, drawn: DrawP
   input.lift = body?.lift ?? 0;
   input.turn = body?.turn ?? 0;
   // The inventory item in their hand (world-items.ts) moves them: standing only, and not mid-workout.
+  // A cup from the machines (drink-hand.ts) waits in the other's place while they play with the item.
+  const cupFree =
+    drinkInHand(person.sub, person.status, now) !== null &&
+    !golf &&
+    !station?.hands &&
+    !drawn.pair?.hands &&
+    !drawn.ride &&
+    !drawn.carrying &&
+    pose !== "lie" &&
+    !itemRunOn(person.sub, now);
   const held =
-    person.carry && !seated && !golf && !station?.hands && (!drawn.pair?.hands || drawn.pair.item)
+    (person.carry || person.card) &&
+    !cupFree &&
+    !seated &&
+    !golf &&
+    !station?.hands &&
+    (!drawn.pair?.hands || drawn.pair.item)
       ? itemFrame({
           sub: person.sub,
-          carry: person.carry,
+          carry: person.carry || HELD_CARD_ID,
+          card: person.card,
           x: pos.x,
           y: pos.y,
           facing,
@@ -243,8 +266,10 @@ function drawCharacter(ctx: CanvasRenderingContext2D, scene: Scene, drawn: DrawP
       : null;
   // With someone beside them the hands are the pair's (together.ts).
   if (held && !drawn.pair?.hands) poseItem(held, input);
+  const cup = cupFree ? poseDrink(person.sub, person.status, facing, seated, now, reducedMotion, input) : null;
   const anim = animateFigure(person.sub, input, seed);
   poseItemHead(held, anim.pose);
+  tipHead(cup, anim.pose);
   // In a bed or hammock, or on the way in or out: drawn lying down instead.
   if (drawLying(ctx, scene, drawn, anim)) return;
   const bob = strideBob(strideOf(anim.pose, walking, now, seed));
@@ -252,6 +277,15 @@ function drawCharacter(ctx: CanvasRenderingContext2D, scene: Scene, drawn: DrawP
   const lean =
     leanFor(person.sub, anim.x, anim.y, scene.dtMs ?? 16, now, reducedMotion || seated) * (1 - (station?.hold ?? 0));
   if (station) drawStationPart(ctx, drawn, "under");
+
+  // The light's shadow of them (and whoever is on their back), before their contact shadow.
+  const tall = (seated ? 34 : 46) + (drawn.carrying ? RIDE_LIFT : 0);
+  if (!drawn.ride && !(station && station.floor <= 0)) {
+    const up = anim.lift + (seated ? 0 : jumpLift(person.sub, now, reducedMotion));
+    ctx.globalAlpha = (isAway(person) ? 0.55 : 1) * (station ? station.floor : 1);
+    castAt(ctx, anim.x, anim.y + R * 0.8, R * 0.62, tall, up, !seated);
+    ctx.globalAlpha = 1;
+  }
 
   ctx.save();
   ctx.translate(anim.x, anim.y);
@@ -267,12 +301,16 @@ function drawCharacter(ctx: CanvasRenderingContext2D, scene: Scene, drawn: DrawP
     if (station) ctx.globalAlpha *= station.floor;
     drawContactShadow(ctx, bob + anim.lift);
   }
-  if (isYou && !drawn.ride && !(station && station.floor <= 0)) {
+  // Your ring marks where you stand: on a seat it would lie round the chair, so it goes as you sit down.
+  if (isYou && !scene.cinema && !drawn.ride && !(station && station.floor <= 0) && anim.pose.sit < 1) {
+    ctx.save();
+    ctx.globalAlpha *= 1 - anim.pose.sit;
     ctx.strokeStyle = scene.accent;
     ctx.lineWidth = 2.5;
     ctx.beginPath();
     ctx.ellipse(0, R * 0.75, R * 1.05, R * 0.4, 0, 0, Math.PI * 2);
     ctx.stroke();
+    ctx.restore();
   }
   if (station) ctx.globalAlpha = isAway(person) ? 0.55 : 1;
 
@@ -305,13 +343,16 @@ function drawCharacter(ctx: CanvasRenderingContext2D, scene: Scene, drawn: DrawP
       seed,
       lean,
       mood: drawn.pair?.mood ?? emoteMood(shown?.emote),
+      talk: talkOf(entry.bubble?.text, entry.bubble ? now - entry.bubble.until + BUBBLE_MS : 0),
+      moodK: shown ? moodEase(shown.age, EMOTE_MS) : 1,
+      maskDown: emoteMaskDown(shown?.emote, shown?.age ?? 0, EMOTE_MS),
       pose: anim.pose,
-      petGround: (drawn.ride && drawn.petWalk) || underPet(up, anim.turn, null),
+      petApart: true,
     });
   // From behind, what they hold is on their far side.
   if (held?.back) drawHeldItem(ctx, held, up);
-  if (drawn.carrying && facing !== "up")
-    drawRider(ctx, scene, drawn.carrying, bob, underPet(up, anim.turn, anim.pose.stride));
+  if (cup?.back) drawDrink(ctx, cup);
+  if (drawn.carrying && facing !== "up") drawRider(ctx, scene, drawn.carrying, bob);
   if (livingTarget(scene.interact?.target ?? null).sub === person.sub)
     outlined(
       ctx,
@@ -324,12 +365,20 @@ function drawCharacter(ctx: CanvasRenderingContext2D, scene: Scene, drawn: DrawP
         : { key: `${person.sub}|${facing}|${seated}`, now },
     );
   else paint(ctx);
-  if (drawn.carrying && facing === "up")
-    drawRider(ctx, scene, drawn.carrying, bob, underPet(up, anim.turn, anim.pose.stride));
+  if (drawn.carrying && facing === "up") drawRider(ctx, scene, drawn.carrying, bob);
+  // A chair seen from behind stands between us and whoever sits in it.
+  if (seated && !drawn.ride && seat) {
+    const m = ctx.getTransform?.();
+    ctx.translate(-anim.x, -anim.y + up);
+    drawSeatFront(ctx, room, seat, anim.pose.sit * 2 - 1, m ? Math.hypot(m.a, m.b) : 2);
+    ctx.translate(anim.x, anim.y - up);
+  }
   if (golf) drawPutter(ctx, golf);
   // Shown to someone beside them (together.ts), it goes where that pose holds it.
   const showing = drawn.pair?.item;
   held?.see();
+  if (cup) seeDrink(cup);
+  if (cup && !cup.back) drawDrink(ctx, cup);
   if (held && !held.back) {
     if (showing) ctx.translate(showing.x, showing.y);
     drawHeldItem(ctx, held, up);
@@ -351,7 +400,8 @@ function drawCharacter(ctx: CanvasRenderingContext2D, scene: Scene, drawn: DrawP
       colour: clock.phase === "focus" ? ROOM_CLOCK_COLOUR : BREAK_COLOUR,
     };
   }
-  if (ring) {
+  const labelled = scene.cinema?.status !== false;
+  if (ring && labelled) {
     ctx.lineCap = "round";
     ctx.lineWidth = 3;
     ctx.strokeStyle = "rgba(0,0,0,0.25)";
@@ -364,7 +414,7 @@ function drawCharacter(ctx: CanvasRenderingContext2D, scene: Scene, drawn: DrawP
     ctx.stroke();
   }
 
-  if (isAway(person)) {
+  if (isAway(person) && labelled) {
     ctx.fillStyle = "#fff";
     ctx.font = canvasFont(scene.font, R * 0.6, 700);
     ctx.textAlign = "left";
@@ -372,7 +422,14 @@ function drawCharacter(ctx: CanvasRenderingContext2D, scene: Scene, drawn: DrawP
     ctx.fillText("zZ", R * 0.6, hy - R * 0.6 + float);
   }
   ctx.restore();
+  if (!drawn.ride) sunlit(ctx, anim.x, anim.y + R * 0.8, tall);
   if (station) drawStationPart(ctx, drawn, "over");
+}
+
+/** How far a hop has them off the floor right now. */
+function jumpLift(sub: string, now: number, reducedMotion: boolean): number {
+  const age = jumpAge(sub, now);
+  return age === null ? 0 : (jumpPose(age, reducedMotion)?.lift ?? 0);
 }
 
 /** Where the feet touch the floor in figure space (`GROUND` in figure-companion.ts). */
@@ -411,30 +468,11 @@ function drawHopGround(ctx: CanvasRenderingContext2D, hop: JumpPose, lift: numbe
   ctx.restore();
 }
 
-/**
- * The small body motion an emote plays, as a lift (units up) and a turn (radians). Smooth, and
- * eased in and out over the emote's first three quarters so it never pops. None for interactions.
- */
+/** The small body motion of the emote playing (`emoteBody`). None for interactions. */
 function emoteMotion(entry: Entry, now: number): { lift: number; turn: number } | null {
   const shown = emoteAt(entry, now);
   if (!shown?.emote) return null;
-  const { motion } = emoteInfo(shown.emote);
-  const phase = shown.age / EMOTE_MS;
-  if (phase > 0.75) return null;
-  // 0 at the start and end of the motion, 1 through the middle.
-  const env = Math.sin(Math.min(1, phase / 0.75) * Math.PI) ** 0.5;
-  switch (motion) {
-    case "bounce":
-      return { lift: Math.abs(Math.sin(shown.age / 110)) * 6 * env, turn: 0 };
-    case "spin":
-      return { lift: 2 * env, turn: Math.sin(shown.age / 90) * 0.35 * env };
-    case "sway":
-      return { lift: 0, turn: Math.sin(shown.age / 160) * 0.2 * env };
-    case "nod":
-      return { lift: Math.max(0, Math.sin(shown.age / 120)) * 3 * env, turn: 0 };
-    case "still":
-      return null;
-  }
+  return emoteBody(emoteInfo(shown.emote).motion, shown.age, EMOTE_MS);
 }
 
 const grip: HandTargets = { lx: 0, ly: 0, rx: 0, ry: 0 };
@@ -464,6 +502,9 @@ export function tagName(name: string): string {
   TAG_NAMES.set(name, cut);
   return cut;
 }
+/** The strip under the action bar, CSS pixels (its height and a little for a phone's safe area). */
+const FRONT_WALL_MAX = 110;
+
 const TAG_NAMES = new Map<string, string>();
 
 /**
@@ -478,6 +519,9 @@ function drawTag(ctx: CanvasRenderingContext2D, scene: Scene, drawn: DrawPerson)
   const raise = ride?.lift ?? drawn.station?.pose.lift ?? 0;
   let pos = ride || raise ? { x: drawn.pos.x + (ride?.dx ?? 0), y: drawn.pos.y - raise } : drawn.pos;
   const person = entry.person;
+  // No tag in this shot: a bubble hangs where the tag would end, just over the head.
+  if (scene.cinema?.tags === false)
+    return pos.y - R * (person.seat || ride ? 1.87 : 2.17) - tagLift(scene.room, person);
   const size = screenUnits(11, scene);
   ctx.font = canvasFont(scene.font, size, 600);
   const badge = person.badge?.emoji || person.badge?.code || "";
@@ -499,11 +543,13 @@ function drawTag(ctx: CanvasRenderingContext2D, scene: Scene, drawn: DrawPerson)
     pos = { x: pos.x + part.side * part.k * Math.max(0, w / 2 + size * 0.15 - part.half), y: pos.y };
   const line = size * 1.6;
   const h = title ? line + sub * 1.25 : line;
-  const top = carrying
-    ? pos.y + R * 1.05
-    : pos.y - R * (person.seat || ride ? 1.87 : 2.17) - h - tagLift(scene.room, person);
+  const above = pos.y - R * (person.seat || ride ? 1.87 : 2.17) - h - tagLift(scene.room, person);
+  const below = pos.y + R * 1.05;
+  // At a machine on the wall it slides down under the feet as they step up (stations.ts `tagBelow`).
+  const down = drawn.station?.def.tagBelow ? drawn.station.pose.hold : 0;
+  const top = carrying ? below : above + (below - above) * down;
   ctx.globalAlpha = isAway(person) ? 0.7 : 1;
-  ctx.fillStyle = isYou ? scene.accent : "rgba(22,24,32,0.72)";
+  ctx.fillStyle = isYou && !scene.cinema ? scene.accent : "rgba(22,24,32,0.72)";
   ctx.beginPath();
   ctx.roundRect(pos.x - w / 2, top, w, h, line / 2);
   ctx.fill();
@@ -521,88 +567,27 @@ function drawTag(ctx: CanvasRenderingContext2D, scene: Scene, drawn: DrawPerson)
     ctx.fillText(title, pos.x, top + line + sub * 0.35);
   }
   ctx.globalAlpha = 1;
-  return top;
+  return down > 0 ? above + h : top;
 }
 
-function wrap(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
-  const lines: string[] = [];
-  let line = "";
-  for (const word of text.split(/\s+/)) {
-    const next = line ? `${line} ${word}` : word;
-    if (line && ctx.measureText(next).width > maxWidth) {
-      lines.push(line);
-      line = word;
-    } else {
-      line = next;
-    }
-  }
-  if (line) lines.push(line);
-  return lines.slice(0, 4);
+/** What they said, or null for the "..." while they type, in the bubble they picked (bubble-styles.ts). */
+function drawBubble(
+  ctx: CanvasRenderingContext2D,
+  scene: Scene,
+  { entry }: DrawPerson,
+  text: string | null,
+  x: number,
+  bottom: number,
+) {
+  const { chat_bubble, color } = entry.person.avatar;
+  bubbleScene.size = screenUnits(12, scene);
+  bubbleScene.width = scene.room.size.width;
+  bubbleScene.font = scene.font;
+  bubbleScene.now = scene.now;
+  bubbleScene.reducedMotion = scene.reducedMotion;
+  drawChatBubble(ctx, bubbleScene, chat_bubble, color, text, x, bottom);
 }
-
-function drawBubble(ctx: CanvasRenderingContext2D, scene: Scene, text: string, x: number, bottom: number) {
-  const size = screenUnits(12, scene);
-  ctx.font = canvasFont(scene.font, size, 400);
-  const lines = wrap(ctx, text, size * 14);
-  const widest = Math.max(...lines.map((line) => ctx.measureText(line).width));
-  const padX = size * 0.7;
-  const padY = size * 0.5;
-  const w = widest + padX * 2;
-  const h = lines.length * size * 1.25 + padY * 2;
-  const left = Math.min(Math.max(x - w / 2, 4), scene.room.size.width - w - 4);
-  const top = bottom - h - size * 0.6;
-  ctx.fillStyle = "#fff";
-  ctx.strokeStyle = "rgba(0,0,0,0.25)";
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.roundRect(left, top, w, h, size * 0.8);
-  ctx.fill();
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(x - size * 0.4, top + h - 0.5);
-  ctx.lineTo(x, top + h + size * 0.5);
-  ctx.lineTo(x + size * 0.4, top + h - 0.5);
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillStyle = "#171717";
-  ctx.textAlign = "left";
-  ctx.textBaseline = "top";
-  lines.forEach((line, i) => ctx.fillText(line, left + padX, top + padY + i * size * 1.25));
-}
-
-/**
- * The "..." bubble over someone typing: three dots that bob one after another (all still, full
- * strength, with reduced motion). Sits where the chat bubble would, above the name tag.
- */
-function drawTyping(ctx: CanvasRenderingContext2D, scene: Scene, x: number, bottom: number) {
-  const size = screenUnits(12, scene);
-  const w = size * 3.4;
-  const h = size * 1.9;
-  const left = Math.min(Math.max(x - w / 2, 4), scene.room.size.width - w - 4);
-  const top = bottom - h - size * 0.6;
-  ctx.fillStyle = "#fff";
-  ctx.strokeStyle = "rgba(0,0,0,0.25)";
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.roundRect(left, top, w, h, h / 2);
-  ctx.fill();
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(x - size * 0.4, top + h - 0.5);
-  ctx.lineTo(x, top + h + size * 0.5);
-  ctx.lineTo(x + size * 0.4, top + h - 0.5);
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillStyle = "#171717";
-  for (let i = 0; i < 3; i++) {
-    const phase = scene.reducedMotion ? 0 : Math.max(0, Math.sin(scene.now / 180 - i * 0.9));
-    ctx.globalAlpha = scene.reducedMotion ? 1 : 0.45 + 0.55 * phase;
-    ctx.beginPath();
-    ctx.arc(left + w / 2 + (i - 1) * size * 0.8, top + h / 2 - phase * size * 0.18, size * 0.22, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.globalAlpha = 1;
-}
+const bubbleScene: BubbleScene = { size: 1, width: 0, font: "", now: 0, reducedMotion: false };
 
 function drawEmote(ctx: CanvasRenderingContext2D, scene: Scene, drawn: DrawPerson, top: number) {
   const emote = shownEmote(drawn, scene.now);
@@ -684,14 +669,30 @@ function drawAreaLabels(ctx: CanvasRenderingContext2D, scene: Scene) {
   }
 }
 
+/** Whoever just came in stands at the spot until their arrival effect lets them go (arrival-fx.ts), tag and all. */
+function holdArrivals(people: DrawPerson[], now: number, reducedMotion: boolean) {
+  for (const one of people) {
+    const { arrival, person } = one.entry;
+    if (!arrival || one.ride || one.station || person.seat) continue;
+    const k = arrivalShift(arrival, person.avatar.arrival, now, reducedMotion);
+    if (k >= 1) continue;
+    // Your own place is held by the canvas already, with the camera on it.
+    if (!one.isYou) one.pos = { x: lerp(arrival.x, one.pos.x, k), y: lerp(arrival.y, one.pos.y, k) };
+    if (k <= 0) one.walking = false;
+  }
+}
+
 /**
  * One frame: the painted room, hints, people back to front, then their tags, bubbles and emotes on
  * top. Every step runs guarded (draw-guard.ts): a painter that throws loses only its own part of
  * the frame, never the rest, and never leaves canvas state behind for the frames after it.
  */
-export function drawScene(ctx: CanvasRenderingContext2D, scene: Scene) {
+export function drawScene(ctx: CanvasRenderingContext2D, shown: Scene) {
+  const { cinema } = shown;
+  const scene = cinema ? { ...shown, interact: undefined, target: null } : shown;
   const { camera, dpr, room, view } = scene;
   const seen = viewBox(camera, view);
+  holdArrivals(scene.people, scene.now, scene.reducedMotion);
   trackDepth(ctx);
   // Anything a painter left saved in an earlier frame (outside a guard) goes before we start.
   unwindTo(ctx, 0);
@@ -720,11 +721,35 @@ export function drawScene(ctx: CanvasRenderingContext2D, scene: Scene) {
     ctx.setTransform(f, 0, 0, f, Math.round(-camera.x * k), Math.round(-camera.y * k));
     ctx.imageSmoothingEnabled = !exact;
     ctx.drawImage(layer.image, 0, 0);
+    // The camera keeps the room's front edge above the action bar: under the bar its front wall
+    // carries on down, instead of an empty strip. Only for that strip, not round a room smaller than the view.
+    const gap = (seen.y1 - room.size.height) * camera.scale;
+    if (gap > 0 && gap <= FRONT_WALL_MAX && camera.y > -1) {
+      const { width, height } = canvasSize(room, layer.scale);
+      const down = Math.ceil(((gap + 2) * dpr) / f);
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(layer.image, 0, height - 2, width, 1, 0, height - 1, width, down);
+      ctx.fillStyle = "rgba(28, 31, 38, 0.32)";
+      ctx.fillRect(0, height - 1, width, down);
+    }
   });
   ctx.imageSmoothingEnabled = false;
   ctx.setTransform(k, 0, 0, k, -camera.x * k, -camera.y * k);
-  guarded(ctx, "area labels", () => drawAreaLabels(ctx, scene));
-  for (const sign of scene.doors)
+  guarded(ctx, "light", () => {
+    beginLight(ctx, {
+      room,
+      now: scene.now,
+      camera,
+      k,
+      dark: darkness(room, scene.now, scene.dtMs ?? 16, scene.reducedMotion),
+      blinds: blindsAt(room, scene.now, scene.reducedMotion),
+      lite: scene.lite ?? false,
+    });
+    drawSunlit(ctx, room, scene.now, scene.reducedMotion, seen);
+  });
+  const signs = cinema?.signs !== false;
+  if (signs) guarded(ctx, "area labels", () => drawAreaLabels(ctx, scene));
+  for (const sign of signs ? scene.doors : [])
     // Room for the sign itself, which hangs beside or over its door.
     if (boxInView(seen, sign.door, 60 + 220 / camera.scale))
       guarded(ctx, "door sign", () => drawDoorSign(ctx, scene, sign));
@@ -761,17 +786,34 @@ export function drawScene(ctx: CanvasRenderingContext2D, scene: Scene) {
   const pets = scene.pets && { ...scene.pets, outlined: livingTarget(scene.interact?.target ?? null).pet, dpr };
   if (pets) guarded(ctx, "pet cushions", () => drawPetFloor(ctx, pets.cushions));
   let pet = 0;
+  // Companions stand where they stand, not where their people do: drawn in among everyone by `y`.
+  let companions: ReturnType<typeof stepCompanions> = [];
+  guarded(ctx, "companions", () => {
+    companions = stepCompanions(scene, seen);
+  });
+  let companion = 0;
   for (const person of people) {
+    guarded(ctx, "companions", () => {
+      companion = drawCompanionsUntil(ctx, companions, companion, person.pos.y);
+    });
     if (pets)
       guarded(ctx, "pets", () => {
         pet = drawPetsUntil(ctx, pets, pet, person.pos.y, scene.accent);
       });
     // Someone on a back is drawn with whoever carries them.
     if (!person.ride && figureInView(seen, person.pos))
-      guarded(ctx, "character", () => drawCharacter(ctx, scene, person));
+      guarded(ctx, "character", () => {
+        const { arrival, person: who } = person.entry;
+        const effect = who.avatar.arrival;
+        const p = arrivalPhase(arrival, effect, scene.now, scene.reducedMotion);
+        if (p === null || !arrival || effect === "none") drawCharacter(ctx, scene, person);
+        else drawArriving(ctx, effect, p, arrival, person.pos, () => drawCharacter(ctx, scene, person));
+      });
   }
   if (pets) guarded(ctx, "pets", () => void drawPetsUntil(ctx, pets, pet, Infinity, scene.accent));
-  for (const person of people) guarded(ctx, "status", () => drawStatus(ctx, scene, person));
+  guarded(ctx, "companions", () => void drawCompanionsUntil(ctx, companions, companion, Infinity));
+  if (cinema?.status !== false)
+    for (const person of people) guarded(ctx, "status", () => drawStatus(ctx, scene, person));
   // Plasters from the first aid kits, on heads (world-office-kit.ts); free while nobody wears one.
   guarded(ctx, "plasters", () => drawPlasters(ctx, people, room, scene.now));
   if (!scene.reducedMotion) guarded(ctx, "together", () => drawTogetherFx(ctx, people, scene.now));
@@ -802,16 +844,17 @@ export function drawScene(ctx: CanvasRenderingContext2D, scene: Scene) {
       }),
     );
   if (pets) guarded(ctx, "pet overlays", () => drawPetOverlays(ctx, pets, scene));
-  guarded(ctx, "sayings", () => drawSayings(ctx, scene.now, scene.font, (px) => screenUnits(px, scene)));
+  if (cinema?.bubbles !== false)
+    guarded(ctx, "sayings", () => drawSayings(ctx, scene.now, scene.font, (px) => screenUnits(px, scene)));
   for (const person of people) {
     if (!labelInView(seen, person.pos, camera.scale)) continue;
     guarded(ctx, "name tag", () => {
       const top = drawTag(ctx, scene, person);
+      if (cinema?.bubbles === false) return;
       const x = person.pos.x + (person.ride?.dx ?? 0);
       drawEmote(ctx, scene, person, top);
       const bubble = bubbleAt(person.entry, scene.now);
-      if (bubble) drawBubble(ctx, scene, bubble, x, top);
-      else if (typingAt(person.entry, scene.now)) drawTyping(ctx, scene, x, top);
+      if (bubble || typingAt(person.entry, scene.now)) drawBubble(ctx, scene, person, bubble, x, top);
     });
   }
 }

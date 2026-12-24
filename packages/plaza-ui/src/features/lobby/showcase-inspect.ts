@@ -14,7 +14,7 @@ const set = (next: string | null) => {
   for (const listener of listeners) listener();
 };
 
-/** Opens the popover on `sub`'s pinned items. */
+/** Opens the popover on `sub`'s showcase. */
 export const openShowcaseInspect = (sub: string): void => set(sub);
 export const closeShowcaseInspect = (): void => set(null);
 export const inspectedShowcase = (): string | null => inspecting;

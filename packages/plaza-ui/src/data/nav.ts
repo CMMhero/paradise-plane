@@ -1,5 +1,12 @@
 import { isFeatureOn, type PlazaFeature } from "@plaza/contracts";
 import {
+  isDestinationOn,
+  PLAZA_ACTIONS,
+  PLAZA_DESTINATIONS,
+  type PlazaAction,
+  type PlazaDestination,
+} from "./destinations";
+import {
   BookMarked,
   Gamepad2,
   MonitorSmartphone,
@@ -87,3 +94,23 @@ export const plazaNav: readonly PlazaNavItem[] = NAV.map(({ path, label, icon, f
 /** `plazaNav` without the entries switched off for a caller whose token carries `features`. */
 export const plazaNavFor = (enabled: readonly string[] | null | undefined): readonly PlazaNavItem[] =>
   plazaNav.filter((item) => isAreaOn(item, enabled));
+
+/**
+ * Every page inside Plaza a host can link to (tabs, sub pages, each game, the pack opener, the
+ * shop, the profile editor), for Space's command palette. `plazaNav` stays the sidebar's list of
+ * areas; this is the finer one. `path` is relative to the mount and may carry a query.
+ */
+export const plazaDestinations: readonly PlazaDestination[] = PLAZA_DESTINATIONS;
+
+/** `plazaDestinations` without the pages switched off for a caller whose token carries `features`. */
+export const plazaDestinationsFor = (enabled: readonly string[] | null | undefined): readonly PlazaDestination[] =>
+  PLAZA_DESTINATIONS.filter((item) => isDestinationOn(item, enabled));
+
+/** What the person can do in Plaza (claim the daily pack, edit the look...), each as a link to where it happens. */
+export const plazaActions: readonly PlazaAction[] = PLAZA_ACTIONS;
+
+/** `plazaActions` without the ones switched off for a caller whose token carries `features`. */
+export const plazaActionsFor = (enabled: readonly string[] | null | undefined): readonly PlazaAction[] =>
+  PLAZA_ACTIONS.filter((item) => isDestinationOn(item, enabled));
+
+export type { PlazaAction, PlazaDestination };

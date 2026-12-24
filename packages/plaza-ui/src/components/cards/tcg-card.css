@@ -361,6 +361,39 @@
   --ab: radial-gradient(circle at 50% 35%, #6c7a88, #161b20 75%);
   --cc: #55626f;
 }
+.tcg-col-gadgets {
+  --ab: radial-gradient(circle at 50% 35%, #4b7fb8, #101f38 75%);
+  --cc: #2f629c;
+}
+.tcg-col-handtools {
+  --ab: radial-gradient(circle at 50% 35%, #a5753a, #26190b 75%);
+  --cc: #8f5f24;
+}
+.tcg-col-vehicles {
+  --ab: radial-gradient(circle at 50% 35%, #4f8f7d, #10292a 75%);
+  --cc: #2f7564;
+}
+.tcg-col-facility {
+  --ab: radial-gradient(circle at 50% 35%, #7b8fa8, #1a222e 75%);
+  --cc: #50637b;
+}
+
+.tcg-col-certs {
+  --ab: radial-gradient(circle at 50% 35%, #5a6fa8, #141b30 75%);
+  --cc: #3f568f;
+}
+.tcg-col-labels {
+  --ab: radial-gradient(circle at 50% 35%, #a5533f, #28120c 75%);
+  --cc: #934430;
+}
+.tcg-col-everyday {
+  --ab: radial-gradient(circle at 50% 35%, #8a7a5c, #211c13 75%);
+  --cc: #74643f;
+}
+.tcg-col-rawstock {
+  --ab: radial-gradient(circle at 50% 35%, #7a5a4c, #1f1512 75%);
+  --cc: #7d4a36;
+}
 
 /* glare, every card */
 .tcg-glare {

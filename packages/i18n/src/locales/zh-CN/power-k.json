@@ -115,7 +115,8 @@
       "nav_quick_links": "前往快速链接",
       "nav_your_work_calendar": "前往你的日历",
       "nav_project_approvals": "前往审批",
-      "open_account_setting": "打开账户设置"
+      "open_account_setting": "打开账户设置",
+      "nav_changelog": "前往发行说明"
     },
     "account_actions": {
       "sign_out": "退出登录",
@@ -198,6 +199,17 @@
       "miscellaneous": "其他",
       "preferences": "偏好设置",
       "help": "帮助"
+    },
+    "plaza": {
+      "go_to": "前往{name}"
+    },
+    "plaza_actions": {
+      "claim_daily_pack": "领取今日免费卡包",
+      "edit_look": "编辑我的形象",
+      "start_focus": "开始专注计时",
+      "toggle_radio": "播放或暂停电台",
+      "set_status": "设置我的大厅状态",
+      "lobby_changelog": "大厅新动态"
     }
   }
 }

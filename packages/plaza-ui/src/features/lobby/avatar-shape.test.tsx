@@ -50,7 +50,7 @@ test("an avatar swatch keeps its box in the ratio of its viewBox, whatever the s
           <AvatarSwatch key={`${size}-${shape}`} avatar={look(shape, "drawn")} initials="AB" size={size} />
         )),
       )}
-      <AvatarSwatch avatar={look("circle", "photo")} initials="AB" photo="https://space.test/a.png" />
+      <AvatarSwatch avatar={look("circle", "initials")} initials="AB" />
     </>
   ));
   const svgs = [...view.host.querySelectorAll("svg")];

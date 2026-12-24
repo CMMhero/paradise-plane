@@ -3,16 +3,14 @@ import { Window } from "happy-dom";
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 
 // The Collection hub in a real DOM: tiles open a detail dialog with when the item was unlocked, and
-// Show off saves through `useSaveShowcase` (mocked here, so no network). Arranging the pins lives in
-// the lobby's Showcase menu (features/lobby/showcase-panel.test.tsx).
+// the automatic showcase strip on top is read only (`useShowcase`, mocked here, so no network).
 
-const save = vi.hoisted(() => vi.fn());
-const state = vi.hoisted(() => ({ pins: [] as ShowcaseItem[], pending: false }));
+const state = vi.hoisted(() => ({ pins: [] as ShowcaseItem[] }));
 
 vi.mock("../../features/lobby/showcase-api", () => ({
   useShowcase: () => ({ data: { items: state.pins } }),
   useShowcaseOf: () => ({ data: undefined }),
-  useSaveShowcase: () => ({ mutate: save, isPending: state.pending, isError: false, error: null }),
+  SHOWCASE_NOTE: "Your rarest finds, picked automatically.",
 }));
 // Profile pins (Pin to profile in an achievement's dialog) read and save through streaks-api.
 const pinned = vi.hoisted(() => ({ codes: [] as string[], put: vi.fn() }));
@@ -76,11 +74,9 @@ beforeAll(() => {
 beforeAll(() => import("./collection-page"), 60_000);
 afterAll(() => window.close());
 beforeEach(() => {
-  save.mockClear();
   pinned.codes = [];
   pinned.put.mockClear();
   state.pins = [];
-  state.pending = false;
 });
 
 const item = (id: string, over: Partial<CollectionMe["border"][number]> = {}): CollectionMe["border"][number] => ({
@@ -196,7 +192,7 @@ describe("tiles and detail dialogs", () => {
     await view.unmount();
   });
 
-  test("tapping a tile opens a dialog with a large preview, rarity, how to get it and Show off", async () => {
+  test("tapping a tile opens a dialog with a large preview, rarity and how to get it", async () => {
     const view = await render("/collection?tab=profile");
     await view.click(view.tile("shimmer"));
     const dialog = view.dialog()!;
@@ -206,66 +202,55 @@ describe("tiles and detail dialogs", () => {
     expect(text(dialog)).toContain("How you got it");
     expect(text(dialog)).toContain("Reach level 11");
     expect(dialog.querySelector('[data-preview="border"]')).not.toBeNull();
-    expect(dialog.querySelector('[data-testid="show-off"]')?.textContent).toContain("Show off");
+    expect(dialog.querySelector('[data-testid="show-off"]')).toBeNull();
     await view.unmount();
   });
 
-  test("a locked item's dialog says how to get it, shows the dimmed preview and offers no Show off or Equip", async () => {
+  test("a locked item's dialog says how to get it, shows the dimmed preview and offers no Equip", async () => {
     const view = await render("/collection?tab=profile");
     await view.click(view.tile("holo"));
     const dialog = view.dialog()!;
     expect(text(dialog)).toContain("How to get it");
     expect(dialog.querySelector('[data-preview="border"]')?.getAttribute("data-locked")).toBe("true");
-    expect(dialog.querySelector('[data-testid="show-off"]')).toBeNull();
     const equip = [...dialog.querySelectorAll("button")].find((b) => b.textContent === "Equip") as HTMLButtonElement;
     expect(equip.disabled).toBe(true);
     await view.unmount();
   });
 
-  test("Show off pins the item, Remove takes it off, and a full showcase blocks a seventh", async () => {
-    const view = await render("/collection?tab=profile");
-    await view.click(view.tile("shimmer"));
-    await view.click(view.dialog()!.querySelector('[data-testid="show-off"]')!);
-    expect(save).toHaveBeenCalledWith([{ kind: "border", ref: "shimmer" }]);
-    await view.unmount();
-
-    save.mockClear();
-    state.pins = [pin("border", "shimmer"), pin("card", "c1:holo"), pin("trophy", "trophy_season:2026-Q4")];
-    const second = await render("/collection?tab=profile");
-    await second.click(second.tile("shimmer"));
-    const off = second.dialog()!.querySelector<HTMLButtonElement>('[data-testid="show-off"]')!;
-    expect(off.textContent).toContain("Remove from showcase");
-    await second.click(off);
-    expect(save).toHaveBeenCalledWith([
-      { kind: "card", ref: "c1:holo" },
-      { kind: "trophy", ref: "trophy_season:2026-Q4" },
-    ]);
-    await second.unmount();
-
-    state.pins = ["a", "b", "c", "d", "e", "f"].map((id) => pin("card", `${id}:foil`));
-    const full = await render("/collection?tab=profile");
-    await full.click(full.tile("shimmer"));
-    const blocked = full.dialog()!.querySelector<HTMLButtonElement>('[data-testid="show-off"]')!;
-    expect(blocked.disabled).toBe(true);
-    expect(text(full.dialog())).toContain("Your showcase is full");
-    await full.unmount();
-  });
-
-  test("a lobby look part and an achievement tile open and can be shown off (the achievement at its best tier)", async () => {
+  test("a lobby look part and an achievement tile open with their details and no pin or show-off button", async () => {
     const look = await render("/collection?tab=character");
     expect(look.host.querySelector('[data-item="hat:crown"] [data-preview="look"]')).not.toBeNull();
     await look.click(look.tile("hat:crown"));
-    await look.click(look.dialog()!.querySelector('[data-testid="show-off"]')!);
-    expect(save).toHaveBeenCalledWith([{ kind: "look", ref: "hat:crown" }]);
+    expect(look.dialog()!.querySelector('[data-testid="show-off"]')).toBeNull();
+    expect(text(look.dialog())).not.toMatch(/Show off|Remove from showcase/);
     await look.unmount();
 
-    save.mockClear();
     const ach = await render("/collection?tab=awards");
     await ach.click(ach.host.querySelector('[data-testid="achievement"] button')!);
     expect(text(ach.dialog())).toContain("9 / 40 items to SCH 160");
-    await ach.click(ach.dialog()!.querySelector('[data-testid="show-off"]')!);
-    expect(save).toHaveBeenCalledWith([{ kind: "achievement", ref: "tepat-waktu:80" }]);
+    expect(ach.dialog()!.querySelector('[data-testid="show-off"]')).toBeNull();
     await ach.unmount();
+  });
+});
+
+describe("the automatic showcase strip", () => {
+  test("shows your rarest things read only, with one line about where they come from", async () => {
+    state.pins = [pin("border", "shimmer", "Shimmer ring"), pin("trophy", "trophy_season:2026-Q4", "Season trophy")];
+    const view = await render("/collection?tab=profile");
+    const strip = view.host.querySelector('[data-testid="own-showcase"]')!;
+    expect(strip).not.toBeNull();
+    expect(text(strip)).toContain("Your rarest finds, picked automatically.");
+    expect(text(strip)).toContain("Shimmer ring");
+    expect(text(strip)).toContain("Season trophy");
+    expect(strip.querySelector("button, input")).toBeNull();
+    expect(text(strip)).not.toMatch(/pin|choose|edit/i);
+    await view.unmount();
+  });
+
+  test("has no empty box when there is nothing to show yet", async () => {
+    const view = await render("/collection?tab=profile");
+    expect(view.host.querySelector('[data-testid="own-showcase"]')).toBeNull();
+    await view.unmount();
   });
 });
 
@@ -303,8 +288,6 @@ describe("achievements in Awards (the old Arena tab)", () => {
     expect(button.disabled).toBe(false);
     await view.click(button);
     expect(pinned.put).toHaveBeenCalledWith(["tepat-waktu"]);
-    // Show off stays beside it.
-    expect(dialog.querySelector('[data-testid="show-off"]')).not.toBeNull();
     await view.unmount();
 
     pinned.codes = ["tepat-waktu"];

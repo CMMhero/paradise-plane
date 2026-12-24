@@ -1,6 +1,5 @@
-import { inventoryItem, titleDef, type PackRarity } from "@plaza/contracts";
-import { useEffect, useRef, useState } from "react";
-import { paintItem } from "../../features/lobby/world-items";
+import { titleDef, type PackRarity } from "@plaza/contracts";
+import { ItemArt } from "../../features/lobby/item-art-view";
 import { cn } from "../../lib/utils";
 import { ItemPreview, type PreviewSize } from "./item-preview";
 import type { StyleKind } from "./collection-model";
@@ -22,34 +21,8 @@ export function packItemKind(key: string): { kind: string; id: string } {
   return { kind: key.slice(0, at), id: key.slice(at + 1) };
 }
 
-/** An inventory item's own art on a small canvas. */
-function GadgetArt({ id, px }: { id: string; px: number }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  const [painted, setPainted] = useState(false);
-  const item = inventoryItem(id);
-  useEffect(() => {
-    const canvas = ref.current;
-    const ctx = canvas?.getContext?.("2d");
-    if (!canvas || !ctx || !item) return;
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    canvas.width = px * dpr;
-    canvas.height = px * dpr;
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.translate(canvas.width / 2, canvas.height / 2);
-    ctx.scale((px * dpr) / 28, (px * dpr) / 28);
-    paintItem(ctx, item);
-    setPainted(true);
-  }, [item, px]);
-  return (
-    <span className="relative grid place-items-center" style={{ width: px, height: px }} aria-hidden>
-      <canvas ref={ref} style={{ width: px, height: px }} className={cn(!painted && "hidden")} />
-      {!painted && <span className="text-24">{item?.emoji ?? "?"}</span>}
-    </span>
-  );
-}
-
-const GADGET_PX: Record<PreviewSize, number> = { chip: 40, tile: 72, large: 150 };
+/** An inventory item in its well, in CSS pixels. */
+const GADGET_PX: Record<PreviewSize, number> = { chip: 44, tile: 78, large: 164 };
 
 /**
  * The picture of one pack item: the figure wearing a look part, the style on a name or ring, the
@@ -80,7 +53,7 @@ export function PackItemArt({
           className,
         )}
       >
-        <GadgetArt id={id} px={GADGET_PX[size]} />
+        <ItemArt id={id} size={GADGET_PX[size]} idle={size === "large" && !locked} />
       </div>
     );
   }

@@ -7,7 +7,7 @@ import type { UnlockContext, UnlockRule } from "./collection-unlocks.ts";
 import { PackCategory, PackKind } from "./card-packs.ts";
 import { OrgLevel } from "./space-api.ts";
 import { AvatarBorderId, CardStyleId, EquippedStyles, NameStyleId } from "./cosmetics.ts";
-import { LobbyAvatar } from "./lobby.ts";
+import { HexColor, LobbyAvatar, LobbyChatBubble, ShownAvatar } from "./lobby.ts";
 import { SEASON_IDS, type SeasonId } from "./seasons.ts";
 
 /*
@@ -171,8 +171,18 @@ export const contextFrom = (c: CollectionMe["context"]): UnlockContext => ({
 export const PutEquip = EquippedStyles.partial();
 export type PutEquip = z.infer<typeof PutEquip>;
 
-/** `GET /api/collection/styles?sub=a&sub=b`: what each person wears, for name tags and rows. */
-export const PeopleStyles = z.object({ styles: z.record(z.string(), EquippedStyles) });
+/** What a person wears plus how their chat bubble looks, picked with their character in the lobby (2.47). */
+export const WornStyles = EquippedStyles.extend({
+  chat_bubble: LobbyChatBubble.catch("classic").default("classic"),
+  /** Their body colour, which the `tint` bubble is made of. Null: never picked a look. */
+  chat_color: HexColor.nullable().catch(null).default(null),
+  /** Their lobby character, for people without a picture. Only with `looks=1`, and only for them. */
+  look: ShownAvatar.nullish(),
+});
+export type WornStyles = z.infer<typeof WornStyles>;
+
+/** `GET /api/collection/styles?sub=a&sub=b&looks=1`: what each person wears, for name tags, rows and chat bubbles. */
+export const PeopleStyles = z.object({ styles: z.record(z.string(), WornStyles) });
 export type PeopleStyles = z.infer<typeof PeopleStyles>;
 export const MAX_STYLE_SUBS = 100;
 

@@ -106,7 +106,7 @@ async function render(start: LobbyAppId) {
   return {
     view,
     calls,
-    title: () => view.querySelector("header h2")?.textContent,
+    title: () => view.querySelector("[data-panel-header] h2")?.textContent,
     lobbyAt: () => router.state.location.pathname,
     newTab: () => view.querySelector<HTMLAnchorElement>('a[aria-label="Open in a new tab"]'),
     find,

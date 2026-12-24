@@ -1,6 +1,7 @@
 import { rulesPrice } from "@plaza/contracts";
-import { Coins, Pin } from "lucide-react";
+import { Pin } from "lucide-react";
 import { Link } from "react-router";
+import { CoinArt } from "../../components/coins/coin";
 import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/utils";
 import { usePlazaLocation } from "../../plaza-context";
@@ -61,7 +62,7 @@ export function CollectTile({
         onClick={onOpen}
         aria-label={`${label}${pinned ? ", pinned to profile" : ""}. Open details`}
         className={cn(
-          "flex h-full w-full min-w-0 flex-col gap-2 rounded-xl bg-layer-transparent-hover p-2 text-left outline-none transition-colors hover:bg-layer-transparent-active focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-strong sm:p-2.5",
+          "flex h-full w-full min-w-0 flex-col gap-2 rounded-xl bg-layer-transparent-hover p-2 text-left outline-none transition-colors hover:bg-layer-transparent-active focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-strong @xl/page:p-2.5",
           // Inset: the list item paints with containment (content-visibility), which cut a ring drawn outside the tile.
           state === "worn" && "bg-accent-subtle ring-2 ring-inset ring-accent-strong",
         )}
@@ -145,7 +146,7 @@ export function BuyInShop({ item, shopKey }: { item: ViewItem; shopKey: string }
   return (
     <Button asChild className="max-sm:h-11">
       <Link to={`${href("/collection/shop")}?item=${encodeURIComponent(shopKey)}`} data-testid="buy-in-shop">
-        <Coins className="size-4" aria-hidden /> Buy for {price} coins
+        <CoinArt /> Buy for {price} coins
       </Link>
     </Button>
   );

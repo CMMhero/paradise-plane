@@ -1,0 +1,126 @@
+/* Where the parts of a shift sit: beside the floor on a desktop, round it on a phone. Nothing covers the floor. */
+.rr {
+  container-type: inline-size;
+  outline: none;
+}
+.rr-grid {
+  display: grid;
+  gap: 0.625rem;
+  grid-template: "top top" auto "tag map" auto "floor floor" auto "note note" 2rem "lift lift" 12rem "act act" auto / minmax(
+      0,
+      1fr
+    ) auto;
+}
+.rr-top {
+  grid-area: top;
+}
+.rr-tag {
+  grid-area: tag;
+  min-width: 0;
+}
+.rr-map {
+  grid-area: map;
+  align-self: start;
+  width: 6.625rem;
+  height: auto;
+  border-radius: 0.5rem;
+}
+.rr-map[hidden] {
+  display: none;
+}
+.rr-floor {
+  grid-area: floor;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  aspect-ratio: 1048 / 688;
+  border-radius: 0.75rem;
+  overflow: hidden;
+  background: #59636f;
+}
+.rr-floor canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+.rr-lift {
+  grid-area: lift;
+  min-width: 0;
+  min-height: 0;
+}
+.rr-note {
+  grid-area: note;
+  min-width: 0;
+}
+.rr-act {
+  grid-area: act;
+}
+.rr-stick {
+  grid-area: stick;
+  display: grid;
+  place-items: center;
+}
+/* Wide enough for the whole floor beside the panels, so the map is not needed. */
+@container (min-width: 52rem) {
+  .rr[data-mode="inline"] .rr-grid {
+    grid-template: "top top" auto "floor tag" auto "floor lift" minmax(
+        12rem,
+        1fr
+      ) "floor act" auto "note note" 2.25rem / minmax(0, 1fr) 13.5rem;
+  }
+  .rr[data-mode="inline"] .rr-floor {
+    align-self: start;
+    width: 100%;
+  }
+}
+
+/* Full screen, on a touch screen. */
+.rr[data-mode="full"] {
+  height: 100%;
+}
+.rr[data-mode="full"] .rr-grid {
+  height: 100%;
+  gap: 0.5rem;
+  grid-template:
+    "top top top top" auto
+    "tag tag map map" 6.25rem
+    "note note note note" 2rem
+    "floor floor floor floor" minmax(0, 1fr)
+    "stick lift lift act" 13.5rem / 7.5rem minmax(0, 1fr) 0.75rem 5.375rem;
+}
+.rr[data-mode="full"] .rr-tag {
+  overflow-y: auto;
+}
+.rr[data-mode="full"] .rr-floor {
+  aspect-ratio: auto;
+}
+.rr[data-mode="full"] .rr-act {
+  align-self: stretch;
+}
+@media (orientation: landscape) {
+  .rr[data-mode="full"] .rr-grid {
+    grid-template:
+      "top floor lift" auto
+      "tag floor lift" minmax(0, 1fr)
+      "stick floor map" auto
+      "stick floor act" 3.25rem / 9.5rem minmax(0, 1fr) 10rem;
+  }
+  .rr[data-mode="full"] .rr-map {
+    justify-self: center;
+  }
+  .rr[data-mode="full"] .rr-stick > * {
+    max-width: 8rem;
+  }
+  /* No room of its own here: what the game says covers the tag for a moment. */
+  .rr[data-mode="full"] .rr-note {
+    grid-area: tag;
+    z-index: 1;
+    align-self: start;
+    min-height: 4rem;
+  }
+  .rr[data-mode="full"] .rr-note:empty {
+    display: none;
+  }
+}

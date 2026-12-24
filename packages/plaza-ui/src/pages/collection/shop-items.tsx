@@ -7,9 +7,10 @@ import {
   type PutEquip,
 } from "@plaza/contracts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Check, Coins } from "lucide-react";
+import { Check } from "lucide-react";
 import { useDeferredValue, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
+import { CoinArt } from "../../components/coins/coin";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "../../components/ui/dialog";
@@ -37,7 +38,7 @@ const SORTS = [
 export function Price({ coins, className }: { coins: number; className?: string }) {
   return (
     <span className={cn("inline-flex items-center gap-1 font-semibold tabular-nums", className)}>
-      <Coins className="size-3.5 text-[#e0a526]" aria-hidden />
+      <CoinArt className="size-3.5" />
       {coins}
       <span className="sr-only"> coins</span>
     </span>
@@ -165,7 +166,7 @@ function ShopDetail({ entry, name, coins }: { entry: ShopEntry; name: string; co
             onClick={() => put.mutate()}
             disabled={put.isPending || worn}
             data-testid="shop-wear"
-            className="max-sm:h-11 max-sm:flex-1"
+            className="max-sm:h-11 @max-xl/page:flex-1"
           >
             {worn ? (gadget ? "In your hand" : "Worn") : gadget ? "Carry it now" : "Wear now"}
           </Button>
@@ -176,7 +177,7 @@ function ShopDetail({ entry, name, coins }: { entry: ShopEntry; name: string; co
               onClick={() => buy.mutate()}
               disabled={buy.isPending || missing > 0}
               data-testid="shop-confirm"
-              className="max-sm:h-11 max-sm:flex-1"
+              className="max-sm:h-11 @max-xl/page:flex-1"
             >
               {buy.isPending ? "Buying…" : `Yes, buy for ${entry.price}`}
             </Button>
@@ -184,7 +185,7 @@ function ShopDetail({ entry, name, coins }: { entry: ShopEntry; name: string; co
               variant="outline"
               disabled={buy.isPending}
               onClick={() => setConfirming(false)}
-              className="max-sm:h-11 max-sm:flex-1"
+              className="max-sm:h-11 @max-xl/page:flex-1"
             >
               Not now
             </Button>
@@ -194,9 +195,9 @@ function ShopDetail({ entry, name, coins }: { entry: ShopEntry; name: string; co
             onClick={() => setConfirming(true)}
             disabled={missing > 0}
             data-testid="shop-buy"
-            className="max-sm:h-11 max-sm:flex-1"
+            className="max-sm:h-11 @max-xl/page:flex-1"
           >
-            <Coins className="size-4" aria-hidden /> Buy for {entry.price}
+            <CoinArt /> Buy for {entry.price}
           </Button>
         )}
       </div>
@@ -256,7 +257,7 @@ export function ShopItems({ data, name, coins }: { data: CollectionMe; name: str
       <div
         role="group"
         aria-label="Shelf"
-        className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none] sm:flex-wrap"
+        className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none] @xl/page:flex-wrap"
       >
         <Chip pressed={filter.shelf === "all"} onClick={() => change({ shelf: "all" })}>
           All
@@ -270,7 +271,7 @@ export function ShopItems({ data, name, coins }: { data: CollectionMe; name: str
       <div
         role="group"
         aria-label="Filters"
-        className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none] sm:flex-wrap"
+        className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none] @xl/page:flex-wrap"
       >
         <Chip pressed={filter.affordable} onClick={() => change({ affordable: !filter.affordable })}>
           Can afford
@@ -306,7 +307,7 @@ export function ShopItems({ data, name, coins }: { data: CollectionMe; name: str
           </Button>
         </div>
       ) : (
-        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6">
+        <ul className="grid grid-cols-2 gap-2 @xl/page:grid-cols-3 @2xl/page:grid-cols-4 @[60rem]/page:grid-cols-6">
           {shown.slice(0, limit).map((entry) => (
             <ShopTile
               key={entry.key}

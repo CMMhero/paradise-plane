@@ -1,9 +1,10 @@
 import { editionOf } from "@plaza/contracts";
-import { Dialog } from "radix-ui";
 import type { ReactNode } from "react";
+import { Dialog } from "radix-ui";
 import { Button } from "../ui/button";
 import { finishLabel, RARITY_INFO, serialText, type CardDef, type Finish, type Rarity } from "./card-model";
 import { fitCard, layoutOf } from "./card-fit";
+import { CARD_TOTAL } from "./catalog";
 import { TcgCard } from "./tcg-card";
 
 export type Inspected = {
@@ -22,15 +23,15 @@ export type Inspected = {
 export function CardInspector({
   inspected,
   onClose,
-  footer,
   container,
+  actions,
 }: {
   inspected: Inspected | null;
   onClose: () => void;
-  /** Extra actions for the open card, top left (the Collection's Show off). */
-  footer?: (inspected: Inspected) => ReactNode;
   /** Where the dialog mounts. A full-screen element shows only its own children, so the pack stage passes itself. */
   container?: HTMLElement | null;
+  /** Buttons for what to do with the card (the book's "Hold in lobby"), under it. */
+  actions?: ReactNode;
 }) {
   return (
     <Dialog.Root open={inspected !== null} onOpenChange={(open) => !open && onClose()}>
@@ -57,21 +58,21 @@ export function CardInspector({
                 finish={inspected.finish}
                 serial={inspected.serial}
                 editions={inspected.editions}
-                total={inspected.total}
+                total={inspected.total ?? CARD_TOTAL}
                 tilt={1.2}
                 className="tcg-inspect"
               />
               <FullText inspected={inspected} />
               <Prints inspected={inspected} />
+              {actions && (
+                <div className="absolute inset-x-4 bottom-14 flex justify-center" data-testid="card-actions">
+                  {actions}
+                </div>
+              )}
               <p className="pointer-events-none absolute inset-x-0 bottom-5 text-center text-13 text-white/60">
                 Move your cursor or finger across the card
               </p>
             </>
-          )}
-          {inspected && footer && (
-            <div className="absolute top-4 left-4 flex max-w-[55vw] flex-col items-start gap-1">
-              {footer(inspected)}
-            </div>
           )}
           <Dialog.Close asChild>
             <Button

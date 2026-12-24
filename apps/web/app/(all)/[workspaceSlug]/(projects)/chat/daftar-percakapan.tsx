@@ -26,6 +26,7 @@ import { usePetaKehadiran } from "@/hooks/use-kehadiran";
 import type { THasilCari, TPercakapan, TRuang } from "@/services/chat.service";
 // lib
 import { teksTanpaMarkdown } from "@/lib/markdown/pesan";
+import { kalimatRentetan } from "@/lib/rentetan-kartu";
 // local imports
 import { pilihAnggotaHadir } from "./anggota-hadir";
 import { BagianAktif } from "./bagian-aktif";
@@ -92,6 +93,8 @@ type TDaftarPercakapanProps = {
   meId: string | undefined;
   onBukaDM: (userId: string) => void;
   onBukaKanal: (ruangId: string) => void;
+  /** Hasil pencarian isi: buka percakapannya dan lompat ke pesannya. */
+  onBukaHasil: (hasil: THasilCari) => void;
   onBuatKanal: () => void;
   onJelajah: () => void;
   onTandaiBaca: (ruangId: string) => void;
@@ -116,7 +119,7 @@ export const DaftarPercakapan = observer(function DaftarPercakapan(props: TDafta
     return "";
   };
   const cuplikan = (p: TPercakapan, kanal: boolean): string =>
-    `${awalan(p, kanal)}${teksTanpaMarkdown(p.isi) || t("chat_ui.sent_attachment")}`;
+    `${awalan(p, kanal)}${kalimatRentetan(p.rentetan, t) ?? (teksTanpaMarkdown(p.isi) || t("chat_ui.sent_attachment"))}`;
 
   const baris: TBaris[] = useMemo(() => {
     const kunciCari = cari.trim().toLowerCase();
@@ -350,8 +353,7 @@ export const DaftarPercakapan = observer(function DaftarPercakapan(props: TDafta
                   key={h.id}
                   type="button"
                   onClick={() => {
-                    if (h.lawan_bicara) props.onBukaDM(h.lawan_bicara);
-                    else props.onBukaKanal(h.ruang);
+                    props.onBukaHasil(h);
                     props.onBersihkanCari();
                   }}
                   className="flex w-full flex-col items-start gap-0.5 px-4 py-2 text-left hover:bg-layer-1"

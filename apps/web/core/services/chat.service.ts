@@ -8,6 +8,7 @@
 import { API_BASE_URL } from "@plane/constants";
 // services
 import { APIService } from "@/services/api.service";
+import type { TRingkasRentetan } from "@/lib/rentetan-kartu";
 
 export type TTipeRuang = "dm" | "kanal" | "privat";
 
@@ -88,6 +89,8 @@ export type TPercakapan = TRuang & {
   /** Pengirim pesan terakhir; kosong untuk pesan sistem atau ruang tanpa pesan. */
   pengirim?: string | null;
   created_at: string;
+  /** Kartu kerja beruntun di ujung percakapan; null = pesan biasa. Tidak ada di respons server lama. */
+  rentetan?: TRingkasRentetan | null;
 };
 
 export type TLampiran = {

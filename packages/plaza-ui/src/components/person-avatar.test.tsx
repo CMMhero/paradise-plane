@@ -109,3 +109,25 @@ test("sizes: named and px, and the dot slot sits beside the face", async () => {
   expect(host.querySelector('[aria-label="Online"]')).toBeNull();
   await unmount();
 });
+
+test("no picture, or one that fails: the lobby character's head when the look is known, else initials", async () => {
+  const { DEFAULT_AVATAR } = await import("@plaza/contracts");
+  await import("../features/lobby/avatar-preview");
+  outcome = "error";
+  for (const url of [null, "https://space.test/gone.png"]) {
+    const drawn = await mount(({ PersonAvatar }) => <PersonAvatar name="Ana Bee" url={url} look={DEFAULT_AVATAR} />);
+    expect(drawn.host.querySelector("canvas")).not.toBeNull();
+    await drawn.unmount();
+    const plain = await mount(({ PersonAvatar }) => <PersonAvatar name="Ana Bee" url={url} />);
+    expect(plain.host.querySelector("canvas")).toBeNull();
+    expect(plain.host.textContent).toBe("AB");
+    await plain.unmount();
+  }
+  outcome = "load";
+  const picture = await mount(({ PersonAvatar }) => (
+    <PersonAvatar name="Ana Bee" url="https://space.test/ana.png" look={DEFAULT_AVATAR} />
+  ));
+  expect(picture.host.querySelector("canvas")).toBeNull();
+  expect(picture.host.querySelector("img")).not.toBeNull();
+  await picture.unmount();
+});

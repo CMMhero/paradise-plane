@@ -1,3 +1,5 @@
+import type { CSSProperties } from "react";
+
 export type CupTone = "gold" | "silver" | "bronze" | "division";
 
 const CUP: Record<CupTone, { main: string; light: string; dark: string }> = {
@@ -8,11 +10,11 @@ const CUP: Record<CupTone, { main: string; light: string; dark: string }> = {
 };
 
 /** A small inline-SVG cup: no three.js at runtime. Tone picks gold, silver, bronze or the division pink. */
-export function TrophyCup({ tone, className }: { tone: CupTone; className?: string }) {
+export function TrophyCup({ tone, className, style }: { tone: CupTone; className?: string; style?: CSSProperties }) {
   const c = CUP[tone];
   const id = `cup-${tone}`;
   return (
-    <svg viewBox="0 0 140 100" className={className} role="img" aria-label={`${tone} cup`}>
+    <svg viewBox="0 0 140 100" className={className} style={style} role="img" aria-label={`${tone} cup`}>
       <defs>
         <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" stopColor={c.light} />

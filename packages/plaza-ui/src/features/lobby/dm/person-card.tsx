@@ -1,13 +1,16 @@
 import { INTERACTION_GLYPH, type LobbyInteraction, type LobbyOnline } from "@plaza/contracts";
-import { X } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Sparkles, WalletCards, X } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { StyledName, TitleLine, stylesOf, usePeopleStyles } from "../../../components/cosmetics";
 import { Button } from "../../../components/ui/button";
+import { ItemArt } from "../item-art-view";
 import { useOutsideClose } from "../lobby-layers";
 import { ModerateMenu } from "../moderation";
+import { headerButton } from "../panel-header";
 import { PersonActions } from "../person-actions";
 import { placeCard } from "../person-pick";
 import { openShowcaseInspect } from "../showcase-inspect";
+import { openHeldCardInspect } from "../held-card-inspect";
 
 const ACTIONS: { action: LobbyInteraction; label: string }[] = [
   { action: "wave", label: "Wave" },
@@ -30,15 +33,26 @@ const MIN_WIDTH = 224;
  */
 const KEEP_OPEN = '[data-slot^="dropdown-menu"], [data-slot^="dialog"]';
 
-export type TogetherAct = "follow" | "unfollow" | "follow_me" | "carry" | "end_ride" | "join_train" | "show_item";
+export type TogetherAct =
+  | "watch"
+  | "unwatch"
+  | "follow"
+  | "unfollow"
+  | "follow_me"
+  | "carry"
+  | "end_ride"
+  | "join_train"
+  | "show_item";
 export type Together = {
   following: boolean;
+  /** The camera is on them already; left out where it cannot follow them. */
+  watched?: boolean;
   /** They already walk behind you. */
   followsYou?: boolean;
   /** They are in a train you could join the end of. */
   train?: boolean;
   /** The item in your hand, to hold out to them. */
-  item?: { name: string; emoji: string } | null;
+  item?: { id: string; name: string } | null;
   /** They carry you (else, with `carrying`, you carry them). */
   carriesYou?: boolean;
   /** One of you is on the other's back. */
@@ -53,10 +67,10 @@ const GHOST_CLICK_MS = 350;
 
 /** One square action of the card: a glyph over a short label. */
 const TILE =
-  "h-13 min-w-0 flex-col gap-0 px-0.5 text-11 max-sm:h-13 [&>span:last-child]:max-w-full [&>span:last-child]:truncate";
+  "h-13 min-w-0 flex-col gap-0 px-0.5 text-12 max-sm:h-13 [&>span:last-child]:max-w-full [&>span:last-child]:truncate";
 const GRID = "grid grid-cols-[repeat(auto-fill,minmax(3.75rem,1fr))] gap-1.5";
 
-type Tile = { act: TogetherAct; glyph: string; label: string; title: string; on: boolean };
+type Tile = { act: TogetherAct; glyph: ReactNode; label: string; title: string; on: boolean };
 
 /** Walking and carrying, worded by how things stand between you: Stop, Put down, Hop off. */
 function togetherTiles(name: string, t: Together): Tile[] {
@@ -73,11 +87,17 @@ function togetherTiles(name: string, t: Together): Tile[] {
         : { act: "end_ride", glyph: "🎒", label: "Put down", title: `Put ${name} down`, on: true }
       : { act: "carry", glyph: "🎒", label: "Carry", title: `Offer to carry ${name}`, on: t.canCarry },
   ];
+  if (t.watched !== undefined)
+    tiles.push(
+      t.watched
+        ? { act: "unwatch", glyph: "🎥", label: "Camera off", title: `Take the camera off ${name}`, on: true }
+        : { act: "watch", glyph: "🎥", label: "Camera", title: `Follow ${name} with the camera`, on: true },
+    );
   if (t.train) tiles.push({ act: "join_train", glyph: "🚂", label: "Join train", title: "Join the train", on: true });
   if (t.item)
     tiles.push({
       act: "show_item",
-      glyph: t.item.emoji,
+      glyph: <ItemArt id={t.item.id} size={24} className="block" />,
       label: "Show item",
       title: `Show ${name} your ${t.item.name.toLowerCase()}`,
       on: !t.carrying,
@@ -102,8 +122,10 @@ type Props = {
   canModerate?: boolean;
   /** It is you: no Message, no emotes, no moderation, just your profile and showcase. */
   self?: boolean;
-  /** They pinned something (presence carries it): shows a Showcase button. */
+  /** They have a showcase (presence carries it): shows a Showcase button. */
   hasShowcase?: boolean;
+  /** The card in their hand (presence carries it): shows a button that opens it large. */
+  heldCard?: { id: string; finish: string; name: string } | null;
   onInteract: (action: LobbyInteraction) => void;
   /** Follow them, ask them to follow you, or carry them; null (you) leaves the row out. */
   together?: Together | null;
@@ -130,6 +152,7 @@ export function PersonCard({
   canModerate = false,
   self = false,
   hasShowcase = false,
+  heldCard = null,
   onInteract,
   together = null,
   onClose,
@@ -154,9 +177,8 @@ export function PersonCard({
         placeCard(
           { x: at.x, y: at.y },
           { width: card.offsetWidth, height: card.offsetHeight },
-          // Clear of a panel docked beside the room (the chat): the card belongs over the room itself.
           {
-            width: stage.querySelector<HTMLElement>(":scope > [data-lobby-side]")?.offsetLeft ?? stage.clientWidth,
+            width: stage.clientWidth,
             height: stage.clientHeight,
           },
           { bottomInset, below: Math.max(0, at.feet - at.y) + 8 },
@@ -188,7 +210,7 @@ export function PersonCard({
       role="dialog"
       aria-label={name}
       data-lobby-person-card
-      className="absolute z-20 flex flex-col gap-2 rounded-xl bg-surface-1 p-2 shadow-overlay-100"
+      className="absolute z-20 flex flex-col gap-2 rounded-2xl bg-surface-1 p-2.5 shadow-overlay-200"
       style={{
         left: place?.left ?? 8,
         top: place?.top ?? 8,
@@ -224,13 +246,7 @@ export function PersonCard({
             </span>
           )}
         </span>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="size-11 shrink-0 max-sm:size-11"
-          aria-label="Close"
-          onClick={onClose}
-        >
+        <Button variant="ghost" size="icon" className={headerButton} aria-label="Close" onClick={onClose}>
           <X aria-hidden />
         </Button>
       </div>
@@ -239,10 +255,11 @@ export function PersonCard({
           {togetherTiles(name, together).map(({ act, glyph, label, title, on }) => (
             <Button
               key={act}
-              variant={act === "unfollow" || act === "end_ride" ? "secondary" : "outline"}
+              variant={act === "unfollow" || act === "unwatch" || act === "end_ride" ? "secondary" : "outline"}
               className={TILE}
               aria-label={title}
-              disabled={!canInteract || !on}
+              // Only your own view: a mute does not stop the camera.
+              disabled={(!canInteract && act !== "watch" && act !== "unwatch") || !on}
               onClick={() => together.onAct(act)}
             >
               <span aria-hidden className="text-20 leading-6">
@@ -272,13 +289,25 @@ export function PersonCard({
         </div>
       )}
       <PersonActions sub={sub} name={name} variant="card" self={self} onDone={onClose} />
+      {heldCard && (
+        <Button
+          variant="outline"
+          className="h-11 justify-center gap-1.5 text-14 max-sm:h-11"
+          onClick={() => openHeldCardInspect({ id: heldCard.id, finish: heldCard.finish })}
+        >
+          <WalletCards aria-hidden className="size-4 text-accent-primary" />
+          <span className="truncate">
+            {self ? "Your card" : "Their card"}: {heldCard.name}
+          </span>
+        </Button>
+      )}
       {hasShowcase && (
         <Button
           variant="outline"
           className="h-11 justify-center gap-1.5 text-14 max-sm:h-11"
           onClick={() => openShowcaseInspect(sub)}
         >
-          <span aria-hidden>✨</span>
+          <Sparkles aria-hidden className="size-4 text-accent-primary" />
           <span>Showcase</span>
         </Button>
       )}

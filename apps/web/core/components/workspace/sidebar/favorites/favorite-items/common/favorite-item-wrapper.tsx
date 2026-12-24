@@ -21,7 +21,7 @@ export function FavoriteItemWrapper(props: Props) {
       <div
         ref={elementRef}
         className={cn(
-          "group/project-item relative flex w-full items-center rounded-md px-2 py-1.5 text-primary hover:bg-layer-transparent-hover",
+          "group/project-item relative flex w-full items-center gap-0.5 rounded-item px-2 py-menu-y text-secondary hover:bg-layer-transparent-hover sentuh:min-h-10 sentuh:py-0",
           {
             "bg-surface-2": isMenuActive,
           }

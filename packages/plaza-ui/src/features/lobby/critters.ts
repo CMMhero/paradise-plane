@@ -747,7 +747,7 @@ const oval = (ctx: Ctx, x: number, y: number, rx: number, ry: number, colour: st
   ctx.fill();
 };
 
-/** A hard contact shadow under a critter on the ground. */
+/** The shadow under a critter on the ground. */
 const shadow = (ctx: Ctx, x: number, y: number, rx: number) => celShadow(ctx, x, y, rx, rx * 0.32, 0.2);
 
 const KOI: readonly (readonly [string, string])[] = [

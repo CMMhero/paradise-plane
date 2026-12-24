@@ -1,7 +1,8 @@
 import { Window } from "happy-dom";
 import { afterAll, beforeAll, expect, test } from "vite-plus/test";
 import { createInteractStore } from "./interact-store";
-import { placeFeetHint, placePrompt } from "./interact-prompt";
+import { resetHints } from "./interact-hints";
+import { footOf, placeFeetHint, placePrompt } from "./interact-prompt";
 import type { InteractTarget } from "./interact-targets";
 
 const window = new Window({ url: "https://space.test/" });
@@ -126,6 +127,9 @@ test("on touch the big button names and does the picked thing; it works while th
           onPerson={(sub) => did.push(`card ${sub}`)}
           onJump={() => did.push("jump")}
           onEmote={() => did.push("emote")}
+          favourites={[]}
+          emotesDisabled={false}
+          onPlayEmote={() => {}}
           ride={ride}
           onEndRide={() => did.push("end ride")}
         />,
@@ -173,9 +177,11 @@ test("placePrompt keeps off your own name tag and inside the stage", () => {
   expect(edge.y).toBeGreaterThanOrEqual(8);
 });
 
+const foot = (x: number, y: number) => footOf({ x, y }, null);
+
 test("the held item's hint sits under your feet, and steps off someone's face or tag", () => {
   const stage = { width: 800, height: 600 };
-  const base = { self: { x: 400, y: 300 }, scale: 1, half: 50, height: 24, tagBelow: false, stage };
+  const base = { foot: foot(400, 300), scale: 1, half: 50, height: 24, tagBelow: false, stage };
   const free = placeFeetHint({ ...base, others: [] })!;
   expect(free.x).toBe(400);
   expect(free.y).toBeGreaterThan(300 + 14);
@@ -188,7 +194,84 @@ test("the held item's hint sits under your feet, and steps off someone's face or
   expect(moved.x + 50 <= face.x0 || moved.x - 50 >= face.x1 || moved.y >= face.y1 || moved.y + 24 <= face.y0).toBe(
     true,
   );
-  // Shoulder to shoulder all round: no hint rather than one over a face.
+  // Shoulder to shoulder all round: no hint rather than one over a face, unless it is how to get up.
   const crowd = [-120, -60, 0, 60, 120].flatMap((dx) => [340, 365, 390].map((y) => ({ x: 400 + dx, y })));
   expect(placeFeetHint({ ...base, others: crowd })).toBeNull();
+  expect(placeFeetHint({ ...base, others: crowd, needed: true })).toEqual(free);
+});
+
+test("how to get up hangs in the middle under the figure or the bed, and never lies over them at an edge", () => {
+  const seat = { x: 200, y: 214 };
+  expect(footOf(seat, null).y).toBeGreaterThan(seat.y + 14);
+  const bed = footOf(seat, { kind: "bed", ...seat, bottom: null });
+  expect(bed).toMatchObject({ x: 200, half: 34 });
+  expect(bed.y).toBeGreaterThanOrEqual(seat.y + 72);
+  expect(footOf(seat, { kind: "bed", ...seat, bottom: 300 }).y).toBe(300);
+  expect(footOf(seat, { kind: "hammock", ...seat, bottom: null }).half).toBe(50);
+  for (const stage of [
+    { width: 800, height: 600 },
+    { width: 360, height: 420 },
+  ])
+    for (const x of [10, 60, stage.width / 2, stage.width - 10])
+      for (const y of [120, 300, stage.height - 80, stage.height - 30]) {
+        const half = 34;
+        const at = placeFeetHint({
+          foot: { x, y, half },
+          others: [],
+          scale: 1,
+          half: 40,
+          height: 24,
+          tagBelow: false,
+          needed: true,
+          stage,
+        })!;
+        expect(at.x - 40).toBeGreaterThanOrEqual(0);
+        expect(at.x + 40).toBeLessThanOrEqual(stage.width);
+        // Above the action bar.
+        expect(at.y + 24).toBeLessThanOrEqual(stage.height - 60);
+        // Under the figure, or clear of it at its side.
+        expect(at.y >= y || Math.abs(at.x - x) >= 40 + half).toBe(true);
+      }
+});
+
+test("an item says it can be held and how to reach the rest, until that is learned", async () => {
+  resetHints();
+  const [{ act }, { createRoot }, { InteractPrompt }, { learnHint }] = await Promise.all([
+    import("react"),
+    import("react-dom/client"),
+    import("./interact-prompt"),
+    import("./interact-hints"),
+  ]);
+  const at = { x: 0, y: 0 };
+  const duck: InteractTarget = {
+    kind: "item",
+    item: "rubber-duck",
+    id: "item:rubber-duck",
+    label: "Squeeze the duck",
+    verb: "Squeeze the duck",
+    emoji: "🦆",
+    pos: at,
+    reach: at,
+    hit: 14,
+    priority: 6,
+  };
+  const store = createInteractStore();
+  store.publish([pet("a"), duck], duck.id);
+  const host = document.createElement("div");
+  document.body.append(host);
+  await act(() => createRoot(host).render(<InteractPrompt store={store} hidden={false} onActivate={() => {}} />));
+  expect(host.textContent).toContain("Squeeze the duck, hold to keep going");
+  expect(host.querySelector("[data-interact-tip]")?.textContent).toContain("Tab");
+  // The name a screen reader hears stays the action.
+  expect(host.querySelector("button")!.getAttribute("aria-label")).toBe("Squeeze the duck");
+  await act(() => {
+    learnHint("hold");
+    learnHint("item-first");
+  });
+  expect(host.textContent).not.toContain("hold to keep going");
+  expect(host.querySelector("[data-interact-tip]")).toBeNull();
+  // Nothing about holding on something done once.
+  resetHints();
+  await act(() => void store.publish([pet("a"), duck], "pet:a"));
+  expect(host.textContent).not.toContain("hold to keep going");
 });

@@ -115,7 +115,8 @@
       "nav_quick_links": "Buka tautan cepat",
       "nav_your_work_calendar": "Buka kalender Anda",
       "nav_project_approvals": "Buka persetujuan",
-      "open_account_setting": "Buka setelan akun"
+      "open_account_setting": "Buka setelan akun",
+      "nav_changelog": "Buka catatan rilis"
     },
     "account_actions": {
       "sign_out": "Keluar",
@@ -198,6 +199,17 @@
       "miscellaneous": "Lain-lain",
       "preferences": "Preferensi",
       "help": "Bantuan"
+    },
+    "plaza": {
+      "go_to": "Buka {name}"
+    },
+    "plaza_actions": {
+      "claim_daily_pack": "Klaim pak gratis hari ini",
+      "edit_look": "Ubah tampilan saya",
+      "start_focus": "Mulai timer fokus",
+      "toggle_radio": "Putar atau jeda radio",
+      "set_status": "Atur status lobi saya",
+      "lobby_changelog": "Yang baru di lobi"
     }
   }
 }

@@ -1,6 +1,7 @@
 import { outlined } from "./interact-outline";
 import { CEL_CONTACT, celOval, celShade } from "./cel";
 import { shade } from "./figure-draw";
+import { castBelow, softOval } from "./light-cast";
 import { canvasFont } from "./lobby-font";
 import type { Scene } from "./lobby-draw";
 import { clamp01, lerp, smoothstep } from "./procedural";
@@ -993,16 +994,17 @@ export function drawPet(
   // Not snapped to pixels, so a walking pet glides.
   ctx.translate(d.x, d.y);
   ctx.scale(s, s);
-  // A hard contact shadow: one flat oval lying the way the body does, smaller when it is off the floor.
+  // Its shadow: the light's, and an oval lying the way the body does, smaller when it is off the floor.
   const up = 1 - Math.min(0.35, rig[R.lift]! * 0.07);
   const long = b.half * rig[R.len]! + b.shoR * 0.8;
-  oval(
+  castBelow(ctx, 0, 0.3, b.half * 0.8, b.half * 1.9, rig[R.lift]!);
+  softOval(
     ctx,
     cos * rig[R.shift]!,
     0.3 + sin * rig[R.shift]! * FLOOR,
     Math.hypot(long * cos, (b.stance + 2.4) * sin) * up,
     Math.hypot(long * sin * FLOOR, (b.stance + 1) * cos * 0.75) * up,
-    CEL_CONTACT(0.2),
+    0.25,
   );
   const toy = d.motion ? d.motion.toy : d.pose === "play" && pet.species === "cat" ? 1 : 0;
   const toyAt = d.motion ? d.motion.toyAt : d.phase;

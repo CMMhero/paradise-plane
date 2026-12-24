@@ -905,9 +905,17 @@ a.sb-btn {
   gap: calc(0.3 * var(--u));
   max-width: calc(9 * var(--u));
 }
-.sb-badges li span {
-  font-size: calc(3 * var(--u));
-  line-height: 1;
+.sb-medal {
+  width: calc(4 * var(--u));
+  height: calc(4 * var(--u));
+}
+.sb-flame {
+  display: inline-block;
+  width: 0.85em;
+  height: 0.85em;
+  vertical-align: -0.08em;
+  color: #f97316;
+  fill: #fdba4d;
 }
 .sb-badges small {
   font: 500 calc(1 * var(--u)) / 1.2 var(--font-sans);

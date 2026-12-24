@@ -5,8 +5,8 @@ import { celShade } from "./cel";
 import { SUNRISE, type Sky } from "./sky";
 
 /**
- * What the windows show and what the sun leaves on the floor, drawn live every frame because the
- * blinds can shut it out and the clouds drift (world-fx.ts `drawSunlight` calls in here). The
+ * What the windows show, drawn live every frame because the clouds drift (world-fx.ts
+ * `drawSunlight` calls in here). The
  * still frames and sills are baked in the room layer (room-art.ts). A few gradients and a dozen
  * small shapes per window: well under a millisecond for a whole room.
  */
@@ -123,63 +123,4 @@ export function drawWindowSky(ctx: Ctx, room: LobbyRoomDef, win: Win, sky: Sky, 
   ctx.lineTo(g.x, g.y + g.h * 0.5);
   ctx.closePath();
   ctx.fill();
-}
-
-/**
- * The sun through one window onto the floor: a soft shaft whose angle, length and warmth follow
- * the sun, a brighter patch where the window's image lands, and on a glossy floor the window's
- * reflection. Moonlight leaves a faint cool patch at night.
- */
-export function drawSunPatch(ctx: Ctx, win: Win, floor: number, sky: Sky, glossy: boolean, shimmer: number) {
-  const s = sky.sunStrength;
-  const moon = s <= 0.05 ? sky.night * 0.35 : 0;
-  const strength = s + moon;
-  if (glossy) {
-    // A window reflected in a polished floor: a pale vertical streak just below the wall.
-    const rx = win.x + win.w * 0.2;
-    const rw = win.w * 0.6;
-    // Two solid steps instead of a gradient: cheaper per pixel, and the floor's grain hides the step.
-    ctx.fillStyle = rgba(sky.skyBottom, 0.1 + s * 0.05);
-    ctx.fillRect(rx, floor + 2, rw, 34);
-    ctx.fillStyle = rgba(sky.skyBottom, 0.05 + s * 0.03);
-    ctx.fillRect(rx + 3, floor + 36, rw - 6, 30);
-    if (s > 0.05) {
-      ctx.fillStyle = rgba(sky.sunColor, 0.1 * s);
-      ctx.fillRect(rx + rw * 0.35, floor + 4, rw * 0.12, 54);
-    }
-  }
-  if (strength <= 0.05) return;
-  const colour = s > 0.05 ? sky.sunColor : "#a9bcff";
-  const len = Math.min(260, Math.max(80, 60 + sky.shadowLength * 70));
-  const skew = (s > 0.05 ? sky.sunDir.x : 0.2) * len * 0.7;
-  const x0 = win.x + 4;
-  const x1 = win.x + win.w - 4;
-  // One flat hard-edged shaft (the old fade-out read as a soft gradient), a touch fainter overall.
-  ctx.fillStyle = rgba(colour, (0.1 + shimmer * 0.6) * strength);
-  ctx.beginPath();
-  ctx.moveTo(x0, floor);
-  ctx.lineTo(x1, floor);
-  ctx.lineTo(x1 + skew + 10, floor + len);
-  ctx.lineTo(x0 + skew - 10, floor + len);
-  ctx.closePath();
-  ctx.fill();
-  // The window's image near the end of the shaft: two panes either side of the mullion.
-  const t = 0.72;
-  const py = floor + len * t;
-  const ph = Math.max(10, len * 0.18);
-  const dx = skew * t;
-  const slope = (skew / len) * ph;
-  const pane = (from: number, to: number) => {
-    ctx.beginPath();
-    ctx.moveTo(from + dx, py);
-    ctx.lineTo(to + dx, py);
-    ctx.lineTo(to + dx + slope, py + ph);
-    ctx.lineTo(from + dx + slope, py + ph);
-    ctx.closePath();
-    ctx.fill();
-  };
-  ctx.fillStyle = rgba(colour, 0.09 * strength);
-  const mid = win.x + win.w / 2;
-  pane(x0 + 2, mid - 3);
-  pane(mid + 3, x1 - 2);
 }

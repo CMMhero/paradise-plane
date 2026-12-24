@@ -47,7 +47,7 @@ function PresetBlock({
         disabled={disabled}
         onClick={onPick}
         className={cn(
-          "size-full max-sm:h-full flex-col items-start justify-start gap-0.5 rounded-lg text-left font-regular whitespace-normal",
+          "size-full @max-xl/page:h-full flex-col items-start justify-start gap-0.5 rounded-lg text-left font-regular whitespace-normal",
           compact ? "px-2.5 py-2" : "p-3",
           active && "bg-accent-subtle hover:bg-accent-subtle-hover",
           onRemove && "pr-9",
@@ -101,7 +101,10 @@ export function PresetPicker({
     <div className="flex flex-col gap-2">
       <ul
         aria-label="Presets"
-        className={cn("grid gap-2", compact ? "grid-cols-2" : "grid-cols-1 min-[30rem]:grid-cols-2 md:grid-cols-4")}
+        className={cn(
+          "grid gap-2",
+          compact ? "grid-cols-2" : "grid-cols-1 min-[30rem]:grid-cols-2 @2xl/page:grid-cols-4",
+        )}
       >
         {all.map((preset) => (
           <PresetBlock

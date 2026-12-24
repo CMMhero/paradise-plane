@@ -25,11 +25,15 @@ export type CommandDeps = {
   rememberPlace: () => void;
   /** /back: goes to where you were before your last jump; false when there is nowhere to go back to. */
   goBack: () => boolean;
-  open: (panel: "collection" | "pack" | "showcase" | "look") => void;
+  open: (panel: "collection" | "pack" | "showcase" | "look" | "changelog") => void;
   /** Plays an emote where you stand (the room's own emote event). */
   emote: (emote: LobbyEmote) => void;
   /** Starts following them, or (null) stops; false when nothing was being followed to stop. */
   follow: (person: CommandPerson | null) => boolean;
+  /** /cinema: in, or out again. */
+  cinema: () => void;
+  /** The camera goes to them (they are in this room), or (null) back to you; false when it was with you already. */
+  watch: (person: CommandPerson | null) => boolean;
   /** Walks to the free seat nearest them and sits; false when none is free near them. */
   sitNear: (sub: string) => boolean;
   /** Empties your own chat log. */
@@ -52,7 +56,7 @@ function runCommand(command: ParsedCommand, deps: CommandDeps): void {
   const { say, publish } = deps;
   switch (command.name) {
     case "help":
-      return say(helpText(deps.ctx.isAdmin));
+      return say(helpText(deps.ctx.isAdmin, deps.ctx));
     case "me":
       return publish({ kind: "command", command: { cmd: "me", text: command.text } });
     case "status":
@@ -75,6 +79,22 @@ function runCommand(command: ParsedCommand, deps: CommandDeps): void {
       if (isAway(found)) return say(`${found.name} is away right now.`);
       deps.follow(command.person);
       return say(`Following ${found.name}. Move, or type /unfollow, to stop.`);
+    }
+    case "cinema":
+      return deps.cinema();
+    case "watch": {
+      if (!command.person) {
+        if (!deps.watch(null)) say("The camera is on you already. Type /watch and a name.");
+        return;
+      }
+      const found = deps.online.find((one) => one.sub === command.person!.sub);
+      if (!found) return say(`${command.person.name} is not in the lobby right now.`);
+      if (found.room !== deps.room)
+        return say(
+          `${found.name} is in ${roomById(found.room).name}. The camera only follows people in your room; /follow walks you there.`,
+        );
+      deps.watch(command.person);
+      return say(`The camera is on ${found.name}. Walk, or type /watch alone, to bring it back.`);
     }
     case "sit": {
       const here = deps.online.find((one) => one.sub === command.person.sub);
@@ -130,6 +150,7 @@ function runCommand(command: ParsedCommand, deps: CommandDeps): void {
     case "pack":
     case "showcase":
     case "look":
+    case "changelog":
       return deps.open(command.name);
     case "tp":
       deps.rememberPlace();

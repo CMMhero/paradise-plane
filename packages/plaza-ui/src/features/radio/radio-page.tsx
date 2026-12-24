@@ -104,7 +104,7 @@ function RoomView({ station, me, onBack }: { station: string; me: Me; onBack: ()
         </p>
       )}
       {data.off && <Status>{`${OFF_COPY[data.off]}.`}</Status>}
-      <div className={cn("grid gap-4", !embedded && "lg:grid-cols-[minmax(0,1fr)_18rem]")}>
+      <div className={cn("grid gap-4", !embedded && "@4xl/page:grid-cols-[minmax(0,1fr)_18rem]")}>
         <div className="flex min-w-0 flex-col gap-4">
           <NowPlayingCard snapshot={data} receivedAt={snapshot.dataUpdatedAt} me={me} />
           <QueueList snapshot={data} me={me} />

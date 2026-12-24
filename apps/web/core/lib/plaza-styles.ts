@@ -5,7 +5,7 @@
  * See the LICENSE file for details.
  *
  * Apa yang dipakai tiap orang dari Collection Plaza (bingkai avatar, gaya nama,
- * bingkai kartu, latar kartu, gelar), lewat `GET /plaza/api/collection/styles?sub=a&sub=b`
+ * bingkai kartu, latar kartu, gelar, gelembung obrolan), lewat `GET /plaza/api/collection/styles?sub=a&sub=b`
  * (paling banyak 100 sub per request, dijaga fitur `arena`). `sub` = id pengguna Space.
  *
  * Avatar tersebar di seluruh halaman dan masing-masing meminta gayanya sendiri,
@@ -14,13 +14,17 @@
  * diuji: tests/plaza-styles.test.ts.
  */
 
-/** Sama dengan `EquippedStyles` di @plaza/contracts. */
+/** Sama dengan `WornStyles` di @plaza/contracts. */
 export type TPlazaStyles = {
   border: string;
   name_style: string;
   card_style: string;
   background: string;
   title: string;
+  /** Gelembung obrolan yang ia pilih di lobby (Plaza 2.47); server lama tidak mengirimnya. */
+  chat_bubble: string;
+  /** Warna badan karakternya, bahan gelembung `tint`. */
+  chat_color: string | null;
 };
 
 /** Sama dengan `COSMETIC_DEFAULTS` Plaza: tampilan biasa, tanpa chunk kosmetik. */
@@ -30,6 +34,8 @@ export const PLAZA_DEFAULT_STYLES: Readonly<TPlazaStyles> = Object.freeze({
   card_style: "default",
   background: "none",
   title: "none",
+  chat_bubble: "classic",
+  chat_color: null,
 });
 
 /** Batas server (`MAX_STYLE_SUBS`). */
@@ -49,6 +55,8 @@ const STYLE_ID = /^[a-z0-9][a-z0-9-]{0,47}$/;
 const pick = (value: unknown, fallback: string) =>
   typeof value === "string" && STYLE_ID.test(value) ? value : fallback;
 
+const HEX_COLOR = /^#[0-9a-f]{6}$/;
+
 /** Satu orang; bagian yang rusak jatuh ke bawaannya sendiri-sendiri. */
 export const parsePlazaStyle = (raw: unknown): TPlazaStyles => {
   const value = (typeof raw === "object" && raw !== null ? raw : {}) as Record<string, unknown>;
@@ -58,6 +66,8 @@ export const parsePlazaStyle = (raw: unknown): TPlazaStyles => {
     card_style: pick(value.card_style, PLAZA_DEFAULT_STYLES.card_style),
     background: pick(value.background, PLAZA_DEFAULT_STYLES.background),
     title: pick(value.title, PLAZA_DEFAULT_STYLES.title),
+    chat_bubble: pick(value.chat_bubble, PLAZA_DEFAULT_STYLES.chat_bubble),
+    chat_color: typeof value.chat_color === "string" && HEX_COLOR.test(value.chat_color) ? value.chat_color : null,
   };
 };
 
@@ -73,7 +83,8 @@ export const isDefaultPlazaStyles = (styles: TPlazaStyles) =>
   styles.name_style === PLAZA_DEFAULT_STYLES.name_style &&
   styles.card_style === PLAZA_DEFAULT_STYLES.card_style &&
   styles.background === PLAZA_DEFAULT_STYLES.background &&
-  styles.title === PLAZA_DEFAULT_STYLES.title;
+  styles.title === PLAZA_DEFAULT_STYLES.title &&
+  styles.chat_bubble === PLAZA_DEFAULT_STYLES.chat_bubble;
 
 type TGetToken = (options?: { forceRefresh?: boolean }) => Promise<string | null>;
 

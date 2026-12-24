@@ -1,6 +1,7 @@
 import { isDeskPhone, type RoomObject } from "@plaza/contracts";
 import { Phone, PhoneIncoming, PhoneOff, Search, Video } from "lucide-react";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { PeopleStyles } from "../../components/cosmetics";
 import { PersonAvatar, StatusDot } from "../../components/person-avatar";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
@@ -310,11 +311,12 @@ function CallCard({ phone, state }: { phone: HostPhone; state: HostCallState }) 
   );
 }
 
-function ContactFace({ contact }: { contact: Pick<PhoneContact, "id" | "name" | "photo" | "presence"> }) {
+function ContactFace({ contact }: { contact: Pick<PhoneContact, "id" | "name" | "avatar" | "photo" | "presence"> }) {
   return (
     <PersonAvatar
       name={contact.name}
       url={contact.photo}
+      look={contact.avatar}
       sub={contact.id}
       size={28}
       dot={contact.presence === "offline" ? undefined : <StatusDot status={contact.presence} />}
@@ -465,22 +467,24 @@ function Dialer({ phone, at }: { phone: HostPhone; at: string }) {
                 : "Nobody to call yet."}
           </p>
         ) : (
-          <ul className="flex flex-col gap-1">
-            {contacts.map((contact) => (
-              <li key={contact.id} className="flex min-h-10 items-center gap-2">
-                <OpenProfile sub={contact.id} name={contact.name} className="flex-1 gap-2 self-stretch px-1">
-                  <ContactFace contact={contact} />
-                  <span className="min-w-0 flex-1 text-14">
-                    <span className="block truncate font-medium">{contact.name}</span>
-                    <span className="block truncate text-12 text-secondary">
-                      {dialing === contact.id ? "Dialling…" : (contact.detail ?? PRESENCE_WORDS[contact.presence])}
+          <PeopleStyles subs={contacts.map((contact) => contact.id)}>
+            <ul className="flex flex-col gap-1">
+              {contacts.map((contact) => (
+                <li key={contact.id} className="flex min-h-10 items-center gap-2">
+                  <OpenProfile sub={contact.id} name={contact.name} className="flex-1 gap-2 self-stretch px-1">
+                    <ContactFace contact={contact} />
+                    <span className="min-w-0 flex-1 text-14">
+                      <span className="block truncate font-medium">{contact.name}</span>
+                      <span className="block truncate text-12 text-secondary">
+                        {dialing === contact.id ? "Dialling…" : (contact.detail ?? PRESENCE_WORDS[contact.presence])}
+                      </span>
                     </span>
-                  </span>
-                </OpenProfile>
-                <DialButtons name={contact.name} disabled={busy} onDial={(kind) => void dial(contact, kind)} />
-              </li>
-            ))}
-          </ul>
+                  </OpenProfile>
+                  <DialButtons name={contact.name} disabled={busy} onDial={(kind) => void dial(contact, kind)} />
+                </li>
+              ))}
+            </ul>
+          </PeopleStyles>
         )}
       </section>
     </div>

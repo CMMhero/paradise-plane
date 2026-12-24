@@ -44,7 +44,7 @@ const TEXT = {
   tier: "Pack size",
   category: "Category",
   tallyNote: "Odds are for the whole pack; a small category can lack a rarity and then rolls the nearest one it has.",
-  unreleased: "Include unreleased series",
+  unreleased: "Include cards not released yet",
   one: "Open one pack",
   openAnother: "Open another",
   reveal: { step: "Card by card", all: "All at once" },

@@ -1,6 +1,6 @@
 import type { XpEvent, XpFactors, XpReason } from "@plaza/contracts";
 import { describe, expect, test } from "vite-plus/test";
-import { describeGrant, groupRecentGrants } from "./xp";
+import { describeGrant, describeItem, freshRows, freshXp, groupRecentGrants } from "./xp";
 
 const reason: XpReason = {
   issue_ref: "IT-1",
@@ -125,9 +125,78 @@ describe("rows of the rules VX01_v2", () => {
 
   test("read differently for an approver and for a recalculated item", () => {
     expect(line({ role: "approver", share_pct: 10 })).toBe("You approved it: 10% of 30 weight");
+    const review = { comments: 1, edits: 2, files: 0, bonus_pct: 7, bonus_xp: 2, said_pct: 4 };
+    expect(line({ role: "approver", share_pct: 17, review })).toBe(
+      "Approved after review: 1 comment, 2 edits · 17% of 30 weight",
+    );
+    expect(line({ role: "rejecter", share_pct: 12, review: { ...review, comments: 0, edits: 0, files: 1 } })).toBe(
+      "Sent back after review: 1 file or link · 12% of 30 weight",
+    );
     expect(line({ role: "assigner", share_pct: 5 })).toBe("You wrote the task and gave it to someone: 5% of 30 weight");
     expect(line({}, { review: "rescored_v2" })).toMatch(/^Recalculated with the new rules: 2 h/);
     expect(line({}, { guard: "duplicate" })).toBe("Same work recorded twice, no XP");
+  });
+});
+
+describe("describeItem", () => {
+  const rules: XpFactors = {
+    version: "VX01_v2",
+    role: "worker",
+    minutes: 60,
+    difficulty_pct: 100,
+    weight: 10,
+    share_pct: 100,
+    quality_pct: 100,
+    time_pct: 100,
+    due: "no_due_date",
+    days_late: 0,
+    repeat_pct: 100,
+    urgency_pct: 100,
+    stale_pct: 0,
+  };
+  const step = (xp: number, over: object = {}) => ({
+    kind: "issue" as const,
+    xp,
+    review: null,
+    role: null,
+    paid_in_full: false,
+    ...over,
+  });
+  const line = (changes: XpEvent["changes"], over: Partial<XpReason> = {}) =>
+    describeItem({
+      kind: "weight_review",
+      xp: 0,
+      occurred_at: "2026-11-02T03:00:00Z",
+      created_at: "2026-11-02T03:00:00Z",
+      counts_this_season: true,
+      reason: { ...reason, rules, ...over },
+      changes,
+    });
+  const review = { kind: "weight_review" as const };
+
+  test("a corrected item says what it was and became", () => {
+    expect(line([step(33), step(-15, { ...review, review: "rescored_v2" })], { review: "rescored_v2" })).toBe(
+      "Rescored under the new rules: 33 to 18 XP · 1 h × 1 × 10 = 10 weight",
+    );
+    const lowered = [step(60), step(-20, { ...review, review: "lead_lowered" })];
+    expect(line(lowered, { rules: null })).toBe("Lead lowered the size to M: 60 to 40 XP");
+  });
+
+  test("paid in full after review, and what the comment added", () => {
+    const paid = [
+      step(33),
+      step(-33, { ...review, review: "rescored_v2" }),
+      step(10, { ...review, review: "rescored_v2", paid_in_full: true }),
+      step(2, { kind: "event_bonus", role: "commenter" }),
+    ];
+    expect(line(paid, { review: "rescored_v2" })).toBe(
+      "Paid in full after review · 1 h × 1 × 10 = 10 weight. 2 XP of it for your comment or file",
+    );
+  });
+
+  test("the toast reads the added rows, not the item totals", () => {
+    const me = { recent: [], fresh: [{ xp: 3, label: "Gate", created_at: "2026-12-10T03:00:09Z" }] };
+    expect(freshXp(freshRows(me), "2026-12-10T03:00:00Z")).toMatchObject({ xp: 3 });
   });
 });
 

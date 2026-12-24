@@ -127,16 +127,16 @@ export function KataPipaKeyboard({ marks, disabled, onKey: press }: KeyboardProp
     if (!disabled) press(value);
   };
   const key =
-    "relative flex h-12 min-w-0 flex-1 items-center justify-center rounded-md px-0 text-14 font-semibold uppercase select-none outline-none focus-visible:ring-2 focus-visible:ring-accent-strong aria-disabled:opacity-50 max-sm:h-12 max-sm:min-w-0 sm:h-14";
+    "relative flex h-12 min-w-0 flex-1 items-center justify-center rounded-md px-0 text-14 font-semibold uppercase select-none outline-none focus-visible:ring-2 focus-visible:ring-accent-strong aria-disabled:opacity-50 @max-xl/page:h-12 @max-xl/page:min-w-0 @xl/page:h-14";
   return (
     <div
-      className="flex w-full max-w-lg flex-col gap-1 sm:gap-1.5"
+      className="flex w-full max-w-lg flex-col gap-1 @xl/page:gap-1.5"
       role="group"
       aria-label="Keyboard"
       onMouseDown={(event) => event.preventDefault()}
     >
       {KEY_ROWS.map((letters, r) => (
-        <div key={letters} className="flex gap-1 sm:gap-1.5">
+        <div key={letters} className="flex gap-1 @xl/page:gap-1.5">
           {r === 2 && (
             <Button
               type="button"

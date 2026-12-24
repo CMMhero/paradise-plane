@@ -84,7 +84,7 @@ export type TKartuTugas = {
     /** Kabar lebur yang semua perubahannya dibatalkan (A -> B -> A). */
     batal: boolean;
   };
-  persetujuan: { id: string; projectId: string; status: TStatusPersetujuan; pemohon: string } | null;
+  persetujuan: { id: string; projectId: string; status: TStatusPersetujuan; pemohon: string; alasan: string } | null;
 };
 
 /** Satu entri `detail.perubahan` jadi teks pendek: "state → Done", "labels +Bug -Lama". */
@@ -143,6 +143,7 @@ export const bacaKartuTugas = (muatan: unknown, label: TLabelSebutan): TKartuTug
           projectId: teks(persetujuan.project_id) || teks(project.id),
           status: status === "disetujui" || status === "ditolak" ? status : "menunggu",
           pemohon: teks(persetujuan.pemohon),
+          alasan: teks(persetujuan.alasan),
         }
       : null,
   };

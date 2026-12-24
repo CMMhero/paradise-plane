@@ -1,3 +1,4 @@
+import { cardNo } from "@plaza/contracts";
 import { cardArtUrl } from "../../components/cards/card-art";
 import { cardNumber, FINISH_NAME } from "../../components/cards/card-model";
 import type { Inspected } from "../../components/cards/card-inspector";
@@ -21,7 +22,7 @@ export function Pocket({
         <b>{finish === "standard" ? "" : FINISH_NAME[finish].split(" ")[0]!.toUpperCase()}</b>
         <img src={cardArtUrl(card.art)} alt="" draggable={false} loading="lazy" />
         <span>
-          {cardNumber(card.no)}/{total}
+          {cardNumber(cardNo(card.id))}/{total}
         </span>
       </div>
     );

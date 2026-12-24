@@ -8,6 +8,8 @@ import {
   drawCompanion,
   forgetCompanions,
   IDLE_ACTS,
+  joyHop,
+  LIE_SEATED_S,
   idleActAt,
   NAP_SEATED_S,
   NAP_STANDING_S,
@@ -19,6 +21,7 @@ import {
   type IdleAct,
 } from "./figure-pets";
 import { coatName, coatOf } from "./figure-pets-coats";
+import { PETS, type PetPose } from "./figure-pets-draw";
 
 function fakeContext() {
   const gradient = { addColorStop() {} };
@@ -38,6 +41,12 @@ function fakeContext() {
 }
 
 const pets = LOBBY_PETS.filter((p) => p !== "none");
+
+/** How far it is from its owner, along the floor. */
+const offset = (c: Companion): number => {
+  const { walk } = stepCompanion(c);
+  return walk.x - walk.ox;
+};
 
 const base = (over: Partial<Companion> = {}): Companion => ({
   pet: "cat",
@@ -71,14 +80,15 @@ describe("the pet's clock", () => {
   it("acts: at most one per slot, eased in and out, the same for a seed, different between seeds", () => {
     const out = { act: "none" as IdleAct, k: 0 };
     const seen = new Set<IdleAct>();
-    let last = 0;
+    // The first look may land in the middle of an act: there is nothing before it to jump from.
+    let last: number | null = null;
     let differ = 0;
     for (let t = 1; t < ACT_EVERY_MS * 60; t += 40) {
       const { act, k } = idleActAt(t, 5, out);
       seen.add(act);
       const env = act === "none" ? 0 : actEnvelope(k);
       // Never a jump: an act fades in and out within its slot.
-      expect(Math.abs(env - last)).toBeLessThan(0.25);
+      if (last !== null) expect(Math.abs(env - last)).toBeLessThan(0.25);
       last = env;
       if (idleActAt(t, 6, { act: "none", k: 0 }).act !== act) differ++;
     }
@@ -112,27 +122,27 @@ describe("companion state", () => {
   it("crosses over when the owner turns instead of jumping", () => {
     let now = 0;
     for (let i = 0; i < 100; i++) stepCompanion(base({ now: (now += 16), side: 1 }));
-    const x0 = stepCompanion(base({ now: (now += 16), side: 1 })).pos.x;
-    const x1 = stepCompanion(base({ now: (now += 16), side: -1 })).pos.x;
+    const x0 = offset(base({ now: (now += 16), side: 1 }));
+    const x1 = offset(base({ now: (now += 16), side: -1 }));
     expect(Math.abs(x1 - x0)).toBeLessThan(4);
     for (let i = 0; i < 100; i++) stepCompanion(base({ now: (now += 16), side: -1 }));
-    expect(stepCompanion(base({ now: (now += 16), side: -1 })).pos.x).toBeCloseTo(restX(-1, 0), 0);
+    expect(offset(base({ now: (now += 16), side: -1 }))).toBeCloseTo(restX(-1, 0), 0);
   });
   it("stays finite across a long stall and a bad clock", () => {
     stepCompanion(base({ now: 0 }));
     const s = stepCompanion(base({ now: 600_000, stride: 1 }));
-    expect(Number.isFinite(s.pos.x) && Number.isFinite(s.phase) && Number.isFinite(s.sit)).toBe(true);
+    expect(Number.isFinite(s.walk.x) && Number.isFinite(s.walk.phase) && Number.isFinite(s.sit)).toBe(true);
     const n = stepCompanion(base({ now: Number.NaN }));
-    expect(Number.isFinite(n.pos.x)).toBe(true);
+    expect(Number.isFinite(n.walk.x)).toBe(true);
   });
   it("is idempotent within one frame and snaps in reduced motion", () => {
     const a = stepCompanion(base({ now: 100 }));
-    const x = a.pos.x;
+    const { x } = a.walk;
     stepCompanion(base({ now: 100 }));
-    expect(a.pos.x).toBe(x);
+    expect(a.walk.x).toBe(x);
     const r = stepCompanion(base({ now: 200, reducedMotion: true, stride: 1 }));
     expect(r.sit).toBe(1);
-    expect(r.pos.x).toBe(restX(1, 1));
+    expect(r.walk.x - r.walk.ox).toBe(restX(1, 1));
   });
   it("starts in its pose for a person just seen, and forgets old state on return", () => {
     const s = stepCompanion(base({ now: 5_000, stride: 0 }));
@@ -172,6 +182,24 @@ describe("naps", () => {
     expect(st.nap).toBeLessThan(0.05);
     expect(st.sit).toBeLessThan(0.1);
   });
+  it("lies down before it drops off, and sleeps sooner when its owner does", () => {
+    // It is met two seconds settled already: this is 2.5 s after it lay down, still short of its nap.
+    const now = run(0, (LIE_SEATED_S + 0.5) * 1000, { seated: true });
+    const st = stepCompanion(base({ now: now + 16, seated: true }));
+    expect(st.lie).toBeGreaterThan(0.9);
+    expect(st.nap).toBe(0);
+    forgetCompanions();
+    const late = run(0, 6_000, { asleep: true });
+    expect(stepCompanion(base({ now: late + 16, asleep: true })).nap).toBeGreaterThan(0.9);
+  });
+  it("gets up and hops at its owner's good news, a beat of its own later, and is done after two", () => {
+    expect(joyHop(0, 5)).toBe(0);
+    expect(joyHop(3_000, 5)).toBe(0);
+    let top = 0;
+    for (let age = 0; age < 2_000; age += 16) top = Math.max(top, joyHop(age, 5));
+    expect(top).toBeGreaterThan(0.95);
+    expect(joyHop(330, 5)).not.toBeCloseTo(joyHop(330, 6), 3);
+  });
   it("reduced motion never naps, scratches or stretches", () => {
     for (let t = 1000; t < 80_000; t += 500) {
       const c = base({ now: t, t: 0, seated: true, reducedMotion: true });
@@ -209,6 +237,24 @@ describe("drawing", () => {
       }
     }
   });
+  it("keeps the capybara's long snout off the floor in every pose, and only it is seen from the side", () => {
+    const rest: PetPose = {
+      ...petPose(base({ reducedMotion: true }), stepCompanion(base({ reducedMotion: true }))),
+      sit: 0,
+      f: 1,
+      e: 0,
+      head: 0,
+      t: 700,
+    };
+    const poses: Partial<PetPose>[] = [{}, { walk: 1, drag: 1 }, { sit: 1 }, { sit: 1, sniff: 1 }, { nap: 1 }];
+    for (const over of [...poses, { stretch: 1, yawn: 1 }, { sit: 1, look: -1 }]) {
+      const m = PETS.capybara.draw(fakeContext(), { ...rest, ...over }, coatOf("capybara", "natural", null));
+      expect(m.side).toBe(true);
+      // The chin at the end of the snout, turned with the head.
+      expect(m.hy + m.hr * (1.52 * Math.sin(m.rot) + 0.86 * Math.cos(m.rot))).toBeLessThanOrEqual(0.01);
+      expect(PETS.cat.draw(fakeContext(), rest, coatOf("cat", "natural", null)).side).toBe(false);
+    }
+  });
   it("draws every species in every coat, wearing everything, named, asleep and at every size", () => {
     for (const pet of pets)
       for (const [i, extra] of LOBBY_PET_EXTRAS.entries())
@@ -226,5 +272,26 @@ describe("drawing", () => {
           for (let now = 0; now < 14_000; now += 90) stepCompanion(base({ ...over, now, t: now }));
           expect(() => drawCompanion(fakeContext(), base({ ...over, now: 14_016, t: 14_016 }))).not.toThrow();
         }
+  });
+  it("is the same picture mirrored where it turns round, so the turn is never a flip", () => {
+    const still = base({ reducedMotion: true });
+    const rest = petPose(still, stepCompanion(still));
+    for (const pet of pets) {
+      const at = (over: Partial<PetPose>) => {
+        const m = PETS[pet].draw(fakeContext(), { ...rest, t: 700, ...over }, coatOf(pet, "natural", null));
+        return [m.hx, m.hy, m.nx, m.bx, m.by, m.ex];
+      };
+      // Facing us, a hair to the right and a hair to the left.
+      const [hx, hy, nx, bx, by, ex] = at({ f: 0.001, e: 1, head: Math.PI / 2 }) as [
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+      ];
+      for (const x of [hx, nx, bx, ex]) expect(Math.abs(x), `${pet} ${x}`).toBeLessThan(0.75);
+      expect(Number.isFinite(hy + by), pet).toBe(true);
+    }
   });
 });

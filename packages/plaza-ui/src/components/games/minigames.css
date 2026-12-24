@@ -37,3 +37,465 @@
     box-shadow: 0 0 0 3px var(--border-success-strong);
   }
 }
+
+/*
+ * Sorting games and What's That Part?. Parts sit on light steel in both themes, because most of
+ * the renders are black steel. Sizes follow the board, not the window: it also opens in the lobby's side panel.
+ */
+.pz-tray {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.pz-part {
+  position: relative;
+  display: flex;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 10px;
+  background: linear-gradient(170deg, #f1f4f6, #cfd7dd);
+  box-shadow:
+    inset 0 1px 0 #fff,
+    0 1px 2px rgb(15 23 32 / 0.28);
+  color: #1b2229;
+  cursor: grab;
+  outline: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.pz-part:focus-visible,
+.pz-bin:focus-visible {
+  outline: 2px solid var(--border-accent-strong, #f97316);
+  outline-offset: 2px;
+}
+.pz-part[aria-pressed="true"]:not([data-away]) {
+  box-shadow:
+    0 0 0 3px #f97316,
+    0 6px 14px rgb(15 23 32 / 0.35);
+}
+/* The place a part left: an outline, like a shadow board for tools. */
+.pz-part[data-away],
+.pz-gap {
+  background: color-mix(in srgb, currentColor 5%, transparent);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, currentColor 16%, transparent);
+  color: inherit;
+  cursor: default;
+}
+.pz-gap {
+  border-radius: 10px;
+}
+.pz-part[data-away] > * {
+  visibility: hidden;
+}
+.pz-tile {
+  aspect-ratio: 1 / 1.02;
+}
+.pz-tile img {
+  width: 100%;
+  min-height: 0;
+  flex: 1;
+  object-fit: cover;
+  pointer-events: none;
+}
+.pz-tile b {
+  display: flex;
+  width: 100%;
+  min-height: 26px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 3px 4px;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.12;
+  text-align: center;
+  hyphens: auto;
+}
+/* No render: the name stands alone, stamped like a tag. */
+.pz-tile[data-plain] b {
+  flex: 1;
+  padding: 6px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.pz-again {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  z-index: 1;
+  border-radius: 99px;
+  background: #f97316;
+  padding: 1px 6px;
+  color: #1b1207;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.pz-carried {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 95;
+  pointer-events: none;
+  will-change: transform;
+}
+.pz-carried > .pz-part {
+  position: relative;
+  box-shadow: inset 0 1px 0 #fff;
+  cursor: grabbing;
+}
+.pz-carried-shadow {
+  position: absolute;
+  inset: 14% -10% -22%;
+  background: radial-gradient(closest-side, rgb(8 12 16 / 0.42), rgb(8 12 16 / 0.2) 55%, transparent);
+}
+
+.pz-bins {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.pz-bins:has(> :nth-child(3):last-child) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.pz-bin {
+  position: relative;
+  display: flex;
+  width: 100%;
+  height: 100%;
+  min-height: 104px;
+  flex-direction: column;
+  border-radius: 6px 6px 10px 10px;
+  background: #57616b;
+  color: #f4f6f8;
+  outline: none;
+  perspective: 420px;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.pz-bin-lid {
+  position: absolute;
+  inset: 0 -2px auto;
+  z-index: 2;
+  height: 16px;
+  border-radius: 6px 6px 2px 2px;
+  background: linear-gradient(#8b97a2, #66717c);
+  box-shadow: 0 2px 3px rgb(8 12 16 / 0.35);
+  transform-origin: 50% 0;
+}
+.pz-bin-lid::after {
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  width: 34px;
+  height: 4px;
+  margin-left: -17px;
+  border-radius: 9px;
+  background: rgb(15 20 26 / 0.45);
+  content: "";
+}
+.pz-bin-well {
+  display: flex;
+  flex: 1;
+  align-content: flex-end;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 3px;
+  margin: 0 5px;
+  padding: 20px 4px 4px;
+  background: linear-gradient(#0f1419, #262e36);
+  box-shadow: inset 0 8px 12px rgb(0 0 0 / 0.5);
+}
+.pz-bin-plate {
+  display: flex;
+  min-height: 34px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 2px 2px 10px 10px;
+  background: linear-gradient(#717c87, #57616b);
+  box-shadow: 0 -2px 4px rgb(8 12 16 / 0.4);
+  padding: 4px 8px;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.15;
+  text-align: center;
+}
+.pz-in {
+  display: block;
+  min-width: 0;
+  width: 48px;
+  height: 40px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: linear-gradient(170deg, #f1f4f6, #cfd7dd);
+}
+.pz-in img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.pz-in small {
+  display: grid;
+  height: 100%;
+  place-items: center;
+  color: #1b2229;
+  font-size: 7.5px;
+  font-weight: 700;
+  line-height: 1.05;
+  text-align: center;
+}
+.pz-bin-well:has([data-wide]) {
+  flex-wrap: wrap;
+}
+.pz-in:has(> [data-wide]) {
+  width: 66px;
+  height: 27px;
+}
+.pz-bin[data-state="ready"] {
+  box-shadow: 0 0 0 2px color-mix(in srgb, #f97316 65%, transparent);
+  cursor: pointer;
+}
+.pz-bin[data-state="ready"] .pz-bin-lid {
+  transform: rotateX(28deg);
+}
+.pz-bin[data-state="open"] {
+  z-index: 1;
+  box-shadow:
+    0 0 0 3px #f97316,
+    0 10px 24px rgb(8 12 16 / 0.3);
+  transform: scale(1.035);
+}
+.pz-bin[data-state="open"] .pz-bin-lid {
+  transform: rotateX(104deg);
+}
+.pz-bin[data-state="open"] .pz-bin-well {
+  background: linear-gradient(#1c242c, #3a4652);
+}
+.pz-bin[data-state="blocked"] {
+  opacity: 0.45;
+}
+.pz-bin[data-mark="ok"] {
+  box-shadow: 0 0 0 3px #2f9e58;
+}
+.pz-bin[data-mark="wrong"] {
+  box-shadow: 0 0 0 3px #d23f31;
+}
+
+/* Pipe goes on open timber cradles: two posts and a sleeper, no lid. */
+[data-holder="cradle"] .pz-bin {
+  background: none;
+  color: #2a1a0b;
+}
+[data-holder="cradle"] .pz-bin-lid {
+  display: none;
+}
+[data-holder="cradle"] .pz-bin-well {
+  margin: 0;
+  border: solid #a9743c;
+  border-width: 0 9px;
+  border-radius: 5px 5px 0 0;
+  padding-top: 8px;
+  background: linear-gradient(#cfd6db, #aeb8c0);
+  box-shadow: inset 0 -5px 7px rgb(15 20 26 / 0.22);
+}
+[data-holder="cradle"] .pz-bin-plate {
+  border-radius: 3px 3px 8px 8px;
+  background:
+    repeating-linear-gradient(2deg, transparent 0 5px, rgb(90 52 18 / 0.16) 6px 7px), linear-gradient(#cf9a5c, #b17c42);
+  box-shadow: 0 2px 3px rgb(8 12 16 / 0.3);
+}
+[data-holder="cradle"] .pz-in {
+  overflow: visible;
+  background: none;
+}
+[data-holder="cradle"] .pz-bin[data-state="open"] .pz-bin-well {
+  background: linear-gradient(#fbe3cc, #e6bd94);
+}
+
+.pz-time {
+  height: 4px;
+  overflow: hidden;
+  border-radius: 9px;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+.pz-time > span {
+  display: block;
+  height: 100%;
+  border-radius: 9px;
+  background: #f97316;
+  transform-origin: 0 50%;
+}
+/* Room for three lines, so the bins below stay where the hand expects them. */
+.pz-said {
+  display: flow-root;
+  min-height: 56px;
+  border-radius: 8px;
+  background: color-mix(in srgb, currentColor 6%, transparent);
+  padding: 7px 10px;
+  font-size: 12.5px;
+  line-height: 1.32;
+}
+.pz-said[data-tone="ok"] {
+  background: color-mix(in srgb, #2f9e58 20%, transparent);
+}
+.pz-said[data-tone="wrong"],
+.pz-said[data-tone="error"] {
+  background: color-mix(in srgb, #d23f31 18%, transparent);
+}
+
+/* The roller conveyor of Pipe Sort. */
+.pz-belt {
+  position: relative;
+  overflow: hidden;
+  border-radius: 10px;
+  background: linear-gradient(#dde3e8, #b9c3cb);
+  box-shadow: inset 0 0 0 1px rgb(15 23 32 / 0.18);
+}
+.pz-lane {
+  position: absolute;
+  right: 0;
+  left: 0;
+  height: 12px;
+  background:
+    linear-gradient(#5d6771 0 2px, transparent 2px 10px, #3c444c 10px),
+    repeating-linear-gradient(90deg, #7c8791 0 3px, #e8edf0 5px, #7c8791 10px, #39414a 11px 13px);
+}
+.pz-slot {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+.pz-slot > .pz-part {
+  overflow: visible;
+  background: none;
+  box-shadow: none;
+}
+.pz-slot > .pz-part[aria-pressed="true"]:not([data-away]) {
+  background: rgb(249 115 22 / 0.2);
+  box-shadow: inset 0 0 0 3px #f97316;
+}
+.pz-carried .pz-pipe {
+  filter: none;
+}
+.pz-carried > .pz-part:has(.pz-pipe) {
+  overflow: visible;
+  background: none;
+  box-shadow: none;
+}
+.pz-pipe {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.pz-belt[data-pose="side"] .pz-slot {
+  padding: 0 6px;
+}
+.pz-pipe:has(> .pz-tag) {
+  padding-bottom: 18px;
+}
+.pz-tag {
+  position: absolute;
+  bottom: 1px;
+  left: 50%;
+  border-radius: 3px;
+  background: #fff6d6;
+  box-shadow: 0 1px 2px rgb(8 12 16 / 0.45);
+  padding: 0 5px;
+  transform: translateX(-50%);
+  color: #1b2229;
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* What's That Part? */
+.pz-stage {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  aspect-ratio: 560 / 400;
+  max-height: 42vh;
+  border-radius: 14px;
+  background: radial-gradient(120% 90% at 50% 30%, #f4f7f9, #c6d0d8 62%, #a4b0ba);
+  color: #1b2229;
+}
+.pz-stage img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 560px;
+  max-width: none;
+  height: 400px;
+  transform-origin: 0 0;
+  pointer-events: none;
+  user-select: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-gerak="kurangi"]) .pz-part[data-shake] {
+    animation: pz-shake 0.36s ease-in-out;
+  }
+  html:not([data-gerak="kurangi"]) .pz-bin {
+    transition:
+      transform 0.22s cubic-bezier(0.3, 1.5, 0.5, 1),
+      box-shadow 0.15s ease-out,
+      opacity 0.15s ease-out;
+  }
+  html:not([data-gerak="kurangi"]) .pz-bin-lid {
+    transition: transform 0.26s cubic-bezier(0.3, 1.35, 0.5, 1);
+  }
+  html:not([data-gerak="kurangi"]) .pz-bin[data-mark="ok"] {
+    animation: pz-gulp 0.36s ease-out;
+  }
+  html:not([data-gerak="kurangi"]) .pz-bin[data-mark="wrong"] {
+    animation: pz-shake 0.36s ease-in-out;
+  }
+  html:not([data-gerak="kurangi"]) .pz-in {
+    animation: pz-settle 0.3s cubic-bezier(0.3, 1.5, 0.5, 1);
+  }
+  html:not([data-gerak="kurangi"]) .pz-time > span {
+    transition: transform 1s linear;
+  }
+  html:not([data-gerak="kurangi"]) .pz-slot {
+    transition: transform 0.55s cubic-bezier(0.25, 0.9, 0.35, 1);
+    animation: pz-arrive 0.7s cubic-bezier(0.2, 0.75, 0.3, 1) backwards;
+  }
+  html:not([data-gerak="kurangi"]) .pz-stage img {
+    transition:
+      transform 0.55s cubic-bezier(0.25, 0.8, 0.3, 1),
+      filter 0.45s ease-out;
+  }
+}
+@keyframes pz-arrive {
+  from {
+    translate: 720px;
+  }
+}
+@keyframes pz-gulp {
+  0% {
+    transform: translateY(0) scale(1.035);
+  }
+  35% {
+    transform: translateY(4px) scale(1.02, 0.96);
+  }
+  70% {
+    transform: translateY(-1px) scale(1, 1.015);
+  }
+}
+@keyframes pz-settle {
+  from {
+    transform: translateY(-14px) scale(1.12);
+  }
+}

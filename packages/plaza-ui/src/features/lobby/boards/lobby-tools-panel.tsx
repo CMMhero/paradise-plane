@@ -14,6 +14,7 @@ import {
   Inbox,
   Link2,
   MonitorSmartphone,
+  Sparkles,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -45,6 +46,7 @@ import {
 import { useNow } from "../../common/use-now";
 import { boardFeed } from "./board-feed";
 import { CalendarPanel } from "./calendar-panel";
+import { ChangelogPanel } from "./changelog-panel";
 import { WorkBoard } from "./work-board";
 import { messageOf, pushRecent, readRecent } from "./work-board-format";
 import { groupProjects, officeToday, titleProblem, wikiChildren, wikiQuery, wikiTrail } from "./board-format";
@@ -65,7 +67,7 @@ import type { ScreenTool } from "./screen-tabs";
  * keys (walking, emotes) stay out of the way, even on a host's own dropdowns and buttons.
  */
 
-export type ToolSection = "screen" | "calendar" | ScreenTool;
+export type ToolSection = "screen" | "calendar" | "changelog" | ScreenTool;
 
 export type LobbyTool = { id: ToolSection; label: string; blurb: string; icon: LucideIcon };
 
@@ -90,6 +92,8 @@ export const LOBBY_TOOLS: readonly LobbyTool[] = [
     blurb: "A month calendar with holidays and the work due on each day.",
     icon: CalendarDays,
   },
+  // Not a work tool either: release notes read on their own, from the wall screen, the Apps menu or /changelog.
+  { id: "changelog", label: "What's new", blurb: "The latest releases and what changed in them.", icon: Sparkles },
 ];
 
 export const lobbyTool = (id: ToolSection): LobbyTool => LOBBY_TOOLS.find((tool) => tool.id === id)!;
@@ -115,13 +119,15 @@ const PRIORITIES: { id: HostPriority; label: string }[] = [
 export function LobbyToolsPanel({ tool }: { tool?: ToolSection }) {
   const tools = useHostLobbyTools();
   // The calendar opens from its own entries (the Apps menu, the room's calendars), not the console.
-  const shown = useLobbyTools().filter((entry) => entry.id !== "calendar");
+  const shown = useLobbyTools().filter((entry) => entry.id !== "calendar" && entry.id !== "changelog");
   const [picked, setPicked] = useState<ToolSection | null>(null);
   const active = tool ?? picked;
 
+  if (active === "changelog") return <ChangelogPanel />;
+
   if (active === "calendar")
     return (
-      <div className="p-4">
+      <div className="p-4 pt-1 max-sm:px-2">
         <CalendarPanel tools={tools} />
       </div>
     );
@@ -146,7 +152,7 @@ export function LobbyToolsPanel({ tool }: { tool?: ToolSection }) {
               <h3 className="min-w-0 truncate text-14 font-semibold">{lobbyTool(active).label}</h3>
             </div>
           )}
-          <div className="p-4">
+          <div className="p-4 pt-2 max-sm:px-3">
             <ToolBody tool={active} tools={tools} />
           </div>
         </>
@@ -173,7 +179,7 @@ export function LobbyToolsPanel({ tool }: { tool?: ToolSection }) {
   );
 }
 
-function ToolBody({ tool, tools }: { tool: Exclude<ToolSection, "calendar">; tools: HostLobbyTools }) {
+function ToolBody({ tool, tools }: { tool: ScreenTool | "screen"; tools: HostLobbyTools }) {
   switch (tool) {
     case "board":
       return <WorkBoard tools={tools} />;
@@ -206,7 +212,7 @@ function ToolBody({ tool, tools }: { tool: Exclude<ToolSection, "calendar">; too
 /** The Screen, holding the other work panels the host serves as tabs. */
 function ScreenTab({ tools }: { tools: HostLobbyTools }) {
   const workTools = useLobbyTools().flatMap((tool) =>
-    tool.id === "screen" || tool.id === "calendar" ? [] : [{ ...tool, id: tool.id }],
+    tool.id === "screen" || tool.id === "calendar" || tool.id === "changelog" ? [] : [{ ...tool, id: tool.id }],
   );
   return (
     <ScreenBrowser tools={tools} workTools={workTools} renderTool={(tool) => <ToolBody tool={tool} tools={tools} />} />
@@ -476,7 +482,12 @@ function Crumbs({
         <span key={step.key} className="flex min-w-0 items-center gap-0.5">
           {index > 0 && <ChevronRight className="size-3.5 shrink-0 text-tertiary" aria-hidden />}
           {step.onGo ? (
-            <Button variant="link" size="sm" className="max-w-48 truncate px-1" onClick={step.onGo}>
+            <Button
+              variant="link"
+              size="sm"
+              className="max-w-48 truncate px-1 pointer-coarse:min-h-11"
+              onClick={step.onGo}
+            >
               {step.name}
             </Button>
           ) : (

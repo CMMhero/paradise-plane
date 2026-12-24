@@ -55,7 +55,7 @@ const WARDROBE: Partial<Record<LobbyRoomId, readonly RoomObject[]>> = {
   // The musholla's entrance (v2.36): shoes come off here, left of the door's mat.
   musholla: [item("shoerack-small", "Shoe rack", [50, 592, 112, 50], { x: 106, y: 566 })],
   // The gym's locker row on the right wall, over the bench seats; used from the aisle below the bench.
-  gym: [item("locker", "Locker", [962, 540, 258, 122], { x: 1090, y: 690 })],
+  gym: [item("locker", "Locker", [986, 540, 258, 122], { x: 1116, y: 690 })],
 };
 
 /** The shoe racks and mirrors of room `id`, spread into its `objects`. */

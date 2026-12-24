@@ -1,5 +1,5 @@
 import { ASK_MS, type LobbyAskKind } from "@plaza/contracts";
-import { DoorOpen, Footprints, HeartHandshake, X } from "lucide-react";
+import { DoorOpen, Footprints, HeartHandshake, Video, X } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { Button } from "../../components/ui/button";
 import { useNow } from "../common/use-now";
@@ -39,6 +39,54 @@ export function FollowChip({ name, onStop }: { name: string; onStop: () => void 
       }
     >
       Following {name}
+    </Pill>
+  );
+}
+
+/** The camera is on someone else (camera-watch.ts), and the way back (Esc, C and walking do it too). */
+export function WatchChip({ name, onStop }: { name: string; onStop: () => void }) {
+  return (
+    <Pill
+      icon={<Video aria-hidden />}
+      actions={
+        <Button size="xs" variant="ghost" className={action} onClick={onStop}>
+          Back to you
+        </Button>
+      }
+    >
+      Watching {name}
+    </Pill>
+  );
+}
+
+/** How long the offer to go after them stays. */
+const GONE_MS = 9_000;
+
+/** Whom the camera was on walked out: a note, and an offer to walk after them. */
+export function WatchGoneChip({ name, onGo, onDismiss }: { name: string; onGo: () => void; onDismiss: () => void }) {
+  const end = useRef(onDismiss);
+  useEffect(() => {
+    end.current = onDismiss;
+  });
+  useEffect(() => {
+    const timer = window.setTimeout(() => end.current(), GONE_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
+  return (
+    <Pill
+      icon={<Video aria-hidden />}
+      actions={
+        <>
+          <Button size="xs" className={action} onClick={onGo}>
+            Walk after them
+          </Button>
+          <Button size="xs" variant="ghost" className={action} aria-label="Dismiss" onClick={onDismiss}>
+            <X aria-hidden />
+          </Button>
+        </>
+      }
+    >
+      {name} left
     </Pill>
   );
 }

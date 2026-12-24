@@ -36,6 +36,10 @@ beforeAll(() => {
   ] as const)
     Object.defineProperty(globalThis, name, { value: window[name], configurable: true });
 });
+// Loaded here, not in the first test: on a busy machine that alone can outlast a test's five seconds.
+beforeAll(async () => {
+  await Promise.all([import("react-dom/client"), import("./lobby-hud")]);
+}, 60_000);
 afterAll(() => window.close());
 
 const room = LOBBY_ROOMS.find((candidate) => candidate.id === "hallway")!;
@@ -59,8 +63,6 @@ async function render(overrides: Partial<HudProps> = {}) {
       <LobbyHud
         room={room}
         count={3}
-        online
-        muted={false}
         link="good"
         hints
         bottom="4rem"
@@ -79,9 +81,6 @@ async function render(overrides: Partial<HudProps> = {}) {
         }}
         toast={null}
         todayBlocks={null}
-        interactWith={null}
-        onInteract={() => {}}
-        onCloseInteract={() => {}}
         {...overrides}
       />
     );

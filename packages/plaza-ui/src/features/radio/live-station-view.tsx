@@ -57,7 +57,7 @@ export function LiveStationView({ station, me, onBack }: { station: string; me: 
           <LiveBadge />
         </h2>
       </div>
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
+      <div className="grid gap-4 @4xl/page:grid-cols-[minmax(0,1fr)_18rem]">
         <section
           aria-label="Now playing"
           className="flex flex-col gap-4 rounded-xl bg-layer-1 p-5"

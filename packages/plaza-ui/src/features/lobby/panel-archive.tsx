@@ -1,5 +1,6 @@
 import { Crowns, SeasonBoard, type WeekId } from "@plaza/contracts";
 import { useEffect, useState } from "react";
+import { TrophyCup } from "../../components/cards/trophy-cup";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../components/ui/tabs";
@@ -21,7 +22,7 @@ import { PersonLink } from "../profiles/profile-popup";
 export const ARCHIVE_WEEKS = 6;
 export const ARCHIVE_SEASONS = 3;
 
-const MEDAL = ["🥇", "🥈", "🥉"] as const;
+const PLACE_CUP = ["gold", "silver", "bronze"] as const;
 
 type Load<T> = { state: "loading" } | { state: "failed" } | { state: "ok"; data: T };
 
@@ -96,7 +97,9 @@ function CrownsShelf() {
           <ul className="mt-1 flex flex-col gap-0.5 text-13">
             {week.people.map((person) => (
               <li key={person.sub} className="flex items-center gap-2">
-                <span aria-label={`Place ${person.place}`}>{MEDAL[person.place - 1]}</span>
+                <span role="img" aria-label={`Place ${person.place}`}>
+                  <TrophyCup tone={PLACE_CUP[person.place - 1] ?? "bronze"} className="h-4 w-auto" />
+                </span>
                 <span className="min-w-0 flex-1 truncate">
                   <PersonLink sub={person.sub} name={person.name} />
                 </span>
@@ -105,7 +108,7 @@ function CrownsShelf() {
             ))}
             {week.division && (
               <li className="flex items-center gap-2">
-                <span aria-hidden>🏆</span>
+                <TrophyCup tone="gold" className="h-4 w-auto shrink-0" />
                 <span className="min-w-0 flex-1 truncate">{week.division.division.nama}</span>
                 <span className="text-12 text-secondary">top division</span>
               </li>

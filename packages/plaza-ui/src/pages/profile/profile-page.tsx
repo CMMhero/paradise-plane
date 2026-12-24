@@ -49,7 +49,7 @@ export function ProfilePage() {
               </Button>
             </>
           }
-          after={sub && <ProfileShowcase sub={sub} name={view.data.name} />}
+          after={sub && <ProfileShowcase sub={sub} name={view.data.name} own />}
         />
       )}
       <WrappedEntryCard />

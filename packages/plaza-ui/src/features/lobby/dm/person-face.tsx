@@ -2,8 +2,8 @@ import { isAway, type LobbyOnline } from "@plaza/contracts";
 import { PersonAvatar, StatusDot } from "../../../components/person-avatar";
 
 /**
- * Someone's face in the Messages panel: their real Space profile picture (initials when they have
- * none), with a dot while they are in the lobby. The lobby character stays on the canvas.
+ * Someone's face in the Messages panel: their real Space profile picture, with a dot while they are
+ * in the lobby. Without a picture: their lobby character while they are there, else their initials.
  */
 export function PersonFace({
   name,
@@ -23,6 +23,7 @@ export function PersonFace({
     <PersonAvatar
       name={name}
       url={online?.picture ?? avatarUrl ?? online?.photo}
+      look={online?.avatar}
       sub={sub}
       size={size}
       dot={online ? <StatusDot status={isAway(online) ? "away" : "online"} size={10} /> : undefined}

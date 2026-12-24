@@ -174,7 +174,7 @@ export function ShareScreen({ object, compact = false }: { object: string; compa
           </div>
         )}
         {state?.sid && !state.paused && (
-          <span className="absolute top-2 left-2 rounded bg-danger-primary px-1.5 py-0.5 text-11 font-semibold text-white">
+          <span className="absolute top-2 left-2 rounded bg-danger-primary px-1.5 py-0.5 text-12 font-semibold text-white">
             LIVE
           </span>
         )}

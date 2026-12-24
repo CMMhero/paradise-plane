@@ -288,7 +288,7 @@ export function AddBox({ snapshot, me }: { snapshot: RadioSnapshot; me: Me }) {
           <h2 id={`${id}-heading`} className="mr-auto text-16 font-semibold">
             Add music
           </h2>
-          <TabsList aria-label="Add music from" className="w-auto gap-2 bg-transparent p-0 sm:w-auto">
+          <TabsList aria-label="Add music from" className="w-auto gap-2 bg-transparent p-0 @xl/page:w-auto">
             {(["find", "stations"] as const).map((value) => (
               <TabsTrigger
                 key={value}

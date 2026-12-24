@@ -125,6 +125,9 @@ async function mount() {
         onPerson={() => {}}
         onJump={() => {}}
         onEmote={() => {}}
+        favourites={[]}
+        emotesDisabled={false}
+        onPlayEmote={() => {}}
         ride={null}
         onEndRide={() => {}}
       />,

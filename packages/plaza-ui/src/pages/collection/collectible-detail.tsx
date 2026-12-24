@@ -1,9 +1,6 @@
-import type { ShowcaseRef } from "@plaza/contracts";
-import { Sparkles } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Rarity } from "../../components/cards/card-model";
 import { Badge } from "../../components/ui/badge";
-import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "../../components/ui/dialog";
 import { useCollectionActions } from "./collection-context";
 import { rarityColor, rarityLabel } from "./collection-model";
@@ -21,11 +18,9 @@ export type DetailData = {
   how: string;
   /** A second line under it: progress toward the next tier, the seasons it was won in. */
   more?: readonly string[];
-  /** What to pin; null when the item cannot be shown off (or is not owned). */
-  show?: ShowcaseRef | null;
   /** An achievement's tier ladder and progress, under "How to get it". */
   ladder?: ReactNode;
-  /** The item's own buttons (Equip, Wear in lobby, Use cover, Pin to profile), rendered before Show off. */
+  /** The item's own buttons (Equip, Wear in lobby, Use cover, Pin to profile). */
   actions?: ReactNode;
   /**
    * When the person got it (ISO). Null: owned, but nothing stored says when (shown as "Unlocked before
@@ -47,38 +42,6 @@ export function unlockedText(owned: boolean, unlockedAt: string | null | undefin
   if (unlockedAt === null) return "Unlocked before tracking";
   const at = new Date(unlockedAt);
   return Number.isNaN(at.getTime()) ? null : `Unlocked ${UNLOCK_DAY.format(at)}`;
-}
-
-/** "Show off" / "Remove from showcase" for one owned item. */
-export function ShowOffButton({ item, className }: { item: ShowcaseRef; className?: string }) {
-  const { pins } = useCollectionActions();
-  const on = pins.has(item);
-  const blocked = !on && pins.full;
-  return (
-    <>
-      <Button
-        variant={on ? "outline" : "secondary"}
-        className={className}
-        disabled={pins.pending || blocked}
-        aria-pressed={on}
-        data-testid="show-off"
-        onClick={() => pins.toggle(item)}
-      >
-        <Sparkles aria-hidden />
-        {on ? "Remove from showcase" : "Show off"}
-      </Button>
-      {blocked && (
-        <p className="w-full text-12 text-secondary">
-          Your showcase is full ({pins.max} of {pins.max}). Remove one first, here or in the lobby's Showcase menu.
-        </p>
-      )}
-      {pins.error && (
-        <p role="alert" className="w-full text-12 text-danger-primary">
-          {pins.error}
-        </p>
-      )}
-    </>
-  );
 }
 
 /**
@@ -137,10 +100,9 @@ function DetailBody({ data }: { data: DetailData }) {
         ))}
       </div>
       {data.ladder}
-      {(data.actions || (data.owned && data.show)) && (
+      {data.actions && (
         <div className="flex flex-wrap gap-2 pb-1" data-testid="detail-actions">
           {data.actions}
-          {data.owned && data.show && <ShowOffButton item={data.show} />}
         </div>
       )}
     </>

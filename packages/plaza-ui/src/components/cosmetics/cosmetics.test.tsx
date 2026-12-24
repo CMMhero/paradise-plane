@@ -108,3 +108,21 @@ describe("renderers", () => {
     }
   });
 });
+
+test("a chat bubble: classic and unknown ids leave the host's own bubble alone, the rest bring their colours", async () => {
+  const { LOBBY_CHAT_BUBBLES } = await import("@plaza/contracts");
+  const { chatBubbleProps } = await import("./chat-bubble");
+  for (const style of ["classic", "from-2030", "", null, undefined]) expect(chatBubbleProps({ style })).toBeNull();
+  for (const style of LOBBY_CHAT_BUBBLES.filter((id) => id !== "classic")) {
+    const props = chatBubbleProps({ style, colour: "#4f8ef7", mine: true, tail: false })!;
+    expect(props.className.split(" ")).toEqual(["pz-bubble", `pz-bubble--${style}`, "pz-bubble--mine"]);
+    expect(props.style).toMatchObject({
+      "--pzb-ink": expect.stringMatching(/^#/),
+      "--pzb-p1": expect.stringMatching(/^#/),
+    });
+  }
+  // A colour that is no colour never reaches the page.
+  expect(chatBubbleProps({ style: "tint", colour: "url(x)" })!.style).toMatchObject({
+    "--pzb-p1": expect.stringMatching(/^#[0-9a-f]{6}$/),
+  });
+});

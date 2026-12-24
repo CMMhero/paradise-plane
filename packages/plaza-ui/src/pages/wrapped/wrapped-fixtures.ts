@@ -7,7 +7,7 @@ export const empty: Stats = WrappedStats.parse({
   year: 2026,
   generated_at: "2026-12-21T03:00:00.000Z",
   person: { sub: "u-1", name: "Ana Wulandari", avatar_url: null },
-  xp: { total: 0, work: 0, achievements: 0, games: 0 },
+  xp: { total: 0, work: 0, achievements: 0, games: 0, packs: 0 },
   level: { start: 1, reached: 1, progress: 0, previous_year: null },
   months: Array.from({ length: 12 }, (_, i) => ({ month: i + 1, xp: 0, items: 0 })),
   work: {
@@ -35,7 +35,7 @@ export const empty: Stats = WrappedStats.parse({
 
 export const full: Stats = {
   ...empty,
-  xp: { total: 2400, work: 2000, achievements: 250, games: 150 },
+  xp: { total: 2400, work: 2000, achievements: 250, games: 150, packs: 0 },
   level: { start: 1, reached: 14, progress: 0.3, previous_year: 9 },
   months: empty.months.map((m) => ({ ...m, xp: m.month * 10, items: m.month })),
   work: { ...empty.work, items: 78, busiest_month: 12, busiest_weekday: 2, on_time_rate: 0.75, rated: 40 },

@@ -22,7 +22,7 @@ import {
   shiftedFreq,
   shiftedNote,
 } from "./piano-notes";
-import { createStrokeSender, splitStroke, toGrid } from "./doodle-board";
+import { createStrokeSender, paintStrokes, splitStroke, strokeFrame, TALL_H, TALL_W, toGrid } from "./doodle-board";
 import { pollDelay, POLL_MS, stampOf } from "./cctv-feed";
 import { panelHandlers } from "./world-handlers-panels";
 import { objectAction, objectHandler, objectVerb } from "./world-objects";
@@ -291,6 +291,31 @@ test("doodle: a long drag is cut into strokes of at most DOODLE_MAX_POINTS that 
   expect(strokes[2]!.p.slice(-2)).toEqual(points.slice(-2));
   expect(splitStroke([5, 5], 1, 0)).toEqual([{ c: 1, w: 0, p: [5, 5] }]);
   expect(splitStroke([], 1, 0)).toEqual([]);
+});
+
+test("doodle: a drag on the portrait board is marked tall; scratch paper's is not", () => {
+  expect(splitStroke([1, 2, 3, 4], 1, 0, true)).toEqual([{ c: 1, w: 0, p: [1, 2, 3, 4], tall: true }]);
+  expect(splitStroke([1, 2, 3, 4], 1, 0)).toEqual([{ c: 1, w: 0, p: [1, 2, 3, 4] }]);
+});
+
+test("doodle: a stroke from a board of the other shape is centred whole, never stretched", () => {
+  expect(strokeFrame(true, TALL_W, TALL_H)).toEqual({ x: 0, y: 0, w: TALL_W, h: TALL_H });
+  expect(strokeFrame(false, 160, 96)).toEqual({ x: 0, y: 0, w: 160, h: 96 });
+  const old = strokeFrame(false, TALL_W, TALL_H);
+  expect(old).toEqual({ x: 0, y: 40, w: 100, h: 60 });
+  const wide = strokeFrame(true, 160, 96);
+  expect(wide.h).toBe(96);
+  expect(wide.w / wide.h).toBeCloseTo(TALL_W / TALL_H);
+  expect(wide.x + wide.w / 2).toBe(80);
+  // Painted there: an old stroke's corner to corner line runs across the middle band only.
+  const seen: number[][] = [];
+  const note = (x: number, y: number) => seen.push([x, y]);
+  const ctx = { fillRect() {}, beginPath() {}, stroke() {}, moveTo: note, lineTo: note };
+  paintStrokes(ctx as unknown as CanvasRenderingContext2D, [{ c: 1, w: 0, p: [0, 0, 1000, 1000] }], TALL_W, TALL_H);
+  expect(seen).toEqual([
+    [0, 40],
+    [100, 100],
+  ]);
 });
 
 test("doodle: strokes queue to stay under the burst and per-second limits", () => {
