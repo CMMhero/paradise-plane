@@ -908,14 +908,13 @@ function ChatPage() {
           onBukaDM={(id) => setSearchParams({ dengan: id })}
           onBukaKanal={(id) => setSearchParams({ ruang: id })}
           onBukaHasil={(h) => {
-            const tujuan = h.lawan_bicara ? { dengan: h.lawan_bicara } : { ruang: h.ruang };
             if ((h.lawan_bicara ?? h.ruang) === (dengan ?? ruangParam)) {
               lompatKePesan(h.id);
               return;
             }
             sisaHalamanLompat.current = BATAS_HALAMAN_LOMPAT;
             lompatSesudahBukaRef.current = h.id;
-            setSearchParams(tujuan);
+            setSearchParams(h.lawan_bicara ? { dengan: h.lawan_bicara } : { ruang: h.ruang });
           }}
           onBuatKanal={() => setBuatTerbuka(true)}
           onJelajah={() => setJelajah(true)}
