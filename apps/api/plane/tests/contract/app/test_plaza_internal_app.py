@@ -729,6 +729,96 @@ class TestFaktaXp:
         assert (tolak["seconds_since_previous"], setuju["seconds_since_previous"]) == (12, 3588)
         assert self._xp(lain)["approvals"][0]["seconds_since_previous"] is None
 
+    def _tinjauan(self, org, suntingan, *, menit_ajukan=0, menit_putus=60, status=STATUS_PERSETUJUAN_DISETUJUI):
+        """Fakta `review` satu keputusan. `suntingan`: (menit, field, lama, baru, extra)."""
+        awal = datetime(2026, 12, 9, 2, 0, tzinfo=dt_timezone.utc)
+        issue = _issue(org)
+        Issue.objects.filter(pk=issue.pk).update(created_at=awal - timedelta(days=3))
+        for menit, bidang, lama, baru, extra in suntingan:
+            log = IssueActivity.objects.create(
+                **{
+                    "issue": issue,
+                    "project": org.project,
+                    "workspace": org.ws,
+                    "actor": org.manager,
+                    "verb": "updated",
+                    "field": bidang,
+                    "old_value": lama,
+                    "new_value": baru,
+                    **extra,
+                }
+            )
+            IssueActivity.objects.filter(pk=log.pk).update(created_at=awal + timedelta(minutes=menit))
+        p = self._ajukan(org, issue, status, menit_putus)
+        PersetujuanPenugasan.objects.filter(pk=p.pk).update(created_at=awal + timedelta(minutes=menit_ajukan))
+        return self._xp(issue)["approvals"][0]["review"]
+
+    def test_tinjauan_hanya_suntingan_penyetuju_di_jendelanya(self, plaza, org):
+        tinjauan = self._tinjauan(
+            org,
+            [
+                (-90, "priority", "low", "high", {}),  # terlalu lama sebelum pengajuan
+                (-30, "priority", "high", "urgent", {}),  # sesaat sebelum pengajuan
+                (10, "description", "<p>Pompa</p>", "<p>Pompa</p><p>Tekanan dicek 4 bar</p>", {}),
+                (15, "start_date", "", "2026-12-01", {"actor": org.staf}),  # orang lain
+                (20, "target_date", "", "2026-12-09", {"comment": "automatically set"}),  # sistem
+                (30, "approval", None, "Bagus", {"verb": "approved"}),  # tindakan menyetujui
+                (31, "state", "Doing", "Done", {}),
+                (70, "name", "Fix pump", "Fix the main pump", {}),  # sesudah keputusan
+            ],
+        )
+        assert tinjauan == {
+            "since": "2026-12-09T01:00:00+00:00",
+            "edits": [{"field": "priority", "words": None}, {"field": "description", "words": 4}],
+            "links": 0,
+        }
+
+    def test_tinjauan_suntingan_yang_dikembalikan_tidak_dihitung(self, plaza, org):
+        label, lain = uuid4(), uuid4()
+        tinjauan = self._tinjauan(
+            org,
+            [
+                (5, "priority", "low", "high", {}),
+                (6, "priority", "high", "low", {}),
+                (7, "labels", "", "QC", {"new_identifier": label}),
+                (8, "labels", "QC", "", {"old_identifier": label}),
+                (9, "assignees", "", "budi", {"new_identifier": lain}),
+                (10, "name", "Fix pump", "Fix pumps", {}),
+                (11, "name", "Fix pumps", "Fix pump", {}),
+                (12, "description", "<p>a b</p>", "<p>a b c</p>", {}),
+                (13, "description", "<p>a b c</p>", "<p>a b c d</p>", {}),
+            ],
+        )
+        assert tinjauan["edits"] == [{"field": "assignees", "words": None}, {"field": "description", "words": 2}]
+
+    def test_tinjauan_tidak_dihitung_dua_kali_untuk_dua_keputusan(self, plaza, org):
+        awal = datetime(2026, 12, 9, 2, 0, tzinfo=dt_timezone.utc)
+        issue = _issue(org)
+        Issue.objects.filter(pk=issue.pk).update(created_at=awal - timedelta(days=3))
+        for menit, status in ((10, STATUS_PERSETUJUAN_DITOLAK), (30, STATUS_PERSETUJUAN_DISETUJUI)):
+            p = self._ajukan(org, issue, status, menit)
+            PersetujuanPenugasan.objects.filter(pk=p.pk).update(created_at=awal + timedelta(minutes=menit - 5))
+        tautan = IssueLink.objects.create(issue=issue, project=org.project, workspace=org.ws, url="https://example.com")
+        IssueLink.objects.filter(pk=tautan.pk).update(
+            created_at=awal + timedelta(minutes=8), created_by_id=org.manager.id
+        )
+        tolak, setuju = self._xp(issue)["approvals"]
+        assert (tolak["review"]["links"], setuju["review"]["links"]) == (1, 0)
+        assert setuju["review"]["since"] == "2026-12-09T02:10:00+00:00"
+
+    def test_tinjauan_kosong_selama_belum_diputuskan(self, plaza, org):
+        issue = _issue(org)
+        PersetujuanPenugasan.objects.create(
+            workspace=org.ws,
+            project=org.project,
+            issue=issue,
+            pemohon=org.staf,
+            penerima=org.staf,
+            status=STATUS_PERSETUJUAN_MENUNGGU,
+        )
+        (p,) = self._xp(issue)["approvals"]
+        assert p["review"] is None and "_jendela" not in p
+
     def test_berkas_tautan_induk_dan_penahan(self, plaza, org):
         issue = _issue(org, description_html='<p>Lihat <image-component src="x"></image-component></p>')
         anak = _issue(org, name="Sub", parent=issue)

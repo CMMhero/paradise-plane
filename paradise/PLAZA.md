@@ -704,7 +704,12 @@ Deleted, draft and triage items answer 404.
         "by": "<sub>",
         "at": "2026-12-11T03:00:00+00:00",
         "note": "",
-        "seconds_since_previous": 42.5
+        "seconds_since_previous": 42.5,
+        "review": {
+          "since": "2026-12-09T07:12:00+00:00",
+          "edits": [{ "field": "description", "words": 12 }],
+          "links": 1
+        }
       }
     ],
     "due_changes": [
@@ -754,6 +759,16 @@ Deleted, draft and triage items answer 404.
   - `approvals` lists every request, oldest first. `note` is the approver's note
     or rejection reason. `seconds_since_previous` is the time since that person's
     previous decision on any item, null for their first.
+    `review` (since 2.47, null while pending) is what that person did to the item
+    before deciding: `since` opens the window an hour before the request, never
+    before five minutes after the item was written or before the previous decision
+    on it. `edits` has one entry per field that ended up different (title,
+    description, priority, dates, labels, assignees, parent, estimate); changes made
+    and undone, state moves, the decision itself and automatic changes are left out.
+    `words` counts the words added or removed in a title or description, null for
+    other fields. `links` counts links they added. Plaza reads their comments and
+    files from `comments` and `attachments` over the same window. Space does not
+    record who opened a file.
   - `attachments` lists uploaded files (newest 30, oldest first) with who, when
     and where: on the `item`, in its `description` or in a `comment`. No names or
     links.
