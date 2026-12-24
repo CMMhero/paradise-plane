@@ -299,7 +299,6 @@ export const Gelembung = memo(function Gelembung(props: Props) {
   const gaya = useGayaGelembung({
     pengirim: pesan.pengirim,
     dariSaya,
-    awalKelompok,
     akhirKelompok,
     dihapus,
     kartu,
@@ -576,7 +575,7 @@ export const Gelembung = memo(function Gelembung(props: Props) {
           namaOrang={namaOrang}
           // Lewat penyaring yang sama: klik ganda cepat pada chip = satu kali.
           onReaksi={beriReaksi}
-          className={cn("relative -mt-1.5 px-2", dariSaya && "justify-end")}
+          className={cn("relative -mt-1.5 px-3", dariSaya && "justify-end")}
         />
       )}
     </div>

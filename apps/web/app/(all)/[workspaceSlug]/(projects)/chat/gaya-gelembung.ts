@@ -21,7 +21,7 @@ type TOpsi = {
   /** null = pesan sistem: selalu gelembung netral. */
   pengirim: string | null | undefined;
   dariSaya: boolean;
-  awalKelompok: boolean;
+  /** Pesan terakhir kelompoknya: gelembung Plaza memasang ekornya di sini. */
   akhirKelompok: boolean;
   dihapus?: boolean;
   /** Isinya kartu: sedikit lebih lega di atas dan bawah. */
@@ -39,7 +39,7 @@ export type TGayaGelembung = {
 
 /** SATU rupa gelembung untuk pesan biasa, kartu, dan blok kartu beruntun. */
 export function useGayaGelembung(opsi: TOpsi): TGayaGelembung {
-  const { pengirim, dariSaya, awalKelompok, akhirKelompok, dihapus = false, kartu = false, sayaDisebut = false } = opsi;
+  const { pengirim, dariSaya, akhirKelompok, dihapus = false, kartu = false, sayaDisebut = false } = opsi;
   const plaza = usePlazaChatBubble(dihapus ? null : pengirim, { mine: dariSaya, tail: akhirKelompok });
   if (plaza)
     return {
@@ -52,15 +52,10 @@ export function useGayaGelembung(opsi: TOpsi): TGayaGelembung {
   const aksen = dariSaya && !dihapus;
   return {
     nada: aksen ? "aksen" : "netral",
-    // Gaya Messenger: sudut besar, dan di sisi pengirim sudut bawah dikecilkan
-    // sebagai "ekor" pada pesan terakhir tiap kelompok. Pesan di tengah kelompok
-    // merapatkan sudut sisi pengirimnya supaya deret pesan terbaca satu blok.
+    // Keempat sudutnya sama besar, juga di tengah kelompok dan di sisi pengirim.
     className: cn(
       "relative block rounded-overlay px-3 text-left",
       kartu ? "py-2.5" : "py-1.5",
-      dariSaya
-        ? cn("rounded-br-sm", !awalKelompok && "rounded-tr-sm")
-        : cn("rounded-bl-sm", !awalKelompok && "rounded-tl-sm"),
       dihapus
         ? "border border-subtle bg-layer-1 text-tertiary"
         : !pengirim

@@ -85,7 +85,6 @@ export const BlokRentetan = observer(function BlokRentetan(props: Props) {
   const gaya = useGayaGelembung({
     pengirim: pengirimId,
     dariSaya,
-    awalKelompok: true,
     akhirKelompok: true,
     kartu: true,
   });
