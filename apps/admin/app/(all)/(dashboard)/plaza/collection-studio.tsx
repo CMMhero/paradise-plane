@@ -40,7 +40,11 @@ export function CollectionStudio({ enabled, onSend }: { enabled: boolean; onSend
     );
   return (
     <Suspense fallback={<p className="text-13 text-tertiary">{TEXT.loading}</p>}>
-      <PlazaStudio loadCollection={loadCollection} onSend={onSend} />
+      {/* `relative`: Plaza's screen-reader-only labels are absolute, and without an anchor here they
+          stretch the layout's <main>, which could then scroll its own header away. */}
+      <div className="relative">
+        <PlazaStudio loadCollection={loadCollection} onSend={onSend} />
+      </div>
     </Suspense>
   );
 }

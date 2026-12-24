@@ -133,10 +133,10 @@ function PackChoice({ value, onChange }: { value: Pack; onChange: (pack: Pack) =
   const [open, setOpen] = useState(false);
   const pack = value as Parameters<typeof StudioPackCover>[0]["pack"];
   return (
-    <div className="flex flex-col gap-3">
+    <div className="relative flex flex-col gap-3">
       <div className="text-13 font-medium text-primary">{TEXT.pack}</div>
       <div className="flex flex-wrap items-center gap-4">
-        <div className="w-16 shrink-0">
+        <div className="w-20 shrink-0">
           <Suspense fallback={null}>
             <StudioPackCover pack={pack} />
           </Suspense>
