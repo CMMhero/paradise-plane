@@ -509,7 +509,9 @@ class PlazaPackReminderEndpoint(PlazaView):
         )
         if anggota is None:
             return Response({"error": "unknown_user"}, status=status.HTTP_400_BAD_REQUEST)
-        alasan = ingatkan_bungkus(user, anggota.workspace, jumlah)
+        # Pemanggilnya layanan, bukan orang: baris ini tidak punya pembuat.
+        with impersonate(None):
+            alasan = ingatkan_bungkus(user, anggota.workspace, jumlah)
         return Response({"sent": alasan is None, "reason": alasan})
 
 
