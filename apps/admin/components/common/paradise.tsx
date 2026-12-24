@@ -54,12 +54,15 @@ export function PageTabs({ tabs }: { tabs: TPageTab[] }) {
 
 /** Titled block, mirrors the "All workspaces on this instance" header. */
 export function Section({
+  id,
   title,
   description,
   actions,
   children,
   bordered = false,
 }: {
+  /** DOM id, so a link (command palette) can scroll to this section. */
+  id?: string;
   title: string;
   description?: ReactNode;
   actions?: ReactNode;
@@ -68,7 +71,10 @@ export function Section({
   bordered?: boolean;
 }) {
   return (
-    <section className="space-y-3">
+    <section
+      id={id}
+      className="scroll-mt-20 space-y-3 rounded-card transition-colors duration-500 data-[highlight=true]:bg-accent-subtle"
+    >
       <div className="flex items-end justify-between gap-4">
         <div className="space-y-0.5">
           <h3 className="text-16 font-medium text-primary">{title}</h3>

@@ -11,6 +11,7 @@ import { MENU_TABS } from "@/components/common/menu-tree";
 import { buildPaletteEntries, searchPalette, settingAnchor } from "@/components/command-palette/entries";
 import { fuzzyScore, normalize, tokenScore } from "@/components/command-palette/fuzzy";
 import { SETTINGS_LAYOUT } from "@/components/settings/layouts";
+import { plazaSettings } from "@/components/settings/plaza-settings";
 
 const entries = buildPaletteEntries(settingsStrings);
 const topIds = (query: string, n = 3) =>
@@ -72,14 +73,16 @@ describe("fuzzyScore", () => {
 });
 
 describe("buildPaletteEntries", () => {
-  it("indexes every menu, every tab and every registry row once", () => {
+  it("indexes every menu, every tab, every registry row and every Plaza control once", () => {
     const tabCount = Object.values(MENU_TABS).flat().length;
     const rowCount = Object.values(SETTINGS_LAYOUT)
       .flat()
       .flatMap((s) => s.rows).length;
     expect(entries.filter((e) => e.kind === "menu")).toHaveLength(Object.keys(MENU_TABS).length);
     expect(entries.filter((e) => e.kind === "tab")).toHaveLength(tabCount);
-    expect(entries.filter((e) => e.kind === "setting")).toHaveLength(rowCount);
+    expect(entries.filter((e) => e.kind === "setting")).toHaveLength(
+      rowCount + plazaSettings(settingsStrings.plaza).length
+    );
     expect(new Set(entries.map((e) => e.id)).size).toBe(entries.length);
   });
 
@@ -113,7 +116,10 @@ describe("buildPaletteEntries", () => {
   it("leaves out rows the server registry does not know", () => {
     const known = new Set(["OFFICE_TIMEZONE"]);
     const settings = buildPaletteEntries(settingsStrings, known).filter((e) => e.kind === "setting");
-    expect(settings.map((e) => e.id)).toEqual(["setting:OFFICE_TIMEZONE"]);
+    // The Plaza page is not a registry tab, so the registry's known keys do not apply to it.
+    expect(settings.map((e) => e.id).filter((id) => !id.startsWith("setting:plaza:"))).toEqual([
+      "setting:OFFICE_TIMEZONE",
+    ]);
   });
 });
 

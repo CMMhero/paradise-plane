@@ -1807,6 +1807,7 @@
     "nav": {
       "arena": "Арена",
       "games": "Ігри",
+      "collection": "Колекція",
       "focus": "Фокус",
       "lobby": "Лобі",
       "radio": "Радіо",
@@ -1837,6 +1838,20 @@
       "create_failed": "Не вдалося створити робочий елемент. Спробуйте ще раз.",
       "update_failed": "Не вдалося змінити робочий елемент. Спробуйте ще раз.",
       "untitled": "Без назви"
+    },
+    "destinations": {
+      "arena_leaderboard": "Таблиця лідерів",
+      "games_daily": "Щоденні ігри",
+      "games_sap_daily": "Щоденне запитання SAP Lab",
+      "collection_cards": "Картки",
+      "collection_awards": "Нагороди",
+      "collection_profile": "Профіль",
+      "collection_character": "Персонаж",
+      "collection_open": "Відкрити паки",
+      "collection_shop": "Магазин предметів",
+      "display_standby": "Екран очікування",
+      "display_pair": "Підключити дисплей",
+      "profile_edit": "Редагувати профіль"
     }
   },
   "masuk_ui": {

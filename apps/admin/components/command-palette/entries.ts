@@ -14,6 +14,7 @@ import { MENU_TABS } from "@/components/common/menu-tree";
 import type { TMenuId, TTabId } from "@/components/common/menu-tree";
 import { SETTINGS_LAYOUT } from "@/components/settings/layouts";
 import type { TSettingsTabId } from "@/components/settings/layouts";
+import { plazaAnchor, plazaSectionTitle, plazaSettings } from "@/components/settings/plaza-settings";
 import { describeField } from "@/components/settings/setting-utils";
 import { fuzzyScore } from "./fuzzy";
 
@@ -110,6 +111,27 @@ export function buildPaletteEntries(t: TSettingStrings, knownKeys?: ReadonlySet<
           href: `${tab.href}#${settingAnchor(row.key)}`,
         });
       }
+    }
+  }
+
+  // Integrations > Paradise Plaza is written by hand, not from the registry: its own list says what is on it.
+  const plazaTab = MENU_TABS.integrations.find((tab) => tab.id === "integrations_plaza");
+  if (plazaTab) {
+    for (const setting of plazaSettings(t.plaza)) {
+      entries.push({
+        id: `setting:plaza:${setting.id}`,
+        kind: "setting",
+        menu: "integrations",
+        title: setting.title,
+        description: setting.description,
+        path: [
+          t.menus.integrations.title,
+          t.tabs.integrations_plaza.title,
+          plazaSectionTitle(t.plaza, setting.section),
+        ],
+        keywords: ["plaza", ...setting.keywords],
+        href: `${plazaTab.href}#${plazaAnchor(setting.id)}`,
+      });
     }
   }
 

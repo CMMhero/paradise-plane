@@ -115,7 +115,8 @@
       "nav_quick_links": "Перейти до швидких посилань",
       "nav_your_work_calendar": "Перейти до вашого календаря",
       "nav_project_approvals": "Перейти до погоджень",
-      "open_account_setting": "Відкрити налаштування облікового запису"
+      "open_account_setting": "Відкрити налаштування облікового запису",
+      "nav_changelog": "Перейти до приміток до випуску"
     },
     "account_actions": {
       "sign_out": "Вийти",
@@ -198,6 +199,17 @@
       "miscellaneous": "Інше",
       "preferences": "Налаштування",
       "help": "Довідка"
+    },
+    "plaza": {
+      "go_to": "Перейти: {name}"
+    },
+    "plaza_actions": {
+      "claim_daily_pack": "Забрати безкоштовний пак на сьогодні",
+      "edit_look": "Змінити мій вигляд",
+      "start_focus": "Запустити таймер фокусу",
+      "toggle_radio": "Увімкнути або поставити радіо на паузу",
+      "set_status": "Встановити мій статус у лобі",
+      "lobby_changelog": "Що нового в лобі"
     }
   }
 }

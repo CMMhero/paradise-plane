@@ -1807,6 +1807,7 @@
     "nav": {
       "arena": "Arena",
       "games": "Juegos",
+      "collection": "Colección",
       "focus": "Enfoque",
       "lobby": "Lobby",
       "radio": "Radio",
@@ -1837,6 +1838,20 @@
       "create_failed": "No se pudo crear el elemento de trabajo. Inténtalo de nuevo.",
       "update_failed": "No se pudo cambiar el elemento de trabajo. Inténtalo de nuevo.",
       "untitled": "Sin título"
+    },
+    "destinations": {
+      "arena_leaderboard": "Clasificación",
+      "games_daily": "Juegos diarios",
+      "games_sap_daily": "Pregunta diaria de SAP Lab",
+      "collection_cards": "Cartas",
+      "collection_awards": "Premios",
+      "collection_profile": "Perfil",
+      "collection_character": "Personaje",
+      "collection_open": "Abrir sobres",
+      "collection_shop": "Tienda de objetos",
+      "display_standby": "Pantalla en espera",
+      "display_pair": "Vincular una pantalla",
+      "profile_edit": "Editar perfil"
     }
   },
   "masuk_ui": {

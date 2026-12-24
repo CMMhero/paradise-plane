@@ -115,7 +115,8 @@
       "nav_quick_links": "Zu den Schnelllinks",
       "nav_your_work_calendar": "Zu deinem Kalender",
       "nav_project_approvals": "Zu den Genehmigungen",
-      "open_account_setting": "Kontoeinstellung öffnen"
+      "open_account_setting": "Kontoeinstellung öffnen",
+      "nav_changelog": "Zu den Versionshinweisen"
     },
     "account_actions": {
       "sign_out": "Abmelden",
@@ -198,6 +199,17 @@
       "miscellaneous": "Sonstiges",
       "preferences": "Einstellungen",
       "help": "Hilfe"
+    },
+    "plaza": {
+      "go_to": "Zu {name}"
+    },
+    "plaza_actions": {
+      "claim_daily_pack": "Heutiges Gratis-Pack abholen",
+      "edit_look": "Mein Aussehen ändern",
+      "start_focus": "Fokus-Timer starten",
+      "toggle_radio": "Radio abspielen oder pausieren",
+      "set_status": "Meinen Lobby-Status setzen",
+      "lobby_changelog": "Neues in der Lobby"
     }
   }
 }

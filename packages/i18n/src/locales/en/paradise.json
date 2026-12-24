@@ -1807,6 +1807,7 @@
     "nav": {
       "arena": "Arena",
       "games": "Games",
+      "collection": "Collection",
       "focus": "Focus",
       "lobby": "Lobby",
       "radio": "Radio",
@@ -1837,6 +1838,20 @@
       "create_failed": "Couldn't create the work item. Try again.",
       "update_failed": "Couldn't change the work item. Try again.",
       "untitled": "Untitled"
+    },
+    "destinations": {
+      "arena_leaderboard": "Leaderboard",
+      "games_daily": "Daily games",
+      "games_sap_daily": "SAP Lab daily question",
+      "collection_cards": "Cards",
+      "collection_awards": "Awards",
+      "collection_profile": "Profile",
+      "collection_character": "Character",
+      "collection_open": "Open packs",
+      "collection_shop": "Item shop",
+      "display_standby": "Standby screen",
+      "display_pair": "Pair a display",
+      "profile_edit": "Edit profile"
     }
   },
   "masuk_ui": {

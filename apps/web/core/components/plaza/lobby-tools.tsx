@@ -31,9 +31,11 @@ import { useProject } from "@/hooks/store/use-project";
 import { useProjectState } from "@/hooks/store/use-project-state";
 import { useUser, useUserPermissions } from "@/hooks/store/user";
 import { usePenilaiUbahTugas } from "@/hooks/use-aturan-tugas";
+import { useAturan } from "@/hooks/use-aturan";
 import { useParadiseModules } from "@/hooks/use-paradise-module";
 import { teksTanpaMarkdown } from "@/lib/markdown/pesan";
 // services
+import { ChangelogService } from "@/services/changelog.service";
 import { ChatService } from "@/services/chat.service";
 import { IssueService } from "@/services/issue/issue.service";
 import { memberProfileService } from "@/services/member-profile.service";
@@ -57,6 +59,7 @@ import {
   pengumumanLobby,
   paramInboxLobby,
   pesanGalatApi,
+  rilisLobby,
   stateLobby,
   stickyLobby,
   tautanLobby,
@@ -67,6 +70,7 @@ import { usePlazaLobbyPhone } from "./lobby-phone";
 import { LobbyStickyNotes } from "./lobby-stickies";
 import { LobbyCreateWorkItem, LobbyWikiReader, LobbyWorkItemDetail } from "./lobby-work-panels";
 
+const changelogService = new ChangelogService();
 const chatService = new ChatService();
 const issueService = new IssueService();
 const organisasiService = new OrganisasiService();
@@ -122,6 +126,8 @@ export function usePlazaLobbyTools(slug: string): HostLobbyTools | undefined {
   const quickLinks = isModuleEnabled("quick_links");
   const wiki = isModuleEnabled("wiki");
   const pages = isModuleEnabled("pages");
+  // Catatan rilis: sama dengan widget Changelog di Home, jumlah rilis 0 (God Mode) mematikannya.
+  const catatanRilis = useAturan().get("CHANGELOG_RELEASES_SHOWN") > 0;
   // Screen (peramban mini lobby) dan file share NAS: lobby-screen.ts.
   const layar = useLobbyScreen(slug, userId, { chat, wiki, stickies });
   // Telepon meja: panggilan Obrolan Space (lobby-phone.ts). Objeknya stabil.
@@ -324,6 +330,8 @@ export function usePlazaLobbyTools(slug: string): HostLobbyTools | undefined {
         myWork: `/${slug}/profile/${userId}/assigned/`,
         board: `/${slug}/workspace-views/assigned`,
         inbox: `/${slug}/notifications/`,
+        // Catatan rilis hidup sebagai widget di Home.
+        ...(catatanRilis ? { changelog: `/${slug}` } : {}),
         ...(chat ? { announcements: `/${slug}/pengumuman` } : {}),
         ...(stickies ? { stickies: `/${slug}/stickies` } : {}),
         ...(quickLinks ? { quickLinks: `/${slug}/quick-links` } : {}),
@@ -331,6 +339,8 @@ export function usePlazaLobbyTools(slug: string): HostLobbyTools | undefined {
       },
     };
 
+    if (catatanRilis)
+      tools.changelog = async (batas) => rilisLobby(await changelogService.getCatatanRilis(slug, batas));
     if (chat)
       tools.announcements = async () => {
         const ruang = (await chatService.getPercakapan(slug)).find((r) => r.kunci_sistem === "pengumuman");
@@ -382,6 +392,7 @@ export function usePlazaLobbyTools(slug: string): HostLobbyTools | undefined {
     quickLinks,
     wiki,
     pages,
+    catatanRilis,
     t,
     projectStore,
     stateStore,

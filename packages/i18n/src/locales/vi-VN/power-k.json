@@ -115,7 +115,8 @@
       "nav_quick_links": "Đi tới liên kết nhanh",
       "nav_your_work_calendar": "Đi tới lịch của bạn",
       "nav_project_approvals": "Đi tới phê duyệt",
-      "open_account_setting": "Mở một cài đặt tài khoản"
+      "open_account_setting": "Mở một cài đặt tài khoản",
+      "nav_changelog": "Đi tới ghi chú phát hành"
     },
     "account_actions": {
       "sign_out": "Đăng xuất",
@@ -198,6 +199,17 @@
       "miscellaneous": "Khác",
       "preferences": "Tùy chọn",
       "help": "Trợ giúp"
+    },
+    "plaza": {
+      "go_to": "Đi tới {name}"
+    },
+    "plaza_actions": {
+      "claim_daily_pack": "Nhận gói miễn phí hôm nay",
+      "edit_look": "Chỉnh sửa diện mạo của tôi",
+      "start_focus": "Bắt đầu hẹn giờ tập trung",
+      "toggle_radio": "Phát hoặc tạm dừng radio",
+      "set_status": "Đặt trạng thái sảnh của tôi",
+      "lobby_changelog": "Có gì mới trong sảnh"
     }
   }
 }

@@ -15,27 +15,15 @@ import type {
   IFormattedInstanceConfiguration,
   TInstancePlazaConfigurationKeys,
   TInstancePlazaFeatureConfigurationKeys,
-  TPlazaFeature,
 } from "@plane/types";
 import { ToggleSwitch } from "@plane/ui";
 // components
 import { ControllerInput } from "@/components/common/controller-input";
 import { UnsavedBar } from "@/components/common/unsaved-changes";
+import { PLAZA_ANCHOR_CLASS, PLAZA_FEATURE_FLAGS as FITUR, plazaAnchor } from "@/components/settings/plaza-settings";
 // hooks
 import { useGodmodeStrings } from "@/app/i18n/godmode";
 import { useInstance } from "@/hooks/store";
-
-/** Same keys, same order as `KUNCI_FITUR` in apps/api/plane/plaza/fitur.py. */
-const FITUR: readonly { key: TPlazaFeature; config: TInstancePlazaFeatureConfigurationKeys }[] = [
-  { key: "arena", config: "PLAZA_FEATURE_ARENA" },
-  { key: "games", config: "PLAZA_FEATURE_GAMES" },
-  { key: "sap-lab", config: "PLAZA_FEATURE_SAP_LAB" },
-  { key: "focus", config: "PLAZA_FEATURE_FOCUS" },
-  { key: "lobby", config: "PLAZA_FEATURE_LOBBY" },
-  { key: "radio", config: "PLAZA_FEATURE_RADIO" },
-  { key: "display", config: "PLAZA_FEATURE_DISPLAY" },
-  { key: "profiles", config: "PLAZA_FEATURE_PROFILES" },
-];
 
 type NilaiPlaza = Record<TInstancePlazaConfigurationKeys, string>;
 
@@ -97,7 +85,10 @@ export function PlazaForm({ config }: { config: IFormattedInstanceConfiguration 
         onSave={() => handleSubmit(simpan)()}
         onDiscard={() => reset()}
       />
-      <div className="flex items-start justify-between gap-6 rounded-card border border-subtle px-4 py-3">
+      <div
+        id={plazaAnchor("enabled")}
+        className={`flex items-start justify-between gap-6 rounded-card border border-subtle px-4 py-3 ${PLAZA_ANCHOR_CLASS}`}
+      >
         <div className="space-y-0.5">
           <div className="text-13 font-medium text-primary">{t.enabled}</div>
           <div className="text-11 text-tertiary">{lengkap ? t.enabled_help : t.missing}</div>
@@ -116,16 +107,18 @@ export function PlazaForm({ config }: { config: IFormattedInstanceConfiguration 
         />
       </div>
       <div className="grid grid-cols-1 gap-x-8 gap-y-4 lg:grid-cols-2">
-        <ControllerInput
-          control={control}
-          type="text"
-          name="PLAZA_KEY_ID"
-          label={t.key_id}
-          placeholder="plaza"
-          error={false}
-          required={false}
-        />
-        <div className="space-y-2">
+        <div id={plazaAnchor("key-id")} className={PLAZA_ANCHOR_CLASS}>
+          <ControllerInput
+            control={control}
+            type="text"
+            name="PLAZA_KEY_ID"
+            label={t.key_id}
+            placeholder="plaza"
+            error={false}
+            required={false}
+          />
+        </div>
+        <div id={plazaAnchor("secret")} className={`space-y-2 ${PLAZA_ANCHOR_CLASS}`}>
           <ControllerInput
             control={control}
             type="password"
@@ -139,28 +132,32 @@ export function PlazaForm({ config }: { config: IFormattedInstanceConfiguration 
             {t.generate}
           </Button>
         </div>
-        <ControllerInput
-          control={control}
-          type="text"
-          name="PLAZA_BASE_URL"
-          label={t.base_url}
-          description={t.base_url_help}
-          placeholder="https://space.paradiseperkasa.com/plaza"
-          error={false}
-          required={false}
-        />
-        <ControllerInput
-          control={control}
-          type="text"
-          name="PLAZA_INTERNAL_URL"
-          label={t.internal_url}
-          description={t.internal_url_help}
-          placeholder="http://plaza:3000/plaza"
-          error={false}
-          required={false}
-        />
+        <div id={plazaAnchor("base-url")} className={PLAZA_ANCHOR_CLASS}>
+          <ControllerInput
+            control={control}
+            type="text"
+            name="PLAZA_BASE_URL"
+            label={t.base_url}
+            description={t.base_url_help}
+            placeholder="https://space.paradiseperkasa.com/plaza"
+            error={false}
+            required={false}
+          />
+        </div>
+        <div id={plazaAnchor("internal-url")} className={PLAZA_ANCHOR_CLASS}>
+          <ControllerInput
+            control={control}
+            type="text"
+            name="PLAZA_INTERNAL_URL"
+            label={t.internal_url}
+            description={t.internal_url_help}
+            placeholder="http://plaza:3000/plaza"
+            error={false}
+            required={false}
+          />
+        </div>
       </div>
-      <div className="space-y-2">
+      <div id={plazaAnchor("features")} className={`space-y-2 ${PLAZA_ANCHOR_CLASS}`}>
         <div>
           <div className="text-13 font-medium text-primary">{t.features_title}</div>
           <div className="text-11 text-tertiary">{t.features_help}</div>
@@ -169,7 +166,8 @@ export function PlazaForm({ config }: { config: IFormattedInstanceConfiguration 
           {FITUR.map(({ key, config: name }) => (
             <div
               key={key}
-              className="flex items-center justify-between gap-4 rounded-card border border-subtle px-4 py-2"
+              id={plazaAnchor(`feature-${key}`)}
+              className={`flex items-center justify-between gap-4 rounded-card border border-subtle px-4 py-2 ${PLAZA_ANCHOR_CLASS}`}
             >
               <div className="min-w-0">
                 <div className="text-13 font-medium text-primary">{t.features[key].label}</div>

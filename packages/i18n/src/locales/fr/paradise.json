@@ -1807,6 +1807,7 @@
     "nav": {
       "arena": "Arène",
       "games": "Jeux",
+      "collection": "Collection",
       "focus": "Concentration",
       "lobby": "Lobby",
       "radio": "Radio",
@@ -1837,6 +1838,20 @@
       "create_failed": "Impossible de créer l'élément de travail. Réessayez.",
       "update_failed": "Impossible de modifier l'élément de travail. Réessayez.",
       "untitled": "Sans titre"
+    },
+    "destinations": {
+      "arena_leaderboard": "Classement",
+      "games_daily": "Jeux quotidiens",
+      "games_sap_daily": "Question quotidienne SAP Lab",
+      "collection_cards": "Cartes",
+      "collection_awards": "Récompenses",
+      "collection_profile": "Profil",
+      "collection_character": "Personnage",
+      "collection_open": "Ouvrir des paquets",
+      "collection_shop": "Boutique d'objets",
+      "display_standby": "Écran de veille",
+      "display_pair": "Associer un écran",
+      "profile_edit": "Modifier le profil"
     }
   },
   "masuk_ui": {

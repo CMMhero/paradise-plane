@@ -115,7 +115,8 @@
       "nav_quick_links": "Przejdź do szybkich linków",
       "nav_your_work_calendar": "Przejdź do swojego kalendarza",
       "nav_project_approvals": "Przejdź do zatwierdzeń",
-      "open_account_setting": "Otwórz ustawienie konta"
+      "open_account_setting": "Otwórz ustawienie konta",
+      "nav_changelog": "Przejdź do informacji o wydaniach"
     },
     "account_actions": {
       "sign_out": "Wyloguj się",
@@ -198,6 +199,17 @@
       "miscellaneous": "Różne",
       "preferences": "Preferencje",
       "help": "Pomoc"
+    },
+    "plaza": {
+      "go_to": "Przejdź do: {name}"
+    },
+    "plaza_actions": {
+      "claim_daily_pack": "Odbierz dzisiejszą darmową paczkę",
+      "edit_look": "Edytuj mój wygląd",
+      "start_focus": "Uruchom licznik skupienia",
+      "toggle_radio": "Odtwórz lub wstrzymaj radio",
+      "set_status": "Ustaw mój status w lobby",
+      "lobby_changelog": "Co nowego w lobby"
     }
   }
 }

@@ -115,7 +115,8 @@
       "nav_quick_links": "Перейти к быстрым ссылкам",
       "nav_your_work_calendar": "Перейти к вашему календарю",
       "nav_project_approvals": "Перейти к согласованиям",
-      "open_account_setting": "Открыть настройку аккаунта"
+      "open_account_setting": "Открыть настройку аккаунта",
+      "nav_changelog": "Перейти к заметкам о выпуске"
     },
     "account_actions": {
       "sign_out": "Выйти",
@@ -198,6 +199,17 @@
       "miscellaneous": "Прочее",
       "preferences": "Настройки",
       "help": "Помощь"
+    },
+    "plaza": {
+      "go_to": "Перейти: {name}"
+    },
+    "plaza_actions": {
+      "claim_daily_pack": "Забрать бесплатный пак на сегодня",
+      "edit_look": "Изменить мой внешний вид",
+      "start_focus": "Запустить таймер фокуса",
+      "toggle_radio": "Включить или поставить радио на паузу",
+      "set_status": "Установить мой статус в лобби",
+      "lobby_changelog": "Что нового в лобби"
     }
   }
 }

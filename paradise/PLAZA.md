@@ -422,6 +422,20 @@ Focus) are tabs inside their area.
   it from `@plaza/ui` put all of Plaza (about 450 KB) in the sidebar's chunk,
   which every workspace page loads. If Plaza moves that file, the build fails
   until the alias follows it.
+- **Power K and God Mode search.** Power K lists every Plaza page, tab, game and
+  action from `plazaDestinationsFor(features)` and `plazaActionsFor(features)`
+  (same `nav.ts`, same feature gates as the sidebar), built in
+  `power-k/config/navigation/plaza-model.ts`. A page added to Plaza appears there
+  after `pnpm plaza:sync`; `tests/plaza-power-k.test.ts` fails when one is
+  missing a command or an English title. "Play or pause the radio" calls
+  `toggleRadio()` (loaded on use); the look, status and what's-new actions open
+  the lobby with `?open=look|status|changelog`. God Mode's palette indexes every
+  control on Integrations > Paradise Plaza from
+  `apps/admin/components/settings/plaza-settings.ts`; the page puts the matching
+  anchors on the controls (`tests/plaza-settings.test.ts` keeps both in step).
+- **What's new in the lobby.** `hostLobbyTools.changelog(limit)` reads
+  `GET /api/workspaces/<slug>/changelog/` (the Home widget's data) and is left
+  out when `CHANGELOG_RELEASES_SHOWN` is 0, so the lobby screen stays dark.
 - **Lobby inbox.** `hostLobbyTools.inbox` and friends (same adapter) serve the
   lobby's Inbox panel and the unread badge on the in-world mailbox. They use
   `WorkspaceNotificationService` with the person's own session: the list is

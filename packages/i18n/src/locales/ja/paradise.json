@@ -1807,6 +1807,7 @@
     "nav": {
       "arena": "アリーナ",
       "games": "ゲーム",
+      "collection": "コレクション",
       "focus": "集中",
       "lobby": "ロビー",
       "radio": "ラジオ",
@@ -1837,6 +1838,20 @@
       "create_failed": "作業項目を作成できませんでした。もう一度お試しください。",
       "update_failed": "作業項目を変更できませんでした。もう一度お試しください。",
       "untitled": "無題"
+    },
+    "destinations": {
+      "arena_leaderboard": "ランキング",
+      "games_daily": "デイリーゲーム",
+      "games_sap_daily": "SAP Lab 今日の問題",
+      "collection_cards": "カード",
+      "collection_awards": "アワード",
+      "collection_profile": "プロフィール",
+      "collection_character": "キャラクター",
+      "collection_open": "パックを開ける",
+      "collection_shop": "アイテムショップ",
+      "display_standby": "スタンバイ画面",
+      "display_pair": "ディスプレイをペアリング",
+      "profile_edit": "プロフィールを編集"
     }
   },
   "masuk_ui": {

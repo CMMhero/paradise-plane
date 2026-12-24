@@ -1807,6 +1807,7 @@
     "nav": {
       "arena": "아레나",
       "games": "게임",
+      "collection": "컬렉션",
       "focus": "집중",
       "lobby": "로비",
       "radio": "라디오",
@@ -1837,6 +1838,20 @@
       "create_failed": "작업 항목을 만들지 못했습니다. 다시 시도하세요.",
       "update_failed": "작업 항목을 변경할 수 없습니다. 다시 시도하세요.",
       "untitled": "제목 없음"
+    },
+    "destinations": {
+      "arena_leaderboard": "리더보드",
+      "games_daily": "일일 게임",
+      "games_sap_daily": "SAP Lab 오늘의 문제",
+      "collection_cards": "카드",
+      "collection_awards": "어워드",
+      "collection_profile": "프로필",
+      "collection_character": "캐릭터",
+      "collection_open": "팩 열기",
+      "collection_shop": "아이템 상점",
+      "display_standby": "대기 화면",
+      "display_pair": "디스플레이 연결",
+      "profile_edit": "프로필 편집"
     }
   },
   "masuk_ui": {

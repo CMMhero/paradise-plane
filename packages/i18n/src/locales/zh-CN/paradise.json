@@ -1807,6 +1807,7 @@
     "nav": {
       "arena": "竞技场",
       "games": "游戏",
+      "collection": "收藏",
       "focus": "专注",
       "lobby": "大厅",
       "radio": "电台",
@@ -1837,6 +1838,20 @@
       "create_failed": "无法创建工作项。请重试。",
       "update_failed": "无法更改工作项。请重试。",
       "untitled": "无标题"
+    },
+    "destinations": {
+      "arena_leaderboard": "排行榜",
+      "games_daily": "每日游戏",
+      "games_sap_daily": "SAP Lab 每日一题",
+      "collection_cards": "卡牌",
+      "collection_awards": "奖项",
+      "collection_profile": "个人资料",
+      "collection_character": "角色",
+      "collection_open": "打开卡包",
+      "collection_shop": "道具商店",
+      "display_standby": "待机屏幕",
+      "display_pair": "配对显示屏",
+      "profile_edit": "编辑个人资料"
     }
   },
   "masuk_ui": {
