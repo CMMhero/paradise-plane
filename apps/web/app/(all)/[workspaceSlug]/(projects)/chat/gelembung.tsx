@@ -307,7 +307,7 @@ export const Gelembung = memo(function Gelembung(props: Props) {
   });
   const plaza = gaya.nada === "plaza";
   const terang = gaya.nada === "aksen";
-  const redup = terang ? "text-on-color/70" : "text-tertiary";
+  const redup = terang ? "text-on-color" : "text-tertiary";
   // Server tetap menolak pesan yang lewat batas; ini hanya supaya tombolnya
   // tidak ditawarkan untuk aksi yang pasti gagal.
   const bolehHapus = bolehDihapus(pesan.created_at, props.batasHapusJam);

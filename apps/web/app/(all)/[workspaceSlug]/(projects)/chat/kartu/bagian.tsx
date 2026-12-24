@@ -223,14 +223,21 @@ type TStatusProps = {
   /** Siapa dan kapan, kalau diketahui dari percakapan ini. */
   pemutus?: TPemutus | undefined;
   namaOrang: (id: string) => string;
+  /** Keterangan lain di depannya: di daftar, departemennya. */
+  awalan?: string;
 };
 
-export const StatusKartu = ({ status, pemutus, namaOrang }: TStatusProps) => (
+export const StatusKartu = ({ status, pemutus, namaOrang, awalan }: TStatusProps) => (
   <BarisStatus
     keterangan={
-      status !== "menunggu" && pemutus
-        ? `${namaOrang(pemutus.oleh)} · ${renderFormattedDate(pemutus.pada) ?? ""} ${renderFormattedTime(pemutus.pada)}`
-        : undefined
+      [
+        awalan,
+        ...(status !== "menunggu" && pemutus
+          ? [namaOrang(pemutus.oleh), `${renderFormattedDate(pemutus.pada) ?? ""} ${renderFormattedTime(pemutus.pada)}`]
+          : []),
+      ]
+        .filter(Boolean)
+        .join(" · ") || undefined
     }
   >
     <ApprovalStatusChip status={status} />

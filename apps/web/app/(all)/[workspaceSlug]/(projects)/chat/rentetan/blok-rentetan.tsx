@@ -113,16 +113,24 @@ export const BlokRentetan = observer(function BlokRentetan(props: Props) {
     golongan === "hasil"
       ? [...butir.filter((b) => b.status === "ditolak"), ...butir.filter((b) => b.status !== "ditolak")]
       : butir;
-  // Tertutup: permintaan memperlihatkan beberapa yang pertama karena harus
-  // diputuskan, hasil hanya yang ditolak, sisanya cukup kalimatnya. Rentetan
+  // Tertutup: permintaan memperlihatkan beberapa yang masih menunggu, dihitung
+  // sekali saat bloknya dipasang supaya baris tidak berganti di bawah kursor; hasil hanya yang ditolak, sisanya cukup kalimatnya. Rentetan
   // pendek selalu utuh, kecuali yang disetujui sudah terbaca di blok permintaannya.
+  const [idAwal] = useState(() => butir.find((b) => b.status === "menunggu")?.pesan.id);
+  const awal = Math.max(
+    0,
+    Math.min(
+      urut.findIndex((b) => b.pesan.id === idAwal),
+      urut.length - JUMLAH_TAMPIL
+    )
+  );
   const ditolak = urut.filter((b) => b.status === "ditolak");
   const tertutup = ringkas
     ? ditolak
     : urut.length <= JUMLAH_TAMPIL + 1
       ? urut
       : golongan === "minta"
-        ? urut.slice(0, JUMLAH_TAMPIL)
+        ? urut.slice(awal, awal + JUMLAH_TAMPIL)
         : ditolak.slice(0, JUMLAH_TAMPIL);
   const tampil = terbuka ? urut : tertutup;
 

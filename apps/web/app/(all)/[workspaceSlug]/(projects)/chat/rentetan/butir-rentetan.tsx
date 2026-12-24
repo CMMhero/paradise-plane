@@ -57,8 +57,10 @@ export const ButirRentetan = observer(function ButirRentetan(props: Props) {
   const tautan = tugas && tersedia ? `/${kartu.slug}/projects/${project.id}/issues/${tugas.id}` : "";
   // Syarat yang sama dengan kartu tunggal; server memeriksa ulang kewenangannya.
   const bolehPutuskan = !dariSaya && tersedia && detail.verb === "submitted" && !!persetujuan && status === "menunggu";
+  const departemen = project.nama !== judul ? project.nama : "";
+  const berstatus = status && tersedia ? status : null;
   const keterangan = [
-    project.nama !== judul ? project.nama : "",
+    berstatus ? "" : departemen,
     status ? "" : tugas?.state,
     pesan.jenis === "tugas" && tugas?.tenggat
       ? t("chatkartu_ui.due", { date: renderFormattedDate(tugas.tenggat) })
@@ -193,7 +195,9 @@ export const ButirRentetan = observer(function ButirRentetan(props: Props) {
 
       {detail.batal ? null : <UbahanKartu perubahan={detail.perubahan} />}
       {kutipan ? <KutipanKartu>{kutipan}</KutipanKartu> : null}
-      {status && tersedia ? <StatusKartu status={status} pemutus={pemutus} namaOrang={namaOrang} /> : null}
+      {berstatus ? (
+        <StatusKartu status={berstatus} pemutus={pemutus} namaOrang={namaOrang} awalan={departemen} />
+      ) : null}
       {/* Daftar sempit (HP, panel lobby): tombol bernama di baris sendiri, supaya
           judulnya memakai seluruh lebar dan jari tidak salah pilih. */}
       {bolehPutuskan && !keputusan.menolak ? (

@@ -33,6 +33,11 @@
   color: var(--kc-ink);
 }
 
+/* Di gelembung netral garis bawaan sewarna permukaannya. */
+.kartu-chat[data-nada="netral"] {
+  --border-subtle: color-mix(in srgb, var(--txt-primary) 14%, transparent);
+}
+
 /* Tombol utama: tinta jadi latar, kertas jadi teks. */
 .kartu-chat:is([data-nada="aksen"], [data-nada="plaza"]) .kartu-chat__utama {
   --bg-accent-primary: var(--kc-ink);

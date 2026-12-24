@@ -10,7 +10,7 @@ import { useTranslation } from "@plane/i18n";
 import { Badge } from "@plane/propel/badge";
 import type { TBadgeVariant } from "@plane/propel/badge";
 import { Button } from "@plane/propel/button";
-import { AksiKartu, BarisStatus, KalimatKartu, KartuObrolan } from "./bagian";
+import { AksiKartu, BarisStatus, KartuObrolan } from "./bagian";
 import type { TKartuPesanProps } from "./kartu-pesan";
 import { bacaLogPanggilan, formatDurasi } from "./muatan";
 import type { TLogPanggilan } from "./muatan";
@@ -28,6 +28,10 @@ export function KartuPanggilan({ pesan, namaOrang, nada, sayaId, jejak, onTelepo
   const sayaMenelepon = !!sayaId && log.oleh === sayaId;
   const { varian, kunci } = rupaStatus(log, sayaMenelepon);
   const oleh = t("chatkartu_ui.started_by", { name: log.oleh ? namaOrang(log.oleh) : t("chatkartu_ui.someone") });
+  const selesai =
+    log.status === "selesai"
+      ? [t(kunci), log.durasi === null ? "" : formatDurasi(log.durasi)].filter(Boolean).join(" · ")
+      : "";
   const gabung = log.status === "berlangsung" ? onGabung : undefined;
   const telepon = log.status === "berlangsung" ? undefined : onTelepon;
   const ikon = log.video ? <Video /> : <Phone />;
@@ -40,9 +44,9 @@ export function KartuPanggilan({ pesan, namaOrang, nada, sayaId, jejak, onTelepo
       aria={oleh}
       jejak={jejak}
     >
-      <KalimatKartu>{oleh}</KalimatKartu>
-      <BarisStatus keterangan={log.durasi === null ? undefined : formatDurasi(log.durasi)}>
-        <Badge variant={varian}>{t(kunci)}</Badge>
+      <BarisStatus keterangan={selesai || undefined}>
+        <span className="text-13 text-primary">{oleh}</span>
+        {log.status === "selesai" ? null : <Badge variant={varian}>{t(kunci)}</Badge>}
       </BarisStatus>
       <AksiKartu>
         {gabung ? (

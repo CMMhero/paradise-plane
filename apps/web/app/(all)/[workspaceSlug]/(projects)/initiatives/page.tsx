@@ -17,7 +17,7 @@ import type { TBadgeVariant } from "@plane/propel/badge";
 import { Button } from "@plane/propel/button";
 import { IconButton } from "@plane/propel/icon-button";
 import { TOAST_TYPE, setToast } from "@plane/propel/toast";
-import { CustomSearchSelect, CustomSelect, Input, Loader } from "@plane/ui";
+import { AlertModalCore, CustomSearchSelect, CustomSelect, Input, Loader } from "@plane/ui";
 // components
 import { TintedIconBox, tintHueFromKey } from "@/components/common/tint";
 import { PageHead } from "@/components/core/page-title";
@@ -47,6 +47,8 @@ function InitiativesPage() {
   const { workspaceProjectIds, getProjectById } = useProject();
   const { allowPermissions } = useUserPermissions();
   // state
+  const [toDelete, setToDelete] = useState<TInitiative | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [initiatives, setInitiatives] = useState<TInitiative[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [newName, setNewName] = useState("");
@@ -100,7 +102,7 @@ function InitiativesPage() {
 
   const handleDelete = async (item: TInitiative) => {
     if (!workspaceSlug) return;
-    if (!window.confirm(t("initiatives_ui.confirm_delete", { name: item.name }))) return;
+    setDeleting(true);
     try {
       await initiativeService.remove(workspaceSlug, item.id);
       await fetchInitiatives();
@@ -110,6 +112,9 @@ function InitiativesPage() {
         title: t("initiatives_ui.failed"),
         message: t("initiatives_ui.delete_failed"),
       });
+    } finally {
+      setDeleting(false);
+      setToDelete(null);
     }
   };
 
@@ -225,7 +230,7 @@ function InitiativesPage() {
                           variant="ghost"
                           size="base"
                           icon={Trash2}
-                          onClick={() => handleDelete(item)}
+                          onClick={() => setToDelete(item)}
                           aria-label={t("initiatives_ui.delete_named", { name: item.name })}
                         />
                       )}
@@ -295,6 +300,14 @@ function InitiativesPage() {
           </div>
         )}
       </div>
+      <AlertModalCore
+        isOpen={toDelete !== null}
+        handleClose={() => setToDelete(null)}
+        handleSubmit={() => (toDelete ? handleDelete(toDelete) : undefined)}
+        isSubmitting={deleting}
+        title={t("initiatives_ui.delete_named", { name: toDelete?.name ?? "" })}
+        content={t("initiatives_ui.confirm_delete", { name: toDelete?.name ?? "" })}
+      />
     </div>
   );
 }
