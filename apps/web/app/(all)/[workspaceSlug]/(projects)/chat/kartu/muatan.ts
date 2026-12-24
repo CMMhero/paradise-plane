@@ -99,8 +99,9 @@ const bacaUbahan = (v: unknown, label: TLabelSebutan): TUbahan | null => {
   const field = teks(p.field);
   // `comment` bukan kolom: isinya sudah jadi kutipan.
   if (!field || field === "comment" || field === "None") return null;
+  // Server menulis nilai kosong sebagai teks "None" (str(None) di Python).
   const satuBaris = (x: unknown) =>
-    KOLOM_TANPA_NILAI.has(field) ? "" : teksDariHtml(teks(x), label).replace(/\n/g, " ");
+    KOLOM_TANPA_NILAI.has(field) || x === "None" ? "" : teksDariHtml(teks(x), label).replace(/\n/g, " ");
   const daftar = (x: unknown) => (Array.isArray(x) ? x.map(satuBaris).filter(Boolean) : []);
   return {
     field,
