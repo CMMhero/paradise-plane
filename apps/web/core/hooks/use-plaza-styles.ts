@@ -26,8 +26,7 @@ const batcher = createPlazaStylesBatcher({
 });
 
 /** Plaza mengabarkan gaya baru lewat event ini (`STYLES_CHANGED_EVENT` di Plaza): header dan sidebar ikut saat itu juga. */
-export const refreshPlazaStyles = () =>
-  void mutate((key) => Array.isArray(key) && key[0] === PLAZA_STYLES_KEY);
+export const refreshPlazaStyles = () => void mutate((key) => Array.isArray(key) && key[0] === PLAZA_STYLES_KEY);
 if (typeof window !== "undefined") window.addEventListener("plaza:styles-changed", refreshPlazaStyles);
 
 /**
