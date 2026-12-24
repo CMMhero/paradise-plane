@@ -61,6 +61,7 @@ from plane.db.models import (
 from plane.db.models.project import ROLE
 from plane.plaza.autentikasi import PlazaAuthentication, konfigurasi_plaza
 from plane.plaza.fakta_xp import ada_berkas_di_html, fakta_xp
+from plane.utils.inbox_plaza import ingatkan_bungkus
 from plane.utils.hierarki import calon_penyetuju, divisi_diawasi, peta_tingkat, saring_penyetuju
 
 GRUP_TERBUKA = ("backlog", "unstarted", "started")
@@ -483,6 +484,33 @@ class PlazaUserIssuesEndpoint(PlazaView):
             .order_by("target_date", "-updated_at")[:BATAS_TUGAS_TERBUKA]
         )
         return Response([_tugas_ringkas(i) for i in issues])
+
+
+class PlazaPackReminderEndpoint(PlazaView):
+    """Satu baris inbox "N bungkus belum dibuka" untuk satu orang (plane/utils/inbox_plaza.py).
+
+    Aman diulang: dalam tujuh hari hanya yang pertama menulis. 400 (bukan 404) untuk
+    orang yang tidak dikenal, karena Plaza membaca 404 sebagai "Space belum punya
+    endpoint ini".
+    """
+
+    def post(self, request, sub):
+        jumlah = request.data.get("packs") if isinstance(request.data, dict) else None
+        if not isinstance(jumlah, int) or isinstance(jumlah, bool) or not 1 <= jumlah <= 100_000:
+            return Response({"error": "invalid_packs"}, status=status.HTTP_400_BAD_REQUEST)
+        user = User.objects.filter(pk=sub, is_bot=False, is_active=True).first()
+        anggota = (
+            WorkspaceMember.objects.filter(member=user, is_active=True, workspace__deleted_at__isnull=True)
+            .select_related("workspace")
+            .order_by("created_at")
+            .first()
+            if user
+            else None
+        )
+        if anggota is None:
+            return Response({"error": "unknown_user"}, status=status.HTTP_400_BAD_REQUEST)
+        alasan = ingatkan_bungkus(user, anggota.workspace, jumlah)
+        return Response({"sent": alasan is None, "reason": alasan})
 
 
 class PlazaWorklogEndpoint(PlazaView):
