@@ -62,7 +62,11 @@ type TBarisInbox = {
   data?:
     | {
         issue_activity?:
-          | { field?: string | null | undefined; verb?: string | null | undefined; new_value?: string | null | undefined }
+          | {
+              field?: string | null | undefined;
+              verb?: string | null | undefined;
+              new_value?: string | null | undefined;
+            }
           | null
           | undefined;
       }

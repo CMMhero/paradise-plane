@@ -10,18 +10,7 @@ import { memo, useState } from "react";
 import { Link, useParams } from "react-router";
 import useSWR from "swr";
 import type { LucideIcon } from "lucide-react";
-import {
-  Copy,
-  CornerUpLeft,
-  MoreHorizontal,
-  Pencil,
-  Lock,
-  Pin,
-  PinOff,
-  Plus,
-  SmilePlus,
-  Trash2,
-} from "lucide-react";
+import { Copy, CornerUpLeft, MoreHorizontal, Pencil, Lock, Pin, PinOff, Plus, SmilePlus, Trash2 } from "lucide-react";
 import { ContextMenu } from "@plane/propel/context-menu";
 import { stringToEmoji } from "@plane/propel/emoji-icon-picker";
 import { EmojiReactionPicker } from "@plane/propel/emoji-reaction";

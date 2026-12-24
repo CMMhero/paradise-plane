@@ -84,7 +84,7 @@ type TJudulProps = { nomor: string; judul: string; tautan: string; redup?: boole
 
 export const JudulTugas = ({ nomor, judul, tautan, redup = false }: TJudulProps) => (
   <p className={cn("line-clamp-2 text-13 font-medium", PATAH, redup ? "text-tertiary" : "text-primary")} title={judul}>
-    {nomor ? <span className="mr-1.5 font-normal text-tertiary">{nomor}</span> : null}
+    {nomor ? <span className="font-normal mr-1.5 text-tertiary">{nomor}</span> : null}
     {tautan ? (
       <Link to={tautan} className="hover:underline">
         {judul}

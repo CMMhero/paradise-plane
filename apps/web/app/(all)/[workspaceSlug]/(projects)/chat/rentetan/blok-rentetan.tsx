@@ -161,75 +161,79 @@ export const BlokRentetan = observer(function BlokRentetan(props: Props) {
       ) : null}
       {/* Lebar baris di pembungkus: gelembung Plaza menetapkan max-width-nya sendiri. */}
       <div className="max-w-[85%] min-w-0 sm:max-w-[68%]">
-      <div
-        style={gaya.style}
-        data-bubble={gaya["data-bubble"]}
-        className={cn(gaya.className, gaya.nada === "plaza" && "mb-2")}
-      >
-        <KartuObrolan
-          nada={gaya.nada}
-          jenis={jenis}
-          aria={judul}
-          jejak={<JejakPesan pesan={terakhir} dibaca={dariSaya ? pesan.every((p) => p.sudah_dibaca) : undefined} />}
+        <div
+          style={gaya.style}
+          data-bubble={gaya["data-bubble"]}
+          className={cn(gaya.className, gaya.nada === "plaza" && "mb-2")}
         >
-          <KalimatKartu>{judul}</KalimatKartu>
-          {golongan === "minta" ? (
-            <BarisStatus>
-              {STATUS_URUT.map((status) => ({ status, jumlah: jumlahStatus(status) }))
-                .filter((r) => r.jumlah > 0)
-                .map((r) => (
-                  <ApprovalStatusChip key={r.status} status={r.status} label={t(KUNCI_JUMLAH[r.status], { count: r.jumlah })} />
+          <KartuObrolan
+            nada={gaya.nada}
+            jenis={jenis}
+            aria={judul}
+            jejak={<JejakPesan pesan={terakhir} dibaca={dariSaya ? pesan.every((p) => p.sudah_dibaca) : undefined} />}
+          >
+            <KalimatKartu>{judul}</KalimatKartu>
+            {golongan === "minta" ? (
+              <BarisStatus>
+                {STATUS_URUT.map((status) => ({ status, jumlah: jumlahStatus(status) }))
+                  .filter((r) => r.jumlah > 0)
+                  .map((r) => (
+                    <ApprovalStatusChip
+                      key={r.status}
+                      status={r.status}
+                      label={t(KUNCI_JUMLAH[r.status], { count: r.jumlah })}
+                    />
+                  ))}
+              </BarisStatus>
+            ) : null}
+            {tampil.length > 0 ? (
+              <ul className="flex flex-col divide-y divide-subtle border-t border-subtle">
+                {tampil.map((b) => (
+                  <ButirRentetan
+                    key={b.pesan.id}
+                    id={idElemen(b.pesan.id)}
+                    pesan={b.pesan}
+                    dariSaya={dariSaya}
+                    sayaId={sayaId}
+                    namaOrang={namaOrang}
+                    status={b.status}
+                    pemutus={b.pemutus}
+                    tersedia={!takTersedia?.includes(b.tugasId)}
+                    disorot={disorot === b.pesan.id}
+                    onPutus={(id, status) =>
+                      setLokal((lama) => ({
+                        ...lama,
+                        [id]: { status, oleh: sayaId ?? "", pada: new Date().toISOString() },
+                      }))
+                    }
+                    onBalas={props.onBalas}
+                    onReaksi={props.onReaksi}
+                    onSematkan={props.onSematkan}
+                  />
                 ))}
-            </BarisStatus>
-          ) : null}
-        {tampil.length > 0 ? (
-          <ul className="flex flex-col divide-y divide-subtle border-t border-subtle">
-            {tampil.map((b) => (
-              <ButirRentetan
-                key={b.pesan.id}
-                id={idElemen(b.pesan.id)}
-                pesan={b.pesan}
-                dariSaya={dariSaya}
-                sayaId={sayaId}
-                namaOrang={namaOrang}
-                status={b.status}
-                pemutus={b.pemutus}
-                tersedia={!takTersedia?.includes(b.tugasId)}
-                disorot={disorot === b.pesan.id}
-                onPutus={(id, status) =>
-                  setLokal((lama) => ({
-                    ...lama,
-                    [id]: { status, oleh: sayaId ?? "", pada: new Date().toISOString() },
-                  }))
-                }
-                onBalas={props.onBalas}
-                onReaksi={props.onReaksi}
-                onSematkan={props.onSematkan}
-              />
-            ))}
-          </ul>
-        ) : null}
+              </ul>
+            ) : null}
 
-        <AksiKartu>
-          {tertutup.length < urut.length ? (
-            <Button
-              variant="secondary"
-              size="base"
-              appendIcon={terbuka ? <ChevronUp /> : <ChevronDown />}
-              aria-expanded={terbuka}
-              onClick={() => onAlih(baris.kunci)}
-            >
-              {terbuka ? t("chatkartu_ui.show_less") : t("chatkartu_ui.show_all", { count: urut.length })}
-            </Button>
-          ) : null}
-          {golongan === "minta" && !dariSaya && menunggu > 0 && slug ? (
-            <Link to={`/${slug}/persetujuan`} className={getButtonStyling("secondary", "base")}>
-              {t("chatkartu_ui.open_queue")}
-            </Link>
-          ) : null}
-        </AksiKartu>
-        </KartuObrolan>
-      </div>
+            <AksiKartu>
+              {tertutup.length < urut.length ? (
+                <Button
+                  variant="secondary"
+                  size="base"
+                  appendIcon={terbuka ? <ChevronUp /> : <ChevronDown />}
+                  aria-expanded={terbuka}
+                  onClick={() => onAlih(baris.kunci)}
+                >
+                  {terbuka ? t("chatkartu_ui.show_less") : t("chatkartu_ui.show_all", { count: urut.length })}
+                </Button>
+              ) : null}
+              {golongan === "minta" && !dariSaya && menunggu > 0 && slug ? (
+                <Link to={`/${slug}/persetujuan`} className={getButtonStyling("secondary", "base")}>
+                  {t("chatkartu_ui.open_queue")}
+                </Link>
+              ) : null}
+            </AksiKartu>
+          </KartuObrolan>
+        </div>
       </div>
     </div>
   );

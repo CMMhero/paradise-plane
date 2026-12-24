@@ -147,7 +147,9 @@ describe("chat cards", () => {
   it("shows an update as before and after, also for a single field", () => {
     const html = gambar(pesan("pembaruan", kerja({ field: "state", lama: "Todo", baru: "Done" })));
     expect(html).toMatch(/>state<.*>Todo<.*chatkartu_ui.changed_to.*>Done</);
-    const label = gambar(pesan("pembaruan", kerja({ perubahan: [{ field: "labels", tambah: ["Bug"], hapus: ["Old"] }] })));
+    const label = gambar(
+      pesan("pembaruan", kerja({ perubahan: [{ field: "labels", tambah: ["Bug"], hapus: ["Old"] }] }))
+    );
     expect(label).toContain("+Bug -Old");
   });
 
