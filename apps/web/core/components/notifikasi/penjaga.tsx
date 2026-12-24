@@ -22,6 +22,7 @@ import { useKehadiranTersambung } from "@/hooks/use-kehadiran";
 import { useSuaraNotifikasi } from "@/hooks/use-suara-notifikasi";
 // services
 import { ChatService, KUNCI_BELUM_DIBACA } from "@/services/chat.service";
+import { jenisGolongan, rupaNotifikasi } from "@/lib/jenis-kabar";
 import { JEDA_RENTETAN_MS, penjagaBunyi } from "@/lib/rentetan-kartu";
 import { adaPendengarDm } from "@/components/chat/dm-masuk";
 import { WorkspaceNotificationService } from "@/services/workspace-notification.service";
@@ -227,7 +228,11 @@ export function PenjagaNotifikasi({ workspaceSlug }: { workspaceSlug: string }) 
         const pengirim = ringkas.lawanBicara ? getWorkspaceMemberDetails(ringkas.lawanBicara)?.member : undefined;
         (kabar === "bunyi" ? tampilkan : perbarui)(
           {
-            jenis: ringkas.lawanBicara ? "pesan" : "kanal",
+            rupa: ringkas.golongan
+              ? { jenis: jenisGolongan(ringkas.golongan) }
+              : ringkas.lawanBicara
+                ? { jenis: "pesan" }
+                : "kanal",
             judul: ringkas.judul,
             isi: ringkas.isi,
             idOrang: pengirim?.id,
@@ -287,7 +292,7 @@ export function PenjagaNotifikasi({ workspaceSlug }: { workspaceSlug: string }) 
         const pemicu = terbaru.triggered_by_details;
         (kabar === "bunyi" ? tampilkan : perbarui)(
           {
-            jenis: "tugas",
+            rupa: rupaNotifikasi(terbaru),
             judul: ringkas.judul,
             isi: ringkas.isi,
             idOrang: pemicu?.id,

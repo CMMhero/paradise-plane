@@ -12,7 +12,8 @@ import type { ReactNode } from "react";
 import { Building2, Factory, Network, User, Users } from "lucide-react";
 import { useTranslation } from "@plane/i18n";
 import { Avatar, CustomSearchSelect } from "@plane/ui";
-import { cn, getFileURL } from "@plane/utils";
+import { cn, getDate, getFileURL, renderFormattedPayloadDate } from "@plane/utils";
+import { DateDropdown } from "@/components/dropdowns/date";
 import type { TKpiPeriod, TKpiPeriodKey, TKpiScope, TKpiScopeOptions } from "@/services/kinerja.service";
 import { KPI_PERIODS } from "@/services/kinerja.service";
 import { scopeFromKey, scopeKey } from "./kinerja";
@@ -98,8 +99,6 @@ export function PeriodPicker({ period, onChange, today }: TPeriodPickerProps) {
   const select = (key: TKpiPeriodKey) =>
     // Rentang khusus mulai dari awal bulan sampai hari ini, lalu bisa diubah.
     onChange(key === "custom" ? { key, start: `${today.slice(0, 8)}01`, end: today } : { key });
-  const dateClass =
-    "rounded-button border border-subtle bg-layer-1 px-2 py-1 text-12 text-primary outline-none focus-visible:ring-2 focus-visible:ring-accent-strong";
 
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -126,25 +125,31 @@ export function PeriodPicker({ period, onChange, today }: TPeriodPickerProps) {
       </fieldset>
       {period.key === "custom" && (
         <div className="flex items-center gap-1.5">
-          <input
-            type="date"
-            aria-label={t("kinerja.period.from")}
-            className={dateClass}
-            value={period.start ?? ""}
-            max={period.end}
-            onChange={(e) => e.target.value && onChange({ ...period, start: e.target.value })}
-          />
+          <fieldset aria-label={t("kinerja.period.from")} className="m-0 border-0 p-0">
+            <DateDropdown
+              value={period.start ?? null}
+              maxDate={getDate(period.end)}
+              onChange={(date) => date && onChange({ ...period, start: renderFormattedPayloadDate(date) })}
+              placeholder={t("kinerja.period.from")}
+              buttonVariant="border-with-text"
+              buttonClassName="h-7 rounded-button px-2.5 text-12"
+              isClearable={false}
+            />
+          </fieldset>
           <span aria-hidden className="text-12 text-tertiary">
             -
           </span>
-          <input
-            type="date"
-            aria-label={t("kinerja.period.to")}
-            className={dateClass}
-            value={period.end ?? ""}
-            min={period.start}
-            onChange={(e) => e.target.value && onChange({ ...period, end: e.target.value })}
-          />
+          <fieldset aria-label={t("kinerja.period.to")} className="m-0 border-0 p-0">
+            <DateDropdown
+              value={period.end ?? null}
+              minDate={getDate(period.start)}
+              onChange={(date) => date && onChange({ ...period, end: renderFormattedPayloadDate(date) })}
+              placeholder={t("kinerja.period.to")}
+              buttonVariant="border-with-text"
+              buttonClassName="h-7 rounded-button px-2.5 text-12"
+              isClearable={false}
+            />
+          </fieldset>
         </div>
       )}
     </div>

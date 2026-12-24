@@ -5,103 +5,95 @@
  * See the LICENSE file for details.
  */
 
-import { Phone, PhoneMissed, Users, Video } from "lucide-react";
+import type { ReactNode } from "react";
 import { useTranslation } from "@plane/i18n";
-import { Button } from "@plane/propel/button";
-import { cn } from "@plane/utils";
+import { Badge } from "@plane/propel/badge";
+import { jenisKartu } from "@/lib/jenis-kabar";
 import type { TPesan } from "@/services/chat.service";
+import type { TNadaGelembung } from "../gaya-gelembung";
+import { KartuObrolan } from "./bagian";
+import { KartuPanggilan } from "./kartu-panggilan";
 import { KartuTugas } from "./kartu-tugas";
-import { warnaKartu } from "./warna";
-import { bacaLogPanggilan, formatDurasi } from "./muatan";
+import { bacaKartuRilis, bacaKartuTugas } from "./muatan";
+import type { TPemutus } from "./muatan";
 
 /** Pesan kartu? `jenis` kosong (respons server lama) dihitung teks biasa. */
 export const adalahKartu = (pesan: TPesan): boolean => !!pesan.jenis && pesan.jenis !== "teks";
 
-function KartuPanggilan({
-  pesan,
-  namaOrang,
-  onTelepon,
-  terang,
-}: {
+export type TKartuPesanProps = {
   pesan: TPesan;
   namaOrang: (id: string) => string;
-  onTelepon?: (video: boolean) => void;
-  terang: boolean;
-}) {
-  const { t } = useTranslation();
-  const warna = warnaKartu(terang);
-  const log = bacaLogPanggilan(pesan.muatan);
-  const terlewat = log.status === "tak_terjawab";
-  const Ikon = terlewat ? PhoneMissed : log.konferensi ? Users : log.video ? Video : Phone;
-  const judul = terlewat
-    ? t("chatkartu_ui.missed_call")
-    : log.konferensi
-      ? t("chatkartu_ui.group_call")
-      : log.video
-        ? t("chatkartu_ui.video_call")
-        : t("chatkartu_ui.voice_call");
-  const keterangan =
-    log.status === "berlangsung"
-      ? t("chatkartu_ui.call_ongoing")
-      : log.status === "selesai" && log.durasi !== null
-        ? formatDurasi(log.durasi)
-        : "";
+  /** Permukaan gelembung tempat kartunya digambar (gaya-gelembung.ts). */
+  nada: TNadaGelembung;
+  /** Kartu yang saya picu: tanpa tombol keputusan. */
+  dariSaya: boolean;
+  /** Pembaca kartu; menentukan kalimatnya. */
+  sayaId?: string | undefined;
+  /** Jam dan tanda baca, di kanan kepala kartu. */
+  jejak: ReactNode;
+  /** Siapa yang memutuskan permintaan ini, kalau kartu hasilnya ada di percakapan yang sama. */
+  pemutus?: TPemutus | undefined;
+  /** Telepon lagi di percakapan yang sedang dibuka. Kosong = tombol disembunyikan. */
+  onTelepon?: ((video: boolean) => void) | undefined;
+  /** Masuk ke panggilan yang sedang berjalan di ruang ini. Kosong = tidak ada yang bisa dimasuki. */
+  onGabung?: ((video: boolean) => void) | undefined;
+};
 
+const polos = (): string => "";
+
+const LABEL_ENTRI: Record<string, string> = {
+  Added: "chatkartu_ui.type_added",
+  Changed: "chatkartu_ui.type_changed",
+  Fixed: "chatkartu_ui.type_fixed",
+};
+
+/** Catatan rilis lama; yang baru ada di widget Home. */
+function KartuRilis({ pesan, nada, jejak }: TKartuPesanProps) {
+  const { t } = useTranslation();
+  const { versi, entri } = bacaKartuRilis(pesan.muatan);
+  const label = t("chatkartu_ui.release", { version: versi });
   return (
-    <div className="flex items-center gap-3">
-      <span
-        className={cn(
-          "grid size-8 shrink-0 place-items-center rounded-full",
-          terlewat ? "bg-danger-subtle text-danger-primary" : warna.ikon
-        )}
-      >
-        <Ikon className="size-4" />
-      </span>
-      <div className="min-w-0 flex-1">
-        <p className={cn("text-13 font-medium [overflow-wrap:anywhere]", warna.utama)}>{judul}</p>
-        <p className={cn("truncate text-12", warna.redup)}>
-          {[log.oleh ? t("chatkartu_ui.started_by", { name: namaOrang(log.oleh) }) : "", keterangan]
-            .filter(Boolean)
-            .join(" · ")}
-        </p>
-      </div>
-      {onTelepon && log.status !== "berlangsung" ? (
-        <Button variant="secondary" size="base" onClick={() => onTelepon(log.video)}>
-          {t("chatkartu_ui.call_back")}
-        </Button>
-      ) : null}
-    </div>
+    <KartuObrolan nada={nada} jenis="changelog" label={label} aria={label} jejak={jejak}>
+      <ul className="flex flex-col gap-1.5 text-13 text-primary">
+        {entri.map((e) => (
+          <li key={`${e.jenis}-${e.teks}`} className="flex items-start gap-2">
+            <Badge>{LABEL_ENTRI[e.jenis] ? t(LABEL_ENTRI[e.jenis]) : e.jenis}</Badge>
+            <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{e.teks}</span>
+          </li>
+        ))}
+      </ul>
+    </KartuObrolan>
   );
 }
 
-type Props = {
-  pesan: TPesan;
-  namaOrang: (id: string) => string;
-  /** Telepon balik di percakapan yang sedang dibuka. Kosong = tombol disembunyikan. */
-  onTelepon?: (video: boolean) => void;
-  /** Kartu yang saya picu: digambar di atas warna gelembung keluar saya. */
-  terang?: boolean;
-  /** Pembaca kartu; menentukan kalimat penugasan. */
-  sayaId?: string;
-};
+/** Jenis yang belum dikenal peramban ini, atau muatannya kosong: `isi` di dalam kartu yang sama. */
+function KartuUmum({ pesan, nada, jejak }: TKartuPesanProps) {
+  return (
+    <KartuObrolan nada={nada} jenis={jenisKartu(pesan.jenis)} aria={pesan.isi} jejak={jejak}>
+      <p className="text-13 [overflow-wrap:anywhere] whitespace-pre-wrap text-primary">{pesan.isi}</p>
+    </KartuObrolan>
+  );
+}
 
-/** Satu kartu, dipilih dari `pesan.jenis`. Jenis yang belum dikenal peramban
- * ini jatuh ke `isi` biasa, jadi server boleh menambah jenis lebih dulu. */
-export function KartuPesan({ pesan, namaOrang, onTelepon, terang = false, sayaId }: Props) {
+/** Satu kartu, dipilih dari `pesan.jenis`; semuanya lewat `KartuObrolan`. Jenis
+ * yang belum dikenal jatuh ke `isi`, jadi server boleh menambah jenis lebih dulu. */
+export function KartuPesan(props: TKartuPesanProps) {
+  const { pesan } = props;
   switch (pesan.jenis) {
     case "panggilan":
-      return <KartuPanggilan pesan={pesan} namaOrang={namaOrang} onTelepon={onTelepon} terang={terang} />;
+      return <KartuPanggilan {...props} />;
+    case "changelog":
+      return bacaKartuRilis(pesan.muatan).entri.length > 0 ? <KartuRilis {...props} /> : <KartuUmum {...props} />;
     case "mention":
     case "tugas":
     case "persetujuan":
     case "komentar":
     case "pembaruan":
-      return <KartuTugas pesan={pesan} namaOrang={namaOrang} terang={terang} sayaId={sayaId} />;
+    case "project": {
+      const { tugas, project } = bacaKartuTugas(pesan.muatan, polos);
+      return tugas || project.nama ? <KartuTugas {...props} /> : <KartuUmum {...props} />;
+    }
     default:
-      return (
-        <p className={cn("text-13 [overflow-wrap:anywhere] whitespace-pre-wrap", warnaKartu(terang).utama)}>
-          {pesan.isi}
-        </p>
-      );
+      return <KartuUmum {...props} />;
   }
 }

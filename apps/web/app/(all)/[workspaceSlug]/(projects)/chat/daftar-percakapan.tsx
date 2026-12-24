@@ -18,6 +18,7 @@ import { cn, getFileURL, getNumberCount, renderFormattedDate, renderFormattedTim
 import { CountChip } from "@/components/common/count-chip";
 import { DenganKehadiran } from "@/components/chat/titik-kehadiran";
 import { PlazaAvatarBorder, PlazaName } from "@/components/plaza/plaza-cosmetics";
+import { IkonKabar } from "@/components/notifikasi/ikon-kabar";
 import { SaklarSuara } from "@/components/notifikasi/saklar-suara";
 // hooks
 import { useMember } from "@/hooks/store/use-member";
@@ -26,6 +27,8 @@ import { usePetaKehadiran } from "@/hooks/use-kehadiran";
 import type { THasilCari, TPercakapan, TRuang } from "@/services/chat.service";
 // lib
 import { teksTanpaMarkdown } from "@/lib/markdown/pesan";
+import { jenisGolongan } from "@/lib/jenis-kabar";
+import type { TJenisKabar } from "@/lib/jenis-kabar";
 import { kalimatRentetan } from "@/lib/rentetan-kartu";
 // local imports
 import { pilihAnggotaHadir } from "./anggota-hadir";
@@ -68,6 +71,8 @@ type TBaris = {
   privat: boolean;
   catatan: boolean;
   preview: string;
+  /** Kartu kerja di ujung percakapan: jenisnya, untuk ikon di depan cuplikan. */
+  kabar: TJenisKabar | null;
   waktu: string | null;
   belum: number;
   /** Ada percakapan sungguhan; false = anggota yang belum pernah diajak bicara. */
@@ -143,6 +148,7 @@ export const DaftarPercakapan = observer(function DaftarPercakapan(props: TDafta
           : catatan
             ? t("chat_ui.notes_to_self")
             : t("chat_ui.message_to", { name: nama }),
+        kabar: terakhir?.rentetan ? jenisGolongan(terakhir.rentetan.golongan) : null,
         waktu: terakhir?.created_at ?? null,
         belum: terakhir?.belum_dibaca ?? 0,
         berisi: Boolean(terakhir) || catatan,
@@ -163,6 +169,7 @@ export const DaftarPercakapan = observer(function DaftarPercakapan(props: TDafta
           privat: r.tipe === "privat",
           catatan: false,
           preview: p && p.isi !== "" ? cuplikan(p, true) : r.topik || t("chat_ui.no_messages"),
+          kabar: null,
           waktu: p?.created_at ?? r.pesan_terakhir_pada,
           belum: r.belum_dibaca,
           berisi: true,
@@ -434,6 +441,9 @@ export const DaftarPercakapan = observer(function DaftarPercakapan(props: TDafta
                             !b.berisi && "italic"
                           )}
                         >
+                          {b.kabar ? (
+                            <IkonKabar jenis={b.kabar} className="mr-1 inline-block align-[-2px] text-current" />
+                          ) : null}
                           {b.preview}
                         </span>
                         {adaBaru ? (

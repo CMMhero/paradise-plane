@@ -422,7 +422,22 @@
     "preview_rejected": "Menolak {count} tugas",
     "preview_assigned": "Memberi {count} tugas",
     "preview_mentioned": "{count} sebutan",
-    "preview_updated": "{count} pembaruan tugas"
+    "preview_updated": "{count} pembaruan tugas",
+    "kind_approval": "Persetujuan",
+    "kind_assignment": "Penugasan",
+    "kind_mention": "Sebutan",
+    "kind_comment": "Komentar",
+    "kind_update": "Pembaruan",
+    "kind_department": "Departemen",
+    "kind_deadline": "Tenggat",
+    "kind_request": "Permintaan departemen",
+    "kind_message": "Pesan",
+    "kind_release": "Rilis",
+    "kind_notice": "Pemberitahuan",
+    "call_ended": "Selesai",
+    "call_missed": "Tak terjawab",
+    "call_again": "Telepon lagi",
+    "changed_to": "menjadi"
   },
   "changelog_ui": {
     "title": "Yang baru",

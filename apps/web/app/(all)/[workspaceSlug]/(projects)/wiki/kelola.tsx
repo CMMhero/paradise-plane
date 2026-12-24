@@ -12,7 +12,7 @@ import { Button } from "@plane/propel/button";
 import { EmojiIconPickerTypes, EmojiPicker, Logo } from "@plane/propel/emoji-icon-picker";
 import { TOAST_TYPE, setToast } from "@plane/propel/toast";
 import type { TLogoProps } from "@plane/types";
-import { EModalPosition, EModalWidth, Input, ModalCore, TextArea } from "@plane/ui";
+import { Checkbox, EModalPosition, EModalWidth, Input, ModalCore, TextArea } from "@plane/ui";
 // hooks
 import { useKonfirmasi } from "@/hooks/use-konfirmasi";
 // services
@@ -189,7 +189,7 @@ export function KelolaFolder({ workspaceSlug, folder, isOpen, onClose, onBerubah
           {/* Folder umum */}
           {bisaUmum && (
             <label className="flex items-center gap-2 text-13 text-secondary">
-              <input type="checkbox" checked={umum} onChange={(e) => setUmum(e.target.checked)} className="size-4" />
+              <Checkbox checked={umum} onChange={(e) => setUmum(e.target.checked)} />
               {t("wiki_ui.manage.open_upload")}
             </label>
           )}

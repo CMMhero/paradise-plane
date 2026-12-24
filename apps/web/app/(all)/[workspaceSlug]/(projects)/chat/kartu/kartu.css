@@ -1,0 +1,52 @@
+/*
+ * Warna isi kartu obrolan (kartu/bagian.tsx). Kartu tidak punya kotak sendiri: ia digambar langsung di
+ * gelembung pengirimnya, dengan kelas Tailwind biasa. Di gelembung netral token Space sudah benar. Di
+ * gelembung aksen dan gelembung Plaza semua teks memakai tinta gelembungnya, tanpa versi redup: tinta
+ * itu lolos 4,5:1 di setiap warna kertasnya, campurannya tidak.
+ *
+ * Tidak berlayer, supaya menang atas token yang dipasang `.pz-bubble` di induknya.
+ */
+.kartu-chat[data-nada="aksen"] {
+  --kc-ink: var(--txt-on-color);
+  --kc-paper: var(--bg-accent-primary);
+}
+.kartu-chat[data-nada="plaza"] {
+  --kc-ink: var(--pzb-ink);
+  --kc-paper: var(--pzb-p1);
+}
+.kartu-chat:is([data-nada="aksen"], [data-nada="plaza"]) {
+  --txt-primary: var(--kc-ink);
+  --txt-secondary: var(--kc-ink);
+  --txt-tertiary: var(--kc-ink);
+  --txt-placeholder: var(--kc-ink);
+  --txt-accent-primary: var(--kc-ink);
+  /* Permukaan tembus: lapisan warna di bawah teks menurunkan kontrasnya. */
+  --bg-layer-1: transparent;
+  --bg-layer-2: transparent;
+  --bg-layer-3: transparent;
+  --bg-layer-2-hover: color-mix(in srgb, var(--kc-ink) 12%, transparent);
+  --bg-layer-2-active: color-mix(in srgb, var(--kc-ink) 18%, transparent);
+  --bg-layer-transparent-hover: color-mix(in srgb, var(--kc-ink) 12%, transparent);
+  --bg-accent-subtle: color-mix(in srgb, var(--kc-ink) 14%, transparent);
+  --border-subtle: color-mix(in srgb, var(--kc-ink) 32%, transparent);
+  --border-strong: color-mix(in srgb, var(--kc-ink) 60%, transparent);
+  color: var(--kc-ink);
+}
+
+/* Di gelembung netral garis bawaan sewarna permukaannya. */
+.kartu-chat[data-nada="netral"] {
+  --border-subtle: color-mix(in srgb, var(--txt-primary) 14%, transparent);
+}
+
+/* Tombol utama: tinta jadi latar, kertas jadi teks. */
+.kartu-chat:is([data-nada="aksen"], [data-nada="plaza"]) .kartu-chat__utama {
+  --bg-accent-primary: var(--kc-ink);
+  --bg-accent-primary-hover: color-mix(in srgb, var(--kc-ink) 88%, var(--kc-paper));
+  --bg-accent-primary-active: color-mix(in srgb, var(--kc-ink) 80%, var(--kc-paper));
+  --txt-on-color: var(--kc-paper);
+}
+
+/* Tombol tolak berwarna merah: di atas permukaan halaman, supaya merahnya terbaca di gelembung mana pun. */
+.kartu-chat__tolak {
+  --bg-layer-2: var(--bg-surface-1);
+}

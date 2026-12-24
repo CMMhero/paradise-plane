@@ -249,9 +249,9 @@
         "resubmit_hint": "Kembali ke In Progress. Selesaikan pekerjaannya, lalu geser ke Done lagi untuk mengajukan ulang."
       },
       "inbox": {
-        "submitted": "perlu persetujuan Anda untuk menandai tugas ini selesai",
-        "approved": "menyetujui pekerjaan Anda. Tugas ini sekarang Done",
-        "rejected": "menolak pekerjaan Anda dan mengembalikannya ke In Progress"
+        "submitted": "meminta persetujuan Anda",
+        "approved": "menyetujui pekerjaan Anda",
+        "rejected": "menolak pekerjaan Anda"
       },
       "activity": {
         "requested": "mengajukan persetujuan untuk menandai tugas ini selesai.",

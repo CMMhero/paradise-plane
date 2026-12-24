@@ -15,8 +15,10 @@ import { Check, X } from "lucide-react";
 import useSWR from "swr";
 // plane imports
 import { useTranslation } from "@plane/i18n";
-import { Button } from "@plane/propel/button";
+import { Button, getButtonStyling } from "@plane/propel/button";
+import { StateGroupIcon } from "@plane/propel/icons";
 import { Input } from "@plane/propel/input";
+import { Menu } from "@plane/propel/menu";
 import { TOAST_TYPE, setToast } from "@plane/propel/toast";
 // components
 import { pesanGagalPersetujuan, usePutuskanPersetujuan } from "@/components/issues/approval-actions";
@@ -166,7 +168,6 @@ export function StateAction({ workspaceSlug, groupKey, item, onAct }: TActionPro
             message: t("perhatian_aksi.state_changed_message", { number: item.identifier, state: tujuan.name }),
           });
         }
-        setTerbuka(false);
         return true;
       } catch (err) {
         toastGagal(err, t("perhatian_aksi.failed"));
@@ -175,34 +176,27 @@ export function StateAction({ workspaceSlug, groupKey, item, onAct }: TActionPro
     });
   };
 
-  return terbuka ? (
-    <select
-      ref={foco}
-      value={item.state_id ?? ""}
-      disabled={!states}
-      onChange={(e) => pindah(e.target.value)}
-      onBlur={() => setTerbuka(false)}
-      aria-label={t("perhatian_aksi.state_label", { number: item.identifier })}
-      className="h-6 max-w-40 rounded-field border-[0.5px] border-subtle-1 bg-layer-2 px-1.5 text-12 text-primary"
+  return (
+    <Menu
+      ariaLabel={`${t("perhatian_aksi.change_state")} ${item.identifier}`}
+      handleOpenChange={setTerbuka}
+      maxHeight="md"
+      customButton={<span className={getButtonStyling("secondary", "sm")}>{t("perhatian_aksi.change_state")}</span>}
     >
-      {!states && (
-        <option value="">{error ? t("perhatian_aksi.states_failed") : t("perhatian_aksi.states_loading")}</option>
+      {states ? (
+        states.map((s) => (
+          <Menu.MenuItem key={s.id} onClick={() => pindah(s.id)} className="flex items-center gap-2">
+            <StateGroupIcon stateGroup={s.group} color={s.color} className="size-3.5 shrink-0" />
+            <span className="min-w-0 flex-1 truncate">{s.name}</span>
+            {s.id === item.state_id ? <Check className="size-3.5 shrink-0" aria-hidden /> : null}
+          </Menu.MenuItem>
+        ))
+      ) : (
+        <p className="px-2 py-1.5 text-12 text-tertiary" role="status">
+          {error ? t("perhatian_aksi.states_failed") : t("perhatian_aksi.states_loading")}
+        </p>
       )}
-      {(states ?? []).map((s) => (
-        <option key={s.id} value={s.id}>
-          {s.name}
-        </option>
-      ))}
-    </select>
-  ) : (
-    <Button
-      variant="secondary"
-      size="sm"
-      onClick={() => setTerbuka(true)}
-      aria-label={`${t("perhatian_aksi.change_state")} ${item.identifier}`}
-    >
-      {t("perhatian_aksi.change_state")}
-    </Button>
+    </Menu>
   );
 }
 
