@@ -9,6 +9,7 @@
  *   <PlazaName userId={id}>{name}</PlazaName>
  *   <PlazaAvatarBorder userId={id} size={40}><Avatar ... /></PlazaAvatarBorder>
  *   <PlazaProfileFrame userId={id}>...</PlazaProfileFrame>
+ *   const plaza = usePlazaChatBubble(id, { mine, tail })
  *
  * Komponen kosmetiknya milik Plaza (packages/plaza-ui, alias `@plaza/ui/cosmetics`
  * di vite.config.ts) dan baru dimuat saat ada orang di layar yang memakai gaya
@@ -18,7 +19,7 @@
  * biasa, jadi gaya tidak pernah jadi satu-satunya penanda orangnya.
  */
 
-import { Component, lazy, Suspense } from "react";
+import { Component, lazy, Suspense, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 // hooks
 import { usePlazaStyles } from "@/hooks/use-plaza-styles";
@@ -48,6 +49,45 @@ const Styled = ({ plain, children }: { plain: ReactNode; children: ReactNode }) 
     <Suspense fallback={plain}>{children}</Suspense>
   </PlainOnError>
 );
+
+type TCosmetics = Awaited<ReturnType<typeof loadCosmetics>>;
+/** Modulnya sesudah termuat sekali, supaya pesan berikutnya langsung bergaya sejak render pertama. */
+let loaded: TCosmetics | null = null;
+
+/**
+ * Gelembung obrolan yang dipilih pengirimnya di lobby Plaza: kelas dan variabel
+ * warna untuk elemen gelembungnya sendiri (di Obrolan elemen itu pemicu menu klik
+ * kanan, jadi tidak dibungkus). `null` = gambar gelembung biasa: gaya `classic`,
+ * Plaza mati, chunk belum termuat, atau id yang tak dikenal.
+ */
+export function usePlazaChatBubble(
+  userId: string | null | undefined,
+  { mine, tail }: { mine: boolean; tail: boolean }
+): ReturnType<TCosmetics["chatBubbleProps"]> {
+  const { chat_bubble, chat_color } = usePlazaStyles(userId);
+  const wanted = chat_bubble !== PLAZA_DEFAULT_STYLES.chat_bubble;
+  const [ready, setReady] = useState(loaded !== null);
+  useEffect(() => {
+    if (!wanted || ready) return;
+    let alive = true;
+    loadCosmetics().then(
+      (module) => {
+        loaded = module;
+        if (alive) setReady(true);
+        return undefined;
+      },
+      () => undefined
+    );
+    return () => {
+      alive = false;
+    };
+  }, [wanted, ready]);
+  return useMemo(
+    () =>
+      wanted && ready && loaded ? loaded.chatBubbleProps({ style: chat_bubble, colour: chat_color, mine, tail }) : null,
+    [wanted, ready, chat_bubble, chat_color, mine, tail]
+  );
+}
 
 type TNameProps = {
   userId: string | null | undefined;

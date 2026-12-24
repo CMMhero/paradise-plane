@@ -27,6 +27,7 @@ import { teksTanpaMarkdown } from "@/lib/markdown/pesan";
 // local imports
 import { susunBaris } from "./baris";
 import { Gelembung } from "./gelembung";
+import { useIkutDasar } from "./ikut-dasar";
 import { KotakTulis } from "./kotak-tulis";
 import type { TKendaliKotakTulis } from "./kotak-tulis";
 import { KutipanBalasan } from "./kutipan-balasan";
@@ -130,6 +131,7 @@ export const DirectChat = observer(function DirectChat({ slug, userId, blocked }
   useEffect(() => {
     akhirRef.current?.scrollIntoView({ block: "end" });
   }, [pesan?.length, userId]);
+  useIkutDasar(akhirRef, `${userId}|${baris.length > 0}`);
 
   const namaOrang = useCallback(
     (id: string) =>

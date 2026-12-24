@@ -49,6 +49,8 @@ const FANCY: TPlazaStyles = {
   card_style: "steel",
   background: "dots",
   title: "none",
+  chat_bubble: "neon",
+  chat_color: "#4f8ef7",
 };
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
@@ -73,10 +75,24 @@ beforeEach(() => {
 });
 
 describe("parsePlazaStyle", () => {
+  it("reads a chat bubble, and takes only a plain hex colour for it", () => {
+    // An older Plaza sends neither.
+    expect(parsePlazaStyle({ border: "rare" })).toMatchObject({ chat_bubble: "classic", chat_color: null });
+    expect(parsePlazaStyle({ chat_bubble: "tint", chat_color: "#4f8ef7" })).toMatchObject({
+      chat_bubble: "tint",
+      chat_color: "#4f8ef7",
+    });
+    for (const chat_color of ["red", "url(x)", "#4f8ef7;x", 3])
+      expect(parsePlazaStyle({ chat_color }).chat_color).toBeNull();
+    expect(isDefaultPlazaStyles({ ...PLAZA_DEFAULT_STYLES, chat_bubble: "neon" })).toBe(false);
+  });
+
   it("keeps valid ids and drops anything that is not a safe class name, per field", () => {
     expect(parsePlazaStyle(FANCY)).toEqual(FANCY);
     expect(parsePlazaStyle({ ...FANCY, border: "x y", name_style: "<b>", card_style: 3, background: null })).toEqual({
       ...PLAZA_DEFAULT_STYLES,
+      chat_bubble: FANCY.chat_bubble,
+      chat_color: FANCY.chat_color,
     });
     expect(parsePlazaStyle("nope")).toEqual(PLAZA_DEFAULT_STYLES);
   });
