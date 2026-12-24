@@ -303,6 +303,18 @@ Plaza is down or the address is wrong, the card says so and names the address.
 Plaza answers 403 `inactive` for an admin its directory marks inactive, and
 404 while Games is turned off in Features.
 
+## The Collection, pack opening and gifts in God Mode (2.48)
+
+God Mode > Integrations > Paradise Plaza mounts Plaza's own Collection, item shop and pack stages
+(`PlazaStudio` from `@plaza/ui/studio`) on a pretend member that lives in the browser tab. Nothing is saved, paid or
+sent. The catalog comes from `GET /api/instances/plaza/studio/`, which reads Plaza's
+`GET /api/collection/admin/studio` server-side like the other admin calls; card pictures come straight from Plaza's
+public address on the same origin (`/plaza/api/public/cards/...`).
+
+"Send this pack" only fills in the Gift packs form; the preview and the confirm step stay. Gifts take the six card pack
+sizes in any theme, and the item packs `wardrobe`, `gadget` and `style`, which have no theme. The daily pack stays a card
+pack. Needs a Plaza server of the same release: an older one answers 404 for the catalog and 400 for an item pack.
+
 ## Getting the Plaza UI into Space
 
 The Plaza repo builds the UI as `packages/plaza-ui`, which imports the shared

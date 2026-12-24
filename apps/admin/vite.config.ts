@@ -39,7 +39,8 @@ export default defineConfig(() => ({
       "next/link": path.resolve(__dirname, "app/compat/next/link.tsx"),
       "next/navigation": path.resolve(__dirname, "app/compat/next/navigation.ts"),
     },
-    dedupe: ["react", "react-dom"],
+    // react-router: PlazaStudio (packages/plaza-ui) renders its own router inside this app.
+    dedupe: ["react", "react-dom", "react-router"],
   },
   server: {
     host: "0.0.0.0",

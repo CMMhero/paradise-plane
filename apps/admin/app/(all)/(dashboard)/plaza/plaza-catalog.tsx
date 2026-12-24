@@ -5,8 +5,8 @@
  * See the LICENSE file for details.
  *
  * Every Plaza collectible with its unlock rule and how many active members own it. Space's API
- * reads Plaza's admin catalog server-side. Card art is served by Plaza, not Space, so cards are
- * text rows here; the card faces are in Plaza's Collection hub, tab "Admin catalog".
+ * reads Plaza's admin catalog server-side. This is the table of owners; the things themselves are on
+ * show in the section "Collection and pack opening".
  */
 
 import { useMemo, useState } from "react";
@@ -29,7 +29,7 @@ const TEXT = {
   cols: ["Name", "Group", "Rarity", "Requirement", "Released", "Owned by", "Share"],
   owned: { all: "All", owned: "Owned by someone", nobody: "Owned by nobody" } as Record<OwnedFilter, string>,
   nothing: "Nothing matches.",
-  cardsNote: "Card art is served by Plaza. Open Plaza's Collection hub, tab Admin catalog, to see the card faces.",
+  cardsNote: "To see the cards themselves, use Collection and pack opening above.",
 };
 
 function CategoryCard({

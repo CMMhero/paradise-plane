@@ -43,6 +43,7 @@
     "@plane/ui": "workspace:*",
     "@plane/utils": "workspace:*",
     "@plaza/contracts": "workspace:*",
+    "@plaza/ui": "workspace:*",
     "@react-router/node": "catalog:",
     "@simplewebauthn/browser": "catalog:",
     "@tanstack/react-virtual": "catalog:",

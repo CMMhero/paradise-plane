@@ -56,6 +56,7 @@ describe("Plaza page settings list", () => {
       "daily-category",
       "daily-streak",
       "daily-notify",
+      "collection",
       "gifts",
       "simulation",
       "catalog",
@@ -115,6 +116,7 @@ describe("Plaza settings in the palette", () => {
   it("finds the daily pack settings and the other sections", () => {
     expect(ids("daily pack streak")).toContain("setting:plaza:daily-streak");
     expect(ids("base pack size")).toContain("setting:plaza:daily-tier");
+    expect(ids("browse collection")).toContain("setting:plaza:collection");
     expect(ids("gift packs")).toContain("setting:plaza:gifts");
     expect(ids("pack odds simulation")).toContain("setting:plaza:simulation");
     expect(ids("kata pipa words")).toContain("setting:plaza:answers");
