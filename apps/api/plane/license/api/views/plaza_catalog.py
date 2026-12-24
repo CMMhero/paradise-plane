@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # See the LICENSE file for details.
 
-"""Katalog koleksi Plaza di God Mode: `GET /api/instances/plaza/catalog/?category=`.
+"""Katalog koleksi Plaza di God Mode: `GET /api/instances/plaza/catalog/?category=` dan `.../plaza/studio/`.
 
 Pola sama dengan `plaza_packs.py` (dan memakai pemanggil dan pemetaan galat yang sama):
 endpoint khusus instance admin mencetak token Plaza 60 detik ber-`role: "admin"`, lalu
@@ -52,5 +52,32 @@ class InstancePlazaCatalogEndpoint(_DasarPaket):
             if not isinstance(isi.get("items"), list) or not isinstance(isi.get("categories"), list):
                 raise _GagalPlaza("Plaza sent a catalog Space could not read.")
             return _ok({k: isi[k] for k in KUNCI_TINGKAT_ATAS if k in isi})
+
+        return self._jalankan(request, kerja)
+
+
+# `GET /api/collection/admin/studio`: seluruh katalog tanpa data siapa pun, untuk Collection dan
+# pembukaan paket yang asli di God Mode (`@plaza/ui/studio`). Pemilikan dan isi paket diputuskan
+# di peramban; tidak ada yang disimpan. Kunci disaring seperti katalog.
+KUNCI_STUDIO = (
+    "seasons",
+    "cosmetics",
+    "border",
+    "name_style",
+    "card_style",
+    "background",
+    "achievements",
+    "season_rewards",
+    "covers",
+)
+
+
+class InstancePlazaStudioEndpoint(_DasarPaket):
+    def get(self, request):
+        def kerja():
+            _, isi = _panggil_plaza(request, "GET", "/studio", batas=BATAS_KATALOG_DETIK)
+            if any(not isinstance(isi.get(k), list) for k in KUNCI_STUDIO):
+                raise _GagalPlaza("Plaza sent a collection Space could not read.")
+            return _ok({k: isi[k] for k in KUNCI_STUDIO})
 
         return self._jalankan(request, kerja)
