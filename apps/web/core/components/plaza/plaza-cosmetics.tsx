@@ -84,9 +84,7 @@ export function usePlazaChatBubble(
   }, [wanted, ready]);
   return useMemo(
     () =>
-      wanted && ready && loaded
-        ? loaded.chatBubbleProps({ style: chat_bubble, colour: chat_color, mine, tail })
-        : null,
+      wanted && ready && loaded ? loaded.chatBubbleProps({ style: chat_bubble, colour: chat_color, mine, tail }) : null,
     [wanted, ready, chat_bubble, chat_color, mine, tail]
   );
 }

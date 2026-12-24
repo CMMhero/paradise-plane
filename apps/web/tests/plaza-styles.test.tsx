@@ -91,6 +91,8 @@ describe("parsePlazaStyle", () => {
     expect(parsePlazaStyle(FANCY)).toEqual(FANCY);
     expect(parsePlazaStyle({ ...FANCY, border: "x y", name_style: "<b>", card_style: 3, background: null })).toEqual({
       ...PLAZA_DEFAULT_STYLES,
+      chat_bubble: FANCY.chat_bubble,
+      chat_color: FANCY.chat_color,
     });
     expect(parsePlazaStyle("nope")).toEqual(PLAZA_DEFAULT_STYLES);
   });

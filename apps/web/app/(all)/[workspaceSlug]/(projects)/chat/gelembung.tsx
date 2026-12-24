@@ -206,6 +206,12 @@ export const REAKSI_CEPAT = ["👍", "❤️", "😂", "😮", "😢", "🙏", "
  * tekan lama, dan menu tombol "..." yang muncul saat gelembung diarahkan. */
 type TAksi = { kunci: string; label: string; ikon: LucideIcon; jalankan: () => void; bahaya?: boolean };
 
+/**
+ * Bingkai amber "saya disebut" di luar gelembung Plaza, yang tepinya sudah punya
+ * bentuk sendiri. Di pembungkusnya, supaya garis fokus pemicu menu tetap tampak.
+ */
+const BINGKAI_DISEBUT = { outline: "2px solid var(--border-warning-strong)", outlineOffset: 3, borderRadius: 14 };
+
 type Props = {
   pesan: TPesan;
   dariSaya: boolean;
@@ -410,7 +416,7 @@ export const Gelembung = memo(function Gelembung(props: Props) {
   // sebagai "ekor" pada pesan terakhir tiap kelompok. Pesan di tengah kelompok
   // merapatkan sudut sisi pengirimnya supaya deret pesan terbaca satu blok.
   const kelasGelembung = plaza
-    ? cn(plaza.className, "block text-left", sayaDisebut && "outline-2 outline-offset-2 outline-warning-strong")
+    ? cn(plaza.className, "block text-left")
     : cn(
         "relative block rounded-overlay px-3 py-1.5 text-left",
         dariSaya
@@ -427,7 +433,10 @@ export const Gelembung = memo(function Gelembung(props: Props) {
     >
       {plaza ? namaPengirim : null}
       {/* Ekor gelembung Plaza turun di bawah tepinya: beri ruang sebelum baris berikutnya. */}
-      <div className={cn("relative max-w-full", plaza && akhirKelompok && "mb-2")}>
+      <div
+        className={cn("relative max-w-full", plaza && akhirKelompok && "mb-2")}
+        style={plaza && sayaDisebut ? BINGKAI_DISEBUT : undefined}
+      >
         {dihapus ? (
           <div className={kelasGelembung}>{isiGelembung}</div>
         ) : (
