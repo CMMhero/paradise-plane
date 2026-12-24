@@ -1592,7 +1592,7 @@ const radio = toy<{ keyed: boolean; heard: number; hiss: number }>({
     // Down a touch first, then up beside the chin; the elbow stays low.
     const dip = hump(t, 0, 0.05, 0.06, 0.16);
     carry(rig, 11, 4 + dip * 1.4);
-    rig.put(1, 6.6, -8.4 + (s.keyed && !rig.reduced ? Math.sin(rig.now / 90) * 0.18 : 0), up);
+    rig.put(1, 8.2, -5.2 + (s.keyed && !rig.reduced ? Math.sin(rig.now / 90) * 0.18 : 0), up);
     rig.look(10, -10, up * 0.7);
     rig.crouch = 0.7 * dip;
     // Someone else calls: it comes up to the ear a little, and the head goes to it.
@@ -1605,7 +1605,7 @@ const radio = toy<{ keyed: boolean; heard: number; hiss: number }>({
     const buzz = rig.reduced ? 0 : s.hiss * Math.sin(rig.now / 24) * 0.25;
     const x = rig.R.x + rig.dir * (0.9 - up * 0.6) + buzz;
     const y = rig.R.y - 3.4;
-    const rot = rig.dir * (0.16 - 0.44 * up) + rig.swing.x * 0.6 * (1 - up);
+    const rot = rig.dir * (0.16 - 0.34 * up) + rig.swing.x * 0.6 * (1 - up);
     stamp(ctx, s.keyed ? "ht:in" : "ht:up", s.keyed ? HT_IN : HT_UP, x, y, HT_SIZE, rot, rig.dir);
     // The lamp: red while you talk, green in flickers while you listen, a slow blink at rest.
     const flick = rig.reduced ? 1 : 0.55 + 0.45 * Math.sin(rig.now / 37) * Math.sin(rig.now / 61);

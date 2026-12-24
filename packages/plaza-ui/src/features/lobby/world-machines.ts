@@ -543,15 +543,18 @@ export function drawGates(ctx: Ctx, room: LobbyRoomDef, people: readonly Point[]
     lanes[i] = still ? want : lanes[i]! + (want - lanes[i]!) * (1 - Math.exp(-dt / (want ? 0.09 : 0.2)));
     const open = Math.max(lanes[i]!, i === FACE_LANE ? scanned : 0);
     // They fold into the posts: narrower, and darker as they turn edge on.
-    const w = lerp(GATE.flap, 3, open);
+    const full = lerp(GATE.flap, 3, open);
     const lean = open * 3;
     for (const side of [0, 1]) {
-      const hinge = side ? x + GATE.w : x;
       const dir = side ? -1 : 1;
+      // The face reader stands in front of the last post: that flap comes out from behind its slab.
+      const hinge = side ? (i === FACE_LANE && reader ? reader.x : x + GATE.w) : x;
+      const w = side && i === FACE_LANE && reader ? Math.max(0, full - (x + GATE.w - reader.x)) : full;
+      if (w <= 0) continue;
       ctx.fillStyle = open > 0.5 ? "rgba(168,206,224,0.62)" : "rgba(184,220,236,0.52)";
       ctx.beginPath();
       ctx.moveTo(hinge, GATE.y);
-      ctx.lineTo(hinge + dir * (w - 4), GATE.y + lean * 0.4);
+      ctx.lineTo(hinge + dir * Math.max(0, w - 4), GATE.y + lean * 0.4);
       ctx.quadraticCurveTo(hinge + dir * w, GATE.y + lean * 0.4, hinge + dir * w, GATE.y + 5 + lean);
       ctx.lineTo(hinge + dir * w, GATE.y + GATE.h + lean);
       ctx.lineTo(hinge, GATE.y + GATE.h);
@@ -567,7 +570,7 @@ export function drawGates(ctx: Ctx, room: LobbyRoomDef, people: readonly Point[]
     // The lamp on the post left of the lane: a blue bar, green while it is open.
     ctx.fillStyle = open > 0.35 ? GREEN : "#3f7fa3";
     ctx.fillRect(x - 11.6, GATE.y + 4, 7.2, 1.6);
-    ctx.fillRect(x + GATE.w + 4.4, GATE.y + 4, 7.2, 1.6);
+    if (i !== FACE_LANE) ctx.fillRect(x + GATE.w + 4.4, GATE.y + 4, 7.2, 1.6);
     if (open > 0.05) {
       ctx.globalAlpha = 0.16 * open;
       oval(ctx, x + GATE.w / 2, GATE.y + GATE.h + 8, 27, 7, GREEN);
@@ -925,7 +928,7 @@ function reach(p: StationPose, keys: readonly Hand[], ms: number) {
   p.lx = -REST.x;
   p.ly = REST.y;
   p.hands = true;
-  p.armStretch = 2.6;
+  p.armStretch = 3;
 }
 /** The use as the person's own pose sees it: also for the moment after it ends, while they step back. */
 const last = new WeakMap<Session, { use: ObjectUse; ms: number }>();
@@ -948,9 +951,10 @@ function mine(s: Session, now: number): { use: ObjectUse; ms: number } | null {
 }
 
 const finger: Station = {
-  spots: (o) => [{ x: o.x + FINGER.pad.x - SIDE, y: o.y + o.h + 26 }],
+  spots: (o) => [{ x: o.x + FINGER.pad.x - SIDE, y: o.y + o.h + 22 }],
   mountMs: 460,
   leaveMs: 320,
+  tagBelow: true,
   pose(p, s, _rig, b) {
     const run = mine(s, b.now);
     if (!run) return;
@@ -974,6 +978,7 @@ const face: Station = {
   spots: (o) => [{ x: o.x + 14, y: o.y + o.h + 24 }],
   mountMs: 420,
   leaveMs: 300,
+  tagBelow: true,
   pose(p, s, _rig, b) {
     const run = mine(s, b.now);
     if (!run) return;
@@ -996,6 +1001,14 @@ const face: Station = {
   ends: (use) => faceBeats(coverIn(drawnBy(use.by))).ok + 800,
 };
 
+const PUT_MS = 170;
+const TAKE_MS = 190;
+/** Where a cup stands under its spout. */
+const trayOf = (o: RoomObject, drink: LobbyDrink): Point =>
+  o.kind === "filter"
+    ? { x: o.x + tapX(drink), y: o.y + FILTER.cup }
+    : { x: o.x + ESPRESSO.spout.x, y: o.y + ESPRESSO.cup };
+
 const heldL: Point = { x: 0, y: 0 };
 const heldR: Point = { x: 0, y: 0 };
 /** The cup in the hand while they are at the machine: brought empty, taken away full. */
@@ -1010,8 +1023,13 @@ function cupInHand(ctx: Ctx, s: Session, now: number) {
   if (full && now > run.use.until + 600) return;
   heldHands(heldL, heldR);
   const h = cupHeight(drink);
+  // Off the tray into the hand, and out of it onto the tray: a short glide, never a jump.
+  const tray = trayOf(s.object, drink);
+  const k = full
+    ? easeOutCubic((run.ms - beats.take) / TAKE_MS)
+    : 1 - easeInOutSine((run.ms - beats.cup + PUT_MS) / PUT_MS);
   ctx.save();
-  ctx.translate(s.pose.x + heldR.x, s.pose.y - s.pose.lift + heldR.y + h * 0.3);
+  ctx.translate(lerp(tray.x, s.pose.x + heldR.x, k), lerp(tray.y, s.pose.y - s.pose.lift + heldR.y + h * 0.3, k));
   drawCup(ctx, drink, full ? 1 : 0);
   ctx.restore();
 }
@@ -1023,6 +1041,14 @@ function pourPose(p: StationPose, s: Session, now: number, cupX: number, cupY: n
   p.facing = "up";
   p.x = cupX - SIDE;
   p.y = front;
+  // Up on the toes for the button and the cup.
+  if (reduced() === false)
+    p.lift =
+      3.2 *
+      Math.max(
+        smoothstep((run.ms - 150) / 260) * (1 - smoothstep((run.ms - beats.press - 120) / 300)),
+        smoothstep((run.ms - beats.take + 330) / 300) * (1 - smoothstep((run.ms - beats.take - 80) / 320)),
+      );
   const grip = cupY - cupHeight(drinkOf(run.use)) * 0.3;
   reach(
     p,
@@ -1044,6 +1070,7 @@ const filter: Station = {
   spots: (o) => [{ x: o.x + 21 - SIDE, y: o.y + o.h - 12 }],
   mountMs: 420,
   leaveMs: 300,
+  tagBelow: true,
   pose(p, s, _rig, b) {
     const { object: o } = s;
     const use = useOf(o) ?? last.get(s)?.use;
@@ -1054,16 +1081,17 @@ const filter: Station = {
 };
 
 const espresso: Station = {
-  // The counter's front is 46 below the machine's foot; they stand against it.
-  spots: (o) => [{ x: o.x + ESPRESSO.spout.x - SIDE, y: o.y + o.h + 32 }],
+  // The counter's front is 46 below the machine's foot; they lean against it.
+  spots: (o) => [{ x: o.x + ESPRESSO.spout.x - SIDE, y: o.y + o.h + 26 }],
   mountMs: 420,
   leaveMs: 300,
+  tagBelow: true,
   pose(p, s, _rig, b) {
     const { object: o } = s;
     const use = useOf(o) ?? last.get(s)?.use;
     const at = use ? (DRINK_AT[drinkOf(use)] ?? 0) : 0;
     const button = { x: o.x + ESPRESSO.buttons.xs[at]!, y: o.y + ESPRESSO.buttons.y + 2 };
-    pourPose(p, s, b.now, o.x + ESPRESSO.spout.x, o.y + ESPRESSO.cup, button, o.y + o.h + 32);
+    pourPose(p, s, b.now, o.x + ESPRESSO.spout.x, o.y + ESPRESSO.cup, button, o.y + o.h + 26);
   },
   over: (ctx, s, _rig, b) => cupInHand(ctx, s, b.now),
 };

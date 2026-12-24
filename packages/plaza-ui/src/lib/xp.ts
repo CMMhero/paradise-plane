@@ -216,8 +216,8 @@ export function describeItem(event: XpEvent): string {
   if (!changes) return describeGrant(event);
   const own = changes.filter((c) => c.kind === "issue" || c.kind === "weight_review");
   const work = own.reduce((sum, c) => sum + c.xp, 0);
-  // Said for the last correction that moved the amount.
-  const at = own.findLastIndex((c) => c.kind === "weight_review" && c.xp !== 0);
+  // Said for the last correction that moved the amount. (No `findLastIndex`: Space compiles this with an older lib.)
+  const at = own.map((c) => c.kind === "weight_review" && c.xp !== 0).lastIndexOf(true);
   const last = own[at];
   const before = own.slice(0, Math.max(0, at)).reduce((sum, c) => sum + c.xp, 0);
   let line = describeGrant({ kind: event.kind, reason: { ...event.reason, review: null } });

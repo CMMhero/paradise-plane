@@ -543,9 +543,11 @@ function drawTag(ctx: CanvasRenderingContext2D, scene: Scene, drawn: DrawPerson)
     pos = { x: pos.x + part.side * part.k * Math.max(0, w / 2 + size * 0.15 - part.half), y: pos.y };
   const line = size * 1.6;
   const h = title ? line + sub * 1.25 : line;
-  const top = carrying
-    ? pos.y + R * 1.05
-    : pos.y - R * (person.seat || ride ? 1.87 : 2.17) - h - tagLift(scene.room, person);
+  const above = pos.y - R * (person.seat || ride ? 1.87 : 2.17) - h - tagLift(scene.room, person);
+  const below = pos.y + R * 1.05;
+  // At a machine on the wall it slides down under the feet as they step up (stations.ts `tagBelow`).
+  const down = drawn.station?.def.tagBelow ? drawn.station.pose.hold : 0;
+  const top = carrying ? below : above + (below - above) * down;
   ctx.globalAlpha = isAway(person) ? 0.7 : 1;
   ctx.fillStyle = isYou && !scene.cinema ? scene.accent : "rgba(22,24,32,0.72)";
   ctx.beginPath();
@@ -565,7 +567,7 @@ function drawTag(ctx: CanvasRenderingContext2D, scene: Scene, drawn: DrawPerson)
     ctx.fillText(title, pos.x, top + line + sub * 0.35);
   }
   ctx.globalAlpha = 1;
-  return top;
+  return down > 0 ? above + h : top;
 }
 
 /** What they said, or null for the "..." while they type, in the bubble they picked (bubble-styles.ts). */

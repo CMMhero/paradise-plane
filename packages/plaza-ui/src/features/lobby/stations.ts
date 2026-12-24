@@ -129,6 +129,8 @@ export type Station = {
   pose: (p: StationPose, s: Session, rig: Rig, beat: Beat) => void;
   /** A server use puts them on it (lobby-machines.ts), until this long after its start; the rest of the kinds go by status. */
   ends?: (use: ObjectUse) => number;
+  /** The name tag hangs under their feet: over the head it would cover what they do up there. */
+  tagBelow?: boolean;
   /** After the blend: poses with a mount of their own (sitting down before lying back). */
   mount?: (p: StationPose, s: Session, from: Point) => void;
   step?: (rig: Rig, object: RoomObject, beat: Beat) => void;
