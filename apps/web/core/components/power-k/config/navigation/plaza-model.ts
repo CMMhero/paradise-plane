@@ -83,6 +83,6 @@ export const plazaHref = (slug: string, path: string) => `/${slug}/plaza${path}`
  */
 export function plazaDestinationName(areaName: string, itemName: string, isArea: boolean): string {
   if (isArea) return areaName;
-  const sama = itemName.toLowerCase().startsWith(areaName.toLowerCase());
+  const sama = itemName.toLowerCase().includes(areaName.toLowerCase());
   return sama ? itemName : `${areaName}: ${itemName}`;
 }

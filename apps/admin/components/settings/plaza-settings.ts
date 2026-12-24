@@ -77,22 +77,23 @@ export type TPlazaSetting = {
   keywords: string[];
 };
 
+const card = (id: string, title: string, description: string, keywords: string[]): TPlazaSetting => ({
+  id,
+  section: "card",
+  title,
+  description,
+  keywords,
+});
+const daily = (id: string, text: { title: string; help: string }, keywords: string[]): TPlazaSetting => ({
+  id: `daily-${id}`,
+  section: "daily",
+  title: text.title,
+  description: text.help,
+  keywords: ["daily pack", ...keywords],
+});
+
 /** Every control and section of the Plaza page, in page order. */
 export function plazaSettings(t: TPlazaStrings): TPlazaSetting[] {
-  const card = (id: string, title: string, description: string, keywords: string[]): TPlazaSetting => ({
-    id,
-    section: "card",
-    title,
-    description,
-    keywords,
-  });
-  const daily = (id: string, text: { title: string; help: string }, keywords: string[]): TPlazaSetting => ({
-    id: `daily-${id}`,
-    section: "daily",
-    title: text.title,
-    description: text.help,
-    keywords: ["daily pack", ...keywords],
-  });
   return [
     card("card", t.card_title, t.card_help, ["connection", "hmac", "plaza key", "credentials", "integration"]),
     card("enabled", t.enabled, t.enabled_help, [
