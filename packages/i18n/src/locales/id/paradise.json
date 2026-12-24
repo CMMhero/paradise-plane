@@ -395,7 +395,7 @@
     "org_department": "Departemen",
     "waiting_label": "Menunggu",
     "new_label": "Baru",
-    "unavailable": "tidak lagi tersedia untuk Anda",
+    "unavailable": "tidak lagi tersedia",
     "show_all": "Tampilkan semua {count}",
     "show_less": "Tampilkan lebih sedikit",
     "open_queue": "Buka antrean persetujuan",

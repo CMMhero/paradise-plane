@@ -23,6 +23,7 @@ import {
   X,
 } from "lucide-react";
 import { useTranslation } from "@plane/i18n";
+import { Button } from "@plane/propel/button";
 import { IconButton } from "@plane/propel/icon-button";
 import { Menu } from "@plane/propel/menu";
 import { TOAST_TYPE, setToast } from "@plane/propel/toast";
@@ -146,7 +147,7 @@ export const ButirRentetan = observer(function ButirRentetan(props: Props) {
 
         <div className="flex shrink-0 items-center gap-1">
           {bolehPutuskan && !keputusan.menolak ? (
-            <>
+            <span className="hidden items-center gap-1 @sm:flex">
               <IconButton
                 variant="secondary"
                 size="base"
@@ -167,7 +168,7 @@ export const ButirRentetan = observer(function ButirRentetan(props: Props) {
                 title={t("chatkartu_ui.reject")}
                 aria-label={`${t("chatkartu_ui.reject")}: ${judul}`}
               />
-            </>
+            </span>
           ) : null}
           <Menu
             ariaLabel={`${t("common.options")}: ${judul}`}
@@ -230,6 +231,28 @@ export const ButirRentetan = observer(function ButirRentetan(props: Props) {
         >
           {alasan || isi}
         </p>
+      ) : null}
+      {/* Daftar sempit (HP, panel lobby): tombol bernama di baris sendiri, supaya
+          judulnya memakai seluruh lebar dan jari tidak salah pilih. */}
+      {bolehPutuskan && !keputusan.menolak ? (
+        <div className="ml-6 flex gap-1.5 @sm:hidden">
+          <Button
+            variant="primary"
+            size="base"
+            onClick={() => void keputusan.putuskan("setujui")}
+            disabled={keputusan.sibuk}
+          >
+            {t("chatkartu_ui.approve")}
+          </Button>
+          <Button
+            variant="error-outline"
+            size="base"
+            onClick={() => keputusan.setMenolak(true)}
+            disabled={keputusan.sibuk}
+          >
+            {t("chatkartu_ui.reject")}
+          </Button>
+        </div>
       ) : null}
       {keputusan.menolak ? <FormTolak keputusan={keputusan} /> : null}
       {pesan.reaksi.length > 0 ? (

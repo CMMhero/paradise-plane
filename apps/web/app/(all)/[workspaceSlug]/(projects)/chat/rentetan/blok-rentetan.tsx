@@ -161,7 +161,7 @@ export const BlokRentetan = observer(function BlokRentetan(props: Props) {
         {/* Daftarnya selalu di atas kertas netral, juga di blok yang saya kirim:
             hijau dan merah status tidak terbaca di atas warna aksen. */}
         {tampil.length > 0 ? (
-          <ul className="flex flex-col divide-y divide-subtle overflow-hidden rounded-control border border-subtle bg-surface-1">
+          <ul className="@container flex flex-col divide-y divide-subtle overflow-hidden rounded-control border border-subtle bg-surface-1">
             {tampil.map((b) => (
               <ButirRentetan
                 key={b.pesan.id}

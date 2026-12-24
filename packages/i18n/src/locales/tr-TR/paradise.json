@@ -395,7 +395,7 @@
     "org_department": "Departman",
     "waiting_label": "Waiting",
     "new_label": "New",
-    "unavailable": "no longer available to you",
+    "unavailable": "no longer available",
     "show_all": "Show all {count}",
     "show_less": "Show fewer",
     "open_queue": "Open approval queue",
