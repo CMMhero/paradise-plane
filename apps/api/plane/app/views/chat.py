@@ -55,6 +55,7 @@ from plane.utils.sinyal_data import siarkan_notifikasi
 from plane.bgtasks.pengumuman_email_task import kirim_email_pengumuman
 from plane.utils.kanal_sistem import adalah_admin_workspace, boleh_kirim, ikutkan_jika_belum
 from plane.utils.markdown_pesan import teks_dari_markdown
+from plane.utils.rentetan_kartu import peta_rentetan
 from plane.utils.rujukan_obrolan import kanal_privat_milik, samarkan, saring_kanal, saring_tugas
 from plane.utils.saklar_instance import (
     CHAT_ATTACHMENTS_MAX,
@@ -441,6 +442,8 @@ class ChatConversationsEndpoint(BaseAPIView):
             str(request.user.id), set()
         )
 
+        rentetan = peta_rentetan(terakhir)
+
         hasil = []
         for langganan in daftar:
             ruang = langganan.ruang
@@ -458,6 +461,9 @@ class ChatConversationsEndpoint(BaseAPIView):
             # Pengirim pesan terakhir, untuk awalan "Nama:" di pratinjau kanal.
             baris["pengirim"] = str(pesan.pengirim_id) if pesan and pesan.pengirim_id else None
             baris["created_at"] = pesan.created_at if pesan else ruang.created_at
+            # Kartu kerja beruntun di ujung percakapan: "asked for 12 approvals",
+            # bukan judul kartu terakhirnya saja. None = pesan biasa.
+            baris["rentetan"] = rentetan.get(ruang.id)
             hasil.append(baris)
 
         return Response(hasil, status=status.HTTP_200_OK)
