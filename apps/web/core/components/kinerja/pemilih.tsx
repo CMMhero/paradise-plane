@@ -132,6 +132,7 @@ export function PeriodPicker({ period, onChange, today }: TPeriodPickerProps) {
               onChange={(date) => date && onChange({ ...period, start: renderFormattedPayloadDate(date) })}
               placeholder={t("kinerja.period.from")}
               buttonVariant="border-with-text"
+              buttonClassName="h-7 rounded-button px-2.5 text-12"
               isClearable={false}
             />
           </fieldset>
@@ -145,6 +146,7 @@ export function PeriodPicker({ period, onChange, today }: TPeriodPickerProps) {
               onChange={(date) => date && onChange({ ...period, end: renderFormattedPayloadDate(date) })}
               placeholder={t("kinerja.period.to")}
               buttonVariant="border-with-text"
+              buttonClassName="h-7 rounded-button px-2.5 text-12"
               isClearable={false}
             />
           </fieldset>
