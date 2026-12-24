@@ -1,4 +1,4 @@
-import { PlayingCard } from "lucide-react";
+import { WalletCards } from "lucide-react";
 import { TrophyCup } from "../../components/cards/trophy-cup";
 import { HELD_CARD_ID } from "./held-card-toy";
 import type { GlyphArt } from "./interact-targets";
@@ -8,7 +8,7 @@ import { ItemArt } from "./item-art-view";
 export function TargetGlyph({ emoji, art, size }: { emoji: string; art?: GlyphArt; size: number }) {
   if (art === "showcase") return <TrophyCup tone="gold" className="block" style={{ height: size * 0.95 }} />;
   if (art?.item === HELD_CARD_ID)
-    return <PlayingCard aria-hidden className="block" style={{ width: size, height: size }} />;
+    return <WalletCards aria-hidden className="block" style={{ width: size, height: size }} />;
   if (art) return <ItemArt id={art.item} size={Math.round(size * 1.15)} className="block" />;
   return (
     <span aria-hidden className="block leading-none" style={{ fontSize: size }}>

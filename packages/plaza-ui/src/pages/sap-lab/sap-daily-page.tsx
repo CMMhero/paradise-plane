@@ -1,6 +1,6 @@
 import { SAP_TRACK_INFO, type SapDailyCard, type SapDailyPart, type SapTrack } from "@plaza/contracts";
 import { BookOpen, Check, CircleCheck, CircleX, Copy, Flag } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link } from "react-router";
 import { ItemPlayer } from "../../components/sap-lab/item-player";
 import { Button } from "../../components/ui/button";
@@ -116,14 +116,17 @@ export function SapDailyPage() {
   /** One past the last item is the wrap-up. */
   const index = viewing ?? (open === -1 ? (card?.items.length ?? 0) : open);
   const entry = card?.items[index];
+  const top = useRef<HTMLElement>(null);
   const go = (to: number) => {
     setViewing(to);
+    // Items differ a lot in height, so the next one would open somewhere in its middle.
+    top.current?.scrollIntoView?.({ block: "start" });
     step.reset();
     answer.reset();
   };
 
   return (
-    <section className="flex flex-col gap-4">
+    <section ref={top} className="flex scroll-mt-20 flex-col gap-4">
       <PageHeader
         back={{ to: href("/games?tab=sap-lab"), label: "SAP Lab" }}
         title={<>Daily SAP {card && <span className="ml-1 text-secondary tabular-nums">#{card.number}</span>}</>}
@@ -155,7 +158,15 @@ export function SapDailyPage() {
                     item.result && i === index && (item.result.correct ? "bg-success-subtle" : "bg-danger-subtle"),
                   )}
                 >
-                  {item.part ? PART_LABEL[item.part] : i + 1}
+                  <span className="flex flex-col items-center gap-0.5 sm:flex-row sm:gap-1.5">
+                    {item.result &&
+                      (item.result.correct ? (
+                        <CircleCheck className="size-3.5" aria-hidden />
+                      ) : (
+                        <CircleX className="size-3.5" aria-hidden />
+                      ))}
+                    {item.part ? PART_LABEL[item.part] : i + 1}
+                  </span>
                 </Button>
               ))}
               {done && (

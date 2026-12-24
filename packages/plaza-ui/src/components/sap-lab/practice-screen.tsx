@@ -82,44 +82,42 @@ export function PracticeScreen({
         </div>
         {screen.status && <span className="sx-status">{screen.status}</span>}
       </div>
-      <div className="sx-frame">
-        <div className="sx-body">
-          {screen.groups.map((group) => (
-            <div key={group.title} className="sx-panel">
-              <h4>{group.title}</h4>
-              <div className="sx-fields">
-                {group.fields.map((field) => (
-                  <div key={field.id}>{value(field.id, field.label, field.value)}</div>
-                ))}
-              </div>
+      <div className="sx-body">
+        {screen.groups.map((group) => (
+          <div key={group.title} className="sx-panel">
+            <h4>{group.title}</h4>
+            <div className="sx-fields">
+              {group.fields.map((field) => (
+                <div key={field.id}>{value(field.id, field.label, field.value)}</div>
+              ))}
             </div>
-          ))}
-          {screen.table && (
-            <div className="sx-panel">
-              <h4>{screen.table.title}</h4>
-              <table className="sx-table">
-                <thead>
-                  <tr>
-                    {screen.table.columns.map((column) => (
-                      <th key={column} scope="col">
-                        {column}
-                      </th>
+          </div>
+        ))}
+        {screen.table && (
+          <div className="sx-panel">
+            <h4>{screen.table.title}</h4>
+            <table className="sx-table">
+              <thead>
+                <tr>
+                  {screen.table.columns.map((column) => (
+                    <th key={column} scope="col">
+                      {column}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {screen.table.rows.map((row) => (
+                  <tr key={row[0]!.id}>
+                    {row.map((cell, c) => (
+                      <td key={cell.id}>{value(cell.id, screen.table!.columns[c]!, cell.text)}</td>
                     ))}
                   </tr>
-                </thead>
-                <tbody>
-                  {screen.table.rows.map((row) => (
-                    <tr key={row[0]!.id}>
-                      {row.map((cell, c) => (
-                        <td key={cell.id}>{value(cell.id, screen.table!.columns[c]!, cell.text)}</td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
       <div className="sx-foot" aria-hidden>
         <span>{screen.action}</span>

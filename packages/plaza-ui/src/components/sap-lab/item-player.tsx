@@ -452,13 +452,17 @@ export function ItemPlayer({
       )}
       {view.kind === "spot" && (
         <div className="flex flex-col gap-3">
+          {!answered && (
+            <p className="text-13 text-secondary">
+              {target ? "Pick the fix below, or tap another value." : "Tap the value that is wrong."}
+            </p>
+          )}
           <PracticeScreen
             screen={view.screen}
             picked={target}
             marks={reveal?.kind === "spot" ? { targets: reveal.targets, picked: target } : null}
             onPick={setTarget}
           />
-          {!answered && !target && <p className="text-13 text-secondary">Tap the value that is wrong.</p>}
           {(target || (answered && fix)) && (
             <div className="flex flex-col gap-2">
               <p className="text-14 font-medium">What should it be?</p>
@@ -496,7 +500,11 @@ export function ItemPlayer({
               ? `${result.trace.filter((entry) => entry.right).length} of ${result.trace.length} good decisions`
               : result.correct
                 ? "Correct"
-                : "Not quite"}
+                : reveal?.kind === "spot" && target && reveal.targets.includes(target)
+                  ? "Right place, wrong fix"
+                  : reveal?.kind === "spot" && fix === reveal.fix
+                    ? "Right fix, wrong place"
+                    : "Not quite"}
           </p>
           {view.kind !== "process" && (!result.correct || (view.kind === "spot" && !fix)) && (
             <Reveal view={view} result={result} />

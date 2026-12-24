@@ -1,5 +1,5 @@
 import { INTERACTION_GLYPH, type LobbyInteraction, type LobbyOnline } from "@plaza/contracts";
-import { PlayingCard, Sparkles, X } from "lucide-react";
+import { Sparkles, WalletCards, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { StyledName, TitleLine, stylesOf, usePeopleStyles } from "../../../components/cosmetics";
 import { Button } from "../../../components/ui/button";
@@ -295,7 +295,7 @@ export function PersonCard({
           className="h-11 justify-center gap-1.5 text-14 max-sm:h-11"
           onClick={() => openHeldCardInspect({ id: heldCard.id, finish: heldCard.finish })}
         >
-          <PlayingCard aria-hidden className="size-4 text-accent-primary" />
+          <WalletCards aria-hidden className="size-4 text-accent-primary" />
           <span className="truncate">
             {self ? "Your card" : "Their card"}: {heldCard.name}
           </span>

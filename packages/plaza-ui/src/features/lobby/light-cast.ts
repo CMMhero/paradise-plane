@@ -243,7 +243,7 @@ export function sunlit(ctx: Ctx, x: number, y: number, h: number): void {
   const alpha = ctx.globalAlpha;
   const smooth = ctx.imageSmoothingEnabled;
   ctx.imageSmoothingEnabled = true;
-  ctx.globalAlpha = 0.17 * lit * l.sunLevel;
+  ctx.globalAlpha = 0.1 * lit * l.sunLevel;
   ctx.globalCompositeOperation = "lighter";
   // Their own shape, a little inside their outline, so no halo shows round them.
   ctx.drawImage(s.glow, x - h * 0.33, y - h, h * 0.66, h);
