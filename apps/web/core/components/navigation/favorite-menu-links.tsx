@@ -34,8 +34,8 @@ export function FavoriteMenuLinks({ workspaceSlug, onNavigate, variant }: Props)
         <div
           key={item.key}
           className={cn(
-            "group/nav-row flex items-center rounded-md hover:bg-layer-transparent-hover",
-            variant === "sidebar" ? "gap-2 px-2 py-1" : "min-h-11 px-3"
+            "group/nav-row flex items-center hover:bg-layer-transparent-hover",
+            variant === "sidebar" ? "gap-0.5 rounded-item px-2 sentuh:min-h-10 sentuh:pr-0" : "min-h-11 rounded-md pl-3"
           )}
         >
           <Link
@@ -43,11 +43,12 @@ export function FavoriteMenuLinks({ workspaceSlug, onNavigate, variant }: Props)
             onClick={onNavigate}
             aria-current={item.isActive(pathname) ? "page" : undefined}
             className={cn(
-              "flex min-w-0 flex-1 items-center gap-2 text-13 font-medium",
+              "flex min-w-0 flex-1 items-center text-13 leading-5 font-medium",
+              variant === "sidebar" ? "gap-1.5 py-menu-y" : "min-h-11 gap-2",
               item.isActive(pathname) ? "text-accent-primary" : "text-secondary"
             )}
           >
-            <span className="flex size-5 flex-shrink-0 items-center justify-center">{item.icon("size-4")}</span>
+            <span className={cn("grid flex-shrink-0 place-items-center", variant === "sidebar" ? "size-4" : "size-5")}>{item.icon("size-4")}</span>
             <span className="truncate">{item.label}</span>
           </Link>
           <NavFavoriteToggle
