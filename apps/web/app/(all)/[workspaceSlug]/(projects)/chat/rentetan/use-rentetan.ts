@@ -7,6 +7,7 @@
 
 import { useCallback, useMemo, useState } from "react";
 import type { TBaris } from "../baris";
+import { tahanIkutDasar } from "../ikut-dasar";
 import { buatKunciRentetan, rentetanBerisi, satukanRentetan } from "./rentetan";
 
 /** Baris siap gambar dengan kartu beruntun disatukan, dan blok mana yang sedang dibuka penuh. */
@@ -15,15 +16,14 @@ export const useRentetan = (baris: TBaris[]) => {
   const [terbuka, setTerbuka] = useState<ReadonlySet<string>>(new Set());
   const barisTampil = useMemo(() => satukanRentetan(baris, kunciUntuk), [baris, kunciUntuk]);
 
-  const alihBlok = useCallback(
-    (kunci: string) =>
-      setTerbuka((lama) => {
-        const baru = new Set(lama);
-        if (!baru.delete(kunci)) baru.add(kunci);
-        return baru;
-      }),
-    []
-  );
+  const alihBlok = useCallback((kunci: string) => {
+    tahanIkutDasar();
+    setTerbuka((lama) => {
+      const baru = new Set(lama);
+      if (!baru.delete(kunci)) baru.add(kunci);
+      return baru;
+    });
+  }, []);
 
   /** Buka blok yang menyembunyikan pesan ini. true = ada yang dibuka, elemennya menyusul. */
   const bukaBlokBerisi = (pesanId: string): boolean => {
