@@ -59,6 +59,7 @@ import { teksTanpaMarkdown } from "@/lib/markdown/pesan";
 import { susunBaris } from "./baris";
 import { batasHapusRuang } from "./batas-hapus";
 import { DaftarPercakapan } from "./daftar-percakapan";
+import { useIkutDasar } from "./ikut-dasar";
 import { urutkanDaftar } from "./urutan-daftar";
 import { BilahSematan } from "./bilah-sematan";
 import { useObrolanLangsung } from "./langsung";
@@ -398,6 +399,8 @@ function ChatPage() {
     }
   }, [pesan?.length, dengan, ruangParam]);
   /* oxlint-enable react/set-state-in-effect, react/exhaustive-effect-dependencies, react-hooks/exhaustive-deps */
+
+  useIkutDasar(akhirRef, `${dengan ?? ""}|${ruangParam ?? ""}|${!!pesan?.length}`);
 
   /** Dipanggil tiap gulir daftar pesan. Ref untuk efek di atas (tanpa render
    * ulang), state untuk tombolnya. */
