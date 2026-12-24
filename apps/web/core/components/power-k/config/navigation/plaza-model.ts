@@ -45,7 +45,7 @@ const KATA_UMUM = ["plaza"];
  * dengan sidebar: halaman yang fiturnya mati tidak muncul.
  */
 export function plazaCommandSpecs(features: readonly string[] | undefined): TPlazaCommandSpec[] {
-  const areaIcon = new Map(plazaNav.map((item) => [item.key, item.icon]));
+  const areaIcon = new Map(plazaNav.map((item) => [item.key, item.icon] as const));
   const halaman = plazaDestinationsFor(features).map((item: PlazaDestination): TPlazaCommandSpec => ({
     id: `plaza_${plazaKeySlug(item.key)}`,
     kind: "destination",

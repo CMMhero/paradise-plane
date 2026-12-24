@@ -79,8 +79,7 @@ describe("Plaza commands in Power K", () => {
       const areas = new Set(plazaNavFor(features).map((item) => item.key));
       const shown = plazaCommandSpecs(features);
       // Nothing is offered for an area the sidebar hides, and every visible area has its own entry.
-      for (const spec of shown)
-        if (spec.area) expect(areas.has(spec.area) || spec.area === "collection", spec.id).toBe(true);
+      for (const spec of shown) if (spec.area) expect(areas.has(spec.area), spec.id).toBe(true);
       for (const area of areas)
         expect(
           shown.some((s) => s.key === area),
