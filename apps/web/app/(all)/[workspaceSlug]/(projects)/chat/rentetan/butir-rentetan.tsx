@@ -75,6 +75,14 @@ export const ButirRentetan = observer(function ButirRentetan(props: Props) {
   // Syarat yang sama dengan kartu tunggal; server memeriksa ulang kewenangannya.
   const bolehPutuskan = !dariSaya && tersedia && detail.verb === "submitted" && !!persetujuan && status === "menunggu";
   const rupa = status ? RUPA_STATUS[status] : null;
+  const keterangan = tersedia
+    ? [
+        rupa ? "" : tugas?.state,
+        pesan.jenis === "tugas" && tugas?.tenggat
+          ? t("chatkartu_ui.due", { date: renderFormattedDate(tugas.tenggat) })
+          : "",
+      ]
+    : [t("chatkartu_ui.unavailable")];
   const alasan = detail.verb === "rejected" ? (persetujuan?.alasan ?? "") : "";
   const isi = detail.batal
     ? t("chatkartu_ui.reverted")
@@ -126,25 +134,13 @@ export const ButirRentetan = observer(function ButirRentetan(props: Props) {
               <span className="text-tertiary">{judul}</span>
             )}
           </p>
-          <p className="flex min-w-0 flex-wrap items-center gap-x-1 text-12 text-tertiary">
+          <p className="text-12 [overflow-wrap:anywhere] text-tertiary">
             {pesan.baru ? (
-              <span className="font-medium text-accent-primary">{t("chatkartu_ui.new_label")} ·</span>
+              <span className="font-medium text-accent-primary">{`${t("chatkartu_ui.new_label")} · `}</span>
             ) : null}
-            <span className="min-w-0 truncate">
-              {[tugas?.nomor, project.nama !== judul ? project.nama : ""].filter(Boolean).join(" · ")}
-            </span>
-            {tersedia ? (
-              <>
-                {rupa ? <span className={rupa.warna}>· {t(rupa.label)}</span> : null}
-                {!rupa && tugas?.state ? <span className="min-w-0 truncate">· {tugas.state}</span> : null}
-                {pesan.jenis === "tugas" && tugas?.tenggat ? (
-                  <span>· {t("chatkartu_ui.due", { date: renderFormattedDate(tugas.tenggat) })}</span>
-                ) : null}
-              </>
-            ) : (
-              <span>· {t("chatkartu_ui.unavailable")}</span>
-            )}
-            {pesan.disematkan ? <Pin className="size-3 shrink-0" aria-label={t("chat_ui.pinned")} /> : null}
+            {[tugas?.nomor, project.nama !== judul ? project.nama : "", ...keterangan].filter(Boolean).join(" · ")}
+            {rupa && tersedia ? <span className={rupa.warna}>{` · ${t(rupa.label)}`}</span> : null}
+            {pesan.disematkan ? <Pin className="ml-1 inline size-3" aria-label={t("chat_ui.pinned")} /> : null}
           </p>
         </div>
 
