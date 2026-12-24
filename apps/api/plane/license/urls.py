@@ -52,7 +52,7 @@ from plane.license.api.views.aturan import InstanceRulesEndpoint, InstanceRulesR
 from plane.license.api.views.email_preview import InstanceEmailPreviewEndpoint, InstanceEmailPreviewSendEndpoint
 from plane.license.api.views.divisi import InstanceDivisiAnggotaEndpoint
 from plane.license.api.views.kata_pipa import InstancePlazaKataPipaAnswersEndpoint
-from plane.license.api.views.plaza_catalog import InstancePlazaCatalogEndpoint
+from plane.license.api.views.plaza_catalog import InstancePlazaCatalogEndpoint, InstancePlazaStudioEndpoint
 from plane.license.api.views.plaza_packs import (
     InstancePlazaDailyPackEndpoint,
     InstancePlazaPackGiftPreviewEndpoint,
@@ -124,6 +124,7 @@ urlpatterns = [
     ),
     # Paradise: katalog koleksi Plaza (hanya baca), hanya di God Mode.
     path("plaza/catalog/", InstancePlazaCatalogEndpoint.as_view(), name="instance-plaza-catalog"),
+    path("plaza/studio/", InstancePlazaStudioEndpoint.as_view(), name="instance-plaza-studio"),
     # Paradise: aplikasi internal yang login lewat akun Space (SSO, paradise/SSO.md).
     path("apps/", InstanceAppsEndpoint.as_view(), name="instance-apps"),
     path("apps/<uuid:pk>/", InstanceAppsEndpoint.as_view(), name="instance-app"),

@@ -332,6 +332,7 @@ class TestValidasi:
             {"count": "3"},
             {"kind": "mythic"},
             {"category": ""},
+            {"kind": "wardrobe", "category": "flanges"},
             {"category": "Flanges"},
             {"category": "a" * 65},
             {"category": 5},
@@ -358,6 +359,7 @@ class TestValidasi:
         salah = (
             {},
             {"base_tier": "mythic"},
+            {"base_tier": "wardrobe"},
             {"base_category": "Flan ges"},
             {"base_category": 3},
             {"enabled": "ya"},
@@ -410,6 +412,14 @@ class TestUkuranDanKategori:
         entri = LogEntry.objects.get(additional_data__kind="plaza_pack_gift")
         assert entri.additional_data["tier"] == "mini"
         assert entri.additional_data["category"] == "valves"
+
+    def test_paket_item_diteruskan_dan_dicatat(self, super_admin, plaza):
+        badan = _hadiah(kind="gadget", category=None)
+        plaza["replies"].append(_Jawaban(201, _kirim_ok(badan, 2, 6)))
+        assert _Klien(super_admin).post(HADIAH, badan).status_code == 201
+        assert plaza["calls"][0]["json"]["kind"] == "gadget"
+        assert plaza["calls"][0]["json"]["category"] is None
+        assert LogEntry.objects.get(additional_data__kind="plaza_pack_gift").additional_data["tier"] == "gadget"
 
     def test_harian_kategori_dasar_diteruskan(self, super_admin, plaza):
         sesudah = {**HARIAN_PLAZA, "base_tier": "mini", "base_category": "flanges"}

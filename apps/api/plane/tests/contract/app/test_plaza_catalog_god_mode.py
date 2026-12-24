@@ -23,7 +23,7 @@ from django.urls import resolve
 from rest_framework.test import APIRequestFactory, force_authenticate
 
 from plane.db.models import User, Workspace, WorkspaceMember
-from plane.license.api.views.plaza_catalog import InstancePlazaCatalogEndpoint
+from plane.license.api.views.plaza_catalog import InstancePlazaCatalogEndpoint, InstancePlazaStudioEndpoint
 from plane.tests.contract.app.test_plaza_packs_god_mode import (  # noqa: F401  (fixture pytest)
     ISSUER,
     PLAZA,
@@ -152,3 +152,49 @@ class TestPanggilPlaza:
         sebelum = LogEntry.objects.count()
         _Klien(super_admin).get()
         assert LogEntry.objects.count() == sebelum
+
+
+STUDIO = "/api/instances/plaza/studio/"
+ISI_STUDIO = {
+    "seasons": [],
+    "cosmetics": [{"id": "hat:crown", "owned": False}],
+    "border": [],
+    "name_style": [],
+    "card_style": [],
+    "background": [],
+    "achievements": [],
+    "season_rewards": [],
+    "covers": [{"id": "bara"}],
+}
+
+
+def _studio(aktor=None):
+    request = APIRequestFactory().get(STUDIO)
+    if aktor is not None:
+        force_authenticate(request, user=aktor)
+    res = InstancePlazaStudioEndpoint.as_view()(request)
+    res.render()
+    return res
+
+
+@pytest.mark.django_db
+class TestStudio:
+    def test_hanya_instance_admin(self, super_admin, plaza):
+        assert resolve(STUDIO).func.view_class is InstancePlazaStudioEndpoint
+        assert _studio().status_code == 401
+        assert _studio(_user("member")).status_code == 403
+        assert plaza["calls"] == []
+
+    def test_diteruskan_tanpa_kunci_asing_dan_tanpa_audit(self, super_admin, plaza):
+        plaza["replies"].append(_Jawaban(200, {**ISI_STUDIO, "rahasia": "x"}))
+        sebelum = LogEntry.objects.count()
+        res = _studio(super_admin)
+        assert res.status_code == 200
+        assert _isi(res) == ISI_STUDIO
+        assert res["Cache-Control"] == "no-store"
+        assert plaza["calls"][0]["url"] == f"{PLAZA}/studio"
+        assert LogEntry.objects.count() == sebelum
+
+    def test_bentuk_rusak_502(self, super_admin, plaza):
+        plaza["replies"].append(_Jawaban(200, {"cosmetics": "x"}))
+        assert _studio(super_admin).status_code == 502

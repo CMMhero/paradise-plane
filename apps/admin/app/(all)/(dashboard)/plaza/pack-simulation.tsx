@@ -1,37 +1,26 @@
 /**
  * Copyright (c) 2023-present Plane Software, Inc. and contributors
- * Kustomisasi Paradise Task Tracker: Plaza pack simulation, God Mode only
+ * Kustomisasi Paradise Task Tracker: Plaza pack odds, God Mode only
  * SPDX-License-Identifier: AGPL-3.0-only
  * See the LICENSE file for details.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import {
-  FINISHES,
-  RARITIES,
-  type Finish,
-  type PackCategory,
-  type PackKind,
-  type Pull,
-  type Rarity,
-} from "@plaza/contracts";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { FINISHES, RARITIES, type Finish, type PackCategory, type PackKind, type Rarity } from "@plaza/contracts";
 import { Button } from "@plane/propel/button";
 // components
 import { StatCard } from "@/components/common/paradise";
 // local
 import {
   BATCH_SIZES,
-  COLLECTION_NAME,
   HAS_UNRELEASED_SERIES,
   RARITY_COLOR,
-  cardOf,
   catalogFor,
   emptyTally,
   expectedOdds,
   finishLabel,
   observedShares,
   openMany,
-  openOne,
   packShare,
   percent,
   rarityLabel,
@@ -40,17 +29,12 @@ import {
 import { CATEGORY_OPTIONS, PACK_TIERS, categoryFromValue, packLine, tierOf, tierOptionLabel } from "./pack-tiers";
 
 const TEXT = {
-  intro: "Open pretend packs with the real roll and the real card catalog. Nothing is saved and nobody gets a card.",
+  intro:
+    "Check the odds: thousands of pretend packs with the real roll and the real card catalog. To open one for real, use Collection and pack opening above.",
   tier: "Pack size",
   category: "Category",
   tallyNote: "Odds are for the whole pack; a small category can lack a rarity and then rolls the nearest one it has.",
   unreleased: "Include cards not released yet",
-  one: "Open one pack",
-  openAnother: "Open another",
-  reveal: { step: "Card by card", all: "All at once" },
-  next: "Reveal next",
-  revealAll: "Reveal all",
-  facedown: "Face down",
   many: (n: number) => `Open ${n.toLocaleString("en-US")} packs`,
   running: (done: number, total: number) =>
     `Opened ${done.toLocaleString("en-US")} of ${total.toLocaleString("en-US")}`,
@@ -66,55 +50,6 @@ const TEXT = {
   legendary: "Packs with a legendary or better",
   mythic: "Packs with a mythic or better",
 };
-
-/** True when the OS asks for less motion; the reveal then swaps without a transition. */
-function usePrefersReducedMotion(): boolean {
-  return useSyncExternalStore(
-    (notify) => {
-      const query = window.matchMedia("(prefers-reduced-motion: reduce)");
-      query.addEventListener("change", notify);
-      return () => query.removeEventListener("change", notify);
-    },
-    () => window.matchMedia("(prefers-reduced-motion: reduce)").matches,
-    () => false
-  );
-}
-
-function PullCard({ pull, shown, reduced }: { pull: Pull; shown: boolean; reduced: boolean }) {
-  const card = cardOf(pull.cardId);
-  const color = RARITY_COLOR[pull.rarity];
-  return (
-    <li
-      className={`flex min-h-24 flex-col justify-between rounded-card border p-3 ${reduced ? "" : "transition-all duration-300"} ${
-        shown ? "bg-surface-1 opacity-100" : "border-dashed border-subtle bg-layer-1 opacity-60"
-      }`}
-      style={shown ? { borderColor: color } : undefined}
-      aria-label={shown ? undefined : TEXT.facedown}
-    >
-      {shown ? (
-        <>
-          <div>
-            <div className="text-13 font-medium text-primary">{card?.name ?? pull.cardId}</div>
-            <div className="text-11 text-tertiary">
-              {card ? (COLLECTION_NAME.get(card.collection) ?? card.collection) : ""}
-            </div>
-          </div>
-          <div className="mt-2 flex items-center justify-between gap-2 text-11">
-            <span className="flex items-center gap-1.5 font-medium text-primary">
-              <span aria-hidden className="inline-block size-2 rounded-full" style={{ backgroundColor: color }} />
-              {rarityLabel(pull.rarity)}
-            </span>
-            <span className="text-tertiary">{finishLabel(pull.finish)}</span>
-          </div>
-        </>
-      ) : (
-        <span className="m-auto text-13 text-tertiary" aria-hidden>
-          ?
-        </span>
-      )}
-    </li>
-  );
-}
 
 function OddsTable<K extends string>({
   title,
@@ -164,20 +99,10 @@ function OddsTable<K extends string>({
   );
 }
 
-const chip = (active: boolean) =>
-  `rounded-md border px-2.5 py-1 text-13 ${
-    active ? "border-accent-strong bg-accent-subtle text-primary" : "border-subtle text-secondary hover:bg-layer-1"
-  }`;
-
 export function PackSimulation() {
-  const reduced = usePrefersReducedMotion();
   const [kind, setKind] = useState<PackKind>("standard");
   const [category, setCategory] = useState("");
   const [includeUnreleased, setIncludeUnreleased] = useState(false);
-  const [stepwise, setStepwise] = useState(true);
-  const [pulls, setPulls] = useState<{ key: string; pull: Pull }[] | null>(null);
-  const packNo = useRef(0);
-  const [revealed, setRevealed] = useState(0);
   const [tally, setTally] = useState<Tally | null>(null);
   const [running, setRunning] = useState<{ done: number; total: number } | null>(null);
   const run = useRef(0);
@@ -194,17 +119,7 @@ export function PackSimulation() {
 
   const reset = () => {
     stop();
-    setPulls(null);
     setTally(null);
-    setRevealed(0);
-  };
-
-  const openPack = () => {
-    const next = openOne(kind, catalog, Math.random, categoryFromValue(category) as PackCategory);
-    packNo.current += 1;
-    const pack = packNo.current;
-    setPulls(next.map((pull, slot) => ({ key: `${pack}-${slot}`, pull })));
-    setRevealed(stepwise ? 0 : next.length);
   };
 
   const openBatch = async (total: number) => {
@@ -285,46 +200,6 @@ export function PackSimulation() {
         <span className="pb-1.5 text-11 text-tertiary">
           {packLine(kind, categoryFromValue(category))}. {tier.hint}.
         </span>
-      </div>
-
-      <div className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="primary" size="sm" onClick={openPack} disabled={running !== null}>
-            {pulls ? TEXT.openAnother : TEXT.one}
-          </Button>
-          <fieldset className="m-0 flex items-center gap-1 border-0 p-0">
-            <legend className="sr-only">Reveal mode</legend>
-            <button type="button" aria-pressed={stepwise} className={chip(stepwise)} onClick={() => setStepwise(true)}>
-              {TEXT.reveal.step}
-            </button>
-            <button
-              type="button"
-              aria-pressed={!stepwise}
-              className={chip(!stepwise)}
-              onClick={() => setStepwise(false)}
-            >
-              {TEXT.reveal.all}
-            </button>
-          </fieldset>
-          {pulls && revealed < pulls.length && (
-            <>
-              <Button variant="secondary" size="sm" onClick={() => setRevealed((n) => n + 1)}>
-                {TEXT.next}
-              </Button>
-              <Button variant="secondary" size="sm" onClick={() => setRevealed(pulls.length)}>
-                {TEXT.revealAll}
-              </Button>
-            </>
-          )}
-        </div>
-        {pulls && <p className="text-13 font-medium text-primary">{packLine(kind, categoryFromValue(category))}</p>}
-        {pulls && (
-          <ul className="grid grid-cols-2 gap-2 md:grid-cols-4" aria-live="polite">
-            {pulls.map(({ key, pull }, i) => (
-              <PullCard key={key} pull={pull} shown={i < revealed} reduced={reduced} />
-            ))}
-          </ul>
-        )}
       </div>
 
       <div className="flex flex-col gap-3">

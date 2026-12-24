@@ -45,16 +45,20 @@ export const DAILY_PACK_TEXT = {
 /** The sections of the page below the connection card. */
 export const PLAZA_SECTION_TEXT = {
   daily: { title: "Daily free pack", help: "The free card pack every active member can open once a day." },
+  collection: {
+    title: "Collection and pack opening",
+    help: "The real Plaza Collection, item shop and pack opening on a pretend member. Nothing is saved.",
+  },
   gifts: {
     title: "Gift packs",
-    help: "Send card packs to all members, to an organization group, or to chosen people.",
+    help: "Send card or item packs to all members, to an organization group, or to chosen people.",
   },
   simulation: {
-    title: "Pack simulation",
-    help: "Open pretend packs with the real odds and catalog. Nothing is saved.",
+    title: "Pack odds",
+    help: "Open thousands of pretend card packs at once and compare what comes out with the odds. Nothing is saved.",
   },
   catalog: {
-    title: "Collectibles",
+    title: "Who owns what",
     help: "Every card, border, style, background, look part, badge, trophy, cover and pack in Plaza, with the members who own it.",
   },
 };
@@ -70,7 +74,7 @@ export type TPlazaSetting = {
   /** `enabled`, `feature-arena`, `daily-tier`; the anchor is `plazaAnchor(id)`. */
   id: string;
   /** Which part of the page: the card (connection and features), or one of the sections. */
-  section: "card" | "answers" | "daily" | "gifts" | "simulation" | "catalog";
+  section: "card" | "answers" | "daily" | "collection" | "gifts" | "simulation" | "catalog";
   title: string;
   description: string;
   /** Searchable but not shown: the config key, synonyms. */
@@ -141,25 +145,43 @@ export function plazaSettings(t: TPlazaStrings): TPlazaSetting[] {
     daily("streak", DAILY_PACK_TEXT.streak, ["bonus", "upgrade", "days in a row"]),
     daily("notify", DAILY_PACK_TEXT.notify, ["reminder", "notification", "ready"]),
     {
+      id: "collection",
+      section: "collection",
+      title: PLAZA_SECTION_TEXT.collection.title,
+      description: PLAZA_SECTION_TEXT.collection.help,
+      keywords: ["browse", "cards", "gacha", "open packs", "preview", "shop", "cosmetics", "studio", "simulation"],
+    },
+    {
       id: "gifts",
       section: "gifts",
       title: PLAZA_SECTION_TEXT.gifts.title,
       description: PLAZA_SECTION_TEXT.gifts.help,
-      keywords: ["send packs", "give", "present", "reward", "cards"],
+      keywords: ["send packs", "give", "present", "reward", "cards", "wardrobe", "gadget", "style", "item pack"],
     },
     {
       id: "simulation",
       section: "simulation",
       title: PLAZA_SECTION_TEXT.simulation.title,
       description: PLAZA_SECTION_TEXT.simulation.help,
-      keywords: ["odds", "test packs", "open packs", "probability", "drop rates"],
+      keywords: ["simulation", "odds", "test packs", "open packs", "probability", "drop rates"],
     },
     {
       id: "catalog",
       section: "catalog",
       title: PLAZA_SECTION_TEXT.catalog.title,
       description: PLAZA_SECTION_TEXT.catalog.help,
-      keywords: ["cards", "borders", "styles", "badges", "trophies", "owners", "items", "cosmetics"],
+      keywords: [
+        "collectibles",
+        "catalog",
+        "cards",
+        "borders",
+        "styles",
+        "badges",
+        "trophies",
+        "owners",
+        "items",
+        "cosmetics",
+      ],
     },
   ];
 }
@@ -173,6 +195,8 @@ export function plazaSectionTitle(t: TPlazaStrings, section: TPlazaSetting["sect
       return t.answers.title;
     case "daily":
       return PLAZA_SECTION_TEXT.daily.title;
+    case "collection":
+      return PLAZA_SECTION_TEXT.collection.title;
     case "gifts":
       return PLAZA_SECTION_TEXT.gifts.title;
     case "simulation":

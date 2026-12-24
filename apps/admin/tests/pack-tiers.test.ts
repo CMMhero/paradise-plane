@@ -11,6 +11,9 @@ import {
   CATEGORY_OPTIONS,
   PACK_TIERS,
   categoryFromValue,
+  giftHint,
+  giftLine,
+  isItemPack,
   packLine,
   tierOf,
   tierOptionLabel,
@@ -50,5 +53,15 @@ describe("categories", () => {
     expect(packLine("deluxe", first!.value)).toBe(`${first!.label} pack, L, 12 cards`);
     expect(packLine("standard", null)).toBe("Standard pack, S, 5 cards");
     expect(packLine("god")).toBe("God Pack, 10 cards");
+  });
+});
+
+describe("gifts", () => {
+  it("words card packs and item packs", () => {
+    expect(giftLine("standard", null)).toBe("Standard pack, S, 5 cards");
+    expect(giftLine("wardrobe")).toBe("Wardrobe pack, 3 items");
+    expect(isItemPack("gadget")).toBe(true);
+    expect(isItemPack("god")).toBe(false);
+    expect(giftHint("style")).toContain("Borders");
   });
 });

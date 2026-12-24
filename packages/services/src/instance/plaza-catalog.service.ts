@@ -29,4 +29,11 @@ export class InstancePlazaCatalogService extends APIService {
       .then((r) => r?.data)
       .catch(fail);
   }
+
+  /** The whole collection with nobody's data in it. `PlazaStudio` parses it with Plaza's own schema. */
+  async studio(): Promise<unknown> {
+    return this.get("/api/instances/plaza/studio/")
+      .then((r) => r?.data)
+      .catch(fail);
+  }
 }

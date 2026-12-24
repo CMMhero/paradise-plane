@@ -5,8 +5,16 @@
  * See the LICENSE file for details.
  */
 
-import { PACK_CATEGORIES, PACK_KINDS, PACK_SPECS, packSummary, type PackCategory } from "@plaza/contracts";
-import type { TPlazaPackCategory, TPlazaPackKind, TPlazaPackLevel } from "@plane/types";
+import {
+  ITEM_PACK_SPECS,
+  PACK_CATEGORIES,
+  PACK_KINDS,
+  PACK_SPECS,
+  packSummary,
+  type ItemPackKind,
+  type PackCategory,
+} from "@plaza/contracts";
+import type { TPlazaGiftKind, TPlazaPackCategory, TPlazaPackKind, TPlazaPackLevel } from "@plane/types";
 
 export type PackTier = {
   kind: TPlazaPackKind;
@@ -43,6 +51,16 @@ export const categoryFromValue = (value: string): TPlazaPackCategory => (value =
 /** "Flanges pack, L, 12 cards" for a kind and category, as Plaza words it. */
 export const packLine = (kind: TPlazaPackKind, category?: TPlazaPackCategory): string =>
   packSummary(kind, (category ?? null) as PackCategory);
+
+export const isItemPack = (kind: TPlazaGiftKind): kind is ItemPackKind => kind in ITEM_PACK_SPECS;
+
+/** "Flanges pack, L, 12 cards" or "Wardrobe pack, 3 items": what a gift holds. */
+export const giftLine = (kind: TPlazaGiftKind, category?: TPlazaPackCategory): string =>
+  isItemPack(kind) ? `${ITEM_PACK_SPECS[kind].name}, ${ITEM_PACK_SPECS[kind].size} items` : packLine(kind, category);
+
+/** What the pack promises, one line. */
+export const giftHint = (kind: TPlazaGiftKind): string =>
+  isItemPack(kind) ? ITEM_PACK_SPECS[kind].blurb : tierOf(kind).hint;
 
 export const LEVEL_NAMES: Record<TPlazaPackLevel, string> = {
   staff: "Staff",
