@@ -177,14 +177,8 @@ export function PersonCard({
         placeCard(
           { x: at.x, y: at.y },
           { width: card.offsetWidth, height: card.offsetHeight },
-          // Clear of the panels docked beside the room (the chat, the map): the card belongs over the room itself.
           {
-            width: Math.min(
-              stage.clientWidth,
-              ...[...stage.querySelectorAll<HTMLElement>(":scope > :is([data-lobby-side], [data-lobby-map])")].map(
-                (docked) => docked.offsetLeft,
-              ),
-            ),
+            width: stage.clientWidth,
             height: stage.clientHeight,
           },
           { bottomInset, below: Math.max(0, at.feet - at.y) + 8 },

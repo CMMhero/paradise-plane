@@ -4,7 +4,7 @@ import { GAME_LOSS_XP, GAME_WIN_XP_MAX } from "./xp.ts";
 
 /**
  * How well a daily game was played, as level XP (2.46). A win pays 2 to 6, a finished play without a
- * win 1 (`GAME_LOSS_XP`); the caps come after (`gameXpFor`). One pure function per game, from numbers
+ * win 1 (`GAME_LOSS_XP`), all of it, every day. One pure function per game, from numbers
  * the game already keeps, so the server pays with it and the pages explain it with the same table.
  * Every value from 2 to 6 can be reached in every game (`tests/game-performance.test.ts`).
  */

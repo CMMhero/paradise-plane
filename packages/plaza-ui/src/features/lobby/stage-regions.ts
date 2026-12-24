@@ -1,13 +1,11 @@
 import { BAR_HEIGHT } from "./touch-layout";
 
 /**
- * Who gets which part of the lobby's stage, worked out in one place: the side panel, the map docked
- * beside it, and the free area that is left for the room, where the camera centres you and where the
- * chips, the minimap, the emote picker and the shortcuts go. Pure: the stage's size and what is
- * open in, rectangles out (CSS pixels from the stage's top left, before the safe-area insets).
- *
- * The rules: nothing lies under or over anything else, the action bar keeps its strip along the
- * bottom, and the room always keeps at least `ROOM_MIN` pixels of width, so you stay in view.
+ * Who gets which part of the lobby, worked out in one place: a row of cards, all the same height. The
+ * canvas card with the room (and its own bar, chips, zoom and minimap), then the map, then the side
+ * panel. Nothing ever lies over the canvas: opening a panel makes the canvas narrower. Pure: the
+ * row's size and what is open in, rectangles out (CSS pixels from the row's top left, before the
+ * safe-area insets).
  */
 
 export type Rect = { x: number; y: number; width: number; height: number };
@@ -19,18 +17,18 @@ export const PANEL_SIZE: Readonly<Record<PanelGroup, { start: number; min: numbe
   /** Chat, messages, people, and the things in the room. */
   talk: { start: 352, min: 300 },
   /** Plaza's apps, the look editor, the inventory. */
-  app: { start: 480, min: 380 },
+  app: { start: 480, min: 360 },
   /** The work board, the create form, the wiki library. */
   work: { start: 736, min: 440 },
 };
 
-/** Between the edge of the stage, the panels and each other. */
-export const STAGE_GAP = 8;
-/** The room never gets narrower than this beside the panels. */
-export const ROOM_MIN = 420;
+/** Between the cards. */
+export const CARD_GAP = 12;
+/** The canvas never gets narrower than this beside the panels. */
+export const CANVAS_MIN = 520;
 /** The docked map: under this its rooms are too small to tell apart or hit. */
 export const MAP_MIN = 340;
-export const MAP_MAX_START = 620;
+export const MAP_MAX_START = 560;
 /** Map over panel in one column: the least either is any use at. */
 export const STACK_MAP_MIN = 210;
 export const STACK_PANEL_MIN = 250;
@@ -38,14 +36,16 @@ export const STACK_PANEL_MIN = 250;
 export type Wish = {
   /** The width this person dragged it to, or null for the usual one. */
   width: number | null;
-  /** As wide as the room allows. */
+  /** As wide as the canvas allows. */
   expanded: boolean;
 };
 
 export type StageAsk = {
   width: number;
   height: number;
-  /** Panels dock at the side (use-stage-layout.ts); false: they are sheets and dialogs over the room. */
+  /** Kept free all round: full screen has no page around the cards. */
+  margin: number;
+  /** Panels dock at the side (use-stage-layout.ts); false: they are sheets and dialogs over the canvas. */
   side: boolean;
   panel: (Wish & { group: PanelGroup }) | null;
   map: Wish | null;
@@ -54,13 +54,13 @@ export type StageAsk = {
 export type Limits = { min: number; max: number };
 
 export type StageRegions = {
+  /** The card the room is drawn in. */
+  canvas: Rect;
   panel: Rect | null;
   /** The docked map: left of the panel, or on top of it in the same column. Null when it is closed or a dialog. */
   map: Rect | null;
-  /** `beside`: next to the panel (or alone). `stacked`: over the panel. `dialog`: no room for both, the map covers the stage. */
+  /** `beside`: next to the panel (or alone). `stacked`: over the panel. `dialog`: no room for both, it opens over the page. */
   mapAs: "beside" | "stacked" | "dialog" | null;
-  /** What is left of the room, above the action bar. */
-  free: Rect;
   /** How far each may be dragged now. */
   panelLimits: Limits;
   mapLimits: Limits;
@@ -72,102 +72,85 @@ const wanted = (wish: Wish, start: number, limits: Limits) =>
   wish.expanded ? limits.max : clamp(wish.width ?? start, limits.min, limits.max);
 
 export function stageRegions(ask: StageAsk): StageRegions {
-  const { width, panel, map } = ask;
-  const bottom = Math.max(0, ask.height - BAR_HEIGHT);
+  const { panel, map, margin } = ask;
   const none: Limits = { min: 0, max: 0 };
-  if (!ask.side)
-    return {
-      panel: null,
-      map: null,
-      mapAs: map && "dialog",
-      free: { x: 0, y: 0, width, height: bottom },
-      panelLimits: none,
-      mapLimits: none,
-    };
+  const width = Math.max(0, ask.width - margin * 2);
+  const height = Math.max(0, ask.height - margin * 2);
+  const right = margin + width;
+  /** A column of `w` that ends at `end`. */
+  const column = (w: number, end = right): Rect => ({ x: end - w, y: margin, width: w, height });
+  /** The canvas, up to the first column. */
+  const upTo = (first: Rect | null): Rect => ({
+    x: margin,
+    y: margin,
+    width: first ? Math.max(0, first.x - CARD_GAP - margin) : width,
+    height,
+  });
+  const closed: StageRegions = {
+    canvas: upTo(null),
+    panel: null,
+    map: null,
+    mapAs: null,
+    panelLimits: none,
+    mapLimits: none,
+  };
+  if (!ask.side) return { ...closed, mapAs: map && "dialog" };
 
-  /** What the panels and their gaps may take from the room. */
-  const room = Math.max(0, width - ROOM_MIN - STAGE_GAP * 2);
+  /** What the columns may take from the canvas. */
+  const room = Math.max(0, width - CANVAS_MIN - CARD_GAP);
   const size = PANEL_SIZE[panel?.group ?? "talk"];
-  const y = STAGE_GAP;
-  const height = Math.max(0, bottom - STAGE_GAP);
-  const right = width - STAGE_GAP;
-  const column = (w: number, end = right): Rect => ({ x: end - w, y, width: w, height });
-  const free = (left: number): Rect => ({ x: 0, y: 0, width: Math.max(0, left - STAGE_GAP), height: bottom });
-  const mapStart = clamp(width * 0.36, MAP_MIN, MAP_MAX_START);
+  const mapStart = clamp(width * 0.32, MAP_MIN, MAP_MAX_START);
   const alone = (min: number): Limits => ({ min: Math.min(min, room), max: room });
 
   if (!map) {
+    if (!panel) return closed;
     const panelLimits = alone(size.min);
-    const rect = panel && column(wanted(panel, size.start, panelLimits));
-    return {
-      panel: rect,
-      map: null,
-      mapAs: null,
-      free: rect ? free(rect.x) : { x: 0, y: 0, width, height: bottom },
-      panelLimits,
-      mapLimits: none,
-    };
+    const rect = column(wanted(panel, size.start, panelLimits));
+    return { ...closed, canvas: upTo(rect), panel: rect, panelLimits };
   }
-
   if (!panel) {
     const mapLimits = alone(MAP_MIN);
     const rect = column(wanted(map, mapStart, mapLimits));
-    return { panel: null, map: rect, mapAs: "beside", free: free(rect.x), panelLimits: none, mapLimits };
+    return { ...closed, canvas: upTo(rect), map: rect, mapAs: "beside", mapLimits };
   }
 
-  // Side by side: the panel keeps its width as far as the map can spare it, the map takes what it wants of the rest.
-  if (room - STAGE_GAP >= size.min + MAP_MIN) {
-    const panelLimits = { min: size.min, max: room - STAGE_GAP - MAP_MIN };
+  // Three cards: the panel keeps its width as far as the map can spare it, the map takes what it wants of the rest.
+  if (room - CARD_GAP >= size.min + MAP_MIN) {
+    const panelLimits = { min: size.min, max: room - CARD_GAP - MAP_MIN };
     const side = column(wanted(panel, size.start, panelLimits));
-    const mapLimits = { min: MAP_MIN, max: room - STAGE_GAP - side.width };
-    const rect = column(wanted(map, mapStart, mapLimits), side.x - STAGE_GAP);
-    return { panel: side, map: rect, mapAs: "beside", free: free(rect.x), panelLimits, mapLimits };
+    const mapLimits = { min: MAP_MIN, max: room - CARD_GAP - side.width };
+    const rect = column(wanted(map, mapStart, mapLimits), side.x - CARD_GAP);
+    return { canvas: upTo(rect), panel: side, map: rect, mapAs: "beside", panelLimits, mapLimits };
   }
 
   // One column: the map on top, the panel under it.
-  const limits = alone(Math.max(size.min, MAP_MIN));
-  if (height >= STACK_MAP_MIN + STAGE_GAP + STACK_PANEL_MIN) {
+  if (height >= STACK_MAP_MIN + CARD_GAP + STACK_PANEL_MIN) {
+    const limits = alone(Math.max(size.min, MAP_MIN));
     const whole = column(wanted(panel, Math.max(size.start, MAP_MIN), limits));
-    const top = clamp((height - STAGE_GAP) * 0.46, STACK_MAP_MIN, height - STAGE_GAP - STACK_PANEL_MIN);
+    const top = clamp((height - CARD_GAP) * 0.46, STACK_MAP_MIN, height - CARD_GAP - STACK_PANEL_MIN);
     return {
+      canvas: upTo(whole),
       map: { ...whole, height: top },
-      panel: { ...whole, y: whole.y + top + STAGE_GAP, height: whole.height - top - STAGE_GAP },
+      panel: { ...whole, y: whole.y + top + CARD_GAP, height: height - top - CARD_GAP },
       mapAs: "stacked",
-      free: free(whole.x),
       panelLimits: limits,
       mapLimits: limits,
     };
   }
 
-  const rect = column(wanted(panel, size.start, alone(size.min)));
-  return {
-    panel: rect,
-    map: null,
-    mapAs: "dialog",
-    free: free(rect.x),
-    panelLimits: alone(size.min),
-    mapLimits: none,
-  };
+  const panelLimits = alone(size.min);
+  const rect = column(wanted(panel, size.start, panelLimits));
+  return { ...closed, canvas: upTo(rect), panel: rect, mapAs: "dialog", panelLimits };
 }
 
-/** CSS edges for a rectangle on the stage, moved in by the safe area where it touches the stage's edge. */
-export function edgesOf(rect: Rect, stage: { width: number; height: number }) {
+/** CSS for a box centred on the canvas and no wider or taller than it, standing on the action bar's edge. */
+export function overBar(canvas: { width: number; height: number }, width: number) {
+  const fit = Math.min(width, Math.max(0, canvas.width - 16));
   return {
-    top: `calc(${rect.y}px + env(safe-area-inset-top, 0px))`,
-    right: `calc(${stage.width - rect.x - rect.width}px + env(safe-area-inset-right, 0px))`,
-    bottom: `calc(${stage.height - rect.y - rect.height}px + env(safe-area-inset-bottom, 0px))`,
-    width: rect.width,
-  };
-}
-
-/** CSS for a box centred in the free area and no wider or taller than it, standing on the action bar's edge. */
-export function overFree(free: Rect, width: number) {
-  const fit = Math.min(width, Math.max(0, free.width - STAGE_GAP * 2));
-  return {
-    left: Math.round(free.x + (free.width - fit) / 2),
+    left: Math.round((canvas.width - fit) / 2),
     width: fit,
     bottom: `calc(${BAR_HEIGHT}px + env(safe-area-inset-bottom, 0px))`,
-    maxHeight: `calc(${Math.max(0, free.height - STAGE_GAP)}px - env(safe-area-inset-bottom, 0px))`,
+    maxHeight: `calc(${Math.max(0, canvas.height - BAR_HEIGHT - 8)}px - env(safe-area-inset-bottom, 0px))`,
   };
 }
 

@@ -25,6 +25,14 @@
   flex-wrap: wrap;
   padding: 0 16px;
 }
+/* The stage is dark in every theme, so its quiet buttons do not take the theme's text colour. */
+.tcg-stage-ui [data-variant="outline"] {
+  background: rgba(255, 255, 255, 0.12);
+  color: #e8ecf2;
+}
+.tcg-stage-ui [data-variant="outline"]:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
 .tcg-hint {
   position: absolute;
   top: 18px;
@@ -59,6 +67,13 @@
   cursor: pointer;
   border-radius: 4px;
   outline: none;
+}
+@media (max-width: 640px) {
+  /* The hint and the odds line under it take four lines here. */
+  .tcg-pack {
+    top: calc(50% + 14px);
+    height: min(520px, 100% - 200px, (100cqw - 72px) * 42 / 23);
+  }
 }
 .tcg-pack:focus-visible {
   outline: 2px solid #e8ecf2;
@@ -727,6 +742,7 @@
   /* Three to a row: five cards in two rows fit the 600px stage, three rows clipped the top one. */
   .tcg-summary {
     gap: 12px;
+    top: 58px;
   }
   .tcg-summary-item {
     width: calc((100% - 24px) / 3);

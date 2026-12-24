@@ -12,7 +12,7 @@ import {
  * The one place the UI reads the card catalog from `@plaza/contracts`.
  * - `CARD_BY_ID` finds any card (stored ids always resolve).
  * - `ACTIVE_CARDS` / `COLLECTIONS` are what the book shows: the released cards, one set, collections by heading.
- * - `SERIES_1` is the first file of cards: the pack wrapper takes its picture from there.
+ * - `SERIES_1` is the first file of cards (tests use it).
  */
 export {
   ACTIVE_CARDS,

@@ -128,7 +128,8 @@ test("a docked panel's edge resizes it with the keyboard, inside its limits, and
     <DockPanel
       part="side"
       rect={rect}
-      stage={{ width: 1200, height: 700 }}
+      rowWidth={1200}
+      still={false}
       limits={room}
       label="Chat"
       expanded={false}

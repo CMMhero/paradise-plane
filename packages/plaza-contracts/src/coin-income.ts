@@ -47,6 +47,12 @@ export const lobbyCoins = (seconds: number): number =>
 
 // The bonus in a pack
 
+/**
+ * XP found in packs pays at most this much in an office week (Monday to Sunday). Its own limit: daily games never use
+ * it up, and pack XP never takes anything from a game.
+ */
+export const PACK_XP_WEEKLY_CAP = 40;
+
 /** A chance in percent, and the least and most it pays; every whole amount between is equally likely. */
 export type BonusChance = { pct: number; min: number; max: number };
 export type PackBonusOdds = { coins: BonusChance; xp: BonusChance };
@@ -67,7 +73,7 @@ export const ITEM_PACK_BONUS: PackBonusOdds = {
   xp: { pct: 8, min: 2, max: 4 },
 };
 
-/** What a pack held besides its cards or items. The XP is play XP: level only, under the week's play cap. */
+/** What a pack held besides its cards or items. The XP counts for the level only, and has its own weekly limit. */
 export const PackBonus = z.object({ xp: z.int().nonnegative(), coins: z.int().nonnegative() });
 export type PackBonus = z.infer<typeof PackBonus>;
 export const NO_PACK_BONUS: PackBonus = { xp: 0, coins: 0 };
@@ -77,7 +83,7 @@ const rollChance = ({ pct, min, max }: BonusChance, rng: () => number): number =
   return Math.min(max, min + Math.floor(rng() * (max - min + 1)));
 };
 
-/** One pack's bonus: coins and XP roll on their own. The caller holds the XP against the week's cap. */
+/** One pack's bonus: coins and XP roll on their own. The caller holds the XP against `PACK_XP_WEEKLY_CAP`. */
 export const rollPackBonus = (odds: PackBonusOdds, rng: () => number): PackBonus => ({
   coins: rollChance(odds.coins, rng),
   xp: rollChance(odds.xp, rng),

@@ -65,8 +65,6 @@ export type Shot = {
   /** The usual camera this frame, and the space it keeps free under the room for the action bar. */
   base: Camera;
   inset: number;
-  /** Taken on the right by docked panels (stage-regions.ts), eased by the caller. */
-  insetRight?: number;
   /** The zoom asked for; `pinching`: it tracks two fingers, so it is not eased. */
   zoom: number;
   pinching: boolean;
@@ -157,8 +155,7 @@ export function createDirector(): Director {
       const { scale } = cameraFor(room, view, null, inset, zoom);
 
       // What is in the frame, and its middle: the springs move the room point that lies there.
-      const right = shot.insetRight ?? 0;
-      const shown = { width: Math.max(1, rect.w - right), height: Math.max(1, rect.h - inset) };
+      const shown = { width: rect.w, height: Math.max(1, rect.h - inset) };
       const midX = rect.x + shown.width / 2;
       const midY = rect.y + shown.height / 2;
       if (starting) {
@@ -170,7 +167,7 @@ export function createDirector(): Director {
       if (cinema && !watched && shot.look) {
         // Free: the look moves smoothly already (a finger, a flick, `roam`), so the camera is on it.
         const at = inside({
-          x: shot.look.x + (midX - (view.width - right) / 2) / scale,
+          x: shot.look.x + (midX - view.width / 2) / scale,
           y: shot.look.y + (midY - (view.height - shot.inset) / 2) / scale,
         });
         x.x = at.x;

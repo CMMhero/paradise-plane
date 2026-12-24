@@ -1,5 +1,6 @@
 import { PIPE_SORT_QUICK_S, type PipeSortToday } from "@plaza/contracts";
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { fillRack } from "../../components/games/conveyor-rack";
 import { GamePageFrame } from "../../components/games/game-page-frame";
 import { PipeEnd, PipeSide } from "../../components/games/pipe-drawing";
 import { SortingGame, type TrayProps } from "../../components/games/sorting-game";
@@ -13,8 +14,6 @@ const RACK = {
   end: { lanes: 1, perLane: 4, height: 122, tag: 18 },
   side: { lanes: 2, perLane: 2, height: 74, tag: 0 },
 } as const;
-const HOLDS = 4;
-const ARRIVE_MS = 700;
 
 /** Outside radius on the drawing: to scale on a size day, softened on a wall day so a small pipe's wall can be seen. */
 const radiusOf = (pipe: Pipe, largest: number, toScale: boolean) =>
@@ -31,18 +30,12 @@ function Conveyor({
   draw,
 }: TrayProps<PipeSortToday> & { today: PipeSortToday; draw: (pipe: Pipe) => React.ReactNode }) {
   const { lanes, perLane, height, tag } = RACK[today.pose];
-  // One lane list per lane, so a pipe never jumps to the other lane when one is taken.
-  const waiting = Array.from({ length: lanes }, (_, lane) =>
-    items.filter((item, i) => i % lanes === lane && !item.placed),
-  );
-  const total = waiting.reduce((sum, lane) => sum + lane.length, 0);
-  const [arrived, setArrived] = useState(1);
-  const full = arrived >= perLane;
-  useEffect(() => {
-    if (full) return;
-    const timer = setTimeout(() => setArrived((n) => n + 1), ARRIVE_MS);
-    return () => clearTimeout(timer);
-  }, [arrived, full]);
+  const waiting = items.filter((item) => !item.placed).map((item) => item.id);
+  const [racked, setRacked] = useState<string[][]>([]);
+  const rack = fillRack(racked, waiting, lanes, perLane);
+  // Kept from render to render, so a pipe stays in its lane until it is taken.
+  if (rack.join("|") !== racked.join("|")) setRacked(rack);
+  const more = waiting.length - rack.flat().length;
 
   return (
     <div className="flex flex-col gap-1">
@@ -52,35 +45,34 @@ function Conveyor({
         style={{ height: height * lanes }}
         aria-label="Pipes on the conveyor"
       >
-        {waiting.map((_, lane) => (
+        {rack.map((_, lane) => (
           <li key={lane} className="pz-lane" style={{ top: height * (lane + 1) - 12 - tag }} aria-hidden />
         ))}
-        {waiting.flatMap((queue, lane) =>
-          // One more than fits is drawn outside on the right, so it can roll in.
-          queue.slice(0, perLane + 1).map((item, place) => {
-            const here = place < Math.min(arrived, perLane);
+        {rack.flatMap((queue, lane) =>
+          queue.map((id, place) => {
+            const item = items.find((entry) => entry.id === id)!;
             return (
               <li
-                key={item.id}
+                key={id}
                 className="pz-slot"
                 style={{
                   top: height * lane,
                   width: `${100 / perLane}%`,
                   height,
-                  transform: `translateX(${(here ? place : perLane + 0.2) * 100}%)`,
+                  transform: `translateX(${place * 100}%)`,
+                  // The first four roll in one after the other.
+                  animationDelay: `${(place * lanes + lane) * 140}ms`,
                 }}
               >
                 {/* oxlint-disable-next-line react/forbid-elements -- game board: a pipe to pick up, not a UI button */}
-                <button {...part(item)} disabled={!here}>
-                  {draw(item)}
-                </button>
+                <button {...part(item)}>{draw(item)}</button>
               </li>
             );
           }),
         )}
       </ul>
       <p className="text-right text-12 text-secondary tabular-nums">
-        {total > HOLDS ? `${total - HOLDS} more on the way` : `${total} left`}
+        {more > 0 ? `${more} more on the way` : `${waiting.length} left`}
       </p>
     </div>
   );

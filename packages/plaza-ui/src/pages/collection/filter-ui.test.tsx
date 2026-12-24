@@ -178,6 +178,9 @@ describe("card book under a filter", () => {
     const strip = html.slice(html.indexOf('data-testid="book-strip"'), html.indexOf("cb-spread"));
     expect(strip).toContain('aria-label="Collections"');
     expect(strip).toContain("Show every finish");
+    // The menu of every collection stands beside the scrolling row: inside it, focus coming back scrolls the row away.
+    expect(strip.indexOf("choose a collection")).toBeGreaterThan(-1);
+    expect(strip.indexOf("choose a collection")).toBeLessThan(strip.indexOf('class="cb-chips"'));
     expect(html).not.toContain('aria-label="Book cover"');
     // The tools over the book are the filter toolbar alone, as on every other bookmark.
     const tools = html.slice(html.indexOf('class="cb-tools"'), html.indexOf("cb-book"));

@@ -84,11 +84,11 @@
   height: 100%;
   gap: 0.5rem;
   grid-template:
-    "top top top" auto
-    "tag tag map" 6.25rem
-    "note note note" 2rem
-    "floor floor floor" minmax(0, 1fr)
-    "stick lift act" 11.5rem / 8rem minmax(0, 1fr) 6.625rem;
+    "top top top top" auto
+    "tag tag map map" 6.25rem
+    "note note note note" 2rem
+    "floor floor floor floor" minmax(0, 1fr)
+    "stick lift lift act" 13.5rem / 7.5rem minmax(0, 1fr) 0.75rem 5.375rem;
 }
 .rr[data-mode="full"] .rr-tag {
   overflow-y: auto;

@@ -335,8 +335,12 @@ export const TRAIN_BIAS = 90;
 /** An area's link is under your feet always; it counts as this far, so it is what E does only when nothing nearer is on offer. */
 export const LINK_BIAS = 420;
 
-/** What you look at counts as this much nearer than what is beside or behind you. */
-export const FACING_BONUS = 26;
+/**
+ * What you look at counts as this much nearer than what is beside or behind you. A machine is measured from
+ * its spot on the floor, a seat from the seat itself: walking to the lounge's sofa from the display case
+ * behind you, that spot is the nearer of the two, and it is still the sofa you are after.
+ */
+export const FACING_BONUS = 56;
 
 /**
  * On a phone the item in your hand counts as this far away: the big button does what you walked up to and
@@ -360,13 +364,13 @@ const LOOK: Record<LobbyFacing, Point> = {
   right: { x: 1, y: 0 },
 };
 
-/** Whether `target` is in front of you: within about 50 degrees of where you look. */
-function faced(target: InteractTarget, pos: Point, facing: LobbyFacing): boolean {
+/** Whether `target` is in front of you: within about 50 degrees of where you look, or anywhere ahead with a lower `cos`. */
+function faced(target: InteractTarget, pos: Point, facing: LobbyFacing, cos = 0.64): boolean {
   const at = target.rect ? nearestOn(target.rect, pos) : target.pos;
   const d = dist(at, pos);
   if (d < 1) return true;
   const look = LOOK[facing];
-  return ((at.x - pos.x) * look.x + (at.y - pos.y) * look.y) / d > 0.64;
+  return ((at.x - pos.x) * look.x + (at.y - pos.y) * look.y) / d > cos;
 }
 
 const isSocial = (target: InteractTarget) => target.kind === "person" || target.kind === "showcase";
@@ -428,6 +432,8 @@ export function selectTarget(
   if (!best || best.id === held.id) return held.id;
   // A wave gives way at once to something to use: only like for like is held on to.
   if (isSocial(held) && !isSocial(best)) return best.id;
+  // Turned away from it towards something better: no holding on to what is behind you.
+  if (facing && !isSelfTarget(best) && faced(best, pos, facing, 0.3) && !faced(held, pos, facing, 0.3)) return best.id;
   const heldD = targetDistance(held, pos, facing);
   const margin = Math.max(SWITCH_MARGIN, SWITCH_SHARE * dist(held.reach, pos));
   return targetDistance(best, pos, facing) < heldD - margin ? best.id : held.id;

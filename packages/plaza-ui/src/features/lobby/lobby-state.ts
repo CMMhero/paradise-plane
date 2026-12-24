@@ -451,9 +451,10 @@ export type Camera = { scale: number; x: number; y: number };
 
 /** Below this many CSS pixels per lobby unit, characters get too small to read: the camera zooms in and follows. */
 export const MIN_SCALE = 0.78;
-export const MAX_SCALE = 1.4;
+/** Never zoomed in past this to cover a big screen: small rooms on a very big one get a margin instead. */
+export const MAX_SCALE = 2;
 /** A stage at least this wide (CSS pixels) is a desk screen: characters stay at full size. */
-export const DESK_WIDTH = 560;
+export const DESK_WIDTH = 500;
 
 /**
  * Which part of the room a `view` (CSS pixels) shows. The room covers the view above
@@ -470,8 +471,6 @@ export function cameraFor(
   focus: Point | null,
   insetBottom = 0,
   zoom = 1,
-  /** Taken by the panels docked on the right: you are centred in what is left. The scale stays, so the room slides. */
-  insetRight = 0,
 ): Camera {
   const { width, height } = room.size;
   const shown = Math.max(1, view.height - insetBottom);
@@ -485,7 +484,7 @@ export function cameraFor(
     return Math.min(size - span, Math.max(0, centre - span / 2));
   };
   const f = focus ?? { x: width / 2, y: height / 2 };
-  return { scale, x: axis(Math.max(1, view.width - insetRight), width, f.x), y: axis(shown, height, f.y) };
+  return { scale, x: axis(view.width, width, f.x), y: axis(shown, height, f.y) };
 }
 
 export const screenToRoom = (camera: Camera, px: number, py: number): Point => ({

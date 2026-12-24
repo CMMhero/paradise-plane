@@ -190,7 +190,7 @@ describe("the pack stage", () => {
     const next = container.querySelector('[data-testid="pack-next"]')!;
     expect(next.textContent).toContain("(2 left)");
     expect(container.querySelector('[data-testid="pack-collection"]')?.getAttribute("href")).toBe("/collection");
-    expect(stage().textContent).toContain("anywhere else for the next pack");
+    expect(stage().textContent).toContain("anywhere for the next pack");
 
     // A tap on a card opens the inspector, not the next pack.
     await click(container.querySelector('[data-testid="pack-summary"] .tcg-card')!);
@@ -263,4 +263,15 @@ describe("the pack stage", () => {
     expect(stage().dataset.phase).toBe("summary");
     await unmount();
   });
+});
+
+test("a pack shows a card of its own collection, never one above legendary", async () => {
+  const { packArt } = await import("./pack-opening");
+  const { PACK_CATEGORIES } = await import("@plaza/contracts");
+  for (const { id } of PACK_CATEGORIES) {
+    const art = packArt(id)!;
+    expect(art.collection).toBe(id);
+    expect(["mythic", "exotic", "class2500"]).not.toContain(art.rarity);
+  }
+  expect(packArt()?.collection).toBe("valves");
 });

@@ -28,10 +28,10 @@ type Framing = { span: number; cy: number };
 const FRAMES: Record<StageFocus, Framing> = {
   all: { span: R * 4.7, cy: -R * 0.78 },
   head: { span: R * 3.1, cy: -R * 1.25 },
-  talk: { span: R * 7.2, cy: -R * 0.95 },
+  talk: { span: R * 7.6, cy: -R * 0.6 },
 };
 /** Fireworks and beams go high: the view steps back while they play. */
-const ARRIVING: Framing = { span: R * 8.4, cy: -R * 2.7 };
+const ARRIVING: Framing = { span: R * 10.4, cy: -R * 1.6 };
 
 const SIDES: readonly LobbyFacing[] = ["down", "right", "up", "left"];
 const EMOTES: readonly LobbyEmote[] = ["wave", "cheer", "dance", "clap", "laugh", "thinking", "salute", "sleepy"];

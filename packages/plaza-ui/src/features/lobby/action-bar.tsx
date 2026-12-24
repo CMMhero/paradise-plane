@@ -16,7 +16,7 @@ export const ActionBar = forwardRef<HTMLElement, { children: ReactNode }>(functi
     <nav
       ref={ref}
       aria-label="Lobby actions"
-      className="pointer-events-auto flex max-w-full items-center overflow-x-auto rounded-2xl bg-surface-1/95 p-1 shadow-overlay-200"
+      className="pointer-events-auto flex max-w-full items-center overflow-x-auto rounded-2xl bg-surface-1/95 p-1 shadow-overlay-200 transition-opacity duration-200 focus-within:opacity-100! hover:opacity-100! has-aria-expanded:opacity-100! data-behind:opacity-55 motion-reduce:transition-none"
     >
       {children}
     </nav>

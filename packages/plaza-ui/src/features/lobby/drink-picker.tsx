@@ -141,7 +141,10 @@ export function DrinkPicker({ object, store, onPick, onClose }: Props) {
           role="menuitem"
           tabIndex={-1}
           aria-keyshortcuts={String(i + 1)}
-          onPointerEnter={() => setAt(i)}
+          // Only a mouse that moves picks: the row may open under one lying still.
+          onPointerMove={(event) => {
+            if (i !== at && (event.movementX !== 0 || event.movementY !== 0)) setAt(i);
+          }}
           onClick={() => pick(i)}
           className={cn(
             "flex h-15 w-[4.6rem] flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-11 font-medium outline-none",

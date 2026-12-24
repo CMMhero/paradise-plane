@@ -380,14 +380,24 @@ test("a borrowed zoom is the person's to change, is never saved, and gives the o
   expect(saved).toEqual([1.8]);
 });
 
-test("a panel docked on the right moves the room over at the same scale, and you stay left of it", () => {
-  const room = roomById("lounge");
-  const stage = { width: 1200, height: 700 };
-  const open = cameraFor(room, stage, { x: 1000, y: 300 }, 68, 2);
-  const docked = cameraFor(room, stage, { x: 1000, y: 300 }, 68, 2, 400);
-  expect(docked.scale).toBe(open.scale);
-  expect(roomToScreen(docked, 1000, 300).x).toBeLessThanOrEqual(800);
-  // At the room's right wall the wall meets the panel, not the stage's edge.
-  const wall = cameraFor(room, stage, { x: room.size.width, y: 300 }, 68, 2, 400);
-  expect(roomToScreen(wall, room.size.width, 300).x).toBeCloseTo(800);
+test("a card of any shape is filled: no strip beside or under the room at 100%", () => {
+  for (const id of ["lounge", "hallway", "warehouse", "library"] as const) {
+    const room = roomById(id);
+    for (const [width, height] of [
+      [520, 760],
+      [804, 760],
+      [1168, 760],
+      [1904, 1064],
+    ] as const)
+      for (const at of [
+        { x: 0, y: 0 },
+        { x: room.size.width, y: room.size.height },
+      ]) {
+        const camera = cameraFor(room, { width, height }, at);
+        expect(camera.x, id).toBeGreaterThanOrEqual(0);
+        expect(camera.y, id).toBeGreaterThanOrEqual(0);
+        expect(camera.x + width / camera.scale, id).toBeLessThanOrEqual(room.size.width + 0.01);
+        expect(camera.y + height / camera.scale, id).toBeLessThanOrEqual(room.size.height + 0.01);
+      }
+  }
 });

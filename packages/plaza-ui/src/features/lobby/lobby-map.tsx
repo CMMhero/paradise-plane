@@ -253,7 +253,10 @@ function MapSurface({
             className="group/room absolute rounded-md text-left outline-none"
             style={{ left: tile.x, top: tile.y - CAPTION, width: tile.w, height: tile.h + CAPTION }}
           >
-            <span className="flex items-center gap-1 text-12 leading-[18px]" style={{ height: CAPTION }}>
+            <span
+              className="absolute inset-x-0 top-0 flex items-center gap-1 text-12 leading-[18px]"
+              style={{ height: CAPTION }}
+            >
               <span
                 className={cn(
                   "min-w-0 truncate",
@@ -277,7 +280,7 @@ function MapSurface({
               <RoomThumb room={def} width={tile.w} height={tile.h} className="absolute inset-0" />
               <span
                 className={cn(
-                  "absolute inset-0 rounded-md group-hover/room:border-2 group-hover/room:border-accent-strong group-focus-visible/room:border-2 group-focus-visible/room:border-accent-strong group-focus-visible/room:bg-accent-primary/20",
+                  "absolute inset-0 rounded-md group-hover/room:border-2 group-hover/room:border-accent-strong group-focus-visible/room:border-2 group-focus-visible/room:border-accent-strong",
                   here ? "border-2 border-accent-strong" : "border border-black/20",
                 )}
               />

@@ -22,7 +22,7 @@ import {
 } from "@plaza/contracts";
 import { CardInspector, type Inspected } from "../../components/cards/card-inspector";
 import { finishLabel, RARE_GLOW, RARITY_INFO, RARITY_ORDER, type CardDef } from "../../components/cards/card-model";
-import { CARD_BY_ID, SERIES_1, CARD_TOTAL } from "../../components/cards/catalog";
+import { ACTIVE_CARDS, CARD_BY_ID, CARD_TOTAL } from "../../components/cards/catalog";
 import { chime, crackle, rip, riser, thump, unlockAudio, whoosh } from "../../components/cards/card-sounds";
 import { ParadiseMark } from "../../components/cards/paradise-mark";
 import { TcgCard } from "../../components/cards/tcg-card";
@@ -126,11 +126,16 @@ export function dealtCards(pulls: readonly Pull[]): Dealt[] {
   });
 }
 
-/** The art on the pack wrapper: the rarest valve. */
-function packArt(): CardDef | undefined {
-  return [...SERIES_1]
-    .filter((card) => card.collection === "valves")
-    .sort((a, b) => RARITY_ORDER.indexOf(b.rarity) - RARITY_ORDER.indexOf(a.rarity))[0];
+/**
+ * The art on the pack wrapper: the best card of the pack's own collection, a valve on a mixed one. Never above
+ * legendary, so the wrapper does not give the chase cards away.
+ */
+export function packArt(category?: PackCategory): CardDef | undefined {
+  const rank = (card: CardDef) => RARITY_ORDER.indexOf(card.rarity);
+  const top = RARITY_ORDER.indexOf("legendary");
+  return ACTIVE_CARDS.filter((card) => card.collection === (category ?? "valves") && rank(card) <= top).sort(
+    (a, b) => rank(b) - rank(a),
+  )[0];
 }
 
 const restart = (element: HTMLElement | null, className: string) => {
@@ -203,7 +208,7 @@ export function SealedPack({
   const ref = useRef<HTMLDivElement>(null);
   const tearRef = useRef<HTMLDivElement>(null);
   useTilt(ref, 0.6, !ripped);
-  const art = useMemo(() => packArt(), []);
+  const art = useMemo(() => packArt(category), [category]);
 
   const [clips] = useState(makeClips);
 
@@ -782,8 +787,8 @@ function Stage({
   else if (flow.phase === "summary" && !bonusShowing)
     shownHint = (
       <>
-        <b>Added to your collection book.</b>{" "}
-        {hasNextPack ? "Tap a card to look at it, or anywhere else for the next pack." : "Tap a card to look at it."}
+        <b>Added to your book.</b>{" "}
+        {hasNextPack ? "Tap a card to see it, or anywhere for the next pack." : "Tap a card to look at it."}
       </>
     );
   else if (topPull && flow.phase === "reveal") {

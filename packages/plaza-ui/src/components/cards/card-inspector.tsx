@@ -4,6 +4,7 @@ import { Dialog } from "radix-ui";
 import { Button } from "../ui/button";
 import { finishLabel, RARITY_INFO, serialText, type CardDef, type Finish, type Rarity } from "./card-model";
 import { fitCard, layoutOf } from "./card-fit";
+import { CARD_TOTAL } from "./catalog";
 import { TcgCard } from "./tcg-card";
 
 export type Inspected = {
@@ -57,7 +58,7 @@ export function CardInspector({
                 finish={inspected.finish}
                 serial={inspected.serial}
                 editions={inspected.editions}
-                total={inspected.total}
+                total={inspected.total ?? CARD_TOTAL}
                 tilt={1.2}
                 className="tcg-inspect"
               />

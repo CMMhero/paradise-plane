@@ -122,24 +122,21 @@ export function LiftPanel({ session, hud, today }: { session: Session; hud: Hud;
                   data-testid={`level-${level}`}
                   onClick={() => session.level(level)}
                   className={cn(
-                    "h-full min-h-11 w-full min-w-0 flex-col items-start justify-center gap-0 overflow-hidden rounded-md px-1.5 py-1 text-left text-11 whitespace-normal text-primary",
+                    "h-full min-h-11 w-full min-w-0 flex-col items-start justify-center gap-0 overflow-hidden rounded-md px-1.5 py-0.5 text-left text-11 leading-tight whitespace-normal text-primary",
                     hud.level === level ? "bg-accent-subtle ring-2 ring-accent-strong ring-inset" : "bg-layer-2",
                   )}
                 >
-                  <span className="w-full truncate text-secondary">
+                  <span className="w-full shrink-0 truncate text-secondary">
                     <b className="text-primary">{level}</b> · {limit}
                   </span>
                   {bay && (
                     <span
-                      className={cn(
-                        "line-clamp-2 w-full leading-tight",
-                        goods ? "font-medium" : "text-success-primary",
-                      )}
+                      className={cn("line-clamp-2 w-full shrink-0", goods ? "font-medium" : "text-success-primary")}
                     >
                       {goods ? goodsLine(goods) : "Free"}
                     </span>
                   )}
-                  {lot && <span className="w-full truncate text-secondary">Lot {lot}</span>}
+                  {lot && <span className="w-full shrink-0 truncate text-secondary">Lot {lot}</span>}
                 </Button>
               </div>
             );
@@ -196,7 +193,11 @@ export function Stick({ stick, onWake }: { stick: StickRef; onWake: () => void }
       onLostPointerCapture={release}
     >
       <span className="pointer-events-none absolute inset-2 rounded-full bg-layer-3" aria-hidden />
-      <span ref={knob} className="pointer-events-none size-14 rounded-full bg-inverse shadow-raised-200" aria-hidden />
+      <span
+        ref={knob}
+        className="pointer-events-none relative size-14 rounded-full bg-inverse shadow-raised-200"
+        aria-hidden
+      />
     </div>
   );
 }

@@ -489,17 +489,18 @@ export function richPaint(ctx: CanvasRenderingContext2D, options: RichOptions): 
   };
 
   const { shadows } = options;
-  const shadow = (x: number, y: number, w: number, h: number, lift = 4, round = false) => {
+  const shadow = (x: number, y: number, w: number, h: number, lift = 4, round = false, r: Radius = 4) => {
     if (shadows?.box({ x, y, w, h }, lift, round)) return;
     // In a lit room what is left hangs on the wall or is part of something: a short drop.
     const s = castShadow({ x, y, w, h }, shadows ? Math.min(lift, 3) : lift, shadows ? OVERHEAD : light);
     ctx.fillStyle = `rgba(36,22,60,${s.a * 0.36})`;
+    const corner = typeof r === "number" ? Math.max(s.r, r) : s.r;
     // Three faint steps outwards: a soft edge without a blur.
     for (const d of [-0.8, 0.4, 1.6]) {
       ctx.beginPath();
       const sw = Math.max(0, s.w + d * 2);
       const sh = Math.max(0, s.h + d * 2);
-      ctx.roundRect(s.x - d, s.y - d, sw, sh, Math.min(s.r + d, sw / 2, sh / 2));
+      ctx.roundRect(s.x - d, s.y - d, sw, sh, Math.min(corner + d, sw / 2, sh / 2));
       ctx.fill();
     }
   };
@@ -532,7 +533,7 @@ export function richPaint(ctx: CanvasRenderingContext2D, options: RichOptions): 
 
   const box = (x: number, y: number, w: number, h: number, fill: Fill, r: Radius = autoRadius(w, h), lift?: number) => {
     if (w <= 0 || h <= 0) return;
-    if (lift) shadow(x, y, w, h, lift);
+    if (lift) shadow(x, y, w, h, lift, false, r);
     volume(x, y, w, h, fill, r, false);
   };
 

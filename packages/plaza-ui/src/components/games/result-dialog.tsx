@@ -64,7 +64,7 @@ export function ResultDialog({
           </div>
         )}
         <div className="flex flex-col gap-2">
-          <GameXpNote xp={card.xp} pay={card.pay} xp_left={card.xp_left} />
+          <GameXpNote xp={card.xp} pay={card.pay} />
           <pre
             className="rounded-lg bg-layer-2 p-3 font-body text-13 leading-snug whitespace-pre-wrap"
             aria-label="Result to share"

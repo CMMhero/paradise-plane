@@ -11,24 +11,28 @@ import {
 } from "react";
 import { cn } from "../../lib/utils";
 import { PanelChromeContext } from "./panel-header";
-import { edgesOf, type Limits, type Rect } from "./stage-regions";
+import { CARD_GAP, type Limits, type Rect } from "./stage-regions";
 import { TOUCH_PANEL } from "./touch-panel";
 
-const SLIDE_MS = 240;
-const EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
+/** The canvas card and the panels move together: one length, one curve. */
+export const SLIDE_MS = 260;
+export const SLIDE_EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
 /** One press of an arrow key on the edge. */
 const KEY_STEP = 24;
 
-const calm = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+export const calm = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
 type Props = {
   /** Where it goes (stage-regions.ts), or null while it is closed. */
   rect: Rect | null;
-  stage: { width: number; height: number };
+  /** The whole row's width: it slides in from beyond its right end. */
+  rowWidth: number;
   limits: Limits;
   label: string;
   /** `side` for the panels, `map` for the map beside them. */
   part: "side" | "map";
+  /** An edge is being dragged: no glide after the pointer. */
+  still: boolean;
   expanded: boolean;
   /** Absent: it cannot get wider (the map over a panel in one column). */
   onExpand?: (expanded: boolean) => void;
@@ -40,12 +44,24 @@ type Props = {
 };
 
 /**
- * A panel docked in the stage: slides in from the right and out again with what it showed, glides
- * to its new place when a neighbour opens (only a transform moves, its content never reflows on the
- * way), and is as wide as you drag its left edge. The edge is a separator for the keyboard: arrows,
- * Home and End, Enter for the usual width.
+ * A card beside the canvas: the side panel or the map. It slides in from the right as the canvas gives
+ * way and out again with what it showed, glides to its new place when a neighbour opens (only a
+ * transform moves, its content never reflows on the way), and is as wide as you drag its left edge.
+ * The edge is a separator for the keyboard: arrows, Home and End, Enter for the usual width.
  */
-export function DockPanel({ rect, stage, limits, label, part, expanded, onExpand, onWidth, onUse, children }: Props) {
+export function DockPanel({
+  rect,
+  rowWidth,
+  limits,
+  label,
+  part,
+  still,
+  expanded,
+  onExpand,
+  onWidth,
+  onUse,
+  children,
+}: Props) {
   const ref = useRef<HTMLElement>(null);
   const open = rect !== null;
   const [mounted, setMounted] = useState(open);
@@ -55,7 +71,7 @@ export function DockPanel({ rect, stage, limits, label, part, expanded, onExpand
   if (open) last.current = { rect, children };
   const at = last.current.rect;
 
-  const drag = useRef<{ x: number; width: number } | null>(null);
+  const drag = useRef<{ x: number; width: number; moved: boolean } | null>(null);
   const [dragging, setDragging] = useState(false);
 
   // In from the right edge, out to it.
@@ -65,15 +81,16 @@ export function DockPanel({ rect, stage, limits, label, part, expanded, onExpand
     if (open) el.removeAttribute("inert");
     // Not reachable on its way out; focus inside falls back to the room.
     else el.setAttribute("inert", "");
-    const away = { transform: "translate3d(2.5rem, 0, 0)", opacity: 0 };
-    const home = { transform: "none", opacity: 1 };
+    const from = last.current.rect;
+    const away = { transform: `translate3d(${rowWidth - (from?.x ?? 0)}px, 0, 0)` };
+    const home = { transform: "none" };
     if (calm() || typeof el.animate !== "function") {
       if (!open) setMounted(false);
       return;
     }
     const run = el.animate(open ? [away, home] : [home, away], {
-      duration: open ? SLIDE_MS : SLIDE_MS * 0.7,
-      easing: EASE,
+      duration: SLIDE_MS,
+      easing: SLIDE_EASE,
       fill: open ? "none" : "forwards",
     });
     if (!open) run.onfinish = () => setMounted(false);
@@ -83,27 +100,31 @@ export function DockPanel({ rect, stage, limits, label, part, expanded, onExpand
       run.finished?.catch(() => {});
       run.cancel();
     };
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- where it slides from is read as it starts
   }, [open, mounted]);
 
-  // A neighbour opened or closed, or it moved over or under one: from the old place to the new one.
+  // Another width, or a neighbour opened or closed: its left edge, which the canvas's right edge meets, glides over.
   const was = useRef<Rect | null>(null);
-  const x = rect ? rect.x + rect.width : 0;
+  const x = rect?.x ?? 0;
   const y = rect?.y ?? 0;
+  const row = useRef(rowWidth);
   useLayoutEffect(() => {
     const before = was.current;
+    const resized = row.current !== rowWidth;
     was.current = rect;
+    row.current = rowWidth;
     const el = ref.current;
-    if (!before || !rect || !el || drag.current || calm() || typeof el.animate !== "function") return;
-    const dx = before.x + before.width - x;
+    // A dragged edge or a resized window: it moves with the pointer, not after it.
+    if (!before || !rect || !el || resized || still || calm() || typeof el.animate !== "function") return;
+    const dx = before.x - x;
     const dy = before.y - y;
-    // A resized window or a dragged neighbour moves with the pointer, not after it.
-    if (Math.abs(dx) + Math.abs(dy) < 48) return;
+    if (dx === 0 && dy === 0) return;
     el.animate([{ transform: `translate3d(${dx}px, ${dy}px, 0)` }, { transform: "none" }], {
       duration: SLIDE_MS,
-      easing: EASE,
+      easing: SLIDE_EASE,
     });
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- its place, not the object
-  }, [x, y, open]);
+  }, [x, y, open, rowWidth]);
 
   /** Offered while there is something to gain. */
   const grows = expanded || limits.max - (rect?.width ?? 0) >= KEY_STEP * 2;
@@ -131,14 +152,17 @@ export function DockPanel({ rect, stage, limits, label, part, expanded, onExpand
   if (!mounted || !at) return null;
 
   const onMove = (event: ReactPointerEvent) => {
-    if (drag.current) setWidth(drag.current.width + drag.current.x - event.clientX, false);
+    const from = drag.current;
+    if (!from || (!from.moved && Math.abs(event.clientX - from.x) < 3)) return;
+    from.moved = true;
+    setWidth(from.width + from.x - event.clientX, false);
   };
   const onUp = (event: ReactPointerEvent) => {
     const from = drag.current;
     if (!from) return;
     drag.current = null;
     setDragging(false);
-    if (Math.abs(event.clientX - from.x) > 2) setWidth(from.width + from.x - event.clientX, true);
+    if (from.moved) setWidth(from.width + from.x - event.clientX, true);
   };
   const onKey = (event: KeyboardEvent) => {
     const next =
@@ -164,13 +188,18 @@ export function DockPanel({ rect, stage, limits, label, part, expanded, onExpand
       aria-label={label}
       data-lobby-side={part === "side" ? "" : undefined}
       data-lobby-map={part === "map" ? "docked" : undefined}
-      className={cn("absolute z-20 flex flex-col rounded-2xl bg-surface-1 shadow-overlay-200", TOUCH_PANEL)}
-      style={edgesOf(at, stage)}
+      className={cn(
+        "absolute flex flex-col rounded-xl border border-subtle bg-surface-1",
+        // The map comes out from behind the panel.
+        part === "side" ? "z-20" : "z-10",
+        TOUCH_PANEL,
+      )}
+      style={{ left: at.x, top: at.y, width: at.width, height: at.height }}
       onPointerDownCapture={onUse}
       onFocusCapture={onUse}
     >
       <PanelChromeContext.Provider value={chrome}>
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl">
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[inherit]">
           {open ? children : last.current.children}
         </div>
       </PanelChromeContext.Provider>
@@ -184,11 +213,12 @@ export function DockPanel({ rect, stage, limits, label, part, expanded, onExpand
           aria-valuemax={limits.max}
           tabIndex={0}
           data-dragging={dragging || undefined}
-          className="group/edge absolute inset-y-0 -left-1.5 flex w-3 cursor-col-resize touch-none items-center justify-center outline-none"
+          className="group/edge absolute inset-y-0 flex cursor-col-resize touch-none items-center justify-center outline-none"
+          style={{ width: CARD_GAP, left: -CARD_GAP - 1 }}
           onPointerDown={(event) => {
             if (event.button !== 0) return;
             event.preventDefault();
-            drag.current = { x: event.clientX, width };
+            drag.current = { x: event.clientX, width, moved: false };
             setDragging(true);
             event.currentTarget.setPointerCapture?.(event.pointerId);
           }}

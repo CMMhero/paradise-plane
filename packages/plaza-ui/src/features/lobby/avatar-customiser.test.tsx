@@ -77,7 +77,6 @@ beforeAll(() => {
     HTMLFormElement: window.HTMLFormElement,
     HTMLButtonElement: window.HTMLButtonElement,
     KeyboardEvent: window.KeyboardEvent,
-    Element: window.Element,
     SVGElement: window.SVGElement,
     MutationObserver: window.MutationObserver,
     NodeFilter: window.NodeFilter,

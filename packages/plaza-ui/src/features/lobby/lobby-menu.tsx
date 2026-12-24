@@ -3,7 +3,7 @@ import { useId, useMemo, useRef, useState, type KeyboardEvent, type ReactElement
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "../../components/ui/popover";
-import { Hint } from "../../components/ui/tooltip";
+import { Tooltip, TooltipContent, TooltipTrigger } from "../../components/ui/tooltip";
 import { cn } from "../../lib/utils";
 import { matchesQuery } from "./map-model";
 import { nextRow } from "./menu-nav";
@@ -235,12 +235,16 @@ export function LobbyMenu({
   className?: string;
   children: ReactElement;
 } & Parameters<typeof MenuBody>[0]) {
+  const [tip, setTip] = useState(false);
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
-      {/* No tooltip over the menu it opened. */}
-      <Hint label={open ? null : hint}>
-        <PopoverTrigger asChild>{children}</PopoverTrigger>
-      </Hint>
+      {/* No tooltip over the menu it opened; the button stays the same element, so it keeps its focus and place. */}
+      <Tooltip open={tip && !open} onOpenChange={setTip}>
+        <TooltipTrigger asChild>
+          <PopoverTrigger asChild>{children}</PopoverTrigger>
+        </TooltipTrigger>
+        <TooltipContent>{hint}</TooltipContent>
+      </Tooltip>
       <PopoverContent
         side={side}
         align={align}

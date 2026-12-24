@@ -316,6 +316,24 @@ describe("what E and the big button do first", () => {
     expect(targetAtTap(list, train.place, 1)?.kind).not.toBe("train");
   });
 
+  test("in the lounge, facing the sofa sits you down, and facing the display case beside it opens that", () => {
+    const lounge = roomById("lounge");
+    const sofa = lounge.seats.find((seat) => seat.id === "sofa-top-1")!;
+    const vitrine = lounge.objects.find((object) => object.bind === "vitrine")!;
+    // Everywhere between the two where both are on offer.
+    for (let x = sofa.x - 50; x < sofa.x - 10; x += 5)
+      for (const y of [sofa.y, sofa.y + 14, sofa.y + 26]) {
+        const pos = { x, y };
+        const list = collectTargets(base({ room: lounge, pos }));
+        const picked = (facing: "left" | "right", prev: string | null = null) =>
+          list.find((target) => target.id === selectTarget(prev, list, pos, facing))!;
+        if (Math.hypot(sofa.x - x, sofa.y - y) < 48) expect(picked("right").kind, `${x},${y}`).toBe("seat");
+        expect(picked("left").kind, `${x},${y}`).not.toBe("seat");
+        // Also with the case already picked.
+        if (x > sofa.x - 40) expect(picked("right", `object:${vitrine.id}`).kind, `${x},${y}`).toBe("seat");
+      }
+  });
+
   test("of two things as near, the one you look at", () => {
     const pets = [
       { id: "left", name: "Left", x: spot.x - 40, y: spot.y },

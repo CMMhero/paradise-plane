@@ -59,7 +59,7 @@ export const XpFactors = z.object({
   stale_pct: z.int().nonnegative(),
   /**
    * Set on an approver's or rejecter's row that was paid for reviewing the item (2.47): what they did before
-   * deciding, the percent it added to a plain decision, the XP that made (counted against the week's cap) and
+   * deciding, the percent it added to a plain decision, the XP that made (counted against `REVIEW_WEEKLY_CAP`) and
    * the part that came from a comment or file, which is not paid again as a comment.
    */
   review: z
@@ -197,7 +197,7 @@ export const CLASS_FLOORS = [0, 50, 180, 450, 1200, 3500] as const;
 /**
  * The Plaza level: level XP on a power curve. Level XP is work XP (counted ledger rows by `day`) plus what
  * achievement tiers paid (`ACHIEVEMENT_TIER_XP`, by award date) plus what finished daily games paid
- * (`gameXpFor`), all earned in one calendar year (Asia/Jakarta). It starts again on 1 January;
+ * (`game-performance.ts`), all earned in one calendar year (Asia/Jakarta). It starts again on 1 January;
  * cosmetics unlocked by level keep the highest level reached in any year.
  *
  * Reaching level `n` takes `2 × (n^2.5 − 1)` level XP in total, rounded: level 2 is 9 XP (one hour of
@@ -230,28 +230,13 @@ export function levelForXp(xp: number): number {
 
 /**
  * Level XP a finished daily game pays (2.46): a win pays `GAME_WIN_XP_MIN` to `GAME_WIN_XP_MAX` by how
- * well it was played (`game-performance.ts`), a finished play without a win `GAME_LOSS_XP`. At most
- * `GAME_XP_DAILY_CAP` in a Jakarta day and `GAME_XP_WEEKLY_CAP` in an office week (Monday to Sunday).
- * One play per game per day (the engine's key) caps each game at one paid result a day.
- *
- * XP found in packs (2.47, `coin-income.ts`) shares the week's cap, so play as a whole never pays more than
- * `GAME_XP_WEEKLY_CAP` a week. It leaves the day's game cap alone: a lucky pack never costs a game its XP today.
+ * well it was played (`game-performance.ts`), a finished play without a win `GAME_LOSS_XP`. Every finished
+ * game pays in full, every day (user decision 2026-12-24; it was at most 12 a day and 40 a week before).
+ * One play per game per day (the engine's key) is the only limit, so a game cannot be repeated for XP.
  */
 export const GAME_WIN_XP_MIN = 2;
 export const GAME_WIN_XP_MAX = 6;
 export const GAME_LOSS_XP = 1;
-export const GAME_XP_DAILY_CAP = 12;
-export const GAME_XP_WEEKLY_CAP = 40;
-
-/** What is left to earn today after `dayXp` today and `weekXp` this office week (today included). */
-export const gameXpLeft = (dayXp: number, weekXp: number): { today: number; week: number } => {
-  const week = Math.max(0, GAME_XP_WEEKLY_CAP - weekXp);
-  return { today: Math.max(0, Math.min(week, GAME_XP_DAILY_CAP - dayXp)), week };
-};
-
-/** What a play worth `worth` pays after `dayXp` today and `weekXp` this office week (today included). */
-export const gameXpFor = (worth: number, dayXp: number, weekXp = dayXp): number =>
-  Math.min(worth, gameXpLeft(dayXp, weekXp).today);
 
 /** Monday (`YYYY-MM-DD`) of the office week a `YYYY-MM-DD` day is in. */
 export function weekStartOf(day: string): string {

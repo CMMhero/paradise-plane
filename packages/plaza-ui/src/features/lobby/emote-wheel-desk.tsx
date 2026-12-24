@@ -105,16 +105,19 @@ export function useDeskWheel(args: Args) {
     const { stage, favourites, around } = live.current;
     const frame = stage.current?.getBoundingClientRect();
     if (!frame) return;
+    // The panels stand beside the room: the wheel stays over the room itself.
+    const room = (stage.current?.querySelector("[data-lobby-room]")?.parentElement ??
+      stage.current)!.getBoundingClientRect();
     const pointer = mouse.current;
     const centre =
       pointer && (pointer.onRoom || by === "button")
         ? { x: pointer.x, y: pointer.y }
-        : (around() ?? { x: frame.left + frame.width / 2, y: frame.top + frame.height / 2 });
+        : (around() ?? { x: room.left + room.width / 2, y: room.top + room.height / 2 });
     const bounds: Rect = {
-      left: Math.max(frame.left, 0) + EDGE,
-      top: Math.max(frame.top, 0) + EDGE,
-      right: Math.min(frame.right, window.innerWidth) - EDGE,
-      bottom: Math.min(frame.bottom, window.innerHeight) - EDGE,
+      left: Math.max(room.left, 0) + EDGE,
+      top: Math.max(room.top, 0) + EDGE,
+      right: Math.min(room.right, window.innerWidth) - EDGE,
+      bottom: Math.min(room.bottom, window.innerHeight) - EDGE,
     };
     const layout = deskWheelLayout(favourites.length + 1, bounds, centre);
     const left = layout.cx - layout.outer;

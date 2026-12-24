@@ -97,7 +97,7 @@ import { LookFrame } from "./look-frame";
 import { guardLook } from "./look-guard";
 import { edit, redo, startHistory, undo } from "./look-history";
 import { LookStage, type StageFocus } from "./look-stage";
-import { PanelHeader } from "./panel-header";
+import { PanelChromeContext, PanelHeader } from "./panel-header";
 import { TOUCH_PANEL } from "./touch-panel";
 import { maskInSlot, maskTakesColour } from "./figure-masks";
 import { coatName } from "./figure-pets-coats";
@@ -1388,13 +1388,23 @@ export function AvatarCustomiser({
             data-lobby-app
             data-look-studio
             aria-describedby={undefined}
+            // Focus on the studio itself: on its first button a tooltip would open, and take the first Esc.
+            onOpenAutoFocus={(event) => {
+              event.preventDefault();
+              (event.currentTarget as HTMLElement | null)?.focus({ preventScroll: true });
+            }}
+            // A tooltip under the mouse takes Esc for itself; it leaves the studio all the same.
+            onKeyDownCapture={(event) => {
+              if (event.key === "Escape" && event.currentTarget.contains(event.target as Node)) setStudio(false);
+            }}
             className={cn(
               "fixed inset-0 z-50 flex h-dvh w-screen flex-col bg-surface-1 pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] text-primary outline-none",
               TOUCH_PANEL,
             )}
           >
             <DialogTitle className="sr-only">Look studio</DialogTitle>
-            {editor}
+            {/* The docked column's "Make wider" means nothing here. */}
+            <PanelChromeContext.Provider value={null}>{editor}</PanelChromeContext.Provider>
           </DialogPrimitive.Content>
         </DialogPortal>
       </Dialog>

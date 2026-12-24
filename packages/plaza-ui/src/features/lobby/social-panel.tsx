@@ -83,16 +83,13 @@ export function SocialPanel({
       >
         <TabsList
           aria-label="Chat, messages and people"
-          className={cn(
-            "mr-1 grid min-w-0 flex-1 overflow-visible sm:w-full",
-            messages ? "grid-cols-[1fr_auto_auto]" : "grid-cols-2",
-          )}
+          className={cn("mr-1 flex min-w-0 flex-1 overflow-visible sm:w-full")}
         >
           {tabs.map((id) => (
             <TabsTrigger
               key={id}
               value={id}
-              className="min-w-0 gap-1 px-2 text-13 sm:h-9 sm:flex-1 pointer-coarse:h-11 sm:pointer-coarse:h-11"
+              className="min-w-0 gap-1 px-2 text-13 sm:h-9 flex-auto sm:flex-auto pointer-coarse:h-11 sm:pointer-coarse:h-11"
             >
               <span className="truncate">{SOCIAL_TAB_LABEL[id]}</span>
               {id === "people" ? (

@@ -56,6 +56,7 @@ import { useInboxUnread } from "./boards/inbox-panel";
 import { lobbyTool, useLobbyTools, WorkPanel, type ToolSection } from "./boards/work-panel";
 import { computerAt } from "./boards/screen-tabs";
 import { createPanStore, createZoomStore, readZoom, stepZoom } from "./camera";
+import { CanvasCard } from "./canvas-card";
 import { ChatBox } from "./chat-box";
 import { DockPanel } from "./dock-panel";
 import { MessageToast, useMessageToast } from "./dm/dm-toast";
@@ -72,6 +73,7 @@ import { InteractPrompt } from "./interact-prompt";
 import { createInteractStore } from "./interact-store";
 import { cycle, type InteractTarget } from "./interact-targets";
 import {
+  BAR_INSET,
   DOOR_RANGE,
   LobbyCanvas,
   queueInteraction,
@@ -164,7 +166,7 @@ import { lobbySession, useHoldLobby, useLobbyEvents, useLobbyView, useReadingCha
 import { useFullscreen } from "./use-fullscreen";
 import { TouchActions } from "./touch-actions";
 import { actionsLayout, joystickLayout } from "./touch-layout";
-import { overFree, readWidths, saveWidths, stageRegions, type PanelGroup, type SizedPart } from "./stage-regions";
+import { overBar, readWidths, saveWidths, stageRegions, type PanelGroup, type SizedPart } from "./stage-regions";
 import { useStageLayout } from "./use-stage-layout";
 import { aquariumRefusal } from "./aquarium-feeds";
 import { nearestRestSeat, objectAction, objectHandler, pickInteraction } from "./world-objects";
@@ -184,6 +186,8 @@ const WATCH_ZOOM = 1.35;
 const BAR_SPACE = "calc(4.25rem + env(safe-area-inset-bottom))";
 /** `BAR_SPACE` without the safe area, in CSS pixels, for layout maths. */
 const BAR_PX = 68;
+/** Round the cards in full screen. */
+const FULL_MARGIN = 8;
 /** An element's width as it changes, for laying the joystick out beside the action bar. */
 function useWidth(ref: RefObject<HTMLElement | null>): number {
   const [width, setWidth] = useState(0);
@@ -307,7 +311,9 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
   useOfficeWeather();
   const session = lobbySession();
   const room = roomById(view.room);
+  /** The whole row (canvas, map, panel), and the canvas card in it with everything over the room. */
   const stageRef = useRef<HTMLDivElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
   const layout = useStageLayout(stageRef);
   // Set below, once the layers it closes exist.
   const closeTopRef = useRef<() => boolean>(() => false);
@@ -382,27 +388,27 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
   // A tap on the room (or anywhere off the picker) puts the emote picker away; its bar button toggles it.
   useOutsideClose(pickerRef, () => setPicker(false), { active: picker, ignore: "[data-emote-toggle]" });
   const barWidth = useWidth(barRef);
-  const joystick = joystickLayout({ width: layout.width, height: layout.height }, barWidth, fullscreen.on);
   const group = panel ? groupOf(panel) : null;
-  /** Who gets which part of the stage. */
+  const cinema = useSyncExternalStore(subscribeCinema, cinemaState, cinemaState);
+  /** Who gets which part of the row (stage-regions.ts): panels stand beside the canvas, never over it. */
   const regions = stageRegions({
     width: layout.width,
     height: layout.height,
+    // Full screen has no page round the cards; cinematic mode is all room.
+    margin: fullscreen.on && layout.side && !(cinema.on && !panel && !mapOpen) ? FULL_MARGIN : 0,
     side: layout.side,
     panel: group && { group, width: widths[group] ?? null, expanded: expanded === "panel" },
     map: mapOpen ? { width: widths.map ?? null, expanded: expanded === "map" } : null,
   });
-  /** Taken from the right of the room by what is docked there, CSS pixels. */
-  const dockedWidth = layout.side ? layout.width - regions.free.width : 0;
+  const canvas = regions.canvas;
+  const joystick = joystickLayout(canvas, barWidth, fullscreen.on);
+  const touchActions = actionsLayout(joystick, fullscreen.on);
+  /** A panel's edge is under the pointer: the cards follow it instead of gliding. */
+  const [dragging, setDragging] = useState(false);
   const mapDialog = regions.mapAs === "dialog";
-  const thumbs = actionsLayout(joystick, fullscreen.on);
-  const touchActions = {
-    ...thumbs,
-    right: thumbs.right + dockedWidth,
-    css: { ...thumbs.css, right: `calc(${dockedWidth}px + ${thumbs.css.right})` },
-  };
   const resize = (part: SizedPart) => (width: number | null, done: boolean) => {
     setExpanded(null);
+    setDragging(!done);
     const next = { ...widths, [part]: width ?? undefined };
     setWidths(next);
     if (done) saveWidths(view.you, next);
@@ -637,7 +643,6 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [golfing]);
   // Cinematic mode (cinema.ts) and the camera on someone else (camera-watch.ts).
-  const cinema = useSyncExternalStore(subscribeCinema, cinemaState, cinemaState);
   const watched = useSyncExternalStore(subscribeWatch, watchNow, () => null);
   const gone = useSyncExternalStore(subscribeWatch, watchGone, () => null);
   useEffect(() => loadCinema(view.you), [view.you]);
@@ -704,6 +709,22 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
     },
     [],
   );
+  // Standing behind the bar at the foot of the room: it lets you through.
+  useEffect(() => {
+    if (layout.coarse) return;
+    const timer = window.setInterval(() => {
+      const bar = barRef.current;
+      const seen = interactStore.view();
+      if (!bar || !seen) return;
+      const at = seen.self && seen.project(seen.self);
+      const behind =
+        at !== null &&
+        at.y > seen.stage.height - BAR_PX + 8 &&
+        Math.abs(at.x - seen.stage.width / 2) < bar.offsetWidth / 2 + 16;
+      bar.toggleAttribute("data-behind", behind);
+    }, 200);
+    return () => window.clearInterval(timer);
+  }, [layout.coarse, interactStore]);
   /** Someone on your back, or whose back you are on. */
   const riderOnYou = view.people.find((person) => person.riding === view.you) ?? null;
   const carrier = me?.riding ? (view.people.find((person) => person.sub === me.riding) ?? null) : null;
@@ -1214,7 +1235,7 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
   };
   // X: a tap opens the picker, held it opens the wheel round the pointer (or round you).
   const wheel = useDeskWheel({
-    stage: stageRef,
+    stage: cardRef,
     favourites,
     disabled,
     around: () => {
@@ -1620,8 +1641,6 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
   const fullSheet = sheet && sheetSnap === "full";
   /** Chat and things in the room open half way, with the room in view above them. */
   const sheetStart: Snap = wide || socialTab === "messages" ? "full" : "half";
-  /** How far from the right the room's own overlays stay: clear of what is docked there. */
-  const clearRight = dockedWidth > 0 ? `calc(${dockedWidth + 4}px + env(safe-area-inset-right, 0px))` : "0.75rem";
   /** Above the thumb stick and the action buttons on a touch screen, else above the bar. */
   const dockBottom = layout.coarse ? touchActions.clearBottom : BAR_SPACE;
 
@@ -1673,277 +1692,102 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
       <div
         ref={stageRef}
         data-fullscreen={fullscreen.on || undefined}
-        data-cinema={bare || undefined}
         className={cn(
-          "relative isolate overflow-hidden bg-[#1c1f26] text-primary",
-          fullscreen.on ? "fixed inset-0 z-40 h-dvh w-screen" : "rounded-xl",
+          "relative isolate overflow-hidden text-primary",
+          fullscreen.on && "fixed inset-0 z-40 h-dvh w-screen bg-canvas",
         )}
         style={fullscreen.on ? undefined : { height: layout.fillHeight }}
       >
-        <LobbyCanvas
-          room={room}
-          stateRef={session.state}
-          controls={controlsRef}
-          counts={counts}
-          onWalk={(intent, dt) => session.walk(intent, dt)}
-          onSit={(seatId) => publish({ kind: "sit", seat: seatId })}
-          onDoor={(door) => session.enterDoor(door.id)}
-          offers={offers}
-          isTravelling={() => session.getView().travelling}
-          onLift={(object, floor) => session.rideLift(object, floor)}
-          interact={interactStore}
-          ringHidden={
-            wheel.open ||
-            golfing ||
-            covered ||
-            liftOpen !== null ||
-            interactWith !== null ||
-            help ||
-            picker ||
-            roomsOpen
-          }
-          covered={fullSheet}
-          insetRight={dockedWidth}
-          zoom={zoom}
-          pan={pan}
-          onPersonTap={(sub, at) => {
-            const person = session.state.current.people.get(sub)?.person;
-            if (person && cinema.on) watchPerson(sub === view.you ? null : { sub, name: person.name });
-            else if (person) setInteractWith({ sub, name: person.name, at });
-          }}
-          onInteract={(sub, action) => publish({ kind: "interact", to: sub, action })}
-          onUseObject={useObject}
-          onSelfDoubleTap={() => jump({ onRoom: true })}
-          onTarget={activate}
-          isAdmin={isAdmin}
-          locate={(sub) => {
-            const person = onlineRef.current.find((one) => one.sub === sub);
-            return person ? { room: person.room, away: person.away || person.idle } : null;
-          }}
-        />
-
-        <InteractPrompt
-          store={interactStore}
-          hidden={
-            layout.coarse ||
-            wheel.open ||
-            golfing ||
-            covered ||
-            liftOpen !== null ||
-            drinkAt !== null ||
-            interactWith !== null ||
-            help ||
-            picker ||
-            roomsOpen ||
-            view.travelling
-          }
-          onActivate={activate}
-        />
-
-        <LobbyHud
-          room={room}
-          count={view.people.length}
-          link={view.link}
-          hints={hints}
-          bottom={dockBottom}
-          clearLeft="0.75rem"
-          clearRight={clearRight}
-          zoom={zoom}
-          pan={pan}
-          fullscreen={fullscreen}
-          rooms={{ open: roomsOpen, onOpenChange: setRoomsOpen, counts, onPick: pickRoom }}
-          toast={toast ?? (statusText || null)}
-          toastOnTop={layout.coarse}
-          lifted={golfing && !sheet}
-          // One at a time, what needs an answer first.
-          chips={
-            askShown ? (
-              <AskChip
-                key={`${askShown.by}:${askShown.at}`}
-                what={askShown.what}
-                byName={askShown.byName}
-                at={askShown.at}
-                onAccept={() => answerAsk(askShown, true)}
-                onDecline={() => answerAsk(askShown, false)}
-                onExpire={() => setAsk(null)}
-              />
-            ) : inviteShown ? (
-              <InviteChip
-                byName={inviteShown.byName}
-                roomName={roomById(inviteShown.room).name}
-                onGo={() => {
-                  setInvite(null);
-                  stopFollow("asked");
-                  startWalk({ room: inviteShown.room, at: null, label: roomById(inviteShown.room).name });
-                }}
-                onDismiss={() => setInvite(null)}
-              />
-            ) : watched ? (
-              <WatchChip name={watched.name} onStop={() => watchPerson(null)} />
-            ) : goneChip ? (
-              goneChip
-            ) : ride ? (
-              <RideChip name={ride.name} riding={ride.riding} onEnd={endRide} />
-            ) : (
-              following && <FollowChip name={following.name} onStop={() => stopFollow("asked")} />
-            )
-          }
-          // The minimap sits under the room chip, clear of the chat panel, the prompt and the action bar.
-          corner={
-            // Not over the course: the tee can lie right under it.
-            !golfing &&
-            // The whole map is beside it already.
-            !mapDocked && (
-              <Minimap
-                room={room}
-                stateRef={session.state}
-                defaultOpen={!layout.coarse}
-                onOpenMap={toggleMap}
-                onWalkTo={walkToPoint}
-              />
-            )
-          }
-          todayBlocks={focus.data?.today.blocks ?? null}
-        />
-
-        <ShowcaseInspector />
-        <HeldCardInspector />
-        <LobbyMap open={mapDialog} onClose={closeMap} {...mapData} />
-        <PhotoInvitePrompt />
-        {interactWith && (
-          <PersonCard
-            sub={interactWith.sub}
-            name={interactWith.name}
-            person={onlineList.find((person) => person.sub === interactWith.sub) ?? null}
-            at={interactWith.at}
-            bottomInset={BAR_PX}
-            canInteract={!disabled}
-            canModerate={isAdmin}
-            self={interactWith.sub === view.you}
-            hasShowcase={(session.state.current.people.get(interactWith.sub)?.person.showcase?.length ?? 0) > 0}
-            heldCard={heldCardInfo(session.state.current.people.get(interactWith.sub)?.person.card)}
-            onInteract={(action) => {
-              // Out of reach, you walk up first and it is sent on arrival (see `queueInteraction`).
-              queueInteraction(controlsRef.current, interactWith.sub, action);
-              closeCard();
-            }}
-            together={
-              interactWith.sub === view.you
-                ? null
-                : {
-                    following: following?.sub === interactWith.sub,
-                    carrying: riderOnYou?.sub === interactWith.sub || carrier?.sub === interactWith.sub,
-                    carriesYou: carrier?.sub === interactWith.sub,
-                    canCarry: ride === null,
-                    followsYou: cardPerson?.following?.sub === view.you,
-                    train: cardTrain !== null && !cardTrain.includes(view.you ?? ""),
-                    item: inventoryItem(me?.carry),
-                    watched: cardPerson ? watched?.sub === interactWith.sub : undefined,
-                    onAct: (act) => {
-                      const { sub, name: theirs } = interactWith;
-                      closeCard();
-                      if (act === "watch" || act === "unwatch")
-                        return void watchPerson(act === "watch" ? { sub, name: theirs } : null);
-                      if (act === "unfollow") return void stopFollow("asked");
-                      if (act === "end_ride") return endRide();
-                      if (act === "show_item") return queueInteraction(controlsRef.current, sub, "show");
-                      if (act === "join_train") {
-                        const leader = cardTrain?.[0] ?? sub;
-                        return joinTrain(leader, view.people.find((one) => one.sub === leader)?.name ?? theirs);
-                      }
-                      if (act === "follow") {
-                        if (isRiding) endRide();
-                        cancelJourney();
-                        return startFollow(sub, theirs);
-                      }
-                      publish({ kind: "command", command: { cmd: act === "carry" ? "carry" : "follow-me", sub } });
-                    },
-                  }
+        <CanvasCard
+          ref={cardRef}
+          rect={canvas}
+          row={layout}
+          still={dragging}
+          bare={bare}
+          square={fullscreen.on && canvas.x === 0}
+        >
+          <LobbyCanvas
+            room={room}
+            stateRef={session.state}
+            controls={controlsRef}
+            counts={counts}
+            onWalk={(intent, dt) => session.walk(intent, dt)}
+            onSit={(seatId) => publish({ kind: "sit", seat: seatId })}
+            onDoor={(door) => session.enterDoor(door.id)}
+            offers={offers}
+            isTravelling={() => session.getView().travelling}
+            onLift={(object, floor) => session.rideLift(object, floor)}
+            interact={interactStore}
+            ringHidden={
+              wheel.open ||
+              golfing ||
+              covered ||
+              liftOpen !== null ||
+              interactWith !== null ||
+              help ||
+              picker ||
+              roomsOpen
             }
-            onClose={closeCard}
-          />
-        )}
-        {/* Never over a full-height sheet's header (its close button): the bar's badge counts it. */}
-        {messageToast.toast && !fullSheet && (
-          <PeopleStyles subs={[messageToast.toast.sub]}>
-            <MessageToast
-              clearRight={dockedWidth > 0 ? clearRight : null}
-              message={messageToast.toast}
-              online={onlineList.find((person) => person.sub === messageToast.toast?.sub) ?? null}
-              onOpen={() => messagePerson?.(messageToast.toast!.sub)}
-              onDismiss={messageToast.dismiss}
-            />
-          </PeopleStyles>
-        )}
-
-        {/* Under a sheet the room is out of reach: the stick goes away and lets go. */}
-        {layout.coarse && !sheet && !golfing && (
-          <Joystick
-            onSteer={(vector) => {
-              controlsRef.current.joy = vector;
-            }}
-            layout={joystick}
-          />
-        )}
-        {layout.coarse && !sheet && !golfing && (
-          <TouchActions
-            layout={touchActions}
-            stage={layout}
-            store={interactStore}
-            onActivate={activate}
-            onPerson={openCard}
-            onJump={() => (isRiding ? endRide() : jump({ onRoom: true }))}
-            onEmote={() => setPicker((open) => !open)}
-            favourites={favourites}
-            emotesDisabled={disabled}
-            onPlayEmote={playEmote}
-            ride={ride}
-            onEndRide={endRide}
-          />
-        )}
-
-        {view.phase === "full" && (
-          <div className="absolute inset-0 z-10 grid place-items-center bg-surface-1/90 p-6 text-center" role="status">
-            <div className="flex flex-col items-center gap-3">
-              <p className="text-16 font-semibold">{room.name} is full right now.</p>
-              <Button className="h-11" onClick={() => session.pickRoom(otherRoom)}>
-                Go to the {roomById(otherRoom).name}
-              </Button>
-            </div>
-          </div>
-        )}
-
-        {/* Walking through a door: the room fades out until the next one arrives. */}
-        <div
-          aria-hidden
-          data-cinema-keep
-          className={cn(
-            "pointer-events-none absolute inset-0 z-10 bg-[#1c1f26] transition-opacity duration-200 motion-reduce:transition-none",
-            view.travelling ? "opacity-100" : "opacity-0",
-          )}
-        />
-
-        {bare && (
-          <CinemaControl
-            stage={stageRef}
-            people={cameraPeople}
+            covered={fullSheet}
+            targetWidth={layout.side ? canvas.width : 0}
+            // On a desk the room fills its card and the bar floats over it; a phone keeps its thumbs off the room.
+            insetBottom={layout.coarse || golfing ? BAR_INSET : 0}
             zoom={zoom}
             pan={pan}
-            onFree={() => {
-              // Where the camera looks now, as a drag would leave it (`cameraCentre`).
-              const seen = interactStore.view();
-              if (!seen || pan.get()) return;
-              const corner = seen.project({ x: 0, y: 0 });
-              pan.set({
-                x: (seen.stage.width / 2 - corner.x) / seen.scale,
-                y: ((seen.stage.height - BAR_PX) / 2 - corner.y) / seen.scale,
-              });
+            onPersonTap={(sub, at) => {
+              const person = session.state.current.people.get(sub)?.person;
+              if (person && cinema.on) watchPerson(sub === view.you ? null : { sub, name: person.name });
+              else if (person) setInteractWith({ sub, name: person.name, at });
             }}
-            fullscreen={fullscreen}
+            onInteract={(sub, action) => publish({ kind: "interact", to: sub, action })}
+            onUseObject={useObject}
+            onSelfDoubleTap={() => jump({ onRoom: true })}
+            onTarget={activate}
+            isAdmin={isAdmin}
+            locate={(sub) => {
+              const person = onlineRef.current.find((one) => one.sub === sub);
+              return person ? { room: person.room, away: person.away || person.idle } : null;
+            }}
+          />
+
+          <InteractPrompt
+            store={interactStore}
+            hidden={
+              layout.coarse ||
+              wheel.open ||
+              golfing ||
+              covered ||
+              liftOpen !== null ||
+              drinkAt !== null ||
+              interactWith !== null ||
+              help ||
+              picker ||
+              roomsOpen ||
+              view.travelling
+            }
+            onActivate={activate}
+          />
+
+          <LobbyHud
+            room={room}
+            count={view.people.length}
+            link={view.link}
             hints={hints}
-            note={
+            bottom={dockBottom}
+            clearLeft="0.75rem"
+            clearRight="0.75rem"
+            zoom={zoom}
+            pan={pan}
+            fullscreen={fullscreen}
+            rooms={{ open: roomsOpen, onOpenChange: setRoomsOpen, counts, onPick: pickRoom }}
+            toast={toast ?? (statusText || null)}
+            toastOnTop={layout.coarse}
+            lifted={golfing && !sheet}
+            // One at a time, what needs an answer first.
+            chips={
               askShown ? (
                 <AskChip
+                  key={`${askShown.by}:${askShown.at}`}
                   what={askShown.what}
                   byName={askShown.byName}
                   at={askShown.at}
@@ -1951,50 +1795,396 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
                   onDecline={() => answerAsk(askShown, false)}
                   onExpire={() => setAsk(null)}
                 />
-              ) : alert ? (
-                <p
-                  role="status"
-                  className="max-w-full rounded-full bg-surface-1/90 px-3 py-1.5 text-center text-12 font-medium shadow-overlay-100"
-                >
-                  {alert}
-                </p>
-              ) : (
+              ) : inviteShown ? (
+                <InviteChip
+                  byName={inviteShown.byName}
+                  roomName={roomById(inviteShown.room).name}
+                  onGo={() => {
+                    setInvite(null);
+                    stopFollow("asked");
+                    startWalk({ room: inviteShown.room, at: null, label: roomById(inviteShown.room).name });
+                  }}
+                  onDismiss={() => setInvite(null)}
+                />
+              ) : watched ? (
+                <WatchChip name={watched.name} onStop={() => watchPerson(null)} />
+              ) : goneChip ? (
                 goneChip
+              ) : ride ? (
+                <RideChip name={ride.name} riding={ride.riding} onEnd={endRide} />
+              ) : (
+                following && <FollowChip name={following.name} onStop={() => stopFollow("asked")} />
               )
             }
-            onDone={focusRoom}
+            // The minimap sits under the room chip, clear of the chat panel, the prompt and the action bar.
+            corner={
+              // Not over the course: the tee can lie right under it.
+              !golfing &&
+              // The whole map is beside it already.
+              !mapDocked && (
+                <Minimap
+                  room={room}
+                  stateRef={session.state}
+                  defaultOpen={!layout.coarse}
+                  onOpenMap={toggleMap}
+                  onWalkTo={walkToPoint}
+                />
+              )
+            }
+            todayBlocks={focus.data?.today.blocks ?? null}
           />
-        )}
 
-        {/* Watch together: a TV's video docked in a corner while you walk; closes on leaving the room. */}
-        <WatchDock
-          room={view.room}
-          bottom={dockBottom}
-          onOpen={(object) => setPanel({ kind: "object", object: object.id })}
-        />
+          <ShowcaseInspector />
+          <HeldCardInspector />
+          <LobbyMap open={mapDialog} onClose={closeMap} {...mapData} />
+          <PhotoInvitePrompt />
+          {interactWith && (
+            <PersonCard
+              sub={interactWith.sub}
+              name={interactWith.name}
+              person={onlineList.find((person) => person.sub === interactWith.sub) ?? null}
+              at={interactWith.at}
+              bottomInset={BAR_PX}
+              canInteract={!disabled}
+              canModerate={isAdmin}
+              self={interactWith.sub === view.you}
+              hasShowcase={(session.state.current.people.get(interactWith.sub)?.person.showcase?.length ?? 0) > 0}
+              heldCard={heldCardInfo(session.state.current.people.get(interactWith.sub)?.person.card)}
+              onInteract={(action) => {
+                // Out of reach, you walk up first and it is sent on arrival (see `queueInteraction`).
+                queueInteraction(controlsRef.current, interactWith.sub, action);
+                closeCard();
+              }}
+              together={
+                interactWith.sub === view.you
+                  ? null
+                  : {
+                      following: following?.sub === interactWith.sub,
+                      carrying: riderOnYou?.sub === interactWith.sub || carrier?.sub === interactWith.sub,
+                      carriesYou: carrier?.sub === interactWith.sub,
+                      canCarry: ride === null,
+                      followsYou: cardPerson?.following?.sub === view.you,
+                      train: cardTrain !== null && !cardTrain.includes(view.you ?? ""),
+                      item: inventoryItem(me?.carry),
+                      watched: cardPerson ? watched?.sub === interactWith.sub : undefined,
+                      onAct: (act) => {
+                        const { sub, name: theirs } = interactWith;
+                        closeCard();
+                        if (act === "watch" || act === "unwatch")
+                          return void watchPerson(act === "watch" ? { sub, name: theirs } : null);
+                        if (act === "unfollow") return void stopFollow("asked");
+                        if (act === "end_ride") return endRide();
+                        if (act === "show_item") return queueInteraction(controlsRef.current, sub, "show");
+                        if (act === "join_train") {
+                          const leader = cardTrain?.[0] ?? sub;
+                          return joinTrain(leader, view.people.find((one) => one.sub === leader)?.name ?? theirs);
+                        }
+                        if (act === "follow") {
+                          if (isRiding) endRide();
+                          cancelJourney();
+                          return startFollow(sub, theirs);
+                        }
+                        publish({ kind: "command", command: { cmd: act === "carry" ? "carry" : "follow-me", sub } });
+                      },
+                    }
+              }
+              onClose={closeCard}
+            />
+          )}
+          {/* Never over a full-height sheet's header (its close button): the bar's badge counts it. */}
+          {messageToast.toast && !fullSheet && (
+            <PeopleStyles subs={[messageToast.toast.sub]}>
+              <MessageToast
+                message={messageToast.toast}
+                online={onlineList.find((person) => person.sub === messageToast.toast?.sub) ?? null}
+                onOpen={() => messagePerson?.(messageToast.toast!.sub)}
+                onDismiss={messageToast.dismiss}
+              />
+            </PeopleStyles>
+          )}
 
-        {/* Screen share: the "You are sharing" bar and the mini player; closes on leaving the room. */}
-        <ShareDock
-          room={view.room}
-          bottom={BAR_SPACE}
-          right={clearRight}
-          onOpen={(object) => setPanel({ kind: "object", object: object.id })}
-        />
+          {/* Under a sheet the room is out of reach: the stick goes away and lets go. */}
+          {layout.coarse && !sheet && !golfing && (
+            <Joystick
+              onSteer={(vector) => {
+                controlsRef.current.joy = vector;
+              }}
+              layout={joystick}
+            />
+          )}
+          {layout.coarse && !sheet && !golfing && (
+            <TouchActions
+              layout={touchActions}
+              stage={canvas}
+              store={interactStore}
+              onActivate={activate}
+              onPerson={openCard}
+              onJump={() => (isRiding ? endRide() : jump({ onRoom: true }))}
+              onEmote={() => setPicker((open) => !open)}
+              favourites={favourites}
+              emotesDisabled={disabled}
+              onPlayEmote={playEmote}
+              ride={ride}
+              onEndRide={endRide}
+            />
+          )}
 
-        {/* Mini golf: the aiming layer and scorecard over the garden while a round runs. */}
-        <MinigolfOverlay
-          room={view.room}
-          controls={controlsRef}
-          zoom={zoom}
-          pan={pan}
-          closeTitle={closeTitle}
-          compact={layout.short}
-        />
+          {view.phase === "full" && (
+            <div
+              className="absolute inset-0 z-10 grid place-items-center bg-surface-1/90 p-6 text-center"
+              role="status"
+            >
+              <div className="flex flex-col items-center gap-3">
+                <p className="text-16 font-semibold">{room.name} is full right now.</p>
+                <Button className="h-11" onClick={() => session.pickRoom(otherRoom)}>
+                  Go to the {roomById(otherRoom).name}
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {/* Walking through a door: the room fades out until the next one arrives. */}
+          <div
+            aria-hidden
+            data-cinema-keep
+            className={cn(
+              "pointer-events-none absolute inset-0 z-10 bg-[#1c1f26] transition-opacity duration-200 motion-reduce:transition-none",
+              view.travelling ? "opacity-100" : "opacity-0",
+            )}
+          />
+
+          {bare && (
+            <CinemaControl
+              stage={cardRef}
+              people={cameraPeople}
+              zoom={zoom}
+              pan={pan}
+              onFree={() => {
+                // Where the camera looks now, as a drag would leave it (`cameraCentre`).
+                const seen = interactStore.view();
+                if (!seen || pan.get()) return;
+                const corner = seen.project({ x: 0, y: 0 });
+                pan.set({
+                  x: (seen.stage.width / 2 - corner.x) / seen.scale,
+                  y: ((seen.stage.height - BAR_PX) / 2 - corner.y) / seen.scale,
+                });
+              }}
+              fullscreen={fullscreen}
+              hints={hints}
+              note={
+                askShown ? (
+                  <AskChip
+                    what={askShown.what}
+                    byName={askShown.byName}
+                    at={askShown.at}
+                    onAccept={() => answerAsk(askShown, true)}
+                    onDecline={() => answerAsk(askShown, false)}
+                    onExpire={() => setAsk(null)}
+                  />
+                ) : alert ? (
+                  <p
+                    role="status"
+                    className="max-w-full rounded-full bg-surface-1/90 px-3 py-1.5 text-center text-12 font-medium shadow-overlay-100"
+                  >
+                    {alert}
+                  </p>
+                ) : (
+                  goneChip
+                )
+              }
+              onDone={focusRoom}
+            />
+          )}
+
+          {/* Watch together: a TV's video docked in a corner while you walk; closes on leaving the room. */}
+          <WatchDock
+            room={view.room}
+            bottom={dockBottom}
+            onOpen={(object) => setPanel({ kind: "object", object: object.id })}
+          />
+
+          {/* Screen share: the "You are sharing" bar and the mini player; closes on leaving the room. */}
+          <ShareDock
+            room={view.room}
+            bottom={BAR_SPACE}
+            onOpen={(object) => setPanel({ kind: "object", object: object.id })}
+          />
+
+          {/* Mini golf: the aiming layer and scorecard over the garden while a round runs. */}
+          <MinigolfOverlay
+            room={view.room}
+            controls={controlsRef}
+            zoom={zoom}
+            pan={pan}
+            closeTitle={closeTitle}
+            compact={layout.short}
+          />
+
+          {wheel.view}
+          {picker && (
+            // Over the bar, never taller than it: on a phone on its side the picker scrolls.
+            <div ref={pickerRef} className="absolute z-20 flex flex-col" style={overBar(canvas, 352)}>
+              <EmotePicker
+                favourites={favourites}
+                disabled={disabled}
+                keyboard={!layout.coarse}
+                onPlay={(emote) => {
+                  playEmote(emote);
+                  setPicker(false);
+                  focusRoom();
+                }}
+                onFavourites={(next) => {
+                  setFavourites(next);
+                  saveFavourites(next);
+                }}
+                onClose={() => {
+                  setPicker(false);
+                  focusRoom();
+                }}
+              />
+            </div>
+          )}
+
+          {drinkObject && !covered && (
+            <DrinkPicker
+              key={drinkObject.id}
+              object={drinkObject}
+              store={interactStore}
+              onPick={(choice) => {
+                pickedDrink.current = { object: drinkObject.id, choice };
+                setDrinkAt(null);
+                focusRoom();
+                useObject(drinkObject);
+              }}
+              onClose={() => {
+                setDrinkAt(null);
+                focusRoom();
+              }}
+            />
+          )}
+          {help && (
+            <ShortcutCard
+              style={overBar(canvas, 640)}
+              onClose={() => {
+                setHelp(false);
+                focusRoom();
+              }}
+              closeTitle={closeTitle}
+            />
+          )}
+          {liftOpen && (
+            <LiftPicker
+              room={view.room}
+              counts={counts}
+              onPick={(floor) => {
+                stopFollow("moved");
+                session.rideLift(liftOpen, floor);
+                setLiftOpen(null);
+                focusRoom();
+              }}
+              onClose={() => {
+                setLiftOpen(null);
+                focusRoom();
+              }}
+            />
+          )}
+
+          <div
+            className={cn(
+              "@container pointer-events-none absolute inset-x-0 bottom-0 z-20 flex px-2",
+              layout.coarse && joystick.barAlign === "end" ? "justify-end" : "justify-center",
+            )}
+            style={{ paddingBottom: "max(0.5rem, env(safe-area-inset-bottom))" }}
+          >
+            <ActionBar ref={barRef}>
+              <BarGroup label="Talk">
+                <BarButton
+                  label={socialLabel}
+                  short="Chat"
+                  icon={MessagesSquare}
+                  keyId="chat"
+                  hints={hints}
+                  active={panel?.kind === "social"}
+                  badge={socialBadge}
+                  aria-haspopup="dialog"
+                  onClick={() => (panel?.kind === "social" ? close() : openSocial())}
+                />
+                {/* Under the right thumb on touch (touch-actions.tsx). */}
+                {!layout.coarse && (
+                  <BarButton
+                    label="Emote"
+                    icon={Smile}
+                    keyId="emotes"
+                    hints={hints}
+                    active={picker || wheel.open}
+                    aria-haspopup="dialog"
+                    data-emote-toggle
+                    held="hold for the wheel"
+                    onPointerDown={(event) => wheelFree && wheel.pressButton(event)}
+                    onClick={() => setPicker(!picker)}
+                  />
+                )}
+              </BarGroup>
+              <BarGroup label="Go to">
+                <BarButton
+                  label="Map"
+                  icon={MapIcon}
+                  keyId="map"
+                  hints={hints}
+                  active={mapOpen}
+                  aria-haspopup="dialog"
+                  onClick={() => setMapOpen((open) => !open)}
+                />
+                <AppsMenu
+                  key={view.you}
+                  open={appsOpen}
+                  onOpenChange={setAppsOpen}
+                  sub={view.you}
+                  hints={hints}
+                  active={panel?.kind === "app" || panel?.kind === "tools" || panel?.kind === "showcase"}
+                  apps={apps}
+                  tools={workTools}
+                  hasCollection={hasCollection}
+                  inboxUnread={inboxUnread}
+                  changelogNew={changelogNew}
+                  onApp={(app) => setPanel({ kind: "app", app })}
+                  onTool={(tool) => setPanel({ kind: "tools", tool })}
+                  onCollection={(packs) => openCollection(packs)}
+                  onShowcase={() => setPanel({ kind: "showcase" })}
+                  onInventory={() => setPanel({ kind: "inventory" })}
+                  onCinema={enterCinema}
+                  onHelp={() => setHelp(true)}
+                />
+              </BarGroup>
+              <BarGroup label="You">
+                <BarButton
+                  label="Inventory"
+                  icon={Backpack}
+                  keyId="inventory"
+                  hints={hints}
+                  active={panel?.kind === "inventory"}
+                  aria-haspopup="dialog"
+                  onClick={() => toggle({ kind: "inventory" })}
+                />
+                <BarButton
+                  label="Look"
+                  icon={Shirt}
+                  keyId="look"
+                  hints={hints}
+                  active={panel?.kind === "look"}
+                  aria-haspopup="dialog"
+                  onClick={() => toggle({ kind: "look" })}
+                />
+              </BarGroup>
+            </ActionBar>
+          </div>
+        </CanvasCard>
 
         <DockPanel
           part="map"
           rect={regions.map}
-          stage={layout}
+          rowWidth={layout.width}
+          still={dragging}
           limits={regions.mapLimits}
           label="Map"
           expanded={expanded === "map"}
@@ -2010,7 +2200,8 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
         <DockPanel
           part="side"
           rect={panelView ? regions.panel : null}
-          stage={layout}
+          rowWidth={layout.width}
+          still={dragging}
           limits={regions.panelLimits}
           label={panelLabel}
           expanded={expanded === "panel"}
@@ -2046,165 +2237,6 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
             else setLeaving(null);
           }}
         />
-
-        {wheel.view}
-        {picker && (
-          // In the free part of the room, never taller than it: on a phone on its side the picker scrolls.
-          <div ref={pickerRef} className="absolute z-20 flex flex-col" style={overFree(regions.free, 352)}>
-            <EmotePicker
-              favourites={favourites}
-              disabled={disabled}
-              keyboard={!layout.coarse}
-              onPlay={(emote) => {
-                playEmote(emote);
-                setPicker(false);
-                focusRoom();
-              }}
-              onFavourites={(next) => {
-                setFavourites(next);
-                saveFavourites(next);
-              }}
-              onClose={() => {
-                setPicker(false);
-                focusRoom();
-              }}
-            />
-          </div>
-        )}
-
-        {drinkObject && !covered && (
-          <DrinkPicker
-            key={drinkObject.id}
-            object={drinkObject}
-            store={interactStore}
-            onPick={(choice) => {
-              pickedDrink.current = { object: drinkObject.id, choice };
-              setDrinkAt(null);
-              focusRoom();
-              useObject(drinkObject);
-            }}
-            onClose={() => {
-              setDrinkAt(null);
-              focusRoom();
-            }}
-          />
-        )}
-        {help && (
-          <ShortcutCard
-            style={overFree(regions.free, 640)}
-            onClose={() => {
-              setHelp(false);
-              focusRoom();
-            }}
-            closeTitle={closeTitle}
-          />
-        )}
-        {liftOpen && (
-          <LiftPicker
-            room={view.room}
-            counts={counts}
-            onPick={(floor) => {
-              stopFollow("moved");
-              session.rideLift(liftOpen, floor);
-              setLiftOpen(null);
-              focusRoom();
-            }}
-            onClose={() => {
-              setLiftOpen(null);
-              focusRoom();
-            }}
-          />
-        )}
-
-        <div
-          className={cn(
-            "@container pointer-events-none absolute inset-x-0 bottom-0 z-20 flex px-2",
-            layout.coarse && joystick.barAlign === "end" ? "justify-end" : "justify-center",
-          )}
-          style={{ paddingBottom: "max(0.5rem, env(safe-area-inset-bottom))" }}
-        >
-          <ActionBar ref={barRef}>
-            <BarGroup label="Talk">
-              <BarButton
-                label={socialLabel}
-                short="Chat"
-                icon={MessagesSquare}
-                keyId="chat"
-                hints={hints}
-                active={panel?.kind === "social"}
-                badge={socialBadge}
-                aria-haspopup="dialog"
-                onClick={() => (panel?.kind === "social" ? close() : openSocial())}
-              />
-              {/* Under the right thumb on touch (touch-actions.tsx). */}
-              {!layout.coarse && (
-                <BarButton
-                  label="Emote"
-                  icon={Smile}
-                  keyId="emotes"
-                  hints={hints}
-                  active={picker || wheel.open}
-                  aria-haspopup="dialog"
-                  data-emote-toggle
-                  held="hold for the wheel"
-                  onPointerDown={(event) => wheelFree && wheel.pressButton(event)}
-                  onClick={() => setPicker(!picker)}
-                />
-              )}
-            </BarGroup>
-            <BarGroup label="Go to">
-              <BarButton
-                label="Map"
-                icon={MapIcon}
-                keyId="map"
-                hints={hints}
-                active={mapOpen}
-                aria-haspopup="dialog"
-                onClick={() => setMapOpen((open) => !open)}
-              />
-              <AppsMenu
-                key={view.you}
-                open={appsOpen}
-                onOpenChange={setAppsOpen}
-                sub={view.you}
-                hints={hints}
-                active={panel?.kind === "app" || panel?.kind === "tools" || panel?.kind === "showcase"}
-                apps={apps}
-                tools={workTools}
-                hasCollection={hasCollection}
-                inboxUnread={inboxUnread}
-                changelogNew={changelogNew}
-                onApp={(app) => setPanel({ kind: "app", app })}
-                onTool={(tool) => setPanel({ kind: "tools", tool })}
-                onCollection={(packs) => openCollection(packs)}
-                onShowcase={() => setPanel({ kind: "showcase" })}
-                onInventory={() => setPanel({ kind: "inventory" })}
-                onCinema={enterCinema}
-                onHelp={() => setHelp(true)}
-              />
-            </BarGroup>
-            <BarGroup label="You">
-              <BarButton
-                label="Inventory"
-                icon={Backpack}
-                keyId="inventory"
-                hints={hints}
-                active={panel?.kind === "inventory"}
-                aria-haspopup="dialog"
-                onClick={() => toggle({ kind: "inventory" })}
-              />
-              <BarButton
-                label="Look"
-                icon={Shirt}
-                keyId="look"
-                hints={hints}
-                active={panel?.kind === "look"}
-                aria-haspopup="dialog"
-                onClick={() => toggle({ kind: "look" })}
-              />
-            </BarGroup>
-          </ActionBar>
-        </div>
       </div>
     </LobbyMessagingProvider>
   );

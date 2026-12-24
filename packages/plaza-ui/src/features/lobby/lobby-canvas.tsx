@@ -52,8 +52,9 @@ import { stopWatch, watchedAt, watchNow } from "./camera-watch";
 import { cinemaNow, cinemaState, panPush } from "./cinema";
 import { takeFrame } from "./cinema-capture";
 import { frameRect } from "./cinema-frame";
-import { damp, poseAt, renderTime } from "./interp";
+import { poseAt, renderTime } from "./interp";
 import { arrivalShift } from "./arrival-fx";
+import { storeWidth } from "./canvas-store";
 import { lerp } from "./procedural";
 import { drawScene, type DoorSign, type DrawPerson, placeRiders } from "./lobby-draw";
 import { figureInView, viewBox } from "./cull";
@@ -116,9 +117,7 @@ const PIN_RELEASE = 40;
 /** E goes through a door this close to you. */
 export const DOOR_RANGE = 70;
 /** CSS pixels at the bottom of the stage under the floating action bar: the camera keeps the room above it. */
-const BAR_INSET = 68;
-/** How quickly the room slides over when a panel opens beside it, per second (see `damp`). */
-const INSET_RATE = 11;
+export const BAR_INSET = 68;
 
 /** Input shared by the canvas, the joystick, the keyboard and the buttons over the room. Mutated outside React. */
 export type Controls = {
@@ -287,8 +286,10 @@ type Props = {
   interact?: InteractStore;
   /** An app or panel is open over the room: the target ring is not drawn, as the prompt is not shown. */
   ringHidden?: boolean;
-  /** CSS pixels on the right under the docked panels (stage-regions.ts): the camera slides to centre you in the rest. */
-  insetRight?: number;
+  /** Where the card's width is going (a panel opening or closing beside it), CSS pixels: see canvas-store.ts. */
+  targetWidth?: number;
+  /** Kept clear of the room at the bottom, CSS pixels. 0: the room fills the card and the bar floats over it. */
+  insetBottom?: number;
   /** A sheet hides all but the rim of the room: it is drawn just often enough to stay in step. */
   covered?: boolean;
   /** Two quick taps on your own figure: jump (jump.ts). */
@@ -325,7 +326,8 @@ export function LobbyCanvas({
   interact,
   ringHidden = false,
   covered = false,
-  insetRight = 0,
+  targetWidth = 0,
+  insetBottom = BAR_INSET,
   isTravelling,
   onLift,
   onSelfDoubleTap,
@@ -347,8 +349,8 @@ export function LobbyCanvas({
   const pinch = useRef<{ distance: number; zoom: number } | null>(null);
   /** A flick's leftover speed after a drag, CSS px per ms; the frame loop glides the look with it. */
   const glide = useRef<Point>({ x: 0, y: 0 });
-  /** `insetRight` as shown now: eased, so the room slides when a panel opens. Null before the first frame. */
-  const inset = useRef<number | null>(null);
+  /** The card's width: the canvas can be wider for a moment (canvas-store.ts). */
+  const cardWidth = useRef(0);
   /** What the mouse is on at a point of the canvas, by the last frame (interact-hover.ts). */
   const pointedAt = useRef<(at: Point) => HoverHit[]>(() => []);
   /** The last tap on your own figure, for a double tap (a jump). */
@@ -367,7 +369,8 @@ export function LobbyCanvas({
     isAdmin,
     ringHidden,
     covered,
-    insetRight,
+    targetWidth,
+    insetBottom,
   });
   useLayoutEffect(() => {
     live.current = {
@@ -384,7 +387,8 @@ export function LobbyCanvas({
       isAdmin,
       ringHidden,
       covered,
-      insetRight,
+      targetWidth,
+      insetBottom,
     };
   });
   const season = useLobbySeason()?.id ?? null;
@@ -440,11 +444,15 @@ export function LobbyCanvas({
       },
     );
 
+    /** The canvas, and the card that shows it: the camera, taps and bounds go by the card. */
     let view = { width: 0, height: 0 };
-    /** The part of the view beside the docked panels: what the camera centres in. */
-    const beside = { width: 0, height: 0 };
+    const box = { width: 0, height: 0 };
+    let boxSince = 0;
     const measure = () => {
-      view = { width: Math.floor(wrap.clientWidth), height: Math.floor(wrap.clientHeight) };
+      const width = Math.floor(wrap.clientWidth);
+      if (width !== box.width) boxSince = performance.now();
+      box.width = cardWidth.current = width;
+      box.height = Math.floor(wrap.clientHeight);
     };
     const resize = new ResizeObserver(measure);
     resize.observe(wrap);
@@ -487,7 +495,7 @@ export function LobbyCanvas({
     let wasRiding: string | null = null;
     let lastPets: ReturnType<PetLayer["frame"]> | undefined;
     interact?.setView(() =>
-      view.width === 0
+      box.width === 0
         ? null
         : {
             project: (p) => roomToScreen(camera.current, p.x, p.y),
@@ -497,7 +505,7 @@ export function LobbyCanvas({
             people: drawn.current,
             you: stateRef.current.you,
             carrying: shownCarrying,
-            stage: beside,
+            stage: box,
           },
     );
     interact?.setPatter((petId) => {
@@ -542,7 +550,9 @@ export function LobbyCanvas({
       const began = performance.now();
       const dt = Math.min(MAX_FRAME_MS, lastFrame ? ts - lastFrame : 16);
       lastFrame = ts;
-      if (view.width === 0 || view.height === 0) return;
+      if (box.width === 0 || box.height === 0) return;
+      const store = storeWidth(view.width, box.width, live.current.targetWidth, began - boxSince);
+      if (store !== view.width || box.height !== view.height) view = { width: store, height: box.height };
       const now = Date.now();
       const state = stateRef.current;
       const dpr = pacer.dpr(window.devicePixelRatio);
@@ -752,12 +762,7 @@ export function LobbyCanvas({
       const standing = self !== null && !you?.person.seat && !you?.person.riding;
 
       shownZoom = zoom.takeInstant() ? zoom.get() : easeZoom(shownZoom, zoom.get(), dt, motion.matches);
-      const insetNow = live.current.insetRight;
-      const insetWas = inset.current ?? insetNow;
-      inset.current =
-        motion.matches || Math.abs(insetNow - insetWas) < 0.5 ? insetNow : damp(insetWas, insetNow, INSET_RATE, dt);
-      beside.width = Math.max(1, view.width - inset.current);
-      beside.height = view.height;
+      const bottom = live.current.insetBottom;
       let look = pan.get();
       if (!look && lastLook && !motion.matches) {
         // Recentred: glide back from where the person was looking instead of cutting.
@@ -768,14 +773,14 @@ export function LobbyCanvas({
         followCam,
         golfFocus(
           local,
-          { width: beside.width / camera.current.scale, height: (view.height - BAR_INSET) / camera.current.scale },
+          { width: box.width / camera.current.scale, height: (box.height - bottom) / camera.current.scale },
           now,
         ) ?? local,
         dt,
         motion.matches,
-        leadLimit(beside, BAR_INSET, camera.current.scale),
+        leadLimit(box, bottom, camera.current.scale),
       );
-      camera.current = cameraFor(room, view, followed, BAR_INSET, shownZoom, inset.current);
+      camera.current = cameraFor(room, box, followed, bottom, shownZoom);
       if (look) {
         const v = glide.current;
         if (v.x !== 0 || v.y !== 0) {
@@ -783,9 +788,9 @@ export function LobbyCanvas({
           glide.current = motion.matches ? { x: 0, y: 0 } : decayGlide(v, dt);
         }
         // Kept where the camera can centre at this zoom, so a drag back from a wall answers at once.
-        look = clampLook(room.size, beside, camera.current.scale, BAR_INSET, look);
+        look = clampLook(room.size, box, camera.current.scale, bottom, look);
         pan.set(look);
-        camera.current = cameraFor(room, view, look, BAR_INSET, shownZoom, inset.current);
+        camera.current = cameraFor(room, box, look, bottom, shownZoom);
       } else glide.current = { x: 0, y: 0 };
       lastLook = look;
       // Cinematic mode, or the camera on someone else: it takes over from here (null while neither is on).
@@ -795,7 +800,7 @@ export function LobbyCanvas({
       const cinema = playing ? null : cinemaNow();
       if (cinema && look) {
         const scale = camera.current.scale;
-        const size = { width: beside.width, height: view.height };
+        const size = { width: box.width, height: box.height };
         const next = roam(
           roaming,
           look,
@@ -803,7 +808,7 @@ export function LobbyCanvas({
           cinemaState().drift && pointers.current.size === 0,
           dt,
           scale,
-          (p) => clampLook(room.size, size, scale, BAR_INSET, p),
+          (p) => clampLook(room.size, size, scale, bottom, p),
         );
         if (next) pan.set((look = next));
       }
@@ -813,12 +818,11 @@ export function LobbyCanvas({
         : null;
       const directed = director.frame({
         room,
-        view,
+        view: box,
         dt,
         reducedMotion: motion.matches,
         base: camera.current,
-        inset: BAR_INSET,
-        insetRight: inset.current,
+        inset: bottom,
         zoom: zoom.get(),
         pinching: pinch.current !== null,
         cinema,
@@ -1282,10 +1286,7 @@ export function LobbyCanvas({
   return (
     <div ref={wrapRef} data-cinema-keep="room" className="absolute inset-0 overflow-hidden">
       <span ref={probeRef} aria-hidden className="pointer-events-none absolute size-0 bg-accent-primary" />
-      {/* Over the part of the room beside the docked panels. */}
-      <div className="pointer-events-none absolute inset-y-0 left-0" style={{ right: insetRight }}>
-        <SeasonGreeting />
-      </div>
+      <SeasonGreeting />
       <canvas
         ref={canvasRef}
         tabIndex={0}
@@ -1362,12 +1363,7 @@ export function LobbyCanvas({
           const canvas = event.currentTarget;
           const cam = camera.current;
           const lookNow =
-            pan.get() ??
-            cameraCentre(
-              cam,
-              { width: canvas.clientWidth - (inset.current ?? 0), height: canvas.clientHeight },
-              BAR_INSET,
-            );
+            pan.get() ?? cameraCentre(cam, { width: cardWidth.current, height: canvas.clientHeight }, insetBottom);
           const dx = finger.at.x - from.x;
           const dy = finger.at.y - from.y;
           pan.set(dragLook(lookNow, dx, dy, cam.scale));

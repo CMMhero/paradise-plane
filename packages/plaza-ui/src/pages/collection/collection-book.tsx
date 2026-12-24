@@ -59,28 +59,31 @@ export function CollectionBook({ me }: { me: CardsMe }) {
   const strip = filters.grid ? (
     <span className="cb-strip-note">Matching cards from every collection</span>
   ) : (
-    <ChipStrip active={collection}>
+    <>
+      {/* Beside the row, not in it: the menu hands focus back to its button, which would scroll the row to the start. */}
       <CollectionPicker value={collection} onChange={setCollection} counts={me.totals.by_collection} />
-      <div className="contents" role="tablist" aria-label="Collections">
-        {neighbours.map((item) => {
-          const count = me.totals.by_collection[item.id];
-          return (
-            <SkinButton
-              key={item.id}
-              role="tab"
-              className="cb-chip"
-              aria-selected={collection === item.id}
-              onClick={() => setCollection(item.id)}
-            >
-              {item.name} {count ? `${count.owned}/${count.total}` : ""}
-            </SkinButton>
-          );
-        })}
-      </div>
-      <SkinButton className="cb-chip" aria-pressed={allFinishes} onClick={() => setAllFinishes((on) => !on)}>
-        {allFinishes ? "Hide empty finishes" : "Show every finish"}
-      </SkinButton>
-    </ChipStrip>
+      <ChipStrip active={collection}>
+        <div className="contents" role="tablist" aria-label="Collections">
+          {neighbours.map((item) => {
+            const count = me.totals.by_collection[item.id];
+            return (
+              <SkinButton
+                key={item.id}
+                role="tab"
+                className="cb-chip"
+                aria-selected={collection === item.id}
+                onClick={() => setCollection(item.id)}
+              >
+                {item.name} {count ? `${count.owned}/${count.total}` : ""}
+              </SkinButton>
+            );
+          })}
+        </div>
+        <SkinButton className="cb-chip" aria-pressed={allFinishes} onClick={() => setAllFinishes((on) => !on)}>
+          {allFinishes ? "Hide empty finishes" : "Show every finish"}
+        </SkinButton>
+      </ChipStrip>
+    </>
   );
 
   return (

@@ -134,9 +134,9 @@ export const GROUP_OF_COLLECTION: Record<CollectionId, CollectionGroupId> = {
 };
 const bookPlace = Object.keys(GROUP_OF_COLLECTION);
 /** The collections of the released cards, in book order: by heading, then as listed above. */
-export const ACTIVE_COLLECTIONS: readonly { id: CollectionId; name: string }[] = [
-  ...RELEASED_SERIES.flatMap((s) => s.collections),
-].sort((a, b) => bookPlace.indexOf(a.id) - bookPlace.indexOf(b.id));
+export const ACTIVE_COLLECTIONS: readonly { id: CollectionId; name: string }[] = RELEASED_SERIES.flatMap(
+  (s) => s.collections,
+).sort((a, b) => bookPlace.indexOf(a.id) - bookPlace.indexOf(b.id));
 /** `ACTIVE_COLLECTIONS` under their headings; a heading with nothing released is left out. */
 export const COLLECTIONS_BY_GROUP: readonly {
   id: CollectionGroupId;

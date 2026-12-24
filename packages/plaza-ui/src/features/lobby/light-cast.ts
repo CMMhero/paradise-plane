@@ -77,10 +77,10 @@ const dotOf = (colour: string, mid: number) =>
   });
 
 /** Someone standing, feet at the bottom edge: a big head on a compact body, soft all round. */
-const manOf = () => {
+const manOf = (colour: string) => {
   // Painted small, then scaled up smoothly: soft edges without a blur.
   const small = painted(16, 24, (c) => {
-    c.fillStyle = `rgb(${INK})`;
+    c.fillStyle = `rgb(${colour})`;
     c.beginPath();
     c.arc(8, 8, 5.6, 0, Math.PI * 2);
     c.fill();
@@ -94,8 +94,8 @@ const manOf = () => {
 function getSprites(): Sprites | null {
   if (sprites !== undefined) return sprites;
   const dot = dotOf(INK, 0.45);
-  const glow = dotOf("255,240,205", 0.15);
-  const man = manOf();
+  const glow = manOf("255,236,196");
+  const man = manOf(INK);
   return (sprites = dot && man && glow ? { dot, man, glow } : null);
 }
 
@@ -126,6 +126,8 @@ const cast: Cast = { x: 0, y: 0, strength: 0 };
 /** How dark a full shadow is: under a lamp, and in the sun. */
 const LAMP_SHADE = 0.32;
 const SUN_SHADE = 0.34;
+/** In a window's patch it only takes the light away again: no darker than the floor beside it. */
+const PATCH_SHADE = 0.2;
 /** The floor is seen at a slant: a round thing's shadow is an oval this flat. */
 const SQUASH = 0.5;
 
@@ -202,7 +204,7 @@ export function castAt(ctx: Ctx, x: number, y: number, r: number, h: number, lif
   if (lit > 0.01 && !(l.lite && !l.outdoor)) {
     ctx.save();
     if (!l.outdoor) clipToSun(ctx, l);
-    ctx.globalAlpha = alpha * SUN_SHADE * Math.sqrt(l.sunLevel) * lit * air;
+    ctx.globalAlpha = alpha * (l.outdoor ? SUN_SHADE : PATCH_SHADE) * Math.sqrt(l.sunLevel) * lit * air;
     const fx = x + sun.x * lift;
     const fy = y + sun.y * lift;
     if (man) {
@@ -241,9 +243,10 @@ export function sunlit(ctx: Ctx, x: number, y: number, h: number): void {
   const alpha = ctx.globalAlpha;
   const smooth = ctx.imageSmoothingEnabled;
   ctx.imageSmoothingEnabled = true;
-  ctx.globalAlpha = 0.2 * lit * l.sunLevel;
+  ctx.globalAlpha = 0.17 * lit * l.sunLevel;
   ctx.globalCompositeOperation = "lighter";
-  ctx.drawImage(s.glow, x - h * 0.55, y - h * 1.12, h * 1.1, h * 1.2);
+  // Their own shape, a little inside their outline, so no halo shows round them.
+  ctx.drawImage(s.glow, x - h * 0.33, y - h, h * 0.66, h);
   ctx.globalCompositeOperation = "source-over";
   ctx.globalAlpha = alpha;
   ctx.imageSmoothingEnabled = smooth;

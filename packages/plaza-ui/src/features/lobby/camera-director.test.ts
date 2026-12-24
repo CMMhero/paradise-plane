@@ -224,10 +224,3 @@ describe("the free camera's motion", () => {
     expect(look.x).toBeGreaterThan(400);
   });
 });
-
-test("with a panel docked on the right the one watched is centred in what is left of the room", () => {
-  const director = createDirector();
-  const watched = { sub: "ana", pos: at };
-  const camera = director.frame(shot({ watched, reducedMotion: true, insetRight: 300 }))!;
-  expect((at.x - camera.x) * camera.scale).toBeCloseTo((view.width - 300) / 2, 0);
-});

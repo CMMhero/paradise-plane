@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vite-plus/test";
-import { gamePayText, GameXpNote } from "../components/games/game-xp";
+import { GameXpIntro, gamePayText, GameXpNote } from "../components/games/game-xp";
 import { freshRows, freshXp, levelParts, newestWritten, toNextLevel } from "../lib/xp";
 import { PeopleList } from "./leaderboard/components/people-list";
 import { GrantRow, HeldItems, LevelCard, RecentGrants } from "./xp-page";
@@ -41,23 +41,19 @@ describe("level XP on screen", () => {
     expect(toNextLevel(levelXpFrom({ work: 10_000_000, achievements: 0, games: 0 }))).toBe("Top level");
   });
 
-  test("a finished game says what it paid, why, and what is left; nothing before the end", () => {
-    const left = { today: 7, week: 28 };
-    const shown = text(
-      renderToStaticMarkup(<GameXpNote xp={5} pay={{ worth: 5, why: "Solved in 3" }} xp_left={left} />),
-    );
+  test("a finished game says what it paid and why, never a limit; nothing before the end", () => {
+    const shown = text(renderToStaticMarkup(<GameXpNote xp={5} pay={{ worth: 5, why: "Solved in 3" }} />));
     expect(shown).toContain("+5 level XP");
     expect(shown).toContain("Solved in 3: 5 XP");
-    expect(shown).toContain("7 XP left today, 28 this week.");
+    expect(shown).not.toMatch(/left|limit/);
     const pay = { worth: 6, why: "No mistakes" };
-    expect(gamePayText({ xp: 2, pay, xp_left: { today: 0, week: 9 } })).toBe(
-      "No mistakes: worth 6 XP, paid 2, today's limit is reached",
-    );
-    expect(gamePayText({ xp: 0, pay, xp_left: { today: 0, week: 0 } })).toContain("this week's limit is reached");
-    // A play from before 2.46 keeps what it paid.
-    expect(gamePayText({ xp: 1, pay, xp_left: left })).toBe("No mistakes: 1 XP");
-    expect(renderToStaticMarkup(<GameXpNote xp={null} pay={null} xp_left={left} />)).toBe("");
+    // A play from before 2.47 keeps what it paid.
+    expect(gamePayText({ xp: 2, pay })).toBe("No mistakes: worth 6 XP, paid 2 under the old limit");
+    expect(renderToStaticMarkup(<GameXpNote xp={null} pay={null} />)).toBe("");
     expect(renderToStaticMarkup(<GameXpNote />)).toBe("");
+    const intro = text(renderToStaticMarkup(<GameXpIntro />));
+    expect(intro).toContain("2 to 6 XP for a win, 1 for finishing without one. Every daily game counts, every day.");
+    expect(intro).not.toMatch(/a week|limit|up to/i);
   });
 
   test("the leaderboard keeps ranking work XP and puts the viewer's level under their line", () => {

@@ -470,11 +470,17 @@
   }
   html:not([data-gerak="kurangi"]) .pz-slot {
     transition: transform 0.55s cubic-bezier(0.25, 0.9, 0.35, 1);
+    animation: pz-arrive 0.7s cubic-bezier(0.2, 0.75, 0.3, 1) backwards;
   }
   html:not([data-gerak="kurangi"]) .pz-stage img {
     transition:
       transform 0.55s cubic-bezier(0.25, 0.8, 0.3, 1),
       filter 0.45s ease-out;
+  }
+}
+@keyframes pz-arrive {
+  from {
+    translate: 720px;
   }
 }
 @keyframes pz-gulp {

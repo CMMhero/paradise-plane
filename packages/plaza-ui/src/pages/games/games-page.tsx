@@ -3,7 +3,7 @@ import { Flame } from "lucide-react";
 import { Link } from "react-router";
 import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
-import { GameXpBudget, gamePayText } from "../../components/games/game-xp";
+import { GameXpIntro, gamePayText } from "../../components/games/game-xp";
 import { useGames } from "../../hooks/use-games";
 import { usePlazaLocation } from "../../plaza-context";
 
@@ -100,11 +100,10 @@ function GameTile({ card }: { card: GameCard }) {
 
 export function GamesPage() {
   const games = useGames();
-  const left = games.data?.games[0]?.xp_left;
 
   return (
     <section className="flex flex-col gap-4">
-      {left && <GameXpBudget left={left} />}
+      <GameXpIntro />
       {games.error ? (
         <Card className="flex flex-col items-start gap-3">
           <p className="text-13">Didn't load.</p>
