@@ -59,12 +59,12 @@ export function MatriksNotifikasi({ nilai, onUbah, dikunci = TANPA_KUNCI }: Prop
                 </td>
                 <td className="py-1.5 text-center">
                   {email ? (
-                  <ToggleSwitch
-                    value={nilai[email]}
-                    label={`${label}: ${t.col_email}`}
-                    onChange={() => onUbah(email, !nilai[email])}
-                    disabled={kunci(email)}
-                  />
+                    <ToggleSwitch
+                      value={nilai[email]}
+                      label={`${label}: ${t.col_email}`}
+                      onChange={() => onUbah(email, !nilai[email])}
+                      disabled={kunci(email)}
+                    />
                   ) : (
                     <span className="text-tertiary">-</span>
                   )}
