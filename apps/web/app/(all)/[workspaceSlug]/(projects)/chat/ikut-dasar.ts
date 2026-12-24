@@ -24,18 +24,21 @@ export const tadiDiDasar = (
  * `akhirRef` = penanda di ujung daftar; daftarnya adalah saudara sebelumnya.
  */
 export function useIkutDasar(akhirRef: RefObject<HTMLElement | null>, kunci: unknown) {
+  // `kunci` berganti saat daftarnya elemen lain (percakapan lain, atau baru terisi).
+  /* oxlint-disable react/exhaustive-effect-dependencies */
   useEffect(() => {
     const daftar = akhirRef.current?.previousElementSibling;
     const gulir = akhirRef.current?.parentElement;
     if (!daftar || !gulir || typeof ResizeObserver !== "function") return;
-    let tinggi = daftar.getBoundingClientRect().height;
+    const lalu = { tinggi: daftar.getBoundingClientRect().height };
     const pengamat = new ResizeObserver(() => {
       const baru = daftar.getBoundingClientRect().height;
-      const tambah = baru - tinggi;
-      tinggi = baru;
+      const tambah = baru - lalu.tinggi;
+      lalu.tinggi = baru;
       if (tambah > 0 && tadiDiDasar(gulir, tambah)) gulir.scrollTop = gulir.scrollHeight;
     });
     pengamat.observe(daftar);
     return () => pengamat.disconnect();
   }, [akhirRef, kunci]);
+  /* oxlint-enable react/exhaustive-effect-dependencies */
 }
