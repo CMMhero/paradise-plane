@@ -1,11 +1,14 @@
 import {
   AVATAR_RADIUS,
+  heldCardOf,
   inventoryItem,
   type InventoryItemDef,
   type InventoryItemId,
   type ItemAct,
   type ItemPlay,
+  type LobbyCardShowEvent,
   type LobbyFacing,
+  type LobbyHeldCard,
   type LobbyItemEvent,
   type LobbyRoomDef,
 } from "@plaza/contracts";
@@ -30,6 +33,7 @@ import {
   paintTireMarks,
   paintYoyo,
 } from "./item-art";
+import { CARD_ITEM, CARD_SHOW_MS, cardToy, HELD_CARD_ID, type HeldCardState, phaseOf } from "./held-card-toy";
 import { PACK_ITEM_ART } from "./item-art-packs";
 import { TOY_ART } from "./item-art-toys";
 import {
@@ -67,7 +71,7 @@ import { TOY_VERBS, TOYS, type Wrap } from "./item-toys";
 import { easeInOutCubic, easeOutBack, type Spring, spring, stepSpring } from "./procedural";
 import { CUBE_CYCLE, drawCubeState, nextCubeTwist, RubikCube, solvedState, storedTwist } from "./rubik-cube";
 import type { throwPlane as ThrowPlane } from "./world-fx";
-import { chance, playFrame, readPlay, say, sendPlay, writePlay } from "./world-play";
+import { chance, heldRepeat, type PlayFrame, playFrame, readPlay, say, sendPlay, writePlay } from "./world-play";
 
 export { CAR_MS, hoopScores };
 
@@ -96,7 +100,7 @@ export function bindItemFx({ throwPlane }: { throwPlane: typeof ThrowPlane }): v
 
 const R = AVATAR_RADIUS;
 
-/** How long an item is held up. */
+/** How long an item is held up (a card's show lasts as long: `CARD_SHOW_MS`). */
 export const SHOW_MS = 2_400;
 /** The car's size on the floor, in room units per model unit (the lounge prop uses the same). */
 export const CAR_SCALE = 0.72;
@@ -269,7 +273,11 @@ function paintHeldCube(ctx: Ctx, rig: Rig, x: number, y: number, size: number) {
 // ---------------------------------------------------------------------------------------------
 
 const toyOf = (item: InventoryItemDef): Toy =>
-  item.play === "cube" ? cubeToy : (OWN_MOVES[item.id] ?? MOVES[item.play] ?? TOYS[item.play])!;
+  item.id === HELD_CARD_ID
+    ? cardToy
+    : item.play === "cube"
+      ? cubeToy
+      : (OWN_MOVES[item.id] ?? MOVES[item.play] ?? TOYS[item.play])!;
 
 const rigs = new Map<string, Rig>();
 const RIG_FORGET_MS = 60_000;
@@ -352,7 +360,7 @@ function run(play: Play) {
     rig.until = Math.min(rig.until, now);
     rig.word = null;
     const line = item.play === "paper" ? pick(PAD_LINES, key) : pick(SHOW_LINES, key);
-    say(`${item.emoji} ${line}`, overHead(from), SHOW_MS, now);
+    say(line, overHead(from), SHOW_MS, now);
     return;
   }
   const def = toyOf(item);
@@ -397,6 +405,12 @@ export function itemRunOn(sub: string, now = Date.now()): boolean {
   return age >= 0 && age < Math.max(RUN_KEEP_MS, Math.min(RUN_KEEP_MAX_MS, def.chain ?? def.ms));
 }
 
+/** The toy in your hand is ready for the next press of a held E: `due` for one with its own beat. */
+export function itemDue(now = Date.now()): boolean {
+  const rig = rigs.get(playFrame()?.you ?? "");
+  return !rig?.press || (toyOf(rig.item).due?.(rig, rig.state, now) ?? now >= rig.until);
+}
+
 /** Yours is full loud; someone else's is quieter, and gone across a big room. */
 function loudness(sub: string, at: Point): number {
   const frame = playFrame();
@@ -419,8 +433,10 @@ export function playCarried(
   /** The count to send instead of the next one: a bubble tapped in the panel (`popCell`). */
   exact?: number,
 ): "pad" | "done" | null {
-  const item = inventoryItem(id);
   const frame = playFrame();
+  // A card in the hand has one play, holding it up; "use" and "show" both do it.
+  if (id === HELD_CARD_ID) return frame?.self && frame.you ? showHeldCard(frame, now) : null;
+  const item = inventoryItem(id);
   if (!item || !frame?.self || !frame.you) return null;
   const def = toyOf(item);
   if (now - lastSent < (act === "use" ? (def.gap ?? LOCAL_GAP_MS) : LOCAL_GAP_MS)) return null;
@@ -456,13 +472,52 @@ export function playCarried(
     room: frame.room,
     now,
   });
-  if (twist && heldCube(frame.you).solved()) {
+  if (twist && !heldRepeat() && heldCube(frame.you).solved()) {
     // Your own tally of solves, kept in this browser like the lounge cube's twists.
     writePlay("item.cube.solves", readPlay<number>("item.cube.solves", 0) + 1);
   }
   for (const listener of playListeners) listener();
   sendPlay({ kind: "item", item: item.id, act, seed, ...(n === undefined ? {} : { n }) });
   return act === "use" && item.play === "paper" ? "pad" : "done";
+}
+
+/** Holds up the card in your hand: here at once, and to the room as `card_show`. Null when too soon after the last. */
+function showHeldCard(frame: PlayFrame, now: number): "done" | null {
+  const sub = frame.you!;
+  const rig = rigOf(sub, CARD_ITEM, now);
+  if (now - rig.shownAt < CARD_SHOW_MS + 100) return null;
+  startCardShow(sub, frame.self!, frame.facing, frame.room, now);
+  for (const listener of playListeners) listener();
+  sendPlay({ kind: "card_show" });
+  return "done";
+}
+
+function startCardShow(sub: string, from: Point, facing: LobbyFacing, room: LobbyRoomDef, now: number) {
+  const rig = rigOf(sub, CARD_ITEM, now);
+  rig.room = room;
+  rig.facing = facing;
+  if (rig.now === 0) {
+    rig.x = from.x;
+    rig.y = from.y;
+  }
+  rig.loud = loudness(sub, from);
+  rig.shownAt = now;
+  click(rig.loud, 0.5);
+  pluck(rig.loud, 880, 0.5, 0.05);
+}
+
+/** Someone else's card held up (lobby-state.ts). False for your own (it already ran). */
+export function replayCardShow(
+  room: LobbyRoomDef,
+  event: LobbyCardShowEvent,
+  you: string | null,
+  now: number,
+  from: Point,
+  facing: LobbyFacing,
+): boolean {
+  if (event.sub === you) return false;
+  startCardShow(event.sub, from, facing, room, now);
+  return true;
 }
 
 /** Someone else's play from `event` (lobby-state.ts). False for your own (it already ran) or an unknown item. */
@@ -547,6 +602,8 @@ export function paintItem(ctx: Ctx, item: Pick<InventoryItemDef, "id" | "play">)
 export type HeldFrame = {
   sub: string;
   carry: string;
+  /** The card in their hand, used when `carry` is `HELD_CARD_ID`. */
+  card?: LobbyHeldCard | null;
   x: number;
   y: number;
   /** The way they face; a toy may turn them to the room (`Rig.face`). */
@@ -560,9 +617,17 @@ export type HeldFrame = {
 
 /** Advances the toy in someone's hand by a frame and works out the pose it wants. Null for an unknown item. */
 export function itemFrame(f: HeldFrame): Rig | null {
-  const item = inventoryItem(f.carry);
+  const isCard = f.carry === HELD_CARD_ID;
+  const printed = isCard ? heldCardOf(f.card) : null;
+  const item = isCard ? (printed ? CARD_ITEM : null) : inventoryItem(f.carry);
   if (!item) return null;
   const rig = rigOf(f.sub, item, f.now);
+  if (printed) {
+    const state = rig.state as HeldCardState;
+    state.card = printed.card;
+    state.finish = printed.finish;
+    state.phase = phaseOf(f.sub);
+  }
   const def = toyOf(item);
   rig.facing = f.facing;
   const busy = rig.now > 0 && !f.reduced && (rig.playing || rig.on.x > 0.3 || f.now - rig.shownAt < SHOW_MS);
@@ -578,7 +643,8 @@ export function itemFrame(f: HeldFrame): Rig | null {
   def.step?.(rig, rig.state);
   rig.resetPose();
   def.pose(rig, rig.state);
-  showPose(rig);
+  // A card's toy raises its own arm.
+  if (!isCard) showPose(rig);
   const word = rig.word;
   if (word && (f.reduced || rig.since >= word.at)) {
     rig.word = null;
@@ -602,6 +668,7 @@ export function poseItemHead(rig: Rig | null, pose: FigurePose): void {
   pose.lookY = rig?.lookY ?? 0;
   pose.tilt = rig?.tilt ?? 0;
   pose.kick = rig?.kick ?? 0;
+  pose.maskDown = rig?.maskDown ?? 0;
 }
 
 /** 0..1 how far up the item is held, with a pop at the top. */
@@ -630,7 +697,7 @@ function showPose(rig: Rig): void {
  */
 export function drawHeldItem(ctx: Ctx, rig: Rig, lift = 0) {
   rig.lift = lift;
-  const up = shownUp(rig);
+  const up = rig.item.id === HELD_CARD_ID ? 0 : shownUp(rig);
   if (up > 0.02) {
     const t = (rig.now - rig.shownAt) / 1000;
     const pop = rig.reduced ? 1 : easeOutBack(Math.min(1, Math.max(0, (t - 0.16) / 0.34)), 2.4);

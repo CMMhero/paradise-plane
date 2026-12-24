@@ -119,7 +119,7 @@ export function SambungPipaGrid(props: GridProps) {
                   onKeyDown={(event) => onKeyDown(event, cell)}
                   aria-label={`Row ${row + 1}, column ${col + 1}: ${shapeName(tiles[cell]!)} open ${opens(tiles[cell]!)}${filled[cell] ? ", has water" : ""}${col === 0 && row === tankRow ? ", tank feeds this piece from the left" : ""}${col === size - 1 && row === valveRow ? ", valve takes water from the right" : ""}`}
                   className={cn(
-                    "relative min-w-0 flex-1 outline-none focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-accent-strong aria-disabled:cursor-default",
+                    "relative min-w-0 flex-1 touch-manipulation outline-none focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-accent-strong aria-disabled:cursor-default",
                     !disabled && "hover:bg-layer-transparent-hover",
                     filled[cell] ? "bg-[#f0f9ff] dark:bg-[#082f49]" : "bg-surface-1",
                   )}

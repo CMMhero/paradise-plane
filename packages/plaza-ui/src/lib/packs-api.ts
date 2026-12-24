@@ -1,4 +1,11 @@
-import { BoughtItem, BoughtItemPack, ItemPacksMe, OpenedItemPack, type ItemPackKind } from "@plaza/contracts";
+import {
+  BoughtItem,
+  BoughtItemPack,
+  ItemPacksMe,
+  OpenedItemPack,
+  PlazaVisit,
+  type ItemPackKind,
+} from "@plaza/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { apiFetch } from "./api-client";
 
@@ -35,6 +42,9 @@ export const fetchItemPacks = () => call("/packs/me", { method: "GET" }, (b) => 
 export function useItemPacks(enabled = true) {
   return useQuery({ queryKey: ITEM_PACKS_KEY, queryFn: fetchItemPacks, enabled });
 }
+
+/** Puts today on the viewer's visit card. Call when somebody uses Plaza, not from a timer. Safe to repeat. */
+export const postVisit = () => call("/packs/visit", { method: "POST" }, (b) => PlazaVisit.parse(b));
 
 /** Buy one pack. `requestId` (a fresh uuid per click) makes a retry buy once. */
 export const buyItemPack = (kind: ItemPackKind, requestId: string) =>

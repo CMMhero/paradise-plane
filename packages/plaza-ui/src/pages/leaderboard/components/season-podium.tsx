@@ -4,6 +4,7 @@ import type { CSSProperties } from "react";
 import { Badge } from "../../../components/ui/badge";
 import { PeopleStyles, PersonName as StyledPersonName, PersonTitle } from "../../../components/cosmetics";
 import { OpenProfile } from "../../../features/profiles/profile-popup";
+import { CrownMark } from "../../../components/achievements/crown-mark";
 import { PersonAvatar } from "../../../components/person-avatar";
 import { cn } from "../../../lib/utils";
 import { podiumFrom, seasonLabel, seasonStatus } from "../api";
@@ -23,9 +24,9 @@ export function trophySummary(trophies: readonly SeasonTrophy[]): string {
 
 /** Step height and avatar size per podium slot, first place tallest. */
 const SLOT = [
-  { order: "order-2", step: "h-24 sm:h-28", avatar: 64 },
-  { order: "order-1", step: "h-16 sm:h-20", avatar: 52 },
-  { order: "order-3", step: "h-12 sm:h-14", avatar: 52 },
+  { order: "order-2", step: "h-24 @xl/page:h-28", avatar: 64 },
+  { order: "order-1", step: "h-16 @xl/page:h-20", avatar: 52 },
+  { order: "order-3", step: "h-12 @xl/page:h-14", avatar: 52 },
 ] as const;
 
 function PodiumSpot({ person, slot }: { person: BoardPerson | undefined; slot: 0 | 1 | 2 }) {
@@ -42,13 +43,9 @@ function PodiumSpot({ person, slot }: { person: BoardPerson | undefined; slot: 0
         >
           <span className="relative">
             <PersonAvatar name={person.name} url={person.avatar_url} size={avatar} sub={person.sub} />
-            {slot === 0 && (
-              <span aria-hidden className="absolute -top-3 left-1/2 -translate-x-1/2 text-18 leading-none">
-                👑
-              </span>
-            )}
+            {slot === 0 && <CrownMark className="absolute -top-3.5 left-1/2 h-4.5 w-6 -translate-x-1/2" />}
           </span>
-          <span className="w-full truncate text-13 font-semibold sm:text-14">
+          <span className="w-full truncate text-13 font-semibold @xl/page:text-14">
             <StyledPersonName sub={person.sub}>{person.name}</StyledPersonName>
           </span>
           <PersonTitle sub={person.sub} className="w-full" />
@@ -89,7 +86,7 @@ function TopDivision({ entry }: { entry: BoardDivision }) {
         {entry.division.emoji}
       </span>
       <div className="flex min-w-0 flex-1 flex-col">
-        <span className="text-11 font-semibold tracking-wide text-secondary uppercase">Top division</span>
+        <span className="text-12 font-semibold tracking-wide text-secondary uppercase">Top division</span>
         <span className="flex min-w-0 items-center gap-2">
           <span className="truncate text-14 font-semibold">{entry.division.nama}</span>
           {entry.is_mine && <Badge className="font-regular">Yours</Badge>}
@@ -99,7 +96,7 @@ function TopDivision({ entry }: { entry: BoardDivision }) {
         <span className="text-14 font-semibold tabular-nums">
           {entry.score.toLocaleString("en-US", { maximumFractionDigits: 1 })}
         </span>
-        <span className="text-11 text-secondary">XP each</span>
+        <span className="text-12 text-secondary">XP each</span>
       </span>
     </div>
   );
@@ -133,9 +130,9 @@ export function SeasonPodium({
   return (
     <section
       aria-labelledby="leaderboard-season"
-      className="flex flex-col gap-4 overflow-hidden rounded-2xl bg-layer-1 bg-[radial-gradient(120%_80%_at_50%_0%,color-mix(in_oklab,var(--bg-accent-primary)_14%,transparent),transparent_70%)] p-4 sm:p-5"
+      className="flex flex-col gap-4 overflow-hidden rounded-2xl bg-layer-1 bg-[radial-gradient(120%_80%_at_50%_0%,color-mix(in_oklab,var(--bg-accent-primary)_14%,transparent),transparent_70%)] p-4 @xl/page:p-5"
     >
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+      <div className="flex flex-col gap-3 @xl/page:flex-row @xl/page:items-start @xl/page:justify-between">
         <div className="flex min-w-0 flex-col gap-1">
           <h2 id="leaderboard-season" className="flex items-center gap-2 text-18 font-semibold">
             <Trophy className="size-5 shrink-0 text-accent-primary" aria-hidden />
@@ -170,7 +167,7 @@ export function SeasonPodium({
         <PeopleStyles subs={top.map((person) => person.sub)}>
           <ol
             aria-label={status.live ? "Top three people right now" : "Top three people"}
-            className="mx-auto grid w-full max-w-xl grid-cols-3 items-end gap-2 sm:gap-4"
+            className="mx-auto grid w-full max-w-xl grid-cols-3 items-end gap-2 @xl/page:gap-4"
           >
             <PodiumSpot person={top[0]} slot={0} />
             <PodiumSpot person={top[1]} slot={1} />

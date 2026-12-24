@@ -105,7 +105,7 @@ export function wearLook(next: LobbyAvatar, onFail?: () => void) {
     const look = pending;
     pending = null;
     if (!look) return;
-    // The look being replaced goes to the "Autosaved last look" slot first (once per mirror session).
+    // The look being replaced goes to the "Your look before" slot first (once per mirror session).
     const before = lobbySession().getView().me?.avatar;
     (before ? stashLastLook(before) : Promise.resolve(false))
       .then(() => lobbySession().saveAvatar(look))
@@ -448,6 +448,7 @@ const TRY_FIELDS: { field: keyof typeof PARTS; zoom: ThumbZoom }[] = [
   { field: "shoes", zoom: "legs" },
   { field: "hat", zoom: "head" },
   { field: "glasses", zoom: "face" },
+  { field: "face_mask", zoom: "face" },
   { field: "extra", zoom: "body" },
   { field: "hair", zoom: "head" },
   { field: "eyes", zoom: "face" },

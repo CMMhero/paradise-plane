@@ -124,6 +124,7 @@ export function poiKindOf(object: Pick<RoomObject, "id" | "kind" | "bind">): Poi
     case "lift":
       return "lift";
     case "coffee":
+    case "espresso":
       return "coffee";
     case "aquarium":
       return "aquarium";
@@ -239,14 +240,33 @@ export const MIN_TILE = 44;
 /**
  * Lays the floors out top floor first, each floor's rooms as tiles in proportion to their real
  * size, wrapped to `width`. `floors` limits which floors are drawn (the narrow layout shows one).
+ * With `fit`, the tiles are as big as they can be with all of it in that height (the docked map).
  */
 export function layoutMap(
   width: number,
   floors: readonly LobbyFloorId[] = [...LOBBY_FLOORS].reverse().map((f) => f.id),
+  fit?: number,
 ): MapLayout {
-  // One scale for the whole building: the widest room fills about a third of the row, never less than 0.04.
   const widest = Math.max(...LOBBY_ROOMS.map((room) => room.size.width));
-  const scale = Math.min(0.12, Math.max(0.04, (width - TILE_GAP * 2) / (widest * 2.4)));
+  if (fit !== undefined) {
+    // Rows wrap differently at each scale, so the biggest that fits is found by trying them, down to one that scrolls.
+    let scale = Math.min(FIT_MAX, (width - TILE_GAP) / widest);
+    let layout = placeFloors(width, floors, scale);
+    while (layout.height > fit && scale > FIT_MIN) {
+      scale -= FIT_STEP;
+      layout = placeFloors(width, floors, scale);
+    }
+    return layout;
+  }
+  // One scale for the whole building: the widest room fills about a third of the row, never less than 0.04.
+  return placeFloors(width, floors, Math.min(0.12, Math.max(0.04, (width - TILE_GAP * 2) / (widest * 2.4))));
+}
+
+const FIT_MAX = 0.24;
+const FIT_MIN = 0.05;
+const FIT_STEP = 0.004;
+
+function placeFloors(width: number, floors: readonly LobbyFloorId[], scale: number): MapLayout {
   let y = 0;
   const out: FloorBlock[] = [];
   for (const id of floors) {

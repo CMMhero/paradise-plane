@@ -1,4 +1,5 @@
 import type { LobbyRoomDef, RoomObject } from "@plaza/contracts";
+import { extinguisher } from "./prop-appliances";
 import { hash, shade, sheen, type Paint } from "./room-art-kit";
 
 /**
@@ -108,22 +109,15 @@ export function paintArchive(p: Paint, room: LobbyRoomDef) {
   p.box(640, 20, 120, 56, "#ffffff", 3, 1);
   p.rect(640, 20, 120, 10, FOLDER_RED);
   for (let i = 0; i < 5; i++) p.rect(650, 36 + i * 7, 70 + hash(i, 5) * 30, 2, "rgba(64,70,76,0.55)");
-  p.box(width - 60, 36, 18, 40, { h: ["#b3262f", "#e0484f", "#a51f28"] }, [8, 8, 3, 3], 2);
-  p.box(width - 56, 30, 10, 8, "#3a3f46", 2);
+  extinguisher(p, width - 58, 38);
   p.box(790, 24, 60, 24, { v: ["#e9ecee", "#cdd2d6"] }, 2);
   for (let i = 0; i < 4; i++) p.rect(794, 28 + i * 5, 52, 2, "rgba(40,50,60,0.25)");
   // Fluorescent tubes' light falls in strips (the room has no windows).
   for (const lx of [300, 760]) p.glow(lx, wallBottom + 300, 340, "#f4fbff", 0.14, 0.5);
 
-  // Boxes: a tall wall of them on the right, two piles in the bottom corners.
+  // Boxes: a tall wall of them on the right, a pile in the corner below.
   boxStack(p, 1002, 400, 2, 7, 11);
   boxStack(p, 902, 730, 4, 3, 41);
-  boxStack(p, 52, 730, 5, 3, 73);
-  // Loose boxes by the shelving's end and an open one with folders sticking out.
-  boxStack(p, 640, 470, 1, 2, 97);
-  archiveBox(p, 700, 432, 50, 38, 113);
-  for (let i = 0; i < 4; i++) p.box(708 + i * 9, 420 - (i % 2) * 3, 7, 18, i % 2 ? FOLDER_BLUE : FOLDER_RED, 1);
-
   // The folder table: a grey steel table with piles of red and blue folders.
   p.contact(735, 634, 82, 10, 0.32);
   p.box(660, 560, 150, 70, { v: ["#c9ced2", "#aeb4b9", "#969da3"] }, 4, 5);
@@ -131,12 +125,8 @@ export function paintArchive(p: Paint, room: LobbyRoomDef) {
   folderPile(p, 668, 612, 4, 3);
   folderPile(p, 712, 616, 6, 17);
   folderPile(p, 758, 610, 3, 29);
-  orangeChair(p, 846, 612);
+  orangeChair(p, 834, 606);
 
   indexDesk(p, 820, 200, 150);
-  // A step stool for the top shelves.
-  p.contact(640, 548, 16, 4, 0.3);
-  p.box(624, 520, 32, 26, { v: ["#5f6870", "#3a3f46"] }, 4, 2);
-  p.rect(628, 524, 24, 3, "#8d959c");
   if (p.rich) sheen(p, 660, 560, 150, 70, 0.08);
 }

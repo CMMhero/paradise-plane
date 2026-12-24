@@ -10,8 +10,10 @@ import {
   type WidgetKey,
 } from "@plaza/contracts";
 import { useQuery } from "@tanstack/react-query";
+import { Flame } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
+import { Medal } from "../components/achievements/medal";
 import { Heatmap } from "../components/streak/heatmap";
 import { useCountdown, useStartFocus, useTimerAction } from "../features/focus/use-focus";
 import { useGames } from "../hooks/use-games";
@@ -139,7 +141,9 @@ function Streak({ w, h }: Props) {
   return (
     <Shell label="Streak" more={{ to: "/profile", text: "Achievements" }}>
       <div className="sb-row">
-        <span className="sb-big">🔥 {current}</span>
+        <span className="sb-big">
+          <Flame className="sb-flame" aria-hidden /> {current}
+        </span>
         <span className="sb-muted">best {best}</span>
       </div>
       {w >= 2 && (
@@ -267,7 +271,7 @@ function Badges() {
           {badges.data.pinned.map((badge) => (
             <Hint key={badge.code} label={badge.name}>
               <li>
-                <span aria-hidden>{badge.emoji}</span>
+                <Medal code={badge.code} tier={badge.tier} className="sb-medal" />
                 <small>{badge.name}</small>
               </li>
             </Hint>
@@ -284,12 +288,15 @@ const GAME_NAME = {
   "group-up": "Group Up",
   "spec-match": "Spec Match",
   "fitting-fit": "Fitting Fit",
+  "rack-run": "Rack Run",
+  "whats-that-part": "What's That Part?",
+  "pipe-sort": "Pipe Sort",
 } as const satisfies Record<GameId, string>;
 const PLAY_TEXT = { new: "Play", playing: "Continue", won: "Solved", lost: "Done" } as const;
 
 const isDone = (status: PlayStatus) => status === "won" || status === "lost";
 
-/** Five games do not fit a one-row tile, so it shows the two still to play first. */
+/** The games do not all fit a one-row tile, so it shows the two still to play first. */
 function Games({ w, h }: Props) {
   const { href } = usePlazaLocation();
   const games = useGames();
@@ -375,7 +382,7 @@ function Sap() {
   return (
     <Shell label={`Daily SAP #${number}`}>
       <div className="sb-row">
-        <span className="sb-big">{status === "done" ? `${score ?? 0}/${items.length}` : `${items.length} cards`}</span>
+        <span className="sb-big">{status === "done" ? `${score ?? 0}/${items.length}` : "3 min"}</span>
         <Link className="sb-btn" to={href("/sap-lab/daily")}>
           {status === "new" ? "Start" : status === "playing" ? "Continue" : "Review"}
         </Link>

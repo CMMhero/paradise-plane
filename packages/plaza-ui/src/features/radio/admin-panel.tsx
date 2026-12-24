@@ -121,7 +121,7 @@ function SettingsForm({ station }: { station: RadioSnapshot["station"] }) {
   };
 
   return (
-    <form onSubmit={save} className="grid gap-3 sm:grid-cols-2">
+    <form onSubmit={save} className="grid gap-3 @xl/page:grid-cols-2">
       <Field label="Room name">
         {(id) => <Input id={id} value={name} maxLength={40} onChange={(e) => setName(e.target.value)} />}
       </Field>
@@ -161,7 +161,7 @@ function SettingsForm({ station }: { station: RadioSnapshot["station"] }) {
           />
         )}
       </Field>
-      <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
+      <div className="flex flex-wrap items-center gap-3 @xl/page:col-span-2">
         <Button type="submit" disabled={patch.isPending}>
           Save settings
         </Button>
@@ -354,7 +354,7 @@ function PresetsTab() {
   };
   return (
     <>
-      <form onSubmit={submit} className="grid gap-3 sm:grid-cols-2">
+      <form onSubmit={submit} className="grid gap-3 @xl/page:grid-cols-2">
         <Field label="Name">
           {(id) => <Input id={id} value={name} maxLength={40} onChange={(e) => setName(e.target.value)} />}
         </Field>
@@ -367,7 +367,7 @@ function PresetsTab() {
         <Field label="Genre">
           {(id) => <Input id={id} value={genre} maxLength={40} onChange={(e) => setGenre(e.target.value)} />}
         </Field>
-        <div className="flex items-center gap-3 sm:col-span-2">
+        <div className="flex items-center gap-3 @xl/page:col-span-2">
           <Button type="submit" disabled={!name.trim() || !url.trim() || create.isPending}>
             Add station
           </Button>
@@ -415,7 +415,10 @@ function BansTab() {
 
   return (
     <>
-      <form onSubmit={submit} className="grid gap-3 sm:grid-cols-[8rem_minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
+      <form
+        onSubmit={submit}
+        className="grid gap-3 @xl/page:grid-cols-[8rem_minmax(0,1fr)_minmax(0,1fr)_auto] @xl/page:items-end"
+      >
         <div className="flex flex-col gap-1">
           <Label htmlFor={kindId} className="block text-14">
             Ban type

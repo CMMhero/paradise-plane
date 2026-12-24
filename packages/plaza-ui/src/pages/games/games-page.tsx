@@ -12,7 +12,10 @@ const ABOUT: Record<GameId, { title: string; emoji: string; blurb: string }> = {
   "sambung-pipa": { title: "Sambung Pipa", emoji: "🛢️", blurb: "Connect the tank to the valve." },
   "group-up": { title: "Group Up", emoji: "🧩", blurb: "Find four groups of four." },
   "spec-match": { title: "Spec Match", emoji: "📐", blurb: "Work out the item a customer wants." },
-  "fitting-fit": { title: "Fitting Fit", emoji: "🗂️", blurb: "Sort twelve parts into the right bins." },
+  "rack-run": { title: "Rack Run", emoji: "🚜", blurb: "Drive the forklift: every load to its right bin." },
+  "fitting-fit": { title: "Fitting Fit", emoji: "🗂️", blurb: "Drag twelve parts into the right bins." },
+  "whats-that-part": { title: "What's That Part?", emoji: "🔎", blurb: "Name five parts from a glimpse of each." },
+  "pipe-sort": { title: "Pipe Sort", emoji: "🪵", blurb: "Read twelve pipes and rack them right." },
 };
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -37,12 +40,22 @@ function statusLine({ today }: GameCard): string {
       if (today.status === "new") return "Not played";
       if (today.status === "playing") return `In progress · ${today.guesses.length} of 6 tries`;
       return today.status === "won" ? `Matched in ${today.guesses.length}` : "Out of tries";
+    case "whats-that-part":
+      if (today.status === "new") return "Not played";
+      if (today.status === "playing") return `In progress · ${today.rounds.filter((r) => r.over).length} of 5 parts`;
+      return `${today.points} of 20 points`;
     case "fitting-fit":
+    case "pipe-sort":
       if (today.status === "new") return `Not played · ${today.scheme.title}`;
       if (today.status === "playing") {
         return `In progress · ${today.items.filter((item) => item.placed).length} of ${today.items.length} sorted`;
       }
       return today.status === "won" ? `Sorted · ${plural(today.mistakes.length, "mistake")}` : "Out of mistakes";
+    case "rack-run":
+      if (today.status === "new") return `Not played · ${today.loads.length} loads`;
+      if (today.status === "playing")
+        return `In progress · ${today.loads.filter((load) => load.placed).length} of ${today.loads.length} loads`;
+      return today.status === "won" ? `Put away · ${plural(today.mistakes.length, "mistake")}` : "Out of mistakes";
   }
 }
 
@@ -53,7 +66,7 @@ function GameTile({ card }: { card: GameCard }) {
   const paid = gamePayText(card);
   const done = card.today.status === "won" || card.today.status === "lost";
   return (
-    <li className="flex flex-col gap-3 rounded-xl bg-layer-1 p-4 sm:p-5">
+    <li className="flex flex-col gap-3 rounded-xl bg-layer-1 p-4 @xl/page:p-5">
       <div className="flex items-start gap-3">
         <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent-primary/10 text-20" aria-hidden>
           {about.emoji}
@@ -100,7 +113,7 @@ export function GamesPage() {
           </Button>
         </Card>
       ) : (
-        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2" aria-busy={games.isPending}>
+        <ul className="grid grid-cols-1 gap-3 @xl/page:grid-cols-2" aria-busy={games.isPending}>
           {games.data?.games.map((card) => (
             <GameTile key={card.today.game} card={card} />
           ))}

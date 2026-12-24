@@ -1,5 +1,6 @@
-import type { LobbyRoomDef } from "@plaza/contracts";
+import type { LobbyRoomDef, RoomObject, Seat } from "@plaza/contracts";
 import { onCanvasReset } from "./canvas-reset";
+import type { GapTo } from "./interact-hover";
 import type { InteractTarget } from "./interact-targets";
 import { lightOf, paintItem } from "./room-art";
 import { richPaint, SHADOW, type Paint } from "./room-art-kit";
@@ -74,6 +75,99 @@ function tint(ctx: Ctx, colour: string) {
   ctx.restore();
 }
 
+type Item = { object: RoomObject } | { seat: Seat };
+
+/** The box an item is painted in, with room for the parts that stick out. */
+function boxOf(item: Item) {
+  const at = "object" in item ? item.object : { x: item.seat.x - 20, y: item.seat.y - 30, w: 40, h: 60 };
+  return { x: at.x - MARGIN, y: at.y - MARGIN, w: at.w + MARGIN * 2, h: at.h + MARGIN * 2 };
+}
+
+/** The item alone, painted at `scale` on a canvas of its box. */
+function paintAlone(room: LobbyRoomDef, item: Item, box: ReturnType<typeof boxOf>, scale: number): Ctx | null {
+  const ctx = canvasOf(Math.ceil(box.w * scale), Math.ceil(box.h * scale)).getContext("2d", {
+    willReadFrequently: true,
+  });
+  if (!ctx) return null;
+  ctx.setTransform(scale, 0, 0, scale, -box.x * scale, -box.y * scale);
+  paintItem(bare(richPaint(ctx, { scale, light: lightOf(room, skyAt(Date.now())), lampsOn: false }).p), room, item);
+  return ctx;
+}
+
+/** Where an item is solid, one byte a room unit; `bottom` is its lowest edge. Null when it paints nothing of its own. */
+type Shape = { x: number; y: number; w: number; h: number; bottom: number; solid: Uint8Array };
+/** Painted once per thing and kept while its room is up: the pointer asks for them every frame. */
+let shapes: { room: LobbyRoomDef | null; of: Map<RoomObject | Seat, Shape | null> } = { room: null, of: new Map() };
+onCanvasReset(() => shapes.of.clear());
+
+function shapeOf(room: LobbyRoomDef, item: Item): Shape | null {
+  if (typeof document === "undefined") return null;
+  if (shapes.room !== room) shapes = { room, of: new Map() };
+  const key = "object" in item ? item.object : item.seat;
+  const kept = shapes.of.get(key);
+  if (kept !== undefined) return kept;
+  const box = boxOf(item);
+  const ctx = paintAlone(room, item, box, 1);
+  let shape: Shape | null = null;
+  if (ctx) {
+    const { width: w, height: h } = ctx.canvas;
+    const { data } = ctx.getImageData(0, 0, w, h);
+    const solid = new Uint8Array(w * h);
+    let bottom = -1;
+    for (let i = 0; i < solid.length; i++)
+      if (data[i * 4 + 3]! >= SOLID) {
+        solid[i] = 1;
+        bottom = Math.floor(i / w);
+      }
+    if (bottom >= 0) shape = { x: box.x, y: box.y, w, h, bottom: box.y + bottom + 1, solid };
+  }
+  shapes.of.set(key, shape);
+  return shape;
+}
+
+/**
+ * How far the pointer is from what is drawn of an item (interact-hover.ts), 0 on it. A thing painted as
+ * part of the room's decor has no silhouette of its own: its box stands in, or a figure's width for a seat.
+ */
+export const gapToItem =
+  (room: LobbyRoomDef): GapTo =>
+  (item, p, max) => {
+    const box = boxOf(item);
+    if (p.x < box.x - max || p.x > box.x + box.w + max || p.y < box.y - max || p.y > box.y + box.h + max) return null;
+    const shape = shapeOf(room, item);
+    if (!shape) {
+      const gap =
+        "seat" in item
+          ? Math.max(0, Math.hypot(p.x - item.seat.x, p.y - item.seat.y) - 22)
+          : Math.hypot(
+              Math.max(item.object.x - p.x, 0, p.x - item.object.x - item.object.w),
+              Math.max(item.object.y - p.y, 0, p.y - item.object.y - item.object.h),
+            );
+      return gap <= max ? gap : null;
+    }
+    const px = p.x - shape.x;
+    const py = p.y - shape.y;
+    let best = max * max;
+    let found = false;
+    for (let y = Math.max(0, Math.floor(py - max)); y <= Math.min(shape.h - 1, py + max); y++)
+      for (let x = Math.max(0, Math.floor(px - max)); x <= Math.min(shape.w - 1, px + max); x++) {
+        if (!shape.solid[y * shape.w + x]) continue;
+        // To the pixel's own square, so anywhere on it is 0.
+        const dx = Math.max(x - px, 0, px - x - 1);
+        const dy = Math.max(y - py, 0, py - y - 1);
+        const d = dx * dx + dy * dy;
+        if (d === 0) return 0;
+        if (d <= best) {
+          best = d;
+          found = true;
+        }
+      }
+    return found ? Math.sqrt(best) : null;
+  };
+
+/** The lower edge of a seat's furniture in room units, for a hint under a bed; null when it has none of its own. */
+export const seatBottom = (room: LobbyRoomDef, seat: Seat): number | null => shapeOf(room, { seat })?.bottom ?? null;
+
 function edgeOf(room: LobbyRoomDef, target: InteractTarget, k: number, accent: string, dpr: number): Edge | null {
   const item =
     target.kind === "object" ? { object: target.object } : target.kind === "seat" ? { seat: target.seat } : null;
@@ -82,17 +176,12 @@ function edgeOf(room: LobbyRoomDef, target: InteractTarget, k: number, accent: s
   const key = `${room.id}|${target.id}|${scale}|${accent}`;
   const kept = edges.get(key);
   if (kept !== undefined) return kept;
-  const seat = target.kind === "seat" ? target.seat : null;
-  const at = target.kind === "object" ? target.object : { x: seat!.x - 20, y: seat!.y - 30, w: 40, h: 60 };
-  const box = { x: at.x - MARGIN, y: at.y - MARGIN, w: at.w + MARGIN * 2, h: at.h + MARGIN * 2 };
-  const w = Math.ceil(box.w * scale);
-  const h = Math.ceil(box.h * scale);
+  const box = boxOf(item);
+  const shape = paintAlone(room, item, box, scale);
+  const line = shape && canvasOf(shape.canvas.width, shape.canvas.height).getContext("2d");
   let edge: Edge | null = null;
-  const shape = canvasOf(w, h).getContext("2d", { willReadFrequently: true });
-  const line = canvasOf(w, h).getContext("2d");
   if (shape && line) {
-    shape.setTransform(scale, 0, 0, scale, -box.x * scale, -box.y * scale);
-    paintItem(bare(richPaint(shape, { scale, light: lightOf(room, skyAt(Date.now())), lampsOn: false }).p), room, item);
+    const { width: w, height: h } = shape.canvas;
     // Only what is solid counts, at full strength, so a soft edge does not make a soft line.
     const pixels = shape.getImageData(0, 0, w, h);
     let solid = 0;

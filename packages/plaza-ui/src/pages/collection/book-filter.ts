@@ -1,4 +1,4 @@
-import { editionOf } from "@plaza/contracts";
+import { cardNo, editionOf } from "@plaza/contracts";
 import {
   RARITY_INFO,
   RARITY_ORDER,
@@ -46,8 +46,6 @@ export type CardFilter = {
   edition: EditionFilter[];
   /** Collection ids (`valves`, `deskgear`). */
   collection: string[];
-  /** Series ids (`s1`, `s2`); only offered once more than one series is released. */
-  series: string[];
   /** Hold two or more of this card (in this finish). */
   duplicates: boolean;
   /** First found in the last `NEW_DAYS` days. There is no stored "seen" flag, so "new" is by date. */
@@ -63,7 +61,6 @@ export const DEFAULT_CARD_FILTER: CardFilter = {
   finish: [],
   edition: [],
   collection: [],
-  series: [],
   duplicates: false,
   fresh: false,
   sort: "number",
@@ -74,12 +71,6 @@ export type FilterContext = {
   collections: readonly { id: string; name: string }[];
 };
 
-/** `S2-014` -> `s2`. */
-export function seriesOfCard(card: Pick<CardDef, "id">): string {
-  const match = /^S(\d+)-/.exec(card.id);
-  return match ? `s${match[1]}` : "s1";
-}
-
 /** How many filters are on. A sort other than the default counts as one, so the reset button shows it. */
 export function activeFilterCount(filter: CardFilter): number {
   return (
@@ -89,7 +80,6 @@ export function activeFilterCount(filter: CardFilter): number {
     (filter.finish.length ? 1 : 0) +
     (filter.edition.length ? 1 : 0) +
     (filter.collection.length ? 1 : 0) +
-    (filter.series.length ? 1 : 0) +
     (filter.duplicates ? 1 : 0) +
     (filter.fresh ? 1 : 0) +
     (filter.sort !== "number" ? 1 : 0)
@@ -114,7 +104,6 @@ function haystackOf(card: CardDef, collectionName: string): string {
         String(card.stat.value),
         card.moves.map((m) => m.name).join(" "),
         RARITY_INFO[card.rarity].label,
-        card.id,
       ].join(" | "),
     );
     haystacks.set(card, hit);
@@ -122,10 +111,10 @@ function haystackOf(card: CardDef, collectionName: string): string {
   return hit;
 }
 
-const cardOrder = (a: CardDef, b: CardDef) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 const finishRank = (finish: Finish) => FINISH_ORDER.indexOf(finish);
 const rarityRank = (rarity: Rarity) => RARITY_ORDER.indexOf(rarity);
-const byNumber = (a: BookSlot, b: BookSlot) => cardOrder(a.card, b.card) || finishRank(a.finish) - finishRank(b.finish);
+const byNumber = (a: BookSlot, b: BookSlot) =>
+  cardNo(a.card.id) - cardNo(b.card.id) || finishRank(a.finish) - finishRank(b.finish);
 const byRarityDesc = (a: BookSlot, b: BookSlot) => rarityRank(b.card.rarity) - rarityRank(a.card.rarity);
 
 const SORTERS: Record<CardSort, (a: BookSlot, b: BookSlot) => number> = {
@@ -157,7 +146,6 @@ export function filterSlots(slots: readonly BookSlot[], filter: CardFilter, ctx:
   const rarity = new Set(filter.rarity);
   const finish = new Set(filter.finish);
   const collection = new Set(filter.collection);
-  const series = new Set(filter.series);
   const since = ctx.now - NEW_DAYS * 86_400_000;
   const out = slots.filter((slot) => {
     const { card, owned } = slot;
@@ -174,7 +162,6 @@ export function filterSlots(slots: readonly BookSlot[], filter: CardFilter, ctx:
     )
       return false;
     if (collection.size && !collection.has(card.collection)) return false;
-    if (series.size && !series.has(seriesOfCard(card))) return false;
     if (filter.duplicates && !(owned && owned.count >= 2)) return false;
     if (filter.fresh && !(owned && Date.parse(owned.first_at) >= since)) return false;
     if (tokens.length) {
@@ -198,6 +185,7 @@ export const countLine = (r: Pick<FilterResult, "shown" | "total" | "owned">): s
 
 // URL and storage
 
+/** `series` is no longer a filter: the key stays so an old shared link is read as "no filter" and tidied away. */
 export const CARD_PARAM_KEYS = ["q", "owned", "rarity", "finish", "ed", "col", "series", "dup", "new", "sort"] as const;
 
 export function cardFilterToParams(filter: CardFilter): Record<string, string | undefined> {
@@ -208,7 +196,6 @@ export function cardFilterToParams(filter: CardFilter): Record<string, string | 
     finish: joinList(filter.finish),
     ed: joinList(filter.edition),
     col: joinList(filter.collection),
-    series: joinList(filter.series),
     dup: filter.duplicates ? "1" : undefined,
     new: filter.fresh ? "1" : undefined,
     sort: filter.sort === "number" ? undefined : filter.sort,
@@ -227,7 +214,6 @@ export function cardFilterFromParams(params: URLSearchParams): CardFilter {
     finish: parseList(params.get("finish"), FINISH_ORDER),
     edition: parseList(params.get("ed"), EDITION_FILTERS),
     collection: parseList(params.get("col")),
-    series: parseList(params.get("series")),
     duplicates: params.get("dup") === "1",
     fresh: params.get("new") === "1",
     sort: sort && CARD_SORTS.includes(sort) ? sort : "number",
@@ -246,7 +232,6 @@ export function cardFilterFromStored(value: unknown): CardFilter {
     finish: asStringList(raw.finish, FINISH_ORDER),
     edition: asStringList(raw.edition, EDITION_FILTERS),
     collection: asStringList(raw.collection),
-    series: asStringList(raw.series),
     duplicates: raw.duplicates === true,
     fresh: raw.fresh === true,
     sort: CARD_SORTS.includes(sort) ? sort : "number",

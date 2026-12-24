@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vite-plus/test";
 import { elbow, gateValve } from "../../components/cards/fixtures";
-import { gainedPacks } from "../../components/cards/pack-toaster";
+import { newPacks, packToastTitle } from "../../components/cards/pack-toaster";
 import { packsLabel } from "../../components/cards/open-packs-cta";
 import type { CardsMe } from "../../lib/cards-api";
 import { CoverPicker } from "./cover-picker";
@@ -192,11 +192,24 @@ describe("pack call to action and toast", () => {
     expect(packsLabel(3)).toBe("Open packs (3)");
   });
 
-  test("the toast fires only when the pack count grows past the last seen one", () => {
-    expect(gainedPacks(null, 4)).toBe(false);
-    expect(gainedPacks(2, 3)).toBe(true);
-    expect(gainedPacks(3, 3)).toBe(false);
-    expect(gainedPacks(5, 1)).toBe(false);
-    expect(gainedPacks(Number.NaN, 2)).toBe(false);
+  test("the toast fires only for packs not seen before", () => {
+    const packs = [{ id: "a" }, { id: "b" }];
+    expect(newPacks(null, packs)).toEqual([]);
+    expect(newPacks(["a"], packs)).toEqual([{ id: "b" }]);
+    expect(newPacks(["a", "b", "c"], packs)).toEqual([]);
+    // One opened and one gained between two looks: the count is the same, the gain still shows.
+    expect(newPacks(["a", "c"], packs)).toEqual([{ id: "b" }]);
+  });
+
+  test("only a level pack says Level up", () => {
+    const from = (...sources: (string | null)[]) => packToastTitle(sources.map((source) => ({ source })));
+    expect(from("level")).toBe("Level up! You got a pack");
+    expect(from("level", "premium_level")).toBe("Level up! You got 2 packs");
+    expect(from(null)).toBe("Level up! You got a pack");
+    expect(from("daily")).toBe("Daily pack claimed");
+    expect(from("season")).toBe("Season reward! You got a pack");
+    expect(from("admin")).toBe("A gift! You got a pack");
+    expect(from("something-new")).toBe("You got a pack");
+    expect(from("daily", "season")).toBe("You got 2 packs");
   });
 });

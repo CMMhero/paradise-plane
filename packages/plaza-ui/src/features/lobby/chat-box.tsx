@@ -10,6 +10,7 @@ import {
   type FormEvent,
   type KeyboardEvent,
 } from "react";
+import { ChatBubble } from "../../components/cosmetics/chat-bubble";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
@@ -292,8 +293,16 @@ export function ChatBox({
                 {line.sub === you ? "You" : line.name}
               </span>{" "}
               <span className="text-12 text-tertiary tabular-nums">{clockText(new Date(line.at))}</span>
-              <br />
-              <LineText line={line} you={you} />
+              {line.bubble ? (
+                <ChatBubble {...line.bubble} className="my-1.5 w-fit">
+                  <LineText line={line} you={you} />
+                </ChatBubble>
+              ) : (
+                <>
+                  <br />
+                  <LineText line={line} you={you} />
+                </>
+              )}
             </li>
           ),
         )}
@@ -350,7 +359,7 @@ export function ChatBox({
             onChange={(event) => change(event.target.value)}
             onBlur={() => onTyping?.(false)}
             onKeyDown={onKeyDown}
-            className="w-full text-16 sm:h-10 lg:text-14"
+            className="w-full text-16 sm:h-10 lg:text-14 pointer-coarse:h-11"
           />
           {ghost && text.length + ghost.length <= GHOST_MAX && (
             // The rest of the highlighted completion, greyed in place; Tab takes it.
@@ -366,7 +375,7 @@ export function ChatBox({
         <Button
           type="submit"
           size="icon"
-          className="size-10"
+          className="size-10 pointer-coarse:size-11"
           aria-label="Send"
           disabled={text.trim() === "" || (isCommand ? !online : blocked)}
           // Keep the box focused: the button must not take focus on tap.

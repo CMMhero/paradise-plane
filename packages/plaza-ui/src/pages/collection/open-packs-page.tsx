@@ -1,4 +1,4 @@
-import type { PackCategory, PackKind } from "@plaza/contracts";
+import type { PackBonus, PackCategory, PackKind } from "@plaza/contracts";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo, useState } from "react";
 import { Link } from "react-router";
@@ -7,11 +7,13 @@ import { Card } from "../../components/ui/card";
 import { PageHeader } from "../../components/ui/page-header";
 import { Skeleton } from "../../components/ui/skeleton";
 import { CardInspector, type Inspected } from "../../components/cards/card-inspector";
-import { SERIES_TOTAL } from "../../components/cards/catalog";
+import { CARD_TOTAL } from "../../components/cards/catalog";
 import { TcgCard } from "../../components/cards/tcg-card";
 import { CARDS_ME_KEY, openPack, useCardsMe } from "../../lib/cards-api";
+import { ITEM_PACKS_KEY } from "../../lib/packs-api";
 import { usePlazaLocation } from "../../plaza-context";
 import { dealtCards, PackStage } from "./pack-opening";
+import { bonusTokens, hasBonus } from "./pack-bonus";
 import type { Pull } from "./pack-flow";
 import "./pack-stage.css";
 
@@ -35,25 +37,36 @@ export function OpenPacksPage() {
 
   const queries = useQueryClient();
   // "Open all": every waiting pack, one after the other, no show; the pulls land in one summary.
-  const [batch, setBatch] = useState<{ state: "running" | "done" | "error"; opened: number; pulls: Pull[] } | null>(
-    null,
-  );
+  const [batch, setBatch] = useState<{
+    state: "running" | "done" | "error";
+    opened: number;
+    pulls: Pull[];
+    /** Coins and XP of all the packs together. */
+    bonus: PackBonus;
+  } | null>(null);
   const [inspected, setInspected] = useState<Inspected | null>(null);
   const openAll = async () => {
     const ids = packs.map((pack) => pack.id);
     const pulls: Pull[] = [];
-    setBatch({ state: "running", opened: 0, pulls });
+    const bonus: PackBonus = { xp: 0, coins: 0 };
+    setBatch({ state: "running", opened: 0, pulls, bonus });
     try {
       for (const [done, id] of ids.entries()) {
         const result = await openPack(id);
         pulls.push(...[...result.cards].sort((a, b) => a.slot - b.slot));
-        setBatch({ state: "running", opened: done + 1, pulls: [...pulls] });
+        bonus.xp += result.bonus.xp;
+        bonus.coins += result.bonus.coins;
+        setBatch({ state: "running", opened: done + 1, pulls: [...pulls], bonus: { ...bonus } });
       }
-      setBatch({ state: "done", opened: ids.length, pulls });
+      setBatch({ state: "done", opened: ids.length, pulls, bonus });
     } catch {
-      setBatch((now) => ({ state: "error", opened: now?.opened ?? 0, pulls: now?.pulls ?? pulls }));
+      setBatch((now) => ({ state: "error", opened: now?.opened ?? 0, pulls: now?.pulls ?? pulls, bonus }));
     } finally {
       void queries.invalidateQueries({ queryKey: CARDS_ME_KEY });
+      if (hasBonus(bonus)) {
+        void queries.invalidateQueries({ queryKey: ["xp", "me"] });
+        void queries.invalidateQueries({ queryKey: ITEM_PACKS_KEY });
+      }
     }
   };
   const nextPack = packs.find((pack) => pack.id !== current?.id);
@@ -97,6 +110,16 @@ export function OpenPacksPage() {
               `Opened ${batch.opened} packs: ${batch.pulls.length} cards, ${batch.pulls.filter((p) => p.is_new).length} new.`}
             {batch.state === "error" &&
               `Stopped after ${batch.opened} packs. The rest are still waiting; the cards below are in your book.`}
+            {batch.state !== "running" && hasBonus(batch.bonus) && (
+              <b data-testid="pack-batch-bonus">
+                {" "}
+                Also in them:{" "}
+                {bonusTokens(batch.bonus)
+                  .map((token) => `+${token.amount} ${token.unit}`)
+                  .join(" and ")}
+                .
+              </b>
+            )}
           </p>
           <div className="tcg-summary" data-testid="pack-batch-summary">
             {dealtCards(batch.pulls).map((item, i) => (
@@ -106,7 +129,7 @@ export function OpenPacksPage() {
                   rarity={item.pull.rarity}
                   finish={item.pull.finish}
                   serial={item.pull.serial}
-                  total={SERIES_TOTAL}
+                  total={CARD_TOTAL}
                   tilt={0.7}
                   onClick={() =>
                     setInspected({
@@ -114,7 +137,7 @@ export function OpenPacksPage() {
                       rarity: item.pull.rarity,
                       finish: item.pull.finish,
                       serial: item.pull.serial,
-                      total: SERIES_TOTAL,
+                      total: CARD_TOTAL,
                     })
                   }
                 />

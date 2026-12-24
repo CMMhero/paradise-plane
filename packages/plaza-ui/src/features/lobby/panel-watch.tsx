@@ -205,7 +205,7 @@ export function WatchPanel({ object, room, onClose }: ObjectPanelProps) {
           {watchers.length > 0 && ` · ${watchers.map((sub) => names.get(sub) ?? "Someone").join(", ")}`}
         </p>
       )}
-      <p className="text-11 text-tertiary">
+      <p className="text-12 text-tertiary">
         Videos play from YouTube in your browser. Only YouTube links work; nothing else loads here.
       </p>
     </div>

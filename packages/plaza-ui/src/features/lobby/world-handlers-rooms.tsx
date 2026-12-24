@@ -68,7 +68,7 @@ function ReceptionPanel({ room, goToRoom, onClose }: ObjectPanelProps) {
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-13">{target.name}</span>
-                    <span className="block truncate text-11 text-secondary">{target.blurb}</span>
+                    <span className="block truncate text-12 text-secondary">{target.blurb}</span>
                   </span>
                   <Button
                     size="sm"

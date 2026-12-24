@@ -21,13 +21,7 @@ export function CardsTab() {
       </div>
       <FlipBook
         label="Cards"
-        head={
-          <BookHead
-            heading="Collection book"
-            subtitle="Paradise Perkasa · Series 1: Stockyard"
-            icon={<ParadiseMark />}
-          />
-        }
+        head={<BookHead heading="Collection book" subtitle="Paradise Perkasa" icon={<ParadiseMark />} />}
         pages={[
           me.isError ? (
             <div key="error" className="flex flex-col items-start gap-3">

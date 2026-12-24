@@ -20,7 +20,7 @@ export function FocusArea() {
             stickies && (
               <section
                 aria-label={stickies.label}
-                className="flex min-w-0 flex-col gap-3 rounded-xl bg-layer-1 p-4 sm:p-5"
+                className="flex min-w-0 flex-col gap-3 rounded-xl bg-layer-1 p-4 @xl/page:p-5"
               >
                 <div className="flex min-h-7 flex-wrap items-center justify-between gap-2">
                   <h2 className="text-14 font-semibold">{stickies.label}</h2>

@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
 const window = new Window({ url: "https://space.test/" });
 
 let opens = 0;
+let bonus: { xp: number; coins: number } | undefined;
 
 beforeAll(() => {
   Object.assign(globalThis, {
@@ -49,6 +50,7 @@ beforeAll(async () => {
         opens += 1;
         return Response.json({
           pack_id: "p1",
+          bonus,
           cards: [0, 1, 2].map((i) => ({
             slot: i + 1,
             card_id: SERIES_1[i]!.id,
@@ -207,6 +209,48 @@ describe("the pack stage", () => {
     await click(next);
     expect(nexts).toBe(2);
     await unmount();
+  });
+
+  test("coins and XP in the pack have their own moment after the last card, then stay on the summary", async () => {
+    bonus = { xp: 3, coins: 1 };
+    const { stage, container, unmount } = await mount({ left: 1, open: () => undefined });
+    const find = (id: string) => container.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+    const pack = find("sealed-pack")!;
+    await pointer(pack, "pointerdown", 100, 300);
+    await pointer(pack, "pointerup", 100, 300);
+    await settle(1_800);
+    for (let i = 0; i < 12 && stage().dataset.phase === "reveal"; i++) {
+      await click(stage());
+      await settle(500);
+    }
+    expect(stage().dataset.phase).toBe("summary");
+    expect(find("pack-bonus-moment")!.textContent).toContain("+3 XP");
+    expect(find("pack-bonus-moment")!.textContent).toContain("+1 coin");
+    expect(find("pack-summary")).toBeNull();
+    expect(find("pack-next")).toBeNull();
+    await click(find("pack-bonus-moment")!);
+    expect(find("pack-bonus-moment")).toBeNull();
+    expect(find("pack-summary")).not.toBeNull();
+    expect(find("pack-bonus")!.textContent).toContain("+3 XP");
+    await unmount();
+    bonus = undefined;
+  }, 20_000);
+
+  test("opened instantly, the bonus is on the summary at once, and a pack without one shows nothing", async () => {
+    bonus = { xp: 0, coins: 2 };
+    const lucky = await mount(null);
+    await click(lucky.container.querySelector('[data-testid="pack-open-instant"]')!);
+    await settle(150);
+    expect(lucky.container.querySelector('[data-testid="pack-bonus-moment"]')).toBeNull();
+    expect(lucky.container.querySelector('[data-testid="pack-bonus"]')!.textContent).toContain("+2 coins");
+    await lucky.unmount();
+    bonus = undefined;
+    const plain = await mount(null);
+    await click(plain.container.querySelector('[data-testid="pack-open-instant"]')!);
+    await settle(150);
+    expect(plain.stage().dataset.phase).toBe("summary");
+    expect(plain.container.querySelector('[data-testid="pack-bonus"]')).toBeNull();
+    await plain.unmount();
   });
 
   test("with no pack waiting, the summary has no next button and a blank tap does nothing", async () => {

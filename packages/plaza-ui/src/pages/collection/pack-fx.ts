@@ -37,11 +37,17 @@ export function createParticles(canvas: HTMLCanvasElement, reducedMotion: boolea
   };
 
   return {
-    burst(color: string | readonly string[], count = 90, power = 1) {
+    /** Out of `from`'s middle, or the middle of the stage. */
+    burst(color: string | readonly string[], count = 90, power = 1, from?: Element | null) {
       if (!context || reducedMotion) return;
       size();
-      const cx = canvas.width / 2;
-      const cy = canvas.height * 0.46;
+      let cx = canvas.width / 2;
+      let cy = canvas.height * 0.46;
+      if (from) {
+        const [stage, box] = [canvas.getBoundingClientRect(), from.getBoundingClientRect()];
+        cx = (box.left + box.width / 2 - stage.left) * dpr();
+        cy = (box.top + box.height / 2 - stage.top) * dpr();
+      }
       for (let i = 0; i < count; i++) {
         const angle = Math.random() * Math.PI * 2;
         const speed = (2 + Math.random() * 7) * power * dpr();

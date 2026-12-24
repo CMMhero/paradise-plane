@@ -139,7 +139,7 @@ type SectionBody =
   | {
       key: "recent";
       title: string;
-      items: { emoji: string; name: string; tier: string; tone: MedalTone; date: string }[];
+      items: { code: string; emoji: string; name: string; tier: string; tone: MedalTone; date: string }[];
     }
   | {
       key: "seasons";
@@ -403,6 +403,7 @@ function section(
             key: "recent",
             title: "Recent unlocks",
             items: data.items.map((item) => ({
+              code: item.code,
               emoji: item.emoji,
               name: item.name,
               tier: TIER_LABEL(item.tier),

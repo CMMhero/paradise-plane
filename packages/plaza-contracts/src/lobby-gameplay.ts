@@ -82,11 +82,11 @@ export const LobbyTypingEvent = z.object({
 // Showcase
 // ---------------------------------------------------------------------------------------------
 
-/** Items a person may pin beside their figure (slots 0 to 5 in `lobby_showcase`, migration 0110). */
+/** Things shown beside a figure: the person's rarest six, picked by the server (`showcase-rank.ts`). */
 export const SHOWCASE_MAX = 6;
 
 /**
- * What can be pinned: anything the person owns in Plaza. `ref` is what the server stores per kind:
+ * What can be shown: anything the person owns in Plaza. `ref` identifies it per kind:
  * - `card`: `<card id>:<finish>`, a card the person owns (`card_owned`)
  * - `trophy`: `<season trophy code>:<season id>`, a season trophy they were awarded
  * - `badge`: the code of a held event badge or crown (`dynamic_badge`, `CROWN_DEFS`)
@@ -97,7 +97,7 @@ export const SHOWCASE_MAX = 6;
  * - `border`, `name_style`, `card_style`, `background`: the cosmetic id, unlocked or worn
  * - `cover`: a card book cover id, unlocked
  * - `item`: a lobby inventory item id the person owns (`lobby_inventory`, lobby-inventory.ts)
- * Free basics (always open, level 1) are not pinnable: they are not something one owns.
+ * Free basics (always open, level 1) are never shown: they are not something one owns.
  */
 export const SHOWCASE_KINDS = [
   "card",
@@ -115,12 +115,8 @@ export const SHOWCASE_KINDS = [
 export const ShowcaseKind = z.enum(SHOWCASE_KINDS);
 export type ShowcaseKind = z.infer<typeof ShowcaseKind>;
 
-/** The stored pick: kind and ref only. The server resolves the rest from what the person owns. */
-export const ShowcaseRef = z.object({ kind: ShowcaseKind, ref: z.string().min(1).max(100) });
-export type ShowcaseRef = z.infer<typeof ShowcaseRef>;
-
 /**
- * A pinned item as others see it (in presence, so keep it small). `art` is a card id for cards
+ * A showcase item as others see it (in presence, so keep it small). `art` is a card id for cards
  * (the browser draws the card from `CARD_BY_ID`), the cosmetic id for `border`, `name_style`,
  * `card_style`, `background` and `cover`, `<field>:<value>` for `look`, and null for the rest;
  * `tone` is the rarity (cards, styles, looks) or the tier word (`bronze`, `silver`, `gold`) used to
@@ -134,24 +130,16 @@ export const ShowcaseItem = z.object({
   tone: z.string().max(16),
   art: z.string().max(60).nullable(),
   finish: z.string().max(16).nullable(),
-  /** One short line for the inspect popover ("Season 3, 2nd place", "Series 1 No. 12"). */
+  /** One short line for the inspect popover ("Season 3, 2nd place", "No. 512, holo"). */
   detail: z.string().max(120),
 });
 export type ShowcaseItem = z.infer<typeof ShowcaseItem>;
 
-/** `GET /api/lobby/showcase`: the viewer's own pins, resolved. */
+/** `GET /api/lobby/showcase`: the viewer's own showcase (their rarest things). */
 export const ShowcaseMe = z.object({ items: z.array(ShowcaseItem).max(SHOWCASE_MAX) });
 export type ShowcaseMe = z.infer<typeof ShowcaseMe>;
 
-/** `GET /api/lobby/showcase/candidates`: everything the viewer owns that could be pinned. */
-export const ShowcaseCandidates = z.object({ candidates: z.array(ShowcaseItem).max(500) });
-export type ShowcaseCandidates = z.infer<typeof ShowcaseCandidates>;
-
-/** `PUT /api/lobby/showcase`: up to `SHOWCASE_MAX` picks, in order. Refs the person does not own are refused. */
-export const PutShowcase = z.object({ items: z.array(ShowcaseRef).max(SHOWCASE_MAX) });
-export type PutShowcase = z.infer<typeof PutShowcase>;
-
-/** `GET /api/lobby/showcase/<sub>`: someone else's pins, for the inspect popover. */
+/** `GET /api/lobby/showcase/<sub>`: someone else's showcase, for the inspect popover. */
 export const ShowcaseOf = z.object({
   sub: z.string(),
   name: z.string(),

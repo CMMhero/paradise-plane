@@ -546,9 +546,7 @@
   height: 42px;
   margin: -21px 0 0 -21px;
   border-radius: 50%;
-  background: rgb(255 255 255 / 0.16);
   box-shadow: 0 0 18px rgb(255 255 255 / 0.25);
-  font-size: 22px;
   opacity: 0;
   animation: wr-pop 520ms cubic-bezier(0.34, 1.56, 0.64, 1) var(--d) forwards;
 }
@@ -739,8 +737,8 @@
 
 /* persona */
 .wr-persona-emoji {
-  font-size: clamp(80px, 26vmin, 140px);
-  line-height: 1;
+  width: clamp(104px, 32vmin, 176px);
+  height: clamp(104px, 32vmin, 176px);
   animation-name: wr-reveal;
   animation-duration: 900ms;
   animation-timing-function: cubic-bezier(0.34, 1.56, 0.64, 1);
@@ -792,7 +790,16 @@
   font-size: 24px;
   font-weight: 800;
 }
+.wr-rarest {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
 .wr-summary-persona {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   align-self: flex-start;
   padding: 4px 12px;
   border-radius: 999px;

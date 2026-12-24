@@ -22,14 +22,33 @@ export function escapeAction(event: EscapeLike, stage: Node): "close" | "leave-f
   if (event.key !== "Escape" || event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey) return null;
   const target = event.target;
   const element = target && typeof (target as Element).closest === "function" ? (target as Element) : null;
-  if (element && element !== element.ownerDocument.body && !stage.contains(element)) return null;
+  // The phone sheet is the lobby's own, in a portal outside the stage.
+  const ours = !element || stage.contains(element) || element.closest("[data-lobby-sheet]") !== null;
+  if (!ours && element !== element.ownerDocument.body) return null;
   return element && isTyping(element) ? "leave-field" : "close";
+}
+
+/** The lobby's own layers, in the order Escape closes them; the save question and the studio come before them (lobby-page.tsx). */
+const FLOATING = ["apps", "wheel", "help", "mapDialog", "golf", "lift", "drink", "rooms", "picker", "card"] as const;
+export type FloatingLayer = (typeof FLOATING)[number];
+/** The docked map and the side panel lie beside each other: the one used last closes first. */
+export type DockedLayer = "map" | "panel";
+
+/** What Escape closes now, or null when nothing is open (then it leaves full screen). */
+export function topLayer(
+  open: Partial<Record<FloatingLayer | DockedLayer, boolean>>,
+  lastUsed: DockedLayer,
+): FloatingLayer | DockedLayer | null {
+  const floating = FLOATING.find((layer) => open[layer]);
+  if (floating) return floating;
+  if (open[lastUsed]) return lastUsed;
+  return open.map ? "map" : open.panel ? "panel" : null;
 }
 
 /**
  * A modal layer is open somewhere on the page (a Radix dialog or alert dialog, Space's own
- * modals included): the room never takes focus out of it. The lobby's phone sheet is a dialog
- * marked `aria-modal="false"` and does not count.
+ * modals and the lobby's own phone sheet included): the room never takes focus out of it. A dialog
+ * marked `aria-modal="false"` (the sheet on its way out) does not count.
  */
 export function modalOpen(doc: Document): boolean {
   return (

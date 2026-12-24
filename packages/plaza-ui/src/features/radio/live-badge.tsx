@@ -6,7 +6,7 @@ export function LiveBadge({ className, ...rest }: { className?: string } & React
     <span
       {...rest}
       className={cn(
-        "inline-flex shrink-0 items-center gap-1 rounded-sm bg-danger-primary/15 px-1.5 py-px text-11 leading-4 font-semibold tracking-wide text-danger-primary",
+        "inline-flex shrink-0 items-center gap-1 rounded-sm bg-danger-primary/15 px-1.5 py-px text-12 leading-4 font-semibold tracking-wide text-danger-primary",
         className,
       )}
     >

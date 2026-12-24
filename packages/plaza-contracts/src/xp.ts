@@ -57,6 +57,21 @@ export const XpFactors = z.object({
   urgency_pct: z.int(),
   /** Taken off for a long overdue item nobody touched. */
   stale_pct: z.int().nonnegative(),
+  /**
+   * Set on an approver's or rejecter's row that was paid for reviewing the item (2.47): what they did before
+   * deciding, the percent it added to a plain decision, the XP that made (counted against the week's cap) and
+   * the part that came from a comment or file, which is not paid again as a comment.
+   */
+  review: z
+    .object({
+      comments: z.int().nonnegative(),
+      edits: z.int().nonnegative(),
+      files: z.int().nonnegative(),
+      bonus_pct: z.number().nonnegative(),
+      bonus_xp: z.int().nonnegative(),
+      said_pct: z.number().nonnegative(),
+    })
+    .nullish(),
 });
 export type XpFactors = z.infer<typeof XpFactors>;
 
@@ -114,6 +129,11 @@ export const XpReason = z.object({
   backfill: z.boolean().nullish(),
   /** Set on every row the rules VX01_v2 wrote. */
   rules: XpFactors.nullish(),
+  /**
+   * Set on the `rescored_v2` rows that pay old work over ten standard hours a day in full (user decision
+   * 2026-12-24). The first rescore had left that part unpaid.
+   */
+  paid_in_full: z.boolean().nullish(),
 });
 export type XpReason = z.infer<typeof XpReason>;
 
@@ -128,8 +148,37 @@ export const XpEvent = z.object({
   /** True when the row counts in the season the viewer is in now (a `capped` row never does). */
   counts_this_season: z.boolean(),
   reason: XpReason,
+  /**
+   * Since 2.47 a line of the history is one work item, not one ledger row: `xp` is what all its rows add up to for
+   * the person and `reason` its most telling row. These are the rows behind it, in the order they were written,
+   * when there is more than one. Absent on a line with one row and from older servers.
+   */
+  changes: z
+    .array(
+      z.object({
+        kind: XpEventKind,
+        xp: z.int(),
+        review: XpReason.shape.review,
+        role: XpFactors.shape.role.nullable(),
+        paid_in_full: z.boolean(),
+      }),
+    )
+    .optional(),
 });
 export type XpEvent = z.infer<typeof XpEvent>;
+
+/** Why a finished item paid nothing. */
+export const XpZeroWhy = z.enum([
+  "duplicate",
+  "own_rework",
+  "repeat",
+  "over_hours",
+  "over_cap",
+  "quick_close",
+  "taken_back",
+  "small",
+]);
+export type XpZeroWhy = z.infer<typeof XpZeroWhy>;
 
 /** Days a repeat of the same item name still pays at most half (see `dedupeAmount` in the server's xp rules). */
 export const REPEAT_WINDOW_DAYS = 7;
@@ -184,6 +233,9 @@ export function levelForXp(xp: number): number {
  * well it was played (`game-performance.ts`), a finished play without a win `GAME_LOSS_XP`. At most
  * `GAME_XP_DAILY_CAP` in a Jakarta day and `GAME_XP_WEEKLY_CAP` in an office week (Monday to Sunday).
  * One play per game per day (the engine's key) caps each game at one paid result a day.
+ *
+ * XP found in packs (2.47, `coin-income.ts`) shares the week's cap, so play as a whole never pays more than
+ * `GAME_XP_WEEKLY_CAP` a week. It leaves the day's game cap alone: a lucky pack never costs a game its XP today.
  */
 export const GAME_WIN_XP_MIN = 2;
 export const GAME_WIN_XP_MAX = 6;
@@ -212,11 +264,13 @@ export function weekStartOf(day: string): string {
 export const LevelXp = z.object({
   /** The calendar year (Asia/Jakarta) these figures cover. */
   year: z.int(),
-  /** `work + achievements + games` of `year`; decides the level. */
+  /** `work + achievements + games + packs` of `year`; decides the level. */
   total: z.int().nonnegative(),
   work: z.int().nonnegative(),
   achievements: z.int().nonnegative(),
   games: z.int().nonnegative(),
+  /** Found in packs (2.47); 0 from an older server. */
+  packs: z.int().nonnegative().default(0),
   level: z.int().min(1).max(MAX_LEVEL),
   /** Level XP the current level started at. */
   level_at: z.int().nonnegative(),
@@ -230,17 +284,24 @@ export type LevelXp = z.infer<typeof LevelXp>;
 const jakartaYear = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta", year: "numeric" });
 
 /** `year` defaults to the current Asia/Jakarta year. */
-export function levelXpFrom(parts: { work: number; achievements: number; games: number; year?: number }): LevelXp {
+export function levelXpFrom(parts: {
+  work: number;
+  achievements: number;
+  games: number;
+  packs?: number;
+  year?: number;
+}): LevelXp {
   const year = parts.year ?? Number(jakartaYear.format(new Date()));
   const work = Math.max(0, Math.round(parts.work));
   const achievements = Math.max(0, Math.round(parts.achievements));
   const games = Math.max(0, Math.round(parts.games));
-  const total = work + achievements + games;
+  const packs = Math.max(0, Math.round(parts.packs ?? 0));
+  const total = work + achievements + games + packs;
   const level = levelForXp(total);
   const levelAt = xpForLevel(level);
   const nextAt = level >= MAX_LEVEL ? null : xpForLevel(level + 1);
   const progress = nextAt === null ? 1 : Math.min(1, Math.max(0, (total - levelAt) / (nextAt - levelAt)));
-  return { year, total, work, achievements, games, level, level_at: levelAt, next_at: nextAt, progress };
+  return { year, total, work, achievements, games, packs, level, level_at: levelAt, next_at: nextAt, progress };
 }
 
 /** A finished item whose XP waits, and for what. */
@@ -253,6 +314,15 @@ export const XpHeldItem = z.object({
   xp: z.int().nonnegative().nullable(),
 });
 export type XpHeldItem = z.infer<typeof XpHeldItem>;
+
+/** XP found in an opened pack (2.47): level XP only. */
+export const PackXp = z.object({
+  /** "Premium pack", "Wardrobe pack". */
+  pack: z.string(),
+  xp: z.int().positive(),
+  at: z.iso.datetime({ offset: true }),
+});
+export type PackXp = z.infer<typeof PackXp>;
 
 /** `GET /api/xp/me`. */
 export const XpMe = z.object({
@@ -269,12 +339,20 @@ export const XpMe = z.object({
   /** 0 to 1 within the current class; 1 at the top class. */
   progress: z.number().min(0).max(1),
   recent: z.array(XpEvent),
-  /** This year's level XP (work + achievements + games) and the level it reaches. Season fields above are work only. */
+  /** This year's level XP (work + achievements + games + packs) and the level it reaches. Season fields above are work only. */
   level: LevelXp,
   /** The highest level reached in any year. Cosmetic unlocks use it, so they never reset. */
   peak_level: z.int().min(1).max(MAX_LEVEL),
   /** Finished items whose XP waits, newest first, at most 20. Absent from servers before VX01_v2. */
   held: z.array(XpHeldItem).optional(),
+  /** Items that paid nothing in the end, newest first (at most 50), and how many there are in all. Not in `recent`. */
+  zero: z.object({ count: z.int().nonnegative(), items: z.array(XpEvent.extend({ why: XpZeroWhy })) }).optional(),
+  /** The newest ledger rows that added XP, for the "+N XP" toast: `recent` shows an item's total instead. */
+  fresh: z
+    .array(z.object({ xp: z.int().positive(), label: z.string(), created_at: z.iso.datetime({ offset: true }) }))
+    .optional(),
+  /** XP found in packs, newest first. Absent from servers before 2.47. */
+  packs: z.array(PackXp).optional(),
 });
 export type XpMe = z.infer<typeof XpMe>;
 

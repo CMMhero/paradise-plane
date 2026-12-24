@@ -4,9 +4,12 @@ import {
   SapPracticeNext,
   SapPracticeResult,
   SapProgress,
+  SapRun,
   type PuzzleDate,
   type SapAnswer,
+  type SapArea,
   type SapLabErrorCode,
+  type SapRunRequest,
   type SapTrack,
 } from "@plaza/contracts";
 import type { z } from "zod";
@@ -27,7 +30,7 @@ export class SapLabRequestError extends Error {
 async function requestJson<T>(
   schema: z.ZodType<T>,
   path: string,
-  init: { method?: "POST"; body?: string } = {},
+  init: { method?: "POST" | "PUT"; body?: string } = {},
 ): Promise<T> {
   const response = await apiFetch(path, {
     ...init,
@@ -63,3 +66,11 @@ export const postPracticeAnswer = (itemId: string, answer: SapAnswer) =>
     method: "POST",
     body: JSON.stringify({ item_id: itemId, answer }),
   });
+
+/** Take one decision of a process run. Answers the run as the server keeps it. */
+export const postRunStep = (body: SapRunRequest) =>
+  requestJson(SapRun, "/sap-lab/runs", { method: "POST", body: JSON.stringify(body) });
+
+/** Save the area the warm-up leans towards. Answers today's card, made again if it was not started. */
+export const putSapArea = (area: SapArea) =>
+  requestJson(SapDailyCard, "/sap-lab/area", { method: "PUT", body: JSON.stringify({ area }) });

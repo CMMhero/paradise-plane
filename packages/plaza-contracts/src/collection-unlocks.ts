@@ -1,5 +1,8 @@
 import { COLLECTIONS, type CollectionId } from "./cards.ts";
 import { SERIES_2_COLLECTIONS } from "./cards-series2.ts";
+import { SERIES_4_COLLECTIONS } from "./cards-series4.ts";
+import { SERIES_5_COLLECTIONS } from "./cards-series5.ts";
+import { SERIES_6_COLLECTIONS } from "./cards-series6.ts";
 import { ITEM_PACK_NAMES, packOf, type ItemPackKind } from "./item-pack-pool.ts";
 import { SEASON_IDS, type SeasonId } from "./seasons.ts";
 
@@ -221,7 +224,15 @@ export const rulesOpen = (rules: readonly UnlockRule[], ctx: UnlockContext): boo
 
 const TROPHY_NAME = { 1: "Season champion trophy", 2: "Season silver trophy", 3: "Season bronze trophy" } as const;
 
-const COLLECTION_NAME = new Map<string, string>([...COLLECTIONS, ...SERIES_2_COLLECTIONS].map((c) => [c.id, c.name]));
+const COLLECTION_NAME = new Map<string, string>(
+  [
+    ...COLLECTIONS,
+    ...SERIES_2_COLLECTIONS,
+    ...SERIES_4_COLLECTIONS,
+    ...SERIES_5_COLLECTIONS,
+    ...SERIES_6_COLLECTIONS,
+  ].map((c) => [c.id, c.name]),
+);
 
 /** "7/10" with a context (never past the need), "10" without one. */
 const counted = (r: CountedRule, ctx: UnlockContext | undefined): string => {

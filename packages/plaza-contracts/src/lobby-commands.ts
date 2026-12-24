@@ -30,6 +30,7 @@ export const LOBBY_COMMAND_NAMES = [
   "pack",
   "showcase",
   "look",
+  "changelog",
   "follow",
   "follow-me",
   "carry",
@@ -42,6 +43,8 @@ export const LOBBY_COMMAND_NAMES = [
   "clap",
   "invite",
   "clear",
+  "cinema",
+  "watch",
   "tp",
   "room",
   "bring",
@@ -71,6 +74,8 @@ export const COMMAND_ACCESS: Readonly<Record<LobbyCommandName, CommandAccess>> =
   pack: "everyone",
   showcase: "everyone",
   look: "everyone",
+  // v2.47. Opens the host's release notes in the browser; /whatsnew is its alias there.
+  changelog: "everyone",
   // v2.41.4. /follow, /unfollow and /sit only walk (the normal, checked walking); the emote
   // commands send the room's own emote event; /clear empties your own log. /invite runs on the server.
   follow: "everyone",
@@ -87,6 +92,9 @@ export const COMMAND_ACCESS: Readonly<Record<LobbyCommandName, CommandAccess>> =
   clap: "everyone",
   invite: "everyone",
   clear: "everyone",
+  // v2.47. Both only change what this browser shows.
+  cinema: "everyone",
+  watch: "everyone",
   tp: "admin",
   room: "admin",
   bring: "admin",

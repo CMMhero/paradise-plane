@@ -72,6 +72,15 @@ describe("lobby shortcuts", () => {
       expect(SHORTCUTS.find((entry) => entry.id === id)?.action).toMatch(/zoom/i);
   });
 
+  test("cinematic mode and the camera keys leave their plain letters alone", () => {
+    expect(press("C", { shiftKey: true })).toEqual({ kind: "shortcut", id: "cinema" });
+    expect(press("c")).toEqual({ kind: "shortcut", id: "recenter" });
+    expect(press("P", { shiftKey: true })).toEqual({ kind: "shortcut", id: "picture" });
+    expect(press("R", { shiftKey: true })).toEqual({ kind: "shortcut", id: "clip" });
+    expect(press("[")).toEqual({ kind: "shortcut", id: "watchPrev" });
+    expect(press("]")).toEqual({ kind: "shortcut", id: "watchNext" });
+  });
+
   test("ignored while typing, and with Ctrl, Alt or Meta held", () => {
     const { document } = new Window();
     const input = document.createElement("input");

@@ -17,17 +17,19 @@ const DOCK_ID = "plaza-toast-dock";
  */
 export const TOAST_DOCK_CLASS =
   "pointer-events-none fixed right-0 bottom-0 z-50 flex max-h-dvh w-full max-w-sm flex-col justify-end gap-2 overflow-hidden p-4 pr-[max(1rem,env(safe-area-inset-right))] pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))]" +
-  " pointer-coarse:inset-x-0 pointer-coarse:top-0 pointer-coarse:bottom-auto pointer-coarse:mx-auto pointer-coarse:grid pointer-coarse:p-2 pointer-coarse:pt-[max(0.375rem,env(safe-area-inset-top))]";
+  " pointer-coarse:inset-x-0 pointer-coarse:top-0 pointer-coarse:bottom-auto pointer-coarse:mx-auto pointer-coarse:grid pointer-coarse:p-2 pointer-coarse:pt-[max(0.375rem,env(safe-area-inset-top))]" +
+  // Below the header of a lobby panel, never over its close button.
+  " pointer-coarse:[body:has([data-lobby-sheet],[data-look-studio])_&]:pt-[calc(5rem+env(safe-area-inset-top))]";
 
 /** The classes every toast body uses: wraps long names, never wider than the dock. */
 export const TOAST_ROOT_CLASS =
   "pointer-events-auto flex w-full min-w-0 items-center gap-3 rounded-xl bg-surface-1 p-4 text-primary shadow-overlay-100 [overflow-wrap:anywhere]" +
   " pointer-coarse:[grid-area:1/1] pointer-coarse:gap-2 pointer-coarse:px-3 pointer-coarse:py-2";
 
-export const TOAST_SLOTS = [1, 2, 3, 4] as const;
+export const TOAST_SLOTS = [1, 2, 3, 4, 5] as const;
 export type ToastSlot = (typeof TOAST_SLOTS)[number];
-/** Front to back in the touch deck: XP (6 s), badges (8 s), new looks (9 s), packs (10 s). */
-const DECK_Z: Record<ToastSlot, number> = { 2: 4, 3: 3, 4: 2, 1: 1 };
+/** Front to back in the touch deck: coins (6 s), XP (6 s), badges (8 s), new looks (9 s), packs (10 s). */
+const DECK_Z: Record<ToastSlot, number> = { 5: 5, 2: 4, 3: 3, 4: 2, 1: 1 };
 
 /** Hidden until it holds a toast (`li`), so empty slots add no gap to the column. In a deck they share a cell. */
 const SLOT_CLASS =

@@ -22,6 +22,8 @@ import { drawVehicles } from "./vehicles-draw";
 import { drawMinigolf } from "./minigolf-draw";
 import { drawAmbientBelow, drawSteam, drawWindowWeather } from "./world-ambient";
 import { drawCamera, drawCeilingCameras, drawMonitorBank, drawSunlight } from "./world-fx";
+import { cupShown } from "./drink-hand";
+import { drawGates } from "./world-machines";
 import { objectHandler } from "./world-objects";
 import { isWatching } from "./watch-store";
 import { isPresenting } from "./share-store";
@@ -171,7 +173,9 @@ export function drawObjects(ctx: CanvasRenderingContext2D, scene: Scene) {
   drawCeilingCameras(ctx, scene.room, scene.now, scene.reducedMotion);
   // The garage's trucks and forklift, the lobby's receptionist (v2.35).
   drawVehicles(ctx, scene.room, scene.now, scene.reducedMotion, seen);
-  drawReception(ctx, scene.room, { ...scene, people: scene.people.map((p) => p.pos) });
+  const feet = scene.people.map((p) => p.pos);
+  drawReception(ctx, scene.room, { ...scene, people: feet });
+  drawGates(ctx, scene.room, feet, scene.now, seen);
   // The garden's mini golf: flags, the windmill, everyone's balls and your aim (minigolf-draw.ts).
   drawMinigolf(ctx, scene.room, scene.now);
   // Objects well outside the camera are skipped (the margin covers glows and light that spill out).
@@ -215,6 +219,9 @@ export function tagLift(room: LobbyRoomDef, person: LobbyPerson): number {
  */
 export function drawStatus(ctx: CanvasRenderingContext2D, scene: Scene, drawn: DrawPerson) {
   const status = drawn.entry.person.status;
+  // A cup poured by the machines is in the hand itself (drink-hand.ts), once it is poured.
+  if (status?.drink && !isPresenting(drawn.entry.person.sub) && cupShown(drawn.entry.person.sub, status, scene.now))
+    return;
   // On a machine or at a table the body says it (stations.ts); a glyph would only cover the hands.
   const live = status && !drawn.station && Date.parse(status.until) > scene.now ? status : null;
   const sub = drawn.entry.person.sub;

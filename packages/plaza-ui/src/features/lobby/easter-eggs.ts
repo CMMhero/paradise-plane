@@ -78,7 +78,7 @@ export function mayDeed(
 /**
  * You did something worth a deed. Sends `{kind: "deed", id}` when the browser's mirror of the
  * server's checks passes: an egg once per visit, a counted deed at most once per its `gapMs`. The
- * first time this visit a label with the deed's emoji and name floats over you (or `at`).
+ * first time this visit a label with the deed's name floats over you (or `at`).
  * Returns whether it was sent.
  */
 export function reportDeed(id: LobbyDeedId, at?: Point, now = Date.now()): boolean {
@@ -98,7 +98,7 @@ export function reportDeed(id: LobbyDeedId, at?: Point, now = Date.now()): boole
     // Over you it clears your name tag (v2.43: at 40 up the two overlapped).
     const where = at ?? frame.self;
     const lift = at ? 40 : 66;
-    if (where) say(`${deed.emoji} ${deed.name}`, { x: where.x, y: where.y - lift }, 3_500, now);
+    if (where) say(deed.name, { x: where.x, y: where.y - lift }, 3_500, now);
   }
   sendPlay({ kind: "deed", id });
   return true;

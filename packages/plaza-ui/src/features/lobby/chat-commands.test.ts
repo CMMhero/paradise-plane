@@ -280,3 +280,30 @@ describe("mentions in a chat line", () => {
     expect(parseCommand("/follow budi", ctx)).toMatchObject({ ok: true, command: { name: "follow" } });
   });
 });
+
+describe("/changelog and /whatsnew", () => {
+  const hosted: CommandContext = { ...member, changelog: true };
+
+  test("offered only when the host serves release notes", () => {
+    expect(commandsFor(false).map((spec) => spec.name)).not.toContain("changelog");
+    expect(commandsFor(false, hosted).map((spec) => spec.name)).toContain("changelog");
+    expect(suggest("/", member).map((s) => s.label)).not.toContain("/changelog");
+    expect(suggest("/", hosted).map((s) => s.label)).toContain("/changelog");
+    expect(helpText(false, hosted)).toContain("/changelog");
+    expect(helpText(false)).not.toContain("/changelog");
+  });
+
+  test("the alias runs the same command and finds it in the palette", () => {
+    expect(parseCommand("/whatsnew", hosted)).toEqual({ ok: true, command: { name: "changelog" } });
+    expect(parseCommand("/changelog", hosted)).toEqual({ ok: true, command: { name: "changelog" } });
+    expect(suggest("/whats", hosted).map((s) => s.label)).toEqual(["/changelog"]);
+    expect(commandHint("/whatsnew", hosted)?.spec.name).toBe("changelog");
+  });
+
+  test("without the host it says so, not that it is for admins", () => {
+    expect(parseCommand("/whatsnew", member)).toEqual({ ok: false, error: "/changelog is not available here." });
+    expect(commandProblem("/changelog", member)).toBe("/changelog is not available here.");
+    expect(commandProblem("/whatsnew now", member)).toBe("/changelog is not available here.");
+    expect(commandHint("/changelog", member)).toBeNull();
+  });
+});

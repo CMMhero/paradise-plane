@@ -1,13 +1,16 @@
 import {
   DEFAULT_AVATAR,
+  LOBBY_ARRIVALS,
   LOBBY_AURAS,
   LOBBY_BEARDS,
   LOBBY_BROWS,
+  LOBBY_CHAT_BUBBLES,
   LOBBY_CHEEKS,
   LOBBY_COLORS,
   LOBBY_EARS,
   LOBBY_EXTRAS,
   LOBBY_EYES,
+  LOBBY_FACE_MASKS,
   LOBBY_GLASSES,
   LOBBY_HAIR_COLORS,
   LOBBY_HAIR_STYLES,
@@ -31,6 +34,7 @@ import {
   type AvatarUnlocks,
 } from "@plaza/contracts";
 import { Window } from "happy-dom";
+import type { ReactNode } from "react";
 import { afterAll, beforeAll, expect, test, vi } from "vite-plus/test";
 
 const saveAvatar = vi.hoisted(() => vi.fn(() => Promise.resolve()));
@@ -68,10 +72,16 @@ beforeAll(() => {
     window,
     document: window.document,
     HTMLElement: window.HTMLElement,
+    Element: window.Element,
     HTMLInputElement: window.HTMLInputElement,
     HTMLFormElement: window.HTMLFormElement,
     HTMLButtonElement: window.HTMLButtonElement,
     KeyboardEvent: window.KeyboardEvent,
+    Element: window.Element,
+    SVGElement: window.SVGElement,
+    MutationObserver: window.MutationObserver,
+    NodeFilter: window.NodeFilter,
+    DocumentFragment: window.DocumentFragment,
     Node: window.Node,
     getComputedStyle: window.getComputedStyle.bind(window),
     requestAnimationFrame: () => 0,
@@ -84,12 +94,16 @@ beforeAll(() => {
     IS_REACT_ACT_ENVIRONMENT: true,
   });
   Object.assign(window, { matchMedia: () => ({ matches: false }) });
-  for (const name of ["navigator", "Event", "MouseEvent"] as const)
+  for (const name of ["navigator", "Event", "CustomEvent", "MouseEvent"] as const)
     Object.defineProperty(globalThis, name, { value: window[name], configurable: true });
 });
 afterAll(() => window.close());
 
-async function render(avatar = DEFAULT_AVATAR, unlocks?: AvatarUnlocks) {
+async function render(
+  avatar = DEFAULT_AVATAR,
+  unlocks?: AvatarUnlocks,
+  props: { settings?: ReactNode; onClose?: () => void } = {},
+) {
   const [{ act }, { createRoot }, { AvatarCustomiser }, { QueryClient, QueryClientProvider }] = await Promise.all([
     import("react"),
     import("react-dom/client"),
@@ -102,7 +116,13 @@ async function render(avatar = DEFAULT_AVATAR, unlocks?: AvatarUnlocks) {
   await act(async () =>
     root.render(
       <QueryClientProvider client={new QueryClient()}>
-        <AvatarCustomiser avatar={avatar} initials="CM" photoUrl="https://space.test/me.png" unlocks={unlocks} />
+        <AvatarCustomiser
+          avatar={avatar}
+          initials="CM"
+          photoUrl="https://space.test/me.png"
+          unlocks={unlocks}
+          {...props}
+        />
       </QueryClientProvider>,
     ),
   );
@@ -120,7 +140,12 @@ async function render(avatar = DEFAULT_AVATAR, unlocks?: AvatarUnlocks) {
       .querySelector("input") as HTMLInputElement;
     await act(async () => input.click());
   };
-  const flush = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 750)));
+  /** Presses Save and lets the requests settle. */
+  const flush = () =>
+    act(async () => {
+      buttonOf(host, "Save").click();
+      await new Promise<void>((resolve) => setTimeout(resolve, 20));
+    });
   return { host, openTab, choose, flush, unmount: () => act(async () => root.unmount()) };
 }
 
@@ -135,16 +160,17 @@ async function press(host: HTMLElement, text: string) {
 test("every tab renders its choosers", async () => {
   const { host, openTab, unmount } = await render();
   const tabs = [...host.querySelectorAll('[role="tab"]')].map((t) => t.textContent);
-  expect(tabs).toEqual(["Looks", "Body", "Face", "Hair", "Clothes", "Wear", "Pet", "Styles"]);
+  expect(tabs).toEqual(["Looks", "Body", "Face", "Hair", "Clothes", "Wear", "Pet", "Talk", "Styles"]);
   const expected: Record<string, string[]> = {
-    Looks: ["Autosaved last look", "Saved looks (0/8)", "Outfits", "Recently used"],
+    Looks: ["Your look before", "Saved looks (0/8)", "Outfits", "Recently used"],
     Body: ["Colour", "Skin tone", "Head", "Ears"],
-    Face: ["Face"],
+    Face: ["Face", "Eyes", "Eye colour", "Eyebrows", "Nose", "Mouth", "Face extras", "Facial hair"],
     Hair: ["Style", "Hair colour"],
     Clothes: ["Top", "Top colour", "Pants", "Pants colour", "Shoes", "Shoe colour"],
-    Wear: ["Hat", "Glasses", "Extra", "Aura"],
+    Wear: ["Hat", "Glasses", "Face mask", "Extra", "Aura"],
     Pet: ["Pet"],
-    Styles: ["Plaza theme", "Preview", "Avatar border", "Name style", "Title"],
+    Talk: ["Chat bubble", "Arrival"],
+    Styles: ["Preview", "Avatar border", "Name style", "Title", "Plaza theme"],
   };
   for (const [tab, want] of Object.entries(expected)) {
     await openTab(tab);
@@ -168,42 +194,43 @@ test("the Styles tab picks a Plaza theme for this browser only", async () => {
   await unmount();
 }, 60_000);
 
-test("all eight tabs sit in one wrapping grid, never a scroller that hides the last ones", async () => {
+test("the preview and the save bar stay outside the scrolling parts, in every category", async () => {
   const { host, openTab, unmount } = await render();
-  const list = host.querySelector('[role="tablist"]')!;
-  const tabs = [...list.querySelectorAll('[role="tab"]')];
-  expect(tabs).toHaveLength(8);
-  expect(list.className).toMatch(/\bgrid\b/);
-  expect(list.className).toMatch(/\bgrid-cols-4\b/);
-  expect(list.className).not.toMatch(/overflow-x-auto/);
-  await openTab("Pet");
-  expect(tabs[6]!.getAttribute("aria-selected")).toBe("true");
+  for (const tab of ["Looks", "Clothes", "Pet", "Talk", "Styles"]) {
+    await openTab(tab);
+    const parts = host.querySelector("[data-look-parts]")!;
+    expect(host.querySelectorAll("[data-look-stage]"), tab).toHaveLength(1);
+    expect(parts.querySelector("[data-look-stage]"), tab).toBeNull();
+    expect(parts.contains(buttonOf(host, "Save")), tab).toBe(false);
+    expect(parts.querySelector('[role="tablist"]'), tab).toBeNull();
+  }
   await unmount();
 }, 60_000);
 
-test("the drawn face shows its part choosers, other faces do not; animal heads hide the ear picker", async () => {
-  const drawn = await render({ ...DEFAULT_AVATAR, face: "drawn" });
-  await drawn.openTab("Face");
-  expect(legends(drawn.host)).toEqual([
-    "Face",
-    "Eyes",
-    "Eye colour",
-    "Eyebrows",
-    "Nose",
-    "Mouth",
-    "Face extras",
-    "Facial hair",
-  ]);
-  await drawn.unmount();
-  const plain = await render({ ...DEFAULT_AVATAR, shape: "cat" });
-  await plain.openTab("Face");
-  expect(legends(plain.host)).toEqual(["Face"]);
-  await plain.openTab("Body");
-  expect(legends(plain.host)).not.toContain("Ears");
-  await plain.unmount();
+test("the Settings page only shows with settings to put in it", async () => {
+  const { host, unmount } = await render(DEFAULT_AVATAR, undefined, { settings: <p>Stay online</p> });
+  expect([...host.querySelectorAll('[role="tab"]')].at(-1)!.textContent).toBe("Settings");
+  await unmount();
 }, 60_000);
 
-test("rapid picks send one PUT after the pause, and the first save keeps the old look in the autosave slot", async () => {
+test("the face parts are there at once; picking one takes the initials off; animal heads hide the ear picker", async () => {
+  saveAvatar.mockClear();
+  const { host, openTab, flush, unmount } = await render({ ...DEFAULT_AVATAR, face: "initials", shape: "cat" });
+  await openTab("Face");
+  expect(legends(host)).toContain("Eyes");
+  const mouth = [...host.querySelectorAll('input[name="lobby-mouth"]')].find(
+    (input) => !(input as unknown as HTMLInputElement).checked && input.getAttribute("aria-disabled") !== "true",
+  ) as unknown as HTMLInputElement;
+  const { act } = await import("react");
+  await act(async () => mouth.click());
+  await flush();
+  expect((saveAvatar.mock.lastCall as unknown as [LobbyAvatar])[0].face).toBe("drawn");
+  await openTab("Body");
+  expect(legends(host)).not.toContain("Ears");
+  await unmount();
+}, 60_000);
+
+test("nothing is worn until Save, and the first save keeps the old look in the slot", async () => {
   saveAvatar.mockClear();
   putAutosave.mockClear();
   remote.role = "member";
@@ -211,12 +238,13 @@ test("rapid picks send one PUT after the pause, and the first save keeps the old
   putAutosave.mockImplementationOnce(() => (order.push("slot"), Promise.resolve()));
   saveAvatar.mockImplementationOnce(() => (order.push("look"), Promise.resolve()));
   const { host, openTab, choose, flush, unmount } = await render();
+  expect(buttonOf(host, "Save").disabled).toBe(true);
   await openTab("Wear");
   await choose("Hat", "Crown");
   await choose("Glasses", "Shades");
   await choose("Hat", "Cap");
   expect(saveAvatar).not.toHaveBeenCalled();
-  expect(host.querySelector('[role="status"]')!.textContent).toBe("Saving…");
+  expect(host.querySelector('[role="status"]')!.textContent).toBe("Not saved yet.");
   await flush();
   expect(saveAvatar).toHaveBeenCalledTimes(1);
   expect(saveAvatar).toHaveBeenCalledWith({ ...DEFAULT_AVATAR, hat: "cap", glasses: "shades" });
@@ -228,13 +256,78 @@ test("rapid picks send one PUT after the pause, and the first save keeps the old
     card_style: "plain",
   });
   expect(order).toEqual(["slot", "look"]);
-  expect(host.querySelector('[role="status"]')!.textContent).toBe("Saved");
+  expect(host.querySelector('[role="status"]')!.textContent).toContain("Saved");
+  expect(buttonOf(host, "Save").disabled).toBe(true);
 
-  // A second round in the same session does not touch the slot again.
+  // A second save in the same session does not touch the slot again.
   await choose("Hat", "Crown");
   await flush();
   expect(saveAvatar).toHaveBeenCalledTimes(2);
   expect(putAutosave).toHaveBeenCalledTimes(1);
+  await unmount();
+  expect(saveAvatar).toHaveBeenCalledTimes(2);
+}, 60_000);
+
+test("closing with changes has something to ask about; saving through the guard clears it", async () => {
+  const { lookHasUnsavedChanges, saveLook } = await import("./look-guard");
+  saveAvatar.mockClear();
+  const { openTab, choose, unmount } = await render();
+  expect(lookHasUnsavedChanges()).toBe(false);
+  await openTab("Wear");
+  await choose("Hat", "Cap");
+  expect(lookHasUnsavedChanges()).toBe(true);
+  const { act } = await import("react");
+  await act(async () => expect(await saveLook()).toBe(true));
+  expect(saveAvatar).toHaveBeenCalledTimes(1);
+  expect(lookHasUnsavedChanges()).toBe(false);
+  await choose("Hat", "Crown");
+  await unmount();
+  // Gone with its editor: nothing left to ask, and nothing sent behind your back.
+  expect(lookHasUnsavedChanges()).toBe(false);
+  expect(saveAvatar).toHaveBeenCalledTimes(1);
+}, 60_000);
+
+test("undo, redo, compare and cancel", async () => {
+  const { host, openTab, choose, unmount } = await render();
+  const named = (label: string) => host.querySelector(`button[aria-label="${label}"]`) as unknown as HTMLButtonElement;
+  const worn = () => (tileOf(host, "Hat", "Cap").querySelector("input") as HTMLInputElement).checked;
+  const { act } = await import("react");
+  const tap = (label: string) => act(async () => named(label).click());
+  await openTab("Wear");
+  expect(named("Undo").disabled).toBe(true);
+  expect(named("Compare with your saved look").disabled).toBe(true);
+  await choose("Hat", "Cap");
+  await tap("Undo");
+  expect(worn()).toBe(false);
+  await tap("Redo");
+  expect(worn()).toBe(true);
+  await tap("Compare with your saved look");
+  expect(host.querySelector("[data-look-stage]")!.textContent).toContain("Your saved look");
+  // Comparing only looks: the draft is still there.
+  expect(worn()).toBe(true);
+  await press(host, "Cancel");
+  expect(worn()).toBe(false);
+  expect(buttonOf(host, "Save").disabled).toBe(true);
+  // Cancelled by mistake: undo has it.
+  await tap("Undo");
+  expect(worn()).toBe(true);
+  await unmount();
+}, 60_000);
+
+test("full screen keeps the draft both ways", async () => {
+  const { host, openTab, choose, unmount } = await render();
+  await openTab("Wear");
+  await choose("Hat", "Cap");
+  await press(host, "Full screen");
+  const studio = document.querySelector("[data-look-studio]") as unknown as HTMLElement;
+  expect(studio.textContent).toContain("Look studio");
+  expect((tileOf(studio, "Hat", "Cap").querySelector("input") as HTMLInputElement).checked).toBe(true);
+  const { act } = await import("react");
+  await act(async () =>
+    (studio.querySelector('button[aria-label="Leave full screen"]') as unknown as HTMLElement).click(),
+  );
+  expect(document.querySelector("[data-look-studio]")).toBeNull();
+  expect((tileOf(host, "Hat", "Cap").querySelector("input") as HTMLInputElement).checked).toBe(true);
   await unmount();
 }, 60_000);
 
@@ -266,7 +359,7 @@ test("Ctrl+Z steps back the last pick", async () => {
         new window.KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true }) as unknown as Event,
       );
   });
-  expect(buttonOf(host, "Step back").disabled).toBe(true);
+  expect((host.querySelector('button[aria-label="Undo"]') as unknown as HTMLButtonElement).disabled).toBe(true);
   await unmount();
 }, 60_000);
 
@@ -296,7 +389,8 @@ test("saving a preset past the limit shows the full message; a taken name shows 
 
 test("Plain look resets to the default avatar and Randomise makes a valid look", async () => {
   saveAvatar.mockClear();
-  const { host, flush, unmount } = await render({ ...DEFAULT_AVATAR, hat: "crown" });
+  const { host, openTab, flush, unmount } = await render({ ...DEFAULT_AVATAR, hat: "crown" });
+  await openTab("Looks");
   await press(host, "Plain look");
   await flush();
   expect(saveAvatar).toHaveBeenLastCalledWith(DEFAULT_AVATAR);
@@ -327,6 +421,19 @@ test("search finds parts across every tab by name", async () => {
   await unmount();
 }, 60_000);
 
+test("the old mask extra opens in the mask slot, saves nothing by itself, and comes off there", async () => {
+  saveAvatar.mockClear();
+  const { host, openTab, choose, flush, unmount } = await render({ ...DEFAULT_AVATAR, extra: "mask" });
+  await openTab("Wear");
+  expect(legends(host)).toEqual(["Hat", "Glasses", "Face mask", "Mask colour", "Extra", "Aura"]);
+  await flush();
+  expect(saveAvatar).not.toHaveBeenCalled();
+  await choose("Face mask", "None");
+  await flush();
+  expect(saveAvatar).toHaveBeenLastCalledWith(DEFAULT_AVATAR);
+  await unmount();
+}, 60_000);
+
 test("every choice has a human label", async () => {
   const { PARTS, COLOR_NAMES, SKIN_NAMES, HAIR_COLOR_NAMES } = await import("./avatar-parts");
   const lists = {
@@ -347,6 +454,9 @@ test("every choice has a human label", async () => {
     extra: LOBBY_EXTRAS,
     pet: LOBBY_PETS,
     aura: LOBBY_AURAS,
+    chat_bubble: LOBBY_CHAT_BUBBLES,
+    arrival: LOBBY_ARRIVALS,
+    face_mask: LOBBY_FACE_MASKS,
     pet_coat: LOBBY_PET_COATS,
     pet_extra: LOBBY_PET_EXTRAS,
     pet_size: LOBBY_PET_SIZES,
@@ -369,12 +479,10 @@ test("every choice has a human label", async () => {
 
 test("randomLook is always accepted by the avatar schema", () => {
   for (let i = 0; i < 300; i++) {
-    const photo = i % 2 === 0;
-    const look = randomLook(seededRandom(`t${i}`), photo);
+    const look = randomLook(seededRandom(`t${i}`));
     expect(LobbyAvatar.parse(look)).toEqual(look);
-    if (!photo) expect(look.face).not.toBe("photo");
   }
-  expect(LobbyAvatar.safeParse(randomLook(Math.random, true)).success).toBe(true);
+  expect(LobbyAvatar.safeParse(randomLook(Math.random)).success).toBe(true);
 });
 
 /** A level-1 account: 0 XP, no season, no badges. */
@@ -399,8 +507,7 @@ test("locked parts show a lock and their level, explain themselves and do not ch
   expect(input.disabled).toBe(false);
   const { act } = await import("react");
   await act(async () => input.click());
-  await flush();
-  expect(saveAvatar).not.toHaveBeenCalled();
+  expect(buttonOf(host, "Save").disabled).toBe(true);
   expect(host.querySelector('[role="status"]')!.textContent).toBe(
     "Crown hat is locked. To unlock: Level 22, or achievement: Juara Harian, or 160 coins.",
   );
@@ -424,27 +531,20 @@ test("a custom hair hue is shut below level 7; outfit hues are open", async () =
   await unmount();
 }, 60_000);
 
-test("a locked part already worn is kept, and Show unlocked only hides the rest", async () => {
+test("a locked part already worn is kept", async () => {
   const { host, openTab, unmount } = await render({ ...DEFAULT_AVATAR, hat: "crown" }, LEVEL_ONE);
   await openTab("Wear");
   const crown = tileOf(host, "Hat", "Crown");
   expect(crown.hasAttribute("data-locked")).toBe(false);
   expect(crown.textContent).toContain("Kept from before");
   expect(tileOf(host, "Hat", "Wizard").hasAttribute("data-locked")).toBe(true);
-  const toggle = [...host.querySelectorAll('[role="switch"]')][0] as unknown as HTMLButtonElement;
-  const { act } = await import("react");
-  await act(async () => toggle.click());
-  const hats = [...tileOf(host, "Hat", "Crown").parentElement!.querySelectorAll("label")].map((l) =>
-    l.textContent?.trim(),
-  );
-  expect(hats.some((text) => text?.startsWith("Wizard"))).toBe(false);
-  expect(hats.some((text) => text?.startsWith("Crown"))).toBe(true);
   await unmount();
 }, 60_000);
 
 test("Randomise picks only unlocked parts", async () => {
   saveAvatar.mockClear();
-  const { host, flush, unmount } = await render(DEFAULT_AVATAR, LEVEL_ONE);
+  const { host, openTab, flush, unmount } = await render(DEFAULT_AVATAR, LEVEL_ONE);
+  await openTab("Looks");
   for (let i = 0; i < 12; i++) {
     saveAvatar.mockClear();
     await press(host, "Randomise");
@@ -491,11 +591,10 @@ test("recently used keeps the newest eight, without repeats; hue maths round-tri
 test("thumbnail keys only change with what the framing shows; the cache drops the oldest", async () => {
   const { thumbKey, Lru } = await import("./avatar-thumbs");
   const a = { ...DEFAULT_AVATAR, face: "drawn" as const };
-  expect(thumbKey(a, "head", 44, 2, "CM", null)).toBe(thumbKey({ ...a, shoes: "boots" }, "head", 44, 2, "CM", null));
-  expect(thumbKey(a, "head", 44, 2, "CM", null)).not.toBe(thumbKey({ ...a, hat: "cap" }, "head", 44, 2, "CM", null));
-  expect(thumbKey(a, "legs", 44, 2, "CM", null)).not.toBe(
-    thumbKey({ ...a, shoes: "boots" }, "legs", 44, 2, "CM", null),
-  );
+  expect(thumbKey(a, "head", 44, 2, "CM")).toBe(thumbKey({ ...a, shoes: "boots" }, "head", 44, 2, "CM"));
+  expect(thumbKey(a, "head", 44, 2, "CM")).not.toBe(thumbKey({ ...a, hat: "cap" }, "head", 44, 2, "CM"));
+  expect(thumbKey(a, "portrait", 44, 2, "CM")).not.toBe(thumbKey({ ...a, outfit: "suit" }, "portrait", 44, 2, "CM"));
+  expect(thumbKey(a, "legs", 44, 2, "CM")).not.toBe(thumbKey({ ...a, shoes: "boots" }, "legs", 44, 2, "CM"));
   const lru = new Lru<number>(2);
   lru.set("a", 1);
   lru.set("b", 2);

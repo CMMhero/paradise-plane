@@ -37,7 +37,7 @@ import { PersonLink } from "../../profiles/profile-popup";
  * its next refresh (and at once when the panel closes).
  */
 
-const linkClass = "inline-flex items-center gap-1 text-13 text-accent-primary hover:underline";
+const linkClass = "inline-flex items-center pointer-coarse:min-h-11  gap-1 text-13 text-accent-primary hover:underline";
 
 /** A host page or link, in a new tab so the person stays in their room. */
 export function HostLink({ href, children, className }: { href: string; children: ReactNode; className?: string }) {
@@ -65,7 +65,7 @@ function RefreshButton({ board, slot }: { board: BoardKey; slot: BoardSlot<Board
 
 function PanelBody({ heading, actions, children }: { heading: string; actions?: ReactNode; children: ReactNode }) {
   return (
-    <section className="flex flex-col gap-3 p-4" aria-label={heading}>
+    <section className="flex flex-col gap-3 p-4 pt-1" aria-label={heading}>
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-14 font-semibold">{heading}</h3>
         <div className="flex items-center gap-1">{actions}</div>
@@ -119,7 +119,14 @@ export function ClockPanel() {
         <p className="text-40 font-bold tabular-nums">{clockOf(now)}</p>
         <p className="text-14 text-secondary">{fullDate(now)}</p>
       </div>
-      {focus.status === "off" ? <p className="text-13 text-secondary">Focus is switched off.</p> : <FocusTimer />}
+      {focus.status === "off" ? (
+        <p className="text-13 text-secondary">Focus is switched off.</p>
+      ) : (
+        // A grid, so the timer card takes the panel's width.
+        <div className="grid min-w-0">
+          <FocusTimer />
+        </div>
+      )}
     </div>
   );
 }
@@ -212,7 +219,7 @@ export function AnnouncementsPanel() {
 export function WorkItemRow({ item, today }: { item: HostWorkItem; today: string }) {
   const due = dueStatus(item.targetDate, today);
   return (
-    <li>
+    <li className="min-w-0">
       <a
         href={safeHref(item.href)}
         target="_blank"
@@ -315,10 +322,10 @@ export function QuickLinkList() {
               href={safeHref(link.url)}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center gap-2 rounded-lg bg-layer-1 px-3 py-2 text-14 hover:bg-layer-1-hover"
+              className="flex items-center gap-2 rounded-lg bg-layer-1 px-3 py-2 text-14 hover:bg-layer-1-hover pointer-coarse:min-h-11"
             >
               <span className="min-w-0 flex-1 truncate">{link.title}</span>
-              <span className="shrink-0 truncate text-12 text-tertiary">{linkHost(link.url)}</span>
+              <span className="max-w-[40%] shrink-0 truncate text-12 text-tertiary">{linkHost(link.url)}</span>
               <ExternalLink className="size-3.5 shrink-0 text-tertiary" aria-hidden />
             </a>
           </li>

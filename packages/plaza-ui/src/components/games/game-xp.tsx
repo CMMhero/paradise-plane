@@ -60,7 +60,7 @@ export const GamePayRule = ({ game }: { game: GameId }) => (
 export function GameXpBudget({ left }: { left: NonNullable<GameCard["xp_left"]> }) {
   const used = GAME_XP_DAILY_CAP - Math.min(left.today, GAME_XP_DAILY_CAP);
   return (
-    <div className="flex flex-col gap-2 rounded-xl bg-layer-1 p-4 sm:p-5" data-testid="game-xp-budget">
+    <div className="flex flex-col gap-2 rounded-xl bg-layer-1 p-4 @xl/page:p-5" data-testid="game-xp-budget">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h2 className="text-14 font-semibold">Daily game XP</h2>
         <p className="text-13 tabular-nums">{xpLeftText(left)}</p>
@@ -77,8 +77,9 @@ export function GameXpBudget({ left }: { left: NonNullable<GameCard["xp_left"]> 
       </div>
       <p className="text-12 text-secondary">
         The better you play, the more it pays: {GAME_WIN_XP_MIN} to {GAME_WIN_XP_MAX} XP for a win, {GAME_LOSS_XP} for
-        finishing without one. Up to {GAME_XP_DAILY_CAP} a day and {GAME_XP_WEEKLY_CAP} a week, Monday to Sunday. It
-        counts toward your level and your coins, and any finished game keeps your work-day streak going.
+        finishing without one. Up to {GAME_XP_DAILY_CAP} a day and {GAME_XP_WEEKLY_CAP} a week, Monday to Sunday; XP
+        found in packs comes off the same week. It counts toward your level and your coins, and any finished game keeps
+        your work-day streak going.
       </p>
     </div>
   );

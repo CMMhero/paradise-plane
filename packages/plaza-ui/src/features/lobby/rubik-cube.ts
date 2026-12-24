@@ -433,6 +433,9 @@ export const restStickers = (): Float32Array => REST.sticker;
 export const turnStickers = (m: number, step: number): Float32Array => geometryOf(m, step).sticker;
 
 const painted = new Uint8Array(STICKERS);
+/** A cubie's cap against its sticker, and its plastic. */
+const CAP = 1.14;
+const CAP_COLOUR = "#30333c";
 
 /** Adds the quad at `at` in `q` to the current path. */
 function quad(ctx: Ctx, q: Float32Array, at: number, cx: number, cy: number, scale: number) {
@@ -440,6 +443,32 @@ function quad(ctx: Ctx, q: Float32Array, at: number, cx: number, cy: number, sca
   ctx.lineTo(cx + q[at + 2]! * scale, cy + q[at + 3]! * scale);
   ctx.lineTo(cx + q[at + 4]! * scale, cy + q[at + 5]! * scale);
   ctx.lineTo(cx + q[at + 6]! * scale, cy + q[at + 7]! * scale);
+  ctx.closePath();
+}
+
+/** The same quad grown (`k` over 1) or shrunk about its middle, its corners rounded off. */
+function tile(ctx: Ctx, q: Float32Array, at: number, cx: number, cy: number, scale: number, k: number) {
+  const mx = (q[at]! + q[at + 4]!) / 2;
+  const my = (q[at + 1]! + q[at + 5]!) / 2;
+  for (let i = 0; i < 4; i++) {
+    const a = at + i * 2;
+    const b = at + ((i + 1) % 4) * 2;
+    const c = at + ((i + 2) % 4) * 2;
+    const ax = mx + (q[a]! - mx) * k;
+    const ay = my + (q[a + 1]! - my) * k;
+    const bx = mx + (q[b]! - mx) * k;
+    const by = my + (q[b + 1]! - my) * k;
+    const ex = mx + (q[c]! - mx) * k;
+    const ey = my + (q[c + 1]! - my) * k;
+    if (i === 0) ctx.moveTo(cx + (ax + (bx - ax) * 0.2) * scale, cy + (ay + (by - ay) * 0.2) * scale);
+    ctx.lineTo(cx + (ax + (bx - ax) * 0.8) * scale, cy + (ay + (by - ay) * 0.8) * scale);
+    ctx.quadraticCurveTo(
+      cx + bx * scale,
+      cy + by * scale,
+      cx + (bx + (ex - bx) * 0.2) * scale,
+      cy + (by + (ey - by) * 0.2) * scale,
+    );
+  }
   ctx.closePath();
 }
 
@@ -454,6 +483,12 @@ function paint(ctx: Ctx, g: Geometry, state: CubeState, cx: number, cy: number, 
       ctx.fillStyle = styleOf(6, g.faceLevel[f]!);
       ctx.fill();
     }
+    // Each cubie's own rounded cap of plastic, a gap of shadow left between it and the next.
+    ctx.beginPath();
+    for (let i = 0; i < STICKERS; i++)
+      if (g.stickerLevel[i]! >= 0 && g.stickerBlock[i] === b) tile(ctx, g.sticker, i * 8, cx, cy, scale, CAP);
+    ctx.fillStyle = CAP_COLOUR;
+    ctx.fill();
     // One path per colour and shade: a block's visible stickers never overlap each other.
     for (let i = 0; i < STICKERS; i++) {
       const level = g.stickerLevel[i]!;
@@ -462,12 +497,30 @@ function paint(ctx: Ctx, g: Geometry, state: CubeState, cx: number, cy: number, 
       ctx.beginPath();
       for (let j = i; j < STICKERS; j++) {
         if (painted[j] || g.stickerBlock[j] !== b || g.stickerLevel[j] !== level || state[j] !== colour) continue;
-        quad(ctx, g.sticker, j * 8, cx, cy, scale);
+        tile(ctx, g.sticker, j * 8, cx, cy, scale, 1);
         painted[j] = 1;
       }
       ctx.fillStyle = styleOf(colour, level);
       ctx.fill();
     }
+    // Gloss along the edge of every sticker nearest the light.
+    ctx.beginPath();
+    for (let i = 0; i < STICKERS; i++) {
+      if (g.stickerLevel[i]! < 0 || g.stickerBlock[i] !== b) continue;
+      const at = i * 8;
+      const mx = (g.sticker[at]! + g.sticker[at + 4]!) / 2;
+      const my = (g.sticker[at + 1]! + g.sticker[at + 5]!) / 2;
+      const x = (k: number) => cx + (mx + (g.sticker[at + k]! - mx) * 0.74) * scale;
+      const y = (k: number) => cy + (my + (g.sticker[at + k + 1]! - my) * 0.74) * scale;
+      ctx.moveTo(x(0) + (x(6) - x(0)) * 0.3, y(0) + (y(6) - y(0)) * 0.3);
+      ctx.lineTo(x(0), y(0));
+      ctx.lineTo(x(0) + (x(2) - x(0)) * 0.42, y(0) + (y(2) - y(0)) * 0.42);
+    }
+    ctx.strokeStyle = "rgba(255,255,255,0.5)";
+    ctx.lineWidth = scale * 0.05;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.stroke();
   }
 }
 

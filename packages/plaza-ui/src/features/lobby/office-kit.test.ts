@@ -111,14 +111,14 @@ afterEach(() => {
 });
 
 describe("where the kit stands", () => {
-  test("sanitizers by the lifts, entrance and pantry; first aid, candy, printers and cabinets where asked", () => {
+  test("sanitizers by the lifts and in the pantry; first aid, candy, printers and cabinets where asked", () => {
     const count = (id: Parameters<typeof roomById>[0], kind: string) =>
       roomById(id).objects.filter((object) => isOfficeKit(object) && officeKitKind(object.bind!) === kind).length;
-    // Every room with a lift has a sanitizer by it, the lobby one more by the entrance, the pantry one.
+    // Every room with a lift has a sanitizer by it, the pantry one on a stand.
     for (const room of LOBBY_ROOMS)
       if (room.objects.some((object) => object.kind === "lift"))
         expect(count(room.id, "sanitizer"), room.id).toBeGreaterThanOrEqual(1);
-    expect(count("hallway", "sanitizer")).toBe(2);
+    expect(count("hallway", "sanitizer")).toBe(1);
     expect(count("pantry", "sanitizer")).toBe(1);
     for (const id of ["office", "pantry", "gym"] as const) expect(count(id, "firstaid"), id).toBe(1);
     for (const id of ["hallway", "cafe", "office"] as const) expect(count(id, "candyjar"), id).toBe(1);
@@ -128,7 +128,7 @@ describe("where the kit stands", () => {
   });
 
   test("every stand is on free floor, clear of doors (E prefers a door within its range), and E picks the gadget", () => {
-    expect(kit.length).toBeGreaterThanOrEqual(18);
+    expect(kit.length).toBeGreaterThanOrEqual(17);
     for (const { room, object } of kit) {
       const where = `${room.id}/${object.id}`;
       const { walk } = room;
@@ -283,7 +283,7 @@ describe("the feat", () => {
   test("four different kinds earn Office regular once; one kind used again does not", () => {
     const sent: { kind: string; id?: string }[] = [];
     setPlaySender((data) => sent.push(data as { kind: string; id?: string }));
-    const uses = [one("hallway", "sanitizer"), one("hallway", "sanitizerstand"), one("hallway", "candyjar")];
+    const uses = [one("hallway", "sanitizer"), one("pantry", "sanitizerstand"), one("hallway", "candyjar")];
     for (const { room, object } of uses) {
       setPlayFrame(frameIn(room, { self: object.stand }));
       run(room, object);

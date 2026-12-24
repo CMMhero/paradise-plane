@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { AQUARIUM_COOLDOWN_MS, AQUARIUM_FEED_MS } from "./lobby-aquarium.ts";
 import { LobbyFloorId } from "./lobby-floors.ts";
+import { COFFEES, FACE_MS, FINGER_MS, LobbyDrink, WATERS, type ObjectChoice } from "./lobby-machines.ts";
 
 /**
  * Interactables: things in a room a person walks up to and uses with E (or a tap on the prompt).
@@ -58,6 +59,11 @@ export const OBJECT_KINDS = [
   "meetingscreen",
   "meetingpodium",
   "sharescreen",
+  // v2.47, pretend machines (lobby-machines.ts): two readers, the filter dispenser, the espresso machine.
+  "fingerprint",
+  "facescan",
+  "filter",
+  "espresso",
 ] as const;
 export const ObjectKind = z.enum(OBJECT_KINDS);
 export type ObjectKind = z.infer<typeof ObjectKind>;
@@ -67,7 +73,13 @@ export const LOBBY_STATUSES = ["coffee", "water", "heating", "snack", "workout",
 export const LobbyStatusKind = z.enum(LOBBY_STATUSES);
 export type LobbyStatusKind = z.infer<typeof LobbyStatusKind>;
 
-export const LobbyStatus = z.object({ kind: LobbyStatusKind, until: z.iso.datetime() });
+export const LobbyStatus = z.object({
+  kind: LobbyStatusKind,
+  until: z.iso.datetime(),
+  /** What is in the cup, from a machine that offers a choice; drawn in the hand from `from` on, when it is poured. */
+  drink: LobbyDrink.optional().catch(undefined),
+  from: z.iso.datetime().optional(),
+});
 export type LobbyStatus = z.infer<typeof LobbyStatus>;
 
 /** The glyph a status floats beside the person, and its words for screen readers and the name tag. */
@@ -112,6 +124,10 @@ export type ObjectKindDef = {
    * recent feed times for the snapshot (lobby-aquarium.ts).
    */
   feeds?: boolean;
+  /** What you pick when you use it (a drink), each with its own running time in place of `busyMs`. The first is the default. */
+  choices?: readonly ObjectChoice[];
+  /** What `cooldown` means here, for the person: "You are already in." */
+  again?: string;
 };
 
 const local = (label: string, emoji: string, verb: string): ObjectKindDef => ({
@@ -241,6 +257,59 @@ export const OBJECT_KIND_INFO: Record<ObjectKind, ObjectKindDef> = {
     statusMs: 0,
     feeds: true,
   },
+  // Pretend readers: no status, no XP, nothing stored, and no door waits for them.
+  fingerprint: {
+    label: "Fingerprint reader",
+    emoji: "🫆",
+    verb: "Scan your finger",
+    mode: "server",
+    range: OBJECT_RANGE,
+    busyMs: FINGER_MS,
+    exclusive: true,
+    cooldownMs: FINGER_MS + 2_000,
+    status: null,
+    statusMs: 0,
+    again: "It knows you already.",
+  },
+  facescan: {
+    label: "Face reader",
+    emoji: "🙂",
+    verb: "Show your face",
+    mode: "server",
+    range: OBJECT_RANGE,
+    busyMs: FACE_MS,
+    exclusive: true,
+    cooldownMs: FACE_MS + 2_000,
+    status: null,
+    statusMs: 0,
+    again: "It knows you already.",
+  },
+  filter: {
+    label: "Water filter",
+    emoji: "🚰",
+    verb: "Pour some water",
+    mode: "server",
+    range: OBJECT_RANGE,
+    busyMs: WATERS[0].busyMs,
+    exclusive: true,
+    cooldownMs: 15_000,
+    status: "water",
+    statusMs: 24_000,
+    choices: WATERS,
+  },
+  espresso: {
+    label: "Espresso machine",
+    emoji: "☕",
+    verb: "Make a coffee",
+    mode: "server",
+    range: OBJECT_RANGE,
+    busyMs: COFFEES[0].busyMs,
+    exclusive: true,
+    cooldownMs: 30_000,
+    status: "coffee",
+    statusMs: 30_000,
+    choices: COFFEES,
+  },
   lift: {
     label: "Lift",
     emoji: "🛗",
@@ -285,6 +354,16 @@ export type RoomObject = {
 
 export const objectKind = (kind: ObjectKind): ObjectKindDef => OBJECT_KIND_INFO[kind];
 
+/** What was picked at `kind`: `choice`, its default when none was named, null for a kind without choices or an unknown one. */
+export const choiceOf = (kind: ObjectKind, choice: string | undefined): ObjectChoice | null => {
+  const { choices } = OBJECT_KIND_INFO[kind];
+  return choices?.find((one) => one.id === choice) ?? (choice === undefined ? (choices?.[0] ?? null) : null);
+};
+
+/** How long a use of `kind` runs, with what was picked. */
+export const useMs = (kind: ObjectKind, choice?: string): number =>
+  choiceOf(kind, choice)?.busyMs ?? OBJECT_KIND_INFO[kind].busyMs;
+
 export const objectLabel = (object: RoomObject): string => object.label ?? OBJECT_KIND_INFO[object.kind].label;
 
 export const objectById = (room: { objects: readonly RoomObject[] }, id: string | null): RoomObject | null =>
@@ -319,7 +398,14 @@ export function objectAt(room: { objects: readonly RoomObject[] }, p: { x: numbe
 }
 
 /** An object's running effect: who used it and until when (ms since the epoch). */
-export type ObjectUse = { by: string; until: number };
+export type ObjectUse = {
+  by: string;
+  until: number;
+  /** What was picked (a drink), for a kind with choices. */
+  choice?: string;
+  /** Browser only: the same text on every screen for this one use, to seed small surprises. */
+  key?: string;
+};
 
 /**
  * Why a `use` was refused. `far`: not at the object. `busy`: someone else is using it. `cooldown`:
@@ -331,12 +417,22 @@ export type UseRefusal = z.infer<typeof UseRefusal>;
 const objectId = z.string().min(1).max(40);
 
 /** Browser → server: use the object (mode `server` only). */
-export const LobbyUseRequest = z.object({ kind: z.literal("use"), object: objectId });
+export const LobbyUseRequest = z.object({
+  kind: z.literal("use"),
+  object: objectId,
+  /** One of the kind's `choices`; left out by older browsers, which get the first. */
+  choice: z.string().max(20).optional(),
+});
 /** Browser → server: ride the lift `object` to `floor`. Answered with a `door` event whose `door` is the lift's id. */
 export const LobbyLiftRequest = z.object({ kind: z.literal("lift"), object: objectId, floor: LobbyFloorId });
 
 /** An object in use right now, in the snapshot, so someone arriving sees the steam too. */
-export const LobbyObjectState = z.object({ id: z.string(), by: z.string(), until: z.iso.datetime() });
+export const LobbyObjectState = z.object({
+  id: z.string(),
+  by: z.string(),
+  until: z.iso.datetime(),
+  choice: z.string().optional(),
+});
 export type LobbyObjectState = z.infer<typeof LobbyObjectState>;
 
 /** Server → room: `sub` used `object`; it shows its effect until `until`. `status` is what they now hold. */
@@ -347,6 +443,7 @@ export const LobbyUseEvent = z.object({
   at: z.iso.datetime(),
   until: z.iso.datetime(),
   status: LobbyStatus.nullable(),
+  choice: z.string().optional(),
 });
 /** Server → the person only: their `use` was refused. */
 export const LobbyUseRefusedEvent = z.object({

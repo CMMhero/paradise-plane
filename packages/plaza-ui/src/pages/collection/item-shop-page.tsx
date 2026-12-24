@@ -1,7 +1,12 @@
 import {
   DAILY_ITEM_EVERY,
+  ITEM_PACK_BONUS,
   ITEM_PACK_KINDS,
   ITEM_PACK_SPECS,
+  LOBBY_COIN_MINUTES,
+  LOBBY_COINS_DAILY,
+  LOGIN_CARD_DAYS,
+  packBonusText,
   packOdds,
   packPool,
   PITY_PACKS,
@@ -12,14 +17,17 @@ import {
   type ItemPackKind,
   type ItemPacksMe,
   type ItemPackView,
+  type VisitState,
 } from "@plaza/contracts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Coins } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
+import { CoinArt } from "../../components/coins/coin";
+import { nextVisitText, VisitDots } from "../../components/coins/visit-dots";
 import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
 import { PageHeader } from "../../components/ui/page-header";
+import { Progress } from "../../components/ui/progress";
 import { Skeleton } from "../../components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../components/ui/tabs";
 import { useMe } from "../../hooks/use-me";
@@ -102,11 +110,12 @@ function PackOffer({
         </tbody>
       </table>
       <p className="text-12 text-secondary" data-testid="pack-pity">
-        Rare or better guaranteed within {left} {left === 1 ? "pack" : "packs"}.
+        Rare or better guaranteed within {left} {left === 1 ? "pack" : "packs"}. Bonus: {packBonusText(ITEM_PACK_BONUS)}
+        .
       </p>
       <div className="flex flex-wrap items-center gap-2">
         <Button disabled={short || buy.isPending} onClick={() => buy.mutate()} data-testid="pack-buy">
-          <Coins className="size-4" aria-hidden /> Buy for {spec.price}
+          <CoinArt /> Buy for {spec.price}
         </Button>
         <Button variant="outline" onClick={() => setShowSet((v) => !v)}>
           {showSet ? "Hide the set" : "See the set"}
@@ -121,7 +130,7 @@ function PackOffer({
         </p>
       )}
       {showSet && (
-        <div className="grid grid-cols-3 gap-2 sm:grid-cols-4" data-testid="pack-set">
+        <div className="grid grid-cols-3 gap-2 @xl/page:grid-cols-4" data-testid="pack-set">
           {pool.map((item) => (
             <div key={item.key} className="flex flex-col gap-1 text-center">
               <PackItemArt itemKey={item.key} name={name} size="tile" locked={!owned.has(item.key)} />
@@ -137,8 +146,49 @@ function PackOffer({
   );
 }
 
+/** The visit card and today's lobby time: the small coins that come from being here. */
+export function DailyCoins({ visit }: { visit: VisitState }) {
+  const left = LOBBY_COIN_MINUTES - (visit.lobby_minutes % LOBBY_COIN_MINUTES);
+  const full = visit.lobby_coins >= LOBBY_COINS_DAILY;
+  return (
+    <div className="grid gap-2 @xl/page:grid-cols-2" data-testid="daily-coins">
+      <section className="flex flex-col gap-2 rounded-lg bg-layer-2/50 px-3 py-2.5" aria-label="Daily visit">
+        <h3 className="flex flex-wrap items-baseline justify-between gap-x-2 text-13 font-medium">
+          Daily visit
+          <span className="text-12 text-secondary">
+            Day {visit.stamp} of {LOGIN_CARD_DAYS}
+          </span>
+        </h3>
+        <VisitDots stamp={visit.stamp} />
+        <p className="text-12 text-secondary">{nextVisitText(visit.stamp)}. Weekends and days off do not reset it.</p>
+      </section>
+      <section className="flex flex-col gap-2 rounded-lg bg-layer-2/50 px-3 py-2.5" aria-label="Time in the lobby">
+        <h3 className="flex flex-wrap items-baseline justify-between gap-x-2 text-13 font-medium">
+          Lobby today
+          <span className="text-12 text-secondary">
+            {visit.lobby_coins} of {LOBBY_COINS_DAILY} coins
+          </span>
+        </h3>
+        <div className="flex h-6 items-center">
+          <Progress
+            className="h-2"
+            aria-label="Active minutes toward today's lobby coins"
+            value={Math.min(visit.lobby_minutes, LOBBY_COIN_MINUTES * LOBBY_COINS_DAILY)}
+            max={LOBBY_COIN_MINUTES * LOBBY_COINS_DAILY}
+          />
+        </div>
+        <p className="text-12 text-secondary">
+          {full
+            ? "Done for today. It starts again tomorrow."
+            : `${left} more active ${left === 1 ? "minute" : "minutes"} for the next coin. Standing idle does not count.`}
+        </p>
+      </section>
+    </div>
+  );
+}
+
 /** Coins in hand and where they came from. */
-function CoinCard({ coins }: { coins: ItemPacksMe["coins"] }) {
+export function CoinCard({ coins, visit }: { coins: ItemPacksMe["coins"]; visit?: VisitState }) {
   const sources = [
     { label: "Work", value: coins.sources.work, how: `1 coin per ${WORK_XP_PER_COIN} XP` },
     { label: "Daily games", value: coins.sources.games, how: `1 coin per ${WORK_XP_PER_COIN} XP` },
@@ -147,27 +197,35 @@ function CoinCard({ coins }: { coins: ItemPacksMe["coins"] }) {
       value: coins.sources.streak,
       how: `${STREAK_COINS} coins every ${STREAK_COIN_EVERY} days in a row`,
     },
+    { label: "Daily visits", value: coins.sources.login ?? 0, how: `up to 4 coins per ${LOGIN_CARD_DAYS} visit days` },
+    {
+      label: "Lobby time",
+      value: coins.sources.lobby ?? 0,
+      how: `1 coin per ${LOBBY_COIN_MINUTES} active minutes, ${LOBBY_COINS_DAILY} a day`,
+    },
+    { label: "Found in packs", value: coins.sources.packs ?? 0, how: "a chance in every pack" },
     { label: "Starting coins", value: coins.starting, how: `from earlier work this year, up to ${STARTING_COINS_CAP}` },
   ];
   return (
     <Card className="flex flex-col gap-3" data-testid="coin-balance">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
         <span className="flex items-center gap-2">
-          <Coins className="size-6 text-[#e0a526]" aria-hidden />
+          <CoinArt className="size-7" />
           <span className="text-24 font-semibold tabular-nums">{coins.balance}</span>
           <span className="text-13 text-secondary">coins</span>
         </span>
         <span className="text-12 text-secondary">{coins.spent} spent. Spending never lowers your XP or level.</span>
       </div>
-      <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label="Where your coins came from">
+      <dl className="grid grid-cols-2 gap-2 @xl/page:grid-cols-4" aria-label="Where your coins came from">
         {sources.map((source) => (
-          <div key={source.label} className="flex flex-col rounded-lg bg-layer-2/50 px-3 py-2">
+          <div key={source.label} className="flex flex-col rounded-lg bg-layer-2/50 px-3 py-2 last:col-span-2">
             <dt className="text-12 text-secondary">{source.label}</dt>
             <dd className="text-14 font-semibold tabular-nums">{source.value}</dd>
             <dd className="text-12 text-secondary">{source.how}</dd>
           </div>
         ))}
       </dl>
+      {visit && <DailyCoins visit={visit} />}
     </Card>
   );
 }
@@ -214,7 +272,7 @@ export function ItemShopPage() {
       )}
       {packs.data && (
         <>
-          <CoinCard coins={packs.data.coins} />
+          <CoinCard coins={packs.data.coins} visit={packs.data.visit} />
           {waiting.length > 0 && (
             <Card className="flex flex-wrap items-center gap-3" data-testid="item-packs-waiting">
               <div className="flex gap-1">
@@ -258,7 +316,7 @@ export function ItemShopPage() {
                 back. Packs also come free with level-ups, achievements, every {DAILY_ITEM_EVERY}th day of a daily pack
                 streak and season rewards.
               </p>
-              <div className="grid gap-3 lg:grid-cols-3">
+              <div className="grid gap-3 @4xl/page:grid-cols-3">
                 {ITEM_PACK_KINDS.map((kind) => (
                   <PackOffer
                     key={kind}

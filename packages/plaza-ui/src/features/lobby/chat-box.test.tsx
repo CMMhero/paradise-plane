@@ -107,6 +107,22 @@ async function mount(isAdmin: boolean, extra: Record<string, unknown> = {}) {
   return { host, input, type, key, options, groups, rerender, onSend, onCommand, onClose, unmount };
 }
 
+test("a line shows in the bubble its sender wore; a classic one stays plain text", async () => {
+  const line = { sub: "a", name: "Ani", at: "2026-12-23T03:00:00.000Z" };
+  const { host, unmount } = await mount(false, {
+    lines: [
+      { ...line, id: "1", text: "plain words" },
+      { ...line, id: "2", text: "neon words", bubble: { style: "neon", colour: "#4f8ef7" } },
+    ],
+  });
+  const [bubble, ...rest] = [...host.querySelectorAll("[data-bubble]")];
+  expect(rest).toEqual([]);
+  expect(bubble!.getAttribute("data-bubble")).toBe("neon");
+  expect(bubble!.textContent).toBe("neon words");
+  expect(host.querySelector('[role="log"]')!.textContent).toContain("plain words");
+  await unmount();
+});
+
 test("typing / opens the palette with only the commands you may use; Tab completes, Enter runs", async () => {
   const box = await mount(false);
   await box.type("/");

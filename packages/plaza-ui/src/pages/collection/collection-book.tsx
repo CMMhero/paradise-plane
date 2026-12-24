@@ -1,14 +1,16 @@
+import { COLLECTIONS_BY_GROUP } from "@plaza/contracts";
 import { memo, useMemo, useState } from "react";
 import { CardInspector, type Inspected } from "../../components/cards/card-inspector";
 import type { CollectionId } from "../../components/cards/card-model";
-import { ACTIVE_CARDS, COLLECTIONS, SERIES_TOTAL } from "../../components/cards/catalog";
+import { ACTIVE_CARDS, COLLECTIONS, CARD_TOTAL } from "../../components/cards/catalog";
 import { ParadiseMark } from "../../components/cards/paradise-mark";
 import { SkinButton } from "../../components/cards/skin-button";
+import { HoldCardButton } from "../../features/lobby/hold-card-button";
 import type { CardsMe } from "../../lib/cards-api";
 import { CardFilterBar, useCardFilter } from "./book-filters";
 import { bookSlots, paginate, type BookSlot } from "./book-slots";
 import { ChipStrip } from "./chip-strip";
-import { ShowOffButton } from "./collectible-detail";
+import { CollectionPicker } from "./collection-picker";
 import { EmptyFilter } from "./filter-toolbar";
 import { BookHead, FlipBook } from "./flip-book";
 import { Pocket } from "./pocket";
@@ -21,7 +23,7 @@ function PocketPage({ slots, onInspect }: { slots: readonly BookSlot[]; onInspec
   return (
     <div className="cb-grid cb-grid-cards">
       {slots.map((slot) => (
-        <MemoPocket key={slot.key} slot={slot} total={SERIES_TOTAL} onInspect={onInspect} />
+        <MemoPocket key={slot.key} slot={slot} total={CARD_TOTAL} onInspect={onInspect} />
       ))}
     </div>
   );
@@ -39,6 +41,8 @@ export function CollectionBook({ me }: { me: CardsMe }) {
   const [inspected, setInspected] = useState<Inspected | null>(null);
   const filters = useCardFilter(me);
 
+  // The strip offers the collections under the same heading; the picker in front of it reaches the rest.
+  const neighbours = COLLECTIONS_BY_GROUP.find((g) => g.collections.some((c) => c.id === collection))!.collections;
   const cards = useMemo(() => ACTIVE_CARDS.filter((card) => card.collection === collection), [collection]);
   const slots = useMemo(() => bookSlots(cards, me.owned, { allFinishes }), [cards, me.owned, allFinishes]);
   const shown = filters.grid ? filters.result.slots : slots;
@@ -56,8 +60,9 @@ export function CollectionBook({ me }: { me: CardsMe }) {
     <span className="cb-strip-note">Matching cards from every collection</span>
   ) : (
     <ChipStrip active={collection}>
+      <CollectionPicker value={collection} onChange={setCollection} counts={me.totals.by_collection} />
       <div className="contents" role="tablist" aria-label="Collections">
-        {COLLECTIONS.map((item) => {
+        {neighbours.map((item) => {
           const count = me.totals.by_collection[item.id];
           return (
             <SkinButton
@@ -90,7 +95,7 @@ export function CollectionBook({ me }: { me: CardsMe }) {
         head={
           <BookHead
             heading="Collection book"
-            subtitle="Paradise Perkasa · Series 1: Stockyard"
+            subtitle="Paradise Perkasa"
             owned={me.totals.unique}
             total={ACTIVE_CARDS.length}
             extra={`${me.totals.slots} finish slots`}
@@ -102,12 +107,12 @@ export function CollectionBook({ me }: { me: CardsMe }) {
       <CardInspector
         inspected={inspected}
         onClose={() => setInspected(null)}
-        footer={(card) => (
-          <ShowOffButton
-            item={{ kind: "card", ref: `${card.card.id}:${card.finish ?? "standard"}` }}
-            className="border-transparent bg-black/40 text-white hover:bg-white/10"
-          />
-        )}
+        actions={
+          inspected?.finish &&
+          me.owned.some((row) => row.card_id === inspected.card.id && row.finish === inspected.finish) ? (
+            <HoldCardButton id={inspected.card.id} finish={inspected.finish} />
+          ) : undefined
+        }
       />
     </>
   );

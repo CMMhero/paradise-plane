@@ -63,9 +63,9 @@ export function TierLadder({ achievement }: { achievement: Achievement }) {
                 {tier.threshold} {achievement.unit}
               </span>
             )}
-            {tier.xp ? <span className="text-11 font-medium text-accent-primary">+{tier.xp} XP</span> : null}
-            <span className="text-11">{tier.awarded_at ? earnedOn({ awarded_at: tier.awarded_at }) : "not yet"}</span>
-            <span className="text-11 text-secondary">{heldShare(tier.held_by)} of people have this</span>
+            {tier.xp ? <span className="text-12 font-medium text-accent-primary">+{tier.xp} XP</span> : null}
+            <span className="text-12">{tier.awarded_at ? earnedOn({ awarded_at: tier.awarded_at }) : "not yet"}</span>
+            <span className="text-12 text-secondary">{heldShare(tier.held_by)} of people have this</span>
           </li>
         ))}
       </ol>

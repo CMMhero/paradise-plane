@@ -1,5 +1,7 @@
 import { SERVER_CAGE, type LobbyRoomDef, type RoomObject } from "@plaza/contracts";
-import { hash, rgba, shade, sheen, type Paint } from "./room-art-kit";
+import { bin } from "./prop-appliances";
+import { operatorDesk } from "./prop-furniture";
+import { hash, sheen, type Paint } from "./room-art-kit";
 
 /**
  * The server room's still art (v2.35): raised floor tiles with perforated ones in the cold aisles,
@@ -119,28 +121,6 @@ function glassFront(p: Paint, x0: number, x1: number, y: number, h = 60) {
   if (p.rich) sheen(p, x0, y - h, x1 - x0, h, 0.14);
 }
 
-/** The operator's desk outside the glass: two monitors beside the console, a keyboard and a chair. */
-function operatorDesk(p: Paint, x: number, y: number, w: number) {
-  p.contact(x + w / 2, y + 46, w * 0.55, 8, 0.32);
-  p.box(x, y, w, 40, { v: ["#e8ecef", "#cfd6dc", "#b9c1c8"] }, 4, 5);
-  p.rect(x + 2, y + 1, w - 4, 1.2, "rgba(255,255,255,0.6)");
-  p.box(x, y + 38, w, 6, { v: ["#9aa3ab", "#7d868e"] }, [0, 0, 4, 4]);
-  // Side monitors (the console in the middle is the object).
-  for (const mx of [x + 10, x + w - 48]) {
-    p.box(mx + 15, y + 2, 8, 5, "#3a3f46", 1);
-    p.box(mx, y - 24, 38, 26, { v: ["#2a2f38", "#15181e"] }, 2.5, 2);
-    p.box(mx + 2, y - 22, 34, 20, { v: ["#0d2033", "#081420"] }, 1.5);
-    for (let r = 0; r < 4; r++) p.rect(mx + 5, y - 19 + r * 4, 10 + hash(mx, r) * 18, 1.6, rgba(LED_BLUE, 0.7));
-  }
-  p.box(x + w / 2 - 20, y + 26, 40, 6, { v: ["#4a4f58", "#2f333a"] }, 1.5);
-  p.ellipse(x + w / 2 + 28, y + 29, 2.6, 3.2, "#2f333a");
-  // The chair, back to us.
-  const cx = x + w / 2;
-  p.contact(cx, y + 92, 17, 5, 0.3);
-  p.box(cx - 14, y + 62, 28, 18, { v: ["#3b4552", "#2b333d", "#1f252d"] }, 7, 2);
-  p.box(cx - 12, y + 78, 24, 7, { v: ["#3a3f46", "#25282d"] }, 3);
-}
-
 export function paintServerRoom(p: Paint, room: LobbyRoomDef) {
   const { width } = room.size;
   const wallBottom = room.walk.minY - 26;
@@ -193,21 +173,13 @@ export function paintServerRoom(p: Paint, room: LobbyRoomDef) {
   // Cooling and power on the cage's right.
   coolingUnit(p, 962, 380, 80, 180);
   ups(p, 972, 210);
-  // A cable trolley and a spare drive cart in the aisle end.
-  p.contact(1000, 600, 26, 5, 0.3);
-  p.box(976, 560, 48, 34, { v: ["#9aa3ab", "#6b737b"] }, 3, 3);
-  for (let i = 0; i < 3; i++) p.box(982 + i * 14, 566, 10, 18, "#2f6fb5", 1.5);
   // Blue LED wash over the cage floor (the room keeps its lamps low).
   p.glow(620, 320, 400, LED_BLUE, 0.22, 0.6);
   p.glow(620, 540, 400, LED_BLUE, 0.18, 0.6);
 
-  // Outside the glass: the operator's desk, a shelf of spares, a bin.
-  operatorDesk(p, 56, 496, 170);
-  // Spare drives on a low shelf in the corner, out of the way from the door to the cage.
-  p.box(40, 664, 130, 14, { v: ["#8d959c", "#6b737b"] }, 2, 2);
-  for (let i = 0; i < 5; i++) p.box(44 + i * 25, 650, 21, 14, shade("#2f6fb5", hash(i, 9) * 0.3 - 0.15), 2);
-  p.contact(214, 660, 14, 4, 0.3);
-  p.box(200, 630, 28, 30, { v: ["#4a4f58", "#2f333a"] }, [4, 4, 6, 6], 2);
+  // Outside the glass: the operator's desk and a bin.
+  operatorDesk(p, 56, 496, 170, 558);
+  bin(p, 214, 660, 26, 32, "#5b636e");
   // Front glass last of the floor things, so it stands in front of the aisle tiles.
   glassFront(p, SERVER_CAGE.x, SERVER_CAGE.right, SERVER_CAGE.frontY + 6);
 }

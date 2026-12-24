@@ -59,8 +59,6 @@ async function render(overrides: Partial<HudProps> = {}) {
       <LobbyHud
         room={room}
         count={3}
-        online
-        muted={false}
         link="good"
         hints
         bottom="4rem"
@@ -79,9 +77,6 @@ async function render(overrides: Partial<HudProps> = {}) {
         }}
         toast={null}
         todayBlocks={null}
-        interactWith={null}
-        onInteract={() => {}}
-        onCloseInteract={() => {}}
         {...overrides}
       />
     );

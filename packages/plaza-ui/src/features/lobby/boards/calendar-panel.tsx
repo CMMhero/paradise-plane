@@ -118,7 +118,7 @@ export function CalendarPanel({ tools }: { tools: HostLobbyTools | null }) {
       <table className="w-full table-fixed border-separate border-spacing-0.5" aria-label={monthTitle(year, month)}>
         <thead>
           <tr>
-            <th scope="col" className="w-7 text-11 font-medium text-tertiary @md:w-9">
+            <th scope="col" className="w-7 text-12 font-medium text-tertiary @md:w-9">
               <span className="sr-only">Week</span>
               <span aria-hidden>Wk</span>
             </th>
@@ -137,7 +137,7 @@ export function CalendarPanel({ tools }: { tools: HostLobbyTools | null }) {
         <tbody ref={grid} onKeyDown={onKeyDown}>
           {weeks.map((week) => (
             <tr key={week.days[0]!.ymd}>
-              <th scope="row" className="text-center text-11 font-regular text-tertiary tabular-nums">
+              <th scope="row" className="text-center text-12 font-regular text-tertiary tabular-nums">
                 <span className="sr-only">Week </span>
                 {week.week}
               </th>
@@ -241,7 +241,7 @@ export function CalendarPanel({ tools }: { tools: HostLobbyTools | null }) {
         <CalendarDays className="size-3.5 shrink-0" aria-hidden />
         {next ? nextHolidayLine(next.name, next.ymd, today) : "No later holiday in the calendar."}
       </p>
-      <p className="text-11 text-tertiary">
+      <p className="text-12 text-tertiary">
         Holidays follow Plaza's season tables; Isra Miraj, Maulid Nabi, 1 Muharram and cuti bersama are not listed.
       </p>
     </div>

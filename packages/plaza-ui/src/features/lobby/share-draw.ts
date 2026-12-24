@@ -152,12 +152,7 @@ export function drawShareIdle(
     ctx.fillText(clockText(now), cx, object.y + object.h * 0.5, object.w * 0.9);
     ctx.fillStyle = "#94a3b8";
     ctx.font = `${Math.max(7, object.h * 0.11)}px system-ui, sans-serif`;
-    ctx.fillText(
-      `Next session ${nextHour(now)} · step up to the lectern to present`,
-      cx,
-      object.y + object.h * 0.8,
-      object.w * 0.92,
-    );
+    ctx.fillText(`Next session ${nextHour(now)}`, cx, object.y + object.h * 0.8, object.w * 0.92);
   } else {
     ctx.fillStyle = "#e2e8f0";
     ctx.font = `600 ${Math.max(8, object.h * 0.2)}px system-ui, sans-serif`;

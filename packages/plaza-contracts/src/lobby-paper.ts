@@ -37,8 +37,8 @@ type Row = {
 const STACKS: Partial<Record<LobbyRoomId, readonly Row[]>> = {
   // Two stacks on the table's inner side, each used from between two chairs.
   meeting: [
-    { id: "paper-1", at: [470, 372], stand: { x: 510, y: 466 } },
-    { id: "paper-2", at: [690, 372], stand: { x: 710, y: 466 } },
+    { id: "paper-1", at: [488, 345], stand: { x: 554, y: 351 } },
+    { id: "paper-2", at: [392, 469], stand: { x: 342, y: 475 } },
   ],
   // The study table, and two desks' right-hand corner (the left one holds gadgets and pads). The
   // library's desks sit below their chairs (v2.43): desk anchor = chair y + 82.
@@ -64,12 +64,12 @@ const STACKS: Partial<Record<LobbyRoomId, readonly Row[]>> = {
   ],
   // The pantry's two round tables, beside the mugs.
   pantry: [
-    { id: "paper-1", at: [308, 350], size: [14, 10], stand: { x: 344, y: 394 } },
-    { id: "paper-2", at: [600, 350], size: [14, 10], stand: { x: 590, y: 394 } },
+    { id: "paper-1", at: [338, 370], size: [14, 10], stand: { x: 374, y: 414 } },
+    { id: "paper-2", at: [610, 370], size: [14, 10], stand: { x: 590, y: 414 } },
   ],
   // The coffee table (below the mug) and the board-game table.
   lounge: [
-    { id: "paper-1", at: [240, 320], size: [14, 10], stand: { x: 270, y: 372 } },
+    { id: "paper-1", at: [240, 278], size: [14, 10], stand: { x: 250, y: 336 } },
     { id: "paper-2", at: [320, 628], size: [14, 10], stand: { x: 330, y: 712 } },
   ],
 };

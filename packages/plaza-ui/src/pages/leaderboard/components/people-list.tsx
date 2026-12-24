@@ -36,12 +36,12 @@ export function PersonLine({ person }: { person: BoardPerson }) {
           )}
         </span>
       </OpenProfile>
-      <span className="hidden w-20 shrink-0 text-right text-12 text-secondary tabular-nums sm:block">
+      <span className="hidden w-20 shrink-0 text-right text-12 text-secondary tabular-nums @xl/page:block">
         {percent(person.on_time_rate)} on time
       </span>
       <span className="flex w-14 shrink-0 flex-col items-end leading-tight">
         <span className="text-14 font-semibold tabular-nums">{person.xp.toLocaleString("en-US")}</span>
-        <span className="text-11 text-secondary">XP</span>
+        <span className="text-12 text-secondary">XP</span>
       </span>
       <MovementBadge movement={person.movement} className="w-10 shrink-0" />
     </div>

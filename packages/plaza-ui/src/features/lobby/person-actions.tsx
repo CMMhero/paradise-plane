@@ -1,4 +1,4 @@
-import { MessageSquare, UserRound } from "lucide-react";
+import { MessageSquare, UserRound, Video, VideoOff } from "lucide-react";
 import { useState } from "react";
 import { Button } from "../../components/ui/button";
 import { useFeatures } from "../../hooks/use-features";
@@ -37,9 +37,11 @@ type Props = {
 export function PersonActions({ sub, name, variant, self = false, onDone }: Props) {
   const [viewing, setViewing] = useState(false);
   const profiles = useFeatures().isOn("profiles");
-  const { onMessagePerson } = useLobbyMessaging();
+  const { onMessagePerson, camera } = useLobbyMessaging();
+  // The card has it among what you do together.
+  const watch = variant === "row" && !self ? (camera?.(sub) ?? null) : null;
   const message = self ? null : onMessagePerson;
-  if (!profiles && !message) return null;
+  if (!profiles && !message && !watch) return null;
   const card = variant === "card";
 
   return (
@@ -71,6 +73,12 @@ export function PersonActions({ sub, name, variant, self = false, onDone }: Prop
         >
           <UserRound aria-hidden />
           <span>View profile</span>
+        </Button>
+      )}
+      {watch && (
+        <Button variant="outline" className={ACTION_BUTTON} aria-pressed={watch.on} onClick={() => watch.toggle(name)}>
+          {watch.on ? <VideoOff aria-hidden /> : <Video aria-hidden />}
+          <span>{watch.on ? "Camera back to you" : "Follow with camera"}</span>
         </Button>
       )}
       {viewing && <ProfilePopup sub={sub} name={name} onClose={() => setViewing(false)} />}

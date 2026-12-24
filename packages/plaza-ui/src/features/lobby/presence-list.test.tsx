@@ -1,10 +1,13 @@
 import { DEFAULT_AVATAR, type LobbyOnline, type LobbyRoomId } from "@plaza/contracts";
 import { Window } from "happy-dom";
-import { afterAll, beforeAll, expect, test } from "vite-plus/test";
+import { afterAll, beforeAll, expect, test, vi } from "vite-plus/test";
+
+// The figure code behind a character's head is large: slow to load on a busy machine.
+vi.setConfig({ testTimeout: 30_000, hookTimeout: 60_000 });
 
 const window = new Window({ url: "https://space.test/" });
 
-beforeAll(() => {
+beforeAll(async () => {
   Object.assign(globalThis, {
     window,
     document: window.document,
@@ -19,6 +22,7 @@ beforeAll(() => {
   });
   for (const name of ["navigator", "Event", "MouseEvent", "KeyboardEvent"] as const)
     Object.defineProperty(globalThis, name, { value: window[name], configurable: true });
+  await import("./avatar-preview");
 });
 afterAll(() => window.close());
 
@@ -254,14 +258,11 @@ test("a search box past eight people filters by name; Escape clears it", async (
   await view.unmount();
 });
 
-test("a row shows the person's picture slot with the online dot, not the drawn character", async () => {
-  const view = await render([
-    person("me", "Marvel"),
-    person("b", "Budi Santoso", { picture: "/api/assets/v2/static/x/" }),
-  ]);
+test("a row without a profile picture shows the lobby character's head with the online dot", async () => {
+  const view = await render([person("me", "Marvel"), person("b", "Budi Santoso", { picture: null })]);
   const row = view.row("Budi");
   expect(row.querySelector('[data-testid="person-avatar"]')).not.toBeNull();
   expect(row.querySelector('[aria-label="Online"]')).not.toBeNull();
-  expect(row.textContent).toContain("BS");
+  expect(row.querySelector('[data-testid="person-avatar"] canvas')).not.toBeNull();
   await view.unmount();
 });

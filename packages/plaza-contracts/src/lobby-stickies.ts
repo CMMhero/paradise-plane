@@ -39,9 +39,9 @@ const PADS: Partial<Record<LobbyRoomId, readonly RoomObject[]>> = {
   // Three desks without a gadget: front row left block, middle row right block, back row right
   // block (desks anchored at 416, 320; 816, 460; 720, 600).
   office: [deskPad("stickies-1", 416, 320), deskPad("stickies-2", 816, 460), deskPad("stickies-3", 720, 600)],
-  // On the meeting table's south edge between the notepads of the third and fourth chairs; used
+  // On the meeting table's right side between the notepads of the first and second chairs; used
   // from between those chairs.
-  meeting: [pad("stickies", "Sticky notes", [602, 400, 16, 14], { x: 610, y: 466 })],
+  meeting: [pad("stickies", "Sticky notes", [496, 282, 16, 14], { x: 554, y: 289 })],
   // The end desk of the library's front row (chair at 488, 212, the desk below it: anchor 488, 294).
   library: [deskPad("stickies", 488, 294)],
 };

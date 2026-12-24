@@ -1,6 +1,7 @@
 import { isRestSeat, LOBBY_ROOMS, objectKind, roomById, type LobbyRoomDef } from "@plaza/contracts";
 import { describe, expect, test } from "vite-plus/test";
 import {
+  chooseTarget,
   collectTargets,
   cycle,
   isSelfTarget,
@@ -323,5 +324,49 @@ describe("what E and the big button do first", () => {
     const list = at({ pets });
     expect(selectTarget(null, list, spot, "right")).toBe("pet:right");
     expect(selectTarget(null, list, spot, "left")).toBe("pet:left");
+  });
+});
+
+describe("what E does (chooseTarget)", () => {
+  const ball = { id: "bouncy-ball", name: "Ball", verb: "Bounce it", emoji: "🏀" };
+  const targets = collectTargets(base({ carry: ball }));
+  const machine = `object:${coffee.id}`;
+  const pick = (over: Partial<Parameters<typeof chooseTarget>[0]> = {}) =>
+    chooseTarget({
+      targets,
+      held: null,
+      pinned: null,
+      hovered: null,
+      running: false,
+      itemFirst: true,
+      prev: null,
+      pos: coffee.stand,
+      facing: null,
+      ...over,
+    });
+
+  test("with a mouse: held down, then Tab's pick, then the pointer, then the item, then the nearest", () => {
+    expect(pick()).toBe("item:bouncy-ball");
+    expect(pick({ hovered: machine })).toBe(machine);
+    expect(pick({ hovered: machine, pinned: "item:bouncy-ball" })).toBe("item:bouncy-ball");
+    expect(pick({ hovered: machine, held: "item:bouncy-ball" })).toBe("item:bouncy-ball");
+    expect(pick({ targets: targets.filter((target) => target.kind !== "item") })).toBe(machine);
+    // Gone from the list: it no longer counts.
+    expect(pick({ pinned: "pet:gone", held: "pet:gone", hovered: "pet:gone" })).toBe("item:bouncy-ball");
+  });
+
+  test("on a phone the thing you walked up to keeps the button, unless the item is mid-play", () => {
+    expect(pick({ itemFirst: false })).toBe(machine);
+    expect(pick({ itemFirst: false, running: true })).toBe("item:bouncy-ball");
+  });
+
+  test("sitting, E gets you up; carried, it gets you off", () => {
+    const seat = pantry.seats[0]!;
+    expect(pick({ targets: collectTargets(base({ pos: seat, seat, carry: ball })), pos: seat })).toBe(
+      `stand:${seat.id}`,
+    );
+    const riding = collectTargets(base({ riding: true, carry: ball }));
+    expect(riding.map((target) => target.kind)).toEqual(["hop-off"]);
+    expect(riding.every(isSelfTarget)).toBe(true);
   });
 });

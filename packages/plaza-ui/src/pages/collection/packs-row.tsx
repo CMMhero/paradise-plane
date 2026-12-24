@@ -1,4 +1,4 @@
-import type { CollectionMe } from "@plaza/contracts";
+import { ACTIVE_CARDS, type CollectionMe } from "@plaza/contracts";
 import { Link } from "react-router";
 import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
@@ -49,10 +49,12 @@ export function PacksWaitingCard({ packsByKind }: { packsByKind?: CollectionMe["
         ) : (
           <p className="truncate text-13">Claim the daily pack or level up to get more.</p>
         )}
-        <p className="truncate text-12 text-secondary">Paradise TCG, Series 1. Every level-up drops a pack of five.</p>
+        <p className="truncate text-12 text-secondary">
+          Paradise TCG, {ACTIVE_CARDS.length} cards. Every level-up drops a pack of five.
+        </p>
       </div>
       {waiting > 0 && (
-        <Button asChild className="shrink-0 max-sm:h-11 max-sm:w-full">
+        <Button asChild className="shrink-0 max-sm:h-11 @max-xl/page:w-full">
           <Link to={href("/collection/open")}>Open packs</Link>
         </Button>
       )}
@@ -69,8 +71,8 @@ export function ItemPacksCard() {
     <Card className="cb-item-packs flex flex-wrap items-center gap-x-4 gap-y-3" data-testid="item-packs-card">
       <div className="flex shrink-0 gap-1">
         <ItemPackMini kind="wardrobe" />
-        <ItemPackMini kind="gadget" className="max-sm:hidden" />
-        <ItemPackMini kind="style" className="max-sm:hidden" />
+        <ItemPackMini kind="gadget" className="@max-xl/page:hidden" />
+        <ItemPackMini kind="style" className="@max-xl/page:hidden" />
       </div>
       <div className="flex min-w-40 flex-1 flex-col gap-0.5">
         <h2 className="truncate text-14 font-semibold">Item packs{waiting > 0 ? `: ${waiting} waiting` : ""}</h2>
@@ -79,7 +81,7 @@ export function ItemPacksCard() {
         </p>
         <p className="truncate text-12 text-secondary">Open packs, or buy the look, gadget or style you want.</p>
       </div>
-      <Button asChild className="shrink-0 max-sm:h-11 max-sm:w-full">
+      <Button asChild className="shrink-0 max-sm:h-11 @max-xl/page:w-full">
         <Link to={href(waiting > 0 ? "/collection/shop?tab=packs" : "/collection/shop")}>
           {waiting > 0 ? "Open item packs" : "Item shop"}
         </Link>

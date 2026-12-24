@@ -10,10 +10,10 @@ import {
   type EquippedStyles,
   type ProfileView,
   type StatKey,
-  TONE_COLOUR,
 } from "@plaza/contracts";
 import { CalendarRange, ExternalLink, Flame, Gauge, Globe, Layers, Link2, Lock, Sparkles } from "lucide-react";
 import { useState, type CSSProperties, type ReactNode } from "react";
+import { Medal } from "../../components/achievements/medal";
 import { cardArtUrl } from "../../components/cards/card-art";
 import { cardOfRef } from "../../components/cards/card-ref";
 import { InspectableCardThumb } from "../../components/cards/card-thumb";
@@ -26,7 +26,6 @@ import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { safeHref } from "../../lib/safe-href";
 import { cn } from "../../lib/utils";
-import { MedalPreview } from "../../pages/collection/item-preview";
 import "./profile-card.css";
 
 export const initialsOf = cardInitials;
@@ -303,7 +302,7 @@ export function PublicBadge({ isPublic }: { isPublic: boolean }) {
 function MedalTile({ medal }: { medal: CardMedal }) {
   return (
     <li className="flex min-w-0 flex-col items-center gap-1 text-center" data-medal={medal.code}>
-      <MedalPreview emoji={medal.emoji} tone={TONE_COLOUR[medal.tone]} size="chip" />
+      <Medal code={medal.code} tier={medal.tone} size={48} />
       <span className="line-clamp-2 text-12 leading-tight font-medium break-words">{medal.name}</span>
       <span className="text-10 text-secondary">{medal.tier}</span>
     </li>
@@ -496,9 +495,7 @@ function SectionBody({ section, card }: { section: CardSection; card: CardModel 
         <ul className="flex flex-col gap-2">
           {section.items.map((item, index) => (
             <li key={index} className="flex min-w-0 items-center gap-2.5">
-              <span className="shrink-0 [&>span]:size-9 [&>span]:text-16">
-                <MedalPreview emoji={item.emoji} tone={TONE_COLOUR[item.tone]} size="chip" />
-              </span>
+              <Medal code={item.code} tier={item.tone} size={38} />
               <span className="flex min-w-0 flex-col leading-tight">
                 <span className="line-clamp-2 text-14 font-medium [overflow-wrap:anywhere]">{item.name}</span>
                 <span className="text-12 text-secondary">

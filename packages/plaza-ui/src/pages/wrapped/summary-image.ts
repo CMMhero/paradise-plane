@@ -1,4 +1,4 @@
-import { PERSONAS, type WrappedStats } from "@plaza/contracts";
+import { medalSvg, PERSONAS, personaMark, type WrappedStats } from "@plaza/contracts";
 import { PALETTES, topStats } from "./slides";
 
 /*
@@ -57,7 +57,22 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
 }
 
 /** Draws the card onto `canvas` (resized to 1080 x 1920). Returns false when there is no 2D context. */
-export function drawSummary(canvas: HTMLCanvasElement, stats: WrappedStats): boolean {
+/** The persona's medal as an image, or null when the browser will not make one (the pill then has words only). */
+function personaMedal(stats: WrappedStats): Promise<HTMLImageElement | null> {
+  return new Promise((resolve) => {
+    const image = new Image();
+    image.addEventListener("load", () => resolve(image));
+    image.addEventListener("error", () => resolve(null));
+    const svg = medalSvg({ mark: personaMark(stats.persona), metal: "gold" }, ' width="256" height="256"');
+    image.src = `data:image/svg+xml,${encodeURIComponent(svg)}`;
+  });
+}
+
+export function drawSummary(
+  canvas: HTMLCanvasElement,
+  stats: WrappedStats,
+  medal: CanvasImageSource | null = null,
+): boolean {
   canvas.width = IMAGE_W;
   canvas.height = IMAGE_H;
   const ctx = canvas.getContext("2d");
@@ -87,13 +102,14 @@ export function drawSummary(canvas: HTMLCanvasElement, stats: WrappedStats): boo
 
   // Persona pill.
   ctx.font = `800 58px ${family}`;
-  const label = `${persona.emoji}  ${persona.title}`;
-  const pillW = Math.min(IMAGE_W - 192, ctx.measureText(label).width + 96);
+  const lead = medal ? 96 : 0;
+  const pillW = Math.min(IMAGE_W - 192, ctx.measureText(persona.title).width + 96 + lead);
   roundRect(ctx, 96, 620, pillW, 110, 55);
   ctx.fillStyle = "rgba(255,255,255,0.16)";
   ctx.fill();
   ctx.fillStyle = "#ffffff";
-  ctx.fillText(label, 144, 696);
+  ctx.fillText(persona.title, 144 + lead, 696);
+  if (medal) ctx.drawImage(medal, 122, 625, 100, 100);
 
   // Level block.
   roundRect(ctx, 96, 790, IMAGE_W - 192, 250, 44);
@@ -139,7 +155,7 @@ export function drawSummary(canvas: HTMLCanvasElement, stats: WrappedStats): boo
 
 export async function summaryPng(stats: WrappedStats): Promise<Blob | null> {
   const canvas = document.createElement("canvas");
-  if (!drawSummary(canvas, stats)) return null;
+  if (!drawSummary(canvas, stats, await personaMedal(stats))) return null;
   return new Promise((resolve) => canvas.toBlob((blob) => resolve(blob), "image/png"));
 }
 
@@ -161,7 +177,7 @@ export async function downloadSummary(stats: WrappedStats): Promise<boolean> {
 
 export const shareText = (stats: WrappedStats) => {
   const persona = PERSONAS[stats.persona];
-  return `My ${stats.year} at Paradise: level ${stats.level.reached}, ${stats.xp.total.toLocaleString("en-US")} XP, ${persona.emoji} ${persona.title}.`;
+  return `My ${stats.year} at Paradise: level ${stats.level.reached}, ${stats.xp.total.toLocaleString("en-US")} XP, ${persona.title}.`;
 };
 
 /**

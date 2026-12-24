@@ -1,11 +1,12 @@
 import { AVATAR_RADIUS, isAway, SHOWCASE_MAX, type ShowcaseItem } from "@plaza/contracts";
 import { canvasFont } from "./lobby-font";
 import type { DrawPerson, Scene } from "./lobby-draw";
+import { chipPicture } from "./showcase-marks";
 import { seatPose } from "./world-draw";
 
 /**
- * The player showcase beside the figure: up to `SHOWCASE_MAX` (six) small chips (an emoji on a tinted
- * disc, or a tiny card back for a card) hovering at the figure's right, three to a row. They drift round a small ellipse while
+ * The player showcase beside the figure: up to `SHOWCASE_MAX` (six) small chips (a medal, a
+ * gadget on a tinted disc, or a tiny card back for a card) hovering at the figure's right, three to a row. They drift round a small ellipse while
  * the person stands still, and rest in a neat row while they walk or sit (and always when motion is
  * reduced). They sit at body height, well under the name tag, which is drawn later on top anyway.
  * No allocation per chip except the ease record kept once per person.
@@ -87,6 +88,12 @@ function drawChip(ctx: CanvasRenderingContext2D, item: ShowcaseItem, x: number, 
     ctx.fillText("✦", x, y + r * 0.05);
     return;
   }
+  const picture = chipPicture(item);
+  // A medal is a disc of its own; everything else sits on one.
+  if (item.kind === "badge" || item.kind === "achievement" || item.kind === "trophy") {
+    if (picture) ctx.drawImage(picture, x - r * 1.12, y - r * 1.12, r * 2.24, r * 2.24);
+    return;
+  }
   ctx.fillStyle = "rgba(24,26,34,0.82)";
   ctx.beginPath();
   ctx.arc(x, y, r, 0, Math.PI * 2);
@@ -96,11 +103,8 @@ function drawChip(ctx: CanvasRenderingContext2D, item: ShowcaseItem, x: number, 
   ctx.beginPath();
   ctx.arc(x, y, r - ctx.lineWidth / 2, 0, Math.PI * 2);
   ctx.stroke();
-  ctx.font = canvasFont(font, r * 1.15);
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillStyle = "#fff";
-  ctx.fillText(item.emoji || "★", x, y + r * 0.08);
+  const half = item.kind === "item" ? r * 0.72 : r * 0.56;
+  if (picture) ctx.drawImage(picture, x - half, y - half, half * 2, half * 2);
 }
 
 /** Draws one person's showcase chips. Cheap and a no-op for anyone with none. */

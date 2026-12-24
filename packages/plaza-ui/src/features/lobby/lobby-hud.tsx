@@ -1,11 +1,5 @@
-import {
-  INTERACTION_GLYPH,
-  pomodoroAt,
-  type LobbyInteraction,
-  type LobbyRoomDef,
-  type LobbyRoomId,
-} from "@plaza/contracts";
-import { Maximize2, Minimize2, Wifi, WifiOff, X } from "lucide-react";
+import { pomodoroAt, type LobbyRoomDef, type LobbyRoomId } from "@plaza/contracts";
+import { Maximize2, Minimize2, Wifi, WifiOff } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "../../components/ui/button";
 import { Hint } from "../../components/ui/tooltip";
@@ -13,7 +7,6 @@ import { cn } from "../../lib/utils";
 import { mmss } from "../common/time";
 import { useNow } from "../common/use-now";
 import type { PanStore, ZoomStore } from "./camera";
-import { useLobbyMessaging } from "./lobby-messaging";
 import type { LinkQuality } from "./lobby-session";
 import { RoomMenu } from "./room-picker";
 import { withKey } from "./shortcuts";
@@ -41,9 +34,6 @@ function RoomClock() {
 export type HudProps = {
   room: LobbyRoomDef;
   count: number;
-  /** Socket open and you are in the room. */
-  online: boolean;
-  muted: boolean;
   link: LinkQuality;
   /** Show shortcut keys (a keyboard is at hand). */
   hints: boolean;
@@ -78,21 +68,16 @@ export type HudProps = {
   lifted?: boolean;
   /** Completed focus blocks today, from the focus timer. */
   todayBlocks: number | null;
-  interactWith: { sub: string; name: string; at: { x: number; y: number } } | null;
-  onInteract: (action: LobbyInteraction) => void;
-  onCloseInteract: () => void;
 };
 
 /**
  * Everything drawn over the room in HTML: the room chip (a button that opens the room picker) top
  * left with the status pill and the minimap under it, zoom and full screen top right with the clock
- * chips under them, a line about what just happened, and the interaction menu. What you can do where you stand is not here: the
+ * chips under them, and a line about what just happened. What you can do where you stand is not here: the
  * one prompt over the room (interact-prompt.tsx) offers it.
  */
 export function LobbyHud(props: HudProps) {
-  const { room, interactWith } = props;
-  const disabled = !props.online || props.muted;
-  const { onMessagePerson } = useLobbyMessaging();
+  const { room } = props;
   const toast = props.toast && (
     <p role="status" className={cn(chip, "max-w-full text-center text-balance")}>
       {props.toast}
@@ -179,54 +164,6 @@ export function LobbyHud(props: HudProps) {
           style={{ bottom: props.bottom, left: props.clearLeft, right: props.clearRight }}
         >
           {toast}
-        </div>
-      )}
-
-      {interactWith && (
-        <div
-          role="dialog"
-          aria-label={`Say hi to ${interactWith.name}`}
-          className="absolute z-20 flex flex-col gap-2 rounded-xl bg-surface-1 p-2 shadow-overlay-100"
-          style={{
-            left: `clamp(8px, ${interactWith.at.x - 96}px, calc(100% - 200px))`,
-            top: `clamp(8px, ${interactWith.at.y - 120}px, calc(100% - 120px))`,
-            width: 192,
-          }}
-        >
-          <div className="flex items-center justify-between gap-2 pl-1">
-            <span className="truncate text-14 font-medium">{interactWith.name}</span>
-            <Button variant="ghost" size="icon-sm" aria-label="Close" onClick={props.onCloseInteract}>
-              <X aria-hidden />
-            </Button>
-          </div>
-          <div className="grid grid-cols-3 gap-1">
-            {(["wave", "high-five", "pat"] as const).map((action) => (
-              <Button
-                key={action}
-                variant="outline"
-                className="h-14 flex-col gap-0.5 text-12"
-                disabled={disabled}
-                onClick={() => props.onInteract(action)}
-              >
-                <span aria-hidden className="text-20">
-                  {INTERACTION_GLYPH[action]}
-                </span>
-                {action === "high-five" ? "High-five" : action === "wave" ? "Wave" : "Pat"}
-              </Button>
-            ))}
-          </div>
-          {onMessagePerson && (
-            <Button
-              variant="secondary"
-              className="h-11"
-              onClick={() => {
-                onMessagePerson(interactWith.sub);
-                props.onCloseInteract();
-              }}
-            >
-              Message
-            </Button>
-          )}
         </div>
       )}
     </>

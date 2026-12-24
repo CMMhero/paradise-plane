@@ -1,10 +1,9 @@
 import { floorOf, roomsByFloor, type LobbyRoomDef, type LobbyRoomId } from "@plaza/contracts";
 import { ChevronDown } from "lucide-react";
 import { Button } from "../../components/ui/button";
-import { Popover, PopoverContent, PopoverTrigger } from "../../components/ui/popover";
-import { Hint } from "../../components/ui/tooltip";
 import { cn } from "../../lib/utils";
-import { withKey } from "./shortcuts";
+import { keyed, LobbyMenu, MenuBody, type MenuSection } from "./lobby-menu";
+import { shortcut } from "./shortcuts";
 
 type Props = {
   current: LobbyRoomId;
@@ -13,60 +12,45 @@ type Props = {
   onPick: (room: LobbyRoomId) => void;
 };
 
-/**
- * The rooms as big rows, easy to hit with a thumb, grouped by floor (your floor first). A full
- * room cannot be picked. Picking a room on another floor goes straight there, like the lift.
- */
-export function RoomPicker({ current, counts, onPick }: Props) {
+/** The rooms by floor, your floor first. A full room cannot be picked. */
+function roomSections({ current, counts, onPick }: Props): MenuSection[] {
   const here = floorOf(current);
   const floors = roomsByFloor().sort((a, b) => Number(b.floor.id === here) - Number(a.floor.id === here));
-  return (
-    <section aria-label="Rooms" className="flex flex-col gap-3">
-      {floors.map(({ floor, rooms }) => (
-        <div key={floor.id} className="flex flex-col gap-2">
-          <h2 id={`rooms-${floor.id}`} className="px-1 text-12 font-medium text-secondary">
-            {floor.name}
-            {floor.id === here ? " · this floor" : ""}
-          </h2>
-          <ul aria-labelledby={`rooms-${floor.id}`} className="flex flex-col gap-2">
-            {rooms.map((room) => {
-              const count = counts[room.id];
-              const here = room.id === current;
-              const full = !here && count !== undefined && count >= room.capacity;
-              return (
-                <li key={room.id}>
-                  <Button
-                    variant="ghost"
-                    disabled={here || full}
-                    aria-current={here ? "location" : undefined}
-                    onClick={() => onPick(room.id)}
-                    className={cn(
-                      "h-auto min-h-14 w-full justify-start gap-3 rounded-lg bg-layer-1 px-3 py-2 text-left font-regular whitespace-normal max-sm:h-auto max-sm:min-h-14",
-                      here ? "ring-2 ring-accent-strong" : "hover:bg-layer-transparent-hover disabled:opacity-60",
-                    )}
-                  >
-                    <span aria-hidden className="w-8 shrink-0 text-center text-24">
-                      {room.emoji}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-14 font-medium">{room.name}</span>
-                      <span className="block truncate text-12 text-secondary">{room.blurb}</span>
-                    </span>
-                    <span className="text-right text-12 text-secondary tabular-nums">
-                      {count ?? "–"}/{room.capacity}
-                      <span className="block font-medium text-primary">
-                        {here ? "You're here" : full ? "Full" : "Join"}
-                      </span>
-                    </span>
-                  </Button>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      ))}
-    </section>
-  );
+  return floors.map(({ floor, rooms }) => ({
+    id: floor.id,
+    title: `${floor.name}${floor.id === here ? " · this floor" : ""}`,
+    items: rooms.map((room) => {
+      const count = counts[room.id];
+      const you = room.id === current;
+      const full = !you && count !== undefined && count >= room.capacity;
+      return {
+        id: room.id,
+        label: room.name,
+        detail: room.blurb,
+        icon: room.emoji,
+        disabled: you || full,
+        current: you ? "location" : undefined,
+        end: (
+          <span className="shrink-0 text-right text-12 text-secondary tabular-nums">
+            {you ? (
+              <span className="font-medium text-accent-primary">You're here</span>
+            ) : (
+              <>
+                {full && <span className="font-medium text-danger-primary">Full · </span>}
+                {count ?? "–"}/{room.capacity}
+              </>
+            )}
+          </span>
+        ),
+        onPick: () => onPick(room.id),
+      };
+    }),
+  }));
+}
+
+/** The rooms as rows with a search box. Picking a room on another floor goes straight there, like the lift. */
+export function RoomPicker(props: Props) {
+  return <MenuBody label="Rooms" search="Search rooms" sections={roomSections(props)} />;
 }
 
 type MenuProps = Props & {
@@ -86,39 +70,32 @@ type MenuProps = Props & {
 export function RoomMenu({ room, count, current, counts, open, onOpenChange, onPick, hints }: MenuProps) {
   const label = `${room.name}, ${count} of ${room.capacity} here. Switch room`;
   return (
-    <Popover open={open} onOpenChange={onOpenChange}>
-      <Hint label={hints ? withKey("Switch room", "rooms") : "Switch room"}>
-        <PopoverTrigger asChild>
-          <Button
-            variant="ghost"
-            aria-label={label}
-            aria-keyshortcuts="R"
-            className="pointer-events-auto h-auto min-h-9 max-w-full min-w-0 shrink gap-1 rounded-full bg-surface-1/90 py-1.5 pr-2 pl-3 text-12 font-medium text-primary shadow-overlay-100 hover:bg-surface-1 aria-expanded:bg-surface-1 max-sm:h-auto max-sm:min-h-9 max-sm:min-w-0 pointer-coarse:min-h-11"
-          >
-            <span aria-hidden className="min-w-0 truncate">
-              {room.emoji} {room.name} ·{" "}
-              <span className="tabular-nums">
-                {count}/{room.capacity}
-              </span>
-            </span>
-            <ChevronDown aria-hidden className={cn("size-3.5 opacity-70 transition-transform", open && "rotate-180")} />
-          </Button>
-        </PopoverTrigger>
-      </Hint>
-      <PopoverContent
-        align="start"
-        className="max-h-[min(32rem,70dvh)] w-[min(20rem,calc(100vw-2rem))] overflow-y-auto p-2"
-        onOpenAutoFocus={(event) => {
-          // Into the list, on the first room you can pick, so the keyboard lands somewhere useful.
-          event.preventDefault();
-          const target = event.currentTarget as HTMLElement | null;
-          target?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus({ preventScroll: true });
-        }}
-        // Closing hands the keys back to the room (the lobby page focuses it), not to this chip.
-        onCloseAutoFocus={(event) => event.preventDefault()}
+    <LobbyMenu
+      open={open}
+      onOpenChange={onOpenChange}
+      hint={keyed("Switch room", hints ? shortcut("rooms").label : null)}
+      label="Rooms"
+      search="Search rooms"
+      keyboard={hints}
+      sections={roomSections({ current, counts, onPick })}
+    >
+      <Button
+        variant="ghost"
+        aria-label={label}
+        aria-keyshortcuts="R"
+        className="pointer-events-auto h-auto min-h-9 max-w-full min-w-0 shrink gap-1 rounded-full bg-surface-1/95 py-1.5 pr-2 pl-3 text-12 font-medium text-primary shadow-overlay-100 hover:bg-surface-1 aria-expanded:bg-surface-1 max-sm:h-auto max-sm:min-h-9 max-sm:min-w-0 pointer-coarse:min-h-11"
       >
-        <RoomPicker current={current} counts={counts} onPick={onPick} />
-      </PopoverContent>
-    </Popover>
+        <span aria-hidden className="min-w-0 truncate">
+          {room.emoji} {room.name} ·{" "}
+          <span className="tabular-nums">
+            {count}/{room.capacity}
+          </span>
+        </span>
+        <ChevronDown
+          aria-hidden
+          className={cn("size-3.5 opacity-70 transition-transform motion-reduce:transition-none", open && "rotate-180")}
+        />
+      </Button>
+    </LobbyMenu>
   );
 }

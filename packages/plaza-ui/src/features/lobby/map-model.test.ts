@@ -203,3 +203,17 @@ describe("search", () => {
     expect(matchesQuery("anything", "  ")).toBe(true);
   });
 });
+
+test("the docked map draws every floor as big as fits the height, never wider than it", () => {
+  for (const [width, height] of [
+    [320, 480],
+    [460, 640],
+    [620, 900],
+  ] as const) {
+    const layout = layoutMap(width, undefined, height);
+    expect(layout.floors).toHaveLength(LOBBY_FLOORS.length);
+    expect(layout.height).toBeLessThanOrEqual(height);
+    for (const tile of tilesOf(layout)) expect(tile.x + tile.w).toBeLessThanOrEqual(width);
+  }
+  expect(layoutMap(620, undefined, 900).scale).toBeGreaterThan(layoutMap(460, undefined, 480).scale);
+});

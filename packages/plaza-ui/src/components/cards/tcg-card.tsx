@@ -1,4 +1,4 @@
-import { editionOf } from "@plaza/contracts";
+import { cardNo, editionOf } from "@plaza/contracts";
 import { forwardRef, useRef, type CSSProperties, type KeyboardEventHandler, type MouseEventHandler } from "react";
 import { cn } from "../../lib/utils";
 import { cardArtUrl } from "./card-art";
@@ -29,7 +29,7 @@ export type TcgCardProps = {
   editions?: readonly string[];
   /** Shows the back (the Paradise Perkasa mark). */
   down?: boolean;
-  /** Card count of the series, printed as `014/412`. */
+  /** Card count of the whole set, printed as `014/722`. */
   total?: number;
   /** Tilt strength: 1 on a page, lower in a crowded binder page. */
   tilt?: number;
@@ -172,7 +172,7 @@ export const TcgCard = forwardRef<HTMLDivElement, TcgCardProps>(function TcgCard
                       aria-hidden
                       dangerouslySetInnerHTML={{ __html: COLLECTION_ICON[card.collection] }}
                     />
-                    {cardNumber(card.no)}
+                    {cardNumber(cardNo(card.id))}
                     {total ? `/${total}` : ""}
                   </span>
                   <span className="tcg-c-ed">{label}</span>
@@ -188,7 +188,7 @@ export const TcgCard = forwardRef<HTMLDivElement, TcgCardProps>(function TcgCard
               <ParadiseMark />
             </div>
             <div className="tcg-back-word">
-              PARADISE PERKASA<small>STOCKYARD · SERIES 1</small>
+              PARADISE PERKASA<small>PARADISE TCG</small>
             </div>
             <div className="tcg-glare" />
           </div>

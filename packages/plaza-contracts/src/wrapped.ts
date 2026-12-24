@@ -163,6 +163,8 @@ export const WrappedStats = z.object({
     work: z.int().nonnegative(),
     achievements: z.int().nonnegative(),
     games: z.int().nonnegative(),
+    /** Found in packs. Added in 2.47. */
+    packs: z.int().nonnegative().default(0),
   }),
   level: z.object({
     /** Level at the start of the year: levels start again on 1 January, so 1. */

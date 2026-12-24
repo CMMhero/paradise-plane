@@ -1,6 +1,18 @@
 export { PlazaApp, StandbyDevicePage, type PlazaAppProps } from "./plaza-app";
 export { PlazaStandby } from "./standby/standby-route";
-export { plazaNav, plazaNavFor, type PlazaIconName, type PlazaNavItem } from "./data/nav";
+export {
+  plazaActions,
+  plazaActionsFor,
+  plazaDestinations,
+  plazaDestinationsFor,
+  plazaNav,
+  plazaNavFor,
+  type PlazaAction,
+  type PlazaDestination,
+  type PlazaIconName,
+  type PlazaNavItem,
+} from "./data/nav";
+export { toggleRadio } from "./features/radio/toggle-radio";
 export type { GetToken } from "./lib/api-client";
 export { RadioNavButton, type RadioNavButtonProps } from "./radio-nav";
 export { FocusNavButton, type FocusNavButtonProps } from "./focus-nav";
@@ -33,7 +45,9 @@ export type {
   HostScreenApp,
   HostPriority,
   HostProject,
+  HostChangeType,
   HostQuickLink,
+  HostRelease,
   HostStateGroup,
   HostSticky,
   HostStickyNotesProps,
@@ -51,3 +65,4 @@ export type {
   HostArchiveItem,
 } from "./host-lobby-tools";
 export { HostNasError, nasErrorCode } from "./host-lobby-tools";
+export { Medal } from "./components/achievements/medal";

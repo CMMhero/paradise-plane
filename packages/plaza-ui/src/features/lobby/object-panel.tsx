@@ -36,12 +36,8 @@ export function ObjectPanel({ object, room, onClose, closeTitle, compact, goToRo
   return (
     <div className="flex h-full min-h-0 flex-col">
       <PanelHeader
-        heading={
-          <>
-            <span aria-hidden>{objectKind(object.kind).emoji}</span>
-            <span className="truncate">{objectLabel(object)}</span>
-          </>
-        }
+        icon={objectKind(object.kind).emoji}
+        heading={<span className="truncate">{objectLabel(object)}</span>}
         onClose={onClose}
         closeTitle={closeTitle}
         compact={compact}

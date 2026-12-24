@@ -122,6 +122,7 @@ function PresenceButton() {
                           <PersonAvatar
                             name={person.name}
                             url={person.picture ?? person.photo}
+                            look={person.avatar}
                             sub={person.sub}
                             size={28}
                           />

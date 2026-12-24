@@ -1,6 +1,7 @@
 import {
   AVATAR_RADIUS,
   objectKind,
+  useMs,
   type LobbyFacing,
   type LobbyRoomDef,
   type ObjectUse,
@@ -126,6 +127,8 @@ export type Station = {
   leaveMs?: number;
   /** Fills `p` (already reset, `x`/`y` at the spot) for someone fully on; the engine blends it by `k`. */
   pose: (p: StationPose, s: Session, rig: Rig, beat: Beat) => void;
+  /** A server use puts them on it (lobby-machines.ts), until this long after its start; the rest of the kinds go by status. */
+  ends?: (use: ObjectUse) => number;
   /** After the blend: poses with a mount of their own (sitting down before lying back). */
   mount?: (p: StationPose, s: Session, from: Point) => void;
   step?: (rig: Rig, object: RoomObject, beat: Beat) => void;
@@ -291,6 +294,10 @@ function placeAt(object: RoomObject, at: Point, reach: number): number {
 
 type Find = { def: Station; object: RoomObject; slot: number; ticket: string } | null;
 
+/** Kinds the status puts you on; the pretend machines go by the use itself, from anywhere in its reach. */
+const BY_STATUS: ReadonlySet<string> = new Set(["exercise", "play"]);
+const FAR = 76;
+
 /** What `drawn` uses right now, from what the room shares about them. */
 function using(
   room: LobbyRoomDef,
@@ -310,6 +317,15 @@ function using(
     if (def) return { def, object, slot: 0, ticket: `claim:${claim.object}` };
     claims.delete(person.sub);
   }
+  if (objects)
+    for (const [id, use] of objects) {
+      if (use.by !== person.sub || use.until <= now) continue;
+      const object = room.objects.find((one) => one.id === id);
+      const def = object && !BY_STATUS.has(object.kind) ? stationOf(object) : null;
+      if (!object || !def || placeAt(object, drawn.pos, FAR) < 0) continue;
+      if (def.ends && now > use.until - useMs(object.kind, use.choice) + def.ends(use)) continue;
+      return { def, object, slot: 0, ticket: `use:${use.until}` };
+    }
   const { status } = person;
   if (!status || (status.kind !== "workout" && status.kind !== "playing")) return null;
   if (Date.parse(status.until) <= now) return null;
@@ -378,7 +394,9 @@ export function placeOnStations(people: DrawPerson[], scene: StationScene): void
     w.seen = frameNo;
     let found = using(room, drawn, w.session, scene.objects, now);
     // A hop gets you off until you use something again.
-    const ticket = found ? `${found.object.id}:${drawn.entry.person.status?.until ?? found.ticket}` : "";
+    const ticket = found
+      ? `${found.object.id}:${found.ticket.startsWith("use:") ? found.ticket : (drawn.entry.person.status?.until ?? found.ticket)}`
+      : "";
     if (jumpAge(sub, now) !== null && w.session) w.blocked = ticket || w.blocked;
     if (found && ticket === w.blocked) found = null;
     // Any number may touch a thing at once; a machine has its places.

@@ -13,7 +13,7 @@ export type PhoneContact = {
   id: string;
   name: string;
   initials: string;
-  /** Their lobby look when they are online, else null. The list shows `photo`, not the character. */
+  /** Their lobby look when they are online, else null. Drawn when they have no `photo`. */
   avatar: LobbyAvatar | null;
   /** Their real Space profile picture: Plaza's checked one, else the host's. */
   photo: string | null;

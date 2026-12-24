@@ -1,4 +1,5 @@
 import { watchPosition, youtubeThumbnail, type RoomObject } from "@plaza/contracts";
+import { drawingClean } from "./clean-draw";
 import { canvasFont } from "./lobby-font";
 import { createPhotoCache, type PhotoCache } from "./photo-cache";
 import { chance, playFrame, readPlay } from "./world-play";
@@ -8,7 +9,7 @@ import { watchOf } from "./watch-store";
  * A TV in the room while something is on (watch together): the video's thumbnail from YouTube's
  * image host, and a strip with a play or pause mark, the title, the time and how many watch,
  * scrolling unless motion is reduced. Thumbnails are plain images: no `crossOrigin`, no pixels
- * read back (the canvas is never read). The sound and the video itself only ever play in the
+ * read back (a picture or clip of the room is drawn without them, see clean-draw.ts). The sound and the video itself only ever play in the
  * Watch panel or mini player of someone who joined.
  */
 
@@ -56,7 +57,7 @@ export function drawWatchTv(ctx: CanvasRenderingContext2D, o: RoomObject, now: n
   ctx.clip();
   ctx.fillStyle = "#0e1014";
   ctx.fillRect(sx, sy, sw, sh);
-  const image = thumbnail(current.id);
+  const image = drawingClean() ? null : thumbnail(current.id);
   if (image) {
     // Cover: crop the 16:9 thumbnail to the screen's shape.
     const scale = Math.max(sw / image.naturalWidth, sh / image.naturalHeight);

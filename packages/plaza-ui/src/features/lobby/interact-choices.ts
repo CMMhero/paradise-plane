@@ -1,7 +1,15 @@
-import { targetDistance, type InteractTarget } from "./interact-targets";
+import { objectKind } from "@plaza/contracts";
+import { glyphArt, targetDistance, type GlyphArt, type InteractTarget } from "./interact-targets";
 
 /** One thing the held action button offers. */
-export type HoldChoice = { id: string; label: string; emoji: string; run: () => void };
+export type HoldChoice = {
+  id: string;
+  label: string;
+  emoji: string;
+  /** Drawn instead of the emoji (target-glyph.tsx): the item in your hand, or someone's showcase. */
+  art?: GlyphArt;
+  run: () => void;
+};
 
 type Point = { x: number; y: number };
 
@@ -18,7 +26,8 @@ export function holdChoices(args: {
   targets: readonly InteractTarget[];
   selectedId: string | null;
   pos: Point | null;
-  onActivate: (target: InteractTarget) => void;
+  /** `choice`: what was picked at a machine that offers one (a drink). */
+  onActivate: (target: InteractTarget, choice?: string) => void;
   onPerson: (sub: string, name: string) => void;
   /** Ahead of everything: ending a ride. */
   first?: readonly HoldChoice[];
@@ -33,7 +42,20 @@ export function holdChoices(args: {
   const people: HoldChoice[] = [];
   for (const target of sorted) {
     if (target.kind === "person" && ++hellos > HELLOS) continue;
-    out.push({ id: target.id, label: target.label, emoji: target.emoji, run: () => onActivate(target) });
+    const picks = target.kind === "object" ? objectKind(target.object.kind).choices : undefined;
+    if (picks) {
+      // Straight to the drink: one row each.
+      for (const { id, label, emoji } of picks)
+        out.push({ id: `${target.id}:${id}`, label, emoji, run: () => onActivate(target, id) });
+      continue;
+    }
+    out.push({
+      id: target.id,
+      label: target.label,
+      emoji: target.emoji,
+      art: glyphArt(target),
+      run: () => onActivate(target),
+    });
     if (target.kind === "person" && people.length < CARDS) {
       const { sub, name } = target;
       people.push({ id: `more:${sub}`, label: `More with ${name}`, emoji: "💬", run: () => onPerson(sub, name) });

@@ -68,11 +68,27 @@ import {
   type WornLayer,
 } from "./figure-worn";
 import { wornOf, type HeadExtra } from "./figure-worn-art";
+import {
+  EAR_AT,
+  HOLD_STEPS,
+  holdAt,
+  jawOf,
+  liveMask,
+  MASK_PIVOT,
+  maskIsLive,
+  maskMove,
+  maskOf,
+  NO_EAR,
+  paintMask,
+  paintMaskHold,
+  type MaskMove,
+  type WornMask,
+} from "./figure-masks";
 import { damp } from "./interp";
 import { turnOf, turnScale } from "./figure-turn";
 import { drawAuraBack, drawAuraFront } from "./figure-companion";
 import { PACK_AURA_FRONT } from "./figure-companion-packs";
-import { drawCompanion, type PetGround } from "./figure-pets";
+import { drawCompanion } from "./figure-pets";
 import { canvasFont } from "./lobby-font";
 import type { PhotoCache } from "./photo-cache";
 
@@ -146,10 +162,15 @@ export type Figure = {
   seed?: number;
   /** Lean in radians, into the walking direction (`leanFor`); 0 when omitted. */
   lean?: number;
-  /** Lying across a hammock (the figure is turned on its side): no companion pet beside it. */
+  /** Lying across a hammock (the figure is turned on its side). */
   lying?: boolean;
   /** An expression on a drawn face while an emote plays (`emoteMood`); none when omitted. */
   mood?: FigureMood | null;
+  /** How much they are talking (0..1) and how far a face mask is pulled down to eat or drink, for `figure-masks.ts`. */
+  talk?: number;
+  maskDown?: number;
+  /** How far the mood has eased onto a mask, 0..1; all the way when omitted. */
+  moodK?: number;
   /** Both hands on a putter's grip at this point (feet at the origin), standing only (mini golf). */
   grip?: { x: number; y: number } | null;
   /** The hands keep what they hold even while they reach (the photo studio's poses); else it is put away. */
@@ -165,8 +186,8 @@ export type Figure = {
    * alone (`walking`, `seated`, `grip`), as the customiser and the receptionist's tests do.
    */
   pose?: FigurePose | null;
-  /** Where the floor is for their pet, when the figure itself is up in the air, turned or on someone's back. */
-  petGround?: PetGround;
+  /** Their companion has a place of its own in the room (companion-layer.ts): it is not drawn here. */
+  petApart?: boolean;
 };
 
 /** An arm gesture: one arm (or both) replaces its resting arm, never adds to it. */
@@ -203,6 +224,8 @@ export type FigurePose = {
   tilt?: number;
   /** ...and a foot kicks up: -1..1 like the stride's step, 0 for none. */
   kick?: number;
+  /** ...and a face mask comes down when the toy goes to the mouth, 0..1. */
+  maskDown?: number;
   /** How far the soles have moved to `lfx, lfy` (screen left, the far foot side on) and `rfx, rfy`, 0..1. */
   feet: number;
   lfx: number;
@@ -3140,7 +3163,7 @@ const GLASSES: Record<Exclude<LobbyGlasses, "none">, (ctx: Ctx, r: number, dx: n
  * carries or wears is hung on the body's anchors (`figure-worn.ts`).
  */
 type HeadLayer = {
-  /** On the face, before glasses and hat: mask, earrings. */
+  /** On the face, before mask, glasses and hat: earrings. */
   face?: (ctx: Ctx, r: number, dx: number, facing: LobbyFacing) => void;
   /** Over everything, after the hat: headphones. */
   over?: (ctx: Ctx, r: number, facing: LobbyFacing) => void;
@@ -3177,7 +3200,7 @@ function cans(
   else cup(side * r * EAR_X, 0);
 }
 
-const HEAD_EXTRAS: Record<Exclude<HeadExtra, "none">, HeadLayer> = {
+const HEAD_EXTRAS: Record<Exclude<HeadExtra, "none" | "mask">, HeadLayer> = {
   headphones: {
     over(ctx, r, facing) {
       const shell = "#2b3445";
@@ -3242,41 +3265,6 @@ const HEAD_EXTRAS: Record<Exclude<HeadExtra, "none">, HeadLayer> = {
       else for (const side of SIDES) drop(side * r * 1.02);
     },
   },
-  mask: {
-    face(ctx, r, dx, facing) {
-      if (facing === "up") return;
-      const s = facing === "left" ? -1 : 1;
-      ctx.strokeStyle = "#e4ebf3";
-      ctx.lineWidth = 1.1;
-      ctx.beginPath();
-      // The loops, back to the ears: one of them side on.
-      for (const e of SIDES) {
-        if (facing !== "down" && e === s) continue;
-        const ear = facing === "down" ? e * r * 0.98 : s * r * EAR_X;
-        ctx.moveTo(ear, r * 0.02);
-        ctx.quadraticCurveTo(dx + e * r * 0.72, r * 0.1, dx + e * r * 0.56, r * 0.24);
-        ctx.moveTo(ear, r * 0.24);
-        ctx.quadraticCurveTo(dx + e * r * 0.76, r * 0.56, dx + e * r * 0.5, r * 0.62);
-      }
-      ctx.stroke();
-      ctx.fillStyle = "#bfe3f6";
-      ctx.beginPath();
-      ctx.moveTo(dx - r * 0.6, r * 0.22);
-      ctx.quadraticCurveTo(dx, r * 0.02, dx + r * 0.6, r * 0.22);
-      ctx.quadraticCurveTo(dx + r * 0.62, r * 0.66, dx + r * 0.28, r * 0.82);
-      ctx.quadraticCurveTo(dx, r * 0.9, dx - r * 0.28, r * 0.82);
-      ctx.quadraticCurveTo(dx - r * 0.62, r * 0.66, dx - r * 0.6, r * 0.22);
-      ctx.fill();
-      ctx.strokeStyle = "#93c8e4";
-      ctx.lineWidth = r * 0.07;
-      ctx.beginPath();
-      for (const y of [0.42, 0.6]) {
-        ctx.moveTo(dx - r * 0.44, r * y);
-        ctx.quadraticCurveTo(dx, r * (y - 0.06), dx + r * 0.44, r * y);
-      }
-      ctx.stroke();
-    },
-  },
 };
 
 function heart(ctx: Ctx, x: number, y: number, s: number) {
@@ -3289,7 +3277,7 @@ function heart(ctx: Ctx, x: number, y: number, s: number) {
   ctx.fill();
 }
 
-/** The face inside the head: photo (clipped), emoji, initials or drawn. Nothing from behind. */
+/** The face inside the head: drawn, or the initials. Nothing from behind. */
 function drawFace(ctx: Ctx, f: Figure, r: number, dx: number, fc: Face | null, mood: FigureMood | null) {
   if (f.facing === "up") return;
   const { face } = f.avatar;
@@ -3299,36 +3287,9 @@ function drawFace(ctx: Ctx, f: Figure, r: number, dx: number, fc: Face | null, m
   }
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  if (face === "photo") {
-    const image = f.photos.get(f.photo);
-    if (image) {
-      ctx.save();
-      headPath(ctx, f.avatar.shape, r - 1);
-      ctx.clip();
-      const side = Math.min(image.naturalWidth, image.naturalHeight);
-      ctx.drawImage(
-        image,
-        (image.naturalWidth - side) / 2,
-        (image.naturalHeight - side) / 2,
-        side,
-        side,
-        -r,
-        -r,
-        r * 2,
-        r * 2,
-      );
-      ctx.restore();
-      return;
-    }
-  }
-  if (face === "initials" || face === "photo") {
-    ctx.fillStyle = f.avatar.skin && lum(f.avatar.skin) > 0.55 ? "#3b2a1f" : "#fff";
-    ctx.font = canvasFont(f.font, r * 0.9, 700);
-    ctx.fillText(f.initials, dx, 1);
-    return;
-  }
-  ctx.font = canvasFont(f.font, r * 1.2);
-  ctx.fillText(face, dx, 1.5);
+  ctx.fillStyle = f.avatar.skin && lum(f.avatar.skin) > 0.55 ? "#3b2a1f" : "#fff";
+  ctx.font = canvasFont(f.font, r * 0.9, 700);
+  ctx.fillText(f.initials, dx, 1);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -3516,6 +3477,12 @@ export function emoteMood(emote: LobbyEmote | null | undefined): FigureMood | nu
 /** The parts painted into sprites, back to front. */
 export const PART_TORSO = 1;
 export const PART_HEAD = 3;
+/** A masked head comes in layers, so the cloth moves between them: the head, the mask, then glasses and hat. */
+export const PART_MASK = 4;
+export const PART_HEAD_TOP = 5;
+/** The masked head with the mask pulled down a step: 6 the first, `HOLD_STEPS` of them. */
+export const PART_HEAD_LOOSE = 6;
+const isHead = (part: number) => part === PART_HEAD || part >= PART_HEAD_LOOSE;
 const FACING_INDEX: Record<LobbyFacing, number> = { down: 0, up: 1, left: 2, right: 3 };
 
 /**
@@ -3523,8 +3490,8 @@ const FACING_INDEX: Record<LobbyFacing, number> = { down: 0, up: 1, left: 2, rig
  * ignore the eyes and mood; the head ignores the pose.
  */
 export function spriteSlot(part: number, facing: LobbyFacing, seated: boolean, shut: boolean, mood: FigureMood | null) {
-  const head = part === PART_HEAD;
-  const pose = !head && seated ? 1 : 0;
+  const head = isHead(part);
+  const pose = part === PART_TORSO && seated ? 1 : 0;
   const eyes = head && shut ? 1 : 0;
   const face = head && mood ? MOODS.indexOf(mood) + 1 : 0;
   return (((part * 4 + FACING_INDEX[facing]) * 2 + pose) * 2 + eyes) * 8 + face;
@@ -3539,6 +3506,13 @@ const HEAD_BOX: Box = {
   w: HEAD_R * 3.9 * HEAD_SCALE,
   h: HEAD_R * 4.75 * HEAD_SCALE,
 };
+const MASK_BOX: Box = {
+  x: -HEAD_R * 1.2 * HEAD_SCALE,
+  y: -HEAD_R * 0.1 * HEAD_SCALE,
+  w: HEAD_R * 2.4 * HEAD_SCALE,
+  h: HEAD_R * 1.3 * HEAD_SCALE,
+};
+const boxOf = (part: number): Box => (part === PART_TORSO ? BODY_BOX : part === PART_MASK ? MASK_BOX : HEAD_BOX);
 
 function torsoOf(a: LobbyAvatar, seated: boolean, cloth: string, facing: LobbyFacing = "down"): Torso {
   const dark = shade(cloth, -0.36);
@@ -3600,23 +3574,35 @@ function bodyLight(c: Ctx, t: Torso, y: number, h: number) {
 
 /**
  * The head part, its centre at the origin: hair behind, ears, the shaded head, hair in front, the
- * crown's shine, the face, then mask or earrings, glasses, hat and headphones. `blink` 0 is open,
- * 1 shut. `lit` (sprites) adds the shared light pass.
+ * crown's shine, the face, then earrings, glasses, hat and headphones. `blink` 0 is open, 1 shut. `lit` (sprites)
+ * adds the shared light pass. With a mask on, `part` says which layer to paint.
  */
-function paintHead(c: Ctx, f: Figure, blink: number, mood: FigureMood | null, lit: boolean) {
+function paintHead(c: Ctx, f: Figure, blink: number, mood: FigureMood | null, lit: boolean, part: number) {
   c.save();
   c.scale(HEAD_SCALE, HEAD_SCALE);
-  paintHeadParts(c, f, blink, mood, lit);
+  const mask = maskOf(f.avatar);
+  if (part === PART_MASK) paintMask(c, mask!, HEAD_R, f.facing);
+  else if (part !== PART_HEAD_TOP)
+    paintHeadParts(c, f, blink, mood, mask, part === PART_HEAD ? 0 : part - PART_HEAD_LOOSE + 1);
+  if (part === PART_HEAD_TOP || !mask) paintHeadTop(c, f);
+  if (lit) headLight(c, f.facing);
   c.restore();
 }
 
-function paintHeadParts(c: Ctx, f: Figure, blink: number, mood: FigureMood | null, lit: boolean) {
+/** Everything under a mask: hair, ears, the head, the face, earrings and the mask's loops, `hold` steps down. */
+function paintHeadParts(
+  c: Ctx,
+  f: Figure,
+  blink: number,
+  mood: FigureMood | null,
+  mask: WornMask | null,
+  hold: number,
+) {
   const { avatar, facing } = f;
   const r = HEAD_R;
   const body = avatar.color;
-  const side = facing === "left" ? -1 : 1;
   const fromBehind = facing === "up";
-  const faceDx = facing === "left" ? -r * 0.18 : facing === "right" ? r * 0.18 : 0;
+  const faceDx = faceDxOf(facing);
   const drawn = avatar.face === "drawn";
   // The head's own colour: the skin tone, or the body colour (lightened behind a drawn face so
   // its dark features read).
@@ -3648,14 +3634,28 @@ function paintHeadParts(c: Ctx, f: Figure, blink: number, mood: FigureMood | nul
   headPath(c, avatar.shape, r);
   c.fill();
   if (!EAR_HIDERS.has(avatar.hat)) profileEar(c, avatar.shape, avatar.ears, facing, base);
+  if (mask) {
+    const eared = avatar.ears !== "none" && (avatar.shape === "circle" || avatar.shape === "blob");
+    paintMaskHold(c, mask, r, facing, "skin", holdAt(hold), 0.98, eared ? EAR_AT : NO_EAR);
+  }
   if (style && hair) hairFront(c, style, hair);
   if (capped) c.restore();
   if (avatar.shape === "puppy" && !covered) floppyEars(c, r, facing, head);
   const fc = drawn && !fromBehind ? faceOf(avatar, head, faceDx, blink) : null;
   drawFace(c, f, r, faceDx, fc, mood);
-  const extra = headExtraOf(avatar);
-  extra?.face?.(c, r, faceDx, facing);
-  if (avatar.glasses !== "none" && !fromBehind) {
+  if (mask) paintMaskHold(c, mask, r, facing, "hair", holdAt(hold), style ? 1.05 : 0.98);
+  headExtraOf(avatar)?.face?.(c, r, faceDx, facing);
+}
+
+const faceDxOf = (facing: LobbyFacing) => (facing === "left" ? -HEAD_R * 0.18 : facing === "right" ? HEAD_R * 0.18 : 0);
+
+/** What sits over the face and a mask: glasses, the hat, headphones. */
+function paintHeadTop(c: Ctx, f: Figure) {
+  const { avatar, facing } = f;
+  const r = HEAD_R;
+  const side = facing === "left" ? -1 : 1;
+  const faceDx = faceDxOf(facing);
+  if (avatar.glasses !== "none" && facing !== "up") {
     c.save();
     c.translate(faceDx, r * 0.04);
     c.scale(GLASSES_SCALE, GLASSES_SCALE);
@@ -3677,21 +3677,26 @@ function paintHeadParts(c: Ctx, f: Figure, blink: number, mood: FigureMood | nul
     c.restore();
   }
   if (avatar.hat !== "none") HATS[avatar.hat](c, r, side, facing);
-  extra?.over?.(c, r, facing);
-  // One light from the upper left over skin, hair, glasses and hat alike: a crescent of shade
-  // down the right cheek and under the jaw.
-  if (lit)
-    lightPass(
-      c,
-      HEAD_BOX.x,
-      HEAD_BOX.y,
-      HEAD_BOX.w,
-      HEAD_BOX.h,
-      -r * 0.2 + faceDx * 0.3,
-      -r * 1.15,
-      r * 1.36,
-      r * 2.17,
-    );
+  headExtraOf(avatar)?.over?.(c, r, facing);
+}
+
+/**
+ * One light from the upper left over skin, hair, mask, glasses and hat alike: a crescent of shade down the right
+ * cheek and under the jaw.
+ */
+function headLight(c: Ctx, facing: LobbyFacing) {
+  const r = HEAD_R;
+  lightPass(
+    c,
+    HEAD_BOX.x,
+    HEAD_BOX.y,
+    HEAD_BOX.w,
+    HEAD_BOX.h,
+    -r * 0.2 + faceDxOf(facing) * 0.3,
+    -r * 1.15,
+    r * 1.36,
+    r * 2.17,
+  );
 }
 
 /** The few moving parts of hats and glasses, over the head sprite in the same head space. */
@@ -3750,7 +3755,7 @@ function paintPart(
   lit: boolean,
 ) {
   if (part === PART_TORSO) paintTorso(c, f, m, lit);
-  else paintHead(c, f, blink, mood, lit);
+  else paintHead(c, f, blink, mood, lit, part);
 }
 
 const looks = new LookCache<FigureModel>();
@@ -3795,13 +3800,11 @@ function layer(
   dy: number,
 ) {
   if (look) {
-    const shut = part === PART_HEAD && blink > 0.5;
+    const shut = isHead(part) && blink > 0.5;
     const slot = spriteSlot(part, f.facing, f.seated, shut, mood);
     let sprite = look.sprites.get(slot);
     if (sprite === undefined) {
-      sprite = paintSprite(ctx, part === PART_HEAD ? HEAD_BOX : BODY_BOX, look.scale, (c) =>
-        paintPart(c, part, f, m, shut ? 1 : 0, mood, true),
-      );
+      sprite = paintSprite(ctx, boxOf(part), look.scale, (c) => paintPart(c, part, f, m, shut ? 1 : 0, mood, true));
       look.sprites.set(slot, sprite);
     }
     if (sprite) {
@@ -3836,11 +3839,47 @@ function drawHead(
   ctx.translate(dx, y);
   if (tilt !== 0) ctx.rotate(tilt);
   if (narrow < 1) ctx.scale(narrow, 1);
-  layer(ctx, look, PART_HEAD, head, m, blink, mood, 0);
+  const mask = maskOf(f.avatar);
+  if (mask) drawMaskedHead(ctx, look, head, m, blink, mood, mask);
+  else layer(ctx, look, PART_HEAD, head, m, blink, mood, 0);
   if (liveHat(f.avatar.hat) || liveGlasses(f.avatar.glasses)) drawLiveHead(ctx, f.avatar, head.facing);
   if (narrow < 1) ctx.scale(1 / narrow, 1);
   if (tilt !== 0) ctx.rotate(-tilt);
   ctx.translate(-dx, -y);
+}
+
+const moved: MaskMove = { dy: 0, sx: 1, sy: 1 };
+/** A head with a mask on: the cloth moves with the jaw, or down to the chin, between the face and the glasses. */
+function drawMaskedHead(
+  ctx: Ctx,
+  look: Parameters<typeof layer>[1],
+  f: Figure,
+  m: FigureModel,
+  blink: number,
+  mood: FigureMood | null,
+  mask: WornMask,
+) {
+  const { facing, avatar } = f;
+  const down = Math.max(f.maskDown ?? 0, f.pose?.maskDown ?? 0);
+  const hold = Math.round(Math.min(1, down) * HOLD_STEPS);
+  layer(ctx, look, hold === 0 ? PART_HEAD : PART_HEAD_LOOSE + hold - 1, f, m, blink, mood, 0);
+  if (facing !== "up") {
+    const jaw = jawOf(f.talk ?? 0, f.mood, motion.t, motion.seed, f.moodK);
+    maskMove(jaw, down, motion.t, motion.seed, moved);
+    ctx.save();
+    const pivot = MASK_PIVOT * HEAD_R * HEAD_SCALE;
+    ctx.translate(0, pivot + moved.dy * HEAD_R * HEAD_SCALE);
+    ctx.scale(moved.sx, moved.sy);
+    ctx.translate(0, -pivot);
+    layer(ctx, look, PART_MASK, f, m, 0, null, 0);
+    if (maskIsLive(mask)) {
+      ctx.scale(HEAD_SCALE, HEAD_SCALE);
+      liveMask(ctx, mask, HEAD_R, facing, motion, jaw);
+    }
+    ctx.restore();
+  }
+  if (avatar.glasses !== "none" || avatar.hat !== "none" || headExtraOf(avatar)?.over)
+    layer(ctx, look, PART_HEAD_TOP, f, m, 0, null, 0);
 }
 
 /** Draws the figure with its feet at the current origin. */
@@ -3876,26 +3915,15 @@ export function drawFigure(ctx: Ctx, input: Figure) {
 
   if (avatar.aura !== "none") drawAuraBack(ctx, avatar.aura, avatar.color, t, seed);
 
-  if (avatar.pet !== "none" && !f.lying) {
+  if (avatar.pet !== "none" && !f.lying && !f.petApart) {
     drawCompanion(ctx, {
       pet: avatar.pet,
       side,
       t,
       now,
       seed,
-      stride: reducedMotion
-        ? 0
-        : f.petGround?.stride != null
-          ? f.petGround.stride
-          : seated
-            ? 0
-            : pose
-              ? pose.stride
-              : walking
-                ? 1
-                : 0,
-      seated: seated && f.petGround?.stride == null,
-      floor: f.petGround,
+      stride: reducedMotion || seated ? 0 : pose ? pose.stride : walking ? 1 : 0,
+      seated,
       reducedMotion,
       coat: avatar.pet_coat,
       tint: avatar.pet_tint,
@@ -3937,8 +3965,7 @@ export function drawFigure(ctx: Ctx, input: Figure) {
   }
 
   const scale = spriteScale(pixelScale(ctx));
-  const photo = avatar.face === "photo" ? f.photos.get(f.photo) : null;
-  const look = scale > 0 ? (f.pool === "thumb" ? thumbLooks : looks).get(lookKey(f), scale, photo) : null;
+  const look = scale > 0 ? (f.pool === "thumb" ? thumbLooks : looks).get(lookKey(f), scale, null) : null;
   let m: FigureModel;
   if (look) m = look.model ??= modelOf(avatar);
   else m = modelOf(avatar);

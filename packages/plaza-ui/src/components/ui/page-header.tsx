@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { ChevronLeft } from "lucide-react";
+import { useEmbedded } from "../../features/lobby/apps/embedded";
 import { cn } from "../../lib/utils";
 
 type Props = {
@@ -13,8 +14,16 @@ type Props = {
   className?: string;
 };
 
-/** The one page header: a compact title row with room for actions on the right (below it on a phone). */
+/**
+ * The one page header: a compact title row with room for actions on the right (below it on a phone).
+ * In a lobby panel, whose own header already names the app, an area page keeps only its actions.
+ */
 export function PageHeader({ title, subtitle, back, actions, className }: Props) {
+  const embedded = useEmbedded();
+  if (embedded && !back)
+    return actions ? (
+      <div className={cn("flex max-w-full min-w-0 flex-wrap items-center gap-2", className)}>{actions}</div>
+    ) : null;
   return (
     <header className={cn("flex min-w-0 flex-col gap-1", className)}>
       {back && (

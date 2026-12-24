@@ -1,4 +1,4 @@
-import { ArrowLeft, ExternalLink, X } from "lucide-react";
+import { ExternalLink } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ContextType, type ReactNode } from "react";
 import {
   Router,
@@ -11,8 +11,10 @@ import {
   useRoutes,
 } from "react-router";
 import { Button } from "../../../components/ui/button";
+import { Hint } from "../../../components/ui/tooltip";
 import { usePlazaLocation } from "../../../plaza-context";
 import { PLAZA_PAGE_ROUTES } from "../../../plaza-routes";
+import { headerButton, PanelHeader } from "../panel-header";
 import { EmbeddedContext, type Embedded } from "./embedded";
 import { appForPath, lobbyApp, type LobbyAppId } from "./lobby-apps";
 
@@ -26,6 +28,10 @@ export type LobbyAppPanelProps = {
   onAppChange?: (app: LobbyAppId) => void;
   /** The Plaza path the panel shows now (only for paths under the mount). */
   onPathChange?: (path: string) => void;
+  /** The close button's tooltip. */
+  closeTitle?: string;
+  /** A short stage: a tighter title row. */
+  compact?: boolean;
 };
 
 const NO_ROUTE: ContextType<typeof RouteContext> = { outlet: null, matches: [], isDataRoute: false };
@@ -84,7 +90,15 @@ function OpensOutside({ href }: { href: string }) {
  * room. Shares the lobby's query cache, focus timer and radio player. Content only: the caller
  * positions it (side panel or sheet) and gives it a height.
  */
-export function LobbyAppPanel({ app, path, onClose, onAppChange, onPathChange }: LobbyAppPanelProps) {
+export function LobbyAppPanel({
+  app,
+  path,
+  onClose,
+  onAppChange,
+  onPathChange,
+  closeTitle = "Close",
+  compact = false,
+}: LobbyAppPanelProps) {
   const { basePath } = usePlazaLocation();
   const [history] = useState(() =>
     createMemoryHistory({ initialEntries: [`${basePath}${path ?? lobbyApp(app).start}`], v5Compat: true }),
@@ -134,45 +148,33 @@ export function LobbyAppPanel({ app, path, onClose, onAppChange, onPathChange }:
   const { icon: Icon, label } = lobbyApp(shown ?? app);
   return (
     <div className="flex h-full min-h-0 flex-col text-primary">
-      <header className="flex shrink-0 items-center gap-1 px-2 py-1.5">
-        {history.index > 0 && (
-          <Button
-            variant="ghost"
-            size="icon"
-            className="size-10 shrink-0 pointer-coarse:size-11"
-            aria-label="Back"
-            onClick={() => history.go(-1)}
-          >
-            <ArrowLeft />
-          </Button>
-        )}
-        <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-accent-primary/10 text-accent-primary">
-          <Icon className="size-4" aria-hidden />
-        </span>
-        <h2 className="min-w-0 flex-1 truncate px-1 text-16 font-semibold">{label}</h2>
-        <Button asChild variant="ghost" size="icon" className="size-10 shrink-0 pointer-coarse:size-11">
-          <a href={newTabHref} target="_blank" rel="noopener" aria-label="Open in a new tab">
-            <ExternalLink />
-          </a>
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="size-10 shrink-0 pointer-coarse:size-11"
-          aria-label="Close"
-          onClick={onClose}
-        >
-          <X />
-        </Button>
-      </header>
+      <PanelHeader
+        icon={<Icon />}
+        heading={<span className="truncate">{label}</span>}
+        onBack={history.index > 0 ? () => history.go(-1) : undefined}
+        onClose={onClose}
+        closeTitle={closeTitle}
+        compact={compact}
+        actions={
+          <Hint label="Open in a new tab">
+            <Button asChild variant="ghost" size="icon" className={headerButton}>
+              <a href={newTabHref} target="_blank" rel="noopener" aria-label="Open in a new tab">
+                <ExternalLink />
+              </a>
+            </Button>
+          </Hint>
+        }
+      />
       <div ref={body} className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto p-4 max-sm:p-3">
-        <EmbeddedContext.Provider value={embedded}>
-          <Detached>
-            <Router location={view.location} navigationType={view.action} navigator={history}>
-              {shown ? <PanelRoutes mount={basePath} /> : <OpensOutside href={newTabHref} />}
-            </Router>
-          </Detached>
-        </EmbeddedContext.Provider>
+        <div className="plaza-page @container/page min-w-0">
+          <EmbeddedContext.Provider value={embedded}>
+            <Detached>
+              <Router location={view.location} navigationType={view.action} navigator={history}>
+                {shown ? <PanelRoutes mount={basePath} /> : <OpensOutside href={newTabHref} />}
+              </Router>
+            </Detached>
+          </EmbeddedContext.Provider>
+        </div>
       </div>
     </div>
   );

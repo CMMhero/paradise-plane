@@ -10,11 +10,12 @@
  *   colour or a gradient's stops) into the lit and shade colours of one step, or into hard bands
  *   when the stops are different colours rather than one colour lit and shaded;
  * - raw canvas shapes for the live layers (critters, pets, vehicles, aquarium): `celBox`,
- *   `celOval`, `celPath` paint a flat body and its hard shade rim; `celShadow` a hard contact
- *   shadow; `celPool` a two-step pool of light. Each is two or three plain fills, cheap per frame.
+ *   `celOval`, `celPath` paint a flat body and its hard shade rim; `celShadow` a soft contact
+ *   shadow and what the room's light casts (light-cast.ts); `celPool` a two-step pool of light. Each is two or three plain fills, cheap per frame.
  */
 
 import { CEL_ALPHA, CEL_INK, celShade } from "./figure-kit";
+import { castBelow, softOval } from "./light-cast";
 
 export { celShade };
 
@@ -157,12 +158,13 @@ export function celPath(ctx: Ctx, trace: (c: Ctx) => void, fill: string, sx: num
   ctx.restore();
 }
 
-/** A hard contact shadow under something standing at (x, y). */
-export function celShadow(ctx: Ctx, x: number, y: number, rx: number, ry: number, a = 0.2) {
-  ctx.fillStyle = CEL_CONTACT(a);
-  ctx.beginPath();
-  ctx.ellipse(x, y, rx, ry, 0, 0, TAU);
-  ctx.fill();
+/**
+ * The shadow under something standing at (x, y): a soft contact shade, and the shadow the room's
+ * light throws from something `h` tall (default: about as tall as it is wide), `lift` off the floor.
+ */
+export function celShadow(ctx: Ctx, x: number, y: number, rx: number, ry: number, a = 0.2, h = rx * 1.8, lift = 0) {
+  if (h > 0) castBelow(ctx, x, y, rx, h, lift);
+  softOval(ctx, x, y, rx, ry, a * 1.25);
 }
 
 /** A pool of light in two hard steps (outer faint, inner brighter), added with `screen`. */

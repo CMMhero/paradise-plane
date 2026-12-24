@@ -9,6 +9,7 @@ import {
   type XpFactors,
   type XpHeldItem,
   type XpReason,
+  type XpZeroWhy,
 } from "@plaza/contracts";
 import type { z } from "zod";
 import { apiFetch } from "./api-client";
@@ -34,6 +35,8 @@ export const levelParts = (level: LevelXp) =>
     { key: "work", label: "Work", xp: level.work },
     { key: "achievements", label: "Achievements", xp: level.achievements },
     { key: "games", label: "Games", xp: level.games },
+    // Only once a pack paid something: most people have none.
+    ...(level.packs > 0 ? [{ key: "packs", label: "Packs", xp: level.packs } as const] : []),
   ] as const;
 
 /** "120 XP to level 3", or "Top level". */
@@ -76,6 +79,20 @@ const ROLE_LINE: Record<Exclude<XpFactors["role"], "worker">, string> = {
   assigner: "You wrote the task and gave it to someone",
 };
 
+const counted = (n: number, one: string, many = `${one}s`) => (n > 0 ? `${n} ${n === 1 ? one : many}` : null);
+
+/** "Approved after review: 1 comment, 2 edits", or the plain line when the decision was only a note or a click. */
+export function roleLine(f: XpFactors): string {
+  if (f.role === "worker") return "";
+  if (!f.review) return ROLE_LINE[f.role];
+  const did = [
+    counted(f.review.comments, "comment"),
+    counted(f.review.edits, "edit"),
+    counted(f.review.files, "file or link", "files and links"),
+  ].filter(Boolean);
+  return `${f.role === "rejecter" ? "Sent back" : "Approved"} after review: ${did.join(", ")}`;
+}
+
 /** Standard minutes as people say them: "15 min", "2 h", "1.5 h". */
 export const hoursText = (minutes: number): string =>
   minutes < 60 ? `${minutes} min` : `${Math.round(minutes / 6) / 10} h`;
@@ -83,7 +100,7 @@ export const hoursText = (minutes: number): string =>
 /** "2 h × 1.5 × 10 = 30 weight", then every factor that changed the amount. */
 export function describeFactors(f: XpFactors): string {
   const weight = `${hoursText(f.minutes)} × ${f.difficulty_pct / 100} × 10 = ${f.weight} weight`;
-  if (f.role !== "worker") return `${ROLE_LINE[f.role]}: ${f.share_pct}% of ${f.weight} weight`;
+  if (f.role !== "worker") return `${roleLine(f)}${f.review ? " ·" : ":"} ${f.share_pct}% of ${f.weight} weight`;
   const days = `${f.days_late} ${f.days_late === 1 ? "day" : "days"} late`;
   const due = { on_time: "on time", late: days, recorded_late: "recorded later, not late", no_due_date: "" }[f.due];
   const parts = [
@@ -151,18 +168,70 @@ const TIMELINESS: Record<XpReason["timeliness"], string> = {
 export const factorsText = (reason: XpReason) =>
   `${reason.priority === "none" ? "no" : reason.priority} priority, ${TIMELINESS[reason.timeliness]}`;
 
-/** What the "+N XP" toast shows for the rows written since `since` (an ISO time). Backfilled, capped and zero rows stay silent. */
-export function freshXp(events: readonly XpEvent[], since: string): { xp: number; first: XpEvent } | null {
-  const fresh = events.filter(
-    (event) => event.created_at > since && event.kind !== "capped" && event.xp > 0 && !event.reason.backfill,
-  );
+type FreshRow = NonNullable<XpMe["fresh"]>[number];
+
+/**
+ * The ledger rows the "+N XP" toast may announce: additions only, never a correction, a capped or a backfilled row. An
+ * older server sends none, so they are read off its recent rows.
+ */
+export const freshRows = (me: Pick<XpMe, "recent" | "fresh">): readonly FreshRow[] =>
+  me.fresh ??
+  me.recent
+    .filter((event) => event.kind !== "capped" && event.xp > 0 && !event.reason.backfill)
+    .map((event) => ({ xp: event.xp, label: event.reason.issue_name, created_at: event.created_at }));
+
+/** What the "+N XP" toast shows for the rows written since `since` (an ISO time). */
+export function freshXp(rows: readonly FreshRow[], since: string): { xp: number; first: FreshRow } | null {
+  const fresh = rows.filter((row) => row.created_at > since);
   const first = fresh[0];
-  return first ? { xp: fresh.reduce((sum, event) => sum + event.xp, 0), first } : null;
+  return first ? { xp: fresh.reduce((sum, row) => sum + row.xp, 0), first } : null;
 }
 
 /** The newest `created_at` in the list, or `fallback` when it is empty. */
-export const newestWritten = (events: readonly XpEvent[], fallback: string) =>
-  events.reduce((latest, event) => (event.created_at > latest ? event.created_at : latest), fallback);
+export const newestWritten = (rows: readonly FreshRow[], fallback: string) =>
+  rows.reduce((latest, row) => (row.created_at > latest ? row.created_at : latest), fallback);
+
+/** Why an item paid nothing, in plain words. */
+export const ZERO_TEXT: Record<XpZeroWhy, string> = {
+  duplicate: "Same as an earlier item",
+  own_rework: "Fixing your own earlier work",
+  repeat: "Done many times in the last 90 days, the repeats have reached their maximum",
+  over_hours: "More than 10 hours recorded that day",
+  over_cap: "Over the daily XP cap of that day",
+  quick_close: "Closed within 10 minutes of being written",
+  taken_back: "A lead lowered its size",
+  small: "Too small to make a whole XP",
+};
+
+const BONUS_ROLE: Record<Exclude<XpFactors["role"], "worker">, string> = {
+  approver: "approving it",
+  rejecter: "sending it back",
+  commenter: "your comment or file",
+  assigner: "writing the task",
+};
+
+/** Why an item's amount is what it is. A corrected item says what it was and became, in one line. */
+export function describeItem(event: XpEvent): string {
+  const { changes } = event;
+  if (!changes) return describeGrant(event);
+  const own = changes.filter((c) => c.kind === "issue" || c.kind === "weight_review");
+  const work = own.reduce((sum, c) => sum + c.xp, 0);
+  // Said for the last correction that moved the amount.
+  const at = own.findLastIndex((c) => c.kind === "weight_review" && c.xp !== 0);
+  const last = own[at];
+  const before = own.slice(0, Math.max(0, at)).reduce((sum, c) => sum + c.xp, 0);
+  let line = describeGrant({ kind: event.kind, reason: { ...event.reason, review: null } });
+  if (last?.paid_in_full) line = `Paid in full after review · ${line}`;
+  else if (last?.review === "rescored_v2") line = `Rescored under the new rules: ${before} to ${work} XP · ${line}`;
+  else if (last && before > 0 && last.review)
+    line = `${describeGrant({ kind: "weight_review", reason: { ...event.reason, rules: null, review: last.review } })}: ${before} to ${before + last.xp} XP`;
+  if (event.kind === "event_bonus") return line;
+  const extra = changes.filter((c) => c.kind === "event_bonus" && c.xp > 0);
+  if (extra.length === 0) return line;
+  const total = extra.reduce((sum, c) => sum + c.xp, 0);
+  const names = [...new Set(extra.map((c) => (c.role && c.role !== "worker" ? BONUS_ROLE[c.role] : "an event bonus")))];
+  return `${line}. ${total} XP of it for ${names.join(" and ")}`;
+}
 
 /** One work item in Recent XP: its main row and what all its rows added up to. */
 export type GrantGroup = {

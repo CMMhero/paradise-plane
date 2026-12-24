@@ -36,7 +36,15 @@ export function paintPetThumb(ctx: CanvasRenderingContext2D, a: LobbyAvatar) {
  * The companion large and alive, as the room draws it: trotting on the spot, sitting about (it looks
  * round, sniffs, scratches, stretches) or asleep. A moving floor shows the walk.
  */
-export function PetPreview({ avatar, mode, height = 128 }: { avatar: LobbyAvatar; mode: PetMode; height?: number }) {
+export function PetPreview({
+  avatar,
+  mode,
+  height = 128,
+}: {
+  avatar: LobbyAvatar;
+  mode: PetMode;
+  height?: number | "100%";
+}) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const live = useRef({ avatar, mode });
   useLayoutEffect(() => {
@@ -67,7 +75,7 @@ export function PetPreview({ avatar, mode, height = 128 }: { avatar: LobbyAvatar
       last = at;
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       const w = Math.max(1, Math.round(canvas.clientWidth * dpr));
-      const h = Math.round(height * dpr);
+      const h = Math.max(1, Math.round(canvas.clientHeight * dpr));
       if (canvas.width !== w || canvas.height !== h) {
         canvas.width = w;
         canvas.height = h;

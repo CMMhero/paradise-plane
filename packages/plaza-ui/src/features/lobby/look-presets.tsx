@@ -32,25 +32,23 @@ function presetError(err: unknown): string {
   return "Could not save that look. Try again.";
 }
 
-/** The "Autosaved last look" slot: the look from before the latest change, with Undo. */
+/** The "Your look before" slot: the look from before you last saved a new one, to put on again. */
 export function AutosaveSlot({ initials, photo, onUndo }: Shared & { onUndo: (slot: PresetLook) => void }) {
   const slot = usePresets().data?.autosave ?? null;
   return (
     <fieldset className="flex min-w-0 flex-col gap-2">
-      <legend className={legendClass}>Autosaved last look</legend>
+      <legend className={legendClass}>Your look before</legend>
       {slot ? (
         <div className="flex items-center gap-3 rounded-lg bg-layer-transparent-hover p-2">
           <AvatarThumb avatar={slot.look} initials={initials} photo={photo} zoom="all" />
-          <p className="min-w-0 flex-1 text-12 text-secondary">
-            Your look from before your latest changes. Undo puts it back.
-          </p>
+          <p className="min-w-0 flex-1 text-12 text-secondary">What you wore before your last save.</p>
           <Button variant="outline" className="h-9" onClick={() => onUndo(slot)}>
             <Undo2 aria-hidden />
-            Undo
+            Put it back
           </Button>
         </div>
       ) : (
-        <p className="text-12 text-secondary">Nothing yet. The look you had is kept here when you change it.</p>
+        <p className="text-12 text-secondary">Nothing yet. The look you had is kept here when you save a new one.</p>
       )}
     </fieldset>
   );
@@ -173,7 +171,7 @@ export function PresetList({
               <>
                 <p className="min-w-0 flex-1 truncate text-13 font-medium">{preset.name}</p>
                 <Button variant="outline" className="h-8" disabled={busy} onClick={() => onApply(preset)}>
-                  Wear
+                  Try on
                 </Button>
                 <Hint label="Rename">
                   <Button

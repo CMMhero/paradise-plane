@@ -57,6 +57,29 @@ export const EMOTES: readonly EmoteInfo[] = LobbyEmote.options.map((id) => ({
 
 export const emoteInfo = (id: LobbyEmote): EmoteInfo => EMOTES.find((emote) => emote.id === id)!;
 
+/**
+ * The small body motion an emote plays `age` ms in, as a lift (units up) and a turn (radians).
+ * Smooth, and eased in and out over the first three quarters of its `life` so it never pops.
+ */
+export function emoteBody(motion: EmoteMotion, age: number, life: number): { lift: number; turn: number } | null {
+  const phase = age / life;
+  if (phase > 0.75) return null;
+  // 0 at the start and end of the motion, 1 through the middle.
+  const env = Math.sin(Math.min(1, phase / 0.75) * Math.PI) ** 0.5;
+  switch (motion) {
+    case "bounce":
+      return { lift: Math.abs(Math.sin(age / 110)) * 6 * env, turn: 0 };
+    case "spin":
+      return { lift: 2 * env, turn: Math.sin(age / 90) * 0.35 * env };
+    case "sway":
+      return { lift: 0, turn: Math.sin(age / 160) * 0.2 * env };
+    case "nod":
+      return { lift: Math.max(0, Math.sin(age / 120)) * 3 * env, turn: 0 };
+    case "still":
+      return null;
+  }
+}
+
 /** The arm gestures emotes play (the figure's own arm moves; no second arm is drawn). */
 const EMOTE_GESTURES: Partial<Record<LobbyEmote, GestureKind>> = {
   wave: "wave",

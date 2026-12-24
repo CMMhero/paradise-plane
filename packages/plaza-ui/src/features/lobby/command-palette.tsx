@@ -4,6 +4,7 @@ import {
   Armchair,
   CircleHelp,
   CircleStop,
+  Clapperboard,
   Clock,
   DoorOpen,
   Eraser,
@@ -17,6 +18,7 @@ import {
   Library,
   Magnet,
   MapPin,
+  Megaphone,
   MessageSquare,
   MessageSquareOff,
   Moon,
@@ -33,6 +35,7 @@ import {
   ThumbsUp,
   UserPlus,
   UserX,
+  Video,
   UsersRound,
   Zap,
   type LucideIcon,
@@ -59,6 +62,8 @@ export const optionId = (listId: string, index: number) => `${listId}-${index}`;
 
 const COMMAND_ICON: Record<LobbyCommandName, LucideIcon> = {
   help: CircleHelp,
+  cinema: Clapperboard,
+  watch: Video,
   me: Sparkles,
   wave: Hand,
   highfive: HandMetal,
@@ -85,6 +90,7 @@ const COMMAND_ICON: Record<LobbyCommandName, LucideIcon> = {
   pack: Package,
   showcase: Pin,
   look: Shirt,
+  changelog: Megaphone,
   clear: Eraser,
   tp: Zap,
   room: DoorOpen,
@@ -185,6 +191,7 @@ function Row({ suggestion }: { suggestion: Suggestion }) {
         <PersonAvatar
           name={person.name}
           url={person.picture}
+          look={person.look}
           sub={person.sub}
           size={28}
           dot={<StatusDot status={person.away ? "away" : "online"} size={9} />}

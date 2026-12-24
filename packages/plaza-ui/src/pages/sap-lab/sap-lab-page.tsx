@@ -1,10 +1,19 @@
-import { SAP_TRACK_INFO, type SapTrackProgress } from "@plaza/contracts";
+import {
+  SAP_AREA_INFO,
+  SAP_AREAS,
+  SAP_TRACK_INFO,
+  SapArea,
+  type SapDailyCard,
+  type SapTrackProgress,
+} from "@plaza/contracts";
 import { Flame } from "lucide-react";
 import { Link } from "react-router";
 import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
+import { Label } from "../../components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../components/ui/select";
 import { Hint } from "../../components/ui/tooltip";
-import { useSapDaily, useSapProgress } from "../../hooks/use-sap-lab";
+import { useSapArea, useSapDaily, useSapProgress } from "../../hooks/use-sap-lab";
 import { usePlazaLocation } from "../../plaza-context";
 
 function Bar({ progress }: { progress: SapTrackProgress }) {
@@ -25,7 +34,7 @@ function TrackTile({ progress }: { progress: SapTrackProgress }) {
   const { href } = usePlazaLocation();
   const info = SAP_TRACK_INFO[progress.track];
   return (
-    <li className="flex flex-col gap-3 rounded-xl bg-layer-1 p-4 sm:p-5">
+    <li className="flex flex-col gap-3 rounded-xl bg-layer-1 p-4 @xl/page:p-5">
       <div className="flex flex-col gap-1">
         <h3 className="text-14 font-semibold">
           {info.label}
@@ -72,6 +81,40 @@ function TrackTile({ progress }: { progress: SapTrackProgress }) {
   );
 }
 
+/** Which work the warm-up is about. A change applies today while the Daily is not started. */
+function AreaPicker({ card }: { card: SapDailyCard }) {
+  const save = useSapArea();
+  const value = save.isPending ? save.variables : card.area.value;
+  return (
+    <div className="flex flex-col gap-1">
+      <Label htmlFor="sap-area" className="text-12 text-secondary">
+        Your area, for the warm-up
+      </Label>
+      <Select value={value} disabled={save.isPending} onValueChange={(next) => save.mutate(SapArea.parse(next))}>
+        <SelectTrigger id="sap-area" size="sm" className="w-full px-2 sm:w-64">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {SAP_AREAS.map((area) => (
+            <SelectItem key={area} value={area}>
+              {SAP_AREA_INFO[area].label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <p className="text-12 text-secondary">
+        {save.isError
+          ? "That wasn't saved. Try again."
+          : card.area.source === "department"
+            ? "Taken from your department. Change it if your work is different."
+            : card.status === "new"
+              ? "Most warm-ups come from here."
+              : "A change counts from tomorrow."}
+      </p>
+    </div>
+  );
+}
+
 /** SAP Lab home: today's Daily SAP and a progress tile for every track. */
 export function SapLabPage() {
   const { href } = usePlazaLocation();
@@ -83,7 +126,7 @@ export function SapLabPage() {
   return (
     <section className="flex flex-col gap-4">
       <Card className="flex flex-col gap-3">
-        <Hint label="Five items from five tracks. New at 00:00 WIB.">
+        <Hint label="A warm-up, something to review, a screen with a mistake and a process run. New at 00:00 WIB.">
           <h2 className="text-14 font-semibold">
             Daily SAP {card && <span className="text-secondary tabular-nums">#{card.number}</span>}
           </h2>
@@ -106,6 +149,10 @@ export function SapLabPage() {
                   : "Not played"}
           </p>
         )}
+        <p className="text-13 text-secondary">
+          Warm up, find the mistake on a screen, then follow one request to its end. About 3 minutes.
+        </p>
+        {card && <AreaPicker card={card} />}
         <div className="flex items-center justify-between gap-3">
           <span className="flex items-center gap-1.5 text-13 text-secondary">
             <Flame className="size-4 text-accent-primary" aria-hidden />
@@ -129,7 +176,7 @@ export function SapLabPage() {
             </Button>
           </div>
         ) : (
-          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2" aria-busy={progress.isPending}>
+          <ul className="grid grid-cols-1 gap-3 @xl/page:grid-cols-2" aria-busy={progress.isPending}>
             {progress.data?.tracks.map((track) => (
               <TrackTile key={track.track} progress={track} />
             ))}

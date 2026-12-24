@@ -33,6 +33,7 @@ import { stickyPadObjects } from "./lobby-stickies.ts";
 import { officeKitObjects } from "./lobby-office-kit.ts";
 import { LobbyGolfDoneRequest, LobbyGolfEvent, LobbyGolfRequest } from "./lobby-golf.ts";
 import { LobbyPropEvent, LobbyPropRequest } from "./lobby-props.ts";
+import { LobbyCardShowEvent, LobbyCardShowRequest, LobbyHeldCard } from "./lobby-held-card.ts";
 import { LobbyCarry, LobbyItemEvent, LobbyItemRequest } from "./lobby-inventory.ts";
 import { ITEM_PACK_KINDS } from "./item-pack-pool.ts";
 import {
@@ -116,8 +117,6 @@ export const BUBBLE_MS = 6_000;
 export const SIT_RANGE = 56;
 /** A seated person who moves further than this from the seat stands up. */
 export const STAND_DISTANCE = 4;
-/** Seated, quiet this long and no focus timer running: the seat is given back. Longer than a pomodoro cycle, so a quiet person sitting through the room clock keeps it. */
-export const SEAT_IDLE_MS = 40 * 60_000;
 /** How close two people must be to wave, high-five or pat. */
 export const INTERACT_RANGE = 140;
 
@@ -164,41 +163,18 @@ export type LobbyTint = z.infer<typeof LobbyTint>;
 export const LobbyShape = z.enum(["circle", "blob", "cat", "bear", "bunny", "fox", "mouse", "panda", "puppy", "koala"]);
 export type LobbyShape = z.infer<typeof LobbyShape>;
 
-export const LOBBY_EMOJI = [
-  "😀",
-  "😎",
-  "🤓",
-  "🙂",
-  "😴",
-  "🤠",
-  "🥳",
-  "🤖",
-  "👻",
-  "🐱",
-  "🐶",
-  "🦊",
-  "🐼",
-  "🐸",
-  "🌻",
-  "🔧",
-  "🚀",
-  "☕",
-  "🍜",
-  "🎧",
-] as const;
-
 /**
- * `initials` draws the person's initials, `photo` their Space profile picture (the server sends the
- * current, checked URL as `photo` on the person; no URL is stored with the look), anything else is
- * one emoji from `LOBBY_EMOJI`.
+ * `drawn` is built from the eyes, brows, nose, mouth, cheeks and beard below; `initials` writes the
+ * person's initials. Profile photo and emoji faces were retired in 2.47: a stored one, or one from an
+ * older tab, reads as `drawn`.
  */
-export const LobbyFace = z.union([
-  z.literal("initials"),
-  z.literal("photo"),
-  /** A face built from the eyes, brows, nose, mouth, cheeks and beard below. */
-  z.literal("drawn"),
-  z.enum(LOBBY_EMOJI),
-]);
+export const LOBBY_FACES = ["drawn", "initials"] as const;
+/** `photo`, or an emoji (nothing printable in ASCII). */
+const RETIRED_FACE = /^(photo|[^ -~]+)$/;
+export const LobbyFace = z.preprocess(
+  (face) => (typeof face === "string" && RETIRED_FACE.test(face) ? "drawn" : face),
+  z.enum(LOBBY_FACES),
+);
 export type LobbyFace = z.infer<typeof LobbyFace>;
 
 /** What the character wears. Drawn in the outfit colour, or the body colour when that is null. */
@@ -581,6 +557,73 @@ export const LOBBY_AURAS = [
 ] as const;
 export const LobbyAura = z.enum(LOBBY_AURAS);
 export type LobbyAura = z.infer<typeof LobbyAura>;
+
+/** How your chat bubble is drawn over your head (`bubble-styles.ts`), the typing dots included (v2.47). */
+export const LOBBY_CHAT_BUBBLES = [
+  "classic",
+  "dark",
+  "tint",
+  "sticky",
+  "wood",
+  "cloud",
+  "comic",
+  "blueprint",
+  "pixel",
+  "terminal",
+  "steel",
+  "neon",
+  "wave",
+  "sakura",
+  "aurora",
+  "gold",
+] as const;
+export const LobbyChatBubble = z.enum(LOBBY_CHAT_BUBBLES);
+export type LobbyChatBubble = z.infer<typeof LobbyChatBubble>;
+
+/** What the room sees for about a second when you appear in it (`arrival-fx.ts`, v2.47). */
+export const LOBBY_ARRIVALS = [
+  "none",
+  "poof",
+  "splash",
+  "parcel",
+  "lift",
+  "beam",
+  "fireworks",
+  "stomp",
+  "portal",
+] as const;
+export const LobbyArrival = z.enum(LOBBY_ARRIVALS);
+export type LobbyArrival = z.infer<typeof LobbyArrival>;
+
+/**
+ * A mask over the nose and mouth (`figure-masks.ts`, v2.47), a slot of its own so it goes with any extra. The old
+ * extra "mask" stays valid and is drawn as the surgical one.
+ */
+export const LOBBY_FACE_MASKS = [
+  "none",
+  "surgical",
+  "cloth",
+  "street",
+  "boat",
+  "stripes",
+  "gingham",
+  "duckbill",
+  "denim",
+  "smile",
+  "floral",
+  "sport",
+  "batik",
+  "cat",
+  "fangs",
+  "lace",
+  "paradise",
+  "sequin",
+  "leather",
+  "equaliser",
+  "holo",
+] as const;
+export const LobbyFaceMask = z.enum(LOBBY_FACE_MASKS);
+export type LobbyFaceMask = z.infer<typeof LobbyFaceMask>;
 
 /** Skin tones, light to deep. A head painted with one keeps the body colour for the outfit. */
 export const LOBBY_SKINS = [
@@ -1039,6 +1082,12 @@ export const LobbyAvatar = z.object({
   pet_extra: LobbyPetExtra.default("none"),
   pet_size: LobbyPetSize.default("normal"),
   pet_name: LobbyPetName.nullable().default(null),
+  /** The chat bubble's style and the arrival effect (v2.47). */
+  chat_bubble: LobbyChatBubble.default("classic"),
+  arrival: LobbyArrival.default("none"),
+  /** The face mask and its colour (v2.47). Null: the style's own. */
+  face_mask: LobbyFaceMask.default("none"),
+  face_mask_color: LobbyTint.nullable().default(null),
 });
 export type LobbyAvatar = z.infer<typeof LobbyAvatar>;
 
@@ -1073,6 +1122,10 @@ export const DEFAULT_AVATAR: LobbyAvatar = {
   pet_extra: "none",
   pet_size: "normal",
   pet_name: null,
+  chat_bubble: "classic",
+  arrival: "none",
+  face_mask: "none",
+  face_mask_color: null,
 };
 
 /**
@@ -1275,6 +1328,24 @@ export const RECEPTION_DESK = { x: 490, y: HALL_TOP, w: 340, h: 180 } as const;
  * The rooms. Sizes are in lobby units; the art draws one tile per 32 units. Layout 2 made every
  * room about 1.6 times as large as the first lobby, with more seats and one more area each.
  */
+/** The library's free-standing bookshelves: each row `w` long, 64 tall from `y`. */
+export const LIBRARY_STACKS = [
+  { x: 700, y: 470, w: 192 },
+  { x: 700, y: 600, w: 192 },
+] as const;
+/** The cafe's square tables, by centre: two by the counter's end, two rows of three below. */
+export const CAFE_TABLES = [
+  { x: 620, y: 180 },
+  { x: 840, y: 180 },
+  { x: 620, y: 300 },
+  { x: 840, y: 300 },
+  { x: 620, y: 420 },
+  { x: 840, y: 420 },
+  { x: 400, y: 300 },
+  { x: 400, y: 420 },
+] as const;
+const LOUNGE_SOFA_YS = [208, 264, 320] as const;
+
 export const LOBBY_ROOMS: readonly LobbyRoomDef[] = [
   {
     // The id stays "hallway" (saved places, links, the H key); since v2.35 it is the reception lobby.
@@ -1285,8 +1356,8 @@ export const LOBBY_ROOMS: readonly LobbyRoomDef[] = [
     capacity: 64,
     // Layout 3 (v2.35): taller, with the reception desk, waiting sofas, security gates and the
     // glass entrance. Saved spots from layout 2 start at the spawn once. 4: v2.43 blocks the
-    // security desk.
-    layout: 4,
+    // security desk. 5: v2.47 squared up the waiting area and put benches by the left wall.
+    layout: 5,
     size: { width: 1920, height: 768 },
     walk: HALL_WALK,
     spawn: { x: 880, y: 630, w: 160, h: 50 },
@@ -1294,13 +1365,15 @@ export const LOBBY_ROOMS: readonly LobbyRoomDef[] = [
     seats: [
       // v2.43: nobody sits with their back to us. The south sofa became a column on the left,
       // facing right across the coffee table; the top sofa moved right to make room.
-      ...seatRow("wait-n", "sofa", "down", 370, [1240, 1300, 1360]),
-      ...[404, 462, 520].map((y, i): Seat => ({ id: `wait-s${i + 1}`, x: 1186, y, kind: "sofa", facing: "right" })),
-      { id: "wait-e", x: 1440, y: 445, kind: "sofa", facing: "left" },
+      ...seatRow("wait-n", "sofa", "down", 374, [1296, 1356, 1416]),
+      ...[404, 460, 516].map((y, i): Seat => ({ id: `wait-s${i + 1}`, x: 1232, y, kind: "sofa", facing: "right" })),
+      { id: "wait-e", x: 1484, y: 460, kind: "sofa", facing: "left" },
+      // Benches along the left wall for whoever waits for a delivery, between the planters.
+      ...[390, 460, 530].map((y, i): Seat => ({ id: `bench-${i + 1}`, x: 62, y, kind: "bench", facing: "right" })),
     ],
     areas: [
       { id: "reception", name: "Reception", emoji: "🛎️", x: 480, y: 130, w: 360, h: 250, link: null },
-      { id: "waiting", name: "Waiting area", emoji: "🛋️", x: 1170, y: 320, w: 320, h: 240, link: null },
+      { id: "waiting", name: "Waiting area", emoji: "🛋️", x: 1196, y: 322, w: 326, h: 244, link: null },
     ],
     objects: [
       liftAt(960, HALL_TOP),
@@ -1337,9 +1410,22 @@ export const LOBBY_ROOMS: readonly LobbyRoomDef[] = [
       },
       // Hung a little low so the AC cassette above it keeps clear (wall-items.test.ts).
       wallClock("clock", 1740, 54, 172),
-      wallClock("clock-digital", 1240, 48, 172, "digital"),
+      wallClock("clock-digital", 1196, 48, 172, "digital"),
+      // v2.47: the "What's new" screen (16:9 glass) where the painting hung; the painting moved to the left wall.
+      {
+        id: "whats-new",
+        kind: "screen",
+        variant: "wall",
+        label: "What's new",
+        bind: "whats-new",
+        x: 1256,
+        y: 12,
+        w: 138,
+        h: 82,
+        stand: { x: 1325, y: 172 },
+      },
       thing("prop", "mailbox", "Mailbox", [196, 36, 28, 40], { x: 210, y: 172 }),
-      thing("prop", "painting", "Painting", [1310, 40, 64, 44], { x: 1342, y: 172 }),
+      thing("prop", "painting", "Painting", [48, 40, 64, 44], { x: 80, y: 172 }),
       // Left of the mailbox: the old spot behind the reception's left light column overlapped it.
       thing("prop", "wallcalendar", "Wall calendar", [124, 38, 44, 56], { x: 146, y: 172 }),
       {
@@ -1354,6 +1440,8 @@ export const LOBBY_ROOMS: readonly LobbyRoomDef[] = [
         stand: { x: 1815, y: 188 },
       },
       thing("camera", "cctv", "Lobby camera", [70, 6, 24, 18], { x: 110, y: 180 }, "camera"),
+      // The face reader in front of the right gate post, for the lane beside it (lobby-machines.ts).
+      { id: "facescan", kind: "facescan", x: 1065, y: 560, w: 30, h: 64, stand: { x: 1080, y: 662 } },
       // The shoe rack by the entrance and a mirror (lobby-wardrobe.ts).
       ...wardrobeObjects("hallway"),
       HALL_AQUARIUM,
@@ -1361,17 +1449,10 @@ export const LOBBY_ROOMS: readonly LobbyRoomDef[] = [
     blocks: [
       RECEPTION_DESK,
       HALL_AQUARIUM_BLOCK,
-      // Four round columns.
-      ...[
-        [232, 404],
-        [232, 624],
-        [1688, 404],
-        [1688, 624],
-      ].map(([x, y]) => ({ x: x!, y: y!, w: 36, h: 28 })),
       // The security gates' posts, with three lanes between them.
       ...[840, 920, 1000, 1080].map((x) => ({ x: x - 8, y: 556, w: 16, h: 40 })),
-      // The revolving door's drum at the entrance.
-      { x: 900, y: 706, w: 120, h: 36 },
+      // The face reader's foot.
+      { x: 1070, y: 604, w: 20, h: 18 },
       // The security desk beside the gates (plaza-ui room-art-ground.ts `securityDesk`; v2.43).
       { x: 654, y: 486, w: 136, h: 70 },
     ],
@@ -1383,8 +1464,8 @@ export const LOBBY_ROOMS: readonly LobbyRoomDef[] = [
     emoji: "🛋️",
     blurb: "Sofas, games, a fireplace and small talk.",
     capacity: 48,
-    // 3: v2.43 turned the bottom and fireplace sofas.
-    layout: 3,
+    // 4: v2.47 turned the sofas to the TV and moved the games out of the way between the doors.
+    layout: 4,
     size: { width: 1280, height: 832 },
     walk: { minX: 34, minY: 92, maxX: 1246, maxY: 806 },
     spawn: { x: 560, y: 736, w: 160, h: 40 },
@@ -1394,15 +1475,15 @@ export const LOBBY_ROOMS: readonly LobbyRoomDef[] = [
       sideDoor("pantry", "left", { minX: 34, minY: 92, maxX: 1246, maxY: 806 }, 490),
     ],
     seats: [
-      ...seatRow("sofa-top-", "sofa", "down", 220, [244, 300, 356]),
-      // v2.43: the bottom sofa turned into a column on the rug's right edge, facing left across the
-      // table, so its sitters face us sideways instead of showing their backs.
-      ...[272, 326, 380].map((y, i): Seat => ({ id: `sofa-bottom-${i + 1}`, x: 400, y, kind: "sofa", facing: "left" })),
-      { id: "armchair", x: 136, y: 324, kind: "sofa", facing: "right" },
-      // v2.43: two sofas flank the hearth, facing each other across it, not with their backs to us.
-      { id: "fire-1", x: 590, y: 236, kind: "sofa", facing: "right" },
-      { id: "fire-2", x: 590, y: 292, kind: "sofa", facing: "right" },
-      { id: "fire-3", x: 770, y: 264, kind: "sofa", facing: "left" },
+      // v2.47: two sofas face each other over the coffee table, open towards the TV on the wall, so
+      // nobody sits with their back to it (or to us). The ids stay from when they stood elsewhere.
+      ...LOUNGE_SOFA_YS.map((y, i): Seat => ({ id: `sofa-top-${i + 1}`, x: 176, y, kind: "sofa", facing: "right" })),
+      ...LOUNGE_SOFA_YS.map((y, i): Seat => ({ id: `sofa-bottom-${i + 1}`, x: 424, y, kind: "sofa", facing: "left" })),
+      // Two and two flank the hearth, facing each other across it.
+      { id: "fire-1", x: 590, y: 220, kind: "sofa", facing: "right" },
+      { id: "fire-2", x: 590, y: 276, kind: "sofa", facing: "right" },
+      { id: "fire-3", x: 770, y: 220, kind: "sofa", facing: "left" },
+      { id: "armchair", x: 770, y: 276, kind: "sofa", facing: "left" },
       ...seatRow("arcade-", "stool", "up", 214, [960, 1024, 1088, 1152]),
       { id: "table-w", x: 236, y: 660, kind: "stool", facing: "right" },
       { id: "table-e", x: 364, y: 660, kind: "stool", facing: "left" },
@@ -1410,7 +1491,7 @@ export const LOBBY_ROOMS: readonly LobbyRoomDef[] = [
       ...seatRow("beanbag-", "sofa", "down", 716, [980, 1080, 1180]),
     ],
     areas: [
-      { id: "rug", name: "Sofa corner", emoji: "🛋️", x: 100, y: 170, w: 330, h: 310, link: null },
+      { id: "rug", name: "Sofa corner", emoji: "🛋️", x: 140, y: 130, w: 320, h: 270, link: null },
       { id: "fire", name: "Fireplace", emoji: "🔥", x: 540, y: 96, w: 280, h: 230, link: null },
       {
         id: "arcade",
@@ -1427,40 +1508,44 @@ export const LOBBY_ROOMS: readonly LobbyRoomDef[] = [
     ],
     objects: [
       ...paperStackObjects("lounge"),
-      wallClock("clock", 904, 34, 140),
+      wallClock("clock", 436, 34, 140),
       lightSwitch(146, { x: 146, y: 140 }),
       thing("prop", "arcade", "Arcade cabinet", [1130, 106, 44, 76], { x: 1180, y: 198 }),
       thing("prop", "jukebox", "Jukebox", [510, 30, 40, 70], { x: 530, y: 140 }),
-      thing("prop", "dartboard", "Dartboard", [396, 14, 36, 36], { x: 414, y: 140 }),
+      thing("prop", "dartboard", "Dartboard", [866, 14, 36, 36], { x: 884, y: 140 }),
       // The photo studio corner (v2.40): a backdrop wall with the booth at its side; up to eight stand in front of it.
       thing("prop", "photobooth", "Photo studio", [1056, 436, 184, 112], { x: 1148, y: 596 }),
       // Used from below the table (v2.43: its old spot east of the table is a sofa now).
-      thing("prop", "rubik", "Rubik's cube", [330, 298, 16, 16], { x: 338, y: 384 }),
-      thing("prop", "rccar", "RC car", [450, 660, 110, 100], { x: 505, y: 640 }),
+      thing("prop", "rubik", "Rubik's cube", [344, 256, 16, 16], { x: 352, y: 336 }),
+      thing("prop", "rccar", "RC car", [776, 664, 110, 100], { x: 831, y: 644 }),
       {
-        ...thing("play", "pingpong", "Ping-pong table", [560, 430, 140, 80], { x: 630, y: 540 }),
+        ...thing("play", "pingpong", "Ping-pong table", [700, 416, 140, 80], { x: 770, y: 526 }),
         spots: [
-          { x: 540, y: 474 },
-          { x: 720, y: 474 },
+          { x: 680, y: 460 },
+          { x: 860, y: 460 },
         ],
       },
       {
-        ...thing("play", "foosball", "Foosball table", [760, 560, 100, 56], { x: 810, y: 650 }),
+        ...thing("play", "foosball", "Foosball table", [910, 428, 100, 56], { x: 960, y: 518 }),
         spots: [
-          { x: 810, y: 640 },
-          { x: 810, y: 538 },
+          { x: 960, y: 508 },
+          { x: 960, y: 406 },
         ],
       },
       // Watch together (lobby-watch.ts): the TV plays YouTube in step for the room. The remote's
       // pretend channels are each viewer's own and show while nothing is playing.
-      thing("tv", "tv", "TV", [214, 8, 120, 52], { x: 274, y: 150 }),
-      thing("prop", "remote", "TV remote", [290, 316, 14, 8], { x: 300, y: 340 }),
+      thing("tv", "tv", "TV", [233, 4, 134, 80], { x: 300, y: 160 }),
+      thing("prop", "remote", "TV remote", [296, 276, 14, 8], { x: 290, y: 330 }),
       thing("prop", "piano", "Keyboard", [50, 680, 120, 40], { x: 110, y: 740 }),
       // Your own things, as furniture (v2.42): each opens the panel it is named for.
       thing("prop", "vitrine", "Display case", [38, 150, 56, 80], { x: 116, y: 232 }),
       thing("prop", "albumshelf", "Collection shelf", [38, 350, 52, 74], { x: 116, y: 420 }),
       thing("prop", "packbox", "Pack box", [1198, 306, 46, 44], { x: 1154, y: 330 }),
       thing("prop", "cabinet", "Inventory cabinet", [1192, 358, 52, 74], { x: 1150, y: 398 }),
+    ],
+    blocks: [
+      // The TV's media bench against the wall.
+      { x: 216, y: 92, w: 168, h: 20 },
     ],
     pomodoro: false,
   },
@@ -1470,7 +1555,8 @@ export const LOBBY_ROOMS: readonly LobbyRoomDef[] = [
     emoji: "📚",
     blurb: "Quiet desks, a study table and a shared pomodoro.",
     capacity: 32,
-    layout: 2,
+    // 3: v2.47 added the free-standing stacks.
+    layout: 3,
     size: { width: 1120, height: 768 },
     walk: { minX: 34, minY: 124, maxX: 1086, maxY: 742 },
     spawn: { x: 460, y: 680, w: 200, h: 36 },
@@ -1501,7 +1587,7 @@ export const LOBBY_ROOMS: readonly LobbyRoomDef[] = [
         link: { path: "/focus", label: "Open the focus timer" },
       },
       { id: "study", name: "Study table", emoji: "📝", x: 620, y: 170, w: 260, h: 240, link: null },
-      { id: "nook", name: "Reading nook", emoji: "📖", x: 910, y: 140, w: 200, h: 360, link: null },
+      { id: "nook", name: "Reading nook", emoji: "📖", x: 916, y: 160, w: 140, h: 326, link: null },
     ],
     objects: [
       ...paperStackObjects("library"),
@@ -1534,6 +1620,8 @@ export const LOBBY_ROOMS: readonly LobbyRoomDef[] = [
         thing("prop", "laptop", "Laptop", [x - 32, y - 56, 22, 16], deskStand(x, y), `laptop-${i + 1}`),
       ),
     ],
+    // The free-standing stacks (plaza-ui paints the shelves here): two rows with an aisle between.
+    blocks: LIBRARY_STACKS.map(({ x, y, w }) => ({ x, y: y + 34, w, h: 30 })),
     pomodoro: true,
   },
   {
@@ -1542,7 +1630,8 @@ export const LOBBY_ROOMS: readonly LobbyRoomDef[] = [
     emoji: "☕",
     blurb: "Coffee breaks, lunch orders and the radio.",
     capacity: 32,
-    layout: 2,
+    // 3: v2.47 added two tables in the middle and backed the booth with planters.
+    layout: 3,
     size: { width: 1024, height: 720 },
     walk: { minX: 34, minY: 92, maxX: 990, maxY: 694 },
     spawn: { x: 420, y: 632, w: 180, h: 36 },
@@ -1550,12 +1639,10 @@ export const LOBBY_ROOMS: readonly LobbyRoomDef[] = [
     doors: [bottomDoor("lounge", { x: 420, w: 180 }, 694)],
     seats: [
       ...seatRow("stool-", "stool", "up", 172, [80, 144, 208, 272, 336, 400]),
-      ...[180, 300, 420].flatMap((y, row): Seat[] =>
-        [620, 840].flatMap((x, col): Seat[] => [
-          { id: `table-${row * 2 + col + 1}a`, x: x - 48, y, kind: "stool", facing: "right" },
-          { id: `table-${row * 2 + col + 1}b`, x: x + 48, y, kind: "stool", facing: "left" },
-        ]),
-      ),
+      ...CAFE_TABLES.flatMap(({ x, y }, i): Seat[] => [
+        { id: `table-${i + 1}a`, x: x - 48, y, kind: "stool", facing: "right" },
+        { id: `table-${i + 1}b`, x: x + 48, y, kind: "stool", facing: "left" },
+      ]),
       // Facing the room, the booth table in front of them (v2.43).
       ...seatRow("booth-", "sofa", "down", 520, [96, 176, 256]),
     ],
@@ -1570,7 +1657,7 @@ export const LOBBY_ROOMS: readonly LobbyRoomDef[] = [
         h: 140,
         link: { path: "/radio", label: "Tune in to the radio" },
       },
-      { id: "tables", name: "Tables", emoji: "☕", x: 540, y: 120, w: 420, h: 360, link: null },
+      { id: "tables", name: "Tables", emoji: "☕", x: 540, y: 126, w: 400, h: 350, link: null },
       { id: "booth", name: "Booth", emoji: "🪑", x: 40, y: 440, w: 280, h: 150, link: null },
     ],
     objects: [
@@ -1592,9 +1679,11 @@ export const LOBBY_ROOMS: readonly LobbyRoomDef[] = [
       wallClock("clock", 790, 34, 128),
       lightSwitch(506, { x: 506, y: 128 }),
       thing("prop", "piggy", "Piggy bank", [300, 86, 22, 16], { x: 310, y: 140 }),
-      thing("prop", "fishtank", "Fish tank", [900, 500, 80, 54], { x: 940, y: 610 }),
+      thing("prop", "fishtank", "Fish tank", [902, 500, 82, 84], { x: 943, y: 622 }),
       ...officeKitObjects("cafe"),
     ],
+    // The fish tank's cabinet.
+    blocks: [{ x: 902, y: 562, w: 82, h: 22 }],
     pomodoro: false,
   },
   ...WORLD_ROOMS,
@@ -1664,7 +1753,7 @@ export const LobbyPerson = z.object({
   name: z.string(),
   initials: z.string(),
   avatar: ShownAvatar,
-  /** The person's current Space profile picture, checked by the server; set only while `avatar.face` is `photo`. */
+  /** Always null since photo faces were retired (2.47); older tabs still read it. `picture` is the profile picture. */
   photo: z.string().nullable(),
   /**
    * The person's Space profile picture (checked like `photo`), whatever face they wear, for the
@@ -1700,10 +1789,17 @@ export const LobbyPerson = z.object({
     .optional(),
   /** The inventory item in their hand, by id (lobby-inventory.ts). Optional: older servers send none. */
   carry: LobbyCarry.optional(),
+  /** The Paradise TCG card in their hand, by card id and finish (lobby-held-card.ts). Optional: older servers send none. */
+  card: LobbyHeldCard.optional(),
   /** Whose back they ride on (`/carry`): drawn there, and moved with them. Optional: older servers send none. */
   riding: z.string().nullable().optional(),
   /** Whom they walk behind and since when (`t`, server ms), to line followers up as a train. */
   following: z.object({ sub: z.string(), t: z.number() }).nullable().optional(),
+  /**
+   * When they walked into this room (server ms), for their arrival effect. Left out when they only
+   * reconnected. Optional: older servers send none.
+   */
+  arrived: z.number().optional(),
 });
 export type LobbyPerson = z.infer<typeof LobbyPerson>;
 
@@ -1760,6 +1856,8 @@ export const LobbyClientEvent = z.discriminatedUnion("kind", [
   LobbyPropRequest,
   /** You played with the item you carry: relayed to the room (see lobby-inventory.ts). */
   LobbyItemRequest,
+  /** You held your card up: relayed to the room (see lobby-held-card.ts). */
+  LobbyCardShowRequest,
   /** Watch together: queue a video, control it, or join it (see lobby-watch.ts). */
   LobbyWatchAddRequest,
   LobbyWatchControlRequest,
@@ -1896,6 +1994,8 @@ export const LobbyServerEvent = z.discriminatedUnion("kind", [
   LobbyPropEvent,
   /** Someone played with the item they carry (see lobby-inventory.ts). */
   LobbyItemEvent,
+  /** Someone held their card up (see lobby-held-card.ts). */
+  LobbyCardShowEvent,
   /** A TV's watch state changed; a watch request of yours was refused. */
   LobbyWatchEvent,
   LobbyWatchRefusedEvent,
@@ -2062,6 +2162,10 @@ export const UNLOCK_FIELDS = [
   "pet_tint",
   "pet_extra",
   "pet_size",
+  "chat_bubble",
+  "arrival",
+  "face_mask",
+  "face_mask_color",
 ] as const satisfies readonly (keyof LobbyAvatar)[];
 export type UnlockField = (typeof UNLOCK_FIELDS)[number];
 

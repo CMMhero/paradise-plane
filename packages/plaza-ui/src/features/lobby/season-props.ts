@@ -1,4 +1,4 @@
-import { celPair, celShade } from "./cel";
+import { celPair, celShade, celShadow } from "./cel";
 import { mix, rgba, shade } from "./room-art-kit";
 
 /**
@@ -115,9 +115,9 @@ function line(c: C, colour: string, width: number, draw: (c: C) => void) {
   c.stroke();
 }
 
-/** A hard flat oval of cool shade where a thing meets the floor. */
+/** The soft shade where a thing meets the floor, and the shadow the room's light throws from it. */
 export function contact(c: C, cx: number, cy: number, rx: number, ry: number, a = 0.3) {
-  ell(c, cx, cy, rx * 0.8, ry * 0.8, `rgba(36,22,60,${a * 0.62})`);
+  celShadow(c, cx, cy, rx * 0.8, ry * 0.8, a * 0.7, rx * 1.6);
 }
 
 /** A cord from the hook down to `y`. */

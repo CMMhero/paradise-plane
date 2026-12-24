@@ -10,10 +10,9 @@ import {
 
 /**
  * The one place the UI reads the card catalog from `@plaza/contracts`.
- * - `CARD_BY_ID` finds any card of any series (stored ids always resolve).
- * - `ACTIVE_CARDS` / `COLLECTIONS` are what the book shows: released series only, so Series 2 appears
- *   when `SERIES_2_RELEASED` flips in contracts `series.ts`.
- * - `SERIES_1` stays the frozen first series.
+ * - `CARD_BY_ID` finds any card (stored ids always resolve).
+ * - `ACTIVE_CARDS` / `COLLECTIONS` are what the book shows: the released cards, one set, collections by heading.
+ * - `SERIES_1` is the first file of cards: the pack wrapper takes its picture from there.
  */
 export {
   ACTIVE_CARDS,
@@ -24,4 +23,4 @@ export {
   SERIES_1,
   SPECIAL_EDITION_SIZE,
 };
-export const SERIES_TOTAL = ACTIVE_CARDS.length;
+export const CARD_TOTAL = ACTIVE_CARDS.length;

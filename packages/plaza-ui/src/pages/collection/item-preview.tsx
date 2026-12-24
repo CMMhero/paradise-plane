@@ -2,13 +2,15 @@ import {
   COSMETIC_DEFAULTS,
   DEFAULT_AVATAR,
   DEFAULT_STYLES,
-  inventoryItem,
   titleDef,
   type EquippedStyles,
+  type ItemPackKind,
+  type PackKind,
   type ShowcaseItem,
 } from "@plaza/contracts";
 import { Lock } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
+import { Medal } from "../../components/achievements/medal";
 import { cardOfRef } from "../../components/cards/card-ref";
 import { CardThumb } from "../../components/cards/card-thumb";
 import { ParadiseMark } from "../../components/cards/paradise-mark";
@@ -18,10 +20,12 @@ import { Avatar, AvatarFallback } from "../../components/ui/avatar";
 import { withPart } from "../../features/lobby/avatar-parts";
 import { AvatarThumb } from "../../features/lobby/avatar-preview";
 import type { ThumbZoom } from "../../features/lobby/avatar-thumbs";
+import { ItemArt } from "../../features/lobby/item-art-view";
 import { useLobbyMe } from "../../features/lobby/use-lobby";
 import { cn } from "../../lib/utils";
 import { COVER_COLOR } from "./cover-picker";
 import type { StyleKind } from "./collection-model";
+import { ItemPackMini, PackMini } from "./pack-face";
 import { initialsOf } from "./style-labels";
 import { StylePreview } from "./style-preview";
 
@@ -36,16 +40,25 @@ export type PreviewSubject =
   /** A lobby look part: `id` is `<field>:<value>`. */
   | { kind: "look"; id: string }
   | { kind: "cover"; id: string }
-  | { kind: "medal"; emoji: string; tone?: string }
+  /** A drawn medal: `tone` is the tier (40, 80, 160 or its word), `progress` a ring toward the next one. */
+  | { kind: "medal"; code: string; tone?: string; secret?: boolean; progress?: number | null }
   | { kind: "trophy"; tone: CupTone }
   /** `id` is the pinned ref (`<cardId>:<finish>`) or a card id; an unknown one draws the plain plate. */
-  | { kind: "card"; emoji?: string; id?: string; finish?: string | null };
+  | { kind: "card"; id?: string; finish?: string | null }
+  /** A sealed pack: a card pack or an item pack. */
+  | { kind: "pack"; pack: PackKind }
+  | { kind: "item_pack"; pack: ItemPackKind };
 
 /** `chip` is the small square in a list row (the showcase strip). */
 export type PreviewSize = "chip" | "tile" | "large";
 const BOX: Record<PreviewSize, string> = { chip: "size-16 shrink-0 p-1", tile: "h-24", large: "h-48" };
 const FACE: Record<PreviewSize, number> = { chip: 36, large: 112, tile: 56 };
+/** A gadget and a medal, in CSS pixels. */
+const GADGET_PX: Record<PreviewSize, number> = { chip: 44, tile: 76, large: 160 };
+const MEDAL_PX: Record<PreviewSize, number> = { chip: 48, tile: 76, large: 148 };
 const LOOK_PX: Record<PreviewSize, number> = { chip: 56, tile: 88, large: 176 };
+/** A sealed pack's width per box. */
+const PACK_W: Record<PreviewSize, string> = { chip: "w-7!", tile: "w-10.5!", large: "w-23!" };
 /** A card thumbnail's width per box, so its 63:88 face fits the box's height. */
 const CARD_W: Record<PreviewSize, string> = { chip: "w-10", tile: "w-14", large: "w-30" };
 
@@ -70,9 +83,10 @@ const LOOK_ZOOM: Partial<Record<string, ThumbZoom>> = {
   shoes: "legs",
   pet: "all",
   aura: "all",
+  chat_bubble: "bubble",
+  arrival: "arrival",
+  face_mask: "face",
 };
-
-export const TIER_TONE: Record<string, string> = { "40": "#c98a55", "80": "#b9c2cf", "160": "#f2c14e" };
 
 /** The two halves of a look-part id; null when it is not `<field>:<value>`. */
 export function splitLook(id: string): { field: string; value: string } | null {
@@ -107,12 +121,7 @@ function LookPreview({ id, size }: { id: string; size: PreviewSize }) {
   const own = useLobbyMe().data;
   const parts = splitLook(id);
   if (!parts) return <Miss size={size} />;
-  if (parts.field === "gadget")
-    return (
-      <span aria-hidden className={cn("leading-none", pick(size, "text-24", "text-[2.75rem]", "text-[5.5rem]"))}>
-        {inventoryItem(parts.value)?.emoji ?? "?"}
-      </span>
-    );
+  if (parts.field === "gadget") return <ItemArt id={parts.value} size={GADGET_PX[size]} idle={size === "large"} />;
   if (parts.field === "title")
     return (
       <span
@@ -143,22 +152,18 @@ function CoverPreview({ id, size }: { id: string; size: PreviewSize }) {
   );
 }
 
-/** An achievement or badge: its emoji on a medal ringed in the tier colour. */
-export function MedalPreview({ emoji, tone, size }: { emoji: string; tone?: string; size: PreviewSize }) {
-  const ring = tone ? (TIER_TONE[tone] ?? tone) : "#8f98a6";
+/** The back of a card, for one the catalog no longer has. */
+function CardBack({ size }: { size: PreviewSize }) {
   return (
     <span
       aria-hidden
+      data-card-back
       className={cn(
-        "grid aspect-square place-items-center rounded-full leading-none",
-        pick(size, "size-11 text-18", "size-16 text-28", "size-32 text-[3.5rem]"),
+        "grid aspect-[63/88] place-items-center rounded-md bg-[#2b3246] ring-2 ring-[#8f98a6] ring-inset",
+        CARD_W[size],
       )}
-      style={{
-        boxShadow: `inset 0 0 0 3px ${ring}`,
-        background: `radial-gradient(circle at 30% 25%, color-mix(in srgb, ${ring} 45%, transparent), color-mix(in srgb, ${ring} 12%, transparent))`,
-      }}
     >
-      {emoji}
+      <ParadiseMark fill="rgba(255,255,255,.8)" className={pick(size, "w-4", "w-6", "w-14")} />
     </span>
   );
 }
@@ -176,11 +181,13 @@ function Subject({
   name,
   wearing,
   size,
+  locked,
 }: {
   subject: PreviewSubject;
   name: string;
   wearing: EquippedStyles;
   size: PreviewSize;
+  locked: boolean;
 }) {
   switch (subject.kind) {
     case "border":
@@ -224,7 +231,20 @@ function Subject({
     case "cover":
       return <CoverPreview id={subject.id} size={size} />;
     case "medal":
-      return <MedalPreview emoji={subject.emoji} tone={subject.tone} size={size} />;
+      return (
+        <Medal
+          code={subject.code}
+          tier={subject.tone}
+          locked={locked}
+          secret={subject.secret}
+          progress={subject.progress}
+          size={MEDAL_PX[size]}
+        />
+      );
+    case "pack":
+      return <PackMini kind={subject.pack} className={PACK_W[size]} />;
+    case "item_pack":
+      return <ItemPackMini kind={subject.pack} className={PACK_W[size]} />;
     case "trophy":
       return <TrophyCup tone={subject.tone} className={pick(size, "h-10", "h-20", "h-40")} />;
     case "card": {
@@ -232,7 +252,7 @@ function Subject({
       return found ? (
         <CardThumb card={found.card} finish={found.finish} className={CARD_W[size]} />
       ) : (
-        <MedalPreview emoji={subject.emoji ?? "🃏"} size={size} />
+        <CardBack size={size} />
       );
     }
   }
@@ -273,11 +293,12 @@ export function ItemPreview({
       <div
         className={cn(
           "flex size-full items-center justify-center transition-[filter,opacity]",
-          locked && "opacity-45 grayscale",
+          // A medal has a locked look of its own (plain steel), so it stays readable.
+          locked && subject.kind !== "medal" && "opacity-45 grayscale",
         )}
         style={{ ["--pz-locked" as string]: locked ? 1 : 0 } as CSSProperties}
       >
-        <Subject subject={subject} name={name} wearing={wearing} size={size} />
+        <Subject subject={subject} name={name} wearing={wearing} size={size} locked={locked} />
       </div>
       {locked && (
         <span className="pointer-events-none absolute right-1.5 bottom-1.5 grid size-6 place-items-center rounded-full bg-surface-1/90 text-secondary">
@@ -292,7 +313,7 @@ const STYLE_KINDS_SHOWN = new Set<string>(["border", "name_style", "card_style",
 
 /** How a pinned showcase item is drawn: its kind and `art` decide (cards draw their own art elsewhere). */
 export function showcaseSubject(
-  item: Pick<ShowcaseItem, "kind" | "art" | "emoji" | "tone"> & Partial<Pick<ShowcaseItem, "ref" | "finish">>,
+  item: Pick<ShowcaseItem, "kind" | "art" | "tone"> & Partial<Pick<ShowcaseItem, "ref" | "finish">>,
 ): PreviewSubject {
   if (STYLE_KINDS_SHOWN.has(item.kind) && item.art) return { kind: item.kind as StyleKind, id: item.art };
   if (item.kind === "look" && item.art) return { kind: "look", id: item.art };
@@ -303,10 +324,9 @@ export function showcaseSubject(
   }
   if (item.kind === "card") {
     const id = item.ref?.includes(":") ? item.ref : (item.art ?? undefined);
-    return id
-      ? { kind: "card", emoji: item.emoji, id, finish: item.finish ?? null }
-      : { kind: "card", emoji: item.emoji };
+    return id ? { kind: "card", id, finish: item.finish ?? null } : { kind: "card" };
   }
-  const tier = { bronze: "40", silver: "80", gold: "160" }[item.tone];
-  return { kind: "medal", emoji: item.emoji || "★", tone: tier };
+  if (item.kind === "item") return { kind: "look", id: `gadget:${item.art ?? item.ref ?? ""}` };
+  // An achievement's ref is `<code>:<tier>`, a badge's its code.
+  return { kind: "medal", code: item.ref?.split(":")[0] ?? "", tone: item.tone };
 }

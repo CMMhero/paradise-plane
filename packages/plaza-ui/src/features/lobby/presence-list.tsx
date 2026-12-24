@@ -190,6 +190,7 @@ function PersonRow({
         <PersonAvatar
           name={person.name}
           url={person.picture ?? person.photo}
+          look={person.avatar}
           sub={person.sub}
           dot={<StatusDot status={away ? "away" : "online"} />}
         />

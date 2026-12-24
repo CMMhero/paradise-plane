@@ -122,6 +122,20 @@ export const SpaceIssueAttachment = z.object({
 });
 export type SpaceIssueAttachment = z.infer<typeof SpaceIssueAttachment>;
 
+/**
+ * What the decider did to the item before deciding (Space 2.47). Comments and files are read from the item's own
+ * lists over the same window. Space leaves out changes that were undone, state moves and automatic changes.
+ */
+export const SpaceApprovalReview = z.object({
+  /** The window opens here and closes with the decision. */
+  since: isoDateTime,
+  /** One entry per field that ended up different; `words` changed in a title or description, null for other fields. */
+  edits: z.array(z.object({ field: z.string(), words: z.int().nonnegative().nullable() })),
+  /** Links they added. */
+  links: z.int().nonnegative(),
+});
+export type SpaceApprovalReview = z.infer<typeof SpaceApprovalReview>;
+
 /** One approval request on the item, decided or still waiting. */
 export const SpaceIssueApproval = z.object({
   status: z.enum(["pending", "approved", "rejected"]),
@@ -133,6 +147,8 @@ export const SpaceIssueApproval = z.object({
   note: z.string(),
   /** Seconds since the same person's previous decision on any item; null for their first. */
   seconds_since_previous: z.number().nonnegative().nullable(),
+  /** Null while pending; absent from a Space build older than 2.47. */
+  review: SpaceApprovalReview.nullish(),
 });
 export type SpaceIssueApproval = z.infer<typeof SpaceIssueApproval>;
 

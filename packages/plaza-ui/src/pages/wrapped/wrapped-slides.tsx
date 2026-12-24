@@ -1,8 +1,10 @@
-import { PERSONAS, type SpaceWorkYear, type WrappedStats } from "@plaza/contracts";
+import { PERSONAS, personaMark, type SpaceWorkYear, type WrappedStats } from "@plaza/contracts";
 import { useEffect, type CSSProperties, type ReactNode } from "react";
+import { Medal } from "../../components/achievements/medal";
 import { RARITY_INFO } from "../../components/cards/card-model";
-import { CARD_BY_ID, SERIES_TOTAL } from "../../components/cards/catalog";
+import { CARD_BY_ID, CARD_TOTAL } from "../../components/cards/catalog";
 import { TcgCard } from "../../components/cards/tcg-card";
+import { TrophyCup } from "../../components/cards/trophy-cup";
 import { Hint } from "../../components/ui/tooltip";
 import { CountUp } from "./count-up";
 import {
@@ -78,6 +80,7 @@ function Xp({ stats, reduced, fx }: SlideProps) {
     { label: "Work", value: stats.xp.work, color: "var(--wr-a)" },
     { label: "Achievements", value: stats.xp.achievements, color: "var(--wr-b)" },
     { label: "Games", value: stats.xp.games, color: "var(--wr-c)" },
+    { label: "Packs", value: stats.xp.packs, color: "#e879f9" },
   ].filter((p) => p.value > 0);
   return (
     <div className="wr-center">
@@ -557,7 +560,7 @@ function Badges({ stats, fx }: SlideProps) {
               role="img"
               aria-label={b.name}
             >
-              {b.emoji}
+              <Medal code={b.code} tier={b.tier} className="size-full" />
             </span>
           </Hint>
         ))}
@@ -565,8 +568,8 @@ function Badges({ stats, fx }: SlideProps) {
       {rarest && (
         <In i={5} className="wr-panel">
           <small>Your rarest</small>
-          <b>
-            {rarest.emoji} {rarest.name}
+          <b className="wr-rarest">
+            <Medal code={rarest.code} tier={rarest.tier} size={40} /> {rarest.name}
           </b>
           <span>Only {percent(Math.max(rarest.share, 0.01))} of people have it</span>
         </In>
@@ -595,7 +598,7 @@ function Cards({ stats, fx }: SlideProps) {
             rarity={pull.rarity}
             finish={pull.finish}
             serial={pull.serial}
-            total={SERIES_TOTAL}
+            total={CARD_TOTAL}
             interactive={false}
             className="wr-card"
           />
@@ -642,7 +645,8 @@ function Rank({ stats }: SlideProps) {
       {stats.cards.trophies.length > 0 && (
         <In i={7} className="wr-chips">
           <span className="wr-chip">
-            🏆 {stats.cards.trophies.length} season {stats.cards.trophies.length === 1 ? "trophy" : "trophies"}
+            <TrophyCup tone="gold" className="inline-block h-6 w-auto align-middle" /> {stats.cards.trophies.length}{" "}
+            season {stats.cards.trophies.length === 1 ? "trophy" : "trophies"}
           </span>
         </In>
       )}
@@ -666,7 +670,7 @@ function Persona({ stats, fx }: SlideProps) {
         Your {stats.year} persona
       </In>
       <div className="wr-persona-emoji wr-in" style={delay(4)} aria-hidden>
-        {persona.emoji}
+        <Medal mark={personaMark(stats.persona)} tier="gold" className="size-full" />
       </div>
       <In i={6} as="h1" className="wr-mega wr-persona">
         {persona.title}
@@ -688,7 +692,7 @@ export function SummaryCard({ stats }: { stats: WrappedStats }) {
       </div>
       <div className="wr-summary-name wr-clamp">{stats.person.name}</div>
       <div className="wr-summary-persona">
-        {persona.emoji} {persona.title}
+        <Medal mark={personaMark(stats.persona)} tier="gold" className="size-[1.5em]" /> {persona.title}
       </div>
       <div className="wr-summary-level">
         <span>Level</span>

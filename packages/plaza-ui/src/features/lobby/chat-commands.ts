@@ -5,6 +5,7 @@ import {
   COMMAND_ACCESS,
   mayRunCommand,
   mentionName,
+  type LobbyAvatar,
   type LobbyCommandName,
   type LobbyEmote,
   type LobbyInteraction,
@@ -38,7 +39,14 @@ export type CommandSpec = {
   args: readonly Arg[];
   /** The lobby key that does the same, shown beside the command. */
   shortcut?: ShortcutId;
+  /** Other names that run it (`/whatsnew`). They match as typed but the palette lists only `name`. */
+  aliases?: readonly string[];
+  /** Needs this part of the host (`CommandContext`): without it the command is not offered and does not run. */
+  host?: HostCommandPart;
 };
+
+/** The parts of the host a command may depend on. */
+export type HostCommandPart = "changelog";
 
 const person = (name = "person", optional = false): Arg => ({ kind: "person", name, optional });
 const text = (name: string, optional = false): Arg => ({ kind: "text", name, optional });
@@ -87,6 +95,12 @@ export const COMMANDS: readonly CommandSpec[] = [
     args: [person()],
   },
   { name: "unfollow", category: "move", description: "Stop following", args: [] },
+  {
+    name: "watch",
+    category: "move",
+    description: "Follow someone here with the camera; you stay put. Empty comes back to you",
+    args: [person("person", true)],
+  },
   { name: "sit", category: "move", description: "Sit on the free seat nearest someone", args: [person()] },
   { name: "seat", category: "move", description: "Walk to the nearest free seat and sit", args: [] },
   { name: "stand", category: "move", description: "Get up", args: [] },
@@ -104,11 +118,26 @@ export const COMMANDS: readonly CommandSpec[] = [
   {
     name: "showcase",
     category: "panels",
-    description: "Pin what you own beside your figure",
+    description: "See your rarest finds beside your figure",
     args: [],
     shortcut: "showcase",
   },
   { name: "look", category: "panels", description: "Change your look and settings", args: [], shortcut: "look" },
+  {
+    name: "cinema",
+    category: "panels",
+    description: "Cinematic mode: hide everything for a picture or a recording",
+    args: [],
+    shortcut: "cinema",
+  },
+  {
+    name: "changelog",
+    category: "panels",
+    description: "Open what's new (also /whatsnew)",
+    args: [],
+    aliases: ["whatsnew"],
+    host: "changelog",
+  },
   { name: "clear", category: "panels", description: "Clear your chat log (only yours)", args: [] },
   { name: "tp", category: "admin", description: "Go next to someone, in any room", args: [person()] },
   {
@@ -139,10 +168,16 @@ export const usageOf = (spec: CommandSpec): string => [`/${spec.name}`, ...spec.
 export const isAdminCommand = (name: LobbyCommandName) => COMMAND_ACCESS[name] === "admin";
 
 /** The commands someone may use: admins see all, members only the harmless ones. */
-export const commandsFor = (isAdmin: boolean): readonly CommandSpec[] =>
-  COMMANDS.filter((spec) => mayRunCommand(spec.name, isAdmin ? "admin" : "member"));
+export const commandsFor = (isAdmin: boolean, host: HostParts = {}): readonly CommandSpec[] =>
+  COMMANDS.filter(
+    (spec) => mayRunCommand(spec.name, isAdmin ? "admin" : "member") && (!spec.host || host[spec.host] === true),
+  );
 
-const specOf = (name: string) => COMMANDS.find((spec) => spec.name === name);
+const specOf = (name: string) =>
+  COMMANDS.find((spec) => spec.name === name) ?? COMMANDS.find((spec) => spec.aliases?.includes(name));
+
+/** Whether the host leaves out the part `spec` needs. */
+const missingHost = (spec: CommandSpec, host: HostParts) => !!spec.host && host[spec.host] !== true;
 
 // ---------------------------------------------------------------------------------------------
 // Fuzzy matching
@@ -251,6 +286,8 @@ export type CommandPerson = {
   note?: string | null;
   /** Their profile picture, for the palette's avatar. */
   picture?: string | null;
+  /** Their lobby look, drawn when they have no picture. */
+  look?: LobbyAvatar | null;
 };
 export type CommandRoom = {
   id: string;
@@ -260,7 +297,10 @@ export type CommandRoom = {
   /** Why it cannot be picked ("You are here", "Full"); greyed out in the list. */
   locked?: string | null;
 };
-export type CommandContext = {
+/** What the host offers the lobby, for the commands that need it. */
+export type HostParts = { [Part in HostCommandPart]?: boolean };
+
+export type CommandContext = HostParts & {
   isAdmin: boolean;
   /** Everyone online (any room), you left out. */
   people: readonly CommandPerson[];
@@ -337,7 +377,8 @@ function cursorOf(input: string, ctx: CommandContext): Cursor | null {
   const word = input.slice(1, space).toLowerCase();
   const spec = specOf(word);
   if (!spec) return { at: "unknown", word };
-  if (!mayRunCommand(spec.name, ctx.isAdmin ? "admin" : "member")) return { at: "forbidden", spec };
+  if (!mayRunCommand(spec.name, ctx.isAdmin ? "admin" : "member") || missingHost(spec, ctx))
+    return { at: "forbidden", spec };
   const rest = input.slice(space + 1);
   const first = spec.args[0];
   if (first?.kind === "person") {
@@ -421,7 +462,7 @@ export function suggest(input: string, ctx: CommandContext): Suggestion[] {
   const cursor = cursorOf(input, ctx);
   if (!cursor || cursor.at === "unknown" || cursor.at === "forbidden") return [];
   if (cursor.at === "name") {
-    const allowed = commandsFor(ctx.isAdmin);
+    const allowed = commandsFor(ctx.isAdmin, ctx);
     const row = (spec: CommandSpec, indices: number[], group: string): Suggestion => ({
       key: `cmd:${spec.name}`,
       kind: "command",
@@ -435,7 +476,7 @@ export function suggest(input: string, ctx: CommandContext): Suggestion[] {
     });
     // Nothing typed: every command you may use, by category (admins' last). Never cut short.
     if (cursor.word === "") return allowed.map((spec) => row(spec, [], CATEGORY_LABEL[spec.category]));
-    return ranked(allowed, cursor.word, (spec) => [spec.name]).map(({ item, indices }) =>
+    return ranked(allowed, cursor.word, (spec) => [spec.name, ...(spec.aliases ?? [])]).map(({ item, indices }) =>
       row(item, indices, "Commands"),
     );
   }
@@ -533,7 +574,7 @@ export function commandHint(input: string, ctx: CommandContext): { spec: Command
   if (!cursor) return null;
   if (cursor.at === "name") {
     const spec = specOf(cursor.word);
-    if (!spec || !mayRunCommand(spec.name, ctx.isAdmin ? "admin" : "member")) return null;
+    if (!spec || !mayRunCommand(spec.name, ctx.isAdmin ? "admin" : "member") || missingHost(spec, ctx)) return null;
     return {
       spec,
       parts: [
@@ -562,12 +603,17 @@ export function commandProblem(input: string, ctx: CommandContext): string | nul
   if (!cursor) return null;
   if (cursor.at === "name") {
     if (cursor.word === "" || suggest(input, ctx).length > 0) return null;
-    return specOf(cursor.word)
+    const known = specOf(cursor.word);
+    if (known && missingHost(known, ctx)) return `/${known.name} is not available here.`;
+    return known
       ? `/${cursor.word} is for admins only.`
       : `There is no /${cursor.word} command. Type /help for the list.`;
   }
   if (cursor.at === "unknown") return `There is no /${cursor.word} command. Type /help for the list.`;
-  if (cursor.at === "forbidden") return `/${cursor.spec.name} is for admins only.`;
+  if (cursor.at === "forbidden")
+    return missingHost(cursor.spec, ctx)
+      ? `/${cursor.spec.name} is not available here.`
+      : `/${cursor.spec.name} is for admins only.`;
   const { spec, index, partial } = cursor;
   const arg = spec.args[index];
   const typed = partial.trim().replace(/^@/, "");
@@ -605,8 +651,10 @@ export type ParsedCommand =
         | "pack"
         | "showcase"
         | "look"
+        | "changelog"
         | "unfollow"
         | "drop"
+        | "cinema"
         | "clear";
     }
   | { name: "me"; text: string }
@@ -614,7 +662,7 @@ export type ParsedCommand =
   | { name: "wave" | "highfive" | "pat"; person: CommandPerson; action: LobbyInteraction }
   | { name: "dm"; person: CommandPerson; text: string }
   | { name: "where" | "tp" | "bring" | "unmute" | "sit" | "invite" | "follow-me" | "carry"; person: CommandPerson }
-  | { name: "follow"; person: CommandPerson | null }
+  | { name: "follow" | "watch"; person: CommandPerson | null }
   | { name: "emote"; emote: LobbyEmote }
   | { name: "mute" | "kick"; person: CommandPerson; minutes: number }
   | { name: "room"; room: CommandRoom };
@@ -687,6 +735,7 @@ export function parseCommand(input: string, ctx: CommandContext): ParseResult {
   if (!spec) return { ok: false, error: `There is no /${name || "…"} command. Type /help for the list.` };
   if (!mayRunCommand(spec.name, ctx.isAdmin ? "admin" : "member"))
     return { ok: false, error: `/${spec.name} is for admins only.` };
+  if (missingHost(spec, ctx)) return { ok: false, error: `/${spec.name} is not available here.` };
   const usage = `Use it like this: ${usageOf(spec)}`;
   const emote = COMMAND_EMOTE[spec.name];
   if (emote) return { ok: true, command: { name: "emote", emote } };
@@ -700,8 +749,10 @@ export function parseCommand(input: string, ctx: CommandContext): ParseResult {
     case "pack":
     case "showcase":
     case "look":
+    case "changelog":
     case "unfollow":
     case "drop":
+    case "cinema":
     case "clear":
       return { ok: true, command: { name: spec.name } };
     case "me":
@@ -716,7 +767,8 @@ export function parseCommand(input: string, ctx: CommandContext): ParseResult {
       return { ok: true, command: { name: "room", room: best.item } };
     }
     case "follow":
-      if (!rest) return { ok: true, command: { name: "follow", person: null } };
+    case "watch":
+      if (!rest) return { ok: true, command: { name: spec.name, person: null } };
       break;
   }
   const found = resolvePerson(rest, ctx.people);
@@ -730,7 +782,8 @@ export function parseCommand(input: string, ctx: CommandContext): ParseResult {
     case "dm":
       return { ok: true, command: { name: "dm", person: who, text: found.rest } };
     case "follow":
-      return { ok: true, command: { name: "follow", person: who } };
+    case "watch":
+      return { ok: true, command: { name: spec.name, person: who } };
     case "mute":
     case "kick": {
       const minutes = parseMinutes(found.rest);
@@ -752,17 +805,17 @@ export function parseCommand(input: string, ctx: CommandContext): ParseResult {
 }
 
 /** The /help lines: one per command the person may use, admin ones marked. */
-export const helpLines = (isAdmin: boolean): string[] =>
-  commandsFor(isAdmin).map(
+export const helpLines = (isAdmin: boolean, host: HostParts = {}): string[] =>
+  commandsFor(isAdmin, host).map(
     (spec) => `${usageOf(spec)}: ${spec.description}${isAdminCommand(spec.name) ? " (admin)" : ""}`,
   );
 
 /** The /help text: the same list as the palette, under its category headings. */
-export function helpText(isAdmin: boolean): string {
+export function helpText(isAdmin: boolean, host: HostParts = {}): string {
   const out = ["Commands you can use (Tab completes, ↑↓ pick):"];
   let category: CommandCategory | null = null;
-  const lines = helpLines(isAdmin);
-  commandsFor(isAdmin).forEach((spec, index) => {
+  const lines = helpLines(isAdmin, host);
+  commandsFor(isAdmin, host).forEach((spec, index) => {
     if (spec.category !== category) {
       category = spec.category;
       out.push(`${CATEGORY_LABEL[category]}`);

@@ -1,4 +1,4 @@
-import { DEFAULT_STYLES, type EquippedStyles } from "@plaza/contracts";
+import { DEFAULT_STYLES, type WornStyles } from "@plaza/contracts";
 import { useQueries } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { fetchStyles, stylesKey } from "../../lib/collection-api";
@@ -15,9 +15,9 @@ const chunked = (subs: readonly string[]) => {
 
 /**
  * What each of `subs` wears, in one request per 100 people. People not loaded yet, or when the
- * request fails, are simply absent: use `stylesOf` (or `DEFAULT_STYLES`) for them. Never throws.
+ * request fails, are simply absent: use `stylesOf` for them. Never throws.
  */
-export function usePeopleStyles(subs: readonly string[]): Record<string, EquippedStyles> {
+export function usePeopleStyles(subs: readonly string[]): Record<string, WornStyles> {
   const key = [...new Set(subs.filter(Boolean))].sort().join(",");
   const chunks = useMemo(() => chunked(key ? key.split(",") : []), [key]);
   const results = useQueries({
@@ -34,11 +34,14 @@ export function usePeopleStyles(subs: readonly string[]): Record<string, Equippe
   return useMemo(() => Object.assign({}, ...results.map((result) => result.data ?? {})), [loaded]);
 }
 
+/** The usual look, for people nobody has asked about yet. */
+const PLAIN: WornStyles = { ...DEFAULT_STYLES, chat_bubble: "classic", chat_color: null };
+
 /** `styles[sub]` or the defaults. */
-export const stylesOf = (styles: Record<string, EquippedStyles>, sub: string | null | undefined): EquippedStyles =>
-  (sub ? styles[sub] : undefined) ?? DEFAULT_STYLES;
+export const stylesOf = (styles: Record<string, WornStyles>, sub: string | null | undefined): WornStyles =>
+  (sub ? styles[sub] : undefined) ?? PLAIN;
 
 /** The viewer's own styles. */
-export function useOwnStyles(sub: string | null | undefined): EquippedStyles {
+export function useOwnStyles(sub: string | null | undefined): WornStyles {
   return stylesOf(usePeopleStyles(sub ? [sub] : []), sub);
 }

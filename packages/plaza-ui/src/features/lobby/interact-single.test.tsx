@@ -95,8 +95,6 @@ async function mountBoth(targets: InteractTarget[], selectedId: string) {
         <LobbyHud
           room={hallway}
           count={1}
-          online
-          muted={false}
           link="good"
           hints
           bottom="4rem"
@@ -108,9 +106,6 @@ async function mountBoth(targets: InteractTarget[], selectedId: string) {
           rooms={{ open: false, onOpenChange: () => {}, counts: {}, onPick: () => {} }}
           toast={null}
           todayBlocks={null}
-          interactWith={null}
-          onInteract={() => {}}
-          onCloseInteract={() => {}}
         />
       </>,
     ),

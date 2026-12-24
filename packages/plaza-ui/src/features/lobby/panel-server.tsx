@@ -119,7 +119,7 @@ function Gauge({
         />
       </div>
       <Spark values={history.map((s) => s[metric])} colour={LEVEL[level].colour} />
-      <span className="truncate text-11 text-secondary">{detail}</span>
+      <span className="truncate text-12 text-secondary">{detail}</span>
     </div>
   );
 }
@@ -220,7 +220,7 @@ function PlazaTab() {
         </p>
       )}
       <PlazaStats stats={latest} history={history} unavailable={status === "unavailable"} />
-      <p className="text-11 text-secondary">
+      <p className="text-12 text-secondary">
         Updated {new Date(latest.t).toLocaleTimeString()} · readings every few seconds while you are here.
       </p>
     </div>

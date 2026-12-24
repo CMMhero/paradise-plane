@@ -69,6 +69,7 @@ const COVERED_BY_SNAPSHOT = new Set<LobbyServerEvent["kind"]>([
   "share",
   "prop",
   "item",
+  "card_show",
   "typing",
 ]);
 const FLUSH_MS = 120;
@@ -851,10 +852,10 @@ export function createLobbySession(deps: SessionDeps) {
       travel(object, { kind: "lift", object, floor });
     },
     /** Use an object of this room (a coffee machine). Your walk so far goes first, so the server judges where you stand. */
-    useObject(object: string) {
+    useObject(object: string, choice?: string) {
       if (travelling || phase !== "in") return false;
       sendInputs(true);
-      return hold?.client.publish(roomChannel(room), { kind: "use", object }) ?? false;
+      return hold?.client.publish(roomChannel(room), { kind: "use", object, ...(choice ? { choice } : {}) }) ?? false;
     },
     /**
      * Tells the room (or, with `to`, one person's conversation) you are typing or stopped. "On" goes out

@@ -97,22 +97,23 @@ describe("drawShowcase", () => {
     drawShowcase(ctx, scene(), drawn([]));
     expect(calls.arcs + calls.rects + calls.texts.length).toBe(0);
   });
-  test("draws at most six chips: discs for emoji, card backs for cards", () => {
+  test("draws at most six chips: discs for gadgets and worn things, card backs for cards, a medal has a disc of its own", () => {
     const { ctx, calls } = fakeContext();
     const seven = [
-      item("trophy", "gold"),
-      item("badge", "silver"),
+      item("item", "legendary"),
+      item("border", "epic"),
       item("card", "rare"),
-      item("achievement", "bronze"),
+      item("look", "rare"),
       item("achievement", "gold"),
-      item("badge", "gold"),
-      item("trophy", "silver"),
+      item("trophy", "gold"),
+      item("item", "common"),
     ];
     drawShowcase(ctx, scene(), drawn(seven));
-    // Five discs (2 arcs each: fill + ring) and one card (2 rounded rects); the seventh is not drawn.
-    expect(calls.arcs).toBe(10);
+    // Three discs (2 arcs each: fill + ring) and one card (2 rounded rects); the seventh is not drawn.
+    expect(calls.arcs).toBe(6);
     expect(calls.rects).toBe(2);
-    expect(calls.texts).toContain("🏆");
+    // No emoji: only the card back's spark is text.
+    expect(calls.texts).toEqual(["✦"]);
   });
   test("does not hover over someone lying in a bed", () => {
     const { ctx, calls } = fakeContext();
@@ -129,7 +130,7 @@ describe("drawShowcase", () => {
   });
   test("reduced motion draws the same chips in the static row", () => {
     const { ctx, calls } = fakeContext();
-    drawShowcase(ctx, scene({ reducedMotion: true }), drawn([item("trophy", "gold")]));
+    drawShowcase(ctx, scene({ reducedMotion: true }), drawn([item("border", "gold")]));
     expect(calls.arcs).toBe(2);
   });
 });

@@ -11,6 +11,8 @@ import {
   type RefObject,
 } from "react";
 import {
+  CARD_PACK_BONUS,
+  packBonusText,
   PACK_SPECS,
   packCategoryName,
   packTier,
@@ -20,7 +22,7 @@ import {
 } from "@plaza/contracts";
 import { CardInspector, type Inspected } from "../../components/cards/card-inspector";
 import { finishLabel, RARE_GLOW, RARITY_INFO, RARITY_ORDER, type CardDef } from "../../components/cards/card-model";
-import { CARD_BY_ID, SERIES_1, SERIES_TOTAL } from "../../components/cards/catalog";
+import { CARD_BY_ID, SERIES_1, CARD_TOTAL } from "../../components/cards/catalog";
 import { chime, crackle, rip, riser, thump, unlockAudio, whoosh } from "../../components/cards/card-sounds";
 import { ParadiseMark } from "../../components/cards/paradise-mark";
 import { TcgCard } from "../../components/cards/tcg-card";
@@ -33,7 +35,9 @@ import { cn } from "../../lib/utils";
 import { useFullscreen } from "./use-fullscreen";
 import { CARDS_ME_KEY, openPack } from "../../lib/cards-api";
 import { cardArtUrl } from "../../components/cards/card-art";
+import { hasBonus, PackBonusMoment, PackBonusStrip } from "./pack-bonus";
 import { createParticles } from "./pack-fx";
+import { ITEM_PACKS_KEY } from "../../lib/packs-api";
 import { PACK_FACE, PackCrest } from "./pack-face";
 import {
   canAdvance,
@@ -100,6 +104,10 @@ function PullRates({ kind, stage }: { kind: PackKind; stage: RefObject<HTMLEleme
           Special Edition (full art) {spec.finish.special}%
           <br />
           Mythic is always Rainbow, Exotic always Heat Tint, Class 2500 always Radiograph
+          <br />
+          <b>Bonus (every pack)</b>
+          <br />
+          {packBonusText(CARD_PACK_BONUS[kind])}
         </div>
       </TooltipContent>
     </Tooltip>
@@ -118,7 +126,7 @@ export function dealtCards(pulls: readonly Pull[]): Dealt[] {
   });
 }
 
-/** The art on the pack wrapper: the rarest valve of the series. */
+/** The art on the pack wrapper: the rarest valve. */
 function packArt(): CardDef | undefined {
   return [...SERIES_1]
     .filter((card) => card.collection === "valves")
@@ -219,7 +227,6 @@ export function SealedPack({
           <ParadiseMark fill="#fff" />
         </span>
         <b>PARADISE TCG</b>
-        <small>· SERIES 1</small>
       </div>
       <div className="tcg-pk-logo">
         <b style={{ fontSize: `${packNameSize(packName_)}cqw` }}>{packName_}</b>
@@ -519,7 +526,7 @@ function StackCard({
       finish={pull.finish}
       serial={pull.serial}
       editions={pull.editions}
-      total={SERIES_TOTAL}
+      total={CARD_TOTAL}
       tilt={0.9}
       interactive={top}
       focusable={top}
@@ -602,6 +609,8 @@ function Stage({
   const [inspected, setInspected] = useState<Inspected | null>(null);
   // "Open instantly": the pack is torn and dealt without the show, and lands on the summary.
   const [instant, setInstant] = useState(false);
+  // The coins and XP of the pack have had their moment (or it was skipped).
+  const [bonusSeen, setBonusSeen] = useState(false);
   const reduced = useMemo(() => prefersReducedMotion(), []);
 
   const stageRef = useRef<HTMLDivElement>(null);
@@ -738,11 +747,21 @@ function Stage({
 
   // The summary: tell the page, and refresh the viewer's collection.
   const finished = flow.phase === "summary";
+  const bonus = opening.data?.bonus;
   useEffect(() => {
     if (!finished) return;
     onFinished?.(dealt.map((d) => d.pull));
     void queries.invalidateQueries({ queryKey: CARDS_ME_KEY });
-  }, [finished, dealt, onFinished, queries]);
+    if (!hasBonus(bonus)) return;
+    void queries.invalidateQueries({ queryKey: ["xp", "me"] });
+    void queries.invalidateQueries({ queryKey: ITEM_PACKS_KEY });
+  }, [finished, dealt, onFinished, queries, bonus]);
+  const bonusShowing = finished && hasBonus(bonus) && !bonusSeen && !instant && !reduced;
+  const bonusLanded = useCallback(
+    (colours: readonly string[], medal: Element | null) => particles.current?.burst(colours, 46, 0.8, medal),
+    [],
+  );
+  const bonusDone = useCallback(() => setBonusSeen(true), []);
 
   const revealIndex = flow.phase === "reveal" ? flow.index : dealt.length;
   const stack = flow.phase === "reveal" ? dealt.slice(flow.index) : [];
@@ -750,6 +769,9 @@ function Stage({
   const sealedHint = (
     <>
       <b>Tap the pack</b> to open it, or drag across the dashed line
+      <span className="pkb-odds" data-testid="pack-bonus-odds">
+        May also hold: {packBonusText(CARD_PACK_BONUS[kind])}
+      </span>
     </>
   );
   const hasNextPack = Boolean(nextPack && nextPack.left > 0);
@@ -757,7 +779,7 @@ function Stage({
   const topLevel = topPull ? rareLevel(topPull.rarity) : -2;
   let shownHint: ReactNode = null;
   if (flow.phase === "sealed") shownHint = sealedHint;
-  else if (flow.phase === "summary")
+  else if (flow.phase === "summary" && !bonusShowing)
     shownHint = (
       <>
         <b>Added to your collection book.</b>{" "}
@@ -796,6 +818,7 @@ function Stage({
     const target = event.target as Element | null;
     if (!target || !stageRef.current?.contains(target)) return;
     if (target.closest("button, a, input, [role=dialog], [role=tooltip], .tcg-card, .tcg-pack, .tcg-stage-ui")) return;
+    if (bonusShowing) return bonusDone();
     const action = blankTapAction(flowRef.current.phase, {
       hasNextPack: Boolean(nextPack && nextPack.left > 0),
       inspecting: inspected !== null || performance.now() - inspectorClosedAt.current < 400,
@@ -897,8 +920,10 @@ function Stage({
         </div>
       )}
 
-      {flow.phase === "summary" && (
-        <div className="tcg-summary" data-testid="pack-summary">
+      {bonusShowing && <PackBonusMoment bonus={bonus} onLand={bonusLanded} onDone={bonusDone} />}
+      {flow.phase === "summary" && !bonusShowing && hasBonus(bonus) && <PackBonusStrip bonus={bonus} />}
+      {flow.phase === "summary" && !bonusShowing && (
+        <div className={cn("tcg-summary", hasBonus(bonus) && "pkb-room")} data-testid="pack-summary">
           {dealt.map((item) => (
             <div className="tcg-summary-item" key={item.pull.slot}>
               <TcgCard
@@ -907,7 +932,7 @@ function Stage({
                 finish={item.pull.finish}
                 serial={item.pull.serial}
                 editions={item.pull.editions}
-                total={SERIES_TOTAL}
+                total={CARD_TOTAL}
                 tilt={0.7}
                 onClick={() =>
                   setInspected({
@@ -916,7 +941,7 @@ function Stage({
                     finish: item.pull.finish,
                     serial: item.pull.serial,
                     editions: item.pull.editions,
-                    total: SERIES_TOTAL,
+                    total: CARD_TOTAL,
                   })
                 }
               />
@@ -937,18 +962,21 @@ function Stage({
             variant="outline"
             className="max-sm:h-11"
             data-testid="pack-skip"
-            onClick={() => dispatch({ type: "skip" })}
+            onClick={() => {
+              setBonusSeen(true);
+              dispatch({ type: "skip" });
+            }}
           >
             Skip animation
           </Button>
         )}
-        {flow.phase === "summary" && nextPack && nextPack.left > 0 && (
+        {flow.phase === "summary" && !bonusShowing && nextPack && nextPack.left > 0 && (
           <Button className="max-sm:h-11" data-testid="pack-next" onClick={nextPack.open}>
-            <span className="max-sm:hidden">Open another pack</span>
-            <span className="sm:hidden">Next pack</span> ({nextPack.left} left)
+            <span className="@max-xl/page:hidden">Open another pack</span>
+            <span className="@xl/page:hidden">Next pack</span> ({nextPack.left} left)
           </Button>
         )}
-        {flow.phase === "summary" && collectionHref && (
+        {flow.phase === "summary" && !bonusShowing && collectionHref && (
           <Button asChild variant="outline" className="max-sm:h-11">
             <Link to={collectionHref} data-testid="pack-collection">
               Collection

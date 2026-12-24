@@ -108,7 +108,7 @@ export function StylePicks({
                   <StyledName nameStyle={def.id} className="max-w-full truncate text-14 font-semibold">
                     {name}
                   </StyledName>
-                  <span className="max-w-full text-center text-11 wrap-break-word text-secondary">{def.name}</span>
+                  <span className="max-w-full text-center text-12 wrap-break-word text-secondary">{def.name}</span>
                   {option.locked && <LockNote requirement={option.requirement} />}
                 </Button>
               </Hint>
@@ -145,7 +145,7 @@ function LockNote({ requirement }: { requirement: string }) {
     <>
       <span
         aria-hidden
-        className="absolute top-0.5 right-0.5 inline-flex max-w-[90%] items-center gap-0.5 truncate rounded-sm bg-layer-3 px-1 text-11 leading-4 font-medium text-secondary"
+        className="absolute top-0.5 right-0.5 inline-flex max-w-[90%] items-center gap-0.5 truncate rounded-sm bg-layer-3 px-1 text-12 leading-4 font-medium text-secondary"
       >
         <Lock className="size-2.5 shrink-0" />
         {requirement}

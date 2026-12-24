@@ -7,9 +7,12 @@ import {
   type GameId,
   type GroupUpMove,
   type KataPipaMove,
+  type PipeSortMove,
   type PuzzleDate,
+  type RackRunMove,
   type SambungPipaMove,
   type SpecMatchMove,
+  type WhatsThatPartMove,
 } from "@plaza/contracts";
 import type { z } from "zod";
 import { UnauthenticatedError } from "./api";
@@ -33,6 +36,7 @@ const REFUSAL_TEXT: Partial<Record<GameErrorCode, string>> = {
   not_connected: "The water doesn't reach the valve yet",
   already_guessed: "Already tried that",
   not_a_spec: "That combination can't be ordered",
+  too_soon: "That was faster than a forklift can drive",
 };
 
 /** What to tell the player when a move failed: the server's reason when it gave one, else `fallback`. */
@@ -67,7 +71,17 @@ export type MoveFor = {
   "group-up": GroupUpMove;
   "spec-match": SpecMatchMove;
   "fitting-fit": FittingFitMove;
+  "rack-run": RackRunMove;
+  "whats-that-part": WhatsThatPartMove;
+  "pipe-sort": PipeSortMove;
 };
 
 export const sendMove = <G extends GameId>(game: G, date: PuzzleDate, move: MoveFor[G]) =>
   requestJson(GameCard, `/games/${game}/moves`, { method: "POST", body: JSON.stringify({ date, move }) });
+
+/** A What's That Part? picture, by round number: its address says nothing about the part. */
+export async function fetchPartPicture(date: PuzzleDate, round: number): Promise<Blob> {
+  const response = await apiFetch(`/games/whats-that-part/picture/${date}/${round}`);
+  if (!response.ok) throw new Error(`picture ${round} returned ${response.status}`);
+  return await response.blob();
+}

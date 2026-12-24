@@ -4,6 +4,7 @@ import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "re
 import { Outlet, useRoutes, type RouteObject } from "react-router";
 import { BadgeToaster } from "./components/achievements/badge-toaster";
 import { PackToaster } from "./components/cards/pack-toaster";
+import { CoinToaster } from "./components/coins/coin-toaster";
 import { XpToaster } from "./components/xp-toaster";
 import { TooltipProvider } from "./components/ui/tooltip";
 import { LobbyPage } from "./features/lobby";
@@ -83,10 +84,18 @@ function PlazaFrame({ wide = false }: { wide?: boolean }) {
       {/* No header row of buttons: radio, lobby and notifications live in the host's top bar. Standby
           keeps its Shift+S key and auto enter without a button; the focus timer is the host's navbar FocusNavButton. */}
       {features.isOn("display") && <StandbyLauncher showButton={false} />}
-      <Outlet />
+      {/* Pages lay themselves out by the room they get (`@xl/page:`), here and in the lobby's panels. */}
+      {wide ? (
+        <Outlet />
+      ) : (
+        <div className="plaza-page @container/page flex min-w-0 flex-col gap-3 sm:gap-4">
+          <Outlet />
+        </div>
+      )}
       <BadgeToaster />
       <XpToaster />
       <PackToaster />
+      <CoinToaster />
       {features.isOn("lobby") && (
         <Suspense fallback={null}>
           <UnlockToaster />

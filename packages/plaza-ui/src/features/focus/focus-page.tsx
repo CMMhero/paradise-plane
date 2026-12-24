@@ -43,7 +43,12 @@ export function FocusPage({ aside }: { aside?: ReactNode }) {
   return (
     <section className="flex flex-col gap-4">
       {me && <UnconfirmedPrompt blocks={me.unconfirmed} />}
-      <div className={cn("grid gap-4", !embedded && (aside ? "lg:grid-cols-2" : "lg:grid-cols-[minmax(0,1fr)_22rem]"))}>
+      <div
+        className={cn(
+          "grid gap-4",
+          !embedded && (aside ? "@4xl/page:grid-cols-2" : "@4xl/page:grid-cols-[minmax(0,1fr)_22rem]"),
+        )}
+      >
         {me ? <TimerCard me={me} seconds={seconds} items={items.data} /> : <Card className="self-start">{status}</Card>}
         {aside ?? (me && <TodayCard today={me.today} />)}
       </div>
@@ -52,7 +57,7 @@ export function FocusPage({ aside }: { aside?: ReactNode }) {
           <Section title="Presets">
             <PresetPicker settings={me.settings} sub={me.sub} />
           </Section>
-          <div className={cn("grid gap-4", !embedded && aside && "lg:grid-cols-2")}>
+          <div className={cn("grid gap-4", !embedded && aside && "@4xl/page:grid-cols-2")}>
             <CustomPresetCard key={settingsKey} settings={me.settings} sub={me.sub} />
             {aside && <TodayCard today={me.today} />}
             <AlertSettingsCard />

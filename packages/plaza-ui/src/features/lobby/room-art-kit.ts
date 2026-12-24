@@ -9,15 +9,17 @@
  *   in the cel look (cel.ts) the figures share: flat bright colour, one hard shade step away from
  *   a light at the upper left, chunky rounded volumes, no soft gradients, gloss or grain. The plain
  *   `p(x, y, w, h, colour)` call of the decor tables becomes a rounded block with its shade rim,
- *   `SHADOW` a hard cast shadow, and a gradient fill `{ v }` / `{ h }` is read as "this is a
+ *   `SHADOW` a cast shadow, and a gradient fill `{ v }` / `{ h }` is read as "this is a
  *   volume": it paints as one flat lit colour with its shade step, or as hard bands when its stops
- *   are different colours. the contact and shadow calls are flat hard shapes, `glow` a two-step pool.
+ *   are different colours. The contact and shadow calls (`SHADOW` blocks and lifts too) go to the
+ *   room's light (light-bake.ts), or are small soft shades without one; `glow` is a soft pool.
  * - flat (`flatPaint`): the old one-pixel-per-`UNIT` blocks in solid colours. Nobody sees it; the
  *   seasonal decor reads its pixels to find bare floor and wall (season-decor.ts).
  */
 
 import { celPair, celShade, rimOf, type CelFill } from "./cel";
 import { onCanvasReset } from "./canvas-reset";
+import { softOval } from "./light-cast";
 
 export type Palette = {
   floorA: string;
@@ -294,22 +296,36 @@ export type Paint = {
   shape(box: Box, fill: Fill, draw: (path: PathPen) => void, lift?: number): void;
   /** Lines: grain, seams, stitching. Rich build only. */
   stroke(colour: string, width: number, draw: (path: PathPen) => void, dash?: readonly number[]): void;
-  /** A flat dark oval where a thing meets the floor. Rich build only. */
+  /** A soft dark oval where a thing meets the floor. Rich build only. */
   contact(cx: number, cy: number, rx: number, ry: number, alpha?: number): void;
-  /** A hard drop shadow for a box standing `lift` units high. */
+  /** The shadow of a box standing `lift` units high. */
   shadow(x: number, y: number, w: number, h: number, lift?: number): void;
+  /** The shadow of something round held up `height` over the floor on a trunk at (`cx`, `footY`): a tree's crown. */
+  crown?(cx: number, footY: number, height: number, rx: number, ry: number): void;
   /** A pool of lamp light, added after the room's colour grade so it stays warm. Rich build, lamps on. */
   glow(cx: number, cy: number, r: number, colour: string, alpha: number, squash?: number): void;
   /** Paints `body` clipped to the path `draw` traces (rich build); other builds just paint it. */
   clip(draw: (path: PathPen) => void, body: () => void): void;
   /** Rich build only: paints `draw` once into a cached sprite and copies it (see `stamp`). */
   sprite?(key: string, x: number, y: number, w: number, h: number, draw: SpriteDraw, zoom?: number): void;
+  /** Notes where something with live parts was painted, for whoever draws those parts (prop-green.ts). Recording build only. */
+  mark?(kind: string, x: number, y: number): void;
   readonly rich: boolean;
   /** Device pixels per lobby unit, for snapping edges to whole pixels. */
   readonly scale: number;
   readonly light: Light;
   /** Lamps are lit: dusk to dawn, or always in a room without windows. */
   readonly lampsOn: boolean;
+};
+
+/**
+ * Where a room's shadows go when its light is known (light-bake.ts `stillShadows`). `box` says
+ * whether it took the shadow; if not (a thing on the wall, a part of a thing) it is a small soft drop.
+ */
+export type ShadowHook = {
+  box(box: Box, lift: number, round: boolean): boolean;
+  contact(cx: number, cy: number, rx: number, ry: number, alpha: number): void;
+  crown: (cx: number, footY: number, height: number, rx: number, ry: number) => void;
 };
 
 /** Paints a sprite with its top-left corner at (`ox`, `oy`). */
@@ -388,8 +404,8 @@ export function flatPaint(ctx: CanvasRenderingContext2D, unit: number): Paint {
 /** What a recording painter saw, for tests: the call and its box in units. */
 export type PaintCall = { op: string; x: number; y: number; w: number; h: number; fill: string };
 
-/** A painter that records boxes instead of drawing, for tests. */
-export function recordingPaint(out: PaintCall[], rich = true): Paint {
+/** A painter that records boxes instead of drawing; `mark` hears what the painters note (see `Paint.mark`). */
+export function recordingPaint(out: PaintCall[], rich = true, mark?: Paint["mark"]): Paint {
   const at = (op: string) => (x: number, y: number, w: number, h: number, fill: Fill) =>
     out.push({ op, x, y, w, h, fill: solidOf(fill) });
   return Object.assign(at("p"), {
@@ -405,6 +421,7 @@ export function recordingPaint(out: PaintCall[], rich = true): Paint {
     glow: (cx: number, cy: number, r: number, colour: string) =>
       out.push({ op: "glow", x: cx - r, y: cy - r, w: r * 2, h: r * 2, fill: colour }),
     clip: (_draw: (path: PathPen) => void, body: () => void) => body(),
+    mark,
     rich,
     scale: 1,
     light: OVERHEAD,
@@ -420,6 +437,8 @@ export type RichOptions = {
   scale: number;
   light?: Light;
   lampsOn?: boolean;
+  /** Takes the shadows (light-bake.ts); without it they are small soft drops. */
+  shadows?: ShadowHook;
 };
 
 /** A rich painter and `flush`, which paints the queued lamp light (call it after the colour grade). */
@@ -469,12 +488,20 @@ export function richPaint(ctx: CanvasRenderingContext2D, options: RichOptions): 
     return c.kind === "step" && c.dark ? { lit: c.lit, dark: c.dark } : null;
   };
 
-  const shadow = (x: number, y: number, w: number, h: number, lift = 4, alpha = 0.16) => {
-    const s = castShadow({ x, y, w, h }, lift, light, alpha);
-    ctx.fillStyle = `rgba(36,22,60,${s.a})`;
-    ctx.beginPath();
-    ctx.roundRect(s.x, s.y, s.w, s.h, Math.min(s.r, s.w / 2, s.h / 2));
-    ctx.fill();
+  const { shadows } = options;
+  const shadow = (x: number, y: number, w: number, h: number, lift = 4, round = false) => {
+    if (shadows?.box({ x, y, w, h }, lift, round)) return;
+    // In a lit room what is left hangs on the wall or is part of something: a short drop.
+    const s = castShadow({ x, y, w, h }, shadows ? Math.min(lift, 3) : lift, shadows ? OVERHEAD : light);
+    ctx.fillStyle = `rgba(36,22,60,${s.a * 0.36})`;
+    // Three faint steps outwards: a soft edge without a blur.
+    for (const d of [-0.8, 0.4, 1.6]) {
+      ctx.beginPath();
+      const sw = Math.max(0, s.w + d * 2);
+      const sh = Math.max(0, s.h + d * 2);
+      ctx.roundRect(s.x - d, s.y - d, sw, sh, Math.min(s.r + d, sw / 2, sh / 2));
+      ctx.fill();
+    }
   };
 
   const roundPath = (x: number, y: number, w: number, h: number, r: Radius) => {
@@ -529,7 +556,7 @@ export function richPaint(ctx: CanvasRenderingContext2D, options: RichOptions): 
     ellipse: (cx: number, cy: number, rx: number, ry: number, fill: Fill, lift?: number) => {
       // A faint white oval is a gloss highlight; the cel look has none.
       if (typeof fill === "string" && GLOSS.test(fill)) return;
-      if (lift) shadow(cx - rx, cy - ry, rx * 2, ry * 2, lift);
+      if (lift) shadow(cx - rx, cy - ry, rx * 2, ry * 2, lift, true);
       const step = Math.min(rx, ry) >= 1.5 ? stepOf(fill, false) : null;
       ctx.fillStyle = step ? step.dark : style(fill, cx - rx, cy - ry, rx * 2, ry * 2, false);
       ctx.beginPath();
@@ -573,25 +600,25 @@ export function richPaint(ctx: CanvasRenderingContext2D, options: RichOptions): 
       if (dash) ctx.setLineDash([]);
     },
     contact: (cx: number, cy: number, rx: number, ry: number, alpha = 0.28) => {
-      // A hard flat oval of cool shade, a little smaller than the old soft blob reached.
-      ctx.fillStyle = `rgba(36,22,60,${alpha * 0.62})`;
-      ctx.beginPath();
-      ctx.ellipse(cx, cy, rx * 0.8, ry * 0.8, 0, 0, Math.PI * 2);
-      ctx.fill();
+      shadows?.contact(cx, cy, rx, ry, alpha);
+      softOval(ctx, cx, cy, rx * 0.8, ry * 0.8, alpha * 0.85);
     },
+    crown: shadows?.crown,
     shadow: (x: number, y: number, w: number, h: number, lift = 4) => shadow(x, y, w, h, lift),
     glow: (cx: number, cy: number, r: number, colour: string, alpha: number, squash = 0.6) => {
-      if (!options.lampsOn) return;
+      // By day a lamp hardly shows beside the windows.
+      const a = alpha * (options.lampsOn ? 0.55 : 0.16);
       glows.push(() => {
-        // One hard-edged pool of light, no falloff blur.
         ctx.save();
         ctx.globalCompositeOperation = "screen";
         ctx.translate(cx, cy);
         ctx.scale(1, squash);
-        ctx.fillStyle = rgba(colour, alpha * 0.18);
-        ctx.beginPath();
-        ctx.arc(0, 0, r * 0.55, 0, Math.PI * 2);
-        ctx.fill();
+        const pool = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
+        pool.addColorStop(0, rgba(colour, a));
+        pool.addColorStop(0.4, rgba(colour, a * 0.45));
+        pool.addColorStop(1, rgba(colour, 0));
+        ctx.fillStyle = pool;
+        ctx.fillRect(-r, -r, r * 2, r * 2);
         ctx.restore();
       });
     },
@@ -638,68 +665,8 @@ export function richPaint(ctx: CanvasRenderingContext2D, options: RichOptions): 
 // Shared props
 // ---------------------------------------------------------------------------------------------
 
-const LEAVES = ["#2f7d4a", "#3f8f5a", "#4fa66b", "#5cb878"];
-
-/** Leaves fanned out from a pot's rim. */
-function leaves(p: Paint, x: number, y: number, count: number, length: number, spread: number) {
-  for (let i = 0; i < count; i++) {
-    const angle = -Math.PI / 2 + (i / (count - 1) - 0.5) * spread;
-    const len = length * (0.75 + hash(i, x) * 0.4);
-    const tipX = x + Math.cos(angle) * len;
-    const tipY = y + Math.sin(angle) * len;
-    const nx = -Math.sin(angle) * len * 0.22;
-    const ny = Math.cos(angle) * len * 0.22;
-    const midX = x + Math.cos(angle) * len * 0.5;
-    const midY = y + Math.sin(angle) * len * 0.5;
-    const colour = LEAVES[i % LEAVES.length]!;
-    p.shape(
-      { x: Math.min(x, tipX) - 6, y: Math.min(y, tipY), w: Math.abs(tipX - x) + 12, h: Math.abs(tipY - y) + 2 },
-      { v: [shade(colour, 0.12), shade(colour, -0.1)] },
-      (c) => {
-        c.moveTo(x, y);
-        c.quadraticCurveTo(midX + nx, midY + ny, tipX, tipY);
-        c.quadraticCurveTo(midX - nx, midY - ny, x, y);
-      },
-    );
-  }
-}
-
-/** A round terracotta pot whose rim sits at `y`. */
-function pot(p: Paint, x: number, y: number, half: number, height: number) {
-  p.contact(x, y + height, half * 1.5, 5, 0.32);
-  p.shape({ x: x - half, y, w: half * 2, h: height }, { h: ["#8e4f2c", "#c27a48", "#7d4426"] }, (c) => {
-    c.moveTo(x - half, y + 2);
-    c.lineTo(x + half, y + 2);
-    c.lineTo(x + half * 0.72, y + height);
-    c.quadraticCurveTo(x, y + height + 2, x - half * 0.72, y + height);
-    c.closePath();
-  });
-  p.box(x - half - 1.5, y, half * 2 + 3, 5, "#d08a55", 2.5);
-  p.ellipse(x, y + 1.5, half - 1, 2, "#3a2618");
-}
-
-export function plant(p: Paint, x: number, y: number) {
-  if (!p.rich) {
-    p(x - 10, y + 4, 20, 14, "#a0603a");
-    p(x - 14, y - 16, 28, 20, "#3f8f5a");
-    p(x - 8, y - 24, 16, 12, "#4fa66b");
-    return;
-  }
-  pot(p, x, y + 2, 11, 17);
-  leaves(p, x, y + 3, 7, 24, 2.6);
-}
-
-/** A tall leafy plant in a pot, for corners. */
-export function bigPlant(p: Paint, x: number, y: number) {
-  if (!p.rich) {
-    p(x - 12, y + 6, 24, 18, "#8a5a2b");
-    p(x - 20, y - 22, 40, 26, "#2f7d4a");
-    p(x - 8, y - 40, 16, 34, "#4fa66b");
-    return;
-  }
-  pot(p, x, y + 4, 13, 20);
-  leaves(p, x, y + 5, 9, 44, 2.2);
-}
+/** Potted plants live with the rest of the greenery (prop-green.ts); every room asks for them here. */
+export { bigPlant, plant } from "./prop-green";
 
 /**
  * A rug: a border, a field and a centre in `colours[0..2]`, with dashed stitching in `colours[3]`
@@ -713,7 +680,9 @@ export function rug(p: Paint, x: number, y: number, w: number, h: number, colour
     p(x + 20, y + 20, w - 40, h - 40, centre);
     return;
   }
-  p.box(x, y, w, h, edge, r, 1.5);
+  // Its thickness, with the rug's own round corners.
+  p.box(x - 0.6, y + 1, w + 1.8, h + 1.8, "rgba(36,22,60,0.2)", r);
+  p.box(x, y, w, h, edge, r);
   p.box(x + 7, y + 7, w - 14, h - 14, field, Math.max(2, r - 4));
   p.box(x + 16, y + 16, w - 32, h - 32, { v: [shade(centre, 0.03), shade(centre, -0.03)] }, Math.max(2, r - 8));
   p.stroke(
@@ -724,18 +693,44 @@ export function rug(p: Paint, x: number, y: number, w: number, h: number, colour
   );
 }
 
-/** A little stack of wooden crates. */
+/** A nailed crate: its planked lid on top, the braced front below. */
 export function crate(p: Paint, x: number, y: number, w = 40, h = 32) {
-  p.box(x, y, w, h, { v: ["#c99a68", "#b07b4f", "#94643c"] }, 2, 4);
-  p.box(x, y, w, 6, "#d4a776", [2, 2, 0, 0]);
-  p.rect(x + 2, y + 8, w - 4, 2, "#8a5a2b");
-  p.rect(x + 2, y + h - 8, w - 4, 2, "#8a5a2b");
-  p.rect(x + 4, y + 8, 3, h - 12, "#8a5a2b");
-  p.rect(x + w - 7, y + 8, 3, h - 12, "#8a5a2b");
-  p.stroke("rgba(90,50,20,0.25)", 1.4, (c) => {
-    c.moveTo(x + 7, y + 10);
-    c.lineTo(x + w - 7, y + h - 10);
+  p.shadow(x, y, w, h, 6);
+  const wood = "#c39460";
+  const d = Math.min(11, h * 0.34);
+  const front = celShade(wood, 0.16);
+  p.box(x, y, w, h, front, 1.6);
+  p.box(x + w - 2, y + d, 2, h - d, celShade(front, 0.24), 1);
+  // Front planks, posts and the brace.
+  p.stroke(rgba(shade(front, -0.26), 0.7), 0.9, (c) => {
+    for (let i = 1; i < 3; i++) {
+      const py = y + d + ((h - d) * i) / 3;
+      c.moveTo(x + 2, py);
+      c.lineTo(x + w - 2, py);
+    }
   });
+  p.shape({ x, y: y + d, w, h: h - d }, celShade(front, 0.12), (c) => {
+    c.moveTo(x + 5, y + h - 3);
+    c.lineTo(x + w - 10, y + d + 3);
+    c.lineTo(x + w - 5, y + d + 3);
+    c.lineTo(x + 10, y + h - 3);
+    c.closePath();
+  });
+  for (const px of [x, x + w - 5]) {
+    p.box(px, y + d, 5, h - d, shade(front, 0.05), 0.8);
+    for (const ny of [y + d + 3, y + h - 3]) p.ellipse(px + 2.5, ny, 0.7, 0.7, "#6b4a30");
+  }
+  p.rect(x, y + h - 3, w, 3, shade(front, 0.02));
+  // The lid.
+  p.box(x - 1, y, w + 2, d + 1.4, celShade(wood, 0.3), 1.4);
+  p.box(x - 1, y, w + 2, d, shade(wood, 0.06), 1.4);
+  p.stroke(rgba(shade(wood, -0.24), 0.6), 0.8, (c) => {
+    for (let i = 1; i < 4; i++) {
+      c.moveTo(x + (w * i) / 4, y + 0.8);
+      c.lineTo(x + (w * i) / 4, y + d - 0.8);
+    }
+  });
+  p.rect(x + 1, y + 0.5, w - 2, 0.8, "rgba(255,255,255,0.38)");
 }
 
 /** The pipe-shop parts the lobby's posters show. */
@@ -943,27 +938,4 @@ export function fireplace(p: Paint) {
   // The fire lights the hearth and the floor in front of it at night.
   p.glow(O.x + O.w / 2, 104, 34, "#ff9a3c", 0.55, 0.6);
   p.glow(O.x + O.w / 2, 140, 96, "#ff9a3c", 0.32, 0.5);
-}
-
-/** A bean bag seen from the front: a soft sack with a dent where you sit, a seam and a sheen. */
-export function beanBag(p: Paint, x: number, y: number, colour: string) {
-  if (!p.rich) {
-    p(x - 24, y - 12, 48, 30, colour);
-    return;
-  }
-  p.contact(x, y + 15, 32, 8, 0.34);
-  p.shape({ x: x - 30, y: y - 22, w: 60, h: 40 }, { v: [shade(colour, 0.16), colour, shade(colour, -0.18)] }, (c) => {
-    c.moveTo(x - 27, y + 12);
-    c.bezierCurveTo(x - 34, y - 6, x - 22, y - 23, x, y - 22);
-    c.bezierCurveTo(x + 22, y - 23, x + 34, y - 6, x + 27, y + 12);
-    c.bezierCurveTo(x + 16, y + 19, x - 16, y + 19, x - 27, y + 12);
-    c.closePath();
-  });
-  // The seat's dent and the bag's back rising behind it.
-  p.ellipse(x, y + 1, 17, 8, { v: [shade(colour, -0.12), shade(colour, -0.02)] });
-  p.ellipse(x - 9, y - 14, 9, 3.4, "rgba(255,255,255,0.2)");
-  p.stroke(rgba(shade(colour, -0.3), 0.45), 0.9, (c) => {
-    c.moveTo(x - 24, y + 8);
-    c.quadraticCurveTo(x, y + 15, x + 24, y + 8);
-  });
 }

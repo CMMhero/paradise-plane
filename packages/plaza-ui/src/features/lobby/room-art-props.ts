@@ -1,4 +1,6 @@
 import type { RoomObject } from "@plaza/contracts";
+import { openLaptop } from "./prop-desk";
+import { rod } from "./prop-kit";
 import { pullupAt } from "./gym-geometry";
 import { shade, type Fill, type Paint, type Radius } from "./room-art-kit";
 import { paintDirectory, paintReception } from "./room-art-ground";
@@ -147,12 +149,19 @@ const pullup: Painter = (p, o) => {
 // Games
 // ---------------------------------------------------------------------------------------------
 
+/** The two near legs of a games table and the rail between them. */
+function tableLegs(p: Paint, left: number, right: number, top: number, h: number, colour = "#40464c") {
+  p.rect(left, top + h * 0.45, right - left + 5, 2, shade(colour, -0.08));
+  for (const lx of [left, right]) {
+    p.box(lx, top, 5, h, hz(shade(colour, 0.08), shade(colour, -0.06)), 1.2);
+    p.box(lx - 1, top + h - 2.4, 7, 2.8, INK, 1.2);
+  }
+}
+
 const pingpong: Painter = (p, { x, y, w, h }) => {
-  foot(p, x + 6, y + h + 2, w - 12, 7, 0.34);
-  p.shadow(x, y, w, h, 5);
-  // Legs peeking out under the top.
-  p.box(x + 10, y + h - 2, 5, 6, lit("#40464c"), 2);
-  p.box(x + w - 15, y + h - 2, 5, 6, lit("#40464c"), 2);
+  foot(p, x + 6, y + h + 13, w - 12, 7, 0.34);
+  // The near legs and their rail, on castors.
+  tableLegs(p, x + 12, x + w - 17, y + h - 2, 15);
   p.box(x, y, w, h, v("#2f8a63", "#1f6f50"), 4);
   p.box(x + 2, y + 2, w - 4, h - 4, v("#36a676", "#2a9468", "#23855c"), 3);
   // White edge lines and the centre line.
@@ -170,8 +179,8 @@ const pingpong: Painter = (p, { x, y, w, h }) => {
 };
 
 const foosball: Painter = (p, { x, y, w, h }) => {
-  foot(p, x + 4, y + h + 2, w - 8, 6, 0.34);
-  p.shadow(x, y, w, h, 5);
+  foot(p, x + 4, y + h + 13, w - 8, 6, 0.34);
+  tableLegs(p, x + 6, x + w - 11, y + h - 2, 15, WOOD_DARK);
   p.box(x, y, w, h, v(WOOD_LIGHT, WOOD, WOOD_DARK), 5);
   gloss(p, x, y, w, 3, 5, 0.3);
   p.box(x + 5, y + 5, w - 10, h - 10, v("#4aa266", "#3f8f5a", "#357d4d"), 3);
@@ -209,8 +218,13 @@ const remote: Painter = (p, { x, y, w, h }) => {
 };
 
 const piano: Painter = (p, { x, y, w, h }) => {
-  foot(p, x + 4, y + h + 1, w - 8, 4, 0.32);
-  p.shadow(x, y, w, h, 3);
+  foot(p, x + 10, y + h + 13, w - 20, 5, 0.32);
+  // It stands on a crossed frame.
+  for (const [a, b] of [
+    [x + 22, x + w - 26],
+    [x + w - 26, x + 22],
+  ] as const)
+    rod(p, a, y + h - 2, b, y + h + 13, 2.6, "#4d555c");
   p.box(x, y, w, h, v("#2b2b31", "#18181c"), 4);
   gloss(p, x, y, w, 2.5, 4, 0.18);
   // Panel: an LCD, two knobs and a speaker slot (the power LED breathes live).
@@ -433,16 +447,8 @@ const globe: Painter = (p, { x, y, w, h }) => {
 
 const laptop: Painter = (p, { x, y, w, h }) => {
   p.contact(x + w / 2, y + h, w * 0.6, 2.5, 0.32);
-  // The base with its keyboard, then the open lid (its screen is drawn live).
-  p.box(x, y + h * 0.62, w, h * 0.38, v("#d5dadd", "#a9b1b8"), [1, 1, 2, 2]);
-  p.stroke(dark(0.3), 0.5, (c) => {
-    for (let ky = y + h * 0.7; ky < y + h * 0.9; ky += 1.4) {
-      c.moveTo(x + 2.5, ky);
-      c.lineTo(x + w - 2.5, ky);
-    }
-  });
-  p.box(x + w / 2 - 3, y + h * 0.9, 6, 1.2, dark(0.25), 0.6);
-  p.box(x + 0.5, y, w - 1, h * 0.62, v("#3a3f46", "#22262b"), [2, 2, 0.5, 0.5]);
+  // Its screen is drawn live (laptop-draw.ts).
+  openLaptop(p, x, y, w, h, null);
 };
 
 const mailbox: Painter = (p, { x, y, w, h }) => {

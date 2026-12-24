@@ -1,6 +1,8 @@
 import { onFurniture } from "./room-art-props";
 import {
+  CAFE_TABLES,
   doorSide,
+  LIBRARY_STACKS,
   type LobbyRoomDef,
   type LobbyRoomId,
   type RoomDoor,
@@ -12,7 +14,6 @@ import {
   hash,
   mix,
   OVERHEAD,
-  beanBag,
   fireplace,
   plant,
   recordingPaint,
@@ -29,6 +30,29 @@ import {
   type Palette,
 } from "./room-art-kit";
 import { celShade } from "./cel";
+import { paintSeat } from "./prop-seats";
+import { bookcase, cafeTable, espressoMachine, floorLamp, tableLamp, teaCup, woodTable } from "./prop-appliances";
+import { arcadeCabinet, barCounter, counterRadio, cupStack, sideTable } from "./prop-furniture";
+import { PINE } from "./prop-kit";
+import { workDesk } from "./prop-desk";
+import type { GreenMark } from "./prop-green";
+import {
+  baseOf,
+  ceilingGrid,
+  formOf,
+  heightOf,
+  lampCast,
+  lampFrom,
+  onPole,
+  panesOf,
+  seatHeight,
+  sunOf,
+  type Cast,
+  type Caster,
+  type Lamp,
+  type Pane,
+} from "./light";
+import { decorCaster, FLAT, stillShadows, type StillLight } from "./light-bake";
 import {
   OUTDOOR,
   paintObject,
@@ -50,6 +74,7 @@ import {
 } from "./room-art-rooms";
 import { MUSHOLLA_GRADE, MUSHOLLA_PALETTE, paintMusholla } from "./room-art-musholla";
 import { ANNEX_DECOR, ANNEX_FLOORS, ANNEX_GRADE, ANNEX_PALETTES, ANNEX_WALL_FEATURES } from "./room-art-annex";
+import { snakePlanter } from "./room-art-site";
 import { skyAt, type Sky, type Weather } from "./sky";
 import { objectReach, topDoorFrames } from "./wall-slots";
 
@@ -94,7 +119,7 @@ const FLOORS: Record<Exclude<LobbyRoomId, "garden">, FloorStyle> = {
   musholla: "tiles",
 };
 
-/** Floors that shine: the sun through a window leaves a reflection streak on them (world-fx.ts). */
+/** Floors that shine: a sunny window is mirrored in them (light-bake.ts). */
 export const GLOSSY_FLOORS: ReadonlySet<LobbyRoomId> = new Set(["hallway", "cafe", "pantry", "warehouse"]);
 
 /** Each room's own colour grade, laid over the whole room: warm wood rooms, cool work rooms. */
@@ -165,17 +190,170 @@ function computeWindows(room: LobbyRoomDef): WindowRect[] {
 /** Whether the time of day reaches the room: outdoors, or through windows. Others keep steady light. */
 export const roomHasSky = (room: LobbyRoomDef): boolean => OUTDOOR.has(room.id) || windowsOf(room).length > 0;
 
-/** Where the room's shadows fall: away from the sun by day in a room with sky, else straight down from the ceiling lights. */
+/** Where a painter that asks (`p.light`) finds the light: the sun outdoors, else the ceiling lights. */
 export function lightOf(room: LobbyRoomDef, sky: Sky): Light {
-  if (!roomHasSky(room) || sky.sunStrength <= 0.05) return OVERHEAD;
-  const reach = OUTDOOR.has(room.id) ? 1 : 0.55;
-  const len = Math.min(1.6, sky.shadowLength) * reach * sky.sunStrength;
-  return { dx: sky.sunDir.x * len, dy: 0.7 + len * 0.3, strength: sky.sunStrength };
+  if (!OUTDOOR.has(room.id) || sky.sunStrength <= 0.05) return OVERHEAD;
+  const sun = sunOf(sky);
+  return { dx: sun.x, dy: sun.y, strength: sun.strength };
 }
 
-const BOOKS = ["#c0392b", "#2e86c1", "#27ae60", "#f1c40f", "#8e44ad", "#e67e22", "#16a085"];
+/** What the light model needs to know of a room, read from its data and its painters (never per frame). */
+export type LightPlan = {
+  /** Panes of the windows, and where their wall meets the floor. */
+  panes: readonly Pane[];
+  floor: number;
+  /** Every lamp the art lights and every glowing thing; ceiling lights where it hangs none. */
+  lamps: readonly Lamp[];
+  /** Everything that stands on the floor. */
+  casters: readonly Caster[];
+};
+
+/** Things that glow by themselves and have no lamp light in their art, by kind or bind. */
+const GLOWING: Readonly<Record<string, { colour: string; r: number; power: number }>> = {
+  tv: { colour: "#8ec5ff", r: 62, power: 0.4 },
+  screen: { colour: "#a9d2ff", r: 56, power: 0.3 },
+  terminal: { colour: "#8fe0c0", r: 40, power: 0.3 },
+  aquarium: { colour: "#6fd3ff", r: 58, power: 0.42 },
+  meetingscreen: { colour: "#a9d2ff", r: 90, power: 0.36 },
+  coffee: { colour: "#ffb066", r: 26, power: 0.25 },
+  microwave: { colour: "#ffb066", r: 24, power: 0.25 },
+  fingerprint: { colour: "#63d2f7", r: 26, power: 0.22 },
+  facescan: { colour: "#8fd8f2", r: 34, power: 0.28 },
+  filter: { colour: "#bfe6f7", r: 40, power: 0.3 },
+  espresso: { colour: "#ffd89a", r: 40, power: 0.3 },
+};
+
+const LIGHT_PLANS = new WeakMap<LobbyRoomDef, LightPlan>();
+export function lightPlan(room: LobbyRoomDef): LightPlan {
+  let plan = LIGHT_PLANS.get(room);
+  if (!plan) LIGHT_PLANS.set(room, (plan = planLight(room)));
+  return plan;
+}
+
+function planLight(room: LobbyRoomDef): LightPlan {
+  const floor = room.walk.minY - 26;
+  const lamps: Lamp[] = [];
+  const casters: Caster[] = [];
+  const outdoor = OUTDOOR.has(room.id);
+  const add = (c: Caster | null) => {
+    if (c) casters.push(c);
+  };
+  const decorBox = (box: Caster["box"], lift: number | undefined, round = false) => {
+    if (lift && lift >= FLAT && (outdoor || box.y + box.h > floor + 3)) add(decorCaster(box, lift, round, outdoor));
+  };
+  const listen = (standing: boolean): Paint => {
+    const plain = recordingPaint([]);
+    const block = ((x, y, w, h, fill) => {
+      if (standing && fill === SHADOW) decorBox({ x: x - 3, y: y - 4, w, h }, 5);
+    }) as Paint;
+    return Object.assign(block, plain, {
+      box: (x, y, w, h, _fill, _r, lift) => standing && decorBox({ x, y, w, h }, lift),
+      ellipse: (cx, cy, rx, ry, _fill, lift) =>
+        standing && decorBox({ x: cx - rx, y: cy - ry, w: rx * 2, h: ry * 2 }, lift, true),
+      shape: (box, _fill, _draw, lift) => standing && decorBox(box, lift),
+      shadow: (x, y, w, h, lift = 4) => standing && decorBox({ x, y, w, h }, lift),
+      glow: (cx, cy, r, colour, alpha) => void lamps.push(lampFrom(cx, cy, r, colour, alpha)),
+    } satisfies Partial<Paint>);
+  };
+  decor[room.id](listen(true), room, PALETTES[room.id], windowBoxes(room));
+  for (const object of room.objects) {
+    const before = lamps.length;
+    paintObject(listen(false), object);
+    for (const c of castersOf(room, { object }, floor)) add(c);
+    const glows = GLOWING[object.bind ?? ""] ?? GLOWING[object.kind];
+    // A whiteboard and a notice board do not shine.
+    const dull = object.variant === "whiteboard" || object.variant === "board";
+    if (glows && !dull && lamps.length === before)
+      lamps.push({
+        ...lampFrom(
+          object.x + object.w / 2,
+          object.y + object.h * 0.8,
+          Math.min(88, glows.r + object.w * 0.2),
+          glows.colour,
+          glows.power,
+        ),
+        ceiling: false,
+      });
+  }
+  room.seats.forEach((seat, i) => {
+    seatFurniture(listen(false), seat, room, i);
+    for (const c of castersOf(room, { seat }, floor)) add(c);
+  });
+  if (!outdoor && !lamps.some((lamp) => lamp.ceiling)) lamps.push(...ceilingGrid(room));
+  return { panes: windowsOf(room).flatMap((win) => panesOf(win, floor)), floor, lamps, casters };
+}
+
+/** The shadows one object or seat throws, from its own footprint and the height of its kind. */
+function castersOf(room: LobbyRoomDef, item: { object: RoomObject } | { seat: Seat }, floor: number): Caster[] {
+  const wall = OUTDOOR.has(room.id) ? -Infinity : floor + 3;
+  const stand = (box: Caster["box"], height: number, round = false): Caster[] =>
+    height < 3 || box.y + box.h <= wall ? [] : [{ box, base: baseOf(box, height), height, round }];
+  if ("object" in item) {
+    const { object } = item;
+    if (onFurniture(object)) return [];
+    const { x, y, w, h } = object;
+    const [whole] = stand({ x, y, w, h }, heightOf(object));
+    if (!whole) return [];
+    if (!onPole(object)) return [{ ...whole, form: formOf(object) }];
+    return [{ ...whole, base: { x: x + w * 0.3, y: y + h - w * 0.2, w: w * 0.4, h: w * 0.2 }, round: true }];
+  }
+  const { seat } = item;
+  if (room.id === "musholla") return [];
+  if (seat.kind === "podium") return [];
+  const height = seatHeight(seat.kind);
+  const chair = { x: seat.x - 12, y: seat.y - 8, w: 24, h: 22 };
+  if (seat.kind === "desk")
+    return [...stand({ x: seat.x - 34, y: deskTop(seat), w: 68, h: 38 }, height), ...stand(chair, 14, true)];
+  // Its own art says how big it is, whatever it is drawn as.
+  const calls: PaintCall[] = [];
+  seatFurniture(recordingPaint(calls), seat, room, room.seats.indexOf(seat));
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  for (const c of calls) {
+    if (c.op === "contact" || c.op === "glow" || c.fill === SHADOW) continue;
+    x0 = Math.min(x0, c.x);
+    y0 = Math.min(y0, c.y);
+    x1 = Math.max(x1, c.x + c.w);
+    y1 = Math.max(y1, c.y + c.h);
+  }
+  return x1 - x0 < 8
+    ? []
+    : stand({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 }, height, x1 - x0 < 34).map((c) => ({
+        ...c,
+        // Slung in the air, or a plank on legs with a back.
+        form: seat.kind === "hammock" ? "table" : seat.kind === "bench" && room.id !== "cafe" ? "bench" : "solid",
+      }));
+}
+
+/** The still shadows' light: the sun over an outdoor room (an even grey sky without it), the lamps indoors. */
+function stillLight(room: LobbyRoomDef, sky: Sky): StillLight {
+  const { width, height } = room.size;
+  const plan = lightPlan(room);
+  if (OUTDOOR.has(room.id)) {
+    const sun = sunOf(sky);
+    const k = sun.strength;
+    const s = Math.min(1, k * 1.6);
+    const v: Cast = { x: sun.x * s, y: sun.y * s + 0.28 * (1 - s), strength: 0.45 + 0.55 * k };
+    return {
+      at: (_x, _y, out) => Object.assign(out, v),
+      wall: -Infinity,
+      floor: { x: 0, y: 0, w: width, h: height },
+      shade: 0.3,
+      soft: 6 + (1 - k) * 4,
+    };
+  }
+  return {
+    at: (x, y, out) => lampCast(plan.lamps, x, y, 1, out),
+    wall: plan.floor,
+    floor: { x: 14, y: plan.floor, w: width - 28, h: height - plan.floor },
+    shade: 0.27,
+    soft: 6,
+  };
+}
+
 const WARM = "#ffcf7a";
-const BEAN_BAGS = ["#e2b04a", "#e07a5f", "#6fae8a", "#8b7fe0", "#4f9fd6"];
 
 /** How far below a front-facing desk chair its desk top starts. */
 const DESK_FRONT_GAP = 24;
@@ -187,249 +365,78 @@ const DESK_FRONT_GAP = 24;
 export const deskTop = (seat: Pick<Seat, "y" | "facing">): number =>
   seat.facing === "down" ? seat.y + DESK_FRONT_GAP : seat.y - 58;
 
-function seatFurniture(p: Paint, seat: Seat, room: LobbyRoomId, index: number) {
+function seatFurniture(p: Paint, seat: Seat, room: LobbyRoomDef, index: number) {
   // The musholla's seats are sajadah, painted by the room's decor (room-art-musholla.ts).
-  if (room === "musholla") return;
+  if (room.id === "musholla") return;
+  if (!p.rich) return flatSeat(p, seat, room.id, index);
+  if (seat.kind === "desk") workDesk(p, seat.x, deskTop(seat), seat.facing === "down", room.id, index);
+  // Beds, hammocks and the presenter's spot are painted with the newer rooms.
+  if (!paintSeat(p, room, seat)) paintWorldSeat(p, seat, room.id, index);
+}
+
+/** The seats' flat build, which seasonal decor reads for bare floor. */
+function flatSeat(p: Paint, seat: Seat, room: LobbyRoomId, index: number) {
   const { x, y } = seat;
   switch (seat.kind) {
     case "desk": {
-      const screen = room === "library" ? "#3c64b1" : "#2f7d5b";
-      // A sitter facing down has the desk in front of them, below the chair (`deskTop`).
       const front = seat.facing === "down";
       const top = deskTop(seat);
-      if (!p.rich) {
-        p(x - 34, top + 6, 68, 6, SHADOW);
-        p(x - 34, top, 68, 32, "#a87b51");
-        p(x - 14, front ? top + 14 : top + 4, 22, front ? 6 : 16, front ? "#2b2f36" : "#cfd6dc");
-        p(x - 12, front ? y - 12 : y - 6, 24, 18, "#5b4636");
-        return;
-      }
-      if (room === "office") {
-        officeDesk(p, x, y, front);
-        return;
-      }
-      p.contact(x, top + 34, 42, 9, 0.3);
-      p.box(x - 34, top, 68, 30, { v: ["#c08e5e", "#a87b51", "#93683f"] }, 4, 6);
-      p.box(x - 34, top + 27, 68, 9, { v: ["#8a6240", "#6e4c30"] }, [0, 0, 4, 4]);
-      p.stroke("rgba(90,50,20,0.14)", 0.8, (c) => {
-        for (const gy of [top + 8, top + 17]) {
-          c.moveTo(x - 30, gy);
-          c.bezierCurveTo(x - 10, gy + 2, x + 10, gy - 2, x + 30, gy + 1);
-        }
-      });
-      if (front) {
-        // Keyboard on the sitter's side, the monitor's back and the lamp on the far edge.
-        p.box(x - 14, top + 3, 22, 5, "#e3e6ea", 1.5);
-        p.ellipse(x + 13, top + 6, 2.4, 3, "#55585e");
-        p.box(x - 15, top + 13, 24, 7, { v: ["#3a3f46", "#22262c"] }, 2, 2);
-        p.box(x - 5, top + 19, 8, 4, "#3a3f46", 1);
-        p.ellipse(x + 20, top + 22, 5, 2.5, "#55585e");
-        p.rect(x + 19, top + 10, 2, 12, "#6b6b6b");
-        p.shape({ x: x + 13, y: top + 4, w: 14, h: 8 }, { v: ["#fbe3a0", "#e6b84e"] }, (c) => {
-          c.moveTo(x + 15, top + 4);
-          c.lineTo(x + 25, top + 4);
-          c.lineTo(x + 28, top + 11);
-          c.lineTo(x + 12, top + 11);
-          c.closePath();
-        });
-        p.glow(x + 20, top + 12, 40, WARM, 0.32);
-      } else {
-        // Monitor on a stand, keyboard, and a desk lamp.
-        p.box(x - 5, top + 18, 8, 5, "#3a3f46", 1);
-        p.box(x - 15, top + 1, 24, 18, "#2b2f36", 3, 2);
-        p.box(x - 13, top + 3, 20, 13, { v: [shade(screen, 0.12), shade(screen, -0.1)] }, 2);
-        p.rect(x - 11, top + 6, 9, 1.5, "rgba(255,255,255,0.45)");
-        p.rect(x - 11, top + 9, 13, 1.5, "rgba(255,255,255,0.3)");
-        p.box(x - 14, top + 22, 22, 5, "#e3e6ea", 1.5);
-        p.ellipse(x + 17, top + 16, 5, 2.5, "#55585e");
-        p.rect(x + 16, top + 2, 2, 14, "#6b6b6b");
-        p.shape({ x: x + 10, y: top - 4, w: 14, h: 8 }, { v: ["#fbe3a0", "#e6b84e"] }, (c) => {
-          c.moveTo(x + 12, top - 4);
-          c.lineTo(x + 22, top - 4);
-          c.lineTo(x + 25, top + 3);
-          c.lineTo(x + 9, top + 3);
-          c.closePath();
-        });
-        p.glow(x + 17, top + 12, 40, WARM, 0.32);
-      }
-      // The chair the person sits on: its back behind them, above when they face us.
-      p.contact(x, y + 14, 16, 5, 0.3);
-      if (front) p.box(x - 11, y - 14, 22, 6, "#3e2f24", 3);
-      p.box(x - 12, y - 6, 24, 16, { v: ["#6e5644", "#5b4636", "#47362a"] }, 6, 2);
-      if (!front) p.box(x - 11, y + 8, 22, 6, "#3e2f24", 3);
+      p(x - 34, top + 6, 68, 6, SHADOW);
+      p(x - 34, top, 68, 32, "#a87b51");
+      p(x - 14, front ? top + 14 : top + 4, 22, front ? 6 : 16, front ? "#2b2f36" : "#cfd6dc");
+      p(x - 12, front ? y - 12 : y - 6, 24, 18, "#5b4636");
       return;
     }
     case "sofa": {
       const colour = room === "lounge" ? "#6688b3" : room === "library" ? "#9a5050" : "#3f8079";
       const dark = shade(colour, -0.1);
-      const light = shade(colour, 0.12);
-      if (!p.rich) {
-        if (seat.facing === "down") {
-          p(x - 28, y - 26, 56, 18, dark);
-          p(x - 28, y - 10, 56, 18, colour);
-        } else if (seat.facing === "up") {
-          p(x - 28, y - 4, 56, 16, colour);
-          p(x - 28, y + 10, 56, 16, dark);
-        } else {
-          p(x - 18, y - 24, 36, 44, colour);
-          p(seat.facing === "left" ? x + 10 : x - 26, y - 24, 16, 44, dark);
-        }
-        return;
-      }
-      // Bean bags are seats of the sofa kind, in a colour of their own.
-      if (seat.id.startsWith("beanbag")) {
-        const n = Number.parseInt(seat.id.slice(seat.id.lastIndexOf("-") + 1), 10) || index;
-        beanBag(p, x, y, BEAN_BAGS[(n - 1 + BEAN_BAGS.length) % BEAN_BAGS.length]!);
-        return;
-      }
       if (seat.facing === "down") {
-        p.contact(x, y + 12, 38, 10, 0.3);
-        p.box(x - 30, y - 28, 60, 22, { v: [light, dark] }, 9, 5);
-        p.box(x - 26, y - 12, 52, 21, { v: [light, colour, dark] }, 8);
-        p.rect(x - 22, y - 10, 44, 3, "rgba(255,255,255,0.14)");
-        for (const ax of [x - 32, x + 20]) p.box(ax, y - 24, 12, 34, { v: [light, dark] }, 6);
+        p(x - 28, y - 26, 56, 18, dark);
+        p(x - 28, y - 10, 56, 18, colour);
       } else if (seat.facing === "up") {
-        p.contact(x, y + 26, 38, 9, 0.32);
-        p.box(x - 26, y - 6, 52, 20, { v: [light, colour] }, 8);
-        p.box(x - 30, y + 8, 60, 19, { v: [light, colour, dark] }, 9, 4);
-        p.rect(x - 22, y + 10, 44, 2.5, "rgba(255,255,255,0.18)");
-        for (const ax of [x - 32, x + 20]) p.box(ax, y - 8, 12, 34, { v: [light, dark] }, 6);
+        p(x - 28, y - 4, 56, 16, colour);
+        p(x - 28, y + 10, 56, 16, dark);
       } else {
-        const back = seat.facing === "left" ? x + 8 : x - 24;
-        p.contact(x, y + 22, 28, 9, 0.3);
-        p.box(x - 21, y - 26, 42, 48, { v: [light, colour] }, 10, 5);
-        p.box(back, y - 28, 16, 52, { h: seat.facing === "left" ? [colour, dark] : [dark, colour] }, 8);
-        p.box(x - 21, y - 30, 42, 10, { v: [light, colour] }, 6);
-        p.box(x - 21, y + 14, 42, 10, { v: [colour, dark] }, 6);
+        p(x - 18, y - 24, 36, 44, colour);
+        p(seat.facing === "left" ? x + 10 : x - 26, y - 24, 16, 44, dark);
       }
       return;
     }
     case "stool":
-      if (!p.rich) {
-        p(x - 12, y - 4, 24, 12, "#c0392b");
-        return;
-      }
-      if (room === "cafe" && !seat.id.startsWith("stool")) {
-        cafeChair(p, x, y, seat.facing);
-        return;
-      }
-      p.contact(x, y + 14, 16, 5, 0.32);
-      p.box(x - 9, y + 3, 3, 12, "#4a382b", 1.5);
-      p.box(x + 6, y + 3, 3, 12, "#4a382b", 1.5);
-      p.ellipse(x, y + 1, 13, 8, { v: ["#ef6b5a", "#c0392b", "#8e2418"] });
-      p.ellipse(x - 4, y - 2, 5, 2, "rgba(255,255,255,0.3)");
+      p(x - 12, y - 4, 24, 12, "#c0392b");
       return;
     default:
-      // Benches, chairs, beds, hammocks and the presenter's spot.
       paintWorldSeat(p, seat, room, index);
   }
 }
 
-/**
- * The monitor office's desk, after the real one: a light wood top with a drawer pedestal, a big
- * monitor, keyboard and mouse, a desk phone and a little calendar, and a lime-green mesh chair.
- */
-function officeDesk(p: Paint, x: number, y: number, front: boolean) {
-  // The top's upper edge: above the chair, or below it when the sitter faces us (`deskTop`).
-  const t = front ? y + DESK_FRONT_GAP : y - 58;
-  p.contact(x, t + 36, 42, 9, 0.28);
-  p.box(x - 34, t, 68, 30, { v: ["#ecdcbc", "#dcc69e", "#c9b087"] }, 3, 5);
-  p.rect(x - 32, t + 1, 64, 1, "rgba(255,255,255,0.5)");
-  p.box(x - 34, t + 28, 68, 6, { v: ["#bfa57a", "#a88d62"] }, [0, 0, 3, 3]);
-  // Drawer pedestal on the right, under the top.
-  p.box(x + 14, t + 32, 18, 14, { v: ["#d9c49e", "#bda47a"] }, [0, 0, 2, 2]);
-  p.rect(x + 20, t + 37, 6, 1.4, "#8d959c");
-  if (front) {
-    // Keyboard and mouse on the sitter's side; the monitor's back, the phone and the calendar
-    // along the far edge.
-    p.box(x - 14, t + 3, 22, 5, { v: ["#4a4f58", "#2f333a"] }, 1.5);
-    p.ellipse(x + 12, t + 6, 2.4, 3, "#2f333a");
-    p.box(x - 17, t + 15, 28, 7, { v: ["#2a2f38", "#15181e"] }, 2.5, 2);
-    p.box(x - 5, t + 21, 8, 4, "#3a3f46", 1);
-    p.box(x + 16, t + 12, 12, 9, { v: ["#efe9da", "#d8d0bd"] }, 2);
-    p.box(x + 17, t + 13, 4, 7, "#c9c1ad", 1.5);
-    p.box(x + 17, t + 22, 10, 6, "#ffffff", 1);
-    p.rect(x + 17, t + 26, 10, 2, "#e5533d");
-  } else {
-    // Monitor, keyboard, mouse, phone and calendar.
-    p.box(x - 5, t + 17, 8, 5, "#3a3f46", 1);
-    p.box(x - 17, t, 28, 19, { v: ["#2a2f38", "#15181e"] }, 2.5, 2);
-    p.box(x - 15, t + 2, 24, 14, { v: ["#f4f7f5", "#dfe8e2"] }, 1.5);
-    p.rect(x - 15, t + 2, 24, 2.5, "#2f9e6e");
-    for (let r = 0; r < 4; r++) p.rect(x - 13, t + 6 + r * 2.6, 20, 0.8, "rgba(60,90,120,0.35)");
-    p.box(x - 14, t + 22, 22, 5, { v: ["#4a4f58", "#2f333a"] }, 1.5);
-    p.ellipse(x + 12, t + 24, 2.4, 3, "#2f333a");
-    p.box(x + 16, t + 6, 12, 9, { v: ["#efe9da", "#d8d0bd"] }, 2);
-    p.box(x + 17, t + 7, 4, 7, "#c9c1ad", 1.5);
-    p.box(x + 23, t + 12, 4, 2.4, "#9aa3ab", 0.8);
-    p.box(x + 17, t + 16, 10, 7, "#ffffff", 1);
-    p.rect(x + 17, t + 16, 10, 2, "#e5533d");
-  }
-  // Lime-green mesh chair; its back behind the sitter (above them when they face us).
-  p.contact(x, y + 15, 17, 5, 0.3);
-  if (front) p.box(x - 11, y - 14, 22, 6, { v: ["#3a3f46", "#25282d"] }, 3);
-  p.box(x - 13, y - 6, 26, 15, { v: ["#b8e04a", "#9ccc2e", "#7fae1c"] }, 7, 2);
-  p.stroke("rgba(40,70,0,0.25)", 0.6, (c) => {
-    for (let i = -9; i <= 9; i += 3) {
-      c.moveTo(x + i, y - 4);
-      c.lineTo(x + i, y + 7);
-    }
-  });
-  if (!front) p.box(x - 11, y + 8, 22, 6, { v: ["#3a3f46", "#25282d"] }, 3);
-}
-
-/** The cafe's chair, after the real one: a mint-green moulded seat and back on thin dark legs. */
-function cafeChair(p: Paint, x: number, y: number, facing: Seat["facing"]) {
-  const mint = "#8fd6bd";
-  const side = facing === "left" || facing === "right";
-  p.contact(x, y + 14, 15, 5, 0.3);
-  p.stroke("#3a3f46", 1.4, (c) => {
-    for (const [lx, ly] of [
-      [x - 9, y + 4],
-      [x + 9, y + 4],
-    ] as const) {
-      c.moveTo(lx, ly);
-      c.lineTo(lx + (lx < x ? -1 : 1), y + 15);
-    }
-  });
-  p.box(x - 12, y - 6, 24, 16, { v: [shade(mint, 0.08), mint, shade(mint, -0.1)] }, 7);
-  p.ellipse(x - 4, y - 2, 5, 1.6, "rgba(255,255,255,0.3)");
-  if (side) {
-    const bx = facing === "right" ? x - 15 : x + 9;
-    p.box(bx, y - 12, 6, 24, { h: [shade(mint, -0.06), shade(mint, -0.16)] }, 3);
-  } else p.box(x - 12, y + 7, 24, 7, { v: [shade(mint, -0.04), shade(mint, -0.18)] }, 3.5);
-}
-
-/** A cafe table, after the real one: a dark top with two place mats. */
-function cafeTable(p: Paint, x: number, y: number, w: number, h: number) {
-  p.contact(x + w / 2, y + h + 3, w * 0.6, 7, 0.3);
-  p.box(x, y, w, h, { v: ["#4a4f56", "#33373d", "#26292e"] }, 5, 4);
-  p.rect(x + 3, y + 1.5, w - 6, 1, "rgba(255,255,255,0.18)");
-  for (const mx of [x + 3, x + w / 2 + 1]) p.box(mx, y + 5, w / 2 - 4, h - 10, "#1f2226", 2);
-}
-
-/** A wooden table seen from above, with a contact shadow and a highlight along its near edge. */
+/** A wooden table with its things on it: `x`, `y`, `w`, `h` is its top. */
 function table(p: Paint, x: number, y: number, w: number, h: number, r = 8) {
-  if (!p.rich) {
-    p(x, y, w, h, "#8a5a2b");
-    p(x + 4, y + 4, w - 8, h - 8, "#b07b4f");
-    return;
-  }
-  p.contact(x + w / 2, y + h + 4, w * 0.6, 10, 0.3);
-  p.box(x, y, w, h, { v: ["#c08b5a", "#a8743f", "#7e5432"] }, r, 5);
-  p.box(x + 4, y + 2, w - 8, 3, "rgba(255,255,255,0.14)", 1.5);
+  if (p.rich) return woodTable(p, x, y, w, h, PINE, r);
+  p(x, y, w, h, "#8a5a2b");
+  p(x + 4, y + 4, w - 8, h - 8, "#b07b4f");
 }
 
-function bookRows(p: Paint, x: number, y: number, w: number) {
-  p.box(x, y, w, 64, { v: ["#7a5236", "#5e3f29"] }, 3, 3);
-  for (let row = 0; row < 3; row++) {
-    p.rect(x + 2, y + 2 + row * 20, w - 4, 18, "#3a2618");
-    for (let i = 0; i < 6; i++) {
-      const tall = 13 + hash(x + i, row) * 4;
-      p.box(x + 4 + i * 8, y + 2 + row * 20 + 18 - tall, 6, tall, BOOKS[(x / 8 + i + row * 3) % BOOKS.length]!, 1);
-    }
-    p.rect(x + 2, y + 19 + row * 20, w - 4, 2, "#8a6240");
+const bookRows = (p: Paint, x: number, y: number, w: number) => bookcase(p, { x, y, w, h: 64 }, "#6e4b32", 3, x);
+
+/** Timber laid into a tiled floor: plank floor in each box, one thin dark strip round the lot. */
+function woodZone(p: Paint, ...areas: { x: number; y: number; w: number; h: number }[]) {
+  for (const { x, y, w, h } of areas) p.rect(x - 4, y - 4, w + 8, h + 8, "#8a6240");
+  for (const area of areas) {
+    if (p.rich) woodFloor(p, area, { a: "#d8b285", b: "#cba271" });
+    else p(area.x, area.y, area.w, area.h, "#cba271");
   }
+}
+
+/** A low media bench under a TV, `y` its top: an oak top, two doors and an open shelf for the player. */
+function mediaBench(p: Paint, x: number, y: number, w: number) {
+  p.contact(x + w / 2, y + 29, w * 0.55, 6, 0.3);
+  p.box(x, y, w, 28, { v: ["#8a5a35", "#6a4024"] }, 3, 3);
+  p.box(x - 1, y - 2, w + 2, 7, { v: ["#c99a68", "#b07b4f"] }, 2);
+  const third = w / 3;
+  for (const dx of [x + 4, x + third * 2 + 2]) p.box(dx, y + 8, third - 6, 16, "#7a4e2c", 2);
+  p.box(x + third + 2, y + 8, third - 4, 16, "#2a1d14", 2);
+  p.box(x + third + 10, y + 15, third - 20, 6, "#15181e", 1.5);
 }
 
 const decor: Record<LobbyRoomId, DecorPainter> = {
@@ -439,27 +446,25 @@ const decor: Record<LobbyRoomId, DecorPainter> = {
   },
   lounge(p) {
     // The rug and coffee table, the fireplace, the arcade, the board-game table, bean bags, plants.
-    rug(p, 118, 192, 314, 264, ["#b85a50", "#d9776b", "#e8a17a", "#fff0d8"], 18);
-    table(p, 230, 290, 140, 56, 10);
+    rug(p, 134, 158, 332, 210, ["#b85a50", "#d9776b", "#e8a17a", "#fff0d8"], 18);
+    mediaBench(p, 216, 84, 168);
+    table(p, 230, 240, 140, 56, 10);
     if (p.rich) {
-      p.box(318, 306, 24, 16, "#3c64b1", 2);
-      p.rect(319, 307, 2, 14, "#f4efe6");
-      p.ellipse(266, 310, 7, 5, "#f4f1ea");
-      p.ellipse(266, 309, 5, 3.2, "#5a3018");
+      p.box(318, 256, 24, 16, "#3c64b1", 2);
+      p.rect(319, 257, 2, 14, "#f4efe6");
+      p.ellipse(266, 260, 7, 5, "#f4f1ea");
+      p.ellipse(266, 259, 5, 3.2, "#5a3018");
     }
     // Hearth rug, then the fireplace (room-art-kit.ts; the live fire is clipped to its firebox).
-    rug(p, 568, 194, 224, 116, ["#7a4a2a", "#a86a42", "#c08055", "#f2d08a"], 14);
+    rug(p, 552, 176, 256, 142, ["#7a4a2a", "#a86a42", "#c08055", "#f2d08a"], 14);
     fireplace(p);
+    // A dark mat under the arcade's stools, a games mat round the board-game table, a play mat for the bean bags.
+    rug(p, 928, 176, 256, 70, ["#2a2149", "#3a2f66", "#463a78", "#9ef0ff"], 10);
+    rug(p, 196, 566, 208, 150, ["#3f5a4a", "#4f7360", "#5d8570", "#e8f0d8"], 14);
+    rug(p, 926, 668, 308, 96, ["#5a4b86", "#6f5fa0", "#8272b5", "#f2e6ff"], 20);
     // Arcade cabinets.
     for (const x of [960, 1024, 1088, 1152]) {
-      p.contact(x, 186, 30, 8, 0.35);
-      p.box(x - 24, 100, 48, 84, { h: ["#2e2550", "#4b3d80", "#2a2149"] }, [10, 10, 4, 4], 4);
-      p.box(x - 18, 112, 36, 30, "#14102a", 4);
-      p.box(x - 16, 114, 32, 26, { v: ["#9ef0ff", "#4fb8e0"] }, 3);
-      p.box(x - 20, 146, 40, 14, { v: ["#3a2f66", "#221a40"] }, 3);
-      p.ellipse(x - 9, 152, 2.2, 2.2, "#111111");
-      p.ellipse(x + 4, 151, 2.3, 2.3, "#ff5a7a");
-      p.ellipse(x + 11, 154, 2.3, 2.3, "#ffd166");
+      arcadeCabinet(p, x, 100, 86, x / 64 - 15);
       p.glow(x, 150, 30, "#7ee0ff", 0.18, 0.8);
     }
     // Board-game table with a chess board.
@@ -467,17 +472,8 @@ const decor: Record<LobbyRoomId, DecorPainter> = {
     for (let i = 0; i < 4; i++)
       for (let j = 0; j < 3; j++) p.rect(284 + i * 8, 642 + j * 8, 8, 8, (i + j) % 2 ? "#3a3a3a" : "#f4f1ea");
     // A reading lamp by the armchair and a framed print beside the chimney breast.
-    p.contact(92, 252, 14, 4, 0.32);
-    p.ellipse(92, 249, 10, 4, { v: ["#6b5a4a", "#3e3328"] });
-    p.box(90.8, 198, 2.4, 50, "#4a3f36", 1);
-    p.shape({ x: 78, y: 182, w: 28, h: 20 }, { v: ["#fff1c4", "#f2c879", "#d9a24a"] }, (c) => {
-      c.moveTo(84, 182);
-      c.lineTo(100, 182);
-      c.lineTo(106, 201);
-      c.lineTo(78, 201);
-      c.closePath();
-    });
-    p.glow(92, 220, 80, WARM, 0.42, 0.7);
+    floorLamp(p, 830, 264, 70);
+    p.glow(830, 234, 80, WARM, 0.42, 0.7);
     p.box(786, 12, 56, 40, { v: ["#3e3328", "#2a221b"] }, 2, 2);
     p.box(790, 16, 48, 32, "#f4ecdb", 1);
     p.box(794, 20, 40, 24, { v: ["#9fc9e0", "#e8d2a0"] }, 1);
@@ -491,7 +487,6 @@ const decor: Record<LobbyRoomId, DecorPainter> = {
     });
     plant(p, 64, 112);
     plant(p, 470, 112);
-    plant(p, 860, 112);
     plant(p, 1236, 112);
     plant(p, 60, 790);
     plant(p, 1236, 600);
@@ -502,8 +497,17 @@ const decor: Record<LobbyRoomId, DecorPainter> = {
     const wiki = room.objects.filter((object) => object.kind === "bookshelf");
     for (let x = 40; x < 880; x += 64) if (!wiki.some((o) => x + 56 > o.x && x < o.x + o.w)) bookRows(p, x, 30, 56);
     // The rug reaches past the back row's desks, which sit below their chairs (v2.43).
-    rug(p, 70, 150, 460, 380, ["#5a6a50", "#6a7a5f", "#738566", "#d8e0c0"], 16);
+    rug(p, 50, 150, 492, 382, ["#5a6a50", "#6a7a5f", "#738566", "#d8e0c0"], 16);
+    // The study table's rug takes in its stools; the nook's runs along the armchairs and their lamps.
+    rug(p, 634, 180, 232, 230, ["#6b4a34", "#80593f", "#8f6748", "#f2dfb8"], 14);
+    rug(p, 916, 160, 140, 326, ["#6e3535", "#824242", "#8f4c4a", "#f2d9b0"], 14);
     table(p, 706, 214, 88, 160, 8);
+    // The stacks: free-standing shelves, a wooden end panel and a hard shadow under each row.
+    for (const { x, y, w } of LIBRARY_STACKS) {
+      p.contact(x + w / 2, y + 66, w * 0.54, 7, 0.32);
+      p.box(x - 5, y - 4, w + 10, 70, { v: ["#6a4630", "#4f3423"] }, 3, 4);
+      for (let i = 0; i < 3; i++) bookRows(p, x + 4 + i * 64, y, 56);
+    }
     p.box(728, 240, 16, 10, "#c0392b", 1.5);
     p.box(752, 300, 16, 10, "#2e86c1", 1.5);
     p.box(744, 334, 10, 10, "#f2d06b", 1.5);
@@ -514,53 +518,42 @@ const decor: Record<LobbyRoomId, DecorPainter> = {
         p(948, y, 14, 14, "#f2d06b");
         continue;
       }
-      p.box(940, y + 12, 30, 30, { v: ["#94673f", "#6e4a2e"] }, 5, 4);
-      p.ellipse(955, y + 18, 4, 2, "#40464c");
-      p.rect(954, y + 8, 2, 10, "#40464c");
-      p.shape({ x: 945, y: y - 2, w: 20, h: 14 }, { v: ["#fff0bf", "#f2c24f"] }, (c) => {
-        c.moveTo(948, y - 2);
-        c.lineTo(962, y - 2);
-        c.lineTo(966, y + 11);
-        c.lineTo(944, y + 11);
-        c.closePath();
-      });
+      sideTable(p, 940, y + 12, 30, 34);
+      tableLamp(p, 955, y + 18, 11, "#4f7a5e");
       p.glow(955, y + 16, 70, WARM, 0.45, 0.75);
     }
     plant(p, 900, 110);
     plant(p, 1070, 110);
-    plant(p, 40, 720);
-    plant(p, 1070, 720);
+    plant(p, 200, 640);
+    plant(p, 1060, 700);
   },
   cafe(p) {
     // The counter with its coffee machine and radio, a menu board, six tables and a booth.
-    p.contact(250, 152, 220, 10, 0.3);
-    p.box(40, 110, 420, 40, { v: ["#8a5a35", "#6a4024"] }, [0, 0, 4, 4], 4);
-    p.box(40, 104, 420, 12, { v: ["#c58a58", "#a86f44"] }, 3);
-    p.box(70, 84, 34, 24, { v: ["#b0b8bf", "#808990"] }, 3);
-    p.box(76, 88, 22, 10, "#40464c", 2);
-    p.box(130, 90, 18, 16, "#f4f1ea", 2);
-    p.box(160, 92, 24, 14, "#e2b04a", 2);
-    for (const x of [220, 250, 280]) p.box(x, 94, 12, 12, "#f4f1ea", 3);
-    p.box(380, 84, 40, 22, "#40464c", 3);
-    p.ellipse(390, 94, 6, 6, "#9aa3ab");
-    p.box(402, 90, 14, 3, "#e5533d", 1);
+    // The floor turns to timber where people sit; the tiles stay for the counter's queue and the way through.
+    woodZone(p, { x: 532, y: 118, w: 412, h: 368 }, { x: 312, y: 242, w: 220, h: 244 });
+    barCounter(p, 40, 103, 420, 47);
+    if (p.rich) espressoMachine(p, { x: 68, y: 72, w: 40, h: 38 });
+    else p.box(70, 84, 34, 24, "#808990", 3);
+    cupStack(p, 122, 108, 4);
+    cupStack(p, 136, 108, 3);
+    p.box(158, 93, 26, 15, "#cf9b34", 2);
+    p.box(158, 93, 24, 13.6, "#e8b84a", 2);
+    for (const x of [226, 256, 286]) teaCup(p, x, 104, "#f6f3ec", 4);
+    counterRadio(p, 380, 82, 40, 25);
     // Menu board with chalk lines.
     p.box(560, 20, 160, 50, { v: ["#36474f", "#263238"] }, 4, 3);
     for (let i = 0; i < 4; i++) p.box(572, 30 + i * 10, 80 + ((i * 17) % 40), 4, "#e9f1f2", 2);
-    for (const x of [620, 840])
-      for (const y of [180, 300, 420]) {
-        if (p.rich) cafeTable(p, x - 22, y - 20, 44, 36);
-        else table(p, x - 22, y - 20, 44, 36, 14);
-        p.ellipse(x - 9, y - 3, 4.5, 3.6, "#f4f1ea");
-        p.ellipse(x - 9, y - 3.5, 3.1, 2.3, "#6a3a1e");
-        p.ellipse(x + 9, y + 1, 1.8, 3, "#e9eef0");
-      }
-    // The booth: an upholstered bench with a tufted back, facing the room over its table (v2.43).
-    p.shadow(60, 488, 230, 46, 4);
-    p.box(60, 488, 230, 18, { v: ["#3d7a74", "#2a5752"] }, [10, 10, 4, 4]);
-    if (p.rich) for (let bx = 84; bx < 290; bx += 40) p.ellipse(bx, 497, 1.6, 1.6, "rgba(0,0,0,0.25)");
-    p.box(60, 504, 230, 32, { v: ["#4d9089", "#3d7a74", "#2e605b"] }, 10);
-    p.rect(64, 506, 222, 1.2, "rgba(255,255,255,0.25)");
+    for (const { x, y } of CAFE_TABLES) {
+      if (p.rich) cafeTable(p, x - 22, y - 20, 44, 36);
+      else table(p, x - 22, y - 20, 44, 36, 14);
+      p.ellipse(x - 9, y - 3, 4.5, 3.6, "#f4f1ea");
+      p.ellipse(x - 9, y - 3.5, 3.1, 2.3, "#6a3a1e");
+      p.ellipse(x + 9, y + 1, 1.8, 3, "#e9eef0");
+    }
+    // The booth faces the room over its table (v2.43); its seats paint the sofa itself (prop-seats.ts).
+    // Planters stand behind its back.
+    for (const x of [62, 178]) snakePlanter(p, x, 470, 110);
+    if (!p.rich) p(60, 488, 230, 48, "#3d7a74");
     table(p, 64, 552, 222, 22, 6);
     // Pendant lights over the counter.
     for (const x of [140, 300]) {
@@ -812,10 +805,17 @@ export function paintRoom(room: LobbyRoomDef, options: PaintOptions = {}): HTMLC
   const sky = skyAt(options.at ?? Date.now(), options.weather);
   let p: Paint;
   let flush = () => {};
+  let shadows: ReturnType<typeof stillShadows> | null = null;
   if (flat) p = flatPaint(ctx, UNIT);
   else {
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
-    const rich = richPaint(ctx, { scale, light: lightOf(room, sky), lampsOn: !roomHasSky(room) || sky.lampsOn });
+    shadows = stillShadows(ctx, stillLight(room, sky));
+    const rich = richPaint(ctx, {
+      scale,
+      light: lightOf(room, sky),
+      lampsOn: !roomHasSky(room) || sky.lampsOn,
+      shadows,
+    });
     p = rich.p;
     flush = rich.flush;
   }
@@ -859,10 +859,16 @@ export function paintRoom(room: LobbyRoomDef, options: PaintOptions = {}): HTMLC
   }
 
   decor[room.id](p, room, palette, windowBoxes(room));
+  // Each object and seat throws the shadow of its own footprint (light.ts); its painter's shadows are its parts'.
+  const cast = (item: { object: RoomObject } | { seat: Seat }, body: () => void) => {
+    if (!shadows) return body();
+    for (const c of castersOf(room, item, wallBottom)) shadows.cast(c);
+    shadows.item(body);
+  };
   // Small gadgets stand on desks and tables, so they go on after the furniture.
-  for (const object of room.objects) if (!onFurniture(object)) paintObject(p, object);
-  room.seats.forEach((seat, i) => seatFurniture(p, seat, room.id, i));
-  for (const object of room.objects) if (onFurniture(object)) paintObject(p, object);
+  for (const object of room.objects) if (!onFurniture(object)) cast({ object }, () => paintObject(p, object));
+  room.seats.forEach((seat, i) => cast({ seat }, () => seatFurniture(p, seat, room, i)));
+  for (const object of room.objects) if (onFurniture(object)) cast({ object }, () => paintObject(p, object));
   if (p.rich) {
     grade(ctx, room);
     flush();
@@ -881,15 +887,32 @@ export function roomFootprints(room: LobbyRoomDef): PaintCall[] {
   decor[room.id](p, room, PALETTES[room.id], windowBoxes(room));
   // Small gadgets stand on desks and tables, so they go on after the furniture.
   for (const object of room.objects) if (!onFurniture(object)) paintObject(p, object);
-  room.seats.forEach((seat, i) => seatFurniture(p, seat, room.id, i));
+  room.seats.forEach((seat, i) => seatFurniture(p, seat, room, i));
   for (const object of room.objects) if (onFurniture(object)) paintObject(p, object);
   return calls.filter((call) => call.op !== "glow");
+}
+
+const GREENS = new WeakMap<LobbyRoomDef, readonly GreenMark[]>();
+/** Where the room's plants, trees and reeds stand, as its decor painted them: their front leaves are drawn live. */
+export function greensOf(room: LobbyRoomDef): readonly GreenMark[] {
+  let found = GREENS.get(room);
+  if (!found) {
+    const marks: GreenMark[] = [];
+    decor[room.id](
+      recordingPaint([], true, (kind, x, y) => void marks.push({ kind, x, y })),
+      room,
+      PALETTES[room.id],
+      windowBoxes(room),
+    );
+    GREENS.set(room, (found = marks));
+  }
+  return found;
 }
 
 /** Paints one object or seat of the room by itself, as the room layer has it (for its outline, interact-outline.ts). */
 export function paintItem(p: Paint, room: LobbyRoomDef, item: { object: RoomObject } | { seat: Seat }): void {
   if ("object" in item) paintObject(p, item.object);
-  else seatFurniture(p, item.seat, room.id, room.seats.indexOf(item.seat));
+  else seatFurniture(p, item.seat, room, room.seats.indexOf(item.seat));
 }
 
 /** Where the top wall meets the floor: wall things are drawn above it. */

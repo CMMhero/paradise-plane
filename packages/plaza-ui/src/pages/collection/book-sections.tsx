@@ -8,8 +8,10 @@ import {
   type SeasonTrophy,
 } from "@plaza/contracts";
 import { useQuery } from "@tanstack/react-query";
+import { Palette, Shirt } from "lucide-react";
 import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { GROUP_TITLE, groupAchievements, secretsProgress } from "../../components/achievements/badge-groups";
+import { TrophyCup } from "../../components/cards/trophy-cup";
 import { fetchTrophies } from "../leaderboard/api";
 import { ProfilePinButton, TierLadder, useProfilePins, type ProfilePins } from "./achievement-ladder";
 import {
@@ -27,12 +29,13 @@ import { useCollectionActions } from "./collection-context";
 import { BuyInShop, CollectTile, EquipButton, InlineError, ItemTile, WearInLobby } from "./collection-items";
 import { achievementHeld, countOwned, type StyleKind, type ViewItem } from "./collection-model";
 import {
+  achievementSubject,
   achievementCaption,
   achievementDetail,
   eventDetail,
   lookDetail,
   styleDetail,
-  topTier,
+  rewardSubject,
   trophyDetail,
 } from "./detail-data";
 import { EmptyFilter } from "./filter-toolbar";
@@ -166,7 +169,7 @@ export function ProfileBook({ data, equipError }: { data: CollectionMe; equipErr
             subtitle="Borders, name styles, card styles, backgrounds"
             owned={owned}
             total={total}
-            icon="🪪"
+            icon={<Palette className="text-[#a13b6b]" />}
           />
         }
         pages={filter.empty ? [<EmptyFilter key="empty" what="styles" onClear={filter.reset} />] : pages}
@@ -227,7 +230,13 @@ export function CharacterBook({ items }: { items: CollectionMe["cosmetics"] }) {
         label="Character"
         resetKey={filter.key}
         head={
-          <BookHead heading="Character" subtitle="Looks, gadgets and titles" owned={owned} total={total} icon="🧍" />
+          <BookHead
+            heading="Character"
+            subtitle="Looks, gadgets and titles"
+            owned={owned}
+            total={total}
+            icon={<Shirt className="text-[#2f6fe0]" />}
+          />
         }
         pages={
           filter.empty
@@ -391,10 +400,9 @@ function awardDetail(entry: AwardEntry, pins: ProfilePins): DetailData {
     case "reward":
       return {
         title: entry.reward.label,
-        subject: { kind: "medal", emoji: "🏅" },
+        subject: rewardSubject(entry.reward),
         owned: true,
         how: `Rank #${entry.reward.rank} when the ${entry.reward.season} season closed.`,
-        show: null,
       };
   }
 }
@@ -530,7 +538,7 @@ export function AwardsBook({ data }: { data: CollectionMe }) {
             owned={counts.earned}
             total={counts.total}
             extra={extra}
-            icon="🏆"
+            icon={<TrophyCup tone="gold" />}
           />
         }
         pages={filter.empty ? [<EmptyFilter key="empty" what="awards" onClear={filter.reset} />] : pages}
@@ -578,9 +586,7 @@ function AwardTile({
         <CollectTile
           testId="achievement"
           data={{ held: true, event: true }}
-          preview={
-            <ItemPreview subject={{ kind: "medal", emoji: badge.emoji, tone: String(badge.tier) }} name={name} />
-          }
+          preview={<ItemPreview subject={{ kind: "medal", code: badge.code, tone: String(badge.tier) }} name={name} />}
           heading={badge.name}
           label={`${badge.name}, event achievement, earned`}
           pinned={pinned}
@@ -595,7 +601,7 @@ function AwardTile({
       return (
         <CollectTile
           testId="season-reward"
-          preview={<ItemPreview subject={{ kind: "medal", emoji: "🏅" }} name={name} />}
+          preview={<ItemPreview subject={rewardSubject(entry.reward)} name={name} />}
           heading={entry.reward.label}
           label={`${entry.reward.label}, ${entry.reward.season}, rank ${entry.reward.rank}`}
           caption={`${entry.reward.season} · #${entry.reward.rank}`}
@@ -607,19 +613,12 @@ function AwardTile({
     case "achievement": {
       const { achievement } = entry;
       const held = achievementHeld(achievement);
-      const best = topTier(achievement);
       const title = held || !achievement.hidden ? achievement.name : "Secret achievement";
       return (
         <CollectTile
           testId="achievement"
           data={{ held }}
-          preview={
-            <ItemPreview
-              subject={{ kind: "medal", emoji: achievement.emoji, tone: best === null ? undefined : String(best) }}
-              name={name}
-              locked={!held}
-            />
-          }
+          preview={<ItemPreview subject={achievementSubject(achievement, "ring")} name={name} locked={!held} />}
           heading={title}
           label={`${title}, ${held ? "earned" : "locked"}`}
           pinned={pinned}

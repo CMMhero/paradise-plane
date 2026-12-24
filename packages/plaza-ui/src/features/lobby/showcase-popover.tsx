@@ -6,13 +6,14 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../com
 import { Skeleton } from "../../components/ui/skeleton";
 import { ItemPreview, showcaseSubject } from "../../pages/collection/item-preview";
 import { useShowcaseOf } from "./showcase-api";
+import { ShowcaseArt } from "./showcase-art";
 import { closeShowcaseInspect, useShowcaseInspect } from "./showcase-inspect";
 import { toneColour } from "./showcase-draw";
 
-/** Kinds drawn by the Collection previews (a border on an avatar, a name style on a name...). */
-const PREVIEWED = new Set<string>(["look", "border", "name_style", "card_style", "background", "cover"]);
+/** Kinds drawn by the Collection previews (a border on an avatar, a name style on a name...); the rest stand on a plate. */
+const PREVIEWED = new Set<string>(["look", "border", "name_style", "card_style", "background", "cover", "card"]);
 
-/** One pinned item at full size: the real card for a card, a big plate for everything else. */
+/** One showcase item at full size: the real card for a card, a big plate for everything else. */
 export function ShowcaseItemView({ item, name = "" }: { item: ShowcaseItem; name?: string }) {
   const found = showcaseCard(item);
   const card = found?.card;
@@ -32,13 +33,13 @@ export function ShowcaseItemView({ item, name = "" }: { item: ShowcaseItem; name
       ) : (
         <div
           aria-hidden
-          className="grid aspect-square w-40 place-items-center rounded-2xl text-[4.5rem] leading-none shadow-overlay-100"
+          className="grid aspect-square w-40 place-items-center rounded-2xl shadow-overlay-100"
           style={{
             background: `radial-gradient(circle at 30% 25%, color-mix(in srgb, ${tint} 55%, transparent), color-mix(in srgb, ${tint} 18%, transparent))`,
             boxShadow: `inset 0 0 0 2px ${tint}`,
           }}
         >
-          {item.emoji || "★"}
+          <ShowcaseArt item={item} size={124} idle />
         </div>
       )}
       <figcaption className="flex flex-col gap-0.5">
@@ -52,7 +53,7 @@ export function ShowcaseItemView({ item, name = "" }: { item: ShowcaseItem; name
 
 /**
  * Whose showcase is open (`useShowcaseInspect`, opened from the person card or the interaction
- * prompt): a dialog with their pinned items at full size. Loads on open; Escape and the close
+ * prompt): a dialog with their rarest things at full size. Loads on open; Escape and the close
  * button put it away.
  */
 export function ShowcaseInspector() {
@@ -65,7 +66,7 @@ export function ShowcaseInspector() {
       <DialogContent aria-describedby="showcase-inspect-description" className="sm:max-w-2xl" data-lobby-showcase>
         <DialogTitle>{name ? `${name}'s showcase` : "Showcase"}</DialogTitle>
         <DialogDescription id="showcase-inspect-description" className="sr-only">
-          The things this person pinned beside their figure.
+          The rarest things this person owns, shown beside their figure.
         </DialogDescription>
         {query.isPending ? (
           <div role="status" aria-label="Loading the showcase" className="flex flex-wrap justify-center gap-4">
@@ -76,7 +77,7 @@ export function ShowcaseInspector() {
             Could not load the showcase. Close this and try again.
           </p>
         ) : items.length === 0 ? (
-          <p className="py-6 text-center text-14 text-secondary">Nothing pinned yet.</p>
+          <p className="py-6 text-center text-14 text-secondary">Nothing to show yet.</p>
         ) : (
           <ul className="flex flex-wrap items-start justify-center gap-5 py-2">
             {items.map((item) => (

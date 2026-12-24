@@ -1,42 +1,24 @@
-import { PutShowcase, ShowcaseCandidates, ShowcaseMe, ShowcaseOf, type ShowcaseRef } from "@plaza/contracts";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ShowcaseMe, ShowcaseOf } from "@plaza/contracts";
+import { useQuery } from "@tanstack/react-query";
 import { apiJson } from "../common/http";
 
-/** The player showcase: up to `SHOWCASE_MAX` (six) things pinned beside the figure (contracts: lobby-gameplay.ts). */
+/**
+ * The player showcase: a person's rarest things (up to `SHOWCASE_MAX`, six), picked by the server and
+ * shown beside their figure (contracts: lobby-gameplay.ts). Nobody picks them, so this only reads.
+ */
 
 export const fetchShowcase = () => apiJson(ShowcaseMe, "/lobby/showcase");
-export const fetchShowcaseCandidates = () => apiJson(ShowcaseCandidates, "/lobby/showcase/candidates");
-export const putShowcase = (items: readonly ShowcaseRef[]) =>
-  apiJson(ShowcaseMe, "/lobby/showcase", { method: "PUT", body: PutShowcase.parse({ items }) });
 export const fetchShowcaseOf = (sub: string) => apiJson(ShowcaseOf, `/lobby/showcase/${encodeURIComponent(sub)}`);
 
 export const SHOWCASE_KEY = ["lobby", "showcase"] as const;
-export const SHOWCASE_CANDIDATES_KEY = ["lobby", "showcase", "candidates"] as const;
 export const showcaseOfKey = (sub: string) => ["lobby", "showcase", "of", sub] as const;
 
+/** The viewer's own showcase. Gaining something (a pack, the shop) invalidates it through `use-live-progress`. */
 export function useShowcase() {
   return useQuery({ queryKey: SHOWCASE_KEY, queryFn: fetchShowcase, staleTime: 30_000 });
 }
 
-/** Everything the viewer could pin; only fetched while the chooser is open. */
-export function useShowcaseCandidates(enabled: boolean) {
-  return useQuery({
-    queryKey: SHOWCASE_CANDIDATES_KEY,
-    queryFn: fetchShowcaseCandidates,
-    enabled,
-    staleTime: 60_000,
-  });
-}
-
-export function useSaveShowcase() {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: (items: readonly ShowcaseRef[]) => putShowcase(items),
-    onSuccess: (me) => client.setQueryData(SHOWCASE_KEY, me),
-  });
-}
-
-/** Someone else's pins, for the inspect popover. Always fresh on open (they change them any time). */
+/** Someone's showcase, for the inspect popover. Always fresh on open (their rarest things change as they collect). */
 export function useShowcaseOf(sub: string | null) {
   return useQuery({
     queryKey: showcaseOfKey(sub ?? ""),
@@ -46,3 +28,6 @@ export function useShowcaseOf(sub: string | null) {
     retry: false,
   });
 }
+
+/** The one line that tells a person where their showcase comes from. */
+export const SHOWCASE_NOTE = "Your rarest finds, picked automatically.";

@@ -3,13 +3,13 @@ import { Eraser } from "lucide-react";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/utils";
-import { BOARD_H, BOARD_W, createStrokeSender, paintStrokes, splitStroke, toGrid } from "./doodle-board";
+import { createStrokeSender, paintStrokes, splitStroke, TALL_H, TALL_W, toGrid } from "./doodle-board";
 import { addDoodleStroke, clearDoodle, useDoodleStrokes } from "./doodle-store";
 import type { ObjectPanelProps } from "./world-objects";
 import { sendPlay } from "./world-play";
 
 /**
- * The lounge's shared drawing board. You draw with the pointer on a 0..DOODLE_GRID grid; each stroke
+ * The training room's shared drawing board, a portrait sheet. You draw with the pointer on a 0..DOODLE_GRID grid; each stroke
  * (a long drag is cut into several) is added to the local store at once and sent to the room,
  * through a small queue that stays under the server's burst and per-second limits. Other people's
  * strokes arrive from the session into the same store. No text travels.
@@ -32,7 +32,8 @@ export function DoodlePanel({ object }: ObjectPanelProps) {
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext("2d");
     if (!canvas || !ctx) return;
-    const live = drag.current && drag.current.length > 0 ? [{ c: pen, w: width, p: drag.current } as DoodleStroke] : [];
+    const live: DoodleStroke[] =
+      drag.current && drag.current.length > 0 ? [{ c: pen, w: width, p: drag.current, tall: true }] : [];
     paintStrokes(ctx, [...strokes, ...live], canvas.width, canvas.height);
   };
   useEffect(repaint);
@@ -50,7 +51,7 @@ export function DoodlePanel({ object }: ObjectPanelProps) {
       return;
     }
     continued.current = keepLast;
-    for (const stroke of splitStroke(points, pen, width)) commit(stroke);
+    for (const stroke of splitStroke(points, pen, width, true)) commit(stroke);
     drag.current = keepLast ? points.slice(-2) : null;
   };
   const down = (event: PointerEvent<HTMLCanvasElement>) => {
@@ -84,12 +85,13 @@ export function DoodlePanel({ object }: ObjectPanelProps) {
     <div data-lobby-app className="flex flex-col gap-3 p-4">
       <canvas
         ref={canvasRef}
-        width={BOARD_W * 4}
-        height={BOARD_H * 4}
+        width={TALL_W * 8}
+        height={TALL_H * 8}
         role="img"
         aria-label="Drawing board"
-        className="w-full touch-none rounded-lg bg-white shadow-raised-100"
-        style={{ aspectRatio: `${BOARD_W} / ${BOARD_H}` }}
+        className="mx-auto touch-none rounded-lg bg-white shadow-raised-100"
+        // The whole sheet and the pens under it fit a phone: never taller than half the screen.
+        style={{ aspectRatio: `${TALL_W} / ${TALL_H}`, width: `min(100%, calc(56dvh * ${TALL_W / TALL_H}))` }}
         onPointerDown={down}
         onPointerMove={move}
         onPointerUp={up}
@@ -106,7 +108,7 @@ export function DoodlePanel({ object }: ObjectPanelProps) {
             onClick={() => setPen(i)}
             style={{ background: colour }}
             className={cn(
-              "flex size-8 items-center justify-center rounded-full border border-strong p-0 hover:opacity-90 max-sm:size-10",
+              "flex size-8 items-center justify-center rounded-full border border-strong p-0 hover:opacity-90 pointer-coarse:size-11",
               pen === i && "ring-3 ring-accent-strong/60",
             )}
           >
@@ -123,7 +125,7 @@ export function DoodlePanel({ object }: ObjectPanelProps) {
             aria-pressed={width === i}
             onClick={() => setWidth(i)}
             className={cn(
-              "flex size-8 items-center justify-center rounded-full bg-layer-2 p-0 max-sm:size-10",
+              "flex size-8 items-center justify-center rounded-full bg-layer-2 p-0 pointer-coarse:size-11",
               width === i && "ring-3 ring-accent-strong/60",
             )}
           >

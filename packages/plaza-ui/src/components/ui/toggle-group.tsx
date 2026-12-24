@@ -50,7 +50,7 @@ function ToggleGroupItem({
       data-size={context.size ?? size}
       className={cn(
         toggleVariants({ variant: context.variant ?? variant, size: context.size ?? size }),
-        "min-w-0 flex-1 shrink-0 focus:z-10 focus-visible:z-10",
+        "min-w-fit flex-1 shrink-0 focus:z-10 focus-visible:z-10",
         className,
       )}
       {...props}

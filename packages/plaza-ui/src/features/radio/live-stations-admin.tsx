@@ -97,10 +97,10 @@ function DraftFields({ draft, onChange }: { draft: Draft; onChange: (draft: Draf
     <>
       <Field label="Name">{text("name", 40)}</Field>
       <Field label="Genre">{text("genre", 40)}</Field>
-      <div className="sm:col-span-2">
+      <div className="@xl/page:col-span-2">
         <Field label="Description">{text("description", 200)}</Field>
       </div>
-      <div className="sm:col-span-2">
+      <div className="@xl/page:col-span-2">
         <Field label="Stream link" hint="(https, on an allowed host)">
           {text("stream_url", 500)}
         </Field>
@@ -123,7 +123,7 @@ function DraftFields({ draft, onChange }: { draft: Draft; onChange: (draft: Draf
       <Field label="Homepage" hint="(optional)">
         {text("homepage_url", 500)}
       </Field>
-      <div className="sm:col-span-2">
+      <div className="@xl/page:col-span-2">
         <Field label="Artwork link" hint="(optional, https)">
           {text("artwork_url", 500)}
         </Field>
@@ -200,9 +200,9 @@ function StationRow({ station }: { station: LiveStation }) {
       </div>
       <p className="truncate text-12 text-secondary">{station.stream_url}</p>
       {editing && (
-        <form onSubmit={save} className="grid gap-3 sm:grid-cols-2">
+        <form onSubmit={save} className="grid gap-3 @xl/page:grid-cols-2">
           <DraftFields draft={editing} onChange={setEditing} />
-          <div className="flex items-center gap-2 sm:col-span-2">
+          <div className="flex items-center gap-2 @xl/page:col-span-2">
             <Button type="submit" size="sm" disabled={patch.isPending || !editing.name.trim()}>
               Save
             </Button>
@@ -238,8 +238,8 @@ function AddStation({ nextSort }: { nextSort: number }) {
     );
   };
   return (
-    <form onSubmit={submit} className="grid gap-3 sm:grid-cols-2" aria-label="Add a 24/7 station">
-      <div className="sm:col-span-2">
+    <form onSubmit={submit} className="grid gap-3 @xl/page:grid-cols-2" aria-label="Add a 24/7 station">
+      <div className="@xl/page:col-span-2">
         <Field label="Id" hint="(lowercase letters, digits and -; cannot change later)">
           {(id) => (
             <Input
@@ -254,7 +254,7 @@ function AddStation({ nextSort }: { nextSort: number }) {
         </Field>
       </div>
       <DraftFields draft={draft} onChange={setDraft} />
-      <div className="flex items-center gap-3 sm:col-span-2">
+      <div className="flex items-center gap-3 @xl/page:col-span-2">
         <Button type="submit" disabled={!slugOk || !draft.name.trim() || !draft.stream_url.trim() || create.isPending}>
           Add 24/7 station
         </Button>

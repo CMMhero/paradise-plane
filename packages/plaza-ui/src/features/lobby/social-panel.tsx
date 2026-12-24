@@ -4,6 +4,7 @@ import { Button } from "../../components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../components/ui/tabs";
 import { Hint } from "../../components/ui/tooltip";
 import { cn } from "../../lib/utils";
+import { ExpandButton, headerButton } from "./panel-header";
 
 /** The three tabs of the lobby's one social panel: the room's chat, direct messages, and who is online. */
 export type SocialTab = "chat" | "messages" | "people";
@@ -73,10 +74,19 @@ export function SocialPanel({
       onValueChange={(value) => onTab(value as SocialTab)}
       className="flex h-full min-h-0 flex-col gap-0"
     >
-      <div className={cn("flex items-center gap-1", compact ? "px-1.5 py-1" : "px-2 py-1.5")}>
+      <div
+        data-panel-header
+        className={cn(
+          "flex shrink-0 items-center gap-0.5 border-b border-subtle pr-1.5 pl-2",
+          compact ? "min-h-11" : "min-h-12",
+        )}
+      >
         <TabsList
           aria-label="Chat, messages and people"
-          className={cn("grid min-w-0 flex-1 overflow-visible sm:w-full", messages ? "grid-cols-3" : "grid-cols-2")}
+          className={cn(
+            "mr-1 grid min-w-0 flex-1 overflow-visible sm:w-full",
+            messages ? "grid-cols-3" : "grid-cols-2",
+          )}
         >
           {tabs.map((id) => (
             <TabsTrigger
@@ -97,11 +107,12 @@ export function SocialPanel({
             </TabsTrigger>
           ))}
         </TabsList>
+        <ExpandButton />
         <Hint label={closeTitle}>
           <Button
             variant="ghost"
             size="icon"
-            className="size-10 shrink-0 pointer-coarse:size-11"
+            className={headerButton}
             aria-label="Close"
             aria-keyshortcuts={closeTitle === "Close" ? undefined : "Escape"}
             onClick={onClose}
@@ -110,7 +121,7 @@ export function SocialPanel({
           </Button>
         </Hint>
       </div>
-      <TabsContent value="chat" className={cn("min-h-0 flex-1 gap-0", compact ? "p-2" : "p-4")}>
+      <TabsContent value="chat" className={cn("min-h-0 flex-1 gap-0", compact ? "p-2" : "p-3")}>
         {chat}
       </TabsContent>
       {messages && (
@@ -118,7 +129,7 @@ export function SocialPanel({
           {messages}
         </TabsContent>
       )}
-      <TabsContent value="people" className={cn("min-h-0 flex-1 overflow-y-auto", compact ? "p-2" : "p-4")}>
+      <TabsContent value="people" className={cn("min-h-0 flex-1 overflow-y-auto", compact ? "p-2" : "p-3")}>
         {people}
       </TabsContent>
     </Tabs>

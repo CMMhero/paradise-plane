@@ -1,4 +1,4 @@
-import type { SapAnswer, SapItemView, SapResult } from "@plaza/contracts";
+import type { SapAnswer, SapItemView, SapResult, SapRun } from "@plaza/contracts";
 import { ArrowDown, ArrowUp, CircleCheck, CircleX } from "lucide-react";
 import { useId, useMemo, useState } from "react";
 import { cn } from "../../lib/utils";
@@ -6,8 +6,10 @@ import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { TableScroll } from "../ui/table-scroll";
-import { RadioGroup, RadioGroupItem } from "../ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
+import { Options } from "./options";
+import { PracticeScreen } from "./practice-screen";
+import { Decision, ProcessRun } from "./process-run";
 
 type Props = {
   view: SapItemView;
@@ -15,6 +17,11 @@ type Props = {
   result: SapResult | null;
   pending: boolean;
   onSubmit: (answer: SapAnswer) => void;
+  /** A process run: the decisions so far, and how to take the next one. */
+  run?: SapRun | null;
+  stepping?: boolean;
+  stepFailed?: boolean;
+  onStep?: (step: number, option: string) => void;
   /** Shown beside the result, such as "Next" or "Practice again". */
   after?: React.ReactNode;
 };
@@ -25,6 +32,8 @@ const KIND_LABEL: Record<SapItemView["kind"], string> = {
   match: "Match",
   calc: "Calculate",
   detective: "Document detective",
+  process: "Process run",
+  spot: "Spot the error",
 };
 
 function Exhibits({ tables }: { tables: Extract<SapItemView, { kind: "choice" | "detective" }>["exhibits"] }) {
@@ -62,54 +71,6 @@ function Exhibits({ tables }: { tables: Extract<SapItemView, { kind: "choice" | 
         </figure>
       ))}
     </div>
-  );
-}
-
-/** Radio-style list: one option is picked, with arrow keys moving between them (Radix RadioGroup). */
-function Options({
-  name,
-  options,
-  value,
-  onChange,
-  disabled,
-  mark,
-}: {
-  name: string;
-  options: { id: string; text: string; hint?: string }[];
-  value: string | null;
-  onChange: (id: string) => void;
-  disabled: boolean;
-  mark?: (id: string) => "right" | "wrong" | null;
-}) {
-  return (
-    <RadioGroup
-      name={name}
-      value={value ?? ""}
-      onValueChange={onChange}
-      disabled={disabled}
-      className="flex flex-col gap-2"
-    >
-      {options.map((option) => {
-        const state = mark?.(option.id) ?? null;
-        return (
-          <Label
-            key={option.id}
-            className={cn(
-              "cursor-pointer items-start gap-3 rounded-lg bg-layer-transparent-hover p-3 text-14 leading-normal font-regular has-focus-visible:ring-2 has-focus-visible:ring-accent-strong has-disabled:cursor-default",
-              value === option.id && "bg-accent-subtle",
-              state === "right" && "bg-success-subtle",
-              state === "wrong" && "bg-danger-subtle",
-            )}
-          >
-            <RadioGroupItem value={option.id} className="mt-0.5" />
-            <span className="flex flex-col">
-              <span>{option.text}</span>
-              {option.hint && <span className="text-12 text-secondary">{option.hint}</span>}
-            </span>
-          </Label>
-        );
-      })}
-    </RadioGroup>
   );
 }
 
@@ -231,7 +192,7 @@ function MatchBoard({
           <li
             key={left.id}
             className={cn(
-              "grid gap-2 rounded-lg bg-layer-transparent-hover p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] sm:items-center",
+              "grid gap-2 rounded-lg bg-layer-transparent-hover p-3 @xl/page:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] @xl/page:items-center",
               right === true && "bg-success-subtle",
               right === false && "bg-danger-subtle",
             )}
@@ -301,6 +262,19 @@ function Reveal({ view, result }: { view: SapItemView; result: SapResult }) {
     body = <p className="font-medium">{reveal.pick}</p>;
   } else if (reveal.kind === "choice" && view.kind === "choice") {
     body = <p>{view.options.find((option) => option.id === reveal.option)?.text}</p>;
+  } else if (reveal.kind === "spot" && view.kind === "spot") {
+    const { groups, table } = view.screen;
+    const field = groups.flatMap((group) => group.fields).find((entry) => reveal.targets.includes(entry.id));
+    const row = table?.rows.findIndex((cells) => cells.some((cell) => reveal.targets.includes(cell.id))) ?? -1;
+    const column = table?.rows[row]?.findIndex((cell) => reveal.targets.includes(cell.id)) ?? -1;
+    const where =
+      field?.label ??
+      (reveal.targets.length > 1 ? `Line ${row + 1} of the table` : `${table?.columns[column]}, line ${row + 1}`);
+    body = (
+      <p>
+        <span className="font-medium">{where}:</span> {view.fixes.find((fix) => fix.id === reveal.fix)?.text}
+      </p>
+    );
   }
   return (
     <div className="flex flex-col gap-1 rounded-lg bg-layer-2/50 p-3 text-14">
@@ -315,7 +289,17 @@ function Reveal({ view, result }: { view: SapItemView; result: SapResult }) {
  * the right answer, the explanation and the source note. It holds the draft answer only; grading
  * and the answer itself come from the server.
  */
-export function ItemPlayer({ view, result, pending, onSubmit, after }: Props) {
+export function ItemPlayer({
+  view,
+  result,
+  pending,
+  onSubmit,
+  after,
+  run = null,
+  stepping = false,
+  stepFailed = false,
+  onStep,
+}: Props) {
   const name = useId();
   const answered = result !== null;
   const initialOrder = useMemo(() => (view.kind === "order" ? view.steps.map((step) => step.id) : []), [view]);
@@ -324,6 +308,8 @@ export function ItemPlayer({ view, result, pending, onSubmit, after }: Props) {
   const [picks, setPicks] = useState<Record<string, string>>({});
   const [value, setValue] = useState("");
   const [pick, setPick] = useState<string | null>(null);
+  const [target, setTarget] = useState<string | null>(null);
+  const [fix, setFix] = useState<string | null>(null);
 
   const reveal = result?.reveal;
   const answer: SapAnswer | null =
@@ -341,12 +327,16 @@ export function ItemPlayer({ view, result, pending, onSubmit, after }: Props) {
             ? value.trim() !== "" && Number.isFinite(Number(value.replaceAll(",", "")))
               ? { kind: "calc", value: Number(value.replaceAll(",", "")) }
               : null
-            : pick
-              ? { kind: "detective", pick }
-              : null;
+            : view.kind === "detective"
+              ? pick
+                ? { kind: "detective", pick }
+                : null
+              : view.kind === "spot" && target && fix
+                ? { kind: "spot", target, fix }
+                : null;
 
   return (
-    <article className="flex flex-col gap-4 rounded-xl bg-layer-1 p-4 sm:p-5">
+    <article className="flex flex-col gap-4 rounded-xl bg-layer-1 p-4 @xl/page:p-5">
       <header className="flex flex-col gap-1">
         <p className="flex flex-wrap items-center gap-2 text-12 text-secondary">
           <span className="rounded-full bg-layer-2 px-2 py-0.5 font-semibold">{KIND_LABEL[view.kind]}</span>
@@ -358,7 +348,14 @@ export function ItemPlayer({ view, result, pending, onSubmit, after }: Props) {
           )}
         </p>
         <h2 className="text-16 font-semibold">{view.title}</h2>
-        <p className="text-13">{view.prompt}</p>
+        {view.kind === "process" ? (
+          <blockquote className="mt-1 rounded-lg rounded-tl-none bg-layer-2 p-3 text-14">
+            <span className="block text-12 font-semibold text-secondary">{view.from}</span>
+            {view.prompt}
+          </blockquote>
+        ) : (
+          <p className="text-14">{view.prompt}</p>
+        )}
       </header>
 
       {(view.kind === "choice" || view.kind === "detective") && view.exhibits.length > 0 && (
@@ -402,7 +399,7 @@ export function ItemPlayer({ view, result, pending, onSubmit, after }: Props) {
       )}
       {view.kind === "calc" && (
         <div className="flex flex-col gap-3">
-          <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <dl className="grid grid-cols-1 gap-2 @xl/page:grid-cols-2">
             {view.givens.map((given) => (
               <div
                 key={given.label}
@@ -422,7 +419,7 @@ export function ItemPlayer({ view, result, pending, onSubmit, after }: Props) {
               value={value}
               disabled={answered}
               onChange={(event) => setValue(event.target.value)}
-              className="w-40 px-2 tabular-nums sm:h-8"
+              className="w-40 px-2 tabular-nums @xl/page:h-8"
             />
             <span className="text-secondary">{view.unit}</span>
           </Label>
@@ -443,6 +440,45 @@ export function ItemPlayer({ view, result, pending, onSubmit, after }: Props) {
         />
       )}
 
+      {view.kind === "process" && !result && (
+        <ProcessRun
+          view={view}
+          run={run}
+          busy={stepping || pending}
+          error={stepFailed}
+          onStep={(step, chosen) => onStep?.(step, chosen)}
+          onFinish={(picks) => onSubmit({ kind: "process", picks })}
+        />
+      )}
+      {view.kind === "spot" && (
+        <div className="flex flex-col gap-3">
+          <PracticeScreen
+            screen={view.screen}
+            picked={target}
+            marks={reveal?.kind === "spot" ? { targets: reveal.targets, picked: target } : null}
+            onPick={setTarget}
+          />
+          {!answered && !target && <p className="text-13 text-secondary">Tap the value that is wrong.</p>}
+          {(target || (answered && fix)) && (
+            <div className="flex flex-col gap-2">
+              <p className="text-14 font-medium">What should it be?</p>
+              <Options
+                name={name}
+                options={view.fixes}
+                value={fix}
+                onChange={setFix}
+                disabled={answered}
+                mark={
+                  reveal?.kind === "spot"
+                    ? (id) => (id === reveal.fix ? "right" : id === fix ? "wrong" : null)
+                    : undefined
+                }
+              />
+            </div>
+          )}
+        </div>
+      )}
+
       {result ? (
         <div className="flex flex-col gap-3" role="status">
           <p
@@ -456,14 +492,26 @@ export function ItemPlayer({ view, result, pending, onSubmit, after }: Props) {
             ) : (
               <CircleX className="size-4" aria-hidden />
             )}
-            {result.correct ? "Correct" : "Not quite"}
+            {result.trace.length > 0
+              ? `${result.trace.filter((entry) => entry.right).length} of ${result.trace.length} good decisions`
+              : result.correct
+                ? "Correct"
+                : "Not quite"}
           </p>
-          {!result.correct && <Reveal view={view} result={result} />}
+          {view.kind !== "process" && (!result.correct || (view.kind === "spot" && !fix)) && (
+            <Reveal view={view} result={result} />
+          )}
           <p className="text-14">{result.explanation}</p>
-          <p className="text-12 text-secondary">Source: {result.source}</p>
+          {result.trace.map((entry, i) => (
+            <Decision key={entry.ask} entry={entry} at={i + 1} />
+          ))}
+          <p className="text-12 text-secondary">
+            Source: {result.source}
+            {result.wiki && ` · Wiki: SAP Tutorial, ${result.wiki}`}
+          </p>
           {after}
         </div>
-      ) : (
+      ) : view.kind === "process" ? null : (
         <div>
           <Button disabled={answer === null || pending} onClick={() => answer && onSubmit(answer)}>
             Check answer

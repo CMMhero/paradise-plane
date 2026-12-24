@@ -371,14 +371,18 @@ function BoardColumns(props: CardProps) {
     setDragging(null);
   };
   return (
-    <div className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-2" role="list" aria-label="Board">
+    <div
+      className="-mx-4 flex snap-x snap-proximity scroll-px-4 gap-3 overflow-x-auto px-4 pb-2"
+      role="list"
+      aria-label="Board"
+    >
       {props.columns.map((column) => (
         <section
           key={column.id}
           role="listitem"
           aria-label={`${column.label}, ${column.items.length}`}
           className={cn(
-            "flex w-64 shrink-0 flex-col gap-2 rounded-xl bg-layer-2/60 p-2 @3xl:w-auto @3xl:min-w-56 @3xl:flex-1",
+            "flex w-[min(17rem,86%)] shrink-0 snap-start flex-col gap-2 rounded-xl bg-layer-2/60 p-2 @3xl:w-auto @3xl:min-w-56 @3xl:flex-1",
             over === column.id && "ring-2 ring-accent-primary",
           )}
           onDragOver={(event) => {

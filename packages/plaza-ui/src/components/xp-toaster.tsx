@@ -2,7 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 import { Toast } from "radix-ui";
 import { TOAST_ROOT_CLASS, ToastStackViewport } from "./ui/toast-stack";
 import { useEffect, useRef, useState } from "react";
-import { fetchXpMe, freshXp, newestWritten } from "../lib/xp";
+import { CoinArt } from "./coins/coin";
+import { fetchXpMe, freshRows, freshXp, newestWritten } from "../lib/xp";
 
 const STORED = "plaza.xp-toast-since";
 
@@ -41,8 +42,8 @@ export function XpToaster() {
   const counter = useRef(0);
 
   useEffect(() => {
-    const recent = query.data?.recent;
-    if (!recent) return;
+    if (!query.data) return;
+    const recent = freshRows(query.data);
     if (since.current === undefined) since.current = read();
     const mark = since.current;
     since.current = newestWritten(recent, mark ?? new Date().toISOString());
@@ -50,7 +51,7 @@ export function XpToaster() {
     if (mark === null) return;
     const fresh = freshXp(recent, mark);
     if (!fresh) return;
-    const label = fresh.first.reason.issue_name;
+    const { label } = fresh.first;
     counter.current += 1;
     const shown = { id: counter.current, xp: fresh.xp, label };
     setQueue((current) => [...current, shown]);
@@ -66,6 +67,7 @@ export function XpToaster() {
           }}
           className={TOAST_ROOT_CLASS}
         >
+          <CoinArt id="xp" className="size-9 pointer-coarse:size-8" />
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <Toast.Title className="text-14 font-semibold text-accent-primary tabular-nums">+{item.xp} XP</Toast.Title>
             <Toast.Description className="line-clamp-2 text-14 text-secondary pointer-coarse:line-clamp-1 pointer-coarse:text-13">

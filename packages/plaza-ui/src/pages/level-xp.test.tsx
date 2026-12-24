@@ -4,9 +4,9 @@ import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vite-plus/test";
 import { gamePayText, GameXpNote } from "../components/games/game-xp";
-import { freshXp, levelParts, newestWritten, toNextLevel } from "../lib/xp";
+import { freshRows, freshXp, levelParts, newestWritten, toNextLevel } from "../lib/xp";
 import { PeopleList } from "./leaderboard/components/people-list";
-import { GrantRow, HeldItems, LevelCard } from "./xp-page";
+import { GrantRow, HeldItems, LevelCard, RecentGrants } from "./xp-page";
 
 const text = (html: string) =>
   html
@@ -132,6 +132,36 @@ describe("recent XP rows", () => {
   });
 });
 
+describe("XP found in packs", () => {
+  test("sits among the work items by time, with its pack and what it counts for", () => {
+    const packs = [{ pack: "Premium pack", xp: 3, at: "2099-01-01T00:00:00Z" }];
+    const shown = text(renderToStaticMarkup(<RecentGrants events={[event()]} packs={packs} />));
+    expect(shown).toContain("Found while opening the pack");
+    expect(shown).toContain("+3 XP");
+    expect(shown).toContain("Counts toward your level only");
+    expect(shown.indexOf("Premium pack")).toBeLessThan(shown.indexOf("Replace the gasket"));
+    expect(text(renderToStaticMarkup(<RecentGrants events={[]} packs={packs} />))).not.toContain("Nothing yet");
+  });
+
+  test("the level card names it once there is some", () => {
+    const found = levelXpFrom({ work: 10, achievements: 0, games: 0, packs: 3, year: 2026 });
+    expect(levelParts(found).map((part) => part.label)).toEqual(["Work", "Achievements", "Games", "Packs"]);
+  });
+});
+
+describe("items that paid nothing", () => {
+  test("are one quiet line, closed at first", () => {
+    const zero = { count: 12, items: [{ ...event({ xp: 0 }), why: "duplicate" as const }] };
+    const html = renderToStaticMarkup(<RecentGrants events={[event()]} zero={zero} />);
+    expect(text(html)).toContain("12 items paid 0 XP. See why");
+    expect(html).toContain('aria-expanded="false"');
+    expect(text(html)).not.toContain("Same as an earlier item");
+    expect(renderToStaticMarkup(<RecentGrants events={[event()]} zero={{ count: 0, items: [] }} />)).not.toContain(
+      "paid 0 XP",
+    );
+  });
+});
+
 describe("waiting XP", () => {
   test("says what each item needs, and is gone when nothing waits", () => {
     const item = { issue_ref: "PLZ-9", issue_name: "Paint the wall", finished_at: "2026-12-10T03:00:00Z" };
@@ -156,19 +186,24 @@ describe("+N XP toast", () => {
   const since = "2026-12-10T03:00:00Z";
 
   test("adds up the rows written after the mark", () => {
-    const found = freshXp([event({ xp: 40 }), event({ xp: 60, created_at: "2026-12-10T03:00:09Z" })], since);
+    const found = freshXp(
+      freshRows({ recent: [event({ xp: 40 }), event({ xp: 60, created_at: "2026-12-10T03:00:09Z" })] }),
+      since,
+    );
     expect(found?.xp).toBe(100);
   });
 
   test("skips rows already announced, backfilled, capped or empty", () => {
-    expect(freshXp([event({ created_at: since })], since)).toBeNull();
-    expect(freshXp([event({ backfill: true })], since)).toBeNull();
-    expect(freshXp([event({ kind: "capped" })], since)).toBeNull();
-    expect(freshXp([event({ xp: -20, kind: "weight_review" })], since)).toBeNull();
+    expect(freshXp(freshRows({ recent: [event({ created_at: since })] }), since)).toBeNull();
+    expect(freshXp(freshRows({ recent: [event({ backfill: true })] }), since)).toBeNull();
+    expect(freshXp(freshRows({ recent: [event({ kind: "capped" })] }), since)).toBeNull();
+    expect(freshXp(freshRows({ recent: [event({ xp: -20, kind: "weight_review" })] }), since)).toBeNull();
   });
 
   test("the mark moves to the newest written row", () => {
-    expect(newestWritten([event(), event({ created_at: "2026-12-11T00:00:00Z" })], since)).toBe("2026-12-11T00:00:00Z");
+    expect(newestWritten(freshRows({ recent: [event(), event({ created_at: "2026-12-11T00:00:00Z" })] }), since)).toBe(
+      "2026-12-11T00:00:00Z",
+    );
     expect(newestWritten([], since)).toBe(since);
   });
 });

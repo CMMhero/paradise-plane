@@ -1,15 +1,16 @@
-import { Fragment } from "react";
+import { Fragment, useState } from "react";
 import {
   CLASS_FLOORS,
   FLANGE_CLASSES,
   type LevelXp,
+  type PackXp,
   type ReviewItem,
   type XpEvent,
   type XpHeldItem,
   type XpMe,
 } from "@plaza/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Ban, Check, CircleCheck, Hourglass, Scale, Sparkles, type LucideIcon } from "lucide-react";
+import { Ban, Check, CircleCheck, Hourglass, Package, Scale, Sparkles, type LucideIcon } from "lucide-react";
 import { OpenPacksCta } from "../components/cards/open-packs-cta";
 import { Button } from "../components/ui/button";
 import { Badge } from "../components/ui/badge";
@@ -19,7 +20,7 @@ import { Hint } from "../components/ui/tooltip";
 import { useMe } from "../hooks/use-me";
 import { cn } from "../lib/utils";
 import {
-  describeGrant,
+  describeItem,
   factorsText,
   fetchReviewList,
   fetchXpMe,
@@ -29,6 +30,7 @@ import {
   postReview,
   SIZE,
   toNextLevel,
+  ZERO_TEXT,
 } from "../lib/xp";
 import { Skeleton } from "../components/ui/skeleton";
 import { PersonLink } from "../features/profiles/profile-popup";
@@ -42,7 +44,7 @@ const seasonName = (season: string) => {
   return quarter ? `Q${quarter[2]} ${quarter[1]}` : SEASON_FORMAT.format(new Date(`${season}-01T00:00:00Z`));
 };
 
-/** The Plaza level of one year: work, achievement and game XP together. XP restarts on 1 January; cosmetics keep the peak level. */
+/** The Plaza level of one year: work, achievement, game and pack XP together. XP restarts on 1 January; cosmetics keep the peak level. */
 export function LevelCard({ level, peakLevel }: { level: LevelXp; peakLevel?: number }) {
   return (
     <Card aria-labelledby="level-heading">
@@ -69,7 +71,10 @@ export function LevelCard({ level, peakLevel }: { level: LevelXp; peakLevel?: nu
       />
       <p className="mt-2 text-13 text-secondary">{toNextLevel(level)}</p>
       <dl
-        className="mt-3 grid grid-cols-1 gap-2 min-[360px]:grid-cols-3"
+        className={cn(
+          "mt-3 grid grid-cols-1 gap-2",
+          level.packs > 0 ? "min-[360px]:grid-cols-2 @xl/page:grid-cols-4" : "min-[360px]:grid-cols-3",
+        )}
         aria-label={`Where your ${level.year} level XP came from`}
       >
         {levelParts(level).map((part) => (
@@ -123,7 +128,7 @@ function SeasonCard({ xp }: { xp: XpMe }) {
 function ClassLadder({ current }: { current: XpMe["flange_class"] }) {
   return (
     <Section title="Flange classes">
-      <ol className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+      <ol className="grid grid-cols-3 gap-2 @xl/page:grid-cols-6">
         {FLANGE_CLASSES.map((flange, index) => {
           const reached = flange <= current;
           return (
@@ -168,7 +173,7 @@ export function GrantRow({ event, total }: { event: XpEvent; total?: number }) {
   return (
     <li
       data-kind={event.kind}
-      className="flex items-start gap-3 rounded-lg px-2 py-2.5 transition-colors even:bg-layer-2/40 hover:bg-layer-2/70 sm:px-3"
+      className="flex items-start gap-3 rounded-lg px-2 py-2.5 transition-colors even:bg-layer-2/40 hover:bg-layer-2/70 @xl/page:px-3"
     >
       <span className={cn("mt-0.5 grid size-8 shrink-0 place-items-center rounded-full", chip.tone)}>
         <Icon className="size-4" aria-hidden />
@@ -183,7 +188,7 @@ export function GrantRow({ event, total }: { event: XpEvent; total?: number }) {
             Size {SIZE[reason.weight]} · {factorsText(reason)}
           </p>
         )}
-        <p className="text-13 text-secondary">{describeGrant(event)}</p>
+        <p className="text-13 text-secondary">{describeItem(event)}</p>
         <p className="text-12 text-tertiary">
           {DAY_FORMAT.format(new Date(event.occurred_at))} ·{" "}
           {event.counts_this_season ? "Counts toward this season" : "Not in this season's XP"}
@@ -207,11 +212,11 @@ export function HeldItems({ items }: { items: readonly XpHeldItem[] }) {
   return (
     <Section title="Waiting XP">
       <p className="-mt-1 text-12 text-secondary">Not lost. Each item pays once it has what it needs.</p>
-      <ul className="-mx-2 flex flex-col gap-0.5 sm:-mx-3" aria-label="Waiting XP">
+      <ul className="-mx-2 flex flex-col gap-0.5 @xl/page:-mx-3" aria-label="Waiting XP">
         {items.map((item) => (
           <li
             key={`${item.issue_ref}-${item.hold}`}
-            className="flex items-start gap-3 rounded-lg px-2 py-2.5 transition-colors even:bg-layer-2/40 hover:bg-layer-2/70 sm:px-3"
+            className="flex items-start gap-3 rounded-lg px-2 py-2.5 transition-colors even:bg-layer-2/40 hover:bg-layer-2/70 @xl/page:px-3"
           >
             <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-warning-primary/10 text-warning-primary">
               <Hourglass className="size-4" aria-hidden />
@@ -233,18 +238,90 @@ export function HeldItems({ items }: { items: readonly XpHeldItem[] }) {
   );
 }
 
-function RecentGrants({ events }: { events: XpEvent[] }) {
+/** XP found in a pack, among the work items it was earned between. */
+function PackXpRow({ found }: { found: PackXp }) {
   return (
-    <Section title="Recent XP">
-      {events.length === 0 ? (
-        <p className="text-13 text-secondary">Nothing yet.</p>
-      ) : (
-        <ul className="-mx-2 flex flex-col gap-0.5 sm:-mx-3" aria-label="Recent XP">
-          {groupRecentGrants(events).map(({ event, total }, index) => (
-            <GrantRow key={`${event.kind}-${event.reason.issue_ref}-${index}`} event={event} total={total} />
+    <li
+      data-kind="pack"
+      className="flex items-start gap-3 rounded-lg px-2 py-2.5 transition-colors even:bg-layer-2/40 hover:bg-layer-2/70 @xl/page:px-3"
+    >
+      <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-accent-primary/10 text-accent-primary">
+        <Package className="size-4" aria-hidden />
+        <span className="sr-only">Pack</span>
+      </span>
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <p className="truncate text-13 font-medium">{found.pack}</p>
+        <p className="text-13 text-secondary">Found while opening the pack</p>
+        <p className="text-12 text-tertiary">{DAY_FORMAT.format(new Date(found.at))} · Counts toward your level only</p>
+      </div>
+      <span className="mt-1 shrink-0 text-14 font-semibold text-accent-primary tabular-nums">+{found.xp} XP</span>
+    </li>
+  );
+}
+
+/** The items that paid nothing, behind one quiet line. */
+function ZeroItems({ zero }: { zero: NonNullable<XpMe["zero"]> }) {
+  const [open, setOpen] = useState(false);
+  if (zero.count === 0) return null;
+  const more = zero.count - zero.items.length;
+  return (
+    <div className="mt-2 flex flex-col gap-1" data-testid="xp-zero">
+      <Button
+        variant="ghost"
+        size="sm"
+        className="self-start text-secondary max-sm:h-11"
+        aria-expanded={open}
+        onClick={() => setOpen((on) => !on)}
+      >
+        {zero.count} {zero.count === 1 ? "item" : "items"} paid 0 XP. {open ? "Hide" : "See why"}
+      </Button>
+      {open && (
+        <ul className="flex flex-col gap-1.5 px-2 @xl/page:px-3" aria-label="Items that paid 0 XP">
+          {zero.items.map((item, index) => (
+            <li key={`${item.reason.issue_ref}-${index}`} className="flex flex-col text-12">
+              <span className="truncate text-secondary">
+                {item.reason.issue_ref} {item.reason.issue_name}
+              </span>
+              <span className="text-tertiary">
+                {ZERO_TEXT[item.why]} · {DAY_FORMAT.format(new Date(item.occurred_at))}
+              </span>
+            </li>
           ))}
+          {more > 0 && <li className="text-12 text-tertiary">And {more} older ones.</li>}
         </ul>
       )}
+    </div>
+  );
+}
+
+export function RecentGrants({
+  events,
+  packs = [],
+  zero,
+}: {
+  events: XpEvent[];
+  packs?: PackXp[];
+  zero?: XpMe["zero"];
+}) {
+  const rows = [
+    ...groupRecentGrants(events).map(({ event, total }, index) => ({
+      at: event.occurred_at,
+      row: <GrantRow key={`${event.kind}-${event.reason.issue_ref}-${index}`} event={event} total={total} />,
+    })),
+    ...packs.map((found) => ({ at: found.at, row: <PackXpRow key={`pack-${found.at}`} found={found} /> })),
+  ];
+  // Sorting is stable, so work items keep the server's order among themselves.
+  if (packs.length > 0) rows.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+  return (
+    <Section title="Recent XP">
+      {rows.length === 0 ? (
+        <p className="text-13 text-secondary">Nothing yet.</p>
+      ) : (
+        <ul className="-mx-2 flex flex-col gap-0.5 @xl/page:-mx-3" aria-label="Recent XP">
+          {rows.map(({ row }) => row)}
+        </ul>
+      )}
+      {zero && <ZeroItems zero={zero} />}
     </Section>
   );
 }
@@ -256,7 +333,7 @@ function ReviewRow({ item }: { item: ReviewItem }) {
     onSettled: () => queryClient.invalidateQueries({ queryKey: ["xp"] }),
   });
   return (
-    <li className="flex flex-col gap-3 rounded-lg px-2 py-3 transition-colors even:bg-layer-2/40 hover:bg-layer-2/70 sm:flex-row sm:items-start sm:justify-between sm:px-3">
+    <li className="flex flex-col gap-3 rounded-lg px-2 py-3 transition-colors even:bg-layer-2/40 hover:bg-layer-2/70 @xl/page:flex-row @xl/page:items-start @xl/page:justify-between @xl/page:px-3">
       <div className="flex min-w-0 flex-col gap-1">
         <p className="text-13 font-medium">
           <span className="text-secondary">{item.issue_ref}</span> {item.issue_name}
@@ -313,7 +390,7 @@ function ReviewSection({ admin }: { admin: boolean }) {
       {list.isError && <p className="text-13 text-danger-primary">Could not load the review list.</p>}
       {list.data?.length === 0 && <p className="text-13 text-secondary">Nothing to review.</p>}
       {list.data && list.data.length > 0 && (
-        <ul className="-mx-2 flex flex-col gap-0.5 sm:-mx-3">
+        <ul className="-mx-2 flex flex-col gap-0.5 @xl/page:-mx-3">
           {list.data.map((item) => (
             <ReviewRow key={item.issue_id} item={item} />
           ))}
@@ -345,7 +422,7 @@ export function XpPage() {
           <SeasonCard xp={xp.data} />
           <ClassLadder current={xp.data.flange_class} />
           <HeldItems items={xp.data.held ?? []} />
-          <RecentGrants events={xp.data.recent} />
+          <RecentGrants events={xp.data.recent} packs={xp.data.packs} zero={xp.data.zero} />
         </>
       )}
       {me.data && <ReviewSection admin={me.data.role === "admin"} />}

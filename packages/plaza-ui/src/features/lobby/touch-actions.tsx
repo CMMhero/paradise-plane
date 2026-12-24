@@ -1,8 +1,11 @@
-import { ArrowDownToLine, ChevronsUp, Hand, Smile } from "lucide-react";
+import { ArrowDownToLine, ChevronsUp, Hand } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
 import { cn } from "../../lib/utils";
 import { useInteractTargets, type InteractStore } from "./interact-store";
-import type { InteractTarget } from "./interact-targets";
+import { glyphArt, type InteractTarget } from "./interact-targets";
+import { TargetGlyph } from "./target-glyph";
+import type { LobbyEmote } from "@plaza/contracts";
+import { EmoteWheel } from "./emote-wheel";
 import { HoldButton } from "./hold-button";
 import { holdChoices } from "./interact-choices";
 import type { ActionsLayout, StageSize } from "./touch-layout";
@@ -64,11 +67,16 @@ type Props = {
   layout: ActionsLayout;
   stage: StageSize;
   store: InteractStore;
-  onActivate: (target: InteractTarget) => void;
+  onActivate: (target: InteractTarget, choice?: string) => void;
   /** Opens someone's card, from "More with ..." in the bubble. */
   onPerson: (sub: string, name: string) => void;
   onJump: () => void;
+  /** The full emote picker (a tap on Emote, or "More" on its wheel). */
   onEmote: () => void;
+  /** Hold Emote and pick from the wheel of favourites. */
+  favourites: readonly LobbyEmote[];
+  emotesDisabled: boolean;
+  onPlayEmote: (emote: LobbyEmote) => void;
   /** On someone's back, or with someone on yours: the main button ends it. */
   ride: { riding: boolean; name: string } | null;
   onEndRide: () => void;
@@ -77,10 +85,23 @@ type Props = {
 /**
  * The touch controls under the right thumb: one big button that says what it does here (Sit, Open,
  * Join train) and goes quiet when nothing is in reach, with Jump and Emote in an arc round it. Held,
- * it opens everything else there is to do (hold-button.tsx). The thing it acts on has its edge lit in
+ * it opens everything else there is to do (hold-button.tsx); Emote held opens a wheel of favourites (emote-wheel.tsx). The thing it acts on has its edge lit in
  * the room, so nothing has to float over it.
  */
-export function TouchActions({ layout, stage, store, onActivate, onPerson, onJump, onEmote, ride, onEndRide }: Props) {
+export function TouchActions({
+  layout,
+  stage,
+  store,
+  onActivate,
+  onPerson,
+  onJump,
+  onEmote,
+  favourites,
+  emotesDisabled,
+  onPlayEmote,
+  ride,
+  onEndRide,
+}: Props) {
   const { targets, selectedId } = useInteractTargets(store);
   const target = targets.find((one) => one.id === selectedId) ?? null;
   const { main, side } = layout;
@@ -127,9 +148,7 @@ export function TouchActions({ layout, stage, store, onActivate, onPerson, onJum
           </>
         ) : target ? (
           <>
-            <span aria-hidden className="leading-none" style={{ fontSize: main * 0.34 }}>
-              {target.emoji}
-            </span>
+            <TargetGlyph emoji={target.emoji} art={glyphArt(target)} size={main * 0.34} />
             <span
               className="line-clamp-2 px-1.5 text-center text-10 leading-tight font-semibold"
               style={{ maxWidth: main }}
@@ -144,9 +163,14 @@ export function TouchActions({ layout, stage, store, onActivate, onPerson, onJum
       <GameButton instant label="Jump" size={side} style={{ right: main + 6, bottom: 0 }} onPress={onJump}>
         <ChevronsUp aria-hidden style={{ width: icon, height: icon }} />
       </GameButton>
-      <GameButton label="Emote" size={side} style={{ right: 0, bottom: main + 6 }} onPress={onEmote}>
-        <Smile aria-hidden style={{ width: icon, height: icon }} />
-      </GameButton>
+      <EmoteWheel
+        size={side}
+        style={{ right: 0, bottom: main + 6 }}
+        disabled={emotesDisabled}
+        favourites={favourites}
+        onPlay={onPlayEmote}
+        onMore={onEmote}
+      />
     </div>
   );
 }

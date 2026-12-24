@@ -12,14 +12,19 @@ export type InteractSnapshot = { targets: readonly InteractTarget[]; selectedId:
 
 type Point = { x: number; y: number };
 
+/** The lower middle of your own figure (or the bed under it), and half its width, in room units. */
+export type Foot = { x: number; y: number; half: number };
+
 /** What the prompt needs each frame to follow the room as the camera moves: read lazily, never stored in React. */
 export type InteractView = {
   /** Room units to stage CSS pixels. */
   project: (p: Point) => Point;
   /** The camera's CSS pixels per room unit. */
   scale: number;
-  /** Your feet, in room units. */
+  /** Your feet while you stand, in room units. */
   self: Point | null;
+  /** Where the hint for what is about you goes, whatever you are doing (`footOf` in interact-prompt.tsx). */
+  foot?: Foot | null;
   /** Everyone as drawn (you too), feet in room units, for hints that keep off faces and name tags. */
   people?: readonly { sub: string; pos: Point }[];
   you?: string | null;
@@ -39,6 +44,12 @@ export type InteractStore = {
   /** Holds a target against hysteresis (Tab, a tap) until you walk off `at`; null releases it. */
   pin: (id: string | null, at?: Point | null) => void;
   pinned: () => { id: string; at: Point | null } | null;
+  /** What the mouse is on, written by the canvas each frame: its prompt stays awake. */
+  hovered: () => string | null;
+  setHovered: (id: string | null) => void;
+  /** What E is being held down on (interact-hold.ts): E stays with it whatever comes near. */
+  held: () => string | null;
+  setHeld: (id: string | null) => void;
   subscribe: (listener: () => void) => () => void;
   /** The canvas supplies where things are on screen right now. */
   setView: (read: (() => InteractView | null) | null) => void;
@@ -69,6 +80,8 @@ export function createInteractStore(): InteractStore {
   let readView: (() => InteractView | null) | null = null;
   let patter: ((petId: string) => void) | null = null;
   let dormant = false;
+  let hovered: string | null = null;
+  let held: string | null = null;
   const listeners = new Set<() => void>();
   const emit = () => {
     for (const listener of listeners) listener();
@@ -102,6 +115,16 @@ export function createInteractStore(): InteractStore {
       }
     },
     pinned: () => pinned,
+    hovered: () => hovered,
+    setHovered: (id) => {
+      // Moving on to something else is a newer choice than Tab's.
+      if (id !== null && id !== hovered) pinned = null;
+      hovered = id;
+    },
+    held: () => held,
+    setHeld: (id) => {
+      held = id;
+    },
     subscribe: (listener) => {
       listeners.add(listener);
       return () => listeners.delete(listener);

@@ -62,6 +62,9 @@ export const PublicCard = z.object({
       card_style: z.string(),
       background: z.string(),
       title: z.string().optional(),
+      /** The chat bubble they picked in the lobby (`LobbyChatBubble`) and the body colour its `tint` style uses (2.47). */
+      chat_bubble: z.string().optional(),
+      chat_color: z.string().nullable().optional(),
     })
     .optional(),
 });

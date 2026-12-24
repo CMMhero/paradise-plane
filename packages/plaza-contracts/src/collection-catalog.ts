@@ -71,7 +71,7 @@ export const CatalogItem = z.object({
   category: CatalogCategoryId,
   /** The sub-group: a card collection, a lobby look field, an achievement group, a rank band. */
   group: z.string().nullable(),
-  /** Cards only: the series' name. */
+  /** Always null since 2.47 (the cards are one set); kept so an older page still parses the catalog. */
   series: z.string().nullable(),
   name: z.string(),
   rarity: RarityEnum.nullable(),

@@ -1,9 +1,15 @@
-import { initialsOf } from "@plaza/contracts";
-import type { ReactNode } from "react";
+import { initialsOf, type LobbyAvatar } from "@plaza/contracts";
+import { lazy, Suspense, useState, type ReactNode } from "react";
 import { cn } from "../lib/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "./ui/avatar";
 import { AvatarBorder, usePersonStyles } from "./cosmetics";
 import { ringWidth } from "./cosmetics/avatar-border";
+
+/** The lobby character's head. Loaded only when someone has no picture: the figure code is large. */
+const CharacterHead = lazy(async () => {
+  const { AvatarThumb } = await import("../features/lobby/avatar-preview");
+  return { default: AvatarThumb };
+});
 
 /** Named sizes, in px. A number is taken as px. */
 const NAMED_PX = { sm: 24, default: 32, lg: 40 } as const;
@@ -13,8 +19,8 @@ export const personAvatarPx = (size: PersonAvatarSize) => (typeof size === "numb
 
 /**
  * A person's real Space profile picture, everywhere Plaza lists a person outside the game canvas
- * (presence, chat and message lists, leaderboards, radio, the phone). Initials stand in when there
- * is no picture, and when it fails to load: Radix swaps the image for the fallback on error, so
+ * (presence, chat and message lists, leaderboards, radio, the phone). Without a picture, or when it
+ * fails to load, their lobby character's head stands in when `look` is given, else their initials: Radix swaps the image for the fallback on error, so
  * a broken image never shows. The picture loads lazily. The ring they wear (Collection border)
  * comes from the surrounding `PeopleStyles` when `sub` is given. `dot` is the online-status slot:
  * it sits on the bottom-right corner, outside the ring.
@@ -24,6 +30,7 @@ export const personAvatarPx = (size: PersonAvatarSize) => (typeof size === "numb
 export function PersonAvatar({
   name,
   url,
+  look: givenLook,
   size = "default",
   sub,
   dot,
@@ -32,6 +39,8 @@ export function PersonAvatar({
   name: string;
   /** The checked Space picture (`avatar_url`, `picture`), or null for initials. */
   url: string | null | undefined;
+  /** Their lobby look, drawn when there is no picture. Without it, the one the surrounding `PeopleStyles` knows. */
+  look?: LobbyAvatar | null;
   size?: PersonAvatarSize;
   /** Their Collection border comes from the surrounding `PeopleStyles`. */
   sub?: string;
@@ -39,7 +48,11 @@ export function PersonAvatar({
   dot?: ReactNode;
   className?: string;
 }) {
-  const { border } = usePersonStyles(sub);
+  const styles = usePersonStyles(sub);
+  const { border } = styles;
+  const [failed, setFailed] = useState<string | null>(null);
+  // Not while a picture is still loading: the character would flash up and give way to it.
+  const look = !url || failed === url ? (givenLook ?? styles.look) : null;
   const px = personAvatarPx(size);
   // Inside a ring the face shrinks by the ring's thickness so the whole stays `px` wide.
   const face = border === "none" ? px : px - 2 * ringWidth(px, border);
@@ -47,9 +60,23 @@ export function PersonAvatar({
     <span className={cn("relative inline-flex shrink-0", className)} style={{ width: px, height: px }}>
       <AvatarBorder border={border} size={px}>
         <Avatar style={{ width: face, height: face }} data-testid="person-avatar">
-          {url && <AvatarImage src={url} alt="" loading="lazy" decoding="async" />}
-          <AvatarFallback style={{ fontSize: Math.max(10, Math.round(face * 0.38)) }}>
-            {initialsOf(name)}
+          {url && (
+            <AvatarImage
+              src={url}
+              alt=""
+              loading="lazy"
+              decoding="async"
+              onLoadingStatusChange={(status) => status === "error" && setFailed(url)}
+            />
+          )}
+          <AvatarFallback className="overflow-hidden" style={{ fontSize: Math.max(10, Math.round(face * 0.38)) }}>
+            {look ? (
+              <Suspense fallback={initialsOf(name)}>
+                <CharacterHead avatar={look} initials={initialsOf(name)} photo={null} zoom="portrait" size={face} />
+              </Suspense>
+            ) : (
+              initialsOf(name)
+            )}
           </AvatarFallback>
         </Avatar>
       </AvatarBorder>

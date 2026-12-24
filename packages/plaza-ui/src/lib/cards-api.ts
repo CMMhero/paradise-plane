@@ -1,5 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
-import { DailyPackClaim, DailyPackStatus, PackCategory, PackKind, FINISHES, RARITIES } from "@plaza/contracts";
+import {
+  DailyPackClaim,
+  DailyPackStatus,
+  PackBonus,
+  PackCategory,
+  PackKind,
+  FINISHES,
+  RARITIES,
+} from "@plaza/contracts";
 import { z } from "zod";
 import { apiFetch } from "./api-client";
 
@@ -77,6 +85,8 @@ export const OpenedPack = z.object({
       is_new: z.boolean(),
     }),
   ),
+  /** Absent from an older server. */
+  bonus: PackBonus.default({ xp: 0, coins: 0 }),
 });
 export type OpenedPack = z.infer<typeof OpenedPack>;
 

@@ -454,7 +454,7 @@ export const WIDGETS = {
   games: {
     ...session,
     name: "Daily games",
-    description: "Today's five daily games, and whether you've played.",
+    description: "Today's daily games, and whether you've played.",
     minSize: "1x1",
     maxSize: "4x4",
     defaultSize: "2x1",

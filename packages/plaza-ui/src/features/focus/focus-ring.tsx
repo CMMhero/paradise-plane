@@ -36,7 +36,7 @@ export function FocusRing({
     <div
       role="img"
       aria-label={`${label}, ${mmss(seconds)} left`}
-      className={compact ? "mx-auto" : "mx-auto aspect-square w-full max-w-56 sm:max-w-64"}
+      className={compact ? "mx-auto" : "mx-auto aspect-square w-full max-w-56 @xl/page:max-w-64"}
     >
       <ProgressDonut
         value={focusLeft(seconds, plannedSeconds)}

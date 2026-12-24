@@ -60,15 +60,15 @@ const FRONT = [true, true, false, false] as const;
 /** Pairs that step together when a pet shuffles. */
 const PAIR = [0, 1, 1, 0] as const;
 
-type Gait = {
+export type Gait = {
   /** When in the stride each foot lands, and the share of the stride it stays down. */
   at: readonly number[];
   down: number;
   lift: number;
 };
-const WALK: Gait = { at: [0.25, 0.75, 0, 0.5], down: 0.62, lift: 1.5 };
-const TROT: Gait = { at: [0.5, 0, 0, 0.5], down: 0.52, lift: 2 };
-const GALLOP: Gait = { at: [0.5, 0.62, 0, 0.12], down: 0.32, lift: 3.2 };
+export const WALK: Gait = { at: [0.25, 0.75, 0, 0.5], down: 0.62, lift: 1.5 };
+export const TROT: Gait = { at: [0.5, 0, 0, 0.5], down: 0.52, lift: 2 };
+export const GALLOP: Gait = { at: [0.5, 0.62, 0, 0.12], down: 0.32, lift: 3.2 };
 const gaitOf = (pet: RoomPet, pose: PetPose): Gait => (pose === "run" ? GALLOP : pet.species === "dog" ? TROT : WALK);
 
 /** What the plan does not say about a leg: which way the pet points through it. */

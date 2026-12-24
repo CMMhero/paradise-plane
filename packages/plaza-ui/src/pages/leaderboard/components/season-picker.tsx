@@ -21,9 +21,9 @@ export function SeasonPicker({ season, onChange }: { season: QuarterInfo; onChan
       >
         <ChevronLeft aria-hidden />
       </Button>
-      <div className="flex min-w-0 flex-1 flex-col text-12 text-secondary sm:flex-none">
+      <div className="flex min-w-0 flex-1 flex-col text-12 text-secondary @xl/page:flex-none">
         <Select value={season.id} onValueChange={(value) => onChange(value as QuarterId)}>
-          <SelectTrigger aria-label="Season" size="sm" className="w-full max-sm:h-11 sm:min-w-56">
+          <SelectTrigger aria-label="Season" size="sm" className="w-full max-sm:h-11 @xl/page:min-w-56">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

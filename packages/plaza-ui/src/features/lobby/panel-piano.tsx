@@ -140,8 +140,8 @@ export function PianoPanel({ object }: ObjectPanelProps) {
       className="flex flex-col gap-3 p-4 outline-none"
       aria-label="Keyboard"
     >
-      <div className="flex items-center justify-between">
-        <p className="text-12 text-secondary">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="min-w-40 flex-1 text-12 text-secondary pointer-coarse:hidden">
           Tap the keys, or press A to &apos; and Enter (W to \ for sharps). Z and X change octave.
         </p>
         <div className="flex items-center gap-1">
@@ -177,46 +177,49 @@ export function PianoPanel({ object }: ObjectPanelProps) {
           </Button>
         </div>
       </div>
-      <div className="relative flex h-40 select-none">
-        {whites.map((piano) => (
-          <Button
-            variant="ghost"
-            key={piano.note}
-            type="button"
-            aria-label={shiftedNote(piano, octave)}
-            onPointerDown={(event) => {
-              event.preventDefault();
-              play(piano);
-            }}
-            onClick={(event) => event.detail === 0 && play(piano)}
-            className={cn(
-              "h-full flex-1 items-end rounded-b-md rounded-t-none bg-white shadow-raised-100 p-0 pb-2 text-12 text-tertiary hover:bg-white",
-              lit.has(piano.note) && "bg-accent-primary/30",
-            )}
-          >
-            {keyLabel(piano)}
-          </Button>
-        ))}
-        {sharps.map((piano) => (
-          <Button
-            variant="ghost"
-            key={piano.note}
-            type="button"
-            aria-label={shiftedNote(piano, octave)}
-            onPointerDown={(event) => {
-              event.preventDefault();
-              play(piano);
-            }}
-            onClick={(event) => event.detail === 0 && play(piano)}
-            style={{ left: `${leftOf(piano)}%`, width: `${60 / whites.length}%` }}
-            className={cn(
-              "absolute top-0 z-10 h-24 -translate-x-1/2 rounded-b-md rounded-t-none bg-layer-2 p-0 text-12 text-secondary hover:bg-layer-3",
-              lit.has(piano.note) && "bg-accent-primary",
-            )}
-          >
-            <span className="mt-auto flex h-full items-end justify-center pb-1">{keyLabel(piano)}</span>
-          </Button>
-        ))}
+      {/* Real keys are wide enough for a thumb: on a phone the keyboard scrolls sideways, by the strip under the keys. */}
+      <div data-scroll-x className="-mx-4 overflow-x-auto px-4 pb-6 pointer-fine:pb-1">
+        <div className="relative flex h-40 touch-none select-none pointer-coarse:min-w-[35rem]">
+          {whites.map((piano) => (
+            <Button
+              variant="ghost"
+              key={piano.note}
+              type="button"
+              aria-label={shiftedNote(piano, octave)}
+              onPointerDown={(event) => {
+                event.preventDefault();
+                play(piano);
+              }}
+              onClick={(event) => event.detail === 0 && play(piano)}
+              className={cn(
+                "h-full min-w-0! flex-1 items-end rounded-b-md rounded-t-none bg-white shadow-raised-100 p-0 pb-2 text-12 text-tertiary hover:bg-white",
+                lit.has(piano.note) && "bg-accent-primary/30",
+              )}
+            >
+              {keyLabel(piano)}
+            </Button>
+          ))}
+          {sharps.map((piano) => (
+            <Button
+              variant="ghost"
+              key={piano.note}
+              type="button"
+              aria-label={shiftedNote(piano, octave)}
+              onPointerDown={(event) => {
+                event.preventDefault();
+                play(piano);
+              }}
+              onClick={(event) => event.detail === 0 && play(piano)}
+              style={{ left: `${leftOf(piano)}%`, width: `${60 / whites.length}%` }}
+              className={cn(
+                "absolute top-0 z-10 h-24 min-w-0! -translate-x-1/2 rounded-b-md rounded-t-none bg-layer-2 p-0 text-12 text-secondary hover:bg-layer-3",
+                lit.has(piano.note) && "bg-accent-primary",
+              )}
+            >
+              <span className="mt-auto flex h-full items-end justify-center pb-1">{keyLabel(piano)}</span>
+            </Button>
+          ))}
+        </div>
       </div>
     </div>
   );

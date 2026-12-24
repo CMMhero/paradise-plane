@@ -3,14 +3,10 @@ import { CollectionApiError, fetchCollectionMe, putAutosave } from "../../lib/co
 import { ApiError } from "../common";
 
 /*
- * The shared autosave plumbing for the avatar customiser and the mirrors: how long a pick waits,
- * the "Autosaved last look" slot (`PUT /api/collection/presets/autosave`) and how a refusal reads.
+ * The shared saving plumbing for the look editor and the mirrors: the "Your look before" slot (`PUT /api/collection/presets/autosave`) and how a refusal reads.
  * The slot is written once per editing session, right before the first change is saved, holding the
  * look as it was before. Undo in the customiser puts that look back.
  */
-
-/** A pick is saved this long after the last one, so a run of taps is one request. */
-export const AUTOSAVE_MS = 600;
 
 /** The three styles a preset and the autosave slot carry. */
 export type StyleTriple = Pick<EquippedStyles, "border" | "name_style" | "card_style">;

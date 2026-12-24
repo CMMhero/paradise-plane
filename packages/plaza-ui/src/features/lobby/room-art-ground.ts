@@ -3,7 +3,6 @@ import { GARAGE_BLOCKS, type LobbyRoomDef, type RoomObject } from "@plaza/contra
 import { bigPlant, crate, hash, plant, rgba, rug, shade, sheen, type Paint, type Palette } from "./room-art-kit";
 import {
   blueBay,
-  floatingStair,
   hazard,
   motorbikeRow,
   navyCarpet,
@@ -13,6 +12,8 @@ import {
   slidingGate,
   snakePlanter,
 } from "./room-art-site";
+import { extinguisher, tableLamp, teaCup, woodTable } from "./prop-appliances";
+import { oilDrum, palletStack, receptionKit, sideTable, steelBin, toolBench, tyreStack } from "./prop-furniture";
 import { slotNear, spansIn, wallBoxes, type WallBox } from "./wall-slots";
 
 /**
@@ -22,8 +23,8 @@ import { slotNear, spansIn, wallBoxes, type WallBox } from "./wall-slots";
  * live (reception-draw.ts, vehicles-draw.ts).
  *
  * Art direction from the office photos: a light-wood counter with a mint front, white perforated
- * columns with warm light behind them, speckled grey carpet by the desk, cream stone tiles, frameless
- * glass doors with ring pulls, white cassette air conditioners and red sprinkler pipes up top.
+ * panels with warm light behind them, speckled grey carpet by the desk, cream stone tiles, a plain
+ * glass front, white cassette air conditioners and red sprinkler pipes up top.
  */
 
 const WARM = "#ffcf7a";
@@ -90,19 +91,6 @@ function speckled(p: Paint, x: number, y: number, w: number, h: number) {
   p.stroke("rgba(60,64,72,0.22)", 2, (c) => c.roundRect(x + 10, y + 10, w - 20, h - 26, 4));
 }
 
-/** A frameless glass door leaf with a big ring pull and a PUSH sticker, `w` wide, `h` tall from `y`. */
-function glassLeaf(p: Paint, x: number, y: number, w: number, h: number, ringLeft: boolean) {
-  p.box(x, y, w, h, { v: ["rgba(200,230,240,0.55)", "rgba(150,195,210,0.45)"] }, 2);
-  p.rect(x, y, w, 1.5, "rgba(255,255,255,0.6)");
-  sheen(p, x, y, w, h, 0.22);
-  if (!p.rich) return;
-  const rx = ringLeft ? x + 10 : x + w - 10;
-  p.stroke("#d8dde1", 2.6, (c) => c.arc(rx, y + h * 0.5, 7, 0, Math.PI * 2));
-  p.stroke("rgba(80,90,100,0.6)", 1, (c) => c.arc(rx, y + h * 0.5 + 0.8, 7, 0.2, Math.PI - 0.2));
-  p.box(rx - 6, y + h * 0.5 - 18, 12, 6, "#3a4a5c", 1.5);
-  p.rect(rx - 4, y + h * 0.5 - 16, 8, 1.2, "#f4f1ea");
-}
-
 // ---------------------------------------------------------------------------------------------
 // The reception lobby
 // ---------------------------------------------------------------------------------------------
@@ -115,14 +103,11 @@ export function paintLobby(p: Paint, room: LobbyRoomDef) {
   // The logo wall and its two light columns (below) take the middle of the wall.
   ceilingServices(p, width, acSlots(room, [145, 1350, 1740], [{ x: 456, y: 6, w: 408, h: 92 }]));
   // The reception corner's carpet, the runner from the entrance to the lift and the waiting rug.
-  speckled(p, 440, 110, 440, 300);
-  rug(p, 900, 150, 120, 556, ["#a89c88", "#bdb29e", "#c9bfac", "#f4ecdb"], 8);
-  rug(p, 1160, 320, 330, 260, ["#3f7d6e", "#4f9282", "#5fa392", "#e8f0d8"], 14);
+  speckled(p, 460, 110, 400, 300);
+  rug(p, 900, 150, 120, 540, ["#a89c88", "#bdb29e", "#c9bfac", "#f4ecdb"], 8);
+  rug(p, 1196, 322, 326, 246, ["#3f7d6e", "#4f9282", "#5fa392", "#e8f0d8"], 14);
   // Navy speckled carpet under the shoe rack, as at the office door.
   navyCarpet(p, 1376, 650, 234, 96);
-  // The dark entrance mat inside the glass doors.
-  p.box(700, height - 70, 520, 44, { v: ["#33373d", "#25282d"] }, 4);
-  if (p.rich) for (let x = 708; x < 1212; x += 8) p.rect(x, height - 66, 2, 36, "rgba(255,255,255,0.05)");
 
   // The logo wall behind the desk: oak slats between two backlit perforated columns.
   p.box(500, 6, 320, 88, { h: ["#c9a676", OAK, "#c79f6c"] }, 3, 2);
@@ -135,39 +120,22 @@ export function paintLobby(p: Paint, room: LobbyRoomDef) {
   perforated(p, 826, 6, 38, 92);
 
   // Stainless bins by the lift.
-  for (const x of [870, 1050]) {
-    p.contact(x, 168, 10, 4, 0.3);
-    p.box(x - 8, 138, 16, 28, { h: ["#8d959c", "#e6eaee", "#9aa3ab"] }, 4);
-    p.ellipse(x, 139, 8, 3, "#5f6870");
-  }
-
-  // Four round columns: a tall white drum with a base, light from one side.
-  for (const [x, y] of [
-    [250, 432],
-    [250, 652],
-    [1706, 432],
-    [1706, 652],
-  ] as const) {
-    p.contact(x, y, 30, 10, 0.32);
-    p.box(x - 22, y - 10, 44, 12, { v: ["#d9d4c7", "#b9b2a3"] }, 3);
-    p.box(x - 17, y - 130, 34, 122, { h: ["#d8d3c8", "#fbfaf6", "#eeeae2", "#c9c3b6"] }, 6);
-    p.box(x - 21, y - 136, 42, 10, { v: ["#ffffff", "#ddd7cc"] }, 3);
+  for (const x of [880, 1040]) {
+    steelBin(p, x, 168);
   }
 
   // The waiting area: a low coffee table with magazines, cups and a little plant.
-  // v2.43: 30 to the right, between the top sofa and the side sofa on its left.
-  p.contact(1310, 476, 100, 12, 0.3);
-  p.box(1230, 420, 160, 50, { v: ["#4a3b30", "#3a2e25", "#2a2019"] }, 10, 4);
-  p.box(1236, 423, 148, 4, "rgba(255,255,255,0.12)", 2);
-  p.box(1244, 432, 30, 22, "#e5533d", 2);
-  p.box(1250, 436, 30, 22, "#f4f1ea", 2);
-  p.ellipse(1330, 444, 6, 5, "#f4f1ea");
-  p.ellipse(1330, 443, 4, 3, "#6a3a1e");
-  plant(p, 1366, 434);
+  // Centred between the side sofa and the armchair, under the top sofa's middle.
+  woodTable(p, 1284, 434, 144, 50, "#6a4c38", 9);
+  p.box(1296, 446, 30, 22, "#e5533d", 2);
+  p.box(1302, 450, 30, 22, "#f4f1ea", 2);
+  teaCup(p, 1366, 460);
+  plant(p, 1402, 450);
   // Side tables by the armchair, with lamps.
-  for (const y of [372, 516]) {
-    p.box(1420, y - 10, 30, 26, { v: ["#5a4636", "#3e2f24"] }, 4, 3);
-    p.glow(1435, y, 70, WARM, 0.35, 0.8);
+  for (const y of [402, 534]) {
+    sideTable(p, 1468, y - 12, 30, 34, "#6f5440");
+    tableLamp(p, 1483, y - 5, 11);
+    p.glow(1483, y, 70, WARM, 0.35, 0.8);
   }
 
   // Pendant lamps over the desk and the waiting area: warm pools of light below them.
@@ -175,8 +143,8 @@ export function paintLobby(p: Paint, room: LobbyRoomDef) {
     [560, 330],
     [660, 350],
     [760, 330],
-    [1250, 300],
-    [1330, 300],
+    [1316, 316],
+    [1396, 316],
   ] as const) {
     p.glow(x, y, 90, WARM, 0.3, 0.55);
   }
@@ -187,50 +155,39 @@ export function paintLobby(p: Paint, room: LobbyRoomDef) {
     p.box(x - 8, 548, 16, 50, { h: ["#8d959c", "#e3e7ea", "#9aa3ab"] }, 4, 3);
     p.box(x - 6, 552, 12, 6, "#1b1f27", 1.5);
     p.ellipse(x, 555, 2, 2, "#5ad18f");
-    if (x < 1080) {
+    // The glass flaps between them swing, so they are drawn live (world-machines.ts `drawGates`).
+    if (x < 1080 && !p.rich) {
       p.box(x + 8, 560, 22, 24, "rgba(190,225,240,0.45)", [0, 6, 6, 0]);
       p.box(x + 50, 560, 22, 24, "rgba(190,225,240,0.45)", [6, 0, 0, 6]);
     }
   }
 
-  // The glass frontage along the bottom: panels, a revolving door and two pairs of glass doors.
+  // The glass frontage along the bottom: plain panes, and in the middle the way in: a clear pair of
+  // sliding panes flush with the rest, a flat steel sill and a doormat where the runner ends.
   p.rect(0, height - 26, width, 26, { v: ["#4c6a7e", "#2b3e4c"] });
   for (let x = 0; x < width; x += 120) {
     p.rect(x, height - 26, 120, 26, "rgba(190,225,240,0.25)");
     p.rect(x, height - 26, 3, 26, "#8d959c");
   }
-  for (const x of [760, 1100]) {
-    glassLeaf(p, x, height - 64, 30, 40, false);
-    glassLeaf(p, x + 32, height - 64, 30, 40, true);
-  }
-  // The revolving door: a steel canopy ring, the glass drum and four wings.
-  p.contact(960, height - 22, 70, 14, 0.3);
-  p.ellipse(960, height - 26, 64, 28, "rgba(170,210,225,0.4)");
-  p.stroke("#aab2b8", 3, (c) => c.ellipse(960, height - 26, 64, 28, 0, Math.PI, Math.PI * 2));
-  p.stroke("rgba(255,255,255,0.7)", 2, (c) => {
-    for (let i = 0; i < 4; i++) {
-      const a = Math.PI / 4 + (i * Math.PI) / 2;
-      c.moveTo(960, height - 26);
-      c.lineTo(960 + Math.cos(a) * 60, height - 26 + Math.sin(a) * 26);
-    }
-  });
-  p.box(954, height - 62, 12, 40, { h: ["#8d959c", "#e3e7ea"] }, 4);
+  p.rect(880, height - 26, 160, 26, { v: ["#cfe6ef", "#a9cbd8"] });
+  for (const x of [880, 958.5, 1037]) p.rect(x, height - 26, 3, 26, "#dfe4e8");
+  p.rect(880, height - 28, 160, 3, "#b9c0c6");
+  p.box(896, height - 66, 128, 34, { v: ["#4a4f57", "#3c4148"] }, 3);
+  p.stroke("rgba(255,255,255,0.16)", 1.4, (c) => c.roundRect(902, height - 60, 116, 22, 2));
 
   // Snake-plant troughs inside the glass front, as at the real entrance, and big plants in the corners.
-  for (const x of [560, 1260]) snakePlanter(p, x, height - 96, 100);
-  snakePlanter(p, 330, height - 70, 150);
-  // The floating stair up to the first floor: black treads off the right-hand wall, a steel rail.
-  floatingStair(p, 1770, 600, 96, 12);
+  // One either side of the entrance, the same distance from it.
+  for (const x of [560, 1240]) snakePlanter(p, x, height - 66, 120);
+  // Troughs at both ends of the benches by the left wall.
+  for (const y of [316, 604]) snakePlanter(p, 34, y, 56);
   // The security desk beside the gates, its screens on the lobby cameras.
   securityDesk(p, 656, 500, 132);
   bigPlant(p, 70, 180);
-  bigPlant(p, 1700, 220);
   bigPlant(p, 70, 700);
   bigPlant(p, 1850, 700);
-  plant(p, 1550, 300);
+  plant(p, 1563, 156);
   // A fire extinguisher by the warehouse door (its right side; the mirror is on its left).
-  p.box(432, 52, 10, 26, "#c81e2c", 3);
-  p.box(434, 46, 6, 6, "#2b2b2b", 2);
+  extinguisher(p, 432, 46);
 }
 
 /** The curved reception counter: oak top, mint front, a monitor, a bell, flowers and a nameplate. */
@@ -244,7 +201,7 @@ export function paintReception(p: Paint, o: RoomObject) {
     c.quadraticCurveTo(cx, front + inner, o.x + 22, front - 92);
     c.closePath();
   };
-  p.contact(cx, front + 4, o.w * 0.55, 16, 0.3);
+  p.contact(cx, front - 6, o.w * 0.34, 12, 0.3);
   // The mint front panel hangs from the outer curve.
   p.shape({ x: o.x, y: front - 70, w: o.w, h: 76 }, { v: [MINT, shade(MINT, -0.1), shade(MINT, -0.2)] }, (c) => {
     c.moveTo(o.x, front - 70);
@@ -261,17 +218,9 @@ export function paintReception(p: Paint, o: RoomObject) {
   // The oak top.
   p.shape({ x: o.x, y: front - 92, w: o.w, h: 60 }, { v: ["#ecd3ac", OAK, "#bd9663"] }, (c) => top(c, -6, -30));
   // On the counter: a monitor seen from behind, a keyboard, the bell, flowers and a nameplate.
-  p.box(cx - 60, front - 92, 34, 22, { v: ["#3a3f46", "#1b1f27"] }, 3, 2);
-  p.box(cx - 46, front - 72, 6, 6, "#40464c", 1);
   p.ellipse(cx + 8, front - 52, 7, 4, { v: ["#f5d77a", "#c9a227"] });
   p.ellipse(cx + 8, front - 55, 2, 1.6, "#fff2b0");
-  p.box(cx + 48, front - 80, 12, 14, { h: ["#cfe3f2", "#9fc0d6"] }, 3);
-  for (const [dx, dy, colour] of [
-    [-4, -86, "#e879a8"],
-    [3, -90, "#f2d06b"],
-    [8, -84, "#e5533d"],
-  ] as const)
-    p.ellipse(cx + 54 + dx, front + dy, 4, 4, colour);
+  receptionKit(p, cx - 43, front - 64, cx + 54, front - 64);
   p.box(cx - 22, front - 48, 44, 10, { v: ["#3a3f46", "#22262c"] }, 2);
   p.box(cx - 18, front - 45, 36, 4, "#e9dcc4", 1);
   p.glow(cx, front - 40, 120, WARM, 0.22, 0.6);
@@ -393,9 +342,7 @@ export function paintGarage(p: Paint, room: LobbyRoomDef, palette: Palette) {
   // The grey sliding gate, pushed open along the wall above the opening.
   slidingGate(p, width - 30, 560, 16, 164);
 
-  // The motorbike rows: scooters nose to the wall with helmets on their seats, as in the basement.
-  p.rect(40, 300, 344, 4, "rgba(244,241,234,0.6)");
-  motorbikeRow(p, 36, 376, 7, 46, 1);
+  // The motorbike row: scooters nose to the wall with helmets on their seats, as in the basement.
   p.rect(780, 300, 600, 4, "rgba(244,241,234,0.6)");
   motorbikeRow(p, 784, 372, 12, 46, 5);
   // Two cars in a blue bay by the street door.
@@ -417,12 +364,7 @@ export function paintGarage(p: Paint, room: LobbyRoomDef, palette: Palette) {
   });
 
   // The tool bench with a vice, a toolbox and a red tool chest beside it.
-  p.contact(1488, 206, 70, 8, 0.3);
-  p.box(1420, 150, 136, 50, { v: ["#9a6a3a", "#7a4e26"] }, 3, 4);
-  p.box(1420, 146, 136, 8, "#b07b4f", 2);
-  p.box(1430, 134, 26, 14, STEEL_DARK, 2);
-  p.box(1480, 130, 40, 18, "#c81e2c", 3);
-  p.box(1486, 126, 28, 5, "#2b2b2b", 2);
+  toolBench(p, 1420, 144, 136, 62);
 
   // Pallets of crates by the dock and spare pallets, a tyre stack, cones and an oil drum.
   for (const [x, y] of [
@@ -433,19 +375,14 @@ export function paintGarage(p: Paint, room: LobbyRoomDef, palette: Palette) {
     p.box(x - 4, y + 28, 50, 8, "#9a7a52", 1.5);
     crate(p, x, y);
   }
-  for (let i = 0; i < 4; i++) p.box(560, 640 - i * 7, 70, 7, i % 2 ? "#b08a5a" : "#9a7a52", 1.5, i === 0 ? 2 : 0);
-  for (let i = 0; i < 3; i++) {
-    p.ellipse(700, 660 - i * 12, 24, 9, "#1e1f22");
-    p.ellipse(700, 660 - i * 12, 11, 4, "#3a3c40");
-  }
-  p.box(780, 610, 34, 48, { h: ["#2f6fb5", "#4f8fd5", "#2a5a96"] }, 6, 3);
-  p.ellipse(797, 612, 17, 5, "#3e7ac0");
+  // Spare pallets beside the crates; the tyres and the oil drum by the workshop bench.
+  palletStack(p, 184, 680, 70, 3);
+  tyreStack(p, 1446, 284, 3);
+  oilDrum(p, 1484, 222, 34, 52);
   for (const [x, y] of [
-    [940, 660],
-    [980, 690],
+    // By the open gate.
     [1548, 600],
     [1548, 640],
-    [500, 700],
   ] as const)
     cone(p, x, y);
   plant(p, 60, 160);

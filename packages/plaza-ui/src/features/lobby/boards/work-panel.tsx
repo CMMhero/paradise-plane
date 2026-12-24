@@ -19,11 +19,8 @@ export function WorkPanel({
   return (
     <div className="flex h-full min-h-0 flex-col">
       <PanelHeader
-        heading={
-          <>
-            <Icon className="size-4 shrink-0" aria-hidden /> <span className="truncate">{label}</span>
-          </>
-        }
+        icon={<Icon />}
+        heading={<span className="truncate">{label}</span>}
         onClose={onClose}
         closeTitle={closeTitle}
         compact={compact}

@@ -95,11 +95,12 @@ function fakePhone(extra: Partial<HostPhone> = {}) {
 }
 
 async function mount(tools: HostLobbyTools | null) {
-  const [React, { createRoot }, { HostLobbyToolsProvider }, { PhonePanel, PhoneBridge }] = await Promise.all([
+  const [React, { createRoot }, { HostLobbyToolsProvider }, { PhonePanel, PhoneBridge }, query] = await Promise.all([
     import("react"),
     import("react-dom/client"),
     import("../../host-lobby-tools"),
     import("./world-phone"),
+    import("@tanstack/react-query"),
   ]);
   const host = document.createElement("div");
   document.body.append(host);
@@ -111,10 +112,14 @@ async function mount(tools: HostLobbyTools | null) {
   await act(() =>
     root.render(
       React.createElement(
-        HostLobbyToolsProvider,
-        { value: tools },
-        React.createElement(PhoneBridge),
-        React.createElement(PhonePanel, { object: phoneObject, room: office, onClose: () => {} }),
+        query.QueryClientProvider,
+        { client: new query.QueryClient() },
+        React.createElement(
+          HostLobbyToolsProvider,
+          { value: tools },
+          React.createElement(PhoneBridge),
+          React.createElement(PhonePanel, { object: phoneObject, room: office, onClose: () => {} }),
+        ),
       ),
     ),
   );

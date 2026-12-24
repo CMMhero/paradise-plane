@@ -1,0 +1,458 @@
+/*
+ * Chat bubbles in HTML: `pz-bubble pz-bubble--<id>` from chat-bubble.tsx, which sets the colours
+ * (--pzb-ink, --pzb-p1.. paper, --pzb-edge, --pzb-t1.. trim) from bubble-palette.ts.
+ *
+ * `::before` is the style's decoration, under the words; `::after` is the tail. Unlayered, so it wins
+ * over a host's utility classes on the same element. Only the last bubble of a run moves, and nothing
+ * does under prefers-reduced-motion.
+ */
+.pz-bubble {
+  position: relative;
+  isolation: isolate;
+  box-sizing: border-box;
+  max-width: 100%;
+  min-width: 2.75rem;
+  padding: 0.45rem 0.8rem;
+  border: 1.5px solid var(--pzb-edge);
+  border-radius: 0.95rem;
+  background: var(--pzb-p1);
+  color: var(--pzb-ink);
+  overflow-wrap: anywhere;
+  /* The tail's edge, as wide as the bubble's own. */
+  --pzb-w: 1.5px;
+  --pzb-soft: color-mix(in srgb, var(--pzb-ink) 90%, var(--pzb-p1));
+  --pzb-wash: color-mix(in srgb, var(--pzb-ink) 9%, transparent);
+  --pzb-wash-2: color-mix(in srgb, var(--pzb-ink) 16%, transparent);
+  --pzb-line: color-mix(in srgb, var(--pzb-ink) 38%, transparent);
+  /* Space's own names, so whatever sits in the bubble is drawn in its colours. */
+  --txt-primary: var(--pzb-ink);
+  --txt-secondary: var(--pzb-soft);
+  --txt-tertiary: var(--pzb-soft);
+  --txt-accent-primary: var(--pzb-ink);
+  --txt-icon-primary: var(--pzb-ink);
+  --txt-icon-secondary: var(--pzb-soft);
+  --txt-icon-tertiary: var(--pzb-soft);
+  --bg-layer-1: var(--pzb-wash);
+  --bg-layer-1-hover: var(--pzb-wash-2);
+  --bg-layer-2: var(--pzb-wash);
+  --bg-layer-2-hover: var(--pzb-wash-2);
+  --bg-layer-3: var(--pzb-wash-2);
+  --bg-accent-subtle: var(--pzb-wash);
+  --bg-accent-subtle-hover: var(--pzb-wash-2);
+  --bg-accent-primary: var(--pzb-ink);
+  --border-subtle: var(--pzb-line);
+  --border-strong: var(--pzb-line);
+}
+.pz-bubble::before,
+.pz-bubble::after {
+  content: none;
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+}
+/* Name styles are made for the page's own background: in a bubble a name keeps its letters only. */
+.pz-bubble .pz-name {
+  color: inherit !important;
+  background: none !important;
+  -webkit-text-fill-color: currentcolor !important;
+  text-shadow: none !important;
+  filter: none !important;
+  animation: none !important;
+}
+
+/* The usual tail: a corner of the bubble turned down, border and all. */
+.pz-bubble--tail::after {
+  content: "";
+  left: 0.95rem;
+  bottom: -0.36rem;
+  width: 0.6rem;
+  height: 0.6rem;
+  background: var(--pzb-tail, var(--pzb-p1));
+  box-shadow: inset calc(-1 * var(--pzb-w)) calc(-1 * var(--pzb-w)) 0 var(--pzb-edge);
+  /* Only the part below the edge, and just enough above it to open the border. */
+  clip-path: polygon(56% 0, 100% 0, 100% 100%, 0 100%, 0 56%);
+  transform: rotate(45deg);
+}
+.pz-bubble--mine.pz-bubble--tail::after {
+  right: 0.95rem;
+  left: auto;
+}
+
+/* Sticky note: a glued strip, a turned corner, a pin. */
+.pz-bubble--sticky {
+  padding-top: 0.75rem;
+  border: 0;
+  border-radius: 0;
+  background:
+    linear-gradient(-45deg, transparent 50%, var(--pzb-edge) 50%) 100% 100% / 0.8rem 0.8rem no-repeat,
+    linear-gradient(var(--pzb-t1), var(--pzb-t1)) 0 0 / 100% 0.3rem no-repeat,
+    linear-gradient(-45deg, transparent 0.565rem, var(--pzb-p1) 0.565rem);
+  filter: drop-shadow(1px 2px 0 rgb(44 30 82 / 0.22));
+}
+.pz-bubble--sticky::before {
+  content: "";
+  top: -0.3rem;
+  left: calc(50% - 0.3rem);
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 32%, var(--pzb-t3) 0 24%, var(--pzb-t2) 26%);
+}
+.pz-bubble--sticky.pz-bubble--tail::after {
+  bottom: -0.45rem;
+  width: 0.8rem;
+  height: 0.5rem;
+  box-shadow: none;
+  clip-path: polygon(0 0, 100% 0, 35% 100%);
+  transform: none;
+}
+.pz-bubble--sticky.pz-bubble--mine.pz-bubble--tail::after {
+  right: 1.1rem;
+}
+
+/* Wood sign: boards, four nails, a stake. */
+.pz-bubble--wood {
+  padding: 0.5rem 1.15rem;
+  border-width: 2px;
+  border-radius: 0.2rem;
+  background:
+    radial-gradient(circle at 0.45rem 0.5rem, var(--pzb-t2) 0.11rem, transparent 0.12rem),
+    radial-gradient(circle at calc(100% - 0.45rem) 0.5rem, var(--pzb-t2) 0.11rem, transparent 0.12rem),
+    radial-gradient(circle at 0.45rem calc(100% - 0.5rem), var(--pzb-t2) 0.11rem, transparent 0.12rem),
+    radial-gradient(circle at calc(100% - 0.45rem) calc(100% - 0.5rem), var(--pzb-t2) 0.11rem, transparent 0.12rem),
+    repeating-linear-gradient(
+      var(--pzb-p1) 0 1.75rem,
+      var(--pzb-p3) 1.75rem 1.82rem,
+      var(--pzb-p2) 1.82rem 3.5rem,
+      var(--pzb-p3) 3.5rem 3.57rem
+    );
+}
+.pz-bubble--wood.pz-bubble--tail::after {
+  bottom: -0.62rem;
+  width: 0.65rem;
+  height: 0.62rem;
+  box-shadow: none;
+  background: var(--pzb-edge);
+  clip-path: polygon(0 0, 100% 0, 100% 45%, 50% 100%, 0 45%);
+  transform: none;
+}
+
+/* Cloud: lumps along every side, two puffs for a tail. The frame's colours are the palette's. */
+.pz-bubble--cloud {
+  margin: 0.4rem;
+  max-width: calc(100% - 0.8rem);
+  padding: 0.3rem 0.65rem;
+  border: 1px solid transparent;
+  border-radius: 0;
+  background: var(--pzb-p1);
+  border-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60'%3E%3Cg fill='%239db4d6'%3E%3Ccircle cx='30' cy='13' r='12.6'/%3E%3Ccircle cx='30' cy='47' r='12.6'/%3E%3Ccircle cx='13' cy='30' r='12.6'/%3E%3Ccircle cx='47' cy='30' r='12.6'/%3E%3Ccircle cx='13' cy='13' r='10.4'/%3E%3Ccircle cx='47' cy='13' r='10.4'/%3E%3Ccircle cx='13' cy='47' r='10.4'/%3E%3Ccircle cx='47' cy='47' r='10.4'/%3E%3C/g%3E%3Cg fill='%23fff'%3E%3Ccircle cx='30' cy='13' r='10.6'/%3E%3Ccircle cx='30' cy='47' r='10.6'/%3E%3Ccircle cx='13' cy='30' r='10.6'/%3E%3Ccircle cx='47' cy='30' r='10.6'/%3E%3Ccircle cx='13' cy='13' r='8.3'/%3E%3Ccircle cx='47' cy='13' r='8.3'/%3E%3Ccircle cx='13' cy='47' r='8.3'/%3E%3Ccircle cx='47' cy='47' r='8.3'/%3E%3Cpath d='M13,13h34v34h-34z'/%3E%3C/g%3E%3C/svg%3E")
+    20 / 10px / 6px round;
+}
+.pz-bubble--cloud.pz-bubble--tail::after {
+  clip-path: none;
+  bottom: -1rem;
+  width: 0.5rem;
+  height: 0.5rem;
+  border: 1.5px solid var(--pzb-edge);
+  border-radius: 50%;
+  box-shadow: -0.55rem 0.35rem 0 -0.1rem var(--pzb-edge);
+  transform: none;
+}
+.pz-bubble--cloud.pz-bubble--mine.pz-bubble--tail::after {
+  box-shadow: 0.55rem 0.35rem 0 -0.1rem var(--pzb-edge);
+}
+
+/* Comic burst: teeth all round, print dots in the corner, a red shadow. The frame's colours are the palette's. */
+.pz-bubble--comic {
+  margin: 0.45rem;
+  max-width: calc(100% - 0.9rem);
+  padding: 0.35rem 0.65rem;
+  border: 1px solid transparent;
+  border-radius: 0;
+  background:
+    linear-gradient(-45deg, transparent 0.7rem, var(--pzb-p1) 1.5rem),
+    radial-gradient(circle, var(--pzb-p2) 0.09rem, transparent 0.1rem) 0 0 / 0.3rem 0.3rem,
+    var(--pzb-p1);
+  border-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60'%3E%3Cpath d='M14,20 6,6 20,14 30,4 40,14 54,6 46,20 56,30 46,40 54,54 40,46 30,56 20,46 6,54 14,40 4,30z' fill='%23fff' stroke='%23141414' stroke-width='3.4' stroke-linejoin='miter'/%3E%3C/svg%3E")
+    20 / 11px / 8px round;
+  filter: drop-shadow(2px 2px 0 var(--pzb-t1));
+}
+.pz-bubble--comic.pz-bubble--tail::after {
+  clip-path: none;
+  bottom: -1.2rem;
+  width: 0.95rem;
+  height: 1.15rem;
+  box-shadow: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='36' viewBox='0 0 30 36'%3E%3Cpath d='M2,0 L6,32 L26,0' fill='%23fff' stroke='%23141414' stroke-width='3.4' stroke-linejoin='round'/%3E%3C/svg%3E")
+    0 0 / 100% 100% no-repeat;
+  transform: none;
+}
+.pz-bubble--comic.pz-bubble--mine.pz-bubble--tail::after {
+  transform: scaleX(-1);
+}
+
+/* Blueprint: a drafter's grid and frame. */
+.pz-bubble--blueprint {
+  padding: 0.55rem 0.9rem;
+  border-radius: 0.15rem;
+  background:
+    linear-gradient(var(--pzb-p2) 1px, transparent 1px) 0 0 / 0.65rem 0.65rem,
+    linear-gradient(90deg, var(--pzb-p2) 1px, transparent 1px) 0 0 / 0.65rem 0.65rem,
+    var(--pzb-p1);
+}
+.pz-bubble--blueprint::before {
+  content: "";
+  inset: 0.18rem;
+  border: 1px solid var(--pzb-t1);
+}
+
+/* Pixel: square steps at every corner, a shaded inner edge. */
+.pz-bubble--pixel {
+  margin: 3px;
+  max-width: calc(100% - 6px);
+  border: 0;
+  border-radius: 0;
+  font-family: ui-monospace, "Cascadia Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  box-shadow:
+    inset -3px -3px 0 var(--pzb-t1),
+    -3px 0 0 var(--pzb-edge),
+    3px 0 0 var(--pzb-edge),
+    0 -3px 0 var(--pzb-edge),
+    0 3px 0 var(--pzb-edge);
+}
+.pz-bubble--pixel.pz-bubble--tail::after {
+  clip-path: none;
+  bottom: -11px;
+  width: 12px;
+  height: 12px;
+  box-shadow: none;
+  background:
+    linear-gradient(var(--pzb-p1), var(--pzb-p1)) 4px 0 / 4px 8px no-repeat,
+    linear-gradient(var(--pzb-edge), var(--pzb-edge)) 0 0 / 12px 8px no-repeat,
+    linear-gradient(var(--pzb-edge), var(--pzb-edge)) 4px 8px / 4px 4px no-repeat;
+  transform: none;
+}
+
+/* Terminal: a title bar and green type. */
+.pz-bubble--terminal {
+  min-width: 4rem;
+  padding-top: 1.45rem;
+  border-radius: 0.45rem;
+  font-family: ui-monospace, "Cascadia Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+}
+.pz-bubble--terminal::before {
+  content: "";
+  inset: 0 0 auto;
+  height: 1rem;
+  border-radius: 0.35rem 0.35rem 0 0;
+  background:
+    radial-gradient(circle at 0.65rem 50%, var(--pzb-t2) 0.17rem, transparent 0.19rem),
+    radial-gradient(circle at 1.25rem 50%, var(--pzb-t3) 0.17rem, transparent 0.19rem),
+    radial-gradient(circle at 1.85rem 50%, var(--pzb-t4) 0.17rem, transparent 0.19rem), var(--pzb-t1);
+}
+
+/* Steel plate: a bolt in every corner; light crosses the last one now and then. */
+.pz-bubble--steel {
+  padding: 0.6rem 1.1rem;
+  --pzb-w: 2px;
+  border-width: 2px;
+  border-radius: 0.3rem;
+  --bolt: var(--pzb-t1) 0 0.12rem, var(--pzb-edge) 0.14rem 0.19rem, transparent 0.21rem;
+  --pzb-tail: var(--pzb-p3);
+  background:
+    radial-gradient(circle at 0.45rem 0.45rem, var(--bolt)),
+    radial-gradient(circle at calc(100% - 0.45rem) 0.45rem, var(--bolt)),
+    radial-gradient(circle at 0.45rem calc(100% - 0.45rem), var(--bolt)),
+    radial-gradient(circle at calc(100% - 0.45rem) calc(100% - 0.45rem), var(--bolt)),
+    linear-gradient(155deg, var(--pzb-p1) 0 34%, var(--pzb-p2) 34% 68%, var(--pzb-p3) 68%);
+}
+.pz-bubble--steel::before,
+.pz-bubble--gold::before {
+  content: "";
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(110deg, transparent 42%, rgb(255 255 255 / 0.5) 42% 56%, transparent 56%) 160% 0 / 300%
+    100% no-repeat;
+}
+
+/* Neon: a lit tube with its glow in flat rings, humming. */
+.pz-bubble--neon {
+  padding: 0.6rem 0.9rem;
+  --pzb-w: 2px;
+  border-width: 2px;
+}
+.pz-bubble--neon::before {
+  content: "";
+  inset: -2px;
+  border-radius: inherit;
+  background:
+    linear-gradient(var(--pzb-t2), var(--pzb-t2)) 50% 0.32rem / calc(100% - 1.8rem) 1.5px no-repeat,
+    linear-gradient(var(--pzb-t2), var(--pzb-t2)) 50% calc(100% - 0.32rem) / calc(100% - 1.8rem) 1.5px no-repeat;
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--pzb-t1) 38%, transparent),
+    0 0 0 5px color-mix(in srgb, var(--pzb-t1) 16%, transparent);
+}
+
+/* Ocean wave: a sea along the bottom with a white crest. */
+.pz-bubble--wave {
+  padding-bottom: 0.65rem;
+  --pzb-tail: var(--pzb-p3);
+}
+.pz-bubble--wave::before {
+  content: "";
+  inset: auto 0 0;
+  height: min(1.3rem, 60%);
+  border-radius: 0 0 0.85rem 0.85rem;
+  background: linear-gradient(var(--pzb-t1) 0 0.12rem, var(--pzb-p2) 0.12rem 55%, var(--pzb-p3) 55%);
+  -webkit-mask:
+    radial-gradient(circle 0.62rem at 50% 0.62rem, #000 97%, transparent) 0 0 / 1.05rem 0.5rem repeat-x,
+    linear-gradient(#000, #000) 0 0.49rem / 100% 100% no-repeat;
+  mask:
+    radial-gradient(circle 0.62rem at 50% 0.62rem, #000 97%, transparent) 0 0 / 1.05rem 0.5rem repeat-x,
+    linear-gradient(#000, #000) 0 0.49rem / 100% 100% no-repeat;
+}
+
+/* Sakura: blossoms on the corner, petals behind the words. */
+.pz-bubble--sakura {
+  --petal: var(--pzb-p2) 96%, transparent;
+  background:
+    radial-gradient(ellipse 0.3rem 0.16rem at 30% 25%, var(--petal)) 0 0 / 5.3rem 4.1rem,
+    radial-gradient(ellipse 0.16rem 0.28rem at 74% 66%, var(--petal)) 0 0 / 7.1rem 5.3rem,
+    radial-gradient(ellipse 0.24rem 0.14rem at 52% 80%, var(--petal)) 0 0 / 6.1rem 6.7rem,
+    var(--pzb-p1);
+}
+.pz-bubble--sakura::before {
+  content: "";
+  top: -0.55rem;
+  right: -0.4rem;
+  width: 1.15rem;
+  height: 1.15rem;
+  --p: var(--pzb-t1) 96%, transparent;
+  background:
+    radial-gradient(circle 0.14rem at 50% 52%, var(--pzb-t2) 96%, transparent),
+    radial-gradient(circle 0.27rem at 50% 24%, var(--p)), radial-gradient(circle 0.27rem at 76% 43%, var(--p)),
+    radial-gradient(circle 0.27rem at 66% 74%, var(--p)), radial-gradient(circle 0.27rem at 34% 74%, var(--p)),
+    radial-gradient(circle 0.27rem at 24% 43%, var(--p));
+}
+.pz-bubble--sakura.pz-bubble--mine::before {
+  right: auto;
+  left: -0.4rem;
+}
+
+/* Aurora: curtains of light over a night sky, a rim that turns. */
+.pz-bubble--aurora {
+  --pzb-w: 2px;
+  --pzb-tail: var(--pzb-p4);
+  padding: 0.55rem 0.95rem;
+  border: 2px solid transparent;
+  background:
+    linear-gradient(
+        168deg,
+        var(--pzb-p1) 0 20%,
+        var(--pzb-p3) 20% 42%,
+        var(--pzb-p2) 42% 60%,
+        var(--pzb-p4) 60% 76%,
+        var(--pzb-p1) 76%
+      )
+      50% 50% / 100% 100% padding-box,
+    conic-gradient(
+        from var(--pz-a, 0deg),
+        var(--pzb-edge) 0 22%,
+        var(--pzb-t1) 0 50%,
+        var(--pzb-edge) 0 72%,
+        var(--pzb-t1) 0
+      )
+      border-box;
+}
+
+.pz-bubble--aurora.pz-bubble--mine {
+  --pzb-tail: var(--pzb-p1);
+}
+
+/* Gold leaf: an engraved frame, light crossing the last one. */
+.pz-bubble--gold {
+  padding: 0.6rem 1rem;
+  --pzb-w: 2px;
+  border-width: 2px;
+  border-radius: 0.5rem;
+  background: linear-gradient(
+    150deg,
+    var(--pzb-p1) 0 30%,
+    var(--pzb-p2) 30% 52%,
+    var(--pzb-p1) 52% 66%,
+    var(--pzb-p3) 66%
+  );
+  box-shadow:
+    inset 0 0 0 3px var(--pzb-p2),
+    inset 0 0 0 4px var(--pzb-t1);
+  --pzb-tail: var(--pzb-p3);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pz-bubble--tail.pz-bubble--steel::before {
+    animation: pz-bubble-sheen 5.2s ease-in-out infinite;
+  }
+  .pz-bubble--tail.pz-bubble--gold::before {
+    animation: pz-bubble-sheen 3.6s ease-in-out infinite;
+  }
+  .pz-bubble--tail.pz-bubble--neon::before {
+    animation: pz-bubble-hum 4.6s linear infinite;
+  }
+  .pz-bubble--tail.pz-bubble--wave::before {
+    animation: pz-bubble-swell 2.4s linear infinite;
+  }
+  .pz-bubble--tail.pz-bubble--sakura {
+    animation: pz-bubble-petals 9s linear infinite;
+  }
+  .pz-bubble--tail.pz-bubble--aurora {
+    animation: pz-bubble-rim 7s linear infinite;
+  }
+}
+@keyframes pz-bubble-sheen {
+  0%,
+  60% {
+    background-position: 160% 0;
+  }
+  100% {
+    background-position: -60% 0;
+  }
+}
+@keyframes pz-bubble-hum {
+  0%,
+  3%,
+  6%,
+  100% {
+    opacity: 1;
+  }
+  1.5%,
+  4.5% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 0.86;
+  }
+}
+@keyframes pz-bubble-swell {
+  to {
+    -webkit-mask-position:
+      1.05rem 0,
+      0 0.49rem;
+    mask-position:
+      1.05rem 0,
+      0 0.49rem;
+  }
+}
+@keyframes pz-bubble-petals {
+  to {
+    background-position:
+      -5.3rem 4.1rem,
+      0 5.3rem,
+      -6.1rem 6.7rem,
+      0 0;
+  }
+}
+@keyframes pz-bubble-rim {
+  to {
+    --pz-a: 360deg;
+  }
+}

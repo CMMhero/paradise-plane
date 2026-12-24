@@ -1,5 +1,7 @@
-import { MEETING_CHAIRS, type LobbyRoomDef, type RoomObject, type Seat } from "@plaza/contracts";
+import { MEETING_CHAIRS, MEETING_TABLE, type LobbyRoomDef, type RoomObject } from "@plaza/contracts";
 import { acSlots, ceilingServices } from "./room-art-ground";
+import { openLaptop } from "./prop-desk";
+import { conferenceTable, glassOf, sideboard, tablePlace, waterJug } from "./prop-furniture";
 import { benchAt, bikeAt, crossAt, rowerAt, squatAt } from "./gym-geometry";
 import { bigPlant, hash, plant, rug, shade, sheen, type Paint } from "./room-art-kit";
 
@@ -135,10 +137,7 @@ function meetingPodium(p: Paint, { x, y, w, h }: RoomObject) {
 
 function shareScreen(p: Paint, { x, y, w, h }: RoomObject) {
   // A laptop open on the table.
-  p.box(x, y + h * 0.45, w, h * 0.55, { v: ["#d8dde1", "#9aa3ab"] }, 2, 1);
-  p.box(x + 2, y, w - 4, h * 0.5, "#1b1f27", 2);
-  p.box(x + 4, y + 2, w - 8, h * 0.5 - 4, { v: ["#3c64b1", "#2a4a86"] }, 1);
-  sheen(p, x + 4, y + 2, w - 8, h * 0.5 - 4, 0.18);
+  openLaptop(p, x, y, w, h, "chart");
 }
 
 /** How far the training TV's glass sits inside its object box (training-tv.tsx draws into it). */
@@ -189,17 +188,6 @@ export const UPSTAIRS_THINGS: Record<string, (p: Paint, object: RoomObject) => v
   "training-lectern": trainingLectern,
 };
 
-/** A padded office chair at a meeting table (the meeting room's `chair` seats). */
-export function meetingChair(p: Paint, seat: Seat) {
-  const { x, y } = seat;
-  const back = seat.facing === "down" ? y - 20 : y + 10;
-  p.contact(x, y + 16, 16, 5, 0.3);
-  p.box(x - 14, back, 28, 12, { v: ["#4a4f58", "#2f333a"] }, 5, 2);
-  p.box(x - 13, y - 8, 26, 18, { v: ["#5a606a", "#3e434b"] }, 6, 2);
-  p.rect(x - 1, y + 10, 2, 6, STEEL_DARK);
-  p.box(x - 10, y + 15, 20, 3, INK, 1.5);
-}
-
 // ---------------------------------------------------------------------------------------------
 // Rooms
 // ---------------------------------------------------------------------------------------------
@@ -239,20 +227,20 @@ export function paintGym(p: Paint, room: LobbyRoomDef) {
     acSlots(room, [100, 1120], [{ x: 340, y: 0, w: 540, h: 98 }, ...GYM_POSTERS.map(posterBox)]),
   );
   for (const [x, y, colour] of GYM_POSTERS) poster(p, x, y, colour);
-  // Floor markings on the rubber: a sprint lane and the weights area's border.
-  for (let x = 120; x < 900; x += 40) p.rect(x, 474, 22, 4, "#e9b824");
-  p.stroke("rgba(244,241,234,0.45)", 2.5, (c) => c.roundRect(80, 262, 900, 194, 6));
+  // Floor markings on the rubber: the weights area's border and the cardio row's.
+  p.stroke("rgba(244,241,234,0.45)", 2.5, (c) => c.roundRect(80, 250, 900, 206, 6));
   p.stroke("rgba(244,241,234,0.45)", 2.5, (c) => c.roundRect(370, 120, 520, 120, 6));
-  // The stretch area: a soft mat and two more rolled-out mats, foam rollers.
+  // The stretch area: a soft mat under the two yoga mats.
   rug(p, 110, 530, 380, 180, ["#3f4a73", "#4b5786", "#56639a", "#c9d6f2"], 12);
-  for (const [x, colour] of [
-    [320, "#e879a8"],
-    [400, "#2f9e6e"],
-  ] as const) {
-    p.box(x, 560, 50, 90, colour, 5, 1);
-    p.box(x + 3, 563, 44, 84, shade(colour, 0.08), 4);
-  }
-  for (const y of [670, 690]) p.box(330, y, 70, 14, { v: ["#5fa8a0", "#3d7a74"] }, 7, 2);
+  // The turf: a strip of green for the kettlebells and floor work, with distance lines.
+  p.box(536, 530, 300, 180, { v: ["#4c9a5b", "#438c52"] }, 6, 1);
+  p.stroke("rgba(244,241,234,0.55)", 2.5, (c) => {
+    c.roundRect(543, 537, 286, 166, 4);
+    for (let x = 600; x < 820; x += 57) {
+      c.moveTo(x, 686);
+      c.lineTo(x, 703);
+    }
+  });
   // The dumbbell rack behind the bench press.
   p.contact(350, 296, 80, 6, 0.3);
   p.box(270, 262, 160, 30, { v: ["#3a3f46", "#22262c"] }, 4, 3);
@@ -265,63 +253,55 @@ export function paintGym(p: Paint, room: LobbyRoomDef) {
     p.rect(dx, 269, 10, 2, STEEL);
   }
   // Lockers with a bench in front and a towel shelf beside them.
-  p.contact(1090, 662, 140, 10, 0.3);
+  p.contact(1114, 662, 140, 10, 0.3);
   for (let i = 0; i < 6; i++) {
-    const lx = 962 + i * 43;
+    const lx = 986 + i * 43;
     p.box(lx, 540, 41, 120, { v: [i % 2 ? "#4f8fd5" : "#3f7ec4", "#2f62a0"] }, 3, 3);
     for (let s = 0; s < 3; s++) p.rect(lx + 8, 552 + s * 5, 24, 2, "rgba(0,0,0,0.25)");
     p.box(lx + 32, 596, 4, 12, "#d8dde1", 1.5);
     p.box(lx + 14, 630, 12, 6, "#f4f1ea", 1);
   }
-  p.box(880, 588, 66, 70, { v: ["#c99a68", "#94643c"] }, 3, 3);
+  p.box(912, 588, 66, 70, { v: ["#c99a68", "#94643c"] }, 3, 3);
   for (let row = 0; row < 3; row++)
     for (let i = 0; i < 3; i++)
-      p.box(886 + i * 20, 594 + row * 21, 16, 15, ["#f4f1ea", "#9fd3e8", "#f2d06b"][(i + row) % 3]!, 4);
+      p.box(918 + i * 20, 594 + row * 21, 16, 15, ["#f4f1ea", "#9fd3e8", "#f2d06b"][(i + row) % 3]!, 4);
   // Light pools and plants.
   for (const x of [300, 640, 1000]) for (const y of [300, 620]) p.glow(x, y, 140, "#eef4ff", 0.18, 0.6);
   bigPlant(p, 60, 760);
   plant(p, 1220, 300);
   plant(p, 1220, 780);
-  plant(p, 860, 760);
+  plant(p, 940, 760);
 }
 
 export function paintMeeting(p: Paint, room: LobbyRoomDef) {
   const { width, height } = room.size;
   const wallBottom = room.walk.minY - 26;
-  ceilingServices(p, width, acSlots(room, [353, 820]));
+  ceilingServices(p, width, acSlots(room, [160, 760]));
   // Glass walls: clear panes with a frosted band and steel mullions, the office blurred beyond.
   p.rect(0, 8, width, wallBottom - 38, { v: ["rgba(220,236,244,0.55)", "rgba(190,214,226,0.5)"] });
   for (let x = 0; x < width; x += 140) p.rect(x, 8, 3, wallBottom - 38, "#9aa3ab");
   p.rect(0, 44, width, 12, "rgba(255,255,255,0.55)");
   for (let i = 0; i < 10; i++) p.box(40 + hash(i, 2) * (width - 80), 62, 26, 8, "rgba(60,80,100,0.12)", 3);
   // Speckled carpet under the table.
-  rug(p, 200, 250, 720, 280, ["#6d7178", "#787d84", "#82878e", "#d8dde1"], 12);
+  rug(p, 280, 196, 336, 376, ["#6d7178", "#787d84", "#82878e", "#d8dde1"], 12);
   // The long table: oak top, a darker edge, a cable tray with the speakerphone puck in the middle.
-  p.contact(560, 438, 320, 16, 0.32);
-  p.box(270, 330, 580, 100, { v: ["#d4a774", "#b9874f", "#93683f"] }, 14, 6);
-  p.box(276, 334, 568, 6, "rgba(255,255,255,0.18)", 3);
-  p.box(276, 420, 568, 8, "rgba(60,30,10,0.25)", [0, 0, 12, 12]);
-  p.box(480, 372, 160, 14, { v: ["#3a3f46", "#22262c"] }, 6);
-  p.ellipse(560, 379, 18, 9, { v: ["#4a4f58", "#22262c"] });
-  for (let i = 0; i < 3; i++) p.ellipse(554 + i * 6, 379, 1.4, 1.4, "#5ad18f");
-  // Water glasses and notepads along the table.
-  for (const x of MEETING_CHAIRS) {
-    p.ellipse(x + 18, 346, 4, 4, "rgba(200,230,245,0.85)");
-    p.box(x - 10, 400, 18, 14, "#f4f1ea", 1.5);
-  }
-  // The ceiling projector over the table (seen from below) and its beam towards the screen.
-  p.box(546, 240, 28, 16, { v: ["#e6e9ec", "#b5bcc1"] }, 4, 2);
-  p.ellipse(560, 240, 4, 3, "#1b1f27");
-  p.rect(559, 120, 2, 120, "rgba(90,100,110,0.5)");
+  const { x: tx, y: ty, w: tw, h: th } = MEETING_TABLE;
+  const cx = tx + tw / 2;
+  conferenceTable(p, tx, ty, tw, th);
+  // A notepad and a water glass at each place, on both sides.
+  for (const y of MEETING_CHAIRS)
+    for (const side of [-1, 1] as const) {
+      const px = cx + side * (tw / 2 - 18);
+      tablePlace(p, px, y, side);
+      glassOf(p, px - side * 17, y - 3);
+    }
   // The credenza with a water jug and glasses by the right wall.
-  p.contact(990, 612, 70, 8, 0.3);
-  p.box(930, 560, 130, 48, { v: ["#8a5a35", "#6a4024"] }, 4, 4);
-  p.box(930, 556, 130, 8, "#b07b4f", 2);
-  p.box(946, 534, 18, 24, { h: ["#cfe3f2", "#9fc0d6"] }, 4);
-  for (const x of [976, 992, 1008]) p.ellipse(x, 552, 4, 4, "rgba(200,230,245,0.85)");
-  p.glow(560, 380, 260, "#fff1d6", 0.22, 0.45);
+  sideboard(p, 728, 552, 130, 60);
+  waterJug(p, 752, 564);
+  for (const x of [778, 792, 806]) glassOf(p, x, 565);
+  p.glow(cx, 380, 260, "#fff1d6", 0.22, 0.45);
   bigPlant(p, 60, 640);
-  bigPlant(p, 1060, 200);
+  bigPlant(p, 830, 200);
   plant(p, 60, 180);
   void height;
 }

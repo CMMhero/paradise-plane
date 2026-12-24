@@ -103,9 +103,9 @@ export function GroupUpPage() {
             >
               {notice}
             </p>
-            <div className="flex flex-col gap-1.5 sm:gap-2">
+            <div className="flex flex-col gap-1.5 @xl/page:gap-2">
               {groups.length > 0 && (
-                <ol className="flex flex-col gap-1.5 sm:gap-2" aria-label={over ? "All groups" : "Groups found"}>
+                <ol className="flex flex-col gap-1.5 @xl/page:gap-2" aria-label={over ? "All groups" : "Groups found"}>
                   {groups.map((group) => (
                     <SolvedGroup key={group.category} group={group} />
                   ))}

@@ -8,7 +8,7 @@ import type { LobbyAvatar } from "@plaza/contracts";
  */
 
 /** How much of the figure a thumbnail frames. */
-export type ThumbZoom = "all" | "body" | "legs" | "head" | "face" | "pet";
+export type ThumbZoom = "all" | "body" | "legs" | "head" | "portrait" | "face" | "pet" | "bubble" | "arrival";
 
 /** The look fields each framing can show. Anything else cannot change the picture, so stays out of the key. */
 const HEAD_FIELDS = [
@@ -29,6 +29,8 @@ const HEAD_FIELDS = [
   "hat",
   "glasses",
   "extra",
+  "face_mask",
+  "face_mask_color",
 ] as const satisfies readonly (keyof LobbyAvatar)[];
 const BODY_FIELDS = [
   ...HEAD_FIELDS,
@@ -42,27 +44,22 @@ const BODY_FIELDS = [
 const ZOOM_FIELDS: Record<ThumbZoom, readonly (keyof LobbyAvatar)[]> = {
   face: HEAD_FIELDS,
   head: HEAD_FIELDS,
+  /** Shoulders show too. */
+  portrait: [...HEAD_FIELDS, "outfit", "outfit_color"],
   legs: ["color", "outfit", "outfit_color", "pants", "pants_color", "shoes", "shoes_color", "extra"],
   body: BODY_FIELDS,
   all: [...BODY_FIELDS, "pet", "pet_coat", "pet_tint", "pet_extra", "pet_size", "aura"],
   pet: ["pet", "pet_coat", "pet_tint", "pet_extra"],
+  bubble: ["chat_bubble", "color"],
+  arrival: ["arrival", ...BODY_FIELDS],
 };
 
 /**
- * The cache key for a thumbnail: framing, size, pixel ratio, the face's words and photo, and only
- * the look fields that framing can show. `photoReady` splits a photo face drawn before and after
- * the picture loaded.
+ * The cache key for a thumbnail: framing, size, pixel ratio, the face's initials, and only the
+ * look fields that framing can show.
  */
-export function thumbKey(
-  look: LobbyAvatar,
-  zoom: ThumbZoom,
-  size: number,
-  dpr: number,
-  initials: string,
-  photo: string | null,
-  photoReady = false,
-): string {
-  let key = `${zoom}|${size}|${dpr}|${initials}|${look.face === "photo" ? `${photo ?? ""}${photoReady ? "+" : "-"}` : ""}`;
+export function thumbKey(look: LobbyAvatar, zoom: ThumbZoom, size: number, dpr: number, initials: string): string {
+  let key = `${zoom}|${size}|${dpr}|${initials}|`;
   for (const field of ZOOM_FIELDS[zoom]) key += `|${look[field] ?? ""}`;
   return key;
 }

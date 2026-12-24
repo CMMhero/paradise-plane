@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PackBonus, VisitState } from "./coin-income.ts";
 import {
   ITEM_PACK_KINDS,
   ITEM_PACK_NAMES,
@@ -20,8 +21,8 @@ import {
  * - Pity: if your last `PITY_PACKS - 1` opened packs of a kind held nothing rare or better, the
  *   next one's last slot is rare or better (rolled from the rare+ odds).
  * - Packs come from rewards (level-ups, achievements, the daily pack's streak days, season ends)
- *   and from the shop for coins. Coins come from work XP, daily games and work-day streaks; spending
- *   them never touches XP or level. The shop also sells single items (`shop.ts`, 2.46).
+ *   and from the shop for coins. Coins come from work XP, daily games and work-day streaks, and since 2.47
+ *   from daily visits, lobby time and packs (`coin-income.ts`); spending them never touches XP or level. The shop also sells single items (`shop.ts`, 2.46).
  *
  * Fitted to about 33 active people: a typical person earns 100 to 300 work XP a month, a heavy one up
  * to about 2,000. With one coin per 10 work XP and a 15-coin pack, a typical person buys one or two
@@ -62,7 +63,7 @@ export const ITEM_PACK_SPECS: Record<ItemPackKind, ItemPackSpec> = {
     name: ITEM_PACK_NAMES.wardrobe,
     size: 3,
     price: 15,
-    blurb: "Hair, clothes, hats, glasses, faces and extras",
+    blurb: "Hair, clothes, hats, glasses, face masks, faces and extras",
   },
   gadget: {
     kind: "gadget",
@@ -76,7 +77,7 @@ export const ITEM_PACK_SPECS: Record<ItemPackKind, ItemPackSpec> = {
     name: ITEM_PACK_NAMES.style,
     size: 3,
     price: 15,
-    blurb: "Borders, name styles, backgrounds, titles and auras",
+    blurb: "Borders, name styles, backgrounds, titles, auras, chat bubbles and arrivals",
   },
 };
 
@@ -202,15 +203,20 @@ export type CoinParts = {
   workXpBeforeStart: number;
   /** Coins paid for streaks (`coin_grant`). */
   streak?: number;
+  /** Coins paid for daily visits and for time in the lobby (`coin_grant`), and found in packs (`pack_bonus`). 2.47. */
+  login?: number;
+  lobby?: number;
+  packs?: number;
   /** Coins spent in the shop, on packs and items. */
   spent: number;
 };
 
-export type CoinSources = { work: number; games: number; streak: number };
+export type CoinSources = { work: number; games: number; streak: number; login: number; lobby: number; packs: number };
 
 /**
  * Coins in hand. Derived, never stored: it can go below zero only if XP was taken back after a spend.
- * `sources` splits `earned`; the coin work and game XP make together is counted as a game coin.
+ * `sources` splits `earned`; the coin work and game XP make together is counted as a game coin. XP found in
+ * packs is left out on purpose: packs bought with coins must not mint coins through XP.
  */
 export function coinBalance(parts: CoinParts): {
   earned: number;
@@ -223,14 +229,17 @@ export function coinBalance(parts: CoinParts): {
   const work = Math.floor(xp / WORK_XP_PER_COIN);
   const games = Math.floor((xp + Math.max(0, parts.gameXp ?? 0)) / WORK_XP_PER_COIN) - work;
   const streak = Math.max(0, parts.streak ?? 0);
-  const earned = work + games + streak;
+  const login = Math.max(0, parts.login ?? 0);
+  const lobby = Math.max(0, parts.lobby ?? 0);
+  const packs = Math.max(0, parts.packs ?? 0);
+  const earned = work + games + streak + login + lobby + packs;
   const starting = startingCoins(parts.workXpBeforeStart);
   return {
     earned,
     starting,
     spent: parts.spent,
     balance: earned + starting - parts.spent,
-    sources: { work, games, streak },
+    sources: { work, games, streak, login, lobby, packs },
   };
 }
 
@@ -280,6 +289,8 @@ export const OpenedItemPack = z.object({
   items: z.array(OpenedItem),
   /** Coins in hand after opening. */
   coins: z.int(),
+  /** Coins and XP the pack held besides its items (2.47). */
+  bonus: PackBonus.default({ xp: 0, coins: 0 }),
 });
 export type OpenedItemPack = z.infer<typeof OpenedItemPack>;
 
@@ -290,7 +301,15 @@ export const CoinView = z.object({
   spent: z.int().nonnegative(),
   /** Where `earned` came from (2.46). */
   sources: z
-    .object({ work: z.int().nonnegative(), games: z.int().nonnegative(), streak: z.int().nonnegative() })
+    .object({
+      work: z.int().nonnegative(),
+      games: z.int().nonnegative(),
+      streak: z.int().nonnegative(),
+      /** Added in 2.47; absent from an older server. */
+      login: z.int().nonnegative().optional(),
+      lobby: z.int().nonnegative().optional(),
+      packs: z.int().nonnegative().optional(),
+    })
     .default({ work: 0, games: 0, streak: 0 }),
 });
 export type CoinView = z.infer<typeof CoinView>;
@@ -302,6 +321,8 @@ export const ItemPacksMe = z.object({
   owned: z.array(z.object({ key: z.string(), first_at: z.iso.datetime() })),
   /** Packs of each kind opened in a row without a rare+ item (pity at `PITY_PACKS - 1`). */
   dry: z.record(ItemPackKindSchema, z.int().nonnegative()),
+  /** The visit card and today's lobby time (2.47). */
+  visit: VisitState.optional(),
 });
 export type ItemPacksMe = z.infer<typeof ItemPacksMe>;
 

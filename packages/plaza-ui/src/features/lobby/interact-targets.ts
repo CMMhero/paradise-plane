@@ -57,6 +57,8 @@ type Base = {
   priority: number;
   /** The box to outline (objects, doors). */
   rect?: { x: number; y: number; w: number; h: number };
+  /** Pointed at from out of reach (interact-hover.ts): using it walks there first, as a click does. */
+  far?: boolean;
 };
 
 export type InteractTarget = Base &
@@ -79,6 +81,8 @@ export type InteractTarget = Base &
     | { kind: "link"; path: string }
     /** Standing with an inventory item in hand: use it (world-items.ts). */
     | { kind: "item"; item: string }
+    /** On someone's back: get off it. */
+    | { kind: "hop-off" }
   );
 
 export type TargetKind = InteractTarget["kind"];
@@ -106,6 +110,8 @@ export type CollectInput = {
   train?: TrainOffer | null;
   /** What using an object is called (`objectVerb` from world-objects.ts, which knows handler wording); the kind's verb by default. */
   verbOf?: (object: RoomObject) => string;
+  /** You are on someone's back: getting off is all there is. */
+  riding?: boolean;
 };
 
 const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -116,12 +122,106 @@ const nearestOn = (r: { x: number; y: number; w: number; h: number }, p: Point):
   y: Math.min(r.y + r.h, Math.max(r.y, p.y)),
 });
 
+/** The target for one thing, wherever you stand: `collectTargets` lists the ones in reach, the pointer picks any. */
+export const doorTarget = (door: RoomDoor, pos: Point): InteractTarget => ({
+  kind: "door",
+  door,
+  id: `door:${door.id}`,
+  label: `Enter ${roomById(door.to).name}`,
+  verb: "Enter",
+  emoji: roomById(door.to).emoji,
+  pos: { x: door.x + door.w / 2, y: door.y },
+  reach: nearestOn(door, pos),
+  hit: Math.max(door.w, door.h) / 2,
+  priority: 0,
+  rect: { x: door.x, y: door.y, w: door.w, h: door.h },
+});
+
+export function objectTarget(object: RoomObject, verbOf?: (object: RoomObject) => string): InteractTarget {
+  const info = objectKind(object.kind);
+  const verb = verbOf?.(object) ?? info.verb;
+  return {
+    kind: "object",
+    object,
+    id: `object:${object.id}`,
+    label: verb,
+    verb,
+    emoji: info.emoji,
+    pos: { x: object.x + object.w / 2, y: object.y },
+    reach: object.stand,
+    hit: Math.max(object.w, object.h) / 2,
+    priority: 1,
+    rect: { x: object.x, y: object.y, w: object.w, h: object.h },
+  };
+}
+
+export function seatTarget(seat: Seat): InteractTarget {
+  const lie = isRestSeat(seat);
+  return {
+    kind: "seat",
+    seat,
+    id: `seat:${seat.id}`,
+    label: lie ? "Lie down" : "Sit",
+    verb: lie ? "Lie down" : "Sit",
+    emoji: lie ? "🛏️" : "🪑",
+    pos: { x: seat.x, y: seat.y },
+    reach: { x: seat.x, y: seat.y },
+    hit: AVATAR_RADIUS,
+    priority: 2,
+  };
+}
+
+export function petTarget(pet: { id: string; name: string; x: number; y: number }): InteractTarget {
+  const at = { x: pet.x, y: pet.y };
+  return {
+    kind: "pet",
+    petId: pet.id,
+    id: `pet:${pet.id}`,
+    label: `Pat ${pet.name}`,
+    verb: "Pat",
+    emoji: "🐾",
+    pos: at,
+    reach: at,
+    hit: AVATAR_RADIUS,
+    priority: 2,
+  };
+}
+
+export const personTarget = (person: { sub: string; name: string; pos: Point }): InteractTarget => ({
+  kind: "person",
+  sub: person.sub,
+  name: person.name,
+  id: `person:${person.sub}`,
+  label: `Say hi to ${person.name}`,
+  verb: "Say hi",
+  emoji: "👋",
+  pos: person.pos,
+  reach: person.pos,
+  hit: AVATAR_RADIUS * 1.8,
+  priority: 3,
+});
+
+/** The desk you sit at. */
+export const computerTarget = (label: string, pos: Point): InteractTarget => ({
+  kind: "computer",
+  id: "computer",
+  label,
+  verb: label,
+  emoji: "🖥️",
+  priority: 1,
+  pos,
+  reach: pos,
+  hit: AVATAR_RADIUS,
+});
+
 /** Everything in reach, in a stable order (by priority, then id) so Tab walks it the same way each time. */
 export function collectTargets(input: CollectInput): InteractTarget[] {
   const { room, pos, seat: seated, taken } = input;
   const out: InteractTarget[] = [];
   const own = { pos, reach: pos, hit: AVATAR_RADIUS };
   const finish = () => out.sort((a, b) => a.priority - b.priority || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  if (input.riding)
+    return [{ kind: "hop-off", id: "hop-off", label: "Hop off", verb: "Hop off", emoji: "🎒", priority: 0, ...own }];
   if (input.area?.link)
     out.push({
       kind: "link",
@@ -145,16 +245,7 @@ export function collectTargets(input: CollectInput): InteractTarget[] {
       priority: 0,
       ...own,
     });
-    if (input.computer)
-      out.push({
-        kind: "computer",
-        id: "computer",
-        label: input.computer,
-        verb: input.computer,
-        emoji: "🖥️",
-        priority: 1,
-        ...own,
-      });
+    if (input.computer) out.push(computerTarget(input.computer, pos));
     if (input.focus)
       out.push({
         kind: "focus",
@@ -197,93 +288,22 @@ export function collectTargets(input: CollectInput): InteractTarget[] {
 
   const doorRange = input.doorRange ?? DOOR_PROMPT_RANGE;
   for (const door of room.doors) {
-    const reach = nearestOn(door, pos);
-    if (dist(reach, pos) > doorRange) continue;
-    const name = roomById(door.to).name;
-    out.push({
-      kind: "door",
-      door,
-      id: `door:${door.id}`,
-      label: `Enter ${name}`,
-      verb: "Enter",
-      emoji: roomById(door.to).emoji,
-      pos: { x: door.x + door.w / 2, y: door.y },
-      reach,
-      hit: Math.max(door.w, door.h) / 2,
-      priority: 0,
-      rect: { x: door.x, y: door.y, w: door.w, h: door.h },
-    });
+    if (dist(nearestOn(door, pos), pos) <= doorRange) out.push(doorTarget(door, pos));
   }
 
   for (const object of room.objects) {
     const range = objectKind(object.kind).range;
     if (!inUseRange(object, pos) && dist(object.stand, pos) > range + OBJECT_PROMPT_EXTRA) continue;
-    const info = objectKind(object.kind);
-    const verb = input.verbOf?.(object) ?? info.verb;
-    out.push({
-      kind: "object",
-      object,
-      id: `object:${object.id}`,
-      label: verb,
-      verb,
-      emoji: info.emoji,
-      pos: { x: object.x + object.w / 2, y: object.y },
-      reach: object.stand,
-      hit: Math.max(object.w, object.h) / 2,
-      priority: 1,
-      rect: { x: object.x, y: object.y, w: object.w, h: object.h },
-    });
+    out.push(objectTarget(object, input.verbOf));
   }
 
-  for (const seat of room.seats) {
-    if (taken.has(seat.id) || dist(seat, pos) > SIT_RANGE) continue;
-    const lie = isRestSeat(seat);
-    out.push({
-      kind: "seat",
-      seat,
-      id: `seat:${seat.id}`,
-      label: lie ? "Lie down" : "Sit",
-      verb: lie ? "Lie down" : "Sit",
-      emoji: lie ? "🛏️" : "🪑",
-      pos: { x: seat.x, y: seat.y },
-      reach: { x: seat.x, y: seat.y },
-      hit: AVATAR_RADIUS,
-      priority: 2,
-    });
-  }
+  for (const seat of room.seats) if (!taken.has(seat.id) && dist(seat, pos) <= SIT_RANGE) out.push(seatTarget(seat));
 
-  for (const pet of input.pets) {
-    const at = { x: pet.x, y: pet.y };
-    if (dist(at, pos) > PET_PROMPT_RANGE) continue;
-    out.push({
-      kind: "pet",
-      petId: pet.id,
-      id: `pet:${pet.id}`,
-      label: `Pat ${pet.name}`,
-      verb: "Pat",
-      emoji: "🐾",
-      pos: at,
-      reach: at,
-      hit: AVATAR_RADIUS,
-      priority: 2,
-    });
-  }
+  for (const pet of input.pets) if (dist(pet, pos) <= PET_PROMPT_RANGE) out.push(petTarget(pet));
 
   for (const person of input.people) {
     if (person.isYou || dist(person.pos, pos) > PERSON_PROMPT_RANGE) continue;
-    out.push({
-      kind: "person",
-      sub: person.sub,
-      name: person.name,
-      id: `person:${person.sub}`,
-      label: `Say hi to ${person.name}`,
-      verb: "Say hi",
-      emoji: "👋",
-      pos: person.pos,
-      reach: person.pos,
-      hit: AVATAR_RADIUS * 1.8,
-      priority: 3,
-    });
+    out.push(personTarget(person));
     if (person.showcase) {
       out.push({
         kind: "showcase",
@@ -318,12 +338,16 @@ export const LINK_BIAS = 420;
 /** What you look at counts as this much nearer than what is beside or behind you. */
 export const FACING_BONUS = 26;
 
-/** The item in your hand is always at hand too: E uses it when no door, thing, seat or pet is nearer. */
+/**
+ * On a phone the item in your hand counts as this far away: the big button does what you walked up to and
+ * the item only when nothing is nearer. With a pointer to aim with, `chooseTarget` puts the item first instead.
+ */
 export const ITEM_BIAS = 260;
 
 /** Targets about you, not about something in the room: they have no rect, and a tap on the room never picks them. */
 export const isSelfTarget = (target: InteractTarget): boolean =>
   target.kind === "stand" ||
+  target.kind === "hop-off" ||
   target.kind === "computer" ||
   target.kind === "focus" ||
   target.kind === "link" ||
@@ -409,6 +433,31 @@ export function selectTarget(
   return targetDistance(best, pos, facing) < heldD - margin ? best.id : held.id;
 }
 
+/**
+ * What E does, as the prompt shows it, in this order: what you keep E down on (`held`), what you picked
+ * with Tab or a click (`pinned`), what the pointer is on, the item in your hand (while it is playing on
+ * any screen; with a pointer to aim with, `itemFirst`, always), then the nearest thing.
+ */
+export function chooseTarget(args: {
+  targets: readonly InteractTarget[];
+  held: string | null;
+  pinned: string | null;
+  hovered: string | null;
+  /** The item is in the middle of a run of presses. */
+  running: boolean;
+  itemFirst: boolean;
+  /** What the nearest-thing rule showed last, for its hysteresis. */
+  prev: string | null;
+  pos: Point;
+  facing: LobbyFacing | null;
+}): string | null {
+  const { targets } = args;
+  for (const id of [args.held, args.pinned, args.hovered])
+    if (id !== null && targets.some((target) => target.id === id)) return id;
+  const item = args.running || args.itemFirst ? targets.find((target) => target.kind === "item") : undefined;
+  return item?.id ?? selectTarget(args.prev, targets, args.pos, args.facing);
+}
+
 /** Tab (`dir` 1) and Shift+Tab (-1): the next id in list order, wrapping. Nothing selected starts at the first (or last). */
 export function cycle(targets: readonly InteractTarget[], selectedId: string | null, dir: 1 | -1): string | null {
   if (targets.length === 0) return null;
@@ -450,3 +499,8 @@ export function targetAtTap(targets: readonly InteractTarget[], p: Point, scale:
   }
   return best;
 }
+
+/** What a target is drawn as when it is a real thing rather than a place or a gesture (target-glyph.tsx). */
+export type GlyphArt = { item: string } | "showcase";
+export const glyphArt = (target: InteractTarget): GlyphArt | undefined =>
+  target.kind === "item" ? { item: target.item } : target.kind === "showcase" ? "showcase" : undefined;

@@ -1,9 +1,11 @@
 import { objectKind, type LobbyPerson, type LobbyRoomDef, type LobbyRoomId, type RoomObject } from "@plaza/contracts";
 import type { PetDraw } from "./pets-layer";
-import { GLOSSY_FLOORS, windowsOf } from "./room-art";
+import { windowsOf } from "./room-art";
+import { paintDart } from "./item-art";
 import { boxInView, type ViewBox } from "./cull";
 import { skyAt } from "./sky";
-import { drawSunPatch, drawWindowSky } from "./window-sky";
+import { drawWindowSky } from "./window-sky";
+import { drawNight } from "./light-frame";
 import { cloudCover, currentWeather } from "./weather";
 import { stationNow } from "./stations";
 import { drawAmbientAbove } from "./world-ambient";
@@ -87,10 +89,15 @@ function blindsDown(room: LobbyRoomDef, shut: boolean, now: number, still: boole
   return { level: b.level, swing };
 }
 
+/** How far the room's blinds are down this frame, 0 up to 1 shut, for the light on the floor (light-frame.ts). */
+export function blindsAt(room: LobbyRoomDef, now: number, still: boolean): number {
+  const blinds = room.objects.find((object) => object.bind === "blinds");
+  return blinds ? blindsDown(room, switched(blinds.id, now), now, still).level : 0;
+}
+
 /**
- * The office sky in the windows and the sun through them on the floor, unless the room's blinds
- * are shut (window-sky.ts, from the office clock in sky.ts). Cloud cover dims the sun; under a
- * storm it is gone. Before people.
+ * The office sky in the windows (window-sky.ts, from the office clock in sky.ts), and the blinds over
+ * them. The sun on the floor is light-frame.ts's.
  */
 export function drawSunlight(
   ctx: CanvasRenderingContext2D,
@@ -104,25 +111,14 @@ export function drawSunlight(
   const blinds = room.objects.find((object) => object.bind === "blinds");
   const shut = blinds ? switched(blinds.id, now) : false;
   const down = blinds ? blindsDown(room, shut, now, still) : { level: 0, swing: 0 };
-  const floor = room.walk.minY - 26;
   const sky = skyAt(now, { cloud: cloudCover(currentWeather()) });
-  const glossy = GLOSSY_FLOORS.has(room.id);
   for (const win of windows) {
-    // A window and the patch of sun it throws on the floor.
-    if (seen && !boxInView(seen, { x: win.x, y: win.y, w: win.w, h: SUN_REACH }, SUN_REACH)) continue;
+    if (seen && !boxInView(seen, win, 20)) continue;
     drawWindowSky(ctx, room, win, sky, now, still);
     // Slats over every window, lowering with an ease and swinging a touch when they stop.
     if (blinds) drawBlind(ctx, win, down.level, down.swing);
-    if (down.level >= 0.99) continue;
-    const shimmer = still ? 0 : Math.sin(now / 2400 + win.x) * 0.015;
-    ctx.globalAlpha = 1 - down.level;
-    drawSunPatch(ctx, win, floor, sky, glossy, shimmer);
-    ctx.globalAlpha = 1;
   }
 }
-
-/** How far a window's light falls into the room, at most. */
-const SUN_REACH = 260;
 
 /** A venetian blind over `win`, `level` of the way down: slats that close as they drop, a rail, a cord. */
 function drawBlind(
@@ -164,11 +160,13 @@ function drawBlind(
 
 /**
  * After people (tags stay bright on top): the weather and time-of-day wash (world-ambient.ts),
- * then the night tint of a room with its lights off.
+ * then the night tint of a room with its lights off, thin where a lamp or a screen shines.
  */
 export function drawDarkness(ctx: CanvasRenderingContext2D, room: LobbyRoomDef, level: number) {
   drawAmbientAbove(ctx, room, lastFrame.now || Date.now(), lastFrame.still);
   if (level <= 0) return;
+  // Thin round the lamps and screens (light-frame.ts); a flat tint where there is no such layer.
+  if (drawNight(ctx, room, level, DARK_ALPHA)) return;
   ctx.fillStyle = `rgba(8,12,32,${DARK_ALPHA * level})`;
   ctx.fillRect(0, 0, room.size.width, room.size.height);
 }
@@ -198,7 +196,7 @@ export const CEILING_CAMERAS: Partial<Record<LobbyRoomId, readonly Point[]>> = {
     { x: 1570, y: 8 },
   ],
   gym: [{ x: 1250, y: 8 }],
-  meeting: [{ x: 1090, y: 8 }],
+  meeting: [{ x: 866, y: 8 }],
   // v2.35's back rooms: one over the cage, two in the archive's corners.
   server: [{ x: 1060, y: 8 }],
   archive: [
@@ -495,6 +493,8 @@ export function throwPlane(
   return { distance: Math.round(Math.hypot(to.x - from.x, to.y - from.y)), to };
 }
 
+/** A flying plane's size against its art. */
+const PLANE_SCALE = 0.72;
 /** Launch height of a thrown plane over the floor, in room units (about hand height). */
 const LAUNCH = 20;
 const flight: Glide = { along: 0, height: 0, pitch: 0, roll: 0 };
@@ -573,28 +573,13 @@ export function drawAirborne(ctx: CanvasRenderingContext2D, room: LobbyRoomDef, 
     ctx.ellipse(p.x, p.y, 7 - lift * 2, 2.4 - lift * 0.8, p.heading, 0, Math.PI * 2);
     ctx.fill();
     ctx.save();
-    ctx.translate(p.x, p.y - p.z);
-    ctx.rotate(p.flying ? p.heading + p.pitch * Math.sign(Math.cos(p.heading) || 1) : p.heading + 0.3);
-    // Banking: the wings foreshorten as it rolls.
-    ctx.scale(1, p.flying ? Math.max(0.35, Math.cos(p.roll)) : 1);
-    ctx.fillStyle = "#fbfbf8";
-    ctx.beginPath();
-    ctx.moveTo(9, 0);
-    ctx.lineTo(-7, -6);
-    ctx.lineTo(-4, 0);
-    ctx.lineTo(-7, 6);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = "rgba(180,190,200,0.6)";
-    ctx.beginPath();
-    ctx.moveTo(9, 0);
-    ctx.lineTo(-4, 0);
-    ctx.lineTo(-7, 6);
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = "#b5bcc1";
-    ctx.lineWidth = 0.6;
-    ctx.stroke();
+    // Touched down, it rocks over onto one wing.
+    const down = Math.min(1, Math.max(0, now - plane.at - plane.ms) / 420);
+    const rest = down * down * (3 - 2 * down);
+    const roll = p.roll * 1.5 * (1 - rest) + (Math.cos(p.heading) < 0 ? -0.42 : 0.42) * rest;
+    ctx.translate(p.x, p.y - p.z - 1.6);
+    ctx.scale(PLANE_SCALE, PLANE_SCALE);
+    paintDart(ctx, p.heading + p.roll * 0.2 * (1 - rest), p.pitch * (1 - rest), roll, 0.8 - 0.3 * rest);
     ctx.restore();
   }
   for (let i = confetti.length - 1; i >= 0; i--) {
@@ -748,8 +733,13 @@ export function stepPlay({ room, self, moving, status, pets, now }: PlayStep) {
   stepStorm(now);
   if (status && status.until !== lastStatus) {
     lastStatus = status.until;
-    if (status.kind === "coffee" && Date.parse(status.until) > now && goldenCup(playFrame()?.you ?? "", status.until)) {
-      say("🏆 A golden cup!", { x: self.x, y: self.y - 40 }, 3_000, now);
+    if (
+      status.kind === "coffee" &&
+      !status.drink &&
+      Date.parse(status.until) > now &&
+      goldenCup(playFrame()?.you ?? "", status.until)
+    ) {
+      say("A golden cup!", { x: self.x, y: self.y - 40 }, 3_000, now);
       foundSecret("golden-cup");
     }
   }

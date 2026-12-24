@@ -3,6 +3,7 @@ import { fullDate } from "../../common/time";
 import { FOCUS_KEY, focusQueries } from "../../focus/use-focus";
 import { canvasFont, FALLBACK_FONT, fontFamilyOf } from "../lobby-font";
 import { boardFeed, type BoardKey, type BoardSlot } from "./board-feed";
+import { changelogSeen, isUnseen, releaseDay, topLines } from "./changelog-format";
 import {
   agoLabel,
   dueLabel,
@@ -193,39 +194,33 @@ export function drawClock(ctx: Ctx, o: RoomObject, now: number) {
   clip(ctx, r);
   glass(ctx, r);
   const date = new Date(now);
-  const clockPx = r.h * 0.46;
-  const left = r.x + r.w * 0.06;
-  text(ctx, clockOf(date), left, r.y + r.h * 0.12, clockPx, GLASS_TEXT, 700);
-  text(ctx, fullDate(date), left, r.y + r.h * 0.12 + clockPx + 3, r.h * 0.17, GLASS_DIM, 600);
+  const clockPx = r.h * 0.4;
+  text(ctx, clockOf(date), r.x + r.w / 2, r.y + r.h * 0.08, clockPx, GLASS_TEXT, 700, undefined, "center");
+  text(ctx, fullDate(date), r.x + r.w / 2, r.y + r.h * 0.5, r.h * 0.13, GLASS_DIM, 600, r.w * 0.9, "center");
 
-  // Your timer, on the right: the shared focus cache first (the Focus app updates it at once).
+  // Your timer, along the bottom: the shared focus cache first (the Focus app updates it at once).
   const slot = boardFeed.read("focus");
   const cached = focusQueries.getQueryData<FocusMe>(FOCUS_KEY);
   const fetchedAt = focusQueries.getQueryState(FOCUS_KEY)?.dataUpdatedAt || slot.at || now;
   const face = focusFace(cached ?? slot.data, now, fetchedAt);
-  const right = r.x + r.w * 0.56;
-  const width = r.w * 0.4;
+  const strip = { x: r.x, y: r.y + r.h * 0.7, w: r.w, h: r.h * 0.3 };
   ctx.fillStyle = "rgba(255,255,255,0.06)";
-  ctx.fillRect(right - 4, r.y + 4, width + 4, r.h - 8);
+  ctx.fillRect(strip.x, strip.y, strip.w, strip.h);
+  const pad = r.w * 0.06;
+  const px = r.h * 0.13;
+  const y = strip.y + (strip.h - px) / 2;
   if (slot.status === "off" && !cached) {
-    text(ctx, "Focus is off", right, r.y + r.h * 0.4, r.h * 0.15, GLASS_DIM, 600, width);
+    text(ctx, "Focus is off", r.x + r.w / 2, y, px, GLASS_DIM, 600, r.w - pad * 2, "center");
   } else if (face) {
-    text(
-      ctx,
-      `🍅 ${face.label}`,
-      right,
-      r.y + r.h * 0.14,
-      r.h * 0.16,
-      face.phase === "break" ? "#7ee0ff" : ACCENT,
-      700,
-      width,
-    );
-    text(ctx, face.time, right, r.y + r.h * 0.38, r.h * 0.38, face.running ? GLASS_TEXT : GLASS_DIM, 700, width);
+    const colour = face.phase === "break" ? "#7ee0ff" : ACCENT;
+    text(ctx, `🍅 ${face.label}`, r.x + pad, y, px, colour, 700, r.w * 0.5);
+    const big = r.h * 0.2;
+    const at = strip.y + (strip.h - big) / 2;
+    text(ctx, face.time, r.x + r.w - pad, at, big, face.running ? GLASS_TEXT : GLASS_DIM, 700, r.w * 0.42, "right");
   } else if (cached || slot.data) {
-    text(ctx, "🍅 No timer", right, r.y + r.h * 0.22, r.h * 0.16, GLASS_DIM, 700, width);
-    text(ctx, "Tap to focus", right, r.y + r.h * 0.5, r.h * 0.15, GLASS_DIM, "normal", width);
+    text(ctx, "🍅 Tap to focus", r.x + r.w / 2, y, px, GLASS_DIM, 700, r.w - pad * 2, "center");
   } else {
-    skeleton(ctx, { x: right - 4, y: r.y + 4, w: width + 4, h: r.h - 8 }, now, GLASS_DIM, 2);
+    skeleton(ctx, strip, now, GLASS_DIM, 1);
   }
 }
 
@@ -243,7 +238,7 @@ export function drawLeaderboard(ctx: Ctx, o: RoomObject, now: number) {
   clip(ctx, r);
   glass(ctx, r);
   const head = r.h * 0.17;
-  text(ctx, "🏆 This season", r.x + 6, r.y + 4, head, ACCENT, 700, r.w - 12);
+  text(ctx, "This season", r.x + 6, r.y + 4, head, ACCENT, 700, r.w - 12);
   const body = { x: r.x, y: r.y + head + 6, w: r.w, h: r.h - head - 8 };
   const slot = boardFeed.read("leaderboard");
   if (stateOf(ctx, body, slot, now, GLASS_DIM, "Leaderboard is off")) return;
@@ -376,10 +371,17 @@ export function drawStickies(ctx: Ctx, o: RoomObject, now: number) {
   const slot = boardFeed.read("stickies");
   const dim = "#5b6670";
   if (stateOf(ctx, r, slot, now, dim, "Stickies are not connected")) return;
-  const notes = slot.data!.slice(0, r.w > 260 ? 6 : 4);
+  // A portrait board takes three, one under another.
+  const tall = r.h > r.w;
+  const notes = slot.data!.slice(0, tall ? 3 : r.w > 260 ? 6 : 4);
   if (notes.length === 0) {
     notice(ctx, r, "No stickies yet. Tap to add one", dim);
     return;
+  }
+  if (o.variant === "whiteboard") {
+    // Over the still art's marker scribbles.
+    ctx.fillStyle = "#fbfbf8";
+    ctx.fillRect(r.x, r.y, r.w, r.h);
   }
   paintNotes(
     ctx,
@@ -389,7 +391,7 @@ export function drawStickies(ctx: Ctx, o: RoomObject, now: number) {
       title: note.title || note.text || "Sticky",
       body: note.title ? note.text : "",
     })),
-    { pin: o.variant !== "whiteboard" },
+    { pin: o.variant !== "whiteboard", ...(tall && { rows: notes.length }) },
   );
 }
 
@@ -410,4 +412,53 @@ export function drawQuickLinks(ctx: Ctx, o: RoomObject, now: number) {
     r,
     links.map((link, i) => ({ paper: paperAt(i), title: `🔗 ${link.title}`, body: linkHost(link.url) })),
   );
+}
+
+/**
+ * The "What's new" wall screen: the current version and its first lines, with a small NEW mark
+ * until this person has opened the notes for that version.
+ */
+export function drawChangelogScreen(ctx: Ctx, o: RoomObject, now: number) {
+  const r = screenArea(o);
+  clip(ctx, r);
+  // No host serves release notes (Plaza on its own): the screen stays dark, like a switched-off one.
+  if (boardFeed.peek("changelog").status === "off") {
+    ctx.fillStyle = "#0b1118";
+    ctx.fillRect(r.x, r.y, r.w, r.h);
+    return;
+  }
+  glass(ctx, r);
+  const head = r.h * 0.14;
+  const slot = boardFeed.read("changelog");
+  const latest = slot.data?.[0];
+  const fresh = !!latest && isUnseen(latest.version, changelogSeen.read(boardFeed.account()));
+  text(ctx, "✨ What's new", r.x + 6, r.y + 4, head, ACCENT, 700, r.w - 12 - (fresh ? 34 : 0));
+  const body = { x: r.x, y: r.y + head + 8, w: r.w, h: r.h - head - 10 };
+  if (stateOf(ctx, body, slot, now, GLASS_DIM, "")) return;
+  if (!latest) {
+    notice(ctx, body, "No releases yet", GLASS_DIM);
+    return;
+  }
+  if (fresh) {
+    const px = Math.max(6, head * 0.62);
+    ctx.font = font(px, 700);
+    const w = ctx.measureText("NEW").width + 8;
+    ctx.fillStyle = "#e5533d";
+    ctx.beginPath();
+    ctx.roundRect(r.x + r.w - w - 5, r.y + 4, w, px + 4, 3);
+    ctx.fill();
+    text(ctx, "NEW", r.x + r.w - w / 2 - 5, r.y + 6, px, "#ffffff", 700, undefined, "center");
+  }
+  const titlePx = Math.min(body.h * 0.26, 14);
+  const date = releaseDay(latest);
+  text(ctx, latest.version, r.x + 6, body.y, titlePx, GLASS_TEXT, 700, r.w * 0.5);
+  if (date) text(ctx, date, r.x + r.w - 6, body.y + titlePx * 0.3, titlePx * 0.62, GLASS_DIM, 600, r.w * 0.4, "right");
+  const linePx = Math.min(titlePx * 0.62, 8);
+  const lines = topLines(latest, Math.max(1, Math.floor((body.h - titlePx - 4) / (linePx * 1.35))));
+  lines.forEach((line, i) => {
+    const y = body.y + titlePx + 4 + i * linePx * 1.35;
+    ctx.fillStyle = ACCENT;
+    ctx.fillRect(r.x + 7, y + linePx * 0.38, 2, 2);
+    text(ctx, line, r.x + 12, y, linePx, GLASS_DIM, 600, r.w - 18);
+  });
 }

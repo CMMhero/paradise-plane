@@ -5,6 +5,7 @@ import {
   paintBubble,
   paintBubbleBottle,
   paintCrane,
+  paintDart,
   paintDrone,
   paintDuck,
   paintEightBall,
@@ -13,16 +14,30 @@ import {
   paintKite,
   paintPad,
   paintPadSheet,
-  paintPaperPlane,
   paintPencil,
   paintPocketPet,
-  paintRcCar,
+  paintCarShelf,
   paintSnowGlobe,
   paintSpinner,
   paintWand,
-  paintYoyo,
+  paintYoyoBare,
+  paintYoyoPrint,
 } from "./item-art";
-import { PACK_ITEM_ART, paintMaraca } from "./item-art-packs";
+import {
+  HEN_BELLY,
+  HEN_NECK,
+  PACK_ITEM_ART,
+  paintChicken,
+  paintCoin,
+  paintCoinFace,
+  paintMaraca,
+  paintStressBall,
+  paintTopBody,
+  paintTopFace,
+  paintTopPeg,
+  TOP_OPEN,
+  TOP_TIP,
+} from "./item-art-packs";
 import {
   cord,
   type Ctx,
@@ -97,9 +112,18 @@ const pack = (id: string) => PACK_ITEM_ART[id]!;
 // Squeezed: the ducks, the stress ball, the chicken
 // ---------------------------------------------------------------------------------------------
 
-const squeeze = toy<{ q: Spring; out: boolean }>({
+type Squeeze = {
+  q: Spring;
+  out: boolean;
+  /** The chicken's neck and legs, which flop after the rest. */
+  head: Spring;
+  legs: Spring;
+};
+/** How far a rubber chicken's neck hangs over when it is held by it. */
+const LIMP = 1.05;
+const squeeze = toy<Squeeze>({
   ms: 900,
-  make: () => ({ q: spring(0), out: true }),
+  make: () => ({ q: spring(0), out: true, head: spring(LIMP), legs: spring(0) }),
   onPress: (rig, s) => {
     s.out = false;
     burst(rig.loud, 700, 0.06, 0.05);
@@ -107,7 +131,15 @@ const squeeze = toy<{ q: Spring; out: boolean }>({
   step: (rig, s) => {
     // Squeezed in, let go: the rubber springs back past its shape and wobbles out.
     const held = rig.since < 0.12;
-    stepSpring(s.q, held && !rig.reduced ? 1 : 0, held ? 620 : 380, held ? 26 : 9, rig.dt);
+    // Foam comes back slowly, and swells a little past round before it settles.
+    const foam = rig.item.id === "stress-ball";
+    const give = foam ? 44 : 380;
+    stepSpring(s.q, held && !rig.reduced ? 1 : 0, held ? 620 : give, held ? 26 : foam ? 5 : 9, rig.dt);
+    if (rig.item.id === "squeaky-chicken") {
+      const on = rig.on.x;
+      stepSpring(s.head, mix(LIMP, 0.5, on) - s.q.x * 0.95 + rig.swing.x, 150, 6, rig.dt);
+      stepSpring(s.legs, s.q.x * 0.75 * on + rig.swing.x * 1.4, 90, 5, rig.dt);
+    }
     if (!held && !s.out) {
       s.out = true;
       const pitch = 2 ** (Math.min(12, rig.combo.step - 1) / 12);
@@ -122,8 +154,11 @@ const squeeze = toy<{ q: Spring; out: boolean }>({
     const on = rig.on.x;
     const q = s.q.x;
     carry(rig);
-    rig.put(0, -5.6 + q * 1.9, 0.8 - q * 0.4, on);
-    rig.put(1, 5.6 - q * 1.9, 0.8 - q * 0.4, on);
+    // The chicken is slim: the hands start closer.
+    const wide = rig.item.id === "squeaky-chicken" ? 4.2 : 5.6;
+    const press = q * wide * 0.34;
+    rig.put(0, -wide + press, 0.8 - q * 0.4, on);
+    rig.put(1, wide - press, 0.8 - q * 0.4, on);
     rig.crouch = Math.max(0, q) * 1.1 * on;
     rig.look(2, 8, on * 0.8);
     // Every fifth squeeze in a row is worth a hop.
@@ -131,6 +166,8 @@ const squeeze = toy<{ q: Spring; out: boolean }>({
   },
   draw: (ctx, rig, s) => {
     const { id } = rig.item;
+    if (id === "stress-ball") return drawFoam(ctx, rig, s);
+    if (id === "squeaky-chicken") return drawHen(ctx, rig, s);
     const on = rig.on.x;
     const p = onPalm(rig);
     const m = midHands(rig, 0, -1.2);
@@ -139,7 +176,7 @@ const squeeze = toy<{ q: Spring; out: boolean }>({
     stamp(
       ctx,
       id,
-      PACK_ITEM_ART[id] ? (c) => pack(id)(c, 0) : (c) => paintDuck(c, gold),
+      (c) => paintDuck(c, gold),
       mix(p.x, m.x, on),
       mix(p.y, m.y, on) + q * 1.1,
       SIZE * (1 + 0.12 * on),
@@ -153,6 +190,59 @@ const squeeze = toy<{ q: Spring; out: boolean }>({
     }
   },
 });
+
+/** The foam ball: it gives where the fingers are and swells out above and below them. */
+function drawFoam(ctx: Ctx, rig: Rig, s: Squeeze): void {
+  const on = rig.on.x;
+  const p = onPalm(rig, 4.8);
+  const m = midHands(rig, 0, -0.6);
+  const size = SIZE * (1 + 0.16 * on);
+  const q = s.q.x;
+  ctx.save();
+  ctx.translate(mix(p.x, m.x, on), mix(p.y, m.y, on));
+  if (Math.abs(q) < 0.01 && Math.abs(s.q.v) < 0.05) stamp(ctx, "stress-ball", paintStressBall, 0, 0, size, rig.swing.x);
+  else {
+    ctx.scale(size / 24, size / 24);
+    paintStressBall(ctx, q);
+  }
+  ctx.restore();
+  if (on < 0.3) return;
+  // Three fingers a side, the foam between them.
+  ctx.fillStyle = rig.skin;
+  ctx.beginPath();
+  for (const side of [-1, 1] as const) {
+    const h = side < 0 ? rig.L : rig.R;
+    for (let i = -1; i <= 1; i++) {
+      const x = h.x - side * (0.9 + (i === 0 ? 0.5 : 0)) * on;
+      const y = h.y + 0.2 + i * 1.5;
+      ctx.moveTo(x + 1.4 * on, y);
+      ctx.ellipse(x, y, 1.4 * on, 0.72 * on, side * i * -0.3, 0, TAU);
+    }
+  }
+  ctx.fill();
+  rig.grip(ctx, 0, 1.7 * on);
+  rig.grip(ctx, 1, 1.7 * on);
+}
+
+const paintLimpHen = (ctx: Ctx) => paintChicken(ctx, 0, LIMP, 0);
+/** The chicken hangs from its neck in one fist; to squeeze it, both hands take it round the belly. */
+function drawHen(ctx: Ctx, rig: Rig, s: Squeeze): void {
+  const on = rig.on.x;
+  const m = midHands(rig, 0, 0.4);
+  const k = (SIZE * 1.3) / 24;
+  const still =
+    on < 0.01 && Math.abs(s.head.x - LIMP) + Math.abs(s.head.v) + Math.abs(s.legs.x) + Math.abs(s.legs.v) < 0.03;
+  ctx.save();
+  ctx.translate(mix(rig.R.x, m.x, on), mix(rig.R.y, m.y, on));
+  ctx.rotate(rig.swing.x * 0.8 * (1 - on));
+  ctx.scale(k * rig.dir, k);
+  ctx.translate(0, -mix(HEN_NECK, HEN_BELLY, on));
+  if (still) stamp(ctx, "squeaky-chicken:limp", paintLimpHen, 0, 0, 24);
+  else paintChicken(ctx, s.q.x, s.head.x, s.legs.x);
+  ctx.restore();
+  rig.grip(ctx, 1, 2);
+  if (on > 0.3) rig.grip(ctx, 0, 2 * on);
+}
 
 // ---------------------------------------------------------------------------------------------
 // The RC car: put down, driven with a pad in both hands, picked up. world-items.ts drives it.
@@ -234,14 +324,9 @@ const car = toy<CarView>({
     rig.grip(ctx, 1, 1.8 * pad);
   },
 });
-/** Parked at an angle, wheels turned, so it reads as a car at any size. */
+/** On the palm and the shelf: three quarter view, wheels down. */
 export function drawCarStill(ctx: Ctx) {
-  ctx.save();
-  ctx.rotate(-0.55);
-  ctx.scale(0.98, 0.98);
-  ctx.translate(-1, 0);
-  paintRcCar(ctx, { steer: 0.45, beam: false });
-  ctx.restore();
+  paintCarShelf(ctx);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -314,6 +399,7 @@ const pinwheel = toy<Wind>({
     const blow = hump(t, 0.26, 0.36, 0.62, 0.9) * on;
     rig.look(14, -14, on);
     rig.crouch = blow * 0.8 - inhale * 0.7;
+    rig.maskDown = hump(t, 0, 0.2, 0.75, 1.05) * on;
     rig.lookX += rig.dir * (blow * 1.8 - inhale * 0.8);
   },
   draw: (ctx, rig, s) => {
@@ -385,6 +471,8 @@ const pad = toy<{ ink: number; heard: number }>({
 });
 
 /** world-items.ts hands over what throws a plane into the room (see `bindItemFx`). */
+const paintPlaneRight = (ctx: Ctx) => paintDart(ctx, -0.36, 0.06, -0.3, 0.7, 0.52);
+const paintPlaneLeft = (ctx: Ctx) => paintDart(ctx, Math.PI + 0.36, 0.06, 0.3, 0.7, 0.52);
 export const planeThrow: { go: ((rig: Rig) => void) | null } = { go: null };
 const plane = toy<{ gone: boolean }>({
   ms: 1_900,
@@ -433,15 +521,17 @@ const plane = toy<{ gone: boolean }>({
     const grow = t > 1 && t < 9 ? ramp(t, 1.1, 1.45) : 1;
     const k = t < 9 && t > 1 ? 1 - ramp(t, 1.45, 1.75) : 0;
     const aim = t < PLANE_RELEASE ? -0.5 * ramp(t, 0, 0.2) : 0;
+    // Pinched by the keel, nose out the way they face.
+    const right = rig.dir === 1;
     stamp(
       ctx,
-      "paper-plane",
-      paintPaperPlane,
-      mix(p.x, m.x, k),
+      right ? "paper-plane:right" : "paper-plane:left",
+      right ? paintPlaneRight : paintPlaneLeft,
+      mix(p.x + rig.dir * 0.8, m.x, k),
       mix(p.y, m.y, k),
-      SIZE,
+      SIZE * 1.15,
       rig.dir * aim + rig.swing.x,
-      rig.dir * grow,
+      grow,
       0.3 + 0.7 * grow,
     );
     rig.grip(ctx, 1, 1.8);
@@ -683,11 +773,46 @@ const spinner = toy<{ spin: Spin; lean: Spring }>({
 
 /** Seconds: wound and thrown, then free on the floor until it runs down. */
 const TOP_THROW = 0.34;
-type TopState = { spin: Spin; x: number; y: number; out: boolean; lean: Spring; back: Spring };
+/** And from the hand to the floor. */
+const TOP_FALL = 0.18;
+type TopState = {
+  spin: Spin;
+  x: number;
+  y: number;
+  out: boolean;
+  lean: Spring;
+  back: Spring;
+  /** Which way it leans, walking round (the precession). */
+  turn: number;
+  /** The tilt it was picked up at, and how open its face was. */
+  fell: number;
+  open: number;
+};
+/** The top standing on its tip at the origin, spinning. */
+function drawTop(ctx: Ctx, angle: number, blur: number, open: number): void {
+  const k = SIZE / 24;
+  stamp(ctx, "spinning-top:body", paintTopBody, 0, -TOP_TIP * k, SIZE);
+  ctx.save();
+  ctx.scale(k, k);
+  ctx.translate(0, -TOP_TIP);
+  paintTopFace(ctx, angle, blur, open);
+  ctx.restore();
+  stamp(ctx, "spinning-top:peg", paintTopPeg, 0, -TOP_TIP * k, SIZE);
+}
 const top = toy<TopState>({
   ms: 5_200,
   chain: 4_600,
-  make: () => ({ spin: spinState(), x: 0, y: 0, out: false, lean: spring(0), back: spring(0) }),
+  make: () => ({
+    spin: spinState(),
+    x: 0,
+    y: 0,
+    out: false,
+    lean: spring(0),
+    back: spring(0),
+    turn: 0,
+    fell: 0,
+    open: TOP_OPEN,
+  }),
   onPress: (rig, s) => {
     // Already on the floor: a lash with the string whips it up again.
     if (s.out && rig.combo.step > 1) {
@@ -704,11 +829,13 @@ const top = toy<TopState>({
       s.y = rig.y + 15;
       s.spin.speed = 44;
       s.lean.x = 0.5;
+      s.turn = 0;
       thud(rig.loud, 0.6);
       burst(rig.loud, 380, 2.4, 0.03, { q: 6 });
     }
     if (s.out && !rig.playing) {
       s.out = false;
+      s.fell = s.lean.x * Math.cos(s.turn);
       s.back.x = 1;
       s.back.v = 0;
     }
@@ -716,6 +843,8 @@ const top = toy<TopState>({
     // Slow tops lean out and wobble wide before they fall over.
     const tired = 1 - ramp(s.spin.speed, 3, 24);
     stepSpring(s.lean, s.out ? 0.05 + tired * 0.75 : 0, 60, 7, rig.dt);
+    // The slower it spins, the faster that lean walks round.
+    s.turn += rig.dt * (3.6 + 5.4 * (1 - Math.min(1, s.spin.speed / 40)));
     smoothDamp(s.back, 0, 0.16, rig.dt);
     if (s.out && !rig.reduced) {
       s.x += Math.cos(rig.now * 0.0011) * 3 * rig.dt * Math.min(1, s.spin.speed / 20);
@@ -741,21 +870,26 @@ const top = toy<TopState>({
     rig.crouch += 2.4 * pick;
   },
   draw: (ctx, rig, s) => {
-    const p = onPalm(rig, 5.6);
-    const paint = pack("spinning-top");
+    const tip = (TOP_TIP * SIZE) / 24;
     if (!s.out) {
       // Picked up: a little arc from where it fell over into the palm.
+      const p = onPalm(rig, 0.2);
       const k = ramp(s.back.x, 0, 1);
-      const x = mix(p.x, s.x - rig.x, k);
-      const y = mix(p.y, s.y - rig.y + rig.lift - 5, k) - Math.sin(k * Math.PI) * 5;
-      stamp(ctx, "spinning-top", (c) => paint(c, 0), x, y, SIZE, rig.swing.x + k * 0.7);
+      ctx.translate(mix(p.x, s.x - rig.x, k), mix(p.y, s.y - rig.y + rig.lift, k) - Math.sin(k * Math.PI) * 5);
+      ctx.rotate(rig.swing.x + k * s.fell);
+      drawTop(ctx, s.spin.angle, 0, mix(TOP_OPEN, s.open, k));
       return;
     }
-    const x = s.x - rig.x;
-    const y = s.y - rig.y + rig.lift;
-    // It stands on its point and leans round it: the lean's direction walks round, slower than the spin.
-    const turn = rig.now * (0.004 + 0.004 * (1 - Math.min(1, s.spin.speed / 40)));
-    const lean = s.lean.x * Math.cos(turn);
+    // Out of the hand, down onto its tip, two quick hops, then it stands.
+    const f = rig.time - TOP_THROW;
+    const fall = Math.min(1, f / TOP_FALL);
+    const hop = f > TOP_FALL ? 2.6 * Math.exp((TOP_FALL - f) * 8) * Math.abs(Math.sin((f - TOP_FALL) * 17)) : 0;
+    const x = mix(rig.R.x, s.x - rig.x, fall);
+    const floor = s.y - rig.y + rig.lift;
+    const y = mix(rig.R.y + tip, floor, fall * fall) - hop;
+    // It stands on its point and leans round it, now to the side, now to and from us.
+    const lean = s.lean.x * Math.cos(s.turn);
+    const speed = s.spin.speed;
     if (rig.combo.step > 1 && rig.since < 0.4) {
       const k = ramp(rig.since, 0.05, 0.18);
       const loose = ramp(rig.since, 0.18, 0.4);
@@ -770,40 +904,58 @@ const top = toy<TopState>({
         0.7,
       );
     }
-    floorShadow(ctx, x + 0.6, y, 4.4, 0);
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(lean);
-    ctx.scale(1, 1 - Math.abs(s.lean.x * Math.sin(turn)) * 0.18);
-    live(ctx, 0, -5.1, SIZE, 0, () => paint(ctx, s.spin.angle / (TAU * 10) + 0.0001));
-    ctx.restore();
-    if (s.spin.speed > 16) {
-      ctx.strokeStyle = `rgba(255,255,255,${Math.min(0.5, (s.spin.speed - 16) / 50)})`;
+    floorShadow(ctx, x + 0.6 + Math.sin(lean) * tip * 0.5, floor, 4.2, floor - y);
+    if (speed > 12 && fall === 1) {
+      // Rings of air low round the tip.
+      ctx.strokeStyle = `rgba(255,255,255,${Math.min(0.45, (speed - 12) / 60)})`;
       ctx.lineWidth = 0.5;
+      ctx.lineCap = "round";
       ctx.beginPath();
-      ctx.ellipse(x, y - 5.6, 6, 1.9, lean, turn * 3, turn * 3 + 1.9);
+      const a = s.spin.angle * 0.3;
+      ctx.ellipse(x, floor, 6.4, 2.3, 0, a, a + 1.7);
+      ctx.moveTo(x + Math.cos(a + 3.4) * 5, floor + Math.sin(a + 3.4) * 1.8);
+      ctx.ellipse(x, floor, 5, 1.8, 0, a + 3.4, a + 4.6);
       ctx.stroke();
     }
+    ctx.translate(x, y);
+    ctx.rotate(lean);
+    s.open = Math.max(0.1, Math.min(0.72, TOP_OPEN + s.lean.x * Math.sin(s.turn) * 0.42));
+    drawTop(ctx, s.spin.angle, ramp(speed, 5, 26), s.open);
   },
 });
 
 const COIN_UP = 0.16;
 const COIN_AIR = 0.78;
-const coin = toy<{ angle: number; caught: boolean }>({
+const COIN_SIZE = SIZE * 0.86;
+/** Held a little open to the light. */
+const COIN_REST = 0.55;
+const paintTails = (ctx: Ctx) => paintCoinFace(ctx, true);
+const paintHeads = (ctx: Ctx) => paintCoinFace(ctx, false);
+const stampedFace = (ctx: Ctx, tails: boolean) =>
+  stamp(ctx, tails ? "lucky-coin:tails" : "lucky-coin:heads", tails ? paintTails : paintHeads, 0, 0, 24);
+/** The side the line over their head names (`lines` in the contract: heads first, picked by the same seed). */
+export const coinTails = (key: string): boolean => chance(key) >= 0.5;
+function drawCoin(ctx: Ctx, x: number, y: number, angle: number, flat = 1): void {
+  const k = COIN_SIZE / 24;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(k, k * flat);
+  paintCoin(ctx, angle, stampedFace);
+  ctx.restore();
+}
+const coin = toy<{ caught: boolean }>({
   ms: 1_900,
   chain: 0,
   gap: 600,
-  make: () => ({ angle: 0, caught: true }),
+  make: () => ({ caught: true }),
   onPress: (rig, s) => {
     s.caught = false;
     tone(rig.loud, 2800, 0.5, { to: 2700, vol: 0.06, delay: COIN_UP });
   },
   step: (rig, s) => {
     const t = rig.since - COIN_UP;
-    if (t > 0 && t < COIN_AIR) s.angle += rig.dt * 34;
     if (!s.caught && t >= COIN_AIR) {
       s.caught = true;
-      s.angle = 0;
       thud(rig.loud, 0.7);
     }
   },
@@ -826,36 +978,34 @@ const coin = toy<{ angle: number; caught: boolean }>({
     rig.look(7, t < COIN_UP + COIN_AIR ? 2 - 4 * 30 * k * (1 - k) : 6, on);
     rig.crouch = dip * 1.2 + slap * 0.6;
   },
-  draw: (ctx, rig, s) => {
-    const paint = pack("lucky-coin");
+  draw: (ctx, rig) => {
     const t = rig.reduced ? 9 : rig.since;
     const u = (t - COIN_UP) / COIN_AIR;
+    const landed = TAU * 4 + (rig.press && coinTails(rig.press.key) ? Math.PI : 0) + 0.45;
     if (u > 0 && u < 1) {
-      const x = mix(rig.R.x, rig.px(1), u);
+      const x = mix(rig.R.x + rig.dir * 5 * Math.sin(u * Math.PI), rig.px(1), u * u);
       const y = -1 - 4 * 27 * u * (1 - u) + 3 * u;
-      live(ctx, x, y, SIZE * 0.8, 0, () => paint(ctx, s.angle / (TAU * 6) + 0.0001), 1, 1);
-      return;
-    }
-    if (u >= 1 && t < 1.6) {
-      if (t < 1.14) return;
-      // On the back of the left hand.
-      const back = ramp(t, 1.4, 1.6);
-      const p = onPalm(rig, 3.6);
-      stamp(
-        ctx,
-        "lucky-coin",
-        (c) => paint(c, 0),
-        mix(rig.L.x, p.x, back),
-        mix(rig.L.y - 2, p.y, back),
-        SIZE * 0.8,
-        0,
-        1,
-        mix(0.62, 1, back),
-      );
+      // Four whole turns off the thumb, and half a one more for tails.
+      drawCoin(ctx, x, y, mix(COIN_REST, landed, u));
       return;
     }
     const p = onPalm(rig, 3.6);
-    stamp(ctx, "lucky-coin", (c) => paint(c, 0), p.x, p.y, SIZE * 0.8, rig.swing.x);
+    if (u >= 1 && t < 1.7) {
+      // On the back of the left hand, under the right one until it lifts; then rolled back into the palm.
+      const back = ramp(t, 1.4, 1.7);
+      const home = TAU * 5 + COIN_REST;
+      const hop = Math.sin(back * Math.PI) * 3;
+      drawCoin(
+        ctx,
+        mix(rig.L.x, p.x, back),
+        mix(rig.L.y - 2, p.y, back) - hop,
+        mix(landed, home, back),
+        mix(0.72, 1, back),
+      );
+      if (t < 1.3) rig.grip(ctx, 1, 2.6);
+      return;
+    }
+    drawCoin(ctx, p.x, p.y, COIN_REST + rig.swing.x);
     rig.grip(ctx, 1, 1.6);
   },
 });
@@ -945,9 +1095,11 @@ export function drawNotes(ctx: Ctx, rig: Rig, notes: Motes): void {
 // The yo-yo: throw and sleep, round the world, walk the dog
 // ---------------------------------------------------------------------------------------------
 
+/** Wound up, it lies against the palm, a little above the hand. */
+const YOYO_HELD = -2.6;
 const yoyo = toy<{ x: Spring; y: Spring; spin: Spin; down: boolean; caught: boolean }>({
   ms: 1_750,
-  make: () => ({ x: spring(0), y: spring(1.6), spin: spinState(), down: false, caught: true }),
+  make: () => ({ x: spring(0), y: spring(YOYO_HELD), spin: spinState(), down: false, caught: true }),
   onPress: (rig, s) => {
     s.down = s.y.x > 7 || Math.abs(s.x.x) > 7;
     s.caught = false;
@@ -960,12 +1112,15 @@ const yoyo = toy<{ x: Spring; y: Spring; spin: Spin; down: boolean; caught: bool
     const on = rig.playing && !rig.reduced && t < 1.75;
     const full = Math.max(8, rig.floor - rig.R.y - 3.4);
     let x = 0;
-    let y = 1.6;
+    let y = YOYO_HELD;
     if (on) {
       const trick = (rig.combo.step - 1) % 3;
       const drop = easeInCubic(ramp(t, 0.1, 0.27));
       const home = easeInCubic((t - 1.32) / 0.2);
-      const len = mix(1.6, Math.min(full, 17), drop) * (1 - home) + 1.6 * home;
+      const len = mix(YOYO_HELD, Math.min(full, 17), drop) * (1 - home) + YOYO_HELD * home;
+      // The end of the string: it dips, bounces up off the knot, and hangs there asleep.
+      const asleep = Math.max(0, t - 0.27);
+      const bounce = 2.4 * Math.exp(-asleep * 9) * Math.abs(Math.sin(asleep * 19));
       if (trick === 1) {
         // Round the world: one full circle on a taut string.
         const a = TAU * ramp(t, 0.27, 1.12);
@@ -975,8 +1130,11 @@ const yoyo = toy<{ x: Spring; y: Spring; spin: Spin; down: boolean; caught: bool
         // Walk the dog: along the floor and back.
         const out = Math.sin(Math.PI * Math.min(1, Math.max(0, (t - 0.27) / 0.98)));
         x = out * 17;
-        y = mix(1.6, full, drop) * (1 - home) + 1.6 * home;
-      } else y = len;
+        y = mix(YOYO_HELD, full, drop) * (1 - home) + YOYO_HELD * home;
+      } else {
+        y = len - bounce;
+        x = Math.sin(asleep * 5.2) * 1.3 * Math.exp(-asleep * 0.7) * (1 - home) * drop;
+      }
     }
     // The string is the spring: quick enough to stay taut, soft enough to flow between tricks.
     stepSpring(s.x, x, 900, 46, rig.dt);
@@ -984,7 +1142,7 @@ const yoyo = toy<{ x: Spring; y: Spring; spin: Spin; down: boolean; caught: bool
     s.y.x = Math.min(s.y.x, full);
     if (rig.reduced) {
       s.x.x = 0;
-      s.y.x = 1.6;
+      s.y.x = YOYO_HELD;
     }
     stepSpin(s.spin, false, 0, 1, 0.25, on ? 4 : 80, rig.dt);
     if (!s.caught && t > 1.54) {
@@ -1014,26 +1172,33 @@ const yoyo = toy<{ x: Spring; y: Spring; spin: Spin; down: boolean; caught: bool
     const x = hx + rig.dir * s.x.x + Math.sin(rig.swing.x) * -s.y.x;
     const y = hy + s.y.x + (s.caught ? 0.4 : 0);
     const far = Math.hypot(s.x.x, s.y.x);
+    if (far > 3.4) floorShadow(ctx, x, rig.floor, 3.6, rig.floor - y);
+    // From the finger to the axle: straight while it pulls, bowed while it falls or climbs.
+    const pull = Math.abs(s.y.v) + Math.abs(s.x.v) * 0.3;
+    const slack = far > 3.4 ? Math.min(2.4, pull * 0.012) * Math.sin(rig.now / 45) : 0;
+    ctx.strokeStyle = "#f6f3ea";
+    ctx.lineWidth = 0.55;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(hx, hy - 0.8);
+    ctx.quadraticCurveTo((hx + x) / 2 + slack + (far < 3.4 ? rig.dir * 5 : 0), (hy + y) / 2, x + 0.3, y - 2.4);
+    ctx.stroke();
+    // Wound up it lies on the open palm.
+    if (far < 3.4) rig.grip(ctx, 1, 2.2);
+    const size = SIZE * 0.8;
+    stamp(ctx, "yo-yo:bare", paintYoyoBare, x, y, size);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(size / 24, size / 24);
+    paintYoyoPrint(ctx, s.spin.angle, ramp(s.spin.speed, 6, 30));
+    ctx.restore();
+    // The loop round the finger.
     if (far > 3.4) {
-      cord(ctx, hx, hy, x, y, 0, "#f6f3ea", 0.5);
-      floorShadow(ctx, x, rig.floor, 3.6, rig.floor - y);
+      rig.grip(ctx, 1, 1.9);
+      ctx.beginPath();
+      ctx.ellipse(hx, hy - 0.2, 1.1, 0.5, 0, 0, Math.PI);
+      ctx.stroke();
     }
-    const speed = s.spin.speed;
-    stamp(ctx, "yo-yo:body", (c) => paintYoyo(c), x, y, SIZE * 0.72, 0);
-    if (speed > 4)
-      live(ctx, x, y, SIZE * 0.72, 0, () => {
-        // Fast, the star on its face is a smear.
-        ctx.fillStyle = `rgba(255,224,138,${Math.min(0.75, speed / 60)})`;
-        ctx.beginPath();
-        ctx.arc(0, 0.3, 6, 0, TAU);
-        ctx.fill();
-        ctx.strokeStyle = "rgba(255,255,255,0.8)";
-        ctx.lineWidth = 0.9;
-        ctx.beginPath();
-        ctx.arc(0, 0.3, 4.6, s.spin.angle, s.spin.angle + 1.6);
-        ctx.stroke();
-      });
-    if (far < 5) rig.grip(ctx, 1, 2);
   },
 });
 
@@ -1247,7 +1412,7 @@ const wand = toy<{ bubbles: Motes; left: number; next: number }>({
     rig.put(0, -10.4, 3.6);
     carry(rig, 11, 2.4);
     // Into the bottle, out, up to the lips.
-    const dip = hump(t, 0, 0.12, 0.18, 0.32) * on;
+    const dip = hump(t, 0, 0.14, 0.22, 0.34) * on;
     const blow = hump(t, 0.24, BLOW, 1.15, 1.6) * on;
     rig.put(1, -6, -2.4, dip);
     rig.put(0, -7, 2.4, on);
@@ -1256,12 +1421,14 @@ const wand = toy<{ bubbles: Motes; left: number; next: number }>({
     rig.look(12, -13, blow);
     rig.lookX += rig.dir * (breath * 1.3 - hump(t, 0.2, 0.36, 0.38, 0.46) * 0.9);
     rig.crouch = breath * 0.7;
+    rig.maskDown = hump(t, 0.14, 0.38, 1.2, 1.5) * on;
   },
   draw: (ctx, rig, s) => {
     stamp(ctx, "bubble-bottle", paintBubbleBottle, rig.L.x, rig.L.y - 2, SIZE * 0.95, rig.swing.x * 0.5);
     rig.grip(ctx, 0);
-    const dip = hump(rig.since, 0, 0.12, 0.18, 0.32) * rig.on.x;
-    const tip = dip * Math.PI + rig.dir * 0.12 * (1 - dip) + rig.swing.x * 0.6;
+    const dip = hump(rig.since, 0, 0.14, 0.22, 0.34) * rig.on.x;
+    // Tipped in toward the bottle, down, and back up the same way.
+    const tip = rig.dir * (0.12 * (1 - dip) - dip * Math.PI) + rig.swing.x * 0.6;
     const reach = 3.2;
     stamp(
       ctx,
@@ -1743,4 +1910,5 @@ export const WORD_AT: Record<string, number> = {
   "dragon-egg": 0.6,
   "toy-robot": 0.7,
   "rubber-duck": 0.12,
+  "walkie-talkie": 0.4,
 };

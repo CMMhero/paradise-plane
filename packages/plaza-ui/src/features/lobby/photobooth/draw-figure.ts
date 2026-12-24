@@ -42,13 +42,11 @@ export function openEyesAt(now: number, seed: number): number {
 export function drawPosedFigure(ctx: Ctx, look: PosedLook, now: number, shadow = true): PosedFigure {
   const seed = figureSeed(look.key);
   const posed = figurePoseOf(look.pose, look.expression, look.row, look.towards, now);
-  // A photo shows the plain face: a `photo` face needs a cross-origin picture, which taints the canvas.
-  const avatar: LobbyAvatar = look.avatar.face === "photo" ? { ...look.avatar, face: "initials" } : look.avatar;
   if (shadow) drawContactShadow(ctx, posed.lift);
   ctx.save();
   ctx.translate(0, -posed.lift);
   drawFigure(ctx, {
-    avatar,
+    avatar: look.avatar,
     initials: look.initials,
     photo: null,
     facing: "down",
@@ -61,6 +59,8 @@ export function drawPosedFigure(ctx: Ctx, look: PosedLook, now: number, shadow =
     seed,
     lean: posed.lean,
     mood: posed.mood,
+    // The tongue needs the mouth free.
+    maskDown: posed.overlay === "tongue" ? 1 : 0,
     pose: posed.pose,
     keepHeld: true,
   });

@@ -33,7 +33,7 @@ type GridProps = {
 /** The terms still in play. Each tile is a toggle button, so Tab and Space work as well as taps. */
 export function GroupUpGrid({ words, selected, disabled, shake, onToggle }: GridProps) {
   return (
-    <ul className={cn("grid grid-cols-4 gap-1.5 sm:gap-2", shake && "pz-shake")} aria-label="Terms">
+    <ul className={cn("grid grid-cols-4 gap-1.5 @xl/page:gap-2", shake && "pz-shake")} aria-label="Terms">
       {words.map((word) => {
         const on = selected.has(word);
         return (
@@ -45,9 +45,9 @@ export function GroupUpGrid({ words, selected, disabled, shake, onToggle }: Grid
               aria-disabled={disabled || undefined}
               onClick={() => !disabled && onToggle(word)}
               className={cn(
-                "flex h-16 w-full items-center justify-center rounded-lg px-1 text-center font-bold uppercase leading-tight break-words whitespace-normal outline-none select-none max-sm:h-16 max-sm:min-w-0 sm:h-20",
-                "focus-visible:ring-2 focus-visible:ring-accent-strong motion-safe:transition-colors motion-safe:active:scale-[0.97]",
-                word.length > 9 ? "text-11 sm:text-12" : "text-12 sm:text-14",
+                "flex h-16 w-full items-center justify-center rounded-lg px-1 text-center font-bold uppercase leading-tight break-words whitespace-normal outline-none select-none @max-xl/page:h-16 @max-xl/page:min-w-0 @xl/page:h-20",
+                "touch-manipulation focus-visible:ring-2 focus-visible:ring-accent-strong motion-safe:transition-colors motion-safe:active:scale-[0.97]",
+                word.length > 9 ? "text-11 @xl/page:text-12" : "text-12 @xl/page:text-14",
                 on ? "bg-inverse text-inverse hover:bg-inverse" : "bg-layer-2 text-primary hover:bg-layer-2-hover",
               )}
             >

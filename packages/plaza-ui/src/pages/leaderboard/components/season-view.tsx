@@ -22,7 +22,7 @@ export function SeasonView({ board }: { board: SeasonBoard }) {
               </>
             }
           >
-            <ul className="grid grid-cols-1 gap-1 sm:grid-cols-2">
+            <ul className="grid grid-cols-1 gap-1 @xl/page:grid-cols-2">
               {group.members.map((person) => (
                 <li
                   key={person.sub}

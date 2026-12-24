@@ -1,0 +1,99 @@
+/* Where the parts of a shift sit: beside the floor on a desktop, round it on a phone. Nothing covers the floor. */
+.rr {
+  container-type: inline-size;
+  outline: none;
+}
+.rr-grid {
+  display: grid;
+  gap: 0.625rem;
+  grid-template: "top" auto "tag" auto "floor" auto "note" 2rem "lift" 12rem "act" auto / minmax(0, 1fr);
+}
+.rr-top {
+  grid-area: top;
+}
+.rr-tag {
+  grid-area: tag;
+  min-width: 0;
+}
+.rr-floor {
+  grid-area: floor;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  aspect-ratio: 1048 / 688;
+  border-radius: 0.75rem;
+  overflow: hidden;
+  background: #59636f;
+}
+.rr-floor canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+.rr-lift {
+  grid-area: lift;
+  min-width: 0;
+  min-height: 0;
+}
+.rr-note {
+  grid-area: note;
+  min-width: 0;
+}
+.rr-act {
+  grid-area: act;
+}
+.rr-stick {
+  grid-area: stick;
+  display: grid;
+  place-items: center;
+}
+@container (min-width: 44rem) {
+  .rr[data-mode="inline"] .rr-grid {
+    grid-template: "top top" auto "floor tag" auto "floor lift" minmax(
+        12rem,
+        1fr
+      ) "floor act" auto "note note" 2.25rem / minmax(0, 1fr) 13.5rem;
+  }
+  .rr[data-mode="inline"] .rr-floor {
+    align-self: start;
+    width: 100%;
+  }
+}
+
+/* Full screen, on a touch screen. */
+.rr[data-mode="full"] {
+  height: 100%;
+}
+.rr[data-mode="full"] .rr-grid {
+  height: 100%;
+  gap: 0.5rem;
+  grid-template:
+    "top top top" auto
+    "tag tag tag" 6.25rem
+    "note note note" 2rem
+    "floor floor floor" minmax(0, 1fr)
+    "stick lift act" 11.5rem / 8rem minmax(0, 1fr) 5.5rem;
+}
+.rr[data-mode="full"] .rr-tag {
+  overflow-y: auto;
+}
+.rr[data-mode="full"] .rr-floor {
+  aspect-ratio: auto;
+}
+.rr[data-mode="full"] .rr-act {
+  align-self: stretch;
+}
+@media (orientation: landscape) {
+  .rr[data-mode="full"] .rr-grid {
+    grid-template:
+      "top floor lift" auto
+      "tag floor lift" minmax(0, 1fr)
+      "note floor act" 2.75rem
+      "stick floor act" auto / 9.5rem minmax(0, 1fr) 10rem;
+  }
+  .rr[data-mode="full"] .rr-act {
+    align-self: end;
+  }
+}

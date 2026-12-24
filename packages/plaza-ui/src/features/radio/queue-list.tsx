@@ -23,7 +23,7 @@ export function QueueList({ snapshot, me }: { snapshot: RadioSnapshot; me: Me })
   const moderator = me.isAdmin || snapshot.station.owner?.sub === me.sub;
   const error = remove.error ?? upvote.error;
   return (
-    <section aria-labelledby="queue-heading" className="flex flex-col gap-3 rounded-xl bg-layer-1 p-4 sm:p-5">
+    <section aria-labelledby="queue-heading" className="flex flex-col gap-3 rounded-xl bg-layer-1 p-4 @xl/page:p-5">
       <div className="flex items-baseline justify-between gap-2">
         <h2 id="queue-heading" className="text-16 font-semibold">
           Up next

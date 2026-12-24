@@ -78,8 +78,24 @@ export const COLLECTION_ICON: Record<CollectionId, string> = {
     '<path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M12 8v8M8 12h8" stroke="currentColor" stroke-width="2.5"/>',
   breakroom:
     '<path d="M5 8h12v7a5 5 0 0 1-5 5h-2a5 5 0 0 1-5-5z" fill="currentColor"/><path d="M17 10h2a2 2 0 0 1 0 5h-2" fill="none" stroke="currentColor" stroke-width="2.5"/>',
+  gadgets:
+    '<rect x="6" y="2.5" width="12" height="19" rx="2.5" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M13 7l-3.5 5.5h5L11 18" fill="none" stroke="currentColor" stroke-width="2"/>',
+  handtools:
+    '<path d="M3 5h9l3 2v2l-3 2H3z" fill="currentColor"/><path d="M15 8h6" stroke="currentColor" stroke-width="2.5"/><path d="M4 11h5l1.5 10h-5z" fill="currentColor"/>',
+  vehicles:
+    '<path d="M2 16v-4l3-1 3-4h8l3 4 3 1v4z" fill="currentColor"/><circle cx="7" cy="17" r="3" fill="currentColor" stroke="#fff" stroke-width="1.4"/><circle cx="17" cy="17" r="3" fill="currentColor" stroke="#fff" stroke-width="1.4"/>',
+  facility:
+    '<path d="M5 22V6h14M5 10l5-4M3 22h4" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M17 6v7" stroke="currentColor" stroke-width="2"/><path d="M12.5 13h9v7h-9z" fill="currentColor"/>',
+  everyday:
+    '<path d="M6 4h12l1 3H5z" fill="currentColor"/><path d="M7 7L4.5 21M17 7l2.5 14M6 13h12" fill="none" stroke="currentColor" stroke-width="2.5"/>',
+  rawstock:
+    '<path d="M2 10l6-4h14l-6 4z" fill="currentColor"/><path d="M2 12h13v7H2zM17 11.5l5-3.5v7l-5 4z" fill="currentColor"/>',
   deskfun:
     '<rect x="4" y="4" width="16" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M4 12h16M12 4v16" stroke="currentColor" stroke-width="2"/>',
+  certs:
+    '<path d="M4 3h16v12H4z" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M7 7h7M7 11h4" stroke="currentColor" stroke-width="2"/><circle cx="16" cy="15" r="3.5" fill="currentColor"/><path d="M14 17v5l2-1.5 2 1.5v-5z" fill="currentColor"/>',
+  labels:
+    '<path d="M3 12V4h8l10 10-8 8z" fill="none" stroke="currentColor" stroke-width="2.5"/><circle cx="8" cy="9" r="1.8" fill="currentColor"/>',
 };
 
 /** The colour the pack stage glows for a rare pull; mythic cycles through the rainbow. */

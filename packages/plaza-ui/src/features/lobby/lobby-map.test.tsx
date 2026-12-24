@@ -87,3 +87,44 @@ test("the map draws each room as a picture and marks places as labelled pins, wi
   expect(gone).toHaveLength(1);
   await act(async () => root.unmount());
 });
+
+test("the docked map keeps a button per room, says where you are, and stays open after a walk starts", async () => {
+  Object.defineProperty(window.HTMLElement.prototype, "clientHeight", { get: () => 600, configurable: true });
+  const [{ act }, { createRoot }, { MapPanel }] = await Promise.all([
+    import("react"),
+    import("react-dom/client"),
+    import("./lobby-map"),
+  ]);
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  const gone: { room: string }[] = [];
+  const calls: string[] = [];
+  await act(async () =>
+    root.render(
+      <MapPanel
+        onClose={() => calls.push("close")}
+        onGone={() => calls.push("gone")}
+        closeTitle="Close"
+        compact={false}
+        room="hallway"
+        you="me"
+        counts={{ hallway: 2 }}
+        online={[]}
+        visited={new Set(["lounge"])}
+        positionOf={() => ({ x: 100, y: 100 })}
+        onGo={(target) => (gone.push(target), true)}
+      />,
+    ),
+  );
+  expect(host.querySelectorAll("button[data-room]")).toHaveLength(LOBBY_ROOMS.length);
+  expect(host.querySelector("[aria-current=location]")!.getAttribute("aria-label")).toBe("Lobby, you are here, 2 here");
+  const lounge = host.querySelector<HTMLButtonElement>("button[data-room=lounge]")!;
+  // Enter on the button: a click with no pointer behind it.
+  await act(async () => {
+    lounge.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 }));
+  });
+  expect(gone.map((target) => target.room)).toEqual(["lounge"]);
+  expect(calls).toEqual(["gone"]);
+  await act(async () => root.unmount());
+});

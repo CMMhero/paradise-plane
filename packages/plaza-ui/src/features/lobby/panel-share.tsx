@@ -266,7 +266,7 @@ export function SharePanel({ object, room, onClose }: ObjectPanelProps) {
       )}
       {!canPresent && <p className="text-12 text-secondary">{SHARE_ERROR_TEXT.unsupported}</p>}
       {muted && !presenting && <p className="text-12 text-secondary">{SHARE_ERROR_TEXT.muted}</p>}
-      <p className="text-11 text-tertiary">
+      <p className="text-12 text-tertiary">
         The picture goes straight from the presenter's browser to the people in this room. Plaza does not record or keep
         it.
       </p>

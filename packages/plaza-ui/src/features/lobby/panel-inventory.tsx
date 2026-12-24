@@ -1,4 +1,5 @@
 import {
+  type Finish,
   INVENTORY_ITEMS,
   inventoryItem,
   itemSource,
@@ -14,14 +15,17 @@ import { Backpack, Hand, Lock, Megaphone, Undo2, Volume2, VolumeX } from "lucide
 import { useEffect, useRef, useState } from "react";
 import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/utils";
-import { useCarry, useInventory } from "./inventory-api";
+import { HELD_CARD_ID } from "./held-card-toy";
+import { useCarry, useHoldCard, useInventory } from "./inventory-api";
+import { CardsSection, HeldCardSummary } from "./panel-cards";
 import { PanelHeader } from "./panel-header";
 import { PanelPaper } from "./panel-paper";
 import { toneColour } from "./showcase-draw";
+import { ItemArt } from "./item-art-view";
 import { popItColour, WRAP_CELLS, wrapRow } from "./item-art-toys";
 import { itemsMuted, setItemsMuted } from "./item-sound";
 import { popCell } from "./item-toys";
-import { cubeSolves, itemVerb, onOwnPlay, paintItem, playCarried, yourCube, yourWrap } from "./world-items";
+import { cubeSolves, itemVerb, onOwnPlay, playCarried, yourCube, yourWrap } from "./world-items";
 import { playFrame } from "./world-play";
 
 /**
@@ -96,37 +100,19 @@ function CubePreview({ item, size = 72 }: { item: InventoryItemDef; size?: numbe
       aria-hidden
     >
       <canvas ref={ref} style={{ width: size, height: size }} className={cn(!painted && "hidden")} />
-      {!painted && <span className="text-24">{item.emoji}</span>}
+      {!painted && <ItemArt id={item.id} size={Math.round(size * 0.82)} />}
     </span>
   );
 }
 
-/** The item's own art on a small canvas, or its emoji where there is no canvas. */
+/** The item in its small tile, ringed in its rarity. */
 export function ItemPreview({ item, size = 48 }: { item: InventoryItemDef; size?: number }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  const [painted, setPainted] = useState(false);
-  useEffect(() => {
-    const canvas = ref.current;
-    const ctx = canvas?.getContext?.("2d");
-    if (!canvas || !ctx) return;
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    canvas.width = size * dpr;
-    canvas.height = size * dpr;
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.translate(canvas.width / 2, canvas.height / 2);
-    ctx.scale((size * dpr) / 28, (size * dpr) / 28);
-    paintItem(ctx, item);
-    setPainted(true);
-  }, [item, size]);
   return (
     <span
-      className="relative grid shrink-0 place-items-center rounded-lg bg-layer-2"
+      className="grid shrink-0 place-items-center rounded-lg bg-layer-2"
       style={{ width: size, height: size, boxShadow: `inset 0 0 0 2px ${toneColour(item.rarity)}` }}
-      aria-hidden
     >
-      <canvas ref={ref} style={{ width: size, height: size }} className={cn(!painted && "hidden")} />
-      {!painted && <span className="text-24">{item.emoji}</span>}
+      <ItemArt id={item.id} size={Math.round(size * 0.82)} />
     </span>
   );
 }
@@ -227,6 +213,7 @@ export function InventoryPanel({
 }) {
   const inventory = useInventory();
   const carry = useCarry();
+  const hold = useHoldCard();
   const [note, setNote] = useState<string | null>(null);
   const data = inventory.data;
   const carried = inventoryItem(data?.carried);
@@ -239,6 +226,14 @@ export function InventoryPanel({
       onError: () => setNote("That did not work. Try again in a moment."),
     });
   };
+  const holdCard = (card: { id: string; finish: Finish } | null) => {
+    setNote(null);
+    onPad(false);
+    hold.mutate(card, { onError: () => setNote("That did not work. Try again in a moment.") });
+  };
+  const showCard = () => {
+    setNote(playCarried(HELD_CARD_ID, "use") === null ? "Step into the room first, or wait a moment." : null);
+  };
   const play = (act: "use" | "show") => {
     if (!carried) return;
     const result = playCarried(carried.id, act);
@@ -250,12 +245,8 @@ export function InventoryPanel({
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid="inventory-panel">
       <PanelHeader
-        heading={
-          <>
-            <Backpack className="size-4" aria-hidden />
-            Inventory
-          </>
-        }
+        icon={<Backpack />}
+        heading="Inventory"
         onClose={onClose}
         closeTitle={closeTitle}
         compact={compact}
@@ -323,6 +314,13 @@ export function InventoryPanel({
                     </div>
                   )}
                 </div>
+              ) : data.held_card ? (
+                <HeldCardSummary
+                  held={data.held_card}
+                  onShow={showCard}
+                  onPutAway={() => holdCard(null)}
+                  busy={hold.isPending}
+                />
               ) : (
                 <p className="text-13 text-secondary">
                   Nothing. Pick something below to carry it; others in the room will see it.
@@ -375,6 +373,8 @@ export function InventoryPanel({
               </ul>
             </section>
 
+            <CardsSection held={data.held_card ?? undefined} onHold={holdCard} busy={hold.isPending} />
+
             {data.locked.length > 0 && (
               <section aria-labelledby="inventory-locked">
                 <h3 id="inventory-locked" className="mb-2 text-13 font-semibold">
@@ -408,8 +408,8 @@ export function InventoryPanel({
               </section>
             )}
             <p className="text-12 text-tertiary">
-              Items come free, from levels, achievements and seasons; there is nothing to buy. Pin one in your Showcase
-              to show it off beside your figure.
+              Items come free, from levels, achievements and seasons; there is nothing to buy. Your rarest ones show
+              beside your figure in your Showcase.
             </p>
           </div>
         )}

@@ -496,8 +496,8 @@ export function drawVehicle(ctx: Ctx, v: VehiclePose, lights: Lights) {
   const L = LENGTH[v.kind];
   ctx.save();
   ctx.translate(v.x, v.y);
-  // The hard shadow under it, a touch wider than the body.
-  celShadow(ctx, 0, 0, L / 2 + 8, (L / 2 + 8) * 0.14, 0.26);
+  // The shadow under it, a touch wider than the body, and the one the lights throw.
+  celShadow(ctx, 0, 0, L / 2 + 8, (L / 2 + 8) * 0.14, 0.24, 60);
   ctx.scale(v.dir, 1);
   if (lights.head && v.engine) beam(ctx, L / 2 - 4, -12);
   beeper(ctx, v, -L / 2 - 6, -60, lights.t);

@@ -16,6 +16,7 @@ import { COLLECTION_ME_KEY, CollectionApiError, putEquip, useCollectionMe } from
 import { BOOK_TABS, tabCount, tabFromParam, tabName, type BookTab } from "./book-pages";
 import { AwardsBook, CharacterBook, ProfileBook } from "./book-sections";
 import { CardsTab } from "./cards-tab";
+import { OwnShowcase } from "./showcase-strip";
 import { CollectionProvider } from "./collection-context";
 import { CoverButton } from "./cover-picker";
 import { ALL_FILTER_KEYS } from "./filter-state";
@@ -148,6 +149,7 @@ export function CollectionHub({ data, name }: { data: CollectionMe; name: string
             }
           />
           <PacksRow packsByKind={data.cards.packs_by_kind} />
+          <OwnShowcase name={name} />
           <BookPagerExtra.Provider value={cardsMe ? <CoverButton me={cardsMe} /> : null}>
             <Tabs
               value={tab}

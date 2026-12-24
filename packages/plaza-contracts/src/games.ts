@@ -1,9 +1,19 @@
 import { z } from "zod";
+import { rackRunShape } from "./rack-run.ts";
 import { SpecGuess, SpecMarks } from "./spec-match.ts";
 
 /** Daily games (module M4). Every route is under `/api/games/` and needs a signed-in user. */
 
-export const GameId = z.enum(["kata-pipa", "sambung-pipa", "group-up", "spec-match", "fitting-fit"]);
+export const GameId = z.enum([
+  "kata-pipa",
+  "sambung-pipa",
+  "group-up",
+  "spec-match",
+  "fitting-fit",
+  "rack-run",
+  "whats-that-part",
+  "pipe-sort",
+]);
 export type GameId = z.infer<typeof GameId>;
 
 /** A calendar day in Asia/Jakarta, `YYYY-MM-DD`. Puzzles and plays are keyed on it. */
@@ -105,33 +115,114 @@ export const SpecMatchToday = z.object({
 });
 export type SpecMatchToday = z.infer<typeof SpecMatchToday>;
 
-export const FITTING_FIT_MAX_MISTAKES = 3;
+export const SORT_MAX_MISTAKES = 3;
 
 /**
- * Fitting Fit today. `placed` is the bin an item was put in correctly; `answer` and `note` are
- * null for every item until the play ends. `started_at` is the first placement; `seconds` the
- * time from there to the end.
+ * Something to put in a bin (Fitting Fit, Pipe Sort). `placed` is the bin it was put in correctly.
+ * `note` teaches one thing about it and comes with the right placement; `answer`, `tell` and `mixup`
+ * stay null until the play ends. `again`: the person got it wrong on an earlier day, so it came back.
  */
-export const FittingFitToday = z.object({
-  game: z.literal("fitting-fit"),
+const sortItem = {
+  id: z.string(),
+  label: z.string(),
+  placed: z.string().nullable(),
+  answer: z.string().nullable(),
+  note: z.string().nullable(),
+  tell: z.string().nullable().default(null),
+  mixup: z.string().nullable().default(null),
+  again: z.boolean().default(false),
+};
+
+/** What both sorting games share. `started_at` is the first placement; `seconds` the time from there to the end. */
+const sortBase = {
   ...todayBase,
   scheme: z.object({ title: z.string(), prompt: z.string() }),
   bins: z.array(z.object({ key: z.string(), label: z.string() })),
-  items: z.array(
-    z.object({
-      id: z.string(),
-      label: z.string(),
-      placed: z.string().nullable(),
-      answer: z.string().nullable(),
-      note: z.string().nullable(),
-    }),
-  ),
-  max_mistakes: z.literal(FITTING_FIT_MAX_MISTAKES),
+  max_mistakes: z.literal(SORT_MAX_MISTAKES),
   mistakes: z.array(z.object({ item: z.string(), bin: z.string() })),
   started_at: z.iso.datetime().nullable(),
   seconds: z.int().nonnegative().nullable(),
+  /** Two or three lines worth keeping from this way of sorting. Null until the play ends. */
+  remember: z.array(z.string()).nullable().default(null),
+};
+
+/** Fitting Fit today. `art` is the card render of the part (`/public/cards/art/<file>`), when there is one. */
+export const FittingFitToday = z.object({
+  game: z.literal("fitting-fit"),
+  ...sortBase,
+  items: z.array(z.object({ ...sortItem, art: z.string().nullable().default(null) })),
 });
 export type FittingFitToday = z.infer<typeof FittingFitToday>;
+
+/** Rack Run today: the shift's loads on today's floor (`rack-run.ts`). */
+export const RackRunToday = z.object({ game: z.literal("rack-run"), ...todayBase, ...rackRunShape });
+export type RackRunToday = z.infer<typeof RackRunToday>;
+/**
+ * How a pipe is drawn, in millimetres. The rule of the day decides what is on it: on a wall day the
+ * tag gives the measured wall, on a seam day no stencil gives the seam away.
+ */
+export const PipeLook = z.object({
+  od: z.number().positive(),
+  wall: z.number().positive(),
+  finish: z.enum(["black", "bright"]),
+  seam: z.enum(["none", "erw", "lsaw", "spiral"]),
+  end: z.enum(["plain", "bevel", "thread", "groove"]),
+  /** Grade colour bands, nearest the end first. */
+  bands: z.array(z.enum(["green", "red", "brown", "white", "purple", "silver", "orange"])),
+  stencil: z.string().nullable(),
+  /** What the caliper or the tally reads. */
+  tag: z.string().nullable(),
+});
+export type PipeLook = z.infer<typeof PipeLook>;
+
+/** Pipe Sort today: twelve pipes for the cradles of the day's rule. `chart` is the table to look things up in. */
+export const PipeSortToday = z.object({
+  game: z.literal("pipe-sort"),
+  ...sortBase,
+  /** `end`: looking into the pipe, for size and wall. `side`: lying on the rack, for stencil, seam, bands and ends. */
+  pose: z.enum(["end", "side"]),
+  items: z.array(z.object({ ...sortItem, look: PipeLook })),
+  chart: z.object({ columns: z.array(z.string()), rows: z.array(z.array(z.string())) }),
+});
+export type PipeSortToday = z.infer<typeof PipeSortToday>;
+
+export const PART_ROUNDS = 5;
+/** A round starts at 4 points. A hint costs 1, a wrong name 2; nothing left ends the round. */
+export const PART_ROUND_POINTS = 4;
+export const PART_HINT_COST = 1;
+export const PART_MISS_COST = 2;
+/** Points of 20 that count as a win. */
+export const PART_WIN_POINTS = 10;
+
+/**
+ * One picture round. The picture comes from `GET /api/games/whats-that-part/picture/<date>/<round>`,
+ * which serves only the rounds reached so far. `look` counts the hints and wrong names, 0 to 2, and
+ * says how much to reveal. `lesson` (the answer and what to learn) stays null until the round is over.
+ */
+export const PartRound = z.object({
+  round: z.int().min(1).max(PART_ROUNDS),
+  cover: z.enum(["crop", "shadow", "blur"]),
+  look: z.int().min(0).max(2),
+  /** Where a crop looks, as a share of the part's own box. */
+  focus: z.object({ x: z.number(), y: z.number() }),
+  options: z.array(z.string()).length(4),
+  tried: z.array(z.string()),
+  hints: z.int().nonnegative(),
+  points: z.int().nonnegative(),
+  over: z.boolean(),
+  again: z.boolean(),
+  lesson: z.object({ name: z.string(), use: z.string(), tell: z.string(), mixup: z.string() }).nullable(),
+});
+export type PartRound = z.infer<typeof PartRound>;
+
+/** What's That Part? today. `rounds` holds the rounds played and the one being played, never a later one. */
+export const WhatsThatPartToday = z.object({
+  game: z.literal("whats-that-part"),
+  ...todayBase,
+  rounds: z.array(PartRound).min(1),
+  points: z.int().nonnegative(),
+});
+export type WhatsThatPartToday = z.infer<typeof WhatsThatPartToday>;
 
 export const GameToday = z.discriminatedUnion("game", [
   KataPipaToday,
@@ -139,6 +230,9 @@ export const GameToday = z.discriminatedUnion("game", [
   GroupUpToday,
   SpecMatchToday,
   FittingFitToday,
+  RackRunToday,
+  WhatsThatPartToday,
+  PipeSortToday,
 ]);
 export type GameToday = z.infer<typeof GameToday>;
 
@@ -187,6 +281,17 @@ export type SpecMatchMove = SpecGuess;
 export const FittingFitMove = z.object({ item: z.string().min(1).max(60), bin: z.string().min(1).max(60) });
 export type FittingFitMove = z.infer<typeof FittingFitMove>;
 
+/** Pipe Sort is played with the same move: an item and the bin it goes in. */
+export const PipeSortMove = FittingFitMove;
+export type PipeSortMove = FittingFitMove;
+
+/** A name for the picture of `round`, or a hint. The round guards against a second tap landing on the next picture. */
+export const WhatsThatPartMove = z.object({
+  round: z.int().min(1).max(PART_ROUNDS),
+  pick: z.string().min(1).max(60).nullable(),
+});
+export type WhatsThatPartMove = z.infer<typeof WhatsThatPartMove>;
+
 /**
  * `POST /api/games/<game>/moves`, answered with a `GameCard`. `date` is the day the browser is
  * playing, so a move sent after midnight is refused instead of landing on the next puzzle.
@@ -202,6 +307,7 @@ export const GameErrorCode = z.enum([
   "not_connected",
   "already_guessed",
   "not_a_spec",
+  "too_soon",
 ]);
 export type GameErrorCode = z.infer<typeof GameErrorCode>;
 export const GameError = z.object({ error: GameErrorCode });

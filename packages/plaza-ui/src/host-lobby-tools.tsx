@@ -52,6 +52,20 @@ export type HostSticky = {
 
 export type HostQuickLink = { id: string; title: string; url: string };
 
+/** The kinds of line a release carries. */
+export type HostChangeType = "Added" | "Changed" | "Fixed";
+
+/** One release of the host: its version, when it shipped and what changed. */
+export type HostRelease = {
+  id: string;
+  /** `2.46.0`: the host's own version, not Plaza's. */
+  version: string;
+  /** The release date as the host writes it (`2026-12-24`), or an empty string. */
+  date: string;
+  /** Plain text lines, no markup. */
+  entries: readonly { type: HostChangeType; text: string }[];
+};
+
 export type HostWikiPage = {
   id: string;
   title: string;
@@ -174,7 +188,10 @@ export type HostInboxCount = { unread: number; mentions: number };
 
 /** Pages of the host the lobby links to ("See all"). */
 export type HostLobbyLinks = Partial<
-  Record<"announcements" | "stickies" | "quickLinks" | "wiki" | "myWork" | "department" | "board" | "inbox", string>
+  Record<
+    "announcements" | "stickies" | "quickLinks" | "wiki" | "myWork" | "department" | "board" | "inbox" | "changelog",
+    string
+  >
 >;
 
 export type HostLobbyTools = {
@@ -199,6 +216,11 @@ export type HostLobbyTools = {
    */
   StickyNotes?: ComponentType<HostStickyNotesProps>;
   quickLinks?: () => Promise<readonly HostQuickLink[]>;
+  /**
+   * The host's release notes, newest first, at most `limit` of them (asking for more later loads
+   * the older ones). Optional: without it the lobby has no "What's new" screen, panel or command.
+   */
+  changelog?: (limit: number) => Promise<readonly HostRelease[]>;
   /**
    * The person's inbox, unread first then newest first, for the Inbox panel (and the mailbox in
    * the rooms). Reading it must not mark anything read. Without it the lobby has no Inbox panel.
@@ -486,9 +508,15 @@ export function lobbyToolSections(tools: HostLobbyTools | null) {
   // The Screen holds the others as tabs, so it shows whenever there is anything to open in it.
   // The calendar needs nothing from the host (it shows holidays without it), so it is always there
   // and does not count as a host tool.
-  return { screen: !!tools?.screenApps || Object.values(sections).some(Boolean), ...sections, calendar: true };
+  return {
+    screen: !!tools?.screenApps || Object.values(sections).some(Boolean),
+    ...sections,
+    calendar: true,
+    // Release notes read on their own: they neither open the Screen nor count as a work tool.
+    changelog: !!tools?.changelog,
+  };
 }
 
 /** Whether the host offers any work panel. */
 export const hasLobbyTools = (tools: HostLobbyTools | null): boolean =>
-  Object.entries(lobbyToolSections(tools)).some(([id, shown]) => id !== "calendar" && shown);
+  Object.entries(lobbyToolSections(tools)).some(([id, shown]) => id !== "calendar" && id !== "changelog" && shown);

@@ -8,7 +8,7 @@ const BOTTOM_GAP = 12;
 const SHORT_HEIGHT = 480;
 
 export type StageLayout = {
-  /** The panel sits at the side of the room (wide screens, and phones held sideways). */
+  /** The panel sits at the side of the room. Not on a phone held sideways: there it is a drawer over the whole height. */
   side: boolean;
   /** A touch screen: show the joystick, hide key hints and don't grab keyboard focus. */
   coarse: boolean;
@@ -91,7 +91,7 @@ export function useStageLayout(ref: RefObject<HTMLElement | null>): StageLayout 
   }, [ref]);
 
   return {
-    side: size.width > 0 && sideBySide(size.width, size.height),
+    side: size.width > 0 && sideBySide(size.width, size.height) && !(coarse && size.height < SHORT_HEIGHT),
     coarse,
     fillHeight: size.fill,
     short: size.height > 0 && size.height < SHORT_HEIGHT,

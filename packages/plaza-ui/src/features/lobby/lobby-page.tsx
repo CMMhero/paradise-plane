@@ -7,6 +7,7 @@ import {
   isRestSeat,
   LOBBY_ROOMS,
   objectById,
+  objectKind,
   objectLabel,
   roomById,
   roomFromQuery,
@@ -19,19 +20,7 @@ import {
   type RoomObject,
   type UseRefusal,
 } from "@plaza/contracts";
-import {
-  BookMarked,
-  LayoutGrid,
-  PackageOpen,
-  Map as MapIcon,
-  MessagesSquare,
-  Shirt,
-  Smile,
-  Sparkles,
-  Backpack,
-  UsersRound,
-  type LucideIcon,
-} from "lucide-react";
+import { Backpack, Map as MapIcon, MessagesSquare, Shirt, Smile, UsersRound } from "lucide-react";
 import {
   useCallback,
   useEffect,
@@ -41,36 +30,34 @@ import {
   useSyncExternalStore,
   type ReactNode,
   type RefObject,
+  type SetStateAction,
 } from "react";
+import { PeopleStyles } from "../../components/cosmetics/people-styles";
 import { Button } from "../../components/ui/button";
-import { Dialog, DialogContent, DialogTitle } from "../../components/ui/dialog";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuShortcut,
-  DropdownMenuTrigger,
-} from "../../components/ui/dropdown-menu";
 import { Label } from "../../components/ui/label";
 import { Switch } from "../../components/ui/switch";
-import { Hint } from "../../components/ui/tooltip";
 import { useMe } from "../../hooks/use-me";
 import { unreadOf, useHostChat } from "../../host-chat";
 import { cn } from "../../lib/utils";
 import { clockText } from "../common/time";
 import { useNow } from "../common/use-now";
 import { useFocus, useStartFocus } from "../focus/use-focus";
+import { ActionBar, BarButton, BarGroup } from "./action-bar";
+import { AppsMenu } from "./apps-menu";
 import { appForPath, LobbyAppPanel, lobbyApp, useLobbyApps, type LobbyAppId } from "./apps";
-import { AvatarCustomiser, lookHasUnsavedChanges } from "./avatar-customiser";
+import { AvatarCustomiser } from "./avatar-customiser";
+import { discardLook, leaveStudio, lookHasUnsavedChanges, saveLook } from "./look-guard";
+import { LookLeaveDialog } from "./look-leave-dialog";
 import { OPEN_LOOK_EVENT } from "./world-wardrobe";
 import { BoardFeedBridge } from "./boards/board-bridge";
 import { PhoneBridge } from "./world-phone";
-import { InboxBadge, useInboxUnread } from "./boards/inbox-panel";
+import { useChangelogUnseen } from "./boards/changelog-panel";
+import { useInboxUnread } from "./boards/inbox-panel";
 import { lobbyTool, useLobbyTools, WorkPanel, type ToolSection } from "./boards/work-panel";
 import { computerAt } from "./boards/screen-tabs";
 import { createPanStore, createZoomStore, readZoom, stepZoom } from "./camera";
 import { ChatBox } from "./chat-box";
+import { DockPanel } from "./dock-panel";
 import { MessageToast, useMessageToast } from "./dm/dm-toast";
 import { messagesFromUrl } from "./dm/inbox";
 import { MessagesPanel } from "./dm/messages-panel";
@@ -78,6 +65,9 @@ import { PersonCard, type CardAnchor } from "./dm/person-card";
 import { EmotePicker } from "./emote-picker";
 import { readFavourites, saveFavourites } from "./emotes";
 import { Joystick } from "./joystick";
+import { DrinkPicker } from "./drink-picker";
+import { useDeskWheel } from "./emote-wheel-desk";
+import { useHoldInteract } from "./use-hold-interact";
 import { InteractPrompt } from "./interact-prompt";
 import { createInteractStore } from "./interact-store";
 import { cycle, type InteractTarget } from "./interact-targets";
@@ -91,22 +81,50 @@ import {
   type SeatOffers,
 } from "./lobby-canvas";
 import { runCommandLine } from "./chat-command-run";
+import {
+  dismissGone,
+  nextWatched,
+  startWatch,
+  stopWatch,
+  subscribeWatch,
+  watchGone,
+  watchNow,
+  type Watched,
+} from "./camera-watch";
+import {
+  cinemaState,
+  closeCamera,
+  enterCinema,
+  leaveCinema,
+  loadCinema,
+  pressPanKey,
+  releasePanKey,
+  releasePanKeys,
+  setDrift,
+  subscribeCinema,
+  toggleCinema,
+} from "./cinema";
+import { captureState, startClip, stopClip, takePicture } from "./cinema-capture";
+import { CinemaControl } from "./cinema-control";
+import { lobbyOpenFromSearch, type LobbyOpen } from "./lobby-open-param";
 import type { CommandContext } from "./chat-commands";
 import { recentNotes, recentPeople, rememberNote, rememberPerson } from "./command-memory";
-import { AskChip, FollowChip, InviteChip, RideChip } from "./command-chips";
+import { AskChip, FollowChip, InviteChip, RideChip, WatchChip, WatchGoneChip } from "./command-chips";
 import { useLiveProgress } from "./use-live-progress";
 import { followNow, followStopped, followStopText, startFollow, stopFollow, subscribeFollow } from "./follow";
+import { HeldCardInspector, heldCardInfo } from "./held-card-inspect";
 import { openShowcaseInspect } from "./showcase-inspect";
 import { ShowcasePanel, ShowcaseSection } from "./showcase-panel";
 import { ShowcaseInspector } from "./showcase-popover";
 import { InventoryPanel } from "./panel-inventory";
 import { playCarried } from "./world-items";
+import { asHeldRepeat } from "./world-play";
 import { needsSpot, takenByOther, useSpot } from "./stations";
 import { touchOwn } from "./touch";
 import { eggKey, eggObjectUsed } from "./easter-eggs";
 import { PhotoInvitePrompt } from "./photobooth/invite-prompt";
 import { Minimap } from "./minimap";
-import { LobbyMap } from "./lobby-map";
+import { LobbyMap, MapPanel } from "./lobby-map";
 import { cancelJourney, startJourney, type JourneyTarget } from "./map-journey";
 import { createPreviousPlace, type Place } from "./previous-place";
 import { loadVisited, markVisited, useVisitedRooms } from "./map-visited";
@@ -117,9 +135,15 @@ import { LiftPicker } from "./lift-picker";
 import { LobbyMessagingProvider } from "./lobby-messaging";
 import type { SessionEvent, SessionView } from "./lobby-session";
 import { nearestFreeSeat, takenSeats } from "./lobby-state";
-import { createAppFocus, escapeAction, mayFocusRoom, useOutsideClose } from "./lobby-layers";
+import {
+  createAppFocus,
+  escapeAction,
+  mayFocusRoom,
+  topLayer,
+  useOutsideClose,
+  type DockedLayer,
+} from "./lobby-layers";
 import { ObjectPanel } from "./object-panel";
-import { PanelHeader } from "./panel-header";
 import { WatchDock } from "./watch-dock";
 import { ShareDock } from "./share-dock";
 import { MinigolfOverlay } from "./panel-minigolf";
@@ -129,23 +153,18 @@ import { ModerationPanel } from "./moderation";
 import { SeasonAdminPanel } from "./season-admin";
 import { PresenceList } from "./presence-list";
 import { dedupeOnline } from "./presence-order";
-import {
-  bindShortcut,
-  boundShortcut,
-  isTyping,
-  meaningOf,
-  shortcut,
-  SHORTCUTS,
-  withKey,
-  type ShortcutId,
-} from "./shortcuts";
+import { bindShortcut, boundShortcut, isTyping, meaningOf, shortcut, withKey, type ShortcutId } from "./shortcuts";
 import { jumpBlocked, keyOnRoom } from "./jump";
 import { trainJump } from "./train";
+import { LobbySheet } from "./lobby-sheet";
+import type { Snap } from "./sheet-snap";
+import { ShortcutCard } from "./shortcut-card";
 import { SocialPanel, type SocialTab } from "./social-panel";
 import { lobbySession, useHoldLobby, useLobbyEvents, useLobbyView, useReadingChat } from "./use-lobby-session";
 import { useFullscreen } from "./use-fullscreen";
 import { TouchActions } from "./touch-actions";
 import { actionsLayout, joystickLayout } from "./touch-layout";
+import { overFree, readWidths, saveWidths, stageRegions, type PanelGroup, type SizedPart } from "./stage-regions";
 import { useStageLayout } from "./use-stage-layout";
 import { aquariumRefusal } from "./aquarium-feeds";
 import { nearestRestSeat, objectAction, objectHandler, pickInteraction } from "./world-objects";
@@ -159,16 +178,12 @@ const INVITE_SHOW_MS = 60_000;
 const SIT_NEAR_MAX = 160;
 /** Room units per tile, for the palette's distances. */
 const TILE = 32;
+/** The camera on someone else moves in at least this close, and back out after. */
+const WATCH_ZOOM = 1.35;
 /** The action bar's height plus its gap: panels, chips and the joystick stay above it. */
 const BAR_SPACE = "calc(4.25rem + env(safe-area-inset-bottom))";
 /** `BAR_SPACE` without the safe area, in CSS pixels, for layout maths. */
 const BAR_PX = 68;
-/** The docked side panel's width (wide screens), so the chips over the room stay clear of it. */
-const SIDE_WIDTH = "min(22rem,42%)";
-const SIDE_WIDE_WIDTH = "min(30rem,48%)";
-/** The work panels hold a full create form and the wiki library, so they get more room. */
-const SIDE_WORK_WIDTH = "min(46rem,62%)";
-
 /** An element's width as it changes, for laying the joystick out beside the action bar. */
 function useWidth(ref: RefObject<HTMLElement | null>): number {
   const [width, setWidth] = useState(0);
@@ -224,7 +239,7 @@ const DOOR_REFUSED = {
 export type Panel =
   | { kind: "social"; tab: SocialTab; with: string | null }
   | { kind: "look" }
-  /** The Showcase menu: pin what you own beside your figure (showcase-panel.tsx). */
+  /** The Showcase view: your rarest finds beside your figure, read only (showcase-panel.tsx). */
   | { kind: "showcase" }
   /** The Inventory: carry, use and show off your items (panel-inventory.tsx); `pad` opens the sketch pad. */
   | { kind: "inventory"; pad?: boolean }
@@ -236,6 +251,10 @@ export type Panel =
 
 const social = (tab: SocialTab, withSub: string | null = null): Panel => ({ kind: "social", tab, with: withSub });
 
+/** What a panel is for: how wide it starts, and which dragged width it remembers. */
+const groupOf = (panel: Panel): PanelGroup =>
+  panel.kind === "tools" ? "work" : panel.kind === "social" || panel.kind === "object" ? "talk" : "app";
+
 const samePanel = (a: Panel | null, b: Panel) =>
   a !== null &&
   a.kind === b.kind &&
@@ -243,71 +262,6 @@ const samePanel = (a: Panel | null, b: Panel) =>
   (a.kind !== "social" || (b.kind === "social" && a.tab === b.tab)) &&
   (a.kind !== "object" || (b.kind === "object" && a.object === b.object)) &&
   (a.kind !== "tools" || (b.kind === "tools" && a.tool === b.tool));
-
-/** The key of a shortcut as a small badge on a button, for keyboards only. */
-function KeyHint({ id, show }: { id: ShortcutId; show: boolean }) {
-  if (!show) return null;
-  return (
-    <kbd
-      aria-hidden
-      className="pointer-events-none absolute -bottom-1 left-1/2 -translate-x-1/2 rounded bg-surface-1 px-1 text-[10px] leading-3.5 font-medium text-tertiary shadow-overlay-100"
-    >
-      {shortcut(id).label}
-    </kbd>
-  );
-}
-
-function BarButton({
-  label,
-  short,
-  icon: Icon,
-  active,
-  badge,
-  keyId,
-  hints,
-  onClick,
-  ...rest
-}: {
-  label: string;
-  /** The text shown beside the icon on a wide bar, when shorter than `label`. */
-  short?: string;
-  icon: LucideIcon;
-  active?: boolean;
-  badge?: number;
-  keyId?: ShortcutId;
-  /** Show the shortcut key (a keyboard is at hand). */
-  hints: boolean;
-  onClick?: () => void;
-  "aria-haspopup"?: "menu" | "dialog";
-  "data-emote-toggle"?: boolean;
-  disabled?: boolean;
-}) {
-  return (
-    <Hint label={hints && keyId ? withKey(label, keyId) : label}>
-      <Button
-        variant={active ? "secondary" : "ghost"}
-        className="relative size-11 shrink-0 rounded-full p-0 max-sm:size-11 @3xl:w-auto @3xl:px-3"
-        aria-label={badge ? `${label}, ${badge} unread` : label}
-        aria-keyshortcuts={keyId ? shortcut(keyId).label.replace("⇧", "Shift+") : undefined}
-        aria-pressed={active}
-        onClick={onClick}
-        {...rest}
-      >
-        <Icon className="size-5" aria-hidden />
-        <span className="hidden text-13 @3xl:inline">{short ?? label}</span>
-        {keyId && <KeyHint id={keyId} show={hints} />}
-        {badge !== undefined && badge > 0 && (
-          <span
-            aria-hidden
-            className="absolute -top-0.5 -right-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-accent-primary px-1 text-12 font-semibold text-on-color tabular-nums"
-          >
-            {badge > 9 ? "9+" : badge}
-          </span>
-        )}
-      </Button>
-    </Hint>
-  );
-}
 
 function SettingsSwitch({ view }: { view: SessionView }) {
   const [failed, setFailed] = useState(false);
@@ -337,41 +291,6 @@ function SettingsSwitch({ view }: { view: SessionView }) {
   );
 }
 
-/** Every shortcut, from the one table that also drives the keys and the badges. */
-function ShortcutSheet({ onClose }: { onClose: () => void }) {
-  return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent aria-describedby={undefined} className="sm:max-w-[26rem]">
-        <DialogTitle>Keyboard shortcuts</DialogTitle>
-        <dl className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2 text-14">
-          <dt>
-            <kbd className="rounded border px-1.5 text-12">W A S D</kbd>{" "}
-            <kbd className="rounded border px-1.5 text-12">↑ ↓ ← →</kbd>
-          </dt>
-          <dd>Walk</dd>
-          <dt>
-            <kbd className="rounded border px-1.5 text-12">1 – 9</kbd>
-          </dt>
-          <dd>Your favourite emotes</dd>
-          <dt>
-            <kbd className="rounded border px-1.5 text-12">Space</kbd>
-          </dt>
-          <dd>Jump (on a touch screen: double tap yourself)</dd>
-          {SHORTCUTS.map((entry) => (
-            <div key={entry.id} className="contents">
-              <dt>
-                <kbd className="rounded border px-1.5 text-12">{entry.label}</kbd>
-              </dt>
-              <dd>{entry.action}</dd>
-            </div>
-          ))}
-        </dl>
-        <p className="text-12 text-secondary">Shortcuts pause while you type.</p>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
 type RoomViewProps = {
   view: SessionView;
   name: string;
@@ -390,11 +309,36 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
   const room = roomById(view.room);
   const stageRef = useRef<HTMLDivElement>(null);
   const layout = useStageLayout(stageRef);
-  const fullscreen = useFullscreen(view.you);
+  // Set below, once the layers it closes exist.
+  const closeTopRef = useRef<() => boolean>(() => false);
+  const fullscreen = useFullscreen(view.you, () => closeTopRef.current());
   const controlsRef = useControls();
-  const [panel, setPanel] = useState<Panel | null>(() =>
-    initialApp ? { kind: "app", app: initialApp } : messagesFromUrl() ? social("messages") : null,
+  // `?open=` (links from the host): the look and the release notes open their panel; status fills the chat box below.
+  const [openParam] = useState<LobbyOpen | null>(() =>
+    typeof window === "undefined" ? null : lobbyOpenFromSearch(window.location.search),
   );
+  const [panel, putPanel] = useState<Panel | null>(() =>
+    initialApp
+      ? { kind: "app", app: initialApp }
+      : messagesFromUrl()
+        ? social("messages")
+        : openParam === "look"
+          ? { kind: "look" }
+          : openParam === "changelog"
+            ? { kind: "tools", tool: "changelog" }
+            : null,
+  );
+  /** Where the person was going when the look editor's unsaved changes stopped them (null: nowhere). */
+  const [leaving, setLeaving] = useState<{ to: SetStateAction<Panel | null> } | null>(null);
+  /** Opens, switches or closes the panel; with unsaved look changes it asks first. */
+  const setPanel = useCallback((to: SetStateAction<Panel | null>) => {
+    if (lookHasUnsavedChanges()) setLeaving({ to });
+    else putPanel(to);
+  }, []);
+  const leaveLook = () => {
+    if (leaving) putPanel(leaving.to);
+    setLeaving(null);
+  };
   /** The social tab last open, for the bar button to reopen. */
   const [lastTab, setLastTab] = useState<SocialTab>("chat");
   const [docked, setDocked] = useState(false);
@@ -403,19 +347,34 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
    * time the person opens the chat (T, the bar button, its tab) the box focuses as usual.
    */
   const [quietChat, setQuietChat] = useState(false);
+  /** Where the phone sheet rests (lobby-sheet.tsx). */
+  const [sheetSnap, setSheetSnap] = useState<Snap>("half");
   const [picker, setPicker] = useState(false);
   const [roomsOpen, setRoomsOpen] = useState(false);
   const [mapOpen, setMapOpen] = useState(false);
+  /** The widths this person dragged the docked panels to (stage-regions.ts), and the one made as wide as it goes. */
+  const [widths, setWidths] = useState(() => readWidths(view.you));
+  useEffect(() => setWidths(readWidths(view.you)), [view.you]);
+  const [expanded, setExpanded] = useState<DockedLayer | null>(null);
+  /** Of the docked map and the side panel, the one opened, pressed or focused last: Esc closes it first. */
+  const lastDocked = useRef<DockedLayer>("panel");
   const [appsOpen, setAppsOpen] = useState(false);
   const [help, setHelp] = useState(false);
   const [favourites, setFavourites] = useState<LobbyEmote[]>(readFavourites);
   const [toast, setToast] = useState<string | null>(null);
+  /** It says what went wrong or needs you, so cinematic mode shows it too; a wave or a mention waits. */
+  const [toastMatters, setToastMatters] = useState(true);
   /** The lift whose floor picker is open. */
   const [liftOpen, setLiftOpen] = useState<string | null>(null);
+  /** The machine whose drinks are on offer (drink-picker.tsx), and one already picked from the held button. */
+  const [drinkAt, setDrinkAt] = useState<string | null>(null);
+  const pickedDrink = useRef<{ object: string; choice: string } | null>(null);
   const [interactWith, setInteractWith] = useState<{ sub: string; name: string; at: CardAnchor } | null>(null);
   const [zoom] = useState(() => createZoomStore(readZoom()));
   /** What you can act on from where you stand and which one E would take (interact-targets.ts); the canvas writes it. */
   const [interactStore] = useState(createInteractStore);
+  /** E held down, for the session's events, which are heard before it is made. */
+  const holdRef = useRef<ReturnType<typeof useHoldInteract> | null>(null);
   /** Where the person dragged the room to look (camera.ts); null while the camera follows them. */
   const [pan] = useState(createPanStore);
   const barRef = useRef<HTMLElement>(null);
@@ -424,13 +383,37 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
   useOutsideClose(pickerRef, () => setPicker(false), { active: picker, ignore: "[data-emote-toggle]" });
   const barWidth = useWidth(barRef);
   const joystick = joystickLayout({ width: layout.width, height: layout.height }, barWidth, fullscreen.on);
-  const touchActions = actionsLayout(joystick, fullscreen.on);
+  const group = panel ? groupOf(panel) : null;
+  /** Who gets which part of the stage. */
+  const regions = stageRegions({
+    width: layout.width,
+    height: layout.height,
+    side: layout.side,
+    panel: group && { group, width: widths[group] ?? null, expanded: expanded === "panel" },
+    map: mapOpen ? { width: widths.map ?? null, expanded: expanded === "map" } : null,
+  });
+  /** Taken from the right of the room by what is docked there, CSS pixels. */
+  const dockedWidth = layout.side ? layout.width - regions.free.width : 0;
+  const mapDialog = regions.mapAs === "dialog";
+  const thumbs = actionsLayout(joystick, fullscreen.on);
+  const touchActions = {
+    ...thumbs,
+    right: thumbs.right + dockedWidth,
+    css: { ...thumbs.css, right: `calc(${dockedWidth}px + ${thumbs.css.right})` },
+  };
+  const resize = (part: SizedPart) => (width: number | null, done: boolean) => {
+    setExpanded(null);
+    const next = { ...widths, [part]: width ?? undefined };
+    setWidths(next);
+    if (done) saveWidths(view.you, next);
+  };
   const toastTimer = useRef<number | undefined>(undefined);
   const focus = useFocus();
   const startFocus = useStartFocus();
   const apps = useLobbyApps();
   const workTools = useLobbyTools();
   const inboxUnread = useInboxUnread();
+  const changelogNew = useChangelogUnseen();
   const hints = !layout.coarse;
   // Direct messages are the host's (Space's Chat); without a host chat none of this shows.
   const chat = useHostChat();
@@ -466,8 +449,9 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
   useEffect(() => () => window.clearTimeout(toastTimer.current), []);
   useReadingChat(socialTab === "chat");
 
-  const showToast = (text: string) => {
+  const showToast = (text: string, matters = true) => {
     setToast(text);
+    setToastMatters(matters);
     window.clearTimeout(toastTimer.current);
     toastTimer.current = window.setTimeout(() => setToast(null), TOAST_MS);
   };
@@ -475,13 +459,16 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
     if (event.kind === "seat_taken") showToast("Someone just took that seat.");
     else if (event.kind === "door_refused") showToast(DOOR_REFUSED[event.reason](roomById(event.room).name));
     else if (event.kind === "use_refused") {
+      if (holdRef.current?.refused(event.object, event.reason)) return;
       const object = objectById(session.state.current.room, event.object);
+      const again = object && event.reason === "cooldown" ? objectKind(object.kind).again : undefined;
       showToast(
-        aquariumRefusal(session.state.current.room, event.object, event.reason) ??
+        again ??
+          aquariumRefusal(session.state.current.room, event.object, event.reason) ??
           USE_REFUSED[event.reason](object ? objectLabel(object) : "machine"),
       );
     } else if (event.kind === "interaction" && event.interaction.to === session.state.current.you)
-      showToast(`${event.interaction.fromName} ${INTERACTION_TEXT[event.interaction.action]}`);
+      showToast(`${event.interaction.fromName} ${INTERACTION_TEXT[event.interaction.action]}`, false);
   });
 
   const now = useNow(5_000);
@@ -534,11 +521,33 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
     focusRoom();
   };
   const close = useCallback(() => {
-    // The look editor keeps a draft until Save: ask before throwing it away.
-    if (lookHasUnsavedChanges() && !window.confirm("Close without saving your look changes?")) return;
     setPanel(null);
-    focusRoom();
+    if (!lookHasUnsavedChanges()) focusRoom();
   }, [focusRoom, setPanel]);
+  // What opened last is what Esc closes first; closed, it is no longer the widest.
+  useEffect(() => {
+    if (panel) lastDocked.current = "panel";
+    else setExpanded((was) => (was === "panel" ? null : was));
+  }, [panel]);
+  useEffect(() => {
+    if (mapOpen) lastDocked.current = "map";
+    else setExpanded((was) => (was === "map" ? null : was));
+  }, [mapOpen]);
+  const closeMap = () => {
+    setMapOpen(false);
+    focusRoom();
+  };
+  const mapDocked = regions.map !== null;
+  /** M: the docked map opens on your own room's button, so Tab goes on from there and the walking keys keep working. */
+  const toggleMap = () => {
+    if (mapOpen) return closeMap();
+    setMapOpen(true);
+    requestAnimationFrame(() =>
+      stageRef.current
+        ?.querySelector<HTMLElement>("[data-lobby-map=docked] [aria-current=location]")
+        ?.focus({ preventScroll: true }),
+    );
+  };
   const visited = useVisitedRooms();
   // The rooms this browser has been in, for the map's "new" dots.
   useEffect(() => {
@@ -579,7 +588,7 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
     }
     // With the chat open the highlighted line says it already.
     if (event.kind === "mentioned" && !(panel?.kind === "social" && panel.tab === "chat"))
-      showToast(event.room ? event.text : `${event.byName} mentioned you: ${event.text}`);
+      showToast(event.room ? event.text : `${event.byName} mentioned you: ${event.text}`, false);
   });
   const inviteShown = invite && invite.room !== view.room && now.getTime() - invite.at < INVITE_SHOW_MS ? invite : null;
   /** `/follow`: who you walk behind (follow.ts); the canvas does the walking. */
@@ -612,8 +621,9 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
   const foldedPanel = useRef<Panel | null>(null);
   useEffect(() => {
     if (!golfing) return;
+    setMapOpen(false);
     if (layout.side)
-      setPanel((current) => {
+      putPanel((current) => {
         if (current?.kind !== "social") return current;
         foldedPanel.current = current;
         return null;
@@ -621,11 +631,79 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
     return () => {
       const folded = foldedPanel.current;
       foldedPanel.current = null;
-      if (folded) setPanel((current) => current ?? folded);
+      if (folded) putPanel((current) => current ?? folded);
     };
     // Only when a round starts or ends.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [golfing]);
+  // Cinematic mode (cinema.ts) and the camera on someone else (camera-watch.ts).
+  const cinema = useSyncExternalStore(subscribeCinema, cinemaState, cinemaState);
+  const watched = useSyncExternalStore(subscribeWatch, watchNow, () => null);
+  const gone = useSyncExternalStore(subscribeWatch, watchGone, () => null);
+  useEffect(() => loadCinema(view.you), [view.you]);
+  /** Anything open over the room brings the rest back until it is closed: nothing unseen has the keys. */
+  const bare =
+    cinema.on &&
+    !golfing &&
+    !(panel || help || mapOpen || liftOpen || drinkAt || roomsOpen || appsOpen || picker || interactWith) &&
+    view.phase !== "full";
+  /** The camera on someone in this room, or (null) back on you; false when it was already. */
+  const watchPerson = (one: Watched | null): boolean => {
+    setDrift(false);
+    pan.clear();
+    if (!one) return stopWatch("asked");
+    startWatch(one.sub, one.name);
+    // A phone's sheet would lie over the one you want to see.
+    if (!layout.side) setPanel(null);
+    return true;
+  };
+  const cameraPeople: Watched[] = view.people
+    .filter((person) => person.sub !== view.you)
+    .map(({ sub, name: theirs }) => ({ sub, name: theirs }));
+  const cinemaOn = cinema.on;
+  useEffect(() => {
+    if (!cinemaOn) return;
+    // What is open goes away; the chat and the map docked beside the room come back after.
+    const map = mapDocked;
+    const folded = layout.side && panel?.kind === "social" ? panel : null;
+    if (panel) close();
+    setPicker(false);
+    setRoomsOpen(false);
+    setAppsOpen(false);
+    setMapOpen(false);
+    setHelp(false);
+    setLiftOpen(null);
+    setInteractWith(null);
+    focusRoom();
+    return () => {
+      stopClip();
+      pan.clear();
+      if (map) setMapOpen(true);
+      if (!folded) return;
+      setQuietChat(true);
+      setPanel((current) => current ?? folded);
+    };
+    // Only as the mode goes on or off.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [cinemaOn]);
+  const isWatching = watched !== null;
+  useEffect(() => {
+    // In cinematic mode the zoom is yours to set.
+    if (!isWatching || cinemaState().on) return;
+    return zoom.borrow(Math.max(zoom.get(), WATCH_ZOOM));
+  }, [isWatching, zoom]);
+  // Muted just now: said in cinematic mode too, where the chat that shows it is away.
+  useEffect(() => {
+    if (cinemaState().on && view.mutedUntil && Date.parse(view.mutedUntil) > Date.now())
+      showToast(`You're muted in the lobby until ${clockText(new Date(view.mutedUntil))}.`);
+  }, [view.mutedUntil]);
+  useEffect(
+    () => () => {
+      leaveCinema();
+      stopWatch("asked");
+    },
+    [],
+  );
   /** Someone on your back, or whose back you are on. */
   const riderOnYou = view.people.find((person) => person.riding === view.you) ?? null;
   const carrier = me?.riding ? (view.people.find((person) => person.sub === me.riding) ?? null) : null;
@@ -693,6 +771,7 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
   /** A walk across the building from the map; false (with a toast) when there is no way. */
   const startWalk = (target: JourneyTarget): boolean => {
     const from = herePlace();
+    stopFollow("moved");
     if (!startJourney(target, view.room, Date.now())) {
       showToast(`No way to ${target.label} from here.`);
       return false;
@@ -716,7 +795,6 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
     [setPanel],
   );
   const hasCollection = apps.some((app) => app.id === "collection");
-  const otherApps = apps.filter((app) => app.id !== "collection");
   /** The Collection (or, with `packs`, its pack opening) in the side panel; false when the host has it off. */
   const openCollection = (packs = false, toggling = false): boolean => {
     if (!hasCollection) return false;
@@ -739,6 +817,8 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
   };
   const pickRoom = (next: LobbyRoomId) => {
     if (next !== view.room) rememberHere();
+    // Going somewhere yourself ends a follow, or it would walk you back to them.
+    stopFollow("moved");
     session.pickRoom(next);
     setRoomsOpen(false);
     if (!layout.side) setPanel(null);
@@ -772,16 +852,38 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
       stageRef.current?.querySelector<HTMLInputElement>("#lobby-chat")?.focus({ preventScroll: true }),
     );
   };
+  // `?open=status`: the chat opens with "/status " in the box, ready for the note.
+  useEffect(() => {
+    if (openParam !== "status") return;
+    openedBySlash.current = false;
+    openChat();
+    setChatPrefill({ text: "/status ", nonce: 1 });
+    // Once, on arrival.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   /**
    * Uses a room object: the server's machines, the lift's floor picker, or a screen's panel. Using
    * the object whose panel is open (E or a tap again) closes it.
    */
-  const useObject = (object: RoomObject) => {
-    eggObjectUsed(object, room.id);
+  const useObject = (object: RoomObject, heldOn = false) => {
+    // Picked from the held button, maybe before the walk up to it; else a machine with drinks asks which.
+    const picked = pickedDrink.current?.object === object.id ? pickedDrink.current.choice : undefined;
+    pickedDrink.current = null;
+    if (!picked && objectKind(object.kind).choices) {
+      // Holding E on goes round again, not to the menu a second time.
+      if (heldOn) return;
+      const use = session.state.current.objects.get(object.id);
+      if (takenByOther(object, use, session.state.current.you, Date.now()))
+        return showToast(USE_REFUSED.busy(objectLabel(object)));
+      controlsRef.current.keys.clear();
+      return setDrinkAt((open) => (open === object.id ? null : object.id));
+    }
+    hold.used(object.id);
+    if (!heldOn) eggObjectUsed(object, room.id);
     touchOwn(object, session.state.current.you, Date.now());
     switch (objectAction(object)) {
       case "use":
-        session.useObject(object.id);
+        session.useObject(object.id, picked);
         return;
       case "lift":
         controlsRef.current.keys.clear();
@@ -809,11 +911,23 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
     }
   };
   /** Acts on one target of the prompt: a door, a machine or seat (walking up first), a pet, someone, a showcase, getting up, a desk's computer or focus block, an area's link. */
-  const activate = (target: InteractTarget) => {
+  const activate = (target: InteractTarget, choice?: string) => {
+    pickedDrink.current = choice && target.kind === "object" ? { object: target.object.id, choice } : null;
     const controls = controlsRef.current;
     const self = session.state.current.self;
+    if (target.far) {
+      // Pointed at from afar: a click on it, which ends a journey from the map and a /follow.
+      if (target.kind === "person") return openCard(target.sub, target.name);
+      cancelJourney();
+      stopFollow("moved");
+    }
     switch (target.kind) {
       case "door":
+        if (target.far) {
+          const { x, y, w, h } = target.door;
+          controls.pendingInteract = controls.pendingSeat = controls.pendingUse = null;
+          return walkTo(controls, freeSpot(room, { x: x + w / 2, y: y + h / 2 }));
+        }
         return session.enterDoor(target.door.id);
       case "object":
         // Machines and tables start on their own spot: walk there first, unless someone else is on it.
@@ -827,7 +941,7 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
           needsSpot(target.object) &&
           Math.hypot(spot.x - self.pos.x, spot.y - self.pos.y) > 4 &&
           !takenByOther(target.object, use, session.state.current.you, Date.now());
-        if (!self || (inUseRange(target.object, self.pos) && !walk)) return useObject(target.object);
+        if (!self || (!target.far && inUseRange(target.object, self.pos) && !walk)) return useObject(target.object);
         // Out of reach: walk to its spot; the canvas uses it on arrival.
         controls.pendingInteract = null;
         controls.pendingSeat = null;
@@ -847,6 +961,8 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
         return openShowcaseInspect(target.sub);
       case "stand":
         return publish({ kind: "stand" });
+      case "hop-off":
+        return endRide();
       case "computer":
         return openTool("screen");
       case "focus":
@@ -859,6 +975,7 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
         return;
     }
   };
+  const drinkObject = objectById(room, drinkAt);
   /** Someone's card from the action button's bubble, placed at them like a tap on them. */
   const openCard = (sub: string, theirs: string) => {
     const at = session.state.current.people.get(sub)?.person;
@@ -881,6 +998,32 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
     if (id) interactStore.pin(id, session.state.current.self?.pos ?? null);
     return id !== null;
   };
+  /** E held down: the same thing again and again, where that makes sense (interact-hold.ts). */
+  const hold = useHoldInteract(interactStore, {
+    there: (target) => {
+      const state = session.state.current;
+      const you = state.you ? state.people.get(state.you)?.person : undefined;
+      if (!state.self || !you || you.riding || golfActive() || session.getView().travelling) return false;
+      if (target.kind === "item") return !you.seat && you.carry === target.item;
+      return (
+        target.kind === "object" &&
+        state.room.objects.includes(target.object) &&
+        inUseRange(target.object, state.self.pos) &&
+        !takenByOther(target.object, state.objects.get(target.object.id), state.you, Date.now())
+      );
+    },
+    until: (target) => {
+      const { objects, you } = session.state.current;
+      const use = target.kind === "object" ? objects.get(target.object.id) : undefined;
+      return use && use.by === you ? use.until : null;
+    },
+    coming: (target) => target.kind === "object" && controlsRef.current.pendingUse === target.object.id,
+    again: (target) =>
+      asHeldRepeat(() => {
+        if (target.kind === "item") playCarried(target.item, "use");
+        else if (target.kind === "object") useObject(target.object, true);
+      }),
+  });
   /** E and the action button: the selected target, else stand up, a door, or the nearer of an object and a free seat. */
   const interact = () => {
     const state = session.state.current;
@@ -888,7 +1031,10 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
     const you = state.you ? state.people.get(state.you) : undefined;
     if (!self || !you || golfActive()) return;
     const selected = interactStore.selected();
-    if (selected) return activate(selected);
+    if (selected) {
+      hold.press(selected);
+      return activate(selected);
+    }
     const choice = pickInteraction(
       room,
       self.pos,
@@ -964,6 +1110,7 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
           seated: person.seated,
           note: person.note ?? null,
           picture: person.picture ?? person.photo,
+          look: person.avatar,
         };
       }),
     rooms: LOBBY_ROOMS.map((entry) => ({
@@ -974,6 +1121,7 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
     })),
     recent: recentPeople(),
     notes: recentNotes(),
+    changelog: workTools.some((tool) => tool.id === "changelog"),
   };
   const runCommand = (line: string) =>
     runCommandLine(line, {
@@ -1003,6 +1151,8 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
         startFollow(person.sub, person.name);
         return true;
       },
+      cinema: toggleCinema,
+      watch: (person) => watchPerson(person && { sub: person.sub, name: person.name }),
       clearLog: () => session.clearLog(),
       remember: rememberPerson,
       rememberNote,
@@ -1010,12 +1160,78 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
       rememberPlace: rememberHere,
       goBack,
       open: (which) => {
+        if (which === "changelog") return openTool("changelog");
         if (which === "look" || which === "showcase") return setPanel({ kind: which });
         if (!openCollection(which === "pack")) session.say("The Collection is not switched on here.");
       },
     });
 
   // Every shortcut runs through here; `SHORTCUTS` says which key is which.
+  /** Closes the topmost open layer; false when none was open. */
+  const closeTop = (): boolean => {
+    const full = document.fullscreenElement;
+    // Something inside the room (the pack stage, a shared screen) fills the screen: it goes back first.
+    if (full && full !== document.documentElement) {
+      void document.exitFullscreen().catch(() => {});
+      return true;
+    }
+    // The "save your look?" question first (it stays in the editor), then the studio, then its panel.
+    if (leaving) {
+      setLeaving(null);
+      return true;
+    }
+    if (leaveStudio()) return true;
+    const top = topLayer(
+      {
+        apps: appsOpen,
+        wheel: wheel.open,
+        help,
+        mapDialog,
+        golf: golfActive(),
+        lift: liftOpen !== null,
+        drink: drinkAt !== null,
+        rooms: roomsOpen,
+        picker,
+        card: interactWith !== null,
+        map: mapDocked,
+        panel: panel !== null,
+      },
+      lastDocked.current,
+    );
+    if (top === "apps") setAppsOpen(false);
+    else if (top === "wheel") wheel.cancel();
+    else if (top === "help") setHelp(false);
+    else if (top === "mapDialog" || top === "map") closeMap();
+    else if (top === "golf") quitRound();
+    else if (top === "lift") setLiftOpen(null);
+    else if (top === "drink") setDrinkAt(null);
+    else if (top === "rooms") setRoomsOpen(false);
+    else if (top === "picker") setPicker(false);
+    else if (top === "card") closeCard();
+    else if (top === "panel") close();
+    else return closeCamera();
+    return true;
+  };
+  // X: a tap opens the picker, held it opens the wheel round the pointer (or round you).
+  const wheel = useDeskWheel({
+    stage: stageRef,
+    favourites,
+    disabled,
+    around: () => {
+      const view = interactStore.view();
+      const box = stageRef.current?.querySelector("[data-lobby-room]")?.getBoundingClientRect();
+      const foot = view?.foot && view.project(view.foot);
+      return foot && box ? { x: box.left + foot.x, y: box.top + foot.y - AVATAR_RADIUS * 2 * view.scale } : null;
+    },
+    onPlay: playEmote,
+    onMore: () => setPicker(true),
+  });
+  const wheelFree = !(help || mapDialog || liftOpen || roomsOpen || appsOpen || picker || interactWith || golfActive());
+  const emoteKey = {
+    down: () => (wheelFree ? wheel.keyDown(() => setPicker(true)) : actions.emotes()),
+    up: wheel.keyUp,
+    cancel: wheel.cancel,
+  };
   const actions: Record<ShortcutId, () => void> = {
     chat: openChat,
     command: openCommand,
@@ -1024,7 +1240,7 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
     cycle: () => {},
     rest,
     rooms: () => setRoomsOpen((open) => !open),
-    map: () => setMapOpen((open) => !open),
+    map: toggleMap,
     people: () => toggle(social("people")),
     messages: () => boundShortcut("messages")?.(),
     apps: () => setAppsOpen((open) => !open),
@@ -1040,27 +1256,35 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
     zoomIn: () => zoom.set(stepZoom(zoom.get(), 1)),
     zoomOut: () => zoom.set(stepZoom(zoom.get(), -1)),
     zoomReset: () => zoom.set(1),
-    recenter: () => pan.clear(),
+    recenter: () => void watchPerson(null),
+    cinema: toggleCinema,
+    picture: () => {
+      if (cinema.on) takePicture(cinema.choices.double ? 2 : 1);
+      else showToast(`Pictures are taken in cinematic mode (${shortcut("cinema").label}).`);
+    },
+    clip: () => {
+      if (!cinema.on) showToast(`Clips are recorded in cinematic mode (${shortcut("cinema").label}).`);
+      else if (captureState().recordingSince === null) startClip();
+      else stopClip();
+    },
+    watchPrev: () => void watchPerson(nextWatched(cameraPeople, watched?.sub ?? null, -1)),
+    watchNext: () => void watchPerson(nextWatched(cameraPeople, watched?.sub ?? null, 1)),
     close: () => {
-      if (help) return setHelp(false);
-      if (mapOpen) return setMapOpen(false);
-      if (golfActive()) return quitRound();
-      if (liftOpen) return setLiftOpen(null);
-      if (roomsOpen) return setRoomsOpen(false);
-      if (picker) return setPicker(false);
-      if (interactWith) return closeCard();
-      if (panel) return close();
-      if (fullscreen.on) fullscreen.exit();
+      if (!closeTop() && fullscreen.on) fullscreen.exit();
     },
   };
+  useLayoutEffect(() => {
+    closeTopRef.current = closeTop;
+  });
   // A new room: what belonged to the old one (an object's panel, someone's card, the lift) closes,
   // never left open on an object or a person that is not here.
   const [boundRoom, setBoundRoom] = useState(view.room);
   if (boundRoom !== view.room) {
     setBoundRoom(view.room);
-    if (panel?.kind === "object") setPanel(null);
+    if (panel?.kind === "object") putPanel(null);
     setInteractWith(null);
     setLiftOpen(null);
+    setDrinkAt(null);
   }
   // The lobby opens with the keys on the room: walk, E, Tab, the shortcuts and the wheel work at
   // once, with no click first. preventScroll keeps Space's page where it is.
@@ -1080,6 +1304,7 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
   const layers = [
     panel ? panel.kind : "",
     liftOpen ?? "",
+    drinkAt ?? "",
     mapOpen,
     help,
     roomsOpen,
@@ -1092,9 +1317,10 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
     return () => window.clearTimeout(timer);
   }, [layers, claimFocus]);
 
-  const live = useRef({ actions, favourites, playEmote, cycleTarget });
+  const live = useRef({ actions, favourites, playEmote, cycleTarget, hold, emoteKey });
   useLayoutEffect(() => {
-    live.current = { actions, favourites, playEmote, cycleTarget };
+    live.current = { actions, favourites, playEmote, cycleTarget, hold, emoteKey };
+    holdRef.current = hold;
   });
 
   useEffect(() => {
@@ -1133,6 +1359,8 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
       if (!meaning) return;
       if (meaning.kind === "walk") {
         event.preventDefault();
+        // The arrows move a free camera in cinematic mode; W A S D always walks.
+        if (pressPanKey(meaning.key, pan.get() !== null)) return;
         controlsRef.current.keys.add(meaning.key);
         return;
       }
@@ -1142,8 +1370,10 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
         if (onRoom && live.current.cycleTarget(event.shiftKey ? -1 : 1)) event.preventDefault();
         return;
       }
+      // Not scrolling or finding on a held key either.
       if (event.repeat) return;
       event.preventDefault();
+      if (meaning.kind === "shortcut" && meaning.id === "emotes") return live.current.emoteKey.down();
       if (meaning.kind === "emote") {
         const emote = live.current.favourites[meaning.slot];
         if (emote) live.current.playEmote(emote);
@@ -1152,9 +1382,18 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
       live.current.actions[meaning.id]();
     };
     const onKeyUp = (event: KeyboardEvent) => {
-      controlsRef.current.keys.delete(event.key.toLowerCase());
+      const key = event.key.toLowerCase();
+      controlsRef.current.keys.delete(key);
+      releasePanKey(key);
+      if (key === shortcut("interact").key) live.current.hold.release();
+      if (key === shortcut("emotes").key) live.current.emoteKey.up();
     };
-    const release = () => controlsRef.current.keys.clear();
+    const release = () => {
+      controlsRef.current.keys.clear();
+      live.current.hold.release();
+      live.current.emoteKey.cancel();
+      releasePanKeys();
+    };
     window.addEventListener("pointerdown", onPointerDown, true);
     window.addEventListener("focusin", onFocusIn);
     window.addEventListener("keydown", onKeyDown);
@@ -1167,7 +1406,7 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", release);
     };
-  }, [controlsRef]);
+  }, [controlsRef, pan]);
 
   // Space, the touch Jump button and a double tap on yourself: a hop (jump.ts), drawn here at once
   // and relayed to the room. Its own listener, so the shortcut table and its handler stay as they are.
@@ -1176,13 +1415,13 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
   useLayoutEffect(() => {
     jumpLive.current = {
       layerOpen:
-        help ||
-        mapOpen ||
+        mapDialog ||
         roomsOpen ||
         appsOpen ||
         picker ||
         interactWith !== null ||
         liftOpen !== null ||
+        drinkAt !== null ||
         view.travelling,
       // The arcade, mini golf and the photo studio read Space themselves; so does a Plaza app.
       panelUsesSpace: panel?.kind === "object" || panel?.kind === "app" || golfActive(),
@@ -1299,6 +1538,8 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
           path={panel.path}
           onClose={close}
           onAppChange={(app) => setPanel({ kind: "app", app })}
+          closeTitle={closeTitle}
+          compact={layout.short}
         />
       </div>
     ) : panel.kind === "object" ? (
@@ -1331,23 +1572,23 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
         onPad={(open) => setPanel({ kind: "inventory", pad: open })}
       />
     ) : (
-      <div className="flex h-full min-h-0 flex-col">
-        <PanelHeader heading="Look and settings" onClose={close} closeTitle={closeTitle} compact={layout.short} />
-        <div className={cn("min-h-0 flex-1 overflow-y-auto", layout.short ? "p-2" : "p-4")}>
-          {view.me && (
-            <div className="flex flex-col gap-5">
-              <AvatarCustomiser
-                avatar={view.me.avatar}
-                initials={initialsOf(name)}
-                photoUrl={view.me.photo_url}
-                unlocks={view.me.unlocks}
-              />
+      view.me && (
+        <AvatarCustomiser
+          avatar={view.me.avatar}
+          initials={initialsOf(name)}
+          photoUrl={view.me.photo_url}
+          unlocks={view.me.unlocks}
+          onClose={close}
+          closeTitle={closeTitle}
+          compact={layout.short}
+          settings={
+            <>
               <SettingsSwitch view={view} />
               <ShowcaseSection onOpen={() => setPanel({ kind: "showcase" })} />
-            </div>
-          )}
-        </div>
-      </div>
+            </>
+          }
+        />
+      )
     ));
   const panelLabel = !panel
     ? ""
@@ -1363,10 +1604,8 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
               ? "Showcase"
               : panel.kind === "inventory"
                 ? "Inventory"
-                : "Look and settings";
-  const wide =
-    panel?.kind === "app" || panel?.kind === "tools" || panel?.kind === "showcase" || panel?.kind === "inventory";
-  const sideWidth = panel?.kind === "tools" ? SIDE_WORK_WIDTH : wide ? SIDE_WIDE_WIDTH : SIDE_WIDTH;
+                : "Your look";
+  const wide = panel !== null && panel.kind !== "social" && panel.kind !== "object";
   const socialLabel = chat ? "Chat, messages and people" : "Chat and people";
   const socialBadge = chatUnread + (socialTab === "messages" ? 0 : dmUnread);
   /** A panel is up that the keys belong to; the chat docked beside the room leaves E and its hint alone. */
@@ -1375,22 +1614,66 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
   const cardPerson = interactWith ? (view.people.find((person) => person.sub === interactWith.sub) ?? null) : null;
   const cardTrain = cardPerson ? trainOf(view.people, cardPerson.sub) : null;
   const openSocial = () => (lastTab === "chat" ? openChat() : setPanel(social(lastTab)));
-  /** A phone or tablet: the panel is a sheet over the room, with a backdrop that closes it. */
+  /** A phone or tablet: the panel is a sheet (or, sideways, a drawer) over the room, see lobby-sheet.tsx. */
   const sheet = Boolean(panelView) && !layout.side;
-  /** The sheet takes the whole stage above the bar (else it is a part-height sheet at the bottom). */
-  const fullSheet = sheet && (wide || layout.short || panel?.kind === "look" || socialTab === "messages");
-  /** How far from the right the room's own overlays stay: clear of the docked side panel. */
-  const clearRight = layout.side && panelView ? `calc(${sideWidth} + 1.25rem)` : "0.75rem";
+  /** Pulled all the way up: nothing of the room shows. */
+  const fullSheet = sheet && sheetSnap === "full";
+  /** Chat and things in the room open half way, with the room in view above them. */
+  const sheetStart: Snap = wide || socialTab === "messages" ? "full" : "half";
+  /** How far from the right the room's own overlays stay: clear of what is docked there. */
+  const clearRight = dockedWidth > 0 ? `calc(${dockedWidth + 4}px + env(safe-area-inset-right, 0px))` : "0.75rem";
   /** Above the thumb stick and the action buttons on a touch screen, else above the bar. */
   const dockBottom = layout.coarse ? touchActions.clearBottom : BAR_SPACE;
 
+  const mapData = {
+    room: view.room,
+    you: view.you,
+    counts,
+    online: onlineList,
+    visited,
+    positionOf: (sub: string) => {
+      const { you, self, people } = session.state.current;
+      // Yourself where you are now, not where the server last heard you were.
+      if (sub === you && self) return self.pos;
+      const person = people.get(sub)?.person;
+      return person ? { x: person.x, y: person.y } : null;
+    },
+    onGo: startWalk,
+  };
+  const goneChip = gone && (
+    <WatchGoneChip
+      key={gone.at}
+      name={gone.name}
+      onGo={() => {
+        dismissGone();
+        cancelJourney();
+        startFollow(gone.sub, gone.name);
+      }}
+      onDismiss={dismissGone}
+    />
+  );
+  const alert =
+    statusText ||
+    (view.link === "good" ? null : view.link === "offline" ? "Reconnecting…" : "Connection weak") ||
+    (toastMatters ? toast : null);
+
   return (
-    <LobbyMessagingProvider value={{ onMessagePerson: messagePerson }}>
+    <LobbyMessagingProvider
+      value={{
+        onMessagePerson: messagePerson,
+        camera: (sub) => {
+          if (!cameraPeople.some((one) => one.sub === sub)) return null;
+          const on = watched?.sub === sub;
+          return { on, toggle: (theirs) => void watchPerson(on ? null : { sub, name: theirs }) };
+        },
+      }}
+    >
       <BoardFeedBridge />
       <PhoneBridge />
       <div
         ref={stageRef}
         data-fullscreen={fullscreen.on || undefined}
+        data-cinema={bare || undefined}
         className={cn(
           "relative isolate overflow-hidden bg-[#1c1f26] text-primary",
           fullscreen.on ? "fixed inset-0 z-40 h-dvh w-screen" : "rounded-xl",
@@ -1409,17 +1692,29 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
           isTravelling={() => session.getView().travelling}
           onLift={(object, floor) => session.rideLift(object, floor)}
           interact={interactStore}
-          ringHidden={golfing || covered || liftOpen !== null || interactWith !== null || help || picker || roomsOpen}
+          ringHidden={
+            wheel.open ||
+            golfing ||
+            covered ||
+            liftOpen !== null ||
+            interactWith !== null ||
+            help ||
+            picker ||
+            roomsOpen
+          }
           covered={fullSheet}
+          insetRight={dockedWidth}
           zoom={zoom}
           pan={pan}
           onPersonTap={(sub, at) => {
             const person = session.state.current.people.get(sub)?.person;
-            if (person) setInteractWith({ sub, name: person.name, at });
+            if (person && cinema.on) watchPerson(sub === view.you ? null : { sub, name: person.name });
+            else if (person) setInteractWith({ sub, name: person.name, at });
           }}
           onInteract={(sub, action) => publish({ kind: "interact", to: sub, action })}
           onUseObject={useObject}
           onSelfDoubleTap={() => jump({ onRoom: true })}
+          onTarget={activate}
           isAdmin={isAdmin}
           locate={(sub) => {
             const person = onlineRef.current.find((one) => one.sub === sub);
@@ -1431,9 +1726,11 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
           store={interactStore}
           hidden={
             layout.coarse ||
+            wheel.open ||
             golfing ||
             covered ||
             liftOpen !== null ||
+            drinkAt !== null ||
             interactWith !== null ||
             help ||
             picker ||
@@ -1446,8 +1743,6 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
         <LobbyHud
           room={room}
           count={view.people.length}
-          online={joined}
-          muted={muted}
           link={view.link}
           hints={hints}
           bottom={dockBottom}
@@ -1483,6 +1778,10 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
                 }}
                 onDismiss={() => setInvite(null)}
               />
+            ) : watched ? (
+              <WatchChip name={watched.name} onStop={() => watchPerson(null)} />
+            ) : goneChip ? (
+              goneChip
             ) : ride ? (
               <RideChip name={ride.name} riding={ride.riding} onEnd={endRide} />
             ) : (
@@ -1492,43 +1791,24 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
           // The minimap sits under the room chip, clear of the chat panel, the prompt and the action bar.
           corner={
             // Not over the course: the tee can lie right under it.
-            !golfing && (
+            !golfing &&
+            // The whole map is beside it already.
+            !mapDocked && (
               <Minimap
                 room={room}
                 stateRef={session.state}
                 defaultOpen={!layout.coarse}
-                onOpenMap={() => setMapOpen(true)}
+                onOpenMap={toggleMap}
                 onWalkTo={walkToPoint}
               />
             )
           }
           todayBlocks={focus.data?.today.blocks ?? null}
-          interactWith={null}
-          onCloseInteract={() => setInteractWith(null)}
-          onInteract={(action) => {
-            if (interactWith) publish({ kind: "interact", to: interactWith.sub, action });
-            setInteractWith(null);
-          }}
         />
 
         <ShowcaseInspector />
-        <LobbyMap
-          open={mapOpen}
-          onClose={() => {
-            setMapOpen(false);
-            focusRoom();
-          }}
-          room={view.room}
-          you={view.you}
-          counts={counts}
-          online={onlineList}
-          visited={visited}
-          positionOf={(sub) => {
-            const person = session.state.current.people.get(sub)?.person;
-            return person ? { x: person.x, y: person.y } : null;
-          }}
-          onGo={startWalk}
-        />
+        <HeldCardInspector />
+        <LobbyMap open={mapDialog} onClose={closeMap} {...mapData} />
         <PhotoInvitePrompt />
         {interactWith && (
           <PersonCard
@@ -1541,6 +1821,7 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
             canModerate={isAdmin}
             self={interactWith.sub === view.you}
             hasShowcase={(session.state.current.people.get(interactWith.sub)?.person.showcase?.length ?? 0) > 0}
+            heldCard={heldCardInfo(session.state.current.people.get(interactWith.sub)?.person.card)}
             onInteract={(action) => {
               // Out of reach, you walk up first and it is sent on arrival (see `queueInteraction`).
               queueInteraction(controlsRef.current, interactWith.sub, action);
@@ -1557,9 +1838,12 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
                     followsYou: cardPerson?.following?.sub === view.you,
                     train: cardTrain !== null && !cardTrain.includes(view.you ?? ""),
                     item: inventoryItem(me?.carry),
+                    watched: cardPerson ? watched?.sub === interactWith.sub : undefined,
                     onAct: (act) => {
                       const { sub, name: theirs } = interactWith;
                       closeCard();
+                      if (act === "watch" || act === "unwatch")
+                        return void watchPerson(act === "watch" ? { sub, name: theirs } : null);
                       if (act === "unfollow") return void stopFollow("asked");
                       if (act === "end_ride") return endRide();
                       if (act === "show_item") return queueInteraction(controlsRef.current, sub, "show");
@@ -1581,13 +1865,15 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
         )}
         {/* Never over a full-height sheet's header (its close button): the bar's badge counts it. */}
         {messageToast.toast && !fullSheet && (
-          <MessageToast
-            clearRight={layout.side && panelView ? clearRight : null}
-            message={messageToast.toast}
-            online={onlineList.find((person) => person.sub === messageToast.toast?.sub) ?? null}
-            onOpen={() => messagePerson?.(messageToast.toast!.sub)}
-            onDismiss={messageToast.dismiss}
-          />
+          <PeopleStyles subs={[messageToast.toast.sub]}>
+            <MessageToast
+              clearRight={dockedWidth > 0 ? clearRight : null}
+              message={messageToast.toast}
+              online={onlineList.find((person) => person.sub === messageToast.toast?.sub) ?? null}
+              onOpen={() => messagePerson?.(messageToast.toast!.sub)}
+              onDismiss={messageToast.dismiss}
+            />
+          </PeopleStyles>
         )}
 
         {/* Under a sheet the room is out of reach: the stick goes away and lets go. */}
@@ -1608,6 +1894,9 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
             onPerson={openCard}
             onJump={() => (isRiding ? endRide() : jump({ onRoom: true }))}
             onEmote={() => setPicker((open) => !open)}
+            favourites={favourites}
+            emotesDisabled={disabled}
+            onPlayEmote={playEmote}
             ride={ride}
             onEndRide={endRide}
           />
@@ -1627,11 +1916,55 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
         {/* Walking through a door: the room fades out until the next one arrives. */}
         <div
           aria-hidden
+          data-cinema-keep
           className={cn(
             "pointer-events-none absolute inset-0 z-10 bg-[#1c1f26] transition-opacity duration-200 motion-reduce:transition-none",
             view.travelling ? "opacity-100" : "opacity-0",
           )}
         />
+
+        {bare && (
+          <CinemaControl
+            stage={stageRef}
+            people={cameraPeople}
+            zoom={zoom}
+            pan={pan}
+            onFree={() => {
+              // Where the camera looks now, as a drag would leave it (`cameraCentre`).
+              const seen = interactStore.view();
+              if (!seen || pan.get()) return;
+              const corner = seen.project({ x: 0, y: 0 });
+              pan.set({
+                x: (seen.stage.width / 2 - corner.x) / seen.scale,
+                y: ((seen.stage.height - BAR_PX) / 2 - corner.y) / seen.scale,
+              });
+            }}
+            fullscreen={fullscreen}
+            hints={hints}
+            note={
+              askShown ? (
+                <AskChip
+                  what={askShown.what}
+                  byName={askShown.byName}
+                  at={askShown.at}
+                  onAccept={() => answerAsk(askShown, true)}
+                  onDecline={() => answerAsk(askShown, false)}
+                  onExpire={() => setAsk(null)}
+                />
+              ) : alert ? (
+                <p
+                  role="status"
+                  className="max-w-full rounded-full bg-surface-1/90 px-3 py-1.5 text-center text-12 font-medium shadow-overlay-100"
+                >
+                  {alert}
+                </p>
+              ) : (
+                goneChip
+              )
+            }
+            onDone={focusRoom}
+          />
+        )}
 
         {/* Watch together: a TV's video docked in a corner while you walk; closes on leaving the room. */}
         <WatchDock
@@ -1658,57 +1991,66 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
           compact={layout.short}
         />
 
-        {panelView &&
-          (layout.side ? (
-            <aside
-              data-lobby-side
-              aria-label={panelLabel}
-              className="absolute z-20 flex flex-col overflow-hidden rounded-2xl bg-surface-1 shadow-overlay-200"
-              // Clear of the notch and rounded corners of a phone on its side, in full screen.
-              style={{
-                top: "max(0.5rem, env(safe-area-inset-top))",
-                right: "max(0.5rem, env(safe-area-inset-right))",
-                bottom: BAR_SPACE,
-                width: sideWidth,
-              }}
-            >
-              {panelView}
-            </aside>
-          ) : (
-            // A sheet over the room, above the action bar, so the other panels stay one tap away.
-            // A tap on the dimmed room around it closes it (the X and Escape do too).
-            <>
-              <div
-                aria-hidden
-                data-lobby-backdrop
-                className="absolute inset-x-0 top-0 z-20 bg-black/30"
-                style={{ bottom: BAR_SPACE }}
-                onClick={close}
-              />
-              <div
-                role="dialog"
-                aria-modal="false"
-                aria-label={panelLabel}
-                className={cn(
-                  "absolute inset-x-2 z-20 flex flex-col overflow-hidden rounded-2xl bg-surface-1 shadow-overlay-200",
-                  wide || layout.short || panel?.kind === "look" || socialTab === "messages"
-                    ? "top-2"
-                    : "max-h-[70%] min-h-[45%]",
-                )}
-                style={{ bottom: BAR_SPACE }}
-              >
-                {panelView}
-              </div>
-            </>
-          ))}
+        <DockPanel
+          part="map"
+          rect={regions.map}
+          stage={layout}
+          limits={regions.mapLimits}
+          label="Map"
+          expanded={expanded === "map"}
+          onExpand={regions.mapAs === "beside" ? (on) => setExpanded(on ? "map" : null) : undefined}
+          // In one column with the panel, its edge is the column's.
+          onWidth={resize(regions.mapAs === "stacked" && group ? group : "map")}
+          onUse={() => {
+            lastDocked.current = "map";
+          }}
+        >
+          <MapPanel {...mapData} onClose={closeMap} onGone={focusRoom} closeTitle={closeTitle} compact={layout.short} />
+        </DockPanel>
+        <DockPanel
+          part="side"
+          rect={panelView ? regions.panel : null}
+          stage={layout}
+          limits={regions.panelLimits}
+          label={panelLabel}
+          expanded={expanded === "panel"}
+          onExpand={(on) => setExpanded(on ? "panel" : null)}
+          onWidth={resize(group ?? "talk")}
+          onUse={() => {
+            lastDocked.current = "panel";
+          }}
+        >
+          {layout.side && panelView}
+        </DockPanel>
+        <LobbySheet
+          open={sheet}
+          panelKey={panel ? `${panel.kind}:${panel.kind === "object" ? panel.object : sheetStart}` : ""}
+          label={panelLabel}
+          start={sheetStart}
+          onClose={close}
+          onSnap={setSheetSnap}
+        >
+          {panelView}
+        </LobbySheet>
 
+        <LookLeaveDialog
+          open={leaving !== null}
+          onStay={() => setLeaving(null)}
+          onDrop={() => {
+            discardLook();
+            leaveLook();
+          }}
+          onSave={async () => {
+            // Refused: back to the editor, which says why.
+            if (await saveLook()) leaveLook();
+            else setLeaving(null);
+          }}
+        />
+
+        {wheel.view}
         {picker && (
-          // Never taller than the room above the bar: on a phone on its side the picker scrolls.
-          <div
-            ref={pickerRef}
-            className="absolute left-1/2 z-20 flex -translate-x-1/2 flex-col"
-            style={{ bottom: BAR_SPACE, maxHeight: `calc(100% - ${BAR_SPACE} - 0.5rem)` }}
-          >
+          // In the free part of the room, never taller than it: on a phone on its side the picker scrolls.
+          <div ref={pickerRef} className="absolute z-20 flex flex-col" style={overFree(regions.free, 352)}>
             <EmotePicker
               favourites={favourites}
               disabled={disabled}
@@ -1730,12 +2072,39 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
           </div>
         )}
 
-        {help && <ShortcutSheet onClose={() => setHelp(false)} />}
+        {drinkObject && !covered && (
+          <DrinkPicker
+            key={drinkObject.id}
+            object={drinkObject}
+            store={interactStore}
+            onPick={(choice) => {
+              pickedDrink.current = { object: drinkObject.id, choice };
+              setDrinkAt(null);
+              focusRoom();
+              useObject(drinkObject);
+            }}
+            onClose={() => {
+              setDrinkAt(null);
+              focusRoom();
+            }}
+          />
+        )}
+        {help && (
+          <ShortcutCard
+            style={overFree(regions.free, 640)}
+            onClose={() => {
+              setHelp(false);
+              focusRoom();
+            }}
+            closeTitle={closeTitle}
+          />
+        )}
         {liftOpen && (
           <LiftPicker
             room={view.room}
             counts={counts}
             onPick={(floor) => {
+              stopFollow("moved");
               session.rideLift(liftOpen, floor);
               setLiftOpen(null);
               focusRoom();
@@ -1754,143 +2123,87 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
           )}
           style={{ paddingBottom: "max(0.5rem, env(safe-area-inset-bottom))" }}
         >
-          <nav
-            ref={barRef}
-            aria-label="Lobby actions"
-            className="pointer-events-auto flex max-w-full items-center gap-1 overflow-x-auto rounded-full bg-surface-1/90 px-1.5 py-1 shadow-overlay-200"
-          >
-            <BarButton
-              label={socialLabel}
-              short="Chat"
-              icon={MessagesSquare}
-              keyId="chat"
-              hints={hints}
-              active={panel?.kind === "social"}
-              badge={socialBadge}
-              aria-haspopup="dialog"
-              onClick={() => (panel?.kind === "social" ? close() : openSocial())}
-            />
-            <BarButton
-              label="Map"
-              icon={MapIcon}
-              keyId="map"
-              hints={hints}
-              active={mapOpen}
-              aria-haspopup="dialog"
-              onClick={() => setMapOpen((open) => !open)}
-            />
-            {/* Under the right thumb on touch (touch-actions.tsx). */}
-            {!layout.coarse && (
+          <ActionBar ref={barRef}>
+            <BarGroup label="Talk">
               <BarButton
-                label="Emote"
-                icon={Smile}
-                keyId="emotes"
+                label={socialLabel}
+                short="Chat"
+                icon={MessagesSquare}
+                keyId="chat"
                 hints={hints}
-                active={picker}
+                active={panel?.kind === "social"}
+                badge={socialBadge}
                 aria-haspopup="dialog"
-                data-emote-toggle
-                onClick={() => setPicker(!picker)}
+                onClick={() => (panel?.kind === "social" ? close() : openSocial())}
               />
-            )}
-            <BarButton
-              label="Inventory"
-              icon={Backpack}
-              keyId="inventory"
-              hints={hints}
-              active={panel?.kind === "inventory"}
-              aria-haspopup="dialog"
-              onClick={() => toggle({ kind: "inventory" })}
-            />
-            {/* Always there: the Showcase menu lives in it, whatever apps the host serves. */}
-            <DropdownMenu open={appsOpen} onOpenChange={setAppsOpen}>
-              <Hint label={hints ? withKey("Apps", "apps") : "Apps"}>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    variant={panel?.kind === "app" || panel?.kind === "tools" ? "secondary" : "ghost"}
-                    className="relative size-11 shrink-0 rounded-full p-0 max-sm:size-11 @3xl:w-auto @3xl:px-3"
-                    aria-label="Apps"
-                    aria-keyshortcuts="Shift+A"
-                  >
-                    <LayoutGrid className="size-5" aria-hidden />
-                    <span className="hidden text-13 @3xl:inline">Apps</span>
-                    {inboxUnread > 0 && (
-                      <span
-                        aria-hidden
-                        className="absolute top-0 right-0 size-3 rounded-full bg-danger-primary ring-2 ring-surface-1"
-                      />
-                    )}
-                    <KeyHint id="apps" show={hints} />
-                  </Button>
-                </DropdownMenuTrigger>
-              </Hint>
-              <DropdownMenuContent
-                side="top"
-                align="center"
-                className="max-h-[min(28rem,70dvh)] min-w-48 overflow-y-auto"
-                // The keys go back to the room (or into the panel it opened), not to this button.
-                onCloseAutoFocus={(event) => event.preventDefault()}
-              >
-                <DropdownMenuLabel>You</DropdownMenuLabel>
-                <DropdownMenuItem className="min-h-11" onSelect={() => setPanel({ kind: "showcase" })}>
-                  <Sparkles aria-hidden />
-                  Showcase
-                  {hints && <DropdownMenuShortcut>{shortcut("showcase").label}</DropdownMenuShortcut>}
-                </DropdownMenuItem>
-                {hasCollection && (
-                  <DropdownMenuItem className="min-h-11" onSelect={() => openCollection()}>
-                    <BookMarked aria-hidden />
-                    Collection
-                    {hints && <DropdownMenuShortcut>{shortcut("collection").label}</DropdownMenuShortcut>}
-                  </DropdownMenuItem>
-                )}
-                {hasCollection && (
-                  <DropdownMenuItem className="min-h-11" onSelect={() => openCollection(true)}>
-                    <PackageOpen aria-hidden />
-                    Open packs
-                    {hints && <DropdownMenuShortcut>{shortcut("packs").label}</DropdownMenuShortcut>}
-                  </DropdownMenuItem>
-                )}
-                <DropdownMenuItem className="min-h-11" onSelect={() => setPanel({ kind: "inventory" })}>
-                  <Backpack aria-hidden />
-                  Inventory
-                  {hints && <DropdownMenuShortcut>{shortcut("inventory").label}</DropdownMenuShortcut>}
-                </DropdownMenuItem>
-                {/* Collection has its own rows above; listing it here again was a duplicate. */}
-                {otherApps.length > 0 && <DropdownMenuLabel>Open in the lobby</DropdownMenuLabel>}
-                {otherApps.map((app) => (
-                  <DropdownMenuItem
-                    key={app.id}
-                    className="min-h-11"
-                    onSelect={() => setPanel({ kind: "app", app: app.id })}
-                  >
-                    <app.icon aria-hidden />
-                    {app.label}
-                  </DropdownMenuItem>
-                ))}
-                {workTools.length > 0 && <DropdownMenuLabel>Work</DropdownMenuLabel>}
-                {workTools.map((tool) => (
-                  <DropdownMenuItem
-                    key={tool.id}
-                    className="min-h-11"
-                    onSelect={() => setPanel({ kind: "tools", tool: tool.id })}
-                  >
-                    <tool.icon aria-hidden />
-                    {tool.label}
-                    {tool.id === "inbox" && <InboxBadge count={inboxUnread} className="ml-auto" />}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-            <BarButton
-              label="Look"
-              icon={Shirt}
-              keyId="look"
-              hints={hints}
-              active={panel?.kind === "look"}
-              aria-haspopup="dialog"
-              onClick={() => toggle({ kind: "look" })}
-            />
-          </nav>
+              {/* Under the right thumb on touch (touch-actions.tsx). */}
+              {!layout.coarse && (
+                <BarButton
+                  label="Emote"
+                  icon={Smile}
+                  keyId="emotes"
+                  hints={hints}
+                  active={picker || wheel.open}
+                  aria-haspopup="dialog"
+                  data-emote-toggle
+                  held="hold for the wheel"
+                  onPointerDown={(event) => wheelFree && wheel.pressButton(event)}
+                  onClick={() => setPicker(!picker)}
+                />
+              )}
+            </BarGroup>
+            <BarGroup label="Go to">
+              <BarButton
+                label="Map"
+                icon={MapIcon}
+                keyId="map"
+                hints={hints}
+                active={mapOpen}
+                aria-haspopup="dialog"
+                onClick={() => setMapOpen((open) => !open)}
+              />
+              <AppsMenu
+                key={view.you}
+                open={appsOpen}
+                onOpenChange={setAppsOpen}
+                sub={view.you}
+                hints={hints}
+                active={panel?.kind === "app" || panel?.kind === "tools" || panel?.kind === "showcase"}
+                apps={apps}
+                tools={workTools}
+                hasCollection={hasCollection}
+                inboxUnread={inboxUnread}
+                changelogNew={changelogNew}
+                onApp={(app) => setPanel({ kind: "app", app })}
+                onTool={(tool) => setPanel({ kind: "tools", tool })}
+                onCollection={(packs) => openCollection(packs)}
+                onShowcase={() => setPanel({ kind: "showcase" })}
+                onInventory={() => setPanel({ kind: "inventory" })}
+                onCinema={enterCinema}
+                onHelp={() => setHelp(true)}
+              />
+            </BarGroup>
+            <BarGroup label="You">
+              <BarButton
+                label="Inventory"
+                icon={Backpack}
+                keyId="inventory"
+                hints={hints}
+                active={panel?.kind === "inventory"}
+                aria-haspopup="dialog"
+                onClick={() => toggle({ kind: "inventory" })}
+              />
+              <BarButton
+                label="Look"
+                icon={Shirt}
+                keyId="look"
+                hints={hints}
+                active={panel?.kind === "look"}
+                aria-haspopup="dialog"
+                onClick={() => toggle({ kind: "look" })}
+              />
+            </BarGroup>
+          </ActionBar>
         </div>
       </div>
     </LobbyMessagingProvider>

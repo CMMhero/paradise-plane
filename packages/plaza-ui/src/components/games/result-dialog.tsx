@@ -17,10 +17,23 @@ type Props = {
   game: GameId;
   /** What today's play paid, why, and what is left (the game card). */
   card: GameXpFacts;
+  /** What to take away from today, for the games that teach. */
+  remember?: readonly string[];
 };
 
 /** End-of-game dialog: the result, a spoiler-free share text to copy, and the player's stats. */
-export function ResultDialog({ open, onOpenChange, title, summary, share, stats, highlight, game, card }: Props) {
+export function ResultDialog({
+  open,
+  onOpenChange,
+  title,
+  summary,
+  share,
+  stats,
+  highlight,
+  game,
+  card,
+  remember = [],
+}: Props) {
   const [copied, setCopied] = useState(false);
 
   async function copy() {
@@ -40,6 +53,16 @@ export function ResultDialog({ open, onOpenChange, title, summary, share, stats,
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{summary}</DialogDescription>
         </DialogHeader>
+        {remember.length > 0 && (
+          <div className="flex flex-col gap-1.5 rounded-lg bg-accent-subtle p-3 text-13">
+            <h3 className="font-semibold">Remember</h3>
+            <ul className="flex list-disc flex-col gap-1 pl-4">
+              {remember.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          </div>
+        )}
         <div className="flex flex-col gap-2">
           <GameXpNote xp={card.xp} pay={card.pay} xp_left={card.xp_left} />
           <pre

@@ -18,6 +18,7 @@ const ALLOWED: readonly { room: string; under: string; over: string; why: string
   { room: "library", under: "decor@360,30", over: "object:book", why: "the book lies on the wall shelf" },
   { room: "pantry", under: "decor@40,50", over: "object:coffee", why: "the coffee machine stands on the counter" },
   { room: "pantry", under: "decor@248,50", over: "object:microwave", why: "the microwave stands on the counter" },
+  { room: "pantry", under: "decor@504,50", over: "object:espresso", why: "the espresso machine stands on the counter" },
   { room: "pantry", under: "decor@40,50", over: "object:vanity", why: "the vanity mirror hangs on the tiles" },
 ];
 

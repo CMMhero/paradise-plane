@@ -1,11 +1,14 @@
 import type {
+  LOBBY_ARRIVALS,
   LOBBY_AURAS,
   LOBBY_BEARDS,
   LOBBY_BROWS,
+  LOBBY_CHAT_BUBBLES,
   LOBBY_CHEEKS,
   LOBBY_EARS,
   LOBBY_EXTRAS,
   LOBBY_EYES,
+  LOBBY_FACE_MASKS,
   LOBBY_GLASSES,
   LOBBY_HAIR_STYLES,
   LOBBY_HATS,
@@ -708,6 +711,58 @@ export const PARTS = {
     mandala: "Kawung wheel",
     aurora: "Aurora",
   },
+  chat_bubble: {
+    classic: "Classic",
+    dark: "Dark",
+    tint: "Your colour",
+    sticky: "Sticky note",
+    wood: "Wood sign",
+    cloud: "Cloud",
+    comic: "Comic burst",
+    blueprint: "Blueprint",
+    pixel: "Pixel",
+    terminal: "Terminal",
+    steel: "Steel plate",
+    neon: "Neon sign",
+    wave: "Ocean wave",
+    sakura: "Sakura",
+    aurora: "Aurora",
+    gold: "Gold leaf",
+  },
+  arrival: {
+    none: "None",
+    poof: "Poof",
+    splash: "Splash",
+    parcel: "Special delivery",
+    lift: "Lift doors",
+    beam: "Beam down",
+    fireworks: "Fireworks",
+    stomp: "Hero landing",
+    portal: "Portal",
+  },
+  face_mask: {
+    none: "None",
+    surgical: "Surgical",
+    cloth: "Cloth",
+    street: "Street",
+    boat: "Boat fold",
+    stripes: "Stripes",
+    gingham: "Gingham",
+    duckbill: "Duckbill",
+    denim: "Denim",
+    smile: "Big smile",
+    floral: "Flowers",
+    sport: "Sport valve",
+    batik: "Batik kawung",
+    cat: "Cat",
+    fangs: "Fangs",
+    lace: "Lace",
+    paradise: "Paradise red",
+    sequin: "Sequins",
+    leather: "Studded leather",
+    equaliser: "Equaliser",
+    holo: "Hologram",
+  },
   /** The first four have a name of their own on each species (`coatName`); these stand in without one. */
   pet_coat: {
     natural: "Natural",
@@ -751,6 +806,9 @@ export const PARTS = {
   extra: Record<(typeof LOBBY_EXTRAS)[number], string>;
   pet: Record<(typeof LOBBY_PETS)[number], string>;
   aura: Record<(typeof LOBBY_AURAS)[number], string>;
+  chat_bubble: Record<(typeof LOBBY_CHAT_BUBBLES)[number], string>;
+  arrival: Record<(typeof LOBBY_ARRIVALS)[number], string>;
+  face_mask: Record<(typeof LOBBY_FACE_MASKS)[number], string>;
   pet_coat: Record<(typeof LOBBY_PET_COATS)[number], string>;
   pet_extra: Record<(typeof LOBBY_PET_EXTRAS)[number], string>;
   pet_size: Record<(typeof LOBBY_PET_SIZES)[number], string>;
@@ -787,6 +845,10 @@ export const FIELD_NOUN: Record<UnlockField, string> = {
   pet_tint: "pet dye",
   pet_extra: "pet accessory",
   pet_size: "pet size",
+  chat_bubble: "chat bubble",
+  arrival: "arrival",
+  face_mask: "face mask",
+  face_mask_color: "mask colour",
 };
 
 /** The palette names for each colour field. */
@@ -796,6 +858,7 @@ export const COLOR_FIELDS: Partial<Record<UnlockField, Record<string, string>>> 
   pants_color: COLOR_NAMES,
   shoes_color: COLOR_NAMES,
   pet_tint: COLOR_NAMES,
+  face_mask_color: COLOR_NAMES,
   skin: SKIN_NAMES,
   hair_color: HAIR_COLOR_NAMES,
   eye_color: EYE_COLOR_NAMES,
