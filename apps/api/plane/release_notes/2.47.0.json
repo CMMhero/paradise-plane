@@ -1,0 +1,138 @@
+{
+  "version": "2.47.0",
+  "date": "2026-12-24",
+  "entries": [
+    {
+      "type": "Added",
+      "text": "Panels in the lobby open beside the room, never on top of it. Drag the edge to change the width."
+    },
+    {
+      "type": "Added",
+      "text": "A What's new screen in the lobby, with the notes of every release."
+    },
+    {
+      "type": "Added",
+      "text": "Cinematic mode in the lobby: hide every button, take pictures, record clips and let the camera follow someone."
+    },
+    {
+      "type": "Added",
+      "text": "Chat bubbles in 16 styles and 8 arrival effects. Your bubble also shows in the lobby chat and in Chat."
+    },
+    {
+      "type": "Added",
+      "text": "Face masks in 20 styles, most of them in any colour."
+    },
+    {
+      "type": "Added",
+      "text": "Fingerprint and face readers, coffee and water machines, and a walkie-talkie in the lobby."
+    },
+    {
+      "type": "Added",
+      "text": "Hold any trading card in the lobby and show it to others."
+    },
+    {
+      "type": "Added",
+      "text": "A full screen look editor with a live preview, on phones too."
+    },
+    {
+      "type": "Added",
+      "text": "Three new daily games: Rack Run, What's That Part? and Pipe Sort. Fitting Fit has drag and drop."
+    },
+    {
+      "type": "Added",
+      "text": "New SAP Lab training: process runs, find the mistake, and many more questions."
+    },
+    {
+      "type": "Added",
+      "text": "More than 350 new trading cards: gadgets, tools, vehicles, steel stock, certificates, office items and raw materials."
+    },
+    {
+      "type": "Added",
+      "text": "Coins for visiting and for time in the lobby, and a chance of coins or XP in every pack."
+    },
+    {
+      "type": "Added",
+      "text": "XP for people who really review what they approve: notes, comments, edits and files count."
+    },
+    {
+      "type": "Added",
+      "text": "Every Plaza page, game and action is in the command search, and every Plaza setting in the God Mode search."
+    },
+    {
+      "type": "Added",
+      "text": "Press or hold E to use things in the lobby, and hold the emote key for a wheel of emotes."
+    },
+    {
+      "type": "Changed",
+      "text": "The lobby rooms have a new layout, new furniture, sunlight and real shadows."
+    },
+    {
+      "type": "Changed",
+      "text": "Screens in the lobby are wide and the drawing boards are upright."
+    },
+    {
+      "type": "Changed",
+      "text": "All trading cards are one set, and every card picture is drawn again."
+    },
+    {
+      "type": "Changed",
+      "text": "Gadgets, achievements and rewards show drawn pictures instead of emojis."
+    },
+    {
+      "type": "Changed",
+      "text": "Your showcase fills itself with the rarest things you own."
+    },
+    {
+      "type": "Changed",
+      "text": "Daily games have no daily or weekly XP limit."
+    },
+    {
+      "type": "Changed",
+      "text": "The XP history shows one line per work item, and says why an item paid nothing."
+    },
+    {
+      "type": "Changed",
+      "text": "Many approval cards from one person show as one card in Chat, and so do the results."
+    },
+    {
+      "type": "Changed",
+      "text": "The work items header has fewer buttons. Analytics and Export Excel are under the menu with three dots."
+    },
+    {
+      "type": "Changed",
+      "text": "The Arena opens on the leaderboard."
+    },
+    {
+      "type": "Changed",
+      "text": "People without a profile picture show their lobby character."
+    },
+    {
+      "type": "Changed",
+      "text": "Pets walk, turn and sit more naturally."
+    },
+    {
+      "type": "Changed",
+      "text": "You keep your seat or bed in the lobby while you are away."
+    },
+    {
+      "type": "Fixed",
+      "text": "Following someone in the lobby starts smoothly, goes through doors with them and no longer stops when they are away."
+    },
+    {
+      "type": "Fixed",
+      "text": "The first Esc in full screen closes the open panel instead of leaving full screen."
+    },
+    {
+      "type": "Fixed",
+      "text": "New scored work always pays at least 1 XP."
+    },
+    {
+      "type": "Fixed",
+      "text": "The message for a new pack says where the pack came from."
+    },
+    {
+      "type": "Fixed",
+      "text": "Pinned departments in Favorites have the right spacing on phones."
+    }
+  ]
+}
