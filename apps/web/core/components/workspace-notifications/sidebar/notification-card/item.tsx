@@ -7,7 +7,7 @@
 import type { ReactNode } from "react";
 import { observer } from "mobx-react";
 import Link from "next/link";
-import { CalendarClock, Clock } from "lucide-react";
+import { CalendarClock, Clock, Gift } from "lucide-react";
 // plane imports
 import { useTranslation } from "@plane/i18n";
 import { Avatar } from "@plane/ui";
@@ -71,6 +71,9 @@ export const NotificationItem = observer(function NotificationItem({
   const isChat = notificationField === "chat";
   // Peminta bukan anggota departemen tujuan: barisnya membuka daftar permintaannya, bukan work item.
   const isCrossDivision = notificationField === "cross_division";
+  // Pengingat Plaza (tanpa project dan tanpa pemicu): membuka halaman bungkusnya.
+  const isPlaza = notificationField === "plaza";
+  const opensDirectly = isChat || isCrossDivision || isPlaza;
   const isDeadline = notificationField === "deadline";
   const chatSenderId = notification?.data?.chat?.pengirim_id;
   const isUnread = !notification.read_at;
@@ -97,27 +100,28 @@ export const NotificationItem = observer(function NotificationItem({
     }
   };
 
-  const directHref = isCrossDivision
-    ? `/${workspaceSlug}/tugas-lintas-divisi/`
-    : `/${workspaceSlug}/chat/${chatSenderId ? `?dengan=${chatSenderId}` : ""}`;
+  const directHref = isPlaza
+    ? `/${workspaceSlug}/plaza/collection/`
+    : isCrossDivision
+      ? `/${workspaceSlug}/tugas-lintas-divisi/`
+      : `/${workspaceSlug}/chat/${chatSenderId ? `?dengan=${chatSenderId}` : ""}`;
   const fullViewHref = `/${workspaceSlug}/notifications/`;
   // Intake (is_inbox_issue) tidak punya halaman /browse; ia hanya terbuka di tampilan penuh.
-  const opensInFullView = !isChat && !isCrossDivision && (notification?.is_inbox_issue === true || !workItemKey);
-  const popoverHref =
-    isChat || isCrossDivision
-      ? directHref
-      : opensInFullView
-        ? fullViewHref
-        : generateWorkItemLink({
-            workspaceSlug,
-            projectId,
-            issueId,
-            projectIdentifier: issue?.identifier,
-            sequenceId: issue?.sequence_id,
-          });
+  const opensInFullView = !opensDirectly && (notification?.is_inbox_issue === true || !workItemKey);
+  const popoverHref = opensDirectly
+    ? directHref
+    : opensInFullView
+      ? fullViewHref
+      : generateWorkItemLink({
+          workspaceSlug,
+          projectId,
+          issueId,
+          projectIdentifier: issue?.identifier,
+          sequenceId: issue?.sequence_id,
+        });
 
   const handleSplitClick = async () => {
-    if (isChat || isCrossDivision) {
+    if (opensDirectly) {
       await markAsRead();
       router.push(directHref);
       return;
@@ -133,7 +137,7 @@ export const NotificationItem = observer(function NotificationItem({
   };
 
   if (!workspaceSlug || !notificationId || !notification?.id || !notificationField || !workspace?.id) return <></>;
-  if (!projectId && !isChat) return <></>;
+  if (!projectId && !isChat && !isPlaza) return <></>;
 
   const createdAt = notification.created_at;
   const meta: ReactNode = notification.snoozed_till ? (
@@ -169,6 +173,8 @@ export const NotificationItem = observer(function NotificationItem({
           </PlazaAvatarBorder>
         ) : isDeadline ? (
           <CalendarClock className="size-4 text-tertiary" aria-hidden />
+        ) : isPlaza ? (
+          <Gift className="size-4 text-tertiary" aria-hidden />
         ) : null}
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -186,7 +192,7 @@ export const NotificationItem = observer(function NotificationItem({
           <span className="truncate text-caption-sm-regular text-secondary">
             {notification?.data?.issue_activity.new_value}
           </span>
-        ) : (
+        ) : isPlaza ? null : (
           <span className="flex min-w-0 items-baseline gap-1.5 text-caption-sm-regular">
             {workItemKey && <span className="shrink-0 text-caption-sm-medium text-tertiary">{workItemKey}</span>}
             <span className="truncate text-secondary">{issue?.name}</span>

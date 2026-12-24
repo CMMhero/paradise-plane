@@ -44,6 +44,7 @@ export function MatriksNotifikasi({ nilai, onUbah, dikunci = TANPA_KUNCI }: Prop
         </thead>
         <tbody>
           {NOTIFICATION_EVENTS.map((ev) => {
+            const { email } = ev;
             const label = t[`event_${ev.key}` as keyof typeof t] as string;
             return (
               <tr key={ev.key} className="border-b border-subtle last:border-b-0">
@@ -57,12 +58,16 @@ export function MatriksNotifikasi({ nilai, onUbah, dikunci = TANPA_KUNCI }: Prop
                   />
                 </td>
                 <td className="py-1.5 text-center">
+                  {email ? (
                   <ToggleSwitch
-                    value={nilai[ev.email]}
+                    value={nilai[email]}
                     label={`${label}: ${t.col_email}`}
-                    onChange={() => onUbah(ev.email, !nilai[ev.email])}
-                    disabled={kunci(ev.email)}
+                    onChange={() => onUbah(email, !nilai[email])}
+                    disabled={kunci(email)}
                   />
+                  ) : (
+                    <span className="text-tertiary">-</span>
+                  )}
                 </td>
               </tr>
             );

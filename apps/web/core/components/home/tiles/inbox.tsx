@@ -45,7 +45,8 @@ const InboxRow = observer(function InboxRow({
   const field = notification?.data?.issue_activity?.field;
   if (!notification?.id || !field) return null;
   const isChat = field === "chat";
-  if (!projectId && !isChat) return null;
+  const isPlaza = field === "plaza";
+  if (!projectId && !isChat && !isPlaza) return null;
 
   const isUnread = !notification.read_at;
   const workItemKey = issue?.identifier && issue?.sequence_id ? `${issue.identifier}-${issue.sequence_id}` : undefined;
@@ -54,17 +55,19 @@ const InboxRow = observer(function InboxRow({
   const fullViewHref = `/${workspaceSlug}/notifications/`;
   const href = isChat
     ? `/${workspaceSlug}/chat/${notification.data?.chat?.pengirim_id ? `?dengan=${notification.data.chat.pengirim_id}` : ""}`
-    : field === "cross_division"
-      ? `/${workspaceSlug}/tugas-lintas-divisi/`
-      : notification.is_inbox_issue === true || !workItemKey
-        ? fullViewHref
-        : generateWorkItemLink({
-            workspaceSlug,
-            projectId,
-            issueId: issue?.id,
-            projectIdentifier: issue?.identifier ?? getProjectIdentifierById(projectId),
-            sequenceId: issue?.sequence_id,
-          });
+    : isPlaza
+      ? `/${workspaceSlug}/plaza/collection/`
+      : field === "cross_division"
+        ? `/${workspaceSlug}/tugas-lintas-divisi/`
+        : notification.is_inbox_issue === true || !workItemKey
+          ? fullViewHref
+          : generateWorkItemLink({
+              workspaceSlug,
+              projectId,
+              issueId: issue?.id,
+              projectIdentifier: issue?.identifier ?? getProjectIdentifierById(projectId),
+              sequenceId: issue?.sequence_id,
+            });
 
   return (
     <Link
@@ -84,7 +87,7 @@ const InboxRow = observer(function InboxRow({
             projectId={projectId ?? ""}
           />
         </span>
-        {!isChat && (
+        {!isChat && !isPlaza && (
           <span className="flex min-w-0 items-baseline gap-1.5 text-11 text-placeholder">
             {workItemKey && <span className="shrink-0 font-medium">{workItemKey}</span>}
             <span className="truncate">{issue?.name}</span>

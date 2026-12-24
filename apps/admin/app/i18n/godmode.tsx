@@ -297,6 +297,7 @@ const en = {
       event_state_change: "Status changes",
       event_property_change: "Other changes",
       event_chat: "Chat messages",
+      event_plaza: "Paradise Plaza: packs to open",
       digest_title: "Daily summary (email)",
       digest_note: "What the morning and end-of-day summaries contain. All parts off = no summary.",
       digest_terlambat: "Overdue",

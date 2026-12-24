@@ -225,7 +225,8 @@ export type TNotificationInboxKey =
   | "inbox_issue_completed"
   | "inbox_state_change"
   | "inbox_property_change"
-  | "inbox_chat";
+  | "inbox_chat"
+  | "inbox_plaza";
 
 /** Bagian isi ringkasan harian (`SAKLAR_RINGKASAN`). */
 export type TNotificationDigestKey =

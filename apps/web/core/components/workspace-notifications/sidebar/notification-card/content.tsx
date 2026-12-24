@@ -249,6 +249,13 @@ export function NotificationContent({
     );
   }
 
+  // Pengingat Plaza (plane/utils/inbox_plaza.py): kalimat utuh, tanpa pelaku.
+  if (notificationField === "plaza") {
+    return (
+      <span className="text-primary">{t("notif_prefs_ui.inbox_plaza_packs", { count: Number(newValue ?? 1) })}</span>
+    );
+  }
+
   if (notificationField === "chat") {
     return (
       <>

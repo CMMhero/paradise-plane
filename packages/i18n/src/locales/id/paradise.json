@@ -1173,6 +1173,8 @@
     "event_property_change_description": "Prioritas, label, tanggal, lampiran, dan isian lain di tugas yang melibatkan Anda.",
     "event_chat": "Pesan obrolan",
     "event_chat_description": "Pesan langsung. Email hanya dikirim kalau pesannya lama tidak dibaca.",
+    "event_plaza": "Paradise Plaza",
+    "event_plaza_description": "Bungkus yang menunggu Anda di Plaza. Paling banyak seminggu sekali, pada jam kantor, dan berhenti jika beberapa kali Anda abaikan.",
     "digest_title": "Ringkasan harian",
     "digest_sections_description": "Pilih isi ringkasannya. Kalau semua bagian dimatikan, ringkasan tidak dikirim.",
     "digest_terlambat": "Terlambat",
@@ -1189,7 +1191,8 @@
     "inbox_approval_overdue": "{count, plural, other{Menunggu persetujuan Anda, terlambat # hari}}",
     "inbox_due_today": "Jatuh tempo hari ini",
     "inbox_due_in": "{count, plural, one{Jatuh tempo besok} other{Jatuh tempo # hari lagi}}",
-    "inbox_chat_messages": "{count, plural, one{mengirimi Anda pesan} other{mengirimi Anda # pesan}}"
+    "inbox_chat_messages": "{count, plural, one{mengirimi Anda pesan} other{mengirimi Anda # pesan}}",
+    "inbox_plaza_packs": "{count, plural, other{Ada # bungkus yang belum Anda buka}}"
   },
   "appearance_ui": {
     "scheme": "Skema warna",
