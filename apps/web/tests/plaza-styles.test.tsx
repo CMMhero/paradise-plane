@@ -25,6 +25,7 @@ const state = vi.hoisted(() => ({
   data: undefined as unknown,
   keys: [] as unknown[],
   fetchers: [] as Array<() => Promise<unknown>>,
+  mutate: vi.fn<(match: (key: unknown) => boolean) => void>(),
 }));
 
 vi.mock("@/hooks/use-plaza", () => ({
@@ -33,6 +34,7 @@ vi.mock("@/hooks/use-plaza", () => ({
 }));
 // SWR itself is not under test: record the key and fetcher the hook hands it.
 vi.mock("swr", () => ({
+  mutate: (match: (key: unknown) => boolean) => state.mutate(match),
   default: (key: unknown, fetcher: () => Promise<unknown>) => {
     state.keys.push(key);
     if (key) state.fetchers.push(fetcher);
@@ -40,7 +42,7 @@ vi.mock("swr", () => ({
   },
 }));
 
-import { usePlazaStyles } from "@/hooks/use-plaza-styles";
+import { refreshPlazaStyles, usePlazaStyles } from "@/hooks/use-plaza-styles";
 import { PlazaAvatarBorder, PlazaName, PlazaProfileFrame } from "@/components/plaza/plaza-cosmetics";
 
 const FANCY: TPlazaStyles = {
@@ -254,5 +256,15 @@ describe("Plaza cosmetics wrappers", () => {
       </PlazaName>
     );
     expect(html).toContain("Ana");
+  });
+});
+
+describe("after wearing something else in Plaza", () => {
+  it("reads the styles again, and nothing else", () => {
+    refreshPlazaStyles();
+    const match = state.mutate.mock.calls.at(-1)![0];
+    expect(match(plazaStylesKey(true, "u1"))).toBe(true);
+    expect(match(["PLAZA_PROFILE", "u1"])).toBe(false);
+    expect(match("PLAZA_STYLES")).toBe(false);
   });
 });

@@ -61,9 +61,13 @@ function PlazaProfileBody({ userId, headerActions, loading, headerOnly, onUnavai
       </div>
     );
   return (
-    <div className="flex min-w-0 flex-col gap-3" data-testid="plaza-profile">
-      <ProfileCard view={data} styles={styles} actions={headerActions} />
-      {!data.hold && <ProfileShowcase sub={userId} name={data.name} />}
+    <div className="min-w-0" data-testid="plaza-profile">
+      <ProfileCard
+        view={data}
+        styles={styles}
+        actions={headerActions}
+        after={!data.hold && <ProfileShowcase sub={userId} name={data.name} />}
+      />
     </div>
   );
 }

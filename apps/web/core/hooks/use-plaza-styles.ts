@@ -5,7 +5,7 @@
  * See the LICENSE file for details.
  */
 
-import useSWR from "swr";
+import useSWR, { mutate } from "swr";
 // hooks
 import { plazaTokens, usePlazaAvailability } from "@/hooks/use-plaza";
 // lib
@@ -14,6 +14,7 @@ import {
   createPlazaStylesBatcher,
   fetchPlazaStyles,
   PLAZA_DEFAULT_STYLES,
+  PLAZA_STYLES_KEY,
   PLAZA_STYLES_TTL_MS,
   plazaStylesKey,
   type TPlazaStyles,
@@ -23,6 +24,11 @@ import {
 const batcher = createPlazaStylesBatcher({
   fetchBatch: (subs) => fetchPlazaStyles(subs, plazaTokens.getToken),
 });
+
+/** Plaza mengabarkan gaya baru lewat event ini (`STYLES_CHANGED_EVENT` di Plaza): header dan sidebar ikut saat itu juga. */
+export const refreshPlazaStyles = () =>
+  void mutate((key) => Array.isArray(key) && key[0] === PLAZA_STYLES_KEY);
+if (typeof window !== "undefined") window.addEventListener("plaza:styles-changed", refreshPlazaStyles);
 
 /**
  * Apa yang dipakai `sub` dari Collection Plaza. Selalu mengembalikan gaya:
