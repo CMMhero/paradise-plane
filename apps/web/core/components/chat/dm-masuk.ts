@@ -13,7 +13,13 @@
 import type { TPercakapan } from "@/services/chat.service";
 
 /** Satu DM yang baru masuk. `dari` = id pengirim. */
-export type TDmMasuk = { dari: string; ruang: string; isi: string; pada: string | null };
+export type TDmMasuk = {
+  dari: string;
+  ruang: string;
+  isi: string;
+  pada: string | null;
+  rentetan?: TPercakapan["rentetan"];
+};
 
 const pendengar = new Set<(dm: TDmMasuk) => void>();
 /** Penanda pesan yang sudah disiarkan: dua pemakai hook yang sama tidak menyiarkannya dua kali. */
@@ -59,5 +65,5 @@ export const dmBaru = (sebelum: TJejakDm | null, baris: readonly TPercakapan[], 
         b.belum_dibaca > 0 &&
         sebelum.get(b.id) !== b.pesan_terakhir_pada
     )
-    .map((b) => ({ dari: b.lawan_bicara, ruang: b.id, isi: b.isi, pada: b.pesan_terakhir_pada }));
+    .map((b) => ({ dari: b.lawan_bicara, ruang: b.id, isi: b.isi, pada: b.pesan_terakhir_pada, rentetan: b.rentetan }));
 };

@@ -55,6 +55,7 @@ import {
 import { AttachButton } from "@/lib/file-intake/attach-button";
 import { useFileIntake } from "@/lib/file-intake/use-file-intake";
 import { teksTanpaMarkdown } from "@/lib/markdown/pesan";
+import { penjagaBunyi } from "@/lib/rentetan-kartu";
 // local imports
 import { susunBaris } from "./baris";
 import { batasHapusRuang } from "./batas-hapus";
@@ -66,6 +67,9 @@ import { useObrolanLangsung } from "./langsung";
 import { usePanggilanWorkspace } from "./penyedia-panggilan";
 import { Gelembung } from "./gelembung";
 import { KutipanBalasan } from "./kutipan-balasan";
+import { BlokRentetan } from "./rentetan/blok-rentetan";
+import { golonganPesan } from "./rentetan/rentetan";
+import { useRentetan } from "./rentetan/use-rentetan";
 import { KotakTulis } from "./kotak-tulis";
 import type { TKendaliKotakTulis } from "./kotak-tulis";
 import type { TCalonSebut } from "./pemilih-sebut";
@@ -163,6 +167,8 @@ function ChatPage() {
   /** Baris yang baru dilompati, disorot sebentar supaya mata langsung menemukannya. */
   const [disorot, setDisorot] = useState<string | null>(null);
   const sisaHalamanLompat = useRef(0);
+  /** Pesan hasil pencarian di percakapan LAIN: dilompati begitu percakapannya terbuka. */
+  const lompatSesudahBukaRef = useRef<string | null>(null);
   const [buatTerbuka, setBuatTerbuka] = useState(false);
   const [jelajah, setJelajah] = useState(false);
   const akhirRef = useRef<HTMLDivElement>(null);
@@ -349,7 +355,9 @@ function ChatPage() {
     setHabis(false);
     setMembalas(null);
     setMenyunting(null);
-    setLompatKe(null);
+    // Hasil pencarian membuka percakapan LALU melompat; lompatan lain dibatalkan.
+    setLompatKe(lompatSesudahBukaRef.current);
+    lompatSesudahBukaRef.current = null;
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- deps are the reset triggers, not read in the body
   }, [dengan, ruangParam]);
 
@@ -372,7 +380,11 @@ function ChatPage() {
     }
     const penanda = `${kunciIsi}|${terakhir.id}`;
     const percakapanSama = sebelumnya?.startsWith(`${kunciIsi}|`) ?? false;
-    if (percakapanSama && sebelumnya !== penanda && terakhir.pengirim !== currentUser?.id) bunyikan("pesan");
+    if (percakapanSama && sebelumnya !== penanda && terakhir.pengirim !== currentUser?.id) {
+      // Kartu kerja beruntun berbunyi sekali, sama dengan penjaga notifikasi.
+      const golongan = golonganPesan(terakhir);
+      if (!golongan || penjagaBunyi(terakhir.pengirim ?? "", golongan, "obrolan") === "bunyi") bunyikan("pesan");
+    }
     pesanTerakhirRef.current = penanda;
   }, [pesan, kunciIsi, currentUser?.id, bunyikan]);
 
@@ -481,11 +493,22 @@ function ChatPage() {
   ]);
 
   const semuaPesan = useMemo(() => [...lama, ...(pesan ?? [])], [lama, pesan]);
-  const barisPesan = useMemo(
+  const barisMentah = useMemo(
     // oxlint-disable-next-line react/purity -- current date is needed to group messages by day
     () => susunBaris(semuaPesan, currentUser?.id, new Date(), currentLocale),
     [semuaPesan, currentUser?.id, currentLocale]
   );
+  const { barisTampil: barisPesan, terbuka: blokTerbuka, alihBlok, bukaBlokBerisi } = useRentetan(barisMentah);
+
+  // Riwayat lama masuk di ATAS yang sedang dibaca: jarak ke dasar daftar dijaga,
+  // supaya layar tidak melompat (peramban tidak menjangkar gulir di posisi 0).
+  const jarakDasarRef = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const el = daftarPesanRef.current;
+    if (el && jarakDasarRef.current !== null) el.scrollTop = el.scrollHeight - jarakDasarRef.current;
+    jarakDasarRef.current = null;
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- `lama` hanya pemicu
+  }, [lama]);
 
   const lawanBicara = dengan ? getWorkspaceMemberDetails(dengan)?.member : undefined;
 
@@ -560,7 +583,11 @@ function ChatPage() {
         ? await chatService.getPesanLamaRuang(slug, ruangParam, tertua.created_at)
         : await chatService.getPesanLama(slug, dengan as string, tertua.created_at);
       if (hasil.length === 0) setHabis(true);
-      else setLama((sebelumnya) => [...hasil, ...sebelumnya]);
+      else {
+        const el = daftarPesanRef.current;
+        jarakDasarRef.current = el ? el.scrollHeight - el.scrollTop : null;
+        setLama((sebelumnya) => [...hasil, ...sebelumnya]);
+      }
     } catch {
       setToast({ type: TOAST_TYPE.ERROR, title: t("chat_ui.load_older_failed") });
     } finally {
@@ -590,7 +617,9 @@ function ChatPage() {
       setLompatKe(null);
       return;
     }
-    if (memuatLama) return;
+    // Pesannya ada, tapi tersembunyi di blok yang masih tertutup.
+    if (bukaBlokBerisi(lompatKe)) return;
+    if (memuatLama || semuaPesan.length === 0) return;
     if (habis || sisaHalamanLompat.current <= 0) {
       setToast({ type: TOAST_TYPE.INFO, title: t("chat_ui.original_not_found") });
       setLompatKe(null);
@@ -598,7 +627,7 @@ function ChatPage() {
     }
     sisaHalamanLompat.current -= 1;
     void muatLama();
-  }, [lompatKe, semuaPesan.length, memuatLama, habis]);
+  }, [lompatKe, semuaPesan.length, memuatLama, habis, blokTerbuka]);
   /* oxlint-enable react/set-state-in-effect, react/exhaustive-effect-dependencies, react-hooks/exhaustive-deps */
 
   useEffect(() => {
@@ -878,6 +907,16 @@ function ChatPage() {
           meId={currentUser?.id}
           onBukaDM={(id) => setSearchParams({ dengan: id })}
           onBukaKanal={(id) => setSearchParams({ ruang: id })}
+          onBukaHasil={(h) => {
+            const tujuan = h.lawan_bicara ? { dengan: h.lawan_bicara } : { ruang: h.ruang };
+            if ((h.lawan_bicara ?? h.ruang) === (dengan ?? ruangParam)) {
+              lompatKePesan(h.id);
+              return;
+            }
+            sisaHalamanLompat.current = BATAS_HALAMAN_LOMPAT;
+            lompatSesudahBukaRef.current = h.id;
+            setSearchParams(tujuan);
+          }}
           onBuatKanal={() => setBuatTerbuka(true)}
           onJelajah={() => setJelajah(true)}
           onTandaiBaca={(ruangId) => void tandaiBacaBaris(ruangId)}
@@ -1125,6 +1164,23 @@ function ChatPage() {
                               </span>
                               <div className="h-px flex-1 bg-accent-primary/40" />
                             </div>
+                          );
+
+                        if (baris.jenis === "rentetan")
+                          return (
+                            <BlokRentetan
+                              key={baris.kunci}
+                              baris={baris}
+                              sayaId={currentUser?.id}
+                              namaOrang={namaOrang}
+                              terbuka={blokTerbuka.has(baris.kunci)}
+                              onAlih={alihBlok}
+                              disorot={disorot}
+                              idElemen={idElemenPesan}
+                              onBalas={balasPesan}
+                              onReaksi={reaksiPesan}
+                              onSematkan={bolehSematkan ? sematkanPesan : undefined}
+                            />
                           );
 
                         const { pesan: p, dariSaya, awalKelompok, akhirKelompok } = baris;

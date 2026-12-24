@@ -86,6 +86,7 @@ TEKS = {
     "id": {
         "subjek_aksi": "Perlu persetujuanmu: {a} tugas, dan {n} kabar lain",
         "subjek_aksi_saja": "Perlu persetujuanmu: {a} tugas",
+        "subjek_aksi_satu_orang": "{nama} meminta {a} persetujuan",
         "subjek_kabar": "{n} kabar tentang {m} tugas",
         "judul": "Kabar tugasmu",
         "pratajuk_aksi": "{a} tugas menunggu keputusanmu.",
@@ -108,6 +109,7 @@ TEKS = {
     "en": {
         "subjek_aksi": "Needs your approval: {a} work items, and {n} other updates",
         "subjek_aksi_saja": "Needs your approval: {a} work items",
+        "subjek_aksi_satu_orang": "{nama} asked for {a} approvals",
         "subjek_kabar": "{n} updates on {m} work items",
         "judul": "Updates on your work items",
         "pratajuk_aksi": "{a} work items are waiting for your decision.",
@@ -215,6 +217,8 @@ def susun_ringkasan(penerima, aksi, per_issue, issues, bahasa="id") -> tuple[str
     semua_issue = {_issue_id(b) for b in aksi} | set(per_issue)
     if aksi and n_kabar:
         subjek = s["subjek_aksi"].format(a=len(aksi), n=n_kabar)
+    elif len(aksi) > 1 and len({b.triggered_by_id for b in aksi}) == 1:
+        subjek = s["subjek_aksi_satu_orang"].format(nama=_nama(aksi[0].triggered_by), a=len(aksi))
     elif aksi:
         subjek = s["subjek_aksi_saja"].format(a=len(aksi))
     else:
