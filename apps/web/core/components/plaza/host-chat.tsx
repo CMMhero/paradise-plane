@@ -20,6 +20,7 @@ import { useMember } from "@/hooks/store/use-member";
 import { useUser } from "@/hooks/store/user";
 import { useParadiseModules } from "@/hooks/use-paradise-module";
 import { teksTanpaMarkdown } from "@/lib/markdown/pesan";
+import { kalimatRentetan } from "@/lib/rentetan-kartu";
 // services
 import { ChatService, KUNCI_BELUM_DIBACA } from "@/services/chat.service";
 // local
@@ -89,7 +90,7 @@ export function usePlazaHostChat(slug: string): HostChat | undefined {
     if (!percakapan) return null;
     return percakapan.flatMap((p) => {
       if (!p.lawan_bicara || p.lawan_bicara === sayaId) return [];
-      const teks = teksTanpaMarkdown(p.isi) || t("chat_ui.sent_attachment");
+      const teks = kalimatRentetan(p.rentetan, t) ?? (teksTanpaMarkdown(p.isi) || t("chat_ui.sent_attachment"));
       return [
         {
           sub: p.lawan_bicara,
@@ -105,7 +106,11 @@ export function usePlazaHostChat(slug: string): HostChat | undefined {
   const subscribe = useCallback(
     (listener: (message: HostDirectMessage) => void) =>
       dengarDmMasuk((dm) =>
-        listener({ sub: dm.dari, ...anggota(dm.dari), text: teksTanpaMarkdown(dm.isi) || t("chat_ui.sent_attachment") })
+        listener({
+          sub: dm.dari,
+          ...anggota(dm.dari),
+          text: kalimatRentetan(dm.rentetan, t) ?? (teksTanpaMarkdown(dm.isi) || t("chat_ui.sent_attachment")),
+        })
       ),
     [anggota, t]
   );

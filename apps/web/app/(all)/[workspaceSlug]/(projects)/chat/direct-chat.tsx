@@ -32,6 +32,8 @@ import type { TKendaliKotakTulis } from "./kotak-tulis";
 import { KutipanBalasan } from "./kutipan-balasan";
 import { useObrolanLangsung } from "./langsung";
 import type { TCalonSebut } from "./pemilih-sebut";
+import { BlokRentetan } from "./rentetan/blok-rentetan";
+import { useRentetan } from "./rentetan/use-rentetan";
 
 const chatService = new ChatService();
 
@@ -121,11 +123,12 @@ export const DirectChat = observer(function DirectChat({ slug, userId, blocked }
     }
   );
 
-  const baris = useMemo(
+  const barisMentah = useMemo(
     // oxlint-disable-next-line react/purity -- tanggal hari ini menentukan label "Hari ini"/"Kemarin"
     () => susunBaris(pesan ?? [], meId, new Date(), currentLocale),
     [pesan, meId, currentLocale]
   );
+  const { barisTampil: baris, terbuka, alihBlok } = useRentetan(barisMentah);
 
   useEffect(() => {
     akhirRef.current?.scrollIntoView({ block: "end" });
@@ -219,6 +222,27 @@ export const DirectChat = observer(function DirectChat({ slug, userId, blocked }
                     <span className="text-12 font-medium text-accent-primary">{t("chat_ui.unread_messages")}</span>
                     <div className="h-px flex-1 bg-accent-primary/40" />
                   </div>
+                );
+              if (b.jenis === "rentetan")
+                return (
+                  <BlokRentetan
+                    key={b.kunci}
+                    baris={b}
+                    sayaId={meId}
+                    namaOrang={namaOrang}
+                    terbuka={terbuka.has(b.kunci)}
+                    onAlih={alihBlok}
+                    idElemen={(id) => `dm-pesan-${id}`}
+                    onBalas={
+                      blocked
+                        ? undefined
+                        : (p) => {
+                            setMembalas(p);
+                            tulisRef.current?.focus();
+                          }
+                    }
+                    onReaksi={blocked ? undefined : (p, emoji) => void reaksi(p, emoji)}
+                  />
                 );
               const pengirim = b.pesan.pengirim ? getWorkspaceMemberDetails(b.pesan.pengirim)?.member : undefined;
               return (

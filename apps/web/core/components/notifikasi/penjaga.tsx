@@ -12,6 +12,7 @@ import useSWR from "swr";
 // plane imports
 import { useTranslation } from "@plane/i18n";
 import { Button } from "@plane/propel/button";
+import type { TNotification } from "@plane/types";
 // hooks
 import { useMember } from "@/hooks/store/use-member";
 import { useWorkspaceNotifications } from "@/hooks/store/notifications";
@@ -21,12 +22,13 @@ import { useKehadiranTersambung } from "@/hooks/use-kehadiran";
 import { useSuaraNotifikasi } from "@/hooks/use-suara-notifikasi";
 // services
 import { ChatService, KUNCI_BELUM_DIBACA } from "@/services/chat.service";
+import { JEDA_RENTETAN_MS, penjagaBunyi } from "@/lib/rentetan-kartu";
 import { adaPendengarDm } from "@/components/chat/dm-masuk";
 import { WorkspaceNotificationService } from "@/services/workspace-notification.service";
 // local imports
 import { KUNCI_SPANDUK, izinPeramban, tampilkanNotifPeramban } from "./peramban";
 import { TumpukanPopup, type TPopup } from "./popup";
-import { ringkasNotifikasi, ringkasPercakapan } from "./teks";
+import { golonganNotifikasi, ringkasPercakapan, ringkasRentetanNotifikasi } from "./teks";
 
 const chatService = new ChatService();
 const notifService = new WorkspaceNotificationService();
@@ -57,7 +59,21 @@ const TETAP_TARIK_SAAT_TIDAK_FOKUS = () => document.visibilityState !== "hidden"
  * lencana dan isinya tetap di panel Pemberitahuan. */
 const MAKS_KARTU = 3;
 
-type TCalon = Omit<TPopup, "id">;
+type TCalon = Omit<TPopup, "id" | "penanda">;
+
+/** Baris inbox yang cocok dan masih satu rentetan dengan yang terbaru (urut terbaru dulu). */
+const ambilRentetan = (baris: TNotification[], cocok: (n: TNotification) => boolean): TNotification[] => {
+  const hasil: TNotification[] = [];
+  for (const n of baris.filter(cocok)) {
+    const sebelumnya = hasil[hasil.length - 1];
+    const jeda = sebelumnya
+      ? new Date(sebelumnya.created_at ?? 0).getTime() - new Date(n.created_at ?? 0).getTime()
+      : 0;
+    if (jeda > JEDA_RENTETAN_MS) break;
+    hasil.push(n);
+  }
+  return hasil;
+};
 
 /**
  * Mengintai dua hitungan murah, lalu mengambil isinya hanya saat naik.
@@ -128,10 +144,27 @@ export function PenjagaNotifikasi({ workspaceSlug }: { workspaceSlug: string }) 
       if (lewatPeramban && document.visibilityState !== "visible") return;
 
       nomor.current += 1;
-      const baru: TPopup = { ...calon, id: `popup-${nomor.current}` };
+      const baru: TPopup = { ...calon, penanda, id: `popup-${nomor.current}` };
       setAntrean((lama) => [...lama, baru].slice(-MAKS_KARTU));
     },
     [bunyikan, navigate]
+  );
+
+  /** Kartu berikutnya dalam rentetan yang sama ("asked for 3 approvals" jadi 4):
+   * tanpa bunyi dan tanpa kartu baru. Kartu peramban bertag sama diganti isinya,
+   * kartu dalam aplikasi hanya kalau masih tampil. */
+  const perbarui = useCallback(
+    (calon: TCalon, penanda: string) => {
+      tampilkanNotifPeramban({
+        judul: calon.judul,
+        isi: calon.isi,
+        tag: penanda,
+        onKlik: () => navigate(calon.tautan),
+        senyap: true,
+      });
+      setAntrean((lama) => lama.map((p) => (p.penanda === penanda ? { ...p, ...calon } : p)));
+    },
+    [navigate]
   );
 
   const { data: statusObrolan } = useSWR(
@@ -179,14 +212,20 @@ export function PenjagaNotifikasi({ workspaceSlug }: { workspaceSlug: string }) 
         );
         if (!ringkas) return;
 
+        // Kartu kerja beruntun: yang pertama berbunyi, sisanya memperbarui kartu itu.
+        const kabar = ringkas.golongan
+          ? penjagaBunyi(ringkas.lawanBicara ?? ringkas.ruangId, ringkas.golongan, "obrolan")
+          : "bunyi";
+        if (kabar === "abaikan") return;
+
         // Lobby Plaza sedang terbuka dan menampilkan DM ini sebagai gelembung dari
         // pengirimnya (components/chat/dm-masuk.ts): cukup bunyinya, tanpa kartu kedua.
         if (ringkas.lawanBicara && adaPendengarDm() && document.visibilityState === "visible") {
-          bunyikan("pesan");
+          if (kabar === "bunyi") bunyikan("pesan");
           return;
         }
         const pengirim = ringkas.lawanBicara ? getWorkspaceMemberDetails(ringkas.lawanBicara)?.member : undefined;
-        tampilkan(
+        (kabar === "bunyi" ? tampilkan : perbarui)(
           {
             jenis: ringkas.lawanBicara ? "pesan" : "kanal",
             judul: ringkas.judul,
@@ -209,7 +248,7 @@ export function PenjagaNotifikasi({ workspaceSlug }: { workspaceSlug: string }) 
     return () => {
       batal.ya = true;
     };
-  }, [jumlahObrolan, workspaceSlug, getWorkspaceMemberDetails, tampilkan, bunyikan]);
+  }, [jumlahObrolan, workspaceSlug, getWorkspaceMemberDetails, tampilkan, perbarui, bunyikan]);
 
   useEffect(() => {
     if (jumlahNotif === null) return;
@@ -226,15 +265,27 @@ export function PenjagaNotifikasi({ workspaceSlug }: { workspaceSlug: string }) 
           snoozed: false,
           // Beberapa, bukan satu: baris DM (entity "chat") tidak menaikkan hitungan ini
           // dan sudah diberitahukan pengintai obrolan, jadi dilewati di sini.
-          per_page: 5,
+          // Cukup banyak untuk menghitung satu rentetan ("asked for 12 approvals").
+          per_page: 30,
         });
         if (batal.ya) return;
-        const terbaru = halaman?.results?.find((n) => n.entity_name !== "chat");
+        const baris = (halaman?.results ?? []).filter((n) => n.entity_name !== "chat");
+        const terbaru = baris[0];
         if (!terbaru) return;
 
-        const ringkas = ringkasNotifikasi(terbaru, tRef.current);
+        const golongan = golonganNotifikasi(terbaru);
+        const pelaku = terbaru.triggered_by_details?.id;
+        const kabar = golongan && pelaku ? penjagaBunyi(pelaku, golongan, "inbox") : "bunyi";
+        // Kartu obrolan untuk kejadian yang sama sudah memberi tahu.
+        if (kabar === "abaikan") return;
+        const rentetan =
+          kabar === "perbarui"
+            ? ambilRentetan(baris, (n) => n.triggered_by_details?.id === pelaku && golonganNotifikasi(n) === golongan)
+            : [terbaru];
+
+        const ringkas = ringkasRentetanNotifikasi(rentetan, tRef.current);
         const pemicu = terbaru.triggered_by_details;
-        tampilkan(
+        (kabar === "bunyi" ? tampilkan : perbarui)(
           {
             jenis: "tugas",
             judul: ringkas.judul,
@@ -244,7 +295,9 @@ export function PenjagaNotifikasi({ workspaceSlug }: { workspaceSlug: string }) 
             avatarUrl: pemicu?.avatar_url,
             tautan: `/${workspaceSlug}/notifications`,
           },
-          `notifikasi-${terbaru.entity_identifier ?? terbaru.id}`
+          golongan && pelaku
+            ? `notifikasi-${pelaku}-${golongan}`
+            : `notifikasi-${terbaru.entity_identifier ?? terbaru.id}`
         );
       } catch {
         // Lihat alasan yang sama di pengintai obrolan di atas.
@@ -253,7 +306,7 @@ export function PenjagaNotifikasi({ workspaceSlug }: { workspaceSlug: string }) 
     return () => {
       batal.ya = true;
     };
-  }, [jumlahNotif, workspaceSlug, tampilkan]);
+  }, [jumlahNotif, workspaceSlug, tampilkan, perbarui]);
 
   return (
     <>

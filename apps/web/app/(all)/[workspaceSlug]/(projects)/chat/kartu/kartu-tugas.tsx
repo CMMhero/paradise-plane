@@ -10,20 +10,17 @@ import { observer } from "mobx-react";
 import { Link } from "react-router";
 import { useTranslation } from "@plane/i18n";
 import { Button, getButtonStyling } from "@plane/propel/button";
-import { TOAST_TYPE, setToast } from "@plane/propel/toast";
-import { Avatar, TextArea } from "@plane/ui";
+import { Avatar } from "@plane/ui";
 import { cn, getFileURL, renderFormattedDate } from "@plane/utils";
 import { PlazaAvatarBorder } from "@/components/plaza/plaza-cosmetics";
-import { getRujukanLabel } from "@/hooks/editor/rujukan-label-cache";
 import { useMember } from "@/hooks/store/use-member";
-import { PersetujuanService } from "@/services/persetujuan.service";
 import type { TPesan } from "@/services/chat.service";
 import { judulTugas } from "./judul-tugas";
+import { FormTolak, useKeputusan } from "./keputusan";
+import { useLabelSebutan } from "./label-sebutan";
 import { bacaKartuTugas } from "./muatan";
 import type { TKartuTugas, TStatusPersetujuan } from "./muatan";
 import { warnaKartu } from "./warna";
-
-const persetujuanService = new PersetujuanService();
 
 /** Kunci judul kartu per jenis. `{name}` = pelaku. */
 const judulKartu = (jenis: TPesan["jenis"], kartu: TKartuTugas): string => {
@@ -70,20 +67,14 @@ export const KartuTugas = observer(function KartuTugas({ pesan, namaOrang, teran
   const {
     workspace: { getWorkspaceMemberDetails },
   } = useMember();
-  const labelSebutan = (jenis: string, id: string) => {
-    if (jenis === "everyone_mention") return "@all";
-    if (jenis === "user_mention")
-      return `@${getWorkspaceMemberDetails(id)?.member?.display_name ?? t("chatkartu_ui.someone")}`;
-    return `#${getRujukanLabel(jenis, id) ?? (jenis === "channel_mention" ? "channel" : "work-item")}`;
-  };
+  const labelSebutan = useLabelSebutan();
   const kartu = bacaKartuTugas(pesan.muatan, labelSebutan);
   const warna = warnaKartu(terang);
   // Status lokal sesudah tombol ditekan; server juga memperbarui kartu ini
   // untuk semua penyetuju lain (tandai_persetujuan_diputuskan).
   const [keputusan, setKeputusan] = useState<TStatusPersetujuan | null>(null);
-  const [menolak, setMenolak] = useState(false);
-  const [alasan, setAlasan] = useState("");
-  const [sibuk, setSibuk] = useState(false);
+  const aksiPutusan = useKeputusan(kartu, setKeputusan);
+  const { menolak, setMenolak, sibuk, putuskan } = aksiPutusan;
 
   const { tugas, project, persetujuan } = kartu;
   const tautan = tugas
@@ -101,24 +92,6 @@ export const KartuTugas = observer(function KartuTugas({ pesan, namaOrang, teran
     kartu.detail.verb === "submitted" &&
     !!persetujuan &&
     status === "menunggu";
-
-  const putuskan = async (aksi: "setujui" | "tolak") => {
-    if (!persetujuan) return;
-    setSibuk(true);
-    try {
-      await persetujuanService.putuskan(kartu.slug, persetujuan.projectId, persetujuan.id, aksi, alasan.trim());
-      setKeputusan(aksi === "setujui" ? "disetujui" : "ditolak");
-      setMenolak(false);
-    } catch (e) {
-      setToast({
-        type: TOAST_TYPE.ERROR,
-        title: t("chatkartu_ui.action_failed"),
-        message: (e as { error?: string })?.error,
-      });
-    } finally {
-      setSibuk(false);
-    }
-  };
 
   const pelaku = kartu.aktor ? namaOrang(kartu.aktor) : t("chatkartu_ui.someone");
   // Penugasan dibaca pemberi dan penerima; kalimatnya mengikuti pembacanya.
@@ -214,30 +187,7 @@ export const KartuTugas = observer(function KartuTugas({ pesan, namaOrang, teran
       </div>
 
       {menolak ? (
-        <div className="flex flex-col gap-1.5">
-          {/* TextArea mengabaikan `rows` (tingginya mengikuti isi), jadi tinggi
-              awal dua baris dipatok lewat min-height (2 baris + py-1.5 + border). */}
-          <TextArea
-            value={alasan}
-            onChange={(e) => setAlasan(e.target.value)}
-            placeholder={t("chatkartu_ui.reject_reason")}
-            rows={2}
-            className="min-h-[calc(2lh+0.75rem+2px)] resize-none border border-subtle px-2 py-1.5 text-13 text-primary focus:border-accent-strong"
-          />
-          <div className="flex justify-end gap-1.5">
-            <Button variant="ghost" size="base" onClick={() => setMenolak(false)} disabled={sibuk}>
-              {t("chatkartu_ui.cancel")}
-            </Button>
-            <Button
-              variant="error-fill"
-              size="base"
-              onClick={() => void putuskan("tolak")}
-              disabled={sibuk || !alasan.trim()}
-            >
-              {t("chatkartu_ui.reject")}
-            </Button>
-          </div>
-        </div>
+        <FormTolak keputusan={aksiPutusan} />
       ) : (
         <div className="flex flex-wrap gap-1.5">
           {tautan ? (
