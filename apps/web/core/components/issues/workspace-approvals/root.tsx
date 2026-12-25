@@ -178,14 +178,15 @@ export const AntreanPersetujuanWorkspace = observer(function AntreanPersetujuanW
             </CustomSelect>
           </div>
         </Header.LeftItem>
-        <Header.RightItem>
+        <Header.RightItem className="max-w-full min-w-0">
           <Button
             variant="secondary"
             size="base"
+            className="max-w-full"
             prependIcon={<ArrowLeftRight className="size-3.5" aria-hidden />}
             onClick={() => router.push(`/${workspaceSlug}/tugas-lintas-divisi/`)}
           >
-            {t("persetujuan_p29.request_work")}
+            <span className="truncate">{t("persetujuan_p29.request_work")}</span>
           </Button>
         </Header.RightItem>
       </Header>

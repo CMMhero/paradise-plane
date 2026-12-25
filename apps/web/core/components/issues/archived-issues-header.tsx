@@ -53,7 +53,7 @@ export const ArchivedIssuesHeader = observer(function ArchivedIssuesHeader() {
   if (!workspaceSlug || !projectId) return null;
   return (
     <Header variant={EHeaderVariant.SECONDARY}>
-      <Header.LeftItem>
+      <Header.LeftItem className="scrollbar-hide flex-nowrap gap-0 overflow-x-auto">
         <ArchiveTabsList />
       </Header.LeftItem>
       <Header.RightItem className="items-center">

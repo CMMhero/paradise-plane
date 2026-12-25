@@ -44,11 +44,18 @@ function Header(props: HeaderProps) {
   );
 }
 
+/**
+ * In a narrow window the title keeps at least a word's width and gets cut with dots; actions that do
+ * not fit beside it go to a second line instead of covering it.
+ */
 function LeftItem(props: HeaderProps) {
+  const isPrimary = React.useContext(HeaderContext) === EHeaderVariant.PRIMARY;
   return (
     <div
       className={cn(
         "flex max-w-[80%] min-w-0 flex-grow flex-wrap items-center gap-2 overflow-ellipsis whitespace-nowrap",
+        isPrimary &&
+          "max-md:max-w-full max-md:flex-1 max-md:basis-24 max-md:flex-nowrap max-md:overflow-hidden max-md:[&>*]:min-w-0",
         props.className
       )}
     >
@@ -66,6 +73,7 @@ function RightItem(props: HeaderProps) {
         "flex w-auto shrink-0 items-center justify-end gap-2",
         {
           "items-baseline": variant === EHeaderVariant.TERNARY,
+          "max-md:ml-auto max-md:max-w-full max-md:flex-wrap": variant === EHeaderVariant.PRIMARY,
         },
         props.className
       )}

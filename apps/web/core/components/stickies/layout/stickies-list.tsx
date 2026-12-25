@@ -190,6 +190,7 @@ export const StickiesList = observer(function StickiesList(props: TProps) {
 const getColumnCount = (width: number | null): number => {
   if (width === null) return 4;
 
+  if (width < 360) return 1; // a phone, a narrow panel
   if (width < 640) return 2; // sm
   if (width < 850) return 3; // md
   if (width < 1024) return 4; // lg
