@@ -15,7 +15,7 @@
  * (`ATTACHMENT_MIME_TYPES`), dan pesan galatnya diteruskan apa adanya.
  */
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { EFileAssetType } from "@plane/types";
 import { useFileSize } from "@/hooks/use-file-size";
 import { DEFAULT_CHAT_ATTACHMENTS_MAX, useParadiseLimits } from "@/hooks/use-paradise-limits";
@@ -26,12 +26,16 @@ const fileService = new FileService();
 
 export type { TPenolakan } from "./berkas-lampiran";
 
-export type TLampiranSiap = { id: string; nama: string; ukuran: number };
-export type TLampiranNaik = { kunci: string; nama: string; ukuran: number; persen: number };
+/** `pratinjau` = alamat gambar kecil dari berkasnya sendiri, null untuk selain gambar. */
+type TBerkasTunggu = { nama: string; ukuran: number; pratinjau: string | null };
+export type TLampiranSiap = TBerkasTunggu & { id: string };
+export type TLampiranNaik = TBerkasTunggu & { kunci: string; persen: number };
+/** Gagal naik: berkasnya disimpan supaya bisa diulangi tanpa memilih lagi. */
+export type TLampiranGagal = TBerkasTunggu & { kunci: string; berkas: File };
 
 type Opsi = {
   slug: string | undefined;
-  onTolak: (penolakan: TPenolakan[], maksUkuran: number) => void;
+  onTolak: (penolakan: TPenolakan[], maksUkuran: number, maksJumlah: number) => void;
   /** `alasan` = galat mentah berkas pertama yang gagal (sudah dinormalkan layanan unggah). */
   onGagal: (gagal: number, total: number, alasan?: unknown) => void;
 };
@@ -41,54 +45,117 @@ export function useUnggahLampiran({ slug, onTolak, onGagal }: Opsi) {
   const maksJumlah = useParadiseLimits().chat_attachments_max ?? DEFAULT_CHAT_ATTACHMENTS_MAX;
   const [siap, setSiap] = useState<TLampiranSiap[]>([]);
   const [naik, setNaik] = useState<TLampiranNaik[]>([]);
+  const [gagal, setGagal] = useState<TLampiranGagal[]>([]);
   const urutRef = useRef(0);
   // Jumlah terkini dibaca lewat ref: tempel cepat dua kali terjadi sebelum render.
   const jumlahRef = useRef(0);
   // oxlint-disable-next-line react/refs -- latest-count ref read by async paste/drop handlers
   jumlahRef.current = siap.length + naik.length;
+  const pratinjauRef = useRef(new Set<string>());
 
-  const tambah = useCallback(
-    async (masuk: File[] | FileList | null) => {
-      if (!slug || !masuk) return;
-      const { terima, tolak } = pilahBerkas(Array.from(masuk), jumlahRef.current, maxFileSize, maksJumlah);
-      if (tolak.length > 0) onTolak(tolak, maxFileSize);
-      if (terima.length === 0) return;
-      jumlahRef.current += terima.length;
+  const lepasPratinjau = useCallback((alamat: string | null) => {
+    if (!alamat) return;
+    URL.revokeObjectURL(alamat);
+    pratinjauRef.current.delete(alamat);
+  }, []);
+  useEffect(() => {
+    const semua = pratinjauRef.current;
+    return () => semua.forEach((alamat) => URL.revokeObjectURL(alamat));
+  }, []);
 
-      const tugas = terima.map((f) => ({ f, kunci: `naik-${(urutRef.current += 1)}` }));
+  const naikkan = useCallback(
+    async (tugas: { berkas: File; kunci: string; pratinjau: string | null }[]) => {
+      if (!slug || tugas.length === 0) return;
       setNaik((lama) => [
         ...lama,
-        ...tugas.map(({ f, kunci }) => ({ kunci, nama: f.name, ukuran: f.size, persen: 0 })),
+        ...tugas.map(({ berkas, kunci, pratinjau }) => ({
+          kunci,
+          nama: berkas.name,
+          ukuran: berkas.size,
+          pratinjau,
+          persen: 0,
+        })),
       ]);
 
       const hasil = await Promise.allSettled(
-        tugas.map(async ({ f, kunci }) => {
+        tugas.map(async ({ berkas, kunci, pratinjau }) => {
+          const info = { nama: berkas.name, ukuran: berkas.size, pratinjau };
           try {
             // entity_identifier kosong: pesannya belum ada. Server menempelkannya
             // saat pesan terkirim, dan hanya menerima berkas milik pengunggahnya.
             const res = await fileService.uploadWorkspaceAsset(
               slug,
               { entity_identifier: "", entity_type: EFileAssetType.CHAT_ATTACHMENT },
-              f,
+              berkas,
               (ev) => {
                 const persen = ev.total ? Math.round((ev.loaded / ev.total) * 100) : 0;
                 setNaik((lama) => lama.map((n) => (n.kunci === kunci ? { ...n, persen } : n)));
               }
             );
-            setSiap((lama) => [...lama, { id: res.asset_id, nama: f.name, ukuran: f.size }]);
+            setSiap((lama) => [...lama, { ...info, id: res.asset_id }]);
+          } catch (galat) {
+            setGagal((lama) => [...lama, { ...info, kunci, berkas }]);
+            throw galat;
           } finally {
             setNaik((lama) => lama.filter((n) => n.kunci !== kunci));
           }
         })
       );
-      const gagal = hasil.filter((h): h is PromiseRejectedResult => h.status === "rejected");
-      if (gagal.length > 0) onGagal(gagal.length, hasil.length, gagal[0].reason);
+      const ditolak = hasil.filter((h): h is PromiseRejectedResult => h.status === "rejected");
+      if (ditolak.length > 0) onGagal(ditolak.length, hasil.length, ditolak[0].reason);
     },
-    [slug, maxFileSize, maksJumlah, onTolak, onGagal]
+    [slug, onGagal]
   );
 
-  const buang = useCallback((id: string) => setSiap((lama) => lama.filter((l) => l.id !== id)), []);
-  const kosongkan = useCallback(() => setSiap([]), []);
+  const tambah = useCallback(
+    async (masuk: File[] | FileList | null) => {
+      if (!slug || !masuk) return;
+      const { terima, tolak } = pilahBerkas(Array.from(masuk), jumlahRef.current, maxFileSize, maksJumlah);
+      if (tolak.length > 0) onTolak(tolak, maxFileSize, maksJumlah);
+      jumlahRef.current += terima.length;
+      await naikkan(
+        terima.map((berkas) => {
+          const pratinjau = berkas.type.startsWith("image/") ? URL.createObjectURL(berkas) : null;
+          if (pratinjau) pratinjauRef.current.add(pratinjau);
+          return { berkas, kunci: `naik-${(urutRef.current += 1)}`, pratinjau };
+        })
+      );
+    },
+    [slug, maxFileSize, maksJumlah, onTolak, naikkan]
+  );
 
-  return { siap, naik, mengunggah: naik.length > 0, tambah, buang, kosongkan, maxFileSize, maksJumlah };
+  const ulangi = (kunci: string) => {
+    const ini = gagal.find((g) => g.kunci === kunci);
+    if (!ini || jumlahRef.current >= maksJumlah) return;
+    jumlahRef.current += 1;
+    setGagal((lama) => lama.filter((g) => g.kunci !== kunci));
+    void naikkan([ini]);
+  };
+  const buangGagal = (kunci: string) => {
+    lepasPratinjau(gagal.find((g) => g.kunci === kunci)?.pratinjau ?? null);
+    setGagal((lama) => lama.filter((g) => g.kunci !== kunci));
+  };
+  const buang = (id: string) => {
+    lepasPratinjau(siap.find((l) => l.id === id)?.pratinjau ?? null);
+    setSiap((lama) => lama.filter((l) => l.id !== id));
+  };
+  /** Sesudah terkirim. Yang gagal tetap di sana: ia tidak ikut pesan itu. */
+  const kosongkan = () => {
+    siap.forEach((l) => lepasPratinjau(l.pratinjau));
+    setSiap([]);
+  };
+
+  return {
+    siap,
+    naik,
+    gagal,
+    mengunggah: naik.length > 0,
+    tambah,
+    ulangi,
+    buang,
+    buangGagal,
+    kosongkan,
+    maxFileSize,
+    maksJumlah,
+  };
 }

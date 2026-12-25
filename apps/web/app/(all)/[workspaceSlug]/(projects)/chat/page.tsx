@@ -9,19 +9,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { observer } from "mobx-react";
 import { useParams, useSearchParams } from "react-router";
 import useSWR, { mutate } from "swr";
-import {
-  ChevronLeft,
-  ChevronUp,
-  Settings2,
-  Upload,
-  Pencil,
-  X,
-  Hash,
-  Lock,
-  Phone,
-  Video,
-  ArrowDown,
-} from "lucide-react";
+import { ChevronLeft, ChevronUp, Settings2, Upload, Pencil, Hash, Lock, Phone, Video } from "lucide-react";
 // plane imports
 import { useTranslation } from "@plane/i18n";
 import { EmptyStateCompact } from "@plane/propel/empty-state";
@@ -52,7 +40,6 @@ import {
   type TRujukanKirim,
 } from "@/services/chat.service";
 // lib
-import { AttachButton } from "@/lib/file-intake/attach-button";
 import { useFileIntake } from "@/lib/file-intake/use-file-intake";
 import { teksTanpaMarkdown } from "@/lib/markdown/pesan";
 import { penjagaBunyi } from "@/lib/rentetan-kartu";
@@ -60,7 +47,8 @@ import { penjagaBunyi } from "@/lib/rentetan-kartu";
 import { susunBaris } from "./baris";
 import { batasHapusRuang } from "./batas-hapus";
 import { DaftarPercakapan } from "./daftar-percakapan";
-import { useIkutDasar } from "./ikut-dasar";
+import { DaftarUnggahan } from "./daftar-unggahan";
+import { useGulirObrolan } from "./ikut-dasar";
 import { urutkanDaftar } from "./urutan-daftar";
 import { BilahSematan } from "./bilah-sematan";
 import { useObrolanLangsung } from "./langsung";
@@ -75,13 +63,13 @@ import type { TKendaliKotakTulis } from "./kotak-tulis";
 import type { TCalonSebut } from "./pemilih-sebut";
 import { DialogBuatKanal, DialogJelajahKanal } from "./kanal-dialog";
 import { DialogSetelanKanal } from "./kanal-setelan";
-import { ukuranTerbaca } from "./lampiran";
-import { useUnggahLampiran } from "./unggah-lampiran";
+import { useLampiranObrolan } from "./lampiran-obrolan";
+import { TombolLampiran } from "./tombol-lampiran";
+import { TombolTerbaru } from "./tombol-terbaru";
 import { DenganKehadiran, StatusKehadiranTeks, TitikKehadiran } from "@/components/chat/titik-kehadiran";
 import { MemberProfileTrigger } from "@/components/member-profile";
 import { PlazaAvatarBorder, PlazaName } from "@/components/plaza/plaza-cosmetics";
 import { usePetaKehadiran } from "@/hooks/use-kehadiran";
-import { useUploadFailureText } from "@/hooks/use-upload-error-reporter";
 
 const chatService = new ChatService();
 
@@ -108,9 +96,6 @@ const idElemenPesan = (pesanId: string) => `pesan-${pesanId}`;
 /** Paling banyak halaman riwayat yang dimuat untuk mencari pesan asli kutipan. */
 const BATAS_HALAMAN_LOMPAT = 10;
 
-/** Sejauh ini (px) dari dasar daftar pesan, tombol "ke pesan terbaru" muncul dan
- * pesan masuk tidak lagi menarik layar ke bawah. Kira-kira dua gelembung. */
-const JARAK_TOMBOL_TERBARU_PX = 160;
 const LAMA_SOROT_MS = 1600;
 
 type TBarisDaftar = { id: string; terakhir: TPercakapan | undefined };
@@ -171,15 +156,8 @@ function ChatPage() {
   const lompatSesudahBukaRef = useRef<string | null>(null);
   const [buatTerbuka, setBuatTerbuka] = useState(false);
   const [jelajah, setJelajah] = useState(false);
-  const akhirRef = useRef<HTMLDivElement>(null);
   /** the message list: its loaded images are the conversation's gallery */
   const daftarPesanRef = useRef<HTMLDivElement>(null);
-  /** Tombol "ke pesan terbaru" muncul sejauh ini dari bawah. */
-  const [jauhDariBawah, setJauhDariBawah] = useState(false);
-  const jauhDariBawahRef = useRef(false);
-  /** Ada pesan masuk selagi orangnya membaca riwayat di atas. */
-  const [adaPesanBaru, setAdaPesanBaru] = useState(false);
-  const percakapanRef = useRef<string | null>(null);
   const { bunyikan } = useSuaraNotifikasi();
   const pesanTerakhirRef = useRef<string | null>(null);
   /** Waktu aksi pesan terakhir dari tab ini; lihat `onPerubahan`. */
@@ -388,46 +366,13 @@ function ChatPage() {
     pesanTerakhirRef.current = penanda;
   }, [pesan, kunciIsi, currentUser?.id, bunyikan]);
 
-  // Pesan terbaru: selalu saat percakapan BERGANTI. Saat percakapan bertambah,
-  // hanya kalau orangnya sedang di bawah atau pesannya kiriman sendiri; yang
-  // sedang membaca riwayat tidak ditarik paksa ke bawah, ia dapat titik di
-  // tombol "ke pesan terbaru".
-  // Sengaja hanya bergantung pada jumlah pesan dan percakapan: `pesan` berganti
-  // identitas tiap revalidasi SWR, dan memicunya di sana menyalakan titik "pesan
-  // baru" padahal tidak ada yang baru. Posisi gulir dibaca dari DOM lewat ref.
-  /* oxlint-disable react/set-state-in-effect, react/exhaustive-effect-dependencies, react-hooks/exhaustive-deps */
-  useEffect(() => {
-    const kunci = `${dengan ?? ""}|${ruangParam ?? ""}`;
-    const berganti = percakapanRef.current !== kunci;
-    percakapanRef.current = kunci;
-    const terakhir = pesan?.[pesan.length - 1];
-    if (berganti || !jauhDariBawahRef.current || terakhir?.pengirim === currentUser?.id) {
-      akhirRef.current?.scrollIntoView({ block: "end" });
-      jauhDariBawahRef.current = false;
-      setJauhDariBawah(false);
-      setAdaPesanBaru(false);
-    } else {
-      setAdaPesanBaru(true);
-    }
-  }, [pesan?.length, dengan, ruangParam]);
-  /* oxlint-enable react/set-state-in-effect, react/exhaustive-effect-dependencies, react-hooks/exhaustive-deps */
-
-  useIkutDasar(akhirRef, `${dengan ?? ""}|${ruangParam ?? ""}|${!!pesan?.length}`);
-
-  /** Dipanggil tiap gulir daftar pesan. Ref untuk efek di atas (tanpa render
-   * ulang), state untuk tombolnya. */
-  const saatGulir = (e: React.UIEvent<HTMLDivElement>) => {
-    const el = e.currentTarget;
-    const jauh = el.scrollHeight - el.scrollTop - el.clientHeight > JARAK_TOMBOL_TERBARU_PX;
-    jauhDariBawahRef.current = jauh;
-    setJauhDariBawah(jauh);
-    if (!jauh) setAdaPesanBaru(false);
-  };
-
-  const keTerbaru = () => {
-    akhirRef.current?.scrollIntoView({ block: "end", behavior: "smooth" });
-    setAdaPesanBaru(false);
-  };
+  // Aturan gulirnya di ikut-dasar.ts, sama dengan percakapan di lobby Plaza.
+  const {
+    saatGulir,
+    jauh: jauhDariBawah,
+    baru: jumlahBaru,
+    keTerbaru,
+  } = useGulirObrolan({ daftarRef: daftarPesanRef, kunci: kunciIsi, pesan, sayaId: currentUser?.id });
 
   // Lapis "belum dibaca" percakapan yang dibuka ditahan sampai berpindah: server
   // menandainya terbaca begitu dimuat, dan tanpa ini barisnya melompat turun di
@@ -513,40 +458,10 @@ function ChatPage() {
   const lawanBicara = dengan ? getWorkspaceMemberDetails(dengan)?.member : undefined;
 
   const batasParadise = useParadiseLimits();
-  const describeUploadFailure = useUploadFailureText();
   // Tombol klip, tempel, dan seret semuanya lewat `tambahLampiran`: batas
   // jumlah/ukuran dan kemajuan unggah ada di unggah-lampiran.ts.
-  const {
-    siap: lampiran,
-    naik: sedangNaik,
-    mengunggah,
-    tambah: tambahLampiran,
-    buang: buangLampiran,
-    kosongkan: kosongkanLampiran,
-    maksJumlah: maksLampiran,
-  } = useUnggahLampiran({
-    slug,
-    onTolak: (tolak, maks) => {
-      const terlaluBesar = tolak.filter((x) => x.jenis === "terlalu-besar");
-      setToast({
-        type: TOAST_TYPE.ERROR,
-        title:
-          terlaluBesar.length > 0
-            ? t("chatux_kelola_ui.file_too_large", { name: terlaluBesar[0].nama, size: Math.round(maks / 1024 / 1024) })
-            : t("chatux_kelola_ui.too_many_files", { count: maksLampiran }),
-      });
-    },
-    onGagal: (gagal, total, alasan) => {
-      const teks = describeUploadFailure(alasan);
-      // pembatalan oleh pengguna sendiri tidak perlu toast
-      if (teks.isCancelled && gagal === total) return;
-      setToast({
-        type: TOAST_TYPE.ERROR,
-        title: gagal === total ? t("chat_ui.upload_failed_all") : t("chat_ui.upload_failed_some", { count: gagal }),
-        message: teks.message || t("chat_ui.upload_failed_hint"),
-      });
-    },
-  });
+  const unggahan = useLampiranObrolan(slug);
+  const { siap: lampiran, mengunggah, tambah: tambahLampiran, kosongkan: kosongkanLampiran } = unggahan;
 
   /** Lepas berkas di area percakapan. Hanya aktif saat ada percakapan terbuka. */
   const {
@@ -1242,23 +1157,8 @@ function ChatPage() {
                       })}
                     </div>
                   )}
-                  <div ref={akhirRef} />
                 </div>
-                {jauhDariBawah ? (
-                  <button
-                    type="button"
-                    onClick={keTerbaru}
-                    aria-label={t("chat_ui.jump_to_latest")}
-                    title={t("chat_ui.jump_to_latest")}
-                    className="absolute right-4 bottom-3 grid size-9 place-items-center rounded-button border border-subtle bg-layer-1 text-secondary shadow-raised-200 transition-colors hover:bg-layer-2 hover:text-primary"
-                  >
-                    {" "}
-                    <ArrowDown className="size-4" />{" "}
-                    {adaPesanBaru ? (
-                      <span className="ring-layer-1 absolute -top-0.5 -right-0.5 size-2.5 rounded-full bg-accent-primary ring-2" />
-                    ) : null}{" "}
-                  </button>
-                ) : null}{" "}
+                <TombolTerbaru jauh={jauhDariBawah} baru={jumlahBaru} onKlik={keTerbaru} />
               </div>
             </ImageGallery.Scope>
 
@@ -1330,50 +1230,14 @@ function ChatPage() {
                   }}
                 />
               ) : null}
-              {lampiran.length > 0 || mengunggah ? (
-                <div className="flex flex-wrap items-center gap-2">
-                  {lampiran.map((l) => (
-                    <span
-                      key={l.id}
-                      className="flex items-center gap-1.5 rounded-control border border-subtle px-2 py-1 text-12 text-secondary"
-                    >
-                      <span className="max-w-40 truncate">{l.nama}</span>
-                      <span className="text-tertiary">{ukuranTerbaca(l.ukuran)}</span>
-                      <button
-                        type="button"
-                        data-sentuh-lega
-                        onClick={() => buangLampiran(l.id)}
-                        aria-label={t("chat_ui.remove_named", { name: l.nama })}
-                        className="-m-1.5 rounded-button p-1.5 text-tertiary hover:text-primary"
-                      >
-                        <X className="size-3" />
-                      </button>
-                    </span>
-                  ))}
-                  {/* Berkas yang masih naik: nama + kemajuan. Tidak bisa dibatalkan
-                      di tengah jalan; sesudah selesai ia jadi chip biasa yang bisa dibuang. */}
-                  {sedangNaik.map((n) => (
-                    <span
-                      key={n.kunci}
-                      className="relative flex items-center gap-1.5 overflow-hidden rounded-control border border-subtle px-2 py-1 text-12 text-tertiary"
-                    >
-                      <span
-                        aria-hidden
-                        className="absolute inset-y-0 left-0 bg-accent-primary/10 transition-[width]"
-                        style={{ width: `${n.persen}%` }}
-                      />
-                      <span className="relative max-w-40 truncate">{n.nama}</span>
-                      <span className="relative tabular-nums">{n.persen}%</span>
-                      <progress
-                        className="sr-only"
-                        max={100}
-                        value={n.persen}
-                        aria-label={t("chatux_kelola_ui.uploading_named", { name: n.nama })}
-                      />
-                    </span>
-                  ))}
-                </div>
-              ) : null}
+              <DaftarUnggahan
+                siap={lampiran}
+                naik={unggahan.naik}
+                gagal={unggahan.gagal}
+                onBuang={unggahan.buang}
+                onUlangi={unggahan.ulangi}
+                onBuangGagal={unggahan.buangGagal}
+              />
               {/* Draf hidup di KotakTulis supaya mengetik tidak merender ulang
                   seluruh halaman (daftar orang dan semua gelembung pesan). */}
               <KotakTulis
@@ -1396,7 +1260,7 @@ function ChatPage() {
                 }}
                 onTempelBerkas={(berkas) => void tambahLampiran(berkas)}
                 sebelumTulis={
-                  <AttachButton onFiles={(berkas) => void tambahLampiran(berkas)} disabled={mengunggah} size="xl" />
+                  <TombolLampiran onFiles={(berkas) => void tambahLampiran(berkas)} disabled={mengunggah} />
                 }
               />
             </div>
