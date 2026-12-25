@@ -1,5 +1,17 @@
 import { INTERACTION_GLYPH, type LobbyInteraction, type LobbyOnline } from "@plaza/contracts";
-import { Sparkles, WalletCards, X } from "lucide-react";
+import {
+  Backpack,
+  Footprints,
+  Hand,
+  Sparkles,
+  TrainFront,
+  UserRoundCheck,
+  UserRoundPlus,
+  Video,
+  VideoOff,
+  WalletCards,
+  X,
+} from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { StyledName, TitleLine, stylesOf, usePeopleStyles } from "../../../components/cosmetics";
 import { Button } from "../../../components/ui/button";
@@ -76,24 +88,37 @@ type Tile = { act: TogetherAct; glyph: ReactNode; label: string; title: string; 
 function togetherTiles(name: string, t: Together): Tile[] {
   const tiles: Tile[] = [
     t.following
-      ? { act: "unfollow", glyph: "✋", label: "Stop", title: `Stop following ${name}`, on: true }
-      : { act: "follow", glyph: "👣", label: "Follow", title: `Follow ${name}`, on: !t.carrying },
+      ? { act: "unfollow", glyph: <Hand />, label: "Stop", title: `Stop following ${name}`, on: true }
+      : { act: "follow", glyph: <Footprints />, label: "Follow", title: `Follow ${name}`, on: !t.carrying },
     t.followsYou
-      ? { act: "follow_me", glyph: "🚶", label: "With you", title: `${name} already follows you`, on: false }
-      : { act: "follow_me", glyph: "🫴", label: "Follow me", title: `Ask ${name} to follow you`, on: !t.carrying },
+      ? {
+          act: "follow_me",
+          glyph: <UserRoundCheck />,
+          label: "With you",
+          title: `${name} already follows you`,
+          on: false,
+        }
+      : {
+          act: "follow_me",
+          glyph: <UserRoundPlus />,
+          label: "Follow me",
+          title: `Ask ${name} to follow you`,
+          on: !t.carrying,
+        },
     t.carrying
       ? t.carriesYou
-        ? { act: "end_ride", glyph: "🎒", label: "Hop off", title: `Hop off ${name}'s back`, on: true }
-        : { act: "end_ride", glyph: "🎒", label: "Put down", title: `Put ${name} down`, on: true }
-      : { act: "carry", glyph: "🎒", label: "Carry", title: `Offer to carry ${name}`, on: t.canCarry },
+        ? { act: "end_ride", glyph: <Backpack />, label: "Hop off", title: `Hop off ${name}'s back`, on: true }
+        : { act: "end_ride", glyph: <Backpack />, label: "Put down", title: `Put ${name} down`, on: true }
+      : { act: "carry", glyph: <Backpack />, label: "Carry", title: `Offer to carry ${name}`, on: t.canCarry },
   ];
   if (t.watched !== undefined)
     tiles.push(
       t.watched
-        ? { act: "unwatch", glyph: "🎥", label: "Camera off", title: `Take the camera off ${name}`, on: true }
-        : { act: "watch", glyph: "🎥", label: "Camera", title: `Follow ${name} with the camera`, on: true },
+        ? { act: "unwatch", glyph: <VideoOff />, label: "Camera off", title: `Take the camera off ${name}`, on: true }
+        : { act: "watch", glyph: <Video />, label: "Camera", title: `Follow ${name} with the camera`, on: true },
     );
-  if (t.train) tiles.push({ act: "join_train", glyph: "🚂", label: "Join train", title: "Join the train", on: true });
+  if (t.train)
+    tiles.push({ act: "join_train", glyph: <TrainFront />, label: "Join train", title: "Join the train", on: true });
   if (t.item)
     tiles.push({
       act: "show_item",
@@ -262,7 +287,7 @@ export function PersonCard({
               disabled={(!canInteract && act !== "watch" && act !== "unwatch") || !on}
               onClick={() => together.onAct(act)}
             >
-              <span aria-hidden className="text-20 leading-6">
+              <span aria-hidden className="grid h-6 place-items-center [&_svg]:size-5">
                 {glyph}
               </span>
               <span>{label}</span>

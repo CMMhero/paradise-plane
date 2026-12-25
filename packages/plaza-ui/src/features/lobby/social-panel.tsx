@@ -118,7 +118,7 @@ export function SocialPanel({
           </Button>
         </Hint>
       </div>
-      <TabsContent value="chat" className={cn("min-h-0 flex-1 gap-0", compact ? "p-2" : "p-3")}>
+      <TabsContent value="chat" className="min-h-0 flex-1 gap-0">
         {chat}
       </TabsContent>
       {messages && (

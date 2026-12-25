@@ -15,7 +15,7 @@ import {
 } from "../lib/sap-lab-api";
 import { ACHIEVEMENTS_KEY } from "../lib/streaks-api";
 
-export const useSapDaily = () => useQuery({ queryKey: SAP_DAILY_KEY, queryFn: fetchSapDaily });
+export const useSapDaily = (enabled = true) => useQuery({ queryKey: SAP_DAILY_KEY, queryFn: fetchSapDaily, enabled });
 export const useSapProgress = () => useQuery({ queryKey: SAP_PROGRESS_KEY, queryFn: fetchSapProgress });
 
 /** Sends one Daily answer and puts the returned card in the cache. A finished day may have earned a badge. */

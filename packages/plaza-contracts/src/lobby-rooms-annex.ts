@@ -57,8 +57,9 @@ export const ANNEX_ROOMS: readonly LobbyRoomDef[] = [
     walk: SERVER_WALK,
     spawn: { x: 80, y: 220, w: 100, h: 40 },
     // Level 1, through the office's right wall; the cage door lines up with it.
-    doors: [sideDoor("office", "left", SERVER_WALK, 300)],
-    seats: [],
+    doors: [sideDoor("office", "left", SERVER_WALK, 160)],
+    // v2.48: the operator's chair at the console.
+    seats: [{ id: "operator-1", x: 141, y: 568, kind: "chair", facing: "up", staff: true }],
     areas: [],
     objects: [
       ...serverRacks(),
@@ -92,17 +93,6 @@ export const ANNEX_ROOMS: readonly LobbyRoomDef[] = [
       // Left of the fire suppression panel (the gas cylinder hangs at the right end of the wall).
       lightSwitch(912, { x: 912, y: 150 }),
     ],
-    blocks: [
-      ...SERVER_RACKS.map(({ x, y }) => ({ x, y, w: SERVER_RACK_SIZE.w, h: SERVER_RACK_SIZE.h })),
-      // The glass: the cage's left wall either side of its door, and its front.
-      { x: SERVER_CAGE.x, y: 124, w: 10, h: SERVER_CAGE.doorY0 - 124 },
-      { x: SERVER_CAGE.x, y: SERVER_CAGE.doorY1, w: 10, h: SERVER_CAGE.frontY - SERVER_CAGE.doorY1 },
-      { x: SERVER_CAGE.x, y: SERVER_CAGE.frontY, w: SERVER_CAGE.right - SERVER_CAGE.x, h: 10 },
-      // The cooling unit and the UPS on the cage's right.
-      { x: 960, y: 400, w: 84, h: 160 },
-      // The console desk.
-      { x: 56, y: 496, w: 170, h: 44 },
-    ],
     pomodoro: false,
   },
   {
@@ -117,7 +107,8 @@ export const ANNEX_ROOMS: readonly LobbyRoomDef[] = [
     spawn: { x: 960, y: 560, w: 80, h: 40 },
     // Ground floor, through the warehouse's left wall.
     doors: [sideDoor("warehouse", "right", ARCHIVE_WALK, 420)],
-    seats: [],
+    // v2.48: the orange chair at the folder table.
+    seats: [{ id: "folders-1", x: 838, y: 602, kind: "chair", facing: "left" }],
     areas: [],
     objects: [
       // The whole bank down to its crank wheels: turning one opens a new aisle for everyone (a `prop`
@@ -144,16 +135,6 @@ export const ANNEX_ROOMS: readonly LobbyRoomDef[] = [
       wallClock("clock", 900, 50, 150),
       // Left of the retention notice.
       lightSwitch(620, { x: 640, y: 160 }),
-    ],
-    blocks: [
-      ARCHIVE_SHELVING,
-      // The index desk.
-      { x: 820, y: 200, w: 150, h: 46 },
-      // Archive boxes stacked along the right wall and in its bottom corner.
-      { x: 1000, y: 130, w: 110, h: 270 },
-      { x: 900, y: 620, w: 210, h: 110 },
-      // The folder table.
-      { x: 660, y: 560, w: 150, h: 70 },
     ],
     pomodoro: false,
   },

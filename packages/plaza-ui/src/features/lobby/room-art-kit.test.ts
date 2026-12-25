@@ -43,8 +43,8 @@ describe("cutawayPrint", () => {
   });
 });
 
-describe("colour maths", () => {
-  test("shade lightens and darkens within range, and leaves non-hex colours alone", () => {
+describe("color maths", () => {
+  test("shade lightens and darkens within range, and leaves non-hex colors alone", () => {
     expect(shade("#808080", 0.1)).toBe("#9a9a9a");
     expect(shade("#808080", -0.2)).toBe("#4d4d4d");
     expect(shade("#ffffff", 0.5)).toBe("#ffffff");

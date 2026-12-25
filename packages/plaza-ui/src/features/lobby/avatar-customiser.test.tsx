@@ -156,10 +156,10 @@ test("every tab renders its choosers", async () => {
   expect(tabs).toEqual(["Looks", "Body", "Face", "Hair", "Clothes", "Wear", "Pet", "Talk", "Styles"]);
   const expected: Record<string, string[]> = {
     Looks: ["Your look before", "Saved looks (0/8)", "Outfits", "Recently used"],
-    Body: ["Colour", "Skin tone", "Head", "Ears"],
-    Face: ["Eyes", "Eye colour", "Eyebrows", "Nose", "Mouth", "Face extras", "Facial hair"],
-    Hair: ["Style", "Hair colour"],
-    Clothes: ["Top", "Top colour", "Pants", "Pants colour", "Shoes", "Shoe colour"],
+    Body: ["Color", "Skin tone", "Head", "Ears"],
+    Face: ["Eyes", "Eye color", "Eyebrows", "Nose", "Mouth", "Face extras", "Facial hair"],
+    Hair: ["Style", "Hair color"],
+    Clothes: ["Top", "Top color", "Pants", "Pants color", "Shoes", "Shoe color"],
     Wear: ["Hat", "Glasses", "Face mask", "Extra", "Aura"],
     Pet: ["Pet"],
     Talk: ["Chat bubble", "Arrive"],
@@ -420,7 +420,7 @@ test("the old mask extra opens in the mask slot, saves nothing by itself, and co
   saveAvatar.mockClear();
   const { host, openTab, choose, flush, unmount } = await render({ ...DEFAULT_AVATAR, extra: "mask" });
   await openTab("Wear");
-  expect(legends(host)).toEqual(["Hat", "Glasses", "Face mask", "Mask colour", "Extra", "Aura"]);
+  expect(legends(host)).toEqual(["Hat", "Glasses", "Face mask", "Mask color", "Extra", "Aura"]);
   await flush();
   expect(saveAvatar).not.toHaveBeenCalled();
   await choose("Face mask", "None");
@@ -517,9 +517,9 @@ test("locked parts show a lock and their level, explain themselves and do not ch
 test("any hair, eye and outfit hue is open from the start", async () => {
   const { host, openTab, unmount } = await render(DEFAULT_AVATAR, LEVEL_ONE);
   for (const [tab, label] of [
-    ["Hair", "Hair colour: custom hue"],
-    ["Face", "Eye colour: custom hue"],
-    ["Clothes", "Top colour: custom hue"],
+    ["Hair", "Hair color: custom hue"],
+    ["Face", "Eye color: custom hue"],
+    ["Clothes", "Top color: custom hue"],
   ] as const) {
     await openTab(tab);
     expect(host.textContent).not.toContain("Custom from level");
@@ -605,7 +605,7 @@ test("the unlock toast names what a level opened, once", async () => {
   const { unlockToastText } = await import("./unlock-toaster");
   expect(unlockToastText(1, 1)).toBeNull();
   expect(unlockToastText(5, 4)).toBeNull();
-  expect(unlockToastText(21, 22)).toBe("Crown hat");
+  expect(unlockToastText(21, 22)).toBe("Neon jacket outfit, Crown hat, Cloud steps shoes");
   expect(unlockToastText(1, 3)).toMatch(/ and \d+ more$/);
 });
 
@@ -631,7 +631,7 @@ test("the mouse over a choice tries it on: no draft, no undo, no save; leaving b
   const steps: [string, string, string][] = [
     ["Hair", "Style", "Bob"],
     ["Clothes", "Top", "Hoodie"],
-    ["Body", "Colour", COLOR_NAMES[LOBBY_COLORS[4]!]],
+    ["Body", "Color", COLOR_NAMES[LOBBY_COLORS[4]!]],
     ["Pet", "Pet", "Cat"],
     ["Wear", "Aura", "Ripples"],
     ["Talk", "Arrive", "Poof"],

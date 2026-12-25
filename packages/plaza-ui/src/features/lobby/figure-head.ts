@@ -12,6 +12,7 @@ import type {
 } from "@plaza/contracts";
 import { alpha, ball, lighten, lum, shade } from "./figure-kit";
 import { PACK_BROWS, PACK_CHEEKS, PACK_EYES, PACK_HAIR, PACK_MOUTHS } from "./figure-head-packs";
+import { LIVE_HAIR_STILL } from "./figure-livelooks";
 import { MORE_HAIR } from "./figure-more";
 import { LOOK46_HAIR } from "./figure-more-looks";
 import { OFFICE_BROWS, OFFICE_CHEEKS, OFFICE_EYES, OFFICE_HAIR, OFFICE_MOUTHS, officeBeards } from "./figure-office";
@@ -307,8 +308,13 @@ function capHair(c: Ctx, st: HairStyle, h: Hair) {
     // From behind: the whole back of the head, down to the nape, with a whorl at the crown.
     const y = st.nape * r;
     c.beginPath();
-    c.moveTo(-r * 3, y);
-    c.quadraticCurveTo(0, y + r * 0.28, r * 3, y);
+    // Short hair is cut higher by the ears and lowest in the middle; long hair falls level.
+    const up = st.nape < 0.7 ? 0.3 : 0;
+    c.moveTo(-r * 3, y - r * up);
+    c.lineTo(-r * 1.1, y - r * up);
+    c.quadraticCurveTo(-r * 0.55, y + r * 0.2, 0, y + r * 0.2);
+    c.quadraticCurveTo(r * 0.55, y + r * 0.2, r * 1.1, y - r * up);
+    c.lineTo(r * 3, y - r * up);
     c.lineTo(r * 3, -r * 3);
     c.lineTo(-r * 3, -r * 3);
     c.closePath();
@@ -923,6 +929,7 @@ export const HAIR: Record<Exclude<LobbyHair, "none">, HairStyle> = {
   ...MORE_HAIR,
   ...LOOK46_HAIR,
   ...OFFICE_HAIR,
+  ...LIVE_HAIR_STILL,
   buzz: {
     line: sym(0.95, -0.12, 0.78, -0.46, 0.4, -0.62, 0, -0.64),
     nape: 0.42,

@@ -50,7 +50,7 @@ test("the room paints: fifteen sajadah under the fifteen seats, in both builds, 
     const calls: Parameters<typeof recordingPaint>[0] = [];
     paintMusholla(recordingPaint(calls, rich), musholla);
     expect(calls.length, `rich ${rich}`).toBeGreaterThan(20);
-    for (const seat of musholla.seats) {
+    for (const seat of musholla.seats.filter((one) => one.id.startsWith("rug-"))) {
       // The rug under the seat: a 44 x 88 box that holds the seat's point.
       const rug = calls.find(
         (c) =>

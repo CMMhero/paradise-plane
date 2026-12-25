@@ -5,6 +5,8 @@
  * surface and layer tokens sit close together). A plate never relies on its fill alone to stand out.
  */
 .pz-profile-tray {
+  /* Round the plates (0.75rem) by the tray's own padding: p-2.5, from sm p-3. */
+  border-radius: 1.375rem;
   --pz-tint: var(--pz-accent, var(--bg-accent-primary));
   --pz-ring: color-mix(in oklch, var(--txt-primary) 10%, transparent);
   background-color: color-mix(
@@ -22,6 +24,12 @@
     0 1px 2px color-mix(in oklch, var(--txt-primary) 8%, transparent),
     0 8px 20px -10px color-mix(in oklch, var(--txt-primary) 22%, transparent),
     inset 0 1px 0 oklch(1 0 0 / 70%);
+}
+
+@media (min-width: 40rem) {
+  .pz-profile-tray {
+    border-radius: 1.5rem;
+  }
 }
 
 :where([data-theme*="dark"]) .pz-profile-tray {

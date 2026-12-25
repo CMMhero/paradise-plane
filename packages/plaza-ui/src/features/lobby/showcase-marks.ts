@@ -50,8 +50,8 @@ export function showcaseMark(item: Pick<ShowcaseItem, "kind" | "ref" | "tone">):
 // ---------------------------------------------------------------------------------------------
 
 /** The chips are about 16 room units across; this stays sharp at the closest zoom on a dense screen. */
-const CHIP_PX = 128;
-const chips = new Lru<CanvasImageSource | null>(160);
+const CHIP_PX = 256;
+const chips = new Lru<CanvasImageSource | null>(120);
 
 /** An SVG as a bitmap, once: drawing the image itself would make the browser rasterise it every frame. */
 function rasterise(key: string, svg: string) {

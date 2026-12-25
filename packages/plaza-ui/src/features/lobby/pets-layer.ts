@@ -1,7 +1,8 @@
-import { freeSpot, type LobbyRoomDef, type Point, type SeasonId } from "@plaza/contracts";
+import { forFeet, freeSpot, SOLE, type LobbyRoomDef, type Point, type SeasonId } from "@plaza/contracts";
 import { seasonIn } from "./season-decor";
 import { angleDiff, clampDt, follower, followTo, speedOf, type Follower } from "./ease";
 import type { DrawPerson } from "./lobby-draw";
+import { detour, goRound, type Detour } from "./npc-way";
 import {
   clearLine,
   createPetState,
@@ -151,6 +152,8 @@ export type PetFrame = {
 /** What a pet is up to: its scheduled day, or something about a person. */
 type Mode = "day" | "pat" | "refuse" | "trot" | "sit";
 
+/** From the middle of a pet to the shoes it goes round. */
+const CLEAR = 24;
 const ownFeet = new Float64Array(12);
 
 type Slot = {
@@ -160,6 +163,8 @@ type Slot = {
   draw: PetDraw;
   /** The offset from the scheduled spot (following someone): a critically damped follower, so it never kinks. */
   off: Follower;
+  /** Its steps round somebody standing in its way (npc-way.ts). */
+  way: Detour;
   /** Trotting over to its wanted spot (with hysteresis, so the gait does not flicker at the ends). */
   trotting: boolean;
   /** Where it points while it does something about a person, radians. */
@@ -197,6 +202,8 @@ export type ViewRect = { x0: number; y0: number; x1: number; y1: number };
 export class PetLayer {
   readonly frameData: PetFrame;
   private readonly slots: Slot[];
+  /** Where people who are up have their feet, this frame. */
+  private readonly shoes: Point[] = [];
   private pending: { id: string; target: Point } | null = null;
   readonly room: LobbyRoomDef;
 
@@ -228,6 +235,7 @@ export class PetLayer {
         ballHeld: 0,
       },
       off: follower(),
+      way: detour(),
       trotting: false,
       heading: 0,
       strides: 0,
@@ -283,6 +291,8 @@ export class PetLayer {
     // A tab that slept wakes up where the clock says, with nothing left over from before.
     const woke = !(input.dtMs < 1_000);
     const dt = dtMs / 1000;
+    this.shoes.length = 0;
+    for (const { pos, entry } of people) if (entry.person.seat === null) this.shoes.push({ x: pos.x, y: pos.y + SOLE });
     for (const slot of this.slots) {
       const { pet, state: s, draw: d } = slot;
       const cfg = FOLLOW[pet.species];
@@ -302,6 +312,9 @@ export class PetLayer {
         petStateAt(pet, t - slot.lag, s);
       }
       this.budge(slot, taken, dt, reducedMotion || woke);
+      if (reducedMotion || woke) slot.way = detour();
+      else if (s.pose === "walk" || s.pose === "run" || slot.way.side !== 0)
+        goRound(slot.way, forFeet(this.room), s, this.shoes, CLEAR, dt, s);
 
       let tx = 0;
       let ty = 0;
@@ -523,8 +536,12 @@ export class PetLayer {
       for (let i = 0; i < 12; i++) feet[i] = feet[i]! + (ownFeet[i]! - feet[i]!) * easeInOutSine(k);
       shuffleFeet(feet, slot.turn.x, clamp01(Math.abs(slot.turn.v) / 3) * (1 - slot.trot.x));
       const pace = speedOf(slot.off);
-      if (pace > 0.01 && slot.trot.x > 0)
+      if (pace > 0.01 && slot.trot.x > 0) {
+        motion.pace = Math.max(motion.pace, slot.trot.x);
+        motion.cycles = slot.strides;
+        motion.run = 0;
         trotFeet(pet, feet, slot.strides, slot.off.vx / pace, slot.off.vy / pace, slot.trot.x);
+      }
     }
 
     // The head follows whoever is near, unless it is busy, asleep or on its way somewhere.

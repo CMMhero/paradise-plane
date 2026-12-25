@@ -20,7 +20,7 @@ describe("TcgCard", () => {
     expect(html).toContain("/public/cards/art/gate-valve-duplex.webp");
     expect(html).toContain("Shut-Off");
     expect(html).toContain("Handwheel");
-    expect(html).toContain("favourite");
+    expect(html).toContain("favorite");
     expect(html).toContain("131/412");
     expect(html).toContain("1st");
   });

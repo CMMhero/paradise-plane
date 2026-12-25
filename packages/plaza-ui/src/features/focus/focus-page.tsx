@@ -28,7 +28,7 @@ export function FocusPage({ aside }: { aside?: ReactNode }) {
   const status = query.isError ? (
     <LoadError onRetry={() => void query.refetch()}>The timer did not load.</LoadError>
   ) : (
-    <LoadingBlocks count={1} className="h-56" />
+    <LoadingBlocks count={1} className="h-104" />
   );
   const settingsKey = me
     ? `${me.settings.focus_min}-${me.settings.break_min}-${me.settings.long_break_min}-${me.settings.rounds}`

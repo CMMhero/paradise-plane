@@ -3,6 +3,7 @@ import { SERIES_2_COLLECTIONS } from "./cards-series2.ts";
 import { SERIES_4_COLLECTIONS } from "./cards-series4.ts";
 import { SERIES_5_COLLECTIONS } from "./cards-series5.ts";
 import { SERIES_6_COLLECTIONS } from "./cards-series6.ts";
+import { SERIES_7_COLLECTIONS } from "./cards-series7.ts";
 import { ITEM_PACK_NAMES, packOf, type ItemPackKind } from "./item-pack-pool.ts";
 import { SEASON_IDS, type SeasonId } from "./seasons.ts";
 
@@ -128,6 +129,14 @@ export const CARD_COUNTS = {
   museum: 200,
 } as const;
 
+/**
+ * What a finished quest of Pipo's opens (2.48). Kept as an achievement code so older browsers read the rule; the
+ * server adds the codes of a person's finished quests to the badges they hold (`collection/context.ts`).
+ */
+export const questCode = (pet: string): string => `quest-${pet}`;
+export const QUESTS_LABEL = "Pipo's quests";
+export const isQuestCode = (code: string): boolean => code.startsWith("quest-");
+
 /** Rule shorthands, so tables read like the requirement they state. */
 export const rule = {
   always: (): UnlockRule => ({ kind: "always" }),
@@ -231,6 +240,7 @@ const COLLECTION_NAME = new Map<string, string>(
     ...SERIES_4_COLLECTIONS,
     ...SERIES_5_COLLECTIONS,
     ...SERIES_6_COLLECTIONS,
+    ...SERIES_7_COLLECTIONS,
   ].map((c) => [c.id, c.name]),
 );
 
@@ -256,7 +266,7 @@ export function ruleLabel(
     case "level":
       return `Level ${r.level}`;
     case "achievement":
-      return `Achievement: ${achievementName(r.code)}`;
+      return isQuestCode(r.code) ? QUESTS_LABEL : `Achievement: ${achievementName(r.code)}`;
     case "cards_owned":
       return ctx?.cardsOwned === undefined
         ? `Collect ${r.count} cards`

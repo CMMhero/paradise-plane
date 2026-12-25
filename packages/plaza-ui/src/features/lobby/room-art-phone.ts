@@ -1,4 +1,5 @@
 import type { RoomObject } from "@plaza/contracts";
+import { facesAway } from "./desk-side";
 import type { Paint } from "./room-art-kit";
 
 /**
@@ -15,10 +16,32 @@ type Painter = (p: Paint, o: RoomObject) => void;
 export const CRADLE = { x: 1.5, y: 1.2, w: 12.5, h: 5 } as const;
 /** The call light, relative to the phone's corner. */
 export const CALL_LIGHT = { x: 19.4, y: 6.2 } as const;
+/** The same two for a phone turned to a sitter who faces us: the handset is at their left, on our right. */
+export const cradleX = (o: RoomObject): number => (facesAway(o) ? o.w - CRADLE.x - CRADLE.w : CRADLE.x);
+export const callLightX = (o: RoomObject): number => (facesAway(o) ? o.w - CALL_LIGHT.x : CALL_LIGHT.x);
+
+/** Seen from behind: the raised back of the wedge with its sockets, over it the cradle and the back of the display. */
+function phoneBack(p: Paint, o: RoomObject) {
+  const { x, y, w, h } = o;
+  p.box(x + 0.5, y + 3.5, w - 1, h - 3.5, "#1f2227", [2.5, 2.5, 3, 3]);
+  p.box(x + 0.5, y + 3.5, w - 2, h - 5, "#3a3f47", [2.5, 2.5, 3, 2]);
+  // The top face, running away from us.
+  p.box(x + 1.5, y + 3.8, w - 3, 3.6, "#565c66", 1.4);
+  p.box(x + cradleX(o) + 0.5, y + 4.4, CRADLE.w - 1, 2.8, "#1a1d21", 1.2);
+  // The display stands up at an angle: its housing from behind.
+  p.box(x + 2, y + 1.8, 6.4, 3.4, "#2a2e34", 0.9);
+  p.box(x + 2, y + 1.8, 5.8, 2.8, "#4a5058", 0.9);
+  // The back wall: two sockets, vents, a sticker.
+  p.box(x + 3.4, y + 10, 2.4, 2, "#15171a", 0.4);
+  p.box(x + 6.8, y + 10, 2.4, 2, "#15171a", 0.4);
+  for (let i = 0; i < 4; i++) p.box(x + 12.2 + i * 1.7, y + 9.6, 0.8, 3, "#24282d", 0.4);
+  p.ellipse(x + callLightX(o), y + CALL_LIGHT.y, 0.9, 0.9, "#5a3a3a");
+}
 
 const deskPhone: Painter = (p, o) => {
   const { x, y, w, h } = o;
   p.contact(x + w / 2, y + h - 0.5, w * 0.55, 2.4, 0.32);
+  if (facesAway(o)) return phoneBack(p, o);
   // The body: a low wedge, darker at the front.
   p.box(x + 0.5, y + 3.5, w - 1, h - 3.5, { v: ["#4d535c", "#33373e", "#1f2227"] }, [3.5, 3.5, 2.5, 2.5], 1);
   // The sloped top face.

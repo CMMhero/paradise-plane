@@ -1,7 +1,7 @@
 import { partsOpenedAt } from "@plaza/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { Toast } from "radix-ui";
-import { TOAST_ROOT_CLASS, ToastStackViewport } from "../../components/ui/toast-stack";
+import { StackToast, ToastStackViewport } from "../../components/ui/toast-stack";
 import { useEffect, useRef, useState } from "react";
 import { ItemPreview } from "../../pages/collection/item-preview";
 import { partLabel } from "./avatar-parts";
@@ -87,12 +87,9 @@ export function UnlockToaster() {
   return (
     <Toast.Provider swipeDirection="right" duration={9000}>
       {toasts.map((toast) => (
-        <Toast.Root
+        <StackToast
           key={toast.level}
-          onOpenChange={(open) => {
-            if (!open) setToasts((current) => current.filter((item) => item.level !== toast.level));
-          }}
-          className={TOAST_ROOT_CLASS}
+          onGone={() => setToasts((current) => current.filter((item) => item.level !== toast.level))}
         >
           <span
             className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-lg bg-accent-primary/10 pointer-coarse:size-10"
@@ -108,7 +105,7 @@ export function UnlockToaster() {
               Level {toast.level}: {toast.text}
             </Toast.Description>
           </div>
-        </Toast.Root>
+        </StackToast>
       ))}
       <ToastStackViewport order={4} />
     </Toast.Provider>

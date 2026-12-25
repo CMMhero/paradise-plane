@@ -1,7 +1,7 @@
 import type { EarnedBadge } from "@plaza/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { Toast } from "radix-ui";
-import { TOAST_ROOT_CLASS, ToastStackViewport } from "../ui/toast-stack";
+import { StackToast, ToastStackViewport } from "../ui/toast-stack";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { ACHIEVEMENTS_KEY, fetchAchievements, postSeen, TIER_LABEL } from "../../lib/streaks-api";
@@ -62,7 +62,7 @@ export function BadgeToaster() {
         const { title, text } = wordsFor(badges);
         const drop = () => setQueue((current) => current.filter((item) => item.id !== id));
         return (
-          <Toast.Root key={id} onOpenChange={(open) => !open && drop()} className={TOAST_ROOT_CLASS}>
+          <StackToast key={id} onGone={drop}>
             <span className="flex shrink-0 items-center -space-x-4" aria-hidden>
               {badges.slice(0, NAMED).map((badge) => (
                 <Medal
@@ -82,12 +82,10 @@ export function BadgeToaster() {
             </div>
             <Toast.Action altText="See it in your Collection's Awards" asChild>
               <Button asChild size="sm" variant="outline">
-                <Link to={href(AWARDS_HREF)} onClick={drop}>
-                  See {badges.length > 1 ? "them" : "it"}
-                </Link>
+                <Link to={href(AWARDS_HREF)}>See {badges.length > 1 ? "them" : "it"}</Link>
               </Button>
             </Toast.Action>
-          </Toast.Root>
+          </StackToast>
         );
       })}
       <ToastStackViewport order={3} />

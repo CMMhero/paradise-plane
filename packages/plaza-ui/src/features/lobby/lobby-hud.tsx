@@ -8,6 +8,7 @@ import { mmss } from "../common/time";
 import { useNow } from "../common/use-now";
 import type { PanStore, ZoomStore } from "./camera";
 import type { LinkQuality } from "./lobby-session";
+import { LineToast } from "./line-toast";
 import { RoomControl, type RoomControlProps } from "./room-control";
 import { withKey } from "./shortcuts";
 import { overlayButton, RecenterButton, ZoomControls } from "./zoom-controls";
@@ -25,7 +26,7 @@ function RoomClock() {
       role="timer"
       aria-label={`Room ${clock.phase}, ${mmss(Math.ceil((clock.endsAt - now) / 1000))} left`}
     >
-      {clock.phase === "focus" ? "🍅 Room focus" : "☕ Room break"}{" "}
+      {clock.phase === "focus" ? "Room focus" : "Room break"}{" "}
       <span className="tabular-nums">{mmss(Math.ceil((clock.endsAt - now) / 1000))}</span>
     </span>
   );
@@ -53,6 +54,8 @@ export type HudProps = {
   rooms: Pick<RoomControlProps, "open" | "onToggle" | "minimap" | "startFolded">;
   /** A line about what just happened, such as someone high-fiving you. */
   toast: string | null;
+  /** Puts the line away; without it the line says how things are and stays. */
+  onDismissToast?: (() => void) | undefined;
   /** The status pill (command-chips.tsx), docked under the room control: "Following Ana", a question. */
   chips?: ReactNode;
   /** The toast goes under the top row instead of over the bar: a phone's thumbs and figure are down there. */
@@ -72,9 +75,13 @@ export type HudProps = {
 export function LobbyHud(props: HudProps) {
   const { room } = props;
   const toast = props.toast && (
-    <p role="status" className={cn(chip, "max-w-full text-center text-balance")}>
-      {props.toast}
-    </p>
+    <LineToast
+      key={props.toast}
+      text={props.toast}
+      onDismiss={props.onDismissToast}
+      onTop={props.toastOnTop ?? false}
+      className={chip}
+    />
   );
 
   return (
@@ -129,7 +136,9 @@ export function LobbyHud(props: HudProps) {
               )}
               {props.todayBlocks !== null && props.todayBlocks > 0 && (
                 <Hint label="Focus blocks finished today">
-                  <span className={chip}>🍅 × {props.todayBlocks}</span>
+                  <span className={chip}>
+                    {props.todayBlocks} focus {props.todayBlocks === 1 ? "block" : "blocks"}
+                  </span>
                 </Hint>
               )}
               {room.pomodoro && <RoomClock />}

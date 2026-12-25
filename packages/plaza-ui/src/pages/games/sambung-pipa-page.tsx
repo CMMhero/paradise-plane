@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { GamePageFrame } from "../../components/games/game-page-frame";
 import { ResultDialog } from "../../components/games/result-dialog";
 import { SambungPipaGrid } from "../../components/games/sambung-pipa";
+import { useLater } from "../../components/games/use-later";
 import { Button } from "../../components/ui/button";
 import { Hint } from "../../components/ui/tooltip";
 import { useGame, useGameMove } from "../../hooks/use-games";
@@ -42,6 +43,7 @@ export function SambungPipaPage() {
   const today = card?.today;
   const [taps, setTaps] = useState<number[]>([]);
   const [resultOpen, setResultOpen] = useState(false);
+  const later = useLater();
   const [notice, setNotice] = useState<string | null>(null);
 
   const date = today?.date;
@@ -70,7 +72,8 @@ export function SambungPipaPage() {
       {
         onSuccess: () => {
           writeTaps(date, null);
-          setResultOpen(true);
+          // The water runs through first.
+          later(() => setResultOpen(true), 1100);
         },
         onError: (failure) => {
           setNotice(refusalText(failure, "Not accepted. Try again."));
@@ -95,7 +98,13 @@ export function SambungPipaPage() {
   const unsent = Boolean(today && board?.connected && !won && !move.isPending);
 
   return (
-    <GamePageFrame title="Sambung Pipa" number={today?.number} error={error} onRetry={() => void refetch()}>
+    <GamePageFrame
+      game="sambung-pipa"
+      title="Sambung Pipa"
+      number={today?.number}
+      error={error}
+      onRetry={() => void refetch()}
+    >
       {today && board && (
         <div className="flex flex-col items-center gap-4">
           <Hint label="Tap a piece to turn it. Connect the tank to the valve. Par is a guide, not a limit.">
@@ -138,6 +147,7 @@ export function SambungPipaPage() {
           {card && today.share && (
             <ResultDialog
               open={resultOpen}
+              won={today.status === "won"}
               onOpenChange={setResultOpen}
               title={`Connected in ${shown.length} turns`}
               summary={

@@ -116,6 +116,23 @@ describe("seasonPlan", { timeout: 120_000 }, () => {
       }
   });
 
+  test("the main lobby's tree stands by the glass front, off the stairs' floor, and only at Christmas", () => {
+    const room = LOBBY_ROOMS.find(({ id }) => id === "hallway")!;
+    const stairs = { x: 14, y: 566, w: 530, h: 170 };
+    for (const season of SEASON_IDS) {
+      const plan = seasonPlan(room, season);
+      const trees = plan.items.filter(({ prop }) => prop === "tree");
+      expect(trees, season).toHaveLength(season === "christmas" ? 1 : 0);
+      for (const tree of trees) {
+        expect(tree).toMatchObject({ x: 780, y: 729, variant: 1 });
+        expect(overlaps(boundsOf(tree), stairs)).toBe(false);
+      }
+      // Every floor prop of the season still finds its place.
+      for (const prop of new Set(decorIn(room, season).stand))
+        expect(plan.items.filter((it) => it.prop === prop).length, `${season} ${prop}`).toBeGreaterThan(0);
+    }
+  });
+
   test("the same room and season always plan the same", () => {
     const room = LOBBY_ROOMS[1]!;
     const a = JSON.stringify(seasonPlan(room, "imlek"));
@@ -142,9 +159,9 @@ describe("paintSeasonDecor", () => {
       const out = paintSeasonDecor(room, season, from) as unknown as ReturnType<typeof fakeCanvas>;
       expect(out).not.toBe(from);
       expect(out.width).toBe(from.width);
-      // More furniture leaves less floor to scatter on; it only has to paint something real.
+      // More furniture and wall things leave less room for decor; it only has to paint something real.
       // Its soft shadows are sprites (light-cast.ts), so copies count too.
-      expect(out.ctx!.calls.fill + out.ctx!.calls.drawImage, season).toBeGreaterThanOrEqual(20);
+      expect(out.ctx!.calls.fill + out.ctx!.calls.drawImage, season).toBeGreaterThanOrEqual(12);
     }
   });
 
@@ -192,6 +209,15 @@ describe("the musholla keeps only its own days", () => {
       const drawn = ctx.calls.fill + ctx.calls.fillRect + ctx.calls.drawImage;
       expect(drawn > 0).toBe(belongs);
     });
+});
+
+test("nothing ever stands on the fire stairs' landings", () => {
+  const stairs = LOBBY_ROOMS.find((room) => room.id === "stairwell")!;
+  for (const season of SEASON_IDS) {
+    const { stand, scatter } = SEASON_DECOR[season];
+    const onFloor = [...stand, scatter?.prop];
+    for (const { prop } of seasonPlan(stairs, season).items) expect(onFloor, season).not.toContain(prop);
+  }
 });
 
 test("the restrooms get a wreath at most", () => {

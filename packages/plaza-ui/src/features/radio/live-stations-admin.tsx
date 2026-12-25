@@ -1,4 +1,5 @@
 import { LiveSlug, RoomEmoji, type LiveStation, type LiveStationPatch } from "@plaza/contracts";
+import { StationSign } from "./station-sign";
 import { Pencil, Trash2 } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 import { Button } from "../../components/ui/button";
@@ -108,7 +109,7 @@ function DraftFields({ draft, onChange }: { draft: Draft; onChange: (draft: Draf
         </Field>
       </div>
       <Field label="Emoji">{text("emoji", 16)}</Field>
-      <Field label="Colour">
+      <Field label="Color">
         {(id) => (
           <Input
             id={id}
@@ -154,7 +155,7 @@ function StationRow({ station }: { station: LiveStation }) {
           className="grid size-8 shrink-0 place-items-center rounded-lg text-18"
           style={{ backgroundColor: `${station.color}26` }}
         >
-          {station.emoji ?? "📻"}
+          <StationSign emoji={station.emoji} className="size-5" />
         </span>
         <span className="min-w-0 flex-1 text-14">
           <span className="block truncate font-medium">{station.name}</span>

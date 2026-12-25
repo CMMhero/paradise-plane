@@ -1,7 +1,7 @@
 import type { InventoryItemDef, LobbyFacing, LobbyRoomDef } from "@plaza/contracts";
 import { drawnHands, FEET_Y, HAND_REST_X, HAND_REST_Y, type FigurePose } from "./figure-draw";
 import type { HandTargets } from "./figure-anim";
-import { onCanvasReset } from "./canvas-reset";
+import { onCanvasReset, releaseCanvas } from "./canvas-reset";
 import { celShadow } from "./cel";
 import { smoothDamp, spring, stepSpring, type Spring } from "./procedural";
 
@@ -309,37 +309,52 @@ export const mix = (a: number, b: number, k: number): number => a + (b - a) * k;
 // Stamps: a part painted once, then blitted
 // ---------------------------------------------------------------------------------------------
 
-/** Pixels across a stamp's 24-unit box (crisp up to about 6x zoom). */
-const STAMP_PX = 112;
+/** Pixels across a stamp's 24-unit box: the first that covers the size it is shown at. */
+const STAMP_STEPS = [48, 80, 112, 160, 224, 320, 448, 640] as const;
+/** All stamps together, in pixels. */
+const STAMPS_MOST = 6_000_000;
 const stamps = new Map<string, HTMLCanvasElement | null>();
-onCanvasReset(() => stamps.clear());
-export const clearStamps = (): void => stamps.clear();
+let stampPixels = 0;
+export const clearStamps = (): void => {
+  stamps.clear();
+  stampPixels = 0;
+};
+onCanvasReset(clearStamps);
 
-function stampOf(key: string, paint: (ctx: Ctx) => void): HTMLCanvasElement | null {
-  const kept = stamps.get(key);
+function stampOf(key: string, paint: (ctx: Ctx) => void, shown: number): HTMLCanvasElement | null {
+  const px = STAMP_STEPS.find((step) => shown <= step) ?? STAMP_STEPS.at(-1)!;
+  const id = `${key}@${px}`;
+  const kept = stamps.get(id);
   if (kept !== undefined) return kept;
+  if (stampPixels > STAMPS_MOST) clearStamps();
   let canvas: HTMLCanvasElement | null = null;
   try {
     if (typeof document !== "undefined") {
       canvas = document.createElement("canvas");
-      canvas.width = canvas.height = STAMP_PX;
+      canvas.width = canvas.height = px;
       // Painted at double size and scaled down, like the tiles (avatar-thumbs.ts): 1:1 the clipped edges are jagged.
-      const fine = document.createElement("canvas");
-      fine.width = fine.height = STAMP_PX * 2;
+      const twice = px <= 224;
+      const fine = twice ? document.createElement("canvas") : canvas;
+      const side = twice ? px * 2 : px;
+      if (twice) fine.width = fine.height = side;
       const ctx = canvas.getContext("2d");
       const big = fine.getContext("2d");
       if (ctx && big) {
-        big.translate(STAMP_PX, STAMP_PX);
-        big.scale(STAMP_PX / 12, STAMP_PX / 12);
+        big.translate(side / 2, side / 2);
+        big.scale(side / 24, side / 24);
         paint(big);
-        ctx.imageSmoothingQuality = "high";
-        ctx.drawImage(fine, 0, 0, STAMP_PX, STAMP_PX);
+        if (twice) {
+          ctx.imageSmoothingQuality = "high";
+          ctx.drawImage(fine, 0, 0, px, px);
+          releaseCanvas(fine);
+        }
+        stampPixels += px * px;
       } else canvas = null;
     }
   } catch {
     canvas = null;
   }
-  stamps.set(key, canvas);
+  stamps.set(id, canvas);
   return canvas;
 }
 
@@ -355,13 +370,17 @@ export function stamp(
   sx = 1,
   sy = 1,
 ): void {
-  const image = stampOf(key, paint);
+  const m = typeof ctx.getTransform === "function" ? ctx.getTransform() : null;
+  const shown = size * Math.max(Math.abs(sx), Math.abs(sy)) * (m ? Math.hypot(m.a, m.b) || 4 : 4);
+  const image = stampOf(key, paint, shown);
   ctx.save();
   ctx.translate(x, y);
   if (rot !== 0) ctx.rotate(rot);
   if (sx !== 1 || sy !== 1) ctx.scale(sx, sy);
-  if (image) ctx.drawImage(image, -size / 2, -size / 2, size, size);
-  else {
+  if (image) {
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(image, -size / 2, -size / 2, size, size);
+  } else {
     ctx.scale(size / 24, size / 24);
     paint(ctx);
   }

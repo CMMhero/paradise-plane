@@ -29,6 +29,7 @@ import { Progress } from "../../components/ui/progress";
 import { Skeleton } from "../../components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../components/ui/tabs";
 import { useMe } from "../../hooks/use-me";
+import { shopBought } from "../../lib/shop-events";
 import { useCollectionMe } from "../../lib/collection-api";
 import { buyItemPack, ITEM_PACKS_KEY, PacksApiError, useItemPacks } from "../../lib/packs-api";
 import { usePlazaLocation } from "../../plaza-context";
@@ -65,6 +66,7 @@ function PackOffer({
     mutationFn: () => buyItemPack(kind, crypto.randomUUID()),
     onSuccess: (bought) => {
       void queries.invalidateQueries({ queryKey: ITEM_PACKS_KEY });
+      shopBought();
       onBought(bought.pack);
     },
   });
@@ -133,8 +135,9 @@ function PackOffer({
             <div key={item.key} className="flex flex-col gap-1 text-center">
               <PackItemArt itemKey={item.key} name={name} size="tile" locked={!owned.has(item.key)} />
               <span className="truncate text-12 font-medium">{item.name}</span>
-              <span className="text-12" style={{ color: PACK_RARITY_COLOUR[item.rarity] }}>
-                {item.rarity}
+              <span className="text-11 leading-4 text-secondary">
+                <span style={{ color: PACK_RARITY_COLOUR[item.rarity] }}>{item.rarity}</span> ·{" "}
+                {owned.has(item.key) ? "Owned" : "Locked"}
               </span>
             </div>
           ))}

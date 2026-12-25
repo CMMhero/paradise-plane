@@ -1,3 +1,4 @@
+import { curvedPlace, curvedStand } from "./lobby-curve.ts";
 import type { LobbyRoomId } from "./lobby.ts";
 import type { RoomObject } from "./lobby-objects.ts";
 
@@ -23,13 +24,13 @@ const phone = (
   stand: { x: number; y: number },
 ): RoomObject => ({ id, kind: "prop", bind: DESK_PHONE_BIND, label, x, y, w, h, stand });
 
+const curved = curvedPlace("a4", -23);
 const PHONES: Partial<Record<LobbyRoomId, readonly RoomObject[]>> = {
   // On the counter of the reception desk, left of the monitor; used from the floor in front of
   // the desk's left wing (the receptionist's own spot is the middle).
   hallway: [phone("phone", "Reception phone", [540, 226, 22, 16], { x: 544, y: 334 })],
-  // On the desk whose chair is at 720, 320 (the first desk of the right block, front row), where
-  // the desk gadgets sit; used from the aisle to its left.
-  office: [phone("phone", "Desk phone", [686, 266, 22, 16], { x: 672, y: 324 })],
+  // On the curved desk's first place, where the desk gadgets sit; used from the aisle to its left.
+  office: [phone("phone", "Desk phone", [curved.x - 37, curved.y - 54, 22, 16], curvedStand("a4"))],
 };
 
 /** The desk phones of room `id`, spread into its `objects`. */

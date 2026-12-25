@@ -226,10 +226,10 @@ export function itemFilterFromParams(params: URLSearchParams): ItemFilter {
 export function itemFilterFromStored(value: unknown): ItemFilter {
   const raw = asRecord(value);
   const sort = asString(raw.sort) as ItemSort;
-  const owned = asString(raw.owned);
   return migrateItemFilter({
     q: asString(raw.q).slice(0, 80),
-    owned: owned === "owned" || owned === "missing" ? owned : "all",
+    // Never remembered: the page opens on everything, locked items too. A link may still ask for one or the other.
+    owned: "all",
     rarity: asStringList(raw.rarity, RARITY_ORDER),
     category: asStringList(raw.category),
     tier: asStringList(raw.tier, ["0", "1", "2", "3"] as const),

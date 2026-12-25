@@ -1,5 +1,10 @@
-import { celShade } from "./cel";
+import { drawAs, pointAlong, poseKey, putFoot, restPose } from "./critter-art";
+import { stamp, stamping, steps } from "./critter-stamps";
 import { angleDiff, dampTo, follower, followTo, type Follower } from "./ease";
+import type { Coat } from "./figure-pets-coats";
+import type { Mount } from "./figure-pets-kit";
+import { clawOf } from "./figure-pets-shapes";
+import { softOval } from "./light-cast";
 import { hashSeed, rand } from "./pets";
 import { breath, gaze, window01 } from "./pets-rig";
 import { clamp, clamp01, easeInOutSine, lerp, smoothstep } from "./procedural";
@@ -14,8 +19,7 @@ import { clamp, clamp01, easeInOutSine, lerp, smoothstep } from "./procedural";
  * says how far along it the leader is, and the rest follow at a distance behind him. What people do
  * is laid on top in the browser (critters.ts): someone close makes them hurry, food draws them over.
  *
- * A duck is a small skeleton drawn at any heading, like the pets: breast, back, tail, neck and head
- * are points with a height. Swimming it glides and leaves a wake along the way it really came;
+ * They are the companions' duck (critter-art.ts) in coats of their own, at any heading. Swimming it glides and leaves a wake along the way it really came;
  * walking, each foot is planted while the body rolls over it and the head waits for the body, then
  * catches up.
  */
@@ -413,44 +417,20 @@ export function stepDuck(
 // ---------------------------------------------------------------------------------------------
 // Drawing
 
-type Plumage = {
-  body: string;
-  dark: string;
-  breast: string;
-  breastDark: string;
-  wing: string;
-  head: string;
-  headDark: string;
-  bill: string;
-  ring: string | null;
-};
-const plumage = (
-  body: string,
-  breast: string,
-  wing: string,
-  head: string,
-  bill: string,
-  ring: string | null,
-): Plumage => ({
-  body,
-  dark: celShade(body),
-  breast,
-  breastDark: celShade(breast),
-  wing,
-  head,
-  headDark: celShade(head),
-  bill,
-  ring,
-});
-const COATS: readonly Plumage[] = [
-  plumage("#b8ab98", "#7a5038", "#8f8172", "#2e7d4f", "#f0b63a", "#f4f1ea"),
-  plumage("#ad865a", "#98714a", "#86613d", "#a07a50", "#e2903a", null),
-  plumage("#f4d35a", "#f7dd7a", "#e0b63f", "#f4d35a", "#ea9440", null),
-  plumage("#f1cd50", "#f7dd7a", "#d9ad3a", "#f1cd50", "#ea9440", null),
+/** A mallard, his brown hen, and two of this spring's. */
+const COATS: readonly Coat[] = [
+  { body: "#b5aa9a", belly: "#e4ddd0", dark: "#2f8a5b", accent: "#f2b72e", stars: false },
+  { body: "#a9825a", belly: "#d3b48c", dark: "#6d4d32", accent: "#e2903a", stars: false },
+  { body: "#fbd84a", belly: "#fff0a8", dark: "#e0ad1c", accent: "#f58b2a", stars: false },
+  { body: "#f3cf5c", belly: "#fff0a8", dark: "#b98d33", accent: "#ea9440", stars: false },
 ];
-const EYE = "#1d1a1c";
-const SIDES = [-1, 1] as const;
+/** The size of each of them against the companion's drawing. */
+const DRAWN = [0.88, 0.84, 0.52, 0.5] as const;
 const LEG = "#e8892e";
+/** How deep it sits in the water, own units. */
+const DRAUGHT = 2.5;
+const pose = restPose();
+const DUCK_BOX = { x: -13, y: -17, w: 26, h: 20 } as const;
 
 const oval = (ctx: Ctx, x: number, y: number, rx: number, ry: number, colour: string, rot = 0) => {
   if (rx <= 0.05 || ry <= 0.05) return;
@@ -477,7 +457,7 @@ export function drawWake(ctx: Ctx, p: DuckPose, i: number) {
   ctx.lineWidth = 0.8;
   ctx.globalAlpha = 0.6 * strength;
   ctx.beginPath();
-  for (const side of SIDES) {
+  for (const side of [-1, 1]) {
     for (let j = 0; j < 5; j++) {
       placeAt(p.s - (2 + j * 4.5) * size);
       if (spot.land > 0.4) break;
@@ -495,239 +475,174 @@ export function drawWake(ctx: Ctx, p: DuckPose, i: number) {
 
 /** One duck. */
 export function drawDuck(ctx: Ctx, p: DuckPose, i: number) {
-  const c = COATS[i]!;
-  const k = SIZE[i]!;
-  const { t, land } = p;
+  const k = DRAWN[i]!;
+  const { land } = p;
+  const t = p.t;
+  const stamped = stamping(ctx);
+  // As a picture: its turns in 24, a step in ten, the rest by eye.
+  const r = (v: number, n: number) => (stamped ? steps(v, n) : v);
   const swim = 1 - land;
-  const cos = Math.cos(p.heading);
-  const sin = Math.sin(p.heading);
-  const cycle = p.s / (STRIDE * (0.6 + 0.4 * k));
-  const walk = land * Math.min(1, p.pace * 1.6);
-  const step = Math.sin(cycle * TAU);
-  // Waddling, the body rolls over the standing foot; shaking, it rolls fast and dies away.
-  const shiver = p.shake > 0 ? Math.sin(t / 21) * p.shake : 0;
-  const roll = step * 0.75 * walk + shiver * 0.9;
-  const bob = t > 0 ? Math.sin(t / 620) * 0.45 * swim + Math.sin(p.s * 0.8) * 0.25 * swim * Math.min(1, p.pace) : 0;
-  const air = breath(t, "awake") * 0.12;
-  const pitch = -p.upend * 1.2 + (p.shake + p.alert * 0.5) * 0.14 - p.peck * 0.1;
-  const cp = Math.cos(pitch);
-  const sp = Math.sin(pitch);
-  const z = lerp(2.3, 5.1, land) + bob + p.upend * 2.4 + Math.abs(step) * walk * 0.5;
-  const half = 3.6;
-  const r = 3.1 + air;
+  const walk = r(land * Math.min(1, p.pace * 1.6), 4);
+  const cycle = walk > 0 ? r(p.s / (STRIDE * (0.6 + 0.4 * SIZE[i]!)), 10) : 0;
+  const paddle = swim * Math.min(1, p.pace);
+  const heading = r(p.heading, 12 / Math.PI);
+  const m = pointAlong(pose, heading, r(p.look, 5));
+  const cos = Math.cos(heading);
+  const sin = Math.sin(heading);
+  pose.seed = i * 13;
+  pose.walk = walk;
+  pose.run = r(p.alert, 2) * walk;
+  pose.phase = (cycle - Math.floor(cycle)) * TAU;
+  pose.groom = r(p.preen, 4);
+  pose.nap = r(p.doze, 4);
+  pose.shake = r(p.shake, 3);
+  pose.stretch = pose.shake * 0.55;
+  pose.sniff = r(p.peck, 4);
+  pose.look = r(p.alert * 0.7 + (t > 0 ? Math.sin(t / 2_100 + i) * 0.15 : 0), 5);
+  pose.breath = r(breath(t, p.doze > 0.5 ? "sleep" : "awake"), 1);
+  pose.shut = Math.max(t > 0 && (t + i * 700) % 3_700 < 130 ? 1 : 0, pose.nap, pose.shake * 0.9, pose.groom * 0.6);
+  // The tail wags after a dip or a shake, and now and then for no reason.
+  pose.ear = r(Math.max(p.shake, p.upend, window01(t % 6_100, 200, 1_000, 200) * 0.8) * 1.6, 2);
+  pose.drag = r(p.pace * 0.5, 2);
+  // Its own clock only turns while something on it moves by the clock.
+  const busy = pose.ear > 0 || pose.groom > 0 || pose.shake > 0 || pose.sniff > 0;
+  pose.t = !stamped ? t : t > 0 && busy ? 1_000 + (Math.floor(t / 45) % 14) * 45 : t > 0 ? 1_000 : 0;
+  // On an unhurried waddle the wings stay shut (they would open on the run).
+  pose.scratch = -walk * (1 - r(p.alert, 2));
+  // Feet: each planted while the body passes over, then swung on to the next print.
+  for (const side of [0, 1]) {
+    const q = cycle - side * 0.5;
+    const f = q - Math.floor(q);
+    const swing = clamp01((f - DOWN) / (1 - DOWN));
+    const at = (swing <= 0 ? DOWN / 2 - f : lerp(-DOWN / 2, DOWN / 2, easeInOutSine(swing))) * STRIDE * k * walk;
+    const apart = (side === 0 ? -1.7 : 1.7) * k;
+    putFoot(
+      pose,
+      side,
+      m,
+      k,
+      cos * at - sin * apart,
+      (sin * at + cos * apart) * FLOOR,
+      Math.sin(swing * Math.PI) * 1.7 * walk * k,
+    );
+  }
 
   ctx.save();
   ctx.translate(p.x, p.y);
-  ctx.scale(k, k);
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
-  const mx = -sin * roll;
-  const my = cos * roll * FLOOR;
-  // Rear and breast, on screen.
-  const rx = mx - cos * half * cp;
-  const ry = my - sin * half * cp * FLOOR - z + half * sp;
-  const bx = mx + cos * half * cp;
-  const by = my + sin * half * cp * FLOOR - z - half * sp;
-
-  if (land > 0.15) {
-    oval(ctx, 0, 0.4, 6 * (0.55 + 0.45 * Math.abs(cos)), 2.6, "rgba(24,20,52,0.2)");
-    webs(ctx, p, cycle, walk, land, k);
-  }
-  const waterline = swim * (p.upend > 0.3 ? 1 : 0.65);
-  const behind = sin < -0.35 && p.preen < 0.5 && p.doze < 0.5;
-  if (behind) neckAndHead(ctx, p, c, bx, by, walk, cycle, shiver);
-
-  // Kicking feet show when it stands on its head.
-  if (p.upend > 0.4) {
-    ctx.strokeStyle = LEG;
-    ctx.lineWidth = 1.1;
+  if (land > 0.15) softOval(ctx, 0, 0.4, 6 * k * (0.55 + 0.45 * Math.abs(cos)), 2.4 * k, 0.24 * land);
+  const bob = t > 0 ? (Math.sin(t / 620 + i) * 0.45 + Math.sin(p.s * 0.8) * 0.3 * paddle) * swim : 0;
+  const deep = swim * DRAUGHT * k;
+  ctx.save();
+  if (swim > 0.4) {
+    // Below the water line nothing shows; that line bellies toward us as its breast does.
+    // Upended, only the end that is up counts: its head is under, ahead of it.
+    const near = p.upend > 0.55 ? 3.4 * k : 26;
+    const left = m > 0 ? -26 : -near;
+    const right = m > 0 ? near : 26;
     ctx.beginPath();
-    for (const side of SIDES) {
-      const kick = Math.sin(t / 95 + side) * 1.2;
-      const fx = mx - cos * 1.2 - sin * side * 1.5;
-      ctx.moveTo(fx, ry + 3.6);
-      ctx.lineTo(fx + cos * (2.4 + kick * 0.5), ry + 2.6 - kick);
+    ctx.moveTo(left, -40);
+    ctx.lineTo(right, -40);
+    ctx.lineTo(right, 0);
+    ctx.lineTo(7 * k, 0);
+    ctx.quadraticCurveTo(0, 2.6 * k, -7 * k, 0);
+    ctx.lineTo(left, 0);
+    ctx.closePath();
+    ctx.clip();
+  }
+  const shiver = p.shake > 0 ? Math.sin(t / 21) * p.shake : 0;
+  ctx.translate(0, deep + bob * k);
+  if (p.upend > 0.02) {
+    // Over on its head: the tail points at the sky and the feet kick to keep it there.
+    const over = smoothstep(p.upend);
+    if (over > 0.6) kicks(ctx, t, m, k);
+    const side = Math.min(1, Math.abs(cos) * 1.7);
+    ctx.translate(0, lerp(6, 1.2, side) * over * k - 4.6 * k);
+    ctx.rotate(m * 1.5 * over * side);
+    ctx.translate(0, 4.6 * k);
+  }
+  if (shiver !== 0) ctx.transform(1, 0, shiver * 0.16, 1, 0, 0);
+  const ring = i === 0 && p.upend < 0.5 && pose.nap < 0.5 && pose.groom < 0.6;
+  const body = (c: Ctx) => {
+    const at = drawAs(c, "duck", COATS[i]!, pose, m, k);
+    if (at && ring) collar(c, at, m, k);
+  };
+  if (stamped) stamp(ctx, `duck ${i} ${m} ${ring} ${poseKey(pose)}`, DUCK_BOX, body);
+  else body(ctx);
+  ctx.restore();
+
+  if (swim > 0.05) {
+    // The water closes round it, a light line where it does; still, or diving, rings run out.
+    ctx.globalAlpha = swim * 0.55;
+    ctx.strokeStyle = "#cfe6f4";
+    ctx.lineWidth = 0.7;
+    ctx.beginPath();
+    ctx.moveTo(-6.4 * k, 0.1);
+    ctx.quadraticCurveTo(0, 2.9 * k, 6.4 * k, 0.1);
+    ctx.stroke();
+    const rings = swim * Math.max(p.upend, 1 - p.pace * 1.6);
+    if (rings > 0.05) {
+      const ring = t > 0 ? ((t + i * 400) / 1_300) % 1 : 0.2;
+      ctx.globalAlpha = rings * (1 - ring) * (0.45 + 0.4 * p.upend);
+      ctx.beginPath();
+      ctx.ellipse(0, 0.7, (6.6 + ring * 5) * k, (2.5 + ring * 2.2) * k, 0, 0, TAU);
+      ctx.stroke();
     }
-    ctx.stroke();
+    ctx.globalAlpha = 1;
   }
-  // The tail: a perky wedge that wags after a shake or a dip.
-  const wag = Math.sin(t / 70) * Math.max(p.shake, p.upend * 0.5, window01(t % 6_100, 200, 1_000, 200) * 0.8);
-  const tx = rx - cos * 5.6 * cp - sin * wag * 1.5;
-  const ty = ry - sin * 5.6 * cp * FLOOR + 5.6 * sp + cos * wag * 0.9 - 2.3 * cp;
-  ctx.fillStyle = c.wing;
-  ctx.beginPath();
-  // Its root spans the rump, across the line it points along.
-  const nx = ((ty - ry) / 6) * 2.5;
-  const ny = ((rx - tx) / 6) * 2.5;
-  ctx.moveTo(rx + nx, ry + ny);
-  ctx.quadraticCurveTo((rx + tx) / 2 + nx * 0.7, (ry + ty) / 2 + ny * 0.7, tx, ty);
-  ctx.quadraticCurveTo((rx + tx) / 2 - nx * 0.7, (ry + ty) / 2 - ny * 0.7, rx - nx, ry - ny);
-  ctx.fill();
-  // The hull: shade side, then lit side.
-  ctx.lineWidth = r * 2;
-  ctx.strokeStyle = c.dark;
-  ctx.beginPath();
-  ctx.moveTo(rx, ry);
-  ctx.lineTo(bx, by);
-  ctx.stroke();
-  ctx.lineWidth = r * 1.68;
-  ctx.strokeStyle = c.body;
-  ctx.beginPath();
-  ctx.moveTo(rx - 0.2, ry - 0.5);
-  ctx.lineTo(bx - 0.2, by - 0.5);
-  ctx.stroke();
-  if (p.upend < 0.75) {
-    if (k > 0.7) oval(ctx, bx, by, r, r, c.breastDark);
-    oval(ctx, bx - 0.2, by - 0.45, r * 0.9, r * 0.84, c.breast);
-  }
-  // Folded wings on the sides you can see; they open for a shake.
-  const open = p.shake * 0.8 + p.alert * 0.12;
-  const tilt = Math.atan2(sin * cp * FLOOR - sp, cos * cp);
-  const spread = 3.7 * (0.5 + 0.5 * Math.abs(cos)) + open;
-  ctx.fillStyle = c.wing;
-  ctx.beginPath();
-  for (const side of SIDES) {
-    if (cos * side < -0.45) continue;
-    const wx = (rx + bx) / 2 - cos * 0.7 - sin * side * (1.7 + open * 2.2);
-    const wy = (ry + by) / 2 + cos * side * (1 + open) - 0.7 - open * 2.4;
-    const turn = tilt - 0.1 * Math.sign(cos || 1);
-    ctx.moveTo(wx + spread * Math.cos(turn), wy + spread * Math.sin(turn));
-    ctx.ellipse(wx, wy, spread, 1.85 + 0.6 * Math.abs(sin), turn, 0, TAU);
-  }
-  ctx.fill();
-  // Where the water closes over it.
-  if (waterline > 0.05) {
-    const dip = p.upend;
-    ctx.globalAlpha = waterline;
-    oval(ctx, lerp(0, bx, dip * 0.9), lerp(1.7, by + 2.6, dip), 6.2 - dip * 2, 1.35 + dip * 0.9, "#4590c4");
-  }
-  // Under way it leaves a wake; still, or diving, rings run out from it.
-  const rings = waterline * Math.max(p.upend, 1 - p.pace * 1.6);
-  if (rings > 0.05) {
-    const dip = p.upend;
-    ctx.strokeStyle = "#dceefa";
-    ctx.lineWidth = 0.6;
-    const ring = t > 0 ? (t / 1_100) % 1 : 0.2;
-    ctx.globalAlpha = rings * (1 - ring) * (0.45 + 0.4 * dip);
-    ctx.beginPath();
-    ctx.ellipse(bx * dip * 0.8, 1.2, 5.4 + ring * 4.5, 2 + ring * 2, 0, 0, TAU);
-    ctx.stroke();
-  }
-  ctx.globalAlpha = 1;
-  if (!behind) neckAndHead(ctx, p, c, bx, by, walk, cycle, shiver);
   // Drops flung off in a shake.
   if (p.shake > 0.1) {
     ctx.fillStyle = "#e6f4fc";
-    for (let n = 0; n < 8; n++) {
+    for (let n = 0; n < 9; n++) {
       const f = (t / 420 + n * 0.37) % 1;
       const a = n * 2.4 + Math.floor(t / 420 + n * 0.37);
-      const d = 4 + f * 9;
+      const d = (4 + f * 10) * k;
       ctx.globalAlpha = p.shake * (1 - f);
-      ctx.fillRect(Math.cos(a) * d, -5 - Math.abs(Math.sin(a)) * d * 0.7 + f * f * 10, 0.9, 0.9);
+      oval(
+        ctx,
+        Math.cos(a) * d,
+        (-6 - Math.abs(Math.sin(a)) * d * 0.7) * k + f * f * 10,
+        0.5,
+        0.75 - f * 0.25,
+        "#e6f4fc",
+      );
     }
     ctx.globalAlpha = 1;
   }
   ctx.restore();
 }
 
-/** Both feet: each planted while the body passes over, then swung on to the next print. */
-function webs(ctx: Ctx, p: DuckPose, cycle: number, walk: number, land: number, k: number) {
-  const cos = Math.cos(p.heading);
-  const sin = Math.sin(p.heading);
-  ctx.strokeStyle = LEG;
-  ctx.lineWidth = 1.2;
-  ctx.globalAlpha = land;
+/** The white ring where a drake's green head meets his chestnut breast. */
+function collar(ctx: Ctx, at: Mount, m: 1 | -1, k: number) {
+  const r = at.hr * 0.66;
+  ctx.save();
+  ctx.scale(m * k, k);
+  ctx.translate(at.hx * 0.86, at.hy + at.hr * 0.98);
+  ctx.rotate(-0.34 * pose.f);
+  ctx.strokeStyle = "#f7f4ec";
+  ctx.lineWidth = 0.95;
   ctx.beginPath();
-  for (const side of SIDES) {
-    const q = cycle - (side < 0 ? 0 : 0.5);
-    const f = q - Math.floor(q);
-    const swing = clamp01((f - DOWN) / (1 - DOWN));
-    const at = (swing <= 0 ? DOWN / 2 - f : lerp(-DOWN / 2, DOWN / 2, easeInOutSine(swing))) * STRIDE * (0.6 + 0.4 * k);
-    const reach = (at * walk) / k;
-    const x = cos * reach - sin * side * 1.7;
-    const y = sin * reach + cos * side * 1.7 * FLOOR - Math.sin(swing * Math.PI) * 1.6 * walk;
-    ctx.moveTo(-sin * side * 1.3, -2.6);
-    ctx.lineTo(x, y);
-    // The web, flat on the ground ahead of the heel.
-    ctx.lineTo(x + cos * 2.2 - sin * 0.8, y + sin * 0.9 + cos * 0.35);
-    ctx.lineTo(x + cos * 2.2 + sin * 0.8, y + sin * 0.9 - cos * 0.35);
-    ctx.lineTo(x, y);
-  }
+  if (pose.e < -0.4) ctx.ellipse(0, 0.2, r, r * 0.3, 0, Math.PI, TAU);
+  else ctx.ellipse(0, -0.5, r, r * 0.42, 0, 0.25, Math.PI - 0.25);
   ctx.stroke();
-  ctx.globalAlpha = 1;
+  ctx.restore();
 }
 
-function neckAndHead(
-  ctx: Ctx,
-  p: DuckPose,
-  c: Plumage,
-  bx: number,
-  by: number,
-  walk: number,
-  cycle: number,
-  shiver: number,
-) {
-  const { t } = p;
-  const cos = Math.cos(p.heading);
-  const sin = Math.sin(p.heading);
-  // Walking, the head waits in place for the body, then darts ahead: twice a stride.
-  const f = (cycle * 2) % 1;
-  const lag = (f < 0.68 ? lerp(1, -1, f / 0.68) : lerp(-1, 1, easeInOutSine((f - 0.68) / 0.32))) * 1.3 * walk;
-  const dip = p.peck * (0.55 + 0.45 * Math.sin(t / 130));
-  const back = Math.max(p.preen, p.doze);
-  const nibble = p.preen * Math.sin(t / 62);
-  const forward = 2 + lag + p.peck * 1.6 + (t > 0 ? Math.sin(p.s * 0.8) * 0.4 * (1 - walk) * Math.min(1, p.pace) : 0);
-  const up = 4.7 + p.alert * 1.7 - dip * 5.2 - p.shake * 0.8 - p.upend * 7;
-  let yaw = p.heading + p.look + shiver * 0.5;
-  // Preening, it reaches back over one side, a new spot every second or so.
-  const side = cos >= 0 ? 1 : -1;
-  const work = p.preen * Math.sin(t / 900) * 1.2;
-  const hx0 = bx + cos * forward;
-  const hy0 = by + sin * forward * FLOOR - up;
-  const hx1 = bx - cos * (4.2 + work + nibble * 0.3) - sin * side * 1.9;
-  const hy1 = by - sin * (4.2 + work) * FLOOR + cos * side * 1.2 - 2.4 + nibble * 0.35;
-  const hx = lerp(hx0, hx1, back);
-  const hy = lerp(hy0, hy1, back) - Math.sin(back * Math.PI) * 2.4;
-  yaw += angleDiff(yaw, p.heading + side * 2.5) * back;
-  const fx = Math.cos(yaw);
-  const fy = Math.sin(yaw);
-  const sunk = clamp01(p.upend * 1.7 - 0.45);
-  if (sunk >= 1) return;
-  ctx.globalAlpha = 1 - sunk;
-  ctx.strokeStyle = c.ring ? c.head : c.breast;
-  ctx.lineWidth = 2.7;
-  ctx.beginPath();
-  ctx.moveTo(bx, by - 1);
-  ctx.quadraticCurveTo(bx + cos * 1.9 * (1 - back * 0.4), lerp(by, hy, 0.62), hx, hy);
-  ctx.stroke();
-  if (c.ring) oval(ctx, lerp(bx + cos * 0.9, hx, 0.3), lerp(by - 1, hy, 0.34), 1.6, 0.7, c.ring);
-  const bill = () => {
-    const nose = lerp(2.5, 2.9, Math.abs(fx));
-    const drop = 0.5 + dip * 1.1 + p.preen * 0.9;
-    oval(
-      ctx,
-      hx + fx * nose,
-      hy + fy * nose * FLOOR + drop,
-      1 + 0.75 * Math.abs(fx),
-      0.75,
-      c.bill,
-      fx * (0.12 + dip * 0.7),
-    );
-  };
-  if (fy < -0.2) bill();
-  if (c.ring) oval(ctx, hx, hy, 2.4, 2.3, c.headDark);
-  oval(ctx, hx - 0.1, hy - 0.2, 2.25, 2.1, c.head);
-  if (fy >= -0.2) bill();
-  const shut = p.doze > 0.5 || (t > 0 && t % 3_700 < 130);
-  ctx.fillStyle = EYE;
-  ctx.beginPath();
-  for (const s of SIDES) {
-    const ey = fy + fx * s * 1.4;
-    if (ey < -0.35) continue;
-    const ex = hx + fx - fy * s * 1.4;
-    ctx.moveTo(ex + 0.5, hy + ey * 0.42 - 0.5);
-    ctx.ellipse(ex, hy + ey * 0.42 - 0.5, 0.5, shut ? 0.14 : 0.55, 0, 0, TAU);
+/** Two webbed feet paddling in the air behind an upended duck. */
+function kicks(ctx: Ctx, t: number, m: number, k: number) {
+  for (const side of [-1, 1]) {
+    const kick = Math.sin(t / 95 + side * 1.6);
+    const x = m * (-1.2 + side * 1.5) * k;
+    const y = -5.4 * k;
+    ctx.strokeStyle = LEG;
+    ctx.lineWidth = 1.1 * k;
+    ctx.beginPath();
+    ctx.moveTo(x, y + 3 * k);
+    ctx.lineTo(x - m * (0.8 + kick * 0.5) * k, y);
+    ctx.stroke();
+    ctx.save();
+    ctx.translate(x - m * (0.8 + kick * 0.5) * k, y);
+    ctx.rotate(-m * (1.9 + kick * 0.4));
+    clawOf(ctx, LEG, 0, 0, 1.7 * k, 1, 0, true);
+    ctx.restore();
   }
-  ctx.fill();
-  ctx.globalAlpha = 1;
 }

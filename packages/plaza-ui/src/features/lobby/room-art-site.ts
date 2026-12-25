@@ -1,8 +1,7 @@
-import { bin, glassTable } from "./prop-appliances";
+import { bin } from "./prop-appliances";
 import { benchRun } from "./prop-desk";
 import { guardDesk } from "./prop-furniture";
-import { PATIO_CHAIR, shellChair } from "./prop-seats";
-import { hash, shade, stamp, type Paint } from "./room-art-kit";
+import { hash, shade, type Paint } from "./room-art-kit";
 import { celShade } from "./cel";
 import { CHROME, glint, slab } from "./prop-kit";
 
@@ -89,12 +88,12 @@ export function slidingGate(p: Paint, x: number, y: number, w: number, h: number
  * Crazy paving: irregular slate stones in dark mortar. Corners come from one jittered grid, so the
  * stones fit together without gaps or overlaps whatever the area.
  */
-export function crazyPaving(p: Paint, x: number, y: number, w: number, h: number) {
+export function crazyPaving(p: Paint, x: number, y: number, w: number, h: number, dark = false) {
   // A kerb of pale stone round the paving, then the mortar.
   p.box(x - 1, y - 5, w + 6, h + 10, "rgba(40,60,30,0.24)", 4);
   p.box(x, y - 5, w + 5, h + 9, celShade("#b9b5aa", 0.16), 3);
   p.box(x, y - 5, w + 4, h + 8, "#b9b5aa", 3);
-  p.box(x, y, w, h, "#7d8080", 2);
+  p.box(x, y, w, h, dark ? "#8d8b86" : "#7d8080", 2);
   const step = 30;
   const cols = Math.ceil(w / step);
   const rows = Math.ceil(h / step);
@@ -106,7 +105,9 @@ export function crazyPaving(p: Paint, x: number, y: number, w: number, h: number
       y: y + Math.min(h, j * step) + (edgeY ? 0 : (hash(i + 40, j) - 0.5) * step * 0.6),
     };
   };
-  const STONES = ["#9a9e9e", "#a4a7a5", "#939899", "#a19c92", "#989d9e", "#aaa9a2"];
+  const STONES = dark
+    ? ["#5d6063", "#686a6b", "#565a5f", "#6d6862", "#62666a", "#72716c"]
+    : ["#9a9e9e", "#a4a7a5", "#939899", "#a19c92", "#989d9e", "#aaa9a2"];
   for (let j = 0; j < rows; j++)
     for (let i = 0; i < cols; i++) {
       const a = corner(i, j);
@@ -132,22 +133,6 @@ export function crazyPaving(p: Paint, x: number, y: number, w: number, h: number
         p.shape(box, shade(colour, -0.02), (c) => pen(c, [at(b), at(c2), at(d)]));
       } else p.shape(box, colour, (c) => pen(c, [at(a), at(b), at(c2), at(d)]));
     }
-}
-
-/** A round glass patio table with a little potted plant, four red chairs round it. */
-export function terraceSet(p: Paint, x: number, y: number) {
-  const chair = (dx: number, dy: number, facing: "up" | "down" | "left" | "right") => {
-    p.contact(x + dx, y + dy + 17, 15, 5, 0.3);
-    stamp(p, `terrace-chair-${facing}`, x + dx - 20, y + dy - 26, 40, 50, (q, ox, oy) =>
-      shellChair(q, ox + 20, oy + 26, facing, "body", PATIO_CHAIR),
-    );
-  };
-  // Back to front, so the table hides what stands behind it and the near chair hides the table.
-  chair(0, -28, "down");
-  chair(-34, 2, "right");
-  chair(34, 2, "left");
-  glassTable(p, x, y);
-  chair(0, 32, "up");
 }
 
 /** A walkway of reddish timber deck boards laid across its length, with edge boards. */
@@ -202,26 +187,3 @@ export const deskRun = (p: Paint, x0: number, x1: number, y: number) => benchRun
 
 /** A small round blue office bin with paper in it. */
 export const blueBin = (p: Paint, x: number, y: number) => bin(p, x, y + 12, 15, 18, "#3a9bd0", false);
-
-/** The red and grey patterned carpet by the stairs: flat grey pile with a sparse grid of red dashes. */
-export function patternCarpet(p: Paint, x: number, y: number, w: number, h: number) {
-  const wool = "#7b808a";
-  p.box(x - 0.6, y + 1.2, w + 2, h + 2, "rgba(36,22,60,0.22)", 3);
-  p.box(x, y, w, h, celShade(wool, 0.3), 3);
-  p.box(x + 3, y + 3, w - 6, h - 6, wool, 2);
-  if (!p.rich) return;
-  p.stroke("rgba(236,226,204,0.5)", 1.2, (c) => c.roundRect(x + 8, y + 8, w - 16, h - 16, 2));
-  // A woven field: staggered bars, every other one red, inside the border.
-  const bars = (colour: string, width: number, red: boolean) =>
-    p.stroke(colour, width, (c) => {
-      for (let gy = y + 20, j = 0; gy < y + h - 14; gy += 14, j++)
-        for (let gx = x + 18 + (j % 2) * 16, i = 0; gx < x + w - 26; gx += 32, i++) {
-          if (((i + j) % 4 === 0) !== red) continue;
-          c.moveTo(gx, gy);
-          c.lineTo(gx + 12, gy);
-        }
-    });
-  bars("rgba(44,48,58,0.4)", 3.4, false);
-  bars("#c94a45", 3.4, true);
-  bars("rgba(255,255,255,0.2)", 0.9, true);
-}

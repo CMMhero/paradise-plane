@@ -1,4 +1,4 @@
-import { roomById, stepMotion, type MotionStep } from "@plaza/contracts";
+import { LOBBY_ROOMS, roomById, SIT_RANGE, stepMotion, type MotionStep } from "@plaza/contracts";
 import { describe, expect, test } from "vite-plus/test";
 import { createControls, intentOf, steerWalk, walkTo, walkToSeat } from "./lobby-canvas";
 
@@ -25,7 +25,7 @@ describe("tapped walks follow a route", () => {
     walkTo(controls, { x: 920, y: 200 });
     steerWalk(controls, hallway, { x: 400, y: 200 }, 0);
     const intent = intentOf(controls);
-    expect(intent && "tx" in intent && intent.ty).toBeGreaterThan(300);
+    expect(intent && "tx" in intent && intent.ty).toBeGreaterThan(280);
   });
 
   test("walks round the reception desk to the goal, then stops", () => {
@@ -45,12 +45,27 @@ describe("tapped walks follow a route", () => {
     expect(intentOf(controls)).toMatchObject({ dx: -1 });
   });
 
-  test("a seat across the desk is reached exactly, so it is claimed", () => {
+  test("a seat across the desk is walked up to as near as it is solid, near enough to be claimed", () => {
     const controls = createControls();
     const seat = hallway.seats.find((s) => s.y > 330 && s.x > 830) ?? hallway.seats[0]!;
     walkToSeat(controls, seat);
     expect(controls.pendingSeat).toBe(seat.id);
-    expect(run(controls)).toEqual({ x: seat.x, y: seat.y });
+    const end = run(controls);
+    expect(controls.target).toBeNull();
+    expect(Math.hypot(end.x - seat.x, end.y - seat.y)).toBeLessThan(SIT_RANGE - 2);
+    expect(controls.pendingSeat).toBe(seat.id);
+  });
+
+  test("every seat in the building is claimed at the end of a tapped walk", () => {
+    for (const room of LOBBY_ROOMS)
+      for (const seat of room.seats) {
+        const controls = createControls();
+        walkToSeat(controls, seat);
+        const { x, y, w, h } = room.spawn;
+        run(controls, room, { x: x + w / 2, y: y + h / 2 });
+        expect(controls.target, `${room.id} ${seat.id}`).toBeNull();
+        expect(controls.pendingSeat, `${room.id} ${seat.id}`).toBe(seat.id);
+      }
   });
 
   test("an unreachable goal ends the walk and drops the seat it was for", () => {

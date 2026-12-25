@@ -1,9 +1,17 @@
-import { WAREHOUSE_CATEGORY_INFO, type StockBand, type WarehouseCategory, type WarehouseItem } from "@plaza/contracts";
+import {
+  stockPicture,
+  WAREHOUSE_CATEGORY_INFO,
+  type StockBand,
+  type WarehouseCategory,
+  type WarehouseItem,
+} from "@plaza/contracts";
 import { Search } from "lucide-react";
 import { useEffect, useId, useState } from "react";
+import { CARD_ART_W, cardArtSources, cardThumbUrl } from "../../../components/cards/card-art";
 import { Badge } from "../../../components/ui/badge";
 import { Button } from "../../../components/ui/button";
 import { Checkbox } from "../../../components/ui/checkbox";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "../../../components/ui/dialog";
 import { Input } from "../../../components/ui/input";
 import { Label } from "../../../components/ui/label";
 import {
@@ -61,22 +69,96 @@ function FreeBar({ item }: { item: WarehouseItem }) {
   );
 }
 
-function Row({ item, showCategory }: { item: WarehouseItem; showCategory: boolean }) {
+/** The small picture of a line's product; its box is there before the picture is, so the row never jumps. */
+function PictureButton({ item, onOpen }: { item: WarehouseItem; onOpen: (item: WarehouseItem) => void }) {
+  const picture = stockPicture(item);
+  return (
+    <Button
+      variant="ghost"
+      onClick={() => onOpen(item)}
+      aria-label={`Show the picture: ${picture.name}`}
+      className="h-10 w-14 shrink-0 overflow-hidden rounded-md bg-layer-2 p-0 max-sm:h-10"
+    >
+      <img
+        src={cardThumbUrl(picture.art)}
+        alt=""
+        width={56}
+        height={40}
+        loading="lazy"
+        decoding="async"
+        draggable={false}
+        className={cn("h-10 w-14 object-contain", !picture.exact && "opacity-50")}
+        onError={(event) => (event.currentTarget.style.visibility = "hidden")}
+      />
+    </Button>
+  );
+}
+
+/** The picture large, with what it shows. */
+function PictureDialog({ item, onClose }: { item: WarehouseItem | null; onClose: () => void }) {
+  const picture = item && stockPicture(item);
+  return (
+    <Dialog open={item !== null} onOpenChange={(open) => !open && onClose()}>
+      {item && picture && (
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="pr-8">{item.description || item.material_code}</DialogTitle>
+            <DialogDescription>
+              {picture.exact
+                ? `${picture.name}. A model of the product, not a photo of this item.`
+                : `No picture of this product yet. This one is typical of ${picture.name.toLowerCase()}.`}
+            </DialogDescription>
+          </DialogHeader>
+          <img
+            {...cardArtSources(picture.art)}
+            sizes="(min-width: 640px) 480px, 100vw"
+            alt={picture.name}
+            width={CARD_ART_W}
+            height={400}
+            className="aspect-[7/5] h-auto w-full rounded-xl bg-layer-2 object-contain"
+          />
+        </DialogContent>
+      )}
+    </Dialog>
+  );
+}
+
+function Row({
+  item,
+  showCategory,
+  onPicture,
+}: {
+  item: WarehouseItem;
+  showCategory: boolean;
+  onPicture: (item: WarehouseItem) => void;
+}) {
   const band = bandOf(item.qty_free);
   return (
     <tr className="align-top">
       <td className="min-w-0 py-2 pr-2 [overflow-wrap:anywhere]">
-        <div className="text-13 leading-snug font-medium">{item.description || item.material_code}</div>
-        <div className="mt-0.5 flex flex-wrap items-center gap-1 text-12 text-secondary">
-          <span className="font-mono">{item.material_code}</span>
-          {showCategory && <span>· {WAREHOUSE_CATEGORY_INFO[item.category].label}</span>}
-          {item.plant && <span>· {item.plant}</span>}
-          {item.bin && <span className="truncate">· {item.bin}</span>}
+        <div className="flex gap-2">
+          <PictureButton item={item} onOpen={onPicture} />
+          <div className="min-w-0 flex-1">
+            <div className="text-13 leading-snug font-medium">{item.description || item.material_code}</div>
+            {/* A narrow panel has no room for these as columns. */}
+            <div className="mt-0.5 flex flex-wrap gap-x-2 text-12 tabular-nums @min-[34rem]:hidden">
+              {item.size_in && <span className="@min-[26rem]:hidden">{item.size_in}"</span>}
+              {item.spec && <span className="text-secondary">{item.spec}</span>}
+            </div>
+            <div className="mt-0.5 flex flex-wrap items-center gap-1 text-12 text-secondary">
+              <span className="font-mono">{item.material_code}</span>
+              {showCategory && <span>· {WAREHOUSE_CATEGORY_INFO[item.category].label}</span>}
+              {item.plant && <span>· {item.plant}</span>}
+              {item.bin && <span className="truncate">· {item.bin}</span>}
+            </div>
+          </div>
         </div>
       </td>
-      <td className="py-2 pr-2 text-13 whitespace-nowrap tabular-nums">{item.size_in ? `${item.size_in}"` : "–"}</td>
-      <td className="hidden py-2 pr-2 text-12 text-secondary sm:table-cell">{item.spec ?? "–"}</td>
-      <td className="w-28 py-2 text-right">
+      <td className="hidden py-2 pr-2 text-13 whitespace-nowrap tabular-nums @min-[26rem]:table-cell">
+        {item.size_in ? `${item.size_in}"` : "–"}
+      </td>
+      <td className="hidden py-2 pr-2 text-12 text-secondary @min-[34rem]:table-cell">{item.spec ?? "–"}</td>
+      <td className="py-2 text-right">
         <div className="text-13 font-semibold whitespace-nowrap tabular-nums">
           {formatQty(item.qty_free)} <span className="text-12 font-regular text-secondary">{item.unit}</span>
         </div>
@@ -115,6 +197,7 @@ export function StockBrowser({
   const [size, setSize] = useState<string>(SELECT_NONE);
   const [picked, setPicked] = useState<string>(SELECT_NONE);
   const [inStock, setInStock] = useState(false);
+  const [shown, setShown] = useState<WarehouseItem | null>(null);
   const query = useDebounced(q, 250);
   const filter: ItemsFilter = {
     category: pickCategory ? (picked === SELECT_NONE ? undefined : (picked as WarehouseCategory)) : category,
@@ -193,27 +276,27 @@ export function StockBrowser({
       ) : rows.length === 0 ? (
         <p className="py-6 text-center text-14 text-secondary">Nothing matches.</p>
       ) : (
-        <div className={cn("transition-opacity", items.isPlaceholderData && "opacity-60")}>
+        <div className={cn("@container transition-opacity", items.isPlaceholderData && "opacity-60")}>
           <table className="w-full table-fixed border-collapse text-left">
             <thead>
               <tr className="text-12 text-secondary">
                 <th scope="col" className="py-1.5 pr-2 font-medium">
                   Item
                 </th>
-                <th scope="col" className="w-14 py-1.5 pr-2 font-medium">
+                <th scope="col" className="hidden w-14 py-1.5 pr-2 font-medium @min-[26rem]:table-cell">
                   Size
                 </th>
-                <th scope="col" className="hidden w-24 py-1.5 pr-2 font-medium sm:table-cell">
+                <th scope="col" className="hidden w-24 py-1.5 pr-2 font-medium @min-[34rem]:table-cell">
                   Spec
                 </th>
-                <th scope="col" className="w-28 py-1.5 text-right font-medium">
+                <th scope="col" className="w-24 py-1.5 text-right font-medium @min-[26rem]:w-28">
                   Free
                 </th>
               </tr>
             </thead>
             <tbody>
               {rows.map((item) => (
-                <Row key={item.id} item={item} showCategory={pickCategory} />
+                <Row key={item.id} item={item} showCategory={pickCategory} onPicture={setShown} />
               ))}
             </tbody>
           </table>
@@ -230,6 +313,7 @@ export function StockBrowser({
           )}
         </div>
       )}
+      <PictureDialog item={shown} onClose={() => setShown(null)} />
     </section>
   );
 }

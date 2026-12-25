@@ -5,6 +5,7 @@ import {
   type CollectionMe,
   type EquippedStyles,
   type ProfileView,
+  type WornStyles,
 } from "@plaza/contracts";
 import { Window } from "happy-dom";
 import { afterAll, beforeAll, expect, test } from "vite-plus/test";
@@ -20,6 +21,7 @@ beforeAll(() => {
     window,
     document: window.document,
     HTMLElement: window.HTMLElement,
+    HTMLFormElement: window.HTMLFormElement,
     Element: window.Element,
     Node: window.Node,
     NodeFilter: window.NodeFilter,
@@ -107,7 +109,7 @@ const collection = (kept = false) =>
     ],
     name_style: [item("plain", "Plain", { equipped: true })],
     card_style: [item("default", "Standard", { equipped: true })],
-    background: [item("none", "None", { equipped: true })],
+    background: [item("none", "None", { equipped: true }), item("cyber", "Cyber grid")],
     cosmetics: [{ ...item("title:night-owl", "Night Owl Engineer"), field: "title", value: "night-owl" }],
   }) as unknown as CollectionMe;
 
@@ -168,6 +170,7 @@ async function render(options: { kept?: boolean } = {}) {
     /** The border on the profile's own photo, not on a tile. */
     border: () => get('[data-testid="profile-body"] [data-border]')?.dataset.border ?? "none",
     elsewhere: () => client.getQueryData<Record<string, EquippedStyles>>(api.stylesKey([SUB, "u-budi"]))![SUB]!.border,
+    worn: () => client.getQueryData<Record<string, WornStyles>>(api.stylesKey([SUB]))![SUB]!,
     hover: (el: HTMLElement) => pointer("pointerover", el),
     leave: (el: HTMLElement) => pointer("pointerout", el, document.body),
     unmount: () => act(async () => root.unmount()),
@@ -240,6 +243,27 @@ test("something kept from before asks first, because Undo could not bring it bac
   await ui.click(ui.button("Change anyway")!);
   expect(sent).toEqual([{ border: "shimmer" }]);
   expect(ui.button("Undo")).toBeUndefined();
+  await ui.unmount();
+});
+
+test("the background can go behind the app too: off at first, one switch, and trying one on never moves it", async () => {
+  const ui = await render();
+  await ui.click(ui.get('[data-edit-part="background"]')!);
+  const toggle = () => ui.get('[data-testid=style-panel] [role="switch"]')!;
+  expect(toggle().getAttribute("aria-checked")).toBe("false");
+  await ui.click(toggle());
+  expect(sent).toEqual([{ app_background: true }]);
+  expect(toggle().getAttribute("aria-checked")).toBe("true");
+  // The app reads what is worn: the option under the pointer shows on the profile only.
+  const { appBackground } = await import("../../../components/cosmetics");
+  await ui.hover(ui.option("cyber"));
+  expect(ui.get("[data-testid=profile-body]")!.dataset.stage).toBe("true");
+  expect(appBackground(ui.worn())).toBeNull();
+  await ui.click(ui.option("cyber"));
+  expect(appBackground(ui.worn())).toBe("cyber");
+  refuse = true;
+  await ui.click(toggle());
+  expect(toggle().getAttribute("aria-checked")).toBe("true");
   await ui.unmount();
 });
 

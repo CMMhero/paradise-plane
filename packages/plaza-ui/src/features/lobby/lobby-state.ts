@@ -1,3 +1,4 @@
+import { edgesOf } from "./room-edges";
 import {
   AVATAR_RADIUS,
   BUBBLE_MS,
@@ -16,6 +17,8 @@ import {
   type Point,
   type Seat,
   type UseRefusal,
+  type RoomFile,
+  type LobbyAvatar,
 } from "@plaza/contracts";
 import { aquariumUsed, setTanks } from "./aquarium-feeds";
 import { addDoodleStroke, clearDoodle, setDoodles } from "./doodle-store";
@@ -93,6 +96,8 @@ export type LobbyState = {
   objects: Map<string, ObjectUse>;
 };
 
+export type ChatFile = RoomFile & { gone?: boolean };
+
 export type ChatLine = {
   id: string;
   sub: string;
@@ -105,6 +110,13 @@ export type ChatLine = {
   mentions?: readonly ChatMention[];
   /** The bubble its sender wore when they said it (bubble-palette.ts): the log keeps it after they leave. */
   bubble?: { style: LobbyChatBubble; colour: string };
+  /** Their face when they said it: the log keeps it after they leave. */
+  picture?: string | null;
+  look?: LobbyAvatar;
+  /** Its pictures and documents (contracts `lobby-files.ts`); `gone` once they were removed. */
+  files?: readonly ChatFile[];
+  /** The files are all of it: `text` is filler for the bubble. */
+  noText?: boolean;
   /** A line only you see: a command's answer or /help. Never from the server's chat. */
   system?: boolean;
 };
@@ -117,6 +129,7 @@ export type Change =
   | "motion"
   | "none"
   | { chat: ChatLine }
+  | { filesGone: readonly string[] }
   | { seatTaken: string }
   /** Someone is typing a direct message to you, or stopped. */
   | { dmTyping: { sub: string; on: boolean } }
@@ -292,14 +305,18 @@ export function applyEvent(state: LobbyState, event: LobbyServerEvent, now: numb
           name: event.name,
           text: event.text,
           at: event.at,
+          ...(entry ? { picture: entry.person.picture ?? null, look: entry.person.avatar } : {}),
           ...(event.me ? { me: true } : {}),
           ...(event.mentions ? { mentions: event.mentions } : {}),
+          ...(event.files?.length ? { files: event.files, ...(event.no_text ? { noText: true } : {}) } : {}),
           ...(look && look.chat_bubble !== "classic"
             ? { bubble: { style: look.chat_bubble, colour: look.color } }
             : {}),
         },
       };
     }
+    case "files_gone":
+      return { filesGone: event.ids };
     case "emote": {
       const entry = state.people.get(event.sub);
       if (entry) entry.emote = { glyph: EMOTE_GLYPH[event.emote], emote: event.emote, until: now + EMOTE_MS };
@@ -510,10 +527,11 @@ export function seatAt(room: LobbyRoomDef, p: Point, radius = 26): Seat | null {
   return best;
 }
 
-/** Seats someone in the room sits on. */
+/** Seats someone in the room sits on, and those of the building's own people. */
 export function takenSeats(state: LobbyState): Set<string> {
   const taken = new Set<string>();
   for (const entry of state.people.values()) if (entry.person.seat) taken.add(entry.person.seat);
+  for (const seat of state.room.seats) if (seat.staff) taken.add(seat.id);
   return taken;
 }
 
@@ -568,7 +586,7 @@ export const DESK_WIDTH = 500;
  * the room point at the view's top-left corner.
  *
  * `zoom` multiplies that scale (the person's own zoom, see camera.ts). Zoomed in, the camera keeps
- * following `focus` inside the room's edges; zoomed out until the room fits, it centres the room.
+ * following `focus` inside the room's edges (and a little over them, where the next room is); zoomed out until the room fits, it centres the room.
  */
 export function cameraFor(
   room: LobbyRoomDef,
@@ -583,13 +601,15 @@ export function cameraFor(
   // A wide stage keeps characters at full size and lets the camera roam the bigger rooms.
   const floor = view.width >= DESK_WIDTH ? 1 : MIN_SCALE;
   const scale = Math.min(MAX_SCALE, Math.max(cover, floor)) * (zoom > 0 && Number.isFinite(zoom) ? zoom : 1);
-  const axis = (viewPx: number, size: number, centre: number) => {
+  // Over a wall with a door in it a strip of the next room comes into view (room-around.ts).
+  const { left, right, top } = edgesOf(room);
+  const axis = (viewPx: number, size: number, centre: number, before: number, after: number) => {
     const span = viewPx / scale;
     if (span >= size) return (size - span) / 2;
-    return Math.min(size - span, Math.max(0, centre - span / 2));
+    return Math.min(size + after - span, Math.max(0 - before, centre - span / 2));
   };
   const f = focus ?? { x: width / 2, y: height / 2 };
-  return { scale, x: axis(view.width, width, f.x), y: axis(shown, height, f.y) };
+  return { scale, x: axis(view.width, width, f.x, left, right), y: axis(shown, height, f.y, top, 0) };
 }
 
 export const screenToRoom = (camera: Camera, px: number, py: number): Point => ({

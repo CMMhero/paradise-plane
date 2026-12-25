@@ -318,7 +318,7 @@ describe("what E and the big button do first", () => {
 
   test("in the lounge, facing the sofa sits you down, and facing the display case beside it opens that", () => {
     const lounge = roomById("lounge");
-    const sofa = lounge.seats.find((seat) => seat.id === "sofa-top-1")!;
+    const sofa = lounge.seats.find((seat) => seat.id === "sofa-top-2")!;
     const vitrine = lounge.objects.find((object) => object.bind === "vitrine")!;
     // Everywhere between the two where both are on offer.
     for (let x = sofa.x - 50; x < sofa.x - 10; x += 5)

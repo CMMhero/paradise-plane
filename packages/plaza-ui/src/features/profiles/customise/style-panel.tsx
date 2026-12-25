@@ -2,7 +2,9 @@ import { Lock, Shirt, SquarePen, Undo2, XIcon } from "lucide-react";
 import { useEffect, useRef, type KeyboardEvent } from "react";
 import { useInRouterContext } from "react-router";
 import { Button } from "../../../components/ui/button";
+import { Label } from "../../../components/ui/label";
 import { Skeleton } from "../../../components/ui/skeleton";
+import { Switch } from "../../../components/ui/switch";
 import { Tabs, TabsList, TabsTrigger } from "../../../components/ui/tabs";
 import { useFeatures } from "../../../hooks/use-features";
 import { cn } from "../../../lib/utils";
@@ -259,6 +261,15 @@ export function StylePanel({
       >
         <StyleStatus editor={editor} items={items ?? []} />
       </div>
+      {part === "background" && (
+        <Label className="mx-4 mb-2 min-h-8 justify-between gap-3 text-13 font-regular pointer-coarse:min-h-11">
+          <span className="flex min-w-0 flex-col">
+            Also show it behind the app
+            <span className="text-12 text-secondary">Only you see this.</span>
+          </span>
+          <Switch checked={editor.behindApp} onCheckedChange={editor.setBehindApp} />
+        </Label>
+      )}
       <nav
         aria-label="More to change"
         className="flex flex-wrap gap-x-4 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] text-13 font-medium text-accent-primary"

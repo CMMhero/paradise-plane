@@ -17,6 +17,7 @@ import type { Scene } from "./lobby-draw";
 import type { Point } from "./lobby-state";
 import type { PetDraw } from "./pets-layer";
 import { cloudVisibility, currentFlight, drawPlaneShadow, shadowAlpha } from "./plane-draw";
+import { drawNapper } from "./room-pets-art";
 import { roomHasSky, windowsOf } from "./room-art";
 import { OUTDOOR } from "./room-art-world";
 import { skyAt } from "./sky";
@@ -397,7 +398,7 @@ function objectHit(object: RoomObject, room: LobbyRoomDef, self: Point | null, n
   if (CLOCK_IDS.has(object.id)) {
     if (mayDeed("time-1717", room, self, now) && nearStand(object, self)) {
       say(
-        "🕔 17.17: Waktunya pulang. Jangan lupa matikan lampu!",
+        "17.17: Waktunya pulang. Jangan lupa matikan lampu!",
         { x: object.x + object.w / 2, y: object.y - 6 },
         4_500,
         now,
@@ -450,7 +451,7 @@ export function eggTap(room: LobbyRoomDef, point: Point, self: Point | null, now
   switch (room.id) {
     case "archive":
       if (inBox(point, CRACK, hitHalf(14, scale)) && may("hidden-crack")) {
-        say("🕳️ tok", { x: CRACK.x, y: CRACK.y + 16 }, 900, now);
+        say("tok", { x: CRACK.x, y: CRACK.y + 16 }, 900, now);
         if (comboHit(taps, "crack", now, 3, 5_000)) reportDeed("hidden-crack", CRACK, now);
         return true;
       }
@@ -478,7 +479,7 @@ export function eggTap(room: LobbyRoomDef, point: Point, self: Point | null, now
     }
     case "office":
       if (inBox(point, NOTE, hitHalf(12, scale)) && may("desk-note")) {
-        say(`📝 ${NOTE_LINES[noteReads % NOTE_LINES.length]}`, { x: NOTE.x, y: NOTE.y - 18 }, 4_500, now);
+        say(NOTE_LINES[noteReads % NOTE_LINES.length]!, { x: NOTE.x, y: NOTE.y - 18 }, 4_500, now);
         noteReads += 1;
         reportDeed("desk-note", NOTE, now);
         return true;
@@ -487,9 +488,9 @@ export function eggTap(room: LobbyRoomDef, point: Point, self: Point | null, now
     case "library": {
       const laptop = objectById(room, "laptop-3");
       if (!laptop || !may("cat-keyboard")) return false;
-      const centre = { x: laptop.x + laptop.w / 2, y: laptop.y + laptop.h / 2 };
+      const centre = catSpot(laptop);
       if (!inBox(point, centre, hitHalf(14, scale))) return false;
-      say("😺 Zzz… jangan diganggu", { x: centre.x, y: centre.y - 14 }, 2_400, now);
+      say("Zzz… jangan diganggu", { x: centre.x, y: centre.y - 14 }, 2_400, now);
       reportDeed("cat-keyboard", centre, now);
       return true;
     }
@@ -702,47 +703,18 @@ function drawSock(ctx: CanvasRenderingContext2D, scene: Scene) {
   ctx.restore();
 }
 
+/** Where the library's cat sleeps: on the desk by the laptop, whose lid stands with its back to us. */
+const catSpot = (laptop: RoomObject) => ({ x: laptop.x + laptop.w / 2, y: laptop.y + laptop.h + 1 });
+
 function drawSleepingCat(ctx: CanvasRenderingContext2D, scene: Scene, room: LobbyRoomDef) {
   const deed = deedById("cat-keyboard");
   const laptop = objectById(room, "laptop-3");
   if (!laptop || !deed || !inDeedWindow(deed, new Date(scene.now))) return;
-  const cx = laptop.x + laptop.w / 2;
-  const cy = laptop.y + laptop.h / 2;
+  const { x: cx, y: cy } = catSpot(laptop);
   if (!inView(scene, cx, cy, 30)) return;
-  const breath = scene.reducedMotion ? 0 : Math.sin(scene.now / 900) * 0.5;
   ctx.save();
   ctx.translate(cx, cy);
-  ctx.fillStyle = "#e0a566";
-  ctx.beginPath();
-  ctx.ellipse(1, 0, 11 + breath * 0.3, 6 + breath * 0.4, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = "#c98b4b";
-  ctx.fillRect(-2, -5, 1.6, 10);
-  ctx.fillRect(3, -5.5, 1.6, 11);
-  ctx.beginPath();
-  ctx.arc(-9, 1, 4.4, 0, Math.PI * 2);
-  ctx.fillStyle = "#e0a566";
-  ctx.fill();
-  ctx.beginPath();
-  ctx.moveTo(-12, -1.5);
-  ctx.lineTo(-11.4, -6);
-  ctx.lineTo(-8.6, -2.6);
-  ctx.moveTo(-8, -2.4);
-  ctx.lineTo(-5.6, -5.6);
-  ctx.lineTo(-5, -0.6);
-  ctx.fill();
-  ctx.strokeStyle = "#8a5a2b";
-  ctx.lineWidth = 0.8;
-  ctx.beginPath();
-  ctx.arc(-10.5, 1.6, 1, 0.2, Math.PI - 0.2);
-  ctx.arc(-7.5, 1.6, 1, 0.2, Math.PI - 0.2);
-  ctx.stroke();
-  ctx.lineWidth = 2.4;
-  ctx.strokeStyle = "#e0a566";
-  ctx.lineCap = "round";
-  ctx.beginPath();
-  ctx.arc(9, 4, 5, -1.2, 2);
-  ctx.stroke();
+  drawNapper(ctx, scene.reducedMotion ? 0 : scene.now);
   if (!scene.reducedMotion) {
     const rise = (scene.now / 1300) % 1;
     ctx.globalAlpha = 1 - rise;

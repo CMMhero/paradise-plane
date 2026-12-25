@@ -81,7 +81,7 @@ test("a tap opens the full picker and no wheel", async () => {
   view.unmount();
 });
 
-test("hold, point and let go plays that favourite; letting go in the middle plays nothing", async () => {
+test("hold, point and let go plays that favorite; letting go in the middle plays nothing", async () => {
   const view = await mount();
   view.send("pointerdown", view.x, view.y);
   await view.wait(300);
@@ -108,7 +108,7 @@ test("hold, point and let go plays that favourite; letting go in the middle play
   view.unmount();
 });
 
-test("the last wedge is More, and a cancelled pointer plays nothing", async () => {
+test("the last wedge is More, and a canceled pointer plays nothing", async () => {
   const view = await mount();
   view.send("pointerdown", view.x, view.y);
   await view.wait(300);

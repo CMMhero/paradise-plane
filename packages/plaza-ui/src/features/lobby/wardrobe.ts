@@ -34,7 +34,7 @@ const SHELF: Partial<Record<string, "cosy" | "work" | "guest">> = {
 };
 export const SHELF_NAMES = {
   guest: "Guest sandals",
-  cosy: "Cosy",
+  cosy: "Cozy",
   everyday: "Everyday",
   work: "Work",
 } as const;

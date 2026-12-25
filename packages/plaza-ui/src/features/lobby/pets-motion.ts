@@ -47,8 +47,9 @@ import {
 /** The floor is seen at a slant: distances up the screen are drawn at this share. */
 export const FLOOR = 0.6;
 const TAU = Math.PI * 2;
-/** A corner is turned over this many room units either side of it. */
+/** A corner is turned over this many room units either side of it, a hairpin (over 1.7 radians) over more. */
 const TURN_REACH = 15;
+const turnReach = (by: number) => TURN_REACH * Math.max(1, Math.abs(by) / 1.7);
 /** One step of a turn on the spot, radians. */
 const TURN_STEP = 0.6;
 /** The shoulders point this far ahead along the route and the hips this far behind, room units. */
@@ -90,8 +91,10 @@ export type PetMotion = {
   rig: Rig;
   /** x, y from the pet's spot and height, per foot, in the pet's own units. */
   feet: Float64Array;
-  /** How fast it goes, 0 to 1 of its pace. */
+  /** How fast it goes, 0 to 1 of its pace; strides covered so far, and whether they are a gallop's (1). */
   pace: number;
+  cycles: number;
+  run: number;
   /** A cat's ball of yarn: how much it is there (it rolls in and away), and ms into the game with it. */
   toy: number;
   toyAt: number;
@@ -101,6 +104,8 @@ export const createPetMotion = (): PetMotion => ({
   rig: createRig(),
   feet: new Float64Array(12),
   pace: 0,
+  cycles: 0,
+  run: 0,
   toy: 0,
   toyAt: 0,
 });
@@ -134,7 +139,7 @@ function legsOf(pet: RoomPet, plan: SegmentPlan): LegMotion[] {
         const by = angleDiff(heading, headingOf(a, b));
         // A move starts pointing down its first piece: what is left of the turn is eased in anyway.
         if (Math.abs(by) > 1e-6)
-          corners.push({ at: along, by, reach: Math.min(TURN_REACH, along, leg.length - along) });
+          corners.push({ at: along, by, reach: Math.min(turnReach(by), along, leg.length - along) });
         heading += by;
         along += Math.hypot(b.x - a.x, b.y - a.y);
       }
@@ -245,6 +250,8 @@ function plant(b: PetBuild, m: LegMotion, rig: Rig, i: number, at: number, out: 
 const playedFor = (pet: RoomPet, m: LegMotion, tau: number): number =>
   pet.species === "cat" && m.leg.pose === "play" ? Math.max(0, tau - m.turnFrom - m.turnFor) : tau;
 
+/** Strides covered in the move `rigIn` last wrote. */
+let covered = 0;
 /** The rig `tau` ms into a leg, `clock` running on through all of them. */
 function rigIn(pet: RoomPet, m: LegMotion, tau: number, clock: number, seed: number, out: Rig): number {
   const { leg } = m;
@@ -257,12 +264,15 @@ function rigIn(pet: RoomPet, m: LegMotion, tau: number, clock: number, seed: num
   const run = leg.pose === "run";
   const b = buildOf(pet);
   const done = easedShare(u) * leg.length;
-  strideInto(out, pet, run, done / (run ? b.runStride : b.walkStride), pace);
+  covered = done / (run ? b.runStride : b.walkStride);
+  strideInto(out, pet, run, covered, pace);
   // Shoulders ahead into a corner, hips behind; the head looks further still.
   const ahead = angleDiff(headingAlong(m, done), headingAlong(m, Math.min(leg.length, done + LEAD)));
   const behind = angleDiff(headingAlong(m, Math.max(0, done - LEAD)), headingAlong(m, done));
-  out[R.bend]! += clamp((ahead + behind) * 0.7, -0.5, 0.5);
-  out[R.headYaw]! += clamp(ahead * 0.9, -0.6, 0.6);
+  // Eased out as it slows: a corner right before the end would leave it bent, then straight in one frame.
+  const moving = smoothstep(pace * 2);
+  out[R.bend]! += clamp((ahead + behind) * 0.7, -0.5, 0.5) * moving;
+  out[R.headYaw]! += clamp(ahead * 0.9, -0.6, 0.6) * moving;
   return pace;
 }
 
@@ -310,6 +320,8 @@ export function petMotionAt(pet: RoomPet, t: number, out: PetMotion): PetMotion 
   const b = buildOf(pet);
 
   out.pace = rigIn(pet, m, tau, clock, seed, out.rig);
+  out.cycles = covered;
+  out.run = m.leg.pose === "run" ? smoothstep(out.pace * 1.4) : 0;
   if (m.leg.points.length === 1) {
     out.heading = headingHeld(m, tau);
     turnInto(m, tau, out.rig);

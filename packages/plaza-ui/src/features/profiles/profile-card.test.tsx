@@ -1,5 +1,4 @@
 import {
-  SERIES_1,
   cardModel,
   cardTextOrder,
   DEFAULT_PROFILE_BLOCKS,
@@ -217,7 +216,7 @@ describe("the 2.41 layout", () => {
     expect(textOf(markup)).toContain("20 of 80 earned");
   });
 
-  test("stat tiles, collection rings, level bar and card art render from their blocks", () => {
+  test("stat tiles, collection rings and level bar render from their blocks", () => {
     const v = view({
       blocks: [
         { key: "level", level: 12, xp: 1906, level_at: 1716, next_at: 2016, on: true },
@@ -229,24 +228,18 @@ describe("the 2.41 layout", () => {
           pet: "Cat",
           on: true,
         },
-        {
-          key: "cards",
-          cards: [{ id: "c1", name: "Elbow", rarity: "rare", finish: "foil", art: "c1.webp" }],
-          on: true,
-        },
       ],
     });
     const markup = renderToStaticMarkup(<ProfileCard view={v} />);
     expect(markup).toContain('data-testid="profile-level"');
     expect(markup).toContain('aria-label="110 XP to level 13"');
     expect(markup).toContain('aria-label="Cards: 4 of 160"');
-    expect(markup).toMatch(/<img [^>]*src="[^"]*\/public\/cards\/art\/c1\.webp\?v=\w+"[^>]*alt="Elbow, rare, foil"/);
     expect(textOf(markup)).toContain("Lobby pet");
   });
 });
 
 describe("profile card body", () => {
-  test("the gaps between plates take the plate colour, so a card frame is only a rim", () => {
+  test("the gaps between plates take the plate color, so a card frame is only a rim", () => {
     const html = renderToStaticMarkup(
       <ProfileCard
         view={view()}
@@ -308,39 +301,7 @@ describe("a worn background", () => {
   });
 });
 
-describe("the card showcase", () => {
-  const real = SERIES_1[0]!;
-  const cardsView = (cards: { id: string; name: string; rarity: string; finish: string; art: string }[]) =>
-    view({ blocks: [{ key: "cards", cards, owned: 12, total: 585, on: true }] });
-
-  test("a plate with a heading, the count, and the real card faces you can tap to inspect", () => {
-    const markup = renderToStaticMarkup(
-      <ProfileCard
-        view={cardsView([{ id: real.id, name: real.name, rarity: real.rarity, finish: "holo", art: real.art }])}
-      />,
-    );
-    const text = textOf(markup);
-    expectInOrder(text, ["Card showcase", "12 of 585 cards", real.name]);
-    expect(markup).toMatch(/<section[^>]*data-plate[^>]*data-block="cards"|data-block="cards"/);
-    expect(markup).toContain(`data-card-thumb="${real.id}"`);
-    expect(markup).toContain("tcg-ed-holo");
-    expect(markup).toContain(`data-inspect-card="${real.id}"`);
-    expect(text).toContain("· holo");
-  });
-
-  test("a card the catalog no longer has shows its art; no cards shows an empty state inside Space", () => {
-    const gone = renderToStaticMarkup(
-      <ProfileCard
-        view={cardsView([{ id: "S0-404", name: "Gone", rarity: "rare", finish: "standard", art: "x.webp" }])}
-      />,
-    );
-    expect(gone).not.toContain("data-card-thumb");
-    expect(gone).toMatch(/<img [^>]*alt="Gone, rare"/);
-    const none = textOf(renderToStaticMarkup(<ProfileCard view={cardsView([])} />));
-    expect(none).toContain("Card showcase");
-    expect(none).toContain("No cards to show yet.");
-  });
-
+describe("the heatmap", () => {
   test("the heatmap plate is the full contribution grid with a legend and the total", () => {
     const markup = renderToStaticMarkup(<ProfileCard view={view()} />);
     expect(markup).toContain('data-testid="heatmap"');

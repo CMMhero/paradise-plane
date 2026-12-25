@@ -21,6 +21,7 @@ export type ShortcutId =
   | "apps"
   | "look"
   | "showcase"
+  | "you"
   | "collection"
   | "packs"
   | "inventory"
@@ -94,6 +95,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
     action: "Rooms and map: go to a room, or walk there",
   },
   { id: "apps", key: "a", shift: true, label: "⇧A", action: "Apps" },
+  { id: "you", key: "y", shift: false, label: "Y", action: "Your card: inventory, look, showcase and profile" },
   { id: "look", key: "l", shift: false, label: "L", action: "Your look" },
   { id: "showcase", key: "v", shift: false, label: "V", action: "Showcase: see your rarest finds beside your figure" },
   // Not B: the Konami code ends in B A, and B would open the panel halfway through it.

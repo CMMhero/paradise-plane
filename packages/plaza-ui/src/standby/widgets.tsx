@@ -15,6 +15,20 @@ import {
   type WeatherData,
   type WidgetKey,
 } from "@plaza/contracts";
+import {
+  Cloud,
+  CloudDrizzle,
+  CloudFog,
+  CloudLightning,
+  CloudMoon,
+  CloudRain,
+  CloudSnow,
+  CloudSun,
+  CloudSunRain,
+  Moon,
+  Sun,
+  type LucideIcon,
+} from "lucide-react";
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { z } from "zod";
 import { usePlazaLocation } from "../plaza-context";
@@ -50,17 +64,17 @@ const PRIORITY_COLOR: Record<IssuePriority, string> = {
 };
 
 /** WMO weather codes, grouped the way Open-Meteo documents them. The lobby maps the same groups (docs/weather.md). */
-function weatherLook(code: number, isDay = true): { icon: string; label: string } {
-  if (code === 0) return isDay ? { icon: "☀️", label: "Clear" } : { icon: "🌙", label: "Clear" };
-  if (code <= 2) return { icon: isDay ? "⛅" : "☁️", label: "Partly cloudy" };
-  if (code === 3) return { icon: "☁️", label: "Cloudy" };
-  if (code <= 48) return { icon: "🌫️", label: "Fog" };
-  if (code <= 57) return { icon: "🌦️", label: "Drizzle" };
-  if (code <= 67) return { icon: "🌧️", label: "Rain" };
-  if (code <= 77) return { icon: "🌨️", label: "Snow" };
-  if (code <= 82) return { icon: "🌦️", label: "Showers" };
-  if (code <= 86) return { icon: "🌨️", label: "Snow" };
-  return { icon: "⛈️", label: "Thunderstorm" };
+function weatherLook(code: number, isDay = true): { icon: LucideIcon; label: string } {
+  if (code === 0) return { icon: isDay ? Sun : Moon, label: "Clear" };
+  if (code <= 2) return { icon: isDay ? CloudSun : CloudMoon, label: "Partly cloudy" };
+  if (code === 3) return { icon: Cloud, label: "Cloudy" };
+  if (code <= 48) return { icon: CloudFog, label: "Fog" };
+  if (code <= 57) return { icon: CloudDrizzle, label: "Drizzle" };
+  if (code <= 67) return { icon: CloudRain, label: "Rain" };
+  if (code <= 77) return { icon: CloudSnow, label: "Snow" };
+  if (code <= 82) return { icon: CloudSunRain, label: "Showers" };
+  if (code <= 86) return { icon: CloudSnow, label: "Snow" };
+  return { icon: CloudLightning, label: "Thunderstorm" };
 }
 
 /** The digits scale with the tile (`--tw`, `--th` in standby.css), so it reads at every size from 1x1 to 4x4. */
@@ -273,7 +287,7 @@ function Weather({ data, w, h }: { data: WeatherData; w: number; h: number }) {
       <span className="sb-lbl">{data.label}</span>
       <div className="big">
         <span className="ic" aria-hidden>
-          {now.icon}
+          <now.icon strokeWidth={1.8} />
         </span>
         <b>{Math.round(data.temperature)}°</b>
       </div>
@@ -286,13 +300,16 @@ function Weather({ data, w, h }: { data: WeatherData; w: number; h: number }) {
           {data.hours
             .filter((_, i) => i > 0 && i % 2 === 1)
             .slice(0, 4)
-            .map((hour) => (
-              <span key={hour.time}>
-                {hour.time.slice(11, 13)}
-                <br />
-                {weatherLook(hour.code).icon} {Math.round(hour.temperature)}°
-              </span>
-            ))}
+            .map((hour) => {
+              const { icon: Icon, label } = weatherLook(hour.code);
+              return (
+                <span key={hour.time}>
+                  {hour.time.slice(11, 13)}
+                  <br />
+                  <Icon aria-label={label} /> {Math.round(hour.temperature)}°
+                </span>
+              );
+            })}
         </div>
       )}
     </div>

@@ -6,10 +6,9 @@ import { cardArtUrl } from "./card-art";
 
 const ROOT = fileURLToPath(new URL("../../../../../", import.meta.url));
 
-/** The only places that may name the address of a card picture: the two builders (both add the version) and the route. */
+/** The only places that may name the address of a card picture: the one that builds it, with the version, and the route. */
 const ALLOWED: Record<string, RegExp> = {
   "packages/plaza-ui/src/components/cards/card-art.ts": /\/public\/cards\/art\/\$\{cardArtFile\(file\)\}/,
-  "apps/server/src/modules/profiles/page.ts": /`\$\{artBase\}\$\{cardArtFile\(entry\.art\)\}`/,
   "apps/server/src/modules/cards/index.ts": /\.get\("\/api\/public\/cards\/art\/:file"/,
 };
 

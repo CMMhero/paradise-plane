@@ -1,0 +1,63 @@
+/* The end of a game: its sign lands, and on a win paper flies out from behind it once. Over in under a second. */
+.pz-end {
+  position: relative;
+  flex: none;
+}
+.pz-end > i {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 7px;
+  height: 11px;
+  margin: -5px -3px;
+  border-radius: 2px;
+  opacity: 0;
+  background: #ffcf3a;
+}
+.pz-end > i:nth-of-type(3n + 1) {
+  background: var(--bg-accent-primary, #ed1c24);
+}
+.pz-end > i:nth-of-type(3n + 2) {
+  width: 8px;
+  height: 8px;
+  background: #3ac0ff;
+}
+.pz-end > i:nth-of-type(4n) {
+  background: #3bd67a;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-gerak="kurangi"]) .pz-end[data-won] [data-game-icon] {
+    animation: pz-land 0.5s cubic-bezier(0.3, 1.5, 0.5, 1) both;
+  }
+  html:not([data-gerak="kurangi"]) .pz-end > i {
+    --turn: calc(var(--i) * 1turn / 14 + 0.06turn);
+    animation: pz-bit 0.95s cubic-bezier(0.1, 0.7, 0.3, 1) 0.12s both;
+  }
+  html:not([data-gerak="kurangi"]) .pz-bar {
+    transform-origin: 0 50%;
+    animation: pz-grow 0.5s cubic-bezier(0.2, 0.8, 0.3, 1) calc(0.15s + var(--i, 0) * 45ms) backwards;
+  }
+}
+@keyframes pz-land {
+  from {
+    transform: scale(0.6) rotate(-8deg);
+  }
+}
+@keyframes pz-bit {
+  0% {
+    opacity: 1;
+    transform: rotate(var(--turn)) translateY(-14px) scale(0.5);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(var(--turn)) translateY(calc(-62px - var(--far) * 14px)) rotate(200deg);
+  }
+}
+@keyframes pz-grow {
+  from {
+    transform: scaleX(0);
+  }
+}

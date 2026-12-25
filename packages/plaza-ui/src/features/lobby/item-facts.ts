@@ -15,10 +15,17 @@ import {
   type UnlockRule,
 } from "@plaza/contracts";
 import { partLabel } from "./avatar-parts";
+import { isAnimated, moveWords } from "./live-moves";
 import { rarityOfPart } from "./look-filter";
 
 /** What a tile says about its item: the name, how rare it is, and how you got it or can. */
-export type ItemFacts = { name: string; rarity: Rarity | null; how: string };
+export type ItemFacts = {
+  name: string;
+  rarity: Rarity | null;
+  how: string;
+  /** What it does by itself, for one that is animated. */
+  does?: string;
+};
 
 const FREE = "Yours from the start.";
 const UNKNOWN = "Yours.";
@@ -103,6 +110,7 @@ export function partFacts(
     name: partLabel(field, value),
     rarity: value === "none" || (free && !item) ? null : rarityOfPart(field, value),
     how: lock ? sentence(lock) : kept ? KEPT : free ? FREE : item && me ? howGot(item, me) : UNKNOWN,
+    ...(isAnimated(field, value) && { does: moveWords(field, value) }),
   };
 }
 

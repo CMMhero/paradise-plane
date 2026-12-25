@@ -44,12 +44,16 @@ export type Playing = {
   id: string;
   act: Act;
   at: number;
+  /** When it was asked for; `at` moves on while they are still walking up. */
+  since: number;
   /** Which prop, for the points its hands go to. */
   object: RoomObject | null;
   room: LobbyRoomDef | null;
   /** The same text on every screen: what varies from one time to the next is picked by it. */
   seed: string;
   n: number;
+  /** They stood at it: an act waits for whoever is still on the last steps up to it. */
+  begun: boolean;
   /** Sounds played so far, ms. */
   heard: number;
   sub: string;
@@ -79,9 +83,11 @@ const bodies = new Map<string, Body>();
 const FORGET_MS = 20_000;
 /** Walking off ends an act that does not walk along, after a moment (the step up to a prop is walking too). */
 const WALK_OFF_MS = 120;
+/** ...and one just started waits this long at most for them to arrive: others are drawn a moment behind the news. */
+const ARRIVE_MS = 700;
 
 const playing = (id: string, act: Act, sub: string, at: number, seed: string): Playing => ({
-  id, act, at, object: null, room: null, seed, n: 0, heard: -1, sub,
+  id, act, at, since: at, object: null, room: null, seed, n: 0, begun: false, heard: -1, sub,
 }); // prettier-ignore
 
 /** `sub` starts act `id` now. False when this build has no such act: what happened before still does. */
@@ -126,7 +132,7 @@ export type ActFrame = {
   facing: LobbyFacing;
   /** Their hands are taken (a machine, someone else, a toy at play): no act. */
   busy: boolean;
-  /** The right hand holds something: acts use the other. */
+  /** The right hand holds something, or they stand to the right of what they reach for: acts use the other. */
   full: boolean;
   /** Their hands already have a pose (a cup, a toy): the act goes over it. */
   holding: boolean;
@@ -147,6 +153,8 @@ function choose(f: ActFrame): Playing | null {
   const { sub } = person;
   const p = actNow(sub, now);
   if (p) {
+    if (!walking) p.begun = true;
+    else if (!p.begun && !p.act.walks && p.object && now - p.since < ARRIVE_MS) p.at = now;
     if (f.busy || (walking && !p.act.walks && now - p.at > WALK_OFF_MS)) started.delete(sub);
     else return p;
   }

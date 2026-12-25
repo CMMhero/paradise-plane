@@ -22,4 +22,5 @@ test("no class name is declared by two different features", () => {
   }
   expect(owners.size).toBeGreaterThan(100);
   expect([...owners].filter(([, folders]) => folders.size > 1).map(([name]) => name)).toEqual([]);
-});
+  // It reads every stylesheet and source file, which takes a while on a busy machine.
+}, 30_000);

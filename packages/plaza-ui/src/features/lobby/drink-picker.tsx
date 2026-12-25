@@ -1,8 +1,10 @@
-import { inUseRange, objectKind, objectLabel, type LobbyDrink, type RoomObject } from "@plaza/contracts";
+import { inUseRange, objectLabel, type LobbyDrink, type RoomObject } from "@plaza/contracts";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "../../lib/utils";
 import { drawCup } from "./drink-art";
 import type { InteractStore } from "./interact-store";
+import { LineIcon } from "./line-icon";
+import { keepVacuum, picksOf } from "./vacuum";
 import { readPlay, writePlay } from "./world-play";
 
 type Point = { x: number; y: number };
@@ -63,7 +65,8 @@ type Props = {
  * one you had is picked already. Walking off, Escape or a press elsewhere puts it away.
  */
 export function DrinkPicker({ object, store, onPick, onClose }: Props) {
-  const choices = objectKind(object.kind).choices ?? [];
+  const choices = picksOf(object) ?? [];
+  const drinks = object.kind !== "vacuum";
   const row = useRef<HTMLDivElement>(null);
   const memory = `drink.${object.kind}`;
   const [at, setAt] = useState(() =>
@@ -82,9 +85,38 @@ export function DrinkPicker({ object, store, onPick, onClose }: Props) {
     row.current?.querySelectorAll<HTMLElement>("[role=menuitem]")[at]?.focus({ preventScroll: true });
   }, [at]);
   const close = useRef(onClose);
+  // Its keys, wherever the focus is: it opens after a walk, and the room would take a digit for a wave.
+  const keys = useRef<(event: KeyboardEvent) => void>(() => {});
   useEffect(() => {
     close.current = onClose;
+    keys.current = (event) => {
+      const key = event.key.toLowerCase();
+      const digit = Number.parseInt(key, 10);
+      if (event.ctrlKey || event.metaKey || event.altKey || key === "shift") return;
+      if (digit >= 1 && digit <= choices.length) pick(digit - 1);
+      else if (key === "arrowright") setAt((at + 1) % choices.length);
+      else if (key === "arrowleft") setAt((at + choices.length - 1) % choices.length);
+      else if (key === "e" || key === "enter" || key === " ") {
+        if (!event.repeat) pick(at);
+      } else onClose();
+      event.preventDefault();
+      event.stopPropagation();
+    };
   });
+  useEffect(() => {
+    const down = (event: KeyboardEvent) => {
+      const { target } = event;
+      if (target instanceof HTMLElement && target.closest("input, textarea, [contenteditable=true]")) return;
+      keys.current(event);
+    };
+    window.addEventListener("keydown", down, true);
+    // The robot vacuum stands still for whoever is choosing.
+    const free = object.kind === "vacuum" ? keepVacuum() : null;
+    return () => {
+      window.removeEventListener("keydown", down, true);
+      free?.();
+    };
+  }, [object]);
   useEffect(() => {
     let raf = 0;
     const place = () => {
@@ -116,22 +148,10 @@ export function DrinkPicker({ object, store, onPick, onClose }: Props) {
     <div
       ref={row}
       role="menu"
-      aria-label={`${objectLabel(object)}: pick a drink`}
+      aria-label={`${objectLabel(object)}: ${drinks ? "pick a drink" : "what should it do?"}`}
       data-drink-picker
       style={{ visibility: "hidden" }}
       className="absolute top-0 left-0 z-20 flex gap-1 rounded-2xl bg-surface-1/95 p-1.5 shadow-overlay-200 select-none"
-      onKeyDown={(event) => {
-        const key = event.key.toLowerCase();
-        const digit = Number.parseInt(key, 10);
-        if (digit >= 1 && digit <= choices.length) pick(digit - 1);
-        else if (key === "arrowright") setAt((at + 1) % choices.length);
-        else if (key === "arrowleft") setAt((at + choices.length - 1) % choices.length);
-        else if (key === "e" || key === "enter" || key === " ") {
-          if (!event.repeat) pick(at);
-        } else onClose();
-        event.preventDefault();
-        event.stopPropagation();
-      }}
     >
       {choices.map((choice, i) => (
         // oxlint-disable-next-line react/forbid-elements -- custom game chrome, styled by hand; Button/Hint/Label/Input do not fit
@@ -152,7 +172,13 @@ export function DrinkPicker({ object, store, onPick, onClose }: Props) {
             i === at ? "bg-accent-primary text-on-color" : "text-primary",
           )}
         >
-          <Cup drink={choice.id} />
+          {drinks ? (
+            <Cup drink={choice.id as LobbyDrink} />
+          ) : (
+            <span className="grid h-7 place-items-center">
+              <LineIcon emoji={choice.emoji} className="size-5" />
+            </span>
+          )}
           <span className="max-w-full truncate">{choice.label.replace(" water", "")}</span>
         </button>
       ))}

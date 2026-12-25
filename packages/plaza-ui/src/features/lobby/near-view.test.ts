@@ -5,7 +5,7 @@ afterEach(() => {
   vi.resetModules();
 });
 
-test("many tiles share one observer, each is told once, and a cancelled one never", async () => {
+test("many tiles share one observer, each is told once, and a canceled one never", async () => {
   const seen = new Set<Element>();
   let made = 0;
   let fire: (entries: { target: Element; isIntersecting: boolean }[]) => void = () => {};

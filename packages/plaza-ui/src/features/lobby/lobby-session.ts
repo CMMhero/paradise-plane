@@ -18,6 +18,7 @@ import {
   type LobbyAskKind,
   type LobbySettings,
   type UseRefusal,
+  heardRoom,
 } from "@plaza/contracts";
 import type { ChannelMessage, RealtimeClient, RealtimeStatus } from "../../lib/realtime";
 import { emitPhotoEvent } from "./photobooth/photo-events";
@@ -109,6 +110,9 @@ export type SessionPhase =
   /** An admin removed them until `kickedUntil`. */
   | "kicked";
 
+/** What takes you into another room: a door you walk through, the lift, the map or a list, or the server (a ride, another tab). */
+export type WayIn = "door" | "lift" | "pick" | "moved";
+
 export type SessionView = {
   me: LobbyMe | null;
   meError: boolean;
@@ -126,6 +130,8 @@ export type SessionView = {
   link: LinkQuality;
   /** Walking through a door: the page fades the room out until the next one's snapshot. */
   travelling: boolean;
+  /** How the room change under way, or the last one, came about (room-cover.ts picks its transition by it). */
+  way: WayIn;
   /** People typing a direct message to you right now (their subs). */
   dmTyping: readonly string[];
 };
@@ -254,6 +260,7 @@ export function createLobbySession(deps: SessionDeps) {
   /** A door asked for and not answered yet. */
   let doorAsk: { door: string; timer: unknown } | null = null;
   let travelling = false;
+  let way: WayIn = "pick";
   /** When the last room change was granted or arrived (the cooldown counts from the later); 0 before any. A refusal sets nothing. */
   let lastTravelAt = 0;
   /** Who is typing a direct message to you, by sub, with when that lapses (a lost "stopped" never sticks). */
@@ -306,6 +313,7 @@ export function createLobbySession(deps: SessionDeps) {
       notice,
       link,
       travelling,
+      way,
       dmTyping: [...dmTypers.keys()],
     };
   }
@@ -384,6 +392,15 @@ export function createLobbySession(deps: SessionDeps) {
             emit({ kind: "mentioned", byName: change.chat.name, text: change.chat.text, room: null });
           return changed();
         }
+        if ("filesGone" in change) {
+          const gone = new Set(change.filesGone);
+          lines = lines.map((line) =>
+            line.files?.some((file) => gone.has(file.id))
+              ? { ...line, files: line.files.map((file) => (gone.has(file.id) ? { ...file, gone: true } : file)) }
+              : line,
+          );
+          return changed();
+        }
         if ("dmTyping" in change) return dmTypingChanged(change.dmTyping.sub, change.dmTyping.on);
         if ("seatTaken" in change) return emit({ kind: "seat_taken" });
         if ("interaction" in change) return emit({ kind: "interaction", interaction: change.interaction });
@@ -431,6 +448,7 @@ export function createLobbySession(deps: SessionDeps) {
   function onMoved(next: LobbyRoomId) {
     if (next === room) return;
     // Taken along (a ride, a train) or followed from another tab: the same fade as walking through yourself.
+    way = "moved";
     if (phase === "in") startTravel();
     switchTo(next);
   }
@@ -711,7 +729,7 @@ export function createLobbySession(deps: SessionDeps) {
         if (loaded.kicked_until && Date.parse(loaded.kicked_until) > now()) kickedUntil = loaded.kicked_until;
         // The server remembers where the person was; that beats this browser's last pick.
         if (!roomChosen && loaded.last && !hold) {
-          room = loaded.last.room;
+          room = heardRoom(loaded.last).room;
           state.current = createLobbyState(roomById(room));
         }
         roomChosen = true;
@@ -745,6 +763,7 @@ export function createLobbySession(deps: SessionDeps) {
     if (lastTravelAt > 0 && now() - lastTravelAt >= 0 && now() - lastTravelAt < ROOM_CHANGE_COOLDOWN_MS) return;
     sendInputs(true);
     if (!hold?.client.publish(roomChannel(room), request)) return;
+    way = request.kind;
     startTravel();
     changed(true);
     doorAsk = {
@@ -813,6 +832,8 @@ export function createLobbySession(deps: SessionDeps) {
     },
     /** Sit down on `seat`, or get up (null): your figure does it now, the server hears of it. */
     seat(seat: string | null) {
+      // The last steps up to it go first: heard after the claim they would push you off its middle.
+      if (seat !== null) sendInputs(true);
       hold?.client.publish(roomChannel(room), seat === null ? { kind: "stand" } : { kind: "sit", seat });
       guessSeat(state.current, seat, now());
       changed();
@@ -898,6 +919,7 @@ export function createLobbySession(deps: SessionDeps) {
         // Only a convenience.
       }
       if (next === room && phase !== "full") return;
+      way = "pick";
       switchTo(next);
     },
     refreshMe: loadMe,

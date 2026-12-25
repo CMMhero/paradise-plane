@@ -1,8 +1,8 @@
-import { DEFAULT_AVATAR } from "@plaza/contracts";
 import { Play } from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Button } from "../../components/ui/button";
-import { useLobbyMe } from "../../features/lobby/use-lobby";
+import { isAnimated } from "../../features/lobby/live-moves";
+import { useFigure } from "./persona";
 
 /*
  * Collectibles that move, playing for real. The stage is the lobby's own (item-stage.tsx) and comes only when the
@@ -12,7 +12,7 @@ const Stage = lazy(async () => ({ default: (await import("../../features/lobby/i
 
 /** Look parts that move by themselves: on a tile these play under the mouse. The rest only wear it in the detail. */
 const MOVES = new Set(["arrival", "aura", "chat_bubble", "pet", "gadget"]);
-export const movesOnTile = (field: string): boolean => MOVES.has(field);
+export const movesOnTile = (field: string, value = ""): boolean => MOVES.has(field) || isAnimated(field, value);
 
 /** The mouse rests on a tile this long before it plays. */
 export const PLAY_AFTER_MS = 150;
@@ -83,7 +83,7 @@ export function usePlayOnTile(ref: RefObject<HTMLElement | null>, on: boolean): 
 }
 
 /**
- * A look part or gadget playing on your own figure. `still` is its picture: it holds the place while the stage comes,
+ * A look part or gadget playing on your own figure, or on that of whoever the previews are about (persona.tsx). `still` is its picture: it holds the place while the stage comes,
  * and under reduced motion it stays, with a Play button.
  */
 export function LivePart({
@@ -98,7 +98,7 @@ export function LivePart({
   /** In a detail: buttons to play it again, and it takes the turn from any tile. */
   controls?: boolean;
 }) {
-  const own = useLobbyMe().data;
+  const figure = useFigure();
   const [calm] = useState(wantsStill);
   const [asked, setAsked] = useState(false);
   const none = useRef(() => {});
@@ -117,14 +117,7 @@ export function LivePart({
     );
   return (
     <Suspense fallback={still}>
-      <Stage
-        key={`${field}:${value}`}
-        field={field}
-        value={value}
-        avatar={own?.avatar ?? DEFAULT_AVATAR}
-        controls={controls}
-        asked={asked}
-      />
+      <Stage key={`${field}:${value}`} field={field} value={value} avatar={figure} controls={controls} asked={asked} />
     </Suspense>
   );
 }

@@ -40,30 +40,17 @@ test("nothing flattens the two sides of a face-down card", async () => {
   expect(flattening).toEqual([]);
 });
 
-describe("the pack front", () => {
-  test("the name keeps its full size when short and shrinks to fit a long category on one line", async () => {
-    const { packNameSize } = await import("./pack-opening");
-    expect(packNameSize("DELUXE")).toBe(16);
-    for (const name of ["SEALING & BOLTING", "YARD & LOGISTICS", "OFFICE & SAFETY"]) {
-      const size = packNameSize(name);
-      expect(size).toBeLessThan(16);
-      // About half an em per condensed letter: the line stays inside 88% of the wrapper.
-      expect(size * name.length * 0.52).toBeLessThanOrEqual(88.5);
-    }
-  });
-});
-
 describe("item packs share the mini pack", () => {
-  test("each kind draws the booster with its own things, name and item count, no emoji", async () => {
+  test("each kind draws the booster with its own picture, name and item count, no emoji", async () => {
     const { renderToStaticMarkup } = await import("react-dom/server");
     const { createElement } = await import("react");
     const { ItemPackMini } = await import("./pack-face");
     const html = renderToStaticMarkup(createElement(ItemPackMini, { kind: "wardrobe" }));
     expect(html).toContain('class="tcg-root pk-mini"');
     expect(html).toContain('data-kind="wardrobe"');
-    expect(html).toContain("WARDROBE");
+    expect(html).toContain('aria-label="Wardrobe pack, 3 items"');
     expect(html).toContain("3 items");
-    expect(html).toContain('data-cover-scene="wardrobe"');
+    expect(html).toContain('data-cover="wardrobe"');
     expect(html).not.toMatch(/\p{Extended_Pictographic}/u);
   });
 });

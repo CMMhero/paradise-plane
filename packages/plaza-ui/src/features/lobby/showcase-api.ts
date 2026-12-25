@@ -1,4 +1,4 @@
-import { ShowcaseMe, ShowcaseOf } from "@plaza/contracts";
+import { PersonShowcase, ShowcaseMe } from "@plaza/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { apiJson } from "../common/http";
 
@@ -8,7 +8,7 @@ import { apiJson } from "../common/http";
  */
 
 export const fetchShowcase = () => apiJson(ShowcaseMe, "/lobby/showcase");
-export const fetchShowcaseOf = (sub: string) => apiJson(ShowcaseOf, `/lobby/showcase/${encodeURIComponent(sub)}`);
+export const fetchShowcaseOf = (sub: string) => apiJson(PersonShowcase, `/lobby/showcase/${encodeURIComponent(sub)}`);
 
 export const SHOWCASE_KEY = ["lobby", "showcase"] as const;
 export const showcaseOfKey = (sub: string) => ["lobby", "showcase", "of", sub] as const;

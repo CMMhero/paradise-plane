@@ -1,34 +1,31 @@
 import type { RoomObject } from "@plaza/contracts";
 import { celShade } from "./cel";
+import { mirrorBands } from "./prop-atrium";
 import { MARK_RED, paintParadiseMark } from "./paradise-mark.ts";
 import { monitorBack } from "./prop-desk";
-import { CHROME, EDGE, IRON, rod } from "./prop-kit";
+import { CHROME, IRON, rod } from "./prop-kit";
 import { BOARD_CHAIR, taskChair } from "./prop-seats";
 import { hash, rgba, shade, type Paint, type PathPen } from "./room-art-kit";
 
 /**
- * The lobby's front: the backlit logo wall, the lit cabinets of samples either side of it, the curved
+ * The lobby's front: the backlit logo wall, the curved
  * reception counter with its two work places, and the access gates' posts. The receptionist is drawn
  * live behind the counter (reception-draw.ts): the counter's top must stay at `COUNTER` and its middle
  * free of tall things.
  */
 
 const WALNUT = "#7c543a";
+/** The desk's front: polished black, as the real one. */
+const EBONY = "#2b272d";
 const STONE = "#ece8e1";
 const LED = "#ffd99a";
 
-/** The logo wall: walnut battens round a dark stone panel, the mark and the name lit from behind. */
+/** The logo wall: bands of mirror round a dark stone panel, the mark and the name lit from behind. */
 export function logoWall(p: Paint, x: number, y: number, w: number, h: number) {
   p.shadow(x, y, w, h, 3);
-  p.box(x, y, w, h, celShade(WALNUT, 0.36), 2);
-  // Battens: each a lit face and its shaded side.
-  const step = 8;
-  for (let bx = x + 1; bx + 5 <= x + w; bx += step) {
-    p.rect(bx, y + 1, 5, h - 2, hash(bx, 3) > 0.55 ? shade(WALNUT, 0.035) : WALNUT);
-    p.rect(bx + 4, y + 1, 1, h - 2, celShade(WALNUT, 0.2));
-    p.rect(bx, y + 1, 0.8, h - 2, "rgba(255,255,255,0.14)");
-  }
-  // The stone panel stands off the battens with light all round it.
+  // The mirror-striped wall it stands on.
+  mirrorBands(p, x, y, w, h);
+  // The stone panel stands off the wall with light all round it.
   const px = x + w * 0.16;
   const pw = w * 0.68;
   const py = y + 8;
@@ -67,102 +64,6 @@ export function logoWall(p: Paint, x: number, y: number, w: number, h: number) {
   p.glow(cx, y + h * 0.5, w * 0.42, LED, 0.34, 0.5);
 }
 
-/** A tall lit cabinet let into the wall: three glass shelves of what the company sells. `turn` changes what is on them. */
-export function sampleCabinet(p: Paint, x: number, y: number, w: number, h: number, turn: number) {
-  p.shadow(x, y, w, h, 3);
-  p.box(x, y, w, h, celShade(WALNUT, 0.3), 2);
-  p.box(x, y, w - 1.6, h - 1.6, WALNUT, 2);
-  p.rect(x + 2, y + 0.6, w - 6, 0.9, EDGE);
-  const ix = x + 3.4;
-  const iw = w - 7.6;
-  p.rect(ix, y + 3.6, iw, h - 8, "#fbe7bd");
-  p.rect(ix, y + 3.6, iw, 2.4, "#ffffff");
-  p.rect(ix + iw - 3, y + 3.6, 3, h - 8, "#e6c990");
-  const steel = "#9aa6b2";
-  const sh = (h - 8) / 3;
-  for (let i = 0; i < 3; i++) {
-    const base = y + 3.6 + sh * (i + 1) - 2.6;
-    const cx = ix + iw / 2 - 0.6;
-    p.rect(ix, base, iw, 1.8, "#cfe5ea");
-    p.rect(ix, base, iw, 0.7, "#ffffff");
-    p.box(cx - 9, base - 1.2, 18, 1.4, "rgba(90,60,20,0.28)", 0.7);
-    switch ((i + turn) % 4) {
-      case 0:
-        // A flange, face on.
-        p.ellipse(cx, base - 10, 9.6, 9.6, celShade(steel, 0.26));
-        p.ellipse(cx - 0.6, base - 10.6, 8.9, 8.9, shade(steel, 0.07));
-        p.ellipse(cx - 0.6, base - 10.6, 5.4, 5.4, steel);
-        p.ellipse(cx - 0.6, base - 10.6, 3.2, 3.2, "#4a4433");
-        for (let b = 0; b < 8; b++) {
-          const a = (b / 8) * Math.PI * 2;
-          p.ellipse(cx - 0.6 + Math.cos(a) * 7.2, base - 10.6 + Math.sin(a) * 7.2, 0.9, 0.9, "#4d5763");
-        }
-        break;
-      case 1:
-        // Three cut lengths of pipe, ends up.
-        for (const [dx, r, ph] of [
-          [-6, 4.2, 15],
-          [4.4, 5, 11],
-        ] as const) {
-          p.rect(cx + dx - r, base - ph, r * 2, ph, celShade(steel, 0.24));
-          p.rect(cx + dx - r, base - ph, r * 1.2, ph, shade(steel, 0.05));
-          p.rect(cx + dx - r * 0.6, base - ph, r * 0.3, ph, "rgba(255,255,255,0.45)");
-          p.ellipse(cx + dx, base - ph, r, r * 0.42, shade(steel, 0.12));
-          p.ellipse(cx + dx, base - ph, r * 0.66, r * 0.26, "#4a4433");
-        }
-        break;
-      case 2:
-        // An elbow.
-        p.stroke(celShade(steel, 0.26), 8.4, (c) => {
-          c.moveTo(cx - 5.4, base - 4.6);
-          c.quadraticCurveTo(cx + 4, base - 4.6, cx + 4, base - 15);
-        });
-        p.stroke(shade(steel, 0.06), 5.6, (c) => {
-          c.moveTo(cx - 5.4, base - 5.6);
-          c.quadraticCurveTo(cx + 3, base - 5.6, cx + 3, base - 15);
-        });
-        p.ellipse(cx + 4, base - 18, 4.2, 1.7, shade(steel, 0.12));
-        p.ellipse(cx + 4, base - 18, 2.7, 1, "#4a4433");
-        break;
-      default:
-        // A gate valve with its red wheel.
-        p.box(cx - 9, base - 8, 18, 8, celShade(steel, 0.26), 1.4);
-        p.box(cx - 9, base - 8, 18, 5.4, steel, 1.4);
-        for (const s of [-10, 7.6]) p.box(cx + s, base - 9.4, 2.6, 9.4, shade(steel, 0.08), 0.6);
-        p.box(cx - 3, base - 13, 6, 6, "#7d8995", 1);
-        p.rect(cx - 0.8, base - 17, 1.6, 5, "#d9b26a");
-        p.box(cx - 6.4, base - 19, 12.8, 2.6, celShade(MARK_RED, 0.2), 1.3);
-        p.box(cx - 6.4, base - 19, 12.8, 1.6, "#e8584a", 0.8);
-    }
-  }
-  p.shape({ x: ix, y: y + 3.6, w: iw, h: h - 8 }, "rgba(255,255,255,0.2)", (c) => {
-    c.moveTo(ix + iw * 0.2, y + 3.6);
-    c.lineTo(ix + iw * 0.44, y + 3.6);
-    c.lineTo(ix + iw * 0.16, y + h - 4.4);
-    c.lineTo(ix, y + h - 4.4);
-    c.lineTo(ix, y + h * 0.5);
-    c.closePath();
-  });
-  p.glow(x + w / 2, y + h / 2, h * 0.6, LED, 0.34, 1.2);
-}
-
-/** Wool carpet let into the stone floor, with a brass strip round it. */
-export function receptionCarpet(p: Paint, x: number, y: number, w: number, h: number) {
-  const wool = "#6f7683";
-  p.box(x, y, w, h, "#c9a86a", 5);
-  p.box(x + 1.6, y + 1.6, w - 3.2, h - 3.2, celShade(wool, 0.24), 4);
-  p.box(x + 1.6, y + 2.6, w - 3.2, h - 4.2, wool, 4);
-  if (!p.rich) return;
-  p.stroke("rgba(255,255,255,0.055)", 1.2, (c) => {
-    for (let gy = y + 14; gy < y + h - 6; gy += 12)
-      for (let gx = x + 12 + ((gy - y) % 24 ? 9 : 0); gx < x + w - 10; gx += 18) {
-        c.moveTo(gx, gy);
-        c.lineTo(gx + 6, gy);
-      }
-  });
-  p.stroke("rgba(236,226,204,0.4)", 1.4, (c) => c.roundRect(x + 10, y + 10, w - 20, h - 20, 3));
-}
-
 /** The counter's curves, `t` 0 at its left end and 1 at its right: heights from the object's lower edge. */
 const bow = (t: number, end: number, middle: number) => end * ((1 - t) ** 2 + t * t) + middle * 2 * t * (1 - t);
 const OUTER = [-70, -6] as const;
@@ -173,7 +74,7 @@ const FOOT = [-36, 30] as const;
 const SLAB = 5;
 
 /**
- * The reception counter: a thick pale stone top on a bowed front of walnut battens with a red spine,
+ * The reception counter: a thick pale stone top on a bowed front of black panels with a red spine,
  * light under the stone and along the floor. On it, two screens seen from behind, the visitors' book,
  * the bell, a vase and her name plate; behind it, the second chair. The phone, the sweets and the
  * notes are objects of their own and stand on the same top.
@@ -215,7 +116,7 @@ export function receptionDesk(p: Paint, o: RoomObject) {
     // The bow turns from the light at its left end to the shade at its right.
     const spine = Math.abs(mid - 0.5) < 0.075;
     const lit = 0.09 - mid * 0.2 + (hash(i, 7) - 0.5) * 0.04;
-    const body = spine ? "#c8322d" : WALNUT;
+    const body = spine ? "#c8322d" : EBONY;
     p.shape(face, shade(body, lit), (c) => {
       c.moveTo(xAt(a), yAt(a, OUTER) + SLAB);
       c.lineTo(xAt(b), yAt(b, OUTER) + SLAB);

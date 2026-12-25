@@ -159,7 +159,7 @@ const nope: Cue[1] = (loud) => {
 };
 const greet: Cue[1] = (_loud, o, by, now) => {
   const who = drawnBy(by);
-  say(who ? `✅ Welcome, ${firstName(who.entry.person.name)}` : "✅ Welcome", overObject(o), 2_200, now);
+  say(who ? `Welcome, ${firstName(who.entry.person.name)}` : "Welcome", overObject(o), 2_200, now);
 };
 const swoosh: Cue[1] = (loud) => burst(loud, 420, 0.32, 0.07, { to: 1_100, q: 0.9 });
 
@@ -371,7 +371,7 @@ const drawFinger: NonNullable<ObjectHandler["draw"]> = (ctx, o, now) => {
 // ---------------------------------------------------------------------------------------------
 
 /** What the screen shows of someone: their own drawn figure's head, never a photo. */
-const FACE_PX = 112;
+const FACE_PX = 320;
 const faceKeys = new WeakMap<LobbyAvatar, { own: string; bare: string }>();
 /** The same look with its face uncovered. */
 export function bareFace(look: LobbyAvatar): LobbyAvatar {
@@ -927,7 +927,6 @@ export function reach(p: StationPose, keys: readonly Hand[], ms: number) {
   p.lx = -REST.x;
   p.ly = REST.y;
   p.hands = true;
-  p.armStretch = 3;
 }
 /** The use as the person's own pose sees it: also for the moment after it ends, while they step back. */
 const last = new WeakMap<Session, { use: ObjectUse; ms: number }>();
@@ -990,7 +989,6 @@ const face: Station = {
     // Both hands to the face to lift what covers it, held there for the second look.
     const k = smoothstep((run.ms - beats.read - 250) / 380) * (1 - smoothstep((run.ms - beats.ok - 250) / 420));
     p.hands = true;
-    p.armStretch = 2;
     const up = cover === "helmet" ? -27 : cover === "shades" ? -24 : -13;
     p.rx = lerp(REST.x, 11.5, k);
     p.ry = lerp(REST.y, up, k);

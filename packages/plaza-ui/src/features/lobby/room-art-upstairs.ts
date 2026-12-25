@@ -1,7 +1,6 @@
-import { MEETING_CHAIRS, MEETING_TABLE, type LobbyRoomDef, type RoomObject } from "@plaza/contracts";
+import type { LobbyRoomDef, RoomObject } from "@plaza/contracts";
 import { acSlots, ceilingServices } from "./room-art-ground";
 import { openLaptop } from "./prop-desk";
-import { conferenceTable, glassOf, sideboard, tablePlace, waterJug } from "./prop-furniture";
 import {
   benchpress,
   bike,
@@ -17,11 +16,11 @@ import { lectern } from "./prop-store";
 import { gymPoster, wallScreen } from "./prop-walls";
 import { celShade } from "./cel";
 import { CHROME, glint } from "./prop-kit";
-import { bigPlant, plant, rug, type Paint } from "./room-art-kit";
+import { plant, rug, type Paint } from "./room-art-kit";
 
 /**
- * The still art of the v2.35 rooms upstairs: the gym (Level 3) and the glass meeting room
- * (Level 1), and the art of their machines and meeting objects (looked up by `bind` through
+ * The still art of the v2.35 rooms upstairs: the gym (Level 3; the meeting rooms
+ * are in room-art-meeting.ts), and the art of their machines and meeting objects (looked up by `bind` through
  * room-art-props.ts, like every playful object). The moving parts (belts, flywheels, a bag on its
  * chain) are drawn live in gym-props.ts.
  */
@@ -127,35 +126,7 @@ export function paintGym(p: Paint, room: LobbyRoomDef) {
   towelShelf(p, 912, 588, 66, 71);
   // Light pools and plants.
   for (const x of [300, 640, 1000]) for (const y of [300, 620]) p.glow(x, y, 140, "#eef4ff", 0.18, 0.6);
-  bigPlant(p, 60, 760);
   plant(p, 1220, 300);
   plant(p, 1220, 780);
   plant(p, 940, 760);
-}
-
-export function paintMeeting(p: Paint, room: LobbyRoomDef) {
-  const { width, height } = room.size;
-  ceilingServices(p, width, acSlots(room, [160, 760]));
-  // A deep blue rug under the table.
-  rug(p, 280, 196, 336, 376, ["#43505f", "#4e5c6d", "#586778", "#d8dde1"], 12);
-  // The long table: oak top, a darker edge, a cable tray with the speakerphone puck in the middle.
-  const { x: tx, y: ty, w: tw, h: th } = MEETING_TABLE;
-  const cx = tx + tw / 2;
-  conferenceTable(p, tx, ty, tw, th);
-  // A notepad and a water glass at each place, on both sides.
-  for (const y of MEETING_CHAIRS)
-    for (const side of [-1, 1] as const) {
-      const px = cx + side * (tw / 2 - 18);
-      tablePlace(p, px, y, side);
-      glassOf(p, px - side * 17, y - 3);
-    }
-  // The credenza with a water jug and glasses by the right wall.
-  sideboard(p, 728, 552, 130, 60);
-  waterJug(p, 752, 564);
-  for (const x of [778, 792, 806]) glassOf(p, x, 565);
-  p.glow(cx, 380, 260, "#fff1d6", 0.22, 0.45);
-  bigPlant(p, 60, 640);
-  bigPlant(p, 830, 200);
-  plant(p, 60, 180);
-  void height;
 }

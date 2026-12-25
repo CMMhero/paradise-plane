@@ -1,5 +1,6 @@
 import { LOBBY_PETS } from "@plaza/contracts";
 import { beforeAll, describe, expect, it } from "vite-plus/test";
+import { CUTE_HEADS } from "./figure-pets-cute-heads";
 import { loadPets, petArt } from "./figure-pets-all";
 import { coatOf } from "./figure-pets-coats";
 import { HEADS } from "./figure-pets-head-table";
@@ -9,7 +10,7 @@ import { atHead, headSeen, turnHead, type Head } from "./figure-pets-heads";
 import type { PetPose } from "./figure-pets-kit";
 import { petPose, stepCompanion, type Companion } from "./figure-pets";
 
-const heads = Object.entries({ ...HEADS, ...LATE_HEADS, ...LEGEND_HEADS }) as [string, Head][];
+const heads = Object.entries({ ...HEADS, ...LATE_HEADS, ...LEGEND_HEADS, ...CUTE_HEADS }) as [string, Head][];
 const still: Companion = {
   pet: "cat",
   side: 1,

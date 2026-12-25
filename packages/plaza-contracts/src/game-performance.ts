@@ -20,8 +20,21 @@ export const kataPipaPay = (guesses: number): GamePay => ({
   why: `Solved in ${guesses}`,
 });
 
-/** Spec Match, by tries (1 to 6): 6, 6, 5, 4, 3, 2. The last clue only shows after the second try. */
-export const specMatchPay = (tries: number): GamePay => ({ worth: byGuesses(tries), why: `Matched in ${tries}` });
+/** Spec Match, the most slips for 6, 5, 4 and 3 XP (2.48). More pay 2. */
+export const SPEC_SLIPS = [1, 3, 6, 9] as const;
+/**
+ * Slips as the stored score, on the scale of the tries (1 to 6) the game was scored in before: 2 is worth 6 XP and
+ * 6 is worth 2. So perfect games, badges and stats read old and new plays the same way.
+ */
+export const specMatchScore = (slips: number): number => {
+  const step = SPEC_SLIPS.findIndex((most) => slips <= most);
+  return 2 + (step === -1 ? SPEC_SLIPS.length : step);
+};
+/** Spec Match, by its score; `slips` is null for a play from before 2.48. */
+export const specMatchPay = (score: number, slips: number | null = null): GamePay => ({
+  worth: byGuesses(score),
+  why: slips === null ? `Matched in ${score}` : slips === 0 ? "No slips" : plural(slips, "slip"),
+});
 
 /** Sambung Pipa, by turns over par: par 6, up to 2 over 5, up to 5 over 4, up to 10 over 3, else 2. */
 export const sambungPipaPay = (over: number): GamePay => ({
@@ -97,7 +110,7 @@ export const GAME_PAY_RULE: Record<GameId, string> = {
   "kata-pipa": "6 XP in two guesses or fewer, one less per extra guess, 2 XP on the sixth.",
   "sambung-pipa": "6 XP at par, 5 up to 2 turns over, 4 up to 5, 3 up to 10, then 2.",
   "group-up": "6 XP with no mistakes, 5 with one, 4 with two, 2 or 3 with three.",
-  "spec-match": "6 XP in two tries or fewer, one less per extra try, 2 XP on the sixth.",
+  "spec-match": `6 XP with ${SPEC_SLIPS[0]} slip at most, 5 up to ${SPEC_SLIPS[1]}, 4 up to ${SPEC_SLIPS[2]}, 3 up to ${SPEC_SLIPS[3]}, then 2. Opening the lookup card is one slip, a bonus round without a mistake takes one back.`,
   "fitting-fit": `6 XP with no mistakes in ${FITTING_FIT_QUICK_S} seconds, 5 if slower, 3 or 4 with one mistake, 2 with two.`,
   "rack-run":
     "6 XP with no mistakes at or under par, one less for each of the first two mistakes and one less if slower, else 2.",

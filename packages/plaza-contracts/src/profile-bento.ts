@@ -45,7 +45,6 @@ export const SECTION_SPANS = {
   cards_owned: { min: 1, max: 4, initial: 1, rows: { min: 1, max: 2, initial: 1 } },
   achievements: { min: 1, max: 4, initial: 2, rows: { min: 1, max: 4, initial: 2 } },
   collection: { min: 1, max: 4, initial: 2, rows: { min: 1, max: 3, initial: 2 } },
-  cards: { min: 2, max: 4, initial: 4, rows: { min: 2, max: 4, initial: 3 } },
   trophies: { min: 1, max: 4, initial: 2, rows: { min: 1, max: 4, initial: 2 } },
   recent: { min: 1, max: 4, initial: 2, rows: { min: 1, max: 4, initial: 2 } },
   seasons: { min: 1, max: 4, initial: 2, rows: { min: 1, max: 4, initial: 2 } },

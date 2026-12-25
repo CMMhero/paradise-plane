@@ -1,0 +1,85 @@
+/* The welcome of a pet you earned: a box shakes, opens, and the pet jumps out. */
+@keyframes pz-quest-box {
+  0%,
+  60%,
+  100% {
+    transform: rotate(0);
+  }
+  15%,
+  45% {
+    transform: rotate(-4deg);
+  }
+  30% {
+    transform: rotate(4deg);
+  }
+}
+/* Its work done, it makes room for the pet to walk. */
+@keyframes pz-quest-gone {
+  to {
+    transform: translateY(60%);
+    opacity: 0;
+  }
+}
+@keyframes pz-quest-lid {
+  to {
+    transform: translate(38%, -150%) rotate(38deg);
+    opacity: 0;
+  }
+}
+@keyframes pz-quest-out {
+  0% {
+    transform: translateY(58%) scale(0.35, 0.5);
+    opacity: 0;
+  }
+  35% {
+    transform: translateY(-22%) scale(0.94, 1.08);
+    opacity: 1;
+  }
+  62% {
+    transform: translateY(0) scale(1.08, 0.9);
+  }
+  80% {
+    transform: translateY(-5%) scale(0.98, 1.03);
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes pz-quest-bit {
+  0% {
+    transform: translate(0, 0) scale(0.4);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--x), var(--y)) rotate(var(--r)) scale(1);
+    opacity: 0;
+  }
+}
+.pz-quest-box {
+  animation:
+    pz-quest-box 700ms ease-in-out both,
+    pz-quest-gone 450ms ease-in 1700ms forwards;
+}
+.pz-quest-lid {
+  animation: pz-quest-lid 420ms cubic-bezier(0.2, 0.7, 0.3, 1) 700ms forwards;
+}
+.pz-quest-out {
+  animation: pz-quest-out 760ms cubic-bezier(0.25, 0.8, 0.35, 1) 760ms both;
+}
+.pz-quest-bit {
+  animation: pz-quest-bit 1300ms cubic-bezier(0.15, 0.7, 0.4, 1) 760ms both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pz-quest-out {
+    animation: none;
+  }
+  .pz-quest-box,
+  .pz-quest-lid,
+  .pz-quest-bit {
+    display: none;
+  }
+}

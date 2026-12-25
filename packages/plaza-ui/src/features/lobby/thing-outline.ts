@@ -138,6 +138,7 @@ function within(p: Paint, place: Box, slack = DECOR_SLACK): Paint {
     contact: p.contact,
     shadow: p.shadow,
     glow: p.glow,
+    mark: (kind, x, y) => inside(x, y, 0, 0) && p.mark?.(kind, x, y),
     sprite: (key, x, y, w, h, draw, zoom = 1) =>
       inside(x, y, w * zoom, h * zoom) && p.sprite?.(key, x, y, w, h, draw, zoom),
     rich: p.rich,
@@ -242,6 +243,28 @@ function paintAlone(ctx: Ctx, room: LobbyRoomDef, thing: Thing, x: number, y: nu
   ctx.restore();
 }
 
+/**
+ * Paints one thing of the room alone, without its shadows: an object, or what the decor stands in `place`. For its
+ * front over people (fronts.ts); as `paintAlone`.
+ */
+export function paintThing(
+  ctx: Ctx,
+  room: LobbyRoomDef,
+  item: RoomItem | null,
+  place: Box,
+  x: number,
+  y: number,
+  s: number,
+  now: number,
+): void {
+  if (item) return paintAlone(ctx, room, thingOf(room, item), x, y, s, now);
+  ctx.save();
+  ctx.setTransform(s, 0, 0, s, -x, -y);
+  const p = bare(ctx, richPaint(ctx, { scale: s, light: lightOf(room, skyAt(now)), lampsOn: false }).p);
+  paintDecor(within(p, place, 6), room);
+  ctx.restore();
+}
+
 /** A clear canvas of at least `w` by `h`, read back on the CPU. Kept: only growing it makes a new one. */
 function clearOf(ctx: Ctx, w: number, h: number): Ctx {
   if (ctx.canvas.width < w || ctx.canvas.height < h) {
@@ -343,7 +366,8 @@ export const gapToItem =
     const near = MARGIN + max;
     if (p.x < place.x - near || p.x > place.x + place.w + near) return null;
     if (p.y < place.y - near || p.y > place.y + place.h + near) return null;
-    const shape = typeof document === "undefined" ? null : shapeOf(room, item);
+    const moves = "object" in item && item.object.kind === "vacuum";
+    const shape = moves || typeof document === "undefined" ? null : shapeOf(room, item);
     if (shape) {
       const gap = gapTo(shape, (p.x - shape.x) * shape.s, (p.y - shape.y) * shape.s, max * shape.s);
       return gap === null ? null : gap / shape.s;
@@ -466,7 +490,8 @@ export function drawThingOutline(ctx: Ctx, { room, target, accent, k, dpr }: Out
   const gliding = k !== lastK;
   lastK = k;
   const picked = target && itemOf(target);
-  if (!target || !picked) return;
+  // The robot vacuum is lit as it is drawn (vacuum.ts): it moves.
+  if (!target || !picked || ("object" in picked && picked.object.kind === "vacuum")) return;
   const item = shownAs(room, picked);
   const shape = typeof document === "undefined" ? null : shapeOf(room, item);
   // Nothing to see, so nothing to outline.

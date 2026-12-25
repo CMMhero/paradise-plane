@@ -2,14 +2,7 @@ import { GameId, PLAZA_FEATURES } from "@plaza/contracts";
 import { describe, expect, test } from "vite-plus/test";
 import { BOOK_TABS } from "../pages/collection/book-pages";
 import { PLAZA_PAGE_ROUTES } from "../plaza-routes";
-import {
-  ARENA_TABS,
-  GAMES_TABS,
-  PLAZA_ACTIONS,
-  PLAZA_DESTINATIONS,
-  PLAZA_EXTRA_PATHS,
-  isDestinationOn,
-} from "./destinations";
+import { ARENA_TABS, PLAZA_ACTIONS, PLAZA_DESTINATIONS, PLAZA_EXTRA_PATHS, isDestinationOn } from "./destinations";
 import { NAV, plazaActionsFor, plazaDestinationsFor } from "./nav";
 
 const pathnameOf = (path: string) => path.split("?")[0]!;
@@ -53,7 +46,6 @@ describe("Plaza destinations", () => {
   test("every tab, bookmark and game is a destination", () => {
     const keys = new Set(PLAZA_DESTINATIONS.map((item) => item.key));
     for (const tab of ARENA_TABS) expect(keys, tab.key).toContain(`arena.${tab.key}`);
-    for (const tab of GAMES_TABS) expect(keys, tab.key).toContain(`games.${tab.key}`);
     for (const tab of BOOK_TABS) expect(keys, tab.key).toContain(`collection.${tab.key}`);
     for (const game of GameId.options) expect(keys, game).toContain(`games.${game}`);
   });
@@ -85,11 +77,7 @@ describe("Plaza destinations", () => {
     expect(arenaOnly).toContain("collection.open");
     expect(arenaOnly).not.toContain("radio");
     expect(arenaOnly).not.toContain("games.kata-pipa");
-    expect(plazaDestinationsFor(["sap-lab"]).map((item) => item.key)).toEqual([
-      "games",
-      "games.sap-lab",
-      "games.sap-daily",
-    ]);
+    expect(plazaDestinationsFor(["sap-lab"]).map((item) => item.key)).toEqual(["games", "games.sap-daily"]);
     expect(plazaActionsFor(["focus"]).map((item) => item.key)).toEqual(["start-focus"]);
     expect(isDestinationOn({ features: [] }, [])).toBe(true);
   });

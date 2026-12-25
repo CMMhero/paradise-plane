@@ -1,5 +1,10 @@
-import { celShade } from "./cel";
+import { forFeet, planPath, roomById } from "@plaza/contracts";
+import { drawAs, pointAlong, poseKey, putFoot, restPose } from "./critter-art";
+import { stamp, stamping, steps } from "./critter-stamps";
+import { petArt } from "./figure-pets-all";
 import { angleDiff, dampTo } from "./ease";
+import type { Coat } from "./figure-pets-coats";
+import { softOval } from "./light-cast";
 import { hashSeed, rand } from "./pets";
 import { breath, gaze, window01 } from "./pets-rig";
 import { clamp01, lerp, smoothstep } from "./procedural";
@@ -99,18 +104,56 @@ export const createSquirrel = (): Squirrel => ({
   turn: 0,
 });
 
+/** A run from tree to tree: its corners, how far along each is, and the whole length. */
+type Run = { points: readonly Pt[]; upTo: readonly number[]; length: number };
+const runs = new Map<string, Run>();
+/** Round the furniture, worked out the first time it is run. */
+function runOf(i: number, from: number): Run {
+  const key = `${i}:${from}`;
+  let run = runs.get(key);
+  if (!run) {
+    const { trunks } = SQUIRRELS[i]!;
+    const a = trunks[from]!;
+    const points = [a, ...planPath(forFeet(roomById("garden")), a, trunks[(from + 1) % trunks.length]!)];
+    let length = 0;
+    const upTo = points.map(
+      (p, j) => (length += j === 0 ? 0 : Math.hypot(p.x - points[j - 1]!.x, p.y - points[j - 1]!.y)),
+    );
+    runs.set(key, (run = { points, upTo, length }));
+  }
+  return run;
+}
+/** It turns this far before and after a corner. */
+const TURN_IN = 16;
+const spot = { x: 0, y: 0, heading: 0 };
+/** `far` along `run`, and which way it runs there. */
+function alongRun({ points, upTo }: Run, far: number): typeof spot {
+  let j = 1;
+  while (j < points.length - 1 && far > upTo[j]!) j += 1;
+  const a = points[j - 1]!;
+  const b = points[j]!;
+  const k = clamp01((far - upTo[j - 1]!) / Math.max(1, upTo[j]! - upTo[j - 1]!));
+  spot.x = lerp(a.x, b.x, k);
+  spot.y = lerp(a.y, b.y, k);
+  const way = (n: number) => Math.atan2(points[n]!.y - points[n - 1]!.y, points[n]!.x - points[n - 1]!.x);
+  spot.heading = way(j);
+  const past = far - upTo[j - 1]!;
+  const ahead = upTo[j]! - far;
+  if (j > 1 && past < TURN_IN) spot.heading += angleDiff(spot.heading, way(j - 1)) * (0.5 - past / TURN_IN / 2);
+  else if (j < points.length - 1 && ahead < TURN_IN)
+    spot.heading += angleDiff(spot.heading, way(j + 1)) * (0.5 - ahead / TURN_IN / 2);
+  return spot;
+}
+
 /** Where squirrel `i` is at `now` left to itself. */
 export function squirrelInto(i: number, now: number, s: Squirrel): Squirrel {
   const def = SQUIRRELS[i]!;
   const n = def.trunks.length;
   const k = Math.floor(now / def.seg);
-  const from = def.trunks[k % n]!;
-  const to = def.trunks[(k + 1) % n]!;
+  const way = runOf(i, k % n);
   const into = now - k * def.seg;
   const delay = 700 + rand(SEED + i, k, 14) * 2_300;
-  const dx = to.x - from.x;
-  const dy = to.y - from.y;
-  const dist = Math.hypot(dx, dy);
+  const dist = way.length;
   const ms = (dist / SPEED) * 1000;
   const u = clamp01((into - delay) / ms);
   // Dashes: each starts and ends at a stand, with a freeze before the next.
@@ -119,12 +162,12 @@ export function squirrelInto(i: number, now: number, s: Squirrel): Squirrel {
   const n0 = Math.min(dashes - 1, Math.floor(at));
   const go = (at - n0) / 0.76;
   const share = (n0 + smoothstep(go)) / dashes;
-  s.x = lerp(from.x, to.x, share);
-  s.y = lerp(from.y, to.y, share);
+  const { x, y, heading } = alongRun(way, share * dist);
+  s.x = x;
+  s.y = y;
   s.bounds = (share * dist) / BOUND;
   s.run = now <= 0 ? 0 : u <= 0 || u >= 1 ? 0 : smoothstep(go / 0.12) * smoothstep((1 - go) / 0.14);
   // It turns to the next tree before it sets off, and round to the lawn once there.
-  const heading = Math.atan2(dy, dx);
   const rest = restAt(i, k - 1);
   const settled = restAt(i, k);
   s.heading =
@@ -238,157 +281,87 @@ export function stepSquirrel(s: Squirrel, i: number, now: number, dtMs: number, 
 // ---------------------------------------------------------------------------------------------
 // Drawing
 
-const COAT = "#a8683a";
-const COAT_DARK = celShade(COAT);
-const TAIL = "#c98a52";
-const TAIL_TIP = "#e8b98a";
-const BELLY = "#ecd2ad";
-const INK = "#1d1a1c";
-
-const oval = (ctx: Ctx, x: number, y: number, rx: number, ry: number, colour: string, rot = 0) => {
-  ctx.fillStyle = colour;
-  ctx.beginPath();
-  ctx.ellipse(x, y, Math.max(0.05, rx), Math.max(0.05, ry), rot, 0, TAU);
-  ctx.fill();
-};
-
-const TX = new Float64Array(6);
-const TY = new Float64Array(6);
+/** The two of them: a red one and a browner one. */
+const COATS: readonly Coat[] = [
+  { body: "#c46a33", belly: "#fbead0", dark: "#7d3d1c", accent: "#f2a3b3", stars: false },
+  { body: "#a5714a", belly: "#f6e6cf", dark: "#6a4529", accent: "#f2a3b3", stars: false },
+];
+/** Its size against the companion's drawing. */
+const DRAWN = 0.68;
+/** Half its body and half its stance, the drawing's units; how far a foot reaches in a bound. */
+const HALF = 2.4;
+const APART = 1.2;
+const REACH = 4.4;
+/** When in a bound each foot lands (fore pair, hind pair), and how much of it a foot bears the weight. */
+const LANDS = [0.46, 0.56, 0, 0.08] as const;
+const BEARS = 0.34;
+const pose = restPose();
+const SQUIRREL_BOX = { x: -17, y: -20, w: 34, h: 24 } as const;
 
 export function drawSquirrel(ctx: Ctx, s: Squirrel, i: number, t: number) {
   if (s.shown <= 0.02) return;
-  const cos = Math.cos(s.heading);
-  const sin = Math.sin(s.heading);
-  const { run, sit } = s;
-  // On the trunk there is no floor to foreshorten: it lies along the bark.
-  const floor = lerp(FLOOR, 1, s.climb);
-  const a = s.bounds * TAU;
-  const rock = Math.sin(a) * run;
-  const hop = Math.max(0, Math.sin(a - 0.7)) * run * 3.4 * (1 - s.climb * 0.8);
-  const open = 1 + Math.cos(a) * 0.24 * run;
-  const flat = 1 - sit * 0.55;
-  const air = breath(t, "awake") * 0.12;
-  // Hips and shoulders: level on the run, rocking; sitting, the chest stands over the haunches.
-  const half = 2.5 * open * flat;
-  const hx = -cos * half;
-  const hy = -sin * half * floor - (2.3 + hop - rock * 0.9);
-  const sx = cos * half;
-  const sy = sin * half * floor - (2.4 + hop + rock * 0.9 + sit * 3.2 + air);
+  const { climb } = s;
+  const stamped = stamping(ctx);
+  // As a picture: its turns in 24, a bound in twelve, the rest by eye.
+  const r = (v: number, n: number) => (stamped ? steps(v, n) : v);
+  const run = r(s.run, 3);
+  const sit = r(s.sit, 4);
+  // On the trunk it lies along the bark, seen from the side: nose up going up, nose down coming back.
+  const up = climb > 0 ? smoothstep(climb) : 0;
+  const nose = Math.sin(s.heading) > 0.2 ? 1 : -1;
+  const side = Math.cos(s.heading) < 0 ? Math.PI : 0;
+  const heading = r(s.heading + angleDiff(s.heading, side) * up, 12 / Math.PI);
+  const nibble = r(sit * window01((t + i * 1_900) % 5_300, 700, 3_900, 200), 3);
+  const look = gaze(t + i * 700, SEED + i, 1_100, 90) * (1 - run) * (1 - nibble * 0.8);
+  const m = pointAlong(pose, heading, r(look * 0.7, 5));
+  const cos = Math.cos(heading);
+  const sin = Math.sin(heading);
+  const bound = run > 0 ? r(s.bounds - Math.floor(s.bounds), 12) % 1 : 0;
+  pose.t = !stamped ? t : t > 0 && nibble > 0 ? 1_000 + (Math.floor(t / 60) % 16) * 60 : t > 0 ? 1_000 : 0;
+  pose.seed = i * 31;
+  pose.walk = run;
+  pose.run = run;
+  pose.phase = bound * TAU;
+  pose.sit = sit;
+  // An acorn, turned round and round in its paws.
+  pose.groom = nibble;
+  pose.look = r(look * 0.6, 4);
+  pose.breath = r(breath(t, "awake"), 1);
+  pose.shut = t > 0 && (t + i * 1_100) % 2_700 < 110 ? 1 : 0;
+  pose.ear = r(window01(t % 2_300, 300, 700, 110), 2);
+  pose.drag = run * 0.7;
+  pose.bounce = t > 0 ? r(Math.sin(t / 48) * window01(t % 2_300, 300, 1_000, 150) * (1 - run), 2) : 0;
+  for (let n = 0; n < 4; n++) {
+    const q = bound - LANDS[n]!;
+    const f = q - Math.floor(q);
+    const swing = clamp01((f - BEARS) / (1 - BEARS));
+    const at = (swing <= 0 ? 0.5 - f / BEARS : swing * swing * (3 - 2 * swing) - 0.5) * REACH * run;
+    const along = (n < 2 ? HALF : -HALF) + at;
+    const apart = n % 2 === 0 ? -APART : APART;
+    putFoot(
+      pose,
+      n,
+      m,
+      1,
+      cos * along - sin * apart,
+      (sin * along + cos * apart) * FLOOR,
+      Math.sin(swing * Math.PI) * 1.5 * run,
+    );
+  }
+  const air = Math.max(0, Math.sin(s.bounds * TAU - 0.7)) * run * (1 - up);
   ctx.save();
   ctx.translate(s.x, s.y);
   ctx.globalAlpha = s.shown;
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
-  if (s.climb < 0.9) oval(ctx, 0, 0.8, 4.6 - hop * 0.4, 1.5, `rgba(10,10,22,${0.2 * (1 - s.climb)})`);
-
-  const tail = () => {
-    // The brush: a chain of joints, each a beat behind; up over the back at rest, streaming on the run.
-    const flick = window01(t % 2_300, 300, 1_000, 150) * Math.sin(t / 48) * (1 - run);
-    let x = hx - cos * 1.4;
-    let y = hy - sin * 1.4 * floor;
-    let pitch = lerp(1.25, 0.25, run) - s.climb * 0.2;
-    TX[0] = x;
-    TY[0] = y;
-    for (let j = 1; j < 6; j++) {
-      const curl = lerp(j < 3 ? 0.1 : -0.75, 0, run);
-      pitch += curl + Math.sin(a - j * 0.85) * 0.34 * run + flick * 0.16 * j * 0.6;
-      const c = Math.cos(pitch) * 2.35;
-      x -= cos * c;
-      y -= sin * c * floor + Math.sin(pitch) * 2.35;
-      TX[j] = x;
-      TY[j] = y;
-    }
-    for (let pass = 0; pass < 2; pass++) {
-      ctx.strokeStyle = pass ? TAIL_TIP : TAIL;
-      ctx.lineWidth = pass ? 1.4 : 4;
-      ctx.beginPath();
-      const first = pass ? 2 : 0;
-      ctx.moveTo(TX[first]!, TY[first]!);
-      for (let j = first + 1; j < 6; j++) ctx.lineTo(TX[j]!, TY[j]!);
-      ctx.stroke();
-    }
-  };
-  const toward = sin >= -0.1;
-  if (toward) tail();
-
-  // Legs: hind pair and front pair, gathered and flung out in turn.
-  ctx.strokeStyle = COAT_DARK;
-  ctx.lineWidth = 1.3;
-  ctx.beginPath();
-  for (const side of [-1, 1]) {
-    const ox = -sin * side * 1.2;
-    const oy = cos * side * 1.2 * floor;
-    const hind = -Math.cos(a) * 2.6 * run + sit * 1.6;
-    ctx.moveTo(hx + ox, hy + oy + 0.8);
-    ctx.lineTo(hx + ox + cos * hind, sin * (hind - half) * floor + oy - Math.max(0, hop - 1.2) * 0.8 - 0.2);
-    if (sit < 0.6) {
-      const fore = Math.cos(a) * 2.8 * run + 0.4;
-      ctx.moveTo(sx + ox, sy + oy + 0.8);
-      ctx.lineTo(sx + ox + cos * fore, sin * (fore + half) * floor + oy - Math.max(0, hop - 1.2) * 0.8 - 0.2);
-    }
+  if (up < 0.9) softOval(ctx, 0, 0.6, 5.4 - air * 0.8, 1.8, 0.24 * (1 - up));
+  ctx.translate(0, -air * 2.2);
+  if (up > 0) {
+    // Its feet are on the bark, its back to the open.
+    ctx.translate(-m * nose * -3 * up * 0.5, 0);
+    ctx.rotate(m * nose * (Math.PI / 2) * up);
   }
-  ctx.stroke();
-
-  // The body: shade, then the lit side, the back arched while it gathers.
-  const arch = (1 - open) * 6 - sit * 0.6;
-  const mx = (hx + sx) / 2 - cos * sit * 0.8;
-  const my = (hy + sy) / 2 - arch;
-  for (let pass = 0; pass < 2; pass++) {
-    ctx.strokeStyle = pass ? COAT : COAT_DARK;
-    ctx.lineWidth = pass ? 3.9 : 4.7;
-    const up = pass ? 0.35 : 0;
-    ctx.beginPath();
-    ctx.moveTo(hx, hy - up);
-    ctx.quadraticCurveTo(mx, my - up, sx, sy - up);
-    ctx.stroke();
-  }
-  if (sit > 0.05 && toward) oval(ctx, sx - cos * 0.1 + cos * 0.6, (sy + hy) / 2 + 0.6, 1.5 * sit, 2.3 * sit, BELLY);
-  if (sit > 0.05) oval(ctx, hx + cos * 0.8, hy + 0.5, 2.3 * sit, 2.1 * sit, COAT);
-
-  // The head: quick looks round; sitting, the paws turn a nut at its mouth.
-  const nibble = sit * window01(t % 5_300, 700, 3_900, 200);
-  const look = gaze(t + i * 700, SEED + i, 1_100, 90) * (1 - run) * (1 - nibble * 0.8);
-  const yaw = s.heading + look * 0.9 + cos * 0.3;
-  const fx = Math.cos(yaw);
-  const fy = Math.sin(yaw);
-  const nx = sx + cos * 2.2 * (1 - sit * 0.6);
-  const ny =
-    sy + sin * 2.2 * floor * (1 - sit * 0.6) - 1.9 + s.climb * 1.6 + Math.sin(t / 52) * 0.18 * nibble - rock * 0.3;
-  for (const side of [-1, 1]) {
-    const ex = nx - fx * 0.6 - fy * side * 1.25;
-    const ey = ny - 1.9 + fx * side * 0.45;
-    oval(ctx, ex, ey, 0.75, 1.25, side * fx > 0 ? COAT_DARK : "#7a4a28", -fy * side * 0.25);
-  }
-  oval(ctx, nx, ny, 2.15, 1.95, COAT_DARK);
-  oval(ctx, nx - 0.15, ny - 0.25, 1.95, 1.65, COAT);
-  if (fy > -0.35) {
-    oval(ctx, nx + fx * 1.5, ny + 0.5 + fy * 0.3, 0.95, 0.75, BELLY);
-    oval(ctx, nx + fx * 2.35, ny + 0.2 + fy * 0.4, 0.35, 0.3, INK);
-    for (const side of [-1, 1]) {
-      const ey = fy * 0.9 + fx * side * 1.05;
-      if (ey < -0.35) continue;
-      oval(
-        ctx,
-        nx + fx * 0.95 - fy * side * 1.05,
-        ny - 0.35 + ey * 0.25,
-        0.42,
-        t > 0 && (t + i * 1_100) % 2_700 < 110 ? 0.1 : 0.5,
-        INK,
-      );
-    }
-  }
-  if (sit > 0.3) {
-    ctx.strokeStyle = COAT_DARK;
-    ctx.lineWidth = 1.1;
-    ctx.beginPath();
-    const hold = nibble * 1;
-    for (const side of [-1, 1]) {
-      ctx.moveTo(sx - sin * side * 1.4, sy + 0.9 + cos * side * 0.5);
-      ctx.lineTo(nx + fx * 1.7 - fy * side * 0.6, lerp(sy + 2, ny + 1.5, hold) + fx * side * 0.3);
-    }
-    ctx.stroke();
-    if (hold > 0.3) oval(ctx, nx + fx * 2.1, ny + 1.35 + Math.sin(t / 52) * 0.15, 0.95, 0.8, "#6b4526");
-  }
-  if (!toward) tail();
+  const body = (c: Ctx) => void drawAs(c, "squirrel", COATS[i % COATS.length]!, pose, m, DRAWN);
+  // Its drawing comes a moment after the room: no picture of nothing is kept.
+  if (stamped && petArt("squirrel")) stamp(ctx, `squirrel ${i} ${m} ${poseKey(pose)}`, SQUIRREL_BOX, body);
+  else body(ctx);
   ctx.restore();
 }

@@ -6,17 +6,20 @@ import { BadgeToaster } from "./components/achievements/badge-toaster";
 import { PackToaster } from "./components/cards/pack-toaster";
 import { CoinToaster } from "./components/coins/coin-toaster";
 import { XpToaster } from "./components/xp-toaster";
+import { ClearToasts } from "./components/ui/toast-stack";
 import { Skeleton } from "./components/ui/skeleton";
 import { TooltipProvider } from "./components/ui/tooltip";
 import { HostChatProvider, type HostChat } from "./host-chat";
 import { HostLobbyToolsProvider, type HostLobbyTools } from "./host-lobby-tools";
 import { HostWidgetsProvider, type HostWidgets } from "./host-widgets";
 import { cn } from "./lib/utils";
+import { whenIdle } from "./lib/when-idle";
 import { RealtimeProvider } from "./lib/realtime-context";
 import { createApiClient, DEFAULT_API_BASE, setApiClient, type GetToken } from "./lib/api-client";
+import { useAppBackground } from "./hooks/use-app-background";
 import { useFeatures } from "./hooks/use-features";
 import { PlazaFeaturesContext, PlazaLocationProvider, serverBaseOf, type PlazaLocation } from "./plaza-context";
-import { gated, loadCollection, loadPages, PLAZA_PAGE_ROUTES } from "./plaza-routes";
+import { gated, loadCollection, loadGames, loadPages, PLAZA_PAGE_ROUTES } from "./plaza-routes";
 import { StandbyLauncher } from "./standby/launcher";
 import { StandbyScreen } from "./standby/standby-screen";
 
@@ -78,11 +81,15 @@ export type PlazaAppProps = {
  */
 function PlazaFrame({ wide = false }: { wide?: boolean }) {
   const features = useFeatures();
+  // The host lays the background behind this page; the page then stands on a panel of its own, so all text does too.
+  const panel = useAppBackground() !== null && !wide;
   return (
     <div
+      data-app-panel={panel || undefined}
       className={cn(
         "mx-auto flex w-full flex-col gap-3",
         wide ? "px-3 py-2 sm:px-4 sm:py-3" : "max-w-5xl px-4 py-3 sm:gap-4 sm:px-6 sm:py-6",
+        panel && "min-h-full bg-surface-1 sm:my-4 sm:min-h-0 sm:rounded-2xl sm:shadow-raised-200",
       )}
     >
       {/* No header row of buttons: radio, lobby and notifications live in the host's top bar. Standby
@@ -100,6 +107,7 @@ function PlazaFrame({ wide = false }: { wide?: boolean }) {
       <XpToaster />
       <PackToaster />
       <CoinToaster />
+      <ClearToasts />
       {features.isOn("lobby") && (
         <Suspense fallback={null}>
           <UnlockToaster />
@@ -133,7 +141,14 @@ function PlazaRoutes() {
   useEffect(() => {
     // A failure is met (and shown) when a page is opened.
     const timer = window.setTimeout(
-      () => void Promise.all([loadPages(), loadCollection()]).catch(() => {}),
+      () =>
+        void whenIdle()
+          .then(loadPages)
+          .then(() => whenIdle())
+          .then(loadCollection)
+          .then(() => whenIdle())
+          .then(loadGames)
+          .catch(() => {}),
       PAGES_AFTER_MS,
     );
     return () => window.clearTimeout(timer);

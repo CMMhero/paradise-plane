@@ -1,3 +1,4 @@
+import "./world-objects";
 import {
   DEFAULT_AVATAR,
   LOBBY_ROOMS,

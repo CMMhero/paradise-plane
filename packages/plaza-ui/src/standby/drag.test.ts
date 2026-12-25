@@ -8,7 +8,7 @@ describe("aim: hysteresis on cell boundaries", () => {
     expect(aim(start, { x: 1.45, y: 0.6 }, 0)).toEqual(start);
   });
 
-  test("more than 40% into the neighbouring cell retargets at once", () => {
+  test("more than 40% into the neighboring cell retargets at once", () => {
     expect(aim(start, { x: 1.91, y: 1 }, 0)).toEqual({ target: { x: 2, y: 1 }, pending: null });
     expect(aim(start, { x: 1, y: 0.09 }, 0)).toEqual({ target: { x: 1, y: 0 }, pending: null });
   });

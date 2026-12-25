@@ -282,11 +282,40 @@
 }
 /* ---------- profile card frames ---------- */
 
+/*
+ * Corners (2.48). One radius is chosen, that of what sits inside (`--pz-inner`), and everything around it adds its own
+ * thickness: the frame its width, the gap and the rim theirs. So every ring is as thick round a corner as along an
+ * edge, whatever the frame, and there is no other radius to keep in step. The children take the inner one from here
+ * (their own `rounded-*` gives way). A smaller place sets `--pz-round`, `--pz-gap` and `--pz-rim` on the ProfileFrame.
+ * The widths sit on the outer box (`data-card-style`), because a background round the frame needs them too.
+ */
+[data-card-style] {
+  --pz-frame-w: 0px;
+  --pz-inner: var(--pz-round, 1.125rem);
+}
+[data-card-style="steel"],
+[data-card-style="bronze"],
+[data-card-style="silver"],
+[data-card-style="gold"] {
+  --pz-frame-w: 5px;
+}
+[data-card-style="blueprint"],
+[data-card-style="holo"],
+[data-card-style="aurora"],
+[data-card-style="starfield"] {
+  --pz-frame-w: 3px;
+}
+[data-card-style="season-champion"] {
+  --pz-frame-w: 4px;
+}
+.pz-card > *,
+.pz-card [data-plate] {
+  border-radius: var(--pz-inner);
+}
 .pz-card {
   --pz-frame: transparent;
-  --pz-frame-w: 0px;
   position: relative;
-  border-radius: 0.875rem;
+  border-radius: calc(var(--pz-inner) + var(--pz-frame-w));
   padding: var(--pz-frame-w);
   background: var(--pz-frame);
   background-size: 100% 100%;
@@ -311,43 +340,35 @@
     inset 1.5px 1.5px 0 1px #ffffff8c;
 }
 .pz-card--steel {
-  --pz-frame-w: 5px;
   --pz-frame: linear-gradient(135deg, #eef1f4, #c3cad3 30%, #7f8997 78%, #a9b2be);
 }
 .pz-card--bronze {
-  --pz-frame-w: 5px;
   --pz-frame: var(--pz-bronze-metal);
 }
 .pz-card--silver {
-  --pz-frame-w: 5px;
   --pz-frame: var(--pz-silver-metal);
   box-shadow: 0 0 0 1px #7d8590;
 }
 .pz-card--blueprint {
-  --pz-frame-w: 3px;
   --pz-frame: repeating-linear-gradient(45deg, #2456a8 0 6px, #3b73c9 6px 12px);
   --pz-fx:
     linear-gradient(#ffffff14 1px, transparent 1px) 0 0 / 16px 16px,
     linear-gradient(90deg, #ffffff14 1px, transparent 1px) 0 0 / 16px 16px;
 }
 .pz-card--holo {
-  --pz-frame-w: 3px;
   --pz-frame: conic-gradient(from var(--pz-a), #ff8fd0, #8fd2ff 20%, #a4ffcf 40%, #fff48a 60%, #cfa4ff 80%, #ff8fd0);
   animation: pz-spin 7s linear infinite;
 }
 .pz-card--gold {
-  --pz-frame-w: 5px;
   --pz-frame: var(--pz-gold-metal);
   box-shadow: 0 0 0 1px #8a5d00;
 }
 .pz-card--aurora {
-  --pz-frame-w: 3px;
   --pz-frame: linear-gradient(120deg, #22d3ee, #7c3aed 33%, #34d399 66%, #22d3ee);
   background-size: 200% 200%;
   animation: pz-slide 8s linear infinite;
 }
 .pz-card--starfield {
-  --pz-frame-w: 3px;
   --pz-frame: linear-gradient(135deg, #4a46a8, #2c2a6b 40%, #14173a);
   --pz-fx:
     radial-gradient(1.5px 1.5px at 20% 30%, #fff 50%, transparent),
@@ -360,7 +381,6 @@
   animation: pz-twinkle 3.5s ease-in-out infinite alternate;
 }
 .pz-card--season-champion {
-  --pz-frame-w: 4px;
   --pz-frame: conic-gradient(from var(--pz-a), #ffd65c, #ff86c4 25%, #ffd65c 45%, #c48a1c 58%, #59c6ff 78%, #ffd65c);
   box-shadow: 0 0 0 1.5px #8a5d00;
   animation: pz-spin 5s linear infinite;
@@ -377,11 +397,12 @@
 
 /* ---------- profile backgrounds ---------- */
 
-.pz-bg {
-  border-radius: 1.25rem;
+/* `:where`: a place with its own outline (the pack cover's print) keeps it. */
+:where(.pz-bg) {
+  border-radius: calc(var(--pz-inner) + var(--pz-rim, 1rem));
 }
-.pz-bg:not(.pz-bg--none) {
-  padding: 1rem;
+:where(.pz-bg:has(> .pz-card--line)) {
+  border-radius: calc(var(--pz-inner) + var(--pz-gap, 0.75rem) + var(--pz-frame-w) + var(--pz-rim, 1rem));
 }
 .pz-bg--dots {
   background: var(--pz-art-tile-dots) 0 0 / 14px 14px;
@@ -515,4 +536,12 @@
   .pz-bg {
     animation: none !important;
   }
+}
+
+/* A list that marks what scrolled out of sight (`data-still`, chat-log.tsx): nobody sees it move, so it does not. */
+[data-still],
+[data-still] *,
+[data-still] *::before,
+[data-still] *::after {
+  animation-play-state: paused !important;
 }

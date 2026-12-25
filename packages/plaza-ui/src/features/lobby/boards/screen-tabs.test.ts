@@ -2,6 +2,7 @@ import { describe, expect, test } from "vite-plus/test";
 import type { HostScreenApp } from "../../../host-lobby-tools";
 import {
   activeTab,
+  askScreen,
   closeTab,
   computerAt,
   dropTab,
@@ -12,10 +13,12 @@ import {
   mayFrame,
   moveTab,
   navigate,
+  openPageTab,
   openTab,
   readPage,
   readScreen,
   switchTab,
+  takeAsked,
   type ScreenState,
 } from "./screen-tabs";
 
@@ -118,7 +121,7 @@ describe("what may load in a frame", () => {
 });
 
 describe("the address field", () => {
-  test("external addresses are recognised for a new tab only", () => {
+  test("external addresses are recognized for a new tab only", () => {
     expect(externalUrl("https://example.com/a")).toBe("https://example.com/a");
     expect(externalUrl("example.com")).toBe("https://example.com");
     expect(externalUrl("javascript:alert(1)")).toBeNull();
@@ -140,4 +143,17 @@ test("desks and the stage have a computer, other seats do not", () => {
   expect(computerAt({ kind: "podium" })).toBe("Open the presenter laptop");
   expect(computerAt({ kind: "sofa" })).toBeNull();
   expect(computerAt(null)).toBeNull();
+});
+
+test("an app asked for from Go to opens once, in the tab that has it", () => {
+  const page = { id: "app:sap", title: "SAP", url: "https://sap.test", group: "app", frame: "try" } as const;
+  const once = openPageTab(emptyScreen(), page);
+  expect(activeTab(once).target).toEqual({ kind: "page", page });
+  const away = openTab(once, { kind: "start" });
+  const back = openPageTab(away, page);
+  expect(back.tabs).toHaveLength(away.tabs.length);
+  expect(back.active).toBe(once.active);
+  askScreen(page.url);
+  expect(takeAsked()).toBe(page.url);
+  expect(takeAsked()).toBeNull();
 });

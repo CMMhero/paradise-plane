@@ -168,6 +168,7 @@ export function runningFoot(f: number): { y: number; up: number } {
 const beltOf = (rig: Rig) => (rig.angle / TAU) * BELT_PER_STRIDE;
 
 const treadmill: Station = {
+  onto: true,
   spots: (o) => at(o.x + o.w / 2, o.y + 48),
   step: (rig, _o, b) => turnRig(rig, RUN_RATE, effort(rig), b, 0.45),
   pose(p, s, rig) {
@@ -254,9 +255,10 @@ function chaincase(ctx: Ctx, o: RoomObject, rig: Rig) {
 }
 
 const bike: Station = {
+  onto: true,
   spots: (o) => {
     const { cx, gy } = bikeAt(o);
-    return at(cx - 6.5, gy - SOLE);
+    return at(cx - 4, gy - SOLE);
   },
   step: (rig, _o, b) => turnRig(rig, BIKE_RATE, effort(rig), b, 0.9),
   pose(p, s, rig) {
@@ -264,17 +266,16 @@ const bike: Station = {
     const e = s.e.x;
     p.facing = "right";
     p.legStretch = 1.7;
-    p.armStretch = 1.7;
     // Hips on the saddle, back leaning to the bars, rocking a touch over each stroke.
     p.lift = 12.4 + Math.sin(rig.angle * 2) * 0.35 * e;
-    p.turn = 0.13 + Math.sin(rig.angle) * 0.022 * e;
+    p.turn = 0.3 + Math.sin(rig.angle) * 0.022 * e;
     const far = bikeSole(s.object, rig, 0);
     const near = bikeSole(s.object, rig, 1);
     plant(p, far.x - p.x, near.x - p.x, far.y - p.y, near.y - p.y);
     p.hands = true;
-    p.lx = cx + 13 - p.x;
-    p.ly = cy - 20.5 - p.y;
-    p.rx = p.lx - 0.6;
+    p.lx = cx + 8 - p.x;
+    p.ly = cy - 19.5 - p.y;
+    p.rx = p.lx + 1;
     p.ry = p.ly + 0.8;
     p.between = nearSide(p, s.object, rig, chaincase);
   },
@@ -297,7 +298,7 @@ const crossSole = (o: RoomObject, rig: Rig, side: 0 | 1) => {
 const crossGrip = (o: RoomObject, rig: Rig, side: 0 | 1) => {
   const { cx, gy } = crossAt(o);
   const s = Math.cos(rig.angle + (side ? Math.PI : 0));
-  return { x: cx + 9.5 + s * 4.2, y: gy - 36 + s * 0.8 };
+  return { x: cx + 8 + s * 2.6, y: gy - 33.5 + s * 0.6 };
 };
 function crossSide(ctx: Ctx, o: RoomObject, rig: Rig, side: 0 | 1) {
   const { wx, wy, gy } = crossAt(o);
@@ -313,18 +314,18 @@ function crossSide(ctx: Ctx, o: RoomObject, rig: Rig, side: 0 | 1) {
 }
 const nearRail = (ctx: Ctx, o: RoomObject, rig: Rig) => crossSide(ctx, o, rig, 1);
 const crosstrainer: Station = {
+  onto: true,
   spots: (o) => {
     const { cx, gy } = crossAt(o);
-    return at(cx - 1, gy - SOLE);
+    return at(cx + 1.5, gy - SOLE);
   },
   step: (rig, _o, b) => turnRig(rig, CROSS_RATE, effort(rig), b, 0.6),
   pose(p, s, rig) {
     const e = s.e.x;
     p.facing = "right";
     p.legStretch = 1.6;
-    p.armStretch = 1.7;
     p.lift = 9.5 + Math.abs(Math.sin(rig.angle)) * 0.9 * e;
-    p.turn = 0.03 + Math.cos(rig.angle) * 0.03 * e;
+    p.turn = 0.16 + Math.cos(rig.angle) * 0.03 * e;
     const far = crossSole(s.object, rig, 0);
     const near = crossSole(s.object, rig, 1);
     plant(p, far.x - p.x, near.x - p.x, far.y - p.y, near.y - p.y);
@@ -357,6 +358,7 @@ const rowNow = (t: number, e: number) => {
   return { legs: lerp(0.25, s.legs, e), back: lerp(0.35, s.back, e), arms: lerp(0.3, s.arms, e) };
 };
 const rower: Station = {
+  onto: true,
   spots: (o) => {
     const { foot: plate, gy } = rowerAt(o);
     return at(plate - 7, gy - SOLE);
@@ -375,7 +377,6 @@ const rower: Station = {
     const r = rowNow(b.t, s.e.x);
     p.facing = "right";
     p.legStretch = 2.6;
-    p.armStretch = 1.8;
     // The seat slides back as the legs push.
     p.x = plate - 7 - r.legs * 12;
     p.lift = p.y + 6 - (rail - 2.5);
@@ -420,7 +421,7 @@ function handle(ctx: Ctx, x: number, y: number, wx: number, wy: number) {
 
 /** Hands on the bench's bar (from the middle), and its height on the body at lockout and at the chest. */
 const BENCH_GRIP = 14.5;
-const BENCH_TOP = SHOULDER_Y - 8.4;
+const BENCH_TOP = SHOULDER_Y - 6.9;
 const BENCH_CHEST = SHOULDER_Y + 5.4;
 
 /** Where the bar is: with the hands, or easing home to the hooks at `rack` (`b.x` keeps where it was let go). */
@@ -431,6 +432,7 @@ function barY(rig: Rig, rack: number): number {
 }
 
 const benchpress: Station = {
+  onto: true,
   spots: (o) => at(o.x + o.w / 2, o.y + 39),
   mountMs: 1150,
   leaveMs: 620,
@@ -439,7 +441,6 @@ const benchpress: Station = {
     const e = s.e.x;
     const up = lerp(1, press(u), e);
     p.facing = "down";
-    p.armStretch = 2;
     p.legStretch = 2.4;
     const shake = b.still ? 0 : Math.sin(b.now / 23) * 0.3 * pressStrain(u) * e;
     p.handsOnBody = true;
@@ -500,12 +501,12 @@ function fetch(p: StationPose, s: Session, from: Point, pick: Point, l: Point, r
   p.ly = lerp(l.y - p.y, p.ly, back);
   p.rx = lerp(r.x - p.x, p.rx, back);
   p.ry = lerp(r.y - p.y, p.ry, back);
-  p.armStretch = Math.max(p.armStretch, 2);
   p.feet = false;
 }
 
 const SQUAT_GRIP = 15;
 const squat: Station = {
+  onto: true,
   spots: (o) => at(o.x + o.w / 2, o.y + 72),
   mountMs: 700,
   pose(p, s, _rig, b) {
@@ -535,9 +536,10 @@ const squat: Station = {
 
 const PULL_GRIP = 15;
 /** The bar over the feet of someone hanging from it: how far up the arms go, and how far a rep lifts them. */
-const HANG = 17.5;
-const PULL = 13;
+const HANG = 9.5;
+const PULL = 10.5;
 const pullup: Station = {
+  onto: true,
   spots: (o) => at(o.x + o.w / 2, o.y + 64),
   mountMs: 620,
   leaveMs: 380,
@@ -548,7 +550,6 @@ const pullup: Station = {
     // Hanging still, then up until the chin is over the bar.
     p.lift = p.y - bar - HANG + up * PULL;
     p.facing = "up";
-    p.armStretch = 1.95;
     const swing = b.still ? 0 : Math.sin(b.t * 2.1) * 0.025 * s.e.x;
     p.turn = swing;
     both(p, PULL_GRIP, bar - p.y);
@@ -595,11 +596,10 @@ const kettlebell: Station = {
     s.pose.facing = "right";
     p.turn = lerp(0.36, -0.05, smoothstep(k * 1.5));
     p.crouch = (1 - smoothstep(k * 1.6)) * 2.6;
-    p.armStretch = 1.5;
     p.legStretch = 1.4;
     p.handsOnBody = true;
     p.hands = true;
-    const reach = 10.4;
+    const reach = 8;
     const sy = SHOULDER_Y + p.crouch;
     // The arc is the room's, not the leaning body's.
     p.lx = Math.sin(a + p.turn) * reach;
@@ -728,7 +728,7 @@ export function punch(t: number, hand: 0 | 1): number {
 /** The bag's length. */
 const BAG_LEN = 58;
 const punchbag: Station = {
-  spots: (o) => at(o.x + o.w / 2 - 29, o.y + 62),
+  spots: (o) => at(o.x + o.w / 2 - 25.5, o.y + 62),
   step(rig, _o, b) {
     if (b.still) return void (rig.a.x = 0);
     const e = effort(rig);
@@ -752,9 +752,8 @@ const punchbag: Station = {
     const lead = punch(t, 0) * e;
     const cross = punch(t, 1) * e;
     p.facing = "right";
-    p.armStretch = 1.7;
     p.legStretch = 1.5;
-    p.x += (lead * 1.2 + cross * 2.6) * (lead + cross > 0 ? 1 : 0.4);
+    p.x += (lead * 5 + cross * 3.6) * (lead + cross > 0 ? 1 : 0.4);
     // On the balls of the feet, dropping into the punches.
     const bounce = b.still ? 0 : Math.abs(Math.sin(b.t * 5.2)) * 1.1 * e;
     p.crouch = 1.4 + Math.max(0, lead, cross) * 0.9;
@@ -763,9 +762,9 @@ const punchbag: Station = {
     p.hands = true;
     p.handsOnBody = true;
     // Guard up; the fist goes straight out from the shoulder.
-    p.lx = lerp(8, 14.5, lead);
+    p.lx = lerp(6.4, 7.6, lead);
     p.ly = lerp(-4.4, -3.4, lead) + p.crouch;
-    p.rx = lerp(5.4, 14.5, cross);
+    p.rx = lerp(4.6, 10.4, cross);
     p.ry = lerp(-2.8, -4, cross) + p.crouch;
     // Lead foot forward; the back heel comes round with the cross.
     plant(p, 5.4, -5.2 + cross * 1.6, SOLE - bounce * 0.6, SOLE - cross * 0.8);
@@ -824,6 +823,7 @@ const HOLD_S = 3.4;
 const MOVE_S = 1.3;
 const asana = new Float32Array(10);
 const yoga: Station = {
+  onto: true,
   spots: (o) => at(o.x + o.w / 2, o.y + 48),
   pose(p, s, _rig, b) {
     const beat = b.t / HOLD_S;
@@ -837,7 +837,6 @@ const yoga: Station = {
     const breath = b.still ? 0 : Math.sin(b.t * 1.7) * 0.5;
     const oneLeg = (to === TREE ? k : 0) + (from === TREE ? 1 - k : 0);
     p.facing = "down";
-    p.armStretch = 1.8;
     p.legStretch = 1.9;
     p.hands = true;
     p.handsOnBody = true;

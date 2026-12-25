@@ -1,4 +1,3 @@
-import { createElement } from "react";
 import {
   drawAnnouncementsBoard,
   drawAnnouncementsScreen,
@@ -18,7 +17,6 @@ import {
   StickiesPanel,
 } from "./boards/board-panels";
 import { ChangelogPanel } from "./boards/changelog-panel";
-import { LobbyToolsPanel } from "./boards/lobby-tools-panel";
 import type { ObjectHandler, registerObjectHandler } from "./world-objects";
 
 /**
@@ -45,8 +43,8 @@ export function boardHandlers() {
     "screen:training-screen": { verb: () => "Open my stickies", Panel: StickiesPanel, draw: drawStickies },
     "screen:training-whiteboard": { verb: () => "Open my stickies", Panel: StickiesPanel, draw: drawStickies },
     "screen:garden-links": { verb: () => "Open my quick links", Panel: QuickLinksPanel, draw: drawQuickLinks },
-    // No `tool`: the console lists the work panels and opens the one picked in place.
-    "terminal:work-console": { verb: () => "Use the work console", Panel: () => createElement(LobbyToolsPanel) },
+    // A work computer like the ones on the desks: the "Go to" list of every page.
+    "terminal:work-console": { verb: () => "Use the work console", run: ({ openTool }) => openTool("goto") },
     // The library's bookshelf opens the wiki in the wide work panel, the same as Apps › Wiki library.
     "bookshelf:wiki": { verb: () => "Browse the wiki", run: ({ openTool }) => openTool("wiki") },
   } satisfies Record<string, ObjectHandler>;

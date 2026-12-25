@@ -138,6 +138,7 @@ export function TipArea({ factsOf, children }: { factsOf: (key: string) => ItemF
         <>
           <span id={id} hidden>
             {at.facts.rarity ? `${rarityWord(at.facts.rarity)}. ` : ""}
+            {at.facts.does ? `Animated. ${at.facts.does} ` : ""}
             {at.facts.how}
           </span>
           <Tooltip key={at.key} open onOpenChange={(next) => !next && hide()}>
@@ -170,6 +171,7 @@ export function TipArea({ factsOf, children }: { factsOf: (key: string) => ItemF
                   </span>
                 )}
               </span>
+              {at.facts.does && <span>{at.facts.does}</span>}
               <span>{at.facts.how}</span>
             </TooltipContent>
           </Tooltip>

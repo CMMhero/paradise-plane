@@ -213,14 +213,14 @@ const LAMP_R = 56;
  * their own light, so the places to sit are easier to find at night, not harder. One extra canvas,
  * only while the layer paints.
  */
-function gradeAroundLamps(ctx: Ctx, room: LobbyRoomDef, step: GradeStep, scale: number) {
+function gradeAroundLamps(ctx: Ctx, room: LobbyRoomDef, step: GradeStep, scale: number, x: number, y: number) {
   const target = ctx.canvas;
   const wash = document.createElement("canvas");
   wash.width = target.width;
   wash.height = target.height;
   const w = wash.getContext("2d");
   if (!w) return;
-  w.setTransform(scale, 0, 0, scale, 0, 0);
+  w.setTransform(scale, 0, 0, scale, -x, -y);
   w.fillStyle = step.colour;
   w.fillRect(0, 0, room.size.width, room.size.height);
   w.globalCompositeOperation = "destination-out";
@@ -307,13 +307,15 @@ function bakeGrid(ctx: Ctx, room: LobbyRoomDef) {
 
 /**
  * Lays `theme`'s grade and baked bits over a painted room layer, in place. `scale` is the layer's
- * device pixels per lobby unit. Classic leaves the canvas untouched.
+ * device pixels per lobby unit; `x`, `y` its corner in the room's picture when it is only a part. Classic leaves the canvas untouched.
  */
 export function paintThemeLayer(
   canvas: HTMLCanvasElement,
   room: LobbyRoomDef,
   theme: LobbyThemeId,
   scale: number,
+  x = 0,
+  y = 0,
 ): void {
   const look = THEME_LOOKS[theme];
   if (look.grade.length === 0 && look.bake === null) return;
@@ -321,10 +323,10 @@ export function paintThemeLayer(
   if (!ctx) return;
   const { width, height } = room.size;
   ctx.save();
-  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  ctx.setTransform(scale, 0, 0, scale, -x, -y);
   for (const step of look.grade) {
     if (look.bake === "lamps" && step.mode === "multiply" && !step.to) {
-      gradeAroundLamps(ctx, room, step, scale);
+      gradeAroundLamps(ctx, room, step, scale, x, y);
       continue;
     }
     ctx.globalCompositeOperation = step.mode;

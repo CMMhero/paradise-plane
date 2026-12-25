@@ -121,7 +121,7 @@ function ClaimedDialog({ claim, onClose }: { claim: DailyPackClaim | null; onClo
               </DialogDescription>
             </DialogHeader>
             <div className="flex justify-center py-2">
-              <PackMini kind={claim.tier} category={claim.category} className="w-36!" />
+              <PackMini kind={claim.tier} category={claim.category} className="w-36!" large />
             </div>
             <DialogFooter>
               <DialogClose asChild>

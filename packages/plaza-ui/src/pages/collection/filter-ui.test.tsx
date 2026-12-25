@@ -58,7 +58,7 @@ const page = (url: string) =>
   );
 
 describe("filter toolbar", () => {
-  test("a labelled search region with sort, one Filters button and a polite results line, not sticky", () => {
+  test("a labeled search region with sort, one Filters button and a polite results line, not sticky", () => {
     const html = renderToStaticMarkup(
       <FilterBar
         label="Cards"
@@ -87,7 +87,7 @@ describe("filter toolbar", () => {
     expect(html).not.toContain("Show unlocked only");
   });
 
-  test("chips carry aria-pressed and the rarity colour dot", () => {
+  test("chips carry aria-pressed and the rarity color dot", () => {
     const html = renderToStaticMarkup(
       <ChipGroup
         label="Rarity"

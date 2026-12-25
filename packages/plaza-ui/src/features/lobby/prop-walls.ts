@@ -77,16 +77,18 @@ function entranceMat(p: Paint, x: number, y: number, w: number, h: number) {
 export function topDoorway(p: Paint, x: number, w: number, bottom: number, trim: string, name: string) {
   const frame = mix(trim, "#ffffff", 0.16);
   // The opening starts under the name, which hangs clear of the pipe along the ceiling.
-  const deep = 72;
+  // In a low wall (the cafe's) all of it is lower.
+  const tall = Math.min(96, bottom - 1);
+  const deep = tall - 24;
   const top = bottom - deep;
-  p.shadow(x - 10, bottom - 96, w + 20, 96, 3);
-  p.box(x - 10, bottom - 96, w + 20, 96, celShade(frame, 0.22), [3, 3, 0, 0]);
-  p.box(x - 10, bottom - 96, w + 18, 95, frame, [3, 3, 0, 0]);
-  p.rect(x - 8, bottom - 95.4, w + 14, 1, EDGE);
+  p.shadow(x - 10, bottom - tall, w + 20, tall, 3);
+  p.box(x - 10, bottom - tall, w + 20, tall, celShade(frame, 0.22), [3, 3, 0, 0]);
+  p.box(x - 10, bottom - tall, w + 18, tall - 1, frame, [3, 3, 0, 0]);
+  p.rect(x - 8, bottom - tall + 0.6, w + 14, 1, EDGE);
   // The passage: far wall, a ceiling light, the floor running away from us.
   p.rect(x, top, w, deep, "#4b4257");
-  p.rect(x, top, w, 20, "#393145");
-  p.box(x + w / 2 - 16, top + 8, 32, 4, "#fff1c9", 1.4);
+  p.rect(x, top, w, deep * 0.28, "#393145");
+  p.box(x + w / 2 - 16, top + deep * 0.11, 32, 4, "#fff1c9", 1.4);
   p.shape({ x, y: bottom - 26, w, h: 26 }, "#8a7a6c", (c) => {
     c.moveTo(x + 16, bottom - 26);
     c.lineTo(x + w - 16, bottom - 26);
@@ -114,12 +116,12 @@ export function topDoorway(p: Paint, x: number, w: number, bottom: number, trim:
     p.shape(box, s < 0 ? "#a9cddc" : "#8fb4c6", (c) => leaf(c, 0.22, 0.78, 0.1, 0.62));
     p.shape(box, "rgba(255,255,255,0.4)", (c) => leaf(c, 0.3, 0.44, 0.1, 0.62));
     p.shape(box, celShade(wood, 0.3), (c) => leaf(c, 0.22, 0.78, 0.7, 0.92));
-    rod(p, at(0.88), top + 32, at(0.88), top + 46, 1.6, "#d9b26a");
+    rod(p, at(0.88), top + deep * 0.44, at(0.88), top + deep * 0.64, 1.6, "#d9b26a");
   }
   // Lintel with the name of the room beyond.
-  p.box(x + 4, bottom - 84, w - 8, 10, celShade("#3a414b", 0.2), 1.6);
-  p.box(x + 4, bottom - 84, w - 9, 9, "#3a414b", 1.6);
-  p.text?.(name.toUpperCase(), x + w / 2, bottom - 79.2, 6.4, "#f4efe2", { spacing: 0.7, width: w - 26 });
+  p.box(x + 4, bottom - tall + 12, w - 8, 10, celShade("#3a414b", 0.2), 1.6);
+  p.box(x + 4, bottom - tall + 12, w - 9, 9, "#3a414b", 1.6);
+  p.text?.(name.toUpperCase(), x + w / 2, bottom - tall + 16.8, 6.4, "#f4efe2", { spacing: 0.7, width: w - 26 });
   p.rect(x, bottom - 1.6, w, 2.4, CHROME);
   entranceMat(p, x + 8, bottom + 3, w - 16, 14);
 }

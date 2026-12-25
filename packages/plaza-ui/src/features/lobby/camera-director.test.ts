@@ -1,3 +1,4 @@
+import { EDGE_LOOK } from "./room-edges";
 import { roomById } from "@plaza/contracts";
 import { describe, expect, test } from "vite-plus/test";
 import { createDirector, createRoam, roam, springTo, type Shot, type Spring } from "./camera-director";
@@ -124,7 +125,7 @@ describe("the camera director", () => {
     expect(Math.abs(step)).toBeLessThan(0.05);
   });
 
-  test("never shows past the walls, whatever the frame", () => {
+  test("never looks further over a wall than a strip of the next room, whatever the frame", () => {
     for (const frame of ["off", "scope", "tall"] as const) {
       const director = createDirector();
       const corner = { x: 5, y: 5 };
@@ -132,8 +133,8 @@ describe("the camera director", () => {
       for (let i = 0; i < 400; i += 1)
         camera = director.frame(shot({ cinema: { frame, smooth: true }, me: corner, base: base(corner) }));
       const bars = director.bars() ?? { x: 0, y: 0, w: view.width, h: view.height };
-      expect(camera!.x + bars.x / camera!.scale).toBeGreaterThanOrEqual(-0.01);
-      expect(camera!.y + bars.y / camera!.scale).toBeGreaterThanOrEqual(-0.01);
+      expect(camera!.x + bars.x / camera!.scale).toBeGreaterThanOrEqual(-EDGE_LOOK - 0.01);
+      expect(camera!.y + bars.y / camera!.scale).toBeGreaterThanOrEqual(-EDGE_LOOK - 0.01);
     }
   });
 

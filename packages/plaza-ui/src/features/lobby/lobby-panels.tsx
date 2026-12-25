@@ -10,6 +10,7 @@ import {
   PRESETS_KEY,
 } from "../../lib/collection-api";
 import { fetchInventory, INVENTORY_KEY } from "./inventory-api";
+import { whenIdle } from "../../lib/when-idle";
 import { PanelHeader } from "./panel-header";
 
 type Panels = typeof import("./you-panels");
@@ -90,6 +91,7 @@ export const AvatarCustomiser = framed<ComponentProps<Panels["AvatarCustomiser"]
 );
 export const InventoryPanel = framed<ComponentProps<Panels["InventoryPanel"]>>("Inventory", (p) => p.InventoryPanel);
 export const ShowcasePanel = framed<ComponentProps<Panels["ShowcasePanel"]>>("Showcase", (p) => p.ShowcasePanel);
+export const GuidePanel = framed<ComponentProps<Panels["GuidePanel"]>>("Pipo", (p) => p.GuidePanel);
 
 /** Long enough for the room to have drawn and the first chat to be in. */
 const AHEAD_MS = 2_500;
@@ -101,19 +103,26 @@ const AHEAD_MS = 2_500;
 export function useYouPanelsAhead() {
   const client = useQueryClient();
   useEffect(() => {
-    const ahead = () =>
-      Promise.all([
-        loadYouPanels(),
-        client.prefetchQuery({
-          queryKey: COLLECTION_ME_KEY,
-          queryFn: fetchCollectionMe,
-          staleTime: COLLECTION_FRESH_MS,
-        }),
-        client.prefetchQuery({ queryKey: PRESETS_KEY, queryFn: fetchPresets, staleTime: COLLECTION_FRESH_MS }),
-        client.prefetchQuery({ queryKey: INVENTORY_KEY, queryFn: fetchInventory, staleTime: COLLECTION_FRESH_MS }),
-      ]);
+    let open = true;
+    // One after the other, each when the page has a moment: the room and your first steps come first.
+    const ahead = async () => {
+      const staleTime = COLLECTION_FRESH_MS;
+      for (const load of [
+        loadYouPanels,
+        () => client.prefetchQuery({ queryKey: INVENTORY_KEY, queryFn: fetchInventory, staleTime }),
+        () => client.prefetchQuery({ queryKey: PRESETS_KEY, queryFn: fetchPresets, staleTime }),
+        () => client.prefetchQuery({ queryKey: COLLECTION_ME_KEY, queryFn: fetchCollectionMe, staleTime }),
+      ]) {
+        await whenIdle();
+        if (!open) return;
+        await load();
+      }
+    };
     // A failure here is met, and shown, when the panel opens.
     const timer = setTimeout(() => void ahead().catch(() => {}), AHEAD_MS);
-    return () => clearTimeout(timer);
+    return () => {
+      open = false;
+      clearTimeout(timer);
+    };
   }, [client]);
 }

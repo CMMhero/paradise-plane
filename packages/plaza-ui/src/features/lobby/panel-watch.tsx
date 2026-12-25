@@ -200,7 +200,6 @@ export function WatchPanel({ object, room, onClose }: ObjectPanelProps) {
 
       {current && (
         <p className="text-12 text-secondary">
-          <span aria-hidden>📺 </span>
           Watching: {watchers.length} {watchers.length === 1 ? "person" : "people"}
           {watchers.length > 0 && ` · ${watchers.map((sub) => names.get(sub) ?? "Someone").join(", ")}`}
         </p>

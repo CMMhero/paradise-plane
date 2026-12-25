@@ -25,7 +25,8 @@ import {
   type PhoneContact,
   type RecentCall,
 } from "./phone";
-import { CALL_LIGHT, CRADLE } from "./room-art-phone";
+import { CALL_LIGHT, callLightX, cradleX, CRADLE } from "./room-art-phone";
+import { facesAway } from "./desk-side";
 import { useLobbyView } from "./use-lobby-session";
 import { onCanvas } from "./wardrobe";
 import type { ObjectHandler, ObjectPanelProps } from "./world-objects";
@@ -207,10 +208,11 @@ export const drawDeskPhone: NonNullable<ObjectHandler["draw"]> = (ctx, o, now) =
   if (!last || last.held !== held) lastHeld.set(key, { held, since: last ? now : now - LIFT_MS });
   const motion = phoneMotion(call, held, lastHeld.get(key)!.since, now, frame?.reducedMotion ?? false);
 
-  const restX = o.x + CRADLE.x + motion.shake;
+  const back = facesAway(o);
+  const restX = o.x + cradleX(o) + motion.shake;
   const restY = o.y + CRADLE.y;
   // Lifted: up and to the left, turned a little, with a soft shadow left in the cradle.
-  const hx = restX - motion.lift * 4;
+  const hx = restX - motion.lift * (back ? -4 : 4);
   const hy = restY - motion.lift * 9;
   if (motion.lift > 0.05) {
     ctx.fillStyle = `rgba(0,0,0,${0.18 * motion.lift})`;
@@ -218,8 +220,9 @@ export const drawDeskPhone: NonNullable<ObjectHandler["draw"]> = (ctx, o, now) =
     ctx.ellipse(restX + CRADLE.w / 2, restY + CRADLE.h - 0.5, CRADLE.w / 2, 1.6, 0, 0, Math.PI * 2);
     ctx.fill();
   }
-  cord(ctx, hx + 0.6, hy + CRADLE.h - 0.6, o.x + 1, o.y + 11, motion.lift * 3);
-  handset(ctx, hx, hy, -0.32 * motion.lift);
+  if (back) cord(ctx, hx + CRADLE.w - 0.6, hy + CRADLE.h - 0.6, o.x + o.w - 1, o.y + 9, motion.lift * 3);
+  else cord(ctx, hx + 0.6, hy + CRADLE.h - 0.6, o.x + 1, o.y + 11, motion.lift * 3);
+  handset(ctx, hx, hy, (back ? 0.32 : -0.32) * motion.lift);
 
   // The call light: red blinking while it rings, amber while you call, green once connected.
   const lightColour =
@@ -231,7 +234,7 @@ export const drawDeskPhone: NonNullable<ObjectHandler["draw"]> = (ctx, o, now) =
           ? null
           : "#fbbf24";
   if (motion.light && lightColour) {
-    const lx = o.x + CALL_LIGHT.x;
+    const lx = o.x + callLightX(o);
     const ly = o.y + CALL_LIGHT.y;
     ctx.fillStyle = `${lightColour}55`;
     ctx.beginPath();

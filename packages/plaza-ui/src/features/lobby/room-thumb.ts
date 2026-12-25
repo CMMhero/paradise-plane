@@ -1,7 +1,8 @@
+import { whenIdle } from "../../lib/when-idle";
 import type { LobbyRoomDef } from "@plaza/contracts";
 import { canvasEpoch, canvasUsable, onCanvasReset, releaseCanvas, watchCanvas } from "./canvas-reset";
 import { reportOnce } from "./draw-guard";
-import { paintRoom, roomHasSky } from "./room-art";
+import { paintRoom, roomHasDay } from "./room-art";
 import { skyBucket, type Weather } from "./sky";
 
 /**
@@ -11,14 +12,14 @@ import { skyBucket, type Weather } from "./sky";
  * light bucket (`skyBucket` for a room with sky, one steady light for the rest), in a small LRU
  * (`THUMB_MAX`); an evicted or replaced canvas is freed at once (`releaseCanvas`).
  *
- * Painting is lazy and never in a burst: a request joins a queue and one picture is painted per
- * animation frame, so opening the map never janks. A paint that throws or comes back unusable
+ * Painting is lazy and never in a burst: a request joins a queue and one picture is painted at a time,
+ * when the page is idle, so the map opens at once and fills in. A paint that throws or comes back unusable
  * (Safari out of canvas memory) reports once and gives `null`; the caller keeps its tint and asks
  * again next time. When the GPU wipes the page's canvases (`canvas-reset.ts`) the cache empties and
  * `peek` finds nothing, so the next request paints afresh.
  */
 
-export const THUMB_CAPS = { maxSide: 720, maxPixels: 160_000 } as const;
+export const THUMB_CAPS = { maxSide: 1200, maxPixels: 480_000 } as const;
 /** Pictures kept at once: a floor of rooms, plus the corner map, plus a little slack. */
 export const THUMB_MAX = 24;
 /** The device pixel ratio is read at most to here: past it the picture is only heavier. */
@@ -51,7 +52,7 @@ export function thumbScale(
 /** What identifies a picture: the room, the pixel scale and the light it was painted in. */
 export function thumbKey(request: ThumbRequest): string {
   const scale = thumbScale(request.room, request.width, request.dpr);
-  const light = roomHasSky(request.room) ? skyBucket(request.now, request.weather) : "steady";
+  const light = roomHasDay(request.room) ? skyBucket(request.now, request.weather) : "steady";
   return `${request.room.id}:${scale.toFixed(4)}:${light}`;
 }
 
@@ -62,15 +63,22 @@ export type ThumbCacheOptions = {
   max?: number;
   /** The painter, replaceable in tests. */
   paint?: (room: LobbyRoomDef, scale: number, request: ThumbRequest) => HTMLCanvasElement;
-  /** Runs `step` on a later turn (default: the next animation frame, else a short timeout). */
+  /** Runs `step` on a later turn (default: once a frame is out and the page is idle). */
   schedule?: (step: () => void) => void;
 };
 
 const NOOP = () => {};
 
+/** The most a picture waits for the page to have a moment. */
+const THUMB_WAIT_MS = 400;
+
+/**
+ * A picture takes a frame or two to paint, so a run of them back to back held up the room and the panel they are
+ * for: each waits for a frame to be out and the page to be idle.
+ */
 const nextTurn = (step: () => void): void => {
-  if (typeof requestAnimationFrame === "function") requestAnimationFrame(() => step());
-  else setTimeout(step, 16);
+  if (typeof requestAnimationFrame !== "function") return void setTimeout(step, 16);
+  requestAnimationFrame(() => void whenIdle(THUMB_WAIT_MS).then(step));
 };
 
 export class ThumbCache {
@@ -103,6 +111,20 @@ export class ThumbCache {
     this.entries.delete(key);
     this.entries.set(key, entry);
     return entry.image;
+  }
+
+  /** The biggest picture kept of a room, whatever it was asked for: good enough to be seen from the next one. */
+  any(room: string): HTMLCanvasElement | null {
+    let best: HTMLCanvasElement | null = null;
+    for (const [key, { image, epoch }] of this.entries)
+      if (
+        key.startsWith(`${room}:`) &&
+        epoch === canvasEpoch() &&
+        canvasUsable(image) &&
+        image.width > (best?.width ?? 0)
+      )
+        best = image;
+    return best;
   }
 
   /** Whether `request` waits in the queue. */

@@ -68,7 +68,7 @@ const FAMILIES: readonly Fam[] = [
         "A234 WPB",
         "XXS",
         "common",
-        "Seventeen millimetres of wall at NPS 4. The hole is mostly a formality.",
+        "Seventeen millimeters of wall at NPS 4. The hole is mostly a formality.",
       ],
       [
         "ss",
@@ -148,7 +148,7 @@ const FAMILIES: readonly Fam[] = [
     label: "SCH",
     moves: [
       ["◎", "Narrow Down", "From big talk to small talk", 20],
-      ["▲", "Centred", "Keeps both ends on one line", 15],
+      ["▲", "Centered", "Keeps both ends on one line", 15],
     ],
     rows: [
       ["galv", "Con. Reducer Galvanized", "WPB HDG", "40", "common", "Smaller at one end, shiny at both."],
@@ -306,7 +306,7 @@ const FAMILIES: readonly Fam[] = [
         "A234 WPB",
         "XXS",
         "common",
-        "Off centre by design. Do not try to straighten it.",
+        "Off center by design. Do not try to straighten it.",
       ],
     ],
   },
@@ -359,7 +359,7 @@ const FAMILIES: readonly Fam[] = [
         "A182 F11 CL2",
         "600#",
         "rare",
-        "Turns straw colour in the furnace and keeps the tan.",
+        "Turns straw color in the furnace and keeps the tan.",
       ],
       [
         "wn-moly22",
@@ -523,7 +523,7 @@ const FAMILIES: readonly Fam[] = [
     label: "CLASS",
     moves: [
       ["◎", "Spring Back", "V-shaped strip that keeps pushing", 20],
-      ["■", "Outer Ring", "Centres it and stops the crushing", 15],
+      ["■", "Outer Ring", "Centers it and stops the crushing", 15],
     ],
     rows: [
       [
@@ -621,7 +621,7 @@ const FAMILIES: readonly Fam[] = [
         "B7 + ZINC",
         "B7",
         "common",
-        "A thin plating with a bright colour. Pretty, but not for the sea.",
+        "A thin plating with a bright color. Pretty, but not for the sea.",
       ],
       [
         "ptfe",
@@ -661,7 +661,7 @@ const FAMILIES: readonly Fam[] = [
     type: "Pipe · Real stock grades",
     label: "SCH",
     moves: [
-      ["■", "Straight Run", "Six metres of not complaining", 25],
+      ["■", "Straight Run", "Six meters of not complaining", 25],
       ["◎", "Read The Stencil", "Grade, size and heat along its side", 15],
     ],
     rows: [
@@ -952,14 +952,14 @@ const FAMILIES: readonly Fam[] = [
       ["▲", "From Afar", "Readable from the seat of the forklift", 15],
     ],
     rows: [
-      ["stencil", "Pipe Stencil", "WHITE PAINT", "TEXT", "common", "If it is not on the pipe, it is a rumour."],
+      ["stencil", "Pipe Stencil", "WHITE PAINT", "TEXT", "common", "If it is not on the pipe, it is a rumor."],
       [
         "bands",
-        "Colour Code Bands",
+        "Color Code Bands",
         "GRADE CODE",
         "BAND",
         "uncommon",
-        "Everybody has a chart for the colours. No two charts agree.",
+        "Everybody has a chart for the colors. No two charts agree.",
       ],
     ],
   },
@@ -1235,7 +1235,7 @@ const FAMILIES: readonly Fam[] = [
         "DIESEL",
         "25 t",
         "rare",
-        "Twelve metres of deck for twelve metres of pipe. Measured twice.",
+        "Twelve meters of deck for twelve meters of pipe. Measured twice.",
       ],
       [
         "container",
@@ -1396,7 +1396,7 @@ const FAMILIES: readonly Fam[] = [
         "CAST STEEL",
         "65",
         "uncommon",
-        "Eighty millimetres between the holes. Every binder agrees on that one.",
+        "Eighty millimeters between the holes. Every binder agrees on that one.",
       ],
     ],
   },
@@ -1637,7 +1637,7 @@ const FAMILIES: readonly Fam[] = [
     type: "Office paper · Calendar",
     label: "SHOWS",
     moves: [
-      ["◎", "Red Sunday", "The colour everyone looks for first", 15],
+      ["◎", "Red Sunday", "The color everyone looks for first", 15],
       ["▲", "Deadline", "It was always this close", 10],
     ],
     rows: [

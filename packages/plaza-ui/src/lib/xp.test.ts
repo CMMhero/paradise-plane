@@ -132,6 +132,13 @@ describe("rows of the rules VX01_v2", () => {
     expect(line({ role: "rejecter", share_pct: 12, review: { ...review, comments: 0, edits: 0, files: 1 } })).toBe(
       "Sent back after review: 1 file or link · 12% of 30 weight",
     );
+    // Too small for its percent to make a whole XP, or not sized at all: the minimum, said as what it is.
+    expect(line({ role: "approver", share_pct: 2, weight: 10 })).toBe("Approved · 1 XP");
+    expect(line({ role: "approver", share_pct: 2, weight: 0, minutes: 0 })).toBe("Approved · 1 XP");
+    expect(line({ role: "rejecter", share_pct: 0 })).toBe("Sent back with a reason · 1 XP");
+    expect(line({ role: "approver", share_pct: 17, weight: 0, review })).toBe(
+      "Approved after review: 1 comment, 2 edits · 1 XP",
+    );
     expect(line({ role: "assigner", share_pct: 5 })).toBe("You wrote the task and gave it to someone: 5% of 30 weight");
     expect(line({}, { review: "rescored_v2" })).toMatch(/^Recalculated with the new rules: 2 h/);
     expect(line({}, { guard: "duplicate" })).toBe("Same work recorded twice, no XP");

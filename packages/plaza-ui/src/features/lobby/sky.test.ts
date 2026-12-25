@@ -56,7 +56,7 @@ describe("skyAt", () => {
       expect(sky.ambientAlpha).toBeGreaterThan(0.2);
     }
   });
-  test("clouds dim the sun and grey the sky", () => {
+  test("clouds dim the sun and gray the sky", () => {
     const clear = skyAt(office(12));
     const overcast = skyAt(office(12), { cloud: 1 });
     expect(overcast.sunStrength).toBeCloseTo(0.2);

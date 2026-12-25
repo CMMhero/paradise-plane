@@ -14,6 +14,7 @@ import { lobbySession } from "./use-lobby-session";
 import { monitorPanel, MONITOR_WALL } from "./room-art-props";
 import { easeInOutCubic, easeInOutSine, easeOutCubic, glide, hash1, pendulum, sweep, type Glide } from "./procedural";
 import { onCanvasReset } from "./canvas-reset";
+import { sharpScale } from "./sharp-scale";
 
 /**
  * The world's per-frame play, local to this browser: the room's light level and the sun through
@@ -40,6 +41,9 @@ const lastFrame = { now: 0, still: false };
  * lights fade out over 0.4 s; switched on, they warm up over 0.9 s, quick at first and easing in
  * the last of the brightness, like a warming tube. A switch mid-fade starts from where it was.
  */
+/** How dark a room is as last worked out, 0 lit to 1 dark. */
+export const darkOf = (id: LobbyRoomId): number => lightLevel.get(id)?.level ?? 0;
+
 export function darkness(room: LobbyRoomDef, now: number, dtMs: number, still: boolean): number {
   void dtMs;
   lastFrame.now = now;
@@ -197,6 +201,8 @@ export const CEILING_CAMERAS: Partial<Record<LobbyRoomId, readonly Point[]>> = {
   ],
   gym: [{ x: 1250, y: 8 }],
   meeting: [{ x: 866, y: 8 }],
+  "meeting-valve": [{ x: 674, y: 8 }],
+  "meeting-pipe": [{ x: 30, y: 8 }],
   // v2.35's back rooms: one over the cage, two in the archive's corners.
   server: [{ x: 1060, y: 8 }],
   archive: [
@@ -249,16 +255,18 @@ const TILE_PX = 24;
  * a yard with trees, a loading bay, stacked pipe and the gate. The wall reuses them across its 24
  * tiles; only the noise, the moving blobs and the REC dots are drawn per frame.
  */
-function cameraTiles(): HTMLCanvasElement | null {
-  if (tileSheet !== undefined) return tileSheet;
+let tileScale = 0;
+function cameraTiles(px: number): HTMLCanvasElement | null {
+  if (tileSheet !== undefined && tileScale === px) return tileSheet;
+  tileScale = px;
   tileSheet = null;
   if (typeof document === "undefined") return null;
   const canvas = document.createElement("canvas");
-  canvas.width = TILE_PX * 6 * 4;
-  canvas.height = TILE_PX * 0.6 * 4;
+  canvas.width = TILE_PX * 6 * px;
+  canvas.height = Math.round(TILE_PX * 0.6 * px);
   const c = canvas.getContext("2d");
   if (!c) return null;
-  c.scale(4, 4);
+  c.scale(px, px);
   const w = TILE_PX;
   const h = TILE_PX * 0.6;
   for (let i = 0; i < 6; i++) {
@@ -314,19 +322,19 @@ onCanvasReset(() => {
   tileSheet = undefined;
   wallImage = null;
 });
-const WALL_PX = 4;
-
-function composedWall(o: RoomObject): HTMLCanvasElement | null {
-  const key = `${o.w}x${o.h}`;
+function composedWall(o: RoomObject, scale: number): HTMLCanvasElement | null {
+  const key = `${o.w}x${o.h}@${scale}`;
   if (wallImage?.key === key) return wallImage.canvas;
-  const sheet = cameraTiles();
+  // Pixels a unit of the small scenes: a tile of the wall is about half as wide as one.
+  const px = Math.max(4, Math.ceil(scale / 2));
+  const sheet = cameraTiles(px);
   if (!sheet) return null;
   const canvas = document.createElement("canvas");
-  canvas.width = Math.ceil(o.w * WALL_PX);
-  canvas.height = Math.ceil(o.h * WALL_PX);
+  canvas.width = Math.ceil(o.w * scale);
+  canvas.height = Math.ceil(o.h * scale);
   const c = canvas.getContext("2d");
   if (!c) return null;
-  c.scale(WALL_PX, WALL_PX);
+  c.scale(scale, scale);
   const { x: tx, y: ty } = MONITOR_WALL.tiles;
   const origin = { x: 0, y: 0, w: o.w, h: o.h };
   for (let i = 0; i < 4; i++) {
@@ -337,10 +345,10 @@ function composedWall(o: RoomObject): HTMLCanvasElement | null {
       const scene = ((i * 6 + j) * 5 + 1) % 6;
       c.drawImage(
         sheet,
-        scene * TILE_PX * 4,
+        scene * TILE_PX * px,
         0,
-        TILE_PX * 4,
-        TILE_PX * 0.6 * 4,
+        TILE_PX * px,
+        TILE_PX * 0.6 * px,
         panel.x + (j % tx) * tw + 0.2,
         panel.y + Math.floor(j / tx) * th + 0.2,
         tw - 0.4,
@@ -354,7 +362,8 @@ function composedWall(o: RoomObject): HTMLCanvasElement | null {
 
 export function drawMonitorBank(ctx: CanvasRenderingContext2D, o: RoomObject, now: number, still: boolean) {
   const t = still ? 0 : now / 1000;
-  const wall = composedWall(o);
+  const m = ctx.getTransform?.();
+  const wall = composedWall(o, Math.max(4, sharpScale(m ? Math.hypot(m.a, m.b) : 4, o.w, o.h, 9_500_000)));
   if (wall) ctx.drawImage(wall, o.x, o.y, o.w, o.h);
   const { x: tx, y: ty } = MONITOR_WALL.tiles;
   for (let i = 0; i < 4; i++) {
@@ -760,7 +769,7 @@ export function stepPlay({ room, self, moving, status, pets, now }: PlayStep) {
       !purred.has(name)
     ) {
       purred.add(name);
-      say(`💤 ${name} purrs…`, { x: pet.x, y: pet.y - 20 }, 3_200, now);
+      say(`${name} purrs…`, { x: pet.x, y: pet.y - 20 }, 3_200, now);
       foundSecret("purring-cat");
     }
     // A new heart is a pat that landed (a refused pat has no heart).

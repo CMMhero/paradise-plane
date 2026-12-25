@@ -20,6 +20,7 @@ import { withPart } from "../../features/lobby/avatar-parts";
 import { INVENTORY_KEY, putCarry } from "../../features/lobby/inventory-api";
 import { fetchLobbyMe, saveAvatar } from "../../features/lobby/lobby-api";
 import { LOBBY_ME_KEY } from "../../features/lobby/use-lobby";
+import { shopBought } from "../../lib/shop-events";
 import { COLLECTION_ME_KEY, putEquip } from "../../lib/collection-api";
 import { buyShopItem, ITEM_PACKS_KEY, PacksApiError } from "../../lib/packs-api";
 import { cn } from "../../lib/utils";
@@ -124,7 +125,10 @@ function ShopDetail({ entry, name, coins }: { entry: ShopEntry; name: string; co
   };
   const buy = useMutation({
     mutationFn: () => buyShopItem(entry.key, requestId),
-    onSuccess: refresh,
+    onSuccess: () => {
+      shopBought();
+      refresh();
+    },
     onError: (error) => {
       if (error instanceof PacksApiError) refresh();
     },

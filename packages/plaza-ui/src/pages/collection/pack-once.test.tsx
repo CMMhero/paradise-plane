@@ -111,7 +111,7 @@ const wait = async (ms: number) => {
   await act(async () => new Promise((resolve) => setTimeout(resolve, ms)));
 };
 const until = async (ready: () => boolean) => {
-  for (let i = 0; i < 100 && !ready(); i++) await wait(50);
+  for (let i = 0; i < 160 && !ready(); i++) await wait(50);
   expect(ready()).toBe(true);
 };
 
@@ -163,7 +163,7 @@ describe("a rare find is announced once, as it turns", () => {
         const tap = () => fire(reveal(), new window.MouseEvent("click", { bubbles: true }));
         if (quick) for (let i = 0; i < 3; i++) await tap();
         else await until(() => reveal().querySelector("[data-flipped]") !== null);
-        await wait(460);
+        await wait(600);
         await tap();
       }
       expect(seen.chimes).toEqual([2, 3, 4]);
@@ -301,7 +301,9 @@ describe("one toast for everything that arrived together", () => {
         </QueryClientProvider>,
       ),
     );
-    await wait(1_000);
+    // The first look at each only sets the mark.
+    await until(() => queries.getQueryData(["packs", "me"]) !== undefined);
+    await wait(100);
     const toasts = () => [...window.document.querySelectorAll('[data-testid="pack-toast"]')];
     expect(toasts()).toHaveLength(0);
     cards = [...cards, cardPack("new")];

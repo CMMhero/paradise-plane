@@ -4,7 +4,9 @@ import { onCanvasReset } from "./canvas-reset";
 import { celShadow } from "./cel";
 import { boxInView, type ViewBox } from "./cull";
 import { canvasFont, FALLBACK_FONT } from "./lobby-font";
-import { crate, richPaint, type Box, type Paint } from "./room-art-kit";
+import { crate, OVERHEAD, richPaint, type Box, type Paint } from "./room-art-kit";
+import { listPaint, play } from "./room-list";
+import { sharpPart, sharpScale, sharpStep } from "./sharp-scale";
 import { skyAt } from "./sky";
 import {
   AXLES,
@@ -48,17 +50,27 @@ const TAU = Math.PI * 2;
 // Sprites
 // ---------------------------------------------------------------------------------------------
 
-type Sprite = Box & { image: HTMLCanvasElement };
+type Sprite = Box & {
+  image: HTMLCanvasElement;
+  /** For one kept softer than it is shown: paints a part of it. */
+  part: { key: string; paint: (g: Ctx, scale: number, view: Box) => void } | null;
+};
 const sprites = new Map<string, Sprite>();
-onCanvasReset(() => sprites.clear());
+onCanvasReset(() => {
+  sprites.clear();
+  pixels = 0;
+});
 const MAX_SPRITES = 72;
-/** Past this many pixels a unit a truck's sprite gets heavy; it is scaled up from here. */
-const MAX_SCALE = 4;
+/** A bigger picture than this is kept softer, and what is seen of it up close is painted in tiles (sharp-scale.ts). */
+const MAX_PIXELS = 1_400_000;
+/** All of them together. */
+const ALL_PIXELS = 12_000_000;
+let pixels = 0;
 
-/** Device pixels per unit `ctx` draws at now, in half steps. */
+/** The step to paint at for what `ctx` draws at now. */
 export const spriteScale = (ctx: Ctx): number => {
   const m = ctx.getTransform?.();
-  return Math.min(MAX_SCALE, Math.max(1, Math.ceil((m ? Math.hypot(m.a, m.b) : 2) * 2) / 2));
+  return sharpStep(m ? Math.hypot(m.a, m.b) : 2) || 2;
 };
 
 /** The sprite `key`: `box` round the origin, painted by `paint` (mirrored for `dir` -1) and then `letter` (not mirrored). */
@@ -71,28 +83,60 @@ export function vehicleSprite(
   letter?: (ctx: Ctx, dir: 1 | -1) => void,
 ): Sprite | null {
   if (typeof document === "undefined") return null;
-  const id = `${key}|${dir}@${scale}`;
+  const at = Math.min(scale, sharpScale(scale, box.w, box.h, MAX_PIXELS));
+  const id = `${key}|${dir}@${at}${at < scale ? "+" : ""}`;
   const known = sprites.get(id);
   if (known) return known;
   const image = document.createElement("canvas");
-  image.width = Math.ceil(box.w * scale);
-  image.height = Math.ceil(box.h * scale);
+  image.width = Math.ceil(box.w * at);
+  image.height = Math.ceil(box.h * at);
   const g = image.getContext("2d");
   if (!g) return null;
   const x = dir === 1 ? box.x : -box.x - box.w;
-  g.setTransform(scale * dir, 0, 0, scale, -x * scale, -box.y * scale);
-  paint(richPaint(g, { scale }).p, g);
+  const place = (to: Ctx, k: number, left: number, top: number, way: number) =>
+    to.setTransform(k * way, 0, 0, k, -left * k, -top * k);
+  place(g, at, x, box.y, dir);
+  paint(richPaint(g, { scale: at }).p, g);
   if (letter) {
-    g.setTransform(scale, 0, 0, scale, -x * scale, -box.y * scale);
+    place(g, at, x, box.y, 1);
     letter(g, dir);
   }
-  const made = { image, x, y: box.y, w: image.width / scale, h: image.height / scale };
-  if (sprites.size >= MAX_SPRITES) sprites.delete(sprites.keys().next().value!);
+  /** One part, from the picture written down once (room-list.ts). */
+  let list: ReturnType<typeof listPaint> | null = null;
+  const paintPart = (to: Ctx, k: number, view: Box) => {
+    if (list?.p.scale !== k) {
+      list = listPaint({ scale: k, light: OVERHEAD, lampsOn: false, crown: false });
+      paint(list.p, to);
+    }
+    place(to, k, view.x, view.y, dir);
+    const seen = { x: dir === 1 ? view.x : -view.x - view.w, y: view.y, w: view.w, h: view.h };
+    play(list.steps, richPaint(to, { scale: k }).p, seen, to, null);
+    if (!letter) return;
+    place(to, k, view.x, view.y, 1);
+    letter(to, dir);
+  };
+  const made: Sprite = {
+    image,
+    x,
+    y: box.y,
+    w: image.width / at,
+    h: image.height / at,
+    part: at < scale ? { key: `${key}|${dir}`, paint: paintPart } : null,
+  };
+  pixels += image.width * image.height;
+  while (sprites.size > 0 && (sprites.size >= MAX_SPRITES || pixels > ALL_PIXELS)) {
+    const [oldest, was] = sprites.entries().next().value!;
+    pixels -= was.image.width * was.image.height;
+    sprites.delete(oldest);
+  }
   sprites.set(id, made);
   return made;
 }
+/** Copies a sprite to its place: from its sharp tiles where it is shown larger than it was painted. */
 export const putSprite = (ctx: Ctx, s: Sprite | null): void => {
-  if (s) ctx.drawImage(s.image, s.x, s.y, s.w, s.h);
+  if (!s) return;
+  if (s.part && sharpPart(ctx, `v:${s.part.key}`, s, s.part.paint)) return;
+  ctx.drawImage(s.image, s.x, s.y, s.w, s.h);
 };
 
 /** A wheel at (`x`, `y`): the tyre, and the rim turned by `angle`. */

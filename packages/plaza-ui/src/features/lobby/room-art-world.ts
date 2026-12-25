@@ -1,3 +1,4 @@
+import { paintVacuumDock } from "./vacuum-art";
 import { celShade } from "./cel";
 import {
   corkBoard,
@@ -17,23 +18,16 @@ import {
   type RoomObject,
   type Seat,
   WAREHOUSE_CRATE_RACK,
+  CURVED_DESK,
+  CURVED_SEATS,
+  curveTop,
+  OFFICE_SCREEN,
 } from "@plaza/contracts";
-import {
-  bigPlant,
-  crate,
-  plant,
-  rug,
-  shade,
-  SHADOW,
-  sheen,
-  snap,
-  type Paint,
-  type Palette,
-  type PathPen,
-  hash,
-} from "./room-art-kit";
-import { warehouseMarkings, warehouseWallThings } from "./room-art-yard";
-import { binderCabinet, crateTower, hammock, palletRack, pipePile, singleBed } from "./prop-store";
+import { plant, rug, shade, SHADOW, sheen, snap, type Paint, type Palette, hash } from "./room-art-kit";
+import { helmetHook, warehouseMarkings, warehouseWallThings } from "./room-art-yard";
+import { gardenGate, netGate, roofDoors } from "./prop-gates";
+import { binderCabinet, hammock, singleBed } from "./prop-store";
+import { cantileverRack, cartonPallet, longCrates, palletRack, pipeStack, sideRack } from "./prop-yard";
 import { MACHINE_ART } from "./room-art-machines";
 import { paintCharger, paintLift, paintWasher, stillForklift } from "./room-art-garage";
 import { flowerBed, hedge as paintHedge, pond, shrub, stonePath, tree } from "./prop-green";
@@ -54,11 +48,14 @@ import {
   waterCooler,
   woodTable,
 } from "./prop-appliances";
-import { deskMug } from "./prop-desk";
+import { curvedDesk, deskMug } from "./prop-desk";
 import { consoleDesk, glassOf, sideTable, waterJug } from "./prop-furniture";
 import { CHROME, OAK, PINE, panel, slab } from "./prop-kit";
 import { paintThing } from "./room-art-props";
-import { blueBin, crazyPaving, deckWalk, deskRun, hoseCabinet, patternCarpet, terraceSet } from "./room-art-site";
+import { blueBin, crazyPaving, deckWalk, deskRun, hoseCabinet } from "./room-art-site";
+import { LAWN_END } from "./lawn-edge";
+import { floodlight, golfMural, netFence, palm, plantWall } from "./prop-roof";
+import { carpetBand, dashCarpet, slatScreen, slatTable, terraceTable, umbrellaPole } from "./prop-office";
 import { wallBoxes, type WallBox } from "./wall-slots";
 
 /**
@@ -77,13 +74,14 @@ export const WORLD_PALETTES: Record<WorldRoomId, Palette> = {
   pantry: { floorA: "#f1ece2", floorB: "#e2dacb", wall: "#5fa8a0", wallTrim: "#43807a", window: "#e6f6f2" },
   rest: { floorA: "#c9b399", floorB: "#c5af95", wall: "#3f4a73", wallTrim: "#2d3557", window: "#c9d6f2" },
   garden: { floorA: "#8cc56b", floorB: "#84bd63", wall: "#4f8a3a", wallTrim: "#3f7330", window: "#d8ecf7" },
-  office: { floorA: "#a9b2be", floorB: "#a0a9b6", wall: "#435064", wallTrim: "#2a3340", window: "#bcd9ee" },
+  // Warm gray loop pile and a white wall, as in the real desk hall.
+  office: { floorA: "#adaaa6", floorB: "#a29f9b", wall: "#d9d9d5", wallTrim: "#7f8187", window: "#bcd9ee" },
   training: { floorA: "#7f8594", floorB: "#777d8c", wall: "#e8e2d4", wallTrim: "#b9ad94", window: "#dcecf7" },
   warehouse: { floorA: "#aeafa8", floorB: "#a7a8a1", wall: "#7d8a96", wallTrim: "#5b6671", window: "#cfe0ea" },
 };
 
-/** The warehouse's yellow steel columns on the back wall (left edges, 14 wide); the last stands left of the end window. */
-const WAREHOUSE_COLUMNS = [220, 760, 1180, 1440] as const;
+/** Stretches of the warehouse's back wall kept plain, so its windows and season decor stay well apart. */
+const WAREHOUSE_PLAIN = [220, 760, 1180, 1440] as const;
 
 /** Stretches of wall with cabinets or signs on them, where no window goes (objects keep their own clear). */
 export const WORLD_WALL_FEATURES: Partial<Record<WorldRoomId, [number, number][]>> = {
@@ -93,12 +91,7 @@ export const WORLD_WALL_FEATURES: Partial<Record<WorldRoomId, [number, number][]
   office: [[904, 1054]],
   // The two course posters.
   training: [[844, 972]],
-  warehouse: [
-    [240, 290],
-    [330, 720],
-    // The steel columns (painted 3 past each side with their base plates).
-    ...WAREHOUSE_COLUMNS.map((x): [number, number] => [x - 3, x + 17]),
-  ],
+  warehouse: [[240, 290], [330, 720], ...WAREHOUSE_PLAIN.map((x): [number, number] => [x - 3, x + 17])],
 };
 
 /** Rooms with no walls: the garden paints its own ground and hedges instead of floor and wall. */
@@ -342,12 +335,13 @@ function stock(p: Paint, kind: string, x: number, y: number, w: number, h: numbe
   }
 }
 
-/** A pallet rack seen from the front aisle: blue uprights, orange beams, two shelves of stock. */
+/** A rack seen from its aisle (prop-yard.ts); the flat build keeps a plain one. */
 function rack(p: Paint, o: RoomObject) {
   const { x, y, w, h } = o;
   const kind = o.bind ?? "";
   if (p.rich) {
-    palletRack(p, o, kind);
+    if (kind === "pipes") cantileverRack(p, o);
+    else palletRack(p, o, kind);
     return;
   }
   p(x + 4, y + h - 4, w, 10, SHADOW);
@@ -461,6 +455,10 @@ export function paintObject(p: Paint, object: RoomObject) {
       return paintWasher(p);
     case "carlift":
       return paintLift(p);
+    case "vacuum":
+      return paintVacuumDock(p, object);
+    case "umbrella":
+      return umbrellaPole(p, object.x + 10, object.y + 96);
     case "fingerprint":
     case "facescan":
     case "filter":
@@ -621,7 +619,8 @@ export function paintOutdoor(p: Paint, room: LobbyRoomDef, palette: Palette) {
       for (let y = 0; y < height; y += 32)
         for (let x = 0; x < width; x += 32) {
           const seed = (x * 7 + y * 13) % 11;
-          if (seed >= 3) continue;
+          // The lawn's own tufts move (grass.ts); these are the golf course's.
+          if (seed >= 3 || x < LAWN_END) continue;
           const bx = x + seed * 8 + 4;
           const by = y + 16 + seed * 4;
           c.moveTo(bx, by);
@@ -644,24 +643,25 @@ export function paintOutdoor(p: Paint, room: LobbyRoomDef, palette: Palette) {
       }
   const hedge = (x: number, y: number, w: number, h: number) =>
     p.rich ? paintHedge(p, x, y, w, h, palette.wall) : p(x, y, w, h, palette.wallTrim);
-  const gate = room.doors[0];
+  const gates = room.doors.filter((door) => doorSide(room, door) === "left").sort((a, b) => a.y - b.y);
   if (p.rich) {
     // A bed of dark soil along the foot of the hedges, cut to the lawn with a spade's clean edge.
     p.stroke("rgba(58,92,40,0.55)", 3, (c) => c.roundRect(37, 49, width - 74, height - 86, 6));
     p.stroke("#7d6244", 12, (c) => c.roundRect(30, 42, width - 60, height - 72, 4));
   }
   hedge(0, 0, width, 40);
+  // The white parapet at the terrace's end of the roof, green growing down it.
+  if (p.rich) plantWall(p, { x: 28, y: 0, w: 1540, h: 40 });
   hedge(0, height - 28, width, 28);
   hedge(width - 28, 0, 28, height);
-  if (gate) {
-    hedge(0, 0, 28, gate.y - 12);
-    hedge(0, gate.y + gate.h + 12, 28, height - gate.y - gate.h - 12);
-    for (const py of [gate.y - 20, gate.y + gate.h + 4]) {
-      p(0, py, 32, 18, "#a8a49a");
-      p(2, py - 4, 28, 6, "#c4c0b6");
-    }
-    p(0, gate.y - 2, 30, gate.h + 4, "#c9b48a");
-  } else hedge(0, 0, 28, height);
+  let from = 0;
+  for (const { y, h } of gates) {
+    hedge(0, from, 28, y - 12 - from);
+    from = y + h + 12;
+  }
+  hedge(0, from, 28, height - from);
+  for (const { y, h } of gates) gardenGate(p, 0, y, 30, h);
+  for (const door of room.doors) if (doorSide(room, door) === "top") roofDoors(p, door.x, door.w, 42);
 }
 
 /** A room's decor painter. `windows` are the painted window frames (room-art.ts `windowBoxes`), for wall pieces that keep off them. */
@@ -743,23 +743,6 @@ export const WORLD_DECOR: Record<WorldRoomId, DecorPainter> = {
         }
       });
     }
-    // Sink and a swan-neck tap.
-    p.box(546, 95.4, 68, 8, celShade(CHROME, 0.3), 2.4);
-    p.box(546, 95.4, 67, 6.6, "#dfe5ea", 2.4);
-    p.box(550, 97, 58, 5, "#6d7883", 1.8);
-    p.box(550, 99.4, 58, 2.6, "#8a95a0", 1.6);
-    p.ellipse(579, 100.6, 2, 0.8, "#3b434d");
-    for (const [colour, width] of [
-      [celShade(CHROME, 0.34), 3.2],
-      ["#eef2f5", 1.6],
-    ] as const)
-      p.stroke(colour, width, (c) => {
-        c.moveTo(580, 96);
-        c.lineTo(580, 82);
-        c.quadraticCurveTo(580, 76, 585, 76);
-        c.quadraticCurveTo(590, 76, 590, 84);
-      });
-    p.box(573, 96.2, 5, 2, CHROME, 1);
     // Fridge: two doors, long handles and a note under a magnet.
     fridge(p, { x: 440, y: 20, w: 64, h: 128 });
     // The floor under the tables changes to warm terracotta tiles, on the room's own 48-unit grid.
@@ -774,8 +757,6 @@ export const WORLD_DECOR: Record<WorldRoomId, DecorPainter> = {
     bin(p, 737, 150, 26, 36, "#b9c1c9");
     plant(p, 60, 600);
     plant(p, 900, 600);
-    // Clear of the first aid kit's spot under it (v2.43).
-    bigPlant(p, 900, 290);
   },
   rest(p, room, _palette, windows) {
     // Stars on the night-blue wall (not on the windows or behind what hangs there), the house tips
@@ -816,36 +797,45 @@ export const WORLD_DECOR: Record<WorldRoomId, DecorPainter> = {
     // An arc floor lamp.
     floorLamp(p, 1066, 360, 88, 17);
     p.glow(1066, 300, 90, "#ffcf7a", 0.42, 0.7);
-    bigPlant(p, 790, 180);
     // Below the musholla door, not in it (v2.43).
-    bigPlant(p, 1080, 716);
     plant(p, 60, 700);
     plant(p, 1080, 160);
   },
-  garden(p) {
+  garden(p, room) {
     // The terrace inside the gate, as on the real roof: slate crazy paving either side of a timber
-    // deck walkway, red cushioned chairs round glass tables, the fire-hose cabinet on its column.
-    crazyPaving(p, 28, 352, 320, 104);
-    crazyPaving(p, 28, 506, 320, 194);
-    deckWalk(p, 28, 456, 330, 50);
-    terraceSet(p, 256, 406);
+    // deck walkway, black slatted chairs round wooden tables, the fire-hose cabinet on its column.
+    crazyPaving(p, 28, 352, 320, 240, true);
+    crazyPaving(p, 28, 646, 320, 66, true);
+    deckWalk(p, 28, 592, 330, 54);
+    terraceTable(p, 256, 406);
     hoseCabinet(p, 36, 192);
-    // Paths from the terrace, the pond, trees, a picnic table, flower beds and bushes.
-    stonePath(p, { x: 380, y: 482 }, { x: 570, y: 490 });
-    stonePath(p, { x: 940, y: 490 }, { x: 1180, y: 380 });
-    stonePath(p, { x: 760, y: 600 }, { x: 760, y: 750 });
-    // On to the golf course, past the fountain; and a timber deck for the yoga mat.
+    // The path from the cafe's gate past the pond to the gym's, one line across the lawn, and one down to the flowers.
+    stonePath(p, { x: 384, y: 618 }, { x: 930, y: 618 });
+    stonePath(p, { x: 1074, y: 618 }, { x: 1560, y: 618 });
+    stonePath(p, { x: 180, y: 78 }, { x: 180, y: 330 });
+    stonePath(p, { x: 760, y: 656 }, { x: 760, y: 750 });
+    // Off to the golf course; and a timber deck for the yoga mat.
     stonePath(p, { x: 1330, y: 330 }, { x: 1480, y: 330 });
     deckWalk(p, 956, 622, 98, 128);
     pond(p);
     for (const [x, y] of [
       [228, 226],
       [412, 226],
+    ] as const)
+      tree(p, x, y);
+    for (const [x, y] of [
       [1008, 136],
       [148, 770],
       [1288, 470],
     ] as const)
-      tree(p, x, y);
+      palm(p, x, y);
+    // The putting green's painted wall, and the net round it with its floodlights.
+    golfMural(p, { x: 1580, y: 4, w: 500, h: 66 });
+    netFence(p, { x: 2084, y: 0, w: 28, h: 932 }, 116);
+    netFence(p, { x: 1580, y: 932, w: 532, h: 28 }, 118);
+    for (const y of [150, 420, 720]) floodlight(p, 2084, y, -1);
+    const gym = room.doors.find((door) => door.to === "gym");
+    if (gym) netGate(p, 2084, gym.y, 28, gym.h);
     // Picnic table between its benches.
     picnicTable(p, 1172, 224, 76, 104, PINE);
     p.box(1196, 250, 14, 10, "#e5533d", 2);
@@ -863,8 +853,8 @@ export const WORLD_DECOR: Record<WorldRoomId, DecorPainter> = {
       [80, 120],
       [520, 110],
       [1400, 160],
-      [1380, 600],
-      [384, 616],
+      [1390, 520],
+      [384, 556],
       [1180, 880],
     ] as const)
       shrub(p, x, y);
@@ -873,36 +863,38 @@ export const WORLD_DECOR: Record<WorldRoomId, DecorPainter> = {
     // Ceiling light pools, a runner down the aisle, desk zones, a binder cabinet, the printer, the
     // supervisor's console and plants (the clocks are live objects).
     for (const x of [420, 820]) for (const y of [300, 440, 580]) p.glow(x, y, 120, "#eef4ff", 0.16, 0.6);
-    // The red and grey patterned carpet at the lift, as by the real stairs.
-    patternCarpet(p, 40, 126, 220, 178);
-    // The cream band set into the carpet: up the aisle from the meeting room, curving to the lift
-    // above the front row's chairs (v2.43: they sit behind their desks now).
-    if (p.rich) {
-      const band = (c: PathPen) => {
-        c.moveTo(620, 846);
-        c.lineTo(620, 280);
-        c.quadraticCurveTo(620, 186, 520, 186);
-        c.lineTo(250, 186);
-      };
-      p.stroke("rgba(120,110,95,0.35)", 30, band);
-      p.stroke("#ddd5c4", 26, band);
-      p.stroke("rgba(255,255,255,0.25)", 2, (c) => {
-        c.moveTo(611, 846);
-        c.lineTo(611, 280);
-        c.quadraticCurveTo(611, 195, 520, 195);
-        c.lineTo(250, 195);
-      });
-    } else p.box(590, 182, 60, 678, "#c9c2b2", 4);
+    // The light curve that sweeps through the desk hall: from the lift between the desks to the meeting room's door,
+    // and off it in one long bend to the server room's.
+    if (p.rich)
+      p.clip(
+        (c) => c.rect(230, 130, 1207, 732),
+        () =>
+          carpetBand(p, 34, (c) => {
+            // Round the near side of the curved desk to the training room's door.
+            const { x0, x1 } = CURVED_DESK;
+            const by = (x: number) => curveTop(x) + 90;
+            c.moveTo(200, 178);
+            c.bezierCurveTo(500, 176, 540, by(x0 - 40) - 70, x0 - 30, by(x0 - 30));
+            for (let x = x0; x <= x1 + 90; x += 20) c.lineTo(x, by(x));
+            c.moveTo(602, 428);
+            c.bezierCurveTo(618, 470, 620, 640, 620, 890);
+          }),
+      );
+    else p.box(590, 400, 60, 460, "#c9c2b2", 4);
+    // Dark navy carpet with a thin blue weave at the lift, as in the real lift hall.
+    dashCarpet(p, { x: 40, y: 126, w: 220, h: 178 }, "#2b3145", ["#4a6fa8", "#3c4a70", "#3f5f95"], 5);
     // Desk zones: each row's chairs (behind the desks) and desks.
-    for (const x0 of [270, 670]) for (const y0 of [212, 352, 492]) p.box(x0, y0, 292, 96, "rgba(60,70,90,0.07)", 10);
+    for (const y0 of [212, 352, 492]) p.box(270, y0, 292, 96, "rgba(60,70,90,0.07)", 10);
     // Bench desk runs through each row (the desks paint their own tops over them), blue bins.
-    for (const y of [320, 460, 600]) {
-      deskRun(p, 276, 556, y);
-      deskRun(p, 676, 956, y);
-    }
+    for (const y of [320, 460, 600]) deskRun(p, 276, 556, y);
+    curvedDesk(
+      p,
+      CURVED_SEATS.map(({ x }) => x),
+    );
+    slatScreen(p, OFFICE_SCREEN.x, OFFICE_SCREEN.y, OFFICE_SCREEN.w);
     for (const [x, y] of [
       [570, 476],
-      [662, 616],
+      [570, 616],
     ] as const)
       blueBin(p, x, y);
     // A low cabinet of ring binders under the wall screens.
@@ -910,18 +902,16 @@ export const WORLD_DECOR: Record<WorldRoomId, DecorPainter> = {
     // Where the company buys and sells, over the print wall.
     tradeMap(p, { x: 904, y: 8, w: 150, h: 72 });
     // The breakout corner: a rug under the two sofas and their coffee table, the aquarium beside it.
-    rug(p, 1112, 650, 172, 144, ["#2f5d6b", "#3d7383", "#4a8596", "#dff0f2"], 14);
-    woodTable(p, 1148, 742, 100, 30, OAK, 6);
+    dashCarpet(p, { x: 1112, y: 650, w: 172, h: 144 }, "#3a4650", ["#2f8d8b", "#a7adb2", "#c0463f"]);
+    slatTable(p, 1148, 742, 100, 24);
     p.box(1162, 750, 20, 13, "#c0392b", 1.5);
     p.box(1166, 752, 20, 13, "#f4f1ea", 1.5);
     mug(p, 1222, 750, "#7ee0ff");
     // The supervisor's console, facing the desks from the right; its middle monitor is the console object itself.
-    consoleDesk(p, 1096, 330, 220, [
+    consoleDesk(p, 1096, 270, 220, [
       [1140, "map"],
       [1262, "chart"],
     ]);
-    bigPlant(p, 60, 840);
-    bigPlant(p, 1420, 840);
   },
   training(p) {
     // The stage, centred on the seats, with the TV over it, a portrait board on a stand either
@@ -942,8 +932,6 @@ export const WORLD_DECOR: Record<WorldRoomId, DecorPainter> = {
     // The course material on the wall: pipe and valve.
     cutawayPrint(p, "pipe", { x: 848, y: 14, w: 56, h: 70 });
     cutawayPrint(p, "valve", { x: 916, y: 14, w: 56, h: 70 });
-    bigPlant(p, 1220, 200);
-    bigPlant(p, 60, 200);
     plant(p, 1220, 780);
     plant(p, 60, 780);
   },
@@ -953,25 +941,17 @@ export const WORLD_DECOR: Record<WorldRoomId, DecorPainter> = {
     // High-bay lamps pool light down the aisles at night.
     for (let x = 300; x < width - 200; x += 330)
       for (const y of [360, 700]) if (y < height) p.glow(x, y, 150, "#fff3d6", 0.24, 0.6);
-    warehouseWallThings(p, WAREHOUSE_COLUMNS);
+    warehouseWallThings(p);
     warehouseMarkings(p);
-    // The tall crate rack down the left wall, the pipe yard's stacks.
-    crateTower(p, WAREHOUSE_CRATE_RACK);
-    pipePile(p, 380, 916, 320, ["#2f74bd", "#d2453b"]);
-    pipePile(p, 740, 916, 320, ["#e9b93f", "#2f74bd"]);
-    // Pallets with crates by the racks and in the bay.
-    for (const [x, y] of [
-      // Stacked above the garage door, out of its way.
-      [1440, 640],
-      [1490, 640],
-      [1490, 690],
-    ] as const) {
-      p(x - 4, y + 28, 48, 8, "#9a7a52");
-      crate(p, x, y);
-    }
-    crate(p, 1444, 596, 40, 32);
+    // The tall rack down the left wall, the stacks of pipe.
+    sideRack(p, WAREHOUSE_CRATE_RACK);
+    pipeStack(p, 380, 920, 320, false);
+    pipeStack(p, 740, 920, 320, true);
+    // By the bay, clear of the garage door: long crates in a row, cartons on a pallet.
+    longCrates(p, 1436, 676, 102, 4);
+    cartonPallet(p, 1486, 728, 3, 3);
     // The forklift.
-    stillForklift(p, 1370, 860);
+    stillForklift(p, 1370, 860, "#ee7430");
     // Loading bay: a roller shutter in the right wall.
     p(width - 14, 720, 14, 200, "#5b6671");
     if (p.rich) {
@@ -979,6 +959,7 @@ export const WORLD_DECOR: Record<WorldRoomId, DecorPainter> = {
       p.rect(width - 13, 722, 12, 196, { h: ["#8d959c", "#c4cad0"] });
       for (let y = 726; y < 916; y += 6) p.rect(width - 13, y, 12, 1.4, "rgba(40,50,60,0.3)");
     } else for (let y = 724; y < 916; y += 8) p(width - 12, y, 10, 3, "#8d959c");
+    helmetHook(p, 311, 24);
     // A fire extinguisher.
     extinguisher(p, 260, 44);
     // Part-family charts for the stock people: pipe, flange, fitting and valve.

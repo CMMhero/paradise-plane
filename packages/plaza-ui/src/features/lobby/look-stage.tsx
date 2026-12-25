@@ -4,10 +4,11 @@ import {
   type LobbyAvatar,
   type LobbyEmote,
   type LobbyFacing,
+  type LobbyPerson,
   type LobbyRoomId,
   roomById,
 } from "@plaza/contracts";
-import { Footprints, RotateCcw, RotateCw, Smile } from "lucide-react";
+import { ArrowUpFromLine, Footprints, RotateCcw, RotateCw, Smile } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "../../components/ui/button";
 import {
@@ -25,6 +26,14 @@ import { animateFigure, animInput, forgetFigureAnim } from "./figure-anim";
 import { drawContactShadow, drawFigure, emoteMood } from "./figure-draw";
 import { FALLBACK_FONT, watchFont } from "./lobby-font";
 import { EMOTE_MS } from "./lobby-state";
+import { type Who } from "./act";
+import { stepAirborne } from "./act-move";
+import { wornOf } from "./figure-worn-art";
+import { jumpNow, moveMs, startJump, stopJump } from "./jump";
+import { drawJumpGround, liftJump, spinFacing } from "./jump-fx";
+import { cueInput, forgetCue, stepCue, type Cue } from "./live-cues";
+import { MOVE_FIELDS, TRIGGER_WORDS, triggersOf, type MomentTrigger, type Trigger } from "./live-moves";
+import { HOP, jumpMoveFor } from "./jump-moves";
 import { photoCache } from "./photo-cache";
 import { approach } from "./procedural";
 import { drawHeldItem, itemFrame, poseItem, poseItemHead, replayItem, STAGE_SUB } from "./world-items";
@@ -42,6 +51,8 @@ const FRAMES: Record<StageFocus, Framing> = {
   talk: { span: R * 7.6, cy: -R * 0.6 },
   coming: ARRIVING,
 };
+/** Room to go up in, once a jump is higher than a hop. */
+const JUMPING: Framing = { span: R * 8.8, cy: -R * 2.75 };
 
 const SIDES: readonly LobbyFacing[] = ["down", "right", "up", "left"];
 const EMOTES: readonly LobbyEmote[] = ["wave", "cheer", "dance", "clap", "laugh", "thinking", "salute", "sleepy"];
@@ -82,7 +93,34 @@ function playAt(who: LobbyAvatar, how: Coming, at: number, now: number): { p: nu
 }
 
 /** Something tried on that moves: it plays over and over until `play` goes, or `once` (a new `id` plays it again). */
-export type StagePlay = { what: Coming | "talk"; id: string; once?: boolean };
+export type StagePlay = {
+  /** `moves`: what the item does by itself, one after the other (`moves`, live-moves.ts). */
+  what: Coming | "talk" | "moves";
+  id: string;
+  once?: boolean;
+  moves?: readonly Trigger[];
+};
+/** How long a move is given in a preview, ms; a jump takes its own time. */
+const MOVE_MS: Record<Trigger, number> = {
+  jump: 0,
+  run: 2_400,
+  talk: 3_000,
+  wave: 2_600,
+  music: 2_800,
+  rain: 3_600,
+  dark: 3_600,
+  sun: 3_600,
+  stop: 2_000,
+  turn: 1_300,
+  idle: 2_900,
+  sit: 1_300,
+  arrive: 1_600,
+};
+/** Running up to a stop. */
+const RUN_UP_MS = 1_100;
+const MOMENT_ASKS: ReadonlySet<Trigger> = new Set(["turn", "idle", "sit", "arrive"]);
+const EMOTE_FOR: Partial<Record<Trigger, LobbyEmote>> = { wave: "wave", music: "dance" };
+const NO_MOVES: readonly Trigger[] = [];
 /** Between two rounds of an effect being tried on, the person just stands there. */
 const AGAIN_MS = 900;
 
@@ -103,6 +141,47 @@ type Props = {
 
 /** A place of its own for a gadget's play, so nothing of it lands in the room the lobby shows. */
 const STAGE_ROOM = { ...roomById("hallway"), id: "stage" as LobbyRoomId };
+/** Who the preview is, to the acts that move a body (act.ts); only its look, time and walk change. */
+const STAGE_PERSON: Who = {
+  person: { sub: KEY, x: 0, y: 0, facing: "down", seat: null } as LobbyPerson,
+  room: STAGE_ROOM,
+  now: 0,
+  walking: false,
+  seated: false,
+};
+/** What the preview's person is doing, for what they wear (live-cues.ts). */
+const stageCue = cueInput();
+/** The breath between two moves shown in a row, ms. */
+const REST_MS = 500;
+/** The dark, the rain or the sun a move answers to, behind them. */
+function drawScenery(ctx: CanvasRenderingContext2D, cue: Cue, now: number, still: boolean, wide: number) {
+  const { dark, rain, sun } = cue;
+  if (dark + rain + sun < 0.02) return;
+  ctx.save();
+  ctx.globalAlpha = Math.max(dark * 0.62, rain * 0.2, sun * 0.4);
+  // Fades out toward the edges: the picture is narrower than its box once the page is scrolled.
+  const wash = ctx.createRadialGradient(0, -R, wide * 0.45, 0, -R, wide * 0.98);
+  const tone = dark > 0 ? "10,15,38" : rain > 0 ? "63,90,120" : "255,211,106";
+  wash.addColorStop(0, `rgba(${tone},1)`);
+  wash.addColorStop(1, `rgba(${tone},0)`);
+  ctx.fillStyle = wash;
+  ctx.fillRect(-R * 20, -R * 20, R * 40, R * 40);
+  if (rain > 0) {
+    ctx.globalAlpha = rain * 0.7;
+    ctx.strokeStyle = "#7db8e8";
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    for (let i = 0; i < 26; i++) {
+      const p = ((still ? 0 : now / 620) + i * 0.618) % 1;
+      const x = ((i * 37) % 130) - 65;
+      const y = -R * 6 + p * R * 8;
+      ctx.moveTo(x, y);
+      ctx.lineTo(x - 1.4, y + 7);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
 /** Between two uses of the gadget in the hand. */
 const USE_EVERY_MS = 3_400;
 
@@ -138,7 +217,27 @@ export function LookStage({
     how: "in" as Coming,
     loop: false,
     doneAt: 0,
+    jumpAt: 0,
+    /** What the item does: the moves to show, which one, and since when. */
+    moves: [] as readonly Trigger[],
+    at: 0,
+    move: null as Trigger | null,
+    moveAt: 0,
   });
+  /** Shows these moves, one after the other. */
+  const show = (moves: readonly Trigger[]) => {
+    const now = play.current;
+    now.arriveAt = 0;
+    now.moves = moves;
+    now.at = 0;
+    now.move = null;
+    now.moveAt = 0;
+  };
+  const jump = () => {
+    play.current.arriveAt = 0;
+    play.current.jumpAt = Date.now();
+    startJump(KEY, play.current.jumpAt, jumpMoveFor(live.current.avatar));
+  };
   const turn = (step: number) => setSide((now) => (now + step + SIDES.length) % SIDES.length);
   const say = () => {
     play.current.sayAt = Date.now();
@@ -155,6 +254,7 @@ export function LookStage({
   const what = trying?.what;
   const tryingId = trying?.id ?? null;
   const once = trying?.once === true;
+  const moves = trying?.moves ?? NO_MOVES;
   const was = useRef({ bubble, arrival, leaving, teleport, tryingId });
   useEffect(() => {
     const before = was.current;
@@ -163,7 +263,8 @@ export function LookStage({
     if (what === "talk") {
       play.current.arriveAt = 0;
       play.current.sayAt = Date.now() - (once ? 0 : TYPING_MS);
-    } else if (what) arrive(what);
+    } else if (what === "moves") show(moves);
+    else if (what) arrive(what);
     else if (before.tryingId !== null) {
       // Let go: back to standing there. Picked instead, it is the look now and plays out.
       const kept =
@@ -228,11 +329,46 @@ export function LookStage({
         }
       }
 
+      const move = jumpMoveFor(who.avatar);
+      // The next of its moves, once the last is over.
+      const doing = playing.move;
+      const length = doing === "jump" ? moveMs(move) + 200 : doing ? MOVE_MS[doing] : 0;
+      let ask: MomentTrigger | null = null;
+      if (playing.moves.length > 0 && now - playing.moveAt > length) {
+        const next = playing.moves[playing.at % playing.moves.length]!;
+        if (playing.at >= playing.moves.length && !playing.loop) {
+          playing.moves = NO_MOVES;
+          playing.move = null;
+        } else if (doing !== null && now - playing.moveAt < length + REST_MS) {
+          // A breath between two.
+        } else {
+          playing.at++;
+          playing.move = next;
+          playing.moveAt = now;
+          // What the last one left (a line still up, an emote) would answer in its place.
+          playing.sayAt = 0;
+          playing.emote = null;
+          if (next === "jump") {
+            playing.jumpAt = now;
+            startJump(KEY, now, move);
+          } else if (next === "talk") playing.sayAt = now - TYPING_MS;
+          else if (MOMENT_ASKS.has(next)) ask = next as MomentTrigger;
+          const act = EMOTE_FOR[next];
+          if (act) {
+            playing.emote = act;
+            playing.emoteAt = now;
+          }
+        }
+      }
+      const showing = playing.move !== null && now - playing.moveAt < MOVE_MS[playing.move] ? playing.move : null;
+      const hop = jumpNow(KEY, now, still);
+      const jumping = playing.jumpAt > 0 && move !== HOP && now - playing.jumpAt < moveMs(move) + 300;
+
       const talking =
         who.focus === "talk" || (playing.sayAt > 0 && now - playing.sayAt < TYPING_MS + LINE_MS) ? "talk" : null;
-      const want = arriving ? ARRIVING : FRAMES[talking ?? who.focus];
-      camera.span = still ? want.span : approach(camera.span, want.span, 0.16, dt / 1000);
-      camera.cy = still ? want.cy : approach(camera.cy, want.cy, 0.16, dt / 1000);
+      const want = arriving ? ARRIVING : jumping && !still ? JUMPING : FRAMES[talking ?? who.focus];
+      camera.span = still ? want.span : approach(camera.span, want.span, jumping ? 0.07 : 0.16, dt / 1000);
+      camera.cy = still ? want.cy : approach(camera.cy, want.cy, jumping ? 0.07 : 0.16, dt / 1000);
       // Never cut the pet off at the sides of a narrow box.
       const k = Math.min(h / camera.span, w / (camera.span * 0.82));
 
@@ -244,7 +380,8 @@ export function LookStage({
       const emote = playing.emote && age < EMOTE_MS ? playing.emote : null;
       const body = emote && !still ? emoteBody(emoteInfo(emote).motion, age, EMOTE_MS) : null;
       const input = animInput(0, 0, now, dt, still);
-      input.walking = who.walking && !still;
+      input.walking =
+        (who.walking || showing === "run" || (showing === "stop" && now - playing.moveAt < RUN_UP_MS)) && !still;
       input.gesture = emote ? gestureOf({ emote, glyph: "" }) : null;
       input.gestureMs = age;
       input.lift = body?.lift ?? 0;
@@ -285,27 +422,64 @@ export function LookStage({
       }
       const anim = animateFigure(KEY, input, SEED);
       poseItemHead(rig, anim.pose);
+      const mover = STAGE_PERSON;
+      mover.person.avatar = who.avatar;
+      mover.now = now;
+      mover.walking = input.walking;
+      const acted = stepAirborne({
+        who: mover,
+        x: 0,
+        y: 0,
+        facing: who.facing,
+        busy: !hop,
+        full: rig !== null || wornOf(who.avatar.extra)?.grip !== undefined,
+        holding: rig !== null,
+        reduced: still,
+        lite: false,
+        dt: dt / 1000,
+        pose: anim.pose,
+        base: null,
+      });
+      const up = anim.lift + (acted?.body.lift ?? 0);
+      const heard = stageCue;
+      heard.walking = input.walking;
+      heard.facing = who.facing;
+      heard.run = input.walking ? 1 : 0;
+      heard.talk = talking ? 1 : 0;
+      heard.wave = emote === "wave" || emote === "clap" || emote === "cheer" || emote === "salute" ? 1 : 0;
+      heard.music = emote === "dance" ? 1 : 0;
+      heard.rain = showing === "rain" ? 1 : 0;
+      heard.dark = showing === "dark" ? 1 : 0;
+      heard.sun = showing === "sun" ? 1 : 0;
+      heard.ask = ask;
+      const cue = stepCue(KEY, who.avatar, heard, now, dt, SEED, still);
+      if (cue) drawScenery(ctx, cue, now, still, w / k / 2);
       const figure = () => {
-        drawContactShadow(ctx, anim.lift);
+        if (hop) drawJumpGround(ctx, hop, up, who.facing, false);
+        else drawContactShadow(ctx, up);
         ctx.save();
-        ctx.translate(0, -anim.lift);
+        ctx.translate(0, -up);
+        if (hop) liftJump(ctx, hop);
         ctx.rotate(anim.turn);
-        if (rig?.back) drawHeldItem(ctx, rig, anim.lift);
+        if (rig?.back) drawHeldItem(ctx, rig, up);
         drawFigure(ctx, {
           avatar: who.avatar,
           photo: who.photo,
-          facing: who.facing,
+          facing: spinFacing(hop, who.facing),
           seated: false,
           walking: input.walking,
           now,
           reducedMotion: still,
+          jump: hop,
+          cue,
+          keepHeld: hop !== null && !rig,
           font,
           photos: photoCache,
           seed: SEED,
-          mood: emoteMood(emote),
+          mood: acted?.body.mood ?? emoteMood(emote),
           pose: anim.pose,
         });
-        if (rig && !rig.back) drawHeldItem(ctx, rig, anim.lift);
+        if (rig && !rig.back) drawHeldItem(ctx, rig, up);
         ctx.restore();
       };
       if (show === "gone") return;
@@ -353,6 +527,8 @@ export function LookStage({
       document.removeEventListener("visibilitychange", start);
       stopFont();
       forgetFigureAnim(KEY);
+      stopJump(KEY);
+      forgetCue(KEY);
     };
   }, []);
 
@@ -387,6 +563,9 @@ export function LookStage({
             <StageButton label="Walk" pressed={walking} onClick={() => setWalking(!walking)}>
               <Footprints aria-hidden />
             </StageButton>
+            <StageButton label="Jump" onClick={jump}>
+              <ArrowUpFromLine aria-hidden />
+            </StageButton>
           </Side>
           <Side at="right">
             <StageButton label="Turn right" onClick={() => turn(1)}>
@@ -400,16 +579,25 @@ export function LookStage({
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" data-lobby-app className="max-h-[60dvh] min-w-44 overflow-y-auto">
                 <DropdownMenuItem className="min-h-11" onSelect={say}>
-                  <span aria-hidden>💬</span> Say something
+                  Say something
                 </DropdownMenuItem>
                 {COMINGS.map(
                   ([how, label]) =>
                     comingEffect(avatar, how) !== "none" && (
                       <DropdownMenuItem key={how} className="min-h-11" onSelect={() => arrive(how)}>
-                        <span aria-hidden>🎬</span> {label}
+                        {label}
                       </DropdownMenuItem>
                     ),
                 )}
+                {MOVE_FIELDS.flatMap((field) =>
+                  triggersOf(field, String(avatar[field])).map((trigger) => ({ field, trigger })),
+                )
+                  .filter(({ trigger }, i, all) => all.findIndex((one) => one.trigger === trigger) === i)
+                  .map(({ trigger }) => (
+                    <DropdownMenuItem key={trigger} className="min-h-11" onSelect={() => show([trigger])}>
+                      {TRIGGER_WORDS[trigger]}
+                    </DropdownMenuItem>
+                  ))}
                 {EMOTES.map((id) => (
                   <DropdownMenuItem
                     key={id}

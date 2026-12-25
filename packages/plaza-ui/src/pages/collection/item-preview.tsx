@@ -1,6 +1,5 @@
 import {
   COSMETIC_DEFAULTS,
-  DEFAULT_AVATAR,
   DEFAULT_STYLES,
   type EquippedStyles,
   type ItemPackKind,
@@ -15,10 +14,11 @@ import { CardThumb } from "../../components/cards/card-thumb";
 import { ParadiseMark } from "../../components/cards/paradise-mark";
 import { TrophyCup, type CupTone } from "../../components/cards/trophy-cup";
 import { AvatarBorder, ProfileFrame, StyledName } from "../../components/cosmetics";
-import { Avatar, AvatarFallback } from "../../components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "../../components/ui/avatar";
+import { AnimatedMark } from "../../features/lobby/animated-mark";
 import { withPart } from "../../features/lobby/avatar-parts";
+import { isAnimated } from "../../features/lobby/live-moves";
 import type { ThumbZoom } from "../../features/lobby/avatar-thumbs";
-import { useLobbyMe } from "../../features/lobby/use-lobby";
 import { cn } from "../../lib/utils";
 import { COVER_COLOR } from "./cover-picker";
 import type { StyleKind } from "./collection-model";
@@ -27,6 +27,7 @@ import { FigureArt, GadgetArt } from "./lazy-art";
 import { LivePart, movesOnTile, usePlayOnTile } from "./live-preview";
 import { ItemPackMini, PackMini } from "./pack-face";
 import { initialsOf } from "./style-labels";
+import { useFigure, usePersona } from "./persona";
 import { StylePreview } from "./style-preview";
 import { TitlePlate } from "./title-plate";
 
@@ -115,11 +116,18 @@ function Face({ name, size }: { name: string; size: PreviewSize }) {
   const px = FACE[size];
   return (
     <Avatar className="size-full" style={{ width: px, height: px }}>
+      <PersonaImage />
       <AvatarFallback className={pick(size, "text-12", "text-16", "text-32") + " font-semibold"}>
         {initialsOf(name)}
       </AvatarFallback>
     </Avatar>
   );
+}
+
+/** The picture of whoever the previews are about, when they have one. */
+function PersonaImage() {
+  const picture = usePersona()?.picture;
+  return picture ? <AvatarImage src={picture} alt="" /> : null;
 }
 
 /** How a preview plays now: not at all, under the mouse, or in a detail with its buttons. */
@@ -133,12 +141,12 @@ function LookPreview(props: { id: string; name: string; size: PreviewSize; live:
 }
 
 function LookStill({ id, name, size }: { id: string; name: string; size: PreviewSize }) {
-  const own = useLobbyMe().data;
+  const figure = useFigure();
   const parts = splitLook(id);
   if (!parts) return <Miss size={size} />;
   if (parts.field === "gadget") return <GadgetArt id={parts.value} size={GADGET_PX[size]} idle={size === "large"} />;
   if (parts.field === "title") return <TitlePlate id={parts.value} name={name} size={size} />;
-  const avatar = withPart(own?.avatar ?? DEFAULT_AVATAR, parts.field, parts.value);
+  const avatar = withPart(figure, parts.field, parts.value);
   const zoom = LOOK_ZOOM[parts.field] ?? "body";
   return <FigureArt avatar={avatar} photo={null} zoom={zoom} size={LOOK_PX[size]} />;
 }
@@ -223,10 +231,11 @@ function Subject({
         <ProfileFrame
           cardStyle={subject.kind === "card_style" ? subject.id : COSMETIC_DEFAULTS.card_style}
           background={subject.kind === "background" ? subject.id : COSMETIC_DEFAULTS.background}
-          className="w-full rounded-lg p-2"
+          className="w-full p-2 [--pz-rim:0.625rem] [--pz-round:0.75rem]"
         >
-          <div className="flex items-center gap-2 rounded-md bg-surface-1 p-2">
+          <div className="flex items-center gap-2 rounded-xl bg-surface-1 p-2">
             <Avatar className="size-8">
+              <PersonaImage />
               <AvatarFallback className="text-12 font-semibold">{initialsOf(name)}</AvatarFallback>
             </Avatar>
             <span className="min-w-0 flex-1">
@@ -294,7 +303,7 @@ export function ItemPreview({
 }) {
   const box = useRef<HTMLDivElement>(null);
   const part = subject.kind === "look" && !isTitle(subject) ? splitLook(subject.id) : null;
-  const moves = part ? movesOnTile(part.field) : STYLE_KINDS_SHOWN.has(subject.kind);
+  const moves = part ? movesOnTile(part.field, part.value) : STYLE_KINDS_SHOWN.has(subject.kind);
   const playing = usePlayOnTile(box, moves && !detail);
   const live: Live = detail && part ? "detail" : playing ? "tile" : false;
   return (
@@ -309,7 +318,7 @@ export function ItemPreview({
         "relative flex w-full items-center justify-center overflow-hidden rounded-lg bg-layer-1 p-2 text-primary",
         BOX[size],
         // Room for its buttons.
-        detail && part && "h-64",
+        detail && part && (isAnimated(part.field, part.value) ? "h-80" : "h-64"),
         className,
       )}
     >
@@ -327,6 +336,9 @@ export function ItemPreview({
       >
         <Subject subject={subject} name={name} wearing={wearing} size={size} locked={locked} live={live} />
       </div>
+      {part && !detail && size === "tile" && isAnimated(part.field, part.value) && (
+        <AnimatedMark className="absolute top-1 left-1" />
+      )}
       {locked && (
         <span className="pointer-events-none absolute right-1.5 bottom-1.5 grid size-6 place-items-center rounded-full bg-surface-1/90 text-secondary">
           <Lock className="size-3.5" aria-label="Locked" />

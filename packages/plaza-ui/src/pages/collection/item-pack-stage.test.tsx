@@ -132,7 +132,7 @@ describe("every item starts on its back", () => {
         await pack.tap();
       }
       expect(pack.up()).toBe(true);
-      await wait(450);
+      await wait(600);
       if (index < PULLS.length - 1) await pack.tap();
     }
     expect(pack.born).toEqual(PULLS.map(() => false));
@@ -157,7 +157,7 @@ describe("every item starts on its back", () => {
     const pack = await open();
     if (!pack.up()) await pack.press("Enter");
     expect(pack.up()).toBe(true);
-    await wait(450);
+    await wait(600);
     await pack.press("ArrowRight");
     expect(pack.reveal()!.dataset.rarity).toBe("uncommon");
     expect(pack.born).toEqual([false, false]);

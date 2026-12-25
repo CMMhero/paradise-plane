@@ -21,6 +21,7 @@ import { ensureLiveHeartbeat } from "./live-heartbeat";
 import { LiveStationsAdmin } from "./live-stations-admin";
 import { apiErrorCopy, OFF_COPY } from "./radio-format";
 import { playerPhase, radioPlayer, useRadioPlayer } from "./radio-player";
+import { StationSign } from "./station-sign";
 import { Thumb } from "./thumb";
 import { AutoplaySelect, enabledPresets } from "./autoplay-select";
 import { useCreateRoom, usePresets } from "./use-radio";
@@ -55,7 +56,7 @@ export function RoomBadge({ emoji, className }: { emoji: string | null; classNam
 /** Header link from a room back to the grid: the same page without `?room=`. */
 export const ROOMS_BACK = { to: "?", label: "Rooms" };
 
-/** A 24/7 station's cover, or its emoji on its own colour. */
+/** A 24/7 station's cover, or its sign on its own colour. */
 export function StationArt({
   emoji,
   artwork,
@@ -75,7 +76,7 @@ export function StationArt({
       className={cn("grid shrink-0 place-items-center rounded-lg", className)}
       style={{ backgroundColor: `${own}26`, color: own }}
     >
-      {emoji ?? <Headphones className="size-5" />}
+      <StationSign emoji={emoji} className="size-1/2" />
     </span>
   );
 }

@@ -1,171 +1,126 @@
 /*
- * The picture on a pack: real things standing before the same engraved plate as the back of the cards. The pack around
- * it is the size container (`.tcg-pack` on the stage, `.pk-mini` in lists), so 100cqw is the pack's width in both.
- * `--pkc-y` is the middle of the flange; pack-lines.svg draws it at 76cqw, the small one at 66cqw.
+ * The picture on a pack. The pack around it is the size container (`.tcg-pack` on the stage, `.pk-mini` in lists), so
+ * 100cqw is the pack's width in both. Under the picture lies a quiet plate in the pack's colour with the mark on it,
+ * seen only while the picture loads.
  */
 .pkc {
-  --pkc-y: 76cqw;
   position: absolute;
   inset: 0;
   z-index: 1;
   pointer-events: none;
   color: var(--pk-title);
-}
-.pk-mini .pkc {
-  --pkc-y: 66cqw;
-}
-/* The one accent: the collection's colour (the pack's own for an item pack, brand red for a mixed one), and light on
-   the raised face where the things stand. */
-.pkc-ring {
-  position: absolute;
-  left: 50%;
-  top: var(--pkc-y);
-  width: 80.8cqw;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  translate: -50% -50%;
-  background:
-    radial-gradient(closest-side, rgb(255 255 255 / 0.2), transparent 72%),
-    radial-gradient(closest-side, var(--pk-plate) 73%, var(--pk-accent, var(--cc, #8c0f16)) 73.4%);
-}
-.pkc-lines {
-  position: absolute;
-  inset: 0;
-  background:
-    linear-gradient(105deg, transparent 42%, rgb(255 255 255 / 0.9) 50%, transparent 58%) calc(var(--px, 0.35) * 100%)
-      0 / 300% 100%,
-    var(--pk-metal);
-  -webkit-mask: url("./pack-lines.svg") 0 0 / 100% 100% no-repeat;
-  mask: url("./pack-lines.svg") 0 0 / 100% 100% no-repeat;
-}
-.pk-mini .pkc-lines {
-  -webkit-mask-image: url("./pack-lines-small.svg");
-  mask-image: url("./pack-lines-small.svg");
+  background: radial-gradient(80% 46% at 50% 44%, rgb(255 255 255 / 0.14), transparent);
 }
 .pkc-mark {
   position: absolute;
   left: 50%;
-  top: var(--pkc-y);
-  width: 22cqw;
+  top: 44%;
+  width: 34cqw;
   height: auto;
-  translate: -50% -52%;
-  opacity: 0.55;
-  transition: opacity 0.25s;
+  translate: -50% -50%;
+  opacity: 0.4;
 }
-.pkc[data-loaded] .pkc-mark {
-  opacity: 0;
-}
-/* Drawn things say nothing when they are ready; the one in front stands over the mark. */
-.pkc-items .pkc-mark {
-  opacity: 0.35;
-}
-.pkc-art {
+.pkc-picture {
   position: absolute;
-  height: auto;
-  max-width: none;
-  object-fit: contain;
+  z-index: 2;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 0.3s;
   -webkit-user-drag: none;
 }
-.pkc-art[data-place="front"] {
-  z-index: 3;
-  width: 98cqw;
-  left: 1cqw;
-  top: calc(var(--pkc-y) - 29cqw);
-  rotate: -4deg;
-  filter: drop-shadow(0 2.4cqw 2cqw rgb(0 0 0 / 0.55));
+.pkc-picture[data-loaded] {
+  opacity: 1;
 }
-.pkc-art[data-place="left"] {
-  z-index: 1;
-  width: 58cqw;
-  left: 3cqw;
-  top: calc(var(--pkc-y) - 46cqw);
-  rotate: -8deg;
-  filter: drop-shadow(0 1.6cqw 1.4cqw rgb(0 0 0 / 0.45));
-}
-.pkc-art[data-place="right"] {
-  z-index: 2;
-  width: 58cqw;
-  right: 3cqw;
-  top: calc(var(--pkc-y) - 47cqw);
-  rotate: 8deg;
-  filter: drop-shadow(0 1.6cqw 1.4cqw rgb(0 0 0 / 0.45));
-}
-
-/* Item packs: a 200px stage scaled to the pack. tan(atan2(a, b)) is a / b without its unit. */
-.pkc-stage {
-  position: absolute;
-  left: 50%;
-  top: var(--pkc-y);
-  width: 200px;
-  height: 200px;
-  margin: -100px;
-  transform: scale(tan(atan2(100cqw, 222px)));
-}
-.pkc-stage *,
-.pkc-stage *::before,
-.pkc-stage *::after {
-  animation-play-state: paused !important;
-}
-.pkc-item {
-  position: absolute;
-  display: grid;
-  filter: drop-shadow(0 4px 3px rgb(0 0 0 / 0.45));
-}
-.pkc-item.pkc-front {
-  z-index: 3;
-  left: 50%;
-  bottom: 0;
-  translate: -50% 0;
-}
-.pkc-item.pkc-left {
-  z-index: 1;
-  left: 4px;
-  top: 8px;
-  rotate: -10deg;
-}
-.pkc-item.pkc-right {
-  z-index: 2;
-  right: 4px;
-  top: 6px;
-  rotate: 10deg;
-}
-.pkc-backdrop {
-  position: absolute;
-  inset: 12px 22px 34px;
-  border: 4px solid #fff;
-  border-radius: 14px;
-  rotate: -5deg;
-  box-shadow: 0 5px 8px rgb(0 0 0 / 0.45);
-}
-.pkc-avatar {
-  position: absolute;
-  z-index: 2;
-  left: 50%;
-  top: 30px;
-  translate: -50% 0;
-  filter: drop-shadow(0 4px 4px rgb(0 0 0 / 0.45));
-}
-.pkc-face {
-  display: grid;
-  place-items: center;
-  width: 88px;
-  height: 88px;
-  border-radius: 50%;
-  background: #fff;
-}
-.pkc-face svg {
-  width: 48px;
-  height: auto;
-}
-.pkc-plate {
+/*
+ * The foil. The picture is the same on every tier; what differs is how the pack takes the light. `--px` is the tilt.
+ * Bronze is matt with warm edges; silver has one cool band; gold glows at the edges and its band runs by itself;
+ * platinum breaks the light into a fine cold spectrum; the God Pack is gold leaf all over, with the colour left only
+ * in the middle.
+ */
+.pkc-foil {
   position: absolute;
   z-index: 3;
-  left: 24px;
-  right: 24px;
-  bottom: 14px;
-  rotate: 3deg;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.3s;
+  box-shadow:
+    inset 0 0 0 1.1cqw color-mix(in srgb, var(--pk-title) 55%, transparent),
+    inset 0 0 12cqw rgb(0 0 0 / 0.35);
 }
-.pkc-plate .tp {
-  --tp-name: 18px;
-  --tp-title: 14px;
+.pkc-picture[data-loaded] + .pkc-foil {
+  opacity: 1;
+}
+:is(.tcg-pack, .pk-mini):is([data-kind="mini"], [data-kind="standard"]) .pkc-foil {
+  background: linear-gradient(180deg, rgb(214 150 90 / 0.14), transparent 30%, transparent 70%, rgb(120 62 20 / 0.2));
+}
+:is(.tcg-pack, .pk-mini):is([data-kind="premium"], [data-kind="wardrobe"], [data-kind="gadget"], [data-kind="style"])
+  .pkc-foil {
+  background: linear-gradient(
+      108deg,
+      transparent 38%,
+      rgb(235 244 255 / 0.34) 49%,
+      rgb(235 244 255 / 0.1) 53%,
+      transparent 62%
+    )
+    calc(var(--px, 0.3) * 100%) 0 / 260% 100%;
+}
+:is(.tcg-pack, .pk-mini)[data-kind="deluxe"] .pkc-foil {
+  background:
+    linear-gradient(108deg, transparent 36%, rgb(255 236 170 / 0.5) 49%, rgb(255 200 80 / 0.16) 54%, transparent 64%)
+      calc(var(--px, 0.3) * 100%) 0 / 260% 100%,
+    radial-gradient(120% 80% at 50% 45%, transparent 55%, rgb(255 190 60 / 0.34));
+}
+:is(.tcg-pack, .pk-mini)[data-kind="elite"] .pkc-foil {
+  background:
+    linear-gradient(
+        112deg,
+        transparent 30%,
+        rgb(150 240 255 / 0.42) 41%,
+        rgb(190 200 255 / 0.4) 46%,
+        rgb(255 255 255 / 0.62) 50%,
+        rgb(255 200 240 / 0.36) 55%,
+        rgb(200 255 230 / 0.34) 60%,
+        transparent 70%
+      )
+      calc(var(--px, 0.3) * 100%) 0 / 280% 100%,
+    repeating-linear-gradient(64deg, rgb(255 255 255 / 0.1) 0 0.5cqw, transparent 0.5cqw 2.2cqw);
+}
+/* Gold leaf: everything takes the hue of gold and keeps its light; only the heart of the picture has its own colour. */
+:is(.tcg-pack, .pk-mini)[data-kind="god"]:not([data-category="mixed"]) .pkc::after {
+  content: "";
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  background: linear-gradient(160deg, #ffd676, #d6962c 45%, #ffdf94 70%, #c07f1e);
+  mix-blend-mode: color;
+  -webkit-mask: radial-gradient(56% 27% at 50% 43%, transparent 52%, #000);
+  mask: radial-gradient(56% 27% at 50% 43%, transparent 52%, #000);
+}
+:is(.tcg-pack, .pk-mini)[data-kind="god"] .pkc-foil {
+  background: linear-gradient(108deg, transparent 34%, rgb(255 246 214 / 0.5) 50%, transparent 66%)
+    calc(var(--px, 0.3) * 100%) 0 / 240% 100%;
+}
+.tcg-pack:is([data-tier="3"], [data-tier="4"], [data-tier="5"]):not(.tcg-ripped) .pkc-foil {
+  animation: pkc-sweep 4.6s ease-in-out infinite;
+}
+@keyframes pkc-sweep {
+  0%,
+  30% {
+    background-position-x: 100%, 0;
+  }
+  70%,
+  100% {
+    background-position-x: 0%, 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tcg-pack .pkc-foil {
+    animation: none !important;
+  }
+}
+:root[data-gerak="kurangi"] .tcg-pack .pkc-foil {
+  animation: none !important;
 }

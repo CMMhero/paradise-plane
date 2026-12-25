@@ -1,4 +1,5 @@
 import { objectKind, objectLabel, type LobbyRoomDef, type RoomObject } from "@plaza/contracts";
+import { LineIcon } from "./line-icon";
 import { PanelHeader } from "./panel-header";
 import { objectHandler, type ObjectPanelProps } from "./world-objects";
 
@@ -12,9 +13,7 @@ const PLACEHOLDER: Record<string, string> = {
 function Placeholder({ object }: ObjectPanelProps) {
   return (
     <div className="flex flex-col items-center gap-2 p-6 text-center">
-      <span aria-hidden className="text-40">
-        {objectKind(object.kind).emoji}
-      </span>
+      <LineIcon emoji={objectKind(object.kind).emoji} className="size-10 text-secondary" />
       <p className="text-14 text-secondary">{PLACEHOLDER[object.kind] ?? "Nothing here yet."}</p>
     </div>
   );
@@ -36,13 +35,13 @@ export function ObjectPanel({ object, room, onClose, closeTitle, compact, goToRo
   return (
     <div className="flex h-full min-h-0 flex-col">
       <PanelHeader
-        icon={objectKind(object.kind).emoji}
+        icon={<LineIcon emoji={objectKind(object.kind).emoji} />}
         heading={<span className="truncate">{objectLabel(object)}</span>}
         onClose={onClose}
         closeTitle={closeTitle}
         compact={compact}
       />
-      <div className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto">
+      <div key={object.id} className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto">
         <Body object={object} room={room} onClose={onClose} goToRoom={goToRoom} />
       </div>
     </div>

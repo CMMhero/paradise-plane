@@ -66,23 +66,64 @@ describe("bubble wrap", () => {
 });
 
 describe("juggling", () => {
-  type Balls = { balls: { from: number; h: number }[]; count: number; dropped: number };
+  type Ball = { from: number; h: number; side: number; out: boolean; x: number; y: number };
+  type Balls = { balls: Ball[]; dropped: number };
+  const up = (rig: Rig) => (rig.state as Balls).balls.filter((b) => b.h > 0);
   /** Presses at the given times, each once. */
   const at = (...times: number[]) => {
     let next = 0;
     return (_: Rig, t: number) => next < times.length && t >= times[next]! && ++next > 0;
   };
+  const BEAT_MS = 400;
 
+  test("one press keeps three balls going, each to the other hand in turn", () => {
+    const thrown: string[] = [];
+    const last = new Map<Ball, number>();
+    play("juggling-balls", 4_000, (rig, t) => {
+      for (const b of rig.press ? up(rig) : []) {
+        if (last.get(b) === b.from) continue;
+        last.set(b, b.from);
+        expect(b.h).toBe(3);
+        // Lands in the hand that did not throw it.
+        expect(b.side).toBe((b.from + 1) % 2);
+        thrown.push(String((rig.state as Balls).balls.indexOf(b)));
+      }
+      return t === 0;
+    });
+    expect(thrown.slice(0, 9).join("")).toBe("012012012");
+  });
+  test("a ball never jumps: not when thrown, caught or put away, nor when a fourth and fifth join", () => {
+    const paints = new Proxy({}, { get: () => () => ({ addColorStop: () => {} }), set: () => true });
+    const was = new Map<Ball, [number, number]>();
+    let furthest = 0;
+    const press = at(0, BEAT_MS * 6, BEAT_MS * 10);
+    play("juggling-balls", 12_000, (rig, t) => {
+      if (rig.press) {
+        // The hands go where the pose asks, as the figure draws them.
+        Object.assign(rig.L, { x: rig.hands.lx, y: rig.hands.ly });
+        Object.assign(rig.R, { x: rig.hands.rx, y: rig.hands.ry });
+        TOYS.juggle!.draw(paints as CanvasRenderingContext2D, rig, rig.state);
+        for (const b of (rig.state as Balls).balls) {
+          const before = was.get(b);
+          if (before && b.out) furthest = Math.max(furthest, Math.hypot(b.x - before[0], b.y - before[1]));
+          if (b.out) was.set(b, [b.x, b.y]);
+          else was.delete(b);
+        }
+      }
+      return press(rig, t);
+    });
+    expect(was.size).toBe(3);
+    // The fastest throw leaves the hand at under 3 units a frame.
+    expect(furthest).toBeLessThan(3);
+  });
   test("each press in time adds a ball, to five, and no two land in one hand at once", () => {
-    const { rig, combos } = play("juggling-balls", 6_000, at(0, 600, 1_200, 1_800, 2_400));
-    expect(combos.map((c) => c.level)).toEqual([1, 2, 3, 4, 5]);
-    const { balls, count } = rig.state as Balls;
-    expect(count).toBe(5);
-    const landings = balls.map((b) => b.from + b.h);
-    expect(new Set(landings).size).toBe(5);
+    const { rig, combos } = play("juggling-balls", 6_000, at(0, BEAT_MS * 2, BEAT_MS * 4, BEAT_MS * 6));
+    expect(combos.map((c) => c.level)).toEqual([1, 2, 3, 3]);
+    expect(up(rig)).toHaveLength(5);
+    expect(new Set(up(rig).map((b) => b.from + b.h)).size).toBe(5);
   });
   test("one press off the beat is forgiven, two bring them all down", () => {
-    const { combos, rig } = play("juggling-balls", 2_300, at(0, 600, 1_500, 2_100));
+    const { combos, rig } = play("juggling-balls", 3_000, at(0, BEAT_MS * 2, BEAT_MS * 5, BEAT_MS * 7));
     expect(combos.map((c) => c.grade)).toEqual([1, 1, 0, 9]);
     expect((rig.state as Balls).dropped).toBeGreaterThan(0);
   });

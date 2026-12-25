@@ -1,9 +1,11 @@
 import { COSMETIC_DEFAULTS } from "@plaza/contracts";
 import type { ReactNode } from "react";
 import { cn } from "../../lib/utils";
+import { loadCosmeticsArt } from "./cosmetics-art";
 import "./cosmetics.css";
-import "./cosmetics-art.css";
 import "./cosmetics-backgrounds.css";
+
+loadCosmeticsArt();
 
 /**
  * The frame and effect of a profile card (`cardStyle`) and the background behind it

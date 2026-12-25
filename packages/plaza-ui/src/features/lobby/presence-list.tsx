@@ -15,7 +15,7 @@ export const SEARCH_FROM = 8;
 function statusOf(person: LobbyOnline): string {
   if (person.moment) return PRIVATE_LINE;
   if (isAway(person)) return "Away";
-  if (person.focus) return person.focus.status === "fokus" ? "Focusing 🍅" : "On a break ☕";
+  if (person.focus) return person.focus.status === "fokus" ? "Focusing" : "On a break";
   return person.seated ? "Sitting" : "Walking around";
 }
 

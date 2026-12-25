@@ -99,7 +99,7 @@ describe("season podium", () => {
     expect(html).toContain("The first finished task takes gold.");
   });
 
-  test("summarises the viewer's trophies", () => {
+  test("summarizes the viewer's trophies", () => {
     const trophy = (kind: SeasonTrophy["kind"], place: SeasonTrophy["place"]): SeasonTrophy => ({
       season: "2026-Q3",
       kind,

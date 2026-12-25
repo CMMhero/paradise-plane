@@ -46,7 +46,7 @@ export const EXTRAPOLATE_MS = 250;
 /** A new position that changes the drawn one by more than this is a teleport: shown at once. */
 const SNAP_ERROR = 96;
 const ERROR_HALF_LIFE_MS = 110;
-const MAX_SAMPLES = 40;
+const MAX_SAMPLES = 60;
 
 export type Timeline = {
   /** `arrival - t` of recent deliveries: how late each was, plus the clock difference. */
@@ -121,7 +121,8 @@ export const currentDelay = (timeline: Timeline) =>
 
 export type Sample = { t: number; x: number; y: number; f: LobbyFacing };
 export type Pose = { x: number; y: number; facing: LobbyFacing; moving: boolean };
-export type Track = { samples: Sample[]; err: Point };
+/** `lag`: drawn this much further in the past, ms (someone still in their arrival effect: arrival-fx.ts). */
+export type Track = { samples: Sample[]; err: Point; lag?: number | null };
 
 export const createTrack = (sample: Sample): Track => ({ samples: [sample], err: { x: 0, y: 0 } });
 
@@ -153,7 +154,8 @@ export function sampleAt({ samples }: Track, t: number): Pose {
  * sample changes about that moment becomes a fading correction, not a jump. A sample further from
  * its neighbour than walking allows is a teleport (a seat, a door): the track starts over there.
  */
-export function insertSample(track: Track, sample: Sample, renderT: number): void {
+export function insertSample(track: Track, sample: Sample, roomT: number): void {
+  const renderT = roomT - (track.lag ?? 0);
   const { samples } = track;
   if (samples.some((s) => s.t === sample.t)) return;
   const before = sampleAt(track, renderT);
@@ -191,6 +193,6 @@ export function poseAt(track: Track, renderT: number, dtMs: number): Pose {
   const k = 0.5 ** (Math.max(0, dtMs) / ERROR_HALF_LIFE_MS);
   const { err } = track;
   track.err = Math.hypot(err.x, err.y) * k < 0.05 ? { x: 0, y: 0 } : { x: err.x * k, y: err.y * k };
-  const pose = sampleAt(track, renderT);
+  const pose = sampleAt(track, renderT - (track.lag ?? 0));
   return { ...pose, x: pose.x + track.err.x, y: pose.y + track.err.y };
 }

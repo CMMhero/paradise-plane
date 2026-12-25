@@ -175,11 +175,6 @@
   box-shadow: 0 8px 24px rgb(0 0 0 / 0.55);
 }
 /* The sign keeps the crest's colour of the plate, not the pack's embossed look. */
-.ipk-back .cbk-mark {
-  width: 17cqw;
-  color: #fff;
-  filter: none;
-}
 /* Rare and better: light in the rarity's colour builds up around the card, never on it. A common says nothing. */
 .ipk-reveal:is([data-rarity="rare"], [data-rarity="epic"], [data-rarity="legendary"]) .ipk-down .ipk-back {
   animation: ipk-pulse 0.9s ease-in-out infinite;

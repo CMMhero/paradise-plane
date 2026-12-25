@@ -1,9 +1,11 @@
 import { COSMETIC_DEFAULTS } from "@plaza/contracts";
 import type { CSSProperties, ReactNode } from "react";
 import { cn } from "../../lib/utils";
+import { loadCosmeticsArt } from "./cosmetics-art";
 import "./cosmetics.css";
-import "./cosmetics-art.css";
 import "./cosmetics-borders.css";
+
+loadCosmeticsArt();
 
 /**
  * Borders with art that needs a thicker ring (gear teeth, koi, bolts). The ring is the box the art

@@ -67,33 +67,104 @@ export function backCloser(history: History, closeTop: () => boolean, path: () =
   };
 }
 
+/** Dialogs over a page or over the room that take Back first, newest last. */
+const layers: (() => void)[] = [];
+type Driver = { path: string; set: () => void; stop: () => void };
+/** The lobby's own closer while the room shows: one entry serves its panels and every dialog over them. */
+let room: Driver | null = null;
+/** On any other page: the closer the open dialogs share. */
+let page: Driver | null = null;
+
+/** Runs a `backCloser` on the browser's history. Back closes the newest dialog alone, before what is under it. */
+function drive(isOpen: () => boolean, closeUnder: () => boolean): Driver {
+  const path = window.location.pathname;
+  const mine = backCloser(
+    window.history,
+    () => {
+      const top = layers.at(-1);
+      if (!top) return closeUnder();
+      top();
+      return true;
+    },
+    () => window.location.pathname,
+  );
+  let running = true;
+  const any = () => layers.length > 0 || isOpen();
+  const onPop = (event: PopStateEvent) => {
+    if (!mine.popped(event.state)) return;
+    event.stopImmediatePropagation();
+    // The layer closes with the next render; look again after it.
+    setTimeout(() => running && mine.settle(any()), 60);
+  };
+  mine.set(any());
+  window.addEventListener("popstate", onPop, { capture: true });
+  mine.start();
+  return {
+    path,
+    set: () => mine.set(any()),
+    stop() {
+      running = false;
+      window.removeEventListener("popstate", onPop, { capture: true });
+    },
+  };
+}
+
+function stopPage() {
+  page?.stop();
+  page = null;
+}
+
 /** See `backCloser`. `open` is whether Back should close something; the chat docked beside the room does not count. */
 export function useBackCloses(open: boolean, closeTop: () => boolean): void {
   const latest = useRef({ open, closeTop });
-  const closer = useRef<ReturnType<typeof backCloser> | null>(null);
+  const closer = useRef<Driver | null>(null);
   useEffect(() => {
     latest.current = { open, closeTop };
-    closer.current?.set(open);
+    closer.current?.set();
   });
   useEffect(() => {
-    const mine = backCloser(
-      window.history,
+    // A dialog that opened together with the room has its entry on top already: the room takes it over.
+    stopPage();
+    const mine = drive(
+      () => latest.current.open,
       () => latest.current.closeTop(),
-      () => window.location.pathname,
     );
     closer.current = mine;
-    mine.set(latest.current.open);
-    const onPop = (event: PopStateEvent) => {
-      if (!mine.popped(event.state)) return;
-      event.stopImmediatePropagation();
-      // The layer closes with the next render; look again after it.
-      setTimeout(() => closer.current === mine && mine.settle(latest.current.open), 60);
-    };
-    window.addEventListener("popstate", onPop, { capture: true });
-    mine.start();
+    room = mine;
     return () => {
       closer.current = null;
-      window.removeEventListener("popstate", onPop, { capture: true });
+      if (room === mine) room = null;
+      mine.stop();
     };
   }, []);
+}
+
+/** Back closes this dialog, on any page and over the lobby's panels, for as long as it is open. */
+export function useBackLayer(open: boolean, close: () => void): void {
+  const latest = useRef(close);
+  useEffect(() => {
+    latest.current = close;
+  });
+  useEffect(() => {
+    if (!open) return;
+    const layer = () => latest.current();
+    layers.push(layer);
+    if (room) room.set();
+    else if (page?.path === window.location.pathname) page.set();
+    else {
+      stopPage();
+      page = drive(
+        () => false,
+        () => false,
+      );
+    }
+    return () => {
+      layers.splice(layers.indexOf(layer), 1);
+      room?.set();
+      page?.set();
+      const last = page;
+      // Its own step back is still on the way.
+      if (last) setTimeout(() => layers.length === 0 && page === last && stopPage(), 300);
+    };
+  }, [open]);
 }

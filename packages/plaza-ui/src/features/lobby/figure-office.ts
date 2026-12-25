@@ -728,23 +728,26 @@ export const OFFICE_HAIR: Record<OfficeHair, HairStyle> = {
     // A bare crown over a horseshoe of short hair.
     line: mirror(0.98, 0.1, 0.94, -0.3, 0.9, -0.34),
     nape: 0.45,
-    vol: 0.04,
+    vol: 0,
     texture: "buzz",
-    profile: [2, -3, -0.2, -3, -0.36, -0.34, -0.42, 0.16, -0.62, 0.2, -0.86, 0.45, -1.05, 0.5],
+    profile: [2, -3, -0.1, -3, -0.24, -0.5, -0.3, 0.02, -0.4, 0.22, -0.62, 0.3, -0.86, 0.45, -1.05, 0.5],
     ...over((c, h) => {
       const skinTop = h.skin;
       inHeadUnits(c, h, (view) => {
         // The scalp: over the top, down to the fringe behind the ears.
         c.beginPath();
         if (view === "front") {
-          c.moveTo(-0.86, -0.2);
-          c.bezierCurveTo(-0.96, -1.26, 0.96, -1.26, 0.86, -0.2);
+          c.moveTo(-0.95, -0.34);
+          c.bezierCurveTo(-0.86, -1.26, 0.86, -1.26, 0.95, -0.34);
+          c.quadraticCurveTo(0.86, -0.3, 0.84, -0.06);
+          c.lineTo(-0.84, -0.06);
+          c.quadraticCurveTo(-0.86, -0.3, -0.95, -0.34);
           c.closePath();
         } else if (view === "side") {
-          c.moveTo(0.96, -0.2);
-          c.bezierCurveTo(0.98, -1.16, -0.66, -1.36, -0.94, -0.42);
-          c.quadraticCurveTo(-0.5, -0.5, -0.32, -0.3);
-          c.lineTo(0.2, -0.1);
+          c.moveTo(0.97, -0.2);
+          c.bezierCurveTo(0.92, -1.24, -0.62, -1.38, -0.93, -0.46);
+          c.quadraticCurveTo(-0.62, -0.5, -0.34, -0.36);
+          c.quadraticCurveTo(-0.22, -0.28, -0.2, -0.08);
         } else {
           c.ellipse(0, -0.56, 0.7, 0.5, 0, 0, TAU);
         }

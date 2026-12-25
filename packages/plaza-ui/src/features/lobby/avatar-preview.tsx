@@ -3,7 +3,6 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import { requestThumb, thumbKey, type ThumbZoom } from "./avatar-thumbs";
 import { paintArrivalThumb, paintBubbleThumb } from "./chat-preview";
 import { drawContactShadow, drawFigure } from "./figure-draw";
-import { fineSprites } from "./figure-kit";
 import { FALLBACK_FONT, watchFont } from "./lobby-font";
 import { photoCache } from "./photo-cache";
 import { whenNear } from "./near-view";
@@ -165,29 +164,28 @@ export function AvatarThumb({
       cancel = requestThumb(
         key,
         px,
-        (ctx, side) =>
-          fineSprites(() => {
-            const { span, cy } = ZOOM[zoom];
-            const k = side / span;
-            ctx.setTransform(k, 0, 0, k, side / 2, side / 2 - cy * k);
-            if (zoom === "pet") {
-              paintPetThumb(ctx, live.current.avatar);
-              return;
-            }
-            if (zoom === "bubble") return paintBubbleThumb(ctx, live.current.avatar);
-            if (zoom === "arrival") return paintArrivalThumb(ctx, side, live.current);
-            drawFigure(ctx, {
-              ...live.current,
-              facing: "down",
-              seated: false,
-              walking: false,
-              now: 0,
-              reducedMotion: true,
-              font: FALLBACK_FONT,
-              photos: photoCache,
-              pool: "thumb",
-            });
-          }),
+        (ctx, side) => {
+          const { span, cy } = ZOOM[zoom];
+          const k = side / span;
+          ctx.setTransform(k, 0, 0, k, side / 2, side / 2 - cy * k);
+          if (zoom === "pet") {
+            paintPetThumb(ctx, live.current.avatar);
+            return;
+          }
+          if (zoom === "bubble") return paintBubbleThumb(ctx, live.current.avatar);
+          if (zoom === "arrival") return paintArrivalThumb(ctx, side, live.current);
+          drawFigure(ctx, {
+            ...live.current,
+            facing: "down",
+            seated: false,
+            walking: false,
+            now: 0,
+            reducedMotion: true,
+            font: FALLBACK_FONT,
+            photos: photoCache,
+            pool: "thumb",
+          });
+        },
         (image) => {
           const ctx = image ? canvas.getContext("2d") : null;
           if (!ctx || !image) return;

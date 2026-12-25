@@ -9,7 +9,8 @@
  * which swing, are drawn live, and they are a handful of round-capped strokes.
  */
 
-import { onCanvasReset } from "./canvas-reset";
+import { onCanvasReset, releaseCanvas } from "./canvas-reset";
+import { sharpStep } from "./sharp-scale";
 
 type Ctx = CanvasRenderingContext2D;
 const TAU = Math.PI * 2;
@@ -17,9 +18,19 @@ const TAU = Math.PI * 2;
 // ---------------------------------------------------------------------------------------------
 // Colour
 
-/** `hex` moved `amount` (-1 to 1) toward white or black, as hex so it can be shaded again. */
+/**
+ * `hex` moved `amount` (-1 to 1) toward white or black, as hex so it can be shaded again. Darker keeps the hue:
+ * the strongest channel gives up `amount` and the others go with it, never below about half, so the shade of navy
+ * is a deeper navy and of red a deeper red, not black and pure red.
+ */
 export function shade(hex: string, amount: number): string {
   const n = Number.parseInt(hex.slice(1), 16);
+  if (amount < 0) {
+    const top = Math.max((n >> 16) & 255, (n >> 8) & 255, n & 255, 1);
+    const k = Math.max(1 + (amount * 255) / top, 0.62 + amount * 0.4, 0);
+    const d = (c: number) => Math.round(c * k);
+    return `#${((d((n >> 16) & 255) << 16) | (d((n >> 8) & 255) << 8) | d(n & 255)).toString(16).padStart(6, "0")}`;
+  }
   const f = (c: number) => Math.max(0, Math.min(255, Math.round(c + amount * 255)));
   return `#${((f((n >> 16) & 255) << 16) | (f((n >> 8) & 255) << 8) | f(n & 255)).toString(16).padStart(6, "0")}`;
 }
@@ -176,29 +187,11 @@ export function pixelScale(ctx: Ctx): number {
   return Math.sqrt(m.a * m.a + m.b * m.b);
 }
 
-/** The sharpest sprite the room keeps, and the sharpest a single large still may ask for (`fineSprites`). */
+/** Up to here sprites are painted double and scaled down; sharper ones have pixels enough to hide a stepped edge. */
 export const ROOM_SCALE = 6;
-const FINE_SCALE = 24;
-let maxScale = ROOM_SCALE;
 
-/** The resolution sprites are painted at for a pixel scale: half steps (rounded up), 1 to 6. 0 means none. */
-export function spriteScale(px: number): number {
-  if (!(px > 0)) return 0;
-  return Math.min(maxScale, Math.max(1, Math.ceil(px * 2) / 2));
-}
-
-/**
- * Runs `paint` with sprites as sharp as its canvas. The room's cap keeps its memory small, but it stretched
- * a face or a shoe shown large (the Collection's detail) to twice its pixels, which looked blocky.
- */
-export function fineSprites(paint: () => void) {
-  maxScale = FINE_SCALE;
-  try {
-    paint();
-  } finally {
-    maxScale = ROOM_SCALE;
-  }
-}
+/** The resolution sprites are painted at for a pixel scale (sharp-scale.ts): never less than it is shown at. 0 means none. */
+export const spriteScale = (px: number): number => sharpStep(px);
 
 /** False once a canvas could not be made, so the figure stops asking and draws everything live. */
 let canMake = true;
@@ -227,15 +220,15 @@ function makeCanvas(ref: Ctx, w: number, h: number): { canvas: CanvasImageSource
 }
 
 /** Paints `draw` (in figure units) into a new sprite covering `box` at `scale` px per unit; null if no canvas. */
-export function paintSprite(ref: Ctx, box: Box, scale: number, draw: (c: Ctx) => void): Sprite | null {
+export function paintSprite(ref: Ctx, box: Box, scale: number, draw: (c: Ctx) => void, smooth = true): Sprite | null {
   // One spare pixel round the edge, so smoothing at the border never clips.
   const pw = Math.ceil(box.w * scale) + 2;
   const ph = Math.ceil(box.h * scale) + 2;
   const made = makeCanvas(ref, pw, ph);
   if (!made) return null;
   // Painted at double size and scaled down, once: parts drawn over each other in one clipped shape otherwise leave
-  // a stair-stepped edge (hair on the skull). A still that is already painted large (`fineSprites`) needs no more.
-  const fine = maxScale === ROOM_SCALE ? makeCanvas(ref, pw * 2, ph * 2) : null;
+  // a stair-stepped edge (hair on the skull). A large one needs no more.
+  const fine = smooth && scale <= ROOM_SCALE ? makeCanvas(ref, pw * 2, ph * 2) : null;
   const c = fine?.ctx ?? made.ctx;
   const k = fine ? 2 : 1;
   c.setTransform(scale * k, 0, 0, scale * k, (1 - box.x * scale) * k, (1 - box.y * scale) * k);
@@ -266,14 +259,25 @@ export type Look<M> = {
   sprites: Map<number, Sprite | null>;
   model: M | null;
   used: number;
+  /** When it was last drawn, ms. */
+  at: number;
 };
 
 /** At most this many looks keep sprites; the least recently drawn goes first. */
 export const MAX_LOOKS = 40;
+/** Sprites up to this many times sharper than asked for are used as they are. */
+const KEEP_SHARPER = 1.5;
+/** Looks sharper than `ROOM_SCALE` weigh megabytes each: past this many, those not drawn for `STALE_MS` go. */
+const MAX_SHARP = 6;
+const STALE_MS = 600;
+const freeSprites = (sprites: Map<number, Sprite | null>) => {
+  for (const s of sprites.values()) if (s) releaseCanvas(s.canvas);
+  sprites.clear();
+};
 
 /**
- * The cache entry for `key` at `scale`. A new scale (zoom) or a new photo drops its sprites so
- * they repaint sharp; past `MAX_LOOKS` entries the one drawn longest ago is dropped.
+ * The cache entry for `key` at `scale`. A sharper scale (zoom), a much softer one or a new photo
+ * drops its sprites so they repaint; past `MAX_LOOKS` entries the one drawn longest ago is dropped.
  */
 export class LookCache<M> {
   private looks = new Map<string, Look<M>>();
@@ -287,23 +291,41 @@ export class LookCache<M> {
     let look = this.looks.get(key);
     if (!look) {
       if (this.looks.size >= MAX_LOOKS) this.evict();
-      look = { key, scale, photo, sprites: new Map(), model: null, used: 0 };
+      look = { key, scale, photo, sprites: new Map(), model: null, used: 0, at: 0 };
       this.looks.set(key, look);
+      if (scale > ROOM_SCALE) this.thin(key);
     }
-    if (look.scale !== scale) {
+    // A little sharper than needed is kept: a jump or a turn moves the scale back and forth over a step.
+    if (scale > look.scale || look.scale > scale * KEEP_SHARPER) {
       look.scale = scale;
-      look.sprites.clear();
+      freeSprites(look.sprites);
+      if (scale > ROOM_SCALE) this.thin(key);
     }
     if (look.photo !== photo) {
       look.photo = photo;
-      look.sprites.clear();
+      freeSprites(look.sprites);
     }
     look.used = ++this.tick;
+    look.at = performance.now();
     return look;
   }
 
   clear() {
     this.looks.clear();
+  }
+
+  /** Drops the big sprites of whoever left the view. */
+  private thin(keep: string) {
+    const now = performance.now();
+    let sharp = 0;
+    for (const look of this.looks.values()) if (look.scale > ROOM_SCALE) sharp += 1;
+    for (const look of this.looks.values()) {
+      if (sharp <= MAX_SHARP) return;
+      if (look.scale <= ROOM_SCALE || look.key === keep || now - look.at < STALE_MS) continue;
+      freeSprites(look.sprites);
+      this.looks.delete(look.key);
+      sharp -= 1;
+    }
   }
 
   private evict() {

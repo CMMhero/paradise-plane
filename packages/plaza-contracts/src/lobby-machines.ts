@@ -25,7 +25,7 @@ export type LobbyDrink = z.infer<typeof LobbyDrink>;
 
 export type ObjectChoice = {
   /** Sent as `choice`. */
-  id: LobbyDrink;
+  id: LobbyDrink | "pat" | "go";
   label: string;
   emoji: string;
   /** How long the machine runs for it. */

@@ -108,7 +108,7 @@ export function RackRunPage() {
 
   if (!today || !session || !warehouse) {
     return (
-      <GamePageFrame title="Rack Run" number={undefined} error={error} onRetry={() => void refetch()}>
+      <GamePageFrame game="rack-run" title="Rack Run" number={undefined} error={error} onRetry={() => void refetch()}>
         {null}
       </GamePageFrame>
     );
@@ -128,7 +128,7 @@ export function RackRunPage() {
   const playing = !over || live;
 
   return (
-    <GamePageFrame title="Rack Run" number={today.number} error={error} onRetry={() => void refetch()}>
+    <GamePageFrame game="rack-run" title="Rack Run" number={today.number} error={error} onRetry={() => void refetch()}>
       <div className="flex w-full flex-col gap-4">
         {playing && !touch && stage("inline")}
         {playing && touch && (
@@ -207,6 +207,7 @@ export function RackRunPage() {
         {card && today.share && (
           <ResultDialog
             open={resultOpen}
+            won={today.status === "won"}
             onOpenChange={setResultOpen}
             title={
               today.status === "won"

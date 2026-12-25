@@ -52,18 +52,22 @@ const CABINET = { w: 34, h: 58 } as const;
 
 const KIT: Partial<Record<LobbyRoomId, readonly RoomObject[]>> = {
   hallway: [
-    // On the wall left of the lift's doors.
-    kit(B.sanitizer, "sanitizer-lift", "Hand sanitizer", [882, 40, WALL_GEL.w, WALL_GEL.h], { x: 889, y: 172 }),
+    // On the wall right of the lift, clear of the fire door.
+    kit(B.sanitizer, "sanitizer-lift", "Hand sanitizer", [1033, 40, WALL_GEL.w, WALL_GEL.h], { x: 1040, y: 172 }),
     // On the reception counter's left wing, between the phone and the monitor.
     kit(B.candyJar, "candy", "Candy jar", [588, 224, JAR.w, JAR.h], { x: 600, y: 334 }),
     // Against the wall under the digital clock, past the directory.
     kit(B.printer, "printer", "Copier", [1150, 96, COPIER.w, COPIER.h], { x: 1178, y: 196 }),
   ],
+  lounge: [
+    // By the lift since v2.48, between the TV and the light switch.
+    kit(B.sanitizer, "sanitizer", "Hand sanitizer", [374, 18, WALL_GEL.w, WALL_GEL.h], { x: 376, y: 156 }),
+  ],
   office: [
     // On a floor stand right of the lift, under the digital clock.
     kit(B.sanitizerStand, "sanitizer", "Hand sanitizer", [208, 96, STAND_GEL.w, STAND_GEL.h], { x: 216, y: 190 }),
     // On the wall past the team board.
-    kit(B.firstAid, "firstaid", "First aid kit", [1402, 30, AID.w, AID.h], { x: 1414, y: 172 }),
+    kit(B.firstAid, "firstaid", "First aid kit", [1402, 30, AID.w, AID.h], { x: 1384, y: 152 }),
     // On the middle-row desk anchored at 512, 460 (a desk without a gadget or pad), used from in front.
     kit(B.candyJar, "candy", "Candy jar", [480, 404, JAR.w, JAR.h], { x: 464, y: 464 }),
     // The print wall: the office printer, the binder cabinet and the filing cabinet in one line.
@@ -80,15 +84,21 @@ const KIT: Partial<Record<LobbyRoomId, readonly RoomObject[]>> = {
     // Against the wall right of the clock.
     kit(B.fileCabinet, "cabinet", "Filing cabinet", [700, 96, CABINET.w, CABINET.h], { x: 717, y: 200 }),
   ],
+  "meeting-valve": [
+    kit(B.fileCabinet, "cabinet", "Filing cabinet", [694, 96, CABINET.w, CABINET.h], { x: 711, y: 200 }),
+  ],
+  "meeting-pipe": [
+    kit(B.fileCabinet, "cabinet", "Filing cabinet", [106, 96, CABINET.w, CABINET.h], { x: 123, y: 200 }),
+  ],
   pantry: [
     // On a stand past the door mat, and the first aid cabinet on the wall right of the vending machine.
     kit(B.sanitizerStand, "sanitizer", "Hand sanitizer", [640, 556, STAND_GEL.w, STAND_GEL.h], { x: 648, y: 610 }),
     kit(B.firstAid, "firstaid", "First aid kit", [900, 20, AID.w, AID.h], { x: 913, y: 180 }),
   ],
   cafe: [
-    // On the counter between the cups and the box, and on the wall left of the lift.
+    // On the counter between the cups and the box, and on the wall left of the door.
     kit(B.candyJar, "candy", "Candy jar", [190, 86, JAR.w, JAR.h], { x: 197, y: 146 }),
-    kit(B.sanitizer, "sanitizer", "Hand sanitizer", [822, 30, WALL_GEL.w, WALL_GEL.h], { x: 829, y: 140 }),
+    kit(B.sanitizer, "sanitizer", "Hand sanitizer", [756, 30, WALL_GEL.w, WALL_GEL.h], { x: 762, y: 140 }),
   ],
   gym: [
     // On the wall right of the red exercise poster.

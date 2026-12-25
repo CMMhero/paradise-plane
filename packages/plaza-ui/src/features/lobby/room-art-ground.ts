@@ -1,13 +1,15 @@
 import { privateRoom, type LobbyRoomDef, type RestroomId } from "@plaza/contracts";
 import { restroomFlag } from "./room-art-restroom";
-import { bigPlant, crate, plant, rug, type Paint, type Palette } from "./room-art-kit";
+import { plant, rug, type Paint, type Palette } from "./room-art-kit";
 import { hazard, navyCarpet, securityDesk, slidingGate, snakePlanter } from "./room-art-site";
 import { extinguisher, tableLamp, teaCup, woodTable } from "./prop-appliances";
-import { oilDrum, palletStack, sideTable, steelBin, toolBench, tyreStack } from "./prop-furniture";
-import { gatePost, glassFront, logoWall, receptionCarpet, sampleCabinet } from "./prop-reception";
+import { oilDrum, palletStack, sideTable, steelBin, tyreStack } from "./prop-furniture";
+import { fountain, LOBBY_FOUNTAIN, oakSlats, plantNiche, ringLights } from "./prop-atrium";
+import { gatePost, glassFront, logoWall } from "./prop-reception";
 import { airCon, sprinklerPipe } from "./prop-walls";
 import { garageMarkings, garageWallThings } from "./room-art-yard";
 import { paintGarageBays, scooterRow, stillCar } from "./room-art-garage";
+import { generator, partsRack } from "./prop-yard";
 import { fuelPump, placed } from "./vehicle-art";
 import { slotNear, spansIn, wallBoxes, type WallBox } from "./wall-slots";
 
@@ -60,19 +62,22 @@ export function acSlots(room: LobbyRoomDef, prefer: readonly number[], decor: re
 
 export function paintLobby(p: Paint, room: LobbyRoomDef) {
   const { width, height } = room.size;
-  // The logo wall and its two cabinets (below) take the middle of the wall.
-  ceilingServices(p, width, acSlots(room, [145, 1350, 1740], [{ x: 456, y: 6, w: 408, h: 92 }]));
-  // The reception corner's carpet, the runner from the entrance to the lift and the waiting rug.
-  receptionCarpet(p, 460, 110, 400, 300);
-  rug(p, 900, 150, 120, 540, ["#4b5360", "#5a6370", "#67717e", "#ece2cc"], 8);
-  rug(p, 1196, 322, 326, 246, ["#3f7d6e", "#4f9282", "#5fa392", "#e8f0d8"], 14);
+  // The oak slats, the logo wall and the exit beside it (below) take the middle of the wall.
+  ceilingServices(p, width, acSlots(room, [145, 1350, 1740], [{ x: 446, y: 4, w: 436, h: 94 }]));
+  // The broken rings over the desk, with their light in the marble; the waiting area's rug.
+  ringLights(p, 660, 112, 356);
+  rug(p, 1196, 322, 326, 246, ["#6f675e", "#847b71", "#968d82", "#ece2cc"], 14);
   // Navy speckled carpet under the shoe rack, as at the office door.
   navyCarpet(p, 1376, 650, 234, 96);
 
-  // The logo wall behind the desk between two lit cabinets of samples.
+  // The oak slats, then the name on the mirror-striped wall behind the desk. Between it and the lift the wall stays
+  // bare: the emergency exit goes there.
+  oakSlats(p, 446, 4, 53, 93);
   logoWall(p, 500, 6, 320, 88);
-  sampleCabinet(p, 456, 6, 38, 90, 0);
-  sampleCabinet(p, 826, 6, 38, 90, 2);
+  // The long white niche of plants in the wood wall, in the two places the screens leave it.
+  plantNiche(p, 1146, 69, 106, 20);
+  plantNiche(p, 1704, 74, 72, 16); // under the clock
+  plantNiche(p, 1855, 69, 48, 20);
 
   // Stainless bins by the lift.
   for (const x of [880, 1040]) {
@@ -118,15 +123,12 @@ export function paintLobby(p: Paint, room: LobbyRoomDef) {
   glassFront(p, width, height, 880, 1040);
 
   // Snake-plant troughs inside the glass front, as at the real entrance, and big plants in the corners.
-  // One either side of the entrance, the same distance from it.
-  for (const x of [560, 1240]) snakePlanter(p, x, height - 66, 120);
-  // Troughs at both ends of the benches by the left wall.
+  // Left of it the figure-eight fountain.
+  fountain(p, LOBBY_FOUNTAIN.x, LOBBY_FOUNTAIN.y);
+  snakePlanter(p, 1240, height - 66, 120);
   for (const y of [316, 604]) snakePlanter(p, 34, y, 56);
   // The security desk beside the gates, its screens on the lobby cameras.
   securityDesk(p, 656, 500, 132);
-  bigPlant(p, 70, 180);
-  bigPlant(p, 70, 700);
-  bigPlant(p, 1850, 700);
   plant(p, 1563, 156);
   // The restrooms' signs, out from the right wall over their doors.
   for (const door of room.doors)
@@ -153,15 +155,16 @@ function cone(p: Paint, x: number, y: number) {
   p.rect(x - 4.5, y - 14, 9, 3, "#f4f1ea");
 }
 
-/** The garage building's roller doors (room-art-yard.ts) and the workshop pegboard, on the garage's top wall. */
-const ROLLER_DOORS_SPAN: WallBox = { x: 512, y: 8, w: 1373 - 512, h: 90 };
+/** The parking's open sides (room-art-yard.ts) and the tool wall, on the garage's top wall. */
+const SIDES: WallBox = { x: 512, y: 8, w: 1373 - 512, h: 90 };
 const PEGBOARD: WallBox = { x: 1410, y: 12, w: 150, h: 70 };
 
 export function paintGarage(p: Paint, room: LobbyRoomDef, palette: Palette) {
   const { width } = room.size;
   const wallBottom = room.walk.minY - 26;
-  ceilingServices(p, width, acSlots(room, [470], [ROLLER_DOORS_SPAN, PEGBOARD]));
+  ceilingServices(p, width, acSlots(room, [470], [SIDES, PEGBOARD]));
   garageWallThings(p, wallBottom);
+  extinguisher(p, 484, 46);
   // Pegboard with tools over the bench.
   p.box(PEGBOARD.x, PEGBOARD.y, PEGBOARD.w, PEGBOARD.h, { v: ["#c9a16b", "#b08850"] }, 3, 2);
   if (p.rich)
@@ -185,7 +188,7 @@ export function paintGarage(p: Paint, room: LobbyRoomDef, palette: Palette) {
   p.box(14, 840, 40, 52, { h: ["#6b7480", "#9aa3ab"] }, 2);
   if (p.rich) for (let y = 846; y < 890; y += 6) p.rect(18, y, 32, 1.4, "rgba(255,255,255,0.18)");
 
-  // The street roller door in the right wall: open, yellow-black posts.
+  // The gate in the right wall: open, yellow-black posts.
   p.rect(width - 14, 740, 14, 180, "#9fb3bf");
   for (const y of [728, 920]) hazard(p, width - 14, y, 14, 10);
   // The grey sliding gate, pushed open along the wall above the opening.
@@ -200,22 +203,15 @@ export function paintGarage(p: Paint, room: LobbyRoomDef, palette: Palette) {
 
   fuelPump(placed(p, 431, 262, 0.94));
 
-  // The tool bench with a vice, a toolbox and a red tool chest beside it.
-  toolBench(p, 1420, 144, 136, 62);
+  // The yellow frame of spare parts under the tool wall.
+  partsRack(p, 1420, 128, 136, 78);
 
-  // Pallets of crates by the dock and spare pallets, a tyre stack, cones and an oil drum.
-  for (const [x, y] of [
-    [70, 620],
-    [124, 620],
-    [70, 668],
-  ] as const) {
-    p.box(x - 4, y + 28, 50, 8, "#9a7a52", 1.5);
-    crate(p, x, y);
-  }
-  // Spare pallets beside the crates; the tyres and the oil drum by the workshop bench.
+  // The generator by the dock.
+  generator(p, 62, 704, 108, 76);
+  // Spare pallets beside it; the tyres and the oil drum by the parts.
   palletStack(p, 184, 680, 70, 3);
   tyreStack(p, 1446, 284, 3);
-  oilDrum(p, 1484, 222, 34, 52);
+  oilDrum(p, 1484, 222, 34, 52, "#d23b3a");
   for (const [x, y] of [
     // By the open gate.
     [1548, 600],
@@ -223,7 +219,6 @@ export function paintGarage(p: Paint, room: LobbyRoomDef, palette: Palette) {
   ] as const)
     cone(p, x, y);
   plant(p, 60, 160);
-  bigPlant(p, 1540, 330);
   // Light pools from the high-bay lamps.
   for (const x of [400, 800, 1200]) p.glow(x, 500, 180, "#fff3d6", 0.2, 0.6);
   void palette;

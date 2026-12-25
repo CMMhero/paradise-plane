@@ -1,3 +1,4 @@
+import { APP_WINDOW } from "./app-window";
 import {
   useCallback,
   useEffect,
@@ -29,39 +30,22 @@ type Props = {
   rowWidth: number;
   limits: Limits;
   label: string;
-  /** `side` for the panels, `map` for the map beside them. */
-  part: "side" | "map";
   /** An edge is being dragged: no glide after the pointer. */
   still: boolean;
   expanded: boolean;
-  /** Absent: it cannot get wider (the map over a panel in one column). */
-  onExpand?: (expanded: boolean) => void;
+  onExpand: (expanded: boolean) => void;
   /** Dragged or stepped to this width; null: back to the usual one. `done` when the drag ends. */
   onWidth: (width: number | null, done: boolean) => void;
-  /** Pressed or focused: it is the one Esc closes first. */
-  onUse: () => void;
   children: ReactNode;
 };
 
 /**
- * A card beside the canvas: the side panel or the map. It slides in from the right as the canvas gives
- * way and out again with what it showed, glides to its new place when a neighbour opens (only a
+ * The card beside the canvas: the side panel. It slides in from the right as the canvas gives
+ * way and out again with what it showed, glides to its new place when its width changes (only a
  * transform moves, its content never reflows on the way), and is as wide as you drag its left edge.
  * The edge is a separator for the keyboard: arrows, Home and End, Enter for the usual width.
  */
-export function DockPanel({
-  rect,
-  rowWidth,
-  limits,
-  label,
-  part,
-  still,
-  expanded,
-  onExpand,
-  onWidth,
-  onUse,
-  children,
-}: Props) {
+export function DockPanel({ rect, rowWidth, limits, label, still, expanded, onExpand, onWidth, children }: Props) {
   const ref = useRef<HTMLElement>(null);
   const open = rect !== null;
   const [mounted, setMounted] = useState(open);
@@ -128,7 +112,7 @@ export function DockPanel({
 
   /** Offered while there is something to gain. */
   const grows = expanded || limits.max - (rect?.width ?? 0) >= KEY_STEP * 2;
-  const chrome = useMemo(() => (onExpand && grows ? { expanded, onExpand } : null), [expanded, onExpand, grows]);
+  const chrome = useMemo(() => (grows ? { expanded, onExpand } : null), [expanded, onExpand, grows]);
 
   const width = at?.width ?? 0;
   const live = useRef({ limits, onWidth });
@@ -186,20 +170,12 @@ export function DockPanel({
     <aside
       ref={ref}
       aria-label={label}
-      data-lobby-side={part === "side" ? "" : undefined}
-      data-lobby-map={part === "map" ? "docked" : undefined}
-      className={cn(
-        "absolute flex flex-col rounded-xl border border-subtle bg-surface-1",
-        // The map comes out from behind the panel.
-        part === "side" ? "z-20" : "z-10",
-        TOUCH_PANEL,
-      )}
+      data-lobby-side=""
+      className={cn("absolute z-20 flex flex-col rounded-xl border border-subtle bg-surface-1", TOUCH_PANEL)}
       style={{ left: at.x, top: at.y, width: at.width, height: at.height }}
-      onPointerDownCapture={onUse}
-      onFocusCapture={onUse}
     >
       <PanelChromeContext.Provider value={chrome}>
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[inherit]">
+        <div {...APP_WINDOW} className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[inherit]">
           {open ? children : last.current.children}
         </div>
       </PanelChromeContext.Provider>

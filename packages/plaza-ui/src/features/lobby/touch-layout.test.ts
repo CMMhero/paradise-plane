@@ -18,7 +18,7 @@ describe("joystick layout", () => {
     expect(layout.bottom).toBeGreaterThan(BAR_HEIGHT);
   });
 
-  test("full screen landscape phone: beside the centred bar, lifted off the bottom edge", () => {
+  test("full screen landscape phone: beside the centered bar, lifted off the bottom edge", () => {
     const layout = joystickLayout({ width: 844, height: 390 }, 400, true);
     expect(layout).toMatchObject({ aboveBar: false, barAlign: "center" });
     expect(layout.bottom).toBeGreaterThanOrEqual(28);
@@ -33,7 +33,7 @@ describe("joystick layout", () => {
     expect(layout.left + layout.size + 12 + 420).toBeLessThanOrEqual(667);
   });
 
-  test("a bar too wide for either goes back to centred with the stick above it", () => {
+  test("a bar too wide for either goes back to centered with the stick above it", () => {
     expect(joystickLayout({ width: 600, height: 375 }, 520, true)).toMatchObject({
       aboveBar: true,
       barAlign: "center",

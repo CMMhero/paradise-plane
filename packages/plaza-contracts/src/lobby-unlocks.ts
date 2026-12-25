@@ -33,7 +33,15 @@ import {
   type LockedPart,
   type UnlockField,
 } from "./lobby.ts";
-import { rule, rulesLabel, rulesOpen, rulesPrice, type UnlockContext, type UnlockRule } from "./collection-unlocks.ts";
+import {
+  questCode,
+  rule,
+  rulesLabel,
+  rulesOpen,
+  rulesPrice,
+  type UnlockContext,
+  type UnlockRule,
+} from "./collection-unlocks.ts";
 import { SEASON_IDS, SEASONAL_PARTS, seasonalParts } from "./seasons.ts";
 import { lookRarity, waysOf } from "./unlock-ways.ts";
 import { MAX_LEVEL, xpForLevel } from "./xp.ts";
@@ -203,6 +211,7 @@ const TABLE: { [F in UnlockField]: Record<ValueOf<F>, Entry> } = {
   // Face masks (v2.47): the everyday two are free, in any colour.
   face_mask_color: free("face_mask_color"),
   face_mask: {
+    dragon: 15,
     none: 1,
     surgical: 1,
     cloth: 1,
@@ -333,6 +342,7 @@ const TABLE: { [F in UnlockField]: Record<ValueOf<F>, Entry> } = {
     zip: 17,
   },
   hair: {
+    flame: 32,
     // v2.48.
     receding: 1,
     balding: 1,
@@ -423,6 +433,7 @@ const TABLE: { [F in UnlockField]: Record<ValueOf<F>, Entry> } = {
   // Colours of your own are never something to unlock or collect (v2.48).
   hair_color: free("hair_color"),
   outfit: {
+    "neon-jacket": 22,
     // v2.48.
     "office-shirt": 1,
     "batik-kawung": 1,
@@ -507,6 +518,8 @@ const TABLE: { [F in UnlockField]: Record<ValueOf<F>, Entry> } = {
     armor: 35,
   },
   pants: {
+    "light-line": 16,
+    "twirl-skirt": 16,
     // v2.48.
     tailored: 1,
     linen: 1,
@@ -559,6 +572,11 @@ const TABLE: { [F in UnlockField]: Record<ValueOf<F>, Entry> } = {
     "trail-boots": 2,
     "glow-runners": 15,
     "hover-shoes": PACK,
+    // v2.48: they move in a jump (jump-moves.ts).
+    "rocket-boots": PACK,
+    "spring-shoes": 14,
+    "cloud-steps": 22,
+    "thunder-boots": PACK,
     // v2.45.
     "slip-ons": 1,
     "mary-janes": 1,
@@ -591,6 +609,8 @@ const TABLE: { [F in UnlockField]: Record<ValueOf<F>, Entry> } = {
     safetyboots: 3,
   },
   hat: {
+    "beacon-helmet": 14,
+    "magic-hat": PACK,
     // v2.48.
     pashmina: 1,
     "hijab-match": 1,
@@ -688,6 +708,8 @@ const TABLE: { [F in UnlockField]: Record<ValueOf<F>, Entry> } = {
   },
   // Everyday glasses are free: people wear their own.
   glasses: {
+    "sun-smart": 17,
+    "status-visor": 21,
     // v2.48.
     "half-rim": 1,
     "clear-frame": 1,
@@ -742,6 +764,9 @@ const TABLE: { [F in UnlockField]: Record<ValueOf<F>, Entry> } = {
     scouter: 32,
   },
   extra: {
+    "sky-pendant": 35,
+    "tape-measure": 18,
+    "weld-gloves": 23,
     // v2.48.
     watch: 1,
     "smart-watch": 5,
@@ -761,6 +786,16 @@ const TABLE: { [F in UnlockField]: Record<ValueOf<F>, Entry> } = {
     angklung: 12,
     "star-wand": PACK,
     "dragon-wings": PACK,
+    // v2.48: they move in a jump (jump-moves.ts).
+    "rotor-pack": PACK,
+    "hang-glider": 17,
+    "balloon-bundle": 15,
+    "paper-wings": 18,
+    "steam-pack": 20,
+    "crane-hook": PACK,
+    "drone-pack": PACK,
+    "phoenix-wings": 33,
+    praba: 30,
     // Packs (p244).
     "belt-bag": 1,
     clipboard: 1,
@@ -881,6 +916,25 @@ const TABLE: { [F in UnlockField]: Record<ValueOf<F>, Entry> } = {
     "nine-tailed-fox": PACK,
     pegasus: PACK,
     kraken: PACK,
+    // The cute lot: soft ones early, the shy ones late.
+    "lop-rabbit": 2,
+    dachshund: 3,
+    beaver: 5,
+    pomeranian: 6,
+    alpaca: 8,
+    quokka: [level(10), badge("banyak-kenalan")],
+    puffin: 12,
+    meerkat: 13,
+    platypus: 17,
+    "polar-bear": 18,
+    pangolin: [level(23), badge("pemburu-rahasia")],
+    chinchilla: PACK,
+    fennec: PACK,
+    "seal-pup": PACK,
+    // The company mascots: earned through Pipo's quests, never sold or packed (lobby-quests.ts).
+    pipo: [badge(questCode("pipo"))],
+    flo: [badge(questCode("flo"))],
+    flavo: [badge(questCode("flavo"))],
     // v2.46.
     lamb: 2,
     corgi: 6,

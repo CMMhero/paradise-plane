@@ -224,7 +224,10 @@ export function takeFrame(ask: Ask): Take | null {
       view: { width: canvas.width / scale, height: canvas.height / scale },
       // Without memory for a sharp room the one on screen is scaled up.
       art: sharp
-        ? { frame: (k, now) => (sharp.frame(k, now).image ? sharp.frame(k, now) : ask.art.frame(k, now)) }
+        ? {
+            frame: (k, now) => (sharp.frame(k, now).image ? sharp.frame(k, now) : ask.art.frame(k, now)),
+            detail: (v, now) => sharp.detail?.(v, now) ?? { copies: [], covers: false },
+          }
         : ask.art,
       still: true,
       finish: (screen, dpr) => {

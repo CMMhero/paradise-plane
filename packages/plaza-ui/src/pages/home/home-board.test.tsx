@@ -170,7 +170,7 @@ describe("Home board", () => {
     const { container, unmount } = await renderBoard();
     expect(cell(container, "radio")).toBeNull();
     expect([cell(container, "games")?.style.gridColumn, cell(container, "games")?.style.gridRow]).toEqual([
-      "1 / span 1",
+      "1 / span 2",
       "3 / span 1",
     ]);
     expect([cell(container, "kanban")?.style.gridColumn, cell(container, "kanban")?.style.gridRow]).toEqual([

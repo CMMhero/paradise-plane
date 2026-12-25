@@ -89,7 +89,6 @@ export function ShareDock({
         >
           <div className="flex items-center gap-1">
             <p className="min-w-0 flex-1 truncate text-12 font-medium">
-              <span aria-hidden>🖥️ </span>
               {heard?.state.presenter_name ?? "Shared screen"}
             </p>
             <Hint label="Open the Share panel">

@@ -42,7 +42,7 @@ function runCrank({ object }: ObjectRunContext) {
   const seed = String(now);
   const to = nextAisle(openAisle(), chance(`${playFrame()?.you ?? "anon"}:${seed}`));
   crankTo(to, now);
-  say("🗄️ Clunk, clunk…", over(object), 1_800, now);
+  say("Clunk, clunk…", over(object), 1_800, now);
   foundFeat("crank-archive");
   sendPlay({ kind: "prop", object: object.id, seed, n: to });
 }
@@ -68,7 +68,7 @@ function announceAlarm(alarms: readonly ServerMetric[]) {
   if (frame?.room.id !== "server") return;
   const wall = objectById(roomById("server"), "status-wall");
   const at = wall ? beaconOf(wall) : { x: 260, y: 40 };
-  say(`🚨 ${alarms.map((metric) => ALARM_TEXT[metric]).join(" · ")}`, { x: at.x + 40, y: at.y + 60 }, 6_000);
+  say(`${alarms.map((metric) => ALARM_TEXT[metric]).join(" · ")}`, { x: at.x + 40, y: at.y + 60 }, 6_000);
 }
 
 /** Plugs every handler in through `register`, the crank's replay and the alarm label. Returns the unplug. */

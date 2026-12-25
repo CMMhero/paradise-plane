@@ -1,16 +1,21 @@
-import type { ReactNode } from "react";
-import { TabbedPage } from "../../components/ui/tabbed-page";
-import { GAMES_TABS } from "../../data/destinations";
+import { useSearchParams } from "react-router";
+import { PageHeader } from "../../components/ui/page-header";
+import { useFeatures } from "../../hooks/use-features";
+import { Moved } from "../../route-guards";
 import { GamesPage } from "../games/games-page";
-import { SapLabPage } from "../sap-lab";
+import { NotFoundPage } from "../not-found-page";
 
-/** One body per tab of `GAMES_TABS` (the host's command palette lists the same tabs). */
-const BODY: Record<(typeof GAMES_TABS)[number]["key"], ReactNode> = {
-  daily: <GamesPage />,
-  "sap-lab": <SapLabPage />,
-};
-
-/** Games: the daily puzzles and the SAP Lab. */
+/** Games: the daily games and the Daily SAP on one page. */
 export function GamesArea() {
-  return <TabbedPage title="Games" tabs={GAMES_TABS.map((tab) => ({ ...tab, content: BODY[tab.key] }))} />;
+  const features = useFeatures();
+  const [params] = useSearchParams();
+  if (!features.isOn("games") && !features.isOn("sap-lab")) return <NotFoundPage />;
+  // The SAP Lab was a tab here until 2.48.
+  if (params.get("tab") === "sap-lab" && features.isOn("sap-lab")) return <Moved to="/sap-lab/daily" />;
+  return (
+    <div className="flex flex-col gap-4">
+      <PageHeader title="Games" />
+      <GamesPage />
+    </div>
+  );
 }

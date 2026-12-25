@@ -1,6 +1,7 @@
 import { STOCK_COUNTS, type AquariumSpecies, type AquariumStock } from "@plaza/contracts";
 import { CEL_OVERLAY } from "./cel";
 import { hashSeed, rand } from "./pets";
+import { lerp } from "./procedural";
 
 /**
  * Procedural fish for the lobby's aquariums (aquarium.ts draws the tank around them).
@@ -913,6 +914,8 @@ function drawAngelfish(ctx: Ctx, f: Fish, flip: number, still: boolean) {
   // Tall swept fins, trailing with the wave.
   fin(ctx, f, 1, 4, -1, L * 0.55, L * 0.35 + sway, "rgba(236,232,220,0.8)", still);
   fin(ctx, f, 1, 4, 1, L * 0.55, L * 0.35 - sway, "rgba(236,232,220,0.8)", still);
+  rays(ctx, SX[2]!, SY[2]! - SH[2]! * 0.8, 5, Math.PI + 0.45, Math.PI + 1.25, L * 0.48, -sway, "rgba(176,166,140,0.5)");
+  rays(ctx, SX[2]!, SY[2]! + SH[2]! * 0.8, 5, Math.PI - 0.45, Math.PI - 1.25, L * 0.48, sway, "rgba(176,166,140,0.5)");
   bodyPath(ctx, L);
   ctx.fillStyle = "#ece7da";
   ctx.fill();
@@ -926,7 +929,9 @@ function drawAngelfish(ctx: Ctx, f: Fish, flip: number, still: boolean) {
   }
   ctx.fillStyle = "rgba(255,214,120,0.35)";
   ctx.fillRect(SX[0]! - L * 0.12, SY[0]! - L, L * 0.2, L);
+  scales(ctx, L, "rgba(170,160,140,0.5)");
   ctx.restore();
+  gill(ctx, L, "rgba(120,110,92,0.7)");
   // The long ventral threads.
   ctx.strokeStyle = "rgba(236,232,220,0.85)";
   ctx.lineWidth = Math.max(0.3, L * 0.025);
@@ -937,41 +942,131 @@ function drawAngelfish(ctx: Ctx, f: Fish, flip: number, still: boolean) {
   eye(ctx, f, flip, Math.max(0.6, L * 0.06));
 }
 
+/** Rays fanned through a fin from its root (x, y): `n` of them, from angle `a` to `b`, `l` long, all bent by `lag`. */
+function rays(ctx: Ctx, x: number, y: number, n: number, a: number, b: number, l: number, lag: number, colour: string) {
+  ctx.strokeStyle = colour;
+  ctx.lineWidth = Math.max(0.16, l * 0.028);
+  ctx.beginPath();
+  for (let k = 0; k < n; k++) {
+    const t = lerp(a, b, k / (n - 1));
+    const c = Math.cos(t);
+    const v = Math.sin(t);
+    ctx.moveTo(x + c * l * 0.12, y + v * l * 0.12);
+    ctx.quadraticCurveTo(x + c * l * 0.55, y + v * l * 0.55, x + c * l * 0.93, y + v * l * 0.93 + lag);
+  }
+  ctx.stroke();
+}
+
+/** A veil of silk: a fin or tail in folds from its root, its edge scalloped between the rays. */
+function veil(
+  ctx: Ctx,
+  x: number,
+  y: number,
+  n: number,
+  a: number,
+  b: number,
+  l: number,
+  phase: number,
+  colour: string,
+) {
+  ctx.fillStyle = colour;
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  for (let k = 0; k <= n; k++) {
+    const u = k / n;
+    const t = lerp(a, b, u);
+    // Longest in the middle of the fan, each fold a beat after the last.
+    const r = l * (0.74 + 0.26 * Math.sin(u * Math.PI)) * (1 + Math.sin(phase - u * 3.4) * 0.05);
+    const lag = Math.sin(phase - 1.2 - u * 1.4) * l * 0.12;
+    const px = x + Math.cos(t) * r;
+    const py = y + Math.sin(t) * r + lag;
+    if (k === 0) ctx.quadraticCurveTo(x + Math.cos(t) * r * 0.5, y + Math.sin(t) * r * 0.5, px, py);
+    else {
+      const m = lerp(a, b, (k - 0.5) / n);
+      ctx.quadraticCurveTo(x + Math.cos(m) * r * 0.86, y + Math.sin(m) * r * 0.86 + lag, px, py);
+    }
+  }
+  ctx.quadraticCurveTo(x + Math.cos(b) * l * 0.5, y + Math.sin(b) * l * 0.5, x, y);
+  ctx.closePath();
+  ctx.fill();
+}
+
 function drawBetta(ctx: Ctx, f: Fish, flip: number, still: boolean) {
   const L = f.len;
   const w = still ? 0 : f.phase;
-  // The flowing tail: three petals, each lagging the last.
-  for (let k = 0; k < 3; k++) {
-    const lag = Math.sin(w - 5.2 - k * 0.6) * L * 0.12;
-    const x = SX[5]!;
-    const y = SY[5]!;
-    ctx.fillStyle = k === 0 ? "rgba(140,18,48,0.9)" : k === 1 ? "rgba(196,33,60,0.85)" : "rgba(70,90,220,0.55)";
-    ctx.beginPath();
-    ctx.moveTo(x + L * 0.1, y - SH[5]! * 2);
-    ctx.bezierCurveTo(
-      x - L * 0.3,
-      y - L * 0.55 + lag,
-      x - L * 0.75,
-      y - L * 0.35 + lag,
-      x - L * (0.8 - k * 0.12),
-      y + lag * 1.5,
-    );
-    ctx.bezierCurveTo(x - L * 0.75, y + L * 0.35 + lag, x - L * 0.3, y + L * 0.55 + lag, x + L * 0.1, y + SH[5]! * 2);
-    ctx.closePath();
-    ctx.fill();
-  }
-  fin(ctx, f, 2, 5, -1, L * 0.3, L * 0.25 + Math.sin(w - 3) * L * 0.06, "rgba(170,25,55,0.85)", still);
-  fin(ctx, f, 1, 5, 1, L * 0.42, L * 0.3 + Math.sin(w - 2.5) * L * 0.08, "rgba(150,20,50,0.85)", still);
+  const root = SX[5]! + L * 0.06;
+  // The great tail hangs behind like a curtain: a dark lining, the red silk, a blue sheen by the root.
+  const back = Math.PI;
+  veil(ctx, root, SY[5]!, 6, back - 0.95, back + 1.05, L * 0.92, w - 5.4, "#8a1230");
+  veil(ctx, root, SY[5]!, 5, back - 0.8, back + 0.9, L * 0.8, w - 5, "#cf2743");
+  veil(ctx, root, SY[5]!, 4, back - 0.55, back + 0.6, L * 0.42, w - 4.8, "#7a3fb4");
+  rays(ctx, root, SY[5]!, 7, back - 0.8, back + 0.9, L * 0.84, Math.sin(w - 6) * L * 0.09, "rgba(255,150,165,0.55)");
+  // A tall back fin and a long one under it, from the same silk.
+  const dy = SY[3]! - SH[3]! * 0.7;
+  veil(ctx, SX[2]! - L * 0.03, dy, 4, back + 0.5, back + 1.5, L * 0.44, w - 3, "#a81a39");
+  rays(ctx, SX[2]! - L * 0.03, dy, 4, back + 0.6, back + 1.4, L * 0.44, 0, "rgba(255,150,165,0.5)");
+  const by = SY[2]! + SH[2]! * 0.7;
+  veil(ctx, SX[2]!, by, 5, back - 0.35, back - 1.35, L * 0.56, w - 2.5, "#a81a39");
+  rays(ctx, SX[2]!, by, 5, back - 0.45, back - 1.25, L * 0.56, 0, "rgba(255,150,165,0.5)");
+  // Two thin streamers under the chin.
+  ctx.strokeStyle = "#cf2743";
+  ctx.lineWidth = Math.max(0.3, L * 0.045);
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(SX[1]!, SY[1]! + SH[1]! * 0.8);
+  ctx.quadraticCurveTo(SX[1]! - L * 0.02, SY[1]! + L * 0.3, SX[2]! - Math.sin(w - 2) * L * 0.06, SY[1]! + L * 0.44);
+  ctx.stroke();
   bodyPath(ctx, L);
-  ctx.fillStyle = "#c4213c";
+  ctx.fillStyle = "#d42a45";
   ctx.fill();
   ctx.save();
   ctx.clip();
-  ctx.fillStyle = "rgba(90,120,255,0.35)";
-  ctx.fillRect(SX[0]!, -L, -L * 0.6, L * 0.95);
+  // Violet along the back, rows of scales that catch the light.
+  ctx.fillStyle = "#8a45bd";
+  ctx.beginPath();
+  ctx.moveTo(SX[1]!, SY[1]! - SH[1]! * 1.2);
+  for (let j = 1; j < 6; j++) ctx.lineTo(SX[j]!, SY[j]! - SH[j]! * 0.2);
+  ctx.lineTo(SX[5]!, SY[5]! - L);
+  ctx.closePath();
+  ctx.fill();
+  scales(ctx, L, "rgba(255,190,205,0.55)");
   ctx.restore();
+  gill(ctx, L, "#8a1230");
   pectoral(ctx, f, still);
   eye(ctx, f, flip, Math.max(0.5, L * 0.065));
+}
+
+/** Two rows of scales along the flank. */
+function scales(ctx: Ctx, L: number, colour: string) {
+  ctx.strokeStyle = colour;
+  ctx.lineWidth = Math.max(0.14, L * 0.018);
+  ctx.beginPath();
+  for (let j = 2; j < 5; j++)
+    for (const [dx, v] of SCALE) {
+      const x = SX[j]! + dx * L;
+      const y = SY[j]! + v * SH[j]!;
+      ctx.moveTo(x + L * 0.022, y - L * 0.03);
+      ctx.quadraticCurveTo(x - L * 0.022, y, x + L * 0.022, y + L * 0.03);
+    }
+  ctx.stroke();
+}
+const SCALE = [
+  [0.05, -0.35],
+  [0.05, 0.3],
+  [-0.05, -0.02],
+  [-0.05, -0.65],
+  [-0.05, 0.6],
+] as const;
+
+/** The edge of the gill cover behind the eye. */
+function gill(ctx: Ctx, L: number, colour: string) {
+  const x = SX[1]! + L * 0.03;
+  ctx.strokeStyle = colour;
+  ctx.lineWidth = Math.max(0.2, L * 0.028);
+  ctx.beginPath();
+  ctx.moveTo(x, SY[1]! - SH[1]! * 0.45);
+  ctx.quadraticCurveTo(x - L * 0.07, SY[1]! + SH[1]! * 0.1, x + L * 0.02, SY[1]! + SH[1]! * 0.6);
+  ctx.stroke();
 }
 
 function drawCorydoras(ctx: Ctx, f: Fish, flip: number, still: boolean) {
@@ -992,7 +1087,19 @@ function drawCorydoras(ctx: Ctx, f: Fish, flip: number, still: boolean) {
   }
   ctx.fillStyle = "rgba(255,250,235,0.35)";
   ctx.fillRect(-L, SY[2]! + SH[2]! * 0.3, L * 2, L);
+  // Its armour: plates in two rows that meet along the side.
+  ctx.strokeStyle = "rgba(90,76,50,0.5)";
+  ctx.lineWidth = Math.max(0.15, L * 0.018);
+  ctx.beginPath();
+  for (let k = 0; k < 7; k++) {
+    const x = lerp(SX[1]!, SX[5]!, k / 6);
+    ctx.moveTo(x + L * 0.03, SY[2]! - L * 0.3);
+    ctx.lineTo(x - L * 0.02, SY[2]!);
+    ctx.lineTo(x + L * 0.03, SY[2]! + L * 0.3);
+  }
+  ctx.stroke();
   ctx.restore();
+  gill(ctx, L, "#8f7d5c");
   const work = still ? 0 : Math.sin(f.phase * 2.2) * 0.4 * (0.3 + f.nibble);
   ctx.strokeStyle = "#8f7d5c";
   ctx.lineWidth = Math.max(0.25, L * 0.03);
@@ -1004,77 +1111,180 @@ function drawCorydoras(ctx: Ctx, f: Fish, flip: number, still: boolean) {
   eye(ctx, f, flip, Math.max(0.45, L * 0.07));
 }
 
+/** The shrimp's shell, plate by plate from the head back: middle, half length, how high it stands. */
+const PLATES = [
+  [0.2, 0.22, 0.2],
+  [-0.02, 0.14, 0.21],
+  [-0.16, 0.12, 0.19],
+  [-0.29, 0.11, 0.16],
+  [-0.4, 0.09, 0.12],
+] as const;
+
 function drawShrimp(ctx: Ctx, f: Fish, still: boolean) {
   const L = f.len;
   const t = still ? 0 : f.phase;
-  // Curled segments, darker at the back, a fanned tail and flickering legs.
-  ctx.strokeStyle = "rgba(200,40,40,0.65)";
-  ctx.lineWidth = Math.max(0.2, L * 0.05);
-  for (let k = 0; k < 5; k++) {
-    const x = L * (0.25 - k * 0.12);
+  ctx.lineCap = "round";
+  // Walking legs before, jointed; swimmerets fanning under the tail.
+  ctx.strokeStyle = "#c13a3c";
+  ctx.lineWidth = Math.max(0.2, L * 0.042);
+  ctx.beginPath();
+  for (let k = 0; k < 4; k++) {
+    const x = L * (0.3 - k * 0.09);
+    const step = Math.sin(t * 1.3 + k * 1.7) * L * 0.05;
+    ctx.moveTo(x, L * 0.08);
+    ctx.lineTo(x + L * 0.05 + step, L * 0.2);
+    ctx.lineTo(x + step * 1.6, L * 0.32);
+  }
+  for (let k = 0; k < 4; k++) {
+    const x = -L * (0.06 + k * 0.1);
+    ctx.moveTo(x, L * 0.08);
+    ctx.lineTo(x - L * 0.05 + Math.sin(t * 2.6 + k * 0.9) * L * 0.05, L * 0.21);
+  }
+  ctx.stroke();
+  // The tail's fan: three blades.
+  for (const a of [-0.5, 0, 0.5]) {
+    ctx.fillStyle = a === 0 ? "#f0706a" : "#d8494a";
+    ctx.save();
+    ctx.translate(-L * 0.44, L * 0.06);
+    ctx.rotate(0.35 + a);
     ctx.beginPath();
-    ctx.moveTo(x, L * 0.12);
-    ctx.lineTo(x + Math.sin(t * 1.3 + k) * L * 0.05, L * 0.3);
+    ctx.moveTo(0, -L * 0.03);
+    ctx.quadraticCurveTo(-L * 0.16, -L * 0.09, -L * 0.22, 0);
+    ctx.quadraticCurveTo(-L * 0.14, L * 0.07, 0, L * 0.03);
+    ctx.fill();
+    ctx.restore();
+  }
+  // Plates from the tail forward, each lapping the next, pale at its edge.
+  for (let k = PLATES.length - 1; k >= 0; k--) {
+    const [px, half, high] = PLATES[k]!;
+    const x = px * L;
+    const drop = k * k * L * 0.008;
+    ctx.fillStyle = k % 2 ? "#e2504e" : "#ea5d57";
+    ctx.beginPath();
+    ctx.moveTo(x + half * L, L * 0.1);
+    ctx.quadraticCurveTo(x + half * L * 1.1, -high * L * 0.9 + drop, x, -high * L + drop);
+    ctx.quadraticCurveTo(x - half * L * 1.25, -high * L * 0.8 + drop, x - half * L * 1.1, L * 0.13);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255,214,205,0.75)";
+    ctx.lineWidth = Math.max(0.14, L * 0.022);
+    ctx.beginPath();
+    ctx.moveTo(x - half * L * 0.2, -high * L * 0.9 + drop);
+    ctx.quadraticCurveTo(x - half * L * 1.05, -high * L * 0.7 + drop, x - half * L * 0.98, L * 0.06);
     ctx.stroke();
   }
-  ctx.fillStyle = "rgba(228,59,59,0.85)";
+  // The head's spike, the long feelers swept back, the stalked eye.
+  ctx.fillStyle = "#ea5d57";
   ctx.beginPath();
-  ctx.moveTo(L * 0.5, 0);
-  ctx.quadraticCurveTo(L * 0.3, -L * 0.25, -L * 0.15, -L * 0.18);
-  ctx.quadraticCurveTo(-L * 0.45, -L * 0.1, -L * 0.48, L * 0.12);
-  ctx.lineTo(-L * 0.35, L * 0.1);
-  ctx.quadraticCurveTo(-L * 0.1, L * 0.14, L * 0.45, L * 0.1);
+  ctx.moveTo(L * 0.3, -L * 0.15);
+  ctx.lineTo(L * 0.6, -L * 0.13);
+  ctx.quadraticCurveTo(L * 0.5, L * 0.02, L * 0.38, L * 0.09);
   ctx.closePath();
   ctx.fill();
-  ctx.fillStyle = "rgba(255,170,170,0.5)";
+  ctx.strokeStyle = "#e2605c";
+  ctx.lineWidth = Math.max(0.14, L * 0.022);
   ctx.beginPath();
-  ctx.ellipse(L * 0.05, -L * 0.1, L * 0.2, L * 0.05, -0.1, 0, TAU);
-  ctx.fill();
-  ctx.strokeStyle = "rgba(230,90,90,0.8)";
-  ctx.lineWidth = Math.max(0.15, L * 0.025);
-  ctx.beginPath();
-  ctx.moveTo(L * 0.48, -L * 0.05);
-  ctx.quadraticCurveTo(L * 0.9, -L * (0.5 + Math.sin(t * 0.7) * 0.1), L * 1.2, -L * 0.2);
-  ctx.moveTo(L * 0.48, -L * 0.02);
-  ctx.quadraticCurveTo(L * 0.8, -L * (0.15 + Math.sin(t * 0.9 + 1) * 0.1), L * 1.15, L * 0.05);
+  ctx.moveTo(L * 0.5, -L * 0.04);
+  ctx.bezierCurveTo(L * 0.8, -L * 0.2, L, -L * (0.6 + Math.sin(t * 0.7) * 0.1), L * 0.62, -L * 0.62);
+  ctx.moveTo(L * 0.5, 0);
+  ctx.quadraticCurveTo(L * 0.85, -L * (0.12 + Math.sin(t * 0.9 + 1) * 0.1), L * 1.12, L * 0.06);
   ctx.stroke();
   ctx.fillStyle = "#1a1012";
   ctx.beginPath();
-  ctx.arc(L * 0.4, -L * 0.07, Math.max(0.3, L * 0.06), 0, TAU);
+  ctx.arc(L * 0.43, -L * 0.1, Math.max(0.3, L * 0.055), 0, TAU);
+  ctx.fill();
+  ctx.fillStyle = "#ffffff";
+  ctx.beginPath();
+  ctx.arc(L * 0.445, -L * 0.125, Math.max(0.12, L * 0.018), 0, TAU);
   ctx.fill();
 }
 
 function drawSnail(ctx: Ctx, f: Fish, still: boolean) {
   const L = f.len;
   const reach = still ? 0 : Math.sin(f.phase * 0.2) * 0.1;
-  // On the glass: the foot is a pale smear, the shell a striped spiral.
-  ctx.fillStyle = "rgba(205,190,165,0.8)";
+  ctx.lineCap = "round";
+  // The foot, long and flat with a frilled edge, the neck out in front, a feeler either side.
+  const nose = L * (0.62 + reach);
+  ctx.fillStyle = "#b39c7c";
   ctx.beginPath();
-  ctx.ellipse(L * (0.1 + reach), L * 0.15, L * 0.55, L * 0.2, 0, 0, TAU);
+  ctx.moveTo(-L * 0.62, L * 0.28);
+  ctx.quadraticCurveTo(-L * 0.3, L * 0.08, L * 0.2, L * 0.08);
+  ctx.quadraticCurveTo(nose * 0.8, -L * 0.04, nose, L * 0.06);
+  ctx.quadraticCurveTo(nose + L * 0.08, L * 0.2, nose - L * 0.08, L * 0.28);
+  ctx.quadraticCurveTo(0, L * 0.4, -L * 0.62, L * 0.28);
   ctx.fill();
-  ctx.strokeStyle = "rgba(205,190,165,0.9)";
+  ctx.fillStyle = "#dcc9a8";
+  ctx.beginPath();
+  ctx.moveTo(-L * 0.5, L * 0.24);
+  ctx.quadraticCurveTo(0, L * 0.16, nose - L * 0.04, L * 0.08);
+  ctx.quadraticCurveTo(nose, L * 0.16, nose - L * 0.12, L * 0.22);
+  ctx.quadraticCurveTo(0, L * 0.31, -L * 0.5, L * 0.24);
+  ctx.fill();
+  ctx.strokeStyle = "#c9b38f";
+  ctx.lineWidth = Math.max(0.2, L * 0.045);
+  ctx.beginPath();
+  ctx.moveTo(nose - L * 0.06, L * 0.06);
+  ctx.quadraticCurveTo(nose + L * 0.02, -L * 0.14, nose + L * 0.14, -L * (0.2 + reach * 0.4));
+  ctx.moveTo(nose - L * 0.02, L * 0.09);
+  ctx.quadraticCurveTo(nose + L * 0.14, L * 0.02, nose + L * 0.24, L * 0.05);
+  ctx.stroke();
+  ctx.fillStyle = "#1a1412";
+  ctx.beginPath();
+  ctx.arc(nose - L * 0.02, L * 0.08, Math.max(0.2, L * 0.032), 0, TAU);
+  ctx.fill();
+  // A zebra nerite's shell: a big last whorl running back up into the spire, dark bands over gold.
+  const shell = (k: number) => {
+    ctx.beginPath();
+    ctx.moveTo(L * 0.32 * k, L * 0.14 * k);
+    ctx.bezierCurveTo(L * 0.42 * k, -L * 0.36 * k, -L * 0.02, -L * 0.54 * k, -L * 0.34 * k, -L * 0.34 * k);
+    ctx.bezierCurveTo(-L * 0.56 * k, -L * 0.18 * k, -L * 0.5 * k, L * 0.12 * k, -L * 0.24 * k, L * 0.2 * k);
+    ctx.quadraticCurveTo(L * 0.08, L * 0.28 * k, L * 0.32 * k, L * 0.14 * k);
+    ctx.closePath();
+  };
+  shell(1);
+  ctx.fillStyle = "#a87a26";
+  ctx.fill();
+  shell(0.93);
+  ctx.fillStyle = "#e2b04a";
+  ctx.fill();
+  ctx.save();
+  ctx.clip();
+  ctx.strokeStyle = "#33241a";
+  ctx.lineWidth = Math.max(0.3, L * 0.075);
+  ctx.beginPath();
+  for (let k = 0; k < 5; k++) {
+    const u = k / 4;
+    ctx.moveTo(-L * 0.3, -L * 0.14);
+    ctx.quadraticCurveTo(
+      L * lerp(-0.24, 0.24, u),
+      -L * lerp(0.62, 0.3, u),
+      L * lerp(-0.1, 0.5, u),
+      L * lerp(-0.66, 0.24, u),
+    );
+  }
+  ctx.moveTo(-L * 0.3, -L * 0.14);
+  ctx.quadraticCurveTo(-L * 0.1, L * 0.16, L * 0.12, L * 0.32);
+  ctx.stroke();
+  ctx.fillStyle = CEL_OVERLAY;
+  ctx.beginPath();
+  ctx.moveTo(-L * 0.6, L * 0.02);
+  ctx.quadraticCurveTo(0, L * 0.18, L * 0.5, -L * 0.1);
+  ctx.lineTo(L * 0.5, L * 0.5);
+  ctx.lineTo(-L * 0.6, L * 0.5);
+  ctx.fill();
+  ctx.restore();
+  // The spire's turns, and a glint.
+  ctx.strokeStyle = "#8a6320";
+  ctx.lineWidth = Math.max(0.18, L * 0.035);
+  ctx.beginPath();
+  ctx.arc(-L * 0.29, -L * 0.13, L * 0.1, 0.4, 5.4);
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(255,255,255,0.7)";
   ctx.lineWidth = Math.max(0.2, L * 0.05);
   ctx.beginPath();
-  ctx.moveTo(L * 0.5, L * 0.05);
-  ctx.lineTo(L * 0.75, -L * 0.2);
-  ctx.moveTo(L * 0.45, L * 0.05);
-  ctx.lineTo(L * 0.62, -L * 0.28);
+  ctx.moveTo(-L * 0.14, -L * 0.36);
+  ctx.quadraticCurveTo(0, -L * 0.38, L * 0.1, -L * 0.29);
   ctx.stroke();
-  ctx.fillStyle = "#3b2a1a";
-  ctx.beginPath();
-  ctx.arc(-L * 0.05, -L * 0.08, L * 0.36, 0, TAU);
-  ctx.fill();
-  ctx.strokeStyle = "#e8c25a";
-  ctx.lineWidth = Math.max(0.2, L * 0.06);
-  for (let k = 0; k < 3; k++) {
-    ctx.beginPath();
-    ctx.arc(-L * 0.05, -L * 0.08, L * (0.3 - k * 0.09), -2.4 + k, -0.4 + k);
-    ctx.stroke();
-  }
-  ctx.fillStyle = "rgba(255,255,255,0.35)";
-  ctx.beginPath();
-  ctx.arc(-L * 0.15, -L * 0.2, L * 0.08, 0, TAU);
-  ctx.fill();
 }
 
 /**
@@ -1147,67 +1357,4 @@ export function drawFood(ctx: Ctx, s: School, still: boolean): void {
     ctx.ellipse(flake.x, flake.y, r, r * (0.45 + 0.4 * Math.abs(turn)), turn * 0.8, 0, TAU);
     ctx.fill();
   }
-}
-
-const KOI_PROFILE = [0.11, 0.17, 0.16, 0.12, 0.07, 0.035] as const;
-
-/**
- * A pond koi seen from above (critters.ts): the same spine and travelling wave as the tank fish,
- * pointing along `angle`, with two pectoral fins and a fan tail. `phase` is the beat's phase.
- */
-export function drawKoi(
-  ctx: Ctx,
-  x: number,
-  y: number,
-  angle: number,
-  len: number,
-  phase: number,
-  still: boolean,
-  [body, patch]: readonly [string, string],
-  alpha = 0.9,
-): void {
-  const amp = still ? 0 : len * 0.09;
-  for (let j = 0; j < 6; j++) {
-    const u = j / 5;
-    SX[j] = len * (0.5 - u);
-    SY[j] = amp * u ** 1.5 * Math.sin(phase - j * 0.9);
-    SH[j] = len * KOI_PROFILE[j]!;
-  }
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(angle);
-  ctx.globalAlpha = alpha;
-  const bend = still ? 0 : len * 0.12 * Math.sin(phase - 5.4);
-  ctx.fillStyle = patch;
-  ctx.beginPath();
-  ctx.moveTo(SX[5]!, SY[5]!);
-  ctx.quadraticCurveTo(SX[5]! - len * 0.2, SY[5]! - len * 0.2 + bend, SX[5]! - len * 0.32, SY[5]! - len * 0.16 + bend);
-  ctx.quadraticCurveTo(SX[5]! - len * 0.2, SY[5]! + bend, SX[5]! - len * 0.32, SY[5]! + len * 0.16 + bend);
-  ctx.quadraticCurveTo(SX[5]! - len * 0.2, SY[5]! + len * 0.2 + bend, SX[5]!, SY[5]!);
-  ctx.fill();
-  const flap = still ? 0.5 : 0.5 + Math.sin(phase * 1.3) * 0.35;
-  for (const side of [-1, 1]) {
-    ctx.beginPath();
-    ctx.ellipse(SX[1]! - len * 0.06, SY[1]! + side * SH[1]! * 1.1, len * 0.12, len * 0.05, side * flap, 0, TAU);
-    ctx.fill();
-  }
-  bodyPath(ctx, len);
-  ctx.fillStyle = body;
-  ctx.fill();
-  // The patches lie well inside the body, so nothing needs clipping to it.
-  ctx.fillStyle = patch;
-  ctx.beginPath();
-  ctx.ellipse(SX[1]!, SY[1]!, len * 0.16, len * 0.1, 0, 0, TAU);
-  ctx.ellipse(SX[3]!, SY[3]! + len * 0.02, len * 0.12, len * 0.07, 0.2, 0, TAU);
-  ctx.fill();
-  // The flank turned away from the light (upper left, in the pond's frame) takes the shade step.
-  const side = Math.cos(angle) - Math.sin(angle) >= 0 ? 1 : -1;
-  ctx.fillStyle = CEL_OVERLAY;
-  ctx.beginPath();
-  ctx.moveTo(SX[0]! + len * 0.03, SY[0]! + side * SH[0]! * 0.3);
-  for (let j = 1; j < 6; j++) ctx.lineTo(SX[j]!, SY[j]! + side * SH[j]! * 0.3);
-  for (let j = 5; j >= 0; j--) ctx.lineTo(SX[j]!, SY[j]! + side * SH[j]! * 0.96);
-  ctx.closePath();
-  ctx.fill();
-  ctx.restore();
 }

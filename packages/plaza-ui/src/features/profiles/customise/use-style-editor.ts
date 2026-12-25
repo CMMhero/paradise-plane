@@ -65,6 +65,20 @@ export function useStyleEditor(sub: string | null | undefined) {
       ]);
     },
   });
+  const paintApp = (on: boolean) =>
+    client.setQueriesData<Record<string, WornStyles>>({ queryKey: STYLES_KEY }, (people) =>
+      people && sub && people[sub] ? { ...people, [sub]: { ...people[sub], app_background: on } } : undefined,
+    );
+  const behindApp = useMutation({
+    mutationKey: EQUIP_KEY,
+    scope: { id: "collection-equip" },
+    mutationFn: (on: boolean) => putEquip({ app_background: on }),
+    onError: (err, on) => {
+      paintApp(!on);
+      setError(refusal(err));
+    },
+    onSettled: () => client.invalidateQueries({ queryKey: STYLES_KEY }),
+  });
   const wear = (pick: Pick) => {
     const from = worn[pick.part];
     // A list still loading must not land on top of the choice; `onSettled` reads it again.
@@ -129,6 +143,14 @@ export function useStyleEditor(sub: string | null | undefined) {
       reset();
       wear(pick);
       setDone({ part, name: item.name, undo: current?.grandfathered ? null : { part, id: worn[part] } });
+    },
+    /** "Also show it behind the app": what is worn, never what is only being tried. */
+    behindApp: worn.app_background === true,
+    setBehindApp: (on: boolean) => {
+      setError(null);
+      void client.cancelQueries({ queryKey: STYLES_KEY });
+      paintApp(on);
+      behindApp.mutate(on);
     },
     keep: () => setAsking(null),
     undo: () => {

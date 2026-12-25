@@ -21,6 +21,12 @@ describe("appForPath", () => {
     ["/collection", "collection"],
     ["/collection?tab=borders", "collection"],
     ["/collection/open", "collection"],
+    ["/collection/shop", "collection"],
+    ["/wrapped", "collection"],
+    ["/wrapped/2026", "collection"],
+    ["/profile", "profile"],
+    ["/profile/u-2", "profile"],
+    ["/office-calendar", "profile"],
     ["/display", "display"],
     ["/standby/pair", "display"],
     ["/standby/devices", "display"],
@@ -28,12 +34,9 @@ describe("appForPath", () => {
     expect(appForPath(path)).toBe(app);
   });
 
-  test.each(["/", "/lobby", "/profile", "/profile/u-2", "/standby", "/office-calendar", "/radios", "/nowhere"])(
-    "%s stays outside the panel",
-    (path) => {
-      expect(appForPath(path)).toBeNull();
-    },
-  );
+  test.each(["/", "/lobby", "/standby", "/radios", "/nowhere"])("%s stays outside the panel", (path) => {
+    expect(appForPath(path)).toBeNull();
+  });
 
   test("every app's start page opens in that app", () => {
     for (const app of LOBBY_APPS) expect(appForPath(app.start)).toBe(app.id);

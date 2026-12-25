@@ -16,6 +16,8 @@ export function Moved({ to }: { to: string }) {
   const { search } = useLocation();
   const target = new URL(to, "https://plaza.invalid");
   const params = new URLSearchParams(search);
+  // A tab belongs to the page it was on; the new address names its own.
+  params.delete("tab");
   for (const [key, value] of target.searchParams) params.set(key, value);
   const query = params.toString();
   return <Navigate to={`${href(target.pathname)}${query ? `?${query}` : ""}`} replace />;

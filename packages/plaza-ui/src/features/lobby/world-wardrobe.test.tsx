@@ -169,13 +169,13 @@ test("the mirror tries things on without saving, then saves or reverts", async (
     React.createElement(MirrorPanel, { object: mirror, room: hall, onClose: () => {} }),
   );
   expect(buttonNamed(host, "Save")!.disabled).toBe(true);
-  await act(() => buttonNamed(host, "Cosy")!.click());
-  expect(host.textContent).toContain("Trying the Cosy look");
+  await act(() => buttonNamed(host, "Cozy")!.click());
+  expect(host.textContent).toContain("Trying the Cozy look");
   await act(() => void vi.advanceTimersByTime(400));
   expect(session.saveAvatar).not.toHaveBeenCalled();
   await act(() => buttonNamed(host, "Revert")!.click());
   expect(buttonNamed(host, "Save")!.disabled).toBe(true);
-  await act(() => buttonNamed(host, "Cosy")!.click());
+  await act(() => buttonNamed(host, "Cozy")!.click());
   await act(() => buttonNamed(host, "Save")!.click());
   await act(() => void vi.advanceTimersByTime(400));
   expect(session.saveAvatar).toHaveBeenCalledTimes(1);

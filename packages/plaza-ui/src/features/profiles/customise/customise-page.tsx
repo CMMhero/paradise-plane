@@ -3,6 +3,7 @@ import { Palette } from "lucide-react";
 import { Button } from "../../../components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "../../../components/ui/sheet";
 import { useFeatures } from "../../../hooks/use-features";
+import { scrollToTopOf } from "../../../lib/scroll-to-top-of";
 import { cn } from "../../../lib/utils";
 import { motionReduced } from "../../../standby/drag";
 import { ProfileCard } from "../profile-card";
@@ -54,8 +55,7 @@ export function CustomisableProfile({
 
   // The sheet takes the lower half of a phone: bring the header, which most styles change, into the half that is left.
   useEffect(() => {
-    if (open && !beside)
-      top.current?.scrollIntoView?.({ block: "start", behavior: motionReduced() ? "auto" : "smooth" });
+    if (open && !beside) scrollToTopOf(top.current, motionReduced() ? "auto" : "smooth");
   }, [open, beside]);
   // Closing gives the focus back to the button that opened it.
   useEffect(() => {

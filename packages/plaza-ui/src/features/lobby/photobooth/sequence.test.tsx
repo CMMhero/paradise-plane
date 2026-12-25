@@ -75,7 +75,7 @@ describe("capture sequence", () => {
     expect(cellCountdown(null)).toBeNull();
   });
 
-  test("shots map to cells; a missing still repeats its neighbour", () => {
+  test("shots map to cells; a missing still repeats its neighbor", () => {
     expect(cellOfShot(0, 3)).toBe(3);
     expect(cellOfShot(2, null)).toBe(2);
     expect(fillShots([null, "b", null, "d"], 4)).toEqual(["b", "b", "b", "d"]);

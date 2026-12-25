@@ -109,7 +109,7 @@ const person = ({ OpenProfile }: { OpenProfile: typeof import("./profile-popup")
   </OpenProfile>
 );
 
-test("a person is a real, labelled button that opens their profile in a popup, styled as they dress it", async () => {
+test("a person is a real, labeled button that opens their profile in a popup, styled as they dress it", async () => {
   const view = await render(person);
   const button = view.host.querySelector<HTMLButtonElement>('button[aria-label="Open Rina Wulandari\'s profile"]')!;
   expect(button.type).toBe("button");

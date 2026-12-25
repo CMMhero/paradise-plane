@@ -226,7 +226,6 @@ describe("arranging the bento", () => {
       "cards_owned",
       "achievements",
       "collection",
-      "cards",
       "trophies",
       "recent",
       "seasons",
@@ -273,15 +272,15 @@ describe("arranging the bento", () => {
   test("a resize snaps into the card's SECTION_SPANS range", () => {
     expect(resizeCard(blocks(), "achievements", 4).find((b) => b.key === "achievements")?.w).toBe(4);
     expect(resizeCard(blocks(), "achievements", 9).find((b) => b.key === "achievements")?.w).toBe(4);
-    // The card showcase is never narrower than two columns.
-    expect(resizeCard(blocks(), "cards", 1).find((b) => b.key === "cards")?.w).toBe(2);
+    // The heatmap is never narrower than two columns.
+    expect(resizeCard(blocks(), "heatmap", 1).find((b) => b.key === "heatmap")?.w).toBe(2);
   });
 
   test("a resize can set the height too, snapped into the card's row range; leaving it out keeps it", () => {
     const tall = resizeCard(blocks(), "links", 4, 3).find((b) => b.key === "links");
     expect(tall).toEqual({ key: "links", on: true, w: 4, h: 3 });
     expect(resizeCard(blocks(), "streak", 1, 4).find((b) => b.key === "streak")?.h).toBe(2);
-    expect(resizeCard(blocks(), "cards", 4, 1).find((b) => b.key === "cards")?.h).toBe(2);
+    expect(resizeCard(blocks(), "heatmap", 4, 1).find((b) => b.key === "heatmap")?.h).toBe(2);
     expect(resizeCard(blocks(), "links", 2).find((b) => b.key === "links")).not.toHaveProperty("h");
   });
 

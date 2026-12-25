@@ -56,7 +56,7 @@ describe("ItemPreview draws the real thing for each kind", () => {
     );
     expect(pack).toMatch(/tp-name">Ana Test<.*tp-title">Spare Gasket</);
   });
-  test("a preview has its own text colour, never the ink of the page around it", () => {
+  test("a preview has its own text color, never the ink of the page around it", () => {
     expect(html({ kind: "name_style", id: "none" })).toMatch(/data-testid="item-preview"[^>]*class="[^"]*text-primary/);
   });
   test("cover, medal and trophy", () => {
@@ -77,7 +77,7 @@ describe("ItemPreview draws the real thing for each kind", () => {
     expect(gone).not.toContain("data-card-thumb");
     expect(gone).toContain("data-card-back");
   });
-  test("locked: dimmed, grey, with a lock, but still drawn", () => {
+  test("locked: dimmed, gray, with a lock, but still drawn", () => {
     const out = html({ kind: "border", id: "flame" }, { locked: true });
     expect(out).toContain('data-locked="true"');
     expect(out).toContain("grayscale");

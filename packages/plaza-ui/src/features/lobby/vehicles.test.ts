@@ -1,4 +1,4 @@
-import { GARAGE_BLOCKS, isBlocked, roomById } from "@plaza/contracts";
+import { GARAGE_BLOCKS, isBlocked, roomById, SOLE } from "@plaza/contracts";
 import { describe, expect, test } from "vite-plus/test";
 import { receptionistPose } from "./reception-draw";
 import {
@@ -75,7 +75,7 @@ describe("the garage's deliveries", () => {
 
   test("parked vehicles stand on the room's blocks; the lane is the dock's keep-clear box", () => {
     const garage = roomById("garage");
-    for (const v of parkedVehicles(at(0))) expect(isBlocked(garage, { x: v.x, y: v.y - 10 }), v.id).toBe(true);
+    for (const v of parkedVehicles(at(0))) expect(isBlocked(garage, { x: v.x, y: v.y - SOLE - 4 }), v.id).toBe(true);
     const dock = GARAGE_BLOCKS[GARAGE_BLOCKS.length - 1]!;
     expect(LANE_Y).toBeGreaterThan(dock.y);
     expect(LANE_Y).toBeLessThanOrEqual(dock.y + dock.h);
@@ -97,6 +97,19 @@ describe("the receptionist", () => {
     expect(receptionistPose(11_000, [], false).facing).toBe("right");
     expect(receptionistPose(70, [{ x: 500, y: 340 }], false)).toMatchObject({ typing: false, facing: "left" });
     expect(receptionistPose(70, [{ x: 500, y: 340 }], true)).toMatchObject({ facing: "down", typing: false, wave: 0 });
+  });
+
+  test("has tea, writes and stretches in turn, one thing at a time, and leaves it at once for a visitor", () => {
+    const did = new Set<string>();
+    for (let now = 0; now < 56_000; now += 100) {
+      const pose = receptionistPose(now, [], false);
+      if (pose.act) {
+        did.add(pose.act);
+        expect(pose).toMatchObject({ typing: false, wave: 0, facing: "down" });
+      }
+      expect(receptionistPose(now, [{ x: 640, y: 330 }], false, 5_000).act).toBeNull();
+    }
+    expect([...did].sort()).toEqual(["stretch", "tea", "write"]);
   });
 
   test("she notices first, waves, then listens, and looks up at someone further off without stopping", () => {

@@ -163,6 +163,7 @@ function Play({ card }: { card: CardFor<"whats-that-part"> }) {
         {today.share && (
           <ResultDialog
             open={resultOpen}
+            won={today.status === "won"}
             onOpenChange={setResultOpen}
             title={today.status === "won" ? "Good eye" : "Tricky ones today"}
             summary={`${today.points} of ${PLENTY} points, ${today.rounds.filter((entry) => entry.points > 0).length} of ${PART_ROUNDS} named.`}
@@ -212,7 +213,7 @@ function Play({ card }: { card: CardFor<"whats-that-part"> }) {
         <div className="flex flex-col gap-3" role="status">
           <div className="flex items-baseline justify-between gap-3">
             <h2 className="text-18 font-semibold">{round.lesson.name}</h2>
-            <p className="shrink-0 text-14 font-semibold tabular-nums">
+            <p className="pz-pop shrink-0 text-14 font-semibold tabular-nums">
               {round.points > 0 ? `+${round.points}` : "Missed"}
             </p>
           </div>
@@ -250,6 +251,7 @@ function Play({ card }: { card: CardFor<"whats-that-part"> }) {
                       "h-14 w-full touch-manipulation rounded-xl px-2 text-14 leading-tight font-semibold whitespace-normal max-sm:h-14",
                       wrong && "line-through opacity-45",
                       shake === option && "pz-shake",
+                      move.isPending && move.variables.move.pick === option && "pz-sent",
                     )}
                   >
                     {option}
@@ -292,7 +294,13 @@ function Reviewed({ date, round }: { date: CardFor<"whats-that-part">["today"]["
 export function WhatsThatPartPage() {
   const { card, error, refetch } = useGame("whats-that-part");
   return (
-    <GamePageFrame title="What's That Part?" number={card?.today.number} error={error} onRetry={() => void refetch()}>
+    <GamePageFrame
+      game="whats-that-part"
+      title="What's That Part?"
+      number={card?.today.number}
+      error={error}
+      onRetry={() => void refetch()}
+    >
       {card && <Play key={card.today.date} card={card} />}
     </GamePageFrame>
   );

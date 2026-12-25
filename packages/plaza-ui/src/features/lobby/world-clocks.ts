@@ -32,7 +32,7 @@ export function clockSaying(at: Date): string {
   const sign = offset >= 0 ? "+" : "-";
   const hours = Math.floor(Math.abs(offset) / 60);
   const minutes = Math.abs(offset) % 60;
-  return `🕒 ${date}, ${two(at.getHours())}:${two(at.getMinutes())} · ${zone} (UTC${sign}${hours}${minutes ? `:${two(minutes)}` : ""})`;
+  return `${date}, ${two(at.getHours())}:${two(at.getMinutes())} · ${zone} (UTC${sign}${hours}${minutes ? `:${two(minutes)}` : ""})`;
 }
 
 /** Minutes worth a wish: 11:11, 22:22 and 12:34. */

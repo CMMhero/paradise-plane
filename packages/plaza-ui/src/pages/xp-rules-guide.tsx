@@ -78,6 +78,14 @@ export function XpRulesGuide() {
               twice pays nothing more. The same rule counts for old work and new work.
             </p>
           </Block>
+          <Block name="Approving">
+            <p>
+              Approving somebody else&apos;s item always gives XP, at least 1, also with one click and also when you
+              approve many in a row. A note on what you checked gives 10% of the item&apos;s weight, and a real review
+              first gives up to 17%. Sending an item back with a reason works the same way. You get it once per item,
+              and nothing for your own items.
+            </p>
+          </Block>
           <Block name="Level">
             <p>
               Work XP counts in full and game XP counts half. The first three finished items of a week add{" "}

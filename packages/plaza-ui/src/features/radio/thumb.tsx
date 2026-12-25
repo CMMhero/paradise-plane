@@ -1,9 +1,10 @@
 import { Music, Radio } from "lucide-react";
 import { cn } from "../../lib/utils";
+import { StationSign } from "./station-sign";
 
 /**
  * A track's cover. Decorative: the title next to it says what it is. Without a cover, a live item
- * shows its station's emoji or a radio icon, and a song shows a note.
+ * shows its station's sign or a radio icon, and a song shows a note.
  */
 export function Thumb({
   url,
@@ -32,7 +33,9 @@ export function Thumb({
       aria-hidden
     >
       {emoji ? (
-        <span className="text-18 leading-none">{emoji}</span>
+        <span className="text-18 leading-none">
+          <StationSign emoji={emoji} className="size-5" />
+        </span>
       ) : live ? (
         <Radio className="size-4" />
       ) : (

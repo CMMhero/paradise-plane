@@ -1,12 +1,11 @@
 import type { LobbyRoomDef, RoomObject } from "@plaza/contracts";
 import { extinguisher } from "./prop-appliances";
 import { boxStack, folderPile, indexDesk, shelvingRails, steelTable } from "./prop-store";
-import { taskChair } from "./prop-seats";
 import { airCon, certificate, millPicture, notice } from "./prop-walls";
 import { type Paint } from "./room-art-kit";
 
 /**
- * The archive's still art (v2.35), after the office's real archive (CCTV channel 12): grey mobile
+ * The archive's still art (v2.35), after the office's real archive: gray mobile
  * compact shelving on floor rails, stacks of kraft archive boxes with white labels, red and blue
  * lever-arch folders on a table, an orange chair and the index desk with its card drawers. The
  * shelving units move (they are cranked open), so they are drawn live in annex-draw.ts; this file
@@ -14,7 +13,6 @@ import { type Paint } from "./room-art-kit";
  * off the bank) and everything that stays put.
  */
 
-const ORANGE_CHAIR = { fabric: "#ee8a3c", frame: "#3a3f47" };
 export const FOLDER_RED = "#c8433b";
 export const FOLDER_BLUE = "#2f5fa3";
 
@@ -58,9 +56,6 @@ export function paintArchive(p: Paint, room: LobbyRoomDef) {
     [760, 602, 3, 29],
   ] as const)
     folderPile(p, fx, fy, n, seed, [FOLDER_RED, FOLDER_BLUE]);
-  // The orange chair from the archive photo.
-  p.contact(836, 622, 15, 5, 0.3);
-  taskChair(p, 836, 604, "left", ORANGE_CHAIR, "body");
 
   indexDesk(p, 820, 200, 150);
 }

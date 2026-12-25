@@ -13,7 +13,7 @@ import { appForPath, lobbyApp, type LobbyAppId } from "./lobby-apps";
 export type LobbyAppPanelProps = {
   /** The app to show. Changing it opens that app's start page, unless the panel already shows that app. */
   app: LobbyAppId;
-  /** A Plaza path to open (`/games?tab=sap-lab`). Used only when it belongs to `app`. */
+  /** A Plaza path to open (`/arena?tab=xp`). Used only when it belongs to `app`. */
   path?: string;
   onClose: () => void;
   /** A link inside moved the panel to another app. */

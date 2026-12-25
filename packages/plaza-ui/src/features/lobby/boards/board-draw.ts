@@ -2,6 +2,8 @@ import type { FocusMe, RoomObject } from "@plaza/contracts";
 import { fullDate } from "../../common/time";
 import { FOCUS_KEY, focusQueries } from "../../focus/use-focus";
 import { canvasFont, FALLBACK_FONT, fontFamilyOf } from "../lobby-font";
+import { drawIdleScreen } from "../screen-idle";
+import { playFrame } from "../world-play";
 import { boardFeed, type BoardKey, type BoardSlot } from "./board-feed";
 import { changelogSeen, isUnseen, releaseDay, topLines } from "./changelog-format";
 import {
@@ -132,6 +134,13 @@ function stateOf<K extends BoardKey>(
   return true;
 }
 
+/** No host feeds this board (Plaza on its own): its screen is off, and idles like the TVs. */
+function idles(ctx: Ctx, r: Rect, key: BoardKey, now: number): boolean {
+  if (boardFeed.peek(key).status !== "off") return false;
+  drawIdleScreen(ctx, r, now, playFrame()?.reducedMotion ?? false);
+  return true;
+}
+
 function glass(ctx: Ctx, r: Rect) {
   ctx.fillStyle = GLASS;
   ctx.fillRect(r.x, r.y, r.w, r.h);
@@ -213,12 +222,12 @@ export function drawClock(ctx: Ctx, o: RoomObject, now: number) {
     text(ctx, "Focus is off", r.x + r.w / 2, y, px, GLASS_DIM, 600, r.w - pad * 2, "center");
   } else if (face) {
     const colour = face.phase === "break" ? "#7ee0ff" : ACCENT;
-    text(ctx, `🍅 ${face.label}`, r.x + pad, y, px, colour, 700, r.w * 0.5);
+    text(ctx, face.label, r.x + pad, y, px, colour, 700, r.w * 0.5);
     const big = r.h * 0.2;
     const at = strip.y + (strip.h - big) / 2;
     text(ctx, face.time, r.x + r.w - pad, at, big, face.running ? GLASS_TEXT : GLASS_DIM, 700, r.w * 0.42, "right");
   } else if (cached || slot.data) {
-    text(ctx, "🍅 Tap to focus", r.x + r.w / 2, y, px, GLASS_DIM, 700, r.w - pad * 2, "center");
+    text(ctx, "Tap to focus", r.x + r.w / 2, y, px, GLASS_DIM, 700, r.w - pad * 2, "center");
   } else {
     skeleton(ctx, strip, now, GLASS_DIM, 1);
   }
@@ -236,6 +245,7 @@ const clockOf = (date: Date) => clockFormat.format(date);
 export function drawLeaderboard(ctx: Ctx, o: RoomObject, now: number) {
   const r = screenArea(o);
   clip(ctx, r);
+  if (idles(ctx, r, "leaderboard", now)) return;
   glass(ctx, r);
   const head = r.h * 0.17;
   text(ctx, "This season", r.x + 6, r.y + 4, head, ACCENT, 700, r.w - 12);
@@ -276,9 +286,10 @@ export function drawLeaderboard(ctx: Ctx, o: RoomObject, now: number) {
 export function drawAnnouncementsScreen(ctx: Ctx, o: RoomObject, now: number) {
   const r = screenArea(o);
   clip(ctx, r);
+  if (idles(ctx, r, "announcements", now)) return;
   glass(ctx, r);
   const head = r.h * 0.17;
-  text(ctx, "📣 Announcements", r.x + 6, r.y + 4, head, ACCENT, 700, r.w - 12);
+  text(ctx, "Announcements", r.x + 6, r.y + 4, head, ACCENT, 700, r.w - 12);
   const body = { x: r.x, y: r.y + head + 6, w: r.w, h: r.h - head - 8 };
   const slot = boardFeed.read("announcements");
   if (stateOf(ctx, body, slot, now, GLASS_DIM, "No announcements here")) return;
@@ -345,7 +356,7 @@ export function drawMyWork(ctx: Ctx, o: RoomObject, now: number) {
   if (urgent > 0) text(ctx, `${urgent} due`, r.x + r.w - 4, r.y + 3, head, "#a3121f", 700, r.w * 0.35, "right");
   const body = { x: r.x, y: r.y + head + 4, w: r.w, h: r.h - head - 4 };
   if (items.length === 0) {
-    notice(ctx, body, "All clear 🎉", "#3b2610");
+    notice(ctx, body, "All clear", "#3b2610");
     return;
   }
   paintNotes(
@@ -410,7 +421,7 @@ export function drawQuickLinks(ctx: Ctx, o: RoomObject, now: number) {
   paintNotes(
     ctx,
     r,
-    links.map((link, i) => ({ paper: paperAt(i), title: `🔗 ${link.title}`, body: linkHost(link.url) })),
+    links.map((link, i) => ({ paper: paperAt(i), title: link.title, body: linkHost(link.url) })),
   );
 }
 
@@ -421,18 +432,13 @@ export function drawQuickLinks(ctx: Ctx, o: RoomObject, now: number) {
 export function drawChangelogScreen(ctx: Ctx, o: RoomObject, now: number) {
   const r = screenArea(o);
   clip(ctx, r);
-  // No host serves release notes (Plaza on its own): the screen stays dark, like a switched-off one.
-  if (boardFeed.peek("changelog").status === "off") {
-    ctx.fillStyle = "#0b1118";
-    ctx.fillRect(r.x, r.y, r.w, r.h);
-    return;
-  }
+  if (idles(ctx, r, "changelog", now)) return;
   glass(ctx, r);
   const head = r.h * 0.14;
   const slot = boardFeed.read("changelog");
   const latest = slot.data?.[0];
   const fresh = !!latest && isUnseen(latest.version, changelogSeen.read(boardFeed.account()));
-  text(ctx, "✨ What's new", r.x + 6, r.y + 4, head, ACCENT, 700, r.w - 12 - (fresh ? 34 : 0));
+  text(ctx, "What's new", r.x + 6, r.y + 4, head, ACCENT, 700, r.w - 12 - (fresh ? 34 : 0));
   const body = { x: r.x, y: r.y + head + 8, w: r.w, h: r.h - head - 10 };
   if (stateOf(ctx, body, slot, now, GLASS_DIM, "")) return;
   if (!latest) {

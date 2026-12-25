@@ -147,73 +147,30 @@
     0 -2px 0 rgba(0, 0, 0, 0.35),
     0 -4px 8px rgba(0, 0, 0, 0.25);
 }
-.tcg-pk-mark {
-  display: block;
-  flex: none;
-  width: 4.6cqw;
-  filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.4));
-}
-.tcg-pk-brand {
-  position: absolute;
-  /* Under the tear line (11%), so the dashed guide never runs through it. */
-  top: 13cqh;
-  left: 4cqw;
-  right: 4cqw;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 1.4cqw;
-  z-index: 1;
-  color: var(--pk-title);
-  white-space: nowrap;
-  overflow: hidden;
-}
-.tcg-pk-brand b {
-  font: 800 3.2cqw/1 var(--tcg-sans);
-  letter-spacing: 0.12em;
-}
-.tcg-pk-brand small {
-  font: 700 2.6cqw/1 var(--tcg-sans);
-  letter-spacing: 0.12em;
-}
-.tcg-pk-mark svg {
-  width: 100%;
-  height: auto;
-  display: block;
-}
-/* The words: the name in the tier's metal, then the tier and the count. Nothing else is printed. */
-.tcg-pk-words {
+/* The set's name is part of the picture; tier and count share the one line between it and the crimp. */
+.tcg-pk-count {
   position: absolute;
   z-index: 3;
-  left: 8cqw;
-  right: 8cqw;
-  top: 124cqw;
-  display: grid;
-  justify-items: center;
-  gap: 2.6cqw;
-  text-align: center;
+  left: 4cqw;
+  right: 4cqw;
+  bottom: calc(7cqh + 2.4cqw);
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 2.4cqw;
+  white-space: nowrap;
+  text-shadow: 0 0.4cqw 0.9cqw rgb(0 0 0 / 0.75);
+}
+.tcg-pk-count em {
+  font: 800 6cqw/1 var(--tcg-cond);
+  font-style: normal;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
   color: var(--pk-title);
 }
-.tcg-pk-words b {
-  font: 800 16cqw/1 var(--tcg-cond);
-  letter-spacing: 0.02em;
-  white-space: nowrap;
-  text-shadow: 0 0.5cqw 0 rgb(0 0 0 / 0.6);
-}
-.tcg-pk-words em {
-  font: 700 6.4cqw/1 var(--tcg-cond);
-  font-style: normal;
-  letter-spacing: 0.3em;
-  text-indent: 0.3em;
-  text-transform: uppercase;
-  color: transparent;
-  background: var(--pk-metal);
-  -webkit-background-clip: text;
-  background-clip: text;
-}
-.tcg-pk-words small {
-  font: 600 5.4cqw/1 var(--tcg-sans);
-  color: rgb(255 255 255 / 0.82);
+.tcg-pk-count small {
+  font: 600 5cqw/1 var(--tcg-sans);
+  color: rgb(255 255 255 / 0.86);
 }
 .tcg-note {
   display: block;
@@ -748,7 +705,6 @@
   --pk-metal: linear-gradient(115deg, #c99b4a, #fff6dd 26%, #e0b76a 48%, #fffaf0 72%, #cfa355);
   --pk-title: #fff3d2;
   --pk-glow: rgba(255, 214, 130, 0.6);
-  --pk-accent: #17070a;
   --pk-in: 1.5s;
   --pk-from: 0.4;
   --pk-over: 1.14;
@@ -764,7 +720,6 @@
   --pk-metal: linear-gradient(115deg, #8d99a8, #f4f7fb 30%, #9fabbb 52%, #e3e9f1 74%, #8794a4);
   --pk-title: #ffe9f3;
   --pk-glow: rgba(220, 100, 160, 0.4);
-  --pk-accent: #8f2a63;
 }
 .tcg-pack[data-kind="gadget"],
 .pk-mini[data-kind="gadget"] {
@@ -772,7 +727,6 @@
   --pk-metal: linear-gradient(115deg, #8d99a8, #f4f7fb 30%, #9fabbb 52%, #e3e9f1 74%, #8794a4);
   --pk-title: #e6fbfb;
   --pk-glow: rgba(70, 180, 190, 0.4);
-  --pk-accent: #14737a;
 }
 .tcg-pack[data-kind="style"],
 .pk-mini[data-kind="style"] {
@@ -780,14 +734,6 @@
   --pk-metal: linear-gradient(115deg, #8d99a8, #f4f7fb 30%, #9fabbb 52%, #e3e9f1 74%, #8794a4);
   --pk-title: #fff0dc;
   --pk-glow: rgba(220, 150, 70, 0.4);
-  --pk-accent: #a5570f;
-}
-.tcg-pk-crest {
-  display: block;
-}
-/* From gold up the light crosses the engraving by itself. */
-.tcg-pack:is([data-tier="3"], [data-tier="4"], [data-tier="5"]):not(.tcg-ripped) .pkc-lines {
-  animation: tcg-sheen 4.2s ease-in-out infinite;
 }
 .tcg-pack:not(.tcg-ripped) .tcg-tilt {
   animation: tcg-pkIn var(--pk-in) cubic-bezier(0.16, 1, 0.3, 1) both;
@@ -882,7 +828,7 @@
   content: "";
   position: absolute;
   inset: 0;
-  z-index: -1;
+  z-index: 3;
   background:
     linear-gradient(90deg, rgba(0, 0, 0, 0.4), transparent 9%, transparent 91%, rgba(0, 0, 0, 0.4)),
     linear-gradient(115deg, transparent 38%, rgba(255, 255, 255, 0.07) 50%, transparent 62%);
@@ -892,7 +838,7 @@
   content: "";
   position: absolute;
   inset: 0;
-  z-index: -1;
+  z-index: 3;
   background:
     linear-gradient(rgba(0, 0, 0, 0.35), rgba(0, 0, 0, 0.35)) 0 7% / 100% 1px no-repeat,
     linear-gradient(rgba(0, 0, 0, 0.35), rgba(0, 0, 0, 0.35)) 0 93% / 100% 1px no-repeat,
@@ -903,37 +849,16 @@
     var(--pk-metal) top / 100% 7% no-repeat,
     var(--pk-metal) bottom / 100% 7% no-repeat;
 }
-/* The words fill the foot of the plate. The page beside a very small pack writes its count, so there the name has it all. */
-.pk-mini-words {
+/* Only on a mini shown large; in a list the page beside it writes the size. */
+.pk-mini-count {
   position: absolute;
   z-index: 4;
-  left: 5cqw;
-  right: 5cqw;
-  top: 111cqw;
-  bottom: 16cqw;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 3cqw;
-}
-.pk-mini-words b {
-  display: grid;
-  font: 800 19cqw/0.95 var(--tcg-cond, "Barlow Condensed", "Arial Narrow", sans-serif);
-  letter-spacing: 0.01em;
+  inset: auto 4cqw 15.4cqw;
+  font: 700 6.6cqw/1 var(--tcg-cond, "Barlow Condensed", "Arial Narrow", sans-serif);
+  letter-spacing: 0.04em;
   white-space: nowrap;
-  color: var(--pk-title);
-}
-.pk-mini-words small {
-  font: 700 12.5cqw/1 var(--tcg-cond, "Barlow Condensed", "Arial Narrow", sans-serif);
-  letter-spacing: 0.02em;
-  white-space: nowrap;
-  color: rgb(255 255 255 / 0.85);
-}
-@container (max-width: 70px) {
-  .pk-mini-words small {
-    display: none;
-  }
+  color: rgb(255 255 255 / 0.9);
+  text-shadow: 0 0.4cqw 0.9cqw rgb(0 0 0 / 0.8);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -941,16 +866,10 @@
     animation: none !important;
     filter: drop-shadow(0 0 var(--pk-rest) var(--pk-glow));
   }
-  .tcg-pack .pkc-lines {
-    animation: none !important;
-  }
 }
 :root[data-gerak="kurangi"] .tcg-pack:not(.tcg-ripped) .tcg-tilt {
   animation: none !important;
   filter: drop-shadow(0 0 var(--pk-rest) var(--pk-glow));
-}
-:root[data-gerak="kurangi"] .tcg-pack .pkc-lines {
-  animation: none !important;
 }
 
 /* The flip from the back (2.44): a flash on the face as it turns up, stronger for rarer cards. */

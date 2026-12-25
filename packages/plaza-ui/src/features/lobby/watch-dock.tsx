@@ -43,10 +43,7 @@ export function WatchDock({
       style={{ bottom }}
     >
       <div className="flex items-center gap-1">
-        <p className="min-w-0 flex-1 truncate text-12 font-medium">
-          <span aria-hidden>📺 </span>
-          {current?.title ?? "Watching together"}
-        </p>
+        <p className="min-w-0 flex-1 truncate text-12 font-medium">{current?.title ?? "Watching together"}</p>
         <Hint label="Open the Watch panel">
           <Button
             variant="ghost"

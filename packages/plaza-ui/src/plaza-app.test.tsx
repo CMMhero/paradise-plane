@@ -39,8 +39,8 @@ beforeAll(async () => {
   await Promise.all([import("react-dom/client"), import("react-router"), import("./index")]);
   // The pages, the Collection and the lobby are chunks of their own (plaza-routes.tsx, plaza-app.tsx).
   const routes = await import("./plaza-routes");
-  await Promise.all([routes.loadPages(), routes.loadCollection(), import("./features/lobby")]);
-}, 60_000);
+  await Promise.all([routes.loadPages(), routes.loadCollection(), routes.loadGames(), import("./features/lobby")]);
+}, 120_000);
 afterAll(() => window.close());
 
 async function render(path: string, features?: string[], hostWidgets?: import("./host-widgets").HostWidgets) {
@@ -136,11 +136,19 @@ describe("PlazaApp under React 18", () => {
     await audit.unmount();
   });
 
-  test("routes SAP Lab: the home page and a practice track, calling the API with the Space token", async () => {
+  test("the Daily SAP is one of the games, with practice under it and on its own page, calling the API with the Space token", async () => {
+    requests.length = 0;
+    const games = await render("/acme/plaza/games");
+    expect(games.container.querySelector("h1")?.textContent).toBe("Games");
+    expect(games.container.querySelectorAll('[role="tab"]')).toHaveLength(0);
+    expect(requests.some((r) => r.url === "/plaza/api/sap-lab/daily")).toBe(true);
+    await games.unmount();
+
     requests.length = 0;
     const home = await render("/acme/plaza/games?tab=sap-lab");
-    expect(home.container.querySelector("h1")?.textContent).toBe("Games");
-    expect(home.container.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe("SAP Lab");
+    expect(home.where()).toBe("/acme/plaza/sap-lab/daily");
+    expect(home.container.querySelector("h1")?.textContent).toContain("Daily SAP");
+    expect(home.container.textContent).toContain("Practice by track");
     expect(requests.some((r) => r.url === "/plaza/api/sap-lab/daily" && r.authorization === "Bearer space-token")).toBe(
       true,
     );
@@ -157,7 +165,7 @@ describe("PlazaApp under React 18", () => {
     const cases: [string, string][] = [
       ["/acme/plaza/xp", "/acme/plaza/arena?tab=xp"],
       ["/acme/plaza/leaderboard", "/acme/plaza/arena?tab=leaderboard"],
-      ["/acme/plaza/sap-lab", "/acme/plaza/games?tab=sap-lab"],
+      ["/acme/plaza/sap-lab", "/acme/plaza/sap-lab/daily"],
       ["/acme/plaza/notes", "/acme/plaza/focus"],
       ["/acme/plaza/standby/devices", "/acme/plaza/display"],
       // The Arena's Achievements tab moved into the Collection's Awards (2.41.4).

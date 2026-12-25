@@ -137,7 +137,8 @@
 /* Cloud: lumps along every side, two puffs for a tail. The frame's colours are the palette's. */
 .pz-bubble--cloud {
   margin: 0.4rem;
-  max-width: calc(100% - 0.8rem);
+  /* The extra pixel: as wide as its words, rounding would otherwise break the last one off. */
+  max-width: calc(100% - 0.8rem + 1px);
   padding: 0.3rem 0.65rem;
   border: 1px solid transparent;
   border-radius: 0;
@@ -162,7 +163,7 @@
 /* Comic burst: teeth all round, print dots in the corner, a red shadow. The frame's colours are the palette's. */
 .pz-bubble--comic {
   margin: 0.45rem;
-  max-width: calc(100% - 0.9rem);
+  max-width: calc(100% - 0.9rem + 1px);
   padding: 0.35rem 0.65rem;
   border: 1px solid transparent;
   border-radius: 0;
@@ -206,7 +207,7 @@
 /* Pixel: square steps at every corner, a shaded inner edge. */
 .pz-bubble--pixel {
   margin: 3px;
-  max-width: calc(100% - 6px);
+  max-width: calc(100% - 6px + 1px);
   border: 0;
   border-radius: 0;
   font-family: ui-monospace, "Cascadia Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;

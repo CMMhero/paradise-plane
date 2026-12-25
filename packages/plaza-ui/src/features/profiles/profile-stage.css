@@ -5,18 +5,25 @@
  * as it does without a background. `data-stage` is doubled to win over the body's own tray.
  */
 .pz-profile-stage {
+  --pz-round: 0.875rem;
   --pz-gap: 0.75rem;
   --pz-rim: 0.625rem;
 }
 @media (min-width: 40rem) {
   .pz-profile-stage {
-    --pz-gap: 1rem;
+    --pz-round: 1rem;
+    --pz-gap: 0.875rem;
     --pz-rim: 0.75rem;
   }
 }
 /* No frame: the rim is one more gap. */
 .pz-profile-stage:not(:has(> .pz-card)) {
   --pz-rim: var(--pz-gap);
+}
+
+/* With a frame and no background the body fills the frame to its edge, so its corners are the plates' own. */
+[data-framed]:not([data-stage]) {
+  padding: 0;
 }
 
 [data-stage][data-stage] {
@@ -26,6 +33,7 @@
   box-shadow: none;
 }
 [data-stage][data-stage] [data-plate] {
+  border-radius: var(--pz-inner);
   background-color: var(--bg-layer-1);
   border-color: transparent;
   box-shadow:

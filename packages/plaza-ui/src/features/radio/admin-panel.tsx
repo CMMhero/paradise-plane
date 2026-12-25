@@ -7,6 +7,7 @@ import {
   type RadioSnapshot,
   type StationPatch,
 } from "@plaza/contracts";
+import { StationSign } from "./station-sign";
 import { Power, Trash2 } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 import { Button } from "../../components/ui/button";
@@ -264,7 +265,7 @@ function PresetRow({ preset }: { preset: RadioPreset }) {
     <li className="flex flex-col gap-2 rounded-lg bg-layer-2 p-2.5">
       <div className="flex items-center gap-2">
         <span aria-hidden className="grid size-8 shrink-0 place-items-center text-18">
-          {preset.emoji ?? "📻"}
+          <StationSign emoji={preset.emoji} className="size-5" />
         </span>
         <span className="min-w-0 flex-1 text-14">
           <span className="block truncate font-medium">{preset.name}</span>

@@ -20,3 +20,5 @@ export {
 } from "./components/ui/dropdown-menu";
 export { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "./components/ui/sheet";
 export { clearStandbyCache } from "./standby/api";
+export { useAppBackground, useFollowStyleChanges } from "./hooks/use-app-background";
+export { AppBackdrop } from "./components/cosmetics";

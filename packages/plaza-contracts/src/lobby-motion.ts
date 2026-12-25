@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { LobbyFacing, LobbyRoomDef } from "./lobby.ts";
+import { paceAt, type Flight } from "./lobby-stairs.ts";
 
 /**
  * How a character walks, shared by the browser and the server so both arrive at the same place.
@@ -43,7 +44,10 @@ export type LobbyInput = z.infer<typeof LobbyInput>;
 /** A rectangle of floor a character's centre may not enter (a pond, a rack), in lobby units. */
 export type WalkBlock = { x: number; y: number; w: number; h: number };
 
-type Walk = Pick<LobbyRoomDef, "walk"> & { blocks?: readonly WalkBlock[] };
+/** How far under a person's centre their soles are. */
+export const SOLE = 17;
+
+type Walk = Pick<LobbyRoomDef, "walk"> & { blocks?: readonly WalkBlock[]; flights?: readonly Flight[] };
 
 export const clampToWalk = ({ walk }: Walk, { x, y }: Point): Point => ({
   x: Math.min(walk.maxX, Math.max(walk.minX, x)),
@@ -54,17 +58,28 @@ export const clampToWalk = ({ walk }: Walk, { x, y }: Point): Point => ({
 export const isBlocked = ({ blocks }: Walk, p: Point): boolean =>
   blocks?.some((b) => p.x > b.x && p.x < b.x + b.w && p.y > b.y && p.y < b.y + b.h) ?? false;
 
+/** Whether every block over `next` is over `pos` too: moving there enters nothing new. */
+const entersNone = ({ blocks }: Walk, pos: Point, next: Point): boolean =>
+  !blocks?.some(
+    (b) =>
+      next.x > b.x &&
+      next.x < b.x + b.w &&
+      next.y > b.y &&
+      next.y < b.y + b.h &&
+      !(pos.x > b.x && pos.x < b.x + b.w && pos.y > b.y && pos.y < b.y + b.h),
+  );
+
 /**
- * The move from `pos` to `next`, kept out of blocks: whole if `next` is free, else sliding along
- * the block on one axis, else standing still. Someone already inside a block (a layout change) may
- * walk out freely. Both sides run it, so they agree.
+ * The move from `pos` to `next`, kept out of blocks: whole if it enters none, else sliding along
+ * the block on one axis, else standing still. Someone inside a block (getting up from a sofa, a layout
+ * change) walks out of it freely, but not on into the next one. Both sides run it, so they agree.
  */
 function slide(room: Walk, pos: Point, next: Point): Point {
-  if (!room.blocks?.length || !isBlocked(room, next) || isBlocked(room, pos)) return next;
+  if (!room.blocks?.length || entersNone(room, pos, next)) return next;
   const alongX = { x: next.x, y: pos.y };
-  if (!isBlocked(room, alongX)) return alongX;
+  if (entersNone(room, pos, alongX)) return alongX;
   const alongY = { x: pos.x, y: next.y };
-  return isBlocked(room, alongY) ? pos : alongY;
+  return entersNone(room, pos, alongY) ? alongY : pos;
 }
 
 /**
@@ -108,10 +123,10 @@ function move(room: Walk, pos: Point, reach: number, toward: { by: Point } | { g
       y: from.y + ((toward.goal.y - from.y) / distance) * length,
     });
   };
-  if (!room.blocks?.length) return next(pos, 1);
+  if (!room.blocks?.length && !room.flights?.length) return next(pos, 1);
   const pieces = Math.max(1, Math.ceil(reach / BLOCK_STEP));
   let at = pos;
-  for (let i = 0; i < pieces; i++) at = slide(room, at, next(at, 1 / pieces));
+  for (let i = 0; i < pieces; i++) at = slide(room, at, next(at, paceAt(room, at) / pieces));
   return at;
 }
 
@@ -123,6 +138,42 @@ export function stepMotion(room: Walk, pos: Point, step: MotionStep, ms: number 
   if (length === 0) return pos;
   const k = reach / Math.max(1, length);
   return move(room, pos, reach, { by: { x: step.dx * k, y: step.dy * k } });
+}
+
+/**
+ * Where somebody at `from` gets who goes for `to` in a straight line: kept out of everything solid like a walk, then
+ * on along what stopped them until they are level with it. For a body drawn a step off its place (reaching for
+ * something, going round somebody).
+ */
+export function slideTo({ walk, blocks }: Walk, from: Point, to: Point): Point {
+  const room = { walk, blocks };
+  const goal = clampToWalk(room, to);
+  let at = from;
+  for (const next of [goal, { x: goal.x, y: null }, { x: null, y: goal.y }]) {
+    const { x, y } = { x: next.x ?? at.x, y: next.y ?? at.y };
+    if (x !== at.x || y !== at.y) at = move(room, at, Math.hypot(x - at.x, y - at.y), { goal: { x, y } });
+  }
+  return at;
+}
+
+const underfoot = new WeakMap<object, readonly WalkBlock[]>();
+/**
+ * What is solid to whoever's place is where their feet are, not their middle: the animals and the robots. A room's
+ * `blocks` are for people, `SOLE` higher up.
+ */
+export function blocksUnderfoot(room: { blocks?: readonly WalkBlock[] }): readonly WalkBlock[] {
+  const { blocks } = room;
+  if (!blocks) return [];
+  let found = underfoot.get(blocks);
+  if (!found) underfoot.set(blocks, (found = blocks.map((b) => ({ ...b, y: b.y + SOLE }))));
+  return found;
+}
+const feetRooms = new WeakMap<LobbyRoomDef, LobbyRoomDef>();
+/** `room` as those walk it (`blocksUnderfoot`). */
+export function forFeet(room: LobbyRoomDef): LobbyRoomDef {
+  let found = feetRooms.get(room);
+  if (!found) feetRooms.set(room, (found = { ...room, blocks: blocksUnderfoot(room) }));
+  return found;
 }
 
 /** Total walking time of some steps. */

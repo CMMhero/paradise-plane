@@ -3,6 +3,7 @@ import { celShade } from "./cel";
 import { paintParadiseMark } from "./paradise-mark.ts";
 import { CHROME, EDGE, IRON, RUBBER, glint, rod, slab, under } from "./prop-kit";
 import { rgba, shade, stamp, type Paint } from "./room-art-kit";
+import { wear } from "./room-surface";
 import {
   AXLES,
   CAR,
@@ -72,12 +73,12 @@ export function scooterRow(p: Paint, x: number, y: number, count: number, step: 
 }
 
 /** The warehouse's forklift, parked with its forks down, its middle on (`x`, `y`). */
-export function stillForklift(p: Paint, x: number, y: number) {
+export function stillForklift(p: Paint, x: number, y: number, colour = YELLOW) {
   const at = placed(p, x, y, 0.92);
   p.shadow(x - 50, y - 96, 84, 96, 14);
   p.contact(x - 6, y, 52, 8, 0.36);
   p.contact(x + 54, y - 1, 20, 4, 0.22);
-  if (!p.rich) return p.box(x - 48, y - 60, 76, 60, YELLOW);
+  if (!p.rich) return p.box(x - 48, y - 60, 76, 60, colour);
   const { wheels, r, look } = AXLES.forklift;
   forkliftUnder(at);
   for (const wx of wheels) {
@@ -85,8 +86,8 @@ export function stillForklift(p: Paint, x: number, y: number) {
     paintTyre(wheel, r, look);
     paintRim(wheel, r, look);
   }
-  forkliftBody(at, YELLOW);
-  paintParadiseMark(at, -9, -21, 9, "#2b3038", "#efbb2c");
+  forkliftBody(at, colour);
+  paintParadiseMark(at, -9, -21, 9, "#2b3038", colour);
   forkliftForks(placed(at, 0, -6));
   forkliftMast(at);
 }
@@ -103,15 +104,16 @@ function bayFloor(p: Paint, f: { x: number; y: number; w: number; h: number }, c
   p.stroke(line, 3, (c) => c.roundRect(f.x + 4, f.y + 4, f.w - 8, f.h - 8, 3));
 }
 
-/** The charging bay's floor: a green wash over the concrete, lined in white, with a lightning bolt where the car's nose points. */
+/** The charging bay's floor: solid blue between yellow lines, with a lightning bolt over the car. */
 function chargeFloor(p: Paint) {
   const { floor, car } = charge;
-  p.rect(floor.x, floor.y, floor.w, floor.h, "rgba(52,152,112,0.3)");
-  if (p.rich) p.stroke("#efece2", 4, (c) => c.roundRect(floor.x + 2, floor.y + 2, floor.w - 4, floor.h - 4, 3));
+  p.rect(floor.x, floor.y, floor.w, floor.h, "#2f7fc4");
+  wear(p, floor, "#7f9fb8", 77, 1);
+  if (p.rich) p.stroke("#e9b824", 4, (c) => c.rect(floor.x + 2, floor.y + 2, floor.w - 4, floor.h - 4));
   if (!p.rich) return;
   const x = car.x - 4;
   const y = floor.y + 32;
-  p.ellipse(x, y, 19, 11.6, "#3f9c78");
+  p.ellipse(x, y, 19, 11.6, "#2569a8");
   p.shape({ x: x - 9, y: y - 10, w: 18, h: 20 }, "#e6f3ec", (c) => {
     c.moveTo(x + 4, y - 9);
     c.lineTo(x - 8, y + 1.6);

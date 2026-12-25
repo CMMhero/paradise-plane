@@ -1,6 +1,7 @@
 import type { RoomObject } from "@plaza/contracts";
 import { celShade } from "./cel";
-import { flatPanel, keyboard, mouse, openLaptop } from "./prop-desk";
+import { flatPanel, keyboard, laptopBack, mouse, openLaptop } from "./prop-desk";
+import { facesAway } from "./desk-side";
 import { drawerCabinet, packCrate, trophyCase } from "./prop-store";
 import { punchbag, pullup, treadmill, yoga } from "./prop-gym";
 import { bookcase } from "./prop-appliances";
@@ -17,6 +18,7 @@ import {
   wallScreen,
   whiteboard,
 } from "./prop-walls";
+import { ACCESS_ART } from "./prop-access";
 import { receptionDesk } from "./prop-reception";
 import { shade, type Fill, type Paint, type Radius } from "./room-art-kit";
 import { UPSTAIRS_THINGS } from "./room-art-upstairs";
@@ -333,8 +335,10 @@ const globe: Painter = (p, { x, y, w, h }) => {
   p.stroke("#c9a227", 1.1, (c) => c.arc(cx, y + h / 2 - 3, 8.2, Math.PI * 0.6, Math.PI * 2.4));
 };
 
-const laptop: Painter = (p, { x, y, w, h }) => {
+const laptop: Painter = (p, o) => {
+  const { x, y, w, h } = o;
   p.contact(x + w / 2, y + h, w * 0.6, 2.5, 0.32);
+  if (facesAway(o)) return laptopBack(p, x, y, w, h);
   // Its screen is drawn live (laptop-draw.ts).
   openLaptop(p, x, y, w, h, null);
 };
@@ -342,14 +346,17 @@ const laptop: Painter = (p, { x, y, w, h }) => {
 /** Its flag is drawn live. */
 const mailbox: Painter = (p, o) => letterBox(p, o);
 
-const inbox: Painter = (p, { x, y, w, h }) => {
+const inbox: Painter = (p, o) => {
+  const { x, y, w, h } = o;
   p.contact(x + w / 2, y + h, w * 0.6, 2.5, 0.32);
   // Two stacked wire trays with paper in them.
   p.box(x, y + h - 6, w, 6, v(WOOD_LIGHT, WOOD_DARK), 1.5);
   p.box(x + 1.5, y + 2, w - 3, 4, v("#ffffff", "#eef3f8"), 0.8);
   p.box(x + 2, y + 5, w - 4, 3, v("#f8f5ee", "#e4ddd0"), 0.8);
   p.box(x, y + 8, w, h - 12, v("#a5b0bc", "#7d8894"), 1.5);
-  p.box(x + 2, y + 10, w - 4, 1.4, dark(0.4), 0.7);
+  // The slot they take their mail out of is on their side; from behind, two ribs hold the tray.
+  if (facesAway(o)) for (const rx of [x + 3.4, x + w - 4.6]) p.box(rx, y + 9.4, 1.2, h - 14.4, dark(0.18), 0.5);
+  else p.box(x + 2, y + 10, w - 4, 1.4, dark(0.4), 0.7);
   gloss(p, x, y + 8, w, 1.4, 1.5, 0.35);
 };
 
@@ -530,8 +537,24 @@ const newton: Painter = (p, { x, y, w, h }) => {
 
 const spinner: Painter = (p, { x, y, w, h }) => p.contact(x + w / 2, y + h / 2 + 2, 6, 3, 0.22);
 
-const calendar: Painter = (p, { x, y, w, h }) => {
+const calendar: Painter = (p, o) => {
+  const { x, y, w, h } = o;
   p.contact(x + w / 2, y + h, w * 0.55, 2, 0.3);
+  if (facesAway(o)) {
+    // From behind: the card of the stand, the flap that props it up, the rings over the top.
+    p.box(x, y + 2, w, h - 3, celShade("#cfc3a8", 0.14), 1.5);
+    p.box(x, y + 2, w - 1.4, h - 4.2, "#d8cdb4", 1.5);
+    p.shape({ x: x + 3, y: y + 6, w: w - 6, h: h - 7 }, celShade("#c4b797", 0.12), (c) => {
+      c.moveTo(x + 4.4, y + 6);
+      c.lineTo(x + w - 4.4, y + 6);
+      c.lineTo(x + w - 2.8, y + h - 0.6);
+      c.lineTo(x + 2.8, y + h - 0.6);
+      c.closePath();
+    });
+    p.rect(x + 4.4, y + 6, w - 8.8, 0.7, "rgba(90,70,40,0.35)");
+    for (let rx = x + 3; rx < x + w - 2; rx += 3.2) p.box(rx, y + 0.6, 1, 3, METAL, 0.5);
+    return;
+  }
   // A tent calendar: the stand behind, the page with its red band and rings.
   p.box(x + 1, y + 3, w - 2, h - 3, "#c9c2b4", 1.5);
   p.box(x, y + 2, w, h - 3, v("#ffffff", "#f4f1ea", "#e6e0d2"), 1.5);
@@ -557,8 +580,23 @@ const snowglobe: Painter = (p, { x, y, w, h }) => {
   p.ellipse(cx - r * 0.35, cy - r * 0.4, r * 0.3, r * 0.18, white(0.55));
 };
 
-const radio: Painter = (p, { x, y, w, h }) => {
+const radio: Painter = (p, o) => {
+  const { x, y, w, h } = o;
   p.contact(x + w / 2, y + h, w * 0.55, 2, 0.32);
+  if (facesAway(o)) {
+    // From behind: the aerial on the other side, a pressed back board with slots, the battery lid, the cable.
+    p.stroke("#9aa3ab", 0.6, (c) => {
+      c.moveTo(x + 3, y + 4.5);
+      c.lineTo(x + 1, y);
+    });
+    p.box(x, y + 4, w, h - 4, v("#c48a5c", "#a86f44", "#8a5733"), 3);
+    p.box(x + 1.5, y + 5.6, w - 3, h - 7.2, "#7a5a44", 1.8);
+    for (let i = 0; i < 4; i++) p.box(x + 3, y + 7 + i * 1.3, w * 0.42, 0.6, dark(0.45), 0.3);
+    p.box(x + w * 0.58, y + 9.6, w * 0.28, 4.2, "#8c6a52", 0.6);
+    p.ellipse(x + w * 0.72, y + 7.6, 0.8, 0.8, dark(0.5));
+    gloss(p, x, y + 4, w, 1.4, 3, 0.3);
+    return;
+  }
   p.stroke("#9aa3ab", 0.6, (c) => {
     c.moveTo(x + w - 3, y + 4.5);
     c.lineTo(x + w - 1, y);
@@ -675,6 +713,8 @@ const drawing: Painter = (p, { x, y, w, h }) => {
 const PAINTERS: Record<string, Painter> = {
   // v2.35: the lobby's reception desk and directory, the gym's machines, the meeting room's screens.
   reception: receptionDesk,
+  // The shop, the "Go to" screens and the wall pieces for Plaza's pages (prop-access.ts).
+  ...ACCESS_ART,
   directory: (p, o) => directorySheet(p, o),
   ...UPSTAIRS_THINGS,
   // The server room's racks and the archive's shelving rails (room-art-annex.ts).
@@ -733,6 +773,8 @@ const PAINTERS: Record<string, Painter> = {
   radio,
   miniplant,
   planes,
+  // Pipo moves, so nothing of him is in the painted room (mascots.ts).
+  "mascot-pipo": () => {},
   // Shoe racks and mirrors (room-art-wardrobe.ts).
   ...WARDROBE_ART,
   // The restrooms (room-art-restroom.ts); doors, water and air are live (world-restroom.ts).

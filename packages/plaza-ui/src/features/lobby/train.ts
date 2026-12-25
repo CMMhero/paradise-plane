@@ -8,6 +8,7 @@ import {
 } from "@plaza/contracts";
 import { damp } from "./interp";
 import { startJump } from "./jump";
+import { jumpMoveFor } from "./jump-moves";
 
 /**
  * People walking behind each other in one line. The server walks everyone behind the leader (see
@@ -29,7 +30,11 @@ export function trainJump(
   sub: string,
   now: number,
 ): void {
-  startJump(sub, now);
+  const hop = (who: string, at: number) => {
+    const look = people.get(who)?.person.avatar;
+    startJump(who, at, look && jumpMoveFor(look));
+  };
+  hop(sub, now);
   const line = trainOf(
     [...people.values()].map((entry) => entry.person),
     sub,
@@ -37,7 +42,7 @@ export function trainJump(
   if (!line) return;
   const from = line.indexOf(sub);
   line.slice(from + 1).forEach((next, i) => {
-    if (people.get(next)?.back != null) startJump(next, now + (i + 1) * RIPPLE_MS);
+    if (people.get(next)?.back != null) hop(next, now + (i + 1) * RIPPLE_MS);
   });
 }
 

@@ -33,7 +33,7 @@ export type SapTrack = z.infer<typeof SapTrack>;
 export const SAP_TRACK_INFO: Record<SapTrack, { label: string; blurb: string }> = {
   "erp-flow": {
     label: "ERP flow",
-    blurb: "How a sale and its documents move through SAP, and what each organisational level means.",
+    blurb: "How a sale and its documents move through SAP, and what each organizational level means.",
   },
   p2p: {
     label: "Procure to pay",

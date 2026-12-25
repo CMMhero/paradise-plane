@@ -5,6 +5,7 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
 import { Skeleton } from "../../components/ui/skeleton";
+import { useEmbedded } from "../../features/lobby/apps/embedded";
 import { useMe } from "../../hooks/use-me";
 import { usePlazaLocation } from "../../plaza-context";
 import { useMarkWatched, useSaveWrapped, useWrapped } from "./wrapped-api";
@@ -35,11 +36,15 @@ export function WrappedPage() {
   const save = useSaveWrapped();
   const watched = useMarkWatched();
 
+  const embedded = useEmbedded();
+
   const close = useCallback(() => {
+    // In the lobby's panel there is no home page to go to: the Collection it opened from.
+    if (embedded) return void navigate(href("/collection"), { replace: true });
     const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0;
     if (idx > 0) void navigate(-1);
     else void navigate(home, { replace: true });
-  }, [navigate, home]);
+  }, [navigate, home, embedded, href]);
 
   const data = wrapped.data;
   const own = !as || as === me.data?.sub;

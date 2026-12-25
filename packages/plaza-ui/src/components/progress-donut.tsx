@@ -7,7 +7,8 @@ const ARC_TONE: Record<DonutTone, string> = {
   focus: "stroke-(--txt-accent-primary)",
   break: "stroke-(--txt-success-primary)",
   paused: "stroke-(--txt-warning-primary)",
-  idle: "stroke-(--txt-tertiary)",
+  // Full and ready, in the colour it will run in, only fainter.
+  idle: "stroke-[color-mix(in_srgb,var(--txt-accent-primary)_38%,transparent)]",
 };
 
 /** The text colour that goes with a tone, for the clock in the middle or beside a small ring. */

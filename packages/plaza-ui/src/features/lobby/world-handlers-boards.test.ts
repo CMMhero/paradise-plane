@@ -51,7 +51,6 @@ describe("widget boards in the rooms", () => {
       "training-screen",
       "training-whiteboard",
       "garden-links",
-      "work-console",
     ]) {
       const object = bound(bind);
       expect(objectHandler(object)?.Panel, bind).toBeTruthy();
@@ -111,7 +110,7 @@ describe("widget boards in the rooms", () => {
     expect(work).toContain("My work · 1");
     expect(work).toContain("1 due");
     expect(work).toContain("WH-7");
-    expect(draw(bound("garden-links"))).toContain("🔗 Rota");
+    expect(draw(bound("garden-links"))).toContain("Rota");
     expect(draw(bound("training-whiteboard"))).toContain("No stickies yet. Tap to add one");
     // The clock always shows the office time.
     expect(draw(bound("office-wall-1"))).toContain("10:00");

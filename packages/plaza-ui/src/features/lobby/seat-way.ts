@@ -2,6 +2,7 @@ import {
   clampToWalk,
   freeSpot,
   isBlocked,
+  standingSpot,
   stepMotion,
   WALK_SPEED,
   type LobbyFacing,
@@ -28,7 +29,7 @@ const drawnUp = (seat: Seat) =>
 const FAR: Partial<Record<Seat["kind"], number>> = { bed: 50, hammock: 40, sofa: 7, podium: 28 };
 
 const found = new WeakMap<Seat, Point>();
-type Floor = Pick<LobbyRoomDef, "walk" | "blocks" | "seats" | "objects">;
+type Floor = Pick<LobbyRoomDef, "id" | "walk" | "blocks" | "seats" | "objects" | "doors" | "spawn">;
 
 function clear(room: Floor, seat: Seat, at: Point): boolean {
   const walk = clampToWalk(room, at);
@@ -37,7 +38,10 @@ function clear(room: Floor, seat: Seat, at: Point): boolean {
   if (room.objects.some((o) => at.x > o.x - 4 && at.x < o.x + o.w + 4 && at.y > o.y && at.y < o.y + o.h)) return false;
   const reach = Math.hypot(at.x - seat.x, at.y - seat.y);
   const end = stepMotion(room, seat, { ms: 250, tx: at.x, ty: at.y }, (reach / WALK_SPEED) * 1000 + 5);
-  return end.x === at.x && end.y === at.y;
+  if (end.x !== at.x || end.y !== at.y) return false;
+  // Not in a gap between the furniture you cannot leave again.
+  const stand = standingSpot(room, at);
+  return stand.x === at.x && stand.y === at.y;
 }
 
 export function besideSeat(room: Floor, seat: Seat): Point {
@@ -54,7 +58,9 @@ export function besideSeat(room: Floor, seat: Seat): Point {
       : drawnUp(seat)
         ? [back, ...sides, front]
         : [front, ...sides, back];
-  const far = seat.id.startsWith("beanbag") ? 34 : (FAR[seat.kind] ?? 34);
+  // Sideways the whole depth of a sofa is in front of its middle.
+  const sideways = seat.kind === "sofa" && y === 0;
+  const far = seat.id.startsWith("beanbag") || sideways ? 34 : (FAR[seat.kind] ?? 34);
   for (const k of [1, 0.75, 1.4]) {
     for (const way of ways) {
       const at = { x: seat.x + way.x * far * k, y: seat.y + way.y * far * k };

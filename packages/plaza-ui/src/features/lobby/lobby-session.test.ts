@@ -329,6 +329,21 @@ describe("rooms", () => {
 });
 
 describe("walking and doors", () => {
+  test("sitting down sends the last steps first, so none of them moves you once you sit", async () => {
+    const { session, realtime, joinAs, flush, clock } = await setup();
+    const page = session.hold("page");
+    await flush();
+    joinAs("me");
+    clock.now += 100;
+    session.walk({ tx: 420, ty: 320 }, 16);
+    // Gathered for the next beat, not sent yet.
+    session.walk({ tx: 420, ty: 320 }, 16);
+    session.seat("sofa-top-1");
+    const sent = realtime.published.map(({ data }) => (data as { kind: string }).kind);
+    expect(sent.slice(sent.indexOf("input"))).toEqual(["input", "input", "sit"]);
+    page();
+  });
+
   test("walking shows at once and goes to the server as numbered inputs", async () => {
     const { session, realtime, flush, joinAs, clock } = await setup();
     const page = session.hold("page");

@@ -13,8 +13,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Maximize2, Minimize2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { chime, rip, unlockAudio, whoosh } from "../../components/cards/card-sounds";
+import { ItemEmblem } from "../../components/cards/item-emblem";
 import { CardBack } from "../../components/cards/card-back";
-import { ParadiseMark } from "../../components/cards/paradise-mark";
 import { prefersReducedMotion } from "../../components/cards/use-tilt";
 import { Button } from "../../components/ui/button";
 import { COLLECTION_ME_KEY } from "../../lib/collection-api";
@@ -23,9 +23,8 @@ import { cn } from "../../lib/utils";
 import { hasBonus, PackBonusMoment, PackBonusStrip } from "./pack-bonus";
 import { createParticles } from "./pack-fx";
 import { SealedPack } from "./pack-opening";
-import { ItemCover } from "./pack-cover";
+import { PackCover } from "./pack-cover";
 import { afterShown } from "./pack-flow";
-import { ItemPackCrest } from "./pack-face";
 import { PACK_RARITY_COLOUR, PackItemArt } from "./pack-item-art";
 import { useFullscreen } from "./use-fullscreen";
 import { useNoSelect } from "./use-no-select";
@@ -39,24 +38,13 @@ export const ITEM_PACK_COLOURS: Record<ItemPackKind, { a: string; b: string }> =
   style: { a: "#ffd27a", b: "#a8520f" },
 };
 
-/**
- * The printed front of an item pack on the booster wrapper, in the same quiet layout as the mini
- * pack: a small brand line, things from the pack, the short name and the item count.
- */
+/** The printed front of an item pack on the booster wrapper: its picture and the item count. */
 export function ItemPackPrint({ kind }: { kind: ItemPackKind }) {
-  const spec = ITEM_PACK_SPECS[kind];
   return (
     <>
-      <div className="tcg-pk-brand">
-        <span className="tcg-pk-mark">
-          <ParadiseMark fill="#fff" />
-        </span>
-        <b>PARADISE PLAZA</b>
-      </div>
-      <ItemCover kind={kind} />
-      <div className="tcg-pk-words">
-        <b style={{ fontSize: "19cqw" }}>{spec.name.replace(/ pack$/i, "").toUpperCase()}</b>
-        <small>{spec.size} items</small>
+      <PackCover kind={kind} large />
+      <div className="tcg-pk-count">
+        <small>{ITEM_PACK_SPECS[kind].size} items</small>
       </div>
     </>
   );
@@ -67,7 +55,7 @@ type Phase = "sealed" | "tearing" | "reveal" | "bonus" | "summary";
 /** How long each item stays face down before it turns over, by rarity: longer build-up for rarer ones. */
 const ITEM_FLIP_MS: Record<PackRarity, number> = { common: 300, uncommon: 400, rare: 850, epic: 1200, legendary: 1800 };
 
-/** A tap this soon after the turn began does nothing, so a quick double tap never sends an item away unseen. */
+/** How long an item must have been seen turning before a tap sends it away: no quick double tap skips one unseen. */
 const TURN_MS = 420;
 
 /**
@@ -94,20 +82,23 @@ function ItemReveal({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [flipped, setFlipped] = useState(false);
-  const turnedAt = useRef<number | null>(null);
+  const turned = useRef(false);
+  const seen = useRef(false);
   const { rarity } = item;
   useEffect(() => ref.current?.focus({ preventScroll: true }), []);
   // The one place an item turns, by its timer or by hand: its burst and chime belong to that moment, and it has one.
   const turn = useCallback(() => {
-    if (turnedAt.current !== null) return;
-    turnedAt.current = performance.now();
+    if (turned.current) return;
+    turned.current = true;
     setFlipped(true);
     onFaceUp(rarity);
   }, [onFaceUp, rarity]);
   useEffect(() => afterShown(turn, ITEM_FLIP_MS[rarity]), [turn, rarity]);
+  // Counted from the first frame that shows it, not from the tap: a page that stutters may paint the turn much later.
+  useEffect(() => (flipped ? afterShown(() => (seen.current = true), TURN_MS) : undefined), [flipped]);
   const act = () => {
-    if (turnedAt.current === null) turn();
-    else if (performance.now() - turnedAt.current >= TURN_MS) onNext();
+    if (!turned.current) turn();
+    else if (seen.current) onNext();
   };
   const title = packItem(item.key)?.name ?? item.key;
   const hint = !flipped ? "to turn it over" : position < total ? "for the next item" : "for the summary";
@@ -135,7 +126,7 @@ function ItemReveal({
         >
           <div className="ipk-back" aria-hidden>
             <CardBack kind={kind}>
-              <ItemPackCrest kind={kind} className="cbk-mark" />
+              <ItemEmblem kind={kind} className="cbk-mark" />
             </CardBack>
           </div>
           <div className="ipk-card">

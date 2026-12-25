@@ -12,7 +12,7 @@ import {
 } from "@plaza/contracts";
 import { celShade } from "./cel";
 import { CHROME, EDGE, glint, PLASTIC, rod, SEAM, slab } from "./prop-kit";
-import { bigPlant, plant, shade, type Paint, type Palette } from "./room-art-kit";
+import { plant, shade, type Paint, type Palette } from "./room-art-kit";
 import { steelBin } from "./prop-furniture";
 
 /**
@@ -58,6 +58,26 @@ function basin(p: Paint, x: number, y: number) {
   p.box(x + 19, y - 7, 5.2, 10.2, "#a5dfdb", 1.6);
   p.box(x + 21, y - 10.6, 2, 4, CHROME, 0.8);
   p.box(x + 18, y - 11, 5, 1.6, CHROME, 0.8);
+}
+
+/** The pantry's sink in its worktop, with a swan-neck tap. */
+function kitchenSink(p: Paint) {
+  p.box(546, 95.4, 68, 8, celShade(CHROME, 0.3), 2.4);
+  p.box(546, 95.4, 67, 6.6, "#dfe5ea", 2.4);
+  p.box(550, 97, 58, 5, "#6d7883", 1.8);
+  p.box(550, 99.4, 58, 2.6, "#8a95a0", 1.6);
+  p.ellipse(579, 100.6, 2, 0.8, "#3b434d");
+  for (const [colour, width] of [
+    [celShade(CHROME, 0.34), 3.2],
+    ["#eef2f5", 1.6],
+  ] as const)
+    p.stroke(colour, width, (c) => {
+      c.moveTo(580, 96);
+      c.lineTo(580, 82);
+      c.quadraticCurveTo(580, 76, 585, 76);
+      c.quadraticCurveTo(590, 76, 590, 84);
+    });
+  p.box(573, 96.2, 5, 2, CHROME, 1);
 }
 
 /** The long stone counter on its cabinet. The basins in it are objects (`sink`). */
@@ -348,7 +368,6 @@ export function paintRestroom(p: Paint, room: LobbyRoomDef) {
   wetFloor(p);
   drain(p, 250, 214);
   drain(p, plan.stalls[0]!.x + 40, 244);
-  bigPlant(p, 74, height - 46);
   plant(p, width - 60, height - 44);
   // The ceiling lights: even and soft.
   for (let x = 190; x < width - 80; x += 260) p.glow(x, 250, 170, "#fff7e6", 0.2, 0.6);
@@ -396,7 +415,7 @@ export const RESTROOM_ART: Record<string, Painter> = {
   papertowel,
   changingtable,
   urinal,
-  sink: (p, { x, w }) => basin(p, x + w / 2, SINK_COUNTER.y + 1),
+  sink: (p, { x, w, id }) => (id === "sink" ? kitchenSink(p) : basin(p, x + w / 2, SINK_COUNTER.y + 1)),
   // Painted with the stalls; what moves is live.
   stalldoor: () => {},
   bathduck: () => {},

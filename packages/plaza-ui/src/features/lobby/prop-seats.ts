@@ -1,7 +1,9 @@
-import type { LobbyFacing, LobbyRoomDef, LobbyRoomId, Seat } from "@plaza/contracts";
+import { isMeetingRoom, type LobbyFacing, type LobbyRoomDef, type LobbyRoomId, type Seat } from "@plaza/contracts";
 import { celShade } from "./cel";
 import { onCanvasReset } from "./canvas-reset";
+import { sharpStep } from "./sharp-scale";
 import { CHROME, EDGE, IRON, PINE, RUBBER, SEAM, grain, rod, slab, under, WALNUT } from "./prop-kit";
+import { slatChair } from "./prop-office";
 import { rgba, richPaint, shade, stamp, type Paint, type PathPen } from "./room-art-kit";
 
 /**
@@ -53,6 +55,8 @@ export type TaskChairLook = {
 export const LIME_CHAIR: TaskChairLook = { fabric: "#a5d238", frame: IRON, mesh: true };
 export const LEATHER_CHAIR: TaskChairLook = { fabric: "#7a573f", frame: "#4a3a30" };
 export const BOARD_CHAIR: TaskChairLook = { fabric: "#525a68", frame: "#2f343c", tall: true };
+/** The meeting rooms': white mesh on polished aluminium. */
+export const MEETING_CHAIR: TaskChairLook = { fabric: "#eceeec", frame: "#a9b2ba", mesh: true, tall: true };
 
 /** The five-star base on castors, and the gas lift up to the seat's underside at `top`. */
 function starBase(p: Paint, x: number, y: number, top: number, frame: string) {
@@ -289,8 +293,8 @@ function tablet(p: Paint, x: number, y: number, dir: 1 | -1) {
 /** A moulded chair's shell and legs. */
 export type ShellLook = { shell: string; leg: string };
 const CAFE_CHAIR: ShellLook = { shell: "#94dac1", leg: "#c39a68" };
-/** The roof terrace's red chairs on dark metal legs. */
-export const PATIO_CHAIR: ShellLook = { shell: "#dc4236", leg: IRON };
+/** The archive's orange chair. */
+const ORANGE_CHAIR: TaskChairLook = { fabric: "#ee8a3c", frame: "#3a3f47" };
 
 /** A moulded chair: one shell, seat and back in a single bend, on splayed legs. */
 export function shellChair(
@@ -606,7 +610,12 @@ export function beanBag(p: Paint, x: number, y: number, colour: string) {
 // ---------------------------------------------------------------------------------------------
 
 const BEAN_BAGS = ["#e2b04a", "#e07a5f", "#6fae8a", "#8b7fe0", "#4f9fd6"];
-const SOFA_COLOURS: Partial<Record<LobbyRoomId, string>> = { lounge: "#6d92c0", library: "#a85a57" };
+const SOFA_COLOURS: Partial<Record<LobbyRoomId, string>> = {
+  // Black leather, as by the real stairs; navy in the office.
+  lounge: "#3a3d46",
+  library: "#a85a57",
+  office: "#3d4a68",
+};
 
 const lookOf = (room: LobbyRoomId): TaskChairLook =>
   room === "office" ? LIME_CHAIR : room === "library" ? LEATHER_CHAIR : BOARD_CHAIR;
@@ -635,8 +644,12 @@ export function paintSeat(
       chair(`task-${room.id}`, (q, cx, cy) => taskChair(q, cx, cy, facing, lookOf(room.id), part));
       return true;
     case "chair":
-      if (room.id === "meeting") chair("board", (q, cx, cy) => taskChair(q, cx, cy, facing, BOARD_CHAIR, part));
-      else chair("training", (q, cx, cy) => trainingChair(q, cx, cy, facing, part));
+      if (room.id === "garden" || room.id === "cafe") chair("patio", (q, cx, cy) => slatChair(q, cx, cy, facing, part));
+      else if (room.id === "archive") chair("orange", (q, cx, cy) => taskChair(q, cx, cy, facing, ORANGE_CHAIR, part));
+      else if (room.id !== "training") {
+        const look = isMeetingRoom(room.id) ? MEETING_CHAIR : BOARD_CHAIR;
+        chair(look === MEETING_CHAIR ? "meeting" : "board", (q, cx, cy) => taskChair(q, cx, cy, facing, look, part));
+      } else chair("training", (q, cx, cy) => trainingChair(q, cx, cy, facing, part));
       return true;
     case "stool":
       if (room.id === "cafe" && !seat.id.startsWith("stool"))
@@ -693,7 +706,7 @@ export function drawSeatFront(
   k: number,
 ): void {
   if (shown <= 0 || !hasSeatFront(room, seat) || typeof document === "undefined") return;
-  const scale = Math.min(6, Math.max(1, Math.ceil(k * 2) / 2));
+  const scale = sharpStep(k) || 1;
   const key = `${room.id}|${seat.id}|${scale}`;
   let sprite = fronts.get(key);
   if (!sprite) {
@@ -704,7 +717,7 @@ export function drawSeatFront(
     if (!g) return;
     g.setTransform(scale, 0, 0, scale, (FRONT.x - seat.x) * scale, (FRONT.y - seat.y) * scale);
     paintSeat(richPaint(g, { scale }).p, room, seat, "front");
-    if (fronts.size > 48) fronts.clear();
+    if (fronts.size > (scale > 6 ? 6 : 48)) fronts.clear();
     fronts.set(key, sprite);
   }
   const alpha = ctx.globalAlpha;
@@ -720,7 +733,7 @@ export function drawSeatFront(
 const springs = new Map<string, { seat: Seat; at: number }>();
 const SPRING_MS = 420;
 export function noteSeatLeft(seat: Seat, now: number) {
-  if ((seat.kind === "sofa" && seat.facing === "down") || seat.kind === "desk") springs.set(seat.id, { seat, at: now });
+  if (seat.kind === "sofa" && seat.facing === "down") springs.set(seat.id, { seat, at: now });
 }
 /** Call once the room is painted and before the people are: it stretches the cushion that is there, light and all. */
 export function drawSeatSprings(ctx: CanvasRenderingContext2D, room: LobbyRoomDef, now: number) {
@@ -733,7 +746,7 @@ export function drawSeatSprings(ctx: CanvasRenderingContext2D, room: LobbyRoomDe
     const rise = 2.4 * Math.sin((age / SPRING_MS) * Math.PI) * (1 - age / SPRING_MS);
     if (rise < 0.05 || !ctx.canvas) continue;
     const { a, d, e, f } = ctx.getTransform();
-    const w = seat.kind === "desk" ? 28 : 46;
+    const w = 46;
     const x = seat.x - w / 2;
     const y = seat.y - 4;
     const h = 14;

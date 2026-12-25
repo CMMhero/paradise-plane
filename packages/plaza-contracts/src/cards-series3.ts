@@ -122,7 +122,7 @@ const ROWS: readonly Row[] = [
       ["■", "Contain", "Carries what nothing else will", 480],
       ["▲", "Handle Gently", "Lifted with slings, gloves and prayers", 240],
     ],
-    "The whole six metres has its own insurance.",
+    "The whole six meters has its own insurance.",
   ],
   [
     "forgering",

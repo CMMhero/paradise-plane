@@ -1,4 +1,6 @@
 import type { RoomObject } from "@plaza/contracts";
+import { drawUmbrella, umbrellaOpen } from "./umbrella";
+import { facesAway } from "./desk-side";
 import { arcade } from "./arcade-bridge";
 import { feedBirds, feedPond, feedTank } from "./critters";
 import { drawCafeTank } from "./aquarium";
@@ -104,7 +106,7 @@ export const TIPS = [
   "Name your focus block before you start it.",
   "Tidy one thing on your desk today.",
   "Say thanks to someone who helped you this week.",
-  "Look 20 metres away for 20 seconds.",
+  "Look 20 meters away for 20 seconds.",
   "Close the tabs you will not read.",
   "Write tomorrow's first task before you leave.",
 ];
@@ -117,11 +119,11 @@ const MAIL = [
   "A coupon: one free smile at the cafe.",
 ];
 const FERN = [
-  "The fern rustles happily.",
-  "The fern leans towards you.",
-  "The fern seems to listen.",
-  "The fern looks greener.",
-  "The fern says nothing, politely.",
+  "The plant rustles happily.",
+  "The plant leans towards you.",
+  "The plant seems to listen.",
+  "The plant looks greener.",
+  "The plant says nothing, politely.",
 ];
 const DIRECTIONS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
 const CITIES = ["Jakarta", "Surabaya", "Medan", "Makassar", "Tokyo", "Lagos", "Lima", "Oslo", "Cairo", "Perth"];
@@ -151,7 +153,7 @@ const drawArcade: Draw = (ctx, o, now) => {
   ctx.fillRect(invader + 1, sy + 9, 1, 2);
   ctx.fillRect(invader + 4, sy + 9, 1, 2);
   if (since(o.id, now) < 4_000) {
-    text(ctx, "HI-SCORE!", sx + sw / 2, sy + sh - 6, 5, Math.floor(t / 150) % 2 ? "#f2d06b" : "#e5533d");
+    text(ctx, "HI-SCORE!", sx + sw / 2, sy + sh - 6, 5, Math.floor(t / 250) % 2 ? "#f2d06b" : "#e5533d");
   } else if (Math.floor(t / 600) % 2 === 0) {
     text(ctx, "INSERT COIN", sx + sw / 2, sy + sh - 5, 4, "#f2d06b");
   }
@@ -279,7 +281,7 @@ const drawPainting: Draw = (ctx, o, now) => {
   const shown = now - reveal.painting;
   if (shown > 8_000) return;
   ctx.globalAlpha = Math.min(1, shown / 600, (8_000 - shown) / 600);
-  text(ctx, "terima kasih ♥", o.x + o.w / 2, o.y + o.h - 8, 6, "#8a5a2b", 600);
+  text(ctx, "terima kasih", o.x + o.w / 2, o.y + o.h - 8, 6, "#8a5a2b", 600);
   ctx.globalAlpha = 1;
 };
 
@@ -345,6 +347,7 @@ const drawNewton: Draw = gadgets.drawNewton;
 const drawSpinner: Draw = gadgets.drawSpinner;
 
 const drawCalendar: Draw = (ctx, o, now) => {
+  if (facesAway(o)) return;
   const d = new Date(now);
   text(ctx, String(d.getDate()), o.x + o.w / 2, o.y + o.h * 0.68, 7, "#2b2b33");
 };
@@ -389,7 +392,7 @@ function share(object: RoomObject, seed: string, n?: number) {
 
 /** The arcade's score for a play by `sub` with `seed`, and the fireworks of the secret combo. */
 function showArcade(object: RoomObject, sub: string, seed: string, combo: boolean, now: number) {
-  say(`🕹️ Score ${Math.floor(chance(`${sub}:${seed}`) * 9000) + 1000}`, over(object), 1_800, now);
+  say(`Score ${Math.floor(chance(`${sub}:${seed}`) * 9000) + 1000}`, over(object), 1_800, now);
   if (!combo) return;
   start(object.id, now);
   burst(over(object), now, 30);
@@ -405,7 +408,7 @@ function playArcade(object: RoomObject, now = Date.now()) {
 
 /** A round ends: your score floats over the cabinet. */
 function finishArcade(object: RoomObject, score: number, now = Date.now()) {
-  say(`🕹️ Score ${score}`, over(object), 2_400, now);
+  say(`Score ${score}`, over(object), 2_400, now);
 }
 
 /** Where a dart thrown by `sub` with `seed` lands (stuck in the board for everyone) and what it scores. */
@@ -416,7 +419,7 @@ function showDart(object: RoomObject, sub: string, seed: string, now: number): b
   const r = bull ? 0 : 4 + chance(`${key}:r`) * 12;
   darts.set(object.id, { dx: Math.cos(a) * r, dy: Math.sin(a) * r, at: now });
   const score = bull ? 50 : Math.max(1, Math.round(20 - r));
-  say(bull ? "🎯 Bullseye!" : `🎯 ${score}`, over(object), 2_000, now);
+  say(bull ? "Bullseye!" : `${score}`, over(object), 2_000, now);
   return bull;
 }
 
@@ -437,7 +440,7 @@ function showTwist(object: RoomObject, seed: string, twists: number, now: number
   const cube = rubikOf(object.id);
   cube.setTwist(seed, twists, now);
   const solved = twists > 0 && cube.solved();
-  if (solved) say("🧊 Solved!", over(object), 2_400, now);
+  if (solved) say("Solved!", over(object), 2_400, now);
   else say(`Twist ${twists % RUBIK_SOLVE}/${RUBIK_SOLVE}`, over(object), 1_000, now);
   return solved;
 }
@@ -457,17 +460,17 @@ const runRemote: Run = ({ object, room }, now) => {
   const channel = on ? readPlay<number>("tvChannel", 0) + 1 : 0;
   if (channel >= CHANNELS.length) {
     writePlay("tvOn", false);
-    return say("📺 Off.", over(tv), 1_400, now);
+    return say("Off.", over(tv), 1_400, now);
   }
   writePlay("tvOn", true);
   writePlay("tvChannel", channel);
-  say(`📺 ${channel + 1}: ${CHANNELS[channel]}`, over(tv), 1_800, now);
+  say(`${channel + 1}: ${CHANNELS[channel]}`, over(tv), 1_800, now);
 };
 
 /** A coin dropped in: `coins` in the piggy now (ten fills it). */
 function showCoin(object: RoomObject, coins: number, now: number) {
   start(object.id, now);
-  if (coins >= 10) say("🐷 Oink! The piggy is full.", over(object), 2_400, now);
+  if (coins >= 10) say("Oink! The piggy is full.", over(object), 2_400, now);
   else say(`${coins} of 10 coins`, over(object), 1_200, now);
 }
 
@@ -483,7 +486,7 @@ const runPiggy: Run = ({ object }, now) => {
 const runPlanter: Run = ({ object }, now) => {
   const garden = readPlay<Garden>("planter", { days: [] });
   const today = localDay(now);
-  if (garden.days[garden.days.length - 1] === today) return say("🌱 Already watered today.", over(object), 1_800, now);
+  if (garden.days[garden.days.length - 1] === today) return say("Already watered today.", over(object), 1_800, now);
   const days = [...garden.days, today].slice(-30);
   writePlay("planter", { days });
   const { stage } = plantState({ days }, today);
@@ -495,7 +498,7 @@ const runPlanter: Run = ({ object }, now) => {
 /** Water from the can, and how far the herbs have grown (`stage` of five). */
 function showWatered(object: RoomObject, stage: number, now: number) {
   start(object.id, now);
-  say(stage >= 5 ? "🌼 In full bloom!" : `💧 Watered. Growth ${stage}/5`, over(object), 2_000, now);
+  say(stage >= 5 ? "In full bloom!" : `Watered. Growth ${stage}/5`, over(object), 2_000, now);
 }
 
 const runPlanes: Run = ({ object, room }, now) => {
@@ -505,15 +508,15 @@ const runPlanes: Run = ({ object, room }, now) => {
   // Others see the same flight: the same seed, from where the server says you stand and face.
   share(object, String(now));
   const record = personalBest("planeBest", distance);
-  say(record ? `✈️ ${distance} — new record!` : `✈️ ${distance}`, over(object), 2_200, now);
+  say(record ? `${distance} — new record!` : `${distance}`, over(object), 2_200, now);
   if (distance >= LONG_FLIGHT) foundFeat("long-flight", over(object), now);
 };
 
 /** Water and pellets for the cafe tank, the pond and the bird feeder: what everyone sees of a feed. */
 const FEEDS_SHOWN: Record<string, { words: string; feed: (object: RoomObject, now: number) => void }> = {
-  fishtank: { words: "🐠 Dinner time!", feed: (_object, now) => feedTank(now) },
-  pondfeed: { words: "🐟 Pellets in!", feed: (object, now) => feedPond({ x: object.x - 50, y: object.y + 30 }, now) },
-  feeder: { words: "🐦 Seeds out!", feed: (_object, now) => feedBirds(now) },
+  fishtank: { words: "Dinner time!", feed: (_object, now) => feedTank(now) },
+  pondfeed: { words: "Pellets in!", feed: (object, now) => feedPond({ x: object.x - 50, y: object.y + 30 }, now) },
+  feeder: { words: "Seeds out!", feed: (_object, now) => feedBirds(now) },
 };
 function showFeed(object: RoomObject, now: number) {
   const shown = object.bind ? FEEDS_SHOWN[object.bind] : undefined;
@@ -553,11 +556,11 @@ export const propReplays = (): Record<string, (play: PropPlay) => void> => ({
   "prop:newton": showMotion,
   "prop:spinner": showMotion,
   "prop:snowglobe": showMotion,
-  "prop:book": showSaying(() => "📕 Click. Something moved…", 2_400),
-  "prop:duck": showSaying(() => "🦆 Squeak!", 1_400),
-  "prop:gnome": showSaying(() => "🧙 …it winked.", 2_000, false),
-  "prop:globe": showSaying(({ sub, seed }) => `🌍 It stops on ${pick(CITIES, `${sub}:${seed}`)}`, 2_200),
-  "prop:fern": showSaying(({ seed }) => `🌿 ${pick(FERN, seed)}`),
+  "prop:book": showSaying(() => "Click. Something moved…", 2_400),
+  "prop:duck": showSaying(() => "Squeak!", 1_400),
+  "prop:gnome": showSaying(() => "…it winked.", 2_000, false),
+  "prop:globe": showSaying(({ sub, seed }) => `It stops on ${pick(CITIES, `${sub}:${seed}`)}`, 2_200),
+  "prop:fern": showSaying(({ seed }) => `${pick(FERN, seed)}`),
 });
 
 const sayAt =
@@ -607,6 +610,7 @@ function propHandlers(): [Key, ObjectHandler][] {
       "toggle:lights",
       { verb: (o) => (switched(o.id) ? "Turn the lights on" : "Turn the lights off"), draw: drawLightSwitch },
     ],
+    ["umbrella", { verb: (o) => (umbrellaOpen(o) ? "Close the umbrella" : "Open the umbrella"), draw: drawUmbrella }],
     ["toggle:blinds", toggle("Close the blinds", "Open the blinds")],
     ["toggle:fan", toggle("Turn the fan on", "Turn the fan off", drawFan)],
     [
@@ -617,10 +621,10 @@ function propHandlers(): [Key, ObjectHandler][] {
         run: ({ object, openPath }) => {
           const now = Date.now();
           const did = pressJukebox();
-          if (did === "pause") say("⏸ Radio paused.", over(object), 1_600, now);
-          else if (did === "resume") say("🎵 Back on air.", over(object), 1_600, now);
+          if (did === "pause") say("Radio paused.", over(object), 1_600, now);
+          else if (did === "resume") say("Back on air.", over(object), 1_600, now);
           else {
-            say("🎵 Tuning in…", over(object), 1_400, now);
+            say("Tuning in…", over(object), 1_400, now);
             openPath("/radio");
           }
         },
@@ -642,7 +646,7 @@ function propHandlers(): [Key, ObjectHandler][] {
         "Pull the red book",
         ({ object }, now) => {
           start(object.id, now);
-          say("📕 Click. Something moved…", over(object), 2_400, now);
+          say("Click. Something moved…", over(object), 2_400, now);
           share(object, String(now));
           foundSecret("secret-shelf", over(object), now);
         },
@@ -656,7 +660,7 @@ function propHandlers(): [Key, ObjectHandler][] {
         ({ object }, now) => {
           const seed = String(Math.floor(now / 1000));
           start(object.id, now);
-          say(`🌍 It stops on ${pick(CITIES, `${you()}:${seed}`)}`, over(object), 2_200, now);
+          say(`It stops on ${pick(CITIES, `${you()}:${seed}`)}`, over(object), 2_200, now);
           share(object, seed);
         },
         drawGlobe,
@@ -671,7 +675,7 @@ function propHandlers(): [Key, ObjectHandler][] {
           if (openInbox(context)) return;
           const { object } = context;
           writePlay("mail", localDay(now));
-          say(`📬 ${pick(MAIL, `${you()}:${localDay(now)}`)}`, over(object), 3_600, now);
+          say(`${pick(MAIL, `${you()}:${localDay(now)}`)}`, over(object), 3_600, now);
         },
         drawMailbox,
       ),
@@ -681,7 +685,7 @@ function propHandlers(): [Key, ObjectHandler][] {
       local(
         "Check the inbox",
         (context) => {
-          if (!openInbox(context)) say("📥 Nothing to check here.", over(context.object), 2_000, Date.now());
+          if (!openInbox(context)) say("Nothing to check here.", over(context.object), 2_000, Date.now());
         },
         drawInboxTray,
       ),
@@ -690,7 +694,7 @@ function propHandlers(): [Key, ObjectHandler][] {
       "prop:painting",
       local(
         "Look at the painting",
-        sayAt(() => "🖼️ A sunny landscape. Look a little longer…"),
+        sayAt(() => "A sunny landscape. Look a little longer…"),
         drawPainting,
       ),
     ],
@@ -699,7 +703,7 @@ function propHandlers(): [Key, ObjectHandler][] {
       local(
         "Read the tip",
         sayAt(
-          (_o, now) => `💡 ${TIPS[Math.floor(Date.parse(`${localDay(now)}T00:00:00Z`) / 86_400_000) % TIPS.length]}`,
+          (_o, now) => `${TIPS[Math.floor(Date.parse(`${localDay(now)}T00:00:00Z`) / 86_400_000) % TIPS.length]}`,
           4_000,
         ),
         drawTips,
@@ -735,7 +739,7 @@ function propHandlers(): [Key, ObjectHandler][] {
         "Squeeze the duck",
         ({ object }, now) => {
           start(object.id, now);
-          say("🦆 Squeak!", over(object), 1_400, now);
+          say("Squeak!", over(object), 1_400, now);
           share(object, String(now));
           foundSecret("rubber-duck", over(object), now);
         },
@@ -754,7 +758,7 @@ function propHandlers(): [Key, ObjectHandler][] {
     [
       "prop:gnome",
       local("Say hi to the gnome", ({ object }, now) => {
-        say("🧙 …it winked.", over(object), 2_000, now);
+        say("…it winked.", over(object), 2_000, now);
         share(object, String(now));
         foundSecret("garden-gnome", over(object), now);
       }),
@@ -766,7 +770,7 @@ function propHandlers(): [Key, ObjectHandler][] {
         ({ object }, now) => {
           const turn = (((vaneAngle(now) / (Math.PI * 2)) % 1) + 1) % 1;
           const dir = DIRECTIONS[Math.round(turn * 8) % 8]!;
-          say(`🧭 The vane points ${dir}`, over(object), 2_000, now);
+          say(`The vane points ${dir}`, over(object), 2_000, now);
           if (turn < 0.035 || turn > 0.965) foundSecret("true-north", over(object), now);
         },
         drawVane,
@@ -776,7 +780,7 @@ function propHandlers(): [Key, ObjectHandler][] {
       "prop:fern",
       local("Talk to the plant", ({ object }, now) => {
         start(object.id, now);
-        say(`🌿 ${pick(FERN, `${now}`)}`, over(object), 2_000, now);
+        say(`${pick(FERN, `${now}`)}`, over(object), 2_000, now);
         share(object, String(now));
         if (combo(`${object.id}:talk`, now, 5, 60_000)) foundSecret("plant-whisperer", over(object), now);
       }),
@@ -785,7 +789,7 @@ function propHandlers(): [Key, ObjectHandler][] {
       "prop:lavalamp",
       local(
         "Watch the lava lamp",
-        sayAt(() => "🫧 Blub… blub…", 1_400),
+        sayAt(() => "Blub… blub…", 1_400),
         drawLavaLamp,
       ),
     ],
@@ -813,7 +817,7 @@ function propHandlers(): [Key, ObjectHandler][] {
         ({ object, room }, now) => {
           const lights = room.objects.find((candidate) => candidate.bind === "lights");
           say(
-            lights && switched(lights.id, now) ? "🪴 It's too dark in here." : "🪴 Happy in the light ☀️",
+            lights && switched(lights.id, now) ? "It's too dark in here." : "Happy in the light",
             over(object),
             1_800,
             now,

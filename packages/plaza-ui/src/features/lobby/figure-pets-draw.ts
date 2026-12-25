@@ -44,7 +44,7 @@ import {
   type PetArt,
   type PetPose,
 } from "./figure-pets-kit";
-import { clawOf, coatMarks, legOf, ribbon, ribX, ribY, soft, trunk, type Foot } from "./figure-pets-shapes";
+import { clawOf, coatMarks, fleece, legOf, ribbon, ribX, ribY, soft, trunk, type Foot } from "./figure-pets-shapes";
 import { beating, feathered, onFlank, perchedWing, skinned, veined, type Skin, type Wing } from "./figure-pets-wings";
 import { FLOOR } from "./pets-motion";
 import { clamp, clamp01, lerp } from "./procedural";
@@ -145,6 +145,10 @@ export type Quad = {
   neck?: readonly [number, number];
   /** Its marks are what it is known by: they stay when it is small. */
   marked?: boolean;
+  /** A fleece: how far its locks stand off the body, and how many. */
+  wool?: readonly [deep: number, locks: number];
+  /** Sitting, it stands up on its hind legs instead to look out, its shoulder this much higher. */
+  sentry?: number;
   /** Marks on the body, clipped to it: hip and shoulder are given. */
   hide?: (c: Ctx, co: Coat, hx: number, hy: number, sx: number, sy: number, f: number) => void;
   /** Over everything: horns, spines, wings, a fringe. */
@@ -178,6 +182,8 @@ export type TailShape = {
   w0: number;
   w1: number;
   beat: number;
+  /** Closes in a smooth round end, not a brush. */
+  round?: boolean;
   /** Thickest past its middle; its colour if not the coat's; banded; a last part of another colour. */
   plump?: boolean;
   tone?: keyof Coat;
@@ -204,6 +210,10 @@ let plumpNow = false;
 /** Half a tail's width along it: a plump one fills past the middle and comes to a brush, a bare one tapers. */
 function tailWide(k: number): number {
   const { w0, w1 } = shapeNow;
+  if (shapeNow.round) {
+    const wide = lerp(w0, w1, plumpNow ? Math.sin(Math.min(0.5, k * 0.85) * Math.PI) : k);
+    return wide * 0.5 * (k > 0.66 ? 1 - ((k - 0.66) / 0.34) ** 2 * (plumpNow ? 0.26 : 0.4) : 1);
+  }
   if (!plumpNow) return lerp(w0, w1, k) * 0.5;
   const fat = Math.sin(Math.min(1, k * 1.15) * Math.PI * 0.8);
   return lerp(w0, w1, fat) * 0.5 * (k > 0.8 ? 1 - ((k - 0.8) / 0.2) ** 1.6 * 0.72 : 1);
@@ -424,14 +434,16 @@ onCanvasReset(() => {
 function skullSprite(c: Ctx, face: Head, r: number, co: Coat): Sprite | null {
   const m = typeof c.getTransform === "function" ? c.getTransform() : null;
   // The vertical scale: the horizontal one shrinks while the pet turns round.
-  const scale = m && typeof m.d === "number" ? spriteScale(Math.hypot(m.c, m.d)) : 0;
-  if (scale === 0) return null;
+  const px = m && typeof m.d === "number" ? Math.hypot(m.c, m.d) : 0;
+  const scale = spriteScale(px);
+  // A big animal (the lobby's corgi) right up close is past the sharpest sprite: painted live.
+  if (scale < px || scale === 0) return null;
   let cache = skulls.get(co);
   if (!cache) skulls.set(co, (cache = new Map()));
   const key = resets * 200 + scale + (lite ? 100 : 0);
   let sprite = cache.get(key);
   if (sprite === undefined) {
-    if (cache.size > 6) cache.clear();
+    if (cache.size > 6 || scale > 6) cache.clear();
     sprite = paintSprite(c, { x: -r * 1.4, y: -r * 1.2, w: r * 3.5, h: r * 2.4 }, scale, (to) => {
       to.lineCap = "round";
       paintStillHead(to, face, co, r);
@@ -469,6 +481,9 @@ export const J = {
   y: 0,
   rot: 0,
   rise: 0,
+  /** How far it sits, and has stood up to look out. */
+  sit: 0,
+  post: 0,
 };
 /** When in the stride the hind feet bear it, as a share of the stride. */
 const BEARS = 0.16 * TAU;
@@ -478,7 +493,8 @@ const DEEP = 0.42;
 /** One leg: `i` as in `PetPose.feet`. */
 function quadLeg(c: Ctx, sp: Quad, p: PetPose, i: number, near: boolean, fill: string, paw: string) {
   const fore = i < 2;
-  const { f, e, sit, nap, lie, stretch } = p;
+  const { f, e, nap, lie, stretch } = p;
+  const { sit } = J;
   const { sf, hf, sx, hx, sy, hy, rs, rh } = J;
   // The two of a pair stand apart: behind each other side on, beside each other from the front.
   const apart = near ? -e * 1.7 : e * 1.7 + 0.6 * f;
@@ -544,6 +560,11 @@ function quadLeg(c: Ctx, sp: Quad, p: PetPose, i: number, near: boolean, fill: s
     const paw = Math.sin(p.t / 130 + i * 1.9);
     fx = lerp(fx, sx + (3.2 + paw * 0.8) * f + apart, J.rear);
     fy = lerp(fy, sy + 3.6 - paw * 1.1, J.rear);
+  }
+  if (fore && J.post > 0) {
+    // Hands hung before its chest.
+    fx = lerp(fx, sx + (near ? 2.1 : 2.7) * f + apart * 0.7, J.post);
+    fy = lerp(fy, sy + 3.4 - p.groom * 3, J.post);
   }
   if (sp.flops && low > 0) {
     // Over on its side, legs out toward us.
@@ -631,7 +652,12 @@ function quadHead(c: Ctx, sp: Quad, p: PetPose, co: Coat) {
 }
 
 function quad(c: Ctx, sp: Quad, p: PetPose, co: Coat): Mount {
-  const { walk, sit, nap, lie, stretch, f, e } = p;
+  const { walk, nap, lie, stretch, f, e } = p;
+  // A lookout is up on its hind legs whenever others sit.
+  const post = sp.sentry ? p.sit * (1 - p.sniff * 0.8) * (1 - p.scratch) : 0;
+  const sit = sp.sentry ? p.sit - post : p.sit;
+  J.sit = sit;
+  J.post = post;
   turnFace(p, 0.42);
   const ph = p.phase;
   // Trotting it bobs twice a stride, level; flat out it rocks from its hind legs to its front ones and
@@ -678,6 +704,12 @@ function quad(c: Ctx, sp: Quad, p: PetPose, co: Coat): Mount {
   sf = lerp(sf, sp.len * 0.24, rear);
   sy = lerp(sy, sy - 5.4, rear);
   hy = lerp(hy, -sp.leg - sp.rh * 0.5, rear);
+  if (post > 0) {
+    hf = lerp(hf, -0.5, post);
+    hy = lerp(hy, -sp.leg - sp.rh * 0.4, post);
+    sf = lerp(sf, 0.3 + p.look * 0.4, post);
+    sy = lerp(sy, -sp.leg - sp.rh * 0.4 - sp.sentry! - p.breath * 0.1, post);
+  }
   const rh = sp.rh * (1 + p.breath * 0.022);
   const rs = sp.rs * (1 + p.breath * 0.03);
   hy += hf * e * DEEP;
@@ -747,13 +779,28 @@ function quad(c: Ctx, sp: Quad, p: PetPose, co: Coat): Mount {
   // The body: a shade step under, then the coat, its belly and marks clipped to it.
   c.fillStyle = lite ? co.body : celShade(co.body, 0.26);
   const tuck = (sp.tuck ?? 0.16) * (1 - Math.max(sit, low));
-  trunk(c, hx, hy, rh, sx, sy, rs, tuck, f);
+  if (sp.wool) fleece(c, hx, hy, rh, sx, sy, rs, sp.wool[0], sp.wool[1], p.drag * 0.5 * f, p.bounce * 0.25);
+  else trunk(c, hx, hy, rh, sx, sy, rs, tuck, f);
   c.fill();
   if (!lite || sp.marked) {
     c.save();
     c.clip();
     c.fillStyle = co.body;
-    trunk(c, hx - rh * 0.1, hy - rh * 0.2, rh * 0.98, sx - rs * 0.1, sy - rs * 0.2, rs * 0.98, tuck, f);
+    if (sp.wool)
+      fleece(
+        c,
+        hx - rh * 0.12,
+        hy - rh * 0.24,
+        rh * 0.97,
+        sx - rs * 0.12,
+        sy - rs * 0.24,
+        rs * 0.97,
+        sp.wool[0],
+        sp.wool[1],
+        p.drag * 0.5 * f,
+        p.bounce * 0.25,
+      );
+    else trunk(c, hx - rh * 0.1, hy - rh * 0.2, rh * 0.98, sx - rs * 0.1, sy - rs * 0.2, rs * 0.98, tuck, f);
     c.fill();
     if (co.belly !== co.body && e > -0.5) {
       c.fillStyle = co.belly;
@@ -1692,6 +1739,10 @@ export type Bird = {
   /** Its wing, drawn for a body five wide; a colour of its own on its flight feathers. */
   wing: Wing;
   flight?: string;
+  /** The colour of its long feathers and tail, where that is not the coat's dark one. */
+  quill?: string;
+  /** The colour of its breast, where that is not the belly's. */
+  breast?: string;
   feet: number;
   face: Head;
   /** A broad bill, not a pointed beak. */
@@ -1716,12 +1767,13 @@ export function bird(c: Ctx, b: Bird, p: PetPose, co: Coat): Mount {
   c.rotate(rock + (p.tip * 0.12 + p.drag * 0.05) * f);
   const back = -e * 1.4;
   // Tail tuft, wagging after a stop.
+  const quill = b.quill ?? co.dark;
   const wag = p.t ? Math.sin(p.t / 90) * (p.ear * 0.5 + p.wag * 0.35 * (1 - p.walk)) : 0;
   const tuft = () => {
     if (b.rump) return b.rump(c, p, co, -b.bw * 0.7 * f, y - b.bh * 0.3 + back * 0.6);
     poly(
       c,
-      co.dark,
+      quill,
       -b.bw * 0.7 * f - b.bw * 0.3 * (1 - f),
       y - b.bh * 0.3 + back * 0.6,
       -b.bw * 1.42 * f + wag * (1 - f),
@@ -1739,7 +1791,7 @@ export function bird(c: Ctx, b: Bird, p: PetPose, co: Coat): Mount {
   const tall = b.bh * (1 + p.breath * 0.022);
   if (!lite) soft(c, celShade(co.body, 0.24), BIRD, 0, y, wide, tall);
   soft(c, co.body, BIRD, -wide * 0.06, y - tall * 0.1, wide * 0.94, tall * 0.9);
-  if (!beyond) oval(c, b.bw * 0.34 * f, y + b.bh * 0.22, b.bw * 0.6, b.bh * 0.66, co.belly);
+  if (!beyond) oval(c, b.bw * 0.34 * f, y + b.bh * 0.22, b.bw * 0.6, b.bh * 0.66, b.breast ?? co.belly);
   // The wings: shaken out while it stretches, open and beating on the run, held in on the waddle.
   const flap =
     p.stretch * (0.7 + 0.5 * Math.sin(p.t / 60)) +
@@ -1756,8 +1808,8 @@ export function bird(c: Ctx, b: Bird, p: PetPose, co: Coat): Mount {
         c,
         b.wing,
         beating(flap, p.walk > 0.3 ? p.phase * 2 : p.t / 60, clamp01(flap)),
-        b.flight ?? co.dark,
-        co.dark,
+        b.flight ?? quill,
+        quill,
         celShade(co.body, 0.2),
         celShade(co.body, 0.12),
       ),
@@ -1868,7 +1920,7 @@ const DUCK: Bird = {
   face: HEADS.duck,
   bill: true,
 };
-const MALLARD: Bird = { ...DUCK, hood: true };
+const MALLARD: Bird = { ...DUCK, hood: true, quill: "#74665b", breast: "#8a5640" };
 const duck: PetArt = {
   width: 6.4,
   draw: (c, p, co) => bird(c, co.dark === "#2f8a5b" ? MALLARD : DUCK, p, co),

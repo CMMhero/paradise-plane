@@ -106,8 +106,16 @@ export const PACK_ITEMS: readonly PackItemDef[] = [
   // Wardrobe: v2.48.
   w("hair:jasmine-braid", "epic", "Jasmine braid"),
   w("outfit:songket", "epic", "Songket"),
-  w("outfit:gatotkaca", "legendary", "Gatotkaca armour"),
+  w("outfit:gatotkaca", "legendary", "Gatotkaca armor"),
   w("hat:gatotkaca-crown", "legendary", "Gatotkaca crown"),
+
+  // Wardrobe: v2.48, what moves in a jump.
+  w("shoes:rocket-boots", "epic", "Rocket boots"),
+  w("extra:rotor-pack", "epic", "Rotor pack"),
+  w("shoes:thunder-boots", "legendary", "Thunder boots"),
+  w("extra:crane-hook", "legendary", "Crane hook"),
+  w("extra:drone-pack", "legendary", "Drone pack"),
+  w("hat:magic-hat", "legendary", "Magic hat"),
 
   // Gadget: inventory items.
   g("item:spinning-top", "common", "Spinning top"),
@@ -151,6 +159,9 @@ export const PACK_ITEMS: readonly PackItemDef[] = [
   g("pet:nine-tailed-fox", "epic", "Nine-tailed fox"),
   g("pet:pegasus", "legendary", "Pegasus"),
   g("pet:kraken", "legendary", "Kraken"),
+  g("pet:chinchilla", "uncommon", "Chinchilla"),
+  g("pet:fennec", "rare", "Fennec fox"),
+  g("pet:seal-pup", "epic", "Seal pup"),
 
   // Style: avatar borders.
   s("border:vines", "common", "Ivy vines"),

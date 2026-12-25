@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { ICONS } from "../../../data/nav";
 import { useFeatures } from "../../../hooks/use-features";
 
-export type LobbyAppId = "radio" | "games" | "focus" | "leaderboard" | "collection" | "display";
+export type LobbyAppId = "radio" | "games" | "focus" | "leaderboard" | "collection" | "display" | "profile";
 
 /** A Plaza area the lobby opens in its side panel instead of leaving the room. */
 export type LobbyApp = {
@@ -58,8 +58,8 @@ export const LOBBY_APPS: readonly LobbyApp[] = [
     icon: ICONS["book-marked"],
     features: ["arena"],
     start: "/collection",
-    // Packs open in the panel too; `?tab=` deep-links the bookmarks (cards, awards, profile, character); achievements are on awards.
-    paths: ["/collection"],
+    // Packs, the shop and Wrapped open in the panel too; `?tab=` deep-links the bookmarks (cards, awards, profile, character); achievements are on awards.
+    paths: ["/collection", "/wrapped"],
   },
   {
     id: "display",
@@ -69,13 +69,22 @@ export const LOBBY_APPS: readonly LobbyApp[] = [
     start: "/display",
     paths: ["/display", "/standby/pair", "/standby/devices"],
   },
+  {
+    id: "profile",
+    label: "Profile",
+    icon: ICONS["user-round"],
+    features: ["profiles"],
+    start: "/profile",
+    // Your page, its editor and colleagues' pages; the managers' office calendar is linked from it.
+    paths: ["/profile", "/office-calendar"],
+  },
 ];
 
 export const lobbyApp = (id: LobbyAppId): LobbyApp => LOBBY_APPS.find((app) => app.id === id)!;
 
 /**
  * The app that hosts a Plaza path (`/games`, `/games/kata-pipa?x=1`, an area link from a room), or
- * `null` when the panel cannot show it: the lobby, Home, profiles, the full-screen Standby.
+ * `null` when the panel cannot show it: the lobby, Home, the full-screen Standby.
  */
 export function appForPath(path: string): LobbyAppId | null {
   const pathname = path.split(/[?#]/, 1)[0]!.replace(/(.)\/+$/, "$1");

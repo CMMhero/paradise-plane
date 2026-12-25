@@ -1,5 +1,5 @@
 import type { Rarity } from "./cards.ts";
-import { rule, type UnlockRule } from "./collection-unlocks.ts";
+import { isQuestCode, rule, type UnlockRule } from "./collection-unlocks.ts";
 import { packItem, type PackRarity } from "./item-pack-pool.ts";
 
 /*
@@ -299,6 +299,19 @@ export const EXTRA_WAYS: Readonly<Record<string, readonly UnlockRule[]>> = {
   "pet:nine-tailed-fox": [all(level(20), streak(30))],
   "pet:pegasus": [all(level(26), activeDays(180))],
   "pet:kraken": [all(level(26), packsOpened(60))],
+  "pet:lop-rabbit": [activeDays(3)],
+  "pet:dachshund": [gamesWon(4)],
+  "pet:beaver": [cardsIn("yard", 6)],
+  "pet:pomeranian": [coinsSpent(25)],
+  "pet:alpaca": [streak(6)],
+  "pet:puffin": [packsOpened(11)],
+  "pet:meerkat": [activeDays(32)],
+  "pet:platypus": [perfectGames(14)],
+  "pet:polar-bear": [activeDays(65)],
+  "pet:pangolin": [all(level(15), streak(22))],
+  "pet:chinchilla": [coinsSpent(70)],
+  "pet:fennec": [all(level(11), streak(13))],
+  "pet:seal-pup": [all(level(17), activeDays(85))],
   "pet_coat:candy": [packsOpened(8)],
   "pet_coat:galaxy": [all(level(16), perfectGames(25))],
   "pet_extra:hard-hat": [cardsIn("safety", 6)],
@@ -322,6 +335,13 @@ export const EXTRA_WAYS: Readonly<Record<string, readonly UnlockRule[]>> = {
   "extra:angklung": [activeDays(30)],
   "extra:star-wand": [all(level(12), perfectGames(12))],
   "extra:dragon-wings": [all(level(20), streak(35))],
+  // v2.48: they move in a jump.
+  "shoes:rocket-boots": [all(level(18), gamesWon(80))],
+  "extra:rotor-pack": [all(level(18), activeDays(70))],
+  "shoes:thunder-boots": [all(level(24), streak(40))],
+  "extra:crane-hook": [all(level(24), cardsIn("tools", 24))],
+  "hat:magic-hat": [all(level(24), gamesWon(100))],
+  "extra:drone-pack": [all(level(24), packsOpened(60))],
   "aura:gears": [cardsIn("tools", 18)],
   "aura:mandala": [all(level(18), activeDays(110))],
   "aura:aurora": [all(level(18), perfectGames(30))],
@@ -421,6 +441,8 @@ export const withWays = <T extends { id: string; rarity: Rarity; rules: readonly
 export function lookRarity(rules: readonly UnlockRule[]): Rarity {
   const pack = rules.find((r) => r.kind === "pack");
   if (pack) return packItem(pack.item)?.rarity ?? "rare";
+  // Earned by a quest and nothing else (lobby-quests.ts).
+  if (rules.some((r) => r.kind === "achievement" && isQuestCode(r.code))) return "legendary";
   const levels = rules.flatMap((r) => (r.kind === "level" ? [r.level] : []));
   if (levels.length === 0) return "epic";
   const lowest = Math.min(...levels);

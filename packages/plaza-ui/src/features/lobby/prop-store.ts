@@ -10,26 +10,13 @@ import { hash, rgba, shade, type Paint, type PathPen } from "./room-art-kit";
 type Box = { x: number; y: number; w: number; h: number };
 
 const STEEL = "#aab4be";
-const POST = "#3f74b8";
-const BEAM = "#e4802f";
 
 // ---------------------------------------------------------------------------------------------
 // The warehouse
 // ---------------------------------------------------------------------------------------------
 
-/** End-cap colours on racked pipe, as on the real yard's stacks. */
-const CAPS = ["#2f74bd", "#d2453b", "#e9b93f"] as const;
-export const RACK_NAMES: Partial<Record<string, string>> = {
-  pipes: "PIPES",
-  flanges: "FLANGES",
-  elbows: "ELBOWS",
-  fittings: "FITTINGS",
-  valves: "VALVES",
-  gaskets: "GASKETS & BOLTS",
-};
-
 /** One thing of stock standing on `base`, centred on `x`, `h` high at most. */
-function stockItem(p: Paint, kind: string, x: number, base: number, h: number, i: number) {
+export function stockItem(p: Paint, kind: string, x: number, base: number, h: number, i: number) {
   switch (kind) {
     case "flanges": {
       const r = h * 0.48;
@@ -104,150 +91,6 @@ function stockItem(p: Paint, kind: string, x: number, base: number, h: number, i
   }
 }
 
-/** A pallet rack from the front aisle: two loaded levels between blue posts, a mesh deck on top, its name on a plate. */
-export function palletRack(p: Paint, { x, y, w, h }: Box, kind: string) {
-  p.shadow(x, y, w, h, 14);
-  p.contact(x + w / 2, y + h + 1, w * 0.51, 6, 0.3);
-  // The back, dim; the deck on top, seen from above.
-  p.rect(x + 2, y + 10, w - 4, h - 12, "#3c434e");
-  p.rect(x, y, w, 11, "#c6ced5");
-  p.stroke("rgba(60,68,80,0.28)", 0.7, (c) => {
-    for (let gx = x + 6; gx < x + w; gx += 6) {
-      c.moveTo(gx, y + 1);
-      c.lineTo(gx, y + 10);
-    }
-    c.moveTo(x, y + 5.4);
-    c.lineTo(x + w, y + 5.4);
-  });
-  p.rect(x, y, w, 1, "rgba(255,255,255,0.6)");
-  const beam = (by: number) => {
-    p.rect(x, by, w, 4.4, celShade(BEAM, 0.3));
-    p.rect(x, by, w, 2.8, BEAM);
-    p.rect(x, by, w, 0.7, "rgba(255,255,255,0.4)");
-  };
-  beam(y + 10);
-  const level = (h - 14) / 2;
-  const bay = w / 4;
-  for (let i = 0; i < 2; i++) {
-    const base = y + 14 + (i + 1) * level - 4;
-    const room = level - 5.4;
-    p.rect(x + 2, base - room - 1.4, w - 4, 3, "rgba(18,14,30,0.34)");
-    if (kind === "pipes") {
-      // Three pipes lie along each level, their capped ends standing out a little.
-      const d = room / 3;
-      for (let k = 0; k < 3; k++) {
-        const py = base - (k + 1) * d;
-        p.rect(x + 9, py, w - 18, d - 0.5, celShade(STEEL, 0.32));
-        p.rect(x + 9, py, w - 18, d * 0.62, shade(STEEL, 0.03));
-        p.rect(x + 9, py + d * 0.14, w - 18, d * 0.16, "rgba(255,255,255,0.5)");
-        const cap = CAPS[(k + i) % 3]!;
-        for (const ex of [x + 7.4, x + w - 12]) p.box(ex, py - 0.2, 4.6, d, k % 2 ? cap : shade(cap, 0.05), 1);
-      }
-    } else {
-      const step = kind === "elbows" || kind === "fittings" ? bay / 2 : bay / 4;
-      for (let b = 0; b < 4; b++)
-        for (let sx = step / 2, k = 0; sx < bay; sx += step, k++) {
-          // Kept clear of the posts between bays.
-          const cx = x + b * bay + 3 + (sx / bay) * (bay - 6);
-          stockItem(p, kind, cx, base, room, b * 4 + k + i);
-        }
-    }
-    beam(base);
-  }
-  for (let b = 0; b <= 4; b++) {
-    const px = Math.min(x + w - 6.4, x + b * bay - (b === 0 ? 0 : b === 4 ? 0 : 3.2));
-    p.rect(px, y - 2, 6.4, h + 3, celShade(POST, 0.28));
-    p.rect(px, y - 2, 4.4, h + 3, POST);
-    for (let py = y + 4; py < y + h - 4; py += 6) p.rect(px + 1.4, py, 1.4, 2.4, "#24476f");
-    p.box(px - 1.4, y + h - 2.4, 9.2, 3.4, celShade(BEAM, 0.1), 0.8);
-  }
-  const name = RACK_NAMES[kind];
-  const pw = 60;
-  p.box(x + w / 2 - pw / 2, y + h - 12, pw, 11, "rgba(20,14,30,0.4)", 1.4);
-  p.box(x + w / 2 - pw / 2, y + h - 13, pw, 11, "#f8f5ec", 1.4);
-  p.rect(x + w / 2 - pw / 2, y + h - 13, 3, 11, "#d2453b");
-  if (name) p.text?.(name, x + w / 2 + 1, y + h - 7.2, 6.2, "#24344a", { width: pw - 10 });
-}
-
-/** The tall rack of crates down a side wall, seen end on: posts, beams and two crates to a bay. */
-export function crateTower(p: Paint, { x, y, w, h }: Box) {
-  p.shadow(x, y, w, h, 12);
-  p.rect(x, y, w, h, "#3c434e");
-  const n = Math.round(h / 60);
-  const bay = h / n;
-  for (let i = 0; i < n; i++) {
-    const by = y + i * bay;
-    for (let k = 0; k < 2; k++) {
-      const cw = w / 2 - 7;
-      const cx = x + 6 + k * (cw + 2);
-      const ch = bay - 15;
-      const cy = by + 6;
-      const wood = ["#c79a68", "#b98a58", "#cfa679"][(i * 2 + k) % 3]!;
-      p.box(cx, cy, cw, ch, celShade(wood, 0.24), 1.2);
-      p.box(cx, cy, cw - 1, ch * 0.32, shade(wood, 0.07), 1.2);
-      p.box(cx, cy + ch * 0.32, cw - 1, ch * 0.64, wood, 0.6);
-      p.stroke(rgba(shade(wood, -0.26), 0.55), 0.8, (c) => {
-        for (const v of [0.5, 0.68, 0.84]) {
-          c.moveTo(cx + 1.4, cy + ch * v);
-          c.lineTo(cx + cw - 2, cy + ch * v);
-        }
-      });
-      if ((i + k) % 2) p.box(cx + 5, cy + ch * 0.44, cw - 12, 9, "#f8f5ec", 0.8);
-      else
-        p.stroke("rgba(90,40,30,0.5)", 1.2, (c) => {
-          c.moveTo(cx + cw / 2, cy + ch * 0.44);
-          c.lineTo(cx + cw / 2, cy + ch * 0.72);
-          c.moveTo(cx + cw / 2 - 3, cy + ch * 0.52);
-          c.lineTo(cx + cw / 2, cy + ch * 0.44);
-          c.lineTo(cx + cw / 2 + 3, cy + ch * 0.52);
-        });
-    }
-    p.rect(x, by + bay - 7, w, 4.8, celShade(BEAM, 0.3));
-    p.rect(x, by + bay - 7, w, 3, BEAM);
-  }
-  for (const px of [x, x + w - 5.4]) {
-    p.rect(px, y - 2, 5.4, h + 2, celShade(POST, 0.28));
-    p.rect(px, y - 2, 3.6, h + 2, POST);
-    for (let py = y + 5; py < y + h - 4; py += 7) p.rect(px + 1.1, py, 1.3, 2.6, "#24476f");
-  }
-}
-
-/** Steel pipe stacked in a pyramid between posts, seen from the side: long bright lengths, capped ends, two straps. */
-export function pipePile(p: Paint, x: number, floor: number, length: number, caps: readonly string[]) {
-  const d = 11;
-  const rows = 4;
-  p.shadow(x + 4, floor - rows * d, length - 8, rows * d, 8);
-  p.contact(x + length / 2, floor + 6, length * 0.51, 7, 0.34);
-  for (const bx of [x + 26, x + length - 44]) {
-    p.box(bx, floor - 3, 18, 9, celShade(PINE, 0.34), 1.4);
-    p.box(bx, floor - 3, 16.6, 6, PINE, 1.4);
-  }
-  for (let r = 0; r < rows; r++) {
-    const px = x + r * 4;
-    const len = length - r * 8;
-    const y = floor - 3 - (r + 1) * (d - 0.8);
-    p.rect(px + 3, y, len - 6, d, celShade(STEEL, 0.36));
-    p.rect(px + 3, y, len - 6, d * 0.68, r % 2 ? STEEL : shade(STEEL, 0.035));
-    p.rect(px + 3, y + d * 0.14, len - 6, d * 0.17, "rgba(255,255,255,0.55)");
-    // The mill's print along each length.
-    p.text?.("PARADISE PERKASA  SCH 40", px + len * (0.3 + r * 0.09), y + d * 0.52, 3.4, "rgba(40,48,60,0.55)", {
-      weight: 600,
-    });
-    const cap = caps[r % caps.length]!;
-    for (const ex of [px, px + len - 5]) {
-      p.box(ex, y - 0.4, 5, d + 0.6, celShade(cap, 0.28), 1.6);
-      p.box(ex, y - 0.4, 5, d * 0.68, cap, 1.6);
-    }
-  }
-  // Posts that keep the pile together, and the straps over it.
-  const top = floor - 3 - rows * (d - 0.8);
-  for (const sx of [x + 40, x + length - 46]) {
-    p.rect(sx, top - 1, 3.4, rows * (d - 0.8) + 3, celShade("#2b3038", 0.1));
-    p.rect(sx, top - 1, 1.2, rows * (d - 0.8) + 3, "rgba(255,255,255,0.22)");
-    p.box(sx - 1.6, top + 14, 6.6, 6, "#d9b26a", 1);
-  }
-}
-
 // ---------------------------------------------------------------------------------------------
 // The archive
 // ---------------------------------------------------------------------------------------------
@@ -256,7 +99,8 @@ const KRAFT = ["#d3a874", "#c69a66", "#bb8e5b"] as const;
 
 /** An archive box: its lid from above, a lip, the front with a label and a hand hole. */
 export function archiveBox(p: Paint, x: number, y: number, w: number, h: number, seed: number) {
-  const kraft = shade(KRAFT[seed % KRAFT.length]!, (hash(seed, 4) - 0.5) * 0.05);
+  // About one in three is a blue carton, as on the real shelves.
+  const kraft = shade(hash(seed, 13) > 0.66 ? "#5583b8" : KRAFT[seed % KRAFT.length]!, (hash(seed, 4) - 0.5) * 0.05);
   const lid = 9;
   const front = celShade(kraft, 0.14);
   p.box(x, y + lid - 1, w, h - lid + 1, celShade(front, 0.22), 1);
@@ -694,7 +538,7 @@ export function binderCabinet(p: Paint, x: number, y: number, w: number, h: numb
   p.box(x + 3, y + 8, w - 7, shelf - 8, "#4f4334", 1);
   let i = 0;
   for (let bx = x + 5; bx + 6 < x + w - 6; bx += 7.4, i++) {
-    const colour = ["#2f5fa3", "#2f5fa3", "#c8433b", "#2f5fa3", "#2d8a58"][i % 5]!;
+    const colour = ["#c8433b", "#c8433b", "#2f5fa3", "#c8433b", "#2f5fa3", "#2f5fa3"][i % 6]!;
     const top = y + 9.4 + (hash(i, 5) > 0.8 ? 1 : 0);
     const bh = y + shelf - top;
     p.box(bx, top, 6.6, bh, celShade(colour, 0.28), 0.7);

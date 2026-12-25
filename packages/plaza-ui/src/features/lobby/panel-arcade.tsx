@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from "react";
+import { GameIcon } from "../../components/games/game-icon";
+import { HowToPlay } from "../../components/games/how-to";
 import { Button } from "../../components/ui/button";
 import { GAME_H, GAME_W, GROUND, jump, newGame, PLAYER, scoreOf, step, type Game } from "./arcade-game";
 import { arcade } from "./arcade-bridge";
+import { useLobbyOpeners } from "./lobby-openers";
 import { usePanelStation } from "./panel-stations";
 import { isTyping } from "./shortcuts";
 import type { ObjectPanelProps } from "./world-objects";
@@ -47,6 +50,7 @@ function paint(ctx: CanvasRenderingContext2D, game: Game, now: number) {
  */
 export function ArcadePanel({ object }: ObjectPanelProps) {
   usePanelStation(object);
+  const { openPath } = useLobbyOpeners();
   const canvas = useRef<HTMLCanvasElement>(null);
   const game = useRef<Game>(newGame(Math.random));
   const phase = useRef<Phase>("ready");
@@ -58,6 +62,8 @@ export function ArcadePanel({ object }: ObjectPanelProps) {
     fresh: false,
   });
   const best = useRef(view.best);
+  /** The run waits while the guide is read. */
+  const reading = useRef(false);
 
   useEffect(() => {
     const el = canvas.current;
@@ -98,7 +104,7 @@ export function ArcadePanel({ object }: ObjectPanelProps) {
       raf = requestAnimationFrame(frame);
       const dt = (now - last) / 1000;
       last = now;
-      if (phase.current === "playing") {
+      if (phase.current === "playing" && !reading.current) {
         step(game.current, dt, Math.random);
         const score = scoreOf(game.current);
         if (score !== shown) {
@@ -138,7 +144,14 @@ export function ArcadePanel({ object }: ObjectPanelProps) {
         <span className="font-semibold tabular-nums" data-testid="arcade-score">
           Score {view.score}
         </span>
-        <span className="text-secondary tabular-nums">Best {view.best}</span>
+        <span className="flex items-center gap-3">
+          <span className="text-secondary tabular-nums">Best {view.best}</span>
+          <HowToPlay
+            game="pipa-dash"
+            played={view.best > 0 ? 1 : 0}
+            onOpenChange={(open) => (reading.current = open)}
+          />
+        </span>
       </div>
       <div className="relative overflow-hidden rounded-lg bg-black">
         <canvas
@@ -150,7 +163,8 @@ export function ArcadePanel({ object }: ObjectPanelProps) {
         />
         {view.phase !== "playing" && (
           <div className="pointer-events-none absolute inset-0 grid place-items-center bg-black/55 text-center text-white">
-            <div className="flex flex-col gap-1">
+            <div className="flex flex-col items-center gap-1">
+              <GameIcon game="pipa-dash" className="mb-1 size-14" />
               <b className="text-18">{view.phase === "over" ? "Game over" : "Pipa Dash"}</b>
               {view.phase === "over" && (
                 <span className="text-14">
@@ -168,6 +182,9 @@ export function ArcadePanel({ object }: ObjectPanelProps) {
         {view.phase === "playing" ? "Jump (Space)" : view.phase === "over" ? "Play again (Space)" : "Start (Space)"}
       </Button>
       <p className="text-12 text-secondary">Space, up arrow or W jumps. Tap the screen on a phone. Clear the valves.</p>
+      <Button variant="outline" className="min-h-10 self-start" onClick={() => openPath("/games")}>
+        More games
+      </Button>
     </div>
   );
 }

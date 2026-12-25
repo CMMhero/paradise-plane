@@ -80,7 +80,7 @@ export const STATE_LABEL: Record<HostStateGroup, string> = {
   unstarted: "To do",
   started: "In progress",
   completed: "Done",
-  cancelled: "Cancelled",
+  cancelled: "Canceled",
 };
 
 export const STATE_CHIP: Record<HostStateGroup, string> = {

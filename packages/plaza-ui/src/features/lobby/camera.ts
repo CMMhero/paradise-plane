@@ -1,3 +1,4 @@
+import type { Edges } from "./room-edges";
 import type { Point } from "@plaza/contracts";
 import { damp } from "./interp";
 
@@ -265,15 +266,22 @@ export function cameraCentre(camera: Cam, view: View, insetBottom = 0): Point {
  * Keeps a look point where the camera can actually centre on it at `scale`, so dragging past a
  * wall does nothing and dragging back answers at once. A room smaller than the view centres.
  */
-export function clampLook(size: View, view: View, scale: number, insetBottom: number, look: Point): Point {
-  const axis = (viewPx: number, length: number, centre: number) => {
+export function clampLook(
+  { size, ...room }: { size: View } & Partial<{ edges: Edges }>,
+  view: View,
+  scale: number,
+  insetBottom: number,
+  look: Point,
+): Point {
+  const { left, right, top } = room.edges ?? { left: 0, right: 0, top: 0 };
+  const axis = (viewPx: number, length: number, centre: number, before: number, after: number) => {
     const span = viewPx / scale;
     if (span >= length) return length / 2;
-    return Math.min(length - span / 2, Math.max(span / 2, centre));
+    return Math.min(length + after - span / 2, Math.max(span / 2 - before, centre));
   };
   return {
-    x: axis(view.width, size.width, look.x),
-    y: axis(Math.max(1, view.height - insetBottom), size.height, look.y),
+    x: axis(view.width, size.width, look.x, left, right),
+    y: axis(Math.max(1, view.height - insetBottom), size.height, look.y, top, 0),
   };
 }
 

@@ -90,9 +90,10 @@ test("shows your rarest things and the automatic line, with nothing to edit", as
   const text = view.host.textContent ?? "";
   expect(text).toContain("Your rarest finds, picked automatically.");
   expect(text).toContain("Season champion");
-  expect(view.host.querySelectorAll("[data-showcase-item]")).toHaveLength(2);
+  expect(view.host.querySelectorAll("[data-testid=showcase-item]")).toHaveLength(2);
   expect(view.host.querySelector("input")).toBeNull();
-  expect([...view.host.querySelectorAll("button")].map((b) => b.textContent)).toEqual([""]);
+  // Close, and one button a tile that opens it to look at.
+  expect(view.host.querySelectorAll("button:not(.ct)")).toHaveLength(1);
   expect(text).not.toMatch(/pin|choose|remove|move/i);
   await view.unmount();
 }, 60_000);

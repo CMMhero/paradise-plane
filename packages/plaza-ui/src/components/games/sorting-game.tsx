@@ -266,6 +266,7 @@ export function SortingGame<T extends SortingToday>({
       {today.share && (
         <ResultDialog
           open={resultOpen}
+          won={today.status === "won"}
           onOpenChange={setResultOpen}
           title={today.status === "won" ? wonTitle : "Out of mistakes"}
           summary={

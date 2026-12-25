@@ -4,7 +4,18 @@ import { ball, lighten, lum, shade } from "./figure-kit";
 import { band, body, clipped, hem, nape, patch, poly } from "./figure-outfits-packs";
 import { drawParadiseMark, MARK_RED } from "./paradise-mark";
 import { dot, line, oval } from "./figure-wear-packs";
-import { bodyAnchors, CHEST, handSlot, TOP, type Layers, type Motion, type View, type Worn } from "./figure-worn";
+import { hitOf } from "./live-cues";
+import {
+  bodyAnchors,
+  CHEST,
+  cueOf,
+  handSlot,
+  TOP,
+  type Layers,
+  type Motion,
+  type View,
+  type Worn,
+} from "./figure-worn";
 
 /**
  * The v2.48 clothes and things worn: office shirts, batik from more regions, kebaya and koko for every day, long
@@ -839,7 +850,15 @@ export const OFFICE_WORN: Record<OfficeExtra, Worn> = {
             return;
           }
           const at = v === "front" ? [-7.4, 5] : [0.4];
-          at.forEach((x, i) => {
+          // They jump in the pouches on the run and knock once more at a stop.
+          const { run } = cueOf(m);
+          const stop = hitOf(cueOf(m), "stop");
+          const knock = stop > 0 ? Math.sin(stop * 26) * (1 - stop) : 0;
+          at.forEach((x0, i) => {
+            const x = x0 + knock * 0.9;
+            const up = Math.abs(Math.sin(m.phase + i * 1.5)) * 1.7 * run + Math.abs(knock) * 1.2;
+            c.save();
+            c.translate(0, -up);
             // A hammer, a rule and a spanner standing in the pouch.
             if (i === 0) {
               line(c, "#d9a55e", 1.1, x, 11, x, 7.8);
@@ -850,8 +869,11 @@ export const OFFICE_WORN: Record<OfficeExtra, Worn> = {
               dot(c, x, 8.2, 1.2, "#aab4c2");
               dot(c, x, 7.6, 0.5, "#7a4a22");
             }
-            slab(c, x - 2.9, 10.8, 5.8, 5.4, [0.6, 0.6, 1.9, 1.9], "#a86a33");
-            slab(c, x - 2.9, 10.8, 5.8, 1.7, [0.6, 0.6, 0.8, 0.8], "#8a5426");
+            c.restore();
+            if (run > 0.3 && up > 1.2)
+              for (const s of SIDES) line(c, "#ffd447", 0.8, x + s * 2.4, 5.6, x + s * 3.6, 4.2);
+            slab(c, x0 - 2.9, 10.8, 5.8, 5.4, [0.6, 0.6, 1.9, 1.9], "#a86a33");
+            slab(c, x0 - 2.9, 10.8, 5.8, 1.7, [0.6, 0.6, 0.8, 0.8], "#8a5426");
           });
           if (v === "front") slab(c, -1.7, 10.2, 3.4, 3.4, 0.7, GOLD);
         },

@@ -17,6 +17,7 @@ import {
 } from "./minigolf";
 import { ghostsAt, golfGame, golfView, type GolfPose } from "./minigolf-game";
 import { fieldStone, shrub } from "./prop-green";
+import { netShadow, pebbleBed } from "./prop-roof";
 import { shade, type Paint, type PathPen } from "./room-art-kit";
 import { playFrame, readPlay } from "./world-play";
 import { NO_BESTS, type GolfBests } from "./minigolf";
@@ -26,11 +27,12 @@ import { NO_BESTS, type GolfBests } from "./minigolf";
  * layer (it is the putter rack's painter in room-art-props.ts, so seasonal decor sees its
  * footprint): the turf with mowing stripes, rounded rails, bumpers, sand, water, cups, the
  * windmill's house, the rack, the scorecard board, the bench's mat and the ball return.
- * `drawMinigolf` is what moves, every frame: flags, the windmill's blades, the balls, the aim guide.
+ * `drawMinigolf` is what moves, every frame: the pins, the windmill's blades, the balls, the aim guide.
  */
 
-const TURF = "#4fb24a";
-const TURF_LIGHT = "#5cc257";
+/** The real green's artificial grass: a warm yellow green. */
+const TURF = "#79b443";
+const TURF_LIGHT = "#86c04e";
 const RAIL = "#f4efe4";
 const RAIL_DARK = "#b8ab92";
 const WOOD = "#b07b4f";
@@ -179,7 +181,7 @@ function paintBoard(p: Paint, o: RoomObject) {
 export function paintMinigolf(p: Paint, rack: RoomObject) {
   const { x, y, w, h } = PLATFORM;
   if (p.rich) {
-    p.box(x, y, w, h, { v: ["#6f9a54", "#5d8746"] }, 10, 3);
+    p.box(x, y, w, h, { v: ["#4c8a3c", "#427a35"] }, 10, 3);
   } else p(x, y, w, h, "#5d8746");
   for (const hole of GOLF_HOLES) paintHole(p, hole);
   if (p.rich) {
@@ -201,8 +203,8 @@ export function paintMinigolf(p: Paint, rack: RoomObject) {
       c.moveTo(last.x, 895.5);
       c.lineTo(1580, 895.5);
     });
-    // The dog-leg's pocket: a little rock garden with shrubs and a sign.
-    p.box(1626, 398, 254, 152, { v: ["#d9cfb6", "#c9bd9f"] }, 18);
+    // The dog-leg's pocket: a bed of white pebbles with a few rocks, shrubs and a sign.
+    pebbleBed(p, { x: 1626, y: 398, w: 254, h: 152 });
     for (const [rx, ry, r] of [
       [1676, 430, 16],
       [1700, 446, 10],
@@ -222,8 +224,11 @@ export function paintMinigolf(p: Paint, rack: RoomObject) {
     p.box(1748, 516, 8, 26, WOOD_DARK, 2);
     p.box(1722, 494, 60, 26, { v: [WOOD, WOOD_DARK] }, 5, 4);
     p.box(1726, 498, 52, 18, "#f4efe4", 3);
+    // The way across to the gym's gate, between the second and the third hole.
+    for (let i = 0; i < 17; i++) p.box(1580 + i * 30, 586, 28.4, 27, i % 2 ? "#bdb9ae" : "#b4b0a5", 2);
     // A gravel path to the first tees and a mat under the bench.
     p.box(1484, 600, 96, 130, "rgba(214,205,180,0.55)", 12);
+    netShadow(p, PLATFORM);
   }
   paintRack(p, rack);
 }
@@ -252,28 +257,30 @@ function drawFlag(ctx: CanvasRenderingContext2D, hole: GolfHole, now: number, fo
   ctx.moveTo(x, y);
   ctx.lineTo(x, top);
   ctx.stroke();
-  // The flag flutters: its free edge waves on a sine, the cloth shaded where it folds.
-  const t = reduced() ? 0 : now / 260 + hole.index;
-  const wave = (k: number) => Math.sin(t + k * 3) * 2.4 * k;
-  ctx.fillStyle = "#e5533d";
+  // The real pins carry a white plate with a black ring instead of a flag; it swings a little on its post.
+  const t = reduced() ? 0 : Math.sin(now / 700 + hole.index) * 0.05;
+  ctx.save();
+  ctx.translate(x, top);
+  ctx.rotate(t);
+  ctx.fillStyle = "rgba(20,40,20,0.22)";
   ctx.beginPath();
-  ctx.moveTo(x, top);
-  ctx.quadraticCurveTo(x + 8, top + wave(0.5) - 1, x + 17, top + 6 + wave(1));
-  ctx.quadraticCurveTo(x + 8, top + 12 + wave(0.5), x, top + 13);
-  ctx.closePath();
+  ctx.roundRect(-5.5, -7, 14, 19, 3);
   ctx.fill();
-  ctx.fillStyle = "rgba(0,0,0,0.12)";
+  ctx.fillStyle = "#ffffff";
   ctx.beginPath();
-  ctx.moveTo(x + 8, top + 2 + wave(0.5));
-  ctx.lineTo(x + 17, top + 6 + wave(1));
-  ctx.lineTo(x + 8, top + 11 + wave(0.5));
-  ctx.closePath();
+  ctx.roundRect(-7, -8, 14, 19, 3);
   ctx.fill();
+  ctx.fillStyle = "#24282c";
+  ctx.beginPath();
+  ctx.arc(0, 2.6, 5.6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillRect(-3.4, -6, 6.8, 1.8);
   ctx.fillStyle = "#fff";
   ctx.font = canvasFont(font, 8, 800);
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(String(hole.index + 1), x + 6.5, top + 6.5 + wave(0.4));
+  ctx.fillText(String(hole.index + 1), 0, 3);
+  ctx.restore();
 }
 
 function drawBlades(ctx: CanvasRenderingContext2D, hole: GolfHole, now: number) {

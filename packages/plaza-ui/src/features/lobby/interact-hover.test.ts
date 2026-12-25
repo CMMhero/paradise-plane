@@ -55,7 +55,7 @@ describe("what the pointer is on", () => {
 });
 
 describe("holding on at a border", () => {
-  test("a pointer trembling between two neighbours does not switch back and forth", () => {
+  test("a pointer trembling between two neighbors does not switch back and forth", () => {
     let held: string | null = "a";
     const seen: string[] = [];
     for (let i = 0; i < 20; i++) {

@@ -40,7 +40,9 @@ export function GameXpNote(facts: GameXpFacts) {
 /** How a game pays, for the result dialog's small print. */
 export const GamePayRule = ({ game }: { game: GameId }) => (
   <p className="text-12 text-secondary">
-    {GAME_PAY_RULE[game]} {GAME_LOSS_XP} XP for finishing without a win.
+    {GAME_PAY_RULE[game]}
+    {/* A round of Spec Match cannot be lost. */}
+    {game !== "spec-match" && ` ${GAME_LOSS_XP} XP for finishing without a win.`}
   </p>
 );
 

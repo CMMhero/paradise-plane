@@ -186,6 +186,55 @@ export type HostInboxItem = {
 /** What the inbox badge counts. */
 export type HostInboxCount = { unread: number; mentions: number };
 
+/** The lobby panels that show what a host page shows, so the "Go to" list opens those instead of the page. */
+export type HostDestinationPanel =
+  | "inbox"
+  | "board"
+  | "create"
+  | "wiki"
+  | "links"
+  | "stickies"
+  | "announcements"
+  | "changelog"
+  | "department"
+  | "calendar"
+  /** An internal app that is on `screenApps` with the same address: a tab of the Screen. */
+  | "screen"
+  | "messages";
+
+/**
+ * One page of the host this person may open, for the lobby's "Go to" list. The host makes the list
+ * from its own navigation with its own rules, so a page it hides from someone is not in their list.
+ */
+export type HostDestination = {
+  /** Unique in the list. */
+  id: string;
+  label: string;
+  /** The heading it sits under, in the host's words ("Workspace", a department, "Settings"). Groups show in list order. */
+  group: string;
+  /** The host's own page. Opened whole in the lobby (`HostPage`) when no lobby panel shows it, else in a new tab. */
+  href: string;
+  /** A short second line, or null. */
+  detail?: string | null;
+  /** Other words people look it up by. */
+  keywords?: readonly string[];
+  icon?: ComponentType<{ className?: string }>;
+  /** The lobby panel that shows the same thing, when there is one. */
+  panel?: HostDestinationPanel;
+  /** Its group starts folded (a long list of departments); the search still finds it. */
+  folded?: boolean;
+  /** Always a new tab: the host cannot show it in `HostPage`. */
+  newTab?: boolean;
+};
+
+/** Where the host's page is now (a link inside may have moved it), and a step back inside it. */
+export type HostPageState = { href: string; back: (() => void) | null };
+export type HostPageProps = {
+  /** The page to show. A new value moves the page that shows. */
+  href: string;
+  onPage: (page: HostPageState) => void;
+};
+
 /** Pages of the host the lobby links to ("See all"). */
 export type HostLobbyLinks = Partial<
   Record<
@@ -283,6 +332,16 @@ export type HostLobbyTools = {
    */
   WikiReader?: ComponentType<HostWikiReaderProps>;
   links?: HostLobbyLinks;
+  /**
+   * Every page of the host this person may open, for the "Go to" list on the work computers and the
+   * screens by the lifts. Without it the list holds Plaza's own pages and the lobby's rooms.
+   */
+  destinations?: readonly HostDestination[];
+  /**
+   * Any page of the host, whole and working, rendered by the host inside the lobby's page window.
+   * With it the "Go to" list and the "See all" links stay in the lobby; without it they open a tab.
+   */
+  HostPage?: ComponentType<HostPageProps>;
   /**
    * The internal places the lobby's Screen (the desk computers' mini browser) may open as tabs:
    * the host's own pages and the company's internal apps this person may use. Nothing else can
@@ -514,9 +573,19 @@ export function lobbyToolSections(tools: HostLobbyTools | null) {
     calendar: true,
     // Release notes read on their own: they neither open the Screen nor count as a work tool.
     changelog: !!tools?.changelog,
+    // Plaza's pages and the rooms are always there to go to.
+    goto: true,
+    stickies: !!(tools?.StickyNotes || tools?.stickies),
+    announcements: !!tools?.announcements,
   };
 }
 
+/** Panels that stand on their own: not a work tool, not a tab of the Screen. */
+export const STANDALONE_TOOLS = ["calendar", "changelog", "goto", "stickies", "announcements"] as const;
+export type StandaloneTool = (typeof STANDALONE_TOOLS)[number];
+export const isStandaloneTool = (id: string): id is StandaloneTool =>
+  (STANDALONE_TOOLS as readonly string[]).includes(id);
+
 /** Whether the host offers any work panel. */
 export const hasLobbyTools = (tools: HostLobbyTools | null): boolean =>
-  Object.entries(lobbyToolSections(tools)).some(([id, shown]) => id !== "calendar" && id !== "changelog" && shown);
+  Object.entries(lobbyToolSections(tools)).some(([id, shown]) => !isStandaloneTool(id) && shown);

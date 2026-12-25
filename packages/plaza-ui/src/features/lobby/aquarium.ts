@@ -2,6 +2,7 @@ import { aquariumStock, stockNames, tankCloudiness, type AquariumStock, type Roo
 import { feedsOf, onYourFeed, resetFeeds, tankKey, type Feed } from "./aquarium-feeds";
 import { celBox, celShadow } from "./cel";
 import { spriteScale } from "./figure-kit";
+import { sharpPart, sharpScale } from "./sharp-scale";
 import {
   advanceSchool,
   bedAt,
@@ -52,7 +53,7 @@ function countToday(now: number): number {
 
 onYourFeed((object, now) => {
   const above = over(object);
-  say(`🐠 Fed the fish (${countToday(now)} today)`, above, 2_800, now);
+  say(`Fed the fish (${countToday(now)} today)`, above, 2_800, now);
   say(stockNames(aquariumStock(object)), { x: above.x, y: above.y - 30 }, 4_200, now);
 });
 
@@ -507,15 +508,19 @@ function layer(object: RoomObject, scale: number, paint: (ctx: Ctx) => void): La
 
 /** Draws a cached layer (repainting it at a new zoom), or paints it live. */
 function blit(ctx: Ctx, tank: Tank, which: "back" | "front", paint: (ctx: Ctx) => void) {
-  const scale = spriteScale(Math.abs(ctx.getTransform?.().a ?? 1));
+  const shown = spriteScale(Math.abs(ctx.getTransform?.().a ?? 1));
+  const { object } = tank;
+  const box = { x: object.x - PAD, y: object.y - PAD, w: object.w + PAD * 2, h: object.h + PAD * 2 };
+  const scale = Math.min(shown, sharpScale(shown, box.w, box.h, 1_600_000));
+  // Up close only the part on screen is that sharp (sharp-scale.ts).
+  if (scale < shown && sharpPart(ctx, `tank:${object.id}:${which}`, box, paint)) return;
   let cached = tank[which];
   if (!cached || cached.scale !== scale) {
     cached = layer(tank.object, scale, paint);
     tank[which] = cached;
   }
   if (!cached) return paint(ctx);
-  const { object } = tank;
-  ctx.drawImage(cached.canvas, object.x - PAD, object.y - PAD, object.w + PAD * 2, object.h + PAD * 2);
+  ctx.drawImage(cached.canvas, box.x, box.y, box.w, box.h);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -692,6 +697,8 @@ function curiosity(tank: Tank) {
 const FAR = 190;
 /** ...and the tank is repainted this often. Its three hundred strokes are half of an empty lobby's frame. */
 const FAR_MS = 60;
+/** Closer than this the whole tank is too big a picture, and little of it is on screen: drawn live. */
+const FAR_SCALE = 6;
 
 /** Draws a whole aquarium at `now`: from its last picture when you are far off and it is fresh, else live. */
 export function drawAquarium(ctx: Ctx, object: RoomObject, now: number, room = playFrame()?.room.id ?? "") {
@@ -699,7 +706,7 @@ export function drawAquarium(ctx: Ctx, object: RoomObject, now: number, room = p
   const frame = playFrame();
   const self = frame && !frame.reducedMotion ? frame.self : null;
   const scale = self ? spriteScale(Math.abs(ctx.getTransform?.().a ?? 1)) : 0;
-  if (!self || Math.hypot(self.x - object.stand.x, self.y - object.stand.y) < FAR || scale <= 0) {
+  if (!self || Math.hypot(self.x - object.stand.x, self.y - object.stand.y) < FAR || scale <= 0 || scale > FAR_SCALE) {
     tank.far = null;
     return paintAquarium(ctx, tank, object, now);
   }

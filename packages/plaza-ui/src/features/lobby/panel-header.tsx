@@ -51,7 +51,7 @@ export function PanelHeader({
   closeIcon,
 }: {
   heading: ReactNode;
-  /** An icon or an emoji, on the same plate as in the menus. */
+  /** An icon, on the same plate as in the menus. */
   icon?: ReactNode;
   onBack?: () => void;
   onClose: () => void;

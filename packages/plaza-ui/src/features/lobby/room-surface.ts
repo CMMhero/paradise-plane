@@ -3,7 +3,7 @@ import { hash, mix, rgba, shade, snap, type Box, type Paint, type PathPen } from
 /**
  * Floors and walls with some life in them, for any room: concrete with slab joints, painted lines
  * that wear, stains and tyre marks, drains, stencilled numbers, and industrial walls (corrugated
- * sheet, blockwork, a painted lower band, columns, the cut top of the side and bottom walls).
+ * sheet, blockwork, a painted lower band, the cut top of the side and bottom walls).
  *
  * Everything goes through `Paint` into the room's cached layer: painted once per room and zoom,
  * sharp at any zoom, free per frame. In the cel look: flat shapes in close tones, no gradients and
@@ -344,25 +344,6 @@ export function kickBand(p: Paint, area: Box, colour: string, line: string, seed
       c.lineTo(Math.min(x + w, sx + 5 + hash(i, seed + 43) * 13), sy + hash(i, seed + 44) - 0.5);
     }
   });
-}
-
-/** An I-beam column on the wall with a painted guard round its foot (`guard` paints it over the given box). */
-export function wallColumn(
-  p: Paint,
-  x: number,
-  w: number,
-  top: number,
-  bottom: number,
-  colour: string,
-  guard?: (box: Box) => void,
-) {
-  p.rect(x + w, top, 4, bottom - top, "rgba(20,20,34,0.2)");
-  p.rect(x, top, w, bottom - top, colour);
-  p.rect(x, top, w * 0.22, bottom - top, shade(colour, 0.18));
-  p.rect(x + w * 0.36, top, w * 0.3, bottom - top, shade(colour, -0.16));
-  p.rect(x + w * 0.86, top, w * 0.14, bottom - top, shade(colour, -0.3));
-  p.box(x - 3, bottom - 5, w + 6, 5, shade(colour, -0.34), 1);
-  guard?.({ x: x - 1, y: bottom - 38, w: w + 2, h: 33 });
 }
 
 /** A run of pipe with couplings and clips along a wall. */

@@ -2,8 +2,12 @@ import type { LobbyFacing, LobbyGlasses, LobbyHair, LobbyHat, LobbyOutfit } from
 import type { Sleeve, Torso } from "./figure-draw";
 import { hang, knot, tie, type HairStyle } from "./figure-head";
 import { ball, celShade, lighten, shade } from "./figure-kit";
+import { LIVE_NEW_GLASSES, LIVE_NEW_HAIR, LIVE_NEW_HATS, LIVE_TEMPLES } from "./figure-livelooks";
 import { pashminaTail } from "./figure-office";
 import { band, body, clipped, nape, patch, poly } from "./figure-outfits-packs";
+import { hitOf, NO_CUE, type Cue } from "./live-cues";
+import { note } from "./live-bits";
+import { REST, type Leap } from "./jump";
 import { crownDome, frame, hatBand, hatBrim, lensX, pom } from "./figure-wear";
 import { box, coverBack, dot, line, oval, star4 } from "./figure-wear-packs";
 
@@ -695,6 +699,7 @@ export const LOOK46_GLASSES: Record<LookGlasses, (ctx: Ctx, r: number, dx: numbe
 
 /** The arm of a pair of glasses, back over the ear, in each kind's colour; missing kinds have none (a strap or a monocle). */
 export const TEMPLES: Partial<Record<LobbyGlasses, string>> = {
+  ...LIVE_TEMPLES,
   "half-rim": "#2a2f3a",
   "clear-frame": "#b0c4d2",
   oversize: "#6b3f22",
@@ -735,8 +740,16 @@ export const TEMPLES: Partial<Record<LobbyGlasses, string>> = {
 // ---------------------------------------------------------------------------------------------
 // Moving parts of hats and glasses
 
-export type HeadMotion = { t: number; seed: number; stride: number; phase: number };
-type LiveHead = (ctx: Ctx, r: number, facing: LobbyFacing, dx: number, m: HeadMotion) => void;
+export type HeadMotion = {
+  t: number;
+  seed: number;
+  stride: number;
+  phase: number;
+  jump?: Leap;
+  cue?: Cue;
+  coat?: string;
+};
+export type LiveHead = (ctx: Ctx, r: number, facing: LobbyFacing, dx: number, m: HeadMotion) => void;
 
 /** An LED cell row's happy face: arcs at rest, a blink and a glance from the clock. */
 const ledFace: LiveHead = (ctx, r, facing, dx, m) => {
@@ -751,6 +764,21 @@ const ledFace: LiveHead = (ctx, r, facing, dx, m) => {
   box(ctx, cx - r * 0.7, -r * 0.16, r * 1.4, r * 0.35, r * 0.1, "#0b1020");
   ctx.fillStyle = "#37e0f7";
   const shut = mode === 1 && beat > 4 && beat < 4.14;
+  const cue = m.cue ?? NO_CUE;
+  if (cue.talk > 0.3 || cue.run > 0.3) {
+    // Talking, the voice as a wave; running, arrows the way they go.
+    const step = Math.floor(m.t / 90);
+    const s = facing === "left" ? -1 : 1;
+    for (let col = 0; col < 13; col++)
+      for (let row = 0; row < 3; row++) {
+        const on =
+          cue.talk > 0.3
+            ? Math.abs(row - 1) <= Math.round(Math.abs(Math.sin(step * 1.7 + col * 1.3)))
+            : (((s * col - step + (row === 1 ? 0 : 1)) % 4) + 4) % 4 === 0;
+        if (on) ctx.fillRect(cx - r * 0.71 + col * cell, y0 + row * cell, r * 0.085, r * 0.085);
+      }
+    return;
+  }
   for (let col = 0; col < 13; col++) {
     const eye = col < 6 ? col : col - 7;
     for (let row = 0; row < 3; row++) {
@@ -769,11 +797,30 @@ const ledFace: LiveHead = (ctx, r, facing, dx, m) => {
   }
 };
 
+/** A zigzag, from the cloud down, in head radii. */
+const BOLT = [
+  [0.1, 0],
+  [-0.22, 0.42],
+  [0, 0.42],
+  [-0.14, 0.86],
+  [0.3, 0.3],
+  [0.08, 0.3],
+  [0.26, 0],
+] as const;
+const BEAM = [
+  [1, 0.2],
+  [0.7, 0.26],
+] as const;
 const LIVE_HATS: Partial<Record<LobbyHat, LiveHead>> = {
+  ...LIVE_NEW_HATS,
   pashmina: (ctx, r, facing, dx, m) => pashminaTail(ctx, r, facing, dx, m),
   propeller(ctx, r, _f, _dx, m) {
     // Free-wheeling at rest, whirring on the move: the blades foreshorten as they turn.
-    const a = m.t ? m.t / 340 + m.phase * 2.2 : 0.5;
+    // A jump spins it up until it carries them.
+    const j = m.jump ?? REST;
+    const cue = m.cue ?? NO_CUE;
+    const whir = Math.min(1, j.wind + j.fly + j.land * 0.6 + cue.run * 0.7);
+    const a = m.t ? m.t / 340 + m.phase * 2.2 + (whir > 0 ? m.t / 34 : 0) : 0.5;
     const y = -r * 1.58;
     for (const [k, fill] of [
       [0, "#e5533d"],
@@ -791,7 +838,8 @@ const LIVE_HATS: Partial<Record<LobbyHat, LiveHead>> = {
         near > 0 ? fill : shade(fill, -0.12),
       );
     }
-    if (m.stride > 0.4) oval(ctx, 0, y, r * 0.96, r * 0.14, "rgba(255,255,255,0.28)");
+    if (m.stride > 0.4 || whir > 0.3)
+      oval(ctx, 0, y, r * (0.96 + whir * 0.14), r * (0.14 + whir * 0.04), "rgba(255,255,255,0.32)");
     pom(ctx, 0, y, 1.5, "#2b3445");
   },
   "bee-antennae"(ctx, r, facing, _dx, m) {
@@ -819,6 +867,25 @@ const LIVE_HATS: Partial<Record<LobbyHat, LiveHead>> = {
     if (facing === "up") return;
     const s = facing === "left" ? -1 : facing === "right" ? 1 : 0;
     const glow = m.t ? 0.9 + 0.1 * Math.sin(m.t / 230) : 1;
+    const { dark } = m.cue ?? NO_CUE;
+    if (dark > 0.02) {
+      // In the dark a long beam: ahead of them side on, a pool of light toward us.
+      const base = ctx.globalAlpha;
+      for (const [k, a] of BEAM) {
+        ctx.globalAlpha = base * dark * a * glow;
+        ctx.fillStyle = "#fff2b0";
+        ctx.beginPath();
+        if (s === 0) ctx.arc(0, -r * 0.69, r * 0.75 * k, 0, TAU);
+        else {
+          ctx.moveTo(s * r * 0.9, -r * 0.82);
+          ctx.lineTo(s * r * (0.9 + 4.4 * k), -r * (0.7 + 1.1 * k));
+          ctx.quadraticCurveTo(s * r * (1.2 + 4.4 * k), r * 0.3, s * r * (0.9 + 4.4 * k), r * 1.5 * k);
+          ctx.lineTo(s * r * 0.9, -r * 0.55);
+        }
+        ctx.fill();
+      }
+      ctx.globalAlpha = base;
+    }
     ctx.fillStyle = `rgba(255,246,190,${0.26 * glow})`;
     ctx.beginPath();
     if (s === 0) ctx.arc(0, -r * 0.69, r * 0.5, 0, TAU);
@@ -832,12 +899,22 @@ const LIVE_HATS: Partial<Record<LobbyHat, LiveHead>> = {
     ctx.fill();
   },
   "rain-cloud"(ctx, r, _f, _dx, m) {
+    const cue = m.cue ?? NO_CUE;
+    const flash = hitOf(cue, "stop");
+    if (flash > 0 && flash < 0.6 && Math.floor(flash * 14) % 2 === 0) {
+      // A little thunderstorm of their own.
+      ctx.fillStyle = "#ffe45c";
+      ctx.beginPath();
+      for (const [x, y] of BOLT) ctx.lineTo(x * r, -r * (1.5 - y));
+      ctx.fill();
+    }
     ctx.fillStyle = "#4aa8ea";
-    for (let i = 0; i < 6; i++) {
-      const p = m.t ? (m.t / 720 + i * 0.37 + m.seed * 0.1) % 1 : 0.2 + i * 0.1;
-      const x = (-0.72 + i * 0.29) * r - m.stride * p * r * 0.1;
+    const n = cue.rain > 0.3 ? 12 : 6;
+    for (let i = 0; i < n; i++) {
+      const p = m.t ? (m.t / (n > 6 ? 430 : 720) + i * 0.37 + m.seed * 0.1) % 1 : 0.2 + (i % 6) * 0.1;
+      const x = (-0.72 + (i % 6) * 0.29 + (i > 5 ? 0.14 : 0)) * r - m.stride * p * r * 0.1;
       // Drops stop at the hair, where a tiny splash opens.
-      const floor = -r * (1.12 - Math.abs(i - 2.5) * 0.09);
+      const floor = -r * (1.12 - Math.abs((i % 6) - 2.5) * 0.09);
       const y = -r * 1.5 + p * p * (floor + r * 1.5) * 1.15;
       if (y < floor) {
         ctx.beginPath();
@@ -878,6 +955,7 @@ const LIVE_HATS: Partial<Record<LobbyHat, LiveHead>> = {
 };
 
 const LIVE_GLASSES: Partial<Record<LobbyGlasses, LiveHead>> = {
+  ...LIVE_NEW_GLASSES,
   "led-visor": ledFace,
   equaliser(ctx, r, facing, dx, m) {
     if (facing === "up") return;
@@ -885,12 +963,23 @@ const LIVE_GLASSES: Partial<Record<LobbyGlasses, LiveHead>> = {
     const w = r * (dx === 0 ? 0.68 : 0.56);
     const n = 9;
     const step = (w * 2) / n;
+    const cue = m.cue ?? NO_CUE;
+    const loud = Math.max(cue.music, cue.talk);
+    if (m.t && cue.music > 0.05) {
+      const p = (m.t / 900) % 1;
+      const base = ctx.globalAlpha;
+      ctx.globalAlpha = base * cue.music * Math.sin(p * Math.PI);
+      for (const e of SIDES)
+        note(ctx, e * r * (1.1 + p * 0.3), -r * (0.2 + p * 0.9), r * 0.42, e < 0 ? "#ff5d8f" : "#ffd447");
+      ctx.globalAlpha = base;
+    }
     for (let i = 0; i < n; i++) {
       const t = m.t / 1000;
       const k = m.t
         ? 0.24 +
           0.38 * (0.5 + 0.5 * Math.sin(t * 7.3 + i * 1.7)) +
-          0.38 * (0.5 + 0.5 * Math.sin(t * 4.1 + i * 0.9 + m.seed))
+          0.38 * (0.5 + 0.5 * Math.sin(t * 4.1 + i * 0.9 + m.seed)) +
+          loud * 0.5 * Math.abs(Math.sin(t * 11 + i * 2.3))
         : 0.35 + ((i * 5) % 4) * 0.16;
       const h = r * 0.34 * k;
       ctx.fillStyle = k > 0.78 ? "#ff5d8f" : k > 0.5 ? "#ffd447" : "#37e0a0";
@@ -899,6 +988,28 @@ const LIVE_GLASSES: Partial<Record<LobbyGlasses, LiveHead>> = {
   },
 };
 
+/** Hair that moves or shines by itself, over the head's sprite and under the hat. */
+const LIVE_HAIR: Partial<Record<LobbyHair, LiveHead>> = {
+  ...LIVE_NEW_HAIR,
+  "aurora-waves"(ctx, r, _f, _dx, m) {
+    const { dark, music } = m.cue ?? NO_CUE;
+    const lit = Math.max(dark, music * 0.8);
+    if (lit < 0.02) return;
+    // The colors at its ends light up, and with music they run through each other.
+    const base = ctx.globalAlpha;
+    const step = music > 0.1 ? m.t / 260 : m.t / 1_400;
+    for (const e of SIDES)
+      for (let i = 0; i < 4; i++) {
+        ctx.globalAlpha = base * lit * (0.24 + 0.14 * Math.sin(m.t / 420 + i * 1.7));
+        ctx.fillStyle = AURORA[(((Math.floor(step) + i) % 4) + 4) % 4]!;
+        ctx.beginPath();
+        ctx.ellipse(e * r * (1.02 - i * 0.06), r * (0.5 + i * 0.32), r * 0.34, r * 0.28, 0, 0, TAU);
+        ctx.fill();
+      }
+    ctx.globalAlpha = base;
+  },
+};
+export const liveHair = (hair: LobbyHair): LiveHead | null => LIVE_HAIR[hair] ?? null;
 export const liveHat = (hat: LobbyHat): LiveHead | null => LIVE_HATS[hat] ?? null;
 export const liveGlasses = (glasses: LobbyGlasses): LiveHead | null => LIVE_GLASSES[glasses] ?? null;
 

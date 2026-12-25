@@ -104,7 +104,7 @@ const plugCues: readonly Cue[] = [
   [PLUG.over + 60, (loud) => clack(loud, 0.6)],
   [PLUG.in, (loud) => thud(loud, 0.7)],
   [PLUG.on, spark],
-  [PLUG.on + 60, (_l, o, _by, now) => say("⚡ Charging", overObject(o), 2_200, now)],
+  [PLUG.on + 60, (_l, o, _by, now) => say("Charging", overObject(o), 2_200, now)],
 ];
 const unplugCues: readonly Cue[] = [
   [UNPLUG.grab, (loud) => tone(loud, 780, 0.18, { to: 420, type: "triangle", vol: 0.09 })],
@@ -329,9 +329,12 @@ function overlay(ctx: Ctx, key: string, paint: (p: Paint) => void, scale: number
   ctx.globalAlpha = alpha;
   if (a <= 0 && b >= 1) putSprite(ctx, s);
   else {
-    const x = s.w * a;
-    const w = s.w * (b - a);
-    ctx.drawImage(s.image, x * scale, 0, w * scale, s.h * scale, s.x + x, s.y, w, s.h);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(s.x + s.w * a, s.y, s.w * (b - a), s.h);
+    ctx.clip();
+    putSprite(ctx, s);
+    ctx.restore();
   }
   ctx.globalAlpha = 1;
 }
@@ -368,7 +371,7 @@ const washCues: readonly Cue[] = [
         tone(loud, f, 0.22, { type: "triangle", vol: 0.07, delay: i * 0.09 });
     },
   ],
-  [WASH.shine + 480, (_l, o, _by, now) => say("✨ Good as new", overObject(o), 2_400, now)],
+  [WASH.shine + 480, (_l, o, _by, now) => say("Good as new", overObject(o), 2_400, now)],
   [WASH.put, (loud) => clack(loud, 0.8)],
 ];
 

@@ -1,4 +1,4 @@
-import { type LobbyFacing, type LobbyRoomDef } from "@plaza/contracts";
+import { floorOf, ROOM_PLAN, roomById, roomsOnFloor, type LobbyFacing, type LobbyRoomDef } from "@plaza/contracts";
 import { useEffect, useRef, useState } from "react";
 import type { LobbyState } from "./lobby-state";
 import { fitRoom, ROOM_TONE, toMap, toWorld, type MapFit } from "./map-model";
@@ -16,7 +16,33 @@ import { cloudCover, currentWeather } from "./weather";
 export const MINIMAP_BOX = { width: 156, height: 104 } as const;
 /** The dots are redrawn this often: nobody needs 60 frames of a corner map. */
 const DRAW_MS = 125;
+/** A strip round the room, where the rooms beside it lie as on the floor's plan. */
+const MARGIN = 9;
 const MAX_DPR = 2;
+
+/** The rooms beside this one, dimmed: what of them reaches into the strip round it. */
+function drawNextDoor(ctx: CanvasRenderingContext2D, room: LobbyRoomDef, fit: MapFit, dpr: number) {
+  const here = ROOM_PLAN[room.id];
+  if (!here) return;
+  const [bw, bh] = [ctx.canvas.width / dpr, ctx.canvas.height / dpr];
+  for (const id of roomsOnFloor(floorOf(room.id))) {
+    const at = ROOM_PLAN[id];
+    if (!at || id === room.id) continue;
+    const { size } = roomById(id);
+    const p = toMap(fit, { x: at.x - here.x, y: at.y - here.y });
+    const [w, h] = [size.width * fit.scale, size.height * fit.scale];
+    if (p.x >= bw || p.y >= bh || p.x + w <= 0 || p.y + h <= 0) continue;
+    ctx.fillStyle = `${ROOM_TONE[id]}66`;
+    ctx.fillRect(p.x, p.y, w, h);
+    // A picture the big map has painted already; the small one asks for none of its own.
+    const picture = thumbs.any(id);
+    if (picture) {
+      ctx.globalAlpha = 0.4;
+      ctx.drawImage(picture, p.x, p.y, w, h);
+      ctx.globalAlpha = 1;
+    }
+  }
+}
 
 /**
  * The room's real picture (`room-thumb.ts`, painted lazily and shared with the full map) at the
@@ -38,6 +64,7 @@ function drawStill(ctx: CanvasRenderingContext2D, room: LobbyRoomDef, fit: MapFi
   const tone = ROOM_TONE[room.id];
   ctx.save();
   ctx.scale(dpr, dpr);
+  drawNextDoor(ctx, room, fit, dpr);
   if (picture) ctx.drawImage(picture, fit.ox, fit.oy, fit.width, fit.height);
   else {
     ctx.fillStyle = "rgba(20,23,31,0.92)";
@@ -75,8 +102,8 @@ export function Minimap({ room, stateRef, onWalkTo }: MinimapProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const dots = useRef<Dot[]>([]);
   // As tall as the room's picture: a wide room leaves no blank band.
-  const box = { ...MINIMAP_BOX, height: Math.round(fitRoom(room.size, MINIMAP_BOX, 2).height) + 4 };
-  const fit = fitRoom(room.size, box, 2);
+  const box = { ...MINIMAP_BOX, height: Math.round(fitRoom(room.size, MINIMAP_BOX, MARGIN).height) + MARGIN * 2 };
+  const fit = fitRoom(room.size, box, MARGIN);
 
   useEffect(() => {
     const canvas = canvasRef.current;

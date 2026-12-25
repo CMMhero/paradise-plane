@@ -60,7 +60,7 @@ describe("which pixels are the thing", () => {
     expect(gapTo(bodyOf(bend.rgba, bend.w, bend.h, everywhere)!, 4.5, 0.5, 3)).toBeCloseTo(1.5);
   });
 
-  test("its name changes with its shape, not with its colours", () => {
+  test("its name changes with its shape, not with its colors", () => {
     const a = picture([".##.", ".##."]);
     const b = picture([".##.", ".##."]);
     b.rgba[4] = 200;
@@ -84,7 +84,7 @@ describe("the line round it", () => {
     );
   };
 
-  test("is as wide as asked on every side, coloured inside and pale outside, and leaves the thing clear", () => {
+  test("is as wide as asked on every side, colored inside and pale outside, and leaves the thing clear", () => {
     const p = square(40, 20);
     outlinePixels(p.rgba, p.w, p.h, line);
     const across = Array.from({ length: 12 }, (_, i) => alphaAt(p, i, 20));
@@ -116,7 +116,7 @@ describe("the line round it", () => {
     expect(alphaAt(p, 31, 8)).toBeGreaterThan(200);
   });
 
-  test("a neighbour left out by `mine` gets none", () => {
+  test("a neighbor left out by `mine` gets none", () => {
     const p = picture(
       ["............", "............", "............", "............", "....##....##", "............", "............"],
       3,

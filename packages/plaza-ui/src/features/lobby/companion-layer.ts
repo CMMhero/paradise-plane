@@ -1,3 +1,5 @@
+import { onStairs } from "./stairs";
+import { vacuumSpot } from "./vacuum";
 import { isAway, seatOf, type LobbyRoomDef } from "@plaza/contracts";
 import type { Perch } from "./companion-ride";
 import type { Ground } from "./companion-walk";
@@ -145,7 +147,8 @@ export function stepCompanions(
     c.reducedMotion = reducedMotion;
     c.stride = drawn.walking ? 1 : 0;
     c.at!.x = drawn.pos.x;
-    c.at!.y = drawn.pos.y;
+    // Beside the chair of someone drawn up to a desk, not on the desk.
+    c.at!.y = drawn.pos.y - (seat?.kind === "desk" ? 20 : 0);
     c.ground = g;
     // On a back, it runs along behind the carrier's own.
     c.place = drawn.ride ? 1.7 : 1;
@@ -159,7 +162,7 @@ export function stepCompanions(
     c.arrived = arrived;
     c.hook = avatar.pet === "bat" ? hookBy(drawn.pos, slot.hook) : null;
     c.warm = avatar.pet === "snowman" ? warmthAt(slot.st?.walk ?? drawn.pos) : 0;
-    c.heed = heedOf(drawn, people, scene.pets?.items, slot.eye);
+    c.heed = heedOf(drawn, people, scene.pets?.items, slot.eye, room);
     slot.seen = figureInView(view, drawn.pos);
     c.detail = slot.seen ? detail : 0;
     slot.faint = isAway(person);
@@ -202,12 +205,13 @@ function warmthAt({ x, y }: { x: number; y: number }): number {
 
 const byY = (a: Pet, b: Pet): number => a.y - b.y;
 
-/** The nearest other person or resident pet to `drawn`, close enough to look at. */
+/** The nearest other person, resident pet or robot vacuum to `drawn`, close enough to look at. */
 function heedOf(
   drawn: DrawPerson,
   people: readonly DrawPerson[],
   residents: readonly { x: number; y: number }[] | undefined,
   out: { x: number; y: number },
+  room?: LobbyRoomDef,
 ): { x: number; y: number } | null {
   let best = HEED * HEED;
   let found = false;
@@ -230,6 +234,12 @@ function heedOf(
       out.x = pet.x;
       out.y = pet.y;
     }
+  const robot = room ? vacuumSpot(room) : null;
+  if (robot && (robot.x - x) ** 2 + (robot.y - y) ** 2 < best) {
+    found = true;
+    out.x = robot.x;
+    out.y = robot.y;
+  }
   return found ? out : null;
 }
 
@@ -245,7 +255,9 @@ export function drawCompanionsUntil(
     const { c, st, faint } = pets[i]!;
     const alpha = ctx.globalAlpha;
     if (faint) ctx.globalAlpha = alpha * 0.55;
-    paintCompanion(ctx, c, st!, st!.walk.x, st!.walk.y);
+    const { x, y } = st!.walk;
+    if (ground.room) onStairs(ctx, ground.room, { x, y: y - 12 }, () => paintCompanion(ctx, c, st!, x, y));
+    else paintCompanion(ctx, c, st!, x, y);
     ctx.globalAlpha = alpha;
   }
   return i;

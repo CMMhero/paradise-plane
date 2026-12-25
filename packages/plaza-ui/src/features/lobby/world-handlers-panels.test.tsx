@@ -298,7 +298,7 @@ test("doodle: a drag on the portrait board is marked tall; scratch paper's is no
   expect(splitStroke([1, 2, 3, 4], 1, 0)).toEqual([{ c: 1, w: 0, p: [1, 2, 3, 4] }]);
 });
 
-test("doodle: a stroke from a board of the other shape is centred whole, never stretched", () => {
+test("doodle: a stroke from a board of the other shape is centered whole, never stretched", () => {
   expect(strokeFrame(true, TALL_W, TALL_H)).toEqual({ x: 0, y: 0, w: TALL_W, h: TALL_H });
   expect(strokeFrame(false, 160, 96)).toEqual({ x: 0, y: 0, w: 160, h: 96 });
   const old = strokeFrame(false, TALL_W, TALL_H);

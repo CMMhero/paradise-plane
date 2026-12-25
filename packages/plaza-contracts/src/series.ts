@@ -3,6 +3,8 @@ import { ART_SPECS_4, SERIES_4, SERIES_4_COLLECTIONS } from "./cards-series4.ts"
 import { ART_SPECS_3, SERIES_3 } from "./cards-series3.ts";
 import { ART_SPECS_5, SERIES_5, SERIES_5_COLLECTIONS } from "./cards-series5.ts";
 import { ART_SPECS_6, SERIES_6, SERIES_6_COLLECTIONS } from "./cards-series6.ts";
+import { ART_SPECS_7, SERIES_7, SERIES_7_COLLECTIONS } from "./cards-series7.ts";
+import { ART_SPECS_8, SERIES_8 } from "./cards-series8.ts";
 import { ART_SPECS_2, SERIES_2, SERIES_2_COLLECTIONS } from "./cards-series2.ts";
 
 /*
@@ -91,6 +93,26 @@ export const SERIES: readonly SeriesDef[] = [
     cards: SERIES_6,
     artSpecs: ART_SPECS_6,
   },
+  {
+    id: "s7",
+    prefix: "S7-",
+    name: "Shop & Spares",
+    released: true,
+    // One collection of its own; the fittings, covers, fasteners and sections file under the older ones.
+    collections: SERIES_7_COLLECTIONS,
+    cards: SERIES_7,
+    artSpecs: ART_SPECS_7,
+  },
+  {
+    id: "s8",
+    prefix: "S8-",
+    name: "Known by Shape",
+    released: true,
+    // Phones, foldables and mice file under Gadgets & Power and Desk Gear.
+    collections: [],
+    cards: SERIES_8,
+    artSpecs: ART_SPECS_8,
+  },
 ];
 
 export const RELEASED_SERIES: readonly SeriesDef[] = SERIES.filter((s) => s.released);
@@ -121,6 +143,7 @@ export const GROUP_OF_COLLECTION: Record<CollectionId, CollectionGroupId> = {
   tools: "tools",
   handtools: "tools",
   gadgets: "tools",
+  spares: "tools",
   office: "office",
   safety: "office",
   deskgear: "office",

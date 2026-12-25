@@ -280,11 +280,11 @@ export function animateFigure(key: string, input: AnimInput, seed = 0): FigureAn
     pose.bow = 0;
     pose.armsFar = false;
     pose.look = null;
-    pose.armStretch = 1.5;
     pose.legStretch = 1.15;
   }
 
   pose.lk = pose.rk = pose.reach2 = pose.high = undefined;
+  pose.cut = undefined;
   pose.trail = 0;
   pose.shut = false;
   st.seen = input.now;
@@ -322,7 +322,6 @@ function hold(st: State, s: StationPose) {
   pose.lfy = s.lfy;
   pose.rfx = s.rfx;
   pose.rfy = s.rfy;
-  pose.armStretch = 1.5 + (s.armStretch - 1.5) * s.hold;
   pose.legStretch = 1.15 + (s.legStretch - 1.15) * s.hold;
   pose.between = s.between;
 }

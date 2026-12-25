@@ -1,8 +1,8 @@
-import { objectKind, TOUCH_SEED, type ObjectUse, type RoomObject } from "@plaza/contracts";
+import { objectKind, TOUCH_SEED, type LobbyFacing, type ObjectUse, type RoomObject } from "@plaza/contracts";
 import { actById, actFace, startAct } from "./act";
 import { actOf } from "./act-things";
-import { easeOutCubic, lerp, smoothstep } from "./procedural";
-import { claimStation, stationOf, type Station } from "./stations";
+import { clamp, easeOutCubic, lerp, smoothstep } from "./procedural";
+import { abreast, claimStation, onFloor, stationOf, type Session, type Station, type StationPose } from "./stations";
 import { anchor, hasHand } from "./prop-anchors";
 import { playFrame, sendPlay } from "./world-play";
 
@@ -133,10 +133,32 @@ const gestureOf = (o: RoomObject): Gesture => (GESTURES[`${o.kind}:${o.bind}`] ?
 
 /** They step up to the thing at most this far from where they stand. */
 const STEP = 58;
-/** Nothing further than this is reached for: the hand only points to it. */
-const ARM = 2.4;
 /** They stand this far to the left of what the right hand does, so their head does not hide it. */
-const SIDE = 14.5;
+const SIDE = 13.5;
+
+/**
+ * Puts `p` where they do it: up to the thing, as far as the floor goes (a counter stays between them and what stands
+ * on it), a little to one side of `hand` so their head does not hide it, and beside whoever is at it already.
+ */
+function stepUp(p: StationPose, s: Session, hand: Point, side: number, y: number) {
+  const { from } = s;
+  // From its right they stay on the right of it, and their left hand does it.
+  const dx = clamp(hand.x + abreast(s, from.x > hand.x + 6 ? side : -side) - from.x, -STEP, STEP);
+  // Level with it first: what it stands on may be nearer than the thing.
+  const up = Math.sqrt(STEP * STEP - dx * dx);
+  p.x = from.x + dx;
+  p.y = from.y + clamp(y - from.y, -up, up);
+  const at = onFloor(from, p);
+  p.x = at.x;
+  p.y = at.y;
+  s.left = side > 0 && at.x > hand.x + 2;
+}
+/** Which way they turn to it: across a table's end it is beside them. */
+function facingTo({ x, y }: Point, hand: Point, above: boolean): LobbyFacing {
+  const dx = hand.x - x;
+  if (Math.abs(dx) > 24 && Math.abs(dx) > Math.abs(hand.y - y)) return dx > 0 ? "right" : "left";
+  return above ? "up" : "down";
+}
 
 /** Where the hand of an act goes, or null for a thing that is only looked at: they stay where they are. */
 const reachOf = (o: RoomObject): Point | null => (hasHand(o) ? anchor(o, "hand") : null);
@@ -154,17 +176,10 @@ function actStation(id: string): Station {
       p.x = from.x;
       p.y = from.y;
       const above = o.y + o.h / 2 < from.y;
-      if (hand) {
-        // Beside what one hand does, so the head does not hide it; square to it for two.
-        const side = actById(id)?.side ?? SIDE;
-        const dx = hand.x - side - from.x;
-        const dy = (above ? Math.max(hand.y + 16, o.y + o.h - 14) : o.y - 18) - from.y;
-        const k = Math.min(1, STEP / Math.max(1, Math.hypot(dx, dy)));
-        p.x += dx * k;
-        p.y += dy * k;
-      }
+      // Square to it for two hands.
+      if (hand) stepUp(p, s, hand, actById(id)?.side ?? SIDE, above ? Math.max(hand.y + 11, o.y + o.h - 14) : o.y - 18);
       // Hands, head and trunk are the act's (lobby-draw.ts `stepAct`); it also turns them round to us.
-      p.facing = actFace(s.sub) ?? (above ? "up" : "down");
+      p.facing = actFace(s.sub) ?? (hand ? facingTo(p, hand, above) : above ? "up" : "down");
     },
   };
   actStations.set(id, station);
@@ -193,13 +208,14 @@ function keyAt(g: Gesture, ms: number, o: RoomObject, at: Point): Hand {
   };
 }
 
-const touchStation = (kind: string): Station => {
+const touchStation = (kind: string, onto: boolean): Station => {
   let station = stations.get(kind);
   if (station) return station;
   station = {
     spots: (o) => [o.stand],
     mountMs: 260,
     leaveMs: 280,
+    onto,
     pose(p, s, _rig, b) {
       const o = s.object;
       const g = gestureOf(o);
@@ -211,14 +227,14 @@ const touchStation = (kind: string): Station => {
         p.x = from.x;
         p.y = from.y;
       } else {
-        const side = from.y < o.y + o.h / 2 ? -1 : 1;
-        const hx = o.x + first.x - (first.both ? 0 : SIDE);
-        const hy = g.sit ? o.stand.y - 40 : side > 0 ? Math.max(o.y + first.y + 16, o.y + o.h - 14) : o.y - 18;
-        const dx = hx - from.x;
-        const dy = hy - from.y;
-        const k = Math.min(1, STEP / Math.max(1, Math.hypot(dx, dy)));
-        p.x = from.x + dx * k;
-        p.y = from.y + dy * k;
+        const hand = { x: o.x + first.x, y: o.y + first.y };
+        if (g.sit) {
+          p.x = hand.x;
+          p.y = o.stand.y - 40;
+        } else {
+          const y = from.y < o.y + o.h / 2 ? o.y - 18 : Math.max(hand.y + 11, o.y + o.h - 14);
+          stepUp(p, s, hand, first.both ? 0 : SIDE, y);
+        }
       }
       const at = keyAt(g, ms, o, p);
       // Back to us at the thing; round to us with what they took from it.
@@ -228,7 +244,7 @@ const touchStation = (kind: string): Station => {
       p.sit = g.sit ? 1 : 0;
       const shake = b.still || !g.shake ? 0 : Math.sin(b.now / 55) * g.shake;
       p.hands = true;
-      p.armStretch = ARM;
+      if (!g.sit && !g.stay && !b.still) p.near = 8;
       p.crouch = at.crouch;
       // Both hands: either side of the head at a thing, together on yourself.
       const apart = lerp(SIDE, 2.4, at.self) * at.both;
@@ -236,6 +252,13 @@ const touchStation = (kind: string): Station => {
       p.ry = at.y + shake * 0.4;
       p.lx = lerp(-11.3, at.x - apart - shake * 0.6, at.both);
       p.ly = lerp(5.6, at.y - shake * 0.4, at.both);
+      if (s.left && at.both < 0.5) {
+        // The other way round, a hand on themself too.
+        p.lx = lerp(p.rx, -p.rx, at.self);
+        p.ly = p.ry;
+        p.rx = 11.3;
+        p.ry = 5.6;
+      }
       // A press goes in and springs back.
       if (g.keys.length === 1 && !g.shake) p.ry += 1.6 * (1 - easeOutCubic(Math.abs(ms - 240) / 160));
     },
@@ -265,7 +288,9 @@ export function noteTouch(sub: string, object: RoomObject, now: number, seed = S
     startAct(sub, id, now, { object, room: playFrame()?.room ?? null, seed });
     return claimStation(sub, object.id, now + act.ms, actStation(id));
   }
-  claimStation(sub, object.id, now + gestureOf(object).ms, touchStation(`${object.kind}:${object.bind ?? ""}`));
+  const gesture = gestureOf(object);
+  const def = touchStation(`${object.kind}:${object.bind ?? ""}`, gesture.sit === true);
+  claimStation(sub, object.id, now + gesture.ms, def);
 }
 
 /**
@@ -273,9 +298,9 @@ export function noteTouch(sub: string, object: RoomObject, now: number, seed = S
  * (`touchUses`); a prop whose play is not relayed anyway sends one that only moves your hand.
  */
 export function touchOwn(object: RoomObject, you: string | null, now: number) {
-  if (!you || objectKind(object.kind).mode !== "local" || stationOf(object) || !touchable(object)) return;
+  if (!you || objectKind(object.kind).mode !== "local") return;
   noteTouch(you, object, now);
-  // Screens, racks and the lift too: older servers drop those without a word.
+  // Things with a pose of their own as well: the server ticks them off on Pipo's tour. Screens, racks and the lift too: older servers drop those without a word.
   if (object.kind !== "prop" || !shared.has(`prop:${object.bind}`))
     sendPlay({ kind: "prop", object: object.id, seed: TOUCH_ONLY });
 }

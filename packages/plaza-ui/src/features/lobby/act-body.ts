@@ -293,7 +293,6 @@ export class Body {
         pose.lk = k0;
         pose.rk = k1;
       }
-      pose.armStretch = Math.max(pose.armStretch, 3.2);
       const high = this.headY + OVER_Y + 6;
       pose.over = (k0 > 0.3 && x[Y0]! < high) || (k1 > 0.3 && x[Y1]! < high);
       if (this.back && !this.far) {

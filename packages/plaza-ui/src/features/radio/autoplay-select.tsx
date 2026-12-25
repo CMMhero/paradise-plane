@@ -37,7 +37,6 @@ export function AutoplaySelect({
         <SelectItem value={SELECT_NONE}>None</SelectItem>
         {presets.map((preset) => (
           <SelectItem key={preset.id} value={String(preset.id)}>
-            {preset.emoji ? `${preset.emoji} ` : ""}
             {preset.name}
             {preset.enabled ? "" : " (off)"}
           </SelectItem>

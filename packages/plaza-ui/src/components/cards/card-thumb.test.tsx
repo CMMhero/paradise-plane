@@ -2,7 +2,7 @@ import { SERIES_1 } from "@plaza/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vite-plus/test";
 import { cardOfRef } from "./card-ref";
-import { CardThumb, InspectableCardThumb } from "./card-thumb";
+import { CardThumb } from "./card-thumb";
 
 const card = SERIES_1[0]!;
 
@@ -27,12 +27,5 @@ describe("CardThumb", () => {
     // Not a tap target by itself: no tab stop, no button role.
     expect(html).not.toContain("tabindex");
     expect(html).toContain('role="img"');
-  });
-
-  test("the inspectable thumb is one labelled button", () => {
-    const html = renderToStaticMarkup(<InspectableCardThumb card={card} finish="holo" />);
-    expect(html).toMatch(/<button[^>]*type="button"/);
-    expect(html).toContain(`aria-label="Inspect ${card.name}`);
-    expect(html).toContain(`data-inspect-card="${card.id}"`);
   });
 });

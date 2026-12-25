@@ -1,3 +1,4 @@
+import { drawPondKoi } from "./garden-art";
 import { roomById, type LobbyRoomDef, type RoomObject } from "@plaza/contracts";
 import { beforeEach, describe, expect, test } from "vite-plus/test";
 import { aquariumRefusal, aquariumUsed, feedLocalTank, feedsThisHour, onYourFeed, setTanks } from "./aquarium-feeds";
@@ -6,7 +7,6 @@ import {
   advanceSchool,
   bedAt,
   createSchool,
-  drawKoi,
   foodLeft,
   maxSpeed,
   NO_INPUT,
@@ -279,7 +279,7 @@ describe("drawing", () => {
     const old = cafe.objects.find((object) => object.bind === "fishtank")!;
     const ctx = fakeContext();
     drawCafeTank(ctx, old, T);
-    drawKoi(ctx, 10, 10, 0.5, 9, 1.2, false, ["#f08a24", "#fff4e0"]);
+    drawPondKoi(ctx, 1, 10, 10, 0.5, 15, 1.2, false, 0.9);
     expect(ctx.calls.fills).toBeGreaterThan(20);
   });
 });

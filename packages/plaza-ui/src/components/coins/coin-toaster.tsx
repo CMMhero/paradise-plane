@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Toast } from "radix-ui";
 import { useEffect, useState, type ReactNode } from "react";
 import { ITEM_PACKS_KEY, postVisit } from "../../lib/packs-api";
-import { TOAST_ROOT_CLASS, ToastStackViewport } from "../ui/toast-stack";
+import { StackToast, ToastStackViewport } from "../ui/toast-stack";
 import { CoinArt } from "./coin";
 import { nextVisitText, VisitDots } from "./visit-dots";
 
@@ -92,12 +92,9 @@ export function CoinToaster() {
   return (
     <Toast.Provider swipeDirection="right" duration={6000}>
       {queue.map((item) => (
-        <Toast.Root
+        <StackToast
           key={item.id}
-          onOpenChange={(open) => {
-            if (!open) setQueue((current) => current.filter((other) => other.id !== item.id));
-          }}
-          className={TOAST_ROOT_CLASS}
+          onGone={() => setQueue((current) => current.filter((other) => other.id !== item.id))}
           data-testid="coin-toast"
         >
           <CoinArt className="size-9 pointer-coarse:size-8" />
@@ -106,7 +103,7 @@ export function CoinToaster() {
             <Toast.Description className="text-13 text-secondary">{item.text}</Toast.Description>
             {item.extra}
           </div>
-        </Toast.Root>
+        </StackToast>
       ))}
       <ToastStackViewport order={5} />
     </Toast.Provider>

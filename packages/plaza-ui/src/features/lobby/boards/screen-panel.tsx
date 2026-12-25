@@ -1,3 +1,4 @@
+import { useHostPageClick } from "../lobby-openers";
 import { useQuery } from "@tanstack/react-query";
 import {
   AppWindow,
@@ -38,7 +39,9 @@ import {
   mayFrame,
   moveTab,
   navigate,
+  openPageTab,
   openTab,
+  takeAsked,
   readPage,
   readScreen,
   switchTab,
@@ -96,10 +99,11 @@ function PageIcon({ page, className }: { page: HostScreenApp; className?: string
 /** Plain-text link to a new tab, cut off from the lobby (`noopener noreferrer`). */
 function NewTabLink({ href, children }: { href: string; children: ReactNode }) {
   const safe = safeHref(href);
+  const openHere = useHostPageClick(href);
   if (!safe) return null;
   return (
     <Button variant="outline" size="sm" asChild>
-      <a href={safe} target="_blank" rel="noopener noreferrer">
+      <a href={safe} target="_blank" rel="noopener noreferrer" onClick={openHere}>
         {children} <ExternalLink aria-hidden />
       </a>
     </Button>
@@ -295,6 +299,12 @@ export function ScreenBrowser({
     select: (list) => list.flatMap((entry) => readPage(entry) ?? []),
   });
   const current = activeTab(state);
+  useEffect(() => {
+    if (!pages.data) return;
+    const url = takeAsked();
+    const page = pages.data.find((entry) => entry.url === url);
+    if (page) change((now) => openPageTab(now, page));
+  }, [pages.data, change]);
 
   const titleOf = (target: ScreenTarget): string => {
     switch (target.kind) {

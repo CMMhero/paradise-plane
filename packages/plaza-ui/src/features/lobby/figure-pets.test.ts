@@ -20,6 +20,7 @@ import {
   type Companion,
   type IdleAct,
   howlAt,
+  spitAt,
 } from "./figure-pets";
 import { coatName, coatOf } from "./figure-pets-coats";
 import { loadPets, petArt, petOnItsWay } from "./figure-pets-all";
@@ -82,6 +83,55 @@ describe("the wolf's howl", () => {
     }
     expect(heard).toBeGreaterThan(3_000);
     expect(heard).toBeLessThan(9_000);
+  });
+});
+
+describe("the alpaca's patience", () => {
+  it("ends once in a long while, the same for clocks a moment apart, and never before it is patted", () => {
+    let spat = 0;
+    const pats = 700;
+    for (let i = 0; i < pats; i++) {
+      const start = 1_800_000_000_000 + i * 6_000;
+      const k = spitAt(start + 1_500, 1_500, 7);
+      if (k > 0) spat++;
+      expect(spitAt(start + 1_540, 1_500, 7)).toBe(k);
+      expect(spitAt(start + 500, 500, 7)).toBe(0);
+      expect(spitAt(start + 4_000, 4_000, 7)).toBe(0);
+    }
+    expect(spat / pats).toBeGreaterThan(0.08);
+    expect(spat / pats).toBeLessThan(0.21);
+  });
+  it("is the alpaca's alone", () => {
+    for (const pet of pets) {
+      let most = 0;
+      for (let i = 0; i < 40; i++) {
+        const now = 100_000 + i * 2_000;
+        const c = base({ pet, now, t: now, mood: "pat", moodMs: 1_500 });
+        most = Math.max(most, petPose(c, stepCompanion(c)).spit);
+      }
+      expect(most > 0, pet).toBe(pet === "alpaca");
+    }
+  });
+});
+
+describe("the meerkat's watch and the pangolin's ball", () => {
+  const rest = () => {
+    const c = base({ reducedMotion: true });
+    return { ...petPose(c, stepCompanion(c)), t: 700, f: 1, e: 0, head: 0 };
+  };
+  const top = (pet: "meerkat" | "pangolin", over: Partial<PetPose>) =>
+    -petArt(pet)!.draw(fakeContext(), { ...rest(), ...over }, coatOf(pet, "natural", null)).hy;
+  it("a sitting meerkat stands up tall, and lies as low as others", () => {
+    expect(top("meerkat", { sit: 1 })).toBeGreaterThan(top("meerkat", { sit: 0 }) + 4);
+    expect(top("meerkat", { sit: 0, nap: 1 })).toBeLessThan(top("meerkat", { sit: 0 }));
+  });
+  it("curls up without a jump in where its head is", () => {
+    let last = top("pangolin", { sit: 1, nap: 0 });
+    for (let k = 0.01; k <= 1; k += 0.01) {
+      const now = top("pangolin", { sit: 1 - k, nap: k });
+      expect(Math.abs(now - last), String(k)).toBeLessThan(0.6);
+      last = now;
+    }
   });
 });
 

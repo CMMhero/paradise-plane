@@ -1,3 +1,4 @@
+import { EDGE_LOOK } from "./room-edges";
 import { BUBBLE_MS, DEFAULT_AVATAR, roomById, type LobbyPerson } from "@plaza/contracts";
 import { describe, expect, test } from "vite-plus/test";
 import {
@@ -223,7 +224,11 @@ describe("bubbles and emotes", () => {
       { kind: "chat", id: "1", sub: "b", name: "B", text: "hi", at: "2030-01-01T00:00:00.000Z" },
       1000,
     );
-    expect(change).toEqual({ chat: { id: "1", sub: "b", name: "B", text: "hi", at: "2030-01-01T00:00:00.000Z" } });
+    expect(change).toMatchObject({
+      chat: { id: "1", sub: "b", name: "B", text: "hi", at: "2030-01-01T00:00:00.000Z" },
+    });
+    // Their face stays with the line after they leave.
+    expect(change).toMatchObject({ chat: { picture: null, look: state.people.get("b")!.person.avatar } });
     const entry = state.people.get("b")!;
     expect(bubbleAt(entry, 1000 + BUBBLE_MS - 1)).toBe("hi");
     expect(bubbleAt(entry, 1000 + BUBBLE_MS)).toBeNull();
@@ -302,7 +307,8 @@ describe("camera", () => {
     const span = view.width / middle.scale;
     expect(middle.x).toBeCloseTo(400 - span / 2);
     const corner = cameraFor(lounge, view, { x: 10, y: 10 });
-    expect(corner.x).toBe(0);
+    // A strip of the pantry behind the wall, no more.
+    expect(corner.x).toBe(-EDGE_LOOK);
     const far = cameraFor(lounge, view, { x: lounge.size.width - 10, y: 500 });
     expect(far.x).toBeCloseTo(lounge.size.width - span);
     expect(screenToRoom(middle, 0, 0)).toEqual({ x: middle.x, y: middle.y });

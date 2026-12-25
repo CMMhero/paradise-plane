@@ -214,6 +214,26 @@ export const BODIES: Record<Species, Body> = {
   ladybug: { ...quad(2.4, 6, 30, 2.4, 1), at: TROTS, open: 0.45, soars: true },
   cloud: air("float", 0.5),
   astronaut: hop(20, 70, 10),
+  pipo: bird(1.9, 11, 42, 4.4, 2.1),
+  flo: bird(1.9, 11, 42, 4.4, 2.1),
+  flavo: bird(1.9, 11, 42, 4.4, 2.1),
+  // The cute lot (`figure-pets-cute.ts`, `figure-pets-cuddly.ts`).
+  // Strolls, trots, and flat out springs along off all four at once.
+  alpaca: { ...quad(2.7, 17, 62, 5.4, 3), at: [WALK.at, TROT.at, PRONK] },
+  quokka: hop(15, 62, 8),
+  fennec: quad(2.6, 15, 62, 4.8, 2.6),
+  "seal-pup": air("roll", 0.4),
+  "polar-bear": quad(3, 14, 48, 4.4, 2.6),
+  pomeranian: { ...quad(2.2, 10, 40, 3, 2), at: TROTS },
+  // So long it can hardly keep both ends in step.
+  dachshund: { ...quad(5.4, 11, 42, 3.4, 1.7), at: [WALK.at, TROT.at, BOUND] },
+  "lop-rabbit": { ...quad(2.1, 18, 56, 4, 2), plan: "bound", at: [BOUND, BOUND, BOUND] },
+  chinchilla: { ...quad(1.7, 14, 54, 3.4, 1.8), plan: "bound", at: [BOUND, BOUND, BOUND] },
+  beaver: { ...quad(2.8, 9, 38, 3, 1.6), at: TROTS },
+  meerkat: quad(2.7, 13, 54, 4.4, 2),
+  platypus: { ...quad(3.2, 9, 38, 3, 1.3), at: TROTS, open: 0.45 },
+  puffin: { ...bird(1.6, 8, 32, 2.6, 1.4), soars: true },
+  pangolin: { ...quad(3.2, 9, 38, 3.2, 1.5), at: TROTS, open: 0.45 },
 };
 
 const SLICE = 1 / 90;

@@ -40,7 +40,7 @@ const contrast = (a: string, b: string) => {
 };
 
 describe("chat bubble styles", () => {
-  it("keeps the words readable on every colour they can sit on", () => {
+  it("keeps the words readable on every color they can sit on", () => {
     for (const style of LOBBY_CHAT_BUBBLES) {
       for (const colour of style === "tint" ? [...LOBBY_COLORS, "#000000", "#ffffff", "nonsense"] : [""]) {
         const { ink, paper } = bubbleColours(style, colour);

@@ -1,9 +1,12 @@
 import type { LobbyAvatar, LobbyRoomDef } from "@plaza/contracts";
+import { underUmbrella } from "./umbrella";
 import { between, up, type Body, type Point } from "./act-body";
-import { registerActRule, registerActs, roll, type Act, type Who } from "./act";
+import { registerActRule, registerActs, roll, stepAct, type Act, type ActFrame, type Who } from "./act";
 import { figureSeed, type FigurePose } from "./figure-draw";
 import { outOfBed } from "./figure-anim";
-import { jumpAge, JUMP_MS, LAND_MS } from "./jump";
+import { railHand } from "./stairs";
+import { jumpAge, jumpingAs, jumpNow, JUMP_MS, LAND_MS } from "./jump";
+import { HOP } from "./jump-moves";
 import { clamp, clamp01, hash1, noise1, smoothstep, spring, stepSpring, type Spring } from "./procedural";
 import { currentWeather, rainAmount } from "./weather";
 
@@ -71,7 +74,7 @@ export type MoveFrame = {
 };
 function styleOf(f: MoveFrame): Style {
   if (f.carrying) return LADEN;
-  if (f.room.id === "garden" && rainAmount(currentWeather()) > 0.25) return WARY;
+  if (wetUnder(f.room, f)) return WARY;
   return LOOSE_SHOES.has(f.avatar.shoes) ? SHUFFLE : EASY;
 }
 
@@ -168,7 +171,8 @@ export const resetMovers = () => movers.clear();
 // ---------------------------------------------------------------------------------------------
 
 /** Someone being walked along in a train: hands on the shoulders in front. On a wet lawn: arms out for balance. */
-export function walkArms(b: Body, how: "train" | "wet" | null, now: number) {
+export function walkArms(b: Body, how: "train" | "wet" | "stairs" | null, now: number) {
+  if (how === "stairs") return railHand(b);
   if (how === "train") {
     if (b.toe === 0) b.both(0, b.back ? -3 : 2, 6.4, 0.9);
     else {
@@ -177,8 +181,9 @@ export function walkArms(b: Body, how: "train" | "wet" | null, now: number) {
     }
   } else if (how === "wet") b.both(0, 2.4 + Math.sin(now / 120) * 1.2, 13, 0.7);
 }
-export const wetUnder = (room: Pick<LobbyRoomDef, "id">): boolean =>
-  room.id === "garden" && rainAmount(currentWeather()) > 0.25;
+/** Whether somebody at `at` gets rained on: outdoors, and not under an open umbrella. */
+export const wetUnder = (room: LobbyRoomDef, at: Point): boolean =>
+  room.id === "garden" && rainAmount(currentWeather()) > 0.25 && !underUmbrella(room, at.x, at.y);
 
 // ---------------------------------------------------------------------------------------------
 // Standing
@@ -341,7 +346,51 @@ registerActs({
     },
   },
 });
+registerActs({
+  // Lifted by what they wear (jump-moves.ts): the arms go with it, the legs trail and tuck.
+  "move:leap": {
+    ms: 3_000,
+    walks: true,
+    still: 0,
+    body(b, _t, a) {
+      const hop = jumpNow(a.sub, b.now, b.reduced);
+      if (!hop) return;
+      const { wind, fly, rise, land, move } = hop;
+      const k = Math.min(1, wind + fly);
+      const climb = Math.max(0, rise);
+      const down = Math.max(0, -rise);
+      const sway = Math.sin(hop.ms / 170) * fly;
+      switch (move.arms) {
+        case "fly": // Thumbs on the straps, then out to the sides to steady.
+          b.both(0, -1 + 3 * climb - 2.5 * down + sway * 0.8, 12.6 - 2.4 * climb + 1.6 * down, k);
+          break;
+        case "hang": // Both hands up on the bar or the slings, either side of the head.
+          b.both(0, -14.5 + sway * 0.4, 14.5, k);
+          break;
+        case "raise":
+          b.both(0, -13 - 3 * climb + 3 * down, 10.5, k);
+          break;
+        case "ride": // Knees soft, arms out like on a board.
+          b.both(0, 0.5 - 2 * climb + sway, 14, k);
+          break;
+        case "spread":
+          b.both(0, -5 - 4 * climb + 1.5 * down, 14.2, k);
+          break;
+        default:
+          b.both(0, -12 + 4 * down, 12.6, k);
+      }
+      // Down into it, and down into the landing.
+      b.crouch(3.6 * wind + 3.2 * Math.sin(land * Math.PI) * (0.4 + move.thud));
+      b.crouch((move.arms === "ride" ? 2.6 : 1.1) * fly);
+      b.nod(-1 * climb + 0.9 * down - 0.5 * wind);
+      if (hop.fly > 0) b.mood = "happy";
+    },
+  },
+});
+/** `stepAct` for a preview: imported from here, the bundler keeps the acts above (a bare import of this file is dropped). */
+export const stepAirborne = (f: ActFrame) => stepAct(f);
 registerActRule(5, ({ person, now }) => {
   const age = jumpAge(person.sub, now);
-  return age === null ? null : { id: "move:jump", at: now - age, seed: String(Math.round((now - age) / 50)) };
+  const id = jumpingAs(person.sub) === HOP ? "move:jump" : "move:leap";
+  return age === null ? null : { id, at: now - age, seed: String(Math.round((now - age) / 50)) };
 });

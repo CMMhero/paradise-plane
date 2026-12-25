@@ -37,12 +37,12 @@ export const FILTER_NAMES = {
   vintage: "Vintage",
 } as const;
 export const STICKER_NAMES = {
-  partyhat: "🎉 Party hat",
-  sunglasses: "🕶️ Sunglasses",
-  crown: "👑 Crown",
-  speech: "💬 Speech bubble",
-  confetti: "🎊 Confetti",
-  hearts: "💕 Hearts",
+  partyhat: "Party hat",
+  sunglasses: "Sunglasses",
+  crown: "Crown",
+  speech: "Speech bubble",
+  confetti: "Confetti",
+  hearts: "Hearts",
 } as const;
 
 export type BoothControlsProps = {
@@ -109,7 +109,7 @@ export function boothControls(p: BoothControlsProps): BoothControl[] {
         <OptionGroup label="Your pose">
           {PHOTO_POSES.map((id) => (
             <OptionChip key={id} on={p.me?.pose === id} onClick={() => p.onPose(id)}>
-              {POSES[id].emoji} {POSES[id].name}
+              {POSES[id].name}
             </OptionChip>
           ))}
         </OptionGroup>
@@ -124,7 +124,7 @@ export function boothControls(p: BoothControlsProps): BoothControl[] {
         <OptionGroup label="Your face">
           {PHOTO_EXPRESSIONS.map((id) => (
             <OptionChip key={id} on={p.me?.expression === id} onClick={() => p.onExpression(id)}>
-              {EXPRESSIONS[id].emoji} {EXPRESSIONS[id].name}
+              {EXPRESSIONS[id].name}
             </OptionChip>
           ))}
         </OptionGroup>

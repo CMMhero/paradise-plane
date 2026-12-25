@@ -1,3 +1,4 @@
+import { APP_WINDOW } from "./app-window";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "../../lib/utils";
@@ -424,6 +425,7 @@ export function LobbySheet({ open, panelKey, label, start, onClose, onSnap, chil
           </button>
         )}
         <div
+          {...APP_WINDOW}
           className={cn(
             "flex min-h-0 flex-1 flex-col overflow-hidden",
             drawer ? "rounded-l-2xl" : !view.keyboard && "pb-[env(safe-area-inset-bottom)]",

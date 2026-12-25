@@ -181,7 +181,7 @@ test("hold, slide up to one and let go does that one; a quick tap does the main 
   view.unmount();
 });
 
-test("slid away, or the pointer cancelled: nothing runs", async () => {
+test("slid away, or the pointer canceled: nothing runs", async () => {
   const view = await mount();
   view.send("pointerdown", view.x, view.y);
   await view.wait(300);

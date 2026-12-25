@@ -1,4 +1,6 @@
 import { lyricIndex, RadioWidgetData, type StandbyFeed } from "@plaza/contracts";
+import { Radio } from "lucide-react";
+import { StationSign } from "../features/radio/station-sign";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { Input } from "../components/ui/input";
@@ -118,7 +120,7 @@ export function RadioWidget({
       <div className="sb-tile sb-radio" data-big={big} data-idle>
         <span className="sb-lbl">{room}</span>
         <span className="sb-radio-idle" aria-hidden>
-          📻
+          <Radio strokeWidth={1.6} />
         </span>
         <p className="sb-muted">{data.off ? "The radio is off." : "Nothing playing right now."}</p>
         {playable && !data.off && <PlayButton room={data.room.id} />}
@@ -140,7 +142,7 @@ export function RadioWidget({
           <img className="art" src={track.artwork_url} alt="" />
         ) : (
           <span className="art art-empty" aria-hidden>
-            {track.emoji ?? "📻"}
+            <StationSign emoji={track.emoji} />
           </span>
         )}
         <div className="meta">

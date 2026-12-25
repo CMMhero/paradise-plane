@@ -55,7 +55,8 @@ beforeAll(() => {
 beforeAll(async () => {
   await Promise.all([import("react-dom/client"), import("react-router"), import("../../../plaza-app")]);
   // The pages are a chunk of their own (plaza-routes.tsx).
-  await (await import("../../../plaza-routes")).loadPages();
+  const routes = await import("../../../plaza-routes");
+  await Promise.all([routes.loadPages(), routes.loadGames()]);
 }, 60_000);
 afterAll(() => window.close());
 

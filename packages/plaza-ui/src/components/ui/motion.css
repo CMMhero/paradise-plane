@@ -1,0 +1,77 @@
+/*
+ * How things that open come in: short, from where they belong, and only on the way in (closing is instant). They move
+ * `transform` and `opacity`, so the `translate` that centres a dialog stays free. A surface that brings its own
+ * `animation` wins, because `:where` weighs nothing.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  :where(html:not([data-gerak="kurangi"])) :where([data-slot="dialog-overlay"], [data-slot="sheet-overlay"]) {
+    animation: ui-fade 0.16s ease-out;
+  }
+  :where(html:not([data-gerak="kurangi"])) :where([data-slot="dialog-content"]) {
+    animation: ui-rise 0.24s cubic-bezier(0.2, 0.9, 0.3, 1);
+  }
+  :where(html:not([data-gerak="kurangi"])) :where([data-slot="popover-content"], [data-slot="dropdown-menu-content"]) {
+    animation: ui-open 0.14s ease-out;
+  }
+  :where(html:not([data-gerak="kurangi"])) :where([data-slot="sheet-content"]) {
+    animation: ui-slide 0.24s cubic-bezier(0.2, 0.9, 0.3, 1);
+  }
+  :where([data-slot="sheet-content"][data-side="right"]) {
+    --ui-from: 2.5rem 0;
+  }
+  :where([data-slot="sheet-content"][data-side="left"]) {
+    --ui-from: -2.5rem 0;
+  }
+  :where([data-slot="sheet-content"][data-side="top"]) {
+    --ui-from: 0 -2rem;
+  }
+  :where(html:not([data-gerak="kurangi"])) :where(.ui-fill > [data-slot="progress-indicator"]) {
+    animation: ui-fill 0.9s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  :where(html:not([data-gerak="kurangi"])) :where(#plaza-toast-dock li) {
+    animation: ui-toast 0.34s cubic-bezier(0.2, 1.2, 0.4, 1);
+  }
+}
+@keyframes ui-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes ui-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.98);
+  }
+}
+@keyframes ui-open {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+@keyframes ui-slide {
+  from {
+    opacity: 0;
+    translate: var(--ui-from, 0 2rem);
+  }
+}
+@keyframes ui-fill {
+  from {
+    transform: translateX(-100%);
+  }
+}
+@keyframes ui-toast {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+@media (pointer: coarse) {
+  /* The deck hangs from the top edge there. */
+  @keyframes ui-toast {
+    from {
+      opacity: 0;
+      transform: translateY(-18px);
+    }
+  }
+}

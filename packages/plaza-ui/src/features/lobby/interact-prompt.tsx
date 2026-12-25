@@ -1,5 +1,5 @@
 import { AVATAR_RADIUS } from "@plaza/contracts";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "../../lib/utils";
 import { damp } from "./interp";
 import { learnHint, useHintLearned } from "./interact-hints";
@@ -30,12 +30,34 @@ const WAKE_PX = 72;
 type Rect = { x0: number; y0: number; x1: number; y1: number };
 const overlaps = (a: Rect, b: Rect) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0;
 
-export type Placement = { x: number; y: number; side: "above" | "below" | "over-tag" };
+/** A chair with its back, round its seat, in room units. */
+const CHAIR = { half: 13, up: 24, down: 10 };
+/** How much of `seats`, but for the `target`, lies under a box, in square CSS pixels. */
+export function seatsUnder(
+  box: Rect,
+  seats: readonly Point[],
+  target: Point | null,
+  view: { project: (p: Point) => Point; scale: number },
+): number {
+  let area = 0;
+  for (const seat of seats) {
+    if (seat === target) continue;
+    const { x, y } = view.project(seat);
+    const w = Math.min(box.x1, x + CHAIR.half * view.scale) - Math.max(box.x0, x - CHAIR.half * view.scale);
+    const h = Math.min(box.y1, y + CHAIR.down * view.scale) - Math.max(box.y0, y - CHAIR.up * view.scale);
+    if (w > 0 && h > 0) area += w * h;
+  }
+  return area;
+}
+
+export type Placement = { x: number; y: number; side: "above" | "below" | "over-tag" | "under-you" };
 
 /**
  * Where the prompt goes, in stage CSS pixels: `x` is its centre, `y` its top. It sits above the
  * target (`lift` clears the target's own name tag), moves under the target when that would cover
- * your own name tag (`selfTag`), and failing that sits above your tag. Always inside the stage.
+ * your own name tag (`selfTag`), and failing that sits above your tag. It takes clicks, so of these (and
+ * under your feet, `feetY`) it takes the first that covers no other seat, or the least of one. Always
+ * inside the stage.
  */
 export function placePrompt(args: {
   anchor: Point;
@@ -45,18 +67,34 @@ export function placePrompt(args: {
   height: number;
   half?: number;
   selfTag: Rect | null;
+  feetY?: number;
+  /** How much of the seats that are not the target lies under a box (`seatsUnder`). */
+  covers?: (box: Rect) => number;
   stage: { width: number; height: number };
 }): Placement {
-  const { anchor, lift, drop, height, half = HALF_WIDTH, selfTag, stage } = args;
+  const { anchor, lift, drop, height, half = HALF_WIDTH, selfTag, feetY, covers, stage } = args;
   const x = Math.min(Math.max(anchor.x, half + EDGE), Math.max(half + EDGE, stage.width - half - EDGE));
   const maxTop = Math.max(EDGE, stage.height - BOTTOM_INSET - height);
   const clampTop = (top: number) => Math.min(maxTop, Math.max(EDGE, top));
   const rect = (top: number): Rect => ({ x0: x - half, x1: x + half, y0: top, y1: top + height });
-  const above = clampTop(anchor.y - lift - height);
-  if (!selfTag || !overlaps(rect(above), selfTag)) return { x, y: above, side: "above" };
-  const below = clampTop(anchor.y + drop);
-  if (!overlaps(rect(below), selfTag)) return { x, y: below, side: "below" };
-  return { x, y: clampTop(selfTag.y0 - 6 - height), side: "over-tag" };
+  const spots: Placement[] = [];
+  const add = (top: number, side: Placement["side"]) => {
+    const y = clampTop(top);
+    if (side === "over-tag" || !selfTag || !overlaps(rect(y), selfTag)) spots.push({ x, y, side });
+  };
+  add(anchor.y - lift - height, "above");
+  add(anchor.y + drop, "below");
+  if (selfTag) add(selfTag.y0 - 6 - height, "over-tag");
+  const usual = spots[0]!;
+  let least = covers?.(rect(usual.y)) ?? 0;
+  if (!covers || least === 0) return usual;
+  if (feetY !== undefined) add(feetY, "under-you");
+  let best = usual;
+  for (const spot of spots) {
+    const under = covers(rect(spot.y));
+    if (under < least) [best, least] = [spot, under];
+  }
+  return best;
 }
 
 /** Under the feet, in avatar radii: clear of the ring round them. */
@@ -168,6 +206,30 @@ const liftOf = ({ kind, ...target }: InteractTarget, scale: number): number => {
   if (kind === "seat") return AVATAR_RADIUS * 1.2 * scale + 8;
   return 10;
 };
+
+/** How long the prompt takes to fade in, and its last words to fade out. */
+const FADE_MS = 140;
+
+/** What the prompt said last, for as long as it takes to fade: walking past a row of things it comes and goes softly. */
+function Leaving({ label, at }: { label: string; at: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // Faded by hand: a class would need a frame of its own to start from.
+    const run = ref.current?.animate?.([{ opacity: 0.8 }, { opacity: 0 }], { duration: FADE_MS, fill: "forwards" });
+    return () => run?.cancel();
+  }, []);
+  return (
+    <div
+      ref={ref}
+      aria-hidden
+      style={{ transform: at, opacity: 0 }}
+      className="pointer-events-none absolute top-0 left-0 z-10 flex h-6 items-center gap-1 rounded-md bg-black/65 pr-2 pl-1 text-11 font-medium whitespace-nowrap text-white"
+    >
+      <span className="rounded-sm bg-white/90 px-1 text-10 leading-4 font-bold text-black">E</span>
+      {label}
+    </div>
+  );
+}
 
 const useReducedMotion = (): boolean => {
   const [reduced, setReduced] = useState(
@@ -315,6 +377,8 @@ export function InteractPrompt({ store, hidden, onActivate }: Props) {
         height: BUTTON_H,
         half,
         selfTag,
+        feetY: me ? me.y + AVATAR_RADIUS * FEET_R * view.scale + 3 : undefined,
+        covers: (box) => seatsUnder(box, view.seats ?? [], target.kind === "seat" ? target.seat : null, view),
         stage: view.stage,
       });
       el.style.transform = `translate(${Math.round(spot.x)}px, ${Math.round(spot.y)}px) translateX(-50%)`;
@@ -329,7 +393,30 @@ export function InteractPrompt({ store, hidden, onActivate }: Props) {
     };
   }, [shown, store, reduced]);
 
-  if (!shown || !selected) return null;
+  // The words and the place of the last prompt, kept a moment after it goes.
+  const said = useRef({ label: "", at: "" });
+  const [gone, setGone] = useState<{ label: string; at: string } | null>(null);
+  useLayoutEffect(() => {
+    if (!shown || !selected) return;
+    said.current.label = selected.label;
+  });
+  useLayoutEffect(() => {
+    if (!shown || reduced) return;
+    setGone(null);
+    const el = ref.current;
+    return () => {
+      // One that had faded away by itself has nothing left to fade.
+      const seen = el && el.style.visibility !== "hidden" && el.dataset.state !== "dormant";
+      if (seen) setGone({ label: said.current.label, at: el.style.transform });
+    };
+  }, [shown, reduced]);
+  useEffect(() => {
+    if (!gone) return;
+    const timer = window.setTimeout(() => setGone(null), FADE_MS);
+    return () => window.clearTimeout(timer);
+  }, [gone]);
+
+  if (!shown || !selected) return gone && !reduced ? <Leaving {...gone} /> : null;
   const index = Math.max(0, targets.indexOf(selected));
 
   return (
@@ -344,7 +431,8 @@ export function InteractPrompt({ store, hidden, onActivate }: Props) {
         "group pointer-events-none absolute top-0 left-0 z-10 flex flex-col items-center gap-1",
         // Faint until you point at it, gone when ignored; a hidden prompt takes no taps.
         "data-[state=idle]:opacity-80 data-[state=dormant]:opacity-0 data-[state=dormant]:[&_*]:pointer-events-none",
-        !reduced && "transition-opacity duration-300",
+        // `starting`: it fades in where it stands.
+        !reduced && "transition-opacity duration-300 starting:opacity-0",
       )}
     >
       {/* oxlint-disable-next-line react/forbid-elements -- custom game chrome, styled by hand; Button/Hint/Label/Input do not fit */}

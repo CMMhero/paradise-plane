@@ -9,6 +9,19 @@
   --worn-on: var(--page, var(--bg-surface-1));
   position: relative;
 }
+/* The words under the name. On the book's paper the theme's own grey is too pale (it is meant for a dark page). */
+.ct-quiet {
+  color: var(--txt-secondary);
+}
+.ct-caption {
+  color: var(--caption, inherit);
+}
+.cb-grid .ct-quiet {
+  color: color-mix(in srgb, var(--ink) 80%, transparent);
+}
+.cb-grid .ct-caption {
+  color: color-mix(in srgb, var(--caption, var(--ink)) 62%, var(--ink));
+}
 .ct[data-worn]::after {
   content: "";
   position: absolute;
@@ -32,6 +45,10 @@
 .ct-pic {
   position: relative;
   display: block;
+}
+/* A book page holds three rows: the picture gives the words their third line. */
+.cb-grid .ct-pic > [data-preview] {
+  height: 5rem;
 }
 .ct-worn {
   position: absolute;

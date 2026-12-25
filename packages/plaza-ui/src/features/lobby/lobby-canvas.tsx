@@ -12,6 +12,7 @@ import {
   objectAt,
   objectById,
   seatOf,
+  SIT_RANGE,
   TRAIN_GAP,
   type LobbyFloorId,
   type LobbyInteraction,
@@ -54,7 +55,7 @@ import { cinemaNow, cinemaState, panPush } from "./cinema";
 import { takeFrame } from "./cinema-capture";
 import { frameRect } from "./cinema-frame";
 import { poseAt, renderTime } from "./interp";
-import { ARRIVAL_MS, arrivalShift, comingEffect } from "./arrival-fx";
+import { ARRIVAL_MS, arrivalHolds, arrivalLag, comingEffect, setOff } from "./arrival-fx";
 import { storeWidth } from "./canvas-store";
 import { lerp } from "./procedural";
 import { drawScene, type DoorSign, type DrawPerson, placeRiders } from "./lobby-draw";
@@ -77,6 +78,10 @@ import {
 import { shownAt, type Intent } from "./motion";
 import { approachPoint, isTap, tapTarget, type Placed, type TapTarget } from "./person-pick";
 import { photoCache } from "./photo-cache";
+import { prepareAround } from "./room-around";
+import { edgesOf } from "./room-edges";
+import { COVER_WAIT_MS, coverStep, roomTransition, type RoomCover } from "./room-cover";
+import { doorwayAt, drawLeaving, SLIDE_MS, slideCamera, slideEase, takeLeaving, type Leaving } from "./room-slide";
 import { RoomLayer } from "./room-layer";
 import { disposeLight } from "./light-frame";
 import { watchCanvas } from "./canvas-reset";
@@ -108,9 +113,10 @@ import { gapToItem, seatBottom } from "./thing-outline";
 import { footOf } from "./interact-prompt";
 import { restSpotOf } from "./world-draw";
 import { busyActing } from "./act";
+import { stepVacuum } from "./vacuum";
 import { midRise } from "./figure-anim";
 import { itemRunOn, itemVerb } from "./world-items";
-import { isDoubleTap, jumpAge } from "./jump";
+import { DOUBLE_TAP_MS, isDoubleTap, jumpAge } from "./jump";
 import { trainOffer } from "./train-offer";
 import { placeTogether, TOGETHER } from "./together";
 
@@ -197,6 +203,9 @@ export function walkTo(controls: Controls, point: Point | null): void {
   controls.aim = null;
 }
 
+/** Near enough to sit down, by the server's own measure (`SIT_RANGE`), less a step it may not have heard of yet. */
+const nearSeat = (seat: Seat, pos: Point) => Math.hypot(seat.x - pos.x, seat.y - pos.y) <= SIT_RANGE - 2;
+
 /**
  * One frame of a tapped walk: follows (and plans, and re-plans) the route to `controls.target`
  * and sets `controls.aim`. At the end of the route the walk is over: a goal that could not be
@@ -216,7 +225,9 @@ export function steerWalk(controls: Controls, room: LobbyRoomDef, pos: Point, no
   }
   walkTo(controls, null);
   if (!step.reached) {
-    controls.pendingSeat = null;
+    // A seat is solid (lobby-solids.ts): the walk ends at its edge, from where you sit down.
+    const seat = seatOf(room, controls.pendingSeat);
+    if (!seat || !nearSeat(seat, pos)) controls.pendingSeat = null;
     // As near as it goes: the canvas sends it from here when they are still in reach, else drops it.
     if (controls.pendingInteract) controls.pendingInteract.blocked = true;
   }
@@ -286,6 +297,8 @@ type Props = {
   offers?: SeatOffers;
   /** A request for a door or the lift is out, or the fade is up (a journey from the map waits). */
   isTravelling?: () => boolean;
+  /** The fade between two rooms: the next one is painted under it (room-cover.ts). */
+  cover?: Pick<RoomCover, "coveredFor" | "onShown" | "way">;
   /** A journey from the map reached the lift: ride it to `floor`. */
   onLift?: (object: string, floor: LobbyFloorId) => void;
   /** What you can act on from here (interact-targets.ts): the frame loop writes it, the prompt and E read it. */
@@ -335,6 +348,7 @@ export function LobbyCanvas({
   targetWidth = 0,
   insetBottom = BAR_INSET,
   isTravelling,
+  cover,
   onLift,
   onSelfDoubleTap,
   onTarget,
@@ -347,6 +361,8 @@ export function LobbyCanvas({
   const probeRef = useRef<HTMLSpanElement>(null);
   const camera = useRef<Camera>({ scale: 1, x: 0, y: 0 });
   const drawn = useRef<Placed[]>([]);
+  /** The room just left, until the camera has slid off it (room-slide.ts). */
+  const leavingRef = useRef<Leaving | null>(null);
   /** The room's cats and dogs (pets-layer.ts), for taps. */
   const petsRef = useRef<PetLayer | null>(null);
   /** Fingers (and the mouse) down on the canvas, by pointer id: where each started and is now. */
@@ -361,6 +377,8 @@ export function LobbyCanvas({
   const pointedAt = useRef<(at: Point) => HoverHit[]>(() => []);
   /** The last tap on your own figure, for a double tap (a jump). */
   const selfTap = useRef(-Infinity);
+  const ownCard = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(ownCard.current), []);
   const live = useRef({
     counts,
     onWalk,
@@ -370,6 +388,7 @@ export function LobbyCanvas({
     onInteract,
     onUseObject,
     isTravelling,
+    cover,
     onLift,
     locate,
     isAdmin,
@@ -388,6 +407,7 @@ export function LobbyCanvas({
       onInteract,
       onUseObject,
       isTravelling,
+      cover,
       onLift,
       locate,
       isAdmin,
@@ -511,6 +531,7 @@ export function LobbyCanvas({
             people: drawn.current,
             you: stateRef.current.you,
             carrying: shownCarrying,
+            seats: room.seats,
             stage: box,
           },
     );
@@ -540,6 +561,21 @@ export function LobbyCanvas({
     let released = false;
     const train = new TrainView();
     let raf = 0;
+    /** This room has not been drawn yet, or not said so. */
+    let entering: "covered" | "drawing" | null = "covered";
+    const enteredAt = performance.now();
+    /** Through a door into the room beside the last one: that one's picture, and when the slide began. */
+    let leaving = leavingRef.current;
+    leavingRef.current = null;
+    const way = live.current.cover?.way ?? "pick";
+    if (
+      leaving &&
+      (leaving.room.id === room.id ||
+        roomTransition({ way, from: leaving.room.id, to: room.id, reducedMotion: motion.matches }) !== "slide")
+    )
+      leaving = null;
+    let slidAt: number | null = null;
+    let ready = false;
 
     const frame = (ts: number) => {
       raf = requestAnimationFrame(frame);
@@ -557,6 +593,29 @@ export function LobbyCanvas({
       const dt = Math.min(MAX_FRAME_MS, lastFrame ? ts - lastFrame : 16);
       lastFrame = ts;
       if (box.width === 0 || box.height === 0) return;
+      // The last room stays as it was while this one is painted and until you are in it: then the camera sets off.
+      if (leaving && slidAt === null) {
+        if (!ready) {
+          const { scale } = cameraFor(room, box, null, live.current.insetBottom, zoom.get());
+          art.frame(scale * pacer.dpr(window.devicePixelRatio), Date.now());
+          ready = true;
+          return;
+        }
+        const here = stateRef.current;
+        if ((!here.self || here.room.id !== room.id) && began - enteredAt < COVER_WAIT_MS) return;
+        slidAt = began;
+        entering = "drawing";
+      }
+      if (entering === "covered") {
+        const step = coverStep(live.current.cover?.coveredFor() ?? null, !motion.matches);
+        if (step === "wait") return;
+        if (step === "prepare") {
+          const { scale } = cameraFor(room, box, null, live.current.insetBottom, zoom.get());
+          art.frame(scale * pacer.dpr(window.devicePixelRatio), Date.now());
+          return;
+        }
+        entering = "drawing";
+      }
       const store = storeWidth(view.width, box.width, live.current.targetWidth, began - boxSince);
       if (store !== view.width || box.height !== view.height) view = { width: store, height: box.height };
       const now = Date.now();
@@ -574,6 +633,9 @@ export function LobbyCanvas({
       const you = state.you ? state.people.get(state.you) : undefined;
       const self = state.self;
       const renderT = renderTime(state.timeline, now);
+      // Whoever just came in is drawn standing in their arrival effect, and sets off after it.
+      for (const { arrival, person, track } of state.people.values())
+        track.lag = arrival && arrivalLag(arrival, comingEffect(person.avatar, arrival.how), now, motion.matches);
       let local: Point | null = null;
       /** Walked along by the server this frame. */
       let walked = false;
@@ -698,20 +760,32 @@ export function LobbyCanvas({
           }
           // Round desks, ponds and racks, not into them: aims this frame's walk at the route's next waypoint.
           steerWalk(controls, room, self.pos, now);
-          const intent = intentOf(controls);
+          const steering = intentOf(controls);
+          // Coming in with an effect you stay in it: what you press or tap meanwhile waits in `controls`.
+          const came = you.arrival;
+          const coming = comingEffect(you.person.avatar, came?.how ?? "in");
+          const held = !towed && !you.person.riding && arrivalHolds(came, coming, now, motion.matches);
+          const intent = held ? null : steering;
           settleSeat(state, now);
-          const goal = seatOf(room, controls.pendingSeat);
+          const goal = held ? null : seatOf(room, controls.pendingSeat);
           // Turning round and going down over the last step, not after it.
           if (goal && you.person.seat === null && !takenSeats(state).has(goal.id)) {
             const near = goal.kind === "bed" || goal.kind === "hammock" ? 26 : 14;
-            if (Math.hypot(goal.x - self.pos.x, goal.y - self.pos.y) < near) guessSeat(state, goal.id, now);
+            const end = controls.route?.path.at(-1) ?? self.pos;
+            const left = Math.min(
+              Math.hypot(goal.x - self.pos.x, goal.y - self.pos.y),
+              controls.route?.path.length === 1 && nearSeat(goal, end)
+                ? Math.hypot(end.x - self.pos.x, end.y - self.pos.y)
+                : Infinity,
+            );
+            if (left < near) guessSeat(state, goal.id, now);
           }
           // Walking off starts getting up in this very frame; the server hears of it with the steps.
           if (intent && you.person.seat !== null && you.person.seat !== goal?.id) guessSeat(state, null, now);
           const seated = seatOf(room, you.person.seat) !== null;
           // Seated and not steering: stay put. Any key, stick or tap walks off the seat.
-          live.current.onWalk(seated && !intent ? null : intent, dt);
-          if ("dx" in (intent ?? {})) {
+          live.current.onWalk(seated && !intent ? null : intent, dt * setOff(came, coming, now, motion.matches));
+          if ("dx" in (steering ?? {})) {
             // Steering by hand ends a tapped walk (and a journey from the map, and a /follow): letting go must not resume it.
             walkTo(controls, null);
             cancelJourney();
@@ -733,14 +807,14 @@ export function LobbyCanvas({
             const goal = clampToWalk(room, controls.target);
             if (Math.hypot(goal.x - self.pos.x, goal.y - self.pos.y) < 0.01) walkTo(controls, null);
           }
-          const pending = seatOf(room, controls.pendingSeat);
+          const pending = held ? null : seatOf(room, controls.pendingSeat);
           // Claim on arrival, not before: a step sent after the claim would walk off the seat again.
-          if (pending && self.pos.x === pending.x && self.pos.y === pending.y) {
+          if (pending && !controls.target && nearSeat(pending, self.pos)) {
             controls.pendingSeat = null;
             walkTo(controls, null);
             live.current.onSit(pending.id);
           }
-          const using = objectById(room, controls.pendingUse);
+          const using = held ? null : objectById(room, controls.pendingUse);
           // Used on arrival at its spot, or once standing still within reach (a block cut the walk short).
           if (using && (!controls.target || (!self.moving && !needsSpot(using) && inUseRange(using, self.pos)))) {
             controls.pendingUse = null;
@@ -763,12 +837,6 @@ export function LobbyCanvas({
           local = { x: local.x, y: local.y };
           train.lead(local);
           train.keep(state.people);
-          // Just came in with an effect: shown (and followed by the camera) where it puts you.
-          const came = you.arrival
-            ? arrivalShift(you.arrival, comingEffect(you.person.avatar, you.arrival.how), now, motion.matches)
-            : 1;
-          if (you.arrival && came < 1 && !carrier)
-            local = { x: lerp(you.arrival.x, local.x, came), y: lerp(you.arrival.y, local.y, came) };
         } catch (error) {
           // Walking broke this frame: still draw the room, with you where you were.
           reportOnce("lobby walk", error);
@@ -805,7 +873,7 @@ export function LobbyCanvas({
           glide.current = motion.matches ? { x: 0, y: 0 } : decayGlide(v, dt);
         }
         // Kept where the camera can centre at this zoom, so a drag back from a wall answers at once.
-        look = clampLook(room.size, box, camera.current.scale, bottom, look);
+        look = clampLook({ size: room.size, edges: edgesOf(room) }, box, camera.current.scale, bottom, look);
         pan.set(look);
         camera.current = cameraFor(room, box, look, bottom, shownZoom);
       } else glide.current = { x: 0, y: 0 };
@@ -825,7 +893,7 @@ export function LobbyCanvas({
           cinemaState().drift && pointers.current.size === 0,
           dt,
           scale,
-          (p) => clampLook(room.size, size, scale, bottom, p),
+          (p) => clampLook({ size: room.size, edges: edgesOf(room) }, size, scale, bottom, p),
         );
         if (next) pan.set((look = next));
       }
@@ -848,6 +916,12 @@ export function LobbyCanvas({
         look,
       });
       if (directed) camera.current = directed;
+      const slid = leaving && slidAt !== null ? (began - slidAt) / SLIDE_MS : 1;
+      if (leaving && slid < 1) {
+        camera.current = slideCamera(leaving, room, camera.current, view, slideEase(slid));
+        const door = local && doorwayAt(room, leaving.room.id, local);
+        if (local && door) local = { x: lerp(door.x, local.x, slid), y: lerp(door.y, local.y, slid) };
+      } else leaving = null;
       const entries = [...state.people.values()];
       // Leading a train: your followers go right at your heels, on the path you were drawn along (train.ts).
       const mine =
@@ -865,7 +939,10 @@ export function LobbyCanvas({
         const pose = poseAt(entry.track, renderT, dt);
         // Once in their place: until you have walked room for them they stand where they are.
         const place = entry.back === null || !line ? 0 : line.indexOf(sub);
-        const led = place > 0 && entry.back! > place * TRAIN_GAP - 4 ? train.behind(sub, entry.back!, pose, dt) : null;
+        const led =
+          place > 0 && !entry.track.lag && entry.back! > place * TRAIN_GAP - 4
+            ? train.behind(sub, entry.back!, pose, dt)
+            : null;
         if (led) return { entry, pos: led, isYou: false, walking: led.moving, facing: led.facing };
         const { x, y } = train.settle(sub, "track", pose, dt);
         return {
@@ -961,6 +1038,19 @@ export function LobbyCanvas({
           font,
           scale: cam.scale,
         });
+        // Before targets are collected: its object goes where it drives.
+        stepVacuum({
+          room,
+          objects: state.objects,
+          clock: renderT || now,
+          now,
+          dtMs: dt,
+          people,
+          paws: petFrame?.items,
+          self: self ? self.pos : null,
+          sought: controls.pendingUse === "vacuum",
+          still: motion.matches,
+        });
         stepCritters({ room, now, dtMs: dt, people: spots, reducedMotion: motion.matches });
         // A mini golf round (minigolf-game.ts): the walk to the ball, the swing and the rolling ball.
         tickGolf(now);
@@ -980,7 +1070,7 @@ export function LobbyCanvas({
           now,
           reducedMotion: motion.matches,
         });
-        if (self && pickUpPlane(room, self.pos, now)) say("✈️ Picked up a paper plane", self.pos, 1_600, now);
+        if (self && pickUpPlane(room, self.pos, now)) say("Picked up a paper plane", self.pos, 1_600, now);
       } catch (error) {
         // Pets, critters or the playful world broke this frame: the room is still drawn.
         reportOnce("lobby world step", error);
@@ -1112,7 +1202,8 @@ export function LobbyCanvas({
             dpr,
             screenDpr: window.devicePixelRatio,
             art,
-            sharpArt: () => new RoomLayer(room, { ...layer, caps: { maxSide: 8192, maxPixels: 16_000_000 } }),
+            sharpArt: () =>
+              new RoomLayer(room, { ...layer, caps: { maxSide: 8192, maxPixels: 16_000_000 }, eager: true }),
           })
         : null;
       const to = take ?? { ctx, camera: camera.current, dpr, view, art };
@@ -1163,7 +1254,12 @@ export function LobbyCanvas({
             dpr: to.dpr,
           }),
         );
+      if (leaving) drawLeaving(ctx, leaving, room, camera.current, dpr);
       take?.finish(ctx, dpr);
+      if (entering && ((you && state.room.id === room.id) || began - enteredAt > COVER_WAIT_MS)) {
+        entering = null;
+        live.current.cover?.onShown(room.id);
+      }
       const bars = director.bars();
       if (bars) {
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1176,6 +1272,7 @@ export function LobbyCanvas({
       }
       const seen = viewBox(cam, view);
       lively =
+        leaving !== null ||
         golfActive() ||
         leavers !== undefined ||
         people.some(
@@ -1207,9 +1304,14 @@ export function LobbyCanvas({
     };
     document.addEventListener("visibilitychange", onVisibility);
     if (!document.hidden) start();
+    // Once this room has settled in: the ones next door, for the strips at the edges.
+    let stopAround = () => {};
+    const aroundTimer = setTimeout(() => (stopAround = prepareAround(room, Date.now())), 1_500);
 
     return () => {
       cancelAnimationFrame(raf);
+      clearTimeout(aroundTimer);
+      stopAround();
       canvas.removeEventListener("wheel", onWheel);
       stopHover();
       interact?.setHovered(null);
@@ -1221,6 +1323,16 @@ export function LobbyCanvas({
       interact?.setView(null);
       interact?.setPatter(null);
       setActivePetLayer(null, pets);
+      leavingRef.current = motion.matches
+        ? null
+        : takeLeaving(
+            canvas,
+            room,
+            camera.current,
+            view,
+            shownSelf,
+            art.frame(camera.current.scale * pacer.dpr(window.devicePixelRatio), Date.now()),
+          );
       art.dispose();
       disposeLight();
       showLobbyTheme(false);
@@ -1238,19 +1350,24 @@ export function LobbyCanvas({
       ? (pickHover(pointedAt.current({ x: px, y: py }), interact?.hovered() ?? null)?.target ?? null)
       : null;
     if (pointed?.kind === "computer") return onTarget?.(pointed);
+    const you = state.self?.pos;
+    const onYou = you !== undefined && onOwnFigure(you, point);
     const hit: TapTarget =
       pointed?.kind === "person"
         ? { kind: "person", sub: pointed.sub }
-        : mouse || (pointed && pointed.kind !== "pet")
-          ? { kind: "walk", at: point }
-          : tapTarget(
-              room,
-              drawn.current.filter((one) => !one.veiled),
-              point,
-              null,
-              cam.scale,
-              takenSeats(state),
-            );
+        : // With nothing in front of you, a click on yourself is about you, like a tap.
+          mouse && !pointed && onYou && state.you
+          ? { kind: "person", sub: state.you }
+          : mouse || (pointed && pointed.kind !== "pet")
+            ? { kind: "walk", at: point }
+            : tapTarget(
+                room,
+                drawn.current.filter((one) => !one.veiled),
+                point,
+                null,
+                cam.scale,
+                takenSeats(state),
+              );
     // Walking somewhere by hand ends a journey from the map, and a /follow. Opening a card walks nowhere.
     if (hit.kind !== "person") {
       cancelJourney();
@@ -1259,11 +1376,11 @@ export function LobbyCanvas({
     // Easter egg props (a crack, a note, a sleeping cat) take the tap only when you are close enough for it to count.
     if (eggTap(room, point, state.self?.pos ?? null, Date.now())) return;
     // Two quick taps on yourself: a jump. The first tap carries on as usual (a step on the spot).
-    const self = state.self?.pos;
-    if (onSelfDoubleTap && self && onOwnFigure(self, point)) {
+    if (onSelfDoubleTap && onYou) {
       const at = Date.now();
       if (isDoubleTap(selfTap.current, at)) {
         selfTap.current = -Infinity;
+        clearTimeout(ownCard.current);
         onSelfDoubleTap();
         return;
       }
@@ -1274,6 +1391,7 @@ export function LobbyCanvas({
         object,
         state.self?.pos ?? object.stand,
         drawn.current.filter((one) => one.sub !== state.you).map((one) => one.pos),
+        room,
       );
     // A person (body or name tag) beats every move-to: the tap only opens their card, and you stay
     // where you are. Walking up happens only if you then pick a wave, high five or pat.
@@ -1282,7 +1400,12 @@ export function LobbyCanvas({
       // The card goes over their name tag (drawn at screen size, about 18px tall) or under their feet.
       const tag = roomToScreen(cam, them.x, them.y - AVATAR_RADIUS * 2.05);
       const feet = roomToScreen(cam, them.x, them.y + AVATAR_RADIUS * 0.8);
-      return onPersonTap(hit.sub, { x: tag.x, y: tag.y - 20, feet: feet.y });
+      const open = () => onPersonTap(hit.sub, { x: tag.x, y: tag.y - 20, feet: feet.y });
+      if (hit.sub !== state.you || !onSelfDoubleTap) return open();
+      // Your own card waits a moment: a second tap is a jump, and a card would only flash.
+      clearTimeout(ownCard.current);
+      ownCard.current = setTimeout(open, DOUBLE_TAP_MS);
+      return;
     }
     // On someone's back the floor and the furniture do nothing: a stray tap must not drop you.
     if (state.you && state.people.get(state.you)?.person.riding) return;

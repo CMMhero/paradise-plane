@@ -25,10 +25,10 @@ import { iconHostOf, SOCIAL_PLATFORMS, socialAccount, type SocialPlatform } from
  * only turns the model into markup. `profile-card-model.test.ts` fixes the output.
  *
  * Header order: photo, display name (styled) with the Wrapped role beside it, full name, email, division and department chips
- * (each once), headline, level with its XP bar, bio. Email, division and department are header
+ * (each once), headline (when it says more than the chips), level with its XP bar, bio. Email, division and department are header
  * lines, not sections. Every other block is a card in a bento grid (`profile-bento.ts`), each with
  * its place at every width: stat tiles (streak, season, level, cards) one column wide, achievements
- * and collection side by side, then the showcase cards, trophies and the rest.
+ * and collection side by side, then trophies and the rest.
  */
 
 const graphemes = new Intl.Segmenter("id", { granularity: "grapheme" });
@@ -118,24 +118,6 @@ type SectionBody =
       facts: { label: string; value: string }[];
       summary: string;
     }
-  | {
-      key: "cards";
-      title: string;
-      /** "12 of 585 cards", or how many show when the server sent no count. */
-      summary: string;
-      /** No card to show: colleagues see the card with a line saying so; the public page drops it. */
-      empty: boolean;
-      /** Pinned cards first, then the rarest. `rarityLabel` is the rarity as a word ("Legendary"). */
-      cards: {
-        id: string;
-        name: string;
-        rarity: string;
-        rarityLabel: string;
-        finish: string;
-        art: string;
-        label: string;
-      }[];
-    }
   | { key: "trophies"; title: string; trophies: { label: string; detail: string; tone: MedalTone }[] }
   | {
       key: "recent";
@@ -200,6 +182,7 @@ export type CardModel = {
   email: string | null;
   /** Division first, then departments; each named once. */
   placement: string[];
+  /** Empty when it only repeats `placement` (`ownHeadline`). */
   headline: string;
   bio: string;
   linkStyle: "soft" | "outline" | "solid";
@@ -244,16 +227,6 @@ export const isWeekend = (iso: string) => {
   const day = new Date(`${iso}T00:00:00Z`).getUTCDay();
   return day === 0 || day === 6;
 };
-
-const RARITY_WORD: Readonly<Record<string, string>> = {
-  common: "Common",
-  uncommon: "Uncommon",
-  rare: "Rare",
-  epic: "Epic",
-  legendary: "Legendary",
-  mythic: "Mythic",
-};
-const rarityWord = (rarity: string) => RARITY_WORD[rarity] ?? rarity.charAt(0).toUpperCase() + rarity.slice(1);
 
 function cardLink(link: ProfileLink, icons: Readonly<Record<string, string>>): CardLink {
   const social = socialAccount(link.url);
@@ -383,26 +356,6 @@ function section(
         ],
       };
     }
-    case "cards": {
-      const empty = data.cards.length === 0;
-      if (empty && !showEmpty) return null;
-      const counted = data.owned !== undefined && data.total !== undefined && data.total > 0;
-      return {
-        key: "cards",
-        title: "Card showcase",
-        empty,
-        summary: counted
-          ? `${number(data.owned!)} of ${number(data.total!)} cards`
-          : empty
-            ? "No cards yet"
-            : `${data.cards.length} ${data.cards.length === 1 ? "card" : "cards"}`,
-        cards: data.cards.map((card) => ({
-          ...card,
-          rarityLabel: rarityWord(card.rarity),
-          label: `${card.name}, ${card.rarity}${card.finish === "standard" ? "" : `, ${card.finish}`}`,
-        })),
-      };
-    }
     case "trophies":
       return data.trophies.length === 0
         ? null
@@ -509,6 +462,36 @@ function headerRole(wrapped: ProfileWrapped | undefined): CardRole | null {
 /** A name once, whatever its case or spacing, so a department named like its division is not repeated. */
 const key = (value: string) => value.trim().toLocaleLowerCase("id");
 
+/** Words that say nothing about someone beside their division and department, in English and Indonesian. */
+const PLAIN_WORDS: ReadonlySet<string> = new Set(
+  (
+    "staff staf employee karyawan karyawati member anggota team tim " +
+    "division divisi department dept departemen of at in the and di dan"
+  ).split(" "),
+);
+
+/** Lowercase words with one space around each: no emoji, punctuation or case to differ on. */
+const wordsOf = (text: string) => ` ${(text.toLocaleLowerCase("id").match(/[\p{L}\p{M}\p{N}]+/gu) ?? []).join(" ")} `;
+
+/**
+ * The headline, or nothing when it only repeats the chips above it ("Staff, Sales Admin" under "Sales Admin").
+ * Without chips there is nothing to repeat. What the owner wrote stays stored as it is.
+ */
+export function ownHeadline(headline: string, placement: readonly string[]): string {
+  const said = placement.map(wordsOf).filter((words) => words.trim() !== "");
+  let rest = wordsOf(headline);
+  if (said.length === 0 || rest.trim() === "") return headline;
+  // The longest first, so "Sales" does not break up "Sales Admin".
+  for (const words of [...said].sort((a, b) => b.length - a.length))
+    while (rest.includes(words)) rest = rest.replace(words, " ");
+  return rest
+    .trim()
+    .split(/\s+/)
+    .every((word) => word === "" || PLAIN_WORDS.has(word))
+    ? ""
+    : headline;
+}
+
 export function cardModel(input: CardInput): CardModel {
   const find = <K extends ProfileBlockData["key"]>(blockKey: K) =>
     input.blocks.find((block): block is Of<K> => block.key === blockKey);
@@ -523,6 +506,7 @@ export function cardModel(input: CardInput): CardModel {
     seen.add(k);
     return true;
   });
+  const placement = [...(division ? [division] : []), ...departments];
   const minimal = input.layout === "minimal";
   const theme = input.theme ?? DEFAULT_PROFILE_THEME;
   const accent = accentColours(input.accent, theme.hue);
@@ -553,8 +537,8 @@ export function cardModel(input: CardInput): CardModel {
     rolePending: wrapped?.pending ?? null,
     level: headerLevel(input.blocks),
     email: find("email")?.address || null,
-    placement: [...(division ? [division] : []), ...departments],
-    headline: input.headline,
+    placement,
+    headline: ownHeadline(input.headline, placement),
     // With the About card on, the bio lives there instead of the header.
     bio: aboutCard ? "" : input.bio,
     linkStyle: input.layout === "bold" ? "solid" : minimal ? "outline" : "soft",
@@ -592,8 +576,6 @@ export function cardTextOrder(card: CardModel): string[] {
             ...section.rings.map((ring) => ring.label),
             ...section.facts.flatMap((fact) => [fact.label, fact.value]),
           ];
-        case "cards":
-          return [section.title, section.summary];
         case "trophies":
           return [section.title, ...section.trophies.flatMap((trophy) => [trophy.label, trophy.detail])];
         case "recent":

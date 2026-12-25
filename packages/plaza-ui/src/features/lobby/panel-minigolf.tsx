@@ -20,6 +20,7 @@ import {
   type GolfBests,
 } from "./minigolf";
 import { pinchZoom, stepZoom, wheelZoom, type PanStore, type ZoomStore } from "./camera";
+import { HowToPlay } from "../../components/games/how-to";
 import { drawGolfBoard } from "./minigolf-draw";
 import {
   golfStartZoom,
@@ -74,11 +75,11 @@ export function golfHandlers(): Record<string, ObjectHandler> {
   };
 }
 
-/** "⛳ Best round 7 · holes 2 / 3 / 2", or an invitation when nothing is played yet. */
+/** "Best round 7 · holes 2 / 3 / 2", or an invitation when nothing is played yet. */
 export function bestsLine(bests: GolfBests): string {
-  if (bests.round === null && bests.holes.every((n) => n === null)) return "⛳ No rounds yet. Grab a putter!";
+  if (bests.round === null && bests.holes.every((n) => n === null)) return "No rounds yet. Grab a putter!";
   const holes = bests.holes.map((n) => n ?? "–").join(" / ");
-  return `⛳ Best round ${bests.round ?? "–"} · holes ${holes}`;
+  return `Best round ${bests.round ?? "–"} · holes ${holes}`;
 }
 
 const TONE: Record<string, string> = {
@@ -200,6 +201,14 @@ export function MinigolfOverlay({
         setPower(0);
       }
     };
+    /** A button or link elsewhere in the page keeps its own Space and Enter, and a dialog all of its keys. */
+    const elsewhere = ({ target }: KeyboardEvent) => {
+      const root = rootRef.current;
+      if (!(target instanceof Element) || !root || root.contains(target)) return false;
+      if (target.closest("button, a[href], [role='button']")) return true;
+      const dialog = target.closest("[role='dialog']");
+      return dialog !== null && !dialog.contains(root);
+    };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.ctrlKey || event.metaKey || event.altKey) return;
       const key = event.key.toLowerCase();
@@ -210,11 +219,7 @@ export function MinigolfOverlay({
         event.stopPropagation();
         return;
       }
-      if (!GOLF_KEYS.has(key) || isEditable(event.target)) return;
-      // A button or link elsewhere in the page keeps its own Space and Enter.
-      const target = event.target instanceof Element ? event.target : null;
-      const root = rootRef.current;
-      if (target && root && !root.contains(target) && target.closest("button, a[href], [role='button']")) return;
+      if (!GOLF_KEYS.has(key) || isEditable(event.target) || elsewhere(event)) return;
       const current = golfView();
       if (key === "arrowleft" || key === "a") keys.current.turn = -1;
       else if (key === "arrowright" || key === "d") keys.current.turn = 1;
@@ -237,7 +242,7 @@ export function MinigolfOverlay({
           setPower(0);
         }
       } else return;
-      if (!isEditable(event.target)) event.preventDefault();
+      if (!isEditable(event.target) && !elsewhere(event)) event.preventDefault();
     };
     const onHide = () => {
       if (document.visibilityState === "hidden") letGo();
@@ -437,7 +442,7 @@ function GolfCard({
     >
       <div className="flex items-center gap-1.5 py-0.5 pr-0.5 pl-2.5">
         <span className="min-w-0 flex-1 truncate font-semibold">
-          ⛳ {view.hole + 1} <span className="text-secondary">· Par {par}</span> ·{" "}
+          Hole {view.hole + 1} <span className="text-secondary">· Par {par}</span> ·{" "}
           <span className="tabular-nums">{view.strokes[view.hole]}</span>
           <span className="sr-only"> strokes</span>
         </span>
@@ -466,6 +471,13 @@ function GolfCard({
         >
           {open ? <ChevronDown aria-hidden /> : <ChevronUp aria-hidden />}
         </Button>
+        <HowToPlay
+          game="mini-golf"
+          played={view.bests.round === null ? 0 : 1}
+          compact
+          className="size-7 shrink-0 pointer-coarse:size-11"
+          onOpenChange={(on) => !on && refocus()}
+        />
         <Hint label={closeTitle}>
           <Button
             {...noFocus}

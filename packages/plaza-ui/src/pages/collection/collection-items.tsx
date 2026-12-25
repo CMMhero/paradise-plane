@@ -1,9 +1,9 @@
-import { rulesPrice } from "@plaza/contracts";
-import { Check, Pin } from "lucide-react";
+import { isQuestCode, rulesPrice } from "@plaza/contracts";
+import { Check, Lock, Pin } from "lucide-react";
+import type { CSSProperties } from "react";
 import { Link } from "react-router";
 import { CoinArt } from "../../components/coins/coin";
 import { Button } from "../../components/ui/button";
-import { cn } from "../../lib/utils";
 import { usePlazaLocation } from "../../plaza-context";
 import { rarityColor, rarityLabel, type StyleKind, type ViewItem } from "./collection-model";
 import { useCollectionActions } from "./collection-context";
@@ -11,6 +11,9 @@ import { itemTip, type TileTip } from "./item-how";
 import { ItemPreview, type PreviewSubject } from "./item-preview";
 import { TileHint } from "./tile-hint";
 import "./collect-tile.css";
+
+/** "Level 30, or level 20 (...)" is too long for a tile: it gives the first way, the hint and the dialog give them all. */
+export const shortUnlock = (unlock: string): string => unlock.split(", or ")[0]!;
 
 export type TileState = "worn" | "owned" | "locked";
 const STATE_LABEL: Record<TileState, string> = { worn: "Worn", owned: "Owned", locked: "Locked" };
@@ -26,7 +29,7 @@ export function WearingMark() {
 
 /**
  * The one tile every collectible list uses (borders, styles, looks, achievements): a preview, a name, and one
- * quiet line under it (`caption`, then the state). The whole tile is a single 44px+ button that opens the detail
+ * quiet line under it (`caption`, then the state in words), and for a locked one the way to get it. The whole tile is a single 44px+ button that opens the detail
  * dialog; every action lives there, so all lists look and behave the same.
  */
 export function CollectTile({
@@ -42,6 +45,7 @@ export function CollectTile({
   data,
   pinned = false,
   tip,
+  unlock,
 }: {
   preview: React.ReactNode;
   /** The tile's name line. */
@@ -61,6 +65,8 @@ export function CollectTile({
   pinned?: boolean;
   /** The hover and focus hint: the name, and how it was got or how to get it. */
   tip?: TileTip;
+  /** A locked tile's third line: the short way to get it. */
+  unlock?: string;
 }) {
   const attrs = Object.fromEntries(Object.entries(data ?? {}).map(([key, value]) => [`data-${key}`, value]));
   return (
@@ -86,25 +92,28 @@ export function CollectTile({
           </span>
           <span className="flex min-w-0 flex-col px-0.5">
             <span className="truncate text-14 font-medium">{heading}</span>
-            <span className="flex min-w-0 items-center gap-1 text-11 text-secondary @4xl/page:text-12">
+            {/* Rarity and state side by side while both fit whole, else the state goes under it: never cut off. */}
+            <span className="flex min-w-0 flex-wrap items-center gap-x-1 ct-quiet text-11 leading-4">
               {caption && (
                 <span
-                  className="min-w-0 truncate font-medium"
-                  style={captionColor ? { color: captionColor } : undefined}
+                  className="ct-caption max-w-full truncate font-medium"
+                  style={captionColor ? ({ "--caption": captionColor } as CSSProperties) : undefined}
                 >
                   {caption}
+                  <span aria-hidden> ·</span>
                 </span>
               )}
-              {pinned && (
-                <Pin aria-hidden data-testid="pinned-marker" className="size-3 shrink-0 text-accent-primary" />
-              )}
-              {/* The pill and the lock on the picture say "worn" and "locked", and a plain one is owned: the line keeps
-                  its room for the rarity. */}
-              <span className={cn("shrink-0", caption && !stateLabel && "sr-only")}>
-                {caption && <span aria-hidden>· </span>}
+              <span className="inline-flex shrink-0 items-center gap-1" data-testid="tile-state">
+                {pinned && <Pin aria-hidden data-testid="pinned-marker" className="size-3 text-accent-primary" />}
+                {state === "locked" && <Lock aria-hidden className="size-3" />}
                 {stateLabel ?? STATE_LABEL[state]}
               </span>
             </span>
+            {state === "locked" && unlock && (
+              <span className="truncate ct-quiet text-11 leading-4" data-testid="tile-unlock">
+                {unlock}
+              </span>
+            )}
           </span>
         </button>
       </TileHint>
@@ -125,6 +134,7 @@ export function ItemTile({ item, subject, onOpen }: { item: ViewItem; subject: P
       state={item.equipped ? "worn" : item.owned ? "owned" : "locked"}
       onOpen={onOpen}
       tip={itemTip(item, how)}
+      unlock={item.requirement && shortUnlock(item.requirement)}
       data={{ item: item.id, owned: item.owned, rarity: item.rarity }}
     />
   );
@@ -149,12 +159,16 @@ export function EquipButton({ kind, item }: { kind: StyleKind; item: ViewItem })
   );
 }
 
-/** A lobby look part's action in its detail dialog: it is worn in the lobby customiser. */
+/** A lobby look part's action in its detail dialog: it is worn in the lobby customiser, or earned with a quest. */
 export function WearInLobby({ item }: { item: ViewItem }) {
   const { href } = usePlazaLocation();
   return item.owned ? (
     <Button asChild size="sm" variant="outline">
       <Link to={href("/lobby")}>Wear in lobby</Link>
+    </Button>
+  ) : item.rules.some((rule) => rule.kind === "achievement" && isQuestCode(rule.code)) ? (
+    <Button asChild size="sm" variant="outline">
+      <Link to={`${href("/lobby")}?open=quests`}>Open the quest</Link>
     </Button>
   ) : null;
 }

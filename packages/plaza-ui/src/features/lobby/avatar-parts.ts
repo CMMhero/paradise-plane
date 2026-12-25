@@ -31,7 +31,7 @@ import type {
   SeasonId,
   UnlockField,
 } from "@plaza/contracts";
-import { ITEM_PACK_NAMES, SEASONS } from "@plaza/contracts";
+import { isQuestCode, ITEM_PACK_NAMES, QUESTS_LABEL, SEASONS } from "@plaza/contracts";
 
 /** The words for every choice in the look editor. Kept apart from the component so tests and labels can share them. */
 export const COLOR_NAMES: Record<LobbyColor, string> = {
@@ -92,7 +92,7 @@ export const HAIR_COLOR_NAMES: Record<LobbyHairColor, string> = {
   "#a0703f": "Light brown",
   "#d4a24c": "Blond",
   "#b5412a": "Ginger",
-  "#9aa3ab": "Grey",
+  "#9aa3ab": "Gray",
   "#f4f1ea": "White",
   "#3c64b1": "Blue",
   "#b2477d": "Pink",
@@ -126,7 +126,7 @@ export const EYE_COLOR_NAMES: Record<LobbyEyeColor, string> = {
   "#2f8a7a": "Teal",
   "#3a78c2": "Blue",
   "#86b6e0": "Light blue",
-  "#6d7780": "Grey",
+  "#6d7780": "Gray",
   "#8a4fc8": "Violet",
   "#c8324a": "Ruby",
   "#e0a526": "Gold",
@@ -248,6 +248,7 @@ export const PARTS = {
     "french-braid": "French braid",
     sanggul: "Sanggul",
     "jasmine-braid": "Jasmine braid",
+    flame: "Flame hair",
   },
   eyes: {
     dots: "Dots",
@@ -302,7 +303,7 @@ export const PARTS = {
     feather: "Feathered",
     sleek: "Sleek",
     natural: "Natural",
-    salt: "Greying",
+    salt: "Graying",
   },
   nose: {
     none: "None",
@@ -373,14 +374,14 @@ export const PARTS = {
   beard: {
     none: "None",
     stubble: "Stubble",
-    moustache: "Moustache",
+    moustache: "Mustache",
     goatee: "Goatee",
     beard: "Full beard",
     "short-beard": "Short beard",
     "long-beard": "Long beard",
     chinstrap: "Chinstrap",
     handlebar: "Handlebar",
-    pencil: "Pencil moustache",
+    pencil: "Pencil mustache",
     walrus: "Walrus",
     sideburns: "Sideburns",
     "soul-patch": "Soul patch",
@@ -390,7 +391,7 @@ export const PARTS = {
     "fu-manchu": "Fu Manchu",
     "braided-beard": "Braided",
     "wizard-beard": "Wizard",
-    sunnah: "Beard, no moustache",
+    sunnah: "Beard, no mustache",
     "chin-beard": "Chin beard",
     wispy: "Wispy",
     chevron: "Chevron",
@@ -433,7 +434,7 @@ export const PARTS = {
     kimono: "Kimono",
     tuxedo: "Tuxedo",
     spacesuit: "Spacesuit",
-    armor: "Plate armour",
+    armor: "Plate armor",
     scrubs: "Scrubs",
     windbreaker: "Windbreaker",
     gilet: "Quilted gilet",
@@ -445,8 +446,8 @@ export const PARTS = {
     "star-robe": "Star robe",
     "royal-coat": "Royal coat",
     henley: "Henley",
-    pajamas: "Pyjamas",
-    colorblock: "Colour block",
+    pajamas: "Pajamas",
+    colorblock: "Color block",
     argyle: "Argyle vest",
     "sunset-tee": "Sunset tee",
     bomber: "Bomber jacket",
@@ -474,7 +475,8 @@ export const PARTS = {
     "yard-coverall": "Yard coverall",
     "welding-jacket": "Welding jacket",
     songket: "Songket",
-    gatotkaca: "Gatotkaca armour",
+    gatotkaca: "Gatotkaca armor",
+    "neon-jacket": "Neon jacket",
   },
   pants: {
     none: "Original",
@@ -512,6 +514,8 @@ export const PARTS = {
     "pencil-skirt": "Pencil skirt",
     "maxi-pleat": "Pleated maxi",
     "kain-batik": "Kain batik",
+    "twirl-skirt": "Twirl skirt",
+    "light-line": "Light-line pants",
   },
   shoes: {
     none: "Original",
@@ -552,6 +556,10 @@ export const PARTS = {
     wedges: "Wedges",
     "steel-shoes": "Low safety shoes",
     chunky: "Chunky sneakers",
+    "rocket-boots": "Rocket boots",
+    "spring-shoes": "Spring shoes",
+    "cloud-steps": "Cloud steps",
+    "thunder-boots": "Thunder boots",
   },
   hat: {
     none: "None",
@@ -626,7 +634,7 @@ export const PARTS = {
     "rain-cloud": "Rain cloud",
     siger: "Siger crown",
     pashmina: "Pashmina",
-    "hijab-match": "Hijab in your colour",
+    "hijab-match": "Hijab in your color",
     "hijab-print": "Printed hijab",
     bergo: "Bergo",
     "hijab-syari": "Long hijab",
@@ -640,6 +648,8 @@ export const PARTS = {
     "ikat-sunda": "Totopong",
     "welding-mask": "Welding mask",
     "gatotkaca-crown": "Gatotkaca crown",
+    "magic-hat": "Magic hat",
+    "beacon-helmet": "Beacon helmet",
   },
   glasses: {
     none: "None",
@@ -689,6 +699,8 @@ export const PARTS = {
     "clear-frame": "Clear frame",
     reading: "Reading glasses",
     oversize: "Oversize shades",
+    "status-visor": "Status visor",
+    "sun-smart": "Sun-smart glasses",
   },
   extra: {
     none: "None",
@@ -750,6 +762,18 @@ export const PARTS = {
     earbuds: "Earbuds",
     "tool-belt": "Tool belt",
     brooch: "Frangipani brooch",
+    "rotor-pack": "Rotor pack",
+    "hang-glider": "Hang glider",
+    "balloon-bundle": "Balloon bundle",
+    "paper-wings": "Paper wings",
+    "steam-pack": "Steam pack",
+    "crane-hook": "Crane hook",
+    "drone-pack": "Drone pack",
+    "phoenix-wings": "Phoenix wings",
+    praba: "Golden praba",
+    "weld-gloves": "Welding gloves",
+    "tape-measure": "Tape measure",
+    "sky-pendant": "Sky pendant",
   },
   pet: {
     none: "None",
@@ -855,6 +879,23 @@ export const PARTS = {
     ladybug: "Ladybug",
     cloud: "Little cloud",
     astronaut: "Astronaut",
+    pipo: "Pipo",
+    flo: "Flo",
+    flavo: "Flavo",
+    alpaca: "Alpaca",
+    quokka: "Quokka",
+    fennec: "Fennec fox",
+    "seal-pup": "Seal pup",
+    "polar-bear": "Polar bear cub",
+    pomeranian: "Pomeranian",
+    dachshund: "Dachshund",
+    "lop-rabbit": "Lop-eared rabbit",
+    chinchilla: "Chinchilla",
+    beaver: "Beaver",
+    meerkat: "Meerkat",
+    platypus: "Platypus",
+    puffin: "Puffin",
+    pangolin: "Pangolin",
   },
   aura: {
     none: "None",
@@ -895,7 +936,7 @@ export const PARTS = {
   chat_bubble: {
     classic: "Classic",
     dark: "Dark",
-    tint: "Your colour",
+    tint: "Your color",
     sticky: "Sticky note",
     wood: "Wood sign",
     cloud: "Cloud",
@@ -953,6 +994,7 @@ export const PARTS = {
     leather: "Studded leather",
     equaliser: "Equaliser",
     holo: "Hologram",
+    dragon: "Dragon mask",
   },
   /** The first four have a name of their own on each species (`coatName`); these stand in without one. */
   pet_coat: {
@@ -1007,11 +1049,11 @@ export const PARTS = {
 
 /** What each look field is called in a sentence ("New look unlocked: Crown hat"). */
 export const FIELD_NOUN: Record<UnlockField, string> = {
-  color: "body colour",
+  color: "body color",
   shape: "head",
   face: "face",
   outfit: "outfit",
-  outfit_color: "outfit colour",
+  outfit_color: "outfit color",
   hat: "hat",
   glasses: "glasses",
   extra: "extra",
@@ -1019,8 +1061,8 @@ export const FIELD_NOUN: Record<UnlockField, string> = {
   aura: "aura",
   skin: "skin tone",
   hair: "hair",
-  hair_color: "hair colour",
-  eye_color: "eye colour",
+  hair_color: "hair color",
+  eye_color: "eye color",
   ears: "ears",
   eyes: "eyes",
   brows: "eyebrows",
@@ -1029,9 +1071,9 @@ export const FIELD_NOUN: Record<UnlockField, string> = {
   cheeks: "face extra",
   beard: "facial hair",
   pants: "pants",
-  pants_color: "pants colour",
+  pants_color: "pants color",
   shoes: "shoes",
-  shoes_color: "shoe colour",
+  shoes_color: "shoe color",
   pet_coat: "pet coat",
   pet_tint: "pet dye",
   pet_extra: "pet accessory",
@@ -1039,7 +1081,7 @@ export const FIELD_NOUN: Record<UnlockField, string> = {
   chat_bubble: "chat bubble",
   arrival: "arrival",
   face_mask: "face mask",
-  face_mask_color: "mask colour",
+  face_mask_color: "mask color",
 };
 
 /** The palette names for each colour field. */
@@ -1078,6 +1120,7 @@ export const withPart = (avatar: LobbyAvatar, field: string, value: string): Lob
 
 /** The short label on a locked tile: "Lv 30", "Season", "Achievement". */
 export function lockShort(part: LockedPart): string {
+  if (part.badge && isQuestCode(part.badge.code)) return "Quest";
   if (part.pack) return "Pack";
   if (part.level !== null) return `Lv ${part.level}`;
   return part.seasons.length > 0 ? "Season" : "Achievement";
@@ -1085,6 +1128,7 @@ export function lockShort(part: LockedPart): string {
 
 /** The full reason, for the tooltip and screen readers: "To unlock: Level 11, or streak 7/10 days, or 50 coins". */
 export function lockReason(part: LockedPart): string {
+  if (part.badge && isQuestCode(part.badge.code)) return `Earn it: ${QUESTS_LABEL}`;
   if (part.requirement) return `To unlock: ${part.requirement}`;
   // An older server sends no words (before 2.46).
   // Pack-only parts (2.44) open by drawing them, nothing else.

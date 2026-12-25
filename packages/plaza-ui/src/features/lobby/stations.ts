@@ -1,7 +1,9 @@
 import {
   handsOn,
+  inUseRange,
   AVATAR_RADIUS,
   objectKind,
+  slideTo,
   useMs,
   type LobbyFacing,
   type LobbyRoomDef,
@@ -9,7 +11,8 @@ import {
   type RoomObject,
   type Seat,
 } from "@plaza/contracts";
-import { jumpAge } from "./jump";
+import { DUST_MS, jumpAge, JUMP_MS } from "./jump";
+import { withinReach } from "./figure-draw";
 import type { DrawPerson } from "./lobby-draw";
 import { clamp01, easeInOutSine, lerp, smoothDamp, smoothstep, spring, type Spring } from "./procedural";
 
@@ -70,8 +73,11 @@ export type StationPose = {
   lfy: number;
   rfx: number;
   rfy: number;
-  armStretch: number;
   legStretch: number;
+  /** On their feet: they come up to this much closer when a hand would not get there. */
+  near: number;
+  /** A room y below which what they stand behind hides their body (not their arms), or null. */
+  cut: number | null;
   /** How much of the floor shadow and your ring shows (none for someone lying on a bench). */
   floor: number;
   /** The work itself takes them along (washing down a car): their feet walk while the spot moves. */
@@ -115,6 +121,10 @@ export type Session = {
   from: Point;
   /** When they got on (this browser's clock), or 0 for someone already on it when we came in. */
   since: number;
+  /** Several at one thing stand side by side: how far to the side this one is by now (`abreast`). */
+  aside: Spring | null;
+  /** Their left hand does the work: they stand to the right of what it goes to. */
+  left: boolean;
   /** Walked off while using it: straight out of the pose, whatever they held goes back by itself. */
   dropped: boolean;
   pose: StationPose;
@@ -134,6 +144,8 @@ export type Station = {
   ends?: (use: ObjectUse) => number;
   /** The name tag hangs under their feet: over the head it would cover what they do up there. */
   tagBelow?: boolean;
+  /** They get on or into the thing itself (a belt, a stool, a cubicle). Everybody else stays on free floor: `settle`. */
+  onto?: boolean;
   /** Out of sight while on it (behind a door): no name tag, and nobody can point at them. */
   veil?: boolean;
   /** After the blend: poses with a mount of their own (sitting down before lying back). */
@@ -209,8 +221,9 @@ const freshPose = (): StationPose => ({
   lfy: 0,
   rfx: 0,
   rfy: 0,
-  armStretch: 1.5,
   legStretch: 1.15,
+  near: 0,
+  cut: null,
   floor: 1,
   walks: false,
   between: null,
@@ -228,8 +241,9 @@ function resetPose(p: StationPose, at: Point) {
   p.lookK = 0;
   p.facing = null;
   p.hands = p.handsOnBody = p.feet = p.feetOnBody = false;
-  p.armStretch = 1.5;
   p.legStretch = 1.15;
+  p.near = 0;
+  p.cut = null;
   p.floor = 1;
   p.walks = false;
   p.between = null;
@@ -250,8 +264,10 @@ const WALK_OFF_MS = 380;
 
 type Walker = {
   session: Session | null;
-  /** The use they hopped out of. */
+  /** The use they hopped or walked out of. */
   blocked: string;
+  /** The use they are on. */
+  ticket: string;
   /** The machine they just finished on and still stand at. */
   done: RoomObject | null;
   seen: number;
@@ -261,6 +277,7 @@ type Walker = {
 const walkers = new Map<string, Walker>();
 const rigs = new Map<string, Rig>();
 const beat: Beat = { t: 0, dt: 0, now: 0, still: false };
+let floor: LobbyRoomDef | null = null;
 let roomId = "";
 let frameNo = 0;
 
@@ -327,7 +344,9 @@ function using(
   if (claim) {
     const object = claim.until > now ? room.objects.find((one) => one.id === claim.object) : undefined;
     const def = object && (claim.def ?? stationOf(object));
-    if (def) return { def, object, slot: 0, ticket: `claim:${claim.object}` };
+    // Whoever has got away from the thing since does not go back to it when they stop.
+    const there = !claim.def || (object && placeAt(object, drawn.pos, FAR) >= 0);
+    if (def && there) return { def, object, slot: 0, ticket: `claim:${claim.object}` };
     claims.delete(person.sub);
   }
   if (objects)
@@ -393,6 +412,7 @@ export function placeOnStations(people: DrawPerson[], scene: StationScene): void
     roomId = room.id;
     resetStations();
   }
+  floor = room;
   frameNo += 1;
   beat.t = scene.reducedMotion ? 0 : scene.clock / 1000;
   beat.dt = Math.min(0.1, Math.max(0, scene.dtMs / 1000));
@@ -403,14 +423,25 @@ export function placeOnStations(people: DrawPerson[], scene: StationScene): void
     const { sub } = drawn.entry.person;
     let w = walkers.get(sub);
     const isNew = !w;
-    if (!w) walkers.set(sub, (w = { session: null, blocked: "", done: null, seen: 0, x: drawn.pos.x, y: drawn.pos.y }));
+    if (!w)
+      walkers.set(
+        sub,
+        (w = { session: null, blocked: "", ticket: "", done: null, seen: 0, x: drawn.pos.x, y: drawn.pos.y }),
+      );
     w.seen = frameNo;
     let found = using(room, drawn, w.session, scene.objects, now);
     // A hop gets you off until you use something again.
     const ticket = found
       ? `${found.object.id}:${found.ticket.startsWith("use:") ? found.ticket : (drawn.entry.person.status?.until ?? found.ticket)}`
       : "";
-    if (jumpAge(sub, now) !== null && w.session) w.blocked = ticket || w.blocked;
+    // A long way up on a jetpack counts no longer than a plain hop.
+    if ((jumpAge(sub, now) ?? Infinity) <= JUMP_MS + DUST_MS && w.session) w.blocked = ticket || w.blocked;
+    // Walked off in the middle: stopping again near by does not pull them back to it.
+    if (drawn.walking && w.session?.on) {
+      if (claims.get(sub)?.def) claims.delete(sub);
+      else if (w.ticket.includes(":use:")) w.blocked = w.ticket;
+    }
+    if (found) w.ticket = ticket;
     if (found && ticket === w.blocked) found = null;
     // Any number may touch a thing at once; a machine has its places.
     const places = found && !claims.get(sub)?.def ? rigOf(found.object).users : null;
@@ -431,6 +462,8 @@ export function placeOnStations(people: DrawPerson[], scene: StationScene): void
           on: true,
           from: { x: 0, y: 0 },
           since: isNew ? 0 : now,
+          aside: null,
+          left: false,
           dropped: false,
           pose: freshPose(),
         };
@@ -456,6 +489,8 @@ export function placeOnStations(people: DrawPerson[], scene: StationScene): void
       drawn.station = undefined;
       continue;
     }
+    s.from.x = drawn.pos.x;
+    s.from.y = drawn.pos.y;
     const rig = rigOf(s.object);
     if (s.def === stationOf(s.object)) rig.users[s.slot] = s;
     drawn.station = s;
@@ -496,6 +531,80 @@ function advance(s: Session, walking: boolean) {
     );
 }
 
+/** Free floor on the way from `from` straight to `to`: everything solid is gone round or stopped at. */
+export const onFloor = (from: Point, to: Point): Point => (floor ? slideTo(floor, from, to) : to);
+
+/** Their feet this far apart, two people do not overlap. */
+const ABREAST = 32;
+/**
+ * How far to the side of the thing `s` stands: `alone` with nobody else at it. Several share the side they came
+ * from in the order they stand in, which every screen knows, and make room as one comes or goes.
+ */
+export function abreast(s: Session, alone: number): number {
+  const { object, from } = s;
+  const middle = object.y + object.h / 2;
+  const behind = from.y < middle;
+  let before = 0;
+  let after = 0;
+  for (const w of walkers.values()) {
+    const one = w.session;
+    if (!one || one === s || !one.on || one.object !== object || one.from.y < middle !== behind) continue;
+    if (one.from.x < from.x || (one.from.x === from.x && one.sub < s.sub)) before += 1;
+    else after += 1;
+  }
+  const want = before + after === 0 ? alone : ((before - after) / 2) * ABREAST;
+  if (!s.aside || beat.still) s.aside = spring(want);
+  else if (s.on) smoothDamp(s.aside, want, 0.12, beat.dt);
+  return s.aside.x;
+}
+
+/** Steps toward what the hands go to, as far as the hand that falls shortest needs. */
+function comeNear(p: StationPose, facing: LobbyFacing, hold: number) {
+  let dx = 0;
+  let dy = 0;
+  for (const slot of [0, 1] as const) {
+    const q = toBody(p, slot ? p.rx : p.lx, slot ? p.ry : p.ly);
+    const { x, y } = q;
+    withinReach(q, slot, facing, false, p.crouch);
+    if (Math.hypot(x - q.x, y - q.y) <= Math.hypot(dx, dy)) continue;
+    dx = x - q.x;
+    dy = y - q.y;
+  }
+  const far = Math.hypot(dx, dy);
+  if (far === 0) return;
+  const k = Math.min(1, p.near / far) * hold;
+  dx *= k;
+  dy *= k;
+  p.x += dx;
+  p.y += dy;
+  p.lx -= dx;
+  p.rx -= dx;
+  p.ly -= dy;
+  p.ry -= dy;
+}
+
+/** Puts the pose's ground point on the floor `from` leads to, with the hands and feet still where they were in the room. */
+function keepOnFloor(p: StationPose, from: Point) {
+  const at = onFloor(from, p);
+  const dx = p.x - at.x;
+  const dy = p.y - at.y;
+  if (dx === 0 && dy === 0) return;
+  p.x = at.x;
+  p.y = at.y;
+  if (p.hands && !p.handsOnBody) {
+    p.lx += dx;
+    p.rx += dx;
+    p.ly += dy;
+    p.ry += dy;
+  }
+  if (p.feet && !p.feetOnBody) {
+    p.lfx += dx;
+    p.rfx += dx;
+    p.lfy += dy;
+    p.rfy += dy;
+  }
+}
+
 function settle(s: Session, rig: Rig, drawn: DrawPerson, w: Walker) {
   const { def } = s;
   const p = s.pose;
@@ -516,6 +625,8 @@ function settle(s: Session, rig: Rig, drawn: DrawPerson, w: Walker) {
   p.bow *= hold;
   p.floor = lerp(1, p.floor, hold);
   def.mount?.(p, s, from);
+  if (p.hands && !p.handsOnBody && p.near > 0) comeNear(p, p.facing ?? drawn.facing, hold);
+  if (!def.onto && drawn.entry.person.seat === null) keepOnFloor(p, from);
   if (p.hands && !p.handsOnBody) {
     let q = toBody(p, p.lx, p.ly);
     p.lx = q.x;
@@ -523,6 +634,22 @@ function settle(s: Session, rig: Rig, drawn: DrawPerson, w: Walker) {
     q = toBody(p, p.rx, p.ry);
     p.rx = q.x;
     p.ry = q.y;
+  }
+  // One place for every seat and machine: nothing further off than an arm is long is reached for, so what is
+  // drawn in the hand (`toRoom` of these) stays in it.
+  if (p.hands) {
+    const facing = p.facing ?? drawn.facing;
+    const seated = p.sit >= 0.8 || (!p.ownSit && drawn.entry.person.seat !== null);
+    local.x = p.lx;
+    local.y = p.ly;
+    withinReach(local, 0, facing, seated, p.crouch);
+    p.lx = local.x;
+    p.ly = local.y;
+    local.x = p.rx;
+    local.y = p.ry;
+    withinReach(local, 1, facing, seated, p.crouch);
+    p.rx = local.x;
+    p.ry = local.y;
   }
   if (p.feet && !p.feetOnBody) {
     let q = toBody(p, p.lfx, p.lfy);
@@ -595,9 +722,27 @@ export const cycle = (t: number, period: number): number => {
 /**
  * Where to walk before using `object` from `from`: its spot, or for a table the nearest place
  * nobody stands at. The spot is part of the use: the server and everyone else see you walk to it.
+ * With somebody at the stand already you stop beside them, where `room` has the floor for it.
  */
-export function useSpot(object: RoomObject, from: Point, others: readonly Point[] = []): Point {
-  if (!object.spots) return object.stand;
+export function useSpot(object: RoomObject, from: Point, others: readonly Point[] = [], room?: LobbyRoomDef): Point {
+  if (!object.spots) {
+    const { stand } = object;
+    const by = (p: Point, at: Point, reach: number) => Math.hypot(p.x - at.x, p.y - at.y) < reach;
+    // Whoever is at the thing is drawn a step up from where they stand, and comes back to it.
+    const users = [...walkers.values()].flatMap(({ session: s }) =>
+      s?.object === object && !by(s.from, from, 1) ? [s.from] : [],
+    );
+    const near = (at: Point) =>
+      others.some((p) => by(p, at, AVATAR_RADIUS)) || users.some((p) => by(p, at, AVATAR_RADIUS));
+    if (!room || needsSpot(object) || !near(stand)) return stand;
+    const side = from.x < stand.x ? -1 : 1;
+    for (const dx of [side * ABREAST, -side * ABREAST]) {
+      const at = { x: stand.x + dx, y: stand.y };
+      const got = slideTo(room, stand, at);
+      if (got.x === at.x && got.y === at.y && inUseRange(object, at) && !near(at)) return at;
+    }
+    return stand;
+  }
   let best = object.stand;
   let bestD = Infinity;
   for (const spot of object.spots) {

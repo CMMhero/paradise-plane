@@ -5,7 +5,8 @@
   "description": "Plaza's pages for Space. Space copies this source in with `pnpm plaza:sync` and compiles it; see README.",
   "type": "module",
   "sideEffects": [
-    "**/*.css"
+    "**/*.css",
+    "**/lobby/act-eggs.ts"
   ],
   "exports": {
     ".": "./src/index.ts",

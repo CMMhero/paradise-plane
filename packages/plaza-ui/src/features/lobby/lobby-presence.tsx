@@ -1,4 +1,4 @@
-import { isAway, roomById, PRIVATE_LINE } from "@plaza/contracts";
+import { isAway, roomById, PRIVATE_LINE, theRoom } from "@plaza/contracts";
 import { UsersRound } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
@@ -19,7 +19,9 @@ import { cn } from "../../lib/utils";
 import { usePlazaLocation } from "../../plaza-context";
 import { OpenProfile } from "../profiles/profile-popup";
 import { MESSAGES_PARAM } from "./dm/inbox";
+import { PeopleStyles } from "../../components/cosmetics/people-styles";
 import { ChatBox } from "./chat-box";
+import { chatEvent } from "./chat-files";
 import { dedupeOnline } from "./presence-order";
 import { lobbySession, useHoldLobby, useLobbyView, useReadingChat } from "./use-lobby-session";
 
@@ -93,7 +95,7 @@ function PresenceButton() {
         {open && (
           <>
             <HeaderWidgetHeader
-              heading={`${room.emoji} Lobby`}
+              heading="Lobby"
               subtitle={`${whereText(view.phase, room.name, stayOnline)}${joined ? ` · ${here.length} here` : ""}`}
               link={{ to: href("/lobby"), label: "Open lobby" }}
               onNavigate={() => setOpen(false)}
@@ -114,7 +116,7 @@ function PresenceButton() {
 
             {joined && here.length > 0 && (
               <HeaderWidgetSection heading="Here now">
-                <ul className="flex flex-wrap items-center gap-1 px-1" aria-label={`People in the ${room.name}`}>
+                <ul className="flex flex-wrap items-center gap-1 px-1" aria-label={`People in ${theRoom(room)}`}>
                   {here.slice(0, FACES).map((person) => (
                     <Hint key={person.sub} label={person.name}>
                       <li className={cn("flex", isAway(person) && "opacity-50")}>
@@ -156,21 +158,21 @@ function PresenceButton() {
                 </Button>
               </HeaderWidgetCard>
             ) : (
-              <ChatBox
-                lines={view.lines}
-                you={view.you}
-                mutedUntil={view.mutedUntil}
-                notice={view.notice}
-                online={joined}
-                limit={RECENT_LINES}
-                autoFocus
-                people={mentionable}
-                onSend={(text, mentions) =>
-                  lobbySession().publish({ kind: "chat", text, ...(mentions ? { mentions } : {}) })
-                }
-                onClose={() => setOpen(false)}
-                className="max-h-72"
-              />
+              <PeopleStyles subs={view.lines.slice(-RECENT_LINES).map((line) => line.sub)}>
+                <ChatBox
+                  lines={view.lines}
+                  you={view.you}
+                  mutedUntil={view.mutedUntil}
+                  notice={view.notice}
+                  online={joined}
+                  limit={RECENT_LINES}
+                  autoFocus
+                  people={mentionable}
+                  onSend={(text, mentions, files) => lobbySession().publish(chatEvent(text, mentions, files))}
+                  onClose={() => setOpen(false)}
+                  className="max-h-80"
+                />
+              </PeopleStyles>
             )}
           </>
         )}

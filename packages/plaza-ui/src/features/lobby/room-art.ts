@@ -1,7 +1,11 @@
 import { GARAGE_SURFACE, WAREHOUSE_SURFACE, type RoomSurface } from "./room-art-yard";
+import { listPaint, play } from "./room-list";
 import { onFurniture } from "./room-art-props";
 import {
   CAFE_TABLES,
+  CURVED_SEATS,
+  curveTop,
+  TERRACE,
   doorSide,
   isPrivateSeat,
   RESTROOM_IDS,
@@ -27,7 +31,6 @@ import {
   shade,
   SHADOW,
   snap,
-  woodFloor,
   type Light,
   type Paint,
   type PaintCall,
@@ -39,7 +42,7 @@ import { paintSeat } from "./prop-seats";
 import { bookcase, cafeTable, floorLamp, tableLamp, teaCup, woodTable } from "./prop-appliances";
 import { arcadeCabinet, barCounter, counterRadio, cupStack, sideTable, sideboard } from "./prop-furniture";
 import { PINE, WALNUT } from "./prop-kit";
-import { workDesk } from "./prop-desk";
+import { curvedPlaceKit, workDesk } from "./prop-desk";
 import type { GreenMark } from "./prop-green";
 import {
   baseOf,
@@ -57,7 +60,7 @@ import {
   type Lamp,
   type Pane,
 } from "./light";
-import { decorCaster, FLAT, stillShadows, type StillLight } from "./light-bake";
+import { decorCaster, FLAT, castBox, stillShadows, type StillLight } from "./light-bake";
 import {
   OUTDOOR,
   paintObject,
@@ -70,11 +73,15 @@ import {
   type DecorPainter,
 } from "./room-art-world";
 import { GROUND_DECOR, GROUND_GRADE, GROUND_PALETTES, GROUND_WALL_FEATURES, paintLobby } from "./room-art-rooms";
-import { MUSHOLLA_GRADE, MUSHOLLA_PALETTE, paintMusholla } from "./room-art-musholla";
+import { MUSHOLLA_GRADE, MUSHOLLA_PALETTE, paintMusholla, wudhuStool } from "./room-art-musholla";
 import { paintRestroom, RESTROOM_PALETTES } from "./room-art-restroom";
 import { ANNEX_DECOR, ANNEX_GRADE, ANNEX_PALETTES, ANNEX_WALL_FEATURES } from "./room-art-annex";
+import { isNudgy } from "./nudge-kinds";
 import { paintFinish } from "./room-finish";
+import { paintFireDoor, paintFireSide, paintStairwell } from "./stairs-art";
 import { snakePlanter } from "./room-art-site";
+import { paintTerrace, TERRACE_SKY } from "./room-art-terrace";
+import { dashCarpet, dottedGlass, floorNumber, hoseBox, servingHatch, slatTable } from "./prop-office";
 import { skyAt, type Sky, type Weather } from "./sky";
 import { objectReach, topDoorFrames } from "./wall-slots";
 
@@ -92,16 +99,19 @@ import { objectReach, topDoorFrames } from "./wall-slots";
 export const UNIT = 2;
 
 const PALETTES: Record<LobbyRoomId, Palette> = {
-  // Cream stone tiles and a warm greige wall, like the office's lift lobby.
-  hallway: { floorA: "#efe6d6", floorB: "#e4d8c3", wall: "#d8ccba", wallTrim: "#a89a86", window: "#d8ecf7" },
-  lounge: { floorA: "#c99a68", floorB: "#bb8c5e", wall: "#6d8fb5", wallTrim: "#4d6d93", window: "#bfe3f5" },
+  // White marble underfoot and on the wall, as in the office's entrance hall.
+  hallway: { floorA: "#e8e7e4", floorB: "#dcdbd8", wall: "#dfdedb", wallTrim: "#8f8b87", window: "#d8ecf7" },
+  lounge: { floorA: "#c99a68", floorB: "#bb8c5e", wall: "#e7e6e2", wallTrim: "#8f959b", window: "#bfe3f5" },
   library: { floorA: "#b98a5a", floorB: "#ad7f51", wall: "#6d4a33", wallTrim: "#432c1e", window: "#f4e4b8" },
-  cafe: { floorA: "#ece2d0", floorB: "#d9cab2", wall: "#e07a5f", wallTrim: "#b85c45", window: "#fff1c9" },
+  // The canteen: cream tiles and white walls.
+  cafe: { floorA: "#ebe3d3", floorB: "#ddd2be", wall: "#eceae5", wallTrim: "#8f9296", window: "#e3f1f6" },
   ...WORLD_PALETTES,
   ...GROUND_PALETTES,
   ...ANNEX_PALETTES,
   musholla: MUSHOLLA_PALETTE,
   ...RESTROOM_PALETTES,
+  // Bare concrete.
+  stairwell: { floorA: "#b4b3ae", floorB: "#aaa9a4", wall: "#c4c3be", wallTrim: "#8a8983", window: "#d5dde2" },
 };
 
 /** Floors that shine: a sunny window is mirrored in them (light-bake.ts). */
@@ -115,7 +125,7 @@ export const GLOSSY_FLOORS: ReadonlySet<LobbyRoomId> = new Set([
 
 /** Each room's own colour grade, laid over the whole room: warm wood rooms, cool work rooms. */
 const GRADE: Partial<Record<LobbyRoomId, [string, number]>> = {
-  hallway: ["#ffd29a", 0.06],
+  hallway: ["#ffe2bd", 0.04],
   lounge: ["#ffc27a", 0.07],
   library: ["#ffb35c", 0.08],
   cafe: ["#ffcf94", 0.06],
@@ -135,8 +145,12 @@ const GRADE: Partial<Record<LobbyRoomId, [string, number]>> = {
  * Objects hung on the wall (screens, lifts) keep their stretch free by themselves (`wallTaken`).
  */
 const WALL_FEATURES: Partial<Record<LobbyRoomId, [number, number][]>> = {
-  lounge: [[590, 770]],
-  cafe: [[560, 720]],
+  lounge: [
+    [590, 770],
+    [905, 1060],
+    [1180, 1214],
+  ],
+  cafe: [[360, 720]],
   ...WORLD_WALL_FEATURES,
   ...GROUND_WALL_FEATURES,
   ...ANNEX_WALL_FEATURES,
@@ -144,9 +158,9 @@ const WALL_FEATURES: Partial<Record<LobbyRoomId, [number, number][]>> = {
   musholla: [[0, 1088]],
 };
 /** Rooms without windows: the library has shelves along its wall, the hallway its doors. */
-const NO_WINDOWS: ReadonlySet<LobbyRoomId> = new Set(["library", "hallway", ...RESTROOM_IDS]);
+const NO_WINDOWS: ReadonlySet<LobbyRoomId> = new Set(["stairwell", "library", "hallway", ...RESTROOM_IDS]);
 /** Rooms with curtains beside their windows. */
-export const CURTAINS: Partial<Record<LobbyRoomId, string>> = { lounge: "#d9776b", cafe: "#f2d06b", rest: "#8b7fe0" };
+export const CURTAINS: Partial<Record<LobbyRoomId, string>> = { lounge: "#5f8f8c", rest: "#8b7fe0" };
 
 const wallTaken = (room: LobbyRoomDef, wallBottom: number): [number, number][] => [
   ...(WALL_FEATURES[room.id] ?? []),
@@ -163,15 +177,18 @@ export function windowsOf(room: LobbyRoomDef): readonly WindowRect[] {
   if (!found) WINDOWS.set(room, (found = computeWindows(room)));
   return found;
 }
-type WindowRect = { x: number; y: number; w: number; h: number };
+/** `open`: no window at all but the open air over a railing (the cafe's terrace), which its room's decor frames. */
+type WindowRect = { x: number; y: number; w: number; h: number; open?: boolean };
 /** A room never changes after load, and the frame loop asks for its windows several times a frame. */
 const WINDOWS = new WeakMap<LobbyRoomDef, readonly WindowRect[]>();
 function computeWindows(room: LobbyRoomDef): WindowRect[] {
   if (NO_WINDOWS.has(room.id) || OUTDOOR.has(room.id)) return [];
   const taken = wallTaken(room, room.walk.minY - 26);
-  const out: { x: number; y: number; w: number; h: number }[] = [];
-  for (let x = 80; x < room.size.width - 80; x += 200)
+  const out: WindowRect[] = [];
+  const inside = room.id === "cafe" ? TERRACE.x : room.size.width;
+  for (let x = 80; x < inside - 80; x += 200)
     if (!taken.some(([from, to]) => x + 72 > from && x < to)) out.push({ x, y: 12, w: 72, h: 34 });
+  if (room.id === "cafe") out.push(...TERRACE_SKY);
   // The blinds' own window, which the wall keeps clear for them.
   for (const object of room.objects)
     if (object.bind === "blinds") out.push({ x: object.x, y: object.y, w: object.w, h: object.h });
@@ -180,6 +197,8 @@ function computeWindows(room: LobbyRoomDef): WindowRect[] {
 
 /** Whether the time of day reaches the room: outdoors, or through windows. Others keep steady light. */
 export const roomHasSky = (room: LobbyRoomDef): boolean => OUTDOOR.has(room.id) || windowsOf(room).length > 0;
+/** Whether the room's still art follows the time of day: also the parking, open at its sides, which has no window to look out of. */
+export const roomHasDay = (room: LobbyRoomDef): boolean => roomHasSky(room) || room.id === "garage";
 
 /** Where a painter that asks (`p.light`) finds the light: the sun outdoors, else the ceiling lights. */
 export function lightOf(room: LobbyRoomDef, sky: Sky): Light {
@@ -289,10 +308,11 @@ function castersOf(room: LobbyRoomDef, item: { object: RoomObject } | { seat: Se
     return [{ ...whole, base: { x: x + w * 0.3, y: y + h - w * 0.2, w: w * 0.4, h: w * 0.2 }, round: true }];
   }
   const { seat } = item;
-  if (room.id === "musholla" || isPrivateSeat(seat)) return [];
+  if (seat.id.startsWith("rug-") || isPrivateSeat(seat)) return [];
   if (seat.kind === "podium") return [];
   const height = seatHeight(seat.kind);
-  const chair = { x: seat.x - 12, y: seat.y - 8, w: 24, h: 22 };
+  // Drawn up to its desk, only its back stands free.
+  const chair = { x: seat.x - 12, y: seat.y - 8, w: 24, h: seat.kind === "desk" ? DESK_FRONT_GAP + 8 : 22 };
   if (seat.kind === "desk")
     return [...stand({ x: seat.x - 34, y: deskTop(seat), w: 68, h: 38 }, height), ...stand(chair, 14, true)];
   // Its own art says how big it is, whatever it is drawn as.
@@ -346,8 +366,8 @@ function stillLight(room: LobbyRoomDef, sky: Sky): StillLight {
 
 const WARM = "#ffcf7a";
 
-/** How far below a front-facing desk chair its desk top starts. */
-const DESK_FRONT_GAP = 24;
+/** How far below a front-facing desk chair its desk top starts: the sitter's knees are under it, the keys in arm's reach. */
+const DESK_FRONT_GAP = 4;
 /**
  * A desk's upper edge for the chair at `seat`: above the chair for a sitter facing up, below it for
  * one facing down (v2.43: desks face the room, so the sitter is seen from the front). The two
@@ -359,11 +379,35 @@ export const deskTop = (seat: Pick<Seat, "y" | "facing">): number =>
 function seatFurniture(p: Paint, seat: Seat, room: LobbyRoomDef, index: number) {
   // The musholla's seats are sajadah, painted by the room's decor (room-art-musholla.ts).
   // A stall and a urinal are the restroom's decor too.
-  if (room.id === "musholla" || isPrivateSeat(seat)) return;
+  if (seat.id.startsWith("rug-") || isPrivateSeat(seat)) return;
+  if (room.id === "musholla") return wudhuStool(p, seat.x, seat.y);
   if (!p.rich) return flatSeat(p, seat, room.id, index);
-  if (seat.kind === "desk") workDesk(p, seat.x, deskTop(seat), seat.facing === "down", room.id, index);
+  if (seat.kind === "desk" && CURVED_SEATS.includes(seat)) curvedPlaceKit(p, seat.x, deskTop(seat), index);
+  else if (seat.kind === "desk") workDesk(p, seat.x, deskTop(seat), seat.facing === "down", room.id, index);
   // Beds, hammocks and the presenter's spot are painted with the newer rooms.
-  if (!paintSeat(p, room, seat)) paintWorldSeat(p, seat, room.id, index);
+  const chair = () => {
+    if (!paintSeat(p, room, seat)) paintWorldSeat(p, seat, room.id, index);
+  };
+  // The desk top is over the front half of a chair drawn up to it.
+  if (seat.kind === "desk" && seat.facing === "down")
+    p.clip((c) => {
+      const { y, slope } = deskEdge(seat);
+      c.moveTo(seat.x - 40, seat.y - 60);
+      c.lineTo(seat.x + 40, seat.y - 60);
+      c.lineTo(seat.x + 40, y + slope * 40);
+      c.lineTo(seat.x - 40, y - slope * 40);
+      c.closePath();
+    }, chair);
+  else chair();
+}
+
+const edge = { y: 0, slope: 0 };
+/** The far edge of the desk before a chair facing down, at the chair's middle, and how it slopes there. Reused. */
+export function deskEdge({ x, y }: Pick<Seat, "x" | "y">): Readonly<{ y: number; slope: number }> {
+  const curved = CURVED_SEATS.some((seat) => seat.x === x && seat.y === y);
+  edge.y = curved ? curveTop(x) : deskTop({ y, facing: "down" });
+  edge.slope = curved ? (curveTop(x + 12) - curveTop(x - 12)) / 24 : 0;
+  return edge;
 }
 
 /** The seats' flat build, which seasonal decor reads for bare floor. */
@@ -411,15 +455,6 @@ function table(p: Paint, x: number, y: number, w: number, h: number, r = 8) {
 
 const bookRows = (p: Paint, x: number, y: number, w: number) => bookcase(p, { x, y, w, h: 64 }, "#6e4b32", 3, x);
 
-/** Timber laid into a tiled floor: plank floor in each box, one thin dark strip round the lot. */
-function woodZone(p: Paint, ...areas: { x: number; y: number; w: number; h: number }[]) {
-  for (const { x, y, w, h } of areas) p.rect(x - 4, y - 4, w + 8, h + 8, "#8a6240");
-  for (const area of areas) {
-    if (p.rich) woodFloor(p, area, { a: "#d8b285", b: "#cba271" });
-    else p(area.x, area.y, area.w, area.h, "#cba271");
-  }
-}
-
 const decor: Record<LobbyRoomId, DecorPainter> = {
   hallway(p, room) {
     // The reception lobby (v2.35): see room-art-ground.ts.
@@ -427,13 +462,13 @@ const decor: Record<LobbyRoomId, DecorPainter> = {
   },
   lounge(p) {
     // The rug and coffee table, the fireplace, the arcade, the board-game table, bean bags, plants.
-    rug(p, 134, 158, 332, 210, ["#b85a50", "#d9776b", "#e8a17a", "#fff0d8"], 18);
+    dashCarpet(p, { x: 134, y: 158, w: 332, h: 210 }, "#39434d", ["#2f8d8b", "#a7adb2", "#c0463f"]);
     // The TV's media bench, the player on it.
     sideboard(p, 216, 82, 168, 31, WALNUT);
     p.box(272, 84, 34, 6, "#24272c", 1.4);
     p.box(272, 84, 34, 3.6, "#3f4650", 1.4);
     p.ellipse(301, 87.8, 0.9, 0.9, "#5fe39a");
-    table(p, 230, 240, 140, 56, 10);
+    slatTable(p, 230, 240, 140, 50);
     if (p.rich) {
       p.box(318, 256, 24, 16, "#3c64b1", 2);
       p.rect(319, 257, 2, 14, "#f4efe6");
@@ -460,7 +495,9 @@ const decor: Record<LobbyRoomId, DecorPainter> = {
     floorLamp(p, 830, 264, 70);
     p.glow(830, 234, 80, WARM, 0.42, 0.7);
     tradeMap(p, { x: 780, y: 9, w: 72, h: 46 }, "");
-    plant(p, 64, 112);
+    // The glass with its rows of colored dots, and the red hose box, as by the real stairs.
+    dottedGlass(p, { x: 912, y: 8, w: 142, h: 54 });
+    hoseBox(p, 1184, 14);
     plant(p, 470, 112);
     plant(p, 1236, 112);
     plant(p, 60, 790);
@@ -504,10 +541,11 @@ const decor: Record<LobbyRoomId, DecorPainter> = {
     plant(p, 200, 640);
     plant(p, 1060, 700);
   },
-  cafe(p) {
+  cafe(p, room) {
     // The counter with its radio (the coffee machine on it is an object), a menu board, six tables and a booth.
-    // The floor turns to timber where people sit; the tiles stay for the counter's queue and the way through.
-    woodZone(p, { x: 532, y: 118, w: 412, h: 368 }, { x: 312, y: 242, w: 220, h: 244 });
+    // The canteen's serving hatch over the counter's end, and the floor's number on its wood panel.
+    servingHatch(p, { x: 372, y: 14, w: 104, h: 40 });
+    floorNumber(p, { x: 516, y: 9, w: 36, h: 48 }, "3");
     barCounter(p, 40, 103, 420, 47);
     cupStack(p, 122, 108, 4);
     cupStack(p, 136, 108, 3);
@@ -536,14 +574,16 @@ const decor: Record<LobbyRoomId, DecorPainter> = {
       p.ellipse(x, 64, 10, 6, { v: ["#3a3f46", "#1b1f27"] });
       p.glow(x, 118, 80, WARM, 0.32, 0.5);
     }
-    plant(p, 980, 110);
+    plant(p, 972, 110);
     plant(p, 40, 690);
-    plant(p, 980, 690);
+    plant(p, 972, 690);
+    paintTerrace(p, room);
   },
   ...WORLD_DECOR,
   ...GROUND_DECOR,
   ...ANNEX_DECOR,
   musholla: (p, room) => paintMusholla(p, room),
+  stairwell: (p, room) => paintStairwell(p, room),
   "restroom-men": (p, room) => paintRestroom(p, room),
   "restroom-women": (p, room) => paintRestroom(p, room),
 };
@@ -659,6 +699,8 @@ export type PaintOptions = {
   at?: number;
   weather?: Weather;
 };
+/** A rectangle of a room's picture, in its device pixels. */
+export type PartBox = { x: number; y: number; w: number; h: number };
 
 /** Canvas size in device pixels for a room painted at `scale`. */
 export const canvasSize = (room: LobbyRoomDef, scale: number) => ({
@@ -689,12 +731,25 @@ export function paintRoom(room: LobbyRoomDef, options: PaintOptions = {}): HTMLC
     const rich = richPaint(ctx, {
       scale,
       light: lightOf(room, sky),
-      lampsOn: !roomHasSky(room) || sky.lampsOn,
+      lampsOn: !roomHasDay(room) || sky.lampsOn,
       shadows,
     });
     p = rich.p;
     flush = rich.flush;
   }
+  drawRoom(p, room, shadows);
+  if (p.rich) {
+    grade(ctx, room);
+    flush();
+  }
+  return canvas;
+}
+
+/** What throws shadows while a room is painted: each piece of furniture from its footprint, its own parts not again. */
+type Casting = { cast(c: Caster): void; item(body: () => void): void };
+
+/** Everything in the room's still picture, back to front, through `p`. */
+function drawRoom(p: Paint, room: LobbyRoomDef, shadows: Casting | null) {
   const palette = PALETTES[room.id];
   const { width, height } = room.size;
   const wallBottom = room.walk.minY - 26;
@@ -720,14 +775,18 @@ export function paintRoom(room: LobbyRoomDef, options: PaintOptions = {}): HTMLC
       p(0, wallBottom, 12, height, palette.wallTrim);
       p(width - 12, wallBottom, 12, height, palette.wallTrim);
     }
-    for (const { x, w } of windowsOf(room)) {
+    for (const { x, w, open } of windowsOf(room)) {
+      if (open) continue;
       if (room.objects.some((object) => object.bind === "blinds" && object.x === x)) continue;
       windowFrame(p, room, palette, x, w);
     }
     // Doors: an opening in the top wall with a frame and a mat, or a doorway in the bottom wall.
     for (const door of room.doors) {
       const side = doorSide(room, door);
-      if (side === "left" || side === "right") paintSideDoor(p, room, door, palette);
+      if (side === "left" || side === "right") {
+        paintSideDoor(p, room, door, palette);
+        if (door.kind === "fire") paintFireSide(p, room, door);
+      } else if (door.kind === "fire") paintFireDoor(p, door, wallBottom);
       else if (side === "top") topDoor(p, palette, door, wallBottom);
       else bottomDoor(p, palette, door.x, door.w, height);
     }
@@ -744,15 +803,49 @@ export function paintRoom(room: LobbyRoomDef, options: PaintOptions = {}): HTMLC
     shadows.item(body);
   };
   // Small gadgets stand on desks and tables, so they go on after the furniture.
-  for (const object of room.objects) if (!onFurniture(object)) cast({ object }, () => paintObject(p, object));
+  // Things that answer whoever passes are drawn live (nudge.ts); here they only throw their shadow.
+  const body = (object: RoomObject) => () => (p.rich && isNudgy(object) ? undefined : paintObject(p, object));
+  for (const object of room.objects) if (!onFurniture(object)) cast({ object }, body(object));
   room.seats.forEach((seat, i) => cast({ seat }, () => seatFurniture(p, seat, room, i)));
-  for (const object of room.objects) if (onFurniture(object)) cast({ object }, () => paintObject(p, object));
-  if (p.rich) {
-    grade(ctx, room);
-    flush();
-  }
-  return canvas;
+  for (const object of room.objects) if (onFurniture(object)) cast({ object }, body(object));
 }
+
+/**
+ * The room's still picture written down once for `scale` and the light of `at`, so parts of it can be
+ * painted by themselves, each running only the steps that reach it (room-detail.ts). A part is the same
+ * picture `paintRoom` makes there.
+ */
+export function recordRoom(room: LobbyRoomDef, options: { scale: number; at?: number; weather?: Weather }) {
+  const { scale } = options;
+  const sky = skyAt(options.at ?? Date.now(), options.weather);
+  const lit = stillLight(room, sky);
+  const look = { scale, light: lightOf(room, sky), lampsOn: !roomHasDay(room) || sky.lampsOn };
+  const list = listPaint({ ...look, crown: true });
+  drawRoom(list.p, room, {
+    cast: (c) => list.step(castBox(lit, c), (_p, _view, _ctx, hooks) => hooks?.cast(c)),
+    item: (body) => list.within(body, (play, hooks) => (hooks ? hooks.item(play) : play())),
+  });
+  return {
+    steps: list.steps.length,
+    paint(part: PartBox): HTMLCanvasElement {
+      const canvas = document.createElement("canvas");
+      canvas.width = part.w;
+      canvas.height = part.h;
+      const ctx = canvas.getContext("2d", { alpha: false });
+      if (!ctx) return canvas;
+      ctx.fillStyle = "#1c1f26";
+      ctx.fillRect(0, 0, part.w, part.h);
+      ctx.setTransform(scale, 0, 0, scale, -part.x, -part.y);
+      const shadows = stillShadows(ctx, lit);
+      const { p, flush } = richPaint(ctx, { ...look, shadows });
+      play(list.steps, p, { x: part.x / scale, y: part.y / scale, w: part.w / scale, h: part.h / scale }, ctx, shadows);
+      grade(ctx, room);
+      flush();
+      return canvas;
+    },
+  };
+}
+export type RoomRecord = ReturnType<typeof recordRoom>;
 
 /**
  * Everything the room's painters put over its bare floor and wall (furniture, wall pieces, objects
@@ -777,9 +870,26 @@ export function greensOf(room: LobbyRoomDef): readonly GreenMark[] {
   if (!found) {
     const marks: GreenMark[] = [];
     const p = recordingPaint([], true, (kind, x, y) => void marks.push({ kind, x, y }));
+    if (OUTDOOR.has(room.id)) paintOutdoor(p, room, PALETTES[room.id]);
     decor[room.id](p, room, PALETTES[room.id], windowBoxes(room));
     for (const object of room.objects) paintObject(p, object);
     GREENS.set(room, (found = marks));
+  }
+  return found;
+}
+
+export type PanelMark = Parameters<NonNullable<Paint["panel"]>>[0];
+const PANELS = new WeakMap<LobbyRoomDef, readonly PanelMark[]>();
+/** The monitors of the room that face us, as its furniture painted them: their pictures move (screens-live.ts). */
+export function panelsOf(room: LobbyRoomDef): readonly PanelMark[] {
+  let found = PANELS.get(room);
+  if (!found) {
+    const marks: PanelMark[] = [];
+    const p = recordingPaint([], true, undefined, (mark) => void marks.push(mark));
+    decor[room.id](p, room, PALETTES[room.id], windowBoxes(room));
+    for (const object of room.objects) paintObject(p, object);
+    room.seats.forEach((seat, i) => seatFurniture(p, seat, room, i));
+    PANELS.set(room, (found = marks));
   }
   return found;
 }
@@ -796,6 +906,7 @@ export function paintItem(p: Paint, room: LobbyRoomDef, item: RoomItem): void {
   // A garden gate is part of the hedge round it.
   if (OUTDOOR.has(room.id)) return paintOutdoor(p, room, palette);
   const side = doorSide(room, door);
+  if (door.kind === "fire" && side === "top") return paintFireDoor(p, door, wallBottomOf(room));
   if (side === "left" || side === "right") paintSideDoor(p, room, door, palette);
   else if (side === "top") topDoor(p, palette, door, wallBottomOf(room));
   else bottomDoor(p, palette, door.x, door.w, room.size.height);
@@ -808,7 +919,7 @@ export const wallBottomOf = (room: Pick<LobbyRoomDef, "walk">): number => room.w
 export function windowBoxes(room: LobbyRoomDef): { x: number; y: number; w: number; h: number }[] {
   const curtains = CURTAINS[room.id] !== undefined;
   return windowsOf(room)
-    .filter(({ x }) => !room.objects.some((object) => object.bind === "blinds" && object.x === x))
+    .filter(({ x, open }) => !open && !room.objects.some((object) => object.bind === "blinds" && object.x === x))
     .map(({ x, w }) => (curtains ? { x: x - 12, y: 4, w: w + 24, h: 50 } : { x: x - 6, y: 10, w: w + 12, h: 40 }));
 }
 

@@ -1,4 +1,4 @@
-import { isBlocked, roomById, type LobbyRoomId } from "@plaza/contracts";
+import { forFeet, isBlocked, roomById, type LobbyRoomId } from "@plaza/contracts";
 import { describe, expect, test } from "vite-plus/test";
 import type { DrawPerson } from "./lobby-draw";
 import { angleDiff } from "./ease";
@@ -117,7 +117,9 @@ describe("PetLayer", () => {
         for (const d of frame.items) {
           const base = petStateAt(d.pet, t + 2_970);
           expect(Math.hypot(d.x - base.x, d.y - base.y), d.pet.id).toBeLessThanOrEqual(120 + 30);
-          expect(isBlocked(room, d), d.pet.id).toBe(false);
+          // On or off the sofa it naps on, it is over the sofa.
+          const nap = PET_AREAS[id]!.naps.some((n) => n.kind === "seat" && Math.hypot(n.x - d.x, n.y - d.y) < 60);
+          expect(!nap && isBlocked(forFeet(room), d), d.pet.id).toBe(false);
         }
       }
     }

@@ -4,7 +4,7 @@ import { HeaderWidgetTrigger, headerWidgetRow } from "./header-widget";
 import { ProgressDonut } from "./progress-donut";
 
 describe("HeaderWidgetTrigger", () => {
-  test("is a labelled button with a 44px hit area and a dot or a count", () => {
+  test("is a labeled button with a 44px hit area and a dot or a count", () => {
     const dot = renderToStaticMarkup(<HeaderWidgetTrigger label="Radio, playing" dot="live" />);
     expect(dot).toContain('aria-label="Radio, playing"');
     expect(dot).toContain("after:-inset-1.5");
@@ -35,7 +35,7 @@ describe("ProgressDonut", () => {
     expect(arc(half)).toContain("motion-reduce:transition-none");
   });
 
-  test("colours the arc by state and clamps out-of-range values", () => {
+  test("colors the arc by state and clamps out-of-range values", () => {
     for (const [tone, token] of [
       ["focus", "--txt-accent-primary"],
       ["break", "--txt-success-primary"],

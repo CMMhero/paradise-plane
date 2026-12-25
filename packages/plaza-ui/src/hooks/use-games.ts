@@ -5,8 +5,8 @@ import { ACHIEVEMENTS_KEY } from "../lib/streaks-api";
 
 const GAMES_KEY = ["games"] as const;
 
-export function useGames() {
-  return useQuery({ queryKey: GAMES_KEY, queryFn: fetchGames });
+export function useGames(enabled = true) {
+  return useQuery({ queryKey: GAMES_KEY, queryFn: fetchGames, enabled });
 }
 
 export type CardFor<G extends GameId> = {

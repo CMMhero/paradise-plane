@@ -67,9 +67,9 @@ test("the lift panel lists all four floors top first, your own floor lit and dis
   const here = buttons[1]!;
   expect(here.disabled).toBe(true);
   expect(here.getAttribute("aria-current")).toBe("location");
-  expect(here.textContent).toContain("Cafe");
   expect(here.textContent).toContain("Pantry");
-  expect(buttons[0]!.textContent).toContain("3 up there");
+  expect(buttons[0]!.textContent).toContain("Cafe");
+  expect(buttons[0]!.textContent).toContain("3 there");
   await view.click(buttons[0]!);
   await view.click(buttons[3]!);
   expect(picked).toEqual(["l3", "ground"]);

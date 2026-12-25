@@ -126,7 +126,6 @@ test("a docked panel's edge resizes it with the keyboard, inside its limits, and
   const limits: Limits = { min: 300, max: 400 };
   const panel = (rect: Rect | null, room = limits) => (
     <DockPanel
-      part="side"
       rect={rect}
       rowWidth={1200}
       still={false}
@@ -135,7 +134,6 @@ test("a docked panel's edge resizes it with the keyboard, inside its limits, and
       expanded={false}
       onExpand={(on) => grown.push(on)}
       onWidth={(width) => asked.push(width)}
-      onUse={() => {}}
     >
       <PanelHeader heading="Chat" onClose={() => {}} closeTitle="Close" compact={false} />
     </DockPanel>

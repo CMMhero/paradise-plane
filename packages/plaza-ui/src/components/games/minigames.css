@@ -17,24 +17,15 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .pz-pop {
-    animation: pz-pop 0.22s ease-out both;
-  }
-  .pz-flash-ok {
-    animation: pz-flash-ok 0.5s ease-out;
+  html:not([data-gerak="kurangi"]) .pz-pop {
+    animation: pz-pop 0.32s cubic-bezier(0.3, 1.4, 0.5, 1) calc(var(--i, 0) * 90ms) both;
   }
 }
 
 @keyframes pz-pop {
   from {
     opacity: 0;
-    transform: scale(0.96);
-  }
-}
-
-@keyframes pz-flash-ok {
-  from {
-    box-shadow: 0 0 0 3px var(--border-success-strong);
+    transform: scale(0.9);
   }
 }
 
@@ -421,6 +412,13 @@
 }
 
 /* What's That Part? */
+.pz-stage[data-named]::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 4px #2f9e58;
+  content: "";
+}
 .pz-stage {
   position: relative;
   overflow: hidden;
@@ -472,10 +470,21 @@
     transition: transform 0.55s cubic-bezier(0.25, 0.9, 0.35, 1);
     animation: pz-arrive 0.7s cubic-bezier(0.2, 0.75, 0.3, 1) backwards;
   }
+  html:not([data-gerak="kurangi"]) .pz-stage[data-named]::after {
+    animation: pz-ring 0.6s ease-out both;
+  }
   html:not([data-gerak="kurangi"]) .pz-stage img {
     transition:
       transform 0.55s cubic-bezier(0.25, 0.8, 0.3, 1),
       filter 0.45s ease-out;
+  }
+}
+@keyframes pz-ring {
+  0% {
+    box-shadow: inset 0 0 0 0 #2f9e58;
+  }
+  40% {
+    box-shadow: inset 0 0 0 14px #2f9e58;
   }
 }
 @keyframes pz-arrive {

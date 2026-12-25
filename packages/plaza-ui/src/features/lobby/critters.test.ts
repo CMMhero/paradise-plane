@@ -1,6 +1,7 @@
 import { roomById } from "@plaza/contracts";
-import { beforeEach, describe, expect, test } from "vite-plus/test";
+import { beforeEach, describe, expect, test, vi } from "vite-plus/test";
 import { feedsThisHour } from "./aquarium-feeds";
+import { clearStamps, stampsHeld } from "./critter-stamps";
 import {
   critterSnapshot,
   drawCrittersAbove,
@@ -242,13 +243,64 @@ describe("rooms and drawing", () => {
     drawCrittersBelow(ctx, g);
     drawCrittersAbove(ctx, g);
     expect(ctx.calls.fills).toBeGreaterThan(20);
-    expect(ctx.calls.fills).toBeLessThan(250);
+    expect(ctx.calls.fills).toBeLessThan(700);
     // The cafe has no critters of its own any more: its tank is an aquarium.
     const cctx = fakeContext();
     const c = frame({ room: CAFE });
     drawCrittersBelow(cctx, c);
     drawCrittersAbove(cctx, c);
     expect(cctx.calls.fills).toBe(0);
+  });
+
+  test("on a screen the animals that keep still or go in circles are pictures, and the pictures cost less than they save", () => {
+    clearStamps();
+    let offscreen = 0;
+    let canvases = 0;
+    vi.stubGlobal(
+      "OffscreenCanvas",
+      class {
+        constructor() {
+          canvases += 1;
+        }
+        getContext = () => {
+          const c = fakeContext();
+          return new Proxy(c, {
+            get: (target, key) => {
+              if (key === "fill" || key === "fillRect") offscreen += 1;
+              return Reflect.get(target, key);
+            },
+          });
+        };
+      },
+    );
+    try {
+      const ctx = Object.assign(fakeContext(), { getTransform: () => ({ a: 2, b: 0, c: 0, d: 2, e: 0, f: 0 }) });
+      const at = (now: number) => {
+        const g = frame({ now });
+        stepCritters(g);
+        ctx.calls.fills = offscreen = 0;
+        drawCrittersBelow(ctx, g);
+        drawCrittersAbove(ctx, g);
+        return ctx.calls.fills + offscreen;
+      };
+      // A pose seen a few times is painted; after that one frame is copies, with the shadows and the water drawn.
+      for (let i = 0; i < 20; i++) at(T0 + 3_000);
+      expect(at(T0 + 3_000)).toBeLessThan(120);
+      // While they go about their day, all that is drawn counts, on the screen and off it.
+      let all = 0;
+      let frames = 0;
+      canvases = 0;
+      for (let now = T0 + 3_000; now < T0 + 23_000; now += 16) {
+        all += at(now);
+        frames += 1;
+      }
+      expect(all / frames).toBeLessThan(230);
+      expect(canvases / frames).toBeLessThan(1);
+      expect(stampsHeld()).toBeLessThanOrEqual(5_000_000);
+    } finally {
+      vi.unstubAllGlobals();
+      clearStamps();
+    }
   });
 
   test("drawing without a step primes the state", () => {

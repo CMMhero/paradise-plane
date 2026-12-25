@@ -1,4 +1,4 @@
-import { roomById, type LobbyOnline } from "@plaza/contracts";
+import { roomById, type LobbyOnline, theRoom } from "@plaza/contracts";
 import { ArrowLeft } from "lucide-react";
 import { PeopleStyles, PersonName } from "../../../components/cosmetics";
 import { Button } from "../../../components/ui/button";
@@ -43,7 +43,7 @@ function Row({ row, onOpen }: { row: InboxRow; onOpen: (sub: string) => void }) 
             <PersonName sub={row.sub}>{row.name}</PersonName>
           </span>
           <span className="block truncate text-12 text-secondary">
-            {row.preview ?? (where ? `${where.emoji} In the ${where.name}` : "")}
+            {row.preview ?? (where ? `In the ${where.name}` : "")}
           </span>
         </span>
         {row.unread > 0 && (
@@ -104,7 +104,7 @@ function MessagesBody({ chat, online, you, openWith, onOpen, blocked, onTyping, 
                   typing…
                 </span>
               ) : person ? (
-                `In the ${roomById(person.room).name}`
+                `In ${theRoom(roomById(person.room))}`
               ) : (
                 "Not in the lobby"
               )}

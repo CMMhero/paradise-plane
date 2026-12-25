@@ -79,7 +79,7 @@ export const LOOK_PRESETS: readonly LookPreset[] = [
   },
   {
     id: "cosy",
-    label: "Cosy",
+    label: "Cozy",
     parts: {
       outfit: "cardigan",
       outfit_color: "#b45309",

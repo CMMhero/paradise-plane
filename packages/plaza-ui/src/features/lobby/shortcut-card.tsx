@@ -31,7 +31,7 @@ export function shortcutGroups(): { title: string; lines: Line[] }[] {
         ...of(MOVE),
       ],
     },
-    { title: "Talk", lines: [...of(TALK), { keys: ["1", "to", "9"], action: "Your favourite emotes" }] },
+    { title: "Talk", lines: [...of(TALK), { keys: ["1", "to", "9"], action: "Your favorite emotes" }] },
     {
       title: "Open",
       lines: SHORTCUTS.filter((entry) => ![...TALK, ...VIEW, ...MOVE, ...CAMERA].includes(entry.id)).map(line),

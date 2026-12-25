@@ -416,15 +416,15 @@ const drawSink: NonNullable<ObjectHandler["draw"]> = (ctx, o, now) => {
   const t = sinceTouch(o.id, now);
   if (t > 7_000 || !tapRuns(t) || !visible(ctx, o)) return;
   const x = o.x + o.w / 2;
-  const top = 81;
+  const top = o.y + 3;
   const still = playFrame()?.reducedMotion;
   const wob = still ? 0 : Math.sin(now / 60) * 0.3;
   ctx.fillStyle = "rgba(150,210,238,0.9)";
   ctx.beginPath();
   ctx.moveTo(x - 1.2, top);
   ctx.lineTo(x + 1.2, top);
-  ctx.lineTo(x + 1.5 + wob, 94.6);
-  ctx.lineTo(x - 1.5 + wob, 94.6);
+  ctx.lineTo(x + 1.5 + wob, top + 13.6);
+  ctx.lineTo(x - 1.5 + wob, top + 13.6);
   ctx.closePath();
   ctx.fill();
   ctx.fillStyle = "rgba(255,255,255,0.8)";
@@ -434,7 +434,7 @@ const drawSink: NonNullable<ObjectHandler["draw"]> = (ctx, o, now) => {
     ctx.strokeStyle = `rgba(255,255,255,${0.85 * (1 - u)})`;
     ctx.lineWidth = 0.8;
     ctx.beginPath();
-    ctx.ellipse(x, 95, 2 + u * 7, 0.8 + u * 2.6, 0, 0, Math.PI * 2);
+    ctx.ellipse(x, top + 14, 2 + u * 7, 0.8 + u * 2.6, 0, 0, Math.PI * 2);
     ctx.stroke();
   }
 };

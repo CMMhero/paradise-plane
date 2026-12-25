@@ -1,8 +1,7 @@
 import { celShade } from "./cel";
 import { bin, teaCup } from "./prop-appliances";
 import { flatPanel, keyboard, monitorFront, mouse, type Picture } from "./prop-desk";
-import { CHROME, EDGE, IRON, PINE, RUBBER, SEAM, WALNUT, grain, slab, under } from "./prop-kit";
-import { BOARD_CHAIR, taskChair } from "./prop-seats";
+import { CHROME, EDGE, IRON, PINE, RUBBER, WALNUT, grain, slab, under } from "./prop-kit";
 import { rgba, shade, type Paint } from "./room-art-kit";
 
 /**
@@ -64,10 +63,11 @@ export function glassOf(p: Paint, x: number, base: number) {
   p.ellipse(x, base - 8, 3, 0.9, "#f2fbff");
 }
 
-/** A meeting table of any proportions: an oak top on two dark plinths, a power strip and a speakerphone down its middle. */
+/** A meeting table of any proportions: a pale ash top on white legs, a power strip and a speakerphone down its middle. */
 export function conferenceTable(p: Paint, x: number, y: number, w: number, h: number) {
   p.shadow(x, y, w, h + 11, 4);
-  const wood = "#c08d56";
+  const wood = "#dcc49c";
+  const legs = "#eef0ef";
   const lip = 7;
   const cx = x + w / 2;
   const cy = y + (h - lip) / 2;
@@ -75,8 +75,11 @@ export function conferenceTable(p: Paint, x: number, y: number, w: number, h: nu
   // What holds it up shows under the near edge.
   const plinth = Math.min(90, w * 0.24);
   for (const px of w > h ? [x + w * 0.16, x + w * 0.84 - plinth] : [cx - plinth / 2]) {
-    p.box(px, y + h - 4, plinth, 15, celShade(IRON, 0.36), 1.6);
-    p.box(px, y + h - 4, plinth - 3, 12, IRON, 1.6);
+    p.box(px, y + h - 4, plinth, 15, "rgba(36,30,50,0.4)", 1.6);
+    for (const at of [px, px + plinth - 6]) {
+      p.box(at, y + h - 4, 6, 15, celShade(legs, 0.3), 1.4);
+      p.box(at, y + h - 4, 4.4, 14, legs, 1.2);
+    }
   }
   slab(p, x, y, w, h - lip, lip, wood, 14);
   p.clip(
@@ -154,8 +157,8 @@ export function consoleDesk(
   teaCup(p, x + w - 24, y + 11, "#f4f1ea", 3);
 }
 
-/** The server room's operator desk: a white top on steel legs, two monitors beside the console, the chair pulled out. */
-export function operatorDesk(p: Paint, x: number, y: number, w: number, chairY = y + 74) {
+/** The server room's operator desk: a white top on steel legs, two monitors beside the console. Its chair is a seat. */
+export function operatorDesk(p: Paint, x: number, y: number, w: number) {
   p.shadow(x, y, w, 56, 4);
   const top = "#e4e8ec";
   p.contact(x + w / 2, y + 56, w * 0.54, 7, 0.3);
@@ -170,16 +173,12 @@ export function operatorDesk(p: Paint, x: number, y: number, w: number, chairY =
   keyboard(p, x + w / 2 - 21, y + 24, 40, 8, "#3b4048");
   mouse(p, x + w / 2 + 28, y + 28, "#3b4048");
   teaCup(p, x + 18, y + 24, "#6fb8d6", 3.4);
-  const cx = x + w / 2;
-  p.contact(cx, chairY + 16, 17, 6.5, 0.3);
-  taskChair(p, cx, chairY, "up", BOARD_CHAIR, "body");
 }
 
 /** The guard's desk: a counter with a stone front, four camera screens on a rack, a phone and the log. */
 export function guardDesk(p: Paint, x: number, y: number, w: number) {
   p.shadow(x - 2, y, w + 4, 56, 8);
   const cx = x + w / 2;
-  taskChair(p, cx + 18, y - 4, "down", BOARD_CHAIR, "body");
   p.contact(cx, y + 58, w * 0.55, 8, 0.3);
   p.box(x - 2, y + 20, w + 4, 36, "#b3ab9d", [2, 2, 4, 4]);
   p.box(x + w - 2, y + 22, 4, 33, celShade("#b3ab9d", 0.24), 1.5);
@@ -358,49 +357,6 @@ export function oilDrum(p: Paint, x: number, y: number, w: number, h: number, co
   p.ellipse(cx, y + 2, w / 2, w * 0.17, shade(colour, 0.08));
   p.ellipse(cx, y + 2.4, w * 0.42, w * 0.13, colour);
   p.ellipse(cx + w * 0.2, y + 2, 2.6, 1.4, celShade(colour, 0.5));
-}
-
-/** The mechanics' bench: a thick scarred top on steel legs, a vice, a red toolbox, a shelf of tins. */
-export function toolBench(p: Paint, x: number, y: number, w: number, h: number) {
-  p.shadow(x, y, w, h, 7);
-  const wood = "#a87747";
-  p.contact(x + w / 2, y + h, w * 0.55, 7, 0.32);
-  for (const lx of [x + 4, x + w - 11]) {
-    p.box(lx, y + 18, 7, h - 18, celShade(IRON, 0.3), 1);
-    p.box(lx, y + 18, 4, h - 18, shade(IRON, 0.06), 1);
-  }
-  p.box(x + 9, y + h - 15, w - 18, 4, under(wood), 1);
-  for (const [i, colour] of ["#e8584a", "#8d959d", "#f3cf5c", "#4b83c4"].entries()) {
-    p.box(x + 18 + i * 25, y + h - 28, 15, 13, celShade(colour, 0.36), 1.4);
-    p.box(x + 18 + i * 25, y + h - 28, 10, 13, celShade(colour, 0.12), 1.4);
-  }
-  slab(p, x, y, w, 17, 6, wood, 2.5);
-  grain(p, x + 4, y + 2, w - 12, 14, wood, 3);
-  // The vice bolted to the near edge.
-  p.box(x + 12, y + 6, 22, 8, celShade("#717a84", 0.3), 1.6);
-  p.box(x + 12, y + 1, 9, 11, "#8a939d", 1.6);
-  p.box(x + 24, y + 1, 9, 11, "#717a84", 1.6);
-  p.stroke(CHROME, 1.6, (c) => {
-    c.moveTo(x + 33, y + 7);
-    c.lineTo(x + 41, y + 7);
-    c.moveTo(x + 41, y + 2.6);
-    c.lineTo(x + 41, y + 11.4);
-  });
-  // The toolbox.
-  const bx = x + w * 0.46;
-  p.stroke(IRON, 2, (c) => c.roundRect(bx + 11, y - 16, 20, 8, 3));
-  p.box(bx, y - 10, 42, 21, celShade("#d2343c", 0.3), 2);
-  p.box(bx, y - 10, 40, 10, "#d2343c", 2);
-  p.box(bx, y - 1, 40, 11, celShade("#d2343c", 0.14), 1.4);
-  p.rect(bx + 2, y - 9.4, 34, 0.9, EDGE);
-  for (const cx of [bx + 9, bx + 29]) p.box(cx, y - 2.6, 4, 5, CHROME, 0.8);
-  // A spanner and a rag.
-  p.stroke("#aeb6be", 2, (c) => {
-    c.moveTo(x + w - 34, y + 11);
-    c.lineTo(x + w - 18, y + 6);
-  });
-  p.ellipse(x + w - 35, y + 11.4, 2.6, 2.2, "#aeb6be");
-  p.rect(x + 4, y + 17.4, w - 8, 0.8, SEAM);
 }
 
 /** The stainless bins by the lift. */

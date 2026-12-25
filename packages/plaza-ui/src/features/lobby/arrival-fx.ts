@@ -1,5 +1,5 @@
 import { AVATAR_RADIUS, type LobbyArrival, type LobbyAvatar } from "@plaza/contracts";
-import { MORE_BACK, MORE_FREE_AT, MORE_FRONT, MORE_POSES, MORE_RUNS, type MoreArrival } from "./arrival-fx-more";
+import { MORE_BACK, MORE_FRONT, MORE_POSES, MORE_RUNS, type MoreArrival } from "./arrival-fx-more";
 import {
   clamp01,
   easeInCubic,
@@ -68,33 +68,42 @@ export function departurePhase(at: number, effect: Effect, now: number): number 
 }
 export const arrivalMs = (effect: LobbyArrival): number => (effect === "none" ? 0 : RUNS[effect]);
 
-/** When they are out of the smoke, box or lift, on their own feet. Until then they stay where they came in. */
-const FREE_AT: Record<Effect, number> = {
-  ...MORE_FREE_AT,
-  poof: 0.4,
-  splash: 0.62,
-  parcel: 0.68,
-  lift: 0.5,
-  beam: 0.6,
-  fireworks: 0,
-  stomp: 0.36,
-  portal: 0.56,
-};
-/** Then they catch up with where they have walked to meanwhile, over this long. */
-const CATCH_UP_MS = 800;
+/** However long an effect runs, nobody is held longer than this. */
+const HOLD_MOST_MS = 3_000;
+/** Others see them set off from there this much faster than they really walked, until they are where they are. */
+const CATCH_UP = 0.25;
+/** The first steps out of the effect, ms: from standing up to full speed. */
+const SET_OFF_MS = 320;
+
+const heldFor = (effect: LobbyArrival) => Math.min(HOLD_MOST_MS, arrivalMs(effect));
+type Came = { at: number } | null;
 
 /**
- * How much of the way from the spot they came in at to where they are now a figure is drawn, 0 to 1.
- * Walking on through a door does not take them out of the lift before its doors open.
+ * Whether the effect still holds them where they came in: nobody walks out of it. Your own keys and taps are
+ * kept meanwhile and start once it is over (lobby-canvas.tsx). By the clock alone, so a slow phone or a tab
+ * that slept is never held longer.
  */
-export function arrivalShift(
-  arrival: { at: number } | null,
-  effect: LobbyArrival,
-  now: number,
-  reducedMotion: boolean,
-): number {
-  if (!arrival || effect === "none" || effect === "fireworks" || reducedMotion) return 1;
-  return easeInOutSine((now - arrival.at - RUNS[effect] * FREE_AT[effect]) / CATCH_UP_MS);
+export function arrivalHolds(arrival: Came, effect: LobbyArrival, now: number, reducedMotion: boolean): boolean {
+  if (!arrival || reducedMotion) return false;
+  const age = now - arrival.at;
+  return age >= 0 && age < heldFor(effect);
+}
+
+/** The share of walking speed you set off with after it, up to 1. */
+export function setOff(arrival: Came, effect: LobbyArrival, now: number, reducedMotion: boolean): number {
+  if (!arrival || effect === "none" || reducedMotion) return 1;
+  return lerp(0.2, 1, easeInOutSine((now - arrival.at - heldFor(effect)) / SET_OFF_MS));
+}
+
+/**
+ * How far in the past to draw the walk of someone who came in, ms: it stands still while the effect plays,
+ * whatever the server did with them meanwhile, and runs a little fast afterwards. Never a jump or a dash.
+ */
+export function arrivalLag(arrival: Came, effect: LobbyArrival, now: number, reducedMotion: boolean): number {
+  if (!arrival || effect === "none" || reducedMotion) return 0;
+  const age = now - arrival.at;
+  const held = heldFor(effect);
+  return age <= held ? Math.max(0, age) : Math.max(0, held - (age - held) * CATCH_UP);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -261,6 +270,8 @@ const CARD = "#d9a867";
 const CARD_DARK = "#b98548";
 const CARD_IN = "#8f6231";
 const BOX_W = R * 1.25;
+/** From here the front lies flat. */
+const PARCEL_OPEN = 0.68;
 const BOX_H = R * 1.75;
 
 /** Where the parcel's base is and how squashed it is; it shrinks away once empty. */
@@ -366,6 +377,8 @@ function burst(ctx: Ctx, p: number, i: number, x: number, y: number, at: number,
   }
 }
 
+/** From here they stand in front of the portal, not in it. */
+const PORTAL_OUT = 0.56;
 const portalOpen = (p: number) => easeOutBack(span(p, 0, 0.2), 1.4) * (1 - easeInCubic(span(p, 0.68, 0.92)));
 
 const BACK: Record<Effect, Pass> = {
@@ -400,7 +413,7 @@ const BACK: Record<Effect, Pass> = {
       ctx.lineTo(BOX_W * 0.9, -BOX_H - R * 0.55 * flap);
       ctx.lineTo(-BOX_W * 0.9, -BOX_H - R * 0.55 * flap);
       ctx.fill();
-      if (p < FREE_AT.parcel) return;
+      if (p < PARCEL_OPEN) return;
       ctx.fillStyle = CARD_IN;
       ctx.beginPath();
       ctx.moveTo(-BOX_W, 0);
@@ -573,7 +586,7 @@ const FRONT: Record<Effect, Pass> = {
   },
   parcel(ctx, p) {
     // Once it lies flat they walk over it: from then on it is part of the pass behind them.
-    if (p < FREE_AT.parcel)
+    if (p < PARCEL_OPEN)
       inParcel(ctx, p, () => {
         // The front falls open toward us once they are out.
         const drop = easeInOutCubic(span(p, 0.54, 0.66));
@@ -746,7 +759,7 @@ const FRONT: Record<Effect, Pass> = {
     const open = portalOpen(p);
     const rx = R * 1.75 * open;
     const ry = R * 0.66 * open;
-    if (open > 0.02 && p < FREE_AT.portal) {
+    if (open > 0.02 && p < PORTAL_OUT) {
       // The near rim, over their legs until they step out.
       ctx.strokeStyle = "#ffc46b";
       ctx.lineWidth = 3 * open;

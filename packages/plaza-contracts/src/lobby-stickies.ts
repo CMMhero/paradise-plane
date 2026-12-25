@@ -1,3 +1,4 @@
+import { curvedPlace, curvedStand } from "./lobby-curve.ts";
 import type { LobbyRoomId } from "./lobby.ts";
 import type { RoomObject } from "./lobby-objects.ts";
 
@@ -30,19 +31,25 @@ const pad = (
  * get a pad), used from the floor in front of the desk.
  */
 const deskPad = (id: string, x: number, y: number): RoomObject =>
-  pad(id, "Sticky notes", [x - 34, y - 54, 18, 14], { x: x - 48, y: y + 4 });
+  pad(id, "Sticky notes", [x - 34, y - 54, 18, 14], { x: x - 42, y: y + 4 });
+
+const curvePad = (id: string, at: Parameters<typeof curvedPlace>[0]): RoomObject => {
+  const { x, y } = curvedPlace(at, -25);
+  return pad(id, "Sticky notes", [x - 34, y - 54, 18, 14], curvedStand(at, 42));
+};
 
 const PADS: Partial<Record<LobbyRoomId, readonly RoomObject[]>> = {
   // On the right wing of the reception counter, mirroring the phone on the left wing; used from
   // the floor in front of it.
   hallway: [pad("stickies", "Reception sticky notes", [760, 228, 18, 14], { x: 776, y: 334 })],
-  // Three desks without a gadget: front row left block, middle row right block, back row right
-  // block (desks anchored at 416, 320; 816, 460; 720, 600).
-  office: [deskPad("stickies-1", 416, 320), deskPad("stickies-2", 816, 460), deskPad("stickies-3", 720, 600)],
+  // Three desks without a gadget: one in the front row, two along the curved desk.
+  office: [deskPad("stickies-1", 416, 320), curvePad("stickies-2", "b5"), curvePad("stickies-3", "c4")],
   // On the meeting table's right side between the notepads of the first and second chairs; used
   // from between those chairs.
   meeting: [pad("stickies", "Sticky notes", [496, 282, 16, 14], { x: 554, y: 289 })],
-  // The end desk of the library's front row (chair at 488, 212, the desk below it: anchor 488, 294).
+  "meeting-valve": [pad("stickies", "Sticky notes", [448, 282, 16, 14], { x: 506, y: 289 })],
+  "meeting-pipe": [pad("stickies", "Sticky notes", [448, 282, 16, 14], { x: 506, y: 289 })],
+  // The end desk of the library's front row (chair at 488, 232, the desk below it: anchor 488, 294).
   library: [deskPad("stickies", 488, 294)],
 };
 

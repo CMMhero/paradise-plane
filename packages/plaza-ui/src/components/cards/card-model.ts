@@ -90,6 +90,8 @@ export const COLLECTION_ICON: Record<CollectionId, string> = {
     '<path d="M6 4h12l1 3H5z" fill="currentColor"/><path d="M7 7L4.5 21M17 7l2.5 14M6 13h12" fill="none" stroke="currentColor" stroke-width="2.5"/>',
   rawstock:
     '<path d="M2 10l6-4h14l-6 4z" fill="currentColor"/><path d="M2 12h13v7H2zM17 11.5l5-3.5v7l-5 4z" fill="currentColor"/>',
+  spares:
+    '<circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2.5"/><circle cx="12" cy="12" r="2.6" fill="currentColor"/><path d="M12 12V4M12 12l7 4M12 12l-7 4" stroke="currentColor" stroke-width="2.2"/>',
   deskfun:
     '<rect x="4" y="4" width="16" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M4 12h16M12 4v16" stroke="currentColor" stroke-width="2"/>',
   certs:

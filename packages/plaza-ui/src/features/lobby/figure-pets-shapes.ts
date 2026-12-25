@@ -296,6 +296,72 @@ export function trunk(
   c.closePath();
 }
 
+/**
+ * A woolly outline round the hull of two circles, as one path: `n` rounded locks standing `deep` off it, those behind
+ * dragged by `lag`, all of them by `drop`. End on, or for a head or a pompom, the two circles are one.
+ */
+export function fleece(
+  c: Ctx,
+  x0: number,
+  y0: number,
+  r0: number,
+  x1: number,
+  y1: number,
+  r1: number,
+  deep: number,
+  n: number,
+  lag = 0,
+  drop = 0,
+): void {
+  const dx = x1 - x0;
+  const dy = y1 - y0;
+  const d = Math.hypot(dx, dy);
+  // Two round ends and two straight sides, walked at one pace.
+  const at = Math.atan2(dy, dx);
+  const side = d;
+  const total = Math.PI * (r0 + r1) + side * 2;
+  const count = lite ? Math.ceil(n * 0.6) : n;
+  c.beginPath();
+  for (let i = 0; i <= count * 2; i++) {
+    let s = ((i / 2 / count) * total) % total;
+    let x: number;
+    let y: number;
+    let a: number;
+    const q0 = Math.PI * r0;
+    const q1 = Math.PI * r1;
+    if (s < q0) {
+      a = at + Math.PI / 2 + s / r0;
+      x = x0 + Math.cos(a) * r0;
+      y = y0 + Math.sin(a) * r0;
+    } else if ((s -= q0) < side) {
+      a = at - Math.PI / 2;
+      const r = lerp(r0, r1, s / side);
+      x = lerp(x0, x1, s / side) + Math.cos(a) * r;
+      y = lerp(y0, y1, s / side) + Math.sin(a) * r;
+    } else if ((s -= side) < q1) {
+      a = at - Math.PI / 2 + s / r1;
+      x = x1 + Math.cos(a) * r1;
+      y = y1 + Math.sin(a) * r1;
+    } else {
+      s -= q1;
+      a = at + Math.PI / 2;
+      const r = lerp(r1, r0, s / side);
+      x = lerp(x1, x0, s / side) + Math.cos(a) * r;
+      y = lerp(y1, y0, s / side) + Math.sin(a) * r;
+    }
+    if (i === 0) c.moveTo(x, y);
+    else if (i % 2 === 1) {
+      // The swell of a lock, heavier toward the floor.
+      const k = deep * 2 * (1 + 0.18 * Math.sin(i * 2.7));
+      mx = x + Math.cos(a) * k - lag * 0.5;
+      my = y + Math.sin(a) * k - drop * 0.5 + deep * 0.3;
+    } else c.quadraticCurveTo(mx, my, x, y);
+  }
+  c.closePath();
+}
+let mx = 0;
+let my = 0;
+
 /** Its coat in a few strokes along the flank: locks of fur, or rows of scales. */
 export function coatMarks(
   c: Ctx,

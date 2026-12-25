@@ -1,11 +1,12 @@
 import { Window } from "happy-dom";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from "vite-plus/test";
 import { createZoomStore } from "./camera";
+import { sawGuide } from "../../components/games/how-to/seen";
 import { golfView, quitRound, resetGolf, startRound, tickGolf } from "./minigolf-game";
 
 const window = new Window({ url: "https://space.test/" });
 
-beforeAll(() => {
+beforeAll(async () => {
   Object.assign(globalThis, {
     window,
     document: window.document,
@@ -13,6 +14,11 @@ beforeAll(() => {
     HTMLFormElement: window.HTMLFormElement,
     Element: window.Element,
     Node: window.Node,
+    NodeFilter: window.NodeFilter,
+    HTMLInputElement: window.HTMLInputElement,
+    history: window.history,
+    location: window.location,
+    matchMedia: window.matchMedia.bind(window),
     DocumentFragment: window.DocumentFragment,
     MutationObserver: window.MutationObserver,
     getComputedStyle: window.getComputedStyle.bind(window),
@@ -20,26 +26,43 @@ beforeAll(() => {
     cancelAnimationFrame: () => {},
     IS_REACT_ACT_ENVIRONMENT: true,
   });
-  for (const name of ["navigator", "Event", "MouseEvent", "KeyboardEvent", "PointerEvent", "FocusEvent"] as const)
+  for (const name of [
+    "navigator",
+    "Event",
+    "MouseEvent",
+    "KeyboardEvent",
+    "PointerEvent",
+    "FocusEvent",
+    "CustomEvent",
+  ] as const)
     Object.defineProperty(globalThis, name, { value: window[name], configurable: true });
-});
+  // The first import takes a while on a busy machine; that is not the first test's time.
+  await Promise.all([import("react-dom/client"), import("./panel-minigolf")]);
+}, 60_000);
 afterAll(() => window.close());
 beforeEach(() => resetGolf());
-afterEach(() => {
+afterEach(async () => {
+  const { act } = await import("react");
+  await act(async () => roots.splice(0).forEach((root) => root.unmount()));
   document.body.innerHTML = "";
   vi.restoreAllMocks();
   resetGolf();
 });
 
-async function mount() {
+const roots: { unmount: () => void }[] = [];
+
+async function mount({ firstTime = false } = {}) {
   const [React, { createRoot }, { MinigolfOverlay }] = await Promise.all([
     import("react"),
     import("react-dom/client"),
     import("./panel-minigolf"),
   ]);
+  // Somebody's very first round opens the guide.
+  if (!firstTime) sawGuide("mini-golf");
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
+  roots.push(root);
   const act = (fn: () => void | Promise<void>) =>
     React.act(async () => {
       await fn();
@@ -75,6 +98,22 @@ function rollToNextAim() {
   for (let i = 0; i < 400 && golfView()?.step !== "aim"; i++) tickGolf((now += 500));
   return golfView();
 }
+
+test("the first round opens the guide, and its keys are its own", async () => {
+  // Before any other test marks the guide as shown.
+  const { act } = await mount({ firstTime: true });
+  const guide = document.querySelector<HTMLElement>("[role='dialog']")!;
+  expect(guide.textContent).toContain("How to play");
+  const got = [...guide.querySelectorAll("button")].find((b) => b.textContent === "Got it")!;
+  for (const target of [guide, got]) {
+    let events: KeyboardEvent[] = [];
+    await act(() => void (events = [key("keydown", " ", target), key("keyup", " ", target)]));
+    expect(events.map((event) => event.defaultPrevented)).toEqual([false, false]);
+  }
+  expect(golfView()?.step).toBe("aim");
+  await act(() => got.click());
+  expect(document.querySelector("[role='dialog']")).toBeNull();
+});
 
 test("hold Space and let go putts, and the next press putts again with no click in between", async () => {
   const { act } = await mount();

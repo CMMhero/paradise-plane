@@ -70,7 +70,7 @@ export function lookDetail(item: ViewItem, actions?: ReactNode): DetailData {
     owned: item.owned,
     badges: itemBadges(item),
     how: item.requirement,
-    more: ["Worn in the lobby customiser."],
+    more: ["Worn in the lobby customizer."],
     actions,
     unlockedAt: itemUnlockedAt(item),
   };

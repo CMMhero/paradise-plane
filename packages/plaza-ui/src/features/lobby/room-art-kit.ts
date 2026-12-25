@@ -320,6 +320,8 @@ export type Paint = {
   sprite?(key: string, x: number, y: number, w: number, h: number, draw: SpriteDraw, zoom?: number): void;
   /** Notes where something with live parts was painted, for whoever draws those parts (prop-green.ts). Recording build only. */
   mark?(kind: string, x: number, y: number): void;
+  /** Told of every monitor that faces us, by the box of its picture (prop-desk.ts `flatPanel`). */
+  panel?(mark: Box & { kind: "sheet" | "code" | "map" | "chart"; seed: number }): void;
   readonly rich: boolean;
   /** Device pixels per lobby unit, for snapping edges to whole pixels. */
   readonly scale: number;
@@ -355,7 +357,7 @@ export function stamp(p: Paint, key: string, x: number, y: number, w: number, h:
 }
 
 /** Margin round a sprite for its contact shadow. */
-const SPRITE_PAD = 8;
+export const SPRITE_PAD = 8;
 const sprites = new Map<string, HTMLCanvasElement>();
 // A GPU reset wipes them blank (canvas-reset.ts): the next room paint makes them again.
 onCanvasReset(() => {
@@ -415,7 +417,7 @@ export function flatPaint(ctx: CanvasRenderingContext2D, unit: number): Paint {
 export type PaintCall = { op: string; x: number; y: number; w: number; h: number; fill: string };
 
 /** A painter that records boxes instead of drawing; `mark` hears what the painters note (see `Paint.mark`). */
-export function recordingPaint(out: PaintCall[], rich = true, mark?: Paint["mark"]): Paint {
+export function recordingPaint(out: PaintCall[], rich = true, mark?: Paint["mark"], panel?: Paint["panel"]): Paint {
   const at = (op: string) => (x: number, y: number, w: number, h: number, fill: Fill) =>
     out.push({ op, x, y, w, h, fill: solidOf(fill) });
   return Object.assign(at("p"), {
@@ -432,6 +434,7 @@ export function recordingPaint(out: PaintCall[], rich = true, mark?: Paint["mark
       out.push({ op: "glow", x: cx - r, y: cy - r, w: r * 2, h: r * 2, fill: colour }),
     clip: (_draw: (path: PathPen) => void, body: () => void) => body(),
     mark,
+    panel,
     rich,
     scale: 1,
     light: OVERHEAD,

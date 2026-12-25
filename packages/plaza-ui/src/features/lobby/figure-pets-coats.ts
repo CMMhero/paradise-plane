@@ -11,7 +11,7 @@ const COATS: Record<Species, readonly [Named, Named, Named, Named]> = {
   cat: [
     ["Ginger", "#ef9a45", "#fbe0b8", "#c4691f", "#f2a3b3"],
     ["Tuxedo", "#33313d", "#fbfaf6", "#1f1d26", "#f2a3b3"],
-    ["Grey tabby", "#a3acb8", "#eef1f5", "#6d7786", "#f2a3b3"],
+    ["Gray tabby", "#a3acb8", "#eef1f5", "#6d7786", "#f2a3b3"],
     ["Siamese", "#f1e2cb", "#fffaf0", "#6b4b3a", "#8fc7ef"],
   ],
   dog: [
@@ -35,7 +35,7 @@ const COATS: Record<Species, readonly [Named, Named, Named, Named]> = {
   rabbit: [
     ["White", "#f7f3ec", "#ffffff", "#d3c9ba", "#f2a3b3"],
     ["Brown", "#b98a62", "#f3e2cd", "#87603d", "#f2a3b3"],
-    ["Grey", "#a9b0bb", "#eff2f6", "#767f8d", "#f2a3b3"],
+    ["Gray", "#a9b0bb", "#eff2f6", "#767f8d", "#f2a3b3"],
     ["Black", "#3b3842", "#b9b3c4", "#24222a", "#f2a3b3"],
   ],
   fox: [
@@ -101,7 +101,7 @@ const COATS: Record<Species, readonly [Named, Named, Named, Named]> = {
   hamster: [
     ["Golden", "#eeae66", "#fdf1df", "#bd7a37", "#f2a3b3"],
     ["Cream", "#f8e6c6", "#fffaf0", "#d6b987", "#f2a3b3"],
-    ["Grey", "#aab0ba", "#f4f6f9", "#7a828f", "#f2a3b3"],
+    ["Gray", "#aab0ba", "#f4f6f9", "#7a828f", "#f2a3b3"],
     ["Cocoa", "#8c6246", "#f0dcc4", "#5f3f2b", "#f2a3b3"],
   ],
   hedgehog: [
@@ -147,7 +147,7 @@ const COATS: Record<Species, readonly [Named, Named, Named, Named]> = {
     ["Strawberry", "#ffc6d6", "#ffe6ee", "#8f4f62", "#f58ca3"],
   ],
   raccoon: [
-    ["Grey", "#98a1ae", "#eff2f6", "#3a3f4b", "#f2a3b3"],
+    ["Gray", "#98a1ae", "#eff2f6", "#3a3f4b", "#f2a3b3"],
     ["Brown", "#a98a6a", "#f3e6d4", "#4f3b2c", "#f2a3b3"],
     ["Blonde", "#e6cc9e", "#fffaf0", "#9b7a4c", "#f2a3b3"],
     ["Dark", "#5f6472", "#d4d9e2", "#23262f", "#f2a3b3"],
@@ -237,7 +237,7 @@ const COATS: Record<Species, readonly [Named, Named, Named, Named]> = {
     ["Snow", "#f3efe8", "#ffffff", "#b5aaa0", "#f2a3b3"],
   ],
   elephant: [
-    ["Grey", "#a3aab8", "#d6dbe3", "#717a8b", "#f4b6c2"],
+    ["Gray", "#a3aab8", "#d6dbe3", "#717a8b", "#f4b6c2"],
     ["Sumatran", "#a08c80", "#d8c8bc", "#6d5a50", "#f2a99a"],
     ["Sky", "#9cc6ea", "#dff0fc", "#5f93c2", "#f7b8cc"],
     ["Rose", "#f2b8c6", "#ffe4ea", "#c77f94", "#ff8fab"],
@@ -249,14 +249,14 @@ const COATS: Record<Species, readonly [Named, Named, Named, Named]> = {
     ["Violet", "#5b4a78", "#7d6a9e", "#392e50", "#2fae9a"],
   ],
   "sugar-glider": [
-    ["Grey", "#a5acb8", "#f6f1e6", "#4a4c58", "#f2a3b3"],
+    ["Gray", "#a5acb8", "#f6f1e6", "#4a4c58", "#f2a3b3"],
     ["Cinnamon", "#c4895a", "#fdeed8", "#7a4a2a", "#f2a3b3"],
     ["Leucistic", "#fbf8f1", "#ffffff", "#d9cfc0", "#f2a3b3"],
     ["Mosaic", "#6c7382", "#fdfcf8", "#33353f", "#f2a3b3"],
   ],
   tarsier: [
     ["Brown", "#b58a5e", "#f0dcbc", "#7a5636", "#ffb52e"],
-    ["Grey", "#9da3ad", "#eceff3", "#656c78", "#ff9f2e"],
+    ["Gray", "#9da3ad", "#eceff3", "#656c78", "#ff9f2e"],
     ["Rust", "#cf7a45", "#fbdcb8", "#8f4a22", "#ffd23f"],
     ["Dark", "#5f5450", "#c9b8a8", "#3a3230", "#8fd14f"],
   ],
@@ -351,7 +351,7 @@ const COATS: Record<Species, readonly [Named, Named, Named, Named]> = {
     ["Violet", "#8f74dc", "#d4c5fb", "#5a42a8", "#ffe9f2"],
   ],
   cockatiel: [
-    ["Grey", "#99a1ae", "#d6dbe3", "#5f6777", "#ffe873"],
+    ["Gray", "#99a1ae", "#d6dbe3", "#5f6777", "#ffe873"],
     ["Lutino", "#fdf3cf", "#fffbea", "#e9cf7a", "#ffe14a"],
     ["Cinnamon", "#bfa08a", "#e8d6c6", "#8d6c56", "#ffe873"],
     ["Pearl", "#d8d3cc", "#fbf8f2", "#8c8791", "#ffe14a"],
@@ -411,7 +411,7 @@ const COATS: Record<Species, readonly [Named, Named, Named, Named]> = {
     ["Mud", "#a08672", "#e2c4b0", "#6e5644", "#eeaaa0"],
   ],
   rhino: [
-    ["Grey", "#a3a7af", "#d2d5da", "#6f737e", "#efe6d2"],
+    ["Gray", "#a3a7af", "#d2d5da", "#6f737e", "#efe6d2"],
     ["Sand", "#c9b291", "#ead9bf", "#917a58", "#fbf2dc"],
     ["White", "#dcdde0", "#f6f6f7", "#9b9ea6", "#f6ecd6"],
     ["Dusk", "#7f7a94", "#b9b3cc", "#534e68", "#f0e4cf"],
@@ -436,12 +436,12 @@ const COATS: Record<Species, readonly [Named, Named, Named, Named]> = {
   ],
   kangaroo: [
     ["Red", "#cf8250", "#fde4c6", "#8e4e2c", "#f6b8a4"],
-    ["Grey", "#a0a3ad", "#eceef2", "#696d79", "#f2b8b8"],
+    ["Gray", "#a0a3ad", "#eceef2", "#696d79", "#f2b8b8"],
     ["Brown", "#94694c", "#e8ccae", "#5c3d2a", "#eeb0a0"],
     ["White", "#f7eee2", "#ffffff", "#cdb9a2", "#f6bcb4"],
   ],
   koala: [
-    ["Grey", "#a4abb9", "#f1f3f7", "#6f7788", "#3a3843"],
+    ["Gray", "#a4abb9", "#f1f3f7", "#6f7788", "#3a3843"],
     ["Brown", "#a8907f", "#f1e6da", "#75604f", "#3b302c"],
     ["Silver", "#ccd2dc", "#ffffff", "#929aab", "#474552"],
     ["Lavender", "#b3a8d0", "#f0ecfa", "#7e719f", "#413a55"],
@@ -466,7 +466,7 @@ const COATS: Record<Species, readonly [Named, Named, Named, Named]> = {
   ],
   sloth: [
     ["Brown", "#b59a7a", "#f3e4c8", "#6f563f", "#8fae6a"],
-    ["Grey", "#a5a198", "#efeadd", "#5f5b56", "#93b27a"],
+    ["Gray", "#a5a198", "#efeadd", "#5f5b56", "#93b27a"],
     ["Cream", "#e8d4b0", "#fff6e2", "#96784f", "#a9c27f"],
     ["Cocoa", "#86634c", "#e6cbb0", "#4b3428", "#86a864"],
   ],
@@ -598,7 +598,7 @@ const COATS: Record<Species, readonly [Named, Named, Named, Named]> = {
   ],
   squirrel: [
     ["Red", "#d0703a", "#fff2de", "#8f4424", "#a8683a"],
-    ["Grey", "#9aa0ac", "#f6f4f0", "#5f6674", "#a8683a"],
+    ["Gray", "#9aa0ac", "#f6f4f0", "#5f6674", "#a8683a"],
     ["Black", "#4a4450", "#a89a94", "#2c2833", "#b8804a"],
     ["Cream", "#f2d8ae", "#fffaf0", "#c79a62", "#a8683a"],
   ],
@@ -615,10 +615,113 @@ const COATS: Record<Species, readonly [Named, Named, Named, Named]> = {
     ["Dusk", "#8f6f66", "#ead8ca", "#5a4240", "#c4a48c"],
   ],
   wolf: [
-    ["Grey", "#8b93a3", "#eef0f2", "#565d6e", "#ffcf57"],
+    ["Gray", "#8b93a3", "#eef0f2", "#565d6e", "#ffcf57"],
     ["White", "#f3f1ec", "#ffffff", "#b9b6b2", "#ffcf57"],
     ["Black", "#46444f", "#8f8c98", "#2b2a33", "#ffd05a"],
     ["Timber", "#a58668", "#f4e8d6", "#614a3a", "#ffc24a"],
+  ],
+  // Steel, shirt or vest, deep steel, the screen's light.
+  pipo: [
+    ["Company navy", "#9aa0a8", "#22426f", "#5d636c", "#f2e34a"],
+    ["Paradise red", "#9aa0a8", "#c8262e", "#5d636c", "#fff2a0"],
+    ["Stainless", "#c3cad2", "#3a5f8f", "#7f8893", "#8ff0ff"],
+    ["Black steel", "#565b64", "#1c2c48", "#30343b", "#ffc93c"],
+  ],
+  flo: [
+    ["Hi-vis yellow", "#9aa0a8", "#e4ea35", "#5d636c", "#f2e34a"],
+    ["Lime", "#9aa0a8", "#9fe04a", "#5d636c", "#f2e34a"],
+    ["Stainless", "#c3cad2", "#e4ea35", "#7f8893", "#8ff0ff"],
+    ["Black steel", "#565b64", "#d5dc3a", "#30343b", "#ff9a5a"],
+  ],
+  flavo: [
+    ["Hi-vis orange", "#9aa0a8", "#ff8a1f", "#5d636c", "#f2e34a"],
+    ["Red", "#9aa0a8", "#ee4a3a", "#5d636c", "#f2e34a"],
+    ["Stainless", "#c3cad2", "#ff8a1f", "#7f8893", "#8ff0ff"],
+    ["Black steel", "#565b64", "#f27a1a", "#30343b", "#9bf27a"],
+  ],
+  alpaca: [
+    ["Cream", "#fbf1df", "#fffaf0", "#d9bf9c", "#6a4a3c"],
+    ["Fawn", "#dca873", "#fbe6cb", "#ad7443", "#5a3a2c"],
+    ["Chocolate", "#7b513f", "#b88a70", "#52342a", "#2f2226"],
+    ["Rose gray", "#b9a7a9", "#f6eeec", "#877478", "#4a3a42"],
+  ],
+  quokka: [
+    ["Brown", "#a97a52", "#f0d9b8", "#74502f", "#4a342a"],
+    ["Honey", "#d9a566", "#fff0d2", "#a97540", "#5a4030"],
+    ["Gray", "#a39a92", "#eee8e0", "#706860", "#443c3c"],
+    ["Cocoa", "#6f4f42", "#c9a68c", "#4a332a", "#2f2226"],
+  ],
+  fennec: [
+    ["Sand", "#f3d3a0", "#fffaf0", "#7a5238", "#f4a8b8"],
+    ["Rust", "#e39a5c", "#fff0dc", "#5e3626", "#f4a8b8"],
+    ["Snow", "#f7f2ea", "#ffffff", "#8d8390", "#f7b6c2"],
+    ["Dusk", "#8d7a86", "#efe4e4", "#453a48", "#eaa0b2"],
+  ],
+  "seal-pup": [
+    ["White coat", "#f4f5f9", "#ffffff", "#c2c9d8", "#6f7688"],
+    ["Silver", "#a9b3c3", "#e6ebf2", "#77839a", "#5b667c"],
+    ["Sand", "#e6d2b0", "#fff6e4", "#b99c72", "#8d7250"],
+    ["Slate", "#5f6a7e", "#aab4c6", "#414a5c", "#2f3646"],
+  ],
+  "polar-bear": [
+    ["Polar", "#f7f4ec", "#ffffff", "#cbc9cf", "#8fa3bd"],
+    ["Sunlit", "#f8e6c2", "#fffaec", "#d3b685", "#a98a5c"],
+    ["Ice blue", "#d3e6f6", "#f8fcff", "#9cbbd6", "#6f94b6"],
+    ["Cocoa", "#8a6552", "#e6cdb8", "#5f4234", "#3f2c26"],
+  ],
+  pomeranian: [
+    ["Orange", "#f0a052", "#ffeccf", "#c5702c", "#e8606f"],
+    ["White", "#fcf8f0", "#ffffff", "#dacdbd", "#e8606f"],
+    ["Black and tan", "#433c48", "#e2a566", "#2a2530", "#e8606f"],
+    ["Chocolate", "#8d5f48", "#e9c6a4", "#5e3b2c", "#e8606f"],
+  ],
+  dachshund: [
+    ["Black and tan", "#40373d", "#d9954f", "#2b2429", "#e8606f"],
+    ["Red", "#bd6a36", "#e9ae74", "#87431f", "#e8606f"],
+    ["Dapple", "#9d9aa8", "#ecc79a", "#54505f", "#e8606f"],
+    ["Cream", "#f0d6a8", "#fff3da", "#c49b62", "#e8606f"],
+  ],
+  "lop-rabbit": [
+    ["Fawn", "#e2b483", "#fff4e2", "#bd8450", "#f2a3b3"],
+    ["Snow", "#fbf8f2", "#ffffff", "#ddd2c6", "#f2a3b3"],
+    ["Blue gray", "#97a1b3", "#eef1f6", "#6b758a", "#f2a3b3"],
+    ["Chestnut", "#98634a", "#f2d8bd", "#6b412e", "#f2a3b3"],
+  ],
+  chinchilla: [
+    ["Silver", "#a6adbc", "#f7f7fa", "#6d7487", "#f2a3b3"],
+    ["Beige", "#dfc8ae", "#fffaf2", "#ab8c70", "#f2a3b3"],
+    ["Violet", "#a89ec0", "#f6f2fc", "#756a92", "#f2a3b3"],
+    ["Ebony", "#4a4753", "#8c8798", "#302d38", "#e09aaa"],
+  ],
+  beaver: [
+    ["Brown", "#9a6440", "#dfb58c", "#6b4129", "#5c4a48"],
+    ["Golden", "#cf9850", "#f8dfb0", "#96652e", "#6b5548"],
+    ["Dark", "#5f4740", "#a98a78", "#3f2e2a", "#3a3238"],
+    ["Ash", "#9b938e", "#dfd9d2", "#6b645f", "#4d4850"],
+  ],
+  meerkat: [
+    ["Tan", "#d9b080", "#fbeed6", "#5a4034", "#a97c50"],
+    ["Sand", "#ecd3a4", "#fffaec", "#6e5238", "#c4a070"],
+    ["Rust", "#c88254", "#fae0c4", "#4a2f28", "#955632"],
+    ["Silver", "#b3aca8", "#f4f1ee", "#4c464a", "#857d7a"],
+  ],
+  platypus: [
+    ["Brown", "#8a6046", "#dcb68e", "#5c3d2c", "#4f5a6a"],
+    ["Teal", "#3f8f92", "#bfe6dc", "#28636a", "#f2a03e"],
+    ["Slate", "#6c7285", "#c6cbd8", "#474c5e", "#39404f"],
+    ["Honey", "#c98f56", "#fbe2bc", "#8f5f34", "#6a5a58"],
+  ],
+  puffin: [
+    ["Atlantic", "#33343f", "#fbfaf6", "#22232c", "#ff7a2e"],
+    ["Tufted", "#2f3038", "#50525e", "#1f2027", "#ff8a3a"],
+    ["Brown", "#6d5044", "#fbf3e6", "#4a342c", "#ff8a3a"],
+    ["Blue", "#44648c", "#f6fafd", "#2c4568", "#ff7f5a"],
+  ],
+  pangolin: [
+    ["Bronze", "#b3804e", "#f1d6b4", "#7d5432", "#dcaa70"],
+    ["Slate", "#7b8494", "#dcdde2", "#525a6a", "#a6afbe"],
+    ["Copper", "#cb7246", "#f9d8bd", "#8f4529", "#f0a070"],
+    ["Moss", "#829064", "#e8e4c4", "#586442", "#b0bd86"],
   ],
 };
 

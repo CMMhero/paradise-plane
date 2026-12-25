@@ -4,7 +4,6 @@ import {
   RUG_XS,
   SHAF_TOPS,
   WUDHU,
-  WUDHU_STOOLS,
   type LobbyRoomDef,
   type RoomObject,
 } from "@plaza/contracts";
@@ -116,7 +115,7 @@ function sajadah(p: Paint, cx: number, top: number, colour: string) {
 }
 
 /** A plastic stool for washing, seen from the front. */
-function wudhuStool(p: Paint, x: number, y: number) {
+export function wudhuStool(p: Paint, x: number, y: number) {
   const blue = "#4b9bcb";
   p.contact(x, y + 13, 13, 4.4, 0.3);
   for (const [lx, ly] of [
@@ -195,7 +194,6 @@ export function paintMusholla(p: Paint, room: LobbyRoomDef) {
   }
   p.box(920, 300, 40, 24, { v: ["#9aa3ab", "#6b737b"] }, 3);
   if (p.rich) for (let i = 0; i < 5; i++) p.rect(926 + i * 7, 304, 2, 16, "rgba(30,40,50,0.45)");
-  for (const stool of WUDHU_STOOLS) wudhuStool(p, stool.x, stool.y);
   // The low tiled wall round it: white tiles with a blue cap.
   p.box(WUDHU.wallX, 124, 12, WUDHU.gapY0 - 124, { h: ["#f4f7f7", "#c8d6da"] }, 2, 2);
   p.box(WUDHU.wallX - 1, 124, 14, 4, "#3f8fc2", 1.5);

@@ -1,8 +1,9 @@
-import type { LobbyRoomDef, LobbyRoomId } from "@plaza/contracts";
+import { MEETING_PLANS, TERRACE, type LobbyRoomDef, type LobbyRoomId, type MeetingPlan } from "@plaza/contracts";
 import { celShade } from "./cel";
-import { PLANKS, woodFloor, rgba, shade, type Paint, type Palette, type PathPen } from "./room-art-kit";
+import { hash, PLANKS, woodFloor, rgba, shade, type Paint, type Palette, type PathPen } from "./room-art-kit";
+import { loopPile } from "./prop-office";
+import { blackStrips, marbleFloor, woodPanels } from "./prop-atrium";
 import {
-  between,
   borderBand,
   carpetSquares,
   chips,
@@ -32,83 +33,70 @@ type Finish = {
   wall: (p: Paint, width: number, bottom: number, palette: Palette) => void;
 };
 
-/** The lobby: honed terrazzo in brass-edged slabs, a dark stone border and the way in from door to lift. */
+/** The lobby, after the real one: white marble with brown veins and black strips, marble over warm wood on the wall. */
 const hallway: Finish = {
   floor(p, area, { floorA, floorB }) {
-    tones(p, area, 128, 128, floorA, 0.012, 3);
-    const stone = shade(floorB, -0.07);
-    borderBand(p, area, 16, 20, stone);
-    // Dark stone under the runner from the entrance to the lift, with an arm to the reception desk.
-    p.rect(884, area.y, 152, area.h, stone);
-    p.rect(860, area.y + 126, 26, 132, stone);
-    // Marble chips over all of it: three quiet tones and a few brick ones, like the company's red.
-    const n = Math.round((area.w * area.h) / 1000);
-    chips(p, area, n * 2, 1.9, rgba(celShade(floorB, 0.2), 0.42), 11);
-    chips(p, area, n * 2, 2.3, "rgba(255,253,247,0.6)", 23);
-    chips(p, area, n, 1.7, "rgba(122,112,104,0.34)", 37);
-    chips(p, area, Math.round(n * 0.5), 1.8, "rgba(182,104,78,0.34)", 51);
-    joints(p, area, 128, 128, "rgba(176,142,84,0.42)", 0.9);
-    // Brass strips where the stones meet.
-    const brass = "#c9a765";
-    borderBand(p, area, 15, 1.2, brass);
-    borderBand(p, area, 36, 1.2, brass);
-    for (const x of [883, 1036]) p.rect(x, area.y, 1.2, area.h, brass);
-    p.rect(860, area.y + 125, 23, 1.2, brass);
-    p.rect(860, area.y + 258, 23, 1.2, brass);
+    marbleFloor(p, area, floorA);
+    borderBand(p, area, 0, 14, shade(floorB, -0.05));
+    blackStrips(p, HALL_STRIPS);
   },
   wall(p, width, bottom, { wall, wallTrim }) {
-    // Limestone slabs hung in two courses over a bronze skirting.
     wallFace(p, width, bottom, wall);
     const face = { x: 0, y: 7, w: width, h: bottom - 7 - SKIRTING };
     p.shape(face, shade(wall, 0.03), (c) => {
-      for (let x = 14, i = 0; x < width; x += 118, i++) if (i % 3 !== 1) c.rect(x, 14, 118, 42);
+      for (let x = 14, i = 0; x < width; x += 118, i++) if (i % 3 !== 1) c.rect(x, 8, 118, face.h);
     });
-    p.shape(face, shade(wall, -0.025), (c) => {
-      for (let x = 14, i = 0; x < width; x += 118, i++) if (i % 3 !== 2) c.rect(x, 56, 118, bottom - 56);
-    });
-    p.stroke(rgba(celShade(wall, 0.5), 0.45), 0.9, (c) => {
-      c.moveTo(0, 56);
-      c.lineTo(width, 56);
+    p.stroke(rgba(celShade(wall, 0.5), 0.4), 0.9, (c) => {
+      c.moveTo(0, 34);
+      c.lineTo(width, 34);
       for (let x = 14; x < width; x += 118) {
         c.moveTo(x, 8);
         c.lineTo(x, bottom - SKIRTING);
       }
     });
-    p.stroke("rgba(255,255,255,0.3)", 0.7, (c) => {
-      c.moveTo(0, 57);
-      c.lineTo(width, 57);
-    });
-    skirting(p, width, bottom, shade(wallTrim, -0.12));
+    // The long wood wall, from the lift to the restrooms.
+    woodPanels(p, HALL_WOOD_X, 10, width - 14 - HALL_WOOD_X, bottom - 10 - SKIRTING);
+    skirting(p, width, bottom, shade(wallTrim, -0.16));
   },
 };
+/** Where the lobby's wood wall begins: past the lift and the building directory. */
+const HALL_WOOD_X = 1142;
+/** The black marble: parallel strips across the hall, one every 100, their ends staggered. */
+const HALL_STRIPS = [
+  [860, 212, 800, 10],
+  [960, 312, 932, 10],
+  [100, 412, 780, 10],
+  [100, 512, 500, 10],
+  [860, 612, 900, 10],
+] as const;
 
-/** The meeting room: wool carpet squares in a darker border, felt panels and an oak slat wall behind the screen. */
-const meeting: Finish = {
+/** Colours turning up in the meeting rooms' carpet: the mixed tiles of the real floor, dulled into its grey. */
+const MIXED = ["#6f5f62", "#4f6a78", "#7d6a52", "#5d7468", "#6a6f86"] as const;
+
+/** A meeting room: carpet tiles, some of them coloured, a plain grey wall, oak slats behind the screen. */
+const meeting = ({ slats, title }: MeetingPlan): Finish => ({
   floor(p, area, { floorA, floorB }) {
-    carpetSquares(p, area, 48, floorA, 5);
-    borderBand(p, area, 0, 30, shade(floorB, -0.09));
-    borderBand(p, area, 30, 1.6, rgba("#d9b26a", 0.5));
+    carpetSquares(p, area, 32, floorA, 5);
+    const seed = title.length * 7 + title.charCodeAt(0);
+    for (const [i, colour] of MIXED.entries())
+      p.shape(area, rgba(colour, 0.34), (c) => {
+        for (let y = area.y, j = 0; y < area.y + area.h; y += 32, j++)
+          for (let x = area.x, k = 0; x < area.x + area.w; x += 32, k++)
+            if (Math.floor(hash(k * 3 + seed, j * 5 + seed) * 26) === i)
+              c.rect(x, y, Math.min(32, area.x + area.w - x), Math.min(32, area.y + area.h - y));
+      });
+    borderBand(p, area, 0, 14, shade(floorB, -0.08));
   },
-  wall(p, width, bottom, { wall }) {
+  wall(p, width, bottom, { wall, wallTrim }) {
     wallFace(p, width, bottom, wall);
-    const h = bottom - 14 - SKIRTING;
-    // Felt panels with a stitched-in look: a soft lit edge and a deep joint.
-    const n = 8;
-    const step = (width - 28) / n;
-    const area = { x: 0, y: 14, w: width, h };
-    p.shape(area, shade(wall, 0.045), (c) => {
-      for (let i = 0; i < n; i++) c.roundRect(14 + i * step + 1.4, 14, step - 2.8, h - 1.4, 3);
-    });
-    p.shape(area, shade(wall, -0.02), (c) => {
-      for (let i = 0; i < n; i += 2) c.roundRect(14 + i * step + 2.4, 15.4, step - 4, h - 3.4, 2.4);
-    });
-    // Oak slats behind the screen and the presenter.
-    uprights(p, 262, 634, 7, bottom - 7 - SKIRTING, 7, "#b98f61", 2);
-    p.rect(260.6, 7, 1.6, bottom - 7 - SKIRTING, "rgba(40,24,40,0.4)");
-    p.rect(634, 7, 2.6, bottom - 7 - SKIRTING, "rgba(40,24,40,0.22)");
-    skirting(p, width, bottom, "#8a6a49");
+    const h = bottom - 7 - SKIRTING;
+    // Slats with a gap between them, as the screen of uprights beside the real rooms.
+    uprights(p, slats.x, slats.x + slats.w, 7, h, 12, "#caa06c", 3.4);
+    p.rect(slats.x - 1.4, 7, 1.6, h, "rgba(40,24,40,0.4)");
+    p.rect(slats.x + slats.w, 7, 2.6, h, "rgba(40,24,40,0.22)");
+    skirting(p, width, bottom, wallTrim);
   },
-};
+});
 
 /** The library: herringbone oak parquet and walnut wainscot from floor to ceiling. */
 const library: Finish = {
@@ -254,58 +242,47 @@ const pantry: Finish = {
   },
 };
 
-/** The cafe: patterned cement tiles by the counter (the seats stand on timber), beadboard under a painted wall. */
+/** The cafe, after the real canteen: big cream tiles in thin joints, plain white walls over a steel kick strip. */
 const cafe: Finish = {
   floor(p, area, { floorA, floorB }) {
     const room = inside(area);
-    const s = fit(room.w, 32);
-    p.rect(area.x, area.y, area.w, area.h, floorA);
-    const each = (draw: (x: number, y: number) => void) => {
-      for (let y = room.y; y < area.y + area.h; y += s) for (let x = room.x; x < area.w; x += s) draw(x, y);
-    };
-    // Quarter rounds in the corners make a ring where four tiles meet; a small star in the middle.
-    p.shape(area, between(floorA, floorB, 0.5), (c) =>
-      each((x, y) => {
-        c.moveTo(x + 11, y);
-        c.arc(x, y, 11, 0, Math.PI * 2);
+    const w = fit(room.w, 58);
+    const h = fit(room.h, 58);
+    tones(p, room, w, h, floorA, 0.01, 27);
+    joints(p, room, w, h, rgba(celShade(floorB, 0.4), 0.34), 0.8);
+    // The polish catches the windows.
+    p.shape(area, "rgba(255,255,255,0.26)", (c) => {
+      for (let i = 0; i < 6; i++) {
+        const x = area.x + 90 + i * 160;
+        const y = area.y + 40 + ((i * 137) % 260);
+        c.moveTo(x, y);
+        c.lineTo(x + 18, y);
+        c.lineTo(x - 26, y + 150);
+        c.lineTo(x - 44, y + 150);
         c.closePath();
-      }),
-    );
-    p.shape(area, floorA, (c) =>
-      each((x, y) => {
-        c.moveTo(x + 6.5, y);
-        c.arc(x, y, 6.5, 0, Math.PI * 2);
-        c.closePath();
-      }),
-    );
-    p.shape(area, "rgba(150,164,146,0.4)", (c) =>
-      each((x, y) => {
-        const mx = x + s / 2;
-        const my = y + s / 2;
-        c.moveTo(mx, my - 8);
-        c.quadraticCurveTo(mx, my, mx + 8, my);
-        c.quadraticCurveTo(mx, my, mx, my + 8);
-        c.quadraticCurveTo(mx, my, mx - 8, my);
-        c.quadraticCurveTo(mx, my, mx, my - 8);
-      }),
-    );
-    joints(p, room, s, s, "rgba(120,100,80,0.2)", 0.7);
-    borderBand(p, area, 0, s / 2, shade(floorB, -0.02));
-    borderBand(p, area, s / 2, 1.2, "rgba(120,100,80,0.3)");
+      }
+    });
+    borderBand(p, area, 0, 12, shade(floorB, -0.05));
   },
   wall(p, width, bottom, { wall, wallTrim }) {
     wallFace(p, width, bottom, wall);
-    dadoRail(p, width, 41, shade(wallTrim, 0.16));
-    uprights(p, 0, width, 45, bottom - 45 - SKIRTING, 10, shade(wallTrim, 0.05), 0.9);
-    skirting(p, width, bottom, shade(wallTrim, -0.03));
+    // The wall bows: broad soft bands from light to shade.
+    const face = { x: 0, y: 7, w: width, h: bottom - 7 - SKIRTING };
+    for (const [from, to, tone] of [
+      [0.2, 0.44, 0.02],
+      [0.58, 0.72, -0.02],
+      [0.72, 1, -0.045],
+    ] as const)
+      p.rect(TERRACE.x * from, face.y, TERRACE.x * (to - from), face.h, shade(wall, tone));
+    skirting(p, width, bottom, wallTrim);
   },
 };
 
-/** The office: blue-grey carpet squares, wide painted panels with shadow gaps and an oak rail. */
+/** The office: gray loop pile from wall to wall, wide white panels with shadow gaps and an oak rail. */
 const office: Finish = {
   floor(p, area, { floorA, floorB }) {
-    carpetSquares(p, area, 48, floorA, 31);
-    borderBand(p, area, 0, 22, shade(floorB, -0.07));
+    loopPile(p, area, floorA);
+    borderBand(p, area, 0, 22, shade(floorB, -0.05));
   },
   wall(p, width, bottom, { wall }) {
     wallFace(p, width, bottom, wall);
@@ -462,9 +439,25 @@ const restroom: Finish = {
   },
 };
 
+/** The fire stairs: bare concrete, cast in boards, no more than a painted line round the wall. */
+const stairwell: Finish = {
+  floor(p, area, { floorA, floorB }) {
+    tones(p, area, 110, 52, floorA, 0.012, 91);
+    joints(p, area, 110, 52, rgba(celShade(floorB, 0.5), 0.2), 0.8);
+  },
+  wall(p, width, bottom, { wall, wallTrim }) {
+    wallFace(p, width, bottom, wall);
+    p.rect(0, bottom - 34, width, 34, "#7f8f86");
+    p.rect(0, bottom - 36, width, 2, "#e9e6dc");
+    skirting(p, width, bottom, shade(wallTrim, -0.06));
+  },
+};
+
 const FINISHES: Partial<Record<LobbyRoomId, Finish>> = {
   hallway,
-  meeting,
+  meeting: meeting(MEETING_PLANS.meeting),
+  "meeting-valve": meeting(MEETING_PLANS["meeting-valve"]),
+  "meeting-pipe": meeting(MEETING_PLANS["meeting-pipe"]),
   library,
   rest,
   gym,
@@ -476,6 +469,7 @@ const FINISHES: Partial<Record<LobbyRoomId, Finish>> = {
   server,
   lounge,
   musholla,
+  stairwell,
   "restroom-men": restroom,
   "restroom-women": restroom,
 };

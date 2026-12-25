@@ -1,4 +1,5 @@
 import {
+  QUESTS_LABEL,
   DEFAULT_AVATAR,
   DEFAULT_STYLES,
   contextFrom,
@@ -65,6 +66,7 @@ import { Button } from "../../components/ui/button";
 import { Dialog, DialogPortal, DialogTitle } from "../../components/ui/dialog";
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
@@ -96,10 +98,13 @@ import { BubbleSwatch } from "./chat-preview";
 import { filterCount, LOOK_RARITIES, NO_FILTER, passesFilter, rarityOfPart, type LookFilter } from "./look-filter";
 import { LookFrame } from "./look-frame";
 import { guardLook } from "./look-guard";
+import { openQuests } from "./quests-api";
 import { factsLine, partFacts, thingFacts, type ItemFacts } from "./item-facts";
 import { TipArea, tipKey } from "./item-tip";
 import { useGrowing } from "./near-view";
 import { useHoverPreview, useShown, type HoverHandlers, type HoverPreview } from "./hover-preview";
+import { isAnimated, triggersOf } from "./live-moves";
+import { AnimatedMark } from "./animated-mark";
 import { edit, redo, startHistory, undo } from "./look-history";
 import { LookStage, StageNote, type StageFocus, type StagePlay } from "./look-stage";
 import { PanelChromeContext, PanelHeader } from "./panel-header";
@@ -423,6 +428,7 @@ function PartChoices<K extends PartField>({
                 )}
               </span>
               <span className="max-w-full text-center wrap-break-word">{labels[value]}</span>
+              {isAnimated(field, value) && <AnimatedMark className="absolute top-0.5 left-0.5" />}
               {tile.part && <LockChip part={tile.part} />}
               {tile.kept && <span className="sr-only">. Kept from before; locked again once you switch away.</span>}
             </label>
@@ -921,7 +927,12 @@ export function AvatarCustomiser({
     kept: (field, value) => String(saved[field]) === value && locks.has(`${field}:${value}`),
     shows: (field, value, isWorn) =>
       passesFilter(
-        { locked: lockOf(field, value) !== null, worn: isWorn, rarity: () => rarityOfPart(field, value) },
+        {
+          locked: lockOf(field, value) !== null,
+          worn: isWorn,
+          rarity: () => rarityOfPart(field, value),
+          animated: isAnimated(field, value),
+        },
         filter,
       ),
     hover,
@@ -929,7 +940,12 @@ export function AvatarCustomiser({
       look,
       label: partLabel(field, value),
       locked: lockOf(field, value),
-      play: field === "chat_bubble" ? { what: "talk", id: `${field}:${value}` } : null,
+      play:
+        field === "chat_bubble"
+          ? { what: "talk", id: `${field}:${value}` }
+          : isAnimated(field, value)
+            ? { what: "moves", id: `${field}:${value}`, moves: triggersOf(field, value) }
+            : null,
     }),
     refuse: (field, value, part, look) => {
       hover.show(gate.peek(field, value, look));
@@ -1134,7 +1150,7 @@ export function AvatarCustomiser({
     body: () => (
       <>
         <Swatches
-          legend="Colour"
+          legend="Color"
           name="lobby-color"
           field="color"
           gate={gate}
@@ -1164,7 +1180,7 @@ export function AvatarCustomiser({
       <>
         {parts("eyes")}
         <Swatches
-          legend="Eye colour"
+          legend="Eye color"
           name="lobby-eye-color"
           field="eye_color"
           gate={gate}
@@ -1181,14 +1197,14 @@ export function AvatarCustomiser({
         {parts("mouth")}
         {parts("cheeks")}
         {parts("beard")}
-        <p className="text-12 text-secondary">Facial hair and brows use your hair colour.</p>
+        <p className="text-12 text-secondary">Facial hair and brows use your hair color.</p>
       </>
     ),
     hair: () => (
       <>
         {parts("hair")}
         <Swatches
-          legend="Hair colour"
+          legend="Hair color"
           name="lobby-hair-color"
           field="hair_color"
           gate={gate}
@@ -1205,7 +1221,7 @@ export function AvatarCustomiser({
       <>
         {parts("outfit")}
         <Swatches
-          legend="Top colour"
+          legend="Top color"
           name="lobby-outfit-color"
           field="outfit_color"
           gate={gate}
@@ -1219,7 +1235,7 @@ export function AvatarCustomiser({
         />
         {parts("pants")}
         <Swatches
-          legend="Pants colour"
+          legend="Pants color"
           name="lobby-pants-color"
           field="pants_color"
           gate={gate}
@@ -1233,7 +1249,7 @@ export function AvatarCustomiser({
         />
         {parts("shoes")}
         <Swatches
-          legend="Shoe colour"
+          legend="Shoe color"
           name="lobby-shoes-color"
           field="shoes_color"
           gate={gate}
@@ -1254,7 +1270,7 @@ export function AvatarCustomiser({
         {parts("face_mask")}
         {maskTakesColour(draft.face_mask) && (
           <Swatches
-            legend="Mask colour"
+            legend="Mask color"
             name="lobby-face-mask-color"
             field="face_mask_color"
             gate={gate}
@@ -1452,6 +1468,11 @@ export function AvatarCustomiser({
           <p className="min-h-4 text-12 leading-4 text-secondary" role="status">
             <StatusLine hover={hover} said={status} dirty={dirty} />
           </p>
+          {status?.includes(QUESTS_LABEL) && (
+            <Button size="sm" variant="outline" className="self-start pointer-coarse:h-11" onClick={openQuests}>
+              Open the quest
+            </Button>
+          )}
           <div className="flex items-center gap-1">
             <Hint label="Undo (Ctrl+Z)">
               <Button
@@ -1647,7 +1668,11 @@ function FindParts({
             {active > 0 && <span className="tabular-nums">{active}</span>}
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" data-lobby-app className="max-h-[60dvh] min-w-44 overflow-y-auto">
+        <DropdownMenuContent
+          align="end"
+          data-lobby-app
+          className="max-h-[min(60dvh,var(--radix-dropdown-menu-content-available-height))] min-w-44 overflow-y-auto"
+        >
           {locks && (
             <>
               <DropdownMenuLabel>Show</DropdownMenuLabel>
@@ -1664,6 +1689,14 @@ function FindParts({
               <DropdownMenuSeparator />
             </>
           )}
+          <DropdownMenuCheckboxItem
+            checked={filter.animated === true}
+            onCheckedChange={(on) => onFilter({ ...filter, animated: on === true })}
+            className="min-h-10 pointer-coarse:min-h-11"
+          >
+            Animated
+          </DropdownMenuCheckboxItem>
+          <DropdownMenuSeparator />
           <DropdownMenuLabel>Rarity</DropdownMenuLabel>
           <DropdownMenuRadioGroup
             value={filter.rarity}

@@ -7,7 +7,7 @@ import {
   shareViewerCap,
   type ShareQuality,
 } from "@plaza/contracts";
-import { Hand, Monitor, Pause, PictureInPicture2, Play, Square } from "lucide-react";
+import { Eye, Hand, Monitor, Pause, PictureInPicture2, Play, Square } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "../../components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "../../components/ui/toggle-group";
@@ -34,7 +34,7 @@ export const SHARE_NOTICE =
 
 export const SHARE_ERROR_TEXT: Record<ShareErrorCode, string> = {
   unsupported: "This browser cannot share a screen (phones and tablets cannot). You can still watch.",
-  denied: "Screen sharing was cancelled or blocked. Allow it in the browser to share.",
+  denied: "Screen sharing was canceled or blocked. Allow it in the browser to share.",
   failed: "Sharing could not start. Try again.",
   ended: "Your share ended.",
   stopped: "Your share was stopped.",
@@ -97,7 +97,6 @@ export function SharePanel({ object, room, onClose }: ObjectPanelProps) {
           <div className="min-w-0 flex-1">
             <p className="text-12 text-secondary">{state?.paused ? "Paused" : "Presenting now"}</p>
             <p className="truncate text-14 font-medium">
-              <span aria-hidden>🖥️ </span>
               {presenting ? "You are sharing" : (state?.presenter_name ?? "Someone")}
             </p>
           </div>
@@ -248,7 +247,11 @@ export function SharePanel({ object, room, onClose }: ObjectPanelProps) {
               .filter((person) => person.sub !== state.presenter)
               .map((person) => (
                 <li key={person.sub} className="flex items-center gap-2">
-                  <span aria-hidden>{state.viewers.includes(person.sub) ? "👀" : "·"}</span>
+                  {state.viewers.includes(person.sub) ? (
+                    <Eye aria-hidden className="size-4 text-secondary" />
+                  ) : (
+                    <span aria-hidden>·</span>
+                  )}
                   <span className="min-w-0 truncate">
                     <PersonLink sub={person.sub} name={names.get(person.sub) ?? "Someone"} />
                   </span>

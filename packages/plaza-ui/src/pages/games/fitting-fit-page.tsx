@@ -1,5 +1,5 @@
 import { FITTING_FIT_QUICK_S, type FittingFitToday } from "@plaza/contracts";
-import { cardArtUrl } from "../../components/cards/card-art";
+import { cardArtSources } from "../../components/cards/card-art";
 import { GamePageFrame } from "../../components/games/game-page-frame";
 import { SortingGame } from "../../components/games/sorting-game";
 import { useGame } from "../../hooks/use-games";
@@ -11,19 +11,27 @@ function PartTile({ part }: { part: Part }) {
   return (
     <>
       {part.again && !part.placed && <span className="pz-again">Again</span>}
-      {part.art && <img src={cardArtUrl(part.art)} alt="" draggable={false} />}
+      {part.art && (
+        <img {...cardArtSources(part.art)} sizes="(max-width: 639px) 90px, 160px" alt="" draggable={false} />
+      )}
       <b>{part.label}</b>
     </>
   );
 }
 
 const SmallPart = ({ part }: { part: Part }) =>
-  part.art ? <img src={cardArtUrl(part.art)} alt="" draggable={false} /> : <small>{part.label}</small>;
+  part.art ? <img {...cardArtSources(part.art)} sizes="66px" alt="" draggable={false} /> : <small>{part.label}</small>;
 
 export function FittingFitPage() {
   const { card, error, refetch } = useGame("fitting-fit");
   return (
-    <GamePageFrame title="Fitting Fit" number={card?.today.number} error={error} onRetry={() => void refetch()}>
+    <GamePageFrame
+      game="fitting-fit"
+      title="Fitting Fit"
+      number={card?.today.number}
+      error={error}
+      onRetry={() => void refetch()}
+    >
       {card && (
         <SortingGame
           key={card.today.date}

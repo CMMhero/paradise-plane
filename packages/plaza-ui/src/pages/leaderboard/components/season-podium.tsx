@@ -11,6 +11,7 @@ import { podiumFrom, seasonLabel, seasonStatus } from "../api";
 import { MovementBadge } from "./movement";
 import { MEDAL, medalOf } from "./rank-chip";
 import { SeasonPicker } from "./season-picker";
+import "./season-podium.css";
 
 /** What the viewer holds, as one line: `2 gold, 1 bronze, 1 division`. Empty when there is none. */
 export function trophySummary(trophies: readonly SeasonTrophy[]): string {
@@ -32,9 +33,10 @@ const SLOT = [
 function PodiumSpot({ person, slot }: { person: BoardPerson | undefined; slot: 0 | 1 | 2 }) {
   const { order, step, avatar } = SLOT[slot];
   const medal = medalOf(person?.rank ?? slot + 1) ?? MEDAL[1];
-  const tint = { "--medal": medal.hex } as CSSProperties;
+  // Third place comes up first, first place last.
+  const tint = { "--medal": medal.hex, "--lb-turn": 2 - slot } as CSSProperties;
   return (
-    <li className={cn("flex min-w-0 flex-col items-center justify-end", order)} style={tint}>
+    <li className={cn("lb-spot flex min-w-0 flex-col items-center justify-end", order)} style={tint}>
       {person ? (
         <OpenProfile
           sub={person.sub}
@@ -68,7 +70,7 @@ function PodiumSpot({ person, slot }: { person: BoardPerson | undefined; slot: 0
       <span
         aria-hidden
         className={cn(
-          "flex w-full items-start justify-center rounded-t-xl pt-1.5 text-20 font-bold tabular-nums",
+          "lb-step flex w-full items-start justify-center rounded-t-xl pt-1.5 text-20 font-bold tabular-nums",
           "bg-[linear-gradient(180deg,var(--medal),color-mix(in_oklab,var(--medal)_35%,transparent))] text-[#2b2108]",
           step,
         )}

@@ -14,6 +14,25 @@ import { ProfileShowcase } from "../collection/showcase-strip";
 import { WrappedEntryCard } from "../wrapped/wrapped-entry-card";
 import { Skeleton } from "../../components/ui/skeleton";
 
+/** The page before it is here: header, four figures and two blocks at their usual height, and room below for the rest. */
+function ProfileShape() {
+  return (
+    <div role="status" className="flex min-h-dvh flex-col gap-3">
+      <span className="sr-only">Loading…</span>
+      <Skeleton className="h-64 rounded-xl bg-layer-1 @max-xl/page:h-80" />
+      <div className="grid grid-cols-4 gap-3 @max-xl/page:grid-cols-2">
+        {[0, 1, 2, 3].map((i) => (
+          <Skeleton key={i} className="h-24 rounded-xl bg-layer-1" />
+        ))}
+      </div>
+      <div className="grid grid-cols-2 gap-3 @max-xl/page:grid-cols-1">
+        <Skeleton className="h-40 rounded-xl bg-layer-1" />
+        <Skeleton className="h-40 rounded-xl bg-layer-1" />
+      </div>
+    </div>
+  );
+}
+
 /** Your own profile: your page as colleagues see it (header and every block), your showcase, and your streak in full. */
 export function ProfilePage() {
   const { href } = usePlazaLocation();
@@ -27,9 +46,10 @@ export function ProfilePage() {
   });
   const streak = useQuery({ queryKey: STREAK_KEY, queryFn: fetchStreak });
   const isAdmin = me.data?.role === "admin";
+  // What stands below waits for what stands above, or it would be pushed down in front of the reader.
+  if (own.isPending || (sub !== undefined && view.isPending)) return <ProfileShape />;
   return (
     <section className="flex flex-col gap-6">
-      {own.isPending && <Skeleton className="h-48 rounded-xl bg-layer-1" aria-label="Loading" />}
       {own.isError && <p className="text-14 text-danger-primary">Could not load your profile.</p>}
       {own.data && view.data && (
         <CustomisableProfile

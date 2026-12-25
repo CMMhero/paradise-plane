@@ -105,7 +105,7 @@ export function mushollaHandlers() {
       verb: () => "Check the Kiblat",
       run: ({ object }) =>
         say(
-          `🧭 The rows face this wall: the Kiblat, about ${QIBLA_BEARING_JAKARTA}° (west-north-west) from Jakarta.`,
+          `The rows face this wall: the Kiblat, about ${QIBLA_BEARING_JAKARTA}° (west-north-west) from Jakarta.`,
           over(object),
           4_200,
         ),
@@ -114,16 +114,16 @@ export function mushollaHandlers() {
     "prop:quranshelf": {
       verb: () => "Look at the shelf",
       run: ({ object }) =>
-        say("📖 Qur'an, mukena and peci are on the shelf. Please keep your voice low.", over(object), 4_000),
+        say("Qur'an, mukena and peci are on the shelf. Please keep your voice low.", over(object), 4_000),
     },
     "prop:prayertimes": {
       verb: () => "Read the jadwal sholat",
-      run: ({ object }) => say(`🕒 Next: ${nextPrayerLine(Date.now())} (approximate, Jakarta)`, over(object), 4_000),
+      run: ({ object }) => say(`Next: ${nextPrayerLine(Date.now())} (approximate, Jakarta)`, over(object), 4_000),
       draw: drawPrayerTimes,
     },
     "prop:wudhu": {
       verb: () => "Take wudhu",
-      run: ({ object }) => say("💧 Bismillah. Wudhu done.", over(object), 3_000),
+      run: ({ object }) => say("Bismillah. Wudhu done.", over(object), 3_000),
       draw: drawDrips,
     },
   } satisfies Record<string, ObjectHandler>;

@@ -306,7 +306,7 @@ function CustomiserLink() {
   return (
     <Button variant="ghost" className="h-10 self-start" onClick={openCustomiser}>
       <Shirt aria-hidden />
-      Open full customiser
+      Open full customizer
     </Button>
   );
 }
@@ -426,15 +426,15 @@ export function ShoeRackPanel() {
           </section>
         ))}
         <fieldset className="flex flex-col gap-1">
-          <legend className="mb-1 text-12 font-medium text-secondary">Shoe colour</legend>
+          <legend className="mb-1 text-12 font-medium text-secondary">Shoe color</legend>
           <div className="flex flex-wrap gap-1.5">
             <Button
               variant="outline"
               size="sm"
               aria-pressed={look.shoes_color === null}
-              onClick={() => wear(withShoes(look, look.shoes, null), "Shoes in their own colour.")}
+              onClick={() => wear(withShoes(look, look.shoes, null), "Shoes in their own color.")}
             >
-              Own colour
+              Own color
             </Button>
             {LOBBY_COLORS.map((colour) => (
               <Button
@@ -568,7 +568,7 @@ export function MirrorPanel({ object }: ObjectPanelProps) {
     greeted.current = true;
     startPose("mirror");
     const self = playFrame()?.self;
-    say("💭 Looking good!", self ? { x: self.x, y: self.y - 46 } : over(object), 2_600);
+    say("Looking good!", self ? { x: self.x, y: self.y - 46 } : over(object), 2_600);
   }, [object]);
 
   if (!me || !state.saved) return <NotHere />;
@@ -714,7 +714,7 @@ export function MirrorPanel({ object }: ObjectPanelProps) {
           </TabsContent>
           <TabsContent value="hair" className="flex flex-col gap-3">
             {tiles("hair", "head", LOBBY_HAIR_STYLES)}
-            <div role="group" aria-label="Hair colour" className="flex flex-wrap gap-1.5">
+            <div role="group" aria-label="Hair color" className="flex flex-wrap gap-1.5">
               {LOBBY_HAIR_COLORS.map((colour) => {
                 const part = lockOf("hair_color", colour);
                 const name = (HAIR_COLOR_NAMES as Record<string, string>)[colour] ?? colour;

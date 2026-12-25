@@ -1,6 +1,6 @@
 import type { LobbyRoomDef, Seat } from "./lobby.ts";
 import type { RoomObject } from "./lobby-objects.ts";
-import { lightSwitch, sideDoor, thing } from "./lobby-rooms.ts";
+import { lightSwitch, sideDoor, tallPlant, thing } from "./lobby-rooms.ts";
 
 /**
  * The restrooms (v2.48): two small rooms off the lobby's right wall, Men and Women, side by side.
@@ -101,8 +101,6 @@ function restroom(id: RestroomId, name: string, emoji: string, blurb: string): L
   const walk = walkOf(plan.width);
   const { back, front } = STALL_DEPTH;
   const middle = (box: StallBox) => box.x + box.w / 2;
-  const first = plan.stalls[0]!;
-  const last = plan.stalls[plan.stalls.length - 1]!;
   const objects: RoomObject[] = [
     ...SINK_XS.map((x, i) => thing("prop", "sink", "Sink", [x - 22, 78, 44, 74], { x, y: 170 }, `sink-${i + 1}`)),
     thing("prop", "mirror", "Mirror", MIRROR, { x: 150, y: 170 }),
@@ -123,6 +121,7 @@ function restroom(id: RestroomId, name: string, emoji: string, blurb: string): L
     ...plan.urinals.map((x, i) =>
       thing("prop", "urinal", "Urinal", [x - 14, 40, 28, 62], { x, y: 158 }, `bowl-urinal-${i + 1}`),
     ),
+    tallPlant(74, HEIGHT - 46, 1),
     thing("prop", "changingtable", "Changing table", [plan.changing, 40, 70, 46], { x: plan.changing + 35, y: 190 }),
     // The vanity's own mirror; whoever sits at it sees themself.
     ...(plan.vanity
@@ -137,7 +136,7 @@ function restroom(id: RestroomId, name: string, emoji: string, blurb: string): L
           ),
         ]
       : []),
-    lightSwitch(48, { x: 70, y: 176 }),
+    lightSwitch(48, { x: 58, y: 130 }),
   ];
   return {
     id,
@@ -169,11 +168,6 @@ function restroom(id: RestroomId, name: string, emoji: string, blurb: string): L
     ],
     areas: [],
     objects,
-    blocks: [
-      { x: SINK_COUNTER.x, y: 124, w: SINK_COUNTER.w, h: 12 },
-      { x: first.x, y: 124, w: last.x + last.w - first.x, h: front + 2 - 124 },
-      ...(plan.vanity ? [{ x: plan.vanity.x, y: 124, w: plan.vanity.w, h: 12 }] : []),
-    ],
     pomodoro: false,
   };
 }

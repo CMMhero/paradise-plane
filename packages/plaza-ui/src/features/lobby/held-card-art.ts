@@ -366,10 +366,10 @@ export class FaceCache {
 
   /**
    * The painted face of `card` in `finish`, or null where there is no canvas to paint on (the caller draws a plain card).
-   * A front painted before its picture came is painted again once it is here.
+   * `times` its usual size, for a close zoom. A front painted before its picture came is painted again once it is here.
    */
-  face(card: CardDef, finish: Finish, side: Side, now = Date.now()): HTMLCanvasElement | null {
-    const key = `${card.id}|${finish}|${side}`;
+  face(card: CardDef, finish: Finish, side: Side, now = Date.now(), times = 1): HTMLCanvasElement | null {
+    const key = `${card.id}|${finish}|${side}|${times}`;
     const kept = this.kept.get(key);
     const image = side === "front" ? this.art.get(card.art, now) : null;
     if (kept && (side === "back" || kept.hadArt || !image)) {
@@ -381,6 +381,11 @@ export class FaceCache {
       const canvas = kept?.canvas ?? this.make();
       const ctx = canvas?.getContext("2d");
       if (!canvas || !ctx) return null;
+      if (times !== 1 && !kept) {
+        canvas.width = FACE_W * times;
+        canvas.height = FACE_H * times;
+      }
+      ctx.setTransform?.(times, 0, 0, times, 0, 0);
       ctx.clearRect(0, 0, FACE_W, FACE_H);
       if (side === "front") paintCardFace(ctx, card, finish, image);
       else paintCardBack(ctx, card);

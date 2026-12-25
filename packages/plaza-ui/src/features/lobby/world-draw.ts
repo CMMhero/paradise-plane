@@ -20,7 +20,13 @@ import { drawSeatSprings } from "./prop-seats";
 import { besideSeat } from "./seat-way";
 import { canvasFont } from "./lobby-font";
 import type { DrawPerson, Scene } from "./lobby-draw";
+import { drawMotes } from "./motes";
+import { beginNudges, drawNudged } from "./nudge";
+import { isNudgy } from "./nudge-kinds";
+import { drawPanels, drawTerminal, drawVendingIdle } from "./screens-live";
+import { drawCashier } from "./cashier-draw";
 import { drawReception } from "./reception-draw";
+import { drawVacuum } from "./vacuum";
 import { drawVehicles } from "./vehicles-draw";
 import { drawMinigolf } from "./minigolf-draw";
 import { drawAmbientBelow, drawSteam, drawWindowWeather } from "./world-ambient";
@@ -96,7 +102,7 @@ function drawObjectEffect(ctx: CanvasRenderingContext2D, scene: Scene, object: R
       return;
     case "microwave":
       if (use) {
-        const blink = use.left < 900 && Math.floor(t / 150) % 2 === 0;
+        const blink = use.left < 900 && Math.floor(t / 250) % 2 === 0;
         ctx.fillStyle = use.left < 900 ? (blink ? "#ffd166" : "#2b2b33") : "#f0a35e";
         ctx.globalAlpha = 0.85;
         ctx.fillRect(x + 6, y + 7, w * 0.62 - 4, h - 16);
@@ -125,7 +131,7 @@ function drawObjectEffect(ctx: CanvasRenderingContext2D, scene: Scene, object: R
         const bounce = g < 1 ? 0 : Math.abs(Math.sin((fall - 0.42) * 16)) * 4 * Math.exp(-(fall - 0.42) * 8);
         ctx.fillStyle = "#e9b824";
         ctx.fillRect(x + w * 0.3, top + (tray - top) * g * g - bounce, w * 0.14, h * 0.06);
-      }
+      } else if (!still) drawVendingIdle(ctx, object, now);
       return;
     case "screen": {
       // A slow light sweeping down glass screens; whiteboards and cork boards stay still.
@@ -137,11 +143,7 @@ function drawObjectEffect(ctx: CanvasRenderingContext2D, scene: Scene, object: R
       return;
     }
     case "terminal":
-      if (Math.floor(t / 500) % 2 === 0) {
-        ctx.fillStyle = "#3fb68b";
-        // The cursor after the last line on its screen, whatever the stand's size.
-        ctx.fillRect(x + w * 0.72, y + h * 0.33, 4, 3);
-      }
+      if (!objectHandler(object)?.draw) drawTerminal(ctx, object, now, still);
       return;
     case "lift": {
       const floor = floorById(floorOf(scene.room.id));
@@ -189,8 +191,10 @@ export function drawObjects(ctx: CanvasRenderingContext2D, scene: Scene) {
   drawCeilingCameras(ctx, scene.room, scene.now, scene.reducedMotion);
   // The garage's trucks and forklift, the lobby's receptionist (v2.35).
   drawVehicles(ctx, scene.room, scene.now, scene.reducedMotion, seen);
+  drawPanels(ctx, scene.room, scene.now, scene.reducedMotion, seen);
   const feet = scene.people.map((p) => p.pos);
   drawReception(ctx, scene.room, { ...scene, people: feet });
+  drawCashier(ctx, scene.room, { ...scene, people: feet });
   drawGates(ctx, scene.room, feet, scene.now, seen);
   // The garden's mini golf: flags, the windmill, everyone's balls and your aim (minigolf-draw.ts).
   drawMinigolf(ctx, scene.room, scene.now);
@@ -198,14 +202,26 @@ export function drawObjects(ctx: CanvasRenderingContext2D, scene: Scene) {
   drawSwings(ctx, scene.now);
   drawSeatSprings(ctx, scene.room, scene.now);
   // Objects well outside the camera are skipped (the margin covers glows and light that spill out).
+  const nudged = beginNudges(scene.room, scene.now);
+  const k = camera.scale * scene.dpr;
   for (const object of scene.room.objects) {
     if (!boxInView(seen, object, TIGHT.has(object.kind) || object.bind === "fishtank" ? TIGHT_MARGIN : CULL_MARGIN))
       continue;
     // A broken widget never takes the room down with it, nor leaves its canvas state behind.
     guarded(ctx, `object ${object.kind}`, () => drawObjectEffect(ctx, scene, object));
     const draw = objectHandler(object)?.draw;
+    if (isNudgy(object)) {
+      guarded(ctx, `object ${object.bind}`, () =>
+        drawNudged(ctx, object, scene.people, scene.now, nudged, scene.reducedMotion, k, () =>
+          draw?.(ctx, object, scene.now),
+        ),
+      );
+      continue;
+    }
     if (draw) guarded(ctx, `object ${object.kind}`, () => draw(ctx, object, scene.now));
   }
+  guarded(ctx, "motes", () => drawMotes(ctx, scene.room.id, scene.now, seen));
+  guarded(ctx, "vacuum", () => drawVacuum(ctx, scene, seen));
 }
 
 /** The bed or hammock `person` lies on, as figure-rest.ts draws it, or null. */

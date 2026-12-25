@@ -2,10 +2,11 @@ import type { LobbyRoomDef } from "@plaza/contracts";
 import { hashSeed, rand } from "./pets";
 import { feedLocalTank } from "./aquarium-feeds";
 import { birdGoal, createBirdPose, drawBird, flight, type BirdPose } from "./birds";
-import { celOval, celShade, celShadow } from "./cel";
+import { stamp, stampFrame, stamping, steps } from "./critter-stamps";
 import { createDuck, drawDuck, drawWake, DUCKS, stepDuck, type Duck } from "./ducks";
 import { dampTo } from "./ease";
-import { drawKoi } from "./fish";
+import { drawBumble, drawPondKoi, drawTreeFrog, drawWings, type FrogView } from "./garden-art";
+import { softOval } from "./light-cast";
 import { window01 } from "./pets-rig";
 import { easeInOutSine } from "./procedural";
 import { createSquirrel, drawSquirrel, SQUIRRELS, stepSquirrel, type Squirrel } from "./squirrels";
@@ -740,24 +741,6 @@ const dot = (ctx: Ctx, x: number, y: number, r: number, colour: string) => {
   ctx.fill();
 };
 
-const oval = (ctx: Ctx, x: number, y: number, rx: number, ry: number, colour: string, rot = 0) => {
-  ctx.fillStyle = colour;
-  ctx.beginPath();
-  ctx.ellipse(x, y, rx, ry, rot, 0, TAU);
-  ctx.fill();
-};
-
-/** The shadow under a critter on the ground. */
-const shadow = (ctx: Ctx, x: number, y: number, rx: number) => celShadow(ctx, x, y, rx, rx * 0.32, 0.2);
-
-const KOI: readonly (readonly [string, string])[] = [
-  ["#f08a24", "#fff4e0"],
-  ["#f4efe6", "#e0592a"],
-  ["#f08a24", "#f4efe6"],
-  ["#fff4e0", "#f08a24"],
-  ["#e0592a", "#f4efe6"],
-];
-
 /**
  * The tail's swing for fish `i` at `now`, in radians: a sinuous beat, quicker for small tank fish.
  * Zero with reduced motion. Exported for tests.
@@ -765,66 +748,44 @@ const KOI: readonly (readonly [string, string])[] = [
 export const finBeat = (i: number, now: number, koi: boolean, still: boolean): number =>
   still ? 0 : Math.sin(now / (koi ? 210 : 150) + i * 1.3) * 0.45;
 
-/**
- * A fish pointing along (hx, hy): a tapered body that bends with the beat, a patch, a fanned tail
- * and fins. Koi sit under the water, so they are drawn a little faded.
- */
-function drawFish(ctx: Ctx, s: Swimmer, colours: readonly [string, string], phase: number, still: boolean) {
+const WINGS_BOX = { x: -5.5, y: -5, w: 11, h: 10 } as const;
+const BEE_BOX = { x: -4.5, y: -6, w: 9, h: 9.5 } as const;
+const FROG_BOX = { x: -13, y: -8, w: 26, h: 14 } as const;
+/** How long a koi is. */
+const KOI_LONG = 17;
+/** A koi pointing along (hx, hy), a little under the water, slipping out of sight under the leaves. */
+function drawFish(ctx: Ctx, s: Swimmer, i: number, phase: number, still: boolean) {
   const shown = clearOfPads(s.x, s.y);
-  if (shown <= 0.02) return;
-  // Seen from above: the procedural spine body of fish.ts, the wave running down it at the beat.
-  drawKoi(ctx, s.x, s.y, Math.atan2(s.hy, s.hx), 9, phase, still, colours, 0.9 * shown);
+  if (shown > 0.02)
+    drawPondKoi(ctx, i, s.x, s.y, Math.atan2(s.hy, s.hx), KOI_LONG - (i % 3) * 2, phase, still, 0.9 * shown);
 }
 
-const FROG = "#4caf50";
-const FROG_DARK = celShade(FROG);
-
+const frogView: FrogView = { face: 0, squash: 0, stretch: 0, throat: 0, shut: false, t: 0 };
 function drawFrog(ctx: Ctx, f: Frog) {
-  const { x, stretch, face } = f;
-  const side = face >= 0 ? 1 : -1;
-  const w = 3.7 * (1 + f.squash * 0.16) + stretch * 0.9;
-  const h = 2.5 * (1 - f.squash * 0.3);
-  if (f.z < 11) shadow(ctx, x, f.y + 0.6, 4 * (1 - Math.max(0, f.z) * 0.05));
+  const side = f.face >= 0 ? 1 : -1;
+  if (f.z < 11) softOval(ctx, f.x, f.y + 0.7, 4.6 * (1 - Math.max(0, f.z) * 0.05), 1.7, 0.3);
   ctx.save();
-  ctx.translate(x, f.y - f.z);
+  ctx.translate(f.x, f.y - f.z);
   if (f.tilt !== 0) ctx.rotate(f.tilt * side);
-  ctx.lineCap = "round";
-  // Hind legs: folded at its sides, trailing in the air.
-  ctx.strokeStyle = FROG_DARK;
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  for (const s of [-1, 1]) {
-    const hx = -side * w * 0.55 * stretch + s * w * 0.72 * (1 - stretch);
-    const hy = -h * 0.55;
-    ctx.moveTo(hx, hy);
-    ctx.quadraticCurveTo(
-      lerp(hx + s * 2.4, hx - side * 3, stretch),
-      lerp(hy - 1.6 + f.squash, hy + s * 0.7, stretch),
-      lerp(s * (w + 0.9), hx - side * 7, stretch),
-      lerp(0.3, hy + 1.2 + s * 1.1, stretch),
-    );
-    // Front legs: propped under the chin, reaching ahead as it comes down.
-    ctx.moveTo(side * w * 0.3 + s * 1.1 * (1 - stretch), -h * 0.4);
-    ctx.lineTo(lerp(s * 1.7 + face, side * (w + 1.6), stretch), lerp(0.4, -h * 0.2 + s * 0.6, stretch));
-  }
-  ctx.stroke();
-  celOval(ctx, 0, -h * 0.72, w, h, FROG);
-  oval(ctx, face * 0.5, -h * 0.28, w * 0.66, h * 0.36, "#b6e3a0");
-  if (f.throat > 0.02) oval(ctx, face * 1.2, 0.1, 1 + f.throat * 1.4, 0.7 + f.throat * 1, "#e8f6c8");
-  // Eyes ride up on the head and look where it does.
-  const lift = -h * 1.45;
-  const shut = (f.x * 13 + clock) % 4_300 < 140;
-  for (const s of [-1, 1]) {
-    const ex = s * 2 + face * 0.9;
-    dot(ctx, ex, lift, 1.15, "#5cc060");
-    if (!shut) dot(ctx, ex + face * 0.25, lift - 0.1, 0.55, "#1d1a1c");
-  }
+  frogView.face = f.face;
+  frogView.squash = f.squash;
+  frogView.stretch = f.stretch;
+  frogView.throat = f.throat;
+  frogView.shut = clock > 0 && (f.x * 13 + clock) % 4_300 < 140;
+  frogView.t = clock;
+  if (stamping(ctx)) {
+    const v = frogView;
+    v.t = 0;
+    v.face = v.face < 0 ? -1 : 1;
+    v.squash = steps(v.squash, 5);
+    v.stretch = steps(v.stretch, 4);
+    v.throat = steps(v.throat, 5);
+    stamp(ctx, `frog ${v.face} ${v.squash} ${v.stretch} ${v.throat} ${v.shut}`, FROG_BOX, (c) => drawTreeFrog(c, v));
+  } else drawTreeFrog(ctx, frogView);
   ctx.restore();
 }
 /** The clock of the frame being drawn, ms; 0 with reduced motion. */
 let clock = 0;
-
-const WING_COLOURS = ["#f29a2e", "#e879a8", "#6fa8ff", "#f4e04d"];
 
 /**
  * A butterfly's flutter on top of the path it follows: a looping bob and drift (dx, dy) and how
@@ -848,7 +809,6 @@ export function flutter(i: number, now: number, still: boolean, out: { dx: numbe
 const flut = { dx: 0, dy: 0, open: 1 };
 
 function drawButterfly(ctx: Ctx, b: Flyer, i: number, anim: number, still: boolean) {
-  const colour = WING_COLOURS[i % WING_COLOURS.length]!;
   flutter(i, anim, still, flut);
   const air = 1 - b.rest;
   // Settled, the wings fold up and spread again, slowly.
@@ -858,27 +818,10 @@ function drawButterfly(ctx: Ctx, b: Flyer, i: number, anim: number, still: boole
   ctx.save();
   ctx.translate(b.x + flut.dx * air, b.y + flut.dy * air);
   ctx.rotate(tilt);
-  ctx.fillStyle = colour;
-  ctx.beginPath();
-  for (const s of [-1, 1]) {
-    ctx.moveTo(0, 0);
-    ctx.ellipse(s * 2 * o, -1.2 - (1 - o) * 0.8, 2.2 * o + 0.3, 2, s * 0.4, 0, TAU);
-    ctx.ellipse(s * 1.4 * o, 1, 1.4 * o + 0.3, 1.2, -s * 0.3, 0, TAU);
-  }
-  ctx.fill();
-  if (o > 0.4) {
-    ctx.fillStyle = "rgba(255,255,255,0.7)";
-    for (const s of [-1, 1]) ctx.fillRect(s * 2.7 * o - 0.4, -1.9, 0.8, 0.8);
-  }
-  oval(ctx, 0, 0, 0.5, 1.9, "#3a2a20");
-  ctx.strokeStyle = "#3a2a20";
-  ctx.lineWidth = 0.35;
-  ctx.beginPath();
-  ctx.moveTo(-0.2, -1.6);
-  ctx.lineTo(-1, -3.2);
-  ctx.moveTo(0.2, -1.6);
-  ctx.lineTo(1, -3.2);
-  ctx.stroke();
+  if (stamping(ctx)) {
+    const open = steps(o, 9);
+    stamp(ctx, `wings ${i} ${open}`, WINGS_BOX, (c) => drawWings(c, i, open, 0));
+  } else drawWings(ctx, i, o, anim);
   ctx.restore();
 }
 
@@ -889,18 +832,13 @@ function drawBee(ctx: Ctx, b: Flyer, i: number, anim: number, still: boolean) {
   ctx.translate(b.x, b.y);
   // It leans into the way it goes, like a helicopter.
   ctx.rotate(f * 0.35);
-  // Wings beat far faster than frames come: a blur that shimmers.
-  ctx.fillStyle = "rgba(232,244,255,0.75)";
-  ctx.beginPath();
-  const blur = still ? 0 : Math.sin(anim / 17 + i) * 0.35;
-  ctx.ellipse(-1.1, -2.2, 1.6, 1 + blur, -0.5, 0, TAU);
-  ctx.ellipse(0.9, -2.3, 1.6, 1 - blur, 0.4, 0, TAU);
-  ctx.fill();
-  celOval(ctx, 0, 0, 2.3, 1.6, "#f2c230");
-  ctx.fillStyle = "#2a2a2a";
-  ctx.fillRect(-0.4 - dir * 0.5, -1.4, 0.8, 2.8);
-  ctx.fillRect(-0.4 - dir * 1.7, -1, 0.6, 2);
-  dot(ctx, dir * 2, 0, 0.75, "#2a2a2a");
+  ctx.scale((dir < 0 ? -1 : 1) * (0.5 + 0.5 * Math.min(1, Math.abs(dir) * 1.6)), 1);
+  if (stamping(ctx)) {
+    // Two pictures of the blur, turn about.
+    const buzz = still ? 0 : 1 + (Math.floor(anim / 34) % 2) * 53;
+    const drift = steps(Math.abs(f), 2);
+    stamp(ctx, `bee ${buzz} ${drift}`, BEE_BOX, (c) => drawBumble(c, buzz, 0, drift));
+  } else drawBumble(ctx, still ? 0 : anim, i, Math.abs(f));
   ctx.restore();
 }
 
@@ -938,12 +876,12 @@ export function drawCrittersBelow(ctx: Ctx, frame: CritterFrame): void {
   const s = primed(frame);
   if (!s) return;
   const { now } = frame;
+  stampFrame();
   if (frame.room.id === "garden") {
     const g = s as Garden;
     const anim = g.still ? 0 : now;
     for (let i = 0; i < g.fish.length; i++)
-      if (seen(frame, g.fish[i]!.x, g.fish[i]!.y))
-        drawFish(ctx, g.fish[i]!, KOI[i % KOI.length]!, now / 210 + i * 1.3, g.still);
+      if (seen(frame, g.fish[i]!.x, g.fish[i]!.y)) drawFish(ctx, g.fish[i]!, i, now / 210 + i * 1.3, g.still);
     const feedAge = now - g.pondFeedAt;
     if (!g.still && feedAge >= 0 && feedAge <= FEED_POND_MS) {
       // Pellets float, shrink as the koi nibble them, and are gone when the food runs out.

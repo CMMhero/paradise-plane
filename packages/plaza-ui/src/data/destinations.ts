@@ -17,17 +17,12 @@ export const ARENA_TABS = [
   { key: "xp", label: "XP", feature: "arena" },
 ] as const satisfies readonly { key: string; label: string; feature: PlazaFeature }[];
 
-export const GAMES_TABS = [
-  { key: "daily", label: "Daily games", feature: "games" },
-  { key: "sap-lab", label: "SAP Lab", feature: "sap-lab" },
-] as const satisfies readonly { key: string; label: string; feature: PlazaFeature }[];
-
 /** The daily games, in the order the Games page lists them. */
 export const GAME_PAGES = [
   { id: "kata-pipa", label: "Kata Pipa", keywords: ["word", "wordle", "guess", "kata"] },
   { id: "sambung-pipa", label: "Sambung Pipa", keywords: ["pipe", "puzzle", "connect", "sambung"] },
   { id: "group-up", label: "Group Up", keywords: ["connections", "groups", "words"] },
-  { id: "spec-match", label: "Spec Match", keywords: ["item", "customer", "spec"] },
+  { id: "spec-match", label: "Spec Match", keywords: ["item", "customer", "spec", "inquiry", "convert", "translate"] },
   { id: "fitting-fit", label: "Fitting Fit", keywords: ["sort", "bins", "parts"] },
   { id: "rack-run", label: "Rack Run", keywords: ["forklift", "warehouse", "pallets", "racks"] },
   { id: "whats-that-part", label: "What's That Part?", keywords: ["guess", "picture", "product", "parts"] },
@@ -76,9 +71,7 @@ export const PLAZA_DESTINATIONS: readonly PlazaDestination[] = [
     { ...tab("arena", "/arena", ARENA_TABS[1]), keywords: ["experience", "points", "level", "my xp", "history"] },
   ]),
   ...inArea("games", [
-    { label: "Games", path: "/games", features: ["games", "sap-lab"], keywords: ["play", "puzzles", "daily"] },
-    { ...tab("games", "/games", GAMES_TABS[0]), keywords: ["puzzles", "play", "today"] },
-    { ...tab("games", "/games", GAMES_TABS[1]), keywords: ["sap", "training", "practice", "study", "learn"] },
+    { label: "Games", path: "/games", features: ["games", "sap-lab"], keywords: ["play", "puzzles", "daily", "today"] },
     ...GAME_PAGES.map((game): Draft => ({
       key: `games.${game.id}`,
       label: game.label,
@@ -88,10 +81,10 @@ export const PLAZA_DESTINATIONS: readonly PlazaDestination[] = [
     })),
     {
       key: "games.sap-daily",
-      label: "SAP Lab daily question",
+      label: "Daily SAP",
       path: "/sap-lab/daily",
       features: ["sap-lab"],
-      keywords: ["sap", "question", "quiz", "today"],
+      keywords: ["sap", "question", "quiz", "today", "game", "daily", "training", "practice", "study", "learn"],
     },
   ]),
   ...inArea("collection", [

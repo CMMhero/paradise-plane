@@ -194,7 +194,10 @@ export const contextFrom = (c: CollectionMe["context"]): UnlockContext => ({
 });
 
 /** `PUT /api/collection/equip`. Any subset; 403 `locked` when a pick is shut (what is worn now may stay). */
-export const PutEquip = EquippedStyles.partial();
+export const PutEquip = EquippedStyles.partial().extend({
+  /** "Also show it behind the app": the worn background dresses the person's own Plaza and Space (2.48). */
+  app_background: z.boolean().optional(),
+});
 export type PutEquip = z.infer<typeof PutEquip>;
 
 /** What a person wears plus how their chat bubble looks, picked with their character in the lobby (2.47). */
@@ -204,6 +207,11 @@ export const WornStyles = EquippedStyles.extend({
   chat_color: HexColor.nullable().catch(null).default(null),
   /** Their lobby character, for people without a picture. Only with `looks=1`, and only for them. */
   look: ShownAvatar.nullish(),
+  /**
+   * Whether their background also shows behind the app. Only on the viewer's own entry: it changes nothing anybody
+   * else sees, so nobody else is told. Missing is off.
+   */
+  app_background: z.boolean().optional().catch(undefined),
 });
 export type WornStyles = z.infer<typeof WornStyles>;
 

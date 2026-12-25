@@ -12,6 +12,7 @@ import {
 } from "@plaza/contracts";
 import { doodleStrokes } from "./doodle-store";
 import { onCanvasReset } from "./canvas-reset";
+import { sharpScale } from "./sharp-scale";
 
 /** The drawing board's pure parts: grid maths, stroke splitting, the send queue and painting (see panel-doodle.tsx). */
 
@@ -143,7 +144,7 @@ export function createStrokeSender(
   };
 }
 
-type Cached = { strokes: readonly DoodleStroke[]; canvas: HTMLCanvasElement };
+type Cached = { strokes: readonly DoodleStroke[]; canvas: HTMLCanvasElement; scale: number };
 const cache = new Map<string, Cached>();
 // A GPU reset wipes the boards blank (canvas-reset.ts): repaint them from their strokes.
 onCanvasReset(() => cache.clear());
@@ -161,15 +162,17 @@ export function drawDoodleBoard(ctx: CanvasRenderingContext2D, object: RoomObjec
   const strokes = doodleStrokes(object.id);
   const sheet = doodleSheet(object);
   let entry = cache.get(object.id);
-  if (!entry || entry.strokes !== strokes) {
+  const m = ctx.getTransform?.();
+  // As sharp as it is shown, from four pixels a unit.
+  const scale = Math.max(4, sharpScale(m ? Math.hypot(m.a, m.b) : 4, sheet.w, sheet.h, 6_000_000));
+  if (!entry || entry.strokes !== strokes || entry.scale !== scale) {
     const canvas = entry?.canvas ?? document.createElement("canvas");
-    // Sharp at a close zoom: four pixels a unit.
-    canvas.width = Math.ceil(sheet.w * 4);
-    canvas.height = Math.ceil(sheet.h * 4);
+    canvas.width = Math.ceil(sheet.w * scale);
+    canvas.height = Math.ceil(sheet.h * scale);
     const own = canvas.getContext("2d");
     if (!own) return;
     paintStrokes(own, strokes, canvas.width, canvas.height);
-    entry = { strokes, canvas };
+    entry = { strokes, canvas, scale };
     cache.set(object.id, entry);
   }
   const smooth = ctx.imageSmoothingEnabled;

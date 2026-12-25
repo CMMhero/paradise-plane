@@ -129,6 +129,12 @@
   line-height: 1;
   margin-top: auto;
 }
+.sb-radio-idle svg,
+.sb-radio-head .art-empty svg {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+}
 .sb-radio[data-big="true"] .sb-radio-idle {
   font-size: calc(6 * var(--u));
 }

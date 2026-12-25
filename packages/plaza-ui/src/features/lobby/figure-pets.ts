@@ -121,6 +121,17 @@ export function idleActAt(t: number, seed: number, out: { act: IdleAct; k: numbe
 /** In and out of an act: up over its first fifth, down over its last quarter. */
 export const actEnvelope = (k: number): number => smoothstep(k / 0.2) * smoothstep((1 - k) / 0.25);
 
+/** One pat in this many is one too many for an alpaca. */
+const SPIT_ONE_IN = 7;
+const SPIT_MS = 1_300;
+/** How far through a spit it is, 0..1, `age` ms into being patted: now and then, the same on every screen. */
+export function spitAt(now: number, age: number, seed: number): number {
+  const k = (age - 900) / SPIT_MS;
+  if (!(k > 0 && k < 1)) return 0;
+  // Pats a moment apart share an answer, so clocks that differ a little agree.
+  return hash1(Math.round((now - age) / 2_000), seed + 83) < 1 / SPIT_ONE_IN ? k : 0;
+}
+
 const HOWL_EVERY_MS = 34_000;
 /** A wolf's howl, 0..1: after dark in Jakarta, now and then, a few seconds long, the same on every screen. */
 export function howlAt(now: number, seed: number): number {
@@ -541,6 +552,7 @@ const pose: PetPose = {
   glide: 0,
   hang: 0,
   howl: 0,
+  spit: 0,
   melt: 0,
   spine: new Float32Array(LINKS * 2),
   hop: 0,
@@ -594,6 +606,7 @@ export function petPose(c: Companion, st: State): PetPose {
   pose.groom = act.act === "groom" ? env : 0;
   pose.pat =
     c.mood === "pat" && !still ? smoothstep((c.moodMs ?? 0) / 200) * smoothstep((1_900 - (c.moodMs ?? 0)) / 300) : 0;
+  pose.spit = c.pet === "alpaca" && c.mood === "pat" && !still ? spitAt(c.now, c.moodMs ?? 0, c.seed) : 0;
   const glance = still ? 0 : Math.sin(c.t / 2100 + c.seed) * 0.25;
   const seeks = still || c.mood == null ? 0 : c.mood === "sad" ? -0.3 : 0.6;
   pose.look = act.act === "look" ? env * (act.k < 0.5 ? 1 : -0.7) : (glance + seeks) * settled;
@@ -601,6 +614,8 @@ export function petPose(c: Companion, st: State): PetPose {
   pose.yawn = Math.max(pose.yawn, howlNow(c, st, still) * 0.55);
   pose.shut = Math.max(blinkAmount(c.now, c.seed), smoothstep(st.nap * 1.4), pose.yawn * 0.9, pose.pat * 0.95);
   pose.shut = Math.max(pose.shut, pose.shake * 0.9, pose.scratch * 0.5);
+  // It looks you in the eye for that.
+  if (pose.spit > 0) pose.shut *= 1 - 0.75 * Math.min(1, pose.spit * 6);
   pose.ear = still ? 0 : twitch(c.now, c.seed);
   pose.wag = still ? 0.3 : st.joy;
   pose.drag = st.drag.x;

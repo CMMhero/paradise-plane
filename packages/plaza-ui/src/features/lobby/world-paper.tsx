@@ -1,4 +1,5 @@
 import { DOODLE_COLOURS } from "@plaza/contracts";
+import { facesAway } from "./desk-side";
 import { PanelPaper } from "./panel-paper";
 import { paperKey, paperSheet } from "./paper-store";
 import { rgba, shade } from "./room-art-kit";
@@ -36,6 +37,12 @@ export const drawPaperStack: NonNullable<ObjectHandler["draw"]> = (ctx, o) => {
   ctx.lineWidth = 0.3;
   ctx.strokeRect(x, y, w, h);
   if (!sheet) return;
+  ctx.save();
+  if (facesAway(o)) {
+    // Written for the sitter, who faces us.
+    ctx.translate(x * 2 + w, y * 2 + h);
+    ctx.rotate(Math.PI);
+  }
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
   if (sheet.text.trim()) {
@@ -59,6 +66,7 @@ export const drawPaperStack: NonNullable<ObjectHandler["draw"]> = (ctx, o) => {
     ctx.bezierCurveTo(x + w * 0.75, y + h * 0.1, x + w * 0.85, y + h * 0.8, x + w - 1.2, y + h * 0.4);
     ctx.stroke();
   }
+  ctx.restore();
 };
 
 export function paperHandlers() {

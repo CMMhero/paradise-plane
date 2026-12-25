@@ -1,4 +1,5 @@
 import * as React from "react";
+import "./motion.css";
 import { cn } from "../../lib/utils";
 import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui";
 import { CheckIcon, ChevronRightIcon } from "lucide-react";

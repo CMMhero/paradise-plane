@@ -1,4 +1,4 @@
-import type { LobbyRoomDef } from "./lobby.ts";
+import type { LobbyRoomDef, Seat } from "./lobby.ts";
 import type { RoomObject } from "./lobby-objects.ts";
 import { lightSwitch, seatRow, sideDoor, thing, wallClock } from "./lobby-rooms.ts";
 import { wardrobeObjects } from "./lobby-wardrobe.ts";
@@ -33,7 +33,7 @@ export const RUG_XS = [345, 425, 505, 585, 665] as const;
 
 /** The wudhu area: walled off from the hall on its left (`wallX`) and below (`frontY`), open at `gapY0` to `gapY1`. */
 export const WUDHU = { x: 798, wallX: 786, frontY: 392, gapY0: 330, gapY1: 392 } as const;
-/** Three wudhu stools in front of the taps (drawn by the room's decor; they are not seats). */
+/** Three wudhu stools in front of the taps, drawn by the room's decor. */
 export const WUDHU_STOOLS = [
   { x: 850, y: 156 },
   { x: 920, y: 156 },
@@ -84,25 +84,22 @@ export const MUSHOLLA_ROOMS: readonly LobbyRoomDef[] = [
     name: "Musholla",
     emoji: "🕌",
     blurb: "A quiet prayer room: shoes off at the door, wudhu taps, rows of sajadah facing the Kiblat.",
-    capacity: 16,
+    capacity: 24,
     layout: 1,
     size: { width: 1088, height: 704 },
     walk: MUSHOLLA_WALK,
     spawn: { x: 90, y: 450, w: 100, h: 90 },
     // Level 3, through the rest area's right wall (its door there is the one at y 560).
     doors: [sideDoor("rest", "left", MUSHOLLA_WALK, 440)],
-    seats: SHAF_TOPS.flatMap((top, row) =>
-      seatRow(`rug-${"abc"[row]}`, "stool", "up", top + RUG_SIZE.h / 2 + 10, [...RUG_XS]),
-    ),
+    seats: [
+      ...SHAF_TOPS.flatMap((top, row) =>
+        seatRow(`rug-${"abc"[row]}`, "stool", "up", top + RUG_SIZE.h / 2 + 10, [...RUG_XS]),
+      ),
+      // v2.48: the stools at the taps can be sat on.
+      ...WUDHU_STOOLS.map(({ x, y }, i): Seat => ({ id: `wudhu-${i + 1}`, x, y, kind: "stool", facing: "up" })),
+    ],
     areas: [],
     objects: mushollaObjects(),
-    blocks: [
-      // The wudhu area's tiled wall (left of it, and below it, leaving a doorway into the hall).
-      { x: WUDHU.wallX, y: 124, w: 12, h: WUDHU.gapY0 - 124 },
-      { x: WUDHU.wallX, y: WUDHU.frontY, w: MUSHOLLA_WALK.maxX - WUDHU.wallX, h: 10 },
-      // The shoe rack.
-      { x: 50, y: 600, w: 112, h: 42 },
-    ],
     pomodoro: false,
   },
 ];

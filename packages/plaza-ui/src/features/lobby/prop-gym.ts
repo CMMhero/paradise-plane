@@ -103,8 +103,8 @@ export const bike: Painter = (p, o) => {
     c.moveTo(cx - 12, cy - 11.6);
     c.quadraticCurveTo(cx - 7, cy - 12.2, cx - 1, cy - 11);
   });
-  rod(p, wx, wy, cx + 12, cy - 19, 4.6, RED);
-  rod(p, cx + 12, cy - 19, cx + 15, cy - 21, 3.2, CHROME);
+  rod(p, wx, wy, cx + 8, cy - 18, 4.6, RED);
+  rod(p, cx + 8, cy - 18, cx + 11, cy - 20.4, 3.2, CHROME);
   readout(p, cx + 18.5, cy - 22.4, 11, 8);
   flywheel(p, wx, wy, 10.8, RED);
 };

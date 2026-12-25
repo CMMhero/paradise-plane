@@ -1,4 +1,5 @@
 import type { RoomObject } from "@plaza/contracts";
+import { facesAway } from "./desk-side";
 import { playFrame, readPlay } from "./world-play";
 
 /** Which app the laptop last had open, and its lid screen in the room (see panel-laptop.tsx). */
@@ -14,8 +15,14 @@ export const lastApp = (): AppId => {
 
 /** Paints the laptop's screen: a glow with a tiny moving picture of the app this person opened last. */
 export function drawLaptop(ctx: CanvasRenderingContext2D, object: RoomObject, now: number): void {
-  const app = lastApp();
   const still = playFrame()?.reducedMotion ?? false;
+  if (facesAway(object)) {
+    // Its screen is on the other side: only its light on the base and past the lid.
+    ctx.fillStyle = `rgba(125,211,252,${still ? 0.22 : 0.2 + 0.06 * Math.sin(now / 700)})`;
+    ctx.fillRect(object.x + 1.4, object.y + 0.2, object.w - 2.8, 2.6);
+    return;
+  }
+  const app = lastApp();
   const t = still ? 0 : now;
   const sx = object.x + 2;
   const sy = object.y + 1;

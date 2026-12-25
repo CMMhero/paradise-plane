@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Toast } from "radix-ui";
-import { TOAST_ROOT_CLASS, ToastStackViewport } from "./ui/toast-stack";
+import { StackToast, ToastStackViewport } from "./ui/toast-stack";
 import { useEffect, useRef, useState } from "react";
 import { CoinArt } from "./coins/coin";
 import { fetchXpMe, freshRows, freshXp, newestWritten } from "../lib/xp";
@@ -60,13 +60,7 @@ export function XpToaster() {
   return (
     <Toast.Provider swipeDirection="right" duration={6000}>
       {queue.map((item) => (
-        <Toast.Root
-          key={item.id}
-          onOpenChange={(open) => {
-            if (!open) setQueue((current) => current.filter((other) => other.id !== item.id));
-          }}
-          className={TOAST_ROOT_CLASS}
-        >
+        <StackToast key={item.id} onGone={() => setQueue((current) => current.filter((other) => other.id !== item.id))}>
           <CoinArt id="xp" className="size-9 pointer-coarse:size-8" />
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <Toast.Title className="text-14 font-semibold text-accent-primary tabular-nums">+{item.xp} XP</Toast.Title>
@@ -74,7 +68,7 @@ export function XpToaster() {
               {item.label}
             </Toast.Description>
           </div>
-        </Toast.Root>
+        </StackToast>
       ))}
       <ToastStackViewport order={2} />
     </Toast.Provider>

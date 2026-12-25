@@ -15,7 +15,6 @@ import {
   CARD_PACK_BONUS,
   packBonusText,
   PACK_SPECS,
-  packCategoryName,
   packTier,
   type ItemPackKind,
   type PackCategory,
@@ -26,8 +25,8 @@ import { CardInspector, type Inspected } from "../../components/cards/card-inspe
 import { finishLabel, RARE_GLOW, RARITY_INFO, type CardDef } from "../../components/cards/card-model";
 import { CARD_BY_ID, CARD_TOTAL } from "../../components/cards/catalog";
 import { chime, crackle, rip, riser, thump, unlockAudio, whoosh } from "../../components/cards/card-sounds";
+import { ItemEmblem } from "../../components/cards/item-emblem";
 import { CardBack } from "../../components/cards/card-back";
-import { ParadiseMark } from "../../components/cards/paradise-mark";
 import { TcgCard } from "../../components/cards/tcg-card";
 import { prefersReducedMotion, resetTilt, setTilt, useTilt } from "../../components/cards/use-tilt";
 import { CircleHelp, Maximize2, Minimize2 } from "lucide-react";
@@ -41,8 +40,8 @@ import { CARDS_ME_KEY, openPack } from "../../lib/cards-api";
 import { hasBonus, PackBonusMoment, PackBonusStrip } from "./pack-bonus";
 import { createParticles } from "./pack-fx";
 import { ITEM_PACKS_KEY } from "../../lib/packs-api";
-import { CardCover } from "./pack-cover";
-import { ItemPackCrest, PACK_FACE, packSizeLine } from "./pack-face";
+import { PackCover } from "./pack-cover";
+import { PACK_FACE, packSizeLine } from "./pack-face";
 import {
   afterShown,
   canAdvance,
@@ -165,13 +164,6 @@ function makeClips() {
 }
 
 /**
- * The pack name's size in cqw: 16 for a short word, smaller for a long category name, so the
- * condensed face (about half an em per letter) stays inside 88% of the wrapper on one line.
- */
-export const packNameSize = (name: string): number =>
-  Math.round(Math.min(16, 88 / Math.max(1, name.length * 0.52)) * 10) / 10;
-
-/**
  * One sealed pack: the plastic wrapper, torn open by a tap or a click anywhere on it, by Enter or
  * Space when it has focus, or by dragging along the dashed line. The top flap lifts as the drag
  * goes, the wrapper has a visible edge, and once torn a few cards slide out of the open mouth
@@ -202,11 +194,6 @@ export function SealedPack({
 
   const [clips] = useState(makeClips);
 
-  const packName_ = category
-    ? packCategoryName(category).toUpperCase()
-    : cardKind === "god"
-      ? face_.badge
-      : PACK_SPECS[cardKind].label.replace(/ pack$/i, "").toUpperCase();
   const face = printed ? (
     <>
       {printed}
@@ -216,16 +203,9 @@ export function SealedPack({
     </>
   ) : (
     <>
-      {/* Name, tier and card count, nothing else: the picture says the rest. */}
-      <div className="tcg-pk-brand">
-        <span className="tcg-pk-mark">
-          <ParadiseMark fill="#fff" />
-        </span>
-        <b>PARADISE TCG</b>
-      </div>
-      <CardCover category={category} kind={cardKind} large />
-      <div className="tcg-pk-words">
-        <b style={{ fontSize: `${packNameSize(packName_)}cqw` }}>{packName_}</b>
+      {/* The set's name is in the picture; tier and card count are all that is added. */}
+      <PackCover category={category} kind={cardKind} large />
+      <div className="tcg-pk-count">
         {(cardKind !== "god" || category) && <em data-testid="pack-tier">{face_.badge}</em>}
         <small>{packSizeLine(cardKind)}</small>
       </div>
@@ -338,6 +318,7 @@ export function SealedPack({
       style={{ "--px": 0.5, "--py": 0.5, "--tear": `${PACK_TEAR}%`, "--tp": 0, "--td": 1 } as CSSProperties}
       data-testid="sealed-pack"
       data-kind={kind}
+      data-category={category ?? "mixed"}
       data-tier={printed ? undefined : packTier(cardKind)}
       role="button"
       tabIndex={ripped ? -1 : 0}
@@ -357,7 +338,7 @@ export function SealedPack({
           {[0, 1, 2].map((i) => (
             <span key={i}>
               <CardBack kind={printed ? kind : undefined}>
-                {printed ? <ItemPackCrest kind={kind as ItemPackKind} className="cbk-mark" /> : undefined}
+                {printed ? <ItemEmblem kind={kind as ItemPackKind} className="cbk-mark" /> : undefined}
               </CardBack>
             </span>
           ))}

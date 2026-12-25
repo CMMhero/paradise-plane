@@ -1,3 +1,4 @@
+import { curvedPlace, curvedStand } from "./lobby-curve.ts";
 import type { LobbyRoomId } from "./lobby.ts";
 import type { RoomObject } from "./lobby-objects.ts";
 
@@ -34,14 +35,19 @@ type Row = {
   size?: readonly [number, number];
 };
 
+/** The curved desk's last place. */
+const curved = curvedPlace("c6", 24);
+
 const STACKS: Partial<Record<LobbyRoomId, readonly Row[]>> = {
   // Two stacks on the table's inner side, each used from between two chairs.
   meeting: [
     { id: "paper-1", at: [488, 345], stand: { x: 554, y: 351 } },
     { id: "paper-2", at: [392, 469], stand: { x: 342, y: 475 } },
   ],
+  "meeting-valve": [{ id: "paper-1", at: [376, 345], stand: { x: 326, y: 351 } }],
+  "meeting-pipe": [{ id: "paper-1", at: [376, 345], stand: { x: 326, y: 351 } }],
   // The study table, and two desks' right-hand corner (the left one holds gadgets and pads). The
-  // library's desks sit below their chairs (v2.43): desk anchor = chair y + 82.
+  // library's desks sit below their chairs (v2.43): desk anchor = chair y + 62.
   library: [
     { id: "paper-1", at: [722, 268], stand: { x: 672, y: 300 } },
     { id: "paper-2", at: [214, 240], stand: { x: 244, y: 298 } },
@@ -53,7 +59,7 @@ const STACKS: Partial<Record<LobbyRoomId, readonly Row[]>> = {
     { id: "paper-1", at: [336, 266], stand: { x: 364, y: 324 } },
     { id: "paper-2", at: [528, 266], stand: { x: 556, y: 324 } },
     { id: "paper-3", at: [528, 406], stand: { x: 556, y: 464 } },
-    { id: "paper-4", at: [928, 546], stand: { x: 956, y: 604 } },
+    { id: "paper-4", at: [curved.x + 16, curved.y - 54], stand: curvedStand("c6", -44) },
   ],
   // Four of the cafe's round tables: a corner of the top between the two cups, used from the south side.
   cafe: [

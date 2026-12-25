@@ -1,4 +1,5 @@
 import type { HostWidgetKey } from "@plaza/contracts";
+import { useHostPageClick } from "../lobby-openers";
 import { ExternalLink, RefreshCw } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
 import { Button } from "../../../components/ui/button";
@@ -41,10 +42,11 @@ const linkClass = "inline-flex items-center pointer-coarse:min-h-11  gap-1 text-
 
 /** A host page or link, in a new tab so the person stays in their room. */
 export function HostLink({ href, children, className }: { href: string; children: ReactNode; className?: string }) {
+  const openHere = useHostPageClick(href);
   return (
-    <a href={safeHref(href)} target="_blank" rel="noopener" className={cn(linkClass, className)}>
+    <a href={safeHref(href)} target="_blank" rel="noopener" className={cn(linkClass, className)} onClick={openHere}>
       {children}
-      <ExternalLink className="size-3.5" aria-hidden />
+      {!openHere && <ExternalLink className="size-3.5" aria-hidden />}
     </a>
   );
 }
@@ -218,10 +220,12 @@ export function AnnouncementsPanel() {
 /** One work item as a row: key, name, state and due chips. Opens in the host. */
 export function WorkItemRow({ item, today }: { item: HostWorkItem; today: string }) {
   const due = dueStatus(item.targetDate, today);
+  const openHere = useHostPageClick(item.href);
   return (
     <li className="min-w-0">
       <a
         href={safeHref(item.href)}
+        onClick={openHere}
         target="_blank"
         rel="noopener"
         className="flex flex-col gap-1 rounded-lg bg-layer-1 px-3 py-2 hover:bg-layer-1-hover"
@@ -257,7 +261,7 @@ export function MyWorkPanel() {
   return (
     <PanelBody heading="My work items" actions={<RefreshButton board="myWork" slot={slot} />}>
       <SlotState slot={slot} off="Work items are not connected here." />
-      {slot.data && items.length === 0 && <p className="text-13 text-secondary">Nothing open is assigned to you. 🎉</p>}
+      {slot.data && items.length === 0 && <p className="text-13 text-secondary">Nothing open is assigned to you.</p>}
       <ul className="flex flex-col gap-2">
         {items.map((item) => (
           <WorkItemRow key={item.id} item={item} today={today} />

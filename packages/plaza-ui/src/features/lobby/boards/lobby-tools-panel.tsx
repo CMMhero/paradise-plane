@@ -6,15 +6,20 @@ import {
   CalendarDays,
   ChevronRight,
   Columns3,
+  Compass,
   ExternalLink,
   FilePlus2,
+  FileText,
   Folder,
   HardDrive,
   History,
   Inbox,
   Link2,
+  Megaphone,
   MonitorSmartphone,
+  Paperclip,
   Sparkles,
+  StickyNote,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -35,6 +40,7 @@ import {
 import { Skeleton } from "../../../components/ui/skeleton";
 import { safeHref } from "../../../lib/safe-href";
 import {
+  isStandaloneTool,
   lobbyToolSections,
   useHostLobbyTools,
   type HostCreateWorkItemProps,
@@ -42,6 +48,7 @@ import {
   type HostPriority,
   type HostWikiPage,
   type HostWorkItem,
+  type StandaloneTool,
 } from "../../../host-lobby-tools";
 import { useNow } from "../../common/use-now";
 import { boardFeed } from "./board-feed";
@@ -50,8 +57,10 @@ import { ChangelogPanel } from "./changelog-panel";
 import { WorkBoard } from "./work-board";
 import { messageOf, pushRecent, readRecent } from "./work-board-format";
 import { groupProjects, officeToday, titleProblem, wikiChildren, wikiQuery, wikiTrail } from "./board-format";
-import { HostLink, QuickLinksBody, WorkItemRow } from "./board-panels";
+import { AnnouncementsPanel, HostLink, QuickLinksBody, StickiesPanel, WorkItemRow } from "./board-panels";
+import { GoToPanel } from "./go-to-panel";
 import { InboxPanel } from "./inbox-panel";
+import { useHostPageClick, useLobbyOpeners } from "../lobby-openers";
 import { NasPanel } from "./nas-browser";
 import { ScreenBrowser } from "./screen-panel";
 import type { ScreenTool } from "./screen-tabs";
@@ -67,11 +76,17 @@ import type { ScreenTool } from "./screen-tabs";
  * keys (walking, emotes) stay out of the way, even on a host's own dropdowns and buttons.
  */
 
-export type ToolSection = "screen" | "calendar" | "changelog" | ScreenTool;
+export type ToolSection = "screen" | StandaloneTool | ScreenTool;
 
 export type LobbyTool = { id: ToolSection; label: string; blurb: string; icon: LucideIcon };
 
 export const LOBBY_TOOLS: readonly LobbyTool[] = [
+  {
+    id: "goto",
+    label: "Go to",
+    blurb: "Every page and room you can open, in one list with a search.",
+    icon: Compass,
+  },
   {
     id: "screen",
     label: "Screen",
@@ -92,6 +107,8 @@ export const LOBBY_TOOLS: readonly LobbyTool[] = [
     blurb: "A month calendar with holidays and the work due on each day.",
     icon: CalendarDays,
   },
+  { id: "stickies", label: "Stickies", blurb: "Your sticky notes: read, add and edit them.", icon: StickyNote },
+  { id: "announcements", label: "Announcements", blurb: "The latest company announcements.", icon: Megaphone },
   // Not a work tool either: release notes read on their own, from the wall screen, the Apps menu or /changelog.
   { id: "changelog", label: "What's new", blurb: "The latest releases and what changed in them.", icon: Sparkles },
 ];
@@ -118,12 +135,20 @@ const PRIORITIES: { id: HostPriority; label: string }[] = [
  */
 export function LobbyToolsPanel({ tool }: { tool?: ToolSection }) {
   const tools = useHostLobbyTools();
-  // The calendar opens from its own entries (the Apps menu, the room's calendars), not the console.
-  const shown = useLobbyTools().filter((entry) => entry.id !== "calendar" && entry.id !== "changelog");
+  // The others open from their own entries (the Apps menu, the room's calendars and boards), not this list.
+  const shown = useLobbyTools().filter((entry) => !isStandaloneTool(entry.id));
   const [picked, setPicked] = useState<ToolSection | null>(null);
   const active = tool ?? picked;
 
   if (active === "changelog") return <ChangelogPanel />;
+  if (active === "goto") return <GoToPanel />;
+  if (active === "announcements") return <AnnouncementsPanel />;
+  if (active === "stickies")
+    return (
+      <div data-lobby-app className="p-3">
+        <StickiesTool />
+      </div>
+    );
 
   if (active === "calendar")
     return (
@@ -179,6 +204,13 @@ export function LobbyToolsPanel({ tool }: { tool?: ToolSection }) {
   );
 }
 
+/** Your stickies: the host's own notes to edit, or the read-only list. */
+function StickiesTool() {
+  const { close } = useLobbyOpeners();
+  const StickyNotes = useHostLobbyTools()?.StickyNotes;
+  return StickyNotes ? <StickyNotes onClose={close} /> : <StickiesPanel />;
+}
+
 function ToolBody({ tool, tools }: { tool: ScreenTool | "screen"; tools: HostLobbyTools }) {
   switch (tool) {
     case "board":
@@ -212,7 +244,7 @@ function ToolBody({ tool, tools }: { tool: ScreenTool | "screen"; tools: HostLob
 /** The Screen, holding the other work panels the host serves as tabs. */
 function ScreenTab({ tools }: { tools: HostLobbyTools }) {
   const workTools = useLobbyTools().flatMap((tool) =>
-    tool.id === "screen" || tool.id === "calendar" || tool.id === "changelog" ? [] : [{ ...tool, id: tool.id }],
+    tool.id === "screen" || isStandaloneTool(tool.id) ? [] : [{ ...tool, id: tool.id }],
   );
   return (
     <ScreenBrowser tools={tools} workTools={workTools} renderTool={(tool) => <ToolBody tool={tool} tools={tools} />} />
@@ -395,7 +427,11 @@ function WikiItem({ page, onOpen }: { page: HostWikiPage; onOpen: ((page: HostWi
   const body = (
     <>
       <span className="flex w-full min-w-0 items-center gap-1 text-14">
-        <span aria-hidden>{page.kind === "material" ? "📎" : "📄"}</span>
+        {page.kind === "material" ? (
+          <Paperclip aria-hidden className="size-4 shrink-0 text-secondary" />
+        ) : (
+          <FileText aria-hidden className="size-4 shrink-0 text-secondary" />
+        )}
         <span className="min-w-0 flex-1 truncate">{page.title}</span>
         {!onOpen && <ExternalLink className="size-3.5 shrink-0 text-tertiary" aria-hidden />}
       </span>
@@ -403,6 +439,7 @@ function WikiItem({ page, onOpen }: { page: HostWikiPage; onOpen: ((page: HostWi
     </>
   );
   const rowClass = "flex h-auto w-full flex-col items-start gap-0.5 rounded-lg bg-layer-1 px-3 py-2 text-left";
+  const openHere = useHostPageClick(page.href);
   return (
     <li className="min-w-0">
       {onOpen ? (
@@ -410,7 +447,13 @@ function WikiItem({ page, onOpen }: { page: HostWikiPage; onOpen: ((page: HostWi
           {body}
         </Button>
       ) : (
-        <a href={safeHref(page.href)} target="_blank" rel="noopener" className={`${rowClass} hover:bg-layer-1-hover`}>
+        <a
+          href={safeHref(page.href)}
+          target="_blank"
+          rel="noopener"
+          className={`${rowClass} hover:bg-layer-1-hover`}
+          onClick={openHere}
+        >
           {body}
         </a>
       )}

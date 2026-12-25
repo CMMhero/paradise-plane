@@ -14,10 +14,6 @@ import {
 import { CalendarRange, ExternalLink, Flame, Gauge, Globe, Layers, Link2, Lock, Sparkles } from "lucide-react";
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { Medal } from "../../components/achievements/medal";
-import { cardArtUrl } from "../../components/cards/card-art";
-import { cardOfRef } from "../../components/cards/card-ref";
-import { InspectableCardThumb } from "../../components/cards/card-thumb";
-import { RARITY_INFO, type Rarity } from "../../components/cards/card-model";
 import { HeatmapGrid } from "../../components/streak/heatmap";
 import { TrophyCup } from "../../components/cards/trophy-cup";
 import { Hint } from "../../components/ui/tooltip";
@@ -27,6 +23,7 @@ import { Button } from "../../components/ui/button";
 import { safeHref } from "../../lib/safe-href";
 import { cn } from "../../lib/utils";
 import { PartEdit, type EditPart } from "./customise/part-edit";
+import { PhotoButton } from "./photo-viewer";
 import { ProfileRoleTag } from "./role-chip";
 import "./profile-card.css";
 import "./profile-stage.css";
@@ -53,7 +50,7 @@ const surfaceStyle = (card: CardModel): CSSProperties | undefined =>
 
 const SIZE = { lg: "size-18 text-24", sm: "size-14 text-20" } as const;
 
-/** The photo, or initials on the accent colour when there is none or it fails to load. */
+/** The photo, or initials on the accent colour when there is none or it fails to load. `opens`: tap the photo to see it large. */
 export function ProfileFace({
   name,
   url,
@@ -61,6 +58,7 @@ export function ProfileFace({
   size = "sm",
   ring = false,
   border = DEFAULT_STYLES.border,
+  opens = false,
 }: {
   name: string;
   url: string | null;
@@ -69,20 +67,30 @@ export function ProfileFace({
   ring?: boolean;
   /** The avatar border they wear (Collection); `none` draws nothing extra. */
   border?: string;
+  opens?: boolean;
 }) {
   const [failed, setFailed] = useState<string | null>(null);
   const frame = `${SIZE[size]} ${ring ? "border-4 border-subtle" : ""} aspect-square shrink-0 rounded-full`;
+  const photo = url && failed !== url && (
+    <img
+      src={url}
+      alt={`Photo of ${name}`}
+      width={size === "lg" ? 72 : 56}
+      height={size === "lg" ? 72 : 56}
+      referrerPolicy="no-referrer"
+      onError={() => setFailed(url)}
+      className={`${frame} bg-layer-2 object-cover`}
+    />
+  );
   const face =
-    url && failed !== url ? (
-      <img
-        src={url}
-        alt={`Photo of ${name}`}
-        width={size === "lg" ? 72 : 56}
-        height={size === "lg" ? 72 : 56}
-        referrerPolicy="no-referrer"
-        onError={() => setFailed(url)}
-        className={`${frame} bg-layer-2 object-cover`}
-      />
+    photo && url ? (
+      opens ? (
+        <PhotoButton url={url} name={name}>
+          {photo}
+        </PhotoButton>
+      ) : (
+        photo
+      )
     ) : (
       <span
         className={`${frame} grid place-items-center font-semibold text-on-color`}
@@ -144,6 +152,7 @@ export function ProfileHeader({
   status,
   actions,
   styles = DEFAULT_STYLES,
+  photoOpens = false,
   onEditPart,
   onNavigate,
 }: {
@@ -152,6 +161,8 @@ export function ProfileHeader({
   actions?: ReactNode;
   /** What the owner wears from the Collection: avatar border and name style. */
   styles?: EquippedStyles;
+  /** The photo opens large. Off by default: a card that goes away with the pointer (Space's hover card) would take it along. */
+  photoOpens?: boolean;
   /** Your own profile only: puts a pencil on each part you can restyle. */
   onEditPart?: EditPart;
   /** A link in the header was followed (the popup closes itself). */
@@ -175,9 +186,10 @@ export function ProfileHeader({
       )}
       <div className={`flex flex-col gap-3 px-5 pb-5 @min-[40rem]:px-6 ${minimal ? "pt-5" : ""}`}>
         <div
-          className={`relative z-10 flex flex-wrap justify-between gap-3 ${minimal ? "items-center" : "-mt-10 items-end"}`}
+          className={`relative z-10 flex flex-wrap justify-between gap-3 ${minimal ? "items-center" : "items-start"}`}
         >
-          <div className="relative">
+          {/* Only the face overlaps the cover; the buttons keep a clear gap below it. */}
+          <div className={cn("relative", !minimal && "-mt-10")}>
             <ProfileFace
               name={card.name}
               url={card.avatar.url}
@@ -185,10 +197,11 @@ export function ProfileHeader({
               size={card.avatar.size}
               ring={card.avatar.ring}
               border={styles.border}
+              opens={photoOpens}
             />
             {onEditPart && <PartEdit part="border" onEdit={onEditPart} className="absolute -right-1 -bottom-1" />}
           </div>
-          {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+          {actions && <div className={cn("flex flex-wrap items-center gap-2", !minimal && "pt-3")}>{actions}</div>}
         </div>
         <div className="flex flex-col gap-1.5 @min-[40rem]:flex-row @min-[40rem]:items-end @min-[40rem]:justify-between @min-[40rem]:gap-6">
           <div className="flex min-w-0 flex-col gap-1">
@@ -370,51 +383,6 @@ function AchievementsBody({ section }: { section: Extract<CardSection, { key: "a
   );
 }
 
-/**
- * The card showcase: pinned cards first, then the rarest, each as the real card face (rarity border,
- * finish, glow) you can tap to inspect, with its name and rarity under it. A card the catalog no
- * longer knows shows its art. With no cards, a line says so.
- */
-function CardsBody({ section }: { section: Extract<CardSection, { key: "cards" }> }) {
-  if (section.empty)
-    return (
-      <p className="rounded-lg border border-dashed border-subtle px-4 py-6 text-center text-14 text-secondary">
-        No cards to show yet. Cards pulled from packs show up here, pinned ones first.
-      </p>
-    );
-  return (
-    <ul className="grid grid-cols-[repeat(auto-fill,minmax(6rem,1fr))] gap-x-3 gap-y-4" data-testid="profile-cards">
-      {section.cards.map((entry) => {
-        const found = cardOfRef(entry.id, entry.finish);
-        const tone = RARITY_INFO[entry.rarity as Rarity]?.color;
-        return (
-          <li key={`${entry.id}:${entry.finish}`} className="flex min-w-0 flex-col gap-1.5" data-card={entry.id}>
-            {found ? (
-              <InspectableCardThumb card={found.card} finish={found.finish} />
-            ) : (
-              <img
-                src={cardArtUrl(entry.art)}
-                alt={entry.label}
-                loading="lazy"
-                draggable={false}
-                className="aspect-[63/88] w-full rounded-lg bg-layer-2 object-contain text-10 text-secondary"
-              />
-            )}
-            <span className="flex min-w-0 flex-col leading-tight">
-              <span className="truncate text-12 font-medium">{entry.name}</span>
-              <span className="flex items-center gap-1 text-11 text-secondary">
-                {tone && <span className="size-1.5 shrink-0 rounded-full" style={{ background: tone }} aria-hidden />}
-                {entry.rarityLabel}
-                {entry.finish !== "standard" && <span className="capitalize">· {entry.finish}</span>}
-              </span>
-            </span>
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-
 const STAT_ICON: Record<StatKey, typeof Flame> = { streak: Flame, xp: Gauge, level: Sparkles, cards_owned: Layers };
 
 /**
@@ -510,8 +478,6 @@ function SectionBody({ section, card }: { section: CardSection; card: CardModel 
           )}
         </div>
       );
-    case "cards":
-      return <CardsBody section={section} />;
     case "trophies":
       return (
         <ul className="grid grid-cols-[repeat(auto-fill,minmax(7rem,1fr))] gap-3">
@@ -579,7 +545,7 @@ function SectionBody({ section, card }: { section: CardSection; card: CardModel 
 const summaryOf = (section: CardSection) =>
   section.key === "achievements" && !section.empty
     ? section.summary
-    : section.key === "collection" || section.key === "cards"
+    : section.key === "collection"
       ? section.summary
       : null;
 
@@ -733,6 +699,7 @@ export function ProfileCard({
           status={status}
           actions={actions}
           styles={styles}
+          photoOpens
           onEditPart={onEditPart}
           onNavigate={onNavigate}
         />

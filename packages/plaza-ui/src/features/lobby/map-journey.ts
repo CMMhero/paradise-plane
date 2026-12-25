@@ -22,7 +22,12 @@ export type JourneyTarget = {
   label: string;
 };
 
-export type Journey = { target: JourneyTarget; startedAt: number };
+export type Journey = {
+  target: JourneyTarget;
+  startedAt: number;
+  /** The way from where you came into this room: kept while you walk through it, so it never changes its mind. */
+  plan?: { room: LobbyRoomId; route: Hop[] | null };
+};
 
 /** A journey nobody finished this long after it began is given up (a full room, a stuck route). */
 export const JOURNEY_MAX_MS = 90_000;
@@ -84,7 +89,9 @@ const reached = (a: Point, b: Point, range: number) => Math.hypot(a.x - b.x, a.y
 export function journeyAction(journey: Journey, input: JourneyInput): JourneyAction {
   const { target } = journey;
   if (input.now - journey.startedAt > JOURNEY_MAX_MS) return { kind: "cancel" };
-  const route = roomRoute(input.room, target.room);
+  if (journey.plan?.room !== input.room)
+    journey.plan = { room: input.room, route: roomRoute(input.room, target.room, input.pos) };
+  const { route } = journey.plan;
   if (route === null) return { kind: "cancel" };
   if (route.length === 0) {
     const end = target.at ?? roomEntryPoint(roomById(target.room));

@@ -46,7 +46,7 @@ import {
   toNextLevel,
   ZERO_TEXT,
 } from "../lib/xp";
-import { Skeleton } from "../components/ui/skeleton";
+import { LoadingBlocks } from "../components/ui/load-state";
 import { PersonLink } from "../features/profiles/profile-popup";
 
 const SEASON_FORMAT = new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
@@ -79,7 +79,7 @@ export function LevelCard({ level, peakLevel, sub }: { level: LevelXp; peakLevel
         </p>
       </div>
       <Progress
-        className="mt-4 h-2.5"
+        className="ui-fill mt-4 h-2.5"
         aria-label="Progress to the next level"
         value={Math.round(level.progress * 100)}
         max={100}
@@ -133,7 +133,7 @@ function SeasonCard({ xp }: { xp: XpMe }) {
         </p>
       </div>
       <Progress
-        className="mt-4 h-2.5"
+        className="ui-fill mt-4 h-2.5"
         aria-label="Progress to the next class"
         value={Math.round(xp.progress * 100)}
         max={100}
@@ -458,7 +458,7 @@ export function XpPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      {xp.isPending && <Skeleton className="h-40 rounded-xl bg-layer-1" aria-label="Loading" />}
+      {xp.isPending && <LoadingBlocks count={3} className="h-64" listClassName="gap-4" />}
       {xp.isError && (
         <Card>
           <p className="text-13 text-danger-primary">Could not load your XP.</p>
@@ -484,7 +484,7 @@ export function XpPage() {
           {xp.data.effort && <XpRulesGuide />}
         </>
       )}
-      {me.data && <ReviewSection admin={me.data.role === "admin"} />}
+      {me.data && !xp.isPending && <ReviewSection admin={me.data.role === "admin"} />}
     </div>
   );
 }

@@ -11,6 +11,7 @@ import {
   UNPLUG_MS,
   WASH_MS,
 } from "./lobby-garage.ts";
+import { VACUUM_CHOICES, VACUUM_PAT_MS } from "./lobby-vacuum.ts";
 import { COFFEES, FACE_MS, FINGER_MS, LobbyDrink, WATERS, type ObjectChoice } from "./lobby-machines.ts";
 
 /**
@@ -78,6 +79,10 @@ export const OBJECT_KINDS = [
   "evcharger",
   "carwash",
   "carlift",
+  // v2.48: the robot vacuums (lobby-vacuum.ts); their boxes follow them in the browser.
+  "vacuum",
+  // v2.48: the terrace's umbrellas.
+  "umbrella",
 ] as const;
 export const ObjectKind = z.enum(OBJECT_KINDS);
 export type ObjectKind = z.infer<typeof ObjectKind>;
@@ -150,6 +155,12 @@ export type ObjectKindDef = {
   feeds?: boolean;
   /** What you pick when you use it (a drink), each with its own running time in place of `busyMs`. The first is the default. */
   choices?: readonly ObjectChoice[];
+  /**
+   * It stands in one of these until somebody puts it in another; a use names the one it wants (`choice`), so two
+   * people pressing at once agree instead of undoing each other. With no use running it stands as the browser's
+   * own rule says (an umbrella: open in the sun).
+   */
+  states?: readonly string[];
   /** What `cooldown` means here, for the person: "You are already in." */
   again?: string;
 };
@@ -168,6 +179,19 @@ const local = (label: string, emoji: string, verb: string): ObjectKindDef => ({
 });
 
 export const OBJECT_KIND_INFO: Record<ObjectKind, ObjectKindDef> = {
+  umbrella: {
+    label: "Umbrella",
+    emoji: "⛱️",
+    verb: "Open the umbrella",
+    mode: "server",
+    range: OBJECT_RANGE,
+    busyMs: 30 * 60_000,
+    exclusive: false,
+    cooldownMs: 2_500,
+    status: null,
+    statusMs: 0,
+    states: ["open", "closed"],
+  },
   coffee: {
     label: "Coffee machine",
     emoji: "☕",
@@ -377,6 +401,20 @@ export const OBJECT_KIND_INFO: Record<ObjectKind, ObjectKindDef> = {
     status: null,
     statusMs: 0,
     again: "The lift is still moving.",
+  },
+  vacuum: {
+    label: "Robot vacuum",
+    emoji: "🤖",
+    verb: "Say hi to the robot",
+    mode: "server",
+    range: OBJECT_RANGE + 16,
+    busyMs: VACUUM_PAT_MS,
+    exclusive: false,
+    cooldownMs: 1_500,
+    status: null,
+    statusMs: 0,
+    choices: VACUUM_CHOICES,
+    again: "It had an order a moment ago. Give it a minute.",
   },
   lift: {
     label: "Lift",

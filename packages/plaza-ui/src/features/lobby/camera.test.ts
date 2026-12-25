@@ -1,3 +1,4 @@
+import { EDGE_LOOK, edgesOf } from "./room-edges";
 import { roomById } from "@plaza/contracts";
 import { describe, expect, test, vi } from "vite-plus/test";
 import {
@@ -123,20 +124,21 @@ describe("camera with zoom", () => {
     );
   });
 
-  test("zoomed in: scale multiplies, the camera follows you and never shows past the walls", () => {
+  test("zoomed in: scale multiplies, the camera follows you and looks no further than a strip of the next room", () => {
     const base = cameraFor(lounge, phone, { x: 400, y: 300 }, 68);
     const zoomed = cameraFor(lounge, phone, { x: 400, y: 300 }, 68, 2);
     expect(zoomed.scale).toBeCloseTo(base.scale * 2);
     const span = phone.width / zoomed.scale;
     expect(zoomed.x).toBeCloseTo(400 - span / 2);
     const corner = cameraFor(lounge, phone, { x: 0, y: 0 }, 68, 2.5);
-    expect(corner).toMatchObject({ x: 0, y: 0 });
+    // The pantry is behind the left wall; the lift and the stairs lead nowhere on this floor.
+    expect(corner).toMatchObject({ x: -EDGE_LOOK, y: 0 });
     const far = cameraFor(lounge, phone, { x: lounge.size.width, y: lounge.size.height }, 68, 2.5);
     expect(far.x).toBeCloseTo(lounge.size.width - phone.width / far.scale);
     expect(far.y).toBeCloseTo(lounge.size.height - (phone.height - 68) / far.scale);
   });
 
-  test("zoomed out until the room fits: the room is centred, wherever you are", () => {
+  test("zoomed out until the room fits: the room is centered, wherever you are", () => {
     const desk = { width: 1400, height: 900 };
     const a = cameraFor(lounge, desk, { x: 10, y: 10 }, 0, 0.6);
     const b = cameraFor(lounge, desk, { x: 1200, y: 800 }, 0, 0.6);
@@ -221,7 +223,7 @@ describe("camera follow", () => {
     expect(follow(f, { x: 900, y: 600 }, FRAME, false)).toMatchObject({ x: 900, y: 600 });
   });
 
-  test("reduced motion looks straight at you; no one to follow centres the room", () => {
+  test("reduced motion looks straight at you; no one to follow centers the room", () => {
     const f = createFollow();
     follow(f, { x: 100, y: 100 }, FRAME, true);
     expect(follow(f, { x: 130, y: 110 }, FRAME, true)).toMatchObject({ x: 130, y: 110 });
@@ -252,7 +254,7 @@ describe("drag to pan", () => {
     expect(pastPanThreshold({ x: 10, y: 10 }, { x: 17, y: 10 })).toBe(true);
   });
 
-  test("a pan starts from the middle of what you see, and that centre gives the same camera back", () => {
+  test("a pan starts from the middle of what you see, and that center gives the same camera back", () => {
     const camera = cameraFor(lounge, view, { x: 300, y: 260 }, 40, 1.5);
     const centre = cameraCentre(camera, view, 40);
     const again = cameraFor(lounge, view, centre, 40, 1.5);
@@ -264,20 +266,23 @@ describe("drag to pan", () => {
     expect(dragLook({ x: 100, y: 100 }, 20, -10, 2)).toEqual({ x: 90, y: 105 });
   });
 
-  test("the look is clamped to where the camera can centre, and a room smaller than the view centres", () => {
+  test("the look is clamped to where the camera can center, and a room smaller than the view centers", () => {
     const size = { width: 1000, height: 800 };
-    expect(clampLook(size, view, 1, 0, { x: -500, y: 5000 })).toEqual({ x: 200, y: 650 });
-    expect(clampLook(size, view, 1, 0, { x: 500, y: 400 })).toEqual({ x: 500, y: 400 });
+    expect(clampLook({ size }, view, 1, 0, { x: -500, y: 5000 })).toEqual({ x: 200, y: 650 });
+    expect(clampLook({ size }, view, 1, 0, { x: 500, y: 400 })).toEqual({ x: 500, y: 400 });
     // The bar inset shrinks the shown height.
-    expect(clampLook(size, view, 1, 100, { x: 500, y: 0 }).y).toBe(100);
-    expect(clampLook({ width: 300, height: 200 }, view, 1, 0, { x: 0, y: 0 })).toEqual({ x: 150, y: 100 });
+    expect(clampLook({ size }, view, 1, 100, { x: 500, y: 0 }).y).toBe(100);
+    expect(clampLook({ size: { width: 300, height: 200 } }, view, 1, 0, { x: 0, y: 0 })).toEqual({ x: 150, y: 100 });
   });
 
   test("a clamped look never pushes the camera out of the room", () => {
     const camera = cameraFor(lounge, view, null, 40, 2);
-    const look = clampLook(lounge.size, view, camera.scale, 40, { x: -9999, y: -9999 });
+    const look = clampLook({ size: lounge.size, edges: edgesOf(lounge) }, view, camera.scale, 40, {
+      x: -9999,
+      y: -9999,
+    });
     const at = cameraFor(lounge, view, look, 40, 2);
-    expect(at.x).toBeCloseTo(0, 6);
+    expect(at.x).toBeCloseTo(-EDGE_LOOK, 6);
     expect(at.y).toBeCloseTo(0, 6);
   });
 
@@ -357,8 +362,8 @@ describe("deep zoom", () => {
 
   test("panning clamps to the walls at max zoom", () => {
     const scale = cameraFor(lounge, phone, null, 68, ZOOM_MAX).scale;
-    const far = clampLook(lounge.size, phone, scale, 68, { x: -500, y: 9999 });
-    expect(far.x).toBeCloseTo(phone.width / scale / 2);
+    const far = clampLook({ size: lounge.size, edges: edgesOf(lounge) }, phone, scale, 68, { x: -500, y: 9999 });
+    expect(far.x).toBeCloseTo(phone.width / scale / 2 - EDGE_LOOK);
     expect(far.y).toBeCloseTo(lounge.size.height - (phone.height - 68) / scale / 2);
   });
 });
@@ -380,7 +385,7 @@ test("a borrowed zoom is the person's to change, is never saved, and gives the o
   expect(saved).toEqual([1.8]);
 });
 
-test("a card of any shape is filled: no strip beside or under the room at 100%", () => {
+test("a card of any shape is filled: beside the room at 100% there is nothing, or the next room", () => {
   for (const id of ["lounge", "hallway", "warehouse", "library"] as const) {
     const room = roomById(id);
     for (const [width, height] of [
@@ -394,9 +399,10 @@ test("a card of any shape is filled: no strip beside or under the room at 100%",
         { x: room.size.width, y: room.size.height },
       ]) {
         const camera = cameraFor(room, { width, height }, at);
-        expect(camera.x, id).toBeGreaterThanOrEqual(0);
-        expect(camera.y, id).toBeGreaterThanOrEqual(0);
-        expect(camera.x + width / camera.scale, id).toBeLessThanOrEqual(room.size.width + 0.01);
+        const { left, right, top } = edgesOf(room);
+        expect(camera.x, id).toBeGreaterThanOrEqual(-left);
+        expect(camera.y, id).toBeGreaterThanOrEqual(-top);
+        expect(camera.x + width / camera.scale, id).toBeLessThanOrEqual(room.size.width + right + 0.01);
         expect(camera.y + height / camera.scale, id).toBeLessThanOrEqual(room.size.height + 0.01);
       }
   }

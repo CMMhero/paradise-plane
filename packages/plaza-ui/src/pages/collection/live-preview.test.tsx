@@ -105,7 +105,7 @@ test("a quick pass, a tile taken away and a hidden tab leave nothing playing", a
   expect(view.stages()).toEqual([]);
 }, 60_000);
 
-test("a detail plays at once, owned or not, with its buttons and at full colour", async () => {
+test("a detail plays at once, owned or not, with its buttons and at full color", async () => {
   const view = await mount(true);
   await view.rest(0);
   expect(view.stages()).toEqual(["arrival:crane"]);

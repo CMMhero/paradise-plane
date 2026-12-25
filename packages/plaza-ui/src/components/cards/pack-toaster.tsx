@@ -1,11 +1,11 @@
 import type { ItemPackView } from "@plaza/contracts";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Toast } from "radix-ui";
-import { TOAST_ROOT_CLASS, ToastStackViewport } from "../ui/toast-stack";
+import { StackToast, ToastStackViewport } from "../ui/toast-stack";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { rulesJustChanged } from "../../lib/rules-changed";
-import { useCardsMe, type CardsMe } from "../../lib/cards-api";
+import { FRESH_MS, useCardsMe, type CardsMe } from "../../lib/cards-api";
 import { fetchItemPacks, ITEM_PACKS_KEY } from "../../lib/packs-api";
 import { ItemPackMini, PackMini } from "../../pages/collection/pack-face";
 import { usePlazaLocation } from "../../plaza-context";
@@ -83,6 +83,8 @@ const GATHER_MS = 700;
 const RECOUNT_QUIET_MS = 15_000;
 /** Asking also pays the item packs that are owed, so it need not be often. */
 const ITEMS_EVERY_MS = 5 * 60_000;
+/** The first look at the item packs waits for the page to stand: a toast is never what somebody came for. */
+const ITEMS_AFTER_MS = 4_000;
 
 /**
  * Says so when the viewer has been given packs they have not seen, card packs and item packs in one toast. It shares
@@ -95,15 +97,25 @@ export function PackToaster() {
   const me = useCardsMe();
   const cards = me.data?.packs;
   const since = me.data?.rules_since;
-  const itemQuery = useQuery({ queryKey: ITEM_PACKS_KEY, queryFn: fetchItemPacks, refetchInterval: ITEMS_EVERY_MS });
+  const [asking, setAsking] = useState(false);
+  useEffect(() => {
+    const id = setTimeout(() => setAsking(true), ITEMS_AFTER_MS);
+    return () => clearTimeout(id);
+  }, []);
+  const itemQuery = useQuery({
+    queryKey: ITEM_PACKS_KEY,
+    queryFn: fetchItemPacks,
+    enabled: asking,
+    refetchInterval: ITEMS_EVERY_MS,
+    staleTime: FRESH_MS,
+  });
   const items = itemQuery.data?.packs;
   const seenCards = useRef<string[] | null>(read());
   const seenItems = useRef<string[] | null>(read(STORED_ITEMS));
   const quietUntil = useRef(0);
   // What has arrived and is not announced yet.
   const [gained, setGained] = useState<{ cards: Pack[]; items: ItemPackView[] }>({ cards: [], items: [] });
-  const [shown, setShown] = useState<typeof gained | null>(null);
-  const [open, setOpen] = useState(false);
+  const [shown, setShown] = useState<(typeof gained & { id: number }) | null>(null);
 
   useEffect(() => {
     if (!cards) return;
@@ -112,9 +124,10 @@ export function PackToaster() {
     write(seenCards.current);
     // The recount of old work brings many at once and says so in one message (the bell).
     if (rulesJustChanged(since, "plaza.packs-rules")) quietUntil.current = Date.now() + RECOUNT_QUIET_MS;
-    if (Date.now() < quietUntil.current) return void queries.invalidateQueries({ queryKey: ITEM_PACKS_KEY });
-    if (fresh.length === 0) return;
-    setGained((now) => ({ ...now, cards: [...now.cards, ...fresh] }));
+    const quiet = Date.now() < quietUntil.current;
+    if (!quiet && fresh.length === 0) return;
+    if (!quiet) setGained((now) => ({ ...now, cards: [...now.cards, ...fresh] }));
+    setAsking(true);
     // What paid a card pack often paid item packs too: look now, not in five minutes.
     void queries.invalidateQueries({ queryKey: ITEM_PACKS_KEY });
   }, [cards, since, queries]);
@@ -130,9 +143,8 @@ export function PackToaster() {
   useEffect(() => {
     if (isFetching || gained.cards.length + gained.items.length === 0) return;
     const id = setTimeout(() => {
-      setShown(gained);
+      setShown((now) => ({ ...gained, id: (now?.id ?? 0) + 1 }));
       setGained({ cards: [], items: [] });
-      setOpen(true);
     }, GATHER_MS);
     return () => clearTimeout(id);
   }, [gained, isFetching]);
@@ -143,26 +155,29 @@ export function PackToaster() {
   const both = card !== undefined && item !== undefined;
   return (
     <Toast.Provider swipeDirection="right" duration={10_000}>
-      <Toast.Root open={open} onOpenChange={setOpen} className={TOAST_ROOT_CLASS} data-testid="pack-toast">
-        <span className="flex shrink-0 gap-1" aria-hidden>
-          {card && <PackMini kind={card.kind} category={card.category} className="w-8!" />}
-          {item && <ItemPackMini kind={item.kind} className="w-8!" />}
-        </span>
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <Toast.Title className="text-14 font-semibold text-accent-primary">{words?.title}</Toast.Title>
-          <Toast.Description className="text-14 text-secondary">{words?.text}</Toast.Description>
-        </div>
-        <Toast.Action altText="Open your packs" asChild>
-          <Button asChild size="sm">
-            <Link
-              to={href(both ? "/collection" : card ? "/collection/open" : "/collection/shop?tab=packs")}
-              onClick={() => setOpen(false)}
-            >
-              {both ? "See them" : "Open"}
-            </Link>
-          </Button>
-        </Toast.Action>
-      </Toast.Root>
+      {shown && (
+        <StackToast
+          key={shown.id}
+          onGone={() => setShown((now) => (now?.id === shown.id ? null : now))}
+          data-testid="pack-toast"
+        >
+          <span className="flex shrink-0 gap-1" aria-hidden>
+            {card && <PackMini kind={card.kind} category={card.category} className="w-8!" />}
+            {item && <ItemPackMini kind={item.kind} className="w-8!" />}
+          </span>
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <Toast.Title className="text-14 font-semibold text-accent-primary">{words?.title}</Toast.Title>
+            <Toast.Description className="text-14 text-secondary">{words?.text}</Toast.Description>
+          </div>
+          <Toast.Action altText="Open your packs" asChild>
+            <Button asChild size="sm">
+              <Link to={href(both ? "/collection" : card ? "/collection/open" : "/collection/shop?tab=packs")}>
+                {both ? "See them" : "Open"}
+              </Link>
+            </Button>
+          </Toast.Action>
+        </StackToast>
+      )}
       <ToastStackViewport order={1} />
     </Toast.Provider>
   );

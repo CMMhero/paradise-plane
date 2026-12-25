@@ -79,6 +79,8 @@ export type PetPose = {
   hang: number;
   /** Its head thrown back to the night, 0..1 (the wolf). */
   howl: number;
+  /** Fussed over once too often, 0..1 through it: the alpaca spits. */
+  spit: number;
   /** Melted by the warmth, 0..1. */
   melt: number;
   /** The snake's body, x and y per link from its head back. */

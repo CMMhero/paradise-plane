@@ -50,18 +50,6 @@ export const MORE_RUNS: Record<MoreArrival, number> = {
   curtain: 1300,
   weld: 1250,
 };
-export const MORE_FREE_AT: Record<MoreArrival, number> = {
-  pipe: 0.86,
-  crane: 0.6,
-  blueprint: 0.62,
-  gunungan: 0.66,
-  balloons: 0.7,
-  glitch: 0.72,
-  whirlwind: 0.68,
-  ice: 0.54,
-  curtain: 0.62,
-  weld: 0.64,
-};
 
 // ---------------------------------------------------------------------------------------------
 // The figure

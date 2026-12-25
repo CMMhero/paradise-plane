@@ -5,6 +5,7 @@ import { useHostLobbyTools, type HostLobbyTools, type HostSticky } from "../../h
 import { safeHref } from "../../lib/safe-href";
 import { celShade } from "./cel";
 import { rgba, shade } from "./room-art-kit";
+import { facesAway } from "./desk-side";
 import { PAD } from "./room-art-stickies";
 import { padKey, padLook, stickyMotion } from "./stickies";
 import { onCanvas } from "./wardrobe";
@@ -78,13 +79,21 @@ export const drawStickyPad: NonNullable<ObjectHandler["draw"]> = (ctx, o, now) =
   const { w, h } = PAD;
   // The fold's size along each edge, and how far its tip lifts off the pad.
   const fold = motion.curl * Math.min(w, h) * 0.78;
-  const lift = motion.curl * 1.4 + motion.wave;
+  // Upside down for us on a desk whose sitter faces us; what lifts still lifts up the screen.
+  const back = facesAway(o);
+  const up = back ? -1 : 1;
+  const lift = (motion.curl * 1.4 + motion.wave) * up;
   // The corner where the fold starts on the right edge and on the bottom edge.
   const rx = sx + w;
   const ry = sy + h - fold;
   const bx = sx + w - fold;
-  const by = sy + h - motion.wave * 0.3;
+  const by = sy + h - motion.wave * 0.3 * up;
 
+  ctx.save();
+  if (back) {
+    ctx.translate(sx * 2 + w, sy * 2 + h);
+    ctx.rotate(Math.PI);
+  }
   if (fold > 0.3) {
     // The shadow the curl casts into the corner it uncovers.
     ctx.fillStyle = `rgba(0,0,0,${0.12 + motion.curl * 0.1})`;
@@ -103,7 +112,7 @@ export const drawStickyPad: NonNullable<ObjectHandler["draw"]> = (ctx, o, now) =
   ctx.lineTo(sx + w, sy);
   ctx.lineTo(rx, fold > 0.3 ? ry : sy + h);
   if (fold > 0.3) ctx.lineTo(bx, by);
-  ctx.lineTo(sx, sy + h - motion.wave * 0.3);
+  ctx.lineTo(sx, sy + h - motion.wave * 0.3 * up);
   ctx.closePath();
   ctx.fill();
 
@@ -120,7 +129,7 @@ export const drawStickyPad: NonNullable<ObjectHandler["draw"]> = (ctx, o, now) =
   ctx.quadraticCurveTo(sx + 4, sy + 5.3, sx + w * 0.62, sy + 5.9);
   ctx.stroke();
 
-  if (fold <= 0.3) return;
+  if (fold <= 0.3) return ctx.restore();
   // The curl: the sheet's underside folded back over it, its tip lifted towards the middle.
   const tipX = rx - fold * 1.05;
   const tipY = sy + h - fold * 1.05 - lift;
@@ -135,6 +144,7 @@ export const drawStickyPad: NonNullable<ObjectHandler["draw"]> = (ctx, o, now) =
   ctx.strokeStyle = rgba(shade(look.paper, -0.3), 0.45);
   ctx.lineWidth = 0.3;
   ctx.stroke();
+  ctx.restore();
 };
 
 // ---------------------------------------------------------------------------------------------

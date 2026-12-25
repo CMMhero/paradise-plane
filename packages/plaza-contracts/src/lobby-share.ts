@@ -99,7 +99,7 @@ export type ShareScreenDef = {
 };
 
 /**
- * Every share screen. The meeting room's wall display; the training room's big TV (also its
+ * Every share screen. The meeting rooms' wall displays; the training room's big TV (also its
  * watch-together TV), which takes more viewers at a lower default bitrate because the room seats
  * 24 and holds 40. The mesh means every viewer is one more upload and one more encoder on the
  * presenter's machine, so 12 is about what an office laptop keeps up with (docs/screen-share.md).
@@ -108,7 +108,22 @@ export const SHARE_SCREENS: readonly ShareScreenDef[] = [
   {
     room: "meeting",
     object: "screen",
-    idle: "Meeting room",
+    idle: "Flange",
+    maxViewers: SHARE_MAX_VIEWERS,
+    autoBitrate: SHARE_QUALITY_INFO.auto.maxBitrate,
+  },
+  // v2.48: the two rooms beside it, each with a share of its own.
+  {
+    room: "meeting-valve",
+    object: "screen",
+    idle: "Valve",
+    maxViewers: SHARE_MAX_VIEWERS,
+    autoBitrate: SHARE_QUALITY_INFO.auto.maxBitrate,
+  },
+  {
+    room: "meeting-pipe",
+    object: "screen",
+    idle: "Pipe",
     maxViewers: SHARE_MAX_VIEWERS,
     autoBitrate: SHARE_QUALITY_INFO.auto.maxBitrate,
   },

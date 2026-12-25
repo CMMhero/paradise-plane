@@ -636,6 +636,7 @@ function AwardTile({
           caption={achievementCaption(achievement)}
           state={held ? "owned" : "locked"}
           stateLabel={held ? "Earned" : undefined}
+          unlock={achievement.description}
           onOpen={onOpen}
           tip={tip}
         />

@@ -1,6 +1,8 @@
 import {
+  blocksUnderfoot,
   clampToWalk,
   facingOfStep,
+  forFeet,
   isBlocked,
   roomById,
   type LobbyFacing,
@@ -25,7 +27,7 @@ import { smoothstep } from "./procedural";
  * jump straight to any moment without replaying the past, and a segment always starts exactly
  * where the previous one ended. Waypoints come from the room's roam zones and nap spots, never
  * inside a block, a door or a seat; the walk between two waypoints goes straight when that line
- * is clear of blocks, else through one or two corners of the blocks in the way.
+ * is clear of blocks, else the shortest way by the corners of the blocks in between.
  *
  * pets-motion.ts turns the plan into a moving body (which way it points, where its feet are). What a
  * pet does with people (turning to someone, following a dog lover, a heart when patted)
@@ -111,14 +113,14 @@ const cushion = (x: number, y: number): PetSpot => ({ x, y, kind: "cushion" });
 
 /** Rooms with pets. A room missing here has none. Coordinates are lobby units (see lobby-rooms.ts). */
 export const PET_AREAS: Partial<Record<LobbyRoomId, RoomPetArea>> = {
-  // The reception lobby (v2.35): round the front of the desk, the open floor and the waiting rug.
+  // The reception lobby (v2.35): between the shop and the front of the desk, the open floor and the waiting rug.
   hallway: {
     roam: [
-      { x: 300, y: 330, w: 520, h: 200 },
+      { x: 460, y: 330, w: 360, h: 200 },
       { x: 1120, y: 190, w: 280, h: 110 },
       { x: 1556, y: 330, w: 90, h: 300 },
     ],
-    naps: [cushion(420, 470), { x: 1356, y: 532, kind: "rug" }],
+    naps: [cushion(490, 506), { x: 1356, y: 532, kind: "rug" }],
   },
   lounge: {
     roam: [
@@ -157,23 +159,23 @@ export const PET_AREAS: Partial<Record<LobbyRoomId, RoomPetArea>> = {
   },
   garden: {
     roam: [
+      { x: 600, y: 120, w: 340, h: 190 },
       { x: 100, y: 300, w: 440, h: 130 },
       { x: 100, y: 570, w: 440, h: 170 },
       { x: 960, y: 570, w: 290, h: 170 },
       { x: 960, y: 380, w: 260, h: 150 },
       { x: 500, y: 670, w: 500, h: 90 },
-      { x: 600, y: 120, w: 340, h: 190 },
     ],
     naps: [
       { x: 280, y: 292, kind: "grass" },
       { x: 1064, y: 178, kind: "grass" },
-      { x: 1344, y: 520, kind: "grass" },
+      { x: 1290, y: 540, kind: "grass" },
     ],
   },
   office: {
     roam: [
       { x: 80, y: 660, w: 900, h: 180 },
-      { x: 980, y: 216, w: 400, h: 60 },
+      { x: 700, y: 180, w: 370, h: 180 },
       { x: 604, y: 230, w: 32, h: 560 },
       { x: 70, y: 260, w: 150, h: 260 },
     ],
@@ -188,7 +190,8 @@ export const PET_AREAS: Partial<Record<LobbyRoomId, RoomPetArea>> = {
       { x: 60, y: 250, w: 220, h: 500 },
       { x: 1320, y: 290, w: 200, h: 370 },
     ],
-    naps: [cushion(340, 920), cushion(1360, 640)],
+    // The second beside the pallets, out of the forklift's lane.
+    naps: [cushion(340, 920), cushion(1470, 574)],
   },
 };
 
@@ -351,12 +354,12 @@ export function rand(seed: number, k: number, salt: number): number {
 
 const grow = (b: WalkBlock, by: number): WalkBlock => ({ x: b.x - by, y: b.y - by, w: b.w + by * 2, h: b.h + by * 2 });
 
-/** The room's blocks grown by the pet clearance: what a pet's centre keeps out of. */
+/** The room's solids as they are under its paws, grown by the pet clearance: what a pet's place keeps out of. */
 const grownBlocks = new WeakMap<LobbyRoomDef, WalkBlock[]>();
 function petBlocks(room: LobbyRoomDef): WalkBlock[] {
   let blocks = grownBlocks.get(room);
   if (!blocks) {
-    blocks = (room.blocks ?? []).map((block) => grow(block, PET_CLEARANCE));
+    blocks = blocksUnderfoot(room).map((block) => grow(block, PET_CLEARANCE));
     grownBlocks.set(room, blocks);
   }
   return blocks;
@@ -366,26 +369,17 @@ const inRect = (r: Rect, p: Point) => p.x > r.x && p.x < r.x + r.w && p.y > r.y 
 
 /** Whether the segment a-b passes through the inside of `r` (touching an edge is fine). Liang-Barsky. */
 function segmentHits(r: Rect, a: Point, b: Point): boolean {
+  const x1 = r.x + r.w;
+  const y1 = r.y + r.h;
+  if ((a.x <= r.x && b.x <= r.x) || (a.x >= x1 && b.x >= x1)) return false;
+  if ((a.y <= r.y && b.y <= r.y) || (a.y >= y1 && b.y >= y1)) return false;
   const dx = b.x - a.x;
   const dy = b.y - a.y;
-  let t0 = 0;
-  let t1 = 1;
-  const edges: [number, number][] = [
-    [-dx, a.x - r.x],
-    [dx, r.x + r.w - a.x],
-    [-dy, a.y - r.y],
-    [dy, r.y + r.h - a.y],
-  ];
-  for (const [p, q] of edges) {
-    if (p === 0) {
-      if (q <= 0) return false;
-      continue;
-    }
-    const t = q / p;
-    if (p < 0) t0 = Math.max(t0, t);
-    else t1 = Math.min(t1, t);
-    if (t0 >= t1) return false;
-  }
+  // When it is between the left and right edge, and between the top and bottom one.
+  const [u, v] = [(r.x - a.x) / dx, (x1 - a.x) / dx];
+  const [m, n] = [(r.y - a.y) / dy, (y1 - a.y) / dy];
+  const t0 = Math.max(0, dx === 0 ? 0 : Math.min(u, v), dy === 0 ? 0 : Math.min(m, n));
+  const t1 = Math.min(1, dx === 0 ? 1 : Math.max(u, v), dy === 0 ? 1 : Math.max(m, n));
   return t1 - t0 > 1e-6;
 }
 
@@ -413,8 +407,8 @@ const cornerCache = new WeakMap<LobbyRoomDef, Point[]>();
 function corners(room: LobbyRoomDef): Point[] {
   let points = cornerCache.get(room);
   if (!points) {
-    const out = PET_CLEARANCE + 4;
-    points = (room.blocks ?? [])
+    const out = PET_CLEARANCE + 5;
+    points = blocksUnderfoot(room)
       .flatMap((b) => [
         { x: b.x - out, y: b.y - out },
         { x: b.x + b.w + out, y: b.y - out },
@@ -437,32 +431,55 @@ const pathLength = (points: readonly Point[]) => {
   return sum;
 };
 
+/** Which of the corners see each other, worked out the first time a walk asks. */
+const linkCache = new WeakMap<LobbyRoomDef, (readonly number[] | undefined)[]>();
+function linksOf(room: LobbyRoomDef, i: number): readonly number[] {
+  let links = linkCache.get(room);
+  if (!links) linkCache.set(room, (links = []));
+  return (links[i] ??= corners(room).flatMap((p, j) => (j !== i && clearLine(room, corners(room)[i]!, p) ? [j] : [])));
+}
+
 /**
- * A walk from `a` to `b` round the room's blocks: straight, else through the corner (or pair of
- * corners) that makes it shortest. `routed` is false only when no such walk exists, in which case
- * the pet goes straight and `stepMotion`-style sliding is not attempted (the tests keep the rooms
- * free of that case).
+ * The shortest walk from `a` to `b` round the room's blocks, by their corners. A nap on a sofa starts or
+ * ends inside the sofa's own block, which then does not count. `routed` is false only when there is no way,
+ * in which case the pet goes straight (the tests keep the rooms free of that case).
  */
 export function routeBetween(room: LobbyRoomDef, a: Point, b: Point): { points: Point[]; routed: boolean } {
-  if (clearLine(room, a, b)) return { points: [a, b], routed: true };
+  const around = petBlocks(room);
+  const inside = (p: Point) => around.some((block) => inRect(block, p));
+  const hop = inside(a) || inside(b);
+  const blocks = hop ? around.filter((block) => !inRect(block, a) && !inRect(block, b)) : around;
+  const clear = (p: Point, q: Point) => !blocks.some((block) => segmentHits(block, p, q));
+  if (clear(a, b)) return { points: [a, b], routed: true };
   const vias = corners(room);
-  let best: Point[] | null = null;
-  let bestLength = Infinity;
-  const consider = (points: Point[]) => {
-    const length = pathLength(points);
-    if (length < bestLength) {
-      best = points;
-      bestLength = length;
+  const cost = vias.map((v) => (clear(a, v) ? Math.hypot(v.x - a.x, v.y - a.y) : Infinity));
+  const from = vias.map(() => -1);
+  const done = vias.map(() => false);
+  let last = -1;
+  let best = Infinity;
+  for (;;) {
+    let i = -1;
+    for (let j = 0; j < vias.length; j++) if (!done[j] && cost[j]! < (i < 0 ? best : cost[i]!)) i = j;
+    if (i < 0) break;
+    done[i] = true;
+    const v = vias[i]!;
+    const whole = cost[i]! + Math.hypot(b.x - v.x, b.y - v.y);
+    if (whole < best && clear(v, b)) {
+      best = whole;
+      last = i;
     }
-  };
-  for (const v of vias) if (clearLine(room, a, v) && clearLine(room, v, b)) consider([a, v, b]);
-  if (!best) {
-    for (const v of vias) {
-      if (!clearLine(room, a, v)) continue;
-      for (const w of vias) if (w !== v && clearLine(room, v, w) && clearLine(room, w, b)) consider([a, v, w, b]);
+    for (const j of linksOf(room, i)) {
+      const next = cost[i]! + Math.hypot(vias[j]!.x - v.x, vias[j]!.y - v.y);
+      if (next < cost[j]!) {
+        cost[j] = next;
+        from[j] = i;
+      }
     }
   }
-  return best ? { points: best, routed: true } : { points: [a, b], routed: false };
+  if (last < 0) return { points: [a, b], routed: false };
+  const points = [b];
+  for (let i = last; i >= 0; i = from[i]!) points.unshift(vias[i]!);
+  return { points: [a, ...points], routed: true };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -846,8 +863,9 @@ export function stateInPlan(plan: SegmentPlan, t: number, out: PetState = create
   return out;
 }
 
-/** The last two plans built per pet: a plan lasts a whole segment, and its first moments blend from the one before. */
+/** The last plans built per pet: a plan lasts a whole segment, and a move blends from the ones around it. */
 const plans = new Map<string, SegmentPlan[]>();
+const KEPT_PLANS = 5;
 
 /** The plan of segment `k`, built once and kept while the pet is in it or the next. */
 export function planOf(pet: RoomPet, k: number): SegmentPlan {
@@ -858,9 +876,9 @@ export function planOf(pet: RoomPet, k: number): SegmentPlan {
   }
   for (const plan of kept) if (plan.k === k) return plan;
   const plan = planSegment(pet, k);
-  // Drop the older of the two.
-  if (kept.length < 2) kept.push(plan);
-  else kept[kept[0]!.k < kept[1]!.k ? 0 : 1] = plan;
+  // The oldest goes.
+  if (kept.length >= KEPT_PLANS) kept.shift();
+  kept.push(plan);
   return plan;
 }
 
@@ -885,7 +903,7 @@ export function restingSpot(pet: RoomPet): { at: Point; pose: PetPose } {
 /** Whether `p` is somewhere a pet may stand at all: on the floor and out of every block. For tests and the layer. */
 export function petMayStand(room: LobbyRoomDef, p: Point): boolean {
   const c = clampToWalk(room, p);
-  return Math.abs(c.x - p.x) < 1e-9 && Math.abs(c.y - p.y) < 1e-9 && !isBlocked(room, p);
+  return Math.abs(c.x - p.x) < 1e-9 && Math.abs(c.y - p.y) < 1e-9 && !isBlocked(forFeet(room), p);
 }
 
 /** Whether `p` keeps the pet clearance from every block (stricter than `petMayStand`). */

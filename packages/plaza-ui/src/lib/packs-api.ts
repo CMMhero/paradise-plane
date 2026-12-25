@@ -40,7 +40,7 @@ async function call<T>(path: string, init: RequestInit, parse: (body: unknown) =
 export const fetchItemPacks = () => call("/packs/me", { method: "GET" }, (b) => ItemPacksMe.parse(b));
 
 export function useItemPacks(enabled = true) {
-  return useQuery({ queryKey: ITEM_PACKS_KEY, queryFn: fetchItemPacks, enabled });
+  return useQuery({ queryKey: ITEM_PACKS_KEY, queryFn: fetchItemPacks, enabled, staleTime: 10_000 });
 }
 
 /** Puts today on the viewer's visit card. Call when somebody uses Plaza, not from a timer. Safe to repeat. */

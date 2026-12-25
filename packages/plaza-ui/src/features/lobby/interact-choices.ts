@@ -1,4 +1,4 @@
-import { objectKind } from "@plaza/contracts";
+import { picksOf } from "./vacuum";
 import { glyphArt, targetDistance, type GlyphArt, type InteractTarget } from "./interact-targets";
 
 /** One thing the held action button offers. */
@@ -42,7 +42,7 @@ export function holdChoices(args: {
   const people: HoldChoice[] = [];
   for (const target of sorted) {
     if (target.kind === "person" && ++hellos > HELLOS) continue;
-    const picks = target.kind === "object" ? objectKind(target.object.kind).choices : undefined;
+    const picks = target.kind === "object" ? picksOf(target.object) : undefined;
     if (picks) {
       // Straight to the drink: one row each.
       for (const { id, label, emoji } of picks)

@@ -1,5 +1,7 @@
-import { roomById, LobbyRoomId, shareScreenDef, shareViewerCap, type RoomObject } from "@plaza/contracts";
+import { shareScreenDef, shareViewerCap, type RoomObject } from "@plaza/contracts";
 import { shareController } from "./share";
+import { drawIdleScreen } from "./screen-idle";
+import { playFrame } from "./world-play";
 import { allShares, shareRoom, shareYou } from "./share-store";
 
 /**
@@ -10,8 +12,7 @@ import { allShares, shareRoom, shareYou } from "./share-store";
  * into the screen every frame, with a glass sheen, a LIVE badge and the presenter's name. Only
  * people in the meeting room ever hold the stream, so nobody elsewhere can see the picture. Someone
  * in the room who is not watching sees the LIVE card without a picture. With nobody presenting it
- * shows the idle screen (`SHARE_SCREENS` `idle`): the room's name and the next hour on this
- * device's clock. The training room's big TV draws through `drawShareLive` and `drawShareIdle`
+ * shows the bouncing mark and `SHARE_SCREENS` `idle` and that nothing is shared yet. The training room's big TV draws through `drawShareLive` and `drawShareIdle`
  * (training-tv.tsx) onto its glass.
  */
 
@@ -68,13 +69,8 @@ function frameOf(stream: MediaStream | null, now: number): HTMLCanvasElement | n
   return current.ready ? canvas : null;
 }
 
-/** "15:00": the next full hour on this device's clock. */
-export function nextHour(now: number): string {
-  const date = new Date(now);
-  date.setMinutes(0, 0, 0);
-  date.setHours(date.getHours() + 1);
-  return `${String(date.getHours()).padStart(2, "0")}:00`;
-}
+/** Under the name of a screen nobody uses. */
+const IDLE_LINE = "Nothing shared yet";
 
 function sheen(ctx: CanvasRenderingContext2D, object: RoomObject) {
   // One hard-edged glint band, not a soft wash.
@@ -114,53 +110,27 @@ function caption(ctx: CanvasRenderingContext2D, object: RoomObject, text: string
 export const liveShareOn = (object: string) =>
   allShares().find((heard) => heard.state.object === object && heard.state.sid)?.state ?? null;
 
-/** "14:05" on this device's clock. */
-export const clockText = (now: number) => {
-  const date = new Date(now);
-  return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
-};
-
 /**
- * The idle screen: `title`, then the room's name and the next hour. Lets go of the frame copy.
- * With `clock` the time is drawn large in between (the training TV).
+ * Nobody presents: the mark bounces over the glass (screen-idle.ts), with one quiet line along the bottom that
+ * says what the screen is for and that it is free. Lets go of the frame copy.
  */
 export function drawShareIdle(
   ctx: CanvasRenderingContext2D,
   object: Pick<RoomObject, "x" | "y" | "w" | "h">,
   now: number,
   title: string,
-  clock = false,
 ) {
   samplerFor(null);
-  const room = LobbyRoomId.safeParse(shareRoom());
-  const name = room.success ? roomById(room.data).name : "Meeting Room";
   ctx.save();
   ctx.beginPath();
   ctx.rect(object.x, object.y, object.w, object.h);
   ctx.clip();
-  ctx.fillStyle = "#0f172a";
-  ctx.fillRect(object.x, object.y, object.w, object.h);
+  drawIdleScreen(ctx, object, now, playFrame()?.reducedMotion ?? false);
   ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  const cx = object.x + object.w / 2;
-  if (clock) {
-    ctx.fillStyle = "#94a3b8";
-    ctx.font = `600 ${Math.max(7, object.h * 0.12)}px system-ui, sans-serif`;
-    ctx.fillText(title, cx, object.y + object.h * 0.2, object.w * 0.9);
-    ctx.fillStyle = "#f1f5f9";
-    ctx.font = `700 ${Math.max(10, object.h * 0.34)}px system-ui, sans-serif`;
-    ctx.fillText(clockText(now), cx, object.y + object.h * 0.5, object.w * 0.9);
-    ctx.fillStyle = "#94a3b8";
-    ctx.font = `${Math.max(7, object.h * 0.11)}px system-ui, sans-serif`;
-    ctx.fillText(`Next session ${nextHour(now)}`, cx, object.y + object.h * 0.8, object.w * 0.92);
-  } else {
-    ctx.fillStyle = "#e2e8f0";
-    ctx.font = `600 ${Math.max(8, object.h * 0.2)}px system-ui, sans-serif`;
-    ctx.fillText(title, cx, object.y + object.h * 0.38, object.w * 0.9);
-    ctx.fillStyle = "#94a3b8";
-    ctx.font = `${Math.max(7, object.h * 0.12)}px system-ui, sans-serif`;
-    ctx.fillText(`${name} · next ${nextHour(now)}`, cx, object.y + object.h * 0.66, object.w * 0.9);
-  }
+  ctx.textBaseline = "alphabetic";
+  ctx.fillStyle = "#7f8da3";
+  ctx.font = `600 ${Math.max(5, object.h * 0.075)}px system-ui, sans-serif`;
+  ctx.fillText(`${title} · ${IDLE_LINE}`, object.x + object.w / 2, object.y + object.h * 0.95, object.w * 0.92);
   sheen(ctx, object as RoomObject);
   ctx.restore();
 }
@@ -173,7 +143,7 @@ export function noPictureText(
 ): string {
   if (state.paused) return "Paused";
   if (state.viewers.length >= cap && !(you && state.viewers.includes(you))) return `Screen full: ${cap} watching`;
-  return "🖥️ Open the screen to watch";
+  return "Open the screen to watch";
 }
 
 /** A live share on `object`'s rectangle: the picture, or a card, then the LIVE badge and who presents. */

@@ -252,10 +252,11 @@
 }
 .pz-card.pz-card--line {
   padding: calc(var(--pz-frame-w) + var(--pz-gap, 0.75rem));
+  border-radius: calc(var(--pz-inner) + var(--pz-gap, 0.75rem) + var(--pz-frame-w));
   background: none;
   animation: none;
 }
-.pz-line {
+.pz-card > .pz-line {
   position: absolute;
   inset: 0;
   overflow: clip;
@@ -298,6 +299,39 @@
 @keyframes pz-line-turn {
   to {
     rotate: 1turn;
+  }
+}
+
+/*
+ * The worn background behind the app itself (2.48), for the person who wears it. One layer the host puts behind its
+ * panels: it does not scroll, so scrolling repaints nothing, and a wash of the surface colour quiets it. Text never
+ * stands on it, only on the opaque panels in front. Still on touch screens (battery) and under reduced motion.
+ */
+.pz-app-bg {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  contain: strict;
+  pointer-events: none;
+  background: var(--bg-canvas);
+}
+.pz-app-bg > * {
+  position: absolute;
+  inset: 0;
+  border-radius: 0;
+}
+.pz-app-bg > .pz-app-wash {
+  background: color-mix(in srgb, var(--bg-canvas) 38%, transparent);
+}
+@media (pointer: coarse) {
+  .pz-app-bg > .pz-bg::before,
+  .pz-app-bg > .pz-bg::after {
+    animation-play-state: paused;
+  }
+}
+@media print {
+  .pz-app-bg {
+    display: none;
   }
 }
 

@@ -46,7 +46,7 @@ function perforated(p: Paint, x0: number, x1: number, y0: number, y1: number) {
 }
 
 /** A vertical glass pane from `y0` to `y1` at `x` (seen end on from above: a thin strip with posts). */
-function glassSide(p: Paint, x: number, y0: number, y1: number) {
+export function glassSide(p: Paint, x: number, y0: number, y1: number) {
   p.box(x, y0, 10, y1 - y0, "rgba(190,225,245,0.35)", 2);
   p.rect(x + 1, y0, 2, y1 - y0, "rgba(255,255,255,0.55)");
   for (let y = y0; y <= y1; y += 120) p.box(x - 1, Math.min(y, y1 - 6), 12, 6, STEEL, 1.5);
@@ -104,7 +104,7 @@ export function paintServerRoom(p: Paint, room: LobbyRoomDef) {
   p.glow(620, 540, 400, LED_BLUE, 0.18, 0.6);
 
   // Outside the glass: the operator's desk and a bin.
-  operatorDesk(p, 56, 496, 170, 558);
+  operatorDesk(p, 56, 496, 170);
   bin(p, 214, 660, 26, 32, "#5b636e");
   // Front glass last of the floor things, so it stands in front of the aisle tiles.
   glassFront(p, SERVER_CAGE.x, SERVER_CAGE.right, SERVER_CAGE.frontY + 6);

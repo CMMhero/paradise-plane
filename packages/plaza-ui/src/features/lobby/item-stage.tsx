@@ -4,6 +4,7 @@ import { Button } from "../../components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "../../components/ui/toggle-group";
 import { arrivalMs, type Coming } from "./arrival-fx";
 import { withPart } from "./avatar-parts";
+import { isAnimated, moveWords, TRIGGER_WORDS, triggersOf, type Trigger } from "./live-moves";
 import { LookStage, type StageFocus } from "./look-stage";
 import { PetPreview, type PetMode } from "./pet-preview";
 
@@ -154,22 +155,28 @@ function Pet({ field, value, avatar, controls, asked }: ItemStageProps) {
   );
 }
 
-/** An aura, a bubble, a gadget in the hand or something to wear: you, standing there with it. */
+/** An aura, a bubble, a gadget in the hand or something to wear: you, standing there with it, and what it does by itself. */
 function Worn({ field, value, avatar, controls, asked }: ItemStageProps) {
   const gadget = field === "gadget";
   const talk = field === "chat_bubble";
+  const moves = isAnimated(field, value) ? triggersOf(field, value) : null;
+  const [one, setOne] = useState<Trigger | null>(null);
   const [said, setSaid] = useState(0);
   const focus: StageFocus = talk ? "talk" : FACE_PARTS.has(field) ? "head" : "all";
   return (
-    <div className={box} data-item-stage={field} data-playing={talk ? "talk" : "stand"}>
+    <div className={box} data-item-stage={field} data-playing={talk ? "talk" : moves ? (one ?? "moves") : "stand"}>
       <div className={stage}>
         <LookStage
           avatar={gadget ? avatar : withPart(avatar, field, value)}
           photo={null}
           focus={focus}
-          play={talk ? { what: "talk", id: `${value}:${said}`, once: true } : null}
+          play={
+            talk
+              ? { what: "talk", id: `${value}:${said}`, once: true }
+              : moves && { what: "moves", id: `${value}:${said}`, once: controls, moves: one ? [one] : moves }
+          }
           note={null}
-          bare={!controls || talk}
+          bare={!controls || talk || moves !== null}
           holding={gadget ? (value as InventoryItemId) : null}
           asked={asked}
         />
@@ -180,6 +187,26 @@ function Worn({ field, value, avatar, controls, asked }: ItemStageProps) {
             Say it again
           </Button>
         </div>
+      )}
+      {controls && moves && (
+        <>
+          <p className="shrink-0 text-center text-12 text-secondary">{moveWords(field, value)}</p>
+          <div className={bar} role="group" aria-label="Play a move">
+            {moves.map((move) => (
+              <Button
+                key={move}
+                variant="secondary"
+                className={press}
+                onClick={() => {
+                  setOne(move);
+                  setSaid(said + 1);
+                }}
+              >
+                {TRIGGER_WORDS[move]}
+              </Button>
+            ))}
+          </div>
+        </>
       )}
     </div>
   );

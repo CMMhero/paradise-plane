@@ -364,28 +364,6 @@ export function picnicTable(p: Paint, x: number, y: number, w: number, h: number
   p.box(x, y + h - 1.4, w, 4.6, under(wood, 0.28), [0, 0, 2, 2]);
 }
 
-/** A round glass patio table on a steel leg, with a potted herb. */
-export function glassTable(p: Paint, x: number, y: number) {
-  p.contact(x, y + 28, 15, 4, 0.28);
-  p.ellipse(x, y + 26, 10, 3.4, IRON);
-  p.box(x - 1.8, y + 8, 3.6, 18, "#7b848e", 1);
-  p.ellipse(x, y + 2.4, 23, 16.5, "#6d8f99");
-  p.ellipse(x, y, 23, 16.5, "#a9d3dc");
-  p.ellipse(x, y, 20.6, 14.4, "#c4e4ea");
-  p.clip(
-    (c) => c.ellipse(x, y, 20.6, 14.4, 0, 0, Math.PI * 2),
-    () => glint(p, x - 21, y - 15, 42, 30, 0.4),
-  );
-  p.box(x - 4.4, y - 5, 8.8, 7.4, under("#f6f3ec"), [1, 1, 3, 3]);
-  p.box(x - 4.4, y - 5, 6, 7.2, "#f6f3ec", [1, 1, 2, 3]);
-  for (const [dx, dy, r, colour] of [
-    [-3, -7, 3.6, "#3f9159"],
-    [3, -7, 3.6, "#2f7a4b"],
-    [0, -10, 4, "#55a967"],
-  ] as const)
-    p.ellipse(x + dx, y + dy, r, r * 0.86, colour);
-}
-
 // ---------------------------------------------------------------------------------------------
 // Lamps
 // ---------------------------------------------------------------------------------------------

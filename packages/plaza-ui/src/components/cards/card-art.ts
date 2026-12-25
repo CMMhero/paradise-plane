@@ -1,4 +1,4 @@
-import { cardArtFile } from "@plaza/contracts";
+import { cardArtFile, packArtFile } from "@plaza/contracts";
 import { apiUrl, DEFAULT_API_BASE } from "../../lib/api-client";
 
 /** The pictures' widths: the full one, and the small one (`apps/server/scripts/cards-thumbs.mjs`). */
@@ -28,3 +28,9 @@ export const cardArtSources = (file: string) => ({
   src: cardArtUrl(file),
   srcSet: `${cardThumbUrl(file)} ${CARD_THUMB_W}w, ${cardArtUrl(file)} ${CARD_ART_W}w`,
 });
+
+/** A pack's painted cover: 560 x 1022, or its own tighter crop at 184 x 336; null while there is none. */
+export function packArtUrl(name: string, small = false): string | null {
+  const file = packArtFile(name, small);
+  return file && address(`/public/cards/packs/${file}`);
+}

@@ -1,15 +1,17 @@
 /*
- * The back every Plaza card shares: a flange seen from its face over a batik kawung field, printed in metal on red and
- * near-black, the same turned upside down but for the mark. It is the first thing anybody sees of a card, and it is
- * the same for every rarity. The ground is flat colour (two pseudo elements); the line work is one shared file used as
- * a mask (scripts/gen-card-back.py), so light moves over the lines and nothing else.
+ * The back every Plaza card shares, made to be known across a room: one bolted ring, bigger than its own frame, with the
+ * mark in the hub. Red, near-black and one metal; the same turned upside down but for the mark, and the same for every
+ * rarity. The colours are plain CSS; the metal is one tiny shared mask (scripts/gen-card-back.py), so light moves over
+ * the metal and nothing else.
  */
 .cbk {
-  --cbk-ink: #17110f;
-  --cbk-panel: #1b1311;
-  --cbk-a: #8c0f16;
-  --cbk-b: #c8161d;
-  --cbk-metal: linear-gradient(115deg, #c9a869, #f3dfb0 34%, #c39f5c 52%, #ecd49c 72%, #b58f4d);
+  --cbk-ink: #150c0d;
+  --cbk-panel: #231718;
+  --cbk-a: #df1c27;
+  --cbk-a2: #a30c15;
+  --cbk-b: #e3202a;
+  --cbk-b2: #a90d16;
+  --cbk-metal: linear-gradient(135deg, #b98a3a, #ffe9ae 28%, #c8973f 50%, #fff0c4 74%, #a87a2e);
   position: absolute;
   inset: 0;
   z-index: 0;
@@ -19,87 +21,112 @@
   container-type: inline-size;
   background: var(--cbk-ink);
 }
+/* The field: waves running out from the ring, as in struck steel. */
 .cbk-ground {
   position: absolute;
-  inset: 3.41% 4.76%;
-  border-radius: 3.2cqw;
-  background: var(--cbk-a);
+  inset: 4.3% 6%;
+  overflow: hidden;
+  border-radius: 3.8cqw;
+  background:
+    radial-gradient(circle at 50% 50%, transparent 0 47cqw, rgb(0 0 0 / 0.42) 47.4cqw, transparent 56cqw),
+    repeating-radial-gradient(
+      circle at 50% 50%,
+      transparent 0 5.4cqw,
+      color-mix(in srgb, var(--cbk-a2) 80%, black) 5.7cqw 10.6cqw,
+      transparent 10.9cqw
+    ),
+    linear-gradient(180deg, var(--cbk-a), var(--cbk-a2));
 }
-.cbk-ground::before {
+/* The ring and its hub, over the frame. */
+.cbk::before {
   content: "";
   position: absolute;
-  inset: 2.7% 3.86%;
-  border-radius: 1.9cqw;
-  background: var(--cbk-panel);
+  left: 50%;
+  top: 50%;
+  width: 94cqw;
+  aspect-ratio: 1;
+  z-index: 1;
+  border-radius: 50%;
+  translate: -50% -50%;
+  background:
+    radial-gradient(
+      closest-side,
+      transparent 57%,
+      rgb(0 0 0 / 0.6) 58.4%,
+      transparent 70%,
+      transparent 86%,
+      rgb(255 255 255 / 0.13) 95%,
+      transparent 97.6%
+    ),
+    radial-gradient(closest-side, transparent 57.6%, var(--cbk-panel) 58%, var(--cbk-ink) 97.4%, transparent 98%),
+    radial-gradient(circle at 50% 36%, var(--cbk-b), var(--cbk-b2) 62%);
+  -webkit-mask: radial-gradient(closest-side, #000 96%, transparent 96.8%);
+  mask: radial-gradient(closest-side, #000 96%, transparent 96.8%);
 }
 /* The cut edge of the board: a hairline of light, so the dark border does not melt into a dark stage. */
 .cbk::after {
   content: "";
   position: absolute;
   inset: 0;
+  z-index: 4;
   border-radius: inherit;
   box-shadow: inset 0 0 0 max(1px, 0.35cqw) rgb(255 255 255 / 0.2);
-}
-/* The flange: flat rings, their edges under the printed circles. */
-.cbk-ground::after {
-  content: "";
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 76cqw;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  translate: -50% -50%;
-  background: radial-gradient(closest-side, var(--cbk-b) 0 41%, var(--cbk-panel) 41.4% 73%, var(--cbk-a) 73.4% 100%);
 }
 .cbk-lines {
   position: absolute;
   inset: 0;
+  z-index: 2;
   background:
-    linear-gradient(105deg, transparent 40%, rgb(255 252 240 / 0.95) 50%, transparent 60%) calc(var(--px, 0.5) * 100%)
+    linear-gradient(105deg, transparent 40%, rgb(255 253 244 / 0.95) 50%, transparent 60%) calc(var(--px, 0.5) * 100%)
       0 / 300% 100%,
     var(--cbk-metal);
-  -webkit-mask: url("./card-back-lines.svg") 0 0 / 100% 100% no-repeat;
-  mask: url("./card-back-lines.svg") 0 0 / 100% 100% no-repeat;
+  -webkit-mask: url("./card-back-metal.svg") 0 0 / 100% 100% no-repeat;
+  mask: url("./card-back-metal.svg") 0 0 / 100% 100% no-repeat;
 }
 .cbk-mark {
   position: absolute;
+  z-index: 3;
   left: 50%;
-  top: 49.7%;
-  width: 20.6cqw;
+  top: 49.6%;
+  width: 33cqw;
   height: auto;
   translate: -50% -50%;
   color: #fff;
-}
-/* In the book's pockets and in rows the fine lines would only blur: a bolder, simpler plate. */
-@container (max-width: 128px) {
-  .cbk-lines {
-    -webkit-mask-image: url("./card-back-lines-small.svg");
-    mask-image: url("./card-back-lines-small.svg");
-  }
+  filter: drop-shadow(0 0.9cqw 0 rgb(0 0 0 / 0.32));
 }
 
-/* Item cards: the same plate in steel, each pack kind on its own colour and with its own sign. */
+/* Item cards: the same ring in steel, each pack kind in its own colour and with its own sign. */
 .cbk[data-kind="wardrobe"],
 .cbk[data-kind="gadget"],
 .cbk[data-kind="style"] {
   --cbk-metal: linear-gradient(115deg, #b9c2cf, #f4f7fb 34%, #a9b4c3 52%, #e3e9f1 72%, #9aa6b6);
 }
+.cbk[data-kind] .cbk-mark {
+  top: 50%;
+  width: 46cqw;
+  filter: none;
+}
 .cbk[data-kind="wardrobe"] {
-  --cbk-ink: #1d0c17;
-  --cbk-panel: #230f1c;
-  --cbk-a: #7a1f55;
-  --cbk-b: #b5336f;
+  --cbk-ink: #1a0a14;
+  --cbk-panel: #2b1322;
+  --cbk-a: #d4408a;
+  --cbk-a2: #7a1f55;
+  --cbk-b: #d4408a;
+  --cbk-b2: #7a1f55;
 }
 .cbk[data-kind="gadget"] {
-  --cbk-ink: #071a1d;
-  --cbk-panel: #0a2125;
-  --cbk-a: #0f5a61;
-  --cbk-b: #16858c;
+  --cbk-ink: #06171a;
+  --cbk-panel: #0e2a2f;
+  --cbk-a: #1fa7ae;
+  --cbk-a2: #0b5a61;
+  --cbk-b: #1fa7ae;
+  --cbk-b2: #0b5a61;
 }
 .cbk[data-kind="style"] {
-  --cbk-ink: #1e1206;
-  --cbk-panel: #25170a;
-  --cbk-a: #8f4a0e;
-  --cbk-b: #c46a12;
+  --cbk-ink: #1a0f05;
+  --cbk-panel: #2d1c0c;
+  --cbk-a: #f08a1f;
+  --cbk-a2: #8f4a0e;
+  --cbk-b: #f08a1f;
+  --cbk-b2: #8f4a0e;
 }

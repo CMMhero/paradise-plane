@@ -1,4 +1,5 @@
 import type { RoomObject } from "@plaza/contracts";
+import { facesAway } from "./desk-side";
 
 /**
  * Named points on the props, for the hands and eyes that go to them (act-things.ts, touch.ts). Shares of the
@@ -20,6 +21,7 @@ const ANCHORS: Readonly<Record<string, Row>> = {
   "toggle:lights": { hand: [0.5, 0.6] },
   "toggle:blinds": { hand: [0.95, 0.4], to: [0.95, 1.5] },
   "toggle:fan": { hand: [0.5, 0.75], look: [0.5, 0.3] },
+  umbrella: { hand: [0.5, 0.64], look: [0.5, 0.2] },
   aquarium: { hand: [0.6, 0.03], look: [0.5, 0.5] },
   "prop:fishtank": { hand: [0.6, 0.03], look: [0.5, 0.5] },
   "prop:deskphone": { hand: [0.35, 0.3] },
@@ -32,6 +34,14 @@ const ANCHORS: Readonly<Record<string, Row>> = {
   "prop:filecabinet": { hand: [0.5, 0.3], take: [0.5, 0.42] },
   "prop:reception": { hand: [0.525, 0.66] },
   "prop:directory": { hand: [0.2, 0.32], from: [0.2, 0.32], to: [0.7, 0.86] },
+  "prop:cashier": { hand: [0.3, 0.8] },
+  "prop:gokiosk": { hand: [0.3, 0.4], from: [0.25, 0.35], to: [0.75, 0.6] },
+  "prop:levelchart": { hand: [0.2, 0.7], from: [0.2, 0.7], to: [0.8, 0.4] },
+  "prop:saplab": { hand: [0.2, 0.4], from: [0.2, 0.4], to: [0.8, 0.6] },
+  "prop:displaytablet": { hand: [0.3, 0.5], from: [0.2, 0.5], to: [0.8, 0.6] },
+  "prop:staffwall": { look: [0.5, 0.5] },
+  "prop:seasonposter": { look: [0.5, 0.45] },
+  "prop:trophyshelf": { look: [0.4, 0.4] },
   "prop:mailbox": { hand: [0.5, 0.35], take: [0.5, 0.45] },
   "prop:painting": { look: [0.5, 0.5] },
   "prop:wallcalendar": { hand: [0.2, 0.5], from: [0.2, 0.5], to: [0.8, 0.8] },
@@ -104,7 +114,8 @@ export function anchor(
 ): { x: number; y: number } {
   const row = rowOf(o);
   const [u, v] = row?.[name] ?? row?.hand ?? row?.look ?? TOP;
-  out.x = o.x + o.w * u;
+  // Turned to a sitter who faces us, its left is on our right.
+  out.x = o.x + o.w * (facesAway(o) ? 1 - u : u);
   out.y = o.y + o.h * v;
   return out;
 }

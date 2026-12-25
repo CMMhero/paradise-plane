@@ -1,4 +1,4 @@
-import { MessageSquare, UserRound, Video, VideoOff } from "lucide-react";
+import { Backpack, MessageSquare, Shirt, UserRound, Video, VideoOff } from "lucide-react";
 import { useState } from "react";
 import { Button } from "../../components/ui/button";
 import { useFeatures } from "../../hooks/use-features";
@@ -33,22 +33,53 @@ type Props = {
  * - View profile opens their profile in a popup over the room (`ProfilePopup`), so nobody leaves
  *   the lobby to look; the popup links on to the full page. Shown only while `profiles` is on.
  *   Closing the popup puts focus back on the button and leaves the card open.
+ * - On yourself, Inventory and Look open those panels.
  */
 export function PersonActions({ sub, name, variant, self = false, onDone }: Props) {
   const [viewing, setViewing] = useState(false);
   const profiles = useFeatures().isOn("profiles");
-  const { onMessagePerson, camera } = useLobbyMessaging();
+  const { onMessagePerson, camera, yours } = useLobbyMessaging();
+  const mine = self ? (yours ?? null) : null;
   // The card has it among what you do together.
   const watch = variant === "row" && !self ? (camera?.(sub) ?? null) : null;
   const message = self ? null : onMessagePerson;
-  if (!profiles && !message && !watch) return null;
+  if (!profiles && !message && !watch && !mine) return null;
   const card = variant === "card";
 
   return (
     <div
       data-person-actions
-      className={cn(card ? "grid gap-1.5" : "contents", card && (profiles && message ? "grid-cols-2" : "grid-cols-1"))}
+      className={cn(
+        card ? "grid gap-1.5" : "contents",
+        card && ((profiles && message) || mine ? "grid-cols-2" : "grid-cols-1"),
+      )}
     >
+      {mine && (
+        <>
+          <Button
+            variant={card ? "default" : "outline"}
+            className={ACTION_BUTTON}
+            onClick={() => {
+              mine.inventory();
+              onDone?.();
+            }}
+          >
+            <Backpack aria-hidden />
+            <span>Inventory</span>
+          </Button>
+          <Button
+            variant={card ? "default" : "outline"}
+            className={ACTION_BUTTON}
+            onClick={() => {
+              mine.look();
+              onDone?.();
+            }}
+          >
+            <Shirt aria-hidden />
+            <span>Look</span>
+          </Button>
+        </>
+      )}
       {message && (
         <Button
           variant={card ? "default" : "outline"}
@@ -66,7 +97,7 @@ export function PersonActions({ sub, name, variant, self = false, onDone }: Prop
       {profiles && (
         <Button
           variant="outline"
-          className={ACTION_BUTTON}
+          className={cn(ACTION_BUTTON, card && mine && "col-span-2")}
           aria-label={`View ${name}'s profile`}
           aria-haspopup="dialog"
           onClick={() => setViewing(true)}

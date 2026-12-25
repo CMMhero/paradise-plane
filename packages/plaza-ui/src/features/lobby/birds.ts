@@ -1,4 +1,6 @@
-import { celOval } from "./cel";
+import { stamp, stamping, steps } from "./critter-stamps";
+import { drawSongbird, type SongbirdView } from "./garden-art";
+import { softOval } from "./light-cast";
 import { hashSeed, rand } from "./pets";
 import { gaze, window01 } from "./pets-rig";
 import { clamp, clamp01, lerp, smoothstep } from "./procedural";
@@ -248,107 +250,76 @@ export function birdGoal(i: number, now: number, fed: boolean, p: BirdPose): Bir
 // ---------------------------------------------------------------------------------------------
 // Drawing
 
-const COLOURS: readonly (readonly [string, string, string])[] = [
-  ["#8a6a4a", "#d9c7a3", "#5c4630"],
-  ["#7a8a96", "#c8553d", "#4c5a66"],
-  ["#4b7fc4", "#f2d85a", "#2e4f82"],
-  ["#8a6a4a", "#d9c7a3", "#5c4630"],
-  ["#6e6a63", "#e9e4d8", "#3f3c37"],
-  ["#4b7fc4", "#f2d85a", "#2e4f82"],
-];
-const BILL = "#f2a93b";
-const INK = "#1d1a1c";
-
-const oval = (ctx: Ctx, x: number, y: number, rx: number, ry: number, colour: string, rot = 0) => {
-  ctx.fillStyle = colour;
-  ctx.beginPath();
-  ctx.ellipse(x, y, Math.max(0.05, rx), Math.max(0.05, ry), rot, 0, TAU);
-  ctx.fill();
+const BIRD_BOX = { x: -14, y: -13, w: 24, h: 24 } as const;
+const view: SongbirdView = {
+  air: 0,
+  beat: 0,
+  flap: 0,
+  fan: 0,
+  bank: 0,
+  slope: 0,
+  flick: 0,
+  squash: 0,
+  fluff: 0,
+  look: 0,
+  peck: 0,
+  alert: 0,
+  shut: false,
+  legs: 0,
+  feet: 0,
 };
-
-/** A wing from the shoulder: up on the way up, fingers trailing the wrist. `reach` is how far it spreads. */
-function wing(ctx: Ctx, x: number, y: number, up: number, late: number, reach: number, colour: string) {
-  ctx.fillStyle = colour;
-  const wristX = x - 0.6;
-  const wristY = y - up * 3.6 * reach;
-  const tipX = x - 3.4;
-  const tipY = y - (up * 3.6 + late * 4) * reach;
-  ctx.beginPath();
-  ctx.moveTo(x + 1.5, y);
-  ctx.quadraticCurveTo(wristX + 1.8, wristY - up * 0.6, tipX, tipY);
-  ctx.quadraticCurveTo(x - 2.6, lerp(y, wristY, 0.35), x - 2.1, y + 0.3);
-  ctx.closePath();
-  ctx.fill();
-}
 
 /** One bird, by `alpha`. */
 export function drawBird(ctx: Ctx, p: BirdPose, i: number, anim: number, alpha: number) {
   const a = alpha * p.shown;
   if (a <= 0.01) return;
-  const [body, belly, wingColour] = COLOURS[i % COLOURS.length]!;
   // Turning round it narrows instead of flipping.
   const dir = p.face >= 0 ? 1 : -1;
   const wide = 0.42 + 0.58 * Math.abs(p.face);
   const air = p.fly;
+  const v = view;
   ctx.save();
-  ctx.lineCap = "round";
   if (p.height < 30) {
-    ctx.globalAlpha = a * (1 - p.height / 30) * 0.2;
-    oval(ctx, p.x, p.y + p.height + 0.3, 3.2 - p.hop * 0.25, 1, "#0a0a16");
+    ctx.globalAlpha = a * (1 - p.height / 30);
+    softOval(ctx, p.x, p.y + p.height + 0.3, 3.4 - p.hop * 0.25, 1.1, 0.22);
   }
   ctx.globalAlpha = a;
-  ctx.translate(p.x, p.y - p.hop);
+  v.legs = lerp(3.5 - p.crouch * 0.9, 2.6, air);
+  ctx.translate(p.x, p.y - p.hop - v.legs + p.crouch * 0.2);
   ctx.scale(dir * wide, 1);
-  const squash = p.crouch;
-  const puff = 1 + p.fluff * 0.16;
-  const legs = lerp(1.5 - squash * 1, 0.9, air);
-  // Feet: on the perch, tucked in flight, thrown forward to land.
-  if (air < 0.6 || p.feet > 0.1) {
-    ctx.strokeStyle = "#5a4632";
-    ctx.lineWidth = 0.7;
-    ctx.beginPath();
-    const ahead = air * p.feet * 1.6;
-    ctx.moveTo(-0.7, -legs - 0.6);
-    ctx.lineTo(-0.9 + ahead, air * p.feet * 0.6);
-    ctx.moveTo(0.9, -legs - 0.6);
-    ctx.lineTo(1 + ahead, air * p.feet * 0.6);
-    ctx.stroke();
-  }
-  ctx.translate(0, -legs - 1.6 + squash * 0.4);
+  v.air = air;
+  v.beat = p.beat;
+  v.flap = p.flap;
+  v.bank = p.bank;
+  v.squash = p.crouch;
+  v.fluff = p.fluff;
+  v.look = p.look * (1 - air);
+  v.peck = p.peck;
+  v.alert = p.alert;
+  v.feet = p.feet;
   // Sitting, a bird stands at a slant; flying it lies along its way, nose up to climb and to brake.
-  const slope = lerp(-0.2 - p.alert * 0.4 + p.peck * 0.75 + squash * 0.12, -p.pitch * 0.9, air);
-  ctx.rotate(slope);
-  const down = Math.sin(p.beat);
-  const late = Math.sin(p.beat - 0.9);
-  const up = p.flap * down + (1 - p.flap) * 0.22;
-  const lag = p.flap * late + (1 - p.flap) * 0.12;
-  if (air > 0.05) wing(ctx, 0.3, -0.7, up + p.bank * 0.35, lag + p.bank * 0.35, air, body);
-  // Tail: a slim fan, spread to brake, flicked after a hop.
-  const flick = p.hop * 0.25 + p.crouch * 0.5 + (anim > 0 ? window01(anim % 3_100, 0, 260, 90) * 0.7 : 0);
-  const fan = 0.7 + air * p.feet * 1.1;
-  ctx.fillStyle = wingColour;
-  ctx.beginPath();
-  ctx.moveTo(-2, -0.7);
-  ctx.lineTo(-6.2, -fan * 0.6 + 0.3 - flick * (1 - air));
-  ctx.lineTo(-6.1, fan * 0.6 + 0.7 - flick * (1 - air));
-  ctx.lineTo(-2, 0.9);
-  ctx.fill();
-  celOval(ctx, 0, 0, lerp(3.4, 3.7, air) * puff, lerp(2.5, 1.9, air) * puff * (1 - squash * 0.08), body);
-  oval(ctx, 0.8, 0.8, 2.1 * puff, 1.3 * puff, belly);
-  if (air < 0.95) {
-    ctx.globalAlpha = a * (1 - air);
-    oval(ctx, -0.9, -0.4 + p.fluff * 0.3, 2.4, 1.35 * puff, wingColour, 0.12);
-    ctx.globalAlpha = a;
-  }
-  if (air > 0.05) wing(ctx, 0.4, -0.2, up - p.bank * 0.35, lag - p.bank * 0.35, air, wingColour);
-  // The head keeps level whatever the body does, and jabs down to peck.
-  ctx.rotate(-slope * 0.8);
-  const hx = lerp(2.7, 3.5, air) + p.peck * 1.3;
-  const hy = lerp(-2.7 - p.alert * 1.3 + squash * 0.5 + p.fluff * 0.5, -0.9, air) + p.peck * 2.6;
-  const look = p.look * (1 - air);
-  oval(ctx, hx, hy, 1.95, 1.9, body);
-  oval(ctx, hx + 2 - Math.abs(look) * 0.7, hy + 0.3 + p.peck * 0.5, 1.05, 0.5, BILL, p.peck * 0.6);
-  const shut = anim > 0 && (anim + i * 911) % 2_900 < 110;
-  oval(ctx, hx + 0.75 - look * 0.75, hy - 0.4, 0.5, shut ? 0.12 : 0.5, INK);
+  v.slope = lerp(-0.26 - p.alert * 0.34 + p.peck * 0.72 + p.crouch * 0.14, -p.pitch * 0.9, air);
+  // The tail is flicked after a hop, spread to brake.
+  v.flick = p.hop * 0.3 + p.crouch * 0.6 + (anim > 0 ? window01(anim % 3_100, 0, 260, 90) * 0.8 : 0);
+  v.fan = 0.1 + air * (0.25 + p.feet * 0.9);
+  v.shut = anim > 0 && (anim + i * 911) % 2_900 < 110;
+  if (stamping(ctx)) {
+    // In steps: slope and head by eye, the wings' beat in twelve.
+    v.slope = steps(v.slope, 14);
+    v.flick = steps(v.flick, 4);
+    v.fluff = steps(v.fluff, 3);
+    v.squash = steps(v.squash, 3);
+    v.look = steps(v.look, 3);
+    v.peck = steps(v.peck, 5);
+    v.alert = steps(v.alert, 3);
+    v.air = steps(v.air, 5);
+    v.legs = steps(v.legs, 3);
+    v.fan = v.air > 0 ? steps(v.fan, 4) : 0.1;
+    v.feet = v.air > 0 ? steps(v.feet, 3) : 0;
+    v.bank = v.air > 0 ? steps(v.bank, 4) : 0;
+    v.flap = v.air > 0 ? steps(v.flap, 3) : 0;
+    v.beat = v.air > 0 ? (Math.round(((v.beat % TAU) / TAU) * 12) % 12) * (TAU / 12) : 0;
+    stamp(ctx, `bird ${i} ${Object.values(v).join()}`, BIRD_BOX, (c) => drawSongbird(c, i, v));
+  } else drawSongbird(ctx, i, v);
   ctx.restore();
 }

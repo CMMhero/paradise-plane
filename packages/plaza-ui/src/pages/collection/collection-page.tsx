@@ -1,7 +1,7 @@
 import type { CollectionMe, PutEquip } from "@plaza/contracts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { IdCard, Layers, Shirt, Trophy, type LucideIcon } from "lucide-react";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
@@ -11,9 +11,9 @@ import { Tabs, TabsContent } from "../../components/ui/tabs";
 import { Hint } from "../../components/ui/tooltip";
 import { Tabs as TabsPrimitive } from "radix-ui";
 import { useMe } from "../../hooks/use-me";
-import { useShowcase } from "../../features/lobby/showcase-api";
-import { useCardsMe, useDailyPack } from "../../lib/cards-api";
-import { useItemPacks } from "../../lib/packs-api";
+import { useEmbedded } from "../../features/lobby/apps/embedded";
+import { scrollToTopOf } from "../../lib/scroll-to-top-of";
+import { useCardsMe } from "../../lib/cards-api";
 import { COLLECTION_ME_KEY, CollectionApiError, putEquip, useCollectionMe } from "../../lib/collection-api";
 import { BOOK_TABS, tabCount, tabFromParam, tabName, type BookTab } from "./book-pages";
 import { AwardsBook, CharacterBook, ProfileBook } from "./book-sections";
@@ -46,12 +46,6 @@ const MARK_ICON: Record<BookTab, LucideIcon> = { cards: Layers, awards: Trophy, 
 export function CollectionPage() {
   const me = useMe();
   const collection = useCollectionMe();
-  // Asked for together with the collection, not once it has arrived: the packs, the cards and the showcase draw
-  // from these a moment later.
-  useCardsMe();
-  useItemPacks();
-  useDailyPack();
-  useShowcase();
   return (
     <div className="flex flex-col gap-4">
       {collection.isPending && <HubSkeleton />}
@@ -106,6 +100,13 @@ export function CollectionHub({ data, name }: { data: CollectionMe; name: string
   const hubRef = useRef<HTMLDivElement>(null);
   const mode = useMeasuredBookMode(hubRef);
   const narrow = mode === "single";
+  // In the lobby's panel a thing that opens one bookmark (the trophy shelf) goes to the book, past the packs.
+  const embedded = useEmbedded() !== null;
+  const bookRef = useRef<HTMLDivElement>(null);
+  const [toBook] = useState(embedded && requested !== null);
+  useEffect(() => {
+    if (toBook) scrollToTopOf(bookRef.current);
+  }, [toBook]);
   // The book's cover is the card book's cover, so every bookmark opens the same binder.
   const cardsMe = useCardsMe().data;
   const cover = cardsMe?.cover ?? "bara";
@@ -173,7 +174,7 @@ export function CollectionHub({ data, name }: { data: CollectionMe; name: string
             >
               {/* One book: the bookmarks stick out of its right edge (along its top on a phone); each panel lays its
               tools over the book and its pages inside it (the panel is display: contents in the frame's grid). */}
-              <div className="cb-frame tcg-root" data-cover={cover} data-testid="collection-book">
+              <div ref={bookRef} className="cb-frame tcg-root" data-cover={cover} data-testid="collection-book">
                 <TabsPrimitive.List aria-label="Collection" className="cb-marks">
                   {BOOK_TABS.map((entry) => {
                     const Icon = MARK_ICON[entry.key];
