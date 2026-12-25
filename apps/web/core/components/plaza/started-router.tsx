@@ -13,17 +13,14 @@
  */
 
 import type { ComponentProps, ReactNode } from "react";
-import { Suspense, useLayoutEffect, useState } from "react";
+import { Suspense, useSyncExternalStore } from "react";
 import { RouterProvider } from "react-router";
 
 type Router = ComponentProps<typeof RouterProvider>["router"];
 
 export function StartedRouter({ router, fallback }: { router: Router; fallback: ReactNode }) {
-  const [ready, setReady] = useState(router.state.initialized);
-  useLayoutEffect(() => {
-    if (router.state.initialized) return setReady(true);
-    return router.subscribe((state) => state.initialized && setReady(true));
-  }, [router]);
+  const isReady = () => router.state.initialized;
+  const ready = useSyncExternalStore((changed) => router.subscribe(changed), isReady, isReady);
   if (!ready) return fallback;
   return (
     <Suspense fallback={fallback}>
