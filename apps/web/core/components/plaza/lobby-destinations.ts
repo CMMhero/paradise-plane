@@ -44,7 +44,7 @@ export type TLobbyDestination = {
   keywords?: readonly string[];
   icon?: TIcon;
   /** Plaza's lobby panel that shows the same thing. */
-  panel?: "inbox" | "wiki" | "links" | "stickies" | "announcements";
+  panel?: "inbox" | "wiki" | "links" | "stickies" | "announcements" | "screen";
   /** Its group starts folded: a long list of departments would push the rest out of sight. */
   folded?: boolean;
   /** Another app at Space's address: it cannot open in the page window. */
@@ -102,6 +102,7 @@ export function lobbyDestinations(input: TLobbyDestinationInput): TLobbyDestinat
       group: t("workspace_settings.settings.applications.internal_apps"),
       href: app.url,
       detail: app.description ?? null,
+      panel: "screen",
     });
 
   const account = t("profile_settings");
