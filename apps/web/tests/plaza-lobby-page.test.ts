@@ -20,6 +20,7 @@ const asRoutes = (entries: readonly RouteConfigEntry[]): RouteObject[] =>
 
 const Frame = () => null;
 const Outside = () => null;
+const lazyFrame = () => ({ Component: async () => Frame });
 let routes: RouteObject[] = [];
 let shown: RouteObject[] = [];
 const ids = (path: string) => matchRoutes(shown, path)?.map(({ route }) => route.id) ?? [];
@@ -88,12 +89,11 @@ describe("lobbyPageRoutes", () => {
   });
 
   it("loads a page again in the next window, and leaves Space's own routes alone", async () => {
-    const lazy = () => ({ Component: async () => Frame });
-    const page = { id: "(all)/kpi/page", path: "kpi", lazy: lazy() };
-    const layout = { id: "(all)/kpi/layout", lazy: lazy(), children: [page] };
+    const page = { id: "(all)/kpi/page", path: "kpi", lazy: lazyFrame() };
+    const layout = { id: "(all)/kpi/layout", lazy: lazyFrame(), children: [page] };
     const frame = { id: "(all)/[workspaceSlug]/(projects)/layout", children: [layout] };
     const space = [frame] as RouteObject[];
-    for (let opened = 0; opened < 2; opened += 1) {
+    const drawn = async () => {
       const router = createMemoryRouter(lobbyPageRoutes(space, { page: Frame, settings: Frame }, Outside), {
         initialEntries: ["/kpi"],
       });
@@ -101,9 +101,10 @@ describe("lobbyPageRoutes", () => {
         await new Promise<void>((done) => {
           router.subscribe((state) => state.initialized && done());
         });
-      expect(router.state.matches.map(({ route }) => !!route.element)).toEqual([true, true, true]);
-      router.dispose();
-    }
+      return router.state.matches.map(({ route }) => !!route.element);
+    };
+    expect(await drawn()).toEqual([true, true, true]);
+    expect(await drawn()).toEqual([true, true, true]);
     expect(layout.lazy.Component).toBeTypeOf("function");
     expect(page.lazy.Component).toBeTypeOf("function");
   });
