@@ -19,6 +19,7 @@ const asRoutes = (entries: readonly RouteConfigEntry[]): RouteObject[] =>
   })) as RouteObject[];
 
 const Frame = () => null;
+const Outside = () => null;
 let routes: RouteObject[] = [];
 let shown: RouteObject[] = [];
 const ids = (path: string) => matchRoutes(shown, path)?.map(({ route }) => route.id) ?? [];
@@ -26,8 +27,9 @@ const ids = (path: string) => matchRoutes(shown, path)?.map(({ route }) => route
 beforeAll(async () => {
   Object.assign(globalThis, { __reactRouterAppDirectory: `${process.cwd()}/app` });
   const { coreRoutes } = await import("@/app/routes/core");
-  routes = asRoutes(coreRoutes);
-  shown = lobbyPageRoutes(routes, { page: Frame, settings: Frame }, Frame);
+  // The framework puts the app's own shell round the route file.
+  routes = [{ id: "root", path: "", children: asRoutes(coreRoutes) }];
+  shown = lobbyPageRoutes(routes, { page: Frame, settings: Frame }, Outside);
 });
 
 describe("lobbyPageRoutes", () => {
@@ -53,7 +55,7 @@ describe("lobbyPageRoutes", () => {
     "/acme/analytics",
   ])("shows %s", (path) => {
     const matched = ids(path);
-    expect(matched).not.toContain("lobby-outside");
+    expect(matchRoutes(shown, path)?.at(-1)?.route.Component).not.toBe(Outside);
     expect(matched.at(-1)).toMatch(/^(\(all\)|routes\/redirects)\//);
   });
 
@@ -65,11 +67,12 @@ describe("lobbyPageRoutes", () => {
         if (route.children) walk(route.children);
       });
     walk(shown);
+    expect(all).not.toContain("root");
     expect(all).not.toContain("(all)/layout");
     expect(all).not.toContain("(all)/[workspaceSlug]/layout");
-    expect(all.filter((id) => /plaza|sign-up|accounts|onboarding/.test(id))).toEqual([]);
-    for (const path of ["/acme/plaza/lobby", "/acme/plaza/standby", "/sign-up", "/god-mode/general"])
-      expect(ids(path)).toEqual(["lobby-outside"]);
+    expect(all.filter((id) => /plaza/.test(id))).toEqual([]);
+    for (const path of ["/acme/plaza/lobby", "/acme/plaza/standby", "/sign-up", "/create-workspace", "/god-mode"])
+      expect(matchRoutes(shown, path)?.at(-1)?.route.Component, path).toBe(Outside);
   });
 
   it("still knows the frames of the route file by name", () => {

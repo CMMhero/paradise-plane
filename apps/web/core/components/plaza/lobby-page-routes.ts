@@ -15,7 +15,7 @@ import type { RouteObject } from "react-router";
 
 const WORKSPACE = "(all)/[workspaceSlug]";
 /** Wrappers that already run around the lobby: their pages move up a level. */
-const OPENED = new Set(["(all)/layout", `${WORKSPACE}/layout`]);
+const OPENED = new Set(["root", "(all)/layout", `${WORKSPACE}/layout`]);
 /** Layouts that only draw the app's frame, and the plain frame that takes their place. */
 export const FRAMES = {
   [`${WORKSPACE}/(projects)/layout`]: "page",
@@ -26,7 +26,9 @@ export type TLobbyFrame = (typeof FRAMES)[keyof typeof FRAMES];
 
 const isPlaza = (id: string) =>
   id.startsWith(`${WORKSPACE}/(projects)/plaza/`) || id.startsWith(`${WORKSPACE}/(layar-penuh)/`);
-const isRedirect = (id: string) => id.startsWith("routes/redirects/");
+/** Old addresses of a workspace page. The others are sign-in and invitations. */
+const isRedirect = ({ id, path }: RouteObject) =>
+  !!id?.startsWith("routes/redirects/") && !!path?.startsWith(":workspaceSlug/");
 
 /** The routes a page window may show; anything else falls through to `Outside`. */
 export function lobbyPageRoutes(
@@ -43,9 +45,18 @@ export function lobbyPageRoutes(
         const Component = frames[FRAMES[id as keyof typeof FRAMES]];
         return [{ id, Component, children: walk(route.children ?? [], true) }];
       }
-      if (!framed && !isRedirect(id)) return [];
+      if (!framed && !isRedirect(route)) {
+        if (route.children) return walk(route.children, false);
+        // Sign-in, invitations and the like: named here, or `:workspaceSlug` would take them for a workspace.
+        const named = route.path && route.path !== "*" && !route.path.startsWith(":workspaceSlug");
+        return named ? [{ id, path: route.path, Component: Outside }] : [];
+      }
       if (route.index || !route.children) return [route];
       return [{ ...route, children: walk(route.children, framed) }];
     });
-  return [...walk(routes, false), { id: "lobby-outside", path: "*", Component: Outside }];
+  return [
+    ...walk(routes, false),
+    { id: "lobby-god-mode", path: "god-mode/*", Component: Outside },
+    { id: "lobby-outside", path: "*", Component: Outside },
+  ];
 }
