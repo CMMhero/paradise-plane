@@ -5,8 +5,8 @@
  */
 
 import type { MutableRefObject } from "react";
-import { useSyncExternalStore } from "react";
 import { observer } from "mobx-react";
+import { useNarrowerThan } from "@plane/hooks";
 import type {
   GroupByColumnTypes,
   IGroupByColumn,
@@ -72,18 +72,7 @@ export interface IKanBan {
 }
 
 /** Sama dengan batas `md` Tailwind: di bawahnya papan dipakai dengan satu jari. */
-const KUERI_SEMPIT = "(max-width: 767px)";
-const subscribeSempit = (callback: () => void) => {
-  const mql = window.matchMedia(KUERI_SEMPIT);
-  mql.addEventListener("change", callback);
-  return () => mql.removeEventListener("change", callback);
-};
-const useLayarSempit = () =>
-  useSyncExternalStore(
-    subscribeSempit,
-    () => window.matchMedia(KUERI_SEMPIT).matches,
-    () => false
-  );
+const useLayarSempit = () => useNarrowerThan(768);
 
 export const KanBan = observer(function KanBan(props: IKanBan) {
   const {

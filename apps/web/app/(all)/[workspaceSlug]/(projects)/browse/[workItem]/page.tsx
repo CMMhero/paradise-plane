@@ -6,6 +6,7 @@
 
 import { useEffect } from "react";
 import { observer } from "mobx-react";
+import { useNarrowerThan } from "@plane/hooks";
 import { useTheme } from "next-themes";
 import useSWR from "swr";
 // plane imports
@@ -54,7 +55,7 @@ export const IssueDetailsPage = observer(function IssueDetailsPage({ params }: R
     issue: { getIssueById },
   } = useIssueDetail();
   const { getProjectById, getProjectByIdentifier } = useProject();
-  const { toggleIssueDetailSidebar, issueDetailSidebarCollapsed } = useAppTheme();
+  const { toggleIssueDetailSidebar } = useAppTheme();
 
   const [projectIdentifier, sequence_id] = workItem.split("-");
 
@@ -82,19 +83,11 @@ export const IssueDetailsPage = observer(function IssueDetailsPage({ params }: R
     issue?.is_epic ? EIssueServiceType.EPICS : EIssueServiceType.ISSUES
   );
 
+  // Closed on a phone (it covers the work item) and open beside it otherwise; crossing the width resets it.
+  const isNarrow = useNarrowerThan(768);
   useEffect(() => {
-    const handleToggleIssueDetailSidebar = () => {
-      if (window && window.innerWidth < 768) {
-        toggleIssueDetailSidebar(true);
-      }
-      if (window && issueDetailSidebarCollapsed && window.innerWidth >= 768) {
-        toggleIssueDetailSidebar(false);
-      }
-    };
-    window.addEventListener("resize", handleToggleIssueDetailSidebar);
-    handleToggleIssueDetailSidebar();
-    return () => window.removeEventListener("resize", handleToggleIssueDetailSidebar);
-  }, [issueDetailSidebarCollapsed, toggleIssueDetailSidebar]);
+    toggleIssueDetailSidebar(isNarrow);
+  }, [isNarrow, toggleIssueDetailSidebar]);
 
   useEffect(() => {
     if (data?.is_intake) {

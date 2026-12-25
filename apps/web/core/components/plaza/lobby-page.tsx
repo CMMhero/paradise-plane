@@ -29,6 +29,7 @@ import {
   useRouteError,
 } from "react-router";
 import { ExternalLink } from "lucide-react";
+import { AppWindowContext } from "@plane/hooks";
 import { useTranslation } from "@plane/i18n";
 import { getButtonStyling } from "@plane/propel/button";
 // components
@@ -223,13 +224,34 @@ export function LobbyPage({ href, onPage }: TLobbyPageProps) {
     void router.navigate(pathOf(link));
   };
 
+  // The page lays itself out for this window, not for the screen (see useAppWindowWidth).
+  const [width, setWidth] = useState<number | null>(null);
+  const frame = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = frame.current;
+    if (!el) return;
+    setWidth(Math.round(el.getBoundingClientRect().width));
+    const sizes = new ResizeObserver(([entry]) => setWidth(Math.round(entry.contentRect.width)));
+    sizes.observe(el);
+    return () => sizes.disconnect();
+  }, []);
+
   if (!router) return null;
   return (
     // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- only catches the clicks of links inside
-    <div className="size-full" onClick={onClick}>
-      <Detached>
-        <RouterProvider router={router} />
-      </Detached>
+    <div
+      ref={frame}
+      data-app-window
+      className="size-full"
+      // `contain`: what a page fixes to the screen stays inside its window.
+      style={{ containerName: "app-window", containerType: "inline-size", contain: "layout" }}
+      onClick={onClick}
+    >
+      <AppWindowContext.Provider value={width}>
+        <Detached>
+          <RouterProvider router={router} />
+        </Detached>
+      </AppWindowContext.Provider>
     </div>
   );
 }

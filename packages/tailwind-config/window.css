@@ -1,0 +1,108 @@
+/* Paradise: ukuran jendela, bukan ukuran layar.
+   Di lobby Plaza sebuah halaman tinggal di panel samping (`data-app-window`) yang jauh lebih
+   sempit daripada layarnya. `md:` bawaan bertanya ke layar, jadi halaman di panel 480px di
+   monitor lebar memakai tata letak desktop dan berdesakan. Di sini `sm:` sampai `2xl:` dan
+   `max-*:` bertanya ke jendelanya kalau ada, dan ke layar kalau tidak. Kelas di komponen
+   tidak berubah. Menu dan dialog dipasang di <body>, jadi tetap mengikuti layar.
+
+   Salinan yang sama ada di Plaza (packages/plaza-ui/src/window.css); ubah keduanya. */
+@custom-variant sm {
+  @media (width >= 40rem) {
+    &:not(:where([data-app-window] *)) {
+      @slot;
+    }
+  }
+  @container app-window (width >= 40rem) {
+    @slot;
+  }
+}
+@custom-variant md {
+  @media (width >= 48rem) {
+    &:not(:where([data-app-window] *)) {
+      @slot;
+    }
+  }
+  @container app-window (width >= 48rem) {
+    @slot;
+  }
+}
+@custom-variant lg {
+  @media (width >= 64rem) {
+    &:not(:where([data-app-window] *)) {
+      @slot;
+    }
+  }
+  @container app-window (width >= 64rem) {
+    @slot;
+  }
+}
+@custom-variant xl {
+  @media (width >= 80rem) {
+    &:not(:where([data-app-window] *)) {
+      @slot;
+    }
+  }
+  @container app-window (width >= 80rem) {
+    @slot;
+  }
+}
+@custom-variant 2xl {
+  @media (width >= 96rem) {
+    &:not(:where([data-app-window] *)) {
+      @slot;
+    }
+  }
+  @container app-window (width >= 96rem) {
+    @slot;
+  }
+}
+@custom-variant max-2xl {
+  @media (width < 96rem) {
+    &:not(:where([data-app-window] *)) {
+      @slot;
+    }
+  }
+  @container app-window (width < 96rem) {
+    @slot;
+  }
+}
+@custom-variant max-xl {
+  @media (width < 80rem) {
+    &:not(:where([data-app-window] *)) {
+      @slot;
+    }
+  }
+  @container app-window (width < 80rem) {
+    @slot;
+  }
+}
+@custom-variant max-lg {
+  @media (width < 64rem) {
+    &:not(:where([data-app-window] *)) {
+      @slot;
+    }
+  }
+  @container app-window (width < 64rem) {
+    @slot;
+  }
+}
+@custom-variant max-md {
+  @media (width < 48rem) {
+    &:not(:where([data-app-window] *)) {
+      @slot;
+    }
+  }
+  @container app-window (width < 48rem) {
+    @slot;
+  }
+}
+@custom-variant max-sm {
+  @media (width < 40rem) {
+    &:not(:where([data-app-window] *)) {
+      @slot;
+    }
+  }
+  @container app-window (width < 40rem) {
+    @slot;
+  }
+}

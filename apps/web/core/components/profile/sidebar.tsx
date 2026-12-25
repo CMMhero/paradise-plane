@@ -9,7 +9,7 @@ import { observer } from "mobx-react";
 import { useParams } from "next/navigation";
 import { Disclosure, Transition } from "@headlessui/react";
 // plane imports
-import { useOutsideClickDetector } from "@plane/hooks";
+import { useNarrowerThan, useOutsideClickDetector } from "@plane/hooks";
 import { useTranslation } from "@plane/i18n";
 import { Logo } from "@plane/propel/emoji-icon-picker";
 import { IconButton } from "@plane/propel/icon-button";
@@ -51,6 +51,7 @@ export const ProfileSidebar = observer(function ProfileSidebar(props: TProfileSi
   const { getProjectById } = useProject();
   const { toggleProfileSettingsModal } = useCommandPalette();
   const { isMobile } = usePlatformOS();
+  const isNarrow = useNarrowerThan(768);
   const { t } = useTranslation();
   // derived values
   const userData = userProjectsData?.user_data;
@@ -59,11 +60,7 @@ export const ProfileSidebar = observer(function ProfileSidebar(props: TProfileSi
   const bannerStyle = plazaBannerStyle(plazaCard?.banner, Boolean(userData?.cover_image_url));
 
   useOutsideClickDetector(ref, () => {
-    if (profileSidebarCollapsed === false) {
-      if (window.innerWidth < 768) {
-        toggleProfileSidebar();
-      }
-    }
+    if (profileSidebarCollapsed === false && isNarrow) toggleProfileSidebar();
   });
 
   const userDetails = [
@@ -77,21 +74,10 @@ export const ProfileSidebar = observer(function ProfileSidebar(props: TProfileSi
     },
   ];
 
+  // Closed on a phone (it covers the page) and open beside it otherwise; crossing the width resets it.
   useEffect(() => {
-    const handleToggleProfileSidebar = () => {
-      if (window && window.innerWidth < 768) {
-        toggleProfileSidebar(true);
-      }
-      if (window && profileSidebarCollapsed && window.innerWidth >= 768) {
-        toggleProfileSidebar(false);
-      }
-    };
-
-    window.addEventListener("resize", handleToggleProfileSidebar);
-    handleToggleProfileSidebar();
-    return () => window.removeEventListener("resize", handleToggleProfileSidebar);
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- mount-only resize listener; adding deps would re-subscribe on every collapse toggle
-  }, []);
+    toggleProfileSidebar(isNarrow);
+  }, [isNarrow, toggleProfileSidebar]);
 
   return (
     <div

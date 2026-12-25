@@ -6,6 +6,7 @@
 
 import { useEffect } from "react";
 import { observer } from "mobx-react";
+import { useNarrowerThan } from "@plane/hooks";
 import useSWR from "swr";
 // plane imports
 import { cn } from "@plane/utils";
@@ -43,6 +44,7 @@ function ModuleIssuesPage({ params }: Route.ComponentProps) {
   const project = getProjectById(projectId);
   const pageTitle = project?.name && projectModule?.name ? `${project?.name} - ${projectModule?.name}` : undefined;
 
+  const isNarrow = useNarrowerThan(1024);
   const toggleSidebar = () => {
     setValue(`${!isSidebarCollapsed}`);
   };
@@ -50,7 +52,7 @@ function ModuleIssuesPage({ params }: Route.ComponentProps) {
   // Paradise: di layar sempit panel samping menutupi seluruh daftar work item, jadi
   // saat halaman dibuka panel ditutup dulu. Pengguna masih bisa membukanya dari header.
   useEffect(() => {
-    if (window.matchMedia("(max-width: 1023px)").matches) setValue("true");
+    if (isNarrow) setValue("true");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [moduleId]);
 

@@ -4,32 +4,12 @@
  * See the LICENSE file for details.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useNarrowerThan } from "@plane/hooks";
 import type { TNavigationItem } from "./tab-navigation-root";
 
 /** Di bawah lebar ini tab digeser (scroll horizontal), bukan dipotong ke menu "...". */
-const KUERI_GESER = "(max-width: 767px)";
-
-const subscribeGeser = (callback: () => void) => {
-  const mql = window.matchMedia(KUERI_GESER);
-  mql.addEventListener("change", callback);
-  return () => mql.removeEventListener("change", callback);
-};
-
-/**
- * HP: nama project + tombol aksinya saja sudah memakan sebagian besar baris, jadi
- * hitungan "berapa tab yang muat" hampir selalu nol. Dulu nol dipaksa jadi satu
- * tab, dan tab itu terpotong ("Work iten") sementara tombol "..." untuk tab
- * lainnya ikut terdorong keluar wadah overflow-hidden: tab lain tidak bisa
- * dicapai sama sekali. Di layar sekecil itu jajaran tab yang bisa digeser jari
- * jauh lebih jelas daripada menu tersembunyi.
- */
-const useModeGeser = () =>
-  useSyncExternalStore(
-    subscribeGeser,
-    () => window.matchMedia(KUERI_GESER).matches,
-    () => false
-  );
+const LEBAR_GESER = 768;
 
 export type TResponsiveTabLayout = {
   /** true di HP: semua tab dirender dan wadahnya digeser horizontal. */
@@ -62,7 +42,7 @@ export const useResponsiveTabLayout = ({
   hiddenNavigationItems,
   isActive,
 }: UseResponsiveTabLayoutProps): TResponsiveTabLayout => {
-  const isScrollMode = useModeGeser();
+  const isScrollMode = useNarrowerThan(LEBAR_GESER);
   // Refs for measuring items
   const itemRefs = useRef<(HTMLDivElement | null)[]>([]);
   const resizeObserverRef = useRef<ResizeObserver | null>(null);
