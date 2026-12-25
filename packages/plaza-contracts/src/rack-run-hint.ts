@@ -18,8 +18,10 @@ export function signFits(sign: string, goods: Pick<RackRunGoods, "kind" | "mater
   if (!sign.startsWith(STEEL[goods.material])) return false;
   const family = goods.kind === "flange" || goods.kind === "valve" ? goods.kind : "fitting";
   if (/flange|fitting|valve/.test(sign) && !sign.includes(family)) return false;
-  const classes = /Class (.+)$/.exec(sign)?.[1]?.split(", ");
-  return !classes || classes.some((rating) => goods.rating === `Class ${rating}`);
+  const at = sign.indexOf("Class ");
+  if (at < 0) return true;
+  const classes = sign.slice(at + "Class ".length).split(", ");
+  return classes.some((rating) => goods.rating === `Class ${rating}`);
 }
 
 /** Where a delivery belongs. `bay` and `level` are null in the quality area, where any free spot will do. */
