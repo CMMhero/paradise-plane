@@ -2066,6 +2066,7 @@ function LobbyRoom({ view, name, isAdmin, initialApp }: RoomViewProps) {
 
           {/* Into another room, whatever way: this one fades out, and the next fades in once it is drawn (room-cover.ts). */}
           <div
+            ref={cover.ref}
             aria-hidden
             data-cinema-keep
             className={cn(

@@ -73,11 +73,12 @@ export function useStageLayout(ref: RefObject<HTMLElement | null>): StageLayout 
     const measure = () => {
       const rect = element.getBoundingClientRect();
       const fixed = element.dataset.fullscreen !== undefined;
-      setSize((previous) => ({
-        width: Math.round(rect.width),
-        height: Math.round(fixed ? window.innerHeight : rect.height),
-        fill: fixed ? previous.fill : fitHeight(rect.top, visibleBottom(element)),
-      }));
+      setSize((previous) => {
+        const fill = fixed ? previous.fill : fitHeight(rect.top, visibleBottom(element));
+        // The stage is about to be `fill` tall. Its height until now would leave the card in it short until the
+        // next measure, which waits behind the first painting of the room.
+        return { width: Math.round(rect.width), height: fixed ? window.innerHeight : fill, fill };
+      });
     };
     const observer = new ResizeObserver(measure);
     observer.observe(element);

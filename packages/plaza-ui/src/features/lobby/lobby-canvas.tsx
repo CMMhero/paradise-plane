@@ -298,7 +298,7 @@ type Props = {
   /** A request for a door or the lift is out, or the fade is up (a journey from the map waits). */
   isTravelling?: () => boolean;
   /** The fade between two rooms: the next one is painted under it (room-cover.ts). */
-  cover?: Pick<RoomCover, "coveredFor" | "onShown" | "way">;
+  cover?: Pick<RoomCover, "covered" | "onShown" | "way">;
   /** A journey from the map reached the lift: ride it to `floor`. */
   onLift?: (object: string, floor: LobbyFloorId) => void;
   /** What you can act on from here (interact-targets.ts): the frame loop writes it, the prompt and E read it. */
@@ -607,7 +607,7 @@ export function LobbyCanvas({
         entering = "drawing";
       }
       if (entering === "covered") {
-        const step = coverStep(live.current.cover?.coveredFor() ?? null, !motion.matches);
+        const step = coverStep(live.current.cover?.covered() ?? null, !motion.matches);
         if (step === "wait") return;
         if (step === "prepare") {
           const { scale } = cameraFor(room, box, null, live.current.insetBottom, zoom.get());

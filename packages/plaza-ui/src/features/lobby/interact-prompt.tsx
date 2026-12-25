@@ -404,10 +404,11 @@ export function InteractPrompt({ store, hidden, onActivate }: Props) {
     if (!shown || reduced) return;
     setGone(null);
     const el = ref.current;
+    const last = said.current;
     return () => {
       // One that had faded away by itself has nothing left to fade.
       const seen = el && el.style.visibility !== "hidden" && el.dataset.state !== "dormant";
-      if (seen) setGone({ label: said.current.label, at: el.style.transform });
+      if (seen) setGone({ label: last.label, at: el.style.transform });
     };
   }, [shown, reduced]);
   useEffect(() => {

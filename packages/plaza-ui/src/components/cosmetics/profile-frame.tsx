@@ -1,11 +1,9 @@
 import { COSMETIC_DEFAULTS } from "@plaza/contracts";
 import type { ReactNode } from "react";
 import { cn } from "../../lib/utils";
-import { loadCosmeticsArt } from "./cosmetics-art";
+import { useCosmeticsArt } from "./cosmetics-art";
 import "./cosmetics.css";
 import "./cosmetics-backgrounds.css";
-
-loadCosmeticsArt();
 
 /**
  * The frame and effect of a profile card (`cardStyle`) and the background behind it
@@ -30,6 +28,7 @@ export function ProfileFrame({
 }) {
   const framed = cardStyle !== COSMETIC_DEFAULTS.card_style;
   const backed = background !== COSMETIC_DEFAULTS.background;
+  useCosmeticsArt(framed || backed);
   return (
     <div className={cn(backed && "pz-bg", backed && `pz-bg--${background}`, className)} data-card-style={cardStyle}>
       <div className={framed ? cn("pz-card", `pz-card--${cardStyle}`, backed && "pz-card--line") : undefined}>

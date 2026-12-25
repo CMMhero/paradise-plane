@@ -18,7 +18,7 @@ test("every room, thing in a room and guide row has an icon of its own", () => {
 
 /** Where people pick or send emoji, what stands over somebody's head as their status, and the names of icons. */
 const KEEP =
-  /(emotes|act-emotes|line-icon|poses|calendar-format|world-draw|together|interact-targets|held-card-toy)\.tsx?$/;
+  /(emotes|act-emotes|emoji-button|line-icon|poses|calendar-format|world-draw|together|interact-targets|held-card-toy)\.tsx?$/;
 const KEEP_LINE = /emoji: "|glyph: "|person\.focus\.status|DANCE|^\s*(\*|\/\/|\/\*)/;
 // Not the music signs (\u2669 to \u266F): those are plain characters.
 const EMOJI = /[\u{1F000}-\u{1FAFF}\u2600-\u2668\u2670-\u26FF\u2702-\u2705\u2728\u2B50]/u;

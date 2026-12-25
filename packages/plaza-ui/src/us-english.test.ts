@@ -16,7 +16,7 @@ const JSX_TEXT = />([^<>{}=;()]+)</g;
 
 function copyIn(source: string): string[] {
   const found: string[] = [];
-  const code = source.replace(TOKENS, (all, plain?: string, template?: string) => {
+  const code = source.replace(TOKENS, (_token, plain?: string, template?: string) => {
     const text = plain ?? template?.replace(/\$\{[^}]*\}/g, "");
     if (text !== undefined) found.push(text);
     return plain === undefined && template === undefined ? "" : '""';

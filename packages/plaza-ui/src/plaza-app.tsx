@@ -29,7 +29,8 @@ const LobbyAutoPresence = lazy(() =>
 );
 /** The lobby is most of Plaza's code: fetched at once when Plaza opens on it, and otherwise when it is entered. */
 const loadLobby = () => import("./features/lobby");
-if (typeof window !== "undefined" && /\/lobby\/?$/.test(window.location.pathname)) void loadLobby().catch(() => {});
+const onLobby = typeof window !== "undefined" && /\/lobby\/?$/.test(window.location.pathname);
+if (onLobby) void loadLobby().catch(() => {});
 const LobbyPage = lazy(() => loadLobby().then((module) => ({ default: module.LobbyPage })));
 const UnlockToaster = lazy(() =>
   import("./features/lobby/unlock-toaster").then((module) => ({ default: module.UnlockToaster })),
@@ -139,19 +140,26 @@ const PAGES_AFTER_MS = 6_000;
 
 function PlazaRoutes() {
   useEffect(() => {
+    let timer = 0;
+    let open = true;
+    const ahead = async () => {
+      await whenIdle();
+      await loadPages();
+      await whenIdle();
+      await loadCollection();
+      await whenIdle();
+      await loadGames();
+    };
+    // On a slow line the lobby may still be on its way after that time: it does not share the line with the pages.
+    const first: Promise<unknown> = onLobby ? loadLobby().catch(() => {}) : Promise.resolve();
     // A failure is met (and shown) when a page is opened.
-    const timer = window.setTimeout(
-      () =>
-        void whenIdle()
-          .then(loadPages)
-          .then(() => whenIdle())
-          .then(loadCollection)
-          .then(() => whenIdle())
-          .then(loadGames)
-          .catch(() => {}),
-      PAGES_AFTER_MS,
-    );
-    return () => window.clearTimeout(timer);
+    void first.then(() => {
+      if (open) timer = window.setTimeout(() => void ahead().catch(() => {}), PAGES_AFTER_MS);
+    });
+    return () => {
+      open = false;
+      window.clearTimeout(timer);
+    };
   }, []);
   return useRoutes(APP_ROUTES);
 }

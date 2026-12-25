@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { calm } from "./dock-panel";
 import type { WayIn } from "./lobby-session";
 import { areNeighbours } from "./room-slide";
@@ -10,8 +10,8 @@ import { areNeighbours } from "./room-slide";
  * drawn with you in it. Nothing freezes in view, and nobody pops in.
  */
 
-/** The cover's own fade (the `duration-200` of its class), and a frame. */
-export const COVER_MS = 200;
+/** A cover that is still not up after this (its fade is 200 ms, the `duration-200` of its class) is not waited for. */
+export const COVER_LATE_MS = 1_000;
 /** Up long enough for the browser to have the fade running by itself: from here on painting does not hold it up. */
 export const COVER_HEAD_MS = 60;
 /** The room is shown this long after its first frame though you are not in it yet (a slow answer). */
@@ -19,11 +19,17 @@ export const COVER_WAIT_MS = 700;
 /** A room that never says it was drawn (the tab was hidden, painting failed) is uncovered after this. */
 const COVER_MOST_MS = 4_000;
 
+/** The cover as the canvas sees it: for how long it has been asked for, ms, and how much of the room it hides, 0 to 1. */
+export type Covered = { ms: number; opacity: number };
+
 /** What the canvas does with its next frame: nothing yet, paint the room without showing it, or draw. */
-export function coverStep(coveredFor: number | null, moving: boolean): "wait" | "prepare" | "draw" {
+export function coverStep(covered: Covered | null, moving: boolean): "wait" | "prepare" | "draw" {
   // Nothing covers it (the first room of all, a new season's decor): no reason to wait.
-  if (coveredFor === null || !moving || coveredFor >= COVER_MS) return "draw";
-  return coveredFor >= COVER_HEAD_MS ? "prepare" : "wait";
+  if (covered === null || !moving) return "draw";
+  // By what is on screen, not by the clock: on a busy machine the fade starts late, and a room drawn after 200 ms
+  // flashed up through a cover that was still half clear. The clock is only for a fade that never runs.
+  if (covered.opacity >= 0.99 || covered.ms >= COVER_LATE_MS) return "draw";
+  return covered.opacity > 0 && covered.ms >= COVER_HEAD_MS ? "prepare" : "wait";
 }
 
 /** How one room gives way to the next on screen. */
@@ -49,8 +55,10 @@ export type RoomCover = {
   up: boolean;
   /** What took you to the room on show, or takes you to the next. */
   way: WayIn;
-  /** For how long it has been up, ms; null while it is down. */
-  coveredFor: () => number | null;
+  /** The cover's element. */
+  ref: RefObject<HTMLDivElement>;
+  /** How far the cover is up; null while it is down. */
+  covered: () => Covered | null;
   /** The canvas has drawn this room. */
   onShown: (room: string) => void;
 };
@@ -65,6 +73,7 @@ export function useRoomCover(room: string, travelling: boolean, way: WayIn): Roo
     (shown === room
       ? way !== "door"
       : roomTransition({ way, from: shown, to: room, reducedMotion: calm() }) === "fade");
+  const ref = useRef<HTMLDivElement>(null);
   const since = useRef<number | null>(null);
   useLayoutEffect(() => {
     since.current = up ? performance.now() : null;
@@ -77,7 +86,12 @@ export function useRoomCover(room: string, travelling: boolean, way: WayIn): Roo
   return {
     up,
     way,
-    coveredFor: useCallback(() => (since.current === null ? null : performance.now() - since.current), []),
+    ref,
+    covered: useCallback(() => {
+      if (since.current === null) return null;
+      const opacity = ref.current ? Number(getComputedStyle(ref.current).opacity) : 1;
+      return { ms: performance.now() - since.current, opacity };
+    }, []),
     onShown: useCallback((drawn: string) => setShown(drawn), []),
   };
 }

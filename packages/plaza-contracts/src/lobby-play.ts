@@ -292,6 +292,7 @@ export const LOBBY_FEATS = [
       "hallway",
       "office",
       "library",
+      "lounge",
       "meeting",
       "meeting-valve",
       "meeting-pipe",
