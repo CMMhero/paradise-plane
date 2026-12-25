@@ -26,6 +26,8 @@ type TNotificationItemActions = {
   workspaceSlug: string;
   notificationId: string;
   variant: TNotificationItemVariant;
+  /** Mengarsipkan (atau mengembalikan) barisnya, dengan gerak keluar baris itu. */
+  onArchive: () => void;
 };
 
 type TActionRow = {
@@ -59,6 +61,7 @@ export const NotificationItemActions = observer(function NotificationItemActions
   workspaceSlug,
   notificationId,
   variant,
+  onArchive,
 }: TNotificationItemActions) {
   const { t } = useTranslation();
   const notification = useNotification(notificationId);
@@ -66,8 +69,6 @@ export const NotificationItemActions = observer(function NotificationItemActions
     asJson: data,
     markNotificationAsRead,
     markNotificationAsUnRead,
-    archiveNotification,
-    unArchiveNotification,
     snoozeNotification,
     unSnoozeNotification,
   } = notification;
@@ -94,10 +95,13 @@ export const NotificationItemActions = observer(function NotificationItemActions
       ? run(() => markNotificationAsUnRead(workspaceSlug), t("notification.toasts.unread"))
       : run(() => markNotificationAsRead(workspaceSlug), t("notification.toasts.read"));
 
-  const handleArchive = () =>
-    data.archived_at
-      ? run(() => unArchiveNotification(workspaceSlug), t("notification.toasts.unarchived"))
-      : run(() => archiveNotification(workspaceSlug), t("notification.toasts.archived"));
+  const handleArchive = () => {
+    setIsOpen(false);
+    onArchive();
+  };
+  const archiveLabel = data.archived_at
+    ? t("notification.options.mark_unarchive")
+    : t("notification.options.mark_archive");
 
   const handleSnooze = (snoozeTill: Date | undefined) =>
     snoozeTill
@@ -111,6 +115,16 @@ export const NotificationItemActions = observer(function NotificationItemActions
 
   return (
     <>
+      {/* Tetikus: satu klik. Di layar sentuh barisnya diusap ke kiri, dan menu "..." tetap punya aksinya. */}
+      <IconButton
+        variant="ghost"
+        size="sm"
+        icon={data.archived_at ? ArchiveRestore : ArchiveIcon}
+        aria-label={archiveLabel}
+        title={archiveLabel}
+        onClick={handleArchive}
+        className="shrink-0 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 focus-visible:opacity-100 sentuh:hidden"
+      />
       <Popover open={isOpen} onOpenChange={setIsOpen}>
         <Popover.Button
           render={
@@ -141,8 +155,8 @@ export const NotificationItemActions = observer(function NotificationItemActions
           />
           <ActionRow
             icon={data.archived_at ? <ArchiveRestore /> : <ArchiveIcon />}
-            label={data.archived_at ? t("notification.options.mark_unarchive") : t("notification.options.mark_archive")}
-            onClick={() => void handleArchive()}
+            label={archiveLabel}
+            onClick={handleArchive}
           />
           <p className="px-2 pt-2 pb-1 text-caption-sm-medium text-tertiary">{t("notification_ui.snooze_heading")}</p>
           {data.snoozed_till && (

@@ -6,12 +6,13 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Bell, X } from "lucide-react";
+import { Bell } from "lucide-react";
 import { useNavigate } from "react-router";
 import useSWR from "swr";
 // plane imports
 import { useTranslation } from "@plane/i18n";
 import { Button } from "@plane/propel/button";
+import { DismissButton, useSwipeAway } from "@plane/propel/swipe-away";
 import type { TNotification } from "@plane/types";
 // hooks
 import { useMember } from "@/hooks/store/use-member";
@@ -333,7 +334,6 @@ export function PenjagaNotifikasi({ workspaceSlug }: { workspaceSlug: string }) 
  * pemberitahuan di kanan atas, toast bawaan aplikasi di kanan bawah.
  */
 function SpandukIzin() {
-  const { t } = useTranslation();
   const { storedValue: ditutup, setValue: setDitutup } = useLocalStorage<boolean>(KUNCI_SPANDUK, false);
   const [izin, setIzin] = useState<ReturnType<typeof izinPeramban>>("tidak-didukung");
 
@@ -343,9 +343,20 @@ function SpandukIzin() {
   }, []);
 
   if (ditutup || izin !== "default") return null;
+  return <KartuIzin onIzin={setIzin} onTutup={() => setDitutup(true)} />;
+}
+
+const ARAH_BUANG_IZIN = ["left", "down", "right"] as const;
+
+function KartuIzin({ onIzin, onTutup }: { onIzin: (izin: NotificationPermission) => void; onTutup: () => void }) {
+  const { t } = useTranslation();
+  const { ref, away } = useSwipeAway<HTMLDivElement>({ ways: ARAH_BUANG_IZIN, onAway: onTutup });
 
   return (
-    <div className="fixed bottom-4 left-4 z-[60] w-80 rounded-popover border border-subtle bg-surface-1 p-4 shadow-overlay-200">
+    <div
+      ref={ref}
+      className="fixed bottom-4 left-4 z-[60] w-80 max-w-[calc(100vw-2rem)] rounded-popover border border-subtle bg-surface-1 p-4 shadow-overlay-200 select-none"
+    >
       <div className="flex items-start gap-3">
         <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-control bg-accent-primary/10">
           <Bell className="size-4 text-accent-primary" />
@@ -358,24 +369,17 @@ function SpandukIzin() {
               variant="primary"
               size="sm"
               onClick={() => {
-                void Notification.requestPermission().then(setIzin);
+                void Notification.requestPermission().then(onIzin);
               }}
             >
               {t("notification_ui.enable")}
             </Button>
-            <Button variant="secondary" size="sm" onClick={() => setDitutup(true)}>
+            <Button variant="secondary" size="sm" onClick={onTutup}>
               {t("notification_ui.later")}
             </Button>
           </div>
         </div>
-        <button
-          type="button"
-          aria-label={t("close")}
-          className="text-tertiary hover:text-primary"
-          onClick={() => setDitutup(true)}
-        >
-          <X className="size-4" />
-        </button>
+        <DismissButton aria-label={t("close")} onClick={away} className="-mt-3 -mr-3" />
       </div>
     </div>
   );
