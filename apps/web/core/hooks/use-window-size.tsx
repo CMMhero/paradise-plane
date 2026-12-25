@@ -4,7 +4,7 @@
  * See the LICENSE file for details.
  */
 
-import { useSyncExternalStore } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 import { useAppWindowWidth } from "@plane/hooks";
 
 const onResize = (listener: () => void) => {
@@ -12,14 +12,18 @@ const onResize = (listener: () => void) => {
   return () => window.removeEventListener("resize", listener);
 };
 
-/** [width, height] to lay out for. The width is the page's own window when it shows in the lobby. */
+/**
+ * [width, height] to lay out for. The width is the page's own window when it shows in the lobby. The same array until
+ * one of them changes: effects depend on it (the sidebar closes itself when a narrow window changes size).
+ */
 const useSize = () => {
+  const width = useAppWindowWidth();
   const height = useSyncExternalStore(
     onResize,
     () => window.innerHeight,
     () => 800
   );
-  return [useAppWindowWidth(), height];
+  return useMemo(() => [width, height], [width, height]);
 };
 
 export default useSize;

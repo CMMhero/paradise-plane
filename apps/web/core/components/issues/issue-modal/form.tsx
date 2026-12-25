@@ -459,7 +459,7 @@ export const IssueFormRoot = observer(function IssueFormRoot(props: IssueFormPro
             <div className="rounded-t-lg bg-surface-1 p-5">
               <h3 className="pb-2 text-h4-medium text-secondary">{modalTitle}</h3>
               <div className="flex items-center justify-between pt-2 pb-4">
-                <div className="flex items-center gap-x-1">
+                <div className="flex flex-wrap items-center gap-1">
                   <IssueProjectSelect
                     control={control}
                     disabled={!!data?.id || !!data?.sourceIssueId || isProjectSelectionDisabled}
