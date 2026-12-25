@@ -650,13 +650,13 @@
       "declined": "Declined",
       "duplicate": "Duplicate",
       "accepted": "Accepted",
-      "cancelled": "Cancelled"
+      "cancelled": "Canceled"
     },
     "task_status": {
       "not_accepted": "Not accepted yet",
       "open": "Open",
       "done": "Done",
-      "cancelled": "Cancelled",
+      "cancelled": "Canceled",
       "wont_do": "Won't do"
     },
     "load_failed": "Failed to load cross-division data. Try reloading the page.",
@@ -986,7 +986,7 @@
   },
   "connections_ui": {
     "connected_toast": "Google Calendar connected",
-    "cancelled_toast": "Connection cancelled",
+    "cancelled_toast": "Connection canceled",
     "failed_toast": "Connection failed",
     "start_failed": "Can't start the connection",
     "disconnected_title": "Disconnected",
@@ -1997,7 +1997,7 @@
       "generic": "Something went wrong. Try again.",
       "passkey_disabled": "Passkeys are turned off.",
       "passkey_failed": "That passkey didn't work. Try again.",
-      "passkey_cancelled": "Passkey sign-in was cancelled.",
+      "passkey_cancelled": "Passkey sign-in was canceled.",
       "passkey_not_recognized": "This passkey isn't registered in Space anymore. Sign in another way, then add it again.",
       "passkey_exists": "This device already has a passkey for your account.",
       "invalid_code": "That code didn't work. Check it and try again.",
@@ -2149,7 +2149,7 @@
     "profile": {
       "intro": "This is how colleagues see you in chat, on work items and on your profile card. Everything here can be changed later in Settings.",
       "photo": "Profile photo",
-      "photo_hint": "A clear face photo helps people recognise you. You can crop it before saving.",
+      "photo_hint": "A clear face photo helps people recognize you. You can crop it before saving.",
       "photo_upload": "Upload photo",
       "photo_change": "Change photo",
       "photo_remove": "Remove",
@@ -2176,7 +2176,7 @@
       "preview_secondary": "Cancel",
       "theme_language": "Theme and language",
       "look": "Look and feel",
-      "look_desc": "Colour scheme, font, text size, density and motion."
+      "look_desc": "Color scheme, font, text size, density and motion."
     },
     "preferences": {
       "intro": "Set your time zone and a few defaults. Each choice is saved as soon as you make it.",
@@ -2202,7 +2202,7 @@
       "chat_body": "Message colleagues one to one or in groups, share files and work item cards, and start voice or video calls.",
       "chat_where": "Find it in the sidebar, or in the bottom bar on your phone.",
       "wiki_title": "Wiki",
-      "wiki_body": "Company documents, guides and learning material, organised in folders. Search it before you ask.",
+      "wiki_body": "Company documents, guides and learning material, organized in folders. Search it before you ask.",
       "wiki_where": "Open Wiki from the sidebar.",
       "departments_title": "Departments",
       "departments_body": "Each department has its own work items, members and settings. Join the ones you work with.",

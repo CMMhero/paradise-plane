@@ -112,7 +112,7 @@ export const useModuleMenuItems = (props: UseModuleMenuItemsProps): MenuResult =
     factory.createArchiveMenuItem(handlers.handleArchive, {
       shouldRender: bolehArsip && !isArchived,
       disabled: !isInArchivableGroup,
-      description: isInArchivableGroup ? undefined : "Only completed or cancelled modules can be archived",
+      description: isInArchivableGroup ? undefined : "Only completed or canceled modules can be archived",
     }),
     factory.createRestoreMenuItem(handlers.handleRestore, bolehArsip && isArchived),
     factory.createDeleteMenuItem(handlers.handleDelete, bolehHapus && !isArchived),

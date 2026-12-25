@@ -109,11 +109,11 @@
   "workspace_empty_state": {
     "archive_epics": {
       "title": "No archived epics yet",
-      "description": "You can archive epics that are completed or cancelled. Find them here once archived."
+      "description": "You can archive epics that are completed or canceled. Find them here once archived."
     },
     "archive_work_items": {
       "title": "No archived work items yet",
-      "description": "Manually or through automation, you can archive work items that are completed or cancelled. Find them here once archived.",
+      "description": "Manually or through automation, you can archive work items that are completed or canceled. Find them here once archived.",
       "cta_primary": "Set automation"
     },
     "archive_cycles": {
@@ -122,7 +122,7 @@
     },
     "archive_modules": {
       "title": "No archived Modules yet",
-      "description": "To tidy up your department, archive completed or cancelled modules. Find them here once archived."
+      "description": "To tidy up your department, archive completed or canceled modules. Find them here once archived."
     },
     "home_widget_quick_links": {
       "title": "Keep important references, resources, or docs handy for your work"
@@ -160,7 +160,7 @@
       "title": "Create departments with work items and assignees to start tracking performance, progress, and team impact here."
     },
     "analytics_no_cycle": {
-      "title": "Create cycles to organise work into time-bound phases and track progress across sprints."
+      "title": "Create cycles to organize work into time-bound phases and track progress across sprints."
     },
     "analytics_no_module": {
       "title": "Create modules to organize your work and track progress across different stages."

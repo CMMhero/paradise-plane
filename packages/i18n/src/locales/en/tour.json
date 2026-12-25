@@ -103,7 +103,7 @@
       },
       "step_two": {
         "title": "Accept/decline a pending request",
-        "description": "Accept to edit and move the work item to your department, or decline it to mark it as Cancelled."
+        "description": "Accept to edit and move the work item to your department, or decline it to mark it as canceled."
       },
       "step_three": {
         "title": "Snooze for now",
