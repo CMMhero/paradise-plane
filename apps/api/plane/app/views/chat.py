@@ -48,7 +48,7 @@ from plane.utils.aturan.area_obrolan import (
 from plane.utils.chat_ruang import ruang_dm
 from plane.utils.ice import daftar_ice
 from plane.utils.jenjang_aturan import lolos_jenjang
-from plane.utils.inbox_chat import catat_pesan_dm, tandai_chat_terbaca
+from plane.utils.inbox_chat import jadwalkan_pesan_dm, tandai_chat_terbaca
 from plane.utils.livekit import konfigurasi_ada, nama_ruang, token_panggilan, url_livekit
 from plane.utils.obrolan_siaran import siarkan
 from plane.utils.sinyal_data import siarkan_notifikasi
@@ -1087,9 +1087,9 @@ def _kirim_ke_ruang(request, slug, ruang, penerima_id=None):
     # menemukan apa-apa, dan pesannya baru muncul pada penarikan berikutnya.
     siarkan(ruang.id, "pesan", request.user.id)
 
-    # DM juga ditulis ke inbox penerima (saklar inbox_chat). Sesudah tersimpan, sama alasannya.
+    # DM masuk inbox penerima kalau dua menit lagi masih belum dibaca (saklar inbox_chat).
     if penerima_id is not None:
-        catat_pesan_dm(pesan)
+        jadwalkan_pesan_dm(pesan)
 
     if lampiran_ids:
         # Yang boleh ditempel HANYA berkas yang diunggah orang ini sendiri, di

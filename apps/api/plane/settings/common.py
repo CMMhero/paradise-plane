@@ -383,6 +383,7 @@ CELERY_IMPORTS = (
     "plane.bgtasks.jadwal_kantor",
     "plane.bgtasks.google_calendar_sync",
     "plane.bgtasks.chat_notification_task",
+    "plane.bgtasks.inbox_chat_task",
     "plane.bgtasks.tugas_ke_dm_task",
     "plane.bgtasks.pengumuman_email_task",
     "plane.bgtasks.penugasan_email",
