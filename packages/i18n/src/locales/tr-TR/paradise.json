@@ -1855,7 +1855,9 @@
     "lobby_tools": {
       "create_failed": "İş öğesi oluşturulamadı. Tekrar deneyin.",
       "update_failed": "İş öğesi değiştirilemedi. Tekrar deneyin.",
-      "untitled": "Başlıksız"
+      "untitled": "Başlıksız",
+      "page_outside": "Bu sayfa lobinin dışında açılır.",
+      "page_failed": "Bu sayfa burada gösterilemedi. Yeni sekmede açın."
     },
     "destinations": {
       "arena_leaderboard": "Liderlik tablosu",

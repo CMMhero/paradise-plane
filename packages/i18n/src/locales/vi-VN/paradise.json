@@ -1855,7 +1855,9 @@
     "lobby_tools": {
       "create_failed": "Không tạo được mục công việc. Hãy thử lại.",
       "update_failed": "Không thể thay đổi mục công việc. Hãy thử lại.",
-      "untitled": "Không có tiêu đề"
+      "untitled": "Không có tiêu đề",
+      "page_outside": "Trang này mở bên ngoài sảnh.",
+      "page_failed": "Không thể hiển thị trang này ở đây. Hãy mở trong tab mới."
     },
     "destinations": {
       "arena_leaderboard": "Bảng xếp hạng",

@@ -16,6 +16,7 @@
  * tetap diputuskan API Space. Bagian murni (pemetaan) ada di lobby-tools-map.ts.
  */
 
+import type { ComponentType } from "react";
 import { useEffect, useMemo, useRef } from "react";
 import { EUserPermissions, EUserPermissionsLevel } from "@plane/constants";
 import { useTranslation } from "@plane/i18n";
@@ -66,6 +67,7 @@ import {
   wikiCariLobby,
 } from "./lobby-tools-map";
 import type { TLobbyDestination } from "./lobby-destinations";
+import { LobbyPage, type TLobbyPageProps } from "./lobby-page";
 import { useLobbyScreen } from "./lobby-screen";
 import { useLobbyDestinations } from "./use-lobby-destinations";
 import { usePlazaLobbyPhone } from "./lobby-phone";
@@ -90,8 +92,11 @@ const BATAS_PAPAN = 100;
 const daftarIsu = (respons: { results?: unknown } | null | undefined): TBaseIssue[] =>
   Array.isArray(respons?.results) ? (respons.results as TBaseIssue[]) : [];
 
-/** `destinations` baru ada di tipe Plaza setelah salinan vendored disinkronkan berikutnya. */
-type TLobbyTools = HostLobbyTools & { destinations: readonly TLobbyDestination[] };
+/** `destinations` dan `HostPage` baru ada di tipe Plaza setelah salinan vendored disinkronkan berikutnya. */
+type TLobbyTools = HostLobbyTools & {
+  destinations: readonly TLobbyDestination[];
+  HostPage: ComponentType<TLobbyPageProps>;
+};
 
 /**
  * Dipanggil dari komponen `observer` (halaman Plaza). Mengembalikan
@@ -390,7 +395,7 @@ export function usePlazaLobbyTools(slug: string): TLobbyTools | undefined {
 
     if (phone) tools.phone = phone;
 
-    return { ...tools, ...layar, destinations };
+    return { ...tools, ...layar, destinations, HostPage: LobbyPage };
   }, [
     slug,
     userId,

@@ -1855,7 +1855,9 @@
     "lobby_tools": {
       "create_failed": "No se pudo crear el elemento de trabajo. Inténtalo de nuevo.",
       "update_failed": "No se pudo cambiar el elemento de trabajo. Inténtalo de nuevo.",
-      "untitled": "Sin título"
+      "untitled": "Sin título",
+      "page_outside": "Esta página se abre fuera del lobby.",
+      "page_failed": "No se pudo mostrar esta página aquí. Ábrela en una pestaña nueva."
     },
     "destinations": {
       "arena_leaderboard": "Clasificación",

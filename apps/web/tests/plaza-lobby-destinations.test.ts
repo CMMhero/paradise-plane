@@ -129,6 +129,8 @@ describe("lobbyDestinations", () => {
     const keys = NAV.map((item) => item.key);
     for (const key of Object.keys(LOBBY_PANELS)) expect(keys).toContain(key);
     expect(PEOPLE.member.list.find((d) => d.id === "nav:inbox")?.panel).toBe("inbox");
+    expect(PEOPLE.member.list.find((d) => d.id === "nav:chat")?.panel).toBeUndefined();
+    expect(PEOPLE.admin.list.filter((d) => d.newTab).map((d) => d.id)).toEqual(["god-mode"]);
   });
 
   it("drops the pages of a module that is off in God Mode", () => {

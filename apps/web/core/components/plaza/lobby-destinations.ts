@@ -44,18 +44,21 @@ export type TLobbyDestination = {
   keywords?: readonly string[];
   icon?: TIcon;
   /** Plaza's lobby panel that shows the same thing. */
-  panel?: "inbox" | "board" | "wiki" | "links" | "stickies" | "announcements" | "messages";
+  panel?: "inbox" | "wiki" | "links" | "stickies" | "announcements";
   /** Its group starts folded: a long list of departments would push the rest out of sight. */
   folded?: boolean;
+  /** Another app at Space's address: it cannot open in the page window. */
+  newTab?: boolean;
 };
 
-/** Sidebar entries the lobby has a panel for. The rest open Space's page in a new tab. */
+/**
+ * Sidebar entries the lobby has its own panel for, with a link to the full page in it. The rest open
+ * Space's page in the lobby's page window (lobby-page.tsx).
+ */
 export const LOBBY_PANELS: Readonly<Record<string, TLobbyDestination["panel"]>> = {
   inbox: "inbox",
-  your_work: "board",
   stickies: "stickies",
   quick_links: "links",
-  chat: "messages",
   pengumuman: "announcements",
   wiki: "wiki",
 };
@@ -132,6 +135,7 @@ export function lobbyDestinations(input: TLobbyDestinationInput): TLobbyDestinat
       href: input.godMode,
       keywords: ["admin", "instance"],
       folded: true,
+      newTab: true,
     });
 
   const projectSettings = getGroupedProjectSettings();

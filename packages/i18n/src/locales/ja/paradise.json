@@ -1855,7 +1855,9 @@
     "lobby_tools": {
       "create_failed": "作業項目を作成できませんでした。もう一度お試しください。",
       "update_failed": "作業項目を変更できませんでした。もう一度お試しください。",
-      "untitled": "無題"
+      "untitled": "無題",
+      "page_outside": "このページはロビーの外で開きます。",
+      "page_failed": "このページはここに表示できませんでした。新しいタブで開いてください。"
     },
     "destinations": {
       "arena_leaderboard": "ランキング",

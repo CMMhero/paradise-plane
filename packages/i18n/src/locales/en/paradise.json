@@ -1855,7 +1855,9 @@
     "lobby_tools": {
       "create_failed": "Couldn't create the work item. Try again.",
       "update_failed": "Couldn't change the work item. Try again.",
-      "untitled": "Untitled"
+      "untitled": "Untitled",
+      "page_outside": "This page opens outside the lobby.",
+      "page_failed": "This page couldn't be shown here. Open it in a new tab."
     },
     "destinations": {
       "arena_leaderboard": "Leaderboard",

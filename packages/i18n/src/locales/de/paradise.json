@@ -1855,7 +1855,9 @@
     "lobby_tools": {
       "create_failed": "Das Arbeitselement konnte nicht erstellt werden. Versuche es erneut.",
       "update_failed": "Das Arbeitselement konnte nicht geändert werden. Versuche es erneut.",
-      "untitled": "Ohne Titel"
+      "untitled": "Ohne Titel",
+      "page_outside": "Diese Seite öffnet sich außerhalb der Lobby.",
+      "page_failed": "Diese Seite konnte hier nicht angezeigt werden. Öffnen Sie sie in einem neuen Tab."
     },
     "destinations": {
       "arena_leaderboard": "Rangliste",

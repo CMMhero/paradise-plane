@@ -1,0 +1,51 @@
+/**
+ * Copyright (c) 2023-present Plane Software, Inc. and contributors
+ * Kustomisasi Paradise Task Tracker: halaman Space di dalam lobby Plaza
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * See the LICENSE file for details.
+ *
+ * Space's own route tree, cut down for a page window in the lobby (lobby-page.tsx). The routes
+ * come from the running router, so a new page works there by itself. What goes: the workspace
+ * wrapper (sign-in, sockets, calls and dialogs already run around the lobby), the sidebar and bottom
+ * bar, and Plaza itself. What stays: every page with its header, its own layouts and redirects.
+ */
+
+import type { ComponentType } from "react";
+import type { RouteObject } from "react-router";
+
+const WORKSPACE = "(all)/[workspaceSlug]";
+/** Wrappers that already run around the lobby: their pages move up a level. */
+const OPENED = new Set(["(all)/layout", `${WORKSPACE}/layout`]);
+/** Layouts that only draw the app's frame, and the plain frame that takes their place. */
+export const FRAMES = {
+  [`${WORKSPACE}/(projects)/layout`]: "page",
+  [`${WORKSPACE}/(settings)/layout`]: "settings",
+  "(all)/settings/profile/layout": "settings",
+} as const satisfies Record<string, "page" | "settings">;
+export type TLobbyFrame = (typeof FRAMES)[keyof typeof FRAMES];
+
+const isPlaza = (id: string) =>
+  id.startsWith(`${WORKSPACE}/(projects)/plaza/`) || id.startsWith(`${WORKSPACE}/(layar-penuh)/`);
+const isRedirect = (id: string) => id.startsWith("routes/redirects/");
+
+/** The routes a page window may show; anything else falls through to `Outside`. */
+export function lobbyPageRoutes(
+  routes: readonly RouteObject[],
+  frames: Record<TLobbyFrame, ComponentType>,
+  Outside: ComponentType
+): RouteObject[] {
+  const walk = (list: readonly RouteObject[], framed: boolean): RouteObject[] =>
+    list.flatMap((route): RouteObject[] => {
+      const id = route.id ?? "";
+      if (isPlaza(id)) return [];
+      if (OPENED.has(id)) return walk(route.children ?? [], framed);
+      if (id in FRAMES) {
+        const Component = frames[FRAMES[id as keyof typeof FRAMES]];
+        return [{ id, Component, children: walk(route.children ?? [], true) }];
+      }
+      if (!framed && !isRedirect(id)) return [];
+      if (route.index || !route.children) return [route];
+      return [{ ...route, children: walk(route.children, framed) }];
+    });
+  return [...walk(routes, false), { id: "lobby-outside", path: "*", Component: Outside }];
+}

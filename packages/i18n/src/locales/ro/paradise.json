@@ -1855,7 +1855,9 @@
     "lobby_tools": {
       "create_failed": "Elementul de lucru nu a putut fi creat. Încearcă din nou.",
       "update_failed": "Elementul de lucru nu a putut fi modificat. Încearcă din nou.",
-      "untitled": "Fără titlu"
+      "untitled": "Fără titlu",
+      "page_outside": "Această pagină se deschide în afara lobby-ului.",
+      "page_failed": "Pagina nu a putut fi afișată aici. Deschide-o într-o filă nouă."
     },
     "destinations": {
       "arena_leaderboard": "Clasament",

@@ -1855,7 +1855,9 @@
     "lobby_tools": {
       "create_failed": "작업 항목을 만들지 못했습니다. 다시 시도하세요.",
       "update_failed": "작업 항목을 변경할 수 없습니다. 다시 시도하세요.",
-      "untitled": "제목 없음"
+      "untitled": "제목 없음",
+      "page_outside": "이 페이지는 로비 밖에서 열립니다.",
+      "page_failed": "이 페이지를 여기에 표시할 수 없습니다. 새 탭에서 여세요."
     },
     "destinations": {
       "arena_leaderboard": "리더보드",

@@ -1855,7 +1855,9 @@
     "lobby_tools": {
       "create_failed": "无法创建工作项。请重试。",
       "update_failed": "无法更改工作项。请重试。",
-      "untitled": "无标题"
+      "untitled": "无标题",
+      "page_outside": "此页面在大厅之外打开。",
+      "page_failed": "无法在此处显示此页面。请在新标签页中打开。"
     },
     "destinations": {
       "arena_leaderboard": "排行榜",

@@ -1855,7 +1855,9 @@
     "lobby_tools": {
       "create_failed": "Impossible de créer l'élément de travail. Réessayez.",
       "update_failed": "Impossible de modifier l'élément de travail. Réessayez.",
-      "untitled": "Sans titre"
+      "untitled": "Sans titre",
+      "page_outside": "Cette page s'ouvre en dehors du lobby.",
+      "page_failed": "Impossible d'afficher cette page ici. Ouvrez-la dans un nouvel onglet."
     },
     "destinations": {
       "arena_leaderboard": "Classement",

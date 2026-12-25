@@ -1855,7 +1855,9 @@
     "lobby_tools": {
       "create_failed": "Nie udało się utworzyć elementu pracy. Spróbuj ponownie.",
       "update_failed": "Nie udało się zmienić elementu pracy. Spróbuj ponownie.",
-      "untitled": "Bez tytułu"
+      "untitled": "Bez tytułu",
+      "page_outside": "Ta strona otwiera się poza lobby.",
+      "page_failed": "Nie można tu wyświetlić tej strony. Otwórz ją w nowej karcie."
     },
     "destinations": {
       "arena_leaderboard": "Ranking",

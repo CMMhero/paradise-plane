@@ -1855,7 +1855,9 @@
     "lobby_tools": {
       "create_failed": "Pracovnú položku sa nepodarilo vytvoriť. Skúste to znova.",
       "update_failed": "Pracovnú položku sa nepodarilo zmeniť. Skúste to znova.",
-      "untitled": "Bez názvu"
+      "untitled": "Bez názvu",
+      "page_outside": "Táto stránka sa otvára mimo lobby.",
+      "page_failed": "Túto stránku tu nemožno zobraziť. Otvorte ju na novej karte."
     },
     "destinations": {
       "arena_leaderboard": "Rebríček",

@@ -1855,7 +1855,9 @@
     "lobby_tools": {
       "create_failed": "無法建立工作項目。請再試一次。",
       "update_failed": "無法變更工作項目。請再試一次。",
-      "untitled": "無標題"
+      "untitled": "無標題",
+      "page_outside": "此頁面在大廳之外開啟。",
+      "page_failed": "無法在此處顯示此頁面。請在新分頁中開啟。"
     },
     "destinations": {
       "arena_leaderboard": "排行榜",

@@ -1855,7 +1855,9 @@
     "lobby_tools": {
       "create_failed": "Pracovní položku se nepodařilo vytvořit. Zkuste to znovu.",
       "update_failed": "Pracovní položku se nepodařilo změnit. Zkuste to znovu.",
-      "untitled": "Bez názvu"
+      "untitled": "Bez názvu",
+      "page_outside": "Tato stránka se otevírá mimo lobby.",
+      "page_failed": "Tuto stránku zde nelze zobrazit. Otevřete ji na nové kartě."
     },
     "destinations": {
       "arena_leaderboard": "Žebříček",
