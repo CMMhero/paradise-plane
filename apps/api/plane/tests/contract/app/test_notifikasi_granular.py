@@ -9,15 +9,17 @@ dipakai profil, God Mode per member, dan tabel bawaan jabatan.
 """
 
 from datetime import timedelta
+from unittest.mock import patch
 from uuid import uuid4
 
 import pytest
 from django.utils import timezone
-from rest_framework.test import APIRequestFactory, force_authenticate
+from rest_framework.test import APIClient, APIRequestFactory, force_authenticate
 
 from plane.app.views.notification.base import UserNotificationPreferenceEndpoint
 from plane.bgtasks.daily_digest_task import TugasWorkspace, penerima_dan_saklar, susun_ringkasan
 from plane.bgtasks.deadline_reminder_task import FIELD_TENGGAT, tulis_inbox_tenggat
+from plane.bgtasks.inbox_chat_task import sapu_inbox_obrolan, tulis_inbox_pesan
 from plane.db.models import (
     Issue,
     IssueAssignee,
@@ -129,6 +131,76 @@ class TestInboxObrolan:
         # Pesan sesudah dibaca = baris baru.
         self._pesan(workspace, dari, ke, "tiga")
         assert baris.count() == 2
+        assert baris.order_by("-created_at").first().data["chat"]["jumlah"] == 1
+
+    def _kirim(self, workspace, dari, ke, isi="halo"):
+        klien = APIClient()
+        klien.force_authenticate(user=dari)
+        with patch("plane.bgtasks.inbox_chat_task.tulis_inbox_pesan.apply_async") as jadwal:
+            r = klien.post(f"/api/workspaces/{workspace.slug}/chat/{ke.id}/", {"isi": isi}, format="json")
+        assert r.status_code == 201, r.data
+        jadwal.assert_called_once()
+        assert jadwal.call_args.kwargs["countdown"] == 120
+        return jadwal.call_args.args[0][0]
+
+    def _baris(self, ke):
+        return Notification.objects.filter(receiver=ke, entity_name=ENTITY_CHAT)
+
+    @pytest.mark.django_db
+    def test_baru_ditulis_sesudah_jeda_dan_satu_untuk_semua(self, workspace):
+        dari, ke = _orang(workspace, "dari"), _orang(workspace, "ke")
+        ids = [self._kirim(workspace, dari, ke, isi) for isi in ("satu", "dua", "tiga")]
+        assert not self._baris(ke).exists()
+        # Tugas mana pun yang jalan dulu: satu baris, hitungan dan cuplikan yang benar.
+        for pesan_id in reversed(ids):
+            tulis_inbox_pesan(pesan_id)
+        baris = self._baris(ke).get()
+        assert baris.data["chat"]["jumlah"] == 3
+        assert baris.data["issue_activity"]["new_value"] == "tiga"
+
+    @pytest.mark.django_db
+    def test_yang_sudah_dibaca_tidak_masuk_inbox(self, workspace):
+        dari, ke = _orang(workspace, "dari"), _orang(workspace, "ke")
+        pesan_id = self._kirim(workspace, dari, ke)
+        klien = APIClient()
+        klien.force_authenticate(user=ke)
+        assert klien.get(f"/api/workspaces/{workspace.slug}/chat/{dari.id}/").status_code == 200
+        tulis_inbox_pesan(pesan_id)
+        sapu_inbox_obrolan()
+        assert not self._baris(ke).exists()
+
+    @pytest.mark.django_db
+    def test_membaca_sesudahnya_menutup_barisnya(self, workspace):
+        dari, ke = _orang(workspace, "dari"), _orang(workspace, "ke")
+        tulis_inbox_pesan(self._kirim(workspace, dari, ke))
+        klien = APIClient()
+        klien.force_authenticate(user=ke)
+        klien.get(f"/api/workspaces/{workspace.slug}/chat/{dari.id}/")
+        assert self._baris(ke).get().read_at is not None
+
+    @pytest.mark.django_db
+    def test_tugas_yang_hilang_ditutup_sapuan_sekali(self, workspace):
+        dari, ke = _orang(workspace, "dari"), _orang(workspace, "ke")
+        pesan_id = self._kirim(workspace, dari, ke, "hilang")
+        # Belum lewat jedanya: sapuan tidak mendahului.
+        assert sapu_inbox_obrolan() == 0
+        PesanLangsung.objects.filter(pk=pesan_id).update(created_at=timezone.now() - timedelta(minutes=6))
+        assert sapu_inbox_obrolan() == 1
+        assert sapu_inbox_obrolan() == 0
+        assert self._baris(ke).count() == 1
+        # Ditandai terbaca di inbox tanpa membuka percakapannya: tidak muncul lagi.
+        self._baris(ke).update(read_at=timezone.now())
+        assert sapu_inbox_obrolan() == 0
+        assert self._baris(ke).count() == 1
+
+    @pytest.mark.django_db
+    def test_broker_mati_tidak_menggagalkan_pesan(self, workspace):
+        dari, ke = _orang(workspace, "dari"), _orang(workspace, "ke")
+        klien = APIClient()
+        klien.force_authenticate(user=dari)
+        with patch("plane.bgtasks.inbox_chat_task.tulis_inbox_pesan.apply_async", side_effect=OSError("mati")):
+            r = klien.post(f"/api/workspaces/{workspace.slug}/chat/{ke.id}/", {"isi": "halo"}, format="json")
+        assert r.status_code == 201
 
     @pytest.mark.django_db
     def test_saklar_mati_tidak_menulis(self, workspace):
