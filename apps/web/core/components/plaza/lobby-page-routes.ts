@@ -30,6 +30,13 @@ const isPlaza = (id: string) =>
 const isRedirect = ({ id, path }: RouteObject) =>
   !!id?.startsWith("routes/redirects/") && !!path?.startsWith(":workspaceSlug/");
 
+/**
+ * A router ticks off what it has loaded in the route's own `lazy` object. Shared, that empties it for
+ * every other router: the next window that needs the route, and Space itself, would show nothing.
+ */
+const ownLazy = (route: RouteObject): RouteObject =>
+  typeof route.lazy === "object" ? ({ ...route, lazy: { ...route.lazy } } as RouteObject) : route;
+
 /** The routes a page window may show; anything else falls through to `Outside`. */
 export function lobbyPageRoutes(
   routes: readonly RouteObject[],
@@ -51,8 +58,9 @@ export function lobbyPageRoutes(
         const named = route.path && route.path !== "*" && !route.path.startsWith(":workspaceSlug");
         return named ? [{ id, path: route.path, Component: Outside }] : [];
       }
-      if (route.index || !route.children) return [route];
-      return [{ ...route, children: walk(route.children, framed) }];
+      const own = ownLazy(route);
+      if (own.index || !own.children) return [own];
+      return [{ ...own, children: walk(own.children, framed) }];
     });
   return [
     ...walk(routes, false),

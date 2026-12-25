@@ -6,7 +6,7 @@
  */
 
 import type { RouteConfigEntry } from "@react-router/dev/routes";
-import { matchRoutes, type RouteObject } from "react-router";
+import { createMemoryRouter, matchRoutes, type RouteObject } from "react-router";
 import { beforeAll, describe, expect, it } from "vite-plus/test";
 import { FRAMES, lobbyPageRoutes } from "@/components/plaza/lobby-page-routes";
 
@@ -85,5 +85,26 @@ describe("lobbyPageRoutes", () => {
     walk(routes);
     for (const id of [...Object.keys(FRAMES), "(all)/layout", "(all)/[workspaceSlug]/layout"])
       expect(top).toContain(id);
+  });
+
+  it("loads a page again in the next window, and leaves Space's own routes alone", async () => {
+    const lazy = () => ({ Component: async () => Frame });
+    const page = { id: "(all)/kpi/page", path: "kpi", lazy: lazy() };
+    const layout = { id: "(all)/kpi/layout", lazy: lazy(), children: [page] };
+    const frame = { id: "(all)/[workspaceSlug]/(projects)/layout", children: [layout] };
+    const space = [frame] as RouteObject[];
+    for (let opened = 0; opened < 2; opened += 1) {
+      const router = createMemoryRouter(lobbyPageRoutes(space, { page: Frame, settings: Frame }, Outside), {
+        initialEntries: ["/kpi"],
+      });
+      if (!router.state.initialized)
+        await new Promise<void>((done) => {
+          router.subscribe((state) => state.initialized && done());
+        });
+      expect(router.state.matches.map(({ route }) => !!route.element)).toEqual([true, true, true]);
+      router.dispose();
+    }
+    expect(layout.lazy.Component).toBeTypeOf("function");
+    expect(page.lazy.Component).toBeTypeOf("function");
   });
 });
