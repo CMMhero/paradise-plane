@@ -23,7 +23,7 @@ import {
   PROJECT_SETTINGS_CATEGORIES,
   WORKSPACE_SETTINGS_CATEGORIES,
 } from "@plane/constants";
-import type { IInstanceConfig, IPartialProject } from "@plane/types";
+import type { EUserWorkspaceRoles, IInstanceConfig, IPartialProject } from "@plane/types";
 import { joinUrlPath } from "@plane/utils";
 import type { HostScreenApp } from "@plaza/ui";
 // lib
@@ -75,7 +75,7 @@ export type TLobbyDestinationInput = {
   /** The department has a Wiki folder this person may open. */
   hasMaterials: (projectId: string) => boolean;
   allowPermissions: (
-    access: Parameters<TAllow>[0],
+    access: Parameters<TAllow>[0] | EUserWorkspaceRoles[],
     level: EUserPermissionsLevel,
     workspaceSlug: string,
     projectId?: string

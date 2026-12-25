@@ -30,7 +30,7 @@ type UseNavigationItemsProps = {
 type ProjectNavigationProps = UseNavigationItemsProps & {
   /** The department has a Wiki folder this person may open (its Materials tab). */
   hasMaterials: boolean;
-  config: Partial<IInstanceConfig> | undefined;
+  config: IInstanceConfig | undefined;
 };
 
 /**
