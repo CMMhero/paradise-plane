@@ -407,7 +407,7 @@ export function wallTop(
   const end = side === "bottom" ? size.width : size.height;
   const runs: [number, number][] = [];
   let at = from;
-  for (const [a, b] of gaps.toSorted((g, k) => g[0] - k[0])) {
+  for (const [a, b] of [...gaps].sort((g, k) => g[0] - k[0])) {
     if (a > at) runs.push([at, a]);
     at = Math.max(at, b);
   }

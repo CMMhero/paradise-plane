@@ -89,7 +89,7 @@ const ARCH = 3.4;
 function sill(c: PathPen, y: number, wheels: readonly number[], r: number, gap = ARCH) {
   const R = r + gap;
   const a = Math.asin(Math.max(-1, Math.min(1, (y + r) / R)));
-  for (const x of wheels.toSorted((p, q) => q - p)) {
+  for (const x of [...wheels].sort((p, q) => q - p)) {
     c.lineTo(x + Math.cos(a) * R, y);
     c.arc(x, -r, R, a, Math.PI - a, true);
   }
