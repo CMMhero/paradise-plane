@@ -10,6 +10,7 @@ import { AlertTriangle, CheckIcon, InfoIcon, XIcon } from "lucide-react";
 import { CloseIcon } from "../icons/actions/close-icon";
 // spinner
 import { CircularBarSpinner } from "../spinners/circular-bar-spinner";
+import { CLEAR_ALL_FROM, DismissButton, useSwipeAway, type SwipeWay } from "../swipe-away";
 import { cn } from "../utils/classname";
 
 export enum TOAST_TYPE {
@@ -53,7 +54,21 @@ type PromiseToastOptions<ToastData> = {
 
 export type ToastProps = {
   theme: "light" | "dark" | "system";
+  /** Teks tombol, untuk aplikasi yang punya terjemahan. */
+  labels?: ToastLabels;
 };
+
+export type ToastLabels = { dismiss: string; clearAll: string };
+const DEFAULT_LABELS: ToastLabels = { dismiss: "Dismiss", clearAll: "Clear all" };
+
+/**
+ * Di bawah `md` toast ada di atas layar: pergi ke atas atau ke samping. Di pojok kanan bawah: ke kanan
+ * atau ke bawah. Batasnya sama dengan `max-md:` di kelasnya.
+ */
+const toastWays = (): readonly SwipeWay[] =>
+  window.matchMedia?.("(width < 48rem)").matches ? ["up", "left", "right"] : ["right", "down"];
+
+const NO_SWIPE: SwipeWay[] = [];
 
 const toastManager = BaseToast.createToastManager();
 
@@ -61,8 +76,8 @@ export function Toast(props: ToastProps) {
   return (
     <BaseToast.Provider toastManager={toastManager}>
       <BaseToast.Portal>
-        <BaseToast.Viewport data-theme={props.theme}>
-          <ToastList />
+        <BaseToast.Viewport data-theme={props.theme} className="group/toasts">
+          <ToastList labels={props.labels ?? DEFAULT_LABELS} />
         </BaseToast.Viewport>
       </BaseToast.Portal>
     </BaseToast.Provider>
@@ -108,20 +123,102 @@ const TOAST_DATA = {
   },
 };
 
-function ToastList() {
-  const { toasts } = BaseToast.useToastManager();
-  return toasts.map((toast) => <ToastRender key={toast.id} id={toast.id} toast={toast} />);
+function ToastList({ labels }: { labels: ToastLabels }) {
+  const { toasts, close } = BaseToast.useToastManager();
+  const waiting = toasts.filter((toast) => toast.transitionStatus !== "ending");
+  return (
+    <>
+      {toasts.map((toast) => (
+        <ToastRender key={toast.id} id={toast.id} toast={toast} close={close} label={labels.dismiss} />
+      ))}
+      {waiting.length >= CLEAR_ALL_FROM && (
+        <ClearAll toasts={waiting} label={labels.clearAll} onClear={() => waiting.forEach(({ id }) => close(id))} />
+      )}
+    </>
+  );
 }
 
-function ToastRender({ id, toast }: { id: React.Key; toast: BaseToast.Root.ToastObject }) {
+/** Toast yang tampil sekaligus (`limit` bawaan Base UI). */
+const SHOWN = 3;
+
+/**
+ * "Clear all". Di layar lebar ia di kiri tumpukan, jadi tidak lari dari kursor saat tumpukannya membuka; di HP di
+ * bawah toast terakhir.
+ */
+function ClearAll({
+  toasts,
+  label,
+  onClear,
+}: {
+  toasts: BaseToast.Root.ToastObject[];
+  label: string;
+  onClear: () => void;
+}) {
+  const heights = toasts.slice(0, SHOWN).map((toast) => toast.height ?? 0);
+  // Tumpukan yang terbuka memakai jarak 1rem antartoast, yang tertutup hanya mengintip 10px.
+  const open = heights.reduce((sum, height) => sum + height + 16, 0);
+  const closed = (heights[0] ?? 0) + (SHOWN - 1) * 10 + 8;
+  return (
+    <button
+      type="button"
+      onClick={onClear}
+      style={{ ["--open" as string]: `${open}px`, ["--closed" as string]: `${closed}px` }}
+      className={cn(
+        "absolute bottom-3 z-[1001] h-9 cursor-pointer rounded-full border border-subtle bg-surface-1 px-4 text-caption-md-medium text-primary shadow-raised-200 transition-[top] duration-500 hover:bg-layer-1 motion-reduce:transition-none md:right-[calc(350px+1.5rem)] sentuh:h-11",
+        "max-md:top-[calc(0.75rem+var(--closed))] max-md:right-1/2 max-md:bottom-auto max-md:translate-x-1/2 max-md:group-data-[expanded]/toasts:top-[calc(0.75rem+var(--open))]"
+      )}
+    >
+      {label}
+    </button>
+  );
+}
+
+function ToastRender({
+  id,
+  toast,
+  close,
+  label,
+}: {
+  id: React.Key;
+  toast: BaseToast.Root.ToastObject;
+  close: (id: string) => void;
+  label: string;
+}) {
+  // Base UI menutup celahnya sendiri begitu toast ini "ending"; ia mencabutnya setelah penerbangan selesai.
+  const root = React.useRef<HTMLDivElement | null>(null);
+  const { ref: swipeRef, away } = useSwipeAway<HTMLDivElement>({
+    ways: toastWays,
+    closeUp: false,
+    onAway: () => {
+      // Yang terbang adalah `translate`; `transform` milik tumpukan dibekukan supaya arahnya tidak ikut dua.
+      if (root.current?.getAnimations?.().length)
+        root.current.style.transform = getComputedStyle(root.current).transform;
+      close(toast.id);
+    },
+  });
+  const ref = React.useCallback(
+    (el: HTMLDivElement | null) => {
+      root.current = el;
+      swipeRef(el);
+    },
+    [swipeRef]
+  );
   const toastData = toast.data as SetToastProps;
   const type = toastData.type as TOAST_TYPE;
   const data = TOAST_DATA[type];
 
   return (
     <BaseToast.Root
+      ref={ref}
       toast={toast}
       key={id}
+      // Usapan bawaannya mati (`[]`): tidak mulai dari atas tombol dan tidak kenal lemparan. Yang tersisa
+      // darinya, menahan jam selama jari menempel, tetap jalan, kecuali di atas tombol: di sana Base UI
+      // menahan jamnya dan tidak pernah melepasnya lagi.
+      swipeDirection={NO_SWIPE}
+      onPointerDown={(e) => {
+        if ((e.target as Element).closest("button,a,input,textarea,[role='button']")) e.preventBaseUIHandler();
+      }}
       className={cn(
         // Base layout and positioning
         "group flex w-[350px] max-w-[calc(100vw-1.5rem)] items-center rounded-popover border shadow-raised-200",
@@ -137,6 +234,9 @@ function ToastRender({ id, toast }: { id: React.Key; toast: BaseToast.Root.Toast
 
         // Pseudo-element for gap spacing
         "after:absolute after:bottom-full after:left-0 after:h-[calc(var(--gap)+1px)] after:w-full after:content-[''] max-md:after:top-full max-md:after:bottom-auto",
+
+        // Undur-diri tanpa gerak: hilang begitu saja.
+        "motion-reduce:transition-none",
 
         // State-based opacity
         "data-[ending-style]:opacity-0 data-[limited]:opacity-0",
@@ -169,10 +269,8 @@ function ToastRender({ id, toast }: { id: React.Key; toast: BaseToast.Root.Toast
         e.preventDefault();
       }}
     >
-      <BaseToast.Close className="sasaran-sentuh absolute top-3 right-3 cursor-pointer text-icon-secondary hover:text-icon-tertiary">
-        <CloseIcon strokeWidth={1.5} width={16} height={16} />
-      </BaseToast.Close>
-      <div className="flex w-full items-start gap-2 p-4">
+      <DismissButton aria-label={label} onClick={away} className="absolute top-0 right-0" />
+      <div className="flex w-full items-start gap-2 p-4 pr-11">
         <div className="py-1">
           {data.icon && (
             <div
@@ -301,8 +399,22 @@ export const setPromiseToast = <ToastData,>(
   promise: Promise<ToastData>,
   options: PromiseToastOptions<ToastData>
 ): void => {
+  // Toast "Loading..." yang sudah dibuang tetap harus mengabarkan kegagalannya: kalau tidak, orangnya
+  // mengira tersimpan. Keberhasilan tidak perlu muncul lagi.
+  let dismissed = false;
+  const errorToast = (data: ToastData) => ({
+    data: {
+      type: TOAST_TYPE.ERROR,
+      title: options.error.title,
+      message: options.error.message?.(data),
+      actionItems: options.error.actionItems?.(data),
+    },
+  });
   toastManager.promise(promise, {
     loading: {
+      onClose: () => {
+        dismissed = true;
+      },
       data: {
         title: options.loading ?? "Loading...",
         type: TOAST_TYPE.LOADING,
@@ -318,14 +430,11 @@ export const setPromiseToast = <ToastData,>(
         actionItems: options.success.actionItems?.(data),
       },
     }),
-    error: (data) => ({
-      data: {
-        type: TOAST_TYPE.ERROR,
-        title: options.error.title,
-        message: options.error.message?.(data),
-        actionItems: options.error.actionItems?.(data),
-      },
-    }),
+    error: (data) => {
+      const toast = errorToast(data);
+      if (dismissed) toastManager.add(toast);
+      return toast;
+    },
   });
 };
 

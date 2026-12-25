@@ -42,6 +42,7 @@
     "./radio-group": "./dist/radio-group/index.js",
     "./scrollarea": "./dist/scrollarea/index.js",
     "./skeleton": "./dist/skeleton/index.js",
+    "./swipe-away": "./dist/swipe-away/index.js",
     "./switch": "./dist/switch/index.js",
     "./tab-navigation": "./dist/tab-navigation/index.js",
     "./table": "./dist/table/index.js",

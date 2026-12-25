@@ -235,6 +235,16 @@ to the Archived filter of the inbox, read or unread. Snoozed ones wait until the
 snooze ends. God Mode > Notifications sets the number of days (0 turns it off)
 and whether old notifications are archived or deleted.
 
+**Put notifications away.** Swipe any pop-up off the screen with a finger or the
+mouse, press its cross, or press Escape while it has focus. On a phone it goes
+up or to a side, in the corner of a desktop to the right or down. With three or
+more waiting there is a "Clear all". It only leaves the screen: the message stays
+unread, and an incoming call goes quiet but is not declined. You can still pick
+it up with the phone button in that person's chat while it rings. In the Inbox,
+swipe a row left on a touch screen to archive it, or use the archive button that
+shows on hover. Both offer Undo. The code is `packages/propel/src/swipe-away`,
+shared with Plaza as a copy.
+
 **Export to Excel.** Project, workspace view, Your work, module and project view
 lists have an Export to Excel button. The file follows the filters and order on
 screen. Both the list and the export read one scoping function
