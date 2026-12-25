@@ -11,9 +11,11 @@ import {
   createPlazaStylesBatcher,
   fetchPlazaStyles,
   isDefaultPlazaStyles,
+  isPlazaPage,
   parsePlazaStyle,
   parsePlazaStylesResponse,
   PLAZA_DEFAULT_STYLES,
+  plazaAppBackground,
   plazaStylesKey,
   plazaStylesUrl,
   type TPlazaStyles,
@@ -266,5 +268,31 @@ describe("after wearing something else in Plaza", () => {
     expect(match(plazaStylesKey(true, "u1"))).toBe(true);
     expect(match(["PLAZA_PROFILE", "u1"])).toBe(false);
     expect(match("PLAZA_STYLES")).toBe(false);
+  });
+});
+
+describe("the background behind the app", () => {
+  const worn = (over: object) => ({ ...PLAZA_DEFAULT_STYLES, background: "cyber", ...over });
+
+  it("shows only for the person who switched it on and wears one, and never in the lobby or on the display", () => {
+    expect(plazaAppBackground(worn({}), "/ws/projects")).toBeNull();
+    expect(plazaAppBackground(worn({ app_background: true }), "/ws/projects")).toBe("cyber");
+    expect(plazaAppBackground(worn({ app_background: true, background: "none" }), "/ws/projects")).toBeNull();
+    expect(plazaAppBackground(worn({ app_background: true }), "/ws/plaza/profile")).toBe("cyber");
+    for (const path of ["/ws/plaza/lobby", "/ws/plaza/lobby/", "/ws/plaza/standby"])
+      expect(plazaAppBackground(worn({ app_background: true }), path)).toBeNull();
+  });
+
+  it("reads the switch from the answer only when it is exactly true", () => {
+    expect(parsePlazaStyle({ app_background: true }).app_background).toBe(true);
+    for (const value of [false, "true", 1, null, undefined])
+      expect(parsePlazaStyle({ app_background: value })).not.toHaveProperty("app_background");
+  });
+
+  it("opens Space's own surface on Plaza pages only", () => {
+    expect(isPlazaPage("/ws/plaza")).toBe(true);
+    expect(isPlazaPage("/ws/plaza/profile")).toBe(true);
+    expect(isPlazaPage("/ws/projects/plaza")).toBe(false);
+    expect(isPlazaPage("/ws/plazas")).toBe(false);
   });
 });

@@ -31,6 +31,7 @@ const loadCosmetics = () => (cosmetics ??= import("@plaza/ui/cosmetics"));
 
 const LazyStyledName = lazy(() => loadCosmetics().then((m) => ({ default: m.StyledName })));
 const LazyAvatarBorder = lazy(() => loadCosmetics().then((m) => ({ default: m.AvatarBorder })));
+const LazyAppBackdrop = lazy(() => loadCosmetics().then((m) => ({ default: m.AppBackdrop })));
 const LazyProfileFrame = lazy(() => loadCosmetics().then((m) => ({ default: m.ProfileFrame })));
 
 /** Chunk yang gagal dimuat (jaringan putus saat deploy) = tampilan biasa, bukan layar rusak. */
@@ -131,6 +132,19 @@ export function PlazaAvatarBorder({ userId, size = 40, children, className }: TA
   );
 }
 
+/**
+ * Latar Plaza di belakang seluruh aplikasi: satu lapisan diam di belakang panel, hanya untuk orangnya sendiri.
+ * Teks tidak pernah langsung di atasnya; navbar, sidebar, dan panel isi tetap berpermukaan penuh.
+ */
+export function PlazaAppBackdrop({ background }: { background: string | null }) {
+  if (!background) return null;
+  return (
+    <Styled plain={null}>
+      <LazyAppBackdrop background={background} />
+    </Styled>
+  );
+}
+
 type TFrameProps = {
   userId: string | null | undefined;
   children: ReactNode;
@@ -179,7 +193,7 @@ export function PlazaCardSurface({
   userId,
   children,
   bodyClassName,
-  innerRadiusClassName = "rounded-[0.625rem]",
+  innerRadiusClassName = "rounded-xl",
   surfaceClassName = "bg-surface-1",
 }: TCardSurfaceProps) {
   const { card_style, background } = usePlazaStyles(userId);
@@ -187,7 +201,8 @@ export function PlazaCardSurface({
   if (card_style === PLAZA_DEFAULT_STYLES.card_style && background === PLAZA_DEFAULT_STYLES.background) return plain;
   return (
     <Styled plain={plain}>
-      <div className="p-1.5" data-plaza-card-surface="">
+      {/* Popup kecil: sudut dalam yang lebih kecil. Bingkainya sendiri yang menghitung sudut luarnya. */}
+      <div className="p-1.5 [--pz-rim:0.625rem] [--pz-round:0.75rem]" data-plaza-card-surface="">
         <LazyProfileFrame cardStyle={card_style} background={background}>
           <div className={`${innerRadiusClassName} ${surfaceClassName} ${bodyClassName}`}>{children}</div>
         </LazyProfileFrame>

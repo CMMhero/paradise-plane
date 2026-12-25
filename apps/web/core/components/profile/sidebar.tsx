@@ -147,8 +147,8 @@ export const ProfileSidebar = observer(function ProfileSidebar(props: TProfileSi
             {/* Gaya Collection Plaza orangnya: bingkai kartu di sekitar nama, nama dalam gayanya. */}
             <PlazaProfileFrame
               userId={userId?.toString()}
-              className="mt-[38px] rounded-md"
-              innerClassName="rounded-[0.625rem] bg-surface-1 px-2 py-1"
+              className="mt-[38px] [--pz-rim:0.625rem] [--pz-round:0.75rem]"
+              innerClassName="rounded-xl bg-surface-1 px-3 py-1.5"
             >
               <h4 className="text-16 font-semibold">
                 <PlazaName userId={userId?.toString()}>

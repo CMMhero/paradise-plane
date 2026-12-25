@@ -5,26 +5,36 @@
  */
 
 import { observer } from "mobx-react";
-import { Outlet } from "react-router";
+import { Outlet, useLocation } from "react-router";
+import { cn } from "@plane/utils";
 import { BottomNavBar } from "@/components/navigation/bottom-nav-bar";
 import { ParadiseModuleGate } from "@/components/paradise/module-gate";
 import { ProjectsAppPowerKProvider } from "@/components/power-k/projects-app-provider";
 import { PilihDepartemen } from "@/components/workspace/pilih-departemen";
+import { usePlazaAppBackground } from "@/hooks/use-plaza-app-background";
+import { isPlazaPage } from "@/lib/plaza-styles";
 // plane web components
 import { ProjectAppSidebar } from "./_sidebar";
 import { ExtendedProjectSidebar } from "./extended-project-sidebar";
 
 function WorkspaceLayout() {
+  const { pathname } = useLocation();
+  // Paradise: halaman Plaza berdiri di panelnya sendiri, jadi latar orangnya terlihat di kiri kanannya.
+  const seeThrough = usePlazaAppBackground() !== null && isPlazaPage(pathname);
   return (
     <>
       <ProjectsAppPowerKProvider />
       <PilihDepartemen />
-      <div className="relative flex h-full w-full flex-col overflow-hidden rounded-lg border border-subtle">
+      <div
+        className={cn("relative flex h-full w-full flex-col overflow-hidden rounded-lg border border-subtle", {
+          "border-transparent": seeThrough,
+        })}
+      >
         <div id="full-screen-portal" className="absolute inset-0 w-full" />
         <div className="relative flex min-h-0 w-full flex-1 overflow-hidden">
           <ProjectAppSidebar />
           <ExtendedProjectSidebar />
-          <main className="relative flex h-full w-full flex-col overflow-hidden bg-surface-1">
+          <main className={cn("relative flex h-full w-full flex-col overflow-hidden", { "bg-surface-1": !seeThrough })}>
             <ParadiseModuleGate>
               <Outlet />
             </ParadiseModuleGate>
