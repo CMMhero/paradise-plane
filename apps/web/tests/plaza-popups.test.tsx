@@ -173,7 +173,7 @@ describe("PlazaCardSurface", () => {
     );
     expect(html).toContain('data-frame="steel"');
     expect(html).toContain('data-bg="dots"');
-    expect(html).toMatch(/class="rounded-\[0\.625rem\] bg-layer-3 body">hi</);
+    expect(html).toMatch(/class="rounded-xl bg-layer-3 body">hi</);
   });
 
   it("frames a background-only or frame-only style too", async () => {
