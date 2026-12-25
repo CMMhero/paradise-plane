@@ -17,3 +17,16 @@ export function pesanSesudah(
   const milikSaya = sesudah.some((p) => sayaId !== undefined && p.pengirim === sayaId);
   return { jumlah: sesudah.filter((p) => p.pengirim !== sayaId).length, milikSaya };
 }
+
+/** Sedekat ini dengan dasar masih dihitung "sedang di pesan terbaru". */
+export const DEKAT_DASAR_PX = 80;
+
+type TKotak = Pick<HTMLElement, "scrollHeight" | "scrollTop" | "clientHeight">;
+
+/**
+ * Sesudah kejadian gulir: masih di pesan terbaru? Hanya menggulir NAIK yang
+ * meninggalkannya. Papan ketik HP yang terbuka dan gambar yang baru termuat juga
+ * menjauhkan dasarnya, dan kejadian gulirnya bisa datang sebelum ukurannya dilaporkan.
+ */
+export const masihDiDasar = (el: TKotak, posisiLalu: number, tadi: boolean) =>
+  el.scrollHeight - el.scrollTop - el.clientHeight <= DEKAT_DASAR_PX || (tadi && el.scrollTop >= posisiLalu);

@@ -6,9 +6,20 @@
  */
 
 import { describe, expect, it } from "vite-plus/test";
-import { pesanSesudah } from "@/app/(all)/[workspaceSlug]/(projects)/chat/gulir-hitung";
+import { masihDiDasar, pesanSesudah } from "@/app/(all)/[workspaceSlug]/(projects)/chat/gulir-hitung";
 
 const p = (id: string, pengirim: string | null = "ani") => ({ id, pengirim });
+
+describe("masihDiDasar", () => {
+  const kotak = { scrollHeight: 1000, clientHeight: 200, scrollTop: 600 };
+
+  it("papan ketik yang terbuka tidak meninggalkan pesan terbaru, menggulir naik ya", () => {
+    expect(masihDiDasar(kotak, 600, true)).toBe(true);
+    expect(masihDiDasar({ ...kotak, scrollTop: 500 }, 600, true)).toBe(false);
+    expect(masihDiDasar(kotak, 500, false)).toBe(false);
+    expect(masihDiDasar({ ...kotak, scrollTop: 780 }, 600, false)).toBe(true);
+  });
+});
 
 describe("pesanSesudah", () => {
   it("menghitung pesan orang lain sesudah yang terakhir dilihat", () => {

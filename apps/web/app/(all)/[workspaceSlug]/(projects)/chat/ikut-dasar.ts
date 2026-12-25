@@ -7,10 +7,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
-import { pesanSesudah } from "./gulir-hitung";
-
-/** Sedekat ini dengan dasar masih dihitung "sedang di pesan terbaru". */
-const DEKAT_DASAR_PX = 80;
+import { DEKAT_DASAR_PX, masihDiDasar, pesanSesudah } from "./gulir-hitung";
 
 /** Selama ini sesudah pembaca sendiri membuka daftar, isi yang bertambah tinggi tidak diikuti. */
 const TAHAN_MS = 300;
@@ -46,6 +43,7 @@ type TOpsi = {
  */
 export function useGulirObrolan({ daftarRef, kunci, pesan, sayaId }: TOpsi) {
   const diDasarRef = useRef(true);
+  const posisiRef = useRef(0);
   const laluRef = useRef<{ kunci: string | null; id: string | null }>({ kunci: null, id: null });
   const [jauh, setJauh] = useState(false);
   const [baru, setBaru] = useState(0);
@@ -53,8 +51,12 @@ export function useGulirObrolan({ daftarRef, kunci, pesan, sayaId }: TOpsi) {
   const catatPosisi = useCallback(() => {
     const el = daftarRef.current;
     if (!el) return;
-    const diDasar = jarakDasar(el) <= DEKAT_DASAR_PX;
+    // Pembaca membuka daftar sendiri (`tahanIkutDasar`): hanya jaraknya yang dihitung, dan isinya tidak digeser.
+    const diDasar = masihDiDasar(el, posisiRef.current, diDasarRef.current && performance.now() > tahanSampai);
     diDasarRef.current = diDasar;
+    // Dasarnya yang bergeser, bukan pembacanya: ikut turun.
+    if (diDasar && jarakDasar(el) > DEKAT_DASAR_PX) el.scrollTop = el.scrollHeight;
+    posisiRef.current = el.scrollTop;
     setJauh(!diDasar);
     if (diDasar) setBaru(0);
   }, [daftarRef]);
@@ -62,7 +64,10 @@ export function useGulirObrolan({ daftarRef, kunci, pesan, sayaId }: TOpsi) {
   const turun = useCallback(() => {
     const el = daftarRef.current;
     diDasarRef.current = true;
-    if (el) el.scrollTop = el.scrollHeight;
+    if (el) {
+      el.scrollTop = el.scrollHeight;
+      posisiRef.current = el.scrollTop;
+    }
     setJauh(false);
     setBaru(0);
   }, [daftarRef]);
