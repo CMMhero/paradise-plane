@@ -18,7 +18,6 @@ import { observer } from "mobx-react";
 import {
   createMemoryRouter,
   Outlet,
-  RouterProvider,
   UNSAFE_DataRouterContext as DataRouterContext,
   UNSAFE_DataRouterStateContext as DataRouterStateContext,
   UNSAFE_LocationContext as LocationContext,
@@ -40,6 +39,7 @@ import { ParadiseModuleGate } from "@/components/paradise/module-gate";
 import { useRouterParams } from "@/hooks/store/use-router-params";
 // local
 import { lobbyPageRoutes } from "./lobby-page-routes";
+import { StartedRouter } from "./started-router";
 
 /** `HostPageProps` of @plaza/ui, whose vendored copy gets the type with the next Plaza sync. */
 export type TLobbyPageProps = {
@@ -156,7 +156,6 @@ export function LobbyPage({ href, onPage }: TLobbyPageProps) {
             {
               id: "lobby-page",
               ErrorBoundary: PageError,
-              HydrateFallback: Loading,
               children: lobbyPageRoutes(host.routes, { page: FramePage, settings: FrameSettings }, Outside),
             },
           ],
@@ -249,7 +248,7 @@ export function LobbyPage({ href, onPage }: TLobbyPageProps) {
     >
       <AppWindowContext.Provider value={width}>
         <Detached>
-          <RouterProvider router={router} />
+          <StartedRouter router={router} fallback={<Loading />} />
         </Detached>
       </AppWindowContext.Provider>
     </div>
